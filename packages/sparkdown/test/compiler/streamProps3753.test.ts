@@ -12,6 +12,7 @@ import { ENGINE_PROPS } from "../../src/compiler/syntax/styleConstants";
 import { guideExamples } from "./guideExamples";
 import { streamPropsOf } from "./streamPropsOf";
 import { coded, reportText } from "../reportText";
+import { isUnresolved } from "../missingNames";
 
 const URI = "file:///main.sd";
 
@@ -195,7 +196,7 @@ describe("`stream` is not a define kind (I-3758)", () => {
     const unknown = source.replace("define stream.", "define ledger.");
     expect(reports(source)).toEqual(reports(unknown).map((line) => line.replaceAll("ledger", "stream")));
     expect(reports(source).filter((line) => line.startsWith("1 "))).toEqual([
-      "1 stream | `stream` is not a builtin kind or a type declared with `define stream { … }`.",
+      `1 stream | ${coded("define-kind", { kind: "stream" })}`,
     ]);
     expect(streamPropsOf(compile(source), "phone")).toEqual({ pause: "600ms", carry: 1 });
     expect(compile(`${PHONE}${SCENE}`).context?.["stream"]).toBeUndefined();
@@ -211,7 +212,7 @@ describe("the guide's streams and the attributes the engine sets", () => {
     return examples[0]!;
   };
   const besidesSpeakers = (source: string) =>
-    reports(source).filter((line) => !line.includes("| Cannot find character named"));
+    reports(source).filter((line) => !isUnresolved(line, "character"));
 
   test("the guide's replacing example compiles, with only its undeclared speakers reported (I-2745)", () => {
     const code = guideExample((text) => text.includes("#carry=1") && !text.includes("#swap=wait"));

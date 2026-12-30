@@ -2,9 +2,11 @@ import { describe, expect, test } from "vitest";
 import { ChunkStore } from "../../src/program/ChunkStore";
 import { buildDefinesContext, compiledStylesOf, declaredStylesOf, mergedStyles } from "../../src/compiler/context";
 import type { SparkdownCompilerConfig } from "../../src/compiler/types/configTypes";
-import { REDEFINITION_CODE, type SparkDiagnostic } from "../../src/compiler/types/diagnosticTypes";
+import type { SparkDiagnostic } from "../../src/compiler/types/diagnosticTypes";
+import { REDEFINITION_CODES } from "../../src/compiler/validators/statement/redefinitions";
 import type { SparkProgram } from "../../src/compiler/types/programTypes";
 import { describeRoot, errorsOf, MAIN_URI, programCompiler, recordedScript, scriptFiles, warningsOf } from "../program/programHarness";
+import { coded, reportText } from "../reportText";
 
 type Texts = Record<string, string>;
 
@@ -20,19 +22,19 @@ const compile = (given: string | Texts, config: SparkdownCompilerConfig = {}): S
   ).compile().program;
 };
 
-const report = (uri: string, { severity, range: { start, end }, message }: SparkDiagnostic): string => {
+const report = (uri: string, diagnostic: SparkDiagnostic): string => {
+  const { severity, range: { start, end } } = diagnostic;
   const level = severity === 1 ? "error" : "warning";
-  const text = typeof message === "string" ? message : message.value;
-  return `${uri.split("/").at(-1)} ${start.line}:${start.character}-${end.line}:${end.character} ${level} ${text}`;
+  return `${uri.split("/").at(-1)} ${start.line}:${start.character}-${end.line}:${end.character} ${level} ${reportText(diagnostic)}`;
 };
 
 const redefinitions = (program: SparkProgram): string[] =>
   Object.entries(program.diagnostics ?? {}).flatMap(([uri, diagnostics]) =>
-    diagnostics.filter(({ code }) => code === REDEFINITION_CODE).map((diagnostic) => report(uri, diagnostic)),
+    diagnostics.filter(({ code }) => typeof code === "string" && REDEFINITION_CODES.has(code)).map((diagnostic) => report(uri, diagnostic)),
   );
 
 const builtin = (shown: string, suggestion: string, purpose: string) =>
-  `Redefinition of ${shown}, previously defined in the built-in definitions. Use \`${suggestion}\` to ${purpose} it.`;
+  coded(purpose === "replace" ? "redefined-builtin-element" : "redefined-builtin", { definition: shown, form: suggestion });
 
 describe("a declaration of something built in warns on its target", () => {
   test.each([
@@ -52,13 +54,12 @@ describe("a declaration of something built in warns on its target", () => {
   });
 
   test("a define with a parent also says that `override` leaves the parent out", () => {
-    const left = (parent: string) => ` \`override\` keeps the parent it was defined with, so \`as ${parent}\` is left out.`;
     expect(redefinitions(compile("define style.button as text {\n}\n"))).toEqual([
-      `main.sd 0:7-0:19 warning ${builtin("style `button`", "override style.button { … }", "change")}${left("text")}`,
+      `main.sd 0:7-0:19 warning ${coded("redefined-builtin-with-parent", { definition: "style `button`", form: "override style.button { … }", parent: "text" })}`,
     ]);
     const tools = "define tool {\n}\ndefine tool.big {\n}\ndefine tool.axe {\n}\n";
     expect(redefinitions(compile(`${tools}define tool.axe as big {\n}\n`))).toEqual([
-      `main.sd 6:7-6:15 error Redefinition of tool \`axe\`, previously defined at line 5. Use \`override tool.axe { … }\` to change it.${left("big")}`,
+      `main.sd 6:7-6:15 error ${coded("redefinition-with-parent", { definition: "tool `axe`", line: 5, form: "override tool.axe { … }", parent: "big" })}`,
     ]);
   });
 
@@ -75,8 +76,10 @@ describe("a declaration of something built in warns on its target", () => {
 });
 
 describe("a second definition of the project's own", () => {
-  const own = (shown: string, place: string, suggestion: string, purpose: string, level = "error") =>
-    `${level} Redefinition of ${shown}, previously defined at ${place}. Use \`${suggestion}\` to ${purpose} it.`;
+  const own = (definition: string, line: number, form: string, purpose: string, level = "error", path?: string) => {
+    const code = purpose === "replace" ? "redefined-element" : level === "error" ? "redefinition" : "merged-redefinition";
+    return `${level} ${path === undefined ? coded(code, { definition, line, form }) : coded(`${code}-of-other-file`, { definition, line, path, form })}`;
+  };
 
   test.each([
     ["define item {\n}\n", 7, "`item`", "item", "override item { … }", "change", "error", "error"],
@@ -94,12 +97,12 @@ describe("a second definition of the project's own", () => {
     const range = (line: number) => `${line}:${column}-${line}:${column + target.length}`;
     const oneFile = compile(`${text}\n${text}${seen}`);
     expect(redefinitions(oneFile).slice(builtinFirst)).toEqual([
-      `main.sd ${range(second)} ${own(shown, "line 1", suggestion, purpose, here)}`,
+      `main.sd ${range(second)} ${own(shown, 1, suggestion, purpose, here)}`,
     ]);
     expect(errorsOf(oneFile)).toHaveLength(here === "error" ? 1 : 0);
     const twoFiles = compile({ [MAIN_URI]: `\n${text}${seen}`, [OTHER_URI]: text });
     expect(redefinitions(twoFiles).slice(builtinFirst)).toEqual([
-      `other.sd ${range(0)} ${own(shown, "line 2 of `main.sd`", suggestion, purpose, across)}`,
+      `other.sd ${range(0)} ${own(shown, 2, suggestion, purpose, across, "main.sd")}`,
     ]);
     expect(errorsOf(twoFiles)).toHaveLength(across === "error" ? 1 : 0);
   });
@@ -114,7 +117,7 @@ describe("a second definition of the project's own", () => {
   ])("is reported once %s a definition whose kind and name join to the same text before it (#4144)", (_with, joined, line, first) => {
     const program = compile(`${JOINED_TYPES}${joined}${member(1)}${member(2)}`);
     expect(redefinitions(program)).toEqual([
-      `main.sd ${line}:7-${line}:12 ${own("a `b_c`", `line ${first}`, "override a.b_c { … }", "change")}`,
+      `main.sd ${line}:7-${line}:12 ${own("a `b_c`", first, "override a.b_c { … }", "change")}`,
     ]);
     expect(errorsOf(program)).toHaveLength(1);
   });
@@ -137,7 +140,7 @@ describe("a second definition of the project's own", () => {
   test("names the file by its path in the project", () => {
     const texts = { [OTHER_URI]: "define character.mia {\n}\n", "inmemory:///scripts/zoe.sd": "define character.mia {\n}\n" };
     expect(redefinitions(compile(texts))).toEqual([
-      `zoe.sd 0:7-0:20 ${own("character `mia`", "line 1 of `scripts/other.sd`", "override character.mia { … }", "change")}`,
+      `zoe.sd 0:7-0:20 ${own("character `mia`", 1, "override character.mia { … }", "change", "error", "scripts/other.sd")}`,
     ]);
   });
 
@@ -145,8 +148,8 @@ describe("a second definition of the project's own", () => {
     const text = "define color.red {\n}\n";
     expect(redefinitions(compile(text.repeat(3)))).toEqual([
       `main.sd 0:7-0:16 warning ${builtin("color `red`", "override color.red { … }", "change")}`,
-      `main.sd 2:7-2:16 ${own("color `red`", "line 1", "override color.red { … }", "change")}`,
-      `main.sd 4:7-4:16 ${own("color `red`", "line 1", "override color.red { … }", "change")}`,
+      `main.sd 2:7-2:16 ${own("color `red`", 1, "override color.red { … }", "change")}`,
+      `main.sd 4:7-4:16 ${own("color `red`", 1, "override color.red { … }", "change")}`,
     ]);
   });
 
@@ -312,7 +315,7 @@ describe("the reports follow an edit as a cold compile gives them", () => {
     const mia = "define character.mia {\n}\n";
     const { edit } = session({ [MAIN_URI]: `${mia}${SCENE}`, [OTHER_URI]: "store a = 1\n" });
     expect(edit(OTHER_URI, "store a = 1\n", `store a = 1\n${mia}`)).toHaveLength(1);
-    expect(edit(MAIN_URI, mia, `\n\n${mia}`)[0]).toContain("line 3 of `main.sd`");
+    expect(edit(MAIN_URI, mia, `\n\n${mia}`)[0]).toMatch(/ redefinition-of-other-file .*"line":3,"path":"main\.sd"/);
     expect(edit(OTHER_URI, "character.mia", "character.zoe")).toEqual([]);
     expect(edit(OTHER_URI, "character.zoe", "color.red")).toHaveLength(1);
     expect(edit(MAIN_URI, "character.mia", "color.red")).toHaveLength(2);

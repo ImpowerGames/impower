@@ -4,7 +4,7 @@ import { compileTyped } from "../typecheck/compiledTypes";
 
 export const SCRIPT_URI = "file:///main.sd";
 
-export type Diagnostics = Readonly<Record<string, readonly Pick<SparkDiagnostic, "range" | "message">[]>>;
+export type Diagnostics = Readonly<Record<string, readonly Pick<SparkDiagnostic, "range" | "message" | "code" | "data">[]>>;
 
 export interface ScriptReports {
   readonly diagnostics: Diagnostics;

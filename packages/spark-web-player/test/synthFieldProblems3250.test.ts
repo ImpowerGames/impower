@@ -3,6 +3,7 @@ import { SparkdownCompiler } from "@impower/sparkdown/src/compiler";
 import { describe, expect, it } from "vitest";
 import { createSynthDefinitionResolver } from "../src/synth/createSynthDefinitionResolver";
 import { vmBackendUnderTest } from "@impower/sparkdown/test/vmUnderTest";
+import { coded, reportText } from "../../sparkdown/test/reportText";
 
 const uri = "file:///main.sd";
 const story = "scene start\n  A coin.\nend\n\n";
@@ -16,7 +17,7 @@ const check = (define: string) => {
     files: [{ uri, type: "script", name: "main", ext: "sd", text: story + define, version: 1, languageId: "sparkdown" }],
   });
   const { program } = compiler.compile({ textDocument: { uri } });
-  const problems = (program.diagnostics?.[uri] ?? []).map(({ message }) => typeof message === "string" ? message : message.value);
+  const problems = (program.diagnostics?.[uri] ?? []).map(({ code, data, message }) => reportText({ code, message, data }));
   const inspector = compiler.inspectSynth({ uri, line: 4, sourceVersion: 1 }, [program], createSynthDefinitionResolver(undefined, vmBackendUnderTest)).target?.diagnostic;
   return { problems, inspector };
 };
@@ -26,7 +27,7 @@ describe("the script's problems and the synth inspector agree on an invalid synt
     [
       "envelope = { points = { { time = 0.046, lelevel = 0.91 } } }",
       "envelope.points[1].level expects a finite number.",
-      ["Cannot add property `lelevel` to synth `coin`. Did you mean `level`? To add it on purpose, write it in a block instead of a table: `envelope { points { { declare lelevel = … } } }`."],
+      [coded("unknown-property-in-table-with-match", { property: "lelevel", owner: "synth `coin`", match: "level", block: "envelope { points { { declare lelevel = … } } }" })],
     ],
     ['shape = "sinse"', "shape has an unsupported oscillator shape 'sinse'.", []],
     ['arpeggio = { on = true, direction = "dwon", steps = { { tone = 0 }, { tone = 12 } } }', "Arpeggio direction must be", []],

@@ -10,6 +10,7 @@ export type SetGameStartingValuesMethod =
 export interface SetGameStartingValuesParams {
   values: StartingValues;
   played?: PlayedValues;
+  followPlayed?: boolean;
 }
 
 export interface SetGameStartingValuesResult {}

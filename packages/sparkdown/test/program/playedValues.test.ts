@@ -4,11 +4,12 @@ import {
   forgetPlayedValues,
   movePlayedPlaceLines,
   playedPlaceLinesOf,
+  playedRowsOf,
   playedValuesFrom,
   recordPlayedValues,
   type PlayedValues,
 } from "../../src/program/playedValues";
-import { placeKey } from "../../src/program/startingValueLiterals";
+import { placeKey, type StartingValueListing } from "../../src/program/startingValueLiterals";
 
 const URI = "file:///main.sd";
 
@@ -23,6 +24,49 @@ const PLAYED: PlayedValues = {
   },
   attic: { values: { "store:gold": "2" }, draw: 5, turn: 6 },
 };
+
+const cardListing = (first: string, fields: Record<string, string>): StartingValueListing => ({
+  start: "cellar",
+  items: [
+    {
+      key: "store:card",
+      group: "stores",
+      name: "card",
+      first,
+      fields: Object.entries(fields).map(([name, value]) => ({
+        key: `store:card.${name}`,
+        group: "stores",
+        name: `.${name}`,
+        first: value,
+      })),
+    },
+    { key: "seed", group: "randomization", name: "seed", first: "0" },
+  ],
+});
+
+describe("the rows a run's values are kept in", () => {
+  const ACE = '{ ["$name"] = "Ace", rank = 1 }';
+  const AXE = '{ ["$type"] = "weapon", ["$name"] = "axe" }';
+  const BOW = '{ ["$type"] = "weapon", ["$name"] = "bow" }';
+
+  test.each([
+    ["a changed field", "{ rank = 1 }", { rank: "1" }, { "store:card": "{ rank = 2 }", "store:card.rank": "2" }, { "store:card.rank": "2" }],
+    ["a field gone and one new", "{ rank = 1 }", { rank: "1" }, { "store:card": "{ suit = 3 }", "store:card.rank": "nil" }, { "store:card": "{ suit = 3 }" }],
+    ["those in a plain table with a $name", ACE, { rank: "1" }, { "store:card": '{ ["$name"] = "King", suit = 3 }', "store:card.rank": "nil" }, { "store:card": '{ ["$name"] = "King", suit = 3 }' }],
+    ["a field that is nil in another define", AXE, { rank: "1" }, { "store:card": BOW, "store:card.rank": "nil" }, { "store:card": BOW, "store:card.rank": "nil" }],
+    ["a table that is one no longer", "{ rank = 1 }", { rank: "1" }, { "store:card": "5" }, { "store:card": "5" }],
+  ])("are one for %s", (_, first, fields, brought, rows) => {
+    expect(playedRowsOf(brought, cardListing(first, fields), 0)).toEqual(rows);
+  });
+
+  test("hold the seed once a random number was drawn", () => {
+    const listing = cardListing("{ rank = 1 }", { rank: "1" });
+    expect(playedRowsOf({}, listing, 0)).toEqual({});
+    expect(playedRowsOf({}, listing, 7)).toEqual({ seed: "0" });
+    expect(playedRowsOf({ seed: "5" }, listing, 7)).toEqual({ seed: "5" });
+    expect(playedRowsOf({ seed: "5" }, listing, 0)).toEqual({ seed: "5" });
+  });
+});
 
 describe("the played values of a project (I-4636)", () => {
   test("are read from stored data without the parts of the wrong shape", () => {

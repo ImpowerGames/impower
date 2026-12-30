@@ -5,6 +5,7 @@ import { resolveImageReference } from "../../src/compiler/syntax/imageResolution
 import { sortFilteredName } from "../../src/compiler/syntax/imageResolution";
 import { resolveImageItems } from "../../../spark-web-player/src/main/utils/resolveImageItems";
 import { coded, reportText } from "../reportText";
+import { isUnresolved } from "../missingNames";
 
 const URI = "file:///main.sd";
 const SVG = `<svg xmlns="http://www.w3.org/2000/svg"><g data-name="face.happy default" id="happy"/><g data-name="face.sad" id="sad"/><g data-name="hat.on" id="hat"/></svg>`;
@@ -29,9 +30,8 @@ const shown = (program: ReturnType<typeof compile>, asset: string) => {
 describe("only the colon marks an option in a directive", () => {
   it("reads [[mia~hat]] as one unknown name that shows nothing", () => {
     const program = compile("[[mia~hat]]");
-    const missing = messages(program).filter((entry) => entry.message.startsWith("Cannot find image"));
-    expect(missing).toEqual([{ line: 0, message: expect.stringContaining("`mia~hat`") }]);
-    expect(missing[0]!.message).not.toMatch(/:/);
+    const missing = messages(program).filter((entry) => isUnresolved(entry.message, "image"));
+    expect(missing).toEqual([{ line: 0, message: coded("unresolved-name", { type: "image", name: "mia~hat" }) }]);
     expect(Object.keys(program.context?.["filteredimage"] ?? {}).filter((name) => name.includes("hat"))).toEqual([]);
     expect(shown(program, "mia~hat")).toEqual([]);
     expect(resolveImageItems(program, ["mia~hat"])).toEqual([]);
@@ -39,8 +39,8 @@ describe("only the colon marks an option in a directive", () => {
 
   it("keeps [[mia~hat]] unknown when [[mia:hat]] appears elsewhere in the project", () => {
     const program = compile("[[mia:hat]]\n[[mia~hat]]");
-    const missing = messages(program).filter((entry) => entry.message.startsWith("Cannot find image"));
-    expect(missing).toEqual([{ line: 1, message: expect.stringContaining("`mia~hat`") }]);
+    const missing = messages(program).filter((entry) => isUnresolved(entry.message, "image"));
+    expect(missing).toEqual([{ line: 1, message: coded("unresolved-name", { type: "image", name: "mia~hat" }) }]);
     expect(shown(program, "mia:hat").length).toBeGreaterThan(0);
     expect(shown(program, "mia~hat")).toEqual([]);
     expect(resolveImageItems(program, ["mia~hat"])).toEqual([]);
@@ -48,8 +48,8 @@ describe("only the colon marks an option in a directive", () => {
 
   it("reads a tilde-joined name with dotted options as one unknown name", () => {
     const program = compile("scene start\n  [[mia~face.happy~hat]]\nend\n");
-    const missing = messages(program).filter((entry) => entry.message.startsWith("Cannot find image"));
-    expect(missing).toEqual([{ line: 1, message: expect.stringContaining("`mia~face.happy~hat`") }]);
+    const missing = messages(program).filter((entry) => isUnresolved(entry.message, "image"));
+    expect(missing).toEqual([{ line: 1, message: coded("unresolved-name", { type: "image", name: "mia~face.happy~hat" }) }]);
     expect(shown(program, "mia~face.happy~hat")).toEqual([]);
   });
 

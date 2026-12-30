@@ -60,7 +60,7 @@ assert(first() == "first" and type(1) == "second")`,
   ])("%s", ([_, source], context) => {
     const { errorMessages, warningMessages, returnedOK } = runConformanceSource(source, context);
     expect(errorMessages).toEqual([]);
-    expect(warningMessages.filter((message) => message.includes("Cannot find variable"))).toEqual([]);
+    expect(warningMessages.filter((message) => message.includes("unresolved-variable"))).toEqual([]);
     expect(returnedOK).toBe(true);
   });
 });

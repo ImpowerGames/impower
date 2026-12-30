@@ -23,7 +23,8 @@ import {
   runFixesOf,
   type RunFix,
 } from "@impower/sparkdown/src/compiler/story";
-import { NO_START_SCENE_CODE, listedLayoutOf, redefinitionEdit, redefinitionOf, redundantDeclareOf, unknownPropertyOf } from "@impower/sparkdown/src/compiler/types";
+import { startSceneDiagnostics } from "@impower/sparkdown/src/compiler/validators";
+import { listedLayoutOf, redefinitionEdit, redefinitionOf, redundantDeclareOf, unknownPropertyOf } from "@impower/sparkdown/src/compiler/types";
 import type { Tree } from "@lezer/common";
 import {
   CodeAction,
@@ -140,7 +141,7 @@ const reportedFixes = (
   projectRoot?: string,
   tree?: Tree | null,
 ): CodeAction[] => {
-  if (diagnostic.code === NO_START_SCENE_CODE) {
+  if (diagnostic.code === startSceneDiagnostics["no-start-scene"].code) {
     const scene = tree && startSceneFixOf(document, tree);
     return scene
       ? [quickFix(START_SCENE_FIX_TITLE, START_SCENE_FIX_DONE, document, diagnostic, [scene])]

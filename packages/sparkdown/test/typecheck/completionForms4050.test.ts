@@ -200,7 +200,7 @@ describe("the names among the completions (I-4050)", () => {
     const reads = ["local worn = character.BOB.mood", "Hello {character.BOB.mood}."];
     const text = (...lines: string[]) => `${DEFINE}${inScene(...VALUES, ...lines)}`;
     const { warnings } = await readFresh(text(...reads, "& f(¦"));
-    expect(warnings).toEqual([expect.stringContaining("mood"), expect.stringContaining("mood")]);
+    expect(warnings).toEqual([expect.objectContaining({ value: expect.stringContaining("mood") }), expect.objectContaining({ value: expect.stringContaining("mood") })]);
     const found = await sparkdownCompletions(text(...reads, "& f(x, ¦"));
     expect(found.entries["worn"]).toMatchObject({ kind: "binding", type: "any" });
     expect(without(found, "worn")).toEqual(await sparkdownCompletions(text("& f(x, ¦")));
@@ -214,7 +214,7 @@ describe("the names among the completions (I-4050)", () => {
     const KIND = 'define item {\n  sharpness = 1\n}\n';
     const text = (...lines: string[]) => `${KIND}${block(...VALUES, "local sword = new item()", ...lines)}`;
     const { warnings } = await readFresh(text(`${mark}print(sword.sharpnes)`, "local a = sw¦ord"));
-    expect(warnings).toEqual([expect.stringContaining("sharpnes")]);
+    expect(warnings).toEqual([expect.objectContaining({ value: expect.stringContaining("sharpnes") })]);
     const { entries } = await sparkdownCompletions(text(`${mark}print(sword.sharpnes)`, `${mark}f(x, ¦`));
     expect(entries["sword"]).toMatchObject({ kind: "binding", type: "item" });
     expect(entries["n"]).toMatchObject({ type: "number", typeCorrect: "correct" });

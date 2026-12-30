@@ -2,6 +2,7 @@ import { describe, expect, it } from "vitest";
 import { SparkdownCompiler } from "../../src/compiler/SparkdownCompiler";
 import { SparkdownDocumentRegistry } from "../../src/compiler/documents/SparkdownDocumentRegistry";
 import type { File } from "../../src/compiler/types/programTypes";
+import { coded, reportText } from "../reportText";
 
 const uri = "file:///project/main.sd";
 const file = (path: string, type: "image" | "video"): File => ({
@@ -26,10 +27,10 @@ const diagnostics = (program: ReturnType<typeof compile>) =>
     line: d.range.start.line,
     character: d.range.start.character,
     severity: d.severity,
-    message: typeof d.message === "string" ? d.message : d.message.value,
+    message: reportText(d),
   }));
 const naming = (program: ReturnType<typeof compile>, name: string) =>
-  diagnostics(program).filter((d) => d.message.includes(`\`${name}\``));
+  diagnostics(program).filter((d) => d.message.includes(`"name":"${name}"`));
 const referenceIdsAt = (text: string, needle: string) => {
   const documents = new SparkdownDocumentRegistry(["references"]);
   documents.set({ textDocument: { uri, text, version: 1, languageId: "sparkdown" } });
@@ -67,7 +68,7 @@ describe("video names in image commands (I-1378)", () => {
 
   it("still reports a name that is neither an image nor a video", () => {
     const program = compile(`[[show backdrop nowhere]]\nA beat.\n`, [file("bunny_idle.webm", "video")]);
-    expect(naming(program, "nowhere").map((d) => d.message)).toEqual(["Cannot find image named `nowhere`"]);
+    expect(naming(program, "nowhere").map((d) => d.message)).toEqual([coded("unresolved-name", { type: "image", name: "nowhere" })]);
   });
 
   it("reports a name provided by both an image file and a video file on the show line", () => {
@@ -80,7 +81,7 @@ describe("video names in image commands (I-1378)", () => {
         line: 1,
         character: 16,
         severity: 1,
-        message: "`bunny` is defined as both an image and a video, so `[[show]]` and `[[animate]]` cannot tell which to display: rename one of them",
+        message: coded("image-and-video", { name: "bunny" }),
       },
     ]);
   });

@@ -51,7 +51,7 @@ describe("`aliases` on a character (#2282)", () => {
   test("a cue that is no character's name or alias still cannot find its character", () => {
     const { diagnostics } = diagnosticsOf(RAFFLES(`{ "STRANGER" }`) + scene(`  Stranger:\n    Hello.\n`));
     expect(diagnostics).toEqual([
-      { message: "Cannot find character named `Stranger`", severity: 2, text: "Stranger" },
+      { message: coded("unresolved-name", { type: "character", name: "Stranger" }), severity: 2, text: "Stranger" },
     ]);
   });
 
@@ -59,19 +59,19 @@ describe("`aliases` on a character (#2282)", () => {
     ["a value that is not a string", `{ "STRANGER", 3 }`, "3", coded("unquoted-alias")],
     ["a value that is not a list", `"STRANGER"`, `"STRANGER"`, coded("unquoted-alias")],
     ["an empty alias", `{ "STRANGER", "" }`, `""`, coded("empty-alias")],
-    ["the character's own `name`", `{ "RAFFLES" }`, "RAFFLES", "`RAFFLES` already names this character"],
-    ["the character's own define name", `{ "raffles" }`, "raffles", "`raffles` already names this character"],
-    ["another character's `name`", `{ "BUNNY" }`, "BUNNY", "`BUNNY` names the character `bunny`, so it cannot be an alias of `raffles`"],
-    ["another character's define name", `{ "bunny" }`, "bunny", "`bunny` names the character `bunny`, so it cannot be an alias of `raffles`"],
+    ["the character's own `name`", `{ "RAFFLES" }`, "RAFFLES", coded("alias-of-own-name", { alias: "RAFFLES" })],
+    ["the character's own define name", `{ "raffles" }`, "raffles", coded("alias-of-own-name", { alias: "raffles" })],
+    ["another character's `name`", `{ "BUNNY" }`, "BUNNY", coded("alias-of-other-character", { alias: "BUNNY", character_other: "bunny", character: "raffles" })],
+    ["another character's define name", `{ "bunny" }`, "bunny", coded("alias-of-other-character", { alias: "bunny", character_other: "bunny", character: "raffles" })],
   ])("%s is an error on the alias", (_label, aliases, text, message) => {
     const { diagnostics } = diagnosticsOf(RAFFLES(aliases) + scene(`  Hello.\n`));
-    expect(diagnostics).toEqual([{ message: expect.stringContaining(message), severity: 1, text }]);
+    expect(diagnostics).toEqual([{ message, severity: 1, text }]);
   });
 
   test("an escaped alias is checked by the name it spells", () => {
     expect(diagnosticsOf(RAFFLES(`{ "\\82AFFLES" }`) + scene(`  Hello.\n`)).diagnostics).toEqual([
       {
-        message: expect.stringContaining("`RAFFLES` already names this character"),
+        message: expect.stringContaining(coded("alias-of-own-name", { alias: "RAFFLES" })),
         severity: 1,
         text: "\\82AFFLES",
       },
@@ -79,8 +79,8 @@ describe("`aliases` on a character (#2282)", () => {
     expect(
       diagnosticsOf(RAFFLES(`{ "VISITOR", "\\86ISITOR" }`) + scene(`  Hello.\n`)).diagnostics,
     ).toEqual([
-      { message: "`VISITOR` is listed more than once in these aliases", severity: 1, text: "VISITOR" },
-      { message: "`VISITOR` is listed more than once in these aliases", severity: 1, text: "\\86ISITOR" },
+      { message: coded("repeated-alias", { alias: "VISITOR" }), severity: 1, text: "VISITOR" },
+      { message: coded("repeated-alias", { alias: "VISITOR" }), severity: 1, text: "\\86ISITOR" },
     ]);
   });
 
@@ -89,8 +89,8 @@ describe("`aliases` on a character (#2282)", () => {
       RAFFLES(`{ "STRANGER", "STRANGER?", "STRANGER" }`) + scene(`  Hello.\n`),
     );
     expect(diagnostics).toEqual([
-      { message: "`STRANGER` is listed more than once in these aliases", severity: 1, text: "STRANGER" },
-      { message: "`STRANGER` is listed more than once in these aliases", severity: 1, text: "STRANGER" },
+      { message: coded("repeated-alias", { alias: "STRANGER" }), severity: 1, text: "STRANGER" },
+      { message: coded("repeated-alias", { alias: "STRANGER" }), severity: 1, text: "STRANGER" },
     ]);
   });
 
@@ -130,12 +130,12 @@ describe("`aliases` on a character (#2282)", () => {
     expect(messages()).toEqual([]);
     edit(`name = "BUNNY"`, `name = "STRANGER"`, 2);
     const clash = messages();
-    expect(clash).toEqual(["2:15 `STRANGER` names the character `bunny`, so it cannot be an alias of `raffles`"]);
+    expect(clash).toEqual([`2:15 ${coded("alias-of-other-character", { alias: "STRANGER", character_other: "bunny", character: "raffles" })}`]);
     expect(clash).toEqual(cold(current));
     edit(`name = "STRANGER"`, `name = "BUNNY"\n  aliases = { "STRANGER" }`, 3);
     const shared = messages();
     expect(shared).toEqual([
-      "11:2 `STRANGER` is an alias of `raffles` and `bunny`, so this line names none of them: write `STRANGER as raffles` or `STRANGER as bunny` to say who speaks",
+      `11:2 ${coded("ambiguous-alias", { cue: "STRANGER", characters: "`raffles`", character_last: "bunny", cues: ["STRANGER as raffles", "STRANGER as bunny"] })}`,
     ]);
     expect(shared).toEqual(cold(current));
     edit(`\n  aliases = { "STRANGER" }\n}\n\nscene`, `\n}\n\nscene`, 4);
@@ -158,7 +158,7 @@ define character.bunny {
     expect(diagnostics).toEqual([
       {
         message:
-          "`???` is an alias of `raffles` and `bunny`, so this line names none of them: write `??? as raffles` or `??? as bunny` to say who speaks",
+          coded("ambiguous-alias", { cue: "???", characters: "`raffles`", character_last: "bunny", cues: ["??? as raffles", "??? as bunny"] }),
         severity: 2,
         text: "???",
       },

@@ -4,10 +4,10 @@ import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { describe, expect, test } from "vitest";
 import { SparkdownCompiler } from "../../src/compiler/SparkdownCompiler";
-import { NO_START_SCENE_MESSAGE } from "../../src/compiler/diagnostics/compilerDiagnostics";
 import { parseSource } from "./grammarSnapshot";
 import { guideExamples } from "./guideExamples";
 import { tokenize } from "./vscodeGrammarSnapshot";
+import { reportText } from "../reportText";
 
 const __dirname = dirname(fileURLToPath(import.meta.url));
 
@@ -121,8 +121,8 @@ describe("the Joining Lines guide's `>>` and tag examples (I-2747)", () => {
       });
       const program = compiler.compile({ textDocument: { uri } }).program;
       const messages = (program.diagnostics?.[uri] ?? [])
-        .map((d) => (typeof d.message === "string" ? d.message : d.message.value))
-        .filter((message) => message !== NO_START_SCENE_MESSAGE);
+        .filter((d) => d.code !== "no-start-scene")
+        .map((d) => (reportText(d)));
       expect(messages).toEqual([]);
     },
   );
@@ -218,7 +218,7 @@ describe("diagnostics on a line with `>>` (I-2747)", () => {
     });
     const program = compiler.compile({ textDocument: { uri } }).program;
     expect(
-      (program.diagnostics?.[uri] ?? []).map((d) => (typeof d.message === "string" ? d.message : d.message.value)),
+      (program.diagnostics?.[uri] ?? []).map((d) => (reportText(d))),
     ).toEqual([]);
   });
 });

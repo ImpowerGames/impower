@@ -317,19 +317,19 @@ layout duel {
       ["undeclared-line-target", "kind-prop-place"],
       [],
       [],
-      ["write-target", "variant-layouts", "variant-layouts"],
-      ["write-target", "kind-prop-place"],
-      ["unresolved-variable", "write-target", "kind-prop-place", "kind-prop-value"],
+      ["unknown-write-target", "variant-layouts", "variant-layouts"],
+      ["unknown-write-target", "kind-prop-place"],
+      ["unresolved-variable", "unknown-write-target", "kind-prop-place", "kind-prop-value"],
       [
         "unresolved-variable",
         "content-component-name",
         "undeclared-line-target",
-        "write-target",
+        "unknown-write-target",
         "kind-prop-place",
         "kind-prop-place",
         "kind-prop-value",
       ],
-      ["unresolved-variable", "content-component-name", "write-target", "kind-prop-place", "kind-prop-place", "kind-prop-value"],
+      ["unresolved-variable", "content-component-name", "unknown-write-target", "kind-prop-place", "kind-prop-place", "kind-prop-value"],
     ]);
   });
 });

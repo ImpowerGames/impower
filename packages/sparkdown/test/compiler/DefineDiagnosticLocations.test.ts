@@ -1,9 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { SparkdownCompiler } from "../../src/compiler/SparkdownCompiler";
 
-const message = (d: any): string =>
-  typeof d?.message === "string" ? d.message : (d?.message?.value ?? "");
-
 const script = (uri: string, text: string) => ({
   uri,
   type: "script",
@@ -23,7 +20,7 @@ const compile = (files: ReturnType<typeof script>[], entry: string) => {
 const undeclaredNameDiagnostics = (program: any) =>
   Object.entries(program.diagnostics ?? {}).flatMap(([uri, list]) =>
     (list as any[])
-      .filter((d) => /Cannot find variable named/.test(message(d)))
+      .filter((d) => d.code === "unresolved-variable")
       .map((d) => ({ uri, range: d.range })),
   );
 

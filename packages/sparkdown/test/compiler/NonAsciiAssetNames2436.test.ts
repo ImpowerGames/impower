@@ -1,6 +1,8 @@
 import { describe, expect, it } from "vitest";
 import { assetNameOf, imageFileNameOf } from "../../src/attributes/imageFileName";
 import { testCompiler } from "../engineUnderTest";
+import { reportText } from "../reportText";
+import { isUnresolved } from "../missingNames";
 
 const SCRIPT = "file:///proj/main.sd";
 
@@ -22,8 +24,8 @@ const missingAudio = (audioUri: string, ref: string) => {
   } as any);
   const program = compiler.compile({ textDocument: { uri: SCRIPT } }).program;
   return (program.diagnostics?.[SCRIPT] ?? [])
-    .map((d: any) => (typeof d.message === "string" ? d.message : d.message.value))
-    .filter((m: string) => m.startsWith("Cannot find audio"));
+    .map((d: any) => (reportText(d)))
+    .filter((m: string) => isUnresolved(m, "audio"));
 };
 
 describe("percent-encoded asset file names (I-2436)", () => {

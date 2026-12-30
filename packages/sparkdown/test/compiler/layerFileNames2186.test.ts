@@ -2,6 +2,7 @@ import { describe, expect, it } from "vitest";
 import { SparkdownCompiler } from "../../src/compiler/SparkdownCompiler";
 import type { SparkProgram } from "../../src/compiler/types/programTypes";
 import { SparkdownWorkspace } from "../../src/workspace/classes/SparkdownWorkspace";
+import { isCoded, reportText } from "../reportText";
 
 const workspace = Object.create(SparkdownWorkspace.prototype) as SparkdownWorkspace;
 workspace.loadConfiguration({ imageFiles: "**/*.{png,webp,svg}", audioFiles: "**/*.{wav,mp3}" });
@@ -40,9 +41,9 @@ const compile = (uris: readonly string[]): SparkProgram => {
 const collisions = (program: SparkProgram) =>
   Object.entries(program.diagnostics ?? {}).flatMap(([uri, diagnostics]) =>
     diagnostics
-      .map((d) => (typeof d.message === "string" ? d.message : d.message.value))
-      .filter((message) => message.startsWith("Asset name collision"))
-      .map((message) => `${uri.slice(uri.lastIndexOf("/") + 1)}: ${/`([^`]+)`/.exec(message)![1]}`),
+      .map((d) => (reportText(d)))
+      .filter((message) => isCoded(message, "asset-collision", "asset-collision-in-file"))
+      .map((message) => `${uri.slice(uri.lastIndexOf("/") + 1)}: ${/"name":"([^"]+)"/.exec(message)![1]}`),
   );
 
 const STACK = [`${P}/ava.png`, `${P}/ava@night.png`, `${P}/ava face.happy.png`, `${P}/ava face.sad.png`];

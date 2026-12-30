@@ -1,6 +1,7 @@
 import { describe, expect, test } from "vitest";
 import { SparkdownCompiler } from "../../src/compiler/SparkdownCompiler";
 import { compileSource } from "./compileSnapshot";
+import { coded, reportText } from "../reportText";
 
 function layoutAst(source: string): any {
   const entries = compileSource(source);
@@ -17,7 +18,7 @@ function diagnosticsFor(source: string): string[] {
   });
   const program = compiler.compile({ textDocument: { uri } }).program;
   return (program.diagnostics?.[uri] ?? []).map((d) =>
-    typeof d.message === "string" ? d.message : d.message.value,
+    reportText(d),
   );
 }
 
@@ -133,10 +134,10 @@ layout card {
 
   test("clearing a layout with no stream warns that it has none", () => {
     expect(diagnosticsFor(inStart("[[clear card]]"))).toEqual([
-      "`card` has no stream to clear.",
+      coded("clear-target", { layout: "card" }),
     ]);
     expect(diagnosticsFor(inStart("[[clear textbox]]"))).toEqual([
-      "`textbox` has no stream to clear.",
+      coded("clear-target", { layout: "textbox" }),
     ]);
   });
 });

@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { reports, SCENE, STRICT } from "./typeReports";
 import { lines } from "./undeclaredPropertyReports";
+import { undeclaredKey, undeclaredProperty, unknownProperty } from "../missingNames";
 
 const kind = (block: string) => lines("define tool {", `  b { ${block} }`, "}");
 const EMPTY = lines("define tool.base { }");
@@ -12,7 +13,7 @@ const inBothModes = async (text: string): Promise<string[]> => {
   return found;
 };
 
-const cannotAdd = (owner: string) => `other: Cannot add property \`other\` to ${owner}. To add it on purpose, write \`declare other\`.`;
+const cannotAdd = (owner: string) => `other: ${unknownProperty("other", owner, "other")}`;
 
 describe("a definition of a kind whose block holds a named property and an item (I-4749)", () => {
   it.each<[string, string]>([
@@ -57,8 +58,8 @@ describe("a definition of a kind whose block holds a named property and an item 
     const script = EMPTY + lines("scene start", "  & local t: tool = tool.base", "  & tool.base.b[1].other = 2", "  & local o = tool.b[1].other", "  {t.b[1].other} {o}", "end");
     expect(await inBothModes(kind("a = 1, { c = 1, ... }") + script)).toEqual([]);
     expect(await inBothModes(kind("a = 1, { c = 1 }") + script)).toEqual([
-      "other: Cannot add property `other` to tool `base`",
-      "other: Key `other` not found in table `tool`",
+      `other: ${undeclaredProperty("other", "tool `base`")}`,
+      `other: ${undeclaredKey("other", "tool")}`,
     ]);
   });
 

@@ -10,6 +10,8 @@ import {
 } from "../program/programHarness";
 import { messageOf } from "./luauSyntaxReadings";
 import { inPositionOrder, officialErrorList } from "./officialSyntax";
+import { coded } from "../reportText";
+import { isUnresolved } from "../missingNames";
 
 const RECOVERY_NAME = "%error-id%";
 
@@ -110,7 +112,7 @@ describe("a name the author left out (I-2069)", () => {
     const text = `${luau}scene start\n  & greet()\n  : hi\n  done\nend\n`;
     const { program, logged } = compileQuietly(text);
     expect(errorsWithRanges(program)).toEqual(officialErrorList(luau));
-    expect(warningsOf(program).filter(([, message]) => message.startsWith("Cannot find"))).toEqual([]);
+    expect(warningsOf(program).filter(([, message]) => isUnresolved(message))).toEqual([]);
     expect(holdsRecoveryName(program)).toBe(false);
     expect(logged).toEqual([]);
     expect(play(text, context)).toEqual({ text: "hi\n", errors: [] });
@@ -132,9 +134,9 @@ describe("a name the author left out (I-2069)", () => {
 
   test("an unknown name beside a cut-short header is still reported", () => {
     const { program } = compileQuietly("function greet:\nend\nstore other = { missing }\nscene start\n  & greet()\n  : got {absent}\n  done\nend\n");
-    expect(warningsOf(program).filter(([, message]) => message.startsWith("Cannot find"))).toEqual([
-      [2, "Cannot find variable named `missing`"],
-      [5, "Cannot find variable named `absent`"],
+    expect(warningsOf(program).filter(([, message]) => isUnresolved(message))).toEqual([
+      [2, coded("unresolved-variable", { name: "missing" })],
+      [5, coded("unresolved-variable", { name: "absent" })],
     ]);
   });
 

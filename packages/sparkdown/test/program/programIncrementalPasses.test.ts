@@ -24,6 +24,8 @@ import {
   rootChunks,
   storyBeats,
 } from "./programHarness";
+import { REDEFINITION_CODES } from "../../src/compiler/validators/statement/redefinitions";
+import { isCoded, reportText } from "../reportText";
 
 const CHARACTERS = "inmemory:///scripts/characters.sd";
 
@@ -946,16 +948,16 @@ describe("a naming collision", () => {
     ].join("\n");
     const duplicate = 'define character.raffles {\n  name = "Again"\n}\n\n';
     const s = session({ [MAIN_URI]: text });
-    expect(messages(s.program).filter((m) => m.includes("Redefinition of"))).toEqual([]);
+    expect(messages(s.program).filter((m) => isRedefinition(m))).toEqual([]);
     s.edit("scene MAIN", `${duplicate}scene MAIN`);
-    const reported = messages(s.program).filter((m) => m.includes("Redefinition of character `raffles`"));
+    const reported = messages(s.program).filter((m) => isRedefinition(m) && m.includes("character `raffles`"));
     expect(reported.length).toBeGreaterThan(0);
-    expect(reported.some((m) => /line 1\b/.test(m))).toBe(true);
+    expect(reported.some((m) => m.includes('"line":1'))).toBe(true);
     expect(collisionLines(s.program)).toContain(text.split("\n").indexOf("scene MAIN"));
     expect(messages(s.program)).toEqual(messages(cold({ [MAIN_URI]: s.text })));
     expect(s.store.passesLastBuild.identity).toBeLessThanOrEqual(4);
     s.edit(duplicate, "");
-    expect(messages(s.program).filter((m) => m.includes("Redefinition of"))).toEqual([]);
+    expect(messages(s.program).filter((m) => isRedefinition(m))).toEqual([]);
   });
 });
 
@@ -1085,19 +1087,18 @@ describe("a construct the program cannot compile, written and removed by edits",
 
 function messages(program: SparkProgram): string[] {
   return Object.values(program.diagnostics ?? {}).flatMap((list) =>
-    list.map(messageText),
+    list.map(reportText),
   );
 }
 
 const exportedSymbols = (chunk: ProgramChunk): number[] =>
   Array.from({ length: exportCount(chunk) }, (_, r) => exportSymbol(chunk, r));
 
-const messageText = (d: { message: unknown }): string =>
-  typeof d.message === "string" ? d.message : String((d.message as { value?: string })?.value ?? "");
+const isRedefinition = (text: string) => isCoded(text, ...REDEFINITION_CODES);
 
 function collisionLines(program: SparkProgram): number[] {
   return (program.diagnostics?.[MAIN_URI] ?? [])
-    .filter((d) => messageText(d).includes("Redefinition of"))
+    .filter((d) => REDEFINITION_CODES.has(String(d.code)))
     .map((d) => d.range.start.line);
 }
 

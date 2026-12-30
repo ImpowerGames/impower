@@ -1,6 +1,6 @@
 import { describe, expect, test, vi } from "vitest";
 import { DiagnosticSeverity } from "../../src/compiler/types/diagnosticTypes";
-import { TYPEWRITER_EFFECT_CODE } from "../../src/compiler/validators/statement/typewriterEffects";
+import typewriterEffects from "../../src/compiler/validators/statement/typewriterEffects.diagnostics";
 import { reportText } from "../reportText";
 import { compileTyped } from "./compiledTypes";
 import { inScene, livingSession, STRICT, withoutUnused, written } from "./typeReports";
@@ -16,6 +16,8 @@ const MODES = [
 const HELD = lines('store held_text = "nope"', 'const FIXED = "nope"', "function give(): any", '  return "nope"', "end");
 
 const effect = (name: string) => lines(`define texteffect.${name} {`, "  keyframes {", '    { rotate = "-6deg" }', '    { rotate = "6deg" }', "  }", "}");
+
+const { "typewriter-effect": UNKNOWN, "unnamed-typewriter-effect": UNNAMED } = typewriterEffects;
 
 const toldIn = async (text: string) => {
   const { program } = await compileTyped(compilerOf({ [MAIN]: text }), MAIN);
@@ -41,14 +43,14 @@ describe.each(MODES)("the effects in the table given to new typewriter, in %s (I
     ['colon_effect = ""', '""'],
   ])("%s has the report of a define", async (value, at) => {
     const inTable = await toldIn(made(`{ ${value} }`, mode));
-    expect(inTable).toMatchObject([{ at, code: TYPEWRITER_EFFECT_CODE, severity: DiagnosticSeverity.Error }]);
+    expect(inTable).toMatchObject([{ at, code: (at === '""' ? UNNAMED : UNKNOWN).code, severity: DiagnosticSeverity.Error }]);
     expect(await toldIn(defined(value, mode))).toEqual(inTable);
   });
 
   test.each(['tilde_effect = "wavy"', String.raw`tilde_effect = "wav\121"`, 'colon_effect = "shaky"', "tilde_effect = false", "tilde_effect = 5", "tilde_effect = true"])("%s is told as in a define", async (value) => {
     const inTable = await toldIn(made(`{ ${value} }`, mode));
     expect(inTable).toEqual(await toldIn(defined(value, mode)));
-    expect(inTable.filter(({ code }) => code === TYPEWRITER_EFFECT_CODE)).toEqual([]);
+    expect(inTable.filter(({ code }) => code === UNKNOWN.code || code === UNNAMED.code)).toEqual([]);
   });
 
   test.each([
@@ -81,12 +83,12 @@ test.each([
   ["a story line", inScene('Made {(new typewriter { tilde_effect = "nope" }).tilde_effect}.')],
   ["a table over several lines", inScene("& local _made = new typewriter {", '    colon_effect = "wavy",', '    tilde_effect = "nope",', "  }", "Made.")],
 ])("in %s", async (_, text) => {
-  expect(await toldIn(text)).toMatchObject([{ at: '"nope"', code: TYPEWRITER_EFFECT_CODE }]);
+  expect(await toldIn(text)).toMatchObject([{ at: '"nope"', code: UNKNOWN.code }]);
 });
 
 test("a local that nothing assigns counts as its text", async () => {
   const use = "& local _made = new typewriter { tilde_effect = s }";
-  expect(await toldIn(inScene('& local s = "nope"', use, "Made."))).toMatchObject([{ at: "s", code: TYPEWRITER_EFFECT_CODE }]);
+  expect(await toldIn(inScene('& local s = "nope"', use, "Made."))).toMatchObject([{ at: "s", code: UNKNOWN.code }]);
   expect(await toldIn(inScene('& local s = "wavy"', use, "Made."))).toEqual([]);
   expect(await toldIn(inScene('& local s = "nope"', '& s = "wavy"', use, "Made."))).toEqual([]);
 });

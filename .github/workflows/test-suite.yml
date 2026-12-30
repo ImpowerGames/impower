@@ -78,7 +78,7 @@ jobs:
           - { package: packages/sparkdown-language-server, shard: 1, shards: 1 }
     name: ${{ matrix.name || matrix.package }}${{ matrix.shards > 1 && format(' ({0}/{1})', matrix.shard, matrix.shards) || '' }}
     runs-on: ubuntu-latest
-    timeout-minutes: 30
+    timeout-minutes: 45
     steps:
       - name: Checkout
         uses: actions/checkout@v4

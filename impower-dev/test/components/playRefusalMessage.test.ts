@@ -1,7 +1,7 @@
 import { h, render } from "preact";
 import { act } from "preact/test-utils";
 import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
-import { NO_START_SCENE_MESSAGE } from "@impower/sparkdown/src/compiler/diagnostics";
+import { startSceneDiagnostics } from "@impower/sparkdown/src/compiler/validators";
 
 const env = vi.hoisted(() => ({
   revealDocument: undefined as unknown as ReturnType<typeof import("vitest").vi.fn>,
@@ -87,7 +87,8 @@ const realWindow = {
   },
 };
 
-const MESSAGE = `Can't play: ${NO_START_SCENE_MESSAGE}`;
+const NO_START_SCENE = startSceneDiagnostics["no-start-scene"].text;
+const MESSAGE = `Can't play: ${NO_START_SCENE}`;
 
 let host: HTMLDivElement | undefined;
 let before: typeof workspace.current;
@@ -110,7 +111,7 @@ const reportProblemOnFirstLine = () =>
       [MAIN]: [
         {
           range: { start: { line: 0, character: 0 }, end: { line: 0, character: 5 } },
-          message: NO_START_SCENE_MESSAGE,
+          message: NO_START_SCENE,
           severity: 1,
         },
       ],
@@ -162,7 +163,7 @@ afterEach(async () => {
 describe("Play refused because the story has no scene named start", () => {
   it("writes the reason in the preview, not only in a tooltip, and its press opens the entry script at the problem's line", async () => {
     await mount(Preview);
-    await setGame({ playRefusal: NO_START_SCENE_MESSAGE });
+    await setGame({ playRefusal: NO_START_SCENE });
     await reportProblemOnFirstLine();
     const message = paneMessage();
     expect(message).not.toBeNull();
@@ -175,7 +176,7 @@ describe("Play refused because the story has no scene named start", () => {
   it("writes the reason on the phone strip, and its press opens the entry script at the problem's line", async () => {
     phone = true;
     await mount(StoryPreview);
-    await setGame({ playRefusal: NO_START_SCENE_MESSAGE });
+    await setGame({ playRefusal: NO_START_SCENE });
     await reportProblemOnFirstLine();
     const status = stripMessage();
     expect(status).not.toBeNull();
@@ -187,7 +188,7 @@ describe("Play refused because the story has no scene named start", () => {
 
   it("opens the entry script's first line when the problem has not reached the Problems list yet", async () => {
     await mount(Preview);
-    await setGame({ playRefusal: NO_START_SCENE_MESSAGE });
+    await setGame({ playRefusal: NO_START_SCENE });
     const message = paneMessage();
     expect(message!.textContent).toBe(`${MESSAGE}. Go to Main, line 1`);
     await act(async () => message!.click());
@@ -196,14 +197,14 @@ describe("Play refused because the story has no scene named start", () => {
 
   it("drops the message from the preview and the strip once a start scene compiles", async () => {
     await mount(Preview);
-    await setGame({ playRefusal: NO_START_SCENE_MESSAGE });
+    await setGame({ playRefusal: NO_START_SCENE });
     expect(paneMessage()).not.toBeNull();
     await setGame({});
     expect(paneMessage()).toBeNull();
     await act(async () => render(null, host!));
     phone = true;
     await act(async () => render(h(StoryPreview, {}), host!));
-    await setGame({ playRefusal: NO_START_SCENE_MESSAGE });
+    await setGame({ playRefusal: NO_START_SCENE });
     expect(stripMessage()).not.toBeNull();
     await setGame({});
     expect(stripMessage()).toBeNull();

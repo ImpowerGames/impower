@@ -1,11 +1,11 @@
 import { SHOWING_STATE } from "../../syntax/styleConstants";
-import { DiagnosticSeverity } from "../../types/diagnosticTypes";
+import { report } from "../../diagnostics/defineDiagnostics.ts";
 import { inPlainDefineKey, selectorRefusalAt } from "../../syntax/styleSyntax";
 import type { NodeView, StatementValidator } from "../contracts";
+import { validationDiagnostic } from "../syntax/validationOutcome";
 import { SHOWING_NAMED } from "../tables/layoutElements";
 import { statementReader } from "../viewReader";
-
-export const SHOWING_NAME_CODE = "showing-name";
+import diagnostics from "./showingNames.diagnostics.ts";
 
 export const SHOWING_NAMES: StatementValidator<NodeView> = {
   name: "showing-names",
@@ -18,15 +18,6 @@ export const SHOWING_NAMES: StatementValidator<NodeView> = {
     const name = parameters?.[1]?.trim();
     if (!parameters || !name || read.get(SHOWING_NAMED, name)) return [];
     const from = node.to + 1 + parameters[1]!.indexOf(name);
-    return [
-      {
-        kind: "diagnostic",
-        from,
-        to: from + name.length,
-        code: SHOWING_NAME_CODE,
-        severity: DiagnosticSeverity.Warning,
-        message: { kind: "markdown", value: `No layout or element is named \`${name}\`.` },
-      },
-    ];
+    return [validationDiagnostic(report(diagnostics["showing-name"], { name }), from, from + name.length)];
   },
 };

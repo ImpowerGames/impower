@@ -2,7 +2,7 @@
 // story loop's header ends at its line, so each condition below is story
 // and each loop is missing it. In a function (the sibling fixture
 // loop-condition-next-line-in-function-1344) the condition still begins
-// on the next line.
+// in the next line.
 scene start
   for
     i = 1, 3

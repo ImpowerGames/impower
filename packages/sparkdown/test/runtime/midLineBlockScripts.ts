@@ -424,7 +424,7 @@ const emptyAfter = (where: Place): BlockScript => {
 };
 
 const emptyIn = (name: string, lines: Line[], beats: Beat[]): BlockScript => ({
-  name: `a cue without lines ${name}`,
+  name,
   written: {},
   formatted: script([[0, "scene start"], ...lines, [0, "end"]]),
   beats,
@@ -436,14 +436,14 @@ export const AFTER_EMPTY_BLOCK: BlockScript[] = [
   ...COMMENT_LINES.flatMap(([name, comment]) => [
     withBlanksAfterComments(
       emptyIn(
-        `but ${name}`,
+        `a cue without lines but ${name}`,
         [[1, "cycle"], [2, "| GUIDE:"], [4, comment], [2, "Narration."], [2, "| Other."], [1, "end"]],
         [silent("GUIDE"), NARRATION],
       ),
     ),
     withBlanksAfterComments(
       emptyIn(
-        `on a line of its own but ${name}`,
+        `a cue without lines on a line of its own but ${name}`,
         [[1, "if gold > 1 then"], [2, "GUIDE:"], [3, comment], [2, "Narration."], [1, "end"]],
         [silent("GUIDE"), NARRATION],
       ),
@@ -451,7 +451,7 @@ export const AFTER_EMPTY_BLOCK: BlockScript[] = [
   ]),
   emptyAfter(place("an arm's `|`", [[1, "cycle"]], [2, "|"], 3, [[2, "| Other."], [1, "end"]])),
   emptyIn(
-    "before an if and a cue with lines",
+    "a cue without lines before an if and a cue with lines",
     [
       [1, "cycle"],
       [2, "| GUIDE:"],
@@ -466,7 +466,7 @@ export const AFTER_EMPTY_BLOCK: BlockScript[] = [
     [silent("GUIDE"), ["Rich.", "action:"], ["Hi.", "dialogue:BOB"]],
   ),
   emptyIn(
-    "on a line of its own",
+    "a cue without lines on a line of its own",
     [[1, "if gold > 1 then"], [2, "GUIDE:"], [2, "Narration."], [1, "end"]],
     [silent("GUIDE"), NARRATION],
   ),

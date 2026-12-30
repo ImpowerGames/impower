@@ -1,7 +1,6 @@
 import "./compileSnapshot";
 import { describe, expect, test } from "vitest";
 import { SparkdownCompiler } from "../../src/compiler/SparkdownCompiler";
-import { NO_START_SCENE_MESSAGE } from "../../src/compiler/diagnostics/compilerDiagnostics";
 import { parseSource } from "./grammarSnapshot";
 import {
   asScript,
@@ -11,6 +10,7 @@ import {
   isLayoutFragment,
   type GuideExample,
 } from "./guideExamples";
+import { reportText } from "../reportText";
 
 const DECLARATIONS = new Set([
   "LuauDefine",
@@ -123,12 +123,7 @@ function errorsIn(code: string, declarations: Declaration[]): string[] {
     if (code[i] === "\n") lineStarts.push(i + 1);
   }
   return (program.diagnostics?.[URI] ?? [])
-    .filter((d) => d.severity === 1)
-    .filter(
-      (d) =>
-        (typeof d.message === "string" ? d.message : d.message.value) !==
-        NO_START_SCENE_MESSAGE,
-    )
+    .filter((d) => d.severity === 1 && d.code !== "no-start-scene")
     .filter((d) => {
       const offset =
         (lineStarts[d.range.start.line] ?? code.length) +
@@ -138,7 +133,7 @@ function errorsIn(code: string, declarations: Declaration[]): string[] {
     .map(
       (d) =>
         `${d.range.start.line + 1}: ${
-          typeof d.message === "string" ? d.message : d.message.value
+          reportText(d)
         }`,
     );
 }

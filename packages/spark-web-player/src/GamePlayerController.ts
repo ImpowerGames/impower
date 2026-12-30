@@ -66,6 +66,7 @@ import { HeldReports } from "./utils/HeldReports";
 import type { PreviewUpdateOptions } from "./utils/PreviewUpdateOptions";
 import { reportUnlessRestarted } from "./utils/reportUnlessRestarted";
 import {
+  gameStartingValues,
   restoreWorkerDebugger,
   type GamePlayerOptions,
 } from "./utils/restoreWorkerDebugger";
@@ -153,7 +154,7 @@ import { ConnectPlayMessage } from "./main/workers/messages/ConnectPlayMessage";
 import { NO_BEAT_REFUSAL, PlayMessage } from "./main/workers/messages/PlayMessage";
 import { startRefusalAt } from "./main/utils/startRefusal";
 import { StartPlayMessage } from "./main/workers/messages/StartPlayMessage";
-import { StopPlayMessage } from "./main/workers/messages/StopPlayMessage";
+import { StopPlayMessage, type StopPlayResult } from "./main/workers/messages/StopPlayMessage";
 import { conflate } from "./utils/conflate";
 import { describeSimulationFailure } from "./utils/describeSimulationFailure";
 import { programIdentity, type IdentifiableProgram } from "./utils/programIdentity";
@@ -178,14 +179,21 @@ import { DidChangeRouteTogglesMessage } from "@impower/spark-editor-protocol/src
 import { ShowDocumentMessage } from "@impower/spark-editor-protocol/src/protocols/window/ShowDocumentMessage";
 import { SetStartingValuesMessage } from "@impower/spark-editor-protocol/src/protocols/preview/SetStartingValuesMessage";
 import { ChangeStartingValuesMessage } from "@impower/spark-editor-protocol/src/protocols/preview/ChangeStartingValuesMessage";
-import { SetGameStartingValuesMessage } from "@impower/spark-engine/src/game/core/classes/messages/SetGameStartingValuesMessage";
+import { RecordPlayedValuesMessage } from "@impower/spark-editor-protocol/src/protocols/preview/RecordPlayedValuesMessage";
+import {
+  playedValuesFrom,
+  recordPlayedValues,
+} from "@impower/sparkdown/src/program/playedValues";
+import {
+  SetGameStartingValuesMessage,
+  type SetGameStartingValuesParams,
+} from "@impower/spark-engine/src/game/core/classes/messages/SetGameStartingValuesMessage";
 import { GetGameStartingValueListingMessage } from "@impower/spark-engine/src/game/core/classes/messages/GetGameStartingValueListingMessage";
 import {
   listingItems,
   ownEntry,
   startingValuesFrom,
   type StartingValueListing,
-  type StartingValues,
   type StartingValueSet,
 } from "@impower/sparkdown/src/program/startingValueLiterals";
 import { START_FLOW_NAME } from "@impower/sparkdown/src/program/ProgramSymbols";
@@ -197,10 +205,15 @@ import {
   drafted,
   emptyFields,
   fieldsView,
+  heldPlayed,
   hostSent,
   resetAll,
+  runAnswered,
+  runRecorded,
+  shownPlayed,
   shownValues,
   startChanged,
+  type PlayedForget,
   type StartingValuesFields,
 } from "./route/startingValuesFields";
 import type { StartingValuesEvents } from "./route/StartingValuesViews";
@@ -269,6 +282,12 @@ export function setWorkspace(
 }
 
 let markControllerListening: () => void = () => {};
+
+const appliedStartingValues = (sent: SetGameStartingValuesParams | undefined): string =>
+  JSON.stringify([
+    sent?.values ?? null,
+    (sent?.followPlayed !== false && sent?.played) || {},
+  ]);
 
 const controllerListening = new Promise<void>((resolve) => {
   markControllerListening = resolve;
@@ -387,6 +406,10 @@ export class GamePlayerController {
     previewAgain: () => this.previewSteered(),
   });
   protected _valueFields: StartingValuesFields = emptyFields();
+
+  protected _playedNotSaved = false;
+
+  protected _valuesUnanswered = 0;
 
   protected _valuesShownStart?: string;
 
@@ -1039,6 +1062,9 @@ export class GamePlayerController {
                 ? this._listing.listing
                 : undefined,
             search: this._valuesSearch,
+            ...(this._playedNotSaved && shownPlayed(this._valueFields)
+              ? { playedNotSaved: true as const }
+              : {}),
             ...(loaded
               ? {
                   loaded: {
@@ -1137,6 +1163,12 @@ export class GamePlayerController {
       case "clear":
         this.valuesEvents.onClear(event.key);
         return;
+      case "forget":
+        this.valuesEvents.onForget(event.key);
+        return;
+      case "forgetAll":
+        this.valuesEvents.onForgetAll();
+        return;
       case "draft":
         this.valuesEvents.onDraft(event.key, event.text);
         return;
@@ -1201,6 +1233,18 @@ export class GamePlayerController {
       this._loaded = undefined;
       void this.changeValues({ [key]: null });
     },
+    onForget: (key) => {
+      this._loaded = undefined;
+      void this.changeValues({}, { keys: [key] });
+    },
+    onForgetAll: () => {
+      const start = this.valuesStart();
+      const played = ownEntry(shownPlayed(this._valueFields), start ?? "");
+      if (played) {
+        this._loaded = undefined;
+        void this.changeValues({}, { keys: Object.keys(played.values), all: true });
+      }
+    },
     onDraft: (key, text) => {
       const start = this.valuesStart();
       if (start !== undefined) {
@@ -1217,8 +1261,8 @@ export class GamePlayerController {
       this._valueFields = reset.state;
       this._loaded = undefined;
       this.renderRoute();
-      if (Object.keys(reset.changes).length > 0) {
-        void this.changeValues(reset.changes);
+      if (Object.keys(reset.changes).length > 0 || reset.forget) {
+        void this.changeValues(reset.changes, reset.forget);
       }
     },
     onSearch: (search) => {
@@ -1233,41 +1277,80 @@ export class GamePlayerController {
 
   protected async changeValues(
     changes: Record<string, string | null>,
+    forget?: PlayedForget,
   ): Promise<boolean> {
     const start = this.valuesStart();
     if (start === undefined || !this._valueFields.kept) {
       return false;
     }
-    const change = changed(this._valueFields, start, changes);
+    const change = changed(this._valueFields, start, changes, forget);
     this._valueFields = change.state;
+    this._playedNotSaved = false;
     this.renderRoute();
     let saved = true;
     try {
       await this.requestHost(ChangeStartingValuesMessage.type, {
         start,
         changes,
+        ...(forget
+          ? forget.all
+            ? { forgetAll: true }
+            : { forget: [...forget.keys] }
+          : {}),
       });
     } catch {
       saved = false;
     }
     this._valueFields = answered(this._valueFields, start, change, saved);
     this.renderRoute();
-    if (saved && this._valueFields.kept) {
-      await this.applyStartingValues(this._valueFields.kept);
+    if (saved) {
+      await this.applyStartingValues();
     }
     return saved;
+  }
+
+  protected async valuesRunEnded({
+    playedValues: record,
+  }: Pick<StopPlayResult, "playedValues">) {
+    if (!record || !this._valueFields.played) {
+      return;
+    }
+    if ("lost" in record) {
+      this._playedNotSaved = true;
+      this.renderRoute();
+      return;
+    }
+    if (this._options?.playedValues && this._valuesUnanswered === 0) {
+      this._options.playedValues = recordPlayedValues(this._options.playedValues, record.run);
+    }
+    const { state, edit } = runRecorded(this._valueFields, record.run);
+    this._valueFields = state;
+    this._playedNotSaved = false;
+    this.renderRoute();
+    const telling = this.applyStartingValues();
+    let saved = true;
+    try {
+      await this.requestHost(RecordPlayedValuesMessage.type, { played: record.run });
+    } catch {
+      saved = false;
+    }
+    await telling;
+    this._valueFields = runAnswered(this._valueFields, edit, saved);
+    this._playedNotSaved ||= !saved;
+    this.renderRoute();
+    await this.applyStartingValues();
   }
 
   protected async loadSave(id: string) {
     this._loadSaveOpen = false;
     const start = this.valuesStart();
     const record = this._saves.record(id);
-    const after =
+    const saved =
       start !== undefined && record ? await this._saves.startingValuesOf(id, start) : undefined;
     if (
       start === undefined ||
       !record ||
-      !after ||
+      !saved ||
       !this._valueFields.kept ||
       this.valuesStart() !== start
     ) {
@@ -1277,17 +1360,27 @@ export class GamePlayerController {
     const before = {
       ...ownEntry(shownValues(this._valueFields), start),
     };
+    const after = { ...this.firstValuesOverPlayed(start), ...saved };
     const changes: Record<string, string | null> = {
       ...Object.fromEntries(Object.keys(before).map((key) => [key, null])),
       ...after,
     };
     this._loaded = { start, name: record.name, before, after };
     const loaded = this._loaded;
-    const saved = await this.changeValues(changes);
-    if (this._loaded === loaded && !saved) {
+    if (!(await this.changeValues(changes)) && this._loaded === loaded) {
       this._loaded = { ...loaded, failed: true };
       this.renderRoute();
     }
+  }
+
+  protected firstValuesOverPlayed(start: string): StartingValueSet {
+    const played = ownEntry(shownPlayed(this._valueFields), start);
+    return Object.fromEntries(
+      Object.keys(played?.values ?? {}).flatMap((key) => {
+        const first = this.firstValueOf(key);
+        return first === undefined ? [] : [[key, first]];
+      }),
+    );
   }
 
   protected undoLoad = () => {
@@ -2621,31 +2714,45 @@ export class GamePlayerController {
   protected handleSetStartingValues = async (
     message: SetStartingValuesMessage.Request,
   ) => {
-    const values = startingValuesFrom(message.params.values);
-    this._valueFields = hostSent(this._valueFields, values);
+    const { values, played } = message.params;
+    this._valueFields = hostSent(
+      this._valueFields,
+      startingValuesFrom(values),
+      played && playedValuesFrom(played),
+    );
     this.renderRoute();
-    await this.applyStartingValues(values);
+    await this.applyStartingValues();
     return SetStartingValuesMessage.type.response(message.id, {});
   };
 
-  protected async applyStartingValues(values: StartingValues) {
-    if (
-      JSON.stringify(values) ===
-      JSON.stringify(this._options?.startingValues ?? null)
-    ) {
-      return;
+  protected async applyStartingValues() {
+    if (await this.tellStartingValues()) {
+      await this.redrawIdlePreview();
     }
-    if (this._options) {
-      this._options.startingValues = values;
-    } else {
-      this._options = { startingValues: values };
+  }
+
+  protected async tellStartingValues(): Promise<boolean> {
+    const held: GamePlayerOptions = {
+      startingValues: this._valueFields.kept,
+      playedValues: heldPlayed(this._valueFields),
+      followPlayedValues: this._valueFields.followsPlayed,
+    };
+    const next = gameStartingValues(held);
+    const told = gameStartingValues(this._options ?? {});
+    if (!next || JSON.stringify(told) === JSON.stringify(next)) {
+      return false;
     }
+    const starts = appliedStartingValues(told) !== appliedStartingValues(next);
+    this._options = Object.assign(this._options ?? {}, held);
+    this._valuesUnanswered += 1;
     try {
-      await this.askWorkerGame(SetGameStartingValuesMessage.type, { values });
+      await this.askWorkerGame(SetGameStartingValuesMessage.type, next);
     } catch (e) {
       reportUnlessRestarted(e);
+    } finally {
+      this._valuesUnanswered -= 1;
     }
-    await this.redrawIdlePreview();
+    return starts;
   }
 
   protected handleSetStartingDisplayMode = async (
@@ -2684,7 +2791,15 @@ export class GamePlayerController {
   }
 
   protected handleSetRoutePins = async (message: SetRoutePinsMessage.Request) => {
-    await this._routeChoices.take(message.params);
+    this._valueFields = {
+      ...this._valueFields,
+      followsPlayed: message.params.followPlayed !== false,
+    };
+    const telling = this.tellStartingValues();
+    const previewed = await this._routeChoices.take(message.params);
+    if ((await telling) && !previewed) {
+      await this.redrawIdlePreview();
+    }
     return SetRoutePinsMessage.type.response(message.id, {});
   };
 
@@ -3260,7 +3375,7 @@ export class GamePlayerController {
       if (play.run != null) {
         link
           .request(StopPlayMessage.type, { run: play.run })
-          .then((stopped) => this._routeChoices.runEnded(stopped))
+          .then((stopped) => this.runEnded(stopped))
           .catch((e) => reportUnlessRestarted(e));
       }
       return false;
@@ -3281,7 +3396,7 @@ export class GamePlayerController {
         ...(save !== undefined ? { save } : {}),
       });
       play.run = built.run;
-      void this._routeChoices.runEnded(built);
+      void this.runEnded(built);
       if (built.refusal) {
         if (current()) {
           this._workerPlay = undefined;
@@ -3397,6 +3512,15 @@ export class GamePlayerController {
     }
   }
 
+  protected runEnded(
+    ended: Pick<StopPlayResult, "choices" | "played" | "playedValues">,
+  ): Promise<unknown> {
+    return Promise.all([
+      this._routeChoices.runEnded(ended),
+      this.valuesRunEnded(ended),
+    ]);
+  }
+
   protected async endWorkerPlay(): Promise<DocumentLocation | null> {
     const play = this._workerPlay;
     if (!play) {
@@ -3422,7 +3546,7 @@ export class GamePlayerController {
         this._routeState = { ...this._routeState, lastRun: stopped.choices };
       }
       if (stopped) {
-        void this._routeChoices.runEnded(stopped);
+        void this.runEnded(stopped);
       }
       return stopped?.location ?? null;
     } catch (e) {

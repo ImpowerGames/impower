@@ -1,6 +1,8 @@
 import { describe, expect, test } from "vitest";
 import { inScene, reports, STRICT } from "./typeReports";
 import { lines } from "./undeclaredPropertyReports";
+import { coded } from "../reportText";
+import { undeclaredKey } from "../missingNames";
 
 const LIMIT = 240_000;
 const MODES = ["", STRICT];
@@ -11,8 +13,8 @@ const web = (size: number) => {
 };
 const item = (type: string, value = "nil") => lines("define item {", `  look: ${type} = ${value}`, "}", "define item.sword {}");
 
-const unfound = (key: string, meant?: string) => `${key}: Key \`${key}\` not found in table \`sword\`${meant ? `. Did you mean \`${meant}\`?` : ""}`;
-const unwritable = (key: string) => `${key}: Cannot add property \`${key}\` to item \`sword\``;
+const unfound = (key: string, meant?: string) => `${key}: ${undeclaredKey(key, "sword", meant)}`;
+const unwritable = (key: string) => `${key}: ${coded("undeclared-property", { property: key, owner: "item `sword`" })}`;
 
 const missing = async (text: string) => (await reports(text)).filter((report) => !/ could be nil$/.test(report));
 
@@ -63,6 +65,6 @@ describe("a misspelt key read through types that refer to each other (I-4675)", 
     const given = (type: string, value: string) => web(5) + item(type) + inScene(`& local made = new item({ look = ${value} })`, "& print(made)");
     expect(await missing(given("W0?", "{ k1 = { zz = {} } }"))).toEqual([]);
     expect(await missing(given("typeof({ size = 1 })?", "{ size = 1, zz = 1 }"))).toEqual([]);
-    expect(await missing(given("W0?", "{ zz = {} }"))).toEqual([expect.stringMatching(/^zz: Cannot add property `zz` to /)]);
+    expect(await missing(given("W0?", "{ zz = {} }"))).toEqual([expect.stringMatching(/^zz: un(?:known|declared)-property.*"property":"zz"/)]);
   });
 });

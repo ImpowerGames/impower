@@ -3,9 +3,10 @@ import { dirname, join } from "path";
 import { fileURLToPath } from "url";
 import { describe, expect, test } from "vitest";
 import { SparkdownCompiler } from "@impower/sparkdown/src/compiler";
-import { NO_START_SCENE_MESSAGE } from "@impower/sparkdown/src/compiler/diagnostics";
-import { DiagnosticSeverity, REDEFINITION_CODE } from "@impower/sparkdown/src/compiler/types";
+import { DiagnosticSeverity } from "@impower/sparkdown/src/compiler/types";
+import { REDEFINITION_CODES } from "@impower/sparkdown/src/compiler/validators";
 import { formatSource } from "./formatSource";
+import { reportText } from "../../../sparkdown/test/reportText";
 
 const __dirname = dirname(fileURLToPath(import.meta.url));
 const UI_DIR = join(__dirname, "__snapshots__/format/ui");
@@ -59,12 +60,11 @@ function program(text: string) {
     context: normalize(result.context),
     sparkle: normalize(result.sparkle),
     diagnostics: (result.diagnostics?.[URI] ?? [])
-      .filter(({ code, severity }) => code !== REDEFINITION_CODE || severity !== DiagnosticSeverity.Warning)
+      .filter(({ code, severity }) => code !== "no-start-scene" && !(REDEFINITION_CODES.has(String(code)) && severity === DiagnosticSeverity.Warning))
       .map((d) => ({
         severity: d.severity,
-        message: typeof d.message === "string" ? d.message : d.message.value,
-      }))
-      .filter((d) => d.message !== NO_START_SCENE_MESSAGE),
+        message: reportText(d),
+      })),
   };
 }
 

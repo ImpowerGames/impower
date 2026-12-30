@@ -9,17 +9,18 @@ import {
   type LuauLint,
   type LuauScriptLints,
 } from "../../lint/collectLuauLints";
-import { builtinTypeCallMessage, findBuiltinTypeCalls } from "../../lint/builtinTypeCalls";
+import { findBuiltinTypeCalls } from "../../lint/builtinTypeCalls";
 import { indexProgramNames, type LuauProgramNames } from "../../lint/luauNames";
 import { lintDiagnostics, scriptLints } from "../../lint/scriptLints";
 import { defineReader } from "../../lower/define/defineReader";
 import { isLuauFile } from "../../syntax/parser";
-import { diagnosticMarkup } from "../../diagnostics/compilerDiagnostics";
-import { BUILTIN_TYPE_CALL_CODE, DiagnosticSeverity } from "../../types/diagnosticTypes";
+import { report } from "../../diagnostics/defineDiagnostics.ts";
+import { publishedReport } from "../../diagnostics/wordedDiagnostics";
 import { LANGUAGE_NAME } from "../../types/documentTypes";
 import type { SparkProgram } from "../../types/programTypes";
 import type { PassWorkCounter } from "../../diagnostics/passWork";
 import { profile } from "../../diagnostics/profile";
+import diagnostics from "./globalNameLints.diagnostics.ts";
 
 export interface GlobalNameLintsHost {
   documents: Pick<SparkdownDocumentRegistry, "get" | "tree" | "luauCacheFor">;
@@ -42,11 +43,10 @@ function reportBuiltinTypeCalls(host: GlobalNameLintsHost, program: SparkProgram
   for (const { uri, name, from, to } of findBuiltinTypeCalls(authoredNames, authored, host.builtinGlobalNames())) {
     const doc = host.documents.get(uri);
     if (!doc) continue;
+    const range = doc.range(from, to);
     ((program.diagnostics ??= {})[uri] ??= []).push({
-      range: doc.range(from, to),
-      code: BUILTIN_TYPE_CALL_CODE,
-      severity: DiagnosticSeverity.Error,
-      message: diagnosticMarkup(builtinTypeCallMessage(name)),
+      range,
+      ...publishedReport(report(diagnostics["builtin-type-call"], { name }), { uri, range }),
       source: LANGUAGE_NAME,
     });
   }
@@ -57,7 +57,7 @@ export function lintGlobalNames(host: GlobalNameLintsHost, program: SparkProgram
   profile("start", host.profilerId, "validateLints", uri);
   const scripts: ScriptNames[] = [];
   const lints = new Map<string, LuauLint[]>();
-  const report = (scriptUri: string, lint: LuauLint) => {
+  const push = (scriptUri: string, lint: LuauLint) => {
     let list = lints.get(scriptUri);
     if (!list) lints.set(scriptUri, (list = []));
     list.push(lint);
@@ -85,20 +85,20 @@ export function lintGlobalNames(host: GlobalNameLintsHost, program: SparkProgram
   if (!(host.preludeUri in program.scripts)) {
     const builtins = host.builtinNames();
     const runFiles = new Set(scripts.map((script) => script.uri).filter((scriptUri) => scriptUri !== uri && isLuauFile(scriptUri)));
-    for (const { uri: scriptUri, lint } of lintBuiltinGlobalWrites(names, runFiles)) report(scriptUri, lint);
-    for (const { uri: scriptUri, lint } of lintUnusedGlobalFunctions(names, scripts, builtins, runFiles)) report(scriptUri, lint);
+    for (const { uri: scriptUri, lint } of lintBuiltinGlobalWrites(names, runFiles)) push(scriptUri, lint);
+    for (const { uri: scriptUri, lint } of lintUnusedGlobalFunctions(names, scripts, builtins, runFiles)) push(scriptUri, lint);
     const duplicates = lintDuplicateGlobalMembers(names, scripts, (name, original) =>
       duplicateGlobalMemberMessage(name, lineOf(original.uri, original.from), host.scriptPath(original.uri, uri)),
     );
-    for (const { uri: scriptUri, lint } of duplicates) report(scriptUri, lint);
+    for (const { uri: scriptUri, lint } of duplicates) push(scriptUri, lint);
     if (scripts.some((script) => script.globalShadows.length)) {
       const shadows = lintGlobalShadows(names, scripts, builtins, (name, reference, own) => {
         const line = lineOf(reference.uri, reference.from);
         return `Variable '${name}' shadows a global variable used at line ${line}${own ? "" : ` in '${host.scriptPath(reference.uri, uri)}'`}`;
       });
-      for (const { uri: scriptUri, lint } of shadows) report(scriptUri, lint);
+      for (const { uri: scriptUri, lint } of shadows) push(scriptUri, lint);
     }
-    for (const { uri: scriptUri, lint } of lintGlobalsUsedAsLocals(names, scripts, builtins, lineOf)) report(scriptUri, lint);
+    for (const { uri: scriptUri, lint } of lintGlobalsUsedAsLocals(names, scripts, builtins, lineOf)) push(scriptUri, lint);
   }
   reportBuiltinTypeCalls(host, program, names, scripts);
   for (const [scriptUri, list] of lints) {

@@ -4,11 +4,12 @@ import { SparkdownCompiler } from "@impower/sparkdown/src/compiler";
 import { describe, expect, test, vi } from "vitest";
 import { type TextEdit } from "vscode-languageserver";
 import { compileProject, complete } from "./completionHarness";
+import { reportText } from "../../../sparkdown/test/reportText";
 
 const URI = "file:///proj/main.sd";
 const CONTROL = "not_a_field_of_any_kind";
 const KINDS_OPEN_TO_ANY_PROPERTY = ["style", "ui"];
-const UNKNOWN = /^Cannot add property `([^`]+)`/;
+const UNKNOWN = /^unknown-property.*"property":"([^"]+)"/;
 
 vi.setConfig({ testTimeout: 1_200_000 });
 
@@ -51,7 +52,7 @@ const unknownProperties = (text: string): string[] => {
   const { program } = compiler.compile({ textDocument: { uri: URI } } as never);
   return Object.values(program.diagnostics ?? {})
     .flat()
-    .map(({ message }) => UNKNOWN.exec(typeof message === "string" ? message : message.value)?.[1])
+    .map(({ code, data, message }) => UNKNOWN.exec(reportText({ code, message, data }))?.[1])
     .filter((key) => key !== undefined);
 };
 

@@ -40,7 +40,7 @@ describe("attribute options match exactly", () => {
 
   it("reports an underscored option the image does not define", () => {
     expect(visible(["arms.phone_awya"]).diagnostics).toContainEqual(
-      expect.objectContaining({ code: "unknown-attribute" }),
+      expect.objectContaining({ report: expect.objectContaining({ code: "unknown-attribute" }) }),
     );
   });
 

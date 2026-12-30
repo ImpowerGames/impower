@@ -3,6 +3,7 @@ import { compileTyped } from "./compiledTypes";
 import { askSparkdown } from "./luauCompletions";
 import { inScene, livingSession, reports, STRICT, wrong } from "./typeReports";
 import { compilerOf, lines, MAIN, OTHER } from "./undeclaredPropertyReports";
+import { coded } from "../reportText";
 
 vi.setConfig({ testTimeout: 60000 });
 
@@ -244,7 +245,7 @@ describe("`new` holds its arguments to the nearest `init`", () => {
 describe("what `new` is given gets one warning", () => {
   const INIT = ["  init(name: string)", "  end"];
   const plain = (...body: string[]) => lines("define hero {", "  size = 1", ...body, "}", "define hero.ann {}");
-  const unused = "5: `hero` has no `init`, so this is not used. `new` takes only a table of its properties here: `new hero { … }`.";
+  const unused = `5: ${coded("unused-new-argument", { kind: "hero" })}`;
   const MADE = inScene("& local a = new hero(5)", "{a.size}");
 
   test.each<[string, string, string[], string[]]>([
@@ -267,7 +268,7 @@ describe("what `new` is given gets one warning", () => {
     const given = "{ layers = { [2] = { x = 1 } } }";
     const made = inScene(`& local a = new shadow ${given}`, "{a.layers}");
     const init = (type: string) => lines("override shadow {", `  declare init = function(self, given: ${type}) end`, "}");
-    const gap = "2: The numbers of a list must run from 1 without a gap.";
+    const gap = `2: ${coded("list-gap")}`;
     for (const mode of [STRICT, ""]) {
       expect(await reports(mode + made)).toEqual([gap]);
       expect(await reports(mode + init("any") + made)).toEqual([]);

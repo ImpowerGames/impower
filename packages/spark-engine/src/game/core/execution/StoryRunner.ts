@@ -603,10 +603,6 @@ export class StoryRunner {
 
   protected notePassed(): void {
     const address = this._positions.previous();
-    if (address != null && address !== this._executingAddress) {
-      this._executingAddress = address;
-      this._scenes.observePassed(address);
-    }
     const executed = this._executedSince;
     this._executedSince = [];
     if (executed.length > 0) {
@@ -615,6 +611,10 @@ export class StoryRunner {
       }
     } else if (address != null) {
       this._host.passed(address);
+    }
+    if (address != null && address !== this._executingAddress) {
+      this._executingAddress = address;
+      this._scenes.observePassed(address);
     }
   }
 

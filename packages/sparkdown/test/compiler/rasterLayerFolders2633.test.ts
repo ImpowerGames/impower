@@ -5,6 +5,7 @@ import { resolveImageLayers } from "../../src/compiler/syntax/imageResolution";
 import { imageFileNameOf, imageThingsOf } from "../../src/attributes/imageFileName";
 import { SparkdownWorkspace } from "../../src/workspace/classes/SparkdownWorkspace";
 import type { AttributeVocabulary } from "../../src/attributes/types";
+import { reportText } from "../reportText";
 
 const uri = "file:///proj/main.sd";
 const asset = (path: string, type = "image"): File => ({
@@ -40,7 +41,7 @@ const drawn = (context: any, name: string, attributes: string[]) => {
 const portraitsOf = (context: any): string[] =>
   Object.keys(context?.["layeredimage"] ?? {}).filter((name) => !name.startsWith("$")).sort();
 const messagesOn = (program: any, path: string): string[] =>
-  (program.diagnostics?.[`file:///proj/assets/${path}`] ?? []).map((d: any) => String(d.message?.value ?? d.message));
+  (program.diagnostics?.[`file:///proj/assets/${path}`] ?? []).map((d: any) => reportText(d));
 
 describe("layer folders inside a portrait folder (#2633)", () => {
   it("reads the tree as one portrait whose nested files take their folder as parent", () => {
@@ -182,7 +183,7 @@ describe("layer folders inside a portrait folder (#2633)", () => {
       "mia/60 face.happy default/30 pupils look.left.png",
     ], "scene start\n  [[mia:look.left]]\n  Mia rests.\nend\n");
     const related = (program.diagnostics?.[uri] ?? [])
-      .filter((d: any) => String(d.message?.value ?? d.message).includes('"face.happy default" has closed eyes'))
+      .filter((d: any) => d.code === "look-with-closed-eyes" && d.data.values.folder === "face.happy default")
       .flatMap((d: any) => d.relatedInformation ?? [])
       .map((info: any) => info.location.uri);
     expect(related).not.toEqual([]);

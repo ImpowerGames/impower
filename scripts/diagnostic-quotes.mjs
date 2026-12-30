@@ -3,8 +3,9 @@ import { namesCase } from "./test-case-names.mjs";
 
 const FILLED = "\u0000";
 const BLANK = /\{\{\w+\}\}/g;
-const WORD = /[\p{L}\p{N}]+(?:['’-][\p{L}\p{N}]+)*/gu;
+const WORD = /[\p{L}\p{N}]+(?:['’_-][\p{L}\p{N}]+)*/gu;
 const RUN = 3;
+const OTHER_RUN = 4;
 const SCRIPT_FILE = /\.[cm]?[jt]sx?$/;
 const SNAPSHOT_NAME = /^exports\[`.*?`\] = /;
 
@@ -49,8 +50,20 @@ function quotesPartOf(whole, literal) {
   return false;
 }
 
+function isInOtherMessage(whole, full, at, end) {
+  const close = full.indexOf('"', end);
+  const message = full.slice(full.lastIndexOf('"', at) + 1, close < 0 ? undefined : close);
+  const known = new Set(wordsOf(whole));
+  return message.split(/`[^`]*`|\u0000/).some((words) => runsOf(wordsOf(words).map((word) => (known.has(word) ? "" : word)), OTHER_RUN).some((run) => run.split(" ").every(Boolean)));
+}
+
+function holdsPiece(whole, full, piece) {
+  for (let at = full.indexOf(piece); at >= 0; at = full.indexOf(piece, at + 1)) if (!isInOtherMessage(whole, full, at, at + piece.length)) return true;
+  return false;
+}
+
 const quotes = ({ whole, long, pattern }, { full, parts }) =>
-  long.some((piece) => full.includes(piece)) || !!pattern?.test(full) || parts.some((part) => quotesPartOf(whole, part));
+  long.some((piece) => holdsPiece(whole, full, piece)) || !!pattern?.test(full) || parts.some((part) => quotesPartOf(whole, part));
 
 const isModulePath = (node) => ts.isImportDeclaration(node.parent) || ts.isExportDeclaration(node.parent);
 

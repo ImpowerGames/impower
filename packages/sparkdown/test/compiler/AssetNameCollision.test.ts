@@ -1,17 +1,15 @@
 import { describe, expect, it } from "vitest";
 import { SparkdownCompiler } from "../../src/compiler/SparkdownCompiler";
 import { File } from "../../src/compiler/types/programTypes";
+import { reportText } from "../reportText";
 
 const MAIN_URI = "file://proj/main.sd";
-const COLLISION_HINT = "Asset name";
 
 const msg = (d: any): string =>
-  typeof d?.message === "string" ? d.message : (d?.message?.value ?? "");
+  reportText(d ?? {});
 
 const collisionsOn = (program: any, uri: string): any[] =>
-  (program.diagnostics?.[uri] ?? []).filter((d: any) =>
-    msg(d).includes(COLLISION_HINT),
-  );
+  (program.diagnostics?.[uri] ?? []).filter((d: any) => ["asset-collision", "asset-collision-in-file"].includes(d.code));
 
 const assetFile = (uri: string, type = "image"): File => {
   const base = uri.split("/").slice(-1)[0]!;

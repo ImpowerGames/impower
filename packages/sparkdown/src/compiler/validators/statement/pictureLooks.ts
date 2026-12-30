@@ -4,8 +4,9 @@ import { shownLook, shownLookStruct } from "../../../morph/channel";
 import { resolvePictureLook } from "../../../morph/look";
 import { MORPH_PICK_NONE, type MorphProgramChannel } from "../../../morph/types";
 import type { Reference } from "../../documents/annotators/ReferenceAnnotator";
+import { report } from "../../diagnostics/defineDiagnostics.ts";
 import { wordedCode, wordedText } from "../../diagnostics/wordedDiagnostics";
-import { DiagnosticSeverity, type PlainText, type Worded } from "../../types/diagnosticTypes";
+import { DiagnosticSeverity, type Reported } from "../../types/diagnosticTypes";
 import { defineHeader, headerKindNode } from "../../syntax/defineSyntax";
 import { resolveImageAttributes } from "../../syntax/imageResolution";
 import { getContextEntry } from "../../syntax/contextEntries";
@@ -23,6 +24,8 @@ import type {
 } from "../contracts";
 import { MORPH_CHANNEL_PRESENT, sameJson } from "../inputTables";
 import { contextRecord, morphChannelRecord } from "../projectRecords";
+import { validationDiagnostic } from "../syntax/validationOutcome";
+import diagnostics from "./pictureLooks.diagnostics.ts";
 
 type Context = { [type: string]: { [name: string]: any } };
 
@@ -75,14 +78,12 @@ const artworkUri = (context: Context, image: any, path?: string, vocabulary?: At
   return image?.uri;
 };
 
-const severityOf = (severity: "warning" | "error") =>
-  severity === "error" ? DiagnosticSeverity.Error : DiagnosticSeverity.Warning;
-
-type PictureFinding = {
+interface PictureFinding {
+  report: Reported;
   pose?: readonly [morph: string, group: string, rest: string, choice: string];
   token?: string;
-  related?: { uri: string; message?: PlainText };
-} & Worded<{ severity: DiagnosticSeverity; message: PlainText }>;
+  artwork?: string;
+}
 
 interface ShownMorphs {
   root: readonly [type: string, name: string];
@@ -120,17 +121,12 @@ const pictureLook = (context: Context, morphs: MorphProgramChannel | undefined, 
   const findings: PictureFinding[] = [];
   const emitted = new Set<string>();
   for (const diagnostic of resolved.diagnostics) {
-    if (resolved.vocabulary?.diagnostics.includes(diagnostic)) continue;
+    if (!diagnostic.report || resolved.vocabulary?.diagnostics.includes(diagnostic)) continue;
     const key = JSON.stringify([wordedCode(diagnostic), diagnostic.path, wordedText(diagnostic)]);
     if (emitted.has(key)) continue;
     emitted.add(key);
     const artwork = artworkUri(context, resolved.image, diagnostic.path, resolved.vocabulary);
-    findings.push({
-      ...(diagnostic.report ? { report: diagnostic.report } : { severity: severityOf(diagnostic.severity), message: diagnostic.message }),
-      ...(artwork
-        ? { related: { uri: artwork, message: diagnostic.path ? "Artwork layer hierarchy: " + diagnostic.path : "Source artwork for this selection" } }
-        : {}),
-    });
+    findings.push({ report: diagnostic.report, ...(artwork ? { artwork } : {}) });
   }
   return {
     looks: looks.flatMap((shown) =>
@@ -177,8 +173,7 @@ export const PICTURE_LOOK_FINDINGS: DerivedTable<PictureLookKey, readonly Pictur
           posed.push({
             pose: [morph, group, rest, choice],
             ...(token === undefined ? {} : { token }),
-            severity: DiagnosticSeverity.Warning,
-            message: `\`${morph}\` plays on this look and rests its \`${group}\` on \`${rest}\`, so \`${group}.${choice}\` does not show. Add \`${group}.${choice}\` to \`${morph}\`'s \`unless\` to keep \`${morph}\` off looks that choose it, or route those looks to a morph that rests on it with that morph's \`when\`.`,
+            report: report(diagnostics["hidden-look-option"], { morph, group, rest, choice }),
           });
         }
       }
@@ -192,7 +187,7 @@ const pictureOutcomes = (read: ProjectReadView, key: PictureLookKey, from: numbe
   const outcomes: Outcome[] = [];
   const warned = new Set<string>();
   for (const finding of read.get(PICTURE_LOOK_FINDINGS, key)) {
-    const { pose, token, related } = finding;
+    const { report, pose, token, artwork } = finding;
     let start = from;
     let end = to;
     if (pose) {
@@ -206,11 +201,8 @@ const pictureOutcomes = (read: ProjectReadView, key: PictureLookKey, from: numbe
       warned.add(seen);
     }
     outcomes.push({
-      kind: "diagnostic",
-      from: start,
-      to: end,
-      ...(finding.report ? { report: finding.report } : { code: "", severity: finding.severity, message: { kind: "markdown", value: finding.message } }),
-      ...(related ? { relatedInformation: [{ location: { uri: related.uri, range: ZERO }, message: related.message }] } : {}),
+      ...validationDiagnostic(report, start, end),
+      relatedInformation: artwork ? [{ location: { uri: artwork, range: ZERO } }] : [],
     });
   }
   return outcomes;
@@ -284,23 +276,8 @@ export const PICTURE_CYCLES: GroupValidator<PictureCycleFact> = {
     const last = facts.length - 1;
     const closing = facts[last]!;
     const loop = [...closing.cycle, closing.cycle[0]!];
-    return [
-      {
-        kind: "diagnostic",
-        fact: last,
-        from: closing.from,
-        to: closing.to,
-        code: "",
-        severity: DiagnosticSeverity.Error,
-        message: {
-          kind: "markdown",
-          value:
-            "Circular filteredimage chain: " +
-            loop.map((member) => "`" + member + "`").join(" → ") +
-            ". A chain must end at an image or a layeredimage.",
-        },
-      },
-    ];
+    const chain = loop.map((member) => `\`${member}\``).join(" → ");
+    return [{ ...validationDiagnostic(report(diagnostics["circular-filteredimage-chain"], { chain }), closing.from, closing.to), fact: last }];
   },
 };
 
@@ -325,7 +302,7 @@ export const PICTURE_VOCABULARY: ProjectCheck<string> = {
           ? { report: diagnostic.report }
           : {
               code: "",
-              severity: severityOf(diagnostic.severity),
+              severity: DiagnosticSeverity.Warning,
               message: {
                 kind: "markdown",
                 value:

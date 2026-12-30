@@ -10,32 +10,13 @@ export const SYNTAX_ERROR_CODE = "SyntaxError";
 export const STORE_VARARGS_CODE = "store-varargs";
 export const DEFINE_VARARGS_CODE = "define-varargs";
 export const UNCLOSED_BLOCK_CODE = "unclosed-block";
-export const UNCLOSED_SCENE_CODE = "unclosed-scene";
-export const UNCLOSED_BRANCH_CODE = "unclosed-branch";
 export const DUPLICATE_NAME_CODE = "duplicate-name";
 export const BUILTIN_TYPE_NAME_CODE = "builtin-type-name";
-export const BUILTIN_TYPE_CALL_CODE = "builtin-type-call";
 
-export const UNRESOLVED_VARIABLE_CODE = "unresolved-variable";
-export const UNRESOLVED_PATH_CODE = "unresolved-path";
 export const ARGUMENT_COUNT_CODE = "argument-count";
 export const KEYFRAMES_MIXED_CODE = "keyframes-mixed";
-export const UNKNOWN_PROPERTY_CODE = "unknown-property";
-export const OUT_OF_RANGE_CODE = "out-of-range";
-export const LIST_GAP_CODE = "list-gap";
-export const REDUNDANT_DECLARE_CODE = "redundant-declare";
-export const REDEFINITION_CODE = "redefinition";
-export const OPEN_MARK_IN_TABLE_CODE = "open-mark-in-table";
 export const IGNORED_STATEMENT_CODE = "ignored-statement";
 export const IGNORED_LIST_FIELD_CODE = "ignored-list-field";
-export const KEYWORD_LINE_CODE = "text-after-keyword";
-
-export const NO_START_SCENE_CODE = "no-start-scene";
-export const START_SCENE_PARAMETERS_CODE = "start-scene-parameters";
-
-export const UNRESOLVED_NAME_CODES: ReadonlySet<string> = new Set([UNRESOLVED_VARIABLE_CODE, UNRESOLVED_PATH_CODE]);
-
-export const START_SCENE_CODES: ReadonlySet<string> = new Set([NO_START_SCENE_CODE, START_SCENE_PARAMETERS_CODE]);
 
 export const PROJECT_DECIDED_CODES: ReadonlySet<string> = new Set([
   KEYFRAMES_MIXED_CODE,
@@ -105,11 +86,6 @@ export const listedLayoutOf = (data: unknown): ListedLayoutData["listedLayout"] 
 export interface UnresolvedNameData {
   unresolved: string;
 }
-
-export const unresolvedVariable = (name: string): { message: string; detail: { code: string; data: UnresolvedNameData } } => ({
-  message: `Cannot find variable named \`${name}\``,
-  detail: { code: UNRESOLVED_VARIABLE_CODE, data: { unresolved: name } },
-});
 
 export const unresolvedNameOf = (data: unknown): string | undefined => {
   const name = (data as Partial<UnresolvedNameData> | null | undefined)?.unresolved;
@@ -318,7 +294,7 @@ export type Outcome =
       to: number;
       supersedes?: readonly string[];
       onlySuperseding?: true;
-      keepsSupersededSeverity?: true;
+      reportOverError?: Reported;
       suppressedBy?: readonly string[];
       suppressedAt?: SuppressionScope;
       relatedInformation?: RelatedPlace[];

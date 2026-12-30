@@ -1,6 +1,8 @@
+import { report } from "../diagnostics/defineDiagnostics.ts";
 import type { File } from "../types/programTypes";
 import { ATTRIBUTE_VOCABULARY_VERSION, buildAttributeVocabulary, buildSVGAttributeVocabulary, decodeSVGSource, normalizeSVGAttributeNames } from "../../attributes";
 import { buildSVGSource } from "../syntax/imageResolution";
+import diagnostics from "./SparkdownFileRegistry.diagnostics.ts";
 
 export class SparkdownFileRegistry {
   protected _syncedFiles = new Map<string, File>();
@@ -33,11 +35,7 @@ export class SparkdownFileRegistry {
       delete file.text;
     } else if (incompatible) {
       file.attribute_vocabulary = buildAttributeVocabulary([]);
-      file.attribute_vocabulary.diagnostics.push({
-        code: "incompatible-attribute-vocabulary",
-        severity: "warning",
-        message: `Portrait "${file.name}" has incompatible cached attribute metadata. Reload the SVG source to rebuild its attributes.`,
-      });
+      file.attribute_vocabulary.diagnostics.push({ report: report(diagnostics["incompatible-attribute-vocabulary"], { name: file.name }) });
     }
   }
 

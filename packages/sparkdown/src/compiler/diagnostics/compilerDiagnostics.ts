@@ -1,17 +1,13 @@
 import type { SourceMetadata } from "../types/Error";
-import { type AssetCollision, type DiagnosticOrigin, DiagnosticSeverity, type MarkupContent, type Range, type SparkDiagnostic } from "../types/diagnosticTypes";
+import type { AssetCollision, DiagnosticOrigin, DiagnosticSeverity, Range, RelatedPlace, Reported, SparkDiagnostic } from "../types/diagnosticTypes";
 import { LANGUAGE_NAME, type DiagnosticDocument } from "../types/documentTypes";
 import type { SparkProgram } from "../types/programTypes";
-import { diagnosticMarkup } from "./defineDiagnostics.ts";
+import assetDiagnostics from "./assetCollisions.diagnostics.ts";
+import { diagnosticMarkup, report } from "./defineDiagnostics.ts";
+import { publishedDataField, publishedPlaces, wordingOfReport } from "./wordedDiagnostics";
 
 export { diagnosticMarkup } from "./defineDiagnostics.ts";
 export { withMessageLines } from "./upstreamLines.ts";
-
-export const NO_START_SCENE_MESSAGE =
-  "no scene named start; add one for the story to begin in";
-
-export const START_SCENE_PARAMETERS_MESSAGE =
-  "scene start cannot take parameters; the story starts there with none";
 
 export const CHOICE_OUTSIDE_CHOOSE_MESSAGE =
   "Choice mark (`*` / `+`) must appear inside a `choose ... end` block. Wrap the choices in `choose` or remove the mark.";
@@ -24,9 +20,6 @@ export const quotePathMessage = (operand: string): string =>
 
 export const closeQuoteMessage = (operand: string): string =>
   `Close the quote: run ${operand}${operand[0]}`;
-
-export const isStartSceneMessage = (message: string): boolean =>
-  message === NO_START_SCENE_MESSAGE || message === START_SCENE_PARAMETERS_MESSAGE;
 
 export function stampOrigin(
   program: SparkProgram,
@@ -104,29 +97,29 @@ export function buildDiagnostic(
 
 const FILE_START: Range = { start: { line: 0, character: 0 }, end: { line: 0, character: 0 } };
 
-export const assetCollisionReport = (
-  { type, name, files }: AssetCollision,
-  reportedOn?: string,
-): Required<Pick<SparkDiagnostic, "severity" | "relatedInformation">> & { message: MarkupContent } => {
-  const paths = files.map(({ path }) => `\`${path}\``);
-  const provides = reportedOn === undefined ? "provides" : "also provides";
+export function assetCollisionReport({ type, name, files }: AssetCollision, reportedOn?: string): { report: Reported; relatedInformation: RelatedPlace[] } {
+  const paths = files.map(({ path }) => path);
   return {
-    severity: DiagnosticSeverity.Warning,
-    message: {
-      value: `Asset name collision: \`${name}\` (${type}) is provided by more than one file.\n${paths.slice(0, -1).join(", ")} and ${paths.at(-1)} share the name, so a script that references \`${name}\` is ambiguous. Rename or remove one of them.`,
-      kind: "markdown",
-    },
-    relatedInformation: files
-      .filter(({ uri }) => uri !== reportedOn)
-      .map(({ uri }) => ({ location: { uri, range: FILE_START }, message: `${provides} \`${name}\`` })),
+    report: report(assetDiagnostics[reportedOn === undefined ? "asset-collision" : "asset-collision-in-file"], {
+      name,
+      type,
+      paths: paths.slice(0, -1).map((path) => `\`${path}\``).join(", "),
+      path_last: paths.at(-1)!,
+    }),
+    relatedInformation: files.filter(({ uri }) => uri !== reportedOn).map(({ uri }) => ({ location: { uri, range: FILE_START } })),
   };
-};
+}
 
-export const assetCollisionDiagnostic = (collision: AssetCollision, uri: string): SparkDiagnostic => ({
-  range: FILE_START,
-  ...assetCollisionReport(collision, uri),
-  source: LANGUAGE_NAME,
-});
+export function assetCollisionDiagnostic(collision: AssetCollision, uri: string): SparkDiagnostic {
+  const { report, relatedInformation } = assetCollisionReport(collision, uri);
+  return {
+    range: FILE_START,
+    ...wordingOfReport(report),
+    ...publishedDataField(undefined, report),
+    relatedInformation: publishedPlaces(relatedInformation, { uri, range: FILE_START }, report),
+    source: LANGUAGE_NAME,
+  };
+}
 
 export function rangeContains(range: Range, position: { line: number; character: number }): boolean {
   const { start, end } = range;
