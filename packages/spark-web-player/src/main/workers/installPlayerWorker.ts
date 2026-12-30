@@ -1088,6 +1088,7 @@ export function installPlayerWorker(connection: MessageConnection, vmBackend?: P
   const busy = watchExecution<{ game: Game; at: ProgramAddress | null }>({
     now: () => performance.now(),
     afterYield: (callback) => queueMicrotask(callback),
+    headway: ({ game }) => ({ of: game, passed: game.routeStepsPassed }),
     notice: ({ game, at }, busyMs) => {
       connection.sendNotification(WorkerBusyMessage.type, {
         busyMs: Math.round(busyMs),
