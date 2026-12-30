@@ -533,27 +533,27 @@ describe("the built-in layouts written with content behave as they do now (I-360
 `;
 
   const EXCHANGE = `replace layout exchange {
-  exchangenames {
-    speakername.exchangename #variant=left { stroke text }
-    speakername.exchangename #variant=right { stroke text }
+  names {
+    speakername #variant=left { stroke text }
+    speakername #variant=right { stroke text }
   }
-  stream.exchangelines #advance=auto {
-    template.exchangeline #kind=dialogue #variant=left { content { stroke text } }
-    template.exchangeline #kind=dialogue #variant=right { content { stroke text } }
+  stream.lines #advance=auto {
+    template.line #kind=dialogue #variant=left { content { stroke text } }
+    template.line #kind=dialogue #variant=right { content { stroke text } }
   }
 }
 `;
 
   const CHAT = `replace layout chat {
-  chatwindow {
-    stream.chatthread #advance=auto #stack=bottom {
-      template.chatmessage #kind=dialogue {
-        chatbody {
-          chatname { speakername { text } }
-          chatbubble { chattext { content { text } } }
+  chat {
+    stream.thread #advance=auto #stack=bottom {
+      template.message #kind=dialogue {
+        body {
+          name { speakername { text } }
+          bubble { content { text } }
         }
       }
-      template.chatnote #kind=action { content { text } }
+      template.note #kind=action { content { text } }
     }
   }
 }

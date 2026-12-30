@@ -118,7 +118,7 @@ describe("hover on a layout named after a kind of text (I-2740)", () => {
 
   it.each([
     ["textbox", "replace layout textbox {\n  textbox {\n    slot { dialogue | action }\n  }\n}\n"],
-    ["textstream", "replace layout textstream {\n  textstream.paper.ink {\n    textstreamcolumn\n  }\n}\n"],
+    ["textstream", "replace layout textstream {\n  page\n}\n"],
     ["letter", "layout letter {\n  letter {\n    slot { dialogue | action }\n  }\n}\n"],
     ["hud", "layout hud {\n  hud {\n    meter { text \"HP\" }\n  }\n}\n"],
   ])("says nothing of a kind on `%s`, whose element of that name takes no text (I-3866)", async (name, text) => {

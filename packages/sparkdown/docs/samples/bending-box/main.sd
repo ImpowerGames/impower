@@ -116,7 +116,7 @@ define style.page {
   }
 }
 
-override style.exchangelines {
+override style.lines {
   position = "relative"
   padding = "96px 12% 60px"
 }

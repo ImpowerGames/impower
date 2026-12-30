@@ -94,7 +94,7 @@ define morph.box_screen_on {
 replace layout textbox {
   textbox {
     box { image }
-    textboxcontent {
+    body {
       slot { dialogue | action | title | heading | transitional | exchange }
       content #kind=action #clear { text }
       display #clear { text }
@@ -175,7 +175,7 @@ define morph.box_screen_on {
 replace layout textbox {
   textbox {
     box { image }
-    textboxcontent {
+    body {
       slot { dialogue | action | title | heading | transitional | exchange | led }
     }
   }
@@ -262,7 +262,7 @@ replace layout textbox {
   textbox {
     box { image }
     badge { image }
-    textboxcontent {
+    body {
       slot { dialogue | action | title | heading | transitional | exchange }
       content #kind=action #clear { text }
       led #clear { text }

@@ -33,7 +33,7 @@ async function showBeats(h: DOMHarness, count: number) {
 }
 
 function scroller(h: DOMHarness): HTMLElement {
-  const el = h.overlay.querySelector<HTMLElement>(".layouttextstream .textstream");
+  const el = h.overlay.querySelector<HTMLElement>(".textstream");
   expect(el, h.overlay.innerHTML).not.toBeNull();
   return el!;
 }
@@ -43,7 +43,7 @@ const domEvent = (el: HTMLElement, type: string) =>
 
 function fakeScroll(el: HTMLElement, clientHeight = 100) {
   let top = 0;
-  const content = () => el.querySelector(".textstreamcolumn")?.children.length ?? 0;
+  const content = () => el.querySelector(".page")?.children.length ?? 0;
   Object.defineProperty(el, "clientHeight", { configurable: true, get: () => clientHeight });
   Object.defineProperty(el, "scrollHeight", { configurable: true, get: () => 60 * content() });
   Object.defineProperty(el, "scrollTop", {
@@ -71,16 +71,16 @@ describe("the player renders the Interactive Fiction page (#1990)", () => {
     const h = createDOMHarness(STORY, 0, { reactive: true, autoOpenAll: false });
     await h.ready;
     await showBeats(h, 3);
-    const column = scroller(h).querySelector(".textstreamcolumn")!;
+    const column = scroller(h).querySelector(".page")!;
     const entries = [...column.children].map((el) => ({
       class: el.className,
-      name: el.querySelector(".textstreamname")?.textContent ?? null,
+      name: el.querySelector(".name")?.textContent ?? null,
       text: el.querySelector(":scope > .text")?.textContent ?? "",
     }));
     expect(entries).toEqual([
-      { class: "textstreamaction", name: null, text: "The train rattles on." },
-      { class: "textstreamdialogue", name: "MARA", text: "Did you hear that?" },
-      { class: "textstreamdialogue", name: null, text: "Something is wrong." },
+      { class: "line", name: null, text: "The train rattles on." },
+      { class: "line", name: "MARA", text: "Did you hear that?" },
+      { class: "line", name: null, text: "Something is wrong." },
     ]);
     const emphasised = [...column.children[2]!.querySelectorAll<HTMLElement>(".textletter")]
       .filter((letter) => letter.classList.contains("italic"))
@@ -198,7 +198,7 @@ end
     });
     await h.ready;
     const shown = () =>
-      [...h.overlay.querySelectorAll(".textstreamcolumn > div > .text")].map(
+      [...h.overlay.querySelectorAll(".page > div > .text")].map(
         (el) => el.textContent,
       );
     (h.game.context.system as any).previewing = 1;

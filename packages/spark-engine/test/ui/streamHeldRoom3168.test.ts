@@ -669,7 +669,7 @@ describe("a reserved entry of a gathered run (I-3210)", () => {
 describe("the built-in `exchange` layout (I-3168)", () => {
   test("the second speaker's name holds its room from the first line and shows at every later line of the run", async () => {
     const h = await play(EXCHANGE);
-    const right = idOf(h, "speakername exchangename", "right");
+    const right = idOf(h, "speakername", "right");
     expect(said(h)).toBe("Left one.");
     expect(look(h, right)).toBe("held");
     expect(written(h, right).at(-1)).toEqual({ text: "BUNNY", instant: false, held: true });

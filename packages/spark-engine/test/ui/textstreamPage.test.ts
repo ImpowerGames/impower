@@ -337,7 +337,7 @@ describe("simulating records entries as data only (#1990)", () => {
     expect(page).toHaveLength(200);
     expect(page.map(words)).toEqual(lines.map((l) => l.trim()));
     const entryCreates = flattenMessages(h.messages).filter(
-      (m: any) => m.method === "ui/create" && m.params.name === "textstreamaction",
+      (m: any) => m.method === "ui/create" && m.params.name === "line",
     );
     expect(entryCreates).toHaveLength(200);
   });
@@ -429,9 +429,9 @@ describe("with textbox and textstream both open (#1990)", () => {
     );
     expect(writes.some((m: any) => m.params.target === "dialogue" && m.params.instructions.length > 0)).toBe(false);
     expect(h.game.module.ui.findIds("textbox")).toHaveLength(1);
-    const dialogueEntries = created(h, "textstreamdialogue");
+    const dialogueEntries = created(h, "line");
     expect(dialogueEntries.length).toBeGreaterThanOrEqual(4);
-    const options = created(h, "textstreamoption");
+    const options = created(h, "pick");
     expect(options).toHaveLength(2);
     h.reset();
     h.emitEvent("click", options[0].params.element);
@@ -439,7 +439,7 @@ describe("with textbox and textstream both open (#1990)", () => {
     expect(h.game.module.ui.page.entries.map(describeEntry)).toContain("chosen Run.");
     expect(choicesOf(h.game.vm)).toHaveLength(0);
     const flat = flattenMessages(h.messages);
-    expect(flat.some((m: any) => m.method === "ui/create" && m.params.name === "textstreamchosen muted")).toBe(true);
+    expect(flat.some((m: any) => m.method === "ui/create" && m.params.name === "chosen muted")).toBe(true);
   });
 });
 
@@ -624,7 +624,7 @@ end
     h.jumpToFlow("start");
     new Coordinator(h.game, h.nextBeat()!);
     await flushMicrotasks(30);
-    expect(created(h, "textstreamaction")).toHaveLength(1);
+    expect(created(h, "line")).toHaveLength(1);
     h.reset();
     (h.game.context.system as any).simulating = "start";
     new Coordinator(h.game, h.nextBeat()!);
@@ -633,7 +633,7 @@ end
       "First.",
       "Second.",
     ]);
-    expect(created(h, "textstreamaction")).toHaveLength(0);
+    expect(created(h, "line")).toHaveLength(0);
   });
 });
 
@@ -671,7 +671,7 @@ end
 layout textstream {
   textstream.paper.ink {
     wrapper {
-      textstreamcolumn
+      page
     }
   }
 }
@@ -690,7 +690,7 @@ end
       `${OPEN_TEXTSTREAM}
 layout textstream {
   reader {
-    textstreamcolumn
+    page
   }
 }
 
@@ -711,7 +711,7 @@ end
 
 layout reader_page {
   reader {
-    textstreamcolumn
+    page
   }
 }
 
@@ -930,9 +930,9 @@ end
 
   test("the line is a status in the page column, muted for an ending and in the error colour for an error", async () => {
     for (const [kind, name, text] of [
-      ["fin", "textstreamend muted", "End of story"],
-      ["out", "textstreamend muted", "Story ran out"],
-      ["error", "textstreamend alert", "Stopped by an error"],
+      ["fin", "closing muted", "End of story"],
+      ["out", "closing muted", "Story ran out"],
+      ["error", "closing alert", "Stopped by an error"],
     ] as const) {
       const h = createHarness(ending(kind), 0, {
         reactive: true,
@@ -942,7 +942,7 @@ end
       h.jumpToFlow("start");
       new Coordinator(h.game, h.nextBeat()!);
       await flushMicrotasks(30);
-      expect(created(h, "textstreamaction")).toHaveLength(1);
+      expect(created(h, "line")).toHaveLength(1);
       h.reset();
       h.game.module.ui.page.end(kind);
       await flushMicrotasks(10);

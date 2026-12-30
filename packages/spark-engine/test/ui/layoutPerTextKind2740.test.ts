@@ -75,7 +75,7 @@ end
     expect(shownText(h, "dialogue")).toBe("Hello.");
     const frame = {
       textbox: ids(h, "textbox"),
-      background: ids(h, "textboxbackground"),
+      background: ids(h, "background"),
       indicator: ids(h, "continuemark"),
     };
     expect(frame.textbox).toHaveLength(1);
@@ -90,7 +90,7 @@ end
     expect(findAll(h, "speakername")).toEqual([]);
     expect({
       textbox: ids(h, "textbox"),
-      background: ids(h, "textboxbackground"),
+      background: ids(h, "background"),
       indicator: ids(h, "continuemark"),
     }).toEqual(frame);
   });

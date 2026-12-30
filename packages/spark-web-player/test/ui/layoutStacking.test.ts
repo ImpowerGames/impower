@@ -99,9 +99,9 @@ end
     const layouts = h.overlay.querySelector(".layouts")!;
     const screen = h.overlay.querySelector(".layouts > .curtain > .screen")!;
     const stage = h.overlay.querySelector(".layouts > .stage")!;
-    const textboxRoot = h.overlay.querySelector(".layouts > .layouttextbox")!;
+    const textboxRoot = h.overlay.querySelector(".layouts > .textbox")!;
     const dialogueBox = textboxRoot.querySelector(":scope > .textbox")!;
-    const choices = h.overlay.querySelector(".layouts > .layoutchoices > .choices")!;
+    const choices = h.overlay.querySelector(".layouts > .choices")!;
     const hud = h.overlay.querySelector(".layouts > .hud")!;
     for (const el of [screen, stage, textboxRoot, dialogueBox, choices, hud]) {
       expect(el, h.overlay.innerHTML).toBeTruthy();
@@ -150,7 +150,7 @@ end
     const layouts = h.overlay.querySelector(".layouts")!;
     const screen = h.overlay.querySelector(".layouts > .curtain > .screen")!;
     const stage = h.overlay.querySelector(".layouts > .stage")!;
-    const pageRoot = h.overlay.querySelector(".layouts > .layouttextstream")!;
+    const pageRoot = h.overlay.querySelector(".layouts > .textstream")!;
     const page = pageRoot?.querySelector(":scope > .textstream")!;
     const hud = h.overlay.querySelector(".layouts > .hud")!;
     for (const el of [screen, stage, pageRoot, page, hud]) {

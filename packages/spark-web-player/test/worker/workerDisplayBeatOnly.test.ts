@@ -1133,7 +1133,7 @@ describe("a beat-only display", () => {
     async ({ at, find, replace, from, mounted }) => {
       const { a, full } = await twins(ALTERNATING, lineIn(ALTERNATING, at), async (p) => {
         await p.edit(find, replace, from);
-        const layouts = [...p.h.overlay.querySelector(".textboxcontent")!.children];
+        const layouts = [...p.h.overlay.querySelector(".body")!.children];
         return { ...after(p), layouts: layouts.map((el) => el.className) };
       });
       expect(a.path).toEqual({ beatOnly: true });

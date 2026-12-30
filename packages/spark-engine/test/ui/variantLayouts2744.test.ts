@@ -112,7 +112,7 @@ const heldMarkOf = (h: Harness, id: string): unknown =>
     .at(-1)?.params.attributes["data-held-room"];
 
 const nameElement = (h: Harness, variant: string): string => {
-  const element = created(h, "speakername exchangename")
+  const element = created(h, "speakername")
     .filter((params) => params.attributes?.["data-variant"] === variant)
     .at(-1);
   expect(element, `speakername #variant=${variant}`).toBeDefined();
@@ -242,8 +242,8 @@ end
     expect(mounted(h)).toEqual(["textbox", "exchange"]);
     expect(entries(h, "exchange")).toEqual(["one", "two"]);
     expect(created(h, "template duo_line said").length).toBeGreaterThan(0);
-    expect(created(h, "template exchangeline")).toEqual([]);
-    expect(created(h, "speakername exchangename")).toEqual([]);
+    expect(created(h, "template line")).toEqual([]);
+    expect(created(h, "speakername")).toEqual([]);
   });
 
   test("the phone opens by itself at its first labelled line and closes at the action line", async () => {

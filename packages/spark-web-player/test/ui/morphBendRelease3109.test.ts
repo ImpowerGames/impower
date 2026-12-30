@@ -39,7 +39,7 @@ replace layout textbox {
       ${trim === "inside" ? "trim { image }" : ""}
     }
     ${trim === "beside" ? "trim { image }" : ""}
-    textboxcontent {
+    body {
       slot { dialogue | action | title | heading | transitional | exchange }
     }
   }

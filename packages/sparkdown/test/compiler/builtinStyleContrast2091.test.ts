@@ -9,7 +9,7 @@ const TINT = "&:where(:not(@busy)) @before";
 const TINT_ON = "@hovered @before, @pressed @before, @focused @before";
 
 const TEXTLESS: { name: string; holds: (path: string, alpha: number) => boolean }[] = [
-  ...["loadingbackdrop", "loadingbar", "loadingfill", "cutscene", "progress", "progressfill"].map((style) => ({
+  ...["background", "bar", "level", "cutscene", "progress", "progressfill"].map((style) => ({
     name: style,
     holds: (path: string) => path === style || path.startsWith(`${style} `),
   })),
@@ -211,8 +211,8 @@ describe.each(SCHEMES)("builtin styles that set a background, in the %s scheme",
   });
 
   test("loading text reads against the loading backdrop", () => {
-    const ink = parseColor(inkOf(styles.loadingcontent ?? {}));
-    const backdrop = parseColor(prop(styles.loadingbackdrop ?? {}, "background_color"));
+    const ink = parseColor(inkOf(styles.body ?? {}));
+    const backdrop = parseColor(prop(styles.background ?? {}, "background_color"));
     expect(ink && backdrop ? worstContrast(ink, backdrop) : 0).toBeGreaterThanOrEqual(4.5);
   });
 });

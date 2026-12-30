@@ -247,7 +247,7 @@ replace layout main {
 
 #### How the box is styled and stacked
 
-A layout's name styles its root unless the layout holds an element of that name, in which case the name reaches the element. The `textbox` layout holds an element named `textbox`, so its root is `layouttextbox`, and `override style.textbox { … }` styles the box itself. `override style.dialogue { … }` styles the `dialogue` layout, and `(> content)` in it styles the layout's text:
+A layout's name styles its root unless the layout holds an element of that name, in which case the name reaches the element. The `textbox` layout holds an element named `textbox`, so its root is `textbox`, and `override style.textbox { … }` styles the box itself. `override style.dialogue { … }` styles the `dialogue` layout, and `(> content)` in it styles the layout's text:
 
 ```sparkdown
 override style.dialogue {
@@ -603,7 +603,7 @@ A colour you set on one of the five styles replaces its dark value too, so the p
 
 The scheme is not part of a save or a checkpoint. Loading a save shows the same page in the scheme the reader has now. An exported game uses `ui.color_scheme` and the reader's device the same way.
 
-The page's other styles, `textstream` (the scrolling page), `textstreamcolumn`, `textstreamaction`, `textstreamdialogue`, `textstreamname`, `textstreamheading`, `textstreamrule`, `textstreamoptions`, `textstreamoption`, `textstreamchosen` and `textstreamend` (the line at the foot of the page saying how the story ended), can be restyled the same way. The `textstream` layout stacks with `textbox`: above `stage` and below `main` and `curtain`.
+The page's other styles, `textstream` (the scrolling page), `page`, `line`, `line`, `name`, `line`, `rule`, `picks`, `pick`, `chosen` and `closing` (the line at the foot of the page saying how the story ended), can be restyled the same way. The `textstream` layout stacks with `textbox`: above `stage` and below `main` and `curtain`.
 
 ---
 

@@ -69,13 +69,13 @@ The built-in exchange looks plain: the lines sit on two sides, older lines are d
 
 ```sparkdown
 replace layout exchange {
-  exchangenames {
-    speakername.exchangename #variant=left { stroke; text }
-    speakername.exchangename #variant=right { stroke; text }
+  names {
+    speakername #variant=left { stroke; text }
+    speakername #variant=right { stroke; text }
   }
-  stream.exchangelines #advance=auto {
-    template.exchangeline #kind=dialogue #variant=left { stroke; text }
-    template.exchangeline #kind=dialogue #variant=right { stroke; text }
+  stream.lines #advance=auto {
+    template.line #kind=dialogue #variant=left { stroke; text }
+    template.line #kind=dialogue #variant=right { stroke; text }
   }
 }
 ```
@@ -86,12 +86,12 @@ To show each speaker's name above every line they say instead of in one row, put
 
 ```sparkdown
 replace layout exchange {
-  stream.exchangelines #advance=auto {
-    template.exchangeline #kind=dialogue #variant=left {
+  stream.lines #advance=auto {
+    template.line #kind=dialogue #variant=left {
       speakername { stroke; text }
       content { stroke; text }
     }
-    template.exchangeline #kind=dialogue #variant=right {
+    template.line #kind=dialogue #variant=right {
       speakername { stroke; text }
       content { stroke; text }
     }

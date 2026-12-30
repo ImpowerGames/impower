@@ -47,7 +47,7 @@ describe("a layout and an element with the same name", () => {
       "stage",
       "main",
       "curtain",
-      "layouttextbox",
+      "textbox",
     ]);
     const named = [...h.overlay.querySelectorAll<HTMLElement>(".textbox")];
     expect(named).toHaveLength(1);

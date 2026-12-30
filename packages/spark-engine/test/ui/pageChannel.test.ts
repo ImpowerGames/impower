@@ -70,11 +70,11 @@ describe("the text page", () => {
     t.page.show(false, 100);
     expect(t.log).toEqual([
       'update scroller {"data-follow":"end"}',
-      "create e1 textstreamaction",
+      "create e1 line",
       "create e2 text",
-      "create e3 textstreamrule",
-      "create e4 textstreamdialogue",
-      "create e5 textstreamname accent",
+      "create e3 rule",
+      "create e4 line",
+      "create e5 name accent",
       "create e6 text",
     ]);
     expect(t.written).toEqual([
@@ -128,7 +128,7 @@ describe("the text page", () => {
     t.beat("1", action("One"));
     t.page.show(true);
     t.page.end("error" as never);
-    expect(t.log.at(-1)).toBe("create e3 textstreamend alert");
+    expect(t.log.at(-1)).toBe("create e3 closing alert");
     t.page.end(null);
     expect(t.log.at(-1)).toBe("destroy e3");
     expect(t.page.entries).toEqual([action("One")]);

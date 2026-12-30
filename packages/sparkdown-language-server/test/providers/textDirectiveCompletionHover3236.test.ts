@@ -77,7 +77,7 @@ describe("text directive completion (I-3236)", { timeout: 60_000 }, () => {
     expect(at.labels.filter((label) => label === "location")).toHaveLength(1);
     expect(at.labels).not.toContain("only_class");
     expect(at.labels.some((label) => label.startsWith("$"))).toBe(false);
-    expect(at.labels.indexOf("location")).toBeLessThan(at.labels.indexOf("loadingbackdrop"));
+    expect(at.labels.indexOf("location")).toBeLessThan(at.labels.indexOf("background"));
     expect(at.detail("day")).toContain("hud");
     expect(at.detail("status")).toContain("sidebar");
     expect(at.detail("location")).toContain("hud");
