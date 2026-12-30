@@ -2302,7 +2302,7 @@ export function filedActions(record) {
 const ARTIFACT_DIR = /^(writer|launch|resume)-(\d+)-/;
 const recordedParentsOf = (own) => [own.owner, own.pending, ...(own.history ?? []).map((h) => h.owner ?? h.pending)].map((o) => o?.artifactParent).filter((p) => typeof p === "string" && path.isAbsolute(p));
 
-function artifactParentsOf(record, numbers) {
+export function artifactParentsOf(record, numbers) {
   const root = writerJobRootOf(mainCheckout(record.checkout));
   const parents = [...numbers.flatMap((number) => recordedParentsOf(record.tickets[number])), ...numbers.map((number) => path.join(root, `issue-${number}`))];
   return parents.reduce((seen, p) => (seen.some((q) => samePath(q, p)) ? seen : [...seen, p]), []);

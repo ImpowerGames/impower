@@ -1,0 +1,262 @@
+import fs from "node:fs";
+import os from "node:os";
+import path from "node:path";
+import { mainCheckout } from "../../scripts/review-job-root.mjs";
+import { ticketOfFolder, writerJobRootOf } from "../../scripts/writer-job-root.mjs";
+import { remove as removeFilerTree } from "../../scripts/filer-worktree.mjs";
+import { behindLink, checkoutSpellings, cleanTicketLeftovers, filerJobRootOf, formatBytes, jobRootOf, linkGuard, liveDeps, main as cleanWorktrees, parseWorktreeList, removeJobDir, runPointers, usersOf } from "../clean-worktrees/clean-worktrees.mjs";
+import { emptyRecordFolder, within } from "../clean-worktrees/record-folder.mjs";
+import { checkoutDir } from "../drive-web-editor/session-dir.mjs";
+import { artifactParentsOf, cleanArtifacts, readRecord, sessionOf, updateRecord } from "./issue-run.mjs";
+import { samePath } from "./watch-liveness.mjs";
+
+const THIS_COMMAND = /integration\.mjs["']?\s+["']?(?:retire|close-issue)\b/;
+const ARTIFACT_DIR = /^(?:writer|launch|resume)-(\d+)-/;
+const FILER_FILE = /^filer-(\d+)-/;
+const UNRECOGNISED = "clean-worktrees does not recognise it, so whose it is cannot be told";
+const firstLine = (error) => String(error?.message ?? error).split("\n")[0];
+const absolute = (p) => typeof p === "string" && path.isAbsolute(p);
+const keyOf = (p) => (process.platform === "win32" ? path.resolve(p).toLowerCase() : path.resolve(p));
+const itemKey = (item) => (item.path ? keyOf(item.path) : `branch ${item.branch}`);
+
+function there(p, deps) {
+  try { deps.lstat(p); return true; }
+  catch (error) { return !["ENOENT", "ENOTDIR"].includes(error.code); }
+}
+
+function cleanupDeps(file, mainRoot, over) {
+  const base = { ...liveDeps, ...over };
+  const rows = new Map();
+  const deps = {
+    ...base,
+    cwd: () => mainRoot,
+    log: () => {},
+    appendLog: (at, line) => {
+      const row = JSON.parse(line);
+      if (row.why && row.decision) rows.set(row.path ? keyOf(row.path) : `branch ${row.branch}`, row);
+      base.appendLog(at, line);
+    },
+    processes: () => {
+      const listing = base.processes();
+      return listing.ok ? { ...listing, list: listing.list.filter((p) => !(THIS_COMMAND.test(p.cmd ?? "") && usersOf(file, [p], -1).length)) } : listing;
+    },
+  };
+  return { deps, rows };
+}
+
+function holdersOf(ticket, host) {
+  const holders = [ticket.owner, ticket.pending, ...(ticket.history ?? []).map((h) => h.owner ?? h.pending)].filter((h) => h && absolute(h.worktree));
+  const seen = new Map();
+  for (const h of holders) {
+    const at = h.handle?.host ?? h.host ?? host;
+    seen.set(`${at} ${keyOf(h.worktree)} ${h.branch ?? ""}`, { worktree: path.resolve(h.worktree), branch: h.branch ?? null, host: at });
+  }
+  return [...seen.values()];
+}
+
+function sessionsOf(record) {
+  const owners = Object.values(record.tickets ?? {}).flatMap((t) => [t.owner, ...(t.history ?? []).map((h) => h.owner)]);
+  return new Set([record.coordinator.session, ...(record.previousCoordinators ?? []).map((c) => c?.session), ...owners.map((o) => sessionOf(o)), ...owners.map((o) => (["session", "task"].includes(o?.handle?.kind) ? o.handle.id : null))].filter((s) => typeof s === "string" && s));
+}
+
+const numbersOf = (record, snapshot) => new Set([record.issue, ...Object.keys(record.tickets ?? {}), ...Object.keys(record.filed ?? {}), ...(snapshot.tickets ?? []).map((t) => t.number)].map(Number));
+
+export function runLeftovers({ file, record, snapshot, mainRoot, deps, sessions = sessionsOf(record), host = os.hostname() }) {
+  const listed = deps.exec("git", ["worktree", "list", "--porcelain"], mainRoot);
+  if (listed.status !== 0) throw new Error(`The worktrees could not be listed (${firstLine(listed.err || listed.out)}); nothing was changed`);
+  const entries = parseWorktreeList(listed.out);
+  const refs = deps.exec("git", ["for-each-ref", "--format=%(refname:short)", "refs/heads"], mainRoot);
+  if (refs.status !== 0) throw new Error(`The local branches could not be listed (${firstLine(refs.err || refs.out)}); nothing was changed`);
+  const branches = new Set(refs.out.split(/\r?\n/).filter(Boolean));
+  const folder = path.dirname(path.resolve(file));
+  const driverHome = deps.driverHome?.();
+  const known = new Map([...(snapshot.tickets ?? []), ...(snapshot.flakes ?? [])].map((t) => [t.number, t]));
+  const items = new Map();
+  const add = (item) => { if (!items.has(itemKey(item))) items.set(itemKey(item), item); };
+  for (const [key, ticket] of Object.entries(record.tickets ?? {})) {
+    const number = Number(key);
+    const seen = known.get(number);
+    const trees = holdersOf(ticket, host).filter((t) => !samePath(t.worktree, mainRoot));
+    for (const tree of trees) {
+      if (tree.host !== host) {
+        add({ ticket: number, kind: "worktree", path: tree.worktree, elsewhere: tree.host, reason: `it was made on ${tree.host}, which this machine cannot check` });
+        continue;
+      }
+      const entry = entries.find((e) => samePath(e.path, tree.worktree)) ?? null;
+      if (entry || there(tree.worktree, deps)) add({ ticket: number, kind: "worktree", path: tree.worktree, tree: trees.find((t) => samePath(t.worktree, tree.worktree) && t.branch === entry?.branch) ?? tree, entry });
+      if (tree.branch && tree.branch !== "main" && branches.has(tree.branch)) add({ ticket: number, kind: "branch", branch: tree.branch, tree });
+      if (driverHome) for (const spelling of checkoutSpellings(tree.worktree)) {
+        const dir = checkoutDir(spelling, { IMPOWER_DRIVER_HOME: driverHome });
+        if (there(dir, deps)) add({ ticket: number, kind: "driver directory", path: dir, tree });
+      }
+    }
+    for (const w of seen?.worktrees ?? []) {
+      if (!samePath(w.path, mainRoot) && !trees.some((t) => samePath(t.worktree, w.path)) && there(w.path, deps)) add({ ticket: number, kind: "worktree", path: path.resolve(w.path), foreign: true, reason: "the run's record does not name it, so another session may have made it" });
+    }
+    const headOf = (pr) => seen?.prs?.find((p) => p.number === pr)?.branch;
+    const pulls = new Set([...(seen?.prs ?? []).map((p) => p.number), ...(ticket.results ?? []).map((r) => Number(r.report?.pr)), ...(record.operations ?? []).filter((o) => o.kind === "merge" && o.ticket === number).map((o) => o.pr)].filter((pr) => Number.isSafeInteger(pr) && pr > 0));
+    for (const pr of pulls) {
+      const dir = path.join(jobRootOf(mainRoot), `pr-${pr}`);
+      if (there(dir, deps)) add({ ticket: number, kind: "review job directory", path: dir, tree: trees.find((t) => t.branch === headOf(pr)) ?? trees[0] });
+    }
+    for (const parent of artifactParentsOf(record, [number])) {
+      if (behindLink(parent, { mainRoot }, deps)) { if (there(parent, deps)) add({ ticket: number, kind: "artifact folder", path: parent }); continue; }
+      for (const name of deps.listDirs(parent)) if (Number(ARTIFACT_DIR.exec(name)?.[1]) === number && !within(folder, path.join(parent, name))) add({ ticket: number, kind: `${name.split("-")[0]} directory`, path: path.join(parent, name), artifact: true });
+    }
+    const own = path.join(writerJobRootOf(mainRoot), `issue-${number}`);
+    if (number !== record.issue && there(own, deps)) add({ ticket: number, kind: "ticket folder", path: own });
+  }
+  for (const name of deps.listDirs(filerJobRootOf(mainRoot))) {
+    const dir = path.join(filerJobRootOf(mainRoot), name);
+    let owner;
+    try { owner = JSON.parse(deps.readFile(path.join(dir, "owner.json"))); } catch { continue; }
+    if (sessions.has(owner?.owner)) add({ kind: "filer job directory", path: dir, filer: { name, owner: owner.owner, active: owner.state === "active" } });
+  }
+  const numbers = numbersOf(record, snapshot);
+  for (const parent of sharedParents(record, folder, deps)) {
+    if (behindLink(parent, { mainRoot }, deps)) continue;
+    for (const entry of deps.readEntries(parent).filter((e) => !e.isDirectory())) {
+      const mine = entry.isFile() && numbers.has(Number(FILER_FILE.exec(entry.name)?.[1]));
+      add({ kind: mine ? "filer file" : "loose file", path: path.join(parent, entry.name), mine, ...(!mine && { reason: "it lies beside the run's writer directories, and nothing in its name says that this run made it" }) });
+    }
+  }
+  return [...items.values()];
+}
+
+function sharedParents(record, folder, deps) {
+  return artifactParentsOf(record, Object.keys(record.tickets ?? {})).filter((p) => ticketOfFolder(p) === null && path.basename(p) !== "scratchpad" && !within(p, folder) && there(p, deps));
+}
+
+function otherRunHolding(file, number, mainRoot, deps) {
+  for (const { record: named } of runPointers({ mainRoot }, deps).records) {
+    if (samePath(named, file)) continue;
+    let other;
+    try { other = JSON.parse(deps.readFile(named)); } catch { continue; }
+    const ticket = other?.tickets?.[number];
+    if (ticket?.owner || ticket?.pending) return `the run of #${other.issue} has a writer or a pending start on #${number}`;
+  }
+  return null;
+}
+
+async function sized(item, mainRoot, deps) {
+  if (!item.path || item.elsewhere || behindLink(item.path, { mainRoot }, deps)) return null;
+  try {
+    const stat = deps.lstat(item.path);
+    return stat.isDirectory() ? (await deps.scan(item.path)).bytes : stat.size;
+  } catch { return null; }
+}
+
+const ignoredIn = (worktree, deps) => deps.exec("git", ["status", "--porcelain", "--ignored"], worktree).out.split(/\r?\n/).filter((l) => l.startsWith("!! ")).map((l) => l.slice(3));
+
+export async function cleanRun(file, { coordinator, snapshot, left, over = {}, finishFiler = removeFilerTree }) {
+  const record = readRecord(file);
+  const mainRoot = mainCheckout(record.checkout);
+  const { deps, rows } = cleanupDeps(file, mainRoot, over);
+  const sessions = sessionsOf(record);
+  const look = () => runLeftovers({ file, record, snapshot, mainRoot, deps, sessions });
+  const before = look();
+  const reasons = new Map(), ignored = new Map();
+  const keep = (item, why) => reasons.set(itemKey(item), why);
+  const attempt = async (items, action) => {
+    try {
+      const result = await action();
+      if (result?.refused) for (const item of items) keep(item, result.refused);
+    } catch (error) { for (const item of items) keep(item, firstLine(error)); }
+  };
+
+  const tickets = [...new Set(before.filter((i) => i.ticket && !i.foreign && !i.elsewhere).map((i) => i.ticket))];
+  for (const number of tickets) {
+    const own = before.filter((i) => i.ticket === number && !i.foreign && !i.elsewhere);
+    const held = otherRunHolding(file, number, mainRoot, deps);
+    if (held) { for (const item of own) keep(item, held); continue; }
+    if (own.some((i) => i.artifact)) {
+      try {
+        const { output } = updateRecord(file, { expectRevision: readRecord(file).revision, coordinator }, (r) => cleanArtifacts(r, { ticket: number, processes: deps.processes }));
+        for (const k of output.kept) keep({ path: k.dir }, k.reason);
+      } catch (error) { for (const item of own) keep(item, firstLine(error)); continue; }
+    }
+    const settled = new Set();
+    for (const item of own.filter((i) => i.kind === "worktree")) {
+      settled.add(item.tree);
+      const mine = own.filter((i) => i.tree === item.tree);
+      if (item.entry && item.entry.branch !== item.tree.branch) { for (const i of mine) keep(i, `the worktree ${item.path} has ${item.entry.branch ?? "no branch"} checked out, not the ${item.tree.branch ?? "branch"} the run recorded`); continue; }
+      if (item.entry) ignored.set(itemKey(item), ignoredIn(item.path, deps));
+      await attempt([item], () => cleanWorktrees(["--apply", "--root", mainRoot, "--remove", item.path], deps));
+      if (there(item.path, deps)) { for (const i of mine) if (i !== item) keep(i, `its worktree ${item.path} stays`); continue; }
+      if (!item.entry) await attempt(mine, () => cleanTicketLeftovers({ mainRoot, worktree: item.path, branch: item.tree.branch, ticket: number }, deps));
+    }
+    const loose = [...new Set(own.map((i) => i.tree).filter((t) => t && !settled.has(t)))];
+    for (const tree of loose) await attempt(own.filter((i) => i.tree === tree), () => cleanTicketLeftovers({ mainRoot, worktree: tree.worktree, branch: tree.branch === "main" ? null : tree.branch, ticket: number }, deps));
+    const folder = own.find((i) => i.kind === "ticket folder");
+    if (folder && there(folder.path, deps)) await attempt([folder], () => cleanTicketLeftovers({ mainRoot, ticket: number }, deps));
+  }
+
+  const filers = before.filter((i) => i.filer);
+  for (const item of filers.filter((i) => i.filer.active)) await attempt([item], () => finishFiler(path.join(item.path, "owner.json"), item.filer.owner));
+  const ended = new Set(filers.filter((i) => !reasons.has(itemKey(i))).map((i) => i.filer.name));
+  if (ended.size) await attempt(filers.filter((i) => ended.has(i.filer.name)), () => cleanTicketLeftovers({ mainRoot, filers: (name) => ended.has(name) }, deps));
+
+  const files = before.filter((i) => i.mine);
+  const listing = files.length ? deps.processes() : null;
+  for (const item of files) await attempt([item], () => {
+    if (!listing.ok) throw new Error(`the processes on this machine could not be listed (${listing.err})`);
+    const users = usersOf(item.path, listing.list, deps.pid());
+    if (users.length) throw new Error(`its path is on the command line of pid ${users.map((p) => p.pid).join(", ")}`);
+    linkGuard(item.path, { mainRoot }, deps).remove(() => deps.removeFile(item.path));
+  });
+  for (const parent of sharedParents(record, path.dirname(path.resolve(file)), deps)) {
+    if (!behindLink(parent, { mainRoot }, deps) && !deps.readEntries(parent).length) deps.removeEmptyDir(parent);
+  }
+
+  const after = look();
+  const stays = new Set(after.map(itemKey));
+  const kept = after.map((item) => ({ ...item, reason: item.reason ?? reasons.get(itemKey(item)) ?? rows.get(itemKey(item))?.why ?? "the cleanup gave no reason; run retire again" }));
+  const unknown = left.folders === null ? [{ kind: "scratch directory", path: null, reason: left.reason }] : left.folders.filter((dir) => there(dir, deps) && !stays.has(keyOf(dir))).map((dir) => ({ kind: "unrecognised folder", path: dir, reason: UNRECOGNISED }));
+  return {
+    cleaned: before.filter((i) => !stays.has(itemKey(i))).map((i) => ({ ...named(i), ...(ignored.get(itemKey(i))?.length && { ignored: ignored.get(itemKey(i)) }) })),
+    kept: await withSizes([...kept, ...unknown], mainRoot, deps),
+  };
+}
+
+const named = ({ ticket, kind, path: at, branch }) => ({ ...(ticket && { ticket }), kind, ...(at && { path: at }), ...(!at && branch && { branch }) });
+
+async function withSizes(items, mainRoot, deps) {
+  const out = [];
+  for (const item of items) out.push({ ...named(item), bytes: item.bytes === undefined ? await sized(item, mainRoot, deps) : item.bytes, reason: item.reason });
+  return out;
+}
+
+export function keptReport(kept) {
+  if (!kept.length) return "Nothing this run made is left on this machine.";
+  return ["This run left these on this machine:", ...kept.map((k) => `- ${k.kind}${k.ticket ? ` of #${k.ticket}` : ""} ${k.path ?? k.branch ?? "(not listed)"}${k.files ? ` (${k.files.length} files)` : ""}, ${k.bytes === null ? (k.branch ? "no files of its own" : "size unknown") : formatBytes(k.bytes)}: ${k.reason}`)].join("\n");
+}
+
+export async function cleanRecordFolder(file, { record, kept, over = {} }) {
+  const mainRoot = mainCheckout(record.checkout);
+  const dir = path.dirname(path.resolve(file));
+  const { deps } = cleanupDeps(file, mainRoot, over);
+  const parent = path.dirname(dir);
+  const scratch = ticketOfFolder(parent) === null ? [parent, path.dirname(parent)].find((p) => path.basename(p) === "scratchpad") ?? null : null;
+  const sweep = async () => {
+    try {
+      const swept = await cleanTicketLeftovers({ mainRoot, ticket: record.issue, writer: (at) => samePath(at, dir), scratch: (at) => scratch !== null && samePath(at, scratch) }, deps);
+      return swept.refused ? [{ kind: "run scratch", path: parent, reason: swept.refused }] : swept.rows.filter((r) => r.decision !== "removed").map((r) => ({ kind: r.files ? "loose files" : "run scratch", path: r.path, files: r.files, bytes: r.size, reason: r.why }));
+    } catch (error) { return [{ kind: "run scratch", path: parent, reason: firstLine(error) }]; }
+  };
+  let rows = await sweep(), problem = null;
+  if (there(dir, deps)) {
+    const guard = linkGuard(dir, { mainRoot }, deps);
+    try {
+      emptyRecordFolder(dir, removeJobDir, [], guard);
+      guard.remove(() => { fs.rmSync(path.join(dir, "owner.json"), { force: true }); });
+      guard.remove(() => deps.removeEmptyDir(dir));
+    } catch (error) { problem = firstLine(error); }
+    rows = await sweep();
+  }
+  const seen = new Set(kept.filter((k) => k.path).map((k) => keyOf(k.path)));
+  const removed = !there(dir, deps);
+  const late = rows.filter((r) => there(r.path, deps) && !samePath(r.path, dir) && (r.files || !seen.has(keyOf(r.path))));
+  const own = removed ? [] : [{ kind: "record folder", path: dir, reason: problem ?? rows.find((r) => samePath(r.path, dir))?.reason ?? "it could not be removed" }];
+  const sizes = await withSizes([...own, ...late], mainRoot, deps);
+  return { removed, ...(problem && !removed && { reason: problem }), kept: sizes.map((k, i) => ({ ...k, ...([...own, ...late][i].files && { files: [...own, ...late][i].files }) })) };
+}
