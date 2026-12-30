@@ -17,31 +17,17 @@ import type {
   ContentKind,
   Departure,
   ElementEffect,
+  LayoutDeparture,
   Leave,
   LeaveHide,
   PictureExit,
   PresenceRecord,
   Retirement,
   RetirementHolder,
+  RetirementOptions,
 } from "./Presence";
 import type { PresenceComposer, PresencePort } from "./PresencePort";
 import type { SwapGroups } from "./SwapGroups";
-
-export interface RetirementOptions {
-  pins?: readonly string[];
-  holders?: readonly RetirementHolder[];
-  swaps?: boolean;
-  closes?: boolean;
-  moves?: boolean;
-}
-
-export interface LayoutDeparture {
-  pins?: readonly string[];
-  styled: boolean;
-  effects: ElementEffect[];
-  after?: Promise<unknown>;
-  inside?: readonly Departure[];
-}
 
 const namesLayout = (value: string): boolean =>
   /(^|[\s,])layout([\s,]|$)/.test(value);
@@ -530,6 +516,21 @@ export class PresenceTimeline {
       }),
     );
     return played;
+  }
+
+  endAnimations(elements: readonly Element[]): void {
+    if (elements.length === 0) {
+      return;
+    }
+    this._composer.flush();
+    for (const group of grouped(elements, (element) => this._swaps.waitsWith(element))) {
+      void this._port.emitSettled(
+        AnimateElementsMessage.type.request({
+          effects: group.map(({ id }) => ({ element: id, animations: [] })),
+          settle: true,
+        }),
+      );
+    }
   }
 
   beginRetirement(element: Element, { pins = [], holders, swaps, closes, moves = true }: RetirementOptions = {}): Retirement {

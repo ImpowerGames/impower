@@ -28,6 +28,8 @@ export class BeatMotions {
 
   protected readonly _behind = new Set<OwnedMotion>();
 
+  protected readonly _accompanying = new Set<Element>();
+
   protected _settlingMotion = false;
 
   protected _beatPictures?: BeatPicture[];
@@ -200,10 +202,21 @@ export class BeatMotions {
     void started.then(end, end);
   }
 
+  accompany(elements: readonly Element[]): void {
+    elements.forEach((element) => this._accompanying.add(element));
+  }
+
   protected settleBehind(): void {
     const behind = [...this._behind];
+    const accompanying = [...this._accompanying].filter((element) => this._tree.attached(element));
     this._behind.clear();
-    this.whileSettling(() => behind.forEach((motion) => motion.settle()));
+    this._accompanying.clear();
+    this.whileSettling(() => {
+      behind.forEach((motion) => motion.settle());
+      if (accompanying.length > 0) {
+        this._port.endAnimations(accompanying);
+      }
+    });
   }
 
   whileSettling(work: () => void): void {
