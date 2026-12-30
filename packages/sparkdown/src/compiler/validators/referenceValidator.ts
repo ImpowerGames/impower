@@ -28,6 +28,8 @@ import {
   CHARACTER_NAME_OWNERS,
 } from "./tables/characterNames";
 import {
+  type AssignedValueType,
+  type DeclarationKey,
   declarationKeyOf,
   EXPECTED_PROPERTY_VALUE,
   EXPECTED_SELECTOR_TYPES,
@@ -308,6 +310,21 @@ function checkSelectors(
   reportUnresolvedSelector(reference, selector, expectedSelectorTypes, read, report);
 }
 
+export function wrongPropertyType(
+  declaration: DeclarationKey,
+  assigned: AssignedValueType,
+  read: ProjectReadView,
+): { code: string; severity: DiagnosticSeverity; message: string } | undefined {
+  const expected = read.get(EXPECTED_PROPERTY_VALUE, declaration);
+  if (!expected || satisfiesExpectedType(assigned, expected)) return undefined;
+  if (read.get(SCHEMA_SCALAR_TYPES, declaration)?.includes(assigned.typeOf)) return undefined;
+  return {
+    code: REFERENCE_CODES.propertyType,
+    severity: DiagnosticSeverity.Error,
+    message: `Cannot assign '${assigned.typeOf}' to '${expected.label}' property`,
+  };
+}
+
 function checkPropertyValue(
   declaration: ReturnType<typeof declarationKeyOf>,
   written: string,
@@ -317,17 +334,8 @@ function checkPropertyValue(
   const [type, name] = declaration;
   if (name === "$default" || !(isRecursiveType(read, type) || OWN_KEYWORD_KINDS.has(type) || type === SYNTH_TYPE)) return;
   const assigned = read.get(WRITTEN_VALUE_TYPE, [...declaration, written]);
-  if (assigned === undefined) return;
-  const expected = read.get(EXPECTED_PROPERTY_VALUE, declaration);
-  if (!expected || satisfiesExpectedType(assigned, expected)) return;
-  const scalarTypes = read.get(SCHEMA_SCALAR_TYPES, declaration);
-  if (!scalarTypes?.includes(assigned.typeOf)) {
-    report(
-      REFERENCE_CODES.propertyType,
-      DiagnosticSeverity.Error,
-      `Cannot assign '${assigned.typeOf}' to '${expected.label}' property`,
-    );
-  }
+  const wrong = assigned && wrongPropertyType(declaration, assigned, read);
+  if (wrong) report(wrong.code, wrong.severity, wrong.message);
 }
 
 const COLLIDING_TYPES: readonly string[] = ASSET_TYPES;
