@@ -854,6 +854,34 @@ export function lowerInlineGluedAlternator(
   return authoredAlternator(lowered.content ?? []);
 }
 
+type InlineBranch = { cond: Expression | null; isElse?: boolean; body: SyntaxNode[] };
+
+function buildInlineBranches(
+  branches: readonly InlineBranch[],
+  ctx: LowerContext,
+  wrapBranch: (body: ParsedObject[]) => ParsedObject[] = (body) => body,
+): ConditionalSingleBranch[] {
+  const out: ConditionalSingleBranch[] = [];
+  let hasValue = false;
+  branches.forEach(({ cond, isElse = false, body }, i) => {
+    const value = body.length > 0 ? lowerExpressionFromNodes(body, ctx, null) : null;
+    if (value) {
+      value.outputWhenComplete = true;
+      hasValue = true;
+    } else if (i > 0) {
+      return;
+    }
+    const branch = new ConditionalSingleBranch(value ? wrapBranch([value]) : null);
+    branch.isInline = true;
+    branch.isTrueBranch = i === 0;
+    branch.isElse = isElse;
+    if (i > 0) branch.ownExpression = cond;
+    branch.isUnread = !cond && !isElse;
+    out.push(branch);
+  });
+  return hasValue ? out : [];
+}
+
 export function tryLowerInlineConditional(
   interpNode: SyntaxNode,
   ctx: LowerContext,
@@ -865,11 +893,10 @@ export function tryLowerInlineConditional(
   const firstCondContent = getDescendent("LuauTernaryExpressionCondition_content", ifExpr);
   if (!firstCondContent) return null;
 
-  type Branch = { cond: Expression | null; body: SyntaxNode[] };
-  const branches: Branch[] = [];
+  const branches: InlineBranch[] = [];
   const firstCond = lowerExpressionFromContainer(firstCondContent, ctx, null);
   if (!firstCond) return null;
-  let current: Branch = { cond: firstCond, body: [] };
+  let current: InlineBranch = { cond: firstCond, body: [] };
   let elseifCondNodes: SyntaxNode[] = [];
   let phase: "wait-then" | "wait-next" | "in-elseif-cond" = "wait-then";
 
@@ -903,15 +930,14 @@ export function tryLowerInlineConditional(
       phase = "wait-next";
     } else if (isExplicitRuleName(child.name, "LuauElseExpression")) {
       branches.push(current);
-      current = { cond: null, body: ifClauseValueNodes(child) };
+      current = { cond: null, isElse: true, body: ifClauseValueNodes(child) };
       phase = "wait-next";
     } else if (isExplicitRuleName(child.name, "LuauTernaryElseifClause")) {
       branches.push(current);
       phase = "in-elseif-cond";
       elseifCondNode = findFirstDirectChild(child, "LuauTernaryExpressionCondition");
       elseifCondNodes = [];
-    } else if (isWhitespaceNode(child.name)) {
-    } else if (phase === "in-elseif-cond") {
+    } else if (phase === "in-elseif-cond" && !isWhitespaceNode(child.name)) {
       elseifCondNodes.push(child);
     }
     child = child.nextSibling;
@@ -920,26 +946,7 @@ export function tryLowerInlineConditional(
 
   const initial = branches[0]!.cond;
   if (!initial) return null;
-  const out: ConditionalSingleBranch[] = [];
-  for (let i = 0; i < branches.length; i++) {
-    const b = branches[i]!;
-    if (b.body.length === 0) continue;
-    const bodyExpr = lowerExpressionFromNodes(b.body, ctx, null);
-    if (!bodyExpr) continue;
-    bodyExpr.outputWhenComplete = true;
-    const branch = new ConditionalSingleBranch(
-      wrapBranch ? wrapBranch([bodyExpr]) : [bodyExpr],
-    );
-    branch.isInline = true;
-    if (i === 0) {
-      branch.isTrueBranch = true;
-    } else if (b.cond === null) {
-      branch.isElse = true;
-    } else {
-      branch.ownExpression = b.cond;
-    }
-    out.push(branch);
-  }
+  const out = buildInlineBranches(branches, ctx, wrapBranch);
   if (out.length === 0) return null;
   return new Conditional(initial, out);
 }

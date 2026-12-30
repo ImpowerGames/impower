@@ -8,6 +8,9 @@ export const pictureShown = (events: readonly ImageState[] | undefined): boolean
   return picture?.control === "show" && layer?.control !== "hide";
 };
 
+export const onlyAnimates = (sequence: readonly ImageInstruction[] | null): boolean =>
+  Boolean(sequence?.length && sequence.every((e) => e.control === "animate" && !e.assets?.length));
+
 export const pictureHide = (
   sequence: readonly ImageInstruction[],
   timed: (e: ImageInstruction) => boolean,

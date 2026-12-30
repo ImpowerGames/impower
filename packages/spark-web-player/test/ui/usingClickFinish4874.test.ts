@@ -8,16 +8,8 @@ const SOURCE = `define config.ui {
   layouts_initial = { }
 }
 
-replace layout stage {
-  backdrop #persistent { image }
-}
-
 layout main {
   content #kind=action #clear { text }
-}
-
-replace layout curtain {
-  screen { animation }
 }
 
 layout menu {
@@ -68,7 +60,7 @@ async function setup(open: string[]) {
   (globalThis as any).getComputedStyle = view.getComputedStyle.bind(view);
   Object.defineProperty(document, "timeline", { configurable: true, value: timeline });
   h.ui.morphs?.configure({ requestFrame: () => 0, cancelFrame: () => {} });
-  for (const name of ["stage", "main", "curtain", ...open]) {
+  for (const name of ["main", ...open]) {
     await h.game.module.ui.openLayout(name, undefined, true);
   }
   await pump(h);
