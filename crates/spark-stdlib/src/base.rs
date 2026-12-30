@@ -376,6 +376,10 @@ fn adjust_iter(context: &mut NativeContext<'_>) -> Result<usize, NativeFault> {
         return Ok(3);
     }
     if let Some(handler) = metafield(context, iterated, b"__iter") {
+        let kind = context.type_name(handler);
+        if kind != "function" && metafield(context, handler, b"__call").is_none() {
+            return Err(context.error(format_args!("attempt to call a {kind} value")));
+        }
         context.truncate(0);
         context.push(handler);
         context.push(iterated);
@@ -651,6 +655,30 @@ mod tests {
         assert_eq!(
             raised(Code::Int(5)),
             "attempt to iterate over a number value"
+        );
+    }
+
+    #[test]
+    fn an_iter_that_is_no_function_raises_its_error_at_the_loop() {
+        let loops = Function::named("loops").body(&[
+            Code::MakeTable { pairs: 0 },
+            Code::str("__iter"),
+            Code::Int(5),
+            Code::MakeTable { pairs: 1 },
+            Code::call_std("setmetatable", 2),
+            Code::call_std("__adjust_iter", 1),
+            Code::Return,
+        ]);
+        let code = [Code::get("loops"), Code::call_std("pcall", 1), Code::Return];
+
+        let caught = returned(&[loops], &code).unwrap();
+
+        let [SurfaceValue::Bool(false), SurfaceValue::String(message)] = &caught[..] else {
+            panic!("{caught:?}");
+        };
+        assert!(
+            message.ends_with(b": attempt to call a number value"),
+            "{caught:?}"
         );
     }
 
