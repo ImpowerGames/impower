@@ -9,6 +9,7 @@ import {
   AstType,
   AstTypeError,
 } from "../luau/Ast";
+import { isBlankOrComment } from "../../syntax/codeComments";
 import { Location, Position } from "../luau/Location";
 import {
   deprecatedArgsErrors,
@@ -496,7 +497,7 @@ export class LuauParserState {
     if (at.kind !== "eof" && !at.storyStatementEnd) return false;
     if (at.kind === "eof" && this.eofOnNextLine) return true;
     const lineEnd = this.ctx.text.indexOf("\n", at.to);
-    return lineEnd >= 0 && /^[ \t\r]*(--.*)?$/.test(this.ctx.text.slice(at.to, lineEnd));
+    return lineEnd >= 0 && isBlankOrComment(this.ctx.text.slice(at.to, lineEnd));
   }
 
   writtenOpener(begin: Token | undefined): boolean {

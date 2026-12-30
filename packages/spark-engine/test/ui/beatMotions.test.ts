@@ -31,6 +31,7 @@ function motionsOf() {
     storyLag: 0,
     settledStoryLag: 0,
     time: NOW,
+    entersWithWords: false,
     gone: new Set<Element>(),
     retiring: [] as Retirement[],
   };
@@ -72,6 +73,12 @@ function motionsOf() {
       leave: (messages) => left.push(...messages),
       holds: { release: () => {} },
       waitingText: (write) => waiting.get(write),
+      entersWithWords: () => now.entersWithWords,
+      enterWithWords: (beat, start, line, time) => {
+        log.push(`enter ${beat.number} ${line} ${time}`);
+        start();
+        log.push("entered");
+      },
       askEntered: (beat, line) => log.push(`ask entered ${beat.number} ${line}`),
       sendBatch: (params, beat) => sent.push({ params, beat }),
     },
@@ -158,6 +165,26 @@ describe("the motions of a line", () => {
     await leave.end();
     expect(t.said()).toEqual(["finish arrive", "finish join", "finish leave"]);
     expect(t.motions.beat).toBeUndefined();
+  });
+
+  test("an entry that follows the join comes in with its words, in one batch with all that arrives then (I-4855)", async () => {
+    const t = motionsOf();
+    t.now.entersWithWords = true;
+    const { beat } = t.beatOf();
+    const [join, first, second, picture] = [
+      t.motion("join", "leave", { ahead: true }),
+      t.motion("first", "arrive", { ahead: true }),
+      t.motion("second", "arrive", { ahead: true }),
+      t.motion("picture", "arrive"),
+    ];
+    for (const { owned } of [join, picture, first, second]) {
+      t.motions.own(beat, owned);
+    }
+    beat.entersInTurn = true;
+    await t.play(beat);
+    expect(t.said()).toEqual(["start join"]);
+    await join.end();
+    expect(t.said()).toEqual([`enter 1 1000 ${LED}`, "start picture", "start first", "start second", "entered", "ask entered 1 1000", `words: 1000 1000 ${LED}`]);
   });
 
   test("a line whose motions moved nothing keeps the time it was given", async () => {

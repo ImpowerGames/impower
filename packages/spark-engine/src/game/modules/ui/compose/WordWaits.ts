@@ -128,10 +128,27 @@ export class WordWaits {
     return this.send({ texts: [{ elements: [], waits: "motion", until: [...until] }] });
   }
 
+  entersWithWords(beat: BeatWait): boolean {
+    const waitsForEntry = (write: IMessage) => {
+      const { text, elements } = this._texts.get(write)!;
+      return text.waits === "motion" || this._port.resizesOnArrival(elements);
+    };
+    const texts = this.unasked(beat);
+    return texts.length > 0 && !texts.some(waitsForEntry);
+  }
+
+  askWithEntry(beat: BeatWait, line: number): RequestMessage {
+    return this.request(beat, this.unasked(beat), { line, entry: true });
+  }
+
   askEntered(beat: BeatWait, line: number): RequestMessage | undefined {
-    const asked = new Set(beat.asks.flatMap(({ writes }) => writes));
-    const texts = beat.held.filter((message) => this._texts.has(message) && !asked.has(message));
+    const texts = this.unasked(beat);
     return texts.some((text) => this.waitsForPage(text)) ? this.request(beat, texts, { line, entry: true }) : undefined;
+  }
+
+  protected unasked(beat: BeatWait): IMessage[] {
+    const asked = new Set(beat.asks.flatMap(({ writes }) => writes));
+    return beat.held.filter((message) => this._texts.has(message) && !asked.has(message));
   }
 
   protected request(beat: BeatWait, texts: readonly IMessage[], { line, entry = false }: { line?: number; entry?: boolean } = {}): RequestMessage {
