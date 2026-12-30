@@ -947,6 +947,7 @@ repository:
       - { include: "#LuauLineStartTypeTrailingBlockComment" }
       - { include: "#LuauComment" }
       - { include: "#LuauCommaSeparator" }
+      - { include: "#LuauPictureReference" }
       - { include: "#LuauAccessPath" }
       - { include: "#LuauAssignmentOperation" }
       - { include: "#LuauExpression" }
@@ -969,6 +970,7 @@ repository:
       - { include: "#LuauValueTrailingBlockComment" }
       - { include: "#LuauComment" }
       - { include: "#LuauCommaSeparator" }
+      - { include: "#LuauPictureReference" }
       - { include: "#LuauSparkdownExplicitAccessPath" }
       - { include: "#LuauSparkdownAssignmentOperation" }
       - { include: "#LuauSparkdownExplicitExpression" }
@@ -3098,6 +3100,7 @@ repository:
       - { include: "#LuauNil" }
       - { include: "#LuauUnitKeywords" }
       - { include: "#LuauNewExpression" }
+      - { include: "#LuauPictureReference" }
       - { include: "#LuauAccessPath" }
       - { include: "#LuauExpressionKeywordMethodAccessor" }
       - { include: "#LuauTable" }
@@ -4222,6 +4225,7 @@ repository:
       - { include: "#LuauValueTrailingBlockComment" }
       - { include: "#LuauComment" }
       - { include: "#LuauCommaSeparator" }
+      - { include: "#LuauPictureReference" }
       - { include: "#LuauSparkdownExplicitAccessPath" }
       - { include: "#LuauSparkdownExplicitAssignmentOperation" }
       - { include: "#LuauSparkdownExplicitExpression" }
@@ -4268,6 +4272,7 @@ repository:
       - { include: "#LuauNil" }
       - { include: "#LuauKeyword" }
       - { include: "#LuauNewExpression" }
+      - { include: "#LuauPictureReference" }
       - { include: "#LuauSparkdownExplicitAccessPath" }
       - { include: "#LuauTable" }
       - { include: "#LuauSparkdownExplicitChainedFunctionCall" }
@@ -4885,6 +4890,7 @@ repository:
       - { include: "#LuauNil" }
       - { include: "#LuauUnitKeywords" }
       - { include: "#LuauNewExpression" }
+      - { include: "#LuauPictureReference" }
       - { include: "#LuauSparkdownExplicitAccessPath" }
       - { include: "#LuauTable" }
       - { include: "#LuauSparkdownExplicitChainedFunctionCall" }

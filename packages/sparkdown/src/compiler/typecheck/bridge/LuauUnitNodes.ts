@@ -88,6 +88,7 @@ export const SPARKDOWN_EXPRESSIONS = new Set([
   "LuauSequentialAlternatorLineStart",
   "LuauDivertTargetLiteral",
   "LuauRegexLiteral",
+  "LuauPictureReference",
   "LuauStoryTextLiteral",
 ].flatMap(explicitRuleNames));
 

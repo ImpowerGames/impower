@@ -1,3 +1,4 @@
+import type { SyntaxNodeLike } from "@impower/textmate-grammar-tree/src/tree/types/SyntaxNodeLike";
 import { MALFORMED_NUMBER } from "../../syntax/literals";
 import { OUTSIDE_VARARG_MESSAGE } from "../../types/diagnosticTypes";
 import {
@@ -21,6 +22,7 @@ import {
   AstExprLocal,
   AstExprSparkdownFlowArgument,
   AstExprSparkdownNew,
+  AstExprSparkdownPicture,
   AstExprTable,
   AstExprTypeAssertion,
   AstExprUnary,
@@ -52,6 +54,7 @@ import {
   CONFUSABLE_BINARY_OPS,
   ERROR_NAME,
   MISWRITTEN_STORY_TEXT,
+  PICTURE_REFERENCE,
   STORY_TEXT_LITERAL,
   UNARY_PRIORITY,
   type Binding,
@@ -476,6 +479,7 @@ function parseSimpleExpr(p: LuauParserState): AstExpr {
   if (token.kind === "sparkdown") {
     p.next();
     if (token.node?.name === STORY_TEXT_LITERAL) return parseStoryText(p, token);
+    if (token.node?.name === PICTURE_REFERENCE) return pictureOf(p, token, token.node);
     return readSparkdownExpression(p, token);
   }
   if (token.kind === "flowArgument") {
@@ -483,6 +487,19 @@ function parseSimpleExpr(p: LuauParserState): AstExpr {
     return new AstExprSparkdownFlowArgument(start);
   }
   return parsePrimaryExpr(p, false);
+}
+
+function pictureOf(p: LuauParserState, token: Token, node: SyntaxNodeLike): AstExpr {
+  const [path = "", ...options] = token.text.split(":");
+  const dot = path.indexOf(".");
+  const kindEnd = token.from + dot;
+  const nameEnd = token.from + path.length;
+  const kindLocation = p.locationOf(token.from, kindEnd);
+  const nameLocation = p.locationOf(kindEnd + 1, nameEnd);
+  const kind = resolvedName(p, path.slice(0, dot), kindLocation);
+  const name = path.slice(dot + 1);
+  const base = new AstExprIndexName(token.location, kind, name, nameLocation, kindLocation.end, ".");
+  return new AstExprSparkdownPicture(token.location, base, name, options, { name: node.name, from: node.from, to: node.to, node });
 }
 
 function newDefinition(p: LuauParserState, className: string, classLocation: Location, kindName: string, kindLocation?: Location): AstExpr {

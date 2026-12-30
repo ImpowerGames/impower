@@ -1,0 +1,139 @@
+import { describe, expect, test } from "vitest";
+import { SparkdownCompiler } from "../../src/compiler/SparkdownCompiler";
+import type { File } from "../../src/compiler/types/programTypes";
+
+const uri = "file:///project/main.sd";
+const lines = (...rows: string[]) => [...rows, ""].join("\n");
+
+const LAYERS = ["face.happy default", "face.sad", "arms.down default", "arms.phone_left", "zoom.1 default", "zoom.2", "tongue.out default", "tongue.in"];
+
+const svg = (name: string): File => ({
+  uri: `file:///project/assets/${name}.svg`,
+  type: "image",
+  name,
+  ext: "svg",
+  src: `/file:/local/assets/${name}.svg`,
+  data: `<svg xmlns="http://www.w3.org/2000/svg">${LAYERS.map((layer) => `<g data-name="${layer}"/>`).join("")}</svg>`,
+});
+
+const FILES = [svg("mia"), svg("mia@night")];
+
+const compilerOf = (text: string) => {
+  const compiler = new SparkdownCompiler();
+  compiler.configure({
+    files: [{ uri, type: "script", name: "main", ext: "sd", version: 1, languageId: "sparkdown", text }, ...FILES],
+  });
+  return compiler;
+};
+
+const compile = (text: string) => compilerOf(text).compile({ textDocument: { uri } }).program;
+
+const reportsOf = (text: string, program = compile(text)) =>
+  (program.diagnostics?.[uri] ?? []).map(({ message, range: { start, end }, severity }) => ({
+    written: text.split("\n")[start.line]!.slice(start.character, end.character),
+    message: typeof message === "string" ? message : message.value,
+    severity,
+  }));
+
+const avatar = (value: string, name = "MIA") => lines(`define character.${name} {`, `  avatar = ${value}`, "}");
+
+const looksOf = (program: ReturnType<typeof compile>) => Object.keys(program.context?.["filteredimage"] ?? {}).filter((name) => name.includes(":"));
+
+const SCENE = lines("scene start", "  MIA: Hello.", "end");
+
+describe("a picture is written with its options in a definition (I-4766)", () => {
+  test("the property holds the look, and the look is declared once however many definitions write it", () => {
+    const text = avatar("image.mia@night:face.sad") + avatar("image.mia@night:face.sad", "SAM") + SCENE;
+    const program = compile(text);
+    expect(reportsOf(text, program)).toEqual([]);
+    const look = { $type: "filteredimage", $name: "mia@night:face.sad" };
+    expect(program.context?.["character"]?.["MIA"]?.avatar).toEqual(look);
+    expect(program.context?.["character"]?.["SAM"]?.avatar).toEqual(look);
+    expect(looksOf(program)).toEqual(["mia@night:face.sad"]);
+    expect(program.context?.["filteredimage"]?.["mia@night:face.sad"]).toMatchObject({
+      ...look,
+      image: { $name: "mia@night" },
+      attributes: ["face.sad"],
+    });
+  });
+
+  test("several options follow each other, and a word may start with a digit or be a keyword", () => {
+    for (const written of ["mia:sad", "mia@night:face.sad:arms.phone_left", "mia:zoom.2:tongue.in"]) {
+      const text = avatar(`image.${written}`) + SCENE;
+      const program = compile(text);
+      expect(reportsOf(text, program), written).toEqual([]);
+      expect(program.context?.["character"]?.["MIA"]?.avatar, written).toEqual({ $type: "filteredimage", $name: written });
+      expect(program.context?.["filteredimage"]?.[written]?.attributes, written).toEqual(written.split(":").slice(1));
+    }
+  });
+
+  test("the look is the one a script line shows", () => {
+    const written = "mia@night:face.sad:arms.phone_left";
+    const inDefinition = compile(avatar(`image.${written}`) + SCENE);
+    const inScript = compile(lines("scene start", `  [[${written}]]`, "end"));
+    expect(inDefinition.context?.["filteredimage"]?.[written]).toEqual(inScript.context?.["filteredimage"]?.[written]);
+  });
+
+  test("it is a value inside a table and after an operator", () => {
+    const text = lines("scene start", "  & local shown = { image.mia:sad, cover = image.mia:happy }", "  & local picked = shown and image.mia:face.sad", "  Hello {picked}.", "end");
+    const program = compile(text);
+    expect(reportsOf(text, program)).toEqual([]);
+    expect(looksOf(program).sort()).toEqual(["mia:face.sad", "mia:happy", "mia:sad"]);
+  });
+});
+
+describe("a picture reference is checked as its parts are (I-4766)", () => {
+  test("a picture the project does not have is reported at its name", () => {
+    expect(reportsOf(avatar("image.nosuch:sad") + SCENE)).toEqual([
+      { written: "nosuch", message: "Cannot find image named `nosuch`", severity: 2 },
+    ]);
+  });
+
+  test("an option the picture does not have gets the warning a script line gets", () => {
+    const inScript = reportsOf(lines("scene start", "  [[mia:nosuch]]", "end"));
+    expect(inScript).toHaveLength(1);
+    expect(inScript[0]!.message).toContain("nosuch");
+    expect(reportsOf(avatar("image.mia:nosuch") + SCENE)).toEqual(inScript);
+  });
+
+  test("an edit of an option leaves what a new compile of the same text gives", () => {
+    const steps = ["image.mia:sad", "image.mia:sadd", "image.mia:face.sad", "image.mia", "image.mia:happy"];
+    const text = avatar(steps[0]!) + SCENE;
+    const compiler = compilerOf(text);
+    compiler.compile({ textDocument: { uri } });
+    let current = text;
+    steps.slice(1).forEach((step, index) => {
+      const at = "  avatar = ".length;
+      const next = avatar(step) + SCENE;
+      compiler.updateDocument({
+        textDocument: { uri, version: index + 2 },
+        contentChanges: [{ range: { start: { line: 1, character: at }, end: { line: 1, character: current.split("\n")[1]!.length } }, text: step }],
+      });
+      current = next;
+      const edited = compiler.compile({ textDocument: { uri } }).program;
+      const fresh = compile(next);
+      expect(reportsOf(next, edited), step).toEqual(reportsOf(next, fresh));
+      expect(edited.context?.["character"]?.["MIA"], step).toEqual(fresh.context?.["character"]?.["MIA"]);
+      expect(looksOf(edited), step).toEqual(looksOf(fresh));
+    });
+  });
+});
+
+describe("Luau keeps the forms it already reads (I-4766)", () => {
+  test("a colon with call arguments on its line stays a method call", () => {
+    for (const call of ['image.mia:sad("x")', 'image.mia:sad "x"', "image.mia:sad { }", 'image.mia:sad --[[ c ]] ("x")']) {
+      const program = compile(lines("function pick()", `  return ${call}`, "end") + SCENE);
+      expect(looksOf(program), call).toEqual([]);
+    }
+  });
+
+  test("a reference that is not finished takes no text of the next line", () => {
+    for (const unfinished of ["image.mia:", "image.mia:face."]) {
+      for (const next of ["scene later", "branch later"]) {
+        const text = lines("scene start", `  & pic = ${unfinished}`, "end", next, "  Hello.", "end");
+        const program = compile(text);
+        expect(looksOf(program).every((name) => !/scene|branch|later/.test(name)), text).toBe(true);
+      }
+    }
+  });
+});

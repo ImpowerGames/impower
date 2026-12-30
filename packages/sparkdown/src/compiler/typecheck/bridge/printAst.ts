@@ -23,6 +23,7 @@ import {
   AstExprSparkdownFlowArgument,
   AstExprSparkdownInterpString,
   AstExprSparkdownNew,
+  AstExprSparkdownPicture,
   AstExprSparkdownRegex,
   AstExprSparkdownSequentialAlternator,
   AstExprSparkdownStoryText,
@@ -310,6 +311,9 @@ class Printer {
       this.line(depth, `SparkdownDivertTarget ${quote(node.path)}`);
     } else if (node instanceof AstExprSparkdownRegex) {
       this.line(depth, `SparkdownRegex ${quote(node.pattern)} ${quote(node.flags)}`);
+    } else if (node instanceof AstExprSparkdownPicture) {
+      this.line(depth, `SparkdownPicture ${quote(node.look)}`);
+      this.node(node.base, d);
     } else if (node instanceof AstExprSparkdownStoryText) {
       this.line(depth, "SparkdownStoryText");
       for (const e of node.expressions) this.node(e, d);

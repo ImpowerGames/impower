@@ -507,7 +507,7 @@ export function defineBlockPathAt(
 }
 
 const DEFINE_STATEMENT_STARTS = nodeNameSet([
-  "LuauAccessPath", "LuauNumericDecimal", "LuauNumericHex", "LuauNumericBinary",
+  "LuauAccessPath", "LuauPictureReference", "LuauNumericDecimal", "LuauNumericHex", "LuauNumericBinary",
   "LuauDoubleQuotedString", "LuauSingleQuotedString", "LuauMultilineString",
   "LuauInterpolatedString", "LuauBoolean", "LuauNil", "LuauTable",
   "LuauLengthOperation", "LuauLogicalOperation", "LuauParenthetical", "LuauUnitKeywords",

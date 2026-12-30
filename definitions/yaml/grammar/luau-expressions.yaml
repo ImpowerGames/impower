@@ -179,6 +179,14 @@ variables:
     - '{{LUAU_WORD}}'
     - '{{WS}}*{{LUAU_LEVEL_BLOCK_COMMENT}}*{{LUAU_UNRESERVED_IDENTIFIER}}'
 
+  LUAU_PICTURE_OPTION_WORD: '[a-zA-Z0-9]+(_[a-zA-Z0-9]+)*'
+
+  LUAU_PICTURE_OPTION: '[:]{{LUAU_PICTURE_OPTION_WORD}}([.]{{LUAU_PICTURE_OPTION_WORD}})?'
+
+  LUAU_PICTURE_OPTION_GOES_ON:
+    - '[:.]?{{LUAU_NAME_GOES_ON}}'
+    - '{{LUAU_METHOD_TRIVIA}}{{LUAU_FUNCTION_CALL_START}}'
+
   LUAU_BOOLEAN_WORD:
     - 'true'
     - 'false'
@@ -241,7 +249,7 @@ repository:
       LuauOperatorMissingOperand, LuauArithmeticOperation, LuauCompareOperation, LuauConcatOperation,
       LuauLengthOperation, LuauLogicalOperation, LuauTypeCastOperation, LuauParenthetical, LuauAttributedFunctionValue,
       LuauAttributeList, LuauAttribute, LuauNumber, LuauString, LuauBoolean, LuauNil, LuauKeyword, LuauNewExpression,
-      LuauAccessPath, LuauExpressionKeywordMethodAccessor, LuauTable, LuauChainedFunctionCall,
+      LuauPictureReference, LuauAccessPath, LuauExpressionKeywordMethodAccessor, LuauTable, LuauChainedFunctionCall,
       LuauChainedPropertyAccess, LuauTypeAnnotationOperation
     ]
 
@@ -397,6 +405,10 @@ repository:
     tag: variableName
     name: variable.other.readwrite.unit.luau
     match: (?<!\.)[.][.][.](?!\.)
+
+  # lookaround: LuauAccessPath reads a `:` whose call arguments start on its line, so the options are taken whole or not at all.
+  LuauPictureReference:
+    match: (?<#LuauVariableName>image)(?<#LuauAccessorOperator>[.])(?<#LuauPropertyName>{{LUAU_IDENTIFIER}})(?<#AssetCommandFilter>{{LUAU_PICTURE_OPTION}}+)(?!{{LUAU_PICTURE_OPTION_GOES_ON}}){{LUAU_VALUE_OPERATOR_AHEAD}}
 
   # lookaround: LuauKeyword reads a word that ends a value, and a header's word is the story's.
   LuauAccessPath:

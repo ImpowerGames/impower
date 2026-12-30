@@ -228,3 +228,21 @@ export function containerValueNodes<N extends SyntaxNodeLike>(parent: N): NodeOf
   }
   return nodes as NodeOf<N>[];
 }
+
+export function pictureReferenceAround<N extends SyntaxNodeLike>(name: N): NodeOf<N> | null {
+  const reference = name.parent?.parent;
+  return reference?.name === "LuauPictureReference" ? (reference as NodeOf<N>) : null;
+}
+
+export function pictureReferenceParts(node: SyntaxNodeLike | null): { name: SyntaxNodeLike; optionsEnd: number } | null {
+  if (node?.name !== "LuauPictureReference") return null;
+  let name: SyntaxNodeLike | null = null;
+  let optionsEnd = 0;
+  for (let capture = node.firstChild; capture; capture = capture.nextSibling) {
+    for (let part = capture.firstChild; part; part = part.nextSibling) {
+      if (part.name === "LuauPropertyName") name = part;
+      else if (part.name === "AssetCommandFilter") optionsEnd = part.to;
+    }
+  }
+  return name && optionsEnd ? { name, optionsEnd } : null;
+}

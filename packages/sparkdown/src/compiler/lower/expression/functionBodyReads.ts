@@ -22,6 +22,7 @@ import {
   AstExprSparkdownCallShorthand,
   AstExprSparkdownInterpString,
   AstExprSparkdownNew,
+  AstExprSparkdownPicture,
   AstExprSparkdownRegex,
   AstExprTable,
   AstExprTypeAssertion,
@@ -62,6 +63,7 @@ const NAMED_NODES = [
   AstExprInterpString,
   AstExprSparkdownCallShorthand,
   AstExprSparkdownInterpString,
+  AstExprSparkdownPicture,
   AstExprSparkdownRegex,
   AstExprTable,
   AstExprTypeAssertion,
@@ -98,7 +100,7 @@ const DRAWS_RANDOM_NUMBER = "random";
 function holdsStorySyntax(node: SyntaxNode): boolean {
   let found = false;
   node.cursor().iterate(({ name }) => {
-    if (STRINGS.has(name)) return false;
+    if (STRINGS.has(name) || name === "LuauPictureReference") return false;
     found ||= STORY_DECLARATIONS.has(name) || isStoryNodeName(name);
     return !found;
   });

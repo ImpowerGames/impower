@@ -20,6 +20,7 @@ import {
   AstExprInterpString,
   AstExprLocal,
   AstExprSparkdownConditionalAlternator,
+  AstExprSparkdownPicture,
   AstExprSparkdownSequentialAlternator,
   AstExprTable,
   AstExprTypeAssertion,
@@ -754,6 +755,7 @@ export class DataFlowGraphBuilder {
         return { def: this.defArena.freshCell(undefined, e.location) };
       });
     }
+    if (e instanceof AstExprSparkdownPicture) return this.visitExpr(e.base);
     const sparkdown = sparkdownValue(e);
     if (sparkdown) {
       for (const x of sparkdown.operands) this.visitExpr(x);

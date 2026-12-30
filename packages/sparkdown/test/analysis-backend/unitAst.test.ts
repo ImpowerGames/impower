@@ -4,7 +4,7 @@ import type { AnalysisProject } from "../../src/analysis-backend/contract";
 import { encodeUnitAst, UNIT_AST_FORMAT, UNIT_AST_TAGS } from "../../src/analysis-backend/encodeUnitAst";
 import { createNodeAnalysisBackend } from "../../src/analysis-backend/node-loader";
 import { luauFileUnit } from "../../src/compiler/typecheck/bridge/LuauDocumentChecker";
-import { AstExprFunction, AstExprSparkdownRegex, AstStatBlock, AstStatExpr, AstStatSparkdownStore, visitAst } from "../../src/compiler/typecheck/luau/Ast";
+import { AstExprFunction, AstExprGlobal, AstExprIndexName, AstExprSparkdownPicture, AstExprSparkdownRegex, AstStatBlock, AstStatExpr, AstStatSparkdownStore, visitAst, type AstExpr } from "../../src/compiler/typecheck/luau/Ast";
 import { Location } from "../../src/compiler/typecheck/luau/Location";
 import { analyzedState, DEADLINE, newCompiler } from "./analysisSession";
 
@@ -172,4 +172,12 @@ test("a statement that was not lowered is refused, and an expression of Sparkdow
   expect(() => encodeUnitAst(new AstStatBlock(at, [new AstStatSparkdownStore(at, [], [], [], undefined)]))).toThrow("Unsupported unit AST node: SparkdownStore");
   const regex = new AstStatExpr(at, new AstExprSparkdownRegex(at, "a", "", { name: "", from: 0, to: 0, node: undefined }));
   expect(encodeUnitAst(new AstStatBlock(at, [regex])).length).toBeGreaterThan(0);
+});
+
+test("a picture with options is checked as the picture without them", () => {
+  const at = new Location();
+  const base = new AstExprIndexName(at, new AstExprGlobal(at, "image"), "mia", at, at.begin, ".");
+  const picture = new AstExprSparkdownPicture(at, base, "mia", ["sad"], { name: "", from: 0, to: 0, node: undefined });
+  const encoded = (expr: AstExpr) => encodeUnitAst(new AstStatBlock(at, [new AstStatExpr(at, expr)]));
+  expect(encoded(picture)).toEqual(encoded(base));
 });

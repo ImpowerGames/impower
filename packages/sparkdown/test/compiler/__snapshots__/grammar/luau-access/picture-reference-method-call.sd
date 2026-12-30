@@ -1,0 +1,6 @@
+function calls()
+  local a = image.mia:sad("x")
+  local b = image.mia:sad "x"
+  local c = image.mia:sad { }
+  return a, b, c
+end

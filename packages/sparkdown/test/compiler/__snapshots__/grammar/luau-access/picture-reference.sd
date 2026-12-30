@@ -1,0 +1,12 @@
+define character.MIA {
+  avatar = image.mia@night:face.sad:arms.phone_left
+}
+
+define character.SAM {
+  avatar = image.mia:zoom.2:tongue.in
+}
+
+scene start
+  & looks = { image.mia:sad, cover = image.mia:happy }
+  & look = ready and image.mia:face.sad
+end

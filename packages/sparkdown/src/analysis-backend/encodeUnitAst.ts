@@ -1,6 +1,7 @@
 import {
   AstExpr,
   AstExprSparkdownNew,
+  AstExprSparkdownPicture,
   AstStat,
   type AstArgumentName,
   type AstAttr,
@@ -343,6 +344,10 @@ class UnitAstEncoder {
       this.location(node.location);
       this.nodes(node.args);
       this.node(node.definition);
+      return;
+    }
+    if (node instanceof AstExprSparkdownPicture) {
+      this.node(node.base);
       return;
     }
     const value = node instanceof AstExpr ? sparkdownValue(node) : undefined;
