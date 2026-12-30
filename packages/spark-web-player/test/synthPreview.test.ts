@@ -871,7 +871,12 @@ describe("stopped synth preview", () => {
       expect(await controller.select(caret)).toBe(true);
     };
     await update(2, valid.replace("volume =", "volume:"));
-    const colon = Object.values(program.diagnostics ?? {}).flat().find(({ code }) => code === "colon-in-field");
+    const validating = new SparkdownCompiler();
+    validating.configure({
+      useBuiltinsPrelude: true,
+      files: [{ uri, type: "script", name: "main", ext: "sd", text: script(valid.replace("volume =", "volume:")), version: 1, languageId: "sparkdown" }],
+    });
+    const colon = Object.values(validating.compile({ textDocument: { uri } }).program.diagnostics ?? {}).flat().find(({ code }) => code === "colon-in-field");
     expect(change).toHaveBeenLastCalledWith(expect.objectContaining({ message: messageText(colon!.message) }));
     await controller.play();
     await update(3, valid.replace("{ { tone = 12 } }", "12"));
