@@ -42,9 +42,10 @@ Once `--remove` has removed a registered worktree, the same call fetches `origin
 
 - its local branch, which goes when every commit on it is on `origin/main` or a merged pull request carried its tip, and stays while another worktree holds it;
 - the driver directory of its checkout, by its name or by the path its `checkout.json` records;
-- the `pr-<N>` review job directory of every pull request whose head is that branch, looked up on GitHub.
+- the `pr-<N>` review job directory of every pull request whose head is that branch, looked up on GitHub;
+- the [ticket folder](locations.md#ticket-folders) of the ticket the branch names, and of each writer directory whose `owner.json` names that worktree, with the scratch directories those folders record.
 
-Each prints and logs a row, with the reason when it stays, and the last line names everything that stays. When `origin/main` cannot be fetched the run says so and judges the branch by the last fetch and the pull request lookup; when the pull requests cannot be read the review job directory stays. No other worktree's branch or directory is judged. A detached worktree has only its driver directory, and nothing is judged for a directory that was not a registered worktree or a tree that could not be finished.
+Each prints and logs a row, with the reason when it stays, and the last line names everything that stays. When `origin/main` cannot be fetched the run says so and judges the branch by the last fetch and the pull request lookup; when the pull requests cannot be read the review job directory stays. No other worktree's branch or directory is judged. A detached worktree has only its driver directory and the ticket folder of a writer directory that names it, and nothing is judged for a directory that was not a registered worktree or a tree that could not be finished.
 
 ### Review-job ownership
 
