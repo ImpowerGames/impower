@@ -1,10 +1,13 @@
 import { finite } from "../../../../spark-dom/src/classes/PresencePlayer";
+import { tickAround } from "../../../../spark-dom/src/utils/tickWithPage";
+import { playsForward } from "../../../../spark-engine/src/game/modules/ui/utils/playsForward";
+import { isLayerTimer, writtenKeyframes } from "../utils/layerSteps";
 
 export interface PictureSteps {
   layer: Element;
   pictures: readonly Element[];
   steps: readonly Animation[];
-  hides: readonly Animation[];
+  leaves: readonly Animation[];
 }
 
 const targetOf = (animation: Animation): Element | null | undefined => (animation.effect as KeyframeEffect | null)?.target;
@@ -15,29 +18,60 @@ const ended = ({ playState }: Animation): boolean => playState === "finished" ||
 
 const fades = (animation: Animation): boolean => finite(animation) && takesTime(animation) && !ended(animation);
 
+const opacityAt = (animation: Animation, end: 0 | 1): unknown => {
+  const keyframes = writtenKeyframes(animation);
+  const edge = end === 1 ? keyframes.at(-1) : keyframes.length > 1 ? keyframes[0] : undefined;
+  return (edge?.offset ?? end) === end ? edge?.["opacity"] : undefined;
+};
+
+const meetsNothing = (animation: Animation, leaves: boolean): boolean => {
+  const { direction, iterations = 1 } = animation.effect?.getTiming?.() ?? {};
+  const forward = playsForward(direction, leaves ? Math.max(0, Math.ceil(iterations) - 1) : 0);
+  const opacity = opacityAt(animation, forward === leaves ? 1 : 0);
+  return opacity !== undefined && Number(opacity) === 0;
+};
+
 export class PictureSwaps {
   protected _waiting = new Map<Element, Set<Animation>>();
 
   constructor(protected readonly _picturesOf: (layer: Element) => readonly Element[]) {}
 
-  note({ layer, pictures, steps, hides }: PictureSteps): void {
-    const fading = new Set(steps.filter(fades).map(targetOf));
-    const still = pictures.filter((picture) => !fading.has(picture));
-    for (const step of steps) {
+  note({ layer, pictures, steps, leaves }: PictureSteps): void {
+    const leaving = new Set(leaves);
+    const gradual = steps.filter((step) => fades(step) && meetsNothing(step, leaving.has(step)));
+    const arrivesSlowly = new Set(gradual.filter((step) => !leaving.has(step)).map(targetOf));
+    const leavesSlowly = new Set(gradual.filter((step) => leaving.has(step)).map(targetOf));
+    const still = pictures.some((picture) => !arrivesSlowly.has(picture) && !leavesSlowly.has(picture));
+    const swaps = steps.filter((step) => {
       const target = targetOf(step);
-      const swaps = target === layer ? hides.includes(step) || still.length > 0 : still.some((picture) => picture === target);
-      if (swaps && !takesTime(step) && !ended(step)) {
-        this.wait(layer, step);
-      }
+      const leaves = leaving.has(step);
+      return (
+        !takesTime(step) &&
+        !isLayerTimer(step) &&
+        (target === layer ? leaves || still : pictures.some((picture) => picture === target)) &&
+        !(leaves ? leavesSlowly : arrivesSlowly).has(target)
+      );
+    });
+    if (swaps.some(ended)) {
+      this.swapNow(layer);
     }
+    swaps.filter((step) => !ended(step)).forEach((step) => this.wait(layer, step));
+  }
+
+  swapNow(layer: Element): void {
+    tickAround(this.around(layer));
   }
 
   swapping(): Element[] {
-    return [...this._waiting.keys()].filter((layer) => layer.isConnected).flatMap((layer) => [layer, ...this._picturesOf(layer).filter((picture) => picture.getAnimations?.().some(fades))]);
+    return [...this._waiting.keys()].filter((layer) => layer.isConnected).flatMap((layer) => this.around(layer));
   }
 
   clear(): void {
     this._waiting.clear();
+  }
+
+  protected around(layer: Element): Element[] {
+    return [layer, ...this._picturesOf(layer).filter((picture) => picture.getAnimations?.().some(fades))];
   }
 
   protected wait(layer: Element, step: Animation): void {

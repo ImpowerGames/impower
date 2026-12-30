@@ -225,6 +225,14 @@ function numberFrames(box: string, sized: string, busy = 0) {
   requestAnimationFrame(mark);
 }
 
+const fadesOf = (sized: string): { ticked: boolean }[] =>
+  all(sized).flatMap((el) =>
+    el
+      .getAnimations()
+      .filter(({ playState, effect }) => playState === "running" && Number(effect?.getComputedTiming().activeDuration) > 0)
+      .map((animation) => ({ ticked: (animation.effect as KeyframeEffect).getKeyframes().some((keyframe) => "--page-tick" in keyframe) })),
+  );
+
 const areaOf = (size: number) => {
   const overlay = document.getElementById("game-ui") as HTMLElement;
   const { left, top, height } = overlay.getBoundingClientRect();
@@ -375,5 +383,6 @@ async function replay(before: number, line: number, box: string, sized: string, 
   numberFrames,
   numbered: () => Array.from(numbered, (sample) => sample ?? null),
   areaOf,
+  fadesOf,
   letGo: () => letPageGo(booted),
 };

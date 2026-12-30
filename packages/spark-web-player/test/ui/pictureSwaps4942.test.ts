@@ -4,9 +4,20 @@ import { PictureSwaps } from "../../src/app/managers/PictureSwaps";
 
 class Picture {
   isConnected = true;
+  parentElement = null;
   animations: Step[] = [];
   getAnimations = () => this.animations;
 }
+
+type Frames = Record<string, unknown>[];
+
+const TO_NOTHING: Frames = [{ offset: null, opacity: "0" }];
+
+const FROM_NOTHING: Frames = [{ offset: null, opacity: "0" }, { offset: null, opacity: "1" }];
+
+const SHAKE: Frames = [{ offset: null, transform: "none" }, { offset: null, transform: "translate(1px)" }];
+
+const FLASH: Frames = [{ offset: null, opacity: "1" }, { offset: 0.5, opacity: "0" }, { offset: null, opacity: "1" }];
 
 class Step {
   playState = "running";
@@ -18,8 +29,13 @@ class Step {
     };
   });
   effect;
-  constructor(target: Picture, activeDuration: number) {
-    this.effect = { target, getComputedTiming: () => ({ activeDuration, endTime: activeDuration }) };
+  constructor(target: Picture, activeDuration: number, keyframes: Frames = [], timing: { direction?: string; iterations?: number } = {}) {
+    this.effect = {
+      target,
+      getComputedTiming: () => ({ activeDuration, endTime: activeDuration }),
+      getTiming: () => timing,
+      getKeyframes: () => keyframes,
+    };
     target.animations.push(this);
   }
 }
@@ -28,35 +44,70 @@ const stage = () => {
   const layer = new Picture();
   const pictures = [new Picture(), new Picture()];
   const swaps = new PictureSwaps(() => pictures as unknown as Element[]);
-  const note = (steps: Step[], hides: Step[] = []) =>
-    swaps.note({ layer: layer as unknown as Element, pictures: pictures as unknown as Element[], steps: steps as unknown as Animation[], hides: hides as unknown as Animation[] });
+  const note = (shows: Step[], leaves: Step[] = []) =>
+    swaps.note({
+      layer: layer as unknown as Element,
+      pictures: pictures as unknown as Element[],
+      steps: [...shows, ...leaves] as unknown as Animation[],
+      leaves: leaves as unknown as Animation[],
+    });
   return { layer, old: pictures[0]!, next: pictures[1]!, swaps, note };
 };
 
 describe("which pictures change in one frame (I-4942)", () => {
   test("a picture swapped at once counts until its last step has ended", async () => {
     const { layer, old, next, swaps, note } = stage();
-    const steps = [new Step(old, 0), new Step(next, 0)];
-    note(steps);
+    const [show, hide] = [new Step(next, 0), new Step(old, 0)];
+    note([show], [hide]);
     expect(swaps.swapping()).toEqual([layer]);
-    steps[0]!.end();
-    await steps[0]!.finished;
+    hide.end();
+    await hide.finished;
     expect(swaps.swapping()).toEqual([layer]);
-    steps[1]!.end();
-    await steps[1]!.finished;
+    show.end();
+    await show.finished;
     expect(swaps.swapping()).toEqual([]);
   });
 
   test("pictures that dissolve into each other do not count, though each also takes a step at once", () => {
     const { layer, old, next, swaps, note } = stage();
-    note([new Step(layer, 0), new Step(old, 0), new Step(old, 300), new Step(next, 0), new Step(next, 300)]);
+    note([new Step(layer, 0), new Step(next, 0), new Step(next, 300, FROM_NOTHING)], [new Step(old, 0), new Step(old, 300, TO_NOTHING)]);
     expect(swaps.swapping()).toEqual([]);
+  });
+
+  test.each([
+    ["moves", SHAKE],
+    ["flashes", FLASH],
+    ["only then fades out", TO_NOTHING],
+  ])("a picture that %s as it arrives still arrives at once", (_, keyframes) => {
+    const { layer, next, swaps, note } = stage();
+    note([new Step(next, 0), new Step(next, 300, keyframes)]);
+    expect(swaps.swapping()).toEqual([layer, next]);
+  });
+
+  test("a fade played in reverse is read from the end it starts at", () => {
+    const { layer, next, swaps, note } = stage();
+    note([new Step(next, 0), new Step(next, 300, TO_NOTHING, { direction: "reverse" })]);
+    expect(swaps.swapping()).toEqual([]);
+    note([new Step(next, 0), new Step(next, 300, FROM_NOTHING, { direction: "reverse" })]);
+    expect(swaps.swapping()).toEqual([layer, next]);
+  });
+
+  test("a layer that fades out before its hide, or in after its show, does not count", () => {
+    const { layer, swaps, note } = stage();
+    note([], [new Step(layer, 300, TO_NOTHING), new Step(layer, 0)]);
+    note([new Step(layer, 0), new Step(layer, 300, FROM_NOTHING)]);
+    expect(swaps.swapping()).toEqual([]);
+  });
+
+  test("a picture swapped inside a layer that fades counts", () => {
+    const { layer, old, next, swaps, note } = stage();
+    note([new Step(next, 0)], [new Step(old, 0), new Step(layer, 300, TO_NOTHING), new Step(layer, 0)]);
+    expect(swaps.swapping()).toEqual([layer]);
   });
 
   test("a layer hidden at once counts while its pictures dissolve, and takes the dissolving pictures along", () => {
     const { layer, old, next, swaps, note } = stage();
-    const hide = new Step(layer, 0);
-    note([hide, new Step(old, 300), new Step(next, 300)], [hide]);
+    note([new Step(next, 300, FROM_NOTHING)], [new Step(layer, 0), new Step(old, 300, TO_NOTHING)]);
     expect(swaps.swapping()).toEqual([layer, old, next]);
   });
 });

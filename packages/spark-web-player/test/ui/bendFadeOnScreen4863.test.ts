@@ -39,12 +39,12 @@ const SLOW_FADES = `transition = "opacity 0.6s linear"
 
 const comesBack = (lines: readonly string[]) => lines.some((line) => line.includes("on = "));
 
-const GUEST = `guest {
+const GUEST = (box: Box) => `guest {
     image
-    box { image }
+    box${box === "clears" ? " #clear" : ""} { image }
   }`;
 
-type Box = "bends" | "swaps" | "restyles";
+type Box = "bends" | "swaps" | "restyles" | "clears";
 
 const MORPH = (duration: number) => `define morph.box_shape {
   method = "match"
@@ -69,8 +69,8 @@ layout main {
 
 layout stage {
   ${comesBack(lines) ? `if on then
-  ${GUEST}
-  end` : GUEST}
+  ${GUEST(box)}
+  end` : GUEST(box)}
 }
 
 define style.guest {
@@ -91,7 +91,7 @@ define style.box {
   width = "100px"
   height = "100px"
   image = "ui_box:shape.full"
-  ${box === "swaps" ? "" : `(@initial) { image = "ui_box:shape.small" }
+  ${box === "swaps" || box === "clears" ? "" : `(@initial) { image = "ui_box:shape.small" }
   (@hide) { image = "ui_box:shape.small" }`}
 }
 
@@ -234,6 +234,8 @@ describe("in Chromium, each frame on screen shows the fade the page drew for it 
     ["a picture swapped while its element still fades from the line before", [SHOWN, "[[hide guest with slow]] >", "[[show box ui_box:shape.small]] >"], SMALL, "hurry" as const],
     ["a picture hidden while its element still fades from the line before", [SHOWN, "[[hide guest with slow]] >", "[[hide box]] >"], 0, "hurry" as const],
     ["a fade that starts while the line before still has a swap to come", [SHOWN, "[[show box ui_box:shape.small after 0.4s]] >", "[[hide guest with slow]] >"], SMALL, "hurry" as const],
+    ["a picture swapped with a shake while its element still fades from the line before", [SHOWN, "[[hide guest with slow]] >", "[[show box ui_box:shape.small with shake]] >"], SMALL, "hurry" as const],
+    ["a picture the next line clears while its element still fades", [`${SHOWN} [[show box ui_box:shape.small]]`, "[[hide guest with slow]] >", "Next."], FULL, "hurry" as const, "clears" as const],
     ["a picture its element's style swaps as the element hides", [SHOWN, "[[hide guest]] >"], SMALL, "click" as const, "restyles" as const],
   ])("%s", async (_, lines, becomes, how: How = "click", box: Box = "swaps") => {
     const film = await filmed(lines, true, how, box);
@@ -247,5 +249,36 @@ describe("in Chromium, each frame on screen shows the fade the page drew for it 
     expect(ahead.length, told(visible)).toBe(0);
     const behind = visible.filter(({ shown, page }) => Math.abs(shown.wide - page.wide) > 1);
     expect(behind.length, told(visible)).toBe(0);
+  }, 60_000);
+});
+
+describe("in Chromium, a fade runs with the page only beside a picture that changes in one frame (I-4942)", () => {
+  test.each([
+    ["a line that fades an element out", [SHOWN, "[[hide guest with slow]] >"], false],
+    ["a line that fades an element out later", [SHOWN, "[[hide guest with slow after 0.05s]] >"], false],
+    ["a line that fades an element in", [`${SHOWN} [[hide guest]]`, "[[show guest with fadein]] >"], false],
+    ["a line that dissolves a picture inside the element it fades", [SHOWN, "[[hide guest with slow]] [[show box ui_box:shape.small using fade]] >"], false],
+    ["a line that swaps a picture inside the element it fades", [SHOWN, "[[hide guest with slow]] [[show box ui_box:shape.small]] >"], true],
+  ])("%s", async (_, lines, ticked) => {
+    const context = await browser.newContext({ viewport: { width: 640, height: 480 } });
+    try {
+      const page = await context.newPage();
+      await page.goto(pathToFileURL(join(outDir, "page.html")).href);
+      await page.waitForFunction(() => "styleBendProbe" in window);
+      const fades = await page.evaluate(
+        async ([story, css, pictures]) => {
+          const probe = (window as unknown as { styleBendProbe: Record<string, (...args: unknown[]) => Promise<unknown>> }).styleBendProbe;
+          await probe["boot"]!(story, css, pictures, undefined, true);
+          await probe["advance"]!(".box", ".guest", 900);
+          await probe["advance"]!(".box", ".guest", 200);
+          return probe["fadesOf"]!(".guest") as unknown as { ticked: boolean }[];
+        },
+        [STORY(lines, "swaps"), css, PICTURES] as const,
+      );
+      expect(fades.length).toBeGreaterThan(0);
+      expect(fades.every((fade) => fade.ticked === ticked), JSON.stringify(fades)).toBe(true);
+    } finally {
+      await context.close();
+    }
   }, 60_000);
 });

@@ -6126,6 +6126,9 @@ export default class UIManager extends Manager {
           if (decision == null && !reportsExit && this.holdClear(contentEl)) {
             continue;
           }
+          if (contentEl.firstElementChild) {
+            this._swaps.swapNow(targetEl);
+          }
           this.releaseMovies(contentEl);
           this.morphs?.releaseWithin(contentEl);
           endTravelsWithin(contentEl);
@@ -6450,11 +6453,13 @@ export default class UIManager extends Manager {
     ]);
     for (const layer of targetEls) {
       const pictures = this.picturesIn(layer);
+      const playedOn = (each: typeof entering) => pictures.flatMap((el) => each.get(el as HTMLElement) ?? []);
+      const exits = playedOn(exiting);
       this._swaps.note({
         layer,
         pictures,
-        steps: [...targetPlayers.flatMap(({ animations }) => animations), ...pictures.flatMap((el) => [...(entering.get(el as HTMLElement) ?? []), ...(exiting.get(el as HTMLElement) ?? [])])],
-        hides: layerHides,
+        steps: [...targetPlayers.flatMap(({ animations }) => animations), ...playedOn(entering), ...exits],
+        leaves: [...layerHides, ...exits],
       });
     }
     for (const el of accompanied) {
