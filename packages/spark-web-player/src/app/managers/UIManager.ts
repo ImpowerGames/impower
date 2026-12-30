@@ -1884,7 +1884,7 @@ export default class UIManager extends Manager {
       epoch: (direct.msg as StreamMessage).epoch,
       endsHold: this.endsHold(direct.msg),
     });
-    if (this.pauseReleases()) {
+    if (this._swapWait || this.pauseReleases()) {
       this.drainWaiting();
     }
   }

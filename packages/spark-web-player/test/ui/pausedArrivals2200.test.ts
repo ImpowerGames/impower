@@ -359,6 +359,24 @@ describe("a page paused while a beat waits (#2200)", () => {
     expect(page.text()).toBe(NEXT);
   });
 
+  test("a request after the resume does not wait out the time a beat may wait for its swap", async () => {
+    const page = await makePage();
+    page.ui.onReceiveNotification(beat(NEXT, undefined, { waitsForSwap: true }));
+    page.ui.onPause();
+    await page.runTo(1500);
+    page.ui.onUnpause();
+    await page.runTo(1600);
+    expect(page.text()).toBe(SHOWN);
+    let answered = false;
+    void page.ui.onReceiveRequest(mark("a")).then(() => {
+      answered = true;
+    });
+    await page.runTo(1700);
+    expect(answered).toBe(true);
+    expect(page.text()).toBe(NEXT);
+    expect(page.badge.getAttribute("data-mark")).toBe("a");
+  });
+
   test("a swap queued behind a line that has just started stays off the page when the pause comes first", async () => {
     const page = await makePage();
     vi.spyOn((page.ui as any)._layoutMotion, "play").mockReturnValueOnce(true);
