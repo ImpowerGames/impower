@@ -159,7 +159,9 @@ beforeEach(async () => {
   overlay = document.getElementById("game-ui") as HTMLElement;
   ui = new UIManager({
     overlay,
-    answer() {},
+    answer(_request: unknown, answered: unknown) {
+      Promise.resolve(answered).catch(() => {});
+    },
     emit() {},
     audioClock: { reading: { outputLatency: 0 }, toDocumentTime: (time: number) => time },
   } as never);
