@@ -9,6 +9,7 @@ import { LOG_NAME, liveDeps, main, readLogRows, strandedBranches } from "../../.
 
 const SELF = fileURLToPath(import.meta.url);
 const STATES = ["git-gone", "git-kept", "record-gone", "both-gone"];
+const STOPS = ["an error", "a success", "an unread list"];
 
 function depsOf(base, over = {}) {
   const repo = path.join(base, "repo");
@@ -53,7 +54,7 @@ if (process.argv[2] === "--killed-run") {
 }
 
 if (!process.argv[2]) {
-  const groups = await Promise.all([...STATES, "a dry run", "the worktrees-only"].map((group) => new Promise((resolve) => {
+  const groups = await Promise.all([...STATES, ...STOPS.map((stop) => `part-way, ${stop}`), "a dry run", "the worktrees-only"].map((group) => new Promise((resolve) => {
     const child = spawn(process.execPath, [SELF, group], { windowsHide: true, stdio: ["ignore", "pipe", "pipe"] });
     let out = "";
     for (const stream of [child.stdout, child.stderr]) stream.on("data", (chunk) => { out += chunk; });
@@ -358,6 +359,82 @@ for (const state of STATES) {
     f.stays(held, ["b.txt"]);
     f.finished(await f.run("apply"));
   });
+}
+
+const busy = () => Object.assign(new Error("busy"), { code: "EBUSY" });
+
+function stopIn(f, stop) {
+  const written = path.join(f.tree, "during.txt");
+  let removing = false;
+  const exec = (cmd, args, ...rest) => {
+    if (cmd !== "git" || !args.includes("worktree")) return depsOf(f.base).exec(cmd, args, ...rest);
+    if (args.includes("remove")) {
+      leaveHalf(f.tree, f.record, stop === "an unread list" ? "both-gone" : "record-gone");
+      fs.writeFileSync(written, "changed by the removal\n");
+      Atomics.wait(new Int32Array(new SharedArrayBuffer(4)), 0, 0, 20);
+      removing = true;
+      return stop === "a success" ? { status: 0, out: "", err: "" } : { status: 255, out: "", err: "error: failed to delete: Filename too long" };
+    }
+    if (removing && stop === "an unread list" && args.includes("list")) return { status: 1, out: "", err: "no list" };
+    return liveDeps.exec(cmd, args, ...rest);
+  };
+  const removeDir = (p) => {
+    if (p !== f.tree) return liveDeps.removeDir(p);
+    throw busy();
+  };
+  return { exec, removeDir, written };
+}
+
+for (const stop of STOPS) {
+  for (const how of ["apply", "name"]) {
+    const leave = async () => {
+      const f = fixture();
+      const { exec, removeDir, written } = stopIn(f, stop);
+      const r = await f.run(how, { exec, removeDir });
+      assert.equal(r.status, 1, r.out);
+      f.stays(r, ["b.txt", "during.txt"]);
+      const row = f.rows().at(-1);
+      assert.deepEqual([row.decision, row.dropped, f.listed()], ["failed", stop === "an unread list" ? undefined : true, false], r.out);
+      assert.ok(Date.parse(row.since) > fs.statSync(written).mtimeMs && row.since <= row.at, `since ${row.since} is not when the removal stopped`);
+      return f;
+    };
+
+    await check(`part-way, ${stop}: what a ${how} run left is finished by name when nobody wrote in it, crash dumps aside`, async () => {
+      const f = await leave();
+      fs.writeFileSync(path.join(f.tree, "node.exe.stackdump"), "dump\n");
+      f.finished(await f.run("name"));
+    });
+
+    await check(`part-way, ${stop}: a file written since a ${how} run keeps what it left, and is named`, async () => {
+      const f = await leave();
+      const { since } = f.rows().at(-1);
+      const mine = path.join("sub", "mine.txt");
+      fs.writeFileSync(path.join(f.tree, mine), "work\n");
+      for (const again of ["name", "apply", "name"]) {
+        const r = await f.run(again);
+        f.stays(r, ["b.txt", mine]);
+        if (again === "name") assert.ok(r.out.includes(`it is what a removal that stopped at ${since} left, and ${mine} in it was written after that`), r.out);
+      }
+      fs.unlinkSync(path.join(f.tree, mine));
+      f.finished(await f.run("name"));
+    });
+
+    await check(`part-way, ${stop}: a try that fails after a ${how} run keeps the first time, so a file written before it failed still counts`, async () => {
+      const f = await leave();
+      const { since } = f.rows().at(-1);
+      const removeDir = (p) => {
+        if (p !== f.tree) return liveDeps.removeDir(p);
+        fs.writeFileSync(path.join(p, "mine.txt"), "work\n");
+        throw busy();
+      };
+      const held = await f.run("name", { removeDir });
+      assert.equal(held.status, 1, held.out);
+      assert.deepEqual([f.rows().at(-1).decision, f.rows().at(-1).since], ["failed", since], held.out);
+      const r = await f.run("name");
+      f.stays(r, ["b.txt", "mine.txt"]);
+      assert.ok(r.out.includes("mine.txt in it was written after that"), r.out);
+    });
+  }
 }
 
 await check("a dry run beside the run that is removing the tree does not offer to finish it", async () => {
