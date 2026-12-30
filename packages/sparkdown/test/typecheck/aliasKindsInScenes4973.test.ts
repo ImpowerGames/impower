@@ -55,6 +55,7 @@ describe.each(Object.entries(MODES))("a name on a value whose kind comes from th
     ["a function in a constant table", lines("const tools = { pick = function(x): hero", "  return x", "end }") + scene("x", "Got {tools.pick(x).powr}."), [powr]],
     ["a function without a written result that takes one with the kind", lines("function each(f: (hero) -> ())", "  return hero.ann", "end") + scene("", "& each(function(h) print(h.powr) end)"), [powr]],
     ["the subject of a `match`", H + scene("h: H", "match h.gret", "  | 1 =>", "    Hi.", "end"), [gret]],
+    ["a subject and an argument of a divert that read no local", PICK + lines("scene target(v)", "  Hi.", "end") + scene("", "match pick(hero.ann).powr", "  | 1 =>", "    Hi.", "end", "-> target(pick(hero.ann).gret)"), [powr, gret]],
     ["a branch in a scene", H + lines("scene two", "  Hi.", "  branch inner(h: H)", "    Got {h.powr}.", "  end", "end"), [powr]],
     ["a function of a definition", H + lines("define box {", "  open(h: H)", "    print(h.powr)", "  end", "}"), [powr]],
     ["a scene that also reads the kind", H + scene("h: H", "Got {h.powr} {hero.ann.gret}."), [powr, missing("gret", "greet", "ann")]],
@@ -108,6 +109,13 @@ describe.each(Object.entries(MODES))("a name on a value whose kind comes from th
     await session.step();
     session.edit(MAIN, "  return x\n", "  local y = x\n  return y\n");
     expect(await session.step()).toEqual({ found: [powr], checked: 1 });
+  });
+});
+
+describe("a scene with a member that is not finished yet (I-4973)", { timeout: LIMIT }, () => {
+  test("keeps the report on the subject of a `match`", async () => {
+    const found = await reports(HERO + H + scene("h: H", "match h.gret", "  | 1 =>", "    Got {h.}.", "end") + HI);
+    expect(found.filter((report) => !report.startsWith("severity 1"))).toEqual([gret]);
   });
 });
 
