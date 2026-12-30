@@ -73,6 +73,9 @@ function recordingCanvas() {
   };
 }
 
+const topBand = (size: number) => Math.round(size);
+const bottomBand = (size: number, height: number) => height - Math.round(height - size);
+
 function inProcessHost(program: () => any): MorphHost {
   return createMorphHost({
     service: new MorphBakeService(),
@@ -196,15 +199,15 @@ describe("image_slice vector resize and active morph playback (#3743)", () => {
 
     const midDraw = canvas.frames.at(-1)!;
     expect(midDraw).toHaveLength(3);
-    const [topBand, midBand, botBand] = midDraw as [DrawCall, DrawCall, DrawCall];
-    expect(topBand.sy).toBeCloseTo(0, 2);
-    expect(topBand.sh).toBeCloseTo((14 / 163.016) * 880, 1);
+    const [top, midBand, botBand] = midDraw as [DrawCall, DrawCall, DrawCall];
+    expect(top.sy).toBeCloseTo(0, 2);
+    expect(top.sh).toBeCloseTo((14 / 163.016) * 880, 1);
     expect(botBand.sh).toBeCloseTo((6.5 / 163.016) * 880, 1);
-    expect(midBand.sh).toBeCloseTo(246 - topBand.sh! - botBand.sh!, 1);
-    expect(topBand.dy).toBeCloseTo(0, 2);
-    expect(topBand.dh).toBeCloseTo((14 / 163.016) * 900, 1);
-    expect(botBand.dh).toBeCloseTo((6.5 / 163.016) * 900, 1);
-    expect(midBand.dh).toBeCloseTo(440 - topBand.dh - botBand.dh, 1);
+    expect(midBand.sh).toBeCloseTo(246 - top.sh! - botBand.sh!, 1);
+    expect(top.dy).toBeCloseTo(0, 2);
+    expect(top.dh).toBeCloseTo(topBand((14 / 163.016) * 900), 1);
+    expect(botBand.dh).toBeCloseTo(bottomBand((6.5 / 163.016) * 900, 440), 1);
+    expect(midBand.dh).toBeCloseTo(440 - top.dh - botBand.dh, 1);
 
     expect(pending).toHaveLength(1);
     const r1 = pending.shift()!;
@@ -341,8 +344,8 @@ end
       expect(last).toHaveLength(3);
       expect(last[0]!.sh).toBeCloseTo((14 / 163.016) * 880, 1);
       expect(last[2]!.sh).toBeCloseTo((6.5 / 163.016) * 880, 1);
-      expect(last[0]!.dh).toBeCloseTo((14 / 163.016) * step.w, 1);
-      expect(last[2]!.dh).toBeCloseTo((6.5 / 163.016) * step.w, 1);
+      expect(last[0]!.dh).toBeCloseTo(topBand((14 / 163.016) * step.w), 1);
+      expect(last[2]!.dh).toBeCloseTo(bottomBand((6.5 / 163.016) * step.w, step.h), 1);
       drawnPoseImages.add(last[0]!.image);
     }
 
@@ -743,7 +746,7 @@ end
     expect(departDraw[0]!.image).toBe(departImg);
     expect(departDraw[0]!.sh).toBeCloseTo((14 / 100) * 880, 1);
     expect(departDraw[2]!.sh).toBeCloseTo((6.5 / 100) * 880, 1);
-    expect(departDraw[0]!.dh).toBeCloseTo((14 / 100) * 900, 1);
-    expect(departDraw[2]!.dh).toBeCloseTo((6.5 / 100) * 900, 1);
+    expect(departDraw[0]!.dh).toBeCloseTo(topBand((14 / 100) * 900), 1);
+    expect(departDraw[2]!.dh).toBeCloseTo(bottomBand((6.5 / 100) * 900, 440), 1);
   });
 });
