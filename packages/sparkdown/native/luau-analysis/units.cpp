@@ -518,7 +518,9 @@ void Units::checkUnit(Frontend& frontend, const SparkdownTypes& types, const std
             unit.named.insert(untyped->named.begin(), untyped->named.end());
             ReadForDefinitions forDefinitions(unit.reading);
             unit.undeclared = definitions.undeclaredIn(*check(findStoredReads(*unit.source), {}, Mode::Strict, untyped->scope, false), *unit.source);
-            DefinitionTypes::dropRepeated(*module, unit.undeclared);
+            std::set<std::string> followed = untyped->kinds;
+            followed.insert(untyped->named.begin(), untyped->named.end());
+            DefinitionTypes::dropRepeated(*module, unit.undeclared, followed);
         }
     unit.missed.clear();
     if (!module->errors.empty()) {

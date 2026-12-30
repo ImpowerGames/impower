@@ -8,14 +8,18 @@ definitions of one kind have a block or a list's items at the same place, this
 compares the two only by what can be read. definition-types.cpp puts the place
 on each of these tables. Every other property is compared as Luau compares it.
 
+A definition may also add a name to a table of a written type. Any table that
+fits the written type is taken where such a table is wanted, so the name is not
+compared. definition-types.cpp marks these properties.
+
 Luau is distributed under the MIT License, in LICENSE.txt beside the built
 artifact. When the pinned commit moves, carry this change over to it.
 
 diff --git a/Analysis/src/Subtyping.cpp b/Analysis/src/Subtyping.cpp
-index 024c21e..dc6c046 100644
+index 024c21e..66322fb 100644
 --- a/Analysis/src/Subtyping.cpp
 +++ b/Analysis/src/Subtyping.cpp
-@@ -2022,6 +2022,27 @@ SubtypingResult Subtyping::isCovariantWith(
+@@ -2022,6 +2022,32 @@ SubtypingResult Subtyping::isCovariantWith(
      return {*subSingleton == *superSingleton};
  }
  
@@ -27,6 +31,11 @@ index 024c21e..dc6c046 100644
 +            return tag;
 +    }
 +    return std::nullopt;
++}
++
++static bool isAddedByDefinition(const Property& property)
++{
++    return std::find(property.tags.begin(), property.tags.end(), "\x01new") != property.tags.end();
 +}
 +
 +static bool isBlockOfBoth(const TableType& left, const TableType& right, const std::string& key, TypeId leftValue, TypeId rightValue)
@@ -43,7 +52,15 @@ index 024c21e..dc6c046 100644
  SubtypingResult Subtyping::isCovariantWith(
      SubtypingEnvironment& env,
      const TableType* subTable,
-@@ -2081,7 +2102,9 @@ SubtypingResult Subtyping::isCovariantWith(
+@@ -2076,12 +2102,17 @@ SubtypingResult Subtyping::isCovariantWith(
+ 
+     for (const auto& [name, superProp] : superTable->props)
+     {
++        if (isAddedByDefinition(superProp))
++            continue;
++
+         // If the sub table has the property with the specific name: then
+         // check whether the two are invariant subtypes (the below overload
          // will do an invariant check).
          if (auto subIter = subTable->props.find(name); subIter != subTable->props.end())
          {
@@ -54,7 +71,7 @@ index 024c21e..dc6c046 100644
          }
          // Otherwise, if the sub table has an indexer where the key type is a
          // super type of string, then use that as the "property" type, e.g.
-@@ -2162,7 +2185,9 @@ SubtypingResult Subtyping::isCovariantWith(
+@@ -2162,7 +2193,9 @@ SubtypingResult Subtyping::isCovariantWith(
              // We say covariant here, but the implementation of
              // isCovariantWith() properly handles variance of the index
              // result type.
