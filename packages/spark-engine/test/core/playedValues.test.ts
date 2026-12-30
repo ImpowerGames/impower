@@ -1,6 +1,6 @@
 import { afterEach, describe, expect, test, vi } from "vitest";
 import { TOP_LEVEL_START } from "@impower/sparkdown/src/compiler/types";
-import { recordPlayedValues, type PlayedValues } from "@impower/sparkdown/src/program/playedValues";
+import { forgetPlayedValues, recordPlayedValues, type PlayedValues } from "@impower/sparkdown/src/program/playedValues";
 import type { StartingValues } from "@impower/sparkdown/src/program/startingValueLiterals";
 import type { Game } from "../../src/game/core/classes/Game";
 import {
@@ -436,7 +436,64 @@ const ARRIVALS: readonly [ways: string, lines: readonly string[], line: string, 
   ],
 ];
 
+const bagRun = (first: string, change: string, reads: string): string[] => [
+  `store bag = ${first}`,
+  "define weapon.axe {",
+  "  store power = 4",
+  "}",
+  "define weapon.bow {",
+  "  store power = 9",
+  "}",
+  "scene start",
+  "  First.",
+  `  ${change}`,
+  "  -> cellar",
+  "end",
+  "scene cellar",
+  `  Bag ${reads}.`,
+  "end",
+];
+
 describe("a scene started with its played values", () => {
+  test("shows where the run was in the random sequence as the seed's row, and starts it over once that is forgotten", () => {
+    const lines = [
+      "scene start",
+      "  Rolled {math.random(1, 100000)}.",
+      "  -> cellar",
+      "end",
+      "scene cellar",
+      "  Here {math.random(1, 100000)}.",
+      "end",
+    ];
+    const run = playedBy(lines, "Here");
+    expect(run.played["cellar"]?.values).toEqual({ "visits:start": "1", seed: "0" });
+    expect(previewing(lines, "Here", run.played).shows).toBe(run.text);
+    const fresh = previewing(lines, "Here", {}).shows;
+    expect(fresh).not.toBe(run.text);
+    expect(previewing(lines, "Here", forgetPlayedValues(run.played, "cellar", ["visits:start"])).shows).toBe(run.text);
+    expect(previewing(lines, "Here", forgetPlayedValues(run.played, "cellar", ["seed"])).shows).toBe(fresh);
+    expect(previewing(lines, "Here", run.played, { cellar: { seed: "0" } }).shows).toBe(fresh);
+  });
+
+  test.each([
+    ["a changed field", "{coins = 1, keys = 0}", "bag.coins = 4", "{bag.coins} {bag.keys}", { "store:bag.coins": "4" }],
+    ["two changed fields", "{coins = 1, keys = 0}", "bag = {coins = 4, keys = 2}", "{bag.coins} {bag.keys}", { "store:bag.coins": "4", "store:bag.keys": "2" }],
+    ["a field it did not have", "{coins = 1}", "bag = {coins = 4, gems = 2}", "{bag.coins} {bag.gems}", { "store:bag": "{ coins = 4, gems = 2 }" }],
+    ["a field gone", "{coins = 1, keys = 3}", "bag = {coins = 4}", "{bag.coins} {bag.keys}", { "store:bag.coins": "4", "store:bag.keys": "nil" }],
+    ["a field gone and one it did not have", "{coins = 1, keys = 3}", "bag = {coins = 1, gems = 2}", "{bag.keys} {bag.gems}", { "store:bag": "{ coins = 1, gems = 2 }" }],
+    ["a longer list", "{1, 2}", "bag = {1, 2, 3}", "{#bag}", { "store:bag": "{ 1, 2, 3 }" }],
+    ["another define", "weapon.axe", "bag = weapon.bow", "{bag.power}", { "store:bag": '{ ["$type"] = "weapon", ["$name"] = "bow" }', "store:bag.power": "9" }],
+  ])("holds a table store with %s once, and starts from its first value once that is forgotten", (_, first, change, reads, stores) => {
+    const lines = bagRun(first, change, reads);
+    const run = playedBy(lines, "Bag");
+    const values = run.played["cellar"]!.values;
+    expect(Object.fromEntries(Object.entries(values).filter(([key]) => key.startsWith("store:")))).toEqual(stores);
+    expect(previewing(lines, "Bag", run.played).shows).toBe(run.text);
+    const fresh = previewing(lines, "Bag", {}).shows;
+    expect(fresh).not.toBe(run.text);
+    expect(previewing(lines, "Bag", forgetPlayedValues(run.played, "cellar", Object.keys(stores))).shows).toBe(fresh);
+  });
+
   test("shows what the run showed and forces nothing, and starts from a value set over a played one", () => {
     const { played } = playedBy(INTERROGATION, "Take your time.", ["Sit."]);
     expect(previewing(INTERROGATION, "Where were you", {}).shows).toContain("Where were you at nil?");

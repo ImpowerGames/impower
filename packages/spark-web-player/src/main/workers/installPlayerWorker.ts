@@ -56,6 +56,7 @@ import {
   type PreviewHintItems,
   type PreviewHintState,
 } from "../utils/previewHint";
+import { answerSaveRequest } from "./answerSaveRequest";
 import { workerBeatOnly, type StandingDisplay } from "./classifyDisplay";
 import { displayPreviewFrom, type DisplayPath } from "./displayPreviewFrom";
 import { HeldPlayedValues } from "./HeldPlayedValues";
@@ -84,12 +85,7 @@ import {
   type StopPlayResult,
 } from "./messages/StopPlayMessage";
 import { LastRunMessage } from "./messages/LastRunMessage";
-import { EditSaveMessage } from "./messages/EditSaveMessage";
 import { SaveHereMessage } from "./messages/SaveHereMessage";
-import { SaveRefusalsMessage } from "./messages/SaveRefusalsMessage";
-import { PlayableSaveMessage } from "./messages/PlayableSaveMessage";
-import { SaveListingMessage } from "./messages/SaveListingMessage";
-import { SaveStartingValuesMessage } from "./messages/SaveStartingValuesMessage";
 import { putAtStartPoint } from "./putAtStartPoint";
 import { inPlayableScene } from "../utils/playableScene";
 import { spansHold } from "../utils/startRefusal";
@@ -327,8 +323,8 @@ export function installPlayerWorker(connection: MessageConnection, vmBackend?: P
 
   const playedValues = new HeldPlayedValues({
     gameOnDocuments: () => routeChoices.gameOnDocuments(),
-    give: (played) => {
-      gameState.setPlayedValues(played);
+    give: (values, played) => {
+      gameState.setStartingValues(values, played);
       forgetSearches();
     },
   });
@@ -1178,67 +1174,7 @@ export function installPlayerWorker(connection: MessageConnection, vmBackend?: P
       }));
       return;
     }
-    if (SaveRefusalsMessage.type.isRequest(message)) {
-      connection.sendResponse(message, () => {
-        const game = gameState.game;
-        if (!game) {
-          throw new NoGameError();
-        }
-        const refusals: Record<string, string> = {};
-        for (const { id, data } of message.params.saves) {
-          const refusal = game.saveRefusal(data);
-          if (refusal) {
-            refusals[id] = refusal;
-          }
-        }
-        return { refusals };
-      });
-      return;
-    }
-    if (SaveListingMessage.type.isRequest(message)) {
-      connection.sendResponse(message, () => {
-        const game = gameState.game;
-        if (!game) {
-          throw new NoGameError();
-        }
-        return {
-          listed: game.saveListing(
-            message.params.save,
-            message.params.start,
-            message.params.keep,
-          ),
-        };
-      });
-      return;
-    }
-    if (SaveStartingValuesMessage.type.isRequest(message)) {
-      connection.sendResponse(message, () => {
-        const game = gameState.game;
-        if (!game) {
-          throw new NoGameError();
-        }
-        return { values: game.saveStartingValuesOf(message.params.save, message.params.start) };
-      });
-      return;
-    }
-    if (EditSaveMessage.type.isRequest(message)) {
-      connection.sendResponse(message, () => {
-        const game = gameState.game;
-        if (!game) {
-          throw new NoGameError();
-        }
-        return { save: game.editSave(message.params.save, message.params.key, message.params.value) };
-      });
-      return;
-    }
-    if (PlayableSaveMessage.type.isRequest(message)) {
-      connection.sendResponse(message, () => {
-        const game = gameState.game;
-        if (!game) {
-          throw new NoGameError();
-        }
-        return { save: game.playableSave(message.params.save) };
-      });
+    if (answerSaveRequest(connection, message, () => gameState.game)) {
       return;
     }
     if (SetRoutePinsMessage.type.isRequest(message)) {

@@ -5,15 +5,18 @@ import {
   recordPlayedValues,
   type PlayedValues,
 } from "@impower/sparkdown/src/program/playedValues";
+import type { StartingValues } from "@impower/sparkdown/src/program/startingValueLiterals";
 import type { PlayedValuesRecord } from "./messages/StopPlayMessage";
 
 export interface PlayedValuesGame {
   gameOnDocuments: () => Game | undefined;
-  give: (played: PlayedValues) => void;
+  give: (values: StartingValues, played: PlayedValues) => void;
 }
 
 export class HeldPlayedValues {
   protected _held?: PlayedValues;
+
+  protected _values: StartingValues = {};
 
   protected _follows = true;
 
@@ -25,7 +28,8 @@ export class HeldPlayedValues {
     return this._held !== undefined;
   }
 
-  take({ played, followPlayed }: SetGameStartingValuesParams): void {
+  take({ values, played, followPlayed }: SetGameStartingValuesParams): void {
+    this._values = values;
     this._held = played;
     this._follows = followPlayed !== false;
   }
@@ -47,7 +51,7 @@ export class HeldPlayedValues {
     this._unreported = { run };
     this._held = recordPlayedValues(held, run);
     if (this._follows && JSON.stringify(this._held) !== JSON.stringify(held)) {
-      this._worker.give(this._held);
+      this._worker.give(this._values, this._held);
     }
   }
 

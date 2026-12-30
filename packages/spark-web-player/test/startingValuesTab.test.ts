@@ -786,6 +786,21 @@ describe("the Starting values tab after a run", () => {
     expect(look(p, "store:trust")).toMatchObject({ text: "2", set: true, tag: null });
   });
 
+  test.each([
+    ["a run brought", {}, { "store:player": "{ hp = 4, mp = 2 }" }],
+    ["you set", { "store:player": "{ hp = 4, mp = 2 }" }, { "store:player": "{ hp = 7 }" }],
+  ])("a field of a table %s reads that table's value in grey, and its own first value once the table is unset", async (_, values, brought) => {
+    const p = await onValuesTab({ interrogation: values }, { interrogation: { values: brought } });
+    expect(look(p, "store:player.hp")).toEqual(UNSET);
+    expect(p.input("store:player.hp").placeholder).toBe("4");
+    for (const _press of [...Object.keys(values), "forget"]) {
+      clear(p, "store:player").click();
+      await settle();
+    }
+    expect(look(p, "store:player")).toEqual(UNSET);
+    expect(p.input("store:player.hp").placeholder).toBe("10");
+  });
+
   test("marks each played row, counts them, and leaves a row the run brought no value for as it was", async () => {
     const p = await onValuesTab({}, played());
     for (const [key, text] of Object.entries(played()["interrogation"]!.values)) {

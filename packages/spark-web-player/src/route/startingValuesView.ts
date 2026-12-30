@@ -1,8 +1,14 @@
 import type { PlayedValueSet } from "@impower/sparkdown/src/program/playedValues";
 import {
   checkStartingValue,
+  definedNameOf,
+  fieldId,
+  fieldKeyOf,
+  formatLiteral,
+  isLiteralTable,
   listingItems,
   isCountKey,
+  literalTableFields,
   parseLiteral,
   SEED_KEY,
   unresolvedMessage,
@@ -138,6 +144,21 @@ const badgeOf = (
   return check.status === "ok" ? undefined : check;
 };
 
+const firstInTable = (table: StartingValueItem, field: StartingValueItem, text: string): string => {
+  const parsed = parseLiteral(text);
+  const key = fieldKeyOf(field.key.slice(table.key.length));
+  if (!parsed.ok || key === undefined) {
+    return field.first;
+  }
+  const held = isLiteralTable(parsed.value)
+    ? literalTableFields(parsed.value).get(fieldId(key))
+    : undefined;
+  if (held) {
+    return formatLiteral(held.value);
+  }
+  return definedNameOf(parsed.value) ? field.first : "nil";
+};
+
 export const valueGroups = (state: StartingValuesViewState): ValueGroup[] => {
   const search = state.search.trim().toLowerCase();
   const matches = (name: string) =>
@@ -159,6 +180,7 @@ export const valueGroups = (state: StartingValuesViewState): ValueGroup[] => {
   const known = new Set<string>();
   for (const item of state.listing?.items ?? []) {
     const rows: ValueRow[] = [];
+    const table = state.values[item.key] ?? state.played?.values[item.key];
     for (const [entry, field] of [
       [item, false],
       ...(item.fields ?? []).map((f) => [f, true] as const),
@@ -176,7 +198,7 @@ export const valueGroups = (state: StartingValuesViewState): ValueGroup[] => {
           : {}),
         field,
         text: text ?? "",
-        first: entry.first,
+        first: field && table !== undefined ? firstInTable(item, entry, table) : entry.first,
         ...(value !== undefined ? { value } : {}),
         set: value !== undefined,
         typed: draft !== undefined,

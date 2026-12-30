@@ -249,6 +249,55 @@ export interface StartingValuesTabProps {
   events: StartingValuesEvents;
 }
 
+function ValuesFoot({ state, events }: StartingValuesTabProps) {
+  return (
+    <>
+      <div class={VALUES_STATUS_CLASS} role="status">
+        {state.playedNotSaved ? (
+          PLAYED_VALUES_NOT_SAVED
+        ) : state.loaded?.failed ? (
+          notLoadedStatus(state.loaded.name)
+        ) : state.loaded ? (
+          <>
+            <span class="min-w-0 overflow-hidden text-ellipsis">
+              {loadedStatus(state.loaded.count, state.loaded.name)}
+            </span>
+            <button
+              type="button"
+              class="sv-undo flex-none cursor-pointer whitespace-nowrap rounded-[3px] border-none bg-transparent px-1.5 py-0 leading-[18px] text-accent font-semibold pointer-fine:hover:bg-control-hover"
+              onClick={events.onUndoLoad}
+            >
+              Undo
+            </button>
+          </>
+        ) : (
+          valuesStatus(state)
+        )}
+      </div>
+      <footer class={VALUES_FOOT_CLASS}>
+        {events.load ? <LoadSave {...events.load} /> : null}
+        {state.played ? (
+          <button
+            type="button"
+            class={`sv-forget-played ${VALUES_ACTION_CLASS}`}
+            onClick={events.onForgetAll}
+          >
+            Forget played values
+          </button>
+        ) : null}
+        <button
+          type="button"
+          class={`sv-reset ${VALUES_ACTION_CLASS}`}
+          disabled={Object.keys(state.values).length === 0 && !state.played}
+          onClick={events.onResetAll}
+        >
+          Reset all
+        </button>
+      </footer>
+    </>
+  );
+}
+
 export function StartingValuesTab({ state, events }: StartingValuesTabProps) {
   const groups = valueGroups(state);
   return (
@@ -320,48 +369,7 @@ export function StartingValuesTab({ state, events }: StartingValuesTabProps) {
           </section>
         ))}
       </div>
-      <div class={VALUES_STATUS_CLASS} role="status">
-        {state.playedNotSaved ? (
-          PLAYED_VALUES_NOT_SAVED
-        ) : state.loaded?.failed ? (
-          notLoadedStatus(state.loaded.name)
-        ) : state.loaded ? (
-          <>
-            <span class="min-w-0 overflow-hidden text-ellipsis">
-              {loadedStatus(state.loaded.count, state.loaded.name)}
-            </span>
-            <button
-              type="button"
-              class="sv-undo flex-none cursor-pointer whitespace-nowrap rounded-[3px] border-none bg-transparent px-1.5 py-0 leading-[18px] text-accent font-semibold pointer-fine:hover:bg-control-hover"
-              onClick={events.onUndoLoad}
-            >
-              Undo
-            </button>
-          </>
-        ) : (
-          valuesStatus(state)
-        )}
-      </div>
-      <footer class={VALUES_FOOT_CLASS}>
-        {events.load ? <LoadSave {...events.load} /> : null}
-        {state.played ? (
-          <button
-            type="button"
-            class={`sv-forget-played ${VALUES_ACTION_CLASS}`}
-            onClick={events.onForgetAll}
-          >
-            Forget played values
-          </button>
-        ) : null}
-        <button
-          type="button"
-          class={`sv-reset ${VALUES_ACTION_CLASS}`}
-          disabled={Object.keys(state.values).length === 0 && !state.played}
-          onClick={events.onResetAll}
-        >
-          Reset all
-        </button>
-      </footer>
+      <ValuesFoot state={state} events={events} />
     </div>
   );
 }
