@@ -55,7 +55,7 @@ export default defineDiagnostics({
   },
   "declaration-inside-if-block": {
     severity: "error",
-    text: "'{{declaration}}' is a top-level declaration and cannot be written inside an if block",
+    text: "'{{declaration}}' is a top-level declaration and cannot be written inside an {{block}} block",
   },
   "declaration-inside-loop": {
     severity: "error",

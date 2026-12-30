@@ -155,12 +155,12 @@ describe("a brace define's members end where its body does", () => {
   });
 
   it.each([
-    ["define {", "This define has no name"],
-    ["define as {", "`as` cannot be a define name. Define names and `as` parents use only A–Z, a–z, 0–9 and `_`, start with a letter or `_`, and may hold an `@` between two of those characters (`mia@night`)."],
+    ["define {", coded("unnamed-define")],
+    ["define as {", coded("invalid-define-name", { name: "as" })],
   ])("`%s … }` declares nothing and ends at its body's `}`, before the next define", (header, message) => {
     const { program } = compileScript([header, '  name = "Hero"', "}", "define character.bob {", '  name = "Bob"', "}", SCENE].join("\n"));
     const errors = diagnosticsOf(program).filter((d) => d.severity === 1);
-    expect(errors.map((e) => [e.line, e.message.split(":")[0]])).toEqual([[0, message.split(":")[0]]]);
+    expect(errors.map((e) => [e.line, e.message])).toEqual([[0, message]]);
     expect(program.context?.["character"]?.["bob"]).toMatchObject({ name: "Bob" });
     expect(Object.keys(program.context ?? {})).not.toContain("as");
   });
@@ -170,7 +170,7 @@ describe("a brace define's members end where its body does", () => {
     (line) => {
       const { program } = compileScript(["scene start", `  if true then\n    ${line}`, "  Hi.", "end", ""].join("\n"));
       const messages = diagnosticsOf(program).filter((d) => d.severity === 1).map((d) => d.message);
-      expect(messages.filter((m) => /^unclosed-|is missing its closing `end`/.test(m))).toEqual([]);
+      expect(messages.filter((m) => /^unclosed-|is missing its closing `end`/.test(m) && m !== coded("unclosed-define"))).toEqual([]);
     },
   );
 
@@ -201,7 +201,7 @@ describe("a brace define's members end where its body does", () => {
       '  name = "Bob"',
       "}",
     );
-    expect(errors.map((e) => [e.line, e.message.split(":")[0]])).toEqual([[1, "A define's `{` goes at the end of its header line"]]);
+    expect(errors.map((e) => [e.line, e.message])).toEqual([[1, coded("define-brace-on-later-line")]]);
     expect(program.context?.["character"]?.["bob"]).toMatchObject({ name: "Bob" });
   });
 
@@ -251,13 +251,13 @@ describe("a brace define's members end where its body does", () => {
       ["scene start", "  if true then", "    define as --[[c]] {", "      x = 1", "    }", "  end", "  Hi.", "end", ""].join("\n"),
     );
     const messages = diagnosticsOf(program).filter((d) => d.severity === 1).map((d) => d.message);
-    expect(messages.filter((m) => /^unclosed-|is missing its closing `end`/.test(m))).toEqual([]);
+    expect(messages.filter((m) => /^unclosed-|is missing its closing `end`/.test(m) && m !== coded("unclosed-define"))).toEqual([]);
   });
 
   it("`define as companion` inside a block leaves the block its `end`", () => {
     const { program } = compileScript(["scene start", "  if true then", "    define as companion", "  end", "  Hi.", "end", ""].join("\n"));
     const messages = diagnosticsOf(program).filter((d) => d.severity === 1).map((d) => d.message);
-    expect(messages.filter((m) => /^unclosed-|is missing its closing `end`/.test(m))).toEqual([]);
+    expect(messages.filter((m) => /^unclosed-|is missing its closing `end`/.test(m) && m !== coded("unclosed-define"))).toEqual([]);
   });
 
   it.each([
@@ -273,7 +273,7 @@ describe("a brace define's members end where its body does", () => {
   it("`define as { … }` left open inside a block leaves the block its `end`", () => {
     const { program } = compileScript(["scene start", "  if true then", "    define as {", "      x = 1", "  end", "  Hi.", "end", ""].join("\n"));
     const messages = diagnosticsOf(program).filter((d) => d.severity === 1).map((d) => d.message);
-    expect(messages.filter((m) => /^unclosed-|is missing its closing `end`/.test(m))).toEqual([]);
+    expect(messages.filter((m) => /^unclosed-|is missing its closing `end`/.test(m) && m !== coded("unclosed-define"))).toEqual([]);
   });
 
   it("a brace define left open inside a block leaves the block its `end`", () => {
@@ -281,8 +281,8 @@ describe("a brace define's members end where its body does", () => {
       ["scene start", "  if true then", "    define character.hero {", '      name = "Hero"', "  end", "  Hi.", "end", ""].join("\n"),
     );
     const messages = diagnosticsOf(program).filter((d) => d.severity === 1).map((d) => d.message);
-    expect(messages.some((m) => m.includes("This define is missing its closing `}`"))).toBe(true);
-    expect(messages.filter((m) => /^unclosed-|is missing its closing `end`/.test(m))).toEqual([]);
+    expect(messages.includes(coded("unclosed-define"))).toBe(true);
+    expect(messages.filter((m) => /^unclosed-|is missing its closing `end`/.test(m) && m !== coded("unclosed-define"))).toEqual([]);
   });
 });
 
@@ -384,24 +384,22 @@ describe("a define's fields annotate", () => {
   });
 });
 
-describe("a define's structure errors state the form", () => {
-  const FORM = "`define KIND.NAME [as PARENT]";
-
+describe("a define's structure errors", () => {
   it.each([
-    ["a header that cannot be read", ["define character.hero.more {", '  name = "Hero"', "}"], 0],
-    ["a `{` on the line after the header", ["define character.hero", "{", '  name = "Hero"', "}"], 1],
-    ["a missing `}`", ["define character.hero {", '  name = "Hero"'], 0],
-    ["an `as` parent without a kind", ["define eve as character {", '  name = "Eve"', "}"], 0],
-  ])("%s reports one error", (_label, lines, line) => {
+    ["a header that cannot be read", ["define character.hero.more {", '  name = "Hero"', "}"], 0, coded("unread-define-header", { header: "define character.hero" })],
+    ["a `{` on the line after the header", ["define character.hero", "{", '  name = "Hero"', "}"], 1, coded("define-brace-on-later-line")],
+    ["a missing `}`", ["define character.hero {", '  name = "Hero"'], 0, coded("unclosed-define")],
+    ["an `as` parent without a kind", ["define eve as character {", '  name = "Eve"', "}"], 0, coded("missing-kind-before-parent")],
+  ])("%s reports one error", (_label, lines, line, message) => {
     const { errors } = compiled(...lines);
     expect(errors).toHaveLength(1);
     expect(errors[0]!.line).toBe(line);
-    expect(errors[0]!.message).toContain(FORM);
+    expect(errors[0]!.message).toBe(message);
   });
 
   it.each([
-    ["layout", "A layout is declared with its own keyword: `layout NAME { … }`."],
-    ["component", "A component is declared with its own keyword: `component NAME { … }`."],
+    ["layout", coded("element-in-define", { element: "layout" })],
+    ["component", coded("element-in-define", { element: "component" })],
   ])("`define %s.NAME { … }` names the kind's own keyword", (kind, message) => {
     const { errors } = compiled(`define ${kind}.box {`, "  color = 1", "}");
     expect(errors).toHaveLength(1);
@@ -411,7 +409,7 @@ describe("a define's structure errors state the form", () => {
   it("a block field whose value fails on the next line reports it once, with no separator error", () => {
     const { errors } = compiled("define Clock {", "  size = 0", "}", "define Clock.c {", "  timing {", "    delay =", "      +", "  }", "}");
     const messages = errors.map((e) => e.message);
-    expect(messages.filter((m) => m.startsWith("Put `,`"))).toEqual([]);
+    expect(messages.filter((m) => m === coded("unseparated-fields"))).toEqual([]);
     expect(new Set(messages).size).toBe(messages.length);
   });
 
@@ -422,17 +420,17 @@ describe("a define's structure errors state the form", () => {
 
   it("fields on one line need a separator", () => {
     const { errors } = compiled("define character.hero {", '  name = "Hero" color = "teal"', "}");
-    expect(errors.map((e) => e.message)).toEqual(["Put `,` or `;` between fields written on the same line."]);
+    expect(errors.map((e) => e.message)).toEqual([coded("unseparated-fields")]);
   });
 
   it("a field on the line where the field before it ends its value needs a separator", () => {
     const { errors } = compiled("define character.hero {", "  color =", '    "teal" age = 1', "}");
-    expect(errors.map((e) => [e.line, e.message])).toEqual([[2, "Put `,` or `;` between fields written on the same line."]]);
+    expect(errors.map((e) => [e.line, e.message])).toEqual([[2, coded("unseparated-fields")]]);
   });
 
   it.each([
-    ["an `as` parent", 'define character.X as layout { name = "X" }', "A layout is declared with its own keyword"],
-    ["a kind", 'define layout.box as character { name = "X" }', "A layout is declared with its own keyword"],
+    ["an `as` parent", 'define character.X as layout { name = "X" }', coded("element-in-define", { element: "layout" })],
+    ["a kind", 'define layout.box as character { name = "X" }', coded("element-in-define", { element: "layout" })],
     ["an `as` parent of another kind", 'define character.X as style { name = "X" }', coded("define-parent-of-other-kind", { parent: "style", kind: "character" })],
     ["the kind of a parent of another kind", 'define style.box as character { opacity = "1" }', coded("unknown-define-parent", { kind: "style", parent: "character" })],
   ])("a tree kind, or a parent of another kind, as %s reports one error", (_label, line, message) => {

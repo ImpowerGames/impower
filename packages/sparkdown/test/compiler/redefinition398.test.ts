@@ -241,7 +241,7 @@ describe("a definition the program drops for its place", () => {
   const BUILTIN = "define style.dialogue {\n  opacity = 0.5\n}\n";
   const inDefine = (text: string) => `define style.y {\n${text}}\n`;
   const inBlock = (text: string) => `define style.y {\n  (> text) {\n${text}}\n}\n`;
-  const FIELD = "Expected a field here: `key = value`, `key { … }` or `(key) { … }`.";
+  const FIELD = coded("unread-define-line");
 
   test.each([
     ["a style in a define", inDefine(STYLE), STYLE],

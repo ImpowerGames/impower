@@ -7,6 +7,7 @@ import { describe, expect, it } from "vitest";
 import { SynthInspector } from "../src/synth/SynthInspector";
 import type { SynthPreviewState } from "../src/synth/SynthPreviewController";
 import type { RenderSynthResult } from "../src/main/workers/messages/RenderSynthMessage";
+import { coded } from "@impower/sparkdown/test/reportText";
 
 const css = readFileSync(resolve("src/spark-web-player.css"), "utf8");
 const audio: RenderSynthResult = {
@@ -23,7 +24,7 @@ const target = {
   range: { start: { line: 0, character: 0 }, end: { line: 4, character: 3 } },
   synth: { volume: 0.4, pitch: { frequency: 440 } },
 };
-const message = "Expected '=' when parsing field, got ':'";
+const message = coded("colon-in-field");
 const states: Record<string, SynthPreviewState> = {
   pending: { target: { ...target, synth: undefined, diagnostic: message, unresolved: true }, message, explicit: false, muted: false },
   ready: { target, audio, message, explicit: false, muted: false },

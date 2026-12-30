@@ -1,7 +1,6 @@
 import { describe, expect, test } from "vitest";
 import { compileScript } from "../program/programHarness";
-
-const CODE = "ignored-list-field";
+import { coded, reportText } from "../reportText";
 
 function compile(define: string) {
   const text = `${define}\n\nscene start\n  The end.\nend\n`;
@@ -9,10 +8,10 @@ function compile(define: string) {
   const lines = text.split("\n");
   const diagnostics = Object.values(program.diagnostics ?? {})
     .flat()
-    .map(({ code, severity, message, range }) => ({
+    .map(({ code, severity, message, range, data }) => ({
       code,
       severity,
-      message: typeof message === "string" ? message : message.value,
+      message: reportText({ code, message, data }),
       line: lines[range.start.line]!.trim(),
       text: lines[range.start.line]!.slice(range.start.character, range.end.character),
     }));
@@ -20,16 +19,16 @@ function compile(define: string) {
     context: program.context as Record<string, any>,
     diagnostics,
     ignored: diagnostics
-      .filter((d) => d.code === CODE)
+      .filter((d) => /^ignored-(?:list-field$|field-)/.test(String(d.code)))
       .map((d) => [d.severity, d.line, d.text, d.message]),
   };
 }
 
 const inList = (field: string, container: string) =>
-  `\`${field}\` is ignored here. A \`${container}\` list holds only \`{ … }\` items.`;
+  coded("ignored-list-field", { field, list: container });
 
 const besidePositions = (field: string) =>
-  `\`${field}\` is ignored here. A \`keyframes\` block with positions holds only positions such as \`(from)\`.`;
+  coded("ignored-field-beside-positions", { field });
 
 const animation = (keyframes: string, open = "keyframes {") =>
   `define animation.fade {\n  ${open}\n${keyframes}\n  }\n}`;
@@ -79,7 +78,7 @@ describe("a field written beside the items of a list block", () => {
   test("a list with no name of its own warns without one", () => {
     const { ignored } = compile(`define style.card {\n  filters {\n    { "a", blur = 1 }\n  }\n}`);
     expect(ignored).toEqual([
-      [2, `{ "a", blur = 1 }`, "blur", "`blur` is ignored here. A list holds only `{ … }` items."],
+      [2, `{ "a", blur = 1 }`, "blur", coded("ignored-field-in-unnamed-list", { field: "blur" })],
     ]);
   });
 

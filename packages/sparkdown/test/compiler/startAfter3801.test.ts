@@ -1,13 +1,13 @@
 import { describe, expect, test } from "vitest";
 import { programCompiler } from "../program/programHarness";
-import { reportText } from "../reportText";
+import { coded, reportText } from "../reportText";
 
 const MAIN = "inmemory:///main.sd";
 
 const OPTIONALS = { typewriter: { $optional: { $type: "typewriter", $name: "$optional", start_after: "resize" } } };
 
 const WARNING =
-  "`start_after` should be `resize`, where the text waits for its box to have its size, `motion`, where it waits until nothing in its box is moving, or `nothing`, where it starts with the line";
+  coded("invalid-start-after");
 
 const compile = (text: string) => {
   const { program } = programCompiler({ [MAIN]: `${text}\nscene start\n  Hello.\nend\n` }, { definitions: { optionals: OPTIONALS } }).compile(MAIN);

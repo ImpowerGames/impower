@@ -188,7 +188,7 @@ describe("a property of an override or a replace whose value fails when the prog
 describe("a definition with one property that names nothing and another whose value cannot be worked out", () => {
   const reportsOf = (text: string) =>
     (compileScript(text).program.diagnostics?.[MAIN_URI] ?? [])
-      .filter((d) => (/^(?:unresolved|refused)-path/.test(String(d.code)) || /^(Initial value must|This starting value)/.test(reportText(d))))
+      .filter((d) => (/^(?:(?:unresolved|refused)-path|unreadable-property-value)/.test(String(d.code)) || /^This starting value/.test(reportText(d))))
       .map((d) => [d.range.start.line, d.severity, reportText(d)])
       .sort(([a], [b]) => Number(a) - Number(b));
 
@@ -203,7 +203,7 @@ describe("a definition with one property that names nothing and another whose va
     ].join("\n");
     expect(reportsOf(text)).toEqual([
       [1, 2, coded("unresolved-path", { path: "nowhere.thing" })],
-      [2, 1, "Initial value must be a number, string, boolean, or reference"],
+      [2, 1, coded("unreadable-property-value")],
     ]);
     expect(recorded(text, context)).toEqual({ lines: ["nil 3\n"], raised: [] });
   });

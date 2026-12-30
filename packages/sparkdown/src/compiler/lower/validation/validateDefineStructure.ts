@@ -199,8 +199,7 @@ function misplacedDeclaration(
 function misplacedReport(declaration: string, { form, keyword }: DeclarationPlace): Reported {
   if (form === "loop") return report(diagnostics["declaration-inside-loop"], { declaration, loop: keyword });
   if (form !== "block") return report(diagnostics["declaration-inside-body"], { declaration, body: keyword });
-  if (keyword === "if") return report(diagnostics["declaration-inside-if-block"], { declaration });
-  return report(diagnostics["declaration-inside-block"], { declaration, block: keyword });
+  return report(diagnostics[keyword === "if" ? "declaration-inside-if-block" : "declaration-inside-block"], { declaration, block: keyword });
 }
 
 export function validateTopLevelDeclaration(

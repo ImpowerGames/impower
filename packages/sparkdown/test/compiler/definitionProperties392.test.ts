@@ -296,7 +296,7 @@ describe("a root define", () => {
 });
 
 describe.each(["gadget", "animation", "character"])("a line of a %s that sets nothing", (type) => {
-  const NOT_A_FIELD = "Expected a field here: `key = value`, `key { … }` or `(key) { … }`.";
+  const NOT_A_FIELD = coded("unread-define-line");
   const GADGET = "define gadget {\n  timing {\n    duration = 1\n  }\n}\n\n";
   const lines = (...body: string[]) => {
     const before = type === "gadget" ? GADGET : "";
@@ -318,7 +318,7 @@ describe.each(["gadget", "animation", "character"])("a line of a %s that sets no
 
   test("reports what follows a `...` on its line", () => {
     expect(lines("... = 1")).toEqual([error(NOT_A_FIELD, 0, 4, 7)]);
-    expect(lines("... zzqx = 1")).toEqual([error("Put `,` or `;` between fields written on the same line.", 0, 3, 12)]);
+    expect(lines("... zzqx = 1")).toEqual([error(coded("unseparated-fields"), 0, 3, 12)]);
     expect(lines("....")).toContainEqual(error("Expected identifier when parsing expression, got '.'", 0, 3, 4));
     expect(lines("... -- anything", "zzqx = 1")).toEqual([]);
     expect(lines("..., zzqx = 1")).toEqual([]);
@@ -326,18 +326,18 @@ describe.each(["gadget", "animation", "character"])("a line of a %s that sets no
 
   test("reports a property named with a dot, and how to write it", () => {
     expect(lines("timing.duration = 2")).toEqual([
-      warning("Nothing is set here, because a property's name cannot hold a `.`. Write `timing { duration = … }`.", 0, 0, 19),
+      warning(coded("ignored-dotted-field", { field: "timing { duration = … }" }), 0, 0, 19),
     ]);
     expect(lines('declare.mood = "happy"')).toEqual([
-      warning("Nothing is set here. To add `mood`, write `declare mood = …`.", 0, 0, 22),
+      warning(coded("ignored-dotted-declaration", { field: "mood = …", key: "mood" }), 0, 0, 22),
     ]);
     expect(lines("declare.one.two = 1")).toEqual([
-      warning("Nothing is set here. To add `one`, write `declare one { two = … }`.", 0, 0, 19),
+      warning(coded("ignored-dotted-declaration", { field: "one { two = … }", key: "one" }), 0, 0, 19),
     ]);
   });
 
   test("reports a method named after its owner", () => {
-    const owned = "Nothing is set here, because a method is named on its own. Write `function spin(…)`.";
+    const owned = coded("ignored-method-of-other-table", { method: "spin" });
     if (type === "animation") return;
     expect(lines("function gadget.spin()", "  return 1", "end")).toEqual([warning(owned, 0, 0, 22)]);
     expect(lines("function gadget:spin()", "  return 1", "end")).toEqual([warning(owned, 0, 0, 22)]);
@@ -352,12 +352,12 @@ describe.each(["gadget", "animation", "character"])("a line of a %s that sets no
     ["return 1"],
   ])("reports the first line of a statement Luau reads whole: `%s`", (...body) => {
     if (type === "animation") return;
-    expect(lines(...body)).toEqual([warning(NOT_A_FIELD, 0, 0, body[0]!.length)]);
+    expect(lines(...body)).toEqual([warning(coded("ignored-statement"), 0, 0, body[0]!.length)]);
   });
 
   test("reports a statement", () => {
     for (const line of ['timing["duration"] = 2', "one, two = 1, 2", "timing.start { one = 1 }"]) {
-      expect(lines(line), line).toEqual([warning(NOT_A_FIELD, 0, 0, line.length)]);
+      expect(lines(line), line).toEqual([warning(coded("ignored-statement"), 0, 0, line.length)]);
     }
   });
 });
@@ -415,13 +415,13 @@ describe("the built-in types", () => {
 
   test("a field ignored beside a list's items is reported once", () => {
     const ignored = (field: string, list: string) =>
-      `\`${field}\` is ignored here. A \`${list}\` list holds only \`{ … }\` items.`;
+      coded("ignored-list-field", { field, list });
     expect(problems("define animation.mine {\n  timing {\n    { delay = 1 }\n    durtion = 1\n    declare delay = 1\n  }\n}\n")).toEqual([
       ignored("durtion", "timing"),
       ignored("delay", "timing"),
     ]);
     expect(problems("define animation.mine {\n  keyframes {\n    (from) { opacty = 0 }\n    easng = 1\n  }\n}\n")).toEqual([
-      "`easng` is ignored here. A `keyframes` block with positions holds only positions such as `(from)`.",
+      coded("ignored-field-beside-positions", { field: "easng" }),
       unknown("opacty", "animation `mine`", "opacity"),
     ]);
   });
@@ -477,7 +477,7 @@ describe("the built-in types", () => {
   });
 
   test("a hyphenated name in a configuration kind does not take a name from its value", () => {
-    const refused = "Initial value must be a number, string, boolean, or reference";
+    const refused = coded("unreadable-property-value");
     const written = "function()\n    local _inner = 1\n  end";
     expect(problems(`define animation.mine {\n  my_parts = ${written}\n}\n`)).toEqual([refused, unknown("my_parts", "animation `mine`")]);
     expect(problems(`define animation.mine {\n  my-parts = ${written}\n}\n`)).toEqual([HYPHENATED]);
@@ -525,7 +525,7 @@ describe("the built-in types", () => {
 
   test("a name before a colon does not take a name from its value", () => {
     expect(problems("define character.hero {\n  foo: function()\n    local aliases = 1\n    return aliases\n  end\n}\n")).toEqual([
-      "Expected '=' when parsing field, got ':'",
+      coded("colon-in-field"),
       unknown("foo", "character `hero`"),
     ]);
   });

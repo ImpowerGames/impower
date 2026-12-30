@@ -2,17 +2,18 @@ import { describe, expect, test, vi } from "vitest";
 import { SparkdownCompiler } from "../../src/compiler/SparkdownCompiler";
 import { recordedScript } from "../program/programHarness";
 import { expectIncrementalEqualsCold } from "./defineReadings";
-import { reportText } from "../reportText";
+import { coded, reportText } from "../reportText";
 
 vi.setConfig({ testTimeout: 240_000 });
 
 const MAIN = "inmemory:///main.sd";
 const TYPES = "scene start\n  A coin.\nend\n\ndefine ring {\n  size = 0\n}\n\ndefine gadget {\n  ring = 0\n  power = 0\n  color = 0\n}\n\n";
 const FIRST_LINE = TYPES.split("\n").length - 1;
-const NOT_A_FIELD = "Expected a field here: `key = value`, `key { … }` or `(key) { … }`.";
+const NOT_A_FIELD = coded("unread-define-line");
+const IGNORED = coded("ignored-statement");
 const STRAY_END = "Expected <eof>, got 'end'";
-const DOTTED = "Nothing is set here, because a property's name cannot hold a `.`. Write `a { b = … }`.";
-const MISSING_BRACE = /This define is missing its closing `}`/;
+const DOTTED = coded("ignored-dotted-field", { field: "a { b = … }" });
+const MISSING_BRACE = /unclosed-define$/;
 const CONFIG_KINDS = ["style", "animation", "theme", "framing", "morph", "texteffect"];
 
 interface Reading {
@@ -48,7 +49,7 @@ describe("a stray `end` in a definition whose braces are complete (I-4081)", () 
   test("a method shorthand in a nested block is reported once and the fields beside it are kept", () => {
     const { fields, reports } = read(nested(['color = "red"', "f()", "  print(1)", "end", "size = 2"]));
     expect(fields).toEqual({ ring: 0, power: 3, color: 0, hover: { color: "red", size: 2 } });
-    expect(reports).toEqual([`warning 3:4-7 ${NOT_A_FIELD}`]);
+    expect(reports).toEqual([`warning 3:4-7 ${IGNORED}`]);
   });
 
   test("a method shorthand with parameters, blocks and a table is one report", () => {
@@ -56,13 +57,13 @@ describe("a stray `end` in a definition whose braces are complete (I-4081)", () 
       nested(["f(a, b)", "  self.x = { 1, 2 }", "  y = 2", "  if a then", "    return b", "  end", "end", "size = 2"]),
     );
     expect(fields.hover).toEqual({ size: 2 });
-    expect(reports).toEqual([`warning 2:4-11 ${NOT_A_FIELD}`]);
+    expect(reports).toEqual([`warning 2:4-11 ${IGNORED}`]);
   });
 
   test("a method shorthand on one line is one report, and a stray `end` after a call is another", () => {
     const { fields, reports } = read(nested(["f() print(1); return 1 end", "size = 2"]));
     expect(fields.hover).toEqual({ size: 2 });
-    expect(reports).toEqual([`warning 2:4-30 ${NOT_A_FIELD}`]);
+    expect(reports).toEqual([`warning 2:4-30 ${IGNORED}`]);
     expect(read(nested(["math.abs(1) end", "2"])).reports).toEqual([`error 2:16-19 ${STRAY_END}`]);
   });
 
@@ -80,7 +81,8 @@ describe("a stray `end` in a definition whose braces are complete (I-4081)", () 
     const { reports } = read(define(["hover {", '  color = "red"', "  f()", "    print(1)", "  end", '  opacity = "2"', "}"], kind), kind);
     const own = reports.filter((report) => / 3:/.test(report));
     expect(own).toHaveLength(1);
-    expect(own[0]).toMatch(/3:4-5 .* has no methods, so `f` cannot be declared in it\.$/);
+    const method = kind === "animation" ? coded("method-in-animation", { method: "f" }) : coded("method-in-config-define", { kind, method: "f" });
+    expect(own[0]).toBe(`error 3:4-5 ${method}`);
     expect(reports.some((report) => MISSING_BRACE.test(report) || report.includes(STRAY_END))).toBe(false);
   });
 
@@ -103,7 +105,7 @@ describe("a stray `end` in a definition whose braces are complete (I-4081)", () 
     const value = "if true then 1 else 2";
     const top = read(define([`power = ${value} end`, "ring = 2"]));
     expect(top.fields.ring).toBe(2);
-    expect(top.reports.filter((report) => !report.includes("Initial value"))).toEqual([
+    expect(top.reports.filter((report) => !report.endsWith(coded("unreadable-property-value")))).toEqual([
       `error 1:32-35 ${STRAY_END}`,
     ]);
     expect(read(nested([`color = ${value} end`, "size = 2"])).reports).toEqual([`error 2:34-37 ${STRAY_END}`]);
@@ -170,7 +172,7 @@ describe("a definition whose closing `}` is missing", () => {
   ])("%s is still reported, and the scene after it is read", (_name, text) => {
     const { fields, reports, hasProgram } = read(`${text}${STORY}`);
     expect(fields.power).toBe(1);
-    expect(reports.filter((report) => /^error 0:0-20 This define is missing its closing `}`/.test(report))).toHaveLength(1);
+    expect(reports.filter((report) => report === `error 0:0-20 ${coded("unclosed-define")}`)).toHaveLength(1);
     expect(hasProgram).toBe(true);
     expect(reports.some((report) => report.endsWith("top-level-statement"))).toBe(false);
   });
@@ -183,8 +185,8 @@ describe("a definition whose closing `}` is missing", () => {
   test.each(["{ end", "{ size = 1 end", "{ hover { end", "{ hover { size = 1 end", "{ hover { size = 1 } end", "{ end -- }", '{ size = "}" end --[[ } ]]'])("an `end` on the line of the `{` belongs to the block around it: %s", (body) => {
     for (const kind of ["gadget", "style"]) {
       const { reports } = read(`scene two\n  if true then\n    define ${kind}.mine ${body}\n  Hi.\nend\n`, kind);
-      expect(reports.filter((report) => /This define is missing/.test(report))).toHaveLength(1);
-      expect(reports.some((report) => /closing `end`|got 'end'/.test(report))).toBe(false);
+      expect(reports.filter((report) => MISSING_BRACE.test(report))).toHaveLength(1);
+      expect(reports.some((report) => /unclosed-(?:function|statement|loop)|got 'end'/.test(report))).toBe(false);
     }
   });
 
@@ -212,13 +214,13 @@ describe("a bare `return` in a definition (I-4083)", () => {
   });
 
   test("the report covers the `return` alone", () => {
-    expect(read(define(["power = 5", "return", "ring = 2"])).reports).toEqual([`warning 2:2-8 ${NOT_A_FIELD}`]);
+    expect(read(define(["power = 5", "return", "ring = 2"])).reports).toEqual([`warning 2:2-8 ${IGNORED}`]);
   });
 
   test("a method, a block and a bracket key after it are kept", () => {
     const { fields, reports } = read(define(["return", "hover {", "  size = 1", "}", "return", '["ring"] = 2', "return", "f()", "  print(1)", "end", "power = 3"]));
     expect(fields).toEqual({ ring: 2, power: 3, color: 0, hover: { size: 1 } });
-    expect(reports).toEqual([1, 5, 7].map((line) => `warning ${line}:2-8 ${NOT_A_FIELD}`));
+    expect(reports).toEqual([1, 5, 7].map((line) => `warning ${line}:2-8 ${IGNORED}`));
   });
 
   test.each(CONFIG_KINDS)("a %s keeps the field after it", (kind) => {
@@ -233,16 +235,16 @@ describe("a bare `return` in a definition (I-4083)", () => {
 describe("a field after a mistaken statement on its line (I-4084)", () => {
   test.each<[string, string]>([
     ["a.b = 1", DOTTED],
-    ["a[1] = 1", NOT_A_FIELD],
-    ["print(1)", NOT_A_FIELD],
-    ["print(math.abs(2))", NOT_A_FIELD],
-    ['print(":)")', NOT_A_FIELD],
-    ["print('(', `)`, [[)]], --[[ ( ]] 1)", NOT_A_FIELD],
-    ["print(a(b(c(d(e(1))))))", NOT_A_FIELD],
-    ["return", NOT_A_FIELD],
-    ["return 1", NOT_A_FIELD],
-    ["do print(1) end", NOT_A_FIELD],
-    ["math.abs(1)", NOT_A_FIELD],
+    ["a[1] = 1", IGNORED],
+    ["print(1)", IGNORED],
+    ["print(math.abs(2))", IGNORED],
+    ['print(":)")', IGNORED],
+    ["print('(', `)`, [[)]], --[[ ( ]] 1)", IGNORED],
+    ["print(a(b(c(d(e(1))))))", IGNORED],
+    ["return", IGNORED],
+    ["return 1", IGNORED],
+    ["do print(1) end", IGNORED],
+    ["math.abs(1)", IGNORED],
   ])("`%s; ring = 2` sets `ring` and reports the statement alone", (statement, message) => {
     for (const rest of ["; ring = 2", ";ring = 2", "; ring = 2; power = 4", "; ; ring = 2"]) {
       const { fields, reports } = read(define([`${statement}${rest}`]));
@@ -278,7 +280,7 @@ describe("a field after a mistaken statement on its line (I-4084)", () => {
   test("a definition written on one line", () => {
     const { fields, reports } = read("define gadget.mine { print(1); ring = 2 }\n");
     expect(fields.ring).toBe(2);
-    expect(reports).toEqual([`warning 0:21-29 ${NOT_A_FIELD}`]);
+    expect(reports).toEqual([`warning 0:21-29 ${IGNORED}`]);
   });
 
   test("a method keeps a `;` of its own", () => {
@@ -296,7 +298,7 @@ describe("a field after a mistaken statement on its line (I-4084)", () => {
 });
 
 describe("a compound operator after a key in a definition (I-3941)", () => {
-  const only = (key: string) => `Nothing is set here, because only \`=\` sets a property. Write \`${key} = …\`.`;
+  const only = (key: string) => coded("compound-field-assignment", { key });
   const KEYS = ["color", '["color"]', "(color)"];
   const OPERATORS = ["+=", "-=", "*=", "/=", "//=", "%=", "^=", "..="];
 

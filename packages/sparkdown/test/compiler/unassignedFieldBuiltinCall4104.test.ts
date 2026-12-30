@@ -22,10 +22,10 @@ const problems = (compiler: SparkdownCompiler): string[] =>
   });
 
 const define = (head: string, ...lines: string[]): string => `define ${head} {\n${lines.map((line) => `  ${line}\n`).join("")}}\n${SCENE}`;
-const unassigned = (severity: number, at: string, key: string, more = ""): string =>
-  `${severity} ${at} Nothing is set here, because the \`=\` after \`${key}\` is missing. Write \`${key} = …\`${more}.`;
+const unassigned = (severity: number, at: string, key: string, code = severity === 1 ? "unassigned-field" : "ignored-unassigned-field"): string =>
+  `${severity} ${at} ${coded(code, { key })}`;
 const refused = (name: string, at: string): string => `1 ${at} ${coded("builtin-type-call", { name })}`;
-const OR_LIST = ", or put `,` between two list entries";
+const OR_LIST = "unassigned-field-or-entries";
 
 describe("a definition line that is missing its `=` calls nothing (I-4104)", () => {
   test.each<[string, string, string[]]>([

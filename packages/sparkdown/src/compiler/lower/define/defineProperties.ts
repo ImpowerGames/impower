@@ -325,14 +325,8 @@ export const fieldTextOf = (ctx: LowerContext): FieldText => ({
   lineOf: (pos) => ctx.lineNumber(pos),
 });
 
-function acceptedFieldReport({ mistake, keyFrom, key: keyNode }: UnassignedField<SyntaxNode>, ctx: LowerContext): Reported {
-  if (mistake.kind === "colon") return report(fieldDiagnostics["ignored-colon-field"]);
-  const key = ctx.read(keyFrom, keyNode.to).trim();
-  if (mistake.kind === "split") return report(diagnostics["ignored-split-field"], { opener: mistake.opener, field: splitField(key, mistake.opener) });
-  return report(diagnostics["ignored-unassigned-field"], { key });
-}
-
-const splitField = (key: string, opener: "=" | "{"): string => (opener === "=" ? `${key} = …` : `${key} { … }`);
+const acceptedFieldReport = ({ mistake, keyFrom, key }: UnassignedField<SyntaxNode>, ctx: LowerContext): Reported =>
+  report(diagnostics[mistake.kind === "split" ? "ignored-split-field" : "ignored-unassigned-field"], { key: ctx.read(keyFrom, key.to).trim() });
 
 function unassignedFieldReport(field: UnassignedField<SyntaxNode>, mayHoldList: boolean, form: FieldForm, ctx: LowerContext): Reported {
   const { mistake } = field;
@@ -343,7 +337,7 @@ function unassignedFieldReport(field: UnassignedField<SyntaxNode>, mayHoldList: 
   if (opener && !(form === "value" && opener === "{")) {
     return form === "unknown"
       ? report(diagnostics["split-unknown-field"], { opener })
-      : report(diagnostics["split-field"], { opener, field: splitField(key, opener) });
+      : report(diagnostics["split-field"], { opener, field: opener === "=" ? `${key} = …` : `${key} { … }` });
   }
   const maybeEntries = mayHoldList && mistake.kind === "unassigned" && mistake.valueIsName;
   if (form === "unknown") {

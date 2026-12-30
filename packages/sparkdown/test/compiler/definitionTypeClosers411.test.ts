@@ -2,7 +2,7 @@ import { describe, expect, test, vi } from "vitest";
 import { SparkdownCompiler } from "../../src/compiler/SparkdownCompiler";
 import { compileTyped } from "../typecheck/compiledTypes";
 import { expectIncrementalEqualsCold } from "./defineReadings";
-import { reportText } from "../reportText";
+import { coded, reportText } from "../reportText";
 
 vi.setConfig({ testTimeout: 60000 });
 
@@ -98,7 +98,7 @@ describe.each(FORMS)("a stray closer beside a property's type in %s (I-411)", (_
     const { fields, reports } = await read(before, header, ["hp: { a: number)", 'size: number = "y"', "ring = 1"]);
     expect(reports.sort()).toEqual([
       stray("1:17-18", ")"),
-      "1:2-17 Nothing is set here. Write `hp: { a: number = …`.",
+      `1:2-17 ${coded("unset-field-with-type", { field: "hp: { a: number = …" })}`,
       mismatch("2:17-20", "number", "string"),
     ]);
     expect(fields).toMatchObject({ size: "y", ring: 1 });

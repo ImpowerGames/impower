@@ -21,12 +21,4 @@ export default defineDiagnostics({
     severity: "error",
     text: "An animation has no methods, so `{{method}}` cannot be declared in it.",
   },
-  "unnamed-method-in-config-define": {
-    severity: "error",
-    text: "A {{kind}} has no methods, so `this method` cannot be declared in it.",
-  },
-  "unnamed-method-in-animation": {
-    severity: "error",
-    text: "An animation has no methods, so `this method` cannot be declared in it.",
-  },
 });

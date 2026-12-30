@@ -55,7 +55,7 @@ export default defineDiagnostics({
   },
   "ignored-split-field": {
     severity: "warning",
-    text: "Nothing is set here, because the `{{opener}}` is on a later line. Write `{{field}}` with the `{{opener}}` on the line of its key.",
+    text: "Nothing is set here, because the `{` is on a later line. Write `{{key}} { … }` with the `{` on the line of its key.",
   },
   "split-unknown-field": {
     severity: "error",

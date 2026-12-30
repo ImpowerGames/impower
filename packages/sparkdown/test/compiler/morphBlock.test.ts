@@ -5,7 +5,7 @@ import { normalizeMorphKeyframes } from "../../src/compiler/morph/normalizeMorph
 import { parseMorphRecipe } from "../../src/morph/recipe";
 import { withReadValues } from "../../src/compiler/syntax/contextEntries";
 import { compileSource } from "./compileSnapshot";
-import { isCoded, reportText } from "../reportText";
+import { coded, isCoded, reportText } from "../reportText";
 import { isMorphReport } from "./morphReports";
 
 const URI = "file:///main.sd";
@@ -1397,12 +1397,12 @@ define morph.child as m {
     ["a keyframe container", PAINTED(null, '(from) { eyes { state: "open" } }\n    (to) { eyes { state = "closed" } }')],
     ["a `layers` label", PAINTED(null, KEYFRAMES, '  layers {\n    creases {\n      fallback: "scale"\n    }\n  }\n')],
   ])("a field set with `:` in %s is reported on its colon alone", (_, text) => {
-    expect(diagnosticsOf(text).filter((d) => d.severity === 1)).toEqual([expect.objectContaining({ text: ":", message: "Expected '=' when parsing field, got ':'" })]);
+    expect(diagnosticsOf(text).filter((d) => d.severity === 1)).toEqual([expect.objectContaining({ text: ":", message: coded("colon-in-field") })]);
   });
 
   test("a label list set with `:` in a clip entry is reported on its colon", () => {
     const text = PAINTED(null, KEYFRAMES, '  clips {\n    {\n      between { "eyelash_left" }\n      targets: "pupil_left"\n    }\n  }\n');
-    expect(diagnosticsOf(text).filter((d) => d.severity === 1)).toEqual(expect.arrayContaining([expect.objectContaining({ text: ":", message: "Expected '=' when parsing field, got ':'" })]));
+    expect(diagnosticsOf(text).filter((d) => d.severity === 1)).toEqual(expect.arrayContaining([expect.objectContaining({ text: ":", message: coded("colon-in-field") })]));
   });
 
   test("`paints` that is not a list is reported", () => {

@@ -123,10 +123,8 @@ const STORED_MODIFIERS: ReadonlySet<string> = new Set(["store", "read", "write"]
 const storedField = (kind: ConfigDefineKind, modifier: string): Reported =>
   kind === "animation" ? report(diagnostics["stored-animation-field"], { modifier }) : report(diagnostics["stored-config-field"], { kind, modifier });
 
-const disallowedMethod = (kind: ConfigDefineKind, method: string): Reported => {
-  if (kind === "animation") return method ? report(diagnostics["method-in-animation"], { method }) : report(diagnostics["unnamed-method-in-animation"]);
-  return method ? report(diagnostics["method-in-config-define"], { kind, method }) : report(diagnostics["unnamed-method-in-config-define"], { kind });
-};
+const disallowedMethod = (kind: ConfigDefineKind, method: string): Reported =>
+  kind === "animation" ? report(diagnostics["method-in-animation"], { method }) : report(diagnostics["method-in-config-define"], { kind, method });
 
 interface ReportedProperty {
   readEnd: number | null;
@@ -352,14 +350,10 @@ function namedFunctionOf(node: SyntaxNodeLike): SyntaxNodeLike | null {
 }
 
 function reportDisallowedMethod<N extends SyntaxNodeLike>(
-  reader: ConfigBodyReaderState<N>,
-  nameNode: SyntaxNodeLike | null,
-  node: SyntaxNodeLike,
+  { ctx, reports }: ConfigBodyReaderState<N>,
+  { from, to }: SyntaxNodeLike,
 ): void {
-  const at = nameNode ?? node;
-  const name = nameNode ? reader.ctx.read(nameNode.from, nameNode.to) : "";
-  const reports = reader.reports;
-  reports?.at(disallowedMethod(reports.kind, name), at.from, at.to);
+  reports?.at(disallowedMethod(reports.kind, ctx.read(from, to)), from, to);
 }
 
 function readUnassignedField<N extends SyntaxNodeLike>(
@@ -398,16 +392,16 @@ function readIgnoredMember<N extends SyntaxNodeLike>(
     child.name === "LuauMethodDefinition" &&
     !isDefineMethodCall(child, (pos) => ctx.lineNumber(pos))
   ) {
-    reportDisallowedMethod(reader, getDescendent("LuauFunctionName", child) ?? null, child);
+    reportDisallowedMethod(reader, getDescendent("LuauFunctionName", child) ?? child);
     return child;
   }
   if (blockMethodEnd(child)) {
-    reportDisallowedMethod(reader, blockMethodName(child), child);
+    reportDisallowedMethod(reader, blockMethodName(child) ?? child);
     return child;
   }
   const fnName = child.name === "LuauFunctionDefinition" ? namedFunctionOf(child) : null;
   if (fnName) {
-    reportDisallowedMethod(reader, fnName, child);
+    reportDisallowedMethod(reader, fnName);
     return child;
   }
   if (

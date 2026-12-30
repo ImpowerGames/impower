@@ -122,7 +122,7 @@ ${TOOL}override ware {
 }
 ${SCENE}`,
     });
-    expect(messagesOf(program)).toEqual([[], [[6, expect.stringContaining("shadows the define type")]]]);
+    expect(messagesOf(program)).toEqual([[], [[6, coded("shadowed-define-type", { name: "ware" })]]]);
     expect(value("held").price).toBe(7);
   });
 });

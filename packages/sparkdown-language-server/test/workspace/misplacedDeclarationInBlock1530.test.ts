@@ -1,6 +1,7 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
 vi.mock("@impower/sparkdown/src/worker/sparkdown.worker", () => ({ default: "" }));
 import { quietly, silentConnection, TestWorkspace } from "./languageServerWorker";
+import { coded } from "@impower/sparkdown/test/reportText";
 
 const MAIN = "file:///project/main.sd";
 
@@ -57,7 +58,7 @@ describe("the language server publishes one error for a declaration in a story b
   it("shows it on the keyword, and follows the declaration out of the block and back", async () => {
     const error = {
       at: "1:0-1:6",
-      message: "'layout' is a top-level declaration and cannot be written inside an if block",
+      message: coded("declaration-inside-if-block", { block: "if", declaration: "layout" }),
     };
     const { workspace, about, opened } = await open(INSIDE);
     expect(opened).toEqual([error]);

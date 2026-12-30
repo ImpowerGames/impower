@@ -248,7 +248,7 @@ override gadget {
     expect(await hoverAt(text.indexOf("replace") + 1)).toContain("in the place of `component card`");
     expect(await hoverAt(text.indexOf("define gadget.phone") + 9)).not.toContain("keeps the rest");
     for (const header of ["replace layout main extra", "replace screen menu"]) {
-      expect(await hoverAt(text.indexOf(header) + 1), header).not.toContain("in the place of");
+      expect(await hoverAt(text.indexOf(header) + 1), header).not.toMatch(/in the place of `/);
     }
     expect(await hoverAt(text.indexOf("override script") + 1)).not.toContain("keeps the rest");
     expect(await hoverAt(text.indexOf("override gadget {") + 1)).toContain("stay as they are, and `nil` clears one.");

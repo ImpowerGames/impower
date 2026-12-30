@@ -1,6 +1,7 @@
 import { describe, expect, test } from "vitest";
 import type { SparkdownCompiler } from "../../src/compiler/SparkdownCompiler";
 import { errorsOf, MAIN_URI, programCompiler } from "../program/programHarness";
+import { coded } from "../reportText";
 
 const OTHER_URI = "inmemory:///other.sd";
 
@@ -208,7 +209,7 @@ describe("a block whose own value changes something keeps its written place, as 
   const valuesOf = (text: string, paths: readonly string[]) => {
     const { compiler, compile } = programCompiler({ [MAIN_URI]: text + SCENE }, { seedBuiltinsIntoStory: true });
     expect(errorsOf(compile().program).map(([, message]) => message)).toEqual([
-      "Initial value must be a number, string, boolean, or reference",
+      coded("unreadable-property-value"),
     ]);
     return paths.map((path) => read(compiler, path));
   };
