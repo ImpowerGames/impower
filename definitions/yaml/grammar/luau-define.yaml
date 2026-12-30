@@ -25,7 +25,7 @@ variables:
 
   STRUCT_BLOCK_BRACKET: \[{{STRUCT_BLOCK_BRACKET_PART}}*\]
 
-  # lookaround: STRUCT_BLOCK_BRACKET reads a bracket that its line closes, so a `[` alone is text only where no `]` closes it.
+  # lookaround: the rival is `STRUCT_BLOCK_BRACKET`, which reads a bracket that its line closes. It comes first in `STRUCT_BLOCK_HEADER_TEXT`, but order is not enough: `LuauStructInvalidHeader` repeats that list lazily up to a `:`, so on `[a:b]` the regex would go back to this option and take the `:` inside the bracket as the header's.
   STRUCT_BLOCK_LONE_BRACKET: \[(?!{{STRUCT_BLOCK_BRACKET_PART}}*\])
 
   # lookaround: LuauSparkleStraySlash reads a `//`, so a slash is a header's text only where no second one follows.
@@ -64,12 +64,8 @@ variables:
   # lookaround: read only in lookbehinds, with no lookaround of its own.
   LUAU_CODE_BEFORE_DEFINE_BEHIND: '{{LUAU_CODE_TEXT_BEHIND}}*[^a-zA-Z0-9_@"''`\[\n]'
 
-  # lookaround: read only in lookbehinds, with no lookaround of its own.
   LUAU_DEFINE_WORDS_BEHIND:
-    # eslint-disable-next-line sparkdown-grammar/no-handwritten-alternation
-    - define
-    - override
-    - replace
+    words: [define, override, replace]
 
   # lookaround: read only in lookbehinds, with no lookaround of its own. `override` and `replace` need a target before the `{`, since either word before a `{` is a block's key.
   LUAU_DEFINE_OPEN_BEHIND:
@@ -281,10 +277,9 @@ variables:
   LUAU_DEFINE_TYPE_KEY: '{{LUAU_DEFINE_TYPE_KEY_ACCESS}}?{{LUAU_WORD}}{{LUAU_DEFINE_TYPE_GAP}}{{LUAU_SINGLE_COLON}}'
 
   LUAU_DEFINE_TYPE_ACCESS_WORD:
-    - read
-    - write
+    words: [read, write]
 
-  LUAU_DEFINE_TYPE_KEY_ACCESS: '{{LUAU_DEFINE_TYPE_ACCESS_WORD}}{{LUAU_NAME_END}}{{LUAU_DEFINE_TYPE_GAP}}'
+  LUAU_DEFINE_TYPE_KEY_ACCESS: '{{LUAU_DEFINE_TYPE_ACCESS_WORD}}{{LUAU_DEFINE_TYPE_GAP}}'
 
   LUAU_DEFINE_TYPE_LITERAL:
     - '{{LUAU_DEFINE_TYPE_QUOTED}}'
@@ -483,13 +478,7 @@ variables:
   LUAU_DEFINE_BRACE_HEADER: '{{LUAU_DEFINE_BRACE_HEADER_NAME}}{{LUAU_DEFINE_HEADER_TAIL_PART}}*{{LUAU_PLAIN_BLOCK_COMMENTS}}?'
 
   LUAU_CONFIG_DEFINE_KIND:
-    # eslint-disable-next-line sparkdown-grammar/no-handwritten-alternation
-    - style
-    - animation
-    - theme
-    - framing
-    - morph
-    - texteffect
+    words: [style, animation, theme, framing, morph, texteffect]
 
   LUAU_CONFIG_DEFINE_NAME_BEHIND:
     - '[.][^{\r\n]*'
@@ -1054,7 +1043,7 @@ repository:
       - '{{LUAU_LINE_COMMENT_START}}'
       - '{{LUAU_GLUED_KEYWORD}}'
 
-  # lookaround: LuauTableIndexDeclaration reads the `[`, so the begin only looks for it.
+  # lookaround: `LuauTableIndexDeclaration` reads the whole key, its `[` included, with captures and a scope of its own, so this begin cannot take the `[`. `LuauPropertyDefinition` has already found that the line holds a key and leaves it to its list, where `LuauDefineBlockAssignment`, tried first, takes a bracket key that a `{` follows, and this rule opens for every other one.
   LuauBracketKeyAssignment:
     begin: (?=\[)
     patterns: [LuauComment, LuauTableIndexDeclaration, LuauDefineAssignmentOperation]
@@ -1098,7 +1087,7 @@ repository:
     name: punctuation.separator.semicolon.sd
     match: ;
 
-  # lookaround: LuauStructBlockEntryComma reads a comma that another entry follows on its line.
+  # lookaround: the rival is `LuauStructBlockEntryComma`, tried after this rule. Both read one comma, so only the text after it tells a comma that another entry follows on its line from one that ends the line or the block.
   LuauStructBlockTrailingComma:
     tag: punctuation
     name: punctuation.separator.comma.sd
@@ -1118,7 +1107,7 @@ repository:
     name: invalid.illegal.struct-colon.sd
     match: ':'
 
-  # lookaround: LuauSparkleElement and the entry's other rules read a `-` that a word follows.
+  # lookaround: the rivals are `LuauStructInvalidHeader` and `LuauSparkleBlockUnknown`, tried after this rule, which read the text of an entry. A `-` that a word follows is part of that text, and only the character after the `-` tells the two apart.
   LuauStructBlockItemMark:
     tag: invalid
     name: invalid.illegal.struct-block-item.sd
