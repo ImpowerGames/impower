@@ -1,4 +1,5 @@
 import type { SyntaxNodeLike } from "@impower/textmate-grammar-tree/src/tree/types/SyntaxNodeLike";
+import { commentAt } from "../../syntax/codeComments";
 import { findChildByName } from "../../syntax/cstTraversal";
 import { nodeNameSet } from "../../syntax/ruleNames";
 import {
@@ -37,7 +38,6 @@ import {
   numberValue,
   quotedValue,
   readsNoValueToken,
-  skipComment,
   trimmedRange,
   type LineIndex,
 } from "./luauLexUtils";
@@ -61,7 +61,7 @@ export {
   type BindingPaths,
   type BodyLocals,
 } from "./bodyLocals";
-export { readsNoTokens, skipComment } from "./luauLexUtils";
+export { readsNoTokens } from "./luauLexUtils";
 export {
   AlternatorArmBlock,
   ArmBlock,
@@ -269,10 +269,10 @@ export function readLuauTrivia(documentText: string, from: number, to: number, c
   for (let index = 0; index <= tokens.length; index++) {
     const gapEnd = tokens[index]?.from ?? to;
     while (at < gapEnd) {
-      if (documentText.startsWith("--", at)) {
-        const end = skipComment(documentText, at, gapEnd);
-        comments.push({ from: at, to: end, line: !/^--\[=*\[/.test(documentText.slice(at, at + 64)) });
-        at = end;
+      const comment = commentAt(documentText, at, gapEnd);
+      if (comment) {
+        comments.push({ from: at, to: comment.to, line: !comment.isBlock });
+        at = comment.to;
       } else {
         at += 1;
       }

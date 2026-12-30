@@ -1,3 +1,4 @@
+import { blockCommentOpener, commentAt } from "../../syntax/codeComments";
 import { diagnosticMarkup } from "../../diagnostics/compilerDiagnostics";
 import { DiagnosticSeverity, KEYWORD_LINE_CODE, type KeywordLineData } from "../../types/diagnosticTypes";
 import type { LocalSyntaxRule } from "../contracts";
@@ -61,10 +62,10 @@ function place({ keyword, part }: KeywordLine): string {
 const CLOSED_COMMENT = /--\[(=*)\[(?<luau>.*?)\]\1\]|\/\*(?<story>.*?)\*\//g;
 
 function commentRemedy(text: string): string {
-  if (/^--(?!\[=*\[)/.test(text)) return `Write it as ${quote(`// ${text.replace(/^-+/, "").trim()}`.trimEnd())}.`;
+  if (commentAt(text)?.isBlock === false) return `Write it as ${quote(`// ${text.replace(/^-+/, "").trim()}`.trimEnd())}.`;
   const notes = [...text.matchAll(CLOSED_COMMENT)].map(({ groups }) => (groups!["luau"] ?? groups!["story"] ?? "").trim());
   const after = text.replace(CLOSED_COMMENT, "").trim();
-  if (/^(?:--\[=*\[|\/\*)/.test(after)) return "Write it on a line of its own.";
+  if (blockCommentOpener(after) || after.startsWith("/*")) return "Write it on a line of its own.";
   return `Write it as ${quote(`// ${[...notes, after.replace(/^-+/, "").trim()].filter(Boolean).join(" ")}`.trimEnd())}.`;
 }
 
