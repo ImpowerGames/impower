@@ -1,5 +1,6 @@
 import { afterAll, describe, expect, test, vi } from "vitest";
 import { disposeAnalyses } from "../analysis-backend/analysisSession";
+import { coded } from "../reportText";
 import { reports, SCENE, STRICT, wrong } from "./typeReports";
 import { lines } from "./undeclaredPropertyReports";
 
@@ -31,7 +32,7 @@ describe.each(MODES)("the type checker reads a picture with options as the pictu
   test("a picture the project does not have is reported beside the wrong type, as without options", async () => {
     const plain = await reports(given("portrait: number", "image.nosuch"));
     const look = await reports(given("portrait: number", "image.nosuch:sad"));
-    expect(look).toEqual(["nosuch: Cannot find image named `nosuch`", wrong("image.nosuch:sad", "number", "image")]);
+    expect(look).toEqual([`nosuch: ${coded("unresolved-name", { type: "image", name: "nosuch" })}`, wrong("image.nosuch:sad", "number", "image")]);
     expect(look).toEqual(plain.map((report) => report.replace("image.nosuch:", "image.nosuch:sad:")));
   });
 

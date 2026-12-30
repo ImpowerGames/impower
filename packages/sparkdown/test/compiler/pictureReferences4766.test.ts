@@ -30,11 +30,11 @@ const compilerOf = (text: string) => {
 const compile = (text: string) => compilerOf(text).compile({ textDocument: { uri } }).program;
 
 const reportsOf = (text: string, program = compile(text)) =>
-  (program.diagnostics?.[uri] ?? []).map(({ message, range: { start, end }, severity }) => ({
-    written: text.split("\n")[start.line]!.slice(start.character, end.character),
-    message: typeof message === "string" ? message : message.value,
-    severity,
-  }));
+  (program.diagnostics?.[uri] ?? []).map((diagnostic) => {
+    const { range: { start, end }, severity } = diagnostic;
+    const written = text.split("\n")[start.line]!.slice(start.character, end.character);
+    return { written, message: reportText(diagnostic), severity };
+  });
 
 const avatar = (value: string, name = "MIA") => lines(`define character.${name} {`, `  avatar = ${value}`, "}");
 
@@ -86,7 +86,7 @@ describe("a picture is written with its options in a definition (I-4766)", () =>
 describe("a picture reference is checked as its parts are (I-4766)", () => {
   test("a picture the project does not have is reported at its name", () => {
     expect(reportsOf(avatar("image.nosuch:sad") + SCENE)).toEqual([
-      { written: "nosuch", message: "Cannot find image named `nosuch`", severity: 2 },
+      { written: "nosuch", message: coded("unresolved-name", { type: "image", name: "nosuch" }), severity: 2 },
     ]);
   });
 
@@ -101,7 +101,7 @@ describe("a picture reference is checked as its parts are (I-4766)", () => {
     const plain = { $type: "image", $name: "mia" };
     for (const [written, errors, held] of [
       ["image.mia: sad", ["Expected function call arguments after '('"], ""],
-      ["image.mia.sad", ["Cannot find item or path named `image.mia.sad`"], ""],
+      ["image.mia.sad", [coded("refused-path", { path: "image.mia.sad" })], ""],
       ["image.mia:face.sad.happy", ["Expected '(', '{' or <string> when parsing function call, got '.'"], ""],
       ["images.mia:sad", ["Expected function call arguments after '('"], ""],
       ["mia:face.sad", ["Expected '(', '{' or <string> when parsing function call, got '.'"], ""],
