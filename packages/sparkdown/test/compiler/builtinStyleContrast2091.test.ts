@@ -9,7 +9,7 @@ const TINT = "&:where(:not(@busy)) @before";
 const TINT_ON = "@hovered @before, @pressed @before, @focused @before";
 
 const TEXTLESS: { name: string; holds: (path: string, alpha: number) => boolean }[] = [
-  ...["loadingbackdrop", "loadingbar", "loadingfill", "cutscene", "progress", "progressfill"].map((style) => ({
+  ...["loading >> background", "loading >> bar", "loading >> level", "cutscene", "progress", "progressfill"].map((style) => ({
     name: style,
     holds: (path: string) => path === style || path.startsWith(`${style} `),
   })),
@@ -150,7 +150,7 @@ describe.each(SCHEMES)("builtin styles that set a background, in the %s scheme",
   });
 
   test("the walk reads both property spellings and the builtin palette", () => {
-    expect(pairs.some((p) => p.style === "choice")).toBe(true);
+    expect(pairs.some((p) => p.path === "choices >> choice")).toBe(true);
     expect(pairs.some((p) => p.style === "code" && p.background === "slate30")).toBe(true);
     expect(pairs.some((p) => p.path.startsWith("button") && p.background === "sky40")).toBe(true);
     expect(parseColor("slate30")).toEqual([30, 41, 59, 1]);
@@ -198,7 +198,7 @@ describe.each(SCHEMES)("builtin styles that set a background, in the %s scheme",
         const inner = path.slice(style.length + 1, -TINT.length).trim();
         return (inner ? styles[style][inner] : styles[style])[holder!];
       });
-    expect(tints).toHaveLength(6);
+    expect(tints).toHaveLength(7);
     for (const tint of tints) expect(tint).toEqual(tints[0]);
   });
 
@@ -211,27 +211,27 @@ describe.each(SCHEMES)("builtin styles that set a background, in the %s scheme",
   });
 
   test("loading text reads against the loading backdrop", () => {
-    const ink = parseColor(inkOf(styles.loadingcontent ?? {}));
-    const backdrop = parseColor(prop(styles.loadingbackdrop ?? {}, "background_color"));
+    const ink = parseColor(inkOf(styles.loading[">> body"] ?? {}));
+    const backdrop = parseColor(prop(styles.loading[">> background"] ?? {}, "background_color"));
     expect(ink && backdrop ? worstContrast(ink, backdrop) : 0).toBeGreaterThanOrEqual(4.5);
   });
 });
 
-const ROLE_BARS = { ink: 7, accent: 7, muted: 4.5, alert: 4.5 } as const;
+const ROLE_BARS = { "text colour": 7, ">> accent": 7, ">> muted": 4.5, ">> alert": 4.5 } as const;
 
 describe.each(SCHEMES)("the page's colour roles on its ground, in the %s scheme (#2062)", (scheme) => {
   const styles = stylesIn(scheme);
-  const ground = parseColor(prop(styles.paper, "background_color"));
+  const ground = parseColor(prop(styles.textstream, "background_color"));
 
   test("the ground is a colour the test can measure, and each scheme has its own", () => {
     const other = stylesIn(scheme === "light" ? "dark" : "light");
     expect(ground).toBeDefined();
-    expect(ground).not.toEqual(parseColor(prop(other.paper, "background_color")));
+    expect(ground).not.toEqual(parseColor(prop(other.textstream, "background_color")));
   });
 
   for (const [role, bar] of Object.entries(ROLE_BARS)) {
     test(`${role} reads at ${bar}:1 or better`, () => {
-      const ink = parseColor(inkOf(styles[role]));
+      const ink = parseColor(inkOf(styles.textstream[role] ?? styles.textstream));
       expect(ink && ground ? contrast(ink, ground) : 0).toBeGreaterThanOrEqual(bar);
     });
   }

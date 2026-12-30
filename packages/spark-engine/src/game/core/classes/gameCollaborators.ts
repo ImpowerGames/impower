@@ -249,6 +249,7 @@ const runnerHost = (
       internals.coordinator?.endTurn();
       internals.dropCoordinator();
     },
+    finishBeforeStep: () => internals.coordinator?.finishBeforeStep(),
     releaseAbandonedGates: () => game.module.assets.releaseAbandonedGates(),
     storyReset: () => parts.planner.loseTargetWatch(),
     passed: (address) => parts.planner.passed(address),

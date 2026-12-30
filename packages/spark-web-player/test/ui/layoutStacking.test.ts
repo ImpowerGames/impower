@@ -5,6 +5,7 @@ function topLevelDeclaration(
   css: string,
   cls: string,
   property: string,
+  root = false,
 ): string | undefined {
   const head = `spark-web-player #game .${cls} {\n`;
   const start = css.indexOf(head);
@@ -13,7 +14,10 @@ function topLevelDeclaration(
   }
   const end = css.indexOf("\n}", start);
   const body = css.slice(start + head.length, end).split("\n");
-  const line = body.find((l) => /^ {2}\S/.test(l) && l.trim().startsWith(`${property}:`));
+  const names = (l: string) => l.trim().startsWith(`${property}:`);
+  const at = root ? body.findIndex((l) => /^ {2}&\S*\[data-layout-root\]\S* \{$/.test(l)) : -1;
+  const inRoot = at < 0 ? undefined : body.slice(at, body.indexOf("  }", at)).find(names);
+  const line = inRoot ?? body.find((l) => /^ {2}\S/.test(l) && names(l));
   return line?.trim().slice(property.length + 1).replace(/;$/, "").trim();
 }
 
@@ -21,7 +25,7 @@ let stylesheet = "";
 
 function zIndexOf(el: Element): number | null {
   for (const cls of el.classList) {
-    const z = topLevelDeclaration(stylesheet, cls, "z-index");
+    const z = topLevelDeclaration(stylesheet, cls, "z-index", el.hasAttribute("data-layout-root"));
     if (z !== undefined && z !== "auto") {
       return Number(z);
     }
@@ -99,11 +103,10 @@ end
     const layouts = h.overlay.querySelector(".layouts")!;
     const screen = h.overlay.querySelector(".layouts > .curtain > .screen")!;
     const stage = h.overlay.querySelector(".layouts > .stage")!;
-    const textboxRoot = h.overlay.querySelector(".layouts > .layouttextbox")!;
-    const dialogueBox = textboxRoot.querySelector(":scope > .textbox")!;
-    const choices = h.overlay.querySelector(".layouts > .layoutchoices > .choices")!;
+    const dialogueBox = h.overlay.querySelector(".layouts > .textbox")!;
+    const choices = h.overlay.querySelector(".layouts > .choices")!;
     const hud = h.overlay.querySelector(".layouts > .hud")!;
-    for (const el of [screen, stage, textboxRoot, dialogueBox, choices, hud]) {
+    for (const el of [screen, stage, dialogueBox, choices, hud]) {
       expect(el, h.overlay.innerHTML).toBeTruthy();
     }
     expect(paintsAbove(screen, dialogueBox, layouts)).toBe(true);
@@ -150,10 +153,9 @@ end
     const layouts = h.overlay.querySelector(".layouts")!;
     const screen = h.overlay.querySelector(".layouts > .curtain > .screen")!;
     const stage = h.overlay.querySelector(".layouts > .stage")!;
-    const pageRoot = h.overlay.querySelector(".layouts > .layouttextstream")!;
-    const page = pageRoot?.querySelector(":scope > .textstream")!;
+    const page = h.overlay.querySelector(".layouts > .textstream")!;
     const hud = h.overlay.querySelector(".layouts > .hud")!;
-    for (const el of [screen, stage, pageRoot, page, hud]) {
+    for (const el of [screen, stage, page, hud]) {
       expect(el, h.overlay.innerHTML).toBeTruthy();
     }
     expect(paintsAbove(screen, page, layouts)).toBe(true);

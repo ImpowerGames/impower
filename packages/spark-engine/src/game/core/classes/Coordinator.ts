@@ -5,6 +5,7 @@ import type { ImageRecords, StyleImageRecords } from "../../modules/ui/classes/U
 import type { Event } from "../types/Event";
 import type { AudioInstruction } from "../types/Instruction";
 import type { Instructions } from "../types/Instructions";
+import { drawsSettled } from "../utils/drawsSettled";
 import { isAdvanceKey } from "../utils/isAdvanceKey";
 import { pageKey } from "../utils/pageKey";
 import { BEAT_LEAD_MS } from "../utils/sharedClock";
@@ -152,6 +153,10 @@ export class Coordinator<G extends Game> {
 
   protected _executes = false;
 
+  protected _shownWhole = false;
+
+  protected _startsOnResume = false;
+
   protected _finishingBeforeStart = false;
 
   protected _audioTriggerIds: number[] = [];
@@ -272,6 +277,11 @@ export class Coordinator<G extends Game> {
   }
 
   onUpdate(time: Clock) {
+    if (this._startsOnResume) {
+      this._startsOnResume = false;
+      this._startBeat?.();
+      this.stopLineAudio(false);
+    }
     if (this._onTick) {
       this._onTick(time.deltaMS);
       this._elapsedMS += time.deltaMS;
@@ -529,6 +539,7 @@ export class Coordinator<G extends Game> {
   }
 
   protected showWhole(): void {
+    this._shownWhole = true;
     this._startBeat?.();
     this.display({ instant: true, textOnly: true });
     this.finishExecution();
@@ -546,6 +557,22 @@ export class Coordinator<G extends Game> {
       this.showWhole();
     }
     ui.setMotion(false);
+  }
+
+  finishBeforeStep(): void {
+    const { load, cutscene } = this._instructions;
+    if (!this._executes || this._shownWhole || load || cutscene) {
+      return;
+    }
+    if (this._startedExecution) {
+      this._startsOnResume = this._beatStartedMS === null;
+      this.showWhole();
+    } else if (drawsSettled(this._instructions)) {
+      this._shownWhole = true;
+      this._startedExecution = true;
+      this._onTick = () => {};
+      this.display({ instant: true, presented: true });
+    }
   }
 
   protected finishExecution(): void {
@@ -698,7 +725,9 @@ export class Coordinator<G extends Game> {
             },
           );
     this._audioTriggerIds.push(...audioTriggerIds);
-    game.module.audio.awaitStart(audioTriggerIds);
+    if (!this._startsOnResume) {
+      game.module.audio.awaitStart(audioTriggerIds);
+    }
     if (options?.skipped) {
       this.passAudio(ownAudio);
     }
@@ -757,7 +786,7 @@ export class Coordinator<G extends Game> {
     let beatTime: number | undefined;
     const totalDurationMS = (instructions.end ?? 0) * 1000;
     const start = (time?: number, sound = true) => {
-      if (started) {
+      if (started || this._startsOnResume) {
         return;
       }
       started = true;

@@ -22,6 +22,7 @@ import { WriteTextMessage, type WriteTextParams } from "../classes/messages/Writ
 import type { ReactiveEnv } from "../reactive/storyValues";
 import { madeWithin } from "../tree/ElementTree";
 import type { ElementState } from "../types/ElementState";
+import { namesAround, namesWithin } from "../utils/elementNames";
 import type { RefusedProps } from "../utils/refusedProps";
 import type { MessageWire } from "./ComposePort";
 import type { BeatWait } from "./Composition";
@@ -107,13 +108,6 @@ const motionIds = (message: IMessage): string[] => {
 };
 
 const TIMES_MOTION = /style|class|transition|animation/;
-
-const namesOf = ({ name }: Element): string[] => name.split(" ").filter(Boolean);
-
-const namesWithin = (element: Element): string[] => [...namesOf(element), ...element.children.flatMap(namesWithin)];
-
-const namesAround = (element: Element | null): string[] =>
-  element ? [...namesOf(element), ...namesAround(element.parent)] : [];
 
 export class SwapGroups {
   protected readonly _props = new WeakMap<Element, { prop: PropValue; env: ReactiveEnv }>();
@@ -206,7 +200,7 @@ export class SwapGroups {
     return (
       this.holdsBack(element) &&
       !this.isTimed(element) &&
-      !hasFiniteHideMotion(this._port.styles(), [...new Set([...namesWithin(element), ...namesAround(element.parent)])])
+      !hasFiniteHideMotion(this._port.styles(), [...new Set(namesWithin(element))], namesAround(element.parent))
     );
   }
 

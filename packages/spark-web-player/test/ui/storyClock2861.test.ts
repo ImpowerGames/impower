@@ -286,14 +286,14 @@ describe("a remounted line replays on the story clock, whatever path writes it (
 
   test("the textstream page reopened while its line types, after a pause", async () => {
     const h = await opened(
-      sourceWith("layout textstream {\n  textstream.paper.ink {\n    textstreamcolumn\n  }\n}", "textstream"),
+      sourceWith("layout textstream {\n  page\n}", "textstream"),
     );
     await at(100);
     await beat(h);
     await pause(h, 200, 600);
     await at(650);
-    const column = h.overlay.querySelector(".textstreamcolumn");
-    const live = shown(h, ".textstreamcolumn");
+    const column = h.overlay.querySelector(".page");
+    const live = shown(h, ".page");
     expect(live).toBeGreaterThan(0);
     expect(live).toBeLessThan(LINES[0]!.length);
     const ui = h.game.module.ui;
@@ -301,9 +301,9 @@ describe("a remounted line replays on the story clock, whatever path writes it (
     await flushMicrotasks(40);
     await ui.applyLayoutInstructions([{ control: "open", name: "textstream" }], true);
     await flushMicrotasks(40);
-    expect(h.overlay.querySelector(".textstreamcolumn")).not.toBe(column);
-    expect(h.overlay.querySelector(".textstreamcolumn")?.textContent).toContain(LINES[0]);
-    expect(shown(h, ".textstreamcolumn")).toBe(live);
+    expect(h.overlay.querySelector(".page")).not.toBe(column);
+    expect(h.overlay.querySelector(".page")?.textContent).toContain(LINES[0]);
+    expect(shown(h, ".page")).toBe(live);
   });
 
   test.each([
@@ -417,8 +417,8 @@ describe("a line first presented during a pause keeps its time on every path (#2
     {
       kind: "the textstream page",
       name: "textstream",
-      selector: ".textstreamcolumn",
-      layout: `layout textstream {\n  textstream.paper.ink {\n    textstreamcolumn\n  }\n}`,
+      selector: ".page",
+      layout: `layout textstream {\n  page\n}`,
     },
     {
       kind: "a stream entry",
@@ -518,7 +518,7 @@ end
   test("the textstream page, whose line the line wait released after a pause during its arrival, shows the letters of one never replayed after it reopens", async () => {
     const fixture = {
       ...fixtures[1]!,
-      style: "define style.textstreamdialogue {\n  opacity = 1\n  (@initial) { opacity = 0 }\n  (@show) { transition_duration = \"280ms\" }\n}",
+      style: "override style.textstream {\n  (>> line) {\n    opacity = 1\n    (@initial) { opacity = 0 }\n    (@show) { transition_duration = \"280ms\" }\n  }\n}",
     };
     const h = harness(sourceOf(fixture));
     await h.ready;
