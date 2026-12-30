@@ -146,8 +146,11 @@ function beginsInside(bodies: readonly Location[], { line, column }: Pick<Positi
 
 const isPlacedAt = (at: Location, { begin, end }: UnitDiagnostic): boolean => messagePlace(at.begin) === messagePlace(begin) && messagePlace(at.end) === messagePlace(end);
 
+const spanOf = ({ begin, end }: UnitDiagnostic): Location => new Location(new Position(begin.line, begin.column), new Position(end.line, end.column));
+
 const UNPLACED_RETURN_CODE = "TypePackMismatch";
 const MISMATCH_CODE = "TypeMismatch";
+export const UNEXPECTED_ITEM_CODE = "UnexpectedArrayLikeTableItem";
 
 const isAtReturn = ({ story }: LuauUnit, { line, column }: Pick<Position, "line" | "column">): boolean =>
   story !== undefined && story.returns.some((at) => at.line === line && at.column === column);
@@ -158,6 +161,7 @@ export class DocumentDiagnostics {
   readonly diagnostics: TypecheckDiagnostic[] = [];
   private readonly reported = new Map<string, TypecheckDiagnostic>();
   private readonly refusedTables = new Set<TableGiven>();
+  private readonly refusedValues = new Map<LuauUnit, UnitDiagnostic[]>();
 
   add(unit: LuauUnit, found: UnitDiagnostic): void {
     const { begin, end, unknownGlobal, undeclared, missed } = found;
@@ -165,6 +169,7 @@ export class DocumentDiagnostics {
     if (isHiddenLine(begin.line) || !reportsAt(unit, begin) || isWithin(unit.unreadTypes ?? [], begin.line, begin.column) || beginsInside(unit.functionBodies ?? [], begin)) return;
     if (code === UNPLACED_RETURN_CODE && isAtReturn(unit, begin)) return;
     if (code === MISMATCH_CODE && this.isInRefusedTable(unit, found)) return;
+    if ((unit.kind === "definitionValue" || unit.kind === "definition") && this.isRefusedAlready(unit, found, code)) return;
     const diagnostic: TypecheckDiagnostic = {
       start: documentPosition(unit, begin),
       end: documentPosition(unit, end),
@@ -187,6 +192,15 @@ export class DocumentDiagnostics {
     if (given.some((outer) => this.refusedTables.has(outer) && outer.values.some((value) => isPlacedAt(value, found)))) return true;
     for (const tableGiven of given) if (isPlacedAt(tableGiven.table, found)) this.refusedTables.add(tableGiven);
     return false;
+  }
+
+  private isRefusedAlready(unit: LuauUnit, found: UnitDiagnostic, code: string): boolean {
+    if (code !== MISMATCH_CODE && code !== UNEXPECTED_ITEM_CODE) return false;
+    const at = spanOf(found);
+    const refused = this.refusedValues.get(unit) ?? [];
+    const isRepeated = refused.some((other) => wordedCode(other) !== code && (isPlacedAt(at, other) || (unit.kind === "definitionValue" && code === UNEXPECTED_ITEM_CODE && spanOf(other).encloses(at))));
+    if (!isRepeated) this.refusedValues.set(unit, [...refused, found]);
+    return isRepeated;
   }
 
   addFailure(unit: LuauUnit, failure: string, text: string, index: LineIndex): void {
