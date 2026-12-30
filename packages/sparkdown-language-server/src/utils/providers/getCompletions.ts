@@ -1,4 +1,4 @@
-import { getContextEntry } from "@impower/sparkdown/src/compiler/syntax";
+import { getContextEntry, textBeforeComment } from "@impower/sparkdown/src/compiler/syntax";
 import { isExplicitRuleName } from "@impower/sparkdown/src/compiler/syntax";
 import { isBuiltInTagName } from "@impower/sparkdown/src/display/storyTags";
 import { closingTagCompletion, getStoryTagCompletions, storyTagBeingTyped } from "./storyTagHelp";
@@ -321,7 +321,7 @@ const DECLARATION_HEADER_END_NAMES = nodeNameSet(["LuauDefineName", "LuauDefineP
 
 const HEADER_WORD_NAMES = nodeNameSet(["LuauUnreadName", "LuauAsKeyword", "ERROR_UNRECOGNIZED"]);
 
-const PARENT_CLAUSE_AHEAD = /^(?:(?!--)[^({\r\n])*(?<!\w)as(?!\w)/;
+const PARENT_CLAUSE_AHEAD = /^[^({\r\n]*(?<!\w)as(?!\w)/;
 
 const wordAfterDeclarationName = (
   leftStack: GrammarSyntaxNode<SparkdownNodeName>[],
@@ -3511,7 +3511,7 @@ const completionsAt = (
   const headerWord = wordAfterDeclarationName(leftStack, prevNode, documentCursorOffset, read);
   if (headerWord) {
     const restOfLine = document.getLineText(position.line).slice(position.character);
-    if (headerWord.takesParent && "as".startsWith(headerWord.typed) && !PARENT_CLAUSE_AHEAD.test(restOfLine)) {
+    if (headerWord.takesParent && "as".startsWith(headerWord.typed) && !PARENT_CLAUSE_AHEAD.test(textBeforeComment(restOfLine))) {
       completions.set("as", {
         label: "as",
         insertText: "as ",

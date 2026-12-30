@@ -1,6 +1,7 @@
 import type { SyntaxNode } from "@lezer/common";
 import type { SyntaxNodeLike } from "@impower/textmate-grammar-tree/src/tree/types/SyntaxNodeLike";
 import { getDescendent } from "@impower/textmate-grammar-tree/src/tree/utils/getDescendent";
+import { startsComment } from "../../syntax/codeComments";
 import { findChildByName, findFrom, treeOf } from "../../syntax/cstTraversal";
 import { nodeNameSet } from "../../syntax/ruleNames";
 import { FIRST_KEYWORD, startsStoryComment } from "../../syntax/storyBlocks";
@@ -96,10 +97,8 @@ const FLOW_BLOCK = /^(?:Scene|Branch)Block$/;
 const DELIMITER = /_(?:begin|end)(?:_c\d+)*$/;
 
 const STORY_COMMENT = /\/\/(?=\s|$)/g;
-const LUAU_COMMENT = /^\s*--/;
 const COMMENTS_BEFORE_TEXT = /^(?:\s*(?:\/\*.*?\*\/|--\[(=*)\[.*?\]\1\])(?=\s*\S))+/;
 const COMMENTS_AFTER_TEXT = /(?<=\S)(?:\s*\/\*(?:(?!\*\/).)*\*\/)+$/;
-const FOREIGN_COMMENT = /^(?:--|\/\*)/;
 const NAMES = /^[\p{L}_][\p{L}\p{N}_.]*(?:\s+(?:and|or|not)\s+[\p{L}_][\p{L}\p{N}_.]*)*$/u;
 const SENTENCE_END = /(?:[!?…]|(?<!\.)\.)["'”’)\]]*$/u;
 const endsAsSentence = (text: string): boolean => SENTENCE_END.test(text) && !/[([{]/.test(text);
@@ -205,7 +204,7 @@ function withoutCommentsAfter(text: string): string {
 
 function withoutComment(from: number, node: SyntaxNodeLike, read: ReadText, isSentence: boolean): string {
   const text = read(from, lineEndOf(from, read));
-  if (LUAU_COMMENT.test(withoutClosedComments(text))) return text.trimEnd();
+  if (startsComment(withoutClosedComments(text).trimStart())) return text.trimEnd();
   for (const { index } of text.matchAll(STORY_COMMENT)) {
     const inner = treeOf(node as SyntaxNode).resolveInner(from + index, 1);
     if (enclosing(inner, (name) => SHOWN_AS_WRITTEN.test(name))) continue;
@@ -299,7 +298,7 @@ function readValue(from: number, limit: number, read: ReadText): Value {
 
 const isBlank = (from: number, to: number, read: ReadText): boolean => {
   const rest = read(from, Math.max(from, to));
-  return rest.trim() === "" || startsStoryComment(rest) || LUAU_COMMENT.test(rest);
+  return rest.trim() === "" || startsStoryComment(rest) || startsComment(rest.trimStart());
 };
 
 function isDivisor(text: string): boolean {
@@ -575,7 +574,8 @@ export function readKeywordLine(node: SyntaxNodeLike, read: ReadText, noteRead: 
     ...first.line,
   };
   if (name === "else" && ELSE_IF.test(text)) return { ...line, is: "elseif", opensBlock: !isIndented(node, read) || !closesOwnBlock(node, read) };
-  if (FOREIGN_COMMENT.test(text)) return closesFunction(keyword) && text.startsWith("--") ? null : { ...line, is: "comment", opensBlock: false };
+  if (startsComment(text) && closesFunction(keyword)) return null;
+  if (startsComment(text) || text.startsWith("/*")) return { ...line, is: "comment", opensBlock: false };
   if (isSentence) return { ...line, is: "prose", opensBlock: opensStoryBlock(lineStartOf(keyword.from, read), to, node) };
   const isBlock = BLOCK_OPENERS.has(node.name);
   return {
