@@ -232,19 +232,18 @@ ${START}`;
     for (const part of ["content", "contnt", "chat.bubble", "thread", "lines"]) {
       expect(marks(line(part)), part).toEqual(["undeclared-line-target"]);
     }
-    expect(marks(line("dialogue.speakername"))).toEqual(["write-target"]);
+    expect(marks(line("dialogue.speakername"))).toEqual(["path-as-line-target"]);
   });
 
   test("a name that an author's element has as a class is explained by that element, not by a built-in one of the class", () => {
-    const hints = (source: string) => (compile(source).diagnostics?.[URI] ?? []).map(({ message }) => JSON.stringify(message));
-    for (const written of ["@thread: Remember.", "Hello. (write thread Hi.)"]) {
+    const reported = (source: string) => found(source).map(({ code, values }) => [code, values]);
+    for (const [written, alone, explained] of [
+      ["@thread: Remember.", "undeclared-line-target", "class-as-line-target"],
+      ["Hello. (write thread Hi.)", "unknown-write-target", "class-as-write-target"],
+    ]) {
       const scene = `scene start\n  ${written}\nend\n`;
-      const alone = hints(scene);
-      expect(alone, written).toHaveLength(1);
-      expect(alone[0], written).not.toContain("stream.thread");
-      const own = hints(`layout memo {\n  box.thread { text }\n}\n\n${scene}`);
-      expect(own, written).toHaveLength(1);
-      expect(own[0], written).toContain("box.thread");
+      expect(reported(scene), written).toEqual([[alone, { target: "thread" }]]);
+      expect(reported(`layout memo {\n  box.thread { text }\n}\n\n${scene}`), written).toEqual([[explained, { target: "thread", element: "box.thread" }]]);
     }
   });
 
@@ -346,19 +345,19 @@ layout duel {
       ["undeclared-line-target", "kind-prop-place"],
       [],
       [],
-      ["write-target", "variant-layouts", "variant-layouts"],
-      ["write-target", "kind-prop-place"],
-      ["unresolved-variable", "write-target", "kind-prop-place", "kind-prop-value"],
+      ["unknown-write-target", "variant-layouts", "variant-layouts"],
+      ["unknown-write-target", "kind-prop-place"],
+      ["unresolved-variable", "unknown-write-target", "kind-prop-place", "kind-prop-value"],
       [
         "unresolved-variable",
         "content-component-name",
         "undeclared-line-target",
-        "write-target",
+        "unknown-write-target",
         "kind-prop-place",
         "kind-prop-place",
         "kind-prop-value",
       ],
-      ["unresolved-variable", "content-component-name", "write-target", "kind-prop-place", "kind-prop-place", "kind-prop-value"],
+      ["unresolved-variable", "content-component-name", "unknown-write-target", "kind-prop-place", "kind-prop-place", "kind-prop-value"],
     ]);
   });
 });

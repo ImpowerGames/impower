@@ -1,0 +1,9 @@
+a-variable-that-holds-a-number-1ca20505
+a-variable-that-holds-a-number-6b9a4293
+a-variable-that-holds-a-number-751b8573
+a-variable-that-holds-a-string-7754ccb5
+a-variable-that-holds-a-string-e6f3c0b7
+a-variable-that-holds-a-string-edfa9a97
+a-variable-that-holds-nil-1072017c
+a-variable-that-holds-nil-31cbaf0e
+a-variable-that-holds-nil-c561fdae

@@ -1,5 +1,6 @@
 import { describe, expect, test } from "vitest";
 import { SparkdownCompiler } from "../../src/compiler/SparkdownCompiler";
+import { coded, reportText } from "../reportText";
 
 interface Diag {
   message: string;
@@ -35,7 +36,7 @@ function diagnose(
   for (const list of Object.values(result.program.diagnostics ?? {})) {
     for (const d of list as any[]) {
       const message =
-        typeof d.message === "string" ? d.message : d.message?.value ?? "";
+        reportText(d);
       out.push({
         message,
         line: d.range?.start?.line ?? -1,
@@ -53,14 +54,14 @@ const has = (ds: Diag[], sub: string) =>
 describe("Sparkle @event name validation", () => {
   test("an unrecognized event name warns", () => {
     const ds = diagnose(`layout main {\n  button "x" @clik=foo\n}\n`);
-    expect(has(ds, "Unrecognized event")).toBe(true);
+    expect(has(ds, "unknown-event")).toBe(true);
   });
 
   test("a recognized event name does not warn about the event", () => {
     const ds = diagnose(
       `function foo()\nend\nlayout main {\n  button "x" @click=foo\n}\n`,
     );
-    expect(has(ds, "Unrecognized event")).toBe(false);
+    expect(has(ds, "unknown-event")).toBe(false);
   });
 
   const selectors = [
@@ -72,14 +73,14 @@ describe("Sparkle @event name validation", () => {
       const ds = diagnose(
         `define style.card {\n  (${sel}) {\n    color = "blue"\n  }\n}\n`,
       );
-      expect(has(ds, "Unrecognized event")).toBe(false);
+      expect(has(ds, "unknown-event")).toBe(false);
     });
   }
 });
 
 describe("Sparkle #prop name validation", () => {
   const propWarns = (src: string) =>
-    has(diagnose(src), "Unrecognized prop");
+    has(diagnose(src), "unknown-prop");
 
   test("a misspelled prop warns", () => {
     expect(propWarns(`layout main {\n  row #colr=red {\n    text "x"\n  }\n}\n`)).toBe(true);
@@ -146,26 +147,26 @@ describe("Sparkle #prop name validation", () => {
 describe("Sparkle @event handler resolution", () => {
   test("a bare-ref handler to an undefined function warns", () => {
     const ds = diagnose(`layout main {\n  button "x" @click=go_back\n}\n`);
-    expect(has(ds, "Cannot find function `go_back`")).toBe(true);
+    expect(has(ds, coded("missing-handler", { name: "go_back" }))).toBe(true);
   });
 
   test("a call handler to an undefined function warns", () => {
     const ds = diagnose(`layout main {\n  button "x" @click=use_item(1)\n}\n`);
-    expect(has(ds, "Cannot find function `use_item`")).toBe(true);
+    expect(has(ds, coded("missing-handler", { name: "use_item" }))).toBe(true);
   });
 
   test("a handler to a defined function does not warn", () => {
     const ds = diagnose(
       `function increment()\nend\nlayout main {\n  button "x" @click=increment\n}\n`,
     );
-    expect(has(ds, "Cannot find function")).toBe(false);
+    expect(has(ds, "missing-handler")).toBe(false);
   });
 
   test("a handler to a defined scene does not warn", () => {
     const ds = diagnose(
       `scene menu\n  -> DONE\nend\nlayout main {\n  button "x" @click=menu\n}\n`,
     );
-    expect(has(ds, "Cannot find function")).toBe(false);
+    expect(has(ds, "missing-handler")).toBe(false);
   });
 
   test("a cross-file handler (function in another script of the project) does not warn", () => {
@@ -173,19 +174,19 @@ describe("Sparkle @event handler resolution", () => {
       `layout main {\n  button "x" @click=shared\n}\n`,
       { logic: `function shared()\nend\n` },
     );
-    expect(has(ds, "Cannot find function")).toBe(false);
+    expect(has(ds, "missing-handler")).toBe(false);
   });
 
   test("an inline closure handler is not treated as a function ref", () => {
     const ds = diagnose(
       `store count = 0\nlayout main {\n  button "x" @click={ count = count + 1 }\n}\n`,
     );
-    expect(has(ds, "Cannot find function")).toBe(false);
+    expect(has(ds, "missing-handler")).toBe(false);
   });
 
   test("a dotted/member target is not flagged as an undefined function", () => {
     const ds = diagnose(`layout main {\n  button "x" @click=hero.jump\n}\n`);
-    expect(has(ds, "Cannot find function `hero")).toBe(false);
+    expect(has(ds, "missing-handler")).toBe(false);
   });
 });
 
@@ -204,7 +205,7 @@ describe("Sparkle binding diagnostic range", () => {
   test("an undefined single-name iterable reports at the binding", () => {
     const src = `layout main {\n  for item in missingList do\n    text "{item}"\n  end\n}\n`;
     const ds = diagnose(src);
-    const d = ds.find((x) => x.message.includes("`missingList`"));
+    const d = ds.find((x) => x.message.includes('"missingList"'));
     expect(d).toBeDefined();
     expect(d!.line).toBe(1);
     expect(src.split("\n")[d!.line]!.slice(d!.from, d!.to)).toBe(
@@ -215,7 +216,7 @@ describe("Sparkle binding diagnostic range", () => {
   test("an undefined reference in an interpolation points at the exact token", () => {
     const src = `store count = 0\nlayout main {\n  text "Count: {cont}"\n}\n`;
     const ds = diagnose(src);
-    const d = ds.find((x) => x.message.includes("`cont`"));
+    const d = ds.find((x) => x.message.includes('"cont"'));
     expect(d).toBeDefined();
     expect(d!.line).toBe(2);
     const line = src.split("\n")[d!.line]!;
@@ -225,7 +226,7 @@ describe("Sparkle binding diagnostic range", () => {
   test("an undefined reference inside a closure handler points at the exact token", () => {
     const src = `store count = 0\nlayout main {\n  button "x" @click={ count = cont - 1 }\n}\n`;
     const ds = diagnose(src);
-    const d = ds.find((x) => x.message.includes("`cont`"));
+    const d = ds.find((x) => x.message.includes('"cont"'));
     expect(d).toBeDefined();
     expect(d!.line).toBe(2);
     const line = src.split("\n")[d!.line]!;

@@ -1,3 +1,4 @@
+a-divert-that-holds-its-line-open-joins-the-scene-s-first-line
 a-line-that-begins-with-an-ellipsis-is-text-and-joins-nothing
 a-line-that-begins-with-an-ellipsis-is-text-and-joins-nothing-2
 after-a-break-in-a-load-statement-the-text-beat-joins
@@ -17,13 +18,17 @@ inline-in-a-block-body-and-in-a-dialogue-block-3
 inline-in-a-block-body-and-in-a-dialogue-block-4
 inline-in-a-block-body-and-in-a-dialogue-block-5
 inline-in-a-block-body-and-in-a-dialogue-block-6
+is-dropped-by-a-host-jump
+joins-across-a-divert-logic-and-a-line-that-shows-nothing
 joins-across-a-divert-logic-and-a-line-that-shows-nothing-2
 joins-across-a-divert-logic-and-a-line-that-shows-nothing-3
 joins-across-a-divert-logic-and-a-line-that-shows-nothing-4
 joins-it-in-each-branch-of-an-if
 joins-it-in-each-branch-of-an-if-2
 joins-nothing-and-the-run-does-not-warn
+joins-nothing-and-the-run-does-not-warn-2
 joins-nothing-and-the-run-does-not-warn-3
 outlives-a-host-s-function-call-that-shows-something
+the-first-line-of-a-scene
 the-first-line-of-the-story
 touching

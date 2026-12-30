@@ -1,12 +1,15 @@
 import { getDescendent } from "@impower/textmate-grammar-tree/src/tree/utils/getDescendent";
+import { report } from "../../diagnostics/defineDiagnostics.ts";
 import { AMEND_KEYWORDS } from "../../syntax/amendSyntax";
 import { assignmentKeyNode, writtenKeyNode } from "../../syntax/declarations";
 import { LIST_ITEM, nestedBlocks, readsLineVarargs } from "../../syntax/defineSyntax";
 import { stringLiteralValue } from "../../syntax/literals";
 import { isSyntaxTrivia } from "../../syntax/luauTreeHelpers";
 import { luauKeyText, nodeNameSet } from "../../syntax/ruleNames";
-import { DEFINE_VARARGS_CODE, DiagnosticSeverity, OPEN_MARK_IN_TABLE_CODE, type OpenMarkInTableData } from "../../types/diagnosticTypes";
+import { DEFINE_VARARGS_CODE, type OpenMarkInTableData } from "../../types/diagnosticTypes";
 import type { NodeView, Outcome, ScriptFacts, ScriptRule, ScriptStory } from "../contracts";
+import { validationDiagnostic } from "../syntax/validationOutcome";
+import diagnostics from "./openMarkInTable.diagnostics.ts";
 
 const MARK = "...";
 
@@ -93,20 +96,10 @@ function openMark(node: NodeView, script: ScriptFacts, read: ScriptStory["read"]
   const levels = node.parent ? levelsToTable(node.parent) : [];
   const name = levels.findLast((level) => level !== ITEM)?.written;
   if (!name || readsLineVarargs(node, read, script.loweredTypes)) return [];
-  const level = levels.at(-1) === ITEM ? `an item of \`${name}\`` : `\`${name}\``;
+  const entry = diagnostics[levels.at(-1) === ITEM ? "open-mark-in-table-item" : "open-mark-in-table"];
+  const opened = report(entry, { name, block: nestedBlocks(levels.map(({ block }) => block), "…") });
   const data: OpenMarkInTableData = { openMarkInTable: { name }, expect: MARK };
-  return [
-    {
-      kind: "diagnostic",
-      from: node.from,
-      to: node.to,
-      code: OPEN_MARK_IN_TABLE_CODE,
-      severity: DiagnosticSeverity.Warning,
-      message: `\`...\` opens a block, not a table. To let any property be added to ${level}, write \`${nestedBlocks(levels.map(({ block }) => block), "…")}\` without the \`=\`.`,
-      data,
-      supersedes: [DEFINE_VARARGS_CODE],
-    },
-  ];
+  return [{ ...validationDiagnostic(opened, node.from, node.to), data, supersedes: [DEFINE_VARARGS_CODE] }];
 }
 
 export const OPEN_MARK_IN_TABLE: ScriptRule = {

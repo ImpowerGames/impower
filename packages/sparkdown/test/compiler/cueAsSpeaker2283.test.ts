@@ -1,5 +1,6 @@
 import { describe, expect, test } from "vitest";
 import { SparkdownCompiler } from "../../src/compiler/SparkdownCompiler";
+import { coded, reportText } from "../reportText";
 
 const URI = "file:///main.sd";
 
@@ -11,7 +12,7 @@ function diagnosticsOf(text: string) {
   const program = compiler.compile({ textDocument: { uri: URI } }).program;
   const lines = text.split("\n");
   return (program.diagnostics?.[URI] ?? []).map((d) => ({
-    message: typeof d.message === "string" ? d.message : d.message.value,
+    message: reportText(d),
     severity: d.severity,
     line: d.range.start.line,
     text:
@@ -54,21 +55,21 @@ describe("a cue that names its speaker with `as` (#2283)", () => {
   test("a word after `as` that names no character is warned about on that word", () => {
     const text = scene(`  ??? as stranger:\n    Hello.\n`);
     expect(diagnosticsOf(text)).toEqual([
-      expect.objectContaining({ message: "Cannot find character named `stranger`", severity: 2, text: "stranger" }),
+      expect.objectContaining({ message: coded("unresolved-name", { type: "character", name: "stranger" }), severity: 2, text: "stranger" }),
     ]);
   });
 
   test("the word after `as` is a define name only, so a character's `name` there is not found", () => {
     const text = scene(`  ??? as RAFFLES:\n    Hello.\n`);
     expect(diagnosticsOf(text)).toEqual([
-      expect.objectContaining({ message: "Cannot find character named `RAFFLES`", severity: 2, text: "RAFFLES" }),
+      expect.objectContaining({ message: coded("unresolved-name", { type: "character", name: "RAFFLES" }), severity: 2, text: "RAFFLES" }),
     ]);
   });
 
   test("a backslash before `as` keeps it part of the shown name, which is looked up whole", () => {
     const text = scene(`  Dressed \\as raffles:\n    Ho ho ho.\n`);
     expect(diagnosticsOf(text)).toEqual([
-      expect.objectContaining({ message: "Cannot find character named `Dressed \\as raffles`", text: "Dressed \\as raffles" }),
+      expect.objectContaining({ message: coded("unresolved-name", { type: "character", name: "Dressed \\as raffles" }), text: "Dressed \\as raffles" }),
     ]);
   });
 
@@ -79,7 +80,7 @@ describe("a cue that names its speaker with `as` (#2283)", () => {
       } as any);
     const messagesOf = (compiler: SparkdownCompiler) =>
       (compiler.compile({ textDocument: { uri: URI } }).program.diagnostics?.[URI] ?? []).map(
-        (d) => `${d.range.start.line}:${d.range.start.character} ${typeof d.message === "string" ? d.message : d.message.value}`,
+        (d) => `${d.range.start.line}:${d.range.start.character} ${reportText(d)}`,
       );
     const cold = (source: string) => {
       const fresh = new SparkdownCompiler();
@@ -102,17 +103,17 @@ describe("a cue that names its speaker with `as` (#2283)", () => {
       current = current.slice(0, offset) + replace + current.slice(offset + find.length);
     };
 
-    expect(messagesOf(compiler)).toEqual([expect.stringMatching(/^11:2 `\?\?\?` is an alias of/)]);
+    expect(messagesOf(compiler)).toEqual([expect.stringMatching(/^11:2 ambiguous-alias .*"cue":"\?\?\?"/)]);
     edit("???:", "??? as raffles:", 2);
     expect(messagesOf(compiler)).toEqual([]);
     expect(cold(current)).toEqual([]);
     edit("as raffles:", "as stranger:", 3);
     const unknown = messagesOf(compiler);
-    expect(unknown).toEqual(["11:9 Cannot find character named `stranger`"]);
+    expect(unknown).toEqual([`11:9 ${coded("unresolved-name", { type: "character", name: "stranger" })}`]);
     expect(unknown).toEqual(cold(current));
     edit("??? as stranger:", "???:", 4);
     const shared = messagesOf(compiler);
-    expect(shared).toEqual([expect.stringMatching(/^11:2 `\?\?\?` is an alias of/)]);
+    expect(shared).toEqual([expect.stringMatching(/^11:2 ambiguous-alias .*"cue":"\?\?\?"/)]);
     expect(shared).toEqual(cold(current));
   });
 
@@ -120,7 +121,7 @@ describe("a cue that names its speaker with `as` (#2283)", () => {
     expect(diagnosticsOf(scene(`  ???:\n    You don't remember me?\n`))).toEqual([
       expect.objectContaining({
         message:
-          "`???` is an alias of `raffles` and `bunny`, so this line names none of them: write `??? as raffles` or `??? as bunny` to say who speaks",
+          coded("ambiguous-alias", { cue: "???", characters: "`raffles`", character_last: "bunny", cues: ["??? as raffles", "??? as bunny"] }),
         severity: 2,
         text: "???",
       }),

@@ -1,4 +1,5 @@
 import { describe, expect, test } from "vitest";
+import { undeclaredKey, undeclaredProperty } from "../missingNames";
 import { inScene, reports, STRICT } from "./typeReports";
 import { lines } from "./undeclaredPropertyReports";
 
@@ -12,8 +13,8 @@ const MORPHS =
   block("define hero", "p = morph.full", "q: morph = morph.full") +
   block("define hero.ann");
 
-const missing = (key: string, table: string, meant?: string) => `${key}: Key \`${key}\` not found in table \`${table}\`${meant ? `. Did you mean \`${meant}\`?` : ""}`;
-const added = (key: string, name: string, meant: string) => `${key}: Cannot add property \`${key}\` to morph \`${name}\`. Did you mean \`${meant}\`?`;
+const missing = (key: string, table: string, meant?: string) => `${key}: ${undeclaredKey(key, table, meant)}`;
+const added = (key: string, name: string, meant: string) => `${key}: ${undeclaredProperty(key, `morph \`${name}\``, meant)}`;
 
 const inBothModes = async (text: string, expected: readonly string[]) => {
   for (const mode of ["", STRICT]) expect(await reports(mode + text), mode).toEqual(expected);

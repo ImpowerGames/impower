@@ -4,6 +4,7 @@ import type { File } from "../../src/compiler/types/programTypes";
 import { resolveImageLayers } from "../../src/compiler/syntax/imageResolution";
 import { buildSVGAttributeVocabulary } from "../../src/attributes";
 import { resolveImageItems } from "../../../spark-web-player/src/main/utils/resolveImageItems";
+import { isCoded, reportText } from "../reportText";
 
 const uri = "file:///portrait-review/main.sd";
 const asset = (path: string): File => ({
@@ -20,7 +21,7 @@ const compile = (assets: File[], text = "") => {
   return compiler.compile({ textDocument: { uri } }).program!;
 };
 const collisions = (program: any) => Object.values(program.diagnostics ?? {}).flat()
-  .filter((d: any) => String(d.message?.value ?? d.message).includes("Asset name collision"));
+  .filter((d: any) => isCoded(reportText(d), "asset-collision", "asset-collision-in-file"));
 
 describe("portrait asset review regressions", () => {
   it("keeps a numbered scene available by its existing image name", () => {

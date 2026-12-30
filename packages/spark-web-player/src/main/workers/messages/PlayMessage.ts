@@ -1,7 +1,7 @@
 import { MessageProtocolRequestType } from "@impower/jsonrpc/src/common/classes/MessageProtocolRequestType";
 import type { RequestMessage } from "@impower/jsonrpc/src/common/types/RequestMessage";
 import type { SimulationError } from "@impower/sparkdown/src/route";
-import type { PlayedRecord } from "./StopPlayMessage";
+import type { PlayedRecord, PlayedValuesRecord } from "./StopPlayMessage";
 
 export type PlayMethod = typeof PlayMessage.method;
 
@@ -19,6 +19,7 @@ export interface PlayResult {
   errors?: SimulationError[];
   refusal?: string;
   played?: PlayedRecord;
+  playedValues?: PlayedValuesRecord;
 }
 
 export const NO_BEAT_REFUSAL = "This line shows no beat to play.";

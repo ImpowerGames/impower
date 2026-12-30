@@ -5,7 +5,9 @@ import { describe, expect, it } from "vitest";
 import type { SparkProgram } from "../../src/compiler/types/programTypes";
 import { FUNCTION_DIVERT, unsupportedConstructMessage } from "../../src/compiler/story/unsupportedConstructMessage";
 import { fixtures } from "./differentialFixtures";
+import { isTableCode } from "../compiler/tableCodes";
 import { MAIN_URI, programCompiler } from "./programHarness";
+import { reportText } from "../reportText";
 
 const HERE = dirname(fileURLToPath(import.meta.url));
 const RECORD = join(HERE, "fixtures", "resolver-diagnostics.json");
@@ -44,14 +46,14 @@ const recorded = (program: SparkProgram): Recorded => {
     .sort()
     .flatMap((uri) =>
       (program.diagnostics![uri] ?? []).flatMap((d) => {
-        const message = typeof d.message === "string" ? d.message : d.message.value;
+        const message = reportText(d);
         const construct = unsupportedConstructOf(message, d.construct);
         if (construct !== null) {
           fallback ??= construct;
           return [];
         }
-        const { origin: _origin, ...reported } = d;
-        return [`${uri} ${stable(reported)}`];
+        const { origin: _origin, message: worded, ...reported } = d;
+        return [`${uri} ${stable(isTableCode(d.code) ? reported : { ...reported, message: worded })}`];
       }),
     );
   return { fallback, diagnostics };

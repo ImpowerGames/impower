@@ -1,12 +1,17 @@
 import { describe, expect, test } from "vitest";
+import type { PlayedValues } from "@impower/sparkdown/src/program/playedValues";
 import {
   answered,
   changed,
   drafted,
   emptyFields,
   fieldsView,
+  heldPlayed,
   hostSent,
   resetAll,
+  runAnswered,
+  runRecorded,
+  shownPlayed,
   startChanged,
   type StartingValuesFields,
 } from "../src/route/startingValuesFields";
@@ -15,8 +20,10 @@ const S = "interrogation";
 const OTHER = "ending";
 const first = (key: string) => (key === "store:trust" ? "0" : undefined);
 
-const kept = (values: Record<string, Record<string, string>> = {}) =>
-  hostSent(emptyFields(), values);
+const kept = (
+  values: Record<string, Record<string, string>> = {},
+  played?: PlayedValues,
+) => hostSent(emptyFields(), values, played);
 
 const view = (state: StartingValuesFields, start = S) =>
   fieldsView(state, start, first);
@@ -271,5 +278,126 @@ describe("the Starting values fields", () => {
       drafts: {},
       unsaved: { "store:trust": "2" },
     });
+  });
+});
+
+describe("the played values", () => {
+  const PLAYED: PlayedValues = {
+    [S]: { values: { "store:trust": "2", "param:hour": '"nine"', seed: "3" }, draw: 4 },
+    [OTHER]: { values: { "store:x": "1" } },
+  };
+  const playedIn = (state: StartingValuesFields, start = S) =>
+    shownPlayed(state)?.[start]?.values;
+
+  test("are shown for the start they were brought to, unless following is off", () => {
+    const state = kept({}, PLAYED);
+    expect(view(state).played).toEqual(PLAYED[S]);
+    expect(view(state, OTHER).played).toEqual(PLAYED[OTHER]);
+    expect(view(state, "attic")).toEqual({ values: {}, drafts: {}, unsaved: {} });
+    const off = { ...state, followsPlayed: false };
+    expect(view(off)).toEqual({ values: {}, drafts: {}, unsaved: {} });
+    expect(heldPlayed(off)).toEqual(PLAYED);
+    expect(shownPlayed(kept())).toBeUndefined();
+  });
+
+  test("a played field holds what is typed in it, its played value and nothing included, until the text goes back", () => {
+    let state = drafted(kept({}, PLAYED), S, "store:trust", "2");
+    expect(view(state).drafts).toEqual({ "store:trust": "2" });
+    state = drafted(state, S, "store:trust", "");
+    expect(view(state).drafts).toEqual({ "store:trust": "" });
+    state = drafted(state, S, "store:trust", null);
+    expect(state.fields.size).toBe(0);
+  });
+
+  test("forgetting one shows at once, reaches the worker once the host kept it, and leaves the others", () => {
+    const sent = changed(kept({}, PLAYED), S, {}, { keys: ["store:trust"] });
+    expect(sent.forget).toEqual({ keys: ["store:trust"] });
+    expect(playedIn(sent.state)).toEqual({ "param:hour": '"nine"', seed: "3" });
+    expect(heldPlayed(sent.state)).toEqual(PLAYED);
+    const state = answered(sent.state, S, sent, true);
+    expect(heldPlayed(state)).toEqual({
+      ...PLAYED,
+      [S]: { values: { "param:hour": '"nine"', seed: "3" }, draw: 4 },
+    });
+    expect(state.fields.size).toBe(0);
+  });
+
+  test("a forget the host refused goes back, with its badge naming the played value", () => {
+    const sent = changed(kept({}, PLAYED), S, {}, { keys: ["store:trust"] });
+    let state = answered(sent.state, S, sent, false);
+    expect(view(state)).toEqual({
+      values: {},
+      drafts: {},
+      unsaved: { "store:trust": "2" },
+      played: PLAYED[S],
+    });
+    state = hostSent(state, {}, PLAYED);
+    expect(view(state).unsaved).toEqual({ "store:trust": "2" });
+    state = hostSent(state, {}, { [S]: { values: { "store:trust": "5" } } });
+    expect(view(state).unsaved).toEqual({});
+  });
+
+  test("a forget refused after the host sent values without them is no failure", () => {
+    const sent = changed(kept({}, PLAYED), S, {}, { keys: ["store:trust"] });
+    const without = { [S]: { values: { "param:hour": '"nine"' } } };
+    const state = answered(hostSent(sent.state, {}, without), S, sent, false);
+    expect(view(state)).toEqual({ values: {}, drafts: {}, unsaved: {}, played: without[S] });
+  });
+
+  test("a set value the host refused to clear goes back to it, over the played one", () => {
+    const sent = changed(kept({ [S]: { "store:trust": "-1" } }, PLAYED), S, { "store:trust": null });
+    expect(view(sent.state).values).toEqual({});
+    expect(view(answered(sent.state, S, sent, false)).unsaved).toEqual({ "store:trust": "-1" });
+    const set = changed(kept({}, PLAYED), S, { "store:trust": "7" });
+    expect(view(answered(set.state, S, set, false)).unsaved).toEqual({ "store:trust": "2" });
+  });
+
+  test("Reset all forgets every played value of its start with the set ones", () => {
+    const reset = resetAll(kept({ [S]: { "store:suspect": '"Bo"' } }, PLAYED), S);
+    expect(reset.changes).toEqual({ "store:suspect": null });
+    expect(reset.forget).toEqual({ keys: ["store:trust", "param:hour", "seed"], all: true });
+    const sent = changed(reset.state, S, reset.changes, reset.forget);
+    expect(view(sent.state)).toEqual({ values: {}, drafts: {}, unsaved: {} });
+    expect(shownPlayed(sent.state)).toEqual({ [OTHER]: PLAYED[OTHER] });
+    const off = resetAll({ ...kept({}, PLAYED), followsPlayed: false }, S);
+    expect(off).toMatchObject({ changes: {} });
+    expect(off.forget).toBeUndefined();
+  });
+
+  test("a run's record shows and reaches the worker before the host answers, stays over what the host sends meanwhile, and goes when it is not kept", () => {
+    const run: PlayedValues = { [S]: { values: { "store:trust": "9" } }, [OTHER]: { values: {} } };
+    const recorded = runRecorded(kept({}, PLAYED), run);
+    const after = { [S]: run[S] };
+    expect(shownPlayed(recorded.state)).toEqual(after);
+    expect(heldPlayed(recorded.state)).toEqual(after);
+    const stale = hostSent(recorded.state, {}, PLAYED);
+    expect(heldPlayed(stale)).toEqual(after);
+    expect(heldPlayed(runAnswered(stale, recorded.edit, true))).toEqual(after);
+    expect(heldPlayed(runAnswered(stale, recorded.edit, false))).toEqual(PLAYED);
+  });
+
+  test("a forget made before the host has a run's record waits for that record", () => {
+    const run: PlayedValues = {
+      [S]: { values: { "param:hour": '"nine"', "store:trust": "2" } },
+    };
+    const recorded = runRecorded(kept({}, {}), run);
+    const sent = changed(recorded.state, S, {}, { keys: ["store:trust"] });
+    const stale = hostSent(sent.state, {}, {});
+    expect(playedIn(stale)).toEqual({ "param:hour": '"nine"' });
+    const saved = runAnswered(hostSent(stale, {}, run), recorded.edit, true);
+    expect(playedIn(saved)).toEqual({ "param:hour": '"nine"' });
+    const refused = answered(saved, S, sent, false);
+    expect(playedIn(refused)).toEqual(run[S]!.values);
+    expect(view(refused).unsaved).toEqual({ "store:trust": "2" });
+    expect(playedIn(answered(saved, S, sent, true))).toEqual({ "param:hour": '"nine"' });
+  });
+
+  test("a forget the host sent after a run's record is not undone when that record is answered", () => {
+    const run: PlayedValues = { [S]: { values: { "store:trust": "9" } } };
+    const recorded = runRecorded(kept({}, {}), run);
+    const seen = hostSent(recorded.state, {}, run);
+    const forgotten = hostSent(seen, {}, {});
+    expect(heldPlayed(forgotten)).toEqual({});
+    expect(heldPlayed(runAnswered(forgotten, recorded.edit, true))).toEqual({});
   });
 });

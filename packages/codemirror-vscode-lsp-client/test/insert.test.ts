@@ -20,6 +20,8 @@ import {
   uniqueName,
   type InsertConstruct,
 } from "../src/insert";
+import { coded, reportText } from "../../sparkdown/test/reportText";
+import { isUnresolved } from "../../sparkdown/test/missingNames";
 
 vi.mock("@codemirror/language", async (importOriginal) => {
   const actual = await importOriginal<typeof import("@codemirror/language")>();
@@ -258,7 +260,7 @@ const diagnosticsOf = (text: string) => {
     const { program } = compiler.compile({ textDocument: { uri: MAIN } });
     return (program.diagnostics?.[MAIN] ?? [])
       .filter((d) => d.severity !== DiagnosticSeverity.Hint)
-      .map((d) => (typeof d.message === "string" ? d.message : d.message.value));
+      .map((d) => (reportText(d)));
   } finally {
     console.warn = warn;
     console.error = error;
@@ -929,7 +931,7 @@ describe("insertions checked against the reparsed script", () => {
           const result = apply(source, caret, construct);
           expect(result, construct + "@" + caret).not.toBeNull();
           const problems = diagnosticsOf(result!.text).filter(
-            (message) => !message.startsWith("Cannot find character named"),
+            (message) => !isUnresolved(message, "character"),
           );
           expect(problems, construct + "@" + caret + LF + result!.text).toEqual(
             [],
@@ -1211,7 +1213,7 @@ describe("a new cue and the lines after it", () => {
         lines("scene start", "  Before.", CUE("    "), "    end", ""),
       );
       expect(diagnosticsOf(dialogue.text), marker).toEqual([
-        "Cannot find character named `CHARACTER`",
+        coded("unresolved-name", { type: "character", name: "CHARACTER" }),
       ]);
     }
   });
@@ -1239,7 +1241,7 @@ describe("a new cue and the lines after it", () => {
       ),
     );
     expect(diagnosticsOf(dialogue.text)).toEqual([
-      "Cannot find character named `CHARACTER`",
+      coded("unresolved-name", { type: "character", name: "CHARACTER" }),
     ]);
   });
 
@@ -1304,7 +1306,7 @@ describe("inserted syntax", () => {
         if (!result) continue;
         const expected =
           result.selected === "CHARACTER"
-            ? ["Cannot find character named `CHARACTER`"]
+            ? [coded("unresolved-name", { type: "character", name: "CHARACTER" })]
             : [];
         expect(diagnosticsOf(result.text), `${construct} at ${marker}`).toEqual(
           expected,

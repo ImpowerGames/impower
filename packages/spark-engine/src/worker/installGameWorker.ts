@@ -419,7 +419,8 @@ export function installGameWorker(connection: MessageConnection, vmBackend?: Pro
     }
     if (SetGameStartingValuesMessage.type.isRequest(message)) {
       connection.sendResponse(message, () => {
-        setStartingValues(message.params.values, message.params.played);
+        const { values, played, followPlayed } = message.params;
+        setStartingValues(values, followPlayed === false ? undefined : played);
         return {};
       });
       return;

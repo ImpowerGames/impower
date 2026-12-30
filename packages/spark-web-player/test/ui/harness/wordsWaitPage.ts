@@ -5,6 +5,7 @@ import { boot as bootPage, click, holdLines, letGo, loadSave, player, rest, save
 
 export interface Shown {
   at: number;
+  clicks: number;
   words: number;
   old: boolean;
   name: string;
@@ -91,7 +92,7 @@ const pictureOf = (el: HTMLElement): string =>
     .join(" ")
     .match(/example\.com\/(\w+)/)?.[1] ?? "?";
 
-function see(at: number, before: string): Shown {
+function see(at: number, before: string, clicks = 0): Shown {
   const words = letters(".box .content");
   const old = words.text === before;
   const [box] = elements(".box").filter((el) => !el.closest("[data-leaving]"));
@@ -99,6 +100,7 @@ function see(at: number, before: string): Shown {
   const [name] = elements(".speakername").filter((el) => !el.closest("[data-leaving]"));
   return {
     at,
+    clicks,
     words: old ? 0 : words.shown,
     old,
     name: letters(".speakername").text,
@@ -522,7 +524,7 @@ async function watch(before: string, ms: number, clicks: readonly number[] = [],
     }
     const now = still ? await new Promise<number>(requestAnimationFrame) : await step(Math.max(1, performance.now() - previous));
     previous = now;
-    seen.push(see(now - start, before));
+    seen.push(see(now - start, before, clicks.length - left.length));
   }
   return seen;
 }

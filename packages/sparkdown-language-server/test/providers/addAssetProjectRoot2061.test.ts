@@ -53,7 +53,7 @@ describe("the project root an Add to assets fix carries, without being given a p
     expect(program?.uri).toBe(MAIN);
     expect(workspace.program(SCENE)?.uri).toBe(MAIN);
     const diagnostics = workspace.getDiagnostics(program!, SCENE);
-    expect(diagnostics.some(d => String(d.message).includes("Cannot find audio named"))).toBe(true);
+    expect(diagnostics.some(d => d.code === "unresolved-name" && (d.data as { values?: { type?: string } } | undefined)?.values?.type === "audio")).toBe(true);
     const actions = getCodeActions(
       workspace.document(SCENE),
       diagnostics,

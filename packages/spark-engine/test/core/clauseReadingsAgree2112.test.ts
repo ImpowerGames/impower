@@ -19,7 +19,6 @@ import { layoutStreams } from "@impower/sparkdown/src/compiler/syntax";
 import { beforeAll, describe, expect, test } from "vitest";
 import { MAIN_URI, compileUI, createHarness } from "../ui/harness/uiTestHarness";
 import { choicesOf } from "@impower/sparkdown/test/vmReads";
-import { messageText } from "@impower/sparkdown/test/reportText";
 
 const STRAY_CLAUSE_CODES: ReadonlySet<string> = new Set([
   "second-layout-name",
@@ -596,7 +595,6 @@ function compilerReadingsOf(text: string, keep: (line: number, from: number) => 
     if (!keep(line, doc.offsetAt(diagnostic.range.start))) continue;
     const code = String(diagnostic.code);
     const values = diagnostic.data?.values ?? {};
-    const message = messageText(diagnostic.message);
     const at = doc.read(doc.offsetAt(diagnostic.range.start), doc.offsetAt(diagnostic.range.end));
     if (code === "morph-clause-unknown" || code === "equals-in-morph-clause") reading(line).pick = at;
     else if (code === "unnamed-morph-clause") reading(line).pick = "(missing)";
@@ -606,7 +604,7 @@ function compilerReadingsOf(text: string, keep: (line: number, from: number) => 
       reading(line).valueErrors.push(`${word}:${at === word ? "missing" : "invalid"}`);
     } else if (code === "value-after-flag") reading(line).flagArguments.push(at.split(/[ \t]+/).join(" "));
     else if (["late-layout-path", "to-on-close", "to-on-clear"].includes(code)) reading(line).valueErrors.push(`to:${at === "to" ? "missing" : "invalid"}`);
-    else if (message.endsWith("has no stream to clear.") || code === "unnamed-clear") reading(line).clearWarning = true;
+    else if (code === "clear-target" || code === "unnamed-clear") reading(line).clearWarning = true;
     else if (code === "not-one-video") reading(line).playArity = true;
     else if (code === "unknown-command" || code === "unknown-audio-control") reading(line).unrecognizedControl = at;
     else if (code === "second-with") reading(line).extraWiths.push(at);

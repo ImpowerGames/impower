@@ -2,6 +2,7 @@ import { afterAll, describe, expect, test } from "vitest";
 import { disposeAnalyses } from "../analysis-backend/analysisSession";
 import { compileTyped, newTypeChecks } from "./compiledTypes";
 import { check, compilerOf, edit, extended, inFunction, lines, MAIN, missing, OTHER, place, textOf, undeclaredIn } from "./undeclaredPropertyReports";
+import { coded, reportText } from "../reportText";
 
 const LIMIT = 240_000;
 
@@ -61,12 +62,12 @@ describe("a local that holds a definition", { timeout: LIMIT }, () => {
       "end",
     );
     const { program } = await compileTyped(compilerOf({ [MAIN]: text }), MAIN);
-    expect(undeclaredIn(program).map(({ range, code, message, severity }) => ({ range, code, message, severity }))).toEqual(
+    expect(undeclaredIn(program).map((diagnostic) => ({ range: diagnostic.range, code: diagnostic.code, message: reportText(diagnostic), severity: diagnostic.severity }))).toEqual(
       [
-        { line: 8, from: 12, to: 17, code: "UnknownProperty", message: "Key `moood` not found in table `hero`. Did you mean `mood`?" },
-        { line: 9, from: 6, to: 12, code: "CannotExtendTable", message: "Cannot add property `temper` to character `hero`" },
-        { line: 11, from: 16, to: 24, code: "UnknownProperty", message: "Key `sharpnes` not found in table `item`. Did you mean `sharpness`?" },
-        { line: 12, from: 10, to: 16, code: "CannotExtendTable", message: "Cannot add property `weight` to item" },
+        { line: 8, from: 12, to: 17, code: "undeclared-key-with-match", message: coded("undeclared-key-with-match", { property: "moood", table: "hero", match: "mood" }) },
+        { line: 9, from: 6, to: 12, code: "undeclared-property", message: coded("undeclared-property", { property: "temper", owner: "character `hero`" }) },
+        { line: 11, from: 16, to: 24, code: "undeclared-key-with-match", message: coded("undeclared-key-with-match", { property: "sharpnes", table: "item", match: "sharpness" }) },
+        { line: 12, from: 10, to: 16, code: "undeclared-property", message: coded("undeclared-property", { property: "weight", owner: "item" }) },
       ].map(({ line, from, to, code, message }) => ({
         range: { start: { line, character: from }, end: { line, character: to } },
         code,
@@ -456,7 +457,7 @@ describe("a local read in a scene's text", { timeout: LIMIT }, () => {
     ] as const) {
       const text = lines("---", `typecheck: ${mode}`, "---") + DEFINITIONS + lines("scene start", "  & local sword = new item()", "  & local n = 1", "  {n.x} {sword.sharpnes + {}} {(nil).x}", "end");
       const { program } = await compileTyped(compilerOf({ [MAIN]: text }), MAIN);
-      expect((program.diagnostics?.[MAIN] ?? []).filter(({ origin }) => origin === "types").map((diagnostic) => place(text, diagnostic).split(" UnknownProperty")[0])).toEqual(reported);
+      expect((program.diagnostics?.[MAIN] ?? []).filter(({ origin }) => origin === "types").map((diagnostic) => place(text, diagnostic).split(/ (?:undeclared-key|UnknownProperty)/)[0])).toEqual(reported);
     }
   });
 

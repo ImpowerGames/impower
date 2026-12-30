@@ -1,8 +1,10 @@
 import { describe, expect, test } from "vitest";
 import { compileScript, MAIN_URI, scriptFiles } from "../program/programHarness";
 import { streamPropsOf } from "./streamPropsOf";
+import { coded, reportText } from "../reportText";
+import { isUnresolved } from "../missingNames";
 
-const NO_END = "Scene is missing its closing";
+const NO_END = coded("unclosed-scene");
 
 const STORY = `define character.RAFFLES {
   name = "Raffles"
@@ -31,7 +33,7 @@ function compiled(text: string) {
   const { program } = compileScript(text);
   const found = Object.values(program.diagnostics ?? {})
     .flat()
-    .map((d) => (typeof d.message === "string" ? d.message : d.message.value))
+    .map((d) => (reportText(d)))
     .filter((message) => !message.startsWith(NO_END));
   return { program: program as any, found };
 }
@@ -129,7 +131,7 @@ ${STORY}`;
       const { program } = compileScript(text, { seedBuiltinsIntoStory } as never);
       const found = Object.values(program.diagnostics ?? {})
         .flat()
-        .map((d) => (typeof d.message === "string" ? d.message : d.message.value))
+        .map((d) => (reportText(d)))
         .filter((message) => !message.startsWith(NO_END));
       expect(found).toEqual([]);
       expect(streamPropsOf(program, "chat")).toEqual({ advance: "auto", pause: "1s", stack: "bottom" });
@@ -164,13 +166,13 @@ end
     const lines = text.split("\n");
     const found = Object.values(program.diagnostics ?? {})
       .flat()
-      .filter((d) => (typeof d.message === "string" ? d.message : d.message.value).startsWith("Cannot find image"))
+      .filter((d) => isUnresolved((reportText(d)), "image"))
       .map((d) => ({
         severity: d.severity,
         text: lines[d.range.start.line]!.slice(d.range.start.character, d.range.end.character),
-        message: typeof d.message === "string" ? d.message : d.message.value,
+        message: reportText(d),
       }));
-    expect(found).toEqual([{ severity: 2, text: "raffles_fcae", message: "Cannot find image named `raffles_fcae`" }]);
+    expect(found).toEqual([{ severity: 2, text: "raffles_fcae", message: coded("unresolved-name", { type: "image", name: "raffles_fcae" }) }]);
   });
 
   test("an `avatar` that names a picture of the project gets no warning", () => {
@@ -180,7 +182,7 @@ end
     } as never);
     const messages = Object.values(program.diagnostics ?? {})
       .flat()
-      .map((d) => (typeof d.message === "string" ? d.message : d.message.value))
+      .map((d) => (reportText(d)))
       .filter((message) => !message.startsWith(NO_END));
     expect(messages).toEqual([]);
   });

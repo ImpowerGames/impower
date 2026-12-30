@@ -5,6 +5,9 @@ import { tokenize } from "../compiler/vscodeGrammarSnapshot";
 import { compileTyped } from "./compiledTypes";
 import { inScene, ITEM, livingSession, notATime, reports, SCENE, STRICT, withoutUnused, written, wrong } from "./typeReports";
 import { compilerOf, inFunction, lines, MAIN, OTHER } from "./undeclaredPropertyReports";
+import { coded } from "../reportText";
+import { unknownPropertyInTable } from "../missingNames";
+import { takesTimeMessage } from "../../src/compiler/diagnostics/messageFormatting";
 
 const LIMIT = 240_000;
 
@@ -20,7 +23,7 @@ describe("Sparkdown's constructs have types (I-412)", { timeout: LIMIT }, () => 
       notATime('"fast"', "duration"),
       wrong('"very"', "number", "string"),
       wrong("item.sword.sharpness", "string", "number"),
-      "sharpnes: Key `sharpnes` not found in table `item`. Did you mean `sharpness`?",
+      `sharpnes: ${coded("undeclared-key-with-match", { property: "sharpnes", table: "item", match: "sharpness" })}`,
     ]);
   });
 
@@ -74,7 +77,13 @@ describe("Sparkdown's constructs have types (I-412)", { timeout: LIMIT }, () => 
 
   test("a field that nothing declares in a nested table is reported once, as before", async () => {
     const text = GADGET + lines("define gadget.a {", '  ring = { speed = "x" }', "  plain = { inner = { speed = 3 } }", "  points = { { time = 1, level = 2, speed = 3 } }", "}", "define synth.hum {", "  ring = { speed = 1 }", "}") + SCENE;
-    expect((await reports(text)).map((report) => report.split(". ")[0])).toEqual([...Array(3).fill("speed: Cannot add property `speed` to gadget `a`"), "speed: Cannot add property `speed` to synth `hum`"]);
+    const added = (owner: string, block: string) => `speed: ${unknownPropertyInTable("speed", owner, block)}`;
+    expect(await reports(text)).toEqual([
+      added("gadget `a`", "ring { declare speed = … }"),
+      added("gadget `a`", "plain { inner { declare speed = … } }"),
+      added("gadget `a`", "points { { declare speed = … } }"),
+      added("synth `hum`", "ring { declare speed = … }"),
+    ]);
   });
 
   test("a time or a count that the game also reads from text may be text", async () => {
@@ -93,7 +102,7 @@ describe("Sparkdown's constructs have types (I-412)", { timeout: LIMIT }, () => 
     expect((await reports(notTimes + SCENE)).sort()).toEqual([
       notATime('"1.5 s"', "duration"),
       notATime('"slow"', "delay"),
-      `severity 1 ${notATime('"slow"', "delay").replace("0.5", "0")}`,
+      `severity 1 "slow": ${takesTimeMessage("delay", "0")}`,
       wrong("true", "(number | string)?", "boolean"),
     ]);
   });
@@ -134,7 +143,7 @@ describe("Sparkdown's constructs have types (I-412)", { timeout: LIMIT }, () => 
 
   test("a built-in kind written again keeps the built-in's types", async () => {
     const text = lines("define gradient {", '  type = "conic"', "}", "define shadow {", '  layers = { { x = "wide" } }', "}") + SCENE;
-    expect((await reports(text)).filter((report) => !report.includes("Redefinition"))).toEqual([wrong('"conic"', '"linear" | "radial"', '"conic"'), wrong('"wide"', "number?", "string")]);
+    expect((await reports(text)).filter((report) => !report.includes("redefined-builtin"))).toEqual([wrong('"conic"', '"linear" | "radial"', '"conic"'), wrong('"wide"', "number?", "string")]);
   });
 
   test("a store given as a value has the store's type, in a built-in kind, an own kind and from another file (I-4197)", async () => {
@@ -156,7 +165,7 @@ describe("Sparkdown's constructs have types (I-412)", { timeout: LIMIT }, () => 
 
   test("a definition given as a value is one of its kind, and one that nothing defines is reported by its name alone", async () => {
     const text = ITEM + lines("define item.axe {", "  sharpness = item.sword", "  name = item.missing", "}") + SCENE;
-    expect(await reports(text)).toEqual(["item.missing: Cannot find item or path named `item.missing`", wrong("item.sword", "number", "item")]);
+    expect(await reports(text)).toEqual([`item.missing: ${coded("unresolved-path", { path: "item.missing" })}`, wrong("item.sword", "number", "item")]);
   });
 
   test("a type in a definition is held to its kind's type", async () => {
@@ -394,9 +403,9 @@ describe("an expression in a display line is checked like any other (I-412)", { 
     expect(await reports(loops)).toEqual([wrong("i", "string", "number"), wrong("k", "string", "number")]);
     const branch = STRICT + inScene("if true then", "  & local q = 1", "  A {string.upper(q)}.", "else", "  B {q}.", "end", "C {q}.");
     expect((await reports(branch)).sort()).toEqual([
-      "q: Cannot find variable named `q`",
-      "q: Cannot find variable named `q`",
       wrong("q", "string", "number"),
+      `q: ${coded("unresolved-variable", { name: "q" })}`,
+      `q: ${coded("unresolved-variable", { name: "q" })}`,
     ]);
   });
 
@@ -423,7 +432,7 @@ describe("an expression in a display line is checked like any other (I-412)", { 
   });
 
   test("a scene whose only code is in an arm has its lines and its arm checked", async () => {
-    const typo = "sharpnes: Key `sharpnes` not found in table `item`. Did you mean `sharpness`?";
+    const typo = `sharpnes: ${coded("undeclared-key-with-match", { property: "sharpnes", table: "item", match: "sharpness" })}`;
     const text = STRICT + ITEM + inScene("cycle", "|", "  & local one: item = new item()", "  & print(one.sharpnes)", "  {one.sharpnes} {one.sharpness} {math.abs(`x`)}", "| Two.", "end", "{math.abs(`y`)}");
     expect((await reports(text)).sort()).toEqual([wrong("`x`", "number", "string"), wrong("`y`", "number", "string"), typo, typo].sort());
   });
@@ -442,7 +451,7 @@ describe("an expression in a display line is checked like any other (I-412)", { 
     const text = inScene("label gather", "Seen {gather} times, or {READ_COUNT(-> start)}, {TURNS_SINCE(-> start)} turns ago.", "& print(gather)", "branch stitch", "  Seen {stitch} times.", "end");
     expect((await reports(text)).filter((report) => report.includes("Unknown global"))).toEqual([]);
     const elsewhere = inScene("label gather", "A coin.") + lines("scene other", "  Seen {gather} times.", "end");
-    expect(await reports(elsewhere)).toEqual(["gather: Cannot find variable named `gather`"]);
+    expect(await reports(elsewhere)).toEqual([`gather: ${coded("unresolved-variable", { name: "gather" })}`]);
   });
 
   test("a local has the type it has at the line", async () => {
@@ -451,8 +460,8 @@ describe("an expression in a display line is checked like any other (I-412)", { 
   });
 
   test("a name that nothing declares is reported once, and not at all where a script may set it", async () => {
-    expect(await reports(STRICT + inScene("It is {nowhere()}.", "& nowhere()"))).toEqual(["nowhere: Cannot find variable named `nowhere`", "nowhere: Unknown global 'nowhere'; consider assigning to it first"]);
-    expect(await reports(inScene("{x}", "& local x = 5"))).toEqual(["x: Cannot find variable named `x`"]);
+    expect(await reports(STRICT + inScene("It is {nowhere()}.", "& nowhere()"))).toEqual([`nowhere: ${coded("unresolved-variable", { name: "nowhere" })}`, "nowhere: Unknown global 'nowhere'; consider assigning to it first"]);
+    expect(await reports(inScene("{x}", "& local x = 5"))).toEqual([`x: ${coded("unresolved-variable", { name: "x" })}`]);
     for (const set of [["& _G.f = print"], ['& _G["f"] = print'], ['& local key = "f"', "& _G[key] = print"]]) expect(await reports(inScene(...set, "It is {f()}."))).toEqual([]);
   });
 
@@ -462,11 +471,11 @@ describe("an expression in a display line is checked like any other (I-412)", { 
     expect(await reports(line("return 1"))).toEqual([]);
     expect(await reports(line("return half(2)"))).toEqual([]);
     expect(await reports(line("return half(s)"))).toEqual([wrong("s", "number", "string")]);
-    expect(await reports(line("return missing"))).toEqual(["missing: Cannot find variable named `missing`"]);
+    expect(await reports(line("return missing"))).toEqual([`missing: ${coded("unresolved-variable", { name: "missing" })}`]);
   });
 
   test("an unknown name in an alternator's arm is reported once, in its text and in its statements", async () => {
-    const missing = "missing: Cannot find variable named `missing`";
+    const missing = `missing: ${coded("unresolved-variable", { name: "missing" })}`;
     const arms = (...arm: string[]) => STRICT + inScene("queue", ...arm, "| Two.", "end");
     expect(await reports(arms("| Shown {missing}."))).toEqual([missing]);
     expect(await reports(arms("| & print(missing)", "  One."))).toEqual([missing]);
@@ -476,7 +485,7 @@ describe("an expression in a display line is checked like any other (I-412)", { 
 
   test("not where it is not an expression, nor in a file that is not checked", async () => {
     expect(await reports(STRICT.replace("strict", "nocheck") + inScene('& local s = "a"', "The blade {math.abs(s)}."))).toEqual([]);
-    expect((await reports(STRICT + inScene("The blade {red|blue}."))).filter((report) => !report.startsWith("severity 1"))).toEqual(["red: Cannot find variable named `red`"]);
+    expect((await reports(STRICT + inScene("The blade {red|blue}."))).filter((report) => !report.startsWith("severity 1"))).toEqual([`red: ${coded("unresolved-variable", { name: "red" })}`]);
   });
 });
 
@@ -502,7 +511,7 @@ describe("a type the checker cannot finish (I-412)", { timeout: LIMIT }, () => {
 describe("no mistake is reported twice (I-412)", { timeout: LIMIT }, () => {
   test.each(["define item.a", "override item.sword", "replace item.sword"])("a name of the kind that nothing has, in `%s`, with a type and without", async (block) => {
     for (const property of ["sharpness", "sharpness: number"])
-      expect(await reports(ITEM + lines(`${block} {`, `  ${property} = item.stand`, "}") + SCENE)).toEqual(["item.stand: Cannot find item or path named `item.stand`"]);
+      expect(await reports(ITEM + lines(`${block} {`, `  ${property} = item.stand`, "}") + SCENE)).toEqual([`item.stand: ${coded("unresolved-path", { path: "item.stand" })}`]);
   });
 
   test.each<[string, string, string[]]>([

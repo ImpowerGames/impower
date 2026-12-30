@@ -5,10 +5,12 @@ import type { SparkDiagnostic } from "../../src/compiler/types/diagnosticTypes";
 import type { SparkProgram } from "../../src/compiler/types/programTypes";
 import type { ProgramTypeChecks } from "../../src/typecheck/ProgramTypeChecks";
 import { compileTyped } from "./compiledTypes";
+import { reportText } from "../reportText";
+import { undeclaredKey, undeclaredProperty } from "../missingNames";
 
 export const MAIN = "inmemory:///main.sd";
 export const OTHER = "inmemory:///other.sd";
-const CODES = ["UnknownProperty", "CannotExtendTable"];
+const UNDECLARED = /^undeclared-/;
 
 export const lines = (...text: string[]) => text.join("\n") + "\n";
 
@@ -41,11 +43,12 @@ export const compilerOf = (files: Readonly<Record<string, string>>): SparkdownCo
 };
 
 export const undeclaredIn = (program: SparkProgram, uri = MAIN): SparkDiagnostic[] =>
-  (program.diagnostics?.[uri] ?? []).filter(({ code }) => CODES.includes(code as string));
+  (program.diagnostics?.[uri] ?? []).filter(({ code }) => UNDECLARED.test(String(code)));
 
-export const place = (text: string, { range, code, message }: SparkDiagnostic): string => {
+export const place = (text: string, diagnostic: SparkDiagnostic): string => {
+  const { range, code } = diagnostic;
   const written = text.split("\n")[range.start.line]!.slice(range.start.character, range.end.character);
-  return `${range.start.line === range.end.line ? written : "(several lines)"} ${code}: ${message as string}`;
+  return `${range.start.line === range.end.line ? written : "(several lines)"} ${code}: ${reportText(diagnostic)}`;
 };
 
 export const check = async (text: string, files: Record<string, string> = {}, checks?: ProgramTypeChecks): Promise<string[]> => {
@@ -55,11 +58,13 @@ export const check = async (text: string, files: Record<string, string> = {}, ch
 
 export const inFunction = (...body: string[]) => lines("function probe(key)", ...body.map((line) => `  ${line}`), "end");
 
-export const missing = (key: string, table: string, suggestion = "", written = key) =>
-  `${written} UnknownProperty: Key \`${key}\` not found in table \`${table}\`${suggestion && `. Did you mean ${suggestion}?`}`;
+const placed = (written: string, text: string) => `${written} ${text.split(" ")[0]}: ${text}`;
 
-export const extended = (key: string, owner: string, suggestion = "", written = key) =>
-  `${written} CannotExtendTable: Cannot add property \`${key}\` to ${owner}${suggestion && `. Did you mean ${suggestion}?`}`;
+const namesIn = (suggestion: string) => [...suggestion.matchAll(/`([^`]+)`/g)].map(([, name]) => name!);
+
+export const missing = (key: string, table: string, suggestion = "", written = key) => placed(written, undeclaredKey(key, table, ...namesIn(suggestion)));
+
+export const extended = (key: string, owner: string, suggestion = "", written = key) => placed(written, undeclaredProperty(key, owner, ...namesIn(suggestion)));
 
 export const edit = (compiler: SparkdownCompiler, uri: string, find: string, replacement: string) => {
   const document = compiler.documents.get(uri)!;

@@ -1,6 +1,7 @@
 import { describe, expect, test } from "vitest";
 import { makeRuntimeStoryFromSource } from "../runtime/runtimeRecordingHarness";
 import { MAIN, compilerOf, edit, found, lines, missing, programOf, reported, scene, textOf, unknown } from "./undeclaredNameReports";
+import { coded } from "../reportText";
 
 const LIMIT = 240_000;
 
@@ -60,7 +61,7 @@ describe("a call of a name nothing declares, in story text", { timeout: LIMIT },
 test("a handler's own name keeps its own report, and only that one", { timeout: LIMIT }, async () => {
   const text = lines("layout shop {", '  button "x" @click=nowhere(gone())', "}", "scene start", "  A.", "end");
   expect(await found(text)).toEqual([
-    "1:20 nowhere missing-handler: Cannot find function `nowhere` for this handler — define `function nowhere() … end`, or use an inline handler `{ … }`",
+    `1:20 nowhere missing-handler: ${coded("missing-handler", { name: "nowhere" })}`,
     missing("1:28", "gone"),
   ]);
 });

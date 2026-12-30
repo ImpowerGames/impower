@@ -13,6 +13,7 @@ import {
   type Case,
 } from "./flowBodies";
 import { loadOfficialLuauVm, type LuauVm } from "./officialLuauVm";
+import { coded, reportText } from "../reportText";
 
 let luau: LuauVm;
 
@@ -125,13 +126,13 @@ const warningsOf = (lines: readonly string[]) =>
   quiet(() =>
     Object.values(compileScript(textOf(lines)).program.diagnostics ?? {})
       .flat()
-      .map(({ message }) => (typeof message === "string" ? message : message.value)),
+      .map(reportText),
   );
 
 describe("a name read in a branch above the scene's only local of it (I-4026)", () => {
   test("is reported as any undeclared name is", () => {
     const messages = warningsOf(["scene start", "  branch b", "    {a}", "  end", "  local a = 5", "  -> b", "end"]);
-    expect(messages).toEqual([expect.stringContaining("Cannot find variable named `a`")]);
+    expect(messages).toEqual([coded("unresolved-variable", { name: "a" })]);
   });
 });
 

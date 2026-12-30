@@ -5,9 +5,11 @@ import { recordedStory, type RecordingContext } from "../corpus/recordedStory";
 import { compileMessages } from "../runtime/runtimeTestHarness";
 import { runConformanceSource } from "./conformanceTestHarness";
 import { diagnoseDetailed } from "./diagnosticTestHarness";
+import { coded } from "../reportText";
+import { isUnresolved } from "../missingNames";
 
 const MISUSE = /divert target like that/;
-const UNRESOLVED = /^Cannot find/;
+const UNRESOLVED = /^(?:unresolved|refused)-/;
 
 const messages = (source: string, pattern: RegExp) =>
   diagnoseDetailed(source)
@@ -49,7 +51,7 @@ print(held.say(12))`,
       context,
     );
     expect(result.errorMessages).toEqual([]);
-    expect(result.warningMessages.filter((m) => m.includes("Cannot find"))).toEqual([]);
+    expect(result.warningMessages.filter((m) => isUnresolved(m))).toEqual([]);
     expect(result.returnedOK).toBe(true);
     expect(result.printed).toEqual(["functionfunctionfunctionfunction", "number", "12"]);
   });
@@ -66,7 +68,7 @@ assert(type(print) == "function")`,
       context,
     );
     expect(result.errorMessages).toEqual([]);
-    expect(result.warningMessages.filter((m) => m.includes("Cannot find"))).toEqual([]);
+    expect(result.warningMessages.filter((m) => isUnresolved(m))).toEqual([]);
     expect(result.returnedOK).toBe(true);
   });
 
@@ -90,7 +92,7 @@ assert(type(print) == "function")`,
 
   test("an unknown name still warns", () => {
     expect(messages(inScenes("Got {type(prnt)}."), UNRESOLVED)).toEqual([
-      "Cannot find variable named `prnt`",
+      coded("unresolved-variable", { name: "prnt" }),
     ]);
   });
 });

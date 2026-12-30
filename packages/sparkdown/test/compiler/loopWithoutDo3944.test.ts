@@ -7,6 +7,7 @@ import { bodyLocalsOf } from "../../src/compiler/typecheck/bridge/bodyLocals";
 import { lineIndexFor } from "../../src/compiler/typecheck/bridge/luauDocumentCache";
 import type { ScopeEntry } from "../../src/compiler/typecheck/bridge/statementScopes";
 import { DiagnosticSeverity } from "../../src/compiler/types/diagnosticTypes";
+import { coded } from "../reportText";
 import { compileSource } from "./compileSnapshot";
 import { dumpTree, parseSource, stripAnsi } from "./grammarSnapshot";
 import { messageOf, NOT_SYNTAX } from "./luauSyntaxReadings";
@@ -379,7 +380,7 @@ describe("a header whose variables I-4003 reads, with no `do`", () => {
       expect(usesOfTable(text)).toEqual([...inHeader, null, null]);
       expect(bodyStart(text)).toBeNull();
       expect(errors).toContain("5:0-5:3 Expected <eof>, got 'end'");
-      const expected = inBody === null ? `write \`\\${header}\`.` : "Expected 'do' when parsing for loop";
+      const expected = inBody === null ? coded("text-starts-with-for", { escaped: `\`\\${header}\`` }) : "Expected 'do' when parsing for loop";
       expect(errors.filter((error) => error.includes(expected))).toHaveLength(1);
       expect(errors).toHaveLength(2);
     });

@@ -3,6 +3,7 @@ import { SparkdownCompiler } from "../../src/compiler/SparkdownCompiler";
 import { programListing } from "../programListing";
 import { describeRoot } from "../program/describeRoot";
 import { coupledScreenplay, includedChapter } from "./fixtures/coupledScreenplay";
+import { coded, isCoded, reportText } from "../reportText";
 
 interface Edit {
   name: string;
@@ -498,7 +499,7 @@ describe("compiler incremental equivalence", () => {
     const messages = (p: any): string[] =>
       Object.values(p.diagnostics ?? {})
         .flat()
-        .map((d: any) => (typeof d.message === "string" ? d.message : (d.message?.value ?? "")));
+        .map((d: any) => (reportText(d)));
     let outcome: { incr: any; cold: any } | undefined;
     const outcomeOf = () => {
       if (outcome) return outcome;
@@ -527,7 +528,7 @@ describe("compiler incremental equivalence", () => {
 
     it("the cold compile reports the duplicate and the missing target", () => {
       const { cold } = outcomeOf();
-      expect(messages(cold).some((m) => m.startsWith("Redefinition of `dup`, previously defined at line "))).toBe(true);
+      expect(messages(cold).some((m) => isCoded(m, "redefinition") && m.includes('"definition":"`dup`"'))).toBe(true);
       expect(messages(cold).some((m) => m.includes("target not found: `-> nowhere`"))).toBe(true);
     });
 
@@ -543,7 +544,7 @@ describe("compiler incremental equivalence", () => {
     const warnings = (p: any, text: string) =>
       Object.values(p.diagnostics ?? {})
         .flat()
-        .filter((d: any) => (d.message?.value ?? d.message) === "Cannot find item or path named `table.nogetn`")
+        .filter((d: any) => (reportText(d)) === coded("unresolved-path", { path: "table.nogetn" }))
         .map((d: any) => ({ range: d.range, line: text.split("\n")[d.range.start.line] }));
     let outcome: { incr: any; cold: any; after: string } | undefined;
     const outcomeOf = () => {

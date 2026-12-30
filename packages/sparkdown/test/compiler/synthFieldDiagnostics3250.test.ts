@@ -2,6 +2,7 @@ import { DEFAULT_OPTIONAL_DEFINITIONS } from "@impower/spark-engine/src/game/mod
 import { describe, expect, test } from "vitest";
 import { SparkdownCompiler } from "../../src/compiler/SparkdownCompiler";
 import type { SparkProgram } from "../../src/compiler/types/programTypes";
+import { coded, reportText } from "../reportText";
 
 const URI = "file:///project/main.sd";
 const STORY = "scene start\n  A coin.\nend\n\n";
@@ -20,8 +21,8 @@ function compile(source: string, schema?: Record<string, unknown>, seedBuiltinsI
 }
 
 const problems = (program: SparkProgram) =>
-  (program.diagnostics?.[URI] ?? []).map(({ message, severity, range }) => ({
-    message: typeof message === "string" ? message : message.value,
+  (program.diagnostics?.[URI] ?? []).map(({ code, data, message, severity, range }) => ({
+    message: reportText({ code, message, data }),
     severity,
     line: range.start.line,
   }));
@@ -51,7 +52,7 @@ define synth.bigcoin as coin {
 `, schema, false))).toEqual([
       {
         message:
-          "Cannot add property `lelevel` to synth `coin`. Did you mean `level`? To add it on purpose, write it in a block instead of a table: `envelope { points { { declare lelevel = … } } }`.",
+          coded("unknown-property-in-table-with-match", { property: "lelevel", owner: "synth `coin`", match: "level", block: "envelope { points { { declare lelevel = … } } }" }),
         severity: 2,
         line: 5,
       },
@@ -197,7 +198,7 @@ define synth.bell {
     });
     const program = compiler.compile({ textDocument: { uri: URI } }).program;
     const synthProblems = (uri: string) => (program.diagnostics?.[uri] ?? [])
-      .map(({ message, range }) => ({ message: typeof message === "string" ? message : message.value, line: range.start.line }))
+      .map(({ code, data, message, range }) => ({ message: reportText({ code, message, data }), line: range.start.line }))
       .filter(({ message }) => message.endsWith("expects a finite number."));
     expect(synthProblems(SYNTHS)).toEqual([{ message: "envelope.attack expects a finite number.", line: 0 }]);
     expect(synthProblems(URI)).toEqual([]);

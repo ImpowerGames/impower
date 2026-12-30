@@ -1,6 +1,7 @@
 import { describe, expect, test } from "vitest";
 import { evaluationName, replayEvaluation } from "../../src/compiler/validators/ProjectValidationRunner";
 import { MAIN_URI, programCompiler } from "../program/programHarness";
+import { coded, isCoded, reportText } from "../reportText";
 
 const PROJECT = `layout menu {
   slot { home | settings }
@@ -49,7 +50,7 @@ const project = (start: string) => {
   const reports = (program: any): string[] =>
     Object.values<any[]>(program.diagnostics ?? {})
       .flat()
-      .map((d) => d.message.value ?? d.message)
+      .map((d) => reportText(d))
       .sort();
   const keysOf = (table: string) =>
     compiler.validationRunner.evaluations
@@ -87,7 +88,7 @@ const project = (start: string) => {
 };
 
 const opensAt = (name: string, inside: string, path: string) =>
-  `\`${name}\` shows inside \`${inside}\`: open it by its path, as \`[[open ${path}]]\``;
+  coded("listed-layout", { layout: name, layout_outer: inside, directive: `[[open ${path}]]` });
 
 describe("the path table of a layout is computed again only when what it lists changed (I-3865)", () => {
   test("an edit to a list recomputes that layout and the layouts that list it", () => {
@@ -142,7 +143,7 @@ describe("the path table of a layout is computed again only when what it lists c
     const story = project(PROJECT);
     story.compile();
     expect(story.edit("slot { audio | controls }", "slot { audio | menu }").reports).toContain(
-      "`settings` cannot show inside itself: `settings` lists `menu`, which lists `settings`",
+      coded("slot-cycle", { layout: "settings", chain: "`settings` lists `menu`, which lists `settings`" }),
     );
     expect(story.edit("slot { audio | menu }", "slot { audio | controls }").reports).toEqual([
       opensAt("audio", "settings", "menu to settings to audio"),
@@ -179,9 +180,9 @@ scene start
 end
 `;
     const offScreen = (page: string, elsewhere: string) =>
-      reportsOf(text(page, elsewhere)).filter((report) => report.includes("off screen"));
+      reportsOf(text(page, elsewhere)).filter((report) => report.includes("write-outside-layout"));
     expect(offScreen('text "Page"', "margin_note { text }")).toEqual([
-      expect.stringContaining("This writes to `margin_note`, which the `action` layout does not hold"),
+      expect.stringContaining(coded("write-outside-layout", { target: "margin_note", layout: "action" })),
     ]);
     expect(offScreen("margin_note { text }", 'text "Else"')).toEqual([]);
   });
@@ -207,8 +208,8 @@ scene start
   Hello.
 end
 `;
-    const missing = (badge: string) => reportsOf(text(badge)).filter((report) => report.includes("no `image`"));
-    expect(missing("badge")).toEqual(["`panel badge` has no `image` to show a picture in."]);
+    const missing = (badge: string) => reportsOf(text(badge)).filter((report) => isCoded(report, "style-image-holder"));
+    expect(missing("badge")).toEqual([coded("style-image-holder", { target: "panel badge" })]);
     expect(missing("badge { image }")).toEqual([]);
   });
 
@@ -229,9 +230,9 @@ scene start
   Hello.
 end
 `;
-    const missing = (badge: string) => reportsOf(text(badge)).filter((report) => report.includes("no `image`"));
-    const background = "`textbox > background` has no `image` to show a picture in.";
-    expect(missing("badge")).toEqual(["`gallery > badge` has no `image` to show a picture in.", background]);
+    const missing = (badge: string) => reportsOf(text(badge)).filter((report) => isCoded(report, "style-image-holder"));
+    const background = coded("style-image-holder", { target: "textbox > background" });
+    expect(missing("badge")).toEqual([coded("style-image-holder", { target: "gallery > badge" }), background]);
     expect(missing("badge { image }")).toEqual([background]);
   });
 
@@ -260,19 +261,19 @@ scene start
   Hello.
 end
 `;
-    const missing = ({ reports }: { reports: string[] }) => reports.filter((report) => report.includes("no `image`"));
+    const missing = ({ reports }: { reports: string[] }) => reports.filter((report) => isCoded(report, "style-image-holder"));
     const nested = project(text("panel"));
     expect(missing(nested.compile())).toEqual([]);
     const outside = "  panel {\n  }\n  slot { gallery }";
     const inside = "  panel {\n    slot { gallery }\n  }";
-    expect(missing(nested.edit(outside, inside))).toEqual(["`panel badge` has no `image` to show a picture in."]);
+    expect(missing(nested.edit(outside, inside))).toEqual([coded("style-image-holder", { target: "panel badge" })]);
     expect(missing(nested.edit(inside, outside))).toEqual([]);
 
     const listed = project(text("menu"));
-    expect(missing(listed.compile())).toEqual(["`menu badge` has no `image` to show a picture in."]);
+    expect(missing(listed.compile())).toEqual([coded("style-image-holder", { target: "menu badge" })]);
     expect(missing(listed.edit("slot { gallery }", "slot { other }"))).toEqual([]);
     expect(missing(listed.edit("slot { other }", "slot { gallery }"))).toEqual([
-      "`menu badge` has no `image` to show a picture in.",
+      coded("style-image-holder", { target: "menu badge" }),
     ]);
   });
 });

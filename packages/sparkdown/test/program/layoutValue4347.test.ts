@@ -1,6 +1,7 @@
 import { describe, expect, test } from "vitest";
 import { OWN_KEYWORD_KINDS } from "../../src/compiler/syntax/defineSyntax";
 import { compileScript, errorsOf, MAIN_URI, programCompiler, warningsOf } from "./programHarness";
+import { refusedPath, unresolvedPath } from "../missingNames";
 
 const SCENE = ["scene start", "  Hi.", "end", ""];
 
@@ -13,8 +14,7 @@ const messagesOf = (lines: string[], seedBuiltinsIntoStory = true) => {
   return [...errorsOf(program), ...warningsOf(program)];
 };
 
-const missing = (path: string, match?: string) =>
-  `Cannot find item or path named \`${path}\`${match ? `. Did you mean \`${match}\`?` : ""}`;
+const missing = (path: string, match?: string) => unresolvedPath(path, match);
 
 const PLACES: [place: string, before: string[], write: (value: string) => string][] = [
   ["a kind's own block", [], (value) => `define tool { declare c = ${value} }`],
@@ -65,8 +65,8 @@ describe.each([...OWN_KEYWORD_KINDS])("a definition value that names a %s (I-434
 
   test("keeps one error for a longer path written directly", () => {
     const messages = (line: string) => messagesOf([shop, line]);
-    expect(messages(`define tool { declare c = ${kind}.shop.title }`)).toEqual([[1, missing(`${kind}.shop.title`)]]);
-    expect(messages(`define tool { declare c = ${kind}.shpo.title }`)).toEqual([[1, missing(`${kind}.shpo.title`)]]);
+    expect(messages(`define tool { declare c = ${kind}.shop.title }`)).toEqual([[1, refusedPath(`${kind}.shop.title`)]]);
+    expect(messages(`define tool { declare c = ${kind}.shpo.title }`)).toEqual([[1, refusedPath(`${kind}.shpo.title`)]]);
   });
 
   test("is the one message of a property that holds a number", () => {

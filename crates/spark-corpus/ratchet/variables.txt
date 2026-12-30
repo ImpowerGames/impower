@@ -6,3 +6,4 @@ const-with-an-expression-initializer
 multiple-constant-references
 temp-forward-reference-resolves-to-nil-luau-semantics
 variable-declaration-in-conditional
+variable-holds-a-divert-target-store-x-here

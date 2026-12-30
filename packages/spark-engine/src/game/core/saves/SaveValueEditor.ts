@@ -1,7 +1,7 @@
 import type { SparkProgram } from "@impower/sparkdown/src/compiler/types";
 import type { ProgramRoot } from "@impower/sparkdown/src/program/ProgramRoot";
 import { SymbolKind } from "@impower/sparkdown/src/program/ProgramSymbols";
-import type { PlayedValues, PlayedValueSet } from "@impower/sparkdown/src/program/playedValues";
+import { playedRowsOf, type PlayedValues, type PlayedValueSet } from "@impower/sparkdown/src/program/playedValues";
 import { parametersOf } from "@impower/sparkdown/src/program/rootStartingValues";
 import { silentHost } from "@impower/sparkdown/src/program/silentHost";
 import {
@@ -330,7 +330,8 @@ export class SaveValueEditor {
   }
 
   protected playedSetOf(scene: string, { entry, draw, turn, visitedAt }: SceneArrival): PlayedValueSet {
-    const values = this.saveStartingValuesOf({ data: "", entry }, scene);
+    const brought = this.saveStartingValuesOf({ data: "", entry }, scene);
+    const values = playedRowsOf(brought, this.startingValueListing(scene), draw);
     const visited = Object.entries(this.placedValues(visitedAt)).filter(([key]) => Object.hasOwn(values, key));
     return { values, draw, turn, ...(visited.length > 0 ? { visitedAt: Object.fromEntries(visited) } : {}) };
   }

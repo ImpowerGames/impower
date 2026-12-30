@@ -127,6 +127,8 @@ export class RunHistoryController<Mark = unknown, Route = unknown> {
     return this._sceneArrivals;
   }
 
+  protected _startArrivals: ReadonlyMap<string, SceneArrival> = new Map();
+
   protected _rolls = 0;
 
   protected _rollsDrawing = 0;
@@ -148,7 +150,16 @@ export class RunHistoryController<Mark = unknown, Route = unknown> {
   beginRun(): void {
     this._run.clear();
     this._playedMenus = [];
-    this._sceneArrivals = new Map();
+    this._sceneArrivals = this._startArrivals;
+    this.forgetStartArrivals();
+  }
+
+  noteStartArrival(scene: string, arrival: SceneArrival): void {
+    this._startArrivals = new Map(this._startArrivals).set(scene, arrival);
+  }
+
+  forgetStartArrivals(): void {
+    this._startArrivals = new Map();
   }
 
   notePlayedMenu(menu: RunMenu): void {

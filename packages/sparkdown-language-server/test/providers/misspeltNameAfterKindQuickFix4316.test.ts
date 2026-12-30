@@ -1,5 +1,5 @@
 import { SparkdownCompiler } from "@impower/sparkdown/src/compiler";
-import { UNRESOLVED_PATH_CODE } from "@impower/sparkdown/src/compiler/types";
+import { UNRESOLVED_PATH_CODES } from "@impower/sparkdown/src/compiler/diagnostics";
 import { expect, test, vi } from "vitest";
 import { TextDocument } from "vscode-languageserver-textdocument";
 vi.mock("@impower/sparkdown/src/worker/sparkdown.worker", () => ({ default: "" }));
@@ -24,7 +24,7 @@ const fixes = (text: string) => {
     files: [{ uri: MAIN, type: "script", name: "main", ext: "sd", text, version: 1, languageId: "sparkdown" }],
   } as never);
   const { program } = compiler.compile({ textDocument: { uri: MAIN } });
-  const found = (program.diagnostics?.[MAIN] ?? []).filter(({ code }) => code === UNRESOLVED_PATH_CODE);
+  const found = (program.diagnostics?.[MAIN] ?? []).filter(({ code }) => UNRESOLVED_PATH_CODES.includes(String(code)));
   const document = TextDocument.create(MAIN, "sparkdown", 1, text);
   return getCodeActions(document, found).map(({ title, edit }) => ({
     title,

@@ -225,7 +225,7 @@ describe("the `morph` clause and `default = true` (I-2112)", () => {
     const lines = qualified.split("\n");
     expect(
       diagnosticsOf(qualified, { bunny: FACE.replace("</svg>", `<g data-name="lips mouth.morph" id="m-morph"/>\n</svg>`) })
-        .filter((d) => d.line > lines.indexOf("scene start") && !/does not show/.test(d.message)),
+        .filter((d) => d.line > lines.indexOf("scene start") && !isCoded(d.message, "hidden-look-option")),
     ).toEqual([]);
   });
 
@@ -250,7 +250,7 @@ describe("the `morph` clause and `default = true` (I-2112)", () => {
 
   test("a clause naming a morph that is not a speech morph is an error on the clause", () => {
     const text = story(`${TALK}\n${BLINK}`, "  [[bunny morph blink]]");
-    expect(about(text, /`blink` is not a speech morph/)).toEqual([
+    expect(about(text, /^morph-clause-not-speech/)).toEqual([
       expect.objectContaining({ severity: 1, text: "blink" }),
     ]);
   });
@@ -258,7 +258,7 @@ describe("the `morph` clause and `default = true` (I-2112)", () => {
   test("a clause naming a speech morph that plays on no image in the directive is a warning", () => {
     const smile = speech("talk_smile", "open", '  when = "mouth.teeth"\n');
     const text = story(`${TALK}\n${smile}`, "  [[bunny morph talk_smile]]\n  [[bunny:mouth.teeth morph talk_smile]]");
-    expect(about(text, /plays on no image in this directive/)).toEqual([
+    expect(about(text, /^morph-clause-unplayed/)).toEqual([
       expect.objectContaining({ severity: 2, text: "talk_smile", line: text.split("\n").indexOf("  [[bunny morph talk_smile]]") }),
     ]);
   });
@@ -315,6 +315,6 @@ describe("the `morph` clause and `default = true` (I-2112)", () => {
 
   test("a speech morph's override is not warned, whichever morph the clause chooses (I-2442)", () => {
     const text = story(`${TALK}\n${GRITTED}`, "  [[bunny:mouth.teeth]]\n  [[bunny:mouth.teeth morph none]]\n  [[bunny:mouth.teeth morph talk]]");
-    expect(about(text, /does not show/)).toEqual([]);
+    expect(about(text, /^hidden-look-option/)).toEqual([]);
   });
 });

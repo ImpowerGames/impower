@@ -4,6 +4,7 @@ import { getHover } from "../../src/utils/providers/getHover";
 import { LAYOUT_CONTROL_DESCRIPTIONS } from "../../src/utils/providers/layoutControlDescriptions";
 import { STREAM_ELEMENT_DESCRIPTION } from "../../src/utils/providers/streamElementHelp";
 import { compileProject, complete } from "./completionHarness";
+import { coded, reportText } from "../../../sparkdown/test/reportText";
 
 const URI = "file:///proj/main.sd";
 
@@ -28,7 +29,7 @@ end
 `);
 
 const messages = (program.diagnostics?.[URI] ?? []).map((d) =>
-  typeof d.message === "string" ? d.message : d.message.value,
+  reportText(d),
 );
 
 const hoverAt = async (text: string, needle: string) => {
@@ -78,7 +79,7 @@ describe("editor help for the stream element (#2738)", () => {
 
   it("warns when clear names a layout with no stream, and is quiet for one with a stream", () => {
     expect(messages.filter((m) => m.includes("clear"))).toEqual([
-      "`card` has no stream to clear.",
+      coded("clear-target", { layout: "card" }),
     ]);
   });
 });

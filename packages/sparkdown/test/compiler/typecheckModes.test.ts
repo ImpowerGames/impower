@@ -4,6 +4,7 @@ import { TYPE_ERROR_KINDS } from "../../src/compiler/typecheck/luau/Error";
 import type { SparkProgram } from "../../src/compiler/types/programTypes";
 import { programContent } from "../programListing";
 import { compileTyped } from "../typecheck/compiledTypes";
+import { coded, reportText } from "../reportText";
 
 const MAIN = "inmemory:///main.sd";
 const HELPER = "inmemory:///helper.sdm";
@@ -44,10 +45,10 @@ function typeWarnings(program: SparkProgram, uri: string): string[] {
 function modeWarnings(program: SparkProgram): { at: string; message: string }[] {
   return Object.entries(program.diagnostics ?? {}).flatMap(([uri, diagnostics]) =>
     diagnostics
-      .filter((d) => d.code === "UnknownTypecheckMode")
+      .filter((d) => d.code === "unknown-typecheck-mode")
       .map((d) => ({
         at: `${uri}:${d.range.start.line}:${d.range.start.character}-${d.range.end.line}:${d.range.end.character}`,
-        message: typeof d.message === "string" ? d.message : d.message.value,
+        message: reportText(d),
       })),
   );
 }
@@ -115,7 +116,7 @@ describe("type checking modes", () => {
 
     const unknown = await compile({ keyword, config: "strict", frontMatter: "bogus" });
     expect(modeWarnings(unknown)).toEqual([
-      { at: `${MAIN}:2:11-2:16`, message: 'Unknown type checking mode "bogus"; the modes are "nonstrict", "strict", "nocheck"' },
+      { at: `${MAIN}:2:11-2:16`, message: coded("unknown-typecheck-mode", { mode: "\"bogus\"", modes: "\"nonstrict\", \"strict\", \"nocheck\"" }) },
     ]);
     expect(typeWarnings(unknown, MAIN)).toEqual(STRICT);
   });
@@ -139,14 +140,14 @@ describe("type checking modes", () => {
     expect(modeWarnings(configured)).toEqual([
       {
         at: `${MAIN}:1:9-1:18`,
-        message: 'Unknown type checking mode "strictt"; the modes are "nonstrict", "strict", "nocheck"',
+        message: coded("unknown-typecheck-mode", { mode: "\"strictt\"", modes: "\"nonstrict\", \"strict\", \"nocheck\"" }),
       },
     ]);
     expect(typeWarnings(configured, MAIN)).toEqual(NONSTRICT);
 
     const fronted = await compile({ config: "strict", frontMatter: "loose" });
     expect(modeWarnings(fronted)).toEqual([
-      { at: `${MAIN}:2:11-2:16`, message: 'Unknown type checking mode "loose"; the modes are "nonstrict", "strict", "nocheck"' },
+      { at: `${MAIN}:2:11-2:16`, message: coded("unknown-typecheck-mode", { mode: "\"loose\"", modes: "\"nonstrict\", \"strict\", \"nocheck\"" }) },
     ]);
     expect(typeWarnings(fronted, MAIN)).toEqual(STRICT);
   });

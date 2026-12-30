@@ -1,5 +1,6 @@
 import { describe, expect, test } from "vitest";
 import { createDOMHarness, flushMicrotasks } from "./domTestHarness";
+import { coded, reportText } from "../../../sparkdown/test/reportText";
 
 function source(defines: string): string {
   return [
@@ -26,8 +27,8 @@ describe("overriding the assets config", () => {
     );
     const assets = (h.game as any)?.context?.config?.assets;
     const reported = Object.values((h.game as any)?.program?.diagnostics ?? {}).flat() as any[];
-    expect(reported.map(({ message }) => message?.value ?? message)).toContain(
-      "Redefinition of config `assets`, previously defined in the built-in definitions. Use `override config.assets { … }` to change it.",
+    expect(reported.map(({ code, data, message }) => reportText({ code, message, data }))).toContain(
+      coded("redefined-builtin", { definition: "config `assets`", form: "override config.assets { … }" }),
     );
     expect(assets?.loading_min).toBe(1);
     expect(assets?.predict_distance).toBe(32);

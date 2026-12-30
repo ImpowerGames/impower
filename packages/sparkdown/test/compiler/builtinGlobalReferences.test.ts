@@ -1,5 +1,7 @@
 import { describe, expect, test } from "vitest";
 import { SparkdownCompiler } from "../../src/compiler/SparkdownCompiler";
+import { coded, reportText } from "../reportText";
+import { isUnresolved } from "../missingNames";
 
 const URI = "inmemory:///main.sd";
 
@@ -7,7 +9,7 @@ const messages = (program: any): string[] => {
   const out: string[] = [];
   for (const list of Object.values(program.diagnostics ?? {})) {
     for (const d of list as any[]) {
-      out.push(typeof d.message === "string" ? d.message : d.message?.value ?? "");
+      out.push(reportText(d));
     }
   }
   return out;
@@ -60,7 +62,7 @@ describe("references to builtin defines", () => {
   ])("compile clean when the builtins are %s", (_label, seed) => {
     const { program, messages } = compile(LAYOUT, seed);
     expect(program.chunks).toBeTruthy();
-    expect(messages.filter((m) => m.includes("Cannot find"))).toEqual([]);
+    expect(messages.filter((m) => isUnresolved(m))).toEqual([]);
   });
 
   test.each([
@@ -70,7 +72,7 @@ describe("references to builtin defines", () => {
     const { messages } = compile(BARE_INSTANCE, seed);
     expect(
       messages.some((m) =>
-        m.includes("Cannot find item or path named `assets.predict_distance`"),
+        m.includes(coded("unresolved-path", { path: "assets.predict_distance" })),
       ),
     ).toBe(true);
   });
@@ -80,7 +82,7 @@ describe("references to builtin defines", () => {
       `layout loading {\n  text "{nope.field}"\n}\n\nscene A\n  Hi.\nend\n`,
       false,
     );
-    expect(messages.some((m) => m.includes("Cannot find item or path named `nope.field`"))).toBe(true);
+    expect(messages.some((m) => m.includes(coded("unresolved-path", { path: "nope.field" })))).toBe(true);
   });
 
   test("an authored define may still take a builtin's name in an unseeded compile", () => {
@@ -90,6 +92,6 @@ describe("references to builtin defines", () => {
     );
     expect(program.chunks).toBeTruthy();
     expect(messages.filter((m) => m.includes("Duplicate identifier"))).toEqual([]);
-    expect(messages.filter((m) => m.includes("Cannot find"))).toEqual([]);
+    expect(messages.filter((m) => isUnresolved(m))).toEqual([]);
   });
 });

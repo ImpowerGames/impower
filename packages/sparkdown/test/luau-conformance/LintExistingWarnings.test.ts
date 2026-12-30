@@ -4,11 +4,12 @@ import {
   diagnoseDetailed,
   diagnoseWithLintsInFunction,
 } from "./diagnosticTestHarness";
+import { coded } from "../reportText";
 
 describe("an unknown global read in a scene", () => {
   test("& print(foo)", () => {
     expect(diagnoseWithLints("scene start\n  & print(foo)\nend\n")).toEqual([
-      "Cannot find variable named `foo`",
+      coded("unresolved-variable", { name: "foo" }),
     ]);
   });
 });
@@ -43,7 +44,7 @@ end
 describe("an unknown global read inside a function (adapted)", () => {
   test("return foo", () => {
     expect(diagnoseWithLintsInFunction("return foo")).toEqual([
-      "Cannot find variable named `foo`",
+      coded("unresolved-variable", { name: "foo" }),
     ]);
   });
 });
@@ -87,7 +88,7 @@ return function ()
     print(table.nogetn()) -- verify that we correctly handle non-existent members
 end
 `),
-    ).toEqual(["Cannot find item or path named `table.nogetn`"]);
+    ).toEqual([coded("unresolved-path", { path: "table.nogetn" })]);
   });
 });
 
@@ -114,7 +115,7 @@ type InputData = {
 describe("an unknown global inside interpolation", () => {
   test("local _ = `unknown {foo}`", () => {
     expect(diagnoseWithLintsInFunction("local _ = `unknown {foo}`")).toEqual([
-      "Cannot find variable named `foo`",
+      coded("unresolved-variable", { name: "foo" }),
     ]);
   });
 });

@@ -92,6 +92,8 @@ const press = (target: Element) =>
 const valueEvents = (load: StartingValuesEvents["load"]): StartingValuesEvents => ({
   onSet: vi.fn(),
   onClear: vi.fn(),
+  onForget: vi.fn(),
+  onForgetAll: vi.fn(),
   onDraft: vi.fn(),
   onResetAll: vi.fn(),
   onSearch: vi.fn(),

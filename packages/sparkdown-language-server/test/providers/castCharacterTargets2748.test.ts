@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { compileProject, complete } from "./completionHarness";
+import { coded, reportText } from "../../../sparkdown/test/reportText";
 
 const URI = "file:///proj/main.sd";
 
@@ -22,8 +23,7 @@ replace layout stage {
 
 const ASSETS = [{ name: "mia@happy", ext: "png", type: "image" as const }];
 
-const messageOf = (d: { message: string | { value: string } }) =>
-  typeof d.message === "string" ? d.message : d.message.value;
+const messageOf = reportText;
 
 describe("hide and animate take a character's name in the editor (#2748)", () => {
   it("warns when a name after hide or animate is both a layer and a character", () => {
@@ -44,7 +44,7 @@ end
       message: messageOf(d as never),
       line: lines[d.range.start.line]!.trim(),
     }));
-    const warning = "`mia` names a layer and a character. `hide` and `animate` use the layer.";
+    const warning = coded("layer-and-character", { name: "mia" });
     expect(found).toEqual([
       { message: warning, line: "[[hide mia]]" },
       { message: warning, line: "[[animate mia with shake]]" },

@@ -10,6 +10,7 @@ import {
   it,
   vi,
 } from "vitest";
+import { coded } from "../../../packages/sparkdown/test/reportText";
 
 const calls = vi.hoisted(() => ({
   finished: [] as string[],
@@ -617,14 +618,14 @@ describe("the phone's preview strip", () => {
       problems.diagnostics.value = {
         "file:///local/main.sd": [
           { range: at(4), severity: 2, message: "This sound is not in Assets yet" },
-          { range: at(4), severity: 1, message: "Cannot find character named `INSPECTER`" },
+          { range: at(4), severity: 1, message: coded("unresolved-name", { type: "character", name: "INSPECTER" }) },
           { range: at(9), severity: 1, message: "Another line's problem" },
         ],
       };
     });
     await caretOn({ kind: "action", words: "Rain." });
     const row = status("problem")!;
-    expect(row.textContent).toContain("Cannot find character named `INSPECTER`");
+    expect(row.textContent).toContain(coded("unresolved-name", { type: "character", name: "INSPECTER" }));
     expect(row.className).toContain("text-error");
     await act(async () => row.click());
     await settle();

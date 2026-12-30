@@ -5,6 +5,8 @@ import {
   makeRuntimeStoryFromSource,
 } from "./runtimeRecordingHarness";
 import { programListing } from "../programListing";
+import { coded, reportText } from "../reportText";
+import { isUnresolved } from "../missingNames";
 
 const storyOpeningWith = (name: string) => `scene start
   -> ${name}
@@ -37,15 +39,15 @@ function compileUnseeded(text: string) {
 function messagesOf(program: { diagnostics?: Record<string, any[]> }) {
   return Object.values(program.diagnostics ?? {})
     .flat()
-    .map((d) => (typeof d.message === "string" ? d.message : d.message?.value));
+    .map((d) => (reportText(d)));
 }
 
 function collisionsOf(program: { diagnostics?: Record<string, any[]> }) {
   return Object.values(program.diagnostics ?? {})
     .flat()
-    .filter((d) => /builtin global/.test(String(d.message?.value ?? d.message)))
+    .filter((d) => /builtin[ -]global/.test(reportText(d)))
     .map((d) => ({
-      message: String(d.message?.value ?? d.message),
+      message: reportText(d),
       start: d.range.start,
       end: d.range.end,
     }))
@@ -53,7 +55,7 @@ function collisionsOf(program: { diagnostics?: Record<string, any[]> }) {
 }
 
 const SCENE_MESSAGE = (name: string) =>
-  `\`${name}\` is a builtin global, so it cannot also be the name of a scene or function`;
+  coded("builtin-global-name", { name });
 const DIVERT_MESSAGE = (name: string) =>
   `\`${name}\` is a builtin global, so this divert binds to it and cannot reach a scene, branch, or label named \`${name}\``;
 const DIVERT_WARNING = (name: string) =>
@@ -126,7 +128,7 @@ scene start
 end
 `);
     expect(program.chunks).toBeTruthy();
-    expect(messagesOf(program).filter((m) => m.includes("Cannot find"))).toEqual([]);
+    expect(messagesOf(program).filter((m) => isUnresolved(m))).toEqual([]);
   });
 
   test("a bare instance name is not a global: `assets.predict_distance` warns", () => {
@@ -144,7 +146,7 @@ end
 `);
     expect(
       messagesOf(program).some((m) =>
-        m.includes("Cannot find item or path named `assets.predict_distance`"),
+        m.includes(coded("unresolved-path", { path: "assets.predict_distance" })),
       ),
     ).toBe(true);
   });
@@ -164,7 +166,7 @@ end
 `);
     expect(program.chunks).toBeTruthy();
     expect(messagesOf(program).filter((m) => m.includes("Duplicate identifier"))).toEqual([]);
-    expect(messagesOf(program).filter((m) => m.includes("Cannot find"))).toEqual([]);
+    expect(messagesOf(program).filter((m) => isUnresolved(m))).toEqual([]);
   });
 
   test("a leaf-instance override keeps its scoped key", () => {
@@ -224,14 +226,14 @@ describe("scenes and functions named after real builtin globals", () => {
     const program = compileUnseeded(storyOpeningWith("game"));
     expect(collisionsOf(program)).toEqual([
       {
-        message: SCENE_MESSAGE("game"),
-        start: { line: 3, character: 6 },
-        end: { line: 3, character: 10 },
-      },
-      {
         message: DIVERT_MESSAGE("game"),
         start: { line: 1, character: 5 },
         end: { line: 1, character: 9 },
+      },
+      {
+        message: SCENE_MESSAGE("game"),
+        start: { line: 3, character: 6 },
+        end: { line: 3, character: 10 },
       },
     ]);
   });
@@ -296,8 +298,8 @@ scene game
 end
 `);
     expect(collisionsOf(program).map((c) => c.message)).toEqual([
-      SCENE_MESSAGE("game"),
       DIVERT_MESSAGE("game"),
+      SCENE_MESSAGE("game"),
     ]);
   });
 
@@ -472,7 +474,7 @@ scene there
 end
 `);
     const all: any[] = Object.values(program.diagnostics ?? {}).flat();
-    const reports = all.filter((d) => /builtin global/.test(String(d.message?.value ?? d.message)));
+    const reports = all.filter((d) => /builtin[ -]global/.test(reportText(d)));
     expect(reports.map((d) => [d.severity, d.range.start])).toEqual([
       [1, { line: 10, character: 7 }],
     ]);
@@ -496,7 +498,7 @@ scene there
 end
 `);
     const all: any[] = Object.values(program.diagnostics ?? {}).flat();
-    const reports = all.filter((d) => /builtin global/.test(String(d.message?.value ?? d.message)));
+    const reports = all.filter((d) => /builtin[ -]global/.test(reportText(d)));
     expect(reports.map((d) => [d.severity, d.range.start])).toEqual([
       [2, { line: 4, character: 5 }],
     ]);
@@ -521,7 +523,7 @@ end
 `;
     const all: any[] = Object.values(compileUnseeded(source).diagnostics ?? {}).flat();
     expect(
-      all.filter((d) => /builtin global/.test(String(d.message?.value ?? d.message))).map((d) => d.severity),
+      all.filter((d) => /builtin[ -]global/.test(reportText(d))).map((d) => d.severity),
     ).toEqual([1]);
   });
 
@@ -551,8 +553,8 @@ scene there
 end
 `);
     expect(collisionsOf(program).map((c) => c.message)).toEqual([
-      SCENE_MESSAGE("game"),
       DIVERT_MESSAGE("game"),
+      SCENE_MESSAGE("game"),
     ]);
   });
 
@@ -582,8 +584,8 @@ scene there
 end
 `);
     expect(collisionsOf(program).map((c) => c.message)).toEqual([
-      SCENE_MESSAGE("game"),
       DIVERT_MESSAGE("game"),
+      SCENE_MESSAGE("game"),
     ]);
   });
 
@@ -791,7 +793,7 @@ end
 `);
     const notFound = Object.values(program.diagnostics ?? {})
       .flat()
-      .filter((d: any) => String(d.message?.value ?? d.message).includes("target not found"))
+      .filter((d: any) => reportText(d).includes("target not found"))
       .map((d: any) => [d.range.start, d.range.end]);
     expect(notFound).toEqual([
       [
@@ -844,7 +846,7 @@ end
       collisionsOf(compiler.compile({ textDocument: { uri: URI } }).program).map(
         (c) => c.message,
       ),
-    ).toEqual([SCENE_MESSAGE("game"), DIVERT_MESSAGE("game")]);
+    ).toEqual([DIVERT_MESSAGE("game"), SCENE_MESSAGE("game")]);
     compiler.updateDocument({
       textDocument: { uri: URI, version: 3 },
       contentChanges: [
@@ -880,9 +882,9 @@ end
 `);
     const all: any[] = Object.values(program.diagnostics ?? {}).flat();
     const reports = all.filter((d) =>
-      /builtin global/.test(String(d.message?.value ?? d.message)),
+      /builtin[ -]global/.test(reportText(d)),
     );
-    expect(reports.map((d) => [d.severity, String(d.message?.value ?? d.message)])).toEqual([
+    expect(reports.map((d) => [d.severity, reportText(d)])).toEqual([
       [1, DIVERT_MESSAGE("game")],
     ]);
   });
@@ -907,9 +909,9 @@ end
 `);
     const all: any[] = Object.values(program.diagnostics ?? {}).flat();
     const reports = all.filter((d) =>
-      /builtin global/.test(String(d.message?.value ?? d.message)),
+      /builtin[ -]global/.test(reportText(d)),
     );
-    expect(reports.map((d) => [d.severity, String(d.message?.value ?? d.message)])).toEqual([
+    expect(reports.map((d) => [d.severity, reportText(d)])).toEqual([
       [1, DIVERT_MESSAGE("game")],
     ]);
   });
@@ -928,9 +930,9 @@ end
 `);
     const all: any[] = Object.values(program.diagnostics ?? {}).flat();
     const reports = all.filter((d) =>
-      /builtin global/.test(String(d.message?.value ?? d.message)),
+      /builtin[ -]global/.test(reportText(d)),
     );
-    expect(reports.map((d) => [d.severity, String(d.message?.value ?? d.message)])).toEqual([
+    expect(reports.map((d) => [d.severity, reportText(d)])).toEqual([
       [2, DIVERT_WARNING("game")],
     ]);
   });

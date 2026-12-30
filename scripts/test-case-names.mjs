@@ -12,9 +12,13 @@ const rootCallee = (node) => {
 
 const isTestCall = (node) => ts.isCallExpression(node) && TEST_CALL.test(rootCallee(node.expression));
 
-const isEach = (node) => ts.isPropertyAccessExpression(node) && node.name.text === "each" && TEST_CALL.test(rootCallee(node));
+const isCasesOf = (node, method) => ts.isPropertyAccessExpression(node) && node.name.text === method && TEST_CALL.test(rootCallee(node));
 
-const isTitle = (node) => isTestCall(node.parent) && !isEach(node.parent.expression) && node.parent.arguments[0] === node;
+const isEach = (node) => isCasesOf(node, "each");
+
+const isFor = (node) => isCasesOf(node, "for");
+
+const isTitle = (node) => isTestCall(node.parent) && !isEach(node.parent.expression) && !isFor(node.parent.expression) && node.parent.arguments[0] === node;
 
 const isExpect = (node) =>
   (ts.isIdentifier(node) && node.text === "expect") ||
@@ -102,10 +106,10 @@ function onlyNamesThrough(binding, path) {
   return !bound.dotDotDotToken && onlyNamesThrough(bound.name, rest);
 }
 
-function onlyNamesInCases(each, path) {
-  const run = each.parent.arguments.find((argument) => ts.isArrowFunction(argument) || ts.isFunctionExpression(argument));
+function onlyNamesInCases(call, each, path) {
+  const run = call.parent.arguments.find((argument) => ts.isArrowFunction(argument) || ts.isFunctionExpression(argument));
   if (!run || (ts.isFunctionExpression(run) && identifiersIn(run).some(({ text }) => text === "arguments"))) return false;
-  const [at, rest] = typeof path[0] === "number" ? [path[0], path.slice(1)] : [0, path];
+  const [at, rest] = isEach(each) && typeof path[0] === "number" ? [path[0], path.slice(1)] : [0, path];
   const parameter = run.parameters[at];
   if (parameter) return !parameter.dotDotDotToken && onlyNamesThrough(parameter.name, rest);
   return !run.parameters.at(-1)?.dotDotDotToken;
@@ -153,7 +157,7 @@ function onlyNamesFrom(node, path) {
     return ts.isVariableDeclarationList(parent.initializer) && onlyNamesThrough(parent.initializer.declarations[0].name, rest);
   }
   if (!ts.isCallExpression(parent) || parent.arguments[0] !== node) return false;
-  if (isEach(parent.expression)) return isRow && ts.isCallExpression(parent.parent) && onlyNamesInCases(parent, rest);
+  if (isEach(parent.expression) || isFor(parent.expression)) return isRow && ts.isCallExpression(parent.parent) && onlyNamesInCases(parent, parent.expression, rest);
   const through = pathThroughObject(objectMethod(parent), path);
   return through !== undefined && onlyNamesFrom(parent, through);
 }

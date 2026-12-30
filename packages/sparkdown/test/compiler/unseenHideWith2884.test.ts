@@ -1,11 +1,12 @@
 import { describe, expect, test } from "vitest";
 import { SparkdownCompiler } from "../../src/compiler/SparkdownCompiler";
 import { SparkdownDocumentRegistry } from "../../src/compiler/documents/SparkdownDocumentRegistry";
+import { coded, reportText } from "../reportText";
 
 const URI = "file://proj/main.sd";
 
 const UNSEEN =
-  "This `with` is not seen: the picture is hidden at once. Give the hide a length (`over 1s`), a delay (`after 1s`) or a transition (`using fade`).";
+  coded("unseen-hide");
 
 function warningsOn(line: string, prelude = ""): string[] {
   const source = `${prelude}scene start\n  ${line}\n  Hello.\nend\n`;
@@ -21,13 +22,13 @@ function warningsOn(line: string, prelude = ""): string[] {
   return (result.program.diagnostics?.[URI] ?? [])
     .filter((d: any) => d.severity === 2 && d.range.start.line >= lineNumber)
     .map((d: any) => {
-      const message = typeof d.message === "string" ? d.message : d.message.value;
+      const message = reportText(d);
       const from = doc.offsetAt(d.range.start);
       return `${doc.read(from, doc.offsetAt(d.range.end))}: ${message}`;
     });
 }
 
-const unseen = (line: string, prelude?: string) => warningsOn(line, prelude).filter((warning) => warning.includes("is not seen"));
+const unseen = (line: string, prelude?: string) => warningsOn(line, prelude).filter((warning) => warning.includes("unseen-hide"));
 
 const TIMED_HIDE = `define animation.hide {
   target = layer.self

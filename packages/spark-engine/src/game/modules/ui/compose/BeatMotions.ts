@@ -292,7 +292,7 @@ export class BeatMotions {
     this._port.dropExits((element) => settled.has(element));
     this._composer.flush();
     for (const { elements, write } of pictures) {
-      void this._port.emitSettled({ ...write, params: { ...write.params, elements: elements.map((el) => el.id) } });
+      void this._port.emitSettled({ ...write, params: { ...write.params, elements: elements.map((el) => el.id), settles: true } });
     }
   }
 

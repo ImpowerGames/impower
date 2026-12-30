@@ -1,6 +1,7 @@
 import { describe, expect, test } from "vitest";
 import { renderedBeat, script, show, VALUES } from "./harness/displayStyleHarness";
 import { compileUI } from "./harness/uiTestHarness";
+import { coded, reportText } from "../../../sparkdown/test/reportText";
 
 const declaring = (name: string) => `${VALUES}define character.nova {\n  name = "${name}"\n}\n`;
 
@@ -8,8 +9,8 @@ const warnsNoCharacter = (source: string): boolean =>
   Object.values(compileUI(source).program.diagnostics ?? {})
     .flat()
     .some((diagnostic: any) => {
-      const message = String(diagnostic?.message?.value ?? diagnostic?.message);
-      return message.startsWith("Cannot find character named") || message.includes("so this line names none of them");
+      const { code, data } = diagnostic ?? {};
+      return (code === "unresolved-name" && data.values.type === "character") || code === "ambiguous-alias";
     });
 
 const characters = (...entries: [key: string, name: string, aliases?: string[]][]) =>
@@ -105,9 +106,9 @@ describe("the compiler warns of a cue's character exactly where the player finds
     );
     const messages = Object.values(compileUI(source).program.diagnostics ?? {})
       .flat()
-      .map((diagnostic: any) => String(diagnostic?.message?.value ?? diagnostic?.message));
+      .map((diagnostic: any) => reportText(diagnostic ?? {}));
     expect(messages).toContain(
-      "`*STRANGER*` is an alias of `nova` and `vera`, so this line names none of them: write `*STRANGER* as nova` or `*STRANGER* as vera` to say who speaks",
+      coded("ambiguous-alias", { cue: "*STRANGER*", characters: "`nova`", character_last: "vera", cues: ["*STRANGER* as nova", "*STRANGER* as vera"] }),
     );
   });
 });
