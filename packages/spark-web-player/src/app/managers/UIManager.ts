@@ -685,7 +685,7 @@ export function pendingBatchImageSrcs(
     ...new Set([
       ...pinned,
       ...(pending.later?.srcs ?? []),
-      ...[...batchOps(pending.params), ...(pending.params.waitsForPictures ?? [])].flatMap((op) =>
+      ...[...pending.ops, ...(pending.params.waitsForPictures ?? [])].flatMap((op) =>
         WriteImageMessage.type.isRequest(op as RequestMessage)
           ? (op as ReturnType<typeof WriteImageMessage.type.request>).params.instructions.flatMap(
               (i) =>
@@ -3091,11 +3091,6 @@ export default class UIManager extends Manager {
     for (const write of this.openingWritesFor(page, params)) {
       ops.push(write);
       stagePrepared(write.params);
-      for (const src of write.params.instructions.flatMap((instruction) => instruction.content?.srcs ?? [])) {
-        if (typeof src === "string" && src) {
-          srcs.add(src);
-        }
-      }
     }
     const staged = new Set<string>();
     const stageWaiting = (write: RequestMessage<string, WriteImageParams>) => {

@@ -148,7 +148,7 @@ async function setup() {
     messages: { id?: string | null; method: string; params: unknown }[],
     waitsForPictures?: { id: string; method: string; params: unknown }[],
     beatNumber: number | null = 1,
-    settled: { settles?: boolean; settledBy?: { id?: string; method: string; params: unknown }[]; settledPictures?: { id: string; method: string; params: unknown }[] } = {},
+    settled: { settles?: boolean; settledBy?: { id?: string; method: string; params: unknown }[]; settledPictures?: { id: string; method: string; params: unknown }[]; openingPictures?: { id: string; method: string; params: unknown }[]; time?: number } = {},
   ) => {
     h.ui.onReceiveNotification({
       jsonrpc: "2.0",
@@ -158,6 +158,8 @@ async function setup() {
         ...(waitsForPictures ? { waitsForPictures: waitsForPictures.map((message) => ({ jsonrpc: "2.0", ...message })) } : {}),
         ...(settled.settledBy ? { settledBy: settled.settledBy.map((message) => ({ jsonrpc: "2.0", ...message })) } : {}),
         ...(settled.settledPictures ? { settledPictures: settled.settledPictures.map((message) => ({ jsonrpc: "2.0", ...message })) } : {}),
+        ...(settled.openingPictures ? { openingPictures: settled.openingPictures.map((message) => ({ jsonrpc: "2.0", ...message })) } : {}),
+        ...(settled.time !== undefined ? { time: settled.time } : {}),
         ...(settled.settles ? { settled: true } : {}),
         ...(beatNumber !== null ? { beat: beatNumber } : {}),
         source: { uri: "file:///main.sd", range: { start: { line, character: 0 }, end: { line, character: 1 } } },
@@ -236,6 +238,39 @@ describe("what a batch draws for its settled style pictures lives until the beat
     t.send(352, [boxArt("box:header.on", "/src/box-header.svg")], undefined, 2);
     await until(() => t.events.length === 3, "the box's picture write");
     expect(t.rasters).toHaveLength(1);
+  });
+
+  test("a plain file a box opens with keeps its source while the line waits for its time (I-4881)", async () => {
+    const t = await setup();
+    styledImage(t, (el) => (el.classList.contains("other") ? '"plain_box"' : ""));
+    const src = "/src/plain-box.png";
+    const plain = {
+      id: "art-plain",
+      method: "ui/write-image",
+      params: {
+        target: "other",
+        instant: false,
+        elements: [t.idOf(".other")],
+        instructions: [{ control: "show", content: { background: `url("${src}")`, imageNames: "plain_box", srcs: [src] } }],
+      },
+    };
+    const words = {
+      method: "ui/write-text",
+      params: { target: "content", instant: false, elements: [t.idOf(".content[data-kind=dialogue]")], instructions: [{ control: "show", text: "Hello" }] },
+    };
+    const ui = t.h.ui as unknown as { getDisplayTime: (time: number) => number; documentNow: () => number };
+    const due = ui.documentNow() + 600;
+    ui.getDisplayTime = () => due;
+
+    t.send(370, [shownIn(t, ".other"), words], undefined, 2, { openingPictures: [plain], time: 1 });
+    await flushMicrotasks(20);
+    expect(t.events).toEqual([]);
+    expect(t.rasters).toEqual([]);
+    expect(pendingBatchImageSrcs(t.h.overlay)).toEqual([src]);
+
+    await until(() => t.events.length === 1, "the line's time");
+    expect(pendingBatchImageSrcs(t.h.overlay)).toEqual([]);
+    expect(t.h.overlay.querySelector(".other")!.innerHTML).toContain(src);
   });
 
   test("an unwritten style-picture holder carrying inline display none from initial hiding still draws when its settled style names a picture", async () => {
