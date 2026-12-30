@@ -1,4 +1,6 @@
 import { describe, expect, test } from "vitest";
+import { MorphTimeline } from "@impower/sparkdown/src/morph/timeline";
+import type { MorphTiming } from "@impower/sparkdown/src/morph/types";
 import type { ImageInstruction } from "../../src/game/core/types/Instruction";
 import type { Element } from "../../src/game/modules/ui/classes/helpers/Element";
 import type { Animation } from "../../src/game/modules/ui/types/Animation";
@@ -37,12 +39,34 @@ describe("how long a picture write moves", () => {
 
   test("counts the change of a drawing, and not what goes on without end", () => {
     const plays = [
-      { timing: { delay: 100, duration: 400, iterations: 2 } },
-      { timing: { delay: 0, duration: 9000, iterations: "infinite" } },
+      { timing: { delay: 0.1, duration: 0.4, iterations: 2 } },
+      { timing: { delay: 0, duration: 9, iterations: "infinite" } },
     ] as never;
     const content = { background: "", imageNames: "", srcs: [], enterAnimations: [playing("0s", "8s", "infinite")] };
     expect(pictureWriteLength([{ control: "show", content: { ...content, morph: { plays, epoch: 0 } } }])).toBe(900);
     expect(pictureWriteLength([{ control: "show", content: { ...content, pictures: [{ layer: 0, span: 1, files: [{ src: "a", name: "a", plays }] }] } }])).toBe(900);
+  });
+
+  test("lasts until a morph with its longest pauses and every replay is done, and no time for one that follows speech", () => {
+    const timing: MorphTiming = {
+      trigger: "appear",
+      delay: 1,
+      duration: 2,
+      easing: "linear",
+      iterations: 3,
+      direction: "normal",
+      iteration_delay_min: 0,
+      iteration_delay_max: 4,
+      replay: [{ from: 0.25, to: 0.75, chance: 1, count: 2, delay_min: 0.5, delay_max: 0.5 }],
+    };
+    const lengthOf = (given: MorphTiming) =>
+      pictureWriteLength([{ control: "show", content: { background: "", imageNames: "", srcs: [], morph: { plays: [{ timing: given }] as never, epoch: 0 } } }]);
+    const end = lengthOf(timing) / 1000;
+    const longest = new MorphTimeline(timing, () => 1);
+    expect(end).toBe(24);
+    expect(longest.at(end - 0.01).phase).toBe("playing");
+    expect(longest.at(end + 0.01).phase).toBe("done");
+    expect(lengthOf({ ...timing, trigger: "speech" })).toBe(0);
   });
 });
 

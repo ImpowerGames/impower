@@ -652,6 +652,45 @@ describe("the pictures of a line", () => {
       expect(t.said()).toEqual(["drop exits a", "ui/write-image a"]);
     });
 
+    test("ends no later for a pause that came before its line started", () => {
+      const pausedThenLeft = () => {
+        const t = motionsOf();
+        t.beatOf(1000);
+        t.motions.notePicture([t.elements["a"]!], () => picture(), { length: 1000 });
+        t.now.settledStoryLag = 5000;
+        t.now.time = 6000;
+        return t;
+      };
+      const settledAt = (t: ReturnType<typeof motionsOf>, time: number) => {
+        t.said();
+        t.now.time = time;
+        t.motions.settleBeatPictures();
+        return t.said();
+      };
+      const unstarted = (time: number) => {
+        const t = pausedThenLeft();
+        t.beatOf(6000);
+        return settledAt(t, time);
+      };
+      expect(unstarted(6900)).toEqual(["drop exits a", "ui/write-image a"]);
+      expect(unstarted(7100)).toEqual([]);
+      const startedLate = async (time: number) => {
+        const t = pausedThenLeft();
+        const beat = t.motions.beat!;
+        beat.asks.push({ writes: [], answer: Promise.resolve(undefined) } as never);
+        t.motions.beatSent(beat, true);
+        await answered();
+        expect(beat.started).toBe(true);
+        t.now.time = 6500;
+        t.beatOf(6500);
+        return settledAt(t, time);
+      };
+      return Promise.all([
+        expect(startedLate(6900)).resolves.toEqual(["drop exits a", "ui/write-image a"]),
+        expect(startedLate(7100)).resolves.toEqual([]),
+      ]);
+    });
+
     test("gives way to a later line's picture, and comes before a later line's animation of it", () => {
       const replaced = left(5000, 2000);
       replaced.motions.notePicture([replaced.elements["a"]!], () => picture());
