@@ -51,6 +51,7 @@ for-v-in-pairs-before-a-story-line-reports-luau-s-error-at-its-1178d94b
 in-a-scene
 local
 store
+the-story-line-under-it-is-not-read-into-the-condition
 two-targets
 while-before-a-story-line-reports-luau-s-error-at-its-line-s-end
 while-true-before-a-story-line-reports-luau-s-error-at-its-line-c9f9f2c9
