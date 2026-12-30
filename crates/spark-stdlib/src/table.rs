@@ -195,23 +195,30 @@ fn concat(context: &mut NativeContext<'_>) -> Result<usize, NativeFault> {
         }
         joined.push(value);
     }
-    let joined = join(context, &joined);
+    let mut given = separator.iter().chain(&joined);
+    let joined = if given.any(|value| matches!(value, Value::Text(_))) {
+        join_text(context, &joined)
+    } else {
+        join(context, &joined)
+    };
     context.push(joined);
     Ok(1)
 }
 
-/// The string of the bytes of `values`, each a string or a number, or the story text of them where one is story text.
+/// The story text of `values`, each a string, a number or story text.
+fn join_text(context: &mut NativeContext<'_>, values: &[Value]) -> Value {
+    let written = values.iter().map(|value| {
+        let number = matches!(value, Value::Number(_));
+        let text = context.string_bytes(*value).filter(|_| number);
+        let text = text.map(Cow::into_owned);
+        text.map_or(*value, |text| context.string(&text))
+    });
+    let written: Vec<Value> = written.collect();
+    context.story_text(&written)
+}
+
+/// The string of the bytes of `values`, each a string or a number.
 fn join(context: &mut NativeContext<'_>, values: &[Value]) -> Value {
-    if values.iter().any(|value| matches!(value, Value::Text(_))) {
-        let written = values.iter().map(|value| {
-            let number = matches!(value, Value::Number(_));
-            let text = context.string_bytes(*value).filter(|_| number);
-            let text = text.map(Cow::into_owned);
-            text.map_or(*value, |text| context.string(&text))
-        });
-        let written: Vec<Value> = written.collect();
-        return context.story_text(&written);
-    }
     let mut bytes = Vec::new();
     for value in values {
         bytes.extend_from_slice(&context.string_bytes(*value).unwrap_or_default());
@@ -283,7 +290,7 @@ fn clone(context: &mut NativeContext<'_>) -> Result<usize, NativeFault> {
     let table = arguments::table(context, 0)?;
     refuse_protected(context, table)?;
     let metatable = context.metatable(Value::Table(table));
-    let copy = context.copy_table(table).unwrap_or(table);
+    let copy = context.copy_table(table)?;
     if metatable.is_some() {
         context.set_metatable(copy, metatable)?;
     }
@@ -992,5 +999,24 @@ mod tests {
         assert_eq!(joined(story("a"), Code::str("")), read("table", "a1.5"));
         let between = joined(Code::str("a"), story("-"));
         assert_eq!(between, read("table", "a-1.5"));
+        for (last, shown) in [(1, "a"), (0, "")] {
+            let code = [
+                Code::Int(1),
+                Code::str("a"),
+                Code::MakeTable { pairs: 1 },
+                story("-"),
+                Code::Int(1),
+                Code::Int(last),
+                Code::call_std("table.concat", 4),
+                Code::local("joined"),
+                Code::get("joined"),
+                Code::call_std("type", 1),
+                Code::get("joined"),
+                Code::call_std("tostring", 1),
+                Code::Pack(2),
+                Code::Return,
+            ];
+            assert_eq!(returned(&[], &code), read("table", shown), "{last}");
+        }
     }
 }

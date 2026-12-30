@@ -665,15 +665,20 @@ impl Story {
         }
     }
 
-    /// Makes a table of the entries of `table` itself, each global among them where it is the table of globals, with no metatable and not frozen. `None` when the heap holds no such table.
-    pub(crate) fn copy_table(&mut self, table: TableId) -> Option<TableId> {
-        let mut copy = self.heap.table(table)?.detached();
+    /// Makes a table of the entries of `table` itself, each global among them where it is the table of globals, with no metatable and not frozen. A table that is gone has none.
+    ///
+    /// # Errors
+    ///
+    /// The error Luau raises for a table too large to make.
+    pub(crate) fn copy_table(&mut self, table: TableId) -> Result<TableId, Fault> {
+        let held = self.heap.table(table);
+        let mut copy = held.map(Table::detached).unwrap_or_default();
         if self.globals.is_table(table) {
             for (key, value) in self.entries_of(table) {
-                copy.set(key, value).ok()?;
+                copy.set(key, value)?;
             }
         }
-        Some(self.heap.new_table(copy))
+        Ok(self.heap.new_table(copy))
     }
 }
 

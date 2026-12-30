@@ -824,9 +824,14 @@ impl<'vm> NativeContext<'vm> {
         self.story.globals_table()
     }
 
-    /// Makes a table of the entries of `table` itself, with no metatable and not frozen, or `None` when the heap holds no such table. It is the function's to keep alive, as a table it makes is.
-    pub fn copy_table(&mut self, table: TableId) -> Option<TableId> {
-        self.story.copy_table(table)
+    /// Makes a table of the entries of `table` itself, with no metatable and not frozen. It is the function's to keep alive, as a table it makes is.
+    ///
+    /// # Errors
+    ///
+    /// A [`ScriptError`] with Luau's message when the copy cannot be made as large as it has to be.
+    pub fn copy_table(&mut self, table: TableId) -> Result<TableId, NativeFault> {
+        let copy = self.story.copy_table(table);
+        self.reads_alone(copy)
     }
 
     /// Joins `values` into story text: the parts of a value that is story text, and one part that shows a string as it is written. Any other value adds nothing.
