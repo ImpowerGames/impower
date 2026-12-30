@@ -1,18 +1,13 @@
 import { describe, expect, test } from "vitest";
 import { patternForm } from "../../../../definitions/scripts/compare-grammar/patternForm";
 import GRAMMAR_DEFINITION from "../../language/sparkdown.language-grammar.json";
-import { patternEnds, readGrammarSource } from "./grammarSource";
+import { endsBut, endsWritten, expanded, patternEnds } from "./grammarSource";
 
 type Patterns = { include: string }[];
 const repository = GRAMMAR_DEFINITION.repository as unknown as Record<
   string,
   { patterns?: Patterns; begin?: string; beginCaptures?: unknown; end?: string }
 >;
-
-const variables = GRAMMAR_DEFINITION.variables as unknown as Record<string, string>;
-
-const expanded = (name: string): string =>
-  variables[name]!.replace(/\{\{(\w+)\}\}/g, (_, inner: string) => expanded(inner));
 
 describe("LuauVariableDefinitionValue", () => {
   test("excludes return statements, substitutes functions for declarations and `...` for keywords", () => {
@@ -30,16 +25,6 @@ describe("LuauVariableDefinitionValue", () => {
   });
 });
 
-const SEPARATOR_STOP = "|(?=[^\\S\\n\\r]*[|])";
-const endsWritten = (...written: string[]): string[] =>
-  written.flatMap((pattern) => patternEnds(pattern.replace(/\{\{(\w+)\}\}/g, (_, name: string) => expanded(name))));
-
-const endsBut = (rule: { end?: string }, own: string[]): string[] => {
-  const ends = patternEnds(rule.end!);
-  expect(ends).toEqual(expect.arrayContaining(own));
-  return ends.filter((end) => !own.includes(end));
-};
-
 const bounded = (p: { include: string }) => {
   const twin = `LuauSparkdownExplicit${p.include.slice("#Luau".length)}`;
   return repository[twin] ? { include: `#${twin}` } : p;
@@ -49,28 +34,27 @@ describe("the two declaration rules", () => {
   test("share their begin but for the modifier's shape and the comments after it, and their captures but for the comment; the Luau one ends before a `|`, and the narrative one before an `&` and the next statement on its line", () => {
     const luau = repository["LuauVariableDefinition"]!;
     const narrative = repository["LuauSparkdownVariableDefinition"]!;
-    const ws = "([^\\S\\n\\r]*)";
-    const start = expanded("LUAU_NAME_START");
-    const end = expanded("LUAU_NAME_END");
-    expect(luau.begin!.startsWith(`${ws}((?:local${end}|(?:(?:(?:store|const)${end})(?:(?=`)).toBe(true);
-    expect(luau.begin!.endsWith(`)${ws}`)).toBe(true);
-    expect(narrative.begin!.startsWith(`${ws}(${start}(?:store|local|const)${end})${end}${ws.slice(0, -1)}`)).toBe(true);
-    expect(narrative.begin!.endsWith(")*)")).toBe(true);
+    const begins = (written: string) => patternForm(expanded(written));
+    expect(patternForm(luau.begin!)).toBe(begins("({{WS}}*)({{LUAU_CODE_SCOPE_MODIFIER}})({{WS}}*)"));
+    expect(patternForm(narrative.begin!)).toBe(
+      begins("({{WS}}*)({{LUAU_NAME_START}}(?:store|local|const){{LUAU_NAME_END}}){{LUAU_NAME_END}}({{WS}}*{{LUAU_BLOCK_COMMENT_ON_LINE}}*)"),
+    );
     const captures = (rule: typeof luau) => rule.beginCaptures as Record<string, { patterns: Patterns }>;
     expect({ ...captures(narrative), 3: { ...captures(narrative)[3], patterns: captures(narrative)[3]!.patterns.slice(1) } }).toEqual(
       captures(luau),
     );
     expect(captures(narrative)[3]!.patterns[0]).toEqual({ include: "#LuauComment" });
-    const written = readGrammarSource().repository;
-    const [luauEnd, narrativeEnd] = [written["LuauVariableDefinition"].end, written["LuauSparkdownVariableDefinition"].end];
-    expect(narrativeEnd).toContain("(?=^|{{WS}}*(?:$|[&;)\\]}]))");
-    expect(narrativeEnd).toContain("(?={{WS}}+{{LUAU_STORY_STATEMENT_START}})");
-    expect(narrativeEnd).toContain("(?={{WS}}*{{LUAU_DECLARATION_STOP}})");
-    expect(luauEnd).toContain("(?=^|$|[;)\\]}])");
-    expect(luauEnd).toContain("(?={{LUAU_DECLARATION_STOP}})");
-    expect(luauEnd).not.toContain("LUAU_STORY_");
-    expect(luau.end!.endsWith(SEPARATOR_STOP)).toBe(true);
-    expect(narrative.end!).not.toContain(SEPARATOR_STOP);
+    const luauEnds = patternEnds(luau.end!);
+    const narrativeEnds = patternEnds(narrative.end!);
+    const luauOwn = endsWritten("(?=$)", "(?=[;)\\]}])", "(?={{LUAU_DECLARATION_STOP}})", "(?={{WS}}*[|])");
+    const narrativeOwn = endsWritten(
+      "(?={{WS}}*(?:$|[&;)\\]}]))", "(?={{WS}}+{{LUAU_STORY_STATEMENT_START}})", "(?={{WS}}*{{LUAU_DECLARATION_STOP}})",
+      "{{LUAU_STORY_STATEMENT_AFTER_TYPE}}",
+    );
+    expect(luauEnds).toEqual(expect.arrayContaining([...luauOwn, ...endsWritten("(?=^)")]));
+    expect(narrativeEnds).toEqual(expect.arrayContaining([...narrativeOwn, ...endsWritten("(?=^)")]));
+    expect(luauEnds.filter((end) => narrativeOwn.includes(end))).toEqual([]);
+    expect(narrativeEnds.filter((end) => luauOwn.includes(end))).toEqual([]);
   });
 });
 
