@@ -12,9 +12,13 @@ const same=(a,b)=>identity(a)&&identity(b)&&a.pid===b.pid&&a.start===b.start;
 const stamp=value=>typeof value==='string'&&Number.isFinite(Date.parse(value));
 const uuid=value=>typeof value==='string'&&/^[a-f0-9]{8}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{12}$/.test(value);
 const boundary=Symbol('deadline');
-const bounded=(promise,ms)=>{
-  let timer;
-  return Promise.race([promise,new Promise(resolve=>{timer=setTimeout(()=>resolve(boundary),ms);})]).finally(()=>clearTimeout(timer));
+const systemClock={
+  now:()=>performance.now(),
+  after(ms,callback) {const timer=setTimeout(callback,ms);return ()=>clearTimeout(timer);},
+};
+const bounded=(promise,ms,clock)=>{
+  let cancel;
+  return Promise.race([promise,new Promise(resolve=>{cancel=clock.after(ms,()=>resolve(boundary));})]).finally(()=>cancel());
 };
 const ordinary=file=>{
   const stat=fs.lstatSync(file);
@@ -185,13 +189,13 @@ const compilerHeldUntilIdentified=(helper,preparationFile)=>['-NoProfile','-NonI
 
 export async function prepareOwnedRuntime({directory,cwd=directory,env=process.env,
   invocationId=randomUUID(),platform=process.platform,startupMs=60000,cleanupMs=10000,
-  identify=processIdentity,helperScript,onPreparation=()=>{},onLifecycle=()=>{}}) {
+  identify=processIdentity,clock=systemClock,helperScript,onPreparation=()=>{},onLifecycle=()=>{}}) {
   if(!['win32','linux'].includes(platform))throw new Error('Owned test children require Windows or Linux');
   if(!Number.isSafeInteger(startupMs)||startupMs<100||startupMs>60000
     ||!Number.isSafeInteger(cleanupMs)||cleanupMs<100||cleanupMs>10000)throw new Error('Invalid supervisor startup/cleanup bounds');
   if(!uuid(invocationId)||!path.isAbsolute(directory)||!path.isAbsolute(cwd))throw new Error('Invalid owned-runtime preparation');
-  const deadline=performance.now()+startupMs;
-  const remaining=()=>Math.max(0,Math.ceil(deadline-performance.now()));
+  const deadline=clock.now()+startupMs;
+  const remaining=()=>Math.max(0,Math.ceil(deadline-clock.now()));
   directory=fs.realpathSync.native(directory);
   const helper=helperScript??path.join(here,platform==='win32'?'test-suite-child-windows.ps1':'test-suite-child-linux.py');
   const assembly=path.join(directory,'test-suite-child-windows.exe'),bindings=[fileBinding(helper),fileBinding(path.join(here,'detached-launch.mjs'))];
@@ -247,11 +251,11 @@ export async function prepareOwnedRuntime({directory,cwd=directory,env=process.e
     launchError=error.message;
     try {if(processExists(child.pid))child.kill();} catch(killError) {diagnostics+=killError.message;}
   }
-  let closed=remaining()?await bounded(actualClose,remaining()):boundary;
+  let closed=remaining()?await bounded(actualClose,remaining(),clock):boundary;
   const preparationTimedOut=closed===boundary;
   if(closed===boundary) {
     try {child.kill();} catch(error) {launchError??=error.message;}
-    closed=await bounded(actualClose,cleanupMs);
+    closed=await bounded(actualClose,cleanupMs,clock);
   }
   const evidence={preparationProcess,preparationClose:closed===boundary?null:closed,
     preparationTimedOut,launchError,diagnostics,output};
@@ -303,9 +307,9 @@ export async function prepareOwnedRuntime({directory,cwd=directory,env=process.e
       });probe.stderr.on('data',chunk=>{probeDiagnostics+=chunk;});
       probe.stdin.on('error',error=>{probeError??=error.message;});
       probe.stdout.on('error',error=>{probeError??=error.message;});probe.stderr.on('error',error=>{probeError??=error.message;});
-      let probeClose=remaining()?await bounded(probeCompletion,remaining()):boundary;
+      let probeClose=remaining()?await bounded(probeCompletion,remaining(),clock):boundary;
       const probeTimedOut=probeClose===boundary||!remaining();
-      if(probeTimedOut) {try {probe.kill();} catch(error) {probeError??=error.message;} probeClose=await bounded(probeCompletion,cleanupMs);}
+      if(probeTimedOut) {try {probe.kill();} catch(error) {probeError??=error.message;} probeClose=await bounded(probeCompletion,cleanupMs,clock);}
       const probeEvidence={probeIdentity,probeClose:probeClose===boundary?null:probeClose,probeTimedOut,probeError,probeOutput,probeDiagnostics};
       if(probeClose===boundary)probeEvidence.probeDisposalErrors=disposeUnconfirmed(probe);
       try {synchronous(onLifecycle,{kind:'windows-capability',phase:probeClose===boundary?'unknown':'closed',
@@ -369,7 +373,7 @@ export async function prepareOwnedChild({directory,command,args=[],cwd,env=proce
   return prepared;
 }
 
-export async function runOwnedChild({prepared,reservationToken,env=process.env,identify=processIdentity,
+export async function runOwnedChild({prepared,reservationToken,env=process.env,identify=processIdentity,clock=systemClock,
   onPreparing=()=>{},onReady=()=>{},onAuthorize=()=>{},onStarted=()=>{},onEvent=()=>{},onPoll=()=>{}}) {
   const beforeHelper=action=>{
     try {return action();}
@@ -380,8 +384,8 @@ export async function runOwnedChild({prepared,reservationToken,env=process.env,i
   const {directory,command,args,cwd,timeoutMs,attemptId,platform,startupMs,cleanupMs,executable,helper}=prepared;
   const expected={version:1,directory,attemptId,reservationToken,launchNonce:prepared.launchNonce,platform,
     proofFile:path.join(directory,'tree-proof.json'),logFile:path.join(directory,'output.log')};
-  const startupDeadline=performance.now()+startupMs;
-  const remainingStartup=()=>Math.max(0,Math.ceil(startupDeadline-performance.now()));
+  const startupDeadline=clock.now()+startupMs;
+  const remainingStartup=()=>Math.max(0,Math.ceil(startupDeadline-clock.now()));
   const requireStartup=()=>{if(!remainingStartup())throw new Error('Supervisor startup deadline expired before launch authorization');};
   const requestFile=path.join(directory,'child-request.json');
   beforeHelper(()=>fs.writeFileSync(requestFile,JSON.stringify({...expected,command,args,cwd,timeoutMs,startupMs}),{flag:'wx'}));
@@ -430,7 +434,7 @@ export async function runOwnedChild({prepared,reservationToken,env=process.env,i
     if(!identity(expected.launcher))throw new Error('Supervisor launcher identity unavailable');
     synchronous(onPreparing,expected);
   } catch(error) {coordinationError=error.message;disconnect();}
-  let readyRow=remainingStartup()?await bounded(ready,remainingStartup()):boundary;
+  let readyRow=remainingStartup()?await bounded(ready,remainingStartup(),clock):boundary;
   if(readyRow===boundary) {
     protocolError='Supervisor startup deadline expired before launch authorization';
     disconnect();
@@ -458,7 +462,7 @@ export async function runOwnedChild({prepared,reservationToken,env=process.env,i
     catch(error) {coordinationError??=error.message;disconnect();}
   },1000);
   let close;
-  try {close=await bounded(completion,authorized?timeoutMs+cleanupMs+2000:cleanupMs);}
+  try {close=await bounded(completion,authorized?timeoutMs+cleanupMs+2000:cleanupMs,clock);}
   finally {clearInterval(poll);}
   if(close===boundary) {
     protocolError??='Supervisor exit unavailable; preserve the owned-tree reservation';
