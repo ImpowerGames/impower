@@ -25,6 +25,7 @@ import type { ElementState } from "../types/ElementState";
 import type { RefusedProps } from "../utils/refusedProps";
 import type { MessageWire } from "./ComposePort";
 import type { BeatWait } from "./Composition";
+import type { GroupTurn } from "./GroupTurn";
 import { wholeWrite } from "./LeftWrites";
 import type { WaitHolds } from "./WaitHolds";
 
@@ -69,6 +70,7 @@ export interface SwapComposer {
   settleGroup(work: () => IMessage[]): void;
   holdWords(beat: BeatWait, writes: readonly IMessage[]): (enters: boolean) => IMessage[];
   readonly holds: Pick<WaitHolds, "entered">;
+  readonly group: Pick<GroupTurn, "after">;
   noteEntry(write: IMessage, elements: readonly Element[]): void;
   splitWrite(write: IMessage, elements: readonly string[], beat?: BeatWait): IMessage;
 }
@@ -468,10 +470,12 @@ export class SwapGroups {
       const messages = group.kept.map((kept) => this.enteredMessage(kept));
       return [...messages, ...this.layoutMotion(), ...group.words.flatMap(({ enter }) => enter(true)), ...this._composer.holds.entered()];
     }, this._port.shownNow(), group.number, () => this.runEntries(group, unsent));
-    this.runEntries(group);
-    unsent.filter((element) => this._port.attached(element)).forEach((element) => this.mark(element, null));
-    this._entered += 1;
-    this.noteIdle();
+    this._composer.group.after(() => {
+      this.runEntries(group);
+      unsent.filter((element) => this._port.attached(element)).forEach((element) => this.mark(element, null));
+      this._entered += 1;
+      this.noteIdle();
+    });
   }
 
   protected runEntries({ entries }: SwapGroup, later: readonly Element[] = []): void {

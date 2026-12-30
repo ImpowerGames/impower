@@ -30,6 +30,7 @@ import { dropsPage, leavingIds, LineStart } from "../utils/togetherMotions";
 import type { ComposePort } from "./ComposePort";
 import type { BeatWait, Composition, CompositionKind, TakenMessage } from "./Composition";
 import type { SettledPictures } from "./SettledPictures";
+import { GroupTurn } from "./GroupTurn";
 import { LeftWrites } from "./LeftWrites";
 import { ShowingMarks } from "./ShowingMarks";
 import { WaitHolds } from "./WaitHolds";
@@ -67,7 +68,7 @@ export class BeatComposer {
 
   protected _beatRemovals = false;
 
-  protected _grouping = false;
+  readonly group = new GroupTurn();
 
   protected readonly _marks: ShowingMarks;
 
@@ -129,7 +130,7 @@ export class BeatComposer {
   }
 
   get grouping(): boolean {
-    return this._grouping;
+    return this.group.open;
   }
 
   holdStarted(element: Element, beat: BeatWait): void {
@@ -197,14 +198,7 @@ export class BeatComposer {
   }
 
   sendAlone(work: () => void): void {
-    this.flush();
-    const sent: IMessage[] = (this._alone = []);
-    try {
-      work();
-      this.flush();
-    } finally {
-      this._alone = undefined;
-    }
+    const sent = this.collect(work);
     if (sent.length > 0) {
       this._port.wire.send(
         this.directBatch(
@@ -215,25 +209,25 @@ export class BeatComposer {
   }
 
   enterGroup(work: () => IMessage[], time: number, number = this.startBeat(), entered: () => void = () => {}): void {
-    this.flush();
-    const sent: IMessage[] = (this._alone = []);
-    this._grouping = true;
-    try {
+    const enter = () => {
       const messages = work();
+      this._uiBatch.push(...messages);
       this.flush();
-      sent.push(...messages);
       entered();
       this.flush();
-    } finally {
-      this._alone = undefined;
-      this._grouping = false;
+    };
+    if (this.group.open) {
+      enter();
+      return;
     }
+    const sent = this.collect(() => this.group.run(enter));
     this.noteShowing();
     sent.push(...this.takeBatch());
     if (sent.length > 0) {
       this._uiOps += 1;
       this.sendBatch({ messages: sent, time }, number);
     }
+    this.group.runFollowers();
   }
 
   settleGroup(work: () => IMessage[]): void {
@@ -343,6 +337,17 @@ export class BeatComposer {
       const held = entered.map((write) => this.heldWrite(write as RequestMessage<string, WriteTextParams>));
       return question ? [...held, question] : held;
     };
+  }
+
+  entersWithWords(beat: BeatWait): boolean {
+    return this._words.entersWithWords(beat);
+  }
+
+  enterWithWords(beat: BeatWait, start: () => void, line: number, time: number): void {
+    this.enterGroup(() => {
+      start();
+      return [this._words.askWithEntry(beat, line)];
+    }, time, beat.number);
   }
 
   askEntered(beat: BeatWait, line: number): void {
@@ -470,6 +475,10 @@ export class BeatComposer {
   }
 
   follow(number: number | undefined, work: () => void): void {
+    if (this.group.open && number !== undefined) {
+      this.group.after(() => this.follow(number, work));
+      return;
+    }
     if (number === undefined || this._compose || this._alone) {
       work();
       return;
@@ -656,6 +665,18 @@ export class BeatComposer {
     if (!this.take(msg)) {
       this._port.wire.send(msg);
     }
+  }
+
+  protected collect(work: () => void): IMessage[] {
+    this.flush();
+    const sent: IMessage[] = (this._alone = []);
+    try {
+      work();
+      this.flush();
+    } finally {
+      this._alone = undefined;
+    }
+    return sent;
   }
 
   protected takeBatch(): IMessage[] {

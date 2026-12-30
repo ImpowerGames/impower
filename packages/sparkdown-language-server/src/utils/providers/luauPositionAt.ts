@@ -1,5 +1,5 @@
 import GRAMMAR_DEFINITION from "@impower/sparkdown/language/sparkdown.language-grammar.json";
-import { COMMENT, endKeywordOf, flowBlocksAround, isOneLineStorySet, nodeBefore, opensAlternator, parentInStatement, STORY_SETS, storyAlternatorArms } from "@impower/sparkdown/src/compiler/syntax";
+import { blockCommentOpener, COMMENT, endKeywordOf, flowBlocksAround, isOneLineStorySet, nodeBefore, opensAlternator, parentInStatement, STORY_SETS, storyAlternatorArms } from "@impower/sparkdown/src/compiler/syntax";
 import { getStack } from "@impower/textmate-grammar-tree/src/tree/utils/getStack";
 import { type SyntaxNode, type Tree } from "@lezer/common";
 import { STREAM_BODIES } from "./addPropHelp";
@@ -87,8 +87,7 @@ export const insideComment = (tree: Tree, offset: number, read: Read): boolean =
   if (!comment || offset <= textStart(comment.node, read)) return false;
   if (COMMENT_CLOSER_NODE.test(comment.name)) return offset < textEnd(comment.node, read);
   const text = read(comment.from, comment.to).trim();
-  const long = /^--\[(=*)\[/.exec(text);
-  const closer = long ? `]${long[1]}]` : text.startsWith("/*") ? "*/" : undefined;
+  const closer = blockCommentOpener(text)?.closer ?? (text.startsWith("/*") ? "*/" : undefined);
   return !closer || !text.endsWith(closer) || offset < textEnd(comment.node, read);
 };
 
