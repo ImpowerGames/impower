@@ -216,7 +216,7 @@ function keysOf(fields: readonly ConfigField[], location: Location): AstExprTabl
 
 interface WrittenPlace {
   type: AstType;
-  place: AstExpr;
+  places: readonly AstExpr[];
 }
 
 const endsOf = (expr: AstExpr): AstExpr[] => [expr, ...branchesOf(expr).flatMap(endsOf)];
@@ -319,8 +319,9 @@ class DefinitionValues {
 
   unit(): LuauUnit[] {
     for (const { level, type } of this.reading.openAnnotations) {
-      const expected = type && this.expected([...level, OPEN_KEY]);
-      if (expected && !this.isLocal(type)) this.typeFits(type, expected);
+      const path = [...level, OPEN_KEY];
+      const expected = type && this.expected(path);
+      if (expected && !this.isLocal(type)) this.typeFits(type, expected, path);
     }
     this.fields(this.reading, [], false);
     if (this.found.length === 0) return [];
@@ -350,7 +351,7 @@ class DefinitionValues {
       if (field.kind === "field" && field.typeTo !== undefined) this.annotatedField(field, value, at);
       else {
         const isUnderMark = field.kind === "field" && open !== undefined;
-        const held = isUnderMark ? open.type && !this.isLocal(open.type) && { type: open.type, place: valueOfType(HIDDEN, open.type) } : around && around !== "kind" && { type: around.type, place: within(around.place, key) };
+        const held = isUnderMark ? open.type && !this.isLocal(open.type) && { type: open.type, places: [valueOfType(HIDDEN, open.type)] } : around && around !== "kind" && { type: around.type, places: this.placesWithin(around.places, path, key) };
         this.plainField(value, at, around === "kind" && !open?.type ? around : held || undefined, isInOpen || isUnderMark, isInList || (field.kind === "item" && makesList), field);
       }
     }
@@ -361,7 +362,7 @@ class DefinitionValues {
     if (!type || this.isLocal(type)) return;
     const expected = this.expected(path);
     if (expected) this.annotation(field, type, expected, path);
-    this.typedValue(value, path, type, valueOfType(HIDDEN, type));
+    this.typedValue(value, path, type, [valueOfType(HIDDEN, type)]);
   }
 
   private isLocal(type: AstType): boolean {
@@ -381,7 +382,7 @@ class DefinitionValues {
     } else if (!value.reported && expected) {
       if (expected.inner.length === 0 || !this.isMisnamed(field, path)) this.value(value.expr, expected, path);
     }
-    else if (held && !isOfKind) this.typedValue(value, path, held.type, held.place);
+    else if (held && !isOfKind) this.typedValue(value, path, held.type, held.places);
   }
 
   private isMisnamed(field: ConfigField, path: readonly string[]): boolean {
@@ -402,9 +403,17 @@ class DefinitionValues {
 
   private withMapEntries(expected: ExpectedType, path: readonly string[]): readonly TypedPlace[] {
     const outside = path.length - expected.inner.length;
-    const isEntry = (step: string, at: number): boolean => step !== ITEM && this.knownMap(path.slice(0, outside + at))?.keys.includes(step) === false;
-    const mapEntries = new Set(expected.inner.flatMap((step, at) => (isEntry(step, at) ? [at] : [])));
+    const mapEntries = new Set(expected.inner.flatMap((step, at) => (this.isMapEntry(path.slice(0, outside + at), step) ? [at] : [])));
     return mapEntries.size > 0 ? [expected, { ...expected, mapEntries }] : [expected];
+  }
+
+  private isMapEntry(path: readonly string[], key: string): boolean {
+    return key !== ITEM && this.knownMap(path)?.keys.includes(key) === false;
+  }
+
+  private placesWithin(places: readonly AstExpr[], path: readonly string[], key: string): AstExpr[] {
+    const steps = this.isMapEntry(path, key) ? [key, ITEM] : [key];
+    return places.flatMap((place) => steps.map((step) => within(place, step)));
   }
 
   private expected(path: readonly string[]): ExpectedType | undefined {
@@ -446,7 +455,7 @@ class DefinitionValues {
     const isUntyped = expected.written === "";
     if (isUntyped && value.kind === "table" && isList(value)) this.add(valueOfType(type.location, type), this.wholeType(expected));
     else if (isUntyped && value.kind === "scalar") this.add(valueOfType(type.location, type), this.typeGiven(value.expr, expected, path));
-    else this.typeFits(type, expected);
+    else this.typeFits(type, expected, path);
   }
 
   private typedIn(expected: ExpectedType): string {
@@ -468,16 +477,16 @@ class DefinitionValues {
     return isUntyped ? this.wholeType(expected) : typeAt(this.target.type, expected);
   }
 
-  private typeFits(type: AstType, expected: ExpectedType): void {
-    this.check(valueOfType(type.location, type), expected);
+  private typeFits(type: AstType, expected: ExpectedType, path: readonly string[]): void {
+    this.check(valueOfType(type.location, type), expected, path);
   }
 
-  private typedValue(value: ConfigValue, path: readonly string[], type: AstType, place: AstExpr): void {
+  private typedValue(value: ConfigValue, path: readonly string[], type: AstType, places: readonly AstExpr[]): void {
     if (value.kind === "table") {
       for (const field of value.fields) {
         if (field.kind === "pending" || (field.kind === "item" && field.misread)) continue;
         const key = field.kind === "field" ? field.key : ITEM;
-        this.typedValue(field.value, [...path, key], type, within(place, key));
+        this.typedValue(field.value, [...path, key], type, this.placesWithin(places, path, key));
       }
       return;
     }
@@ -488,7 +497,7 @@ class DefinitionValues {
     if (known) this.keepFromMark(value);
     const elsewhere = known ? undefined : this.typeOfValue(value.expr, path, written);
     const given = known ?? (elsewhere && valueOfType(location, typeNamed(elsewhere)));
-    if (given) this.add(given, new AstTypeTypeof(HIDDEN, place));
+    if (given) for (const place of places) this.add(given, new AstTypeTypeof(HIDDEN, place));
   }
 
   private value(expr: AstExpr, expected: ExpectedType, path: readonly string[]): void {
@@ -521,9 +530,10 @@ class DefinitionValues {
     const isEmpty = !elsewhere && this.document.definitions.held.startsEmpty(this.around.statement, expr);
     const value = isEmpty ? new AstExprTable(expr.location, []) : elsewhere && given === expr ? valueOfType(expr.location, typeNamed(elsewhere)) : withSettledParts(given, keepsWords);
     const mayBeNil = !clears && (this.around.nilIsNoValue || annotation === undefined) && mayGiveNil(expr);
-    for (const place of this.withMapEntries(expected, path)) this.add(value, this.typeTaking(this.typeGiven(expr, place, path), expected, mayBeText, mayBeNil));
+    const places = this.withMapEntries(expected, path);
+    for (const place of places) this.add(value, this.typeTaking(this.typeGiven(expr, place, path), expected, mayBeText, mayBeNil));
     if (annotation === undefined || takesNoTable(expected)) return;
-    for (const text of this.textsIn(expr)) this.add(text, kindTypeAt(this.target.type, expected));
+    for (const text of this.textsIn(expr)) for (const place of places) this.add(text, kindTypeAt(this.target.type, place));
   }
 
   private textsIn(expr: AstExpr): AstExpr[] {
@@ -616,7 +626,7 @@ class DefinitionValues {
     const location = this.places.locationOf(value);
     const shape = isListOfScalars(expected) ? valueOfType(location, namedTableType(fields)) : tableShape(fields, location);
     if (!isWrong) this.tablesGiven.push(location);
-    this.check(isWrong ? shape : keysOf(fields, location), expected);
+    this.check(isWrong ? shape : keysOf(fields, location), expected, path);
     return isWrong;
   }
 
@@ -635,7 +645,7 @@ class DefinitionValues {
       if (field.kind === "field" && declared.has(field.key)) continue;
       const location = this.keyLocation(field) ?? this.places.locationOf(field.value);
       if (this.hasError(location)) continue;
-      for (const place of this.withMapEntries(expected, path)) this.add(new AstExprTable(HIDDEN, [this.entryAt(field, location)]), typeAt(this.target.type, place), undefined, location);
+      this.check(new AstExprTable(HIDDEN, [this.entryAt(field, location)]), expected, path, location);
     }
   }
 
@@ -659,14 +669,14 @@ class DefinitionValues {
 
   private tableGiven(location: Location, fields: readonly ConfigField[], expected: ExpectedType): void {
     this.tablesGiven.push(location);
-    this.check(tableShape(fields, location), { ...expected, path: this.document.definitions.held.tablePlaceOf(this.target, expected), inner: [] });
+    this.check(tableShape(fields, location), { ...expected, path: this.document.definitions.held.tablePlaceOf(this.target, expected), inner: [] }, []);
   }
 
   private listGiven(location: Location, fields: readonly ConfigField[], expected: ExpectedType, path: readonly string[]): void {
     if (this.isReplaced(path)) return;
     const declaredIn = this.typedIn(expected);
     const place = this.document.definitions.held.listPlaceOf(this.target, { ...expected, declaredIn });
-    this.check(valueOfType(location, listType(fields)), { ...expected, declaredIn, path: place, inner: [] });
+    this.check(valueOfType(location, listType(fields)), { ...expected, declaredIn, path: place, inner: [] }, []);
   }
 
   private isReplaced(path: readonly string[]): boolean {
@@ -710,8 +720,8 @@ class DefinitionValues {
     return this.document.text.slice(starts[start.line]! + start.character, starts[end.line]! + end.character);
   }
 
-  private check(value: AstExpr, expected: ExpectedType): void {
-    this.add(value, typeAt(this.target.type, expected));
+  private check(value: AstExpr, expected: ExpectedType, path: readonly string[], location = value.location): void {
+    for (const place of this.withMapEntries(expected, path)) this.add(value, typeAt(this.target.type, place), undefined, location);
   }
 
   private add(value: AstExpr, type: AstType, message?: string, location = value.location): void {

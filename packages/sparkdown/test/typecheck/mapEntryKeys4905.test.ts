@@ -46,6 +46,11 @@ describe("a key that a map does not take (I-4905)", { timeout: LIMIT }, () => {
     ["a name with a wrong value", "{ [Mood]: color }", "loud = 3, calm = 4"],
     ["a name where the keys are booleans", "{ [boolean]: color }", 'loud = color.red, ["calm"] = 3'],
     ["a name where the keys are words or numbers", "{ [Mood | number]: color }", "loud = color.red, [4] = color.red, calm = color.red"],
+    ["a text for a table under a name that is no key", "{ [Mood]: { town: string? } }", 'calm = "hi", loud = "hi"'],
+    ["a text for a table in a map in a map", "{ [Mood]: { [Mood]: { town: string? } } }", 'calm = { loud = "hi" }, loud = { calm = "hi" }'],
+    ["a table under a name that is no key", "{ [Mood]: { town: string } }", "loud = { town = 3 }"],
+    ["a list under a name that is no key", "{ [Mood]: { color } }", "loud = { color.red, 3 }"],
+    ["text for a list under a name that is no key", "{ [Mood]: { color } }", 'loud = "hi"'],
     ["a name in a map in a map", "{ [Mood]: { [Mood]: color } }", "calm = { loud = color.red }, loud = { bad = 3 }"],
     ["a map in a map", "{ [string]: Colors }", "a = { color.red }, [2] = { [3] = color.red }"],
     ["a map in a list", "{ Colors }", "{ color.red }, { [3] = color.red }"],
@@ -107,6 +112,25 @@ describe("where a map is given (I-4905)", { timeout: LIMIT }, () => {
     expect(await inBothModes(kind + lines("function make()", "  define atlas.coast {", ...block, "  }", "end") + SCENE)).toEqual(names);
     const maps = TYPES + lines("define atlas {", "  maps { ...: { [Mood]: color } }", "}", "define atlas.town { maps { a = { loud = color.red, calm = 3 } } }");
     expect(await inBothModes(maps + inScene("& print(new atlas { maps = { a = { loud = color.red } } })"))).toEqual([mismatch("loud"), mismatch("3"), mismatch("loud")]);
+  });
+
+  test("a table that lacks a field, in a list under a name that is no key", async () => {
+    const given = "calm = { {} }, loud = { {} }";
+    for (const make of [defining, making]) expect(await inBothModes(make("{ [Mood]: { { town: string } } }", given))).toEqual(["{} MissingProperties", mismatch("loud"), "{} MissingProperties"]);
+  });
+
+  test("a store's value under a name that is no key, for the type of the kind, of the definition and of its `...`", async () => {
+    const stores = lines('store tone = "wild"') + TYPES;
+    const found = [mismatch("loud"), mismatch("tone")];
+    const given = "{ loud = tone }";
+    expect(await inBothModes(stores + lines("define atlas {", "  map: { [Mood]: Mood } = {}", "}", `define atlas.town { map = ${given} }`) + SCENE)).toEqual(found);
+    expect(await inBothModes(stores + lines("define atlas {", `  map: { [Mood]: Mood } = ${given}`, "}") + SCENE)).toEqual(found);
+    expect(await inBothModes(stores + lines("define atlas {", "  maps { ... }", "}", "define atlas.town {", "  maps {", "    ...: { [Mood]: Mood }", `    a = ${given}`, "  }", "}") + SCENE)).toEqual(found);
+  });
+
+  test("a type that a definition writes under a name that is no key", async () => {
+    const own = lines("define atlas.town {", "  map {", "    loud: number = 3", "  }", "}");
+    expect(await inBothModes(kindOf("{ [Mood]: color }") + own + SCENE)).toEqual([mismatch("loud"), mismatch("number")]);
   });
 
   test("a name that the kind's own default has is reported there and where it is written again", async () => {
