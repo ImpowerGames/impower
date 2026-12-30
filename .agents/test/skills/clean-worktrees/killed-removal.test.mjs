@@ -6,7 +6,6 @@ import os from "node:os";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 import { LOG_NAME, liveDeps, main, readLogRows } from "../../../skills/clean-worktrees/clean-worktrees.mjs";
-import { killedTreeView } from "../../../skills/clean-worktrees/killed-removal.mjs";
 
 const SELF = fileURLToPath(import.meta.url);
 const STATES = ["git-gone", "git-kept", "record-gone", "both-gone"];
@@ -254,6 +253,7 @@ await check("git-gone: the .git that git's record stands in for is read from the
   const f = fixture();
   f.kill("git-gone");
   const dotGit = path.join(f.tree, ".git");
+  const { killedTreeView } = await import("../../../skills/clean-worktrees/killed-removal.mjs");
   const { readFile } = killedTreeView(f.tree, f.record, liveDeps);
   assert.equal(readFile(dotGit), `gitdir: ${f.record}\n`);
   fs.writeFileSync(dotGit, "gitdir: elsewhere\n");
