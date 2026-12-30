@@ -46,6 +46,9 @@ export const presetOrder = (values: readonly SaveValue[]): SaveValue[] => {
     .map(({ value }) => value);
 };
 
+const continuesRun = ({ draw, turn, visitedAt }: StartPreset): boolean =>
+  draw !== undefined || turn !== undefined || visitedAt !== undefined;
+
 export const storyPositions = (
   vm: PositionedVm,
   root: ProgramRoot,
@@ -55,13 +58,17 @@ export const storyPositions = (
     args?: readonly Literal[],
     preset?: StartPreset,
   ): StartFailure | null => {
-    if (flow === START_FLOW_NAME && !args?.length) {
+    const atBeginning = flow === START_FLOW_NAME && !args?.length;
+    if (atBeginning && !(preset && continuesRun(preset))) {
       if (preset && preset.values.length > 0) {
         vm.applySaveValues(presetOrder(preset.values));
       }
       return null;
     }
-    const started = vm.start({ kind: "flow", name: flow, args: args ?? [] }, preset);
+    const started = vm.start(
+      atBeginning ? { kind: "beginning" } : { kind: "flow", name: flow, args: args ?? [] },
+      preset,
+    );
     return started.ok ? null : started.failure;
   };
   return {
