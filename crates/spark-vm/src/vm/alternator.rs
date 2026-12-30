@@ -75,7 +75,7 @@ mod tests {
         Statement::new(&code)
     }
 
-    /// The arms that the alternators `names` deal by turns in the story made with `seed`, over `turns` turns of each.
+    /// The arms that the story of `vm` deals in its first run when it is made anew with `seed`, in the order it deals them.
     fn dealt(vm: &mut Vm<Silent>, seed: i64) -> Vec<u8> {
         vm.reset(Some(seed));
         let ran = vm.run(&RunOptions::default());

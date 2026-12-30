@@ -143,6 +143,7 @@ impl Story {
     pub(super) fn stop(&mut self) {
         while self.end_thread(0) {}
         self.halt();
+        self.last_sequence = None;
         self.choices.clear();
         self.frames.reset();
     }

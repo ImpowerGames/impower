@@ -1132,6 +1132,7 @@ mod tests {
 
         vm.end();
         assert_eq!(vm.standing().status, Status::Stopped);
+        assert_eq!(vm.story.last_sequence, None);
         assert!(matches!(run(&mut vm), Stop::Ended { ending: None, .. }));
 
         vm.reset(None);

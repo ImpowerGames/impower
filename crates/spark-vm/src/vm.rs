@@ -186,7 +186,7 @@ pub(crate) struct Story {
     beginning: Option<Beginning>,
     position: Option<Position>,
     previous: Option<Address>,
-    /// The sequence of the instruction that the thread which runs executed last. It stays through the end of a run, a call and an error that the story handled.
+    /// The sequence of the instruction that the thread which runs executed last, or `None` where the story has executed none since it was placed. It stays through the end of a run, a call and an error that the story handled.
     last_sequence: Option<SequenceId>,
     executing: Option<Position>,
     running: Option<Address>,
