@@ -14,6 +14,7 @@ export interface Painted {
   place: PaintPlace;
   pinned?: boolean;
   under?: (el: HTMLElement) => boolean;
+  on?: ReadonlySet<HTMLElement>;
 }
 
 export type PaintStyles = Map<HTMLElement, Record<string, string>>;
@@ -63,7 +64,7 @@ const lasts = (el: HTMLElement, style: CSSStyleDeclaration, among: readonly stri
   return names.some((name) => !passing.has(name));
 };
 
-export const paintPlace = (el: HTMLElement): PaintPlace => {
+const ownPlace = (el: HTMLElement): PaintPlace => {
   const view = el.ownerDocument.defaultView;
   if (!view) {
     return NOWHERE;
@@ -105,16 +106,95 @@ export const holdsPlaced = (el: HTMLElement): boolean =>
       return display !== "none" && !child.hasAttribute(LEAVING_ATTRIBUTE) && (position === "absolute" || holdsPlaced(child));
     }));
 
+const CLEAR = /^(?:transparent|rgba\(.*,\s*0\)|.*\/\s*0\s*\)|)$/;
+
+const TRANSLUCENT = /^rgba\(|\//;
+
+const fills = ({ backgroundColor, backgroundImage }: CSSStyleDeclaration): boolean =>
+  !CLEAR.test(backgroundColor) || !/^(?:none|)$/.test(backgroundImage);
+
 export const paints = (style: CSSStyleDeclaration): boolean =>
-  !/^(?:transparent|rgba\(.*,\s*0\)|.*\/\s*0\s*\)|)$/.test(style.backgroundColor) ||
-  !/^(?:none|)$/.test(style.backgroundImage) ||
+  fills(style) ||
   !/^(?:none|)$/.test(style.boxShadow) ||
   /[1-9]/.test(style.borderWidth);
 
-const paintsBehind = (el: HTMLElement | null): boolean =>
-  el != null && !paintPlace(el).context && (paints(styleOf(el)) || paintsBehind(el.parentElement));
+const REPLACED = "img, canvas, video, svg, iframe, object, embed, input, textarea, select, progress, meter";
 
-const placesIn = (el: HTMLElement): Painted[] => childrenOf(el).map((child) => ({ el: child, place: paintPlace(child) }));
+const holdsUnplaced = (el: HTMLElement): boolean =>
+  el.matches(REPLACED) ||
+  Array.from(el.childNodes).some(({ nodeType, textContent }) => nodeType === 3 && textContent?.trim()) ||
+  decorations(el).some(({ position }) => position === "static");
+
+const NOTHING = Number.POSITIVE_INFINITY;
+
+const placedContent = (el: HTMLElement, buried = false): number | undefined => {
+  if (holdsUnplaced(el) || (!buried && paints(styleOf(el)))) {
+    return undefined;
+  }
+  const layers = decorations(el).map(({ zIndex }) => Number.parseInt(zIndex, 10) || 0);
+  for (const child of childrenOf(el)) {
+    if (styleOf(child).display !== "none" && !child.hasAttribute(LEAVING_ATTRIBUTE)) {
+      const { positioned, z } = ownPlace(child);
+      const layer = positioned ? z : placedContent(child);
+      if (layer === undefined) {
+        return undefined;
+      }
+      if (layer !== NOTHING) {
+        layers.push(layer);
+      }
+    }
+  }
+  if (layers.length === 0 && !buried) {
+    return NOTHING;
+  }
+  const raised = layers.filter((z) => z >= 0);
+  return raised.length > 0 && (buried || raised.length === layers.length) ? Math.min(...raised) : undefined;
+};
+
+export const paintPlace = (el: HTMLElement, buried = false): PaintPlace => {
+  const place = ownPlace(el);
+  const z = place.positioned || !el.ownerDocument.defaultView ? undefined : placedContent(el, buried);
+  return z === undefined ? place : { ...place, z: z === NOTHING ? 0 : z, positioned: true };
+};
+
+interface Backing {
+  fits: (style: CSSStyleDeclaration, placed: boolean) => boolean;
+  shows: (style: CSSStyleDeclaration) => boolean;
+}
+
+const COVERS: Backing = { fits: fills, shows: ({ opacity }) => opacity !== "0" };
+
+const HIDES: Backing = {
+  fits: ({ backgroundColor }, placed) => placed && !CLEAR.test(backgroundColor) && !TRANSLUCENT.test(backgroundColor),
+  shows: ({ opacity }) => /^(?:1|)$/.test(opacity),
+};
+
+const backs = (el: HTMLElement, over: DOMRect, backing: Backing, within = false): boolean => {
+  const { left, top, right, bottom } = el.getBoundingClientRect();
+  const around = right > left && bottom > top && left <= over.left && top <= over.top && right >= over.right && bottom >= over.bottom;
+  if ((!around && el.childElementCount === 0) || el.hasAttribute(LEAVING_ATTRIBUTE)) {
+    return false;
+  }
+  const style = styleOf(el);
+  const { positioned, z } = ownPlace(el);
+  if (style.display === "none" || !backing.shows(style) || z < 0) {
+    return false;
+  }
+  const placed = within || positioned;
+  return (
+    (around && style.visibility !== "hidden" && backing.fits(style, placed)) ||
+    childrenOf(el).some((child) => backs(child, over, backing, placed))
+  );
+};
+
+export const covers = (el: HTMLElement, over: DOMRect): boolean => backs(el, over, COVERS);
+
+export const hides = (el: HTMLElement, over: DOMRect): boolean => backs(el, over, HIDES);
+
+const paintsBehind = (el: HTMLElement | null): boolean =>
+  el != null && !ownPlace(el).context && (paints(styleOf(el)) || paintsBehind(el.parentElement));
+
+const placesIn = (el: HTMLElement): Painted[] => childrenOf(el).map((child) => ({ el: child, place: ownPlace(child) }));
 
 const sinks = (el: HTMLElement, children: readonly Painted[]): boolean =>
   decorations(el).some(({ zIndex }) => Number.parseInt(zIndex, 10) < 0) ||
@@ -125,7 +205,8 @@ const wanted = (children: readonly Painted[]): Slot[] => {
   const order = [...natural].sort((a, b) => compare({ ...a.place, index: a.index }, { ...b.place, index: b.index }));
   for (const slot of natural) {
     const at = order.indexOf(slot);
-    const over = order.findIndex((other, i) => i < at && other.place.z === slot.place.z && slot.under?.(other.el));
+    const floor = order.findLastIndex((other, i) => i < at && !other.under && !slot.under?.(other.el) && slot.on?.has(other.el));
+    const over = order.findIndex((other, i) => i > floor && i < at && other.place.z === slot.place.z && slot.under?.(other.el));
     if (over >= 0) {
       order.splice(at, 1);
       order.splice(over, 0, slot);

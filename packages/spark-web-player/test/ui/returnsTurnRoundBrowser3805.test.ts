@@ -651,6 +651,27 @@ mia: [[show portrait mia@angry]] Through the window, which is a long way down, s
     });
   }, 60_000);
 
+  test("the page is not settled while its first line is finished and waits to be drawn (#4968)", async () => {
+    const source = `${PEOPLE}
+layout main {
+  guest { image }
+  content.told #kind=action #clear { text }
+}
+
+${card("guest")}
+${scene("[[show guest mia@happy]]\n<speed=0>One.")}`;
+    await inPage(source, async (page) => {
+      await page.evaluate(() => {
+        const start = window.setTimeout.bind(window) as (run: TimerHandler, ms?: number) => number;
+        window.setTimeout = ((run: TimerHandler, ms = 0) => start(run, ms + 1000)) as typeof window.setTimeout;
+      });
+      await call(page, "boot", source, css, true);
+      await call(page, "settled");
+      const seen = await call<Shown[]>(page, "look", ".guest");
+      expect(seen.map(({ picture, shown, presence }) => [picture, shown, presence])).toEqual([["happy", 1, null]]);
+    });
+  }, 60_000);
+
   test("a step back during the return and a preview show the settled cast", async () => {
     await inPage(stage({}), async (page) => {
       await quickly(page, ".actor");
