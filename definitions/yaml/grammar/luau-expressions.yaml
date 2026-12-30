@@ -406,7 +406,7 @@ repository:
     name: variable.other.readwrite.unit.luau
     match: (?<!\.)[.][.][.](?!\.)
 
-  # lookaround: LuauAccessPath begins on the same `image.`, so no order of the two separates them, and it keeps a `:` whose call arguments start on its line.
+  # lookaround: LuauAccessPath begins on the same `image.`, so no order, split or parent `end:` separates the two. It keeps a `:` whose call arguments start on its line, and a word that goes on past an option stops the match from backing off to a part of what is written.
   LuauPictureReference:
     match: (?<#LuauVariableName>image)(?<#LuauAccessorOperator>[.])(?<#LuauPropertyName>{{LUAU_IDENTIFIER}})(?<#AssetCommandFilter>{{LUAU_PICTURE_OPTION}}+)(?!{{LUAU_PICTURE_OPTION_GOES_ON}}){{LUAU_VALUE_OPERATOR_AHEAD}}
 

@@ -96,21 +96,45 @@ describe("a picture reference is checked as its parts are (I-4766)", () => {
     expect(reportsOf(avatar("image.mia:nosuch") + SCENE)).toEqual(inScript);
   });
 
-  test("a reference written slightly wrong is an error on its value, and holds no picture", () => {
-    for (const [written, errors] of [
-      ["image.mia: sad", ["Expected function call arguments after '('"]],
-      ["image.mia.sad", ["Cannot find item or path named `image.mia.sad`"]],
-      ["image.mia:face.sad.happy", ["Expected '(', '{' or <string> when parsing function call, got '.'"]],
-      ["image.mia:face-sad", ["Initial value must be a number, string, boolean, or reference"]],
-      ["images.mia:sad", ["Expected function call arguments after '('"]],
+  test("a reference written slightly wrong is an error on its value, and holds no look", () => {
+    const plain = { $type: "image", $name: "mia" };
+    for (const [written, errors, held] of [
+      ["image.mia: sad", ["Expected function call arguments after '('"], ""],
+      ["image.mia.sad", ["Cannot find item or path named `image.mia.sad`"], ""],
+      ["image.mia:face.sad.happy", ["Expected '(', '{' or <string> when parsing function call, got '.'"], ""],
+      ["image.mia:face-sad", ["Initial value must be a number, string, boolean, or reference"], ""],
+      ["images.mia:sad", ["Expected function call arguments after '('"], ""],
+      ["mia:face.sad", ["Expected '(', '{' or <string> when parsing function call, got '.'"], ""],
+      ["image.:face.sad", ["Expected '(', '{' or <string> when parsing function call, got '.'", "Expected identifier, got ':'"], ""],
+      ["image.mia face.sad", ["Incomplete statement: expected assignment or a function call"], plain],
     ] as const) {
       const text = avatar(written) + SCENE;
       const program = compile(text);
       const reports = reportsOf(text, program).filter(({ severity }) => severity === 1);
       expect(reports.map(({ message }) => message), written).toEqual(errors);
-      expect(reports.every((report) => report.written && written.startsWith(report.written)), written).toBe(true);
-      expect(program.context?.["character"]?.["MIA"]?.avatar, written).toBe("");
+      expect(reports.every((report) => report.written && written.includes(report.written)), written).toBe(true);
+      expect(program.context?.["character"]?.["MIA"]?.avatar, written).toEqual(held);
     }
+  });
+
+  test("a reference with no option after its colon is an error, and holds no picture", () => {
+    const text = avatar("image.mia:") + SCENE;
+    const program = compile(text);
+    expect(reportsOf(text, program).filter(({ severity }) => severity === 1).map(({ message }) => message)).toEqual([
+      "Expected identifier when parsing method name, got '}'",
+      "Expected '(', '{' or <string> when parsing function call, got '}'",
+    ]);
+    expect(program.context?.["character"]?.["MIA"]?.avatar).toBe("");
+    expect(looksOf(program)).toEqual([]);
+  });
+
+  test("an option that ends in a dot keeps its finished part, and the field below it", () => {
+    const text = lines("define character.MIA {", "  avatar = image.mia:face.", '  name = "Mia"', "}") + SCENE;
+    const program = compile(text);
+    expect(reportsOf(text, program).filter(({ severity }) => severity === 1)).toEqual([
+      { written: ".", message: "Expected identifier when parsing expression, got '.'", severity: 1 },
+    ]);
+    expect(program.context?.["character"]?.["MIA"]).toMatchObject({ name: "Mia", avatar: { $type: "filteredimage", $name: "mia:face" } });
   });
 
   test("an edit of an option leaves what a new compile of the same text gives", () => {
@@ -142,6 +166,12 @@ describe("Luau keeps the forms it already reads (I-4766)", () => {
       const program = compile(lines("function pick()", `  return ${call}`, "end") + SCENE);
       expect(looksOf(program), call).toEqual([]);
     }
+  });
+
+  test("two colons stay a type cast of the plain picture", () => {
+    const program = compile(avatar("image.mia::face.sad") + SCENE);
+    expect(looksOf(program)).toEqual([]);
+    expect(program.context?.["character"]?.["MIA"]?.avatar).toEqual({ $type: "image", $name: "mia" });
   });
 
   test("a reference that is not finished takes no text of the next line", () => {
