@@ -69,6 +69,8 @@ export class BeatComposer {
 
   protected _grouping = false;
 
+  protected _groupFollowers: (() => void)[] = [];
+
   protected readonly _marks: ShowingMarks;
 
   protected readonly _words: WordWaits;
@@ -215,6 +217,10 @@ export class BeatComposer {
   }
 
   enterGroup(work: () => IMessage[], time: number, number = this.startBeat()): void {
+    if (this._grouping) {
+      this._uiBatch.push(...work());
+      return;
+    }
     this.flush();
     const sent: IMessage[] = (this._alone = []);
     this._grouping = true;
@@ -232,6 +238,7 @@ export class BeatComposer {
       this._uiOps += 1;
       this.sendBatch({ messages: sent, time }, number);
     }
+    this._groupFollowers.splice(0).forEach((follow) => follow());
   }
 
   settleGroup(work: () => IMessage[]): void {
@@ -341,6 +348,17 @@ export class BeatComposer {
       const held = entered.map((write) => this.heldWrite(write as RequestMessage<string, WriteTextParams>));
       return question ? [...held, question] : held;
     };
+  }
+
+  entersWithWords(beat: BeatWait): boolean {
+    return this._words.entersWithWords(beat);
+  }
+
+  enterWithWords(beat: BeatWait, start: () => void, line: number, time: number): void {
+    this.enterGroup(() => {
+      start();
+      return [this._words.askWithEntry(beat, line)];
+    }, time, beat.number);
   }
 
   askEntered(beat: BeatWait, line: number): void {
@@ -468,6 +486,10 @@ export class BeatComposer {
   }
 
   follow(number: number | undefined, work: () => void): void {
+    if (this._grouping && number !== undefined) {
+      this._groupFollowers.push(() => this.follow(number, work));
+      return;
+    }
     if (number === undefined || this._compose || this._alone) {
       work();
       return;

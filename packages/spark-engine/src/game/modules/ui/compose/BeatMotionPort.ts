@@ -21,6 +21,8 @@ export interface BeatMotionComposer {
   afterSent(work: () => void): void;
   end(options: { time: number; swap?: boolean; after?: string[] }): Promise<void>;
   waitingText(write: IMessage): WaitingText | undefined;
+  entersWithWords(beat: BeatWait): boolean;
+  enterWithWords(beat: BeatWait, start: () => void, line: number, time: number): void;
   askEntered(beat: BeatWait, line: number): void;
   flush(): void;
   leave(messages: readonly IMessage[]): void;
