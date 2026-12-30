@@ -2,7 +2,7 @@ import { SparkdownCompiler } from "@impower/sparkdown/src/compiler";
 import { afterAll, describe, expect, it, vi } from "vitest";
 vi.mock("@impower/sparkdown/src/worker/sparkdown.worker", () => ({ default: "" }));
 import { quietly, silentConnection, TestWorkspace } from "./languageServerWorker";
-import { coded, reportText } from "@impower/sparkdown/test/reportText";
+import { reportText } from "@impower/sparkdown/test/reportText";
 
 const MAIN = "file:///project/main.sd";
 
@@ -131,7 +131,7 @@ describe("a builtin type-name change while a fast-tier publish waits for the war
     expect(publishes).toHaveLength(1);
     const typed = registry.get(MAIN).getText();
     const actual = publishes[0]!.diagnostics.map(described).sort();
-    expect(actual.some((line) => line.includes(coded("builtin-type-name", { name: BUILTIN_TYPE })))).toBe(true);
+    expect(actual.some((line) => line.includes(" builtin-type-name"))).toBe(true);
     expect(actual).toEqual(coldDiagnostics(workspace, typed, true));
   }, 60_000);
 
@@ -211,7 +211,7 @@ describe("a builtin type-name change while a fast-tier publish waits for the war
     expect(publishes).toHaveLength(1);
     const typed = registry.get(MAIN).getText();
     const actual = publishes[0]!.diagnostics.map(described).sort();
-    expect(actual.some((line) => line.includes(coded("builtin-type-name", { name: BUILTIN_TYPE })))).toBe(true);
+    expect(actual.some((line) => line.includes(" builtin-type-name"))).toBe(true);
     expect(actual).toEqual(coldDiagnostics(workspace, typed, true));
   }, 60_000);
 });

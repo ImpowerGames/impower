@@ -228,7 +228,7 @@ describe("a brace define's members end where its body does", () => {
 
   it.each(["-- note", "--[[c]]"])("a trailing `%s` is not part of an unreadable `as` parent", (comment) => {
     const { errors } = compiled(`define character.hero as true ${comment}`, '  name = "Hero"');
-    expect(errors[0]?.message).toMatch(/^`true` cannot be an `as` parent/);
+    expect(errors[0]?.message).toBe(coded("invalid-define-parent", { parent: "true" }));
   });
 
   it.each([

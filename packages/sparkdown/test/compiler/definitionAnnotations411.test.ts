@@ -583,7 +583,7 @@ describe("a block comment between any two parts of an annotation changes nothing
       const gaps = [...property.matchAll(/"[^"]*"|->|\w+|[^\s\w]/g)].slice(1).map(({ index }) => index);
       const commented = gaps.map((at) => `${property.slice(0, at)}--[[ "{ ]]${property.slice(at)}`);
       const source = [property, ...commented].map((line, at) => `define hero${at} {\n  ${line}\n}\n`).join("");
-      const texts = reportsOf(await compile(`type Box<T> = { of: T }\n${source}`)).map(({ text }) => text.replaceAll('--[[ "{ ]]', "").replace(/\s/g, ""));
+      const texts = reportsOf(await compile(`type Box<T> = { of: T }\n${source}`)).map(({ text }) => text.replace(/--\[\[ \\?"\{ \]\]/g, "").replace(/\s/g, ""));
       expect(texts).toHaveLength(gaps.length + 1);
       expect(new Set(texts).size, property).toBe(1);
     }

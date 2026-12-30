@@ -1,8 +1,9 @@
 import { beforeEach, describe, expect, test, vi } from "vitest";
 import type { SparkdownCompiler as SparkdownCompilerType } from "../../src/compiler/SparkdownCompiler";
+import { coded, reportText } from "../reportText";
 
 const URI = "inmemory:///main.sd";
-const WARNING = "'script' is a reserved builtin type";
+const WARNING = coded("builtin-type-name", { name: "script" });
 
 type CompilerModule = typeof import("../../src/compiler/SparkdownCompiler");
 
@@ -31,7 +32,7 @@ function setText(compiler: SparkdownCompilerType, text: string, version: number)
 
 function warnings(compiler: SparkdownCompilerType): string[] {
   const diagnostics = compiler.compile({ textDocument: { uri: URI } } as never).program.diagnostics?.[URI] ?? [];
-  return diagnostics.map((d) => (typeof d.message === "string" ? d.message : (d.message as { value: string }).value));
+  return diagnostics.map((d) => reportText(d));
 }
 
 describe("builtin type names come from the lowering context", () => {

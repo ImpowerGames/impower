@@ -861,7 +861,7 @@ describe("morph blocks written with braces", () => {
     [
       "an offset above 1",
       '    { offset = 1.5, eyes { state = "open" } }\n    { eyes { state = "closed" } }\n',
-      "Keyframe position `(150%)` must be between 0% and 100%",
+      coded("keyframe-position-out-of-range", { position: "150%" }),
       "1.5",
     ],
     [

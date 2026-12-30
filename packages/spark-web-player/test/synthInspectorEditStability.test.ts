@@ -413,7 +413,9 @@ end
     const id = (env.change.mock.lastCall?.[0] as SynthPreviewState).target.declarationId;
     const erased = await edit(env, [{ range: { start: at(5, 13), end: at(5, 18) }, text: "" }], 6);
     expect(erased).not.toHaveBeenCalledWith(null);
-    expect(erased).toHaveBeenLastCalledWith(expect.objectContaining({ target: expect.objectContaining({ declarationId: id, diagnostic: expect.stringMatching(/^unread-define-header /) }) }));
+    const unread = Object.values(env.compiler.compile({ textDocument: { uri } }).program.diagnostics ?? {}).flat().find(({ code }) => code === "unread-define-header");
+    expect(reportText(unread!)).toBe(coded("unread-define-header", { header: "define synth.as" }));
+    expect(erased).toHaveBeenLastCalledWith(expect.objectContaining({ target: expect.objectContaining({ declarationId: id, diagnostic: messageText(unread!.message) }) }));
     const typed = { range: { start: at(5, 13), end: at(5, 13) }, text: "chime " };
     env.compiler.updateDocument({ textDocument: { uri, version: 3 }, contentChanges: [typed] });
     env.change.mockClear();

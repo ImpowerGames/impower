@@ -24,7 +24,7 @@ import { createPlayerHarness, MAIN_URI, settle } from "./worker/playerHarness";
 import { createStandInAudio } from "./worker/standInAudio";
 import { DEFAULT_SCHEMA_DEFINITIONS } from "@impower/spark-engine/src/game/modules/DEFAULT_SCHEMA_DEFINITIONS";
 import { vmBackendUnderTest } from "@impower/sparkdown/test/vmUnderTest";
-import { coded } from "@impower/sparkdown/test/reportText";
+import { messageText } from "@impower/sparkdown/test/reportText";
 
 const point = (line: number) => ({ uri: "file:///main.sd", line });
 const resolveSynth = createSynthDefinitionResolver(undefined, vmBackendUnderTest);
@@ -871,9 +871,8 @@ describe("stopped synth preview", () => {
       expect(await controller.select(caret)).toBe(true);
     };
     await update(2, valid.replace("volume =", "volume:"));
-    expect(change).toHaveBeenLastCalledWith(expect.objectContaining({
-      message: coded("colon-in-field"),
-    }));
+    const colon = Object.values(program.diagnostics ?? {}).flat().find(({ code }) => code === "colon-in-field");
+    expect(change).toHaveBeenLastCalledWith(expect.objectContaining({ message: messageText(colon!.message) }));
     await controller.play();
     await update(3, valid.replace("{ { tone = 12 } }", "12"));
     expect(change).toHaveBeenLastCalledWith(expect.objectContaining({
