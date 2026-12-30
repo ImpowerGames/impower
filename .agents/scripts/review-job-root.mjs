@@ -4,10 +4,12 @@ import { execFileSync } from "node:child_process";
 
 export const jobRootOf = (mainRoot) => path.join(path.dirname(mainRoot), `${path.basename(mainRoot)}.review-jobs`);
 
-export function reviewJobRoot(cwd) {
-  const common = execFileSync("git", ["rev-parse", "--path-format=absolute", "--git-common-dir"], { cwd, encoding: "utf8", windowsHide: true }).trim();
-  return jobRootOf(fs.realpathSync.native(path.dirname(common)));
+export function mainCheckout(cwd, env = process.env) {
+  const common = execFileSync("git", ["rev-parse", "--path-format=absolute", "--git-common-dir"], { cwd, encoding: "utf8", windowsHide: true, env }).trim();
+  return fs.realpathSync.native(path.dirname(common));
 }
+
+export const reviewJobRoot = (cwd) => jobRootOf(mainCheckout(cwd));
 
 export function testScratch(prefix, from) {
   const root = reviewJobRoot(from);
