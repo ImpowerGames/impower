@@ -33,7 +33,10 @@ describe.each(MODES)("the effects in the table given to new typewriter, in %s (I
     ["tilde_effect = 'nope'", "'nope'"],
     ['tilde_effect = "$nope"', '"$nope"'],
     ['tilde_effect = "Wavy"', '"Wavy"'],
+    [`tilde_effect = "'wavy'"`, `"'wavy'"`],
     ['tilde_effect = "é"', '"é"'],
+    [String.raw`tilde_effect = "no\112e"`, String.raw`"no\112e"`],
+    [String.raw`tilde_effect = "no\"pe"`, String.raw`"no\"pe"`],
     ['tilde_effect = ""', '""'],
     ['colon_effect = ""', '""'],
   ])("%s has the report of a define", async (value, at) => {
@@ -42,7 +45,7 @@ describe.each(MODES)("the effects in the table given to new typewriter, in %s (I
     expect(await toldIn(defined(value, mode))).toEqual(inTable);
   });
 
-  test.each(['tilde_effect = "wavy"', 'colon_effect = "shaky"', "tilde_effect = false", "tilde_effect = 5", "tilde_effect = true"])("%s is told as in a define", async (value) => {
+  test.each(['tilde_effect = "wavy"', String.raw`tilde_effect = "wav\121"`, 'colon_effect = "shaky"', "tilde_effect = false", "tilde_effect = 5", "tilde_effect = true"])("%s is told as in a define", async (value) => {
     const inTable = await toldIn(made(`{ ${value} }`, mode));
     expect(inTable).toEqual(await toldIn(defined(value, mode)));
     expect(inTable.filter(({ code }) => code === TYPEWRITER_EFFECT_CODE)).toEqual([]);

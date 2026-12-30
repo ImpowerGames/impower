@@ -1,6 +1,7 @@
 import { getDescendent } from "@impower/textmate-grammar-tree/src/tree/utils/getDescendent";
 import { findChildByName } from "../../syntax/cstTraversal";
 import { defineMemberContent, defineWrittenKindNode, propertyAssignment } from "../../syntax/defineSyntax";
+import { stringLiteralValue } from "../../syntax/literals";
 import { DiagnosticSeverity } from "../../types/diagnosticTypes";
 import type { NodeView, Outcome, ProjectReadView, StatementValidator } from "../contracts";
 
@@ -25,7 +26,7 @@ function unquoteStringLiteral(raw: string): string | undefined {
     const first = trimmed[0];
     const last = trimmed[trimmed.length - 1];
     if ((first === '"' && last === '"') || (first === "'" && last === "'")) {
-      return trimmed.slice(1, -1);
+      return stringLiteralValue(trimmed, false);
     }
   }
   return undefined;
