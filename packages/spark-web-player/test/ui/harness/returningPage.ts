@@ -21,6 +21,7 @@ export interface Shown {
 export interface Shot {
   at: number;
   words: string;
+  playing: string[];
   seen: Shown[];
 }
 
@@ -73,13 +74,34 @@ const moving = () =>
     .getAnimations()
     .some((animation) => animation.playState === "running" && Number.isFinite(Number(animation.effect?.getComputedTiming().endTime)));
 
+const playing = (): string[] =>
+  document
+    .getAnimations()
+    .filter(({ playState, effect }) => playState === "running" && Number.isFinite(Number(effect?.getComputedTiming().endTime)))
+    .flatMap(({ effect }) => String(((effect as KeyframeEffect).target as any)?.__sdId ?? "") || []);
+
+const endings = new Map<Animation, string[]>();
+
+const noteEndings = () => {
+  for (const name of ["finish", "cancel"] as const) {
+    const end = Animation.prototype[name];
+    Animation.prototype[name] = function (this: Animation) {
+      const target = (this.effect as KeyframeEffect | null)?.target as any;
+      endings.set(this, [...(endings.get(this) ?? [String(target?.__sdId ?? "")]), `${name} ${this.playState}`]);
+      end.call(this);
+    };
+  }
+};
+
+const ended = (): string[][] => [...endings.values()];
+
 const block = (ms: number) => {
   for (const end = performance.now() + ms; performance.now() < end; );
 };
 
 async function quickly(
   selector: string,
-  { clicks = 2, below = 0.7, properties = [], busy = 0, last, during, half }: { clicks?: number; below?: number; properties?: string[]; busy?: number; last?: string; during?: string; half?: boolean },
+  { clicks = 2, below = 0.7, properties = [], busy = 0, last, during, half, after = 0 }: { clicks?: number; below?: number; properties?: string[]; busy?: number; last?: string; during?: string; half?: boolean; after?: number },
 ): Promise<{ shots: Shot[]; turns: number[]; missed?: string }> {
   const shots: Shot[] = [];
   const turns: number[] = [];
@@ -90,7 +112,7 @@ async function quickly(
     const now = performance.now();
     await step(now - previous);
     previous = now;
-    shots.push({ at: Number(document.timeline.currentTime), words: wordsShown(), seen: elements(selector).map((el) => see(el, properties)) });
+    shots.push({ at: Number(document.timeline.currentTime), words: wordsShown(), playing: playing(), seen: elements(selector).map((el) => see(el, properties)) });
   };
   const until = async (done: () => boolean, what: string) => {
     for (let i = 0; !done() && !missed; i += 1) {
@@ -123,6 +145,8 @@ async function quickly(
   }
   if (during) {
     await until(() => new Set(shots.flatMap(({ seen }) => seen.filter(({ name }) => name === during).map(({ id }) => id))).size > 1, `${during} never came back`);
+    const back = performance.now();
+    await until(() => performance.now() - back >= after, "time stood still");
     turns.push(shots.length);
     click();
   }
@@ -140,4 +164,4 @@ async function look(selector: string, properties: string[] = []): Promise<Shown[
 }
 
 const probe = (window as unknown as { leavingProbe: Record<string, unknown> }).leavingProbe;
-Object.assign(probe, { quickly, look, click, holdLines });
+Object.assign(probe, { noteEndings, ended, quickly, look, click, holdLines });

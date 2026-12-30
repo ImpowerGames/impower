@@ -2,6 +2,7 @@ import type { IMessage } from "@impower/jsonrpc/src/common/types/IMessage";
 import { describe, expect, test } from "vitest";
 import type { Element } from "../../src/game/modules/ui/classes/helpers/Element";
 import { AnimateElementsMessage } from "../../src/game/modules/ui/classes/messages/AnimateElementsMessage";
+import { StyleBendsMessage } from "../../src/game/modules/ui/classes/messages/StyleBendsMessage";
 import { UpdateElementMessage } from "../../src/game/modules/ui/classes/messages/UpdateElementMessage";
 import { WriteImageMessage } from "../../src/game/modules/ui/classes/messages/WriteImageMessage";
 import { WriteTextMessage } from "../../src/game/modules/ui/classes/messages/WriteTextMessage";
@@ -350,6 +351,16 @@ describe("composing a beat", () => {
     expect(later).toEqual([1]);
   });
 
+  test("what a settled group kept goes out also when something ends while it settles (#3805)", () => {
+    const t = composerOf();
+    t.composer.settleGroup(() => {
+      t.composer.enqueue(update("gone"));
+      t.composer.sendRetired(true);
+      return [update("kept")];
+    });
+    expect(t.sent.map(({ params }) => names(params.messages))).toEqual([["ui/update gone"], ["ui/update kept"]]);
+  });
+
   test("what follows a group that failed is dropped, and does not go out after the next group (I-4855)", () => {
     const t = composerOf();
     expect(() =>
@@ -654,13 +665,19 @@ describe("a screen whose styles pick pictures", () => {
 
   test("after a beat, a holder that stays gets each picture but the one it shows", () => {
     const t = picturesOf();
-    expect(targets(t.pictures.afterBeat(beatOf(1), [elementOf("box")]))).toEqual([[["box"], false]]);
+    expect(targets(t.pictures.afterBeat(beatOf(1), [elementOf("box")], []))).toEqual([[["box"], false]]);
     expect(t.resolved).toEqual([{ picture: "lit", instant: false }]);
+  });
+
+  test("after a beat, a holder whose bend the beat carries gets none", () => {
+    const t = picturesOf();
+    const bend = StyleBendsMessage.type.request({ choices: [{ element: "box" }] } as never);
+    expect(t.pictures.afterBeat(beatOf(1), [elementOf("box")], [bend])).toEqual([]);
   });
 
   test("a holder the script keeps hidden gets none, after a beat or now", () => {
     const t = picturesOf();
-    expect(t.pictures.afterBeat(beatOf(1), [elementOf("kept")])).toEqual([]);
+    expect(t.pictures.afterBeat(beatOf(1), [elementOf("kept")], [])).toEqual([]);
     expect(t.pictures.now([elementOf("kept")])).toEqual([]);
     expect(targets(t.pictures.now([elementOf("box")]))).toEqual([[["box"], true], [["box"], true]]);
   });
@@ -668,7 +685,7 @@ describe("a screen whose styles pick pictures", () => {
   test("a holder not seen yet, or on a screen that does not move, gets its picture at once", () => {
     for (const options of [{ seen: false }, { moving: false }]) {
       const t = picturesOf(options);
-      t.pictures.afterBeat(beatOf(1), [elementOf("box")]);
+      t.pictures.afterBeat(beatOf(1), [elementOf("box")], []);
       expect(t.resolved).toEqual([{ picture: "lit", instant: true }]);
     }
   });

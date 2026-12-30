@@ -168,6 +168,7 @@ interface Quick {
   last?: string;
   during?: string;
   half?: boolean;
+  after?: number;
 }
 
 const quickly = async (page: Page, selector: string, options: Quick = {}) => {
@@ -466,6 +467,40 @@ mia: [[show portrait mia@angry]] Through the window, which is a long way down, s
       expect(of(shots, "mia").every((seen) => seen.length < 2), told).toBe(true);
       const end = shots.at(-1)!;
       expect(end.seen.map(({ name, shown }) => [name, shown]), told).toEqual([["mia", 1]]);
+    });
+  }, 60_000);
+
+  test.each([
+    ["while both pulse the screen", "screenfade over 3s", " using screenfade over 2s"],
+    ["whose old one had an effect of its own", "fade over 3s", ""],
+  ])("a click on the line of a layout that came back, %s, leaves it whole and ends each effect once", async (_, leaves, returns) => {
+    const lines = `<speed=0>One.
+[[close menu using ${leaves}]]
+[[open menu${returns}]] Through the window, which is a long way down, so mind the ivy as you go.`;
+    await inPage(`${MENU}\n${scene(lines)}`, async (page) => {
+      await call(page, "noteEndings");
+      const { shots, turns, told } = await quickly(page, ".menu", { clicks: 1, during: "Menu", after: 200 });
+      const own = of(shots, "Menu");
+      expect(own.every((seen) => seen.length === 1), told).toBe(true);
+      const [old, back] = [...new Set(own.flat().map(({ id }) => id))];
+      const at = turns[1]!;
+      const before = shots[at - 1]!;
+      expect(before.playing.length > 0, told).toBe(returns !== "");
+      for (const shot of shots.slice(at + 3)) {
+        expect(shot.playing, told).toEqual([]);
+        expect(shot.seen.map(({ id, shown }) => [id, shown]), told).toEqual([[back, 1]]);
+      }
+      const ended = await call<string[][]>(page, "ended");
+      const all = ended.map((each) => each.join(", ")).join("\n");
+      expect(ended.filter(([id]) => id === old), all).toEqual([]);
+      for (const [id, ...calls] of ended) {
+        expect(calls.filter((each) => each === "finish finished"), `${id}\n${all}`).toEqual([]);
+      }
+      if (returns) {
+        const screen = before.playing.filter((id) => id.includes("screen"));
+        expect(screen.length, told).toBeGreaterThan(1);
+        expect(ended.filter(([id, ...calls]) => id!.includes("screen") && calls.includes("finish running")), all).toHaveLength(screen.length);
+      }
     });
   }, 60_000);
 
