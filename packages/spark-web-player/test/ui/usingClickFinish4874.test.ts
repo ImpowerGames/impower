@@ -1,4 +1,5 @@
 import { Coordinator } from "@impower/spark-engine/src/game/core/classes/Coordinator";
+import { EndLeaveMessage } from "@impower/spark-engine/src/game/modules/ui/classes/messages/EndLeaveMessage";
 import { afterEach, beforeEach, describe, expect, test } from "vitest";
 import { createDOMHarness, flushMicrotasks } from "./domTestHarness";
 import { animations, TimedAnimation, TimedEffect, timeline } from "./timedAnimation";
@@ -127,5 +128,24 @@ describe("one click while a line types ends what its `using` plays on an element
     expect(letters.length).toBe(typed.length);
     expect(pulses(h)).toHaveLength(layout.length);
     expect(states(h)).not.toContain("running");
+  });
+
+  test.each([
+    ["while both play", 2, 250, ["running", "running"]],
+    ["after the later one has ended by itself", 0.5, 1000, ["running"]],
+  ])("a click that cuts a leave short ends both effects on one element, %s", async (_, over, time, before) => {
+    const h = await setup(["notes"]);
+    await play(h, [
+      { control: "close", name: "notes", ...using },
+      { control: "open", name: "menu", ...using, over },
+    ]);
+    const both = pulses(h);
+    expect(both).toHaveLength(2);
+    at(time);
+    await pump(h);
+    expect(both.map(({ playState }) => playState).filter((state) => state === "running")).toEqual(before);
+    h.ui.onReceiveNotification(EndLeaveMessage.type.notification({}) as never);
+    await pump(h);
+    expect(both.map(({ playState }) => playState)).not.toContain("running");
   });
 });

@@ -266,8 +266,14 @@ export default class PresencePlayer {
   }
 
   endWithin(root: Element): void {
-    for (const element of [...this._motions.keys(), ...this._carried.keys(), ...this._arrivals.keys()]) {
+    for (const element of [
+      ...this._motions.keys(),
+      ...this._followed.keys(),
+      ...this._carried.keys(),
+      ...this._arrivals.keys(),
+    ]) {
       if (root === element || root.contains(element)) {
+        this._followed.delete(element);
         this.dropArrivals(element);
         this.end(element);
       }
@@ -275,6 +281,7 @@ export default class PresencePlayer {
   }
 
   endAll(): void {
+    this._followed.clear();
     for (const element of [...this._motions.keys(), ...this._carried.keys(), ...this._arrivals.keys()]) {
       this.dropArrivals(element);
       this.end(element);
@@ -286,22 +293,18 @@ export default class PresencePlayer {
     if (timed.length === 0) {
       return;
     }
-    const motion: Motion = { animations: timed, end: () => {} };
-    this._motions.set(element, motion);
     const followed = this._followed.get(element) ?? new Set<Animation>();
     this._followed.set(element, followed);
-    timed.forEach((animation) => followed.add(animation));
-    void Promise.allSettled(timed.map((animation) => animation.finished)).then(
-      () => {
-        timed.forEach((animation) => followed.delete(animation));
+    for (const animation of timed) {
+      followed.add(animation);
+      const drop = () => {
+        followed.delete(animation);
         if (followed.size === 0 && this._followed.get(element) === followed) {
           this._followed.delete(element);
         }
-        if (this._motions.get(element) === motion) {
-          this._motions.delete(element);
-        }
-      },
-    );
+      };
+      void animation.finished.then(drop, drop);
+    }
   }
 
   settleFollowed(element: Element): void {
@@ -314,11 +317,12 @@ export default class PresencePlayer {
     for (const animation of this._motions.get(element)?.animations ?? []) {
       animation.finish();
     }
+    this.settleFollowed(element);
     this.end(element);
   }
 
   settleAll(): void {
-    for (const element of [...this._motions.keys()]) {
+    for (const element of new Set([...this._motions.keys(), ...this._followed.keys()])) {
       this.settle(element);
     }
   }
