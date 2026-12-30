@@ -19,9 +19,22 @@ const { allocateWriterArtifacts } = await import('../../../skills/resolve-issue/
 const { protectPrivatePath } = await import('../../../scripts/reviewer-security.mjs');
 const scratch = fs.mkdtempSync(path.join(process.env.IMPOWER_SYSTEM_TMPDIR || os.tmpdir(), 'impower-writer-artifacts-'));
 console.log(`Scratch artifact directory: ${scratch}`);
-const options = { parent: scratch, issue: 1457, writer: 'writer-A', session: 'same-parent-session', worktree: root };
+const main = path.join(scratch, 'impower'), linkedWorktree = path.join(scratch, 'impower.worktrees', 'feat', '1457-writer');
+const git = (...args) => execFileSync('git', ['-c', 'user.name=Artifact test', '-c', 'user.email=artifact@example.invalid', ...args], { encoding: 'utf8', windowsHide: true });
+git('init', '--quiet', main);
+git('-C', main, 'commit', '--allow-empty', '--quiet', '-m', 'fixture');
+git('-C', main, 'worktree', 'add', '--quiet', '-b', 'feat/1457-writer', linkedWorktree);
+const folder = path.join(fs.realpathSync.native(scratch), 'impower.writer-jobs', 'issue-1457');
+const allocated = () => fs.existsSync(folder) ? fs.readdirSync(folder).sort() : [];
+const options = { issue: 1457, writer: 'writer-A', session: 'same-parent-session', worktree: linkedWorktree };
+const allocator = path.join(root, '.agents/skills/resolve-issue/writer-artifacts.mjs');
+const refusedParent = childProcess.spawnSync(process.execPath, [allocator, '--parent', scratch, '--issue', '1457', '--writer', 'writer-A', '--session', options.session], { cwd: linkedWorktree, encoding: 'utf8', windowsHide: true });
+assert.equal(refusedParent.status, 1, 'the allocator takes no parent');
+assert.match(refusedParent.stderr, /made in the ticket's folder beside the main checkout/);
+assert.deepEqual(allocated(), [], 'a refused parent allocates nothing');
+assert.ok(!fs.existsSync(path.dirname(folder)));
 const run = () => new Promise((resolve, reject) => {
-  const child = spawn(process.execPath, [path.join(root, '.agents/skills/resolve-issue/writer-artifacts.mjs'), '--parent', scratch, '--issue', '1457', '--writer', 'writer-A', '--session', options.session], { cwd: root, windowsHide: true, stdio: ['ignore', 'pipe', 'pipe'] });
+  const child = spawn(process.execPath, [allocator, '--issue', '1457', '--writer', 'writer-A', '--session', options.session], { cwd: linkedWorktree, windowsHide: true, stdio: ['ignore', 'pipe', 'pipe'] });
   let output = '', errors = '';
   child.stdout.on('data', data => { output += data; });
   child.stderr.on('data', data => { errors += data; });
@@ -36,6 +49,10 @@ for (const [index, allocation] of allocations.entries()) {
   assert.equal(owner.session, options.session);
   assert.equal(owner.issue, options.issue);
   assert.equal(owner.artifactDir, allocation.artifactDir);
+  assert.equal(owner.worktree, fs.realpathSync.native(linkedWorktree));
+  assert.equal(path.dirname(allocation.artifactDir), folder, 'a linked worktree allocates in the ticket folder beside the main checkout');
+  assert.match(path.basename(allocation.artifactDir), /^writer-1457-/);
+  assert.equal(allocation.scratchRecord, undefined);
   assert.equal(path.dirname(allocation.commitMessage), allocation.artifactDir);
   assert.equal(path.dirname(allocation.prBody), allocation.artifactDir);
   protectPrivatePath(allocation.artifactDir, { verifyOnly: true });
@@ -46,6 +63,17 @@ for (const [index, allocation] of allocations.entries()) {
 }
 const retry = allocateWriterArtifacts(options);
 assert.ok(allocations.every(allocation => allocation.artifactDir !== retry.artifactDir));
+assert.equal(allocated().length, 3, 'an allocation that names no scratch directory records none');
+const runnerScratch = path.join(scratch, 'runner-scratch');
+fs.mkdirSync(runnerScratch);
+const recorded = allocateWriterArtifacts({ ...options, scratch: runnerScratch });
+const suffix = path.basename(recorded.artifactDir).slice('writer-1457-'.length);
+assert.equal(recorded.scratchRecord, path.join(folder, `scratch-${suffix}.json`), 'the record is beside the writer directory it was made with');
+const record = JSON.parse(fs.readFileSync(recorded.scratchRecord, 'utf8'));
+assert.equal(record.scratch, fs.realpathSync.native(runnerScratch));
+assert.equal(record.session, options.session);
+assert.deepEqual(fs.readdirSync(runnerScratch), [], 'the named scratch directory receives nothing');
+assert.throws(() => allocateWriterArtifacts({ ...options, scratch: recorded.artifactDir }), /where the tickets' own folders are/);
 const originalSpawnSync = childProcess.spawnSync;
 const localeNames = Object.keys(process.env).filter(name => /^(?:LC_ALL|LANG|LANGUAGE)$/i.test(name));
 const originalLocale = Object.fromEntries(localeNames.map(name => [name, process.env[name]]));
@@ -62,26 +90,26 @@ try {
     return { status: 128, stderr: locale.LC_ALL === 'C' && locale.LANGUAGE === 'C' ? 'fatal: not a git repository (or any of the parent directories): .git\n' : 'fatal: Kein Git-Repository' };
   };
   syncBuiltinESMExports();
-  assert.ok(allocateWriterArtifacts(options).artifactDir, 'a localized nonrepository parent remains allocatable');
-  const beforeUnknown = fs.readdirSync(scratch);
+  assert.ok(allocateWriterArtifacts(options).artifactDir, 'a localized nonrepository ticket folder remains allocatable');
+  const beforeUnknown = allocated();
   childProcess.spawnSync = () => ({ status: 128, stderr: 'fatal: unable to read configuration' });
   syncBuiltinESMExports();
   assert.throws(() => allocateWriterArtifacts(options), /Cannot verify/);
-  assert.deepEqual(fs.readdirSync(scratch), beforeUnknown, 'unknown probe failure remains fail-closed before allocation');
+  assert.deepEqual(allocated(), beforeUnknown, 'unknown probe failure remains fail-closed before allocation');
 } finally {
   childProcess.spawnSync = originalSpawnSync;
   syncBuiltinESMExports();
   for (const name of Object.keys(process.env).filter(name => /^(?:LC_ALL|LANG|LANGUAGE)$/i.test(name))) delete process.env[name];
   Object.assign(process.env, originalLocale);
 }
-const beforeRefusals = fs.readdirSync(scratch);
-for (const invalid of [{ writer: '' }, { session: '' }, { issue: 0 }, { parent: '.' }, { parent: root }, { parent: path.join(scratch, 'missing') }]) assert.throws(() => allocateWriterArtifacts({ ...options, ...invalid }));
-assert.deepEqual(fs.readdirSync(scratch), beforeRefusals, 'refused inputs allocate nothing');
+const beforeRefusals = allocated();
+for (const invalid of [{ writer: '' }, { session: '' }, { issue: 0 }, { scratch: '.' }, { scratch: main }, { scratch: linkedWorktree }, { scratch: path.join(scratch, 'missing') }, { scratch: allocator }]) assert.throws(() => allocateWriterArtifacts({ ...options, ...invalid }));
+assert.deepEqual(allocated(), beforeRefusals, 'refused inputs allocate nothing');
 const foreign = path.join(scratch, 'foreign-repo');
 fs.mkdirSync(foreign);
 console.log(`Scratch repository: ${foreign}`);
 execFileSync('git', ['init', '--quiet', foreign], { windowsHide: true });
-assert.throws(() => allocateWriterArtifacts({ ...options, parent: foreign }), /Git repository/);
+assert.throws(() => allocateWriterArtifacts({ ...options, scratch: foreign }), /Git repository/);
 assert.deepEqual(fs.readdirSync(foreign), ['.git'], 'foreign checkout receives no artifacts');
 const foreignScratch = path.join(foreign, 'scratch');
 fs.mkdirSync(foreignScratch);
@@ -89,14 +117,14 @@ const originalGitEnvironment = Object.fromEntries(Object.entries(process.env).fi
 try {
   for (const name of Object.keys(originalGitEnvironment)) delete process.env[name];
   process.env.GIT_CEILING_DIRECTORIES = foreign;
-  assert.throws(() => allocateWriterArtifacts({ ...options, parent: foreignScratch }), /Git repository/, 'inherited discovery ceiling cannot hide a foreign checkout');
+  assert.throws(() => allocateWriterArtifacts({ ...options, scratch: foreignScratch }), /Git repository/, 'inherited discovery ceiling cannot hide a foreign checkout');
   assert.deepEqual(fs.readdirSync(foreignScratch), [], 'hidden checkout receives no artifacts');
   process.env.GIT_DIR = path.join(scratch, 'missing-routing-target');
   process.env.GIT_WORK_TREE = foreign;
   process.env.GIT_CONFIG_COUNT = 'not-an-integer';
   process.env.GIT_DISCOVERY_ACROSS_FILESYSTEM = '0';
   assert.ok(allocateWriterArtifacts(options).artifactDir, 'ambient routing/config/boundary overrides do not break a physical nonrepository parent');
-  assert.throws(() => allocateWriterArtifacts({ ...options, parent: foreignScratch }), /Git repository/);
+  assert.throws(() => allocateWriterArtifacts({ ...options, scratch: foreignScratch }), /Git repository/);
 } finally {
   for (const name of Object.keys(process.env).filter(name => /^GIT_/i.test(name))) delete process.env[name];
   Object.assign(process.env, originalGitEnvironment);
@@ -105,7 +133,7 @@ const broken = path.join(scratch, 'broken-gitdir');
 fs.mkdirSync(broken);
 console.log(`Scratch broken repository: ${broken}`);
 fs.writeFileSync(path.join(broken, '.git'), 'gitdir: missing-metadata\n');
-assert.throws(() => allocateWriterArtifacts({ ...options, parent: broken }), /Cannot verify/, 'broken metadata is unverifiable, not safe nonrepository space');
+assert.throws(() => allocateWriterArtifacts({ ...options, scratch: broken }), /Cannot verify/, 'broken metadata is unverifiable, not safe nonrepository space');
 assert.deepEqual(fs.readdirSync(broken), ['.git'], 'broken checkout receives no artifacts');
 const incomplete = path.join(scratch, 'incomplete-checkout');
 console.log(`Scratch incomplete repository: ${incomplete}`);
@@ -113,13 +141,13 @@ execFileSync('git', ['init', '--quiet', incomplete], { windowsHide: true });
 fs.renameSync(path.join(incomplete, '.git', 'HEAD'), path.join(incomplete, '.git', 'HEAD.saved'));
 const incompleteParent = path.join(incomplete, 'scratch');
 fs.mkdirSync(incompleteParent);
-assert.throws(() => allocateWriterArtifacts({ ...options, parent: incompleteParent }), /Cannot verify/, 'incomplete ancestor metadata must not look like ordinary nonrepository space');
+assert.throws(() => allocateWriterArtifacts({ ...options, scratch: incompleteParent }), /Cannot verify/, 'incomplete ancestor metadata must not look like ordinary nonrepository space');
 assert.deepEqual(fs.readdirSync(incompleteParent), [], 'incomplete checkout receives no artifacts');
 const bare = path.join(scratch, 'bare-repository');
 console.log(`Scratch bare repository: ${bare}`);
 execFileSync('git', ['init', '--quiet', '--bare', bare], { windowsHide: true });
 const bareEntries = fs.readdirSync(bare);
-assert.throws(() => allocateWriterArtifacts({ ...options, parent: bare }), /Git repository/);
+assert.throws(() => allocateWriterArtifacts({ ...options, scratch: bare }), /Git repository/);
 assert.deepEqual(fs.readdirSync(bare), bareEntries, 'bare repository receives no artifacts');
 for (const damage of ['missing-head', 'damaged-head', 'missing-objects', 'missing-refs', 'damaged-config']) {
   const damagedBare = path.join(scratch, `bare-${damage}`);
@@ -135,7 +163,7 @@ for (const damage of ['missing-head', 'damaged-head', 'missing-objects', 'missin
   }
   const damagedParent = path.join(damagedBare, 'scratch');
   fs.mkdirSync(damagedParent);
-  assert.throws(() => allocateWriterArtifacts({ ...options, parent: damagedParent }), /Cannot verify/, `${damage} bare metadata refuses before allocation`);
+  assert.throws(() => allocateWriterArtifacts({ ...options, scratch: damagedParent }), /Cannot verify/, `${damage} bare metadata refuses before allocation`);
   assert.deepEqual(fs.readdirSync(damagedParent), [], 'damaged bare storage receives no artifacts');
 }
 const outcomeBare = path.join(scratch, 'bare-config-outcomes');
@@ -153,7 +181,7 @@ try {
       return originalSpawnSync(executable, args, settings);
     };
     syncBuiltinESMExports();
-    assert.throws(() => allocateWriterArtifacts({ ...options, parent: outcomeParent }), /Cannot verify/, 'unexpected config outcomes cannot become absent metadata');
+    assert.throws(() => allocateWriterArtifacts({ ...options, scratch: outcomeParent }), /Cannot verify/, 'unexpected config outcomes cannot become absent metadata');
     assert.ok(injected, 'only the config result was injected; discovery and fixture remain real');
     assert.deepEqual(fs.readdirSync(outcomeParent), [], 'failed config verification writes nothing');
   }
@@ -166,27 +194,27 @@ fs.mkdirSync(ordinaryNames);
 fs.mkdirSync(path.join(ordinaryNames, 'objects'));
 fs.mkdirSync(path.join(ordinaryNames, 'refs'));
 fs.writeFileSync(path.join(ordinaryNames, 'config'), '[application]\nname = ordinary\n');
-assert.ok(allocateWriterArtifacts({ ...options, parent: ordinaryNames }).artifactDir, 'generic config/objects/refs names alone are ordinary storage');
+assert.ok(allocateWriterArtifacts({ ...options, scratch: ordinaryNames }).artifactDir, 'generic config/objects/refs names alone are ordinary storage');
 fs.writeFileSync(path.join(ordinaryNames, 'config'), `[include]\npath = "${path.join(bare, 'config').split(path.sep).join('/')}"\n`);
-assert.ok(allocateWriterArtifacts({ ...options, parent: ordinaryNames }).artifactDir, 'metadata recognition reads only the explicit config without following includes');
+assert.ok(allocateWriterArtifacts({ ...options, scratch: ordinaryNames }).artifactDir, 'metadata recognition reads only the explicit config without following includes');
 fs.writeFileSync(path.join(ordinaryNames, 'config'), 'invalid config\n');
 const malformedOrdinaryBefore = fs.readdirSync(ordinaryNames);
-assert.throws(() => allocateWriterArtifacts({ ...options, parent: ordinaryNames }), /Cannot verify/, 'malformed ordinary config with storage names is unverifiable');
+assert.throws(() => allocateWriterArtifacts({ ...options, scratch: ordinaryNames }), /Cannot verify/, 'malformed ordinary config with storage names is unverifiable');
 assert.deepEqual(fs.readdirSync(ordinaryNames), malformedOrdinaryBefore, 'malformed ordinary config refusal writes nothing');
 const linkedMetadata = path.join(scratch, 'linked-metadata');
 fs.mkdirSync(linkedMetadata);
 const objectsLink = path.join(linkedMetadata, 'objects');
 fs.symlinkSync(path.join(bare, 'objects'), objectsLink, process.platform === 'win32' ? 'junction' : 'dir');
 const linkedMetadataBefore = fs.readdirSync(linkedMetadata);
-assert.throws(() => allocateWriterArtifacts({ ...options, parent: linkedMetadata }), /Cannot verify/);
+assert.throws(() => allocateWriterArtifacts({ ...options, scratch: linkedMetadata }), /Cannot verify/);
 assert.deepEqual(fs.readdirSync(linkedMetadata), linkedMetadataBefore, 'uncertain linked metadata receives no artifacts');
 fs.unlinkSync(objectsLink);
 const linked = path.join(scratch, 'linked');
 fs.symlinkSync(scratch, linked, process.platform === 'win32' ? 'junction' : 'dir');
-assert.throws(() => allocateWriterArtifacts({ ...options, parent: linked }), /linked/);
+assert.throws(() => allocateWriterArtifacts({ ...options, scratch: linked }), /linked/);
 const descendant = path.join(linked, 'descendant');
 fs.mkdirSync(path.join(scratch, 'descendant'));
-assert.throws(() => allocateWriterArtifacts({ ...options, parent: descendant }), /linked/);
+assert.throws(() => allocateWriterArtifacts({ ...options, scratch: descendant }), /linked/);
 fs.unlinkSync(linked);
 const portableRoot = path.join(scratch, " linked with 'quotes'");
 fs.mkdirSync(portableRoot);
@@ -199,7 +227,7 @@ try {
     return originalExecFileSync(executable, args, settings);
   };
   syncBuiltinESMExports();
-  assert.throws(() => allocateWriterArtifacts({ ...options, parent: portableRoot }), /inside a checkout/);
+  assert.throws(() => allocateWriterArtifacts({ ...options, scratch: portableRoot }), /inside a checkout/);
   assert.deepEqual(fs.readdirSync(portableRoot), [], 'portable NUL-record refusal writes nothing');
 } finally {
   childProcess.execFileSync = originalExecFileSync;
@@ -223,8 +251,22 @@ for (const name of worktreeNames) {
   } else {
     assert.ok(listing.split('\0').includes(`worktree ${linkedRoot.split(path.sep).join('/')}`), 'real Git preserves the complete worktree pathname');
   }
-  assert.throws(() => allocateWriterArtifacts({ ...options, parent: linkedParent, worktree: pathnameRepo }), /inside a checkout/, 'registered damaged worktree remains refused with unusual pathname');
+  assert.throws(() => allocateWriterArtifacts({ ...options, scratch: linkedParent, worktree: pathnameRepo }), /inside a checkout/, 'registered damaged worktree remains refused with unusual pathname');
   assert.deepEqual(fs.readdirSync(linkedParent), [], 'registered worktree refusal writes nothing');
 }
+const nested = path.join(foreign, 'nested');
+console.log(`Scratch nested repository: ${nested}`);
+git('init', '--quiet', nested);
+assert.throws(() => allocateWriterArtifacts({ ...options, worktree: nested }), /Ticket folder is inside a Git repository/);
+assert.ok(!fs.existsSync(`${nested}.writer-jobs`), 'a ticket folder in another repository is not made');
+const elsewhere = path.join(scratch, 'elsewhere'), linkedJobs = path.join(scratch, 'linked-jobs');
+fs.mkdirSync(elsewhere);
+console.log(`Scratch linked ticket root: ${linkedJobs}.writer-jobs`);
+git('init', '--quiet', linkedJobs);
+fs.symlinkSync(elsewhere, `${linkedJobs}.writer-jobs`, process.platform === 'win32' ? 'junction' : 'dir');
+assert.throws(() => allocateWriterArtifacts({ ...options, worktree: linkedJobs }), /Ticket folder has a linked or non-directory ancestor/);
+assert.deepEqual(fs.readdirSync(elsewhere), [], 'a linked ticket root receives no artifacts');
+fs.unlinkSync(`${linkedJobs}.writer-jobs`);
+assert.equal(allocated().filter(name => name.startsWith('scratch-')).length, 3, 'only an accepted scratch directory is recorded');
 console.log(process.platform === 'win32' ? 'LIMITATION: real POSIX newline/trailing-space worktree names cannot execute on Windows' : 'PASS: real POSIX newline/whitespace worktree paths remain registered and refused');
-console.log('PASS: initial artifact paths isolate concurrent writers and retries, record ownership, and refuse unsafe parents/identities');
+console.log('PASS: initial artifact paths isolate concurrent writers and retries, record ownership, keep them in the ticket folder, record the runner scratch directory, and refuse unsafe places/identities');
