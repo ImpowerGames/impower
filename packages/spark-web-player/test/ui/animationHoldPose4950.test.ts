@@ -186,11 +186,18 @@ describe("in Chromium, a motion that stands at its first step until its line sta
     }
   }, 60_000);
 
-  test.each(["once it is let go", "before it is let go"] as const)("waits out the rest of the time to its line's start after a pause that comes %s", async (pauses) => {
+  test.each([
+    ["with no pause", 90],
+    ["with no pause", 250],
+    ["after a pause that comes once it is let go", 90],
+    ["after a pause that comes once it is let go", 250],
+    ["after a pause that comes before it is let go", 90],
+    ["after a pause that comes before it is let go", 250],
+  ] as const)("waits out the time to its line's start, %s, %d ms ahead", async (pauses, ahead) => {
     const page = await browser.newPage();
     try {
       await page.addScriptTag({ content: script });
-      const seen = await page.evaluate(async (pauses) => {
+      const seen = await page.evaluate(async ({ pauses, ahead }) => {
         const now = () => Number(document.timeline.currentTime);
         const frame = () => new Promise<number>((done) => requestAnimationFrame(done));
         const el = document.body.appendChild(document.createElement("div"));
@@ -202,32 +209,34 @@ describe("in Chromium, a motion that stands at its first step until its line sta
         void hold.add(animation);
         hold.pose();
         const paused = now();
-        if (pauses === "before it is let go") {
+        if (pauses === "after a pause that comes before it is let go") {
           hold.pause(paused);
         }
-        hold.open(paused + 90, true);
-        hold.pause(paused);
-        for (let i = 0; i < 12; i += 1) {
-          await frame();
+        hold.open(paused + ahead, true);
+        if (pauses !== "with no pause") {
+          hold.pause(paused);
+          for (let i = 0; i < 12; i += 1) {
+            await frame();
+          }
         }
         const stood = Number(animation.currentTime);
         const resumed = now();
         hold.resume(resumed);
         const early: number[] = [];
-        while (now() < resumed + 400) {
-          if (now() < resumed + 90) {
+        while (now() < resumed + ahead + 100) {
+          if (now() < resumed + ahead) {
             early.push(Number(animation.currentTime));
           }
           await frame();
         }
         return { stood, early, start: Number(animation.startTime) - resumed };
-      }, pauses);
+      }, { pauses, ahead });
       expect(seen.stood).toBeCloseTo(STEP_MS, 1);
       expect(seen.early.length).toBeGreaterThan(2);
       for (const time of seen.early) {
         expect(time).toBeCloseTo(STEP_MS, 1);
       }
-      expect(seen.start).toBeCloseTo(90 - STEP_MS, 0);
+      expect(seen.start).toBeCloseTo(ahead - STEP_MS, 0);
     } finally {
       await page.close();
     }

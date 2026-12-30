@@ -203,7 +203,8 @@ export default class AnimationHold {
     if (this.restarting) {
       this.stopWaiting();
       this._restartFrame = globalThis.requestAnimationFrame?.(this.restartShown);
-      this._restartTimer = setTimeout(() => this.restartAll(), RESTART_LIMIT_MS);
+      const waits = [...this._restarts].map(([animation, at]) => at - (this.paintedTime(animation) ?? at));
+      this._restartTimer = setTimeout(() => this.restartAll(), Math.max(0, ...waits) + RESTART_LIMIT_MS);
     }
   }
 
