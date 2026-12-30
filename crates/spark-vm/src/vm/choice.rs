@@ -95,7 +95,7 @@ struct Offer {
 #[derive(Clone, Debug, Default)]
 pub(crate) struct Choices {
     offers: Vec<Offer>,
-    /// How many of them, the oldest first, belong to the story while a caller outside the VM calls a scene, whose own choices follow them.
+    /// How many of them, the oldest first, were raised before the call that the VM waits for, whose own choices follow them.
     aside: usize,
     /// How many frames their call stacks hold together.
     frames: usize,
@@ -113,7 +113,7 @@ struct Opened {
 }
 
 impl Choices {
-    /// The choices that were raised by the code that is running: the story's own, or those of the scene that a caller outside the VM called.
+    /// The choices that were raised by the code that is running: the story's own, or those of the call that the VM waits for.
     fn own(&self) -> &[Offer] {
         self.offers.get(self.aside..).unwrap_or_default()
     }
@@ -153,7 +153,7 @@ impl Choices {
         *self = Self::default();
     }
 
-    /// Sets the choices aside for a call from outside the VM, which raises choices of its own. The answer is what [`Choices::resume`] takes.
+    /// Sets the choices aside for a call that the VM waits for, which raises choices of its own. The answer is what [`Choices::resume`] takes.
     pub(super) const fn suspend(&mut self) -> usize {
         mem::replace(&mut self.aside, self.offers.len())
     }
@@ -228,7 +228,7 @@ impl<H: Host> Vm<H> {
         let choices = story.choices.shown().count();
         let chosen = chosen.ok_or(ChooseError::NoSuchChoice { choices })?;
         let target = chosen.target.sequence();
-        story.line.end_joining();
+        story.line.clear();
         story.take(chosen);
         story.choices.menu = None;
         story.counts.begin_turn();
@@ -869,6 +869,14 @@ mod tests {
         assert_eq!(vm.global("after"), Ok(number(1.0)));
     }
 
+    /// Makes tables that nothing holds until the heap asks for a collection.
+    fn ask_for_a_collection(vm: &mut Vm<Silent>) {
+        while !vm.story.heap.wants_collection() {
+            let table = Table::with_capacity(4096, 0).unwrap();
+            vm.story.heap.new_table(table);
+        }
+    }
+
     #[test]
     fn a_collection_while_a_menu_shows_keeps_what_its_choices_go_on_with() {
         let raising = [
@@ -903,10 +911,7 @@ mod tests {
         ];
         let mut vm = vm(&with_a_captured_local(&raising));
         menu(&mut vm);
-        while !vm.story.heap.wants_collection() {
-            let table = Table::with_capacity(4096, 0).unwrap();
-            vm.story.heap.new_table(table);
-        }
+        ask_for_a_collection(&mut vm);
 
         vm.story.collect_when_wanted();
 
@@ -916,6 +921,77 @@ mod tests {
         let held = SurfaceValue::List(Vec::from([SurfaceValue::Bool(true)]));
         assert_eq!(vm.global("kept"), Ok(held.clone()));
         assert_eq!(vm.global("kept_plain"), Ok(held));
+    }
+
+    /// Shows the table it is given with the line.
+    fn shows(context: &mut NativeContext<'_>) -> Result<usize, NativeFault> {
+        if let Some(table) = context.table(0) {
+            context.show(table);
+        }
+        Ok(0)
+    }
+
+    #[test]
+    fn taking_a_choice_lets_a_collection_free_the_tables_of_the_menu_s_caption() {
+        let packed = Packed::of_scene(&[
+            Code::Int(1),
+            Code::True,
+            Code::MakeTable { pairs: 1 },
+            Code::Dup,
+            Code::call_std("watch", 1),
+            Code::Pop,
+            Code::run_std("shows", 1),
+            Code::Choice {
+                to: 9,
+                form: Vec::new(),
+            },
+            Code::Done,
+            Code::call_std("watched", 0),
+            Code::set("kept"),
+            Code::Done,
+        ]);
+        let mut library = library();
+        library.define("shows", Builtin::new(shows));
+        let mut vm = vm_with(&packed, library);
+        assert_eq!(menu(&mut vm).caption.unwrap().display.len(), 1);
+        ask_for_a_collection(&mut vm);
+
+        vm.choose(0).unwrap();
+        run(&mut vm);
+
+        assert_eq!(vm.global("kept"), Ok(SurfaceValue::Bool(false)));
+    }
+
+    #[test]
+    fn a_choice_that_a_function_the_library_calls_raises_ends_with_that_call() {
+        let raises = |ending: &[Code]| {
+            let mut code = Vec::from([
+                Code::Choice {
+                    to: 2,
+                    form: Vec::from([ChoiceMark::Fallback]),
+                },
+                Code::Jump { to: 4 },
+                Code::Int(1),
+                Code::global("went"),
+            ]);
+            code.extend_from_slice(ending);
+            Function::named("raises").body(&code)
+        };
+        let fails = [Code::str("no"), Code::call_std("error", 1), Code::Return];
+        for ending in [&[Code::Nil, Code::Return][..], &fails[..]] {
+            let mut packed = Packed::new();
+            packed.function(raises(ending));
+            packed.scene(&[Statement::new(&[
+                Code::get("raises"),
+                Code::call_std("pcall", 1),
+                Code::Pop,
+                Code::Done,
+            ])]);
+            let mut vm = vm(&packed);
+
+            assert!(matches!(run(&mut vm), Stop::Ended { .. }));
+            assert!(vm.global("went").is_err());
+        }
     }
 
     #[test]

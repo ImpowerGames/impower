@@ -44,23 +44,24 @@ impl Random {
         self.previous
     }
 
-    /// The arm, counted from 0, that a shuffle of `arms` arms deals at `place`, counted from 0 on through its rounds. `name` tells one shuffle from another under the same seed. Each round begins a generator of its own from the sum of the three, whose steps pick each arm out of those the round has left, so the story's own draws are as they were. It counts as one draw. A shuffle of no arms deals the arm 0.
+    /// The arm, counted from 0, that a shuffle of `arms` arms deals at `place`, counted from 0 on through its rounds. `name` tells one shuffle from another under the same seed. Each round begins a generator of its own from the sum of the three, whose steps pick each arm out of those the round has left, so the story's own draws are as they were. It counts as one draw. A shuffle of no arms deals the arm 0. Dealing takes as many steps as the arm's place in its round.
     pub(crate) fn deal(&mut self, name: u64, place: u64, arms: usize) -> usize {
         self.draws = self.draws.saturating_add(1);
         let in_round = (arms as u64).max(1);
         let round = place / in_round;
-        let mut left: Vec<usize> = (0..arms).collect();
         let mut state = i128::from(name) + i128::from(round) + i128::from(self.seed);
-        let mut arm = 0;
-        for _ in 0..=place % in_round {
+        let mut picks = Vec::new();
+        for dealt in 0..=place % in_round {
             let step = step_from(state);
-            let picked = step as usize % left.len().max(1);
-            if picked < left.len() {
-                arm = left.remove(picked);
-            }
+            picks.push(u64::from(step) % (in_round - dealt));
             state = i128::from(step);
         }
-        arm
+        let last = picks.pop().unwrap_or(0);
+        let arm = picks
+            .iter()
+            .rev()
+            .fold(last, |arm, dealt| if arm < *dealt { arm } else { arm + 1 });
+        arm as usize
     }
 
     /// Begins again from `seed`, as if nothing had been drawn.
@@ -147,6 +148,23 @@ mod tests {
         assert_eq!(random.draws(), 6);
         assert_eq!(random.draw(), Random::new(1).draw());
         assert_eq!(random.deal(9, 7, 0), 0);
+    }
+
+    #[test]
+    fn a_shuffle_deals_each_arm_once_in_each_round_and_a_million_arms_as_fast_as_a_few() {
+        for arms in 1..=12 {
+            let mut random = Random::new(-7);
+            for round in 0..20 {
+                let first = round * arms as u64;
+                let places = first..first + arms as u64;
+                let mut dealt: Vec<usize> =
+                    places.map(|place| random.deal(5, place, arms)).collect();
+                dealt.sort_unstable();
+                assert!(dealt.into_iter().eq(0..arms));
+            }
+        }
+
+        assert!(Random::new(1).deal(9, 999_999, 1_000_000) < 1_000_000);
     }
 
     #[test]

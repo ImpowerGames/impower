@@ -1,11 +1,13 @@
 import { describe, expect, test } from "vitest";
 import type { CorpusStory } from "../corpus/CorpusStory";
 import { OVER_TYPESCRIPT_VM } from "../vmUnderTest";
-import { choicesOf, lines, memoryStory, playOn, run } from "./memoryRecordingHarness";
+import { choicesOf, lines, memoryStory, playOn, run, shownText } from "./memoryRecordingHarness";
 
 const reset = (story: CorpusStory, seed: number) => story.perform({ op: "reset", seed });
 
-const DRAWS = 1200;
+const ROLLS = 1000;
+
+const ROUNDS = 40;
 
 const SHUFFLE_NAME_SUM = 3174;
 
@@ -88,12 +90,38 @@ describe("a shuffle under a seed", () => {
     },
   );
 
-  test(`a shuffle draws ${DRAWS} times under one seed`, (context) => {
-    const story = memoryStory(picking("shuffle", DRAWS), context);
+  test(`a story under one seed draws ${ROLLS} numbers and deals ${ROUNDS} rounds of a shuffle, each of a seed it drew`, (context) => {
+    const story = memoryStory(
+      lines(
+        'store rolls = ""',
+        'store picks = ""',
+        "function pick()",
+        '  return shuffle | "a" | "b" | "c" | "d" | "e" end',
+        "end",
+        "scene start",
+        `  for i = 1, ${ROLLS} do`,
+        "    & rolls = rolls .. math.random(0, 9)",
+        "  end",
+        `  for i = 1, ${ROUNDS} do`,
+        "    & math.randomseed(math.random(1, 1000000))",
+        "    for j = 1, 5 do",
+        "      & picks = picks .. pick()",
+        "    end",
+        "  end",
+        "  {rolls} {picks}",
+        "end",
+      ),
+      context,
+    );
     reset(story, 42);
     const { stop, draws } = run(story);
-    expect(stop.kind).toBe("beat");
-    expect(draws).toBe(DRAWS);
+    expect(draws).toBe(ROLLS + ROUNDS + ROUNDS * 5);
+    const [rolls = "", dealt = ""] = (shownText(stop) ?? "").split(" ");
+    expect(rolls).toMatch(/^[0-9]+$/);
+    expect([rolls.length, rolls.slice(0, 20), new Set(rolls).size]).toEqual([ROLLS, "29646645059211232625", 10]);
+    const rounds = dealt.match(/.{5}/g) ?? [];
+    expect(rounds.map((round) => [...round].sort().join(""))).toEqual(rounds.map(() => "abcde"));
+    expect([rounds.length, rounds.slice(0, 4), new Set(rounds).size]).toEqual([ROUNDS, ["bcaed", "cdbea", "ebcad", "ecbda"], 33]);
   });
 
   test("a round whose generator would begin at 0 is dealt in an order of its own", (context) => {

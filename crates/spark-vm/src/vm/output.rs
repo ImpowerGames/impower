@@ -283,11 +283,6 @@ impl Line {
         self.carried = None;
     }
 
-    /// Lets no line join this one any longer, as the taking of a choice after it does.
-    pub(super) const fn end_joining(&mut self) {
-        self.window.joinable = false;
-    }
-
     /// Sets the output aside for a function that the VM waits for, which writes to output of its own. `around` is what the instruction that waits is part of. The answer is what [`Line::resume`] takes.
     pub(crate) fn suspend(&mut self, around: Around) -> Window {
         let window = Window {

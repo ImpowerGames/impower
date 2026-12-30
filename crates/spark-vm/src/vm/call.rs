@@ -116,7 +116,6 @@ impl<H: Host> Vm<H> {
         story.callback_left = None;
         let previous = story.previous;
         let floor = story.stack.len();
-        let aside = story.choices.suspend();
         let symbol = SymbolRef::new(function.get(), story.program.generation());
         story.stack.push(Value::Symbol(symbol));
         for argument in arguments {
@@ -131,7 +130,6 @@ impl<H: Host> Vm<H> {
         story.line.forget_addresses();
         let called = match done {
             Ok(()) => {
-                story.choices.resume(aside);
                 let mut returned = Vec::new();
                 story.gather(floor, &mut returned);
                 story.stack.truncate(floor);
@@ -730,7 +728,7 @@ impl Story {
         self.call(host, named.unwrap_or(called), base, Some(name), None)
     }
 
-    /// Calls the function that stands beneath the top `arguments` values with those values for `caller`, runs it to its return inside the instruction that is executing, and leaves what it returned as one value in place of the function and its arguments. What a function of the script writes is no part of the line, and neither is what a `__call` it reaches writes. A library function called this way writes to the line itself.
+    /// Calls the function that stands beneath the top `arguments` values with those values for `caller`, runs it to its return inside the instruction that is executing, and leaves what it returned as one value in place of the function and its arguments. The choices it raises end with it. What a function of the script writes is no part of the line, and neither is what a `__call` it reaches writes. A library function called this way writes to the line itself.
     ///
     /// # Errors
     ///
@@ -763,6 +761,7 @@ impl Story {
         };
         let of_library = matches!(callee, Value::Builtin(_) | Value::Iterator(_));
         let window = (!of_library).then(|| self.line.suspend(around));
+        let aside = self.choices.suspend();
         self.waiting.push(Waited {
             caller,
             depth,
@@ -777,6 +776,7 @@ impl Story {
         };
         let done = entered.and_then(|()| self.run_callback(host, depth));
         self.waiting.pop();
+        self.choices.resume(aside);
         if let Some(window) = window {
             self.line.resume(window);
         }
