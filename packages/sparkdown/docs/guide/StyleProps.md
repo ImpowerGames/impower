@@ -99,7 +99,7 @@ define style.inventory {
 
 #### The hover and pressed tint
 
-A built-in button, link, choice, reply or menu label shows that it is hovered, pressed or focused with a **tint**: a faint layer of the element's own text colour, drawn over its whole face, border and corners included. The tint is lighter or darker than whatever is under it, so it shows on any background colour or picture you set and never replaces it. A busy element shows its spinner instead of the tint. Text fields, dropdowns and sliders show a thin outline.
+A built-in button, link, choice, reply or `dropdown` label shows that it is hovered, pressed or focused with a **tint**: a faint layer of the element's own text colour, drawn over its whole face, border and corners included. The tint is lighter or darker than whatever is under it, so it shows on any background colour or picture you set and never replaces it. A busy element shows its spinner instead of the tint. Text fields, selects and sliders show a thin outline.
 
 The tint is the element's `@before`. Change its strength or colour, or take it away, there:
 
@@ -259,7 +259,7 @@ An element appears when it gains its content, when its layout opens with no `usi
 
 A layout that closes, an entry of a [`stream` or a `cast`](./Streams.md), an element that `#clear` empties and the content of an `if`, a `match` or a `for` give up their room as they start to leave: what stays and what arrives are placed as if they were gone. Each keeps its own size and place until its `@hide` ends, is drawn under what takes its place and takes no clicks. It also keeps the look that `@showing`, `@variant` and `@speaker` gave it, changed only by its `@hide`. When the box around it changes size in one step, or a stream around it scrolls to its new end, it stays where it was on the screen; when the box glides there by a `layout` transition, it goes along.
 
-What comes back while it is still leaving turns round. A layout that opens again before it has closed, a character whose entry returns to a cast, the branch of an `if` or a `match` that holds again and the item of a `for` that is put back start from the look the old one has at that moment, not from their `@initial`, and move to their settled look in the time their `@show` gives them. The old one is gone in that same frame, so nothing is on screen twice. An element that stays in its layout turns round in the same way: one that a line shows again while its `[[hide]]` is still playing its `@hide`, and one that `#clear` emptied and that gets new content while it is still leaving. In an element with `#swap=wait` it does not wait for the old one it goes on from, only for whatever else is leaving. The same goes for each element inside: one that the old one also had goes on from its look, and one it did not have arrives from its own `@initial`. When the return plays an animation instead, by a `using`, a `with` or an `animation` in its style, the animation plays from its start.
+What comes back while it is still leaving turns round. A layout that opens again before it has closed, a character whose entry returns to a cast, the branch of an `if` or a `match` that holds again and the item of a `for` that is put back start from the look the old one has at that moment, not from their `@initial`, and move to their settled look in the time their `@show` gives them. The old one is gone in that same frame, so nothing is on screen twice. An element that stays in its layout turns round in the same way: one that a line shows again while its `[[hide]]` is still fading it out, by its `@hide` or by a clause of the `[[hide]]` such as `over` or `with`, and one that `#clear` emptied and that gets new content while it is still leaving. In an element with `#swap=wait` it does not wait for the old one it goes on from, only for whatever else is leaving. The same goes for each element inside: one that the old one also had goes on from its look, and one it did not have arrives from its own `@initial`. When the return plays an animation instead, by a `using`, a `with` or an `animation` in its style, the animation plays from its start.
 
 The blocks apply to the element that appears or leaves and to everything inside it, so a child can change only while its parent arrives. An arrival lasts as long as the longest transition or finite animation it starts, on the element or inside it. Here the typing dots show while the bubble fades in, and are gone once it has arrived:
 
@@ -416,7 +416,7 @@ override style.card {
 }
 
 replace layout main {
-  column.card #__gutter=20px {
+  card #__gutter=20px {
     text "Score" #padding="var(__gutter, 8px)"
   }
 }
@@ -587,7 +587,7 @@ among its siblings.
 
 | Prop Name        | What it does                                                                                    | Supported Values                                                   |
 | ---------------- | ----------------------------------------------------------------------------------------------- | ------------------------------------------------------------------ |
-| `child_arrangement` | Arranges the children of this element into a row or column.                                     | `column`, `row`                                                    |
+| `child_arrangement` | Arranges the children of this element into a row, a column or a grid.                           | `column`, `row`, `grid`                                            |
 | `child_gap`, `gap` | Sets the space between children.                                                                | `<length>`                                                         |
 | `child_align`    | Aligns children vertically inside a row or horizontally inside a column.                        | `stretch`, `start`, `end`, `center`                                |
 | `child_justify`  | Aligns children horizontally inside a row or vertically inside a column.                        | `start`, `end`, `center`, `stretch`, `between`, `around`, `evenly` |

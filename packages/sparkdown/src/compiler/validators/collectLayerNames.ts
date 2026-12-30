@@ -1,5 +1,6 @@
 import type { ProjectReadView } from "./contracts";
 import { SPARKLE_KINDS, SPARKLE_NAMES, SPARKLE_TREE } from "./inputTables";
+import { inUse } from "./tables/layoutElements";
 
 const MAX_DEPTH = 32;
 
@@ -95,7 +96,7 @@ export const configuredLayerNames = (ui: unknown): string[] => {
 export const collectLayerNames = (read: ProjectReadView): Set<string> => {
   const names = new Set<string>(IMPLICIT_ELEMENT_NAMES);
   for (const type of LAYER_STRUCT_TYPES) {
-    for (const name of read.names(type)) {
+    for (const name of inUse(read, type, read.names(type))) {
       for (const found of structLayerNames(type, name, read.entry(type, name))) {
         names.add(found);
       }
@@ -103,7 +104,7 @@ export const collectLayerNames = (read: ProjectReadView): Set<string> => {
   }
   const components = read.get(SPARKLE_NAMES, "components");
   for (const kind of SPARKLE_KINDS) {
-    for (const name of read.get(SPARKLE_NAMES, kind)) {
+    for (const name of inUse(read, kind, read.get(SPARKLE_NAMES, kind))) {
       for (const found of sparkleLayerNames(read.get(SPARKLE_TREE, [kind, name]), components)) {
         names.add(found);
       }

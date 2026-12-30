@@ -36,6 +36,7 @@ an-operand
 an-operation-after-the-else-arm-s-value-on-its-line
 an-statement-ends-before-a-following-narrative-then-line
 arms-that-begin-with-a-unary-operator
+choice-text-may-leave-out-the-else
 condition-on-its-own-line
 display-text-may-leave-out-the-else
 else-arm-on-the-next-line

@@ -93,7 +93,7 @@ text.source.sparkdown [0..854]
  ├─ meta.layout.luau [138..154]
  │   └─ meta.embedded.block.luau [138..154]
  │       ├─ punctuation.whitespace.sd [138..140]: "  "
- │       ├─ entity.name.type.class.view.sd [140..146]: "column"
+ │       ├─ keyword.other.component.builtin.name.sd [140..146]: "column"
  │       ├─ punctuation.definition.class.sd [146..147]: "."
  │       ├─ entity.name.type.class.view.sd [147..152]: "panel"
  │       ├─ punctuation.whitespace.sd [152..153]: " "
@@ -152,7 +152,7 @@ text.source.sparkdown [0..854]
  ├─ meta.layout.luau [265..272]
  │   └─ meta.embedded.block.luau [265..272]
  │       ├─ punctuation.whitespace.sd [265..269]: "    "
- │       └─ entity.name.type.class.view.sd [269..272]: "row"
+ │       └─ keyword.other.component.builtin.name.sd [269..272]: "row"
  ├─ Newline [272..273]: "\n"
  ├─ meta.layout.luau [273..296]
  │   └─ meta.embedded.block.luau [273..296]

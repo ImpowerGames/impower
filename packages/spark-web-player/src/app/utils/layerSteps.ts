@@ -34,6 +34,7 @@ export interface LayerWrite {
   players: readonly AnimationPlayer[];
   presence: PresencePlayer;
   arrivals: WriteImageInstruction["arrivals"];
+  returns: Set<string>;
   written: LayerStep;
   settle: (animation: globalThis.Animation) => void;
   replaced?: Pick<ReplacedPictures, "leaveFrom">;
@@ -279,7 +280,8 @@ const playShow = (
     own.forEach(takeOpacityFrom);
   }
   const at = startOf(show, write);
-  const arrival = write.arrivals?.find(({ element }) => element === (layer as { __sdId?: string }).__sdId)?.id;
+  const id = (layer as { __sdId?: string }).__sdId;
+  const arrival = write.arrivals?.find(({ element }) => element === id)?.id;
   const start = () => {
     const drawnAt = () => (write.replaced ? Number(opacityOf(layer) || 1) : 1);
     const seen = drawnAt();
@@ -290,6 +292,10 @@ const playShow = (
     }
     const hidden = earlier.some((animation) => layerHides.has(animation) && starts.get(animation)! <= at);
     const arrive = presence.arrival(layer, arrival, hidden);
+    const turns = !arrive && id !== undefined && write.returns.delete(id);
+    if (turns) {
+      presence.noteFaded(layer, opacityOf(layer));
+    }
     const shown = lasts ? own.map((animation) => (arrive ? "0" : opacityUnder(animation))) : [];
     for (const animation of earlier) {
       if (withheld.delete(animation)) {
@@ -311,7 +317,7 @@ const playShow = (
       void played.then(() => over.forEach(giveOpacity));
     }
     const shows = drawnAt();
-    write.replaced?.leaveFrom(shows > 0 && !returnsByStyle(layer) ? Math.min(1, seen / shows) : 0);
+    write.replaced?.leaveFrom(shows > 0 && !turns && !returnsByStyle(layer) ? Math.min(1, seen / shows) : 0);
     shown.forEach((opacity, i) => endAtStyleOpacity(own[i]!, opacity));
   };
   if (startsLater(show, write)) {

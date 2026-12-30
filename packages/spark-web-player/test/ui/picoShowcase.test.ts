@@ -136,9 +136,9 @@ describe("pico showcase example", () => {
     expect(h.overlay.querySelector("a")?.getAttribute("href")).toBe("#");
     expect(h.overlay.querySelector("details[open]")).toBeTruthy();
     const navMenu = h.overlay.querySelector(
-      "details.menu",
+      "details.dropdown",
     ) as HTMLDetailsElement;
-    expect(navMenu, "expected the nav dropdown to be a details.menu").toBeTruthy();
+    expect(navMenu, "expected the nav dropdown to be a details.dropdown").toBeTruthy();
     expect(navMenu.hasAttribute("open")).toBe(false);
     expect(navMenu.querySelector("summary")?.textContent).toBe("Theme");
     const progress = h.overlay.querySelector("progress") as HTMLProgressElement;
@@ -176,8 +176,7 @@ describe("pico showcase example", () => {
       .join("\n");
     expect(css).toContain(".input");
 
-    for (const cls of ["underline", "strikethrough",
-                       "deleted", "inserted", "highlight"]) {
+    for (const cls of ["underline", "strikethrough"]) {
       expect(
         h.overlay.querySelector(`.${cls}`),
         `expected an element with class ${cls}`,

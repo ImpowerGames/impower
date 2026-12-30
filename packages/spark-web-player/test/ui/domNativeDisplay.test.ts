@@ -70,7 +70,7 @@ describe("native display", () => {
 
   test("`prose` is a non-flex box so children can flow inline", async () => {
     const h = await render(`layout main {
-  box.prose {
+  prose {
     text "See "
     link "the docs" #href="#"
   }

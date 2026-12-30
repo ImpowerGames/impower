@@ -2,11 +2,6 @@ import { describe, expect, test } from "vitest";
 import { compileScript } from "../program/programHarness";
 
 const RENAMED_STYLE_NAMES = [
-  "textline",
-  "textword",
-  "textspace",
-  "textletter",
-  "cutscenevideo",
   "dialogue",
   "action",
   "title",

@@ -1,0 +1,13 @@
+counts-the-scene-a-fork-raised-it-in-where-the-story-runs-out-a-ea456220
+counts-the-scene-it-goes-on-in-where-the-story-left-it-and-begins-a-turn
+holds-the-locals-as-they-were-when-it-was-raised-and-a-closure-d79bbab3
+inside-a-tunnel-shows-the-tunnel-s-frame-and-the-choice-goes-on-71311ad9
+is-dropped-by-a-start-by-a-reset-and-by-an-end
+is-taken-by-itself-on-the-same-line-and-in-the-same-turn-once-n-a5463346
+is-the-forked-one-s-where-a-fork-raised-it-whose-closures-and-t-c8245f9f
+is-told-from-the-fork-s-own-by-a-closure-that-was-made-in-a-for-867291fe
+leaves-out-a-choice-taken-once-and-one-whose-condition-does-not-12a2f4b5
+leaves-the-menu-as-it-is-drops-the-choices-of-a-scene-it-calls-1ead97ed
+shows-its-caption-and-its-choices-again-each-time-the-story-run-7e70c55f
+stays-one-variable-for-a-closure-made-before-the-fork-and-one-m-aff29b6c
+stops-the-story-when-the-function-raises-an-error-as-it-does-be-046a170c

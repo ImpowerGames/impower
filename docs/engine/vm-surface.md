@@ -295,7 +295,7 @@ Runs the function or scene `name` to its return, on top of whatever the story is
 
 - **Returns:** `values`, a copy of every value returned; `diagnostics`, the warnings raised; `conditions`, `draws` and `ambientReads`, as for a run. A reference to a scene or label returned as a value of its own comes back as text, `-> ` followed by its qualified name, where one inside a returned table is left out as the copy rules say. A function value that names nothing the program defines, as one a save or an update carried after its function was removed, is no such reference: it is a function, and comes back as one.
 - **Fails:** `unknownFunction`; `paused`, when the story is inside a line; `raised`, with `diagnostics`, the warnings and last the error, and with `conditions`, `draws` and `ambientReads`, what the call did before the error.
-- **After `raised`:** the story is `stopped`, as after an error in a run, and what the call wrote stays written.
+- **After `raised`:** the story is `stopped`, as after an error in a run, with no menu, and `previous` is what it was before the call. What the call wrote stays written.
 
 #### `standing()`
 

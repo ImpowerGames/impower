@@ -10,3 +10,5 @@ runs-diverts-divert-targets-with-parameters-sd-from-its-chunks
 runs-diverts-dotted-divert-targets-with-arguments-sd-from-its-chunks
 runs-diverts-tunnel-onwards-divert-after-with-arg-sd-from-its-chunks
 runs-diverts-tunnel-onwards-variable-target-sd-from-its-chunks
+runs-diverts-tunnel-onwards-with-param-default-choice-sd-from-its-chunks
+runs-multiflow-multi-flow-save-load-threads-sd-from-its-chunks

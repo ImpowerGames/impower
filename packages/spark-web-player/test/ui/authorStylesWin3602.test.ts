@@ -38,7 +38,7 @@ layout main {
     button.plain "Plain"
     button.secondary "Secondary"
     button.contrast "Contrast"
-    row.group {
+    group {
       input #placeholder="Name"
       button.grouped "Grouped"
     }
@@ -283,10 +283,10 @@ describe("a hovered field, which cannot hold a tint", () => {
   column #padding=40 #gap=30 {
     input.field #placeholder="Name"
     textarea.area #placeholder="Notes"
-    dropdown.pick {
+    select.pick {
       option "One"
     }
-    input.fileinput #type="file"
+    fileinput
     slider.level
   }
 }
@@ -295,7 +295,7 @@ scene start
 end
 `;
 
-  test("shows an outline on a text field, a text area, a dropdown and the button of a file field", async () => {
+  test("shows an outline on a text field, a text area, a select and the button of a file field", async () => {
     await showing(FIELDS, DESKTOP, async (page) => {
       for (const selector of [".field", ".area", ".pick"]) {
         expect((await look(page, selector)).outline, selector).toMatch(/^none /);

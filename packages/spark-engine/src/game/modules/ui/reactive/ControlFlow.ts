@@ -1,4 +1,4 @@
-import { bindCallerParams } from "@impower/sparkdown/src/compiler/syntax";
+import { bindCallerParams, componentArguments } from "@impower/sparkdown/src/compiler/syntax";
 import type {
   BodyNode,
   ComponentNode,
@@ -42,12 +42,9 @@ export class ControlFlow {
 
   selectBranch(node: IfNode | MatchNode, env: ReactiveEnv): number {
     if (node.kind === "if") {
-      for (let i = 0; i < node.branches.length; i += 1) {
-        if (isTruthy(this._bindings.evaluate(node.branches[i]!.condition, env))) {
-          return i;
-        }
-      }
-      return -1;
+      return this._bindings.passingNil(() =>
+        node.branches.findIndex(({ condition }) => isTruthy(this._bindings.evaluate(condition, env))),
+      );
     }
     const value = this._bindings.evaluate(node.expr, env);
     for (let i = 0; i < node.cases.length; i += 1) {
@@ -121,8 +118,9 @@ export class ControlFlow {
     env: ReactiveEnv,
   ): void {
     const params = comp.params ?? [];
+    const given = componentArguments(node);
     for (let i = 0; i < params.length; i += 1) {
-      const arg = node.params?.[i];
+      const arg = given[i];
       this._bindings.bind(env, params[i]!, arg ? this._props.resolveProp(arg, callerEnv) : undefined);
     }
     bindCallerParams(node, callerEnv, (name, value) => this._bindings.bind(env, name, value));

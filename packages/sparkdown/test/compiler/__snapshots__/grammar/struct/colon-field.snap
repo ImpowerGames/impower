@@ -25,7 +25,7 @@ sparkdown [0..126]
  │   │       │   ├─ LuauSparkleElement [13..42]
  │   │       │   │   ├─ LuauSparkleElement_begin [13..19]
  │   │       │   │   │   └─ LuauSparkleElement_begin_c1 [13..19]
- │   │       │   │   │       └─ LuauSparkleElementName [13..19]: "column"
+ │   │       │   │   │       └─ BuiltinComponentName [13..19]: "column"
  │   │       │   │   ├─ LuauSparkleElement_content [19..42]
  │   │       │   │   │   ├─ LuauSparkleElementAssign [19..20]
  │   │       │   │   │   │   └─ LuauSparkleElementAssign_c1 [19..20]

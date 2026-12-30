@@ -98,7 +98,7 @@ layout phone {
 }
 `;
     const { program } = compile(source);
-    expect(Object.keys(program.sparkle?.components ?? {})).toEqual([]);
+    expect(Object.values(program.sparkle?.components ?? {}).filter((component) => !component.builtin)).toEqual([]);
     expect(warnings(source).filter((w) => w.includes("this component is ignored"))).toEqual([
       "1: `template` is a built-in element of streams and casts, so a component cannot be named `template`; this component is ignored.",
       "5: `cast` is a built-in element of streams and casts, so a component cannot be named `cast`; this component is ignored.",

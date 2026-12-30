@@ -63,6 +63,7 @@ impl Story {
             | Value::Closure(_)
             | Value::Tuple(_)
             | Value::Symbol(_)
+            | Value::Tag(_)
             | Value::Userdata(_)
             | Value::VarPtr(_) => return None,
         };

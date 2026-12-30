@@ -31,6 +31,7 @@ in-the-text-of-a-line-in-a-block
 or-the-scene-s-parameter-redeclared-below
 outside-a-block-too
 past-a-jump-back-above-it-and-in-a-scene-entered-again
+reads-and-writes-the-first
 reads-its-own-scene-s-local-when-a-tunnel-enters-the-scene
 reads-nil-through-a-closure-over-a-redeclared-one
 tunnels-to-the-one-above
