@@ -23,6 +23,9 @@ const PAIRS_STEP: &str = "__pairs_step";
 /// The step of a walk through the values under 1, 2 and so on, which `ipairs` hands out.
 const IPAIRS_STEP: &str = "__ipairs_step";
 
+/// The step of a `for` loop through a table, which goes by the keys the table held when the loop began.
+const LOOP_STEP: &str = "__loop_step";
+
 /// The most values `unpack` gives, which is how many a script's stack holds.
 const MOST_UNPACKED: i64 = 1_000_000;
 
@@ -31,6 +34,7 @@ pub(crate) fn define(library: &mut Library) {
     library.define_constant("_VERSION", LibraryConstant::String(b"Luau"));
     library.define("__adjust_iter", Builtin::new(adjust_iter));
     library.define(IPAIRS_STEP, Builtin::new(ipairs_step));
+    library.define(LOOP_STEP, Builtin::new(loop_step));
     library.define(PAIRS_STEP, Builtin::new(next));
     library.define("assert", Builtin::new(assert));
     library.define("collectgarbage", Builtin::new(measure_memory));
@@ -370,11 +374,18 @@ fn ipairs_step(context: &mut NativeContext<'_>) -> Result<usize, NativeFault> {
     Ok(2)
 }
 
-/// `__adjust_iter(iterator, state, first)` returns the three values a `for` loop goes on with, for the ones its `in` gave. A function is its own iterator, and so is a table or a userdata with a `__call`. A value with an `__iter` gives the three values that returns, and any other table is walked as by `pairs`.
+/// `__adjust_iter(iterator, state, first)` returns the three values a `for` loop goes on with, for the ones its `in` gave. A function is its own iterator, and so is a table or a userdata with a `__call`. A value with an `__iter` gives the three values that returns, and any other table is walked from its first entry, as is the table that `pairs` or `next` was given.
 fn adjust_iter(context: &mut NativeContext<'_>) -> Result<usize, NativeFault> {
     let iterated = context.value(0);
     context.truncate(3);
     if context.type_name(iterated) == "function" {
+        let walks = [context.function(PAIRS_STEP), context.function("next")];
+        if walks.contains(&Some(iterated))
+            && context.value(2).is_nil()
+            && let Some(table) = context.table(1)
+        {
+            return loop_through(context, table);
+        }
         return Ok(3);
     }
     if let Some(handler) = metafield(context, iterated, b"__iter") {
@@ -395,10 +406,52 @@ fn adjust_iter(context: &mut NativeContext<'_>) -> Result<usize, NativeFault> {
         return Ok(3);
     }
     if let Value::Table(table) = iterated {
-        return walk(context, PAIRS_STEP, table, Value::Nil);
+        return loop_through(context, table);
     }
     let kind = context.type_name(iterated);
     Err(context.error(format_args!("attempt to iterate over a {kind} value")))
+}
+
+/// Pushes the three values that take a `for` loop through each entry `table` holds now: an iterator, the table, and nil to begin from.
+///
+/// Luau's loop goes through a table by the places of its entries, so a body that gives the table a new key raises no error, as calling `next` can, and may meet the entries it still had to visit in another order. The iterator keeps, for each key the table holds as the loop begins, the key after it. So the loop comes to each entry it began with that is still there once, whatever its body does to the table, and to none that its body added.
+fn loop_through(context: &mut NativeContext<'_>, table: TableId) -> Result<usize, NativeFault> {
+    let entries = context.entries(table);
+    let after = context.new_table(0, entries.len())?;
+    let keys = entries.iter().map(|(key, _)| *key);
+    for (key, next) in keys.clone().zip(keys.clone().skip(1)) {
+        context.raw_set(after, key, next)?;
+    }
+    let first = keys.clone().next().unwrap_or(Value::Nil);
+    let step = context.function(LOOP_STEP).unwrap_or(Value::Nil);
+    let iterator = context.new_iterator(step, &[Value::Table(after), first]);
+    context.push(iterator.unwrap_or(Value::Nil));
+    context.push(Value::Table(table));
+    context.push(Value::Nil);
+    Ok(3)
+}
+
+/// The step of the iterator that [`loop_through`] makes: returns the next key that still holds a value, after the one it is given or from the first for nil, with that value, and nil when none is left.
+fn loop_step(context: &mut NativeContext<'_>) -> Result<usize, NativeFault> {
+    let table = arguments::table(context, 0)?;
+    let Value::Table(after) = context.state(0) else {
+        return Ok(0);
+    };
+    let mut key = match context.argument(1) {
+        None | Some(Value::Nil) => context.state(1),
+        Some(key) => context.raw_get(after, key),
+    };
+    while !key.is_nil() {
+        let value = context.raw_get(table, key);
+        if !value.is_nil() {
+            context.push(key);
+            context.push(value);
+            return Ok(2);
+        }
+        key = context.raw_get(after, key);
+    }
+    context.push(Value::Nil);
+    Ok(1)
 }
 
 /// What the metatable of `value` holds under `name`, or `None` where it has no metatable or that holds nil there.
@@ -542,6 +595,31 @@ mod tests {
             adjusted(&[Code::MakeTable { pairs: 0 }]),
             kinds(["function", "table", "nil"])
         );
+    }
+
+    #[test]
+    fn a_for_loop_that_calls_next_or_the_step_of_pairs_from_the_start_goes_through_the_table_itself()
+     {
+        let goes_on_with = |step: &str, first: Code| {
+            let code = [
+                Code::get(step),
+                Code::MakeTable { pairs: 0 },
+                first,
+                Code::call_std("__adjust_iter", 3),
+                Code::Unpack(1),
+                Code::get(step),
+                Code::call_std("rawequal", 2),
+                Code::Return,
+            ];
+            returned(&[], &code)
+        };
+        let kept = |kept| Ok(Vec::from([SurfaceValue::Bool(kept)]));
+
+        for step in ["next", "__pairs_step"] {
+            assert_eq!(goes_on_with(step, Code::Nil), kept(false), "{step}");
+            assert_eq!(goes_on_with(step, Code::Int(1)), kept(true), "{step}");
+        }
+        assert_eq!(goes_on_with("__ipairs_step", Code::Nil), kept(true));
     }
 
     #[test]

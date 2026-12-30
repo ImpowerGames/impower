@@ -566,6 +566,7 @@ The other tests of `spark-corpus` are the reader's. `tests/program.rs` reads eve
 | `tostring(table)` and `tostring(userdata)` | A deterministic counter of the VM's, counted in `ambient_reads` |
 | `tostring(function)` | The name the function is shown by, as a line writes it and as the corpus records the TypeScript VM. It is no ambient read |
 | `pairs(table)` and `ipairs(table)` | Luau: each returns the same step function every time, which is not `next` |
+| A `for` loop through a table, by `pairs`, by `next` or by the table itself | It comes to each entry it began with that is still there once, whatever its body does to the table, and to none that its body added. Luau's goes by the places of the entries, and leaves open what it meets once the body gave the table a new key |
 | `collectgarbage` and `gcinfo` | 0, since nothing a script can tell depends on its heap |
 | `setfenv` | Luau's error for a function whose environment cannot be changed, for every function |
 | `math.sin`, `math.exp`, `math.pow` and similar | One portable library (`libm`) on every host; the corpus compares `one-ulp` where marked |

@@ -29,7 +29,7 @@ const WAITING: [&str; 8] = [
 ];
 
 /// The functions that a function of the library hands out and no program calls by name, which the data file does not list.
-const HANDED_OUT: [&str; 2] = ["__ipairs_step", "__pairs_step"];
+const HANDED_OUT: [&str; 3] = ["__ipairs_step", "__loop_step", "__pairs_step"];
 
 type Names = BTreeSet<String>;
 
