@@ -65,13 +65,13 @@ describe("the hover on an `override` header prints keys a script accepts (#4279)
     ["ware.other", '["end"] = 2'],
     ["ware.other", 'price = { ["background-color"] = "blue", ["my key"] = { ["end"] = 2, plain = 3 } }'],
     ["style.mine", '["background-color"] = "blue"'],
-    ["style.mine", '["@hovered, @pressed"] = { color = "red", [":where(&)"] = { ["my-key"] = "a" } }'],
+    ["style.mine", '(@hovered, @pressed) { color = "red", (:where(&)) { ["my-key"] = "a" } }'],
   ])("shows in `%s` the key of `%s`", async (target, line) => {
     expect(await shown(`define ${target} {\n  ${line}\n}`, target)).toContain(line);
   });
 
   it.each([
-    ["style.mine", ['["background-color"] = "blue"', '["my key"] = "a"', '[":where(&)"] = { ["font-size"] = "2px" }']],
+    ["style.mine", ['["background-color"] = "blue"', '["my key"] = "a"', '(:where(&)) { ["font-size"] = "2px" }']],
     ["ware.other", ['declare ["background-color"] = "blue"', 'declare ["my key"] = 2', 'declare extra = { ["my key"] = { ["a-b"] = 1 } }']],
   ])("prints a `%s` that compiles again without a message", async (target, body) => {
     const block = (lines: string[]) => `define ${target} {\n${lines.map((line) => `  ${line}`).join("\n")}\n}`;
@@ -84,7 +84,7 @@ describe("the hover on an `override` header prints keys a script accepts (#4279)
 
   it("prints a built-in style that compiles again without a message", async () => {
     const lines = await shown("", "style.button");
-    expect(lines.some((line) => line.startsWith('[":where(&)"]') || line.startsWith('["@'))).toBe(true);
+    expect(lines.some((line) => line.startsWith("(:where(&)) {") || line.startsWith("(@"))).toBe(true);
     expect(messages(`define style.mine {\n${lines.map((line) => `  ${line}`).join("\n")}\n}`)).toEqual([]);
   });
 });
