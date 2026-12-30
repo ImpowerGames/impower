@@ -205,11 +205,9 @@ A layout of your own named `choices` takes the built-in one's place, and since t
 
 ```sparkdown
 replace layout choices {
-  choices {
-    choice.0 #clear { text }
-    choice.1 #clear { text }
-    choice.2 #clear { text }
-  }
+  choice.0 #clear { text }
+  choice.1 #clear { text }
+  choice.2 #clear { text }
 }
 
 override style.choices {
@@ -247,7 +245,7 @@ replace layout main {
 
 #### How the box is styled and stacked
 
-A layout's name styles its root: `override style.textbox { … }` styles the box itself, and `override style.dialogue { … }` the `dialogue` layout. The parts of a built-in layout are styled inside that style. `(> content)` in the `dialogue` layout's style, for example, styles the layout's text:
+A layout's name styles its root: `override style.textbox { … }` styles the box itself, and `override style.dialogue { … }` the `dialogue` layout. An element inside the layout that has the layout's name gets the same style, margins and all, so give it another name or leave it out. The parts of a built-in layout are styled inside that style. `(> content)` in the `dialogue` layout's style, for example, styles the layout's text:
 
 ```sparkdown
 override style.dialogue {

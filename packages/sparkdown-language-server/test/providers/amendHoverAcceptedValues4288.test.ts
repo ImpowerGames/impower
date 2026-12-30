@@ -72,13 +72,17 @@ describe("the hover on an `override` header prints values a script accepts (#428
       expect(messages(again)).toEqual([]);
       for (const index of chosen) {
         const target = [...found.keys()][index]!;
-        const whole = entryAt(program, target) as Record<string, unknown>;
-        const listed = entryAt(again, target) as Record<string, unknown>;
-        const cut = found.get(target)!.endsWith("\n  -- …\n}");
-        expect(listed, target).toEqual(cut ? Object.fromEntries(Object.keys(listed).map((key) => [key, whole[key]])) : whole);
-        expect(Object.keys(listed).length, target).toBeGreaterThanOrEqual(Math.min(20, Object.keys(whole).length));
+        expect(entryAt(again, target), target).toEqual(entryAt(program, target));
       }
     }
+  });
+
+  it("with every part of the built-in chat, a restyled one included", async () => {
+    const program = compile('override style.chat {\n  (>> bubble) { background_color = "teal" }\n}');
+    const box = (await boxes(program, ["style.chat"])).get("style.chat");
+    expect(box).toMatch(/\n {2}\[">> bubble"\] = \{.*background_color = "teal"/);
+    expect(box).toContain('\n  [">> choice"] = {');
+    expect(box).not.toContain("…");
   });
 
   it("as patterns in a built-in typewriter", async () => {

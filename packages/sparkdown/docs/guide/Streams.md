@@ -735,7 +735,8 @@ A property written outside every block, such as the `background_color` above, is
 | `message` | One message: its side, its arrival and its states. |
 | `row` | The avatar and the message, side by side. |
 | `body` | The speaker's name above the bubble, so the name lines up with the bubble whatever size the avatar is. |
-| `name` | The speaker's name above an incoming message. |
+| `name` | The line above an incoming message that holds the speaker's name: its spacing, size and opacity. |
+| `speakername` | The speaker's name in that line: its weight. |
 | `avatar` | The speaker's picture. |
 | `bubble` | The bubble around the message. |
 | `typing` | The row of dots shown while a line types. |
