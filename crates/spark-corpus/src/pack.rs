@@ -54,6 +54,19 @@ pub enum LineMark {
     DirectiveClose,
 }
 
+/// One thing the form of a [`Code::Choice`] says of the choice.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum ChoiceMark {
+    /// It pops the text that its line shows once it is taken.
+    Start,
+    /// It pops text that only the menu shows, before the other.
+    ChoiceOnly,
+    /// It is taken by itself where nothing else was raised, and never shown.
+    Fallback,
+    /// It is raised until it is taken, which the instruction it goes on at counts.
+    Once,
+}
+
 /// One instruction as a test writes it. A string, a number and a symbol are written out where a packed instruction holds their index, and a jump names the instruction of its statement that it lands on, counted from 0.
 #[derive(Clone, Debug, PartialEq)]
 pub enum Code {
@@ -229,8 +242,17 @@ pub enum Code {
     EnterBlock(u32),
     /// Leaves the body of the nearest loop.
     Leave(LeaveTo),
+    /// Pops the texts of a choice and raises it.
+    Choice {
+        /// The instruction the story goes on at when the choice is taken.
+        to: u32,
+        /// What the choice is, in any order.
+        form: Vec<ChoiceMark>,
+    },
     /// Stops the flow.
     Done,
+    /// Stops the flow where a choice that the statement raised waits to be taken.
+    DoneForChoices,
     /// Ends the story.
     End,
     /// Goes to the flow or the label of this name.
@@ -262,6 +284,10 @@ pub enum Code {
     Visit(String),
     /// Pushes how many times the symbol of this name was visited.
     GetCount(String),
+    /// Pushes how many times the symbol of this name was visited before the visit it is in.
+    VisitIndex(String),
+    /// Pops a number of elements and a count beneath it, and pushes the element that the shuffle of the symbol of this name gives at that count.
+    ShuffleIndex(String),
     /// Pops the value that names a symbol and pushes a count of it.
     CountOf(CountForm),
     /// Any instruction, by the fields of its two words.
@@ -1012,7 +1038,22 @@ impl Writer {
             Code::Return => (38, 0, 0, 0),
             Code::EnterBlock(block) => (31, 0, 0, count(*block)),
             Code::Leave(to) => (32, u8::from(*to == LeaveTo::Continue), 0, 0),
+            Code::Choice { to, form } => {
+                let marks = form.iter().map(|mark| match mark {
+                    ChoiceMark::Start => 1,
+                    ChoiceMark::ChoiceOnly => 2,
+                    ChoiceMark::Fallback => 4,
+                    ChoiceMark::Once => 8,
+                });
+                (
+                    49,
+                    marks.fold(0, |flags, mark: u8| flags | mark),
+                    0,
+                    jump(*to),
+                )
+            }
             Code::Done => (13, 0, 0, 0),
+            Code::DoneForChoices => (13, 1, 0, 0),
             Code::End => (14, 0, 0, 0),
             Code::JumpSym { name, arguments } => {
                 let flags = u8::from(*arguments == DivertArguments::Written) << 1;
@@ -1028,6 +1069,8 @@ impl Writer {
             Code::Thread { to } => (42, 0, 0, jump(*to)),
             Code::Visit(name) => (43, 0, 0, count(self.symbol(name))),
             Code::GetCount(name) => (44, 0, 0, count(self.symbol(name))),
+            Code::VisitIndex(name) => (46, 0, 0, count(self.symbol(name))),
+            Code::ShuffleIndex(name) => (47, 0, 0, count(self.symbol(name))),
             Code::CountOf(form) => {
                 let flags = match form {
                     CountForm::Visits => 0,

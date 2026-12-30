@@ -97,7 +97,7 @@ const PLACES: Place[] = [
       return leaving;
     },
     line: { text: { said: letters("In."), caption: letters("Out.") } },
-    arriving: (h) => ids(h, "badge"),
+    arriving: (h) => ids(h, "emblem"),
   },
   {
     name: "an element around a `slot`",

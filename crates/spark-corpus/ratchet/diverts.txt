@@ -7,9 +7,13 @@ compare-divert-targets-with-place-as-a-first-class-value
 complex-tunnels-chained-parameterized-tunnel-calls
 divert-in-conditional-rewrite-of-inkjs-divert-in-conditional-ink
 divert-targets-with-parameters-place-5
+divert-to-weave-points-cross-stitch-label-lookup-alternator-arm-divert
 done-stops-flow
+path-to-self-tunnel-divert-loops-back-to-same-label
 same-line-divert-is-inline
 tunnel-onwards-after-tunnel-x-chained-pop
 tunnel-onwards-divert-after-with-arg-b-5-3
 tunnel-onwards-divert-override-b-jumps-to-b-not-caller
 tunnel-onwards-to-a-divert-target-stored-in-a-function-parameter
+tunnel-onwards-with-param-default-choice-elsewhere-8
+tunnel-vs-thread-behaviour

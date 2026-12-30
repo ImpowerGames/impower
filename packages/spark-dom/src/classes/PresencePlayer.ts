@@ -67,6 +67,12 @@ const startFrom = (animation: Animation, element: Element, opacity: string): voi
   }
 };
 
+const fadedLook = ({ old, held, own }: LeavingLook, element: Element, opacity: string): LeavingLook => ({
+  old,
+  held: (el, name) => (el === element && name === "opacity" ? opacity : held(el, name)),
+  own: [...new Set([...own, "opacity"])],
+});
+
 export interface PresenceTurns {
   before(element: HTMLElement, arrival?: number): void;
   after(element: HTMLElement, arrival?: number): Promise<unknown> | undefined;
@@ -91,6 +97,8 @@ export default class PresencePlayer {
 
   protected readonly _moved: MovedStyles = new WeakMap();
 
+  protected readonly _faded = new WeakMap<Element, { opacity: string; at: CSSNumberish | null | undefined }>();
+
   constructor(
     protected hold: AnimationHold,
     protected appeared: (element: HTMLElement) => void = () => {},
@@ -103,6 +111,16 @@ export default class PresencePlayer {
     return typeof animated.getAnimations === "function"
       ? animated.getAnimations({ subtree: true }).filter(styleDriven)
       : [];
+  }
+
+  noteFaded(element: Element, opacity: string): void {
+    this._faded.set(element, { opacity, at: element.ownerDocument.timeline?.currentTime });
+  }
+
+  protected fadedTo(element: Element): string | undefined {
+    const faded = this._faded.get(element);
+    this._faded.delete(element);
+    return faded && faded.at === element.ownerDocument.timeline?.currentTime ? faded.opacity : undefined;
   }
 
   async play(
@@ -119,13 +137,14 @@ export default class PresencePlayer {
       }
     }
     const mark = element.getAttribute(PRESENCE_ATTRIBUTE);
-    if (presence === "show" && mark !== "initial" && !(returns && mark === "hide")) {
+    const faded = returns ? this.fadedTo(element) : undefined;
+    if (presence === "show" && mark !== "initial" && !(returns && (mark === "hide" || faded !== undefined))) {
       return;
     }
     this.end(element);
     const turn = {};
     this._plays.set(element, turn);
-    const opacity = element.ownerDocument.defaultView?.getComputedStyle(element).opacity;
+    const opacity = faded ?? element.ownerDocument.defaultView?.getComputedStyle(element).opacity;
     const current = this.animations(element);
     const before =
       (presence === "show" ? this._before.get(element) : undefined) ??
@@ -141,7 +160,7 @@ export default class PresencePlayer {
     }
     element.setAttribute(PRESENCE_ATTRIBUTE, presence);
     if (continues) {
-      continueLook(continues, element, this._moved, before);
+      continueLook(faded === undefined ? continues : fadedLook(continues, element, faded), element, this._moved, before);
     }
     const after = this.animations(element);
     if (presence === "hide") {

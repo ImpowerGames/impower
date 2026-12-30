@@ -19,7 +19,7 @@ const LONG = "They leave by the door at the back of the hall.";
 
 const SHOWS = `
 layout main {
-  badge { image }
+  ribbon { image }
   if armed then
     alarm { text "Armed" }
   end
@@ -85,7 +85,7 @@ describe("in Chromium, a box's picture bends on beside the line that follows the
     ["a directive on a row of its own", [OPENS, LONG]],
     ["a directive on the row of the words", [`${OPENS} ${LONG}`]],
     ["a directive that waits", [`${OPENS.replace("]]", " wait]]")}`, LONG]],
-    ["two directives on rows of their own", [OPENS, "[[hide badge]]", LONG]],
+    ["two directives on rows of their own", [OPENS, "[[hide ribbon]]", LONG]],
   ])("%s opens the layout: picture and size start together, and the words wait for both", async (_, lines) => {
     await played(story(CHOICE, lines, SHOWS), async (probe) => {
       const frames: BendSample[][] = await probe("advance", ".box", ".frame", 1300);
@@ -98,7 +98,7 @@ describe("in Chromium, a box's picture bends on beside the line that follows the
   }, 60_000);
 
   test.each([
-    ["a `[[show]]`", "badge", ["[[show badge bunny]]"]],
+    ["a `[[show]]`", "ribbon", ["[[show ribbon bunny]]"]],
     ["a variable", "alarm", ["& armed = true"]],
   ])("%s on a row of its own changes the style's condition", async (_, name, lines) => {
     const layouts = `${SHOWS}store armed = false\n`;

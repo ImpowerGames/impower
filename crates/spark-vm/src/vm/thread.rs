@@ -39,7 +39,7 @@ struct Waiting {
     frames: Frames,
     /// Where the thread goes on.
     resume: Position,
-    /// The variables that the fork has in the place of the thread's own.
+    /// The variables that the fork has in the place of the thread's own, by their place.
     links: Vec<Link>,
 }
 
@@ -68,6 +68,32 @@ impl Threads {
     pub(crate) fn lends(&self, cell: CellId) -> bool {
         let links = self.waiting.iter().flat_map(|thread| &thread.links);
         links.into_iter().any(|link| link.original == cell)
+    }
+
+    /// The call stack of the oldest thread, past the first `floor` that wait, whose captured variable at `place` among the locals led to that of `running`, the call stack of the thread that runs. It is `running` itself where the variable is no copy. The cell of each copy on the way that something but its call stack may refer to is added to `copies`.
+    pub(crate) fn origin<'threads>(
+        &'threads self,
+        running: &'threads Frames,
+        place: usize,
+        floor: usize,
+        copies: &mut Vec<CellId>,
+    ) -> &'threads Frames {
+        let mut frames = running;
+        for thread in self.waiting.iter().skip(floor).rev() {
+            let link = thread.links.binary_search_by_key(&place, |link| link.place);
+            let link = link.ok().and_then(|at| thread.links.get(at));
+            let Some(copy) = link.map(|link| link.copy) else {
+                break;
+            };
+            if frames.captured(place) != Some(copy) {
+                break;
+            }
+            if frames.is_given_out(place) {
+                copies.push(copy);
+            }
+            frames = &thread.frames;
+        }
+        frames
     }
 
     /// Whether the call stack `frames` can be held twice beside those that wait, as a fork of it asks.
@@ -129,7 +155,7 @@ impl Story {
             let kept = self.heap.cell(original).unwrap_or(Value::Nil);
             let copy = self.heap.new_cell(kept);
             self.heap.set_cell(original, Value::VarPtr(copy));
-            self.frames.capture(place, copy);
+            self.frames.copy_capture(place, copy);
             links.push(Link {
                 place,
                 original,
@@ -145,7 +171,7 @@ impl Story {
         Ok(())
     }
 
-    /// Ends the thread that runs and goes on with the one it was forked from. `false`, with nothing done, where no thread waits past the first `floor`.
+    /// Ends the thread that runs and goes on with the one it was forked from, which the story is then as far in as when it forked. `false`, with nothing done, where no thread waits past the first `floor`.
     pub(super) fn end_thread(&mut self, floor: usize) -> bool {
         if self.threads.waiting() <= floor {
             return false;
@@ -158,6 +184,7 @@ impl Story {
         }
         self.frames = thread.frames;
         self.position = Some(thread.resume);
+        self.last_sequence = Some(thread.resume.sequence());
         true
     }
 

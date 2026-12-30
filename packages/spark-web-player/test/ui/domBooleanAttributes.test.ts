@@ -32,10 +32,10 @@ layout main {
     expect(ta.readOnly).toBe(false);
   });
 
-  test("dropdown #disabled={false} is enabled", async () => {
+  test("select #disabled={false} is enabled", async () => {
     const h = await render(`store locked = false
 layout main {
-  dropdown #disabled={locked} {
+  select #disabled={locked} {
     option "One"
     option "Two"
   }
@@ -49,7 +49,7 @@ layout main {
   test("option #disabled={false} is selectable", async () => {
     const h = await render(`store locked = false
 layout main {
-  dropdown {
+  select {
     option "One" #disabled={locked}
   }
 }

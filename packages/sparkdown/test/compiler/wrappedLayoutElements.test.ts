@@ -244,7 +244,7 @@ describe("where a wrapped element ends", () => {
         .sort((a, b) => (a[0] as number) - (b[0] as number)),
     ).toEqual([
       [4, "color =", coded("unread-layout-line")],
-      [5, ".after", "There is no element for this line to continue"],
+      [5, ".after", coded("stray-element-line")],
     ]);
   });
 
@@ -270,7 +270,7 @@ describe("where a wrapped element ends", () => {
         .sort((a, b) => (a[0] as number) - (b[0] as number)),
     ).toEqual([
       [3, '"color" =', coded("unread-layout-line")],
-      [4, ".after", "There is no element for this line to continue"],
+      [4, ".after", coded("stray-element-line")],
     ]);
   });
 
@@ -298,7 +298,7 @@ layout tail {
 .after_end
 `;
     const strays = errorsOf(text)
-      .filter((e) => e.message.startsWith("There is no element"))
+      .filter((e) => e.message === coded("stray-element-line"))
       .map((e) => e.text);
     expect(strays).toEqual(['"after if"', "#after_block=1", "@click=go"]);
     const [column] = lowered(text, "layout", "hud").tree.children;

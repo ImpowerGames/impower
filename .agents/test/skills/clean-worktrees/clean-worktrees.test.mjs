@@ -904,7 +904,7 @@ function makeWorld() {
       }
       w.emptyDirsRemoved.push(path.relative(ROOT, p));
     },
-    writtenSince: liveDeps.writtenSince,
+    writtenSince: async (dir, sinceMs, stop) => (Number.isFinite(sinceMs) ? null : liveDeps.writtenSince(dir, sinceMs, stop)),
     scan: async (p) => {
       const t = onDisk(p)?.tree;
       if (t?.sizeThrows) {
@@ -2923,9 +2923,9 @@ try {
   await control("the branch is deleted without reading its commits again", [["if (own.status !== 0 || (Number(own.out) > 0 && !mergedPr)) return kept(", "if (false) return kept("], ["if (Number(own.out) > 0) {", "if (false) {"]], ["fix/22-commits-late: expected kept, got removed"]);
   await control("the checked-out branch is not read again", [["if (head.status !== 0 || head.out !== ref) return kept(", "if (false) return kept("]], ["fix/33-switched-late: expected kept, got removed"]);
   await control("a refusal that kept git's record is removed directly", [["    if (reg.registered) {", "    if (false) {"]], ["fix/35-refuses-late: expected kept, got failed"]);
-  await control("a registration that could not be read is read as dropped", [["if (!reg.known) return failed(", "if (false) return failed("]], ["row for fix/42-list-fails does not say"]);
+  await control("a registration that could not be read is read as dropped", [["if (!reg.known) return { ...failed(", "if (false) return { ...failed("]], ["row for fix/42-list-fails does not say"]);
   await control("a removal git stopped part-way is finished directly", [["    const remaining = await bytesUnder(abs, deps);\n    return {", "    const remaining = await bytesUnder(abs, deps);\n    deps.removeDir(abs);\n    return {"]], ["a removal git stopped part-way deletes nothing more"]);
-  await control("a record git dropped while reporting success is not logged", [["remaining: scan.unreadable.length ? null : bytes, dropped: true }", "remaining: scan.unreadable.length ? null : bytes }"]], ["a removal git stopped part-way deletes nothing more"]);
+  await control("a record git dropped while reporting success is not logged", [["remaining: scan.unreadable.length ? null : bytes, dropped: true, since }", "remaining: scan.unreadable.length ? null : bytes, since }"]], ["a removal git stopped part-way deletes nothing more"]);
   await control("git removes a worktree without long path support", [['"-c", "core.longpaths=true", ', ""]], ["a removal git stopped part-way deletes nothing more"]);
   await control("a leftover's .git is trusted without a part-way stop in the log", [["(known?.dropped || rest) && namesDroppedRecord", "namesDroppedRecord"]], ["a removal git stopped part-way deletes nothing more"]);
   await control("a leftover's .git is trusted though its record is in use", [[" && isGone(gitDir, deps);\n  } catch {", ";\n  } catch {"]], ["a removal git stopped part-way deletes nothing more"]);

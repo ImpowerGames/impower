@@ -2,6 +2,7 @@ import type { ProgramAddress } from "../compiler/types/programAddress";
 import type {
   CallFailure,
   Called,
+  ChooseFailure,
   Declared,
   Done,
   Failed,
@@ -43,8 +44,9 @@ export interface WireHost extends Pick<Host, "unixTime" | "clock" | "localOffset
 
 interface VmHandle {
   start(target: Uint8Array): Uint8Array;
+  choose(index: number): number;
   end(): void;
-  reset(): Uint8Array;
+  reset(seed?: number): Uint8Array;
   stack(): Uint8Array;
   standing(): Uint8Array;
   run(options: Uint8Array): Uint8Array;
@@ -64,8 +66,9 @@ export interface RustVmModule {
 
 export interface RustVm {
   start(target: StartTarget): Done | Failed<StartFailure>;
+  choose(index: number): Done | Failed<ChooseFailure>;
   end(): void;
-  reset(): Declared;
+  reset(seed?: number): Declared;
   stack(): readonly ProgramAddress[];
   standing(): Standing;
   run(options?: RustRunOptions): RunResult;
@@ -83,6 +86,18 @@ export type CreateRustVm = (
   options?: RustVmOptions,
 ) => RustVmCreated | Failed<ProgramFailure>;
 
+const CHOICE_TAKEN = -1;
+const NO_MENU = 0;
+
+const NO_INDEX = 2 ** 32 - 1;
+
+const chosen = (answer: number): Done | Failed<ChooseFailure> => {
+  if (answer === CHOICE_TAKEN) {
+    return { ok: true };
+  }
+  return { ok: false, failure: answer === NO_MENU ? { kind: "noMenu" } : { kind: "noSuchChoice", choices: answer } };
+};
+
 export const wireHostOver = (host: RustHost): WireHost => ({
   log: (_level, text, at, warnedBefore) => host.log("info", text, at, decodeDiagnostics(warnedBefore)),
   unixTime: () => host.unixTime(),
@@ -98,8 +113,9 @@ const vmOver = (handle: VmHandle): RustVm => ({
     }
     return decodeStarted(handle.start(encodeStartTarget(target)));
   },
+  choose: (index) => chosen(handle.choose(Number.isInteger(index) && index >= 0 && index < NO_INDEX ? index : NO_INDEX)),
   end: () => handle.end(),
-  reset: () => decodeDeclared(handle.reset()),
+  reset: (seed) => decodeDeclared(handle.reset(seed === undefined ? undefined : Math.floor(seed))),
   stack: () => decodeStack(handle.stack()),
   standing: () => decodeStanding(handle.standing()),
   run: (options = {}) => ({

@@ -101,11 +101,6 @@ describe("style name completion in a define style header", () => {
     const styleLabels = completeAt("define style.|\n", preludeProgram).map((item) => String(item.label));
     expect(styleLabels).toEqual(
       expect.arrayContaining([
-        "textline",
-        "textword",
-        "textspace",
-        "textletter",
-        "cutscenevideo",
         "loading",
         "ending",
         "stage",

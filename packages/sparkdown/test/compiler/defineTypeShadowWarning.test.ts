@@ -1,5 +1,6 @@
 import { describe, expect, test } from "vitest";
 import { SparkdownCompiler } from "../../src/compiler/SparkdownCompiler";
+import { coded, isCoded, reportText } from "../reportText";
 
 function diagnosticsFor(source: string): string[] {
   const compiler = new SparkdownCompiler();
@@ -22,15 +23,14 @@ function diagnosticsFor(source: string): string[] {
   const out: string[] = [];
   for (const docDiagnostics of Object.values(result.program.diagnostics ?? {})) {
     for (const d of docDiagnostics) {
-      const raw = (d as any).message;
-      out.push(typeof raw === "string" ? raw : raw?.value ?? JSON.stringify(d));
+      out.push(reportText(d));
     }
   }
   return out;
 }
 
 const shadowed = (diags: string[]) =>
-  diags.some((m) => m.includes("bare name now refers to this variable"));
+  diags.some((m) => isCoded(m, "builtin-type-name", "shadowed-define-type"));
 
 const COMPANION = `define character.companion {
   store trust = 0
@@ -80,7 +80,7 @@ end
   test("`store` reusing a builtin type that is no global warns", () => {
     const diags = diagnosticsFor(`store script = 1\n`);
     expect(shadowed(diags)).toBe(true);
-    expect(diags.some((m) => m.includes("reserved builtin"))).toBe(true);
+    expect(diags).toContain(coded("builtin-type-name", { name: "script" }));
   });
 
   test.each(["color", "character"])("`store` reusing the builtin `%s` root is refused, with no warning beside it", (name) => {

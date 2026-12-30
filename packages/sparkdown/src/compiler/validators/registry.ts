@@ -1,4 +1,4 @@
-import { IGNORED_LIST_FIELD_CODE, KEYFRAMES_MIXED_CODE } from "../types/diagnosticTypes";
+import { PROJECT_DECIDED_CODES } from "../diagnostics/loweringDiagnostics";
 import type { DerivedTable, GroupValidator, LocalSyntaxRule, ProjectCheck, ScriptRule, StatementValidator } from "./contracts";
 import { REFERENCE_VALIDATOR } from "./referenceValidator";
 import { CHARACTER_ALIAS_TABLE, CHARACTER_NAME_OWNERS } from "./tables/characterNames";
@@ -64,7 +64,7 @@ import { UNNAMED_CLEAR } from "./syntax/unnamedClear";
 import { USING_LINE_FORM } from "./syntax/usingLineForm";
 import { KIND_REACHED, TYPES_OF_NAME } from "./tables/defineKinds";
 import { KNOWN_PROPERTIES, PROPERTY_PATHS, RECURSIVE_TYPES } from "./tables/definitionProperties";
-import { CONTENT_NAMED, ELEMENT_CLOSE_MATCH, ELEMENT_LABEL, ELEMENT_NAMED, ELEMENT_OF_CLASS, LAYOUT_KINDS, LAYOUT_NAMED, LINE_ELEMENT_NAMED, LINE_NAMES, REACHED_COMPONENTS, SHOWING_NAMED, SPARKLE_ELEMENTS, STRUCT_ELEMENTS } from "./tables/layoutElements";
+import { CONTENT_NAMED, ELEMENT_CLOSE_MATCH, ELEMENT_LABEL, ELEMENT_NAMED, ELEMENT_OF_CLASS, LAYOUT_KINDS, LAYOUT_NAMED, LINE_ELEMENT_NAMED, LINE_NAMES, REACHED_COMPONENTS, SHOWING_NAMED, SPARKLE_ELEMENTS, STRUCT_ELEMENTS, UNUSED_BUILTIN_COMPONENTS } from "./tables/layoutElements";
 import { CLEARS_NO_STREAM, IMAGE_HOLDERS, LINE_LAYOUT_HOLDS_ELEMENT, SUBJECT_HOLDS_IMAGE, TEXT_FALLBACK } from "./tables/layoutTrees";
 import { PICTURE_SPEECH, SPEECH_MORPH } from "./tables/pictureSpeech";
 import {
@@ -148,7 +148,7 @@ export const PROJECT_CHECKS: readonly ProjectCheck<any>[] = [PICTURE_VOCABULARY,
 export const GROUP_VALIDATORS: readonly GroupValidator<any>[] = [PICTURE_CYCLES, REDEFINITIONS, SLOT_KINDS];
 
 export const PASS_SUPPRESSES: Readonly<Record<string, readonly string[]>> = {
-  validateMorphs: [KEYFRAMES_MIXED_CODE, IGNORED_LIST_FIELD_CODE],
+  validateMorphs: [...PROJECT_DECIDED_CODES],
 };
 
 export const DERIVED_TABLES: readonly DerivedTable<any, any>[] = [
@@ -204,5 +204,6 @@ export const DERIVED_TABLES: readonly DerivedTable<any, any>[] = [
   SUBJECT_HOLDS_IMAGE,
   TEXT_FALLBACK,
   TYPES_OF_NAME,
+  UNUSED_BUILTIN_COMPONENTS,
   WRITTEN_VALUE_TYPE,
 ];

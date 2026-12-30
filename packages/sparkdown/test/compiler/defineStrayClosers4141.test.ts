@@ -1,16 +1,16 @@
 import { describe, expect, test, vi } from "vitest";
 import { SparkdownCompiler } from "../../src/compiler/SparkdownCompiler";
 import { expectIncrementalEqualsCold, methodReadings } from "./defineReadings";
-import { reportText } from "../reportText";
+import { coded, reportText } from "../reportText";
 
 vi.setConfig({ testTimeout: 240_000 });
 
 const MAIN = "inmemory:///main.sd";
 const TYPES = "scene start\n  A coin.\nend\n\ndefine gadget {\n  ring = 0\n  power = 0\n  color = 0\n}\n\n";
 const FIRST_LINE = TYPES.split("\n").length - 1;
-const NOT_A_FIELD = "Expected a field here: `key = value`, `key { … }` or `(key) { … }`.";
-const DOTTED = "Nothing is set here, because a property's name cannot hold a `.`. Write `a { b = … }`.";
-const MISSING_BRACE = /This define is missing its closing `}`/;
+const NOT_A_FIELD = coded("ignored-statement");
+const DOTTED = coded("ignored-dotted-field", { field: "a { b = … }" });
+const MISSING_BRACE = /unclosed-define$/;
 const CONFIG_KINDS = ["style", "animation", "theme", "framing", "morph", "texteffect"];
 
 const stray = (closer: string) => (/[)\]]/.test(closer) ? `Expected identifier when parsing expression, got '${closer}'` : `Expected <eof>, got '${closer}'`);
@@ -129,8 +129,8 @@ describe("an `end` after text that holds a definition's header", () => {
   test.each(['if a == "x" then', "if a[1] == [[x]] then", "if a['x'] then --[[ { ]]"])("after `%s` the block around a definition left open on its line keeps its `end`", (head) => {
     for (const body of ["{ size = 1 end", "{ hover { size = 1 end", "{ hover = { 1 end"]) {
       const { reports } = read(`function f(a)\n  ${head} define gadget.mine ${body}\n  return 1\nend\n`);
-      expect(reports.filter((report) => /This define is missing/.test(report)), body).toHaveLength(1);
-      expect(reports.some((report) => /closing `end`|got <eof>|<eof>, got/.test(report)), body).toBe(false);
+      expect(reports.filter((report) => MISSING_BRACE.test(report)), body).toHaveLength(1);
+      expect(reports.some((report) => /unclosed-(?:function|statement|loop)|got <eof>|<eof>, got/.test(report)), body).toBe(false);
     }
   });
 });
@@ -181,7 +181,7 @@ describe("a field after a mistaken statement and a comma (I-4228)", () => {
         const { fields, reports } = read(text);
         expect(fields, text).toEqual({ ring: 4, power: 3, color: 0 });
         expect(reports, text).toHaveLength(1);
-        expect(reports[0], text).toMatch(/^warning [01]:.*Expected a field here/);
+        expect(reports[0], text).toMatch(/^warning [01]:.*ignored-statement$/);
       }
     }
   });
@@ -196,18 +196,18 @@ describe("a field after a mistaken statement and a comma (I-4228)", () => {
 });
 
 describe("a definition whose closing `}` is missing", () => {
-  const MISSING = "error 0:0-20 This define is missing its closing `}`";
+  const MISSING = `error 0:0-20 ${coded("unclosed-define")}`;
 
   test("is the one report, and the scene after it is read", () => {
     const { fields, reports } = read("define gadget.mine {\n  power = 3\n\nscene other\nend\n");
     expect(fields).toEqual({ ring: 0, power: 3, color: 0 });
     expect(reports).toHaveLength(1);
-    expect(reports[0]!.startsWith(MISSING)).toBe(true);
+    expect(reports[0]).toBe(MISSING);
   });
 
   test("a table left open with it leaves the block around the definition its `end`", () => {
     const { reports } = read("function f()\n  define gadget.mine {\n    color = {\n      a = 1\nend\n\nscene other\nend\n");
     expect(reports.filter((report) => MISSING_BRACE.test(report))).toHaveLength(1);
-    expect(reports.some((report) => /closing `end`|<eof>/.test(report))).toBe(false);
+    expect(reports.some((report) => /unclosed-(?:function|statement|loop)|<eof>/.test(report))).toBe(false);
   });
 });

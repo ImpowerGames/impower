@@ -74,7 +74,7 @@ describe("a layout's `slot` lists the layouts that show in it (I-3865)", () => {
 
 describe("what a list reports (I-3865)", () => {
   const EXAMPLE = "as `slot { home | settings }`";
-  const component = (body: string) => story("  slot { home }", `component card {\n${body}\n}\n`);
+  const component = (body: string) => story("  slot { home }", `component tile {\n${body}\n}\n`);
 
   test.each([
     [
@@ -218,7 +218,7 @@ describe("what a list reports (I-3865)", () => {
     expect(slotsOf(text)).toEqual([{ kind: "slot", entries: ["home", "settings"] }]);
     expect(Object.keys(compile(text).sparkle.layouts).filter((name) => ["menu", "home", "settings"].includes(name))).toEqual(["menu"]);
     expect(reports(text)).toEqual([
-      expect.stringMatching(/^error layout menu \{: This layout is missing its closing `\}`/),
+      `error layout menu {: ${coded("unclosed-element-body", { keyword: "layout" })}`,
       `warning home: ${coded("unresolved-name", { type: "layout", name: "home" })}`,
       `warning settings: ${coded("unresolved-name", { type: "layout", name: "settings" })}`,
     ]);

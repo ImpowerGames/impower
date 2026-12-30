@@ -740,7 +740,7 @@ The editor also reports a name after `to` that is not in the list ("`menu` does 
 - `[[open inventory]]` adds a layout that is in no list to what is showing, and `[[close inventory]]` takes it off again. Good for dialogs, HUD panels and popups.
 - `[[open menu to settings]]` changes which layout shows inside `menu`. Good for the pages of a menu.
 
-A layout's root element is named after the layout, so `override style.menu { … }` styles it. Checkpoints and saves restore an open layout with the layouts showing in it.
+A layout's root element is named after the layout, so `define style.menu { … }` styles it. Checkpoints and saves restore an open layout with the layouts showing in it.
 
 ### The text box's shared elements
 

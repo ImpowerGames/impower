@@ -591,7 +591,7 @@ end
 
   test("and a layout that the line leaves where it stands keeps what was written in it, also after a load and a step back", async () => {
     const story = `replace layout dialogue {
-  badge { text }
+  ribbon { text }
   content #clear { text }
 }
 
@@ -605,7 +605,7 @@ layout cover {
 
 scene start
   [[open letter to dialogue]]
-  (write badge Gold)
+  (write ribbon Gold)
   MARA: First.
   [[open letter to cover]] MARA: Second.
   MARA: Third.
@@ -614,7 +614,7 @@ end
     const expectSecond = (h: Harness) => {
       expect(openLayouts(h)).toEqual(["letter/dialogue"]);
       expect(drawnElements(h)("dialogue")).toEqual(["Second."]);
-      expect(drawnElements(h)("badge")).toEqual(["Gold"]);
+      expect(drawnElements(h)("ribbon")).toEqual(["Gold"]);
     };
     const played = await start(story);
     await next(played);

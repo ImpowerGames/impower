@@ -10,7 +10,7 @@ text.source.sparkdown [0..266]
  ├─ meta.layout.luau [15..53]
  │   └─ meta.embedded.block.luau [15..53]
  │       ├─ punctuation.whitespace.sd [15..17]: "  "
- │       ├─ entity.name.type.class.view.sd [17..23]: "column"
+ │       ├─ keyword.other.component.builtin.name.sd [17..23]: "column"
  │       ├─ punctuation.whitespace.required.sd [23..24]: " "
  │       ├─ variable.other.constant.attribute.style.sd [24..25]: "#"
  │       ├─ variable.other.constant.attribute.style.sd [25..28]: "gap"
@@ -45,7 +45,7 @@ text.source.sparkdown [0..266]
  ├─ meta.layout.luau [75..115]
  │   └─ meta.embedded.block.luau [75..115]
  │       ├─ punctuation.whitespace.sd [75..79]: "    "
- │       ├─ entity.name.type.class.view.sd [79..82]: "row"
+ │       ├─ keyword.other.component.builtin.name.sd [79..82]: "row"
  │       ├─ punctuation.whitespace.required.sd [82..83]: " "
  │       ├─ variable.other.constant.attribute.style.sd [83..84]: "#"
  │       ├─ variable.other.constant.attribute.style.sd [84..100]: "background_color"
@@ -111,7 +111,7 @@ text.source.sparkdown [0..266]
  ├─ meta.layout.luau [190..230]
  │   └─ meta.embedded.block.luau [190..230]
  │       ├─ punctuation.whitespace.sd [190..194]: "    "
- │       ├─ entity.name.type.class.view.sd [194..197]: "row"
+ │       ├─ keyword.other.component.builtin.name.sd [194..197]: "row"
  │       ├─ punctuation.whitespace.required.sd [197..198]: " "
  │       ├─ variable.other.constant.attribute.style.sd [198..199]: "#"
  │       ├─ variable.other.constant.attribute.style.sd [199..204]: "color"
@@ -129,7 +129,7 @@ text.source.sparkdown [0..266]
  ├─ meta.layout.luau [231..259]
  │   └─ meta.embedded.block.luau [231..259]
  │       ├─ punctuation.whitespace.sd [231..235]: "    "
- │       ├─ entity.name.type.class.view.sd [235..238]: "row"
+ │       ├─ keyword.other.component.builtin.name.sd [235..238]: "row"
  │       ├─ punctuation.whitespace.required.sd [238..239]: " "
  │       ├─ variable.other.constant.attribute.style.sd [239..240]: "#"
  │       ├─ variable.other.constant.attribute.style.sd [240..245]: "width"

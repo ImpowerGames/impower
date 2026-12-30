@@ -749,7 +749,7 @@ layout after {
       expect.objectContaining({
         line: 3,
         text: "{",
-        message: expect.stringContaining("This block is missing its closing `}`"),
+        message: coded("unclosed-layout-block"),
       }),
     ]);
     const hud = lowered(text, "layout", "hud").tree;
@@ -776,7 +776,7 @@ layout after {
     expect(errors).toEqual([
       expect.objectContaining({
         line: 2,
-        message: expect.stringContaining("up to the `}` of the block around it"),
+        message: coded("unclosed-layout-loop"),
       }),
     ]);
     const hud = lowered(text, "layout", "hud").tree;

@@ -1937,6 +1937,7 @@ test("compiler leaf domains types, messages, builtins, syntax and diagnostics re
         "../builtins/builtinsPrelude",
         "../documents/SparkdownDocument",
         "../lower/LoweredScript",
+        "../lower/define/structSource",
         "../morph/collectMorphDiagnostics",
         "../lint/scriptLints",
         "../typecheck/SparkdownTypechecker",
@@ -1953,6 +1954,7 @@ test("compiler leaf domains types, messages, builtins, syntax and diagnostics re
       allowed: [
         'import type { SparkDiagnostic } from "../types/diagnosticTypes";\nimport { parseLiteral } from "../syntax/literals";\nexport const p = parseLiteral;\nexport type D = SparkDiagnostic;\n',
         'import table from "../validators/statement/startScene.diagnostics.ts";\nexport const t = table;\n',
+        'import table from "../lower/define/structSource.diagnostics.ts";\nexport const t = table;\n',
       ],
     },
   ];
@@ -3161,6 +3163,7 @@ test("only the files that bridge Luau and ink import reportUpstream", async () =
     ["packages/sparkdown/src/compiler/lint/probe.ts", "../diagnostics/defineDiagnostics.ts"],
     ["packages/sparkdown/src/compiler/validators/opaque/typeCheck.ts", "../../diagnostics/defineDiagnostics.ts"],
     ["packages/sparkdown/src/inkjs/compiler/probe.ts", "../../compiler/diagnostics/defineDiagnostics.ts"],
+    ["packages/sparkdown/src/compiler/lower/validation/validateAssignmentValue.ts", "../../diagnostics/defineDiagnostics.ts"],
   ]) {
     assert.deepEqual(await lint(file, source(from)), [], file);
   }

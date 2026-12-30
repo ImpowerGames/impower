@@ -3,6 +3,7 @@ import { SparkdownCompiler } from "../../src/compiler/SparkdownCompiler";
 import { DiagnosticSeverity } from "../../src/compiler/types/diagnosticTypes";
 import { officialErrorList } from "./officialSyntax";
 import { messageOf, NOT_SYNTAX } from "./luauSyntaxReadings";
+import { coded } from "../reportText";
 
 const URI = "inmemory:///main.sd";
 
@@ -78,7 +79,7 @@ describe("a Sparkle handler's closure reports every error Luau reports for its b
   const closure = (body: string) =>
     `store a, g, x = 0, 0, 0\nlayout form {\n  button "Go" @click={\n    ${body}\n  }\n}\n`;
   const LAYOUT_OPEN =
-    "1:0-1:13 This layout is missing its closing `}`. Without it, every line up to the next `scene` or `branch`, line that starts with `end`, `else`, `elseif` or `case`, or the end of the file is read as part of this layout.";
+    `1:0-1:13 ${coded("unclosed-element-body", { keyword: "layout" })}`;
   const HANDLER_OPEN = "2:21-2:22 This handler is missing its closing `}`.";
   const MISSING_AT_BRACE = "4:2-4:3 Expected identifier when parsing expression, got '}'";
   test.each([

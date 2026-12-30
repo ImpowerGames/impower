@@ -1,11 +1,10 @@
 import { describe, expect, test } from "vitest";
 import { SparkdownCompiler } from "../../src/compiler/SparkdownCompiler";
-import { FIELD_COLON } from "../../src/compiler/syntax/unassignedFields";
 import { DiagnosticSeverity } from "../../src/compiler/types/diagnosticTypes";
-import { reportText } from "../reportText";
+import { coded, reportText } from "../reportText";
 
 const MAIN = "inmemory:///main.sd";
-const NOT_A_FIELD = "Expected a field here: `key = value`, `key { … }` or `(key) { … }`.";
+const NOT_A_FIELD = coded("unread-define-line");
 const STORY = "scene start\n  The end.\nend\n\n";
 const PARENT = "define gadget {\n  n = 0\n  m = 0\n  x = 0\n  y = 0\n}\n\n";
 
@@ -36,7 +35,7 @@ const spanIn = (text: string, written: string) => {
 };
 
 const fieldError = (text: string, written: string, severity = DiagnosticSeverity.Error) => ({
-  text: NOT_A_FIELD,
+  text: severity === DiagnosticSeverity.Error ? NOT_A_FIELD : coded("ignored-statement"),
   severity,
   ...spanIn(text, written),
 });
@@ -88,7 +87,7 @@ test.each(LAYOUTS)("such a line written with a colon is reported as a line and a
   const text = `${STORY}define gadget ${bodyOf("@hover: 9")}\n`;
   expect(reported(configured(text))).toEqual([
     fieldError(text, "@hover: 9"),
-    { text: FIELD_COLON, severity: DiagnosticSeverity.Error, ...spanIn(text, ":") },
+    { text: coded("colon-in-field"), severity: DiagnosticSeverity.Error, ...spanIn(text, ":") },
   ]);
 });
 
