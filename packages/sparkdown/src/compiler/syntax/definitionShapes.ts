@@ -53,8 +53,19 @@ function markPreceding(earlier: DefinitionShape, later: DefinitionShape): Defini
   return { ...earlier, keys: Object.fromEntries(keys) };
 }
 
+function withoutLaterTypes(earlier: DefinitionShape, later: DefinitionShape): DefinitionShape {
+  const { openWritten, ...rest } = later;
+  const kept = isTyped(earlier) ? rest : later;
+  if (!later.keys) return kept;
+  const keys = Object.entries(later.keys).map(([key, shape]): [string, DefinitionShape] => [
+    key,
+    earlier.keys && Object.hasOwn(earlier.keys, key) ? withoutLaterTypes(earlier.keys[key]!, shape) : shape,
+  ]);
+  return { ...kept, keys: Object.fromEntries(keys) };
+}
+
 export const joinBlockShapes = (earlier: DefinitionShape | undefined, later: DefinitionShape | undefined): DefinitionShape =>
-  mergeShapes(earlier && later ? markPreceding(earlier, later) : earlier, later);
+  earlier && later ? mergeShapes(markPreceding(earlier, later), withoutLaterTypes(earlier, later)) : mergeShapes(earlier, later);
 
 function mergedKeys(
   a: { [key: string]: DefinitionShape },

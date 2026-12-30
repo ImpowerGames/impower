@@ -2,6 +2,7 @@ a-head-match-x-and-whose-operator-waits-for-its-operand-stays-m-2325b7b9
 a-head-match-x-whose-operator-waits-for-its-operand-stays-multi-a78bd2d3
 a-head-match-x-whose-operator-waits-for-its-operand-stays-multi-c81f3ffc
 a-head-match-x-whose-operator-waits-for-its-operand-stays-multi-d74e9921
+a-head-plural-whose-operator-waits-for-its-operand-stays-multi-86ff143a
 a-multi-line-header-with-a-bar-in-a-block-comment-6944586878-st-57388acc
 a-multi-line-header-with-a-bar-in-a-line-comment-6944586878-sta-ba34b0f7
 a-multi-line-header-with-a-bar-in-a-long-string-6944586878-stay-c29c2a25
