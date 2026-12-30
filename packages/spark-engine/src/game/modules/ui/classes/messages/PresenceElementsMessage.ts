@@ -13,6 +13,7 @@ export interface PresenceElementsParams {
     lifts?: boolean;
     removed?: boolean;
     returns?: boolean;
+    continues?: string;
     stays?: boolean;
   }[];
   bend?: StyleBendsParams;

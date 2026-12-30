@@ -10,6 +10,7 @@ import type {
 } from "@impower/sparkdown/src/compiler/types";
 import { ownEntry, setOwnEntry } from "../../../core/utils/ownEntry";
 import { Element } from "../classes/helpers/Element";
+import type { StandingPlace } from "../compose/Presence";
 import type { PresenceTimeline } from "../compose/PresenceTimeline";
 import { callBase } from "../inspect/LayoutCatalog";
 import type { ElementTree } from "../tree/ElementTree";
@@ -45,6 +46,8 @@ const keepOnly = <T>(items: T[], keeps: (item: T) => boolean): void => {
   }
 };
 
+const ELSE = Symbol("else");
+
 export class ReactiveTreeReconciler {
   protected readonly _regions = new RegionLifetimes<Element, ReactiveRegion>((region) => this.releaseRegion(region));
 
@@ -64,7 +67,7 @@ export class ReactiveTreeReconciler {
       SparkleDomRenderer<ReactiveScope>,
       "computeFillPercentage" | "mountElement" | "mountRichTextSegments"
     >,
-    protected readonly _timeline: Pick<PresenceTimeline, "arrive" | "arrivesInGroup" | "dropHeldBack" | "leavesAtOnce" | "moving" | "retireElement" | "styled">,
+    protected readonly _timeline: Pick<PresenceTimeline, "arrive" | "arrivesInGroup" | "comesBack" | "dropHeldBack" | "leavesAtOnce" | "moving" | "retireElement" | "styled">,
     protected readonly _tree: Pick<ElementTree, "relimit" | "screenEdits">,
     protected readonly _port: ReactiveTreePort,
   ) {}
@@ -509,7 +512,7 @@ export class ReactiveTreeReconciler {
       );
       region.deps = deps;
       if (next !== region.active) {
-        this.removeGroup(region.content);
+        this.removeGroup(region.content, false, undefined, { owner: region, key: region.active });
         region.scope = makeScope(region.scope.env, region.scope);
         region.active = next;
         region.content = this.mountChildren(
@@ -519,7 +522,7 @@ export class ReactiveTreeReconciler {
           anchorFor(region),
           region,
         );
-        this.arriveGroup(region.content);
+        this.arriveGroup(region.content, { owner: region, key: next });
         return;
       }
     }
@@ -535,20 +538,20 @@ export class ReactiveTreeReconciler {
 
     if (entries.length === 0) {
       for (const it of region.iterations) {
-        this.destroyIteration(it);
+        this.destroyIteration(region, it);
       }
       region.iterations = [];
       if (region.elseScope) {
         this.refreshScope(region.elseScope, changes);
       } else {
         this.mountForElse(region, parentEnv, anchorFor(region));
-        this.arriveGroup(region.elseContent ?? []);
+        this.arriveGroup(region.elseContent ?? [], { owner: region, key: ELSE });
       }
       return;
     }
 
     if (region.elseScope && region.elseContent) {
-      this.removeGroup(region.elseContent);
+      this.removeGroup(region.elseContent, false, undefined, { owner: region, key: ELSE });
       region.elseScope = undefined;
       region.elseContent = undefined;
     }
@@ -592,7 +595,7 @@ export class ReactiveTreeReconciler {
             passes[index]!,
             anchorFor(region),
           );
-          this.arriveGroup(iteration.content);
+          this.arriveGroup(iteration.content, { owner: region, key: iteration.key });
           next.push(iteration);
         }
       }
@@ -600,7 +603,7 @@ export class ReactiveTreeReconciler {
 
     for (const q of oldByKey.values()) {
       for (const it of q) {
-        this.destroyIteration(it);
+        this.destroyIteration(region, it);
       }
     }
 
@@ -640,8 +643,8 @@ export class ReactiveTreeReconciler {
     return false;
   }
 
-  protected destroyIteration(it: ForIteration): void {
-    this.removeGroup(it.content, false, () => this._bindings.refs.releaseScope(it.scope.env));
+  protected destroyIteration(region: ForRegion, it: ForIteration): void {
+    this.removeGroup(it.content, false, () => this._bindings.refs.releaseScope(it.scope.env), { owner: region, key: it.key });
   }
 
   protected releaseRegion(region: ReactiveRegion): void {
@@ -676,7 +679,7 @@ export class ReactiveTreeReconciler {
     }
   }
 
-  removeGroup(group: ReactiveGroup, swaps = false, gone: () => void = () => {}): Element[] {
+  removeGroup(group: ReactiveGroup, swaps = false, gone: () => void = () => {}, place?: StandingPlace): Element[] {
     const roots = collectNodes(group);
     const { _timeline: timeline } = this;
     if (timeline.dropHeldBack(roots) || !timeline.moving() || !timeline.styled("hide", roots) || timeline.leavesAtOnce(roots)) {
@@ -693,15 +696,17 @@ export class ReactiveTreeReconciler {
       gone();
     });
     for (const el of roots) {
-      this._timeline.retireElement(el, swaps);
+      this._timeline.retireElement(el, swaps, place);
     }
     return roots;
   }
 
-  protected arriveGroup(group: ReactiveGroup): void {
+  protected arriveGroup(group: ReactiveGroup, place: StandingPlace): void {
     const roots = collectNodes(group);
+    const byStyle = this._timeline.moving() && this._timeline.styled("show", roots);
     this._timeline.arrivesInGroup(roots);
-    if (this._timeline.moving() && this._timeline.styled("show", roots)) {
+    this._timeline.comesBack(place, roots, byStyle);
+    if (byStyle) {
       this._timeline.arrive(roots);
     }
     this._port.rewriteRemounted(roots);

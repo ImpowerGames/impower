@@ -3,6 +3,7 @@ import {
   PRESENCE_WAITING,
   type Presence,
 } from "../../../sparkle-style-transformer/src/utils/sparkleSelector";
+import { continueLook, noteMoved, type LeavingLook, type MovedStyles } from "../utils/continueLook";
 import type AnimationHold from "./AnimationHold";
 
 type Animated = Element & {
@@ -87,6 +88,8 @@ export default class PresencePlayer {
 
   protected _begun = new WeakMap<Element, Map<number, Promise<void>>>();
 
+  protected readonly _moved: MovedStyles = new WeakMap();
+
   constructor(
     protected hold: AnimationHold,
     protected appeared: (element: HTMLElement) => void = () => {},
@@ -105,6 +108,7 @@ export default class PresencePlayer {
     presence: Exclude<Presence, "initial">,
     returns = false,
     arrival?: number,
+    continues?: LeavingLook,
   ): Promise<void> {
     if (presence === "hide") {
       this.dropArrivals(element);
@@ -134,7 +138,13 @@ export default class PresencePlayer {
       this.turns?.before(element, arrival);
     }
     element.setAttribute(PRESENCE_ATTRIBUTE, presence);
+    if (continues) {
+      continueLook(continues, element, this._moved);
+    }
     const after = this.animations(element);
+    if (presence === "hide") {
+      noteMoved(this._moved, after);
+    }
     if (returns && opacity) {
       after.filter((animation) => !before.has(animation)).forEach((animation) => startFrom(animation, element, opacity));
     }
@@ -308,7 +318,9 @@ export default class PresencePlayer {
   }
 
   settleFollowed(element: Element): void {
-    for (const animation of this._followed.get(element) ?? []) {
+    const followed = this._followed.get(element) ?? [];
+    this._followed.delete(element);
+    for (const animation of followed) {
       animation.finish();
     }
   }
