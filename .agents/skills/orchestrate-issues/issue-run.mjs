@@ -2400,7 +2400,7 @@ export function cleanArtifacts(record, { ticket: number, evidence, processes = l
       if (users.length) { kept.push({ dir, reason: `its path is on the command line of pid ${users.map((p) => p.pid).join(", ")}` }); continue; }
       const late = behindLink(dir, { mainRoot }, liveDeps);
       if (late) { kept.push({ dir, reason: late }); continue; }
-      try { remove(dir, linkGuard(dir, { mainRoot }, liveDeps)); removed.push(dir); }
+      try { remove(dir, linkGuard(dir, { mainRoot }, liveDeps).check); removed.push(dir); }
       catch (error) { kept.push({ dir, reason: `removal failed (${error.code ?? error.message}); the directory is ${fs.existsSync(dir) ? "still there" : "gone"}` }); }
     }
   }

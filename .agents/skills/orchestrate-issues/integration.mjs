@@ -718,7 +718,12 @@ export function leftInScratch(file, deps = liveDeps) {
     let scratch = null;
     try {
       scratch = recordedScratches(file, parent, deps);
-      const folders = scratch.flatMap((dir) => foldersLeftIn(dir, folder, deps));
+      const at = { mainRoot: path.dirname(parent).slice(0, -".writer-jobs".length) };
+      const folders = scratch.flatMap((dir) => {
+        const link = behindLink(dir, at, deps);
+        if (link) throw new Error(link);
+        return foldersLeftIn(dir, folder, deps);
+      });
       return { scratch, folders, ...(folders.length && { next: NEXT_FOR_LEFT }) };
     } catch (error) { return { scratch, folders: null, reason: `the scratch directories this run's sessions recorded could not be checked: ${error.message}; list them by hand` }; }
   }
@@ -762,6 +767,9 @@ export function retireRun(file, { coordinator, expectRevision, evidence, snapsho
   const problem = recordFolderProblem(file, record);
   if (problem) throw new Error(`${problem}; nothing was changed`);
   const at = { mainRoot: mainCheckout(record.checkout) };
+  const linked = () => behindLink(dir, at, liveDeps);
+  const link = linked();
+  if (link) throw new Error(`${link}; nothing was changed`);
   const pointer = pointerFile(record.checkout, repositoriesOf(record).tickets, record.issue);
   let named = null;
   try { named = readJson(pointer); } catch (error) { if (error.code !== "ENOENT") throw new Error(`The coordinator pointer ${pointer} is unreadable; preserve it and inspect it`); }
@@ -776,6 +784,8 @@ export function retireRun(file, { coordinator, expectRevision, evidence, snapsho
   }
   const checkpoint = record.checkpoints ? save() : null;
   if (checkpoint && !checkpoint.saved) throw new Error(`The retirement is recorded at revision ${revision}, but its checkpoint was not saved (${checkpoint.reason}); the pointer and the record folder stay. Run retire again once the remote is reachable`);
+  const late = linked();
+  if (late) throw new Error(`The retirement is recorded at revision ${revision}, but ${late}; the pointer and the record folder stay`);
   const releaseRecord = acquire(file);
   try {
     const now = readRecord(file);
@@ -798,7 +808,7 @@ export function retireRun(file, { coordinator, expectRevision, evidence, snapsho
   }
   let removed = true, reason = null;
   try { emptyRecordFolder(dir, removeDir, [], linkGuard(dir, at, liveDeps)); }
-  catch (error) { removed = false; reason = behindLink(dir, at, liveDeps) ? error.message : `${error.message}; clean-worktrees removes what is left, since no pointer names it`; }
+  catch (error) { removed = false; reason = linked() ? error.message : `${error.message}; clean-worktrees removes what is left, since no pointer names it`; }
   return { retired: true, revision, ...(checkpoint && { checkpoint }), ...(archived && { archive: archived }), pointer, folder: dir, removed, ...(reason && { reason }) };
 }
 
