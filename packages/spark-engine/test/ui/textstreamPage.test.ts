@@ -326,7 +326,7 @@ describe("simulating records entries as data only (#1990)", () => {
     h.game.setStartFrom({ file: "inmemory:///main.sd", line: last });
     h.game.simulate();
     expect(h.game.simulation).toBe("success");
-    expect(created.filter((name) => name.startsWith("textstream") && name !== "textstream")).toEqual([]);
+    expect(created.filter((name) => /^(line|name|rule|picks|pick|chosen|closing)\b/.test(name))).toEqual([]);
     expect(h.game.module.ui.page.entries).toHaveLength(199);
     simulated = true;
     await h.reconnect();
@@ -337,7 +337,7 @@ describe("simulating records entries as data only (#1990)", () => {
     expect(page).toHaveLength(200);
     expect(page.map(words)).toEqual(lines.map((l) => l.trim()));
     const entryCreates = flattenMessages(h.messages).filter(
-      (m: any) => m.method === "ui/create" && m.params.name === "line",
+      (m: any) => m.method === "ui/create" && m.params.name === "line" && m.params.attributes["data-kind"] === "action",
     );
     expect(entryCreates).toHaveLength(200);
   });
@@ -429,7 +429,7 @@ describe("with textbox and textstream both open (#1990)", () => {
     );
     expect(writes.some((m: any) => m.params.target === "dialogue" && m.params.instructions.length > 0)).toBe(false);
     expect(h.game.module.ui.findIds("textbox")).toHaveLength(1);
-    const dialogueEntries = created(h, "line");
+    const dialogueEntries = created(h, "line").filter((m: any) => m.params.attributes["data-kind"] === "dialogue");
     expect(dialogueEntries.length).toBeGreaterThanOrEqual(4);
     const options = created(h, "pick");
     expect(options).toHaveLength(2);
@@ -662,30 +662,10 @@ scene start
 end
 `);
     await h.ready;
-    expect(marked(h)).toEqual(["textstream paper ink"]);
+    expect(marked(h)).toEqual(["textstream"]);
   });
 
-  test("a layout that wraps the column inside the textstream scroller marks the scroller, not the wrapper", async () => {
-    const h = createHarness(
-      `${OPEN_TEXTSTREAM}
-layout textstream {
-  textstream.paper.ink {
-    wrapper {
-      page
-    }
-  }
-}
-
-scene start
-  Hello.
-end
-`,
-    );
-    await h.ready;
-    expect(marked(h)).toEqual(["textstream paper ink"]);
-  });
-
-  test("a textstream layout with no textstream element marks its root, which takes the name and its scroll style", async () => {
+  test("a textstream layout that wraps the page marks its root, which has the scroll style, and not the wrapper", async () => {
     const h = createHarness(
       `${OPEN_TEXTSTREAM}
 layout textstream {
@@ -703,7 +683,7 @@ end
     expect(marked(h)).toEqual(["textstream"]);
   });
 
-  test("a column in a layout of another name, with no textstream ancestor, marks the column's parent", async () => {
+  test("a `page` in a layout of another name is not the text page: it is left empty and nothing scrolls", async () => {
     const h = createHarness(
       `define config.ui {
   layouts_initial = { "reader_page" }
@@ -726,7 +706,12 @@ end
     h.jumpToFlow("start");
     new Coordinator(h.game, h.nextBeat()!);
     await flushMicrotasks(30);
-    expect(marked(h)).toEqual(["reader"]);
+    expect(marked(h)).toEqual([]);
+    const [page] = created(h, "page");
+    expect(page).toBeDefined();
+    expect(
+      flattenMessages(h.messages).filter((m: any) => m.method === "ui/create" && m.params.parent === page.params.element),
+    ).toEqual([]);
   });
 });
 

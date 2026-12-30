@@ -1,12 +1,10 @@
 import { GameScreens } from "../channels/GameScreens";
-import { PAGE_COLUMN } from "../channels/PageChannel";
 import { ShowingClaims } from "../compose/ShowingClaims";
 import { ClosedLayouts } from "../navigation/ClosedLayouts";
 import { LayoutMounts } from "../navigation/LayoutMounts";
 import { LayoutNavigator } from "../navigation/LayoutNavigator";
 import { ScreenLayouts } from "../navigation/ScreenLayouts";
 import { ReactiveTreeReconciler } from "../reactive/ReactiveTreeReconciler";
-import { DisplayTargetMarks } from "../tree/DisplayTargetMarks";
 import { ElementEvents } from "../tree/ElementEvents";
 import { RootElements } from "../tree/RootElements";
 import { ScreenElements } from "../tree/ScreenElements";
@@ -36,7 +34,7 @@ export const wireReconciler = ({ game }: UIHost, ui: UICollaborators): void => {
     rewriteRemounted: (roots) => ui.restorer.rewriteRemounted(roots),
     noteLayoutRoot: (root, lineName) => ui.elementTree.noteLayoutRoot(root, lineName),
     layoutMounted: (root) => {
-      if (ui.elementTree.searchForAll(root, PAGE_COLUMN).length > 0) {
+      if (ui.elementTree.pagesIn(root).length > 0) {
         ui.page.mounted();
       }
     },
@@ -108,10 +106,6 @@ export const wireElements = (host: UIHost, ui: UICollaborators): void => {
     },
     ui.savedContent,
   );
-  ui.displayTargets = new DisplayTargetMarks(ui.elementTree, ui.composer, {
-    replaying: () => game().replaying,
-    breakpoints: () => host.breakpoints(),
-  });
   ui.elements = new ScreenElements(
     {
       store: ui.stateStore,
@@ -122,7 +116,6 @@ export const wireElements = (host: UIHost, ui: UICollaborators): void => {
       timeline: ui.timeline,
       reconciler: ui.reconciler,
       showing: ui.showing,
-      displayTargets: ui.displayTargets,
     },
     {
       breakpoints: () => host.breakpoints(),

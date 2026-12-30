@@ -58,8 +58,6 @@ export const WIDGET_CONTROL_ATTRIBUTE = "data-widget-control";
 
 export const HANDLER_ATTRIBUTE = "data-ui-handler";
 
-export const DISPLAY_TARGET_ATTRIBUTE = "data-display-target";
-
 export const STREAM_ATTRIBUTE = "data-stream";
 
 export const STREAM_STACK_ATTRIBUTE = "data-stream-stack";
@@ -74,18 +72,9 @@ export const HELD_ROOM_ATTRIBUTE = "data-held-room";
 
 export const SWAP_STATE_ATTRIBUTE = "data-swap-state";
 
-export const DISPLAY_TARGETS: readonly string[] = [
-  "backdrop",
-  "portrait",
-  "speakername",
-  "speakerparen",
-  "choice",
-];
-
 const RESERVED_ATTRIBUTES = new Set([
   WIDGET_CONTROL_ATTRIBUTE,
   HANDLER_ATTRIBUTE,
-  DISPLAY_TARGET_ATTRIBUTE,
   PRESENCE_ATTRIBUTE,
   STYLE_IMAGE_ATTRIBUTE,
   STREAM_ATTRIBUTE,

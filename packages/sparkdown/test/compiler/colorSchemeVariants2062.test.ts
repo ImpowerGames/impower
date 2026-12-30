@@ -21,12 +21,13 @@ const prop = (block: any, name: string) => block?.[name] ?? block?.[name.replace
 const DARK = "@theme(dark)";
 
 const ROLES = {
-  paper: { property: "background-color", light: "neutral99", dark: "neutral10" },
-  ink: { property: "text-color", light: "slate20", dark: "slate90" },
-  accent: { property: "text-color", light: "orange30", dark: "orange80" },
-  muted: { property: "text-color", light: "slate60", dark: "slate70" },
-  alert: { property: "text-color", light: "red40", dark: "red80" },
+  textstream: { "background-color": ["neutral99", "neutral10"], "text-color": ["slate20", "slate90"], "color-scheme": ["light", "dark"] },
+  accent: { "text-color": ["orange30", "orange80"] },
+  muted: { "text-color": ["slate60", "slate70"] },
+  alert: { "text-color": ["red40", "red80"] },
 } as const;
+
+const roleOf = (styles: any, role: string) => (role === "textstream" ? styles.textstream : styles.textstream[`>> ${role}`]);
 
 describe("the game's colour scheme setting (#2062)", () => {
   test("ui.color_scheme defaults to system", () => {
@@ -38,65 +39,59 @@ describe("the game's colour scheme setting (#2062)", () => {
   });
 });
 
-describe("the page's five colour roles have dark variants (#2062)", () => {
+describe("the text page's colours have dark values (#2062)", () => {
   const { styles } = compile();
 
-  for (const [role, { property, light, dark }] of Object.entries(ROLES)) {
-    test(`${role} keeps ${light} as its base and gives ${dark} under @theme(dark)`, () => {
-      expect(prop(styles[role], property)).toBe(light);
-      expect(prop(styles[role][DARK], property)).toBe(dark);
-    });
+  for (const [role, properties] of Object.entries(ROLES)) {
+    for (const [property, [light, dark]] of Object.entries(properties)) {
+      test(`${role} keeps ${light} as its ${property} and gives ${dark} under @theme(dark)`, () => {
+        expect(prop(roleOf(styles, role), property)).toBe(light);
+        expect(prop(roleOf(styles, role)[DARK], property)).toBe(dark);
+      });
+    }
   }
 
-  test("paper sets the color-scheme of its ground in both schemes, and its dark variant its text colour", () => {
-    expect(prop(styles.paper, "color-scheme")).toBe("light");
-    expect(prop(styles.paper[DARK], "text-color")).toBe("slate90");
-    expect(prop(styles.paper[DARK], "color-scheme")).toBe("dark");
-  });
-
-  test("no other builtin style has a scheme variant", () => {
+  test("no other built-in style has a scheme variant", () => {
     const withVariant = Object.entries(styles)
       .filter(([, style]) => JSON.stringify(style).includes("@theme("))
       .map(([name]) => name)
       .sort();
-    expect(withVariant).toEqual(Object.keys(ROLES).sort());
+    expect(withVariant).toEqual(["muted", "textstream"]);
+    const parts = Object.entries(styles.textstream)
+      .filter(([key, part]) => key.startsWith(">>") && JSON.stringify(part).includes("@theme("))
+      .map(([key]) => key)
+      .sort();
+    expect(parts).toEqual([">> accent", ">> alert", ">> muted"]);
   });
 });
 
-describe("a game that sets its own role colours keeps them in both schemes (#2062)", () => {
-  test("redefining ink's text colour drops the builtin's dark text colour", () => {
-    const { styles } = compile("define style.ink {\n  text_color = \"red50\"\n}\n\n");
-    expect(prop(styles.ink, "text-color")).toBe("red50");
-    expect(prop(styles.ink[DARK], "text-color")).toBeUndefined();
+describe("a game that sets the page's own colours keeps them in both schemes (#2062)", () => {
+  test.each(["color", "text_color"])("the text colour written with %s drops the built-in dark text colour and keeps the dark ground", (spelling) => {
+    const { styles } = compile(`override style.textstream {\n  ${spelling} = "red50"\n}\n\n`);
+    expect(prop(styles.textstream, spelling)).toBe("red50");
+    expect(prop(styles.textstream[DARK], "text-color")).toBeUndefined();
+    expect(prop(styles.textstream[DARK], "color")).toBeUndefined();
+    expect(prop(styles.textstream[DARK], "background-color")).toBe("neutral10");
   });
 
-  test.each(["color", "text_color"])("redefining ink with the %s spelling also drops the builtin's dark text colour", (spelling) => {
-    const { styles } = compile(`define style.ink {\n  ${spelling} = "red50"\n}\n\n`);
-    expect(prop(styles.ink[DARK] ?? {}, "text-color")).toBeUndefined();
+  test("the ground written with the background shorthand drops the built-in dark ground", () => {
+    const { styles } = compile("override style.textstream {\n  background = \"red50\"\n}\n\n");
+    expect(prop(styles.textstream[DARK], "background-color")).toBeUndefined();
+    expect(prop(styles.textstream[DARK], "text-color")).toBe("slate90");
   });
 
-  test("redefining paper's ground with the background shorthand drops the builtin's dark ground", () => {
-    const { styles } = compile("define style.paper {\n  background = \"red50\"\n}\n\n");
-    expect(prop(styles.paper[DARK] ?? {}, "background-color")).toBeUndefined();
-    expect(prop(styles.paper[DARK] ?? {}, "text-color")).toBe("slate90");
+  test("a colour of the page left alone still follows the scheme beside one the game sets", () => {
+    const { styles } = compile("override style.textstream {\n  (>> accent) {\n    text_color = \"red50\"\n  }\n}\n\n");
+    expect(prop(styles.textstream[">> accent"], "text-color")).toBe("red50");
+    expect(prop(styles.textstream[">> accent"][DARK], "text-color")).toBeUndefined();
+    expect(prop(styles.textstream[">> alert"][DARK], "text-color")).toBe("red80");
+    expect(prop(styles.textstream[DARK], "background-color")).toBe("neutral10");
   });
 
-  test("the guide's restyled paper keeps its own ground in the dark scheme", () => {
-    const { styles } = compile("define style.paper {\n  background_color = \"slate10\"\n}\n\ndefine style.ink {\n  text_color = \"slate95\"\n}\n\n");
-    expect(prop(styles.paper, "background-color")).toBe("slate10");
-    expect(prop(styles.paper[DARK], "background-color")).toBeUndefined();
-    expect(prop(styles.ink[DARK], "text-color")).toBeUndefined();
-  });
-
-  test("a role the game leaves alone still follows the scheme", () => {
-    const { styles } = compile("define style.ink {\n  text_color = \"red50\"\n}\n\n");
-    expect(prop(styles.accent[DARK], "text-color")).toBe("orange80");
-  });
-
-  test("a game's own dark variant of a role replaces the builtin's", () => {
-    const { styles } = compile("define style.ink {\n  text_color = \"red50\"\n  (@theme(dark)) {\n    text_color = \"red90\"\n  }\n}\n\n");
-    expect(prop(styles.ink, "text-color")).toBe("red50");
-    expect(prop(styles.ink[DARK], "text-color")).toBe("red90");
+  test("a game's own dark value replaces the built-in one", () => {
+    const { styles } = compile("override style.textstream {\n  text_color = \"red50\"\n  (@theme(dark)) {\n    text_color = \"red90\"\n  }\n}\n\n");
+    expect(prop(styles.textstream, "text-color")).toBe("red50");
+    expect(prop(styles.textstream[DARK], "text-color")).toBe("red90");
   });
 
   test("a game's own style opts into the dark scheme with @theme(dark)", () => {

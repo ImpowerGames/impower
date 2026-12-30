@@ -518,7 +518,7 @@ end
   test("the textstream page, whose line the line wait released after a pause during its arrival, shows the letters of one never replayed after it reopens", async () => {
     const fixture = {
       ...fixtures[1]!,
-      style: "define style.line {\n  opacity = 1\n  (@initial) { opacity = 0 }\n  (@show) { transition_duration = \"280ms\" }\n}",
+      style: "override style.textstream {\n  (>> line) {\n    opacity = 1\n    (@initial) { opacity = 0 }\n    (@show) { transition_duration = \"280ms\" }\n  }\n}",
     };
     const h = harness(sourceOf(fixture));
     await h.ready;

@@ -775,7 +775,7 @@ describe("a beat measures layouts only where a layout rule can apply (I-3293)", 
   test("a game that never opens the chat measures nothing on a beat, though the chat's rules name layout", async () => {
     const { h } = await showing(false);
     const sheets = Array.from(h.overlay.querySelectorAll("style")).map((s) => s.textContent ?? "");
-    expect(sheets.some((text) => layoutRuleSelectors(text).some((selector) => selector.includes(".message")))).toBe(true);
+    expect(sheets.some((text) => layoutRuleSelectors(text).some((selector) => selector.includes(".chat")))).toBe(true);
     expect((h.ui as any).measureLayouts({ time: 1_000 }, write("Next.", 1_000))).toBeUndefined();
   });
 
@@ -783,7 +783,7 @@ describe("a beat measures layouts only where a layout rule can apply (I-3293)", 
     const { h, dialogue } = await showing(false);
     const giving = UpdateElementMessage.type.request({
       element: (dialogue as any).__sdId,
-      attributes: { class: "dialogue message" },
+      attributes: { class: "dialogue chat" },
     } as any);
     expect((h.ui as any).measureLayouts({ time: 1_000 }, [giving, ...write("Next.", 1_000)])).toBeDefined();
   });

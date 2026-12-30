@@ -51,7 +51,6 @@ function screenOf() {
         noteDisplay: () => {},
         noteElementShowing: (el, given) => void log.push(["showing", el.id, given?.content]),
       },
-      displayTargets: { noteChanged: (el) => void log.push(["target", el.id]) },
     },
     { breakpoints: () => BREAKPOINTS, restored: () => now.restored },
   );
@@ -87,10 +86,9 @@ describe("creating an element", () => {
         breakpoints: BREAKPOINTS,
       },
     ]);
-    expect(logged("style", "showing", "target").slice(0, 3)).toEqual([
+    expect(logged("style", "showing").slice(0, 2)).toEqual([
       ["style", { opacity: "1" }],
       ["showing", box.id, { text: "Hi" }],
-      ["target", box.id],
     ]);
     expect(tree.screenEdits).toBe(5);
     now.styled.add("box");
@@ -171,10 +169,7 @@ describe("removing an element", () => {
   test("drops the listeners of everything inside, then the records, then the element, and tells the page in that order", () => {
     const { elements, tree, root, taken, names, state, logged, before, box, button, inner, after } = listening();
     elements.destroyElement(box);
-    expect(logged("target", "gone", "exits", "remark")).toEqual([
-      ["target", box.id],
-      ["target", button.id],
-      ["target", inner.id],
+    expect(logged("gone", "exits", "remark")).toEqual([
       ["gone", box.id, button.id, inner.id],
       ["exits", box.id],
     ]);

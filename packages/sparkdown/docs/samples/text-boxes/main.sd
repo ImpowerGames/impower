@@ -133,19 +133,32 @@ define style.frame {
   (@variant(right)) { translate = "9px 0" }
 }
 
-override style.speakername {
-  color = "#b8860b"
-  font_weight = 700
-  margin_bottom = "12px"
-  opacity = 0.5
-  transition = "opacity 0.2s"
-  (@initial) { opacity = 0 }
-  (@showing(dialogue)) { opacity = 1 }
-  (#variant=left) {
-    (@variant(left)) { opacity = 1 }
+override style.dialogue {
+  (>> speakername) {
+    color = "#b8860b"
+    font_weight = 700
+    margin_bottom = "12px"
   }
-  (#variant=right) {
-    (@variant(right)) { opacity = 1 }
+}
+
+override style.exchange {
+  (>> speakername) {
+    color = "#b8860b"
+    font_weight = 700
+    margin_bottom = "12px"
+    opacity = 0.5
+    transition = "opacity 0.2s"
+    (@initial) { opacity = 0 }
+  }
+  (@variant(left)) {
+    (>> speakername) {
+      (#variant=left) { opacity = 1 }
+    }
+  }
+  (@variant(right)) {
+    (>> speakername) {
+      (#variant=right) { opacity = 1 }
+    }
   }
 }
 
@@ -178,6 +191,7 @@ define style.lines {
   display = "flex"
   flex_direction = "column"
   gap = "9px"
+  padding_bottom = 0
 }
 
 define style.line {

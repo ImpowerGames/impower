@@ -11,7 +11,6 @@ import {
   kindWithin,
   lineName,
   matchesSelector,
-  namesElement,
   walkLayoutTree,
   writtenKind,
 } from "@impower/sparkdown/src/compiler/syntax";
@@ -19,6 +18,7 @@ import type { BodyNode, ComponentNode, ElementNode, SlotNode, SparkProgram } fro
 import { pathKey } from "../navigation/layoutPaths";
 import { ALWAYS_OPEN_LAYOUTS, layoutTreeOf, MANAGED_LAYOUTS } from "../navigation/layoutTree";
 import type { OpenLayout } from "../state/UIStateStore";
+import { isPagePlace } from "../types/PageState";
 import { bodyChildLists } from "../utils/bodyChildren";
 import { FontReferences, LayoutFontSources, type FontTable } from "./layoutFonts";
 
@@ -196,8 +196,6 @@ export class LayoutCatalog {
 
   protected _mayClear = new Set<string>();
 
-  protected _mayClearKinds = new Set<string>();
-
   protected _slotPaths = new Set<string>();
 
   protected _ownPaths: Record<ContentKind, Set<string>> = { text: new Set(), image: new Set() };
@@ -297,7 +295,6 @@ export class LayoutCatalog {
     }
     this._clearOnContinue = new Set();
     this._mayClear = new Set();
-    this._mayClearKinds = new Set();
     this._clearPaths = new Map();
     this._unmarkedKeys = new Set();
     this._markedPathsOf = new Map();
@@ -399,7 +396,7 @@ export class LayoutCatalog {
             this._clearPaths.set(name, [...(this._clearPaths.get(name) ?? []), `${base}${here}`]);
           }
           if (outside && mark) {
-            (isContent(node) ? this._mayClearKinds : this._mayClear).add(name);
+            this._mayClear.add(name);
           }
           if (outside && mark === true) {
             this._clearOnContinue.add(name);
@@ -457,10 +454,11 @@ export class LayoutCatalog {
       }
       const placement = this.placementOf(node, at.layout, calls);
       const around = !placement || placement.arounds.has(at.around) ? at.around : [...placement.arounds][0]!;
+      const page = isPagePlace(at.layout, placeName(node, around));
       return [
         {
-          name: placeName(node, around),
-          written: lineName(node, around),
+          name: page ? "" : placeName(node, around),
+          written: page ? "" : lineName(node, around),
           ...(base === undefined || placement?.outside === false ? {} : { path: `${base}${here}` }),
           certain,
           children: inside(certain),
@@ -521,16 +519,8 @@ export class LayoutCatalog {
     return this._lineWatched;
   }
 
-  layoutRootName(layoutName: string): string {
-    return this._mayClear.has(layoutName) || namesElement(this.sparkle, layoutName, layoutName)
-      ? `layout${layoutName}`
-      : layoutName;
-  }
-
   layoutRootLineName(layoutName: string): string {
-    return this._mayClearKinds.has(layoutName) || this.layoutHolds(layoutName, [layoutName])
-      ? `layout${layoutName}`
-      : this.layoutRootName(layoutName);
+    return this._mayClear.has(layoutName) || this.layoutHolds(layoutName, [layoutName]) ? "" : layoutName;
   }
 
   layoutHolds(
@@ -707,7 +697,7 @@ export class LayoutCatalog {
     const layout = ownEntry(sparkle?.layouts, layoutName);
     const sources = new LayoutFontSources(sparkle?.components ?? {});
     const always = ALWAYS_OPEN_LAYOUTS.includes(layoutName) ? layoutName : "main";
-    for (const name of ["layouts", always, layoutName, this.layoutRootName(layoutName)]) {
+    for (const name of ["layouts", always, layoutName]) {
       sources.names.add(name);
     }
     sources.visit(layout?.children);

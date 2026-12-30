@@ -64,10 +64,14 @@ override style.button {
   background_color = "black" -- black at rest, hovered, pressed and focused
 }
 
-override style.speakerinfo {
-  font_size = "60px" -- 60px on a phone too, where the built-in size is smaller
+override style.dialogue {
+  (>> speakerinfo) {
+    font_size = "60px" -- 60px on a phone too, where the built-in size is smaller
+  }
 }
 ```
+
+A part of a built-in layout, such as `speakerinfo` in `dialogue`, has its built-in look only inside that layout, so its values are set in a block of the layout's style.
 
 What you leave out keeps its built-in value. To give a state a look of its own, write that state: `(@hovered) { background_color = "navy" }`.
 
@@ -106,8 +110,10 @@ override style.button {
   }
 }
 
-override style.choice {
-  (@before) { background_color = "transparent" } -- no tint
+override style.choices {
+  (>> choice) {
+    (@before) { background_color = "transparent" } -- no tint
+  }
 }
 ```
 

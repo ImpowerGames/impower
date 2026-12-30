@@ -20,7 +20,7 @@ import type { OpenShowings } from "./OpenShowings";
 
 export interface ScreenLayoutParts {
   readonly store: Pick<UIStateStore, "state">;
-  readonly catalog: Pick<LayoutCatalog, "layoutRootName" | "tree">;
+  readonly catalog: Pick<LayoutCatalog, "tree">;
   readonly layouts: Pick<MountedLayouts, "clear" | "has">;
   readonly showings: Pick<OpenShowings, "open">;
   readonly mounts: Pick<LayoutMounts, "mount" | "refresh">;
@@ -140,7 +140,7 @@ export class ScreenLayouts {
 
   toggle(names: readonly string[], shown: boolean): void {
     for (const name of names) {
-      const element = name ? this._port.layoutsElement().findChild(this._parts.catalog.layoutRootName(name)) : undefined;
+      const element = name ? this._port.layoutsElement().findChild(name) : undefined;
       if (element) {
         this._port.updateElement(element, { attributes: { hidden: shown ? null : "" } });
       }

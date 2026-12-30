@@ -379,7 +379,7 @@ describe("a size an author sets on a built-in style that has a phone size", () =
     "shows at phone width (`%s`)",
     async (keyword) => {
       const line = "scene start\n  SAM: Hello there.\nend\n";
-      const sized = `${keyword} style.speakerinfo {\n  font_size = "77px"\n}\n${line}`;
+      const sized = `${keyword} style.dialogue {\n  (>> speakerinfo) {\n    font_size = "77px"\n  }\n}\n${line}`;
       const sizeOf = (source: string, viewport: typeof PHONE) =>
         showing(source, viewport, async (page) => {
           await page.evaluate(() => window.styleRanks.until(".speakerinfo"));
@@ -440,7 +440,7 @@ end
         expect((await look(page, root(selector))).display, selector).toBe("flex");
       }
       const stage = await look(page, ".main");
-      for (const selector of [".notice", ".panel", ".textbox"]) {
+      for (const selector of [".notice", ".panel"]) {
         const seen = await look(page, root(selector));
         expect([seen.position, seen.box], selector).toEqual(["absolute", stage.box]);
       }

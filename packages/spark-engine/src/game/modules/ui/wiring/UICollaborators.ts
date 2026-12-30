@@ -55,7 +55,6 @@ import type { SlotCallers } from "../reactive/SlotCallers";
 import type { SparkleDomRenderer } from "../reactive/SparkleDomRenderer";
 import type { VmBindingRuntime } from "../reactive/VmBindingRuntime";
 import type { UIStateStore } from "../state/UIStateStore";
-import type { DisplayTargetMarks } from "../tree/DisplayTargetMarks";
 import type { ElementEvents } from "../tree/ElementEvents";
 import type { ElementTree } from "../tree/ElementTree";
 import type { RootElements } from "../tree/RootElements";
@@ -114,7 +113,6 @@ export interface UICollaborators {
   navigator: LayoutNavigator;
   gameScreens: GameScreens;
   showing: ShowingClaims;
-  displayTargets: DisplayTargetMarks;
   elements: ScreenElements;
   roots: RootElements;
   events: ElementEvents;

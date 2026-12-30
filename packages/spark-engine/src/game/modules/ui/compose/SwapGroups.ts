@@ -21,6 +21,7 @@ import { WriteImageMessage } from "../classes/messages/WriteImageMessage";
 import { WriteTextMessage, type WriteTextParams } from "../classes/messages/WriteTextMessage";
 import type { ReactiveEnv } from "../reactive/storyValues";
 import type { ElementState } from "../types/ElementState";
+import { namesAround, namesWithin } from "../utils/elementNames";
 import type { RefusedProps } from "../utils/refusedProps";
 import type { MessageWire } from "./ComposePort";
 import type { BeatWait } from "./Composition";
@@ -100,13 +101,6 @@ const motionIds = (message: IMessage): string[] => {
 };
 
 const TIMES_MOTION = /style|class|transition|animation/;
-
-const namesOf = ({ name }: Element): string[] => name.split(" ").filter(Boolean);
-
-const namesWithin = (element: Element): string[] => [...namesOf(element), ...element.children.flatMap(namesWithin)];
-
-const namesAround = (element: Element | null): string[] =>
-  element ? [...namesOf(element), ...namesAround(element.parent)] : [];
 
 export class SwapGroups {
   protected readonly _props = new WeakMap<Element, { prop: PropValue; env: ReactiveEnv }>();

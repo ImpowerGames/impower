@@ -694,7 +694,6 @@ export class BeatComposer {
   }
 
   protected noteMarks(lineMarks = true, composing = false): void {
-    this._port.markDisplayTargets();
     this._port.swaps().hold();
     this.noteShowing();
     if (lineMarks && (composing || !this._compose)) {

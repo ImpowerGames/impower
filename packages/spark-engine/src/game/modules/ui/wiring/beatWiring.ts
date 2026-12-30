@@ -121,7 +121,6 @@ export const wireBeat = (host: UIHost, ui: UICollaborators): void => {
     inside: (element, holders) => ui.elementTree.inside(element, holders),
     showingClaims: (settled) => ui.showing.showingClaims(settled),
     settlingElements: (beat) => ui.timeline.settlingElements(beat),
-    markDisplayTargets: () => ui.displayTargets.markDisplayTargets(),
     startMotions: (beat) => ui.motions.startMotions(beat),
     settleBeat: (beat) => ui.motions.settleBeat(beat),
     beatSent: (beat, waits) => ui.motions.beatSent(beat, waits),

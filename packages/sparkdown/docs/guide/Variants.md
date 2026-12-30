@@ -158,22 +158,25 @@ When two of your layouts limit elements of one kind to one variant, the editor w
 A style selects the elements written with a prop the same way it selects any prop, with `#name=value`:
 
 ```sparkdown
-override style.speakername {
-  (#variant=left) { align_self = "start" }
-  (#variant=right) { align_self = "end" }
+override style.exchange {
+  (>> speakername) {
+    (#variant=left) { align_self = "start" }
+    (#variant=right) { align_self = "end" }
+  }
 }
 ```
 
 `@variant(name)` and `@speaker(name)` test the newest line showing, anywhere in the game. They are true from the moment the line is shown until the next line replaces it, and a line with no variant, or no speaker, clears them. `@speaker` takes a character's define name:
 
 ```sparkdown
-override style.speakername {
-  (@speaker(raffles)) { text_color = "red40" }
-  (@speaker(bunny)) { text_color = "sky60" }
-}
-
 override style.dialogue {
   (@variant(shout)) { text_size = "32px" }
+  (@speaker(raffles)) {
+    (>> speakername) { text_color = "red40" }
+  }
+  (@speaker(bunny)) {
+    (>> speakername) { text_color = "sky60" }
+  }
 }
 ```
 

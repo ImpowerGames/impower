@@ -93,12 +93,9 @@ The directive loads each named scene or world in turn behind the loading screen.
 The loading screen is the built-in `loading` layout. Restyle it the way you restyle any layout:
 
 ```sparkdown
-override style.background {
-  background_color = "black"
-}
-
-override style.level {
-  background_color = "gold"
+override style.loading {
+  (>> background) { background_color = "navy" }
+  (>> level) { background_color = "gold" }
 }
 ```
 

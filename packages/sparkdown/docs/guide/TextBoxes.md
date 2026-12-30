@@ -225,15 +225,21 @@ define style.names {
   justify_content = "space-between"
 }
 
-override style.speakername {
-  opacity = 0.5
-  transition = "opacity 0.2s"
-  (@initial) { opacity = 0 }
-  (#variant=left) {
-    (@variant(left)) { opacity = 1 }
+override style.exchange {
+  (>> speakername) {
+    opacity = 0.5
+    transition = "opacity 0.2s"
+    (@initial) { opacity = 0 }
   }
-  (#variant=right) {
-    (@variant(right)) { opacity = 1 }
+  (@variant(left)) {
+    (>> speakername) {
+      (#variant=left) { opacity = 1 }
+    }
+  }
+  (@variant(right)) {
+    (>> speakername) {
+      (#variant=right) { opacity = 1 }
+    }
   }
 }
 ```
@@ -595,7 +601,7 @@ define style.rule {
   background_color = "#e5bd2f"
 }
 
-override style.continuemark {
+define style.continuemark {
   position = "absolute"
   right = "-1.65em"
   top = "0.5em"
@@ -607,6 +613,11 @@ override style.continuemark {
   background_color = "#e5bd2f"
   color = "#000000"
   font_size = "0.7em"
+  line_height = 1
+  animation = "0.5s infinite bounce"
+  (@initial) { opacity = 0 }
+  (@show) { transition = "opacity 0.25s linear" }
+  (@hide) { opacity = 0 }
 }
 ```
 

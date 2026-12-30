@@ -102,7 +102,6 @@ describe("the UI modules, the interpreter module and the defines context reach t
     "modules/ui/tree/ScreenElements.ts",
     "modules/ui/tree/RootElements.ts",
     "modules/ui/tree/ElementEvents.ts",
-    "modules/ui/tree/DisplayTargetMarks.ts",
     "modules/ui/media/PictureResolver.ts",
     "modules/ui/media/MorphCoordinator.ts",
     "modules/ui/media/StyleImageController.ts",

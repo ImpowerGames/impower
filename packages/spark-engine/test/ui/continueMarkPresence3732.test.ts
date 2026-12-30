@@ -30,7 +30,18 @@ scene start
 end
 `;
 
-const HIDE_MOTION_SOURCE = `define config.ui {
+const HIDE_MOTION = `  (@initial) {
+    opacity = 0
+  }
+  (@show) {
+    transition = "opacity 0.2s linear"
+  }
+  (@hide) {
+    opacity = 0
+    transition = "opacity 0.15s linear"
+  }`;
+
+const hideMotionSource = (style: string) => `define config.ui {
   layouts_initial = { }
 }
 
@@ -45,24 +56,24 @@ replace layout dialogue {
   content #clear { text }
 }
 
-define style.continuemark {
-  (@initial) {
-    opacity = 0
-  }
-  (@show) {
-    transition = "opacity 0.2s linear"
-  }
-  (@hide) {
-    opacity = 0
-    transition = "opacity 0.15s linear"
-  }
-}
+${style}
 
 scene start
   First line.
   Second line.
 end
 `;
+
+const HIDE_MOTION_SOURCES = [
+  ["in a style of its own", hideMotionSource(`define style.continuemark {
+${HIDE_MOTION}
+}`)],
+  ["inside the text box's style", hideMotionSource(`override style.textbox {
+  (>> continuemark) {
+${HIDE_MOTION}
+  }
+}`)],
+] as const;
 
 const AUTO_AND_END_SOURCE = `define config.ui {
   layouts_initial = { }
@@ -228,8 +239,8 @@ describe("continuemark presence lifecycle (#3732)", () => {
     expect((h.game.module.ui as any)._state.attributes?.continuemark?.["data-presence"]).toBe("initial");
   });
 
-  test("finite @hide plays asynchronously on next beat typing and resets to initial, or cancels to initial on finish", async () => {
-    const h1 = createHarness(HIDE_MOTION_SOURCE, 0, {
+  test.each(HIDE_MOTION_SOURCES)("finite @hide plays asynchronously on next beat typing and resets to initial, or cancels to initial on finish, written %s", async (_where, source) => {
+    const h1 = createHarness(source, 0, {
       reactive: true,
       autoOpenAll: false,
       holdPresence: true,
@@ -277,7 +288,7 @@ describe("continuemark presence lifecycle (#3732)", () => {
     await flushMicrotasks(30);
     expect(lastAttribute(continuemarkUpdates(h1), "data-presence")).toBe("initial");
 
-    const h2 = createHarness(HIDE_MOTION_SOURCE, 0, {
+    const h2 = createHarness(source, 0, {
       reactive: true,
       autoOpenAll: false,
       holdPresence: true,

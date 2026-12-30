@@ -18,16 +18,16 @@ function style(text: string, name: string): Record<string, any> {
 
 describe("a restyled builtin takes the author's property whichever way it is spelled", () => {
   test("a hyphenated bracket key replaces the builtin's underscored key", { timeout: 60_000 }, () => {
-    const paper = style('define style.paper {\n  ["background-color"] = "slate10"\n}\n', "paper");
-    expect(paper["background-color"]).toBe("slate10");
-    expect(paper).not.toHaveProperty("background_color");
+    const page = style('define style.textstream {\n  ["background-color"] = "slate10"\n}\n', "textstream");
+    expect(page["background-color"]).toBe("slate10");
+    expect(page).not.toHaveProperty("background_color");
   });
 
   test("a hyphenated bracket key in a nested rule replaces the builtin's underscored key there", { timeout: 60_000 }, () => {
-    const ink = style('define style.ink {\n  ["text-color"] = "red50"\n  (@theme(dark)) {\n    ["text-color"] = "red90"\n  }\n}\n', "ink");
-    expect(ink["text-color"]).toBe("red50");
-    expect(ink).not.toHaveProperty("text_color");
-    expect(ink["@theme(dark)"]).toEqual({ "text-color": "red90" });
+    const page = style('define style.textstream {\n  ["text-color"] = "red50"\n  (@theme(dark)) {\n    ["text-color"] = "red90"\n  }\n}\n', "textstream");
+    expect(page["text-color"]).toBe("red50");
+    expect(page).not.toHaveProperty("text_color");
+    expect(page["@theme(dark)"]).toEqual({ background_color: "neutral10", "text-color": "red90", color_scheme: "dark" });
   });
 
   test("the replaced property keeps the builtin's place among its properties", { timeout: 60_000 }, () => {
@@ -38,9 +38,9 @@ describe("a restyled builtin takes the author's property whichever way it is spe
   });
 
   test("the later of two spellings in one author's style is the one kept", { timeout: 60_000 }, () => {
-    const paper = style('define style.paper {\n  ["background-color"] = "slate10"\n}\ndefine style.paper {\n  background_color = "white"\n}\n', "paper");
-    expect(paper["background_color"]).toBe("white");
-    expect(paper).not.toHaveProperty("background-color");
+    const page = style('define style.textstream {\n  ["background-color"] = "slate10"\n}\ndefine style.textstream {\n  background_color = "white"\n}\n', "textstream");
+    expect(page["background_color"]).toBe("white");
+    expect(page).not.toHaveProperty("background-color");
     const divider = style('define style.divider {\n  ["--accent"] = "red"\n}\ndefine style.divider {\n  __accent = "blue"\n}\n', "divider");
     expect(divider["__accent"]).toBe("blue");
     expect(divider).not.toHaveProperty("--accent");

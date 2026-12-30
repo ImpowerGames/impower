@@ -47,9 +47,9 @@ describe("the built-in and authored styles of a program (#3602)", () => {
   });
 
   test("a value an author empties is gone from the built-in style, at any depth", () => {
-    const { builtin } = originsOf(compile(`define style.speakerinfo {\n  gap = ""\n  (@screen_size(sm)) {\n    font_size = ""\n  }\n}\n`));
-    const { gap: _gap, ...rest } = plain["speakerinfo"];
-    expect(builtin["speakerinfo"]).toEqual({ ...rest, "@screen_size(sm)": {} });
+    const { builtin } = originsOf(compile(`define style.dialogue {\n  (>> speakerinfo) {\n    gap = ""\n    (@screen_size(sm)) {\n      font_size = ""\n    }\n  }\n}\n`));
+    const { gap: _gap, ...rest } = plain["dialogue"][">> speakerinfo"];
+    expect(builtin["dialogue"]).toEqual({ ...plain["dialogue"], ">> speakerinfo": { ...rest, "@screen_size(sm)": {} } });
   });
 
   test("styles from two files and an override of a new style are joined in the order they are merged", () => {
@@ -65,7 +65,7 @@ describe("the built-in and authored styles of a program (#3602)", () => {
 
   test("one compiler taken through edits gives the same as a new one after each", () => {
     const red = `define style.button {\n  background_color = "red"\n}\n`;
-    const emptied = `define style.speakerinfo {\n  gap = ""\n}\n`;
+    const emptied = `define style.dialogue {\n  (>> speakerinfo) {\n    gap = ""\n  }\n}\n`;
     const texts = [
       red,
       `${red}define character.zed {\n  name = "Zed"\n}\n`,

@@ -3,6 +3,11 @@ import type { TextInstruction } from "../../../core/types/Instruction";
 
 export const PAGE_SCROLLER = "textstream";
 
+export const PAGE = "page";
+
+export const isPagePlace = (layout: string, name: string): boolean =>
+  layout === PAGE_SCROLLER && name.split(" ").includes(PAGE);
+
 export const PAGE_ENTRY_KINDS = [
   "action",
   "dialogue",

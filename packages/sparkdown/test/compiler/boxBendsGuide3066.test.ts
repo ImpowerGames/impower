@@ -77,7 +77,7 @@ describe("the bending box sample and its worked example in Layouts (#3066)", () 
     expect(program.styleImages?.["box"]).toEqual({ showing: ["action", "display", "exchange", "phone"], always: true });
     expect(pictures(program.context?.["style"]?.["box"])).toEqual(BOX_PICTURES);
     expect(pictures(program.context?.["style"]?.["menu_button"])).toEqual(BUTTON_PICTURES);
-    expect(pictures(program.context?.["style"]?.["continuemark"])).toEqual({ "": "ui_arrow" });
+    expect(pictures(program.context?.["style"]?.["textbox"]?.[">> continuemark"])).toEqual({ "": "ui_arrow" });
     expect(program.morphs?.change).toMatchObject(CHANGE_MORPHS);
   });
 
@@ -98,7 +98,7 @@ describe("the bending box sample and its worked example in Layouts (#3066)", () 
     expect(pictures(compile(`${box}\nscene start\n  Hello.\nend\n`).context?.["style"]?.["box"])).toEqual(BOX_PICTURES);
     const aroundStyles = compile(`${box}\n${around}\nscene start\n  Hello.\nend\n`).context?.["style"];
     expect(pictures(aroundStyles?.["menu_button"])).toEqual(BUTTON_PICTURES);
-    expect(pictures(aroundStyles?.["continuemark"])).toEqual({ "": "ui_arrow" });
+    expect(pictures(aroundStyles?.["textbox"]?.[">> continuemark"])).toEqual({ "": "ui_arrow" });
     expect(compile(bends!).morphs?.change).toEqual(CHANGE_MORPHS);
   });
 

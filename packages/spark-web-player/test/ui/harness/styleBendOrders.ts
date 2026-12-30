@@ -136,7 +136,6 @@ export async function playOrder(seed: number, count: (event: OrderEvent) => void
       inside: (element, holders) => tree.inside(element, holders),
       showingClaims: () => new Map(),
       settlingElements: (beat) => timeline.settlingElements(beat),
-      markDisplayTargets: () => {},
       startMotions: (beat) => motions.startMotions(beat),
       settleBeat: (beat) => motions.settleBeat(beat),
       beatSent: (beat, waits) => motions.beatSent(beat, waits),

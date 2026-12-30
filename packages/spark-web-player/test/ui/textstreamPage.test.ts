@@ -74,13 +74,14 @@ describe("the player renders the Interactive Fiction page (#1990)", () => {
     const column = scroller(h).querySelector(".page")!;
     const entries = [...column.children].map((el) => ({
       class: el.className,
+      kind: el.getAttribute("data-kind"),
       name: el.querySelector(".name")?.textContent ?? null,
       text: el.querySelector(":scope > .text")?.textContent ?? "",
     }));
     expect(entries).toEqual([
-      { class: "line", name: null, text: "The train rattles on." },
-      { class: "line", name: "MARA", text: "Did you hear that?" },
-      { class: "line", name: null, text: "Something is wrong." },
+      { class: "line", kind: "action", name: null, text: "The train rattles on." },
+      { class: "line", kind: "dialogue", name: "MARA", text: "Did you hear that?" },
+      { class: "line", kind: "dialogue", name: null, text: "Something is wrong." },
     ]);
     const emphasised = [...column.children[2]!.querySelectorAll<HTMLElement>(".textletter")]
       .filter((letter) => letter.classList.contains("italic"))
@@ -147,37 +148,30 @@ describe("the player renders the Interactive Fiction page (#1990)", () => {
   });
 });
 
-describe("a game restyles the page through its colour roles (#1990)", () => {
-  test("redefining paper and ink changes the colours the page's root is drawn in", async () => {
-    const stylesheet = async (source: string, scope = "#game") => {
+describe("a game restyles the page through the page layout's style (#1990)", () => {
+  test("an author's page and text colours are the ones the page's root is drawn in", async () => {
+    const rule = async (source: string, scope = "#game") => {
       const h = createDOMHarness(source, 0, { reactive: true, autoOpenAll: false });
       await h.ready;
       await showBeats(h, 1);
-      const root = scroller(h);
       const css = [...h.overlay.querySelectorAll("style")]
         .map((style) => style.textContent ?? "")
         .join("\n");
-      const rule = (cls: string) =>
-        css.slice(css.indexOf(`${scope} .${cls} {`), css.indexOf("}", css.indexOf(`${scope} .${cls} {`)));
-      expect(root.classList.contains("paper")).toBe(true);
-      expect(root.classList.contains("ink")).toBe(true);
-      return { paper: rule("paper"), ink: rule("ink") };
+      const start = css.indexOf(`${scope} .textstream {`);
+      return css.slice(start, css.indexOf("}", start));
     };
-    const builtin = await stylesheet(STORY);
-    expect(builtin.paper).toContain("--theme-color-neutral99");
-    expect(builtin.ink).toContain("--theme-color-slate20");
-    const restyled = await stylesheet(`${STORY}
-define style.paper {
+    const builtin = await rule(STORY);
+    expect(builtin).toContain("--theme-color-neutral99");
+    expect(builtin).toContain("--theme-color-slate20");
+    const restyled = await rule(`${STORY}
+define style.textstream {
   background_color = "slate10"
-}
-
-define style.ink {
   text_color = "slate95"
 }
 `, "#game#game");
-    expect(restyled.paper).toContain("--theme-color-slate10");
-    expect(restyled.paper).not.toContain("--theme-color-neutral99");
-    expect(restyled.ink).toContain("--theme-color-slate95");
+    expect(restyled).toContain("--theme-color-slate10");
+    expect(restyled).not.toContain("--theme-color-neutral99");
+    expect(restyled).toContain("--theme-color-slate95");
   });
 });
 

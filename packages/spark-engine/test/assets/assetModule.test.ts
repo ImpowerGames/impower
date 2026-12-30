@@ -452,12 +452,12 @@ end
     expect(h.game.module.ui.getFontNamesForLayout("menu")).toEqual([]);
   });
 
-  it("collects a font styled on a layout's prefixed root", async () => {
+  it("collects a font styled on a layout that holds an element of its own name", async () => {
     const source = `define style.title {
   font_family = "Fancy"
 }
 
-define style.layouthud {
+define style.hud {
   font_family = "Fancy"
 }
 

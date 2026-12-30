@@ -710,27 +710,27 @@ A character's `avatar` names a picture, as `[[show portrait raffles_face]]` woul
 
 ### Restyling the chat
 
-Each part of the chat is an element with a style of its own, and a style with the same name changes it, as for any built-in layout:
+The chat and its parts are styled in one style, `style.chat`, with a block for each part, as for any built-in layout:
 
 ```sparkdown
-override style.bubble {
-  background_color = "#3a3a3c"
-  padding = "10px 16px"
-}
-
-override style.avatar {
-  width = "48px"
-  height = "48px"
-}
-
-override style.thread {
-  gap = "12px"
+override style.chat {
+  background_color = "black"
+  (>> bubble) {
+    background_color = "#3a3a3c"
+    padding = "10px 16px"
+  }
+  (>> avatar) {
+    width = "48px"
+    height = "48px"
+  }
+  (>> thread) { gap = "12px" }
 }
 ```
 
-| Style | What it is |
+A property written outside every block, such as the `background_color` above, is the whole chat's. The parts are:
+
+| Part | What it is |
 | --- | --- |
-| `chat` | The whole chat: its width, background and text colour. |
 | `thread` | The stream that holds the messages: its spacing and padding. |
 | `message` | One message: its side, its arrival and its states. |
 | `row` | The avatar and the message, side by side. |
