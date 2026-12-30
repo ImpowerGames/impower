@@ -43,7 +43,7 @@ describe("a key that a map does not take (I-4905)", { timeout: LIMIT }, () => {
     ["booleans as keys", "{ [boolean]: color }", "color.red, [4] = color.red"],
     ["a map in a map", "{ [string]: Colors }", "a = { color.red }, [2] = { [3] = color.red }"],
     ["a map in a list", "{ Colors }", "{ color.red }, { [3] = color.red }"],
-    ["a table without items", "{ zip: number? }", "1"],
+    ["a map with a name of its own", "{ [string]: color, main: color? }", "color.red, [4] = color.red"],
   ])("%s is reported as in a local in `strict`", async (_, type, entries) => {
     const local = await reports(STRICT + declaring(type, entries));
     expect(local.length).toBeGreaterThan(0);
@@ -119,6 +119,7 @@ describe("a table that may be right is not reported (I-4905)", { timeout: LIMIT 
     ["a list or a map", `{ color } | ${MAP}`, "color.red, [2] = color.red"],
     ["a map or one that takes numbers", `${MAP} | { [string | number]: color }`, "color.red, [2] = color.red"],
     ["a table or a map that takes numbers", "{ zip: number? } | { [string | number]: color }", "color.red, [2] = color.red"],
+    ["a table that has names only", "{ zip: number? }", "color.red"],
     ["any value", "any", "color.red, [4] = color.red"],
     ["a map or any value", `${MAP} | any`, "color.red, [4] = color.red"],
     ["an unknown value", "unknown", "color.red, [4] = color.red"],

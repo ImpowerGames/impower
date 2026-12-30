@@ -264,8 +264,13 @@ describe("a block that has its fields from a written type only (I-4597)", () => 
     expect((await reports(text)).map((report) => report.split(":")[0])).toEqual([value]);
   });
 
-  test.each(["{ [string]: number, strength: number? }", "{ [number]: number, strength: number? }", "{ number } | { strength: number }"])("a list is no mistake where no name is needed: %s", async (type) => {
-    expect(await reports(lines(`define item { stats: ${type} = { strength = 3 } }`, "define item.axe { stats = { 1, 2 } }") + inScene("Hi."))).toEqual([]);
+  test.each<[string, string[]]>([
+    ["{ [string]: number, strength: number? }", ["1", "2"]],
+    ["{ [number]: number, strength: number? }", []],
+    ["{ number } | { strength: number }", []],
+  ])("a list as a whole is no mistake where no name is needed: %s", async (type, items) => {
+    const found = await reports(lines(`define item { stats: ${type} = { strength = 3 } }`, "define item.axe { stats = { 1, 2 } }") + inScene("Hi."));
+    expect(found.map((report) => report.split(":")[0])).toEqual(items);
   });
 });
 

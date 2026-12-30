@@ -590,7 +590,7 @@ class DefinitionValues {
     }
     const isWrong = takesNoTable(expected) || (isListOfScalars(expected) && hasOnlyNames(fields));
     const isAnnotated = writtenType(expected.written) !== undefined;
-    if (!isWrong && isAnnotated && !this.takesItems(path)) this.numbersGiven(fields, expected);
+    if (!isWrong && isAnnotated && this.takesOnlyKeys(path)) this.numbersGiven(fields, expected);
     if (!isWrong && isAnnotated && !isInList) {
       if (isList(value)) this.listGiven(this.places.locationOf(value), fields, expected, path);
       else this.tableGiven(this.places.locationOf(value), fields, expected);
@@ -604,9 +604,10 @@ class DefinitionValues {
     return isWrong;
   }
 
-  private takesItems(path: readonly string[]): boolean {
+  private takesOnlyKeys(path: readonly string[]): boolean {
     const { type, name } = this.target;
-    return knownDefinitionProperties(this.document.definitions.view, type, name, path, true).written?.listed === true;
+    const { written } = knownDefinitionProperties(this.document.definitions.view, type, name, path, true);
+    return written !== undefined && written.open && !written.listed && !written.unknown;
   }
 
   private numbersGiven(fields: readonly ConfigField[], expected: ExpectedType): void {
