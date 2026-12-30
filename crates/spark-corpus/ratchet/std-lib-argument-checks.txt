@@ -7,5 +7,7 @@ rawget-raises-luau-s-error
 select-raises-luau-s-error
 setfenv-1-raises-luau-s-error
 setmetatable-raises-luau-s-error
+table-concat-raises-luau-s-error
+table-insert-raises-luau-s-error
 tostring-raises-luau-s-error
 xpcall-function-end-raises-luau-s-error
