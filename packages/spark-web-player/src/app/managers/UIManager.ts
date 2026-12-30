@@ -3093,7 +3093,7 @@ export default class UIManager extends Manager {
     for (const each of bends ? this._styleBends.drawnAhead(page, ops) : []) {
       stagePrepared(each.write, each.later);
     }
-    for (const write of this.openingWritesFor(page, params)) {
+    for (const write of this._styleBends.chooseSettled(page, params.openingPictures ?? [])) {
       ops.push(write);
       stagePrepared(write.params);
     }
@@ -3189,32 +3189,14 @@ export default class UIManager extends Manager {
     if (params.sweep) {
       page?.sweep();
     }
-    ops.push(...this.openingWritesFor(page, params));
+    ops.push(...this._styleBends.chooseSettled(page, params.openingPictures ?? []));
     if (!settles) {
       return;
     }
     for (const op of params.waitsForPictures ?? []) {
       page?.apply(op);
     }
-    for (const write of this.settledWritesFor(page, params)) {
-      ops.push(write);
-    }
-  }
-
-  protected openingWritesFor(page: BatchPage | undefined, params: BatchElementsParams): RequestMessage<string, WriteImageParams>[] {
-    return this.chosenWrites(page, params.openingPictures ?? [], new Set());
-  }
-
-  protected chosenWrites(
-    page: BatchPage | undefined,
-    pictures: readonly IMessage[],
-    hidden: ReadonlySet<string>,
-  ): RequestMessage<string, WriteImageParams>[] {
-    const chosen = this._styleBends.chooseSettled(page, pictures, hidden);
-    for (const write of chosen) {
-      this._settledChoices.add(write);
-    }
-    return chosen;
+    ops.push(...this.settledWritesFor(page, params));
   }
 
   protected settledWritesFor(
@@ -3237,7 +3219,7 @@ export default class UIManager extends Manager {
         }
       }
     }
-    return this.chosenWrites(page, settled, settledHidden);
+    return this._styleBends.chooseSettled(page, settled, settledHidden);
   }
 
   protected overdueLater(later: LaterDrawing | undefined, layers: readonly MorphLayer[]): void {
@@ -3834,8 +3816,6 @@ export default class UIManager extends Manager {
 
   protected _batchOps: readonly IMessage[] = [];
 
-  protected _settledChoices = new WeakSet<IMessage>();
-
   protected showSettledHolder(write: RequestMessage<string, WriteImageParams>): void {
     const id = write.params.elements?.[0];
     const holder = id ? this.peekElement(id) : undefined;
@@ -3873,7 +3853,7 @@ export default class UIManager extends Manager {
       const decision = plan.get(op);
       if (decision !== "skip") {
         this.applyBatchMessage(op, decision);
-        if (this._settledChoices.has(op)) {
+        if (this._styleBends.chose(op)) {
           this.showSettledHolder(op as RequestMessage<string, WriteImageParams>);
         }
       }

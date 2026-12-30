@@ -14,7 +14,7 @@ import { PresenceElementsMessage } from "../classes/messages/PresenceElementsMes
 import { ShowingMessage } from "../classes/messages/ShowingMessage";
 import { SpeechMessage } from "../classes/messages/SpeechMessage";
 import type { WaitingText } from "../classes/messages/StartWordsMessage";
-import { StyleBendsMessage, type StyleBendsParams } from "../classes/messages/StyleBendsMessage";
+import { StyleBendsMessage } from "../classes/messages/StyleBendsMessage";
 import { StyleImagesMessage } from "../classes/messages/StyleImagesMessage";
 import { UnobserveElementMessage } from "../classes/messages/UnobserveElementMessage";
 import { UpdateElementMessage } from "../classes/messages/UpdateElementMessage";
@@ -29,7 +29,7 @@ import { openingOnly } from "../utils/lineClock";
 import { dropsPage, leavingIds, LineStart } from "../utils/togetherMotions";
 import type { ComposePort } from "./ComposePort";
 import type { BeatWait, Composition, CompositionKind, TakenMessage } from "./Composition";
-import type { SettledPictures } from "./SettledPictures";
+import { carriedBends, type SettledPictures } from "./SettledPictures";
 import { LeftWrites } from "./LeftWrites";
 import { ShowingMarks } from "./ShowingMarks";
 import { WaitHolds } from "./WaitHolds";
@@ -811,7 +811,6 @@ export class BeatComposer {
     if (waiting) {
       waiting.settledBySent = true;
     }
-    const openingPictures = settled && !settling ? [] : this.openingPictures(c);
     const messages = this.withoutPicturesOf(styled, c.messages);
     return {
       messages: holder ? this.releasedFrom(holder, messages) : messages,
@@ -822,7 +821,7 @@ export class BeatComposer {
       ...(c.after ? { after: c.after } : {}),
       ...(swaps ? { waitsForSwap: true } : {}),
       ...(waitsForPictures.length > 0 ? { waitsForPictures: structuredClone(waitsForPictures) } : {}),
-      ...(openingPictures.length > 0 ? { openingPictures } : {}),
+      ...this.openingPictures(c, settled, settling),
       ...(settledBy ? { settledBy } : {}),
       ...(settledPictures.length > 0 ? { settledPictures } : {}),
       ...(c.source ? { source: this._port.locate(c.source) } : {}),
@@ -831,33 +830,21 @@ export class BeatComposer {
 
   protected settledPictures(c: Composition, settling: BeatWait | undefined, styled: readonly Element[]): IMessage[] {
     if (settling) {
-      const carried = this.carriedBends(c);
+      const carried = carriedBends(c.messages);
       return this._pictures.afterBeat(settling, (c.bending ?? []).filter((element) => !carried.has(element.id)));
     }
     return styled.length > 0 ? this._pictures.now(styled) : [];
   }
 
-  protected openingPictures(c: Composition): IMessage[] {
-    const unreported = this._styleImages.unreportedStyleElements();
-    if (unreported.length === 0) {
-      return [];
-    }
-    const carried = this.carriedBends(c);
-    return this._pictures.now(unreported.filter((element) => !carried.has(element.id)));
-  }
-
-  protected carriedBends(c: Composition): Set<string> {
-    return new Set(
-      c.messages.flatMap((message) => {
-        const request = message as RequestMessage<string, any>;
-        const bends: StyleBendsParams | undefined = StyleBendsMessage.type.isRequest(request)
-          ? request.params
-          : PresenceElementsMessage.type.isRequest(request)
-            ? request.params.bend
-            : undefined;
-        return bends?.choices.map(({ element }) => element) ?? [];
-      }),
-    );
+  protected openingPictures(
+    { messages }: Composition,
+    settled: boolean,
+    settling: BeatWait | undefined,
+  ): Pick<BatchElementsParams, "openingPictures"> {
+    const unreported = settled && !settling ? [] : this._styleImages.unreportedStyleElements();
+    const carried = carriedBends(unreported.length > 0 ? messages : []);
+    const openingPictures = this._pictures.now(unreported.filter((element) => !carried.has(element.id)));
+    return openingPictures.length > 0 ? { openingPictures } : {};
   }
 
   protected settledStyleElements(c: Composition): Element[] {

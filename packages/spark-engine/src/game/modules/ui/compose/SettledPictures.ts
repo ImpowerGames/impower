@@ -1,6 +1,9 @@
 import type { IMessage } from "@impower/jsonrpc/src/common/types/IMessage";
+import type { RequestMessage } from "@impower/jsonrpc/src/common/types/RequestMessage";
 import type { SparkProgram } from "@impower/sparkdown/src/compiler/types";
 import type { Element } from "../classes/helpers/Element";
+import { PresenceElementsMessage } from "../classes/messages/PresenceElementsMessage";
+import { StyleBendsMessage, type StyleBendsParams } from "../classes/messages/StyleBendsMessage";
 import { WriteImageMessage } from "../classes/messages/WriteImageMessage";
 import type { MorphCoordinator } from "../media/MorphCoordinator";
 import type { StyleImageController } from "../media/StyleImageController";
@@ -17,6 +20,19 @@ export interface SettledPicturePort {
   keptHidden(element: Element): boolean;
   hiddenOnceSettled(beat: BeatWait): (element: Element) => boolean;
 }
+
+export const carriedBends = (messages: readonly IMessage[]): Set<string> =>
+  new Set(
+    messages.flatMap((message) => {
+      const request = message as RequestMessage<string, any>;
+      const bends: StyleBendsParams | undefined = StyleBendsMessage.type.isRequest(request)
+        ? request.params
+        : PresenceElementsMessage.type.isRequest(request)
+          ? request.params.bend
+          : undefined;
+      return bends?.choices.map(({ element }) => element) ?? [];
+    }),
+  );
 
 export class SettledPictures {
   constructor(

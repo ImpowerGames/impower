@@ -111,6 +111,8 @@ export class StyleBends implements PresenceTurns {
 
   protected _shown = new Map<Element, string>();
 
+  protected _chosen = new WeakSet<IMessage>();
+
   constructor(protected readonly _host: StyleBendsHost) {}
 
   choosing(holder: Element): boolean {
@@ -226,7 +228,7 @@ export class StyleBends implements PresenceTurns {
   chooseSettled(
     page: HiddenPage | undefined,
     settled: readonly IMessage[],
-    settledHidden: ReadonlySet<string>,
+    settledHidden: ReadonlySet<string> = new Set(),
   ): RequestMessage<string, WriteImageParams>[] {
     if (settled.length === 0) {
       return [];
@@ -255,8 +257,13 @@ export class StyleBends implements PresenceTurns {
         seen.add(key);
         chosen.push({ ...write, params: { ...write.params, instructions } });
       }
+      chosen.forEach((write) => this._chosen.add(write));
       return chosen;
     });
+  }
+
+  chose(op: IMessage): boolean {
+    return this._chosen.has(op);
   }
 
   protected probed<T>(page: HiddenPage | undefined, read: (root: HTMLElement, view: Window) => T[]): T[] {
