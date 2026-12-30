@@ -4,6 +4,7 @@ import type {
   SparkProgram,
 } from "@impower/sparkdown/src/compiler/types";
 import type { ProgramRoot } from "@impower/sparkdown/src/program/ProgramRoot";
+import type { PlayedValues } from "@impower/sparkdown/src/program/playedValues";
 import type { SaveValues } from "@impower/sparkdown/src/program/saveValueSet";
 import type {
   StartingValueListing,
@@ -355,6 +356,10 @@ export abstract class GameSurface {
     return this._saveValueEditor.setStartingValues(values);
   }
 
+  setPlayedValues(played: PlayedValues): boolean {
+    return this._saveValueEditor.setPlayedValues(played);
+  }
+
   set scriptLineText(
     lineText: (uri: string, line: number) => string | undefined,
   ) {
@@ -657,6 +662,10 @@ export abstract class GameSurface {
 
   runMenus(route: RunMenu[]): RunMenu[] {
     return runMenus(route, this._runHistory.playedMenus);
+  }
+
+  playedArrivals(): PlayedValues {
+    return this._saveValueEditor.playedValuesOf(this._runHistory.sceneArrivals);
   }
 
   runMeetings(menus: RunMenu[]): RunMeeting[] | null {

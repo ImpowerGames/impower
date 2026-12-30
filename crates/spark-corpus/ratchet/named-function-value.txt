@@ -1,0 +1,3 @@
+local-the-story-still-compiles-and-runs
+store-the-story-still-compiles-and-runs
+store-value-list-the-story-still-compiles-and-runs

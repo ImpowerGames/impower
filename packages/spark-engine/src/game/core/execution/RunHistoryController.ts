@@ -7,7 +7,7 @@ import type { UIModule, UIState } from "../../modules/ui/classes/UIModule";
 import { CheckpointStore, type CheckpointHost } from "../classes/CheckpointStore";
 import type { Connection } from "../classes/Connection";
 import { GameRolledMessage } from "../classes/messages/GameRolledMessage";
-import { RunRecord } from "../classes/RunRecord";
+import { RunRecord, type RunBeat } from "../classes/RunRecord";
 import {
   HISTORY_REASONS,
   type HistoryReason,
@@ -16,6 +16,7 @@ import type { DocumentLocation } from "../types/DocumentLocation";
 import type { Instructions } from "../types/Instructions";
 import type { RunMenu } from "../types/PreviewRoute";
 import type { RecursiveReadonly } from "../types/RecursiveReadonly";
+import type { SceneArrival } from "../types/SceneArrival";
 import type {
   GameHistory,
   RollResult,
@@ -121,6 +122,11 @@ export class RunHistoryController<Mark = unknown, Route = unknown> {
     return this._playedMenus;
   }
 
+  protected _sceneArrivals: ReadonlyMap<string, SceneArrival> = new Map();
+  get sceneArrivals(): ReadonlyMap<string, SceneArrival> {
+    return this._sceneArrivals;
+  }
+
   protected _rolls = 0;
 
   protected _rollsDrawing = 0;
@@ -139,13 +145,23 @@ export class RunHistoryController<Mark = unknown, Route = unknown> {
     this._checkpointByteBudget = options?.byteBudget ?? CHECKPOINT_BYTE_BUDGET;
   }
 
+  beginRun(): void {
+    this._run.clear();
+    this._playedMenus = [];
+    this._sceneArrivals = new Map();
+  }
+
   notePlayedMenu(menu: RunMenu): void {
     this._playedMenus.push(menu);
   }
 
+  noteArrival(scene: string, arrival: SceneArrival): void {
+    this._sceneArrivals = new Map(this._sceneArrivals).set(scene, arrival);
+  }
+
   recordBeat(shown: Instructions): void {
     const checkpoint = this._checkpoints.length - 1;
-    this._run.record({ checkpoint, shown, menus: this._playedMenus.length });
+    this._run.record({ checkpoint, shown, menus: this._playedMenus.length, arrivals: this._sceneArrivals });
     this._checkpoints.charge(checkpoint, JSON.stringify(shown).length * 2);
     const folded = this._checkpoints.fold(
       this._checkpointByteBudget,
@@ -163,8 +179,13 @@ export class RunHistoryController<Mark = unknown, Route = unknown> {
     }
     this._run.truncateAfterCurrent();
     this._checkpoints.truncate(beat.checkpoint + 1);
-    this._playedMenus.length = beat.menus;
+    this.returnTo(beat);
     return true;
+  }
+
+  protected returnTo(beat: RunBeat): void {
+    this._playedMenus.length = beat.menus;
+    this._sceneArrivals = beat.arrivals;
   }
 
   get history(): GameHistory {
@@ -266,6 +287,7 @@ export class RunHistoryController<Mark = unknown, Route = unknown> {
     if (!host.restoreCheckpoint(beat.checkpoint)) {
       throw new Error("This beat can no longer be restored.");
     }
+    this.returnTo(this._run.beats.at(-1)!);
     const shown = ui.scopes.due(beat.shown);
     const menu = shown.choices?.length ? host.rerunToMenu() : [];
     host.connection.beginEpoch();

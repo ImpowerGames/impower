@@ -1,1 +1,12 @@
+arithmetic
+basic-string-literals-variable-inline-world-literal
+comparison-operators
+compound-assignment-all-variants
 evaluate-function-returning-a-divert-target
+exponentiation-luau
+factorial-by-reference-table-param-as-pseudo-ref
+factorial-recursive-rewrite-of-inkjs-factorial-recursive-ink
+floor-division-luau
+increment-decrement-compound-assignment
+literal-unary
+operator-associativity-and-precedence-luau

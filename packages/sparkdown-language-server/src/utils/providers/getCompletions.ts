@@ -29,7 +29,7 @@ import {
   relativeRunPath,
 } from "@impower/sparkdown/src/compiler/story";
 import { resolveImageAttributes } from "@impower/sparkdown/src/compiler/syntax";
-import { MORPH_CLAUSE_DOC, MORPH_LITERAL_KEYS, morphKey } from "@impower/sparkdown/src/compiler/morph";
+import { MORPH_CLAUSE_DOC, MORPH_LITERAL_KEYS } from "@impower/sparkdown/src/compiler/morph";
 import { ASSET_TYPES } from "@impower/sparkdown/src/compiler/syntax";
 import { PRESENCE_STATES } from "@impower/sparkdown/src/compiler/syntax";
 import { resolveImageReference, typedImageTypes } from "@impower/sparkdown/src/compiler/syntax";
@@ -72,12 +72,12 @@ import {
   readConfigBody,
   textAfterCursor,
   valueSpacing,
-  wordAfterCursor,
 } from "./configCursor";
 import { type FrontMatterValueAt, frontMatterValueAt } from "./frontMatterValueAt";
 import { addConfigSettingCompletions, configSettingCursorAt } from "./configSettingHelp";
+import { defineMorphEntry, defineMorphItems, KEYFRAME_POSITION_REST } from "./defineMorphEntry";
 import { addDefineNumberCompletions } from "./defineNumberFormHelp";
-import { type DefineValueReading, inWholeQuotedText, NAME_AFTER, readDefineValue, stringPartAt } from "./defineValueAt";
+import { type DefineValueReading, inWholeQuotedText, listEntryAt, NAME_AFTER, readDefineValue, stringPartAt } from "./defineValueAt";
 import { addDefineVariableCompletions } from "./defineVariableHelp";
 import { getAtLiteralCompletions } from "./atLiteralHelp";
 import { builtinElementCompletions } from "./builtinElementHelp";
@@ -147,6 +147,7 @@ import {
   definitionPlacesAt,
   isInDefineMethod,
   isNamingNewProperty,
+  listedPlacesIn,
   openMarkCompletions,
   typedOpenMark,
   writtenKeysAt,
@@ -154,7 +155,7 @@ import {
 } from "./declaredPropertyHelp";
 import { definitionTypeCompletions } from "./definitionTypeCompletions";
 import { amendTargetCompletions } from "./amendTargetHelp";
-import { newPropertyCompletions, newPropertyValueAtCursor } from "./newPropertyHelp";
+import { newPropertyCompletions, newPropertyValueAtCursor, type PropertyValueAt } from "./newPropertyHelp";
 import { asTableEntry } from "./structPropertyCompletion";
 import { asPropertyValue } from "./typedCompletions";
 import { addStructPropertyNameCompletions, KEYFRAME_POSITION_KEYWORDS, traverse } from "./structPropertyNames";
@@ -434,106 +435,6 @@ const morphParent = (declaration: SyntaxNode, read: (from: number, to: number) =
   return parentNode ? read(parentNode.from, parentNode.to).trim() || null : null;
 };
 
-interface DefineMorphEntry {
-  entry: string;
-  quoted: boolean;
-  value: boolean;
-  opened: boolean;
-  closed: boolean;
-  quoteClosed: boolean;
-  mark: string;
-  rest: number;
-  positionRest: number;
-  spacing: string;
-}
-
-const KEYFRAME_POSITION_REST = /^[\p{L}\p{N}_.%]*/u;
-
-const VALUE_WORD_BEFORE = /[\p{L}\p{N}_@.%-]*$/u;
-
-const BLOCK_KEY = /^(\s*)([^\s(){}]+) \{ \$0 \}$/;
-const defineMorphEntry = (
-  cursor: ConfigBodyCursor,
-  offset: number,
-  read: (from: number, to: number) => string,
-): DefineMorphEntry | null => {
-  const value = cursor.value;
-  if (!value && cursor.entry && cursor.entry.kind !== "item" && offset > cursor.entry.keySpan.to) return null;
-  if (value) {
-    const typed = read(value.typedFrom, offset);
-    const entry = value.key ? `${value.key} = ${typed}` : typed;
-    return {
-      entry,
-      quoted: !!value.quote,
-      mark: value.quote ?? '"',
-      quoteClosed: value.closed,
-      rest: value.restTo - offset,
-      value: true,
-      opened: false,
-      closed: false,
-      positionRest: 0,
-      spacing: valueSpacing(value, offset - VALUE_WORD_BEFORE.exec(typed)![0].length, read),
-    };
-  }
-  const written = cursor.entryText;
-  const opened = /^\s*\(/.test(written);
-  const after = textAfterCursor(cursor, offset, read);
-  const positionRest = KEYFRAME_POSITION_REST.exec(after)![0].length;
-  return {
-    entry: opened ? written.replace("(", "") : written,
-    quoted: false,
-    mark: '"',
-    quoteClosed: false,
-    rest: wordAfterCursor(cursor, offset, read),
-    value: false,
-    opened,
-    closed: after.startsWith(")", positionRest),
-    positionRest,
-    spacing: "",
-  };
-};
-const defineMorphItem = (item: CompletionItem, entry: DefineMorphEntry, table: boolean): CompletionItem => {
-  const edit = item.textEdit && "range" in item.textEdit ? item.textEdit : null;
-  if (!edit) return item;
-  const text = edit.newText;
-  if (item.labelDetails === undefined && item.detail === "keyframe position") {
-    const position = String(item.label);
-    if (table) {
-      const opened = entry.opened ? 1 : 0;
-      const closing = entry.opened && entry.closed ? 1 : 0;
-      const range = {
-        start: { ...edit.range.start, character: edit.range.start.character - opened },
-        end: { ...edit.range.end, character: edit.range.end.character + entry.positionRest + closing },
-      };
-      return { ...item, filterText: position, textEdit: { range, newText: `${position} = { $0 }` } };
-    }
-    const newText = !entry.opened ? `(${position}) { $0 }` : entry.closed ? position : `${position}) { $0 }`;
-    const range = { ...edit.range, end: { ...edit.range.end, character: edit.range.end.character + entry.positionRest } };
-    return { ...item, filterText: position, textEdit: { range, newText } };
-  }
-  const block = table ? null : BLOCK_KEY.exec(text);
-  if (block) {
-    const name = block[2]!;
-    const written = morphKey(name);
-    if (!entry.opened && written === name) return item;
-    const newText = entry.opened ? `${name}) { $0 }` : `${block[1]}${written} { $0 }`;
-    const closing = entry.opened && entry.closed ? 1 : 0;
-    const range = { ...edit.range, end: { ...edit.range.end, character: edit.range.end.character + entry.positionRest + closing } };
-    return { ...item, textEdit: { range, newText } };
-  }
-  const key = text.endsWith("{ $0 }") || text.endsWith(" = ");
-  if (key) return item;
-  const valueItem = entry.value || item.kind === CompletionItemKind.EnumMember;
-  const range = valueItem ? { ...edit.range, end: { ...edit.range.end, character: edit.range.end.character + entry.rest } } : edit.range;
-  if (entry.quoted) {
-    const value = text.trimStart();
-    return { ...item, textEdit: { range, newText: entry.quoteClosed ? value : `${value}${entry.mark}` } };
-  }
-  if (!valueItem) return item;
-  if (/[\p{L}\p{N}_-]\.[\p{L}\p{N}_.-]*$/u.test(entry.entry)) return { ...item, textEdit: { range, newText: text } };
-  const leading = /^\s*/.exec(text)![0];
-  return { ...item, textEdit: { range, newText: `${entry.spacing || leading}"${text.slice(leading.length)}"` } };
-};
 const writtenMorphTrigger = (
   name: string,
   scripts: Map<string, AnnotatedScript>,
@@ -2324,13 +2225,67 @@ const completionsAt = (
     }
   };
 
+  const addMissing = (items: CompletionItem[]) => {
+    for (const item of items) if (!completions.has(item.label)) completions.set(item.label, item);
+  };
+
+  const addFieldValues = (places: readonly DefinitionPlace[], value: ConfigDefineValueAt) => {
+    const { key, quote, closed, typedFrom, restTo } = value;
+    const typed = read(typedFrom, documentCursorOffset);
+    for (const place of places) {
+      const { type, name, path } = place;
+      const comma = quote && STYLING_DEFINE_TYPES.includes(type) ? typed.lastIndexOf(",") : -1;
+      const entryFrom = comma < 0 ? typedFrom : typedFrom + comma + 1 + /^\s*/.exec(typed.slice(comma + 1))![0].length;
+      addConfigValueCompletions(
+        completions,
+        program,
+        config,
+        type,
+        name,
+        "." + [...path, key].join("."),
+        quote ? (closed ? "closed" : "open") : "none",
+        quote ?? '"',
+        document.range(entryFrom, restTo),
+        context,
+        new Set(comma < 0 ? [] : typed.slice(0, comma).split(",").map((entry) => entry.trim())),
+        valueSpacing(value, entryFrom, read),
+        writtenKindsAt(program, config, place, value.key),
+      );
+    }
+  };
+
+  const addPlainFieldValues = (places: readonly DefinitionPlace[], value: ConfigDefineValueAt, edited?: { type: string; name: string }) => {
+    for (const place of places) {
+      const { type, name, path } = place;
+      addPlainValueCompletions(
+        completions,
+        program,
+        config,
+        type,
+        name,
+        "." + [...path, value.key].join("."),
+        document.range(value.typedFrom, value.restTo),
+        context,
+        valueSpacing(value, value.typedFrom, read),
+        edited,
+        writtenKindsAt(program, config, place, value.key),
+      );
+    }
+  };
+
+  const addPropertyValues = ({ places, value }: PropertyValueAt) => {
+    if (value.quote) addFieldValues(places, value);
+    else addPlainFieldValues(places, value);
+    for (const [index, [label, item]] of [...completions].entries()) completions.set(label, asPropertyValue(item, index));
+  };
+
   if (insideComment(tree, documentCursorOffset, read)) {
     return [];
   }
 
   const newProperties = newPropertyCompletions(document, tree, scripts, program, config, position);
-  if (newProperties) {
-    for (const item of newProperties) completions.set(item.label, item);
+  if (newProperties && !newProperties.mayListItem) {
+    addMissing(newProperties.names);
     return buildCompletions();
   }
 
@@ -2462,10 +2417,8 @@ const completionsAt = (
     if (morphCompletions) {
       if (!defineEntry) return morphCompletions;
       const fieldTable = morphCursor?.container.form === "table";
-      const written = morphCompletions.map((item) => {
-        const written = defineMorphItem(item, defineEntry, fieldTable);
-        return fieldTable ? asTableEntry(written) : written;
-      });
+      const items = defineMorphItems(morphCompletions, defineEntry, fieldTable);
+      const written = fieldTable ? items.map(asTableEntry) : items;
       const morphValue = morphCursor?.value;
       if (morphValue?.key && !morphValue.quote) {
         const variables = new Map(written.map((item) => [String(item.label), item]));
@@ -3335,10 +3288,6 @@ const completionsAt = (
     }
   }
 
-  const addLibrary = (items: CompletionItem[]) => {
-    for (const item of items) if (!completions.has(item.label)) completions.set(item.label, item);
-  };
-
   const addNames = (valueText: string, valueCursorOffset: number) => {
     const scopes = getDeclarationScopes(scripts, cursor);
     const scopePath = getParentSectionPath(leftStack, read).join(".");
@@ -3354,7 +3303,7 @@ const completionsAt = (
 
   const addLibraryGlobals = (valueText: string, valueCursorOffset: number) => {
     if (!configValue && valueCursorOffset >= valueText.length && !valueText.includes(".")) {
-      addLibrary(standardLibraryGlobals());
+      addMissing(standardLibraryGlobals());
     }
   };
 
@@ -3367,50 +3316,6 @@ const completionsAt = (
     return declared.has(name);
   };
 
-  const addFieldValues = (places: readonly DefinitionPlace[], value: ConfigDefineValueAt) => {
-    const { key, quote, closed, typedFrom, restTo } = value;
-    const typed = read(typedFrom, documentCursorOffset);
-    for (const place of places) {
-      const { type, name, path } = place;
-      const comma = quote && STYLING_DEFINE_TYPES.includes(type) ? typed.lastIndexOf(",") : -1;
-      const entryFrom = comma < 0 ? typedFrom : typedFrom + comma + 1 + /^\s*/.exec(typed.slice(comma + 1))![0].length;
-      addConfigValueCompletions(
-        completions,
-        program,
-        config,
-        type,
-        name,
-        "." + [...path, key].join("."),
-        quote ? (closed ? "closed" : "open") : "none",
-        quote ?? '"',
-        document.range(entryFrom, restTo),
-        context,
-        new Set(comma < 0 ? [] : typed.slice(0, comma).split(",").map((entry) => entry.trim())),
-        valueSpacing(value, entryFrom, read),
-        writtenKindsAt(program, config, place, key),
-      );
-    }
-  };
-
-  const addPlainFieldValues = (places: readonly DefinitionPlace[], value: ConfigDefineValueAt, edited?: { type: string; name: string }) => {
-    for (const place of places) {
-      const { type, name, path } = place;
-      addPlainValueCompletions(
-        completions,
-        program,
-        config,
-        type,
-        name,
-        "." + [...path, value.key].join("."),
-        document.range(value.typedFrom, value.restTo),
-        context,
-        valueSpacing(value, value.typedFrom, read),
-        edited,
-        writtenKindsAt(program, config, place, value.key),
-      );
-    }
-  };
-
   const lineStartOffset = document.offsetAt({ line: position.line, character: 0 });
   const members = getMemberCompletions(document, tree, scripts, program, documentCursorOffset);
   const luauPosition = members
@@ -3418,10 +3323,10 @@ const completionsAt = (
     : luauPositionAt(tree, documentCursorOffset, lineStartOffset, read, isLuauFile(document.uri));
   const newValue = members ? null : newPropertyValueAtCursor(document, tree, scripts, program, config, documentCursorOffset);
   if (newValue) {
-    const { places, value } = newValue;
-    if (value.quote) addFieldValues(places, value);
-    else addPlainFieldValues(places, value);
-    for (const [index, [label, item]] of [...completions].entries()) completions.set(label, asPropertyValue(item, index));
+    const { value, keywords } = newValue;
+    for (const item of keywords) completions.set(item.label, item);
+    addPropertyValues(newValue);
+    addMissing(newProperties?.names ?? []);
     if (value.quote && completions.size > 0) return buildCompletions();
     if (!value.quote && !luauPosition) {
       const typed = read(value.typedFrom, documentCursorOffset);
@@ -3429,6 +3334,9 @@ const completionsAt = (
       addLibraryGlobals(typed, typed.length);
       return buildCompletions();
     }
+  } else if (newProperties) {
+    addMissing(newProperties.names);
+    return buildCompletions();
   }
   if (luauPosition) {
     const { typed } = luauPosition;
@@ -3756,6 +3664,18 @@ const completionsAt = (
       if (imageSlice) {
         completions.set("image_slice", { ...imageSlice, documentation: DEFINE_STYLE_IMAGE_SLICE_COMPLETION_DOCUMENTATION });
       }
+      const typedEntry = plainDefine && fieldStart ? listEntryAt(documentCursorOffset, read) : null;
+      const listed = typedEntry ? listedPlacesIn(program, config, definitionPlacesAt(program, config, braceDefine, blockPath)) : [];
+      if (typedEntry && listed.length > 0) {
+        const typed = read(typedEntry.from, documentCursorOffset);
+        const names = [...completions.values()];
+        completions.clear();
+        addPlainFieldValues(listed, typedEntry, braceDefine);
+        addMissing(names);
+        addNames(typed, typed.length);
+        addLibraryGlobals(typed, typed.length);
+        return buildCompletions();
+      }
       const mayListItem = plainDefine && braceDefine.type !== "config" && fieldStart?.form === "table";
       if (!mayListItem || completions.size > 0) return buildCompletions();
     }
@@ -3763,10 +3683,12 @@ const completionsAt = (
     if (entryCursor && plainValue?.key && !plainValuePart) {
       const typed = read(plainValue.typedFrom, documentCursorOffset);
       if (plainValue.quote || BARE_VALUE_WORD.test(typed)) {
+        const around = definitionPlacesAt(program, config, braceDefine, entryCursor.path);
+        const places = plainValue.isItem ? listedPlacesIn(program, config, around) : around;
         if (plainValue.quote) {
-          addFieldValues(definitionPlacesAt(program, config, braceDefine, entryCursor.path), plainValue);
+          addFieldValues(places, plainValue);
         } else {
-          addPlainFieldValues(definitionPlacesAt(program, config, braceDefine, entryCursor.path), plainValue, braceDefine);
+          addPlainFieldValues(places, plainValue, braceDefine);
           addNames(typed, typed.length);
           addLibraryGlobals(typed, typed.length);
         }
@@ -3860,7 +3782,7 @@ const completionsAt = (
     } else {
       for (const member of members.items) completions.set(member.label, member);
     }
-    if (!configValue && members.library.length > 0 && !isDeclared(members.globalName!)) addLibrary(members.library);
+    if (!configValue && members.library.length > 0 && !isDeclared(members.globalName!)) addMissing(members.library);
     if (members.globalPath) {
       const path = `${members.globalPath}.`;
       const scopePath = getParentSectionPath(leftStack, read).join(".");

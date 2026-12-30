@@ -46,6 +46,7 @@ export interface KnownWrittenNames {
   unknown?: true;
   kinds?: readonly string[];
   open: boolean;
+  openKinds?: readonly string[];
   listed: boolean;
   keys: readonly string[];
 }
@@ -209,7 +210,7 @@ const knownNames = (names: WrittenNames | undefined): KnownWrittenNames | undefi
   if (!names) return undefined;
   const { unknown, kinds, keys, items, open } = names;
   if (!unknown && !keys && !items && !open) return undefined;
-  return { ...(unknown ? { unknown } : {}), ...(kinds && !open ? { kinds } : {}), open: unknown === true || open !== undefined, listed: items !== undefined, keys: Object.keys(keys ?? {}) };
+  return { ...(unknown ? { unknown } : {}), ...(kinds && !open ? { kinds } : {}), open: unknown === true || open !== undefined, ...(kinds && open?.kinds ? { openKinds: open.kinds } : {}), listed: items !== undefined, keys: Object.keys(keys ?? {}) };
 };
 
 const chainOf = (read: ProjectReadView, amends: boolean, type: string, name: string): Layer[] => {

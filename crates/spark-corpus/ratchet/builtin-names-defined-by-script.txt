@@ -1,0 +1,10 @@
+calls-the-member-of-a-declared-global
+is-read-from-a-declared-constant
+is-read-from-a-declared-constant-by-constants-written-above-it
+is-read-from-a-declared-global
+is-read-from-a-global-stored-in-the-globals-table
+is-read-from-a-global-stored-through-another-name-of-the-globals-table
+is-the-library-s-inside-the-declaration-that-takes-the-library-s-name
+writes-the-library-s-own-value-when-nothing-hides-it
+writes-the-name-a-declared-version-holds
+writes-the-name-an-assigned-version-holds

@@ -388,15 +388,23 @@ export class BeatMotions {
     if (!(await this.ended(beat, () => step().filter((m) => startsWithLine(m) && m.ahead))) || !(turn || (await this.joinsEnded(beat)))) {
       return;
     }
-    for (const motion of step().filter(({ phase }) => phase === "arrive")) {
-      motion.started ??= motion.start();
-    }
+    this.startArrivals(beat, step().filter(({ phase }) => phase === "arrive"));
     beat.arriving ||= !turn;
     if (!beat.motions.some(arrivesInTurn)) {
       enter();
     }
     if (await this.ended(beat, step)) {
       step().forEach((motion) => motion.finish());
+    }
+  }
+
+  protected startArrivals(beat: BeatWait, arrivals: readonly OwnedMotion[]): void {
+    const inTurn = beat.motions.filter(arrivesInTurn);
+    const start = () => arrivals.forEach((motion) => (motion.started ??= motion.start()));
+    if (inTurn.length > 0 && !beat.started && inTurn.every((motion) => arrivals.includes(motion)) && this._composer.entersWithWords(beat)) {
+      this._composer.enterWithWords(beat, start, this.lineTime(beat), this.leadTime());
+    } else {
+      start();
     }
   }
 

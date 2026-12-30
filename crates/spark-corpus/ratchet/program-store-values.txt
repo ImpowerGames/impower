@@ -1,0 +1,16 @@
+evaluates-the-call-once
+evaluates-them-in-source-order
+evaluates-them-in-source-order-2
+gives-a-name-with-no-value-nil
+gives-a-name-with-no-value-nil-2
+gives-a-name-with-no-value-nil-3
+gives-nil-to-the-names-a-call-has-no-value-for-and-drops-its-ex-4e798eb9
+gives-nil-to-the-names-a-call-has-no-value-for-and-drops-its-ex-4e798eb9-2
+gives-the-names-after-a-call-its-further-values
+gives-the-names-after-a-call-its-further-values-2
+store-x-1-bump
+store-x-1-bump-bump
+store-x-bump-1
+store-x-y-1-2-bump
+store-x-y-1-bump
+takes-a-parenthesized-call-s-one-value-without-an-error

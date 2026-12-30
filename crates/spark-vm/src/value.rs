@@ -8,12 +8,6 @@ use alloc::vec::Vec;
 use crate::heap::{CellId, ClosureId, IteratorId, StringId, TableId, TextId, TupleId, UserdataId};
 use crate::native::BuiltinId;
 
-/// The key under which the plain form of a story-text part holds what kind of part it is.
-pub(crate) const PART_KIND: &[u8] = b"kind";
-
-/// The kind of a text part, and the key under which its plain form holds the text.
-pub(crate) const PART_TEXT: &[u8] = b"text";
-
 /// A value on the stack, in a variable or in a table.
 ///
 /// Two values are equal as Luau's `rawequal` holds them. Numbers are compared as numbers, so NaN equals nothing and negative zero equals zero. Every other value is compared by what it names: a string equals the string of the same bytes, because a heap holds a string once, and a table equals itself alone.
@@ -114,68 +108,6 @@ impl SymbolRef {
     }
 }
 
-/// One piece of what a line shows.
-#[derive(Clone, Debug, PartialEq, Eq)]
-pub enum StoryPart {
-    /// Text the script wrote, as its bytes.
-    Text {
-        /// The text.
-        text: Box<[u8]>,
-    },
-}
-
-/// Adds `part` to the end of `parts`, where text that follows text joins it and empty text adds nothing.
-pub(crate) fn append_part(parts: &mut Vec<StoryPart>, part: &StoryPart) {
-    let StoryPart::Text { text } = part;
-    match parts.last_mut() {
-        _ if text.is_empty() => {}
-        Some(StoryPart::Text { text: last }) => {
-            *last = [&**last, &**text].concat().into_boxed_slice()
-        }
-        None => parts.push(part.clone()),
-    }
-}
-
-/// The text a text part shows: its bytes without the backslashes that escape, each of which is taken out with the byte after it kept as it is. A backslash the text ends with shows nothing.
-pub(crate) fn shown_text(text: &[u8]) -> Vec<u8> {
-    let mut shown = Vec::with_capacity(text.len());
-    let mut escaped = false;
-    for byte in text {
-        if escaped || *byte != b'\\' {
-            shown.push(*byte);
-            escaped = false;
-        } else {
-            escaped = true;
-        }
-    }
-    shown
-}
-
-/// The parts of story text as they show: each text part with its escapes read, where text that follows text joins it and text that shows nothing is no part. Two story texts whose shown parts are equal show the same.
-pub(crate) fn shown_parts(parts: &[StoryPart]) -> Vec<StoryPart> {
-    let mut shown = Vec::new();
-    for part in parts {
-        let StoryPart::Text { text } = part;
-        let text = shown_text(text).into_boxed_slice();
-        append_part(&mut shown, &StoryPart::Text { text });
-    }
-    shown
-}
-
-/// The part that shows `text` as it is written: a text part whose backslashes are doubled, so that none of them escapes the byte after it. A string or a number that joins story text becomes this part.
-pub(crate) fn value_part(text: &[u8]) -> StoryPart {
-    let mut written = Vec::with_capacity(text.len());
-    for byte in text {
-        if *byte == b'\\' {
-            written.push(b'\\');
-        }
-        written.push(*byte);
-    }
-    StoryPart::Text {
-        text: written.into_boxed_slice(),
-    }
-}
-
 /// A value copied out of the VM as plain data, or to be copied in.
 ///
 /// [`Heap::copy_out`](crate::heap::Heap::copy_out) and [`Heap::copy_in`](crate::heap::Heap::copy_in) say what each value becomes.
@@ -189,7 +121,7 @@ pub enum SurfaceValue {
     Number(f64),
     /// A string's bytes.
     String(Box<[u8]>),
-    /// The values of a list, in order. Story text copies out as the list of its parts, each a map.
+    /// The values of a list, in order. Story text copies out as the list of its parts, each as [`StoryPart::plain`](crate::StoryPart::plain) gives it.
     List(Vec<Self>),
     /// A table's entries, each under the text of its key, in the order the table visits them.
     Map(Vec<(Box<[u8]>, Self)>),
@@ -197,43 +129,7 @@ pub enum SurfaceValue {
 
 #[cfg(test)]
 mod tests {
-    use alloc::vec::Vec;
-
-    use super::{StoryPart, SymbolRef, Value, append_part, shown_parts, shown_text, value_part};
-
-    fn text(text: &[u8]) -> StoryPart {
-        StoryPart::Text { text: text.into() }
-    }
-
-    #[test]
-    fn text_that_follows_text_joins_it() {
-        let mut parts = Vec::new();
-
-        append_part(&mut parts, &text(b"Hello world."));
-        append_part(&mut parts, &text(b""));
-        append_part(&mut parts, &text(b"\n"));
-
-        assert_eq!(parts, [text(b"Hello world.\n")]);
-    }
-
-    #[test]
-    fn a_backslash_shows_the_byte_after_it_and_a_value_part_shows_what_was_written() {
-        assert_eq!(shown_text(br"a \* b"), b"a * b");
-        assert_eq!(shown_text(br"\\"), br"\");
-        assert_eq!(shown_text(br"end\"), b"end");
-        assert_eq!(shown_text("\\\u{e9}".as_bytes()), "\u{e9}".as_bytes());
-        assert_eq!(value_part(br"a\b"), text(br"a\\b"));
-        let StoryPart::Text { text: written } = value_part(br"\*\");
-        assert_eq!(shown_text(&written), br"\*\");
-    }
-
-    #[test]
-    fn the_shown_parts_of_story_text_join_what_shows_and_leave_out_what_shows_nothing() {
-        let parts = [text(br"\a"), text(b""), text(br"b\"), text(br"\")];
-
-        assert_eq!(shown_parts(&parts), [text(b"ab")]);
-        assert_eq!(shown_parts(&[text(br"\")]), []);
-    }
+    use super::{SymbolRef, Value};
 
     #[test]
     fn a_value_is_16_bytes() {

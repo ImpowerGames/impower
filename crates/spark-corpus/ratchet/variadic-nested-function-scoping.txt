@@ -1,0 +1,14 @@
+a-call-before-the-multiple-assignment-reaches-the-function
+a-call-from-a-scope-without-the-name-passes-the-local
+a-function-statement-after-the-multiple-assignment-defines-the-017f92bd
+a-loop-variable-reads-the-local-the-function-closes-over
+a-multiple-assignment-from-a-call-rebinds-the-name-for-later-calls
+a-multiple-assignment-rebinds-the-name-for-later-calls
+a-single-assignment-rebinds-the-name-for-later-calls
+a-variadic-function-s-parameter-reads-the-local-the-function-closes-over
+block-local-named-base-direct-reads-the-local-the-function-closes-over
+calls-the-function-once-the-statement-has-run
+closure-local-named-base-reads-the-local-the-function-closes-over
+closure-param-named-base-reads-the-local-the-function-closes-over
+passes-the-function-arguments-and-shares-the-local-it-writes
+the-function-and-a-closure-share-the-local-it-writes

@@ -1,5 +1,7 @@
+keeps-a-reassignment-out-of-the-value
 keeps-a-scene-s-comma-ended-prose-out-of-the-value
 keeps-a-scene-s-prose-out-of-the-value
 keeps-a-value-looking-line-out-of-the-value
 keeps-comma-ended-prose-out-of-the-value
 keeps-prose-out-of-the-value
+runs-a-complete-marked-assignment

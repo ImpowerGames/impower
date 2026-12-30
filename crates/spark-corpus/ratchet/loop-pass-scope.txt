@@ -1,0 +1,4 @@
+a-line-above-the-loop-s-own-local-shows-the-outer-one-in-a-nume-43b9470c
+a-line-above-the-loop-s-own-local-shows-the-outer-one-in-a-numeric-for
+a-line-above-the-loop-s-own-local-shows-the-outer-one-in-a-repeat
+a-line-above-the-loop-s-own-local-shows-the-outer-one-in-a-while
