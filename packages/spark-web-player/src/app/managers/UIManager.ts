@@ -3169,13 +3169,10 @@ export default class UIManager extends Manager {
       page?.sweep();
     }
     ops.push(...this._styleBends.chooseSettled(page, params.openingPictures ?? []));
-    if (!settles) {
-      return;
-    }
-    for (const op of params.waitsForPictures ?? []) {
+    for (const op of (settles && params.waitsForPictures) || []) {
       page?.apply(op);
     }
-    ops.push(...this.settledWritesFor(page, params));
+    ops.push(...(settles ? this.settledWritesFor(page, params) : []));
   }
 
   protected settledWritesFor(

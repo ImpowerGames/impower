@@ -178,3 +178,32 @@ describe("in Chromium, a text box that comes back shows its picture in the frame
     });
   }, 60_000);
 });
+
+describe("in Chromium, a text box that comes back while it is still leaving turns round with its picture (I-4881, I-3805)", () => {
+  const LEAVES = `opacity = 1
+  transition = "opacity 1s linear"
+  (@hide) { opacity = 0 }`;
+  const ARRIVES = "(@initial) { opacity = 0 }";
+
+  test.each([
+    ["on the kind of line it left on", "SAM: Back again, after a while.", SPEECH, 100, ARRIVES],
+    ["on another kind of line, whose picture its style picks", "They come back, after a while.", ACTION, 40, ARRIVES],
+    ["whose style names a way to leave and none to arrive", "SAM: Back again, after a while.", SPEECH, 100, ""],
+  ])("%s", async (_, line, shown, wide, arrives) => {
+    const styles = `define style.textbox {\n  ${LEAVES}\n  ${arrives}\n}`;
+    await played(story(`SAM: Hello there.\n[[close textbox]] >\n${line}`, { styles }), async (probe) => {
+      const left = (await probe("advance", ".box", ".textbox", 200)).at(-1) as BendSample[];
+      expect(left.map(({ leaving }) => leaving), told([left])).toEqual([true]);
+      expect(left[0]!.opacity, told([left])).toBeGreaterThan(0.6);
+      await probe("click");
+      const frames: BendSample[][] = await probe("watch", ".box", ".textbox", 1300);
+      expect(frames.filter((boxes) => boxes.length !== 1), told(frames)).toEqual([]);
+      const back = frames.flat().filter(({ leaving }) => !leaving);
+      expect(back[0]!.opacity, told(frames)).toBeGreaterThan(0.4);
+      expect(back[0]!.opacity < 1, told(frames)).toBe(arrives !== "");
+      expect(back.at(-1)!.opacity, told(frames)).toBe(1);
+      expect(back.filter(({ letters }) => letters > 0).length, told(frames)).toBeGreaterThan(5);
+      expect(back.filter((sample) => sample.shown !== shown || Math.abs(sample.wide - wide) > 1), told(frames)).toEqual([]);
+    });
+  }, 60_000);
+});
