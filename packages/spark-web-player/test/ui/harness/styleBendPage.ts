@@ -189,20 +189,25 @@ function numberFrames(box: string, sized: string, busy = 0) {
   const marks = document.body.appendChild(document.createElement("div"));
   marks.style.cssText = `position: fixed; left: 0; top: ${NUMBER_TOP}px; display: flex; z-index: 9999`;
   const cells = Array.from({ length: NUMBER_BITS }, () => marks.appendChild(document.createElement("i")));
+  const pulse = document.body.appendChild(document.createElement("i"));
+  pulse.style.cssText = "position: fixed; left: 0; top: 0; height: 1px; visibility: hidden";
   numbered = [];
   let number = 0;
-  const { port1, port2 } = new MessageChannel();
-  port1.onmessage = ({ data }) => {
+  new ResizeObserver(() => {
     const holder = all(box).at(-1);
     const el = holder?.closest<HTMLElement>(sized);
-    if (holder && el) {
-      numbered[data] = { opacity: Number(getComputedStyle(el).opacity), wide: holder.checkVisibility({ opacityProperty: true, visibilityProperty: true }) ? wideness(holder) : 0 };
+    if (holder && el && number > 0) {
+      numbered[number] = { opacity: Number(getComputedStyle(el).opacity), wide: holder.checkVisibility({ opacityProperty: true, visibilityProperty: true }) ? wideness(holder) : 0 };
     }
-    const until = performance.now() + busy;
+  }).observe(pulse);
+  const { port1, port2 } = new MessageChannel();
+  port1.onmessage = ({ data }) => {
+    const until = performance.now() + (data === number ? busy : 0);
     while (performance.now() < until);
   };
   const mark = () => {
     number += 1;
+    pulse.style.width = `${1 + (number % 2)}px`;
     cells.forEach((cell, bit) => {
       cell.style.cssText = `width: ${NUMBER_CELL}px; height: ${NUMBER_CELL}px; background: ${(number >> bit) & 1 ? "#fff" : "#000"}`;
     });
@@ -269,18 +274,40 @@ async function hurry(box: string, sized: string, after: number, ms: number): Pro
   return [...first, ...(await watch(box, sized, ms))];
 }
 
-async function turnRound(box: string, sized: string, below: number, ms: number): Promise<BendSample[][]> {
+async function settled(box: string, sized: string) {
+  let still = 0;
+  let before = "";
+  for (let i = 0; still < 10; i += 1) {
+    if (i === 1000) {
+      throw new Error(`${box} never came to rest`);
+    }
+    const [[now]] = (await watch(box, sized, 1)) as [BendSample[]];
+    const look = `${now?.opacity} ${now?.wide}`;
+    still = now?.opacity === 1 && look === before ? still + 1 : 0;
+    before = look;
+  }
+}
+
+async function drawnUntil(done: (last: NumberedSample | undefined) => boolean, what: string) {
+  const start = performance.now();
+  let previous = start;
+  while (!done(numbered.at(-1))) {
+    const now = performance.now();
+    if (now - start > 10_000) {
+      throw new Error(`${what}; the last frame drawn was ${JSON.stringify(numbered.at(-1))}`);
+    }
+    await step(now - previous);
+    previous = now;
+  }
+}
+
+async function turnRound(from: number, to: number) {
   await rest();
   click();
-  const first: BendSample[][] = [];
-  while (!first.at(-1)?.some(({ opacity }) => opacity < below)) {
-    if (first.length > 300) {
-      throw new Error("the fade never began");
-    }
-    first.push(...(await watch(box, sized, 1)));
-  }
+  await drawnUntil((last) => coordinator()._finishedExecution && last!.opacity > from && last!.opacity < to, `no frame was drawn between ${from} and ${to} once the line had finished`);
+  const leaving = all("[data-leaving]").length;
   click();
-  return [...first, ...(await watch(box, sized, ms))];
+  await drawnUntil((last) => all("[data-leaving]").length === 0 && last!.opacity === 1, `what was leaving (${leaving}) did not come back`);
 }
 
 const recordOf = (box: string) => {
@@ -323,6 +350,7 @@ async function replay(before: number, line: number, box: string, sized: string, 
   watch,
   advance,
   hurry,
+  settled,
   turnRound,
   samples: (box: string, sized: string) => samples(box, sized, 0),
   recordOf,

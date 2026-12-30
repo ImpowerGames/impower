@@ -15,6 +15,8 @@ const SMALL = 10;
 
 const STEPS = 18;
 
+const SLOW_STEPS = 60;
+
 const BUSY = 25;
 
 const drawing = (inside: string) => `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 100 100" width="100" height="100">${inside}</svg>`;
@@ -30,6 +32,12 @@ const PICTURES = [
 const FADES = `transition = "opacity 0.3s linear"
   (@initial) { opacity = 0 }
   (@hide) { opacity = 0 }`;
+
+const SLOW_FADES = `transition = "opacity 0.6s linear"
+  (@initial) { opacity = 0 }
+  (@hide) { opacity = 0, transition_duration = "2s" }`;
+
+const comesBack = (lines: readonly string[]) => lines.some((line) => line.includes("on = "));
 
 const GUEST = `guest {
     image
@@ -47,7 +55,7 @@ layout main {
 }
 
 layout stage {
-  ${lines.some((line) => line.includes("on = ")) ? `if on then
+  ${comesBack(lines) ? `if on then
   ${GUEST}
   end` : GUEST}
 }
@@ -60,7 +68,7 @@ define style.guest {
   height = "100px"
   background_color = "#ffffff"
   opacity = 1
-  ${lines.some((line) => line.includes(" with ")) ? "" : FADES}
+  ${lines.some((line) => line.includes(" with ")) ? "" : comesBack(lines) ? SLOW_FADES : FADES}
 }
 
 define style.box {
@@ -78,7 +86,7 @@ define morph.box_shape {
   method = "match"
   timing {
     trigger = "change"
-    duration = 0.3
+    duration = ${comesBack(lines) ? 2 : 0.3}
     easing = "linear"
   }
 }
@@ -153,6 +161,9 @@ async function filmed(lines: string[], hides: boolean, how: How): Promise<Filmed
     } else if (hides) {
       await probe("advance", ".box", ".guest", 900);
     }
+    if (how === "return") {
+      await probe("settled", ".box", ".guest");
+    }
     await probe("numberFrames", ".box", ".guest", BUSY);
     const played = () =>
       how === "preview"
@@ -160,7 +171,7 @@ async function filmed(lines: string[], hides: boolean, how: How): Promise<Filmed
         : how === "hurry"
           ? probe("hurry", ".box", ".guest", 100, 900)
           : how === "return"
-            ? probe("turnRound", ".box", ".guest", 0.9, 900)
+            ? probe("turnRound", 0.3, 0.7)
             : probe("advance", ".box", ".guest", 900);
     return await filmNumbered(page, await probe("areaOf", 100), played, () => probe("numbered"));
   } finally {
@@ -172,6 +183,8 @@ const told = (frames: FilmedFrame[]) =>
   frames
     .map(({ number, shown, page }) => `#${number}: screen o=${shown.opacity.toFixed(3)} w=${shown.wide.toFixed(1)} | page o=${page.opacity.toFixed(3)} w=${page.wide.toFixed(1)}`)
     .join("\n");
+
+const drawnIn = (frames: readonly FilmedFrame[]) => new Set(frames.map(({ number }) => number)).size;
 
 const SHOWN = "[[open textbox]] [[show guest bunny]] Quietly.";
 
@@ -192,17 +205,18 @@ describe("in Chromium, each frame on screen shows the fade and the bend the page
     const film = await filmed(lines, hides, how);
     const fading = film.filter(({ shown, page }) => shown.opacity > 0.1 && shown.opacity < 0.97 && page.wide > SMALL + 0.5 && page.wide < FULL - 0.5);
     expect(fading.length, told(film)).toBeGreaterThan(3);
-    const ahead = fading.filter(({ shown, page }) => Math.abs(shown.opacity - page.opacity) > 0.5 / STEPS);
+    const ahead = fading.filter(({ shown, page }) => Math.abs(shown.opacity - page.opacity) > 0.5 / (how === "return" ? SLOW_STEPS : STEPS));
     expect(ahead.length, told(fading)).toBe(0);
     const behind = fading.filter(({ shown, page }) => Math.abs(shown.wide - page.wide) > (0.5 * (FULL - SMALL)) / STEPS);
     expect(behind.length, told(fading)).toBe(0);
     if (how === "return") {
       const drawn = film.map(({ page }) => page.opacity);
       const turn = drawn.indexOf(Math.min(...drawn));
-      expect(drawn[turn], told(film)).toBeGreaterThan(0.2);
-      expect(drawn[turn], told(film)).toBeLessThan(0.9);
+      expect(drawn[turn], told(film)).toBeGreaterThan(0.1);
+      expect(drawn[turn], told(film)).toBeLessThan(0.7);
       expect(drawn.at(-1), told(film)).toBe(1);
-      expect(fading.filter((frame) => film.indexOf(frame) > turn).length, told(film)).toBeGreaterThan(3);
+      expect(drawnIn(fading.filter((frame) => film.indexOf(frame) < turn)), told(film)).toBeGreaterThan(3);
+      expect(drawnIn(fading.filter((frame) => film.indexOf(frame) > turn)), told(film)).toBeGreaterThan(3);
     }
   }, 60_000);
 });
