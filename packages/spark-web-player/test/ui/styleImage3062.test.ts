@@ -99,6 +99,20 @@ describe("the player reports a style's `image` (#3062)", () => {
     expect(element(h, "label").style.getPropertyValue("--image")).toBe('"ui_box:shape.action"');
   });
 
+  test("an element in a page that waits to come in reports its value once the page is in (I-4917)", async () => {
+    const { h, reports } = await open();
+    const box = element(h, "box");
+    box.setAttribute("data-swap-state", "waiting");
+    h.overlay.setAttribute("data-showing", "action");
+    await read(h);
+    expect(named(h, reports).map(([name]) => name)).not.toContain("box");
+    box.removeAttribute("data-swap-state");
+    h.overlay.removeAttribute("data-showing");
+    await read(h);
+    await read(h);
+    expect(named(h, reports).filter(([name]) => name === "box")).toEqual([["box", "ui_box"]]);
+  });
+
   test("each element that holds an `image` reports the value its style gives it, once", async () => {
     const { h, reports } = await open();
     await read(h);
