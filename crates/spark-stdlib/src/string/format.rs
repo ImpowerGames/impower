@@ -14,7 +14,7 @@ use spark_vm::value::Value;
 
 use super::buffer::Buffer;
 use super::pattern::ESCAPE;
-use super::{give, raised};
+use super::{give, raised, take_string};
 use crate::arguments;
 
 /// The most flags a directive has, which is one of each kind.
@@ -33,35 +33,69 @@ const DEFAULT_PRECISION: usize = 6;
 ///
 /// `%d` and `%i` write a whole number, `%u`, `%o`, `%x` and `%X` one of 64 bits without a sign, in base 10, 8 or 16, `%c` the byte of a number, `%e`, `%f` and `%g` a number with an exponent, without one, or the shorter of the two, `%q` a string as a script writes it, `%s` a string or a number, `%*` any value as `tostring` writes it, and `%%` a `%`.
 pub(super) fn format(context: &mut NativeContext<'_>) -> Result<usize, NativeFault> {
-    let template = arguments::string(context, 0)?.into_owned();
-    let mut written = Buffer::default();
-    let mut rest = &template[..];
-    let mut argument = 0;
-    while let Some(at) = rest.iter().position(|byte| *byte == ESCAPE) {
-        written.add(rest.get(..at).unwrap_or_default())?;
-        rest = rest.get(at.saturating_add(1)..).unwrap_or_default();
-        if let Some(after) = rest.strip_prefix(&[ESCAPE]) {
-            written.add(&[ESCAPE])?;
-            rest = after;
-            continue;
-        }
-        argument += 1;
-        if argument >= context.arguments() {
-            let place = argument.saturating_add(1);
-            return Err(context.error(format_args!("missing argument #{place}")));
-        }
-        if let Some(after) = rest.strip_prefix(b"*") {
-            let text = context.text(context.value(argument))?;
-            written.add(context.bytes(text).unwrap_or_default())?;
-            rest = after;
-            continue;
-        }
-        let (directive, after) = Directive::read(rest)?;
-        directive.write(context, argument, &mut written)?;
-        rest = after;
+    let mut writing = Writing::default();
+    take_string(context, TEMPLATE)?;
+    while let Some(argument) = writing.next(context)? {
+        let text = context.text(context.value(argument))?;
+        writing.add_text(context, text)?;
     }
-    written.add(rest)?;
-    Ok(give(context, written.bytes()))
+    Ok(give(context, writing.written.bytes()))
+}
+
+/// The place of the format among the arguments.
+const TEMPLATE: usize = 0;
+
+/// A walk through a format, which stays in the slot of its argument.
+///
+/// The text of a value can run script, whose own call of `string.format` is one more walk above this one, on the machine's own stack. So [`format`] alone waits for it, and everything else a walk does is done and off that stack.
+#[derive(Debug, Default)]
+struct Writing {
+    /// The text of the format's bytes before `at`.
+    written: Buffer,
+    /// How many bytes of the format the walk has passed.
+    at: usize,
+    /// The place of the last argument that was written.
+    argument: usize,
+}
+
+impl Writing {
+    /// Writes the format up to its next `%*`, and gives the place of the argument it stands for, or `None` at the end of the format.
+    fn next(&mut self, context: &mut NativeContext<'_>) -> Result<Option<usize>, NativeFault> {
+        loop {
+            let template = context.bytes(context.value(TEMPLATE)).unwrap_or_default();
+            let rest = template.get(self.at..).unwrap_or_default();
+            let plain = rest.iter().position(|byte| *byte == ESCAPE);
+            let end = plain.unwrap_or(rest.len());
+            self.written.add(rest.get(..end).unwrap_or_default())?;
+            self.at = self.at.saturating_add(end).saturating_add(1);
+            if plain.is_none() {
+                return Ok(None);
+            }
+            let rest = template.get(self.at..).unwrap_or_default();
+            if rest.starts_with(&[ESCAPE]) {
+                self.written.add(&[ESCAPE])?;
+                self.at = self.at.saturating_add(1);
+                continue;
+            }
+            self.argument = self.argument.saturating_add(1);
+            if self.argument >= context.arguments() {
+                let place = self.argument.saturating_add(1);
+                return Err(context.error(format_args!("missing argument #{place}")));
+            }
+            if rest.starts_with(b"*") {
+                self.at = self.at.saturating_add(1);
+                return Ok(Some(self.argument));
+            }
+            let (directive, length) = Directive::read(rest)?;
+            self.at = self.at.saturating_add(length);
+            directive.write(context, self.argument, &mut self.written)?;
+        }
+    }
+
+    /// Adds the string `text`.
+    fn add_text(&mut self, context: &NativeContext<'_>, text: Value) -> Result<(), NativeFault> {
+        self.written.add(context.bytes(text).unwrap_or_default())
+    }
 }
 
 /// How one value is written: what stands between a `%` and the letter that ends it, and the letter.
@@ -98,12 +132,12 @@ fn read_digits(text: &[u8]) -> (usize, &[u8]) {
 }
 
 impl Directive {
-    /// The directive at the start of `text`, which stands after its `%`, and what stands after its letter. A format that ends first has a zero byte for the letter.
+    /// The directive at the start of `text`, which stands after its `%`, and how many bytes it takes with its letter. A format that ends first has a zero byte for the letter.
     ///
     /// # Errors
     ///
     /// Luau's error for more flags than there are, and for a width or a precision of more than two digits.
-    fn read(text: &[u8]) -> Result<(Self, &[u8]), NativeFault> {
+    fn read(text: &[u8]) -> Result<(Self, usize), NativeFault> {
         let flags = text.iter().take_while(|byte| b"-+ #0".contains(byte));
         let flags = flags.count();
         let (flags, rest) = text.split_at_checked(flags).unwrap_or((&[], text));
@@ -130,7 +164,8 @@ impl Directive {
             precision,
             letter: rest.first().copied().unwrap_or(0),
         };
-        Ok((directive, rest.get(1..).unwrap_or_default()))
+        let length = text.len().saturating_sub(rest.len()).saturating_add(1);
+        Ok((directive, length))
     }
 
     /// Adds the argument at `index` to `written` as the directive says.

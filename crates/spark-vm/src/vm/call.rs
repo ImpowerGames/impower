@@ -800,7 +800,7 @@ impl Story {
     }
 
     /// Whether a library function that a script can name is running and has nothing of the script's above it, so that it is what calls the function called next. A function that no script names stands for the code that called it, as the one that begins a `for` loop does.
-    fn is_called_by_library(&self) -> bool {
+    pub(super) fn is_called_by_library(&self) -> bool {
         let caller = self.callees.last();
         let caller = caller.filter(|callee| callee.depth == self.frames.depth());
         caller.is_some_and(|callee| self.called_name(callee.value).is_some())
@@ -964,7 +964,7 @@ impl Story {
 }
 
 /// `fault` as a library function that a script can name passes it on: an error that no instruction of the script raised is one whose message a script reads alone.
-fn raised_for_library(fault: Fault) -> Fault {
+pub(super) fn raised_for_library(fault: Fault) -> Fault {
     match fault {
         Fault::ScriptError(error) => Fault::ScriptError(error.raised_for_library()),
         Fault::VmAbort(abort) => Fault::VmAbort(abort),

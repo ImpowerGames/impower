@@ -162,6 +162,13 @@ describe("string.format", () => {
       `print(string.format("%#06x|%-+5d|%+.3e", 255, 7, 1234.5))`,
       "0x00ff|+7   |+1.234e+03",
     ],
+    [
+      "format of a value whose tostring is no function raises an error with no position",
+      `local t = setmetatable({}, { __tostring = 5 })
+local ok, e = pcall(function() return string.format("%*", t) end)
+print(e)`,
+      "attempt to call a number value",
+    ],
     ["format cuts a string to its precision", `print(string.format("%5.2s|%.0s|", "abc", "abc"))`, "   ab||"],
   ]);
 });

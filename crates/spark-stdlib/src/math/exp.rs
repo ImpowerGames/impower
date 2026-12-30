@@ -1,6 +1,6 @@
-//! `e` to a power, as the double nearest to it.
+//! `e` to a power, computed in more digits than a double holds.
 //!
-//! The crate `libm` gives a neighbour of that double for some powers, 1 among them, and a script may hold `math.exp(1)` to `math.e`. So [`exp`] adds its terms up in pairs of doubles, whose sum carries twice the digits of one, and rounds once at the end. It uses nothing but the four operations on doubles, which every machine computes alike.
+//! The crate `libm` gives a neighbour of that double for some powers, 1 among them, and a script may hold `math.exp(1)` to `math.e`. So [`exp`] adds its terms up in pairs of doubles, whose sum carries more than twenty bits past those of a double, and rounds that at the end. The result is the double nearest to the exact one, except where the exact one lies within a millionth of a place from the middle between two doubles, where it may be the other of the two. It uses nothing but the four operations on doubles, which every machine computes alike.
 
 /// The logarithm of 2 in two parts, the first of which has so few digits that a whole number of them is exact.
 const LN_2: [f64; 2] = [6.931_471_803_691_238e-1, 1.908_214_929_270_587_7e-10];
@@ -109,7 +109,7 @@ mod tests {
     use super::exp;
 
     #[test]
-    fn e_to_a_power_is_the_double_nearest_to_it() {
+    fn e_to_a_power_is_the_double_nearest_to_the_exact_result() {
         assert_eq!(exp(1.0), consts::E);
         assert_eq!(exp(0.0), 1.0);
         assert_eq!(exp(-0.0), 1.0);

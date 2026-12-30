@@ -1597,6 +1597,53 @@ mod tests {
         assert_eq!(answered(&[Code::Int(5)]), refused());
     }
 
+    /// `reads_as_text(value)`: returns the value's text.
+    fn reads_as_text(context: &mut NativeContext<'_>) -> Result<usize, NativeFault> {
+        let text = context.text(context.value(0))?;
+        context.push(text);
+        Ok(1)
+    }
+
+    #[test]
+    fn a_tostring_that_is_no_function_raises_an_error_that_names_no_place() {
+        let mut library = fixture::library();
+        library.define("reads_as_text", Builtin::new(reads_as_text));
+        let asks = Function::named("asks").parameters(&["handler"]).body(&[
+            Code::MakeTable { pairs: 0 },
+            Code::str("__tostring"),
+            Code::get("handler"),
+            Code::MakeTable { pairs: 1 },
+            Code::call_std("setmetatable", 2),
+            Code::call_std("reads_as_text", 1),
+            Code::Return,
+        ]);
+        let gives_a_table = Function::named("gives_a_table");
+        let gives_a_table = gives_a_table.body(&[Code::MakeTable { pairs: 0 }, Code::Return]);
+        let raised = |handler: Code| {
+            let code = [
+                Code::get("asks"),
+                handler,
+                Code::call_std("pcall", 2),
+                Code::Return,
+            ];
+            let functions = [asks.clone(), gives_a_table.clone(), fixture::main(&code)];
+            let story = fixture::story(&functions);
+            let called = fixture::called(&mut fixture::vm_with(&story, library.clone()), "main");
+            let called = called.unwrap();
+            let [SurfaceValue::Bool(false), SurfaceValue::String(message)] = &called[..] else {
+                panic!("{called:?}");
+            };
+            String::from_utf8_lossy(message).into_owned()
+        };
+
+        assert_eq!(raised(Code::Int(5)), "attempt to call a number value");
+        let placed = raised(Code::get("gives_a_table"));
+        assert!(
+            placed.ends_with(": '__tostring' must return a string"),
+            "{placed}"
+        );
+    }
+
     /// `metatable_twice(value, collects, library)`: returns whether the value has one read-only metatable before and after the function `collects` ran, and whether what the metatable holds under `__index` is `library`.
     fn metatable_twice(context: &mut NativeContext<'_>) -> Result<usize, NativeFault> {
         let given = context.value(0);
