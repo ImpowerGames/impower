@@ -2,14 +2,17 @@ import { beforeAll, describe, expect, test } from "vitest";
 import { loadOfficialLuauVm, type LuauVm } from "../luau-conformance/officialLuauVm";
 import {
   heldLibraryCases,
+  heldListCases,
   heldNumberCases,
   heldOperatorCases,
   heldReadCases,
   heldTableCases,
   libraryToRecord,
+  listsToRecord,
   numbersToRecord,
   operatorsToRecord,
   playedLibrary,
+  playedLists,
   playedOperators,
   playedTable,
   readNumbers,
@@ -92,5 +95,18 @@ describe("the cases the Rust VM's tables, number text, operators and library fun
 
     expect(held.length).toBeGreaterThan(8300);
     expect(held.map(({ op, operands }) => ({ op, operands }))).toEqual(libraryToRecord());
+  });
+
+  test("each list rule case holds what the official Luau VM returns or raises for the call, what its lists then hold and which calls it made", () => {
+    const held = heldListCases();
+
+    expect(playedLists(vm, held)).toEqual(held.map(({ result }) => result));
+  });
+
+  test("the list rule cases are the functions and lists the recorder draws", () => {
+    const held = heldListCases();
+
+    expect(held.length).toBeGreaterThan(800);
+    expect(held.map(({ op, operands }) => ({ op, operands }))).toEqual(listsToRecord());
   });
 });

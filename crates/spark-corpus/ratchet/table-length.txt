@@ -1,0 +1,14 @@
+table-concat-with-both-ends-given
+table-getn
+table-getn-counts-past-the-gap
+table-insert
+table-insert-appends-after-the-last-item
+table-insert-at-a-position-moves-the-gap-up
+table-insert-into-a-cleared-list
+table-insert-into-a-list-made-with-table-create
+table-remove
+table-remove-from-a-list-refilled-after-table-clear
+table-remove-takes-the-last-item
+table-sort-gives-its-comparator-the-gap-as-nil
+table-unpack-returns-the-gap-as-nil
+table-unpack-with-both-ends-given

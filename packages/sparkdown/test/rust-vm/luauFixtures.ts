@@ -7,6 +7,7 @@ export const NUMBER_TEXT = new URL("./luau/numberText.txt", import.meta.url);
 export const NUMBER_READ = new URL("./luau/numberRead.txt", import.meta.url);
 export const OPERATOR_RULES = new URL("./luau/operatorRules.txt", import.meta.url);
 export const LIBRARY_RULES = new URL("./luau/libraryRules.txt", import.meta.url);
+export const LIST_RULES = new URL("./luau/listRules.txt", import.meta.url);
 
 const RANDOM_TITLE = "random ";
 
@@ -38,6 +39,8 @@ const TABLE_KEY = /^t:[1-4]$/;
 const HELD = /^m:[a-z]+[0-9]?$/;
 const BYTES = /^x:(?:[0-9a-f]{2})*$/;
 const FUNCTION = /^f:[a-z0-9.]+$/;
+const LIST = /^l:/;
+const ORDER = /^o:[a-z]+$/;
 
 const PRELUDE = `
 local T = {{}, {}, {}, {}}
@@ -317,6 +320,93 @@ export const playedLibrary = (vm: LuauVm, cases: readonly Pick<OperatorCase, "op
   return results;
 };
 
+const LISTS = `
+local calls, sum, first
+local function list(n, ...)
+  local made = table.create(n)
+  for i = 1, n do
+    local v = select(i, ...)
+    if v ~= nil then made[i] = v end
+  end
+  first = first or made
+  return made
+end
+local function heard(...)
+  calls += 1
+  for i = 1, 2 do
+    local v = select(i, ...)
+    sum = (sum * 31 + (type(v) == "number" and v or 7)) % 4294967296
+  end
+end
+local function ordered(before)
+  return function(a, b) heard(a, b) return before(a or 0, b or 0) end
+end
+local O = {
+  lt = ordered(function(a, b) return a < b end),
+  gt = ordered(function(a, b) return a > b end),
+  le = ordered(function(a, b) return a <= b end),
+  tens = ordered(function(a, b) return a // 10 < b // 10 end),
+  always = ordered(function() return true end),
+  never = ordered(function() return false end),
+  number = ordered(function() return 0 end),
+  odd = ordered(function(a, b) return (a * 7 + b * 3) % 5 < 2 end),
+  grow = ordered(function(a, b) if calls == 3 then first[#first + 1] = 0 end return a < b end),
+  empty = ordered(function(a, b) if calls == 3 then table.clear(first) end return a < b end),
+  visit = function(k, v) heard(k, v) end,
+  stop = function(k, v) heard(k, v) if v == 2 then return k, v end end,
+  drop = function(k, v) heard(k, v) first[k] = nil end,
+}
+local function contents(held)
+  local keys = {}
+  for k in pairs(held) do keys[#keys + 1] = k end
+  table.sort(keys, function(a, b)
+    if type(a) ~= type(b) then return type(a) == "number" end
+    return a < b
+  end)
+  local shown = { "#" .. #held }
+  for i, k in ipairs(keys) do shown[i + 1] = tostring(k) .. "=" .. token(held[k]) end
+  return table.concat(shown, ",")
+end
+local function play(f, ...)
+  local given = table.pack(pcall(f, ...))
+  local shown = {}
+  if not given[1] then
+    shown[1] = "! " .. tostring(given[2])
+  else
+    shown[1] = "="
+    for i = 2, given.n do
+      shown[i] = type(given[i]) == "table" and contents(given[i]) or token(given[i])
+    end
+  end
+  for i = 1, select("#", ...) do
+    local passed = select(i, ...)
+    if type(passed) == "table" then shown[#shown + 1] = "| " .. contents(passed) end
+  end
+  if calls > 0 then shown[#shown + 1] = "| " .. calls .. " " .. sum end
+  print(table.concat(shown, " "))
+end
+`;
+
+const listValue = (token: string): string => {
+  if (ORDER.test(token)) return `O.${token.slice(2)}`;
+  if (!LIST.test(token)) return libraryValue(token);
+  const values = token === "l:" ? [] : token.slice(2).split(",");
+  return `list(${[String(values.length), ...values.map(luauValue)].join(", ")})`;
+};
+
+export const playedLists = (vm: LuauVm, cases: readonly Pick<OperatorCase, "op" | "operands">[]): string[] => {
+  const results: string[] = [];
+  for (let from = 0; from < cases.length; from += 128) {
+    const lines = cases
+      .slice(from, from + 128)
+      .map(({ op, operands }) => `calls, sum, first = 0, 0, nil play(${[op, ...operands.map(listValue)].join(", ")})`);
+    const run = vm([LIBRARY, LISTS, ...lines].join("\n"));
+    if (run.status !== "ok") throw new Error(`The official Luau VM raised ${run.error} for a function of lists.`);
+    results.push(...run.prints);
+  }
+  return results;
+};
+
 export const parseReadCases = (text: string): ReadCase[] =>
   text
     .split("\n")
@@ -393,6 +483,8 @@ export const heldReadCases = (): ReadCase[] => parseReadCases(readFileSync(NUMBE
 export const heldOperatorCases = (): OperatorCase[] => parseOperatorCases(readFileSync(OPERATOR_RULES, "utf8"));
 
 export const heldLibraryCases = (): OperatorCase[] => parseOperatorCases(readFileSync(LIBRARY_RULES, "utf8"));
+
+export const heldListCases = (): OperatorCase[] => parseOperatorCases(readFileSync(LIST_RULES, "utf8"));
 
 const random = (seed: number): ((below: number) => number) => {
   let state = seed >>> 0;
@@ -741,3 +833,72 @@ export const libraryToRecord = (): Pick<OperatorCase, "op" | "operands">[] => {
     ...stringCallsToRecord(random),
   ];
 };
+
+const LIST_CALLS: readonly (readonly [name: string, operands: string])[] = [
+  ...["l: 1", "l:1,2 9", "l:1,2 nil", "l:1,2,3 1 9", "l:1,2,3 2 9", "l:1,2,3 3 9", "l:1,2,3 4 9", "l:1,2,3 9 9", "l:1,2,3 0 9", "l:1,2,3 -4 9", "l:1,2,3 2 nil", "l:1,2,3 2.9 9", "l:1,2,3 s:2 9", "l:1,2,3 s:x 9", "l:1,2,3 nil 9", "l:1,nil,3 2 9", "l:1,nil,3,nil 9", "l:1 2 3 4", "l:1", "", "1 2", "l:1 2147483647 5", "l:1 1e300 5"].map(
+    (operands) => ["table.insert", operands] as const,
+  ),
+  ...["l:", "l:1", "l:1,2,3", "l:1,2,3 1", "l:1,2,3 2", "l:1,2,3 3", "l:1,2,3 4", "l:1,2,3 0", "l:1,2,3 -1", "l:1,2,3 nil", "l:1,2,3 s:1", "l:1,2,3 s:x", "l:1,2,3 t:", "l:1,nil,3 1", "l: 0", "", "nil"].map(
+    (operands) => ["table.remove", operands] as const,
+  ),
+  ...["l:1,2,3 1 3 2", "l:1,2,3 2 3 1", "l:1,2,3 1 3 1", "l:1,2,3 1 3 3", "l:1,2,3 1 3 4", "l:1,2,3 1 3 9", "l:1,2,3 1 0 5", "l:1,2,3 1 3 -5", "l:1,2,3 1 3 0", "l:1,2,3 -1 2 1", "l:1,2,3 0 4 3", "l:1,2,3 1 3 1 l:", "l:1,2,3 1 3 2 l:7", "l:1,2,3 2 2 4 l:7,8,9", "l:1,2,3 1 3 5 l:7", "l:1,2,3 3 5 1 l:7,8,9", "l:1,2,3 1 3 1 nil", "l:1,2,3 1 3 1 5", "l:1,2,3 1 3", "l:1 1 s:x 1", "l:1 1 1 t:", "l:1 -5 2147483647 1", "l:1 0 2147483647 1", "l:1 1 2147483647 2", "l:1 1 2 2147483647", "l:1 1 1 2147483647", "l:1,2 1.9 2.9 3.9", "l: 1 1000000000 1", "l:1 -2147483648 -2147483647 1", "", "l:1", "f:print 1 1 1"].map(
+    (operands) => ["table.move", operands] as const,
+  ),
+  ...["l:", "l:1", "l:1,2,3", "l:1,2,3 s:-", "l:1,2,3 5", "l:1,2,3 nil", "l:1,2,3 s:", "l:1,2,3 s:- 2", "l:1,2,3 s:- 2 2", "l:1,2,3 s:- 3 2", "l:1,2,3 s:- 0", "l:1,2,3 s:- 1 4", "l:1,true", "l:s:a,1.5,-0,s:b s:+", "l:1,2,3 t:", "5 t:", "5", "", "l:1,nil,3", "l:1 s:- s:x", "l:1 s:- 1 t:", "l:1,2 s:- nil nil", "l:1 s:- 2147483647 2147483647", "l:nan,inf,0.1"].map(
+    (operands) => ["table.concat", operands] as const,
+  ),
+  ...["", "1", "1 nil", "nil", "nil nil 3", "s:a true t:"].map((operands) => ["table.pack", operands] as const),
+  ...["l:", "l:1,2,3", "l:1,2,3 2", "l:1,2,3 2 5", "l:1,2,3 0 1", "l:1,nil,3", "5"].map((operands) => ["table.unpack", operands] as const),
+  ...["0", "3", "3 7", "3 nil", "0 7", "-1", "-1 7", "2.9 s:a", "s:2 1", "s:x", "nil", "", "67108865", "1e300", "nan 1"].map((operands) => ["table.create", operands] as const),
+  ...["l:1,2,1 1", "l:1,2,1 1 2", "l:1,2,1 1 4", "l:1,2,1 3", "l:1,nil,3 3", "l:1,nil,3 3 3", "l:1,2 s:1", "l:nan nan", "l:0 -0", "l:1 nil", "l:1", "l:1 1 0", "l:1 1 -1", "l:1 1 s:x", "l:1 1 nil", "l:1 1 2147483647", "l:s:a,s:b s:b", "l:true,false false", "", "5 1"].map(
+    (operands) => ["table.find", operands] as const,
+  ),
+  ...["l:", "l:1,2,3", "l:1,nil,3", "", "nil", "5", "s:a", "f:print"].flatMap((operands) =>
+    ["table.clear", "table.clone", "table.freeze", "table.isfrozen", "table.getn", "table.maxn"].map((name) => [name, operands] as const),
+  ),
+  ...["l:", "l:1,2,3", "l:1,3,2", "l:1,nil,2"].flatMap((list) =>
+    ["o:visit", "o:stop", "o:drop"].flatMap((order) => [
+      ["table.foreach", `${list} ${order}`] as const,
+      ["table.foreachi", `${list} ${order}`] as const,
+    ]),
+  ),
+  ...["", "l:1", "l:1 5", "l:1 t:", "o:visit l:1"].flatMap((operands) => [["table.foreach", operands] as const, ["table.foreachi", operands] as const]),
+  ...["", "nil", "5", "l:", "l:1", "l:1,2 5", "l:1,2 t:", "l:1,2 s:x", "l:1,s:a", "l:s:a,1", "l:true,false", "l:3,nil,1", "l:3,1,nil,2", "l:3,1 nil", "l:s:b,s:a,s:,s:ab,s:B", "l:2,1,nan,0", "l:nan,1", "l:3,2,1 f:rawequal"].map(
+    (operands) => ["table.sort", operands] as const,
+  ),
+];
+
+const QUADRATIC = "1,39,3,37,5,35,7,33,9,31,11,29,13,27,15,25,17,23,19,2,4,6,8,10,12,14,16,18,20,30,38,28,34,26,40,24,32,22,36,21";
+const ORDERS = ["lt", "gt", "le", "tens", "always", "never", "number", "odd", "grow", "empty"];
+
+const drawnSorts = (): Pick<OperatorCase, "op" | "operands">[] => [
+  { op: "table.sort", operands: [`l:${QUADRATIC}`, "o:lt"] },
+  ...Array.from({ length: 300 }, (_, number) => {
+    const next = random(9000 + number);
+    const size = number % 30 < 10 && number < 60 ? 100 + next(120) : 2 + next(24);
+    const range = [size, 5, 1000][next(3)]!;
+    const values = Array.from({ length: size }, () => 1 + next(range));
+    if (next(6) === 0) values.sort((a, b) => a - b);
+    return { op: "table.sort", operands: [`l:${values.join(",")}`, `o:${ORDERS[number % ORDERS.length]}`] };
+  }),
+];
+
+const drawnListCalls = (): Pick<OperatorCase, "op" | "operands">[] =>
+  Array.from({ length: 300 }, (_, number) => {
+    const next = random(9500 + number);
+    const drawn = (): string => `l:${Array.from({ length: next(9) }, () => (next(8) === 0 ? "nil" : String(1 + next(9)))).join(",")}`;
+    const place = (): string => String(next(13) - 2);
+    const operands = [
+      ["table.insert", drawn(), place(), "50"],
+      ["table.remove", drawn(), place()],
+      ["table.move", drawn(), place(), place(), place()],
+      ["table.move", drawn(), place(), place(), place(), drawn()],
+    ][number % 4]!;
+    return { op: operands[0]!, operands: operands.slice(1) };
+  });
+
+export const listsToRecord = (): Pick<OperatorCase, "op" | "operands">[] => [
+  ...LIST_CALLS.map(([op, operands]) => ({ op, operands: operands === "" ? [] : operands.split(" ") })),
+  ...drawnSorts(),
+  ...drawnListCalls(),
+];

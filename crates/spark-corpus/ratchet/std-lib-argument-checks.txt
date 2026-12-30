@@ -42,6 +42,8 @@ string-sub-x-raises-it-through-pcall
 string-sub-x-raises-luau-s-error
 string-upper-raises-it-through-pcall
 string-upper-raises-luau-s-error
+table-concat-raises-luau-s-error
+table-insert-raises-luau-s-error
 tostring-raises-it-through-pcall
 tostring-raises-luau-s-error
 xpcall-function-end-raises-it-through-pcall

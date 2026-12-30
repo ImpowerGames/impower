@@ -1,4 +1,8 @@
+apicalls
+attrib
+closure
 constructs
+exceptions
 explicit-type-instantiations
 ifelseexpr
 interrupt
@@ -8,3 +12,4 @@ math
 safeenv
 strconv
 tmerror
+vararg

@@ -169,10 +169,7 @@ fn pcall(context: &mut NativeContext<'_>) -> Result<usize, NativeFault> {
 
 /// `xpcall(function, handler, ...)` calls the function with the arguments after the handler, and returns true and what it returned, or false and the first value the handler returned for what it raised. The handler runs where the error is raised, with the calls that led there still running.
 fn xpcall(context: &mut NativeContext<'_>) -> Result<usize, NativeFault> {
-    let handler = context.value(1);
-    if context.type_name(handler) != "function" {
-        return Err(arguments::mistyped(context, 1, "function"));
-    }
+    let handler = arguments::function(context, 1)?;
     let function = context.value(0);
     context.set(0, handler);
     context.set(1, function);
@@ -296,7 +293,7 @@ fn setmetatable(context: &mut NativeContext<'_>) -> Result<usize, NativeFault> {
 }
 
 /// What a metatable shows in its own place: what it holds under `__metatable`.
-fn protection(context: &mut NativeContext<'_>, metatable: TableId) -> Value {
+pub(crate) fn protection(context: &mut NativeContext<'_>, metatable: TableId) -> Value {
     let key = context.string(b"__metatable");
     context.raw_get(metatable, key)
 }
