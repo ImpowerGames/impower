@@ -2,6 +2,7 @@ import { report, type Reported } from "../diagnostics/defineDiagnostics.ts";
 import type { SparkProgram } from "../types/programTypes";
 import type { BodyNode, ComponentNode, ElementNode } from "../types/sparkleTypes";
 import diagnostics from "./componentUses.diagnostics.ts";
+import { directChildElements } from "./layoutElementNames";
 import { controlFlowBodies, outerElements, type OuterElements } from "./outerElements";
 
 export interface ComponentUseProblem {
@@ -43,20 +44,6 @@ const holdsSelect = (nodes: readonly BodyNode[] | undefined): boolean =>
     }
   });
 
-const optionsIn = (nodes: readonly BodyNode[] | undefined): ElementNode[] =>
-  (nodes ?? []).flatMap((node) => {
-    switch (node.kind) {
-      case "element":
-        return node.tag === "option" ? [node] : [];
-      case "if":
-      case "match":
-      case "for":
-        return controlFlowBodies(node).flatMap(optionsIn);
-      default:
-        return [];
-    }
-  });
-
 const useProblems = (
   use: ElementNode,
   component: ComponentNode,
@@ -69,7 +56,9 @@ const useProblems = (
     problems.push({ at: text, report: unshown });
   }
   if (use.tag === "dropdown" && !holdsSelect(component.children)) {
-    problems.push(...optionsIn(use.children).map((option) => ({ at: option, report: report(diagnostics["option-in-dropdown"]) })));
+    problems.push(...directChildElements(use.children)
+        .filter(({ tag }) => tag === "option")
+        .map((option) => ({ at: option, report: report(diagnostics["option-in-dropdown"]) })));
   }
   const outer = outerElements(component, components ?? {});
   const unreached = (at: object, written: string) => {

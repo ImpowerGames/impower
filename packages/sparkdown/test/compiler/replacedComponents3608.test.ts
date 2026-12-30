@@ -1,5 +1,6 @@
 import { describe, expect, test } from "vitest";
 import { SparkdownCompiler } from "../../src/compiler/SparkdownCompiler";
+import { showingNames } from "../../src/compiler/syntax/layoutElementNames";
 import type { SparkProgram } from "../../src/compiler/types/programTypes";
 
 const URI = "file:///main.sd";
@@ -76,21 +77,62 @@ describe("the look of a built-in component goes with its body (I-3608)", () => {
     expect(edited(`replace ${OWN}${START}`)).toEqual(NOTHING);
     expect(edited(START)).toEqual(before);
   });
+
+  test("an edit elsewhere keeps the styles beside a replacement as they are", () => {
+    const text = (name: string) => `replace ${OWN}define character.a {\n  name = "${name}"\n}\n${START}`;
+    const compiler = started(text("A"));
+    const before = programOf(compiler).context?.["style"];
+    compiler.updateFile({ file: file(text("B"), 2) } as never);
+    const after = programOf(compiler);
+    expect(after.context?.["character"]?.["a"]?.name).toBe("B");
+    expect(after.context?.["style"] === before).toBe(true);
+  });
 });
 
 describe("the parts inside a built-in component count only where the component is used (I-3608)", () => {
   const shows = (layout: string, target: string) =>
-    messages(
+    Object.values(
       programOf(started(`define image.pic { src = "x.png" }
 ${layout}scene start
   [[show ${target} pic]]
   Hello.
 end
-`)),
-    );
+`)).diagnostics ?? {},
+    )
+      .flat()
+      .map(({ code, data }) => ({ code, ...data?.values }));
 
   test.each(["box", "span", "input", "foldout"])("`[[show %s pic]]` names no layer in a project without one", (target) => {
-    expect(shows("", target)).toEqual([`Cannot find layer named \`${target}\``]);
+    expect(shows("", target)).toEqual([{ code: "unresolved-name", type: "layer", name: target }]);
+  });
+
+  const WRITES = "scene start\n  (write box hello)\n  Hello.\nend\n";
+  const CARD = "layout hud {\n  card { text }\n}\n";
+  const says = (program: SparkProgram, text: string): boolean => JSON.stringify(program.chunks).includes(`"${text}"`);
+  const edited = (from: string, to: string): SparkProgram => {
+    const compiler = started(from);
+    programOf(compiler);
+    compiler.updateFile({ file: file(to, 2) } as never);
+    return programOf(compiler);
+  };
+
+  test("`(write box hello)` is a target only while something with a box is used", () => {
+    expect(says(programOf(started(WRITES)), "hello")).toBe(false);
+    expect(says(programOf(started(CARD + WRITES)), "write box hello")).toBe(false);
+    expect(says(edited(WRITES, CARD + WRITES), "hello")).toBe(true);
+    expect(says(edited(CARD + WRITES, WRITES), "write box hello")).toBe(true);
+  });
+
+  test("`(write box hello)` is no target where the project's own card has no box", () => {
+    expect(says(programOf(started(`component card {\n  column { slot }\n}\n${CARD}${WRITES}`)), "hello")).toBe(false);
+  });
+
+  test("the names offered for `@showing` leave out the parts of components that nothing uses", () => {
+    const parts = ["box", "block", "span", "foldout", "input"];
+    const named = (text: string) => parts.filter((part) => showingNames(compile(text)).has(part));
+    expect(named("")).toEqual([]);
+    expect(named(CARD)).toEqual(["box", "span"]);
+    expect(named('layout hud {\n  dropdown "Theme"\n}\n')).toEqual(["foldout"]);
   });
 
   test("a card in a layout, or in a component of the project, brings its box", () => {

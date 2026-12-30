@@ -1,5 +1,5 @@
 import { LAYOUT_STRUCT_TYPE } from "../syntax/ruleNames";
-import { collectLayoutElementNames, sparkleElementNames } from "../syntax/layoutElementNames";
+import { collectLayoutElementNames, componentsInUse, elementTagsOf, sparkleElementNames } from "../syntax/layoutElementNames";
 import { CONTENT_TAG } from "../syntax/contentKinds";
 import { layoutKinds } from "../syntax/variantLayouts";
 import type { DefinitionAmendment } from "../types/definitionTypes";
@@ -15,16 +15,7 @@ const treeNames = (sparkle: SparkleTrees | undefined): string[] =>
     Object.keys(sparkle?.[kind] ?? {}).map((name) => `${kind}/${name}`),
   );
 
-const contentTrees = new WeakMap<object, boolean>();
-
-const holdsContent = (tree: object): boolean => {
-  let holds = contentTrees.get(tree);
-  if (holds === undefined) {
-    holds = sparkleElementNames(tree).tags.includes(CONTENT_TAG);
-    contentTrees.set(tree, holds);
-  }
-  return holds;
-};
+const holdsContent = (tree: object): boolean => elementTagsOf(tree).includes(CONTENT_TAG);
 
 export class AmendedLoweringInputs {
   protected readonly _declared = new Set<string>();
@@ -58,6 +49,9 @@ export class AmendedLoweringInputs {
         target,
       );
       this.place(sparkle);
+    }
+    for (const [, component] of componentsInUse(this._trees)) {
+      for (const name of component.builtin ? sparkleElementNames(component).named : []) target.add(name);
     }
     this.addContentKinds(target);
   }

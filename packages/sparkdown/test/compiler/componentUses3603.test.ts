@@ -202,6 +202,7 @@ layout phone {
     if true then
       option "Large"
     end
+    fill { option "Huge" }
     list { item { option "Not directly" } }
   }
   select { option "Small" }
@@ -210,6 +211,7 @@ layout phone {
     expect(warned(text)).toEqual([
       `3 option | ${coded("option-in-dropdown")}`,
       `5 option | ${coded("option-in-dropdown")}`,
+      `7 option | ${coded("option-in-dropdown")}`,
     ]);
     const [error] = compile(text + START).diagnostics?.[URI] ?? [];
     expect(error?.severity).toBe(1);

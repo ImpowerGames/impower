@@ -17,8 +17,16 @@ export function replacedComponents(
   return new Set(namesIn(seed, "component").filter((name) => !name.startsWith("$") && declared.has(name)));
 }
 
-const withoutFields = (style: object): Record<string, unknown> =>
-  Object.fromEntries(Object.entries(style).filter(([key]) => key.startsWith("$")));
+const emptied = new WeakMap<object, Record<string, unknown>>();
+
+const withoutFields = (style: object): Record<string, unknown> => {
+  let empty = emptied.get(style);
+  if (!empty) {
+    empty = Object.fromEntries(Object.entries(style).filter(([key]) => key.startsWith("$")));
+    emptied.set(style, empty);
+  }
+  return empty;
+};
 
 export function withoutLooksOf(components: ReadonlySet<string>, styles: StyleTable): StyleTable {
   const names = [...components].filter((name) => Object.hasOwn(styles, name));
