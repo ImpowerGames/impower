@@ -62,3 +62,8 @@ it("takes the value of an if in braces whose first value is missing (#4908)", (c
   const text = script('A {if off then else "c"}.');
   expect(textOf(text, context)).toEqual(["A c.", "After."]);
 });
+
+it("shows nothing for an if alone on its line whose missing first value is taken (#4908)", (context) => {
+  const text = script('{if flag then else "c"}');
+  expect(textOf(text, context)).toEqual(["After."]);
+});
