@@ -31,9 +31,11 @@ import {
 } from "../../../../spark-dom/src/utils/textEffectStylesheet";
 import type { AnimationTiming } from "../../../../spark-engine/src/game/modules/ui/types/AnimationTiming";
 import type { TextEffect } from "@impower/sparkdown/src/compiler/types";
+import { presentTime } from "../../../../spark-dom/src/utils/presentTime";
 import { whenUnseen } from "../../../../spark-dom/src/utils/whenUnseen";
 import { marksOrigin, originIds } from "../utils/streamOrigin";
 import { BatchMarks } from "../utils/BatchMarks";
+import { BendClock } from "./BendClock";
 import { scrollEnd } from "../utils/scrollEnd";
 import { streamEntries } from "../utils/streamEntries";
 import { noteUpdatedStyle, showsUpdatedStyle, undoUpdatedStyle } from "../utils/updatedStyle";
@@ -840,6 +842,9 @@ export default class UIManager extends Manager {
     displayTime: (time) => this.getDisplayTime(time),
     clockTime: (shown) => this.app.audioClock.toClockTime(shown) - this.app.audioClock.reading.outputLatency * 1000,
     waits: (animation) => this._hold.waits(animation),
+    restartsAt: (animation) => this._hold.restartsAt(animation),
+    firesAt: () => this._unfired.firesAt(),
+    bendsFrom: () => this._bendClock.resumedAt,
     layersIn: (root) => this.morphs?.layersIn(root) ?? [],
     reveal: (element, startTime) => this.startHeldReveal([element], startTime),
     keepsSize: (texts, ops, plan) => this._boxForecast.keepsSize(texts, ops, plan),
@@ -1166,18 +1171,17 @@ export default class UIManager extends Manager {
     morphs?.attachClock(this);
     morphs?.setSession(`play:${++playSessions}`);
     this.endSpeech();
-    this._morphClockSeen = undefined;
+    this._bendClock.clear();
   }
 
-  protected _morphClockSeen?: number;
+  protected readonly _bendClock = new BendClock({
+    advance: (seconds) => this.morphs?.advance(seconds),
+    timed: () => Boolean(this.app.overlay?.ownerDocument.timeline),
+    now: () => this.presentNow(),
+  });
 
   override onUpdate(time: Clock) {
-    const elapsed = time.elapsedTime;
-    const seen = this._morphClockSeen;
-    this._morphClockSeen = elapsed;
-    if (seen !== undefined && elapsed > seen) {
-      this.morphs?.advance(elapsed - seen);
-    }
+    this._bendClock.update(time.elapsedTime);
     this.settleMovies();
   }
 
@@ -1372,21 +1376,25 @@ export default class UIManager extends Manager {
 
   override onPause() {
     if (this._heldAt == null) {
-      this._heldAt = this.documentNow();
+      this._heldAt = this.presentNow();
+      this._bendClock.pause(this._heldAt);
     }
-    this._hold.pause();
+    this._hold.pause(this._heldAt);
+    this.morphs?.setPaused(true, this._heldAt);
     this.scheduleCommit();
-    this.morphs?.setPaused(true);
     this.pauseMovies();
   }
 
   override onUnpause() {
+    const now = this.presentNow();
     if (this._heldAt != null) {
-      this._lag += this.documentNow() - this._heldAt;
+      this._lag += now - this._heldAt;
       this._heldAt = undefined;
+      this._bendClock.resume(now);
+      this._unfired.resume();
     }
-    this._hold.resume();
-    this.morphs?.setPaused(false);
+    this._hold.resume(now);
+    this.morphs?.setPaused(false, now);
     this._speech?.clips?.retime();
     this.resumeMovies();
     this._unfired.tell(this._wordStarts.resume());
@@ -3443,12 +3451,12 @@ export default class UIManager extends Manager {
   }
 
   protected preciseNow(now: number): number {
-    const view = this.app.overlay?.ownerDocument.defaultView as (Window & typeof globalThis) | null | undefined;
-    const Timeline = view?.DocumentTimeline;
-    if (!view || typeof Timeline !== "function" || !(view.document.timeline instanceof Timeline)) {
-      return now;
-    }
-    return Math.max(now, view.performance.now());
+    const doc = this.app.overlay?.ownerDocument;
+    return presentTime(now, doc?.timeline, (doc?.defaultView ?? null) as (Window & typeof globalThis) | null);
+  }
+
+  protected presentNow(): number {
+    return this.preciseNow(this.documentNow());
   }
 
   protected _inFrame = false;
@@ -3555,7 +3563,7 @@ export default class UIManager extends Manager {
     }
     const shown = this.getDisplayTime(params.time);
     const painted = this.documentNow();
-    const missed = this.app.overlay?.ownerDocument.hidden ? 0 : this.preciseNow(painted) - painted;
+    const missed = this._heldAt != null || this.app.overlay?.ownerDocument.hidden ? 0 : this.preciseNow(painted) - painted;
     if (!Number.isFinite(now) || shown == null || shown - now - missed > COMMIT_WAIT_LIMIT_MS) {
       return 0;
     }
@@ -3792,6 +3800,7 @@ export default class UIManager extends Manager {
     now: () => this.documentNow(),
     preciseNow: (now) => this.preciseNow(now),
     lag: (now) => this.lag(now),
+    paused: () => this._heldAt != null,
     framed: () => this._inFrame,
     inFrame: (run) => this.inFrame(run),
     fired: (params) => this._batchMarks.fired(params),
@@ -4948,7 +4957,7 @@ export default class UIManager extends Manager {
     const view = this.app.overlay?.ownerDocument.defaultView ?? globalThis;
     return untilMotionEnds(
       () => this._motion !== motion,
-      () => this._heldAt != null || this.busy() || this._presenceRequests.playing,
+      () => this._heldAt != null || this._hold.restarting || this.busy() || this._presenceRequests.playing,
       () => this.playedAnimations().filter((animation) => !motion.before.has(animation)),
       () => new Promise((resolve) => view.requestAnimationFrame(resolve)),
     );
