@@ -118,6 +118,84 @@ struct HoldsLiteral : TypeOnceVisitor {
     }
 };
 
+struct HoldsDefinition : TypeOnceVisitor {
+    const std::function<bool(TypeId)>& isDefinition;
+    bool found = false;
+    explicit HoldsDefinition(const std::function<bool(TypeId)>& isDefinition)
+        : TypeOnceVisitor("HoldsDefinition", true), isDefinition(isDefinition) {}
+    bool visit(TypeId) override { return !found; }
+    bool visit(TypePackId) override { return !found; }
+    bool visit(TypeId type, const TableType&) override {
+        found = found || isDefinition(type);
+        return !found;
+    }
+};
+
+struct WrittenResults : AstVisitor {
+    std::map<std::string, bool> found;
+    bool visit(AstExpr*) override { return false; }
+    bool visit(AstStatFunction* node) override {
+        if (auto global = node->name->as<AstExprGlobal>()) found[global->name.value] = node->func->returnAnnotation != nullptr;
+        return false;
+    }
+    bool visit(AstStatLocal* node) override {
+        for (std::size_t i = 0; i < std::min(node->vars.size, node->values.size); ++i)
+            if (auto function = node->values.data[i]->as<AstExprFunction>()) found[node->vars.data[i]->name.value] = function->returnAnnotation != nullptr;
+        return false;
+    }
+};
+
+std::map<std::string, const Binding*> visibleBindings(const Scope& scope) {
+    std::map<std::string, std::pair<const AstLocal*, const Binding*>> last;
+    for (const auto& [symbol, binding] : scope.bindings) {
+        auto [entry, added] = last.try_emplace(symbol.c_str(), symbol.local, &binding);
+        const AstLocal* prior = entry->second.first;
+        if (!added && symbol.local && (!prior || prior->location.begin < symbol.local->location.begin)) entry->second = {symbol.local, &binding};
+    }
+    std::map<std::string, const Binding*> visible;
+    for (const auto& [name, found] : last) visible.emplace(name, found.second);
+    return visible;
+}
+
+class ExportCopies {
+public:
+    ExportCopies(UnitExports& exports, NotNull<BuiltinTypes> builtins)
+        : exports(exports), clones{builtins} {}
+
+    Binding binding(const Binding& binding) {
+        Binding copy = clone(binding, exports.arena, clones);
+        copy.location = Location();
+        persist(copy.typeId);
+        return copy;
+    }
+    void addAlias(const std::string& name, const TypeFun& alias) {
+        StuckInstances instances;
+        instances.traverse(alias.type);
+        bool holdsStuckInstance = instances.found;
+        for (const auto& parameter : alias.typeParams)
+            if (parameter.defaultValue) instances.traverse(*parameter.defaultValue);
+        for (const auto& parameter : alias.typePackParams)
+            if (parameter.defaultValue) instances.traverse(*parameter.defaultValue);
+        for (const auto& [error, instance] : instances.hidden) clones.seenTypes.emplace(error, clone(instance, exports.arena, clones));
+        if (std::size_t below = argumentsThatRepeat(alias, holdsStuckInstance)) exports.repeatsBelow.emplace(name, below);
+        TypeFun copy = clone(alias, exports.arena, clones);
+        persist(copy.type);
+        for (const GenericTypeDefinition& parameter : copy.typeParams) {
+            persist(parameter.ty);
+            if (parameter.defaultValue) persist(*parameter.defaultValue);
+        }
+        for (const GenericTypePackDefinition& parameter : copy.typePackParams) {
+            persist(parameter.tp);
+            if (parameter.defaultValue) persist(*parameter.defaultValue);
+        }
+        exports.types.emplace(name, std::move(copy));
+    }
+
+private:
+    UnitExports& exports;
+    CloneState clones;
+};
+
 template<class Id> class Correspondence {
 public:
     enum Result { Known, Conflict, Added };
@@ -383,12 +461,22 @@ void compareEntries(const std::map<std::string, Value>& before, const std::map<s
 
 }
 
+bool UnitExports::isNamedIn(const std::set<std::string>& names) const {
+    return std::any_of(names.begin(), names.end(), [&](const std::string& name) { return values.count(name) || types.count(name); });
+}
+
 const ScopePtr& UnitExports::valuesIn(const ScopePtr& program) {
     if (valueScope && valueScope->parent == program) return valueScope;
-    valueScope = std::make_shared<Scope>(program);
-    valueScope->builtinTypeNames = program->builtinTypeNames;
-    for (const auto& [name, binding] : values) valueScope->bindings[Symbol(owner->names->getOrAdd(name.c_str()))] = binding;
+    valueScope = valuesWithout({}, program);
     return valueScope;
+}
+
+ScopePtr UnitExports::valuesWithout(const std::set<AstName>& stored, const ScopePtr& parent) const {
+    auto scope = std::make_shared<Scope>(parent);
+    scope->builtinTypeNames = parent->builtinTypeNames;
+    for (const auto& [name, binding] : values)
+        if (std::none_of(stored.begin(), stored.end(), [&, &name = name](AstName other) { return name == other.value; })) scope->bindings[Symbol(owner->names->getOrAdd(name.c_str()))] = binding;
+    return scope;
 }
 
 AliasInstances UnitExports::installTypes(const ScopePtr& scope) const {
@@ -442,29 +530,17 @@ std::shared_ptr<UnitExports> captureExports(Frontend& frontend, const ModulePtr&
     auto exports = std::make_shared<UnitExports>();
     exports->owner = module;
     ScopePtr scope = module->getModuleScope();
-    CloneState clones{frontend.builtinTypes};
-
-    std::map<std::string, std::pair<const AstLocal*, const Binding*>> visible;
-    for (const auto& [symbol, binding] : scope->bindings) {
-        auto [entry, added] = visible.try_emplace(symbol.c_str(), symbol.local, &binding);
-        const AstLocal* prior = entry->second.first;
-        if (!added && symbol.local && (!prior || prior->location.begin < symbol.local->location.begin)) entry->second = {symbol.local, &binding};
-    }
-    auto copyBinding = [&](const Binding& binding) {
-        Binding copy = clone(binding, exports->arena, clones);
-        copy.location = Location();
-        persist(copy.typeId);
-        return copy;
-    };
-    for (const auto& [name, found] : visible) exports->values.emplace(name, copyBinding(*found.second));
+    ExportCopies copies(*exports, frontend.builtinTypes);
+    const std::map<std::string, const Binding*> visible = visibleBindings(*scope);
+    for (const auto& [name, binding] : visible) exports->values.emplace(name, copies.binding(*binding));
 
     const std::unordered_set<TypeId> literals = literalTables(*module, source);
     CloneState openClones{frontend.builtinTypes};
-    for (const auto& [name, found] : visible) {
+    for (const auto& [name, binding] : visible) {
         HoldsLiteral holds(literals);
-        holds.traverse(found.second->typeId);
+        holds.traverse(binding->typeId);
         if (!holds.found) continue;
-        Binding copy = clone(*found.second, exports->openArena, openClones);
+        Binding copy = clone(*binding, exports->openArena, openClones);
         copy.location = Location();
         exports->open.emplace(name, std::move(copy));
     }
@@ -473,38 +549,46 @@ std::shared_ptr<UnitExports> captureExports(Frontend& frontend, const ModulePtr&
             if (auto table = getMutable<TableType>(copy->second)) table->state = TableState::Unsealed;
 
     for (const auto* bindings : {&scope->exportedTypeBindings, &scope->privateTypeBindings})
-        for (const auto& [name, alias] : *bindings) {
-            if (exports->types.count(name)) continue;
-            StuckInstances instances;
-            instances.traverse(alias.type);
-            bool holdsStuckInstance = instances.found;
-            for (const auto& parameter : alias.typeParams)
-                if (parameter.defaultValue) instances.traverse(*parameter.defaultValue);
-            for (const auto& parameter : alias.typePackParams)
-                if (parameter.defaultValue) instances.traverse(*parameter.defaultValue);
-            for (const auto& [error, instance] : instances.hidden) clones.seenTypes.emplace(error, clone(instance, exports->arena, clones));
-            if (std::size_t below = argumentsThatRepeat(alias, holdsStuckInstance)) exports->repeatsBelow.emplace(name, below);
-            TypeFun copy = clone(alias, exports->arena, clones);
-            persist(copy.type);
-            for (const GenericTypeDefinition& parameter : copy.typeParams) {
-                persist(parameter.ty);
-                if (parameter.defaultValue) persist(*parameter.defaultValue);
-            }
-            for (const GenericTypePackDefinition& parameter : copy.typePackParams) {
-                persist(parameter.tp);
-                if (parameter.defaultValue) persist(*parameter.defaultValue);
-            }
-            exports->types.emplace(name, std::move(copy));
-        }
+        for (const auto& [name, alias] : *bindings)
+            if (!exports->types.count(name)) copies.addAlias(name, alias);
 
     exports->typeFunctionScope = std::make_shared<Scope>(frontend.globals.globalTypeFunctionScope);
     for (const auto& [name, alias] : exports->types)
         if (auto function = typeFunctionOf(alias))
             if (auto callable = callableOf(*module, function))
-                exports->typeFunctionScope->bindings[Symbol(function->name)] = copyBinding(*callable);
+                exports->typeFunctionScope->bindings[Symbol(function->name)] = copies.binding(*callable);
     return exports;
 }
 
+std::shared_ptr<UnitExports> captureFollowed(Frontend& frontend, const ModulePtr& module, const SourceModule& source, const std::set<AstName>& stored, const std::function<bool(TypeId)>& isDefinition) {
+    auto exports = std::make_shared<UnitExports>();
+    exports->owner = module;
+    ScopePtr scope = module->getModuleScope();
+    ExportCopies copies(*exports, frontend.builtinTypes);
+    WrittenResults written;
+    source.root->visit(&written);
+    std::set<std::string> changing;
+    for (AstName name : stored) changing.insert(name.value);
+    auto holds = [&](const auto&... types) {
+        HoldsDefinition definition(isDefinition);
+        (definition.traverse(types), ...);
+        return definition.found;
+    };
+    for (const auto& [name, binding] : visibleBindings(*scope)) {
+        if (changing.count(name) || !holds(binding->typeId)) continue;
+        auto function = get<FunctionType>(follow(binding->typeId));
+        if (function && !written.found[name] && holds(function->retTypes)) continue;
+        exports->values.emplace(name, copies.binding(*binding));
+    }
+    auto aliasHolds = [&](const TypeFun& alias) {
+        return holds(alias.type) || std::any_of(alias.typeParams.begin(), alias.typeParams.end(), [&](const GenericTypeDefinition& parameter) { return parameter.defaultValue && holds(*parameter.defaultValue); }) ||
+               std::any_of(alias.typePackParams.begin(), alias.typePackParams.end(), [&](const GenericTypePackDefinition& parameter) { return parameter.defaultValue && holds(*parameter.defaultValue); });
+    };
+    for (const auto* bindings : {&scope->exportedTypeBindings, &scope->privateTypeBindings})
+        for (const auto& [name, alias] : *bindings)
+            if (!exports->types.count(name) && aliasHolds(alias)) copies.addAlias(name, alias);
+    return exports->values.empty() && exports->types.empty() ? nullptr : exports;
+}
 ExportChanges changedExports(const UnitExports& before, const UnitExports& after) {
     ExportChanges changes;
     Comparison comparison;
@@ -518,6 +602,12 @@ ExportChanges changedExports(const UnitExports& before, const UnitExports& after
     Comparison openTables;
     compareEntries(before.open, after.open, [&](const Binding& left, const Binding& right) { return openTables.binding(left, right); },
         [&](const std::string& name, const Binding*, const Binding*) { changes.names.insert(name); });
+    if (before.followed || after.followed) {
+        const UnitExports none;
+        ExportChanges followed = changedExports(before.followed ? *before.followed : none, after.followed ? *after.followed : none);
+        changes.names.merge(followed.names);
+        changes.typeFunctions = changes.typeFunctions || followed.typeFunctions;
+    }
     return changes;
 }
 
