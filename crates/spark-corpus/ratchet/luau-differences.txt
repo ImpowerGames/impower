@@ -1,7 +1,10 @@
 a-builtin-does-not-equal-a-named-function
+a-clone-of-the-globals-table-holds-each-global
 a-closure-does-not-equal-a-named-function
+a-comparison-of-table-sort-that-luau-does-not-make-names-no-line
 a-constructor-that-starts-with-nil-has-its-full-length
 a-constructor-with-nil-in-its-middle-has-its-full-length
+a-frozen-globals-table-refuses-a-write-of-a-global
 a-level-counts-from-the-handler-of-xpcall-through-the-calls-tha-27d94d87
 a-library-function-is-called-through-the-globals-table-once-the-74502aee
 a-library-function-read-by-its-name-stays-the-library-s-after-a-f9093a0f
@@ -27,7 +30,10 @@ a-number-does-not-read-the-string-key-that-spells-it
 a-read-of-a-global-that-holds-nothing-asks-the-metatable-of-the-165a6c85
 a-read-of-a-userdata-with-an-empty-metatable-raises-an-error
 a-read-of-a-userdata-with-no-index-raises-an-error-whatever-its-namecall
+a-table-s-own-insert-is-called-in-place-of-the-table-method
+a-write-of-a-library-function-to-a-frozen-table-names-no-line
 a-write-of-a-new-global-goes-to-the-newindex-of-the-globals-table
+clearing-the-globals-table-clears-each-global
 error-at-level-0-and-level-1-raise-different-messages
 error-at-level-0-raises-a-number-as-a-number
 error-at-level-0-raises-the-bare-message
@@ -51,6 +57,11 @@ rawset-stores-under-a-function-key
 rawset-stores-under-a-table-key
 rawset-with-a-nil-value-removes-the-key
 rawset-with-a-not-a-number-key-raises-luau-s-error
+table-find-asks-the-eq-of-a-table-about-the-table-itself
+table-maxn-counts-no-string-key
+table-sort-compares-the-pairs-luau-compares-in-luau-s-order
+table-sort-refuses-a-function-that-gives-the-list-a-new-key
+table-sort-refuses-a-function-that-puts-every-value-before-every-other
 the-globals-table-begins-with-a-read-only-metatable-that-leads-1dc707dc
 the-globals-table-equals-itself
 the-globals-table-gives-a-library-and-holds-none-of-it

@@ -232,8 +232,12 @@ fn join(context: &mut NativeContext<'_>) -> Result<usize, NativeFault> {
     if !context.join_line() {
         context.warn("no line to join");
     }
-    let copy = context.table(0).and_then(|table| context.copy_table(table));
-    context.push(copy.map_or(Value::Nil, Value::Table));
+    if let Some(table) = context.table(0) {
+        let copy = context.copy_table(table)?;
+        context.push(Value::Table(copy));
+        return Ok(1);
+    }
+    context.push(Value::Nil);
     Ok(1)
 }
 

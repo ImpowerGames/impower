@@ -1,5 +1,6 @@
 a-backtick-key-holding-an-apostrophe
 a-backtick-key-holding-an-apostrophe-continued
+a-call-that-breaks-after-a-comma-reads-as-before
 a-closing-bracket
 a-comment-only-line-then-a-blank-line
 a-double-quoted-key-holding-an-apostrophe
@@ -41,6 +42,7 @@ next-line-7f4f95df
 next-line-969a1eae
 on-a-single-line
 one-value-the-target-s-key-first
+same-line-statements-stay-separate-a-call-after-it
 same-line-statements-stay-separate-a-complete-list-then-a-statement
 same-line-statements-stay-separate-a-swap
 same-line-statements-stay-separate-two-reassignments
