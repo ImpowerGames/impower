@@ -1,11 +1,22 @@
 import {
   SEED_KEY,
+  definedNameOf,
+  fieldId,
+  fieldKeyOf,
+  formatLiteral,
   isCountKey,
+  isLiteralTable,
+  listingItems,
+  literalTableFields,
   movePlaceKey,
   ownEntry,
+  parseLiteral,
   placeLineMove,
   placeLinesOf,
   setOwnEntry,
+  type LiteralTable,
+  type StartingValueItem,
+  type StartingValueListing,
   type StartingValueSet,
   type StartingValues,
 } from "./startingValueLiterals";
@@ -28,6 +39,61 @@ const withVisitedAt = (
 
 const isRecord = (value: unknown): value is Record<string, unknown> =>
   typeof value === "object" && value !== null && !Array.isArray(value);
+
+const formattedText = (text: string): string => {
+  const parsed = parseLiteral(text);
+  return parsed.ok ? formatLiteral(parsed.value) : text;
+};
+
+const tableOf = (text: string | undefined): LiteralTable | undefined => {
+  const parsed = text === undefined ? undefined : parseLiteral(text);
+  return parsed?.ok && isLiteralTable(parsed.value) ? parsed.value : undefined;
+};
+
+const fieldTexts = (table: LiteralTable): Map<string, string> =>
+  new Map([...literalTableFields(table)].map(([id, { value }]) => [id, formatLiteral(value)]));
+
+const keepTableOnce = (values: StartingValueSet, item: StartingValueItem): void => {
+  const table = tableOf(ownEntry(values, item.key));
+  const firstTable = tableOf(item.first);
+  if (!table || !firstTable) {
+    return;
+  }
+  const run = fieldTexts(table);
+  const first = fieldTexts(firstTable);
+  const listed = new Map(
+    (item.fields ?? []).flatMap(({ key }) => {
+      const field = fieldKeyOf(key.slice(item.key.length));
+      return field === undefined ? [] : [[fieldId(field), key] as const];
+    }),
+  );
+  const heldByFields = [...new Set([...run.keys(), ...first.keys()])].every(
+    (id) =>
+      run.get(id) === first.get(id) ||
+      (listed.has(id) && Object.hasOwn(values, listed.get(id)!)),
+  );
+  if (heldByFields) {
+    delete values[item.key];
+    return;
+  }
+  const absent = definedNameOf(table) ? undefined : "nil";
+  for (const [id, key] of listed) {
+    if (Object.hasOwn(values, key) && (run.get(id) ?? absent) === formattedText(values[key]!)) {
+      delete values[key];
+    }
+  }
+};
+
+export const playedRowsOf = (
+  brought: Readonly<StartingValueSet>,
+  listing: StartingValueListing,
+  draw: number,
+): StartingValueSet => {
+  const values = { ...brought };
+  listing.items.forEach((item) => keepTableOnce(values, item));
+  const seed = listingItems(listing).find(({ key }) => key === SEED_KEY);
+  return seed && draw !== 0 ? { ...values, [SEED_KEY]: values[SEED_KEY] ?? seed.first } : values;
+};
 
 const playedSetFrom = (stored: unknown): PlayedValueSet | null => {
   if (!isRecord(stored) || !isRecord(stored["values"])) {

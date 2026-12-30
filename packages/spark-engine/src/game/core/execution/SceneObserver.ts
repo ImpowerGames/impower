@@ -1,4 +1,5 @@
 import type { ProgramAddress } from "@impower/sparkdown/src/compiler/types";
+import type { RecencyEntry } from "../classes/RecencySet";
 import { SceneTracker, type SceneTransition } from "../classes/SceneTracker";
 import type { ProgramView } from "../program/ProgramView";
 import type { ProgramRoot } from "@impower/sparkdown/src/program/ProgramRoot";
@@ -59,9 +60,13 @@ export class SceneObserver {
   }
 
   arrivals(): readonly ProgramAddress[] {
-    if (!this._host.observes) {
-      return [];
-    }
+    return [
+      ...(this._host.observes ? this.announcements() : []),
+      ...(this._host.recordsArrivals ? this.arrivalStops() : []),
+    ];
+  }
+
+  protected announcements(): readonly ProgramAddress[] {
     const { positions } = this._host;
     const next = positions.next();
     const places = next === undefined ? positions.resumes() : [...positions.resumes(), next];
@@ -73,14 +78,25 @@ export class SceneObserver {
         addresses.push(...entries);
       }
     }
-    if (this._host.recordsArrivals) {
-      addresses.push(...this.sceneTops().jumps);
-      const entering = this.entering();
-      if (entering) {
-        addresses.push(entering.lastBinding ?? entering.address);
+    return addresses;
+  }
+
+  protected arrivalStops(): readonly ProgramAddress[] {
+    const entering = this.entering();
+    return [
+      ...this.sceneTops().jumps,
+      ...(entering ? [entering.lastBinding ?? entering.address] : []),
+    ];
+  }
+
+  jumpedAmong(executed: Iterable<RecencyEntry>): boolean {
+    const { jumps } = this.sceneTops();
+    for (const entry of executed) {
+      if (typeof entry === "number" && jumps.has(entry)) {
+        return true;
       }
     }
-    return addresses;
+    return false;
   }
 
   protected announces(scene: string | null): boolean {
@@ -125,7 +141,7 @@ export class SceneObserver {
   }
 
   protected observeArrival(address: ProgramAddress): void {
-    if (!this._host.observes || !this._host.recordsArrivals) {
+    if (!this._host.recordsArrivals) {
       return;
     }
     const entering = this.entering();

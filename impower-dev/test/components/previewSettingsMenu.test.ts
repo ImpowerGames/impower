@@ -233,8 +233,9 @@ describe("the Preview settings menu", () => {
 });
 
 describe("the played-choices option", () => {
-  const NAME = "Game preview follows played choices";
-  const DETAIL = "The stopped preview takes the options you last chose while playing.";
+  const NAME = "Game preview follows played choices and values";
+  const DETAIL =
+    "The stopped preview takes the options you last chose while playing, and starts each scene with the values your last run brought into it.";
 
   it("is on by default, a per-user preference", () => {
     expect(PREFERENCES_SCHEMA.previewFollowsPlayed.default).toBe(true);
