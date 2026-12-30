@@ -203,4 +203,64 @@ describe("a debugger step while a pause holds the next line (#4930)", () => {
     await page.run(1000);
     expect(page.text()).toContain("line three");
   });
+
+  test("starts the sounds of a line whose words were still waiting to start only when the game resumes", async () => {
+    const page = await play(
+      [
+        "define audio.theme {",
+        '  src = "https://example.com/theme.wav"',
+        "}",
+        script(LOGIC).replace("RAFFLES: line two", "((play music theme)) RAFFLES: line two"),
+      ].join("\n"),
+    );
+    const { audio, assets, ui } = page.h.game.module;
+    vi.spyOn(assets, "prepareBeat").mockReturnValue(null as never);
+    vi.spyOn(audio as any, "loadAllAudio").mockResolvedValue(undefined);
+    const triggers = vi.spyOn(audio, "triggerAll");
+    const batches = vi.spyOn(audio as any, "batch");
+    const music = () =>
+      batches.mock.calls.filter(([channel, updates]: any[]) => channel === "music" && updates.some((update: any) => update.control === "start")).length;
+    const started = () => triggers.mock.calls.filter(([ids]) => ids.length > 0).length;
+    let startWords!: (at: number | null) => void;
+    const begin = ui.beginBeat.bind(ui);
+    vi.spyOn(ui, "beginBeat").mockImplementationOnce((...beat) => {
+      void begin(...beat);
+      return new Promise((resolve) => (startWords = resolve));
+    });
+    page.h.game.clickedToContinue();
+    await page.settle();
+    page.h.game.update({ deltaMS: 0 } as never);
+    await page.settle();
+    expect(startWords).toBeDefined();
+    page.pause();
+    await page.settle();
+    await page.step();
+    startWords(null);
+    await page.settle();
+    expect(page.text()).toContain("line two");
+    expect(page.whole()).toBe(true);
+    expect(started()).toBe(0);
+    expect(music()).toBe(0);
+    const stops = vi.spyOn(audio, "stopChannel");
+    page.h.game.unpause();
+    page.h.ui.onUnpause();
+    await page.run(200);
+    expect(started()).toBe(1);
+    expect(music()).toBe(1);
+    expect(stops.mock.calls.map(([channel]) => channel)).toEqual(["typewriter"]);
+    expect(stops.mock.invocationCallOrder[0]).toBeGreaterThan(triggers.mock.invocationCallOrder.at(-1)!);
+    expect(page.text()).toContain("line two");
+    expect(page.whole()).toBe(true);
+  });
+
+  test("shows each part of a held line that a break splits, one step at a time", async () => {
+    const page = await pausedBeforeLineTwo(script(LOGIC).replace("RAFFLES: line two", "RAFFLES: line two > second half"));
+    await page.step();
+    expect(page.steps.at(-1)).toBe("none");
+    expect(page.text()).toContain("line two");
+    await page.step();
+    expect(page.steps.at(-1)).toBe("shown");
+    expect(page.text()).toContain("second half");
+    expect(page.whole()).toBe(true);
+  });
 });
