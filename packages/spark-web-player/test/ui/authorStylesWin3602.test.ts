@@ -207,7 +207,7 @@ end
 `;
     for (const [selector, opening] of [
       [".choice", ""],
-      [".chatreply", "  [[open chat]]\n"],
+      [".choice", "  [[open chat]]\n"],
     ] as const) {
       await showing(`scene start\n${opening}  Pick one.\n${pick}`, DESKTOP, async (page) => {
         await page.evaluate(() => window.styleRanks.click());
@@ -379,7 +379,7 @@ describe("a size an author sets on a built-in style that has a phone size", () =
     "shows at phone width (`%s`)",
     async (keyword) => {
       const line = "scene start\n  SAM: Hello there.\nend\n";
-      const sized = `${keyword} style.speakerinfo {\n  font_size = "77px"\n}\n${line}`;
+      const sized = `${keyword} style.dialogue {\n  (>> speakerinfo) {\n    font_size = "77px"\n  }\n}\n${line}`;
       const sizeOf = (source: string, viewport: typeof PHONE) =>
         showing(source, viewport, async (page) => {
           await page.evaluate(() => window.styleRanks.until(".speakerinfo"));
@@ -432,7 +432,7 @@ end
   test("covers the stage, or fills its slot, with no style of its own", async () => {
     await showing(ROOTS + STORY, DESKTOP, async (page) => {
       await page.evaluate(() => window.styleRanks.until(".page"));
-      const roots = [".main", ".notice", ".panel", ".page", ".layouttextbox", ".action"];
+      const roots = [".main", ".notice", ".panel", ".page", ".textbox", ".action"];
       for (const selector of roots) {
         const written = await page.evaluate((wanted) => window.styleRanks.inline(wanted), root(selector));
         expect(written, selector).toHaveLength(1);
@@ -440,7 +440,7 @@ end
         expect((await look(page, root(selector))).display, selector).toBe("flex");
       }
       const stage = await look(page, ".main");
-      for (const selector of [".notice", ".panel", ".layouttextbox"]) {
+      for (const selector of [".notice", ".panel"]) {
         const seen = await look(page, root(selector));
         expect([seen.position, seen.box], selector).toEqual(["absolute", stage.box]);
       }
@@ -449,12 +449,12 @@ end
   }, 120_000);
 
   test("takes the position and display an author writes", async () => {
-    const placed = ["main", "notice", "page", "panel", "layouttextbox"]
+    const placed = ["main", "notice", "page", "panel", "textbox"]
       .map((name) => `define style.${name} {\n  position = "relative"\n  display = "grid"\n}\n`)
       .join("");
     await showing(placed + ROOTS + STORY, DESKTOP, async (page) => {
       await page.evaluate(() => window.styleRanks.until(".page"));
-      for (const selector of [".main", ".notice", ".page", ".panel", ".layouttextbox"]) {
+      for (const selector of [".main", ".notice", ".page", ".panel", ".textbox"]) {
         const seen = await look(page, selector);
         expect([seen.position, seen.display], selector).toEqual(["relative", "grid"]);
       }

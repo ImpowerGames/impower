@@ -64,10 +64,14 @@ override style.button {
   background_color = "black" -- black at rest, hovered, pressed and focused
 }
 
-override style.speakerinfo {
-  font_size = "60px" -- 60px on a phone too, where the built-in size is smaller
+override style.dialogue {
+  (>> speakerinfo) {
+    font_size = "60px" -- 60px on a phone too, where the built-in size is smaller
+  }
 }
 ```
+
+A part of a built-in layout, such as `speakerinfo` in `dialogue`, has its built-in look only inside that layout, so its values are set in a block of the layout's style.
 
 What you leave out keeps its built-in value. To give a state a look of its own, write that state: `(@hovered) { background_color = "navy" }`.
 
@@ -106,8 +110,10 @@ override style.button {
   }
 }
 
-override style.choice {
-  (@before) { background_color = "transparent" } -- no tint
+override style.choices {
+  (>> choice) {
+    (@before) { background_color = "transparent" } -- no tint
+  }
 }
 ```
 
@@ -253,7 +259,7 @@ An element appears when it gains its content, when its layout opens with no `usi
 
 A layout that closes, an entry of a [`stream` or a `cast`](./Streams.md), an element that `#clear` empties and the content of an `if`, a `match` or a `for` give up their room as they start to leave: what stays and what arrives are placed as if they were gone. Each keeps its own size and place until its `@hide` ends, is drawn under what takes its place and takes no clicks. It also keeps the look that `@showing`, `@variant` and `@speaker` gave it, changed only by its `@hide`. When the box around it changes size in one step, or a stream around it scrolls to its new end, it stays where it was on the screen; when the box glides there by a `layout` transition, it goes along.
 
-What comes back while it is still leaving turns round. A layout that opens again before it has closed, a character whose entry returns to a cast, the branch of an `if` or a `match` that holds again and the item of a `for` that is put back start from the look the old one has at that moment, not from their `@initial`, and move to their settled look in the time their `@show` gives them. The old one is gone in that same frame, so nothing is on screen twice. In an element with `#swap=wait` it does not wait for the old one it goes on from, only for whatever else is leaving. The same goes for each element inside: one that the old one also had goes on from its look, and one it did not have arrives from its own `@initial`. When the return plays an animation instead, by a `using`, a `with` or an `animation` in its style, the animation plays from its start.
+What comes back while it is still leaving turns round. A layout that opens again before it has closed, a character whose entry returns to a cast, the branch of an `if` or a `match` that holds again and the item of a `for` that is put back start from the look the old one has at that moment, not from their `@initial`, and move to their settled look in the time their `@show` gives them. The old one is gone in that same frame, so nothing is on screen twice. An element that stays in its layout turns round in the same way: one that a line shows again while its `[[hide]]` is still playing its `@hide`, and one that `#clear` emptied and that gets new content while it is still leaving. In an element with `#swap=wait` it does not wait for the old one it goes on from, only for whatever else is leaving. The same goes for each element inside: one that the old one also had goes on from its look, and one it did not have arrives from its own `@initial`. When the return plays an animation instead, by a `using`, a `with` or an `animation` in its style, the animation plays from its start.
 
 The blocks apply to the element that appears or leaves and to everything inside it, so a child can change only while its parent arrives. An arrival lasts as long as the longest transition or finite animation it starts, on the element or inside it. Here the typing dots show while the bubble fades in, and are gone once it has arrived:
 
@@ -430,12 +436,16 @@ Each theme entry is a custom property too, named `__theme_` followed by its kind
 
 ## Appearance
 
-| Prop Name   | What it does                                                           | Supported Values     |
-| ----------- | ---------------------------------------------------------------------- | -------------------- |
-| `displayed` | Controls if the element is displayed (and takes up space).             | `true`, `false`      |
-| `visible`   | Controls if the element is visible or invisible.                       | `true`, `false`      |
-| `overflow`  | Controls if content should overflow or be clipped to its bounding box. | `true`, `false`      |
-| `opacity`   | Controls how transparent the element is.                               | `1`, `0`, `<number>` |
+| Prop Name    | What it does                                                           | Supported Values                                                |
+| ------------ | ---------------------------------------------------------------------- | --------------------------------------------------------------- |
+| `displayed`  | Controls if the element is displayed (and takes up space).             | `true`, `false`                                                 |
+| `visible`    | Controls if the element is visible or invisible.                       | `true`, `false`                                                 |
+| `overflow`   | Controls if content should overflow or be clipped to its bounding box. | `true`, `false`, `visible`, `hidden`, `clip`, `scroll`, `auto`  |
+| `overflow_x` | Like `overflow`, for the left and right sides only.                    | `true`, `false`, `visible`, `hidden`, `clip`, `scroll`, `auto`  |
+| `overflow_y` | Like `overflow`, for the top and bottom only.                          | `true`, `false`, `visible`, `hidden`, `clip`, `scroll`, `auto`  |
+| `opacity`    | Controls how transparent the element is.                               | `1`, `0`, `<number>`                                            |
+
+> For `overflow`, `true` is the same as `"visible"` and `false` the same as `"clip"`. Set `"auto"` to let the player scroll content that does not fit.
 
 > Setting `visible` to `false` hides the element, but still reserves space for it. To remove it entirely from the layout so that no space is reserved for it, set `displayed` to `false` instead.
 

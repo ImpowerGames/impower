@@ -115,7 +115,7 @@ impl Changes {
 impl Heap {
     /// The tables and cells made or written since this was last called, for the snapshot that is about to be taken.
     ///
-    /// A table is listed when it was made, when it was handed out to be written through [`Heap::table_mut`], and when [`Heap::length`] kept a new border for it. A field the host wrote through [`Heap::set_host_field`] lists nothing. A cell is listed when it was made and when [`Heap::set_cell`] wrote it. A table or cell that was freed since is not listed.
+    /// A table is listed when it was made, when it was handed out to be written through [`Heap::table_mut`] or [`Heap::own_table_mut`], and when [`Heap::length`] kept a new border for it. A field the host wrote through [`Heap::set_host_field`] lists nothing. A cell is listed when it was made and when [`Heap::set_cell`] wrote it. A table or cell that was freed since is not listed.
     ///
     /// ```
     /// use spark_vm::heap::{Heap, Table};
@@ -343,6 +343,28 @@ mod tests {
         assert_eq!(heap.take_dirty(), Dirty::default());
         assert_eq!(heap.take_written(), Written::default());
         assert_eq!(heap.take_changed(), [table]);
+    }
+
+    #[test]
+    fn a_write_of_a_library_function_s_own_is_a_change_for_the_next_snapshot_alone() {
+        let mut heap = Heap::new();
+        let place = heap.new_table(Table::new());
+        let _ = heap.take_dirty();
+        heap.track_writes(Tracking::On);
+        heap.track_changes(Tracking::On);
+        let before = heap.version_of(place).unwrap();
+        heap.retain_version(before);
+
+        let mut own = heap.own_table_mut(place).unwrap();
+        own.set(Value::Number(1.0), Value::Number(2.0)).unwrap();
+        drop(own);
+
+        assert_eq!(heap.take_dirty().tables, [place]);
+        assert_eq!(heap.take_written(), Written::default());
+        assert!(heap.take_changed().is_empty());
+        let kept = heap.version(before).unwrap();
+        assert_eq!(kept.get(Value::Number(1.0)), Value::Nil);
+        heap.release_version(before);
     }
 
     #[test]

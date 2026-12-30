@@ -373,7 +373,15 @@ export interface Pause {
   ms: number;
   busyBefore?: number;
   busyAfter?: number;
+  busyInOwnTask?: boolean;
 }
+
+const beBusy = async (ms = 0, inOwnTask = false): Promise<void> => {
+  if (inOwnTask) {
+    await new Promise<void>((resolve) => setTimer(resolve));
+  }
+  spend(ms);
+};
 
 const holdGame = (paused: boolean) => {
   const now = performance.now() / 1000;
@@ -451,13 +459,13 @@ async function follow(selector: string, ms: number, pause?: Pause): Promise<Foll
     const at = performance.now() - start;
     if (paused === "no" && at >= pause!.at) {
       paused = "yes";
-      spend(pause!.busyBefore ?? 0);
+      await beBusy(pause!.busyBefore, pause!.busyInOwnTask);
       held.push(performance.now() - start);
       last.at = performance.now();
       holdGame(true);
     } else if (paused === "yes" && performance.now() - start - held[0]! >= pause!.ms) {
       paused = "over";
-      spend(pause!.busyAfter ?? 0);
+      await beBusy(pause!.busyAfter, pause!.busyInOwnTask);
       held.push(performance.now() - start);
       last.at = performance.now();
       holdGame(false);

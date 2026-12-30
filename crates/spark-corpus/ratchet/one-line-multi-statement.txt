@@ -1,0 +1,13 @@
+bare-reassign-multi-target-multi-rhs-on-same-line
+bare-reassign-multi-target-swap-on-same-line-basic-luau-line-46
+iife-with-multi-statement-one-line-body
+local-return-on-one-line
+multi-target-local-return-on-one-line
+multiple-locals-return-on-one-line
+nested-function-definition-return-on-one-line
+regression-multi-line-body-still-works
+regression-multi-rhs-for-single-lhs-still-parses-as-one-stmt
+same-line-bare-reassignment-doesn-t-swallow-following-if
+three-same-line-bare-reassignments-inside-iife
+two-same-line-bare-reassignments-at-top-level
+two-same-line-bare-reassignments-inside-iife-basic-luau-line-43

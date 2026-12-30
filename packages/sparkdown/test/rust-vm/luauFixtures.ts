@@ -5,6 +5,7 @@ export const TABLE_RULES = new URL("./luau/tableRules.txt", import.meta.url);
 export const NUMBER_TEXT = new URL("./luau/numberText.txt", import.meta.url);
 export const NUMBER_READ = new URL("./luau/numberRead.txt", import.meta.url);
 export const OPERATOR_RULES = new URL("./luau/operatorRules.txt", import.meta.url);
+export const LIBRARY_RULES = new URL("./luau/libraryRules.txt", import.meta.url);
 
 const RANDOM_TITLE = "random ";
 
@@ -34,6 +35,8 @@ const NUMBER = /^-?\d+(?:\.\d+)?(?:e[+-]?\d+)?$/;
 const STRING = /^s:[A-Za-z0-9_.+-]*$/;
 const TABLE_KEY = /^t:[1-4]$/;
 const HELD = /^m:[a-z]+[0-9]?$/;
+const BYTES = /^x:(?:[0-9a-f]{2})*$/;
+const FUNCTION = /^f:[a-z0-9.]+$/;
 
 const PRELUDE = `
 local T = {{}, {}, {}, {}}
@@ -274,6 +277,45 @@ export const playedOperators = (vm: LuauVm, cases: readonly Pick<OperatorCase, "
   return results;
 };
 
+const LIBRARY = `
+local function token(v)
+  if type(v) == "string" then
+    if string.match(v, "^[%w_.+-]*$") then return "s:" .. v end
+    return "x:" .. (string.gsub(v, ".", function(c) return string.format("%02x", string.byte(c)) end))
+  end
+  if type(v) == "number" or type(v) == "boolean" or v == nil then return tostring(v) end
+  return type(v)
+end
+local function run(f, ...)
+  local given = table.pack(pcall(f, ...))
+  if not given[1] and type(given[2]) == "string" and string.match(given[2], "^[ -~]*$") then return print("! " .. given[2]) end
+  local shown = { given[1] and "=" or "!!" }
+  for i = 2, given.n do shown[i] = token(given[i]) end
+  print(table.concat(shown, " "))
+end
+`;
+
+const libraryValue = (token: string): string => {
+  if (token === "t:") return "{}";
+  if (FUNCTION.test(token)) return token.slice(2);
+  if (BYTES.test(token)) return luauBytes(token.slice(2));
+  return luauValue(token);
+};
+
+export const playedLibrary = (vm: LuauVm, cases: readonly Pick<OperatorCase, "op" | "operands">[]): string[] => {
+  const results: string[] = [];
+  for (let from = 0; from < cases.length; from += 256) {
+    const lines = cases
+      .slice(from, from + 256)
+      .map(({ op, operands }) => `run(${[op, ...operands.map(libraryValue)].join(", ")})`);
+    const run = vm([LIBRARY, ...lines].join("\n"));
+    if (run.status !== "ok") throw new Error(`The official Luau VM raised ${run.error} for a library function.`);
+    if (run.prints.length !== lines.length) throw new Error("A library function that was called printed a line of its own.");
+    results.push(...run.prints);
+  }
+  return results;
+};
+
 export const parseReadCases = (text: string): ReadCase[] =>
   text
     .split("\n")
@@ -294,7 +336,7 @@ export const parseOperatorCases = (text: string): OperatorCase[] =>
     .split("\n")
     .filter((line) => line !== "")
     .map((line) => {
-      const at = line.search(/ [=!] /);
+      const at = line.search(/ (?:=|!!?)(?: |$)/);
       if (at < 0) throw new Error(`The line ${JSON.stringify(line)} is no operator, its operands and what it gives.`);
       const [op, ...operands] = line.slice(0, at).split(" ");
       if (op === undefined) throw new Error(`The line ${JSON.stringify(line)} names no operator.`);
@@ -348,6 +390,8 @@ export const heldNumberCases = (): NumberCase[] => parseNumberCases(readFileSync
 export const heldReadCases = (): ReadCase[] => parseReadCases(readFileSync(NUMBER_READ, "utf8"));
 
 export const heldOperatorCases = (): OperatorCase[] => parseOperatorCases(readFileSync(OPERATOR_RULES, "utf8"));
+
+export const heldLibraryCases = (): OperatorCase[] => parseOperatorCases(readFileSync(LIBRARY_RULES, "utf8"));
 
 const random = (seed: number): ((below: number) => number) => {
   let state = seed >>> 0;
@@ -595,5 +639,103 @@ export const operatorsToRecord = (): Pick<OperatorCase, "op" | "operands">[] => 
     ...pairs(["concat"], JOINED, JOINED),
     ...["unm", "len", "not"].flatMap((op) => SINGLE.map((a) => ({ op, operands: [a] }))),
     ...heldOperators(),
+  ];
+};
+
+const PLACES = [
+  "0", "-0", "0.5", "-0.5", "1", "-1", "2", "3.7", "-3.7", "2.5", "-2.5", "100.25", "0.49999999999999994", "1e-7", "1e300",
+  "-1e300", "4503599627370497.5", "inf", "-inf", "nan", "s:10", "s:0x10",
+];
+const UNFIT = ["s:abc", "nil", "true", "t:", "f:print"];
+const PLACED = ["0", "-0", "1", "-1", "2.5", "-3", "10", "1e10", "inf", "-inf", "nan"];
+const OF_ONE = [
+  "abs", "acos", "asin", "atan", "ceil", "cos", "cosh", "deg", "exp", "floor", "frexp", "isfinite", "isinf", "isnan", "log",
+  "log10", "modf", "noise", "rad", "round", "sign", "sin", "sinh", "sqrt", "tan", "tanh",
+].map((name) => `math.${name}`);
+const OF_TWO = ["atan2", "fmod", "ldexp", "log", "max", "min", "pow"].map((name) => `math.${name}`);
+const OF_SEVERAL: readonly (readonly [name: string, operands: string])[] = [
+  ...["0 0 1", "5 0 1", "-5 0 1", "0.5 0 1", "nan 0 1", "1 2 1", "1 nan 2", "1 1 1", "1 0", "s:5 s:0 s:1"].map(
+    (operands) => ["math.clamp", operands] as const,
+  ),
+  ...["0 10 0", "0 10 1", "0 10 0.5", "10 0 0.1", "0.1 0.3 1", "1 2", "0 inf 0", "nan 1 1"].map(
+    (operands) => ["math.lerp", operands] as const,
+  ),
+  ...["5 0 10 0 100", "5 0 0 0 1", "0 0 0 0 1", "-1 0 10 5 6", "1 2 3 4", "1 2 3 4 t:"].map(
+    (operands) => ["math.map", operands] as const,
+  ),
+  ...["1 5 3", "1 nan 3", "nan 1", "s:3 2 1", "1 2 t:", "1 nil 3"].flatMap((operands) => [
+    ["math.max", operands] as const,
+    ["math.min", operands] as const,
+  ]),
+  ...["", "0.5 0.5", "0.5 0.5 0.5", "0.5 nil 0.5", "0.5 0.5 nil", "300.7 1e9 0.3", "1e20 0.5 0.5", "-3.2 7.7 100.1", "0.1 t:", "0.1 0.1 s:x"].map(
+    (operands) => ["math.noise", operands] as const,
+  ),
+  ...["0", "-5", "5 1", "1 2 3", "s:x", "1 s:x", "nil", "-2147483648 2147483647", "-inf inf", "5 nan"].map((operands) => ["math.random", operands] as const),
+  ...["", "s:x", "nil"].map((operands) => ["math.randomseed", operands] as const),
+  ...["", "nil", "false", "true", "1 2 3", "nil s:no", "false 5", "false t:", "false nil"].map((operands) => ["assert", operands] as const),
+  ...["", "s:no", "s:no 0", "s:no 1", "s:no 99", "s:no -1", "5", "5 0", "t:", "nil", "true", "s:no t:", "s:no s:0", "5 1", "5 -1", "nan 0", "-0 0", "x:ff00 0", "x:ff00", "s:nil 0", "s:true", "s:table 0", "true 1"].map(
+    (operands) => ["error", operands] as const,
+  ),
+  ...["-1", "99", "t:", "s:x"].map((operands) => ["getfenv", operands] as const),
+  ...["", "1", "t: t:", "f:print t:", "99 t:", "-1 t:"].map((operands) => ["setfenv", operands] as const),
+  ...["", "nil", "5", "s:a", "t:", "f:print"].flatMap((operands) =>
+    ["ipairs", "next", "pairs", "rawlen", "type", "typeof"].map((name) => [name, operands] as const),
+  ),
+  ...["", "nil", "5", "t:", "f:print"].map((operands) => ["getmetatable", operands] as const),
+  ...["", "nil", "true", "false", "1", "t:"].map((operands) => ["newproxy", operands] as const),
+  ...["t: nil", "t: 1", "t: s:x", "t: nan"].map((operands) => ["next", operands] as const),
+  ...["", "nil", "5", "f:tostring 5", "f:error s:no", "f:error t:", "f:error s:no 0", "f:pcall", "f:pcall f:error s:no", "f:select 9"].map(
+    (operands) => ["pcall", operands] as const,
+  ),
+  ...["", "f:tostring", "f:tostring 5", "f:tostring f:tostring 5", "f:error f:tostring s:no", "f:error f:error s:no", "f:error f:type t:", "nil f:tostring", "f:error f:pcall s:no", "f:error f:select 9", "f:error f:type 5 0", "f:error f:type 5", "f:error f:error 5 0", "f:select f:type 9", "5 f:tostring", "f:tostring t:"].map(
+    (operands) => ["xpcall", operands] as const,
+  ),
+  ...["", "1", "1 1", "1 s:1", "nan nan", "0 -0", "nil nil", "t: t:", "s:a s:a"].map((operands) => ["rawequal", operands] as const),
+  ...["", "t:", "t: 1", "t: nil", "s:a 1", "1 1"].map((operands) => ["rawget", operands] as const),
+  ...["", "t:", "t: 1", "t: 1 2", "t: nil 1", "t: nan 1", "s:a 1 1"].map((operands) => ["rawset", operands] as const),
+  ...["", "nil", "s:x", "x:23 1 2", "x:2378 1 2", "s:2 1 2 3", "0", "1", "1 5 6", "2 5 6", "9 5 6", "-1 5 6", "-2 5 6", "-3 5 6", "1.9 5 6", "x:23"].map(
+    (operands) => ["select", operands] as const,
+  ),
+  ...["", "t:", "t: nil", "t: t:", "t: 1", "1 t:", "nil nil"].map((operands) => ["setmetatable", operands] as const),
+  ...["", "nil", "true", "5", "-0", "1e-7", "1e21", "nan", "inf", "s:a"].map((operands) => ["tostring", operands] as const),
+  ...["t:", "t: 1 3", "t: 3 1", "t: -1 1", "t: 1 1e7", "t: 1 1e300", "t: 1 7998", "t: 1 8000", "t: 1 1000000", "t: -inf inf", "t: 1e15 1e15", "t: 2147483647 1e300", "t: nan nan", "t: s:x", "t: 1 t:", "s:a", ""].map((operands) => ["unpack", operands] as const),
+];
+const READ_IN_BASES = [
+  ...["s:10", "s:0x10", "s:0X1f", "s:0x", "s:0xg", "s:zz", "s:Zz", "s:-ff", "s:+7", "s:-", "s:", "s:8", "s:1.5", "s:12", "10", "1.5", "nil", "t:"].flatMap(
+    (text) => ["2", "8", "16", "36"].map((base) => `${text} ${base}`),
+  ),
+  ...["x:202b3720", "x:0b0c370d0a", "x:370078", "x:3720 37", "x:2d2031", "x:20", "x:00"].map((text) => `${text.split(" ").join("")} 8`),
+  ...["s:ffffffffffffffff", "s:10000000000000000", "s:ffffffffffffffffffff", "s:-ffffffffffffffffffff", "s:-1", "s:8000000000000001"].map(
+    (text) => `${text} 16`,
+  ),
+  ...["", "nil", "t:", "s:1 1", "s:1 37", "s:1 0", "s:1 -2", "s:1 s:10", "s:1 t:", "s:1e1 10.7", "s:-1 10", "s:1 nil", "s:7 8.9", "5", "s:x"],
+];
+const CURVES = [
+  "acos", "asin", "atan", "cos", "cosh", "exp", "log", "log10", "sin", "sinh", "sqrt", "tan", "tanh",
+].map((name) => `math.${name}`);
+
+const drawnCurves = (): Pick<OperatorCase, "op" | "operands">[] =>
+  CURVES.flatMap((op, at) => {
+    const next = random(3041 + at);
+    const within = op === "math.acos" || op === "math.asin" ? 1 : 40;
+    return Array.from({ length: 40 }, () => {
+      const number = ((next(0x40000000) / 0x20000000 - 1) * within).toPrecision(12);
+      return { op, operands: [String(Number(number))] };
+    });
+  });
+
+const isSettled = ({ op, operands }: Pick<OperatorCase, "op" | "operands">): boolean =>
+  op !== "math.frexp" || !["inf", "-inf", "nan"].includes(operands[0]!);
+
+export const libraryToRecord = (): Pick<OperatorCase, "op" | "operands">[] => {
+  const split = (operands: string): string[] => (operands === "" ? [] : operands.split(" "));
+  return [
+    ...OF_ONE.flatMap((op) => [...PLACES, ...UNFIT].map((a) => ({ op, operands: [a] }))).filter(isSettled),
+    ...OF_ONE.map((op) => ({ op, operands: [] })),
+    ...OF_TWO.flatMap((op) => PLACED.flatMap((a) => PLACED.map((b) => ({ op, operands: [a, b] })))),
+    ...OF_TWO.map((op) => ({ op, operands: ["1", "s:x"] })),
+    ...OF_SEVERAL.map(([op, operands]) => ({ op, operands: split(operands) })),
+    ...READ_IN_BASES.map((operands) => ({ op: "tonumber", operands: split(operands) })),
+    ...drawnCurves(),
   ];
 };

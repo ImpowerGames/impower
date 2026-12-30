@@ -77,6 +77,7 @@
 .agents/test/skills/clean-worktrees/run-pointers.test.mjs
 .agents/test/skills/clean-worktrees/session-clones.test.mjs
 .agents/test/skills/clean-worktrees/ticket-folders.test.mjs
+.agents/test/skills/clean-worktrees/worktrees-only.test.mjs
 .agents/test/skills/context-loading.test.mjs
 .agents/test/skills/coordinator-launch.test.mjs
 .agents/test/skills/drive-vscode-web/driver.test.mjs

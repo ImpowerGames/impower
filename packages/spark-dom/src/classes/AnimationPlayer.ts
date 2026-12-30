@@ -6,6 +6,7 @@ import { getCssTokenValue } from "../utils/getCssTokenValue";
 import type AnimationHold from "./AnimationHold";
 import { getMilliseconds } from "../utils/getMilliseconds";
 import { keepAnimation } from "../utils/keepAnimation";
+import { PAGE_TICK_PROPERTY } from "../utils/tickWithPage";
 
 export interface AnimationInstance {
   element: Element;
@@ -68,7 +69,7 @@ export const getEffectTiming = (timing: AnimationTiming): EffectTiming => {
 
 const MOVEMENT = new Set(["transform", "translate", "rotate", "scale"]);
 
-const KEYFRAME_TIMING = new Set(["offset", "easing", "composite"]);
+const KEYFRAME_TIMING = new Set(["offset", "easing", "composite", PAGE_TICK_PROPERTY]);
 
 const keyframesWith = (
   keyframes: Keyframe[],

@@ -133,6 +133,11 @@ export class LeavingElements {
     return leaver?.written.has(name) ? leaver.look.get(name) : undefined;
   }
 
+  heldLook(el: Element): ReadonlyMap<string, string> {
+    const { written, look } = this._leaving.get(el as HTMLElement) ?? {};
+    return new Map([...(look ?? [])].filter(([name]) => written?.has(name)));
+  }
+
   get removed(): HTMLElement[] {
     return [...this._leaving.keys()].filter((el) => el.getAttribute(LEAVING_ATTRIBUTE) === REMOVED);
   }

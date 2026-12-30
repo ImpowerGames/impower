@@ -1,4 +1,5 @@
 import { DEFAULT_OPTIONAL_DEFINITIONS } from "@impower/spark-engine/src/game/modules/DEFAULT_OPTIONAL_DEFINITIONS";
+import { DEFAULT_SCHEMA_DEFINITIONS } from "@impower/spark-engine/src/game/modules/DEFAULT_SCHEMA_DEFINITIONS";
 import { expect } from "vitest";
 import { SparkdownCompiler } from "../../src/compiler/SparkdownCompiler";
 import type { SparkDiagnostic } from "../../src/compiler/types/diagnosticTypes";
@@ -30,7 +31,7 @@ export const compilerOf = (files: Readonly<Record<string, string>>): SparkdownCo
   const compiler = new SparkdownCompiler();
   compiler.configure({
     useBuiltinsPrelude: true,
-    definitions: { optionals: DEFAULT_OPTIONAL_DEFINITIONS },
+    definitions: { optionals: DEFAULT_OPTIONAL_DEFINITIONS, schemas: DEFAULT_SCHEMA_DEFINITIONS },
     files: [
       ...Object.entries(files).map(([uri, text]) => {
         const type = ASSET_TYPES[uri.replace(/^.*\./, "")];

@@ -171,7 +171,7 @@ describe("the preview at a line where the run ends", () => {
     async (_name, source, badge) => {
       const h = await open(`${OPEN_TEXTSTREAM}${source}`);
       const lines = () =>
-        [...h.overlay.querySelectorAll(".textstreamend")].map(
+        [...h.overlay.querySelectorAll(".closing")].map(
           (el: Element) => el.textContent,
         );
       try {
@@ -193,10 +193,10 @@ describe("the preview at a line where the run ends", () => {
     try {
       const frame = await previewAt(h, 5);
       expect(frame.badge).toBe("End of story");
-      const column = h.overlay.querySelector(".textstreamcolumn");
+      const column = h.overlay.querySelector(".page");
       expect(column, h.overlay.innerHTML).not.toBeNull();
       expect([...column!.children].map((el) => el.className)).toEqual([
-        "textstreamend muted",
+        "closing muted",
       ]);
       expect(column!.textContent).toBe("End of story");
     } finally {

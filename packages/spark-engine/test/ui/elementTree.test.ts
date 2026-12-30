@@ -2,7 +2,7 @@ import { describe, expect, test } from "vitest";
 import type { Element } from "../../src/game/modules/ui/classes/helpers/Element";
 import { ElementTree } from "../../src/game/modules/ui/tree/ElementTree";
 
-function treeOf() {
+function treeOf(layouts = new Map<Element, string>()) {
   const leaving = new Set<Element>();
   const marked = new Set<string>();
   const slotPaths = new Set<string>();
@@ -19,6 +19,13 @@ function treeOf() {
         if (leaving.has(node)) return true;
       }
       return false;
+    },
+    (el) => {
+      for (let node: Element | null = el; node; node = node.parent) {
+        const name = layouts.get(node);
+        if (name) return { element: node, key: name, name };
+      }
+      return undefined;
     },
   );
   const root = tree.create(null, "e", "div", "");
@@ -145,10 +152,55 @@ describe("the searches", () => {
     const box = add(root, "dialogue");
     expect(ids(tree.findElements("dialogue", true))).toEqual([box.id]);
     expect(ids(tree.entryTargets([stream], "dialogue"))).toEqual([entry.id]);
-    expect(ids(tree.displayTargetElements(root, "dialogue"))).toEqual([box.id, actor.id]);
     expect(tree.insideStream(entry)).toBe(true);
     expect(tree.insideCast(actor)).toBe(true);
     expect(tree.insideStream(box)).toBe(false);
+  });
+
+  test("the text page is the `page` of the open `textstream`, and a write reaches neither it nor what it holds", () => {
+    const layouts = new Map<Element, string>();
+    const { tree, root, add, ids, leaving } = treeOf(layouts);
+    const album = add(root, "album");
+    layouts.set(album, "album");
+    const authored = add(album, "page");
+    const authoredLine = add(authored, "line");
+    expect(tree.page()).toBeUndefined();
+    const going = add(root, "textstream");
+    layouts.set(going, "textstream");
+    add(going, "page");
+    leaving.add(going);
+    const stream = add(root, "textstream");
+    layouts.set(stream, "textstream");
+    const page = add(add(stream, "frame"), "page");
+    const line = add(page, "line");
+    tree.notePageElement(line);
+    expect(tree.page()).toBe(page);
+    expect(ids(tree.pagesIn(album))).toEqual([]);
+    expect(ids(tree.findElements("page", true))).toEqual([authored.id]);
+    expect(ids(tree.findElements("line", true))).toEqual([authoredLine.id]);
+    expect(ids(tree.textElements("line"))).toEqual([authoredLine.id]);
+  });
+
+  test("a root gives way to the element of its name inside it, and answers to the name without one", () => {
+    const layouts = new Map<Element, string>();
+    const { tree, root, add, ids } = treeOf(layouts);
+    const hud = add(root, "hud");
+    layouts.set(hud, "hud");
+    tree.noteLayoutRoot(hud, "");
+    expect(ids(tree.findElements("hud"))).toEqual([hud.id]);
+    expect(ids(tree.findElements("hud", true))).toEqual([]);
+    const element = add(hud, "hud");
+    expect(ids(tree.findElements("hud"))).toEqual([element.id]);
+    expect(ids(tree.findElements("hud", true))).toEqual([element.id]);
+    const menu = add(root, "menu");
+    layouts.set(menu, "menu");
+    tree.noteLayoutRoot(menu, "menu");
+    add(root, "row menu");
+    expect(ids(tree.findElements("menu", true))).toEqual([menu.id]);
+    expect(ids(tree.findElements("menu"))).toEqual([menu.id]);
+    const classed = add(menu, "row menu");
+    expect(ids(tree.findElements("menu"))).toContain(classed.id);
+    expect(ids(tree.findElements("menu"))).not.toContain(menu.id);
   });
 
   test("a line takes the elements its labels admit, and a clear reaches them by their marks", () => {

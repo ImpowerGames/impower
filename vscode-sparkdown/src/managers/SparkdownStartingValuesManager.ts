@@ -1,3 +1,13 @@
+import type { ChangeStartingValuesParams } from "@impower/spark-editor-protocol/src/protocols/preview/ChangeStartingValuesMessage";
+import {
+  forgetPlayedScene,
+  forgetPlayedValues,
+  movePlayedPlaceLines,
+  playedPlaceLinesOf,
+  playedValuesFrom,
+  recordPlayedValues,
+  type PlayedValues,
+} from "@impower/sparkdown/src/program/playedValues";
 import {
   changeStartingValues,
   movePlaceLines,
@@ -10,6 +20,12 @@ import { documentLines } from "../utils/documentLines";
 import { mapLineSpan, type LineSpan } from "../utils/routePins";
 
 const STARTING_VALUES_STATE_KEY = "sparkdown.gamePreview.startingValues";
+const PLAYED_VALUES_STATE_KEY = "sparkdown.gamePreview.playedValues";
+
+export interface KeptStartingValues {
+  values: StartingValues;
+  played: PlayedValues;
+}
 
 interface PlaceLineMark {
   line: number;
@@ -29,7 +45,7 @@ export class SparkdownStartingValuesManager {
 
   protected _marksOfOpenDocuments = new Map<string, PlaceLineMark[]>();
 
-  protected _onDidChangeValues = new vscode.EventEmitter<StartingValues>();
+  protected _onDidChangeValues = new vscode.EventEmitter<KeptStartingValues>();
   readonly onDidChangeValues = this._onDidChangeValues.event;
 
   activate(context: vscode.ExtensionContext) {
@@ -54,32 +70,66 @@ export class SparkdownStartingValuesManager {
     );
   }
 
-  async change(start: string, changes: Record<string, string | null>) {
-    const values = changeStartingValues(this.values, start, changes);
-    const saved = this.store(values);
+  get played(): PlayedValues {
+    return playedValuesFrom(this._workspaceState?.get(PLAYED_VALUES_STATE_KEY));
+  }
+
+  async change({
+    start,
+    changes,
+    forget,
+    forgetAll,
+  }: ChangeStartingValuesParams) {
+    const played = this.played;
+    await this.keep({
+      values: changeStartingValues(this.values, start, changes),
+      played: forgetAll
+        ? forgetPlayedScene(played, start)
+        : forgetPlayedValues(played, start, forget ?? []),
+    });
+  }
+
+  async recordPlayed(run: PlayedValues) {
+    await this.keep({
+      values: this.values,
+      played: recordPlayedValues(this.played, run),
+    });
+  }
+
+  protected async keep(kept: KeptStartingValues) {
+    const saved = this.store(kept);
     for (const document of vscode.workspace.textDocuments) {
-      this.markOpenDocument(document, values);
+      this.markOpenDocument(document, kept);
     }
     await saved;
   }
 
-  protected async store(values: StartingValues) {
-    if (!this._workspaceState) {
+  protected async store({ values, played }: KeptStartingValues) {
+    const state = this._workspaceState;
+    if (!state) {
       throw new Error(
         "Starting values are not kept before the extension activates",
       );
     }
-    await this._workspaceState.update(STARTING_VALUES_STATE_KEY, values);
-    this._onDidChangeValues.fire(this.values);
+    await Promise.all([
+      state.update(STARTING_VALUES_STATE_KEY, values),
+      state.update(PLAYED_VALUES_STATE_KEY, played),
+    ]);
+    this._onDidChangeValues.fire({ values: this.values, played: this.played });
   }
 
   protected markOpenDocument(
     document: vscode.TextDocument,
-    values = this.values,
+    { values, played }: KeptStartingValues = this,
   ) {
     const uri = document.uri.toString();
     const lines = documentLines(document);
-    const marks = placeLinesOf(values, uri)
+    const marks = [
+      ...new Set([
+        ...placeLinesOf(values, uri),
+        ...playedPlaceLinesOf(played, uri),
+      ]),
+    ]
       .filter((line) => line < lines.lineCount)
       .map((line) => ({ line, span: lines.lineSpan(line) }));
     if (marks.length > 0) {
@@ -107,9 +157,12 @@ export class SparkdownStartingValuesManager {
       }
     }
     this._marksOfOpenDocuments.set(uri, moved);
-    const values = this.values;
-    const next = movePlaceLines(values, uri, moves);
-    if (next !== values) {
+    const { values, played } = this;
+    const next = {
+      values: movePlaceLines(values, uri, moves),
+      played: movePlayedPlaceLines(played, uri, moves),
+    };
+    if (next.values !== values || next.played !== played) {
       this.store(next).catch(console.error);
     }
   }

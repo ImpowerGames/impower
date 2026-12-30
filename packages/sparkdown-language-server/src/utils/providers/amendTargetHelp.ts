@@ -23,6 +23,7 @@ import { getStack } from "@impower/textmate-grammar-tree/src/tree/utils/getStack
 import { type Tree } from "@lezer/common";
 import { type CompletionItem, CompletionItemKind, type Hover, MarkupKind, type Position } from "vscode-languageserver";
 import { kindLayoutText } from "./kindLayoutHelp";
+import { isRuleKey, ruleHeader } from "./styleRuleKey";
 
 const HEADER = new RegExp(
   String.raw`^[ \t]*(${AMEND_KEYWORDS.join("|")})[ \t]+([\w-]*)(?:([.]|[ \t]+)([\w@-]*))?$`,
@@ -77,7 +78,7 @@ const HEADER_PARTS: ReadonlySet<string> = new Set<SparkdownNodeName>([
   "LuauComponentKeyword",
 ]);
 
-const SHOWN_PROPERTIES = 20;
+const SHOWN_PROPERTIES = 40;
 
 const fieldsOf = (value: unknown): [string, unknown][] =>
   Object.entries(value ?? {}).filter(([key]) => !key.startsWith("$"));
@@ -86,19 +87,44 @@ const PATTERN_TEXT = /^[/](?:\\.|[^/\\\r\n])+[/][dgimsuvy]*$/;
 
 const MORPH_LISTS: ReadonlySet<string> = new Set(["keyframes", "clips", "paints"]);
 
+const referenceText = (value: object): string | undefined => {
+  const { $type, $name } = value as { $type?: unknown; $name?: unknown };
+  if (typeof $type !== "string" || typeof $name !== "string" || Object.keys(value).length !== 2) return undefined;
+  const isPictureWithOptions = $type === "filteredimage" && $name.includes(":");
+  return `${isPictureWithOptions ? "image" : $type}.${$name}`;
+};
+
 const valueText = (value: unknown): string => {
   if (typeof value === "string") return quoteScriptString(value);
   if (typeof value === "number") return luauNumberText(value);
   if (value === null || typeof value !== "object") return String(value);
-  const { $type, $name } = value as { $type?: unknown; $name?: unknown };
-  if (typeof $type === "string" && typeof $name === "string" && Object.keys(value).length === 2) {
-    const isPictureWithOptions = $type === "filteredimage" && $name.includes(":");
-    return `${isPictureWithOptions ? "image" : $type}.${$name}`;
-  }
+  const reference = referenceText(value);
+  if (reference !== undefined) return reference;
   const parts = Array.isArray(value)
     ? value.map(valueText)
     : fieldsOf(value).map(([key, field]) => `${luauKeyText(key)} = ${valueText(field)}`);
   return parts.length > 0 ? `{ ${parts.join(", ")} }` : "{}";
+};
+
+const ONE_LINE_BLOCK = 80;
+
+const indented = (text: string): string => text.replaceAll("\n", "\n  ");
+
+const blockText = (header: string, fields: readonly string[]): string => {
+  if (fields.length === 0) return `${header} {}`;
+  const line = `${header} { ${fields.join(", ")} }`;
+  if (line.length <= ONE_LINE_BLOCK && !line.includes("\n")) return line;
+  return `${header} {${fields.map((field) => indented(`\n${field}`)).join("")}\n}`;
+};
+
+const styleField = (key: string, value: unknown, headersAround: readonly string[] = []): { text: string; isBlock: boolean } => {
+  const table = { text: `${luauKeyText(key)} = ${valueText(value)}`, isBlock: false };
+  if (value === null || typeof value !== "object" || Array.isArray(value) || referenceText(value) !== undefined) return table;
+  const isRule = isRuleKey(key, headersAround);
+  const header = isRule ? ruleHeader(key) : luauKeyText(key);
+  const fields = fieldsOf(value).map(([name, field]) => styleField(name, field, [...headersAround, header]));
+  if (!isRule && !fields.some(({ isBlock }) => isBlock)) return table;
+  return { text: blockText(header, fields.map(({ text }) => text)), isBlock: true };
 };
 
 const writtenKeyframe = ({ translate, rotate, scale, color, ...rest }: TextEffectKeyframe): Record<string, unknown> => ({
@@ -124,11 +150,17 @@ const morphPropertyText = (morph: unknown, key: string, value: unknown): string 
   return valueText(key === "keyframes" && Array.isArray(value) && isChangeMorph(morph) ? changeKeyframes(value) : value);
 };
 
-const propertyText = (kind: string, entry: unknown, key: string, value: unknown): string | undefined => {
+const definitionValueText = (kind: string, entry: unknown, key: string, value: unknown): string | undefined => {
   if (kind === "morph") return morphPropertyText(entry, key, value);
   if (kind === "typewriter" && typeof value === "string" && PATTERN_TEXT.test(value)) return `@${value}`;
   if (kind === "texteffect" && key === "keyframes" && Array.isArray(value)) return valueText(value.map(writtenKeyframe));
   return valueText(value);
+};
+
+const propertyText = (kind: string, entry: unknown, key: string, value: unknown): string | undefined => {
+  if (kind === "style") return indented(styleField(key, value).text);
+  const text = definitionValueText(kind, entry, key, value);
+  return text === undefined ? undefined : `${luauKeyText(key)} = ${text}`;
 };
 
 const currentValues = (target: string, entry: unknown, runtime: Record<string, string> = {}): string[] => {
@@ -136,7 +168,7 @@ const currentValues = (target: string, entry: unknown, runtime: Record<string, s
   const known = new Map(
     fieldsOf(entry).flatMap(([key, value]): [string, string][] => {
       const text = propertyText(kind, entry, key, value);
-      return text === undefined ? [] : [[key, `${luauKeyText(key)} = ${text}`]];
+      return text === undefined ? [] : [[key, text]];
     }),
   );
   const fields = [

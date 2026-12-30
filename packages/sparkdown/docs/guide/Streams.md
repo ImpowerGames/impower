@@ -712,47 +712,48 @@ A character's `avatar` is a picture, written `image.` and the picture's name: `a
 
 ### Restyling the chat
 
-Each part of the chat is an element with a style of its own, and a style with the same name changes it, as for any built-in layout:
+The chat and its parts are styled in one style, `style.chat`, with a block for each part, as for any built-in layout:
 
 ```sparkdown
-override style.chatbubble {
-  background_color = "#3a3a3c"
-  padding = "10px 16px"
-}
-
-override style.chatavatar {
-  width = "48px"
-  height = "48px"
-}
-
-override style.chatthread {
-  gap = "12px"
+override style.chat {
+  background_color = "black"
+  (>> bubble) {
+    background_color = "#3a3a3c"
+    padding = "10px 16px"
+  }
+  (>> avatar) {
+    width = "48px"
+    height = "48px"
+  }
+  (>> thread) { gap = "12px" }
 }
 ```
 
-| Style | What it is |
-| --- | --- |
-| `chatwindow` | The whole chat: its width, background and text colour. |
-| `chatthread` | The stream that holds the messages: its spacing and padding. |
-| `chatmessage` | One message: its side, its arrival and its states. |
-| `chatrow` | The avatar and the message, side by side. |
-| `chatbody` | The speaker's name above the bubble, so the name lines up with the bubble whatever size the avatar is. |
-| `chatname` | The speaker's name above an incoming message. |
-| `chatavatar` | The speaker's picture. |
-| `chatbubble` | The bubble around the message. |
-| `chattyping` | The row of dots shown while a line types. |
-| `chatdot` | One dot. Its motion is the `dotpulse` animation. |
-| `chattext` | The message's words. |
-| `chatnote` | A line with no speaker. |
-| `chatreplies` | The strip of replies under the thread. |
-| `chatreply` | One reply. |
+A property written outside every block, such as the `background_color` above, is the whole chat's. The parts are:
 
-The thread's pacing is written on the layout's own stream, `stream.chatthread #advance=auto #stack=bottom`. A chat with other pacing, such as a longer `#pause` between messages, is a `replace layout chat` of your own, which takes the built-in one's place; write the props you want on its stream (see [A stream that advances by itself](#a-stream-that-advances-by-itself)).
+| Part | What it is |
+| --- | --- |
+| `thread` | The stream that holds the messages: its spacing and padding. |
+| `message` | One message: its side, its arrival and its states. |
+| `row` | The avatar and the message, side by side. |
+| `body` | The speaker's name above the bubble, so the name lines up with the bubble whatever size the avatar is. |
+| `name` | The line above an incoming message that holds the speaker's name: its spacing, size and opacity. |
+| `speakername` | The speaker's name in that line: its weight. |
+| `avatar` | The speaker's picture. |
+| `bubble` | The bubble around the message. |
+| `typing` | The row of dots shown while a line types. |
+| `dot` | One dot. Its motion is the `dotpulse` animation. |
+| `content` | The message's words. |
+| `note` | A line with no speaker. |
+| `replies` | The strip of replies under the thread. |
+| `choice` | One reply. |
+
+The thread's pacing is written on the layout's own stream, `stream.thread #advance=auto #stack=bottom`. A chat with other pacing, such as a longer `#pause` between messages, is a `replace layout chat` of your own, which takes the built-in one's place; write the props you want on its stream (see [A stream that advances by itself](#a-stream-that-advances-by-itself)).
 
 The chat's look comes from three states of an entry, which any stream's entries have:
 
-- `@typing` holds on an entry while its line types, from the moment the line starts until its last letter is typed or a click shows the whole line. The chat shows `chattyping` over the bubble and hides `chattext` under it, keeping its room.
-- `@speaker_repeated` holds on an entry whose speaker is the speaker of the entry just before it. The chat hides `chatname` under it. An entry after a line with no speaker is never `@speaker_repeated`.
+- `@typing` holds on an entry while its line types, from the moment the line starts until its last letter is typed or a click shows the whole line. The chat shows `typing` over the bubble and hides `content` under it, keeping its room.
+- `@speaker_repeated` holds on an entry whose speaker is the speaker of the entry just before it. The chat hides `name` under it. An entry after a line with no speaker is never `@speaker_repeated`.
 - `#variant=send` selects the player's own messages.
 
 An element named `avatar` in any stream's template shows the picture its entry's speaker names with `avatar`, so a thread of your own can show avatars too: `template.bubble #kind=dialogue { avatar { image }; text }`.

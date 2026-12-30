@@ -1,5 +1,7 @@
 a-function-in-a-table-in-column-0
 a-function-in-a-table-indented
+a-function-passed-to-a-call-in-column-0
+a-function-passed-to-a-call-indented
 a-local-s-function-in-column-0
 a-local-s-function-indented
 a-reassigned-function-in-column-0

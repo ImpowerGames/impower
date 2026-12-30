@@ -5,8 +5,11 @@
 
 extern crate alloc;
 
+mod arguments;
 mod base;
 mod bit32;
+#[cfg(test)]
+mod fixture;
 mod library;
 mod math;
 mod os;
