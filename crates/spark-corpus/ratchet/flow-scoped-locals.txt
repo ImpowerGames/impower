@@ -1,4 +1,12 @@
 calls-an-attributed-local-function-of-the-scene-named-like-a-st-a0369bc8
+compiles-and-reaches-the-target-the-scene-stored
+keeps-its-value-across-a-jump-to-a-label-of-the-scene
+keeps-the-local-it-captured-after-the-flow-diverts-away
+keeps-the-scene-s-parameter-and-local-after-a-divert
+keeps-them-in-a-scene-with-a-line-of-its-own-before-the-label
+keeps-them-when-a-store-guards-the-divert
 reads-a-scene-s-local-named-like-a-scene-not-that-scene-s-visit-count
 reads-and-writes-the-scene-s-local
+shares-the-scene-s-scope-through-a-tunnel
+writes-the-scene-s-local-through-a-tunnel-2edead01
 written-as-a-local-function-reads-and-writes-the-scene-s-local

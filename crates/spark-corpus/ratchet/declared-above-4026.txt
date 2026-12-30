@@ -1,1 +1,14 @@
+goes-to-the-one-above
+in-a-branch-that-assigns-above-the-only-local
+in-a-branch-that-assigns-between-two-locals
+in-a-branch-that-calls-a-local-function-and-a-local-s-method
+in-a-branch-that-compounds-steps-and-assigns-several
+in-a-jump-back-above-a-second-local
+in-a-scene-s-parameter-redeclared-below-a-branch
+in-each-pass-of-a-loop-past-a-jump-back-to-a-label-in-its-body
 in-the-condition-of-a-repeat-whose-body-redeclares-the-name
+in-the-text-of-a-line
+in-the-text-of-a-line-in-a-block
+past-a-jump-back-above-it-and-in-a-scene-entered-again
+reads-its-own-scene-s-local-when-a-tunnel-enters-the-scene
+tunnels-to-the-one-above

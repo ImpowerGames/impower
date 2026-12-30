@@ -1,0 +1,7 @@
+and-a-branch-s-parameter-keeps-its-own-value-between-two-locals
+calls-the-local-above-the-branch
+calls-the-store-of-the-name
+past-a-branch-s-local-to-the-branch-s-parameter-not-a-scene-s-l-c81a0e22
+past-a-branch-s-parameter-between-a-scene-s-parameter-and-its-local
+reads-the-store-of-the-name
+writes-the-global-where-no-local-is-above-the-branch

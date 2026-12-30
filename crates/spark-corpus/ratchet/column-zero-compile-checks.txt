@@ -1,2 +1,3 @@
 any-other-repeated-name-holds-the-last-argument
 may-repeat
+needs-no-divert-target-annotation

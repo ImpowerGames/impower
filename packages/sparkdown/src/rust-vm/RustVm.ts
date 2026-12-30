@@ -1,3 +1,4 @@
+import type { ProgramAddress } from "../compiler/types/programAddress";
 import type {
   CallFailure,
   Called,
@@ -9,16 +10,22 @@ import type {
   ProgramFailure,
   RunResult,
   Standing,
+  StartFailure,
+  StartTarget,
   Value,
   VmValues,
 } from "../vm";
 import {
   decodeCalled,
+  decodeDeclared,
   decodeGlobal,
   decodeMade,
   decodeRun,
+  decodeStack,
   decodeStanding,
+  decodeStarted,
   encodeRunOptions,
+  encodeStartTarget,
   encodeValues,
   encodeVmOptions,
   type RustRunOptions,
@@ -30,7 +37,10 @@ export type { RustRunOptions, RustVmOptions } from "./wire";
 export type RustHost = Pick<Host, "log" | "unixTime" | "clock" | "localOffset" | "progress">;
 
 interface VmHandle {
-  start(): void;
+  start(target: Uint8Array): Uint8Array;
+  end(): void;
+  reset(): Uint8Array;
+  stack(): Uint8Array;
   standing(): Uint8Array;
   run(options: Uint8Array): Uint8Array;
   call(name: string, args: Uint8Array): Uint8Array;
@@ -48,7 +58,10 @@ export interface RustVmModule {
 }
 
 export interface RustVm {
-  start(): void;
+  start(target: StartTarget): Done | Failed<StartFailure>;
+  end(): void;
+  reset(): Declared;
+  stack(): readonly ProgramAddress[];
   standing(): Standing;
   run(options?: RustRunOptions): RunResult;
   call(name: string, args: readonly Value[]): Called | Failed<CallFailure>;
@@ -66,7 +79,15 @@ export type CreateRustVm = (
 ) => RustVmCreated | Failed<ProgramFailure>;
 
 const vmOver = (handle: VmHandle): RustVm => ({
-  start: () => handle.start(),
+  start: (target) => {
+    if (target.kind === "address" && !(Number.isSafeInteger(target.address) && target.address >= 0)) {
+      return { ok: false, failure: { kind: "unknownAddress", address: target.address } };
+    }
+    return decodeStarted(handle.start(encodeStartTarget(target)));
+  },
+  end: () => handle.end(),
+  reset: () => decodeDeclared(handle.reset()),
+  stack: () => decodeStack(handle.stack()),
   standing: () => decodeStanding(handle.standing()),
   run: (options = {}) => ({
     ...decodeRun(handle.run(encodeRunOptions(options))),

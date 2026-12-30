@@ -1,3 +1,6 @@
 else-branches
 empty-conditional-branch-emits-nothing
+gather-after-if-block-divergent-intros-converging
+gather-inside-conditional-body-labeled-anchor
+inline-if-cond-then-a-else-b-conditional-expression
 trivial-condition

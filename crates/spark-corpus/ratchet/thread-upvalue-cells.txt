@@ -1,0 +1,6 @@
+a-closure-a-thread-makes-over-its-own-local-keeps-that-value-af-6b8e9616
+a-closure-called-on-a-thread-binds-its-captured-variable-not-a-1529733b
+a-closure-over-the-shadowing-local-gets-a-cell-of-its-own
+the-captured-variable-s-cell-stays-open-when-the-shadowing-block-ends
+the-closure-reads-the-variable-it-captured-not-the-shadowing-local
+the-closure-writes-the-variable-it-captured-not-the-shadowing-local

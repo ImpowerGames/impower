@@ -55,7 +55,7 @@ impl Story {
     }
 
     /// The local that a write of the string `string` declares: the name without its number, and the number. A name written with a number, as `a~2` is, declares that declaration of `a`, and any other name declares the one its whole spelling names.
-    fn declared(&self, string: StringIndex) -> Result<(StringId, u32), Fault> {
+    pub(super) fn declared(&self, string: StringIndex) -> Result<(StringId, u32), Fault> {
         let marked = self.marked.get(string.get()).and_then(Option::as_ref);
         if let Some(marked) = marked
             && let Mark::Deepest(number) = marked.mark
@@ -78,6 +78,16 @@ impl Story {
             return None;
         }
         Some(self.plain(Value::VarPtr(cell)))
+    }
+
+    /// What the variable that `name` names holds, as a local of the function that is running or as a global, or `None` where the story holds no variable of the name.
+    pub(super) fn variable_held(&self, name: StringIndex) -> Result<Option<Value>, Fault> {
+        let global = self.linked.name(name).global;
+        let written = self.name_of(name)?;
+        let local = self.frames.find(written, self.mark_of(name));
+        let local = self.local_value(local, global);
+        let slot = global.or_else(|| self.globals.slot_of(written));
+        Ok(local.or_else(|| self.globals.get(slot?, &self.heap)))
     }
 
     /// The scene or function of the script that `symbol` names, as a value.
@@ -361,24 +371,26 @@ impl Story {
             PointerScope::Nearest => self.frames.find(string, self.mark_of(name)),
             PointerScope::Global | PointerScope::RootSlot => None,
         };
-        let cell = match local.and_then(|place| Some((place, self.frames.at(place)?))) {
-            Some((place, local)) => {
-                if let Value::VarPtr(cell) = local.value {
-                    cell
-                } else {
-                    let cell = self.heap.new_cell(local.value);
-                    self.frames.set_at(place, Value::VarPtr(cell));
-                    cell
-                }
-            }
-            None => {
-                let slot = self.global_slot(link.global, string)?;
-                let cell = self.globals.cell(slot, &mut self.heap);
-                cell.ok_or(VmAbort::Unlinked)?
-            }
+        let cell = if let Some(cell) = local.and_then(|place| self.cell_of_local(place)) {
+            cell
+        } else {
+            let slot = self.global_slot(link.global, string)?;
+            let cell = self.globals.cell(slot, &mut self.heap);
+            cell.ok_or(VmAbort::Unlinked)?
         };
         self.stack.push(Value::VarPtr(cell));
         Ok(())
+    }
+
+    /// The cell of the variable that the local at `place` among the call stack's locals is, or refers to. A local that holds its value itself is moved to a cell of its own first. `None` where the call stack holds no local there.
+    pub(super) fn cell_of_local(&mut self, place: usize) -> Option<CellId> {
+        let local = self.frames.at(place)?;
+        if let Value::VarPtr(cell) = local.value {
+            return Some(cell);
+        }
+        let cell = self.heap.new_cell(local.value);
+        self.frames.capture(place, cell);
+        Some(cell)
     }
 
     /// `Index`: pops a key and a base beneath it, and pushes the base's value at the key. Where the instruction looks a method up for the `CallMethod` after it and the base is one whose `__namecall` takes its method calls, the base is not asked for the method and nil is pushed, so that the call reaches the `__namecall`, as Luau asks it before any `__index`.

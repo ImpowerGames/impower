@@ -4,6 +4,15 @@ a-at-the-end-of-a-line-is-a-break-3
 a-at-the-end-of-a-line-is-a-break-4
 a-at-the-end-of-a-line-is-a-break-5
 a-cue-s-is-a-character-position-not-a-break
+a-divert-after-a-break-keeps-the-break-s-beat-first
+a-divert-after-a-break-keeps-the-break-s-beat-first-2
+a-divert-after-a-cue-still-diverts
+a-divert-after-a-spaced-break-still-diverts
+a-divert-after-a-touching-break-still-diverts
+a-divert-on-a-block-line-still-diverts
+a-divert-on-a-dialogue-block-line-still-diverts
+a-divert-or-tunnel-keeps-its-arrow
+a-divert-or-tunnel-keeps-its-arrow-2
 a-line-s-tags-stay-with-the-beat-a-touching-line-end-break-ends
 a-parenthetical-before-a-touching-break-stays-a-parenthetical
 a-parenthetical-before-a-touching-break-stays-a-parenthetical-2
@@ -61,6 +70,9 @@ in-a-dialogue-block-shows-the-beats-a-b-shows-3
 in-a-nested-block-shows-the-beats-a-b-shows
 in-a-nested-block-shows-the-beats-a-b-shows-2
 in-a-nested-block-shows-the-beats-a-b-shows-3
+is-a-followed-by-a-divert
+is-a-followed-by-a-divert-2
+is-a-followed-by-a-divert-3
 touching-both-words-shows-the-beats-a-b-shows
 touching-both-words-shows-the-beats-a-b-shows-2
 touching-both-words-shows-the-beats-a-b-shows-3

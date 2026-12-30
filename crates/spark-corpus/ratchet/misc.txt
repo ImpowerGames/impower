@@ -1,2 +1,5 @@
 an-empty-scene-start-compiles-and-produces-empty-output
+cross-file-var-knot-references
+end-end-terminator
 hello-world
+whitespace-across-diverts

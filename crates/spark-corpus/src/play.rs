@@ -5,9 +5,12 @@
 use alloc::sync::Arc;
 use core::fmt;
 
-use serde_json::Value;
+use serde_json::{Value, json};
 use spark_program::Program;
-use spark_vm::{RunOptions, SurfaceValue, Vm, VmOptions};
+use spark_vm::{
+    Literal, LiteralEntry, LiteralTable, RunOptions, StartError, StartTarget, SurfaceValue,
+    TunnelAtBase, Vm, VmOptions,
+};
 
 use crate::case::Case;
 use crate::compare::{Difference, first_difference};
@@ -143,7 +146,7 @@ fn perform(case: &Case, vm: &mut Option<Vm<CorpusHost>>, step: &Value) -> Result
         ("run", _, Some(vm)) => match run_options(step) {
             Some(options) => Ok(record::ran(&vm.run(&options), &options, case)?),
             None => unsupported(
-                "run with an option other than steps, callbackSteps, callDepth and recordBeatAddresses",
+                "run with an option other than steps, callbackSteps, callDepth, tunnelAtBase and recordBeatAddresses",
             ),
         },
         ("call", 2, Some(vm)) => {
@@ -162,15 +165,18 @@ fn perform(case: &Case, vm: &mut Option<Vm<CorpusHost>>, step: &Value) -> Result
             Some(name) => Ok(record::global(&vm.global(name))),
             None => unsupported("a global with no name"),
         },
-        ("start", 1, Some(vm))
-            if step.pointer("/target/kind").and_then(Value::as_str) == Some("beginning") =>
-        {
-            vm.start();
-            Ok(record::started())
+        ("start", 1, Some(vm)) => match start(case, vm, step) {
+            Some(started) => Ok(record::started(&started)?),
+            None => unsupported("a start at a target this runner does not read"),
+        },
+        ("start", _, Some(_)) => unsupported("a start with a preset"),
+        ("stack", 0, Some(vm)) => Ok(record::stacked(&vm.stack(), case)?),
+        ("end", 0, Some(vm)) => {
+            vm.end();
+            Ok(json!({ "op": "end" }))
         }
-        ("start", _, Some(_)) => {
-            unsupported("start at another target than the beginning, or with a preset")
-        }
+        ("reset", 0, Some(vm)) => Ok(record::reset(&vm.reset(), case)?),
+        ("reset", _, Some(_)) => unsupported("a reset with a seed"),
         (op, _, Some(_)) => unsupported(&format!("the operation {op}")),
     }
 }
@@ -213,11 +219,69 @@ fn run_options(step: &Value) -> Option<RunOptions> {
             "steps" => options.steps = Some(whole?),
             "callbackSteps" => options.callback_steps = Some(whole?),
             "callDepth" => options.call_depth = Some(u32::try_from(whole?).unwrap_or(u32::MAX)),
+            "tunnelAtBase" => {
+                options.tunnel_at_base = match value.as_str()? {
+                    "error" => TunnelAtBase::Error,
+                    "end" => TunnelAtBase::End,
+                    _ => return None,
+                }
+            }
             "recordBeatAddresses" => options.record_beat_addresses = value.as_bool()?,
             _ => return None,
         }
     }
     Some(options)
+}
+
+/// Starts the story at the target of `step`, or gives `None` when the step names a target this runner does not read.
+fn start(case: &Case, vm: &mut Vm<CorpusHost>, step: &Value) -> Option<Result<(), StartError>> {
+    let target = step.get("target")?.as_object()?;
+    let text = |field: &str| target.get(field).and_then(Value::as_str);
+    let arguments = match target.get("args") {
+        Some(arguments) => {
+            let arguments = arguments.as_array()?.iter().map(literal);
+            Some(arguments.collect::<Option<Vec<Literal>>>()?)
+        }
+        None => None,
+    };
+    let target = match text("kind")? {
+        "beginning" => StartTarget::Beginning,
+        "flow" => StartTarget::Flow {
+            name: text("name")?,
+            arguments: arguments.as_deref().unwrap_or_default(),
+        },
+        "address" => StartTarget::Address {
+            address: case.address_at(text("address")?)?,
+            arguments: arguments.as_deref(),
+        },
+        _ => return None,
+    };
+    Some(vm.start(&target))
+}
+
+/// The literal a step writes as JSON, as `corpus/README.md` gives it, or `None` for JSON that is no literal.
+fn literal(json: &Value) -> Option<Literal> {
+    if let Some(entries) = json.get("entries") {
+        let entries = entries.as_array()?.iter().map(|entry| {
+            let key = match entry.get("key") {
+                Some(key) => Some(literal(key)?),
+                None => None,
+            };
+            let value = literal(entry.get("value")?)?;
+            Some(LiteralEntry { key, value })
+        });
+        return Some(Literal::Table(LiteralTable {
+            entries: entries.collect::<Option<_>>()?,
+            partial: json.get("partial").and_then(Value::as_bool) == Some(true),
+        }));
+    }
+    Some(match surface_value(json)? {
+        SurfaceValue::Nil => Literal::Nil,
+        SurfaceValue::Bool(boolean) => Literal::Bool(boolean),
+        SurfaceValue::Number(number) => Literal::Number(number),
+        SurfaceValue::String(string) => Literal::String(string),
+        SurfaceValue::List(_) | SurfaceValue::Map(_) => return None,
+    })
 }
 
 /// The value a step writes as JSON, as `corpus/README.md` gives it, or `None` for JSON that is no value.

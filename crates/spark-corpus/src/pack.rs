@@ -1,14 +1,14 @@
 //! Programs packed from instructions, for a test of one instruction at a time.
 //!
-//! A [`Packed`] is a program a test writes out: a scene, functions and declarations, each a list of [`Statement`]s, and each statement a list of [`Code`], which is an instruction that names what it uses by its content. [`Packed::pack`] gives the bytes of the packed program, as `docs/engine/binary-program.md` lays one out, and the program's reader takes them as it takes any other. So a test of an instruction holds the instruction, the few around it that it needs, and nothing a compiler would add.
+//! A [`Packed`] is a program a test writes out: scenes with their branches, functions and declarations, each a list of [`Statement`]s, and each statement a list of [`Code`], which is an instruction that names what it uses by its content. [`Packed::pack`] gives the bytes of the packed program, as `docs/engine/binary-program.md` lays one out, and the program's reader takes them as it takes any other. So a test of an instruction holds the instruction, the few around it that it needs, and nothing a compiler would add.
 //!
 //! The packer writes what it is given. It checks nothing a reader checks, so a test of what a VM does with a program no compiler writes can pack that program too, and [`Code::Raw`] writes any two words.
 
-use alloc::collections::BTreeSet;
+use alloc::collections::BTreeMap;
 
 use spark_program::{
-    CallResult, CalleePlace, CaptureForm, Decision, IntrinsicOp, Keep, LeaveTo, NativeForm,
-    ReceiverPlace, Truth,
+    CallResult, CalleePlace, CaptureForm, CountForm, Decision, DivertArguments, IntrinsicOp, Keep,
+    LeaveTo, NativeForm, ReceiverPlace, Truth,
 };
 
 /// The version of the packed program this module writes.
@@ -231,6 +231,39 @@ pub enum Code {
     Leave(LeaveTo),
     /// Stops the flow.
     Done,
+    /// Ends the story.
+    End,
+    /// Goes to the flow or the label of this name.
+    JumpSym {
+        /// Its name.
+        name: String,
+        /// Whether the divert wrote arguments.
+        arguments: DivertArguments,
+    },
+    /// Goes to what the variable of this name holds.
+    JumpVar(String),
+    /// Goes as a tunnel to the flow or the label of this name.
+    Tunnel {
+        /// Its name.
+        name: String,
+        /// Whether the divert wrote arguments.
+        arguments: DivertArguments,
+    },
+    /// Goes as a tunnel to what the variable of this name holds.
+    TunnelVar(String),
+    /// Pops a symbol's value or no value, and returns from a tunnel.
+    TunnelReturn,
+    /// Forks the thread, which goes on at the instruction `to` once the fork ends.
+    Thread {
+        /// The instruction.
+        to: u32,
+    },
+    /// Counts a visit of the symbol of this name.
+    Visit(String),
+    /// Pushes how many times the symbol of this name was visited.
+    GetCount(String),
+    /// Pops the value that names a symbol and pushes a count of it.
+    CountOf(CountForm),
     /// Any instruction, by the fields of its two words.
     Raw {
         /// The opcode.
@@ -300,6 +333,24 @@ impl Code {
     #[must_use]
     pub fn var_ptr(name: &str) -> Self {
         Self::VarPtr(name.into())
+    }
+
+    /// Goes to the flow or the label `name`, for which the code before it wrote no arguments.
+    #[must_use]
+    pub fn jump_sym(name: &str) -> Self {
+        Self::JumpSym {
+            name: name.into(),
+            arguments: DivertArguments::Omitted,
+        }
+    }
+
+    /// Goes as a tunnel to the flow or the label `name`, for which the code before it wrote no arguments.
+    #[must_use]
+    pub fn tunnel(name: &str) -> Self {
+        Self::Tunnel {
+            name: name.into(),
+            arguments: DivertArguments::Omitted,
+        }
     }
 
     /// Calls the function `function` with `arguments` arguments.
@@ -416,6 +467,8 @@ pub struct Statement {
     pub blocks: Vec<Body>,
     /// The symbols the statement defines as functions, each with the instruction it names.
     pub exports: Vec<(String, u32)>,
+    /// The symbols the statement defines as labels, each with the instruction it names.
+    pub labels: Vec<(String, u32)>,
 }
 
 impl Statement {
@@ -426,7 +479,16 @@ impl Statement {
             code: code.to_vec(),
             blocks: Vec::new(),
             exports: Vec::new(),
+            labels: Vec::new(),
         }
+    }
+
+    /// The statement that is the label `name`: it counts the label, and a divert to the label lands there.
+    #[must_use]
+    pub fn label(name: &str) -> Self {
+        let mut statement = Self::new(&[Code::Visit(name.into())]);
+        statement.labels.push((name.into(), 0));
+        statement
     }
 
     /// The same statement, with one more block, whose body is `body`.
@@ -516,7 +578,58 @@ impl Function {
             code,
             blocks: vec![body],
             exports: vec![(self.name.clone(), 0)],
+            labels: Vec::new(),
         }
+    }
+}
+
+/// A scene or a branch of a program, whose qualified name says which: `cellar` is a scene, and `cellar.stairs` a branch of it.
+#[derive(Clone, Debug, PartialEq)]
+pub struct Scene {
+    name: String,
+    parameters: Vec<String>,
+    variadic: bool,
+    statements: Vec<Statement>,
+}
+
+impl Scene {
+    /// The scene or the branch `name`, with no parameter, whose body is `statements`.
+    #[must_use]
+    pub fn named(name: &str, statements: &[Statement]) -> Self {
+        Self {
+            name: name.into(),
+            parameters: Vec::new(),
+            variadic: false,
+            statements: statements.to_vec(),
+        }
+    }
+
+    /// The same scene, taking the parameters `parameters`.
+    #[must_use]
+    pub fn parameters(mut self, parameters: &[&str]) -> Self {
+        self.parameters = parameters.iter().map(|name| (*name).to_owned()).collect();
+        self
+    }
+
+    /// The same scene, taking a `...` after its parameters, which its body reads as the local `__varargs$`.
+    #[must_use]
+    pub fn variadic(mut self) -> Self {
+        self.variadic = true;
+        self
+    }
+
+    /// The scene's statements as a compiler writes them, the first of which binds its parameters where it has any, last one first.
+    fn body(&self) -> Vec<Statement> {
+        let mut code = Vec::new();
+        if self.variadic {
+            code.push(Code::SetVar {
+                name: "__varargs$".to_owned(),
+                write: Write::Varargs,
+            });
+        }
+        code.extend(self.parameters.iter().rev().map(|name| Code::local(name)));
+        let entry = (!code.is_empty()).then(|| Statement::new(&code));
+        entry.into_iter().chain(self.statements.clone()).collect()
     }
 }
 
@@ -547,7 +660,7 @@ impl Function {
 /// ```
 #[derive(Clone, Debug, Default, PartialEq)]
 pub struct Packed {
-    scene: Option<Vec<Statement>>,
+    scenes: Vec<Scene>,
     functions: Vec<Function>,
     declarations: Vec<Statement>,
 }
@@ -569,7 +682,12 @@ impl Packed {
 
     /// Gives the program the scene `start`, which a story begins in, with `statements` as its body.
     pub fn scene(&mut self, statements: &[Statement]) -> &mut Self {
-        self.scene = Some(statements.to_vec());
+        self.add_scene(Scene::named(START, statements))
+    }
+
+    /// Adds a scene or a branch to the program. The one named `start` is where a story begins.
+    pub fn add_scene(&mut self, scene: Scene) -> &mut Self {
+        self.scenes.push(scene);
         self
     }
 
@@ -589,9 +707,10 @@ impl Packed {
     #[must_use]
     pub fn pack(&self) -> Vec<u8> {
         let mut writer = Writer::default();
-        if let Some(scene) = &self.scene {
-            let symbol = writer.symbol(START);
-            writer.sequence(Owner::Flow { symbol, kind: 1 }, scene);
+        for scene in &self.scenes {
+            let symbol = writer.symbol(&scene.name);
+            let kind = if scene.name.contains('.') { 2 } else { 1 };
+            writer.sequence(Owner::Flow { symbol, kind }, &scene.body());
         }
         for function in &self.functions {
             let symbol = writer.symbol(&function.name);
@@ -629,7 +748,7 @@ struct Writer {
     tags: Vec<String>,
     directives: Vec<String>,
     symbols: Vec<String>,
-    functions: BTreeSet<u32>,
+    exported: BTreeMap<u32, i32>,
     sequences: Vec<Row>,
     chunks: Vec<Vec<i32>>,
     initialization: Vec<u32>,
@@ -732,9 +851,11 @@ impl Writer {
         let offset =
             |instruction: u32| i32::try_from(instruction.saturating_mul(2)).unwrap_or(i32::MAX);
         let mut exports = Vec::new();
-        for (name, at) in &statement.exports {
+        let functions = statement.exports.iter().map(|export| (export, 3));
+        let labels = statement.labels.iter().map(|export| (export, 4));
+        for ((name, at), kind) in functions.chain(labels) {
             let symbol = self.symbol(name);
-            self.functions.insert(symbol);
+            self.exported.insert(symbol, kind);
             exports.extend([i32::try_from(symbol).unwrap_or(i32::MAX), offset(*at)]);
         }
         let mut blocks = Vec::new();
@@ -892,6 +1013,29 @@ impl Writer {
             Code::EnterBlock(block) => (31, 0, 0, count(*block)),
             Code::Leave(to) => (32, u8::from(*to == LeaveTo::Continue), 0, 0),
             Code::Done => (13, 0, 0, 0),
+            Code::End => (14, 0, 0, 0),
+            Code::JumpSym { name, arguments } => {
+                let flags = u8::from(*arguments == DivertArguments::Written) << 1;
+                (39, flags, 0, count(self.symbol(name)))
+            }
+            Code::JumpVar(name) => (40, 0, 0, self.string(name.as_bytes())),
+            Code::Tunnel { name, arguments } => {
+                let flags = 1 | (u8::from(*arguments == DivertArguments::Written) << 1);
+                (36, flags, 0, count(self.symbol(name)))
+            }
+            Code::TunnelVar(name) => (37, 1, 0, self.string(name.as_bytes())),
+            Code::TunnelReturn => (41, 0, 0, 0),
+            Code::Thread { to } => (42, 0, 0, jump(*to)),
+            Code::Visit(name) => (43, 0, 0, count(self.symbol(name))),
+            Code::GetCount(name) => (44, 0, 0, count(self.symbol(name))),
+            Code::CountOf(form) => {
+                let flags = match form {
+                    CountForm::Visits => 0,
+                    CountForm::TurnsSince => 1,
+                    CountForm::Visited => 2,
+                };
+                (45, flags, 0, 0)
+            }
             Code::Raw {
                 opcode,
                 flags,
@@ -922,10 +1066,10 @@ impl Writer {
             })
             .collect();
         let kinds: Vec<(u32, Vec<u8>)> = self
-            .functions
+            .exported
             .iter()
-            .filter(|symbol| !flow_symbols.contains(symbol))
-            .map(|symbol| (*symbol, words(&[3])))
+            .filter(|(symbol, _)| !flow_symbols.contains(symbol))
+            .map(|(symbol, kind)| (*symbol, words(&[*kind])))
             .collect();
         let sequences: Vec<(u32, Vec<u8>)> = self
             .sequences

@@ -1,15 +1,19 @@
 import { describe, expect, test } from "vitest";
 import {
   decodeCalled,
+  decodeDeclared,
   decodeGlobal,
   decodeMade,
   decodeRun,
+  decodeStack,
   decodeStanding,
+  decodeStarted,
   encodeRunOptions,
+  encodeStartTarget,
   encodeValues,
   encodeVmOptions,
 } from "../../src/rust-vm/wire";
-import type { Standing, Value } from "../../src/vm";
+import type { Literal, Standing, Value } from "../../src/vm";
 
 const ADDRESS = 2 ** 21 + 12;
 
@@ -53,6 +57,21 @@ describe("the wire form of the Rust VM's results, read as crates/spark-wire/src/
       diagnostics: [{ severity: "error", message: "No.", address: ADDRESS, declaration: ADDRESS, global: 2 }],
       conditions: [{ site: ADDRESS, value: true }],
     });
+  });
+
+  test("a start is the flag or why the story was not placed, a stack its addresses, and a reset what the declarations raised", () => {
+    expect(decodeStarted(bytes(1))).toEqual({ ok: true });
+    expect(decodeStarted(bytes(0, 0, 2, 0, 0, 0, text("hi")))).toEqual({
+      ok: false,
+      failure: { kind: "unknownFlow", name: "hi" },
+    });
+    expect(decodeStarted(bytes(0, 1, AT))).toEqual({
+      ok: false,
+      failure: { kind: "unknownAddress", address: ADDRESS },
+    });
+    expect(decodeStack(bytes(0, 0, 0, 0))).toEqual([]);
+    expect(decodeStack(bytes(2, 0, 0, 0, AT, AT))).toEqual([ADDRESS, ADDRESS]);
+    expect(decodeDeclared(bytes(0, 0, 0, 0, 0, 0, 0, 0))).toEqual({ diagnostics: [], conditions: [] });
   });
 
   test("a failure is its kind and what the kind holds", () => {
@@ -134,10 +153,17 @@ describe("the wire form of the Rust VM's results, read as crates/spark-wire/src/
 
   test("the options and the arguments of a call are written as crates/spark-wire/src/input.rs reads them", () => {
     expect(encodeVmOptions({ processEscapes: false })).toEqual(bytes(0, 1));
-    expect(encodeRunOptions({})).toEqual(bytes(0, 0, 0, 0));
+    expect(encodeRunOptions({})).toEqual(bytes(0, 0, 0, 0, 0));
+    expect(encodeRunOptions({ tunnelAtBase: "error" })).toEqual(encodeRunOptions({}));
     expect(
-      encodeRunOptions({ steps: 9.7, callbackSteps: -1, callDepth: 2 ** 40, recordBeatAddresses: true }),
-    ).toEqual(bytes(1, 9, 0, 0, 0, 0, 0, 0, 0, 1, 0, 0, 0, 0, 0, 0, 0, 0, 1, 0xff, 0xff, 0xff, 0xff, 1));
+      encodeRunOptions({
+        steps: 9.7,
+        callbackSteps: -1,
+        callDepth: 2 ** 40,
+        recordBeatAddresses: true,
+        tunnelAtBase: "end",
+      }),
+    ).toEqual(bytes(1, 9, 0, 0, 0, 0, 0, 0, 0, 1, 0, 0, 0, 0, 0, 0, 0, 0, 1, 0xff, 0xff, 0xff, 0xff, 1, 1));
     expect(encodeValues([null, true, 1.5, { k: ["hi"] }])).toEqual(
       bytes(
         [4, 0, 0, 0, 0, 2],
@@ -145,6 +171,23 @@ describe("the wire form of the Rust VM's results, read as crates/spark-wire/src/
         [6, 1, 0, 0, 0, 1, 0, 0, 0, ...text("k")],
         [5, 1, 0, 0, 0, 4, 2, 0, 0, 0, ...text("hi")],
       ),
+    );
+  });
+
+  test("a start target is written as crates/spark-wire/src/input.rs reads it", () => {
+    const table: Literal = { entries: [{ value: true }, { key: "k", value: 1.5 }] };
+    const written = [
+      ...[1, 2, 0, 0, 0, ...text("hi"), 2, 0, 0, 0, 0],
+      ...[5, 0, 2, 0, 0, 0, 0, 2],
+      ...[1, 4, 1, 0, 0, 0, ...text("k"), 3, 0, 0, 0, 0, 0, 0, 0xf8, 0x3f],
+    ];
+
+    expect(encodeStartTarget({ kind: "beginning" })).toEqual(bytes(0));
+    expect(encodeStartTarget({ kind: "flow", name: "hi", args: [null, table] })).toEqual(bytes(written));
+    expect(encodeStartTarget({ kind: "flow", name: "hi" })).toEqual(bytes(1, 2, 0, 0, 0, text("hi"), 0, 0, 0, 0));
+    expect(encodeStartTarget({ kind: "address", address: ADDRESS })).toEqual(bytes(2, AT, 0));
+    expect(encodeStartTarget({ kind: "address", address: ADDRESS, args: [false] })).toEqual(
+      bytes(2, AT, 1, 1, 0, 0, 0, 1),
     );
   });
 
@@ -201,6 +244,7 @@ describe("the wire form of the Rust VM's results, read as crates/spark-wire/src/
       ambientReads: 0,
     });
 
+    expect(decodeRun(bytes(3, 1, 0, 1, AT, 0, rest))).toEqual(ended("fin", ADDRESS));
     expect(decodeRun(bytes(3, 2, 0, 1, AT, 0, rest))).toEqual(ended("out", ADDRESS));
     expect(decodeRun(bytes(3, 3, 0, 0, 0, rest))).toEqual(ended("error", null));
     expect(decodeRun(bytes(3, 0, 0, 0, 0, rest))).toEqual(ended(null, null));
@@ -277,7 +321,8 @@ describe("the wire form of the Rust VM's results, read as crates/spark-wire/src/
   test("an answer with a kind this reader does not know, or with bytes left over, is refused by name", () => {
     expect(() => decodeStanding(bytes(7, READY_BYTES.slice(1)))).toThrow("a status of kind 7");
     expect(() => decodeRun(bytes(9))).toThrow("a stop of kind 9");
-    expect(() => decodeRun(bytes(3, 1))).toThrow("an ending of kind 1");
+    expect(() => decodeRun(bytes(3, 4))).toThrow("an ending of kind 4");
+    expect(() => decodeStarted(bytes(0, 2))).toThrow("a start's failure of kind 2");
     expect(() => decodeMade(bytes(0, 2))).toThrow("a failure of kind 2");
     expect(() => decodeStanding(bytes(READY_BYTES, 0))).toThrow("its answer ends at byte 17");
   });

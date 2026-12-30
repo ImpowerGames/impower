@@ -8,6 +8,7 @@ a-on-one-side-only-leaves-two-transitional-lines-apart
 a-on-one-side-only-leaves-two-write-lines-apart
 inline-conditional-that-emits-nothing-trims-trailing-space-rewr-3d7e477c
 inline-interpolation-of-function-return-string-rewrite-of-inkjs-1d110d27
+multi-line-content-inside-if-cond-then-end-left-right-glue
 simple-glue-across-multiple-lines
 touching-joins-mid-body-lines-within-a-block-dialogue
 touching-joins-two-action-lines-with-no-space

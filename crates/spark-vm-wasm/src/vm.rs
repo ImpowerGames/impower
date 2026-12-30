@@ -42,13 +42,41 @@ impl WasmVm {
 
 #[wasm_bindgen]
 impl WasmVm {
-    /// Places the story at its beginning with nothing on its stack.
+    /// Places the story at `target`, in wire form, with nothing on its stack, and gives in wire form that it did, or why it did not. No bytes name the beginning.
+    ///
+    /// # Errors
+    ///
+    /// Throws when `target` is not in wire form, and when a host function calls it from inside another call of this VM.
+    pub fn start(&self, target: &[u8]) -> Result<Vec<u8>, JsValue> {
+        let target = input::start_target(target).map_err(JsError::from)?;
+        self.call(|vm| result::started(&vm.start(&target.target())))
+    }
+
+    /// Stops the story where it stands.
     ///
     /// # Errors
     ///
     /// Throws when a host function calls it from inside another call of this VM.
-    pub fn start(&self) -> Result<(), JsValue> {
-        self.call(Vm::start)
+    pub fn end(&self) -> Result<(), JsValue> {
+        self.call(Vm::end)
+    }
+
+    /// Makes the story anew, and gives what the program's declarations raised in wire form.
+    ///
+    /// # Errors
+    ///
+    /// Throws when a host function calls it from inside another call of this VM, and throws what a host function threw while the declarations ran, once they have run to their end.
+    pub fn reset(&self) -> Result<Vec<u8>, JsValue> {
+        self.call(|vm| result::declared(&vm.reset()))
+    }
+
+    /// The addresses at which the frames of the story's threads go on, in wire form.
+    ///
+    /// # Errors
+    ///
+    /// Throws when a host function calls it from inside another call of this VM.
+    pub fn stack(&self) -> Result<Vec<u8>, JsValue> {
+        self.call(|vm| result::stack(&vm.stack()))
     }
 
     /// Where the story stands, in wire form.

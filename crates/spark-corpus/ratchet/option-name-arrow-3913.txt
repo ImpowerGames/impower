@@ -1,3 +1,6 @@
+a-divert-in-braces
+a-divert-over-several-lines
+a-divert-with-no-spaces
 an-assignment-on-a-line-of-its-own
 an-empty-option
 an-equals-sign-in-text

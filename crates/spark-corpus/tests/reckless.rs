@@ -16,16 +16,17 @@ use proptest::collection::vec;
 use proptest::prelude::{ProptestConfig, Strategy, any, proptest};
 
 use spark_corpus::{
-    Area, Body, BodyKind, Code, Function, LineMark, Packed, Statement, Write, areas, program,
+    Area, Body, BodyKind, Code, Function, LineMark, Packed, Scene, Statement, Write, areas, program,
 };
 use spark_program::{
-    Address, CallResult, CalleePlace, CaptureForm, Decision, IntrinsicOp, Keep, LeaveTo,
-    NativeForm, Program, ReceiverPlace, Truth,
+    Address, CallResult, CalleePlace, CaptureForm, CountForm, Decision, DivertArguments,
+    IntrinsicOp, Keep, LeaveTo, NativeForm, Program, ReceiverPlace, Truth,
 };
 use spark_vm::native::{Builtin, Library, NativeContext, NativeFault, Protected, ScriptError};
 use spark_vm::value::{SurfaceValue, Value};
 use spark_vm::{
-    CallError, Diagnostic, Host, LineEnd, LogLevel, RunOptions, Status, Stop, Vm, VmOptions,
+    CallError, Diagnostic, Host, LineEnd, Literal, LogLevel, RunOptions, StartTarget, Status, Stop,
+    TunnelAtBase, Vm, VmOptions,
 };
 
 /// How many progress calls a host hears before it gives up, each one 1,024 instructions.
@@ -275,10 +276,12 @@ fn run_out(vm: &mut Vm<Impatient>) {
         for address in &ran.beat_addresses {
             assert!(vm.program().location_of(*address).is_some());
         }
+        for address in vm.stack() {
+            assert!(vm.program().location_of(address).is_some());
+        }
         assert_eq!(ran.standing, vm.standing());
         if matches!(ran.stop, Stop::Ended { .. }) {
             assert_eq!(ran.standing.status, Status::Stopped);
-            assert_eq!(ran.standing.call_depth, 1);
             break;
         }
     }
@@ -382,9 +385,28 @@ const STRINGS: [&str; 18] = [
     "floor",
 ];
 
-const SYMBOLS: [&str; 6] = ["f0", "f1", "f2", "start", "\0g0", "\0g1"];
+const SYMBOLS: [&str; 11] = [
+    "f0",
+    "f1",
+    "f2",
+    "start",
+    "start.in",
+    "side",
+    "side.in",
+    "start.mark",
+    "side.mark",
+    "\0g0",
+    "\0g1",
+];
 
 const FUNCTIONS: [&str; 3] = ["f0", "f1", "f2"];
+
+/// The scenes and the branches of a program, beside the one it begins in, each with the label its first statement is where it has one.
+const FLOWS: [(&str, Option<&str>); 3] = [
+    ("start.in", None),
+    ("side", Some("side.mark")),
+    ("side.in", None),
+];
 
 const NATIVES: [&str; 4] = ["math.floor", "string.len", "every", "thrice"];
 
@@ -468,10 +490,32 @@ fn pick<T: Copy>(from: &[T], number: u32) -> T {
 /// The instruction that `draw` makes at the place `at` of a statement of `length` instructions and `blocks` blocks.
 fn instruction(draw: Draw, at: u32, length: u32, blocks: u32) -> Code {
     let to = (draw.1 ^ at) % (length + 1);
-    match draw.0 % 64 {
+    match draw.0 % 80 {
+        kind @ 64.. => divert_instruction(kind, draw.1, draw.2, to),
         kind @ 0..30 => value_instruction(kind, draw.1, draw.2, to),
         kind @ 30..44 => flow_instruction(kind, draw.1, draw.2, to, blocks),
         kind => output_instruction(kind, draw.1),
+    }
+}
+
+/// An instruction that goes to a flow or a label, comes back from one, forks the thread, counts a visit or reads a count, or ends the story.
+fn divert_instruction(kind: u8, a: u32, b: u32, to: u32) -> Code {
+    let name = pick(&SYMBOLS, a).to_owned();
+    let arguments = pick(&[DivertArguments::Omitted, DivertArguments::Written], b);
+    match kind {
+        64 | 65 => Code::JumpSym { name, arguments },
+        66 => Code::JumpVar(pick(&NAMES, a).into()),
+        67..=69 => Code::Tunnel { name, arguments },
+        70 => Code::TunnelVar(pick(&NAMES, a).into()),
+        71 | 72 => Code::TunnelReturn,
+        73..=75 => Code::Thread { to },
+        76 => Code::Visit(name),
+        77 => Code::GetCount(name),
+        78 => {
+            let forms = [CountForm::Visits, CountForm::TurnsSince, CountForm::Visited];
+            Code::CountOf(pick(&forms, a))
+        }
+        _ => Code::End,
     }
 }
 
@@ -666,22 +710,36 @@ fn any_statement() -> impl Strategy<Value = Drawn> {
     (any_draws(14), vec(block, 0..3)).prop_map(|(code, blocks)| Drawn { code, blocks })
 }
 
-/// A program as it is drawn: the statements of its scene, of its three functions, each with how many parameters it takes and whether it takes a `...`, and of its declarations.
-type DrawnProgram = (Vec<Drawn>, Vec<(u8, bool, Vec<Drawn>)>, Vec<Drawn>);
+/// A program as it is drawn: the statements of its scene, of its other scenes and branches, each with how many parameters it takes and whether it takes a `...`, of its three functions, each with how many parameters it takes and whether it takes a `...`, and of its declarations.
+type DrawnProgram = (Vec<Drawn>, Vec<DrawnFlow>, Vec<DrawnFlow>, Vec<Drawn>);
+
+/// A flow as it is drawn: how many parameters it takes, whether it takes a `...`, and its statements.
+type DrawnFlow = (u8, bool, Vec<Drawn>);
 
 fn any_program() -> impl Strategy<Value = DrawnProgram> {
-    let function = (any::<u8>(), any::<bool>(), vec(any_statement(), 1..3));
+    let flow = || (any::<u8>(), any::<bool>(), vec(any_statement(), 1..3));
     (
         vec(any_statement(), 1..4),
-        vec(function, 3),
+        vec(flow(), FLOWS.len()),
+        vec(flow(), FUNCTIONS.len()),
         vec(any_statement(), 0..3),
     )
 }
 
-fn packed((scene, functions, declarations): &DrawnProgram) -> Packed {
+fn packed((scene, flows, functions, declarations): &DrawnProgram) -> Packed {
     let statements = |drawn: &[Drawn]| drawn.iter().map(Drawn::statement).collect::<Vec<_>>();
     let mut packed = Packed::new();
-    packed.scene(&statements(scene));
+    let mut body = statements(scene);
+    body.insert(1, Statement::label("start.mark"));
+    packed.scene(&body);
+    let names = ["a", "b", "c"];
+    for ((parameters, variadic, body), (name, label)) in flows.iter().zip(FLOWS) {
+        let mut body = statements(body);
+        body.splice(0..0, label.map(Statement::label));
+        let taken = names.get(..usize::from(parameters % 4)).unwrap_or(&names);
+        let flow = Scene::named(name, &body).parameters(taken);
+        packed.add_scene(if *variadic { flow.variadic() } else { flow });
+    }
     for ((parameters, variadic, body), (name, own)) in functions
         .iter()
         .zip(FUNCTIONS.iter().zip(["\0g0", "\0g1", "\0g2"]))
@@ -690,8 +748,7 @@ fn packed((scene, functions, declarations): &DrawnProgram) -> Packed {
         if let Some(first) = body.first_mut() {
             *first = first.clone().export(own, 0);
         }
-        let taken = ["a", "b", "c"];
-        let taken = taken.get(..usize::from(parameters % 4)).unwrap_or(&taken);
+        let taken = names.get(..usize::from(parameters % 4)).unwrap_or(&names);
         let function = Function::named(name).parameters(taken).statements(&body);
         packed.function(if *variadic {
             function.variadic()
@@ -715,6 +772,40 @@ fn arguments() -> Vec<SurfaceValue> {
         text("10"),
         map,
     ]
+}
+
+/// Places a story that an error stopped at its beginning again.
+fn restart(vm: &mut Vm<Impatient>) {
+    vm.start(&StartTarget::Beginning).unwrap();
+}
+
+/// Starts the story of `vm` at each flow and label of the program, with arguments, and at every fifth instruction of each statement, and gives each a run in which a tunnel's return ends the flow where no tunnel is open.
+fn start_everywhere(vm: &mut Vm<Impatient>) {
+    let arguments = [Literal::Number(1.0), Literal::Bool(true)];
+    let mut options = limits();
+    options.tunnel_at_base = TunnelAtBase::End;
+    for name in SYMBOLS {
+        let flow = StartTarget::Flow {
+            name,
+            arguments: &arguments,
+        };
+        if vm.start(&flow).is_ok() {
+            assert_eq!(vm.standing().status, Status::Ready);
+            vm.run(&options);
+        }
+    }
+    let program = Arc::clone(vm.program());
+    for chunk in program.chunks() {
+        for (index, _) in (0..).zip(chunk.code()).step_by(5) {
+            let start = StartTarget::Address {
+                address: chunk.address(index),
+                arguments: index.is_multiple_of(10).then_some(&arguments[..]),
+            };
+            vm.start(&start).unwrap();
+            assert_eq!(vm.standing().at, Some(chunk.address(index)));
+            vm.run(&options);
+        }
+    }
 }
 
 /// Makes a VM of `packed` where the program is one a VM is made of, calls its functions, reads its globals and runs it out. The answer is whether a VM was made.
@@ -746,7 +837,7 @@ fn play(packed: &Packed, library: &Arc<Library>) -> bool {
             Err(CallError::Raised { diagnostics, .. }) => {
                 assert_placed(&diagnostics);
                 assert_eq!(vm.standing().status, Status::Stopped);
-                vm.start();
+                restart(&mut vm);
             }
             Err(CallError::UnknownFunction | CallError::Paused) => {}
         }
@@ -754,6 +845,9 @@ fn play(packed: &Packed, library: &Arc<Library>) -> bool {
             let _ = vm.global(global);
         }
     }
+    run_out(&mut vm);
+    start_everywhere(&mut vm);
+    vm.reset();
     run_out(&mut vm);
     let (mut sibling, _) = vm.sibling(Impatient::new(), options);
     run_out(&mut sibling);

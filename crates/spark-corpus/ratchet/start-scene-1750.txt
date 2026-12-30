@@ -1,5 +1,13 @@
+begins-in-a-start-scene-another-script-declares-not-at-main-s-f-23cbae43
+counts-start-as-entered-when-the-story-starts-there
+counts-start-once-when-a-reset-is-followed-by-a-jump-into-it
+does-not-enter-the-first-branch-of-a-start-scene-that-opens-with-one
+gives-a-route-into-another-scene-the-file-s-globals
 gives-start-s-locals-the-scene-s-scope
 reads-the-file-s-locals
 runs-a-run-inside-a-scene-where-its-line-stands
+runs-its-file-once-after-the-script-s-stores-and-before-start-s-fb93acf0
+runs-its-file-once-again-for-each-fresh-start-of-the-story
+still-enters-start-after-the-host-evaluates-a-function-before-i-859be4c1
 writes-a-member-function-with-the-declarations-not-in-the-scene-above-it
 writes-another-script-s-member-function-after-a-scene-with-the-1028eddc

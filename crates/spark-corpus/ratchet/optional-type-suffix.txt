@@ -25,4 +25,7 @@ the-code-after-a-qualified-type-still-runs
 the-code-after-a-return-type-still-runs
 the-code-after-a-type-alias-still-runs
 the-code-after-a-union-still-runs
+the-text-after-a-function-ending-in-a-local-stays-prose
+the-text-after-a-function-ending-in-a-return-type-stays-prose
+the-text-after-a-function-ending-in-a-type-alias-stays-prose
 the-text-after-a-spaced-optional-type-in-a-scene-stays-prose

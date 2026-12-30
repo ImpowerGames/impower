@@ -1,6 +1,6 @@
 //! Linking: what a program's instructions name, resolved once when a VM is made of the program.
 //!
-//! A [`Linked`] holds, for each string of a program, what an instruction that names the string means by it: the library function it calls, the flow a read of a variable of that name falls back to, the slot of the global of that name, and whether a read of the name is the library's function whatever the script's globals hold. It holds where each function is entered and how it takes its arguments, which globals a story begins with slots for, and the tags and directives that a line's marks name. It depends on the program and the library and on no heap, so every VM made of the two shares one, and an instruction looks nothing up by name while it runs. A program that names a library function the library does not hold, or holds an instruction the VM does not run, has no `Linked`: [`link`] refuses it.
+//! A [`Linked`] holds, for each string of a program, what an instruction that names the string means by it: the library function it calls, the flow a read of a variable of that name falls back to, the slot of the global of that name, and whether a read of the name is the library's function whatever the script's globals hold. It holds where each symbol of the program stands and what the code there binds, which globals a story begins with slots for, and the tags and directives that a line's marks name. It depends on the program and the library and on no heap, so every VM made of the two shares one, and an instruction looks nothing up by name while it runs. A program that names a library function the library does not hold, or holds an instruction the VM does not run, has no `Linked`: [`link`] refuses it.
 
 use alloc::boxed::Box;
 use alloc::collections::{BTreeMap, BTreeSet};
@@ -86,15 +86,24 @@ pub(crate) struct Name {
     pub(crate) imported: bool,
 }
 
-/// Where a function is entered, and how many values its entry takes.
+/// Where a symbol stands, and how many values the code there takes.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub(crate) struct Target {
-    /// The first instruction of the function's entry.
+    /// What the program defines the symbol as.
+    pub(crate) kind: SymbolKind,
+    /// The first instruction that runs there: the top of a scene or a branch, the entry of a function, or a label.
     pub(crate) position: Position,
-    /// How many values the entry binds: the function's parameters, and the variables it captured.
+    /// How many values the code there binds: the parameters of a flow, and the variables a function captured. A label binds none.
     pub(crate) bindings: usize,
-    /// Whether the function's last parameter is `...`, which takes every argument past the others.
+    /// Whether the last parameter is `...`, which takes every argument past the others.
     pub(crate) variadic: bool,
+}
+
+impl Target {
+    /// Whether the symbol is a scene or a branch, whose locals live in scopes of their own.
+    pub(crate) const fn is_scene_or_branch(&self) -> bool {
+        matches!(self.kind, SymbolKind::Scene | SymbolKind::Branch)
+    }
 }
 
 /// A global a story begins with a slot for.
@@ -128,10 +137,16 @@ impl Linked {
         &self.names
     }
 
-    /// Where the function `symbol` is entered, or `None` when the program defines no function of that symbol.
-    pub(crate) fn target(&self, symbol: SymbolId) -> Option<Target> {
+    /// Where `symbol` stands, or `None` for a symbol that the program defines nowhere or that is no place a story goes to by its name, as an alternator and a choice are none.
+    pub(crate) fn place(&self, symbol: SymbolId) -> Option<Target> {
         let symbol = usize::try_from(symbol.get()).ok()?;
         self.targets.get(symbol).copied().flatten()
+    }
+
+    /// Where the function `symbol` is entered, or `None` when the program defines no function of that symbol.
+    pub(crate) fn target(&self, symbol: SymbolId) -> Option<Target> {
+        let place = self.place(symbol);
+        place.filter(|place| place.kind == SymbolKind::Function)
     }
 
     /// The scene or function named `name`, or `None` when the program has none of that name.
@@ -230,24 +245,31 @@ fn flows_by_name(program: &Program) -> BTreeMap<&[u8], SymbolId> {
     flows.collect()
 }
 
-/// Where the function that the symbol numbered `number` names is entered, or `None` when the symbol is no function the program defines.
+/// Where the symbol numbered `number` stands: at its entry, as a function and a label do, or at the top of its sequence, as a scene and a branch do. `None` when the program defines the symbol nowhere or gives it no place.
 fn target_of(program: &Program, number: u32) -> Option<Target> {
     let symbol = program.symbol(number)?;
     let definition = program.definition(symbol)?;
-    if definition.kind != Some(SymbolKind::Function) {
-        return None;
-    }
-    let entry = definition.entry?;
-    let (sequence, place) = program.holder(entry.chunk())?;
-    let chunk = sequence.chunks().get(place)?;
-    let instruction = entry.offset() / 2;
-    let code = chunk.code().get(instruction as usize..)?;
+    let kind = definition.kind?;
+    let (sequence, place, instruction) = match (definition.entry, definition.sequence) {
+        (Some(entry), _) => {
+            let (sequence, place) = program.holder(entry.chunk())?;
+            (sequence, place, entry.offset() / 2)
+        }
+        (None, Some(sequence)) if kind != SymbolKind::Function => {
+            (program.sequence(sequence)?, 0, 0)
+        }
+        (None, _) => return None,
+    };
+    let chunk = sequence.chunks().get(place);
+    let code = chunk.and_then(|chunk| chunk.code().get(instruction as usize..));
+    let code = code.unwrap_or_default();
     let bound = |instruction: &&Instruction| matches!(instruction, Instruction::SetVar { .. });
     let variadic = matches!(
         code.first(),
         Some(Instruction::SetVar { assignment, .. }) if assignment.keeps_every_value()
     );
     Some(Target {
+        kind,
         position: Position::new(sequence.id(), place, instruction),
         bindings: code.iter().take_while(bound).count(),
         variadic,
@@ -280,7 +302,9 @@ impl<'program> Linker<'program> {
                     name.story_text = true;
                 }
             }
-            Instruction::GetVar(name) => self.read(name),
+            Instruction::GetVar(name)
+            | Instruction::JumpVar(name)
+            | Instruction::TunnelVar(name) => self.read(name),
             Instruction::SetVar { name, assignment } if !assignment.is_root_slotted() => {
                 self.write(name, assignment);
             }
@@ -340,7 +364,15 @@ impl<'program> Linker<'program> {
             | Instruction::Return
             | Instruction::EnterBlock(_)
             | Instruction::Leave(_)
-            | Instruction::Done(DoneForm::Always) => {}
+            | Instruction::GetCount(_)
+            | Instruction::CountOf(_)
+            | Instruction::Visit(_)
+            | Instruction::JumpSym { .. }
+            | Instruction::Tunnel { .. }
+            | Instruction::TunnelReturn
+            | Instruction::Thread { .. }
+            | Instruction::Done(DoneForm::Always)
+            | Instruction::End => {}
             Instruction::Const(Constant::Cleared)
             | Instruction::VarPtr {
                 scope: PointerScope::RootSlot,
@@ -351,20 +383,12 @@ impl<'program> Linker<'program> {
                 ..
             }
             | Instruction::SetVar { .. }
-            | Instruction::GetCount(_)
-            | Instruction::CountOf(_)
             | Instruction::VisitIndex(_)
             | Instruction::ShuffleIndex(_)
-            | Instruction::Visit(_)
-            | Instruction::JumpSym { .. }
-            | Instruction::JumpVar(_)
-            | Instruction::Tunnel { .. }
-            | Instruction::TunnelVar(_)
-            | Instruction::TunnelReturn
-            | Instruction::Thread { .. }
             | Instruction::Choice { .. }
-            | Instruction::Done(DoneForm::WhenChoicesWait)
-            | Instruction::End => return Err(LinkError::Instruction { address }),
+            | Instruction::Done(DoneForm::WhenChoicesWait) => {
+                return Err(LinkError::Instruction { address });
+            }
         }
         Ok(())
     }

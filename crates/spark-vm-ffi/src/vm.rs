@@ -9,7 +9,7 @@ use core::{ptr, slice};
 use std::panic::catch_unwind;
 
 use spark_program::Program;
-use spark_vm::{RunOptions, Vm, VmOptions};
+use spark_vm::{RunOptions, StartTarget, Vm, VmOptions};
 use spark_wire::{ProgramFailure, result};
 
 use crate::bytes::{SparkBytes, SparkErrorBuffer};
@@ -105,7 +105,11 @@ pub unsafe extern "C" fn spark_vm_new(
 #[unsafe(no_mangle)]
 pub unsafe extern "C" fn spark_vm_start(vm: *mut SparkVm) -> SparkStatus {
     // SAFETY: the caller promised that `vm` is null or a VM that is still held, which no other thread is calling.
-    unsafe { call(vm, |state| state.vm.start()) }
+    unsafe {
+        call(vm, |state| {
+            state.vm.start(&StartTarget::Beginning).unwrap_or_default();
+        })
+    }
 }
 
 /// Runs the story until it finishes a line or stops. On success `*out_result` is the run's result in wire form, as bytes of the VM, and otherwise it is no bytes. A null `out_result` runs nothing.
@@ -214,7 +218,7 @@ mod tests {
 
     use spark_corpus::{Code, CorpusHost, Packed, Statement};
     use spark_program::{IntrinsicOp, Program};
-    use spark_vm::{RunOptions, Vm, VmOptions};
+    use spark_vm::{RunOptions, StartTarget, Vm, VmOptions};
     use spark_wire::result;
 
     use super::{SparkVm, call, spark_vm_free, spark_vm_new, spark_vm_run, spark_vm_start};
@@ -314,7 +318,7 @@ mod tests {
 
         // SAFETY: `made.vm` is a VM this test made and has not freed.
         assert_eq!(unsafe { spark_vm_start(made.vm) }, SparkStatus::Ok);
-        native.start();
+        native.start(&StartTarget::Beginning).unwrap();
         assert_eq!(
             run(made.vm),
             result::run(&native.run(&RunOptions::default()))
@@ -553,7 +557,7 @@ mod tests {
             // SAFETY: `made.vm` is a VM this test made and has not freed.
             assert_eq!(unsafe { spark_vm_start(made.vm) }, SparkStatus::Ok);
         }
-        native.start();
+        native.start(&StartTarget::Beginning).unwrap();
         assert_eq!(
             run(made.vm),
             result::run(&native.run(&RunOptions::default()))

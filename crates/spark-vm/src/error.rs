@@ -144,6 +144,40 @@ pub(crate) enum KeyShown {
     Kind(&'static str),
 }
 
+/// What a divert or a count was given in the place of a scene, a function or a label, as an error says it.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub(crate) enum Shown {
+    /// A string.
+    String(String),
+    /// A whole number, as Luau writes it.
+    Whole(String),
+    /// Nil, a boolean or any other number, as Luau writes it.
+    Text(String),
+    /// What `type` calls any other value.
+    Kind(&'static str),
+}
+
+/// How a stretch of a story ends.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub(crate) enum FlowEnd {
+    /// A function, which returns.
+    Function,
+    /// A tunnel, which returns to where it was entered.
+    Tunnel,
+    /// The story's own flow, which ends or waits for a choice.
+    Flow,
+}
+
+impl fmt::Display for FlowEnd {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        f.write_str(match self {
+            Self::Function => "function return statement (return)",
+            Self::Tunnel => "tunnel onwards statement (->->)",
+            Self::Flow => "end of flow (-> END or choice)",
+        })
+    }
+}
+
 /// An error the VM raises for a script. Its `Display` is the message Luau raises for the same operation, or the TypeScript VM's for an operator that Luau does not have.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub(crate) enum Raised {
@@ -222,8 +256,36 @@ pub(crate) enum Raised {
     TextResult,
     /// More functions were being called at once, or more values held, than the VM has room for.
     StackOverflow,
-    /// A call names a function the program does not define.
+    /// A call or a divert names what the program does not define.
     NoTarget,
+    /// A divert names a variable the story does not hold.
+    NoDivertVariable {
+        /// The variable's name.
+        name: String,
+    },
+    /// A divert names a variable that holds nothing a divert goes to.
+    DivertVariable {
+        /// The variable's name.
+        name: String,
+        /// What it holds.
+        held: Shown,
+    },
+    /// A tunnel's return was given a value that is nothing a divert goes to.
+    TunnelTarget,
+    /// A function's return, or a tunnel's, stands where the story ends another way.
+    WrongEnd {
+        /// The return.
+        found: FlowEnd,
+        /// How the story ends there.
+        expected: FlowEnd,
+    },
+    /// The function that gives a count was given a value that names no scene, branch or label.
+    CountTarget {
+        /// The function, as a script calls it.
+        call: &'static str,
+        /// What it was given.
+        shown: Shown,
+    },
     /// A condition of a story was given a reference to a scene, a function or a label.
     ConditionTarget {
         /// The label the reference shows.
@@ -282,6 +344,41 @@ impl fmt::Display for Raised {
             Self::TextResult => f.write_str("'__tostring' must return a string"),
             Self::StackOverflow => f.write_str("stack overflow"),
             Self::NoTarget => f.write_str("Divert target not found."),
+            Self::NoDivertVariable { name } => write!(
+                f,
+                "Tried to divert using a target from a variable that could not be found ({name})"
+            ),
+            Self::DivertVariable { name, held } => {
+                write!(
+                    f,
+                    "Tried to divert to a target from a variable, but the variable ({name}) didn't contain a divert target, it "
+                )?;
+                match held {
+                    Shown::Whole(number) if number == "0" => {
+                        f.write_str("was empty/null (the value 0).")
+                    }
+                    Shown::String(text) | Shown::Whole(text) | Shown::Text(text) => {
+                        write!(f, "contained '{text}'.")
+                    }
+                    Shown::Kind(kind) => write!(f, "contained a {kind} value."),
+                }
+            }
+            Self::TunnelTarget => f.write_str("Expected void if ->-> doesn't override target"),
+            Self::WrongEnd { found, expected } => {
+                write!(f, "Found {found}, when expected {expected}")
+            }
+            Self::CountTarget { call, shown } => {
+                write!(f, "'{call}' expected a scene, branch or label, but saw ")?;
+                match shown {
+                    Shown::String(text) => write!(f, "the string '{text}'."),
+                    Shown::Whole(number) => write!(
+                        f,
+                        "{number}. Did you pass a visit count ('my_scene') instead of the scene itself ('-> my_scene')?"
+                    ),
+                    Shown::Text(text) => write!(f, "{text}."),
+                    Shown::Kind(kind) => write!(f, "a {kind} value."),
+                }
+            }
             Self::ConditionTarget { label } => write!(
                 f,
                 "Shouldn't use a divert target (to {label}) as a conditional value. Did you intend a function call 'likeThis()' or a read count check 'likeThis'? (no arrows)"

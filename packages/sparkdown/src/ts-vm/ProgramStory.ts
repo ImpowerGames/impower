@@ -1182,7 +1182,7 @@ export class ProgramStory {
     this.ChoosePathString(START_FLOW_NAME);
   }
 
-  ChooseAddress(address: number, resetCallstack = true): void {
+  ChooseAddress(address: number, resetCallstack = true, args: any[] = []): void {
     this.IfAsyncWeCant("call ChooseAddress right now");
     const at = Number.isInteger(address)
       ? this.root.position(chunkOfAddress(address))
@@ -1192,9 +1192,17 @@ export class ProgramStory {
     if (!at || !chunk || offset >= Math.max(1, codeWords(chunk))) {
       throw new StoryException(`Address not found: ${address}`);
     }
+    const position = { sequence: at.sequence, entry: at.entry, offset };
+    const symbol = at.sequence.flow;
+    const entered =
+      at.entry === 0 &&
+      offset === 0 &&
+      this.root.flow(symbol) === at.sequence &&
+      this.flowEntryTarget({ position, symbol }) !== null;
     this.choose(
-      { position: { sequence: at.sequence, entry: at.entry, offset } },
+      entered ? { position, symbol } : { position },
       resetCallstack,
+      entered ? args : [],
     );
   }
 
@@ -1332,11 +1340,24 @@ export class ProgramStory {
     const choices = state.generatedChoices;
     state.generatedChoices = [];
     const stringOutput = new StringBuilder();
+    const callStack = state.callStack;
+    const threadFloor = callStack.threadFloor;
+    const evaluating = this._evaluating;
+    callStack.threadFloor = callStack._threads.length;
+    this._evaluating = true;
     try {
       while (this.canContinue) {
         stringOutput.Append(this.Continue());
       }
+      while (state.canPopThread) {
+        state.PopThread();
+      }
+      while (callStack.canPop && !callStack.elementIsEvaluateFromGame) {
+        state.PopCallStack();
+      }
     } finally {
+      callStack.threadFloor = threadFloor;
+      this._evaluating = evaluating;
       state.generatedChoices = choices;
       this.countsMetamethods = counting;
       this.keepBeatSnapshots = keep;
@@ -2635,6 +2656,10 @@ export class ProgramStory {
         this.raiseChoice(chunk, position, flags, arg);
         break;
       case Op.End:
+        if (this._evaluating) {
+          this.stopFlow();
+          break;
+        }
         state.ForceEnd();
         this.endedAt = this.runningAddress() ?? null;
         this.ending = "fin";
@@ -3010,10 +3035,15 @@ export class ProgramStory {
       state.PopThread();
       return;
     }
+    this.stopFlow();
+    this.ending = "out";
+  }
+
+  protected stopFlow(): void {
+    const state = this._state;
     state.position = null;
     state.blockStack = [];
     state.didSafeExit = true;
-    this.ending = "out";
   }
 
   protected land(
@@ -3165,6 +3195,10 @@ export class ProgramStory {
       return null;
     }
     const kind = this.root.kindOf(symbol);
+    if (kind === SymbolKind.Function) {
+      const target = this.targetOf(symbol);
+      return target && target.bindings > 0 ? target : null;
+    }
     if (kind !== SymbolKind.Scene && kind !== SymbolKind.Branch) {
       return null;
     }
@@ -3275,7 +3309,9 @@ export class ProgramStory {
         this.jumpTo(symbol, state.position?.sequence ?? null);
         return;
       }
-      this.tunnelEndedAt = this.runningAddress() ?? null;
+      if (!state.canPopThread) {
+        this.tunnelEndedAt = this.runningAddress() ?? null;
+      }
       this.done();
       return;
     }
@@ -3327,6 +3363,8 @@ export class ProgramStory {
       ") didn't contain a divert target, it ";
     if (value instanceof IntValue && value.value == 0) {
       message += "was empty/null (the value 0).";
+    } else if (!hasPlainText(value)) {
+      message += `contained a ${luauTypeOf(value)} value.`;
     } else {
       message += "contained '" + value + "'.";
     }
@@ -3341,14 +3379,18 @@ export class ProgramStory {
       : flags & COUNT_VISITED
         ? "count.visited"
         : "count.visits";
-    const target = state.PopEvaluationStack();
+    const target = oneValue(state.PopEvaluationStack());
     if (!(target instanceof SymbolValue)) {
       const note =
         target instanceof IntValue
           ? " Did you pass a visit count ('my_scene') instead of the scene itself ('-> my_scene')?"
           : "";
       const saw =
-        target instanceof StringValue ? `the string '${target}'` : `${target}`;
+        target instanceof StringValue
+          ? `the string '${target}'`
+          : hasPlainText(target)
+            ? `${target}`
+            : `a ${luauTypeOf(target)} value`;
       this.Error(
         `'${call}' expected a scene, branch or label, but saw ${saw}.${note}`,
       );
@@ -3584,6 +3626,7 @@ export class ProgramStory {
 
   protected _running: RunningInstruction | null = null;
   protected _threadEntry = false;
+  protected _evaluating = false;
 
   endedAt: number | null = null;
 
@@ -3654,6 +3697,9 @@ const trappedFailure = (
   errorMessage: e.message,
   errorValue: e.errorValue as AbstractValue | undefined,
 });
+
+const hasPlainText = (value: unknown): boolean =>
+  !["table", "function", "userdata"].includes(luauTypeOf(value));
 
 const isLabelChunk = (chunk: ProgramChunk | undefined): boolean =>
   !!chunk &&

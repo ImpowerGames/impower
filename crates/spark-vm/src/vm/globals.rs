@@ -7,12 +7,13 @@
 use alloc::collections::BTreeMap;
 use alloc::vec::Vec;
 
+use super::frame::MOST_FRAMES;
 use super::link::{GlobalName, GlobalSlot};
 use crate::heap::{CellId, Heap, Marker, StringId, Table, TableId, Trace};
 use crate::value::Value;
 
-/// How many references a read or a write follows from one cell to the next. A binding never closes a chain of references on itself, so the number only keeps a chain that broke that rule from holding the VM.
-const MOST_REFERENCES: usize = 64;
+/// How many references a read or a write follows from one cell to the next. A variable that threads forked inside one another copied is reached through one reference for each of them, and there are at most as many as the call stacks hold frames. A binding never closes a chain of references on itself, so past that the number only keeps a chain that broke that rule from holding the VM.
+const MOST_REFERENCES: usize = MOST_FRAMES + 64;
 
 /// The cell that a read or a write through `cell` reaches: `cell` itself, or the cell at the end of the references it leads through where a declaration bound its variable to another.
 pub(crate) fn referred(heap: &Heap, cell: CellId) -> CellId {

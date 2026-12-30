@@ -5,18 +5,23 @@
 mod access;
 mod call;
 mod choice;
+mod count;
 mod declare;
+mod divert;
 mod flow;
 mod frame;
 mod globals;
+mod land;
 mod link;
 mod meta;
 mod operate;
 mod output;
 mod piece;
 mod place;
+mod start;
 mod step;
 mod text;
+mod thread;
 
 use alloc::boxed::Box;
 use alloc::sync::Arc;
@@ -33,19 +38,24 @@ use crate::story_part::{Escapes, Space, StoryPart};
 use crate::value::{SurfaceValue, Value};
 
 pub use call::Called;
-pub use flow::{Standing, Status};
+pub use flow::{Ending, Standing, Status};
 pub use output::{Beat, LineEnd};
-pub use step::{ConditionTaken, Ending, RunOptions, RunResult, Stop};
+pub use start::{StartError, StartTarget};
+pub use step::{ConditionTaken, RunOptions, RunResult, Stop, TunnelAtBase};
 
+use call::Waited;
+use count::Counts;
 use declare::Declaring;
-use flow::Position;
+use flow::{Ended, Position};
 use frame::Frames;
 use globals::Globals;
 use link::Linked;
 use meta::Metanames;
 use output::{Line, Reading};
 use place::Marked;
+use start::Beginning;
 use text::Identities;
+use thread::Threads;
 
 /// A story VM over one program, which reaches its environment through the host `H`.
 ///
@@ -136,7 +146,7 @@ pub struct Declared {
     pub conditions: Vec<ConditionTaken>,
 }
 
-/// What a VM holds for its program: where the story stands, its call stack, its globals, its objects and the line it is writing.
+/// What a VM holds for its program: where the story stands, its threads and its call stack, its counts, its globals, its objects and the line it is writing.
 #[derive(Debug)]
 pub(crate) struct Story {
     program: Arc<Program>,
@@ -157,7 +167,10 @@ pub(crate) struct Story {
     identities: Identities,
     ambient_reads: u32,
     frames: Frames,
+    threads: Threads,
     globals: Globals,
+    counts: Counts,
+    beginning: Option<Beginning>,
     position: Option<Position>,
     previous: Option<Address>,
     executing: Option<Position>,
@@ -165,11 +178,13 @@ pub(crate) struct Story {
     aborted: Option<Address>,
     untouched: bool,
     paused: bool,
+    ended: Option<Ended>,
+    tunnel_at_base: TunnelAtBase,
     executed: u64,
     calls: u64,
     callback_limit: Option<u64>,
     callback_left: Option<u64>,
-    waiting: Vec<usize>,
+    waiting: Vec<Waited>,
     callees: Vec<Value>,
     conditions: Vec<ConditionTaken>,
     declaring: Option<Declaring>,
@@ -214,6 +229,20 @@ impl<H: Host> Vm<H> {
         (Self { host, story }, declared)
     }
 
+    /// Makes the story anew, as [`Vm::new`] made it: the declarations run again, and the story stands at its beginning, ready and untouched, with no visit counted and no turn begun. What the story held is gone, and an id of a table or a function that was handed out names nothing any longer.
+    pub fn reset(&mut self) -> Declared {
+        let story = &mut self.story;
+        story.begin_operation();
+        story.abandon();
+        story.globals = Globals::new(story.linked.globals(), &mut story.heap);
+        story.counts = Counts::new(story.program.counted());
+        story.refs.begin_story();
+        let declared = story.run_declarations(&mut self.host);
+        story.place_at_beginning();
+        story.untouched = true;
+        declared
+    }
+
     /// The program the VM plays.
     #[must_use]
     pub const fn program(&self) -> &Arc<Program> {
@@ -249,6 +278,8 @@ impl Story {
         reading: Reading,
     ) -> Self {
         let mut heap = Heap::default();
+        let counts = Counts::new(program.counted());
+        let beginning = Self::beginning_of(&program);
         let strings: Box<[StringId]> = program
             .strings()
             .iter()
@@ -295,6 +326,9 @@ impl Story {
             identities: Identities::default(),
             ambient_reads: 0,
             frames: Frames::default(),
+            threads: Threads::default(),
+            counts,
+            beginning,
             position: None,
             previous: None,
             executing: None,
@@ -302,6 +336,8 @@ impl Story {
             aborted: None,
             untouched: true,
             paused: false,
+            ended: None,
+            tunnel_at_base: TunnelAtBase::default(),
             executed: 0,
             calls: 0,
             callback_limit: None,
@@ -313,7 +349,7 @@ impl Story {
         }
     }
 
-    /// Begins an operation that runs the script: the story is no longer untouched, what was handed out before is no longer kept for its caller, no condition, no warning and no address is listed yet and no ambient read counted, and no instruction is executing and no library function running.
+    /// Begins an operation that runs the script: the story is no longer untouched, what was handed out before is no longer kept for its caller, no condition, no warning and no address is listed yet and no ambient read counted, a tunnel's return with no tunnel open is an error, the story has not ended, and no instruction is executing and no library function running.
     fn begin_operation(&mut self) {
         self.untouched = false;
         self.refs.begin_run();
@@ -321,6 +357,8 @@ impl Story {
         self.warnings.clear();
         self.beat_addresses = None;
         self.ambient_reads = 0;
+        self.tunnel_at_base = TunnelAtBase::Error;
+        self.ended = None;
         self.executing = None;
         self.running = None;
         self.aborted = None;
@@ -364,6 +402,7 @@ impl Story {
                 callees: &self.callees,
                 line: &self.line,
                 frames: &self.frames,
+                threads: &self.threads,
                 globals: &self.globals,
             };
             self.heap.collect(&roots);
@@ -373,7 +412,7 @@ impl Story {
     }
 }
 
-/// What a story holds outside its heap: the strings and story texts of its program, the names of the built-in methods it calls, the names its marked names mean, the names it asks metatables by, what code outside the VM holds, its stack, the values that were called to reach the library functions that are running, the line it is writing, the local variables of its call frames and its globals.
+/// What a story holds outside its heap: the strings and story texts of its program, the names of the built-in methods it calls, the names its marked names mean, the names it asks metatables by, what code outside the VM holds, its stack, the values that were called to reach the library functions that are running, the line it is writing, the local variables of its call frames and of those of the threads that wait, and its globals.
 struct Roots<'story> {
     strings: &'story [StringId],
     texts: &'story [Option<TextId>],
@@ -385,6 +424,7 @@ struct Roots<'story> {
     callees: &'story [Value],
     line: &'story Line,
     frames: &'story Frames,
+    threads: &'story Threads,
     globals: &'story Globals,
 }
 
@@ -408,6 +448,7 @@ impl Trace for Roots<'_> {
         self.callees.trace(marker);
         self.line.trace(marker);
         self.frames.trace(marker);
+        self.threads.trace(marker);
         self.globals.trace(marker);
     }
 }
@@ -429,7 +470,7 @@ mod tests {
     use spark_corpus::{Code, Function, Packed, Statement};
     use spark_program::{Address, IntrinsicOp, Program};
 
-    use super::{Ending, LineEnd, RunOptions, Stop, Vm, VmOptions};
+    use super::{Ending, LineEnd, RunOptions, StartTarget, Stop, Vm, VmOptions};
     use crate::error::{GlobalError, LinkError};
     use crate::fixture;
     use crate::heap::{Heap, Table};
@@ -437,8 +478,8 @@ mod tests {
     use crate::native::{Builtin, Library, NativeContext, NativeFault, NativeFunction};
     use crate::value::{SurfaceValue, Value};
 
-    /// The opcode of `End`, an instruction that moves a story's flow.
-    const END: u8 = 14;
+    /// The opcode of `Choice`, an instruction this VM does not run.
+    const CHOICE: u8 = 49;
 
     /// The opcode of `Const`, and the operand that names the constant an `override` holds for a property it clears.
     const CONST: u8 = 9;
@@ -519,7 +560,7 @@ mod tests {
 
         for _ in 0..2000 {
             run(&mut vm);
-            vm.start();
+            vm.start(&StartTarget::Beginning).unwrap();
             assert_eq!(run(&mut vm), first);
         }
 
@@ -911,7 +952,7 @@ mod tests {
         let refused = Packed::of_scene(&[
             Code::Int(1),
             Code::Raw {
-                opcode: END,
+                opcode: CHOICE,
                 flags: 0,
                 aux: 0,
                 arg: 0,

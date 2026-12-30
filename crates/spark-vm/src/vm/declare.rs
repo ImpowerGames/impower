@@ -85,7 +85,8 @@ impl Story {
         };
         let start = Position::new(sequence, entry, 0);
         let floor = self.stack.len();
-        self.frames.push(FrameKind::Function, None, floor, None);
+        self.frames
+            .push(FrameKind::Function, None, None, floor, None);
         self.declaring = Some(Declaring {
             chunk: declaration,
             start,
@@ -109,7 +110,7 @@ impl Story {
             errors.push(self.declared_by(declaring, diagnostic));
             self.aborted = None;
             self.frames.unwind(depth);
-            self.frames.end_scopes();
+            self.frames.keep_scopes(1);
             self.line.clear();
             let Some(guard) = guard else {
                 break;
@@ -119,6 +120,7 @@ impl Story {
             self.stack.resize(filled, Value::Nil);
             self.position = Some(start.at(guard.end));
         }
+        while self.end_thread(0) {}
         let declaring = self.declaring.take();
         let depth = declaring.as_ref().map_or(1, |declaring| declaring.depth);
         self.frames.unwind(depth.saturating_sub(1));

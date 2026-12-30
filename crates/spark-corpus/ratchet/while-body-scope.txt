@@ -1,0 +1,2 @@
+in-a-branch-a-body-local-shadows-an-outer-local-only-inside-the-loop
+in-a-scene-a-body-local-shadows-an-outer-local-only-inside-the-loop

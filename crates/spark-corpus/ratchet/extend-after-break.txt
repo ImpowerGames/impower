@@ -6,6 +6,7 @@ a-before-the-break-alone-the-next-part-is-a-new-box-unwarned-2
 a-branch-taken-that-shows-nothing-leaves-the-next-line-s-mark-to-decide
 a-branch-taken-that-shows-nothing-leaves-the-next-line-s-mark-to-decide-2
 a-chain-of-three-takes-three-steps-each-offering-the-next-the-box
+a-continuation-at-the-top-of-another-scene
 a-continuation-inside-an-if-branch
 a-continuation-keeps-its-own-cue
 a-cue-s-parenthetical-rides-the-table-s-cue

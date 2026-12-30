@@ -15,6 +15,7 @@ a-colon-inside-a-comment-does-not-make-the-line-dialogue-2
 a-comment-across-several-lines-is-not-shown-and-leaves-no-blank-line
 a-comment-after-a-deeply-nested-interpolation-on-an-action-or-a-03e32c29
 a-comment-after-a-deeply-nested-interpolation-on-an-action-or-a-03e32c29-2
+a-comment-after-a-divert-s-target-runs-onto-a-later-line
 a-comment-inside-a-dialogue-block-is-not-shown
 a-comment-left-open-after-a-mark-leaves-the-mark-as-text-and-op-7cf0ae3e
 a-comment-that-closes-on-a-chain-line-is-left-out-and-the-line-edcf3763
@@ -29,6 +30,7 @@ a-lone-before-a-comment-stays-text-and-the-comment-is-not-shown
 a-lone-is-text
 a-top-level-comment-across-lines-is-read-as-a-comment-not-a-statement
 a-whole-line-comment-in-a-scene-body-is-not-shown-and-leaves-no-96a3352b
+adjacent-comments-after-a-divert-are-left-out-2022-round-3
 adjacent-comments-that-close-on-a-chain-line-are-all-left-out-a-4c8c2dc4
 adjacent-comments-that-close-on-a-chain-line-are-all-left-out-a-4c8c2dc4-2
 an-escaped-comment-opener-after-an-unclosed-mark-is-text

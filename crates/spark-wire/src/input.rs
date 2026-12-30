@@ -5,18 +5,25 @@
 //! | Input | Fields |
 //! | --- | --- |
 //! | VM options | process escapes as a flag, collapse whitespace as a flag |
-//! | run options | steps and callback steps as optional `u64`s, call depth as an optional `u32`, record beat addresses as a flag |
+//! | run options | steps and callback steps as optional `u64`s, call depth as an optional `u32`, record beat addresses as a flag, tunnel at base (0 an error, 1 the end) |
+//! | start target | kind 0 for the beginning, with nothing after; kind 1 for a flow, then its name as bytes, which are UTF-8, and its arguments as a list of literals; or kind 2 for an address, then the address and its arguments as an optional list of literals |
 //! | values | a list of values |
+//! | literal | a value of kind 0 to 4, or kind 5 for a table, then partial as a flag and a list of entries, each the key as an optional literal and the value as a literal |
 //!
-//! Options of no bytes are the defaults, and no bytes are no values. The bytes come from outside the VM, so a buffer that is not in this form is refused with [`InputError`] and never read in part.
+//! Options of no bytes are the defaults, no bytes are no values, and a target of no bytes is the beginning. The bytes come from outside the VM, so a buffer that is not in this form is refused with [`InputError`] and never read in part.
 
 use alloc::boxed::Box;
+use alloc::string::String;
 use alloc::vec::Vec;
 use core::fmt;
 
-use spark_vm::{RunOptions, SurfaceValue, VmOptions};
+use spark_program::Address;
+use spark_vm::{
+    Literal, LiteralEntry, LiteralTable, RunOptions, StartTarget, SurfaceValue, TunnelAtBase,
+    VmOptions,
+};
 
-/// How many lists and maps inside each other a value is read from. The VM copies one in no deeper than 64, so it leaves out what stands past that depth in a value read here.
+/// How many lists, maps and tables inside each other a value is read from. The VM copies one in no deeper than 64, so it leaves out what stands past that depth in a value read here.
 const MOST_NESTED: usize = 128;
 
 /// Why the bytes a call was given were refused.
@@ -30,6 +37,43 @@ impl fmt::Display for InputError {
 }
 
 impl core::error::Error for InputError {}
+
+/// Where a caller starts a story, which holds what a [`StartTarget`] borrows.
+#[derive(Clone, Debug, Default, PartialEq)]
+pub enum StartInput {
+    /// The program's beginning.
+    #[default]
+    Beginning,
+    /// A scene, a branch, a function or a label.
+    Flow {
+        /// Its qualified name.
+        name: String,
+        /// The arguments it is entered with.
+        arguments: Vec<Literal>,
+    },
+    /// An instruction.
+    Address {
+        /// Its address.
+        address: Address,
+        /// The values of the parameters of the flow it stands in, where the caller gives them.
+        arguments: Option<Vec<Literal>>,
+    },
+}
+
+impl StartInput {
+    /// The target, as [`Vm::start`](spark_vm::Vm::start) takes it.
+    #[must_use]
+    pub fn target(&self) -> StartTarget<'_> {
+        match self {
+            Self::Beginning => StartTarget::Beginning,
+            Self::Flow { name, arguments } => StartTarget::Flow { name, arguments },
+            Self::Address { address, arguments } => StartTarget::Address {
+                address: *address,
+                arguments: arguments.as_deref(),
+            },
+        }
+    }
+}
 
 /// The options of a VM that `bytes` write.
 ///
@@ -67,9 +111,39 @@ pub fn run_options(bytes: &[u8]) -> Result<RunOptions, InputError> {
         options.callback_steps = reader.option(Reader::u64)?;
         options.call_depth = reader.option(Reader::u32)?;
         options.record_beat_addresses = reader.flag()?;
+        options.tunnel_at_base = if reader.flag()? {
+            TunnelAtBase::End
+        } else {
+            TunnelAtBase::Error
+        };
         Some(())
     })?;
     Ok(options)
+}
+
+/// Where the start that `bytes` write places a story.
+///
+/// # Errors
+///
+/// [`InputError`] when the bytes are not in the wire form, when a name is not UTF-8 or an address is none a program can hold, and when an argument nests more than 128 tables inside each other.
+pub fn start_target(bytes: &[u8]) -> Result<StartInput, InputError> {
+    let mut target = StartInput::default();
+    read(bytes, |reader| {
+        target = match reader.u8()? {
+            0 => StartInput::Beginning,
+            1 => StartInput::Flow {
+                name: String::from_utf8(reader.bytes()?.into()).ok()?,
+                arguments: reader.literals()?,
+            },
+            2 => StartInput::Address {
+                address: Address::from_number(reader.u64()?.cast_signed())?,
+                arguments: reader.option(Reader::literals)?,
+            },
+            _ => return None,
+        };
+        Some(())
+    })?;
+    Ok(target)
 }
 
 /// The values that `bytes` write, as a call from outside the VM takes its arguments.
@@ -156,6 +230,32 @@ impl Reader<'_> {
         (0..count).map(|_| entry(self)).collect()
     }
 
+    fn literals(&mut self) -> Option<Vec<Literal>> {
+        self.list(|reader| reader.literal(MOST_NESTED))
+    }
+
+    /// Reads a literal in which `depth` more tables may nest.
+    fn literal(&mut self, depth: usize) -> Option<Literal> {
+        Some(match self.u8()? {
+            0 => Literal::Nil,
+            1 => Literal::Bool(false),
+            2 => Literal::Bool(true),
+            3 => Literal::Number(f64::from_bits(self.u64()?)),
+            4 => Literal::String(self.bytes()?),
+            5 => {
+                let inside = depth.checked_sub(1)?;
+                let partial = self.flag()?;
+                let entries = self.list(|reader| {
+                    let key = reader.option(|reader| reader.literal(inside))?;
+                    let value = reader.literal(inside)?;
+                    Some(LiteralEntry { key, value })
+                })?;
+                Literal::Table(LiteralTable { entries, partial })
+            }
+            _ => return None,
+        })
+    }
+
     /// Reads a value in which `depth` more lists and maps may nest.
     fn value(&mut self, depth: usize) -> Option<SurfaceValue> {
         Some(match self.u8()? {
@@ -183,9 +283,14 @@ impl Reader<'_> {
 mod tests {
     use alloc::vec;
 
-    use spark_vm::{RunOptions, SurfaceValue, VmOptions};
+    use spark_program::{Address, ChunkId};
+    use spark_vm::{
+        Literal, LiteralEntry, LiteralTable, RunOptions, SurfaceValue, TunnelAtBase, VmOptions,
+    };
 
-    use super::{InputError, MOST_NESTED, run_options, values, vm_options};
+    use super::{
+        InputError, MOST_NESTED, StartInput, run_options, start_target, values, vm_options,
+    };
 
     #[test]
     fn a_run_s_options_are_its_fields_in_order() {
@@ -194,16 +299,17 @@ mod tests {
         every.callback_steps = Some(0);
         every.call_depth = Some(2);
         every.record_beat_addresses = true;
+        every.tunnel_at_base = TunnelAtBase::End;
         let bytes = [
             &[1, 9, 0, 0, 0, 0, 0, 0, 0][..],
             &[1, 0, 0, 0, 0, 0, 0, 0, 0],
             &[1, 2, 0, 0, 0],
-            &[1],
+            &[1, 1],
         ]
         .concat();
 
         assert_eq!(run_options(&bytes), Ok(every));
-        assert_eq!(run_options(&[0, 0, 0, 0]), Ok(RunOptions::default()));
+        assert_eq!(run_options(&[0, 0, 0, 0, 0]), Ok(RunOptions::default()));
         assert_eq!(run_options(&[]), Ok(RunOptions::default()));
     }
 
@@ -215,6 +321,50 @@ mod tests {
         assert_eq!(vm_options(&[0, 1]), Ok(kept));
         assert_eq!(vm_options(&[1, 1]), Ok(VmOptions::default()));
         assert_eq!(vm_options(&[]), Ok(VmOptions::default()));
+    }
+
+    #[test]
+    fn a_start_target_is_its_kind_and_what_the_kind_holds() {
+        let flow = [
+            &[1, 2, 0, 0, 0, b'h', b'i'][..],
+            &[2, 0, 0, 0, 0],
+            &[5, 0, 2, 0, 0, 0, 0, 2],
+            &[1, 4, 1, 0, 0, 0, b'k', 3, 0, 0, 0, 0, 0, 0, 0xf8, 0x3f],
+        ]
+        .concat();
+        let table = LiteralTable {
+            entries: vec![
+                LiteralEntry {
+                    key: None,
+                    value: Literal::Bool(true),
+                },
+                LiteralEntry {
+                    key: Some(Literal::String(b"k"[..].into())),
+                    value: Literal::Number(1.5),
+                },
+            ],
+            partial: false,
+        };
+        let address = [2, 12, 0, 0x20, 0, 0, 0, 0, 0];
+        let at = |arguments| StartInput::Address {
+            address: Address::new(ChunkId::new(1), 12),
+            arguments,
+        };
+
+        assert_eq!(start_target(&[]), Ok(StartInput::Beginning));
+        assert_eq!(start_target(&[0]), Ok(StartInput::Beginning));
+        assert_eq!(
+            start_target(&flow),
+            Ok(StartInput::Flow {
+                name: "hi".into(),
+                arguments: vec![Literal::Nil, Literal::Table(table)],
+            })
+        );
+        assert_eq!(start_target(&[&address[..], &[0]].concat()), Ok(at(None)));
+        assert_eq!(
+            start_target(&[&address[..], &[1, 1, 0, 0, 0, 1]].concat()),
+            Ok(at(Some(vec![Literal::Bool(false)])))
+        );
     }
 
     #[test]
@@ -246,8 +396,22 @@ mod tests {
         for bytes in [&[1][..], &[1, 1, 0], &[2, 1], &[0, 7]] {
             assert_eq!(vm_options(bytes), Err(InputError), "{bytes:?}");
         }
-        for bytes in [&[0][..], &[1, 9], &[0, 0, 0, 0, 0], &[0, 0, 2, 0]] {
+        for bytes in [
+            &[0][..],
+            &[1, 9],
+            &[0; 6],
+            &[0, 0, 2, 0, 0],
+            &[0, 0, 0, 0, 2],
+        ] {
             assert_eq!(run_options(bytes), Err(InputError), "{bytes:?}");
+        }
+        for bytes in [
+            &[0, 0][..],
+            &[1, 1, 0, 0, 0, 0xff, 0, 0, 0, 0],
+            &[2, 0xff, 0xff, 0xff, 0xff, 0xff, 0xff, 0xff, 0xff, 0],
+            &[3],
+        ] {
+            assert_eq!(start_target(bytes), Err(InputError), "{bytes:?}");
         }
         for bytes in [
             &[1, 0, 0, 0][..],

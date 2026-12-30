@@ -1,5 +1,7 @@
 a-property-write-between-two-lines-is-applied-once
+branches-without-explicit-done-auto-terminate-cleanly
 compiles-and-runs-a-minimal-dialogue-line
+is-accepted-as-a-divert-target-type-annotation
 scenes-without-explicit-done-auto-terminate-cleanly
 table-typed-store-read-property-access-via-dotted-name
 unary-not-and-short-circuit-and-or-dispatch-at-runtime

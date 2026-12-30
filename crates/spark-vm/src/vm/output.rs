@@ -693,7 +693,7 @@ mod tests {
     use crate::native::{Builtin, NativeContext, NativeFault};
     use crate::story_part::StoryPart;
     use crate::value::{SurfaceValue, Value};
-    use crate::vm::{Ending, RunOptions, RunResult, Stop, Vm, VmOptions};
+    use crate::vm::{Ending, RunOptions, RunResult, StartTarget, Stop, Vm, VmOptions};
 
     fn shows(context: &mut NativeContext<'_>, end: Option<LineEnd>) -> Result<usize, NativeFault> {
         if let Some(table) = context.table(0) {
@@ -1466,7 +1466,7 @@ mod tests {
                 panic!("the story did not end");
             };
             assert_eq!(ending, Some(Ending::Error));
-            vm.start();
+            vm.start(&StartTarget::Beginning).unwrap();
             assert_eq!(vm.story.line.length(), 0);
             last
         };
