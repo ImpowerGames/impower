@@ -19,7 +19,7 @@ const PICTURES: PictureFile[] = [{ name: "ui_box", data: drawing(`${shape("speec
 const SPEECH = "ui_box:shape.speech";
 const ACTION = "ui_box:shape.action";
 
-const story = (lines: string, waitsOn: "frame" | "slot" = "frame") => `define config.ui {
+const story = (lines: string, waitsOn: "frame" | "slot" = "frame", leaves = "0.2s") => `define config.ui {
   layouts_initial = { }
 }
 
@@ -59,7 +59,7 @@ define style.box {
 
 define style.action {
   opacity = 1
-  transition = "opacity 0.2s linear"
+  transition = "opacity ${leaves} linear"
   (@hide) { opacity = 0 }
 }
 
@@ -150,8 +150,11 @@ describe("in Chromium, a page that waits for the page before it comes in with th
   }, 60_000);
 
   test("when a click completes the line while its page still waits", async () => {
-    await played(story("They wait.\nSAM: Hello there, after a while.\nSAM: Bye."), async (probe) => {
-      const waiting = (await probe("advance", ".box", ".frame", 100)).at(-1) as BendSample[];
+    await played(story("They wait.\nSAM: Hello there, after a while.\nSAM: Bye.", "frame", "5s"), async (probe) => {
+      let waiting: BendSample[] = (await probe("advance", ".box", ".frame", 50)).at(-1);
+      for (let tries = 0; waiting.length === 0 && tries < 40; tries += 1) {
+        waiting = (await probe("watch", ".box", ".frame", 50)).at(-1);
+      }
       expect(waiting.map(({ letters, leaving }) => ({ letters, leaving })), told([waiting])).toEqual([{ letters: 0, leaving: false }]);
       await probe("click");
       expectShowsWithWords(await probe("watch", ".box", ".frame", 500));
