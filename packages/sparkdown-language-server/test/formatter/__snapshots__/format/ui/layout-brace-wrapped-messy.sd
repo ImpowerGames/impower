@@ -22,7 +22,7 @@ if score > 0 then
   combo = combo + 1
         end
       } "Done"
-            dropdown
+            select
   #value={score}
         @change={score = event.value}
       {

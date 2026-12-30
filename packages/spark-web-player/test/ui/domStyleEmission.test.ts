@@ -269,7 +269,7 @@ layout main {
       `layout main {
   row {
     input #placeholder="a"
-    dropdown {
+    select {
       option "x"
     }
     slider #min=0 #max=100
@@ -306,7 +306,7 @@ layout main {
     text "b"
     footer "F"
   }
-  row.group {
+  group {
     input
     button "Go"
   }

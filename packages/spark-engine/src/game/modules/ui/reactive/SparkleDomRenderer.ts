@@ -227,8 +227,8 @@ export class SparkleDomRenderer<Scope extends ElementScope> {
     if (widget) {
       return this.mountInputWidget(parent, node, scope, name, widget, before);
     }
-    if (node.tag === "dropdown") {
-      return this.mountDropdown(parent, node, scope, name, before);
+    if (node.tag === "select") {
+      return this.mountSelect(parent, node, scope, name, before);
     }
     if (node.tag === "textarea") {
       return this.mountTextarea(parent, node, scope, name, before);
@@ -334,7 +334,7 @@ export class SparkleDomRenderer<Scope extends ElementScope> {
     return el;
   }
 
-  protected mountDropdown(
+  protected mountSelect(
     parent: Element,
     node: ElementNode,
     scope: Scope,

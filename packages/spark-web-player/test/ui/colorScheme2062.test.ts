@@ -237,7 +237,7 @@ describe("only the page roles change between schemes (#2062)", () => {
     const variants = [...css.matchAll(/#game \.([a-z_]+) \{/g)]
       .map((m) => m[1]!)
       .filter((name) => (block(css, `#game .${name} {`) ?? "").includes("data-color-scheme"));
-    expect([...new Set(variants)].sort()).toEqual(["muted", "textstream"]);
+    expect([...new Set(variants)].sort()).toEqual(["textstream"]);
   });
 
   test("the engine's stream to the player, apart from random request ids, is the same whichever scheme the preview simulates", async () => {

@@ -140,7 +140,7 @@ function rename()
 end
 
 layout form {
-  dropdown #value={choice} {
+  select #value={choice} {
     option "Hero: {hero}"
   }
   button "Rename" @click=rename
@@ -208,7 +208,7 @@ layout main {
       `store choice = ""
 
 layout form {
-  dropdown #value={choice} {
+  select #value={choice} {
     option "{1 / 0}"
     option "{-0}"
   }

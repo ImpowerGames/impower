@@ -227,7 +227,7 @@ sparkdown [0..232]
  │   │       │   ├─ LuauSparkleElement [126..148]
  │   │       │   │   ├─ LuauSparkleElement_begin [126..129]
  │   │       │   │   │   └─ LuauSparkleElement_begin_c1 [126..129]
- │   │       │   │   │       └─ LuauSparkleElementName [126..129]: "row"
+ │   │       │   │   │       └─ BuiltinComponentName [126..129]: "row"
  │   │       │   │   ├─ LuauSparkleElement_content [129..148]
  │   │       │   │   │   ├─ LuauSparkleElementParts [129..133]
  │   │       │   │   │   │   └─ LuauSparkleElementParts_c1 [129..133]
@@ -377,7 +377,7 @@ sparkdown [0..232]
  │   │       │   ├─ LuauSparkleElement [210..229]
  │   │       │   │   ├─ LuauSparkleElement_begin [210..216]
  │   │       │   │   │   └─ LuauSparkleElement_begin_c1 [210..216]
- │   │       │   │   │       └─ LuauSparkleElementName [210..216]: "column"
+ │   │       │   │   │       └─ BuiltinComponentName [210..216]: "column"
  │   │       │   │   ├─ LuauSparkleElement_content [216..229]
  │   │       │   │   │   ├─ LuauSparkleElementAssign [216..217]
  │   │       │   │   │   │   └─ LuauSparkleElementAssign_c1 [216..217]

@@ -2,6 +2,7 @@ import { type SparkdownDocument } from "@impower/sparkdown/src/compiler/document
 import {
   BUILT_IN_LAYOUTS,
   classifyTextDirective,
+  componentsInUse,
   layoutKinds,
   readTextDirectiveNode,
   sparkleElementNames,
@@ -122,7 +123,7 @@ const declaredElementLayouts = (
       ["components", "component"],
     ];
     for (const [group, kind] of groups) {
-      for (const [ownerName, tree] of Object.entries(sparkle[group] ?? {})) {
+      for (const [ownerName, tree] of group === "components" ? componentsInUse(sparkle) : Object.entries(sparkle.layouts ?? {})) {
         if (ownerName.startsWith("$")) continue;
         for (const name of sparkleElementNames(tree).named) {
           if (name.startsWith("$")) continue;

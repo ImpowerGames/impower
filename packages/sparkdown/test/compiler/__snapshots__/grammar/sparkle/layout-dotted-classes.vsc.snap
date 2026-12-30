@@ -65,7 +65,7 @@ text.source.sparkdown [0..323]
  ├─ meta.layout.luau [118..139]
  │   └─ meta.embedded.block.luau [118..139]
  │       ├─ punctuation.whitespace.sd [118..122]: "    "
- │       ├─ entity.name.type.class.view.sd [122..125]: "row"
+ │       ├─ keyword.other.component.builtin.name.sd [122..125]: "row"
  │       ├─ punctuation.definition.class.sd [125..126]: "."
  │       ├─ entity.name.type.class.view.sd [126..129]: "hud"
  │       ├─ punctuation.whitespace.required.sd [129..130]: " "

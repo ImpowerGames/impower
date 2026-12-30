@@ -19,6 +19,7 @@ import { setContextEntry } from "../syntax/contextEntries";
 import type { DefinitionAmendment } from "../types/definitionTypes";
 import { amendedByAll, amendedDefinitions, amendedFile, amendmentsByTarget, inheritParent, unreadFields } from "./contextAmendments";
 import { inheritDefaults, isStructMap } from "../syntax/inheritDefaults";
+import { replacedComponents, withoutLooksOf } from "./replacedComponents";
 import { styleOriginsOf } from "./styleOrigins";
 import { publishedReport, wordedCode } from "../diagnostics/wordedDiagnostics";
 
@@ -301,7 +302,8 @@ export class IncrementalContextBuilder {
     profile("start", options.profilerId, "buildContextBase", sources.uri);
     this._baseBuilds += 1;
     const run = new Build(memory?.held);
-    const draft = this.seed(run, sources, new Set(amendments.map(({ type }) => type)));
+    const replaced = replacedComponents(sources.seed, contributions, amendments);
+    const draft = this.seed(run, sources, new Set(amendments.map(({ type }) => type)), replaced);
     this.merge(run, draft, contributions);
     const definedEntries: Context = {};
     const targets = amendmentsByTarget(draft, amendments);
@@ -310,7 +312,7 @@ export class IncrementalContextBuilder {
     const styleOrigins =
       merged &&
       styleOriginsOf({
-        builtin: ownTable(sources.seed, "style"),
+        builtin: withoutLooksOf(replaced, ownTable(sources.seed, "style") ?? {}),
         contributed: contributions.map((contribution) => ownTable(contribution, "style")),
         merged,
         amendmentsOf: (name) => targets.get(`style/${name}`),
@@ -386,11 +388,12 @@ export class IncrementalContextBuilder {
     };
   }
 
-  protected seed(run: Build, sources: ContextSources, amendedTypes: ReadonlySet<string>): Context {
+  protected seed(run: Build, sources: ContextSources, amendedTypes: ReadonlySet<string>, replaced: ReadonlySet<string>): Context {
     const draft: Context = {};
     const written = amendedTypes.size > 0 ? sources.written?.() : undefined;
     for (const [type, inherited] of Object.entries(sources.seed)) {
-      const structs = (amendedTypes.has(type) && written && ownTable(written, type)) || inherited;
+      const seeded = (amendedTypes.has(type) && written && ownTable(written, type)) || inherited;
+      const structs = type === "style" ? withoutLooksOf(replaced, seeded ?? {}) : seeded;
       if (sources.cloneSeed) ensureTable(draft, type);
       for (const [name, struct] of Object.entries(structs ?? {})) {
         setContextEntry(

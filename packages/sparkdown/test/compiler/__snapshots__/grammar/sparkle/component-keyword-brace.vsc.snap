@@ -22,7 +22,7 @@ text.source.sparkdown [0..165]
  ├─ meta.component.luau [41..53]
  │   └─ meta.embedded.block.luau [41..53]
  │       ├─ punctuation.whitespace.sd [41..43]: "  "
- │       ├─ entity.name.type.class.view.sd [43..46]: "box"
+ │       ├─ keyword.other.component.builtin.name.sd [43..46]: "box"
  │       ├─ punctuation.definition.class.sd [46..47]: "."
  │       ├─ entity.name.type.class.view.sd [47..51]: "card"
  │       ├─ punctuation.whitespace.sd [51..52]: " "
