@@ -1765,8 +1765,9 @@ async function removeOne(target, ctx, deps, entries, record, report = null) {
     if (dirty > 0) die(`${rel} has uncommitted changes (${n(dirty, "file")}); commit, push or discard them first; nothing was touched`);
     return dumps;
   };
+  const owedBranch = known?.branch ?? strandedBranches(earlier).find((r) => samePath(r.path, known?.path ?? abs) && (!entry || r.branch === entry.branch))?.branch;
   let dropped = known?.dropped;
-  const logged = (decision, why) => record({ decision, path: abs, branch: rest?.branch, since: decision === "removing" ? since : undefined, unfinished: decision === "failed" && since ? true : undefined, ...(live || known ? { worktree: true, dropped: decision === "removed" ? undefined : dropped, dir: decision === "removed" ? undefined : lastingIdentity(abs, deps) } : {}), why });
+  const logged = (decision, why) => record({ decision, path: abs, branch: decision === "removed" ? owedBranch : rest?.branch, since: decision === "removing" ? since : undefined, unfinished: decision === "failed" && since ? true : undefined, ...(live || known ? { worktree: true, dropped: decision === "removed" ? undefined : dropped, dir: decision === "removed" ? undefined : lastingIdentity(abs, deps) } : {}), why });
   if (live) {
     const elsewhere = elsewhereReason(abs, ctx, deps, inventory);
     if (elsewhere) die(`${rel}: ${elsewhere}; nothing was touched`);

@@ -165,6 +165,18 @@ for (const state of STATES) {
     f.finished(await f.run("name"));
   });
 
+  await check(`${state}: a branch that outlives --remove goes with a later full run, once it is merged`, async () => {
+    const f = fixture();
+    f.kill(state);
+    const more = git(f.repo, "commit-tree", "-p", f.branch, "-m", "more", `${f.branch}^{tree}`);
+    git(f.repo, "update-ref", `refs/heads/${f.branch}`, more);
+    f.finished(await f.run("name"));
+    assert.ok(f.hasBranch(), "the unmerged branch went too");
+    git(f.repo, "push", "-q", "origin", `${f.branch}:main`);
+    const r = await f.run("apply");
+    assert.equal(f.hasBranch(), false, r.out);
+  });
+
   await check(`${state}: a file written since the stop keeps the directory, whichever run looks, until it is gone`, async () => {
     const f = fixture();
     f.kill(state);
