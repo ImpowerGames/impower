@@ -54,6 +54,9 @@ describe("a name added with `declare` below a property of a written type (I-4895
     ["an entry of a map beside a table", "p: { at: Point } | { [string]: Point } = { at = { x = 1 } }", "p { at { declare yy = 2 } }", ["& print(hero.bob.p.at.yy)"]],
     ["a map of two words", 'm: { ["a" | "b"]: number } = { a = 1 }', "m { declare yy = 2 }", ["Got {hero.bob.m.yy} {hero.bob.m.a}."]],
     ["an entry of a map of two words", 'm: { ["a" | "b"]: Point } = {}', "m { a { x = 1, declare yy = 2 }, declare c { zz = 1 } }", ["Got {hero.bob.m.a.yy} {hero.bob.m.c.zz}."]],
+    ["a name inside a declared table", "o: Outer = {}", "o { declare inner { x = 1, yy = 2 } }", ["& if hero.bob.o.inner then print(hero.bob.o.inner.yy) end"]],
+    ["a name inside a declared entry", "points: { [string]: Point } = {}", "points { declare b { x = 1, yy = 2 } }", ["Got {hero.bob.points.b.yy}."]],
+    ["a name inside a declared property under `...: Type`", "...: Point", "declare q { x = 1, yy = 2 }", ["Got {hero.bob.q.yy}."]],
     ["an entry that is itself declared", "points: { [string]: Point } = {}", "points { declare b { x = 1, declare yy = 2 } }", ["Got {hero.bob.points.b.yy}."]],
     ["a kind", "held: weapon = weapon.axe", "held { declare luck = 2 }", ["Got {hero.bob.held.luck}."]],
     ["a union of kinds", "held: weapon | hero = weapon.axe", "held { declare luck = 2 }", ["Got {hero.bob.held.luck}."]],
@@ -122,9 +125,10 @@ describe("a name that was not declared stays reported (I-4895)", { timeout: LIMI
     expect(await inEachMode(holding(declared, given, `Got {${read}}.`))).toEqual(expected);
   });
 
-  test("another definition where the type may be a function", async () => {
-    const read = (name: string, key: string) => names(STRICT + holding("p: Point | (() -> ()) = { x = 1 }", DECLARED, `& if type(hero.${name}.p) == "table" then print(hero.${name}.p.${key}) end`));
-    expect([await read("bob", "yy"), await read("ann", "yy"), await read("ann", "yz")]).toEqual([[], ["hero.ann.p.yy"], ["hero.ann.p.yz"]]);
+  test("another definition, and what `new` makes from the kind, where the type may be a function", async () => {
+    const read = (value: string, key: string) => names(STRICT + holding("p: Point | (() -> ()) = { x = 1 }", DECLARED, `& local held = ${value}`, `& if type(held.p) == "table" then print(held.p.${key}) end`));
+    expect([await read("hero.bob", "yy"), await read("new hero.bob()", "yy")]).toEqual([[], []]);
+    expect([await read("hero.ann", "yy"), await read("new hero.ann()", "yy"), await read("new hero()", "yy"), await read("hero.ann", "yz")]).toEqual([["held.p.yy"], ["held.p.yy"], ["held.p.yy"], ["held.p.yz"]]);
   });
 
   test("a write to a read-only field of the type", async () => {
@@ -151,15 +155,25 @@ describe("a property with a declared name and its written type take each other's
   test("an entry of a map can be cleared, and one of a read-only map cannot be set", async () => {
     const points = (type: string, ...body: string[]) => STRICT + holding(`points: ${type} = {}`, "points { a { x = 1, declare yy = 2 } }", ...body);
     expect(await reports(points("{ [string]: Point }", "& hero.bob.points.a = nil", "& hero.ann.points.a = nil"))).toEqual([]);
-    expect(await names(points("{ [string]: Point }", '& hero.bob.points.a = "a"', '& hero.bob.points.a = { x = "a" }'))).toEqual(['"a"', '"a"']);
+    expect(await names(points("{ [string]: Point }", '& hero.bob.points.a = "a"', '& hero.bob.points.a = { x = "a" }', '& hero.ann.points.a = { x = "a" }'))).toEqual(['"a"', '{ x = "a" }', '{ x = "a" }']);
     expect(await names(points("{ read [string]: Point }", "& hero.bob.points.a = { x = 2 }", "& hero.ann.points.a = { x = 2 }"))).toEqual(["hero.bob.points.a", "hero.ann.points.a"]);
   });
 
-  test("an entry takes a value that may be `nil`, and `nil` is reported where only the type of the entry is wanted", async () => {
-    const points = (...body: string[]) => STRICT + holding("points: { [string]: Point } = {}", "points { a { x = 1, declare yy = 2 } }", ...body);
-    expect(await reports(points("& local gone: Point? = nil", "& hero.bob.points.a = gone", "& hero.ann.points.a = gone"))).toEqual([]);
-    const calls = (name: string) => names(points(`& local function f(x: typeof(hero.${name}.points.a)) print(x.x) end`, "& f(nil)"));
-    expect([await calls("bob"), await calls("ann")]).toEqual([["nil"], ["nil"]]);
+  test.each([
+    ["a value that may be `nil`", "Point", ["& local gone: Point? = nil", "& hero.NAME.points.a = gone"], []],
+    ["a number that may be `nil`", "Point | number", ["& local count: number? = 1", "& hero.NAME.points.a = count"], []],
+    ["a wrong table that may be `nil`", "Point", ["& local bad: { x: string }? = nil", "& hero.NAME.points.a = bad"], ["bad"]],
+    ["`nil` where only the type of the entry is wanted", "Point", ["& local function f(x: typeof(hero.NAME.points.a)) print(x) end", "& f(nil)"], ["nil"]],
+  ])("an entry with a declared name takes what any entry takes: %s", async (_, type, body, expected) => {
+    const found = async (name: string) => reports(STRICT + holding(`points: { [string]: ${type} } = {}`, "points { a { x = 1, declare yy = 2 } }", ...body.map((line) => line.replace("NAME", name))));
+    const [bob, ann] = [await found("bob"), await found("ann")];
+    expect(bob.map((report) => report.split(":")[0])).toEqual(expected);
+    expect(bob).toEqual(ann);
+  });
+
+  test.each(["{ [string]: Point }", '{ ["a" | "b"]: Point }'])("a map without the entry is taken where one with it is wanted: %s", async (type) => {
+    const body = ["& local maps = { hero.bob.points }", "& table.insert(maps, hero.ann.points)", "& local function f(map: typeof(hero.bob.points)) print(map) end", "& f(hero.ann.points)", "& local bobs = { hero.bob }", "& table.insert(bobs, hero.ann)"];
+    expect(await reports(STRICT + holding(`points: ${type} = {}`, "points { a { x = 1, declare yy = 2 } }", ...body))).toEqual([]);
   });
 
   test("a definition that declares nothing keeps the type as it is written", async () => {

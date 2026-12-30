@@ -505,7 +505,10 @@ const entriesOf = (layers: readonly Layer[]): string[] => {
 };
 
 const isAddedByDefinition = (layers: readonly Layer[], key: string): boolean =>
-  layers.some(({ shape, owner, amended }) => (owner.name !== undefined || amended) && ownValue(ownValue(shape.keys, key), "declares") === "own");
+  layers.some(({ shape, owner, amended, introduced }) => {
+    const declares = owner.name !== undefined || amended ? ownValue(ownValue(shape.keys, key), "declares") : undefined;
+    return declares === "own" || (declares === "within" && introduced);
+  });
 
 const writeEntriesAndItems = (lines: string[], types: PropertyTypes, layers: readonly Layer[], type: string, name: string, path: readonly string[], isWritten: boolean): void => {
   for (const key of isWritten ? entriesOf(layers) : []) {
