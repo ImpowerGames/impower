@@ -135,7 +135,8 @@ describe("a click that completes a line ends the animation the line plays on a p
     expect(left.length).toBeGreaterThan(0);
     at(350);
     const c = await play(h);
-    expect(moving(h).every((a, i) => a === left[i])).toBe(true);
+    expect(moving(h)).toHaveLength(left.length);
+    expect(left.every((a) => moving(h).includes(a))).toBe(true);
     at(600);
     click(c);
     await pump(h);
