@@ -99,6 +99,7 @@ export interface RunnerHost {
   notifyExecuted(): void;
   notifyHitBreakpoint(): void;
   notifyStepped(): void;
+  finishBeforeStep(): void;
 }
 
 interface StepOrigin {
@@ -498,6 +499,9 @@ export class StoryRunner {
     }
     host.history.supersedeRolls();
     host.cancelPreview();
+    if (traversal !== "continue") {
+      host.finishBeforeStep();
+    }
     this._awaiting = null;
     this.resetExecutionBudget();
     const origin = {

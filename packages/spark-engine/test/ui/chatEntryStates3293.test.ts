@@ -35,7 +35,7 @@ const entryIds = (h: Harness): string[] =>
   wire(h.messages)
     .filter(
       (m: any) =>
-        m?.method === "ui/create" && /^template (chatmessage|chatnote)$/.test(m.params?.name ?? ""),
+        m?.method === "ui/create" && /^template (message|note)$/.test(m.params?.name ?? ""),
     )
     .map((m: any) => m.params.element);
 

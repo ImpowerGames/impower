@@ -56,7 +56,7 @@ describe("LayoutCatalog", () => {
     expect(catalog.indexedPlace("caption#2", [{ path: ["room"] }])).toBeNull();
   });
 
-  test("a layout whose element shares its name gets a root name of its own", () => {
+  test("the root of a layout whose element shares its name takes no line", () => {
     const { catalog } = catalogOf(`layout menu {
   menu { text "a" }
 }
@@ -64,8 +64,8 @@ layout plain {
   text "b"
 }
 `);
-    expect(catalog.layoutRootName("menu")).toBe("layoutmenu");
-    expect(catalog.layoutRootName("plain")).toBe("plain");
+    expect(catalog.layoutRootLineName("menu")).toBe("");
+    expect(catalog.layoutRootLineName("plain")).toBe("plain");
     expect(catalog.layoutHolds("menu", ["menu"])).toBe(true);
     expect(catalog.layoutHolds("plain", ["menu"])).toBe(false);
   });
@@ -75,7 +75,7 @@ layout plain {
     const catalog = new LayoutCatalog({ sparkle: () => undefined, context: () => context });
     catalog.rebuild();
     expect(catalog.layoutHolds("menu", ["menu"])).toBe(false);
-    expect(catalog.layoutRootName("menu")).toBe("menu");
+    expect(catalog.layoutRootLineName("menu")).toBe("menu");
   });
 
   test("rescans styles for @showing and line conditions only when the styles change", () => {

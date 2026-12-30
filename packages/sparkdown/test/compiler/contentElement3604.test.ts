@@ -219,6 +219,34 @@ ${START}`;
     expect(found(`layout phone {\n  content { text }\n}\n${line}`).map(({ code }) => code)).toEqual(["undeclared-line-target"]);
   });
 
+  test("a line to a part of a built-in layout that shows no line, unless an author's element has the name", () => {
+    const line = (target: string) => `\nscene start\n  @${target}: Remember.\nend\n`;
+    const marks = (source: string) => found(source).map(({ code }) => code);
+    for (const part of ["background", "body", "bubble", "name", "note", "page", "row"]) {
+      expect(marks(line(part)), part).toEqual(["undeclared-line-target"]);
+      expect(marks(`layout memo {\n  ${part} { text }\n}\n${line(part)}`), part).toEqual([]);
+    }
+    for (const part of ["choice", "endmark", "speakername", "speakerparen"]) {
+      expect(marks(line(part)), part).toEqual([]);
+    }
+    for (const part of ["content", "contnt", "chat.bubble", "thread", "lines"]) {
+      expect(marks(line(part)), part).toEqual(["undeclared-line-target"]);
+    }
+    expect(marks(line("dialogue.speakername"))).toEqual(["path-as-line-target"]);
+  });
+
+  test("a name that an author's element has as a class is explained by that element, not by a built-in one of the class", () => {
+    const reported = (source: string) => found(source).map(({ code, values }) => [code, values]);
+    for (const [written, alone, explained] of [
+      ["@thread: Remember.", "undeclared-line-target", "class-as-line-target"],
+      ["Hello. (write thread Hi.)", "unknown-write-target", "class-as-write-target"],
+    ]) {
+      const scene = `scene start\n  ${written}\nend\n`;
+      expect(reported(scene), written).toEqual([[alone, { target: "thread" }]]);
+      expect(reported(`layout memo {\n  box.thread { text }\n}\n\n${scene}`), written).toEqual([[explained, { target: "thread", element: "box.thread" }]]);
+    }
+  });
+
   test("a template takes no line when neither it nor a content in it names a written kind", () => {
     const templated = (layout: string, template: string) =>
       found(`layout ${layout} {\n  stream {\n    ${template}\n  }\n}\n${START}`).map(({ code }) => code);

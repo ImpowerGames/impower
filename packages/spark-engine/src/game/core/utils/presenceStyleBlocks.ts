@@ -1,5 +1,6 @@
 import { mayResizeBox, namesTransition, resizesBox, timesTransition } from "./boxSizeStyles";
-import { walkLayoutTree } from "@impower/sparkdown/src/compiler/syntax";
+import { innerTargets, styleParts } from "./styleParts";
+import { layoutsReached, listedLayouts, walkLayoutTree } from "@impower/sparkdown/src/compiler/syntax";
 import type { SparkProgram } from "@impower/sparkdown/src/compiler/types";
 
 export type PresenceStyleMotion = "show" | "hide";
@@ -25,20 +26,27 @@ const NO_LOOKS: PresenceLooks = { show: false, hide: false, layout: false, resiz
 
 const NAMES_LAYOUT = /(^|[\s,])layout([\s,]|$)/;
 
-const styleLooksCache = new WeakMap<object, Map<string, PresenceLooks>>();
-
 const scopeLooksCache = new WeakMap<object, WeakMap<object, Map<string, PresenceLooks>>>();
 
-const looksOfStyle = (style: unknown): PresenceLooks => {
+const WAITING_INDICATOR = "continuemark";
+
+const reachesNone = (name: string, keys: readonly string[], held: ReadonlySet<string>): boolean =>
+  innerTargets(name, keys)?.every((words) => words.some((word) => !held.has(word))) === true;
+
+const looksOfStyle = (name: string, style: unknown, held: ReadonlySet<string>): PresenceLooks => {
   const looks: PresenceLooks = { ...NO_LOOKS };
   let timesPresence = false;
   let sizesPresence = false;
-  const visit = (value: unknown, presence = false, within = false) => {
+  const visit = (value: unknown, presence: boolean, within: boolean, keys: readonly string[]) => {
     if (value == null || typeof value !== "object") {
       return;
     }
     const named = within || namesTransition(value);
     for (const [key, inner] of Object.entries(value)) {
+      const path = [...keys, key];
+      if (inner != null && typeof inner === "object" && reachesNone(name, path, held)) {
+        continue;
+      }
       if (typeof inner === "string" && key.includes("transition") && NAMES_LAYOUT.test(inner)) {
         looks.layout = true;
       }
@@ -58,26 +66,12 @@ const looksOfStyle = (style: unknown): PresenceLooks => {
           looks[motion] = true;
         }
       }
-      visit(inner, presence || PRESENCE_BLOCKS.show.test(key) || PRESENCE_BLOCKS.hide.test(key), named);
+      visit(inner, presence || PRESENCE_BLOCKS.show.test(key) || PRESENCE_BLOCKS.hide.test(key), named, path);
     }
   };
-  visit(style);
+  visit(style, false, false, []);
   looks.resize ||= timesPresence && sizesPresence;
   looks.arrivalResize ||= sizesPresence;
-  return looks;
-};
-
-const styleLooks = (styles: Record<string, unknown>, name: string): PresenceLooks => {
-  let cache = styleLooksCache.get(styles);
-  if (!cache) {
-    cache = new Map();
-    styleLooksCache.set(styles, cache);
-  }
-  let looks = cache.get(name);
-  if (!looks) {
-    looks = name.startsWith("$") || !Object.hasOwn(styles, name) ? NO_LOOKS : looksOfStyle(styles[name]);
-    cache.set(name, looks);
-  }
   return looks;
 };
 
@@ -85,12 +79,18 @@ const layoutNames = (sparkle: Sparkle, layout: string): Set<string> => {
   const names = new Set([layout]);
   walkLayoutTree(sparkle, layout, ({ node }) => {
     for (const name of [node.tag, ...node.classes]) {
-      if (name !== "continuemark") {
+      if (name !== WAITING_INDICATOR) {
         names.add(name);
       }
     }
   });
   return names;
+};
+
+const namesUnder = (sparkle: NonNullable<Sparkle>, layout: string): Set<string> => {
+  const layouts = sparkle.layouts ?? {};
+  const listOf = (name: string) => listedLayouts(name, layouts[name]?.children, (entry) => Object.hasOwn(layouts, entry));
+  return new Set([layout, ...layoutsReached(listOf, layout)].flatMap((name) => [...layoutNames(sparkle, name)]));
 };
 
 export const presenceLooks = (
@@ -114,8 +114,12 @@ export const presenceLooks = (
   let looks = cache.get(layout);
   if (!looks) {
     looks = { ...NO_LOOKS };
+    const held = namesUnder(sparkle, layout);
     for (const name of layoutNames(sparkle, layout)) {
-      const own = styleLooks(styles, name);
+      if (name.startsWith("$") || !Object.hasOwn(styles, name)) {
+        continue;
+      }
+      const own = looksOfStyle(name, styles[name], held);
       looks.show ||= own.show;
       looks.hide ||= own.hide;
       looks.layout ||= own.layout;
@@ -298,6 +302,14 @@ const ANIMATION_KEY = /^(animation|iterations$)/;
 const animationOf = (style: Record<string, unknown>): Record<string, unknown> =>
   Object.fromEntries(Object.entries(style).filter(([key]) => ANIMATION_KEY.test(key)));
 
+const leavingTransition = (style: Record<string, unknown>): TransitionItem[] =>
+  Object.entries(style)
+    .filter(([key, inner]) => inner && typeof inner === "object" && PRESENCE_BLOCKS.hide.test(key))
+    .reduce(
+      (spec, [, block]) => mergeTransitionSpec(block as Record<string, unknown>, spec),
+      mergeTransitionSpec(style, DEFAULT_TRANSITION_SPEC),
+    );
+
 const styleHasFiniteHideMotion = (style: Record<string, unknown>, beside: readonly Record<string, unknown>[]): boolean => {
   let hideMotion = false;
   const visit = (value: Record<string, unknown>, inherited: readonly TransitionItem[]) => {
@@ -308,10 +320,9 @@ const styleHasFiniteHideMotion = (style: Record<string, unknown>, beside: readon
       }
       const block = inner as Record<string, unknown>;
       if (PRESENCE_BLOCKS.hide.test(key)) {
-        const specs = [effective, ...beside.map((other) => mergeTransitionSpec(other, DEFAULT_TRANSITION_SPEC))];
         const animates = Object.keys(block).some((name) => ANIMATION_KEY.test(name));
         if (
-          specs.some((spec) => mergeTransitionSpec(block, spec).some((item) => item.active && item.durationNonZero)) ||
+          mergeTransitionSpec(block, effective).some((item) => item.active && item.durationNonZero) ||
           (animates && [{}, ...beside].some((other) => hasFiniteAnimation({ ...animationOf(other), ...block })))
         ) {
           hideMotion = true;
@@ -321,20 +332,26 @@ const styleHasFiniteHideMotion = (style: Record<string, unknown>, beside: readon
     }
   };
   visit(style, DEFAULT_TRANSITION_SPEC);
+  for (const other of beside) {
+    if (other !== style) {
+      visit(style, leavingTransition(other));
+    }
+  }
   return hideMotion;
 };
 
 export const hasFiniteHideMotion = (
   styles: Record<string, unknown> | undefined,
   names: string | readonly string[],
+  around: readonly string[] = [],
 ): boolean => {
   if (!styles) {
     return false;
   }
   const list = typeof names === "string" ? [names] : names;
-  const named = list.flatMap((name) => {
-    const style = name && !name.startsWith("$") && Object.hasOwn(styles, name) ? styles[name] : undefined;
-    return style && typeof style === "object" ? [style as Record<string, unknown>] : [];
-  });
+  const named = [...new Set([...list, ...around])]
+    .flatMap((name) => styleParts(styles, name))
+    .filter(({ targets }) => targets.some((words) => words.every((word) => list.includes(word))))
+    .map(({ block }) => block);
   return named.some((style) => styleHasFiniteHideMotion(style, named));
 };

@@ -1712,14 +1712,6 @@ exports[`layout elements > layout tree construction (full ui/create stream at co
                   "justify_self": "start",
                   "text_leading": "normal",
                 },
-                "accent": {
-                  "$name": "accent",
-                  "$type": "style",
-                  "@theme(dark)": {
-                    "text_color": "orange80",
-                  },
-                  "text_color": "orange30",
-                },
                 "action": {
                   "$name": "action",
                   "$type": "style",
@@ -1737,14 +1729,6 @@ exports[`layout elements > layout tree construction (full ui/create stream at co
                     "position": "absolute",
                     "text_align": "center",
                   },
-                },
-                "alert": {
-                  "$name": "alert",
-                  "$type": "style",
-                  "@theme(dark)": {
-                    "text_color": "red80",
-                  },
-                  "text_color": "red40",
                 },
                 "article": {
                   "$name": "article",
@@ -1956,196 +1940,203 @@ exports[`layout elements > layout tree construction (full ui/create stream at co
                   "display": "table-cell",
                   "padding": "12px 24px",
                 },
-                "chatavatar": {
-                  "$name": "chatavatar",
+                "chat": {
+                  "$name": "chat",
                   "$type": "style",
-                  "> image >> *": {
-                    "background_size": "cover",
-                  },
-                  "border_radius": "50%",
-                  "flex_shrink": "0",
-                  "height": "54px",
-                  "overflow": "hidden",
-                  "position": "relative",
-                  "width": "54px",
-                },
-                "chatbody": {
-                  "$name": "chatbody",
-                  "$type": "style",
-                  "align_items": "flex-start",
-                  "display": "flex",
-                  "flex_direction": "column",
-                  "min_width": "0",
-                },
-                "chatbubble": {
-                  "$name": "chatbubble",
-                  "$type": "style",
-                  "background_color": "slate30",
-                  "border_radius": "24px",
-                  "color": "slate95",
-                  "overflow_wrap": "anywhere",
-                  "padding": "12px 18px",
-                  "position": "relative",
-                },
-                "chatdot": {
-                  "$name": "chatdot",
-                  "$type": "style",
-                  "@nth_child(2)": {
-                    "animation_delay": "0.15s",
-                  },
-                  "@nth_child(3)": {
-                    "animation_delay": "0.3s",
-                  },
-                  "animation": "1s infinite dotpulse",
-                  "border": "4.5px solid",
-                  "border_radius": "50%",
-                  "height": "0",
-                  "opacity": "0.4",
-                  "width": "0",
-                },
-                "chatmessage": {
-                  "#variant=send": {
-                    "> chatrow > chatavatar": {
-                      "display": "none",
+                  ">> avatar": {
+                    "> image >> *": {
+                      "background_size": "cover",
                     },
-                    "> chatrow > chatbody": {
+                    "border_radius": "50%",
+                    "flex_shrink": "0",
+                    "height": "54px",
+                    "overflow": "hidden",
+                    "position": "relative",
+                    "width": "54px",
+                  },
+                  ">> body": {
+                    "align_items": "flex-start",
+                    "display": "flex",
+                    "flex_direction": "column",
+                    "min_width": "0",
+                  },
+                  ">> bubble": {
+                    "background_color": "slate30",
+                    "border_radius": "24px",
+                    "color": "slate95",
+                    "overflow_wrap": "anywhere",
+                    "padding": "12px 18px",
+                    "position": "relative",
+                  },
+                  ">> choice": {
+                    "&:where(#data_focused)": {
+                      "outline": "3px solid",
+                      "outline_offset": "3px",
+                    },
+                    "&:where(:not(@busy))": {
+                      "@before": {
+                        "background_color": "currentColor",
+                        "border_color": "transparent",
+                        "border_style": "solid",
+                        "border_width": "inherit",
+                        "box_sizing": "content-box",
+                        "content": "",
+                        "corner": "inherit",
+                        "height": "100%",
+                        "left": "50%",
+                        "opacity": "0",
+                        "pointer_events": "none",
+                        "position": "absolute",
+                        "top": "50%",
+                        "transition": "opacity 0.2s ease-in-out",
+                        "translate": "-50% -50%",
+                        "width": "100%",
+                        "z_index": "1",
+                      },
+                      "@hovered @before, @pressed @before, @focused @before": {
+                        "opacity": "0.13",
+                      },
+                    },
+                    ":where(&)": {
+                      "position": "relative",
+                    },
+                    "align_items": "center",
+                    "background_color": "transparent",
+                    "border": "1.5px solid",
+                    "border_radius": "24px",
+                    "color": "sky80",
+                    "cursor": "pointer",
+                    "display": "flex",
+                    "flex_direction": "row",
+                    "justify_content": "center",
+                    "max_width": "100%",
+                    "padding": "12px 21px",
+                    "text_align": "left",
+                    "width": "auto",
+                  },
+                  ">> dot": {
+                    "@nth_child(2)": {
+                      "animation_delay": "0.15s",
+                    },
+                    "@nth_child(3)": {
+                      "animation_delay": "0.3s",
+                    },
+                    "animation": "1s infinite dotpulse",
+                    "border": "4.5px solid",
+                    "border_radius": "50%",
+                    "height": "0",
+                    "opacity": "0.4",
+                    "width": "0",
+                  },
+                  ">> message": {
+                    "#variant=send": {
+                      ">> avatar": {
+                        "display": "none",
+                      },
+                      ">> body": {
+                        "align_items": "flex-end",
+                      },
+                      ">> bubble": {
+                        "background_color": "sky40",
+                        "color": "white",
+                      },
+                      ">> name": {
+                        "display": "none",
+                      },
                       "align_items": "flex-end",
+                      "align_self": "flex-end",
                     },
-                    "> chatrow > chatbody > chatbubble": {
-                      "background_color": "sky40",
-                      "color": "white",
+                    "> row": {
+                      "align_items": "flex-end",
+                      "gap": "12px",
                     },
-                    "> chatrow > chatbody > chatname": {
-                      "display": "none",
+                    "@hide": {
+                      "opacity": "0",
+                      "transition_duration": "0.22s",
                     },
+                    "@initial": {
+                      "opacity": "0",
+                      "translate": "0 18px",
+                    },
+                    "@speaker_repeated": {
+                      ">> name": {
+                        "display": "none",
+                      },
+                    },
+                    "@typing": {
+                      ">> content": {
+                        "visibility": "hidden",
+                      },
+                      ">> typing": {
+                        "display": "flex",
+                      },
+                    },
+                    "align_items": "flex-start",
+                    "align_self": "flex-start",
+                    "display": "flex",
+                    "flex_direction": "column",
+                    "max_width": "80%",
+                    "opacity": "1",
+                    "transition_duration": "0.38s",
+                    "transition_property": "opacity, translate, layout",
+                  },
+                  ">> name": {
+                    "margin_bottom": "3px",
+                    "opacity": "0.7",
+                    "text_size": "18px",
+                  },
+                  ">> note": {
+                    "@hide": {
+                      "opacity": "0",
+                      "transition_duration": "0.22s",
+                    },
+                    "@initial": {
+                      "opacity": "0",
+                    },
+                    "align_self": "center",
+                    "font_style": "italic",
+                    "max_width": "80%",
+                    "opacity": "0.7",
+                    "padding": "6px 0",
+                    "text_align": "center",
+                    "text_size": "19.2px",
+                    "transition_duration": "0.38s",
+                    "transition_property": "opacity, layout",
+                  },
+                  ">> replies": {
                     "align_items": "flex-end",
-                    "align_self": "flex-end",
+                    "border_top": "1.5px solid slate30",
+                    "display": "flex",
+                    "flex_direction": "row",
+                    "flex_wrap": "wrap",
+                    "gap": "12px",
+                    "justify_content": "flex-end",
+                    "min_height": "84px",
+                    "padding": "12px 24px 18px",
+                    "pointer_events": "auto",
                   },
-                  "$name": "chatmessage",
-                  "$type": "style",
-                  "@hide": {
-                    "opacity": "0",
-                    "transition_duration": "0.22s",
+                  ">> speakername": {
+                    "text_weight": "600",
                   },
-                  "@initial": {
-                    "opacity": "0",
-                    "translate": "0 18px",
+                  ">> thread": {
+                    "display": "flex",
+                    "flex": "1",
+                    "flex_direction": "column",
+                    "gap": "12px",
+                    "min_height": "0",
+                    "overflow_y": "auto",
+                    "padding": "24px",
+                    "pointer_events": "auto",
                   },
-                  "@speaker_repeated": {
-                    "> chatrow > chatbody > chatname": {
-                      "display": "none",
-                    },
+                  ">> typing": {
+                    "align_items": "center",
+                    "display": "none",
+                    "flex_direction": "row",
+                    "gap": "6px",
+                    "inset": "0",
+                    "padding": "inherit",
+                    "position": "absolute",
                   },
-                  "@typing": {
-                    "> chatrow > chatbody > chatbubble > chattext": {
-                      "visibility": "hidden",
-                    },
-                    "> chatrow > chatbody > chatbubble > chattyping": {
-                      "display": "flex",
-                    },
-                  },
-                  "align_items": "flex-start",
-                  "align_self": "flex-start",
-                  "display": "flex",
-                  "flex_direction": "column",
-                  "max_width": "80%",
-                  "opacity": "1",
-                  "transition_duration": "0.38s",
-                  "transition_property": "opacity, translate, layout",
-                },
-                "chatname": {
-                  "$name": "chatname",
-                  "$type": "style",
-                  "margin_bottom": "3px",
-                  "opacity": "0.7",
-                  "text_size": "18px",
-                  "text_weight": "600",
-                },
-                "chatnote": {
-                  "$name": "chatnote",
-                  "$type": "style",
-                  "@hide": {
-                    "opacity": "0",
-                    "transition_duration": "0.22s",
-                  },
-                  "@initial": {
-                    "opacity": "0",
-                  },
-                  "align_self": "center",
-                  "font_style": "italic",
-                  "max_width": "80%",
-                  "opacity": "0.7",
-                  "padding": "6px 0",
-                  "text_align": "center",
-                  "text_size": "19.2px",
-                  "transition_duration": "0.38s",
-                  "transition_property": "opacity, layout",
-                },
-                "chatreplies": {
-                  "$name": "chatreplies",
-                  "$type": "style",
-                  "align_items": "flex-end",
-                  "border_top": "1.5px solid slate30",
-                  "display": "flex",
-                  "flex_direction": "row",
-                  "flex_wrap": "wrap",
-                  "gap": "12px",
-                  "justify_content": "flex-end",
-                  "min_height": "84px",
-                  "padding": "12px 24px 18px",
-                  "pointer_events": "auto",
-                },
-                "chatreply": {
-                  "$name": "chatreply",
-                  "$type": "style",
-                  "background_color": "transparent",
-                  "border": "1.5px solid sky70",
-                  "border_radius": "24px",
-                  "color": "sky80",
-                  "cursor": "pointer",
-                  "max_width": "100%",
-                  "padding": "12px 21px",
-                  "text_align": "left",
-                  "width": "auto",
-                },
-                "chatrow": {
-                  "$name": "chatrow",
-                  "$type": "style",
-                  "align_items": "flex-end",
-                  "display": "flex",
-                  "flex_direction": "row",
-                  "gap": "12px",
-                },
-                "chattext": {
-                  "$name": "chattext",
-                  "$type": "style",
-                },
-                "chatthread": {
-                  "$name": "chatthread",
-                  "$type": "style",
-                  "display": "flex",
-                  "flex": "1",
-                  "flex_direction": "column",
-                  "gap": "12px",
-                  "min_height": "0",
-                  "overflow_y": "auto",
-                  "padding": "24px",
-                  "pointer_events": "auto",
-                },
-                "chattyping": {
-                  "$name": "chattyping",
-                  "$type": "style",
-                  "align_items": "center",
-                  "display": "none",
-                  "flex_direction": "row",
-                  "gap": "6px",
-                  "inset": "0",
-                  "padding": "inherit",
-                  "position": "absolute",
-                },
-                "chatwindow": {
-                  "$name": "chatwindow",
-                  "$type": "style",
                   "background_color": "slate10",
                   "color": "slate95",
                   "display": "flex",
@@ -2208,10 +2199,15 @@ exports[`layout elements > layout tree construction (full ui/create stream at co
                   },
                   "pointer_events": "auto",
                 },
-                "choice": {
-                  "$name": "choice",
+                "choices": {
+                  "$name": "choices",
                   "$type": "style",
-                  "&:where(#data_display_target~=choice)": {
+                  "&:where(#data_layout_root)": {
+                    "flex": "0 1 auto",
+                    "width": "auto",
+                    "z_index": "-1",
+                  },
+                  ">> choice": {
                     "&:where(#data_focused)": {
                       "outline": "3px solid",
                       "outline_offset": "3px",
@@ -2257,10 +2253,6 @@ exports[`layout elements > layout tree construction (full ui/create stream at co
                     "text_align": "center",
                     "width": "90%",
                   },
-                },
-                "choices": {
-                  "$name": "choices",
-                  "$type": "style",
                   "@screen_size(sm)": {
                     "margin_bottom": "180px",
                   },
@@ -2305,29 +2297,6 @@ exports[`layout elements > layout tree construction (full ui/create stream at co
                   "width": "100%",
                   "width_max": "1050px",
                 },
-                "continuemark": {
-                  "$name": "continuemark",
-                  "$type": "style",
-                  "@hide": {
-                    "animation_play_state": "paused",
-                    "opacity": "0",
-                  },
-                  "@initial": {
-                    "animation_play_state": "paused",
-                    "opacity": "0",
-                  },
-                  "@show": {
-                    "transition": "opacity 0.25s linear",
-                  },
-                  "animation": "0.5s infinite bounce",
-                  "bottom": "24px",
-                  "font_size": "24px",
-                  "height": "24px",
-                  "line_height": "1",
-                  "position": "absolute",
-                  "right": "24px",
-                  "width": "24px",
-                },
                 "cutscene": {
                   "$name": "cutscene",
                   "$type": "style",
@@ -2364,6 +2333,30 @@ exports[`layout elements > layout tree construction (full ui/create stream at co
                     },
                     "margin": "0 auto",
                     "width": "68%",
+                  },
+                  ">> speakerinfo": {
+                    "@screen_size(sm)": {
+                      "font_size": "36px",
+                    },
+                    "align_items": "flex-end",
+                    "display": "flex",
+                    "flex_direction": "row",
+                    "font_size": "45px",
+                    "gap": "12px",
+                    "justify_content": "center",
+                    "line_height": "1",
+                  },
+                  ">> speakername": {
+                    "font_weight": "600",
+                    "padding_bottom": "12px",
+                  },
+                  ">> speakerparen": {
+                    "@screen_size(sm)": {
+                      "font_size": "21px",
+                    },
+                    "font_size": "24px",
+                    "font_weight": "400",
+                    "padding_bottom": "12px",
                   },
                 },
                 "divider": {
@@ -2436,64 +2429,60 @@ exports[`layout elements > layout tree construction (full ui/create stream at co
                 "ending": {
                   "$name": "ending",
                   "$type": "style",
+                  ">> endmark": {
+                    "bottom": "24px",
+                    "color": "white",
+                    "font_size": "24px",
+                    "height": "24px",
+                    "line_height": "1",
+                    "position": "absolute",
+                    "right": "24px",
+                    "text_align": "center",
+                    "width": "24px",
+                  },
                   "z_index": "900",
                 },
-                "endmark": {
-                  "$name": "endmark",
+                "exchange": {
+                  "$name": "exchange",
                   "$type": "style",
-                  "bottom": "24px",
-                  "color": "white",
-                  "font_size": "24px",
-                  "height": "24px",
-                  "line_height": "1",
-                  "position": "absolute",
-                  "right": "24px",
-                  "text_align": "center",
-                  "width": "24px",
-                },
-                "exchangeline": {
-                  "#variant=left": {
-                    "align_self": "flex-start",
-                    "text_align": "left",
+                  ">> line": {
+                    "#variant=left": {
+                      "align_self": "flex-start",
+                      "text_align": "left",
+                    },
+                    "#variant=right": {
+                      "align_self": "flex-end",
+                      "text_align": "right",
+                    },
+                    "@latest": {
+                      "opacity": "1",
+                    },
+                    "max_width": "60%",
+                    "opacity": "0.5",
                   },
-                  "#variant=right": {
-                    "align_self": "flex-end",
-                    "text_align": "right",
+                  ">> lines": {
+                    "display": "flex",
+                    "flex_direction": "column",
+                    "gap": "12px",
+                    "margin": "0 auto",
+                    "max_width": "960px",
+                    "padding_bottom": "36px",
+                    "width": "100%",
                   },
-                  "$name": "exchangeline",
-                  "$type": "style",
-                  "@latest": {
-                    "opacity": "1",
+                  ">> names": {
+                    "display": "flex",
+                    "flex_direction": "row",
+                    "margin": "0 auto",
+                    "max_width": "960px",
+                    "width": "100%",
                   },
-                  "max_width": "60%",
-                  "opacity": "0.5",
-                },
-                "exchangelines": {
-                  "$name": "exchangelines",
-                  "$type": "style",
-                  "display": "flex",
-                  "flex_direction": "column",
-                  "gap": "12px",
-                  "margin": "0 auto",
-                  "max_width": "960px",
-                  "padding_bottom": "36px",
-                  "width": "100%",
-                },
-                "exchangename": {
-                  "#variant=right": {
-                    "margin_left": "auto",
+                  ">> speakername": {
+                    "#variant=right": {
+                      "margin_left": "auto",
+                    },
+                    "font_weight": "600",
+                    "padding_bottom": "12px",
                   },
-                  "$name": "exchangename",
-                  "$type": "style",
-                },
-                "exchangenames": {
-                  "$name": "exchangenames",
-                  "$type": "style",
-                  "display": "flex",
-                  "flex_direction": "row",
-                  "margin": "0 auto",
-                  "max_width": "960px",
-                  "width": "100%",
                 },
                 "fieldset": {
                   "$name": "fieldset",
@@ -2860,14 +2849,6 @@ exports[`layout elements > layout tree construction (full ui/create stream at co
                   "position": "absolute",
                   "will_change": "transform",
                 },
-                "ink": {
-                  "$name": "ink",
-                  "$type": "style",
-                  "@theme(dark)": {
-                    "text_color": "slate90",
-                  },
-                  "text_color": "slate20",
-                },
                 "input": {
                   "$name": "input",
                   "$type": "style",
@@ -3011,11 +2992,6 @@ exports[`layout elements > layout tree construction (full ui/create stream at co
                   "pointer_events": "auto",
                   "text_weight": "400",
                 },
-                "layoutchoices": {
-                  "$name": "layoutchoices",
-                  "$type": "style",
-                  "z_index": "-1",
-                },
                 "layouts": {
                   "$name": "layouts",
                   "$type": "style",
@@ -3078,16 +3054,6 @@ exports[`layout elements > layout tree construction (full ui/create stream at co
                   },
                   "isolation": "isolate",
                   "text_size": "24px",
-                },
-                "layouttextbox": {
-                  "$name": "layouttextbox",
-                  "$type": "style",
-                  "z_index": "-1",
-                },
-                "layouttextstream": {
-                  "$name": "layouttextstream",
-                  "$type": "style",
-                  "z_index": "-1",
                 },
                 "legend": {
                   "$name": "legend",
@@ -3153,47 +3119,39 @@ exports[`layout elements > layout tree construction (full ui/create stream at co
                 "loading": {
                   "$name": "loading",
                   "$type": "style",
+                  ">> background": {
+                    "background_color": "black",
+                    "inset": "0",
+                    "position": "absolute",
+                  },
+                  ">> bar": {
+                    "background_color": "rgb(255 255 255 / 20%)",
+                    "height": "6px",
+                    "overflow": "hidden",
+                    "position": "relative",
+                    "width": "100%",
+                  },
+                  ">> body": {
+                    "align_items": "center",
+                    "color": "white",
+                    "display": "flex",
+                    "flex_direction": "column",
+                    "gap": "24px",
+                    "position": "relative",
+                    "width": "min(60%, 480px)",
+                  },
+                  ">> level": {
+                    "background_color": "cyan60",
+                    "height": "100%",
+                    "transform": "scaleX(0)",
+                    "transform_origin": "left",
+                    "transition": "transform 0.15s linear",
+                    "width": "100%",
+                  },
                   "align_items": "center",
                   "justify_content": "center",
                   "pointer_events": "auto",
                   "z_index": "1000",
-                },
-                "loadingbackdrop": {
-                  "$name": "loadingbackdrop",
-                  "$type": "style",
-                  "background_color": "black",
-                  "inset": "0",
-                  "position": "absolute",
-                },
-                "loadingbar": {
-                  "$name": "loadingbar",
-                  "$type": "style",
-                  "background_color": "rgb(255 255 255 / 20%)",
-                  "height": "6px",
-                  "overflow": "hidden",
-                  "position": "relative",
-                  "width": "100%",
-                },
-                "loadingcontent": {
-                  "$name": "loadingcontent",
-                  "$type": "style",
-                  "align_items": "center",
-                  "color": "white",
-                  "display": "flex",
-                  "flex_direction": "column",
-                  "gap": "24px",
-                  "position": "relative",
-                  "width": "min(60%, 480px)",
-                },
-                "loadingfill": {
-                  "$name": "loadingfill",
-                  "$type": "style",
-                  "background_color": "cyan60",
-                  "height": "100%",
-                  "transform": "scaleX(0)",
-                  "transform_origin": "left",
-                  "transition": "transform 0.15s linear",
-                  "width": "100%",
                 },
                 "lowercase": {
                   "$name": "lowercase",
@@ -3457,18 +3415,6 @@ exports[`layout elements > layout tree construction (full ui/create stream at co
                   "inset": "0",
                   "position": "absolute",
                 },
-                "paper": {
-                  "$name": "paper",
-                  "$type": "style",
-                  "@theme(dark)": {
-                    "background_color": "neutral10",
-                    "color_scheme": "dark",
-                    "text_color": "slate90",
-                  },
-                  "background_color": "neutral99",
-                  "color_scheme": "light",
-                  "text_color": "slate20",
-                },
                 "paragraph": {
                   "$name": "paragraph",
                   "$type": "style",
@@ -3698,40 +3644,6 @@ exports[`layout elements > layout tree construction (full ui/create stream at co
                   "$type": "style",
                   "font_variant": "small-caps",
                 },
-                "speakerinfo": {
-                  "$name": "speakerinfo",
-                  "$type": "style",
-                  "@screen_size(sm)": {
-                    "font_size": "36px",
-                  },
-                  "align_items": "flex-end",
-                  "display": "flex",
-                  "flex_direction": "row",
-                  "font_size": "45px",
-                  "gap": "12px",
-                  "justify_content": "center",
-                  "line_height": "1",
-                },
-                "speakername": {
-                  "$name": "speakername",
-                  "$type": "style",
-                  "&:where(#data_display_target~=speakername)": {
-                    "font_weight": "600",
-                    "padding_bottom": "12px",
-                  },
-                },
-                "speakerparen": {
-                  "$name": "speakerparen",
-                  "$type": "style",
-                  "&:where(#data_display_target~=speakerparen)": {
-                    "@screen_size(sm)": {
-                      "font_size": "21px",
-                    },
-                    "font_size": "24px",
-                    "font_weight": "400",
-                    "padding_bottom": "12px",
-                  },
-                },
                 "stack": {
                   "$name": "stack",
                   "$type": "style",
@@ -3744,28 +3656,24 @@ exports[`layout elements > layout tree construction (full ui/create stream at co
                   "$name": "stage",
                   "$type": "style",
                   ">> backdrop": {
-                    "&:where(#data_display_target~=backdrop)": {
-                      "background_position": "center",
-                      "background_size": "cover",
-                      "inset": "0",
-                      "position": "absolute",
-                    },
+                    "background_position": "center",
+                    "background_size": "cover",
+                    "inset": "0",
+                    "position": "absolute",
                   },
                   ">> portrait": {
-                    "&:where(#data_display_target~=portrait)": {
-                      "> image >> *": {
-                        "mix_blend_mode": "plus-lighter",
-                      },
-                      "background_position": "center",
-                      "background_size": "auto 100%",
-                      "bottom": "0",
-                      "display": "flex",
-                      "flex_direction": "column",
-                      "left": "0",
-                      "position": "absolute",
-                      "right": "0",
-                      "top": "10%",
+                    "> image >> *": {
+                      "mix_blend_mode": "plus-lighter",
                     },
+                    "background_position": "center",
+                    "background_size": "auto 100%",
+                    "bottom": "0",
+                    "display": "flex",
+                    "flex_direction": "column",
+                    "left": "0",
+                    "position": "absolute",
+                    "right": "0",
+                    "top": "10%",
                   },
                   "display": "flex",
                   "flex_direction": "column",
@@ -3973,8 +3881,53 @@ exports[`layout elements > layout tree construction (full ui/create stream at co
                   "width": "100%",
                 },
                 "textbox": {
+                  "#data_layout_root": {
+                    "top": "auto",
+                    "z_index": "-1",
+                  },
                   "$name": "textbox",
                   "$type": "style",
+                  "> background": {
+                    "background_image": "linear-gradient(to bottom, rgba(0, 0, 0, 0) 0%, rgba(0, 0, 0, 0.5) 25%, rgba(0, 0, 0, 1) 100%)",
+                    "inset": "0",
+                    "position": "absolute",
+                  },
+                  "> body": {
+                    "@screen_size(sm)": {
+                      "min_height": "360px",
+                      "padding": "24px",
+                    },
+                    "display": "flex",
+                    "flex": "1",
+                    "flex_direction": "column",
+                    "margin": "0 auto",
+                    "max_width": "1200px",
+                    "min_height": "300px",
+                    "padding": "24px 48px",
+                    "position": "relative",
+                    "width": "100%",
+                  },
+                  "> continuemark": {
+                    "@hide": {
+                      "animation_play_state": "paused",
+                      "opacity": "0",
+                    },
+                    "@initial": {
+                      "animation_play_state": "paused",
+                      "opacity": "0",
+                    },
+                    "@show": {
+                      "transition": "opacity 0.25s linear",
+                    },
+                    "animation": "0.5s infinite bounce",
+                    "bottom": "24px",
+                    "font_size": "24px",
+                    "height": "24px",
+                    "line_height": "1",
+                    "position": "absolute",
+                    "right": "24px",
+                    "width": "24px",
+                  },
                   "align_items": "center",
                   "bottom": "0",
                   "color": "white",
@@ -3984,30 +3937,6 @@ exports[`layout elements > layout tree construction (full ui/create stream at co
                   "left": "0",
                   "position": "absolute",
                   "right": "0",
-                },
-                "textboxbackground": {
-                  "$name": "textboxbackground",
-                  "$type": "style",
-                  "background_image": "linear-gradient(to bottom, rgba(0, 0, 0, 0) 0%, rgba(0, 0, 0, 0.5) 25%, rgba(0, 0, 0, 1) 100%)",
-                  "inset": "0",
-                  "position": "absolute",
-                },
-                "textboxcontent": {
-                  "$name": "textboxcontent",
-                  "$type": "style",
-                  "@screen_size(sm)": {
-                    "min_height": "360px",
-                    "padding": "24px",
-                  },
-                  "display": "flex",
-                  "flex": "1",
-                  "flex_direction": "column",
-                  "margin": "0 auto",
-                  "max_width": "1200px",
-                  "min_height": "300px",
-                  "padding": "24px 48px",
-                  "position": "relative",
-                  "width": "100%",
                 },
                 "textletter": {
                   "$name": "textletter",
@@ -4027,134 +3956,143 @@ exports[`layout elements > layout tree construction (full ui/create stream at co
                 "textstream": {
                   "$name": "textstream",
                   "$type": "style",
+                  ">> accent": {
+                    "@theme(dark)": {
+                      "text_color": "orange80",
+                    },
+                    "text_color": "orange30",
+                  },
+                  ">> alert": {
+                    "@theme(dark)": {
+                      "text_color": "red80",
+                    },
+                    "text_color": "red40",
+                  },
+                  ">> chosen": {
+                    "@before": {
+                      "content": "▸",
+                      "font_style": "normal",
+                      "margin_right": "0.35em",
+                    },
+                    "align_items": "baseline",
+                    "display": "flex",
+                    "flex_direction": "row",
+                    "font_style": "italic",
+                    "margin": "0",
+                  },
+                  ">> closing": {
+                    "font_size": "0.8em",
+                    "font_variant_caps": "all-small-caps",
+                    "letter_spacing": "0.1em",
+                    "margin": "1em 0",
+                    "text_align": "center",
+                  },
+                  ">> line": {
+                    "#kind=action": {
+                      "font_style": "italic",
+                      "margin": "1.5em 0",
+                    },
+                    "#kind=dialogue": {
+                      "margin": "0 4em",
+                    },
+                    "#kind=heading": {
+                      "font_variant_caps": "all-small-caps",
+                      "letter_spacing": "0.1em",
+                      "margin": "0",
+                      "text_align": "center",
+                    },
+                  },
+                  ">> muted": {
+                    "@theme(dark)": {
+                      "text_color": "slate70",
+                    },
+                    "text_color": "slate60",
+                  },
+                  ">> name": {
+                    "display": "block",
+                    "font_variant_caps": "all-small-caps",
+                    "font_weight": "700",
+                    "letter_spacing": "0.05em",
+                    "margin_top": "1.5em",
+                  },
+                  ">> page": {
+                    "cursor": "default",
+                    "margin": "0 auto",
+                    "max_width": "36em",
+                    "padding": "clamp(30px, 6cqi, 60px) clamp(24px, 6cqi, 60px) 84px",
+                    "text_font": "Georgia, serif",
+                    "text_leading": "1.65",
+                    "text_size": "clamp(21px, 3.2cqi, 25.5px)",
+                    "text_weight": "400",
+                  },
+                  ">> pick": {
+                    "&:where(#data_focused)": {
+                      "outline": "3px solid",
+                      "outline_offset": "3px",
+                    },
+                    "&:where(:not(@busy))": {
+                      "@before": {
+                        "background_color": "currentColor",
+                        "border_color": "transparent",
+                        "border_style": "solid",
+                        "border_width": "inherit",
+                        "box_sizing": "content-box",
+                        "content": "",
+                        "corner": "inherit",
+                        "height": "100%",
+                        "left": "50%",
+                        "opacity": "0",
+                        "pointer_events": "none",
+                        "position": "absolute",
+                        "top": "50%",
+                        "transition": "opacity 0.2s ease-in-out",
+                        "translate": "-50% -50%",
+                        "width": "100%",
+                        "z_index": "1",
+                      },
+                      "@hovered @before, @pressed @before, @focused @before": {
+                        "opacity": "0.13",
+                      },
+                    },
+                    ":where(&)": {
+                      "position": "relative",
+                    },
+                    "background": "none",
+                    "border": "1.5px solid color-mix(in srgb, currentColor 20%, transparent)",
+                    "border_radius": "13.5px",
+                    "color": "inherit",
+                    "cursor": "pointer",
+                    "font": "inherit",
+                    "line_height": "1.4",
+                    "min_height": "66px",
+                    "padding": "12px 21px",
+                    "text_align": "left",
+                  },
+                  ">> picks": {
+                    "display": "grid",
+                    "gap": "9px",
+                    "margin": "1em 0 1.2em",
+                  },
+                  ">> rule": {
+                    "border": "0",
+                    "border_top": "1.5px solid",
+                    "margin": "1.5em 0",
+                    "opacity": "0.3",
+                  },
+                  "@theme(dark)": {
+                    "background_color": "neutral10",
+                    "color_scheme": "dark",
+                    "text_color": "slate90",
+                  },
+                  "background_color": "neutral99",
+                  "color_scheme": "light",
                   "container_type": "inline-size",
                   "inset": "0",
                   "overflow_y": "auto",
                   "pointer_events": "auto",
                   "position": "absolute",
-                },
-                "textstreamaction": {
-                  "$name": "textstreamaction",
-                  "$type": "style",
-                  "font_style": "italic",
-                  "margin": "1.5em 0",
-                },
-                "textstreamchosen": {
-                  "$name": "textstreamchosen",
-                  "$type": "style",
-                  "@before": {
-                    "content": "▸",
-                    "font_style": "normal",
-                    "margin_right": "0.35em",
-                  },
-                  "align_items": "baseline",
-                  "display": "flex",
-                  "flex_direction": "row",
-                  "font_style": "italic",
-                  "margin": "0",
-                },
-                "textstreamcolumn": {
-                  "$name": "textstreamcolumn",
-                  "$type": "style",
-                  "cursor": "default",
-                  "margin": "0 auto",
-                  "max_width": "36em",
-                  "padding": "clamp(30px, 6cqi, 60px) clamp(24px, 6cqi, 60px) 84px",
-                  "text_font": "Georgia, serif",
-                  "text_leading": "1.65",
-                  "text_size": "clamp(21px, 3.2cqi, 25.5px)",
-                  "text_weight": "400",
-                },
-                "textstreamdialogue": {
-                  "$name": "textstreamdialogue",
-                  "$type": "style",
-                  "margin": "0 4em",
-                },
-                "textstreamend": {
-                  "$name": "textstreamend",
-                  "$type": "style",
-                  "font_size": "0.8em",
-                  "font_variant_caps": "all-small-caps",
-                  "letter_spacing": "0.1em",
-                  "margin": "1em 0",
-                  "text_align": "center",
-                },
-                "textstreamheading": {
-                  "$name": "textstreamheading",
-                  "$type": "style",
-                  "font_variant_caps": "all-small-caps",
-                  "letter_spacing": "0.1em",
-                  "margin": "0",
-                  "text_align": "center",
-                },
-                "textstreamname": {
-                  "$name": "textstreamname",
-                  "$type": "style",
-                  "display": "block",
-                  "font_variant_caps": "all-small-caps",
-                  "font_weight": "700",
-                  "letter_spacing": "0.05em",
-                  "margin_top": "1.5em",
-                },
-                "textstreamoption": {
-                  "$name": "textstreamoption",
-                  "$type": "style",
-                  "&:where(#data_focused)": {
-                    "outline": "3px solid",
-                    "outline_offset": "3px",
-                  },
-                  "&:where(:not(@busy))": {
-                    "@before": {
-                      "background_color": "currentColor",
-                      "border_color": "transparent",
-                      "border_style": "solid",
-                      "border_width": "inherit",
-                      "box_sizing": "content-box",
-                      "content": "",
-                      "corner": "inherit",
-                      "height": "100%",
-                      "left": "50%",
-                      "opacity": "0",
-                      "pointer_events": "none",
-                      "position": "absolute",
-                      "top": "50%",
-                      "transition": "opacity 0.2s ease-in-out",
-                      "translate": "-50% -50%",
-                      "width": "100%",
-                      "z_index": "1",
-                    },
-                    "@hovered @before, @pressed @before, @focused @before": {
-                      "opacity": "0.13",
-                    },
-                  },
-                  ":where(&)": {
-                    "position": "relative",
-                  },
-                  "background": "none",
-                  "border": "1.5px solid color-mix(in srgb, currentColor 20%, transparent)",
-                  "border_radius": "13.5px",
-                  "color": "inherit",
-                  "cursor": "pointer",
-                  "font": "inherit",
-                  "line_height": "1.4",
-                  "min_height": "66px",
-                  "padding": "12px 21px",
-                  "text_align": "left",
-                },
-                "textstreamoptions": {
-                  "$name": "textstreamoptions",
-                  "$type": "style",
-                  "display": "grid",
-                  "gap": "9px",
-                  "margin": "1em 0 1.2em",
-                },
-                "textstreamrule": {
-                  "$name": "textstreamrule",
-                  "$type": "style",
-                  "border": "0",
-                  "border_top": "1.5px solid",
-                  "margin": "1.5em 0",
-                  "opacity": "0.3",
+                  "text_color": "slate20",
+                  "z_index": "-1",
                 },
                 "textword": {
                   "$name": "textword",
@@ -4329,7 +4267,7 @@ exports[`layout elements > layout tree construction (full ui/create stream at co
             },
             "content": undefined,
             "element": "e-9",
-            "name": "loadingbackdrop",
+            "name": "background",
             "parent": "e-8",
             "style": undefined,
             "type": "div",
@@ -4350,7 +4288,7 @@ exports[`layout elements > layout tree construction (full ui/create stream at co
             },
             "content": undefined,
             "element": "e-10",
-            "name": "loadingcontent",
+            "name": "body",
             "parent": "e-8",
             "style": undefined,
             "type": "div",
@@ -4371,7 +4309,7 @@ exports[`layout elements > layout tree construction (full ui/create stream at co
             },
             "content": undefined,
             "element": "e-11",
-            "name": "loadingbar",
+            "name": "bar",
             "parent": "e-10",
             "style": undefined,
             "type": "div",
@@ -4392,7 +4330,7 @@ exports[`layout elements > layout tree construction (full ui/create stream at co
             },
             "content": undefined,
             "element": "e-12",
-            "name": "loadingfill",
+            "name": "level",
             "parent": "e-11",
             "style": {
               "transform": "scaleX(0)",
@@ -5004,7 +4942,7 @@ exports[`layout elements > layout tree construction (full ui/create stream at co
             },
             "content": undefined,
             "element": "e-40",
-            "name": "layoutchoices",
+            "name": "choices",
             "parent": "e-7",
             "style": undefined,
             "type": "div",
@@ -5025,7 +4963,7 @@ exports[`layout elements > layout tree construction (full ui/create stream at co
             },
             "content": undefined,
             "element": "e-41",
-            "name": "choices",
+            "name": "choice 0",
             "parent": "e-40",
             "style": undefined,
             "type": "div",
@@ -5046,7 +4984,7 @@ exports[`layout elements > layout tree construction (full ui/create stream at co
             },
             "content": undefined,
             "element": "e-42",
-            "name": "choice 0",
+            "name": "text",
             "parent": "e-41",
             "style": undefined,
             "type": "div",
@@ -5067,8 +5005,8 @@ exports[`layout elements > layout tree construction (full ui/create stream at co
             },
             "content": undefined,
             "element": "e-43",
-            "name": "text",
-            "parent": "e-42",
+            "name": "choice 1",
+            "parent": "e-40",
             "style": undefined,
             "type": "div",
           },
@@ -5088,8 +5026,8 @@ exports[`layout elements > layout tree construction (full ui/create stream at co
             },
             "content": undefined,
             "element": "e-44",
-            "name": "choice 1",
-            "parent": "e-41",
+            "name": "text",
+            "parent": "e-43",
             "style": undefined,
             "type": "div",
           },
@@ -5109,8 +5047,8 @@ exports[`layout elements > layout tree construction (full ui/create stream at co
             },
             "content": undefined,
             "element": "e-45",
-            "name": "text",
-            "parent": "e-44",
+            "name": "choice 2",
+            "parent": "e-40",
             "style": undefined,
             "type": "div",
           },
@@ -5130,8 +5068,8 @@ exports[`layout elements > layout tree construction (full ui/create stream at co
             },
             "content": undefined,
             "element": "e-46",
-            "name": "choice 2",
-            "parent": "e-41",
+            "name": "text",
+            "parent": "e-45",
             "style": undefined,
             "type": "div",
           },
@@ -5151,8 +5089,8 @@ exports[`layout elements > layout tree construction (full ui/create stream at co
             },
             "content": undefined,
             "element": "e-47",
-            "name": "text",
-            "parent": "e-46",
+            "name": "choice 3",
+            "parent": "e-40",
             "style": undefined,
             "type": "div",
           },
@@ -5172,8 +5110,8 @@ exports[`layout elements > layout tree construction (full ui/create stream at co
             },
             "content": undefined,
             "element": "e-48",
-            "name": "choice 3",
-            "parent": "e-41",
+            "name": "text",
+            "parent": "e-47",
             "style": undefined,
             "type": "div",
           },
@@ -5193,8 +5131,8 @@ exports[`layout elements > layout tree construction (full ui/create stream at co
             },
             "content": undefined,
             "element": "e-49",
-            "name": "text",
-            "parent": "e-48",
+            "name": "choice 4",
+            "parent": "e-40",
             "style": undefined,
             "type": "div",
           },
@@ -5214,8 +5152,8 @@ exports[`layout elements > layout tree construction (full ui/create stream at co
             },
             "content": undefined,
             "element": "e-50",
-            "name": "choice 4",
-            "parent": "e-41",
+            "name": "text",
+            "parent": "e-49",
             "style": undefined,
             "type": "div",
           },
@@ -5235,8 +5173,8 @@ exports[`layout elements > layout tree construction (full ui/create stream at co
             },
             "content": undefined,
             "element": "e-51",
-            "name": "text",
-            "parent": "e-50",
+            "name": "choice 5",
+            "parent": "e-40",
             "style": undefined,
             "type": "div",
           },
@@ -5256,35 +5194,14 @@ exports[`layout elements > layout tree construction (full ui/create stream at co
             },
             "content": undefined,
             "element": "e-52",
-            "name": "choice 5",
-            "parent": "e-41",
+            "name": "text",
+            "parent": "e-51",
             "style": undefined,
             "type": "div",
           },
         },
         {
           "id": "req-54",
-          "kind": "request",
-          "method": "ui/create",
-          "params": {
-            "attributes": undefined,
-            "breakpoints": {
-              "lg": 1536,
-              "md": 1152,
-              "sm": 960,
-              "xl": 1920,
-              "xs": 600,
-            },
-            "content": undefined,
-            "element": "e-53",
-            "name": "text",
-            "parent": "e-52",
-            "style": undefined,
-            "type": "div",
-          },
-        },
-        {
-          "id": "req-55",
           "kind": "request",
           "method": "ui/create",
           "params": {
@@ -5299,57 +5216,36 @@ exports[`layout elements > layout tree construction (full ui/create stream at co
               "xs": 600,
             },
             "content": undefined,
-            "element": "e-54",
-            "name": "layouttextstream",
+            "element": "e-53",
+            "name": "textstream",
             "parent": "e-7",
             "style": undefined,
             "type": "div",
           },
         },
         {
+          "id": "req-55",
+          "kind": "request",
+          "method": "ui/create",
+          "params": {
+            "attributes": undefined,
+            "breakpoints": {
+              "lg": 1536,
+              "md": 1152,
+              "sm": 960,
+              "xl": 1920,
+              "xs": 600,
+            },
+            "content": undefined,
+            "element": "e-54",
+            "name": "page",
+            "parent": "e-53",
+            "style": undefined,
+            "type": "div",
+          },
+        },
+        {
           "id": "req-56",
-          "kind": "request",
-          "method": "ui/create",
-          "params": {
-            "attributes": undefined,
-            "breakpoints": {
-              "lg": 1536,
-              "md": 1152,
-              "sm": 960,
-              "xl": 1920,
-              "xs": 600,
-            },
-            "content": undefined,
-            "element": "e-55",
-            "name": "textstream paper ink",
-            "parent": "e-54",
-            "style": undefined,
-            "type": "div",
-          },
-        },
-        {
-          "id": "req-57",
-          "kind": "request",
-          "method": "ui/create",
-          "params": {
-            "attributes": undefined,
-            "breakpoints": {
-              "lg": 1536,
-              "md": 1152,
-              "sm": 960,
-              "xl": 1920,
-              "xs": 600,
-            },
-            "content": undefined,
-            "element": "e-56",
-            "name": "textstreamcolumn",
-            "parent": "e-55",
-            "style": undefined,
-            "type": "div",
-          },
-        },
-        {
-          "id": "req-58",
           "kind": "request",
           "method": "ui/update",
           "params": {
@@ -5364,12 +5260,12 @@ exports[`layout elements > layout tree construction (full ui/create stream at co
               "xs": 600,
             },
             "content": undefined,
-            "element": "e-55",
+            "element": "e-53",
             "style": undefined,
           },
         },
         {
-          "id": "req-59",
+          "id": "req-57",
           "kind": "request",
           "method": "ui/update",
           "params": {
@@ -5390,13 +5286,31 @@ exports[`layout elements > layout tree construction (full ui/create stream at co
             },
           },
         },
+      ],
+    },
+  },
+  {
+    "id": "req-58",
+    "kind": "request",
+    "method": "ui/write-text",
+    "params": {
+      "instant": true,
+      "instructions": [],
+      "target": "backdrop",
+    },
+  },
+  {
+    "kind": "notification",
+    "method": "ui/batch",
+    "params": {
+      "messages": [
         {
-          "id": "req-60",
+          "id": "req-59",
           "kind": "request",
           "method": "ui/update",
           "params": {
             "attributes": {
-              "data-display-target": "backdrop",
+              "text": null,
             },
             "breakpoints": {
               "lg": 1536,
@@ -5405,16 +5319,38 @@ exports[`layout elements > layout tree construction (full ui/create stream at co
               "xl": 1920,
               "xs": 600,
             },
-            "element": "e-18",
+            "content": undefined,
+            "element": "e-21",
+            "style": {
+              "display": "none",
+            },
           },
         },
+      ],
+    },
+  },
+  {
+    "id": "req-60",
+    "kind": "request",
+    "method": "ui/write-text",
+    "params": {
+      "instant": true,
+      "instructions": [],
+      "target": "portrait",
+    },
+  },
+  {
+    "kind": "notification",
+    "method": "ui/batch",
+    "params": {
+      "messages": [
         {
           "id": "req-61",
           "kind": "request",
           "method": "ui/update",
           "params": {
             "attributes": {
-              "data-display-target": "portrait",
+              "text": null,
             },
             "breakpoints": {
               "lg": 1536,
@@ -5423,34 +5359,38 @@ exports[`layout elements > layout tree construction (full ui/create stream at co
               "xl": 1920,
               "xs": 600,
             },
-            "element": "e-21",
-          },
-        },
-        {
-          "id": "req-62",
-          "kind": "request",
-          "method": "ui/update",
-          "params": {
-            "attributes": {
-              "data-display-target": "speakername",
-            },
-            "breakpoints": {
-              "lg": 1536,
-              "md": 1152,
-              "sm": 960,
-              "xl": 1920,
-              "xs": 600,
-            },
+            "content": undefined,
             "element": "e-29",
+            "style": {
+              "display": "none",
+            },
           },
         },
+      ],
+    },
+  },
+  {
+    "id": "req-62",
+    "kind": "request",
+    "method": "ui/write-text",
+    "params": {
+      "instant": true,
+      "instructions": [],
+      "target": "speakername",
+    },
+  },
+  {
+    "kind": "notification",
+    "method": "ui/batch",
+    "params": {
+      "messages": [
         {
           "id": "req-63",
           "kind": "request",
           "method": "ui/update",
           "params": {
             "attributes": {
-              "data-display-target": "speakerparen",
+              "text": null,
             },
             "breakpoints": {
               "lg": 1536,
@@ -5459,34 +5399,38 @@ exports[`layout elements > layout tree construction (full ui/create stream at co
               "xl": 1920,
               "xs": 600,
             },
+            "content": undefined,
             "element": "e-31",
+            "style": {
+              "display": "none",
+            },
           },
         },
-        {
-          "id": "req-64",
-          "kind": "request",
-          "method": "ui/update",
-          "params": {
-            "attributes": {
-              "data-display-target": "choice",
-            },
-            "breakpoints": {
-              "lg": 1536,
-              "md": 1152,
-              "sm": 960,
-              "xl": 1920,
-              "xs": 600,
-            },
-            "element": "e-42",
-          },
-        },
+      ],
+    },
+  },
+  {
+    "id": "req-64",
+    "kind": "request",
+    "method": "ui/write-text",
+    "params": {
+      "instant": true,
+      "instructions": [],
+      "target": "speakerparen",
+    },
+  },
+  {
+    "kind": "notification",
+    "method": "ui/batch",
+    "params": {
+      "messages": [
         {
           "id": "req-65",
           "kind": "request",
           "method": "ui/update",
           "params": {
             "attributes": {
-              "data-display-target": "choice",
+              "text": null,
             },
             "breakpoints": {
               "lg": 1536,
@@ -5495,34 +5439,41 @@ exports[`layout elements > layout tree construction (full ui/create stream at co
               "xl": 1920,
               "xs": 600,
             },
-            "element": "e-44",
+            "content": undefined,
+            "element": "e-33",
+            "style": {
+              "display": "none",
+            },
           },
         },
-        {
-          "id": "req-66",
-          "kind": "request",
-          "method": "ui/update",
-          "params": {
-            "attributes": {
-              "data-display-target": "choice",
-            },
-            "breakpoints": {
-              "lg": 1536,
-              "md": 1152,
-              "sm": 960,
-              "xl": 1920,
-              "xs": 600,
-            },
-            "element": "e-46",
-          },
-        },
+      ],
+    },
+  },
+  {
+    "id": "req-66",
+    "kind": "request",
+    "method": "ui/write-text",
+    "params": {
+      "elements": [
+        "e-33",
+      ],
+      "instant": true,
+      "instructions": [],
+      "target": "dialogue",
+    },
+  },
+  {
+    "kind": "notification",
+    "method": "ui/batch",
+    "params": {
+      "messages": [
         {
           "id": "req-67",
           "kind": "request",
           "method": "ui/update",
           "params": {
             "attributes": {
-              "data-display-target": "choice",
+              "text": null,
             },
             "breakpoints": {
               "lg": 1536,
@@ -5531,34 +5482,38 @@ exports[`layout elements > layout tree construction (full ui/create stream at co
               "xl": 1920,
               "xs": 600,
             },
-            "element": "e-48",
+            "content": undefined,
+            "element": "e-41",
+            "style": {
+              "display": "none",
+            },
           },
         },
-        {
-          "id": "req-68",
-          "kind": "request",
-          "method": "ui/update",
-          "params": {
-            "attributes": {
-              "data-display-target": "choice",
-            },
-            "breakpoints": {
-              "lg": 1536,
-              "md": 1152,
-              "sm": 960,
-              "xl": 1920,
-              "xs": 600,
-            },
-            "element": "e-50",
-          },
-        },
+      ],
+    },
+  },
+  {
+    "id": "req-68",
+    "kind": "request",
+    "method": "ui/write-text",
+    "params": {
+      "instant": true,
+      "instructions": [],
+      "target": "choice 0",
+    },
+  },
+  {
+    "kind": "notification",
+    "method": "ui/batch",
+    "params": {
+      "messages": [
         {
           "id": "req-69",
           "kind": "request",
           "method": "ui/update",
           "params": {
             "attributes": {
-              "data-display-target": "choice",
+              "text": null,
             },
             "breakpoints": {
               "lg": 1536,
@@ -5567,7 +5522,11 @@ exports[`layout elements > layout tree construction (full ui/create stream at co
               "xl": 1920,
               "xs": 600,
             },
-            "element": "e-52",
+            "content": undefined,
+            "element": "e-43",
+            "style": {
+              "display": "none",
+            },
           },
         },
       ],
@@ -5580,7 +5539,7 @@ exports[`layout elements > layout tree construction (full ui/create stream at co
     "params": {
       "instant": true,
       "instructions": [],
-      "target": "backdrop",
+      "target": "choice 1",
     },
   },
   {
@@ -5604,7 +5563,7 @@ exports[`layout elements > layout tree construction (full ui/create stream at co
               "xs": 600,
             },
             "content": undefined,
-            "element": "e-21",
+            "element": "e-45",
             "style": {
               "display": "none",
             },
@@ -5620,7 +5579,7 @@ exports[`layout elements > layout tree construction (full ui/create stream at co
     "params": {
       "instant": true,
       "instructions": [],
-      "target": "portrait",
+      "target": "choice 2",
     },
   },
   {
@@ -5644,7 +5603,7 @@ exports[`layout elements > layout tree construction (full ui/create stream at co
               "xs": 600,
             },
             "content": undefined,
-            "element": "e-29",
+            "element": "e-47",
             "style": {
               "display": "none",
             },
@@ -5660,7 +5619,7 @@ exports[`layout elements > layout tree construction (full ui/create stream at co
     "params": {
       "instant": true,
       "instructions": [],
-      "target": "speakername",
+      "target": "choice 3",
     },
   },
   {
@@ -5684,7 +5643,7 @@ exports[`layout elements > layout tree construction (full ui/create stream at co
               "xs": 600,
             },
             "content": undefined,
-            "element": "e-31",
+            "element": "e-49",
             "style": {
               "display": "none",
             },
@@ -5700,7 +5659,7 @@ exports[`layout elements > layout tree construction (full ui/create stream at co
     "params": {
       "instant": true,
       "instructions": [],
-      "target": "speakerparen",
+      "target": "choice 4",
     },
   },
   {
@@ -5724,7 +5683,7 @@ exports[`layout elements > layout tree construction (full ui/create stream at co
               "xs": 600,
             },
             "content": undefined,
-            "element": "e-33",
+            "element": "e-51",
             "style": {
               "display": "none",
             },
@@ -5735,249 +5694,6 @@ exports[`layout elements > layout tree construction (full ui/create stream at co
   },
   {
     "id": "req-78",
-    "kind": "request",
-    "method": "ui/write-text",
-    "params": {
-      "elements": [
-        "e-33",
-      ],
-      "instant": true,
-      "instructions": [],
-      "target": "dialogue",
-    },
-  },
-  {
-    "kind": "notification",
-    "method": "ui/batch",
-    "params": {
-      "messages": [
-        {
-          "id": "req-79",
-          "kind": "request",
-          "method": "ui/update",
-          "params": {
-            "attributes": {
-              "text": null,
-            },
-            "breakpoints": {
-              "lg": 1536,
-              "md": 1152,
-              "sm": 960,
-              "xl": 1920,
-              "xs": 600,
-            },
-            "content": undefined,
-            "element": "e-42",
-            "style": {
-              "display": "none",
-            },
-          },
-        },
-      ],
-    },
-  },
-  {
-    "id": "req-80",
-    "kind": "request",
-    "method": "ui/write-text",
-    "params": {
-      "instant": true,
-      "instructions": [],
-      "target": "choice 0",
-    },
-  },
-  {
-    "kind": "notification",
-    "method": "ui/batch",
-    "params": {
-      "messages": [
-        {
-          "id": "req-81",
-          "kind": "request",
-          "method": "ui/update",
-          "params": {
-            "attributes": {
-              "text": null,
-            },
-            "breakpoints": {
-              "lg": 1536,
-              "md": 1152,
-              "sm": 960,
-              "xl": 1920,
-              "xs": 600,
-            },
-            "content": undefined,
-            "element": "e-44",
-            "style": {
-              "display": "none",
-            },
-          },
-        },
-      ],
-    },
-  },
-  {
-    "id": "req-82",
-    "kind": "request",
-    "method": "ui/write-text",
-    "params": {
-      "instant": true,
-      "instructions": [],
-      "target": "choice 1",
-    },
-  },
-  {
-    "kind": "notification",
-    "method": "ui/batch",
-    "params": {
-      "messages": [
-        {
-          "id": "req-83",
-          "kind": "request",
-          "method": "ui/update",
-          "params": {
-            "attributes": {
-              "text": null,
-            },
-            "breakpoints": {
-              "lg": 1536,
-              "md": 1152,
-              "sm": 960,
-              "xl": 1920,
-              "xs": 600,
-            },
-            "content": undefined,
-            "element": "e-46",
-            "style": {
-              "display": "none",
-            },
-          },
-        },
-      ],
-    },
-  },
-  {
-    "id": "req-84",
-    "kind": "request",
-    "method": "ui/write-text",
-    "params": {
-      "instant": true,
-      "instructions": [],
-      "target": "choice 2",
-    },
-  },
-  {
-    "kind": "notification",
-    "method": "ui/batch",
-    "params": {
-      "messages": [
-        {
-          "id": "req-85",
-          "kind": "request",
-          "method": "ui/update",
-          "params": {
-            "attributes": {
-              "text": null,
-            },
-            "breakpoints": {
-              "lg": 1536,
-              "md": 1152,
-              "sm": 960,
-              "xl": 1920,
-              "xs": 600,
-            },
-            "content": undefined,
-            "element": "e-48",
-            "style": {
-              "display": "none",
-            },
-          },
-        },
-      ],
-    },
-  },
-  {
-    "id": "req-86",
-    "kind": "request",
-    "method": "ui/write-text",
-    "params": {
-      "instant": true,
-      "instructions": [],
-      "target": "choice 3",
-    },
-  },
-  {
-    "kind": "notification",
-    "method": "ui/batch",
-    "params": {
-      "messages": [
-        {
-          "id": "req-87",
-          "kind": "request",
-          "method": "ui/update",
-          "params": {
-            "attributes": {
-              "text": null,
-            },
-            "breakpoints": {
-              "lg": 1536,
-              "md": 1152,
-              "sm": 960,
-              "xl": 1920,
-              "xs": 600,
-            },
-            "content": undefined,
-            "element": "e-50",
-            "style": {
-              "display": "none",
-            },
-          },
-        },
-      ],
-    },
-  },
-  {
-    "id": "req-88",
-    "kind": "request",
-    "method": "ui/write-text",
-    "params": {
-      "instant": true,
-      "instructions": [],
-      "target": "choice 4",
-    },
-  },
-  {
-    "kind": "notification",
-    "method": "ui/batch",
-    "params": {
-      "messages": [
-        {
-          "id": "req-89",
-          "kind": "request",
-          "method": "ui/update",
-          "params": {
-            "attributes": {
-              "text": null,
-            },
-            "breakpoints": {
-              "lg": 1536,
-              "md": 1152,
-              "sm": 960,
-              "xl": 1920,
-              "xs": 600,
-            },
-            "content": undefined,
-            "element": "e-52",
-            "style": {
-              "display": "none",
-            },
-          },
-        },
-      ],
-    },
-  },
-  {
-    "id": "req-90",
     "kind": "request",
     "method": "ui/write-text",
     "params": {
@@ -5992,7 +5708,7 @@ exports[`layout elements > layout tree construction (full ui/create stream at co
     "params": {
       "messages": [
         {
-          "id": "req-91",
+          "id": "req-79",
           "kind": "request",
           "method": "ui/update",
           "params": {
@@ -6015,7 +5731,7 @@ exports[`layout elements > layout tree construction (full ui/create stream at co
     },
   },
   {
-    "id": "req-92",
+    "id": "req-80",
     "kind": "request",
     "method": "ui/write-image",
     "params": {
@@ -6030,7 +5746,7 @@ exports[`layout elements > layout tree construction (full ui/create stream at co
     "params": {
       "messages": [
         {
-          "id": "req-93",
+          "id": "req-81",
           "kind": "request",
           "method": "ui/update",
           "params": {
@@ -6053,7 +5769,7 @@ exports[`layout elements > layout tree construction (full ui/create stream at co
     },
   },
   {
-    "id": "req-94",
+    "id": "req-82",
     "kind": "request",
     "method": "ui/write-image",
     "params": {
@@ -6068,7 +5784,7 @@ exports[`layout elements > layout tree construction (full ui/create stream at co
     "params": {
       "messages": [
         {
-          "id": "req-95",
+          "id": "req-83",
           "kind": "request",
           "method": "ui/update",
           "params": {
@@ -6091,7 +5807,7 @@ exports[`layout elements > layout tree construction (full ui/create stream at co
     },
   },
   {
-    "id": "req-96",
+    "id": "req-84",
     "kind": "request",
     "method": "ui/write-image",
     "params": {
@@ -6106,7 +5822,7 @@ exports[`layout elements > layout tree construction (full ui/create stream at co
     "params": {
       "messages": [
         {
-          "id": "req-97",
+          "id": "req-85",
           "kind": "request",
           "method": "ui/update",
           "params": {
@@ -6129,7 +5845,7 @@ exports[`layout elements > layout tree construction (full ui/create stream at co
     },
   },
   {
-    "id": "req-98",
+    "id": "req-86",
     "kind": "request",
     "method": "ui/write-image",
     "params": {
@@ -6144,7 +5860,7 @@ exports[`layout elements > layout tree construction (full ui/create stream at co
     "params": {
       "messages": [
         {
-          "id": "req-99",
+          "id": "req-87",
           "kind": "request",
           "method": "ui/update",
           "params": {
@@ -6167,7 +5883,7 @@ exports[`layout elements > layout tree construction (full ui/create stream at co
     },
   },
   {
-    "id": "req-100",
+    "id": "req-88",
     "kind": "request",
     "method": "ui/write-image",
     "params": {
@@ -6185,7 +5901,7 @@ exports[`layout elements > layout tree construction (full ui/create stream at co
     "params": {
       "messages": [
         {
-          "id": "req-101",
+          "id": "req-89",
           "kind": "request",
           "method": "ui/update",
           "params": {
@@ -6198,7 +5914,7 @@ exports[`layout elements > layout tree construction (full ui/create stream at co
               "xs": 600,
             },
             "content": undefined,
-            "element": "e-42",
+            "element": "e-41",
             "style": {
               "display": "none",
             },
@@ -6208,7 +5924,7 @@ exports[`layout elements > layout tree construction (full ui/create stream at co
     },
   },
   {
-    "id": "req-102",
+    "id": "req-90",
     "kind": "request",
     "method": "ui/write-image",
     "params": {
@@ -6223,7 +5939,7 @@ exports[`layout elements > layout tree construction (full ui/create stream at co
     "params": {
       "messages": [
         {
-          "id": "req-103",
+          "id": "req-91",
           "kind": "request",
           "method": "ui/update",
           "params": {
@@ -6236,7 +5952,7 @@ exports[`layout elements > layout tree construction (full ui/create stream at co
               "xs": 600,
             },
             "content": undefined,
-            "element": "e-44",
+            "element": "e-43",
             "style": {
               "display": "none",
             },
@@ -6246,7 +5962,7 @@ exports[`layout elements > layout tree construction (full ui/create stream at co
     },
   },
   {
-    "id": "req-104",
+    "id": "req-92",
     "kind": "request",
     "method": "ui/write-image",
     "params": {
@@ -6261,7 +5977,7 @@ exports[`layout elements > layout tree construction (full ui/create stream at co
     "params": {
       "messages": [
         {
-          "id": "req-105",
+          "id": "req-93",
           "kind": "request",
           "method": "ui/update",
           "params": {
@@ -6274,7 +5990,7 @@ exports[`layout elements > layout tree construction (full ui/create stream at co
               "xs": 600,
             },
             "content": undefined,
-            "element": "e-46",
+            "element": "e-45",
             "style": {
               "display": "none",
             },
@@ -6284,7 +6000,7 @@ exports[`layout elements > layout tree construction (full ui/create stream at co
     },
   },
   {
-    "id": "req-106",
+    "id": "req-94",
     "kind": "request",
     "method": "ui/write-image",
     "params": {
@@ -6299,7 +6015,7 @@ exports[`layout elements > layout tree construction (full ui/create stream at co
     "params": {
       "messages": [
         {
-          "id": "req-107",
+          "id": "req-95",
           "kind": "request",
           "method": "ui/update",
           "params": {
@@ -6312,7 +6028,7 @@ exports[`layout elements > layout tree construction (full ui/create stream at co
               "xs": 600,
             },
             "content": undefined,
-            "element": "e-48",
+            "element": "e-47",
             "style": {
               "display": "none",
             },
@@ -6322,7 +6038,7 @@ exports[`layout elements > layout tree construction (full ui/create stream at co
     },
   },
   {
-    "id": "req-108",
+    "id": "req-96",
     "kind": "request",
     "method": "ui/write-image",
     "params": {
@@ -6337,7 +6053,7 @@ exports[`layout elements > layout tree construction (full ui/create stream at co
     "params": {
       "messages": [
         {
-          "id": "req-109",
+          "id": "req-97",
           "kind": "request",
           "method": "ui/update",
           "params": {
@@ -6350,7 +6066,7 @@ exports[`layout elements > layout tree construction (full ui/create stream at co
               "xs": 600,
             },
             "content": undefined,
-            "element": "e-50",
+            "element": "e-49",
             "style": {
               "display": "none",
             },
@@ -6360,7 +6076,7 @@ exports[`layout elements > layout tree construction (full ui/create stream at co
     },
   },
   {
-    "id": "req-110",
+    "id": "req-98",
     "kind": "request",
     "method": "ui/write-image",
     "params": {
@@ -6375,7 +6091,7 @@ exports[`layout elements > layout tree construction (full ui/create stream at co
     "params": {
       "messages": [
         {
-          "id": "req-111",
+          "id": "req-99",
           "kind": "request",
           "method": "ui/update",
           "params": {
@@ -6388,7 +6104,7 @@ exports[`layout elements > layout tree construction (full ui/create stream at co
               "xs": 600,
             },
             "content": undefined,
-            "element": "e-52",
+            "element": "e-51",
             "style": {
               "display": "none",
             },
@@ -6398,7 +6114,7 @@ exports[`layout elements > layout tree construction (full ui/create stream at co
     },
   },
   {
-    "id": "req-112",
+    "id": "req-100",
     "kind": "request",
     "method": "ui/write-image",
     "params": {

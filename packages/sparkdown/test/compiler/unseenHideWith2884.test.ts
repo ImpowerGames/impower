@@ -96,6 +96,8 @@ describe("a `with` on a `hide` line that cannot be seen is warned about (I-2884)
       'replace layout stage {\n  portrait.framed { image }\n}\n\ndefine animation.framefade {\n  target = layer.framed\n  keyframes {\n    {\n      opacity = "0"\n    }\n  }\n  timing {\n    duration = "1s"\n  }\n}\n\n';
     expect(unseen("[[hide portrait with framefade]]", framed)).toEqual([]);
     expect(unseen("[[hide backdrop with framefade]]", framed)).toEqual([`with framefade: ${UNSEEN}`]);
+    const namedLikeAPart = framed.replace("replace layout stage {\n  portrait.framed", "layout album {\n  bubble.framed");
+    expect(unseen("[[hide bubble with framefade]]", namedLikeAPart)).toEqual([]);
   });
 
   test("on a spoken line the speaker's variant typewriter decides whether the hide is instant, as it does in playback", () => {
