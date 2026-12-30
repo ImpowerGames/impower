@@ -626,6 +626,22 @@ print(within and high)`,
   ]);
 });
 
+describe("a random seed that is no whole number", () => {
+  checks([
+    [
+      "math.random gives whole numbers after a seed with a fraction",
+      `math.randomseed(1.5)
+local whole = true
+for _ = 1, 20 do
+  local drawn = math.random(1, 1000)
+  whole = whole and drawn == math.floor(drawn)
+end
+print(whole)`,
+      "true",
+    ],
+  ]);
+});
+
 describe("a large negative random seed", () => {
   checks([
     [
