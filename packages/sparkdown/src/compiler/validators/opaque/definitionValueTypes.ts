@@ -654,7 +654,9 @@ class DefinitionValues {
     if (field.kind === "item" && !field.numberKey) return { kind: TableItemKind.List, key: undefined, value: valueOfType(location, any) };
     const key = field.kind === "item" ? field.numberKey!.expr : new AstExprConstantString(location, field.key, QuoteStyle.QuotedSimple);
     const isName = field.kind === "field" && this.textAt(location) === field.key;
-    return { kind: isName ? TableItemKind.Record : TableItemKind.General, key, value: valueOfType(HIDDEN, any) };
+    const isTyped = field.kind === "field" && field.typeTo !== undefined;
+    const isLiteral = !isTyped && field.value.kind === "scalar" && literalType(field.value.expr) !== undefined;
+    return { kind: isName ? TableItemKind.Record : TableItemKind.General, key, value: isLiteral ? field.value.expr : valueOfType(HIDDEN, any) };
   }
 
   private keyLocation(field: ConfigField): Location | undefined {

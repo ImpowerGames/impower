@@ -38,6 +38,11 @@ describe("a key that a map does not take (I-4905)", { timeout: LIMIT }, () => {
     ["an alias", "Colors", "color.red, [4] = color.red"],
     ["a generic alias", "Bag<color>", "color.red, [4] = color.red"],
     ["a map that may be left out", `${MAP}?`, "color.red, [4] = color.red"],
+    ["a wrong value under a number, where the map may be left out", `${MAP}?`, "[1] = 3"],
+    ["a wrong value under a number, for words as keys that may be left out", "{ [Mood]: color }?", "[1] = 3"],
+    ["a wrong value under a number, beside text", `${MAP} | string`, "[1] = 3"],
+    ["a map of words that may be left out", "{ [Mood]: color }?", "color.red, [4] = color.red"],
+    ["a map of words beside text", "{ [Mood]: color } | string", "color.red, [4] = color.red"],
     ["a map beside text", `${MAP} | string`, "color.red, [4] = color.red"],
     ["words as keys", "{ [Mood]: color }", "color.red, [4] = color.red"],
     ["booleans as keys", "{ [boolean]: color }", "color.red, [4] = color.red"],
@@ -187,6 +192,16 @@ describe("a table that may be right is not reported (I-4905)", { timeout: LIMIT 
   test("a name that a definition declares", async () => {
     const own = lines("define atlas.town {", "  map {", "    declare loud = color.red", "    calm = color.red", "  }", "}");
     expect(await inBothModes(kindOf("{ [Mood]: color }") + own + lines("override atlas.town { map { loud = color.blue } }", "define atlas.coast as town { map { loud = color.blue } }") + SCENE)).toEqual([]);
+  });
+
+  test("a name where the map may be left out or stands beside text, as in a local", async () => {
+    for (const type of ["{ [Mood]: color }?", "{ [Mood]: color } | nil", "{ [Mood]: color } | string"]) {
+      for (const entries of ["loud = color.red", '["loud"] = color.red', "calm = color.red, loud = color.red"]) {
+        expect(await reports(STRICT + declaring(type, entries))).toEqual([]);
+        expect(await inBothModes(defining(type, entries))).toEqual([]);
+        expect(await inBothModes(making(type, entries))).toEqual([]);
+      }
+    }
   });
 
   test("a store or a constant with a name, as in a local", async () => {
