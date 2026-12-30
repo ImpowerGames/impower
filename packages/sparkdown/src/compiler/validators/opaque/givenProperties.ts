@@ -492,6 +492,7 @@ class GivenToNew {
       }
       const field: ConfigField = { kind: "field", key: item.key.value, keySpan, line, value };
       keys.set(field, item.key.location);
+      locations.set(keySpan, item.key.location);
       return [field];
     });
   }

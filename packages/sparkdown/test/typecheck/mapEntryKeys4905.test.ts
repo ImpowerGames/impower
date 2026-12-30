@@ -41,6 +41,12 @@ describe("a key that a map does not take (I-4905)", { timeout: LIMIT }, () => {
     ["a map beside text", `${MAP} | string`, "color.red, [4] = color.red"],
     ["words as keys", "{ [Mood]: color }", "color.red, [4] = color.red"],
     ["booleans as keys", "{ [boolean]: color }", "color.red, [4] = color.red"],
+    ["a name that is none of the words", "{ [Mood]: color }", "calm = color.red, loud = color.red"],
+    ["a name in brackets", "{ [Mood]: color }", '["calm"] = color.red, ["loud"] = color.red'],
+    ["a name with a wrong value", "{ [Mood]: color }", "loud = 3, calm = 4"],
+    ["a name where the keys are booleans", "{ [boolean]: color }", 'loud = color.red, ["calm"] = 3'],
+    ["a name where the keys are words or numbers", "{ [Mood | number]: color }", "loud = color.red, [4] = color.red, calm = color.red"],
+    ["a name in a map in a map", "{ [Mood]: { [Mood]: color } }", "calm = { loud = color.red }, loud = { bad = 3 }"],
     ["a map in a map", "{ [string]: Colors }", "a = { color.red }, [2] = { [3] = color.red }"],
     ["a map in a list", "{ Colors }", "{ color.red }, { [3] = color.red }"],
     ["a map with a name of its own", "{ [string]: color, main: color? }", "color.red, [4] = color.red"],
@@ -93,6 +99,22 @@ describe("where a map is given (I-4905)", { timeout: LIMIT }, () => {
     expect(await inBothModes(kind + lines("function make()", "  define atlas.coast {", ...block, "  }", "end") + SCENE)).toEqual(FOUND);
   });
 
+  test("a name in a block, an `override`, a `replace`, a parent, a function and under `...`", async () => {
+    const kind = kindOf("{ [Mood]: color }") + lines("define atlas.town {}");
+    const block = ["  map {", "    loud = color.red,", '    [ "bad" ] = 3,', '    ["worse"] {', "      value = 1", "    }", "    calm = color.red,", "  }"];
+    const names = [mismatch("loud"), mismatch('"bad"'), mismatch("3"), mismatch('"worse"'), mismatch("1")];
+    for (const header of ["define atlas.coast", "override atlas.town", "replace atlas.town", "override atlas", "define atlas.coast as town"]) expect(await inBothModes(kind + lines(`${header} {`, ...block, "}") + SCENE), header).toEqual(names);
+    expect(await inBothModes(kind + lines("function make()", "  define atlas.coast {", ...block, "  }", "end") + SCENE)).toEqual(names);
+    const maps = TYPES + lines("define atlas {", "  maps { ...: { [Mood]: color } }", "}", "define atlas.town { maps { a = { loud = color.red, calm = 3 } } }");
+    expect(await inBothModes(maps + inScene("& print(new atlas { maps = { a = { loud = color.red } } })"))).toEqual([mismatch("loud"), mismatch("3"), mismatch("loud")]);
+  });
+
+  test("a name that the kind's own default has is reported there and where it is written again", async () => {
+    const kind = kindOf("{ [Mood]: color }", "{ loud = color.red }");
+    expect(await inBothModes(kind + SCENE)).toEqual([mismatch("loud")]);
+    expect(await inBothModes(kind + lines("define atlas.town { map { loud = color.blue } }") + SCENE)).toEqual([mismatch("loud"), mismatch("loud")]);
+  });
+
   test("under `...` and in what `new` makes of a definition", async () => {
     const maps = lines("define atlas {", `  maps { ...: ${MAP} }`, "}", "define atlas.town {}");
     expect(await inBothModes(maps + lines("define atlas.coast {", "  maps { a = { color.red, [2] = color.red } }", "}") + SCENE)).toEqual(FOUND);
@@ -109,6 +131,10 @@ describe("where a map is given (I-4905)", { timeout: LIMIT }, () => {
 describe("a table that may be right is not reported (I-4905)", { timeout: LIMIT }, () => {
   test.each([
     ["a name", MAP, "a = color.red"],
+    ["the words of the keys", "{ [Mood]: color }", 'calm = color.red, ["angry"] = color.blue'],
+    ["a name of the map's own", "{ [Mood]: color, loud: color? }", "loud = color.red, calm = color.blue"],
+    ["any name", "{ [string | boolean]: color }", "loud = color.red"],
+    ["a name that another map takes", "{ [Mood]: color } | { [string]: color }", "loud = color.red"],
     ["a number in quotes", MAP, '["1"] = color.red'],
     ["nothing", MAP, ""],
     ["numbers as keys", "{ [number]: color }", "color.red, [4] = color.red"],
@@ -134,10 +160,23 @@ describe("a table that may be right is not reported (I-4905)", { timeout: LIMIT 
     expect(await inBothModes(kind + inScene('& local at = "a"', "& print(new atlas { map = { [at] = color.red } })"))).toEqual([]);
   });
 
+  test("a name that a definition declares", async () => {
+    const own = lines("define atlas.town {", "  map {", "    declare loud = color.red", "    calm = color.red", "  }", "}");
+    expect(await inBothModes(kindOf("{ [Mood]: color }") + own + lines("override atlas.town { map { loud = color.blue } }", "define atlas.coast as town { map { loud = color.blue } }") + SCENE)).toEqual([]);
+  });
+
+  test("a store or a constant with a name, as in a local", async () => {
+    const held = lines("store held = { loud = color.red }", "const FIXED = { loud = 1 }");
+    expect(await inBothModes(held + kindOf("{ [Mood]: color }") + lines("define atlas.town { map = held }") + SCENE)).toEqual([]);
+    expect(await reports(STRICT + held + TYPES + inScene("& local map: { [Mood]: color } = held"))).toEqual([]);
+    expect(await inBothModes(held + kindOf("{ [Mood]: number }") + lines("define atlas.town { map = FIXED }") + SCENE)).toEqual([]);
+  });
+
   test("a property of the kind beside the definition's own `...`", async () => {
     const both = (type: string, mark: string, entries: string) =>
       lines("define atlas {", "  box {", `    tags: ${type} = {}`, "  }", "}", "define atlas.town {", "  box {", `    ...: ${mark}`, `    tags = { ${entries} }`, "  }", "}") + SCENE;
     expect(await inBothModes(both("{ color }", MAP, "color.red, [2] = color.red"))).toEqual([]);
+    expect(await inBothModes(both(MAP, "{ [boolean]: color }", "loud = color.red"))).toEqual([]);
     expect(await inBothModes(both(MAP, "{ color }", "color.red, [2] = color.red"))).toEqual([item("color.red"), mismatch("2")]);
   });
 });
@@ -156,6 +195,21 @@ describe("an edit of the map's type or of the table (I-4905)", { timeout: LIMIT 
     expect((await step()).found).toEqual([]);
     edit(OTHER, "{ color }", MAP);
     expect((await step()).found).toHaveLength(3);
+  });
+
+  test("of the words, in the same file and in the other", async () => {
+    const words = lines('type Mood = "calm" | "angry"', "define atlas {", "  map: { [Mood]: color } = {}", "}");
+    const written = lines("define atlas.town { map = { loud = color.red } }") + inScene("& print(new atlas { map = { loud = color.blue } })");
+    for (const [uri, files] of [[MAIN, { [MAIN]: words + written }], [OTHER, { [MAIN]: written, [OTHER]: words }]] as const) {
+      const { edit, step } = livingSession(files);
+      expect((await step()).found).toHaveLength(2);
+      edit(uri, '"angry"', '"loud"');
+      expect((await step()).found).toEqual([]);
+      edit(uri, '"loud"', '"soft"');
+      expect((await step()).found).toHaveLength(2);
+      edit(uri, '"calm" | "soft"', "string");
+      expect((await step()).found).toEqual([]);
+    }
   });
 
   test("in the same file", async () => {
