@@ -617,6 +617,7 @@ export class CasePlayer {
     }
     const host: Host = {
       ...CORPUS_HOST,
+      localOffset: () => step.localOffset ?? 0,
       log: (_level, text, at) => this._logged.push({ text, address: this.placed(at) }),
     };
     const created = this._createVm(this._program.packed, host, step.options);

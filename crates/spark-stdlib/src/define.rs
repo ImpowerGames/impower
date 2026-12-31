@@ -346,12 +346,11 @@ mod tests {
             after(&[
                 Code::get("item"),
                 Code::call_std(walk, 1),
-                Code::Unpack(3),
-                Code::Pop,
-                Code::Pop,
+                Code::Unpack(1),
+                Code::local("step"),
+                Code::get("step"),
                 Code::call_value(0),
-                Code::Unpack(2),
-                Code::Pop,
+                Code::Unpack(1),
             ])
         };
 

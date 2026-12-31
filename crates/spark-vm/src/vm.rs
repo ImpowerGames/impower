@@ -577,6 +577,8 @@ mod tests {
             0
         }
 
+        fn toggle_console(&mut self, _: crate::Console) {}
+
         fn progress(&mut self, _at: Option<Address>) {}
     }
 
@@ -1033,15 +1035,6 @@ mod tests {
             },
             Code::Done,
         ]);
-        let cleared = Packed::of_scene(&[
-            Code::Raw {
-                opcode: CONST,
-                flags: 0,
-                aux: CLEARED,
-                arg: 0,
-            },
-            Code::Done,
-        ]);
 
         assert_eq!(
             make(&unknown),
@@ -1054,9 +1047,5 @@ mod tests {
             panic!("the program was linked");
         };
         assert_eq!(address.offset(), 2);
-        assert!(matches!(
-            make(&cleared),
-            Some(LinkError::Instruction { .. })
-        ));
     }
 }

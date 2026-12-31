@@ -97,6 +97,7 @@ impl Heap {
                 Some(SurfaceValue::List(parts.collect()))
             }
             Value::Table(table) => {
+                self.table(table)?;
                 if within.len() >= COPY_DEPTH || within.contains(&table) {
                     return None;
                 }

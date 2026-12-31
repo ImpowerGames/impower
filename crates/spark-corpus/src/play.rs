@@ -133,7 +133,7 @@ fn perform(case: &Case, vm: &mut Option<Vm<CorpusHost>>, step: &Value) -> Result
             let made = Vm::new(
                 Arc::new(program),
                 Arc::new(spark_stdlib::library()),
-                CorpusHost::new(),
+                CorpusHost::at_offset(local_offset(step)),
                 options,
             );
             let (made, declared) = made.map_err(|error| Stopped::Refused(error.to_string()))?;
@@ -218,6 +218,14 @@ fn options_of(step: &Value) -> Option<Vec<(&str, &Value)>> {
         }
     }
     Some(options)
+}
+
+/// How many seconds a `createVm` step puts the host's local time ahead of UTC, which is none where it says nothing of it.
+fn local_offset(step: &Value) -> i32 {
+    let offset = step.get("localOffset").and_then(Value::as_i64);
+    offset
+        .and_then(|offset| i32::try_from(offset).ok())
+        .unwrap_or(0)
 }
 
 /// The options a `createVm` step sets, or `None` when it sets one this runner does not perform.

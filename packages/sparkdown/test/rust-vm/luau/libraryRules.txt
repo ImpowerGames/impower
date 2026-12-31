@@ -8422,3 +8422,2608 @@ string.format x:253020356f7c 1e300 = x:31373737373737373737373737373737373737373
 string.format x:252b392e31457c -239287104.4576168 = x:202d322e34452b30387c
 string.format x:25202d392e32667c 39976466.447114944 = x:2033393937363436362e34357c
 string.format x:2531392e3137787c 30 = x:202030303030303030303030303030303031657c
+bit32.bnot ! missing argument #1 to 'bnot' (number expected)
+bit32.bnot 0 = 4294967295
+bit32.bnot 1 = 4294967294
+bit32.bnot -1 = 0
+bit32.bnot 6 = 4294967289
+bit32.bnot 2147483648 = 2147483647
+bit32.bnot 4294967295 = 0
+bit32.bnot 4294967296 = 4294967295
+bit32.bnot 9007199254740992 = 4294967295
+bit32.bnot 1e300 = 0
+bit32.bnot -1e300 = 4294967295
+bit32.bnot inf = 0
+bit32.bnot nan = 4294967295
+bit32.bnot 1.9 = 4294967294
+bit32.bnot -1.9 = 0
+bit32.bnot s:0x10 = 4294967279
+bit32.bnot nil ! invalid argument #1 to 'bnot' (number expected, got nil)
+bit32.bnot true ! invalid argument #1 to 'bnot' (number expected, got boolean)
+bit32.bnot t: ! invalid argument #1 to 'bnot' (number expected, got table)
+bit32.bnot s:x ! invalid argument #1 to 'bnot' (number expected, got string)
+bit32.byteswap ! missing argument #1 to 'byteswap' (number expected)
+bit32.byteswap 0 = 0
+bit32.byteswap 1 = 16777216
+bit32.byteswap -1 = 4294967295
+bit32.byteswap 6 = 100663296
+bit32.byteswap 2147483648 = 128
+bit32.byteswap 4294967295 = 4294967295
+bit32.byteswap 4294967296 = 0
+bit32.byteswap 9007199254740992 = 0
+bit32.byteswap 1e300 = 4294967295
+bit32.byteswap -1e300 = 0
+bit32.byteswap inf = 4294967295
+bit32.byteswap nan = 0
+bit32.byteswap 1.9 = 16777216
+bit32.byteswap -1.9 = 4294967295
+bit32.byteswap s:0x10 = 268435456
+bit32.byteswap nil ! invalid argument #1 to 'byteswap' (number expected, got nil)
+bit32.byteswap true ! invalid argument #1 to 'byteswap' (number expected, got boolean)
+bit32.byteswap t: ! invalid argument #1 to 'byteswap' (number expected, got table)
+bit32.byteswap s:x ! invalid argument #1 to 'byteswap' (number expected, got string)
+bit32.countlz ! missing argument #1 to 'countlz' (number expected)
+bit32.countlz 0 = 32
+bit32.countlz 1 = 31
+bit32.countlz -1 = 0
+bit32.countlz 6 = 29
+bit32.countlz 2147483648 = 0
+bit32.countlz 4294967295 = 0
+bit32.countlz 4294967296 = 32
+bit32.countlz 9007199254740992 = 32
+bit32.countlz 1e300 = 0
+bit32.countlz -1e300 = 32
+bit32.countlz inf = 0
+bit32.countlz nan = 32
+bit32.countlz 1.9 = 31
+bit32.countlz -1.9 = 0
+bit32.countlz s:0x10 = 27
+bit32.countlz nil ! invalid argument #1 to 'countlz' (number expected, got nil)
+bit32.countlz true ! invalid argument #1 to 'countlz' (number expected, got boolean)
+bit32.countlz t: ! invalid argument #1 to 'countlz' (number expected, got table)
+bit32.countlz s:x ! invalid argument #1 to 'countlz' (number expected, got string)
+bit32.countrz ! missing argument #1 to 'countrz' (number expected)
+bit32.countrz 0 = 32
+bit32.countrz 1 = 0
+bit32.countrz -1 = 0
+bit32.countrz 6 = 1
+bit32.countrz 2147483648 = 31
+bit32.countrz 4294967295 = 0
+bit32.countrz 4294967296 = 32
+bit32.countrz 9007199254740992 = 32
+bit32.countrz 1e300 = 0
+bit32.countrz -1e300 = 32
+bit32.countrz inf = 0
+bit32.countrz nan = 32
+bit32.countrz 1.9 = 0
+bit32.countrz -1.9 = 0
+bit32.countrz s:0x10 = 4
+bit32.countrz nil ! invalid argument #1 to 'countrz' (number expected, got nil)
+bit32.countrz true ! invalid argument #1 to 'countrz' (number expected, got boolean)
+bit32.countrz t: ! invalid argument #1 to 'countrz' (number expected, got table)
+bit32.countrz s:x ! invalid argument #1 to 'countrz' (number expected, got string)
+bit32.lshift ! missing argument #1 to 'lshift' (number expected)
+bit32.lshift 1 ! missing argument #2 to 'lshift' (number expected)
+bit32.lshift t: t: ! invalid argument #1 to 'lshift' (number expected, got table)
+bit32.lshift 1 0 = 1
+bit32.lshift 1 1 = 2
+bit32.lshift 1 4 = 16
+bit32.lshift 1 31 = 2147483648
+bit32.lshift 1 32 = 0
+bit32.lshift 1 33 = 0
+bit32.lshift 1 -1 = 0
+bit32.lshift 1 -4 = 0
+bit32.lshift 1 -31 = 0
+bit32.lshift 1 -32 = 0
+bit32.lshift 1 1e10 = 0
+bit32.lshift 1 -1e10 = 0
+bit32.lshift 1 2.9 = 4
+bit32.lshift 1 nil ! invalid argument #2 to 'lshift' (number expected, got nil)
+bit32.lshift 1 true ! invalid argument #2 to 'lshift' (number expected, got boolean)
+bit32.lshift 1 t: ! invalid argument #2 to 'lshift' (number expected, got table)
+bit32.lshift 1 s:x ! invalid argument #2 to 'lshift' (number expected, got string)
+bit32.lshift 2147483649 0 = 2147483649
+bit32.lshift 2147483649 1 = 2
+bit32.lshift 2147483649 4 = 16
+bit32.lshift 2147483649 31 = 2147483648
+bit32.lshift 2147483649 32 = 0
+bit32.lshift 2147483649 33 = 0
+bit32.lshift 2147483649 -1 = 1073741824
+bit32.lshift 2147483649 -4 = 134217728
+bit32.lshift 2147483649 -31 = 1
+bit32.lshift 2147483649 -32 = 0
+bit32.lshift 2147483649 1e10 = 0
+bit32.lshift 2147483649 -1e10 = 0
+bit32.lshift 2147483649 2.9 = 4
+bit32.lshift 2147483649 nil ! invalid argument #2 to 'lshift' (number expected, got nil)
+bit32.lshift 2147483649 true ! invalid argument #2 to 'lshift' (number expected, got boolean)
+bit32.lshift 2147483649 t: ! invalid argument #2 to 'lshift' (number expected, got table)
+bit32.lshift 2147483649 s:x ! invalid argument #2 to 'lshift' (number expected, got string)
+bit32.lshift 4042322160 0 = 4042322160
+bit32.lshift 4042322160 1 = 3789677024
+bit32.lshift 4042322160 4 = 252645120
+bit32.lshift 4042322160 31 = 0
+bit32.lshift 4042322160 32 = 0
+bit32.lshift 4042322160 33 = 0
+bit32.lshift 4042322160 -1 = 2021161080
+bit32.lshift 4042322160 -4 = 252645135
+bit32.lshift 4042322160 -31 = 1
+bit32.lshift 4042322160 -32 = 0
+bit32.lshift 4042322160 1e10 = 0
+bit32.lshift 4042322160 -1e10 = 0
+bit32.lshift 4042322160 2.9 = 3284386752
+bit32.lshift 4042322160 nil ! invalid argument #2 to 'lshift' (number expected, got nil)
+bit32.lshift 4042322160 true ! invalid argument #2 to 'lshift' (number expected, got boolean)
+bit32.lshift 4042322160 t: ! invalid argument #2 to 'lshift' (number expected, got table)
+bit32.lshift 4042322160 s:x ! invalid argument #2 to 'lshift' (number expected, got string)
+bit32.rshift ! missing argument #1 to 'rshift' (number expected)
+bit32.rshift 1 ! missing argument #2 to 'rshift' (number expected)
+bit32.rshift t: t: ! invalid argument #1 to 'rshift' (number expected, got table)
+bit32.rshift 1 0 = 1
+bit32.rshift 1 1 = 0
+bit32.rshift 1 4 = 0
+bit32.rshift 1 31 = 0
+bit32.rshift 1 32 = 0
+bit32.rshift 1 33 = 0
+bit32.rshift 1 -1 = 2
+bit32.rshift 1 -4 = 16
+bit32.rshift 1 -31 = 2147483648
+bit32.rshift 1 -32 = 0
+bit32.rshift 1 1e10 = 0
+bit32.rshift 1 -1e10 = 0
+bit32.rshift 1 2.9 = 0
+bit32.rshift 1 nil ! invalid argument #2 to 'rshift' (number expected, got nil)
+bit32.rshift 1 true ! invalid argument #2 to 'rshift' (number expected, got boolean)
+bit32.rshift 1 t: ! invalid argument #2 to 'rshift' (number expected, got table)
+bit32.rshift 1 s:x ! invalid argument #2 to 'rshift' (number expected, got string)
+bit32.rshift 2147483649 0 = 2147483649
+bit32.rshift 2147483649 1 = 1073741824
+bit32.rshift 2147483649 4 = 134217728
+bit32.rshift 2147483649 31 = 1
+bit32.rshift 2147483649 32 = 0
+bit32.rshift 2147483649 33 = 0
+bit32.rshift 2147483649 -1 = 2
+bit32.rshift 2147483649 -4 = 16
+bit32.rshift 2147483649 -31 = 2147483648
+bit32.rshift 2147483649 -32 = 0
+bit32.rshift 2147483649 1e10 = 0
+bit32.rshift 2147483649 -1e10 = 0
+bit32.rshift 2147483649 2.9 = 536870912
+bit32.rshift 2147483649 nil ! invalid argument #2 to 'rshift' (number expected, got nil)
+bit32.rshift 2147483649 true ! invalid argument #2 to 'rshift' (number expected, got boolean)
+bit32.rshift 2147483649 t: ! invalid argument #2 to 'rshift' (number expected, got table)
+bit32.rshift 2147483649 s:x ! invalid argument #2 to 'rshift' (number expected, got string)
+bit32.rshift 4042322160 0 = 4042322160
+bit32.rshift 4042322160 1 = 2021161080
+bit32.rshift 4042322160 4 = 252645135
+bit32.rshift 4042322160 31 = 1
+bit32.rshift 4042322160 32 = 0
+bit32.rshift 4042322160 33 = 0
+bit32.rshift 4042322160 -1 = 3789677024
+bit32.rshift 4042322160 -4 = 252645120
+bit32.rshift 4042322160 -31 = 0
+bit32.rshift 4042322160 -32 = 0
+bit32.rshift 4042322160 1e10 = 0
+bit32.rshift 4042322160 -1e10 = 0
+bit32.rshift 4042322160 2.9 = 1010580540
+bit32.rshift 4042322160 nil ! invalid argument #2 to 'rshift' (number expected, got nil)
+bit32.rshift 4042322160 true ! invalid argument #2 to 'rshift' (number expected, got boolean)
+bit32.rshift 4042322160 t: ! invalid argument #2 to 'rshift' (number expected, got table)
+bit32.rshift 4042322160 s:x ! invalid argument #2 to 'rshift' (number expected, got string)
+bit32.arshift ! missing argument #1 to 'arshift' (number expected)
+bit32.arshift 1 ! missing argument #2 to 'arshift' (number expected)
+bit32.arshift t: t: ! invalid argument #1 to 'arshift' (number expected, got table)
+bit32.arshift 1 0 = 1
+bit32.arshift 1 1 = 0
+bit32.arshift 1 4 = 0
+bit32.arshift 1 31 = 0
+bit32.arshift 1 32 = 0
+bit32.arshift 1 33 = 0
+bit32.arshift 1 -1 = 2
+bit32.arshift 1 -4 = 16
+bit32.arshift 1 -31 = 2147483648
+bit32.arshift 1 -32 = 0
+bit32.arshift 1 1e10 = 0
+bit32.arshift 1 -1e10 = 0
+bit32.arshift 1 2.9 = 0
+bit32.arshift 1 nil ! invalid argument #2 to 'arshift' (number expected, got nil)
+bit32.arshift 1 true ! invalid argument #2 to 'arshift' (number expected, got boolean)
+bit32.arshift 1 t: ! invalid argument #2 to 'arshift' (number expected, got table)
+bit32.arshift 1 s:x ! invalid argument #2 to 'arshift' (number expected, got string)
+bit32.arshift 2147483649 0 = 2147483649
+bit32.arshift 2147483649 1 = 3221225472
+bit32.arshift 2147483649 4 = 4160749568
+bit32.arshift 2147483649 31 = 4294967295
+bit32.arshift 2147483649 32 = 4294967295
+bit32.arshift 2147483649 33 = 4294967295
+bit32.arshift 2147483649 -1 = 2
+bit32.arshift 2147483649 -4 = 16
+bit32.arshift 2147483649 -31 = 2147483648
+bit32.arshift 2147483649 -32 = 0
+bit32.arshift 2147483649 1e10 = 4294967295
+bit32.arshift 2147483649 -1e10 = 0
+bit32.arshift 2147483649 2.9 = 3758096384
+bit32.arshift 2147483649 nil ! invalid argument #2 to 'arshift' (number expected, got nil)
+bit32.arshift 2147483649 true ! invalid argument #2 to 'arshift' (number expected, got boolean)
+bit32.arshift 2147483649 t: ! invalid argument #2 to 'arshift' (number expected, got table)
+bit32.arshift 2147483649 s:x ! invalid argument #2 to 'arshift' (number expected, got string)
+bit32.arshift 4042322160 0 = 4042322160
+bit32.arshift 4042322160 1 = 4168644728
+bit32.arshift 4042322160 4 = 4279176975
+bit32.arshift 4042322160 31 = 4294967295
+bit32.arshift 4042322160 32 = 4294967295
+bit32.arshift 4042322160 33 = 4294967295
+bit32.arshift 4042322160 -1 = 3789677024
+bit32.arshift 4042322160 -4 = 252645120
+bit32.arshift 4042322160 -31 = 0
+bit32.arshift 4042322160 -32 = 0
+bit32.arshift 4042322160 1e10 = 4294967295
+bit32.arshift 4042322160 -1e10 = 0
+bit32.arshift 4042322160 2.9 = 4231806012
+bit32.arshift 4042322160 nil ! invalid argument #2 to 'arshift' (number expected, got nil)
+bit32.arshift 4042322160 true ! invalid argument #2 to 'arshift' (number expected, got boolean)
+bit32.arshift 4042322160 t: ! invalid argument #2 to 'arshift' (number expected, got table)
+bit32.arshift 4042322160 s:x ! invalid argument #2 to 'arshift' (number expected, got string)
+bit32.lrotate ! missing argument #2 to 'lrotate' (number expected)
+bit32.lrotate 1 ! missing argument #2 to 'lrotate' (number expected)
+bit32.lrotate t: t: ! invalid argument #2 to 'lrotate' (number expected, got table)
+bit32.lrotate 1 0 = 1
+bit32.lrotate 1 1 = 2
+bit32.lrotate 1 4 = 16
+bit32.lrotate 1 31 = 2147483648
+bit32.lrotate 1 32 = 1
+bit32.lrotate 1 33 = 2
+bit32.lrotate 1 -1 = 2147483648
+bit32.lrotate 1 -4 = 268435456
+bit32.lrotate 1 -31 = 2
+bit32.lrotate 1 -32 = 1
+bit32.lrotate 1 1e10 = 2147483648
+bit32.lrotate 1 -1e10 = 1
+bit32.lrotate 1 2.9 = 4
+bit32.lrotate 1 nil ! invalid argument #2 to 'lrotate' (number expected, got nil)
+bit32.lrotate 1 true ! invalid argument #2 to 'lrotate' (number expected, got boolean)
+bit32.lrotate 1 t: ! invalid argument #2 to 'lrotate' (number expected, got table)
+bit32.lrotate 1 s:x ! invalid argument #2 to 'lrotate' (number expected, got string)
+bit32.lrotate 2147483649 0 = 2147483649
+bit32.lrotate 2147483649 1 = 3
+bit32.lrotate 2147483649 4 = 24
+bit32.lrotate 2147483649 31 = 3221225472
+bit32.lrotate 2147483649 32 = 2147483649
+bit32.lrotate 2147483649 33 = 3
+bit32.lrotate 2147483649 -1 = 3221225472
+bit32.lrotate 2147483649 -4 = 402653184
+bit32.lrotate 2147483649 -31 = 3
+bit32.lrotate 2147483649 -32 = 2147483649
+bit32.lrotate 2147483649 1e10 = 3221225472
+bit32.lrotate 2147483649 -1e10 = 2147483649
+bit32.lrotate 2147483649 2.9 = 6
+bit32.lrotate 2147483649 nil ! invalid argument #2 to 'lrotate' (number expected, got nil)
+bit32.lrotate 2147483649 true ! invalid argument #2 to 'lrotate' (number expected, got boolean)
+bit32.lrotate 2147483649 t: ! invalid argument #2 to 'lrotate' (number expected, got table)
+bit32.lrotate 2147483649 s:x ! invalid argument #2 to 'lrotate' (number expected, got string)
+bit32.lrotate 4042322160 0 = 4042322160
+bit32.lrotate 4042322160 1 = 3789677025
+bit32.lrotate 4042322160 4 = 252645135
+bit32.lrotate 4042322160 31 = 2021161080
+bit32.lrotate 4042322160 32 = 4042322160
+bit32.lrotate 4042322160 33 = 3789677025
+bit32.lrotate 4042322160 -1 = 2021161080
+bit32.lrotate 4042322160 -4 = 252645135
+bit32.lrotate 4042322160 -31 = 3789677025
+bit32.lrotate 4042322160 -32 = 4042322160
+bit32.lrotate 4042322160 1e10 = 2021161080
+bit32.lrotate 4042322160 -1e10 = 4042322160
+bit32.lrotate 4042322160 2.9 = 3284386755
+bit32.lrotate 4042322160 nil ! invalid argument #2 to 'lrotate' (number expected, got nil)
+bit32.lrotate 4042322160 true ! invalid argument #2 to 'lrotate' (number expected, got boolean)
+bit32.lrotate 4042322160 t: ! invalid argument #2 to 'lrotate' (number expected, got table)
+bit32.lrotate 4042322160 s:x ! invalid argument #2 to 'lrotate' (number expected, got string)
+bit32.rrotate ! missing argument #2 to 'rrotate' (number expected)
+bit32.rrotate 1 ! missing argument #2 to 'rrotate' (number expected)
+bit32.rrotate t: t: ! invalid argument #2 to 'rrotate' (number expected, got table)
+bit32.rrotate 1 0 = 1
+bit32.rrotate 1 1 = 2147483648
+bit32.rrotate 1 4 = 268435456
+bit32.rrotate 1 31 = 2
+bit32.rrotate 1 32 = 1
+bit32.rrotate 1 33 = 2147483648
+bit32.rrotate 1 -1 = 2
+bit32.rrotate 1 -4 = 16
+bit32.rrotate 1 -31 = 2147483648
+bit32.rrotate 1 -32 = 1
+bit32.rrotate 1 1e10 = 2
+bit32.rrotate 1 -1e10 = 1
+bit32.rrotate 1 2.9 = 1073741824
+bit32.rrotate 1 nil ! invalid argument #2 to 'rrotate' (number expected, got nil)
+bit32.rrotate 1 true ! invalid argument #2 to 'rrotate' (number expected, got boolean)
+bit32.rrotate 1 t: ! invalid argument #2 to 'rrotate' (number expected, got table)
+bit32.rrotate 1 s:x ! invalid argument #2 to 'rrotate' (number expected, got string)
+bit32.rrotate 2147483649 0 = 2147483649
+bit32.rrotate 2147483649 1 = 3221225472
+bit32.rrotate 2147483649 4 = 402653184
+bit32.rrotate 2147483649 31 = 3
+bit32.rrotate 2147483649 32 = 2147483649
+bit32.rrotate 2147483649 33 = 3221225472
+bit32.rrotate 2147483649 -1 = 3
+bit32.rrotate 2147483649 -4 = 24
+bit32.rrotate 2147483649 -31 = 3221225472
+bit32.rrotate 2147483649 -32 = 2147483649
+bit32.rrotate 2147483649 1e10 = 3
+bit32.rrotate 2147483649 -1e10 = 2147483649
+bit32.rrotate 2147483649 2.9 = 1610612736
+bit32.rrotate 2147483649 nil ! invalid argument #2 to 'rrotate' (number expected, got nil)
+bit32.rrotate 2147483649 true ! invalid argument #2 to 'rrotate' (number expected, got boolean)
+bit32.rrotate 2147483649 t: ! invalid argument #2 to 'rrotate' (number expected, got table)
+bit32.rrotate 2147483649 s:x ! invalid argument #2 to 'rrotate' (number expected, got string)
+bit32.rrotate 4042322160 0 = 4042322160
+bit32.rrotate 4042322160 1 = 2021161080
+bit32.rrotate 4042322160 4 = 252645135
+bit32.rrotate 4042322160 31 = 3789677025
+bit32.rrotate 4042322160 32 = 4042322160
+bit32.rrotate 4042322160 33 = 2021161080
+bit32.rrotate 4042322160 -1 = 3789677025
+bit32.rrotate 4042322160 -4 = 252645135
+bit32.rrotate 4042322160 -31 = 2021161080
+bit32.rrotate 4042322160 -32 = 4042322160
+bit32.rrotate 4042322160 1e10 = 3789677025
+bit32.rrotate 4042322160 -1e10 = 4042322160
+bit32.rrotate 4042322160 2.9 = 1010580540
+bit32.rrotate 4042322160 nil ! invalid argument #2 to 'rrotate' (number expected, got nil)
+bit32.rrotate 4042322160 true ! invalid argument #2 to 'rrotate' (number expected, got boolean)
+bit32.rrotate 4042322160 t: ! invalid argument #2 to 'rrotate' (number expected, got table)
+bit32.rrotate 4042322160 s:x ! invalid argument #2 to 'rrotate' (number expected, got string)
+bit32.band = 4294967295
+bit32.band 0 = 0
+bit32.band 1 = 1
+bit32.band -1 = 4294967295
+bit32.band 6 = 6
+bit32.band 2147483648 = 2147483648
+bit32.band 4294967295 = 4294967295
+bit32.band 4294967296 = 0
+bit32.band 9007199254740992 = 0
+bit32.band 1e300 = 4294967295
+bit32.band -1e300 = 0
+bit32.band inf = 4294967295
+bit32.band nan = 0
+bit32.band 1.9 = 1
+bit32.band -1.9 = 4294967295
+bit32.band s:0x10 = 16
+bit32.band 12 10 = 8
+bit32.band 12 10 8 = 8
+bit32.band 12 3 = 0
+bit32.band -1 1e300 = 4294967295
+bit32.band 12 nil ! invalid argument #2 to 'band' (number expected, got nil)
+bit32.band 12 s:x ! invalid argument #2 to 'band' (number expected, got string)
+bit32.band t: ! invalid argument #1 to 'band' (number expected, got table)
+bit32.bor = 0
+bit32.bor 0 = 0
+bit32.bor 1 = 1
+bit32.bor -1 = 4294967295
+bit32.bor 6 = 6
+bit32.bor 2147483648 = 2147483648
+bit32.bor 4294967295 = 4294967295
+bit32.bor 4294967296 = 0
+bit32.bor 9007199254740992 = 0
+bit32.bor 1e300 = 4294967295
+bit32.bor -1e300 = 0
+bit32.bor inf = 4294967295
+bit32.bor nan = 0
+bit32.bor 1.9 = 1
+bit32.bor -1.9 = 4294967295
+bit32.bor s:0x10 = 16
+bit32.bor 12 10 = 14
+bit32.bor 12 10 8 = 14
+bit32.bor 12 3 = 15
+bit32.bor -1 1e300 = 4294967295
+bit32.bor 12 nil ! invalid argument #2 to 'bor' (number expected, got nil)
+bit32.bor 12 s:x ! invalid argument #2 to 'bor' (number expected, got string)
+bit32.bor t: ! invalid argument #1 to 'bor' (number expected, got table)
+bit32.bxor = 0
+bit32.bxor 0 = 0
+bit32.bxor 1 = 1
+bit32.bxor -1 = 4294967295
+bit32.bxor 6 = 6
+bit32.bxor 2147483648 = 2147483648
+bit32.bxor 4294967295 = 4294967295
+bit32.bxor 4294967296 = 0
+bit32.bxor 9007199254740992 = 0
+bit32.bxor 1e300 = 4294967295
+bit32.bxor -1e300 = 0
+bit32.bxor inf = 4294967295
+bit32.bxor nan = 0
+bit32.bxor 1.9 = 1
+bit32.bxor -1.9 = 4294967295
+bit32.bxor s:0x10 = 16
+bit32.bxor 12 10 = 6
+bit32.bxor 12 10 8 = 14
+bit32.bxor 12 3 = 15
+bit32.bxor -1 1e300 = 0
+bit32.bxor 12 nil ! invalid argument #2 to 'bxor' (number expected, got nil)
+bit32.bxor 12 s:x ! invalid argument #2 to 'bxor' (number expected, got string)
+bit32.bxor t: ! invalid argument #1 to 'bxor' (number expected, got table)
+bit32.btest = true
+bit32.btest 0 = false
+bit32.btest 1 = true
+bit32.btest -1 = true
+bit32.btest 6 = true
+bit32.btest 2147483648 = true
+bit32.btest 4294967295 = true
+bit32.btest 4294967296 = false
+bit32.btest 9007199254740992 = false
+bit32.btest 1e300 = true
+bit32.btest -1e300 = false
+bit32.btest inf = true
+bit32.btest nan = false
+bit32.btest 1.9 = true
+bit32.btest -1.9 = true
+bit32.btest s:0x10 = true
+bit32.btest 12 10 = true
+bit32.btest 12 10 8 = true
+bit32.btest 12 3 = false
+bit32.btest -1 1e300 = true
+bit32.btest 12 nil ! invalid argument #2 to 'btest' (number expected, got nil)
+bit32.btest 12 s:x ! invalid argument #2 to 'btest' (number expected, got string)
+bit32.btest t: ! invalid argument #1 to 'btest' (number expected, got table)
+bit32.extract ! missing argument #1 to 'extract' (number expected)
+bit32.extract 255 ! missing argument #2 to 'extract' (number expected)
+bit32.extract 255 0 = 1
+bit32.extract 255 4 4 = 15
+bit32.extract 255 0 32 = 255
+bit32.extract -1 31 = 1
+bit32.extract -1 31 1 = 1
+bit32.extract -1 31 2 ! trying to access non-existent bits
+bit32.extract -1 32 ! trying to access non-existent bits
+bit32.extract -1 -1 ! invalid argument #2 to 'extract' (field cannot be negative)
+bit32.extract -1 0 0 ! invalid argument #3 to 'extract' (width must be positive)
+bit32.extract -1 0 -1 ! invalid argument #3 to 'extract' (width must be positive)
+bit32.extract -1 0 33 ! trying to access non-existent bits
+bit32.extract -1 3.9 2.9 = 3
+bit32.extract -1 0 nil = 1
+bit32.extract -1 0 t: ! invalid argument #3 to 'extract' (number expected, got table)
+bit32.extract t: 0 ! invalid argument #1 to 'extract' (number expected, got table)
+bit32.replace ! missing argument #1 to 'replace' (number expected)
+bit32.replace 255 ! missing argument #2 to 'replace' (number expected)
+bit32.replace 255 0 ! missing argument #3 to 'replace' (number expected)
+bit32.replace 255 0 0 = 254
+bit32.replace 255 0 4 4 = 15
+bit32.replace 0 -1 4 4 = 240
+bit32.replace 0 -1 0 32 = 4294967295
+bit32.replace 0 -1 31 2 ! trying to access non-existent bits
+bit32.replace 0 5 -1 ! invalid argument #3 to 'replace' (field cannot be negative)
+bit32.replace 0 5 0 0 ! invalid argument #4 to 'replace' (width must be positive)
+bit32.replace 0 5 0 nil = 1
+bit32.replace 0 t: 0 ! invalid argument #2 to 'replace' (number expected, got table)
+bit32.replace 0 5 0 t: ! invalid argument #4 to 'replace' (number expected, got table)
+bit32.band 2352780186 2441141630 = 2147520794
+bit32.bxor 612888165 259995252 101121407 = 771630446
+bit32.lshift 2222444779 -22 = 529
+bit32.arshift 1400443764 -15 = 2310668288
+bit32.rrotate 560841616 34 = 140210404
+bit32.extract 3858771239 27 8 ! trying to access non-existent bits
+bit32.replace 1785830294 1647613307 4 6 = 1785830326
+bit32.byteswap 3387203353 = 429909193
+bit32.countlz 7199 = 19
+bit32.countrz 1520 = 4
+bit32.band 4110857735 199540846 = 17072134
+bit32.bxor 2845562766 1605514032 1487602632 = 2927814518
+bit32.lshift 830137864 -4 = 51883616
+bit32.arshift 2007971716 33 = 0
+bit32.rrotate 982006234 9 = 3978118172
+bit32.extract 2585258130 12 2 = 2
+bit32.replace 2766020982 1020186621 22 3 = 2774409590
+bit32.byteswap 2711475884 = 2899746209
+bit32.countlz 23313 = 17
+bit32.countrz 114688 = 14
+bit32.band 2953010424 168129218 = 86208
+bit32.bxor 3410932034 205076117 2828853865 = 1877697982
+bit32.lshift 2648950073 28 = 2415919104
+bit32.arshift 2757303894 -13 = 600489984
+bit32.rrotate 3470208257 16 = 755093207
+bit32.extract 1336213104 17 3 = 2
+bit32.replace 1247162945 1483217579 5 1 = 1247162977
+bit32.byteswap 4193780371 = 2466445561
+bit32.countlz 61377018 = 6
+bit32.countrz 71303168 = 22
+bit32.band 1396489324 3333916470 = 1110737956
+bit32.bxor 3907947708 831701307 1485923090 = 2179804821
+bit32.lshift 3427833857 -3 = 428479232
+bit32.arshift 4129369711 -25 = 3724541952
+bit32.rrotate 2776948053 -27 = 2905351914
+bit32.extract 1924480417 25 8 ! trying to access non-existent bits
+bit32.replace 2597980594 1425975249 2 6 = 2597980486
+bit32.byteswap 3696316144 = 4031664604
+bit32.countlz 4 = 29
+bit32.countrz 244318208 = 20
+bit32.band 364384407 2019857169 = 270536721
+bit32.bxor 1092576625 426311394 2038060859 = 554552488
+bit32.lshift 1510277189 -9 = 2949760
+bit32.arshift 3730083419 -19 = 1926758400
+bit32.rrotate 3743293211 -32 = 3743293211
+bit32.extract 2447396259 6 7 = 54
+bit32.replace 4291783191 2108974889 12 8 = 4290943511
+bit32.byteswap 1717461255 = 123821670
+bit32.countlz 397415 = 13
+bit32.countrz 211812352 = 21
+bit32.band 3892065260 2076124657 = 1673273824
+bit32.bxor 1860956745 2290628072 4186456485 = 535528964
+bit32.lshift 1572840559 -18 = 5999
+bit32.arshift 2808715246 16 = 4294944617
+bit32.rrotate 48261061 -33 = 96522122
+bit32.extract 556011281 9 7 = 7
+bit32.replace 1457286907 2718226770 1 5 = 1457286885
+bit32.byteswap 128068541 = 3173753351
+bit32.countlz 414 = 23
+bit32.countrz 40960 = 13
+bit32.band 3395358639 2261707741 = 2185235341
+bit32.bxor 43333103 2206710440 336719160 = 2500027007
+bit32.lshift 3013067761 -9 = 5884897
+bit32.arshift 3261780312 -1 = 2228593328
+bit32.rrotate 1965804372 28 = 1388098887
+bit32.extract 2390202133 2 4 = 5
+bit32.replace 4139664432 2417351167 28 6 ! trying to access non-existent bits
+bit32.byteswap 2653217958 = 2799969438
+bit32.countlz 893 = 22
+bit32.countrz 2320 = 4
+bit32.band 2317845015 3574314799 = 2147713543
+bit32.bxor 343201869 3120196455 914185747 = 2616454457
+bit32.lshift 2501959801 -6 = 39093121
+bit32.arshift 1847884083 5 = 57746377
+bit32.rrotate 4254861889 32 = 4254861889
+bit32.extract 998843448 15 6 = 18
+bit32.replace 1962298579 1141085346 30 4 ! trying to access non-existent bits
+bit32.byteswap 3286258904 = 3629441219
+bit32.countlz 501 = 23
+bit32.countrz 18688 = 8
+bit32.band 180690672 1693456349 = 12588752
+bit32.bxor 4072798987 2636236097 3358878440 = 2815710370
+bit32.lshift 692346757 0 = 692346757
+bit32.arshift 446320980 -13 = 1244299264
+bit32.rrotate 2562255839 -9 = 1909964593
+bit32.extract 3374442618 30 2 = 3
+bit32.replace 1922561981 2985907640 2 8 = 1922561761
+bit32.byteswap 3851022214 = 2263845349
+bit32.countlz 1151 = 21
+bit32.countrz 9984 = 8
+bit32.band 3118436906 728425350 = 692748802
+bit32.bxor 3603123560 840469614 3432783988 = 675799410
+bit32.lshift 1632727132 8 = 1366318080
+bit32.arshift 1633129451 16 = 24919
+bit32.rrotate 3068408930 -5 = 3699805270
+bit32.extract 3849556490 9 1 = 1
+bit32.replace 1375220517 611798972 5 3 = 1375220613
+bit32.byteswap 3936746618 = 2063377898
+bit32.countlz 9082 = 18
+bit32.countrz 7872 = 6
+bit32.band 2443720454 3739222426 = 2426405122
+bit32.bxor 433229618 3549081439 1504795867 = 2481552566
+bit32.lshift 2384334041 6 = 2273523264
+bit32.arshift 1450749997 31 = 0
+bit32.rrotate 1113418001 -25 = 579123922
+bit32.extract 1217852248 16 8 = 150
+bit32.replace 3359341843 1816005961 6 3 = 3359341651
+bit32.byteswap 526883651 = 1134257951
+bit32.countlz 170549091 = 4
+bit32.countrz 52480 = 8
+bit32.band 2964934577 2792362095 = 2687500321
+bit32.bxor 940621881 2250016639 773439866 = 2417329724
+bit32.lshift 3290980760 -35 = 0
+bit32.arshift 122378627 4 = 7648664
+bit32.rrotate 3654128260 34 = 913532065
+bit32.extract 2876361321 25 5 = 21
+bit32.replace 3476767207 2158160454 13 8 = 3475554791
+bit32.byteswap 3828760971 = 2336306916
+bit32.countlz 44 = 26
+bit32.countrz 214 = 1
+bit32.band 593110280 1060819954 = 588906752
+bit32.bxor 518941241 1138678587 622592821 = 2016195127
+bit32.lshift 1083140199 29 = 3758096384
+bit32.arshift 658835112 -11 = 674578432
+bit32.rrotate 1968114200 24 = 1326061685
+bit32.extract 3799108236 13 4 = 14
+bit32.replace 1306541758 636667791 10 2 = 1306541758
+bit32.byteswap 2171592423 = 3890114433
+bit32.countlz 50151023 = 6
+bit32.countrz 737280 = 14
+bit32.band 514294752 555680812 = 458784
+bit32.bxor 2057874430 537728901 1560165044 = 106661583
+bit32.lshift 507601268 -9 = 991408
+bit32.arshift 1072830689 29 = 1
+bit32.rrotate 2586605016 -20 = 1569301191
+bit32.extract 1561199855 1 4 = 7
+bit32.replace 4052832315 3915982683 29 1 = 4052832315
+bit32.byteswap 2395476661 = 3037907086
+bit32.countlz 1034 = 21
+bit32.countrz 42240 = 8
+bit32.band 1254014197 4014273004 = 1241821412
+bit32.bxor 154711384 3409225572 400038474 = 3587442806
+bit32.lshift 1997344500 29 = 2147483648
+bit32.arshift 2912396358 -11 = 3173134336
+bit32.rrotate 698683039 -16 = 245311909
+bit32.extract 2848402797 13 1 = 1
+bit32.replace 2496927465 3478694400 0 8 = 2496927232
+bit32.byteswap 2103125403 = 2602916733
+bit32.countlz 31406 = 17
+bit32.countrz 114 = 1
+bit32.band 2965585576 1035899069 = 813830312
+bit32.bxor 2640588262 2855197530 3464798983 = 4191049147
+bit32.lshift 2360411525 19 = 740818944
+bit32.arshift 348911903 21 = 166
+bit32.rrotate 3080254465 -27 = 230475680
+bit32.extract 4063113873 31 5 ! trying to access non-existent bits
+bit32.replace 1565265357 3118405723 27 3 = 1565265357
+bit32.byteswap 1318984095 = 2669256270
+bit32.countlz 103056548 = 5
+bit32.countrz 140288 = 10
+bit32.band 3312918026 3630730875 = 3227520522
+bit32.bxor 2171367936 2120297273 4027817006 = 253674775
+bit32.lshift 164590207 -2 = 41147551
+bit32.arshift 2420737742 7 = 4280324877
+bit32.rrotate 1295537037 -29 = 2846296689
+bit32.extract 840897860 20 5 = 1
+bit32.replace 1741415082 3111299483 13 1 = 1741415082
+bit32.byteswap 130605085 = 501270535
+bit32.countlz 1 = 31
+bit32.countrz 216 = 3
+bit32.band 4249563984 3781589095 = 3779211328
+bit32.bxor 3132177629 1479971995 2014733102 = 2593246056
+bit32.lshift 3347822403 2 = 506387724
+bit32.arshift 1207885896 19 = 2303
+bit32.rrotate 3864101436 -29 = 2630496327
+bit32.extract 3200382105 23 6 = 61
+bit32.replace 1484503595 1996631911 22 5 = 1509669419
+bit32.byteswap 3811979379 = 1932539619
+bit32.countlz 4596145 = 9
+bit32.countrz 10048 = 6
+bit32.band 3822018701 2743399957 = 2743361541
+bit32.bxor 989087207 2193809337 1695840979 = 3710050445
+bit32.lshift 1457460127 8 = 3742605056
+bit32.arshift 2448963839 27 = 4294967282
+bit32.rrotate 2087546350 -14 = 1534828315
+bit32.extract 2138208158 12 1 = 1
+bit32.replace 4177767657 1759889342 15 3 = 4177734889
+bit32.byteswap 3323856031 = 2667847366
+bit32.countlz 116 = 25
+bit32.countrz 45088768 = 20
+bit32.band 1765927659 3051021980 = 557900424
+bit32.bxor 2096115412 438947841 97501846 = 1662401603
+bit32.lshift 4120998350 25 = 2617245696
+bit32.arshift 1386986865 4 = 86686679
+bit32.rrotate 3794714671 20 = 3959619106
+bit32.extract 3302676311 13 2 = 2
+bit32.replace 2038494869 4076370197 22 2 = 2034300565
+bit32.byteswap 3925952646 = 2252866026
+bit32.countlz 11 = 28
+bit32.countrz 6240 = 5
+bit32.band 610591179 331859386 = 4505994
+bit32.bxor 2586261535 146173458 1202578226 = 3577525567
+bit32.lshift 45192254 18 = 1358430208
+bit32.arshift 2074716046 8 = 8104359
+bit32.rrotate 2940946291 -20 = 2000352436
+bit32.extract 258265830 12 8 = 77
+bit32.replace 3498584762 907425156 27 4 = 2693278394
+bit32.byteswap 2124608057 = 972202622
+bit32.countlz 759816 = 12
+bit32.countrz 40192 = 8
+bit32.band 1545760876 205631782 = 201338916
+bit32.bxor 2101882695 735806624 3392285486 = 2627829961
+bit32.lshift 3869534084 -1 = 1934767042
+bit32.arshift 3288810627 -7 = 60965248
+bit32.rrotate 2542383904 26 = 3798779941
+bit32.extract 3248635827 17 4 = 1
+bit32.replace 3468501482 3718601031 4 3 = 3468501498
+bit32.byteswap 2520623912 = 682311062
+bit32.countlz 7979905 = 9
+bit32.countrz 144384 = 10
+bit32.band 78766118 2455691083 = 1097730
+bit32.bxor 3538628639 3475206193 3897697520 = 4120536286
+bit32.lshift 3991196180 25 = 671088640
+bit32.arshift 1459394404 -19 = 3139436544
+bit32.rrotate 828790350 -33 = 1657580700
+bit32.extract 838748299 24 8 = 49
+bit32.replace 1943253647 3578682185 14 8 = 1943171727
+bit32.byteswap 3397772985 = 3118892490
+bit32.countlz 133456258 = 5
+bit32.countrz 13893632 = 18
+bit32.band 2687575410 2788881306 = 2687508754
+bit32.bxor 227815705 3549048634 2922938918 = 1881578501
+bit32.lshift 3865108494 34 = 0
+bit32.arshift 4070108397 4 = 4280913614
+bit32.rrotate 1477690016 18 = 4037547524
+bit32.extract 2043716596 11 4 = 4
+bit32.replace 1641802739 23036212 16 3 = 1641868275
+bit32.byteswap 1940337923 = 53847923
+bit32.countlz 20797494 = 7
+bit32.countrz 4448 = 5
+bit32.band 1401465487 3798134693 = 1107339909
+bit32.bxor 3208491561 4011342286 2682958499 = 3486464324
+bit32.lshift 3311761483 19 = 3260547072
+bit32.arshift 3458057060 21 = 4294966896
+bit32.rrotate 2268297314 -34 = 483254666
+bit32.extract 3859919992 25 1 = 1
+bit32.replace 811472929 3388910194 13 8 = 810440737
+bit32.byteswap 2058728368 = 2964567418
+bit32.countlz 3346 = 20
+bit32.countrz 125304832 = 19
+bit32.band 4111286411 2819638532 = 2684370944
+bit32.bxor 436056696 137227796 618511403 = 890101831
+bit32.lshift 2861583739 34 = 0
+bit32.arshift 346955995 33 = 0
+bit32.rrotate 4213201410 -3 = 3640840215
+bit32.extract 3132822439 28 7 ! trying to access non-existent bits
+bit32.replace 2187277289 2599302283 12 3 = 2187277289
+bit32.byteswap 2291290908 = 475239048
+bit32.countlz 73288977 = 5
+bit32.countrz 708837376 = 22
+bit32.band 3405739702 3279695411 = 3262916146
+bit32.bxor 885851209 3365894982 3974265070 = 279971809
+bit32.lshift 4274506308 -19 = 8152
+bit32.arshift 896697287 13 = 109460
+bit32.rrotate 3115005789 -32 = 3115005789
+bit32.extract 1912872652 29 3 = 3
+bit32.replace 3784679965 720948196 31 3 ! trying to access non-existent bits
+bit32.byteswap 1008160577 = 1095702332
+bit32.countlz 51174 = 16
+bit32.countrz 10688 = 6
+bit32.band 2069157636 873903305 = 806654976
+bit32.bxor 1776563579 3445527838 320105538 = 3081686055
+bit32.lshift 3544667252 -12 = 865397
+bit32.arshift 312150649 -12 = 2963771392
+bit32.rrotate 213494357 1 = 2254230826
+bit32.extract 1330524927 30 4 ! trying to access non-existent bits
+bit32.replace 1021607579 973954332 22 3 = 1025801883
+bit32.byteswap 3906048001 = 26268136
+bit32.countlz 0 = 32
+bit32.countrz 26738688 = 19
+bit32.band 1023270863 1353045993 = 279304137
+bit32.bxor 3897563749 2816962951 271790567 = 1602509317
+bit32.lshift 3916186509 -4 = 244761656
+bit32.arshift 433491038 5 = 13546594
+bit32.rrotate 3774802064 -35 = 133645447
+bit32.extract 616073457 5 2 = 3
+bit32.replace 2667993069 4190684738 3 1 = 2667993061
+bit32.byteswap 4281869532 = 3693361407
+bit32.countlz 15328331 = 8
+bit32.countrz 69730304 = 19
+bit32.band 3073244262 2565580496 = 2418648128
+bit32.bxor 1750212614 1567428754 2014506621 = 1294851817
+bit32.lshift 132461907 14 = 1297399808
+bit32.arshift 1922117296 26 = 28
+bit32.rrotate 567152077 13 = 1852378736
+bit32.extract 711180897 13 1 = 0
+bit32.replace 850240187 3529352288 14 2 = 850207419
+bit32.byteswap 867656941 = 3982800691
+bit32.countlz 125 = 25
+bit32.countrz 16252928 = 19
+utf8.len ! missing argument #1 to 'len' (string expected)
+utf8.len nil ! invalid argument #1 to 'len' (string expected, got nil)
+utf8.len t: ! invalid argument #1 to 'len' (string expected, got table)
+utf8.len 55 1 2 = 2
+utf8.len s: = 0
+utf8.len s: 1 = 0
+utf8.len s: 2 ! invalid argument #2 to 'len' (initial position out of string)
+utf8.len s: 0 ! invalid argument #2 to 'len' (initial position out of string)
+utf8.len s: -1 ! invalid argument #2 to 'len' (initial position out of string)
+utf8.len s: -2 ! invalid argument #2 to 'len' (initial position out of string)
+utf8.len s: 9 ! invalid argument #2 to 'len' (initial position out of string)
+utf8.len s: 1 -1 = 0
+utf8.len s: 2 -1 ! invalid argument #2 to 'len' (initial position out of string)
+utf8.len s: 1 2 ! invalid argument #3 to 'len' (final position out of string)
+utf8.len s: 3 1 ! invalid argument #2 to 'len' (initial position out of string)
+utf8.len s: 1 99 ! invalid argument #3 to 'len' (final position out of string)
+utf8.len s: -99 1 ! invalid argument #2 to 'len' (initial position out of string)
+utf8.len s: 1.9 2.9 ! invalid argument #3 to 'len' (final position out of string)
+utf8.len s: nil nil = 0
+utf8.len s: t: ! invalid argument #2 to 'len' (number expected, got table)
+utf8.len s: 1 t: ! invalid argument #3 to 'len' (number expected, got table)
+utf8.len s:abc = 3
+utf8.len s:abc 1 = 3
+utf8.len s:abc 2 = 2
+utf8.len s:abc 0 ! invalid argument #2 to 'len' (initial position out of string)
+utf8.len s:abc -1 = 1
+utf8.len s:abc -2 = 2
+utf8.len s:abc 9 ! invalid argument #2 to 'len' (initial position out of string)
+utf8.len s:abc 1 -1 = 3
+utf8.len s:abc 2 -1 = 2
+utf8.len s:abc 1 2 = 2
+utf8.len s:abc 3 1 = 0
+utf8.len s:abc 1 99 ! invalid argument #3 to 'len' (final position out of string)
+utf8.len s:abc -99 1 ! invalid argument #2 to 'len' (initial position out of string)
+utf8.len s:abc 1.9 2.9 = 2
+utf8.len s:abc nil nil = 3
+utf8.len s:abc t: ! invalid argument #2 to 'len' (number expected, got table)
+utf8.len s:abc 1 t: ! invalid argument #3 to 'len' (number expected, got table)
+utf8.len x:61c3a9 = 2
+utf8.len x:61c3a9 1 = 2
+utf8.len x:61c3a9 2 = 1
+utf8.len x:61c3a9 0 ! invalid argument #2 to 'len' (initial position out of string)
+utf8.len x:61c3a9 -1 = nil 3
+utf8.len x:61c3a9 -2 = 1
+utf8.len x:61c3a9 9 ! invalid argument #2 to 'len' (initial position out of string)
+utf8.len x:61c3a9 1 -1 = 2
+utf8.len x:61c3a9 2 -1 = 1
+utf8.len x:61c3a9 1 2 = 2
+utf8.len x:61c3a9 3 1 = 0
+utf8.len x:61c3a9 1 99 ! invalid argument #3 to 'len' (final position out of string)
+utf8.len x:61c3a9 -99 1 ! invalid argument #2 to 'len' (initial position out of string)
+utf8.len x:61c3a9 1.9 2.9 = 2
+utf8.len x:61c3a9 nil nil = 2
+utf8.len x:61c3a9 t: ! invalid argument #2 to 'len' (number expected, got table)
+utf8.len x:61c3a9 1 t: ! invalid argument #3 to 'len' (number expected, got table)
+utf8.len x:c3a9 = 1
+utf8.len x:c3a9 1 = 1
+utf8.len x:c3a9 2 = nil 2
+utf8.len x:c3a9 0 ! invalid argument #2 to 'len' (initial position out of string)
+utf8.len x:c3a9 -1 = nil 2
+utf8.len x:c3a9 -2 = 1
+utf8.len x:c3a9 9 ! invalid argument #2 to 'len' (initial position out of string)
+utf8.len x:c3a9 1 -1 = 1
+utf8.len x:c3a9 2 -1 = nil 2
+utf8.len x:c3a9 1 2 = 1
+utf8.len x:c3a9 3 1 = 0
+utf8.len x:c3a9 1 99 ! invalid argument #3 to 'len' (final position out of string)
+utf8.len x:c3a9 -99 1 ! invalid argument #2 to 'len' (initial position out of string)
+utf8.len x:c3a9 1.9 2.9 = 1
+utf8.len x:c3a9 nil nil = 1
+utf8.len x:c3a9 t: ! invalid argument #2 to 'len' (number expected, got table)
+utf8.len x:c3a9 1 t: ! invalid argument #3 to 'len' (number expected, got table)
+utf8.len x:e697a5e69cac = 2
+utf8.len x:e697a5e69cac 1 = 2
+utf8.len x:e697a5e69cac 2 = nil 2
+utf8.len x:e697a5e69cac 0 ! invalid argument #2 to 'len' (initial position out of string)
+utf8.len x:e697a5e69cac -1 = nil 6
+utf8.len x:e697a5e69cac -2 = nil 5
+utf8.len x:e697a5e69cac 9 ! invalid argument #2 to 'len' (initial position out of string)
+utf8.len x:e697a5e69cac 1 -1 = 2
+utf8.len x:e697a5e69cac 2 -1 = nil 2
+utf8.len x:e697a5e69cac 1 2 = 1
+utf8.len x:e697a5e69cac 3 1 = 0
+utf8.len x:e697a5e69cac 1 99 ! invalid argument #3 to 'len' (final position out of string)
+utf8.len x:e697a5e69cac -99 1 ! invalid argument #2 to 'len' (initial position out of string)
+utf8.len x:e697a5e69cac 1.9 2.9 = 1
+utf8.len x:e697a5e69cac nil nil = 2
+utf8.len x:e697a5e69cac t: ! invalid argument #2 to 'len' (number expected, got table)
+utf8.len x:e697a5e69cac 1 t: ! invalid argument #3 to 'len' (number expected, got table)
+utf8.len x:61f09f988062 = 3
+utf8.len x:61f09f988062 1 = 3
+utf8.len x:61f09f988062 2 = 2
+utf8.len x:61f09f988062 0 ! invalid argument #2 to 'len' (initial position out of string)
+utf8.len x:61f09f988062 -1 = 1
+utf8.len x:61f09f988062 -2 = nil 5
+utf8.len x:61f09f988062 9 ! invalid argument #2 to 'len' (initial position out of string)
+utf8.len x:61f09f988062 1 -1 = 3
+utf8.len x:61f09f988062 2 -1 = 2
+utf8.len x:61f09f988062 1 2 = 2
+utf8.len x:61f09f988062 3 1 = 0
+utf8.len x:61f09f988062 1 99 ! invalid argument #3 to 'len' (final position out of string)
+utf8.len x:61f09f988062 -99 1 ! invalid argument #2 to 'len' (initial position out of string)
+utf8.len x:61f09f988062 1.9 2.9 = 2
+utf8.len x:61f09f988062 nil nil = 3
+utf8.len x:61f09f988062 t: ! invalid argument #2 to 'len' (number expected, got table)
+utf8.len x:61f09f988062 1 t: ! invalid argument #3 to 'len' (number expected, got table)
+utf8.len x:65cc81 = 2
+utf8.len x:65cc81 1 = 2
+utf8.len x:65cc81 2 = 1
+utf8.len x:65cc81 0 ! invalid argument #2 to 'len' (initial position out of string)
+utf8.len x:65cc81 -1 = nil 3
+utf8.len x:65cc81 -2 = 1
+utf8.len x:65cc81 9 ! invalid argument #2 to 'len' (initial position out of string)
+utf8.len x:65cc81 1 -1 = 2
+utf8.len x:65cc81 2 -1 = 1
+utf8.len x:65cc81 1 2 = 2
+utf8.len x:65cc81 3 1 = 0
+utf8.len x:65cc81 1 99 ! invalid argument #3 to 'len' (final position out of string)
+utf8.len x:65cc81 -99 1 ! invalid argument #2 to 'len' (initial position out of string)
+utf8.len x:65cc81 1.9 2.9 = 2
+utf8.len x:65cc81 nil nil = 2
+utf8.len x:65cc81 t: ! invalid argument #2 to 'len' (number expected, got table)
+utf8.len x:65cc81 1 t: ! invalid argument #3 to 'len' (number expected, got table)
+utf8.len x:dfbfe0a080efbfbff0908080f48fbfbf = 5
+utf8.len x:dfbfe0a080efbfbff0908080f48fbfbf 1 = 5
+utf8.len x:dfbfe0a080efbfbff0908080f48fbfbf 2 = nil 2
+utf8.len x:dfbfe0a080efbfbff0908080f48fbfbf 0 ! invalid argument #2 to 'len' (initial position out of string)
+utf8.len x:dfbfe0a080efbfbff0908080f48fbfbf -1 = nil 16
+utf8.len x:dfbfe0a080efbfbff0908080f48fbfbf -2 = nil 15
+utf8.len x:dfbfe0a080efbfbff0908080f48fbfbf 9 = 2
+utf8.len x:dfbfe0a080efbfbff0908080f48fbfbf 1 -1 = 5
+utf8.len x:dfbfe0a080efbfbff0908080f48fbfbf 2 -1 = nil 2
+utf8.len x:dfbfe0a080efbfbff0908080f48fbfbf 1 2 = 1
+utf8.len x:dfbfe0a080efbfbff0908080f48fbfbf 3 1 = 0
+utf8.len x:dfbfe0a080efbfbff0908080f48fbfbf 1 99 ! invalid argument #3 to 'len' (final position out of string)
+utf8.len x:dfbfe0a080efbfbff0908080f48fbfbf -99 1 ! invalid argument #2 to 'len' (initial position out of string)
+utf8.len x:dfbfe0a080efbfbff0908080f48fbfbf 1.9 2.9 = 1
+utf8.len x:dfbfe0a080efbfbff0908080f48fbfbf nil nil = 5
+utf8.len x:dfbfe0a080efbfbff0908080f48fbfbf t: ! invalid argument #2 to 'len' (number expected, got table)
+utf8.len x:dfbfe0a080efbfbff0908080f48fbfbf 1 t: ! invalid argument #3 to 'len' (number expected, got table)
+utf8.len x:80 = nil 1
+utf8.len x:80 1 = nil 1
+utf8.len x:80 2 = 0
+utf8.len x:80 0 ! invalid argument #2 to 'len' (initial position out of string)
+utf8.len x:80 -1 = nil 1
+utf8.len x:80 -2 ! invalid argument #2 to 'len' (initial position out of string)
+utf8.len x:80 9 ! invalid argument #2 to 'len' (initial position out of string)
+utf8.len x:80 1 -1 = nil 1
+utf8.len x:80 2 -1 = 0
+utf8.len x:80 1 2 ! invalid argument #3 to 'len' (final position out of string)
+utf8.len x:80 3 1 ! invalid argument #2 to 'len' (initial position out of string)
+utf8.len x:80 1 99 ! invalid argument #3 to 'len' (final position out of string)
+utf8.len x:80 -99 1 ! invalid argument #2 to 'len' (initial position out of string)
+utf8.len x:80 1.9 2.9 ! invalid argument #3 to 'len' (final position out of string)
+utf8.len x:80 nil nil = nil 1
+utf8.len x:80 t: ! invalid argument #2 to 'len' (number expected, got table)
+utf8.len x:80 1 t: ! invalid argument #3 to 'len' (number expected, got table)
+utf8.len x:6180 = nil 2
+utf8.len x:6180 1 = nil 2
+utf8.len x:6180 2 = nil 2
+utf8.len x:6180 0 ! invalid argument #2 to 'len' (initial position out of string)
+utf8.len x:6180 -1 = nil 2
+utf8.len x:6180 -2 = nil 2
+utf8.len x:6180 9 ! invalid argument #2 to 'len' (initial position out of string)
+utf8.len x:6180 1 -1 = nil 2
+utf8.len x:6180 2 -1 = nil 2
+utf8.len x:6180 1 2 = nil 2
+utf8.len x:6180 3 1 = 0
+utf8.len x:6180 1 99 ! invalid argument #3 to 'len' (final position out of string)
+utf8.len x:6180 -99 1 ! invalid argument #2 to 'len' (initial position out of string)
+utf8.len x:6180 1.9 2.9 = nil 2
+utf8.len x:6180 nil nil = nil 2
+utf8.len x:6180 t: ! invalid argument #2 to 'len' (number expected, got table)
+utf8.len x:6180 1 t: ! invalid argument #3 to 'len' (number expected, got table)
+utf8.len x:c3 = nil 1
+utf8.len x:c3 1 = nil 1
+utf8.len x:c3 2 = 0
+utf8.len x:c3 0 ! invalid argument #2 to 'len' (initial position out of string)
+utf8.len x:c3 -1 = nil 1
+utf8.len x:c3 -2 ! invalid argument #2 to 'len' (initial position out of string)
+utf8.len x:c3 9 ! invalid argument #2 to 'len' (initial position out of string)
+utf8.len x:c3 1 -1 = nil 1
+utf8.len x:c3 2 -1 = 0
+utf8.len x:c3 1 2 ! invalid argument #3 to 'len' (final position out of string)
+utf8.len x:c3 3 1 ! invalid argument #2 to 'len' (initial position out of string)
+utf8.len x:c3 1 99 ! invalid argument #3 to 'len' (final position out of string)
+utf8.len x:c3 -99 1 ! invalid argument #2 to 'len' (initial position out of string)
+utf8.len x:c3 1.9 2.9 ! invalid argument #3 to 'len' (final position out of string)
+utf8.len x:c3 nil nil = nil 1
+utf8.len x:c3 t: ! invalid argument #2 to 'len' (number expected, got table)
+utf8.len x:c3 1 t: ! invalid argument #3 to 'len' (number expected, got table)
+utf8.len x:c328 = nil 1
+utf8.len x:c328 1 = nil 1
+utf8.len x:c328 2 = 1
+utf8.len x:c328 0 ! invalid argument #2 to 'len' (initial position out of string)
+utf8.len x:c328 -1 = 1
+utf8.len x:c328 -2 = nil 1
+utf8.len x:c328 9 ! invalid argument #2 to 'len' (initial position out of string)
+utf8.len x:c328 1 -1 = nil 1
+utf8.len x:c328 2 -1 = 1
+utf8.len x:c328 1 2 = nil 1
+utf8.len x:c328 3 1 = 0
+utf8.len x:c328 1 99 ! invalid argument #3 to 'len' (final position out of string)
+utf8.len x:c328 -99 1 ! invalid argument #2 to 'len' (initial position out of string)
+utf8.len x:c328 1.9 2.9 = nil 1
+utf8.len x:c328 nil nil = nil 1
+utf8.len x:c328 t: ! invalid argument #2 to 'len' (number expected, got table)
+utf8.len x:c328 1 t: ! invalid argument #3 to 'len' (number expected, got table)
+utf8.len x:c080 = nil 1
+utf8.len x:c080 1 = nil 1
+utf8.len x:c080 2 = nil 2
+utf8.len x:c080 0 ! invalid argument #2 to 'len' (initial position out of string)
+utf8.len x:c080 -1 = nil 2
+utf8.len x:c080 -2 = nil 1
+utf8.len x:c080 9 ! invalid argument #2 to 'len' (initial position out of string)
+utf8.len x:c080 1 -1 = nil 1
+utf8.len x:c080 2 -1 = nil 2
+utf8.len x:c080 1 2 = nil 1
+utf8.len x:c080 3 1 = 0
+utf8.len x:c080 1 99 ! invalid argument #3 to 'len' (final position out of string)
+utf8.len x:c080 -99 1 ! invalid argument #2 to 'len' (initial position out of string)
+utf8.len x:c080 1.9 2.9 = nil 1
+utf8.len x:c080 nil nil = nil 1
+utf8.len x:c080 t: ! invalid argument #2 to 'len' (number expected, got table)
+utf8.len x:c080 1 t: ! invalid argument #3 to 'len' (number expected, got table)
+utf8.len x:e08080 = nil 1
+utf8.len x:e08080 1 = nil 1
+utf8.len x:e08080 2 = nil 2
+utf8.len x:e08080 0 ! invalid argument #2 to 'len' (initial position out of string)
+utf8.len x:e08080 -1 = nil 3
+utf8.len x:e08080 -2 = nil 2
+utf8.len x:e08080 9 ! invalid argument #2 to 'len' (initial position out of string)
+utf8.len x:e08080 1 -1 = nil 1
+utf8.len x:e08080 2 -1 = nil 2
+utf8.len x:e08080 1 2 = nil 1
+utf8.len x:e08080 3 1 = 0
+utf8.len x:e08080 1 99 ! invalid argument #3 to 'len' (final position out of string)
+utf8.len x:e08080 -99 1 ! invalid argument #2 to 'len' (initial position out of string)
+utf8.len x:e08080 1.9 2.9 = nil 1
+utf8.len x:e08080 nil nil = nil 1
+utf8.len x:e08080 t: ! invalid argument #2 to 'len' (number expected, got table)
+utf8.len x:e08080 1 t: ! invalid argument #3 to 'len' (number expected, got table)
+utf8.len x:eda080 = nil 1
+utf8.len x:eda080 1 = nil 1
+utf8.len x:eda080 2 = nil 2
+utf8.len x:eda080 0 ! invalid argument #2 to 'len' (initial position out of string)
+utf8.len x:eda080 -1 = nil 3
+utf8.len x:eda080 -2 = nil 2
+utf8.len x:eda080 9 ! invalid argument #2 to 'len' (initial position out of string)
+utf8.len x:eda080 1 -1 = nil 1
+utf8.len x:eda080 2 -1 = nil 2
+utf8.len x:eda080 1 2 = nil 1
+utf8.len x:eda080 3 1 = 0
+utf8.len x:eda080 1 99 ! invalid argument #3 to 'len' (final position out of string)
+utf8.len x:eda080 -99 1 ! invalid argument #2 to 'len' (initial position out of string)
+utf8.len x:eda080 1.9 2.9 = nil 1
+utf8.len x:eda080 nil nil = nil 1
+utf8.len x:eda080 t: ! invalid argument #2 to 'len' (number expected, got table)
+utf8.len x:eda080 1 t: ! invalid argument #3 to 'len' (number expected, got table)
+utf8.len x:f4908080 = nil 1
+utf8.len x:f4908080 1 = nil 1
+utf8.len x:f4908080 2 = nil 2
+utf8.len x:f4908080 0 ! invalid argument #2 to 'len' (initial position out of string)
+utf8.len x:f4908080 -1 = nil 4
+utf8.len x:f4908080 -2 = nil 3
+utf8.len x:f4908080 9 ! invalid argument #2 to 'len' (initial position out of string)
+utf8.len x:f4908080 1 -1 = nil 1
+utf8.len x:f4908080 2 -1 = nil 2
+utf8.len x:f4908080 1 2 = nil 1
+utf8.len x:f4908080 3 1 = 0
+utf8.len x:f4908080 1 99 ! invalid argument #3 to 'len' (final position out of string)
+utf8.len x:f4908080 -99 1 ! invalid argument #2 to 'len' (initial position out of string)
+utf8.len x:f4908080 1.9 2.9 = nil 1
+utf8.len x:f4908080 nil nil = nil 1
+utf8.len x:f4908080 t: ! invalid argument #2 to 'len' (number expected, got table)
+utf8.len x:f4908080 1 t: ! invalid argument #3 to 'len' (number expected, got table)
+utf8.len x:f888808080 = nil 1
+utf8.len x:f888808080 1 = nil 1
+utf8.len x:f888808080 2 = nil 2
+utf8.len x:f888808080 0 ! invalid argument #2 to 'len' (initial position out of string)
+utf8.len x:f888808080 -1 = nil 5
+utf8.len x:f888808080 -2 = nil 4
+utf8.len x:f888808080 9 ! invalid argument #2 to 'len' (initial position out of string)
+utf8.len x:f888808080 1 -1 = nil 1
+utf8.len x:f888808080 2 -1 = nil 2
+utf8.len x:f888808080 1 2 = nil 1
+utf8.len x:f888808080 3 1 = 0
+utf8.len x:f888808080 1 99 ! invalid argument #3 to 'len' (final position out of string)
+utf8.len x:f888808080 -99 1 ! invalid argument #2 to 'len' (initial position out of string)
+utf8.len x:f888808080 1.9 2.9 = nil 1
+utf8.len x:f888808080 nil nil = nil 1
+utf8.len x:f888808080 t: ! invalid argument #2 to 'len' (number expected, got table)
+utf8.len x:f888808080 1 t: ! invalid argument #3 to 'len' (number expected, got table)
+utf8.len x:ff = nil 1
+utf8.len x:ff 1 = nil 1
+utf8.len x:ff 2 = 0
+utf8.len x:ff 0 ! invalid argument #2 to 'len' (initial position out of string)
+utf8.len x:ff -1 = nil 1
+utf8.len x:ff -2 ! invalid argument #2 to 'len' (initial position out of string)
+utf8.len x:ff 9 ! invalid argument #2 to 'len' (initial position out of string)
+utf8.len x:ff 1 -1 = nil 1
+utf8.len x:ff 2 -1 = 0
+utf8.len x:ff 1 2 ! invalid argument #3 to 'len' (final position out of string)
+utf8.len x:ff 3 1 ! invalid argument #2 to 'len' (initial position out of string)
+utf8.len x:ff 1 99 ! invalid argument #3 to 'len' (final position out of string)
+utf8.len x:ff -99 1 ! invalid argument #2 to 'len' (initial position out of string)
+utf8.len x:ff 1.9 2.9 ! invalid argument #3 to 'len' (final position out of string)
+utf8.len x:ff nil nil = nil 1
+utf8.len x:ff t: ! invalid argument #2 to 'len' (number expected, got table)
+utf8.len x:ff 1 t: ! invalid argument #3 to 'len' (number expected, got table)
+utf8.len x:610062 = 3
+utf8.len x:610062 1 = 3
+utf8.len x:610062 2 = 2
+utf8.len x:610062 0 ! invalid argument #2 to 'len' (initial position out of string)
+utf8.len x:610062 -1 = 1
+utf8.len x:610062 -2 = 2
+utf8.len x:610062 9 ! invalid argument #2 to 'len' (initial position out of string)
+utf8.len x:610062 1 -1 = 3
+utf8.len x:610062 2 -1 = 2
+utf8.len x:610062 1 2 = 2
+utf8.len x:610062 3 1 = 0
+utf8.len x:610062 1 99 ! invalid argument #3 to 'len' (final position out of string)
+utf8.len x:610062 -99 1 ! invalid argument #2 to 'len' (initial position out of string)
+utf8.len x:610062 1.9 2.9 = 2
+utf8.len x:610062 nil nil = 3
+utf8.len x:610062 t: ! invalid argument #2 to 'len' (number expected, got table)
+utf8.len x:610062 1 t: ! invalid argument #3 to 'len' (number expected, got table)
+utf8.len x:e69761 = nil 1
+utf8.len x:e69761 1 = nil 1
+utf8.len x:e69761 2 = nil 2
+utf8.len x:e69761 0 ! invalid argument #2 to 'len' (initial position out of string)
+utf8.len x:e69761 -1 = 1
+utf8.len x:e69761 -2 = nil 2
+utf8.len x:e69761 9 ! invalid argument #2 to 'len' (initial position out of string)
+utf8.len x:e69761 1 -1 = nil 1
+utf8.len x:e69761 2 -1 = nil 2
+utf8.len x:e69761 1 2 = nil 1
+utf8.len x:e69761 3 1 = 0
+utf8.len x:e69761 1 99 ! invalid argument #3 to 'len' (final position out of string)
+utf8.len x:e69761 -99 1 ! invalid argument #2 to 'len' (initial position out of string)
+utf8.len x:e69761 1.9 2.9 = nil 1
+utf8.len x:e69761 nil nil = nil 1
+utf8.len x:e69761 t: ! invalid argument #2 to 'len' (number expected, got table)
+utf8.len x:e69761 1 t: ! invalid argument #3 to 'len' (number expected, got table)
+utf8.codepoint ! missing argument #1 to 'codepoint' (string expected)
+utf8.codepoint nil ! invalid argument #1 to 'codepoint' (string expected, got nil)
+utf8.codepoint t: ! invalid argument #1 to 'codepoint' (string expected, got table)
+utf8.codepoint 55 1 2 = 53 53
+utf8.codepoint s: ! invalid argument #3 to 'codepoint' (out of range)
+utf8.codepoint s: 1 ! invalid argument #3 to 'codepoint' (out of range)
+utf8.codepoint s: 2 ! invalid argument #3 to 'codepoint' (out of range)
+utf8.codepoint s: 0 ! invalid argument #2 to 'codepoint' (out of range)
+utf8.codepoint s: -1 ! invalid argument #2 to 'codepoint' (out of range)
+utf8.codepoint s: -2 ! invalid argument #2 to 'codepoint' (out of range)
+utf8.codepoint s: 9 ! invalid argument #3 to 'codepoint' (out of range)
+utf8.codepoint s: 1 -1 =
+utf8.codepoint s: 2 -1 =
+utf8.codepoint s: 1 2 ! invalid argument #3 to 'codepoint' (out of range)
+utf8.codepoint s: 3 1 ! invalid argument #3 to 'codepoint' (out of range)
+utf8.codepoint s: 1 99 ! invalid argument #3 to 'codepoint' (out of range)
+utf8.codepoint s: -99 1 ! invalid argument #2 to 'codepoint' (out of range)
+utf8.codepoint s: 1.9 2.9 ! invalid argument #3 to 'codepoint' (out of range)
+utf8.codepoint s: nil nil ! invalid argument #3 to 'codepoint' (out of range)
+utf8.codepoint s: t: ! invalid argument #2 to 'codepoint' (number expected, got table)
+utf8.codepoint s: 1 t: ! invalid argument #3 to 'codepoint' (number expected, got table)
+utf8.codepoint s:abc = 97
+utf8.codepoint s:abc 1 = 97
+utf8.codepoint s:abc 2 = 98
+utf8.codepoint s:abc 0 ! invalid argument #2 to 'codepoint' (out of range)
+utf8.codepoint s:abc -1 = 99
+utf8.codepoint s:abc -2 = 98
+utf8.codepoint s:abc 9 ! invalid argument #3 to 'codepoint' (out of range)
+utf8.codepoint s:abc 1 -1 = 97 98 99
+utf8.codepoint s:abc 2 -1 = 98 99
+utf8.codepoint s:abc 1 2 = 97 98
+utf8.codepoint s:abc 3 1 =
+utf8.codepoint s:abc 1 99 ! invalid argument #3 to 'codepoint' (out of range)
+utf8.codepoint s:abc -99 1 ! invalid argument #2 to 'codepoint' (out of range)
+utf8.codepoint s:abc 1.9 2.9 = 97 98
+utf8.codepoint s:abc nil nil = 97
+utf8.codepoint s:abc t: ! invalid argument #2 to 'codepoint' (number expected, got table)
+utf8.codepoint s:abc 1 t: ! invalid argument #3 to 'codepoint' (number expected, got table)
+utf8.codepoint x:61c3a9 = 97
+utf8.codepoint x:61c3a9 1 = 97
+utf8.codepoint x:61c3a9 2 = 233
+utf8.codepoint x:61c3a9 0 ! invalid argument #2 to 'codepoint' (out of range)
+utf8.codepoint x:61c3a9 -1 ! invalid UTF-8 code
+utf8.codepoint x:61c3a9 -2 = 233
+utf8.codepoint x:61c3a9 9 ! invalid argument #3 to 'codepoint' (out of range)
+utf8.codepoint x:61c3a9 1 -1 = 97 233
+utf8.codepoint x:61c3a9 2 -1 = 233
+utf8.codepoint x:61c3a9 1 2 = 97 233
+utf8.codepoint x:61c3a9 3 1 =
+utf8.codepoint x:61c3a9 1 99 ! invalid argument #3 to 'codepoint' (out of range)
+utf8.codepoint x:61c3a9 -99 1 ! invalid argument #2 to 'codepoint' (out of range)
+utf8.codepoint x:61c3a9 1.9 2.9 = 97 233
+utf8.codepoint x:61c3a9 nil nil = 97
+utf8.codepoint x:61c3a9 t: ! invalid argument #2 to 'codepoint' (number expected, got table)
+utf8.codepoint x:61c3a9 1 t: ! invalid argument #3 to 'codepoint' (number expected, got table)
+utf8.codepoint x:c3a9 = 233
+utf8.codepoint x:c3a9 1 = 233
+utf8.codepoint x:c3a9 2 ! invalid UTF-8 code
+utf8.codepoint x:c3a9 0 ! invalid argument #2 to 'codepoint' (out of range)
+utf8.codepoint x:c3a9 -1 ! invalid UTF-8 code
+utf8.codepoint x:c3a9 -2 = 233
+utf8.codepoint x:c3a9 9 ! invalid argument #3 to 'codepoint' (out of range)
+utf8.codepoint x:c3a9 1 -1 = 233
+utf8.codepoint x:c3a9 2 -1 ! invalid UTF-8 code
+utf8.codepoint x:c3a9 1 2 = 233
+utf8.codepoint x:c3a9 3 1 =
+utf8.codepoint x:c3a9 1 99 ! invalid argument #3 to 'codepoint' (out of range)
+utf8.codepoint x:c3a9 -99 1 ! invalid argument #2 to 'codepoint' (out of range)
+utf8.codepoint x:c3a9 1.9 2.9 = 233
+utf8.codepoint x:c3a9 nil nil = 233
+utf8.codepoint x:c3a9 t: ! invalid argument #2 to 'codepoint' (number expected, got table)
+utf8.codepoint x:c3a9 1 t: ! invalid argument #3 to 'codepoint' (number expected, got table)
+utf8.codepoint x:e697a5e69cac = 26085
+utf8.codepoint x:e697a5e69cac 1 = 26085
+utf8.codepoint x:e697a5e69cac 2 ! invalid UTF-8 code
+utf8.codepoint x:e697a5e69cac 0 ! invalid argument #2 to 'codepoint' (out of range)
+utf8.codepoint x:e697a5e69cac -1 ! invalid UTF-8 code
+utf8.codepoint x:e697a5e69cac -2 ! invalid UTF-8 code
+utf8.codepoint x:e697a5e69cac 9 ! invalid argument #3 to 'codepoint' (out of range)
+utf8.codepoint x:e697a5e69cac 1 -1 = 26085 26412
+utf8.codepoint x:e697a5e69cac 2 -1 ! invalid UTF-8 code
+utf8.codepoint x:e697a5e69cac 1 2 = 26085
+utf8.codepoint x:e697a5e69cac 3 1 =
+utf8.codepoint x:e697a5e69cac 1 99 ! invalid argument #3 to 'codepoint' (out of range)
+utf8.codepoint x:e697a5e69cac -99 1 ! invalid argument #2 to 'codepoint' (out of range)
+utf8.codepoint x:e697a5e69cac 1.9 2.9 = 26085
+utf8.codepoint x:e697a5e69cac nil nil = 26085
+utf8.codepoint x:e697a5e69cac t: ! invalid argument #2 to 'codepoint' (number expected, got table)
+utf8.codepoint x:e697a5e69cac 1 t: ! invalid argument #3 to 'codepoint' (number expected, got table)
+utf8.codepoint x:61f09f988062 = 97
+utf8.codepoint x:61f09f988062 1 = 97
+utf8.codepoint x:61f09f988062 2 = 128512
+utf8.codepoint x:61f09f988062 0 ! invalid argument #2 to 'codepoint' (out of range)
+utf8.codepoint x:61f09f988062 -1 = 98
+utf8.codepoint x:61f09f988062 -2 ! invalid UTF-8 code
+utf8.codepoint x:61f09f988062 9 ! invalid argument #3 to 'codepoint' (out of range)
+utf8.codepoint x:61f09f988062 1 -1 = 97 128512 98
+utf8.codepoint x:61f09f988062 2 -1 = 128512 98
+utf8.codepoint x:61f09f988062 1 2 = 97 128512
+utf8.codepoint x:61f09f988062 3 1 =
+utf8.codepoint x:61f09f988062 1 99 ! invalid argument #3 to 'codepoint' (out of range)
+utf8.codepoint x:61f09f988062 -99 1 ! invalid argument #2 to 'codepoint' (out of range)
+utf8.codepoint x:61f09f988062 1.9 2.9 = 97 128512
+utf8.codepoint x:61f09f988062 nil nil = 97
+utf8.codepoint x:61f09f988062 t: ! invalid argument #2 to 'codepoint' (number expected, got table)
+utf8.codepoint x:61f09f988062 1 t: ! invalid argument #3 to 'codepoint' (number expected, got table)
+utf8.codepoint x:65cc81 = 101
+utf8.codepoint x:65cc81 1 = 101
+utf8.codepoint x:65cc81 2 = 769
+utf8.codepoint x:65cc81 0 ! invalid argument #2 to 'codepoint' (out of range)
+utf8.codepoint x:65cc81 -1 ! invalid UTF-8 code
+utf8.codepoint x:65cc81 -2 = 769
+utf8.codepoint x:65cc81 9 ! invalid argument #3 to 'codepoint' (out of range)
+utf8.codepoint x:65cc81 1 -1 = 101 769
+utf8.codepoint x:65cc81 2 -1 = 769
+utf8.codepoint x:65cc81 1 2 = 101 769
+utf8.codepoint x:65cc81 3 1 =
+utf8.codepoint x:65cc81 1 99 ! invalid argument #3 to 'codepoint' (out of range)
+utf8.codepoint x:65cc81 -99 1 ! invalid argument #2 to 'codepoint' (out of range)
+utf8.codepoint x:65cc81 1.9 2.9 = 101 769
+utf8.codepoint x:65cc81 nil nil = 101
+utf8.codepoint x:65cc81 t: ! invalid argument #2 to 'codepoint' (number expected, got table)
+utf8.codepoint x:65cc81 1 t: ! invalid argument #3 to 'codepoint' (number expected, got table)
+utf8.codepoint x:dfbfe0a080efbfbff0908080f48fbfbf = 2047
+utf8.codepoint x:dfbfe0a080efbfbff0908080f48fbfbf 1 = 2047
+utf8.codepoint x:dfbfe0a080efbfbff0908080f48fbfbf 2 ! invalid UTF-8 code
+utf8.codepoint x:dfbfe0a080efbfbff0908080f48fbfbf 0 ! invalid argument #2 to 'codepoint' (out of range)
+utf8.codepoint x:dfbfe0a080efbfbff0908080f48fbfbf -1 ! invalid UTF-8 code
+utf8.codepoint x:dfbfe0a080efbfbff0908080f48fbfbf -2 ! invalid UTF-8 code
+utf8.codepoint x:dfbfe0a080efbfbff0908080f48fbfbf 9 = 65536
+utf8.codepoint x:dfbfe0a080efbfbff0908080f48fbfbf 1 -1 = 2047 2048 65535 65536 1114111
+utf8.codepoint x:dfbfe0a080efbfbff0908080f48fbfbf 2 -1 ! invalid UTF-8 code
+utf8.codepoint x:dfbfe0a080efbfbff0908080f48fbfbf 1 2 = 2047
+utf8.codepoint x:dfbfe0a080efbfbff0908080f48fbfbf 3 1 =
+utf8.codepoint x:dfbfe0a080efbfbff0908080f48fbfbf 1 99 ! invalid argument #3 to 'codepoint' (out of range)
+utf8.codepoint x:dfbfe0a080efbfbff0908080f48fbfbf -99 1 ! invalid argument #2 to 'codepoint' (out of range)
+utf8.codepoint x:dfbfe0a080efbfbff0908080f48fbfbf 1.9 2.9 = 2047
+utf8.codepoint x:dfbfe0a080efbfbff0908080f48fbfbf nil nil = 2047
+utf8.codepoint x:dfbfe0a080efbfbff0908080f48fbfbf t: ! invalid argument #2 to 'codepoint' (number expected, got table)
+utf8.codepoint x:dfbfe0a080efbfbff0908080f48fbfbf 1 t: ! invalid argument #3 to 'codepoint' (number expected, got table)
+utf8.codepoint x:80 ! invalid UTF-8 code
+utf8.codepoint x:80 1 ! invalid UTF-8 code
+utf8.codepoint x:80 2 ! invalid argument #3 to 'codepoint' (out of range)
+utf8.codepoint x:80 0 ! invalid argument #2 to 'codepoint' (out of range)
+utf8.codepoint x:80 -1 ! invalid UTF-8 code
+utf8.codepoint x:80 -2 ! invalid argument #2 to 'codepoint' (out of range)
+utf8.codepoint x:80 9 ! invalid argument #3 to 'codepoint' (out of range)
+utf8.codepoint x:80 1 -1 ! invalid UTF-8 code
+utf8.codepoint x:80 2 -1 =
+utf8.codepoint x:80 1 2 ! invalid argument #3 to 'codepoint' (out of range)
+utf8.codepoint x:80 3 1 =
+utf8.codepoint x:80 1 99 ! invalid argument #3 to 'codepoint' (out of range)
+utf8.codepoint x:80 -99 1 ! invalid argument #2 to 'codepoint' (out of range)
+utf8.codepoint x:80 1.9 2.9 ! invalid argument #3 to 'codepoint' (out of range)
+utf8.codepoint x:80 nil nil ! invalid UTF-8 code
+utf8.codepoint x:80 t: ! invalid argument #2 to 'codepoint' (number expected, got table)
+utf8.codepoint x:80 1 t: ! invalid argument #3 to 'codepoint' (number expected, got table)
+utf8.codepoint x:6180 = 97
+utf8.codepoint x:6180 1 = 97
+utf8.codepoint x:6180 2 ! invalid UTF-8 code
+utf8.codepoint x:6180 0 ! invalid argument #2 to 'codepoint' (out of range)
+utf8.codepoint x:6180 -1 ! invalid UTF-8 code
+utf8.codepoint x:6180 -2 = 97
+utf8.codepoint x:6180 9 ! invalid argument #3 to 'codepoint' (out of range)
+utf8.codepoint x:6180 1 -1 ! invalid UTF-8 code
+utf8.codepoint x:6180 2 -1 ! invalid UTF-8 code
+utf8.codepoint x:6180 1 2 ! invalid UTF-8 code
+utf8.codepoint x:6180 3 1 =
+utf8.codepoint x:6180 1 99 ! invalid argument #3 to 'codepoint' (out of range)
+utf8.codepoint x:6180 -99 1 ! invalid argument #2 to 'codepoint' (out of range)
+utf8.codepoint x:6180 1.9 2.9 ! invalid UTF-8 code
+utf8.codepoint x:6180 nil nil = 97
+utf8.codepoint x:6180 t: ! invalid argument #2 to 'codepoint' (number expected, got table)
+utf8.codepoint x:6180 1 t: ! invalid argument #3 to 'codepoint' (number expected, got table)
+utf8.codepoint x:c3 ! invalid UTF-8 code
+utf8.codepoint x:c3 1 ! invalid UTF-8 code
+utf8.codepoint x:c3 2 ! invalid argument #3 to 'codepoint' (out of range)
+utf8.codepoint x:c3 0 ! invalid argument #2 to 'codepoint' (out of range)
+utf8.codepoint x:c3 -1 ! invalid UTF-8 code
+utf8.codepoint x:c3 -2 ! invalid argument #2 to 'codepoint' (out of range)
+utf8.codepoint x:c3 9 ! invalid argument #3 to 'codepoint' (out of range)
+utf8.codepoint x:c3 1 -1 ! invalid UTF-8 code
+utf8.codepoint x:c3 2 -1 =
+utf8.codepoint x:c3 1 2 ! invalid argument #3 to 'codepoint' (out of range)
+utf8.codepoint x:c3 3 1 =
+utf8.codepoint x:c3 1 99 ! invalid argument #3 to 'codepoint' (out of range)
+utf8.codepoint x:c3 -99 1 ! invalid argument #2 to 'codepoint' (out of range)
+utf8.codepoint x:c3 1.9 2.9 ! invalid argument #3 to 'codepoint' (out of range)
+utf8.codepoint x:c3 nil nil ! invalid UTF-8 code
+utf8.codepoint x:c3 t: ! invalid argument #2 to 'codepoint' (number expected, got table)
+utf8.codepoint x:c3 1 t: ! invalid argument #3 to 'codepoint' (number expected, got table)
+utf8.codepoint x:c328 ! invalid UTF-8 code
+utf8.codepoint x:c328 1 ! invalid UTF-8 code
+utf8.codepoint x:c328 2 = 40
+utf8.codepoint x:c328 0 ! invalid argument #2 to 'codepoint' (out of range)
+utf8.codepoint x:c328 -1 = 40
+utf8.codepoint x:c328 -2 ! invalid UTF-8 code
+utf8.codepoint x:c328 9 ! invalid argument #3 to 'codepoint' (out of range)
+utf8.codepoint x:c328 1 -1 ! invalid UTF-8 code
+utf8.codepoint x:c328 2 -1 = 40
+utf8.codepoint x:c328 1 2 ! invalid UTF-8 code
+utf8.codepoint x:c328 3 1 =
+utf8.codepoint x:c328 1 99 ! invalid argument #3 to 'codepoint' (out of range)
+utf8.codepoint x:c328 -99 1 ! invalid argument #2 to 'codepoint' (out of range)
+utf8.codepoint x:c328 1.9 2.9 ! invalid UTF-8 code
+utf8.codepoint x:c328 nil nil ! invalid UTF-8 code
+utf8.codepoint x:c328 t: ! invalid argument #2 to 'codepoint' (number expected, got table)
+utf8.codepoint x:c328 1 t: ! invalid argument #3 to 'codepoint' (number expected, got table)
+utf8.codepoint x:c080 ! invalid UTF-8 code
+utf8.codepoint x:c080 1 ! invalid UTF-8 code
+utf8.codepoint x:c080 2 ! invalid UTF-8 code
+utf8.codepoint x:c080 0 ! invalid argument #2 to 'codepoint' (out of range)
+utf8.codepoint x:c080 -1 ! invalid UTF-8 code
+utf8.codepoint x:c080 -2 ! invalid UTF-8 code
+utf8.codepoint x:c080 9 ! invalid argument #3 to 'codepoint' (out of range)
+utf8.codepoint x:c080 1 -1 ! invalid UTF-8 code
+utf8.codepoint x:c080 2 -1 ! invalid UTF-8 code
+utf8.codepoint x:c080 1 2 ! invalid UTF-8 code
+utf8.codepoint x:c080 3 1 =
+utf8.codepoint x:c080 1 99 ! invalid argument #3 to 'codepoint' (out of range)
+utf8.codepoint x:c080 -99 1 ! invalid argument #2 to 'codepoint' (out of range)
+utf8.codepoint x:c080 1.9 2.9 ! invalid UTF-8 code
+utf8.codepoint x:c080 nil nil ! invalid UTF-8 code
+utf8.codepoint x:c080 t: ! invalid argument #2 to 'codepoint' (number expected, got table)
+utf8.codepoint x:c080 1 t: ! invalid argument #3 to 'codepoint' (number expected, got table)
+utf8.codepoint x:e08080 ! invalid UTF-8 code
+utf8.codepoint x:e08080 1 ! invalid UTF-8 code
+utf8.codepoint x:e08080 2 ! invalid UTF-8 code
+utf8.codepoint x:e08080 0 ! invalid argument #2 to 'codepoint' (out of range)
+utf8.codepoint x:e08080 -1 ! invalid UTF-8 code
+utf8.codepoint x:e08080 -2 ! invalid UTF-8 code
+utf8.codepoint x:e08080 9 ! invalid argument #3 to 'codepoint' (out of range)
+utf8.codepoint x:e08080 1 -1 ! invalid UTF-8 code
+utf8.codepoint x:e08080 2 -1 ! invalid UTF-8 code
+utf8.codepoint x:e08080 1 2 ! invalid UTF-8 code
+utf8.codepoint x:e08080 3 1 =
+utf8.codepoint x:e08080 1 99 ! invalid argument #3 to 'codepoint' (out of range)
+utf8.codepoint x:e08080 -99 1 ! invalid argument #2 to 'codepoint' (out of range)
+utf8.codepoint x:e08080 1.9 2.9 ! invalid UTF-8 code
+utf8.codepoint x:e08080 nil nil ! invalid UTF-8 code
+utf8.codepoint x:e08080 t: ! invalid argument #2 to 'codepoint' (number expected, got table)
+utf8.codepoint x:e08080 1 t: ! invalid argument #3 to 'codepoint' (number expected, got table)
+utf8.codepoint x:eda080 ! invalid UTF-8 code
+utf8.codepoint x:eda080 1 ! invalid UTF-8 code
+utf8.codepoint x:eda080 2 ! invalid UTF-8 code
+utf8.codepoint x:eda080 0 ! invalid argument #2 to 'codepoint' (out of range)
+utf8.codepoint x:eda080 -1 ! invalid UTF-8 code
+utf8.codepoint x:eda080 -2 ! invalid UTF-8 code
+utf8.codepoint x:eda080 9 ! invalid argument #3 to 'codepoint' (out of range)
+utf8.codepoint x:eda080 1 -1 ! invalid UTF-8 code
+utf8.codepoint x:eda080 2 -1 ! invalid UTF-8 code
+utf8.codepoint x:eda080 1 2 ! invalid UTF-8 code
+utf8.codepoint x:eda080 3 1 =
+utf8.codepoint x:eda080 1 99 ! invalid argument #3 to 'codepoint' (out of range)
+utf8.codepoint x:eda080 -99 1 ! invalid argument #2 to 'codepoint' (out of range)
+utf8.codepoint x:eda080 1.9 2.9 ! invalid UTF-8 code
+utf8.codepoint x:eda080 nil nil ! invalid UTF-8 code
+utf8.codepoint x:eda080 t: ! invalid argument #2 to 'codepoint' (number expected, got table)
+utf8.codepoint x:eda080 1 t: ! invalid argument #3 to 'codepoint' (number expected, got table)
+utf8.codepoint x:f4908080 ! invalid UTF-8 code
+utf8.codepoint x:f4908080 1 ! invalid UTF-8 code
+utf8.codepoint x:f4908080 2 ! invalid UTF-8 code
+utf8.codepoint x:f4908080 0 ! invalid argument #2 to 'codepoint' (out of range)
+utf8.codepoint x:f4908080 -1 ! invalid UTF-8 code
+utf8.codepoint x:f4908080 -2 ! invalid UTF-8 code
+utf8.codepoint x:f4908080 9 ! invalid argument #3 to 'codepoint' (out of range)
+utf8.codepoint x:f4908080 1 -1 ! invalid UTF-8 code
+utf8.codepoint x:f4908080 2 -1 ! invalid UTF-8 code
+utf8.codepoint x:f4908080 1 2 ! invalid UTF-8 code
+utf8.codepoint x:f4908080 3 1 =
+utf8.codepoint x:f4908080 1 99 ! invalid argument #3 to 'codepoint' (out of range)
+utf8.codepoint x:f4908080 -99 1 ! invalid argument #2 to 'codepoint' (out of range)
+utf8.codepoint x:f4908080 1.9 2.9 ! invalid UTF-8 code
+utf8.codepoint x:f4908080 nil nil ! invalid UTF-8 code
+utf8.codepoint x:f4908080 t: ! invalid argument #2 to 'codepoint' (number expected, got table)
+utf8.codepoint x:f4908080 1 t: ! invalid argument #3 to 'codepoint' (number expected, got table)
+utf8.codepoint x:f888808080 ! invalid UTF-8 code
+utf8.codepoint x:f888808080 1 ! invalid UTF-8 code
+utf8.codepoint x:f888808080 2 ! invalid UTF-8 code
+utf8.codepoint x:f888808080 0 ! invalid argument #2 to 'codepoint' (out of range)
+utf8.codepoint x:f888808080 -1 ! invalid UTF-8 code
+utf8.codepoint x:f888808080 -2 ! invalid UTF-8 code
+utf8.codepoint x:f888808080 9 ! invalid argument #3 to 'codepoint' (out of range)
+utf8.codepoint x:f888808080 1 -1 ! invalid UTF-8 code
+utf8.codepoint x:f888808080 2 -1 ! invalid UTF-8 code
+utf8.codepoint x:f888808080 1 2 ! invalid UTF-8 code
+utf8.codepoint x:f888808080 3 1 =
+utf8.codepoint x:f888808080 1 99 ! invalid argument #3 to 'codepoint' (out of range)
+utf8.codepoint x:f888808080 -99 1 ! invalid argument #2 to 'codepoint' (out of range)
+utf8.codepoint x:f888808080 1.9 2.9 ! invalid UTF-8 code
+utf8.codepoint x:f888808080 nil nil ! invalid UTF-8 code
+utf8.codepoint x:f888808080 t: ! invalid argument #2 to 'codepoint' (number expected, got table)
+utf8.codepoint x:f888808080 1 t: ! invalid argument #3 to 'codepoint' (number expected, got table)
+utf8.codepoint x:ff ! invalid UTF-8 code
+utf8.codepoint x:ff 1 ! invalid UTF-8 code
+utf8.codepoint x:ff 2 ! invalid argument #3 to 'codepoint' (out of range)
+utf8.codepoint x:ff 0 ! invalid argument #2 to 'codepoint' (out of range)
+utf8.codepoint x:ff -1 ! invalid UTF-8 code
+utf8.codepoint x:ff -2 ! invalid argument #2 to 'codepoint' (out of range)
+utf8.codepoint x:ff 9 ! invalid argument #3 to 'codepoint' (out of range)
+utf8.codepoint x:ff 1 -1 ! invalid UTF-8 code
+utf8.codepoint x:ff 2 -1 =
+utf8.codepoint x:ff 1 2 ! invalid argument #3 to 'codepoint' (out of range)
+utf8.codepoint x:ff 3 1 =
+utf8.codepoint x:ff 1 99 ! invalid argument #3 to 'codepoint' (out of range)
+utf8.codepoint x:ff -99 1 ! invalid argument #2 to 'codepoint' (out of range)
+utf8.codepoint x:ff 1.9 2.9 ! invalid argument #3 to 'codepoint' (out of range)
+utf8.codepoint x:ff nil nil ! invalid UTF-8 code
+utf8.codepoint x:ff t: ! invalid argument #2 to 'codepoint' (number expected, got table)
+utf8.codepoint x:ff 1 t: ! invalid argument #3 to 'codepoint' (number expected, got table)
+utf8.codepoint x:610062 = 97
+utf8.codepoint x:610062 1 = 97
+utf8.codepoint x:610062 2 = 0
+utf8.codepoint x:610062 0 ! invalid argument #2 to 'codepoint' (out of range)
+utf8.codepoint x:610062 -1 = 98
+utf8.codepoint x:610062 -2 = 0
+utf8.codepoint x:610062 9 ! invalid argument #3 to 'codepoint' (out of range)
+utf8.codepoint x:610062 1 -1 = 97 0 98
+utf8.codepoint x:610062 2 -1 = 0 98
+utf8.codepoint x:610062 1 2 = 97 0
+utf8.codepoint x:610062 3 1 =
+utf8.codepoint x:610062 1 99 ! invalid argument #3 to 'codepoint' (out of range)
+utf8.codepoint x:610062 -99 1 ! invalid argument #2 to 'codepoint' (out of range)
+utf8.codepoint x:610062 1.9 2.9 = 97 0
+utf8.codepoint x:610062 nil nil = 97
+utf8.codepoint x:610062 t: ! invalid argument #2 to 'codepoint' (number expected, got table)
+utf8.codepoint x:610062 1 t: ! invalid argument #3 to 'codepoint' (number expected, got table)
+utf8.codepoint x:e69761 ! invalid UTF-8 code
+utf8.codepoint x:e69761 1 ! invalid UTF-8 code
+utf8.codepoint x:e69761 2 ! invalid UTF-8 code
+utf8.codepoint x:e69761 0 ! invalid argument #2 to 'codepoint' (out of range)
+utf8.codepoint x:e69761 -1 = 97
+utf8.codepoint x:e69761 -2 ! invalid UTF-8 code
+utf8.codepoint x:e69761 9 ! invalid argument #3 to 'codepoint' (out of range)
+utf8.codepoint x:e69761 1 -1 ! invalid UTF-8 code
+utf8.codepoint x:e69761 2 -1 ! invalid UTF-8 code
+utf8.codepoint x:e69761 1 2 ! invalid UTF-8 code
+utf8.codepoint x:e69761 3 1 =
+utf8.codepoint x:e69761 1 99 ! invalid argument #3 to 'codepoint' (out of range)
+utf8.codepoint x:e69761 -99 1 ! invalid argument #2 to 'codepoint' (out of range)
+utf8.codepoint x:e69761 1.9 2.9 ! invalid UTF-8 code
+utf8.codepoint x:e69761 nil nil ! invalid UTF-8 code
+utf8.codepoint x:e69761 t: ! invalid argument #2 to 'codepoint' (number expected, got table)
+utf8.codepoint x:e69761 1 t: ! invalid argument #3 to 'codepoint' (number expected, got table)
+utf8.offset ! missing argument #1 to 'offset' (string expected)
+utf8.offset s:abc ! missing argument #2 to 'offset' (number expected)
+utf8.offset nil 1 ! invalid argument #1 to 'offset' (string expected, got nil)
+utf8.offset s:abc nil ! invalid argument #2 to 'offset' (number expected, got nil)
+utf8.offset s:abc t: ! invalid argument #2 to 'offset' (number expected, got table)
+utf8.offset s:abc 1 t: ! invalid argument #3 to 'offset' (number expected, got table)
+utf8.offset s: 0 = 1
+utf8.offset s: 1 = 1
+utf8.offset s: 2 = nil
+utf8.offset s: 3 = nil
+utf8.offset s: -1 = nil
+utf8.offset s: -2 = nil
+utf8.offset s: -9 = nil
+utf8.offset s: 9 = nil
+utf8.offset s: 0 2 ! invalid argument #3 to 'offset' (position out of range)
+utf8.offset s: 0 3 ! invalid argument #3 to 'offset' (position out of range)
+utf8.offset s: 1 2 ! invalid argument #3 to 'offset' (position out of range)
+utf8.offset s: 2 1 = nil
+utf8.offset s: -1 2 ! invalid argument #3 to 'offset' (position out of range)
+utf8.offset s: 1 99 ! invalid argument #3 to 'offset' (position out of range)
+utf8.offset s: 1 -99 ! invalid argument #3 to 'offset' (position out of range)
+utf8.offset s: 1 0 ! invalid argument #3 to 'offset' (position out of range)
+utf8.offset s: 1.9 = 1
+utf8.offset s:abc 0 = 1
+utf8.offset s:abc 1 = 1
+utf8.offset s:abc 2 = 2
+utf8.offset s:abc 3 = 3
+utf8.offset s:abc -1 = 3
+utf8.offset s:abc -2 = 2
+utf8.offset s:abc -9 = nil
+utf8.offset s:abc 9 = nil
+utf8.offset s:abc 0 2 = 2
+utf8.offset s:abc 0 3 = 3
+utf8.offset s:abc 1 2 = 2
+utf8.offset s:abc 2 1 = 2
+utf8.offset s:abc -1 2 = 1
+utf8.offset s:abc 1 99 ! invalid argument #3 to 'offset' (position out of range)
+utf8.offset s:abc 1 -99 ! invalid argument #3 to 'offset' (position out of range)
+utf8.offset s:abc 1 0 ! invalid argument #3 to 'offset' (position out of range)
+utf8.offset s:abc 1.9 = 1
+utf8.offset x:61c3a9 0 = 1
+utf8.offset x:61c3a9 1 = 1
+utf8.offset x:61c3a9 2 = 2
+utf8.offset x:61c3a9 3 = 4
+utf8.offset x:61c3a9 -1 = 2
+utf8.offset x:61c3a9 -2 = 1
+utf8.offset x:61c3a9 -9 = nil
+utf8.offset x:61c3a9 9 = nil
+utf8.offset x:61c3a9 0 2 = 2
+utf8.offset x:61c3a9 0 3 = 2
+utf8.offset x:61c3a9 1 2 = 2
+utf8.offset x:61c3a9 2 1 = 2
+utf8.offset x:61c3a9 -1 2 = 1
+utf8.offset x:61c3a9 1 99 ! invalid argument #3 to 'offset' (position out of range)
+utf8.offset x:61c3a9 1 -99 ! invalid argument #3 to 'offset' (position out of range)
+utf8.offset x:61c3a9 1 0 ! invalid argument #3 to 'offset' (position out of range)
+utf8.offset x:61c3a9 1.9 = 1
+utf8.offset x:c3a9 0 = 1
+utf8.offset x:c3a9 1 = 1
+utf8.offset x:c3a9 2 = 3
+utf8.offset x:c3a9 3 = nil
+utf8.offset x:c3a9 -1 = 1
+utf8.offset x:c3a9 -2 = nil
+utf8.offset x:c3a9 -9 = nil
+utf8.offset x:c3a9 9 = nil
+utf8.offset x:c3a9 0 2 = 1
+utf8.offset x:c3a9 0 3 = 3
+utf8.offset x:c3a9 1 2 ! initial position is a continuation byte
+utf8.offset x:c3a9 2 1 = 3
+utf8.offset x:c3a9 -1 2 ! initial position is a continuation byte
+utf8.offset x:c3a9 1 99 ! invalid argument #3 to 'offset' (position out of range)
+utf8.offset x:c3a9 1 -99 ! invalid argument #3 to 'offset' (position out of range)
+utf8.offset x:c3a9 1 0 ! invalid argument #3 to 'offset' (position out of range)
+utf8.offset x:c3a9 1.9 = 1
+utf8.offset x:e697a5e69cac 0 = 1
+utf8.offset x:e697a5e69cac 1 = 1
+utf8.offset x:e697a5e69cac 2 = 4
+utf8.offset x:e697a5e69cac 3 = 7
+utf8.offset x:e697a5e69cac -1 = 4
+utf8.offset x:e697a5e69cac -2 = 1
+utf8.offset x:e697a5e69cac -9 = nil
+utf8.offset x:e697a5e69cac 9 = nil
+utf8.offset x:e697a5e69cac 0 2 = 1
+utf8.offset x:e697a5e69cac 0 3 = 1
+utf8.offset x:e697a5e69cac 1 2 ! initial position is a continuation byte
+utf8.offset x:e697a5e69cac 2 1 = 4
+utf8.offset x:e697a5e69cac -1 2 ! initial position is a continuation byte
+utf8.offset x:e697a5e69cac 1 99 ! invalid argument #3 to 'offset' (position out of range)
+utf8.offset x:e697a5e69cac 1 -99 ! invalid argument #3 to 'offset' (position out of range)
+utf8.offset x:e697a5e69cac 1 0 ! invalid argument #3 to 'offset' (position out of range)
+utf8.offset x:e697a5e69cac 1.9 = 1
+utf8.offset x:61f09f988062 0 = 1
+utf8.offset x:61f09f988062 1 = 1
+utf8.offset x:61f09f988062 2 = 2
+utf8.offset x:61f09f988062 3 = 6
+utf8.offset x:61f09f988062 -1 = 6
+utf8.offset x:61f09f988062 -2 = 2
+utf8.offset x:61f09f988062 -9 = nil
+utf8.offset x:61f09f988062 9 = nil
+utf8.offset x:61f09f988062 0 2 = 2
+utf8.offset x:61f09f988062 0 3 = 2
+utf8.offset x:61f09f988062 1 2 = 2
+utf8.offset x:61f09f988062 2 1 = 2
+utf8.offset x:61f09f988062 -1 2 = 1
+utf8.offset x:61f09f988062 1 99 ! invalid argument #3 to 'offset' (position out of range)
+utf8.offset x:61f09f988062 1 -99 ! invalid argument #3 to 'offset' (position out of range)
+utf8.offset x:61f09f988062 1 0 ! invalid argument #3 to 'offset' (position out of range)
+utf8.offset x:61f09f988062 1.9 = 1
+utf8.offset x:65cc81 0 = 1
+utf8.offset x:65cc81 1 = 1
+utf8.offset x:65cc81 2 = 2
+utf8.offset x:65cc81 3 = 4
+utf8.offset x:65cc81 -1 = 2
+utf8.offset x:65cc81 -2 = 1
+utf8.offset x:65cc81 -9 = nil
+utf8.offset x:65cc81 9 = nil
+utf8.offset x:65cc81 0 2 = 2
+utf8.offset x:65cc81 0 3 = 2
+utf8.offset x:65cc81 1 2 = 2
+utf8.offset x:65cc81 2 1 = 2
+utf8.offset x:65cc81 -1 2 = 1
+utf8.offset x:65cc81 1 99 ! invalid argument #3 to 'offset' (position out of range)
+utf8.offset x:65cc81 1 -99 ! invalid argument #3 to 'offset' (position out of range)
+utf8.offset x:65cc81 1 0 ! invalid argument #3 to 'offset' (position out of range)
+utf8.offset x:65cc81 1.9 = 1
+utf8.offset x:dfbfe0a080efbfbff0908080f48fbfbf 0 = 1
+utf8.offset x:dfbfe0a080efbfbff0908080f48fbfbf 1 = 1
+utf8.offset x:dfbfe0a080efbfbff0908080f48fbfbf 2 = 3
+utf8.offset x:dfbfe0a080efbfbff0908080f48fbfbf 3 = 6
+utf8.offset x:dfbfe0a080efbfbff0908080f48fbfbf -1 = 13
+utf8.offset x:dfbfe0a080efbfbff0908080f48fbfbf -2 = 9
+utf8.offset x:dfbfe0a080efbfbff0908080f48fbfbf -9 = nil
+utf8.offset x:dfbfe0a080efbfbff0908080f48fbfbf 9 = nil
+utf8.offset x:dfbfe0a080efbfbff0908080f48fbfbf 0 2 = 1
+utf8.offset x:dfbfe0a080efbfbff0908080f48fbfbf 0 3 = 3
+utf8.offset x:dfbfe0a080efbfbff0908080f48fbfbf 1 2 ! initial position is a continuation byte
+utf8.offset x:dfbfe0a080efbfbff0908080f48fbfbf 2 1 = 3
+utf8.offset x:dfbfe0a080efbfbff0908080f48fbfbf -1 2 ! initial position is a continuation byte
+utf8.offset x:dfbfe0a080efbfbff0908080f48fbfbf 1 99 ! invalid argument #3 to 'offset' (position out of range)
+utf8.offset x:dfbfe0a080efbfbff0908080f48fbfbf 1 -99 ! invalid argument #3 to 'offset' (position out of range)
+utf8.offset x:dfbfe0a080efbfbff0908080f48fbfbf 1 0 ! invalid argument #3 to 'offset' (position out of range)
+utf8.offset x:dfbfe0a080efbfbff0908080f48fbfbf 1.9 = 1
+utf8.offset x:80 0 = 1
+utf8.offset x:80 1 ! initial position is a continuation byte
+utf8.offset x:80 2 ! initial position is a continuation byte
+utf8.offset x:80 3 ! initial position is a continuation byte
+utf8.offset x:80 -1 = 1
+utf8.offset x:80 -2 = nil
+utf8.offset x:80 -9 = nil
+utf8.offset x:80 9 ! initial position is a continuation byte
+utf8.offset x:80 0 2 = 2
+utf8.offset x:80 0 3 ! invalid argument #3 to 'offset' (position out of range)
+utf8.offset x:80 1 2 = 2
+utf8.offset x:80 2 1 ! initial position is a continuation byte
+utf8.offset x:80 -1 2 = 1
+utf8.offset x:80 1 99 ! invalid argument #3 to 'offset' (position out of range)
+utf8.offset x:80 1 -99 ! invalid argument #3 to 'offset' (position out of range)
+utf8.offset x:80 1 0 ! invalid argument #3 to 'offset' (position out of range)
+utf8.offset x:80 1.9 ! initial position is a continuation byte
+utf8.offset x:6180 0 = 1
+utf8.offset x:6180 1 = 1
+utf8.offset x:6180 2 = 3
+utf8.offset x:6180 3 = nil
+utf8.offset x:6180 -1 = 1
+utf8.offset x:6180 -2 = nil
+utf8.offset x:6180 -9 = nil
+utf8.offset x:6180 9 = nil
+utf8.offset x:6180 0 2 = 1
+utf8.offset x:6180 0 3 = 3
+utf8.offset x:6180 1 2 ! initial position is a continuation byte
+utf8.offset x:6180 2 1 = 3
+utf8.offset x:6180 -1 2 ! initial position is a continuation byte
+utf8.offset x:6180 1 99 ! invalid argument #3 to 'offset' (position out of range)
+utf8.offset x:6180 1 -99 ! invalid argument #3 to 'offset' (position out of range)
+utf8.offset x:6180 1 0 ! invalid argument #3 to 'offset' (position out of range)
+utf8.offset x:6180 1.9 = 1
+utf8.offset x:c3 0 = 1
+utf8.offset x:c3 1 = 1
+utf8.offset x:c3 2 = 2
+utf8.offset x:c3 3 = nil
+utf8.offset x:c3 -1 = 1
+utf8.offset x:c3 -2 = nil
+utf8.offset x:c3 -9 = nil
+utf8.offset x:c3 9 = nil
+utf8.offset x:c3 0 2 = 2
+utf8.offset x:c3 0 3 ! invalid argument #3 to 'offset' (position out of range)
+utf8.offset x:c3 1 2 = 2
+utf8.offset x:c3 2 1 = 2
+utf8.offset x:c3 -1 2 = 1
+utf8.offset x:c3 1 99 ! invalid argument #3 to 'offset' (position out of range)
+utf8.offset x:c3 1 -99 ! invalid argument #3 to 'offset' (position out of range)
+utf8.offset x:c3 1 0 ! invalid argument #3 to 'offset' (position out of range)
+utf8.offset x:c3 1.9 = 1
+utf8.offset x:c328 0 = 1
+utf8.offset x:c328 1 = 1
+utf8.offset x:c328 2 = 2
+utf8.offset x:c328 3 = 3
+utf8.offset x:c328 -1 = 2
+utf8.offset x:c328 -2 = 1
+utf8.offset x:c328 -9 = nil
+utf8.offset x:c328 9 = nil
+utf8.offset x:c328 0 2 = 2
+utf8.offset x:c328 0 3 = 3
+utf8.offset x:c328 1 2 = 2
+utf8.offset x:c328 2 1 = 2
+utf8.offset x:c328 -1 2 = 1
+utf8.offset x:c328 1 99 ! invalid argument #3 to 'offset' (position out of range)
+utf8.offset x:c328 1 -99 ! invalid argument #3 to 'offset' (position out of range)
+utf8.offset x:c328 1 0 ! invalid argument #3 to 'offset' (position out of range)
+utf8.offset x:c328 1.9 = 1
+utf8.offset x:c080 0 = 1
+utf8.offset x:c080 1 = 1
+utf8.offset x:c080 2 = 3
+utf8.offset x:c080 3 = nil
+utf8.offset x:c080 -1 = 1
+utf8.offset x:c080 -2 = nil
+utf8.offset x:c080 -9 = nil
+utf8.offset x:c080 9 = nil
+utf8.offset x:c080 0 2 = 1
+utf8.offset x:c080 0 3 = 3
+utf8.offset x:c080 1 2 ! initial position is a continuation byte
+utf8.offset x:c080 2 1 = 3
+utf8.offset x:c080 -1 2 ! initial position is a continuation byte
+utf8.offset x:c080 1 99 ! invalid argument #3 to 'offset' (position out of range)
+utf8.offset x:c080 1 -99 ! invalid argument #3 to 'offset' (position out of range)
+utf8.offset x:c080 1 0 ! invalid argument #3 to 'offset' (position out of range)
+utf8.offset x:c080 1.9 = 1
+utf8.offset x:e08080 0 = 1
+utf8.offset x:e08080 1 = 1
+utf8.offset x:e08080 2 = 4
+utf8.offset x:e08080 3 = nil
+utf8.offset x:e08080 -1 = 1
+utf8.offset x:e08080 -2 = nil
+utf8.offset x:e08080 -9 = nil
+utf8.offset x:e08080 9 = nil
+utf8.offset x:e08080 0 2 = 1
+utf8.offset x:e08080 0 3 = 1
+utf8.offset x:e08080 1 2 ! initial position is a continuation byte
+utf8.offset x:e08080 2 1 = 4
+utf8.offset x:e08080 -1 2 ! initial position is a continuation byte
+utf8.offset x:e08080 1 99 ! invalid argument #3 to 'offset' (position out of range)
+utf8.offset x:e08080 1 -99 ! invalid argument #3 to 'offset' (position out of range)
+utf8.offset x:e08080 1 0 ! invalid argument #3 to 'offset' (position out of range)
+utf8.offset x:e08080 1.9 = 1
+utf8.offset x:eda080 0 = 1
+utf8.offset x:eda080 1 = 1
+utf8.offset x:eda080 2 = 4
+utf8.offset x:eda080 3 = nil
+utf8.offset x:eda080 -1 = 1
+utf8.offset x:eda080 -2 = nil
+utf8.offset x:eda080 -9 = nil
+utf8.offset x:eda080 9 = nil
+utf8.offset x:eda080 0 2 = 1
+utf8.offset x:eda080 0 3 = 1
+utf8.offset x:eda080 1 2 ! initial position is a continuation byte
+utf8.offset x:eda080 2 1 = 4
+utf8.offset x:eda080 -1 2 ! initial position is a continuation byte
+utf8.offset x:eda080 1 99 ! invalid argument #3 to 'offset' (position out of range)
+utf8.offset x:eda080 1 -99 ! invalid argument #3 to 'offset' (position out of range)
+utf8.offset x:eda080 1 0 ! invalid argument #3 to 'offset' (position out of range)
+utf8.offset x:eda080 1.9 = 1
+utf8.offset x:f4908080 0 = 1
+utf8.offset x:f4908080 1 = 1
+utf8.offset x:f4908080 2 = 5
+utf8.offset x:f4908080 3 = nil
+utf8.offset x:f4908080 -1 = 1
+utf8.offset x:f4908080 -2 = nil
+utf8.offset x:f4908080 -9 = nil
+utf8.offset x:f4908080 9 = nil
+utf8.offset x:f4908080 0 2 = 1
+utf8.offset x:f4908080 0 3 = 1
+utf8.offset x:f4908080 1 2 ! initial position is a continuation byte
+utf8.offset x:f4908080 2 1 = 5
+utf8.offset x:f4908080 -1 2 ! initial position is a continuation byte
+utf8.offset x:f4908080 1 99 ! invalid argument #3 to 'offset' (position out of range)
+utf8.offset x:f4908080 1 -99 ! invalid argument #3 to 'offset' (position out of range)
+utf8.offset x:f4908080 1 0 ! invalid argument #3 to 'offset' (position out of range)
+utf8.offset x:f4908080 1.9 = 1
+utf8.offset x:f888808080 0 = 1
+utf8.offset x:f888808080 1 = 1
+utf8.offset x:f888808080 2 = 6
+utf8.offset x:f888808080 3 = nil
+utf8.offset x:f888808080 -1 = 1
+utf8.offset x:f888808080 -2 = nil
+utf8.offset x:f888808080 -9 = nil
+utf8.offset x:f888808080 9 = nil
+utf8.offset x:f888808080 0 2 = 1
+utf8.offset x:f888808080 0 3 = 1
+utf8.offset x:f888808080 1 2 ! initial position is a continuation byte
+utf8.offset x:f888808080 2 1 = 6
+utf8.offset x:f888808080 -1 2 ! initial position is a continuation byte
+utf8.offset x:f888808080 1 99 ! invalid argument #3 to 'offset' (position out of range)
+utf8.offset x:f888808080 1 -99 ! invalid argument #3 to 'offset' (position out of range)
+utf8.offset x:f888808080 1 0 ! invalid argument #3 to 'offset' (position out of range)
+utf8.offset x:f888808080 1.9 = 1
+utf8.offset x:ff 0 = 1
+utf8.offset x:ff 1 = 1
+utf8.offset x:ff 2 = 2
+utf8.offset x:ff 3 = nil
+utf8.offset x:ff -1 = 1
+utf8.offset x:ff -2 = nil
+utf8.offset x:ff -9 = nil
+utf8.offset x:ff 9 = nil
+utf8.offset x:ff 0 2 = 2
+utf8.offset x:ff 0 3 ! invalid argument #3 to 'offset' (position out of range)
+utf8.offset x:ff 1 2 = 2
+utf8.offset x:ff 2 1 = 2
+utf8.offset x:ff -1 2 = 1
+utf8.offset x:ff 1 99 ! invalid argument #3 to 'offset' (position out of range)
+utf8.offset x:ff 1 -99 ! invalid argument #3 to 'offset' (position out of range)
+utf8.offset x:ff 1 0 ! invalid argument #3 to 'offset' (position out of range)
+utf8.offset x:ff 1.9 = 1
+utf8.offset x:610062 0 = 1
+utf8.offset x:610062 1 = 1
+utf8.offset x:610062 2 = 2
+utf8.offset x:610062 3 = 3
+utf8.offset x:610062 -1 = 3
+utf8.offset x:610062 -2 = 2
+utf8.offset x:610062 -9 = nil
+utf8.offset x:610062 9 = nil
+utf8.offset x:610062 0 2 = 2
+utf8.offset x:610062 0 3 = 3
+utf8.offset x:610062 1 2 = 2
+utf8.offset x:610062 2 1 = 2
+utf8.offset x:610062 -1 2 = 1
+utf8.offset x:610062 1 99 ! invalid argument #3 to 'offset' (position out of range)
+utf8.offset x:610062 1 -99 ! invalid argument #3 to 'offset' (position out of range)
+utf8.offset x:610062 1 0 ! invalid argument #3 to 'offset' (position out of range)
+utf8.offset x:610062 1.9 = 1
+utf8.offset x:e69761 0 = 1
+utf8.offset x:e69761 1 = 1
+utf8.offset x:e69761 2 = 3
+utf8.offset x:e69761 3 = 4
+utf8.offset x:e69761 -1 = 3
+utf8.offset x:e69761 -2 = 1
+utf8.offset x:e69761 -9 = nil
+utf8.offset x:e69761 9 = nil
+utf8.offset x:e69761 0 2 = 1
+utf8.offset x:e69761 0 3 = 3
+utf8.offset x:e69761 1 2 ! initial position is a continuation byte
+utf8.offset x:e69761 2 1 = 3
+utf8.offset x:e69761 -1 2 ! initial position is a continuation byte
+utf8.offset x:e69761 1 99 ! invalid argument #3 to 'offset' (position out of range)
+utf8.offset x:e69761 1 -99 ! invalid argument #3 to 'offset' (position out of range)
+utf8.offset x:e69761 1 0 ! invalid argument #3 to 'offset' (position out of range)
+utf8.offset x:e69761 1.9 = 1
+utf8.char = s:
+utf8.char 65 = s:A
+utf8.char 65 233 8364 128512 = x:41c3a9e282acf09f9880
+utf8.char 0 = x:00
+utf8.char 127 128 = x:7fc280
+utf8.char 2047 2048 = x:dfbfe0a080
+utf8.char 55296 = x:eda080
+utf8.char 57343 = x:edbfbf
+utf8.char 65535 65536 = x:efbfbff0908080
+utf8.char 1114111 = x:f48fbfbf
+utf8.char 1114112 ! invalid argument #1 to 'char' (value out of range)
+utf8.char -1 ! invalid argument #1 to 'char' (value out of range)
+utf8.char 1.9 = x:01
+utf8.char s:65 = s:A
+utf8.char nil ! invalid argument #1 to 'char' (number expected, got nil)
+utf8.char 65 nil ! invalid argument #2 to 'char' (number expected, got nil)
+utf8.char t: ! invalid argument #1 to 'char' (number expected, got table)
+utf8.codes ! missing argument #1 to 'codes' (string expected)
+utf8.codes nil ! invalid argument #1 to 'codes' (string expected, got nil)
+utf8.codes 5 = function s:5 0
+utf8.codes s:abc = function s:abc 0
+utf8.codes t: ! invalid argument #1 to 'codes' (string expected, got table)
+utf8.len s: 13 5 ! invalid argument #2 to 'len' (initial position out of string)
+utf8.codepoint x:e661f09f9880 0 0 ! invalid argument #2 to 'codepoint' (out of range)
+utf8.offset x:61f09f9880eb 12 8 ! invalid argument #3 to 'offset' (position out of range)
+utf8.len x:61c3a9e697a5e697a5 -2 -7 = 0
+utf8.codepoint x:c3a9e697a56197 3 0 =
+utf8.offset x:f6e697a5 -8 2 = nil
+utf8.len x:e697a5 0 10 ! invalid argument #2 to 'len' (initial position out of string)
+utf8.codepoint x:da 15 5 ! invalid argument #3 to 'codepoint' (out of range)
+utf8.offset s:a -1 5 ! invalid argument #3 to 'offset' (position out of range)
+utf8.len s: 2 15 ! invalid argument #2 to 'len' (initial position out of string)
+utf8.codepoint s: 1 -7 =
+utf8.offset x:a2e697a5 13 -5 ! invalid argument #3 to 'offset' (position out of range)
+utf8.len x:f09f9880f09f988061f09f9880c3a9 2 5 = nil 2
+utf8.codepoint x:c3a9db 9 -5 =
+utf8.offset x:61fcc3a9 14 6 ! invalid argument #3 to 'offset' (position out of range)
+utf8.len x:6161c3a9e697a561 -5 15 ! invalid argument #3 to 'len' (final position out of string)
+utf8.codepoint x:c3a9 -5 0 ! invalid argument #2 to 'codepoint' (out of range)
+utf8.offset x:f09f98806161e697a5f09f9880f09f98808e 6 3 ! initial position is a continuation byte
+utf8.len x:61c3a9f09f9880f09f9880d9e697a561 7 -4 = nil 7
+utf8.codepoint x:f09f9880e697a5 -7 2 = 128512
+utf8.offset s: -1 12 ! invalid argument #3 to 'offset' (position out of range)
+utf8.len x:e697a5c7c3a9c3a961e2 8 14 ! invalid argument #3 to 'len' (final position out of string)
+utf8.codepoint x:f09f98806192f09f9880c3a988 -4 13 ! invalid UTF-8 code
+utf8.offset x:e697a5c3a9 -3 9 ! invalid argument #3 to 'offset' (position out of range)
+utf8.len x:e697a561a7c3a9e697a5 -2 7 = 0
+utf8.codepoint x:f09f9880c3a961c3a9 -1 -5 =
+utf8.offset s: 11 8 ! invalid argument #3 to 'offset' (position out of range)
+utf8.len x:e697a5f09f9880e697a5f6c3a9 -6 8 = 1
+utf8.codepoint x:c3a9f09f9880e697a561c3a9 -3 -2 = 97 233
+utf8.offset x:f09f98806161c3a9f09f9880e697a561 -8 -5 ! initial position is a continuation byte
+utf8.len x:9861c3a9e697a561c3a9f09f9880 5 14 = 4
+utf8.codepoint x:cd 10 -4 =
+utf8.offset x:e697a56161 -6 -1 = nil
+utf8.len x:e697a5e697a5eee697a5 8 -1 = 1
+utf8.codepoint x:e697a5c3a9c3a9 -6 3 ! invalid UTF-8 code
+utf8.offset x:f09f9880c3a9c3a9 3 -4 = 9
+utf8.len s: -6 11 ! invalid argument #2 to 'len' (initial position out of string)
+utf8.codepoint x:a861f09f988083f09f9880a0e697a5 -3 -8 =
+utf8.offset x:f09f988061c3a9f09f9880e697a5f09f988061 8 3 ! initial position is a continuation byte
+utf8.len x:c3a9f09f9880bff09f9880f09f9880f09f9880 -8 12 = 1
+utf8.codepoint x:f09f9880acf09f9880c3a9c3a9e697a5c3a9 4 -3 ! invalid UTF-8 code
+utf8.offset x:a2f09f9880e697a5c3a9e697a561e697a5 15 11 = nil
+utf8.len x:e697a5c3a961c3a961 -4 -3 = 2
+utf8.codepoint x:c3a961e697a5c3a9e697a5 9 -3 = 26085
+utf8.offset s:a 1 -8 ! invalid argument #3 to 'offset' (position out of range)
+utf8.len x:f09f9880e697a5 -6 3 = nil 2
+utf8.codepoint x:6190 -2 5 ! invalid argument #3 to 'codepoint' (out of range)
+utf8.offset x:9de697a5 1 -3 = 2
+utf8.len x:c3a9 -8 -1 ! invalid argument #2 to 'len' (initial position out of string)
+utf8.codepoint x:90c3a9e697a5f09f9880 3 2 =
+utf8.offset x:c3a9f09f98806161 -4 6 ! initial position is a continuation byte
+utf8.len s: 0 -5 ! invalid argument #2 to 'len' (initial position out of string)
+utf8.codepoint x:61c3a961b0f09f9880c3a9 7 -5 ! invalid UTF-8 code
+utf8.offset s: -1 -6 ! invalid argument #3 to 'offset' (position out of range)
+utf8.len x:f09f9880c3a9c3a9e3f5c3a9e697a5 -7 -6 = nil 9
+utf8.codepoint x:f09f9880f09f988061f09f9880 7 -2 ! invalid UTF-8 code
+utf8.offset x:618ae697a5 12 -6 ! invalid argument #3 to 'offset' (position out of range)
+utf8.len s:a -5 15 ! invalid argument #2 to 'len' (initial position out of string)
+utf8.codepoint x:bd61f09f9880e697a5f09f9880f09f9880c3a9 -4 9 =
+utf8.offset x:e697a5c3a9 11 -1 ! initial position is a continuation byte
+utf8.len x:c3a9c3a9 -5 7 ! invalid argument #2 to 'len' (initial position out of string)
+utf8.codepoint x:61c3a9 11 -7 =
+utf8.offset x:c3a9e697a5c3a9f09f9880 15 11 ! initial position is a continuation byte
+utf8.len x:e697a5f09f9880 12 1 ! invalid argument #2 to 'len' (initial position out of string)
+utf8.codepoint x:61e697a5f09f9880c3a9 13 3 =
+utf8.offset x:e697a5e697a561 4 3 ! initial position is a continuation byte
+utf8.len x:c3a9e697a5f09f9880e28d9961 -4 10 = 1
+utf8.codepoint x:f09f988061f09f9880f09f9880 4 13 ! invalid UTF-8 code
+utf8.offset x:e661 13 6 ! invalid argument #3 to 'offset' (position out of range)
+utf8.len x:c3a9f09f9880f09f9880f09f9880616161 9 1 = 0
+utf8.codepoint x:61c3a9f09f9880c3a9dff09f9880 -6 0 =
+utf8.offset x:f09f9880 0 10 ! invalid argument #3 to 'offset' (position out of range)
+utf8.len x:e697a561f09f988061 -5 -2 = 1
+utf8.codepoint s:a 11 11 ! invalid argument #3 to 'codepoint' (out of range)
+utf8.offset x:f09f9880f09f98806161e697a5e697a589 4 1 = 10
+utf8.len x:f09f988061bfbd 3 -6 = 0
+utf8.codepoint x:e697a5e697a5f09f9880e697a5 2 -4 ! invalid UTF-8 code
+utf8.offset x:e697a5f09f9880 1 0 ! invalid argument #3 to 'offset' (position out of range)
+utf8.len x:c3a9bcc3a9 14 -7 ! invalid argument #2 to 'len' (initial position out of string)
+utf8.codepoint s: -8 0 ! invalid argument #2 to 'codepoint' (out of range)
+utf8.offset x:95e697a5 -6 -2 ! initial position is a continuation byte
+utf8.len x:61ddea61eec3a9 -5 13 ! invalid argument #3 to 'len' (final position out of string)
+utf8.codepoint x:f09f988080 10 9 ! invalid argument #3 to 'codepoint' (out of range)
+utf8.offset x:c3a9e697a5f09f9880 -6 -7 = nil
+utf8.len s: 12 11 ! invalid argument #2 to 'len' (initial position out of string)
+utf8.codepoint x:f09f9880c3a961 15 -2 =
+utf8.offset x:61e697a5c3a9 5 15 ! invalid argument #3 to 'offset' (position out of range)
+utf8.len x:fef09f9880f09f9880 -2 -4 = 0
+utf8.codepoint x:c3a9f09f9880da 15 1 =
+utf8.offset s: 2 14 ! invalid argument #3 to 'offset' (position out of range)
+utf8.len x:e697a5c3a9 -5 -4 = 1
+utf8.codepoint x:e697a5e697a5f09f9880c3a96161 9 13 ! invalid UTF-8 code
+utf8.offset x:e697a5 -6 9 ! invalid argument #3 to 'offset' (position out of range)
+utf8.len x:8ae697a5 7 10 ! invalid argument #2 to 'len' (initial position out of string)
+utf8.codepoint s: 0 10 ! invalid argument #2 to 'codepoint' (out of range)
+utf8.offset x:61e697a5f196e697a5f09f9880 -4 -1 ! initial position is a continuation byte
+utf8.len x:f09f988061e697a561e697a5 -5 -2 = nil 8
+utf8.codepoint x:61d4 -5 -8 ! invalid argument #2 to 'codepoint' (out of range)
+utf8.offset s: -1 13 ! invalid argument #3 to 'offset' (position out of range)
+utf8.len x:6184f09f9880 -1 14 ! invalid argument #3 to 'len' (final position out of string)
+utf8.codepoint x:c3a961 -4 -6 ! invalid argument #2 to 'codepoint' (out of range)
+utf8.offset x:e697a5f09f9880c3a961 11 13 ! invalid argument #3 to 'offset' (position out of range)
+utf8.len x:f09f988061c061ab95 -6 -8 = 0
+utf8.codepoint x:61e697a5 12 -3 =
+utf8.offset x:e697a5dce697a599 -7 8 ! initial position is a continuation byte
+utf8.len x:e697a5e697a5f09f9880f09f9880c3a9 0 2 ! invalid argument #2 to 'len' (initial position out of string)
+utf8.codepoint x:e697a561e697a5e697a5f09f9880 2 1 =
+utf8.offset s:a 11 -2 ! invalid argument #3 to 'offset' (position out of range)
+utf8.len x:e697a5f09f988061e697a5e697a5c6 10 13 = nil 10
+utf8.codepoint x:e697a5f09f9880c961e697a5efc3a9 -3 7 =
+utf8.offset s: 15 -8 ! invalid argument #3 to 'offset' (position out of range)
+utf8.len x:c3a9 7 1 ! invalid argument #2 to 'len' (initial position out of string)
+utf8.codepoint x:c3a9 -4 -2 ! invalid argument #2 to 'codepoint' (out of range)
+utf8.offset x:f09f9880e697a5c3a9e697a561c3a9 8 2 ! initial position is a continuation byte
+utf8.len s: -8 14 ! invalid argument #2 to 'len' (initial position out of string)
+utf8.codepoint x:e697a5e697a5 8 6 =
+utf8.offset x:c1c3a983aac3a9f1c3a9 13 -8 ! initial position is a continuation byte
+utf8.len s: -2 0 ! invalid argument #2 to 'len' (initial position out of string)
+utf8.codepoint x:f09f98809bc3a9 10 -6 =
+utf8.offset x:c3a9 12 8 ! invalid argument #3 to 'offset' (position out of range)
+utf8.len x:e697a5 7 8 ! invalid argument #2 to 'len' (initial position out of string)
+utf8.codepoint x:c3a9f09f988061c3a9c3a987f09f9880 13 -3 = 128512
+utf8.offset x:c3a9e1e697a5 11 -7 ! invalid argument #3 to 'offset' (position out of range)
+utf8.len x:f09f9880c3a988 14 -6 ! invalid argument #2 to 'len' (initial position out of string)
+utf8.codepoint x:c8e697a5f09f9880c3a96161 0 14 ! invalid argument #2 to 'codepoint' (out of range)
+utf8.offset x:61e697a5c3a9f09f988061e697a5 4 7 = 15
+utf8.len s: 11 -1 ! invalid argument #2 to 'len' (initial position out of string)
+utf8.codepoint x:f09f9880 1 -4 = 128512
+utf8.offset x:c3a961 0 -7 ! invalid argument #3 to 'offset' (position out of range)
+utf8.len x:c7f09f988061c3a9fc61 6 6 = 1
+utf8.codepoint x:c3a9f09f9880 10 6 =
+utf8.offset s: 5 3 ! invalid argument #3 to 'offset' (position out of range)
+utf8.len s:a -2 13 ! invalid argument #2 to 'len' (initial position out of string)
+utf8.codepoint x:61f09f9880e697a5c3a9 11 14 ! invalid argument #3 to 'codepoint' (out of range)
+utf8.offset s:a 9 14 ! invalid argument #3 to 'offset' (position out of range)
+utf8.len x:c3a9c3a961e697a5 9 8 = 0
+utf8.codepoint x:c3a9c3a9 9 15 ! invalid argument #3 to 'codepoint' (out of range)
+utf8.offset x:c3a9c3a9c3a9f09f9880 8 1 = nil
+utf8.len x:61f09f9880e697a5 8 0 = 0
+utf8.codepoint x:c3a9 7 8 ! invalid argument #3 to 'codepoint' (out of range)
+utf8.offset x:c3a9f09f9880 0 1 = 1
+utf8.len x:61ee 8 14 ! invalid argument #2 to 'len' (initial position out of string)
+utf8.codepoint x:e697a5f09f9880f09f9880c3a9c3a9e697a5 5 -6 ! invalid UTF-8 code
+utf8.offset x:e697a5f09f9880c8 9 -1 = nil
+utf8.len x:c3a9c0f09f9880e697a5 -2 3 = 0
+utf8.codepoint x:e697a5 -1 4 ! invalid argument #3 to 'codepoint' (out of range)
+utf8.offset x:f09f9880f09f9880c3a9e697a5e697a561c3a9 -2 -5 ! initial position is a continuation byte
+utf8.len x:6161e697a5 3 10 ! invalid argument #3 to 'len' (final position out of string)
+utf8.codepoint x:f09f9880c3a9 -4 13 ! invalid argument #3 to 'codepoint' (out of range)
+utf8.offset x:e697a5f09f988088d5 -6 6 ! initial position is a continuation byte
+utf8.len x:c3a9c0c3a9c3a9f8e697a5 14 8 ! invalid argument #2 to 'len' (initial position out of string)
+utf8.codepoint x:f09f9880c3a9e697a5c3a9f09f988095f09f9880 -2 2 =
+utf8.offset x:61e697a5c3a9f09f988061 -6 11 = nil
+utf8.len s: 9 3 ! invalid argument #2 to 'len' (initial position out of string)
+utf8.codepoint x:c3a961c3a9c3a961f09f9880 -8 6 ! invalid UTF-8 code
+utf8.offset s: 11 9 ! invalid argument #3 to 'offset' (position out of range)
+utf8.len s:a 10 11 ! invalid argument #2 to 'len' (initial position out of string)
+utf8.codepoint x:618cc3a9 -7 3 ! invalid argument #2 to 'codepoint' (out of range)
+utf8.offset x:f09f9880f09f9880e697a593ab 8 6 ! initial position is a continuation byte
+utf8.len x:e697a561c3a9c3a9f09f9880fbc3a9 12 7 = 0
+utf8.codepoint x:c3a9f09f9880e697a5c3a9f09f9880f09f988061 5 0 =
+utf8.offset x:c3a961f09f9880c3a9 6 8 = nil
+utf8.len x:c3a9c3a961e697a5 1 12 ! invalid argument #3 to 'len' (final position out of string)
+utf8.codepoint s: -3 6 ! invalid argument #2 to 'codepoint' (out of range)
+utf8.offset x:e1b4c3a9e697a5e697a5f09f988061 14 -1 = nil
+utf8.len x:bee697a59af09f9880f09f9880e697a5 1 -7 = nil 1
+utf8.codepoint x:61e697a5f09f9880e697a5e697a5f09f9880 -1 13 =
+utf8.offset x:f09f988061c3a9 2 1 = 5
+utf8.len x:61f09f9880 5 -7 = 0
+utf8.codepoint x:61b661ea61f09f9880e697a5 4 10 ! invalid UTF-8 code
+utf8.offset x:c3a9e697a561e697a561 6 9 ! initial position is a continuation byte
+utf8.len x:c3a9e697a5f09f9880c3a9f09f988061 8 2 = 0
+utf8.codepoint x:c3a9e697a5e697a561 -5 0 =
+utf8.offset x:c3a9f09f9880c3a961f09f9880f661 10 10 = nil
+utf8.len s:a -7 -7 ! invalid argument #2 to 'len' (initial position out of string)
+utf8.codepoint x:c3a9f09f9880 2 4 ! invalid UTF-8 code
+utf8.offset x:e697a5e697a5ede697a561 0 -5 = 7
+utf8.len x:c3a9c3a961d2 9 -3 ! invalid argument #2 to 'len' (initial position out of string)
+utf8.codepoint x:f6f09f9880f09f9880e697a5f09f9880 -2 11 =
+utf8.offset x:61f09f9880a1f09f9880 13 1 = nil
+utf8.len s:a -7 6 ! invalid argument #2 to 'len' (initial position out of string)
+utf8.codepoint x:e697a561f09f9880f09f9880e5c3a9 7 9 ! invalid UTF-8 code
+utf8.offset x:61c3a9f09f9880c3a961f0 4 10 = nil
+utf8.len s: -6 -8 ! invalid argument #2 to 'len' (initial position out of string)
+utf8.codepoint x:e697a5c3a99c61 9 5 =
+utf8.offset x:61f09f9880c3a9e697a5 12 5 ! initial position is a continuation byte
+utf8.len x:85f09f9880e697a561e697a5 -2 4 = 0
+utf8.codepoint x:61c3a9 12 15 ! invalid argument #3 to 'codepoint' (out of range)
+utf8.offset s: -8 -7 ! invalid argument #3 to 'offset' (position out of range)
+utf8.len x:f09f9880f09f9880f5 -8 12 ! invalid argument #3 to 'len' (final position out of string)
+utf8.codepoint x:e697a5fae697a5 -6 6 ! invalid UTF-8 code
+utf8.offset x:c3a9e697a5c4f09f9880c3a9f09f9880 5 0 ! invalid argument #3 to 'offset' (position out of range)
+utf8.len x:e697a5e697a5 -7 0 ! invalid argument #2 to 'len' (initial position out of string)
+utf8.codepoint x:61e697a5c3a9c3a961e697a5 12 12 ! invalid UTF-8 code
+utf8.offset x:e9 -8 -6 ! invalid argument #3 to 'offset' (position out of range)
+utf8.len x:c3a9e697a5f09f9880eb61f09f9880f09f9880 -6 12 = 0
+utf8.codepoint x:e697a5f09f988061 6 1 =
+utf8.offset x:f09f9880e697a5 -7 5 = nil
+utf8.len x:f9c3a9e697a561e697a5c3a9 3 -4 = nil 3
+utf8.codepoint x:619dc3a9e697a59561 -8 10 ! invalid argument #3 to 'codepoint' (out of range)
+os.date x:212561 0 = s:Thu
+os.date x:212561 -1 = s:Wed
+os.date x:212561 -86400 = s:Wed
+os.date x:212561 0.5 = s:Thu
+os.date x:212561 -0.5 = s:Thu
+os.date x:212561 nan = s:Thu
+os.date x:212561 951782400 = s:Tue
+os.date x:212561 951868799 = s:Tue
+os.date x:212561 1779287445 = s:Wed
+os.date x:212561 1798675199 = s:Wed
+os.date x:212561 1798675200 = s:Thu
+os.date x:212561 4102444800 = s:Fri
+os.date x:212561 253402300799 = s:Fri
+os.date x:212541 0 = s:Thursday
+os.date x:212541 -1 = s:Wednesday
+os.date x:212541 -86400 = s:Wednesday
+os.date x:212541 0.5 = s:Thursday
+os.date x:212541 -0.5 = s:Thursday
+os.date x:212541 nan = s:Thursday
+os.date x:212541 951782400 = s:Tuesday
+os.date x:212541 951868799 = s:Tuesday
+os.date x:212541 1779287445 = s:Wednesday
+os.date x:212541 1798675199 = s:Wednesday
+os.date x:212541 1798675200 = s:Thursday
+os.date x:212541 4102444800 = s:Friday
+os.date x:212541 253402300799 = s:Friday
+os.date x:212562 0 = s:Jan
+os.date x:212562 -1 = s:Dec
+os.date x:212562 -86400 = s:Dec
+os.date x:212562 0.5 = s:Jan
+os.date x:212562 -0.5 = s:Jan
+os.date x:212562 nan = s:Jan
+os.date x:212562 951782400 = s:Feb
+os.date x:212562 951868799 = s:Feb
+os.date x:212562 1779287445 = s:May
+os.date x:212562 1798675199 = s:Dec
+os.date x:212562 1798675200 = s:Dec
+os.date x:212562 4102444800 = s:Jan
+os.date x:212562 253402300799 = s:Dec
+os.date x:212542 0 = s:January
+os.date x:212542 -1 = s:December
+os.date x:212542 -86400 = s:December
+os.date x:212542 0.5 = s:January
+os.date x:212542 -0.5 = s:January
+os.date x:212542 nan = s:January
+os.date x:212542 951782400 = s:February
+os.date x:212542 951868799 = s:February
+os.date x:212542 1779287445 = s:May
+os.date x:212542 1798675199 = s:December
+os.date x:212542 1798675200 = s:December
+os.date x:212542 4102444800 = s:January
+os.date x:212542 253402300799 = s:December
+os.date x:212563 0 = x:546875204a616e2020312030303a30303a30302031393730
+os.date x:212563 -1 = x:576564204465632033312032333a35393a35392031393639
+os.date x:212563 -86400 = x:576564204465632033312030303a30303a30302031393639
+os.date x:212563 0.5 = x:546875204a616e2020312030303a30303a30302031393730
+os.date x:212563 -0.5 = x:546875204a616e2020312030303a30303a30302031393730
+os.date x:212563 nan = x:546875204a616e2020312030303a30303a30302031393730
+os.date x:212563 951782400 = x:547565204665622032392030303a30303a30302032303030
+os.date x:212563 951868799 = x:547565204665622032392032333a35393a35392032303030
+os.date x:212563 1779287445 = x:576564204d61792032302031343a33303a34352032303236
+os.date x:212563 1798675199 = x:576564204465632033302032333a35393a35392032303236
+os.date x:212563 1798675200 = x:546875204465632033312030303a30303a30302032303236
+os.date x:212563 4102444800 = x:467269204a616e2020312030303a30303a30302032313030
+os.date x:212563 253402300799 = x:467269204465632033312032333a35393a35392039393939
+os.date x:212564 0 = s:01
+os.date x:212564 -1 = s:31
+os.date x:212564 -86400 = s:31
+os.date x:212564 0.5 = s:01
+os.date x:212564 -0.5 = s:01
+os.date x:212564 nan = s:01
+os.date x:212564 951782400 = s:29
+os.date x:212564 951868799 = s:29
+os.date x:212564 1779287445 = s:20
+os.date x:212564 1798675199 = s:30
+os.date x:212564 1798675200 = s:31
+os.date x:212564 4102444800 = s:01
+os.date x:212564 253402300799 = s:31
+os.date x:212548 0 = s:00
+os.date x:212548 -1 = s:23
+os.date x:212548 -86400 = s:00
+os.date x:212548 0.5 = s:00
+os.date x:212548 -0.5 = s:00
+os.date x:212548 nan = s:00
+os.date x:212548 951782400 = s:00
+os.date x:212548 951868799 = s:23
+os.date x:212548 1779287445 = s:14
+os.date x:212548 1798675199 = s:23
+os.date x:212548 1798675200 = s:00
+os.date x:212548 4102444800 = s:00
+os.date x:212548 253402300799 = s:23
+os.date x:212549 0 = s:12
+os.date x:212549 -1 = s:11
+os.date x:212549 -86400 = s:12
+os.date x:212549 0.5 = s:12
+os.date x:212549 -0.5 = s:12
+os.date x:212549 nan = s:12
+os.date x:212549 951782400 = s:12
+os.date x:212549 951868799 = s:11
+os.date x:212549 1779287445 = s:02
+os.date x:212549 1798675199 = s:11
+os.date x:212549 1798675200 = s:12
+os.date x:212549 4102444800 = s:12
+os.date x:212549 253402300799 = s:11
+os.date x:21256a 0 = s:001
+os.date x:21256a -1 = s:365
+os.date x:21256a -86400 = s:365
+os.date x:21256a 0.5 = s:001
+os.date x:21256a -0.5 = s:001
+os.date x:21256a nan = s:001
+os.date x:21256a 951782400 = s:060
+os.date x:21256a 951868799 = s:060
+os.date x:21256a 1779287445 = s:140
+os.date x:21256a 1798675199 = s:364
+os.date x:21256a 1798675200 = s:365
+os.date x:21256a 4102444800 = s:001
+os.date x:21256a 253402300799 = s:365
+os.date x:21256d 0 = s:01
+os.date x:21256d -1 = s:12
+os.date x:21256d -86400 = s:12
+os.date x:21256d 0.5 = s:01
+os.date x:21256d -0.5 = s:01
+os.date x:21256d nan = s:01
+os.date x:21256d 951782400 = s:02
+os.date x:21256d 951868799 = s:02
+os.date x:21256d 1779287445 = s:05
+os.date x:21256d 1798675199 = s:12
+os.date x:21256d 1798675200 = s:12
+os.date x:21256d 4102444800 = s:01
+os.date x:21256d 253402300799 = s:12
+os.date x:21254d 0 = s:00
+os.date x:21254d -1 = s:59
+os.date x:21254d -86400 = s:00
+os.date x:21254d 0.5 = s:00
+os.date x:21254d -0.5 = s:00
+os.date x:21254d nan = s:00
+os.date x:21254d 951782400 = s:00
+os.date x:21254d 951868799 = s:59
+os.date x:21254d 1779287445 = s:30
+os.date x:21254d 1798675199 = s:59
+os.date x:21254d 1798675200 = s:00
+os.date x:21254d 4102444800 = s:00
+os.date x:21254d 253402300799 = s:59
+os.date x:212570 0 = s:AM
+os.date x:212570 -1 = s:PM
+os.date x:212570 -86400 = s:AM
+os.date x:212570 0.5 = s:AM
+os.date x:212570 -0.5 = s:AM
+os.date x:212570 nan = s:AM
+os.date x:212570 951782400 = s:AM
+os.date x:212570 951868799 = s:PM
+os.date x:212570 1779287445 = s:PM
+os.date x:212570 1798675199 = s:PM
+os.date x:212570 1798675200 = s:AM
+os.date x:212570 4102444800 = s:AM
+os.date x:212570 253402300799 = s:PM
+os.date x:212553 0 = s:00
+os.date x:212553 -1 = s:59
+os.date x:212553 -86400 = s:00
+os.date x:212553 0.5 = s:00
+os.date x:212553 -0.5 = s:00
+os.date x:212553 nan = s:00
+os.date x:212553 951782400 = s:00
+os.date x:212553 951868799 = s:59
+os.date x:212553 1779287445 = s:45
+os.date x:212553 1798675199 = s:59
+os.date x:212553 1798675200 = s:00
+os.date x:212553 4102444800 = s:00
+os.date x:212553 253402300799 = s:59
+os.date x:212555 0 = s:00
+os.date x:212555 -1 = s:52
+os.date x:212555 -86400 = s:52
+os.date x:212555 0.5 = s:00
+os.date x:212555 -0.5 = s:00
+os.date x:212555 nan = s:00
+os.date x:212555 951782400 = s:09
+os.date x:212555 951868799 = s:09
+os.date x:212555 1779287445 = s:20
+os.date x:212555 1798675199 = s:52
+os.date x:212555 1798675200 = s:52
+os.date x:212555 4102444800 = s:00
+os.date x:212555 253402300799 = s:52
+os.date x:212577 0 = s:4
+os.date x:212577 -1 = s:3
+os.date x:212577 -86400 = s:3
+os.date x:212577 0.5 = s:4
+os.date x:212577 -0.5 = s:4
+os.date x:212577 nan = s:4
+os.date x:212577 951782400 = s:2
+os.date x:212577 951868799 = s:2
+os.date x:212577 1779287445 = s:3
+os.date x:212577 1798675199 = s:3
+os.date x:212577 1798675200 = s:4
+os.date x:212577 4102444800 = s:5
+os.date x:212577 253402300799 = s:5
+os.date x:212557 0 = s:00
+os.date x:212557 -1 = s:52
+os.date x:212557 -86400 = s:52
+os.date x:212557 0.5 = s:00
+os.date x:212557 -0.5 = s:00
+os.date x:212557 nan = s:00
+os.date x:212557 951782400 = s:09
+os.date x:212557 951868799 = s:09
+os.date x:212557 1779287445 = s:20
+os.date x:212557 1798675199 = s:52
+os.date x:212557 1798675200 = s:52
+os.date x:212557 4102444800 = s:00
+os.date x:212557 253402300799 = s:52
+os.date x:212578 0 = x:30312f30312f3730
+os.date x:212578 -1 = x:31322f33312f3639
+os.date x:212578 -86400 = x:31322f33312f3639
+os.date x:212578 0.5 = x:30312f30312f3730
+os.date x:212578 -0.5 = x:30312f30312f3730
+os.date x:212578 nan = x:30312f30312f3730
+os.date x:212578 951782400 = x:30322f32392f3030
+os.date x:212578 951868799 = x:30322f32392f3030
+os.date x:212578 1779287445 = x:30352f32302f3236
+os.date x:212578 1798675199 = x:31322f33302f3236
+os.date x:212578 1798675200 = x:31322f33312f3236
+os.date x:212578 4102444800 = x:30312f30312f3030
+os.date x:212578 253402300799 = x:31322f33312f3939
+os.date x:212558 0 = x:30303a30303a3030
+os.date x:212558 -1 = x:32333a35393a3539
+os.date x:212558 -86400 = x:30303a30303a3030
+os.date x:212558 0.5 = x:30303a30303a3030
+os.date x:212558 -0.5 = x:30303a30303a3030
+os.date x:212558 nan = x:30303a30303a3030
+os.date x:212558 951782400 = x:30303a30303a3030
+os.date x:212558 951868799 = x:32333a35393a3539
+os.date x:212558 1779287445 = x:31343a33303a3435
+os.date x:212558 1798675199 = x:32333a35393a3539
+os.date x:212558 1798675200 = x:30303a30303a3030
+os.date x:212558 4102444800 = x:30303a30303a3030
+os.date x:212558 253402300799 = x:32333a35393a3539
+os.date x:212579 0 = s:70
+os.date x:212579 -1 = s:69
+os.date x:212579 -86400 = s:69
+os.date x:212579 0.5 = s:70
+os.date x:212579 -0.5 = s:70
+os.date x:212579 nan = s:70
+os.date x:212579 951782400 = s:00
+os.date x:212579 951868799 = s:00
+os.date x:212579 1779287445 = s:26
+os.date x:212579 1798675199 = s:26
+os.date x:212579 1798675200 = s:26
+os.date x:212579 4102444800 = s:00
+os.date x:212579 253402300799 = s:99
+os.date x:212559 0 = s:1970
+os.date x:212559 -1 = s:1969
+os.date x:212559 -86400 = s:1969
+os.date x:212559 0.5 = s:1970
+os.date x:212559 -0.5 = s:1970
+os.date x:212559 nan = s:1970
+os.date x:212559 951782400 = s:2000
+os.date x:212559 951868799 = s:2000
+os.date x:212559 1779287445 = s:2026
+os.date x:212559 1798675199 = s:2026
+os.date x:212559 1798675200 = s:2026
+os.date x:212559 4102444800 = s:2100
+os.date x:212559 253402300799 = s:9999
+os.date x:21257a 0 = s:+0000
+os.date x:21257a -1 = s:+0000
+os.date x:21257a -86400 = s:+0000
+os.date x:21257a 0.5 = s:+0000
+os.date x:21257a -0.5 = s:+0000
+os.date x:21257a nan = s:+0000
+os.date x:21257a 951782400 = s:+0000
+os.date x:21257a 951868799 = s:+0000
+os.date x:21257a 1779287445 = s:+0000
+os.date x:21257a 1798675199 = s:+0000
+os.date x:21257a 1798675200 = s:+0000
+os.date x:21257a 4102444800 = s:+0000
+os.date x:21257a 253402300799 = s:+0000
+os.date x:21255a 0 = s:GMT
+os.date x:21255a -1 = s:GMT
+os.date x:21255a -86400 = s:GMT
+os.date x:21255a 0.5 = s:GMT
+os.date x:21255a -0.5 = s:GMT
+os.date x:21255a nan = s:GMT
+os.date x:21255a 951782400 = s:GMT
+os.date x:21255a 951868799 = s:GMT
+os.date x:21255a 1779287445 = s:GMT
+os.date x:21255a 1798675199 = s:GMT
+os.date x:21255a 1798675200 = s:GMT
+os.date x:21255a 4102444800 = s:GMT
+os.date x:21255a 253402300799 = s:GMT
+os.date x:212525 86400 = x:25
+os.date x:2125 86400 = x:25
+os.date x:216125 86400 = x:6125
+os.date x:212551 86400 ! invalid argument #1 to 'date' (invalid conversion specifier)
+os.date x:212565 86400 ! invalid argument #1 to 'date' (invalid conversion specifier)
+os.date x:21254578 86400 ! invalid argument #1 to 'date' (invalid conversion specifier)
+os.date x:21 86400 = s:
+os.date x:2125642564 86400 = s:0202
+os.date x:212a7478 86400 = x:2a7478
+os.date x:2551 86400 ! invalid argument #1 to 'date' (invalid conversion specifier)
+os.date x:25 86400 = x:25
+os.date s:x -1 = nil
+os.date s:x t: ! invalid argument #2 to 'date' (number expected, got table)
+os.date s:x s:y ! invalid argument #2 to 'date' (number expected, got string)
+os.date s:x s:86400 = s:x
+os.date t: ! invalid argument #1 to 'date' (string expected, got table)
+os.date s:x nil = s:x
+os.date 5 0 = s:5
+os.difftime ! missing argument #1 to 'difftime' (number expected)
+os.difftime 5 = 5
+os.difftime 5 2 = 3
+os.difftime 5.7 2.9 = 3
+os.difftime -5.7 2.9 = -7
+os.difftime nan 1 = -1
+os.difftime 1e300 1 = 9223372036854776000
+os.difftime 5 nil = 5
+os.difftime 5 s:x ! invalid argument #2 to 'difftime' (number expected, got string)
+os.difftime nil ! invalid argument #1 to 'difftime' (number expected, got nil)
+os.difftime s:5 s:2 = 3
+os.time 5 ! invalid argument #1 to 'time' (table expected, got number)
+os.time s:x ! invalid argument #1 to 'time' (table expected, got string)
+os.time true ! invalid argument #1 to 'time' (table expected, got boolean)
+os.time t: ! field 'day' missing in date table
+os.time d:day=1 ! field 'month' missing in date table
+os.time d:day=1,month=1 ! field 'year' missing in date table
+os.time d:month=1,year=1970 ! field 'day' missing in date table
+os.time d:year=1970,month=1,day=1 = 43200
+os.time d:year=1970,month=1,day=1,hour=0 = 0
+os.time d:year=1970,month=1,day=1,hour=0,sec=-1 = nil
+os.time d:year=1970,month=1,day=2,hour=-25 = nil
+os.time d:year=1970,month=1,day=1,hour=25,min=-600 = 54000
+os.time d:year=1969,month=12,day=31 = nil
+os.time d:year=70,month=1,day=2 = nil
+os.time d:year=nan,month=1,day=1 = nil
+os.time d:year=2020,month=1.9,day=2.9,hour=1.9 = 1577926800
+os.time d:year=s:2020,month=s:1,day=s:2.7 = 1577966400
+os.time d:year=s:x,month=1,day=1 ! field 'year' missing in date table
+os.time d:year=2020,month=1,day=1,min=s:x,sec=true = 1577880000
+os.time d:year=2020,month=2,day=30 = 1583064000
+os.time d:year=2020,month=1,day=0 = 1577793600
+os.time d:year=2020,month=1,day=2000000000 = 172801577793600
+os.time d:year=2020,month=-20,day=1 = 1522584000
+os.time d:year=2020,month=-19,day=1 = 1525176000
+os.time d:year=2020,month=-18,day=1 = 1527854400
+os.time d:year=2020,month=-17,day=1 = 1530446400
+os.time d:year=2020,month=-16,day=1 = 1533124800
+os.time d:year=2020,month=-15,day=1 = 1535803200
+os.time d:year=2020,month=-14,day=1 = 1538395200
+os.time d:year=2020,month=-13,day=1 = 1541073600
+os.time d:year=2020,month=-12,day=1 = 1543665600
+os.time d:year=2020,month=-11,day=1 = 1546344000
+os.time d:year=2020,month=-10,day=1 = 1548849600
+os.time d:year=2020,month=-9,day=1 = 1551441600
+os.time d:year=2020,month=-8,day=1 = 1554120000
+os.time d:year=2020,month=-7,day=1 = 1556712000
+os.time d:year=2020,month=-6,day=1 = 1559390400
+os.time d:year=2020,month=-5,day=1 = 1561982400
+os.time d:year=2020,month=-4,day=1 = 1564660800
+os.time d:year=2020,month=-3,day=1 = 1567339200
+os.time d:year=2020,month=-2,day=1 = 1569931200
+os.time d:year=2020,month=-1,day=1 = 1572609600
+os.time d:year=2020,month=0,day=1 = 1575201600
+os.time d:year=2020,month=1,day=1 = 1577880000
+os.time d:year=2020,month=2,day=1 = 1580558400
+os.time d:year=2020,month=3,day=1 = 1583064000
+os.time d:year=2020,month=4,day=1 = 1585742400
+os.time d:year=2020,month=5,day=1 = 1588334400
+os.time d:year=2020,month=6,day=1 = 1591012800
+os.time d:year=2020,month=7,day=1 = 1593604800
+os.time d:year=2020,month=8,day=1 = 1596283200
+os.time d:year=2020,month=9,day=1 = 1598961600
+os.time d:year=2020,month=10,day=1 = 1601553600
+os.time d:year=2020,month=11,day=1 = 1604232000
+os.time d:year=2020,month=12,day=1 = 1606824000
+os.time d:year=2020,month=13,day=1 = 1609502400
+os.time d:year=2020,month=14,day=1 = 1612180800
+os.time d:year=2020,month=15,day=1 = 1614600000
+os.time d:year=2020,month=16,day=1 = 1617278400
+os.time d:year=2020,month=17,day=1 = 1619870400
+os.time d:year=2020,month=18,day=1 = 1622548800
+os.time d:year=2020,month=19,day=1 = 1625140800
+os.date x:2125592d256d2d25642025483a254d3a255320255520255720257720256a 5914822227 = x:323135372d30362d30372031343a31303a3237203233203233203220313538
+os.time d:year=1997,month=-10,day=63,hour=86,min=-51,sec=1653 = 828711393
+os.date x:2125592d256d2d25642025483a254d3a255320255520255720257720256a 5981119528 = x:323135392d30372d31342032323a30353a3238203237203238203620313935
+os.time d:year=2052,month=4,day=27,hour=89,min=156,sec=318 = 2598118878
+os.date x:2125592d256d2d25642025483a254d3a255320255520255720257720256a 7787620063 = x:323231362d31302d31322031313a34373a3433203430203431203620323836
+os.time d:year=2010,month=50,day=-58,hour=-32,min=22,sec=842 = 1386002162
+os.date x:2125592d256d2d25642025483a254d3a255320255520255720257720256a 8232859355 = x:323233302d31312d32312031373a32323a3335203437203436203020333235
+os.time d:year=2160,month=-4,day=-55,hour=123,min=155,sec=1202 = 5978210102
+os.date x:2125592d256d2d25642025483a254d3a255320255520255720257720256a 8439107191 = x:323233372d30362d30342032303a32363a3331203233203232203020313535
+os.time d:year=2218,month=-23,day=-8,hour=26,min=104,sec=7248 = 7762283088
+os.date x:2125592d256d2d25642025483a254d3a255320255520255720257720256a 3235150296 = x:323037322d30372d30372032303a35313a3336203237203237203420313839
+os.time d:year=2155,month=11,day=122,hour=11,min=164,sec=2445 = 5874819885
+os.date x:2125592d256d2d25642025483a254d3a255320255520255720257720256a 8341229425 = x:323233342d30342d32392030303a31303a3235203137203137203220313139
+os.time d:year=2028,month=50,day=84,hour=51,min=43,sec=6334 = 1966570114
+os.date x:2125592d256d2d25642025483a254d3a255320255520255720257720256a 3178229993 = x:323037302d30392d31382030313a33393a3533203337203337203420323631
+os.time d:year=2056,month=23,day=-40,hour=114,min=248,sec=461 = 2768681741
+os.date x:2125592d256d2d25642025483a254d3a255320255520255720257720256a 5421322203 = x:323134312d31302d31372031383a35303a3033203432203432203220323930
+os.time d:year=2202,month=33,day=42,hour=116,min=108,sec=7715 = 7409318195
+os.date x:2125592d256d2d25642025483a254d3a255320255520255720257720256a 3766560321 = x:323038392d30352d31302031303a34353a3231203139203139203220313330
+os.time d:year=2092,month=59,day=-31,hour=40,min=294,sec=6925 = 3999970165
+os.date x:2125592d256d2d25642025483a254d3a255320255520255720257720256a 1250514349 = x:323030392d30382d31372031333a30353a3439203333203333203120323239
+os.time d:year=2110,month=-17,day=4,hour=10,min=-66,sec=422 = 4370835662
+os.date x:2125592d256d2d25642025483a254d3a255320255520255720257720256a 6784473470 = x:323138342d31322d32372032333a35373a3530203532203532203120333632
+os.time d:year=2226,month=15,day=97,hour=-2,min=201,sec=2732 = 8123508392
+os.date x:2125592d256d2d25642025483a254d3a255320255520255720257720256a 5287180974 = x:323133372d30372d31382030353a32323a3534203238203238203420313939
+os.time d:year=2143,month=28,day=28,hour=66,min=114,sec=4735 = 5532873175
+os.date x:2125592d256d2d25642025483a254d3a255320255520255720257720256a 4974845590 = x:323132372d30382d32352030353a33333a3130203334203334203120323337
+os.time d:year=2146,month=-6,day=114,hour=40,min=48,sec=1471 = 5545473151
+os.date x:2125592d256d2d25642025483a254d3a255320255520255720257720256a 1063814615 = x:323030332d30392d31372031363a30333a3335203337203337203320323630
+os.time d:year=2221,month=57,day=-14,hour=-23,min=254,sec=3781 = 8066672221
+os.date x:2125592d256d2d25642025483a254d3a255320255520255720257720256a 3514959039 = x:323038312d30352d32302030393a33303a3339203230203230203220313430
+os.time d:year=1981,month=-19,day=130,hour=-24,min=211,sec=5770 = 305442430
+os.date x:2125592d256d2d25642025483a254d3a255320255520255720257720256a 349555506 = x:313938312d30312d32382031383a34353a3036203034203034203320303238
+os.time d:year=2182,month=-17,day=-23,hour=11,min=-38,sec=322 = 6640655242
+os.date x:2125592d256d2d25642025483a254d3a255320255520255720257720256a 7846751795 = x:323231382d30382d32372032313a31363a3335203334203334203420323339
+os.time d:year=2106,month=58,day=111,hour=75,min=216,sec=7620 = 4451359380
+os.date x:2125592d256d2d25642025483a254d3a255320255520255720257720256a 4892237873 = x:323132352d30312d31312030323a35373a3533203031203032203420303131
+os.time d:year=2265,month=37,day=-50,hour=-19,min=177,sec=5938 = 9399490558
+os.date x:2125592d256d2d25642025483a254d3a255320255520255720257720256a 5099278168 = x:323133312d30382d30342031303a30393a3238203330203331203620323136
+os.time d:year=2002,month=4,day=-39,hour=-25,min=175,sec=6695 = 1014090395
+os.date x:2125592d256d2d25642025483a254d3a255320255520255720257720256a 549175133 = x:313938372d30352d32382030343a33383a3533203231203231203420313438
+os.time d:year=2241,month=44,day=4,hour=139,min=-87,sec=1489 = 8665725469
+os.date x:2125592d256d2d25642025483a254d3a255320255520255720257720256a 7635172562 = x:323231312d31322d31342030313a31363a3032203439203439203620333438
+os.time d:year=2202,month=43,day=51,hour=101,min=92,sec=6655 = 7436218975
+os.date x:2125592d256d2d25642025483a254d3a255320255520255720257720256a 968985701 = x:323030302d30392d31352030323a34313a3431203337203337203520323539
+os.time d:year=2065,month=-15,day=54,hour=96,min=208,sec=8295 = 2960775975
+os.date x:2125592d256d2d25642025483a254d3a255320255520255720257720256a 7299593725 = x:323230312d30342d32362030303a35353a3235203137203136203020313136
+os.time d:year=2160,month=21,day=16,hour=77,min=136,sec=8883 = 6050022243
+os.date x:2125592d256d2d25642025483a254d3a255320255520255720257720256a 7565030611 = x:323230392d30392d32332030353a32333a3331203338203338203620323636
+os.time d:year=2050,month=9,day=33,hour=-11,min=78,sec=1036 = 2548334116
+os.date x:2125592d256d2d25642025483a254d3a255320255520255720257720256a 1384694609 = x:323031332d31312d31372031333a32333a3239203436203435203020333231
+os.time d:year=2050,month=9,day=97,hour=80,min=114,sec=7735 = 2554200175
+os.date x:2125592d256d2d25642025483a254d3a255320255520255720257720256a 3966363007 = x:323039352d30392d30382032333a33303a3037203336203336203420323531
+os.time d:year=2136,month=-24,day=67,hour=-14,min=-19,sec=1589 = 5178334049
+os.date x:2125592d256d2d25642025483a254d3a255320255520255720257720256a 3861464738 = x:323039322d30352d31322032313a30353a3338203139203139203120313333
+os.time d:year=2195,month=54,day=-30,hour=-33,min=-8,sec=2611 = 7236833731
+os.date x:2125592d256d2d25642025483a254d3a255320255520255720257720256a 1233648385 = x:323030392d30322d30332030383a30363a3235203035203035203220303334
+os.time d:year=1984,month=17,day=-23,hour=16,min=-64,sec=1938 = 481735698
+os.date x:2125592d256d2d25642025483a254d3a255320255520255720257720256a 3975008317 = x:323039352d31322d31382030303a35383a3337203531203530203020333532
+os.time d:year=2001,month=16,day=-10,hour=108,min=220,sec=7946 = 1017078746
+os.date x:2125592d256d2d25642025483a254d3a255320255520255720257720256a 2318038970 = x:323034332d30362d31362030333a34323a3530203234203234203220313637
+os.time d:year=2256,month=29,day=128,hour=88,min=151,sec=7261 = 9110089921
+os.date x:2125592d256d2d25642025483a254d3a255320255520255720257720256a 6767171571 = x:323138342d30362d31302031373a35323a3531203233203233203420313632
+os.time d:year=1994,month=45,day=124,hour=30,min=111,sec=527 = 883814387
+os.date x:2125592d256d2d25642025483a254d3a255320255520255720257720256a 6725531763 = x:323138332d30322d31342031393a31363a3033203036203036203520303435
+os.time d:year=2072,month=36,day=108,hour=109,min=290,sec=1243 = 3320503843
+os.date x:2125592d256d2d25642025483a254d3a255320255520255720257720256a 3390951761 = x:323037372d30362d31352030333a30323a3431203234203234203220313636
+os.time d:year=2078,month=-19,day=56,hour=129,min=-43,sec=-80 = 3360730540
+os.date x:2125592d256d2d25642025483a254d3a255320255520255720257720256a 6442364577 = x:323137342d30322d32342030393a34323a3537203038203038203420303535
+os.time d:year=2185,month=-11,day=41,hour=138,min=205,sec=2412 = 6757164312
+os.date x:2125592d256d2d25642025483a254d3a255320255520255720257720256a 8122790738 = x:323232372d30352d32372031383a34353a3338203231203231203020313437
+os.time d:year=1970,month=24,day=71,hour=121,min=258,sec=3032 = 66895712
+os.date x:2125592d256d2d25642025483a254d3a255320255520255720257720256a 5818111411 = x:323135342d30352d31352030363a30333a3331203139203139203320313335
+os.time d:year=2020,month=11,day=1,hour=-60,min=0,sec=6818 = 1603979618
+os.date x:2125592d256d2d25642025483a254d3a255320255520255720257720256a 4621117704 = x:323131362d30362d30392030333a34383a3234203233203233203220313631
+os.time d:year=2139,month=-30,day=-30,hour=49,min=74,sec=5711 = 5249072951
+os.date x:2125592d256d2d25642025483a254d3a255320255520255720257720256a 5854212736 = x:323135352d30372d30372030323a31323a3136203237203237203120313838
+os.time d:year=2038,month=30,day=-32,hour=41,min=85,sec=4872 = 2219427972
+os.date x:2125592d256d2d25642025483a254d3a255320255520255720257720256a 7632287803 = x:323231312d31312d31302031353a35363a3433203435203434203020333134
+os.time d:year=2266,month=15,day=-44,hour=67,min=-44,sec=5360 = 9373866320
+os.date x:2125592d256d2d25642025483a254d3a255320255520255720257720256a 5756035215 = x:323135322d30352d32362031383a34303a3135203231203231203520313437
+os.time d:year=2195,month=-3,day=113,hour=47,min=-8,sec=3085 = 7099659805
+os.date x:2125592d256d2d25642025483a254d3a255320255520255720257720256a 6894638736 = x:323138382d30362d32352030313a32353a3336203235203235203320313737
+os.time d:year=2095,month=42,day=120,hour=2,min=227,sec=8738 = 4062730358
+os.date x:2125592d256d2d25642025483a254d3a255320255520255720257720256a 2162415364 = x:323033382d30372d31302032323a35363a3034203237203237203620313931
+os.time d:year=2242,month=35,day=53,hour=4,min=-23,sec=3449 = 8677427669
+os.date x:2125592d256d2d25642025483a254d3a255320255520255720257720256a 2075528807 = x:323033352d31302d30392030373a34363a3437203430203431203220323832
+os.time d:year=1975,month=27,day=113,hour=76,min=221,sec=8544 = 235994604
+os.date x:2125592d256d2d25642025483a254d3a255320255520255720257720256a 4288282897 = x:323130352d31312d32312032313a34313a3337203436203436203620333235
+os.time d:year=1979,month=-18,day=91,hour=2,min=273,sec=5921 = 241776701
+os.date x:2125592d256d2d25642025483a254d3a255320255520255720257720256a 748580201 = x:313939332d30392d32312030323a35363a3431203338203338203220323634
+os.time d:year=2050,month=52,day=104,hour=119,min=272,sec=8317 = 2667966637
+os.date x:2125592d256d2d25642025483a254d3a255320255520255720257720256a 4702850630 = x:323131392d30312d31312030333a32333a3530203032203032203320303131
+os.time d:year=2083,month=56,day=-19,hour=-12,min=14,sec=4064 = 3708768104
+os.date x:2125592d256d2d25642025483a254d3a255320255520255720257720256a 6187445609 = x:323136362d30312d32362032323a35333a3239203034203033203020303236
+os.time d:year=2208,month=8,day=106,hour=-19,min=-41,sec=2765 = 7537899905
+os.date x:2125592d256d2d25642025483a254d3a255320255520255720257720256a 6055497356 = x:323136312d31312d32312031383a33353a3536203436203436203620333235
+os.time d:year=1973,month=6,day=-5,hour=13,min=86,sec=4457 = 107278817
+os.date x:2125592d256d2d25642025483a254d3a255320255520255720257720256a 5490751572 = x:323134332d31322d33302030383a34363a3132203532203532203120333634
+os.time d:year=2014,month=-16,day=7,hour=43,min=84,sec=2764 = 1344460204
+os.date x:2125592d256d2d25642025483a254d3a255320255520255720257720256a 4019099890 = x:323039372d30352d31312030383a33383a3130203138203138203620313331
+os.time d:year=2151,month=-17,day=-20,hour=44,min=44,sec=3483 = 5662734123
+os.date x:2125592d256d2d25642025483a254d3a255320255520255720257720256a 6325674370 = x:323137302d30362d31342031393a34363a3130203233203234203420313635
+os.time d:year=2034,month=55,day=64,hour=102,min=280,sec=3610 = 2167386010
+os.date x:2125592d256d2d25642025483a254d3a255320255520255720257720256a 5055783680 = x:323133302d30332d31392030303a32313a3230203132203131203020303738
+os.time d:year=1976,month=21,day=91,hour=-46,min=159,sec=517 = 249540457
+os.date x:2125592d256d2d25642025483a254d3a255320255520255720257720256a 2459314396 = x:323034372d31322d30372030363a35333a3136203438203438203620333431
+os.time d:year=2174,month=11,day=10,hour=37,min=249,sec=2886 = 6464858226
+os.date x:2125592d256d2d25642025483a254d3a255320255520255720257720256a 1786882540 = x:323032362d30382d31362031323a31353a3430203333203332203020323238
+os.time d:year=1981,month=-25,day=80,hour=134,min=-72,sec=4356 = 286034436
+os.date x:2125592d256d2d25642025483a254d3a255320255520255720257720256a 780564538 = x:313939342d30392d32362030373a32383a3538203339203339203120323639
+os.time d:year=2024,month=24,day=0,hour=114,min=130,sec=8004 = 1764887004
+os.date x:2125592d256d2d25642025483a254d3a255320255520255720257720256a 3170927765 = x:323037302d30362d32352031333a31363a3035203235203235203320313736
+os.time d:year=1995,month=8,day=101,hour=79,min=85,sec=5688 = 816170388
+os.date x:2125592d256d2d25642025483a254d3a255320255520255720257720256a 2502623253 = x:323034392d30342d32312031333a30373a3333203136203136203320313131
+os.time d:year=2241,month=41,day=120,hour=125,min=153,sec=6741 = 8667768321
+os.date x:2125592d256d2d25642025483a254d3a255320255520255720257720256a 2807229722 = x:323035382d31322d31362030323a30323a3032203530203530203120333530
+os.time d:year=2197,month=-26,day=57,hour=60,min=-5,sec=5553 = 7097462853
+os.date x:2125592d256d2d25642025483a254d3a255320255520255720257720256a 8217680467 = x:323233302d30352d33302030313a30313a3037203232203231203020313530
+os.time d:year=2116,month=53,day=-36,hour=-52,min=133,sec=3998 = 4740592778
+os.date x:2125592d256d2d25642025483a254d3a255320255520255720257720256a 3647407930 = x:323038352d30372d33312030383a35323a3130203330203331203220323132
+os.time d:year=2135,month=52,day=-32,hour=-54,min=80,sec=3122 = 5337864722
+os.date x:2125592d256d2d25642025483a254d3a255320255520255720257720256a 5839031537 = x:323135352d30312d31322030393a31323a3137203032203031203020303132
+os.time d:year=2136,month=16,day=-39,hour=19,min=12,sec=8288 = 5274451808
+os.date x:2125592d256d2d25642025483a254d3a255320255520255720257720256a 39834290 = x:313937312d30342d30372030313a30343a3530203134203134203320303937
+os.time d:year=2151,month=28,day=9,hour=46,min=251,sec=4983 = 5783628843
+os.date x:2125592d256d2d25642025483a254d3a255320255520255720257720256a 4309613997 = x:323130362d30372d32362031383a35393a3537203330203330203120323037
+os.time d:year=2096,month=-16,day=65,hour=-3,min=-19,sec=8043 = 3936984903
+os.date x:2125592d256d2d25642025483a254d3a255320255520255720257720256a 4546519253 = x:323131342d30312d32372031383a30303a3533203033203034203620303237
+os.time d:year=2119,month=56,day=66,hour=47,min=7,sec=2721 = 4852309941
+os.date x:2125592d256d2d25642025483a254d3a255320255520255720257720256a 3271566429 = x:323037332d30392d30322030383a32373a3039203335203335203620323435
+os.time d:year=2122,month=23,day=21,hour=29,min=143,sec=8562 = 4856319942
+os.date x:2125592d256d2d25642025483a254d3a255320255520255720257720256a 2284449751 = x:323034322d30352d32332030393a32323a3331203230203230203520313433
+os.time d:year=1980,month=11,day=-18,hour=12,min=-2,sec=6325 = 340292605
+os.date x:2125592d256d2d25642025483a254d3a255320255520255720257720256a 8312130316 = x:323233332d30352d32372030353a30353a3136203231203231203120313437
+os.time d:year=2079,month=-14,day=70,hour=7,min=-29,sec=2333 = 3406259393
+os.date x:2125592d256d2d25642025483a254d3a255320255520255720257720256a 2866802104 = x:323036302d31312d30342031333a35353a3034203434203434203420333039
+os.time d:year=2180,month=16,day=108,hour=-5,min=-94,sec=47 = 6675586007
+os.date x:2125592d256d2d25642025483a254d3a255320255520255720257720256a 1428838033 = x:323031352d30342d31322031313a32373a3133203135203134203020313032
+os.time d:year=1986,month=-3,day=60,hour=-12,min=239,sec=2521 = 499452061
+os.date x:2125592d256d2d25642025483a254d3a255320255520255720257720256a 3116781714 = x:323036382d31302d30362032303a34313a3534203430203430203620323830
+os.time d:year=2136,month=32,day=-10,hour=11,min=-36,sec=6917 = 5319001157
+os.date x:2125592d256d2d25642025483a254d3a255320255520255720257720256a 4309486482 = x:323130362d30372d32352030373a33343a3432203330203239203020323036
+os.time d:year=2005,month=51,day=8,hour=71,min=79,sec=8088 = 1236738828
+os.date x:2125592d256d2d25642025483a254d3a255320255520255720257720256a 1739427388 = x:323032352d30322d31332030363a31363a3238203036203036203420303434
+os.time d:year=2024,month=7,day=-1,hour=-58,min=-61,sec=4751 = 1719411491
+os.date x:2125592d256d2d25642025483a254d3a255320255520255720257720256a 7680473430 = x:323231332d30352d32312030383a35303a3330203230203230203520313431
+os.time d:year=2121,month=34,day=93,hour=21,min=17,sec=8736 = 4859826156
+os.date x:2125592d256d2d25642025483a254d3a255320255520255720257720256a 2996277824 = x:323036342d31322d31322030333a32333a3434203439203439203520333437
+os.time d:year=2267,month=-21,day=76,hour=-57,min=-6,sec=3046 = 9320715886
+os.date x:2125592d256d2d25642025483a254d3a255320255520255720257720256a 568053131 = x:313938382d30312d30312031363a33323a3131203030203030203520303031
+os.time d:year=2253,month=-2,day=-51,hour=25,min=181,sec=6638 = 8918315498
+os.date x:2125592d256d2d25642025483a254d3a255320255520255720257720256a 2053261269 = x:323033352d30312d32342031343a32313a3039203033203034203320303234
+os.time d:year=2114,month=55,day=75,hour=12,min=229,sec=8728 = 4692536068
+os.date x:2125592d256d2d25642025483a254d3a255320255520255720257720256a 4775439401 = x:323132312d30342d33302030363a35363a3431203137203137203320313230
+os.time d:year=2036,month=4,day=15,hour=-41,min=-15,sec=7028 = 2091688928
+os.date x:2125592d256d2d25642025483a254d3a255320255520255720257720256a 6202909997 = x:323136362d30372d32342032323a33333a3137203239203239203420323035
+os.time d:year=2130,month=-27,day=-52,hour=0,min=72,sec=2805 = 4970858325
+os.date x:2125592d256d2d25642025483a254d3a255320255520255720257720256a 4868114630 = x:323132342d30342d30362032323a30333a3530203134203134203420303937
+os.time d:year=2054,month=-24,day=17,hour=0,min=240,sec=3664 = 2586402064
+os.date x:2125592d256d2d25642025483a254d3a255320255520255720257720256a 6970583421 = x:323139302d31312d32312030313a31303a3231203437203436203020333235
+os.time d:year=2220,month=56,day=24,hour=48,min=242,sec=2735 = 8035994855
+os.date x:2125592d256d2d25642025483a254d3a255320255520255720257720256a 747500075 = x:313939332d30392d30382031343a35343a3335203336203336203320323531
+os.time d:year=2241,month=34,day=109,hour=-41,min=218,sec=2083 = 8647816363
+os.date x:2125592d256d2d25642025483a254d3a255320255520255720257720256a 5385793292 = x:323134302d30392d30312031333a34313a3332203335203335203420323435
+os.time d:year=2232,month=43,day=83,hour=24,min=131,sec=7042 = 8385394102
+os.date x:2125592d256d2d25642025483a254d3a255320255520255720257720256a 6227595765 = x:323136372d30352d30362031353a34323a3435203138203138203320313236
+os.time d:year=2204,month=30,day=21,hour=63,min=73,sec=-95 = 7462426285
+os.date x:2125592d256d2d25642025483a254d3a255320255520255720257720256a 6497458079 = x:323137352d31312d32342030313a32373a3539203437203437203520333238
+os.time d:year=2200,month=32,day=124,hour=96,min=123,sec=4265 = 7350491645
+os.date x:2125592d256d2d25642025483a254d3a255320255520255720257720256a 3427443821 = x:323037382d30382d31312031313a34333a3431203332203332203420323233
+os.time d:year=2151,month=24,day=-13,hour=49,min=-64,sec=8431 = 5771268991
+os.date x:2125592d256d2d25642025483a254d3a255320255520255720257720256a 5003718624 = x:323132382d30372d32342030393a35303a3234203239203239203620323036
+os.time d:year=2179,month=30,day=127,hour=106,min=188,sec=605 = 6682915085
+os.date x:2125592d256d2d25642025483a254d3a255320255520255720257720256a 5516272168 = x:323134342d31302d32302031373a34393a3238203432203432203220323934
+os.time d:year=2157,month=8,day=106,hour=88,min=156,sec=1302 = 5928922662
+os.date x:2125592d256d2d25642025483a254d3a255320255520255720257720256a 7770524814 = x:323231362d30332d32382031353a30363a3534203132203133203420303838
+os.time d:year=1984,month=-6,day=-46,hour=91,min=-49,sec=8541 = 419546001
+os.date x:2125592d256d2d25642025483a254d3a255320255520255720257720256a 605801827 = x:313938392d30332d31332031343a31373a3037203131203131203120303732
+os.time d:year=1997,month=25,day=104,hour=94,min=238,sec=1519 = 924402199
+os.date x:2125592d256d2d25642025483a254d3a255320255520255720257720256a 8542195003 = x:323234302d30392d30392032333a35363a3433203336203336203320323533
+os.time d:year=2011,month=-22,day=86,hour=-9,min=73,sec=3985 = 1240593565
+os.date x:2125592d256d2d25642025483a254d3a255320255520255720257720256a 1708137185 = x:323032342d30322d31372030323a33333a3035203036203037203620303438
+os.time d:year=2109,month=51,day=107,hour=107,min=166,sec=2404 = 4527325564
+os.date x:2125592d256d2d25642025483a254d3a255320255520255720257720256a 2842736874 = x:323036302d30312d33312030313a30373a3534203034203034203620303331
+os.time d:year=2125,month=-26,day=2,hour=107,min=284,sec=7121 = 4820751761
+os.date x:2125592d256d2d25642025483a254d3a255320255520255720257720256a 6228912700 = x:323136372d30352d32312032313a33313a3430203230203230203420313431
+os.time d:year=2142,month=-16,day=125,hour=135,min=83,sec=5785 = 5394275965
+os.date x:2125592d256d2d25642025483a254d3a255320255520255720257720256a 6069562860 = x:323136322d30352d30332031333a34313a3030203138203138203120313233
+os.time d:year=2145,month=14,day=90,hour=111,min=24,sec=4092 = 5564824332
+os.date x:2125592d256d2d25642025483a254d3a255320255520255720257720256a 7300266468 = x:323230312d30352d30332031393a34373a3438203138203137203020313233
+os.time d:year=2214,month=38,day=-11,hour=112,min=145,sec=551 = 7796630051
+os.date x:2125592d256d2d25642025483a254d3a255320255520255720257720256a 6478749922 = x:323137352d30342d32312031323a34353a3232203136203136203520313131
+os.time d:year=2211,month=20,day=45,hour=75,min=90,sec=8197 = 7659211597
+os.date x:2125592d256d2d25642025483a254d3a255320255520255720257720256a 4997943053 = x:323132382d30352d31382031333a33303a3533203230203230203220313339
+os.time d:year=2007,month=-1,day=8,hour=26,min=136,sec=5933 = 1163051693
+os.date x:2125592d256d2d25642025483a254d3a255320255520255720257720256a 8334228132 = x:323233342d30322d30362032333a32323a3132203035203035203420303337
+os.time d:year=2127,month=-6,day=-44,hour=23,min=55,sec=5384 = 4932149084
+os.date x:2125592d256d2d25642025483a254d3a255320255520255720257720256a 6731720934 = x:323138332d30342d32372031303a32383a3534203137203136203020313137
+os.time d:year=2143,month=-20,day=7,hour=42,min=-80,sec=4722 = 5404730322

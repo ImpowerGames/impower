@@ -210,8 +210,8 @@ fn offset(context: &mut NativeContext<'_>) -> Result<usize, NativeFault> {
 
 /// `utf8.codes(s)` returns what a `for` loop needs to go through the characters of the string, each as its place and its number: the step of the walk, the string, and 0 to begin from.
 fn codes(context: &mut NativeContext<'_>) -> Result<usize, NativeFault> {
-    arguments::string(context, 0)?;
-    let text = context.value(0);
+    let text = arguments::string(context, 0)?.into_owned();
+    let text = context.string(&text);
     let step = context.function(CODES_STEP);
     context.push(step.unwrap_or(Value::Nil));
     context.push(text);

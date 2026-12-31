@@ -19,9 +19,10 @@ pub struct LoggedLine {
     pub warned_before: Vec<Diagnostic>,
 }
 
-/// The host of `corpus/README.md` as far as this VM calls it: a fixed time, a clock and a local offset of 0, and nothing done with a progress call. It keeps each printed line until [`CorpusHost::take_logged`] takes it for a step's record.
+/// The host of `corpus/README.md` as far as this VM calls it: a fixed time, a clock that reads 0, the local offset a case gives it or 0, and nothing done with a progress call or the player's console. It keeps each printed line until [`CorpusHost::take_logged`] takes it for a step's record.
 #[derive(Clone, Debug, Default, PartialEq, Eq)]
 pub struct CorpusHost {
+    local_offset: i32,
     logged: Vec<LoggedLine>,
 }
 
@@ -30,6 +31,14 @@ impl CorpusHost {
     #[must_use]
     pub fn new() -> Self {
         Self::default()
+    }
+
+    /// A host whose local time is `local_offset` seconds ahead of UTC and that has kept no line.
+    pub(crate) fn at_offset(local_offset: i32) -> Self {
+        Self {
+            local_offset,
+            ..Self::default()
+        }
     }
 
     /// Takes the lines the script printed since the last take, in order.
@@ -62,7 +71,7 @@ impl Host for CorpusHost {
     }
 
     fn local_offset(&mut self, _unix_time: f64) -> i32 {
-        0
+        self.local_offset
     }
 
     fn toggle_console(&mut self, _console: Console) {}

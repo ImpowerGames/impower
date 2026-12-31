@@ -215,7 +215,8 @@
             "processEscapes": { "type": "boolean" },
             "collapseWhitespace": { "type": "boolean" }
           }
-        }
+        },
+        "localOffset": { "type": "integer" }
       }
     },
     "setProgram": {
