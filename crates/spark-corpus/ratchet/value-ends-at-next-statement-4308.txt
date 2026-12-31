@@ -6,5 +6,6 @@ lets-the-statement-run-in-an-alternator-s-arm
 reads-an-assignment-after-another-one-on-an-line-and-still-repo-5630b328
 runs-as-in-luau-in-a-function
 runs-as-in-luau-in-an-alternator-s-arm
+runs-in-a-definition-s-method
 runs-the-block-s-own-branch-in-a-function
 runs-the-block-s-own-branch-on-an-line
