@@ -5,7 +5,7 @@ import { AnimateElementsMessage } from "../classes/messages/AnimateElementsMessa
 import { PresenceElementsMessage, type PresenceMotion } from "../classes/messages/PresenceElementsMessage";
 import type { StyleBends } from "../media/StyleBends";
 import type { StyleBend } from "../media/StyleImagePort";
-import { holdsContent, isWithin, type ElementTree } from "../tree/ElementTree";
+import { isWithin, type ElementTree } from "../tree/ElementTree";
 import { PresenceRecords } from "../utils/presenceRecords";
 import { departsTogether, grouped, joined, motionFlags } from "../utils/togetherMotions";
 import type { BeatMotions } from "./BeatMotions";
@@ -31,9 +31,8 @@ import type { PresenceComposer, PresencePort } from "./PresencePort";
 import { PresenceStyles } from "./PresenceStyles";
 import { Returns } from "./Returns";
 import { leaveForGood, waitForShow } from "./shownLater";
+import { ShownContents } from "./ShownContents";
 import type { SwapGroups } from "./SwapGroups";
-
-const holdsContentWithin = (el: Element): boolean => el.children.some((child) => holdsContent(child) || holdsContentWithin(child));
 
 export class PresenceTimeline {
   protected _motion = false;
@@ -41,8 +40,6 @@ export class PresenceTimeline {
   protected _still = false;
 
   protected _endsTransitions = true;
-
-  protected _contents = new WeakMap<Element, Set<ContentKind>>();
 
   protected _presence = new PresenceRecords<Element, PresenceRecord>();
 
@@ -55,6 +52,8 @@ export class PresenceTimeline {
   protected _retiring = new Set<Retirement>();
 
   protected _leavingRoots = new WeakSet<Element>();
+
+  protected readonly _contents: ShownContents;
 
   protected readonly _styles: PresenceStyles;
 
@@ -70,6 +69,7 @@ export class PresenceTimeline {
     protected readonly _swaps: Pick<SwapGroups, "afterEntry" | "arrive" | "forget" | "hold" | "leave" | "holdsBack" | "leavers" | "release" | "settle" | "still" | "waits" | "waitsWith">,
     protected readonly _port: PresencePort,
   ) {
+    this._contents = new ShownContents(_tree, _port);
     this._styles = new PresenceStyles(_port);
     this._exits = new PictureExits(() => _port.epoch());
     this._returns = new Returns(_composer, _swaps, {
@@ -136,7 +136,7 @@ export class PresenceTimeline {
   }
 
   forgetContents(): void {
-    this._contents = new WeakMap();
+    this._contents.forget();
   }
 
   dropRetired(): void {
@@ -187,12 +187,7 @@ export class PresenceTimeline {
   }
 
   contentsOf(element: Element): Set<ContentKind> {
-    let contents = this._contents.get(element);
-    if (!contents) {
-      contents = new Set();
-      this._contents.set(element, contents);
-    }
-    return contents;
+    return this._contents.of(element);
   }
 
   arrivesInGroup(elements: readonly Element[]): void {
@@ -331,7 +326,7 @@ export class PresenceTimeline {
       outgoing.hide(true);
     }
     if (pending?.moves) {
-      this.catchUpWithin(element);
+      this._contents.catchUpWithin(element);
     }
     const shown = Boolean(pending) || (contents.size > 0 && !this._presence.waits(element));
     contents.add(kind);
@@ -422,7 +417,7 @@ export class PresenceTimeline {
         this._returning.add(element);
         leaveForGood(leave);
         leave.hide(true);
-        this.catchUpWithin(element);
+        this._contents.catchUpWithin(element);
         return {};
       }
       if (turns) {
@@ -833,24 +828,7 @@ export class PresenceTimeline {
 
   protected endLeaving(element: Element, leave: Leave): void {
     leave.hide(false);
-    this.catchUpWithin(element);
-  }
-
-  protected catchUpWithin(element: Element): void {
-    const inner = element.children.filter((child) => !holdsContent(child) && this._tree.attached(child) && holdsContentWithin(child));
-    if (inner.length === 0) {
-      return;
-    }
-    const visit = (el: Element) => {
-      for (const kind of ["text", "image"] as const) {
-        if (this.contentsOf(el).has(kind)) {
-          this._port.rewrite(kind, el);
-        }
-      }
-      el.children.forEach(visit);
-    };
-    inner.forEach(visit);
-    this._port.rewriteRemounted(inner);
+    this._contents.catchUpWithin(element);
   }
 
   protected settlingBends(motions: Iterable<[Element, PresenceRecord]>): () => void {
