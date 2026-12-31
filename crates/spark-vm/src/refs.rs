@@ -2,7 +2,7 @@
 //!
 //! A table or a function crosses the VM's surface as a [`ValueRef`] when it has to stay the one it is: the table by a [`TableRefId`], the function by a [`FunctionId`]. [`Refs`] gives both ids, and is what makes one good for as long as `docs/engine/vm-surface.md` promises, in each of three cases:
 //!
-//! - While the story reaches the table or function. A collection frees nothing a root reaches, and [`Refs`] forgets a table or a function only once the heap has freed it.
+//! - While the story reaches the table or function. A collection frees nothing a root reaches, and [`Refs`] forgets a table or a function only once the heap has freed it. A function of the program is no object of the heap, and [`Refs`] forgets it once a collection has come to no value that names it.
 //! - From the operation that returned it until the script next runs. [`Refs::ref_of`] keeps every table and function it hands out, and [`Refs::begin_run`] lets them go. An operation that runs the script resolves its arguments first, so an id returned by one operation can be passed to the next.
 //! - While a caller holds it. [`Refs::hold`] counts a hold and [`Refs::release`] ends one.
 //!
@@ -236,6 +236,16 @@ impl Named {
         match self {
             Self::Table(table) => Some(table),
             Self::Closure(_) | Self::Iterator(_) | Self::Symbol(_) | Self::Builtin(_) => None,
+        }
+    }
+
+    /// Whether the last collection of `heap` came to the table or function. The functions of the library are the same few for as long as the VM lives, and each counts as one it came to.
+    fn is_reached(self, heap: &Heap) -> bool {
+        match self {
+            Self::Symbol(symbol) => heap.reached(symbol),
+            Self::Table(_) | Self::Closure(_) | Self::Iterator(_) | Self::Builtin(_) => {
+                self.is_held(heap)
+            }
         }
     }
 
@@ -522,10 +532,10 @@ impl Refs {
         })
     }
 
-    /// Forgets every table and function that `heap` freed, after a collection, so that its id is stale from now on and names nothing that comes later.
+    /// Forgets every table and function that a collection of `heap` did not come to, right after it, so that its id is stale from now on and names nothing that comes later. A function of the program that was forgotten is given a new id when it next leaves the VM.
     pub fn forget_freed(&mut self, heap: &Heap) {
         for id in self.named.keys() {
-            let freed = |named: &Named| !named.is_held(heap);
+            let freed = |named: &Named| !named.is_reached(heap);
             if let Some(named) = self.named.get(id).copied().filter(freed) {
                 self.named.remove(id);
                 self.ids.remove(&named);

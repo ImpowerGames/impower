@@ -44,7 +44,7 @@ use strings::Strings;
 use versions::{TableSlot, Version};
 
 use crate::story_part::StoryPart;
-use crate::value::Value;
+use crate::value::{SymbolRef, Value};
 
 pub(crate) use arena::{Arena, Key};
 pub(crate) use buffer::{joined, readable, room_for};
@@ -163,6 +163,8 @@ pub struct Heap {
     userdata: Arena<Userdata>,
     cells: Arena<Cell>,
     changes: Changes,
+    /// The symbols that the values which the last collection came to name, in order, each once.
+    reached: Vec<SymbolRef>,
     debt: usize,
     threshold: usize,
 }
@@ -180,6 +182,7 @@ impl Default for Heap {
             userdata: Arena::default(),
             cells: Arena::default(),
             changes: Changes::default(),
+            reached: Vec::new(),
             debt: 0,
             threshold: FIRST_THRESHOLD,
         }
@@ -331,6 +334,23 @@ impl Heap {
             self.changes.made_cell(cell, &mut held.noted);
         }
         cell
+    }
+
+    /// Gives each symbol that a value of the heap or a closure names the number that `renumber` gives for it, as the story takes up a program whose tables were made anew. It is no write: every object is the one it was, a table keeps its entries at their places, and so does each version of it that is retained.
+    pub(crate) fn renumber(&mut self, renumber: &dyn Fn(SymbolRef) -> SymbolRef) {
+        for version in self.versions.items_mut() {
+            version.state.renumber(renumber);
+        }
+        for closure in self.closures.items_mut() {
+            closure.renumber(renumber);
+        }
+        let tuples = self.tuples.items_mut().flatten();
+        let states = self.iterators.items_mut();
+        let states = states.flat_map(NativeIterator::state_mut);
+        let cells = self.cells.items_mut().map(|cell| &mut cell.value);
+        for value in tuples.chain(states).chain(cells) {
+            *value = value.renumbered(renumber);
+        }
     }
 
     /// The value a cell holds, or `None` when the id names no cell the heap holds.

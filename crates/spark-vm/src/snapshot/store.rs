@@ -21,8 +21,8 @@ const MOST_DELTAS: u32 = 64;
 pub(crate) struct AfterChoice {
     /// The snapshot of the start of the menu's beat.
     pub(crate) menu: SnapshotId,
-    /// The instruction that raised the choice.
-    pub(crate) choice: Address,
+    /// The instruction that raised the choice, in the program the snapshot was taken in. `None` for a choice that an update of the program took away before then.
+    pub(crate) choice: Option<Address>,
 }
 
 /// A beat that a snapshot stands for.
@@ -112,9 +112,27 @@ impl<S> Snapshots<S> {
         }))
     }
 
+    /// What each snapshot that is kept captured, to change.
+    pub(crate) fn all_captured_mut(&mut self) -> impl Iterator<Item = &mut S> {
+        self.held.items_mut().map(|held| &mut held.captured)
+    }
+
+    /// Gives each beat the choices that `now` makes of those made at it, without the ones it makes nothing of.
+    pub(crate) fn translate_decisions(&mut self, mut now: impl FnMut(Address) -> Option<Address>) {
+        for (beat, _) in self.beats.items_mut() {
+            let decisions = beat.decisions.iter();
+            beat.decisions = decisions.filter_map(|choice| now(*choice)).collect();
+        }
+    }
+
     /// What a snapshot captured, or `None` for one that was let go.
     pub(crate) fn captured(&self, snapshot: SnapshotId) -> Option<&S> {
         self.held.get(snapshot.0).map(|held| &held.captured)
+    }
+
+    /// Whether no snapshot is kept.
+    pub(crate) const fn is_empty(&self) -> bool {
+        self.held.len() == 0
     }
 
     /// Whether the id names a snapshot that is kept.

@@ -294,6 +294,32 @@ impl Line {
         };
     }
 
+    /// Drops what the statement that was writing the line had begun and not ended, as the story does where it goes on after that statement: a capture that is open, and a tag, a directive or a printed value whose text was being written, with everything after it.
+    pub(crate) fn drop_begun(&mut self) {
+        let mut open = Vec::new();
+        for (place, piece) in self.written().iter().enumerate() {
+            match piece {
+                Piece::TagOpen | Piece::DirectiveOpen(_) | Piece::ValueOpen => open.push(place),
+                Piece::TagClose | Piece::DirectiveClose | Piece::ValueClose => {
+                    open.pop();
+                }
+                Piece::Text { .. }
+                | Piece::Story(_)
+                | Piece::Table(_)
+                | Piece::Part(_)
+                | Piece::Tag(_)
+                | Piece::Capture => {}
+            }
+        }
+        let captures = self.captures.get(self.window.captures..);
+        let begun = captures.and_then(|captures| captures.first()).copied();
+        if let Some(begun) = begun.into_iter().chain(open).min() {
+            self.split_off(begun);
+            self.captures.truncate(self.window.captures);
+            self.recount();
+        }
+    }
+
     /// Drops everything written, kept and held.
     pub(crate) fn clear(&mut self) {
         *self = Self::default();
@@ -344,6 +370,14 @@ impl Line {
     /// Forgets the addresses that are held, as a call from outside the VM does with those of its own instructions.
     pub(crate) fn forget_addresses(&mut self) {
         self.held.clear();
+    }
+
+    /// Forgets the addresses that are held and those that are kept for the next line, as the story does where its program can no longer say what they name.
+    pub(crate) fn forget_all_addresses(&mut self) {
+        self.held.clear();
+        if let Some(carried) = &mut self.carried {
+            carried.addresses.clear();
+        }
     }
 
     /// Joins the line before this one, where that line allows it or is still open, and says whether it did.

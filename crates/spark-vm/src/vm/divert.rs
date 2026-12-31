@@ -83,6 +83,7 @@ impl Story {
                 if target.is_none() {
                     self.stack.truncate(frame.stack);
                 }
+                self.drop_unawaited(&frame);
             }
             FrameKind::Scene => return self.finish_waited(),
             FrameKind::Flow if self.tunnel_at_base == TunnelAtBase::End => {

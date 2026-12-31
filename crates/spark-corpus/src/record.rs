@@ -1,22 +1,22 @@
 //! Writing what an operation returned as the record `corpus/README.md` gives it.
 //!
-//! A record holds what the operation returned by the names the VM's surface gives, with an address written as its position in the source and a value written as JSON. Each function here writes one result, and fails with [`Unplaced`] when the case's positions file has no position for an address the VM returned.
+//! A record holds what the operation returned by the names the VM's surface gives, with an address written as its position in the source and a value written as JSON. Each function here writes one result, and fails with [`Unplaced`] when the program's positions file has no position for an address the VM returned.
 
 use serde_json::{Map, Value, json};
 use spark_program::Address;
 use spark_vm::{
     Beat, BeatRecord, CallError, Called, ChooseError, ConditionTaken, DeclarationDiagnostic,
-    Declared, Diagnostic, Ending, GlobalError, LoadSnapshotError, RestoreError, RunOptions,
-    RunResult, Severity, Standing, StartError, Status, Stop, StoryPart, SurfaceValue,
+    Declarations, Declared, Diagnostic, Ending, GlobalError, LoadSnapshotError, RestoreError,
+    RunOptions, RunResult, Severity, Standing, StartError, Status, Stop, StoryPart, SurfaceValue,
 };
 
-use crate::case::Case;
+use crate::case::Positions;
 use crate::host::LoggedLine;
 
 /// What a record writes for the site of a menu that shows before the story executed anything.
 const BEFORE_ANYTHING: &str = "start";
 
-/// An address the VM returned that the case's positions file gives no position.
+/// An address the VM returned that the program's positions file gives no position.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub(crate) struct Unplaced(pub(crate) Address);
 
@@ -25,14 +25,38 @@ pub(crate) struct Unplaced(pub(crate) Address);
 /// # Errors
 ///
 /// [`Unplaced`] for an address with no position.
-pub(crate) fn created(declared: &Declared, case: &Case) -> Result<Value, Unplaced> {
+pub(crate) fn created(declared: &Declared, positions: &Positions) -> Result<Value, Unplaced> {
     let diagnostics = declared
         .diagnostics
         .iter()
-        .map(|diagnostic| declaration_diagnostic(diagnostic, case));
+        .map(|diagnostic| declaration_diagnostic(diagnostic, positions));
     Ok(
         json!({ "op": "createVm", "ok": true, "diagnostics": diagnostics.collect::<Result<Vec<_>, _>>()? }),
     )
+}
+
+/// The record of a `setProgram` step that replaced the program.
+///
+/// # Errors
+///
+/// [`Unplaced`] for an address with no position.
+pub(crate) fn program_set(
+    (declarations, declared): &(Declarations, Declared),
+    positions: &Positions,
+) -> Result<Value, Unplaced> {
+    let diagnostics = declared
+        .diagnostics
+        .iter()
+        .map(|diagnostic| declaration_diagnostic(diagnostic, positions));
+    Ok(json!({
+        "op": "setProgram",
+        "ok": true,
+        "declarations": match declarations {
+            Declarations::Carried => "carried",
+            Declarations::Rerun => "rerun",
+        },
+        "diagnostics": diagnostics.collect::<Result<Vec<_>, _>>()?,
+    }))
 }
 
 /// The record of a `reset` step.
@@ -40,11 +64,11 @@ pub(crate) fn created(declared: &Declared, case: &Case) -> Result<Value, Unplace
 /// # Errors
 ///
 /// [`Unplaced`] for an address with no position.
-pub(crate) fn reset(declared: &Declared, case: &Case) -> Result<Value, Unplaced> {
+pub(crate) fn reset(declared: &Declared, positions: &Positions) -> Result<Value, Unplaced> {
     let diagnostics = declared
         .diagnostics
         .iter()
-        .map(|diagnostic| declaration_diagnostic(diagnostic, case));
+        .map(|diagnostic| declaration_diagnostic(diagnostic, positions));
     Ok(json!({ "op": "reset", "diagnostics": diagnostics.collect::<Result<Vec<_>, _>>()? }))
 }
 
@@ -102,9 +126,13 @@ pub(crate) fn loaded_snapshot(loaded: Result<(), LoadSnapshotError>) -> Value {
 /// # Errors
 ///
 /// [`Unplaced`] for an address with no position.
-pub(crate) fn beat_record(beat: &BeatRecord, name: &str, case: &Case) -> Result<Value, Unplaced> {
+pub(crate) fn beat_record(
+    beat: &BeatRecord,
+    name: &str,
+    positions: &Positions,
+) -> Result<Value, Unplaced> {
     let decisions = beat.decisions.iter();
-    let decisions = decisions.map(|address| position(*address, case));
+    let decisions = decisions.map(|address| position(*address, positions));
     Ok(json!({
         "snapshot": name,
         "waited": beat.waited,
@@ -119,8 +147,8 @@ pub(crate) fn beat_record(beat: &BeatRecord, name: &str, case: &Case) -> Result<
 /// # Errors
 ///
 /// [`Unplaced`] for an address with no position.
-pub(crate) fn stacked(stack: &[Address], case: &Case) -> Result<Value, Unplaced> {
-    let stack = stack.iter().map(|address| position(*address, case));
+pub(crate) fn stacked(stack: &[Address], positions: &Positions) -> Result<Value, Unplaced> {
+    let stack = stack.iter().map(|address| position(*address, positions));
     Ok(json!({ "op": "stack", "stack": stack.collect::<Result<Vec<_>, _>>()? }))
 }
 
@@ -129,8 +157,8 @@ pub(crate) fn stacked(stack: &[Address], case: &Case) -> Result<Value, Unplaced>
 /// # Errors
 ///
 /// [`Unplaced`] for an address with no position.
-pub(crate) fn stood(standing: &Standing, case: &Case) -> Result<Value, Unplaced> {
-    let mut record = standing_fields(standing, case)?;
+pub(crate) fn stood(standing: &Standing, positions: &Positions) -> Result<Value, Unplaced> {
+    let mut record = standing_fields(standing, positions)?;
     record.insert("op".to_owned(), json!("standing"));
     Ok(Value::Object(record))
 }
@@ -140,19 +168,23 @@ pub(crate) fn stood(standing: &Standing, case: &Case) -> Result<Value, Unplaced>
 /// # Errors
 ///
 /// [`Unplaced`] for an address with no position.
-pub(crate) fn ran(run: &RunResult, options: &RunOptions, case: &Case) -> Result<Value, Unplaced> {
+pub(crate) fn ran(
+    run: &RunResult,
+    options: &RunOptions,
+    positions: &Positions,
+) -> Result<Value, Unplaced> {
     let diagnostics = run
         .diagnostics
         .iter()
-        .map(|diagnostic| diagnostic_fields(diagnostic, case).map(Value::Object));
+        .map(|diagnostic| diagnostic_fields(diagnostic, positions).map(Value::Object));
     let conditions = run
         .conditions
         .iter()
-        .map(|condition| condition_taken(condition, case));
+        .map(|condition| condition_taken(condition, positions));
     let mut record = json!({
         "op": "run",
-        "stop": stop(&run.stop, case)?,
-        "standing": standing_fields(&run.standing, case)?,
+        "stop": stop(&run.stop, positions)?,
+        "standing": standing_fields(&run.standing, positions)?,
         "diagnostics": diagnostics.collect::<Result<Vec<_>, _>>()?,
         "conditions": conditions.collect::<Result<Vec<_>, _>>()?,
         "draws": run.draws,
@@ -162,7 +194,7 @@ pub(crate) fn ran(run: &RunResult, options: &RunOptions, case: &Case) -> Result<
         && let Some(fields) = record.as_object_mut()
     {
         let addresses = run.beat_addresses.iter();
-        let addresses = addresses.map(|address| position(*address, case));
+        let addresses = addresses.map(|address| position(*address, positions));
         let addresses = addresses.collect::<Result<Vec<_>, _>>()?;
         fields.insert("beatAddresses".to_owned(), Value::Array(addresses));
     }
@@ -174,17 +206,20 @@ pub(crate) fn ran(run: &RunResult, options: &RunOptions, case: &Case) -> Result<
 /// # Errors
 ///
 /// [`Unplaced`] for an address with no position.
-pub(crate) fn called(called: &Result<Called, CallError>, case: &Case) -> Result<Value, Unplaced> {
+pub(crate) fn called(
+    called: &Result<Called, CallError>,
+    positions: &Positions,
+) -> Result<Value, Unplaced> {
     let list = |diagnostics: &[Diagnostic]| {
         let fields = diagnostics.iter();
         let fields =
-            fields.map(|diagnostic| diagnostic_fields(diagnostic, case).map(Value::Object));
+            fields.map(|diagnostic| diagnostic_fields(diagnostic, positions).map(Value::Object));
         fields.collect::<Result<Vec<_>, _>>()
     };
     let taken = |conditions: &[ConditionTaken]| {
         let taken = conditions
             .iter()
-            .map(|condition| condition_taken(condition, case));
+            .map(|condition| condition_taken(condition, positions));
         taken.collect::<Result<Vec<_>, _>>()
     };
     let failed = |failure: Value| json!({ "op": "call", "ok": false, "failure": failure });
@@ -223,10 +258,10 @@ pub(crate) fn called(called: &Result<Called, CallError>, case: &Case) -> Result<
 pub(crate) fn printing(
     mut record: Value,
     lines: &[LoggedLine],
-    case: &Case,
+    positions: &Positions,
 ) -> Result<Value, Unplaced> {
     let lines = lines.iter().map(|line| {
-        let address = optional_position(line.address, case)?;
+        let address = optional_position(line.address, positions)?;
         Ok(json!({ "text": line.text, "address": address }))
     });
     let lines = lines.collect::<Result<Vec<_>, _>>()?;
@@ -249,17 +284,21 @@ pub(crate) fn global(read: &Result<SurfaceValue, GlobalError>) -> Value {
     }
 }
 
-fn position(address: Address, case: &Case) -> Result<Value, Unplaced> {
-    case.position(address)
+fn position(address: Address, positions: &Positions) -> Result<Value, Unplaced> {
+    positions
+        .of(address)
         .map(Value::from)
         .ok_or(Unplaced(address))
 }
 
-fn optional_position(address: Option<Address>, case: &Case) -> Result<Value, Unplaced> {
-    address.map_or(Ok(Value::Null), |address| position(address, case))
+fn optional_position(address: Option<Address>, positions: &Positions) -> Result<Value, Unplaced> {
+    address.map_or(Ok(Value::Null), |address| position(address, positions))
 }
 
-fn standing_fields(standing: &Standing, case: &Case) -> Result<Map<String, Value>, Unplaced> {
+fn standing_fields(
+    standing: &Standing,
+    positions: &Positions,
+) -> Result<Map<String, Value>, Unplaced> {
     let status = match standing.status {
         Status::Stopped => "stopped",
         Status::Ready => "ready",
@@ -269,32 +308,35 @@ fn standing_fields(standing: &Standing, case: &Case) -> Result<Map<String, Value
     let mut fields = Map::new();
     fields.insert("status".to_owned(), json!(status));
     fields.insert("untouched".to_owned(), json!(standing.untouched));
-    fields.insert("at".to_owned(), optional_position(standing.at, case)?);
+    fields.insert("at".to_owned(), optional_position(standing.at, positions)?);
     fields.insert(
         "previous".to_owned(),
-        optional_position(standing.previous, case)?,
+        optional_position(standing.previous, positions)?,
     );
     fields.insert(
         "restsAfter".to_owned(),
-        optional_position(standing.rests_after, case)?,
+        optional_position(standing.rests_after, positions)?,
     );
     fields.insert("callDepth".to_owned(), json!(standing.call_depth));
     Ok(fields)
 }
 
-fn stop(stop: &Stop, case: &Case) -> Result<Value, Unplaced> {
+fn stop(stop: &Stop, positions: &Positions) -> Result<Value, Unplaced> {
     Ok(match stop {
         Stop::Beat { beat: shown } => json!({ "kind": "beat", "beat": beat(shown) }),
         Stop::Choices { menu } => {
             let choices = menu.choices.iter().enumerate().map(|(index, choice)| {
                 Ok(json!({
                     "index": index,
-                    "address": position(choice.address, case)?,
+                    "address": position(choice.address, positions)?,
                     "parts": parts(&choice.parts),
                     "tags": tags(&choice.tags),
                 }))
             });
-            let site = menu.site.map(|site| position(site, case)).transpose()?;
+            let site = menu
+                .site
+                .map(|site| position(site, positions))
+                .transpose()?;
             json!({
                 "kind": "choices",
                 "site": site.unwrap_or_else(|| json!(BEFORE_ANYTHING)),
@@ -315,7 +357,7 @@ fn stop(stop: &Stop, case: &Case) -> Result<Value, Unplaced> {
                 Ending::Error => "error",
             }),
             "last": last.as_ref().map(beat),
-            "address": optional_position(*address, case)?,
+            "address": optional_position(*address, positions)?,
             "tunnelReturn": tunnel_return,
         }),
         Stop::StepLimit => json!({ "kind": "stepLimit" }),
@@ -384,7 +426,10 @@ fn text(bytes: &[u8]) -> Value {
     Value::from(String::from_utf8_lossy(bytes))
 }
 
-fn diagnostic_fields(diagnostic: &Diagnostic, case: &Case) -> Result<Map<String, Value>, Unplaced> {
+fn diagnostic_fields(
+    diagnostic: &Diagnostic,
+    positions: &Positions,
+) -> Result<Map<String, Value>, Unplaced> {
     let severity = match diagnostic.severity {
         Severity::Error => "error",
         Severity::Warning => "warning",
@@ -394,26 +439,26 @@ fn diagnostic_fields(diagnostic: &Diagnostic, case: &Case) -> Result<Map<String,
     fields.insert("message".to_owned(), json!(diagnostic.message));
     fields.insert(
         "address".to_owned(),
-        optional_position(diagnostic.address, case)?,
+        optional_position(diagnostic.address, positions)?,
     );
     Ok(fields)
 }
 
 fn declaration_diagnostic(
     diagnostic: &DeclarationDiagnostic,
-    case: &Case,
+    positions: &Positions,
 ) -> Result<Value, Unplaced> {
-    let mut fields = diagnostic_fields(&diagnostic.diagnostic, case)?;
+    let mut fields = diagnostic_fields(&diagnostic.diagnostic, positions)?;
     fields.insert(
         "declaration".to_owned(),
-        position(diagnostic.declaration, case)?,
+        position(diagnostic.declaration, positions)?,
     );
     fields.insert("global".to_owned(), json!(diagnostic.global));
     Ok(Value::Object(fields))
 }
 
-fn condition_taken(condition: &ConditionTaken, case: &Case) -> Result<Value, Unplaced> {
-    Ok(json!({ "site": position(condition.site, case)?, "value": condition.value }))
+fn condition_taken(condition: &ConditionTaken, positions: &Positions) -> Result<Value, Unplaced> {
+    Ok(json!({ "site": position(condition.site, positions)?, "value": condition.value }))
 }
 
 #[cfg(test)]

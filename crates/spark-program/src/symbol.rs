@@ -9,7 +9,7 @@ use crate::address::Address;
 use crate::error::{Part, ProgramError};
 use crate::reader::{NO_ID, Reader, WORD};
 use crate::sequence::SequenceId;
-use crate::table::appended;
+use crate::table::{appended, begins_with};
 
 /// The id of a symbol.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash, PartialOrd, Ord)]
@@ -146,6 +146,11 @@ impl SymbolTable {
             count_ids,
             counted,
         })
+    }
+
+    /// Whether the table is `held` with nothing or more symbols after those it holds.
+    pub(crate) fn begins_with(&self, held: &Self) -> bool {
+        begins_with(&self.names, &held.names) && begins_with(&self.count_ids, &held.count_ids)
     }
 
     /// How many symbols there are.

@@ -12,7 +12,7 @@ use spark_vm::{
     StartError, StartTarget, SurfaceValue, TunnelAtBase, Vm, VmOptions,
 };
 
-use crate::case::Case;
+use crate::case::{Case, CaseUpdate, Positions};
 use crate::compare::{Difference, first_difference};
 use crate::host::CorpusHost;
 use crate::names::SnapshotNames;
@@ -21,7 +21,7 @@ use crate::record::{self, Unplaced};
 /// Why a case did not pass.
 #[derive(Clone, Debug, PartialEq)]
 pub enum Failure {
-    /// The VM made no story of the case's program.
+    /// The VM made no story of the case's program, or took no update of it.
     Refused {
         /// Why, as the reader or the VM said it.
         reason: String,
@@ -57,7 +57,7 @@ impl fmt::Display for Failure {
                 .map_or_else(|| "nothing".to_owned(), Value::to_string)
         };
         match self {
-            Self::Refused { reason } => write!(f, "the VM made no story of its program: {reason}"),
+            Self::Refused { reason } => write!(f, "the VM does not take its program: {reason}"),
             Self::Unsupported { step, what } => write!(
                 f,
                 "step {step} asks for {what}, which this runner does not perform"
@@ -87,9 +87,17 @@ impl core::error::Error for Failure {}
 pub fn play(case: &Case) -> Result<(), Failure> {
     let mut vm = None;
     let mut names = SnapshotNames::default();
+    let mut positions = &case.positions;
     for (step, line) in (1..).zip(&case.steps) {
+        let update = case.updates.iter().find(|update| update.step == step);
+        positions = update.map_or(positions, |update| &update.positions);
+        let given = Given {
+            case,
+            update,
+            positions,
+        };
         let record =
-            perform(case, &mut vm, &mut names, &line.step).map_err(|stopped| match stopped {
+            perform(given, &mut vm, &mut names, &line.step).map_err(|stopped| match stopped {
                 Stopped::Refused(reason) => Failure::Refused { reason },
                 Stopped::Unsupported(what) => Failure::Unsupported { step, what },
                 Stopped::Unplaced(Unplaced(address)) => Failure::Unplaced {
@@ -102,6 +110,16 @@ pub fn play(case: &Case) -> Result<(), Failure> {
         }
     }
     Ok(())
+}
+
+/// What a case gives one of its steps.
+#[derive(Clone, Copy)]
+struct Given<'case> {
+    case: &'case Case,
+    /// The update that the step applies, for a `setProgram` step.
+    update: Option<&'case CaseUpdate>,
+    /// The positions of the addresses of the program that the step leaves the VM with.
+    positions: &'case Positions,
 }
 
 /// Why a step gave no record.
@@ -119,11 +137,16 @@ impl From<Unplaced> for Stopped {
 
 /// Performs one step and writes its record.
 fn perform(
-    case: &Case,
+    given: Given<'_>,
     vm: &mut Option<Vm<CorpusHost>>,
     names: &mut SnapshotNames,
     step: &Value,
 ) -> Result<Value, Stopped> {
+    let Given {
+        case,
+        update,
+        positions,
+    } = given;
     let op = step.get("op").and_then(Value::as_str).unwrap_or_default();
     let arguments = step
         .as_object()
@@ -144,19 +167,27 @@ fn perform(
             );
             let (made, declared) = made.map_err(|error| Stopped::Refused(error.to_string()))?;
             *vm = Some(made);
-            Ok(record::created(&declared, case)?)
+            Ok(record::created(&declared, positions)?)
         }
         ("createVm", _, _) => unsupported("a second createVm"),
         (_, _, None) => unsupported("a step before createVm"),
-        ("standing", 0, Some(vm)) => Ok(record::stood(&vm.standing(), case)?),
+        ("setProgram", 1, Some(vm)) => {
+            let Some(update) = update else {
+                return unsupported("a setProgram whose update was not packed");
+            };
+            let set = vm.set_program(&update.update);
+            let set = set.map_err(|error| Stopped::Refused(error.to_string()))?;
+            Ok(record::program_set(&set, positions)?)
+        }
+        ("standing", 0, Some(vm)) => Ok(record::stood(&vm.standing(), positions)?),
         ("run", _, Some(vm)) => match run_options(step) {
             Some(options) => {
                 vm.host_mut().take_logged();
-                let record = record::ran(&vm.run(&options), &options, case)?;
+                let record = record::ran(&vm.run(&options), &options, positions)?;
                 Ok(record::printing(
                     record,
                     &vm.host_mut().take_logged(),
-                    case,
+                    positions,
                 )?)
             }
             None => unsupported(
@@ -171,11 +202,11 @@ fn perform(
             match (name, arguments) {
                 (Some(name), Some(arguments)) => {
                     vm.host_mut().take_logged();
-                    let record = record::called(&vm.call(name, &arguments), case)?;
+                    let record = record::called(&vm.call(name, &arguments), positions)?;
                     Ok(record::printing(
                         record,
                         &vm.host_mut().take_logged(),
-                        case,
+                        positions,
                     )?)
                 }
                 _ => unsupported("a call whose name or arguments this runner does not read"),
@@ -185,7 +216,7 @@ fn perform(
             Some(name) => Ok(record::global(&vm.global(name))),
             None => unsupported("a global with no name"),
         },
-        ("start", 1, Some(vm)) => match start(case, vm, step) {
+        ("start", 1, Some(vm)) => match start(positions, vm, step) {
             Some(started) => Ok(record::started(&started)?),
             None => unsupported("a start at a target this runner does not read"),
         },
@@ -196,17 +227,17 @@ fn perform(
             )),
             None => unsupported("a choose at an index that is no whole number from 0"),
         },
-        ("stack", 0, Some(vm)) => Ok(record::stacked(&vm.stack(), case)?),
+        ("stack", 0, Some(vm)) => Ok(record::stacked(&vm.stack(), positions)?),
         ("end", 0, Some(vm)) => {
             vm.end();
             Ok(json!({ "op": "end" }))
         }
-        ("reset", 0, Some(vm)) => Ok(record::reset(&vm.reset(None), case)?),
+        ("reset", 0, Some(vm)) => Ok(record::reset(&vm.reset(None), positions)?),
         ("reset", 1, Some(vm)) => match step.get("seed").and_then(Value::as_i64) {
-            Some(seed) => Ok(record::reset(&vm.reset(Some(seed)), case)?),
+            Some(seed) => Ok(record::reset(&vm.reset(Some(seed)), positions)?),
             None => unsupported("a reset with a seed that is no whole number of 64 bits"),
         },
-        (op, _, Some(vm)) => match perform_on_snapshots(case, vm, names, op, step) {
+        (op, _, Some(vm)) => match perform_on_snapshots(positions, vm, names, op, step) {
             Some(record) => Ok(record?),
             None => unsupported(&format!("the operation {op}, or an argument of it")),
         },
@@ -215,7 +246,7 @@ fn perform(
 
 /// Performs a step that names the operation `op` on snapshots or on the beat history and writes its record, or gives `None` for any other step and for one with an argument this runner does not read.
 fn perform_on_snapshots(
-    case: &Case,
+    positions: &Positions,
     vm: &mut Vm<CorpusHost>,
     names: &mut SnapshotNames,
     op: &str,
@@ -266,7 +297,7 @@ fn perform_on_snapshots(
             let beats = vm.history();
             let beats = (1..).zip(&beats).map(|(place, beat)| {
                 let name = names.name(beat.snapshot, &format!("{stem}-{place}"));
-                record::beat_record(beat, &name, case)
+                record::beat_record(beat, &name, positions)
             });
             match beats.collect::<Result<Vec<_>, _>>() {
                 Ok(beats) => json!({ "op": op, "beats": beats }),
@@ -340,7 +371,11 @@ fn run_options(step: &Value) -> Option<RunOptions> {
 }
 
 /// Starts the story at the target of `step`, or gives `None` when the step names a target this runner does not read.
-fn start(case: &Case, vm: &mut Vm<CorpusHost>, step: &Value) -> Option<Result<(), StartError>> {
+fn start(
+    positions: &Positions,
+    vm: &mut Vm<CorpusHost>,
+    step: &Value,
+) -> Option<Result<(), StartError>> {
     let target = step.get("target")?.as_object()?;
     let text = |field: &str| target.get(field).and_then(Value::as_str);
     let arguments = match target.get("args") {
@@ -357,7 +392,7 @@ fn start(case: &Case, vm: &mut Vm<CorpusHost>, step: &Value) -> Option<Result<()
             arguments: arguments.as_deref().unwrap_or_default(),
         },
         "address" => StartTarget::Address {
-            address: case.address_at(text("address")?)?,
+            address: positions.address_at(text("address")?)?,
             arguments: arguments.as_deref(),
         },
         _ => return None,

@@ -12,7 +12,7 @@ use super::{
     TableVersionId, TextId, TupleId, UserdataId, closure_bytes, iterator_bytes, text_bytes,
     values_bytes,
 };
-use crate::value::Value;
+use crate::value::{SymbolRef, Value};
 
 /// What holds values outside a heap, and so keeps them from a collection.
 ///
@@ -89,6 +89,8 @@ pub(super) struct Marks {
     pub(super) iterators: Vec<bool>,
     pub(super) userdata: Vec<bool>,
     pub(super) cells: Vec<bool>,
+    /// The symbols that marked values name, in no order and as often as they name them.
+    pub(super) symbols: Vec<SymbolRef>,
 }
 
 /// The marking of one collection, which a [`Trace`] is handed to mark what it holds.
@@ -125,6 +127,7 @@ impl<'heap> Marker<'heap> {
                 iterators: vec![false; heap.iterators.slots()],
                 userdata: vec![false; heap.userdata.slots()],
                 cells: vec![false; heap.cells.slots()],
+                symbols: Vec::new(),
             },
             pending: Vec::new(),
             kept: Vec::new(),
@@ -135,12 +138,8 @@ impl<'heap> Marker<'heap> {
     /// Marks `value`, and so everything it refers to. A value that names nothing the heap holds marks nothing.
     pub fn value(&mut self, value: Value) {
         match value {
-            Value::Nil
-            | Value::Void
-            | Value::Bool(_)
-            | Value::Number(_)
-            | Value::Symbol(_)
-            | Value::Builtin(_) => {}
+            Value::Nil | Value::Void | Value::Bool(_) | Value::Number(_) | Value::Builtin(_) => {}
+            Value::Symbol(symbol) => self.marks.symbols.push(symbol),
             Value::String(string) | Value::Tag(string) => self.string(string),
             Value::Text(text) => self.text(text),
             Value::Table(table) => self.table(table),
@@ -220,12 +219,7 @@ impl<'heap> Marker<'heap> {
     pub(super) fn keep_for(&mut self, cell: CellId, value: Value) {
         let is_plain = matches!(
             value,
-            Value::Nil
-                | Value::Void
-                | Value::Bool(_)
-                | Value::Number(_)
-                | Value::Symbol(_)
-                | Value::Builtin(_)
+            Value::Nil | Value::Void | Value::Bool(_) | Value::Number(_) | Value::Builtin(_)
         );
         if !is_plain {
             self.kept.push((cell, value));
@@ -344,9 +338,18 @@ impl Heap {
         for table in self.changes.awaited() {
             marker.table(table);
         }
-        let marks = marker.into_marks();
+        let mut marks = marker.into_marks();
         self.sweep(&marks);
+        self.reached = mem::take(&mut marks.symbols);
+        self.reached.sort_unstable();
+        self.reached.dedup();
         before.saturating_sub(self.objects())
+    }
+
+    /// Whether the last collection came to a value that names the symbol `symbol`. A symbol is no object of the heap, and this is how whoever keeps something for one learns that the story no longer holds it.
+    #[must_use]
+    pub fn reached(&self, symbol: SymbolRef) -> bool {
+        self.reached.binary_search(&symbol).is_ok()
     }
 
     /// How many objects the heap holds, of every kind but versions, which are freed with their tables and their holds.

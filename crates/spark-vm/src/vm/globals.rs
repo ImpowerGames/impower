@@ -1,6 +1,6 @@
 //! A story's globals.
 //!
-//! A [`Globals`] holds each global in a slot. Linking gives every name that an instruction reads or writes as a variable its slot, so an instruction reaches its global by the slot's number, and a name that only the script itself spells, as a key of the table of globals, is given a slot when it is first written. A slot holds no value until its global is first assigned, which is how a global that was never assigned differs from one that holds nil. A global that a closure captured holds a reference to its cell in place of a value, as a local does, and the cell of a global that was never assigned holds no value at all until the global or a closure assigns it. A declaration that gives a global a reference to a variable binds the global to that variable: the global's cell then refers to the variable's, and every read and write of the global, and of a closure that captured it, reaches the variable.
+//! A [`Globals`] holds each global in a slot. Every name that an instruction reads or writes as a variable has one, which linking finds by a number of its own, so an instruction reaches its global by two numbers, and a name that only the script itself spells, as a key of the table of globals, is given a slot when it is first written. A story keeps its slots when it is given the next version of its program, whose instructions name other globals: the slots of the names that are new follow those there are, and [`Globals::link`] says which slot each number of linking's leads to. A slot holds no value until its global is first assigned, which is how a global that was never assigned differs from one that holds nil. A global that a closure captured holds a reference to its cell in place of a value, as a local does, and the cell of a global that was never assigned holds no value at all until the global or a closure assigns it. A declaration that gives a global a reference to a variable binds the global to that variable: the global's cell then refers to the variable's, and every read and write of the global, and of a closure that captured it, reaches the variable.
 //!
 //! The globals note which of their slots changed, so a snapshot keeps those alone and going back to one looks at those alone. What a captured global holds is its cell's, which the heap notes.
 //!
@@ -11,10 +11,10 @@ use alloc::vec::Vec;
 use core::mem;
 
 use super::frame::MOST_FRAMES;
-use super::link::{GlobalName, GlobalSlot};
+use super::link::{GlobalName, GlobalSlot, LinkedGlobal};
 use crate::entries::{Entries, Layered};
 use crate::heap::{CellId, Heap, Marker, StringId, Table, TableId, Trace};
-use crate::value::Value;
+use crate::value::{SymbolRef, Value};
 
 /// How many references a read or a write follows from one cell to the next. A variable that threads forked inside one another copied is reached through one reference for each of them, and there are at most as many as the call stacks hold frames. A binding never closes a chain of references on itself, so past that the number only keeps a chain that broke that rule from holding the VM.
 const MOST_REFERENCES: usize = MOST_FRAMES + 64;
@@ -50,6 +50,18 @@ pub(super) struct Global {
     noted: bool,
 }
 
+impl Global {
+    /// The global's name.
+    pub(super) const fn name(&self) -> StringId {
+        self.name
+    }
+
+    /// What the global itself holds: its value, or a reference to its cell.
+    pub(super) const fn value(&self) -> Value {
+        self.value
+    }
+}
+
 /// What a script did to the globals as a whole.
 #[derive(Clone, Copy, Debug, Default)]
 struct Access {
@@ -65,6 +77,8 @@ struct Access {
 #[derive(Debug, Default)]
 pub(crate) struct Globals {
     slots: Vec<Global>,
+    /// The slot of each global that linking found the name of, by its place there.
+    linked: Vec<GlobalSlot>,
     by_name: BTreeMap<StringId, GlobalSlot>,
     access: Access,
     /// The slots that were made or changed since the globals were last kept or went back, each once.
@@ -81,6 +95,13 @@ pub(super) struct KeptGlobals {
 }
 
 impl KeptGlobals {
+    /// Gives each symbol that a global names the number that `renumber` gives for it.
+    pub(super) fn renumber(&mut self, renumber: &dyn Fn(SymbolRef) -> SymbolRef) {
+        for global in self.slots.values_mut() {
+            global.value = global.value.renumbered(renumber);
+        }
+    }
+
     /// How many bytes it holds.
     pub(super) const fn bytes(&self) -> usize {
         self.slots.bytes()
@@ -103,15 +124,36 @@ impl Globals {
     /// The globals a story begins with: a slot for each name of `names`, none of them assigned.
     pub(crate) fn new(names: &[GlobalName], heap: &mut Heap) -> Self {
         let mut globals = Self::default();
-        for global in names {
-            let name = heap.intern(&global.name);
-            if let Some(slot) = globals.slot_for(name)
-                && let Some(held) = globals.slots.get_mut(slot.index())
-            {
-                held.namespace = global.namespace;
+        globals.link(names, heap);
+        globals
+    }
+
+    /// Makes the globals those that the instructions of a program reach where linking found `names`: each of them has a slot, and each that is the name of a library's namespace shadows the library where it was assigned or captured.
+    pub(crate) fn link(&mut self, names: &[GlobalName], heap: &mut Heap) {
+        for global in &mut self.slots {
+            global.namespace = None;
+        }
+        self.linked = Vec::with_capacity(names.len());
+        self.access.shadowing = 0;
+        for named in names {
+            let Some(slot) = self.slot_for(heap.intern(&named.name)) else {
+                break;
+            };
+            self.linked.push(slot);
+            let Some(global) = self.slots.get_mut(slot.index()) else {
+                continue;
+            };
+            global.namespace = named.namespace;
+            let is_written = global.assigned || matches!(global.value, Value::VarPtr(_));
+            if let Some(bit) = named.namespace.filter(|_| is_written) {
+                self.access.shadowing |= 1 << bit;
             }
         }
-        globals
+    }
+
+    /// The slot of a global that linking found the name of.
+    pub(crate) fn linked(&self, global: LinkedGlobal) -> Option<GlobalSlot> {
+        self.linked.get(global.index()).copied()
     }
 
     /// The slot of the global named `name`, or `None` when the story has none for it.
@@ -135,6 +177,35 @@ impl Globals {
         self.by_name.insert(name, slot);
         self.changed.push(slot);
         Some(slot)
+    }
+
+    /// Every global that was assigned, in the order of their slots.
+    pub(super) fn assigned(&self, heap: &Heap) -> Vec<Global> {
+        let slots = self.all().zip(&self.slots);
+        let assigned = slots.filter(|(slot, _)| self.get(*slot, heap).is_some());
+        assigned.map(|(_, global)| *global).collect()
+    }
+
+    /// Gives each global of `declared` what it holds there, where this story has never assigned it, and where `is_constant` says that it is a constant.
+    pub(super) fn take_declared(
+        &mut self,
+        declared: &[Global],
+        is_constant: impl Fn(StringId) -> bool,
+        heap: &Heap,
+    ) {
+        for global in declared {
+            let Some(slot) = self.slot_for(global.name) else {
+                break;
+            };
+            if (is_constant(global.name) || self.get(slot, heap).is_none())
+                && let Some(held) = self.changing(slot)
+            {
+                *held = Global {
+                    noted: true,
+                    ..*global
+                };
+            }
+        }
     }
 
     /// The global in `slot`, to change, which is noted as changed.

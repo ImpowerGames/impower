@@ -22,26 +22,28 @@ mod operate;
 mod output;
 mod piece;
 mod place;
+mod placement;
 mod random;
 mod start;
 mod step;
 mod text;
 mod thread;
+mod translate;
+mod update;
 mod work;
 
-use alloc::boxed::Box;
 use alloc::sync::Arc;
 use alloc::vec::Vec;
 
-use spark_program::{Address, Place, Program, SequenceId};
+use spark_program::{Address, Program, SequenceId};
 
 use crate::error::{DeclarationDiagnostic, Diagnostic, GlobalError, LinkError};
-use crate::heap::{Heap, Marker, StringId, TextId, Trace};
+use crate::heap::{Heap, Marker, StringId, TextId, Trace, Tracking};
 use crate::host::Host;
 use crate::native::{Library, VmAbort};
 use crate::refs::Refs;
 use crate::snapshot::{BeatHistory, Snapshots};
-use crate::story_part::{Escapes, Space, StoryPart};
+use crate::story_part::{Escapes, Space};
 use crate::value::{SurfaceValue, Value};
 
 pub use call::Called;
@@ -50,16 +52,18 @@ pub use flow::{Ending, Standing, Status};
 pub use output::{Beat, LineEnd};
 pub use start::{StartError, StartTarget};
 pub use step::{ConditionTaken, RunOptions, RunResult, Stop, TunnelAtBase};
+pub use update::Declarations;
 pub use work::{Meter, Strings};
 
 use call::{Catch, Waited};
 use capture::{Base, Captured};
 use choice::Choices;
 use count::Counts;
-use declare::Declaring;
+use declare::{Declaring, Initial};
 use flow::{Ended, Position};
 use frame::Frames;
 use globals::Globals;
+use land::in_function;
 use level::Callee;
 use library::LibraryTables;
 use link::Linked;
@@ -173,10 +177,10 @@ pub(crate) struct Story {
     program: Arc<Program>,
     library: Arc<Library>,
     linked: Arc<Linked>,
-    strings: Box<[StringId]>,
-    texts: Box<[Option<TextId>]>,
-    methods: Box<[Option<StringId>]>,
-    marked: Box<[Option<Marked>]>,
+    strings: Vec<StringId>,
+    texts: Vec<Option<TextId>>,
+    methods: Vec<Option<StringId>>,
+    marked: Vec<Option<Marked>>,
     metanames: Metanames,
     pub(crate) heap: Heap,
     pub(crate) refs: Refs,
@@ -222,6 +226,8 @@ pub(crate) struct Story {
     history: BeatHistory,
     /// The snapshot the story was last captured as or went back to, which the next delta is taken over.
     base: Option<Base>,
+    /// What the declarations left when they last ran.
+    initial: Initial,
 }
 
 impl<H: Host> Vm<H> {
@@ -273,6 +279,8 @@ impl<H: Host> Vm<H> {
         story.globals = Globals::new(story.linked.globals(), &mut story.heap);
         story.counts = Counts::new(story.program.counted());
         story.refs.begin_story();
+        story.heap.track_writes(Tracking::Off);
+        story.heap.take_changed();
         match seed {
             Some(seed) => story.random = Random::new(seed),
             None => story.seed_afresh(&mut self.host),
@@ -320,42 +328,16 @@ impl Story {
         let mut heap = Heap::default();
         let counts = Counts::new(program.counted());
         let beginning = Self::beginning_of(&program);
-        let strings: Box<[StringId]> = program
-            .strings()
-            .iter()
-            .map(|string| heap.intern(string))
-            .collect();
-        let texts = linked.names().iter().zip(program.strings().iter());
-        let texts = texts.map(|(name, string)| {
-            name.story_text.then(|| {
-                let parts = if string.is_empty() {
-                    Vec::new()
-                } else {
-                    Vec::from([StoryPart::Text {
-                        text: string.into(),
-                    }])
-                };
-                heap.new_text(parts)
-            })
-        });
-        let texts = texts.collect();
-        let methods = program.strings().iter().map(|string| {
-            let method = string.strip_prefix(link::METHOD_PREFIX);
-            method.map(|method| heap.intern(method))
-        });
-        let methods = methods.collect();
-        let marked = program.strings().iter();
-        let marked = marked.map(|string| Marked::of(string, &mut heap)).collect();
-        Self {
+        let mut story = Self {
             metanames: Metanames::new(&mut heap),
             globals: Globals::new(linked.globals(), &mut heap),
             program,
             library,
             linked,
-            strings,
-            texts,
-            methods,
-            marked,
+            strings: Vec::new(),
+            texts: Vec::new(),
+            methods: Vec::new(),
+            marked: Vec::new(),
             heap,
             refs: Refs::new(),
             stack: Vec::new(),
@@ -397,7 +379,10 @@ impl Story {
             snapshots: Snapshots::default(),
             history: BeatHistory::new(options.rewind_beats),
             base: None,
-        }
+            initial: Initial::default(),
+        };
+        story.intern_strings();
+        story
     }
 
     /// Gives the story the random generator of one that is given no seed, which takes it from the host's time.
@@ -428,25 +413,7 @@ impl Story {
 
     /// Whether the statement at `position` is inside a function: in a function's own body, or in a block of one.
     fn in_function(&self, position: Position) -> bool {
-        let mut sequence = self.program.sequence(position.sequence());
-        while let Some(held) = sequence {
-            match held.place() {
-                Place::Flow { kind, .. } => return kind == spark_program::SymbolKind::Function,
-                Place::Declarations { .. } => return false,
-                Place::Block { owner, block, .. } => {
-                    let Some((outer, entry)) = self.program.holder(owner) else {
-                        return false;
-                    };
-                    let chunk = outer.chunks().get(entry);
-                    let row = chunk.and_then(|chunk| chunk.blocks().get(block as usize));
-                    if row.is_some_and(|row| row.form.is_function()) {
-                        return true;
-                    }
-                    sequence = Some(outer);
-                }
-            }
-        }
-        false
+        in_function(&self.program, position.sequence())
     }
 
     /// Frees what the story no longer reaches, once its heap has allocated enough to ask for it. The story stands between two instructions or at the end of a run, where everything it uses is in one of its roots.
@@ -469,6 +436,7 @@ impl Story {
                 globals: &self.globals,
                 library: self.library_tables.as_ref(),
                 snapshots: &self.snapshots,
+                initial: &self.initial,
             };
             self.heap.collect(&roots);
             self.refs.forget_freed(&self.heap);
@@ -477,7 +445,7 @@ impl Story {
     }
 }
 
-/// What a story holds outside its heap: the strings and story texts of its program, the names of the built-in methods it calls, the names its marked names mean, the names it asks metatables by, what code outside the VM holds, its stack, the values that were called to reach the library functions that are running, the handlers of the protected calls that are, the line it is writing, the local variables of its call frames, of those of the threads that wait and of those of the choices that were raised, its globals, the tables it reads the library through and what its snapshots captured.
+/// What a story holds outside its heap: the strings and story texts of its program, the names of the built-in methods it calls, the names its marked names mean, the names it asks metatables by, what code outside the VM holds, its stack, the values that were called to reach the library functions that are running, the handlers of the protected calls that are, the line it is writing, the local variables of its call frames, of those of the threads that wait and of those of the choices that were raised, its globals, the tables it reads the library through, what its snapshots captured and what its declarations left.
 struct Roots<'story> {
     strings: &'story [StringId],
     texts: &'story [Option<TextId>],
@@ -495,6 +463,7 @@ struct Roots<'story> {
     globals: &'story Globals,
     library: Option<&'story LibraryTables>,
     snapshots: &'story Snapshots<Captured>,
+    initial: &'story Initial,
 }
 
 impl Trace for Roots<'_> {
@@ -529,6 +498,7 @@ impl Trace for Roots<'_> {
             tables.trace(marker);
         }
         self.snapshots.trace(marker);
+        self.initial.trace(marker);
     }
 }
 

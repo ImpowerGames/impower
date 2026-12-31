@@ -12,7 +12,7 @@ use core::mem;
 
 use spark_program::{CalleePlace, NativeForm, ReceiverPlace, StringIndex, SymbolId, SymbolKind};
 
-use super::frame::{Frame, FrameKind, MOST_FRAMES};
+use super::frame::{Answer, Frame, FrameKind, MOST_FRAMES};
 use super::level::Callee;
 use super::link::{Linkage, Target};
 use super::meta::Event;
@@ -412,8 +412,16 @@ impl Story {
         self.trim_output(frame.output);
         self.stack.truncate(frame.stack);
         self.stack.push(result);
+        self.drop_unawaited(&frame);
         self.position = frame.return_to;
         Ok(())
+    }
+
+    /// Empties the running code's part of the stack where nothing waits for what `frame`, which has returned to that code, left there.
+    pub(super) fn drop_unawaited(&mut self, frame: &Frame) {
+        if frame.answer == Answer::Dropped {
+            self.stack.truncate(self.frames.bottom());
+        }
     }
 
     /// Ends the function or the scene that the VM is waiting for, with every thread that it forked, as the end of its flow does: it returns no value.
@@ -653,7 +661,8 @@ impl Story {
         if !self.globals.is_shadowing(namespace.bit) {
             return None;
         }
-        let Some(Value::Table(table)) = self.globals.get(namespace.global, &self.heap) else {
+        let slot = self.globals.linked(namespace.global)?;
+        let Some(Value::Table(table)) = self.globals.get(slot, &self.heap) else {
             return None;
         };
         let whole = self.program.strings().get(name)?;

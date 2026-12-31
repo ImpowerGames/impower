@@ -19,7 +19,7 @@ use core::mem;
 
 use super::TableId;
 use super::index::{Index, mix};
-use crate::value::Value;
+use crate::value::{SymbolRef, Value};
 
 /// The most slots an array part has, and the most places a hash part has.
 const MAX_SIZE: usize = 1 << 26;
@@ -450,6 +450,28 @@ impl Table {
             let node = nodes.find(|node| !node.value.is_nil())?;
             Some((node.key, node.value))
         })
+    }
+
+    /// Gives each symbol that a key or a value of the table names the number that `renumber` gives for it. Every entry stays at its place.
+    pub(super) fn renumber(&mut self, renumber: &dyn Fn(SymbolRef) -> SymbolRef) {
+        for value in &mut self.array {
+            *value = value.renumbered(renumber);
+        }
+        let mut is_filed_anew = false;
+        for node in &mut self.nodes {
+            let key = node.key.renumbered(renumber);
+            is_filed_anew |= key != node.key;
+            node.key = key;
+            node.value = node.value.renumbered(renumber);
+        }
+        if is_filed_anew {
+            self.index.clear();
+            for (position, node) in self.nodes.iter().enumerate() {
+                if let Some(hash) = hash_of(node.key) {
+                    self.index.insert(hash, position);
+                }
+            }
+        }
     }
 
     /// Where the table keeps the value under `key`, or `None` when it has no place for the key.

@@ -7,7 +7,8 @@
 use alloc::vec::Vec;
 use core::mem;
 
-use super::{CellId, Heap, TableId};
+use super::{CellId, Closure, Heap, TableId};
+use crate::value::Value;
 
 /// Whether a listener wants what is written kept for it.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -42,6 +43,8 @@ pub(super) struct Noted {
     dirty: bool,
     written: bool,
     changed: bool,
+    /// Whether the table is one that a constant holds.
+    constant: bool,
 }
 
 /// The three lists of one heap.
@@ -56,6 +59,10 @@ pub(super) struct Changes {
     tracks_changes: bool,
     /// Whether anything was made or written since the dirty list was last taken.
     written: bool,
+    /// The tables that the constants led to when [`Heap::watch_constants`] was last called.
+    constants: Vec<TableId>,
+    /// Whether one of those was written since.
+    constant_written: bool,
 }
 
 impl Changes {
@@ -75,6 +82,7 @@ impl Changes {
     /// Notes a write of the story's to a table.
     pub(super) fn story_wrote_table(&mut self, table: TableId, noted: &mut Noted) {
         self.touched_table(table, noted);
+        self.constant_written |= noted.constant;
         if self.tracks_writes && !mem::replace(&mut noted.written, true) {
             self.written_tables.push(table);
         }
@@ -160,6 +168,42 @@ impl Heap {
             unmark(noted, |noted| noted.dirty = false)
         });
         dirty
+    }
+
+    /// Notes every table that `held`, what the constants of a program hold, leads to, in the place of those noted before, so that [`Heap::is_constant_written`] tells whether the story wrote one since. A function that captured variables counts as written from the start, since it can write them without a table's hearing of it.
+    pub(crate) fn watch_constants(&mut self, held: Vec<Value>) {
+        for table in mem::take(&mut self.changes.constants) {
+            if let Some(slot) = self.tables.get_mut(table.0) {
+                slot.noted.constant = false;
+            }
+        }
+        self.changes.constant_written = false;
+        let mut left = held;
+        while let Some(value) = left.pop() {
+            if let Value::Closure(closure) = value {
+                let captures = self.closure(closure).map(Closure::captures);
+                self.changes.constant_written |= captures.is_some_and(|held| !held.is_empty());
+            }
+            let Value::Table(table) = value else {
+                continue;
+            };
+            let Some(slot) = self.tables.get_mut(table.0) else {
+                continue;
+            };
+            if mem::replace(&mut slot.noted.constant, true) {
+                continue;
+            }
+            self.changes.constants.push(table);
+            if let Some(held) = self.table(table) {
+                left.extend(held.entries().map(|(_, value)| value));
+                left.extend(held.metatable().map(Value::Table));
+            }
+        }
+    }
+
+    /// Whether the story wrote a table that a constant holds since the constants' tables were noted.
+    pub(crate) const fn is_constant_written(&self) -> bool {
+        self.changes.constant_written
     }
 
     /// Whether no table and no cell was made or written since the dirty list was last taken, by a snapshot or by going back to one.

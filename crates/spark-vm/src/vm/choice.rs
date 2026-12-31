@@ -25,7 +25,7 @@ use crate::heap::{CellId, Marker, NoMemory, Trace, joined, parts_bytes};
 use crate::host::Host;
 use crate::native::VmAbort;
 use crate::story_part::{StoryPart, append_part, append_text, copied};
-use crate::value::Value;
+use crate::value::{SymbolRef, Value};
 
 /// One choice of a menu.
 #[derive(Clone, Debug, PartialEq)]
@@ -160,6 +160,49 @@ impl Choices {
                 + tags.sum::<usize>()
         };
         self.offers.iter().map(held).sum()
+    }
+
+    /// Gives each symbol that a variable of the choices names the number that `renumber` gives for it.
+    pub(super) fn renumber(&mut self, renumber: &dyn Fn(SymbolRef) -> SymbolRef) {
+        for offer in &mut self.offers {
+            offer.frames.renumber(renumber);
+            for (_, held) in &mut offer.kept {
+                *held = held.renumbered(renumber);
+            }
+        }
+    }
+
+    /// The instruction that raised each choice, the call stack it holds and where it goes on, in the order they were raised.
+    pub(super) fn raised(&self) -> impl Iterator<Item = (Address, &Frames, Position)> {
+        let offers = self.offers.iter();
+        offers.map(|offer| (offer.choice.address, &offer.frames, offer.target))
+    }
+
+    /// The choices with the instructions, the call stacks and the places to go on at that `moved` makes of theirs, without those it makes nothing of. `flow` gives the flow that the one the story left for the menu is now. No menu shows where none of the choices it would show is left.
+    pub(super) fn moved(
+        self,
+        mut moved: impl FnMut(Frames) -> Option<(Address, Frames, Position)>,
+        flow: impl Fn(SymbolId) -> Option<SymbolId>,
+    ) -> Self {
+        let mut choices = Self::default();
+        for offer in self.offers {
+            if let Some((address, frames, target)) = moved(offer.frames) {
+                choices.push(Offer {
+                    choice: Choice {
+                        address,
+                        ..offer.choice
+                    },
+                    frames,
+                    target,
+                    ..offer
+                });
+            }
+        }
+        let menu = self.menu.filter(|_| choices.shown().next().is_some());
+        choices.menu = menu.map(|menu| Opened {
+            left: menu.left.and_then(flow),
+        });
+        choices
     }
 
     /// Drops every choice, and the menu with them.

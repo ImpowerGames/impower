@@ -51,6 +51,16 @@ impl KeptCounts {
     pub(super) const fn bytes(&self) -> usize {
         self.visits.bytes()
     }
+
+    /// The same visits, each under the id that `renumbered` gives for its own, without those it gives none for.
+    pub(super) fn renumbered(&self, renumbered: impl Fn(u32) -> Option<u32>) -> Self {
+        let visits = self.visits.iter();
+        let visits = visits.filter_map(|(id, visits)| Some((renumbered(id)?, visits)));
+        Self {
+            visits: visits.collect(),
+            turns: self.turns,
+        }
+    }
 }
 
 impl Counts {

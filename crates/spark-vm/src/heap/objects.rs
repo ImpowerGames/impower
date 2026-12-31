@@ -52,6 +52,11 @@ impl Closure {
         self.function
     }
 
+    /// Has the closure run the function that `renumber` gives for its own.
+    pub(super) fn renumber(&mut self, renumber: &dyn Fn(SymbolRef) -> SymbolRef) {
+        self.function = renumber(self.function);
+    }
+
     /// How many arguments the function takes before its captured variables are bound.
     #[must_use]
     pub const fn arity(&self) -> u32 {
@@ -73,6 +78,11 @@ pub struct NativeIterator {
 }
 
 impl NativeIterator {
+    /// The values the iterator keeps, to change.
+    pub(super) fn state_mut(&mut self) -> &mut [Value] {
+        &mut self.state
+    }
+
     /// An iterator that `step` advances over `state`.
     #[must_use]
     pub fn new(step: BuiltinId, state: Vec<Value>) -> Self {
