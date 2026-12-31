@@ -381,7 +381,7 @@ export function checkTypes(
   );
   const shapes: DefinitionShapes = {
     isType: (name) => stores.isChecked(name) || definitions.isType(name),
-    shapeOf: (name) => stores.shapeOf(name) ?? definitions.shapeOf(name),
+    shapeOf: (name, kept) => stores.shapeOf(name) ?? definitions.shapeOf(name, kept),
   };
   const kindValues = new Map<string, readonly KindValue[]>();
   const given = new Map<string, readonly SparkDiagnostic[]>();
