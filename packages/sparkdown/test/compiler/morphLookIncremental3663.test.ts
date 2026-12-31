@@ -1,6 +1,6 @@
 import { describe, expect, test } from "vitest";
 import { SparkdownCompiler } from "../../src/compiler/SparkdownCompiler";
-import { reportText } from "../reportText";
+import { isCoded, reportText, reported } from "../reportText";
 
 const URI = "file:///main.sd";
 
@@ -111,10 +111,10 @@ describe("a morph or look edit re-checks only what it changed, as a fresh compil
     expect(run.evaluated("validateMorphs")).toBe(0);
     const program = run.apply("  Again.\n", "  Again.\n  [[wink:face.sleepy]]\n  Sleepy.\n");
     expect(run.evaluated("validateMorphs")).toBe(1);
-    expect(messagesOf(program)).toEqual(expect.arrayContaining([expect.stringContaining("does not apply to `wink:face.sleepy`")]));
+    expect(messagesOf(program)).toEqual(expect.arrayContaining([reported("look-without-morph-state", { look: "wink:face.sleepy" })]));
     const removed = run.apply("  [[wink:face.sleepy]]\n", "");
     expect(run.evaluated("validateMorphs")).toBe(1);
-    expect(messagesOf(removed).filter((message) => message.includes("does not apply"))).toEqual([]);
+    expect(messagesOf(removed).filter((message) => isCoded(message, "image-without-morph-group", "image-without-morph-state", "look-without-morph-state", "look-without-morph-states"))).toEqual([]);
   });
 
   test("renaming a morph renames it in the pose warning of a picture line it plays on, and checks no other picture line again", () => {
@@ -166,7 +166,7 @@ end
     };
     let defs = defsOf("0%", "100%");
     const compiler = compilerWith(defs);
-    const inherited = expect.stringContaining("`keyframes`, inherited:");
+    const inherited = reported("middle-keyframe-in-change-morph-inherited");
     expect(messagesOf(compileOf(compiler))).toEqual([inherited, inherited]);
     for (const [version, next] of [
       [2, defsOf("from", "to")],

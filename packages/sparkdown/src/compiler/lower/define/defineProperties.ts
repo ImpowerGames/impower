@@ -54,6 +54,7 @@ import {
   type UnassignedField,
 } from "../../syntax/unassignedFields";
 import fieldDiagnostics from "../../syntax/unassignedFields.diagnostics.ts";
+import { AstExprFunction } from "../../typecheck/luau/Ast";
 import { checkerReadsOnTo } from "../../typecheck/bridge/LuauUnitNodes";
 import { luauStatementErrors, luauStatementErrorsWithin, type LuauStatementError } from "../../typecheck/bridge/luauStatementError";
 import { lineIndexFor } from "../../typecheck/bridge/luauDocumentCache";
@@ -547,7 +548,7 @@ const readParenKey = (keyNode: SyntaxNode, ctx: LowerContext): string =>
   parenKeyText(keyNode, (from, to) => ctx.read(from, to));
 
 function lowerDefineExpression(
-  reading: NonNullable<ReturnType<typeof readExpressionAst<SyntaxNode>>>,
+  reading: ExpressionReading,
   node: SyntaxNode,
   ctx: LowerContext,
 ): Expression | null {
@@ -557,6 +558,15 @@ function lowerDefineExpression(
   const value = lowerExpression(reading.expr, reading.source, ctx);
   if (value) placeRefusedValue(value, reading.expr.location, reading.source.errors, ctx);
   return value;
+}
+
+type ExpressionReading = NonNullable<ReturnType<typeof readExpressionAst<SyntaxNode>>>;
+
+function namedReading(reading: ExpressionReading, debugname: string): ExpressionReading {
+  const { expr } = reading;
+  if (!(expr instanceof AstExprFunction)) return reading;
+  const prototype = Object.getPrototypeOf(expr) as object;
+  return { ...reading, expr: Object.assign(Object.create(prototype) as AstExprFunction, expr, { debugname }) };
 }
 
 function readBracketKey(indexNode: SyntaxNode, ctx: LowerContext): DefineKey | null {
@@ -711,6 +721,7 @@ function lowerDefineBlock(block: SyntaxNode, ctx: LowerContext, structureErrors:
 
 export interface PropertyKeyAndValue {
   key: DefineKey;
+  writtenName: string;
   values: PropertyValues;
   reading: ReturnType<typeof readExpressionAst<SyntaxNode>>;
 }
@@ -725,6 +736,7 @@ export function readPropertyKeyAndValue(
   const parenAssignment = own ? findChildByName(own, "LuauDefineParenKeyAssignment") : null;
   const bracketAssignment = own ? findChildByName(own, "LuauBracketKeyAssignment") : null;
   let key: DefineKey | null;
+  let writtenName = "";
   if (parenAssignment) {
     const keyNode = propertyKeyNode(propNode);
     if (!keyNode) return null;
@@ -742,7 +754,8 @@ export function readPropertyKeyAndValue(
       if (!reported) reportUnreadValueErrors(propNode, ctx);
       return null;
     }
-    key = { name: ctx.read(nameNode.from, nameNode.to) };
+    writtenName = ctx.read(nameNode.from, nameNode.to);
+    key = { name: writtenName };
   }
   const values = valuesOf();
   const { opNode, consumed } = values;
@@ -756,7 +769,7 @@ export function readPropertyKeyAndValue(
   ) {
     validateAssignmentValue(opNode, ctx);
   }
-  return { key, values, reading };
+  return { key, writtenName, values, reading };
 }
 
 function coverReportedErrors(
@@ -801,7 +814,7 @@ export function readPropertyDefinition(
   const { name, nameBytes, keyExpr, numberKey } = parts.key;
   const { opNode, consumed } = parts.values;
   const reading = parts.reading;
-  const expr = reading ? lowerDefineExpression(reading, propNode, ctx) : null;
+  const expr = reading ? lowerDefineExpression(namedReading(reading, parts.writtenName), propNode, ctx) : null;
   if (!expr || !reading) return null;
   coverReportedErrors(expr, rangeOf(reading.expr.location, ctx), errors, ctx);
   const value: DefineValue = {

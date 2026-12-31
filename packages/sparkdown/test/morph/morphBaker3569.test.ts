@@ -93,7 +93,7 @@ afterEach(() => vi.restoreAllMocks());
 describe("baking morphs on another thread (I-3569)", () => {
   test("answers with the picture and problems a bake on this thread finds, for readable and unreadable artwork", async () => {
     const { bake, workers } = bakerWith();
-    const read = ({ key, status, rest, diagnostics }: MorphArtifact) => ({ key, status, rest, diagnostics });
+    const read = ({ key, status, rest, diagnostics }: MorphArtifact) => ({ key, status, rest, diagnostics: structuredClone(diagnostics) });
     const readable = await bake("a");
     expect(read(readable)).toEqual(read(bakeMorphArtifact(input("a"))));
     expect(readable.status).toBe("live");

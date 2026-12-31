@@ -280,7 +280,7 @@ impl Story {
     pub(super) fn symbol_label(&self, reference: SymbolRef) -> String {
         let label = self.symbol_of(reference);
         let label = label.and_then(|symbol| self.program.symbol_label(symbol));
-        String::from_utf8_lossy(label.unwrap_or_default()).into_owned()
+        String::from_utf8_lossy(&label.unwrap_or_default()).into_owned()
     }
 
     /// `MakeClosure`: pops the references to the variables a function captures and the symbol of its code beneath them, and pushes the closure they make.

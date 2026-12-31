@@ -123,6 +123,7 @@ import {
   UNDEFINED_KIND,
   countIdOf,
   isAnonymousSymbol,
+  isGeneratedLabel,
   readableSymbolLabel,
 } from "../program/ProgramSymbols";
 import {
@@ -1698,6 +1699,12 @@ export class ProgramStory {
   FunctionLabel(ref: SymbolRef): string {
     const symbol = this.symbolIn(ref);
     return symbol === undefined ? ref.label : this.root.shownLabelOf(symbol);
+  }
+
+  HasGeneratedName(ref: SymbolRef): boolean {
+    const symbol = this.symbolIn(ref);
+    const label = symbol === undefined ? ref.label : this.root.labelOf(symbol);
+    return isGeneratedLabel(label);
   }
 
   NamesSymbol(ref: SymbolRef): boolean {
