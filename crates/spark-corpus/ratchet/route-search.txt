@@ -1,0 +1,6 @@
+counts-the-verdicts-taken-at-each-site
+forces-conditions-in-order-per-site-and-a-menu-already-showing
+gives-equal-states-equal-digests-and-different-states-different-ones
+goes-on-with-verdicts-added-between-runs-pausing-only-without-one
+pauses-before-a-condition-with-no-verdict-with-its-natural-value
+replays-a-route-with-beats-from-a-list-set-before-the-first-run
