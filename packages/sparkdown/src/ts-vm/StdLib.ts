@@ -2410,61 +2410,20 @@ function typeTableNamed(story: any, name: string): ObjectValue | null {
   return isDefineTable(flat) ? flat : null;
 }
 
-function linksMovedTo(
-  earlier: ObjectValue,
-  definition: ObjectValue,
-  story: any,
-  type: ObjectValue,
-  written: Written,
-): void {
-  const children = structuralChildren.get(definition);
-  if (children) {
-    structuralChildren.delete(definition);
-    structuralChildren.set(earlier, children);
-  }
-  for (const child of children ?? []) {
-    written(child.metatable);
-    metatableMap(child)?.set("__index", earlier);
-  }
-  const copied = storeCopies.get(definition);
-  if (copied) storeCopies.set(earlier, copied);
-  storeCopies.delete(definition);
-  const parent = metatableMap(earlier)?.get("__index");
-  const siblings = parent instanceof ObjectValue ? structuralChildren.get(parent) : undefined;
-  for (const listed of [siblings ?? [], ...(pendingStructuralParents.get(type)?.values() ?? [])]) {
-    const at = listed.indexOf(definition);
-    if (at >= 0) listed[at] = earlier;
-  }
-  for (const waiting of pendingConfigParents.get(story) ?? []) {
-    if (waiting.child === definition) waiting.child = earlier;
-  }
-}
-
 function definedAs(
   story: any,
-  type: ObjectValue,
   kindName: string,
   name: string,
   table: ObjectValue,
   written: Written,
-): { definition: ObjectValue; replaced: ObjectValue | null; awaited: boolean } {
-  const held = type.value!.get(name);
-  const defined = isMemberNamed(type, held, name) && held !== table && isDeclaredUnder(type, held, name) ? held : null;
-  const definition = defined ?? story.namedDefinitions.take(kindName, name);
-  if (!definition) return { definition: table, replaced: null, awaited: false };
-  let replaced: ObjectValue | null = null;
-  if (defined) {
-    replaced = new ObjectValue(new Map(defined.value));
-    replaced.metatable = defined.metatable;
-    linksMovedTo(replaced, defined, story, type, written);
-    for (const [key, value] of replaced.value!) replaced.value!.set(key, statedIn(defined, key, value, story.namedDefinitions));
-    inheritBlocks(replaced, inheritance(story.namedDefinitions, written));
-  }
+): { definition: ObjectValue; awaited: boolean } {
+  const definition = story.namedDefinitions.take(kindName, name);
+  if (!definition) return { definition: table, awaited: false };
   written(definition);
   definition.value!.clear();
   for (const [key, value] of table.value!) definition.value!.set(key, value);
   Object.assign(definition.value!, table.value);
-  return { definition, replaced, awaited: !defined };
+  return { definition, awaited: true };
 }
 
 function configParentIn(
@@ -2551,8 +2510,6 @@ function rootTableFor(
     ? held
     : null;
 }
-
-const WHOLE_BLOCK_TYPES: ReadonlySet<string> = new Set(["layout", "component"]);
 
 function copyRecords(
   value: AbstractValue,
@@ -4742,23 +4699,15 @@ export const STDLIB_IMPLEMENTATIONS: Record<string, StateAwareStdLibFn> = {
       mt.set("__index", kind);
     }
     const written = writtenIn(story);
-    const { definition: table, replaced: rewritten, awaited } = kind
-      ? definedAs(story, kind, kindName, name, tableArg, written)
-      : { definition: tableArg, replaced: null, awaited: false };
+    const { definition: table, awaited } = kind
+      ? definedAs(story, kindName, name, tableArg, written)
+      : { definition: tableArg, awaited: false };
     written(table);
     table.metatable = new ObjectValue(mt);
 
     if (kind) {
-      const replaced = rewritten ?? kind.value!.get(name);
-      if (
-        replaced !== table &&
-        isPlainTable(replaced) &&
-        isMemberNamed(kind, replaced, name)
-      ) {
-        fillMissingEntries(table, replaced, written, new Set([table]), story.namedDefinitions);
-      }
       if (parentName) {
-        const parent = (parentName === name ? replaced : kind.value!.get(parentName)) ?? null;
+        const parent = kind.value!.get(parentName) ?? null;
         if (isMemberNamed(kind, parent, parentName) && parent !== table) {
           linkStructuralParent(table, parent, written);
         } else {
@@ -4803,7 +4752,7 @@ export const STDLIB_IMPLEMENTATIONS: Record<string, StateAwareStdLibFn> = {
     mt.set(DEFINE_PARENT_MARKER, new StringValue(typeName));
     mt.set("__index", typeTable);
     const written = writtenIn(story);
-    const { definition: table, replaced: rewritten, awaited } = definedAs(story, typeTable, typeName, name, tableArg, written);
+    const { definition: table, awaited } = definedAs(story, typeName, name, tableArg, written);
     written(table);
     table.metatable = new ObjectValue(mt);
 
@@ -4814,14 +4763,6 @@ export const STDLIB_IMPLEMENTATIONS: Record<string, StateAwareStdLibFn> = {
       } else {
         waitForConfigParent(story, typeName, typeTable, parentName, table);
       }
-    }
-    const replaced = rewritten ?? typeTable.value!.get(name);
-    if (
-      !WHOLE_BLOCK_TYPES.has(typeName) &&
-      replaced !== table &&
-      isMemberNamed(typeTable, replaced, name)
-    ) {
-      fillMissingEntries(table, replaced, written, new Set([table]), story.namedDefinitions);
     }
     copyStructuralStoreDefaults(table, story.namedDefinitions, written);
 

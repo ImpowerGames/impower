@@ -340,7 +340,7 @@ describe("a field starts only where the compiler reads one (I-4097)", () => {
     await new Promise((resolve) => setImmediate(resolve));
     const [, write, field] = form;
     const marked = write(`${before.replace("KEY", field)}@1${after.replace("KEY", field)}`);
-    const reads = compilerReadsFieldAt(TYPES + marked);
+    const reads = compilerReadsFieldAt(TYPES + marked.replace(/^define (?=(?:style|gadget) )/, "override "));
     expect(offers(form, before, after), before).toEqual([reads, reads]);
     return reads;
   };

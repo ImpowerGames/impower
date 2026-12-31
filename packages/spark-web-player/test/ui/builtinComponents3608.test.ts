@@ -187,19 +187,31 @@ describe("an author's own version of a built-in component (I-3608)", () => {
   const card = (before: string) => story(BODY, before);
   const OWN = "component card {\n  box {\n    slot\n  }\n}\n";
 
-  test.each(["", "replace "])("`%scomponent card` gets none of the built-in card's look", async (keyword) => {
-    const source = card(`${keyword}${OWN}`);
-    expect(redefinitions(source)).toEqual(keyword ? [] : ["redefined-builtin-element"]);
+  test("`replace component card` gets none of the built-in card's look", async () => {
+    const source = card(`replace ${OWN}`);
+    expect(redefinitions(source)).toEqual([]);
     await showing(source, async (page) => {
       expect(await styleOf(page, ".card")).toEqual(await styleOf(page, ".plain"));
     });
   }, 120_000);
 
-  test.each(["override", "define", "replace"])("`%s style.card` beside it is the whole look", async (keyword) => {
+  test("a plain `component card` is an error and the built-in card stays", async () => {
+    const builtin = card("");
+    const source = card(OWN);
+    expect(redefinitions(source)).toEqual(["redefined-builtin-element"]);
+    const drawn = (of: string) => showing(of, async (page) => ({ card: await styleOf(page, ".card"), html: await page.locator("#game-ui .card").innerHTML() }));
+    const seen = await drawn(source);
+    expect(seen).toEqual(await drawn(builtin));
+    await showing(source, async (page) => {
+      expect(await styleOf(page, ".card")).not.toEqual(await styleOf(page, ".plain"));
+    });
+  }, 120_000);
+
+  test.each(["override", "replace"])("`%s style.card` beside it is the whole look", async (keyword) => {
     const style = (name: string) => `define style.${name} {\n  background_color = "${CARD_GROUND}"\n}\n`;
     const own = style("card").replace("define", keyword);
     const source = card(`replace ${OWN}${own}${style("plain")}`);
-    expect(redefinitions(source)).toEqual(keyword === "define" ? ["redefined-builtin"] : []);
+    expect(redefinitions(source)).toEqual([]);
     await showing(source, async (page) => {
       const seen = await styleOf(page, ".card");
       expect(seen).toEqual(await styleOf(page, ".plain"));

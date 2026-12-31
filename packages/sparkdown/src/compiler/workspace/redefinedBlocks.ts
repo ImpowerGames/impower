@@ -1,5 +1,6 @@
 import { getContextEntry } from "../syntax/contextEntries";
 import type { CompiledBlock } from "../lower/types";
+import { namesLibraryFunction } from "../syntax/definitionTargets";
 import type { DefinitionTarget } from "../types/definitionTypes";
 
 type Context = Record<string, Record<string, unknown>>;
@@ -33,7 +34,7 @@ export class RedefinedBlocks {
     const first = new Map<string, Definition>();
     for (const at of blocks) {
       const target = definedIn(at.block);
-      if (!target) continue;
+      if (!target || namesLibraryFunction(target)) continue;
       const key = keyOf(target);
       const isRead = at.block.definition !== undefined;
       const earlier = first.get(key);

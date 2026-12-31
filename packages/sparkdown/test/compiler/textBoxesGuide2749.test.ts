@@ -115,17 +115,9 @@ describe("the text boxes chapter and its sample project (#2749)", () => {
     expect(thread.context?.["typewriter"]?.["earlier"]?.["letter_pause"]).toBe(0);
   });
 
-  test("the frame copied from 22.2, 22.3, 22.4 and 22.8 in order keeps every transition it needs", () => {
-    const first = (heading: string) => sparkdownBlocks(section(heading))[0]!;
-    const [, , frameAndNames] = sparkdownBlocks(section("22.8 An exchange, step by step"));
-    const copied = [first("22.2 How an element appears and leaves"), first("22.3 Reacting to what is showing"), first("22.4 Changes of place and size"), frameAndNames].join("\n");
-    const program = compile(withStory(copied));
-    expect(
-      Object.values(program.diagnostics ?? {})
-        .flat()
-        .map(({ code }) => String(code))
-        .filter((code) => /redefin/.test(code)),
-    ).toEqual(["merged-redefinition", "merged-redefinition", "merged-redefinition"]);
+  test("the frame of 22.4 names every transition that the frames of 22.2, 22.3 and 22.8 need", () => {
+    const program = compile(`${CHARACTERS}\n${withStory(sparkdownBlocks(section("22.4 Changes of place and size"))[0]!)}`);
+    expect(diagnosticsOf(program)).toEqual([]);
     const frame = program.context?.["style"]?.["frame"];
     const properties = String(frame?.["transition_property"]).split(",").map((property) => property.trim());
     expect(properties).toEqual(["opacity", "background-color", "translate", "layout"]);

@@ -369,7 +369,7 @@ describe("declaration order", () => {
     expect(JSON.stringify(program.context?.["component"]?.["emblem"])).not.toContain("UI");
   });
 
-  it("keeps a layout declared twice in one script as the later declaration, with a warning and no error", () => {
+  it("keeps the first of a layout declared twice in one script, with an error at the later one", () => {
     const program = compileProject({
       [MAIN]: lines(
         "layout hud {",
@@ -383,8 +383,11 @@ describe("declaration order", () => {
         "end",
       ),
     });
-    expect(errorsOf(program)).toEqual([]);
-    expect(Object.values(program.diagnostics ?? {}).flat().map(({ code }) => code)).toEqual(["redefined-element"]);
+    expect(errorsOf(program)).toEqual([[3, coded("redefined-element", { definition: "layout `hud`", line: 1, form: "replace layout hud { … }" })]]);
+    for (const kept of [program.sparkle?.layouts?.["hud"], program.context?.["layout"]?.["hud"]]) {
+      expect(JSON.stringify(kept)).toContain("First");
+      expect(JSON.stringify(kept)).not.toContain("Second");
+    }
   });
 
   it("initializes main's globals before another script's, so a store there can read one of main's", () => {

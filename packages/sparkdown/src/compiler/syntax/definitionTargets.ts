@@ -1,5 +1,6 @@
 import { getDescendent } from "@impower/textmate-grammar-tree/src/tree/utils/getDescendent";
 import type { LinkedNode, NodeOf, SyntaxNodeLike } from "@impower/textmate-grammar-tree/src/tree/types/SyntaxNodeLike";
+import { isLibraryFunctionName } from "../../program/stdlib/libraryFunctionNames";
 import type { DefinitionTarget } from "../types/definitionTypes";
 import { KIND_DEFAULTS } from "./amendSyntax";
 import { keywordBraceBody, skippedHeaderToken } from "./braceBlocks";
@@ -12,6 +13,8 @@ export interface DefinitionHeader<N> {
   readonly nameNode: N;
   readonly kindNode: N | null;
 }
+
+export const namesLibraryFunction = ({ type, name }: DefinitionTarget): boolean => name === KIND_DEFAULTS && isLibraryFunctionName(type);
 
 function keywordHeader(node: LinkedNode, kindNode: LinkedNode, textOf: TextOf): DefinitionHeader<LinkedNode> | undefined {
   const nameNode = getDescendent("LuauDefineName", node);

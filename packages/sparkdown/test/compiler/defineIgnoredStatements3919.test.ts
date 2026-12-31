@@ -12,10 +12,10 @@ const TYPE = "scene start\n  A coin.\nend\n\ndefine gadget {\n  ring = 0\n  powe
 const NOT_A_FIELD = coded("unread-define-line");
 const IGNORED = coded("ignored-statement");
 
-const configured = (text: string) => {
+const configured = (text: string, useBuiltinsPrelude = true) => {
   const compiler = new SparkdownCompiler();
   compiler.configure({
-    useBuiltinsPrelude: true,
+    useBuiltinsPrelude,
     files: [{ uri: MAIN, type: "script", name: "main", ext: "sd", text, version: 1, languageId: "sparkdown" }],
   } as never);
   return compiler;
@@ -32,7 +32,7 @@ const reported = (compiler: SparkdownCompiler) =>
     to: [range.end.line, range.end.character],
   }));
 
-const ignored = (text: string) => reported(configured(text)).filter(({ code }) => code === "ignored-statement");
+const ignored = (text: string, useBuiltinsPrelude = true) => reported(configured(text, useBuiltinsPrelude)).filter(({ code }) => code === "ignored-statement");
 
 const STATEMENTS: string[][] = [
   ["if ring then", "  print(1)", "else", "  print(2)", "end"],
@@ -195,12 +195,12 @@ describe("scripts written as they should be", () => {
   const read = (path: string) => readFileSync(join(REPOSITORY, path), "utf8");
 
   test.each([
-    ["the built-in definitions", "packages/sparkdown/src/compiler/builtins/builtins.sd"],
-    ["the showcase", "docs/sparkle/pico-showcase.sd"],
-  ])("%s raise no such warning", { timeout: 300000 }, (_name, path) => {
+    ["the built-in definitions", "packages/sparkdown/src/compiler/builtins/builtins.sd", false],
+    ["the showcase", "docs/sparkle/pico-showcase.sd", true],
+  ])("%s raise no such warning", { timeout: 300000 }, (_name, path, useBuiltinsPrelude) => {
     const text = read(path);
     expect(text).toContain("define ");
-    expect(ignored(text)).toEqual([]);
+    expect(ignored(text, useBuiltinsPrelude)).toEqual([]);
   });
 
   test("the guide's examples raise no such warning", { timeout: 600000 }, () => {

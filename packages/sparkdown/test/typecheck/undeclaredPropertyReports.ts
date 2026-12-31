@@ -27,10 +27,10 @@ const asset = (uri: string, type: string) => ({
   languageId: "",
 });
 
-export const compilerOf = (files: Readonly<Record<string, string>>): SparkdownCompiler => {
+export const compilerOf = (files: Readonly<Record<string, string>>, useBuiltinsPrelude = true): SparkdownCompiler => {
   const compiler = new SparkdownCompiler();
   compiler.configure({
-    useBuiltinsPrelude: true,
+    useBuiltinsPrelude,
     definitions: { optionals: DEFAULT_OPTIONAL_DEFINITIONS, schemas: DEFAULT_SCHEMA_DEFINITIONS },
     files: [
       ...Object.entries(files).map(([uri, text]) => {

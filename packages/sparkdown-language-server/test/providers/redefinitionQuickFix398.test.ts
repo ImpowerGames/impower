@@ -62,37 +62,39 @@ describe("the quick fix of a redefinition", { timeout: 600000 }, () => {
     ["layout dialogue", BODY, "replace layout dialogue"],
     ["layout loading", BODY, "replace layout loading"],
     ["layout textbox", BODY, "replace layout textbox"],
-  ])("on `%s` writes the word, and the program stays the same", (header, rest, fixed) => {
+  ])("on `%s`, which changes nothing, writes the word that applies its values", (header, rest, fixed) => {
     const before = `${header}${rest}${SCENE}`;
     const after = `${fixed}${rest}${SCENE}`;
-    const warning = only(before);
-    expect(warning.severity).toBe(2);
-    expect(fixes(before, warning)).toEqual([
+    const error = only(before);
+    expect(error.severity).toBe(1);
+    expect(fixes(before, error)).toEqual([
       { title: `Write \`${fixed}\``, kind: "quickfix", preferred: true, text: after },
     ]);
     expect(problems(after)).toEqual([]);
-    expect(published(after)).toEqual(published(before));
+    expect(published(before)).toEqual(published(SCENE));
+    expect(published(after)).not.toEqual(published(before));
   });
 
   test.each([
-    ["define character.mia", " {\n}\n", "override character.mia", 1],
-    ["define style.gadget", " {\n  opacity = 1\n}\n", "override style.gadget", 2],
-    ["layout menu", BODY, "replace layout menu", 2],
-    ["component gadget", `(title)${BODY}`, "replace component gadget", 2],
-  ] as const)("on the second `%s` of a project clears the report", (header, rest, fixed, severity) => {
+    ["define character.mia", ' {\n  name = "Mine"\n}\n', "override character.mia"],
+    ["define style.gadget", " {\n  opacity = 1\n}\n", "override style.gadget"],
+    ["layout menu", BODY, "replace layout menu"],
+    ["component gadget", `(title)${BODY}`, "replace component gadget"],
+  ] as const)("on the second `%s` of a project clears the report", (header, rest, fixed) => {
     const first = `${header}${rest.replace("Mine", "First").replace("opacity = 1", "width = 2")}`;
     const before = `${first}${header}${rest}${SCENE}`;
     const error = only(before);
-    expect(error.severity).toBe(severity);
+    expect(error.severity).toBe(1);
     const after = `${first}${fixed}${rest}${SCENE}`;
     expect(fixes(before, error)).toEqual([
       { title: `Write \`${fixed}\``, kind: "quickfix", preferred: true, text: after },
     ]);
     expect(problems(after)).toEqual([]);
-    if (severity === 2) expect(published(after)).toEqual(published(before));
+    expect(published(before)).toEqual(published(`${first}${SCENE}`));
+    expect(published(after)).not.toEqual(published(before));
   });
 
-  test("keeps the program the same for one definition of every built-in kind that has a plain value to set", () => {
+  test("is offered for one definition of every built-in kind that has a plain value to set, none of which changes the program", () => {
     const kinds = Object.entries(compile(SCENE).context!).flatMap(([kind, structs]) => {
       for (const [name, struct] of Object.entries(structs as Record<string, Record<string, unknown>>)) {
         if (kind === "script" || name.startsWith("$") || !/^\w+$/.test(name)) continue;
@@ -102,13 +104,15 @@ describe("the quick fix of a redefinition", { timeout: 600000 }, () => {
       return [];
     });
     expect(kinds.length).toBeGreaterThan(5);
+    const untouched = published(SCENE);
     for (const rest of kinds) {
       const before = `define ${rest}`;
-      const [warning] = problems(before).filter(({ code }) => REDEFINITION_CODES.has(String(code)));
-      expect(warning, rest).toBeDefined();
-      const [fix] = fixes(before, warning!);
+      const [error] = problems(before).filter(({ code }) => REDEFINITION_CODES.has(String(code)));
+      expect(error, rest).toBeDefined();
+      const [fix] = fixes(before, error!);
       expect(fix!.text).toBe(`override ${rest}`);
-      expect(published(fix!.text), rest).toEqual(published(before));
+      expect(problems(fix!.text).filter(({ code }) => REDEFINITION_CODES.has(String(code))), rest).toEqual([]);
+      expect(published(before), rest).toEqual(untouched);
     }
   });
 
@@ -119,14 +123,14 @@ describe("the quick fix of a redefinition", { timeout: 600000 }, () => {
     expect(kinds).toEqual(expect.arrayContaining(["animation", "channel", "character", "config", "framing", "style", "theme"]));
     const found = kinds.map((kind) => {
       const text = `define ${kind} {\n}\n${SCENE}`;
-      const warning = only(text);
-      const message = reportText(warning);
-      return { kind, severity: warning.severity, message, fixes: fixes(text, warning) };
+      const error = only(text);
+      const message = reportText(error);
+      return { kind, severity: error.severity, message, fixes: fixes(text, error) };
     });
     expect(found).toEqual(
       kinds.map((kind) => ({
         kind,
-        severity: 2,
+        severity: 1,
         message: coded("redefined-builtin", { definition: `\`${kind}\``, form: `override ${kind} { … }` }),
         fixes: [],
       })),
@@ -155,21 +159,23 @@ describe("the quick fix of a redefinition", { timeout: 600000 }, () => {
     expect(twice.offered).toEqual([[], [lastMoved.text]]);
     expect(lastMoved.offered).toEqual([[bothMoved.text]]);
     expect(bothMoved.offered).toEqual([]);
-    expect(published(lastMoved.text)).toEqual(published(twice.text));
-    expect(published(bothMoved.text)).toEqual(published(twice.text));
+    expect(published(twice.text)).toEqual(published(SCENE));
+    expect(published(lastMoved.text)).not.toEqual(published(twice.text));
+    expect(published(bothMoved.text)).toEqual(published(lastMoved.text));
 
     const late = reported(amended, plain);
     expect(late.offered).toEqual([[]]);
     expect(published(bothMoved.text)).not.toEqual(published(late.text));
   });
 
-  test("on a second `component gadget as base` of a project keeps the parent and the program", () => {
+  test("on a second `component gadget as base` of a project keeps the parent", () => {
     const first = `component base${BODY}component gadget${BODY}`;
     const before = `${first}component gadget as base${BODY}${SCENE}`;
     const after = `${first}replace component gadget as base${BODY}${SCENE}`;
     expect(fixes(before, only(before)).map(({ text }) => text)).toEqual([after]);
     expect(problems(after)).toEqual([]);
-    expect(published(after)).toEqual(published(before));
+    expect(published(before)).toEqual(published(`${first}${SCENE}`));
+    expect(published(after)).not.toEqual(published(before));
   });
 
   test.each([
@@ -182,8 +188,8 @@ describe("the quick fix of a redefinition", { timeout: 600000 }, () => {
 
   test("is not offered once the header reads otherwise", () => {
     const text = `define config.assets {\n}\n${SCENE}`;
-    const warning = only(text);
-    expect(fixes(text.replace("config.assets", "config.assetz"), warning)).toEqual([]);
-    expect(fixes(text.replace("define ", "defined"), warning)).toEqual([]);
+    const error = only(text);
+    expect(fixes(text.replace("config.assets", "config.assetz"), error)).toEqual([]);
+    expect(fixes(text.replace("define ", "defined"), error)).toEqual([]);
   });
 });

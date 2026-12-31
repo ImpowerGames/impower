@@ -5,10 +5,9 @@ import { KIND_DEFAULTS, amendKeywordNode } from "../../syntax/amendSyntax";
 import { keywordBraceBody } from "../../syntax/braceBlocks";
 import { DECLARATION_PLACEMENT_CODES } from "../../syntax/declarationPlacement";
 import { defineParentNode, ownKeywordNode } from "../../syntax/defineSyntax";
-import { definitionHeaderOf, type DefinitionHeader } from "../../syntax/definitionTargets";
+import { definitionHeaderOf, namesLibraryFunction, type DefinitionHeader } from "../../syntax/definitionTargets";
 import type { AmendMode } from "../../types/definitionTypes";
 import type { RedefinitionData } from "../../types/diagnosticTypes";
-import { isLibraryFunctionName } from "../../../program/stdlib/libraryFunctionNames";
 import type { FactPlace, GroupOutcome, GroupValidator, NodeView, ProjectReadView, StatementValidator } from "../contracts";
 import { BUILTIN_ENTRY } from "../inputTables";
 import { AMENDMENT_NODES } from "../syntax/amendHeaderForm";
@@ -72,7 +71,7 @@ export const DEFINITION_HEADERS: StatementValidator<NodeView, DefinitionFact> = 
   check(node, _read, emit) {
     if (node.parent) return [];
     const header = definitionHeaderOf(node, textOf);
-    if (!header) return [];
+    if (!header || namesLibraryFunction(header.target)) return [];
     const keyword = ownKeywordNode(node) as NodeView | undefined;
     const fact = keyword ? keywordFact(node, header, keyword) : defineFact(node, header);
     emit(`${fact.kind}\u0000${fact.name}`, fact);
@@ -108,9 +107,6 @@ function repeatReport(definition: DefinitionFact, first: FactPlace, here: FactPl
     : report(diagnostics["redefinition-of-other-file"], { ...values, path });
 }
 
-const isRefusedKindName = ({ kind, name }: DefinitionFact): boolean =>
-  name === KIND_DEFAULTS && isLibraryFunctionName(kind);
-
 const keepsProgramAmended = (fact: number, facts: readonly DefinitionFact[]): boolean =>
   facts[fact]!.name !== KIND_DEFAULTS &&
   facts[fact]!.droppedParent === undefined &&
@@ -132,7 +128,7 @@ export const REDEFINITIONS: GroupValidator<DefinitionFact> = {
   facts: DEFINITION_HEADERS,
   check(_key, facts, read, place) {
     const [first, ...repeats] = facts.flatMap(({ amends }, fact) => (amends ? [] : [fact]));
-    if (first === undefined || isRefusedKindName(facts[first]!)) return [];
+    if (first === undefined) return [];
     const outcomes: GroupOutcome[] = isBuiltIn(read, facts[first]!)
       ? [redefinition(first, facts, builtinReport(facts[first]!))]
       : [];

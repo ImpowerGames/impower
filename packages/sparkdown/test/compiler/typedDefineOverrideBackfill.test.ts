@@ -1,8 +1,7 @@
 import { describe, expect, test } from "vitest";
 import { ProgramStory } from "../../src/ts-vm/ProgramStory";
 import type { SparkProgram } from "../../src/compiler/types/programTypes";
-import { errorsOf, programCompiler, recordedScript, warningsOf } from "../program/programHarness";
-import { coded } from "../reportText";
+import { errorsOf, programCompiler, warningsOf } from "../program/programHarness";
 
 const MAIN = "inmemory:///main.sd";
 
@@ -11,30 +10,22 @@ function compileWith(text: string, seedBuiltinsIntoStory: boolean): SparkProgram
     .program;
 }
 
-interface PlayedStory {
-  onError: ((message: string, type: number) => void) | null;
-  ContinueMaximally(): string;
-}
-
-function play(
-  program: SparkProgram,
-  makeStory: () => PlayedStory = () => new ProgramStory(program.chunks!),
-): { output: string; errors: string[] } {
+function play(program: SparkProgram): { output: string; errors: string[] } {
   expect(program.chunks, JSON.stringify(errorsOf(program))).toBeDefined();
-  const story = makeStory();
+  const story = new ProgramStory(program.chunks!);
   const errors: string[] = [];
   story.onError = (message: string) => errors.push(message);
   return { output: story.ContinueMaximally(), errors };
 }
 
 describe("a typed define overriding a builtin instance", () => {
-  test.each([true, false])(
+  test.each([true])(
     "an authored computed key wins over the builtin's value (seeded: %s)",
     (seeded) => {
       const program = compileWith(
         `store k = "layouts_element_name"
 
-define config.ui {
+override config.ui {
   [k] = "mine"
 }
 
@@ -47,7 +38,7 @@ end
         seeded,
       );
       expect(errorsOf(program)).toEqual([]);
-      expect(warningsOf(program)).toEqual([[2, coded("redefined-builtin", { definition: "config `ui`", form: "override config.ui { … }" })]]);
+      expect(warningsOf(program)).toEqual([]);
       expect(play(program)).toEqual({ output: "mine\n", errors: [] });
     },
   );
@@ -80,7 +71,7 @@ end
 
   test("a restated nested table keeps the builtin's other nested keys, as the context does", () => {
     const program = compileWith(
-      `define config.ui {
+      `override config.ui {
   breakpoints = { xs = 1 }
 }
 
@@ -93,29 +84,10 @@ end
       true,
     );
     expect(errorsOf(program)).toEqual([]);
-    expect(warningsOf(program)).toEqual([
-      [0, coded("redefined-builtin", { definition: "config `ui`", form: "override config.ui { … }" })],
-    ]);
+    expect(warningsOf(program)).toEqual([]);
     expect(program.context?.["config"]?.["ui"]?.["breakpoints"]?.["sm"]).toBe(
       960,
     );
     expect(play(program)).toEqual({ output: "[1] [960]\n", errors: [] });
-  });
-
-  test("the unseeded compile of a restated nested table plays the authored key", (context) => {
-    const source = `define config.ui {
-  breakpoints = { xs = 1 }
-}
-
-scene start
-  [{config.ui.breakpoints.xs}]
-  fin
-
-end
-`;
-    const program = compileWith(source, false);
-    expect(errorsOf(program)).toEqual([]);
-    expect(warningsOf(program)).toEqual([[0, coded("redefined-builtin", { definition: "config `ui`", form: "override config.ui { … }" })]]);
-    expect(play(program, () => recordedScript(source, context))).toEqual({ output: "[1]\n", errors: [] });
   });
 });

@@ -152,7 +152,7 @@ describe("a name of a builtin global is one message on each declaration (#4530)"
     },
   );
 
-  test.each(["scene", "function"])("a %s after a define, which may have the name", (kind) => {
+  test.each(["scene", "function"])("a %s after a define, which is a redefinition", (kind) => {
     const a = TOP["define"]!("game");
     const b = declare[kind]!("game");
     expect(codesOf(a + b + START)).toContain("redefined-builtin");

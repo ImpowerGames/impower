@@ -484,15 +484,14 @@ inline table, so `contacts = { ... }` is reported: write `contacts { ... }`.
 `override` and `replace` change a definition that already exists, whether it is
 built in or written elsewhere in your project. `define`, `layout` and `component` on
 their own are for new names. On a name that exists, such as
-`define color.red { … }` or `layout main { … }`, the editor reports it and offers a
-quick fix that writes the word for you:
+`define color.red { … }` or `layout main { … }`, the editor reports an error and
+offers a quick fix that writes the word for you:
 
 > Redefinition of color `red`, previously defined in the built-in definitions. Use
 > `override color.red { … }` to change it.
 
-Until you apply it, a plain `define KIND.NAME` on a built-in definition merges as
-`override` does, and a plain `layout` or `component` takes the other's place as
-`replace` does.
+A definition reported this way changes nothing: the one that already exists keeps
+all of its values.
 
 `override KIND.NAME { … }` **merges**: the properties you write change, and every
 other property keeps its value.

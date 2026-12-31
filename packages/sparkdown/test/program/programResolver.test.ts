@@ -7,7 +7,7 @@ import { Story } from "../../src/inkjs/compiler/Parser/ParsedHierarchy/Story";
 import { parsedChildren } from "../../src/compiler/lower/weave/parsedChildren";
 import { ProgramResolver } from "../../src/program/ProgramResolver";
 import { coded } from "../reportText";
-import { describeRoot, errorsOf, MAIN_URI, programCompiler, warningsOf } from "./programHarness";
+import { describeRoot, errorsOf, MAIN_URI, programCompiler } from "./programHarness";
 
 const CHARACTERS = "inmemory:///scripts/characters.sd";
 
@@ -631,14 +631,11 @@ describe("a naming collision", () => {
   const collisions = (program: SparkProgram) =>
     diagnostics(program).filter((d) => d.includes("Duplicate identifier"));
 
-  it("between a label and a define over a builtin type comes and goes with the define", () => {
+  it("between a label and a plain define comes and goes with the define", () => {
     const seeded = { seedBuiltinsIntoStory: true };
-    const LABEL = "scene start\n  label typewriter\n  Hi.\nend\n";
-    const ROOT = "define typewriter {\n  probe_field = 7\n}\n\n";
-    const MEMBER = "define override {\n}\n\ndefine override.typewriter {\n  probe_field = 1\n}\n\n";
-    expect(warningsOf(cold({ [MAIN_URI]: `${ROOT}${LABEL}` }, seeded))).toEqual([
-      [0, coded("redefined-builtin", { definition: "`typewriter`", form: "override typewriter { … }" })],
-    ]);
+    const LABEL = "scene start\n  label gadget\n  Hi.\nend\n";
+    const ROOT = "define gadget {\n  probe_field = 7\n}\n\n";
+    const MEMBER = "define override {\n}\n\ndefine override.gadget {\n  probe_field = 1\n}\n\n";
     const s = session({ [MAIN_URI]: LABEL }, seeded);
     for (const [find, replace, clashes] of [
       ["scene start", `${ROOT}scene start`, 1],
@@ -652,9 +649,6 @@ describe("a naming collision", () => {
       expect(s.resolver.passesLastResolve.cold).toBe(false);
       expect(collisions(s.program), s.text).toHaveLength(clashes);
       expect(diagnostics(s.program), s.text).toEqual(diagnostics(cold({ [MAIN_URI]: s.text }, seeded)));
-      if (find === ROOT ? replace === "" : replace.includes(ROOT)) {
-        expect(s.resolver.changedNamesLastResolve).toContain("$override:typewriter");
-      }
     }
   });
 

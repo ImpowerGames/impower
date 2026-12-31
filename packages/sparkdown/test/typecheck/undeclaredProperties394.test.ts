@@ -242,9 +242,14 @@ describe("a value whose definition is not known", { timeout: LIMIT }, () => {
     ]);
   });
 
-  test("is not reported when one of two definitions of the name declares it", async () => {
-    const twice = lines("define character.twin {", "  declare mood = 1", "}", "define character.twin {", "  declare temper = 1", "}");
+  test("is not reported when the definition or an override of it declares it", async () => {
+    const twice = lines("define character.twin {", "  declare mood = 1", "}", "override character.twin {", "  declare temper = 1", "}");
     expect(await check(twice + inFunction("print(character.twin.mood, character.twin.temper)"))).toEqual([]);
+  });
+
+  test("is reported when only a second definition of the name declares it", async () => {
+    const twice = lines("define character.twin {", "  declare mood = 1", "}", "define character.twin {", "  declare temper = 1", "}");
+    expect(await check(twice + inFunction("print(character.twin.mood, character.twin.temper)"))).toEqual([missing("temper", "twin")]);
   });
 
   test("keeps the checker's warnings about other values", async () => {
@@ -312,12 +317,13 @@ describe("a checker that starts again", { timeout: LIMIT }, () => {
 
 describe("scripts written as they should be", { timeout: 600_000 }, () => {
   test.each([
-    ["the built-in definitions", "packages/sparkdown/src/compiler/builtins/builtins.sd"],
-    ["the showcase", "docs/sparkle/pico-showcase.sd"],
-  ])("%s raise no such warning", async (_name, path) => {
+    ["the built-in definitions", "packages/sparkdown/src/compiler/builtins/builtins.sd", false],
+    ["the showcase", "docs/sparkle/pico-showcase.sd", true],
+  ])("%s raise no such warning", async (_name, path, useBuiltinsPrelude) => {
     const text = readFileSync(join(REPOSITORY, path), "utf8");
     expect(text).toContain("define ");
-    expect(await check(text)).toEqual([]);
+    const { program } = await compileTyped(compilerOf({ [MAIN]: text }, useBuiltinsPrelude), MAIN);
+    expect(undeclaredIn(program).map((diagnostic) => place(text, diagnostic))).toEqual([]);
   });
 
   test("the guide's examples raise no such warning", async () => {
