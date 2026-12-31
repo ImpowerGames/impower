@@ -10,16 +10,13 @@ const repository = GRAMMAR_DEFINITION.repository as unknown as Record<
 >;
 
 describe("LuauVariableDefinitionValue", () => {
-  test("excludes return statements, substitutes functions for declarations and `...` for keywords", () => {
+  test("excludes return statements and declarations, and substitutes `...` for keywords", () => {
     const expressions = repository["LuauExpression"]!.patterns!;
     expect(expressions).toContainEqual({ include: "#LuauReturnStatement" });
-    const expected = expressions.filter((p) => p.include !== "#LuauReturnStatement").map((p) =>
-      p.include === "#LuauExpressionDeclarations"
-        ? { include: "#LuauFunctionDefinition" }
-        : p.include === "#LuauKeyword"
-          ? { include: "#LuauUnitKeywords" }
-          : p,
-    );
+    const statements = ["#LuauReturnStatement", "#LuauExpressionDeclarations"];
+    const expected = expressions
+      .filter((p) => !statements.includes(p.include))
+      .map((p) => (p.include === "#LuauKeyword" ? { include: "#LuauUnitKeywords" } : p));
     expect(repository["LuauVariableDefinitionValue"]!.patterns).toEqual(expected);
     expect(repository["LuauVariableDefinitionValue"]!.patterns).not.toContainEqual({ include: "#LuauReturnStatement" });
   });

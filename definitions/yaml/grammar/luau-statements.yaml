@@ -80,37 +80,8 @@ variables:
   LUAU_FILE_SPARKDOWN_WORDS:
     words: [define, store, layout, component]
 
-  LUAU_GLUED_THEN_BEHIND: '{{LUAU_GLUEABLE_OPERAND_END}}then'
-
-  # lookaround: read only in lookbehinds, with no lookaround of its own. One token of a line that begins in code; none of them begins a comment that the line ends in. A line with a token this does not read is not taken for code.
-  LUAU_LINE_CODE_BEHIND:
-    - '{{LUAU_LINE_CODE_START_BEHIND}}?{{LUAU_LINE_CODE_TEXT_BEHIND}}'
-    - '{{LUAU_PLAIN_BLOCK_COMMENT}}'
-    - '{{LUAU_PLAIN_LONG_BRACKET}}'
-
-  LUAU_LINE_CODE_START_BEHIND:
-    - \[-?
-    - '-'
-
-  LUAU_LINE_CODE_TEXT_BEHIND:
-    - '{{LUAU_LINE_CODE_STRING_BEHIND}}'
-    - '[^"''`@\[\r\n-]'
-
-  LUAU_LINE_CODE_STRING_BEHIND:
-    - '"{{LUAU_LINE_CODE_CHARACTER_BEHIND}}*"'
-    - '''{{LUAU_LINE_CODE_CHARACTER_BEHIND}}*'''
-
-  LUAU_LINE_CODE_CHARACTER_BEHIND:
-    - \\.
-    - '[^"''\]\\\r\n]'
-
-  # lookaround: LuauAssignmentLineBreak begins here, before the line end or
-  # a comment, and LuauAssignmentOperation ends at them anywhere else. The
-  # second lookbehind keeps a comment that ends in `=` from being taken for
-  # the operator, as in `AFTER_LUAU_THEN`. It reads back to the line's
-  # start, so both rules ask for the line end or the comment before it
-  # (GRAMMAR.md §16.5).
-  LUAU_AFTER_ASSIGNMENT_OPERATOR: (?<={{LUAU_ASSIGNMENT_EQUALS_BEHIND}}{{WS}}*)(?<!{{LUAU_LINE_COMMENT_BEHIND}})
+  # lookaround: LuauAssignmentLineBreak begins here, before the line end or a comment, and LuauAssignmentOperation ends at them anywhere else. A comment's text is never behind either: LuauAssignmentLineBreak reads the comments after the operator, and a line comment after the value is read outside the operation (`LUAU_VALUE_OPERATION_STOP`).
+  LUAU_AFTER_ASSIGNMENT_OPERATOR: (?<={{LUAU_ASSIGNMENT_EQUALS_BEHIND}}{{WS}}*)
 
   # lookaround: read only in a lookbehind, with no lookaround of its own. The `=` that ends an assignment's operator, which may begin its line, and not the `=` of a comparison.
   LUAU_ASSIGNMENT_EQUALS_BEHIND:
@@ -574,15 +545,6 @@ variables:
 
   LUAU_SPARKDOWN_TYPE_ANNOTATION_END_AHEAD: '{{LUAU_LINE_TRIVIA_AHEAD}}{{LUAU_LINE_COMMENT_TO_LINE_END}}?{{LUAU_TYPE_ANNOTATION_LINE_END_OR_TOKEN}}'
 
-  # lookaround: read with `AFTER_LUAU_GLUED_THEN`. A `then` in a comment is `LuauComment`'s, and
-  # only the line before the word tells the two apart.
-  LUAU_THEN_IS_CODE_BEHIND:
-    - (?<!{{LUAU_COMMENT_START}}.*)
-    - (?<=^{{LUAU_LINE_CODE_BEHIND}}*then)
-
-  # lookaround: as for `AFTER_LUAU_THEN`, whose arm opens after a comment too where the comment's text may be code. This one holds only after code: a line with no `--`, or one whose every token is read.
-  AFTER_LUAU_GLUED_THEN: (?<={{LUAU_GLUED_THEN_BEHIND}}){{LUAU_THEN_IS_CODE_BEHIND}}
-
   LUAU_ATTRIBUTE_FOLLOWER_SPACE: ((?<#RequiredWhitespace>{{WS}}+){{LUAU_ATTRIBUTE_FOLLOWER}})?
 
   LUAU_LINE_END_OR_DO:
@@ -616,7 +578,9 @@ variables:
   # lookaround: `LuauTypeCastOperator`, `LuauLogicalOperator` and the other operators read the operator after a function's `end` (`function() end :: any`, `function() end or f`).
   LUAU_FUNCTION_END_REST:
     - (?<#LuauBlockEndComment>{{LUAU_END_TRAILING_COMMENTS}})
-    - (?<#LuauBlockEndSpace>{{WS}}*)(?={{LUAU_VALUE_BINARY_OPERATORS}})
+    - (?<#LuauBlockEndSpace>{{WS}}*)(?={{LUAU_FUNCTION_END_FOLLOWER}})
+
+  LUAU_FUNCTION_END_FOLLOWER: '{{LUAU_VALUE_BINARY_OPERATORS}}'
 
   LUAU_FUNCTION_NAME_BEHIND:
     - '{{LUAU_FUNCTION_HEADER}}{{WS}}*'
@@ -751,8 +715,8 @@ repository:
     contentName: meta.embedded.line.luau
     begin: '{{#OptionalWhitespace}}{{#LuauExplicitStatementMark}}(?<#RequiredWhitespace>{{DISPLAY_CHAIN_SEPARATOR}})'
     patterns: [
-      LuauTypeTrailingBlockCommentClose, LuauSparkdownExplicitUntilCondition, LuauFunctionDefinition,
-      LuauSparkdownExplicitDoBlock, LuauSparkdownExplicitIfBlock, LuauSparkdownExplicitLoop,
+      LuauTypeTrailingBlockCommentClose, LuauSparkdownExplicitListIf, LuauSparkdownExplicitUntilCondition,
+      LuauFunctionDefinition, LuauSparkdownExplicitDoBlock, LuauSparkdownExplicitIfBlock, LuauSparkdownExplicitLoop,
       LuauSparkdownExplicitRepeatLoop, LuauSparkdownVariableDefinition, LuauSparkdownExplicitDeclarations,
       LuauCommaSeparator, LuauSemicolonSeparator, LuauSparkdownExplicitExpression, ExtraWhitespace,
       LuauInvalidStatementToken
@@ -764,6 +728,18 @@ repository:
       - '{{LUAU_STORY_STATEMENT_LINE_START}}'
       - '{{WS}}*{{LUAU_CLOSER}}'
       - '{{WS}}*[&]{{SPACE_OR_LINE_END}}'
+
+  # lookaround: LuauSparkdownExplicitIfBlock would read the `if`, as the copy of LuauCommaLineBreak in LuauBody says, and LuauCommaSeparator reads every other comma of the statement.
+  LuauSparkdownExplicitListIf:
+    node: LuauSparkdownExplicitCommaLineBreak
+    begin: '{{#ExtraWhitespace}}?(?<#LuauCommaMark>[,]){{#OptionalWhitespace}}(?={{LUAU_LINE_TRIVIA_AHEAD}}if{{LUAU_NAME_END}})'
+    patterns: [LuauComment, LuauSparkdownExplicitTernaryExpression]
+    end:
+      - '{{LUAU_STATEMENT_GLUED_TO_VALUE}}'
+      - (?<!,{{WS}}*)(?!{{LUAU_SHARED_TERNARY_CONTEXT}}if{{LUAU_NAME_END}})
+    stopBefore:
+      - '{{BEAT}}'
+      - $
 
   LuauExplicitStatementMark:
     tag: keyword
@@ -954,13 +930,14 @@ repository:
   LuauVariableDefinitionValue:
     patterns: [
       LuauCommentedPropertyAccess, LuauComment, LuauTernaryExpression, LuauAlternatorBlocks, LuauDivertTargetLiteral,
-      LuauDivertMissingTarget, LuauDeclarationWordAsName, LuauFunctionDefinition, LuauAssignmentOperation,
+      LuauDivertMissingTarget, LuauDeclarationWordAsName, LuauFunctionValue, LuauAssignmentOperation,
       LuauRegexLiteral, LuauStoryTextLiteral, LuauGenericsInstantiation, LuauOperatorMissingOperand,
       LuauArithmeticOperation, LuauCompareOperation, LuauConcatOperation, LuauLengthOperation, LuauLogicalOperation,
       LuauTypeCastOperation, LuauParenthetical, LuauAttributedFunctionValue, LuauAttributeList, LuauAttribute,
       LuauNumber, LuauString, LuauBoolean, LuauNil, LuauUnitKeywords, LuauNewExpression, LuauPictureReference,
       LuauUnfinishedPictureAccessPath, LuauAccessPath, LuauExpressionKeywordMethodAccessor, LuauTable,
-      LuauChainedFunctionCall, LuauChainedPropertyAccess, LuauTypeAnnotationOperation
+      LuauChainedFunctionCall, LuauChainedPropertyAccess, LuauTypeAnnotationOperation,
+      LuauArgumentSpace
     ]
 
   LuauTargetLineBreak:
@@ -973,7 +950,7 @@ repository:
     begin: (?!{{LUAU_RESERVED_WORDS}}{{WS}}*{{LUAU_COMMENT_COMMA_OR_LINE_END}}){{#LuauVariableName}}{{#OptionalWhitespace}}(?={{WS}}*{{LUAU_SHARED_VARIABLE_HEAD_END}})
     patterns: [
       LuauComment, LuauSparkdownExplicitTargetTypeCastAfterComment, LuauSparkdownExplicitTypeAnnotationOperation,
-      LuauSparkdownAssignmentOperation, LuauFunctionDefinition
+      LuauSparkdownAssignmentOperation, LuauFunctionValue
     ]
     end:
       - '{{LUAU_TYPE_COMMENT_BEFORE_STATEMENT}}'
@@ -986,7 +963,7 @@ repository:
       - '{{BEAT}}'
       - ^
       - $
-      - '{{WS}}'
+      - '{{LUAU_SPACE_AFTER_VALUE}}'
       - '[,;)\]}&]'
       - '{{LUAU_GLUED_KEYWORD}}'
 
@@ -1024,7 +1001,8 @@ repository:
   LuauBlockBody:
     patterns: [
       LuauTypeTrailingBlockCommentClose, LuauTypeOperatorLineContinuation, LuauBodyLineContinuation,
-      LuauBodyIndexerLineContinuation, LuauMinusLineContinuation, LuauDefineAsName, LuauControlBlock, LuauExpression,
+      LuauBodyIndexerLineContinuation, LuauMinusLineContinuation, LuauDefineAsName, LuauBodyCommaLineBreak,
+      LuauControlBlock, LuauExpression,
       LuauCommaSeparator, LuauSemicolonSeparator, ExtraWhitespace, Newline, LuauUnreadToken
     ]
 
@@ -1484,7 +1462,7 @@ repository:
   LuauThenNextLineArm:
     begin:
       - (?=then{{LUAU_NAME_END}}{{WS}}*(--.*)?$)
-      - \G{{AFTER_LUAU_GLUED_THEN}}(?={{WS}}*(--.*)?$)
+      - \G(?={{WS}}*(--.*)?$)
     patterns: [
       LuauThenOperator, LuauCommentedPropertyAccess, LuauComment, LuauLineContinuation, LuauIndexerLineContinuation,
       LuauExpression, ExtraWhitespace
@@ -1540,7 +1518,8 @@ repository:
       - '{{BEAT}}'
       - elseif{{LUAU_NAME_END}}
       - (?!\G)$
-      - (?!\G){{WS}}
+      - (?!\G){{LUAU_SPACE_AFTER_VALUE}}
+      - (?!\G){{LUAU_LINE_COMMENT_START}}
       - '[)}\],;]'
       - '{{AFTER_LUAU_GLUEABLE_OPERAND}}{{LUAU_SHARED_CONDITION_CLOSER_KEYWORDS}}{{LUAU_NAME_END}}'
       - '{{LUAU_COLON_BEFORE_HEADER_END}}'
@@ -1579,13 +1558,16 @@ repository:
     tag: meta
     name: meta.function.luau
     begin: '{{#OptionalWhitespace}}(?<#LuauControlKeyword>return){{LUAU_NAME_END}}{{#OptionalWhitespace}}'
-    patterns: [LuauReturnLineBreak, LuauCommentedPropertyAccess, LuauComment, LuauCommaSeparator, LuauExpression]
+    patterns: [
+      LuauReturnLineBreak, LuauCommaLineBreak, LuauCommentedPropertyAccess, LuauComment, LuauCommaSeparator, LuauExpression
+    ]
     # lookaround: `LuauReturnLineBreak` reads the line break after a `return` that begins its line,
     # and an end is tried before the patterns.
     end: (?<!^{{WS}}*return{{WS}}*)(?=$)
+    # lookaround: `LuauCommaSeparator` and `LuauCommaLineBreak` read the whitespace before a comma of the list.
     stopBefore:
       - '{{BEAT}}'
-      - '{{WS}}'
+      - (?!{{WS}}*,){{LUAU_SPACE_AFTER_VALUE}}
       - ;
       - '[}$@!?\\]'
       - '[^\x00-\x7F]'
@@ -1800,7 +1782,7 @@ repository:
       - '{{LUAU_VALUE_COMMENT_BEFORE_STATEMENT}}'
     stopBefore:
       - '{{BEAT}}'
-      - '{{WS}}'
+      - '{{LUAU_SPACE_AFTER_VALUE}}'
       - '[,;)\]}|]'
       - '{{LUAU_GLUED_KEYWORD}}'
       - '{{LUAU_STATEMENT_GLUED_TO_VALUE}}'
@@ -1821,7 +1803,7 @@ repository:
       - '{{BEAT}}'
       - $
       - ^
-      - '{{WS}}'
+      - '{{LUAU_SPACE_AFTER_VALUE}}'
       - '[,;)\]}&|]'
       - '{{LUAU_GLUED_KEYWORD}}'
       - '{{LUAU_STATEMENT_GLUED_TO_VALUE}}'
@@ -1951,6 +1933,17 @@ variants:
     of: [LuauTypeTrailingBlockCommentClose]
     match: (?<#LuauCommentMark>\]=*\])
 
+  # lookaround: as `LUAU_VALUE_OPERATION_STOP` says, for a function that is a value.
+  LuauFunctionValue:
+    from: LuauFunctionDefinition
+    node: $original
+    of: [LuauFunctionDefinition]
+    with:
+      LUAU_END_TRAILING_COMMENTS: (?!{{LUAU_LINE_TRIVIA_AHEAD}}{{LUAU_LINE_COMMENT_START}}){{LUAU_END_TRAILING_COMMENTS}}
+      LUAU_FUNCTION_END_FOLLOWER:
+        - '{{LUAU_VALUE_BINARY_OPERATORS}}'
+        - '{{LUAU_COMMENT_START}}\['
+
   LuauBodyIndexer:
     from: LuauIndexer
     node: $original
@@ -1997,7 +1990,8 @@ variants:
       LUAU_TYPE_COLON: '[:]'
       LUAU_TYPE_STOP: '{{LUAU_TYPE_OPERATION_STOP}}'
       LUAU_VALUE_OPERATION_STOP:
-        - '{{WS}}'
+        - '{{LUAU_SPACE_AFTER_VALUE}}'
+        - '{{LUAU_LINE_COMMENT_START}}'
         - '[,;)\]}&|]'
         - '{{LUAU_GLUED_KEYWORD}}'
         - '{{LUAU_STATEMENT_GLUED_TO_VALUE}}'
@@ -2163,7 +2157,8 @@ variants:
           - '{{BEAT}}'
           - elseif{{LUAU_NAME_END}}
           - $
-          - (?!\G){{WS}}
+          - (?!\G){{LUAU_SPACE_AFTER_VALUE}}
+          - (?!\G){{LUAU_LINE_COMMENT_START}}
           - '[)}\],;&]'
           - '{{AFTER_LUAU_GLUEABLE_OPERAND}}{{LUAU_SHARED_CONDITION_CLOSER_KEYWORDS}}{{LUAU_NAME_END}}'
       LuauTypeCastOperator:
@@ -2204,7 +2199,7 @@ variants:
           - '{{BEAT}}'
           - $
           - ^
-          - '{{WS}}'
+          - '{{LUAU_SPACE_AFTER_VALUE}}'
           - '[,;)\]}&|]'
           - '{{LUAU_GLUED_KEYWORD}}'
           - '{{LUAU_STATEMENT_GLUED_TO_VALUE}}'

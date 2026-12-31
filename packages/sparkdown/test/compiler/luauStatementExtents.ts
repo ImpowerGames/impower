@@ -1,5 +1,5 @@
 import type { SyntaxNode, Tree } from "@lezer/common";
-import { COMMENT, NEUTRAL } from "../../src/compiler/syntax/ruleNames";
+import { COMMENT, commaLineBreakValue, NEUTRAL } from "../../src/compiler/syntax/ruleNames";
 import { jsonLocation, jsonNodes } from "./officialAstTestUtils";
 import type { Json } from "./officialLuau";
 import { isFlowBlockPart, isStatement } from "../../src/compiler/syntax/cstTraversal";
@@ -39,8 +39,6 @@ const TREE_KINDS = new Set(Object.values(STATEMENT_KINDS));
 const CLOSED_BY_END = new Set(["FunctionDefinition", "IfBlock", "WhileLoop", "ForLoop", "DoBlock", "FunctionTypeDeclaration"]);
 const ACCESS = /^(AccessPart|Parenthetical|PropertyIndexer|PropertyAccessor|Chained\w+)$/;
 const LINE_CONTINUATION = /^(Indexer)?LineContinuation$/;
-const OPERATOR = /^(?:[-+*/%^<>=~]|\.\.|::|(?:and|or)(?!\w))/;
-const OPERATOR_BEFORE = /(?:[-+*/%^<>=~]|\.\.|\b(?:and|or|not))$/;
 const LOOP_PART = /^(WhileLoop|ForLoop|ExplicitLoop)(_|$)/;
 const STATEMENT_LIST =
   /^(FunctionDefinition|FunctionBody|FunctionTypeDeclaration|MethodDefinition|IfBlock|ElseifBlock|ElseBlock|DoBlock|RepeatLoop|WhileLoop|ForLoop|ExplicitStatement|ExplicitBlockStatement|ExplicitLoop|ChooseBlock|ChooseThenClause|SparkleHandlerClosure)(_content)?$/;
@@ -82,19 +80,44 @@ function continuesTarget(part: SyntaxNode): boolean {
   return ACCESS.test(kind);
 }
 
+const LIST_COMMA = /^Comma(Separator|LineBreak)$/;
+const NO_LIST_VALUE = new Set([...TREE_KINDS, "AssignmentOperation", "SemicolonSeparator"]);
+const VALUE_GOES_ON = /Operation$/;
+
+function nextPart(node: SyntaxNode): SyntaxNode | null {
+  let part = node.nextSibling;
+  while (part && (COMMENT.test(part.name) || (NEUTRAL.test(part.name) && part.name !== "Newline"))) part = part.nextSibling;
+  return part;
+}
+
+function splitListEnd(operation: SyntaxNode): number {
+  let end = operation;
+  let valueNext = false;
+  for (let part = nextPart(end); part; part = nextPart(part)) {
+    const kind = luauKind(part.name);
+    const beginsStatement = NO_LIST_VALUE.has(kind) && !(valueNext && kind === "FunctionDefinition");
+    const goesOn = LIST_COMMA.test(kind) || VALUE_GOES_ON.test(kind) || ACCESS.test(kind) || valueNext;
+    if (part.name === "Newline" || beginsStatement || !goesOn) break;
+    valueNext = LIST_COMMA.test(kind) && !commaLineBreakValue(part);
+    end = part;
+  }
+  return end.to;
+}
+
 function splitAssignment(node: SyntaxNode): TreeExtent | undefined {
   if (luauKind(node.name) !== "AssignmentOperation" || !node.parent || !(isStatement(node) || STATEMENT_LIST.test(luauKind(node.parent.name)))) return undefined;
-  const unowned = { kind: "Reassignment", from: node.from, to: node.to };
+  const to = splitListEnd(node);
+  const unowned = { kind: "Reassignment", from: node.from, to };
   let part = previousPart(node);
   while (part) {
     const kind = luauKind(part.name);
     const before = previousPart(part);
-    if (kind === "VariableDefinition") return holdsAssignment(part) ? unowned : { kind, from: part.from, to: node.to };
+    if (kind === "VariableDefinition") return holdsAssignment(part) ? unowned : { kind, from: part.from, to };
     if (kind === "TypeAnnotationOperation") {
       if (!contentKinds(part).includes("TypeLiteral")) return unowned;
       part = before;
     } else if (kind === "AccessPath" || (kind === "Parenthetical" && !(before && (luauKind(before.name) === "AccessPath" || continuesTarget(before))))) {
-      if (!before || luauKind(before.name) !== "CommaSeparator") return { kind: "Reassignment", from: part.from, to: node.to };
+      if (!before || luauKind(before.name) !== "CommaSeparator") return { kind: "Reassignment", from: part.from, to };
       part = previousPart(before);
     } else if (continuesTarget(part)) part = before;
     else return unowned;
@@ -225,7 +248,7 @@ export function statementExtentProblems(tree: Tree, text: string, unit: LuauUnit
       }
       let rest = end;
       while (rest < statement.to && !isCode(rest)) rest++;
-      if (statement.kind !== "RepeatLoop" && rest < statement.to && !text.slice(end, rest).includes("\n") && (OPERATOR.test(text.slice(rest, statement.to)) || OPERATOR_BEFORE.test(text.slice(statement.from, end)))) {
+      if (statement.kind !== "RepeatLoop" && rest < statement.to && !text.slice(end, rest).includes("\n")) {
         problems.push(`the tree ends the ${statement.kind} ${show(statement.from, end)} before the end Luau gives it, ${show(statement.from, statement.to)}`);
         continue;
       }
