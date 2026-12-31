@@ -22,6 +22,7 @@ import {
   AstExprSparkdownCallShorthand,
   AstExprSparkdownInterpString,
   AstExprSparkdownNew,
+  AstExprSparkdownPicture,
   AstExprSparkdownRegex,
   AstExprTable,
   AstExprTypeAssertion,
@@ -98,7 +99,7 @@ const DRAWS_RANDOM_NUMBER = "random";
 function holdsStorySyntax(node: SyntaxNode): boolean {
   let found = false;
   node.cursor().iterate(({ name }) => {
-    if (STRINGS.has(name)) return false;
+    if (STRINGS.has(name) || name === "LuauPictureReference") return false;
     found ||= STORY_DECLARATIONS.has(name) || isStoryNodeName(name);
     return !found;
   });
@@ -186,7 +187,7 @@ class BodyReader {
   }
 
   private enter(node: AstNode): boolean {
-    if (node instanceof AstType || node instanceof AstTypePack) return false;
+    if (node instanceof AstType || node instanceof AstTypePack || node instanceof AstExprSparkdownPicture) return false;
     if (node instanceof AstExpr && node !== this._callee && CHANGED_ARGUMENT.has(calledName(node) ?? "")) {
       this.changeAnyTable();
     }

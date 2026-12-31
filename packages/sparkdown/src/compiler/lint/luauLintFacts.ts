@@ -43,6 +43,7 @@ const LINTED_NODES = nodeNameSet([
   "LuauSparkdownExplicitIfBlock",
   "LuauSparkdownExplicitLoop",
   "LuauAccessPath",
+  "LuauPictureReference",
   "LuauChainedFunctionCall",
   "LuauNumericDecimal",
   "LuauNumericHex",
@@ -254,6 +255,7 @@ function isExpandedExpressionNode(name: string): boolean {
     isExplicitRuleName(name, "LuauCompareOperator") ||
     isExplicitRuleName(name, "LuauAccessPath") ||
     isExplicitRuleName(name, "LuauChainedFunctionCall") ||
+    name === "LuauPictureReference" ||
     name === "LuauSparkleValueCallee" ||
     name.startsWith("LuauNumeric")
   );

@@ -13,3 +13,4 @@ math-min-raises
 pcall-math-abs-fails-naming-abs
 pcall-math-max-fails
 pcall-math-max-fails-naming-max
+string-char-g-0-65-raises

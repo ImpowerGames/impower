@@ -7,6 +7,7 @@ use alloc::format;
 use alloc::string::{String, ToString};
 
 use super::Story;
+use super::call::raised_for_library;
 use super::meta::Event;
 use crate::error::{Fault, Raised, Shown};
 use crate::heap::{Heap, StringId, TableId, UserdataId};
@@ -54,13 +55,19 @@ impl Story {
     ///
     /// # Errors
     ///
-    /// The fault that the value's `__tostring` raised, and [`Raised::TextResult`] when it returned neither a string nor a number.
+    /// The fault that the value's `__tostring` raised, and [`Raised::TextResult`] when it returned neither a string nor a number. Where a library function asks for the text, an error of a `__tostring` that could not begin is one whose message a script reads alone.
     pub(crate) fn text_of(&mut self, host: &mut dyn Host, value: Value) -> Result<StringId, Fault> {
         let value = self.plain(value);
         if let Some(handler) = self.metamethod(value, Event::ToString) {
             self.stack.extend([handler, value]);
-            let returned = self.call_for_value(host, 1)?;
-            return match self.plain(returned) {
+            let for_library = self.is_called_by_library();
+            let returned = self.call_for_value(host, 1);
+            let returned = if for_library {
+                returned.map_err(raised_for_library)
+            } else {
+                returned
+            };
+            return match self.plain(returned?) {
                 Value::String(string) => Ok(string),
                 Value::Number(number) => Ok(self.heap.intern(number_text(number).as_bytes())),
                 Value::Nil

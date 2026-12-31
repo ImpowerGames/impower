@@ -6,7 +6,7 @@ use spark_program::Address;
 
 use crate::error::Diagnostic;
 
-/// How many instructions a VM executes between two calls of [`Host::progress`].
+/// How many instructions a VM executes between two calls of [`Host::progress`], with each step of work that a library function counts as one more.
 pub(crate) const PROGRESS_STEPS: u64 = 1024;
 
 /// What kind of line a script printed.
@@ -40,6 +40,6 @@ pub trait Host {
 
     /// Hears that the VM is still running.
     ///
-    /// The VM calls it once in every 1,024 instructions it executes, with the address of the instruction it is at, or `None` when the story has run out of instructions.
+    /// The VM calls it once in every 1,024 instructions it executes, and counts a step of a library function's own work, such as a byte that a search with a pattern looks at, as an instruction. It calls it with the address of the instruction it is at, or `None` when the story has run out of instructions.
     fn progress(&mut self, at: Option<Address>);
 }

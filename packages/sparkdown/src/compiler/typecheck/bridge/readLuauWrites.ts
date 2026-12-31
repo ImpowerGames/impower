@@ -12,6 +12,7 @@ import {
   AstExprIndexName,
   AstExprLocal,
   AstExprSparkdownNew,
+  AstExprSparkdownPicture,
   AstExprTable,
   AstExprTypeAssertion,
   AstExprVarargs,
@@ -80,6 +81,7 @@ function pathOf(expr: AstExpr, offsetOf: OffsetOf): LuauNamePath | null {
 function shapeOf(expr: AstExpr | undefined, offsetOf: OffsetOf): LuauValueShape {
   if (!expr) return UNKNOWN;
   if (expr instanceof AstExprGroup || expr instanceof AstExprTypeAssertion) return shapeOf(expr.expr, offsetOf);
+  if (expr instanceof AstExprSparkdownPicture) return shapeOf(expr.base, offsetOf);
   if (expr instanceof AstExprFunction) return FUNCTION;
   if (expr instanceof AstExprTable) {
     const fields = expr.items.flatMap(({ key, value }) =>
