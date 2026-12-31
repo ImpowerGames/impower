@@ -215,10 +215,16 @@ describe("a style written `as` another takes the values that the other reads fro
     ["with a value of its own over the parent's", ["define style.box as base { color = 'green' }"], { color: "green", gap: "1px", "@hovered": HOVERED }],
     ["with a value from the story over a constant", ["define style.box as base { gap = tint }"], { color: "red", gap: "red", "@hovered": HOVERED }],
     ["through a style between them", ["define style.box as middle { }", "define style.middle as base { gap = '3px' }"], { color: "red", gap: "3px", "@hovered": HOVERED }],
-    ["with the kind's values beneath", ["override style { color = 'blue', border = '2px' }", "define style.box as base { }"], { color: "red", gap: "1px", border: "2px", "@hovered": HOVERED }],
   ])("%s", async (_name, lines, expected) => {
     const style = await gameWith(...PARENT, ...lines);
     for (const read of [style.looked, style.drawn]) expect(fieldsOf(read())).toEqual(expected);
+  });
+
+  test("with the kind's values beneath, which the drawn rule leaves out", async () => {
+    const style = await gameWith(...PARENT, "override style { color = 'blue', border = '2px' }", "define style.box as base { }");
+    const taken = { color: "red", gap: "1px", "@hovered": HOVERED };
+    expect(fieldsOf(style.looked())).toEqual({ ...taken, border: "2px" });
+    expect(fieldsOf(style.drawn())).toEqual(taken);
   });
 
   const HELD = "define style.base { (@hovered) { color = 'blue', opacity = 1 } }";

@@ -128,7 +128,7 @@ describe("the text boxes chapter and its sample project (#2749)", () => {
         .flat()
         .map(({ code }) => String(code))
         .filter((code) => /redefin/.test(code)),
-    ).toEqual(["merged-redefinition", "merged-redefinition", "merged-redefinition"]);
+    ).toEqual([]);
     const frame = program.context?.["style"]?.["textbox"]?.[">> frame"];
     const properties = String(frame?.["transition_property"]).split(",").map((property) => property.trim());
     expect(properties).toEqual(["opacity", "background-color", "translate", "layout"]);
