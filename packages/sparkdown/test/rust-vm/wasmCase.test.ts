@@ -54,6 +54,13 @@ const DECLARES = [
   "",
 ].join("\n");
 
+const CONSOLE = `scene start
+  & debug.console.open()
+  & debug.console.close()
+  Done.
+end
+`;
+
 const PRINTS = [
   "function announce()",
   '  print("declared")',
@@ -350,6 +357,22 @@ describe.skipIf(!WASM_DIR)(
         ["info", "", expect.any(Number), []],
       ]);
       expect(onTheRustVm).toEqual(printedOn(createVmUnderTest));
+    });
+
+    test("tells its host of each time the script asks for the console, as the TypeScript VM does", () => {
+      const program = new CaseProgram(new Map([[MAIN_FILE, CONSOLE]])).whole;
+      const askedOn = (create: CreateVm | CreateRustVm) => {
+        const asked: boolean[] = [];
+        const created = create(program, { ...CORPUS_HOST, toggleConsole: (open) => asked.push(open) });
+        if (!created.ok) {
+          throw new Error(created.failure.message);
+        }
+        created.vm.run();
+        return asked;
+      };
+
+      expect(askedOn(createRustVm)).toEqual([true, false]);
+      expect(askedOn(createVmUnderTest)).toEqual([true, false]);
     });
 
     test("throws at a host function that calls the VM that is calling it, as the TypeScript VM does, and plays on", () => {

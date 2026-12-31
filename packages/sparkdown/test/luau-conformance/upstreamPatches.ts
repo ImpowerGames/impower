@@ -77,6 +77,12 @@ export const UPSTREAM_PATCHES: Record<string, UpstreamPatch[]> = {
         "Sparkdown has no script file of another language, so the case holds the file in main.sd, whose functions have the source main",
     },
     {
+      find: `assert(baz(t.foo, "n") == "foo")`,
+      replace: `--[==[ assert(baz(t.foo, "n") == "foo") ]==]`,
+      reason:
+        "Sparkdown has no name for a function that is written as the value of a table's field, which Luau's compiler takes from the field's key",
+    },
+    {
       find: `function bar()
 	coroutine.yield()
 end`,
@@ -250,6 +256,18 @@ coroutine.resume(wrapped3) ]==]`,
     },
   ],
   "basic.luau": [
+    {
+      find: `pairs({1, 2, 3, a=5, b=6, c=7}) do a[#a+1] = v end return table.concat(a, ',') end)() == "1,2,3,5,7,6")`,
+      replace: `pairs({1, 2, 3, a=5, b=6, c=7}) do a[#a+1] = v end table.sort(a) return table.concat(a, ',') end)() == "1,2,3,5,6,7")`,
+      reason:
+        "Sparkdown has no order of a table's named entries that follows from how a hash happens to be laid out, so the values are put in order before they are joined",
+    },
+    {
+      find: `pairs({1, 2, 3, nil, 4, a=5, b=6, c=7}) do a[#a+1] = v end return table.concat(a, ',') end)() == "1,2,3,4,5,7,6")`,
+      replace: `pairs({1, 2, 3, nil, 4, a=5, b=6, c=7}) do a[#a+1] = v end table.sort(a) return table.concat(a, ',') end)() == "1,2,3,4,5,6,7")`,
+      reason:
+        "Sparkdown has no order of a table's named entries that follows from how a hash happens to be laid out, so the values are put in order before they are joined",
+    },
     {
       find: `"false,basic.luau:39: oops"`,
       replace: `"false,main:47: oops"`,

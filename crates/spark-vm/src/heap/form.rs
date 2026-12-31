@@ -96,9 +96,12 @@ impl Notes {
                 defined.displaced.map(Value::Table),
                 defined.restated.map(Value::Table),
             ],
-            Some(Role::Block(place)) => {
-                [Some(Value::Table(place.holder)), Some(place.field), None, None]
-            }
+            Some(Role::Block(place)) => [
+                Some(Value::Table(place.holder)),
+                Some(place.field),
+                None,
+                None,
+            ],
             Some(Role::Changed { changes }) => [Some(Value::Table(*changes)), None, None, None],
         };
         let children = self.children.iter().map(|child| Value::Table(*child));
@@ -193,10 +196,7 @@ impl Heap {
     pub(crate) fn index_of(&self, table: TableId) -> Option<TableId> {
         let metatable = self.table(table)?.metatable()?;
         let index = Value::String(self.find(b"__index")?);
-        match self.table(metatable)?.get(index) {
-            Value::Table(index) => Some(index),
-            _ => None,
-        }
+        self.table(metatable)?.get(index).as_table()
     }
 
     /// The definition that `table` changes and the table of its changes, or `None` for one that is no changed definition.
@@ -315,12 +315,8 @@ impl Heap {
 
     /// The table that `value` is where it has fields of its own to join: it is no kind, no definition and no list.
     pub(crate) fn as_record(&self, value: Value) -> Option<TableId> {
-        match value {
-            Value::Table(table) if self.defined(table).is_none() && !self.is_list(table) => {
-                Some(table)
-            }
-            _ => None,
-        }
+        let table = value.as_table()?;
+        (self.defined(table).is_none() && !self.is_list(table)).then_some(table)
     }
 
     /// The table that `value` is where another can be joined into it: a record, a kind, a definition or a block.
@@ -328,8 +324,7 @@ impl Heap {
         let Value::Table(table) = value else {
             return None;
         };
-        let joins =
-            self.defined(table).is_some() || !self.is_list(table) || self.is_block(table);
+        let joins = self.defined(table).is_some() || !self.is_list(table) || self.is_block(table);
         joins.then_some(table)
     }
 
@@ -788,7 +783,10 @@ mod tests {
         let mut table = Table::new();
 
         table.hold(name, Value::Nil);
-        assert_eq!((table.get(name), table.held(name)), (Value::Nil, Some(Value::Nil)));
+        assert_eq!(
+            (table.get(name), table.held(name)),
+            (Value::Nil, Some(Value::Nil))
+        );
         assert_eq!(table.entries().count(), 0);
         assert_eq!(table.held_entries(), [(name, Value::Nil)]);
 
@@ -801,14 +799,26 @@ mod tests {
     #[test]
     fn a_block_reads_what_it_does_not_hold_from_the_same_field_of_what_its_holder_inherits_from() {
         let mut heap = Heap::new();
-        let [stats, luck, speed] = [&b"stats"[..], b"luck", b"speed"].map(|name| key(&mut heap, name));
-        let above = heap.table_of(alloc::vec![(luck, Value::Number(5.0)), (speed, Value::Number(1.0))]);
+        let [stats, luck, speed] =
+            [&b"stats"[..], b"luck", b"speed"].map(|name| key(&mut heap, name));
+        let above = heap.table_of(alloc::vec![
+            (luck, Value::Number(5.0)),
+            (speed, Value::Number(1.0))
+        ]);
         let role = defined(&mut heap, b"item", None);
         let item = with_role(&mut heap, &[(stats, above)], role, None);
         let role = defined(&mut heap, b"axe", Some(b"item"));
         let axe = with_role(&mut heap, &[], role, Some(item));
-        let role = Role::Block(BlockPlace { holder: axe, field: stats });
-        let block = with_role(&mut heap, &[(luck, Value::Number(9.0)), (speed, Value::Nil)], role, None);
+        let role = Role::Block(BlockPlace {
+            holder: axe,
+            field: stats,
+        });
+        let block = with_role(
+            &mut heap,
+            &[(luck, Value::Number(9.0)), (speed, Value::Nil)],
+            role,
+            None,
+        );
 
         assert_eq!(heap.inherited_from(block).map(Value::Table), Some(above));
         assert_eq!(heap.field(block, luck), Some(Value::Number(9.0)));
@@ -828,20 +838,27 @@ mod tests {
         let item = with_role(&mut heap, &[], role, None);
         let role = defined(&mut heap, b"axe", Some(b"item"));
         let axe = with_role(&mut heap, &[], role, Some(item));
-        heap.table_mut(item).unwrap().hold(axe_key, Value::Table(axe));
+        heap.table_mut(item)
+            .unwrap()
+            .hold(axe_key, Value::Table(axe));
 
         assert!(heap.is_member(item, Value::Table(axe), axe_key));
         assert_eq!(heap.inherited_entry(item, axe_key), Some(Value::Table(axe)));
 
         let hidden = heap.table_of(alloc::vec![(axe_key, Value::Number(3.0))]);
-        let Value::Table(hidden) = hidden else { panic!("a table") };
+        let Value::Table(hidden) = hidden else {
+            panic!("a table")
+        };
         let metatable = heap.table(item).unwrap().metatable().unwrap();
         heap.note(metatable, |notes| {
             if let Some(Role::Defined(defined)) = &mut notes.role {
                 defined.displaced = Some(hidden);
             }
         });
-        assert_eq!(heap.inherited_entry(item, axe_key), Some(Value::Number(3.0)));
+        assert_eq!(
+            heap.inherited_entry(item, axe_key),
+            Some(Value::Number(3.0))
+        );
         assert_eq!(heap.held(item, axe_key), Some(Value::Table(axe)));
         let kind = key(&mut heap, b"$type");
         assert_eq!(heap.name_field(axe, kind), Some(key(&mut heap, b"item")));
@@ -860,7 +877,8 @@ mod tests {
 
         assert_eq!(heap.block_place(block), Some(BlockPlace { holder, field }));
         assert_eq!(
-            heap.defined(holder).map(|own| heap.string(own.name).unwrap().to_vec()),
+            heap.defined(holder)
+                .map(|own| heap.string(own.name).unwrap().to_vec()),
             Some(b"item".to_vec())
         );
     }

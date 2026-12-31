@@ -139,7 +139,7 @@ const ALIASES: [(&str, &str); 128] = [
 /// The name that Sparkle calls the property `key` by. A name with capital letters or underscores is read as the one with hyphens in their place, and a name that is no other name of a property is its own. One that begins with two hyphens is a variable and stands as it is.
 pub(super) fn property_name(key: &str) -> String {
     let name = hyphenated(key);
-    let alias = ALIASES.binary_search_by(|(alias, _)| (*alias).cmp(&name[..]));
+    let alias = ALIASES.binary_search_by(|(alias, _)| (*alias).cmp(name.as_str()));
     let alias = alias.ok().and_then(|place| ALIASES.get(place));
     alias.map_or(name, |(_, own)| (*own).into())
 }
@@ -196,12 +196,20 @@ mod tests {
             }
         }
 
-        assert_eq!(ALIASES.to_vec(), listed.into_iter().collect::<alloc::vec::Vec<_>>());
+        assert_eq!(
+            ALIASES.to_vec(),
+            listed.into_iter().collect::<alloc::vec::Vec<_>>()
+        );
     }
 
     #[test]
     fn every_spelling_of_a_property_has_one_name() {
-        for key in ["background-color", "backgroundColor", "background_color", "bg-color"] {
+        for key in [
+            "background-color",
+            "backgroundColor",
+            "background_color",
+            "bg-color",
+        ] {
             assert_eq!(property_name(key), "background-color");
         }
         assert_eq!(property_name("WebkitMask"), "-webkit-mask");

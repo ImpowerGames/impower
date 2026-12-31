@@ -46,13 +46,11 @@ fn name_of(context: &NativeContext<'_>) -> DefinitionName {
     reason = "a library function returns a result, whether or not it can fail"
 )]
 fn def(context: &mut NativeContext<'_>) -> Result<usize, NativeFault> {
-    let defined = match context.value(0) {
-        Value::Table(table) => {
-            let name = name_of(context);
-            Value::Table(context.define(table, name, context.value(3)))
-        }
-        given => given,
-    };
+    let mut defined = context.value(0);
+    if let Some(table) = context.table(0) {
+        let name = name_of(context);
+        defined = Value::Table(context.define(table, name, context.value(3)));
+    }
     context.push(defined);
     Ok(1)
 }
@@ -63,13 +61,11 @@ fn def(context: &mut NativeContext<'_>) -> Result<usize, NativeFault> {
     reason = "a library function returns a result, whether or not it can fail"
 )]
 fn defs(context: &mut NativeContext<'_>) -> Result<usize, NativeFault> {
-    let defined = match context.value(0) {
-        Value::Table(table) => {
-            let name = name_of(context);
-            Value::Table(context.define_in_kinds(table, name, context.value(3)))
-        }
-        given => given,
-    };
+    let mut defined = context.value(0);
+    if let Some(table) = context.table(0) {
+        let name = name_of(context);
+        defined = Value::Table(context.define_in_kinds(table, name, context.value(3)));
+    }
     context.push(defined);
     Ok(1)
 }
@@ -296,20 +292,25 @@ mod tests {
         assert_ne!(instance, [given]);
         assert_eq!(
             instance,
-            [SurfaceValue::Map(Vec::from([(b"edge"[..].into(), number(9.0))]))]
+            [SurfaceValue::Map(Vec::from([(
+                b"edge"[..].into(),
+                number(9.0)
+            )]))]
         );
     }
 
     #[test]
     fn an_init_is_called_with_the_instance_and_the_arguments() {
-        let init = Function::named("init").parameters(&["self", "edge"]).body(&[
-            Code::get("self"),
-            Code::str("edge"),
-            Code::get("edge"),
-            Code::StoreIndex,
-            Code::Int(5),
-            Code::Return,
-        ]);
+        let init = Function::named("init")
+            .parameters(&["self", "edge"])
+            .body(&[
+                Code::get("self"),
+                Code::str("edge"),
+                Code::get("edge"),
+                Code::StoreIndex,
+                Code::Int(5),
+                Code::Return,
+            ]);
         let code = [
             Code::str("init"),
             Code::get("init"),

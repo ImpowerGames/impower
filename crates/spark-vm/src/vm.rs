@@ -454,7 +454,7 @@ impl Story {
                 threads: &self.threads,
                 choices: &self.choices,
                 globals: &self.globals,
-            definitions: &self.definitions,
+                definitions: &self.definitions,
                 library: self.library_tables.as_ref(),
             };
             self.heap.collect(&roots);
@@ -547,10 +547,6 @@ mod tests {
     /// The opcode of `VarPtr`, and the flag of a reference to a variable kept in a root slot, which this VM does not run.
     const VAR_PTR: u8 = 35;
     const ROOT_SLOT: u8 = 1;
-
-    /// The opcode of `Const`, and the operand that names the constant an `override` holds for a property it clears.
-    const CONST: u8 = 9;
-    const CLEARED: u16 = 4;
 
     #[derive(Debug)]
     struct Silent;

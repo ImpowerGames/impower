@@ -37,9 +37,7 @@ mod versions;
 use alloc::boxed::Box;
 use alloc::vec::Vec;
 
-pub(crate) use form::{
-    BlockPlace, Compared, Defined, MOST_LEVELS, Notes, Role, found_in, put_in,
-};
+pub(crate) use form::{BlockPlace, Compared, Defined, MOST_LEVELS, Notes, Role, found_in, put_in};
 
 use changes::{Changes, Noted};
 use strings::Strings;

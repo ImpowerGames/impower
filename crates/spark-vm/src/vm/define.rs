@@ -78,17 +78,11 @@ struct FieldPlace {
 #[derive(Clone, Debug)]
 enum Update {
     /// A block that reads from a definition takes what is stored there again.
-    Block {
-        block: TableId,
-        merges_given: bool,
-    },
+    Block { block: TableId, merges_given: bool },
     /// A changed definition is made again from the definition and the changes.
     Changed(Changed),
     /// The fields that `new` was given join what the instance inherits.
-    Given {
-        instance: TableId,
-        keys: Vec<Value>,
-    },
+    Given { instance: TableId, keys: Vec<Value> },
 }
 
 /// A changed definition: the record that is one, and what it is made of.
@@ -145,7 +139,12 @@ impl Trace for Unsettled {
             match update {
                 Update::Block { block, .. } => marker.table(*block),
                 Update::Changed(changed) => {
-                    for table in [changed.record, changed.definition, changed.held, changed.own] {
+                    for table in [
+                        changed.record,
+                        changed.definition,
+                        changed.held,
+                        changed.own,
+                    ] {
                         marker.table(table);
                     }
                 }
@@ -436,22 +435,17 @@ impl Story {
 
     /// The name that `value` is, or `None` for nil and the empty string.
     fn name_in(&self, value: Value) -> Option<StringId> {
-        match value {
-            Value::String(name) => {
-                let bytes = self.heap.string(name)?;
-                (!bytes.is_empty()).then_some(name)
-            }
-            _ => None,
-        }
+        let Value::String(name) = value else {
+            return None;
+        };
+        let bytes = self.heap.string(name)?;
+        (!bytes.is_empty()).then_some(name)
     }
 
     /// The table that the variable `name` holds.
     fn table_named(&self, name: StringId) -> Option<TableId> {
         let name = self.heap.string(name)?;
-        match self.variable_named(name) {
-            Value::Table(table) => Some(table),
-            _ => None,
-        }
+        self.variable_named(name).as_table()
     }
 
     /// The kind that the variable `name` holds.
@@ -488,9 +482,7 @@ impl Story {
         let kind = self.kind_named(kind)?;
         let key = Value::String(name);
         match self.heap.held(kind, key) {
-            Some(Value::Table(member))
-                if self.heap.is_member(kind, Value::Table(member), key) =>
-            {
+            Some(Value::Table(member)) if self.heap.is_member(kind, Value::Table(member), key) => {
                 Some(member)
             }
             _ => None,
@@ -551,16 +543,11 @@ impl Story {
     ) -> Taken {
         let key = Value::String(name);
         let held = self.heap.held(kind, key).unwrap_or(Value::Nil);
-        let defined = match held {
-            Value::Table(defined)
-                if defined != table
-                    && self.heap.is_member(kind, held, key)
-                    && self.heap.is_declared_under(kind, held, key) =>
-            {
-                Some(defined)
-            }
-            _ => None,
-        };
+        let defined = held.as_table().filter(|defined| {
+            *defined != table
+                && self.heap.is_member(kind, held, key)
+                && self.heap.is_declared_under(kind, held, key)
+        });
         let awaited = &mut self.definitions.unsettled.awaited;
         let taken = defined.or_else(|| {
             let place = awaited
@@ -771,7 +758,10 @@ impl Story {
     /// The definition named `parent` that `child` inherits from: one of `kind`, or the nearest of a kind that `kind` holds the table of. A definition whose own name it is looks for it beneath its kind.
     fn parent_in_kinds(&self, kind: TableId, parent: StringId, child: TableId) -> Option<TableId> {
         let key = Value::String(parent);
-        let is_own = self.heap.defined(child).is_some_and(|own| own.name == parent);
+        let is_own = self
+            .heap
+            .defined(child)
+            .is_some_and(|own| own.name == parent);
         let mut kinds = Vec::from([kind]);
         let mut next: usize = 0;
         while let Some(table) = kinds.get(next).copied() {
@@ -850,8 +840,7 @@ impl Story {
         let has_metatable = self.heap.table(kind).and_then(Table::metatable).is_some();
         if let Some(held) = held
             && has_metatable
-            && (!self.heap.is_member(kind, held, key)
-                || (awaited && held == Value::Table(member)))
+            && (!self.heap.is_member(kind, held, key) || (awaited && held == Value::Table(member)))
         {
             self.set_displaced(kind, key, held);
         }
@@ -1119,6 +1108,3 @@ impl Story {
         fields
     }
 }
-
-#[cfg(test)]
-mod tests;

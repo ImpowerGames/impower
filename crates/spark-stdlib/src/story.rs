@@ -34,6 +34,8 @@ pub(crate) fn define(library: &mut Library) {
 /// | `caption` | holds its end for the menu that shows it |
 /// | `extend` | ends, and the next line may still say that it `continues` |
 ///
+/// A block of a definition is shown as a copy with every field it reads.
+///
 /// `display(...)` with anything else first shows a line of the text of its arguments, with a space between them. Where what the script writes is taken as a value, that text is added to it, and no line is shown.
 fn display(context: &mut NativeContext<'_>) -> Result<usize, NativeFault> {
     if context.arguments() == 0 {
@@ -41,6 +43,11 @@ fn display(context: &mut NativeContext<'_>) -> Result<usize, NativeFault> {
         return Ok(0);
     }
     let table = match context.table(0) {
+        Some(table) if context.is_block(table) => {
+            let copy = context.copy_table(table)?;
+            context.set(0, Value::Table(copy));
+            copy
+        }
         Some(table) => table,
         None => {
             let text = spaced(context)?;

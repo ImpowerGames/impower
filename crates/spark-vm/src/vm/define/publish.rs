@@ -304,11 +304,7 @@ impl Story {
 }
 
 /// Lists `table` once, and adds `within` to the names of the kinds that list it.
-fn list(
-    listed: &mut Vec<(TableId, Vec<Box<[u8]>>)>,
-    table: TableId,
-    within: Option<Box<[u8]>>,
-) {
+fn list(listed: &mut Vec<(TableId, Vec<Box<[u8]>>)>, table: TableId, within: Option<Box<[u8]>>) {
     let place = listed.iter().position(|(held, _)| *held == table);
     let place = place.unwrap_or_else(|| {
         listed.push((table, Vec::new()));

@@ -2,7 +2,9 @@
 
 use spark_vm::native::Library;
 
-use crate::{absent, base, bit32, debug, define, math, methods, os, plural, story, string, table, utf8};
+use crate::{
+    absent, base, bit32, debug, define, math, methods, os, plural, story, string, table, utf8,
+};
 
 /// The library of every function this crate has.
 ///

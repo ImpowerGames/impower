@@ -304,9 +304,8 @@ fn remove(context: &mut NativeContext<'_>, list: TableId) -> Result<usize, Nativ
         let place = place.map(|place| usize::try_from(place).unwrap_or(0));
         let taken = place.map_or(Some(last), |place| place.checked_sub(1));
         let taken = taken.filter(|taken| *taken <= last);
-        let taken = taken.ok_or_else(|| {
-            context.error("invalid argument #1 to 'remove' (index out of range)")
-        })?;
+        let taken = taken
+            .ok_or_else(|| context.error("invalid argument #1 to 'remove' (index out of range)"))?;
         items.remove(taken);
     }
     give_changed(context, list, &items)
@@ -381,8 +380,7 @@ fn pairs(context: &mut NativeContext<'_>, table: TableId) -> Result<usize, Nativ
 /// `list:ipairs()` returns a list of the values, each a list of its place and the value.
 fn ipairs(context: &mut NativeContext<'_>, list: TableId) -> Result<usize, NativeFault> {
     let items = items(context, list).into_iter().enumerate();
-    let entries: Vec<(Value, Value)> =
-        items.map(|(index, value)| (key_at(index), value)).collect();
+    let entries: Vec<(Value, Value)> = items.map(|(index, value)| (key_at(index), value)).collect();
     give_entries(context, &entries)
 }
 

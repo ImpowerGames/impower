@@ -328,9 +328,10 @@ impl Heap {
 
 /// What `fields` holds under the whole number `key`, which the fields of a table's array part stand in the order of.
 fn found_in_order(fields: &[(Value, Value)], key: Value) -> Option<Value> {
-    let place = match key {
-        Value::Number(key) => (key as usize).checked_sub(1),
-        _ => None,
+    let place = if let Value::Number(key) = key {
+        (key as usize).checked_sub(1)
+    } else {
+        None
     };
     let there = place.and_then(|place| fields.get(place));
     let there = there.filter(|(held, _)| *held == key);

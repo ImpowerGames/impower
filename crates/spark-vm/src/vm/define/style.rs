@@ -48,9 +48,10 @@ fn place(properties: &mut Properties, key: Value, value: Property) {
 
 /// The bytes of the string `key`, or none for a key of another kind.
 fn bytes(heap: &Heap, key: Value) -> &[u8] {
-    match key {
-        Value::String(key) => heap.string(key).unwrap_or_default(),
-        _ => &[],
+    if let Value::String(key) = key {
+        heap.string(key).unwrap_or_default()
+    } else {
+        &[]
     }
 }
 
@@ -166,7 +167,7 @@ fn yield_schemes(heap: &Heap, base: &Properties, given: &Properties, result: &mu
         let is_yielded = |key: Value| {
             let own_name = name(key);
             let is_part = |valued: &String| {
-                let rest = own_name.strip_prefix(&valued[..]);
+                let rest = own_name.strip_prefix(valued.as_str());
                 rest.is_some_and(|rest| rest.is_empty() || rest.starts_with('-'))
             };
             let is_kept = matches!(own, Some(Property::Block(own)) if property(own, key).is_some());
@@ -174,8 +175,7 @@ fn yield_schemes(heap: &Heap, base: &Properties, given: &Properties, result: &mu
                 && !is_kept
                 && scheme.iter().any(|(inherited, _)| *inherited == key)
         };
-        if let Some((_, Property::Block(variant))) =
-            result.iter_mut().find(|(held, _)| held == key)
+        if let Some((_, Property::Block(variant))) = result.iter_mut().find(|(held, _)| held == key)
         {
             variant.retain(|(key, _)| !is_yielded(*key));
         }
@@ -212,19 +212,17 @@ impl Story {
     fn properties_in(&mut self, entries: &[(Value, Value)], holder: Option<TableId>) -> Properties {
         let mut properties = Properties::new();
         for (key, value) in entries {
-            let block = match *value {
-                Value::Table(table) => {
-                    let is_here = holder.is_some_and(|holder| {
-                        self.heap.placed_at(*value, holder, *key).is_some()
-                    });
-                    if self.heap.is_block(table) && !is_here {
-                        Some((self.heap.block_fields(table), None))
-                    } else {
-                        let record = self.heap.as_record(*value);
-                        record.map(|record| (self.heap.own_entries(record), Some(record)))
-                    }
+            let is_here =
+                holder.is_some_and(|holder| self.heap.placed_at(*value, holder, *key).is_some());
+            let elsewhere = value
+                .as_table()
+                .filter(|table| self.heap.is_block(*table) && !is_here);
+            let block = match elsewhere {
+                Some(table) => Some((self.heap.block_fields(table), None)),
+                None => {
+                    let record = self.heap.as_record(*value);
+                    record.map(|record| (self.heap.own_entries(record), Some(record)))
                 }
-                _ => None,
             };
             let inner = block.and_then(|(entries, holder)| {
                 self.deeper(None, |story| Some(story.properties_in(&entries, holder)))
@@ -239,9 +237,10 @@ impl Story {
     fn literal_properties(&mut self, literals: TableId) -> Properties {
         let mut properties = Properties::new();
         for (key, value) in self.heap.own_entries(literals) {
-            let inner = self.heap.as_record(value).and_then(|inner| {
-                self.deeper(None, |story| Some(story.literal_properties(inner)))
-            });
+            let inner = self
+                .heap
+                .as_record(value)
+                .and_then(|inner| self.deeper(None, |story| Some(story.literal_properties(inner))));
             place(
                 &mut properties,
                 key,
@@ -358,7 +357,9 @@ impl Story {
                 self.mark_written(inner);
             } else {
                 self.settle_written(inner);
-                let metatable = self.own_metatable(own).or_else(|| self.own_metatable(above));
+                let metatable = self
+                    .own_metatable(own)
+                    .or_else(|| self.own_metatable(above));
                 self.set_role(inner, metatable);
             }
             let is_empty = self.heap.own_entries(inner).is_empty();
@@ -438,7 +439,10 @@ mod tests {
         names
             .map(|(name, place)| {
                 let value = Value::Number(from + f64::from(place));
-                (Value::String(heap.intern(name.as_bytes())), Property::Value(value))
+                (
+                    Value::String(heap.intern(name.as_bytes())),
+                    Property::Value(value),
+                )
             })
             .collect()
     }
@@ -463,7 +467,10 @@ mod tests {
 
         let style = joined(&heap, &base, &given);
 
-        assert_eq!(names(&heap, &style), [b"text_size".to_vec(), b"gap".to_vec()]);
+        assert_eq!(
+            names(&heap, &style),
+            [b"text_size".to_vec(), b"gap".to_vec()]
+        );
         assert_eq!(style[0].1, Property::Value(Value::Number(11.0)));
     }
 

@@ -114,10 +114,8 @@ impl Story {
                 return self.definition_with(definition, changes);
             }
         }
-        let base = match self.unlinked(Value::Table(held)) {
-            Value::Table(base) => base,
-            _ => held,
-        };
+        let base = self.unlinked(Value::Table(held)).as_table();
+        let base = base.unwrap_or(held);
         let merged = self.new_record(base, value, base);
         active.push(held);
         self.join_entries(merged, value, active);
@@ -126,12 +124,7 @@ impl Story {
     }
 
     /// Joins the entries of `from` into `into`, over what it holds. `active` lists the tables that are being joined, which are not joined into themselves.
-    pub(super) fn join_entries(
-        &mut self,
-        into: TableId,
-        from: TableId,
-        active: &mut Vec<TableId>,
-    ) {
+    pub(super) fn join_entries(&mut self, into: TableId, from: TableId, active: &mut Vec<TableId>) {
         self.writes(into);
         for (key, given) in self.heap.own_entries(from) {
             self.deeper((), |story| story.join_entry(into, key, given, active));
@@ -187,13 +180,11 @@ impl Story {
     ) {
         let held = self.heap.shadowed(kind, key);
         let held = held.and_then(|held| self.heap.as_mergeable(held));
-        let merged = match (held, self.heap.as_record(value)) {
-            (Some(held), Some(_)) => match self.copy_records(value) {
-                Value::Table(copy) => Some(Value::Table(self.merged_record(held, copy, active))),
-                _ => None,
-            },
-            _ => None,
-        };
+        let held = held.filter(|_| self.heap.as_record(value).is_some());
+        let merged = held.and_then(|held| {
+            let copy = self.copy_records(value).as_table()?;
+            Some(Value::Table(self.merged_record(held, copy, active)))
+        });
         let is_undeclared = self.heap.defined(kind).is_some_and(|own| own.undeclared);
         if is_undeclared || self.heap.displaced(kind, key).is_some() {
             self.set_displaced(kind, key, merged.unwrap_or(value));
@@ -254,17 +245,16 @@ impl Story {
         if let Some(own) = self.plain_record(own)
             && (self.heap.holds_definition(from, value, key) || self.is_changed_definition(value))
         {
-            return self.deeper(None, |story| Some(story.merged_record(beneath, own, active)));
+            return self.deeper(None, |story| {
+                Some(story.merged_record(beneath, own, active))
+            });
         }
         let record = self.heap.as_record(own)?;
         if active.contains(&record) || self.is_changed_definition(own) {
             return None;
         }
         self.deeper(None, |story| {
-            let below = match story.unlinked(value) {
-                Value::Table(below) => below,
-                _ => beneath,
-            };
+            let below = story.unlinked(value).as_table().unwrap_or(beneath);
             let filled = story.new_record(record, record, below);
             active.push(record);
             story.fill_within(filled, below, below, active);

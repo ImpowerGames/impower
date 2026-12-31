@@ -159,15 +159,18 @@ fn answer(
 
 #[cfg(test)]
 mod tests {
+    use alloc::string::String;
+    use alloc::sync::Arc;
     use alloc::vec::Vec;
 
-    use spark_corpus::{Code, Function};
-    use spark_vm::SurfaceValue;
+    use spark_corpus::{Code, Function, Packed};
+    use spark_program::{Address, Program};
+    use spark_vm::{Console, Diagnostic, Host, LogLevel, SurfaceValue, Vm, VmOptions};
 
     use crate::fixture::{number, returned, text};
 
     /// What `debug.info` gives for `options` of what `asked` pushes, in a function that a protected call calls.
-    fn info(asked: Code, options: &str) -> Result<Vec<SurfaceValue>, alloc::string::String> {
+    fn info(asked: Code, options: &str) -> Result<Vec<SurfaceValue>, String> {
         let asks = Function::named("asks").parameters(&["a", "b"]).body(&[
             asked,
             Code::str(options),
@@ -202,5 +205,50 @@ mod tests {
             info(Code::get("math.sqrt"), "ns").unwrap(),
             [text("sqrt"), text("[C]")]
         );
+    }
+
+    /// A host that keeps what the script asks of the console.
+    #[derive(Debug, Default)]
+    struct Player(Vec<Console>);
+
+    impl Host for Player {
+        fn log(&mut self, _: LogLevel, _: &str, _: Option<Address>, _: &[Diagnostic]) {}
+
+        fn unix_time(&mut self) -> f64 {
+            0.0
+        }
+
+        fn clock(&mut self) -> f64 {
+            0.0
+        }
+
+        fn local_offset(&mut self, _: f64) -> i32 {
+            0
+        }
+
+        fn toggle_console(&mut self, console: Console) {
+            self.0.push(console);
+        }
+
+        fn progress(&mut self, _: Option<Address>) {}
+    }
+
+    #[test]
+    fn the_console_is_asked_of_the_host() {
+        let mut story = Packed::new();
+        story.function(Function::named("main").body(&[
+            Code::run_std("debug.console.open", 0),
+            Code::run_std("debug.console.close", 0),
+            Code::Nil,
+            Code::Return,
+        ]));
+        let program = Arc::new(Program::from_bytes(&story.pack()).unwrap());
+        let library = Arc::new(crate::library());
+        let made = Vm::new(program, library, Player::default(), VmOptions::default());
+        let mut vm = made.unwrap().0;
+
+        vm.call("main", &[]).unwrap();
+
+        assert_eq!(vm.host_mut().0, [Console::Open, Console::Closed]);
     }
 }

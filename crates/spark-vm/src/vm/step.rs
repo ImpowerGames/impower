@@ -430,11 +430,7 @@ impl Story {
                 name,
                 scope: scope @ (PointerScope::Nearest | PointerScope::Global),
             } => self.push_pointer(name, scope),
-            Instruction::MakeTable {
-                pairs,
-                last,
-                form,
-            } => self.make_table(pairs, last, form),
+            Instruction::MakeTable { pairs, last, form } => self.make_table(pairs, last, form),
             Instruction::MakeClosure { captures, arity } => self.make_closure(captures, arity),
             Instruction::Dup => self.duplicate(),
             Instruction::Pop => self.pop(1).map(drop),

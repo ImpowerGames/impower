@@ -208,9 +208,13 @@ impl Story {
 
     /// `value`, or a copy of it where it is a block, which no longer reads from anywhere.
     pub(super) fn unlinked(&mut self, value: Value) -> Value {
-        match value {
-            Value::Table(table) if self.heap.is_block(table) => self.copy_records(value),
-            _ => value,
+        if value
+            .as_table()
+            .is_some_and(|table| self.heap.is_block(table))
+        {
+            self.copy_records(value)
+        } else {
+            value
         }
     }
 
@@ -428,10 +432,8 @@ impl Story {
         };
         let is_named = self.heap.is_definition(definition);
         let (filled, metatable) = if is_named {
-            let changes = match self.copy_records(Value::Table(fields)) {
-                Value::Table(changes) => changes,
-                _ => fields,
-            };
+            let changes = self.copy_records(Value::Table(fields)).as_table();
+            let changes = changes.unwrap_or(fields);
             let role = Role::Changed { changes };
             let metatable = self.heap.role_table(role, Some(definition));
             (self.heap.own_entries(fields), Some(metatable))
@@ -554,10 +556,8 @@ impl Story {
             && is_stored
         {
             let own = if is_placed {
-                match self.stated_in(holder, key, value) {
-                    Value::Table(own) => own,
-                    _ => stated,
-                }
+                let own = self.stated_in(holder, key, value).as_table();
+                own.unwrap_or(stated)
             } else {
                 self.copy_written(stated)
             };
@@ -686,10 +686,7 @@ impl Story {
         let own = if is_own {
             Some(stated)
         } else if is_merged {
-            match self.unlinked(Value::Table(stated)) {
-                Value::Table(own) => Some(own),
-                _ => None,
-            }
+            self.unlinked(Value::Table(stated)).as_table()
         } else {
             None
         };

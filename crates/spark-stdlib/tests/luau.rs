@@ -50,7 +50,9 @@ fn operand(token: &str) -> Vec<Code> {
     let Some(fields) = token.strip_prefix("d:") else {
         return vec![constant(token)];
     };
-    let fields = fields.split(',').map(|field| field.split_once('=').unwrap());
+    let fields = fields
+        .split(',')
+        .map(|field| field.split_once('=').unwrap());
     let mut code: Vec<Code> = fields
         .flat_map(|(key, value)| [Code::str(key), constant(value)])
         .collect();

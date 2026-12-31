@@ -11,8 +11,8 @@ use alloc::vec::Vec;
 use core::ops::Bound;
 
 use spark_program::{
-    Address, Assignment, Instruction, Mark, Place, PointerScope, Program, StrForm,
-    StringIndex, SymbolId, SymbolKind,
+    Address, Assignment, Instruction, Mark, Place, PointerScope, Program, StrForm, StringIndex,
+    SymbolId, SymbolKind,
 };
 
 use super::flow::Position;

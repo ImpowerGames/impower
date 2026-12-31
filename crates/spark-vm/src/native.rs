@@ -25,8 +25,8 @@ use crate::host::{Console, Host, LogLevel};
 use crate::num::number_text;
 use crate::story_part::{append_part, value_part};
 use crate::value::Value;
-use crate::vm::{LineEnd, Meter, Story, Strings};
 pub use crate::vm::{Amending, Clearing, DefinitionName};
+use crate::vm::{LineEnd, Meter, Story, Strings};
 
 /// A function of a library, which a program calls by the name the library holds it under.
 ///
@@ -904,7 +904,7 @@ impl<'vm> NativeContext<'vm> {
         self.story.globals_table()
     }
 
-    /// Makes a table of the entries of `table` itself, with no metatable and not frozen. It is the function's to keep alive, as a table it makes is.
+    /// Makes a table of the entries of `table` itself, those that a block of a definition reads from the definition among them, with no metatable and not frozen. It is the function's to keep alive, as a table it makes is.
     ///
     /// # Errors
     ///
@@ -927,6 +927,12 @@ impl<'vm> NativeContext<'vm> {
             }
         }
         Value::Text(self.story.heap.new_text(parts))
+    }
+
+    /// Whether `table` is a block of a definition: a table that the definition states in part, which reads the rest from the definition above it.
+    #[must_use]
+    pub fn is_block(&self, table: TableId) -> bool {
+        self.story.heap.is_block(table)
     }
 
     /// Whether `table` is frozen, so that nothing writes to it.
