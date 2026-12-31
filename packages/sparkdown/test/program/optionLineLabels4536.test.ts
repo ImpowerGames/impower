@@ -128,6 +128,15 @@ describe("what may stand on and below an option's `label` (impower-internal#4536
   });
 
   it.each([
+    ["an `if` with text after it", ["  if yes then Hello.", "    Yes.", "  end"], "Hello.", coded("text-after-keyword-part", { part: "then", keyword: "if", text: "`Hello.`" })],
+    ["a `label` with a `--` comment", ["  label under -- note", "  Text"], "-- note", coded("comment-after-keyword", { header: "label under", comment: "`// note`" })],
+    ["a `done` with a `--` comment", ["  done -- note"], "-- note", coded("comment-after-keyword", { header: "done", comment: "`// note`" })],
+    ["a `then` with brackets", ["then (gone)", "  Joined."], "(gone)", coded("text-after-keyword", { header: "then", text: "`(gone)`" })],
+  ])("leaves the error of a keyword line below alone: %s", (_, lines, marked, message) => {
+    expect(errorsIn(["* label spot", ...lines])).toEqual([[marked, message]]);
+  });
+
+  it.each([
     ["* label spot Hello.", "Hello.", coded("text-after-keyword", { header: "label spot", text: "`Hello.`" })],
     ["* label spot [Hello]", "[Hello]", coded("text-after-keyword", { header: "label spot", text: "`[Hello]`" })],
     ["* label spot -> start", "-> start", coded("text-after-keyword", { header: "label spot", text: "`-> start`" })],
