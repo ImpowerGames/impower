@@ -5,7 +5,8 @@
 //! The packer writes what it is given. It checks nothing a reader checks, so a test of what a VM does with a program no compiler writes can pack that program too, and [`Code::Raw`] writes any two words.
 
 use alloc::collections::BTreeMap;
-use std::hash::{DefaultHasher, Hash as _, Hasher as _};
+use core::hash::{Hash as _, Hasher as _};
+use std::hash::DefaultHasher;
 
 use spark_program::{
     CallResult, CalleePlace, CaptureForm, CountForm, Decision, DivertArguments, IntrinsicOp, Keep,

@@ -7,6 +7,7 @@ import {
   makeRuntimeStoryFromSource,
   runToEnd,
 } from "./runtimeRecordingHarness";
+import { coded } from "../reportText";
 
 describe("Diverts (ported from inkjs)", () => {
   test("same-line divert is inline", (context) => {
@@ -37,7 +38,7 @@ describe("Diverts (ported from inkjs)", () => {
     const { warningMessages } = collectDiagnostics(
       `\nscene start\n  text\n  ->\n  more\n`,
     );
-    expect(warningMessages.some((m) => /Empty diverts/.test(m))).toBe(true);
+    expect(warningMessages.includes(coded("empty-divert"))).toBe(true);
   });
 
   test("basic tunnel (`-> f ->` call + `->->` return)", (context) => {

@@ -8,6 +8,7 @@ use core::mem;
 
 use spark_program::{Address, ChunkId, Program};
 
+use super::define::WaitingDefinitions;
 use super::flow::Position;
 use super::frame::FrameKind;
 use super::globals::{Global, Globals};
@@ -46,6 +47,8 @@ pub(super) struct Declaring {
     globals: u32,
     /// The guards the declaration has opened.
     guards: Vec<Guard>,
+    /// The places on the stack that hold nil for a value whose guarded code failed.
+    failed: Vec<usize>,
     /// The warnings raised while the declaration ran.
     warnings: Vec<DeclarationDiagnostic>,
 }
@@ -57,6 +60,8 @@ pub(super) struct Initial {
     globals: Vec<Global>,
     /// What every table and every captured variable held, where the story keeps snapshots that know nothing of them.
     objects: Option<Kept>,
+    /// The definitions that wait for another.
+    waiting: WaitingDefinitions,
     /// Whether they raised a warning.
     warned: bool,
 }
@@ -65,6 +70,16 @@ impl Initial {
     /// Whether nothing the declarations of a program left asks for them to run again in the next version of it.
     pub(super) const fn is_clean(&self) -> bool {
         !self.warned
+    }
+
+    /// The definitions that wait for another in a story that went back to a snapshot of another version of the program: `waiting`, which the snapshot holds, and those of this version whose tables the snapshot knows nothing of. `known` is what the snapshot keeps.
+    pub(super) fn waiting_beside(
+        &self,
+        waiting: WaitingDefinitions,
+        known: &[&Kept],
+    ) -> WaitingDefinitions {
+        let is_new = |table| known.iter().all(|kept| !kept.knows(table));
+        waiting.beside(&self.waiting, is_new)
     }
 
     /// Gives a story that went back to a snapshot of another version of `program` what the declarations of this one gave the constants, and the globals that the snapshot knows nothing of, with what their tables and captured variables held. `known` is what the snapshot keeps.
@@ -90,6 +105,7 @@ impl Trace for Initial {
             marker.string(global.name());
             marker.value(global.value());
         }
+        self.waiting.trace(marker);
         if let Some(objects) = &self.objects {
             objects.trace(marker);
         }
@@ -111,6 +127,7 @@ impl Story {
             Initial {
                 globals: self.globals.assigned(&self.heap),
                 objects,
+                waiting: self.definitions.waiting().clone(),
                 warned,
             },
         );
@@ -132,12 +149,15 @@ impl Story {
         self.random.begin_count();
         self.callback_limit = None;
         self.callback_left = None;
+        self.begin_definitions();
         if !self.program.is_luau() {
             let declarations = self.program.initialization().to_vec();
             for declaration in declarations {
                 diagnostics.extend(self.run_declaration(host, declaration, &mut errors));
+                self.settle_definitions();
             }
         }
+        self.end_definitions();
         let warned = !diagnostics.is_empty();
         diagnostics.extend(errors);
         self.stop();
@@ -174,6 +194,7 @@ impl Story {
             own: 0,
             globals: 0,
             guards: Vec::new(),
+            failed: Vec::new(),
             warnings: Vec::new(),
         });
         self.position = Some(start);
@@ -201,6 +222,9 @@ impl Story {
             self.stack.truncate(guard.height);
             let filled = guard.height.saturating_add(usize::from(guard.values));
             self.stack.resize(filled, Value::Nil);
+            if let Some(declaring) = self.declaring.as_mut() {
+                declaring.failed.extend(guard.height..filled);
+            }
             self.position = Some(start.at(guard.end));
         }
         while self.end_thread(0) {}
@@ -210,6 +234,12 @@ impl Story {
         self.frames.unwind(depth.saturating_sub(1));
         self.stack.truncate(floor);
         declaring.map_or_else(Vec::new, |declaring| declaring.warnings)
+    }
+
+    /// The first instruction of the declaration that is running, or `None` where none is.
+    pub(super) fn declaration_address(&self) -> Option<Address> {
+        let declaring = self.declaring.as_ref()?;
+        Some(Address::new(declaring.chunk, 0))
     }
 
     /// `diagnostic` as the declaration `declaring` raises it: with the instruction of the declaration that is running, and how many of its globals it has declared.
@@ -291,6 +321,7 @@ impl Story {
         if self.declares_here()
             && let Some(declaring) = self.declaring.as_mut()
         {
+            declaring.failed.retain(|place| *place < height);
             declaring.guards.push(Guard {
                 start: declaring.own,
                 end: to,
@@ -298,6 +329,12 @@ impl Story {
                 height,
             });
         }
+    }
+
+    /// Whether the value at `place` of the stack is the nil that stands for a value of the running declaration whose code failed.
+    pub(super) fn is_failed_value(&self, place: usize) -> bool {
+        let declaring = self.declaring.as_ref();
+        declaring.is_some_and(|declaring| declaring.failed.contains(&place))
     }
 
     /// Counts a global that a declaration's own code declared.

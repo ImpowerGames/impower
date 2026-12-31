@@ -2,6 +2,7 @@ import type { ImageInstruction } from "../../../core/types/Instruction";
 import type { Element } from "../classes/helpers/Element";
 import type { WriteImageMessage } from "../classes/messages/WriteImageMessage";
 import type { ImageState } from "../types/ImageState";
+import { showsLater } from "../utils/laterArrivals";
 import { beatOffset, heldPose, withEntries, type AnimationContext } from "../utils/lineAnimations";
 import { recordPictures, shownPicture } from "../utils/pictureRecords";
 import { pictureParts } from "../utils/pictureSequence";
@@ -28,8 +29,9 @@ export interface SentPicturesPort {
   context(): AnimationContext;
   wordsTime(time: number | undefined): number | undefined;
   record(target: string): readonly ImageState[];
+  leavesUndrawn(target: string): boolean;
   dropLeft(target: string, from: number): (string | number)[];
-  redraw(target: string, sequence: ImageInstruction[] | null, kept: Keeps): void;
+  redraw(target: string, sequence: ImageInstruction[] | null, kept: Keeps, last: ImageInstruction | undefined): void;
 }
 
 const dueAt = ({ event, written, params }: SentEvent): number => (params.time ?? written) + (event.after ?? 0) * 1000;
@@ -91,8 +93,16 @@ export class SentPictures {
       return left.length > 0;
     }
     const visible = this.visibleAt(target, from);
-    this._port.redraw(target, visible ? [this.standing(visible)] : null, kept);
+    const last = lastPicture(this.recordedAt(target, from));
+    this._port.redraw(target, visible ? [this.standing(visible)] : null, kept, last && this.standing(last));
     return true;
+  }
+
+  noteUndrawn(target: string, sequence: readonly ImageInstruction[], timed: boolean): void {
+    const show = this._port.simulating() ? undefined : sequence.find((event) => event.control === "show");
+    if (show && showsLater(show, timed, this._port.context()) && this._port.leavesUndrawn(target)) {
+      this._undrawn.add(target);
+    }
   }
 
   withUndrawn(target: string, sequence: ImageInstruction[], time: number | undefined, kept: Keeps): ImageInstruction[] {
@@ -126,13 +136,15 @@ export class SentPictures {
     return [...sequence.slice(0, at), drawn, ...sequence.slice(at)];
   }
 
-  protected visibleAt(target: string, from: number): ImageState | undefined {
+  protected recordedAt(target: string, from: number): readonly ImageState[] {
     const sent = this._sent.get(target);
-    return shownPicture(
-      sent
-        ? recordPictures(structuredClone(sent.before), sent.events.filter((e) => dueAt(e) <= from).map(({ event }) => event))
-        : this._port.record(target),
-    );
+    return sent
+      ? recordPictures(structuredClone(sent.before), sent.events.filter((e) => dueAt(e) <= from).map(({ event }) => event))
+      : this._port.record(target);
+  }
+
+  protected visibleAt(target: string, from: number): ImageState | undefined {
+    return shownPicture(this.recordedAt(target, from));
   }
 
   protected standing({ with: played, ...picture }: ImageState): ImageState {

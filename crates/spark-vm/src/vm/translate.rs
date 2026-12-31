@@ -461,7 +461,7 @@ impl Translation {
 fn positions_of(stood: Whereabouts<'_>) -> impl Iterator<Item = Position> {
     let waiting = stood.threads.stacks();
     let waiting = waiting.flat_map(|(frames, resume)| frames.returns().chain([resume]));
-    let choices = stood.choices.raised();
+    let choices = stood.choices.offers();
     let choices = choices.flat_map(|(_, frames, target)| frames.returns().chain([target]));
     let running = stood.frames.returns().chain(stood.position);
     running.chain(waiting).chain(choices)
@@ -485,7 +485,7 @@ impl Finder<'_> {
             Some(steps)
         });
         let waiting = waiting.collect::<Option<_>>()?;
-        let choices = stood.choices.raised().map(|(address, frames, target)| {
+        let choices = stood.choices.offers().map(|(address, frames, target)| {
             let offered = self.choice(address, frames, target);
             let is_lost = offered.is_none() && self.placed.is_none();
             (!is_lost).then_some(offered)
@@ -794,7 +794,9 @@ mod tests {
         match run(vm) {
             Stop::Beat { beat } => beat.parts,
             Stop::Ended { last, .. } => last.map(|beat| beat.parts).unwrap_or_default(),
-            other => panic!("{other:?}"),
+            other @ (Stop::Choices { .. } | Stop::StepLimit | Stop::DepthLimit) => {
+                panic!("{other:?}")
+            }
         }
     }
 

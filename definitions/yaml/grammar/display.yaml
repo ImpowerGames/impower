@@ -709,6 +709,9 @@ repository:
       AudioCommand, ImageCommand, LiteralDirectiveOpener
     ]
 
+  Styling:
+    patterns: [Glue, TextCommand, Underline, Bold, Italic, Strikethrough, Centered]
+
   InlineText:
     patterns: [Escape, Raw, Styling, Emphasis, PlainText]
 

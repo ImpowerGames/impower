@@ -14,6 +14,8 @@ export interface Leave {
   kind: ContentKind;
   hide: LeaveHide;
   moves: boolean;
+  draws?: boolean;
+  shownLater?: LeaveHide;
   stays?: boolean;
   turn?: SwapTurn;
 }

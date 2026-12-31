@@ -11,6 +11,8 @@ counts-the-picks-of-its-option-in-a-for-in
 counts-the-picks-of-its-option-in-a-for-in-2
 counts-the-picks-of-its-option-in-a-match
 counts-the-picks-of-its-option-in-a-match-2
+counts-the-picks-of-its-option-in-a-plural
+counts-the-picks-of-its-option-in-a-plural-2
 counts-the-picks-of-its-option-in-a-queue
 counts-the-picks-of-its-option-in-a-queue-2
 counts-the-picks-of-its-option-in-a-repeat
@@ -39,6 +41,7 @@ stands-before-a-block-that-holds-the-next-options
 stands-before-a-block-that-holds-the-next-options-2
 stands-over-a-menu-of-its-option-s-own
 stands-over-a-menu-of-its-option-s-own-2
+takes-a-jump-to-the-lines-after-it-and-not-to-its-option-s-text-05e4c7c1
 takes-a-jump-to-the-lines-after-it-and-not-to-its-option-s-text-15b7dc2a
 takes-a-jump-to-the-lines-after-it-and-not-to-its-option-s-text-255bd9fe
 takes-a-jump-to-the-lines-after-it-and-not-to-its-option-s-text-34a725ef

@@ -18,7 +18,7 @@ import {
 import type { Location } from "../typecheck/luau/Location";
 import { FLOW_HEADERS, NEUTRAL, OPTION_HOLDERS, RESERVED, isFunctionValue, isSparkdownExpression, SPARKDOWN_ONLY } from "../typecheck/bridge/LuauUnitNodes";
 import { ERROR_NAME, LineIndex } from "../typecheck/bridge/luauReadTypes";
-import { armParts, LuauDocumentCache, readLuauExpression, readLuauMethod, readLuauStatements, type LuauAstUnit, type LuauAstUnits, type StoryArm } from "../typecheck/bridge/readLuauAst";
+import { armParts, LuauDocumentCache, readLuauExpression, readLuauMethod, readLuauStatements, type LuauAstUnit, type LuauAstUnits, type ReadOptions, type StoryArm } from "../typecheck/bridge/readLuauAst";
 import type { DisplayedReading } from "../typecheck/bridge/luauDocumentCache";
 import { chooseOptions, optionBodyEnd } from "../syntax/alternators";
 import { endKeywordOf, flowBlockHolding, nodesBeside, topLevelNodes } from "../syntax/cstTraversal";
@@ -27,6 +27,7 @@ import { isLineContinuation, isSyntaxTrivia, isTrivia, lastSignificantLeaf } fro
 import { unvaluedTypes } from "../syntax/definitionAnnotations";
 import { isExplicitRuleName, isLuauName, nodeNameSet } from "../syntax/ruleNames";
 import type { UnreadLines } from "../syntax/unreadLines";
+import { readShownParts, shownRange, type ShownRange } from "./shownAlternators";
 import { readStoryArms } from "./storyArms";
 import { type UnreadLinesReader, noUnreadLines, readsAfterFieldKey } from "./unreadLines";
 import { collectNameFacts, type LuauNameFacts, type NameRange, type NameRoot } from "./luauNames";
@@ -45,6 +46,7 @@ const LINTED_NODES = nodeNameSet([
   "LuauAccessPath",
   "LuauPictureReference",
   "LuauChainedFunctionCall",
+  "LuauChainedPropertyAccess",
   "LuauNumericDecimal",
   "LuauNumericHex",
   "LuauNumericBinary",
@@ -69,7 +71,7 @@ export interface OutsideReading {
 
 type ReadStatements = Pick<LuauAstUnit, "statements" | "errors" | "lines">;
 
-export interface DisplayedExpression extends NameRange {
+export interface DisplayedExpression extends ShownRange {
   expr: AstExpr;
   line: number;
 }
@@ -255,6 +257,7 @@ function isExpandedExpressionNode(name: string): boolean {
     isExplicitRuleName(name, "LuauCompareOperator") ||
     isExplicitRuleName(name, "LuauAccessPath") ||
     isExplicitRuleName(name, "LuauChainedFunctionCall") ||
+    isExplicitRuleName(name, "LuauChainedPropertyAccess") ||
     name === "LuauPictureReference" ||
     name === "LuauSparkleValueCallee" ||
     name.startsWith("LuauNumeric")
@@ -364,8 +367,9 @@ function readDisplayed(content: SyntaxNode, text: string, cache: LuauDocumentCac
   const parts: SyntaxNode[] = [];
   for (let child = content.firstChild; child; child = child.nextSibling) parts.push(child);
   if (parts.length === 0) return {};
-  const { expr, errors } = readLuauExpression(parts, text, cache, {}, new LineIndex(text, starts));
-  if (errors.length === 0) return { expr };
+  const read = (options: Pick<ReadOptions, "arms">) => readLuauExpression(parts, text, cache, options, new LineIndex(text, starts));
+  const { expr, errors } = read({});
+  if (errors.length === 0) return { expr, parts: readShownParts(expr, () => read(EVERYWHERE).expr) };
   const members: AstExprIndexName[] = [];
   visitAst(expr, {
     visit(node) {
@@ -393,7 +397,7 @@ function displayedExpressions(nodes: SyntaxNode[], text: string, cache: LuauDocu
     const reading = cache.displayed.get(key)?.[same.length] ?? readDisplayed(content, text, cache, starts);
     same.push(reading);
     const offsets = new Offsets(starts, undefined);
-    if (reading.expr) displayed.push({ expr: reading.expr, line, ...offsets.range(reading.expr.location) });
+    if (reading.expr) displayed.push({ expr: reading.expr, line, ...shownRange(reading.expr, reading.parts, offsets) });
     if (reading.unfinished) unfinished.push({ unfinished: reading.unfinished, members: reading.members, line, ...offsets.range(reading.unfinished.location) });
   }
   cache.displayed = kept;

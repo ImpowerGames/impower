@@ -1,5 +1,8 @@
 import type { Tree } from "@lezer/common";
 import defineProperties from "../lower/define/defineProperties.diagnostics.ts";
+import expressions from "../lower/expression/lowerExpression.diagnostics.ts";
+import runs from "../lower/lowerers/lowerRun.diagnostics.ts";
+import wrappers from "../lower/weave/blockWrappers.diagnostics.ts";
 import { flowBlocksAt } from "../syntax/cstTraversal";
 import { UNCLOSED_BLOCK_CODES } from "../syntax/storyBlocks";
 import unassignedFields from "../syntax/unassignedFields.diagnostics.ts";
@@ -20,11 +23,14 @@ export const KEYWORD_LINE_CODES: ReadonlySet<unknown> = new Set(Object.keys(keyw
 
 const READING_CODES: ReadonlySet<unknown> = new Set([SYNTAX_ERROR_CODE, VALIDATION_CODE, LOWERING_CODE]);
 
-const EXPECTED_FIELD_CODES: ReadonlySet<unknown> = new Set([
+const EXPECTED_CODES: ReadonlySet<unknown> = new Set([
   unassignedFields["colon-in-field"].code,
   defineProperties["unread-define-line"].code,
   defineProperties["missing-type-after-operator"].code,
   defineProperties["missing-type-after-open-mark"].code,
+  expressions["shorthand-without-function"].code,
+  runs["empty-run"].code,
+  wrappers["loop-without-do"].code,
 ]);
 
 const dataOf = (diagnostic: SparkDiagnostic): KeywordLineData => (diagnostic.data as KeywordLineData | undefined) ?? {};
@@ -70,7 +76,7 @@ const GOES_ON_FROM_ABOVE = /^Expected (?!<eof>)/;
 const UNCLOSED_CODES: ReadonlySet<unknown> = new Set([...UNCLOSED_BLOCK_CODES, sceneStructure["unclosed-scene"].code, sceneStructure["unclosed-branch"].code]);
 
 const goesOnFromAbove = ({ code, message }: SparkDiagnostic): boolean =>
-  EXPECTED_FIELD_CODES.has(code) || (READING_CODES.has(code) && GOES_ON_FROM_ABOVE.test(typeof message === "string" ? message : message.value));
+  EXPECTED_CODES.has(code) || (READING_CODES.has(code) && GOES_ON_FROM_ABOVE.test(typeof message === "string" ? message : message.value));
 
 function scenesWithOpenedBlock(diagnostics: readonly SparkDiagnostic[], document: DiagnosticDocument, tree: Tree): Scene[] {
   return diagnostics.flatMap((d) => {

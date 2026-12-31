@@ -13,6 +13,7 @@ import grammar from "../../language/sparkdown.language-grammar.json";
 import { checkLuau } from "../luau-conformance/typecheckTestHarness";
 import { makeRuntimeStoryFromSource } from "../runtime/runtimeRecordingHarness";
 import { SparkdownCompiler } from "../../src/compiler/SparkdownCompiler";
+import { coded } from "../reportText";
 let official: Awaited<ReturnType<typeof loadOfficialLuau>>;
 beforeAll(async () => { official = await loadOfficialLuau(); });
 
@@ -47,12 +48,12 @@ describe("casts read their targets as types (#877)", () => {
       const compiler = new SparkdownCompiler();
       compiler.configure({ files: [{ uri, type: "script", name: "main", ext: "sd", text: source, version: 1, languageId: "sparkdown" }] });
       const diagnostics = compiler.compile({ textDocument: { uri } }).program.diagnostics?.[uri]?.filter((diagnostic) => diagnostic.severity === 1);
-      expect(diagnostics?.[0]?.message).toEqual({ kind: "markdown", value: "A type name takes at most one module prefix\n> e.g. `types.Button`, not `types.ui.Button`" });
+      expect(diagnostics?.[0]?.code).toBe("extra-type-qualifier");
       const qualifierEnd = source.indexOf(`\n${indent}return`);
       const endLines = source.slice(0, qualifierEnd).split("\n");
       expect(diagnostics?.[0]?.range).toEqual({ start: { line: 1, character: 30 }, end: { line: endLines.length - 1, character: endLines.at(-1)!.length } });
       const runtime = makeRuntimeStoryFromSource(source, context);
-      expect(runtime.errorMessages[0]).toEqual(expect.stringContaining("takes at most one module prefix"));
+      expect(runtime.errorMessages[0]).toEqual(coded("extra-type-qualifier"));
       expect(runtime.story.ContinueMaximally()).toBe("Value 55.\n");
     });
   const trivia = [" --[[c]] ", " --[====[long\ncomment]====] ", " -- line\n    ", ` --[${"=".repeat(20)}[long\ncomment]${"=".repeat(20)}] `];
@@ -89,14 +90,14 @@ describe("casts read their targets as types (#877)", () => {
       const source = `local a: ${target} = 55`;
       expect(official(source).errors).toBeGreaterThan(0);
       const diagnostics = checkLuau(source).syntaxDiagnostics;
-      expect(diagnostics.map((diagnostic) => diagnostic.message)).toEqual([expect.stringContaining("takes at most one module prefix")]);
+      expect(diagnostics.map((diagnostic) => diagnostic.message)).toEqual([coded("extra-type-qualifier")]);
       const extra = target.slice(target.lastIndexOf(".Button") >= 0 ? target.lastIndexOf(".Button") : target.lastIndexOf(". --"));
       const start = source.indexOf(extra);
       const end = start + extra.length;
       const position = (offset: number) => { const lines = source.slice(0, offset).split("\n"); return { line: lines.length - 1, column: lines.at(-1)!.length }; };
       expect(diagnostics[0]).toMatchObject({ ...position(start), endLine: position(end).line, endColumn: position(end).column });
       const runtime = makeRuntimeStoryFromSource(`function f()\n  local a = 55 :: ${target}\n  return 55\nend\n\nscene start\n  Value {f()}.\nend\n`, context);
-      expect(runtime.errorMessages).toEqual([expect.stringContaining("takes at most one module prefix")]);
+      expect(runtime.errorMessages).toEqual([coded("extra-type-qualifier")]);
       expect(runtime.story.ContinueMaximally()).toBe("Value 55.\n");
     });
   test.each(["local a: types --[[c]] .Number = 55", "type A = types. --[[c]] Array<number>", "local function f(a: types --[[c]] .Number) return a end", "local function f(): types. --[[c]] Number return 55 end", "local a: {value: types --[[c]] .Number} = {}"])
@@ -108,7 +109,7 @@ describe("casts read their targets as types (#877)", () => {
     });
   test.each(["type Callback<A, R> = (A) -> (boolean, R)", "type PathFunction<P> = (P?) -> string", "type Box<T = number> = {value: T}"])
     ("preserves alias parameter ownership in %s", expectLuauReading);
-  test.for<[string, string, string]>([["function f(a: types. --[[c]] ) return 55 end", "Expected identifier", "Expected identifier"], ["function f(a: types.Number. --[[c]] ) return 55 end", "Expected ')'", "takes at most one module prefix"]])
+  test.for<[string, string, string]>([["function f(a: types. --[[c]] ) return 55 end", "Expected identifier", "Expected identifier"], ["function f(a: types.Number. --[[c]] ) return 55 end", "Expected ')'", "extra-type-qualifier"]])
     ("recovers a missing qualified name before its parent closer in %s", ([source, readerMessage, compilerMessage], context) => {
       expect(official(source).errors).toBeGreaterThan(0);
       const units = readLuauUnits(parseSource(source), source);
@@ -128,7 +129,7 @@ describe("casts read their targets as types (#877)", () => {
     const lines = source.slice(0, to).split("\n");
     expect(diagnostics?.map((diagnostic) => diagnostic.range)).toEqual([{ start: { line: 3, character: 2 }, end: { line: lines.length - 1, character: lines.at(-1)!.length } }]);
     const runtime = makeRuntimeStoryFromSource(source, context);
-    expect(runtime.errorMessages).toEqual([`\`${continuation.trim()}\` continues the line before it, which does not end in a value it can continue. Join it to the value it continues.`]);
+    expect(runtime.errorMessages).toEqual([coded("stray-continuation", { text: continuation.trim() })]);
     expect(runtime.story.ContinueMaximally()).toBe("Value 55.\n");
   });
   test.each(trivia)("keeps named generic arguments across %s", async (comment) => {

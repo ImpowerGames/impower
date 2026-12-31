@@ -54,7 +54,9 @@ export interface ImageParts {
     | "dropExits"
     | "endExit"
     | "exiting"
+    | "fadesFirst"
     | "fadesOut"
+    | "leavesUndrawn"
     | "leaves"
     | "moving"
     | "presenceMark"
@@ -128,12 +130,17 @@ export class ImageChannel {
     context: () => this._port.context() as AnimationContext,
     wordsTime: (time) => this._parts.motions.wordsTime(time),
     record: (target) => ownEntry(this._state.image, target) ?? [],
+    leavesUndrawn: (target) => this.pictureElements(target).some((el) => this._parts.timeline.leavesUndrawn(el)),
     dropLeft: (target, from) => this._parts.composer.dropLeftPictures(target, from),
-    redraw: (target, sequence, kept) =>
+    redraw: (target, sequence, kept, last) => {
+      const elements = this.pictureElements(target).filter((el) => !kept(el));
+      const fading = last ? elements.filter((el) => this._parts.timeline.fadesFirst(el)) : [];
+      fading.forEach((el) => this.redrawFading(target, el, last!));
       void this.applyChanges(target, sequence, true, {
-        elements: this.pictureElements(target).filter((el) => !kept(el)),
+        elements: elements.filter((el) => !fading.includes(el)),
         revealLayer: false,
-      }),
+      });
+    },
   });
 
   protected _clearedPictures?: Record<string, ImageState[]>;
@@ -601,6 +608,7 @@ export class ImageChannel {
         (!sequence || hides === "plain") &&
         this._parts.timeline.leaves(targetEl, "image", (keepShown) =>
           this.hide(target, targetEl, keepShown, sequence, view),
+          sequence?.some((e) => e.control === "show" && e.assets?.length),
         ),
     );
     for (const targetEl of leaving) {
@@ -637,7 +645,10 @@ export class ImageChannel {
           this._port.noteHidden(targetEl, false);
         }
         const turns = revealLayer && !waits && this._parts.timeline.fadesOut(targetEl);
-        const arrives = this.arrives(targetEl, write, turns) && !waits;
+        const arrives = !waits && this.arrives(targetEl, write, turns);
+        if (waits) {
+          contents.add("image");
+        }
         if (arrives) {
           arriving.push(targetEl);
         }
@@ -778,14 +789,16 @@ export class ImageChannel {
     }
     this._parts.composer.noteContent("image", [targetEl], true);
     this._parts.composer.flush();
-    void this._port.emitSettled(
-      WriteImageMessage.type.request({
-        target,
-        instructions: left ? this.resolve(left, true, view, targetEl.name) : [],
-        instant: true,
-        elements: [targetEl.id],
-      }),
-    );
+    this.redrawOne(target, targetEl, left ? this.resolve(left, true, view, targetEl.name) : []);
+  }
+
+  protected redrawFading(target: string, element: Element, picture: ImageInstruction): void {
+    this._parts.composer.flush();
+    this.redrawOne(target, element, this.resolve([picture], true, undefined, element.name, false));
+  }
+
+  protected redrawOne(target: string, { id }: Element, instructions: WriteImageInstruction[]): void {
+    void this._port.emitSettled(WriteImageMessage.type.request({ target, instructions, instant: true, elements: [id] }));
   }
 
   async clear(target: string) {
@@ -843,6 +856,9 @@ export class ImageChannel {
       pictureShown(ownEntry(this._state.image, target)) ||
       this._parts.timeline.exiting(target) ||
       sequence.some((e) => e.control === "show" && e.assets?.length);
+    if (!instant) {
+      this._sent.noteUndrawn(target, sequence, time != null);
+    }
     const drawn = this._sent.withUndrawn(target, sequence, time, (el) => pinnedViews.has(el));
     const sent = this.track(target, drawn, instant, time);
     this.saveState(target, sequence);

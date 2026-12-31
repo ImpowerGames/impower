@@ -17,6 +17,7 @@ use spark_program::{Address, Program, SequenceId};
 
 use super::choice::Choices;
 use super::count::{Counts, KeptCounts};
+use super::define::WaitingDefinitions;
 use super::flow::Position;
 use super::frame::Frames;
 use super::globals::{Globals, KeptGlobals};
@@ -48,6 +49,7 @@ struct Place {
     previous: Option<Address>,
     last_sequence: Option<SequenceId>,
     paused: bool,
+    waiting: WaitingDefinitions,
 }
 
 impl Place {
@@ -69,6 +71,7 @@ impl Place {
             + self.frames.bytes()
             + self.threads.bytes()
             + self.choices.bytes()
+            + self.waiting.bytes()
     }
 }
 
@@ -79,6 +82,7 @@ impl Trace for Place {
         self.frames.trace(marker);
         self.threads.trace(marker);
         self.choices.trace(marker);
+        self.waiting.trace(marker);
     }
 }
 
@@ -449,6 +453,11 @@ impl Story {
             let objects = each(&layers, |captured| &captured.objects);
             self.initial
                 .give(&program, &objects, &mut self.globals, &mut self.heap);
+            let waiting = place.waiting.clone();
+            let place = Place {
+                waiting: self.initial.waiting_beside(waiting, &objects),
+                ..place
+            };
             self.globals.link(self.linked.globals(), &mut self.heap);
             self.stand(place);
             self.translate(crossing, translation);
@@ -478,6 +487,7 @@ impl Story {
             previous,
             last_sequence,
             paused,
+            waiting,
         } = place;
         self.stack = stack;
         self.line = line;
@@ -489,6 +499,7 @@ impl Story {
         self.previous = previous;
         self.last_sequence = last_sequence;
         self.paused = paused;
+        self.definitions.wait_again(waiting);
         self.untouched = false;
     }
 
@@ -542,6 +553,7 @@ impl Story {
             previous: self.previous,
             last_sequence: self.last_sequence,
             paused: self.paused,
+            waiting: self.definitions.waiting().clone(),
         }
     }
 

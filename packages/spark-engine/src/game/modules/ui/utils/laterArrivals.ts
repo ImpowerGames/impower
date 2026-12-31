@@ -4,6 +4,9 @@ import { layerShowDelay, type AnimationContext } from "./lineAnimations";
 
 let lastArrival = 0;
 
+export const showsLater = (event: ImageInstruction, timed: boolean, context: AnimationContext | undefined): boolean =>
+  (timed && !event.startsWithLine) || layerShowDelay(context, event) > 0;
+
 export class LaterArrivals<E extends { id: string }> {
   readonly motions: Map<E, number>[] = [];
 
@@ -18,7 +21,7 @@ export class LaterArrivals<E extends { id: string }> {
   constructor(sequence: readonly ImageInstruction[], timed: boolean, context: AnimationContext | undefined) {
     const shows = sequence
       .filter((event) => event.control === "show")
-      .map((event) => ({ event, later: (timed && !event.startsWithLine) || layerShowDelay(context, event) > 0 }));
+      .map((event) => ({ event, later: showsLater(event, timed, context) }));
     this.opens = shows.some(({ later }) => !later);
     this._later = shows.filter(({ later }) => later).map(({ event }) => event);
     this._hides = sequence.some((event) => event.control === "hide" && !event.assets?.length);

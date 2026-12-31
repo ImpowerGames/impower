@@ -1,0 +1,1 @@
+keeps-its-typed-value-in-the-context-and-at-runtime

@@ -40,8 +40,7 @@
       "params": [
         "number",
         "number"
-      ],
-      "deprecated": "`math.atan2(y, x)` is deprecated in Luau. Use the 2-arg form `math.atan(y, x)` instead."
+      ]
     },
     "math.ceil": {
       "arity": 1,
@@ -150,8 +149,7 @@
       "params": [
         "number",
         "number"
-      ],
-      "deprecated": "`math.pow(a, b)` is deprecated in Luau. Use the `^` exponentiation operator instead (`a ^ b`)."
+      ]
     },
     "math.rad": {
       "arity": 1,
@@ -780,15 +778,13 @@
       "arity": 1,
       "params": [
         "table"
-      ],
-      "deprecated": "`table.getn(t)` is deprecated in Luau. Use the length operator `#t` instead."
+      ]
     },
     "table.maxn": {
       "arity": 1,
       "params": [
         "table"
-      ],
-      "deprecated": "`table.maxn(t)` is deprecated in Luau. If you need to scan sparse integer keys, write the loop explicitly with `pairs`."
+      ]
     },
     "table.concat": {
       "arity": "variadic",
@@ -810,16 +806,14 @@
       "params": [
         "table",
         "function"
-      ],
-      "deprecated": "`table.foreach` is deprecated in Luau. Use `for k, v in pairs(t) do … end`."
+      ]
     },
     "table.foreachi": {
       "arity": 2,
       "params": [
         "table",
         "function"
-      ],
-      "deprecated": "`table.foreachi` is deprecated in Luau. Use `for i, v in ipairs(t) do … end`."
+      ]
     },
     "table.insert": {
       "arity": "variadic",
@@ -886,8 +880,7 @@
       "minArgs": 1,
       "params": [
         "table"
-      ],
-      "deprecated": "The global `unpack` is deprecated in Luau. Use `table.unpack(t)` instead."
+      ]
     },
     "next": {
       "arity": "variadic",

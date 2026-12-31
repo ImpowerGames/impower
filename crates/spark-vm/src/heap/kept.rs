@@ -32,6 +32,11 @@ impl Kept {
         self.cells.iter().map(|(_, value)| value)
     }
 
+    /// Whether it keeps a version of `table`.
+    pub(crate) fn knows(&self, table: TableId) -> bool {
+        self.tables.get(table).is_some()
+    }
+
     /// How many bytes it holds itself, beside the versions it names.
     pub(crate) const fn bytes(&self) -> usize {
         self.tables.bytes() + self.cells.bytes()

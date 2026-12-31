@@ -17,7 +17,9 @@ use super::link::{GLOBALS_TABLE, GlobalSlot, Name};
 use super::meta::Event;
 use super::place::Mark;
 use crate::error::{Fault, KeyShown, Raised};
-use crate::heap::{CellId, StringId, Table, TableId, TableMut, WriteError, joined};
+use crate::heap::{
+    CellId, NextError, StringId, Table, TableId, TableMut, WriteError, found_in, joined,
+};
 use crate::host::Host;
 use crate::native::VmAbort;
 use crate::value::{SymbolRef, Value};
@@ -91,8 +93,22 @@ impl Story {
     }
 
     /// The scene or function of the script that `symbol` names, as a value.
-    fn flow_value(&self, symbol: SymbolId) -> Value {
+    pub(super) fn flow_value(&self, symbol: SymbolId) -> Value {
         Value::Symbol(SymbolRef::new(symbol.get(), self.program.generation()))
+    }
+
+    /// What the variable named `name` holds: the running function's local of that name, or the global, or nil where there is neither.
+    pub(crate) fn variable_named(&self, name: &[u8]) -> Value {
+        let Some(name) = self.heap.find(name) else {
+            return Value::Nil;
+        };
+        let place = self.frames.find(name, &Mark::Unmarked);
+        let local = place.and_then(|place| self.frames.at(place));
+        let held = local.map(|local| local.value).or_else(|| {
+            let slot = self.globals.slot_of(name)?;
+            self.globals.get(slot, &self.heap)
+        });
+        held.map_or(Value::Nil, |held| self.plain(held))
     }
 
     /// `GetVar`: pushes the value of the variable that `name` names.
@@ -430,11 +446,16 @@ impl Story {
         key: Value,
     ) -> Result<Value, Fault> {
         let mut base = base;
-        for _ in 0..MOST_LINKS {
+        for link in 0..MOST_LINKS {
             if let Value::Table(table) = base {
                 let own = self.own_entry(table, key);
-                if !own.is_nil() {
-                    return Ok(own);
+                match self.defined_entry(table, key, own, link) {
+                    Entry::Value(value) => return Ok(value),
+                    Entry::Above(above) => {
+                        base = Value::Table(above);
+                        continue;
+                    }
+                    Entry::Nothing => {}
                 }
             }
             let handler = match self.index_handler(base, key)? {
@@ -448,6 +469,104 @@ impl Story {
             base = handler;
         }
         Err(Raised::IndexChain.into())
+    }
+
+    /// What a table gives for a key under which it holds `own` itself, as `link` counts the tables that a read went through before it. A table that is no part of a definition gives what it holds. A definition gives its names, a kind that another inherits from gives the field that its listing of a definition hides, a nil that a table holds of its own is given as it is, and a block reads what it does not hold from the table above it.
+    fn defined_entry(&self, table: TableId, key: Value, own: Value, link: usize) -> Entry {
+        let held = self.heap.table(table);
+        let is_plain = held.is_none_or(|held| held.metatable().is_none() && held.notes().is_none());
+        if is_plain || (link == 0 && !own.is_nil()) {
+            return if own.is_nil() {
+                Entry::Nothing
+            } else {
+                Entry::Value(own)
+            };
+        }
+        if held.is_some_and(|held| own.is_nil() && held.is_cleared(key)) {
+            return Entry::Value(Value::Nil);
+        }
+        if !own.is_nil()
+            && let Some(value) = self.heap.inherited_entry(table, key)
+        {
+            return Entry::Value(value);
+        }
+        if link == 0
+            && let Some(name) = self.heap.name_field(table, key)
+        {
+            return Entry::Value(name);
+        }
+        if !self.heap.is_block(table) {
+            return Entry::Nothing;
+        }
+        let above = self.heap.inherited_from(table);
+        above.map_or(Entry::Value(Value::Nil), Entry::Above)
+    }
+
+    /// What a library function that asks no metatable reads under `key` of `table`: what the table itself holds, or what a block of a definition reads from the definition, or a definition's own name.
+    pub(crate) fn raw_get(&self, table: TableId, key: Value) -> Value {
+        let own = self.own_entry(table, key);
+        let metatable = self.heap.table(table).and_then(Table::metatable);
+        if !own.is_nil() || metatable.is_none() {
+            return own;
+        }
+        if self.heap.is_block(table) {
+            let held = found_in(&self.heap.block_fields(table), key);
+            if held.is_some() {
+                return held.unwrap_or(Value::Nil);
+            }
+        }
+        self.heap.name_field(table, key).unwrap_or(Value::Nil)
+    }
+
+    /// How many values `table` holds in a row from the key 1, with those that a block of a definition reads from the definition.
+    pub(crate) fn length_of(&mut self, table: TableId) -> usize {
+        if !self.heap.is_block(table) {
+            return self.heap.length(table).unwrap_or(0);
+        }
+        let fields = self.heap.block_fields(table);
+        let keys = (1..=fields.len()).map(|key| Value::Number(key as f64));
+        let held = |key: &Value| found_in(&fields, *key).is_some_and(|held| !held.is_nil());
+        keys.take_while(held).count()
+    }
+
+    /// The field that a walk through `table` comes to after the one under `key`, as [`Story::entry_after`] gives it, with those that a block of a definition reads from the definition.
+    pub(crate) fn field_after(
+        &mut self,
+        table: TableId,
+        key: Value,
+    ) -> Result<Option<(Value, Value)>, NextError> {
+        if !self.heap.is_block(table) {
+            return self.entry_after(table, key);
+        }
+        let fields = self.heap.block_fields(table);
+        let from = if key.is_nil() {
+            0
+        } else {
+            match fields.iter().position(|(held, _)| *held == key) {
+                Some(place) => place.saturating_add(1),
+                None => return self.own_field_after(table, key),
+            }
+        };
+        let mut after = fields.into_iter().skip(from);
+        Ok(after.find(|(_, value)| !value.is_nil()))
+    }
+
+    /// The field that a walk through the block `table` comes to after the one under `key`, a key of the block's own whose value was cleared since the walk reached it. A walk comes to the fields that the block inherits before those that it alone has.
+    fn own_field_after(
+        &mut self,
+        table: TableId,
+        key: Value,
+    ) -> Result<Option<(Value, Value)>, NextError> {
+        let above = self.heap.inherited_from(table);
+        let above = above.filter(|above| !self.heap.is_defined(Value::Table(*above)));
+        let inherited = above.map_or_else(Vec::new, |above| self.heap.block_fields(above));
+        let mut after = self.entry_after(table, key)?;
+        while let Some((next, _)) = after
+            && found_in(&inherited, next).is_some()
+        {
+            after = self.entry_after(table, next)?;
+        }
+        Ok(after)
     }
 
     /// What indexing `base` with `key` gives where the base is no table or has no entry of its own under the key: a value, or the `__index` of its metatable to ask next.
@@ -568,7 +687,9 @@ impl Story {
             if let Value::Table(table) = base {
                 let own = self.own_entry(table, key);
                 if !own.is_nil() || handler.is_none() {
-                    return self.raw_set(table, key, value);
+                    self.raw_set(table, key, value)?;
+                    self.inherit_stored(table, key, value);
+                    return Ok(());
                 }
             }
             let Some(handler) = handler else {
@@ -623,8 +744,34 @@ impl Story {
         refused.map_or(Ok(()), |refused| Err(refused.into()))
     }
 
-    /// Gives `table` the metatable `metatable`, or none. The table of globals reaches the library through the metatable it begins with, which the script's takes the place of.
+    /// Gives `table` the metatable `metatable`, or none. The table of globals reaches the library through the metatable it begins with, which the script's takes the place of. A block of a definition holds what it read until then once it is given one of its own, and stays a block where it is given none. The blocks inside a table go on reading what they read.
     pub(crate) fn set_metatable(
+        &mut self,
+        table: TableId,
+        metatable: Option<TableId>,
+    ) -> Result<(), Fault> {
+        if self.heap.table(table).is_some_and(Table::is_frozen) {
+            return Err(Raised::Readonly.into());
+        }
+        let held = self.heap.table(table).and_then(Table::metatable);
+        if self.heap.is_block(table) {
+            if metatable.is_none() {
+                return Ok(());
+            }
+            self.end_block(table);
+        } else if held.is_some() && held != metatable {
+            self.keep_blocks_linked(table);
+        }
+        let was_changed = self.heap.changed(table).is_some();
+        self.replace_metatable(table, metatable)?;
+        if was_changed && self.heap.changed(table).is_none() {
+            self.drop_nils(table);
+        }
+        Ok(())
+    }
+
+    /// Puts `metatable` in the place of the one `table` has.
+    fn replace_metatable(
         &mut self,
         table: TableId,
         metatable: Option<TableId>,
@@ -676,6 +823,12 @@ impl Story {
     pub(crate) fn copy_table(&mut self, table: TableId) -> Result<TableId, Fault> {
         let held = self.heap.table(table);
         let mut copy = held.map(Table::detached).unwrap_or_default();
+        if self.heap.is_block(table) {
+            copy = Table::new();
+            for (key, value) in self.entries_of(table) {
+                copy.set(key, value)?;
+            }
+        }
         if self.globals.is_table(table) {
             for (key, value) in self.entries_of(table) {
                 copy.set(key, value)?;
@@ -692,6 +845,17 @@ enum Root {
     Unheld,
     /// Nil, which hides the scene or function of the script of the global's name.
     HoldsNil,
+}
+
+/// What a table that can be part of a definition gives for a key.
+#[derive(Clone, Copy, Debug)]
+enum Entry {
+    /// This value.
+    Value(Value),
+    /// What this table gives, which is the one above a block.
+    Above(TableId),
+    /// Nothing of its own, so its metatable is asked.
+    Nothing,
 }
 
 /// What an index found where a table holds no entry of its own.

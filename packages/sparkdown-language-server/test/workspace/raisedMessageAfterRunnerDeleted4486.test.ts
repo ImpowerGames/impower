@@ -1,5 +1,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 vi.mock("@impower/sparkdown/src/worker/sparkdown.worker", () => ({ default: "" }));
+import type { SparkDiagnostic } from "@impower/sparkdown/src/compiler/types";
+import { coded, reportText } from "@impower/sparkdown/test/reportText";
 import { quietly, silentConnection, TestWorkspace } from "./languageServerWorker";
 
 const MAIN = "file:///project/main.sd";
@@ -9,7 +11,7 @@ const TOOLS = "file:///project/tools.sdm";
 const RUNNER_TEXT = 'run "tools"\nscene start\n  Hello.\nend\n';
 const BOOM = {
   range: { start: { line: 0, character: 0 }, end: { line: 0, character: 13 } },
-  message: "This line raised an error when it ran: boom",
+  message: coded("error-on-line", { raised: "boom" }),
 };
 const BUDGET = 300_000;
 
@@ -48,7 +50,7 @@ async function project(runners: string[], toolsText = "error('boom')\n") {
     sent.mock.calls
       .filter(([method, params]) => method === "textDocument/publishDiagnostics" && (params as { uri: string }).uri === TOOLS)
       .map(([, params]) =>
-        (params as { diagnostics: Shown }).diagnostics.map(({ range, message }) => ({ range, message })),
+        (params as { diagnostics: SparkDiagnostic[] }).diagnostics.map((d) => ({ range: d.range, message: reportText(d) })),
       );
 
   await quietly(() =>

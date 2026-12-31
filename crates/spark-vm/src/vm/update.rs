@@ -268,6 +268,24 @@ mod tests {
     use crate::value::{SurfaceValue, Value};
     use crate::vm::{RunOptions, Status, Stop, Vm};
 
+    /// Why an update was declined.
+    #[derive(Clone, Copy, Debug, PartialEq, Eq)]
+    enum Why {
+        WrongBase,
+        Malformed,
+        UnknownFunction,
+    }
+
+    fn why_of(error: &SetProgramError) -> Option<Why> {
+        match error {
+            SetProgramError::Update(UpdateError::WrongBase { .. }) => Some(Why::WrongBase),
+            SetProgramError::Update(UpdateError::Malformed(_)) => Some(Why::Malformed),
+            SetProgramError::Link(LinkError::UnknownFunction { .. }) => Some(Why::UnknownFunction),
+            SetProgramError::Update(UpdateError::WrongEntries { .. })
+            | SetProgramError::Link(LinkError::Instruction { .. }) => None,
+        }
+    }
+
     /// The code that writes `words` as a line.
     fn line(words: &str) -> Statement {
         Statement::new(&[Code::text(words), Code::Newline])
@@ -313,8 +331,10 @@ mod tests {
     fn inside_a_line() -> Vm<Silent> {
         let mut vm = vm(&story(&[]));
         run(&mut vm);
-        let mut options = RunOptions::default();
-        options.steps = Some(6);
+        let options = RunOptions {
+            steps: Some(6),
+            ..RunOptions::default()
+        };
         assert_eq!(vm.run(&options).stop, Stop::StepLimit);
         assert_eq!(vm.standing().status, Status::Paused);
         vm
@@ -354,30 +374,17 @@ mod tests {
         unread.truncate(50);
 
         let expected = played_on(&mut inside_a_line());
-        let declined: [(&[u8], fn(&SetProgramError) -> bool); 3] = [
-            (&of_another, |error| {
-                matches!(
-                    error,
-                    SetProgramError::Update(UpdateError::WrongBase { .. })
-                )
-            }),
-            (&unread, |error| {
-                matches!(error, SetProgramError::Update(UpdateError::Malformed(_)))
-            }),
-            (&unknown.pack(), |error| {
-                matches!(
-                    error,
-                    SetProgramError::Link(LinkError::UnknownFunction { .. })
-                )
-            }),
-        ];
-        for (update, is_why) in declined {
+        for (update, why) in [
+            (of_another, Why::WrongBase),
+            (unread, Why::Malformed),
+            (unknown.pack(), Why::UnknownFunction),
+        ] {
             let mut vm = inside_a_line();
             let (standing, program) = (vm.standing(), Arc::clone(vm.program()));
 
-            let error = vm.set_program(update).unwrap_err();
+            let error = vm.set_program(&update).unwrap_err();
 
-            assert!(is_why(&error), "{error}");
+            assert_eq!(why_of(&error), Some(why), "{error}");
             assert_eq!(vm.standing(), standing);
             assert!(Arc::ptr_eq(vm.program(), &program));
             assert_eq!(played_on(&mut vm), expected);

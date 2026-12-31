@@ -7,6 +7,7 @@ import { makeRuntimeStoryFromSource } from "../runtime/runtimeRecordingHarness";
 import { getParser } from "./grammarSnapshot";
 import { readGrammarSource } from "./grammarSource";
 import { compareEnginesFull, formatDivergences } from "./scopeEquality";
+import { coded, isCoded } from "../reportText";
 
 const SET = "LuauSparkdownConditionalAlternatorBlock";
 const NESTED_SET = "LuauSparkdownSingleLineConditionalAlternatorBlock";
@@ -49,8 +50,6 @@ const play = (text: string, context: RecordingContext) => {
   return { errors: ctx.errorMessages, warnings: ctx.warningMessages, out: ctx.story.ContinueMaximally() };
 };
 
-const BRACKETS = /^On one line, put the value of `(match|plural)` in brackets/;
-
 const ONE_LINE_FINDINGS: [string, string, string][] = [
   ["a string with spaces (6944032782)", '"very happy"', "match"],
   ["a long string holding a bar (6945053806)", "[=[a | b]=]", "match"],
@@ -70,7 +69,7 @@ const ONE_LINE_FINDINGS: [string, string, string][] = [
 
 const ONE_LINE_ACCEPTED: [string, string, string][] = [
   ["a name", "mood", "match"],
-  ["a dotted name", "player.mood", "match"],
+  ["a name after a dot", "player.mood", "match"],
   ["a dotted name with spaces around the dot (6949388435)", "player . mood", "match"],
   ["a leading-dot number (6948664604)", ".5", "plural"],
   ["a number with an underscore after its exponent mark (6949388435)", "1e_2", "plural"],
@@ -167,7 +166,7 @@ describe("a story match or plural is one-line or multi-line by what follows its 
       const lines = [head, "| 1 => Hello.", "end"];
       const [set] = sets(scene(...lines));
       expect(set).toMatchObject({ text: lines.join("\n  "), oneLine: false, arms: "LuauSparkdownAlternatorArmLines" });
-      expect(play(scene(...lines), context).errors.filter((message) => BRACKETS.test(message))).toEqual([]);
+      expect(play(scene(...lines), context).errors.filter((message) => isCoded(message, "unbracketed-alternator-value"))).toEqual([]);
     },
   );
 
@@ -175,7 +174,7 @@ describe("a story match or plural is one-line or multi-line by what follows its 
     const line = "cycle | plural n end";
     const nested = sets(scene(line));
     expect(nested).toMatchObject([{ text: "plural n", oneLine: false, arms: undefined }]);
-    expect(play(inArm("plural n"), context).errors).toContain("A `plural` needs at least one arm, written `| value => ...`");
+    expect(play(inArm("plural n"), context).errors).toContain(coded("alternator-without-options", { alternator: "plural" }));
   });
 
   test("the editor and the tree give the new readings the same scopes", async () => {

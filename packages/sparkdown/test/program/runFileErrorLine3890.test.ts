@@ -3,6 +3,7 @@ import { SparkdownCompiler } from "../../src/compiler/SparkdownCompiler";
 import type { SparkProgram } from "../../src/compiler/types/programTypes";
 import { ProgramStory } from "../../src/ts-vm/ProgramStory";
 import { compileScript, MAIN_URI, programCompiler, scriptFiles } from "./programHarness";
+import { coded, reportText } from "../reportText";
 
 const BOOM_URI = "inmemory:///boom.sdm";
 const RUNS_BOOM = "store a = 1\nrun boom\nscene start\n  Begin.\nend\n";
@@ -18,23 +19,23 @@ const errorsIn = (program: SparkProgram): Reported[] =>
   [MAIN_URI, ...Object.keys(program.diagnostics ?? {}).filter((uri) => uri !== MAIN_URI)].flatMap((uri) =>
     (program.diagnostics?.[uri] ?? [])
       .filter((d) => d.severity === 1)
-      .map(({ range: { start, end }, message }) => ({
+      .map(({ range: { start, end }, code, data, message }) => ({
         uri,
         range: `${start.line}:${start.character}-${end.line}:${end.character}`,
-        message: typeof message === "string" ? message : message.value,
+        message: reportText({ code, data, message }),
       })),
   );
 
 const atStatement = (range: string, detail: string): Reported => ({
   uri: MAIN_URI,
   range,
-  message: `This statement raised an error when it ran: ${detail}`,
+  message: coded("error-in-statement", { raised: detail }),
 });
 
 const inRunFile = (range: string, detail: string): Reported => ({
   uri: BOOM_URI,
   range,
-  message: `This line raised an error when it ran: ${detail}`,
+  message: coded("error-on-line", { raised: detail }),
 });
 
 beforeEach(() => {
@@ -101,7 +102,7 @@ describe("an error raised while the declarations run", () => {
     const { program } = compileScript(`store a = 1\n${keyword} b = nil + 1\nscene start\n  Begin.\nend\n`);
     expect(program.chunks).toBeDefined();
     expect(errorsIn(program)).toEqual([
-      { uri: MAIN_URI, range: "1:10-1:17", message: `This starting value raised an error when it ran: ${NIL_ADD}` },
+      { uri: MAIN_URI, range: "1:10-1:17", message: coded("error-in-starting-value", { raised: NIL_ADD }) },
     ]);
   });
 });

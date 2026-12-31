@@ -248,6 +248,6 @@ mod tests {
         add(&mut stretches, 20..30);
         assert_eq!(stretches, [0..5, 10..30, 40..50]);
         add(&mut stretches, 4..45);
-        assert_eq!(stretches, [0..50]);
+        assert_eq!(stretches, core::iter::once(0..50).collect::<Vec<_>>());
     }
 }

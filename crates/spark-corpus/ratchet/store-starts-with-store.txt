@@ -1,6 +1,15 @@
 holds-a-store-of-main-sd-from-another-script
+holds-the-value-of-a-define-above
+holds-the-value-of-a-define-below-which-is-built-first
+holds-the-value-of-a-definition-of-a-kind
+holds-the-value-of-a-definition-of-a-kind-below
+holds-the-value-of-a-field-of-a-define
+holds-the-value-of-a-field-of-a-definition-of-a-kind
 holds-the-value-of-a-field-of-a-store-above
 holds-the-value-of-a-field-that-a-scene-also-writes
+holds-the-value-of-a-field-that-an-override-below-gives-a-define
+holds-the-value-of-a-field-that-an-override-gives-a-define
+holds-the-value-of-a-field-that-an-override-gives-the-kind-of-a-6b0fd1d5
 holds-the-value-of-a-store-above
 holds-the-value-of-a-store-above-by-the-globals-table
 holds-the-value-of-a-store-above-in-a-store-of-several-names

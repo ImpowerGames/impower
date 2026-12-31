@@ -1,0 +1,11 @@
+compile-in-bounded-syntax-node-reads-and-read-the-outermost-local
+compile-in-bounded-syntax-node-reads-and-read-the-outermost-local-2
+reads-a-local-further-out-past-an-ended-block-s-local-of-its-name
+reads-a-local-of-a-function-further-out
+reads-a-local-of-a-function-further-out-from-a-define-in-anothe-2d067976
+reads-a-local-of-a-function-further-out-from-a-define-that-ends-a-body
+reads-a-local-of-a-function-further-out-through-a-function-value
+reads-a-scene-s-local-the-function-does-not-read-itself
+reads-a-scene-s-local-through-a-function-further-out
+reads-the-local-of-the-function-between-that-hides-the-one-further-out
+writes-a-local-of-a-function-further-out

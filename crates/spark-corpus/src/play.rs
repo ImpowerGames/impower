@@ -154,7 +154,7 @@ fn perform(
     let unsupported = |what: &str| Err(Stopped::Unsupported(what.to_owned()));
     match (op, arguments, vm.as_mut()) {
         ("createVm", _, None) => {
-            let Some(options) = vm_options(step) else {
+            let (Some(options), Some(offset)) = (vm_options(step), local_offset(step)) else {
                 return unsupported("createVm with an option this runner does not read");
             };
             let program = Program::from_bytes(&case.program)
@@ -162,7 +162,7 @@ fn perform(
             let made = Vm::new(
                 Arc::new(program),
                 Arc::new(spark_stdlib::library()),
-                CorpusHost::new(),
+                CorpusHost::at_offset(offset),
                 options,
             );
             let (made, declared) = made.map_err(|error| Stopped::Refused(error.to_string()))?;
@@ -308,8 +308,14 @@ fn perform_on_snapshots(
     }))
 }
 
-/// The options that `step` sets, by their names, or `None` when the step has a field that is not its `options`.
-fn options_of(step: &Value) -> Option<Vec<(&str, &Value)>> {
+/// The field of a `createVm` step that says what the host gives for its local time.
+const LOCAL_OFFSET: &str = "localOffset";
+
+/// The options that `step` sets, by their names, or `None` when the step has a field that is neither its `options` nor named in `others`.
+fn options_of<'step>(
+    step: &'step Value,
+    others: &[&str],
+) -> Option<Vec<(&'step str, &'step Value)>> {
     let mut options = Vec::new();
     for (field, value) in step.as_object()? {
         match field.as_str() {
@@ -318,16 +324,23 @@ fn options_of(step: &Value) -> Option<Vec<(&str, &Value)>> {
                 let set = value.as_object()?.iter();
                 options.extend(set.map(|(name, value)| (name.as_str(), value)));
             }
+            other if others.contains(&other) => {}
             _ => return None,
         }
     }
     Some(options)
 }
 
+/// How many seconds a `createVm` step puts the host's local time ahead of UTC, which is 0 where it says nothing of it, or `None` when it gives what is no whole number of 32 bits.
+fn local_offset(step: &Value) -> Option<i32> {
+    let offset = step.get(LOCAL_OFFSET);
+    offset.map_or(Some(0), |offset| i32::try_from(offset.as_i64()?).ok())
+}
+
 /// The options a `createVm` step sets, or `None` when it sets one this runner does not perform.
 fn vm_options(step: &Value) -> Option<VmOptions> {
     let mut options = VmOptions::default();
-    for (name, value) in options_of(step)? {
+    for (name, value) in options_of(step, &[LOCAL_OFFSET])? {
         let whole = value.as_f64().map(|number| number.max(0.0) as u32);
         match name {
             "rewindBeats" => options.rewind_beats = whole?,
@@ -343,7 +356,7 @@ fn vm_options(step: &Value) -> Option<VmOptions> {
 /// The options a `run` step sets, or `None` when it sets one this runner does not perform.
 fn run_options(step: &Value) -> Option<RunOptions> {
     let mut options = RunOptions::default();
-    for (name, value) in options_of(step)? {
+    for (name, value) in options_of(step, &[])? {
         let whole = value.as_f64().map(|number| number.max(0.0) as u64);
         match name {
             "steps" => options.steps = Some(whole?),

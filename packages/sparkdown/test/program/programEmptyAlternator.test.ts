@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { compileScript, errorsOf, recordedScript, storyRun, type RecordingContext } from "./programHarness";
+import { coded } from "../reportText";
 
 const run = (text: string, context: RecordingContext) => {
   const { program } = compileScript(text);
@@ -9,7 +10,7 @@ const run = (text: string, context: RecordingContext) => {
 
 const noArm = (name: string, line: number): [number, string] => [
   line,
-  `A \`${name}\` needs at least one arm, written \`| ...\``,
+  coded("alternator-without-arms", { alternator: name }),
 ];
 
 describe("an alternator keyword with no arms (#1617)", () => {

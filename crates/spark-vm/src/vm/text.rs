@@ -151,8 +151,13 @@ impl Story {
 
     /// The number that text names `object` by, read as something the story does not hold.
     fn identity(&mut self, object: Identified) -> u64 {
-        self.ambient_reads = self.ambient_reads.saturating_add(1);
+        self.note_ambient_read();
         self.identities.number(object)
+    }
+
+    /// Counts one more reading of something the story does not hold.
+    pub(crate) const fn note_ambient_read(&mut self) {
+        self.ambient_reads = self.ambient_reads.saturating_add(1);
     }
 
     /// The text of a function of the script, or of a scene or a label, which names it as a reader is shown it.

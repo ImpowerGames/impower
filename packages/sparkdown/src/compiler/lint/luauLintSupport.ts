@@ -103,6 +103,17 @@ export class Offsets {
   }
 }
 
+export function lastFrom<T extends { from: number }>(sorted: readonly T[], from: number): T | undefined {
+  let lo = 0;
+  let hi = sorted.length;
+  while (lo < hi) {
+    const mid = (lo + hi) >> 1;
+    if (sorted[mid]!.from <= from) lo = mid + 1;
+    else hi = mid;
+  }
+  return sorted[lo - 1];
+}
+
 type AstWalk = (node: AstNode) => void;
 
 interface WrittenArms {

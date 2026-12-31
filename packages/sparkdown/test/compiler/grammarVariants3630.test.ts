@@ -2,7 +2,7 @@ import { describe, expect, test } from "vitest";
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import { expandGrammarVariants } from "../../../../definitions/src/grammarVariants";
-import { findUp, readGrammarSource } from "./grammarSource";
+import { findUp } from "./grammarSource";
 
 const swapIncludes = (value: unknown, replace: Record<string, string>): unknown =>
   JSON.parse(
@@ -10,6 +10,17 @@ const swapIncludes = (value: unknown, replace: Record<string, string>): unknown 
       Object.hasOwn(replace, name) ? `"include":"#${replace[name]}"` : whole,
     ),
   );
+
+const COPIES: [name: string, original: string, replace: Record<string, string>, own: string[]][] = [
+  [
+    "LuauSparkleSlotElement",
+    "LuauSparkleElement",
+    { LuauSparkleElementBlock: "LuauSparkleSlotList" },
+    ["begin", "beginCaptures"],
+  ],
+  ["LuauSparkleFillElement", "LuauSparkleElement", {}, ["begin", "beginCaptures"]],
+  ["LuauSparkleEventValueCallee", "LuauSparkleValueCallee", {}, ["match"]],
+];
 
 const sample = () => ({
   Body: {
@@ -68,19 +79,16 @@ describe("a grammar variant is its original with the includes it replaces swappe
   });
 
   test("every generated variant equals its generated original apart from its replacements and overrides, in both copies", () => {
-    const source = readGrammarSource().repository as Record<string, any>;
-    const variants = Object.entries(source).filter(([, rule]) => rule && "variantOf" in rule);
-    expect(variants.map(([name]) => name)).toContain("LuauSparkleSlotElement");
     for (const rel of [
       join("packages", "sparkdown", "language", "sparkdown.language-grammar.json"),
       join("vscode-sparkdown", "language", "sparkdown.language-grammar.json"),
     ]) {
       const generated = JSON.parse(readFileSync(findUp(rel), "utf8")).repository;
-      for (const [name, { variantOf, replace = {}, ...overrides }] of variants) {
+      for (const [name, original, replace, own] of COPIES) {
         const { node, ...rest } = generated[name];
-        expect(node, `${rel} ${name}`).toBe(variantOf);
-        const expected = swapIncludes(generated[variantOf], replace) as Record<string, unknown>;
-        for (const key of Object.keys(overrides)) {
+        expect(node, `${rel} ${name}`).toBe(original);
+        const expected = swapIncludes(generated[original], replace) as Record<string, unknown>;
+        for (const key of own) {
           expect(rest[key], `${rel} ${name}.${key}`).not.toEqual(expected[key]);
           delete expected[key];
           delete rest[key];

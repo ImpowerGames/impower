@@ -13,8 +13,8 @@ use alloc::vec::Vec;
 use core::ops::Bound;
 
 use spark_program::{
-    Chunk, ChunkId, Constant, Data, Instruction, Mark, Place, PointerScope, Program, StrForm,
-    StringIndex, SymbolId, SymbolKind, TableForm,
+    Chunk, ChunkId, Data, Instruction, Mark, Place, PointerScope, Program, StrForm, StringIndex,
+    SymbolId, SymbolKind,
 };
 
 use super::flow::Position;
@@ -476,12 +476,9 @@ const fn named_by(instruction: Instruction) -> Named {
         }
         | Instruction::Int(_)
         | Instruction::Num(_)
-        | Instruction::Const(Constant::Nil | Constant::Void | Constant::True | Constant::False)
+        | Instruction::Const(_)
         | Instruction::Sym(_)
-        | Instruction::MakeTable {
-            form: TableForm::Plain,
-            ..
-        }
+        | Instruction::MakeTable { .. }
         | Instruction::MakeClosure { .. }
         | Instruction::Dup
         | Instruction::Pop
@@ -516,13 +513,8 @@ const fn named_by(instruction: Instruction) -> Named {
         | Instruction::Choice { .. }
         | Instruction::Done(_)
         | Instruction::End => Named::Nothing,
-        Instruction::Const(Constant::Cleared)
-        | Instruction::VarPtr {
+        Instruction::VarPtr {
             scope: PointerScope::RootSlot,
-            ..
-        }
-        | Instruction::MakeTable {
-            form: TableForm::Written,
             ..
         }
         | Instruction::SetVar { .. } => Named::NotRun,

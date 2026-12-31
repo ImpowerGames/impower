@@ -4,7 +4,7 @@ import { asScript, guideExamples } from "./guideExamples";
 import { coded, reportText } from "../reportText";
 
 const STREAM_CLEAR_IGNORED =
-  "A stream entry keeps its content for as long as the entry stays, so `#clear` has no effect inside a stream.";
+  coded("ignored-stream-clear");
 
 const CLEAR_VALUE =
   coded("invalid-clear-prop");

@@ -1,6 +1,6 @@
-import { LABEL_CLASH, unsupportedConstructMessage } from "../../src/compiler/story/unsupportedConstructMessage";
 import { describe, expect, it } from "vitest";
 import { MAIN_URI, placedErrorsOf, placeOf, programCompiler } from "./programHarness";
+import { coded } from "../reportText";
 
 const quiet = <T>(run: () => T): T => {
   const { warn, error } = console;
@@ -237,7 +237,7 @@ describe("a label named as another inside a block's body (impower-internal#1140)
     const [label] = linesWith(LABEL_AND_BRANCH);
     const errors = cold(LABEL_AND_BRANCH);
     expect(errors).toEqual([
-      [placeOf(label!, 6, "label extra"), unsupportedConstructMessage(LABEL_CLASH)],
+      [placeOf(label!, 6, "label extra"), coded("clashing-label")],
     ]);
     expect(afterRepeating(LABEL_AND_BRANCH, label!)).toEqual({ before: [], after: errors });
   });
