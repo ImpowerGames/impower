@@ -2,10 +2,11 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { ProgramStory } from "../../src/ts-vm/ProgramStory";
 import { NullValue, StringValue } from "../../src/ts-vm/Value";
 import { MAIN_URI, errorsOf, programCompiler, programSession, scriptFiles } from "./programHarness";
+import { coded } from "../reportText";
 
 const MOST_STEPS = 10_500_000;
 const TOO_LONG = "it ran for too long without finishing. Check it for a loop that never ends.";
-const ENDLESS = `This starting value raised an error when it ran: ${TOO_LONG}`;
+const ENDLESS = coded("error-in-starting-value", { raised: TOO_LONG });
 
 const step = ProgramStory.prototype.Step;
 let steps = 0;
@@ -77,8 +78,8 @@ describe("a declaration that never ends", () => {
     expect(errorsOf(compileWith("local a = 1\n"))).toEqual([]);
     const program = compileWith("while true do end\n");
     expect(errorsOf(program)).toEqual([
-      [1, `This statement raised an error when it ran: ${TOO_LONG}`],
-      [0, `This line raised an error when it ran: ${TOO_LONG}`],
+      [1, coded("error-in-statement", { raised: TOO_LONG })],
+      [0, coded("error-on-line", { raised: TOO_LONG })],
     ]);
     expect(program.chunks).toBeDefined();
   });

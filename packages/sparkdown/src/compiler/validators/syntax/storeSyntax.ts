@@ -10,6 +10,7 @@ import defineDiagnostics from "../../lower/validation/validateDefineStructure.di
 import layoutDiagnostics from "../../lower/validation/validateSparkleStructure.diagnostics.ts";
 import textEffectDiagnostics from "../../lower/validation/validateTextEffectBody.diagnostics.ts";
 import { storyDeclarationErrors } from "../../typecheck/bridge/storeReading";
+import { REPEATS_LUAU_CODES } from "../../diagnostics/loweringCodes";
 import { DUPLICATE_NAME_CODE, LOWERING_CODE, SYNTAX_ERROR_CODE, VALIDATION_CODE } from "../../types/diagnosticTypes";
 import { DiagnosticSeverity } from "../../types/diagnosticTypes";
 import { VARIABLE_DEFINITION_NAMES } from "../../syntax/declarations";
@@ -29,6 +30,7 @@ const REPORTS_THE_SAME: readonly string[] = [
   LOWERING_CODE,
   SYNTAX_ERROR_CODE,
   VALIDATION_CODE,
+  ...REPEATS_LUAU_CODES,
   ...UNCLOSED_BLOCK_CODES,
   ...[
     configBodyDiagnostics,

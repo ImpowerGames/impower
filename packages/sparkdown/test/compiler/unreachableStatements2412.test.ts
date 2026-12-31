@@ -1,16 +1,14 @@
 import { describe, expect, test } from "vitest";
 import type { SparkProgram } from "../../src/compiler/types/programTypes";
 import { MAIN_URI, programCompiler } from "../program/programHarness";
+import { coded, reportText } from "../reportText";
 
-const UNREACHABLE = "Unreachable statement detected.";
+const UNREACHABLE = coded("unreachable-statement");
 const OTHER_URI = "inmemory:///other.sd";
-
-const messageOf = (d: { message: string | { value: string } }) =>
-  typeof d.message === "string" ? d.message : d.message.value;
 
 const unreachable = (program: SparkProgram, uri = MAIN_URI): string[] =>
   (program.diagnostics?.[uri] ?? [])
-    .filter((d) => messageOf(d) === UNREACHABLE)
+    .filter((d) => reportText(d) === UNREACHABLE)
     .map((d) => `${d.severity} ${JSON.stringify(d.tags)} ${d.range.start.line}:${d.range.start.character}-${d.range.end.line}:${d.range.end.character}`)
     .sort();
 
@@ -18,7 +16,7 @@ const errors = (program: SparkProgram): string[] =>
   Object.values(program.diagnostics ?? {})
     .flat()
     .filter((d) => d.severity === 1)
-    .map(messageOf);
+    .map((d) => reportText(d));
 
 const compile = (texts: Record<string, string>) => {
   const { program } = programCompiler(texts).compile();

@@ -1,4 +1,3 @@
-import { ErrorType } from "../../../inkjs/compiler/Parser/ErrorType";
 import type { CompiledBlock } from "../types";
 import type { SparkdownSyntaxNodeRef } from "../../types/documentTypes";
 import type { LowerContext } from "../context";
@@ -20,8 +19,7 @@ export function lowerThread(
   if (loadProblem) {
     block.diagnostics = [
       {
-        message: loadProblem,
-        severity: ErrorType.Warning,
+        report: loadProblem,
         source: statementSource(nodeRef, ctx),
       },
     ];

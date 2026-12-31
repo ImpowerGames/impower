@@ -1,8 +1,8 @@
+import { libraryDeprecation } from "@impower/sparkdown/src/compiler/lower";
 import {
   STDLIB_ALIAS_NAMES,
   STDLIB_CONSTANT_NAMES,
   STDLIB_SIGNATURES,
-  lookupStdLibDeprecation,
 } from "@impower/sparkdown/src/program/stdlib/StdLibSignatures";
 import { CompletionItemKind, CompletionItemTag, MarkupKind, type CompletionItem } from "vscode-languageserver";
 
@@ -29,12 +29,12 @@ const addPath = (path: string, kind: CompletionItemKind, description: string) =>
       kind: CompletionItemKind.Module,
     }),
   );
-  const deprecated = lookupStdLibDeprecation(path);
+  const deprecated = libraryDeprecation(path);
   add(segments.join("."), {
     label: name,
     labelDetails: { description },
     kind,
-    ...(deprecated && { tags: [CompletionItemTag.Deprecated], documentation: { kind: MarkupKind.Markdown, value: deprecated } }),
+    ...(deprecated && { tags: [CompletionItemTag.Deprecated], documentation: { kind: MarkupKind.Markdown, value: deprecated.text } }),
   });
 };
 

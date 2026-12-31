@@ -221,7 +221,7 @@ describe("other places a dotted value stands", () => {
 
   test("a store below the definition is reported as the read that failed", () => {
     expect(errorsOf(compile(["define theme.dark { gap = cfg.size }", CFG]))).toEqual([
-      [0, "This starting value raised an error when it ran: attempt to index nil with 'size'"],
+      [0, coded("error-in-starting-value", { raised: "attempt to index nil with 'size'" })],
     ]);
   });
 });

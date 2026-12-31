@@ -121,18 +121,18 @@ describe("every diagnostic of a compiled program names what produced it (I-3385)
       throw new TypeError("emit failed");
     });
     const { program } = compiled([script(MAIN, "store k = 1\nscene start\n  Before.\n  match (k)\n  | 1 => One.\n  end\nend\n")]);
-    expect(originOf(program, /^The compile stopped/)).toEqual(["compile-throw"]);
+    expect(originOf(program, /^stopped-compile/)).toEqual(["compile-throw"]);
   });
 
   it("names the declarations' warnings for a starting value that warns when it runs", () => {
     const { program } = compiled([
       script(MAIN, 'function trigger()\n  display({text = "A", continues = true})\n  return 0\nend\n\nstore a = trigger()\n\nscene start\nend\n'),
     ]);
-    expect(originOf(program, /raised a warning when it ran/)).toEqual(["declaration-warnings"]);
+    expect(originOf(program, /^warning-in-starting-value/)).toEqual(["declaration-warnings"]);
   });
 
   it("names the declarations' errors for a starting value that fails when it runs", () => {
     const { program } = compiled([script(MAIN, "store a = 1 - nil\nscene start\nend\n")]);
-    expect(originOf(program, /raised an error when it ran/)).toEqual(["declaration-errors"]);
+    expect(originOf(program, /^error-in-starting-value/)).toEqual(["declaration-errors"]);
   });
 });

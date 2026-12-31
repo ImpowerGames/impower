@@ -5,6 +5,7 @@ import { continueShowedSomething, makeRuntimeStoryFromSource, type RecordingCont
 import { cueText, shownParts } from "../runtime/runtimeTestHarness";
 import type { StoryPart } from "../../src/display/storyParts";
 import { parseSource } from "../compiler/grammarSnapshot";
+import { coded, reportText } from "../reportText";
 
 interface Played {
   menus: string[][];
@@ -75,7 +76,7 @@ function diagnosticsOf(source: string, linePrefix: string) {
     const line = lines[d.range.start.line]!;
     const cueAt = line.startsWith(linePrefix) ? linePrefix.length : 0;
     return {
-      message: typeof d.message === "string" ? d.message : d.message.value,
+      message: reportText(d),
       severity: d.severity,
       from: d.range.start.character - cueAt,
       to: d.range.end.character - cueAt,
@@ -376,7 +377,7 @@ describe("a choice option that starts with a speaker cue (I-3327)", () => {
       (d) => d.message,
     );
     expect(messages).toEqual([
-      "Choice is completely empty. Interpreting as a default fallback choice. Add a divert arrow to remove this warning: * ->",
+      coded("empty-choice"),
     ]);
   });
 
