@@ -179,7 +179,7 @@ test("a picture changed inside an element that fades away is in a save made duri
   await settle(before);
   await play(before, () => before.game.clickedToContinue());
   await play(before, () => before.game.clickedToContinue());
-  expect(before.game.module.ui.elementTree.insideLeaving(plate!)).toBe(true);
+  expect(before.game.module.ui.elementTree.findElements("plate")).toEqual([]);
   const after = await open(before.game.saveHere()!.data);
   const shown = drawn(after);
   await settle(after);
