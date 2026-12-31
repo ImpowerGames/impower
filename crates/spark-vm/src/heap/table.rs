@@ -453,7 +453,7 @@ impl Table {
     }
 
     /// Gives each symbol that a key or a value of the table names the number that `renumber` gives for it. Every entry stays at its place.
-    pub(super) fn renumber(&mut self, renumber: &dyn Fn(SymbolRef) -> SymbolRef) {
+    pub(super) fn renumber(&mut self, renumber: &mut dyn FnMut(SymbolRef) -> SymbolRef) {
         for value in &mut self.array {
             *value = value.renumbered(renumber);
         }

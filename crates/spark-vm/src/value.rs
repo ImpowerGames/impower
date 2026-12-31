@@ -71,7 +71,7 @@ impl Value {
     }
 
     /// The value, or for one that names a symbol the value that names the symbol `renumber` gives for that one.
-    pub(crate) fn renumbered(self, renumber: &dyn Fn(SymbolRef) -> SymbolRef) -> Self {
+    pub(crate) fn renumbered(self, renumber: &mut dyn FnMut(SymbolRef) -> SymbolRef) -> Self {
         if let Self::Symbol(symbol) = self {
             Self::Symbol(renumber(symbol))
         } else {

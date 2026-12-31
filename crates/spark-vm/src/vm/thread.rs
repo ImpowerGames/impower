@@ -127,7 +127,7 @@ impl Threads {
     }
 
     /// Gives each symbol that a variable of the threads that wait names the number that `renumber` gives for it.
-    pub(crate) fn renumber(&mut self, renumber: &dyn Fn(SymbolRef) -> SymbolRef) {
+    pub(crate) fn renumber(&mut self, renumber: &mut dyn FnMut(SymbolRef) -> SymbolRef) {
         for thread in &mut self.waiting {
             thread.frames.renumber(renumber);
             for link in &mut thread.links {

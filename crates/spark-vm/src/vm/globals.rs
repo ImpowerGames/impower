@@ -96,7 +96,7 @@ pub(super) struct KeptGlobals {
 
 impl KeptGlobals {
     /// Gives each symbol that a global names the number that `renumber` gives for it.
-    pub(super) fn renumber(&mut self, renumber: &dyn Fn(SymbolRef) -> SymbolRef) {
+    pub(super) fn renumber(&mut self, renumber: &mut dyn FnMut(SymbolRef) -> SymbolRef) {
         for global in self.slots.values_mut() {
             global.value = global.value.renumbered(renumber);
         }

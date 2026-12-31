@@ -53,7 +53,7 @@ impl Closure {
     }
 
     /// Has the closure run the function that `renumber` gives for its own.
-    pub(super) fn renumber(&mut self, renumber: &dyn Fn(SymbolRef) -> SymbolRef) {
+    pub(super) fn renumber(&mut self, renumber: &mut dyn FnMut(SymbolRef) -> SymbolRef) {
         self.function = renumber(self.function);
     }
 

@@ -157,6 +157,15 @@ struct Carried {
     addresses: Vec<Address>,
 }
 
+/// Whether the statement that was writing a line goes on with it.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub(crate) enum Writing {
+    /// It does.
+    Goes,
+    /// The story left it.
+    Left,
+}
+
 /// The line a story is writing.
 #[derive(Clone, Debug, Default)]
 pub(crate) struct Line {
@@ -294,30 +303,52 @@ impl Line {
         };
     }
 
-    /// Drops what the statement that was writing the line had begun and not ended, as the story does where it goes on after that statement: a capture that is open, and a tag, a directive or a printed value whose text was being written, with everything after it.
-    pub(crate) fn drop_begun(&mut self) {
-        let mut open = Vec::new();
-        for (place, piece) in self.written().iter().enumerate() {
-            match piece {
-                Piece::TagOpen | Piece::DirectiveOpen(_) | Piece::ValueOpen => open.push(place),
-                Piece::TagClose | Piece::DirectiveClose | Piece::ValueClose => {
-                    open.pop();
+    /// Drops what statements that the story has left had begun and not ended, and gives the stretches of pieces that went, each where it began and how long it was, the last one first. `left` says of each capture that is open, the outermost first, whether the statement that opened it was left, and the captures it says nothing of stay. A capture goes with the text it had taken up to the next one. Where the statement that was `writing` was left, a tag, a directive or a printed value whose text it was writing goes too, with everything after it.
+    pub(crate) fn drop_begun(&mut self, left: &[bool], writing: Writing) -> Vec<(usize, usize)> {
+        let mut dropped = Vec::new();
+        if writing == Writing::Left {
+            let last = self.capture().map_or(0, |start| start.saturating_add(1));
+            let mut open = Vec::new();
+            for (place, piece) in self.written().iter().enumerate().skip(last) {
+                match piece {
+                    Piece::TagOpen | Piece::DirectiveOpen(_) | Piece::ValueOpen => open.push(place),
+                    Piece::TagClose | Piece::DirectiveClose | Piece::ValueClose => {
+                        open.pop();
+                    }
+                    Piece::Text { .. }
+                    | Piece::Story(_)
+                    | Piece::Table(_)
+                    | Piece::Part(_)
+                    | Piece::Tag(_)
+                    | Piece::Capture => {}
                 }
-                Piece::Text { .. }
-                | Piece::Story(_)
-                | Piece::Table(_)
-                | Piece::Part(_)
-                | Piece::Tag(_)
-                | Piece::Capture => {}
+            }
+            if let Some(begun) = open.first() {
+                let gone = self.split_off(*begun);
+                dropped.push((*begun, gone.len()));
             }
         }
-        let captures = self.captures.get(self.window.captures..);
-        let begun = captures.and_then(|captures| captures.first()).copied();
-        if let Some(begun) = begun.into_iter().chain(open).min() {
-            self.split_off(begun);
-            self.captures.truncate(self.window.captures);
-            self.recount();
+        let starts = self.captures.split_off(self.window.captures);
+        let mut end = self.length();
+        let mut kept = Vec::new();
+        for (place, start) in starts.iter().enumerate().rev() {
+            if left.get(place) == Some(&true) {
+                let after = self.split_off(end);
+                let gone = self.split_off(*start).len();
+                self.pieces.extend(after);
+                kept = kept
+                    .into_iter()
+                    .map(|start: usize| start.saturating_sub(gone))
+                    .collect();
+                dropped.push((*start, gone));
+            } else {
+                kept.push(*start);
+            }
+            end = *start;
         }
+        self.captures.extend(kept.into_iter().rev());
+        self.recount();
+        dropped
     }
 
     /// Drops everything written, kept and held.

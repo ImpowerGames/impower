@@ -337,7 +337,7 @@ impl Heap {
     }
 
     /// Gives each symbol that a value of the heap or a closure names the number that `renumber` gives for it, as the story takes up a program whose tables were made anew. It is no write: every object is the one it was, a table keeps its entries at their places, and so does each version of it that is retained.
-    pub(crate) fn renumber(&mut self, renumber: &dyn Fn(SymbolRef) -> SymbolRef) {
+    pub(crate) fn renumber(&mut self, renumber: &mut dyn FnMut(SymbolRef) -> SymbolRef) {
         for version in self.versions.items_mut() {
             version.state.renumber(renumber);
         }

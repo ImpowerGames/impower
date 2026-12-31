@@ -13,14 +13,13 @@ use alloc::boxed::Box;
 use alloc::collections::BTreeMap;
 use alloc::vec::Vec;
 
-use spark_program::{
-    Address, Instruction, Program, Sequence, SequenceId, SymbolId, SymbolKind,
-};
+use spark_program::{Address, Instruction, Program, Sequence, SequenceId, SymbolId, SymbolKind};
 
 use super::choice::Choices;
 use super::flow::Position;
 use super::frame::{Answer, FrameParts, Frames, LocalSlot};
 use super::land::{blocks_around, depth_at, flow_symbol, scopes_of_flows};
+use super::output::Writing;
 use super::place;
 use super::placement::{Arrival, Form, Forms, Placed, Placer, raising, same_place};
 use super::thread::Threads;
@@ -33,8 +32,10 @@ use crate::value::Value;
 pub(super) struct Crossing<'program> {
     from: &'program Program,
     to: &'program Program,
-    /// Whether the ids of the first mean in the second what they mean in the first.
-    keeps_ids: bool,
+    /// Whether the tables of the second are those of the first, grown, so that a symbol, a count and a string have the ids they had.
+    keeps_tables: bool,
+    /// Whether an id of a statement or of a body names the same one in the second, or none. The compiler never gives one out twice, whatever becomes of its tables.
+    keeps_statements: bool,
 }
 
 /// One parameter that a scene or a branch binds where it is entered.
@@ -58,16 +59,18 @@ enum Binding {
 impl<'program> Crossing<'program> {
     /// The way from `from` to `to`.
     pub(super) fn new(from: &'program Program, to: &'program Program) -> Self {
+        let keeps_tables = to.continues(from);
         Self {
             from,
             to,
-            keeps_ids: to.continues(from),
+            keeps_tables,
+            keeps_statements: keeps_tables || from.generation() < to.generation(),
         }
     }
 
-    /// Whether the ids of the first program mean in the second what they mean in the first.
-    pub(super) const fn keeps_ids(&self) -> bool {
-        self.keeps_ids
+    /// Whether a symbol, a count and a string have in the second program the ids they had in the first.
+    pub(super) const fn keeps_tables(&self) -> bool {
+        self.keeps_tables
     }
 
     /// The generation of the second program's tables.
@@ -92,7 +95,7 @@ impl<'program> Crossing<'program> {
     /// The symbol that `symbol` is now, or `None` for one that the program no longer has.
     pub(super) fn symbol(&self, symbol: SymbolId) -> Option<SymbolId> {
         let from = self.from.generation();
-        if self.keeps_ids {
+        if self.keeps_tables {
             Some(symbol)
         } else if from < self.to.generation() {
             self.to.symbol_from(from, symbol)
@@ -105,15 +108,30 @@ impl<'program> Crossing<'program> {
     pub(super) fn body(&self, body: SequenceId) -> Option<SequenceId> {
         let flow = flow_symbol(self.from, body);
         let now = flow.and_then(|flow| self.symbol(flow));
-        if self.keeps_ids && flow_symbol(self.to, body) == now && self.to.sequence(body).is_some() {
+        if self.keeps_statements
+            && flow_symbol(self.to, body) == now
+            && self.to.sequence(body).is_some()
+        {
             return Some(body);
         }
         self.to.definition(now?)?.sequence
     }
 
+    /// How many values the code at `position` still has to take off the stack to bind the parameters of the scene or the branch it enters, which is none anywhere but in that code.
+    pub(super) fn awaited_at(&self, position: Position) -> usize {
+        let flow = flow_symbol(self.to, position.sequence());
+        let entry = flow.and_then(|flow| Some((flow, entry_of(self.to, flow)?)));
+        let entry = entry.filter(|(_, body)| body.id() == position.sequence());
+        let Some((flow, _)) = entry.filter(|_| position.entry() == 0) else {
+            return 0;
+        };
+        let bound = position.instruction() as usize;
+        parameters_of(self.to, flow).len().saturating_sub(bound)
+    }
+
     /// The instruction that raises the choice which the one at `choice` raised, or `None` where the program no longer has the choice.
     pub(super) fn choice(&self, choice: Address) -> Option<Address> {
-        if self.keeps_ids && self.to.chunk(choice.chunk()).is_some() {
+        if self.keeps_statements && self.to.chunk(choice.chunk()).is_some() {
             return Some(choice);
         }
         let mut forms = Forms::new(self.from);
@@ -121,31 +139,41 @@ impl<'program> Crossing<'program> {
         Placer::new(self.to, &forms).choice(&form)
     }
 
-    /// Where `position` stands, where the program still holds the statement it is in, or the body it is at the end of. The start of a statement stands after the one before it for as long as both are held, so a statement that was written between the two runs, and so does one that was written at the end of the body.
+    /// Where `position` stands, where the program still holds the statement it is in, or the body it is at the end of. The start of a statement is right after the one before it for as long as both are held, so a statement that was written between the two runs.
     fn kept(&self, position: Position) -> Option<Position> {
-        if !self.keeps_ids {
+        if !self.keeps_statements {
             return None;
         }
         let was = self.from.sequence(position.sequence())?.chunks();
-        let entry = position.entry();
-        let holder = |entry: usize| {
-            let (body, entry) = self.to.holder(was.get(entry)?.id())?;
-            Some(Position::new(body.id(), entry, position.instruction()))
-        };
-        let there = if entry < was.len() {
-            holder(entry)?
-        } else {
-            let body = self.to.sequence(position.sequence())?;
-            Position::new(body.id(), body.chunks().len(), 0)
-        };
-        let before = entry.checked_sub(1).filter(|_| position.instruction() == 0);
-        let after = before.and_then(holder).map(after);
-        Some(after.unwrap_or(there))
+        if position.entry() < was.len() {
+            let there = self.held(position, position.entry())?;
+            return Some(self.after_the_one_before(position).unwrap_or(there));
+        }
+        let body = self.to.sequence(position.sequence())?;
+        Some(Position::new(body.id(), body.chunks().len(), 0))
     }
 
-    /// Where `position` stands, where the program still holds it as it was: its statement, and the code that enters the scene or the branch it is in and the scene of that branch.
+    /// The instruction of `position` in the statement that was at `entry` of its body, where the program still holds that statement.
+    fn held(&self, position: Position, entry: usize) -> Option<Position> {
+        let was = self.from.sequence(position.sequence())?.chunks();
+        let (body, entry) = self.to.holder(was.get(entry)?.id())?;
+        Some(Position::new(body.id(), entry, position.instruction()))
+    }
+
+    /// The place right after the statement before `position`, where that is the start of a statement or the end of a body, and the program still holds the one before.
+    fn after_the_one_before(&self, position: Position) -> Option<Position> {
+        let before = position.entry().checked_sub(1);
+        let before = before.filter(|_| position.instruction() == 0)?;
+        self.held(position, before).map(after)
+    }
+
+    /// Where `position` stands, where the program still holds it as it was: its statement, and the code that enters the scene or the branch it is in and the scene of that branch. The end of a body is right after its last statement, so a statement that was written there runs.
     fn kept_exactly(&self, position: Position) -> Option<Position> {
-        let now = self.kept(position)?;
+        let was = self.from.sequence(position.sequence())?.chunks();
+        let last = Some(position).filter(|_| self.keeps_statements);
+        let last = last.filter(|position| position.entry() >= was.len());
+        let last = last.and_then(|position| self.after_the_one_before(position));
+        let now = last.or_else(|| self.kept(position))?;
         let entries = |program: &Program, position: Position| {
             let flow = flow_symbol(program, position.sequence());
             let kind = flow.and_then(|flow| program.definition(flow)?.kind);
@@ -161,7 +189,7 @@ impl<'program> Crossing<'program> {
 
     /// The instruction that pushed a frame, where it was the one at `call`, whose frame below went on at `was` and goes on at `now`. `None` where the call is no longer there.
     fn call(&self, call: Address, was: Position, now: Option<Position>) -> Option<Address> {
-        if self.keeps_ids && self.to.chunk(call.chunk()).is_some() {
+        if self.keeps_statements && self.to.chunk(call.chunk()).is_some() {
             return Some(call);
         }
         let chunk = |program: &'program Program, position: Position| {
@@ -172,6 +200,23 @@ impl<'program> Crossing<'program> {
         let to = same_place(was, call.offset() / 2, now)?;
         (was.id() == call.chunk()).then(|| now.address(to))
     }
+}
+
+/// How many captures the statement at `position` has open there, of those its own code opens.
+fn captures_at(program: &Program, position: Position) -> usize {
+    let chunks = program.sequence(position.sequence()).map(Sequence::chunks);
+    let chunk = chunks.and_then(|chunks| chunks.get(position.entry()));
+    let code = chunk.map_or(&[][..], |chunk| chunk.code());
+    let code = code.iter().take(position.instruction() as usize);
+    code.fold(0, |open: usize, instruction| {
+        if matches!(instruction, Instruction::BeginString) {
+            open.saturating_add(1)
+        } else if matches!(instruction, Instruction::EndString(_)) {
+            open.saturating_sub(1)
+        } else {
+            open
+        }
+    })
 }
 
 /// The start of the statement after the one that `position` is in.
@@ -275,8 +320,10 @@ pub(super) struct Moved {
     pub(super) position: Option<Position>,
     pub(super) threads: Threads,
     pub(super) choices: Choices,
-    /// Whether the running thread left the statement it was in.
-    pub(super) left_statement: bool,
+    /// Whether the statement that the running thread was in goes on with the line.
+    pub(super) writing: Writing,
+    /// For each capture of the line that was open, the outermost first, whether the story left the statement that opened it.
+    pub(super) left: Vec<bool>,
 }
 
 impl Translation {
@@ -321,16 +368,34 @@ impl Translation {
         }
     }
 
-    /// What the frames, the threads and the choices of the story become, once its heap holds what it held where the story stood.
+    /// What the frames, the threads and the choices of the story become, whose running thread stood at `stood`, once its heap holds what it held then.
     pub(super) fn apply(
         self,
         crossing: Crossing<'_>,
+        stood: Option<Position>,
         (frames, threads, choices): (Frames, Threads, Choices),
         heap: &mut Heap,
     ) -> Moved {
+        let mut left = Vec::new();
+        let waiting = threads
+            .stacks()
+            .map(|(frames, resume)| (frames, Some(resume)));
+        let steps = self.waiting.iter().chain([&self.running]);
+        for ((frames, top), steps) in waiting.chain([(&frames, stood)]).zip(steps) {
+            let returns = frames.list().iter().skip(1).map(|frame| frame.return_to);
+            for (place, was) in returns.chain([top]).enumerate() {
+                let step = steps.get(place);
+                let stays = step.is_some_and(|step| matches!(step.came, Came::There));
+                let open = was.map_or(0, |was| captures_at(crossing.from, was));
+                left.extend(core::iter::repeat_n(!stays, open));
+            }
+        }
         let position = self.running.last().and_then(|step| step.position);
         let came = self.running.last().map(|step| &step.came);
-        let left_statement = !matches!(came, Some(Came::There));
+        let writing = match came {
+            Some(Came::There) => Writing::Goes,
+            Some(Came::After | Came::Restarted { .. }) | None => Writing::Left,
+        };
         let running = crossing.moved(frames, self.running, heap, &|_| None);
         let mut waiting = self.waiting.into_iter();
         let threads = threads.moved(|frames, kept| {
@@ -353,7 +418,8 @@ impl Translation {
             position,
             threads,
             choices,
-            left_statement,
+            writing,
+            left,
         }
     }
 }

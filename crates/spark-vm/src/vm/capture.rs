@@ -21,7 +21,7 @@ use super::flow::Position;
 use super::frame::Frames;
 use super::globals::{Globals, KeptGlobals};
 use super::land::flow_symbol;
-use super::output::Line;
+use super::output::{Line, Writing};
 use super::random::Random;
 use super::step::Stop;
 use super::thread::Threads;
@@ -100,7 +100,7 @@ impl Captured {
     }
 
     /// Gives each symbol that a value it holds names the number that `renumber` gives for it.
-    pub(super) fn renumber(&mut self, renumber: &dyn Fn(SymbolRef) -> SymbolRef) {
+    pub(super) fn renumber(&mut self, renumber: &mut dyn FnMut(SymbolRef) -> SymbolRef) {
         let place = &mut self.place;
         for value in &mut place.stack {
             *value = value.renumbered(renumber);
@@ -441,7 +441,7 @@ impl Story {
         if let Some(translation) = translation {
             let program = Arc::clone(&self.program);
             let crossing = Crossing::new(&from, &program);
-            if !crossing.keeps_ids() {
+            if !crossing.keeps_tables() {
                 let counts = Counts::keep_again(&each(&layers, |captured| &captured.counts));
                 let counts = counts.renumbered(crossing.count_ids());
                 self.counts.go_back(&[&counts], None);
@@ -453,7 +453,7 @@ impl Story {
             self.stand(place);
             self.translate(crossing, translation);
             self.stand_at(snapshot);
-            if !crossing.keeps_ids() {
+            if !crossing.keeps_tables() {
                 self.base = None;
             }
         } else {
@@ -504,8 +504,9 @@ impl Story {
             position,
             mut threads,
             choices,
-            left_statement,
-        } = translation.apply(crossing, held, &mut self.heap);
+            writing,
+            left,
+        } = translation.apply(crossing, self.position, held, &mut self.heap);
         for (cell, held) in threads.find_links(&frames) {
             self.heap.set_cell(cell, held);
         }
@@ -513,12 +514,16 @@ impl Story {
         self.threads = threads;
         self.choices = choices;
         self.position = position;
-        if left_statement {
+        if writing == Writing::Left {
             self.stack.truncate(self.frames.bottom());
-            self.line.drop_begun();
+        }
+        let awaited = position.map_or(0, |position| crossing.awaited_at(position));
+        self.fill_beneath(awaited);
+        for (from, count) in self.line.drop_begun(&left, writing) {
+            self.frames.drop_output(from, count);
         }
         self.last_sequence = self.last_sequence.and_then(|body| crossing.body(body));
-        if !crossing.keeps_ids() {
+        if !crossing.keeps_tables() {
             self.previous = None;
             self.line.forget_all_addresses();
         }

@@ -173,7 +173,7 @@ impl Frames {
     }
 
     /// Gives each symbol that a local names the number that `renumber` gives for it.
-    pub(crate) fn renumber(&mut self, renumber: &dyn Fn(SymbolRef) -> SymbolRef) {
+    pub(crate) fn renumber(&mut self, renumber: &mut dyn FnMut(SymbolRef) -> SymbolRef) {
         for local in &mut self.locals {
             local.value = local.value.renumbered(renumber);
         }
@@ -300,6 +300,14 @@ impl Frames {
     pub(crate) fn move_output(&mut self, cut: usize) {
         for frame in &mut self.frames {
             frame.output = frame.output.map(|start| start.saturating_sub(cut));
+        }
+    }
+
+    /// Notes that `count` pieces were taken off the line from the place `from` on, so that a function which began to write after them did so that much nearer to the start of the line.
+    pub(crate) fn drop_output(&mut self, from: usize, count: usize) {
+        for frame in &mut self.frames {
+            let moved = |start: usize| start.min(start.saturating_sub(count).max(from));
+            frame.output = frame.output.map(moved);
         }
     }
 

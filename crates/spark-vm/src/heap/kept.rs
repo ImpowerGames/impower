@@ -40,7 +40,7 @@ impl Kept {
 
 impl Kept {
     /// Gives each symbol that it keeps a value of the number that `renumber` gives for it, as [`Heap::renumber`] does for the versions it names.
-    pub(crate) fn renumber(&mut self, renumber: &dyn Fn(SymbolRef) -> SymbolRef) {
+    pub(crate) fn renumber(&mut self, renumber: &mut dyn FnMut(SymbolRef) -> SymbolRef) {
         for value in self.cells.values_mut() {
             *value = value.renumbered(renumber);
         }
@@ -99,10 +99,11 @@ impl Heap {
     pub(crate) fn go_back_beside(&mut self, kept: &Kept, known: &[&Kept]) {
         let tables = Layered::of(known.iter().map(|kept| &kept.tables));
         for (table, version) in kept.tables.iter() {
-            if tables.get(table).is_none() && self.return_to(table, version) {
-                if let Some(slot) = self.tables.get_mut(table.0) {
-                    self.changes.list_table(table, &mut slot.noted);
-                }
+            if tables.get(table).is_none()
+                && self.return_to(table, version)
+                && let Some(slot) = self.tables.get_mut(table.0)
+            {
+                self.changes.list_table(table, &mut slot.noted);
             }
         }
         let cells = Layered::of(known.iter().map(|kept| &kept.cells));

@@ -163,7 +163,7 @@ impl Choices {
     }
 
     /// Gives each symbol that a variable of the choices names the number that `renumber` gives for it.
-    pub(super) fn renumber(&mut self, renumber: &dyn Fn(SymbolRef) -> SymbolRef) {
+    pub(super) fn renumber(&mut self, renumber: &mut dyn FnMut(SymbolRef) -> SymbolRef) {
         for offer in &mut self.offers {
             offer.frames.renumber(renumber);
             for (_, held) in &mut offer.kept {

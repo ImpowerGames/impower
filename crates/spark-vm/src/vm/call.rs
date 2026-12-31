@@ -206,6 +206,7 @@ impl Story {
     pub(super) fn symbol_label(&self, reference: SymbolRef) -> String {
         let label = self.symbol_of(reference);
         let label = label.and_then(|symbol| self.program.symbol_label(symbol));
+        let label = label.or_else(|| self.lost.label(reference));
         String::from_utf8_lossy(label.unwrap_or_default()).into_owned()
     }
 

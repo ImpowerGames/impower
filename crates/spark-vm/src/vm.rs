@@ -74,6 +74,7 @@ use random::Random;
 use start::Beginning;
 use text::Identities;
 use thread::Threads;
+use update::Lost;
 
 /// A story VM over one program, which reaches its environment through the host `H`.
 ///
@@ -228,6 +229,8 @@ pub(crate) struct Story {
     base: Option<Base>,
     /// What the declarations left when they last ran.
     initial: Initial,
+    /// The symbols that values name and no program of the VM's holds any longer.
+    lost: Lost,
 }
 
 impl<H: Host> Vm<H> {
@@ -380,6 +383,7 @@ impl Story {
             history: BeatHistory::new(options.rewind_beats),
             base: None,
             initial: Initial::default(),
+            lost: Lost::default(),
         };
         story.intern_strings();
         story
