@@ -26,10 +26,13 @@ mod vm;
 
 pub use debug::{Variable, VariableScope};
 pub use error::{
-    CallError, DeclarationDiagnostic, Diagnostic, GlobalError, LinkError, SetProgramError, Severity,
+    CallError, DeclarationDiagnostic, Diagnostic, GlobalError, HostWriteError, LinkError,
+    SetGlobalError, SetProgramError, Severity, TrackedCallError, TrackedError, TrackedTextError,
 };
+pub use heap::Tracking;
 pub use host::{Console, Host, LogLevel};
 pub use literal::{Literal, LiteralEntry, LiteralTable};
+pub use reactive::{Deps, OnError, TrackedCall, TrackedText};
 pub use search::{Beats, DecisionCursors, Decisions, SiteCursor, Verdict, WriteSummary};
 pub use snapshot::{
     BeatRecord, History, LoadSnapshotError, Placement, RestoreError, SnapshotId, SnapshotKind,
@@ -41,6 +44,6 @@ pub use story_part::{
 pub use value::SurfaceValue;
 pub use vm::{
     Beat, Called, Choice, ChooseError, ConditionTaken, Declarations, Declared, Define, DefineError,
-    DefineName, Ending, LineEnd, Menu, Meter, RunOptions, RunResult, Standing, StartError,
-    StartTarget, Status, Stop, Strings, TunnelAtBase, Vm, VmOptions,
+    DefineName, Ending, HostField, LineEnd, Menu, Meter, RunOptions, RunResult, Standing,
+    StartError, StartTarget, Status, Stop, Strings, TunnelAtBase, Vm, VmOptions,
 };

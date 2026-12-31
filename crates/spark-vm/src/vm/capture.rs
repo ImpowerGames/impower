@@ -461,6 +461,7 @@ impl Story {
     /// Puts everything that `snapshot` holds back into the story. `translation` says where its positions stand, where it was captured in another version of the program.
     fn go_back(&mut self, snapshot: SnapshotId, translation: Option<Translation>) {
         self.settle_writes();
+        self.settle_written_cells();
         self.end_threads();
         let chain = self.snapshots.chain(snapshot);
         let layers = captured_in(&self.snapshots, &chain);

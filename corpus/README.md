@@ -96,7 +96,7 @@ Tables and functions are named the same way, because their ids belong to one VM.
 
 A digest belongs to one VM too, and a case compares digests only with each other. The record of a `snapshotDigest` step holds `digest`: `null` for a stale snapshot, the name an earlier record gave an equal digest, or else the step's `as`. So two records hold the same name exactly when the VM gave the two snapshots equal digests. No two `snapshotDigest` steps of a case take the same `as`.
 
-A changed set is kept by the runner: a `takeChanges` step keeps the set the VM returned under its `as`, and a `restoreChanges` step hands that same set back, so tables no record named are restored as well. No two `takeChanges` steps of a case take the same `as`.
+A changed set is kept by the runner: a `takeChanges` step keeps the set the VM returned under its `as`, and a `restoreChanges` step hands that same set back, so tables no record named are restored as well. No two `takeChanges` steps of a case take the same `as`. A `takeChanges` step with a `table` names a table that nothing else can name, one the story no longer reaches: the set has to hold exactly one table that no earlier record named, which takes that name, and the step's record lists it under it. A later step passes or writes the table by the name.
 
 A thread is named by its place in the list the latest `threads` step returned, counted from 0, because a thread's id belongs to one VM. A `frames` step and a frame scope name a thread so, and a case plays a `threads` step before either. A place past the end of that list names no thread.
 
@@ -146,6 +146,7 @@ A step is one object. `op` is the name of the operation as the surface's specifi
 | `frames` | `thread`, a thread's place | `frames(thread)` with that thread's id |
 | `variables` | `scope`: `{ "kind": "globals" }` or `{ "kind": "frame", "thread": ..., "frame": ... }`, the thread by its place; and `as`, the stem of the names the tables and functions it lists take | `variables(scope)` |
 | `setVariable` | `scope`, as `variables`; `name`; and `value`, a literal | `setVariable(scope, name, value)` |
+| `setEntry` | `table`, a table's name; `key`, a number or a string, written as a [value](#values); and `value`, a literal | `setEntry(table, key, value)` |
 | `setDecisions`, `extendDecisions` | `verdicts`, a list of `{ "kind": "condition", "site": ..., "value": ... }` and `{ "kind": "choice", "site": ..., "choice": ... }`, each address a position | `setDecisions(verdicts)` or `extendDecisions(verdicts)` with each verdict's addresses |
 | `decisionCursors` | none | `decisionCursors()` |
 | `snapshotDigest` | `snapshot`, a snapshot's name, and `as`, the name the digest takes | `snapshotDigest(snapshot)` |
@@ -154,7 +155,7 @@ A step is one object. `op` is the name of the operation as the surface's specifi
 | `trackChanges` | `tracking` | `trackChanges(tracking)` |
 | `callTracked` | `name`; `args`, a list of `{ "kind": "value", "value": ... }` with a [value](#values), `{ "kind": "text", "text": [...] }` with a story-text value's parts, or a table or function by its name; optional `trapped`, `true` for a call whose error does not end the story; and `as`, as `variables` | `callTracked(name, args, options)` |
 | `textTracked` | `value`, one argument as a `callTracked` step writes each of its `args` | `textTracked(value)` |
-| `takeChanges` | `as`, the name the set takes | `takeChanges()` |
+| `takeChanges` | `as`, the name the set takes; optional `table`, the name that the one table of the set which no earlier record named takes | `takeChanges()` |
 | `restoreChanges` | `changes`, the name of a set an earlier `takeChanges` step took | `restoreChanges(changes)` with that set |
 
 The `args` of a `start` step are literals, as the surface's `Literal`: nil, a boolean, a number, a string, or a table written `{ "entries": [...] }`, each entry `{ "value": ... }` or `{ "key": ..., "value": ... }` with a key that is not nil, and `"partial": true` beside the entries of a table the VM marked partial, one it left an entry out of because that entry has no literal form. Their numbers are written as [values](#values) write them.
@@ -218,7 +219,7 @@ A case's program and its updates are built from its own sources, so a VM accepts
 | `threads` | `threads`, a list with `current` for each thread | each thread's `id` |
 | `frames` | `frames`, a list of frames, or `null` | |
 | `variables` | `variables`, a list of variables, or `null` | |
-| `setVariable` | `ok` | |
+| `setVariable`, `setEntry` | `ok` | |
 | `decisionCursors` | `taken`; `conditions` and `choices`, each a list of site cursors sorted by `site` in UTF-16 code units and then by `taken` | |
 | `snapshotDigest` | `digest`, a digest's name or `null` | the digest |
 | `takeWriteSummary` | a set of reads; `captures`; `visits`, each counter as the save-value key that names it, `visits:<name>` for a scene, branch or label and the `place:` key for an option or an alternator; `calls`; and `random` | each counter's number, which belongs to one build of the compiler |

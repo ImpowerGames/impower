@@ -1,3 +1,5 @@
+import { AudioClockMessage } from "../../../../spark-engine/src/game/modules/audio/classes/messages/AudioClockMessage";
+import { AudioClock } from "../../../src/app/AudioClock";
 import { frameTime } from "../../../src/app/frameClock";
 import { MorphPlayback } from "../../../src/app/morph/MorphPlayback";
 import { readSvgLayer } from "../../../src/app/morph/svgLayerFile";
@@ -150,6 +152,34 @@ function holdStartingFrames() {
 
 holdStartingFrames();
 
+const ACTS = {
+  click: () => click(),
+  pause: () => booted.ui.onPause(),
+  "step back": () => void stepBack(),
+  stop: () => letPageGo(booted),
+};
+
+let heldAt = -1;
+
+function whileHeld(act: keyof typeof ACTS) {
+  heldAt = -1;
+  const look = () => {
+    if (booted.ui._unfired.pending) {
+      heldAt = performance.now();
+      ACTS[act]();
+    } else {
+      requestAnimationFrame(look);
+    }
+  };
+  requestAnimationFrame(look);
+}
+
+function delaySound(ms: number) {
+  const { app } = booted.ui;
+  app.audioClock = new AudioClock(0, () => performance.now());
+  app.emit(AudioClockMessage.type.notification(app.audioClock.setContext({ state: "running", currentTime: 0, outputLatency: ms / 1000 })));
+}
+
 const canvas = document.createElement("canvas");
 canvas.width = 100;
 canvas.height = 20;
@@ -215,7 +245,17 @@ const uncovered = (el: HTMLElement): number => {
 
 let numbered: NumberedSample[] = [];
 
-function numberFrames(box: string, sized: string, busy = 0, plain?: string) {
+const lineIn = (framed: string): NumberedSample["line"] => {
+  const frame = all(framed)[0]!;
+  const names = all(".speakername").filter((el) => !el.closest("[data-leaving]"));
+  return {
+    name: names.map((el) => el.textContent!.trim()).join(""),
+    colour: getComputedStyle(frame).color,
+    height: Math.round(frame.getBoundingClientRect().height * 100) / 100,
+  };
+};
+
+function numberFrames(box: string, sized: string, busy = 0, plain?: string, framed?: string) {
   const wideOf = (holder: HTMLElement): number => {
     if (plain) {
       return Math.max(0, ...Array.from(holder.querySelectorAll<HTMLElement>(plain)).map(uncovered));
@@ -233,7 +273,11 @@ function numberFrames(box: string, sized: string, busy = 0, plain?: string) {
     const holder = all(box).at(-1);
     const el = holder?.closest<HTMLElement>(sized);
     if (holder && el && number > 0) {
-      numbered[number] = { opacity: Number(getComputedStyle(el).opacity), wide: wideOf(holder) };
+      numbered[number] = {
+        opacity: Number(getComputedStyle(el).opacity),
+        wide: wideOf(holder),
+        ...(framed ? { line: lineIn(framed) } : {}),
+      };
     }
   }).observe(pulse);
   const { port1, port2 } = new MessageChannel();
@@ -408,6 +452,10 @@ async function replay(before: number, line: number, box: string, sized: string, 
     lateBy = ms;
   },
   lateStarts: () => lateStarts,
+  whileHeld,
+  heldAt: () => heldAt,
+  resume: () => booted.ui.onUnpause(),
+  delaySound,
   makeAnswersLate: (ms: number) => {
     answersAfter = ms;
   },

@@ -26,7 +26,7 @@ use crate::num::number_text;
 use crate::story_part::{append_part, append_value};
 use crate::value::Value;
 pub use crate::vm::{Amending, Clearing, DefinitionName};
-use crate::vm::{LineEnd, Meter, Story, Strings};
+use crate::vm::{Caller, LineEnd, Meter, Story, Strings};
 
 /// A function of a library, which a program calls by the name the library holds it under.
 ///
@@ -395,6 +395,11 @@ pub enum VmAbort {
         /// How deep they may go.
         limit: u32,
     },
+    /// A tracked call read more globals or more tables than the VM keeps for one.
+    Reads {
+        /// How many of either it may read.
+        limit: usize,
+    },
     /// An instruction takes more values off the stack than the stack holds for the function it runs in.
     StackUnderflow {
         /// How many values the instruction takes.
@@ -424,6 +429,10 @@ impl fmt::Display for VmAbort {
             Self::CallbackDepth { limit } => write!(
                 f,
                 "Library functions called back into the script more than {limit} deep."
+            ),
+            Self::Reads { limit } => write!(
+                f,
+                "A tracked call read more than {limit} tables or {limit} globals."
             ),
             Self::StackUnderflow { needed, held } => write!(
                 f,
@@ -594,6 +603,8 @@ pub struct NativeContext<'vm> {
     base: usize,
     arguments: usize,
     callee: Value,
+    /// The tables that the function's own reads of are no reads of the call.
+    overlooked: Vec<TableId>,
 }
 
 impl fmt::Debug for NativeContext<'_> {
@@ -621,6 +632,21 @@ impl<'vm> NativeContext<'vm> {
             base,
             arguments,
             callee,
+            overlooked: Vec::new(),
+        }
+    }
+
+    /// Keeps the function's own reads of `table` out of what a tracked call is said to read: of a table that the function writes and reads for no other reason, as `table.sort` does its list, and of one it keeps to itself. What a tracked call read is every table whose change could change its result, and [`NativeContext`] notes each table that the function reads through it, so a function says so for the tables whose change could not.
+    pub fn overlook(&mut self, table: TableId) {
+        if self.story.tracker.records() {
+            self.overlooked.push(table);
+        }
+    }
+
+    /// Notes that the function read the fields of `table`.
+    fn note_fields(&mut self, table: TableId) {
+        if !self.overlooked.contains(&table) {
+            self.story.note_fields(table);
         }
     }
 
@@ -808,9 +834,12 @@ impl<'vm> NativeContext<'vm> {
     }
 
     /// The value `table` holds under `key`, read from the table itself: its metatable is not asked. A block of a definition holds what it reads from the definition as well, and a definition the names it has as `$type` and `$name`.
-    #[must_use]
-    pub fn raw_get(&self, table: TableId, key: Value) -> Value {
-        let held = self.story.raw_get(table, self.story.plain(key));
+    pub fn raw_get(&mut self, table: TableId, key: Value) -> Value {
+        let key = self.story.plain(key);
+        if !self.overlooked.contains(&table) {
+            self.story.note_entry(table, key);
+        }
+        let held = self.story.raw_get(table, key);
         self.story.plain(held)
     }
 
@@ -824,7 +853,7 @@ impl<'vm> NativeContext<'vm> {
         Ok(self.story.plain(read))
     }
 
-    /// Puts `value` under `key` of `table`, written to the table itself: its metatable is not asked.
+    /// Puts `value` under `key` of `table`, written to the table itself: its metatable is not asked. What a call of a function puts in a table that it made is how the table begins, and no write that anyone hears of.
     ///
     /// # Errors
     ///
@@ -845,9 +874,20 @@ impl<'vm> NativeContext<'vm> {
         self.story.keep(table, key, value)
     }
 
+    /// Puts `value` under `key` of `table`, which a line is shown from, to join the line in it. Whoever asks what the story wrote hears of it, and a caller that shows values does not, since showing a line changes none.
+    ///
+    /// # Errors
+    ///
+    /// Those of [`NativeContext::raw_set`].
+    pub fn join(&mut self, table: TableId, key: Value, value: Value) -> Result<(), NativeFault> {
+        let (key, value) = (self.story.plain(key), self.story.plain(value));
+        self.story.join(table, key, value)
+    }
+
     /// The entries of `table` itself, each a key and its value: those of the array part by key, and then the others in the order their keys arrived. Those of a block of a definition are the ones it reads from the definition, and its own over them.
     #[must_use]
     pub fn entries(&mut self, table: TableId) -> Vec<(Value, Value)> {
+        self.note_fields(table);
         let entries = self.story.entries_of(table).into_iter();
         entries
             .map(|(key, value)| (key, self.story.plain(value)))
@@ -865,12 +905,14 @@ impl<'vm> NativeContext<'vm> {
         key: Value,
     ) -> Result<Option<(Value, Value)>, NativeFault> {
         let key = self.story.plain(key);
+        self.note_fields(table);
         let next = self.story.field_after(table, key);
         next.map_err(|error| self.unplaced(error))
     }
 
     /// How many values `table` itself holds in a row from the key 1, as `#` counts them: its metatable is not asked.
     pub fn length(&mut self, table: TableId) -> usize {
+        self.note_fields(table);
         self.story.length_of(table)
     }
 
@@ -925,7 +967,8 @@ impl<'vm> NativeContext<'vm> {
 
     /// What the variable named `name` holds where the function was called: the caller's local of that name, or the global. Nil where there is neither.
     #[must_use]
-    pub fn variable(&self, name: &str) -> Value {
+    pub fn variable(&mut self, name: &str) -> Value {
+        self.story.note_variable(name.as_bytes());
         self.story.variable_named(name.as_bytes())
     }
 
@@ -941,6 +984,7 @@ impl<'vm> NativeContext<'vm> {
     ///
     /// A [`ScriptError`] with Luau's message when the copy cannot be made as large as it has to be.
     pub fn copy_table(&mut self, table: TableId) -> Result<TableId, NativeFault> {
+        self.note_fields(table);
         let copy = self.story.copy_table(table);
         self.reads_alone(copy)
     }
@@ -971,8 +1015,15 @@ impl<'vm> NativeContext<'vm> {
     }
 
     /// Whether `table` is frozen, so that nothing writes to it.
-    #[must_use]
-    pub fn is_frozen(&self, table: TableId) -> bool {
+    pub fn is_frozen(&mut self, table: TableId) -> bool {
+        if !self.overlooked.contains(&table) {
+            self.story.note_table(table);
+        }
+        self.takes_no_write(table)
+    }
+
+    /// Whether `table` is frozen, as a function that writes it asks.
+    fn takes_no_write(&self, table: TableId) -> bool {
         let held = self.story.heap.table(table);
         held.is_some_and(Table::is_frozen)
     }
@@ -983,7 +1034,7 @@ impl<'vm> NativeContext<'vm> {
     ///
     /// The [`ScriptError`] that a write to the table raises when it is frozen.
     pub fn check_writable(&self, table: TableId) -> Result<(), NativeFault> {
-        if self.is_frozen(table) {
+        if self.takes_no_write(table) {
             return Err(self.unplaced(Raised::Readonly));
         }
         Ok(())
@@ -991,7 +1042,7 @@ impl<'vm> NativeContext<'vm> {
 
     /// Freezes `table`: from then on a write to it, and a change of its metatable, raises Luau's error. A table that is frozen already stays so.
     pub fn freeze(&mut self, table: TableId) {
-        if !self.is_frozen(table)
+        if !self.takes_no_write(table)
             && let Ok(mut held) = self.story.heap.table_mut(table)
         {
             held.freeze();
@@ -1037,11 +1088,13 @@ impl<'vm> NativeContext<'vm> {
 
     /// Makes an instance of `definition`, which reads from it what it does not hold and holds a copy of each of its stored fields, and gives it with the nearest `init` that it inherits, which the function calls. The instance is the function's to keep alive, as a table it makes is.
     pub fn new_instance(&mut self, definition: TableId) -> (TableId, Option<Value>) {
+        self.story.note_inheritance(definition);
         self.story.instance_of(definition)
     }
 
     /// Gives `instance` the fields of `given`, each brought together with what the instance inherits there. A `given` that is a definition, or inherits from one, gives none.
     pub fn give_fields(&mut self, instance: TableId, given: TableId) {
+        self.story.note_inheritance(given);
         self.story.give_fields(instance, given);
     }
 
@@ -1051,20 +1104,20 @@ impl<'vm> NativeContext<'vm> {
     }
 
     /// Each definition of the kind `kind`, or each that inherits from it where it is a definition, with its name, in the order they were defined.
-    #[must_use]
-    pub fn instances(&self, kind: TableId) -> Vec<(Value, Value)> {
+    pub fn instances(&mut self, kind: TableId) -> Vec<(Value, Value)> {
+        self.story.note_inheritance(kind);
         self.story.instances_of(kind)
     }
 
     /// The definition that stands now under `name`, a name that [`NativeContext::instances`] gave for `kind`, or `None` where the script took it away or put another value there.
-    #[must_use]
-    pub fn instance_named(&self, kind: TableId, name: Value) -> Option<Value> {
+    pub fn instance_named(&mut self, kind: TableId, name: Value) -> Option<Value> {
+        self.story.note_inheritance(kind);
         self.story.instance_named(kind, name)
     }
 
     /// Each field that `table` holds or inherits and that is no function, with its key: the table's own first, and then those of each table it inherits from that no nearer one has.
-    #[must_use]
-    pub fn properties(&self, table: TableId) -> Vec<(Value, Value)> {
+    pub fn properties(&mut self, table: TableId) -> Vec<(Value, Value)> {
+        self.story.note_inheritance(table);
         self.story.properties_of(table)
     }
 
@@ -1101,6 +1154,9 @@ impl<'vm> NativeContext<'vm> {
 
     /// The metatable of `value`, or `None` when it has none. Every string has one and the same, which is read-only and leads to the library's table of `string`. A block of a definition has none of its own until the script gives it one.
     pub fn metatable(&mut self, value: Value) -> Option<TableId> {
+        if !matches!(value, Value::Table(table) if self.overlooked.contains(&table)) {
+            self.story.note_metatable(value);
+        }
         if matches!(value, Value::String(_)) {
             self.story.string_metatable()
         } else if matches!(value, Value::Table(table) if self.story.heap.is_block(table)) {
@@ -1132,8 +1188,22 @@ impl<'vm> NativeContext<'vm> {
     ///
     /// The [`NativeFault`] the call raised, which the function returns, and a [`VmAbort`] when the function and its arguments are not all there, when the script has run more instructions than a library function's callbacks may, or when callbacks are nested deeper than the VM lets them be.
     pub fn call(&mut self, arguments: usize) -> Result<usize, NativeFault> {
+        self.call_as(arguments, Caller::Library)
+    }
+
+    /// Calls a metamethod as [`NativeContext::call`] calls a function. It counts a visit where the metamethod of an operator does, which is in a run and not while a caller outside the VM runs a function.
+    ///
+    /// # Errors
+    ///
+    /// Those of [`NativeContext::call`].
+    pub fn call_metamethod(&mut self, arguments: usize) -> Result<usize, NativeFault> {
+        self.call_as(arguments, Caller::Metamethod)
+    }
+
+    fn call_as(&mut self, arguments: usize, caller: Caller) -> Result<usize, NativeFault> {
         let floor = self.call_floor(arguments)?;
-        self.story.call_back_for_library(self.host, arguments)?;
+        let story = &mut self.story;
+        story.call_back_for_library(self.host, arguments, caller)?;
         Ok(self.story.spread_result(floor))
     }
 
@@ -1578,10 +1648,12 @@ mod tests {
         },
     ];
 
-    /// Makes a table for each of the writes, holds the version it has as a snapshot would, and makes the write. Returns whether each write gave its table a version of its own, left the held one as it was and is on each of the three lists.
+    /// Makes a table for each of the writes as the script would, holds the version it has as a snapshot would, and makes the write. Returns whether each write gave its table a version of its own, left the held one as it was and is on each of the three lists.
     fn writes_while_shared(context: &mut NativeContext<'_>) -> Result<usize, NativeFault> {
         for write in WRITES {
+            let function = context.story.heap.enter_script();
             let table = context.new_table(1, 0)?;
+            context.story.heap.go_on_as(function);
             context.push(Value::Table(table));
             context.raw_set(table, Value::Number(1.0), Value::Bool(true))?;
             let heap = &mut context.story.heap;

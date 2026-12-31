@@ -194,7 +194,7 @@ impl<H: Host> Vm<H> {
         story.counts = Counts::new(story.program.counted());
         story.seed_afresh(&mut self.host);
         if carries {
-            story.heap.take_changed();
+            story.forget_changes();
             story.globals.link(story.linked.globals(), &mut story.heap);
             story.place_at_beginning();
             story.untouched = false;
@@ -205,7 +205,7 @@ impl<H: Host> Vm<H> {
         story.globals = Globals::new(story.linked.globals(), &mut story.heap);
         story.refs.begin_story();
         let declared = story.run_declarations(&mut self.host);
-        story.heap.take_changed();
+        story.forget_changes();
         story.place_at_beginning();
         story.untouched = true;
         Ok((Declarations::Rerun, declared))
@@ -360,6 +360,7 @@ mod tests {
     use crate::error::{LinkError, SetProgramError};
     use crate::fixture::{Silent, address_where, called, number, run, text, vm};
     use crate::heap::{Table, Tracking};
+    use crate::reactive::Deps;
     use crate::refs::ValueRef;
     use crate::search::{Verdict, WriteSummary};
     use crate::snapshot::{Placement, SnapshotKind};
@@ -603,7 +604,7 @@ mod tests {
         };
         let mut vm = vm(&story(&[]));
         vm.track_writes(Tracking::On);
-        vm.story.heap.track_changes(Tracking::On);
+        vm.track_changes(Tracking::On);
         called(&mut vm, "write").unwrap();
         assert_eq!(vm.take_write_summary().tables.len(), 1);
         run(&mut vm);
@@ -612,19 +613,19 @@ mod tests {
         vm.set_program(&story(&["more"]).pack()).unwrap();
 
         assert_eq!(vm.take_write_summary(), WriteSummary::default());
-        assert!(vm.story.heap.take_changed().is_empty());
+        assert!(vm.take_changes() == Deps::default());
         run(&mut vm);
         called(&mut vm, "write").unwrap();
         assert_eq!(vm.take_write_summary(), WriteSummary::default());
-        assert!(!vm.story.heap.take_changed().is_empty());
+        assert!(vm.take_changes() != Deps::default());
 
         let mut rerun = story(&["more"]);
         rerun.declare(Statement::new(&write));
         let (declarations, _) = vm.set_program(&rerun.pack()).unwrap();
         assert_eq!(declarations, Declarations::Rerun);
-        assert!(vm.story.heap.take_changed().is_empty());
+        assert!(vm.take_changes() == Deps::default());
         vm.reset(Some(1));
-        assert!(vm.story.heap.take_changed().is_empty());
+        assert!(vm.take_changes() == Deps::default());
     }
 
     #[test]

@@ -458,8 +458,17 @@ impl Refs {
     /// ```
     pub fn entries(&mut self, heap: &Heap, table: TableRefId) -> Option<Vec<TableEntry>> {
         let held = heap.table(self.table(heap, table)?)?;
+        Some(self.listed(heap, held.entries()))
+    }
+
+    /// `entries` as they leave the VM, as [`Refs::entries`] lists those of a table.
+    pub(crate) fn listed(
+        &mut self,
+        heap: &Heap,
+        held: impl IntoIterator<Item = (Value, Value)>,
+    ) -> Vec<TableEntry> {
         let mut entries = Vec::new();
-        for (key, value) in held.entries() {
+        for (key, value) in held {
             let key = if let Value::Number(number) = key {
                 EntryKey::Number(number)
             } else if let Value::String(string) = key
@@ -472,7 +481,7 @@ impl Refs {
             let value = self.ref_of(heap, value);
             entries.push(TableEntry { key, value });
         }
-        Some(entries)
+        entries
     }
 
     /// Writes one entry of a table as the story could have: `value` under `key`, where a nil value removes the entry. The next snapshot, the write summary and the changed set all hear of the write.

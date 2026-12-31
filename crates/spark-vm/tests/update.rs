@@ -9,8 +9,8 @@ mod update {
     use spark_corpus::{Code, CorpusHost, Function, Packed, Scene, Statement};
     use spark_program::{NativeForm, Program};
     use spark_vm::{
-        Declarations, GlobalError, Placement, RunOptions, SnapshotId, SnapshotKind, StartTarget,
-        Stop, StoryPart, SurfaceValue, Vm, VmOptions,
+        Declarations, Deps, GlobalError, OnError, Placement, RunOptions, SnapshotId, SnapshotKind,
+        StartTarget, Stop, StoryPart, SurfaceValue, Tracking, VariableScope, Vm, VmOptions,
     };
 
     fn vm(story: &Packed) -> Vm<CorpusHost> {
@@ -211,5 +211,86 @@ mod update {
 
         assert_eq!(shown(&mut vm), shown_before);
         assert_eq!(shown_before, "function: main.<anonymous>\n");
+    }
+
+    #[test]
+    fn a_caller_that_shows_values_hears_of_what_a_later_version_writes_and_not_of_the_update() {
+        let write = [
+            Code::get("bag"),
+            Code::Int(1),
+            Code::get("gold"),
+            Code::StoreIndex,
+            Code::Int(8),
+            Code::global("gold"),
+            Code::Void,
+            Code::Return,
+        ];
+        let read = [Code::get("bag"), Code::Int(1), Code::Index, Code::Return];
+        let mut was = Packed::new();
+        was.declare(Statement::new(&[Code::Int(7), Code::global("gold")]));
+        was.declare(Statement::new(&[
+            Code::MakeTable { pairs: 0 },
+            Code::global("bag"),
+        ]));
+        was.function(Function::named("write").body(&write));
+        was.function(Function::named("read").body(&read));
+        was.scene(&[line("One."), line("Two.")]);
+        let mut carried = was.clone();
+        carried.add_later(Scene::named("later", &[line("Later.")]));
+        let mut rerun = carried.clone();
+        rerun.declare(Statement::new(&[Code::Int(1), Code::global("silver")]));
+
+        for (update, expected) in [
+            (carried.pack(), Declarations::Carried),
+            (rerun.pack_anew(&was), Declarations::Rerun),
+        ] {
+            let mut vm = vm(&was);
+            vm.track_changes(Tracking::On);
+            shown(&mut vm);
+            let snapshot = vm.capture(SnapshotKind::Keyframe);
+            vm.call("write", &[]).unwrap();
+
+            let (declarations, _) = vm.set_program(&update).unwrap();
+            assert_eq!(declarations, expected);
+            assert_eq!(vm.take_changes(), Deps::default());
+            vm.restore(snapshot, Placement::Translated).unwrap();
+            assert_eq!(vm.take_changes(), Deps::default());
+
+            let before = vm.call_tracked("read", &[], OnError::Stops).unwrap();
+            assert!(before.reads.globals.contains(&Box::from(&b"bag"[..])));
+            vm.call_tracked("write", &[], OnError::Stops).unwrap();
+            let changed = vm.take_changes();
+            assert_eq!(changed.globals, [Box::from(&b"gold"[..])]);
+            let written = |table| changed.tables.contains(table);
+            assert!(before.reads.tables.iter().any(written));
+        }
+    }
+
+    #[test]
+    fn the_globals_of_a_later_version_come_after_those_that_an_older_snapshot_holds() {
+        let mut was = Packed::new();
+        was.declare(Statement::new(&[Code::Int(1), Code::global("b")]));
+        was.scene(&[
+            Statement::new(&[
+                Code::Int(2),
+                Code::set("a"),
+                Code::text("One."),
+                Code::Newline,
+            ]),
+            line("Two."),
+        ]);
+        let mut now = was.clone();
+        now.declare(Statement::new(&[Code::Int(3), Code::global("d")]));
+        now.declare(Statement::new(&[Code::Int(4), Code::global("c")]));
+        let mut vm = vm(&was);
+        shown(&mut vm);
+        let snapshot = vm.capture(SnapshotKind::Keyframe);
+
+        vm.set_program(&now.pack_anew(&was)).unwrap();
+        vm.restore(snapshot, Placement::Translated).unwrap();
+
+        let globals = vm.variables(VariableScope::Globals).into_iter();
+        let names: Vec<Box<[u8]>> = globals.map(|global| global.name).collect();
+        assert_eq!(names, [&b"b"[..], b"a", b"d", b"c"].map(Box::from));
     }
 }

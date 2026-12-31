@@ -20,6 +20,7 @@ import type {
   RunResult,
   Standing,
   Vm,
+  VmReactive,
   VmSearch,
   VmSnapshots,
   VmWriteTracking,
@@ -140,8 +141,9 @@ const surfaceOf =
     if (!created.ok) {
       return created;
     }
-    const groups: VmSnapshots & VmSearch & VmWriteTracking = created.vm;
-    const vm: Pick<Vm, "setProgram" | "standing" | "stack" | "run" | "start" | "choose" | "end" | "reset" | "call" | "global" | "variables"> = {
+    const groups: VmSnapshots & VmReactive & VmSearch & VmWriteTracking = created.vm;
+    type Operations = "setProgram" | "standing" | "stack" | "run" | "start" | "choose" | "end" | "reset" | "call" | "global" | "setGlobal" | "setEntry" | "variables";
+    const vm: Pick<Vm, Operations> = {
       ...groups,
       setProgram: (update) => created.vm.setProgram(update),
       standing: () => created.vm.standing(),
@@ -162,6 +164,8 @@ const surfaceOf =
       },
       call: (name, args) => created.vm.call(name, args),
       global: (name) => created.vm.global(name),
+      setGlobal: (name, value) => created.vm.setGlobal(name, value),
+      setEntry: (table, key, value) => created.vm.setEntry(table, key, value),
       variables: (scope) => {
         if (scope.kind !== "globals") {
           throw new Error("The Rust VM gives the variables of no frame.");

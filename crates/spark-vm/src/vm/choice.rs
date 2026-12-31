@@ -490,10 +490,10 @@ impl Story {
     /// Puts the story where `offer` goes on, in the flow that raised it as it stood then, and drops every choice of the flow that ended.
     fn take(&mut self, offer: Offer) {
         for (cell, held) in offer.kept {
-            self.heap.move_cell(cell, held);
+            self.move_variable(cell, held);
         }
         for (copy, cell) in offer.copies {
-            self.heap.move_cell(copy, Value::VarPtr(cell));
+            self.move_variable(copy, Value::VarPtr(cell));
         }
         self.frames = offer.frames;
         self.position = Some(offer.target);
@@ -517,8 +517,11 @@ mod tests {
     use crate::fixture::{
         Silent, address_where, library, local_function, number, run, text, vm, vm_with,
     };
-    use crate::heap::Table;
+    use crate::heap::{Table, Tracking};
     use crate::native::{Builtin, NativeContext, NativeFault};
+    use crate::reactive::OnError;
+    use crate::refs::{Scalar, ValueRef};
+    use crate::snapshot::{Placement, SnapshotKind};
     use crate::story_part::StoryPart;
     use crate::value::{SurfaceValue, Value};
     use crate::vm::{Ending, LineEnd, RunOptions, Status, Stop, Vm};
@@ -952,6 +955,97 @@ mod tests {
             run(&mut vm);
             assert_eq!(vm.global("got"), Ok(number(held)));
         }
+    }
+
+    /// `with_a_captured_local`, where the global `alias` is bound to `x` before the statements `raising`, and `aliased` returns it.
+    fn with_a_bound_global(raising: &[Statement]) -> Vm<Silent> {
+        let bind = Statement::new(&[Code::var_ptr("x"), Code::global("alias")]);
+        let mut packed = with_a_captured_local(&[&[bind], raising].concat());
+        let body = [Code::get("alias"), Code::Return];
+        packed.function(Function::named("aliased").body(&body));
+        let mut vm = vm(&packed);
+        vm.track_changes(Tracking::On);
+        vm
+    }
+
+    /// What a tracked call that reads the global `alias` returns, once it is seen to list the global.
+    fn aliased(vm: &mut Vm<Silent>) -> Vec<ValueRef> {
+        let read = vm.call_tracked("aliased", &[], OnError::Stops).unwrap();
+        assert!(read.reads.globals.contains(&b"alias"[..].into()));
+        read.values
+    }
+
+    fn scalar(number: f64) -> Vec<ValueRef> {
+        Vec::from([ValueRef::Scalar(Scalar::Number(number))])
+    }
+
+    #[test]
+    fn a_global_bound_to_a_local_that_a_taken_choice_puts_back_has_changed() {
+        let mut vm =
+            with_a_bound_global(&[reading_choice(), assign(3), Statement::new(&[Code::Done])]);
+        menu(&mut vm);
+        assert_eq!(aliased(&mut vm), scalar(3.0));
+        vm.take_changes();
+
+        vm.choose(0).unwrap();
+
+        assert_eq!(aliased(&mut vm), scalar(1.0));
+        let changed = vm.take_changes().globals;
+        assert_eq!(
+            changed.into_iter().collect::<Vec<_>>(),
+            [b"alias"[..].into()]
+        );
+    }
+
+    #[test]
+    fn a_global_bound_to_a_local_that_an_ended_fork_wrote_has_changed() {
+        let line = |text: &str| Statement::new(&[Code::text(text), Code::Newline]);
+        let mut vm = with_a_bound_global(&[
+            Statement::new(&[Code::Thread { to: 2 }, Code::jump_sym("start.side")]),
+            line("after"),
+            Statement::new(&[Code::Done]),
+            Statement::label("start.side"),
+            assign(5),
+            line("one"),
+            line("two"),
+            Statement::new(&[Code::Done]),
+        ]);
+        vm.run(&RunOptions::default());
+        assert_eq!(aliased(&mut vm), scalar(5.0));
+        vm.take_changes();
+
+        while !matches!(vm.run(&RunOptions::default()).stop, Stop::Ended { .. }) {}
+
+        assert_eq!(aliased(&mut vm), scalar(1.0));
+        assert!(vm.take_changes().globals.contains(&b"alias"[..].into()));
+    }
+
+    #[test]
+    fn a_global_bound_to_a_local_that_a_fork_wrote_has_changed_though_the_story_went_back_since() {
+        let line = |text: &str| Statement::new(&[Code::text(text), Code::Newline]);
+        let mut vm = with_a_bound_global(&[
+            line("before"),
+            Statement::new(&[Code::Thread { to: 2 }, Code::jump_sym("start.side")]),
+            line("after"),
+            Statement::new(&[Code::Done]),
+            Statement::label("start.side"),
+            line("one"),
+            assign(5),
+            line("two"),
+            line("three"),
+            Statement::new(&[Code::Done]),
+        ]);
+        vm.run(&RunOptions::default());
+        let before = vm.capture(SnapshotKind::Keyframe);
+        vm.run(&RunOptions::default());
+        vm.take_changes();
+        vm.run(&RunOptions::default());
+        assert_eq!(aliased(&mut vm), scalar(5.0));
+
+        vm.restore(before, Placement::Translated).unwrap();
+
+        assert_eq!(aliased(&mut vm), scalar(1.0));
+        assert!(vm.take_changes().globals.contains(&b"alias"[..].into()));
     }
 
     #[test]

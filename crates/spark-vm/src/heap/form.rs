@@ -10,6 +10,7 @@
 //! A field can hold nil of its own, which an `override` that gives a property nil leaves there: the field then reads as nil and not as what the table inherits. A table holds no nil, so the notes of the table list such a key.
 
 use alloc::boxed::Box;
+use alloc::collections::BTreeSet;
 use alloc::vec::Vec;
 
 use super::{Digest, Digester, Heap, StringId, Table, TableId};
@@ -410,6 +411,25 @@ impl Heap {
         let from = self.inherited_past(place.holder, deeper)?;
         let above = self.field_past(from, place.field, deeper)?;
         self.as_mergeable(above).filter(|above| *above != table)
+    }
+
+    /// Every table that decides what `table` gives of the fields it inherits, itself among them: the tables it reads from, the holder of a block with those the holder reads from, and the metatable of each, which says what it is.
+    pub(crate) fn inheritance(&self, table: TableId) -> BTreeSet<TableId> {
+        let mut read = BTreeSet::new();
+        let mut waiting = Vec::from([table]);
+        while let Some(level) = waiting.pop() {
+            if !read.insert(level) {
+                continue;
+            }
+            waiting.extend(self.block_place(level).map(|place| place.holder));
+            waiting.extend(self.inherited_from(level));
+        }
+        let metatables = read.iter();
+        let metatables =
+            metatables.filter_map(|level| self.table(*level).and_then(Table::metatable));
+        let metatables: Vec<TableId> = metatables.collect();
+        read.extend(metatables);
+        read
     }
 
     /// What `table` holds under `key` or inherits there, which is nil where nil is held. `None` where it has nothing.

@@ -10,6 +10,7 @@ use spark_vm::refs::{FunctionId, TableRefId};
 use spark_vm::{RunResult, SnapshotId, Stop};
 
 use crate::case::Positions;
+use crate::track::ChangedSets;
 
 /// Every name that the records of a case gave so far.
 #[derive(Debug, Default)]
@@ -18,6 +19,8 @@ pub(crate) struct Names {
     pub(crate) snapshots: SnapshotNames,
     /// Those of tables and functions.
     pub(crate) refs: RefNames,
+    /// The changed sets that the case took.
+    pub(crate) changed: ChangedSets,
     /// Those of digests.
     pub(crate) digests: BTreeMap<u64, String>,
     /// The decision that each position stands for.
@@ -127,6 +130,31 @@ impl RefNames {
             stem,
             given: 0,
         }
+    }
+
+    /// The table that a record named `name`, or `None` where none did.
+    pub(crate) fn find_table(&self, name: &str) -> Option<TableRefId> {
+        let named = self.tables.iter().find(|(_, held)| *held == name);
+        named.map(|(table, _)| *table)
+    }
+
+    /// The function that a record named `name`, or `None` where none did.
+    pub(crate) fn find_function(&self, name: &str) -> Option<FunctionId> {
+        let named = self.functions.iter().find(|(_, held)| *held == name);
+        named.map(|(function, _)| *function)
+    }
+
+    /// Names the one table among `tables` that no record named `name`, or gives `None` where there are several or none.
+    pub(crate) fn name_only_new(&mut self, tables: &[TableRefId], name: &str) -> Option<()> {
+        let unnamed = tables
+            .iter()
+            .filter(|table| !self.tables.contains_key(table));
+        let unnamed: Vec<TableRefId> = unnamed.copied().collect();
+        let [table] = unnamed[..] else {
+            return None;
+        };
+        self.tables.insert(table, name.to_owned());
+        Some(())
     }
 
     /// `globals` and `tables` as a set of reads or of writes, as a record writes one: their names, each list in order, and how many of the tables no record named.

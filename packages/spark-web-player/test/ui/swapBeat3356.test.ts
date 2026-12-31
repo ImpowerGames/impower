@@ -198,6 +198,7 @@ describe("a swap batch lands the moment the leave it follows ends (I-3356)", () 
     expect(exists("old")).toBe(false);
     const hide = fakeOf("old", "hide")!;
     expect(HIDE_MS - (hide.currentTime ?? 0)).toBeLessThanOrEqual(FRAME_MS * 2);
+    await until(() => fakeOf("new", "show")!.playState === "running");
     expect(fakeOf("new", "show")!.playState).toBe("running");
   });
 
@@ -309,6 +310,7 @@ describe("a swap batch lands the moment the leave it follows ends (I-3356)", () 
     expect(exists("new")).toBe(true);
     await until(() => exists("newer"));
     expect(exists("newer")).toBe(true);
+    await until(() => fakeOf("newer", "show")!.playState === "running");
     expect(fakeOf("newer", "show")!.playState).toBe("running");
   });
 

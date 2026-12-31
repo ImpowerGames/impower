@@ -261,7 +261,7 @@ impl Story {
             return false;
         };
         for link in &thread.links {
-            self.heap.move_cell(link.original, link.kept);
+            self.move_variable(link.original, link.kept);
         }
         self.frames = thread.frames;
         self.position = Some(thread.resume);
@@ -312,7 +312,7 @@ impl Story {
             mem::take(&mut thread.links).into_iter().partition(holds);
         thread.links = kept;
         for link in dropped {
-            self.heap.move_cell(link.original, link.kept);
+            self.move_variable(link.original, link.kept);
         }
     }
 }
