@@ -1,6 +1,6 @@
 # Sparkdown Grammar Guide
 
-This guide is for anyone adding, modifying, or debugging a rule in the grammar's source, the YAML files in `definitions/yaml/grammar/` and the two older files beside that folder (§1.4) — the files that tell sparkdown's parser how to turn `.sd` source into a syntax tree. It assumes no prior experience with TextMate grammars, Lezer, or this codebase's pipeline.
+This guide is for anyone adding, modifying, or debugging a rule in the grammar's source, the YAML files in `definitions/yaml/grammar/` (§1.4) — the files that tell sparkdown's parser how to turn `.sd` source into a syntax tree. It assumes no prior experience with TextMate grammars, Lezer, or this codebase's pipeline.
 
 > **Companion docs:** [`LOWERING.md`](./LOWERING.md) covers the next stage (tree → ParsedObject). [`RUNTIME.md`](../runtime/RUNTIME.md) covers the binary-program interpreter.
 
@@ -37,7 +37,7 @@ Here's what happens to `.sd` source between the keystroke and the running game. 
 
 ```
 .sd source
-    │  (TextMate grammar — definitions/yaml/, §1.4)
+    │  (TextMate grammar — definitions/yaml/grammar/, §1.4)
     ▼
 Syntax tree (Lezer-shaped)              ← what printTree shows
     │  (lowerers — src/compiler/lower/, see LOWERING.md)
@@ -77,7 +77,7 @@ The grammar is one YAML file per topic in `definitions/yaml/grammar/`: `selector
 
 A variable or rule that more than one file uses goes in `shared.yaml`. Any file may use a name from any other file. The build refuses a name that two files declare.
 
-Every rule and variable is in these files. The top-level keys and the root `patterns:` are still in an older file, and the build still reads [the old format](#the-old-format), described at the end of this section.
+One file is no topic. `sparkdown.yaml` holds the grammar's top-level keys, such as `scopeName`, and the root `patterns:`, the rules a script's line can start on. A new top-level construct is added to that list. The file has none of the three sections.
 
 #### A rule
 
@@ -264,46 +264,13 @@ The set `StoryText` is in `flow.yaml`. In `luau-define.yaml`, beside `LuauConfig
 | `end: closer\|(?=next)`                    | `end: closer` with `stopBefore: next`       |
 | `\1`                                       | a label, then `\k<label>`                   |
 
-The build refuses everything in the left column, and its message says what to write instead.
+The build refuses everything in the left column, and a rule that has no pattern, `tag` or `name`. Its message says what to write instead. It also refuses a grammar file outside the folder.
 
 #### Building
 
 Run `npm run language` in `definitions/`, then commit the YAML together with the JSON it writes to `packages/sparkdown/language/` and `vscode-sparkdown/language/`.
 
 To check that a change to the YAML changed no reading, run `node definitions/scripts/compare-readings.mjs <base revision>`. It reads every script of the repository, and pairs of lines from `compare-readings/lines.txt`, with the grammar of that revision and with yours, in both engines, and lists each script that is coloured or compiled differently or that has other nodes in our parser's tree. A rule's node that stands where the other tree has a numbered group's (`…_c1`) is no difference; those names are listed once, each with its count. `node definitions/scripts/compare-grammar.mjs <base revision>` lists the rules and variables whose built patterns differ. Patterns that differ only in brackets that change nothing, such as `(?:[*])` and `[*]`, are counted and not listed.
-
-#### The old format
-
-The build merges two older files with the topic files. No rule and no variable is left in them:
-
-- **`definitions/yaml/sparkdown.language-grammar.yaml`**, the story file, holds the top-level keys and the root `patterns:` (what a script's line can start with, so a new top-level construct is added there).
-- **`definitions/yaml/sparkdown-luau.language-grammar.yaml`**, the Luau file, is empty. A rule in the old format would go in it when its name starts with `Luau`, and a variable when its name starts with `LUAU_` once a leading underscore is set aside.
-
-The `prefix-matches-file` lint fails a rule or variable that is in the wrong one of the two. A topic file has no such rule: its names go by topic.
-
-An old rule is written as TextMate reads it:
-
-```yaml old
-repository:
-  ExampleStatement:
-    begin: ^({{WS}}*)(example)({{EOK}})
-    beginCaptures:
-      1: { patterns: [{ include: "#OptionalWhitespace" }] }
-      2: { patterns: [{ include: "#ExampleKeyword" }] }
-      3: { patterns: [{ include: "#RequiredWhitespace" }] }
-    patterns:
-      - { include: "#Annotation" }
-      - { include: "#ExampleContent" }
-    end: (?={{BEAT}})|$
-```
-
-- **A capture** is a numbered group in the pattern and an entry with that number in `captures`, `beginCaptures` or `endCaptures`. Every plain group is written `(?:…)`, or the numbers shift (§7.3, §7.4).
-- **`end`** holds the closer and the stops in one pattern, `(?=stop)|closer`.
-- **A variable** is one string, so alternatives are `(?:a|b)`. A list, `["scene", "branch"]`, is what `words:` is in a topic file.
-- **A copy** of a rule names its original in `variantOf` and the includes it changes in `replace` (§9.3).
-- **Both formats use each other's names.** A new rule may use an old variable or rule, and an old rule a new one. Two things don't cross. An old rule can't use a new variable that holds a label or a rule's name, and a new rule can't use an old variable that holds a numbered or named group or refers back to one. The build says so and names both.
-
-Write every new rule in a topic file.
 
 > **About `flags: mu`.** This top-level key is documentary only. Neither parser reads it. It tells human authors what regex flags every pattern is implicitly run under: `u` for Unicode-aware matching, `m` for multiline `^`/`$`. Changing it doesn't change parse behavior.
 
@@ -601,7 +568,7 @@ A captured part always has one wrapper node, `_cN`, around whatever its rule rea
 
 The rule's own node is inside the wrapper if the rule's pattern matches the text, and an empty text is no exception: `OptionalWhitespace` reads `{{WS}}*`, so it leaves an empty node where there is no whitespace, and `ExtraWhitespace` reads `{{WS}}+`, so it leaves none. Use `{{#OptionalWhitespace}}` for the whitespace after a keyword, as `LuauDoBlock`'s `begin` in §3 does, and the formatter can normalize it to one space even when the author wrote none.
 
-`emit: true` is a field of a rule that has only `patterns`, and gives it a node of its own (§4). Many captures of the old format carry one, where it changes nothing.
+`emit: true` is a field of a rule that has only `patterns`, and gives it a node of its own (§4).
 
 ### 6.3 Don't lump captures together
 
@@ -659,7 +626,7 @@ Now the lowerer does `getDescendent("IncludeKeyword", node)` or `getDescendent("
 
 ### 6.5 An optional part costs a node only when it is there
 
-A capture at the top level of a pattern always gets its wrapper node, even when it took no part in the match, so `{{#LuauScopeModifier}}?` leaves an empty `_cN` node in every match without the word. A capture that sits inside another capturing group gets no node when it takes no part in the match. In the old format, an optional part that is usually absent is therefore written inside a capturing group of its own that no rule reads. The short format has no spelling for such a group, since its `(…)` never captures, so `LuauLayout`'s begin leaves an empty node for the comments of a header without one, and `LuauPropertyDefinition`'s begin leaves an empty node for each of its modifiers and its keyword key in a field written without them. A rule with nested groups is matched through the regex's `d` flag (`RegExpMatcher.flatGroups` is false), which costs a little more per match than the flat path, so nest only where an absent part is the common case and the rule's nodes are many. A group the regex never leaves empty gains nothing from this, and a part that is always empty where its rule is reached is better removed: `LuauAssignmentOperator` is reached only where the operation's begin has already taken the whitespace before the operator, so its begin starts at the operator.
+A capture at the top level of a pattern always gets its wrapper node, even when it took no part in the match, so `{{#LuauScopeModifier}}?` leaves an empty `_cN` node in every match without the word. A capture that sits inside another capturing group gets no node when it takes no part in the match. The format has no spelling for a capturing group that no rule reads, since its `(…)` never captures, so `LuauLayout`'s begin leaves an empty node for the comments of a header without one, and `LuauPropertyDefinition`'s begin leaves an empty node for each of its modifiers and its keyword key in a field written without them. A rule with nested groups is matched through the regex's `d` flag (`RegExpMatcher.flatGroups` is false), which costs a little more per match than the flat path, so nest only where an absent part is the common case and the rule's nodes are many. A group the regex never leaves empty gains nothing from this, and a part that is always empty where its rule is reached is better removed: `LuauAssignmentOperator` is reached only where the operation's begin has already taken the whitespace before the operator, so its begin starts at the operator.
 
 ## 7. Variables
 
@@ -736,33 +703,9 @@ Build small named pieces, then compose them.
 
 ### 7.3 A variable is one unit
 
-In a topic file a variable keeps its own edges: `{{WS}}*` repeats all of `WS`, and a list of alternatives stays together, so its text needs no group around it. A group in it does not count as a capture of the rule that uses it.
+A variable keeps its own edges: `{{WS}}*` repeats all of `WS`, and a list of alternatives stays together, so its text needs no group around it. A plain group in it captures nothing.
 
-In the old format a variable's text is pasted as it is. Its **capture groups become capture groups of the host rule**, which shifts the numbers in `beginCaptures`, and an alternative without a group around it splits the host's pattern. Always wrap an old variable's text in a non-capturing group:
-
-```yaml old
-variables:
-  # GOOD — non-capturing; rule authors decide capture themselves
-  EXAMPLE_SPACE: (?:[^\S\n\r])
-
-  # BAD — a capturing group inside a variable takes a number of its own
-  EXAMPLE_SPACE_CAPTURED: ([^\S\n\r])
-```
-
-**The rule of thumb:** a variable is a transparent regex fragment. What a capture reads is the decision of the rule that uses it.
-
-### 7.4 The capturing exception: underscore-wrapped names
-
-This section is about the old format alone. A topic file writes a part that a rule reads as `(?<#Rule>…)`, in a variable as in a rule, and the build counts nothing by hand.
-
-An old variable that has to hold a capture shows it in its name:
-
-- **Naming convention:** any variable whose value contains a capturing group `(...)` must have its name wrapped in underscores: `_NAME_`. The underscore brackets are a visible flag at every `{{_NAME_}}` reference that this variable adds capture group(s) to the host rule's regex.
-- **Build-time check:** `definitions/src/language.ts` counts the unescaped capturing groups of every resolved variable, and refuses to build if a capturing variable doesn't follow the naming convention, or if an underscore-wrapped variable has no captures.
-
-`_EXAMPLE_END_: ({{WS}}+)$` would be one: its group is in the end of the rules that use it, so the host can pick up the trailing whitespace. In a topic file such a variable reads the whitespace itself, as `SPARKLE_WS_BEFORE_PART` does with `{{#RequiredWhitespace}}`.
-
-**If you add a new capturing variable:** underscore-wrap the name, count exactly how many captures it contains, and adjust `beginCaptures` / `endCaptures` indices at every use site by that amount. A named group (`(?<level>=*)`) counts too: it takes a number in source order in both engines. Its backreference `\k<level>` needs no index, and an `end` keeps it as its own (§11.5), but a regex may hold the variable only once.
+A variable may also let a rule read part of its text, with `{{#Rule}}` or `(?<#Rule>…)`, as `SPARKLE_WS_BEFORE_PART` does with `{{#RequiredWhitespace}}`. The build counts the groups, so nothing changes where the variable is used.
 
 ## 8. `tag` vs `name` — the two highlighters
 
@@ -938,8 +881,6 @@ TextMate gives a rule context only through the rules around it: a name in a `pat
 With `node: $original` the copies carry `node: <original>`. The tree parser names every node a rule with `node` builds after that name instead of its own: the rule's node, its `_begin`, `_content` and `_end`, and their `_cN` captures. A copy's tree is therefore its original's, and every reader of the original reads the copy without knowing it exists; only what its replacements build differs. vscode-textmate ignores `node`, and both engines give a copy's tokens the same scopes. A copy that overrides `name` or `tag` keeps its original's node name and takes its own scope and editor colour, as `ParentheticalTextDirective` does for a parenthetical alone on its line, so read a node's scope from its type, not its name. The reachability lint (`no-unreferenced-rule`) and `grammarReachability.test.ts` follow a copy through its original's rules with its replacements.
 
 A define whose header names one of the six config kinds reads its body with copies (`LuauConfigDefineBody` and the member rules below it, down to `LuauConfigDoubleQuotedString`), so a quoted value there colours its shapes (§11.9). A definition's field reads its type with copies (`LuauDefineTypeAnnotationOperation` and the type rules beside it), so a bracket left open there ends at the field's `=` (§11.9).
-
-**In the old format** a copy is a rule of its own, called a **variant**: `variantOf` names the original, `replace` maps each included rule to the one that takes its place, and any other key (`begin`, say) replaces the original's. The original may be a rule of a topic file, and an `end` of the copy's own then counts the groups of the original's built begin. The build (`expandGrammarVariants` in `definitions/src/grammarVariants.ts`) writes it out, and gives it `node: <original>` always. It refuses a variant whose original is missing or is a variant itself, a variant that changes nothing, a `replace` key the original does not include, a replacement that is no rule, and an override of a key the original lacks.
 
 The full list of rule properties lives in `packages/textmate-grammar-tree/src/grammar/types/GrammarDefinition.ts`.
 
@@ -1838,7 +1779,6 @@ A span's text ends before a `{` that no `}` closes on the line (`CHOICE_OPEN_BRA
 A condensed list of the things that bite hardest in practice. Each line links back to the section that explains it in depth.
 
 - **Don't update one regex in two places.** Put it in `variables:`. (§7)
-- **Don't put capturing groups inside a variable of the old format.** Its text is pasted, so a `(...)` group inside it becomes a capture group of every host rule that uses it — throwing off the host's capture-index mapping. Wrap it in `(?:...)`. A topic file has no such trap. (§7.3)
 - **Don't pile keywords into a hand-written alternation.** Use a `words:` variable; word boundaries are free. (§7.1)
 - **Don't disambiguate via lookahead** when a rule reorder works. (§10)
 - **Don't lump captures together.** One capture per meaningful sub-token. (§6.3)
@@ -1860,8 +1800,8 @@ A condensed list of the things that bite hardest in practice. Each line links ba
 
 ## 19. Useful files to read
 
-- `definitions/yaml/grammar/` — the grammar itself, one file per topic, and `definitions/yaml/sparkdown.language-grammar.yaml` for the top-level keys and the root `patterns:` (§1.4).
-- `definitions/src/language.ts` — the build pipeline (YAML → JSON). `grammarSource.ts` beside it merges the files, `grammarFormat.ts` turns the topic files into plain rules, and `grammarVariables.ts` substitutes the variables.
+- `definitions/yaml/grammar/` — the grammar itself, one file per topic, and `sparkdown.yaml` for the top-level keys and the root `patterns:` (§1.4).
+- `definitions/src/language.ts` — the build pipeline (YAML → JSON). `grammarSource.ts` beside it reads the files, `grammarFormat.ts` turns them into plain rules, and `grammarExpansion.ts` writes out the patterns.
 - `definitions/scripts/compare-readings.mjs` — reads every script with the grammar of two revisions and lists what differs.
 - `packages/textmate-grammar-tree/src/grammar/types/GrammarDefinition.ts` — the full schema of allowed rule properties.
 - `packages/textmate-grammar-tree/src/grammar/classes/rules/ScopedRule.ts` — `applyEndPatternLast` logic.
