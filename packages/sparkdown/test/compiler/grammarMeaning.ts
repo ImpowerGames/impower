@@ -1,4 +1,4 @@
-import { readOldPattern, type PatternNode } from "../../../../definitions/src/grammarPattern";
+import { readBuiltPattern, type PatternNode } from "../../../../definitions/src/grammarPattern";
 
 type Captures = Record<string, Record<string, any>> | undefined;
 
@@ -36,7 +36,7 @@ class PatternMeaning {
   constructor(source: string, captures: Captures, begin?: PatternMeaning) {
     this.captures = captures;
     this.begin = begin;
-    this.root = readOldPattern(source);
+    this.root = readBuiltPattern(source);
     this.collect(this.root);
   }
 

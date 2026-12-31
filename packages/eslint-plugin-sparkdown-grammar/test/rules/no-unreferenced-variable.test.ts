@@ -9,15 +9,14 @@ const names = (source: string) =>
 
 test("an expanded variable passes and an unexpanded one fails", () => {
   const source = grammar({
-    variables: `WS: (?:[ ])
-INNER: (?:i)
-OUTER: (?:{{INNER}})
+    variables: `WS: '[ ]'
+INNER: i
+OUTER: '{{INNER}}'
 KEYWORDS: ["a", "b"]
-UNUSED: (?:u)`,
+UNUSED: u`,
     repository: `Rule:
-  match: ({{WS}})({{OUTER}})
-  captures:
-    1: { patterns: [{ match: "{{KEYWORDS}}" }] }`,
+  begin: '{{WS}}(?<#Other>{{OUTER}})'
+  stopBefore: '{{KEYWORDS}}'`,
   });
   assert.deepEqual(names(source), ["UNUSED"]);
 });
@@ -25,7 +24,8 @@ UNUSED: (?:u)`,
 test("a `# referenced-from:` comment exempts a variable TypeScript reads", () => {
   const source = grammar({
     variables: `# referenced-from: packages/example/src/completions.ts
-READ_FROM_TS: ["include", "run"]`,
+READ_FROM_TS:
+  words: [include, run]`,
   });
   assert.deepEqual(names(source), []);
 });
@@ -41,9 +41,9 @@ UNUSED: x`,
 
 test("a mention outside a pattern, or in the variable itself, is not a use", () => {
   const source = grammar({
-    variables: "SELF: (?:{{SELF}})\nMENTIONED: (?:x)",
+    variables: "SELF: a{{SELF}}?\nMENTIONED: x",
     repository: `Rule:
-  comment: "{{MENTIONED}}"
+  name: "{{MENTIONED}}"
   match: a`,
   });
   assert.deepEqual(names(source), ["SELF", "MENTIONED"]);
