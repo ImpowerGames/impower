@@ -178,7 +178,7 @@ fn name_at(context: &NativeContext<'_>, place: usize) -> Value {
 }
 
 /// The place, the name and the table of the first definition past the place `after` that still stands under its name, or `None` where there is none.
-fn standing_after(context: &NativeContext<'_>, after: usize) -> Option<(usize, Value, Value)> {
+fn standing_after(context: &mut NativeContext<'_>, after: usize) -> Option<(usize, Value, Value)> {
     let Value::Table(kind) = context.state(1) else {
         return None;
     };
@@ -196,12 +196,14 @@ fn standing_after(context: &NativeContext<'_>, after: usize) -> Option<(usize, V
 }
 
 /// The place of the definition whose name the loop gives back to the step, or 0 for nil, with which a walk begins. `None` for a name that the walk does not have.
-fn place_reached(context: &NativeContext<'_>, last: TableId) -> Option<usize> {
+fn place_reached(context: &mut NativeContext<'_>, last: TableId) -> Option<usize> {
     let reached = context.value(1);
     if reached.is_nil() {
         return Some(0);
     }
-    let kept = context.number(context.raw_get(last, LAST)).unwrap_or(1.0) as usize;
+    context.overlook(last);
+    let kept = context.raw_get(last, LAST);
+    let kept = context.number(kept).unwrap_or(1.0) as usize;
     if name_at(context, kept) == reached {
         return Some(kept);
     }

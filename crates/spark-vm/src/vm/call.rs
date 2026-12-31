@@ -6,11 +6,14 @@
 //!
 //! The VM also calls functions itself and waits for them: a metamethod for an operator, a callback for a library function, a function for a caller outside the VM. [`Story::call_back`] runs such a call to its return inside the instruction that is executing. Each one that is waiting is a level of the machine's own stack, so the VM holds no more than [`MOST_WAITING`] at once and ends the story before they overflow it.
 
+use alloc::boxed::Box;
 use alloc::string::{String, ToString};
 use alloc::vec::Vec;
 use core::mem;
 
-use spark_program::{CalleePlace, NativeForm, ReceiverPlace, StringIndex, SymbolId, SymbolKind};
+use spark_program::{
+    Address, CalleePlace, NativeForm, ReceiverPlace, StringIndex, SymbolId, SymbolKind,
+};
 
 use super::frame::{Frame, FrameKind, MOST_FRAMES};
 use super::level::Callee;
@@ -24,6 +27,7 @@ use crate::host::Host;
 use crate::native::{
     BuiltinId, Counted, NativeContext, Parameters, Payload, Protected, ScriptError, VmAbort,
 };
+use crate::reactive::OnError;
 use crate::value::{SurfaceValue, SymbolRef, Value};
 
 /// The most calls the VM waits for at once, one inside another. Luau lets its library functions nest 200 deep; half of that keeps a build with no optimisation, whose every level takes from 6 KB to 9 KB of a wasm module's stack of 1 MB, within that stack.
@@ -60,6 +64,8 @@ pub(super) struct Catch {
 pub(crate) enum Caller {
     /// A caller outside the VM. The function it names is counted as no visit.
     Outside,
+    /// A caller outside the VM that asks what a value reads as, for the value's `__tostring`. It is counted as no visit, and calls no scene.
+    OutsideText,
     /// An operator, a read, a write or a call that asks a metamethod. A metamethod is counted as a visit, but not while a call from outside runs.
     Metamethod,
     /// A library function, whose callbacks are counted as visits.
@@ -111,64 +117,124 @@ impl<H: Host> Vm<H> {
         if story.paused {
             return Err(CallError::Paused);
         }
-        story.begin_operation();
-        story.callback_limit = None;
-        story.callback_left = None;
-        let executed = story.executed;
-        let previous = story.previous;
-        let floor = story.stack.len();
-        let symbol = SymbolRef::new(function.get(), story.program.generation());
-        story.stack.push(Value::Symbol(symbol));
+        let outside = story.begin_outside();
+        let mut passed = Vec::with_capacity(arguments.len());
         for argument in arguments {
-            let copied = story.heap.copy_in(argument);
-            story.stack.push(copied);
+            passed.push(story.heap.copy_in(argument));
         }
-        let done = story.call_back(&mut self.host, arguments.len(), Caller::Outside);
-        let conditions = mem::take(&mut story.conditions);
-        let mut diagnostics = mem::take(&mut story.warnings);
-        let ambient_reads = story.ambient_reads;
-        let draws = story.random.draws();
-        story.line.forget_addresses();
-        let called = match done {
-            Ok(()) => {
-                let mut returned = Vec::new();
-                story.gather(floor, &mut returned);
-                story.stack.truncate(floor);
-                story.previous = previous;
-                story.stay_at_beat(executed);
-                Ok(Called {
-                    values: returned
-                        .iter()
-                        .map(|value| story.returned(*value))
-                        .collect(),
-                    diagnostics,
-                    conditions,
-                    draws,
-                    ambient_reads,
-                })
-            }
-            Err(fault) => {
-                diagnostics.push(story.diagnostic_of(&fault));
-                story.stop();
-                story.previous = previous;
-                story.line.clear();
-                story.leave_beat_by_error();
-                Err(CallError::Raised {
-                    diagnostics,
-                    conditions,
-                    draws,
-                    ambient_reads,
-                })
-            }
+        let done = story.call_from_outside(&mut self.host, function, &passed);
+        let (returned, did) = story.end_outside(outside, done, OnError::Stops);
+        let Did {
+            diagnostics,
+            conditions,
+            draws,
+            ambient_reads,
+        } = did;
+        let called = match returned {
+            Some(returned) => Ok(Called {
+                values: returned
+                    .iter()
+                    .map(|value| story.returned(*value))
+                    .collect(),
+                diagnostics,
+                conditions,
+                draws,
+                ambient_reads,
+            }),
+            None => Err(CallError::Raised {
+                diagnostics,
+                conditions,
+                draws,
+                ambient_reads,
+            }),
         };
         story.collect_when_wanted();
         called
     }
 }
 
+/// Where the story stood when a caller outside the VM began to run code of the script on top of it.
+#[derive(Clone, Copy, Debug)]
+pub(super) struct Outside {
+    executed: u64,
+    previous: Option<Address>,
+    /// How many values the stack held.
+    floor: usize,
+}
+
+/// What code that a caller outside the VM ran did beside returning.
+#[derive(Clone, Debug)]
+pub(super) struct Did {
+    pub(super) diagnostics: Vec<Diagnostic>,
+    pub(super) conditions: Vec<super::ConditionTaken>,
+    pub(super) draws: u32,
+    pub(super) ambient_reads: u32,
+}
+
 impl Story {
+    /// Begins to run code of the script for a caller outside the VM, on top of whatever the story is doing.
+    pub(super) fn begin_outside(&mut self) -> Outside {
+        self.begin_operation();
+        self.callback_limit = None;
+        self.callback_left = None;
+        Outside {
+            executed: self.executed,
+            previous: self.previous,
+            floor: self.stack.len(),
+        }
+    }
+
+    /// Calls the function or the scene `function` with `arguments` for a caller outside the VM, and leaves what it returned as one value on the stack.
+    pub(super) fn call_from_outside(
+        &mut self,
+        host: &mut dyn Host,
+        function: SymbolId,
+        arguments: &[Value],
+    ) -> Result<(), Fault> {
+        let symbol = SymbolRef::new(function.get(), self.program.generation());
+        self.stack.push(Value::Symbol(symbol));
+        self.stack.extend(arguments);
+        self.call_back(host, arguments.len(), Caller::Outside)
+    }
+
+    /// Ends what [`Story::begin_outside`] began, where `done` is how it went, and gives the values it left on the stack, or `None` where it raised an error. The story stands where it stood, except that an error stops it where `on_error` says so, and is then the last of the diagnostics.
+    pub(super) fn end_outside(
+        &mut self,
+        outside: Outside,
+        done: Result<(), Fault>,
+        on_error: OnError,
+    ) -> (Option<Vec<Value>>, Did) {
+        let mut did = Did {
+            diagnostics: mem::take(&mut self.warnings),
+            conditions: mem::take(&mut self.conditions),
+            draws: self.random.draws(),
+            ambient_reads: self.ambient_reads,
+        };
+        self.line.forget_addresses();
+        let returned = match (done, on_error) {
+            (Ok(()), _) => {
+                let mut returned = Vec::new();
+                self.gather(outside.floor, &mut returned);
+                Some(returned)
+            }
+            (Err(_), OnError::Trapped) => None,
+            (Err(fault), OnError::Stops) => {
+                did.diagnostics.push(self.diagnostic_of(&fault));
+                self.stop();
+                self.previous = outside.previous;
+                self.line.clear();
+                self.leave_beat_by_error();
+                return (None, did);
+            }
+        };
+        self.stack.truncate(outside.floor);
+        self.previous = outside.previous;
+        self.stay_at_beat(outside.executed);
+        (returned, did)
+    }
+
     /// The function or the scene named `name` that a caller outside the VM can call.
-    fn function_named(&self, name: &[u8]) -> Option<SymbolId> {
+    pub(super) fn function_named(&self, name: &[u8]) -> Option<SymbolId> {
         let symbol = self.linked.function(name)?;
         self.linked.place(symbol).map(|_| symbol)
     }
@@ -180,6 +246,14 @@ impl Story {
 
     /// The copy of a value that a call from outside returned: a reference to a scene or a label as the text that names it, and anything else as it copies out.
     fn returned(&self, value: Value) -> SurfaceValue {
+        match self.place_text(value) {
+            Some(text) => SurfaceValue::String(text),
+            None => self.heap.copy_out(value),
+        }
+    }
+
+    /// The text that names the scene or the label that `value` refers to, as a call from outside returns it, or `None` for any other value.
+    pub(super) fn place_text(&self, value: Value) -> Option<Box<[u8]>> {
         if let Value::Symbol(reference) = value
             && let Some(symbol) = self.symbol_of(reference)
             && self.linked.target(symbol).is_none()
@@ -189,9 +263,9 @@ impl Story {
                 .is_some_and(|defined| defined.kind.is_some())
         {
             let name = self.program.symbol_name(symbol).unwrap_or_default();
-            return SurfaceValue::String([b"-> ", name].concat().into_boxed_slice());
+            return Some([b"-> ", name].concat().into_boxed_slice());
         }
-        self.heap.copy_out(value)
+        None
     }
 
     /// The symbol of this program that a value names, or `None` for a value that names a symbol of another generation of the program's tables, or one the program does not hold.
@@ -294,10 +368,12 @@ impl Story {
     fn counts_visit(&self, caller: Option<Caller>) -> bool {
         match caller {
             None | Some(Caller::Library) => true,
-            Some(Caller::Outside) => false,
+            Some(Caller::Outside | Caller::OutsideText) => false,
             Some(Caller::Metamethod) => {
                 let first = self.waiting.first();
-                first.is_none_or(|first| first.caller != Caller::Outside)
+                !first.is_some_and(|first| {
+                    matches!(first.caller, Caller::Outside | Caller::OutsideText)
+                })
             }
         }
     }
@@ -453,7 +529,7 @@ impl Story {
                 self.call_builtin(host, step.ok_or(VmAbort::Unlinked)?, base, callee)
             }
             Value::Table(_) | Value::Userdata(_) => {
-                let handler = self.metamethod(callee, Event::Call);
+                let handler = self.asked_metamethod(callee, Event::Call);
                 let Some(handler) = handler.filter(|handler| self.is_function(*handler)) else {
                     return Err(self.call_error(callee, base, method));
                 };
@@ -593,6 +669,11 @@ impl Story {
             written.rotate_right(1.min(written.len()));
         }
         self.count_call(function);
+        if let Some(namespace) = function.namespace
+            && let Some(name) = self.globals.name(namespace.global)
+        {
+            self.note_global(name);
+        }
         let imported = self.is_imported(self.linked.name(name));
         if !imported && let Some(replacement) = self.replacement(name, function) {
             return self.call(host, replacement, base, None, None);
@@ -633,6 +714,7 @@ impl Story {
         let Some(receiver @ (Value::Table(_) | Value::Userdata(_))) = receiver else {
             return Ok(None);
         };
+        self.note_named_call(receiver);
         if let Some(named) = self.named_call(receiver) {
             return Ok(Some(named));
         }
@@ -659,7 +741,9 @@ impl Story {
         };
         let whole = self.program.strings().get(name)?;
         let dot = whole.iter().position(|byte| *byte == b'.')?;
-        let member = self.heap.find(whole.get(dot.saturating_add(1)..)?)?;
+        let member = self.heap.find(whole.get(dot.saturating_add(1)..)?);
+        self.note_table(table);
+        let member = member?;
         let held = self.heap.table(table)?.get(Value::String(member));
         (!held.is_nil()).then_some(held)
     }
@@ -737,7 +821,7 @@ impl Story {
     /// # Errors
     ///
     /// The fault the function raised, with the stack as it was beneath the function, and a [`VmAbort`] when the VM is already waiting for as many calls as it holds, or when the callbacks of the executing instruction have run as many instructions as they may. A [`VmAbort`] ends the story whatever the caller makes of it, so every call after it is given the same one and runs nothing.
-    fn call_back(
+    pub(super) fn call_back(
         &mut self,
         host: &mut dyn Host,
         arguments: usize,
@@ -838,6 +922,10 @@ impl Story {
                 self.callback_left = Some(left.ok_or(VmAbort::CallbackSteps { limit })?);
             }
             self.advance(host)?;
+            if let Some(abort) = &self.abort {
+                self.aborted = self.aborted.or(self.running);
+                return Err(abort.clone().into());
+            }
             self.collect_when_wanted();
         }
         Ok(())
@@ -859,14 +947,15 @@ impl Story {
         self.spread(floor)
     }
 
-    /// Calls a function for a library function, as [`Story::call_back`] does. An error that the call raised before the function began is from then on a message a script reads alone, where a script can name the library function.
+    /// Calls a function for a library function, as [`Story::call_back`] does, where `caller` says whether the function is a callback of the library function's or a metamethod it asks. An error that the call raised before the function began is from then on a message a script reads alone, where a script can name the library function.
     pub(crate) fn call_back_for_library(
         &mut self,
         host: &mut dyn Host,
         arguments: usize,
+        caller: Caller,
     ) -> Result<(), Fault> {
         let for_library = self.is_called_by_library();
-        let called = self.call_back(host, arguments, Caller::Library);
+        let called = self.call_back(host, arguments, caller);
         if for_library {
             called.map_err(raised_for_library)
         } else {
@@ -904,7 +993,7 @@ impl Story {
             is_answering: false,
             threads: self.threads.waiting(),
         });
-        let done = self.call_back_for_library(host, arguments);
+        let done = self.call_back_for_library(host, arguments, Caller::Library);
         let done = done.map_err(|fault| match fault {
             Fault::ScriptError(error) => self.answered(host, error),
             Fault::VmAbort(abort) => Fault::VmAbort(abort),
@@ -1736,7 +1825,8 @@ mod tests {
         let Value::Table(count) = context.state(0) else {
             return Err(context.error("no count"));
         };
-        let reached = context.number(context.raw_get(count, Value::Number(1.0)));
+        let reached = context.raw_get(count, Value::Number(1.0));
+        let reached = context.number(reached);
         let next = Value::Number(reached.unwrap_or(0.0) + 1.0);
         context.raw_set(count, Value::Number(1.0), next)?;
         context.push(next);

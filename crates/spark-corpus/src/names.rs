@@ -2,10 +2,14 @@
 //!
 //! An id belongs to one VM, so a record names a snapshot, a table or a function in its place, as Running a case of `corpus/README.md` says: by the name an earlier record gave the same one, and otherwise by the one its step proposes. A name stands for one of them from then on, whether or not the VM keeps it.
 
-use alloc::collections::BTreeMap;
+use alloc::collections::{BTreeMap, BTreeSet};
 
 use spark_vm::SnapshotId;
 use spark_vm::refs::{FunctionId, TableRefId};
+
+use serde_json::{Map, Value, json};
+
+use crate::track::ChangedSets;
 
 /// Every name that the records of a case gave so far.
 #[derive(Debug, Default)]
@@ -14,6 +18,8 @@ pub(crate) struct Names {
     pub(crate) snapshots: SnapshotNames,
     /// Those of tables and functions.
     pub(crate) refs: RefNames,
+    /// The changed sets that the case took.
+    pub(crate) changed: ChangedSets,
 }
 
 /// Each snapshot that a record named, with its name.
@@ -69,6 +75,47 @@ impl RefNames {
             stem,
             given: 0,
         }
+    }
+
+    /// The table that a record named `name`, or `None` where none did.
+    pub(crate) fn find_table(&self, name: &str) -> Option<TableRefId> {
+        let named = self.tables.iter().find(|(_, held)| *held == name);
+        named.map(|(table, _)| *table)
+    }
+
+    /// The function that a record named `name`, or `None` where none did.
+    pub(crate) fn find_function(&self, name: &str) -> Option<FunctionId> {
+        let named = self.functions.iter().find(|(_, held)| *held == name);
+        named.map(|(function, _)| *function)
+    }
+
+    /// Names the one table among `tables` that no record named `name`, or gives `None` where there are several or none.
+    pub(crate) fn name_only_new(&mut self, tables: &[TableRefId], name: &str) -> Option<()> {
+        let unnamed = tables
+            .iter()
+            .filter(|table| !self.tables.contains_key(table));
+        let unnamed: Vec<TableRefId> = unnamed.copied().collect();
+        let [table] = unnamed[..] else {
+            return None;
+        };
+        self.tables.insert(table, name.to_owned());
+        Some(())
+    }
+
+    /// The fields of a set of globals and tables: the names of both, sorted, and how many tables no record named.
+    pub(crate) fn set(&self, globals: &[Box<[u8]>], tables: &[TableRefId]) -> Map<String, Value> {
+        let globals = globals.iter().map(|name| String::from_utf8_lossy(name));
+        let globals: BTreeSet<_> = globals.collect();
+        let named: BTreeSet<&String> = tables
+            .iter()
+            .filter_map(|table| self.tables.get(table))
+            .collect();
+        let others = tables.len().saturating_sub(named.len());
+        let mut fields = Map::new();
+        fields.insert("globals".to_owned(), json!(globals));
+        fields.insert("tables".to_owned(), json!(named));
+        fields.insert("otherTables".to_owned(), json!(others));
+        fields
     }
 }
 

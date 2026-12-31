@@ -1,5 +1,6 @@
 import { describe, expect, test } from "vitest";
 import type { ArgumentStep } from "../corpus/caseFormat";
+import { OVER_TYPESCRIPT_VM } from "../vmUnderTest";
 import { lines, memoryStory, runText } from "./memoryRecordingHarness";
 
 const WORTH = lines(
@@ -30,6 +31,21 @@ const PURSE = lines(
   "function purse()",
   "  local coins = bag.coins",
   "  return bag",
+  "end",
+  "",
+  "scene start",
+  "  done",
+  "end",
+);
+
+const LEFT = lines(
+  "function leave()",
+  "  local gone = { coins = 3 }",
+  "  gone.coins = 4",
+  "end",
+  "",
+  "function coinsOf(t)",
+  "  return t.coins",
   "end",
   "",
   "scene start",
@@ -213,8 +229,11 @@ const CONTENTS = lines(
   "function byMetatable(t) return getmetatable(t) == nil end",
   "function byMethod(t) return t:len() end",
   "function byUnion(t) return #({ 1 }):union(t) end",
-  "function bySortby(t) return #({ t }):sortby('1') end",
-  "function byGsub(t) return (string.gsub('1', '%d', t)) end",
+  "function bySortby(t)",
+  "  t.n = 1",
+  "  return #({ t }):sortby('n')",
+  "end",
+  "function byGsub(t) return (string.gsub('n', '%a', t)) end",
   "",
   "function byType(t) return type(t) end",
   "function byNil(t) return t == nil end",
@@ -326,7 +345,7 @@ describe("reactive tracking", () => {
       { name: "missingField", reads: ["later"], before: null, after: 7 },
       { name: "calledVariable", reads: ["pick"], before: 5, after: 6 },
       { name: "field", reads: ["bag"], before: 3, after: 8 },
-      { name: "library", reads: ["hp", "math"], before: 10, after: 99 },
+      { name: "library", reads: ["hp", "math"], before: 10, after: OVER_TYPESCRIPT_VM ? 99 : 20 },
     ];
     for (const { name, reads, before } of readers) {
       expect(story.perform({ op: "callTracked", name, args: [], as: name.toLowerCase() }), name).toMatchObject({
@@ -441,6 +460,24 @@ describe("reactive tracking", () => {
     for (const name of ["setIndex", "insert", "insertFirst", "remove", "sort", "move", "set", "link", "clear", "freeze"]) {
       expect(changedBy(name), name).toMatchObject({ globals: [], tables: ["globals-1"] });
     }
+  });
+
+  test("a table that has left the story is good to write and to pass by the id the changed set gives it", (context) => {
+    const story = memoryStory(LEFT, context);
+    story.perform({ op: "trackChanges", tracking: "on" });
+    story.perform({ op: "call", name: "leave", args: [] });
+    expect(story.perform({ op: "takeChanges", as: "left", table: "gone" })).toEqual({
+      op: "takeChanges",
+      globals: [],
+      tables: ["gone"],
+      otherTables: 0,
+    });
+    expect(story.perform({ op: "setEntry", table: "gone", key: "coins", value: 9 })).toMatchObject(
+      OVER_TYPESCRIPT_VM ? { ok: false, failure: { kind: "staleTable" } } : { ok: true },
+    );
+    expect(story.perform({ op: "callTracked", name: "coinsOf", args: [{ kind: "table", table: "gone" }], as: "coins" })).toMatchObject(
+      OVER_TYPESCRIPT_VM ? { ok: false, failure: { kind: "staleArgument", index: 0 } } : { ok: true, values: [{ kind: "value", value: 9 }] },
+    );
   });
 
   test("counts a table first named in its own values among other tables", (context) => {

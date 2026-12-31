@@ -43,6 +43,7 @@
         "frames",
         "variables",
         "setVariable",
+        "setEntry",
         "setDecisions",
         "extendDecisions",
         "decisionCursors",
@@ -92,6 +93,7 @@
     { "if": { "properties": { "op": { "const": "frames" } } }, "then": { "$ref": "#/$defs/frames" } },
     { "if": { "properties": { "op": { "const": "variables" } } }, "then": { "$ref": "#/$defs/variables" } },
     { "if": { "properties": { "op": { "const": "setVariable" } } }, "then": { "$ref": "#/$defs/setVariable" } },
+    { "if": { "properties": { "op": { "const": "setEntry" } } }, "then": { "$ref": "#/$defs/setEntry" } },
     { "if": { "properties": { "op": { "const": "decisionCursors" } } }, "then": { "$ref": "#/$defs/decisionCursors" } },
     { "if": { "properties": { "op": { "const": "snapshotDigest" } } }, "then": { "$ref": "#/$defs/snapshotDigest" } },
     { "if": { "properties": { "op": { "const": "takeWriteSummary" } } }, "then": { "$ref": "#/$defs/takeWriteSummary" } },
@@ -239,6 +241,20 @@
             "failure": {
               "additionalProperties": false,
               "properties": { "kind": { "enum": ["noSuchFrame", "unknownVariable", "constant", "boundElsewhere"] } }
+            }
+          }
+        }
+      ]
+    },
+    "setEntry": {
+      "oneOf": [
+        { "$ref": "#/$defs/done" },
+        {
+          "$ref": "#/$defs/declined",
+          "properties": {
+            "failure": {
+              "additionalProperties": false,
+              "properties": { "kind": { "enum": ["staleTable", "frozen", "nanKey"] } }
             }
           }
         }

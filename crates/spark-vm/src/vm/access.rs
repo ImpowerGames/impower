@@ -69,8 +69,8 @@ impl Story {
         Ok((written.ok_or(VmAbort::Unlinked)?, 0))
     }
 
-    /// What the local at `place` among the call stack's locals gives, where the global of the name that was read has the slot `global`: the value it holds, or the value of the variable it refers to where it holds a reference, which is nil where that variable holds nothing. `None` where `place` is none, which is a name the function has no local of, and for a local that refers to the global of its own name, which is the binding of a closure that captured that global: the name then reads as the global does.
-    fn local_value(&self, place: Option<usize>, global: Option<GlobalSlot>) -> Option<Value> {
+    /// What the local at `place` among the call stack's locals gives a script that reads it, where the global of the name that was read has the slot `global`: the value it holds, or the value of the variable it refers to where it holds a reference, which is nil where that variable holds nothing. `None` where `place` is none, which is a name the function has no local of, and for a local that refers to the global of its own name, which is the binding of a closure that captured that global: the name then reads as the global does.
+    fn local_value(&mut self, place: Option<usize>, global: Option<GlobalSlot>) -> Option<Value> {
         let local = self.frames.at(place?)?;
         let Value::VarPtr(cell) = local.value else {
             return Some(local.value);
@@ -79,22 +79,39 @@ impl Story {
         if global.is_some_and(|slot| self.globals.holds_cell(slot, cell)) {
             return None;
         }
+        self.note_cell(cell);
         Some(self.plain(Value::VarPtr(cell)))
     }
 
     /// What the variable that `name` names holds, as a local of the function that is running or as a global, or `None` where the story holds no variable of the name.
-    pub(super) fn variable_held(&self, name: StringIndex) -> Result<Option<Value>, Fault> {
+    pub(super) fn variable_held(&mut self, name: StringIndex) -> Result<Option<Value>, Fault> {
         let global = self.linked.name(name).global;
         let written = self.name_of(name)?;
         let local = self.frames.find(written, self.mark_of(name));
         let local = self.local_value(local, global);
+        if local.is_some() {
+            return Ok(local);
+        }
+        self.note_global(written);
         let slot = global.or_else(|| self.globals.slot_of(written));
-        Ok(local.or_else(|| self.globals.get(slot?, &self.heap)))
+        Ok(slot.and_then(|slot| self.globals.get(slot, &self.heap)))
     }
 
     /// The scene or function of the script that `symbol` names, as a value.
     pub(super) fn flow_value(&self, symbol: SymbolId) -> Value {
         Value::Symbol(SymbolRef::new(symbol.get(), self.program.generation()))
+    }
+
+    /// Notes that a script read the variable named `name`, as [`Story::variable_named`] gives it.
+    pub(crate) fn note_variable(&mut self, name: &[u8]) {
+        if self.tracker.records() {
+            let is_path = name.contains(&b'.');
+            let name = self.heap.intern(name);
+            let is_local = self.frames.find(name, &Mark::Unmarked).is_some();
+            if !is_local && (!is_path || self.globals.slot_of(name).is_some()) {
+                self.note_global(name);
+            }
+        }
     }
 
     /// What the variable named `name` holds: the running function's local of that name, or the global, or nil where there is neither.
@@ -133,13 +150,16 @@ impl Story {
         if let Some(value) = self.local_value(local, link.global) {
             return Ok(value);
         }
+        let held = link
+            .global
+            .and_then(|slot| self.globals.get(slot, &self.heap));
+        if !link.globals_table || held.is_some() {
+            self.note_global(string);
+        }
         if self.is_imported(link) {
             return Ok(self.library_named(link, string));
         }
-        match link
-            .global
-            .and_then(|slot| self.globals.get(slot, &self.heap))
-        {
+        match held {
             Some(Value::Nil) => self.behind_globals(host, link, string),
             Some(value) => Ok(value),
             None if link.globals_table => Ok(Value::Table(self.globals_table())),
@@ -206,10 +226,14 @@ impl Story {
         if let Some(value) = self.local_value(local, slot) {
             return self.index_by_each(host, value, rest);
         }
+        let held = slot.and_then(|slot| self.globals.get(slot, &self.heap));
+        if first != GLOBALS_TABLE || held.is_some() {
+            self.note_global(root);
+        }
         if self.is_imported(link) {
             return Ok(self.library_named(link, string));
         }
-        match slot.and_then(|slot| self.globals.get(slot, &self.heap)) {
+        match held {
             Some(Value::Nil) => self.read_behind(host, &path, Root::HoldsNil),
             Some(value) => self.index_by_each(host, value, rest),
             None if first == GLOBALS_TABLE => {
@@ -285,6 +309,7 @@ impl Story {
                 }
                 let value = self.bound_to(value);
                 self.globals.declare(slot, value, &mut self.heap);
+                self.note_assigned(slot);
                 self.note_declared_global();
             } else {
                 let (declared, number) = self.declared(name)?;
@@ -306,7 +331,7 @@ impl Story {
             None => {
                 let slot = self.global_slot(link.global, string)?;
                 if !self.globals.is_guarded(&self.heap) {
-                    self.globals.set(slot, value, &mut self.heap);
+                    self.assign_global(slot, value);
                     return Ok(());
                 }
                 match self.globals.bound(slot, &self.heap) {
@@ -345,6 +370,7 @@ impl Story {
             return self.store_global(host, global, value);
         }
         self.heap.set_cell(cell, value);
+        self.note_written_cell(cell);
         Ok(())
     }
 
@@ -409,6 +435,7 @@ impl Story {
         let key = self.pop_one()?;
         let base = self.pop_one()?;
         let (key, base) = (self.heap.single(key), self.heap.single(base));
+        self.note_named_call(base);
         let value = if self.named_call(base).is_some() && self.looks_up_method() {
             Value::Nil
         } else {
@@ -448,6 +475,7 @@ impl Story {
         let mut base = base;
         for link in 0..MOST_LINKS {
             if let Value::Table(table) = base {
+                self.note_entry(table, key);
                 let own = self.own_entry(table, key);
                 match self.defined_entry(table, key, own, link) {
                     Entry::Value(value) => return Ok(value),
@@ -573,11 +601,11 @@ impl Story {
     fn index_handler(&mut self, base: Value, key: Value) -> Result<Indexed, Fault> {
         match base {
             Value::Table(_) => {
-                let handler = self.metamethod(base, Event::Index);
+                let handler = self.asked_metamethod(base, Event::Index);
                 Ok(handler.map_or(Indexed::Value(Value::Nil), Indexed::Handler))
             }
             Value::Userdata(_) => {
-                let handler = self.metamethod(base, Event::Index);
+                let handler = self.asked_metamethod(base, Event::Index);
                 handler
                     .map(Indexed::Handler)
                     .ok_or_else(|| self.index_error(base, key))
@@ -705,7 +733,7 @@ impl Story {
         Err(Raised::NewIndexChain.into())
     }
 
-    /// Puts `value` under `key` of `table`, written to the table itself: its metatable is not asked. A string key of the table of globals writes the global of that name, which is assigned what a reference to a variable holds and is never bound to the variable.
+    /// Puts `value` under `key` of `table`, written to the table itself: its metatable is not asked. A string key of the table of globals writes the global of that name, which is assigned what a reference to a variable holds and is never bound to the variable. A walk through the globals comes to every name that has a slot, so the name that is given one here changes the table as well as the global.
     pub(crate) fn raw_set(
         &mut self,
         table: TableId,
@@ -718,9 +746,13 @@ impl Story {
             if self.globals.is_frozen(&self.heap) {
                 return Err(Raised::Readonly.into());
             }
+            let is_new = self.globals.slot_of(name).is_none();
             let slot = self.global_slot(None, name)?;
             let value = self.plain(value);
-            self.globals.set(slot, value, &mut self.heap);
+            self.assign_global(slot, value);
+            if is_new {
+                self.heap.restore_changed(&[table]);
+            }
             return Ok(());
         }
         self.check_write(table, key)?;
@@ -764,6 +796,9 @@ impl Story {
         }
         let was_changed = self.heap.changed(table).is_some();
         self.replace_metatable(table, metatable)?;
+        if self.globals.is_table(table) {
+            self.note_unheld_globals();
+        }
         if was_changed && self.heap.changed(table).is_none() {
             self.drop_nils(table);
         }

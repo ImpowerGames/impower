@@ -1,7 +1,9 @@
 import { describe, expect, test } from "vitest";
 import { TOP_LEVEL_START } from "../../src/compiler/types/programAddress";
 import {
+  decodeAssignedGlobal,
   decodeCalled,
+  decodeChanges,
   decodeDeclared,
   decodeDiagnostics,
   decodeGlobal,
@@ -14,7 +16,13 @@ import {
   decodeStack,
   decodeStanding,
   decodeStarted,
+  decodeTrackedCall,
+  decodeTrackedText,
   decodeVariables,
+  decodeWrittenEntry,
+  encodeArguments,
+  encodeChanges,
+  encodeEntry,
   encodeRunOptions,
   encodeStartTarget,
   encodeValues,
@@ -217,6 +225,57 @@ describe("the wire form of the Rust VM's results, read as crates/spark-wire/src/
     expect(decodeCalled(bytes(0, 1))).toEqual({ ok: false, failure: { kind: "paused" } });
     expect(decodeGlobal(bytes(1, 0))).toEqual({ value: null });
     expect(decodeGlobal(bytes(0))).toBeNull();
+  });
+
+  test("a tracked call is a call's answer with references and what it read", () => {
+    const id = [7, 0, 0, 0, 0, 0, 0, 0];
+    const read = [1, 0, 0, 0, 2, 0, 0, 0, ...text("hp"), 1, 0, 0, 0, ...id];
+    const rest = [...read, ...new Array<number>(8).fill(0), 1, 0, 0, 0, 2, 0, 0, 0];
+    const reads = { globals: ["hp"], tables: [7] };
+    const did = { reads, diagnostics: [], conditions: [], draws: 1, ambientReads: 2 };
+
+    expect(decodeChanges(bytes(read))).toEqual(reads);
+    expect(encodeChanges(reads)).toEqual(bytes(read));
+    expect(decodeTrackedCall(bytes(1, 1, 0, 0, 0, 2, id, rest))).toEqual({ ok: true, values: [{ kind: "table", table: 7 }], ...did });
+    expect(decodeTrackedText(bytes(1, 2, 0, 0, 0, text("hi"), rest))).toEqual({ ok: true, text: "hi", ...did });
+    expect(decodeTrackedCall(bytes(0, 2, rest))).toEqual({ ok: false, failure: { kind: "raised", ...did } });
+    expect(decodeTrackedText(bytes(0, 2, rest))).toEqual({ ok: false, failure: { kind: "raised", ...did } });
+    expect(decodeTrackedCall(bytes(0, 0))).toEqual({ ok: false, failure: { kind: "unknownFunction" } });
+    expect(decodeTrackedCall(bytes(0, 1))).toEqual({ ok: false, failure: { kind: "paused" } });
+    expect(decodeTrackedCall(bytes(0, 3, 2, 0, 0, 0))).toEqual({ ok: false, failure: { kind: "staleArgument", index: 2 } });
+    expect(decodeTrackedText(bytes(0, 3, 0, 0, 0, 0))).toEqual({ ok: false, failure: { kind: "staleArgument", index: 0 } });
+    expect(() => decodeTrackedText(bytes(0, 0))).toThrow("a text names none");
+    expect(() => decodeTrackedCall(bytes(0, 4))).toThrow("a tracked call's failure of kind 4");
+  });
+
+  test("a write from outside is done or the kind of what refused it", () => {
+    expect(decodeAssignedGlobal(bytes(1))).toEqual({ ok: true });
+    expect(decodeAssignedGlobal(bytes(0, 1))).toEqual({ ok: false, failure: { kind: "constant" } });
+    expect(decodeWrittenEntry(bytes(1))).toEqual({ ok: true });
+    expect(decodeWrittenEntry(bytes(0, 0))).toEqual({ ok: false, failure: { kind: "staleTable" } });
+    expect(() => decodeWrittenEntry(bytes(0, 3))).toThrow("a failure to write an entry of kind 3");
+  });
+
+  test("an argument is a value, story text or the number of an id, and a number that is no id is 0", () => {
+    const written = [
+      ...[5, 0, 0, 0, 0, 2, 1, 1, 0, 0, 0],
+      ...[6, 2, 0, 0, 0, 4, 0, 0, 0, ...text("kind"), 4, 3, 0, 0, 0, ...text("raw")],
+      ...[4, 0, 0, 0, ...text("text"), 4, 1, 0, 0, 0, ...text("x")],
+      ...[2, 7, 0, 0, 0, 0, 0, 0, 0],
+      ...[3, 9, 0, 0, 0, 0, 0, 0, 0],
+      ...[2, 0, 0, 0, 0, 0, 0, 0, 0],
+    ];
+    expect(
+      encodeArguments([
+        { kind: "value", value: true },
+        { kind: "text", text: [{ kind: "raw", text: "x" }] },
+        { kind: "table", table: 7 },
+        { kind: "function", function: 9 },
+        { kind: "table", table: NaN },
+      ]),
+    ).toEqual(bytes(written));
+    expect(encodeEntry("k", true)).toEqual(bytes(4, 1, 0, 0, 0, text("k"), 2));
+    expect(encodeEntry(1.5, null)).toEqual(bytes(3, 0, 0, 0, 0, 0, 0, 0xf8, 0x3f, 0));
   });
 
   test("the options and the arguments of a call are written as crates/spark-wire/src/input.rs reads them", () => {

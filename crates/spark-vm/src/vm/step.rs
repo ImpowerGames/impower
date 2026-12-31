@@ -384,6 +384,7 @@ impl Story {
             ) => (abort.to_string(), self.previous),
             Fault::VmAbort(
                 abort @ (VmAbort::CallbackDepth { .. }
+                | VmAbort::Reads { .. }
                 | VmAbort::StackUnderflow { .. }
                 | VmAbort::Unlinked
                 | VmAbort::Misplaced),
@@ -814,7 +815,7 @@ impl Story {
     }
 
     /// What a story's own logic counts `value` as: false for nil, false, zero, the empty string and a table with no entry, and true for anything else.
-    fn story_truth(&self, value: Value) -> Result<bool, Fault> {
+    fn story_truth(&mut self, value: Value) -> Result<bool, Fault> {
         match value {
             Value::Nil | Value::Void => Ok(false),
             Value::Bool(holds) => Ok(holds),
@@ -824,6 +825,7 @@ impl Story {
                 .string(string)
                 .is_some_and(|text| !text.is_empty())),
             Value::Table(table) => {
+                self.note_fields(table);
                 let held = self.heap.table(table);
                 let entries = held.is_some_and(|held| held.entries().next().is_some());
                 let inherited = || {

@@ -8,9 +8,13 @@
 //! | run options | steps and callback steps as optional `u64`s, call depth as an optional `u32`, record beat addresses as a flag, tunnel at base (0 an error, 1 the end), history (0 recorded, 1 skipped) |
 //! | start target | kind 0 for the beginning, with nothing after; kind 1 for a flow, then its name as bytes, which are UTF-8, and its arguments as a list of literals; or kind 2 for an address, then the address and its arguments as an optional list of literals |
 //! | values | a list of values |
+//! | arguments | a list of arguments |
+//! | argument | kind 0 for a value, then the value; kind 1 for story text, then its parts as a list of values, each the map that a part is as plain data; kind 2 for a table and 3 for a function, then the number of its id as a `u64` |
+//! | changes | a list of the globals' names as bytes, and a list of the tables, each the number of its id as a `u64` |
+//! | entry | the key, which is a value that is a number or a string, and the value as a literal |
 //! | literal | a value of kind 0 to 4, or kind 5 for a table, then partial as a flag and a list of entries, each the key as an optional literal and the value as a literal |
 //!
-//! A snapshot's id is given as a number by itself, which [`snapshot`] reads. Options of no bytes are the defaults, a `u32` of a VM's options that is not given is the default, no bytes are no values, and a target of no bytes is the beginning. The bytes come from outside the VM, so a buffer that is not in this form is refused with [`InputError`] and never read in part.
+//! A snapshot's id and a table's are each given as a number by itself, which [`snapshot`] and [`table`] read. The number of an id that no VM gives, as 0, names nothing, so it is read as an id that is stale. Options of no bytes are the defaults, a `u32` of a VM's options that is not given is the default, no bytes are no values, and a target of no bytes is the beginning. The bytes come from outside the VM, so a buffer that is not in this form is refused with [`InputError`] and never read in part.
 
 use alloc::boxed::Box;
 use alloc::string::String;
@@ -18,9 +22,10 @@ use alloc::vec::Vec;
 use core::fmt;
 
 use spark_program::Address;
+use spark_vm::refs::{Argument, EntryKey, FunctionId, TableRefId};
 use spark_vm::{
-    History, Literal, LiteralEntry, LiteralTable, RunOptions, SnapshotId, StartTarget,
-    SurfaceValue, TunnelAtBase, VmOptions,
+    Deps, History, Literal, LiteralEntry, LiteralTable, RunOptions, SnapshotId, StartTarget,
+    StoryPart, SurfaceValue, TunnelAtBase, VmOptions,
 };
 
 /// How many lists, maps and tables inside each other a value is read from. The VM copies one in no deeper than 64, so it leaves out what stands past that depth in a value read here.
@@ -148,6 +153,69 @@ pub fn snapshot(number: f64) -> Option<SnapshotId> {
     SnapshotId::from_bits(bits).filter(|_| is_whole)
 }
 
+/// The number of an id that no VM gives, since a VM's slots run out of memory long before the last of them.
+const NEVER_GIVEN: u64 = (1 << 52) - 1;
+
+/// The table whose id crossed the boundary as `number`, or `None` for a number that is no id.
+#[must_use]
+pub fn table(number: f64) -> Option<TableRefId> {
+    let bits = number as u64;
+    let is_whole = bits as f64 == number;
+    TableRefId::from_bits(bits).filter(|_| is_whole)
+}
+
+/// The arguments that `bytes` write, as a tracked call takes them.
+///
+/// # Errors
+///
+/// [`InputError`] when the bytes are not in the wire form, when a value nests more than 128 lists and maps inside each other, and when a map among the parts of story text is no part.
+pub fn arguments(bytes: &[u8]) -> Result<Vec<Argument>, InputError> {
+    let mut arguments = Vec::new();
+    read(bytes, |reader| {
+        arguments = reader.list(Reader::argument)?;
+        Some(())
+    })?;
+    Ok(arguments)
+}
+
+/// The changed set that `bytes` write. A table whose number is no id is left out, as one whose id is stale is.
+///
+/// # Errors
+///
+/// [`InputError`] when the bytes are not in the wire form.
+pub fn changes(bytes: &[u8]) -> Result<Deps, InputError> {
+    let mut changes = Deps::default();
+    read(bytes, |reader| {
+        changes.globals = reader.list(Reader::bytes)?;
+        let tables = reader.list(Reader::u64)?.into_iter();
+        changes.tables = tables.filter_map(TableRefId::from_bits).collect();
+        Some(())
+    })?;
+    Ok(changes)
+}
+
+/// The key and the value that `bytes` write, for an entry of a table.
+///
+/// # Errors
+///
+/// [`InputError`] when the bytes are not in the wire form, when the key is neither a number nor a string, and when the value nests more than 128 tables inside each other.
+pub fn entry(bytes: &[u8]) -> Result<(EntryKey, Literal), InputError> {
+    let mut entry = None;
+    read(bytes, |reader| {
+        let key = match reader.value(0)? {
+            SurfaceValue::Number(number) => EntryKey::Number(number),
+            SurfaceValue::String(string) => EntryKey::String(string),
+            SurfaceValue::Nil
+            | SurfaceValue::Bool(_)
+            | SurfaceValue::List(_)
+            | SurfaceValue::Map(_) => return None,
+        };
+        entry = Some((key, reader.literal(MOST_NESTED)?));
+        Some(())
+    })?;
+    entry.ok_or(InputError)
+}
+
 /// Where the start that `bytes` write places a story.
 ///
 /// # Errors
@@ -257,6 +325,25 @@ impl Reader<'_> {
         (0..count).map(|_| entry(self)).collect()
     }
 
+    fn argument(&mut self) -> Option<Argument> {
+        Some(match self.u8()? {
+            0 => Argument::Value(self.value(MOST_NESTED)?),
+            1 => {
+                let parts = self.list(|reader| StoryPart::read(&reader.value(MOST_NESTED)?));
+                Argument::Text(parts?)
+            }
+            2 => {
+                let table = TableRefId::from_bits(self.u64()?);
+                Argument::Table(table.or(TableRefId::from_bits(NEVER_GIVEN))?)
+            }
+            3 => {
+                let function = FunctionId::from_bits(self.u64()?);
+                Argument::Function(function.or(FunctionId::from_bits(NEVER_GIVEN))?)
+            }
+            _ => return None,
+        })
+    }
+
     fn literals(&mut self) -> Option<Vec<Literal>> {
         self.list(|reader| reader.literal(MOST_NESTED))
     }
@@ -311,13 +398,15 @@ mod tests {
     use alloc::vec;
 
     use spark_program::{Address, ChunkId};
+    use spark_vm::refs::{Argument, EntryKey, FunctionId, TableRefId};
     use spark_vm::{
-        History, Literal, LiteralEntry, LiteralTable, RunOptions, SurfaceValue, TunnelAtBase,
-        VmOptions,
+        History, Literal, LiteralEntry, LiteralTable, RunOptions, StoryPart, SurfaceValue,
+        TunnelAtBase, VmOptions,
     };
 
     use super::{
-        InputError, MOST_NESTED, StartInput, run_options, start_target, values, vm_options,
+        InputError, MOST_NESTED, NEVER_GIVEN, StartInput, arguments, changes, entry, run_options,
+        start_target, table, values, vm_options,
     };
 
     #[test]
@@ -459,6 +548,75 @@ mod tests {
         ] {
             assert_eq!(values(bytes), Err(InputError), "{bytes:?}");
         }
+    }
+
+    #[test]
+    fn an_argument_is_a_value_or_story_text_or_the_number_of_an_id() {
+        let part = [
+            &[6, 2, 0, 0, 0][..],
+            &[4, 0, 0, 0, b'k', b'i', b'n', b'd', 4, 3, 0, 0, 0],
+            b"raw",
+            &[4, 0, 0, 0, b't', b'e', b'x', b't', 4, 1, 0, 0, 0, b'x'],
+        ];
+        let written = [
+            &[5, 0, 0, 0, 0, 2, 1, 1, 0, 0, 0][..],
+            &part.concat(),
+            &[2, 7, 0, 0, 0, 0, 0, 0, 0],
+            &[3, 9, 0, 0, 0, 0, 0, 0, 0],
+            &[2, 0, 0, 0, 0, 0, 0, 0, 0],
+        ];
+        let part = StoryPart::Raw {
+            text: b"x"[..].into(),
+        };
+
+        assert_eq!(
+            arguments(&written.concat()),
+            Ok(vec![
+                Argument::Value(SurfaceValue::Bool(true)),
+                Argument::Text(vec![part]),
+                Argument::Table(TableRefId::from_bits(7).unwrap()),
+                Argument::Function(FunctionId::from_bits(9).unwrap()),
+                Argument::Table(TableRefId::from_bits(NEVER_GIVEN).unwrap()),
+            ])
+        );
+        for bytes in [
+            &[1, 0, 0, 0, 4][..],
+            &[1, 0, 0, 0, 1, 1, 0, 0, 0, 2],
+            &[1, 0, 0, 0, 2, 7],
+        ] {
+            assert_eq!(arguments(bytes), Err(InputError), "{bytes:?}");
+        }
+    }
+
+    #[test]
+    fn a_changed_set_is_names_and_ids_and_an_entry_a_key_and_a_literal() {
+        let set = [
+            &[1, 0, 0, 0, 2, 0, 0, 0, b'h', b'p', 2, 0, 0, 0][..],
+            &[7, 0, 0, 0, 0, 0, 0, 0],
+            &[0; 8],
+        ];
+        let read = changes(&set.concat()).unwrap();
+        assert_eq!(read.globals, [b"hp"[..].into()]);
+        assert_eq!(read.tables, [TableRefId::from_bits(7).unwrap()]);
+        assert_eq!(changes(&[1, 0, 0, 0]), Err(InputError));
+
+        let key = EntryKey::String(b"k"[..].into());
+        assert_eq!(
+            entry(&[4, 1, 0, 0, 0, b'k', 2]),
+            Ok((key, Literal::Bool(true)))
+        );
+        let number = [&[3][..], &1.5_f64.to_le_bytes(), &[0]].concat();
+        assert_eq!(entry(&number), Ok((EntryKey::Number(1.5), Literal::Nil)));
+        for bytes in [
+            &[][..],
+            &[2, 0],
+            &[4, 1, 0, 0, 0, b'k'],
+            &[5, 0, 0, 0, 0, 0],
+        ] {
+            assert_eq!(entry(bytes), Err(InputError), "{bytes:?}");
+        }
+        assert_eq!(table(7.0), TableRefId::from_bits(7));
+        assert_eq!([0.0, -1.0, 1.5, f64::NAN].map(table), [None; 4]);
     }
 
     #[test]

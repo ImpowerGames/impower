@@ -15,11 +15,15 @@ import type {
   StartTarget,
   Value,
   Variable,
+  VmDebug,
+  VmReactive,
   VmSnapshots,
   VmValues,
 } from "../vm";
 import {
+  decodeAssignedGlobal,
   decodeCalled,
+  decodeChanges,
   decodeDeclared,
   decodeDiagnostics,
   decodeGlobal,
@@ -32,7 +36,13 @@ import {
   decodeStack,
   decodeStanding,
   decodeStarted,
+  decodeTrackedCall,
+  decodeTrackedText,
   decodeVariables,
+  decodeWrittenEntry,
+  encodeArguments,
+  encodeChanges,
+  encodeEntry,
   encodeRunOptions,
   encodeStartTarget,
   encodeValues,
@@ -58,6 +68,13 @@ interface VmHandle {
   call(name: string, args: Uint8Array): Uint8Array;
   global(name: string): Uint8Array;
   globals(): Uint8Array;
+  setGlobal(name: string, value: Uint8Array): Uint8Array;
+  setEntry(table: number, entry: Uint8Array): Uint8Array;
+  trackChanges(on: boolean): void;
+  callTracked(name: string, args: Uint8Array, trapped: boolean): Uint8Array;
+  textTracked(value: Uint8Array): Uint8Array;
+  takeChanges(): Uint8Array;
+  restoreChanges(changes: Uint8Array): void;
   capture(whole: boolean): number;
   captureBeat(whole: boolean): number;
   canRestore(snapshot: number, exact: boolean): boolean;
@@ -79,7 +96,7 @@ export interface RustVmModule {
   createVm(program: Uint8Array, options: Uint8Array, host: WireHost): MadeHandle;
 }
 
-export interface RustVm extends VmSnapshots {
+export interface RustVm extends VmSnapshots, VmReactive {
   start(target: StartTarget): Done | Failed<StartFailure>;
   choose(index: number): Done | Failed<ChooseFailure>;
   end(): void;
@@ -90,6 +107,8 @@ export interface RustVm extends VmSnapshots {
   call(name: string, args: readonly Value[]): Called | Failed<CallFailure>;
   global(name: string): ReturnType<VmValues["global"]>;
   variables(scope: { readonly kind: "globals" }): readonly Variable[];
+  setGlobal: VmValues["setGlobal"];
+  setEntry: VmDebug["setEntry"];
 }
 
 export interface RustVmCreated extends Done, Declared {
@@ -147,6 +166,14 @@ const vmOver = (handle: VmHandle): RustVm => ({
     return held ? { ok: true, value: held.value } : { ok: false, failure: { kind: "unknownGlobal" } };
   },
   variables: () => decodeVariables(handle.globals()),
+  setGlobal: (name, value) => decodeAssignedGlobal(handle.setGlobal(name, encodeValues([value]))),
+  setEntry: (table, key, value) => decodeWrittenEntry(handle.setEntry(table, encodeEntry(key, value))),
+  trackChanges: (tracking) => handle.trackChanges(tracking === "on"),
+  callTracked: (name, args, { trapped = false } = {}) =>
+    decodeTrackedCall(handle.callTracked(name, encodeArguments(args), trapped)),
+  textTracked: (value) => decodeTrackedText(handle.textTracked(encodeArguments([value]))),
+  takeChanges: () => decodeChanges(handle.takeChanges()),
+  restoreChanges: (changes) => handle.restoreChanges(encodeChanges(changes)),
   capture: (kind) => handle.capture(kind === "keyframe"),
   captureBeat: (kind) => handle.captureBeat(kind === "keyframe"),
   canRestore: (snapshot, placement) => handle.canRestore(snapshot, placement === "exact"),

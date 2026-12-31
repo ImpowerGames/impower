@@ -202,6 +202,12 @@ impl Story {
         (!handler.is_nil()).then_some(handler)
     }
 
+    /// The metamethod that [`Story::metamethod`] gives, for an operation whose result depends on it: the value and its metatable are read.
+    pub(super) fn asked_metamethod(&mut self, value: Value, event: Event) -> Option<Value> {
+        self.note_metatable(value);
+        self.metamethod(value, event)
+    }
+
     /// The number `value` is, or reads as when it is a string, as an arithmetic operator takes it. `None` for any other value.
     pub(crate) fn number_of(&self, value: Value) -> Option<f64> {
         match value {

@@ -450,6 +450,7 @@ fn gmatch_step(context: &mut NativeContext<'_>) -> Result<usize, NativeFault> {
     let Value::Table(next) = context.state(2) else {
         return Ok(0);
     };
+    context.overlook(next);
     let start = context.raw_get(next, NEXT_START);
     let start = context.number(start).unwrap_or(0.0) as usize;
     let search = Search::From(start);
