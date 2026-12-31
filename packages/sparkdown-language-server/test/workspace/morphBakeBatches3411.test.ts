@@ -17,7 +17,7 @@ vi.mock("@impower/sparkdown/src/attributes", async (importOriginal) => {
   };
 });
 import { SparkdownLanguageServerWorkspace } from "../../src/classes/SparkdownLanguageServerWorkspace";
-import { wordedCode } from "@impower/sparkdown/src/compiler/diagnostics/wordedDiagnostics";
+import { wordedCode } from "@impower/sparkdown/src/compiler/diagnostics";
 import type { MorphBakeDiagnostic } from "@impower/sparkdown/src/morph/types";
 
 const MAIN = "file:///project/main.sd";

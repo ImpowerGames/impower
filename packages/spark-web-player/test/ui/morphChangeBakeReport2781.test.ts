@@ -5,7 +5,7 @@ import { MorphBakeService } from "@impower/sparkdown/src/morph/service";
 import { MorphPlayback } from "../../src/app/morph/MorphPlayback";
 import { RuntimeDiagnosticsRun } from "../../src/utils/RuntimeDiagnosticsRun";
 import { createDOMHarness, flushMicrotasks, installJSDOM } from "./domTestHarness";
-import { report } from "@impower/sparkdown/src/compiler/diagnostics/defineDiagnostics";
+import { report } from "@impower/sparkdown/src/compiler/diagnostics";
 import diagnostics from "@impower/sparkdown/src/morph/bake.diagnostics";
 
 vi.setConfig({ testTimeout: 60_000 });

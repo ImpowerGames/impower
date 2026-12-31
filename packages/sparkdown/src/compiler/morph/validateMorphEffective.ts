@@ -314,25 +314,34 @@ export function validateEffectiveTiming(ctx: MorphValidationContext): void {
   }
 }
 
+interface EffectiveReplayRange {
+  range: Record<string, unknown>;
+  mine?: Record<string, unknown>;
+  at?: SourceSpan;
+  kind: "block" | "entry";
+  path: string[];
+}
+
+function effectiveReplayRanges(ctx: MorphValidationContext, replaySpan: SourceSpan | undefined): EffectiveReplayRange[] {
+  const written = ctx.decl.own.struct["replay"];
+  const effective = ctx.decl.effective["replay"];
+  if (isReplayRange(effective)) {
+    return [{ range: effective, mine: isReplayRange(written) ? written : undefined, at: replaySpan, kind: "block", path: ["replay"] }];
+  }
+  if (!Array.isArray(effective)) return [];
+  const ownList = Array.isArray(written) ? written : undefined;
+  return effective.flatMap((range, index): EffectiveReplayRange[] => {
+    if (!isReplayRange(range)) return [];
+    const mine = ownList?.[index];
+    return [{ range, mine: isReplayRange(mine) ? mine : undefined, at: ownList ? ctx.src(ownList)?.items[index] : undefined, kind: "entry", path: ["replay", String(index)] }];
+  });
+}
+
 export function validateEffectiveReplay(ctx: MorphValidationContext): void {
   const { decl } = ctx;
-  const own = decl.own.struct;
-  const replay = own["replay"];
-  const replaySpan = ctx.keySpan(own, "replay");
-  const ownReplay = isReplayRange(replay) ? replay : undefined;
-  const effectiveReplay = decl.effective["replay"];
+  const replaySpan = ctx.keySpan(decl.own.struct, "replay");
   const effectiveTiming = decl.effective["timing"];
-  const effectiveRanges: { range: Record<string, unknown>; mine?: Record<string, unknown>; at?: SourceSpan; kind: "block" | "entry"; path: string[] }[] = [];
-  if (isReplayRange(effectiveReplay)) effectiveRanges.push({ range: effectiveReplay, mine: ownReplay, at: replaySpan, kind: "block", path: ["replay"] });
-  else if (Array.isArray(effectiveReplay)) {
-    const ownList = Array.isArray(replay) ? replay : undefined;
-    effectiveReplay.forEach((range, index) => {
-      if (!isReplayRange(range)) return;
-      const mine = ownList?.[index];
-      effectiveRanges.push({ range, mine: isReplayRange(mine) ? mine : undefined, at: ownList ? ctx.src(ownList)?.items[index] : undefined, kind: "entry", path: ["replay", String(index)] });
-    });
-  }
-  for (const { range: effectiveRange, mine, at, kind, path } of effectiveRanges) {
+  for (const { range: effectiveRange, mine, at, kind, path } of effectiveReplayRanges(ctx, replaySpan)) {
     const unread = (field: string) => ctx.unread(...path, field);
     const range = Object.fromEntries(Object.entries(effectiveRange).filter(([field]) => !unread(field)));
     const variable = (field: string) => ctx.writtenAsVariable(mine, field) || unread(field);
