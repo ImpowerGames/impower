@@ -45,7 +45,7 @@ const stage = () => {
   const layer = new Picture();
   const pictures = [new Picture(), new Picture()];
   const gate = { gated: true };
-  const swaps = new PictureSwaps({ pictures: () => pictures as unknown as Element[], bending: () => [], gated: () => gate.gated });
+  const swaps = new PictureSwaps({ pictures: () => pictures as unknown as Element[], bending: () => [], drawing: () => [], gated: () => gate.gated });
   const note = (shows: Step[], leaves: Step[] = []) =>
     swaps.note({
       layer: layer as unknown as Element,

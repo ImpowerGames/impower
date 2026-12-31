@@ -14,6 +14,7 @@ export interface PictureSteps {
 export interface PictureSwapsHost {
   pictures(layer: HTMLElement): readonly Element[];
   bending(): readonly Element[];
+  drawing(): readonly Element[];
   gated(): boolean;
 }
 
@@ -94,9 +95,20 @@ export class PictureSwaps {
     }
   }
 
+  removed(element: Element): void {
+    const parent = element.parentElement;
+    if (parent && !this._changed.has(parent) && element.checkVisibility?.({ opacityProperty: true, visibilityProperty: true })) {
+      this.swapNow(parent);
+    }
+  }
+
+  frame(): void {
+    tickAround(this.changing());
+  }
+
   changing(): Element[] {
     const layers = new Set([...this._changed, ...this._waiting.keys()]);
-    return [...this._host.bending(), ...[...layers].filter((layer) => layer.isConnected).flatMap((layer) => this.around(layer))];
+    return [...this._host.bending(), ...this._host.drawing(), ...[...layers].filter((layer) => layer.isConnected).flatMap((layer) => this.around(layer))];
   }
 
   starting(): Element[] {
