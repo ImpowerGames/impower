@@ -590,8 +590,10 @@ impl Story {
             value: callee,
             depth: self.frames.depth(),
         });
+        let maker = self.heap.enter_library();
         let mut context = NativeContext::new(self, host, base, arguments, callee);
         let returned = (builtin.function())(&mut context);
+        self.heap.go_on_as(maker);
         let returned = match (returned, &self.abort) {
             (_, Some(abort)) => Err(abort.clone().into()),
             (Err(Fault::ScriptError(error)), None) if for_library => {
@@ -916,6 +918,14 @@ impl Story {
 
     /// Executes instructions until the call stack is back to `depth` frames, which is when the function the VM entered above them has returned.
     fn run_callback(&mut self, host: &mut dyn Host, depth: usize) -> Result<(), Fault> {
+        let maker = self.heap.enter_script();
+        let ran = self.run_to_depth(host, depth);
+        self.heap.go_on_as(maker);
+        ran
+    }
+
+    /// Executes instructions until the call stack is back to `depth` frames.
+    fn run_to_depth(&mut self, host: &mut dyn Host, depth: usize) -> Result<(), Fault> {
         while self.frames.depth() > depth {
             if let Some(left) = self.callback_left {
                 let limit = self.callback_limit.unwrap_or(0);

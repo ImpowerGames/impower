@@ -853,7 +853,7 @@ impl<'vm> NativeContext<'vm> {
         Ok(self.story.plain(read))
     }
 
-    /// Puts `value` under `key` of `table`, written to the table itself: its metatable is not asked.
+    /// Puts `value` under `key` of `table`, written to the table itself: its metatable is not asked. What a call of a function puts in a table that it made is how the table begins, and no write that anyone hears of.
     ///
     /// # Errors
     ///
@@ -872,6 +872,16 @@ impl<'vm> NativeContext<'vm> {
     pub fn keep(&mut self, table: TableId, key: Value, value: Value) -> Result<(), NativeFault> {
         let (key, value) = (self.story.plain(key), self.story.plain(value));
         self.story.keep(table, key, value)
+    }
+
+    /// Puts `value` under `key` of `table`, which a line is shown from, to join the line in it. Whoever asks what the story wrote hears of it, and a caller that shows values does not, since showing a line changes none.
+    ///
+    /// # Errors
+    ///
+    /// Those of [`NativeContext::raw_set`].
+    pub fn join(&mut self, table: TableId, key: Value, value: Value) -> Result<(), NativeFault> {
+        let (key, value) = (self.story.plain(key), self.story.plain(value));
+        self.story.join(table, key, value)
     }
 
     /// The entries of `table` itself, each a key and its value: those of the array part by key, and then the others in the order their keys arrived. Those of a block of a definition are the ones it reads from the definition, and its own over them.
@@ -1638,10 +1648,12 @@ mod tests {
         },
     ];
 
-    /// Makes a table for each of the writes, holds the version it has as a snapshot would, and makes the write. Returns whether each write gave its table a version of its own, left the held one as it was and is on each of the three lists.
+    /// Makes a table for each of the writes as the script would, holds the version it has as a snapshot would, and makes the write. Returns whether each write gave its table a version of its own, left the held one as it was and is on each of the three lists.
     fn writes_while_shared(context: &mut NativeContext<'_>) -> Result<usize, NativeFault> {
         for write in WRITES {
+            let function = context.story.heap.enter_script();
             let table = context.new_table(1, 0)?;
+            context.story.heap.go_on_as(function);
             context.push(Value::Table(table));
             context.raw_set(table, Value::Number(1.0), Value::Bool(true))?;
             let heap = &mut context.story.heap;

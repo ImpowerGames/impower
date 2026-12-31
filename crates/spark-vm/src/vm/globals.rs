@@ -8,7 +8,7 @@
 
 use alloc::collections::BTreeMap;
 use alloc::vec::Vec;
-use core::mem;
+use core::{iter, mem};
 
 use super::frame::MOST_FRAMES;
 use super::link::{GlobalName, GlobalSlot};
@@ -37,6 +37,15 @@ pub(crate) fn referred_until(heap: &Heap, cell: CellId, ends: impl Fn(CellId) ->
         reached = next;
     }
     reached
+}
+
+/// `cell`, and then each cell that the references it holds lead through, to the one at their end.
+pub(super) fn references(heap: &Heap, cell: CellId) -> impl Iterator<Item = CellId> {
+    let next = |cell: &CellId| match heap.cell(*cell) {
+        Some(Value::VarPtr(next)) => Some(next),
+        _ => None,
+    };
+    iter::successors(Some(cell), next).take(MOST_REFERENCES.saturating_add(1))
 }
 
 /// One global: its name, what it holds and whether it was ever assigned.

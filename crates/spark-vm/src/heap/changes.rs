@@ -1,6 +1,6 @@
 //! What was written in a heap since each of its three listeners last asked.
 //!
-//! A write to a table or to a captured variable's cell is noted in up to three lists, each read by one listener. The dirty list is the next snapshot's: it holds every table and cell made or written since the snapshot before. The written list is the write summary's, and the changed list is the reactive changed set's; each is kept only while its listener has asked for it. A list holds a table or a cell once however often it was written, because the table or cell itself keeps a mark for each list it is on.
+//! A write to a table or to a captured variable's cell is noted in up to three lists, each read by one listener. The dirty list is the next snapshot's: it holds every table and cell made or written since the snapshot before. The written list is the write summary's, and the changed list is the reactive changed set's; each is kept only while its listener has asked for it. A list holds a table or a cell once however often it was written, because the table or cell itself keeps a mark for each list it is on. What a call of a library function puts in a table that it made is no write, and only the dirty list holds the table for it.
 //!
 //! What a listener is told never depends on when the heap collected. A table on the written list or the changed list is kept by the heap until its listener takes the list, and a captured variable that was written is counted whether or not its cell is still held. The dirty list is the heap's own business: a snapshot has no use for what nothing reaches, so a collection takes what it freed off that list.
 
@@ -36,12 +36,24 @@ pub struct Written {
     pub captures: u32,
 }
 
-/// Which lists a table or a cell is on.
+/// Who makes and writes tables: the script, or one call of a library function.
+///
+/// What a call of a library function puts in a table that it made itself is how the table begins, as the entries of a table constructor are, and no write of the story's. Each call is told from every other, so what a later call puts in the table is one.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+pub(crate) struct Maker(u32);
+
+impl Maker {
+    /// The script itself.
+    const SCRIPT: Self = Self(0);
+}
+
+/// Which lists a table or a cell is on, and who made the table.
 #[derive(Clone, Copy, Debug, Default)]
 pub(super) struct Noted {
     dirty: bool,
     written: bool,
     changed: bool,
+    maker: Maker,
 }
 
 /// The three lists of one heap.
@@ -56,6 +68,10 @@ pub(super) struct Changes {
     tracks_changes: bool,
     /// Whether anything was made or written since the dirty list was last taken.
     written: bool,
+    /// Who makes and writes tables now.
+    maker: Maker,
+    /// The last call of a library function that was told from the others.
+    last_call: Maker,
 }
 
 impl Changes {
@@ -65,6 +81,12 @@ impl Changes {
         self.list_table(table, noted);
     }
 
+    /// Notes a table that was just made.
+    pub(super) fn made_table(&mut self, table: TableId, noted: &mut Noted) {
+        noted.maker = self.maker;
+        self.touched_table(table, noted);
+    }
+
     /// Puts a table on the dirty list as one the next snapshot holds, though nothing wrote it.
     pub(super) fn list_table(&mut self, table: TableId, noted: &mut Noted) {
         if !mem::replace(&mut noted.dirty, true) {
@@ -72,13 +94,22 @@ impl Changes {
         }
     }
 
-    /// Notes a write of the story's to a table.
+    /// Notes a write of the story's to a table. What a call of a library function puts in a table that it made is none.
     pub(super) fn story_wrote_table(&mut self, table: TableId, noted: &mut Noted) {
+        if self.maker != Maker::SCRIPT && noted.maker == self.maker {
+            self.touched_table(table, noted);
+            return;
+        }
+        self.line_wrote_table(table, noted);
+        self.host_wrote_table(table, noted);
+    }
+
+    /// Notes that a line was joined in the table it is shown from, which the changed set does not hear of.
+    pub(super) fn line_wrote_table(&mut self, table: TableId, noted: &mut Noted) {
         self.touched_table(table, noted);
         if self.tracks_writes && !mem::replace(&mut noted.written, true) {
             self.written_tables.push(table);
         }
-        self.host_wrote_table(table, noted);
     }
 
     /// Notes a write of the host's to a table, which only the changed set hears of.
@@ -127,6 +158,23 @@ impl Changes {
 }
 
 impl Heap {
+    /// Begins a call of a library function, and gives who made and wrote tables before it, for [`Heap::go_on_as`].
+    pub(crate) const fn enter_library(&mut self) -> Maker {
+        let next = self.changes.last_call.0.wrapping_add(1);
+        self.changes.last_call = Maker(if next == 0 { 1 } else { next });
+        mem::replace(&mut self.changes.maker, self.changes.last_call)
+    }
+
+    /// Lets the script go on inside a call of a library function, and gives that call, for [`Heap::go_on_as`].
+    pub(crate) const fn enter_script(&mut self) -> Maker {
+        mem::replace(&mut self.changes.maker, Maker::SCRIPT)
+    }
+
+    /// Goes back to who made and wrote tables before [`Heap::enter_library`] or [`Heap::enter_script`].
+    pub(crate) const fn go_on_as(&mut self, maker: Maker) {
+        self.changes.maker = maker;
+    }
+
     /// The tables and cells made or written since this was last called, for the snapshot that is about to be taken.
     ///
     /// A table is listed when it was made, when it was handed out to be written through [`Heap::table_mut`] or [`Heap::own_table_mut`], and when [`Heap::length`] kept a new border for it. A field the host wrote through [`Heap::set_host_field`] lists nothing. A cell is listed when it was made and when [`Heap::set_cell`] wrote it. A table or cell that was freed since is not listed.

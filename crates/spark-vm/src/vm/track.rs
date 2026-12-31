@@ -1,15 +1,16 @@
 //! Tracked calls and the changed set: noting what the script reads and assigns, and telling a caller of it.
 //!
-//! Each place in the VM that reads something of the script's notes it here: a name that resolves to no local notes the global of that name, whether or not there is one, an index and a library function note the table they read, and an operation that looks for a metamethod notes the metatable as well. Nothing is kept unless a tracked call is running, so a run pays for one test. A name read through the table of globals notes the global and not the table, and the table itself is noted where something else of it was read: an entry under a key that is no string, a walk, or a metatable that a script gave it.
+//! Each place in the VM that reads something of the script's notes it here: a name that resolves to no local notes the global of that name, whether or not there is one, an index and a library function note the table they read, and an operation that looks for a metamethod notes the metatable as well. Nothing is kept unless a tracked call is running, so a run pays for one test. A name read through the table of globals notes the global and not the table, and the table itself is noted where something else of it was read: an entry under a key that is no string or a name that has no slot, a walk, its metatable, or a metatable that a script gave it.
 //!
 //! Each place that assigns a global notes it too, where changes are tracked. The tables that are written are noted by the heap.
 
 use alloc::boxed::Box;
+use alloc::collections::BTreeSet;
 use alloc::vec::Vec;
 use core::iter;
 
 use super::call::{Caller, Did};
-use super::globals::{referred, referred_until};
+use super::globals::{references, referred, referred_until};
 use super::link::GlobalSlot;
 use super::{Story, Vm};
 use crate::error::{TrackedCallError, TrackedError, TrackedTextError};
@@ -242,12 +243,7 @@ impl Story {
             cells,
         } = noted;
         if !cells.is_empty() {
-            let slots = self.slots().filter(|slot| {
-                let cell = self.globals.own_cell(*slot);
-                cell.is_some_and(|cell| cells.contains(&cell))
-            });
-            let names = slots.filter_map(|slot| self.globals.name(slot));
-            globals.extend(names);
+            globals.extend(self.globals_through(&cells));
         }
         let names = globals.iter().filter_map(|name| self.heap.string(*name));
         let globals = names.map(Into::into).collect();
@@ -261,6 +257,19 @@ impl Story {
             globals,
             tables: tables.collect(),
         }
+    }
+
+    /// The name of each global whose variable is one of `cells`, or is bound to one of them.
+    fn globals_through(&self, cells: &BTreeSet<CellId>) -> Vec<StringId> {
+        let slots = self.slots().filter(|slot| {
+            let own = self.globals.own_cell(*slot);
+            own.is_some_and(|own| {
+                let reached = referred_until(&self.heap, own, |cell| cells.contains(&cell));
+                cells.contains(&reached)
+            })
+        });
+        let names = slots.filter_map(|slot| self.globals.name(slot));
+        names.collect()
     }
 
     /// Every slot of the globals.
@@ -283,11 +292,16 @@ impl Story {
         });
     }
 
-    /// Notes that the script read the variable whose cell is `cell`, through a local that refers to it.
-    pub(crate) fn note_cell(&mut self, cell: CellId) {
-        self.note_read(|reads| {
-            reads.cells.insert(cell);
-        });
+    /// Notes that the script read the variable that `cell` leads to, through a value that refers to it. Each variable on the way there is read as well, since a declaration can bind it to another.
+    pub(super) fn note_reference(&mut self, cell: CellId) {
+        if !self.tracker.records() {
+            return;
+        }
+        for cell in references(&self.heap, cell).collect::<Vec<CellId>>() {
+            self.note_read(|reads| {
+                reads.cells.insert(cell);
+            });
+        }
     }
 
     /// Notes that a library function is given what the variables hold that the stack's values from `base` on refer to.
@@ -298,13 +312,13 @@ impl Story {
         let given = self.stack.get(base..).unwrap_or_default().iter();
         let cells = given.filter_map(|value| {
             if let Value::VarPtr(cell) = value {
-                Some(referred(&self.heap, *cell))
+                Some(*cell)
             } else {
                 None
             }
         });
         for cell in cells.collect::<Vec<CellId>>() {
-            self.note_cell(cell);
+            self.note_reference(cell);
         }
     }
 
@@ -318,7 +332,7 @@ impl Story {
         });
     }
 
-    /// Notes that the script read what `table` holds under `key`. Under a string key the table of globals holds the global of that name.
+    /// Notes that the script read what `table` holds under `key`. Under a string key the table of globals holds the global of that name, and a name that has no slot is one that only a write of the table itself, or of its metatable, tells of.
     pub(crate) fn note_entry(&mut self, table: TableId, key: Value) {
         if !self.tracker.records() {
             return;
@@ -327,6 +341,9 @@ impl Story {
             && self.globals.is_table(table)
         {
             self.note_global(name);
+            if self.globals.slot_of(name).is_none() {
+                self.note_table(table);
+            }
         } else if self.heap.is_block(table) || self.heap.name_field(table, key).is_some() {
             self.note_inheritance(table);
         } else {
@@ -355,15 +372,12 @@ impl Story {
         }
     }
 
-    /// Notes that the script read the metatable of `value`, where it is a table or a userdata, with what that metatable holds. The metatable that the table of globals begins with is the library's and never changes, so a global that is not found is noted by its name alone.
+    /// Notes that the script read the metatable of `value`, where it is a table or a userdata, with what that metatable holds.
     pub(crate) fn note_metatable(&mut self, value: Value) {
         if !self.tracker.records() {
             return;
         }
         if let Value::Table(table) = value {
-            if self.globals.is_table(table) && self.globals.gives_library() {
-                return;
-            }
             self.note_table(table);
         }
         if let Some(metatable) = self.metatable(value) {
@@ -428,15 +442,7 @@ impl Story {
         if cells.is_empty() {
             return;
         }
-        let slots = self.slots().filter(|slot| {
-            let own = self.globals.own_cell(*slot);
-            own.is_some_and(|own| {
-                let reached = referred_until(&self.heap, own, |cell| cells.contains(&cell));
-                cells.contains(&reached)
-            })
-        });
-        let names = slots.filter_map(|slot| self.globals.name(slot));
-        let names: Vec<StringId> = names.collect();
+        let names = self.globals_through(&cells);
         self.tracker
             .changed(|changed| changed.globals.extend(names));
     }
@@ -777,6 +783,146 @@ mod tests {
             called(&mut vm, writer).unwrap();
             assert_eq!(globals(&vm.take_changes()), names(&["alias", "score"]));
         }
+    }
+
+    #[test]
+    fn a_reference_to_a_bound_global_reads_the_global_and_what_it_is_bound_to() {
+        let bind = Function::named("bind").body(&[
+            Code::GlobalPtr("score".into()),
+            Code::global("alias"),
+            Code::Void,
+            Code::Return,
+        ]);
+        let by_closure = Function::named("by_closure").statements(&[
+            local_function(
+                "read",
+                "\0read",
+                &[],
+                &["alias"],
+                &[Code::get("alias"), Code::Return],
+            ),
+            Statement::new(&[Code::get("read"), Code::call_value(0), Code::Return]),
+        ]);
+        let held = Function::named("held")
+            .parameters(&["held"])
+            .body(&[Code::get("held"), Code::Return]);
+        let by_reference = Function::named("by_reference").body(&[
+            Code::GlobalPtr("alias".into()),
+            Code::call("held", 1),
+            Code::Return,
+        ]);
+        let mut vm = tracked(&[bind, by_closure, held, by_reference]);
+        called(&mut vm, "bind").unwrap();
+
+        for reader in ["by_closure", "by_reference"] {
+            let read = call(&mut vm, reader, &[]);
+            assert_eq!(read.values, [ValueRef::Scalar(Scalar::Number(2.0))]);
+            assert_eq!(globals(&read.reads), names(&["alias", "score"]));
+        }
+    }
+
+    /// `asked()`: the variables `score` and `lang.current` where it is called.
+    fn asked(context: &mut NativeContext<'_>) -> Result<usize, NativeFault> {
+        for name in ["score", "lang.current"] {
+            let held = context.variable(name);
+            context.push(held);
+        }
+        Ok(2)
+    }
+
+    #[test]
+    fn a_library_function_that_asks_for_a_variable_reads_what_the_variable_refers_to() {
+        let mut library = library();
+        library.define("asked", Builtin::new(asked));
+        let given = Function::named("given")
+            .parameters(&["score"])
+            .body(&[Code::call_std("asked", 0), Code::Return]);
+        let main = returning(&[Code::GlobalPtr("gold".into()), Code::call("given", 1)]);
+        let mut vm = vm_with(&story(&[given, main]), library);
+        vm.track_changes(Tracking::On);
+
+        let read = call(&mut vm, "main", &[]).reads;
+
+        assert_eq!(globals(&read), names(&["gold", "lang.current"]));
+    }
+
+    #[test]
+    fn a_metatable_given_to_the_table_of_globals_changes_what_asked_for_the_one_it_had() {
+        let give = Function::named("give").body(&[
+            Code::get("_G"),
+            Code::MakeTable { pairs: 0 },
+            Code::call_std("setmetatable", 2),
+            Code::Pop,
+            Code::Void,
+            Code::Return,
+        ]);
+        let asks = [
+            vec![Code::get("_G"), Code::call_std("getmetatable", 1)],
+            vec![
+                Code::get("_G"),
+                Code::MakeTable { pairs: 0 },
+                Code::Intrinsic(IntrinsicOp::Equal),
+            ],
+            vec![Code::get("_G"), Code::str("unwritten"), Code::Index],
+        ];
+        for ask in asks {
+            let mut vm = tracked(&[returning(&ask), give.clone()]);
+            let read = call(&mut vm, "main", &[]).reads.tables;
+            call(&mut vm, "give", &[]);
+            let changed = vm.take_changes().tables;
+            assert!(
+                read.iter().any(|table| changed.contains(table)),
+                "{ask:?}: {read:?} {changed:?}"
+            );
+        }
+    }
+
+    /// `made(function)`: makes a table that holds 1 under the key 1, calls the function with it, puts 2 under the key 2 and returns the table.
+    fn made(context: &mut NativeContext<'_>) -> Result<usize, NativeFault> {
+        let table = context.new_table(2, 0)?;
+        context.raw_set(table, Value::Number(1.0), Value::Number(1.0))?;
+        context.push(context.value(0));
+        context.push(Value::Table(table));
+        context.call(1)?;
+        context.raw_set(table, Value::Number(2.0), Value::Number(2.0))?;
+        context.push(Value::Table(table));
+        Ok(1)
+    }
+
+    /// `put(table)`: puts 3 under the key 1 of the table.
+    fn put(context: &mut NativeContext<'_>) -> Result<usize, NativeFault> {
+        let table = context.table(0).unwrap();
+        context.raw_set(table, Value::Number(1.0), Value::Number(3.0))?;
+        Ok(0)
+    }
+
+    #[test]
+    fn what_a_library_function_puts_in_a_table_it_makes_is_no_change_and_any_other_write_is_one() {
+        let changed = |body: &[Code]| {
+            let mut library = library();
+            library.define("made", Builtin::new(made));
+            library.define("put", Builtin::new(put));
+            let given = [body, &[Code::Void, Code::Return]].concat();
+            let given = Function::named("given").parameters(&["held"]).body(&given);
+            let main = returning(&[Code::get("given"), Code::call_std("made", 1)]);
+            let mut vm = vm_with(&story(&[given, main]), library);
+            vm.track_changes(Tracking::On);
+            let returned = call(&mut vm, "main", &[]).values;
+            let changed = vm.take_changes().tables;
+            assert!(changed.iter().all(|table| *table == table_of(&returned[0])));
+            changed.len()
+        };
+
+        assert_eq!(changed(&[]), 0);
+        let by_script = [
+            Code::get("held"),
+            Code::Int(1),
+            Code::Int(5),
+            Code::StoreIndex,
+        ];
+        assert_eq!(changed(&by_script), 1);
+        let by_another_call = [Code::get("held"), Code::call_std("put", 1), Code::Pop];
+        assert_eq!(changed(&by_another_call), 1);
     }
 
     #[test]

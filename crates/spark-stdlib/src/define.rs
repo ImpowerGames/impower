@@ -261,9 +261,9 @@ mod tests {
     use alloc::vec::Vec;
 
     use spark_corpus::{Code, Function};
-    use spark_vm::SurfaceValue;
+    use spark_vm::{OnError, SurfaceValue, Tracking};
 
-    use crate::fixture::{number, returned, text};
+    use crate::fixture::{number, returned, text, vm};
 
     /// The code that makes the global `item` the kind of that name, with the field `weight` as 2, and `item.axe` a definition with the field `edge` as 3.
     fn item_and_axe() -> Vec<Code> {
@@ -307,6 +307,50 @@ mod tests {
         assert_eq!(axe("weight"), Ok(Vec::from([number(2.0)])));
         assert_eq!(axe("$name"), Ok(Vec::from([text("axe")])));
         assert_eq!(axe("$type"), Ok(Vec::from([text("item")])));
+    }
+
+    #[test]
+    fn a_kind_that_a_definition_names_before_any_define_wrote_it_is_a_global_that_changed() {
+        let define = Function::named("define").body(&[
+            Code::MakeTable { pairs: 0 },
+            Code::str("axe"),
+            Code::str("item"),
+            Code::str(""),
+            Code::call_std("__def", 4),
+            Code::Return,
+        ]);
+        let mut vm = vm(&[define], &[Code::get("item"), Code::Return]);
+        vm.track_changes(Tracking::On);
+        let item = Vec::from(*b"item").into_boxed_slice();
+        let read = vm.call_tracked("main", &[], OnError::Stops).unwrap().reads;
+        assert!(read.globals.contains(&item));
+
+        vm.call("define", &[]).unwrap();
+
+        assert!(vm.take_changes().globals.contains(&item));
+    }
+
+    #[test]
+    fn a_new_instance_and_a_walk_through_a_table_s_fields_change_nothing() {
+        let given = [
+            Code::str("edge"),
+            Code::Int(9),
+            Code::MakeTable { pairs: 1 },
+        ];
+        let axe = [Code::get("item"), Code::str("axe"), Code::Index];
+        let new = [&axe[..], &given, &[Code::call_std("__new", 2)]].concat();
+        let walk = [&axe[..], &[Code::call_std("props", 1)]].concat();
+        for code in [new, walk] {
+            let fill = [&item_and_axe()[..], &[Code::Void, Code::Return]].concat();
+            let fill = Function::named("fill").body(&fill);
+            let mut vm = vm(&[fill], &[&code[..], &[Code::Return]].concat());
+            vm.call("fill", &[]).unwrap();
+            vm.track_changes(Tracking::On);
+
+            vm.call_tracked("main", &[], OnError::Stops).unwrap();
+
+            assert_eq!(vm.take_changes().tables, []);
+        }
     }
 
     #[test]

@@ -8,8 +8,8 @@ use spark_corpus::{Code, CorpusHost, Function, Packed};
 use spark_program::Program;
 use spark_vm::{CallError, Called, SurfaceValue, Vm, VmOptions};
 
-/// What a call of the function `main` did, whose body is `code`, in a program that holds `functions` beside it.
-pub(crate) fn called(functions: &[Function], code: &[Code]) -> Result<Called, CallError> {
+/// A VM of a program that holds `functions` and the function `main`, whose body is `code`.
+pub(crate) fn vm(functions: &[Function], code: &[Code]) -> Vm<CorpusHost> {
     let mut story = Packed::new();
     for function in functions {
         story.function(function.clone());
@@ -18,7 +18,12 @@ pub(crate) fn called(functions: &[Function], code: &[Code]) -> Result<Called, Ca
     let program = Arc::new(Program::from_bytes(&story.pack()).unwrap());
     let library = Arc::new(crate::library());
     let made = Vm::new(program, library, CorpusHost::new(), VmOptions::default());
-    made.unwrap().0.call("main", &[])
+    made.unwrap().0
+}
+
+/// What a call of the function `main` did, whose body is `code`, in a program that holds `functions` beside it.
+pub(crate) fn called(functions: &[Function], code: &[Code]) -> Result<Called, CallError> {
+    vm(functions, code).call("main", &[])
 }
 
 /// What `main` returned, or the message of the error it raised.

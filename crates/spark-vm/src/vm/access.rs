@@ -75,12 +75,12 @@ impl Story {
         let Value::VarPtr(cell) = local.value else {
             return Some(local.value);
         };
-        let cell = referred(&self.heap, cell);
-        if global.is_some_and(|slot| self.globals.holds_cell(slot, cell)) {
+        let reached = referred(&self.heap, cell);
+        if global.is_some_and(|slot| self.globals.holds_cell(slot, reached)) {
             return None;
         }
-        self.note_cell(cell);
-        Some(self.plain(Value::VarPtr(cell)))
+        self.note_reference(cell);
+        Some(self.plain(Value::VarPtr(reached)))
     }
 
     /// What the variable that `name` names holds, as a local of the function that is running or as a global, or `None` where the story holds no variable of the name.
@@ -104,13 +104,18 @@ impl Story {
 
     /// Notes that a script read the variable named `name`, as [`Story::variable_named`] gives it.
     pub(crate) fn note_variable(&mut self, name: &[u8]) {
-        if self.tracker.records() {
-            let is_path = name.contains(&b'.');
-            let name = self.heap.intern(name);
-            let is_local = self.frames.find(name, &Mark::Unmarked).is_some();
-            if !is_local && (!is_path || self.globals.slot_of(name).is_some()) {
-                self.note_global(name);
+        if !self.tracker.records() {
+            return;
+        }
+        let name = self.heap.intern(name);
+        let place = self.frames.find(name, &Mark::Unmarked);
+        match place.and_then(|place| self.frames.at(place)) {
+            Some(local) => {
+                if let Value::VarPtr(cell) = local.value {
+                    self.note_reference(cell);
+                }
             }
+            None => self.note_global(name),
         }
     }
 
@@ -763,6 +768,12 @@ impl Story {
     pub(crate) fn keep(&mut self, table: TableId, key: Value, value: Value) -> Result<(), Fault> {
         self.check_write(table, key)?;
         set_in(self.heap.own_table_mut(table), key, value)
+    }
+
+    /// Puts `value` under `key` of `table`, which a line is shown from, to join the line in it. A key the table does not take is refused before the write is noted, as [`Story::raw_set`] refuses it.
+    pub(crate) fn join(&mut self, table: TableId, key: Value, value: Value) -> Result<(), Fault> {
+        self.check_write(table, key)?;
+        set_in(self.heap.line_table_mut(table), key, value)
     }
 
     /// The error Luau raises for a write under `key` of `table` where the table is frozen or the key is none that a table holds.

@@ -512,7 +512,7 @@ impl Story {
         );
         self.set_role(kind, Some(role));
         if let Some(slot) = self.globals.slot_for(name) {
-            self.globals.set(slot, Value::Table(kind), &mut self.heap);
+            self.assign_global(slot, Value::Table(kind));
         }
         kind
     }
