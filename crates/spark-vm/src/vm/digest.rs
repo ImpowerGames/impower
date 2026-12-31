@@ -673,7 +673,7 @@ mod tests {
         };
         let held = any(made);
         let at = made.tables.get(first % made.tables.len().max(1)).copied();
-        match (what % 9, at) {
+        match (what % 11, at) {
             (0, _) | (_, None) => {
                 let table = table(vm);
                 made.tables.push(table);
@@ -686,6 +686,19 @@ mod tests {
             }
             (2, _) => give(vm, first % GLOBALS, held),
             (3 | 4, Some(table)) => write(vm, table, number((second % 4) as f64), held),
+            (9, _) => {
+                let slot = slot(vm, first % GLOBALS);
+                let variable = vm.story.heap.new_cell(held);
+                let shares = over(vm, variable);
+                made.functions.push(shares);
+                let bound = Value::VarPtr(variable);
+                vm.story.globals.declare(slot, bound, &mut vm.story.heap);
+                give(vm, second % GLOBALS, shares);
+            }
+            (10, _) => {
+                let slot = slot(vm, first % GLOBALS);
+                vm.story.globals.declare(slot, held, &mut vm.story.heap);
+            }
             (8, _) => {
                 let slot = slot(vm, second % GLOBALS);
                 let story = &mut vm.story;

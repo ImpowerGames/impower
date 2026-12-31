@@ -1170,3 +1170,45 @@ impl Story {
         fields
     }
 }
+
+#[cfg(test)]
+mod tests {
+    use alloc::vec::Vec;
+
+    use spark_corpus::{Code, Packed};
+
+    use super::{Waiting, WaitingDefinitions};
+    use crate::fixture::vm;
+    use crate::heap::Table;
+    use crate::snapshot::SnapshotKind;
+
+    #[test]
+    fn which_definitions_wait_for_which_is_part_of_what_a_digest_says() {
+        let mut vm = vm(&Packed::of_scene(&[Code::Done]));
+        let heap = &mut vm.story.heap;
+        let [item, late, other] = [&b"item"[..], b"late", b"other"].map(|name| heap.intern(name));
+        let [kind, child] = [(); 2].map(|()| heap.new_table(Table::new()));
+        let waits = |kind_name, parent, kind, child| Waiting {
+            kind_name,
+            kind,
+            parent,
+            child,
+        };
+        let waiting = [
+            Vec::new(),
+            Vec::from([waits(item, late, kind, child)]),
+            Vec::from([waits(other, late, kind, child)]),
+            Vec::from([waits(item, other, kind, child)]),
+            Vec::from([waits(item, late, kind, kind)]),
+        ];
+
+        let mut digests: Vec<Option<u64>> = Vec::new();
+        for waiting in waiting {
+            vm.story.definitions.wait_again(WaitingDefinitions(waiting));
+            let snapshot = vm.capture(SnapshotKind::Delta);
+            let digest = vm.snapshot_digest(snapshot);
+            assert!(!digests.contains(&digest));
+            digests.push(digest);
+        }
+    }
+}
