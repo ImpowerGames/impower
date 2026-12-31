@@ -1,4 +1,5 @@
 import { ownEntry } from "../../program/startingValueLiterals";
+import { report, type Reported } from "../diagnostics/defineDiagnostics.ts";
 import type { SourceSpan, StructSource } from "../lower/define/structSource";
 import { ambiguousSpeechMorphs } from "../../morph/channel";
 import type { MorphProgramChannel } from "../../morph/types";
@@ -7,15 +8,61 @@ import {
   groupHasState,
   morphImageLabels,
   morphImages,
+  undrawnFolders,
+  undrawnStates,
   type MorphBinding,
+  type MorphCandidate,
+  type MorphVariantBinding,
 } from "./bindMorph";
 import { isChangeMorph, parseMorphQualifiedState } from "./morphSchema";
+import diagnostics from "./morphCoverageWarnings.diagnostics.ts";
 import { isRecord } from "./morphValidationRules";
 import type { MorphBody } from "./readMorphBody";
 import { inheritedFields, type LocatedMorphIssue, type MorphContext, type MorphLayer, type WrittenMorph } from "./morphInheritance";
 
-type FieldWarn = (field: string, span: SourceSpan | undefined, message: string) => void;
+interface Unmatched {
+  kind: "group" | "state" | "condition" | "layer";
+  name: string;
+  state?: string;
+}
+
+interface Inherited {
+  field: string;
+  parent?: string;
+}
+
+type FieldWarn = (field: string, span: SourceSpan | undefined, unmatched: Unmatched) => void;
 type SourceLookup = (obj: unknown) => StructSource | undefined;
+
+const quoteGroups = (groups: readonly string[]): string => groups.map((group) => `\`${group}\``).join(" or ");
+
+function unmatchedProblem({ kind, name, state = "" }: Unmatched, morph: string, inherited?: Inherited): Reported {
+  const parent = inherited?.parent;
+  const field = inherited?.field ?? "";
+  const from = { field, parent: parent ?? "" };
+  if (kind === "group") {
+    if (!inherited) return report(diagnostics["group-in-no-image"], { group: name });
+    return parent === undefined
+      ? report(diagnostics["group-in-no-image-inherited"], { group: name, field })
+      : report(diagnostics["group-in-no-image-inherited-from-morph"], { group: name, ...from });
+  }
+  if (kind === "state") {
+    if (!inherited) return report(diagnostics["state-in-no-image"], { group: name, state });
+    return parent === undefined
+      ? report(diagnostics["state-in-no-image-inherited"], { group: name, state, field })
+      : report(diagnostics["state-in-no-image-inherited-from-morph"], { group: name, state, ...from });
+  }
+  if (kind === "layer") {
+    if (!inherited) return report(diagnostics["layer-in-no-image"], { label: name });
+    return parent === undefined
+      ? report(diagnostics["layer-in-no-image-inherited"], { label: name, field })
+      : report(diagnostics["layer-in-no-image-inherited-from-morph"], { label: name, ...from });
+  }
+  if (!inherited) return report(diagnostics["condition-in-no-image"], { morph, group: name });
+  return parent === undefined
+    ? report(diagnostics["condition-in-no-image-inherited"], { morph, group: name, field })
+    : report(diagnostics["condition-in-no-image-inherited-from-morph"], { morph, group: name, ...from });
+}
 
 function warnKeyframeFields(
   keyframes: unknown,
@@ -33,11 +80,11 @@ function warnKeyframeFields(
       const state = container["state"];
       if (typeof state === "string" && state && !state.includes(".")) {
         if (!allGroups.has(key)) {
-          warn("keyframes", src(keyframe)?.keys.get(key), `No image has a \`${key}\` attribute group.`);
+          warn("keyframes", src(keyframe)?.keys.get(key), { kind: "group", name: key });
         } else {
           const having = binding.candidates.filter((c) => ownEntry(c.vocabulary.groups, key));
           if (!having.some((c) => groupHasState(c.vocabulary, key, state))) {
-            warn("keyframes", src(container)?.values.get("state"), `No image's \`${key}\` group has a \`${state}\` state.`);
+            warn("keyframes", src(container)?.values.get("state"), { kind: "state", name: key, state });
           }
         }
       }
@@ -60,7 +107,7 @@ function warnRestFields(
     if (typeof state !== "string" || !state || state.includes(".")) continue;
     const having = binding.candidates.filter((c) => ownEntry(c.vocabulary.groups, group));
     if (having.length > 0 && !having.some((c) => groupHasState(c.vocabulary, group, state))) {
-      warn(`rest.${group}`, src(container)?.values.get("state"), `No image's \`${group}\` group has a \`${state}\` state.`);
+      warn(`rest.${group}`, src(container)?.values.get("state"), { kind: "state", name: group, state });
     }
   }
 }
@@ -68,7 +115,6 @@ function warnRestFields(
 function warnConditionFields(
   struct: Record<string, unknown>,
   vocabularies: readonly ReturnType<typeof morphImages>[number]["vocabulary"][],
-  label: string,
   src: SourceLookup,
   warn: FieldWarn,
 ): void {
@@ -83,9 +129,9 @@ function warnConditionFields(
         : src(struct)?.values.get(field);
       const having = vocabularies.filter((vocabulary) => ownEntry(vocabulary.groups, condition.group));
       if (having.length === 0) {
-        warn(field, span, `No image ${label} could play on has a \`${condition.group}\` attribute group.`);
+        warn(field, span, { kind: "condition", name: condition.group });
       } else if (!having.some((vocabulary) => groupHasState(vocabulary, condition.group, condition.state))) {
-        warn(field, span, `No image's \`${condition.group}\` group has a \`${condition.state}\` state.`);
+        warn(field, span, { kind: "state", name: condition.group, state: condition.state });
       }
     });
   }
@@ -139,7 +185,6 @@ function fieldWarnings(
   struct: Record<string, unknown>,
   binding: ReturnType<typeof bindMorph>,
   images: ReturnType<typeof morphImages>,
-  label: string,
   src: SourceLookup,
   warn: FieldWarn,
 ): void {
@@ -151,11 +196,11 @@ function fieldWarnings(
     for (const l of morphImageLabels(vocabulary)) candidateLabels.add(l);
   }
   const checkLabel = (field: string, value: string, span: SourceSpan | undefined) => {
-    if (!candidateLabels.has(value)) warn(field, span, `No image the morph applies to has a layer labelled \`${value}\`.`);
+    if (!candidateLabels.has(value)) warn(field, span, { kind: "layer", name: value });
   };
   warnKeyframeFields(struct["keyframes"], binding, allGroups, src, warn, checkLabel);
   warnRestFields(struct["rest"], binding, src, warn);
-  warnConditionFields(struct, vocabularies, label, src, warn);
+  warnConditionFields(struct, vocabularies, src, warn);
   warnLayerAndClipFields(struct, src, checkLabel);
 }
 
@@ -167,12 +212,37 @@ export function keyframeStateIssues(
 ): LocatedMorphIssue[] {
   const issues: LocatedMorphIssue[] = [];
   if (images.length === 0) return issues;
-  const warn: FieldWarn = (_field, span, message) => {
+  const warn: FieldWarn = (_field, span, unmatched) => {
     const { from, to } = span ?? nameSpan;
-    issues.push({ from, to, message, severity: "warning" });
+    issues.push({ from, to, report: unmatchedProblem(unmatched, "") });
   };
   warnKeyframeFields(own.struct["keyframes"], binding, imageGroups(images), sourceLookup(own), warn, () => {});
   return issues;
+}
+
+function skippedLookProblem(morph: string, image: string, { name: look, problems }: MorphVariantBinding, change: boolean): Reported {
+  const at = { morph, look, image };
+  const [first, ...others] = problems;
+  if (first && others.length === 0) {
+    const undrawn = { ...at, folder: first.folder, states: undrawnStates(first) };
+    return change
+      ? report(diagnostics["look-without-change-morph-state"], { ...undrawn, group: first.group })
+      : report(diagnostics["look-without-morph-state"], undrawn);
+  }
+  const undrawn = { ...at, folders: undrawnFolders(problems) };
+  return change
+    ? report(diagnostics["look-without-change-morph-states"], { ...undrawn, groups: quoteGroups([...new Set(problems.map(({ group }) => group))]) })
+    : report(diagnostics["look-without-morph-states"], undrawn);
+}
+
+function candidateProblems(morph: string, { image, missingGroups, missingStates, variants }: MorphCandidate, change: boolean): Reported[] {
+  const problems: Reported[] = [];
+  if (missingGroups.length > 0 && !change) problems.push(report(diagnostics["image-without-morph-group"], { morph, image, groups: quoteGroups(missingGroups) }));
+  for (const { group, state } of missingStates) {
+    problems.push(report(diagnostics[change ? "image-without-change-morph-state" : "image-without-morph-state"], { morph, image, group, state }));
+  }
+  for (const variant of variants) if (variant.status === "skipped") problems.push(skippedLookProblem(morph, image, variant, change));
+  return problems;
 }
 
 export function coverageIssues(
@@ -192,61 +262,35 @@ export function coverageIssues(
   const issues: LocatedMorphIssue[] = [];
   const change = isChangeMorph(effective);
   const src = sourceLookup(own);
-  const warn = (span: { from: number; to: number } | undefined, message: string, related?: LocatedMorphIssue["related"]) => {
+  const warn = (span: { from: number; to: number } | undefined, problem: Reported, related?: LocatedMorphIssue["related"]) => {
     const at = span ?? nameSpan;
-    issues.push({ from: at.from, to: at.to, message, severity: "warning", related });
+    issues.push({ from: at.from, to: at.to, report: problem, related });
   };
-  const label = name ? `\`${name}\`` : "This morph";
 
-  fieldWarnings(own.struct, binding, images, label, src, (_field, span, message) => warn(span, message));
+  fieldWarnings(own.struct, binding, images, src, (_field, span, unmatched) => warn(span, unmatchedProblem(unmatched, name)));
 
   const inherited = inheritedFields(effective, own.struct, own.sources);
   if (Object.keys(inherited).length > 0) {
     const reported = new Set<string>();
     const { parentEffective, parentBinding } = inheritance;
+    const keyOf = (field: string, { kind, name: unmatched, state }: Unmatched) => JSON.stringify([field, kind, unmatched, state]);
     if (parentEffective && parentBinding) {
-      fieldWarnings(parentEffective, parentBinding, images, label, () => undefined, (field, _span, message) => reported.add(`${field}\n${message}`));
+      fieldWarnings(parentEffective, parentBinding, images, () => undefined, (field, _span, unmatched) => reported.add(keyOf(field, unmatched)));
     }
-    fieldWarnings(inherited, binding, images, label, () => undefined, (field, _span, message) => {
-      const key = `${field}\n${message}`;
+    fieldWarnings(inherited, binding, images, () => undefined, (field, _span, unmatched) => {
+      const key = keyOf(field, unmatched);
       if (reported.has(key)) return;
       reported.add(key);
       const top = field.split(".")[0]!;
-      const supplier = inheritance.ancestors.find((layer) => Object.hasOwn(layer.struct, top))?.name;
-      warn(inheritance.span, `\`${field}\`, inherited${supplier ? ` from \`${supplier}\`` : ""}: ${message}`);
+      const parent = inheritance.ancestors.find((layer) => Object.hasOwn(layer.struct, top))?.name;
+      warn(inheritance.span, unmatchedProblem(unmatched, name, { field, parent }));
     });
   }
 
-  const groupList = (groups: readonly string[]) => [...new Set(groups)].map((g) => `\`${g}\``).join(" or ");
   for (const candidate of binding.candidates) {
     if (candidate.excluded) continue;
-    const related = candidate.uri ? { uri: candidate.uri, message: `Artwork for \`${candidate.image}\`` } : undefined;
-    if (candidate.missingGroups.length > 0 && !change) {
-      warn(
-        nameSpan,
-        `${label} does not apply to image \`${candidate.image}\`: it has no ${candidate.missingGroups.map((g) => `\`${g}\``).join(" or ")} group. A morph applies only to images with every group it drives.`,
-        related,
-      );
-    }
-    for (const { group, state } of candidate.missingStates) {
-      warn(
-        nameSpan,
-        change
-          ? `${label} cannot move \`${group}\` on image \`${candidate.image}\`: its \`${group}\` group has no \`${state}\` state.`
-          : `${label} does not apply to image \`${candidate.image}\`: its \`${group}\` group has no \`${state}\` state.`,
-        related,
-      );
-    }
-    for (const variant of candidate.variants) {
-      if (variant.status !== "skipped") continue;
-      warn(
-        nameSpan,
-        change
-          ? `${label} cannot move ${groupList(variant.problems.map((p) => p.group))} on \`${variant.name}\`: ${variant.problems.map((p) => p.message).join("; ")}.`
-          : `${label} does not apply to \`${variant.name}\`: ${variant.problems.map((p) => p.message).join("; ")}.`,
-        related,
-      );
-    }
+    const related = candidate.uri ? { uri: candidate.uri } : undefined;
+    for (const problem of candidateProblems(name, candidate, change)) warn(nameSpan, problem, related);
   }
   return issues;
 }
@@ -275,11 +319,21 @@ export function ambiguityIssues(
     if (!entry || entry.cluster.some((name) => unchecked.has(name))) continue;
     const { image, cluster, images } = entry;
     const marked = cluster.filter((name) => channel?.speech?.[name]?.default);
-    const why = marked.length === 0 ? "none is marked `default = true`" : `${quote(marked)} are all marked \`default = true\``;
-    const more = images.size > 1 ? ` (and ${images.size - 1} more)` : "";
-    const message = `${quote(cluster)} play on \`${image}\`${more} and drive the same group, and ${why}: nothing plays there unless a directive picks one with a \`morph\` clause. Mark exactly one of them \`default = true\`.`;
+    const playing = { morphs: quote(cluster), image };
+    const more = { images_more: images.size - 1 };
+    const unmarked = () =>
+      images.size > 1
+        ? report(diagnostics["competing-speech-morphs-on-images"], { ...playing, ...more })
+        : report(diagnostics["competing-speech-morphs"], playing);
+    const allMarked = () => {
+      const competing = { ...playing, morphs_marked: quote(marked) };
+      return images.size > 1
+        ? report(diagnostics["competing-default-speech-morphs-on-images"], { ...competing, ...more })
+        : report(diagnostics["competing-default-speech-morphs"], competing);
+    };
+    const problem = marked.length === 0 ? unmarked() : allMarked();
     const at = morph.nameNode ?? { from: morph.node.from, to: morph.node.from + "morph".length };
-    found.push({ uri: morph.uri, issue: { from: at.from, to: at.to, severity: "warning", message } });
+    found.push({ uri: morph.uri, issue: { from: at.from, to: at.to, report: problem } });
   }
   return found;
 }

@@ -76,7 +76,7 @@ sparkdown [0..375]
  │   │       │   │   │   │   │       │   │       ├─ LuauTernaryExpressionCondition_end_c1 [26..27]
  │   │       │   │   │   │   │       │   │       │   └─ OptionalWhitespace [26..27]: " "
  │   │       │   │   │   │   │       │   │       └─ LuauTernaryExpressionCondition_end_c2 27
- │   │       │   │   │   │   │       │   ├─ LuauThenExpression [27..33]
+ │   │       │   │   │   │   │       │   ├─ LuauThenExpression [27..34]
  │   │       │   │   │   │   │       │   │   ├─ LuauThenExpression_begin 27
  │   │       │   │   │   │   │       │   │   ├─ LuauThenExpression_content [27..33]
  │   │       │   │   │   │   │       │   │   │   ├─ LuauThenOperator [27..32]
@@ -90,8 +90,10 @@ sparkdown [0..375]
  │   │       │   │   │   │   │       │   │   │   └─ LuauNumericDecimal [32..33]
  │   │       │   │   │   │   │       │   │   │       ├─ LuauNumericDecimal_c1 [32..33]: "1"
  │   │       │   │   │   │   │       │   │   │       └─ LuauNumericDecimal_c2 33
- │   │       │   │   │   │   │       │   │   └─ LuauThenExpression_end 33
- │   │       │   │   │   │   │       │   ├─ RequiredWhitespace [33..34]: " "
+ │   │       │   │   │   │   │       │   │   └─ LuauThenExpression_end [33..34]
+ │   │       │   │   │   │   │       │   │       ├─ LuauThenExpression_end_c1 [33..34]
+ │   │       │   │   │   │   │       │   │       │   └─ RequiredWhitespace [33..34]: " "
+ │   │       │   │   │   │   │       │   │       └─ LuauThenExpression_end_c2 34
  │   │       │   │   │   │   │       │   └─ LuauElseExpression [34..42]
  │   │       │   │   │   │   │       │       ├─ LuauElseExpression_begin 34
  │   │       │   │   │   │   │       │       ├─ LuauElseExpression_content [34..42]
@@ -99,8 +101,9 @@ sparkdown [0..375]
  │   │       │   │   │   │   │       │       │   │   ├─ LuauElseOperator_begin [34..39]
  │   │       │   │   │   │   │       │       │   │   │   ├─ LuauElseOperator_begin_c1 [34..38]
  │   │       │   │   │   │   │       │       │   │   │   │   └─ LuauElseKeyword [34..38]: "else"
- │   │       │   │   │   │   │       │       │   │   │   └─ LuauElseOperator_begin_c2 [38..39]
- │   │       │   │   │   │   │       │       │   │   │       └─ OptionalWhitespace [38..39]: " "
+ │   │       │   │   │   │   │       │       │   │   │   ├─ LuauElseOperator_begin_c2 [38..39]
+ │   │       │   │   │   │   │       │       │   │   │   │   └─ OptionalWhitespace [38..39]: " "
+ │   │       │   │   │   │   │       │       │   │   │   └─ LuauElseOperator_begin_c3 39
  │   │       │   │   │   │   │       │       │   │   └─ LuauElseOperator_end 39
  │   │       │   │   │   │   │       │       │   └─ LuauNil [39..42]
  │   │       │   │   │   │   │       │       │       ├─ LuauNil_c1 [39..42]: "nil"
@@ -184,7 +187,7 @@ sparkdown [0..375]
  │   │       │   │   │       │   │   │       │   │       ├─ LuauTernaryExpressionCondition_end_c1 [71..72]
  │   │       │   │   │       │   │   │       │   │       │   └─ OptionalWhitespace [71..72]: " "
  │   │       │   │   │       │   │   │       │   │       └─ LuauTernaryExpressionCondition_end_c2 72
- │   │       │   │   │       │   │   │       │   ├─ LuauThenExpression [72..80]
+ │   │       │   │   │       │   │   │       │   ├─ LuauThenExpression [72..81]
  │   │       │   │   │       │   │   │       │   │   ├─ LuauThenExpression_begin 72
  │   │       │   │   │       │   │   │       │   │   ├─ LuauThenExpression_content [72..80]
  │   │       │   │   │       │   │   │       │   │   │   ├─ LuauThenOperator [72..77]
@@ -198,8 +201,10 @@ sparkdown [0..375]
  │   │       │   │   │       │   │   │       │   │   │   └─ LuauNil [77..80]
  │   │       │   │   │       │   │   │       │   │   │       ├─ LuauNil_c1 [77..80]: "nil"
  │   │       │   │   │       │   │   │       │   │   │       └─ LuauNil_c2 80
- │   │       │   │   │       │   │   │       │   │   └─ LuauThenExpression_end 80
- │   │       │   │   │       │   │   │       │   ├─ RequiredWhitespace [80..81]: " "
+ │   │       │   │   │       │   │   │       │   │   └─ LuauThenExpression_end [80..81]
+ │   │       │   │   │       │   │   │       │   │       ├─ LuauThenExpression_end_c1 [80..81]
+ │   │       │   │   │       │   │   │       │   │       │   └─ RequiredWhitespace [80..81]: " "
+ │   │       │   │   │       │   │   │       │   │       └─ LuauThenExpression_end_c2 81
  │   │       │   │   │       │   │   │       │   └─ LuauElseExpression [81..87]
  │   │       │   │   │       │   │   │       │       ├─ LuauElseExpression_begin 81
  │   │       │   │   │       │   │   │       │       ├─ LuauElseExpression_content [81..87]
@@ -207,8 +212,9 @@ sparkdown [0..375]
  │   │       │   │   │       │   │   │       │       │   │   ├─ LuauElseOperator_begin [81..86]
  │   │       │   │   │       │   │   │       │       │   │   │   ├─ LuauElseOperator_begin_c1 [81..85]
  │   │       │   │   │       │   │   │       │       │   │   │   │   └─ LuauElseKeyword [81..85]: "else"
- │   │       │   │   │       │   │   │       │       │   │   │   └─ LuauElseOperator_begin_c2 [85..86]
- │   │       │   │   │       │   │   │       │       │   │   │       └─ OptionalWhitespace [85..86]: " "
+ │   │       │   │   │       │   │   │       │       │   │   │   ├─ LuauElseOperator_begin_c2 [85..86]
+ │   │       │   │   │       │   │   │       │       │   │   │   │   └─ OptionalWhitespace [85..86]: " "
+ │   │       │   │   │       │   │   │       │       │   │   │   └─ LuauElseOperator_begin_c3 86
  │   │       │   │   │       │   │   │       │       │   │   └─ LuauElseOperator_end 86
  │   │       │   │   │       │   │   │       │       │   └─ LuauNumericDecimal [86..87]
  │   │       │   │   │       │   │   │       │       │       ├─ LuauNumericDecimal_c1 [86..87]: "2"
@@ -316,7 +322,7 @@ sparkdown [0..375]
  │   │       │   │   │   │   │       │   │       ├─ LuauTernaryExpressionCondition_end_c1 [125..126]
  │   │       │   │   │   │   │       │   │       │   └─ OptionalWhitespace [125..126]: " "
  │   │       │   │   │   │   │       │   │       └─ LuauTernaryExpressionCondition_end_c2 126
- │   │       │   │   │   │   │       │   ├─ LuauThenExpression [126..135]
+ │   │       │   │   │   │   │       │   ├─ LuauThenExpression [126..136]
  │   │       │   │   │   │   │       │   │   ├─ LuauThenExpression_begin 126
  │   │       │   │   │   │   │       │   │   ├─ LuauThenExpression_content [126..135]
  │   │       │   │   │   │   │       │   │   │   ├─ LuauThenOperator [126..131]
@@ -330,8 +336,10 @@ sparkdown [0..375]
  │   │       │   │   │   │   │       │   │   │   └─ LuauBoolean [131..135]
  │   │       │   │   │   │   │       │   │   │       ├─ LuauBoolean_c1 [131..135]: "true"
  │   │       │   │   │   │   │       │   │   │       └─ LuauBoolean_c2 135
- │   │       │   │   │   │   │       │   │   └─ LuauThenExpression_end 135
- │   │       │   │   │   │   │       │   ├─ RequiredWhitespace [135..136]: " "
+ │   │       │   │   │   │   │       │   │   └─ LuauThenExpression_end [135..136]
+ │   │       │   │   │   │   │       │   │       ├─ LuauThenExpression_end_c1 [135..136]
+ │   │       │   │   │   │   │       │   │       │   └─ RequiredWhitespace [135..136]: " "
+ │   │       │   │   │   │   │       │   │       └─ LuauThenExpression_end_c2 136
  │   │       │   │   │   │   │       │   └─ LuauElseExpression [136..146]
  │   │       │   │   │   │   │       │       ├─ LuauElseExpression_begin 136
  │   │       │   │   │   │   │       │       ├─ LuauElseExpression_content [136..146]
@@ -339,8 +347,9 @@ sparkdown [0..375]
  │   │       │   │   │   │   │       │       │   │   ├─ LuauElseOperator_begin [136..141]
  │   │       │   │   │   │   │       │       │   │   │   ├─ LuauElseOperator_begin_c1 [136..140]
  │   │       │   │   │   │   │       │       │   │   │   │   └─ LuauElseKeyword [136..140]: "else"
- │   │       │   │   │   │   │       │       │   │   │   └─ LuauElseOperator_begin_c2 [140..141]
- │   │       │   │   │   │   │       │       │   │   │       └─ OptionalWhitespace [140..141]: " "
+ │   │       │   │   │   │   │       │       │   │   │   ├─ LuauElseOperator_begin_c2 [140..141]
+ │   │       │   │   │   │   │       │       │   │   │   │   └─ OptionalWhitespace [140..141]: " "
+ │   │       │   │   │   │   │       │       │   │   │   └─ LuauElseOperator_begin_c3 141
  │   │       │   │   │   │   │       │       │   │   └─ LuauElseOperator_end 141
  │   │       │   │   │   │   │       │       │   └─ LuauBoolean [141..146]
  │   │       │   │   │   │   │       │       │       ├─ LuauBoolean_c1 [141..146]: "false"
@@ -467,7 +476,7 @@ sparkdown [0..375]
  │   │       │   │   │       │       │       │   │   │       │   │       ├─ LuauTernaryExpressionCondition_end_c1 [186..187]
  │   │       │   │   │       │       │       │   │   │       │   │       │   └─ OptionalWhitespace [186..187]: " "
  │   │       │   │   │       │       │       │   │   │       │   │       └─ LuauTernaryExpressionCondition_end_c2 187
- │   │       │   │   │       │       │       │   │   │       │   ├─ LuauThenExpression [187..197]
+ │   │       │   │   │       │       │       │   │   │       │   ├─ LuauThenExpression [187..198]
  │   │       │   │   │       │       │       │   │   │       │   │   ├─ LuauThenExpression_begin 187
  │   │       │   │   │       │       │       │   │   │       │   │   ├─ LuauThenExpression_content [187..197]
  │   │       │   │   │       │       │       │   │   │       │   │   │   ├─ LuauThenOperator [187..192]
@@ -481,8 +490,10 @@ sparkdown [0..375]
  │   │       │   │   │       │       │       │   │   │       │   │   │   └─ LuauBoolean [192..197]
  │   │       │   │   │       │       │       │   │   │       │   │   │       ├─ LuauBoolean_c1 [192..197]: "false"
  │   │       │   │   │       │       │       │   │   │       │   │   │       └─ LuauBoolean_c2 197
- │   │       │   │   │       │       │       │   │   │       │   │   └─ LuauThenExpression_end 197
- │   │       │   │   │       │       │       │   │   │       │   ├─ RequiredWhitespace [197..198]: " "
+ │   │       │   │   │       │       │       │   │   │       │   │   └─ LuauThenExpression_end [197..198]
+ │   │       │   │   │       │       │       │   │   │       │   │       ├─ LuauThenExpression_end_c1 [197..198]
+ │   │       │   │   │       │       │       │   │   │       │   │       │   └─ RequiredWhitespace [197..198]: " "
+ │   │       │   │   │       │       │       │   │   │       │   │       └─ LuauThenExpression_end_c2 198
  │   │       │   │   │       │       │       │   │   │       │   └─ LuauElseExpression [198..207]
  │   │       │   │   │       │       │       │   │   │       │       ├─ LuauElseExpression_begin 198
  │   │       │   │   │       │       │       │   │   │       │       ├─ LuauElseExpression_content [198..207]
@@ -490,8 +501,9 @@ sparkdown [0..375]
  │   │       │   │   │       │       │       │   │   │       │       │   │   ├─ LuauElseOperator_begin [198..203]
  │   │       │   │   │       │       │       │   │   │       │       │   │   │   ├─ LuauElseOperator_begin_c1 [198..202]
  │   │       │   │   │       │       │       │   │   │       │       │   │   │   │   └─ LuauElseKeyword [198..202]: "else"
- │   │       │   │   │       │       │       │   │   │       │       │   │   │   └─ LuauElseOperator_begin_c2 [202..203]
- │   │       │   │   │       │       │       │   │   │       │       │   │   │       └─ OptionalWhitespace [202..203]: " "
+ │   │       │   │   │       │       │       │   │   │       │       │   │   │   ├─ LuauElseOperator_begin_c2 [202..203]
+ │   │       │   │   │       │       │       │   │   │       │       │   │   │   │   └─ OptionalWhitespace [202..203]: " "
+ │   │       │   │   │       │       │       │   │   │       │       │   │   │   └─ LuauElseOperator_begin_c3 203
  │   │       │   │   │       │       │       │   │   │       │       │   │   └─ LuauElseOperator_end 203
  │   │       │   │   │       │       │       │   │   │       │       │   └─ LuauBoolean [203..207]
  │   │       │   │   │       │       │       │   │   │       │       │       ├─ LuauBoolean_c1 [203..207]: "true"
@@ -502,7 +514,7 @@ sparkdown [0..375]
  │   │       │   │   │       │       │       │   │       ├─ LuauTernaryExpressionCondition_end_c1 [207..208]
  │   │       │   │   │       │       │       │   │       │   └─ OptionalWhitespace [207..208]: " "
  │   │       │   │   │       │       │       │   │       └─ LuauTernaryExpressionCondition_end_c2 208
- │   │       │   │   │       │       │       │   ├─ LuauThenExpression [208..215]
+ │   │       │   │   │       │       │       │   ├─ LuauThenExpression [208..216]
  │   │       │   │   │       │       │       │   │   ├─ LuauThenExpression_begin 208
  │   │       │   │   │       │       │       │   │   ├─ LuauThenExpression_content [208..215]
  │   │       │   │   │       │       │       │   │   │   ├─ LuauThenOperator [208..213]
@@ -516,8 +528,10 @@ sparkdown [0..375]
  │   │       │   │   │       │       │       │   │   │   └─ LuauNumericDecimal [213..215]
  │   │       │   │   │       │       │       │   │   │       ├─ LuauNumericDecimal_c1 [213..215]: "10"
  │   │       │   │   │       │       │       │   │   │       └─ LuauNumericDecimal_c2 215
- │   │       │   │   │       │       │       │   │   └─ LuauThenExpression_end 215
- │   │       │   │   │       │       │       │   ├─ RequiredWhitespace [215..216]: " "
+ │   │       │   │   │       │       │       │   │   └─ LuauThenExpression_end [215..216]
+ │   │       │   │   │       │       │       │   │       ├─ LuauThenExpression_end_c1 [215..216]
+ │   │       │   │   │       │       │       │   │       │   └─ RequiredWhitespace [215..216]: " "
+ │   │       │   │   │       │       │       │   │       └─ LuauThenExpression_end_c2 216
  │   │       │   │   │       │       │       │   └─ LuauElseExpression [216..223]
  │   │       │   │   │       │       │       │       ├─ LuauElseExpression_begin 216
  │   │       │   │   │       │       │       │       ├─ LuauElseExpression_content [216..223]
@@ -525,8 +539,9 @@ sparkdown [0..375]
  │   │       │   │   │       │       │       │       │   │   ├─ LuauElseOperator_begin [216..221]
  │   │       │   │   │       │       │       │       │   │   │   ├─ LuauElseOperator_begin_c1 [216..220]
  │   │       │   │   │       │       │       │       │   │   │   │   └─ LuauElseKeyword [216..220]: "else"
- │   │       │   │   │       │       │       │       │   │   │   └─ LuauElseOperator_begin_c2 [220..221]
- │   │       │   │   │       │       │       │       │   │   │       └─ OptionalWhitespace [220..221]: " "
+ │   │       │   │   │       │       │       │       │   │   │   ├─ LuauElseOperator_begin_c2 [220..221]
+ │   │       │   │   │       │       │       │       │   │   │   │   └─ OptionalWhitespace [220..221]: " "
+ │   │       │   │   │       │       │       │       │   │   │   └─ LuauElseOperator_begin_c3 221
  │   │       │   │   │       │       │       │       │   │   └─ LuauElseOperator_end 221
  │   │       │   │   │       │       │       │       │   └─ LuauNumericDecimal [221..223]
  │   │       │   │   │       │       │       │       │       ├─ LuauNumericDecimal_c1 [221..223]: "20"
@@ -576,7 +591,7 @@ sparkdown [0..375]
  │   │       │   │   │   │   │       │   │       ├─ LuauTernaryExpressionCondition_end_c1 [233..234]
  │   │       │   │   │   │   │       │   │       │   └─ OptionalWhitespace [233..234]: " "
  │   │       │   │   │   │   │       │   │       └─ LuauTernaryExpressionCondition_end_c2 234
- │   │       │   │   │   │   │       │   ├─ LuauThenExpression [234..242]
+ │   │       │   │   │   │   │       │   ├─ LuauThenExpression [234..243]
  │   │       │   │   │   │   │       │   │   ├─ LuauThenExpression_begin 234
  │   │       │   │   │   │   │       │   │   ├─ LuauThenExpression_content [234..242]
  │   │       │   │   │   │   │       │   │   │   ├─ LuauThenOperator [234..239]
@@ -590,8 +605,10 @@ sparkdown [0..375]
  │   │       │   │   │   │   │       │   │   │   └─ LuauNil [239..242]
  │   │       │   │   │   │   │       │   │   │       ├─ LuauNil_c1 [239..242]: "nil"
  │   │       │   │   │   │   │       │   │   │       └─ LuauNil_c2 242
- │   │       │   │   │   │   │       │   │   └─ LuauThenExpression_end 242
- │   │       │   │   │   │   │       │   ├─ RequiredWhitespace [242..243]: " "
+ │   │       │   │   │   │   │       │   │   └─ LuauThenExpression_end [242..243]
+ │   │       │   │   │   │   │       │   │       ├─ LuauThenExpression_end_c1 [242..243]
+ │   │       │   │   │   │   │       │   │       │   └─ RequiredWhitespace [242..243]: " "
+ │   │       │   │   │   │   │       │   │       └─ LuauThenExpression_end_c2 243
  │   │       │   │   │   │   │       │   ├─ LuauTernaryElseifClause [243..256]
  │   │       │   │   │   │   │       │   │   ├─ LuauTernaryElseifClause_begin [243..249]
  │   │       │   │   │   │   │       │   │   │   └─ LuauTernaryElseifClause_begin_c1 [243..249]
@@ -629,7 +646,7 @@ sparkdown [0..375]
  │   │       │   │   │   │   │       │   │   │           │   └─ OptionalWhitespace [255..256]: " "
  │   │       │   │   │   │   │       │   │   │           └─ LuauTernaryExpressionCondition_end_c2 256
  │   │       │   │   │   │   │       │   │   └─ LuauTernaryElseifClause_end 256
- │   │       │   │   │   │   │       │   ├─ LuauThenExpression [256..262]
+ │   │       │   │   │   │   │       │   ├─ LuauThenExpression [256..263]
  │   │       │   │   │   │   │       │   │   ├─ LuauThenExpression_begin 256
  │   │       │   │   │   │   │       │   │   ├─ LuauThenExpression_content [256..262]
  │   │       │   │   │   │   │       │   │   │   ├─ LuauThenOperator [256..261]
@@ -643,8 +660,10 @@ sparkdown [0..375]
  │   │       │   │   │   │   │       │   │   │   └─ LuauNumericDecimal [261..262]
  │   │       │   │   │   │   │       │   │   │       ├─ LuauNumericDecimal_c1 [261..262]: "3"
  │   │       │   │   │   │   │       │   │   │       └─ LuauNumericDecimal_c2 262
- │   │       │   │   │   │   │       │   │   └─ LuauThenExpression_end 262
- │   │       │   │   │   │   │       │   ├─ RequiredWhitespace [262..263]: " "
+ │   │       │   │   │   │   │       │   │   └─ LuauThenExpression_end [262..263]
+ │   │       │   │   │   │   │       │   │       ├─ LuauThenExpression_end_c1 [262..263]
+ │   │       │   │   │   │   │       │   │       │   └─ RequiredWhitespace [262..263]: " "
+ │   │       │   │   │   │   │       │   │       └─ LuauThenExpression_end_c2 263
  │   │       │   │   │   │   │       │   └─ LuauElseExpression [263..271]
  │   │       │   │   │   │   │       │       ├─ LuauElseExpression_begin 263
  │   │       │   │   │   │   │       │       ├─ LuauElseExpression_content [263..271]
@@ -652,8 +671,9 @@ sparkdown [0..375]
  │   │       │   │   │   │   │       │       │   │   ├─ LuauElseOperator_begin [263..268]
  │   │       │   │   │   │   │       │       │   │   │   ├─ LuauElseOperator_begin_c1 [263..267]
  │   │       │   │   │   │   │       │       │   │   │   │   └─ LuauElseKeyword [263..267]: "else"
- │   │       │   │   │   │   │       │       │   │   │   └─ LuauElseOperator_begin_c2 [267..268]
- │   │       │   │   │   │   │       │       │   │   │       └─ OptionalWhitespace [267..268]: " "
+ │   │       │   │   │   │   │       │       │   │   │   ├─ LuauElseOperator_begin_c2 [267..268]
+ │   │       │   │   │   │   │       │       │   │   │   │   └─ OptionalWhitespace [267..268]: " "
+ │   │       │   │   │   │   │       │       │   │   │   └─ LuauElseOperator_begin_c3 268
  │   │       │   │   │   │   │       │       │   │   └─ LuauElseOperator_end 268
  │   │       │   │   │   │   │       │       │   └─ LuauNil [268..271]
  │   │       │   │   │   │   │       │       │       ├─ LuauNil_c1 [268..271]: "nil"
@@ -758,7 +778,7 @@ sparkdown [0..375]
  │   │       │   │   │       │       │       │   │       ├─ LuauTernaryExpressionCondition_end_c1 [309..310]
  │   │       │   │   │       │       │       │   │       │   └─ OptionalWhitespace [309..310]: " "
  │   │       │   │   │       │       │       │   │       └─ LuauTernaryExpressionCondition_end_c2 310
- │   │       │   │   │       │       │       │   ├─ LuauThenExpression [310..316]
+ │   │       │   │   │       │       │       │   ├─ LuauThenExpression [310..317]
  │   │       │   │   │       │       │       │   │   ├─ LuauThenExpression_begin 310
  │   │       │   │   │       │       │       │   │   ├─ LuauThenExpression_content [310..316]
  │   │       │   │   │       │       │       │   │   │   ├─ LuauThenOperator [310..315]
@@ -772,8 +792,10 @@ sparkdown [0..375]
  │   │       │   │   │       │       │       │   │   │   └─ LuauNumericDecimal [315..316]
  │   │       │   │   │       │       │       │   │   │       ├─ LuauNumericDecimal_c1 [315..316]: "1"
  │   │       │   │   │       │       │       │   │   │       └─ LuauNumericDecimal_c2 316
- │   │       │   │   │       │       │       │   │   └─ LuauThenExpression_end 316
- │   │       │   │   │       │       │       │   ├─ RequiredWhitespace [316..317]: " "
+ │   │       │   │   │       │       │       │   │   └─ LuauThenExpression_end [316..317]
+ │   │       │   │   │       │       │       │   │       ├─ LuauThenExpression_end_c1 [316..317]
+ │   │       │   │   │       │       │       │   │       │   └─ RequiredWhitespace [316..317]: " "
+ │   │       │   │   │       │       │       │   │       └─ LuauThenExpression_end_c2 317
  │   │       │   │   │       │       │       │   ├─ LuauTernaryElseifClause [317..357]
  │   │       │   │   │       │       │       │   │   ├─ LuauTernaryElseifClause_begin [317..323]
  │   │       │   │   │       │       │       │   │   │   └─ LuauTernaryElseifClause_begin_c1 [317..323]
@@ -845,7 +867,7 @@ sparkdown [0..375]
  │   │       │   │   │       │       │       │   │   │           │   └─ OptionalWhitespace [356..357]: " "
  │   │       │   │   │       │       │       │   │   │           └─ LuauTernaryExpressionCondition_end_c2 357
  │   │       │   │   │       │       │       │   │   └─ LuauTernaryElseifClause_end 357
- │   │       │   │   │       │       │       │   ├─ LuauThenExpression [357..363]
+ │   │       │   │   │       │       │       │   ├─ LuauThenExpression [357..364]
  │   │       │   │   │       │       │       │   │   ├─ LuauThenExpression_begin 357
  │   │       │   │   │       │       │       │   │   ├─ LuauThenExpression_content [357..363]
  │   │       │   │   │       │       │       │   │   │   ├─ LuauThenOperator [357..362]
@@ -859,8 +881,10 @@ sparkdown [0..375]
  │   │       │   │   │       │       │       │   │   │   └─ LuauNumericDecimal [362..363]
  │   │       │   │   │       │       │       │   │   │       ├─ LuauNumericDecimal_c1 [362..363]: "2"
  │   │       │   │   │       │       │       │   │   │       └─ LuauNumericDecimal_c2 363
- │   │       │   │   │       │       │       │   │   └─ LuauThenExpression_end 363
- │   │       │   │   │       │       │       │   ├─ RequiredWhitespace [363..364]: " "
+ │   │       │   │   │       │       │       │   │   └─ LuauThenExpression_end [363..364]
+ │   │       │   │   │       │       │       │   │       ├─ LuauThenExpression_end_c1 [363..364]
+ │   │       │   │   │       │       │       │   │       │   └─ RequiredWhitespace [363..364]: " "
+ │   │       │   │   │       │       │       │   │       └─ LuauThenExpression_end_c2 364
  │   │       │   │   │       │       │       │   └─ LuauElseExpression [364..370]
  │   │       │   │   │       │       │       │       ├─ LuauElseExpression_begin 364
  │   │       │   │   │       │       │       │       ├─ LuauElseExpression_content [364..370]
@@ -868,8 +892,9 @@ sparkdown [0..375]
  │   │       │   │   │       │       │       │       │   │   ├─ LuauElseOperator_begin [364..369]
  │   │       │   │   │       │       │       │       │   │   │   ├─ LuauElseOperator_begin_c1 [364..368]
  │   │       │   │   │       │       │       │       │   │   │   │   └─ LuauElseKeyword [364..368]: "else"
- │   │       │   │   │       │       │       │       │   │   │   └─ LuauElseOperator_begin_c2 [368..369]
- │   │       │   │   │       │       │       │       │   │   │       └─ OptionalWhitespace [368..369]: " "
+ │   │       │   │   │       │       │       │       │   │   │   ├─ LuauElseOperator_begin_c2 [368..369]
+ │   │       │   │   │       │       │       │       │   │   │   │   └─ OptionalWhitespace [368..369]: " "
+ │   │       │   │   │       │       │       │       │   │   │   └─ LuauElseOperator_begin_c3 369
  │   │       │   │   │       │       │       │       │   │   └─ LuauElseOperator_end 369
  │   │       │   │   │       │       │       │       │   └─ LuauNumericDecimal [369..370]
  │   │       │   │   │       │       │       │       │       ├─ LuauNumericDecimal_c1 [369..370]: "3"

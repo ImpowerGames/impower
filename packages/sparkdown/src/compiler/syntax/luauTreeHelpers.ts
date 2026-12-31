@@ -239,6 +239,32 @@ export function pictureReferenceAround<N extends SyntaxNodeLike>(name: N): NodeO
   return reference?.name === "LuauPictureReference" ? (reference as NodeOf<N>) : null;
 }
 
+const UNFINISHED_METHOD_COLONS = nodeNameSet(["LuauNextLineMethodAccessor", "LuauTypeAnnotationMissingType"]);
+
+export const PICTURE_KIND = "image";
+
+function valueBefore(node: SyntaxNodeLike): SyntaxNodeLike | null {
+  let before = node.prevSibling;
+  while (before && isSyntaxTrivia(before)) before = before.prevSibling;
+  return before;
+}
+
+export function unfinishedPictureColon(
+  node: SyntaxNodeLike,
+  read: (from: number, to: number) => string,
+): { from: number; to: number } | null {
+  if (!UNFINISHED_METHOD_COLONS.has(node.name)) return null;
+  const part = node.parent;
+  if (!part || !isExplicitRuleName(part.name, "LuauAccessPart")) return null;
+  const property = valueBefore(part);
+  const kind = property && valueBefore(property);
+  if (!kind || valueBefore(kind) || property.firstChild?.name !== "LuauPropertyAccessor") return null;
+  if (kind.firstChild?.name !== "LuauVariable" || read(kind.from, kind.to).trim() !== PICTURE_KIND) return null;
+  if (getDescendent("LuauFunctionName", node)) return null;
+  const from = node.from + read(node.from, node.to).indexOf(":");
+  return { from, to: from + 1 };
+}
+
 export interface PictureReferenceParts {
   node: SyntaxNodeLike;
   kind: SyntaxNodeLike;

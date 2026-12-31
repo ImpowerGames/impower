@@ -50,7 +50,7 @@ The same run lists every directory under `<main checkout>.filer-jobs`, where `.a
 
 The same run lists the scratch the regression workflow and the test-suite runner write in two places, each row with its size, and `--apply` removes the removable ones and records them in the log. A `redgreen-*` directory under the main checkout's `.tmp/` holds a red/green run's snapshot and its `red.log` and `green.log`; it is removable once it was last written more than a day ago and the pid its `owner.json` names, the red/green run that made it, is not running. A run under the main checkout's `.git/test-suites/` is removable when its `run.json` reports the coordinator released it or names a coordinator pid that is dead, and no unfinished attempt's child pid is running; an unreadable `run.json` keeps it. With no `run.json` a run may be starting, so the folder stays until nothing in it was written for 24 hours; this holds for a direct run's folder too. An `impower-suite-direct-*` folder under the main checkout's `.tmp/` holds the logs of one `test-suite.mjs run` and goes by the same `run.json` rule, but only once that file was last written more than a day ago, since the session that ran it reads the logs afterwards. For all three, a process whose command line names the directory, or a process listing that failed, keeps it. A linked worktree's test-suite runs live in its own git dir and go with the worktree.
 
-The web editor and VS Code drivers' folders under the main checkout's `.tmp/` (`impower-measure-*`, `-diagnostics-*`, `-timing-*`, `-line-timing-*`, `-line-timing-out-*`, `-pacing-*`, `-desktop-*`, `-profile-*`, and Playwright's `playwright-artifacts-*` and `playwright_*dev_profile-*`), and the caches `tsx-*` and `node-compile-cache`, which tsx and Node rebuild, go once nothing in them was written for 24 hours and no process names them. A default report folder is one of these, so give a report you mean to keep an `--out`.
+The web editor and VS Code drivers' folders under the main checkout's `.tmp/` (`impower-measure-*`, `-diagnostics-*`, `-timing-*`, `-line-timing-*`, `-line-timing-out-*`, `-pacing-*`, `-desktop-*`, `-profile-*`, and [Playwright's `playwright-artifacts-*` and `playwright_*dev_profile-*`](#folders-of-a-killed-browser)), and the caches `tsx-*` and `node-compile-cache`, which tsx and Node rebuild, go once nothing in them was written for 24 hours and no process names them. A default report folder is one of these, so give a report you mean to keep an `--out`.
 
 Every other entry directly under the main checkout's `.tmp/`, a file or link included, is listed with its size and when anything in it was last written, and `--apply` keeps it: no rule says whose it is, so check it and delete it by hand. The `.gitignore` that keeps `.tmp/` out of Git is not listed. The tooling checks keep nothing here: each has a folder of its own in the system temp folder, below.
 
@@ -61,6 +61,7 @@ These folders serve every checkout, so no worktree's removal takes them. Each ha
 | Folder | Entries | Limit |
 | --- | --- | --- |
 | system temp | `impower-profile-*` (a measuring command's own browser or VS Code profile), `impower-desktop-*` (a VS Code `desktop` run without `--out`), and the drivers' scratch from before it moved into `.tmp/` | 24 hours |
+| system temp | `playwright-artifacts-*` and `playwright_<browser>dev_profile-*`, [the folders of a killed browser](#folders-of-a-killed-browser) | 24 hours |
 | system temp | `impower-check-<pid>-*`, a tooling check's scratch; kept while the check that made it runs | 24 hours |
 | `<system temp>/impower-vscode-test-web/projects` | one folder per port | 24 hours |
 | `<system temp>/impower-vscode-test-web/logs` | `serve-<port>.log`; kept while a server serves that port from the data folder | 24 hours |
@@ -71,6 +72,14 @@ These folders serve every checkout, so no worktree's removal takes them. Each ha
 A check under `.agents/test` keeps all its scratch in that one folder and removes it when it exits, passed or failed (`.agents/test/scripts/fixtures/own-temp.mjs`), so only a stopped check, or one whose folder something still held, leaves one. A repository inside it does not keep it, since the check made it, unless that repository has a worktree outside the folder; a worktree of this or another repository does.
 
 Directories get a row each. Files get one row with their count and total size, plus a row for each file that is kept past its limit or could not be removed. Reservations, waiting rows and every other file in the test-suite folder are never touched. These profiles sit in the system temp folder because, when Windows long paths are off, Chromium's CacheStorage and VS Code's logs stop working under a path as long as a worktree's `.tmp/`. Only the command line reaches the test-suite folder; `IMPOWER_CLEAN_SUITE_ROOT` names another one for a check.
+
+### Folders of a killed browser
+
+Playwright makes a `playwright-artifacts-<6 characters>` folder for each browser it starts and, unless the script names a profile, a `playwright_<browser>dev_profile-<6 characters>` one. They go in the temp folder of the process that starts the browser, and Playwright deletes them when that browser ends normally. When the process is killed, by a `timeout` for one, they stay.
+
+The names are Playwright's, so another project on the computer can make them too. Removing them is still safe: a folder that nothing has written for 24 hours and no process names is a killed run's leftover, whoever started it. A browser's command line names its profile but not its artifacts folder, so the artifacts folder also stays while a browser under Playwright's control runs that started within three minutes of the folder being made, or whose age or the folder's cannot be read.
+
+The drivers, scripts that import them, and `scripts/test-suite.mjs` start their browsers with the checkout's `.tmp/` as the temp folder, where the same rule applies. A script that calls Playwright itself leaves its folders in the system temp folder.
 
 ## Killed review launchers
 

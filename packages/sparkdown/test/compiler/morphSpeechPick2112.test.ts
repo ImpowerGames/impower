@@ -3,7 +3,7 @@ import { SparkdownCompiler } from "../../src/compiler/SparkdownCompiler";
 import { channelRefs } from "../../src/morph/channel";
 import directiveSyntax from "../../src/compiler/validators/syntax/directiveSyntax.diagnostics";
 import strayClauses from "../../src/compiler/validators/syntax/strayClauses.diagnostics";
-import { coded, isCoded, reportText } from "../reportText";
+import { coded, isCoded, reportText, reported } from "../reportText";
 
 const URI = "file:///main.sd";
 
@@ -120,8 +120,9 @@ function diagnosticsOf(text: string, images?: Record<string, string>) {
   });
 }
 
-const about = (text: string, pattern: RegExp, images?: Record<string, string>) =>
-  diagnosticsOf(text, images).filter((d) => pattern.test(d.message));
+const about = (text: string, codes: readonly string[], images?: Record<string, string>) => diagnosticsOf(text, images).filter((d) => isCoded(d.message, ...codes));
+
+const COMPETING = ["competing-speech-morphs", "competing-speech-morphs-on-images", "competing-default-speech-morphs", "competing-default-speech-morphs-on-images"];
 
 describe("the `morph` clause and `default = true` (I-2112)", () => {
   test("the program lists every speech morph that plays on a look, and its write carries the default", () => {
@@ -142,7 +143,7 @@ describe("the `morph` clause and `default = true` (I-2112)", () => {
     expect(program.morphs!.speech!["talk_gritted"]).toEqual({});
     expect((program.context as any).morph.talk.default).toBe(true);
     expect((program.context as any).morph.talk_gritted.default).toBeUndefined();
-    expect(about(story(`${TALK}\n${GRITTED}`, "  [[bunny]]"), /nothing plays there/)).toEqual([]);
+    expect(about(story(`${TALK}\n${GRITTED}`, "  [[bunny]]"), COMPETING)).toEqual([]);
   });
 
   test("a child of a `default = true` morph that is not a speech morph is not reported for its parent's mark", () => {
@@ -150,29 +151,29 @@ describe("the `morph` clause and `default = true` (I-2112)", () => {
       `${BLINK.replace("define morph.blink {\n", "define morph.blink {\n  default = true\n")}\ndefine morph.blink_slow as blink {\n  blend = "fade"\n}\n`,
       "  [[bunny]]",
     );
-    const reported = about(text, /`default` marks the speech morph/);
-    expect(reported).toEqual([
+    const found = about(text, ["default-outside-speech-morph"]);
+    expect(found).toEqual([
       expect.objectContaining({ severity: 1, text: "default", line: 1 }),
     ]);
   });
 
   test("`default` on a morph that is not a speech morph is an error on the field", () => {
     const text = story(BLINK.replace("define morph.blink {\n", "define morph.blink {\n  default = false\n"), "  [[bunny]]");
-    expect(about(text, /`default` marks the speech morph/)).toEqual([
+    expect(about(text, ["default-outside-speech-morph"])).toEqual([
       expect.objectContaining({ severity: 1, text: "default" }),
     ]);
   });
 
   test("`default` takes `true` or `false`", () => {
     const text = story(speech("talk", "open", "  default = 1\n"), "  [[bunny]]");
-    expect(about(text, /is not a `default`/)).toEqual([
+    expect(about(text, ["invalid-default-mark"])).toEqual([
       expect.objectContaining({ severity: 1, text: "1" }),
     ]);
   });
 
   test("a clause naming an unknown morph is an error on the clause", () => {
     const text = story(TALK, "  [[bunny morph nope]]");
-    expect(about(text, /^morph-clause-unknown \{"name":"nope"\}$/)).toEqual([
+    expect(about(text, ["morph-clause-unknown"])).toEqual([
       expect.objectContaining({ severity: 1, text: "nope" }),
     ]);
   });
@@ -250,7 +251,7 @@ describe("the `morph` clause and `default = true` (I-2112)", () => {
 
   test("a clause naming a morph that is not a speech morph is an error on the clause", () => {
     const text = story(`${TALK}\n${BLINK}`, "  [[bunny morph blink]]");
-    expect(about(text, /^morph-clause-not-speech/)).toEqual([
+    expect(about(text, ["morph-clause-not-speech"])).toEqual([
       expect.objectContaining({ severity: 1, text: "blink" }),
     ]);
   });
@@ -258,7 +259,7 @@ describe("the `morph` clause and `default = true` (I-2112)", () => {
   test("a clause naming a speech morph that plays on no image in the directive is a warning", () => {
     const smile = speech("talk_smile", "open", '  when = "mouth.teeth"\n');
     const text = story(`${TALK}\n${smile}`, "  [[bunny morph talk_smile]]\n  [[bunny:mouth.teeth morph talk_smile]]");
-    expect(about(text, /^morph-clause-unplayed/)).toEqual([
+    expect(about(text, ["morph-clause-unplayed"])).toEqual([
       expect.objectContaining({ severity: 2, text: "talk_smile", line: text.split("\n").indexOf("  [[bunny morph talk_smile]]") }),
     ]);
   });
@@ -271,12 +272,11 @@ describe("the `morph` clause and `default = true` (I-2112)", () => {
 
   test("the ambiguous case is reported once on each morph and names an image", () => {
     const text = story(`${speech("talk", "open")}\n${speech("talk_gritted", "teeth")}`, "  [[bunny]]\n  [[rabbit]]");
-    const reported = about(text, /nothing plays there/, { bunny: FACE, rabbit: FACE });
-    expect(reported.map((d) => d.text).sort()).toEqual(["talk", "talk_gritted"]);
-    for (const d of reported) {
+    const found = about(text, COMPETING, { bunny: FACE, rabbit: FACE });
+    expect(found.map((d) => d.text).sort()).toEqual(["talk", "talk_gritted"]);
+    for (const d of found) {
       expect(d.severity).toBe(2);
-      expect(d.message).toContain("`talk` and `talk_gritted` play on `bunny` (and 1 more)");
-      expect(d.message).toContain("none is marked `default = true`");
+      expect(d.message).toEqual(reported("competing-speech-morphs-on-images", { morphs: "`talk` and `talk_gritted`", image: "bunny", images_more: 1 }));
     }
   });
 
@@ -295,9 +295,9 @@ describe("the `morph` clause and `default = true` (I-2112)", () => {
       speech("teeth_talk", "open", '  when = "mouth.teeth"\n'),
       `define filteredimage.bunny_teeth {\n  image = image.bunny\n  attributes = { "mouth.teeth" }\n}\n`,
     ].join("\n");
-    const reported = about(story(morphs, "  [[bunny]]\n  [[bunny_teeth]]"), /nothing plays there/);
-    expect(reported.map((d) => d.text).sort()).toEqual(["closed_talk", "talk", "teeth_talk"]);
-    expect(reported.find((d) => d.text === "talk")!.message).toContain("(and 1 more)");
+    const found = about(story(morphs, "  [[bunny]]\n  [[bunny_teeth]]"), COMPETING);
+    expect(found.map((d) => d.text).sort()).toEqual(["closed_talk", "talk", "teeth_talk"]);
+    expect(found.find((d) => d.text === "talk")!.message).toEqual(reported("competing-speech-morphs-on-images", { images_more: 1 }));
   });
 
   test("the same art in two images lists a reference for each, so each artwork gets its bake diagnostics", () => {
@@ -308,13 +308,13 @@ describe("the `morph` clause and `default = true` (I-2112)", () => {
 
   test("two morphs marked `default = true` on one look are the ambiguous case too", () => {
     const text = story(`${speech("talk", "open", "  default = true\n")}\n${speech("talk_gritted", "teeth", "  default = true\n")}`, "  [[bunny]]");
-    const reported = about(text, /nothing plays there/);
-    expect(reported).toHaveLength(2);
-    expect(reported[0]!.message).toContain("`talk` and `talk_gritted` are all marked `default = true`");
+    const found = about(text, COMPETING);
+    expect(found).toHaveLength(2);
+    expect(found[0]!.message).toEqual(reported("competing-default-speech-morphs", { morphs: "`talk` and `talk_gritted`", morphs_marked: "`talk` and `talk_gritted`" }));
   });
 
   test("a speech morph's override is not warned, whichever morph the clause chooses (I-2442)", () => {
     const text = story(`${TALK}\n${GRITTED}`, "  [[bunny:mouth.teeth]]\n  [[bunny:mouth.teeth morph none]]\n  [[bunny:mouth.teeth morph talk]]");
-    expect(about(text, /^hidden-look-option/)).toEqual([]);
+    expect(about(text, ["hidden-look-option"])).toEqual([]);
   });
 });

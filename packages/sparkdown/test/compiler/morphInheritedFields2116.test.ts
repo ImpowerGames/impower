@@ -2,9 +2,8 @@ import { describe, expect, test, vi } from "vitest";
 import { SparkdownCompiler } from "../../src/compiler/SparkdownCompiler";
 import { MORPH_OWN_FIELDS, MORPH_ROOT_FIELDS } from "../../src/compiler/morph/morphSchema";
 import { validateMorphDeclaration } from "../../src/compiler/morph/validateMorph";
-import { report } from "../../src/compiler/diagnostics/defineDiagnostics";
-import poseStates from "../../src/compiler/syntax/morphPoseStates.diagnostics";
-import { messageText } from "../reportText";
+import type { BlankValues } from "../../src/compiler/types/diagnosticTypes";
+import { coded, reportText } from "../reportText";
 
 vi.mock("../../src/compiler/morph/validateMorph", async (importOriginal) => {
   const actual = await importOriginal<typeof import("../../src/compiler/morph/validateMorph")>();
@@ -41,7 +40,7 @@ interface Row {
   inherited: string[];
   parent: string[];
   at: Placement;
-  prefixed: [prefix: string, message: string][];
+  prefixed: [inherited: string, written: string][];
 }
 
 const indent = (lines: string[]) => lines.map((line) => `  ${line}`);
@@ -57,14 +56,22 @@ const split = (fields: Field[], written: string[], inherited: string[], parent: 
   prefixed: [],
 });
 
-const from = (field: string) => `\`${field}\`, inherited from \`base\`: `;
+const from = (field: string, code: string, values: BlankValues): [string, string] => [
+  coded(`${code}-inherited-from-morph`, { field, parent: "base", ...values }),
+  coded(code, values),
+];
 
-const prefixed = (r: Row, ...pairs: [prefix: string, message: string][]): Row => ({ ...r, prefixed: pairs });
+const prefixed = (r: Row, ...pairs: [inherited: string, written: string][]): Row => ({ ...r, prefixed: pairs });
 
-const otherGroup = (name: string) =>
-  report(poseStates["pose-state-of-other-group"], { state: `eyes.${name}`, group_named: "eyes", group: "mouth", name, container: "eyes" }).message.value;
+const pose = (code: string, values: BlankValues, keyframe?: number): [string, string] => [
+  keyframe === undefined ? coded(`${code}-in-inherited-rest`, { ...values, parent: "base" }) : coded(`${code}-in-inherited-keyframe`, { ...values, parent: "base", keyframe }),
+  coded(code, values),
+];
 
-const NESTED = report(poseStates["nested-pose-state"], { state: "mouth.mouth.closed", group: "mouth" }).message.value;
+const otherGroup = (name: string, keyframe?: number) =>
+  pose("pose-state-of-other-group", { state: `eyes.${name}`, group_named: "eyes", group: "mouth", name, container: "eyes" }, keyframe);
+
+const nested = (keyframe?: number) => pose("nested-pose-state", { state: "mouth.mouth.closed", group: "mouth" }, keyframe);
 
 const ROWS: Row[] = [
   row("blend", 'blend = "cut"'),
@@ -80,12 +87,12 @@ const ROWS: Row[] = [
   row("spread", 'spread = "big"'),
   row("layers", "layers {", '  lips { spread = "1px" }', "}"),
   row("layers", "layers {", '  lips { blend = "jump" }', "}"),
-  prefixed(row("layers", "layers {", '  nose { method = "bend" }', "}"), [from("layers.nose"), "No image the morph applies to has a layer labelled `nose`."]),
+  prefixed(row("layers", "layers {", '  nose { method = "bend" }', "}"), from("layers.nose", "layer-in-no-image", { label: "nose" })),
   row("keyframes", ...KEYFRAMES.map((line) => line.slice(2))),
   row("keyframes", "keyframes {", '  (from) { mouth { state = "mouth.closed" } }', '  (to) { mouth { state = "mouth.open" } }', "}"),
-  prefixed(row("keyframes", "keyframes {", '  (from) { mouth { state = "closed" } }', '  (to) { mouth { state = "grin" } }', "}"), [from("keyframes"), "No image's `mouth` group has a `grin` state."]),
-  prefixed(row("keyframes", "keyframes {", '  (from) { mouth { state = "closed" } }', '  (to) { mouth { state = "eyes.open" } }', "}"), ["`keyframes` (keyframe 2), inherited from `base`: ", otherGroup("open")]),
-  prefixed(row("keyframes", "keyframes {", '  (from) { mouth { state = "closed" } }', '  (to) { hat { state = "on" } }', "}"), [from("keyframes"), "No image has a `hat` attribute group."]),
+  prefixed(row("keyframes", "keyframes {", '  (from) { mouth { state = "closed" } }', '  (to) { mouth { state = "grin" } }', "}"), from("keyframes", "state-in-no-image", { group: "mouth", state: "grin" })),
+  prefixed(row("keyframes", "keyframes {", '  (from) { mouth { state = "closed" } }', '  (to) { mouth { state = "eyes.open" } }', "}"), otherGroup("open", 2)),
+  prefixed(row("keyframes", "keyframes {", '  (from) { mouth { state = "closed" } }', '  (to) { hat { state = "on" } }', "}"), from("keyframes", "group-in-no-image", { group: "hat" })),
   row("keyframes", "keyframes {", '  (0%) { mouth { state = "closed" } }', '  (200%) { mouth { state = "open" } }', "}"),
   row("keyframes", "keyframes {", '  { offset = 0, mouth { state = "closed" } }', '  { offset = 2, mouth { state = "open" } }', "}"),
   row("keyframes", "keyframes {", '  (from) { mouth { state = "mouth." } }', '  (to) { mouth { state = "open" } }', "}"),
@@ -96,28 +103,28 @@ const ROWS: Row[] = [
   row("replay", "replay {", '  chance = "50%"', "}"),
   row("replay", "replay {", '  chance = "150%"', "}"),
   row("replay", "replay {", '  ["end"] = "50%"', "}"),
-  prefixed(row("clips", "clips {", '  { between { "nose" }, targets { "chin" } }', "}"), [from("clips"), "No image the morph applies to has a layer labelled `nose`."], [from("clips"), "No image the morph applies to has a layer labelled `chin`."]),
+  prefixed(row("clips", "clips {", '  { between { "nose" }, targets { "chin" } }', "}"), from("clips", "layer-in-no-image", { label: "nose" }), from("clips", "layer-in-no-image", { label: "chin" })),
   row("paints", "paints {", '  { targets { "lips" }, state = "mouth.open", fill = "red" }', "}"),
   row("paints", "paints {", '  { targets { "lips" }, state = "mouth.grin", fill = "red" }', "}"),
   row("when", 'when = "mouth.teeth"'),
-  prefixed(row("when", 'when = "eyes.shut"'), [from("when"), "No image's `eyes` group has a `shut` state."]),
+  prefixed(row("when", 'when = "eyes.shut"'), from("when", "state-in-no-image", { group: "eyes", state: "shut" })),
   row("when", 'when = "closed"'),
   row("when", "when {", '  "mouth.teeth"', '  "eyes.open"', "}"),
   row("unless", 'unless = "eyes.closed"'),
-  prefixed(row("unless", 'unless = "hat.on"'), [from("unless"), "No image `child` could play on has a `hat` attribute group."]),
+  prefixed(row("unless", 'unless = "hat.on"'), from("unless", "condition-in-no-image", { morph: "child", group: "hat" })),
   row("unless", "unless {", '  "eyes.closed"', '  "mouth.teeth"', "}"),
   row("rest", "rest {", '  mouth { state = "teeth" }', "}"),
   row("rest", "rest {", '  mouth { state = "mouth.teeth" }', "}"),
-  prefixed(row("rest", "rest {", '  mouth { state = "eyes.closed" }', "}"), [from("rest.mouth.state"), otherGroup("closed")]),
+  prefixed(row("rest", "rest {", '  mouth { state = "eyes.closed" }', "}"), otherGroup("closed")),
   row("rest", "rest {", '  mouth { state = "mouth." }', "}"),
   row("rest", "rest {", '  mouth { state = "teeth", translate = "0 2px" }', "}"),
-  prefixed(row("rest", "rest {", '  mouth { state = "grin" }', "}"), [from("rest.mouth"), "No image's `mouth` group has a `grin` state."]),
+  prefixed(row("rest", "rest {", '  mouth { state = "grin" }', "}"), from("rest.mouth", "state-in-no-image", { group: "mouth", state: "grin" })),
   row("rest", "rest {", '  eyes { state = "closed" }', "}"),
   row("rest", 'rest = "mouth.teeth"'),
-  prefixed(row("rest", "rest {", '  mouth { state = "mouth.mouth.closed" }', "}"), [from("rest.mouth.state"), NESTED]),
-  prefixed(row("keyframes", "keyframes {", '  (from) { mouth { state = "mouth.mouth.closed" } }', '  (to) { mouth { state = "open" } }', "}"), ["`keyframes` (keyframe 1), inherited from `base`: ", NESTED]),
-  prefixed(row("keyframes", "keyframes {", '  (from) { mouth { state = "closed", rotate = "bad" } }', '  (to) { mouth { state = "open" } }', "}"), [from("keyframes"), "No image the morph applies to has a layer labelled `mouth`."]),
-  prefixed(row("keyframes", "keyframes {", "  (from) { mouth = mouth.closed }", '  (to) { mouth { state = "open" } }', "}"), [from("keyframes"), "No image the morph applies to has a layer labelled `mouth`."]),
+  prefixed(row("rest", "rest {", '  mouth { state = "mouth.mouth.closed" }', "}"), nested()),
+  prefixed(row("keyframes", "keyframes {", '  (from) { mouth { state = "mouth.mouth.closed" } }', '  (to) { mouth { state = "open" } }', "}"), nested(1)),
+  prefixed(row("keyframes", "keyframes {", '  (from) { mouth { state = "closed", rotate = "bad" } }', '  (to) { mouth { state = "open" } }', "}"), from("keyframes", "layer-in-no-image", { label: "mouth" })),
+  prefixed(row("keyframes", "keyframes {", "  (from) { mouth = mouth.closed }", '  (to) { mouth { state = "open" } }', "}"), from("keyframes", "layer-in-no-image", { label: "mouth" })),
   row("clips", "clips {", '  { between { "lips" }, targets { "lips" } }', "}"),
   row("clips", "clips {", '  { between { "lips" }, targets { "lids" }, spread = "big" }', "}"),
   row("clips", "clips {", '  { between { "lips" } }', "}"),
@@ -135,7 +142,7 @@ const ROWS: Row[] = [
   split(["clips", "layers"], ["clips {", '  { between { "lips" }, targets { "lids" }, spread = "big" }', "}", "layers {", '  lips { spread = "big" }', "}"], [], ["clips {", '  { between { "lips" }, targets { "lids" }, spread = "big" }', "}", "layers {", '  lips { spread = "big" }', "}"]),
   prefixed(
     split(["layers"], ["layers {", '  lips { spread = "1px" }', '  constructor { blend = "jump" }', "}"], ["layers {", '  lips { spread = "1px" }', "}"], ["layers {", '  constructor { blend = "jump" }', "}"]),
-    [from("layers.constructor"), "No image the morph applies to has a layer labelled `constructor`."],
+    from("layers.constructor", "layer-in-no-image", { label: "constructor" }),
   ),
   split(["keyframes", "rest"], ["keyframes {", '  (from) { mouth { state = "closed" } }', '  (to) { mouth { state = "open" } }', "}", "rest {", '  eyes { state = "closed" }', "}"], [], ["keyframes {", '  (from) { mouth { state = "closed" } }', '  (to) { mouth { state = "open" } }', "}", "rest {", '  eyes { state = "closed" }', "}"]),
 ];
@@ -176,7 +183,7 @@ function diagnostics(program: ReturnType<typeof compile>, text: string, fieldLin
     .filter((d) => d.severity === 1 || d.severity === 2)
     .map((d) => {
       const { start, end } = d.range;
-      const message = messageText(d.message);
+      const message = reportText(d);
       const spanned = start.line === end.line ? lines[start.line]!.slice(start.character, end.character) : lines[start.line]!.slice(start.character);
       const where = fieldLines.has(start.line) ? "<field>" : start.line === 0 && spanned === "base" ? "as" : start.line === 0 && spanned === "child" ? "name" : spanned;
       return { where, severity: d.severity === 1 ? "error" : "warning", message };
@@ -220,9 +227,7 @@ describe("a field inherited from a parent the scripts do not write reads as the 
     const pairs = [...r.prefixed];
     const inheritedMessage = (message: string) => {
       const at = pairs.findIndex(([, said]) => said === message);
-      if (at < 0) return message;
-      const [prefix] = pairs.splice(at, 1)[0]!;
-      return `${prefix}${message}`;
+      return at < 0 ? message : pairs.splice(at, 1)[0]![0];
     };
     const expected = [
       ...writtenFound.filter((d) => d.where !== "<field>"),

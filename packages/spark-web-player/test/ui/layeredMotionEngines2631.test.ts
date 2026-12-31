@@ -16,7 +16,7 @@ const ENGINES: [string, BrowserType, "required" | "when installed"][] = [
 
 const CASES: [string, Record<string, string>][] = [
   ["translate, rotate and scale together", { translate: "24px -16px", rotate: "5deg", scale: "1.05" }],
-  ["a transform list", { transform: "rotate(-4deg) translate(20px, 12px) scale(0.95)" }],
+  ["several transform functions", { transform: "rotate(-4deg) translate(20px, 12px) scale(0.95)" }],
   ["a percentage translate", { translate: "5% -3%" }],
   ["an origin away from the centre", { rotate: "8deg", transform_origin: "60px 90px" }],
 ];

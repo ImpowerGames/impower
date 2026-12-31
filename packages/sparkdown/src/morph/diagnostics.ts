@@ -63,7 +63,7 @@ export function morphEditorDiagnostics(consumers: Iterable<MorphDiagnosticConsum
       const uri = morphDiagnosticUri(consumer, d);
       if (!uri) continue;
       const { code, severity } = d.report ?? d;
-      const key = JSON.stringify([uri, d.morphs, code, severity, d.layer, wordedText(d)]);
+      const key = JSON.stringify([uri, d.morphs, code, severity, d.layer, d.report ? d.report.values : d.message]);
       const group: Group = grouped.get(key) ?? { uri, diagnostic: d, variants: [] };
       if (!group.variants.includes(consumer.variant)) group.variants.push(consumer.variant);
       grouped.set(key, group);

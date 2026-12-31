@@ -7,7 +7,9 @@ const DAY_MS = 24 * HOUR_MS;
 
 export const SCRATCH_AGE_MS = DAY_MS;
 export const SCRATCH_NAME = /^impower-(?:measure|diagnostics|timing|line-timing|line-timing-out|pacing|desktop|profile)-[A-Za-z0-9]{6}$/;
-export const CHECKOUT_SCRATCH_NAME = new RegExp(`${SCRATCH_NAME.source}|^playwright-artifacts-[A-Za-z0-9]{6}$|^playwright_[a-z]+dev_profile-[A-Za-z0-9]{6}$|^tsx-[A-Za-z0-9._-]+$|^node-compile-cache$`);
+export const PLAYWRIGHT_ARTIFACTS_NAME = /^playwright-artifacts-[A-Za-z0-9]{6}$/;
+export const PLAYWRIGHT_SCRATCH_NAME = new RegExp(`${PLAYWRIGHT_ARTIFACTS_NAME.source}|^playwright_[a-z]+dev_profile-[A-Za-z0-9]{6}$`);
+export const CHECKOUT_SCRATCH_NAME = new RegExp(`${SCRATCH_NAME.source}|^tsx-[A-Za-z0-9._-]+$|^node-compile-cache$`);
 
 export const scratchPrefix = (name) => path.join(worktreeTempDir(), `impower-${name}-`);
 export const scratchDir = (name) => fs.mkdtempSync(scratchPrefix(name));

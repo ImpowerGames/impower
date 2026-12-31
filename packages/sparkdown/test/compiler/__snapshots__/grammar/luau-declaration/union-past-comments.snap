@@ -955,7 +955,7 @@ sparkdown [0..492]
  │   │       │   │   │       │   │       ├─ LuauTernaryExpressionCondition_end_c1 [378..379]
  │   │       │   │   │       │   │       │   └─ OptionalWhitespace [378..379]: " "
  │   │       │   │   │       │   │       └─ LuauTernaryExpressionCondition_end_c2 379
- │   │       │   │   │       │   ├─ LuauThenExpression [379..392]
+ │   │       │   │   │       │   ├─ LuauThenExpression [379..396]
  │   │       │   │   │       │   │   ├─ LuauThenExpression_begin 379
  │   │       │   │   │       │   │   ├─ LuauThenExpression_content [379..392]
  │   │       │   │   │       │   │   │   ├─ LuauThenNextLineArm [379..391]
@@ -977,8 +977,10 @@ sparkdown [0..492]
  │   │       │   │   │       │   │   │   │   │       └─ LuauNumericDecimal_c2 391
  │   │       │   │   │       │   │   │   │   └─ LuauThenNextLineArm_end 391
  │   │       │   │   │       │   │   │   └─ Newline [391..392]: "\n"
- │   │       │   │   │       │   │   └─ LuauThenExpression_end 392
- │   │       │   │   │       │   ├─ RequiredWhitespace [392..396]: "    "
+ │   │       │   │   │       │   │   └─ LuauThenExpression_end [392..396]
+ │   │       │   │   │       │   │       ├─ LuauThenExpression_end_c1 [392..396]
+ │   │       │   │   │       │   │       │   └─ RequiredWhitespace [392..396]: "    "
+ │   │       │   │   │       │   │       └─ LuauThenExpression_end_c2 396
  │   │       │   │   │       │   └─ LuauElseExpression [396..408]
  │   │       │   │   │       │       ├─ LuauElseExpression_begin 396
  │   │       │   │   │       │       ├─ LuauElseExpression_content [396..408]
@@ -986,8 +988,9 @@ sparkdown [0..492]
  │   │       │   │   │       │       │   │   ├─ LuauElseOperator_begin [396..400]
  │   │       │   │   │       │       │   │   │   ├─ LuauElseOperator_begin_c1 [396..400]
  │   │       │   │   │       │       │   │   │   │   └─ LuauElseKeyword [396..400]: "else"
- │   │       │   │   │       │       │   │   │   └─ LuauElseOperator_begin_c2 400
- │   │       │   │   │       │       │   │   │       └─ OptionalWhitespace 400
+ │   │       │   │   │       │       │   │   │   ├─ LuauElseOperator_begin_c2 400
+ │   │       │   │   │       │       │   │   │   │   └─ OptionalWhitespace 400
+ │   │       │   │   │       │       │   │   │   └─ LuauElseOperator_begin_c3 400
  │   │       │   │   │       │       │   │   ├─ LuauElseOperator_content [400..407]
  │   │       │   │   │       │       │   │   │   ├─ Newline [400..401]: "\n"
  │   │       │   │   │       │       │   │   │   └─ ExtraWhitespace [401..407]: "      "

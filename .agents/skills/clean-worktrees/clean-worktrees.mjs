@@ -6,7 +6,7 @@ import os from "node:os";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 import { CHECKOUT_OWNER_FILE, PROFILE_CLAIM_FILE, PROFILE_CLAIM_MS, PROFILE_LOCK_STALE_MS, checkoutDir, checkoutStateFiles, driverHome, driverSession } from "../drive-web-editor/session-dir.mjs";
-import { CHECKOUT_SCRATCH_NAME, CHECK_SCRATCH_NAME, GITHUB_CACHE_AGE_MS, GITHUB_CACHE_NAME, SCRATCH_AGE_MS, SCRATCH_NAME, VSCODE_BUILD_AGE_MS, VSCODE_LOG_AGE_MS, VSCODE_LOG_NAME, VSCODE_PROJECT_AGE_MS, checkScratchPid, githubCacheDir, vscodeDataDir, vscodeLayout } from "../drive-web-editor/scratch-locations.mjs";
+import { CHECKOUT_SCRATCH_NAME, CHECK_SCRATCH_NAME, GITHUB_CACHE_AGE_MS, GITHUB_CACHE_NAME, PLAYWRIGHT_ARTIFACTS_NAME, PLAYWRIGHT_SCRATCH_NAME, SCRATCH_AGE_MS, SCRATCH_NAME, VSCODE_BUILD_AGE_MS, VSCODE_LOG_AGE_MS, VSCODE_LOG_NAME, VSCODE_PROJECT_AGE_MS, checkScratchPid, githubCacheDir, vscodeDataDir, vscodeLayout } from "../drive-web-editor/scratch-locations.mjs";
 import { systemTemp } from "../drive-web-editor/worktree-temp.mjs";
 import { readRepos, ticketsRepo } from "../../repos.mjs";
 import { NOT_JOB_STATE, jobRootOf } from "../../scripts/review-job-root.mjs";
@@ -2761,6 +2761,30 @@ function startedAfterMaking(dir, holder, deps) {
   }
 }
 
+const PLAYWRIGHT_BROWSER = /--remote-debugging-p(?:ipe|ort)|-juggler-pipe|--inspector-pipe/;
+const BROWSER_START_MS = 3 * 60 * 1000;
+
+function runningBrowserReason(dir, deps, ctx) {
+  let madeMs = 0;
+  try { madeMs = deps.lstat(dir).birthtimeMs; } catch {}
+  for (const p of ctx.processes.list) {
+    if (!PLAYWRIGHT_BROWSER.test(p.cmd ?? "") || /--type=/.test(p.cmd)) continue;
+    const named = `pid ${p.pid} (${p.name})`;
+    if (!(madeMs > 0) || p.age == null) return `whether the running browser ${named} uses it is unknown`;
+    if (Math.abs(Date.parse(deps.now()) - p.age - madeMs) <= BROWSER_START_MS) return `${named} is a browser that Playwright started when this folder was made`;
+  }
+  return null;
+}
+
+export function classifyPlaywright(dir, deps, ctx, scan) {
+  const verdict = classifyAged(dir, deps, ctx, scan, "left by a killed Playwright browser", SCRATCH_AGE_MS);
+  if (!verdict.remove || !PLAYWRIGHT_ARTIFACTS_NAME.test(path.basename(dir))) return verdict;
+  const running = runningBrowserReason(dir, deps, ctx);
+  return running ? { remove: false, reason: running } : verdict;
+}
+
+const playwrightFolders = (root, deps) => ({ label: `Playwright browser folders under ${root}`, root, names: deps.listDirs(root).filter((d) => PLAYWRIGHT_SCRATCH_NAME.test(d)), classify: classifyPlaywright });
+
 export function classifyCheckScratch(dir, deps, ctx, scan) {
   const verdict = classifyAged(dir, deps, ctx, scan, "scratch of a tooling check that was stopped", SCRATCH_AGE_MS);
   const pid = checkScratchPid(path.basename(dir));
@@ -2864,6 +2888,7 @@ export async function cleanScratch(ctx, deps, apply, record, { others = true, su
     { label: `test-suite runs under ${tmp}`, root: tmp, names: deps.listDirs(tmp).filter((d) => /^impower-suite-direct-/.test(d)), classify: classifyDirectRun },
     { label: `test-suite runs under ${suites}`, root: suites, names: deps.listDirs(suites), classify: suiteRun },
     { label: `driver scratch and caches under ${tmp}`, root: tmp, names: deps.listDirs(tmp).filter((d) => CHECKOUT_SCRATCH_NAME.test(d)), classify: aged("driver scratch or a cache", SCRATCH_AGE_MS) },
+    playwrightFolders(tmp, deps),
   ];
   const { failed, rows } = await cleanGroups(groups, ctx, deps, apply, record);
   const covered = new Set(groups.filter((g) => g.root === tmp).flatMap((g) => g.names));
@@ -3010,6 +3035,7 @@ export async function cleanMachineScratch(ctx, deps, apply, record) {
   const now = { ...ctx, processes, processStarts: processStartsOf(processes) };
   const dirs = await cleanGroups([
     { label: `driver scratch under ${temp}`, root: temp, names: deps.listDirs(temp).filter((d) => SCRATCH_NAME.test(d)), classify: aged("driver scratch", SCRATCH_AGE_MS) },
+    playwrightFolders(temp, deps),
     { label: `tooling-check scratch under ${temp}`, root: temp, names: deps.listDirs(temp).filter((d) => CHECK_SCRATCH_NAME.test(d)), classify: classifyCheckScratch, ownRepositories: true },
     { label: `VS Code projects under ${projects}`, root: projects, names: deps.listDirs(projects), classify: aged("a served project", VSCODE_PROJECT_AGE_MS) },
     { label: `VS Code builds under ${builds}`, root: builds, names: deps.listDirs(builds), classify: aged("a VS Code build, which `up` downloads again", VSCODE_BUILD_AGE_MS) },
