@@ -28,7 +28,7 @@ import { SentPictures, type PictureRequest } from "./SentPictures";
 
 export interface ImageParts {
   readonly store: UIStateStore;
-  readonly tree: Pick<ElementTree, "clearReach" | "findElements" | "textElements">;
+  readonly tree: Pick<ElementTree, "clearReach" | "findElements" | "insideLeaving" | "textElements">;
   readonly catalog: Pick<LayoutCatalog, "contentPlaces" | "markedPaths">;
   readonly clears: Pick<LiveClears, "fully" | "keysOf" | "livePaths" | "paths" | "refilled">;
   readonly pictures: PictureResolver;
@@ -329,9 +329,9 @@ export class ImageChannel {
       targets.map(async (target) => {
         const rendering = !this.simulating();
         const keeping = keepStylePictures && !!this._state.styleImage;
-        const reached = rendering || keeping ? this._parts.tree.clearReach(target, "marked", this._state.line) : [];
+        const reached = rendering || keeping ? this._parts.tree.clearReach(target, "marked", this._state.line, "keep") : [];
         const kept = new Set(keeping ? reached.filter((element) => this._parts.styleImages.showsOwnStylePicture(element)) : []);
-        const elements = rendering ? reached.filter((element) => !kept.has(element)) : [];
+        const elements = rendering ? reached.filter((element) => !kept.has(element) && !this._parts.tree.insideLeaving(element)) : [];
         const keptPaths = new Set([...kept].flatMap((element) => this._parts.clears.keysOf(element)));
         const fully = this._parts.clears.fully(target);
         if (fully) {
@@ -877,7 +877,7 @@ export class ImageChannel {
       }
       const rest = this.pictureElements(target).filter((el) => !pinnedViews.has(el));
       await Promise.all([
-        ...[...pinnedViews].map(([el, own]) => this.applyChanges(target, sequence, instant, { time, view: own, elements: [el] })),
+        ...[...pinnedViews].filter(([el]) => !this._parts.tree.insideLeaving(el)).map(([el, own]) => this.applyChanges(target, sequence, instant, { time, view: own, elements: [el] })),
         ...(rest.length > 0 ? [this.applyChanges(target, drawn, instant, { time, view, exits, elements: rest, sent })] : []),
       ]);
     }

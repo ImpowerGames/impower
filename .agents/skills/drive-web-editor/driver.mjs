@@ -687,6 +687,7 @@ const themeLine = (display) =>
 export async function launchEditorBrowser({ headless, dir = PROFILE_DIR, platform = process.platform, playwright = importPlaywright, display = DISPLAY, extra = {} }) {
   const tooDeep = profilePathProblem(dir, platform);
   if (tooDeep) throw new Error(tooDeep);
+  useWorktreeTemp();
   if (dir === path.join(SESSION_DIR, "profile")) recordCheckoutOwner(REPO_ROOT);
   claimProfile(dir);
   const { chromium } = await playwright();
@@ -760,6 +761,7 @@ async function withEditor(fn, { headless = true, launch = launchEditorBrowser, d
         "Run `up` to start them again (`up --keep` launches servers that keep running while this session does); `status` shows the record, and `down` removes one whose launcher has exited.",
     );
   if (state === readState) await shareServers(record);
+  useWorktreeTemp();
   const mode = record.mode ?? "same-origin";
   const session = device ? await launchDevice({ record }) : { ctx: await launch({ headless }), device: null, close: null };
   const { ctx } = session;
