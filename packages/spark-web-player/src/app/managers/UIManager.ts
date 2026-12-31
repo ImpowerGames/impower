@@ -2952,7 +2952,7 @@ export default class UIManager extends Manager {
     const next = instructions.findIndex((other, index) => index > at && !!other.content);
     const end = next < 0 ? instructions.length : next;
     const shown = at < 0 ? [instruction] : instructions.slice(at, end);
-    const reached = travels.filter((travel) => travel.instruction >= at && travel.instruction < end);
+    const reached = travels.filter((travel) => shown.includes(instructions[travel.instruction]!));
     const reach = {
       zoom: Math.max(1, ahead?.zoom ?? 1, ...[...shown, ...reached].map(({ framing }) => framing?.zoom ?? 1)),
       scale: Math.max(
