@@ -107,7 +107,12 @@ variables:
   # lookaround: the rival is LuauNextLineMethodAccessor, which reads the name below a `:` as the method it calls; only the text after the name tells a field from it. No order can: the accessor is open before the name's line is seen, since a regex never spans the break.
   LUAU_LINE_START_FIELD:
     - '\['
-    - '{{LUAU_UNRESERVED_IDENTIFIER}}(?!{{LUAU_METHOD_TRIVIA}}{{LUAU_METHOD_CALL_AHEAD}})'
+    - '{{LUAU_UNRESERVED_IDENTIFIER}}(?={{LUAU_METHOD_TRIVIA}}{{LUAU_KEY_OPERATOR}})'
+    - '{{LUAU_SCOPE_MODIFIERS}}{{WS}}+{{LUAU_UNRESERVED_IDENTIFIER}}'
+
+  LUAU_KEY_OPERATOR:
+    - '{{LUAU_ASSIGNMENT_OPERATORS}}'
+    - '{{LUAU_SINGLE_COLON}}'
 
   LUAU_NEXT_LINE_METHOD_REST:
     - '{{WS}}'

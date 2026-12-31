@@ -50,6 +50,7 @@ describe("a picture reference with nothing after its colon (I-4937)", () => {
     ["image.mia:", 'name="Mia"'],
     ["image.mia:", 'name: string = "Mia"'],
     ["image.mia:", 'name --[[ hers ]] = "Mia"'],
+    ["image.mia:", 'store name = "Mia"'],
     ["image.mia:", '["name"] = "Mia"'],
     ["image.mia:", '--[[ hers ]] ["name"] = "Mia"'],
     ["image.mia:", '--[[ hers ]] --[=[ too ]=] ["name"] = "Mia"'],
