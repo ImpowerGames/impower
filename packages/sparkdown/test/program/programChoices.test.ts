@@ -470,7 +470,7 @@ describe("choose blocks on the program engine", () => {
       const runs = runsOf(context, text, [[0, 2], [1, 2], [2], [0, 0, 0, 2]]);
       expect(menuTexts(runs[0]!.run)[0]).toContain("Inner A");
       expect(menuTexts(runs[0]!.run)[0]).toContain("Outer");
-      const starts = inner.length === 7 ? WITH_THEN : WITHOUT_THEN;
+      const starts = inner.includes("      then") ? WITH_THEN : WITHOUT_THEN;
       runs.forEach(({ run }, i) => {
         expect(texts(run).slice(0, starts[i]!.length)).toEqual(starts[i]);
       });
@@ -806,7 +806,7 @@ describe("the choose chunk", () => {
       BLOCK_CHOICE,
       BLOCK_THEN,
     ]);
-    expect([0, 1, 2].map((k) => bodyOf(root, chunk!, k).arrays.chunks.length)).toEqual([2, 1, 2]);
+    expect([0, 1, 2].map((k) => bodyOf(root, chunk!, k).arrays.chunks.length)).toEqual([2, 1, 3]);
     const choices = choicesOf(chunk!);
     expect(choices.map((c) => c.flags & CHOICE_ONCE)).toEqual([0, CHOICE_ONCE]);
     for (const choice of choices) {

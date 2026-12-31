@@ -190,7 +190,6 @@ function attachChooseGather(
       ? null
       : new Gather(null, state.depth);
   if (!gather) return;
-  gather.endsChooseBlock = !inPreamble;
   const closing = findChildByName(nodeRef.node, "LuauSparkdownChooseBlock_end");
   const lastBody = currentStatement(ctx)?.bodies.at(-1);
   if (closing) {
