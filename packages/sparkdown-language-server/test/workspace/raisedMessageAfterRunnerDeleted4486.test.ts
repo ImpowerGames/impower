@@ -1,6 +1,6 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 vi.mock("@impower/sparkdown/src/worker/sparkdown.worker", () => ({ default: "" }));
-import type { SparkDiagnostic } from "@impower/sparkdown/src/compiler/types/diagnosticTypes";
+import type { SparkDiagnostic } from "@impower/sparkdown/src/compiler/types";
 import { coded, reportText } from "@impower/sparkdown/test/reportText";
 import { quietly, silentConnection, TestWorkspace } from "./languageServerWorker";
 
