@@ -154,6 +154,11 @@ holdStartingFrames();
 
 const ACTS = {
   click: () => click(),
+  "two clicks": () => {
+    click();
+    coordinator().onUpdate({ deltaMS: 0 });
+    click();
+  },
   pause: () => booted.ui.onPause(),
   "step back": () => void stepBack(),
   stop: () => letPageGo(booted),

@@ -50,8 +50,20 @@ const drawnFrame = (page: Document): Promise<boolean> =>
     });
   });
 
+const afterPaint = (): Promise<void> =>
+  new Promise((resolve) => {
+    const { port1, port2 } = new MessageChannel();
+    port1.onmessage = () => {
+      port1.close();
+      resolve();
+    };
+    port2.postMessage(null);
+  });
+
 export class WordsPainted {
   protected _written = new Set<HTMLElement>();
+
+  protected _writes = 0;
 
   constructor(protected readonly _host: WordsPaintedHost) {}
 
@@ -62,6 +74,7 @@ export class WordsPainted {
       }
     }
     elements.forEach((element) => this._written.add(element));
+    this._writes += 1;
   }
 
   async painted(): Promise<void> {
@@ -69,8 +82,9 @@ export class WordsPainted {
       if (!(await drawnFrame(page))) {
         return;
       }
-      if (!this.awaited()) {
-        await new Promise((resolve) => setTimeout(resolve, 0));
+      const writes = this._writes;
+      await afterPaint();
+      if (writes === this._writes && !this.awaited()) {
         return;
       }
     }
