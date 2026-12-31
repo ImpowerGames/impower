@@ -25,6 +25,7 @@ use crate::heap::{NoMemory, Table, readable};
 use crate::host::{Host, PROGRESS_STEPS};
 use crate::native::{Payload, ScriptError, VmAbort};
 use crate::num::number_text;
+use crate::snapshot::History;
 use crate::value::{SymbolRef, Value};
 
 /// The most values a story's stack holds, which is the most Luau's does.
@@ -123,6 +124,8 @@ pub struct RunOptions {
     pub tunnel_at_base: TunnelAtBase,
     /// Whether the run lists the addresses of its beat in [`RunResult::beat_addresses`].
     pub record_beat_addresses: bool,
+    /// Whether the run keeps the start of the beat it begins and records the points the story rests at on the beat history, which [`Vm::history`] gives.
+    pub history: History,
 }
 
 impl RunOptions {
@@ -146,7 +149,7 @@ pub(super) struct Limits {
 impl<H: Host> Vm<H> {
     /// Runs the story until it finishes a line, shows a menu, reaches a limit of `options` or stops, and says which.
     ///
-    /// A run on a stopped story executes nothing and returns [`Stop::Ended`] with no ending, and one on a story that shows a menu executes nothing and returns the menu again. After any run the story is no longer untouched.
+    /// A run on a stopped story executes nothing and returns [`Stop::Ended`] with no ending, and one on a story that shows a menu executes nothing and returns the menu again, or stops the story with an error where there is no memory for the menu's caption. After any run the story is no longer untouched.
     ///
     /// Every run lets the heap collect before it returns, whatever stopped it, so a story whose runs are each one instruction long, or one that has stopped, frees what it no longer reaches as any other does.
     pub fn run(&mut self, options: &RunOptions) -> RunResult {
@@ -157,7 +160,11 @@ impl<H: Host> Vm<H> {
         story.beat_addresses = options.record_beat_addresses.then(Vec::new);
         story.tunnel_at_base = options.tunnel_at_base;
         let stop = if story.choices.is_menu() {
-            story.show_menu(&mut errors)
+            let stop = story.show_menu(&mut errors);
+            if matches!(stop, Stop::Ended { .. }) {
+                story.leave_beat();
+            }
+            stop
         } else if story.has_stopped() {
             Stop::Ended {
                 ending: None,
@@ -166,6 +173,7 @@ impl<H: Host> Vm<H> {
                 tunnel_return: false,
             }
         } else {
+            story.go_on(options.history);
             let limits = Limits {
                 steps: options
                     .steps
@@ -173,11 +181,14 @@ impl<H: Host> Vm<H> {
                 call_depth: options.call_depth.map(|depth| depth.max(1) as usize),
                 callback_steps: options.callback_steps,
             };
-            if options.is_instrumented() {
+            let stop = if options.is_instrumented() {
                 story.step_loop::<true>(&mut self.host, limits, &mut errors)
             } else {
                 story.step_loop::<false>(&mut self.host, limits, &mut errors)
-            }
+            };
+            story.collect_when_wanted();
+            story.rest(options.history, &stop);
+            stop
         };
         story.collect_when_wanted();
         let mut diagnostics = mem::take(&mut story.warnings);

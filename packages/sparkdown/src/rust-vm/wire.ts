@@ -2,6 +2,7 @@ import { TOP_LEVEL_START, type ProgramAddress } from "../compiler/types/programA
 import type { CompiledDirective, CompiledTag } from "../vm/StoryPart";
 import type {
   Beat,
+  BeatRecord,
   CallFailure,
   CallRecord,
   Called,
@@ -14,10 +15,13 @@ import type {
   Ending,
   Failed,
   Literal,
+  LoadSnapshotFailure,
   Menu,
   ProgramFailure,
+  RestoreFailure,
   RunOptions,
   RunResult,
+  SnapshotId,
   Standing,
   StartFailure,
   StartTarget,
@@ -58,6 +62,11 @@ const MOST_NESTED = 64;
 const START_UNKNOWN_FLOW = 0;
 const START_UNKNOWN_ADDRESS = 1;
 
+const RESTORE_STALE = 0;
+const RESTORE_UNPLACED = 1;
+
+const LOAD_FAILURES: readonly (LoadSnapshotFailure["kind"] | undefined)[] = ["staleSnapshot", "unloadable"];
+
 const TARGET_BEGINNING = 0;
 const TARGET_FLOW = 1;
 const TARGET_ADDRESS = 2;
@@ -77,10 +86,10 @@ export type RunFields = Pick<
 
 export type RustRunOptions = Pick<
   RunOptions,
-  "steps" | "callbackSteps" | "callDepth" | "recordBeatAddresses" | "tunnelAtBase"
+  "steps" | "callbackSteps" | "callDepth" | "recordBeatAddresses" | "tunnelAtBase" | "history"
 >;
 
-export type RustVmOptions = Pick<VmOptions, "processEscapes" | "collapseWhitespace">;
+export type RustVmOptions = Pick<VmOptions, "processEscapes" | "collapseWhitespace" | "rewindBeats" | "saveHistory">;
 
 class WireReader {
   protected readonly _view: DataView;
@@ -325,6 +334,39 @@ export const decodeStarted = (bytes: Uint8Array): Done | Failed<StartFailure> =>
 export const decodeStack = (bytes: Uint8Array): ProgramAddress[] =>
   whole(bytes, (wire) => wire.list(() => wire.address()));
 
+const readRestoreFailure = (wire: WireReader): RestoreFailure => {
+  const kind = wire.u8();
+  if (kind === RESTORE_STALE) {
+    return { kind: "staleSnapshot" };
+  }
+  if (kind === RESTORE_UNPLACED) {
+    return { kind: "unplaced", flow: wire.option(() => wire.text()) };
+  }
+  throw new Error(`The Rust VM answered with a restore failure of kind ${kind}, which this reader does not know.`);
+};
+
+export const decodeRestored = (bytes: Uint8Array): Done | Failed<RestoreFailure> =>
+  whole(bytes, (wire) => (wire.flag() ? { ok: true } : { ok: false, failure: readRestoreFailure(wire) }));
+
+export const decodeLoadedSnapshot = (bytes: Uint8Array): Done | Failed<LoadSnapshotFailure> =>
+  whole(bytes, (wire) =>
+    wire.flag() ? { ok: true } : { ok: false, failure: { kind: wire.kind(LOAD_FAILURES, "a failure to load a snapshot") } },
+  );
+
+export const decodeNeeds = (bytes: Uint8Array): SnapshotId[] | null =>
+  whole(bytes, (wire) => wire.option(() => wire.list(() => wire.u64())));
+
+export const decodeHistory = (bytes: Uint8Array): BeatRecord[] =>
+  whole(bytes, (wire) =>
+    wire.list(() => ({
+      snapshot: wire.u64(),
+      waited: wire.flag(),
+      rewindFloor: wire.flag(),
+      decisionsFixed: wire.flag(),
+      decisions: wire.list(() => wire.address()),
+    })),
+  );
+
 export const decodeStanding = (bytes: Uint8Array): Standing => whole(bytes, readStanding);
 
 export const decodeRun = (bytes: Uint8Array): RunFields =>
@@ -475,10 +517,18 @@ const writing = (write: (wire: WireWriter) => void): Uint8Array => {
   return wire.finish();
 };
 
-export const encodeVmOptions = ({ processEscapes = true, collapseWhitespace = true }: RustVmOptions): Uint8Array =>
+export const encodeVmOptions = ({
+  processEscapes = true,
+  collapseWhitespace = true,
+  rewindBeats,
+  saveHistory,
+}: RustVmOptions): Uint8Array =>
   writing((wire) => {
     wire.flag(processEscapes);
     wire.flag(collapseWhitespace);
+    for (const beats of [rewindBeats, saveHistory]) {
+      wire.option(limit(beats, 2 ** 32 - 1), (count) => wire.u32(count));
+    }
   });
 
 export const encodeRunOptions = (options: RustRunOptions): Uint8Array =>
@@ -488,6 +538,7 @@ export const encodeRunOptions = (options: RustRunOptions): Uint8Array =>
     wire.option(limit(options.callDepth, 2 ** 32 - 1), (depth) => wire.u32(depth));
     wire.flag(options.recordBeatAddresses ?? false);
     wire.flag(options.tunnelAtBase === "end");
+    wire.flag(options.history === "skip");
   });
 
 export const encodeStartTarget = (target: StartTarget): Uint8Array =>
