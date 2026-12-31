@@ -64,6 +64,7 @@ const INPUTS: [string, Record<string, string>, ...Change[]][] = [
   ["what an override declares under a later one", { [MAIN]: STRICT + ITEM + reads("item.sword.heft"), [OTHER]: lines("override item {", "  declare heft = 1", "}", "override item {", "  heft = 5", "}") }, [OTHER, "declare heft = 1", 'declare heft = "a"']],
   ["a recursive kind that gets types", { [MAIN]: STRICT + lines("define weapon {", '  ["$recursive"] = true', "}", "define weapon.axe {}", "define item {", "  held = weapon.axe", "}", "define item.sword {}") + inFunction("local n: string = item.sword.held") }, [MAIN, '["$recursive"] = true', "power = 1"]],
   ["what an earlier block of the definition holds beside a given table", { [MAIN]: ITEM.replace("one = 1", "one = 1, two = 2") + lines("store given = { deep = { one = 3 } }", "define item.axe {", "  stats { deep = { two = 2 } }", "}", "override item.axe {", "  stats = given", "}") + SCENE }, [MAIN, "stats { deep = { two = 2 } }", "stats { luck = 2 }"]],
+  ["whether a block's variable has a value", { [MAIN]: STRICT + lines("store other = 2", "store given = other", "define item {", "  stats {", "    luck = 5", "    call = given", "  }", "}", "define item.sword {}") + inFunction("item.sword.stats = { luck = 1 }") }, [MAIN, "given = other", "given = nil"]],
   ["whether the kind is recursive", { [MAIN]: STRICT + lines("define tree {", "  leaf = 1", "}") + inScene("Got {tree.oka}.") }, [MAIN, "  leaf = 1", '  ["$recursive"] = true\n  leaf = 1']],
   ["whether the kind of a first value has types", { [MAIN]: STRICT + WEAPON + lines("define item {", "  held = weapon.axe", "}", "define item.sword {}") + inFunction("local n: string = item.sword.held") }, [MAIN, "  power = 1", '  ["$recursive"] = true\n  power = 1']],
   ["whether a scene takes the name of that kind", { [MAIN]: STRICT + WEAPON + lines("define item {", "  held = weapon.axe", "}", "define item.sword {}") + inFunction("local n: string = item.sword.held") + lines("scene shop", "  A shop.", "end") }, [MAIN, "scene shop", "scene weapon"]],
@@ -138,6 +139,10 @@ describe("the work of an edit (I-4439)", { timeout: LIMIT }, () => {
     expect((await step()).shapes).toEqual(["weapon"]);
     edit("function probe", "\n\nfunction probe");
     expect((await step()).shapes).toEqual([]);
+    edit("weapon.axe.power", "1");
+    expect((await step()).shapes).toEqual([]);
+    edit("number = 1", "number = weapon.axe.power");
+    expect((await step()).shapes).toEqual(["weapon"]);
   });
 
   test("the values of definitions are encoded after the compile's answer", async () => {

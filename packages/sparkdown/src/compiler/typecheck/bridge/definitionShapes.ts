@@ -69,5 +69,6 @@ export function readDefinitionShapes(units: Iterable<LuauUnit>, shapes: Definiti
     const names = [unit.root, ...storyExpressions(unit)].map(namesIn);
     names.flatMap(({ globals, types }) => [...globals.map((global) => global.name), ...types]).forEach(add);
   }
+  for (const name of kept.keys()) if (!asked.has(name)) kept.delete(name);
   return new Map([...read].sort(([a], [b]) => (a < b ? -1 : 1)));
 }
