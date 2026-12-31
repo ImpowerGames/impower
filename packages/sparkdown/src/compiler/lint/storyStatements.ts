@@ -202,6 +202,10 @@ class PlacedStatements {
     else this.placed.set(unit, [statement]);
   }
 
+  unitsBeside({ header }: LuauAstUnit): readonly LuauAstUnit[] {
+    return this.units.filter((unit) => unit.header?.from === header?.from);
+  }
+
   offsetsOf({ lines }: LuauAstUnit): Offsets {
     return new Offsets(this.starts, lines);
   }
@@ -249,7 +253,7 @@ class PlacedStatements {
 
   private forgetWrittenIn(holder: LuauAstUnit): void {
     const within = this.offsetsOf(holder);
-    const others = this.units.filter((unit) => unit !== holder && unit.header?.from === holder.header?.from);
+    const others = this.unitsBeside(holder).filter((unit) => unit !== holder);
     for (const { local, offset } of localsWrittenLater(holder.root, within)) {
       for (const unit of others) {
         const offsets = this.offsetsOf(unit);
@@ -289,7 +293,6 @@ function storyPoints({ outside, displayed, unfinished, choices }: DocumentLintFa
 export function placeStory({ prelude, flows, emptyFlows, definitions, definitionFunctions, flowRanges }: LuauAstUnits, facts: DocumentLintFacts, starts: number[]): PlacedStory {
   const document = new Offsets(starts, undefined);
   const flowsByStart = new Map([...flows, ...emptyFlows].map((flow) => [flow.header?.from, flow.withArms ?? flow]));
-  const typedFlowsByStart = new Map(definitions.flatMap((unit) => (unit.header ? [[unit.header.from, unit.withArms ?? unit] as const] : [])));
   const units = [prelude, ...flows, ...emptyFlows, ...definitions, ...definitionFunctions].map((unit) => unit.withArms ?? unit);
   const statements = new PlacedStatements(units, starts);
   const alternators = units.flatMap((unit) => alternatorsOf(unit, statements.offsetsOf(unit)));
@@ -327,8 +330,7 @@ export function placeStory({ prelude, flows, emptyFlows, definitions, definition
       const place = placeIn(flow, offset, statements.offsetsOf(flow));
       if (place) statements.add(flow, { ...place, offset, ...unread, line });
     } else {
-      const typed = typedFlowsByStart.get(flow.header!.from);
-      for (const unit of typed ? [flow, typed] : [flow]) {
+      for (const unit of statements.unitsBeside(flow)) {
         if (choice) statements.forgetAfter(choice, unit);
         else if (assigns) statements.forgetShown(assigns, unit);
       }

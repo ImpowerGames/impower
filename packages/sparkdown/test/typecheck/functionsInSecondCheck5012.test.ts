@@ -116,6 +116,21 @@ describe.each(Object.entries(MODES))("a local that a called function assigns, in
     expect(await found(script)).toEqual([]);
   });
 
+  const BIG = ["define foe.big {", "  go()", "    return v.size", "  end", "}", "foe.big:go()"];
+  const IN_FUNCTION = ["& local g = function()", ...indented(BIG), "end", "& g()"];
+
+  test.each<[string, string[]]>([
+    ["a line's braces keep a function above it", [`There {keep(${TURNS})}.`, ...IN_FUNCTION]],
+    ["a line's braces below it keep a function", [...IN_FUNCTION, `There {keep(${TURNS})}.`]],
+    ["a line's braces keep a function below it in a loop", ["while use() do", ...indented(IN_FUNCTION), `  There {keep(${TURNS})}.`, "end"]],
+    ["an arm in a line's braces keeps a function", [`There {cycle | keep(${TURNS}) | 2 end}.`, "& v = hero.ann", ...IN_FUNCTION]],
+    ["a line's braces assign the local", ["There {cycle | v = foe.rat | 2 end}.", ...IN_FUNCTION]],
+    ["two options assign the local", ["choose", "  * One", "    & v = foe.rat", "  * Two", "    & v = hero.ann", "end", ...IN_FUNCTION]],
+    ["the scene's own line keeps a function", [`& keep(${TURNS})`, ...IN_FUNCTION]],
+  ])("is not held to its earlier type in a definition's method, where %s", async (_what, body) => {
+    expect(await found(inScene("& local v = hero.ann", ...body))).toEqual([]);
+  });
+
   test("is not held to its earlier type at the top level of a file, beside a `store` and written types", async () => {
     const top = lines("& local v = hero.ann", `& local f = ${TURNS}`, "& f()", "& use(v.size)");
     expect(await found(top + HI)).toEqual([]);
