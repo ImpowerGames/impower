@@ -991,8 +991,8 @@ describe("in Chromium, a line starts what it removes and what it adds together (
     const decoration = `(@before) { content = "''" position = "absolute" top = "0" right = "0" width = "30px" height = "30px" background = "rgb(255, 0, 255)" }`;
     const arriving = name === "dialogue" ? decoration : `(> text) { position = "static" ${decoration} }`;
     const source = BEFORE({ ...STATIC, arriving }).replace(
-      'transition = "opacity 0.15s linear"\n  (@initial) { opacity = 0 }',
-      'transition = "opacity 0.15s linear, translate 0.15s linear"\n  (@initial) { opacity = 0 translate = "0 20px" }',
+      'transition = "opacity 0.15s linear"\n    (@initial) { opacity = 0 }',
+      'transition = "opacity 0.15s linear, translate 0.15s linear"\n    (@initial) { opacity = 0 translate = "0 20px" }',
     );
     expect(source).toContain('translate = "0 20px"');
     await inPage(source, async (page) => {
@@ -1054,7 +1054,7 @@ describe("in Chromium, a line starts what it removes and what it adds together (
   }, 120_000);
 
   test("ordering the page again while something leaves starts no transition of its own", async () => {
-    const source = NEWER.replace(`${RESET}\n  width = "100px"`, `${RESET.replace("static", "relative")}\n  width = "100px" z_index = 0 transition = "all 0.5s linear"`);
+    const source = NEWER.replace(`${RESET}\n    width = "100px"`, `${RESET.replace("static", "relative")}\n    width = "100px" z_index = 0 transition = "all 0.5s linear"`);
     expect(source).not.toBe(NEWER);
     await inPage(source, async (page) => {
       await call(page, "press", [], 100);

@@ -9,7 +9,7 @@ import { afterAll, beforeAll, describe, expect, test } from "vitest";
 import type { Frame, Look } from "./harness/pictureOpacityPage";
 import { VM_IN_PAGE } from "./harness/vmInPage";
 
-const FADES = `override style.stage {
+const FADES = `override style.main {
   (>> portrait) {
     opacity = 1
     transition = "opacity 0.6s linear"
@@ -18,7 +18,7 @@ const FADES = `override style.stage {
   }
 }`;
 
-const FADES_IN = `override style.stage {
+const FADES_IN = `override style.main {
   (>> portrait) {
     opacity = 1
     transition = "opacity 0.6s linear"
@@ -26,13 +26,13 @@ const FADES_IN = `override style.stage {
   }
 }`;
 
-const POPS = `override style.stage {
+const POPS = `override style.main {
   (>> portrait) {
     (@initial) { animation = "pop" }
   }
 }`;
 
-const SHOW_POPS = `override style.stage {
+const SHOW_POPS = `override style.main {
   (>> portrait) {
     opacity = 1
     (@initial) { opacity = 0 }
@@ -40,14 +40,14 @@ const SHOW_POPS = `override style.stage {
   }
 }`;
 
-const STEPS_IN = `override style.stage {
+const STEPS_IN = `override style.main {
   (>> portrait) {
     opacity = 1
     (@initial) { opacity = 0 }
   }
 }`;
 
-const FAINT = `override style.stage {
+const FAINT = `override style.main {
   (>> portrait) {
     opacity = 0.6
   }
@@ -279,7 +279,7 @@ describe("in Chromium, an element that shows pictures takes its opacity from its
   }, 120_000);
 
   test("a fade on the portrait's `@before` plays once as the portrait returns", async () => {
-    const styles = `override style.stage {
+    const styles = `override style.main {
   (>> portrait) {
     (@before) {
       content = "''"
@@ -302,7 +302,7 @@ describe("in Chromium, an element that shows pictures takes its opacity from its
   }, 120_000);
 
   test("a portrait moving from 0 to 100 px keeps moving while it shows new pictures", async () => {
-    const styles = `override style.stage {
+    const styles = `override style.main {
   (>> portrait) {
     translate = "0px 0"
     transition = "translate 1s linear"
@@ -708,7 +708,7 @@ define animation.wave {
   }, 120_000);
 
   test("a second picture shown while the portrait's `@initial` animation plays leaves that animation playing", async () => {
-    const styles = `override style.stage {
+    const styles = `override style.main {
   (>> portrait) {
     (@initial) { animation = "pop" }
   }
