@@ -36,16 +36,17 @@ sparkdown [0..549]
  │   │   │   │   │   │   └─ Choice_begin_c3 27
  │   │   │   │   │   ├─ Choice_content [27..76]
  │   │   │   │   │   │   ├─ ChoiceLabelLine [27..38]
- │   │   │   │   │   │   │   ├─ ChoiceLabelLine_begin 27
- │   │   │   │   │   │   │   ├─ ChoiceLabelLine_content [27..38]
- │   │   │   │   │   │   │   │   ├─ LabelAnchor [27..37]
- │   │   │   │   │   │   │   │   │   ├─ LabelAnchor_c1 [27..32]
- │   │   │   │   │   │   │   │   │   │   └─ LuauLabelKeyword [27..32]: "label"
- │   │   │   │   │   │   │   │   │   ├─ LabelAnchor_c2 [32..33]
- │   │   │   │   │   │   │   │   │   │   └─ RequiredWhitespace [32..33]: " "
- │   │   │   │   │   │   │   │   │   ├─ LabelAnchor_c3 [33..37]
- │   │   │   │   │   │   │   │   │   │   └─ LabelDeclarationName [33..37]: "sore"
- │   │   │   │   │   │   │   │   │   └─ LabelAnchor_c4 37
+ │   │   │   │   │   │   │   ├─ ChoiceLabelLine_begin [27..37]
+ │   │   │   │   │   │   │   │   └─ ChoiceLabelLine_begin_c1 [27..37]
+ │   │   │   │   │   │   │   │       └─ LabelAnchor [27..37]
+ │   │   │   │   │   │   │   │           ├─ LabelAnchor_c1 [27..32]
+ │   │   │   │   │   │   │   │           │   └─ LuauLabelKeyword [27..32]: "label"
+ │   │   │   │   │   │   │   │           ├─ LabelAnchor_c2 [32..33]
+ │   │   │   │   │   │   │   │           │   └─ RequiredWhitespace [32..33]: " "
+ │   │   │   │   │   │   │   │           ├─ LabelAnchor_c3 [33..37]
+ │   │   │   │   │   │   │   │           │   └─ LabelDeclarationName [33..37]: "sore"
+ │   │   │   │   │   │   │   │           └─ LabelAnchor_c4 37
+ │   │   │   │   │   │   │   ├─ ChoiceLabelLine_content [37..38]
  │   │   │   │   │   │   │   │   └─ Newline [37..38]: "\n"
  │   │   │   │   │   │   │   └─ ChoiceLabelLine_end 38
  │   │   │   │   │   │   ├─ ChoiceStartText [38..55]
@@ -138,17 +139,18 @@ sparkdown [0..549]
  │   │   │   │   │   │   └─ Choice_begin_c3 95
  │   │   │   │   │   ├─ Choice_content [95..170]
  │   │   │   │   │   │   ├─ ChoiceLabelLine [95..139]
- │   │   │   │   │   │   │   ├─ ChoiceLabelLine_begin 95
- │   │   │   │   │   │   │   ├─ ChoiceLabelLine_content [95..139]
- │   │   │   │   │   │   │   │   ├─ LabelAnchor [95..106]
- │   │   │   │   │   │   │   │   │   ├─ LabelAnchor_c1 [95..100]
- │   │   │   │   │   │   │   │   │   │   └─ LuauLabelKeyword [95..100]: "label"
- │   │   │   │   │   │   │   │   │   ├─ LabelAnchor_c2 [100..101]
- │   │   │   │   │   │   │   │   │   │   └─ RequiredWhitespace [100..101]: " "
- │   │   │   │   │   │   │   │   │   ├─ LabelAnchor_c3 [101..105]
- │   │   │   │   │   │   │   │   │   │   └─ LabelDeclarationName [101..105]: "lock"
- │   │   │   │   │   │   │   │   │   └─ LabelAnchor_c4 [105..106]
- │   │   │   │   │   │   │   │   │       └─ ExtraWhitespace [105..106]: " "
+ │   │   │   │   │   │   │   ├─ ChoiceLabelLine_begin [95..106]
+ │   │   │   │   │   │   │   │   └─ ChoiceLabelLine_begin_c1 [95..106]
+ │   │   │   │   │   │   │   │       └─ LabelAnchor [95..106]
+ │   │   │   │   │   │   │   │           ├─ LabelAnchor_c1 [95..100]
+ │   │   │   │   │   │   │   │           │   └─ LuauLabelKeyword [95..100]: "label"
+ │   │   │   │   │   │   │   │           ├─ LabelAnchor_c2 [100..101]
+ │   │   │   │   │   │   │   │           │   └─ RequiredWhitespace [100..101]: " "
+ │   │   │   │   │   │   │   │           ├─ LabelAnchor_c3 [101..105]
+ │   │   │   │   │   │   │   │           │   └─ LabelDeclarationName [101..105]: "lock"
+ │   │   │   │   │   │   │   │           └─ LabelAnchor_c4 [105..106]
+ │   │   │   │   │   │   │   │               └─ ExtraWhitespace [105..106]: " "
+ │   │   │   │   │   │   │   ├─ ChoiceLabelLine_content [106..139]
  │   │   │   │   │   │   │   │   ├─ SparkdownInlineComment [106..115]
  │   │   │   │   │   │   │   │   │   ├─ SparkdownInlineComment_c1 106
  │   │   │   │   │   │   │   │   │   │   └─ OptionalWhitespace 106
@@ -230,16 +232,17 @@ sparkdown [0..549]
  │   │   │   │   │   │   └─ Choice_begin_c3 177
  │   │   │   │   │   ├─ Choice_content [177..202]
  │   │   │   │   │   │   ├─ ChoiceLabelLine [177..188]
- │   │   │   │   │   │   │   ├─ ChoiceLabelLine_begin 177
- │   │   │   │   │   │   │   ├─ ChoiceLabelLine_content [177..188]
- │   │   │   │   │   │   │   │   ├─ LabelAnchor [177..187]
- │   │   │   │   │   │   │   │   │   ├─ LabelAnchor_c1 [177..182]
- │   │   │   │   │   │   │   │   │   │   └─ LuauLabelKeyword [177..182]: "label"
- │   │   │   │   │   │   │   │   │   ├─ LabelAnchor_c2 [182..183]
- │   │   │   │   │   │   │   │   │   │   └─ RequiredWhitespace [182..183]: " "
- │   │   │   │   │   │   │   │   │   ├─ LabelAnchor_c3 [183..187]
- │   │   │   │   │   │   │   │   │   │   └─ LabelDeclarationName [183..187]: "home"
- │   │   │   │   │   │   │   │   │   └─ LabelAnchor_c4 187
+ │   │   │   │   │   │   │   ├─ ChoiceLabelLine_begin [177..187]
+ │   │   │   │   │   │   │   │   └─ ChoiceLabelLine_begin_c1 [177..187]
+ │   │   │   │   │   │   │   │       └─ LabelAnchor [177..187]
+ │   │   │   │   │   │   │   │           ├─ LabelAnchor_c1 [177..182]
+ │   │   │   │   │   │   │   │           │   └─ LuauLabelKeyword [177..182]: "label"
+ │   │   │   │   │   │   │   │           ├─ LabelAnchor_c2 [182..183]
+ │   │   │   │   │   │   │   │           │   └─ RequiredWhitespace [182..183]: " "
+ │   │   │   │   │   │   │   │           ├─ LabelAnchor_c3 [183..187]
+ │   │   │   │   │   │   │   │           │   └─ LabelDeclarationName [183..187]: "home"
+ │   │   │   │   │   │   │   │           └─ LabelAnchor_c4 187
+ │   │   │   │   │   │   │   ├─ ChoiceLabelLine_content [187..188]
  │   │   │   │   │   │   │   │   └─ Newline [187..188]: "\n"
  │   │   │   │   │   │   │   └─ ChoiceLabelLine_end 188
  │   │   │   │   │   │   ├─ ChoiceDivertWhitespace [188..194]
@@ -276,16 +279,17 @@ sparkdown [0..549]
  │   │   │   │   │   │   └─ Choice_begin_c3 209
  │   │   │   │   │   ├─ Choice_content [209..234]
  │   │   │   │   │   │   ├─ ChoiceLabelLine [209..221]
- │   │   │   │   │   │   │   ├─ ChoiceLabelLine_begin 209
- │   │   │   │   │   │   │   ├─ ChoiceLabelLine_content [209..221]
- │   │   │   │   │   │   │   │   ├─ LabelAnchor [209..220]
- │   │   │   │   │   │   │   │   │   ├─ LabelAnchor_c1 [209..214]
- │   │   │   │   │   │   │   │   │   │   └─ LuauLabelKeyword [209..214]: "label"
- │   │   │   │   │   │   │   │   │   ├─ LabelAnchor_c2 [214..215]
- │   │   │   │   │   │   │   │   │   │   └─ RequiredWhitespace [214..215]: " "
- │   │   │   │   │   │   │   │   │   ├─ LabelAnchor_c3 [215..220]
- │   │   │   │   │   │   │   │   │   │   └─ LabelDeclarationName [215..220]: "shout"
- │   │   │   │   │   │   │   │   │   └─ LabelAnchor_c4 220
+ │   │   │   │   │   │   │   ├─ ChoiceLabelLine_begin [209..220]
+ │   │   │   │   │   │   │   │   └─ ChoiceLabelLine_begin_c1 [209..220]
+ │   │   │   │   │   │   │   │       └─ LabelAnchor [209..220]
+ │   │   │   │   │   │   │   │           ├─ LabelAnchor_c1 [209..214]
+ │   │   │   │   │   │   │   │           │   └─ LuauLabelKeyword [209..214]: "label"
+ │   │   │   │   │   │   │   │           ├─ LabelAnchor_c2 [214..215]
+ │   │   │   │   │   │   │   │           │   └─ RequiredWhitespace [214..215]: " "
+ │   │   │   │   │   │   │   │           ├─ LabelAnchor_c3 [215..220]
+ │   │   │   │   │   │   │   │           │   └─ LabelDeclarationName [215..220]: "shout"
+ │   │   │   │   │   │   │   │           └─ LabelAnchor_c4 220
+ │   │   │   │   │   │   │   ├─ ChoiceLabelLine_content [220..221]
  │   │   │   │   │   │   │   │   └─ Newline [220..221]: "\n"
  │   │   │   │   │   │   │   └─ ChoiceLabelLine_end 221
  │   │   │   │   │   │   ├─ ChoiceStartText [221..227]
@@ -430,17 +434,18 @@ sparkdown [0..549]
  │   │   │   │   │   │   └─ Choice_begin_c3 323
  │   │   │   │   │   ├─ Choice_content [323..355]
  │   │   │   │   │   │   ├─ ChoiceLabelLine [323..345]
- │   │   │   │   │   │   │   ├─ ChoiceLabelLine_begin 323
- │   │   │   │   │   │   │   ├─ ChoiceLabelLine_content [323..345]
- │   │   │   │   │   │   │   │   ├─ LabelAnchor [323..334]
- │   │   │   │   │   │   │   │   │   ├─ LabelAnchor_c1 [323..328]
- │   │   │   │   │   │   │   │   │   │   └─ LuauLabelKeyword [323..328]: "label"
- │   │   │   │   │   │   │   │   │   ├─ LabelAnchor_c2 [328..329]
- │   │   │   │   │   │   │   │   │   │   └─ RequiredWhitespace [328..329]: " "
- │   │   │   │   │   │   │   │   │   ├─ LabelAnchor_c3 [329..333]
- │   │   │   │   │   │   │   │   │   │   └─ LabelDeclarationName [329..333]: "sore"
- │   │   │   │   │   │   │   │   │   └─ LabelAnchor_c4 [333..334]
- │   │   │   │   │   │   │   │   │       └─ ExtraWhitespace [333..334]: " "
+ │   │   │   │   │   │   │   ├─ ChoiceLabelLine_begin [323..334]
+ │   │   │   │   │   │   │   │   └─ ChoiceLabelLine_begin_c1 [323..334]
+ │   │   │   │   │   │   │   │       └─ LabelAnchor [323..334]
+ │   │   │   │   │   │   │   │           ├─ LabelAnchor_c1 [323..328]
+ │   │   │   │   │   │   │   │           │   └─ LuauLabelKeyword [323..328]: "label"
+ │   │   │   │   │   │   │   │           ├─ LabelAnchor_c2 [328..329]
+ │   │   │   │   │   │   │   │           │   └─ RequiredWhitespace [328..329]: " "
+ │   │   │   │   │   │   │   │           ├─ LabelAnchor_c3 [329..333]
+ │   │   │   │   │   │   │   │           │   └─ LabelDeclarationName [329..333]: "sore"
+ │   │   │   │   │   │   │   │           └─ LabelAnchor_c4 [333..334]
+ │   │   │   │   │   │   │   │               └─ ExtraWhitespace [333..334]: " "
+ │   │   │   │   │   │   │   ├─ ChoiceLabelLine_content [334..345]
  │   │   │   │   │   │   │   │   ├─ Unknown [334..344]: "Text after"
  │   │   │   │   │   │   │   │   └─ Newline [344..345]: "\n"
  │   │   │   │   │   │   │   └─ ChoiceLabelLine_end 345
@@ -468,16 +473,17 @@ sparkdown [0..549]
  │   │   │   │   │   │   └─ Choice_begin_c3 362
  │   │   │   │   │   ├─ Choice_content [362..374]
  │   │   │   │   │   │   └─ ChoiceLabelLine [362..374]
- │   │   │   │   │   │       ├─ ChoiceLabelLine_begin 362
- │   │   │   │   │   │       ├─ ChoiceLabelLine_content [362..374]
- │   │   │   │   │   │       │   ├─ LabelAnchor [362..373]
- │   │   │   │   │   │       │   │   ├─ LabelAnchor_c1 [362..367]
- │   │   │   │   │   │       │   │   │   └─ LuauLabelKeyword [362..367]: "label"
- │   │   │   │   │   │       │   │   ├─ LabelAnchor_c2 [367..368]
- │   │   │   │   │   │       │   │   │   └─ RequiredWhitespace [367..368]: " "
- │   │   │   │   │   │       │   │   ├─ LabelAnchor_c3 [368..373]
- │   │   │   │   │   │       │   │   │   └─ LabelDeclarationName [368..373]: "empty"
- │   │   │   │   │   │       │   │   └─ LabelAnchor_c4 373
+ │   │   │   │   │   │       ├─ ChoiceLabelLine_begin [362..373]
+ │   │   │   │   │   │       │   └─ ChoiceLabelLine_begin_c1 [362..373]
+ │   │   │   │   │   │       │       └─ LabelAnchor [362..373]
+ │   │   │   │   │   │       │           ├─ LabelAnchor_c1 [362..367]
+ │   │   │   │   │   │       │           │   └─ LuauLabelKeyword [362..367]: "label"
+ │   │   │   │   │   │       │           ├─ LabelAnchor_c2 [367..368]
+ │   │   │   │   │   │       │           │   └─ RequiredWhitespace [367..368]: " "
+ │   │   │   │   │   │       │           ├─ LabelAnchor_c3 [368..373]
+ │   │   │   │   │   │       │           │   └─ LabelDeclarationName [368..373]: "empty"
+ │   │   │   │   │   │       │           └─ LabelAnchor_c4 373
+ │   │   │   │   │   │       ├─ ChoiceLabelLine_content [373..374]
  │   │   │   │   │   │       │   └─ Newline [373..374]: "\n"
  │   │   │   │   │   │       └─ ChoiceLabelLine_end 374
  │   │   │   │   │   └─ Choice_end 374
@@ -490,16 +496,17 @@ sparkdown [0..549]
  │   │   │   │   │   │   └─ Choice_begin_c3 380
  │   │   │   │   │   ├─ Choice_content [380..391]
  │   │   │   │   │   │   └─ ChoiceLabelLine [380..391]
- │   │   │   │   │   │       ├─ ChoiceLabelLine_begin 380
- │   │   │   │   │   │       ├─ ChoiceLabelLine_content [380..391]
- │   │   │   │   │   │       │   ├─ LabelAnchor [380..390]
- │   │   │   │   │   │       │   │   ├─ LabelAnchor_c1 [380..385]
- │   │   │   │   │   │       │   │   │   └─ LuauLabelKeyword [380..385]: "label"
- │   │   │   │   │   │       │   │   ├─ LabelAnchor_c2 [385..386]
- │   │   │   │   │   │       │   │   │   └─ RequiredWhitespace [385..386]: " "
- │   │   │   │   │   │       │   │   ├─ LabelAnchor_c3 [386..390]
- │   │   │   │   │   │       │   │   │   └─ LabelDeclarationName [386..390]: "also"
- │   │   │   │   │   │       │   │   └─ LabelAnchor_c4 390
+ │   │   │   │   │   │       ├─ ChoiceLabelLine_begin [380..390]
+ │   │   │   │   │   │       │   └─ ChoiceLabelLine_begin_c1 [380..390]
+ │   │   │   │   │   │       │       └─ LabelAnchor [380..390]
+ │   │   │   │   │   │       │           ├─ LabelAnchor_c1 [380..385]
+ │   │   │   │   │   │       │           │   └─ LuauLabelKeyword [380..385]: "label"
+ │   │   │   │   │   │       │           ├─ LabelAnchor_c2 [385..386]
+ │   │   │   │   │   │       │           │   └─ RequiredWhitespace [385..386]: " "
+ │   │   │   │   │   │       │           ├─ LabelAnchor_c3 [386..390]
+ │   │   │   │   │   │       │           │   └─ LabelDeclarationName [386..390]: "also"
+ │   │   │   │   │   │       │           └─ LabelAnchor_c4 390
+ │   │   │   │   │   │       ├─ ChoiceLabelLine_content [390..391]
  │   │   │   │   │   │       │   └─ Newline [390..391]: "\n"
  │   │   │   │   │   │       └─ ChoiceLabelLine_end 391
  │   │   │   │   │   └─ Choice_end 391
@@ -609,16 +616,17 @@ sparkdown [0..549]
  │   │   │   │   │   │       │   │   │   └─ Choice_begin_c3 456
  │   │   │   │   │   │       │   │   ├─ Choice_content [456..481]
  │   │   │   │   │   │       │   │   │   ├─ ChoiceLabelLine [456..467]
- │   │   │   │   │   │       │   │   │   │   ├─ ChoiceLabelLine_begin 456
- │   │   │   │   │   │       │   │   │   │   ├─ ChoiceLabelLine_content [456..467]
- │   │   │   │   │   │       │   │   │   │   │   ├─ LabelAnchor [456..466]
- │   │   │   │   │   │       │   │   │   │   │   │   ├─ LabelAnchor_c1 [456..461]
- │   │   │   │   │   │       │   │   │   │   │   │   │   └─ LuauLabelKeyword [456..461]: "label"
- │   │   │   │   │   │       │   │   │   │   │   │   ├─ LabelAnchor_c2 [461..462]
- │   │   │   │   │   │       │   │   │   │   │   │   │   └─ RequiredWhitespace [461..462]: " "
- │   │   │   │   │   │       │   │   │   │   │   │   ├─ LabelAnchor_c3 [462..466]
- │   │   │   │   │   │       │   │   │   │   │   │   │   └─ LabelDeclarationName [462..466]: "held"
- │   │   │   │   │   │       │   │   │   │   │   │   └─ LabelAnchor_c4 466
+ │   │   │   │   │   │       │   │   │   │   ├─ ChoiceLabelLine_begin [456..466]
+ │   │   │   │   │   │       │   │   │   │   │   └─ ChoiceLabelLine_begin_c1 [456..466]
+ │   │   │   │   │   │       │   │   │   │   │       └─ LabelAnchor [456..466]
+ │   │   │   │   │   │       │   │   │   │   │           ├─ LabelAnchor_c1 [456..461]
+ │   │   │   │   │   │       │   │   │   │   │           │   └─ LuauLabelKeyword [456..461]: "label"
+ │   │   │   │   │   │       │   │   │   │   │           ├─ LabelAnchor_c2 [461..462]
+ │   │   │   │   │   │       │   │   │   │   │           │   └─ RequiredWhitespace [461..462]: " "
+ │   │   │   │   │   │       │   │   │   │   │           ├─ LabelAnchor_c3 [462..466]
+ │   │   │   │   │   │       │   │   │   │   │           │   └─ LabelDeclarationName [462..466]: "held"
+ │   │   │   │   │   │       │   │   │   │   │           └─ LabelAnchor_c4 466
+ │   │   │   │   │   │       │   │   │   │   ├─ ChoiceLabelLine_content [466..467]
  │   │   │   │   │   │       │   │   │   │   │   └─ Newline [466..467]: "\n"
  │   │   │   │   │   │       │   │   │   │   └─ ChoiceLabelLine_end 467
  │   │   │   │   │   │       │   │   │   └─ ChoiceStartText [467..481]
@@ -668,16 +676,17 @@ sparkdown [0..549]
  │   │   │   │   │   │       │       │   └─ Choice_begin_c3 497
  │   │   │   │   │   │       │       ├─ Choice_content [497..508]
  │   │   │   │   │   │       │       │   └─ ChoiceLabelLine [497..508]
- │   │   │   │   │   │       │       │       ├─ ChoiceLabelLine_begin 497
- │   │   │   │   │   │       │       │       ├─ ChoiceLabelLine_content [497..508]
- │   │   │   │   │   │       │       │       │   ├─ LabelAnchor [497..507]
- │   │   │   │   │   │       │       │       │   │   ├─ LabelAnchor_c1 [497..502]
- │   │   │   │   │   │       │       │       │   │   │   └─ LuauLabelKeyword [497..502]: "label"
- │   │   │   │   │   │       │       │       │   │   ├─ LabelAnchor_c2 [502..503]
- │   │   │   │   │   │       │       │       │   │   │   └─ RequiredWhitespace [502..503]: " "
- │   │   │   │   │   │       │       │       │   │   ├─ LabelAnchor_c3 [503..507]
- │   │   │   │   │   │       │       │       │   │   │   └─ LabelDeclarationName [503..507]: "bare"
- │   │   │   │   │   │       │       │       │   │   └─ LabelAnchor_c4 507
+ │   │   │   │   │   │       │       │       ├─ ChoiceLabelLine_begin [497..507]
+ │   │   │   │   │   │       │       │       │   └─ ChoiceLabelLine_begin_c1 [497..507]
+ │   │   │   │   │   │       │       │       │       └─ LabelAnchor [497..507]
+ │   │   │   │   │   │       │       │       │           ├─ LabelAnchor_c1 [497..502]
+ │   │   │   │   │   │       │       │       │           │   └─ LuauLabelKeyword [497..502]: "label"
+ │   │   │   │   │   │       │       │       │           ├─ LabelAnchor_c2 [502..503]
+ │   │   │   │   │   │       │       │       │           │   └─ RequiredWhitespace [502..503]: " "
+ │   │   │   │   │   │       │       │       │           ├─ LabelAnchor_c3 [503..507]
+ │   │   │   │   │   │       │       │       │           │   └─ LabelDeclarationName [503..507]: "bare"
+ │   │   │   │   │   │       │       │       │           └─ LabelAnchor_c4 507
+ │   │   │   │   │   │       │       │       ├─ ChoiceLabelLine_content [507..508]
  │   │   │   │   │   │       │       │       │   └─ Newline [507..508]: "\n"
  │   │   │   │   │   │       │       │       └─ ChoiceLabelLine_end 508
  │   │   │   │   │   │       │       └─ Choice_end 508

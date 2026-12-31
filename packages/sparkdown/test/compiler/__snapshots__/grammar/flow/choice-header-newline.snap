@@ -36,16 +36,17 @@ sparkdown [0..86]
  │   │   │   │   │   │   └─ Choice_begin_c3 27
  │   │   │   │   │   ├─ Choice_content [27..60]
  │   │   │   │   │   │   ├─ ChoiceLabelLine [27..41]
- │   │   │   │   │   │   │   ├─ ChoiceLabelLine_begin 27
- │   │   │   │   │   │   │   ├─ ChoiceLabelLine_content [27..41]
- │   │   │   │   │   │   │   │   ├─ LabelAnchor [27..40]
- │   │   │   │   │   │   │   │   │   ├─ LabelAnchor_c1 [27..32]
- │   │   │   │   │   │   │   │   │   │   └─ LuauLabelKeyword [27..32]: "label"
- │   │   │   │   │   │   │   │   │   ├─ LabelAnchor_c2 [32..33]
- │   │   │   │   │   │   │   │   │   │   └─ RequiredWhitespace [32..33]: " "
- │   │   │   │   │   │   │   │   │   ├─ LabelAnchor_c3 [33..40]
- │   │   │   │   │   │   │   │   │   │   └─ LabelDeclarationName [33..40]: "has_key"
- │   │   │   │   │   │   │   │   │   └─ LabelAnchor_c4 40
+ │   │   │   │   │   │   │   ├─ ChoiceLabelLine_begin [27..40]
+ │   │   │   │   │   │   │   │   └─ ChoiceLabelLine_begin_c1 [27..40]
+ │   │   │   │   │   │   │   │       └─ LabelAnchor [27..40]
+ │   │   │   │   │   │   │   │           ├─ LabelAnchor_c1 [27..32]
+ │   │   │   │   │   │   │   │           │   └─ LuauLabelKeyword [27..32]: "label"
+ │   │   │   │   │   │   │   │           ├─ LabelAnchor_c2 [32..33]
+ │   │   │   │   │   │   │   │           │   └─ RequiredWhitespace [32..33]: " "
+ │   │   │   │   │   │   │   │           ├─ LabelAnchor_c3 [33..40]
+ │   │   │   │   │   │   │   │           │   └─ LabelDeclarationName [33..40]: "has_key"
+ │   │   │   │   │   │   │   │           └─ LabelAnchor_c4 40
+ │   │   │   │   │   │   │   ├─ ChoiceLabelLine_content [40..41]
  │   │   │   │   │   │   │   │   └─ Newline [40..41]: "\n"
  │   │   │   │   │   │   │   └─ ChoiceLabelLine_end 41
  │   │   │   │   │   │   └─ ChoiceStartText [41..60]

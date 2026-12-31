@@ -75,11 +75,6 @@ variables:
   # this one refuses a comment's line itself.
   CHOICE_LINE_UNDER_LABEL: ^(?!{{WS}}*{{LINE_COMMENT_MARK}})(?={{WS}}*\S)
 
-  # lookaround: `ChoiceLabelAnchor` reads the label, and the scope around it opens
-  # before it and takes nothing. The word with no name after it is
-  # `ChoiceStartText`'s.
-  CHOICE_LABEL_AHEAD: \G(?=label{{WS}}+{{IDENTIFIER}})
-
   CHOICE_ONLY_TEXT_END:
     - \]
     - $
@@ -527,13 +522,13 @@ repository:
     stopBefore: '{{CHOICE_OTHER_LINE}}'
 
   ChoiceLabelLine:
-    begin: '{{CHOICE_LABEL_AHEAD}}'
-    patterns: [ChoiceLabelAnchor, SparkdownInlineComment, SparkdownBlockComment, ExtraWhitespace, Newline, Unknown]
+    begin: \G{{#ChoiceLabelAnchor}}
+    patterns: [SparkdownInlineComment, SparkdownBlockComment, ExtraWhitespace, Newline, Unknown]
     stopBefore: '{{CHOICE_LINE_UNDER_LABEL}}'
 
   ChoiceLabelAnchor:
     node: LabelAnchor
-    match: \G{{#LuauLabelKeyword}}{{#RequiredWhitespace}}{{#LabelDeclarationName}}{{#ExtraWhitespace}}?
+    match: '{{#LuauLabelKeyword}}{{#RequiredWhitespace}}{{#LabelDeclarationName}}{{#ExtraWhitespace}}?'
 
   ChoiceSpokenText:
     begin: '{{CHOICE_TEXT_LINE_START}}{{#ChoiceCue}}'

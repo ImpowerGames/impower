@@ -131,7 +131,6 @@
     "CHOICE_OTHER_LINE_START": "(?:[*+]{{EOK}}|[&]{{EOK}}|[|;]|[<][-]|{{CHOICE_LINE_KEYWORD}})",
     "CHOICE_OTHER_LINE": "(?:(?!\\G)^(?={{WS}}*{{CHOICE_OTHER_LINE_START}}))",
     "CHOICE_LINE_UNDER_LABEL": "(?:^(?!{{WS}}*{{LINE_COMMENT_MARK}})(?={{WS}}*\\S))",
-    "CHOICE_LABEL_AHEAD": "(?:\\G(?=label{{WS}}+{{IDENTIFIER}}))",
     "CHOICE_ONLY_TEXT_END": "(?:\\]|$|{{WS}}*[-][>])",
     "CHOICE_ONLY_REGION_CHARACTER": "(?:(?!{{CHOICE_ONLY_TEXT_END}})[^\\r\\n])",
     "CHOICE_ONLY_TEXT_TAG": "(?:{{TAG_START}}{{CHOICE_ONLY_REGION_CHARACTER}}*)",
@@ -1993,11 +1992,17 @@
       "end": "(?:(?!\\G(?![\\s\\S]))(?=$)|(?=(?!\\G)^(?=[^\\S\\n\\r]*(?:[*+](?:$|[^\\S\\n\\r]+|(?=(?:[:]|[#]+(?=(?:$|[^\\S\\n\\r]))|[-][-])))|[&](?:$|[^\\S\\n\\r]+|(?=(?:[:]|[#]+(?=(?:$|[^\\S\\n\\r]))|[-][-])))|[|;]|[<][-]|(?<!(?:[a-zA-Z0-9_]|[a-zA-Z0-9_]@))(?:scene|branch|choose|then|if|elseif|else|for|while|do|repeat|until|end|queue|cycle|chain|shuffle|match|plural|label|done|fin|run|local|store|const|function|return|break|continue)(?!(?:[a-zA-Z0-9_]|(?:[@][a-zA-Z0-9_])))(?![:])))))"
     },
     "ChoiceLabelLine": {
-      "begin": "\\G(?=label[^\\S\\n\\r]+[_\\p{L}][0-9_\\p{L}-]*(?:[@][0-9_\\p{L}][0-9_\\p{L}-]*)*(?<![-]))",
+      "begin": "\\G((?:label(?!(?:[a-zA-Z0-9_]|[@][a-zA-Z0-9_])))(?:[^\\S\\n\\r]+)(?:[_\\p{L}][0-9_\\p{L}-]*(?:[@][0-9_\\p{L}][0-9_\\p{L}-]*)*(?<![-]))(?:[^\\S\\n\\r]+)?)",
+      "beginCaptures": {
+        "1": {
+          "patterns": [
+            {
+              "include": "#ChoiceLabelAnchor"
+            }
+          ]
+        }
+      },
       "patterns": [
-        {
-          "include": "#ChoiceLabelAnchor"
-        },
         {
           "include": "#SparkdownInlineComment"
         },
@@ -2018,7 +2023,7 @@
     },
     "ChoiceLabelAnchor": {
       "node": "LabelAnchor",
-      "match": "\\G(label(?!(?:[a-zA-Z0-9_]|[@][a-zA-Z0-9_])))([^\\S\\n\\r]+)([_\\p{L}][0-9_\\p{L}-]*(?:[@][0-9_\\p{L}][0-9_\\p{L}-]*)*(?<![-]))([^\\S\\n\\r]+)?",
+      "match": "(label(?!(?:[a-zA-Z0-9_]|[@][a-zA-Z0-9_])))([^\\S\\n\\r]+)([_\\p{L}][0-9_\\p{L}-]*(?:[@][0-9_\\p{L}][0-9_\\p{L}-]*)*(?<![-]))([^\\S\\n\\r]+)?",
       "captures": {
         "1": {
           "patterns": [

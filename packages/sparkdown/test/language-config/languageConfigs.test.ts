@@ -164,6 +164,7 @@ describe("the story and Luau configs divide their entries by the syntax each ser
     ["bracket", "  x = [", "", "both"],
     ["paren before its close", "  f(", ")", "both"],
     ["paren", "  f(", "", "both"],
+    ["option with a label", "  * label left", "", "story"],
     ["plus bullet", "  + Go left", "", "story"],
     ["star bullet", "  * Go left", "", "story"],
     ["dash bullet", "  - Go left", "", "story"],

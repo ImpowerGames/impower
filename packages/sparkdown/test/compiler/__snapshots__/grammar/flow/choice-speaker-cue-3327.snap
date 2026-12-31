@@ -445,16 +445,17 @@ sparkdown [0..1043]
  │   │   │   │   │   │   └─ Choice_begin_c3 268
  │   │   │   │   │   ├─ Choice_content [268..300]
  │   │   │   │   │   │   ├─ ChoiceLabelLine [268..279]
- │   │   │   │   │   │   │   ├─ ChoiceLabelLine_begin 268
- │   │   │   │   │   │   │   ├─ ChoiceLabelLine_content [268..279]
- │   │   │   │   │   │   │   │   ├─ LabelAnchor [268..278]
- │   │   │   │   │   │   │   │   │   ├─ LabelAnchor_c1 [268..273]
- │   │   │   │   │   │   │   │   │   │   └─ LuauLabelKeyword [268..273]: "label"
- │   │   │   │   │   │   │   │   │   ├─ LabelAnchor_c2 [273..274]
- │   │   │   │   │   │   │   │   │   │   └─ RequiredWhitespace [273..274]: " "
- │   │   │   │   │   │   │   │   │   ├─ LabelAnchor_c3 [274..278]
- │   │   │   │   │   │   │   │   │   │   └─ LabelDeclarationName [274..278]: "lock"
- │   │   │   │   │   │   │   │   │   └─ LabelAnchor_c4 278
+ │   │   │   │   │   │   │   ├─ ChoiceLabelLine_begin [268..278]
+ │   │   │   │   │   │   │   │   └─ ChoiceLabelLine_begin_c1 [268..278]
+ │   │   │   │   │   │   │   │       └─ LabelAnchor [268..278]
+ │   │   │   │   │   │   │   │           ├─ LabelAnchor_c1 [268..273]
+ │   │   │   │   │   │   │   │           │   └─ LuauLabelKeyword [268..273]: "label"
+ │   │   │   │   │   │   │   │           ├─ LabelAnchor_c2 [273..274]
+ │   │   │   │   │   │   │   │           │   └─ RequiredWhitespace [273..274]: " "
+ │   │   │   │   │   │   │   │           ├─ LabelAnchor_c3 [274..278]
+ │   │   │   │   │   │   │   │           │   └─ LabelDeclarationName [274..278]: "lock"
+ │   │   │   │   │   │   │   │           └─ LabelAnchor_c4 278
+ │   │   │   │   │   │   │   ├─ ChoiceLabelLine_content [278..279]
  │   │   │   │   │   │   │   │   └─ Newline [278..279]: "\n"
  │   │   │   │   │   │   │   └─ ChoiceLabelLine_end 279
  │   │   │   │   │   │   └─ ChoiceSpokenText [279..300]
