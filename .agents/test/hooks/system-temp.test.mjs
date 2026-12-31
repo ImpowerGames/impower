@@ -299,6 +299,24 @@ pointAt(tests);
 assert.equal(judge(`node read.mjs '${slashes(tests)}/hooks/policy.test.mjs'`, "bash"), null, "a script that is handed something already in the system temp folder only reads it");
 assert.match(judge(`node read.mjs '${slashes(tests)}/hooks-not-there.mjs'`, "bash") ?? "", REFUSED, "a script that is handed a path that is not there yet would write it");
 assert.match(judge(`npx tsc --outDir='${slashes(tests)}/hooks'`, "bash") ?? "", REFUSED, "an output option is a write even when its folder is there already");
+const top = path.parse(root).root, elsewhere = path.join(top, "work"), unnamed = path.join(top, "Scratch place");
+const plain = slashes(unnamed);
+pointAt(unnamed);
+for (const [command, shell, cwd = elsewhere] of [
+  [`node x.mjs > '${plain}/out.txt'`, "bash"],
+  [`node x.mjs > ${plain.replace(" ", String.raw`\ `)}/out.txt`, "bash"],
+  [`mkdir "${plain}/logs"`, "bash"],
+  [`Set-Content '${plain}/out.txt' 'hi'`, "powershell"],
+  [`node x.mjs > '${plain}/out.txt'`, undefined],
+  ["node x.mjs > out.txt", "bash", unnamed],
+  ["node x.mjs > '../Scratch place/out.txt'", "bash"],
+  ...(process.platform === "win32" ? [
+    [`node x.mjs > '${plain.toLowerCase()}/out.txt'`, "bash"],
+    [`node x.mjs > '/${plain[0].toLowerCase()}${plain.slice(2)}/out.txt'`, "bash"],
+    [`node x.mjs > '${unnamed}${path.sep}out.txt'`, "powershell"],
+  ] : []),
+]) assert.match(judge(command, shell, cwd) ?? "", REFUSED, `a temp folder whose name says nothing about temp is still one: ${command}`);
+for (const command of [`cat '${plain}/out.txt'`, "node x.mjs > out.txt", `echo '> ${plain}/out.txt'`]) assert.equal(judge(command, "bash", elsewhere), null, `a read, a mention or another folder is accepted: ${command}`);
 pointAt(own);
 assert.equal(judge("node x.mjs > $TEMP/out.txt", "bash"), null, "a temp folder that is itself a covered place is accepted");
 const localAppData = process.env.LOCALAPPDATA;

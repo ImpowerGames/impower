@@ -594,9 +594,15 @@ function initialVars(shell) {
   return new Map(values.map(([name, value]) => [shell === "bash" ? name : `env:${name.toLowerCase()}`, value]));
 }
 
+function mentioned(text, roots) {
+  const lower = text.toLowerCase();
+  return MENTIONS.test(text) || roots.some((root) => (path.basename(root).toLowerCase().match(/[\p{L}\p{N}_]+/gu) ?? []).every((word) => lower.includes(word)));
+}
+
 export function decide(command, shell, cwd = process.cwd()) {
-  if (typeof command !== "string" || !(MENTIONS.test(command) || MENTIONS.test(cwd))) return null;
-  if (shell !== "bash" && shell !== "powershell") return decide(command, readsAsPowerShell(command) ? "powershell" : "bash", cwd);
+  if (typeof command !== "string") return null;
   const roots = tempRoots();
+  if (!mentioned(command, roots) && !mentioned(cwd, roots)) return null;
+  if (shell !== "bash" && shell !== "powershell") return decide(command, readsAsPowerShell(command) ? "powershell" : "bash", cwd);
   return inspect(command, shell, { vars: initialVars(shell), dir: path.resolve(cwd), roots }, 0);
 }
