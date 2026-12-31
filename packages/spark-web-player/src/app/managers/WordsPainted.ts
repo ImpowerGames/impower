@@ -24,6 +24,8 @@ const changes = (animation: globalThis.Animation, style: string): boolean =>
 
 const ENTERS_LATER = ["initial", PRESENCE_WAITING].map((state) => `[${PRESENCE_ATTRIBUTE}="${state}"]`).join(", ");
 
+const styleOf = (element: Element): CSSStyleDeclaration => element.ownerDocument.defaultView!.getComputedStyle(element);
+
 const innermost = (element: Element): Element => {
   let inner = element;
   while (inner.firstElementChild) {
@@ -118,7 +120,7 @@ export class WordsPainted {
     }
     const inner = innermost(letter);
     const { now, most } = this.inkOf(inner, seen);
-    if (getComputedStyle(inner).visibility === "hidden") {
+    if (styleOf(inner).visibility === "hidden") {
       return most >= LEAST_INK && this.appears(inner);
     }
     return now < LEAST_INK && most >= LEAST_INK;
@@ -131,7 +133,7 @@ export class WordsPainted {
     let ink = seen.get(element);
     if (!ink) {
       const above = this.inkOf(element.parentElement, seen);
-      const { display, opacity } = getComputedStyle(element);
+      const { display, opacity } = styleOf(element);
       const drawn = display !== "none";
       const own = drawn ? Number(opacity) : 0;
       const most = own < 1 && this.turns(element, drawn ? "opacity" : "display") ? 1 : own;
@@ -146,7 +148,7 @@ export class WordsPainted {
   }
 
   protected turns(element: Element, style: string): boolean {
-    return element.closest(ENTERS_LATER) !== null || element.getAnimations().some((animation) => this.runs(animation) && changes(animation, style));
+    return element.closest(ENTERS_LATER) !== null || (element.getAnimations?.() ?? []).some((animation) => this.runs(animation) && changes(animation, style));
   }
 
   protected runs(animation: globalThis.Animation): boolean {

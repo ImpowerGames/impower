@@ -74,3 +74,15 @@ test("a player that is stopped while its game is paused answers and asks for no 
   await nextFrame();
   expect([answered.mock.calls.length, frames.length]).toEqual([1, 0]);
 });
+
+test("words without ink are over on a page that cannot tell what is animated (I-4961)", async () => {
+  const { overlay } = createDOMHarness("SAM: One.\n", 0, { compose: true });
+  const page = overlay.ownerDocument;
+  (page.defaultView as any).requestAnimationFrame = (run: () => void) => setTimeout(run);
+  const text = page.createElement("div");
+  text.innerHTML = '<span class="textletter" style="opacity: 0">O</span>';
+  overlay.append(text);
+  const words = new WordsPainted({ overlay: () => overlay, waiting: () => false, holds: () => false });
+  words.written([text]);
+  await expect(words.painted()).resolves.toBeUndefined();
+});
