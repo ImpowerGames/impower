@@ -131,8 +131,8 @@ impl Digest for Frames {
             } = *local;
             to.string(name);
             to.number(u64::from(number));
-            to.value(value);
-            to.number(captured as u64);
+            to.flag(captured == Captured::Copied);
+            to.variable(value, captured != Captured::No);
         });
         to.list(self.scopes.iter(), |to, scope| to.count(*scope));
         to.list(self.blocks.iter(), |to, entered| {

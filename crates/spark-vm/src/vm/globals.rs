@@ -125,15 +125,25 @@ impl GlobalsThen<'_> {
         self.access.table
     }
 
+    /// Whether a script gave that table a metatable or took its metatable away.
+    pub(super) const fn has_given_metatable(&self) -> bool {
+        self.access.metatable_set
+    }
+
     /// The number of each slot that holds something else than the lowest layer says it did.
     pub(super) fn changed(&self) -> impl Iterator<Item = u32> {
         let changed = self.slots.changed(Global::is_same);
         changed.filter_map(|slot| u32::try_from(slot.index()).ok())
     }
+
+    /// The global numbered `root`.
+    fn global(&self, root: u32) -> Option<Global> {
+        self.slots.get(GlobalSlot::at(root as usize)?)
+    }
 }
 
 impl Global {
-    /// Whether two states of a global are one to a script.
+    /// Whether two states of a global are one, but for what a cell holds that both refer to.
     fn is_same(self, other: Self) -> bool {
         self.name == other.name
             && self.assigned == other.assigned
@@ -146,9 +156,16 @@ impl Roots for GlobalsThen<'_> {
         u32::try_from(self.count).unwrap_or(u32::MAX)
     }
 
+    fn cell(&self, root: u32) -> Option<CellId> {
+        if let Value::VarPtr(cell) = self.global(root)?.value {
+            Some(cell)
+        } else {
+            None
+        }
+    }
+
     fn write(&self, root: u32, to: &mut Digester<'_, '_>) {
-        let global = GlobalSlot::at(root as usize).and_then(|slot| self.slots.get(slot));
-        to.option(global, |to, global| {
+        to.option(self.global(root), |to, global| {
             let Global {
                 name,
                 value,
@@ -158,8 +175,12 @@ impl Roots for GlobalsThen<'_> {
                 noted: _,
             } = global;
             to.string(name);
-            to.value(value);
-            to.flag(assigned);
+            let held = if let Value::VarPtr(cell) = value {
+                to.held_in(cell)
+            } else {
+                assigned.then_some(value)
+            };
+            to.option(held, Digester::value);
         });
     }
 }
@@ -167,16 +188,15 @@ impl Roots for GlobalsThen<'_> {
 impl Digest for GlobalsThen<'_> {
     fn digest(&self, to: &mut Digester<'_, '_>) {
         let Access {
-            shadowing,
-            table: _,
+            shadowing: _,
+            table,
             metatable_set,
             environment_given,
             ordered: _,
         } = self.access;
-        to.number(shadowing);
         to.flag(metatable_set);
         to.flag(environment_given);
-        to.globals_table(metatable_set);
+        to.globals_table(table, metatable_set);
     }
 }
 

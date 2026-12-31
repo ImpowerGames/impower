@@ -2,6 +2,8 @@
 //!
 //! An object has no name that every state gives it: a story that reaches one place by two ways has made the objects it holds there twice, under other ids. So an object is named by how it is reached. The roots of a state are numbered, and [`Digests`] goes through them in order. An object belongs to the first root that reaches it, and its number there is its place among the objects of that root, breadth first. What a root holds is hashed with each object it refers to written as that pair, so the hash says which references lead to one object and which to two. A state's digest is the sum of what each root's hash comes to, and it follows nothing that no root reaches, whatever a snapshot names.
 //!
+//! Two things have a name of their own in every state. What a script can ask the story for, as the table `math` or a story text that the program holds, is that one object and never a copy of it, so it is written as which of them it is. And a global's cell is the global: what it holds is written as what the global holds, and a function that captured the global refers to it by the global. So a global that a function captured once, which nothing refers to any longer, is as it was before.
+//!
 //! # What it costs
 //!
 //! A root whose objects and references are as they were in another state has the hash it had there. [`Digests`] keeps what every root of one state came to, and [`Digests::with`] gives the digest of a state that differs from it in known places by hashing again the roots it cannot rely on: those that hold what changed, those that lost an object to an earlier root, and those that refer to an object whose name is another now. The answer is the one that hashing everything gives.
@@ -43,11 +45,21 @@ enum Object {
     Userdata(UserdataId),
 }
 
-/// The name of an object in one state: the root it belongs to, and its place among the root's objects.
+/// The name of an object in one state: the root it belongs to, and its place there.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 struct Name {
     root: u32,
     place: usize,
+    among: Among,
+}
+
+/// What an object's place is counted among.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+enum Among {
+    /// The objects of the root.
+    Objects,
+    /// The variables that the root wrote, one of which is written in place of its cell.
+    Variables,
 }
 
 /// Something whose state a digest follows.
@@ -61,8 +73,20 @@ pub(crate) trait Roots {
     /// How many there are.
     fn count(&self) -> u32;
 
+    /// The cell in which the root `root` holds what it does, where it has one.
+    fn cell(&self, root: u32) -> Option<CellId>;
+
     /// Writes what the root `root` holds.
     fn write(&self, root: u32, to: &mut Digester<'_, '_>);
+}
+
+/// The objects that a script can ask the story for at one time, and be given the same one each time.
+#[derive(Clone, Copy, Debug, Default)]
+pub(crate) struct Asked<'heap> {
+    /// The tables, each with a number that it goes by in every state.
+    pub(crate) tables: &'heap [(TableId, u64)],
+    /// The story texts of the program, in the order of their ids.
+    pub(crate) texts: &'heap [TextId],
 }
 
 /// What a heap held when a snapshot was taken.
@@ -71,8 +95,7 @@ pub(crate) struct Then<'heap> {
     heap: &'heap Heap,
     tables: Layered<'heap, TableId, TableVersionId>,
     cells: Layered<'heap, CellId, Value>,
-    /// The table a script reads its globals through, which is one thing in every state and is written without what it holds.
-    globals: Option<TableId>,
+    asked: Asked<'heap>,
 }
 
 /// What one root came to.
@@ -85,6 +108,8 @@ struct Rooted {
     refers: BTreeSet<u32>,
     /// The cleared keys of its tables that are objects, in the order they were met.
     cleared: Vec<Object>,
+    /// How many variables it wrote.
+    variables: usize,
 }
 
 /// What the numbered roots of one state came to, from which the digest of a state near it is found.
@@ -98,6 +123,8 @@ pub(crate) struct Digests {
     referring: BTreeMap<u32, Vec<u32>>,
     /// The roots that hold a cleared key that is an object.
     clearing: Vec<u32>,
+    /// The cells that roots hold what they do in, each with its root.
+    cells: BTreeMap<CellId, u32>,
 }
 
 /// One pass over the roots of a state that have to be hashed.
@@ -107,6 +134,8 @@ struct Pass<'state> {
     names: BTreeMap<Object, Name>,
     rooted: BTreeMap<u32, Rooted>,
     waiting: BTreeSet<u32>,
+    /// The cells that roots hold what they do in, those of the known roots left out.
+    cells: BTreeMap<CellId, u32>,
 }
 
 /// Writes one root into its hash.
@@ -135,22 +164,37 @@ pub(crate) fn is_same(first: Value, second: Value) -> bool {
 }
 
 impl Heap {
-    /// What the heap held at the time of the newest of `layers`, which is the first of them, where the last keeps everything there was. `globals` is the table that the globals were read through then.
+    /// What the heap held at the time of the newest of `layers`, which is the first of them, where the last keeps everything there was. `asked` is what a script could ask the story for.
     pub(crate) fn then<'heap>(
         &'heap self,
         layers: &[&'heap Kept],
-        globals: Option<TableId>,
+        asked: Asked<'heap>,
     ) -> Then<'heap> {
         Then {
             heap: self,
             tables: Kept::tables_in(layers),
             cells: Kept::cells_in(layers),
-            globals,
+            asked,
         }
     }
 }
 
+impl Heap {
+    /// The metatable that `table` had at the time of the newest of `layers`.
+    pub(crate) fn metatable_then(&self, layers: &[&Kept], table: TableId) -> Option<TableId> {
+        self.then(layers, Asked::default())
+            .table(table)?
+            .metatable()
+    }
+}
+
 impl Then<'_> {
+    /// The number of a table that a script can ask the story for, or `None` for any other.
+    fn number_of(&self, table: TableId) -> Option<u64> {
+        let asked = self.asked.tables.iter().find(|(asked, _)| *asked == table);
+        asked.map(|(_, number)| *number)
+    }
+
     /// The table as it was, or as it is where no layer names it.
     fn table(&self, table: TableId) -> Option<&Table> {
         let version = self.tables.get(table);
@@ -177,9 +221,11 @@ impl Digests {
         let nothing = Self::default();
         let mut pass = Pass::over(then, &nothing);
         pass.waiting.extend(0..roots.count());
+        pass.find_cells(roots);
         pass.run(roots);
         let mut digests = Self {
             names: pass.names,
+            cells: pass.cells,
             ..Self::default()
         };
         for (root, rooted) in pass.rooted {
@@ -207,9 +253,16 @@ impl Digests {
         pass.waiting.extend(changed);
         let known = u32::try_from(self.roots.len()).unwrap_or(LAST);
         pass.waiting.extend(known..roots.count());
-        let objects = then.changed();
-        let holding = objects.filter_map(|object| self.names.get(&object));
-        pass.waiting.extend(holding.map(|name| name.root));
+        pass.find_cells(roots);
+        let holding = then.changed().filter_map(|object| {
+            let own = if let Object::Cell(cell) = object {
+                self.cells.get(&cell).copied()
+            } else {
+                None
+            };
+            own.or_else(|| Some(self.names.get(&object)?.root))
+        });
+        pass.waiting.extend(holding);
         pass.run(roots);
         let last = pass.hash(LAST, |to| last.digest(to));
         pass.rooted.insert(LAST, last);
@@ -225,7 +278,21 @@ impl<'state> Pass<'state> {
             names: BTreeMap::new(),
             rooted: BTreeMap::new(),
             waiting: BTreeSet::new(),
+            cells: BTreeMap::new(),
         }
+    }
+
+    /// Notes the cell of each root that waits to be hashed.
+    fn find_cells(&mut self, roots: &dyn Roots) {
+        let cells = self.waiting.iter();
+        let cells = cells.filter_map(|root| Some((roots.cell(*root)?, *root)));
+        self.cells.extend(cells);
+    }
+
+    /// The root that holds what it does in `cell`.
+    fn root_in(&self, cell: CellId) -> Option<u32> {
+        let own = self.cells.get(&cell);
+        own.or_else(|| self.known.cells.get(&cell)).copied()
     }
 
     /// Hashes each root that waits, in order. One that takes an object from a later root, or whose objects are named otherwise than they were, has the roots that relied on them wait as well, which are all later ones.
@@ -275,6 +342,7 @@ impl<'state> Pass<'state> {
         let name = Name {
             root,
             place: objects.len(),
+            among: Among::Objects,
         };
         objects.push(object);
         self.names.insert(object, name);
@@ -407,31 +475,74 @@ impl<'state> Digester<'_, 'state> {
         }
     }
 
-    /// Writes the name of a captured variable's cell.
+    /// Writes the name of a captured variable's cell, which is that of the root where a root holds what it does in it.
     pub(crate) fn cell(&mut self, cell: CellId) {
-        self.refer(Object::Cell(cell));
+        if let Some(root) = self.pass.root_in(cell) {
+            self.number(23);
+            self.number(u64::from(root));
+        } else {
+            self.refer(Object::Cell(cell));
+        }
+    }
+
+    /// Writes a variable that holds `value`, or whose cell `value` refers to where the variable is `captured`. A captured one whose cell nothing referred to so far is written as what it holds, as one that is not captured is, and whatever refers to the cell from then on refers to it as this variable.
+    pub(crate) fn variable(&mut self, value: Value, captured: bool) {
+        let place = self.rooted.variables;
+        self.rooted.variables = place.saturating_add(1);
+        let (true, Value::VarPtr(cell)) = (captured, value) else {
+            self.number(25);
+            return self.value(value);
+        };
+        let object = Object::Cell(cell);
+        if self.pass.name_of(object).is_some() || self.pass.root_in(cell).is_some() {
+            self.number(24);
+            return self.cell(cell);
+        }
+        let name = Name {
+            root: self.root,
+            place,
+            among: Among::Variables,
+        };
+        self.pass.names.insert(object, name);
+        self.number(25);
+        self.value(self.pass.then.cell(cell).unwrap_or(Value::Nil));
+    }
+
+    /// What a root's own cell holds, or `None` where it holds no value at all.
+    pub(crate) fn held_in(&self, cell: CellId) -> Option<Value> {
+        let held = self.pass.then.cell(cell);
+        held.filter(|held| !matches!(held, Value::Void))
     }
 
     /// Writes the name of story text.
     pub(crate) fn text(&mut self, text: TextId) {
-        self.refer(Object::Text(text));
+        if let Ok(place) = self.pass.then.asked.texts.binary_search(&text) {
+            self.number(27);
+            self.count(place);
+        } else {
+            self.refer(Object::Text(text));
+        }
     }
 
     /// Writes the name of a table.
     pub(crate) fn table(&mut self, table: TableId) {
-        if self.pass.then.globals == Some(table) {
+        if let Some(number) = self.pass.then.number_of(table) {
             self.number(9);
+            self.number(number);
         } else {
             self.refer(Object::Table(table));
         }
     }
 
-    /// Writes what the table that the globals are read through holds itself, where a script gave it anything. Its metatable is written where `is_given` says that a script gave it that.
-    pub(crate) fn globals_table(&mut self, is_given: bool) {
+    /// Writes what `globals`, the table that the globals are read through, holds itself, where a script gave it anything. Its metatable is written where `is_given` says that a script gave it that.
+    pub(crate) fn globals_table(&mut self, globals: Option<TableId>, is_given: bool) {
         let then = self.pass.then;
-        let table = then.globals.and_then(|id| Some((id, then.table(id)?)));
-        let written = table.filter(|(_, table)| {
-            is_given || table.is_frozen() || table.array_size() > 0 || table.hash_size() > 0
+        let table = globals.and_then(|id| Some((id, then.table(id)?)));
+        let written = table.filter(|(id, table)| {
+            let host = then.heap.host_keys(*id).unwrap_or_default();
+            let holds = table.places().any(|(key, _)| !host.contains(&key));
+            let is_sized = table.array_size() > 0 || table.spare() > 1;
+            is_given || table.is_frozen() || holds || is_sized
         });
         self.option(written, |to, (id, table)| {
             to.contents(id, table);
@@ -493,7 +604,10 @@ impl<'state> Digester<'_, 'state> {
         if name.root != self.root {
             self.rooted.refers.insert(name.root);
         }
-        self.number(10);
+        self.number(match name.among {
+            Among::Objects => 10,
+            Among::Variables => 26,
+        });
         self.number(u64::from(name.root));
         self.count(name.place);
     }
@@ -565,6 +679,12 @@ impl<'state> Digester<'_, 'state> {
     fn cleared(&mut self, key: Value) {
         self.number(20);
         let object = match key {
+            Value::Table(table) if self.pass.then.number_of(table).is_some() => {
+                return self.table(table);
+            }
+            Value::Text(text) if self.pass.then.asked.texts.binary_search(&text).is_ok() => {
+                return self.text(text);
+            }
             Value::Table(table) => Object::Table(table),
             Value::Closure(closure) => Object::Closure(closure),
             Value::Tuple(tuple) => Object::Tuple(tuple),

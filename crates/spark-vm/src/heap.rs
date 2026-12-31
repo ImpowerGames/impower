@@ -53,7 +53,7 @@ pub(crate) use buffer::{joined, readable, room_for};
 pub use buffer::{Buffer, LONGEST_STRING, NoMemory};
 pub use changes::{Dirty, Tracking, Written};
 pub use collect::{Marker, Trace};
-pub(crate) use digest::{Digest, Digester, Digests, Roots, is_same};
+pub(crate) use digest::{Asked, Digest, Digester, Digests, Roots, is_same};
 pub(crate) use index::mix;
 pub(crate) use kept::Kept;
 pub use objects::{Closure, NativeIterator, Userdata};
