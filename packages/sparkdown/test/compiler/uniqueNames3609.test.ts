@@ -132,6 +132,22 @@ describe("a name is used for one thing of the layouts, the components, the eleme
     expect(clashes(`${LAYOUT}${LAYOUT}\nlayout menu {\n  box.panel\n}\n`)).toHaveLength(1);
   });
 
+  test("every component that is ignored is reported, and a replacement of one has no other report", () => {
+    const component = (name: string) => `component ${name} {\n  box\n}\n`;
+    expect(reports(`${component("button")}replace ${component("button")}`)).toEqual(['1 button: declared-builtin-element {"name":"button"}', '4 button: replaced-builtin-element {"name":"button"}']);
+    expect(reports(`${component("template")}replace ${component("template")}`)).toEqual([1, 4].map((line) => `${line} template: declared-name-of-keyword {"kind":"component","name":"template"}`));
+    expect(reports(`${component("choice")}replace ${component("choice")}`)).toEqual(['1 choice: declared-name-of-target {"kind":"component","name":"choice"}']);
+  });
+
+  test("a layout inside a function declares nothing and is not read, and one inside a scene declares a layout and is", () => {
+    const inside = (open: string) => `${open}\n  layout inner {\n    box.card\n  }\nend\n`;
+    const declared = (text: string) => programOf(started({ [MAIN]: text })).sparkle?.layouts?.["inner"];
+    expect(clashes(inside("function _inside()"))).toEqual([]);
+    expect(declared(inside("function _inside()"))).toBeUndefined();
+    expect(clashes(inside("scene inside"))).toEqual(['3 card: class-name-of-builtin {"kind_taken":"component","name":"card"}']);
+    expect(declared(inside("scene inside"))).toBeDefined();
+  });
+
   test("every use is reported where it is, and one use of a name does not report another", () => {
     const source = "layout menu {\n  box.card\n  row.card { panel }\n}\n";
     expect(clashes(source)).toEqual([2, 3].map((line) => `${line} card: class-name-of-builtin {"kind_taken":"component","name":"card"}`));
@@ -184,7 +200,7 @@ describe("the clashes follow the edits (I-3609)", () => {
     expect(compute.mock.calls.map(([name]) => name)).toEqual([]);
     edited(compiler, next, "component panel", "component board", 3);
     programOf(compiler);
-    expect([...new Set(compute.mock.calls.map(([name]) => name))].sort()).toEqual(["board", "menu", "panel", "wide"]);
+    expect([...new Set(compute.mock.calls.map(([name]) => name))].sort()).toEqual(["board", "panel"]);
   });
 });
 

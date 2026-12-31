@@ -18,6 +18,8 @@ export const isBuiltinElement = (name: string): boolean => BUILTIN_ELEMENT.test(
 
 export const isBodyKeyword = (name: string): boolean => BODY_KEYWORD.test(name);
 
+export const namesNoComponent = (name: string): boolean => isBuiltinElement(name) || isBodyKeyword(name);
+
 export const nameKindsOf = (name: string, declares: (kind: DeclaredNameKind) => boolean): NameKind[] => [
   ...DECLARED_NAME_KINDS.filter(declares),
   ...(isBuiltinElement(name) ? (["element"] as const) : []),

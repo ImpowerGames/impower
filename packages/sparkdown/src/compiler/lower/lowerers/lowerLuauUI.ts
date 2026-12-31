@@ -14,7 +14,7 @@ import { parameterNodes, reportRepeatedParameters } from "../luau/functionBindin
 import { entryTemplateWarnings, type TemplateRoot } from "../../syntax/entryTemplates";
 import { propSpan } from "../../syntax/styleSyntax";
 import { swapValueWarnings } from "../../syntax/swapProp";
-import { isBodyKeyword, isBuiltinElement } from "../../syntax/uniqueNames";
+import { namesNoComponent } from "../../syntax/uniqueNames";
 import {
   type ComponentNode,
   type LayoutNode,
@@ -49,7 +49,7 @@ export function lowerLuauUI(
   if (!nameNode) return { content: [] };
   const name = ctx.read(nameNode.from, nameNode.to).trim();
   if (!name) return { content: [] };
-  if (uiType === "component" && (isBuiltinElement(name) || isBodyKeyword(name))) return { content: [] };
+  if (uiType === "component" && namesNoComponent(name)) return { content: [] };
 
   const header =
     uiType === "component"
