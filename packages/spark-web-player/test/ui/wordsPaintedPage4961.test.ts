@@ -1,5 +1,7 @@
 import { afterEach, beforeEach, describe, expect, test, vi } from "vitest";
+import { WordsPaintedMessage } from "../../../spark-engine/src/game/modules/ui/classes/messages/WordsPaintedMessage";
 import { WordsPainted } from "../../src/app/managers/WordsPainted";
+import { createDOMHarness } from "./domTestHarness";
 
 const page = () => {
   const listeners = new Set<unknown>();
@@ -51,4 +53,24 @@ describe("a page asked whether a line's words are painted (I-4961)", () => {
     await vi.advanceTimersByTimeAsync(1000);
     expect([answered.mock.calls.length, listeners.size]).toEqual([1, 0]);
   });
+});
+
+test("a player that is stopped while its game is paused answers and asks for no more frames (I-4961)", async () => {
+  const h = createDOMHarness("SAM: One.\n", 0, { compose: true });
+  await h.ready;
+  const view = h.overlay.ownerDocument.defaultView as any;
+  const frames: (() => void)[] = [];
+  view.requestAnimationFrame = (run: () => void) => frames.push(run);
+  const nextFrame = async () => {
+    frames.splice(0).forEach((run) => run());
+    await settle();
+  };
+  const answered = vi.fn();
+  h.ui.onPause();
+  void h.ui.onReceiveRequest(WordsPaintedMessage.type.request({}) as never).then(answered);
+  await nextFrame();
+  expect([answered.mock.calls.length, frames.length]).toEqual([0, 1]);
+  h.ui.onDispose();
+  await nextFrame();
+  expect([answered.mock.calls.length, frames.length]).toEqual([1, 0]);
 });

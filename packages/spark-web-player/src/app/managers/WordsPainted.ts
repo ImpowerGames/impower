@@ -4,8 +4,6 @@ import { onPageFrame, pageHidden } from "../utils/pageFrame";
 
 const LEAST_INK = 1 / 255;
 
-const SHOWING_STYLES = ["opacity", "visibility", "display"];
-
 const UNDRAWN_TIMERS = 10;
 
 const UNDRAWN_TIMER_MS = 25;
@@ -16,10 +14,13 @@ export interface WordsPaintedHost {
   holds(animation: globalThis.Animation): boolean;
 }
 
-type Seen = Map<Element, number>;
+interface Ink {
+  now: number;
+  most: number;
+}
 
-const shows = (animation: globalThis.Animation): boolean =>
-  ((animation.effect as KeyframeEffect | null)?.getKeyframes?.() ?? []).some((frame) => SHOWING_STYLES.some((style) => style in frame));
+const changes = (animation: globalThis.Animation, style: string): boolean =>
+  ((animation.effect as KeyframeEffect | null)?.getKeyframes?.() ?? []).some((frame) => style in frame);
 
 const ENTERS_LATER = ["initial", PRESENCE_WAITING].map((state) => `[${PRESENCE_ATTRIBUTE}="${state}"]`).join(", ");
 
@@ -100,7 +101,7 @@ export class WordsPainted {
     if (this._host.waiting()) {
       return true;
     }
-    const seen: Seen = new Map();
+    const seen = new Map<Element, Ink>();
     for (const element of this._written) {
       const letters = element.isConnected ? Array.from(element.querySelectorAll(".textletter")) : [];
       if (letters.reverse().some((letter) => this.comes(letter, seen))) {
@@ -111,50 +112,44 @@ export class WordsPainted {
     return false;
   }
 
-  protected comes(letter: Element, seen: Seen): boolean {
+  protected comes(letter: Element, seen: Map<Element, Ink>): boolean {
     if (!letter.textContent?.trim()) {
       return false;
     }
     const inner = innermost(letter);
-    const ink = getComputedStyle(inner).visibility === "hidden" ? 0 : this.inkOf(inner, seen);
-    return ink < LEAST_INK && this.changes(inner) && !this.staysHidden(inner);
+    const { now, most } = this.inkOf(inner, seen);
+    if (getComputedStyle(inner).visibility === "hidden") {
+      return most >= LEAST_INK && this.appears(inner);
+    }
+    return now < LEAST_INK && most >= LEAST_INK;
   }
 
-  protected inkOf(element: Element | null, seen: Seen): number {
+  protected inkOf(element: Element | null, seen: Map<Element, Ink>): Ink {
     if (!element || element === this._host.overlay()) {
-      return 1;
+      return { now: 1, most: 1 };
     }
     let ink = seen.get(element);
-    if (ink === undefined) {
+    if (!ink) {
+      const above = this.inkOf(element.parentElement, seen);
       const { display, opacity } = getComputedStyle(element);
-      ink = display === "none" ? 0 : Number(opacity) * this.inkOf(element.parentElement, seen);
+      const drawn = display !== "none";
+      const own = drawn ? Number(opacity) : 0;
+      const most = own < 1 && this.turns(element, drawn ? "opacity" : "display") ? 1 : own;
+      ink = { now: own * above.now, most: most * above.most };
       seen.set(element, ink);
     }
     return ink;
   }
 
-  protected changes(element: Element | null): boolean {
-    if (!element || element === this._host.overlay()) {
-      return false;
-    }
-    return this.changesItself(element) || this.changes(element.parentElement);
+  protected appears(element: Element | null): boolean {
+    return element !== null && element !== this._host.overlay() && (this.turns(element, "visibility") || this.appears(element.parentElement));
   }
 
-  protected staysHidden(element: Element | null): boolean {
-    if (!element || element === this._host.overlay()) {
-      return false;
-    }
-    const { display, opacity } = getComputedStyle(element);
-    const hidden = display === "none" || Number(opacity) < LEAST_INK;
-    return (hidden && !this.changesItself(element)) || this.staysHidden(element.parentElement);
-  }
-
-  protected changesItself(element: Element): boolean {
-    return element.closest(ENTERS_LATER) !== null || element.getAnimations().some((animation) => this.runs(animation));
+  protected turns(element: Element, style: string): boolean {
+    return element.closest(ENTERS_LATER) !== null || element.getAnimations().some((animation) => this.runs(animation) && changes(animation, style));
   }
 
   protected runs(animation: globalThis.Animation): boolean {
-    const goesOn = animation.playState === "paused" ? this._host.holds(animation) : !animationEnded(animation);
-    return goesOn && shows(animation);
+    return animation.playState === "paused" ? this._host.holds(animation) : !animationEnded(animation);
   }
 }

@@ -768,7 +768,7 @@
     "test/ui/waitHoldsBrowser3804.test.ts": 50,
     "test/ui/whenUnseen2845.test.ts": 8.2,
     "test/ui/whenUnseenChain2845.test.ts": 13.1,
-    "test/ui/wordsPaintedBeforeNext4961.test.ts": 123.5,
+    "test/ui/wordsPaintedBeforeNext4961.test.ts": 155,
     "test/ui/wordsWaitBoxBrowser3801.test.ts": 145.5,
     "test/ui/wordsWaitBrowser3801.test.ts": 141.4,
     "test/unansweredPreviewDisplay.test.ts": 1.6,

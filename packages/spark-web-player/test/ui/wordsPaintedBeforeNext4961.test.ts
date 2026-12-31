@@ -100,6 +100,30 @@ end
 
 const line = (typewriter: string, text = LONG) => SOURCE({ typewriter, line: `MIA: [[mia]] ${text}` });
 
+const APPEARS = SOURCE({
+  typewriter: "letter_pause = 0",
+  box: 'opacity = 1\n  (@speaker(mia)) { animation = "appear" }',
+  extra: `define animation.appear {
+  keyframes = { { opacity = 0 }, { opacity = 1 } }
+  timing {
+    delay = 0.2
+    duration = 0.3
+    easing = "linear"
+    fill = "both"
+  }
+}`,
+  line: `MIA: [[mia]] ${SHORT}`,
+});
+
+const PULSES = `define animation.pulse {
+  keyframes = { { opacity = 0 }, { opacity = 1 } }
+  timing {
+    duration = 5
+    easing = "linear"
+    iterations = "infinite"
+  }
+}`;
+
 const TYPED = line("letter_pause = 0.02", SHORT);
 
 const tryClicks = (source: string, clicks: number[], frames: number, busy = 0, selector = ".box .content"): Promise<Tried> =>
@@ -121,6 +145,7 @@ describe("in Chromium, a line is over only once its words have been painted (I-4
     ["words that type", TYPED, SHORT, 0, ".box .content"],
     ["words in an entry that fades in later", THREAD, SHORT, 0, ".bubble"],
     ["words in two boxes", TWICE, LONG, 0, ".said"],
+    ["words in a box an animation of its style fades in later", APPEARS, SHORT, 0, ".box .content"],
   ])("a click before %s are painted shows them, and one after moves on", async (_, source, text, busy, selector) => {
     const unclicked = await tryClicks(source, [], 60, busy, selector);
     const painted = paintedAt(unclicked, text);
@@ -161,10 +186,15 @@ describe("in Chromium, a line is over only once its words have been painted (I-4
   }, 120_000);
 
   test.each([
-    ["show at once", "letter_pause = 0"],
-    ["fade in", "letter_pause = 0 fade_duration = 3"],
-  ])("a line whose words %s in a box its style never shows is over all the same", async (_, typewriter) => {
-    const source = line(typewriter, SHORT).replace('font_size = "16px"', 'font_size = "16px"\n  opacity = 0');
+    ["show at once in a box with no opacity", "letter_pause = 0", "opacity = 0", ""],
+    ["fade in in a box with no opacity", "letter_pause = 0 fade_duration = 5", "opacity = 0", ""],
+    ["fade in in a box that is not drawn", "letter_pause = 0 fade_duration = 5", 'display = "none"', ""],
+    ["fade in in a box that is not visible", "letter_pause = 0 fade_duration = 5", 'visibility = "hidden"', ""],
+    ["pulse without end in a box with no opacity", "letter_pause = 0", "opacity = 0", PULSES],
+    ["pulse without end in a box that is not visible", "letter_pause = 0", 'visibility = "hidden"', PULSES],
+  ])("a line whose words %s is over all the same", async (_, typewriter, box, extra) => {
+    const plain = SOURCE({ typewriter, box, extra, line: `MIA: [[mia]] ${SHORT}` });
+    const source = extra ? plain.replace('font_size = "16px"', 'font_size = "16px"\n  animation = "pulse"') : plain;
     const tried = await tryClicks(source, [], 30);
     expect(tried.seen.some(({ whole }) => whole), tell(tried)).toBe(false);
     expect(tried.asked).toBe(1);
