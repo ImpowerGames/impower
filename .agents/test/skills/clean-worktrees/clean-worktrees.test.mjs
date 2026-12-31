@@ -4943,6 +4943,7 @@ await check("cleanJobs shares one registeredWorktrees read during dry-run classi
     let worktreeListCalls = 0;
     const deps = {
       ...liveDeps,
+      processes: () => ({ ok: true, list: [] }),
       pid: () => 1,
       pidAlive: () => false,
       log: () => {},

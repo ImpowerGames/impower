@@ -26,7 +26,7 @@ fs.writeFileSync(path.join(mainRoot, '.gitignore'), 'ignored.txt\n');
 git('add', '.');
 git('commit', '-m', 'fixture');
 const ctx = { mainRoot, processes: { ok: true, list: [] } };
-const deps = { ...liveDeps, pidAlive: () => false, log: () => {}, exec: (cmd, args, cwd) => cmd === 'gh' ? { status: 0, out: 'closed PR' } : liveDeps.exec(cmd, args, cwd) };
+const deps = { ...liveDeps, processes: () => ctx.processes, pidAlive: () => false, log: () => {}, exec: (cmd, args, cwd) => cmd === 'gh' ? { status: 0, out: 'closed PR' } : liveDeps.exec(cmd, args, cwd) };
 const root = jobRootOf(mainRoot);
 let sequence = 0;
 function job() {
