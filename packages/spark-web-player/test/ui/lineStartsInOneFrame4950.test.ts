@@ -530,7 +530,8 @@ describe("in Chromium, on screen, an element shown again with `over` while it is
       expect(starts, seen).toBeGreaterThan(0);
       const line = film.slice(starts);
       const lowest = Math.min(...line.map(({ page }) => page.opacity));
-      const turn = line.findIndex(({ page }) => page.opacity === lowest);
+      const dimmest = Math.min(...line.map(({ shown }) => shown.opacity));
+      const turn = line.findIndex(({ shown }) => shown.opacity === dimmest);
       const fading = line.slice(0, turn);
       const rising = line.slice(turn);
       fading.forEach(({ shown, page }, i) => {

@@ -13,6 +13,8 @@ const END_SLACK_MS = 0.01;
 
 const STYLE_MOTION_STARTS = ["transitionrun", "animationstart"];
 
+const followsStyle = (animation: Animation): boolean => "animationName" in animation;
+
 const over = (animation: Animation): boolean =>
   animation.playState === "idle" ||
   animation.playState === "finished" ||
@@ -51,8 +53,6 @@ export default class AnimationHold {
 
   protected _timed = new WeakSet<Animation>();
 
-  protected _byStyle = new WeakSet<Animation>();
-
   protected _stilled = new WeakMap<Animation, number>();
 
   protected _begun = new Map<Animation, number>();
@@ -78,22 +78,16 @@ export default class AnimationHold {
   }
 
   add(animation: Animation, timed = false): Promise<unknown> {
-    if (this._byStyle.delete(animation) && this._stilled.has(animation)) {
-      const time = animation.currentTime;
-      this.giveRate(animation);
-      animation.pause();
-      animation.currentTime = time;
-    }
-    return this.track(animation, timed);
-  }
-
-  protected track(animation: Animation, timed = false): Promise<unknown> {
     if (timed) {
       this._timed.add(animation);
     }
+    const reachedBefore = this._animations.get(animation);
     let reached!: () => void;
     const reachedEnd = new Promise<void>((resolve) => {
-      reached = resolve;
+      reached = () => {
+        reachedBefore?.();
+        resolve();
+      };
     });
     this._animations.set(animation, reached);
     this.watch(animation);
@@ -109,6 +103,11 @@ export default class AnimationHold {
       this.begin(animation);
     }
     return Promise.race([animation.finished, reachedEnd]);
+  }
+
+  finish(animation: Animation): void {
+    this.giveRate(animation);
+    animation.finish();
   }
 
   protected watch(animation: Animation): void {
@@ -260,21 +259,14 @@ export default class AnimationHold {
       if (animation.startTime != null || animation.playState !== "running") {
         continue;
       }
-      if ("transitionProperty" in animation && !this._animations.has(animation)) {
+      if (("transitionProperty" in animation && !this._animations.has(animation)) || this.startedByStyle(animation)) {
         void this.add(animation).catch(() => undefined);
-      } else if (this.startedByStyle(animation)) {
-        this._byStyle.add(animation);
-        void this.track(animation).catch(() => undefined);
       }
     }
   }
 
   protected startedByStyle(animation: Animation): boolean {
-    return (
-      "animationName" in animation &&
-      typeof animation.timeline?.currentTime === "number" &&
-      (!this._animations.has(animation) || (this._byStyle.has(animation) && !this._stilled.has(animation)))
-    );
+    return followsStyle(animation) && typeof animation.timeline?.currentTime === "number" && !this._stilled.has(animation);
   }
 
   protected rateOf(animation: Animation): number {
@@ -330,8 +322,7 @@ export default class AnimationHold {
       } else {
         const target = (animation.effect as KeyframeEffect | null)?.target;
         tickAround(target && fading(target) ? [target] : []);
-        this.giveRate(animation);
-        animation.finish();
+        this.finish(animation);
         reached();
       }
       return;
@@ -486,7 +477,7 @@ export default class AnimationHold {
     if (time == null) {
       return;
     }
-    if (!this._byStyle.has(animation)) {
+    if (!followsStyle(animation)) {
       animation.pause();
     } else if (!this._stilled.has(animation)) {
       this._stilled.set(animation, animation.playbackRate);
