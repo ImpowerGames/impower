@@ -1,0 +1,9 @@
+a-function-called-in-the-start-text-runs-once
+a-glued-alternator-keeps-its-arm-in-the-chosen-line
+a-save-of-a-beat-that-holds-a-raised-choice-keeps-the-choice-s-value
+a-value-in-an-option-s-own-tag-is-the-one-the-menu-s-tag-has
+an-alternator-in-braces-keeps-its-arm-in-the-chosen-line
+each-option-a-loop-raises-keeps-its-own-value
+styling-around-and-inside-a-value-stays-in-the-chosen-line
+the-chosen-line-takes-the-tag-of-the-arm-the-menu-showed
+the-menu-advances-the-alternator-once-each-time-it-is-offered
