@@ -445,7 +445,7 @@ ${back}
     const LATER_MS = 100;
     const LONG_MS = 800;
     const page = (lines: string) => `${PEOPLE}
-layout main {
+replace layout main {
   guest { image }
   content.told #kind=action #clear { text }
 }
