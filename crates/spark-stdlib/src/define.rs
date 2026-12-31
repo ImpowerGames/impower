@@ -24,10 +24,10 @@ const NAMES: usize = 2;
 
 /// Holds each function of this module in `library`, under the name a program calls it by.
 pub(crate) fn define(library: &mut Library) {
-    library.define("__amend", Builtin::new(amend));
-    library.define("__def", Builtin::new(def));
-    library.define("__definition", Builtin::new(definition));
-    library.define("__defs", Builtin::new(defs));
+    library.define("__amend", Builtin::new(amend).uncounted());
+    library.define("__def", Builtin::new(def).uncounted());
+    library.define("__definition", Builtin::new(definition).uncounted());
+    library.define("__defs", Builtin::new(defs).uncounted());
     library.define(PLACED_STEP, Builtin::new(placed_step));
     library.define(NAMED_STEP, Builtin::new(named_step));
     library.define("__new", Builtin::new(new));

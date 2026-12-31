@@ -12,7 +12,7 @@
 use alloc::boxed::Box;
 use alloc::vec::Vec;
 
-use super::{Heap, StringId, Table, TableId};
+use super::{Digest, Digester, Heap, StringId, Table, TableId};
 use crate::value::Value;
 
 /// How many tables a read of a field goes through before it gives up, which also ends one that leads round in a circle.
@@ -85,7 +85,62 @@ pub(crate) struct Notes {
     pub(crate) waiting: Vec<(StringId, TableId)>,
 }
 
+impl Digest for Notes {
+    fn digest(&self, to: &mut Digester<'_, '_>) {
+        let Self {
+            role,
+            written,
+            copies,
+            cleared,
+            children,
+            waiting,
+        } = self;
+        to.option(role.as_ref(), |to, role| match role {
+            Role::Defined(defined) => {
+                let Defined {
+                    name,
+                    kind,
+                    undeclared,
+                    displaced,
+                    restated,
+                } = *defined;
+                to.number(0);
+                to.string(name);
+                to.option(kind, Digester::string);
+                to.flag(undeclared);
+                to.option(displaced, Digester::table);
+                to.option(restated, Digester::table);
+            }
+            Role::Block(BlockPlace { holder, field }) => {
+                to.number(1);
+                to.table(*holder);
+                to.value(*field);
+            }
+            Role::Changed { changes } => {
+                to.number(2);
+                to.table(*changes);
+            }
+        });
+        to.flag(*written);
+        to.option(copies.as_ref(), |to, copies| {
+            to.list(copies.iter(), |to, key| to.value(*key));
+        });
+        to.list(cleared.iter(), |to, key| to.value(*key));
+        to.list(children.iter(), |to, child| to.table(*child));
+        to.list(waiting.iter(), |to, (name, child)| {
+            to.string(*name);
+            to.table(*child);
+        });
+    }
+}
+
 impl Notes {
+    /// Whether they note nothing.
+    pub(super) const fn is_blank(&self) -> bool {
+        let is_plain = self.role.is_none() && !self.written && self.copies.is_none();
+        is_plain && self.cleared.is_empty() && self.children.is_empty() && self.waiting.is_empty()
+    }
+
     /// Every value the notes refer to.
     pub(super) fn references(&self) -> impl Iterator<Item = Value> + '_ {
         let role = match &self.role {
