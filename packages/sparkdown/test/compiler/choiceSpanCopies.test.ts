@@ -1,13 +1,7 @@
-import { readFileSync } from "node:fs";
-import { basename, dirname } from "node:path";
 import { describe, expect, test } from "vitest";
-import YAML from "yaml";
 import { patternForm } from "../../../../definitions/scripts/compare-grammar/patternForm";
-import { buildGrammarTopics } from "../../../../definitions/src/grammarFormat";
-import { readGrammarSource as readBuiltSource } from "../../../../definitions/src/grammarSource";
-import { updateGrammarVariables } from "../../../../definitions/src/grammarVariables";
-import { expandGrammarVariants } from "../../../../definitions/src/grammarVariants";
-import { GRAMMAR_SOURCE_PATHS, readGrammarSource, readTopicSources } from "./grammarSource";
+import { buildGrammarFiles, readGrammarFiles } from "../../../../definitions/src/grammarSource";
+import { readGrammarSource, readTopicSources, YAML_DIR } from "./grammarSource";
 
 const SOURCE = readGrammarSource();
 const repository = SOURCE.repository as Record<string, any>;
@@ -18,8 +12,6 @@ const TOPIC_SETS = Object.assign({}, ...TOPICS.map((topic) => topic["variants"])
   string,
   { with?: Record<string, string | string[]> }
 >;
-
-const LUAU_LISTS = readBuiltSource(dirname(GRAMMAR_SOURCE_PATHS[0]!)).luauLists ?? new Set<string>();
 
 const PATTERN_KEYS = ["match", "begin", "end"];
 
@@ -33,27 +25,16 @@ const withForms = (value: unknown, key = ""): unknown => {
 };
 
 const rulesWith = (changed: Record<string, string>): Record<string, any> => {
-  const files = GRAMMAR_SOURCE_PATHS.map((path) => {
-    const source = YAML.parse(readFileSync(path, "utf8"));
-    const own = Object.entries(changed).filter(([name]) => source.variables?.[name] !== undefined);
-    return { file: basename(path), source: { ...source, variables: { ...source.variables, ...Object.fromEntries(own) } } };
+  const missing = new Set(Object.keys(changed));
+  const files = readGrammarFiles(YAML_DIR).map(({ file, source }) => {
+    const topic = source as Record<string, any>;
+    const own = Object.entries(changed).filter(([name]) => topic["variables"]?.[name] !== undefined);
+    if (own.length === 0) return { file, source };
+    for (const [name] of own) missing.delete(name);
+    return { file, source: { ...topic, variables: { ...topic["variables"], ...Object.fromEntries(own) } } };
   });
-  const missing = Object.keys(changed).filter((name) => files.every(({ source }) => source.variables[name] === undefined));
-  if (missing.length > 0) throw new Error(`the grammar has no variable ${missing.join(", ")}`);
-  const [story, luau, ...topics] = files;
-  const old = {
-    variables: { ...story!.source.variables, ...luau!.source.variables },
-    repository: { ...story!.source.repository, ...luau!.source.repository },
-  };
-  const built = buildGrammarTopics(topics, { ...old, luauLists: LUAU_LISTS, fileOf: () => story!.file });
-  const grammar = {
-    ...story!.source,
-    variables: { ...old.variables, ...built.variables },
-    repository: { ...old.repository, ...built.repository },
-  };
-  expandGrammarVariants(grammar.repository);
-  const names = { luauLists: LUAU_LISTS, calledGroups: built.calledGroups };
-  return withForms(updateGrammarVariables(grammar, names).repository) as Record<string, any>;
+  if (missing.size > 0) throw new Error(`the grammar has no variable ${[...missing].join(", ")}`);
+  return withForms(buildGrammarFiles(files).repository) as Record<string, any>;
 };
 
 const renamed = (rule: any, prefix: string, names: string[]) =>

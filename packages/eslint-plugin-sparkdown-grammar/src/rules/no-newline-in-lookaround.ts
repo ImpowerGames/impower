@@ -1,9 +1,8 @@
-import { defineBaselinedRule, BASELINE_NOTE, type Finding } from "../utils/baseline.ts";
+import { defineFindingRule, type Finding } from "../utils/finding.ts";
 import { getGrammarIndex } from "../utils/grammar-index.ts";
 import { regexGroups, scanRegex, type RegexGroup } from "../utils/regex-scan.ts";
-import { rangeInSite, readSites } from "../utils/rule-readings.ts";
-import { siteLabel } from "./lookaround-needs-rival-comment.ts";
-import { expand, isLookahead, isLookbehind, readsOnAfter, repeats } from "./no-line-crossing-class.ts";
+import { rangeInSite, readSites, writtenOut } from "../utils/rule-readings.ts";
+import { isLookahead, isLookbehind, readsOnAfter, repeats } from "./no-line-crossing-class.ts";
 
 interface Hit {
   start: number;
@@ -76,40 +75,30 @@ function findHits(source: string): Hit[] {
   return hits;
 }
 
-const { rule, find } = defineBaselinedRule(
+export default defineFindingRule(
   {
     type: "problem",
     docs: {
       description:
-        "Disallow a lookaround that reads past its line's break: `\\s` in a lookaround, a line break in a lookbehind, or a line break with more pattern after it in a lookahead, with `{{NAME}}` references expanded.",
+        "Disallow a lookaround that reads past its line's break: `\\s` in a lookaround, a line break in a lookbehind, or a line break with more pattern after it in a lookahead, in the pattern the build writes.",
     },
     messages: {
-      newlineInLookaround: `{{site}}: {{label}}{{from}} reads across a line boundary. VS Code's TextMate engine and the web editor tokenize one line at a time and never show the lookaround the other line, so their tree diverges from the compiler's. End at the start of the next line instead (\`^(?=…)\`), or restructure the rule (see GRAMMAR.md §11.5).${BASELINE_NOTE}`,
+      newlineInLookaround: `{{site}}: {{label}} reads across a line boundary. VS Code's TextMate engine and the web editor tokenize one line at a time and never show the lookaround the other line, so their tree diverges from the compiler's. End at the start of the next line instead (\`^(?=…)\`), or restructure the rule (see GRAMMAR.md §11.5).`,
     },
   },
   (context) => {
     const index = getGrammarIndex(context);
     const findings: Finding[] = [];
     for (const site of readSites(index)) {
-      const expanded = expand(site.source, index);
-      for (const hit of findHits(expanded.text)) {
-        const chain = expanded.variables[hit.start]!;
-        const raw = expanded.rawOffset[hit.start]!;
+      const source = writtenOut(site.source, 1);
+      for (const hit of findHits(source)) {
         findings.push({
-          owner: site.owner.id,
-          loc: raw >= 0 ? rangeInSite(context, site, raw, hit.length) : site.scalar.loc,
+          loc: rangeInSite(context, site, source, hit.start, hit.length),
           messageId: "newlineInLookaround",
-          data: {
-            site: siteLabel(site),
-            label: hit.label,
-            from: chain.length > 0 ? ` (from variable ${chain[0]})` : "",
-          },
+          data: { site: `${site.name}.${site.key}`, label: hit.label },
         });
       }
     }
     return findings;
   },
 );
-
-export { find };
-export default rule;
