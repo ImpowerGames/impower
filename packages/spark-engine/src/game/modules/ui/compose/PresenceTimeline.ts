@@ -704,9 +704,13 @@ export class PresenceTimeline {
     onceGone(inside, () => this.retire(retiring, "inside"));
   }
 
+  protected departure(retiring: Retirement): Omit<PresenceRecord, "presence"> {
+    return { retiring, ...(this._exits.within([retiring.element]) ? { returns: true } : {}) };
+  }
+
   protected leaveByStyle(retiring: Retirement): void {
     const beat = this._composer.composingBeat();
-    const ended = this.present([retiring.element], "hide", () => ({ retiring }));
+    const ended = this.present([retiring.element], "hide", () => this.departure(retiring));
     if (!beat) {
       void ended.then(() => this.retire(retiring, "presence"));
     }
@@ -734,7 +738,7 @@ export class PresenceTimeline {
     const leave = () => {
       const left = this._retiring.has(retiring)
         ? Promise.all([
-            styled ? this.present([retiring.element], "hide", () => ({ retiring }), null, beat) : undefined,
+            styled ? this.present([retiring.element], "hide", () => this.departure(retiring), null, beat) : undefined,
             this.animateElements(effects, true, retiring.stays),
           ])
         : undefined;

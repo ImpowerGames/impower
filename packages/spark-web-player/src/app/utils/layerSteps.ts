@@ -224,16 +224,23 @@ const startHide = (hide: globalThis.Animation): void => {
   }
 };
 
-export const fadeOnByStyle = <T>(layer: Element, leave: () => T): T => {
-  const from = opacityOf(layer);
+interface HeldFade {
+  from: string;
+  hides: readonly globalThis.Animation[];
+  running: readonly globalThis.Animation[];
+}
+
+const holdFade = (layer: Element): HeldFade => {
   const hides = heldOn(layer, heldPlayers(layer)).filter((each) => layerHides.has(each));
   const running = hides.filter((hide) => !withheld.has(hide) && setsOpacity(hide));
-  running.forEach(withholdOpacity);
-  const left = leave();
+  return { from: hides.length > 0 ? opacityOf(layer) : "", hides, running };
+};
+
+const fadeOn = (layer: Element, { from, hides, running }: HeldFade): void => {
   const fades = arriving(playing(layer));
   if (fades.length === 0) {
     running.forEach(giveOpacity);
-    return left;
+    return;
   }
   for (const hide of hides) {
     layerHides.delete(hide);
@@ -249,6 +256,15 @@ export const fadeOnByStyle = <T>(layer: Element, leave: () => T): T => {
     (fade.effect as KeyframeEffect).setKeyframes(frames);
     startAtOpacity(fade, from);
   }
+};
+
+export const fadeOnByStyle = <T>(root: Element, leave: () => T): T => {
+  const held = [root, ...Array.from(root.querySelectorAll("*"))]
+    .map((layer) => [layer, holdFade(layer)] as const)
+    .filter(([, { hides }]) => hides.length > 0);
+  held.forEach(([, { running }]) => running.forEach(withholdOpacity));
+  const left = leave();
+  held.forEach(([layer, fade]) => fadeOn(layer, fade));
   return left;
 };
 
