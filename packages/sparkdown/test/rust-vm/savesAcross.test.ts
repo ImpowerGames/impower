@@ -1,0 +1,245 @@
+import { beforeAll, describe, expect, test } from "vitest";
+import type { CreateVm, Failed, Host, PackedProgram, SaveHeader, SnapshotId, Vm, VmOptions } from "../../src/vm";
+import { BuiltProgram } from "../corpus/BuiltProgram";
+import { readCase, type CaseRef } from "../corpus/caseFiles";
+import { MAIN_FILE, type CorpusCase, type Step } from "../corpus/caseFormat";
+import { CORPUS_HOST } from "../corpus/CasePlayer";
+import { CaseProgram } from "../corpus/CaseProgram";
+import { CORPUS_ROOT } from "../corpus/corpusRoot";
+import { replayCase } from "../corpus/replayCase";
+import { createVmUnderTest } from "../vmUnderTest";
+import { buildFolder, LISTED, loadRustVm, SKIPPED, surfaceOf, WASM_DIR } from "./rustVmUnderTest";
+
+const SAVE_STEPS: ReadonlySet<Step["op"]> = new Set(["toSave", "toSaveAt", "canSaveAt", "loadSave"]);
+
+const PLAYED_ON = 24;
+
+const SHOWN_BY_ONE_VM: ReadonlySet<string> = new Set([
+  "trailing-only-glue/carries-a-caption-s-own-waiting-line-end-2",
+  "trailing-only-glue/carries-what-showed-after-it-through-a-save",
+]);
+
+const ONE_SNAPSHOT: ReadonlySet<string> = new Set([
+  "canRestore",
+  "restore",
+  "loadSnapshot",
+  "releaseSnapshot",
+  "snapshotNeeds",
+  "toSaveAt",
+  "canSaveAt",
+]);
+
+const SAVED_BY_ROW = [
+  "store named = {}",
+  "store keyed = {}",
+  "",
+  "scene start",
+  "  & named[tostring(1)] = \"text\"",
+  "  & named[1] = \"number\"",
+  "  & named[true] = \"yes\"",
+  "  & keyed[named] = \"by table\"",
+  "  First.",
+  "  & seen = named[tostring(1)] .. \" \" .. named[1] .. \" \" .. named[true] .. \" \" .. (keyed[named] or \"none\")",
+  "  {seen}",
+  "end",
+  "",
+].join("\n");
+
+type Operation = (...args: unknown[]) => unknown;
+
+interface Saving {
+  readonly ok: boolean;
+  readonly save?: string;
+}
+
+interface WrittenSave {
+  readonly program: PackedProgram;
+  readonly options: VmOptions | undefined;
+  readonly save: string;
+}
+
+const savesOf = (area: string, names: readonly string[]): CorpusCase[] =>
+  names
+    .map((name) => readCase(CORPUS_ROOT, { area, name }))
+    .filter((corpusCase) => corpusCase.steps.some((step) => SAVE_STEPS.has(step.op)));
+
+const vmOf = <T>(created: { readonly ok: true; readonly vm: T } | Failed<{ readonly message: string }>): T => {
+  if (!created.ok) {
+    throw new Error(created.failure.message);
+  }
+  return created.vm;
+};
+
+const operation = (vm: Vm, name: string): Operation => {
+  const held: unknown = Reflect.get(vm, name);
+  if (typeof held !== "function") {
+    throw new Error(`The VM has no operation ${name}.`);
+  }
+  return (...args) => Reflect.apply(held, vm, args);
+};
+
+const exchanging = (loads: Vm, writes: Vm, written: (save: string) => void): Vm => {
+  const twins = new Map<SnapshotId, SnapshotId>();
+  const twin = (snapshot: unknown): unknown => twins.get(snapshot as SnapshotId) ?? snapshot;
+  const perform = (name: string, args: readonly unknown[]): unknown => {
+    const answer = operation(loads, name)(...args);
+    const [first, ...rest] = args;
+    const mapped = ONE_SNAPSHOT.has(name)
+      ? [twin(first), ...rest]
+      : name === "snapshotsSize"
+        ? [(first as SnapshotId[]).map(twin)]
+        : args;
+    const other = operation(writes, name)(...mapped);
+    if (name === "capture" || name === "captureBeat") {
+      twins.set(answer as SnapshotId, other as SnapshotId);
+    } else if (name === "history") {
+      const records = other as ReturnType<Vm["history"]>;
+      (answer as ReturnType<Vm["history"]>).forEach(({ snapshot }, index) => twins.set(snapshot, records[index]!.snapshot));
+    } else if (name === "toSave" || name === "toSaveAt") {
+      const saving = other as Saving;
+      expect(saving.ok).toBe((answer as Saving).ok);
+      if (saving.save !== undefined) {
+        written(saving.save);
+        return { ...(answer as Saving), save: saving.save };
+      }
+    }
+    return answer;
+  };
+  return new Proxy(loads, {
+    get: (vm, name) => (typeof name === "string" && typeof Reflect.get(vm, name) === "function" ? (...args: unknown[]) => perform(name, args) : Reflect.get(vm, name)),
+  });
+};
+
+const exchange =
+  (loads: CreateVm, writes: CreateVm, saves: WrittenSave[]): CreateVm =>
+  (program, host, options) => {
+    const created = loads(program, host, options);
+    if (!created.ok) {
+      return created;
+    }
+    const silent: Host = { ...host, log: () => {} };
+    const writer = vmOf(writes(program, silent, options));
+    return { ...created, vm: exchanging(created.vm, writer, (save) => saves.push({ program, options, save })) };
+  };
+
+const playedOn = (create: CreateVm, { program, options, save }: WrittenSave) => {
+  const vm = vmOf(create(program, CORPUS_HOST, options));
+  const loaded = vm.loadSave(save);
+  const history = vm.history().map(({ snapshot: _snapshot, ...record }) => record);
+  const runs = Array.from({ length: PLAYED_ON }, () => {
+    const { stop, diagnostics, standing } = vm.run({ steps: 100_000 });
+    if (stop.kind === "choices") {
+      vm.choose(stop.choices.length - 1);
+    }
+    return { stop, diagnostics, standing };
+  });
+  return { loaded, history, runs };
+};
+
+const headerOf = (vm: Vm, save: string): SaveHeader => {
+  const parsed = vm.parseSave(save);
+  if (!parsed.ok) {
+    throw new Error(parsed.failure.message);
+  }
+  return parsed.header;
+};
+
+describe.skipIf(!WASM_DIR)(
+  WASM_DIR ? "saves that one VM writes and the other loads" : `saves that one VM writes and the other loads ${SKIPPED}`,
+  () => {
+    let createRustVm: CreateVm;
+
+    beforeAll(async () => {
+      createRustVm = surfaceOf(await loadRustVm(WASM_DIR!));
+    });
+
+    const replayAcross = (corpusCase: CorpusCase, loads: CreateVm, writes: CreateVm): WrittenSave[] => {
+      const ref: CaseRef = corpusCase;
+      const built = new BuiltProgram(buildFolder(ref), new Set(corpusCase.project.keys()));
+      const saves: WrittenSave[] = [];
+      replayCase(corpusCase, built, exchange(loads, writes, saves));
+      return saves;
+    };
+
+    test.each([...LISTED].filter(([area, names]) => savesOf(area, names).length > 0))(
+      "in each save case of %s that the ratchet lists name, a save goes on as recorded in the other VM, and alike in both",
+      (area, names) => {
+        for (const corpusCase of savesOf(area, names)) {
+          const byTheRustVm = replayAcross(corpusCase, createVmUnderTest, createRustVm);
+          const byTheTypescriptVm = replayAcross(corpusCase, createRustVm, createVmUnderTest);
+
+          expect(byTheRustVm.length, corpusCase.name).toBe(byTheTypescriptVm.length);
+          byTheTypescriptVm.forEach((save, index) => {
+            const byRust = byTheRustVm[index]!;
+            const inTypescript = playedOn(createVmUnderTest, save);
+            if (SHOWN_BY_ONE_VM.has(`${area}/${corpusCase.name}`)) {
+              expect(playedOn(createRustVm, byRust), corpusCase.name).not.toEqual(inTypescript);
+              return;
+            }
+            expect(playedOn(createRustVm, save), corpusCase.name).toEqual(inTypescript);
+            expect(playedOn(createVmUnderTest, byRust), corpusCase.name).toEqual(inTypescript);
+            expect(playedOn(createRustVm, byRust), corpusCase.name).toEqual(inTypescript);
+          });
+        }
+      },
+      600_000,
+    );
+
+    test("a save of the Rust VM names the same format and engine as one of the TypeScript VM", () => {
+      const program = new CaseProgram(new Map([[MAIN_FILE, "scene start\n  Hi.\nend\n"]])).whole;
+      const [rust, typescript] = [createRustVm, createVmUnderTest].map((create) => vmOf(create(program, CORPUS_HOST)));
+      const [byRust, byTypescript] = [rust!, typescript!].map((vm) => vm.toSave("1.2.0"));
+      if (!byRust!.ok || !byTypescript!.ok) {
+        throw new Error("A story that stands at its start was not saved.");
+      }
+
+      expect(byRust!.watched).toEqual([]);
+      expect(headerOf(typescript!, byRust!.save)).toEqual(headerOf(rust!, byTypescript!.save));
+      expect(headerOf(rust!, byRust!.save)).toEqual({ ...headerOf(rust!, byTypescript!.save), gameVersion: "1.2.0" });
+    });
+
+    test("a save of the Rust VM keeps the kind of a table's keys in the Rust VM and loads in the TypeScript VM", () => {
+      const program = new CaseProgram(new Map([[MAIN_FILE, SAVED_BY_ROW]])).whole;
+      const vm = vmOf(createRustVm(program, CORPUS_HOST));
+      vm.run();
+      const saved = vm.toSave("");
+      const next = vm.run().stop;
+      if (!saved.ok) {
+        throw new Error(saved.failure.kind);
+      }
+
+      const again = playedOn(createRustVm, { program, options: undefined, save: saved.save });
+
+      expect(next).toMatchObject({ beat: { parts: [{ kind: "text", text: "text number yes by table\n" }] } });
+      expect(again.runs[0]!.stop).toEqual(next);
+      expect(playedOn(createVmUnderTest, { program, options: undefined, save: saved.save }).loaded.ok).toBe(true);
+    });
+
+    test("a text that is no save, a save of a later format and a save with no place are refused as the TypeScript VM refuses them", () => {
+      const program = (story: string) => new CaseProgram(new Map([[MAIN_FILE, story]])).whole;
+      const other = program("store coins = 1\n");
+      const written = vmOf(createVmUnderTest(program("scene start\n  Hi.\n  Bye.\nend\n"), CORPUS_HOST));
+      written.run();
+      const saved = written.toSave("");
+      if (!saved.ok) {
+        throw new Error(saved.failure.kind);
+      }
+      const newer = saved.save.replace(/"format":\d+/, '"format":99');
+      const answersOf = (create: CreateVm) => {
+        const vm = vmOf(create(other, CORPUS_HOST));
+        return ["", "{}", newer, saved.save].flatMap((save) => [vm.parseSave(save).ok, vm.checkSave(save), vm.loadSave(save)]);
+      };
+
+      const byTheRustVm = answersOf(createRustVm);
+
+      expect(newer).not.toBe(saved.save);
+      expect(byTheRustVm).toMatchObject([
+        ...[false, { failure: { kind: "unreadable" } }, { failure: { kind: "unreadable" } }],
+        ...[false, { failure: { kind: "unreadable" } }, { failure: { kind: "unreadable" } }],
+        ...[false, { failure: { kind: "newerFormat", format: 99 } }, { failure: { kind: "newerFormat", format: 99 } }],
+        ...[true, { failure: { kind: "unplaced" } }, { failure: { kind: "unplaced" } }],
+      ]);
+      expect(byTheRustVm).toEqual(answersOf(createVmUnderTest));
+    });
+  },
+);

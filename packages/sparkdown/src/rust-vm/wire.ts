@@ -15,12 +15,23 @@ import type {
   Ending,
   Failed,
   Literal,
+  LoadReport,
   LoadSnapshotFailure,
   Menu,
+  MenuTaken,
   ProgramFailure,
   RestoreFailure,
   RunOptions,
   RunResult,
+  SaveAtFailure,
+  SaveFailure,
+  SaveHeader,
+  SaveHistory,
+  SaveLoaded,
+  SaveParsed,
+  SaveReadFailure,
+  SaveWriteFailure,
+  SavedAt,
   SnapshotId,
   Standing,
   StartFailure,
@@ -66,6 +77,18 @@ const RESTORE_STALE = 0;
 const RESTORE_UNPLACED = 1;
 
 const LOAD_FAILURES: readonly (LoadSnapshotFailure["kind"] | undefined)[] = ["staleSnapshot", "unloadable"];
+
+const SAVE_FAILURES: readonly (SaveWriteFailure["kind"] | undefined)[] = ["noBeatStart", "outOfMemory"];
+
+const SAVE_AT_FAILURES: readonly (SaveAtFailure["kind"] | undefined)[] = ["staleSnapshot", "unrestorable", "outOfMemory"];
+
+const SAVE_UNREADABLE = 0;
+const SAVE_NEWER_FORMAT = 1;
+const SAVE_UNPLACED = 2;
+
+const CHOSEN_AGAIN: readonly (LoadReport["chosen"] | undefined)[] = [null, "taken", "unplaced"];
+
+const SAVE_HISTORIES: Record<SaveHistory, number> = { beat: 0, history: 1, reached: 2 };
 
 const TARGET_BEGINNING = 0;
 const TARGET_FLOW = 1;
@@ -121,12 +144,16 @@ class WireReader {
     return Number(this._view.getBigUint64(this.take(8), true));
   }
 
+  i64(): number {
+    return Number(this._view.getBigInt64(this.take(8), true));
+  }
+
   f64(): number {
     return this._view.getFloat64(this.take(8), true);
   }
 
   address(): ProgramAddress {
-    return Number(this._view.getBigInt64(this.take(8), true));
+    return this.i64();
   }
 
   text(): string {
@@ -367,6 +394,80 @@ export const decodeHistory = (bytes: Uint8Array): BeatRecord[] =>
     })),
   );
 
+export const decodeSaved = (bytes: Uint8Array): SavedAt | Failed<SaveWriteFailure> =>
+  whole(bytes, (wire) =>
+    wire.flag()
+      ? { ok: true, save: wire.text() }
+      : { ok: false, failure: { kind: wire.kind(SAVE_FAILURES, "a failure to save") } },
+  );
+
+export const decodeSavedAt = (bytes: Uint8Array): SavedAt | Failed<SaveAtFailure> =>
+  whole(bytes, (wire) =>
+    wire.flag()
+      ? { ok: true, save: wire.text() }
+      : { ok: false, failure: { kind: wire.kind(SAVE_AT_FAILURES, "a failure to save a snapshot") } },
+  );
+
+const readSaveHeader = (wire: WireReader): SaveHeader => ({
+  format: wire.i64(),
+  engine: wire.text(),
+  engineVersion: wire.text(),
+  gameVersion: wire.text(),
+});
+
+const readSaveFailure = (wire: WireReader): SaveFailure => {
+  const kind = wire.u8();
+  if (kind === SAVE_UNREADABLE) {
+    return { kind: "unreadable", message: wire.text() };
+  }
+  if (kind === SAVE_NEWER_FORMAT) {
+    return { kind: "newerFormat", format: wire.i64(), message: wire.text() };
+  }
+  if (kind === SAVE_UNPLACED) {
+    return { kind: "unplaced", flow: wire.text(), message: wire.text() };
+  }
+  throw new Error(`The Rust VM answered with a save's failure of kind ${kind}, which this reader does not know.`);
+};
+
+const readSaveReadFailure = (wire: WireReader): SaveReadFailure => {
+  const failure = readSaveFailure(wire);
+  if (failure.kind === "unplaced") {
+    throw new Error("The Rust VM answered that a save it only read is unplaced, and reading a save places nothing.");
+  }
+  return failure;
+};
+
+export const decodeParsedSave = (bytes: Uint8Array): SaveParsed | Failed<SaveReadFailure> =>
+  whole(bytes, (wire) =>
+    wire.flag() ? { ok: true, header: readSaveHeader(wire) } : { ok: false, failure: readSaveReadFailure(wire) },
+  );
+
+export const decodeCheckedSave = (bytes: Uint8Array): Done | Failed<SaveFailure> =>
+  whole(bytes, (wire) => (wire.flag() ? { ok: true } : { ok: false, failure: readSaveFailure(wire) }));
+
+const readLoadReport = (wire: WireReader): LoadReport => ({
+  header: readSaveHeader(wire),
+  beat: wire.u32(),
+  beats: wire.u32(),
+  exact: wire.flag(),
+  warnings: wire.list(() => wire.text()),
+  chosen: wire.kind(CHOSEN_AGAIN, "what became of a save's choice"),
+});
+
+const readMenuTaken = (wire: WireReader): MenuTaken => ({ ...readMenu(wire), index: wire.u32() });
+
+export const decodeLoadedSave = (bytes: Uint8Array): SaveLoaded | Failed<SaveFailure> =>
+  whole(bytes, (wire) =>
+    wire.flag()
+      ? {
+          ok: true,
+          report: readLoadReport(wire),
+          chose: wire.option(() => readMenuTaken(wire)),
+          diagnostics: wire.list(() => readDiagnostic(wire)),
+        }
+      : { ok: false, failure: readSaveFailure(wire) },
+  );
+
 export const decodeStanding = (bytes: Uint8Array): Standing => whole(bytes, readStanding);
 
 export const decodeRun = (bytes: Uint8Array): RunFields =>
@@ -530,6 +631,8 @@ export const encodeVmOptions = ({
       wire.option(limit(beats, 2 ** 32 - 1), (count) => wire.u32(count));
     }
   });
+
+export const encodeSaveHistory = (history: SaveHistory): number => SAVE_HISTORIES[history];
 
 export const encodeRunOptions = (options: RustRunOptions): Uint8Array =>
   writing((wire) => {
