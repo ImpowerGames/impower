@@ -173,8 +173,8 @@ try {
     const g = fixture("offline");
     const waits = g.filer("44444444-4444-4444-8444-444444444444", "local_other");
     g.start();
-    const { exec } = g.over;
-    g.over.exec = (cmd, args, ...rest) => (args[0] === "fetch" && args[1] === "--prune" ? { status: 128, out: "", err: "fatal: offline" } : exec(cmd, args, ...rest));
+    const working = { ...g.over };
+    g.over.exec = (cmd, args, ...rest) => (args[0] === "fetch" && args[1] === "--prune" ? { status: 128, out: "", err: "fatal: offline" } : working.exec(cmd, args, ...rest));
     const offline = await g.retire();
     assert.deepEqual([offline.retired, offline.removed, offline.kept, fs.existsSync(waits)], [true, true, [], true], shown(offline));
     assert.match(offline.leftovers.refused, /fatal: offline; nothing was removed/);
