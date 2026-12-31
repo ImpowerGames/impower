@@ -281,7 +281,7 @@ describe("in an `override` or a `replace`", () => {
   ])("`%s` can use the name of a definition", (header, name, right) => {
     const targets = (text: string) =>
       (compile(text).diagnostics?.[MAIN] ?? []).filter(({ code }) => /^(?:amend-target|unknown-(?:override|replace)-kind)/.test(String(code)));
-    const textOf = (written: string) => `${MINE}component card {\n  playfield\n}\n\n${written} {\n}\n`;
+    const textOf = (written: string) => `${MINE}replace component card {\n  playfield\n}\n\n${written} {\n}\n`;
     const found = targets(textOf(header));
     expect(found).toHaveLength(1);
     expect(fixes(textOf(header), found[0]!)).toEqual([quickfix(`Use ${name} instead`, true, textOf(right))]);
@@ -304,7 +304,7 @@ describe("a property quick fix", { timeout: 600000 }, () => {
       "  A coin.",
       "end",
       "",
-      "define animation.pulse {",
+      "override animation.pulse {",
       "  keyframes {",
       "    {",
       "      opacity = 0",

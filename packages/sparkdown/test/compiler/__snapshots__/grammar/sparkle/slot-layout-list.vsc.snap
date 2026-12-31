@@ -1,4 +1,4 @@
-text.source.sparkdown [0..255]
+text.source.sparkdown [0..263]
  ├─ meta.layout.luau [0..13]
  │   ├─ keyword.control.layout.luau [0..6]: "layout"
  │   ├─ punctuation.whitespace.optional.sd [6..7]: " "
@@ -131,27 +131,29 @@ text.source.sparkdown [0..255]
  │       └─ punctuation.definition.template-expression.end.sd [212..213]: "}"
  ├─ Newline [213..214]: "\n"
  ├─ Newline [214..215]: "\n"
- ├─ meta.component.luau [215..231]
- │   ├─ keyword.control.component.luau [215..224]: "component"
- │   ├─ punctuation.whitespace.optional.sd [224..225]: " "
- │   └─ meta.embedded.block.luau [225..231]
- │       ├─ entity.name.type.define.luau [225..229]: "card"
- │       ├─ punctuation.whitespace.sd [229..230]: " "
- │       └─ punctuation.definition.template-expression.begin.sd [230..231]: "{"
- ├─ Newline [231..232]: "\n"
- ├─ meta.component.luau [232..238]
- │   └─ meta.embedded.block.luau [232..238]
- │       ├─ punctuation.whitespace.sd [232..234]: "  "
- │       └─ keyword.other.component.builtin.name.sd [234..238]: "slot"
- ├─ Newline [238..239]: "\n"
- ├─ meta.component.luau [239..252]
- │   └─ meta.embedded.block.luau [239..252]
- │       ├─ punctuation.whitespace.sd [239..241]: "  "
- │       ├─ keyword.other.component.builtin.name.sd [241..245]: "slot"
- │       ├─ punctuation.whitespace.extra.sd [245..246]: " "
- │       └─ variable.other.property.slot.sd [246..252]: "footer"
- ├─ Newline [252..253]: "\n"
- ├─ meta.component.luau [253..254]
- │   └─ meta.embedded.block.luau [253..254]
- │       └─ punctuation.definition.template-expression.end.sd [253..254]: "}"
- └─ Newline [254..255]: "\n"
+ ├─ meta.component.luau [215..239]
+ │   ├─ keyword.control.amend.luau [215..222]: "replace"
+ │   ├─ punctuation.whitespace.optional.sd [222..223]: " "
+ │   ├─ keyword.control.component.luau [223..232]: "component"
+ │   ├─ punctuation.whitespace.optional.sd [232..233]: " "
+ │   └─ meta.embedded.block.luau [233..239]
+ │       ├─ entity.name.type.define.luau [233..237]: "card"
+ │       ├─ punctuation.whitespace.sd [237..238]: " "
+ │       └─ punctuation.definition.template-expression.begin.sd [238..239]: "{"
+ ├─ Newline [239..240]: "\n"
+ ├─ meta.component.luau [240..246]
+ │   └─ meta.embedded.block.luau [240..246]
+ │       ├─ punctuation.whitespace.sd [240..242]: "  "
+ │       └─ keyword.other.component.builtin.name.sd [242..246]: "slot"
+ ├─ Newline [246..247]: "\n"
+ ├─ meta.component.luau [247..260]
+ │   └─ meta.embedded.block.luau [247..260]
+ │       ├─ punctuation.whitespace.sd [247..249]: "  "
+ │       ├─ keyword.other.component.builtin.name.sd [249..253]: "slot"
+ │       ├─ punctuation.whitespace.extra.sd [253..254]: " "
+ │       └─ variable.other.property.slot.sd [254..260]: "footer"
+ ├─ Newline [260..261]: "\n"
+ ├─ meta.component.luau [261..262]
+ │   └─ meta.embedded.block.luau [261..262]
+ │       └─ punctuation.definition.template-expression.end.sd [261..262]: "}"
+ └─ Newline [262..263]: "\n"

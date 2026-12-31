@@ -28,9 +28,9 @@ type Trim = "none" | "inside" | "beside";
 const source = (trim: Trim, beatTimeout?: number, exit?: boolean) => `define character.HERO {
   name = "HERO"
 }
-${beatTimeout === undefined ? "" : `\ndefine config.assets {\n  beat_timeout = ${beatTimeout}\n}\n`}
-${exit ? `\ndefine animation {\n  hide = { timing = { duration = 0.5 } }\n}\n` : ""}
-define config.ui {
+${beatTimeout === undefined ? "" : `\noverride config.assets {\n  beat_timeout = ${beatTimeout}\n}\n`}
+${exit ? `\noverride animation {\n  declare hide = { timing = { duration = 0.5 } }\n}\n` : ""}
+override config.ui {
   layouts_initial = { }
 }
 

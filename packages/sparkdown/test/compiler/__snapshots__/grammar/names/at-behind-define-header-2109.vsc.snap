@@ -29,7 +29,7 @@ text.source.sparkdown [0..95]
  ├─ meta.function.luau [40..50]
  │   ├─ keyword.control.define.luau [40..46]: "define"
  │   ├─ punctuation.whitespace.optional.sd [46..47]: " "
- │   ├─ entity.name.type.define.luau [47..48]: "d"
+ │   ├─ entity.name.type.define.luau [47..48]: "f"
  │   ├─ punctuation.whitespace.extra.sd [48..49]: " "
  │   └─ meta.embedded.block.luau [49..50]
  │       └─ punctuation.definition.template-expression.begin.sd [49..50]: "{"

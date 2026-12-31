@@ -35,7 +35,7 @@ export const story = ({ stream = "#replace=run", pause = "0.4s", outer = "", hal
 
 store shown = true
 
-layout main {
+replace layout main {
   content.narrated #kind=action #clear { text }
   hall${outer} {
     stream.thread #advance=auto #pause=${pause} ${stream} {

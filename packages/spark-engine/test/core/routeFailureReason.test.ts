@@ -60,8 +60,8 @@ scene other
 end
 `;
 
-const NO_STORY_FLOW = `define config {
-  value = 1
+const NO_STORY_FLOW = `override config {
+  declare value = 1
 }
 `;
 
@@ -69,8 +69,8 @@ const SCENE_THEN_DEFINE = `scene start
   First beat of the scene.
 end
 
-define config {
-  value = 1
+override config {
+  declare value = 1
 }
 `;
 

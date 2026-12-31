@@ -1,4 +1,4 @@
-define style.dialogue {
+override style.dialogue {
   (@screen_size(sm)) {
     width = "100%"
   }

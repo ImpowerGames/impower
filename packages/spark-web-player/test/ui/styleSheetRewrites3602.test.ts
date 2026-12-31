@@ -1,11 +1,11 @@
 import { afterEach, describe, expect, test } from "vitest";
 import { createDOMHarness, flushMicrotasks } from "./domTestHarness";
 
-const story = (line: string, color: string) => `define style.button {
+const story = (line: string, color: string) => `override style.button {
   background_color = "${color}"
 }
 
-layout main {
+replace layout main {
   button "Go"
 }
 

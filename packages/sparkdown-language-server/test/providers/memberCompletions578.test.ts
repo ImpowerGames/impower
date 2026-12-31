@@ -253,8 +253,8 @@ describe("members of a global table wherever Luau is written (I-578)", () => {
     ["a value in a scene", "scene start\n  local x = limits.@1\nend\n"],
     ["a define's field", "define Point {\n  x = limits.@1\n}\n"],
     ["a choice", "scene start\n  * [Go {limits.@1}]\nend\n"],
-    ["a layout's text", 'layout main {\n  text "{limits.@1}"\n}\n'],
-    ["a layout's handler", 'layout main {\n  button "Go" @click={ limits.@1 }\n}\n'],
+    ["a layout's text", 'replace layout main {\n  text "{limits.@1}"\n}\n'],
+    ["a layout's handler", 'replace layout main {\n  button "Go" @click={ limits.@1 }\n}\n'],
     ["a string's braces", 'function main()\n  return "{limits.@1}"\nend\n'],
     ["a define's method", "define Point {\n  function go()\n    return limits.@1\n  end\n}\n"],
   ];
@@ -469,7 +469,7 @@ describe("a table named like an asset kind (I-578)", () => {
   test.each([
     ["a define's function", "define card {\n  function go()\n    local image = { width = 1 }\n    return image.@1\n  end\n}\n"],
     ["a define's method", "define card {\n  go()\n    local image = { width = 1 }\n    return image.@1\n  end\n}\n"],
-    ["a layout's handler", 'layout main {\n  button "Go" @click={ local image = { width = 1 }; return image.@1 }\n}\n'],
+    ["a layout's handler", 'replace layout main {\n  button "Go" @click={ local image = { width = 1 }; return image.@1 }\n}\n'],
   ])("a local offers its own fields in %s", (_name, source) => {
     expect(offered(source)).toEqual(["width"]);
   });
@@ -592,11 +592,11 @@ describe("members in the values of style-like defines (I-578)", () => {
   const PALETTE = 'store palette = { accent = "#f00", bg = "#000", pick = function() end }\n';
 
   test.each([
-    ["a style", "define style.card {\n  color = palette.@1\n}\n"],
-    ["a style's block", "define style.card {\n  hovered {\n    color = palette.@1\n  }\n}\n"],
-    ["a call in a style", "define style.card {\n  color = rgb(palette.@1)\n}\n"],
-    ["a style's string", 'define style.card {\n  color = "{palette.@1}"\n}\n'],
-    ["a quoted index in a style", 'define style.card {\n  color = palette["@1"]\n}\n'],
+    ["a style", "override style.card {\n  color = palette.@1\n}\n"],
+    ["a style's block", "override style.card {\n  hovered {\n    color = palette.@1\n  }\n}\n"],
+    ["a call in a style", "override style.card {\n  color = rgb(palette.@1)\n}\n"],
+    ["a style's string", 'override style.card {\n  color = "{palette.@1}"\n}\n'],
+    ["a quoted index in a style", 'override style.card {\n  color = palette["@1"]\n}\n'],
     ["an animation", "define animation.fade {\n  duration = palette.@1\n}\n"],
     ["a theme", "define theme.dark {\n  colors {\n    primary = palette.@1\n  }\n}\n"],
     ["a framing", "define framing.close {\n  zoom = palette.@1\n}\n"],
@@ -607,7 +607,7 @@ describe("members in the values of style-like defines (I-578)", () => {
   });
 
   test("are not offered in a style's plain text", () => {
-    expect(members(`${PALETTE}define style.card {\n  color = "palette.@1"\n}\n`)).toEqual([]);
+    expect(members(`${PALETTE}override style.card {\n  color = "palette.@1"\n}\n`)).toEqual([]);
   });
 });
 
@@ -620,13 +620,13 @@ describe("fields written to a global named like an asset kind (I-578)", () => {
     ["a function", "function image.helper() end\n", "image.", ["helper", "office"]],
     ["an assigned field", "function init()\n  image.width = 1\nend\n", "image.", ["office", "width"]],
     ["a nested field", "function init()\n  image.sub.a = 1\nend\n", "image.sub.", ["a"]],
-    ["a define's field", "define image {\n  width = 1\n}\n", "image.", ["office", "width"]],
+    ["a define's field", "override image {\n  declare width = 1\n}\n", "image.", ["office", "width"]],
   ])("%s is offered in a define's method", (_name, source, path, expected) => {
     expect(labelsAt(source + card(path), { program }).sort()).toEqual(expected);
   });
 
   test("a style's value offers them beside the project's assets", () => {
-    const source = "function image.helper() end\ndefine style.card {\n  background_image = image.@1\n}\n";
+    const source = "function image.helper() end\noverride style.card {\n  background_image = image.@1\n}\n";
     expect(labelsAt(source, { program }).sort()).toEqual(["helper", "office"]);
   });
 });
@@ -783,9 +783,9 @@ describe("a global named like an asset kind inside a define's values (I-578)", (
   const offered = (source: string) => labelsAt(source, { program }).sort();
 
   test.each([
-    ["a nested table of a style", "store image = { sub = { a = 1 } }\ndefine style.card {\n  background_image = image.sub.@1\n}\n", ["a"]],
-    ["a call in a style", "store image = { accent = 1 }\ndefine style.card {\n  color = rgb(image.@1)\n}\n", ["accent"]],
-    ["a string in a style", 'store image = { accent = 1 }\ndefine style.card {\n  color = "{image.@1}"\n}\n', ["accent"]],
+    ["a nested table of a style", "store image = { sub = { a = 1 } }\noverride style.card {\n  background_image = image.sub.@1\n}\n", ["a"]],
+    ["a call in a style", "store image = { accent = 1 }\noverride style.card {\n  color = rgb(image.@1)\n}\n", ["accent"]],
+    ["a string in a style", 'store image = { accent = 1 }\noverride style.card {\n  color = "{image.@1}"\n}\n', ["accent"]],
     ["a morph", "store image = { fast = 1 }\ndefine morph.blink {\n  duration = image.@1\n}\n", ["fast"]],
   ])("offers its own fields in %s", (_name, source, expected) => {
     expect(offered(source)).toEqual(expected);
@@ -927,19 +927,19 @@ describe("a value of a style, animation or morph whose receiver has no fields (I
   } as NonNullable<Parameters<typeof labelsAt>[1]>["config"];
   const program = compileProject(globals);
   const offered = (source: string) => labelsAt(globals + source, { config, program }).sort();
-  const timing = (kind: string, field: string) => `define ${kind} {\n  timing {\n    ${field}\n  }\n}\n`;
+  const timing = (kind: string, field: string) => `override ${kind} {\n  timing {\n    ${field}\n  }\n}\n`;
 
   test.each([
-    ["a style after a space", "define style.card {\n  color = unknown. @1\n}\n"],
-    ["a style after a colon and a space", "define style.card {\n  color = palette: @1\n}\n"],
-    ["a style's choices", "define style.card {\n  text_align = unknown.@1\n}\n"],
-    ["a call in a style", "define style.card {\n  color = rgb(unknown. @1)\n}\n"],
-    ["a string in a style", 'define style.card {\n  color = "{unknown. @1}"\n}\n'],
+    ["a style after a space", "override style.card {\n  color = unknown. @1\n}\n"],
+    ["a style after a colon and a space", "override style.card {\n  color = palette: @1\n}\n"],
+    ["a style's choices", "override style.card {\n  text_align = unknown.@1\n}\n"],
+    ["a call in a style", "override style.card {\n  color = rgb(unknown. @1)\n}\n"],
+    ["a string in a style", 'override style.card {\n  color = "{unknown. @1}"\n}\n'],
     ["an animation's duration", timing("animation.spin", "duration = unknown. @1")],
     ["an animation's iterations", timing("animation.spin", "iterations = unknown. @1")],
     ["an animation's easing", timing("animation.spin", "easing = unknown.@1")],
     ["a morph's duration", "define morph.blink {\n  duration = unknown. @1\n}\n"],
-    ["a call's result", "define style.card {\n  color = make(). @1\n}\n"],
+    ["a call's result", "override style.card {\n  color = make(). @1\n}\n"],
   ])("offers no variables or choices in %s", (_name, source) => {
     expect(offered(source)).toEqual([]);
   });
@@ -960,11 +960,11 @@ describe("a defined asset that is only part of a style-like define's value (I-57
   } as NonNullable<Parameters<typeof labelsAt>[1]>["config"];
   const program = compileProject(globals);
   const offered = (source: string) => labelsAt(globals + source, { config, program });
-  const style = (value: string) => `define style.card {\n  image = ${value}\n}\n`;
+  const style = (value: string) => `override style.card {\n  image = ${value}\n}\n`;
   const places: Record<string, (value: string) => string> = {
     style,
-    "a state of a style": (value) => `define style.card {\n  hovered {\n    image = ${value}\n  }\n}\n`,
-    animation: (value) => `define animation.spin {\n  timing {\n    iterations = ${value}\n  }\n}\n`,
+    "a state of a style": (value) => `override style.card {\n  hovered {\n    image = ${value}\n  }\n}\n`,
+    animation: (value) => `override animation.spin {\n  timing {\n    iterations = ${value}\n  }\n}\n`,
     theme: (value) => `define theme.dark {\n  colors {\n    x = ${value}\n  }\n}\n`,
     framing: (value) => `define framing.close {\n  zoom = ${value}\n}\n`,
     morph: (value) => `define morph.blink {\n  duration = ${value}\n}\n`,
@@ -1020,7 +1020,7 @@ describe("a global named like an asset kind that holds a define (I-578)", () => 
   const defines =
     'define character.ALICE {\n  name = "Alice"\n}\ndefine weapon {\n  power = 1\n}\ndefine weapon.sword {\n  length = 4\n}\ndefine image.hero {\n  width = 10\n}\n';
   const program = compileProject(defines);
-  const inStyle = (value: string) => `define style.card {\n  color = ${value}\n}\n`;
+  const inStyle = (value: string) => `override style.card {\n  color = ${value}\n}\n`;
   const inMethod = (value: string) => `define card {\n  go()\n    return ${value}\n  end\n}\n`;
   const offered = (store: string, place: string) => labelsAt(defines + store + place, { program }).sort();
 
@@ -1063,7 +1063,7 @@ describe("a member on the line after its dot or colon (I-578)", () => {
     ["the story line after a marked statement", `${HERO}scene s\n  & x = hero.\n  h@1\nend\n`],
     ["the line after a store", `${HERO}store x = hero.\n  h@1\n`],
     ["the next field of a define", `${HERO}define card {\n  x = hero.\n  h@1\n}\n`],
-    ["the next field of a style", `${HERO}define style.card {\n  color = hero.\n  h@1\n}\n`],
+    ["the next field of a style", `${HERO}override style.card {\n  color = hero.\n  h@1\n}\n`],
   ])("is not read for %s", (_name, source) => {
     expect(members(source)).not.toContain("hp");
   });

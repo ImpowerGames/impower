@@ -22,7 +22,7 @@ export const BUBBLE = `  transition_property = "opacity, translate, layout"
 export const phone = (
   { stream = "#replace=run", incoming = "", outgoing = "#add=after", bubble = BUBBLE, beside = "", extra = "" }: PhoneOptions,
   lines: string,
-): string => `define config.ui {
+): string => `override config.ui {
   layouts_initial = { }
 }
 

@@ -12,7 +12,7 @@ define character.BUNNY {
   name = "BUNNY"
 }
 
-layout main {
+replace layout main {
   talkbox {
     speakerinfo {
       speakername #clear {

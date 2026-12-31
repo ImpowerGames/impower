@@ -68,7 +68,7 @@ define filteredimage.kit_talking {
   attributes = { "mouth.open" }
 }
 
-define style.title {
+override style.title {
   height = "100%"
 }
 

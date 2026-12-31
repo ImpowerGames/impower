@@ -131,8 +131,8 @@ describe("@ literal completion in expression positions (I-3661)", () => {
 
   test.each([
     ["image file name in a directive", "define image.bunny@upset {\n}\n\nscene start\n  [[show portrait bunny@|]]\nend\n"],
-    ["style selector", "define style.card {\n  @|\n}\n"],
-    ["parenthesised style selector key", "define style.card {\n  (@|\n}\n"],
+    ["style selector", "override style.card {\n  @|\n}\n"],
+    ["parenthesised style selector key", "override style.card {\n  (@|\n}\n"],
     ["write target line in a scene", "scene start\n  @|\nend\n"],
     ["double-quoted string", 'scene start\n  local a = "@|"\nend\n'],
     ["story-text literal body", "scene start\n  local a = @`hello @|`\nend\n"],

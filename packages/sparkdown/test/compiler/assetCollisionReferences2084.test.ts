@@ -160,7 +160,7 @@ describe("every way a script names the asset (I-2084)", () => {
   });
 
   it("warns on a layout's image and on a style's", () => {
-    const lines = ["layout hud {", '  image "beach"', "}", "define style.card {", '  image = "beach"', "}", ""];
+    const lines = ["layout hud {", '  image "beach"', "}", "override style.card {", '  image = "beach"', "}", ""];
     expect(warnedIn(lines, BEACHES)).toEqual(["1:beach", "4:beach"]);
   });
 

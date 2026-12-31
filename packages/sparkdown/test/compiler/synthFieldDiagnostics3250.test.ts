@@ -144,7 +144,7 @@ define synth.bigcoin as coin {
   });
 
   test("an invalid default synth is reported on itself, and a synth inheriting it only when it adds an error of its own", () => {
-    const program = compile(`define synth {
+    const program = compile(`override synth {
   pitch = { frequency = "high" }
 }
 

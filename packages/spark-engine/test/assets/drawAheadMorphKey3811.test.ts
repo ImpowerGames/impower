@@ -59,7 +59,7 @@ define layeredimage.duo {
 
 ${blinkScript()}
 ${TALK}
-define config.ui {
+override config.ui {
   layouts_initial = { }
 }
 

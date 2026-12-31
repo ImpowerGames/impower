@@ -1,4 +1,4 @@
-define style.card {
+override style.card {
   (@nth_child(2n of icon, note>badge)) {
     color = "red"
   }

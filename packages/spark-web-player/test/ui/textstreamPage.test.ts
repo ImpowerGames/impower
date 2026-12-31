@@ -3,7 +3,7 @@ import type { Clock } from "../../../spark-engine/src/game/core/classes/Clock";
 import { Coordinator } from "../../../spark-engine/src/game/core/classes/Coordinator";
 import { createDOMHarness, flushMicrotasks, type DOMHarness } from "./domTestHarness";
 
-const OPEN_TEXTSTREAM = `define config.ui {
+const OPEN_TEXTSTREAM = `override config.ui {
   layouts_initial = { "textstream" }
 }
 `;
@@ -164,7 +164,7 @@ describe("a game restyles the page through the page layout's style (#1990)", () 
     expect(builtin).toContain("--theme-color-neutral99");
     expect(builtin).toContain("--theme-color-slate20");
     const restyled = await rule(`${STORY}
-define style.textstream {
+override style.textstream {
   background_color = "slate10"
   text_color = "slate95"
 }

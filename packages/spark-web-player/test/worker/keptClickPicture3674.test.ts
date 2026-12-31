@@ -23,7 +23,7 @@ const replayed = (target: string, earlier: string) => `${IMAGES}
 replace layout stage {
   ${target} { image }
 }
-layout main {
+replace layout main {
   ${TEXTBOX}
 }
 scene start
@@ -47,7 +47,7 @@ define style.box {
   image = "BOX"
 }
 
-layout main {
+replace layout main {
 ${TEXTBOX}
 }
 scene start
@@ -59,7 +59,7 @@ end
 `;
 
 const CARDED = `${IMAGES}
-layout main {
+replace layout main {
   poster {
     image "BG"
     text
@@ -78,7 +78,7 @@ end
 `;
 
 const EMPTIED = `${IMAGES}
-layout main {
+replace layout main {
   poster {
     image "BG"
     text

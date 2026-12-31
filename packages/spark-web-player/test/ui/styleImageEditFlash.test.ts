@@ -525,7 +525,7 @@ const PARTIAL_EXTENDED = (tail: string) => `define character.hero {
   name = "HERO"
 }
 
-layout main {
+replace layout main {
   box #clear {
     image
   }
@@ -572,7 +572,7 @@ test("the line after a previewed extended beat still empties a #clear box's line
   name = "HERO"
 }
 
-layout main {
+replace layout main {
   box #clear {
     image
   }

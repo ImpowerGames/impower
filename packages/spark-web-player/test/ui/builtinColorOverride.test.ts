@@ -39,7 +39,7 @@ function diagnose(src: string): string[] {
 function source(defines: string): string {
   return [
     defines,
-    "layout main {",
+    "replace layout main {",
     "  column {",
     '    text "hello"',
     "  }",
@@ -66,7 +66,7 @@ function themeColor(h: { overlay: HTMLElement }, name: string): string | null {
 describe("overriding a builtin config value", () => {
   test("a project define replaces the builtin's value without mutating root fontSize", async () => {
     const h = await render(
-      source(`define config.ui {\n  reference_resolution = { width = 1707, height = 960 }\n}\n`),
+      source(`override config.ui {\n  reference_resolution = { width = 1707, height = 960 }\n}\n`),
     );
     await flushMicrotasks();
     const ui = (h.game as any)?.context?.config?.ui;
@@ -76,7 +76,7 @@ describe("overriding a builtin config value", () => {
 
   test("a partial override keeps the builtin's other fields", async () => {
     const h = await render(
-      source(`define config.ui {\n  screen_match_mode = "expand"\n}\n`),
+      source(`override config.ui {\n  screen_match_mode = "expand"\n}\n`),
     );
     const ui = (h.game as any)?.context?.config?.ui;
     expect(ui?.screen_match_mode).toBe("expand");
@@ -87,7 +87,7 @@ describe("overriding a builtin config value", () => {
 
   test("compile-time context and the runtime table agree", async () => {
     const h = await render(
-      source(`define config.ui {\n  screen_match_mode = "expand"\n}\n`),
+      source(`override config.ui {\n  screen_match_mode = "expand"\n}\n`),
     );
     const game = h.game as any;
     expect(game?.program?.context?.config?.ui?.screen_match_mode).toBe("expand");
@@ -98,7 +98,7 @@ describe("overriding a builtin config value", () => {
 describe("overriding a builtin colour token", () => {
   test("a project define replaces the builtin's value", async () => {
     const h = await render(
-      source(`define color.slate80 {\n  value = "${OVERRIDE}"\n}\n`),
+      source(`override color.slate80 {\n  value = "${OVERRIDE}"\n}\n`),
     );
     expect(themeColor(h, "slate80")).toBe(OVERRIDE);
   });

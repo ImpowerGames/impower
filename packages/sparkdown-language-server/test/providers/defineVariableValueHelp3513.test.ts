@@ -56,8 +56,8 @@ const hoverAt = async (text: string, needle: string, offsetInNeedle = 1) => {
 };
 
 const CONFIG_ROWS = [
-  ["style", "define style.card {\n  margin = ra|\n}\n"],
-  ["style, in a nested rule", "define style.card {\n  (@hovered) { margin = ra| }\n}\n"],
+  ["style", "override style.card {\n  margin = ra|\n}\n"],
+  ["style, in a nested rule", "override style.card {\n  (@hovered) { margin = ra| }\n}\n"],
   ["theme", "define theme.brand {\n  accent = ra|\n}\n"],
   ["animation, in a nested body", "define animation.pop {\n  timing { duration = ra| }\n}\n"],
   ["framing", "define framing.close {\n  zoom = ra|\n}\n"],
@@ -91,12 +91,12 @@ describe("a variable name completes in a define value (I-3513)", () => {
   });
 
   it("not after a dot", () => {
-    expect(labelsAt(VARIABLES + "define style.card {\n  margin = theme.ra|\n}\n")).not.toContain("radius");
+    expect(labelsAt(VARIABLES + "override style.card {\n  margin = theme.ra|\n}\n")).not.toContain("radius");
     expect(labelsAt(VARIABLES + "define morph.blink {\n  duration = theme.|\n}\n")).not.toContain("radius");
   });
 
   it("not a const declared inside a function", () => {
-    const labels = labelsAt('function helper()\n  const inner_pad = "10px"\nend\n\n' + VARIABLES + "define style.card {\n  margin = ra|\n}\n");
+    const labels = labelsAt('function helper()\n  const inner_pad = "10px"\nend\n\n' + VARIABLES + "override style.card {\n  margin = ra|\n}\n");
     expect(labels).toContain("radius");
     expect(labels).not.toContain("inner_pad");
   });
@@ -107,24 +107,24 @@ describe("a variable name completes in a define value (I-3513)", () => {
   });
 
   it("beside a schema option of the same name, the option quoted and the variable bare", () => {
-    const items = completeAt('const left = "right"\n\ndefine style.card {\n  text_align = |\n}\n').filter((i) => i.label === "left");
+    const items = completeAt('const left = "right"\n\noverride style.card {\n  text_align = |\n}\n').filter((i) => i.label === "left");
     const written = items.map((i) => (i.textEdit as { newText: string }).newText).sort();
     expect(written).toEqual(['"left"', "left"]);
   });
 
   it("not inside a quoted value", () => {
-    const labels = labelsAt(VARIABLES + 'define style.card {\n  margin = "ra|"\n}\n');
+    const labels = labelsAt(VARIABLES + 'override style.card {\n  margin = "ra|"\n}\n');
     expect(labels).not.toContain("radius");
   });
 
   it("not in a story-text literal's text, but in its braces", () => {
-    expect(labelsAt(VARIABLES + "define style.card {\n  margin = @`ra|`\n}\n")).not.toContain("radius");
+    expect(labelsAt(VARIABLES + "override style.card {\n  margin = @`ra|`\n}\n")).not.toContain("radius");
     expect(labelsAt(VARIABLES + "define character.x {\n  name = @`he|`\n}\n")).not.toContain("hero_name");
     expect(labelsAt(VARIABLES + "define character.x {\n  name = @`{he|}`\n}\n")).toContain("hero_name");
   });
 
   it("unquoted beside quoted picture names after a style's `image =`", () => {
-    const items = completeAt(VARIABLES + "define image.hero {\n}\n\ndefine style.card {\n  image = |\n}\n");
+    const items = completeAt(VARIABLES + "define image.hero {\n}\n\noverride style.card {\n  image = |\n}\n");
     const written = (label: string) => {
       const item = items.find((i) => i.label === label);
       expect(item, `${label} in ${items.map((i) => i.label).join(", ")}`).toBeDefined();
@@ -135,16 +135,16 @@ describe("a variable name completes in a define value (I-3513)", () => {
   });
 
   it("not inside the quotes of a style's `image =`", () => {
-    expect(labelsAt(VARIABLES + 'define style.card {\n  image = "|"\n}\n')).not.toContain("radius");
+    expect(labelsAt(VARIABLES + 'override style.card {\n  image = "|"\n}\n')).not.toContain("radius");
   });
 
   for (const key of ["background_image", "margin"]) {
     it(`not inside quotes on the line after an unfinished \`${key} =\``, () => {
-      expect(labelsAt(VARIABLES + `define style.card {\n  ${key} = \n  padding = "r|"\n}\n`)).not.toContain("radius");
+      expect(labelsAt(VARIABLES + `override style.card {\n  ${key} = \n  padding = "r|"\n}\n`)).not.toContain("radius");
     });
 
     it(`over the typed word on the line after an unfinished \`${key} =\``, () => {
-      const source = VARIABLES + `define style.card {\n  ${key} = \n  padding = ra|\n}\n`;
+      const source = VARIABLES + `override style.card {\n  ${key} = \n  padding = ra|\n}\n`;
       const item = completeAt(source).find((i) => i.label === "radius");
       expect(item).toBeDefined();
       const edit = item!.textEdit as { newText: string; range: { start: { character: number }; end: { character: number } } };
@@ -156,8 +156,8 @@ describe("a variable name completes in a define value (I-3513)", () => {
 });
 
 const HOVER_ROWS = [
-  ["style", "define style.card {\n  margin = radius\n}\n", "radius", 'const radius = "0px"'],
-  ["style, in a nested rule", "define style.card {\n  (@hovered) { padding = pad }\n}\n", "pad", 'store pad = "32px"'],
+  ["style", "override style.card {\n  margin = radius\n}\n", "radius", 'const radius = "0px"'],
+  ["style, in a nested rule", "override style.card {\n  (@hovered) { padding = pad }\n}\n", "pad", 'store pad = "32px"'],
   ["theme", "define theme.brand {\n  accent = tint\n}\n", "tint", 'const tint = "red"'],
   ["animation, in a nested body", "define animation.pop {\n  timing { duration = radius }\n}\n", "radius", 'const radius = "0px"'],
   ["framing", "define framing.close {\n  zoom = radius\n}\n", "radius", 'const radius = "0px"'],
@@ -174,12 +174,12 @@ describe("hovering a variable in a define value shows its declaration (I-3513)",
   }
 
   it("a bare word naming no variable shows no declaration", async () => {
-    const value = await hoverAt(VARIABLES + "define style.card {\n  margin = nothing_here\n}\n", "nothing_here");
+    const value = await hoverAt(VARIABLES + "override style.card {\n  margin = nothing_here\n}\n", "nothing_here");
     expect(value).not.toMatch(/\b(const|store)\b/);
   });
 
   it("a field after a dot that shares a variable's name shows no declaration", async () => {
-    const value = await hoverAt(VARIABLES + "define style.card {\n  margin = theme.radius\n}\n", "radius");
+    const value = await hoverAt(VARIABLES + "override style.card {\n  margin = theme.radius\n}\n", "radius");
     expect(value).not.toContain("const radius");
   });
 
@@ -191,7 +191,7 @@ describe("hovering a variable in a define value shows its declaration (I-3513)",
   });
 
   it("no declaration for the first name of a dotted value in a config define, which reads no variable", async () => {
-    expect(await hoverAt(VARIABLES + "define style.card {\n  margin = radius.x\n}\n", "radius")).not.toContain("const radius");
+    expect(await hoverAt(VARIABLES + "override style.card {\n  margin = radius.x\n}\n", "radius")).not.toContain("const radius");
   });
 
   it("a key that shares a variable's name shows no declaration", async () => {
@@ -200,16 +200,16 @@ describe("hovering a variable in a define value shows its declaration (I-3513)",
   });
 
   it("the top-level declaration, not a const of the same name inside a function", async () => {
-    const text = 'function helper()\n  const radius = "99px"\nend\n\n' + VARIABLES + "define style.card {\n  margin = radius\n}\n";
+    const text = 'function helper()\n  const radius = "99px"\nend\n\n' + VARIABLES + "override style.card {\n  margin = radius\n}\n";
     expect(await hoverAt(text, "radius")).toContain('const radius = "0px"');
-    const local = 'function helper()\n  const inner_pad = "10px"\nend\n\ndefine style.card {\n  margin = inner_pad\n}\n';
+    const local = 'function helper()\n  const inner_pad = "10px"\nend\n\noverride style.card {\n  margin = inner_pad\n}\n';
     expect(await hoverAt(local, "inner_pad")).not.toContain("const inner_pad");
   });
 
   it("a variable declared in another script", async () => {
     const OTHER = "file:///proj/vars.sd";
     const documents = new SparkdownDocumentRegistry(["declarations", "references"]);
-    const text = "define style.card {\n  margin = radius\n}\n";
+    const text = "override style.card {\n  margin = radius\n}\n";
     documents.set({ textDocument: { uri: OTHER, text: VARIABLES, version: 1, languageId: "sparkdown" } });
     documents.set({ textDocument: { uri: MAIN, text, version: 1, languageId: "sparkdown" } });
     const scripts = new Map(

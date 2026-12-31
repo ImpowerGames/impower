@@ -11,7 +11,7 @@ const V1 = `replace layout stage {
     image
   }
 }
-layout main {
+replace layout main {
   talkbox {
     content #kind=dialogue #clear {
       text
@@ -34,7 +34,7 @@ const V2 = `replace layout stage {
     image
   }
 }
-layout main {
+replace layout main {
   talkbox {
     content #kind=dialogue #clear {
       text
@@ -47,7 +47,7 @@ const BTN = `store hp = 100
 function heal()
   hp = hp + 5
 end
-layout main {
+replace layout main {
   button "Heal" @click=heal
 }
 `;
@@ -103,7 +103,7 @@ describe("UIManager reconcile (live-preview DOM patching)", () => {
 
   test("a resent create writes back the content a ui/update replaced on the reused node (#1223)", async () => {
     const SRC = `store mode = false
-layout main {
+replace layout main {
   badge {
     text "{mode}"
   }

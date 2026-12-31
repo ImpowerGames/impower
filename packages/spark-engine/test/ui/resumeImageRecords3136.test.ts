@@ -11,7 +11,7 @@ define image.landscape {
   src = "https://example.com/landscape.png"
 }
 
-define config.ui {
+override config.ui {
   layouts_initial = { }
 }
 
@@ -41,14 +41,14 @@ const MENU = SOURCE.replace(
   "  [[animate picture with shake]]\n  choose\n    + [Yes.]\n      ADA: Yes. >\n    + [No.]\n      ADA: No. >\n  end",
 );
 
-const HOLDER = SOURCE.replace("scene start", "define style.picture { image = \"landscape\" }\n\nscene start").replace(
+const HOLDER = SOURCE.replace("scene start", "override style.picture { image = \"landscape\" }\n\nscene start").replace(
   "  [[show picture landscape]]\n  ADA: Ready.",
   "  [[show picture landscape]] [[animate picture#0 with shake]] ADA: Ready.",
 );
 
 const SHARED_HOLDERS = SOURCE.replace("picture { image }", "picture #clear { image }\n    picture { image }").replace(
   "scene start",
-  "define style.picture { image = \"landscape\" }\n\nscene start",
+  "override style.picture { image = \"landscape\" }\n\nscene start",
 );
 
 const SAME_BEAT_SHARED_HOLDERS = SHARED_HOLDERS.replace(
@@ -70,7 +70,7 @@ const POSTER = withPoster(SOURCE);
 const CLEARED_POSTER = withPoster(SOURCE, " #clear");
 
 const STYLED_CLEARED = story({ clear: true })
-  .replace("scene start", "define style.picture { image = \"landscape\" }\n\nscene start")
+  .replace("scene start", "override style.picture { image = \"landscape\" }\n\nscene start")
   .replace("  [[show picture landscape]]\n", "");
 
 const HOVER_STYLED = `define image.landscape {
@@ -81,7 +81,7 @@ define image.other {
   src = "https://example.com/other.png"
 }
 
-define config.ui {
+override config.ui {
   layouts_initial = { }
 }
 
@@ -95,11 +95,11 @@ replace layout dialogue {
   content #clear { text }
 }
 
-layout main {
+replace layout main {
   picture { image }
 }
 
-define style.picture {
+override style.picture {
   image = "landscape"
   (@hovered) { image = "other" }
 }
@@ -115,7 +115,7 @@ const ASSETS = `define image.landscape {
   src = "https://example.com/landscape.png"
 }
 
-define config.ui {
+override config.ui {
   layouts_initial = { }
 }
 
@@ -129,11 +129,11 @@ replace layout textbox {
   frame { slot { dialogue | action | title | heading | transitional | exchange } }
 }
 
-layout main {
+replace layout main {
   picture { image }
 }
 
-define style.picture {
+override style.picture {
   image = "landscape"
   (@hovered) { image = "none" }
 }
@@ -147,7 +147,7 @@ replace layout textbox {
   }
 }
 
-define style.picture { image = "landscape" }
+override style.picture { image = "landscape" }
 
 scene start
   Ready.
@@ -166,7 +166,7 @@ define image.other {
   src = "https://example.com/other.png"
 }
 
-define config.ui {
+override config.ui {
   layouts_initial = { }
 }
 
@@ -184,7 +184,7 @@ replace layout textbox {
   }
 }
 
-define style.picture { image = "landscape" }
+override style.picture { image = "landscape" }
 
 scene start
   [[show picture landscape at left]] Ready.
@@ -198,11 +198,11 @@ replace layout textbox {
   frame { slot { dialogue | action | title | heading | transitional | exchange } }
 }
 
-layout main {
+replace layout main {
   picture { image }
 }
 
-define style.picture {
+override style.picture {
   image = "landscape"
   (@hovered) { image = "other" }
 }

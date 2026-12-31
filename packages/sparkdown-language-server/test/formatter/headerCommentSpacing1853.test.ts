@@ -4,7 +4,7 @@ import { formatSource } from "./formatSource";
 describe("Format Document spaces a header's block comments", () => {
   test.each([
     ["layout   --[[c]]  hud {\n}\n", "layout --[[c]] hud {\n}\n"],
-    ["component   --[[c]]  card {\n}\n", "component --[[c]] card {\n}\n"],
+    ["replace component   --[[c]]  card {\n}\n", "replace component --[[c]] card {\n}\n"],
     ["define   --[[c]]  Person {\n  name = \"a\"\n}\n", "define --[[c]] Person {\n  name = \"a\"\n}\n"],
     ["export type function   --[[c]]  Keys<T>(t) return t end\n", "export type function --[[c]] Keys<T>(t) return t end\n"],
   ])("%j formats to one space on each side of the comment", (source, expected) => {

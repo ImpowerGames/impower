@@ -24,7 +24,7 @@ function topLevelNames(source: string): string[] {
 }
 
 const DECLARATIONS = [
-  "component card(t) {",
+  "replace component card(t) {",
   "  slot",
   "}",
   "",

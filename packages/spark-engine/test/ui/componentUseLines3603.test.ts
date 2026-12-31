@@ -144,7 +144,7 @@ layout gallery {
 
   test("a line written to a component's name goes nowhere, and one written to a class on its use arrives", async () => {
     const source = story(
-      `component card {
+      `replace component card {
   box.panel { text }
 }
 
@@ -383,7 +383,7 @@ layout gallery {
 
   test("an element with the written `#clear` empties at the next line, though a component names it", async () => {
     const source = story(
-      `component card {
+      `replace component card {
   box.panel #clear { text }
 }
 

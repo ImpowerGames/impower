@@ -64,7 +64,7 @@ define style.box {
   ${box}
 }
 
-define style.action { ${action} }
+override style.action { ${action} }
 
 define style.thread { ${thread} }
 

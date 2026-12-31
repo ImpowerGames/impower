@@ -2,7 +2,7 @@ import { describe, expect, test } from "vitest";
 import { createDOMHarness, flushMicrotasks } from "./domTestHarness";
 import { useTimedAnimations } from "./timedAnimation";
 
-const LAYOUT = `layout main {
+const LAYOUT = `replace layout main {
   content #kind=action #clear {
     text
   }

@@ -49,8 +49,8 @@ describe.each([
     ],
     [
       "an auto-closed `{|}`",
-      "define style.card {\n  (&.wide) {|}\n}\n",
-      "define style.card {\n  (&.wide) {\n    |\n  }\n}\n",
+      "override style.card {\n  (&.wide) {|}\n}\n",
+      "override style.card {\n  (&.wide) {\n    |\n  }\n}\n",
     ],
     [
       "a block in a body with no indentation",

@@ -137,10 +137,10 @@ describe.each([
       ["layout", "  column {", "    row = {", "}"],
       ["layout", "  column {", '    row { text "a"; text "b" }; row {', "}"],
       ["layout", "  if open then", "    row.busy {", "}"],
-      ["style", "define style.card {", "  (> text) {", "}"],
-      ["style", "define style.card {", "  (&.wide) {", " }"],
-      ["style", "define style.card {", "  (@hovered, @pressed) {", "}"],
-      ["style", "define style.card {", "  (&[data-label='a;b']) {", "}"],
+      ["style", "override style.card {", "  (> text) {", "}"],
+      ["style", "override style.card {", "  (&.wide) {", " }"],
+      ["style", "override style.card {", "  (@hovered, @pressed) {", "}"],
+      ["style", "override style.card {", "  (&[data-label='a;b']) {", "}"],
       ["style", "  (@hovered) {", "    (> text) {", "}"],
     ];
 
