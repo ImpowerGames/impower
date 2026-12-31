@@ -716,6 +716,7 @@ async function launchWorkbenchBrowser({ headless }) {
 }
 
 export async function withWorkbench(url, { headless = true, launch = launchWorkbenchBrowser } = {}, fn) {
+  useWorktreeTemp();
   const browser = await launch({ headless });
   const page = await browser.newPage({ viewport: VIEWPORT });
   const consoleLines = [];
