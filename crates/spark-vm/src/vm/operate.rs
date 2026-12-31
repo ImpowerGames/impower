@@ -338,7 +338,7 @@ impl Story {
         let length = match (operand, handler) {
             (Value::String(string), _) => self.heap.string(string).map(<[u8]>::len),
             (Value::Text(text), _) => self.heap.text(text).map(|parts| shown_text(parts).len()),
-            (Value::Table(table), None) => self.heap.length(table),
+            (Value::Table(table), None) => Some(self.length_of(table)),
             _ => None,
         };
         if let Some(length) = length {

@@ -365,6 +365,8 @@ fn call_with(context: &mut NativeContext<'_>, given: [Value; 2]) -> Result<Value
 
 /// `table.sort(list, before)` puts the values of the list in order, so that none is before one that stands ahead of it. `before` says whether its first argument belongs before its second, and `<` does where it is not given. The values are compared pair by pair in the order Luau compares them, so two that neither is before the other end up where Luau leaves them. A `before` that contradicts itself, so that the search for a place runs off the list, raises an error, and so does one that gives the list a key it has no room for.
 ///
+/// A block of a definition that is a list, or reads one from the definition, is given the values it reads for its own before they are sorted, so the definition's list stays as it is.
+///
 /// Luau goes on moving the values of a list that `before` froze. A frozen table takes no write here, so the next move raises the error of a write to it.
 fn sort(context: &mut NativeContext<'_>) -> Result<usize, NativeFault> {
     let list = arguments::table(context, 0)?;
@@ -376,6 +378,12 @@ fn sort(context: &mut NativeContext<'_>) -> Result<usize, NativeFault> {
         arguments::function(context, 1)?;
         Order::Function
     };
+    if length > context.array_size(list) {
+        for place in 0..length {
+            let value = context.raw_get(list, key_at(place));
+            context.raw_set(list, key_at(place), value)?;
+        }
+    }
     let size = context.array_size(list);
     let mut sorting = Sorting {
         context,

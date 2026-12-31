@@ -5,7 +5,7 @@
 use alloc::boxed::Box;
 use alloc::vec::Vec;
 
-use super::{Heap, Table, TableId};
+use super::{Compared, Heap, Table, TableId, found_in};
 use crate::num::number_text;
 use crate::story_part::StoryPart;
 use crate::value::{SurfaceValue, Value};
@@ -19,7 +19,8 @@ impl Heap {
     /// - Nil, a boolean, a number and a string copy as themselves, and story text as the list of its parts.
     /// - A table that holds at least one entry, and whose keys are exactly the whole numbers from 1 to n, copies as a list of n values.
     /// - Any other table, the empty one included, copies as a map of its entries in the order [`Table::next`] visits them. An entry is kept when its key is a string, a number or a boolean, under the text Luau writes for the key. Where a number or a boolean gives the text of a string key the table also holds, the string key's entry is the one kept.
-    /// - A table's own entries are copied, and its metatable is not.
+    /// - A table's own entries are copied, and its metatable is not. A block of a definition is copied with the fields it reads from the definition.
+    /// - An entry that holds a definition copies as a map of its `$type` and `$name`, with the fields that are changed where it holds the definition with changes. A kind's own entry for each of its definitions copies as any table does.
     /// - A function, an iterator, a userdata and a reference to a variable have no plain form. Neither has a table met again inside its own copy, or one nested deeper than 64 tables. Each is nil as an element of a list, is left out as an entry of a map, and is nil on its own.
     /// - A table reached twice without containing itself is copied at each place.
     ///
@@ -100,9 +101,9 @@ impl Heap {
                     return None;
                 }
                 within.push(table);
-                let copy = self.table(table).map(|held| self.copy_table(held, within));
+                let copy = self.copy_table(table, within);
                 within.pop();
-                copy
+                Some(copy)
             }
             Value::Closure(_)
             | Value::Symbol(_)
@@ -114,30 +115,153 @@ impl Heap {
         }
     }
 
-    fn copy_table(&self, table: &Table, within: &mut Vec<TableId>) -> SurfaceValue {
-        let count = table.entries().count();
-        let keys = || (1..=count).map(|key| Value::Number(key as f64));
-        if count > 0 && keys().all(|key| !table.get(key).is_nil()) {
-            let values = keys().map(|key| self.copy(table.get(key), within));
+    fn copy_table(&self, table: TableId, within: &mut Vec<TableId>) -> SurfaceValue {
+        let mut fields = self.block_fields(table);
+        fields.retain(|(_, value)| !value.is_nil());
+        let keys = || (1..=fields.len()).map(|key| Value::Number(key as f64));
+        let values = keys().map(|key| Some((key, found_in_order(&fields, key)?)));
+        if !fields.is_empty()
+            && let Some(values) = values.collect::<Option<Vec<_>>>()
+        {
+            let values = values
+                .into_iter()
+                .map(|(key, value)| self.copy_field(table, (key, value), None, within));
             return SurfaceValue::List(
                 values
                     .map(|copy| copy.unwrap_or(SurfaceValue::Nil))
                     .collect(),
             );
         }
+        SurfaceValue::Map(self.copy_map(table, &fields, None, within))
+    }
+
+    /// The copies of `fields`, which are those of `table`. `above` is the table that `table` inherits from, for one whose blocks are copied as what they state of the fields there.
+    pub(crate) fn copy_fields(
+        &self,
+        table: TableId,
+        fields: &[(Value, Value)],
+        above: Option<TableId>,
+    ) -> Vec<(Box<[u8]>, SurfaceValue)> {
+        self.copy_map(table, fields, above, &mut Vec::from([table]))
+    }
+
+    fn copy_map(
+        &self,
+        table: TableId,
+        fields: &[(Value, Value)],
+        above: Option<TableId>,
+        within: &mut Vec<TableId>,
+    ) -> Vec<(Box<[u8]>, SurfaceValue)> {
         let mut entries = Vec::new();
-        for (key, value) in table.entries() {
-            if let Some(name) = self.key_text(table, key)
-                && let Some(copy) = self.copy(value, within)
+        for (key, value) in fields {
+            if let Some(name) = self.key_text(fields, *key)
+                && let Some(copy) = self.copy_field(table, (*key, *value), above, within)
             {
                 entries.push((name, copy));
             }
         }
-        SurfaceValue::Map(entries)
+        entries
     }
 
-    /// The text under which a map holds the entry of `table` with the key `key`, or `None` when the map holds no such entry.
-    fn key_text(&self, table: &Table, key: Value) -> Option<Box<[u8]>> {
+    /// The copy of one field of `holder`. A definition is copied as its two names, one with changes as its names and the fields that are changed, and a block that reads from the same field of `above` as the fields that it states.
+    fn copy_field(
+        &self,
+        holder: TableId,
+        field: (Value, Value),
+        above: Option<TableId>,
+        within: &mut Vec<TableId>,
+    ) -> Option<SurfaceValue> {
+        let (key, value) = field;
+        let value = self.single(value);
+        let Value::Table(table) = value else {
+            return self.copy(value, within);
+        };
+        if self.is_definition_field(holder, value, key) {
+            return Some(SurfaceValue::Map(self.copy_names(table)));
+        }
+        if within.len() >= COPY_DEPTH || within.contains(&table) {
+            return None;
+        }
+        let held = above.and_then(|above| self.field(above, key));
+        if let Some(source) = self.continues(table, held) {
+            let compared = Compared {
+                record: table,
+                source,
+                changes: None,
+            };
+            return Some(SurfaceValue::Map(self.copy_changes(compared, within)));
+        }
+        let definition = self.definition_named_by(table);
+        match definition.filter(|definition| *definition != table) {
+            None => self.copy(value, within),
+            Some(source) => {
+                let mut fields = self.copy_names(source);
+                let changes = self.changed(table).map(|(_, changes)| changes);
+                let compared = Compared {
+                    record: table,
+                    source,
+                    changes,
+                };
+                fields.extend(self.copy_changes(compared, within));
+                Some(SurfaceValue::Map(fields))
+            }
+        }
+    }
+
+    /// The names of the definition `table`, under the keys that a script reads them by.
+    fn copy_names(&self, table: TableId) -> Vec<(Box<[u8]>, SurfaceValue)> {
+        let own = self.defined(table);
+        let name = |name| {
+            let name = self.string(name).map(Into::into);
+            name.map_or(SurfaceValue::Nil, SurfaceValue::String)
+        };
+        let kind = own.and_then(|own| own.kind).map_or(SurfaceValue::Nil, name);
+        let own = own.map_or(SurfaceValue::Nil, |own| name(own.name));
+        Vec::from([(b"$type"[..].into(), kind), (b"$name"[..].into(), own)])
+    }
+
+    /// The copies of the fields in which a table differs from what it changes.
+    fn copy_changes(
+        &self,
+        compared: Compared,
+        within: &mut Vec<TableId>,
+    ) -> Vec<(Box<[u8]>, SurfaceValue)> {
+        let changes = self.field_changes(compared);
+        let keys: Vec<(Value, Value)> = changes
+            .iter()
+            .map(|change| (change.key, change.value))
+            .collect();
+        within.push(compared.record);
+        let mut fields = Vec::new();
+        for change in changes {
+            let Some(name) = self.key_text(&keys, change.key) else {
+                continue;
+            };
+            let nested = change
+                .within
+                .filter(|inner| !within.contains(&inner.record) && within.len() < COPY_DEPTH);
+            if let Some(nested) = nested {
+                let nested = self.copy_changes(nested, within);
+                if change.is_written || !nested.is_empty() {
+                    fields.push((name, SurfaceValue::Map(nested)));
+                }
+            } else if let Some(copy) =
+                self.copy_field(compared.record, (change.key, change.value), None, within)
+            {
+                fields.push((name, copy));
+            }
+        }
+        within.pop();
+        fields
+    }
+
+    /// The text that a map holds the entry with the key `key` under, or no text for a key that no map holds an entry under.
+    pub(crate) fn key_name(&self, key: Value) -> Box<[u8]> {
+        self.key_text(&[], key).unwrap_or_default()
+    }
+
+    /// The text under which a map holds the entry of `fields` with the key `key`, or `None` when the map holds no such entry.
+    fn key_text(&self, fields: &[(Value, Value)], key: Value) -> Option<Box<[u8]>> {
         let written: Box<[u8]> = match key {
             Value::String(string) => return self.string(string).map(Into::into),
             Value::Number(number) => number_text(number).into_bytes().into(),
@@ -157,7 +281,8 @@ impl Heap {
             | Value::VarPtr(_) => return None,
         };
         let taken = self.find(&written);
-        let taken = taken.is_some_and(|string| !table.get(Value::String(string)).is_nil());
+        let taken = taken.and_then(|string| found_in(fields, Value::String(string)));
+        let taken = taken.is_some_and(|value| !value.is_nil());
         (!taken).then_some(written)
     }
 
@@ -198,6 +323,17 @@ impl Heap {
         }
         Value::Table(self.new_table(table))
     }
+}
+
+/// What `fields` holds under the whole number `key`, which the fields of a table's array part stand in the order of.
+fn found_in_order(fields: &[(Value, Value)], key: Value) -> Option<Value> {
+    let place = match key {
+        Value::Number(key) => (key as usize).checked_sub(1),
+        _ => None,
+    };
+    let there = place.and_then(|place| fields.get(place));
+    let there = there.filter(|(held, _)| *held == key);
+    there.map_or_else(|| found_in(fields, key), |(_, value)| Some(*value))
 }
 
 #[cfg(test)]

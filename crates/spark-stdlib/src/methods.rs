@@ -131,7 +131,7 @@ fn is_place(key: Value) -> bool {
 
 /// The values of `list` under 1, 2 and so on, up to the first key that holds none.
 fn items(context: &mut NativeContext<'_>, list: TableId) -> Vec<Value> {
-    let fields = context.fields(list).into_iter();
+    let fields = context.entries(list).into_iter();
     let mut placed: Vec<(f64, Value)> = fields
         .filter_map(|(key, value)| {
             let place = context.number(key).filter(|_| is_place(key));
@@ -171,7 +171,7 @@ fn give_changed(
     items: &[Value],
 ) -> Result<usize, NativeFault> {
     let made = list_of(context, items)?;
-    for (key, value) in context.fields(list) {
+    for (key, value) in context.entries(list) {
         if !is_place(key) {
             context.raw_set(made, key, value)?;
         }
@@ -261,7 +261,7 @@ fn pad(context: &mut NativeContext<'_>, side: Side) -> Result<usize, NativeFault
 
 /// `table:clone()` returns a table of the same entries, with no metatable.
 fn clone(context: &mut NativeContext<'_>, table: TableId) -> Result<usize, NativeFault> {
-    let fields = context.fields(table);
+    let fields = context.entries(table);
     let made = context.new_table(0, fields.len())?;
     for (key, value) in fields {
         context.raw_set(made, key, value)?;
@@ -339,21 +339,21 @@ fn find(context: &mut NativeContext<'_>, list: TableId) -> Result<usize, NativeF
 
 /// `table:len()` returns how many entries the table has, under any key.
 fn len(context: &mut NativeContext<'_>, table: TableId) -> Result<usize, NativeFault> {
-    let count = context.fields(table).len();
+    let count = context.entries(table).len();
     context.push(Value::Number(count as f64));
     Ok(1)
 }
 
 /// `table:keys()` returns a list of the keys that hold a value.
 fn keys(context: &mut NativeContext<'_>, table: TableId) -> Result<usize, NativeFault> {
-    let fields = context.fields(table).into_iter();
+    let fields = context.entries(table).into_iter();
     let keys: Vec<Value> = fields.map(|(key, _)| key).collect();
     give_list(context, &keys)
 }
 
 /// `table:values()` returns a list of the values, in the order `keys` gives their keys.
 fn values(context: &mut NativeContext<'_>, table: TableId) -> Result<usize, NativeFault> {
-    let fields = context.fields(table).into_iter();
+    let fields = context.entries(table).into_iter();
     let values: Vec<Value> = fields.map(|(_, value)| value).collect();
     give_list(context, &values)
 }
@@ -374,7 +374,7 @@ fn give_entries(
 
 /// `table:pairs()` returns a list of the entries, each a list of its key and its value.
 fn pairs(context: &mut NativeContext<'_>, table: TableId) -> Result<usize, NativeFault> {
-    let entries = context.fields(table);
+    let entries = context.entries(table);
     give_entries(context, &entries)
 }
 
@@ -493,16 +493,15 @@ fn merge(
     Ok(merged)
 }
 
-/// Pushes `list` with its `items` in the order of `keys`, which has one for each.
+/// Pushes `list` with its `count` items, which the list `held` holds, in the order of `keys`, a list with one for each.
 fn give_sorted(
     context: &mut NativeContext<'_>,
     list: TableId,
-    items: &[Value],
-    keys: &[Value],
+    held: TableId,
+    keys: TableId,
+    count: usize,
 ) -> Result<usize, NativeFault> {
-    let held = hold(context, items)?;
-    let keys = hold(context, keys)?;
-    let places = sorted_places(context, keys, items.len())?.into_iter();
+    let places = sorted_places(context, keys, count)?.into_iter();
     let sorted: Vec<Value> = places
         .map(|place| context.raw_get(held, key_at(place)))
         .collect();
@@ -512,34 +511,37 @@ fn give_sorted(
 /// `list:sort()` returns the list with its values in order, as `<` orders them, where two that neither is before the other keep their order.
 fn sort(context: &mut NativeContext<'_>, list: TableId) -> Result<usize, NativeFault> {
     let items = items(context, list);
-    give_sorted(context, list, &items, &items)
+    let held = hold(context, &items)?;
+    give_sorted(context, list, held, held, items.len())
 }
 
-/// `list:sortby(key)` returns the list of tables in the order of what each holds under the key. A value that is no table, and one that holds nothing there, raises an error.
+/// `list:sortby(key)` returns the list of tables in the order of what a script reads from each under the key. A value that is no table, and one that gives nothing there, raises an error.
 fn sortby(context: &mut NativeContext<'_>, list: TableId) -> Result<usize, NativeFault> {
     let name = context.value(1);
     if !matches!(name, Value::String(_)) {
         return Err(mistyped(context, 1, "string"));
     }
     let items = items(context, list);
-    let mut keys = Vec::with_capacity(items.len());
-    for item in &items {
-        let Value::Table(record) = item else {
-            let kind = context.type_name(*item);
+    let held = hold(context, &items)?;
+    let keys = hold(context, &[])?;
+    for index in 0..items.len() {
+        let record = context.raw_get(held, key_at(index));
+        if context.type_name(record) != "table" {
+            let kind = context.type_name(record);
             return Err(context.error(format_args!(
                 "invalid value ({kind}) in table for 'sortby' (table expected)"
             )));
-        };
-        let held = context.field(*record, name);
-        if held.is_nil() {
+        }
+        let key = context.index(record, name)?;
+        if key.is_nil() {
             let name = String::from_utf8_lossy(context.bytes(name).unwrap_or_default());
             return Err(context.error(format_args!(
                 "field '{name}' missing in a table for 'sortby'"
             )));
         }
-        keys.push(held);
+        context.raw_set(keys, key_at(index), key)?;
     }
-    give_sorted(context, list, &items, &keys)
+    give_sorted(context, list, held, keys, items.len())
 }
 
 /// Whether `value` is NaN, which no value equals and which is no key.

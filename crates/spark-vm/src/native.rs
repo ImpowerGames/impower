@@ -26,6 +26,7 @@ use crate::num::number_text;
 use crate::story_part::{append_part, value_part};
 use crate::value::Value;
 use crate::vm::{LineEnd, Meter, Story, Strings};
+pub use crate::vm::{Amending, Clearing, DefinitionName};
 
 /// A function of a library, which a program calls by the name the library holds it under.
 ///
@@ -775,10 +776,10 @@ impl<'vm> NativeContext<'vm> {
         Ok(self.story.heap.new_table(table))
     }
 
-    /// The value `table` holds under `key`, read from the table itself: its metatable is not asked.
+    /// The value `table` holds under `key`, read from the table itself: its metatable is not asked. A block of a definition holds what it reads from the definition as well, and a definition the names it has as `$type` and `$name`.
     #[must_use]
     pub fn raw_get(&self, table: TableId, key: Value) -> Value {
-        let held = self.story.own_entry(table, self.story.plain(key));
+        let held = self.story.raw_get(table, self.story.plain(key));
         self.story.plain(held)
     }
 
@@ -813,25 +814,13 @@ impl<'vm> NativeContext<'vm> {
         self.story.keep(table, key, value)
     }
 
-    /// The entries of `table` itself, each a key and its value: those of the array part by key, and then the others in the order their keys arrived.
+    /// The entries of `table` itself, each a key and its value: those of the array part by key, and then the others in the order their keys arrived. Those of a block of a definition are the ones it reads from the definition, and its own over them.
     #[must_use]
     pub fn entries(&mut self, table: TableId) -> Vec<(Value, Value)> {
         let entries = self.story.entries_of(table).into_iter();
         entries
             .map(|(key, value)| (key, self.story.plain(value)))
             .collect()
-    }
-
-    /// The fields of `table` as a script that reads it meets them: its own entries, and for a block of a definition those that it inherits, each once.
-    #[must_use]
-    pub fn fields(&mut self, table: TableId) -> Vec<(Value, Value)> {
-        self.entries(table)
-    }
-
-    /// What `table` holds under `key` among its [`NativeContext::fields`].
-    #[must_use]
-    pub fn field(&self, table: TableId, key: Value) -> Value {
-        self.raw_get(table, key)
     }
 
     /// The entry of `table` itself that comes after the one under `key`, or the first where `key` is nil, in the order [`NativeContext::entries`] gives them. `None` when no entry is left. The key may be one whose value was cleared since the walk reached it.
@@ -845,13 +834,13 @@ impl<'vm> NativeContext<'vm> {
         key: Value,
     ) -> Result<Option<(Value, Value)>, NativeFault> {
         let key = self.story.plain(key);
-        let next = self.story.entry_after(table, key);
+        let next = self.story.field_after(table, key);
         next.map_err(|error| self.unplaced(error))
     }
 
     /// How many values `table` itself holds in a row from the key 1, as `#` counts them: its metatable is not asked.
     pub fn length(&mut self, table: TableId) -> usize {
-        self.story.heap.length(table).unwrap_or(0)
+        self.story.length_of(table)
     }
 
     /// How many slots the array part of `table` has, whether or not each holds a value. The values that [`NativeContext::length`] counts are all in it, and it stays as it is until a key arrives that the table has no place for, so a function that calls the script back can tell from it whether the table was sized again.
@@ -973,6 +962,65 @@ impl<'vm> NativeContext<'vm> {
         Value::Userdata(self.story.heap.new_userdata(Userdata::new(metatable)))
     }
 
+    /// Makes `table` the definition that a `define` names, or a kind, brings it together with what it inherits, and gives the table that the definition then is, which is another where it was defined or named before. `parent` is the name of the definition of the same kind that it inherits from, or nil or the empty string where it inherits from the kind alone.
+    pub fn define(&mut self, table: TableId, name: DefinitionName, parent: Value) -> TableId {
+        self.story.define(table, name, parent)
+    }
+
+    /// Makes `table` a definition as [`NativeContext::define`] does, of a kind that others can stand above and beneath: each kind above lists the definition, and `parent` can name one of a kind beneath.
+    pub fn define_in_kinds(
+        &mut self,
+        table: TableId,
+        name: DefinitionName,
+        parent: Value,
+    ) -> TableId {
+        self.story.define_in_kinds(table, name, parent)
+    }
+
+    /// The definition that `name` names. While the declarations run, one that is not defined yet is a table that the definition takes for its own once it is, and afterwards it is a table of its two names.
+    pub fn definition_named(&mut self, name: DefinitionName) -> TableId {
+        self.story.definition_named(name)
+    }
+
+    /// Joins what `table` states to the definition that `name` names, or puts it in its place, as `amending` says. `literals` is the table that lists the properties the script writes, those whose value came out as nil among them, which a style joins by, and `clears` says whether the table marks properties that are to be cleared. A name that nothing is defined under is left alone, except one of a style, which is then defined.
+    pub fn amend(
+        &mut self,
+        table: TableId,
+        name: DefinitionName,
+        amending: Amending,
+        literals: Option<TableId>,
+        clears: Clearing,
+    ) {
+        self.story.amend(table, name, amending, literals, clears);
+    }
+
+    /// Makes an instance of `definition`, which reads from it what it does not hold and holds a copy of each of its stored fields, and gives it with the nearest `init` that it inherits, which the function calls. The instance is the function's to keep alive, as a table it makes is.
+    pub fn new_instance(&mut self, definition: TableId) -> (TableId, Option<Value>) {
+        self.story.instance_of(definition)
+    }
+
+    /// Gives `instance` the fields of `given`, each brought together with what the instance inherits there. A `given` that is a definition, or inherits from one, gives none.
+    pub fn give_fields(&mut self, instance: TableId, given: TableId) {
+        self.story.give_fields(instance, given);
+    }
+
+    /// Makes `table`, which a script wrote as a part of a definition or for `new`, a table like any other.
+    pub fn settle_written(&mut self, table: TableId) {
+        self.story.settle_written(table);
+    }
+
+    /// Each definition of the kind `kind`, or each that inherits from it where it is a definition, with its name, in the order they were defined.
+    #[must_use]
+    pub fn instances(&self, kind: TableId) -> Vec<(Value, Value)> {
+        self.story.instances_of(kind)
+    }
+
+    /// Each field that `table` holds or inherits and that is no function, with its key: the table's own first, and then those of each table it inherits from that no nearer one has.
+    #[must_use]
+    pub fn properties(&self, table: TableId) -> Vec<(Value, Value)> {
+        self.story.properties_of(table)
+    }
+
     /// The library function named `name`, as a value a script can call, or `None` when the library holds none of that name.
     #[must_use]
     pub fn function(&self, name: &str) -> Option<Value> {
@@ -1004,10 +1052,12 @@ impl<'vm> NativeContext<'vm> {
         held.copied().unwrap_or(Value::Nil)
     }
 
-    /// The metatable of `value`, or `None` when it has none. Every string has one and the same, which is read-only and leads to the library's table of `string`.
+    /// The metatable of `value`, or `None` when it has none. Every string has one and the same, which is read-only and leads to the library's table of `string`. A block of a definition has none of its own until the script gives it one.
     pub fn metatable(&mut self, value: Value) -> Option<TableId> {
         if matches!(value, Value::String(_)) {
             self.story.string_metatable()
+        } else if matches!(value, Value::Table(table) if self.story.heap.is_block(table)) {
+            None
         } else {
             self.story.metatable(value)
         }

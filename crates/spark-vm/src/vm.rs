@@ -8,6 +8,7 @@ mod call;
 mod choice;
 mod count;
 mod declare;
+mod define;
 mod divert;
 mod flow;
 mod frame;
@@ -44,6 +45,7 @@ use crate::value::{SurfaceValue, Value};
 
 pub use call::Called;
 pub use choice::{Choice, ChooseError, Menu};
+pub use define::{Amending, Clearing, Define, DefineError, DefineName, DefinitionName};
 pub use flow::{Ending, Standing, Status};
 pub use output::{Beat, LineEnd};
 pub use start::{StartError, StartTarget};
@@ -54,6 +56,7 @@ use call::{Catch, Waited};
 use choice::Choices;
 use count::Counts;
 use declare::Declaring;
+use define::Definitions;
 use flow::{Ended, Position};
 use frame::Frames;
 use globals::Globals;
@@ -208,6 +211,7 @@ pub(crate) struct Story {
     handling: bool,
     conditions: Vec<ConditionTaken>,
     declaring: Option<Declaring>,
+    definitions: Definitions,
 }
 
 impl<H: Host> Vm<H> {
@@ -379,6 +383,7 @@ impl Story {
             handling: false,
             conditions: Vec::new(),
             declaring: None,
+            definitions: Definitions::default(),
         }
     }
 
@@ -449,6 +454,7 @@ impl Story {
                 threads: &self.threads,
                 choices: &self.choices,
                 globals: &self.globals,
+            definitions: &self.definitions,
                 library: self.library_tables.as_ref(),
             };
             self.heap.collect(&roots);
@@ -474,6 +480,7 @@ struct Roots<'story> {
     threads: &'story Threads,
     choices: &'story Choices,
     globals: &'story Globals,
+    definitions: &'story Definitions,
     library: Option<&'story LibraryTables>,
 }
 
@@ -505,6 +512,7 @@ impl Trace for Roots<'_> {
         self.threads.trace(marker);
         self.choices.trace(marker);
         self.globals.trace(marker);
+        self.definitions.trace(marker);
         if let Some(tables) = self.library {
             tables.trace(marker);
         }

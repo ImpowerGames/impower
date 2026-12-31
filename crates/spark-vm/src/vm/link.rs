@@ -11,8 +11,8 @@ use alloc::vec::Vec;
 use core::ops::Bound;
 
 use spark_program::{
-    Address, Assignment, Constant, Instruction, Mark, Place, PointerScope, Program, StrForm,
-    StringIndex, SymbolId, SymbolKind, TableForm,
+    Address, Assignment, Instruction, Mark, Place, PointerScope, Program, StrForm,
+    StringIndex, SymbolId, SymbolKind,
 };
 
 use super::flow::Position;
@@ -351,14 +351,9 @@ impl<'program> Linker<'program> {
             }
             | Instruction::Int(_)
             | Instruction::Num(_)
-            | Instruction::Const(
-                Constant::Nil | Constant::Void | Constant::True | Constant::False,
-            )
+            | Instruction::Const(_)
             | Instruction::Sym(_)
-            | Instruction::MakeTable {
-                form: TableForm::Plain,
-                ..
-            }
+            | Instruction::MakeTable { .. }
             | Instruction::MakeClosure { .. }
             | Instruction::Dup
             | Instruction::Pop
@@ -393,13 +388,8 @@ impl<'program> Linker<'program> {
             | Instruction::Choice { .. }
             | Instruction::Done(_)
             | Instruction::End => {}
-            Instruction::Const(Constant::Cleared)
-            | Instruction::VarPtr {
+            Instruction::VarPtr {
                 scope: PointerScope::RootSlot,
-                ..
-            }
-            | Instruction::MakeTable {
-                form: TableForm::Written,
                 ..
             }
             | Instruction::SetVar { .. } => {
