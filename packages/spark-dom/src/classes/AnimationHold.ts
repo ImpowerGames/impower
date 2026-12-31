@@ -220,9 +220,14 @@ export default class AnimationHold {
     if (this._begun.has(animation) || !reached || painted === undefined || now === undefined || animation.playState !== "paused" || animation.playbackRate <= 0) {
       return;
     }
-    const step = Math.min(FRAME_MS * animation.playbackRate, this.endOf(animation) - END_SLACK_MS);
+    const end = this.endOf(animation);
+    const step = Math.min(FRAME_MS * animation.playbackRate, end - END_SLACK_MS);
     const due = time + (this._timed.has(animation) ? now - painted + DUE_SLACK_MS : 0);
     if (!(due >= 0) || time > step) {
+      return;
+    }
+    if (end <= 0) {
+      this.hold(animation, reached, 0);
       return;
     }
     this._begun.set(animation, painted - time / animation.playbackRate + FRAME_MS);

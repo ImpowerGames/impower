@@ -130,7 +130,7 @@ scene start
 end
 `;
 
-const SWAPPED = (sizes: string, pictures: string, plate = "") => {
+const SWAPPED = (sizes: string, pictures: string, plate = "", between = "") => {
   const story = STORY("0.3", sizes);
   const defined = story.slice(0, story.indexOf("define morph.box_shape")).replace("  cast {", "  guest {\n    image\n    plate { image }\n  }\n  cast {");
   return `${defined}define style.guest {
@@ -153,6 +153,14 @@ define style.plate {
   ${plate}
 }
 
+define animation.slow {
+  keyframes = { { opacity = 0 } }
+  timing {
+    duration = 1
+    easing = "linear"
+  }
+}
+
 define animation.gone {
   keyframes = { { opacity = 0 } }
   timing {
@@ -165,6 +173,7 @@ scene start
   IRIS:
     [[show guest bunny]]
     <speed=0>Follow me.
+  ${between}
   TOBY:
     ${pictures} Where are you going to now?
 end
@@ -384,7 +393,7 @@ describe("in Chromium, a line that still stands at its first step (I-4950)", () 
   }, 60_000);
 });
 
-const filmedSwap = async (source: string, busy: number, clicks: boolean): Promise<FilmedFrame[]> => {
+const filmedSwap = async (source: string, busy: number, clicks: boolean, before = 0): Promise<FilmedFrame[]> => {
   let film: FilmedFrame[] = [];
   await played(source, async (page) => {
     const probe = (name: string, ...args: unknown[]): Promise<any> =>
@@ -408,7 +417,7 @@ const filmedSwap = async (source: string, busy: number, clicks: boolean): Promis
     }, clicks);
     await probe("rest");
     await probe("numberFrames", ".plate", ".guest", busy, ".frame");
-    film = await filmNumbered(page, await probe("areaOf", 100), () => probe("advance", ".plate", ".guest", 700), () => probe("numbered"));
+    film = await filmNumbered(page, await probe("areaOf", 100), () => (before ? probe("hurry", ".plate", ".guest", before, 700) : probe("advance", ".plate", ".guest", 700)), () => probe("numbered"));
   });
   return film;
 };
@@ -455,4 +464,25 @@ describe("in Chromium, on screen, a picture changed in one frame inside a fade c
       }, 60_000);
     });
   });
+});
+
+const SLOW_STEPS = 60;
+
+describe("in Chromium, on screen, a fade from the line before changes with a picture a line that resizes its box changes in one frame (I-4942, I-4950)", () => {
+  test.each([
+    ["on a page that keeps up", 0],
+    ["on a page 25 ms busy after every frame", 25],
+    ["on a page 60 ms busy after every frame", 60],
+  ])("%s", async (_, busy) => {
+    const film = await filmedSwap(SWAPPED(TALL, "[[show plate plate:shape.small]]", "", "IRIS:\n    [[hide guest with slow]]\n    <speed=0>Over there."), busy, false, 150);
+    const seen = film.map(({ page, shown }, i) => `${i}: ${JSON.stringify({ page, shown })}`).join("\n");
+    const starts = film.findIndex(({ page }) => page.line!.name === "TOBY");
+    expect(film.findIndex(({ shown }) => Math.abs(shown.wide - film[0]!.shown.wide) > 1), seen).toBe(starts);
+    const fading = film.slice(starts).filter(({ shown }) => shown.opacity > 0.1);
+    expect(fading.length, seen).toBeGreaterThan(5);
+    for (const { shown, page } of fading) {
+      expect(Math.abs(shown.opacity - page.opacity), seen).toBeLessThan(0.5 / SLOW_STEPS);
+      expect(Math.abs(shown.wide - page.wide), seen).toBeLessThan(1);
+    }
+  }, 60_000);
 });

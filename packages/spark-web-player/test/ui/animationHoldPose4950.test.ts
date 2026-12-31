@@ -286,3 +286,44 @@ describe("in Chromium, a motion that stands at its first step until its line sta
     expect(painted.map((each) => each.shown)).toEqual(painted.map(() => shown));
   }, 60_000);
 });
+
+test("in Chromium, a change of no length that is due shows with the first step of the motions due with it (I-4942, I-4950)", async () => {
+  const context = await browser.newContext();
+  try {
+    const page = await context.newPage();
+    await page.addScriptTag({ content: script });
+    const { held, after } = await page.evaluate(async () => {
+      const frame = () => new Promise<number>((done) => requestAnimationFrame(done));
+      const timings = [{ duration: 300 }, { duration: 0 }];
+      const els = timings.map(() => document.body.appendChild(document.createElement("div")));
+      const shown = () => els.map((el) => Number(getComputedStyle(el).opacity));
+      await frame();
+      await frame();
+      const until = performance.now() + 5;
+      while (performance.now() < until);
+      const due = performance.now();
+      const hold = new (window as any).AnimationHold();
+      hold.gate();
+      els.forEach((el, i) => {
+        const animation = el.animate([{ opacity: 0 }, { opacity: 1 }], { fill: "both", easing: "linear", ...timings[i] });
+        animation.startTime = due;
+        hold.add(animation, true).catch(() => {});
+      });
+      hold.pose();
+      const held = shown();
+      await frame();
+      hold.open(Number(document.timeline.currentTime));
+      const after: number[][] = [];
+      for (let i = 0; i < 4; i += 1) {
+        await frame();
+        after.push(shown());
+      }
+      return { held, after };
+    });
+    expect(held[0]).toBeCloseTo(STEP_MS / 300, 2);
+    expect(held[1]).toBe(1);
+    expect(after.map(([, swapped]) => swapped)).toEqual([1, 1, 1, 1]);
+  } finally {
+    await context.close();
+  }
+}, 60_000);

@@ -109,6 +109,7 @@ export class PreparedStart<Batch> {
       this.fire();
       return;
     }
+    tickAround(this._host.changing());
     const fireThenDrain = () => {
       if (this._armed === armed && !this._host.paused()) {
         this.fire();
