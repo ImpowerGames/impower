@@ -66,15 +66,21 @@ export const UPSTREAM_PATCHES: Record<string, UpstreamPatch[]> = {
     },
     {
       find: `assert(baz(1, "s") == "debug.luau")`,
-      replace: `assert(baz(1, "s") == "main.sd")`,
+      replace: `assert(baz(1, "s") == "main")`,
       reason:
-        "Sparkdown has no script file of another language, so the case holds the file in main.sd, which is the source of its functions",
+        "Sparkdown has no script file of another language, so the case holds the file in main.sd, whose functions have the source main",
     },
     {
       find: `assert(quux(1, "nlsf")[3] == "debug.luau")`,
-      replace: `assert(quux(1, "nlsf")[3] == "main.sd")`,
+      replace: `assert(quux(1, "nlsf")[3] == "main")`,
       reason:
-        "Sparkdown has no script file of another language, so the case holds the file in main.sd, which is the source of its functions",
+        "Sparkdown has no script file of another language, so the case holds the file in main.sd, whose functions have the source main",
+    },
+    {
+      find: `assert(baz(t.foo, "n") == "foo")`,
+      replace: `--[==[ assert(baz(t.foo, "n") == "foo") ]==]`,
+      reason:
+        "Sparkdown has no name for a function that is written as the value of a table's field, which Luau's compiler takes from the field's key",
     },
     {
       find: `function bar()
@@ -251,8 +257,33 @@ coroutine.resume(wrapped3) ]==]`,
   ],
   "basic.luau": [
     {
+      find: `pairs({1, 2, 3, a=5, b=6, c=7}) do a[#a+1] = v end return table.concat(a, ',') end)() == "1,2,3,5,7,6")`,
+      replace: `pairs({1, 2, 3, a=5, b=6, c=7}) do a[#a+1] = v end table.sort(a) return table.concat(a, ',') end)() == "1,2,3,5,6,7")`,
+      reason:
+        "Sparkdown has no order of a table's named entries that follows from how a hash happens to be laid out, so the values are put in order before they are joined",
+    },
+    {
+      find: `pairs({1, 2, 3, nil, 4, a=5, b=6, c=7}) do a[#a+1] = v end return table.concat(a, ',') end)() == "1,2,3,4,5,7,6")`,
+      replace: `pairs({1, 2, 3, nil, 4, a=5, b=6, c=7}) do a[#a+1] = v end table.sort(a) return table.concat(a, ',') end)() == "1,2,3,4,5,6,7")`,
+      reason:
+        "Sparkdown has no order of a table's named entries that follows from how a hash happens to be laid out, so the values are put in order before they are joined",
+    },
+    {
+      find: `    local result = ""
+    for k in pairs(kSelectedBiomes) do result = result .. k end
+    return result
+end)() == "ArcticDunesCanyonsWaterMountainsHillsLavaflowPlainsMarsh")`,
+      replace: `    local result = {}
+    for k in pairs(kSelectedBiomes) do result[#result+1] = k end
+    table.sort(result)
+    return table.concat(result)
+end)() == "ArcticCanyonsDunesHillsLavaflowMarshMountainsPlainsWater")`,
+      reason:
+        "Sparkdown has no order of a table's named entries that follows from how a hash happens to be laid out, so the names are put in order before they are joined",
+    },
+    {
       find: `"false,basic.luau:39: oops"`,
-      replace: `"false,main.sd:47: oops"`,
+      replace: `"false,main:47: oops"`,
       reason:
         "Sparkdown has no script file of another language, so the case holds the file in main.sd, where the wrapper puts its line 39 at line 47",
     },
@@ -308,6 +339,39 @@ end`,
     },
   ],
   "tables.luau": [
+    {
+      find: `  local idx = 1
+  for key, val in ordering do
+    if idx == 3 then
+      assert(key == "foo")
+      assert(val == 1)
+    elseif idx == 2 then
+      assert(key == "bar")
+      assert(val == "string")
+    elseif idx == 1 then
+      assert(key == "thing")
+      assert(val == true)
+    end
+
+    idx += 1
+  end`,
+      replace: `  local idx = 1
+  for key, val in ordering do
+    if key == "foo" then
+      assert(val == 1)
+    elseif key == "bar" then
+      assert(val == "string")
+    else
+      assert(key == "thing")
+      assert(val == true)
+    end
+
+    idx += 1
+  end
+  assert(idx == 4)`,
+      reason:
+        "Sparkdown has no order of a table's named entries that follows from how a hash happens to be laid out, so the loop checks each entry by its key and how many there are",
+    },
     {
       find: `local function foo ()
   local getfenv, setfenv, assert, next =

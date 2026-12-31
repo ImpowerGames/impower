@@ -707,6 +707,25 @@ impl Story {
         Ok(())
     }
 
+    /// Whether a capture is open.
+    pub(crate) fn is_capturing(&self) -> bool {
+        self.line.capture().is_some()
+    }
+
+    /// Writes the string or the story text `text`.
+    ///
+    /// # Errors
+    ///
+    /// Those of [`Story::put_text`].
+    pub(crate) fn write_shown(&mut self, text: Value) -> Result<(), NoMemory> {
+        if let Value::Text(text) = text {
+            self.put(Piece::Story(text));
+        } else if let Value::String(text) = text {
+            self.put_text(text)?;
+        }
+        Ok(())
+    }
+
     /// Writes a tag of the beat whose text is `text`.
     ///
     /// # Errors

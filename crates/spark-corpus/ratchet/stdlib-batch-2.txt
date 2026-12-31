@@ -1,1 +1,5 @@
 integer-inputs-return-0-at-the-lattice-corners
+level-1-returns-the-current-frame-s-path-with-s-option
+out-of-range-level-returns-nil
+prepends-the-optional-message
+returns-a-string-that-names-the-function-that-called-it

@@ -80,6 +80,15 @@ export class PresenceRecords<E extends { id: string }, R extends HeldPresence> {
     return { [PRESENCE_ATTRIBUTE]: PRESENCE_WAITING };
   }
 
+  waitBehind(element: E): void {
+    this._unseen.add(element);
+  }
+
+  dropLater(element: E): void {
+    this._later.delete(element);
+    this._unseen.delete(element);
+  }
+
   play<T extends string[] | undefined>(
     elements: readonly E[],
     records: ReadonlyMap<E, R>,

@@ -14,6 +14,7 @@ use spark_program::{Address, Program, SequenceId};
 
 use super::choice::Choices;
 use super::count::{Counts, KeptCounts};
+use super::define::WaitingDefinitions;
 use super::flow::Position;
 use super::frame::Frames;
 use super::globals::{Globals, KeptGlobals};
@@ -44,6 +45,7 @@ struct Place {
     previous: Option<Address>,
     last_sequence: Option<SequenceId>,
     paused: bool,
+    waiting: WaitingDefinitions,
 }
 
 impl Place {
@@ -55,6 +57,7 @@ impl Place {
             + self.frames.bytes()
             + self.threads.bytes()
             + self.choices.bytes()
+            + self.waiting.bytes()
     }
 }
 
@@ -65,6 +68,7 @@ impl Trace for Place {
         self.frames.trace(marker);
         self.threads.trace(marker);
         self.choices.trace(marker);
+        self.waiting.trace(marker);
     }
 }
 
@@ -397,6 +401,7 @@ impl Story {
             previous,
             last_sequence,
             paused,
+            waiting,
         } = to.place.clone();
         go_back_with(
             &layers,
@@ -415,6 +420,7 @@ impl Story {
         self.previous = previous;
         self.last_sequence = last_sequence;
         self.paused = paused;
+        self.definitions.wait_again(waiting);
         self.untouched = false;
         self.stand_at(snapshot);
     }
@@ -432,6 +438,7 @@ impl Story {
             previous: self.previous,
             last_sequence: self.last_sequence,
             paused: self.paused,
+            waiting: self.definitions.waiting().clone(),
         }
     }
 

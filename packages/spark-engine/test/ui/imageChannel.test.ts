@@ -97,7 +97,9 @@ function channelOf(places: Record<string, string[]>) {
         },
         dropExits: (inside: (el: Element) => boolean) => log.push(`drop exits ${ids([...elements.values()].filter(inside))}`),
         exiting: () => false,
+        fadesFirst: () => false,
         fadesOut: (el: Element) => now.fading.has(el.id),
+        leavesUndrawn: () => false,
         leaves: (el: Element, _kind: string, ends: (keepShown: boolean) => void) => {
           if (!now.leaving.has(el.id)) return false;
           now.hide = ends;

@@ -1,0 +1,1 @@
+a-store-below-a-closed-define-stays-global

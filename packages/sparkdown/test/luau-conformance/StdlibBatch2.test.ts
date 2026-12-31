@@ -84,7 +84,7 @@ end
 });
 
 describe("debug.traceback", () => {
-  test("returns a string containing 'stack traceback:'", (context) => {
+  test("returns a string that names the function that called it", (context) => {
     const { errors, recorded } = compileAndCapture(`external host_record(v)
 scene start
   & run()
@@ -93,7 +93,7 @@ end
 
 function run()
 local t = debug.traceback()
-host_record(string.contains(t, "stack traceback"))
+host_record(string.contains(t, "run"))
 end
 `, context);
     expect(errors).toEqual([]);
