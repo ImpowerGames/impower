@@ -14,6 +14,7 @@ import { sparkdownUnits } from "./typecheck/bridge/LuauDocumentChecker";
 import { LuauDocumentCache } from "./typecheck/bridge/luauDocumentCache";
 import type { DefinitionLayerByName } from "./types/definitionTypes";
 import { LANGUAGE_NAME, type ParsedText } from "./types/documentTypes";
+import type { SparkProgram } from "./types/programTypes";
 
 interface WeakParsedText {
   tree: WeakRef<ParsedText["tree"]>;
@@ -46,6 +47,13 @@ const weakParse = (
     parser: new WeakRef(parsed.parser),
     text: parsed.text,
   };
+
+const markedBuiltin = (sparkle: NonNullable<SparkProgram["sparkle"]>): NonNullable<SparkProgram["sparkle"]> => ({
+  ...sparkle,
+  components: Object.fromEntries(
+    Object.entries(sparkle.components ?? {}).map(([name, component]) => [name, { ...component, builtin: true }]),
+  ),
+});
 
 let _cachedPrelude: CachedPrelude | null = null;
 
@@ -86,7 +94,7 @@ export function getCompiledPrelude(): CompiledPrelude {
     written: compiler.writtenDefinitions(),
     definitionLayers: projectLayersOf(program.definitionLayers),
     root: program.chunks,
-    sparkle: program.sparkle ?? {},
+    sparkle: markedBuiltin(program.sparkle ?? {}),
     parsed: weakParse(compiler.documents.parsedText(BUILTINS_PRELUDE_URI)),
   };
   return {

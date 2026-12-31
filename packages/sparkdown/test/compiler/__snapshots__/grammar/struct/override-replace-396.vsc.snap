@@ -130,7 +130,7 @@ text.source.sparkdown [0..1382]
  ├─ meta.layout.luau [219..229]
  │   └─ meta.embedded.block.luau [219..229]
  │       ├─ punctuation.whitespace.sd [219..221]: "  "
- │       ├─ entity.name.type.class.view.sd [221..227]: "column"
+ │       ├─ keyword.other.component.builtin.name.sd [221..227]: "column"
  │       ├─ punctuation.whitespace.sd [227..228]: " "
  │       └─ punctuation.definition.template-expression.begin.sd [228..229]: "{"
  ├─ Newline [229..230]: "\n"

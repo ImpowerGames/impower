@@ -8,8 +8,9 @@ import type { SparkdownSyntaxNodeRef } from "../../types/documentTypes";
 import { VARIABLE_DEFINITION_NAMES, isValueListName, valueListAssignmentName } from "../../syntax/declarations";
 import { configKindOf } from "../../syntax/amendSyntax";
 import { endsItsLine } from "../../syntax/defineSyntax";
+import { pictureReferenceAround } from "../../syntax/luauTreeHelpers";
 import { type ConfigField, type ConfigValue, readConfigDefine } from "../../lower/define/configDefineReading";
-import { AstExprGlobal, AstExprIndexName, AstExprLocal } from "../../typecheck/luau/Ast";
+import { AstExprGlobal, AstExprIndexName, AstExprLocal, AstExprSparkdownPicture } from "../../typecheck/luau/Ast";
 import { SparkdownAnnotation } from "../SparkdownAnnotation";
 import { SparkdownAnnotator, type SparkdownAnnotatorSnapshot } from "../SparkdownAnnotator";
 import {
@@ -178,12 +179,14 @@ function configDefineTokens(fields: ConfigField[], read: (from: number, to: numb
       tokens.push(...configDefineTokens(value.fields, read));
       return;
     }
-    const { expr, span } = value;
+    const { span } = value;
+    const picture = value.expr instanceof AstExprSparkdownPicture ? value.expr : undefined;
+    const expr = picture?.base ?? value.expr;
     if (!(expr instanceof AstExprIndexName) || expr.op !== "." || !(expr.expr instanceof AstExprGlobal || expr.expr instanceof AstExprLocal)) return;
     const text = read(span.from, span.to);
     const dot = text.indexOf(".");
     const kind = text.slice(0, dot).trimEnd();
-    const name = text.slice(dot + 1);
+    const name = picture?.name ?? text.slice(dot + 1);
     const nameFrom = span.from + dot + 1 + (name.length - name.trimStart().length);
     tokens.push({ from: span.from, to: span.from + kind.length, info: REFERENCE_KIND });
     tokens.push({ from: nameFrom, to: nameFrom + name.trim().length, info: REFERENCE_NAME });
@@ -403,7 +406,7 @@ export class SemanticAnnotator extends SparkdownAnnotator<
       annotations.push(SparkdownAnnotation.mark<SemanticInfo>(defineToken).range(nodeRef.from, nodeRef.to));
       return;
     }
-    this.emitIdentifierAnnotation(annotations, nodeRef);
+    if (!pictureReferenceAround(nodeRef.node)) this.emitIdentifierAnnotation(annotations, nodeRef);
     if (
       nodeRef.name === "SceneDeclarationName" ||
       nodeRef.name === "BranchDeclarationName" ||
@@ -441,6 +444,10 @@ export class SemanticAnnotator extends SparkdownAnnotator<
         if (configKindOf(parent, read)) return null;
         break;
       }
+    }
+    const picture = pictureReferenceAround(node);
+    if (picture && isWholeFieldValue(picture)) {
+      return node.name === "LuauVariableName" ? REFERENCE_KIND : REFERENCE_NAME;
     }
     const parts = referenceParts(node);
     if (!parts) return null;

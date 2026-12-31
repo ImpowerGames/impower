@@ -72,12 +72,12 @@ export const branchSource = (swap = "#swap=wait"): string => `${NO_BOX}
 store shown = false
 store mode = nil
 
-${fades("badge", "plate")}
+${fades("emblem", "plate")}
 
 layout main {
   spot ${swap} {
     if shown then
-      badge { said #clear { text } }
+      emblem { said #clear { text } }
     else
       plate { text "?" }
     end

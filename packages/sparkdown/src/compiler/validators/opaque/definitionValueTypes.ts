@@ -27,6 +27,7 @@ import {
   AstExprGroup,
   AstExprIndexExpr,
   AstExprIndexName,
+  AstExprSparkdownPicture,
   AstExprTable,
   AstExprTypeAssertion,
   AstLocal,
@@ -230,6 +231,7 @@ const endsOf = (expr: AstExpr): AstExpr[] => [expr, ...branchesOf(expr).flatMap(
 function globalAt(expr: AstExpr): string | undefined {
   if (expr instanceof AstExprGroup) return globalAt(expr.expr);
   if (expr instanceof AstExprIndexName) return globalAt(expr.expr);
+  if (expr instanceof AstExprSparkdownPicture) return globalAt(expr.base);
   return expr instanceof AstExprGlobal ? expr.name : undefined;
 }
 
@@ -701,7 +703,8 @@ class DefinitionValues {
     return this.kindOfMissing(expr, path, written) ?? this.typeSetElsewhere(expr, path, written);
   }
 
-  private kindOfMissing(expr: AstExpr, path: readonly string[], written: string): string | undefined {
+  private kindOfMissing(value: AstExpr, path: readonly string[], written: string): string | undefined {
+    const expr = value instanceof AstExprSparkdownPicture ? value.base : value;
     if (!(expr instanceof AstExprIndexName) || !(expr.expr instanceof AstExprGlobal)) return undefined;
     const kind = expr.expr.name;
     if (!this.document.definitions.isType(kind) || this.document.definitions.view.entry(kind, expr.index) !== undefined) return undefined;

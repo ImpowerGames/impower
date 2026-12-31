@@ -2,7 +2,7 @@
 
 use spark_vm::native::Library;
 
-use crate::{base, math, story, table};
+use crate::{base, math, story, string, table};
 
 /// The library of every function this crate has.
 ///
@@ -26,6 +26,7 @@ pub fn library() -> Library {
     base::define(&mut library);
     math::define(&mut library);
     story::define(&mut library);
+    string::define(&mut library);
     table::define(&mut library);
     library
 }

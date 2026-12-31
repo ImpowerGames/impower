@@ -22,6 +22,7 @@ import {
   AstExprGroup,
   AstExprIndexExpr,
   AstExprIndexName,
+  AstExprSparkdownPicture,
   AstExprTable,
   AstExprTypeAssertion,
   AstExprUnary,
@@ -296,7 +297,7 @@ function readWrites(root: AstNode): FieldWrites {
       else onlyRead(node).forEach(settle);
       if (node instanceof AstExprIndexName || node instanceof AstExprIndexExpr) {
         if (!(node instanceof AstExprIndexName && node.op === ":")) settle(node.expr);
-      } else if (!(node instanceof AstExprGlobal)) return true;
+      } else if (!(node instanceof AstExprGlobal)) return !(node instanceof AstExprSparkdownPicture);
       if (!settled.has(node)) mark(node, writes.handed, writes.handedStores);
       return true;
     },

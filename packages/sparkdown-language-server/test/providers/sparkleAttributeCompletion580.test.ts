@@ -79,9 +79,9 @@ describe("prop completion after `#` on an element (I-580)", () => {
   });
 
   test("accepting on a line that continues an element replaces the whole name", () => {
-    const source = inLayout("dropdown\n    #val|ue={size}");
+    const source = inLayout("select\n    #val|ue={size}");
     const item = completeAt(source, undefined).find((found) => found.label === "value");
-    expect(accept(source, item!).text).toBe(inLayout("dropdown\n    #value={size}"));
+    expect(accept(source, item!).text).toBe(inLayout("select\n    #value={size}"));
   });
 
   test.each(["#|", "row { #| }", 'button "Go" -- #|', 'button "Go"; #|', "input #value={ #|}"])(

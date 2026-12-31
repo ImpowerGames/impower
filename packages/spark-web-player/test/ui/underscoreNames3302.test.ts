@@ -57,7 +57,7 @@ layout form {
   box.panel #data_role={role} #aria_label={role}
   input #data_role={role} #aria_label={role}
   textarea #data_role={role} #aria_label={role}
-  dropdown #data_role={role} #aria_label={role} {
+  select #data_role={role} #aria_label={role} {
     option "Easy" #value="easy" #data_role={role} #aria_label={role} #data_ui_handler="x" #label="E"
   }
 }

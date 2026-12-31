@@ -27,6 +27,7 @@ mod start;
 mod step;
 mod text;
 mod thread;
+mod work;
 
 use alloc::boxed::Box;
 use alloc::sync::Arc;
@@ -35,7 +36,7 @@ use alloc::vec::Vec;
 use spark_program::{Address, Place, Program, SequenceId};
 
 use crate::error::{DeclarationDiagnostic, Diagnostic, GlobalError, LinkError};
-use crate::heap::{Heap, Marker, StringId, TableId, TextId, Trace};
+use crate::heap::{Heap, Marker, StringId, TextId, Trace};
 use crate::host::Host;
 use crate::native::{Library, VmAbort};
 use crate::refs::Refs;
@@ -49,6 +50,7 @@ pub use flow::{Ending, Standing, Status};
 pub use output::{Beat, LineEnd};
 pub use start::{StartError, StartTarget};
 pub use step::{ConditionTaken, RunOptions, RunResult, Stop, TunnelAtBase};
+pub use work::{Meter, Strings};
 
 use call::{Catch, Waited};
 use capture::{Base, Captured};
@@ -465,7 +467,7 @@ impl Story {
                 threads: &self.threads,
                 choices: &self.choices,
                 globals: &self.globals,
-                library: self.library_tables.as_ref().map(|tables| tables.names),
+                library: self.library_tables.as_ref(),
                 snapshots: &self.snapshots,
             };
             self.heap.collect(&roots);
@@ -475,7 +477,7 @@ impl Story {
     }
 }
 
-/// What a story holds outside its heap: the strings and story texts of its program, the names of the built-in methods it calls, the names its marked names mean, the names it asks metatables by, what code outside the VM holds, its stack, the values that were called to reach the library functions that are running, the handlers of the protected calls that are, the line it is writing, the local variables of its call frames, of those of the threads that wait and of those of the choices that were raised, its globals, the table it reads the library through and what its snapshots captured.
+/// What a story holds outside its heap: the strings and story texts of its program, the names of the built-in methods it calls, the names its marked names mean, the names it asks metatables by, what code outside the VM holds, its stack, the values that were called to reach the library functions that are running, the handlers of the protected calls that are, the line it is writing, the local variables of its call frames, of those of the threads that wait and of those of the choices that were raised, its globals, the tables it reads the library through and what its snapshots captured.
 struct Roots<'story> {
     strings: &'story [StringId],
     texts: &'story [Option<TextId>],
@@ -491,7 +493,7 @@ struct Roots<'story> {
     threads: &'story Threads,
     choices: &'story Choices,
     globals: &'story Globals,
-    library: Option<TableId>,
+    library: Option<&'story LibraryTables>,
     snapshots: &'story Snapshots<Captured>,
 }
 
@@ -523,8 +525,8 @@ impl Trace for Roots<'_> {
         self.threads.trace(marker);
         self.choices.trace(marker);
         self.globals.trace(marker);
-        if let Some(table) = self.library {
-            marker.table(table);
+        if let Some(tables) = self.library {
+            tables.trace(marker);
         }
         self.snapshots.trace(marker);
     }

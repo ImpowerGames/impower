@@ -205,7 +205,7 @@ describe("SparkleDomRenderer", () => {
     ["switch", "input", { type: "checkbox", role: "switch" }],
     ["slider", "input", { type: "range" }],
     ["textarea", "textarea", {}],
-    ["dropdown", "select", {}],
+    ["select", "select", {}],
   ])("a %s without content keeps its styles, attributes and handler on one element", (tag, type, own) => {
     const { mount, log } = rendererOver(GLOBALS);
     const { el, scope } = mount(element(tag, { props: every, events: CHANGE }));
@@ -254,17 +254,17 @@ describe("SparkleDomRenderer", () => {
     expect(scope.texts.map(({ element: span, last }) => [span.type, last])).toEqual([["span", JSON.stringify(["Hi ", "Ada"])]]);
   });
 
-  test("a dropdown's value is set once its options exist, and is updated before its other attributes", () => {
+  test("a select's value is set once its options exist, and is updated before its other attributes", () => {
     const { mount, log } = rendererOver(GLOBALS);
     const { scope } = mount(
-      element("dropdown", {
+      element("select", {
         props: { title: bound("who"), value: bound("tone") },
         children: [element("option", { props: { value: literal("a"), title: bound("who") } })],
         events: CHANGE,
       }),
     );
     expect(log).toEqual([
-      `create select#1 in root ${created("dropdown own", { title: "Ada" })}`,
+      `create select#1 in root ${created("select own", { title: "Ada" })}`,
       `create option#2 in 1 ${created("option own", { value: "a", title: "Ada" })}`,
       `update select#1 ${JSON.stringify({ attributes: { value: "blue" } })}`,
       "listen select#1 change",
@@ -276,9 +276,9 @@ describe("SparkleDomRenderer", () => {
     ]);
   });
 
-  test("a dropdown's literal value is set after its options and never updated", () => {
+  test("a select's literal value is set after its options and never updated", () => {
     const { mount, log } = rendererOver();
-    const { scope } = mount(element("dropdown", { props: { value: literal("a") }, children: [element("option")] }));
+    const { scope } = mount(element("select", { props: { value: literal("a") }, children: [element("option")] }));
     expect(log.map((line) => line.split(" ")[0])).toEqual(["create", "create", "update"]);
     expect(scope.attrs).toEqual([]);
   });

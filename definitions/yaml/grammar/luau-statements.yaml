@@ -731,8 +731,8 @@ repository:
     begin: '{{#OptionalWhitespace}}(?<#LuauReassignmentTargets>{{LUAU_REASSIGNMENT_TARGETS}})(?={{WS}}*{{LUAU_REASSIGNMENT_TARGETS_END}})'
     patterns: [
       LuauCommaLineBreak, LuauCommentedPropertyAccess, LuauValueTrailingBlockComment,
-      LuauLineStartTypeTrailingBlockComment, LuauComment, LuauCommaSeparator, LuauAccessPath, LuauAssignmentOperation,
-      LuauExpression, ExtraWhitespace, LuauUnreadableCharacter
+      LuauLineStartTypeTrailingBlockComment, LuauComment, LuauCommaSeparator, LuauPictureReference,
+      LuauAccessPath, LuauAssignmentOperation, LuauExpression, ExtraWhitespace, LuauUnreadableCharacter
     ]
     end:
       - '{{LUAU_REASSIGNMENT_END}}'
@@ -748,8 +748,8 @@ repository:
     begin: '{{#OptionalWhitespace}}(?<#LuauReassignmentTargets>{{LUAU_STORY_REASSIGNMENT_TARGETS}})(?={{WS}}*{{LUAU_ASSIGNMENT_OPERATORS}})'
     patterns: [
       LuauSparkdownExplicitCommentedPropertyAccess, LuauValueTrailingBlockComment, LuauComment, LuauCommaSeparator,
-      LuauSparkdownExplicitAccessPath, LuauSparkdownAssignmentOperation, LuauSparkdownExplicitExpression,
-      ExtraWhitespace, LuauUnreadableCharacter
+      LuauPictureReference, LuauSparkdownExplicitAccessPath, LuauSparkdownAssignmentOperation,
+      LuauSparkdownExplicitExpression, ExtraWhitespace, LuauUnreadableCharacter
     ]
     end:
       - (?<#LuauSparkdownCommentClose>{{LUAU_COMMENT_CLOSE_BEFORE_CODE}})
@@ -901,8 +901,8 @@ repository:
       LuauRegexLiteral, LuauStoryTextLiteral, LuauGenericsInstantiation, LuauOperatorMissingOperand,
       LuauArithmeticOperation, LuauCompareOperation, LuauConcatOperation, LuauLengthOperation, LuauLogicalOperation,
       LuauTypeCastOperation, LuauParenthetical, LuauAttributedFunctionValue, LuauAttributeList, LuauAttribute,
-      LuauNumber, LuauString, LuauBoolean, LuauNil, LuauUnitKeywords, LuauNewExpression, LuauAccessPath,
-      LuauExpressionKeywordMethodAccessor, LuauTable, LuauChainedFunctionCall, LuauChainedPropertyAccess,
+      LuauNumber, LuauString, LuauBoolean, LuauNil, LuauUnitKeywords, LuauNewExpression, LuauPictureReference,
+      LuauAccessPath, LuauExpressionKeywordMethodAccessor, LuauTable, LuauChainedFunctionCall, LuauChainedPropertyAccess,
       LuauTypeAnnotationOperation
     ]
 

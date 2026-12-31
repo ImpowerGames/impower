@@ -30,11 +30,11 @@ layout form {
     expect(evalGlobal(h, "n")).toBe(1);
   });
 
-  test("dropdown renders a <select> with <option> children", async () => {
+  test("select renders a <select> with <option> children", async () => {
     const h = createHarness(
       `store difficulty = "normal"
 layout form {
-  dropdown #value={difficulty} @change={ difficulty = event.value } {
+  select #value={difficulty} @change={ difficulty = event.value } {
     option "Easy" #value="easy"
     option "Normal" #value="normal"
     option "Hard" #value="hard"
@@ -49,11 +49,11 @@ layout form {
     expect(created(h, "option")).toHaveLength(3);
   });
 
-  test("dropdown selects the bound value after its options exist", async () => {
+  test("select selects the bound value after its options exist", async () => {
     const h = createHarness(
       `store difficulty = "hard"
 layout form {
-  dropdown #value={difficulty} {
+  select #value={difficulty} {
     option "Easy" #value="easy"
     option "Hard" #value="hard"
   }
@@ -71,11 +71,11 @@ layout form {
     expect(update?.params?.attributes?.value).toBe("hard");
   });
 
-  test("dropdown writes the chosen value back on @change", async () => {
+  test("select writes the chosen value back on @change", async () => {
     const h = createHarness(
       `store difficulty = "normal"
 layout form {
-  dropdown #value={difficulty} @change={ difficulty = event.value } {
+  select #value={difficulty} @change={ difficulty = event.value } {
     option "Easy" #value="easy"
     option "Hard" #value="hard"
   }
@@ -95,7 +95,7 @@ layout form {
     const h = createHarness(
       `store choice = "Banana"
 layout form {
-  dropdown #value={choice} {
+  select #value={choice} {
     option "Apple"
     option "Banana"
   }
@@ -115,7 +115,7 @@ layout form {
       `store label = "Apple"
 store choice = "Apple"
 layout form {
-  dropdown #value={choice} {
+  select #value={choice} {
     option "{label}"
     option "Banana"
   }
