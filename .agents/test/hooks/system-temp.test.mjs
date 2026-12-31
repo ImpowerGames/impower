@@ -1,0 +1,197 @@
+import "../scripts/fixtures/own-temp.mjs";
+import assert from "node:assert/strict";
+import fs from "node:fs";
+import path from "node:path";
+import { fileURLToPath } from "node:url";
+import { decide } from "../../hooks/policy.mjs";
+import { normalize } from "../../hooks/pre-tool-use.mjs";
+import { systemTemp } from "../../skills/drive-web-editor/worktree-temp.mjs";
+
+const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "../../..");
+const slashes = (p) => p.split(path.sep).join("/");
+const own = systemTemp();
+const temp = slashes(path.dirname(own));
+const present = `/tmp/${path.basename(own)}/present.mjs`;
+fs.writeFileSync(path.join(own, "present.mjs"), "");
+const pointAt = (folder) => { for (const name of ["TEMP", "TMP", "TMPDIR", "IMPOWER_SYSTEM_TMPDIR"]) process.env[name] = folder; };
+pointAt(path.dirname(own));
+const scratch = `${temp}/claude/s/123456789012/scratchpad`;
+const artifacts = `${slashes(path.dirname(root))}/impower.writer-jobs/issue-7/writer-7-abcdef`;
+
+const judge = (command, shell, cwd = root) => decide({ kind: "shell", command, shell, cwd });
+const REFUSED = /is refused, because it leaves a file or folder directly in the system temp folder.*artifactDir.*scratch directory your runner named/;
+
+const refused = {
+  bash: [
+    "node x.mjs > /tmp/out.txt",
+    "node x.mjs >/tmp/out.txt 2>&1",
+    "node x.mjs 2> /tmp/err.txt",
+    "node x.mjs &> /tmp/all.txt",
+    "node x.mjs >| /tmp/all.txt",
+    "echo done >> /tmp/out.txt",
+    `echo hi > "$TMPDIR/out.txt"`,
+    `echo hi > "\${TEMP}/out.txt"`,
+    `echo hi > '${temp}/out.txt'`,
+    `F="$TEMP/ui.ts"; git show HEAD:a.ts > "$F"`,
+    "for j in 1 2; do gh run view $j > /tmp/j$j.log; done",
+    "(cd packages && ls > /tmp/list.txt)",
+    "date > /tmp/$(date +%s).log",
+    "{ echo a; echo b; } > /tmp/list.txt",
+    "cat > /tmp/p.py <<'EOF'\nprint(1)\nEOF",
+    "node x.mjs | tee /tmp/out.txt",
+    "node x.mjs | tee -a out.txt /tmp/out.txt",
+    "mkdir /tmp/t5004",
+    "mkdir -p -m 700 /tmp/t5004/logs",
+    "touch /tmp/marker",
+    "cp a.txt /tmp/a.txt",
+    "cp a.txt /tmp/",
+    "cp -t /tmp a.txt b.txt",
+    "mv a.txt /tmp",
+    "cd /tmp && echo hi > out.txt",
+    "cd /tmp/t5004; mkdir logs",
+    "mktemp",
+    "D=$(mktemp -d)",
+    'D="$(mktemp -d)"',
+    "mktemp -d -t slice-XXXXXX",
+    "mktemp -d /tmp/slice-XXXXXX",
+    "mktemp -d -p /tmp",
+    "node build.mjs /tmp/result.json",
+    "node build.mjs --report=/tmp/result.json",
+    `node -e "require('fs').writeFileSync('/tmp/x.txt', 'a')"`,
+    `python -c "open('/tmp/x.txt', 'w').write('a')"`,
+    "npx tsc --outDir=/tmp/out",
+    "git archive -o /tmp/tree.tar HEAD",
+    "git diff --output=/tmp/change.patch",
+    "git format-patch -o /tmp/patches HEAD~1",
+    "git bundle create /tmp/x.bundle HEAD",
+    "git clone https://github.com/acme/other.git /tmp/other",
+    "gh run download 12 -D /tmp/artifacts",
+    "gh run download 12 --dir=/tmp/artifacts",
+    "curl -sSLo /tmp/page.html https://example.invalid",
+    "tar -xzf a.tgz -C /tmp/tree",
+    "tar -czf /tmp/a.tgz packages",
+    "dd if=a.bin of=/tmp/a.bin",
+    `bash -c "node x.mjs > /tmp/out.txt"`,
+    "echo hi > /tmp/claude/out.txt",
+  ],
+  powershell: [
+    "node x.mjs > $env:TEMP/out.txt",
+    `node x.mjs *> "$env:TEMP/out.txt"`,
+    `node x.mjs > "$($env:TMP)/out.txt"`,
+    `node x.mjs > '${temp}/out.txt'`,
+    "node x.mjs > /tmp/out.txt",
+    `$f = "$env:TEMP/out.txt"; node x.mjs > $f`,
+    "$f = Join-Path $env:TEMP 'out.txt'; node x.mjs | Out-File $f",
+    "node x.mjs | Out-File -FilePath $env:TEMP/out.txt -Encoding utf8",
+    "node x.mjs | Out-File (Join-Path $env:TEMP out.txt)",
+    "node x.mjs | Out-File -FilePath (Join-Path $env:TEMP out.txt)",
+    "node x.mjs | Tee-Object -FilePath $env:TEMP/out.txt",
+    "Set-Content -Encoding utf8 $env:TEMP/out.txt 'hi'",
+    "New-Item -ItemType Directory -Path $env:TEMP/t5004",
+    "New-Item -ItemType Directory -Path $env:TEMP -Name t5004",
+    "mkdir $env:TEMP/t5004",
+    "Copy-Item a.txt $env:TEMP/a.txt",
+    "Move-Item -Path a.txt -Destination $env:TEMP",
+    "Set-Location $env:TEMP; node x.mjs > out.txt",
+    "New-TemporaryFile",
+    "$f = [IO.Path]::GetTempFileName()",
+    `[IO.File]::WriteAllText("$env:TEMP/out.txt", 'hi')`,
+    "Invoke-WebRequest https://example.invalid -OutFile $env:TEMP/page.html",
+    "Expand-Archive a.zip -DestinationPath $env:TEMP/tree",
+    "node build.mjs $env:TEMP/result.json",
+    "git archive -o $env:TEMP/tree.tar HEAD",
+  ],
+};
+
+const accepted = {
+  bash: [
+    `node x.mjs > '${scratch}/out.txt' 2>&1`,
+    `cd '${scratch}' && echo hi > out.txt && mkdir logs`,
+    `node x.mjs > '${artifacts}/out.txt'`,
+    `mkdir -p '${artifacts}/logs' && cp a.txt '${artifacts}/logs/'`,
+    `A='${artifacts}'; node x.mjs | tee "$A/out.txt"`,
+    `mktemp -d -p '${artifacts}'`,
+    `mktemp -d '${scratch}/task.XXXXXX'`,
+    `TMPDIR='${artifacts}' mktemp -d`,
+    "mktemp -u",
+    "cat /tmp/out.txt",
+    "grep -c fail < /tmp/out.txt",
+    "tail -5 /tmp/out.txt | sort > sorted.txt",
+    "cp /tmp/out.txt out.txt",
+    "ls -la /tmp $TEMP",
+    "[ -f /tmp/marker ] && echo yes",
+    `rm -f -- '${temp}/out.txt'`,
+    "diff <(git show HEAD:a.md) /tmp/a.md",
+    `node ${present}`,
+    `node read.mjs ${present} /tmp`,
+    "node /tmp/script.mjs",
+    `node -e "console.log(require('fs').readFileSync('/tmp/x.txt', 'utf8'))"`,
+    "gh issue comment 7 -R ImpowerGames/impower-internal --body-file /tmp/body.md",
+    "git commit -m 'write to /tmp/out.txt with > /tmp/out.txt'",
+    `git commit -m "say \\"x > /tmp/out.txt\\" here"`,
+    "echo 'node x.mjs > /tmp/out.txt'",
+    "grep -rn '> /tmp/' .agents",
+    "grep -rn \"mkdir /tmp/t5004\" .agents",
+    `cat > '${artifacts}/notes.md' <<'EOF'\nnode x.mjs > /tmp/out.txt\nmkdir /tmp/t5004\nEOF`,
+    "# node x.mjs > /tmp/out.txt\necho hi",
+    "node x.mjs > /dev/null 2>&1",
+    "(cd /tmp && ls); echo hi > out.txt",
+    "echo hi > src/tmp/out.txt",
+    `node x.mjs > ${temp}/impower-profile-abc123/log.txt`,
+    `node x.mjs > ${temp}/impower-check-12-abc123/log.txt`,
+    "node .agents/scripts/check-agent-tooling.mjs --tier skills",
+    `node .agents/skills/resolve-issue/writer-artifacts.mjs --issue 7 --writer w --session s --scratch '${scratch}'`,
+    `node scripts/test-suite.mjs run packages/sparkdown test/a.test.ts --wait 600 > '${artifacts}/red.log'`,
+    "mv /tmp/out.txt here.txt",
+  ],
+  powershell: [
+    `node x.mjs > '${scratch}/out.txt'`,
+    `node x.mjs *> '${artifacts}/out.txt'`,
+    `Set-Content -Path '${artifacts}/out.txt' -Value "$env:TEMP/out.txt"`,
+    "Get-Content $env:TEMP/out.txt",
+    "Get-ChildItem $env:TEMP | Sort-Object LastWriteTime",
+    "Copy-Item $env:TEMP/out.txt out.txt",
+    "Test-Path $env:TEMP/out.txt",
+    "Remove-Item -LiteralPath 'C:/scratch/file.log' -Force; node x.mjs > $null",
+    "git commit -m 'write > $env:TEMP/out.txt'",
+    `Set-Content '${artifacts}/notes.md' @'\nnode x.mjs > $env:TEMP/out.txt\n'@`,
+    "Select-String -Pattern '> /tmp/' -Path a.md",
+  ],
+};
+
+for (const [shell, commands] of Object.entries(refused)) {
+  const missed = commands.filter((command) => !REFUSED.test(judge(command, shell) ?? ""));
+  assert.deepEqual(missed, [], `${shell}: writes directly to the system temp folder are refused with the place to use instead`);
+}
+console.log("PASS: writes directly to the system temp folder are refused in Bash and PowerShell, and the refusal names the place to use");
+
+for (const [shell, commands] of Object.entries(accepted)) {
+  const stopped = commands.map((command) => [command, judge(command, shell)]).filter(([, reason]) => reason);
+  assert.deepEqual(stopped, [], `${shell}: covered places, reads and mentions are accepted`);
+}
+console.log("PASS: covered places, reads, mentions and the repository's own tools are accepted");
+
+assert.match(judge("node x.mjs > /tmp/out.txt", undefined) ?? "", REFUSED, "a runner that does not name its shell refuses a Bash write");
+assert.match(judge("node x.mjs > $env:TEMP/out.txt", undefined) ?? "", REFUSED, "a runner that does not name its shell refuses a PowerShell write");
+assert.equal(judge(accepted.bash.find((command) => command.includes(String.raw`\"`)), undefined), null, "a runner that does not name its shell accepts quoted text with escaped quotes");
+console.log("PASS: a runner that does not name its shell is read both ways");
+
+const tests = path.join(root, ".agents", "test");
+pointAt(tests);
+assert.equal(judge(`node read.mjs '${slashes(tests)}/hooks/policy.test.mjs'`, "bash"), null, "a script that is handed something already in the system temp folder only reads it");
+assert.match(judge(`node read.mjs '${slashes(tests)}/hooks-not-there.mjs'`, "bash") ?? "", REFUSED, "a script that is handed a path that is not there yet would write it");
+pointAt(own);
+assert.equal(judge("node x.mjs > $TEMP/out.txt", "bash"), null, "a temp folder that is itself a covered place is accepted");
+pointAt(path.dirname(own));
+console.log("PASS: existing entries are read, and a covered temp folder is accepted");
+
+const [write] = refused.bash, read = "cat /tmp/out.txt";
+for (const [harness, event] of [
+  ["claude", (command) => ({ tool_name: "Bash", tool_input: { command }, cwd: root })],
+  ["codex", (command) => ({ tool_name: "Bash", tool_input: { command }, cwd: root })],
+  ["antigravity", (command) => ({ toolCall: { name: "run_command", args: { CommandLine: command } }, cwd: root })],
+]) {
+  assert.match(decide(normalize(event(write), harness)) ?? "", REFUSED, `${harness}: a write is refused`);
+  assert.equal(decide(normalize(event(read), harness)), null, `${harness}: a read is accepted`);
+}
+console.log("PASS: every runner's shell events reach the rule");
