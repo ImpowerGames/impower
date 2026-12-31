@@ -483,6 +483,8 @@ Left out are the fields a host wrote, the tables the library is read through, wh
 
 A table with the member `library` is one that the library is read through, by the name that leads to it: `math`, the empty string for the table that holds all of them, and `getmetatable("")` for the metatable of every string. A script of the TypeScript VM reads `math` as nil, so its own stories never hold such a table, but a story it loads can, and it reads and writes the member too (`libraryTables.ts`). A frame of a function that was called through a closure has the member `closure`, which `debug.info` gives again after a load.
 
+Several cells can be one variable: two functions that captured a thread's local through different threads share it once a choice of that thread is taken. While a frame holds the variable, `upvalues` lists each of its cells, as the TypeScript VM's text does. Once none does, an entry of `cells` for such a cell gives the value and, as a sixth item that the Rust VM alone reads, the reference to the cell it shares the variable with, so the two stay one there. The TypeScript VM gives each its own value at that point.
+
 An object that is written first inside a member of the Rust VM's is written again where the TypeScript VM reads it, under the same number, since that VM has not come across it.
 
 #### Definitions in a save

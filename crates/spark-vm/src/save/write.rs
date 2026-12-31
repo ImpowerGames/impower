@@ -73,6 +73,7 @@ pub(crate) fn write_save(story: &ToWrite<'_>) -> Result<String, NoMemory> {
         cells: BTreeMap::new(),
         next_cell: 1,
         spots: BTreeMap::new(),
+        shared: BTreeMap::new(),
         owners: BTreeMap::new(),
         aside: 0,
     };
@@ -125,11 +126,14 @@ enum CellState {
     Open { depth: usize, scope: usize },
     /// It held this value itself.
     Closed(Value),
+    /// It is the variable in the cell `with`, which holds `value`: a choice was taken whose thread shares the variable with another.
+    Shared { with: CellId, value: Value },
 }
 
 /// A captured variable that was written.
 struct KnownCell {
     id: u64,
+    name: Vec<u8>,
     seen: Seen,
     state: CellState,
 }
@@ -200,6 +204,8 @@ struct SaveWriter<'story> {
     next_cell: u64,
     /// Where each captured variable of the moment stands.
     spots: BTreeMap<CellId, Spot>,
+    /// The cells that were written before and are the variable in the cell they are listed by, which a frame holds.
+    shared: BTreeMap<CellId, Vec<CellId>>,
     /// The name of each global of the moment that was captured, by its own cell.
     owners: BTreeMap<CellId, StringId>,
     /// How many parts that this VM alone reads are being written, one inside another.
@@ -308,6 +314,23 @@ impl<'story> SaveWriter<'story> {
             self.locate_in(moment.heap, &thread.frames, true);
         }
         self.locate_in(moment.heap, &place.frames, true);
+        self.shared.clear();
+        let mut shared = Vec::new();
+        for (cell, known) in &self.cells {
+            let own = self.spots.get(cell).is_some_and(|spot| spot.is_open);
+            if !own
+                && let Variable::Cell(with) = self.variable(moment, *cell)
+                && let Some(spot) = self.spots.get(&with)
+                && spot.is_open
+                && spot.name == known.name
+            {
+                shared.push((*cell, with, spot.clone()));
+            }
+        }
+        for (cell, with, spot) in shared {
+            self.shared.entry(with).or_default().push(cell);
+            self.spots.insert(cell, spot);
+        }
     }
 
     fn locate_in(&mut self, heap: &Heap, frames: &Frames, is_open: bool) {
@@ -571,6 +594,8 @@ impl<'story> SaveWriter<'story> {
                         written.borrowed.extend(borrowed);
                         if holds && local.captured == CapturedLocal::Yes {
                             written.open.push(cell);
+                            let shared = self.shared.get(&cell).into_iter().flatten();
+                            written.open.extend(shared);
                         }
                         value
                     }
@@ -735,6 +760,15 @@ impl<'story> SaveWriter<'story> {
                     self.json.whole(1)?;
                     self.json.whole(-1)?;
                     self.value(moment, value)?;
+                }
+                CellState::Shared { with, value } => {
+                    self.json.whole(1)?;
+                    self.json.whole(1)?;
+                    self.json.whole(-1)?;
+                    self.value(moment, value)?;
+                    self.aside = self.aside.saturating_add(1);
+                    self.value(moment, Value::VarPtr(with))?;
+                    self.aside = self.aside.saturating_sub(1);
                 }
             }
             self.json.close_list()?;
@@ -1306,6 +1340,7 @@ impl<'story> SaveWriter<'story> {
         let id = self.next_cell;
         let known = self.cells.entry(cell).or_insert_with(|| KnownCell {
             id,
+            name: name.to_vec(),
             seen: Seen::default(),
             state,
         });
@@ -1328,7 +1363,7 @@ impl<'story> SaveWriter<'story> {
         later(tasks, Task::CloseMap)?;
         match state {
             CellState::Open { .. } => Ok(()),
-            CellState::Closed(value) => {
+            CellState::Closed(value) | CellState::Shared { value, .. } => {
                 self.json.name(b"closed")?;
                 self.json.whole(1)?;
                 self.json.name(b"cv")?;
@@ -1363,8 +1398,22 @@ impl<'story> SaveWriter<'story> {
                 depth: spot.depth,
                 scope: spot.scope,
             },
-            None => CellState::Closed(moment.cell(cell)),
+            None => self.closed(moment, cell),
         }
+    }
+
+    /// What the variable in `cell`, which no frame holds, is: the one in another cell where it leads to one of the same name.
+    fn closed(&self, moment: &Moment<'story>, cell: CellId) -> CellState {
+        let value = moment.cell(cell);
+        if let Value::VarPtr(_) = value
+            && let Variable::Cell(with) = self.variable(moment, cell)
+            && let (Some(own), Some(other)) = (self.cells.get(&cell), self.cells.get(&with))
+            && own.name == other.name
+        {
+            let value = moment.cell(with);
+            return CellState::Shared { with, value };
+        }
+        CellState::Closed(value)
     }
 
     /// Writes the member that says where `object` stands, where the program's declarations made it.

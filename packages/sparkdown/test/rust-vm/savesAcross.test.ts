@@ -91,6 +91,47 @@ const INSIDE = [
   "",
 ].join("\n");
 
+const SHARED = [
+  "store get = nil",
+  "store got = nil",
+  "store put = nil",
+  "",
+  "scene start",
+  "  local x = 1",
+  "  & get = function() return x end",
+  "  <- options",
+  "  Main {x}.",
+  "  -> DONE",
+  "  label options",
+  "  & x = 2",
+  "  & got = function() return x end",
+  "  & put = function(value) x = value end",
+  "  <- deeper",
+  "  choose",
+  "    + Shallow {x}",
+  "      In {x} {get()} {got()}.",
+  "      & x = 7",
+  "      Then {x} {get()} {got()}.",
+  "      -> later",
+  "  end",
+  "  -> DONE",
+  "  label deeper",
+  "  & x = 3",
+  "  choose",
+  "    + Deep {x}",
+  "      -> DONE",
+  "  end",
+  "  -> DONE",
+  "end",
+  "",
+  "scene later",
+  "  Later {get()} {got()}.",
+  "  & put(11)",
+  "  Last {got()}.",
+  "end",
+  "",
+].join("\n");
+
 type Operation = (...args: unknown[]) => unknown;
 
 interface Saving {
@@ -288,6 +329,18 @@ describe.skipIf(!WASM_DIR)(
         ...["Made 9 8.\n", "Then 9 8 2.\n"],
       ]);
       expect(goesOnAlike(program, 13, "the walks")).toBe(13);
+    });
+
+    test("a save written once a choice of a thread was taken goes on alike in both VMs where several functions captured the thread's local", () => {
+      const program = new CaseProgram(new Map([[MAIN_FILE, SHARED]])).whole;
+      const vm = vmOf(createRustVm(program, CORPUS_HOST));
+      const shown = Array.from({ length: 7 }, () => {
+        const stop = takeStep(vm);
+        return stop.kind === "beat" ? stop.beat.parts.map((part) => ("text" in part ? part.text : "")).join("") : stop.kind;
+      });
+
+      expect(shown).toEqual(["Main 1.\n", "choices", "Shallow 2\n", "In 2 2 2.\n", "Then 7 7 7.\n", "Later 7 7.\n", "Last 11.\n"]);
+      expect(goesOnAlike(program, 8, "the shared local")).toBe(8);
     });
 
     test("a save of the Rust VM names the same format and engine as one of the TypeScript VM", () => {

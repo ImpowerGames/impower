@@ -776,7 +776,12 @@ impl<'save> Reader<'save> {
             Some(value) => self.value(value, heap, 0)?,
             None => Value::Nil,
         };
-        heap.set_cell(cell, value);
+        let shared = match changed.next() {
+            Some(with) => Some(self.variable(with, heap)?),
+            None => None,
+        };
+        let shared = shared.filter(|with| *with != cell);
+        heap.set_cell(cell, shared.map_or(value, Value::VarPtr));
         Ok(())
     }
 
