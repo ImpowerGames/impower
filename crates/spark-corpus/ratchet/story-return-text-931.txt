@@ -20,6 +20,12 @@ branch-displays-return-5-still-prose-and-the-next-line
 branch-displays-return-and-the-next-line-2456f58c
 branch-displays-return-and-the-next-line-bd87b575
 branch-displays-return-to-the-village-and-the-next-line
+choice-displays-return-1-2-and-the-next-line
+choice-displays-return-5-and-the-next-line
+choice-displays-return-5-still-prose-and-the-next-line
+choice-displays-return-and-the-next-line-7e6bc60c
+choice-displays-return-and-the-next-line-df7f486b
+choice-displays-return-to-the-village-and-the-next-line
 conditional-displays-return-1-2-and-the-next-line
 conditional-displays-return-5-and-the-next-line
 conditional-displays-return-5-still-prose-and-the-next-line

@@ -215,6 +215,7 @@ impl Named {
             | Value::String(_)
             | Value::Text(_)
             | Value::Tuple(_)
+            | Value::Tag(_)
             | Value::Userdata(_)
             | Value::VarPtr(_) => None,
         }
@@ -324,6 +325,7 @@ impl Refs {
             | Value::Symbol(_)
             | Value::Builtin(_)
             | Value::Iterator(_)
+            | Value::Tag(_)
             | Value::Userdata(_)
             | Value::VarPtr(_) => Scalar::Nil,
         };

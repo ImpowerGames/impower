@@ -12,6 +12,7 @@ a-picture-line-ending-in-pauses
 continuations-of-different-files-are-named-apart
 each-of-and-the-of-is-a-break
 hello-is-a-lone-followed-by-a-hello-line
+stays-literal-in-expressions-and-choice-text
 the-that-closes-a-text-command-is-not-a-break
 two-breaks-in-a-row-keep-the-empty-beat-between-them
 writes-a-literal-spaced

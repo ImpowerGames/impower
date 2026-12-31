@@ -51,7 +51,7 @@ sparkdown [0..165]
  │   │       │   ├─ LuauSparkleElement [43..103]
  │   │       │   │   ├─ LuauSparkleElement_begin [43..46]
  │   │       │   │   │   └─ LuauSparkleElement_begin_c1 [43..46]
- │   │       │   │   │       └─ LuauSparkleElementName [43..46]: "box"
+ │   │       │   │   │       └─ BuiltinComponentName [43..46]: "box"
  │   │       │   │   ├─ LuauSparkleElement_content [46..103]
  │   │       │   │   │   ├─ LuauSparkleElementParts [46..51]
  │   │       │   │   │   │   └─ LuauSparkleElementParts_c1 [46..51]

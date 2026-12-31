@@ -90,14 +90,24 @@ describe("inline text formatting tags apply via CSS classes (#3736)", () => {
       ["lowercase", "text-transform: lowercase;"],
       ["smallcaps", "font-variant: small-caps;"],
       ["nobr", "white-space: nowrap;"],
+    ];
+    const elementRules: [cls: string, decl: string][] = [
       ["sub", "vertical-align: sub;"],
       ["sup", "vertical-align: super;"],
     ];
+    const blockAt = (start: string, from = 0) => {
+      const idx = css.indexOf(start, from);
+      expect(idx, `missing CSS rule ${start}`).toBeGreaterThanOrEqual(0);
+      return css.slice(idx, css.indexOf("}\n", idx) + 2);
+    };
+    const layouts = css.indexOf("spark-web-player #game .layouts {");
+    expect(layouts).toBeGreaterThanOrEqual(0);
     for (const [cls, decl] of expectedRules) {
-      const idx = css.indexOf(`spark-web-player #game .${cls} {`);
-      expect(idx, `missing CSS rule for .${cls}`).toBeGreaterThanOrEqual(0);
-      const block = css.slice(idx, css.indexOf("}\n", idx) + 2);
-      expect(block, `expected ${decl} in .${cls}`).toContain(decl);
+      expect(blockAt(`  & .${cls} {`, layouts), `expected ${decl} in .${cls}`).toContain(decl);
+      expect(css, `.${cls} has no style of its own`).not.toContain(`spark-web-player #game .${cls} {`);
+    }
+    for (const [cls, decl] of elementRules) {
+      expect(blockAt(`spark-web-player #game .${cls} {`), `expected ${decl} in .${cls}`).toContain(decl);
     }
   });
 

@@ -10,7 +10,7 @@ column.menu   #child_gap=16   {
   row{button "Back" @click=go_back;button "Apply" @click=save}
         row.empty   {   }
    content #kind=title{stroke ;text}
-          dropdown   #value={difficulty}   @change={difficulty = event.value}   {
+          select   #value={difficulty}   @change={difficulty = event.value}   {
   option "Easy"
                 option "Hard"
         }

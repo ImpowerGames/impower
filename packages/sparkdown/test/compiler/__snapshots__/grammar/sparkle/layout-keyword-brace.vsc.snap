@@ -10,7 +10,7 @@ text.source.sparkdown [0..259]
  ├─ meta.layout.luau [15..39]
  │   └─ meta.embedded.block.luau [15..39]
  │       ├─ punctuation.whitespace.sd [15..17]: "  "
- │       ├─ entity.name.type.class.view.sd [17..23]: "column"
+ │       ├─ keyword.other.component.builtin.name.sd [17..23]: "column"
  │       ├─ punctuation.whitespace.required.sd [23..24]: " "
  │       ├─ variable.other.constant.attribute.style.sd [24..25]: "#"
  │       ├─ variable.other.constant.attribute.style.sd [25..34]: "child_gap"
@@ -114,7 +114,7 @@ text.source.sparkdown [0..259]
  ├─ meta.layout.luau [184..210]
  │   └─ meta.embedded.block.luau [184..210]
  │       ├─ punctuation.whitespace.sd [184..186]: "  "
- │       ├─ entity.name.type.class.view.sd [186..189]: "row"
+ │       ├─ keyword.other.component.builtin.name.sd [186..189]: "row"
  │       ├─ punctuation.definition.class.sd [189..190]: "."
  │       ├─ entity.name.type.class.view.sd [190..196]: "footer"
  │       ├─ punctuation.whitespace.sd [196..197]: " "

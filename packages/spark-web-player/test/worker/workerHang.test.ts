@@ -74,17 +74,27 @@ const recordDisplays = (h: any) => {
 describe("timing a stretch of story execution", () => {
   const watch = () => {
     let now = 0;
+    let passed = 0;
+    let route = {};
     const yields: (() => void)[] = [];
     const notices: number[] = [];
     const listener = watchExecution({
       now: () => now,
       afterYield: (callback) => yields.push(callback),
+      headway: () => ({ of: route, passed }),
       notice: (_story, busyMs) => notices.push(busyMs),
     });
     return {
       step(ms: number) {
         now += ms;
         listener(null);
+      },
+      passRouteStep() {
+        passed += 1;
+      },
+      changeGame() {
+        route = {};
+        passed += 1;
       },
       yieldThread() {
         for (const callback of yields.splice(0)) callback();
@@ -118,6 +128,125 @@ describe("timing a stretch of story execution", () => {
     }
     expect(w.notices).toEqual([]);
   });
+
+  it("starts again each time a route replay passes a step, however long the replay is", () => {
+    const w = watch();
+    w.step(0);
+    for (let i = 0; i < 100; i++) {
+      w.passRouteStep();
+      w.step(BUSY_NOTICE_AFTER_MS - 1);
+    }
+    expect(w.notices).toEqual([]);
+  });
+
+  it("counts from the last step passed when a replay stops moving", () => {
+    const w = watch();
+    w.step(0);
+    w.passRouteStep();
+    w.step(WORKER_HANG_AFTER_MS);
+    for (let i = 0; i < WORKER_HANG_AFTER_MS / BUSY_NOTICE_EVERY_MS; i++) {
+      w.step(BUSY_NOTICE_EVERY_MS);
+    }
+    expect(w.notices[0]).toBe(BUSY_NOTICE_AFTER_MS);
+    expect(w.notices.at(-1)).toBe(WORKER_HANG_AFTER_MS);
+  });
+
+  it("does not take a change of game for a step passed", () => {
+    const w = watch();
+    w.step(0);
+    w.changeGame();
+    w.step(BUSY_NOTICE_AFTER_MS);
+    expect(w.notices).toEqual([BUSY_NOTICE_AFTER_MS]);
+  });
+});
+
+describe("a route that takes long to replay", () => {
+  const SEARCH_PROGRESS_MS = 2;
+  const REPLAY_PROGRESS_MS = 250;
+
+  const longestBusy = async (body: string[], target: string) => {
+    const text = ["-> start", "", "scene start", ...body, "end", ""].join("\n");
+    const line = text.split("\n").findIndex((l) => l.includes(target));
+    const h = await createPlayerHarness({
+      files: [{ uri: MAIN_URI, text }],
+      startFrom: { file: MAIN_URI, line: 3 },
+    });
+    try {
+      const { systemConfiguration } = h.workerState!.gameState;
+      const progress = systemConfiguration.progress!;
+      let elapsed = 0;
+      let replaying = 0;
+      systemConfiguration.progress = (game, at) => {
+        if (game.replaying) {
+          elapsed += REPLAY_PROGRESS_MS;
+          replaying += REPLAY_PROGRESS_MS;
+        } else {
+          elapsed += SEARCH_PROGRESS_MS;
+        }
+        progress(game, at);
+      };
+      await h.compile();
+      const earlier = h.toPage.length;
+      elapsed = 0;
+      replaying = 0;
+      const now = vi
+        .spyOn(performance, "now")
+        .mockImplementation(() => 1_000 + elapsed);
+      try {
+        await h.select(line);
+      } finally {
+        now.mockRestore();
+      }
+      const busy = h.toPage
+        .slice(earlier)
+        .filter((m: any) => m.method === WorkerBusyMessage.method)
+        .map((m: any) => m.params.busyMs as number);
+      return {
+        replaying,
+        longest: Math.max(0, ...busy),
+        shown: h.overlay.textContent ?? "",
+      };
+    } finally {
+      h.dispose();
+    }
+  };
+
+  it("is not reported stuck while it passes the route's steps", async () => {
+    const body = Array.from({ length: 40 }, (_, i) => [
+      "  for i = 1, 30 do",
+      "    & total += i",
+      "  end",
+      `  Line ${i} of the way.`,
+      "",
+    ]).flat();
+    const { replaying, longest, shown } = await longestBusy(
+      ["  The way in.", "", "  & total = 0", ...body, "  The end of the way.", ""],
+      "The end of the way.",
+    );
+    expect(replaying).toBeGreaterThan(WORKER_HANG_AFTER_MS);
+    expect(shown).toContain("The end of the way.");
+    expect(longest).toBeLessThan(WORKER_HANG_AFTER_MS);
+  }, 60_000);
+
+  it("is still reported stuck when the script loops without end", async () => {
+    const { longest } = await longestBusy(
+      [
+        "  The way in.",
+        "",
+        "  & total = spin(1)",
+        "  The way out.",
+        "end",
+        "",
+        "function spin(n)",
+        "  while true do",
+        "    n += 1",
+        "  end",
+        "  return n",
+      ],
+      "The way out.",
+    );
+    expect(longest).toBeGreaterThanOrEqual(WORKER_HANG_AFTER_MS);
+  }, 60_000);
 });
 
 describe("what the author is told", () => {

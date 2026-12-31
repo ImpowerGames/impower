@@ -60,7 +60,7 @@ text.source.sparkdown [0..566]
  ├─ meta.layout.luau [111..137]
  │   └─ meta.embedded.block.luau [111..137]
  │       ├─ punctuation.whitespace.sd [111..113]: "  "
- │       ├─ entity.name.type.class.view.sd [113..116]: "row"
+ │       ├─ keyword.other.component.builtin.name.sd [113..116]: "row"
  │       ├─ punctuation.whitespace.required.sd [116..117]: " "
  │       ├─ variable.other.constant.attribute.style.sd [117..118]: "#"
  │       ├─ variable.other.constant.attribute.style.sd [118..127]: "child_gap"
@@ -90,7 +90,7 @@ text.source.sparkdown [0..566]
  ├─ meta.layout.luau [156..170]
  │   └─ meta.embedded.block.luau [156..170]
  │       ├─ punctuation.whitespace.sd [156..158]: "  "
- │       ├─ entity.name.type.class.view.sd [158..161]: "row"
+ │       ├─ keyword.other.component.builtin.name.sd [158..161]: "row"
  │       ├─ punctuation.whitespace.required.sd [161..162]: " "
  │       ├─ invalid.illegal.sparkle-stray-slash.sd [162..168]: "// {n}"
  │       ├─ punctuation.whitespace.sd [168..169]: " "
@@ -115,7 +115,7 @@ text.source.sparkdown [0..566]
  ├─ meta.layout.luau [189..213]
  │   └─ meta.embedded.block.luau [189..213]
  │       ├─ punctuation.whitespace.sd [189..191]: "  "
- │       ├─ entity.name.type.class.view.sd [191..194]: "row"
+ │       ├─ keyword.other.component.builtin.name.sd [191..194]: "row"
  │       ├─ punctuation.whitespace.required.sd [194..195]: " "
  │       ├─ invalid.illegal.sparkle-stray-slash.sd [195..199]: "// 2"
  │       ├─ punctuation.whitespace.sd [199..200]: " "
@@ -134,7 +134,7 @@ text.source.sparkdown [0..566]
  ├─ meta.layout.luau [214..236]
  │   └─ meta.embedded.block.luau [214..236]
  │       ├─ punctuation.whitespace.sd [214..216]: "  "
- │       ├─ entity.name.type.class.view.sd [216..219]: "row"
+ │       ├─ keyword.other.component.builtin.name.sd [216..219]: "row"
  │       ├─ punctuation.whitespace.required.sd [219..220]: " "
  │       ├─ invalid.illegal.sparkle-stray-slash.sd [220..226]: "// a-b"
  │       ├─ punctuation.whitespace.required.sd [226..227]: " "
@@ -182,7 +182,7 @@ text.source.sparkdown [0..566]
  ├─ meta.layout.luau [301..353]
  │   └─ meta.embedded.block.luau [301..353]
  │       ├─ punctuation.whitespace.sd [301..305]: "    "
- │       ├─ entity.name.type.class.view.sd [305..308]: "row"
+ │       ├─ keyword.other.component.builtin.name.sd [305..308]: "row"
  │       ├─ punctuation.whitespace.required.sd [308..309]: " "
  │       ├─ variable.other.constant.attribute.style.sd [309..310]: "#"
  │       ├─ variable.other.constant.attribute.style.sd [310..319]: "child_gap"

@@ -95,7 +95,7 @@ text.source.sparkdown [0..232]
  ├─ Newline [125..126]: "\n"
  ├─ meta.layout.luau [126..148]
  │   └─ meta.embedded.block.luau [126..148]
- │       ├─ entity.name.type.class.view.sd [126..129]: "row"
+ │       ├─ keyword.other.component.builtin.name.sd [126..129]: "row"
  │       ├─ punctuation.definition.class.sd [129..130]: "."
  │       ├─ entity.name.type.class.view.sd [130..133]: "top"
  │       ├─ punctuation.whitespace.sd [133..134]: " "
@@ -157,7 +157,7 @@ text.source.sparkdown [0..232]
  ├─ Newline [209..210]: "\n"
  ├─ meta.component.luau [210..229]
  │   └─ meta.embedded.block.luau [210..229]
- │       ├─ entity.name.type.class.view.sd [210..216]: "column"
+ │       ├─ keyword.other.component.builtin.name.sd [210..216]: "column"
  │       ├─ punctuation.whitespace.sd [216..217]: " "
  │       ├─ punctuation.definition.template-expression.begin.sd [217..218]: "{"
  │       ├─ punctuation.whitespace.sd [218..219]: " "

@@ -121,13 +121,13 @@ describe("the word after `slot` or `fill` is its name (I-3853)", () => {
 
   test("the name is a token of its own, and no class", () => {
     const names = ["LuauSparkleEntryElementName", "LuauSparkleSlotName", "LuauSparkleClassName", "LuauSparkleElementName"];
-    expect(tokens("  slot\n  slot footer\n  fill side { row.wide }", names)).toEqual([
+    expect(tokens("  slot\n  slot footer\n  fill side { aisle.wide }", names)).toEqual([
       ["LuauSparkleEntryElementName", "slot"],
       ["LuauSparkleEntryElementName", "slot"],
       ["LuauSparkleSlotName", "footer"],
       ["LuauSparkleEntryElementName", "fill"],
       ["LuauSparkleSlotName", "side"],
-      ["LuauSparkleElementName", "row"],
+      ["LuauSparkleElementName", "aisle"],
       ["LuauSparkleClassName", "wide"],
     ]);
   });

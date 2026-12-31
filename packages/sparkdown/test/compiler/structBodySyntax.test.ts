@@ -76,9 +76,10 @@ test.each(["none", "uniform", "random"])("builtins struct bodies compile identic
     const program = compiler.compile({ textDocument: { uri: URI } }).program;
     expect(program.chunks, "the compile built statement chunks").toBeDefined();
     const listings = [...flowListings(program.chunks)];
+    const ownerOf = (name: string) => name.replace(/_\d+$/, "");
     const offsetOf = (name: string) => Number(/_(\d+)$/.exec(name)?.[1] ?? -1);
     const generated = [...new Set(JSON.stringify(listings).match(/__binding\$\w+/g) ?? [])]
-      .sort((a, b) => offsetOf(a) - offsetOf(b));
+      .sort((a, b) => ownerOf(a).localeCompare(ownerOf(b)) || offsetOf(a) - offsetOf(b));
     const rename = (text: string) =>
       text.replace(/__binding\$\w+/g, (name) => `__generated_${generated.indexOf(name)}`);
     const code = listings

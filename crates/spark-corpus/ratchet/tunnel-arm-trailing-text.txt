@@ -10,3 +10,17 @@ a-c-note-plays-like-a-c
 a-c-note-plays-like-a-c-2
 hero-go-a-c-y-plays-like-hero-go-a-c
 hero-go-a-c-y-plays-like-hero-go-a-c-2
+queue-n-a-c-y-n-b-nend-plays-like-queue-n-a-c-n-b-nend
+queue-n-a-c-y-n-b-nend-plays-like-queue-n-a-c-n-b-nend-2
+queue-n-c-blend-x-n-b-nend-plays-like-queue-n-c-n-b-nend
+queue-n-c-blend-x-n-b-nend-plays-like-queue-n-c-n-b-nend-2
+queue-n-c-note-n-b-nend-plays-like-queue-n-c-n-b-nend-2ec3520a
+queue-n-c-note-n-b-nend-plays-like-queue-n-c-n-b-nend-2ec3520a-2
+queue-n-c-note-n-b-nend-plays-like-queue-n-c-n-b-nend-b405a69e
+queue-n-c-note-n-b-nend-plays-like-queue-n-c-n-b-nend-b405a69e-2
+queue-n-c-note-n-b-nend-plays-like-queue-n-c-n-b-nend-e5690c9c
+queue-n-c-note-n-b-nend-plays-like-queue-n-c-n-b-nend-e5690c9c-2
+x-queue-a-c-y-b-z-plays-like-x-queue-a-c-b-z
+x-queue-a-c-y-b-z-plays-like-x-queue-a-c-b-z-2
+x-queue-c-y-b-z-plays-like-x-queue-c-b-z
+x-queue-c-y-b-z-plays-like-x-queue-c-b-z-2

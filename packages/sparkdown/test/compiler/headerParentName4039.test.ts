@@ -89,7 +89,7 @@ describe("the parent of a component (I-4039, I-3841)", () => {
   });
 
   test.each([false, true])("may be declared or built in (builtins seeded: %s)", (seeded) => {
-    expect(reports("component chip as card {\n}\n\ncomponent card {\n}", seeded)).toEqual([]);
+    expect(reports("component chip as panel {\n}\n\ncomponent panel {\n}", seeded)).toEqual([]);
     expect(reports("component chip as button {\n}\n\ncomponent tag as component {\n}", seeded)).toEqual([]);
   });
 

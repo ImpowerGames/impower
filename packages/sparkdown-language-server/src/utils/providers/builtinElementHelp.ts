@@ -15,6 +15,12 @@ import {
 const ELEMENTS_GUIDE =
   "https://github.com/ImpowerGames/impower/blob/main/packages/sparkdown/docs/guide/Elements.md";
 
+const STRUCTURE_GUIDE =
+  "https://github.com/ImpowerGames/impower/blob/main/packages/sparkdown/docs/guide/Structure.md";
+
+const COMPONENTS_GUIDE =
+  "https://github.com/ImpowerGames/impower/blob/main/packages/sparkdown/docs/guide/Components.md";
+
 const WIDGETS_GUIDE =
   "https://github.com/ImpowerGames/impower/blob/main/packages/sparkdown/docs/guide/Widgets.md";
 
@@ -32,6 +38,14 @@ const ELEMENT_DESCRIPTIONS: Readonly<Record<string, string>> = {
   picture:
     'An image that takes up its own space in the page, instead of filling the element that holds it as `image` does. Give its address with `#src`: `picture #src="https://example.com/map.png"`.',
   block: "A plain container whose children are placed one under another.",
+  box: 'A plain container that groups its children, one under another: `box { text "Name"; input }`. Give it a class of its own, as in `box.toolbar`, to style it.',
+  row: 'A container whose children stand side by side: `row #child_gap=8 { button "Yes"; button "No" }`.',
+  column:
+    'A container whose children stand one under another: `column #child_gap=8 { button "Play"; button "Options" }`.',
+  stack:
+    'A container whose children lie on top of each other, the last one in front: `stack { image "map"; text "You are here" }`.',
+  overlay:
+    'A layer that covers the element holding it, in front of what is written before it: `box { image "map"; overlay { text "You are here" } }`.',
   scroller:
     'A container the player can scroll with the pointer. Give it a height, and `#overflow_y="auto"`, for its children to scroll.',
 
@@ -50,10 +64,10 @@ const ELEMENT_DESCRIPTIONS: Readonly<Record<string, string>> = {
     'A checkbox drawn as an on/off switch: `switch "Mute" #checked={muted} @change={ muted = event.checked }`.',
   radio:
     'One choice of several. Give the choices of one group the same `#name`, and only one of them can be picked: `radio "Easy" #name="difficulty" #value="easy"`.',
-  dropdown:
-    "A menu that shows the picked `option` and opens to show the rest: `dropdown #value={size} @change={ size = event.value } { option \"Small\"; option \"Large\" }`.",
+  select:
+    "A menu that shows the picked `option` and opens to show the rest: `select #value={size} @change={ size = event.value } { option \"Small\"; option \"Large\" }`.",
   option:
-    'One entry of a `dropdown`: `option "Easy" #value="easy"`. Without `#value`, its value is its text.',
+    'One entry of a `select`: `option "Easy" #value="easy"`. Without `#value`, its value is its text.',
   progress:
     "A bar that shows how much is done: `progress #value={loaded} #max=100`. Without `#value`, it moves to show that something is happening.",
 
@@ -110,8 +124,27 @@ const ELEMENT_DESCRIPTIONS: Readonly<Record<string, string>> = {
     "A dialog over the whole screen that dims what is behind it. It shows while `#open` is true: `modal #open={asking} { article { text \"Quit?\" } }`.",
 };
 
+const COMPONENT_DESCRIPTIONS: Readonly<Record<string, string>> = {
+  card: 'A panel that sets its children apart from the page: `card { h3 "Map"; text "You are here." }`.',
+  badge: 'A small label that marks something, such as a count: `badge "3"`.',
+  nav: 'A bar of links, with one `list` for each group of them: `nav { list { item { link "Home" } } }`.',
+  grid: 'Places its children side by side, in columns of equal width: `grid { card "One"; card "Two" }`.',
+  group: 'Joins the controls inside it into one bar: `group { input #placeholder="Name"; button "Go" }`.',
+  container: "Centers its children in the page and keeps them from growing too wide to read.",
+  prose: 'Sets longer text for reading: `prose { paragraph "It was late." }`.',
+  hint: 'A short, quiet line of help: `hint "Press space to go on"`.',
+  dropdown:
+    'A button that opens a menu below it: `dropdown "Theme" { list { item { link "Dark" @click=go_dark } } }`. The quoted text is its label, and `#open=true` starts it open. To let the player pick a value from a list of `option` elements, use `select`.',
+  search:
+    'A text field for looking something up: `search #placeholder="Find an item" #value={query} @input={ query = event.value }`. Quoted text labels it.',
+  fileinput: 'A button that lets the player choose a file: `fileinput "Portrait"`. The quoted text labels it.',
+};
+
 const GUIDED_ELEMENTS: ReadonlyMap<string, string> = new Map([
-  ...["input", "slider", "checkbox", "dropdown", "option", "button", "link"].map(
+  ...["box", "row", "column", "stack", "overlay"].map(
+    (name) => [name, `[Containers](${STRUCTURE_GUIDE}#names-and-plain-containers)`] as const,
+  ),
+  ...["input", "slider", "checkbox", "select", "option", "button", "link"].map(
     (name) => [name, `[Interactive Widgets](${WIDGETS_GUIDE})`] as const,
   ),
   ...["list", "orderedlist", "item"].map(
@@ -123,16 +156,33 @@ const GUIDED_ELEMENTS: ReadonlyMap<string, string> = new Map([
   ["foldout", `[Foldouts](${ELEMENTS_GUIDE}#284-foldouts)`] as const,
 ]);
 
-const builtinElementDocumentation = (name: string): MarkupContent | undefined => {
-  if (!Object.hasOwn(ELEMENT_DESCRIPTIONS, name)) {
-    return undefined;
-  }
-  const guide = GUIDED_ELEMENTS.get(name);
-  return {
-    kind: MarkupKind.Markdown,
-    value: [ELEMENT_DESCRIPTIONS[name]!, ...(guide ? [guide] : [])].join("\n\n"),
-  };
-};
+const documentationOf = (description: string, guide: string | undefined): MarkupContent => ({
+  kind: MarkupKind.Markdown,
+  value: [description, ...(guide ? [guide] : [])].join("\n\n"),
+});
+
+const builtinElementDocumentation = (name: string): MarkupContent | undefined =>
+  Object.hasOwn(ELEMENT_DESCRIPTIONS, name)
+    ? documentationOf(ELEMENT_DESCRIPTIONS[name]!, GUIDED_ELEMENTS.get(name))
+    : undefined;
+
+type Components = NonNullable<SparkProgram["sparkle"]>["components"];
+
+const builtinComponentDocumentation = (name: string, components: Components): MarkupContent | undefined =>
+  Object.hasOwn(COMPONENT_DESCRIPTIONS, name) && (!components || (Object.hasOwn(components, name) && components[name]!.builtin))
+    ? documentationOf(COMPONENT_DESCRIPTIONS[name]!, `[Built-in components](${COMPONENTS_GUIDE}#45-the-built-in-components)`)
+    : undefined;
+
+export const componentCompletions = (components: Components): CompletionItem[] =>
+  Object.keys(components ?? COMPONENT_DESCRIPTIONS).map((label) => {
+    const documentation = builtinComponentDocumentation(label, components);
+    return {
+      label,
+      kind: CompletionItemKind.Class,
+      labelDetails: { description: "component" },
+      ...(documentation && { documentation }),
+    };
+  });
 
 export const builtinElementCompletions = (): CompletionItem[] =>
   Object.keys(ELEMENT_DESCRIPTIONS).map((label) => ({
@@ -144,6 +194,8 @@ export const builtinElementCompletions = (): CompletionItem[] =>
 
 const ELEMENT_BODIES = nodeNameSet(["LuauLayout", "LuauComponent"]);
 
+const ELEMENT_NAMES = nodeNameSet(["BuiltinComponentName", "LuauSparkleElementName"]);
+
 export const getBuiltinElementHover = (
   document: SparkdownDocument,
   tree: Tree,
@@ -151,14 +203,14 @@ export const getBuiltinElementHover = (
   program: SparkProgram | undefined,
 ): Hover | null => {
   const stack = getStack<SparkdownNodeName>(tree, document.offsetAt(position), 1);
-  const node = stack.find((candidate) => candidate.name === "BuiltinComponentName");
+  const node = stack.find((candidate) => ELEMENT_NAMES.has(candidate.name));
   if (!node || !stack.some((candidate) => ELEMENT_BODIES.has(candidate.name))) {
     return null;
   }
   const name = document.read(node.from, node.to);
-  if (Object.hasOwn(program?.sparkle?.components ?? {}, name)) {
-    return null;
-  }
-  const contents = builtinElementDocumentation(name);
+  const components = program?.sparkle?.components;
+  const contents =
+    builtinComponentDocumentation(name, components) ??
+    (components && Object.hasOwn(components, name) ? undefined : builtinElementDocumentation(name));
   return contents ? { contents, range: document.range(node.from, node.to) } : null;
 };

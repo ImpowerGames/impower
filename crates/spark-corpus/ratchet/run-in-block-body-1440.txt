@@ -1,3 +1,5 @@
 runs-the-file-as-often-as-a-loop-body-runs
+runs-the-file-in-a-choose-block-s-then-clause
 runs-the-file-in-the-taken-branch-of-an-if-elseif-and-else-and-24207896
 runs-the-file-in-the-taken-branch-of-an-if-elseif-and-else-and-24207896-2
+runs-the-file-where-it-stands-in-an-if-body-and-in-a-choice-body
