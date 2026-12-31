@@ -147,7 +147,7 @@ describe("a project whose helpers file is a .luau file", () => {
     const codes = () =>
       (compiler.compile({ textDocument: { uri: MAIN } }).program.diagnostics?.[MAIN] ?? []).filter((d) => d.severity === 1).map((d) => d.code);
     compiler.configure({ files: [fileOf("main.sd", "script", mainRunning("helpers"))] });
-    expect(codes()).toEqual([undefined]);
+    expect(codes()).toEqual(["unknown-run-name"]);
     compiler.addFile({ file: fileOf("helpers.luau", "") });
     expect(codes()).toEqual(["unread-luau-file"]);
     compiler.removeFile({ file: { uri: "inmemory:///helpers.luau" } });
