@@ -79,6 +79,7 @@ function isInsignificant(name: string): boolean {
 export function validateStatementNode(
   node: SyntaxNode,
   continuation: readonly SyntaxNode[],
+  statementStarts: ReadonlySet<number>,
   ctx: LowerContext,
 ): void {
   const text = ctx.documentText?.();
@@ -122,11 +123,28 @@ export function validateStatementNode(
       return;
     }
     const content = node.getChild(`${node.name}_content`);
-    if (content) validateReassignmentList(childrenOf(content), continuation, ctx);
+    if (!content) return;
+    const lists = statementParts(childrenOf(content), statementStarts, ctx);
+    lists.forEach((parts, i) => validateReassignmentList(parts, i === lists.length - 1 ? continuation : [], ctx));
     return;
   }
   const op = siblingAssignmentOperation(node);
   if (op) validateAssignmentValue(op, ctx);
+}
+
+function statementParts(
+  parts: readonly SyntaxNode[],
+  statementStarts: ReadonlySet<number>,
+  ctx: LowerContext,
+): SyntaxNode[][] {
+  const lists: SyntaxNode[][] = [[]];
+  for (const part of parts) {
+    const text = ctx.read(part.from, part.to);
+    const start = part.from + text.length - text.trimStart().length;
+    if (statementStarts.has(start) && lists.at(-1)!.length > 0) lists.push([]);
+    lists.at(-1)!.push(part);
+  }
+  return lists;
 }
 
 function childrenOf(node: SyntaxNode): SyntaxNode[] {

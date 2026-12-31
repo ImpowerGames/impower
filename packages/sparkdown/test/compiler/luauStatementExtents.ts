@@ -221,6 +221,12 @@ export function statementExtentProblems(tree: Tree, text: string, unit: LuauUnit
         problems.push(`the tree ends the ${statement.kind} ${show(statement.from, end)} where Luau ends it as ${show(statement.from, statement.to)}`);
         continue;
       }
+      let rest = end;
+      while (rest < statement.to && !isCode(rest)) rest++;
+      if (statement.kind !== "RepeatLoop" && rest < statement.to && !text.slice(end, rest).includes("\n")) {
+        problems.push(`the tree ends the ${statement.kind} ${show(statement.from, end)} before the end Luau gives it, ${show(statement.from, statement.to)}`);
+        continue;
+      }
     }
     if (statement.type === "AstExprFunction") continue;
     let next = statement.to;
