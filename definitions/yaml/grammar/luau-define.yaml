@@ -529,8 +529,9 @@ variables:
     - '[^()\r\n]'
     - '[(][^()\r\n]*[)]'
 
+  # lookaround: SelectorCssEscape reads a backslash after a `)` inside a key as a CSS escape, `(@media (min-width: 1px)\=)`, so a `\=` there is not the operator LuauAssignmentOperation reads, and the key goes on to a later `)`. A key's text is one match, so no order of rules can carry it past the first.
   LUAU_DEFINE_LAST_PAREN_AHEAD:
-    - '{{LUAU_DEFINE_KEY_VALUE_START}}'
+    - '(?!{{WS}}*[\\]){{LUAU_DEFINE_KEY_VALUE_START}}'
     - $
 
   # lookaround: as LUAU_DEFINE_PAREN_KEY_TEXT.

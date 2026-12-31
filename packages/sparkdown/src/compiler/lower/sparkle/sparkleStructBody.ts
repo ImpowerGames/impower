@@ -349,7 +349,7 @@ const CONTENT_CODE_NAMES: ReadonlySet<string> = nodeNameSet([
 function readScalar(value: SyntaxNode, ctx: LowerContext): unknown {
   const written = ctx.read(value.from, value.to);
   const text = written.trim();
-  const from = value.from + written.indexOf(text);
+  const from = value.from + written.length - written.trimStart().length;
   const to = from + text.length;
   if (text.length < 2 || !text.startsWith('"') || !text.endsWith('"')) return text;
   let read = "";

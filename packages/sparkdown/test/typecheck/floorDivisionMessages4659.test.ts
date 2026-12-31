@@ -1,6 +1,8 @@
 import { describe, expect, test, vi } from "vitest";
 import { reports, STRICT } from "./typeReports";
-import { lines } from "./undeclaredPropertyReports";
+import { compileTyped } from "./compiledTypes";
+import { compilerOf, lines, MAIN } from "./undeclaredPropertyReports";
+import { coded, reportText } from "../reportText";
 
 vi.setConfig({ testTimeout: 60000 });
 
@@ -54,7 +56,28 @@ describe("a parse error at a misplaced `\\` quotes it (I-4659)", () => {
     ["after another", inFunction("return 9 \\ \\ 2"), "\\"],
     ["`\\=` where a value is expected", inFunction("local x \\= 2", "return x"), "\\="],
     ["in a line of text", inScene("You have {\\ 2} left."), "\\"],
+    ["written twice, as `//` is", inScene("& local x = 7 \\\\ 2", "{x}"), "\\"],
   ])("%s", async (_, text, sign) => {
     expect(await reports(text)).toContain(`severity 1 ${sign}: Expected identifier when parsing expression, got '${sign}'`);
+  });
+});
+
+test("a line that begins with `\\` and has no value above it is reported as one that begins with `%` (I-4659)", async () => {
+  for (const sign of ["\\", "%"]) {
+    const text = `${sign} 2`;
+    expect(await reports(inFunction(text, "return 1"))).toEqual([`severity 1 ${text}: ${coded("stray-continuation", { text })}`]);
+  }
+});
+
+describe("a floor division with nothing after its sign is reported on its line (I-4659)", () => {
+  test.each([
+    ["`\\` on an `&` line", inScene("& local x = 7 \\", "{x}"), 1],
+    ["`\\=` on an `&` line", "store n = 7\n" + inScene("& n \\=", "{n}"), 2],
+    ["`\\=` on a story line", "store n = 7\n" + inScene("n \\=", "{n}"), 2],
+    ["`\\` in a line of text", inScene("You have {7 \\} left."), 1],
+  ])("%s", async (_, text, line) => {
+    const found = (await compileTyped(compilerOf({ [MAIN]: text }), MAIN)).program.diagnostics?.[MAIN] ?? [];
+    expect(found.map(({ severity, range }) => [severity, range.start.line])).toEqual([[1, line]]);
+    expect(reportText(found[0]!)).toMatch(/^Expected identifier when parsing expression, got /);
   });
 });

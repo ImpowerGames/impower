@@ -1,5 +1,5 @@
 variables:
-  # lookaround: Escape reads a backslash with the character after it, so a `{` after an odd run of backslashes opens no interpolation.
+  # lookaround: Escape reads a backslash with the character after it, so a `{` after an odd run of backslashes opens no interpolation. The text cannot take each `\\` as a pair instead: the last backslash of a run that ends the line is Chain's, and ActionLineChainTail and LineChainTail try this text at every token of a line, so only the character behind tells where the run begins.
   DISPLAY_CHAIN_ESCAPED_BRACE: (?<![\\])([\\][\\])*[\\][{]
 
   # lookaround: LuauInterpolatedStringExpression reads a `{` that its line leaves open to a `}` on a later line, and a backslash that ends the line inside it is LuauArithmeticOperator's. Only the rest of the line tells such a brace from a closed one. The pieces take a backtick only with its closer, so a brace inside a code span is never one.

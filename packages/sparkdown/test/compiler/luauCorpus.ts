@@ -93,6 +93,8 @@ const DIVERT_REASON = "a divert ends a story line of statements, and Luau has no
 
 const FLOW_END_REASON = "the line's last `end` closes the scene or branch around it, and Luau has no such block";
 
+const FLOOR_DIVISION_REASON = "`\\` is Sparkdown's own sign for floor division, which Luau writes `//`";
+
 export const UNREPRESENTED_UNITS: UnrepresentedUnit[] = [
   {
     input: "sd/compiler/__snapshots__/grammar/display/story-line-look-alikes-1641.sd:35",
@@ -110,6 +112,14 @@ export const UNREPRESENTED_UNITS: UnrepresentedUnit[] = [
   {
     input: "sd/compiler/__snapshots__/grammar/names/at-behind-loop-end-2109.sd:23",
     reason: "an `&` line that is only `end` closes a loop opened on an earlier `&` line, so it is no statement on its own; Sparkdown reports the loop",
+  },
+  {
+    input: "sd/compiler/__snapshots__/grammar/display/floor-division-signs-4659.sd:2",
+    reason: FLOOR_DIVISION_REASON,
+  },
+  {
+    input: "sd/compiler/__snapshots__/grammar/display/floor-division-signs-4659.sd:10",
+    reason: FLOOR_DIVISION_REASON,
   },
 ];
 
