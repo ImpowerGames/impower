@@ -4,13 +4,13 @@
 //!
 //! What a frame holds belongs to the code it was made by. So a frame goes on only as far as the code it stands in still fits what it holds, by the rules of the fifth step of loading a position in section 8 of `docs/engine/binary-program.md`:
 //!
-//! - A frame that was inside a statement whose code is another now, or inside a loop whose code is, goes on after it. What the statement had on the stack is dropped, and so is what a call it made returns.
+//! - A frame that was inside a statement whose code is another now goes on after it, and so does one inside a loop that runs by other variables of the compiler's than the ones the frame holds. A frame whose own statement had to be found by its form goes on after any loop around it whose code is another. What the statement had on the stack is dropped, and so is what a call it made returns.
 //! - A frame of a function or a tunnel that binds its parameters by other code now is dropped with every frame above it, and the one beneath goes on after the statement that made the call.
 //! - A frame in a scene or a branch whose parameters are other ones now begins that flow again past the code that binds them, with each of them bound by its name.
 //! - A choice whose own frame could go on in none of these ways is no longer offered.
 
 use alloc::boxed::Box;
-use alloc::collections::BTreeMap;
+use alloc::collections::{BTreeMap, BTreeSet};
 use alloc::vec::Vec;
 
 use spark_program::{Address, Instruction, Program, Sequence, SequenceId, SymbolId, SymbolKind};
@@ -18,7 +18,7 @@ use spark_program::{Address, Instruction, Program, Sequence, SequenceId, SymbolI
 use super::choice::Choices;
 use super::flow::Position;
 use super::frame::{Answer, FrameParts, Frames, LocalSlot};
-use super::land::{blocks_around, depth_at, flow_symbol, scopes_of_flows};
+use super::land::{blocks_around, depth_at, flow_symbol, row_of, scopes_of_flows};
 use super::output::Writing;
 use super::place;
 use super::placement::{Arrival, Form, Forms, Placed, Placer, raising, same_place};
@@ -139,18 +139,30 @@ impl<'program> Crossing<'program> {
         Placer::new(self.to, &forms).choice(&form)
     }
 
-    /// Where `position` stands, where the program still holds the statement it is in, or the body it is at the end of. The start of a statement is right after the one before it for as long as both are held, so a statement that was written between the two runs.
+    /// Where `position` stands, where the program still holds the statement it is in, or the body it is at the end of, and the loops around that go on with what the frame holds. The start of a statement is right after the one before it for as long as both are held, so a statement that was written between the two runs.
     fn kept(&self, position: Position) -> Option<Position> {
         if !self.keeps_statements {
             return None;
         }
         let was = self.from.sequence(position.sequence())?.chunks();
-        if position.entry() < was.len() {
+        let now = if position.entry() < was.len() {
             let there = self.held(position, position.entry())?;
-            return Some(self.after_the_one_before(position).unwrap_or(there));
-        }
-        let body = self.to.sequence(position.sequence())?;
-        Some(Position::new(body.id(), body.chunks().len(), 0))
+            self.after_the_one_before(position).unwrap_or(there)
+        } else {
+            let body = self.to.sequence(position.sequence())?;
+            Position::new(body.id(), body.chunks().len(), 0)
+        };
+        self.keeps_loops(position, now).then_some(now)
+    }
+
+    /// Whether every loop around `now` goes on with what a frame holds that stood at `was`: with the variables that the compiler made up for the loop around the same body.
+    fn keeps_loops(&self, was: Position, now: Position) -> bool {
+        let made = loops_around(self.from, was.sequence());
+        let mut loops = loops_around(self.to, now.sequence()).into_iter();
+        loops.all(|(body, reads)| {
+            let mut made = made.iter().filter(|(held, _)| *held == body);
+            reads.is_empty() || made.any(|(_, names)| reads.is_subset(names))
+        })
     }
 
     /// The instruction of `position` in the statement that was at `entry` of its body, where the program still holds that statement.
@@ -170,9 +182,10 @@ impl<'program> Crossing<'program> {
     /// Where `position` stands, where the program still holds it as it was: its statement, and the code that enters the scene or the branch it is in and the scene of that branch. The end of a body is right after its last statement, so a statement that was written there runs.
     fn kept_exactly(&self, position: Position) -> Option<Position> {
         let was = self.from.sequence(position.sequence())?.chunks();
-        let last = Some(position).filter(|_| self.keeps_statements);
-        let last = last.filter(|position| position.entry() >= was.len());
+        let is_end = self.keeps_statements && position.entry() >= was.len();
+        let last = is_end.then_some(position);
         let last = last.and_then(|position| self.after_the_one_before(position));
+        let last = last.filter(|now| self.keeps_loops(position, *now));
         let now = last.or_else(|| self.kept(position))?;
         let entries = |program: &Program, position: Position| {
             let flow = flow_symbol(program, position.sequence());
@@ -200,6 +213,26 @@ impl<'program> Crossing<'program> {
         let to = same_place(was, call.offset() / 2, now)?;
         (was.id() == call.chunk()).then(|| now.address(to))
     }
+}
+
+/// The loops that a frame which stands in the body `sequence` is inside, each by its body, with the names of the variables that the compiler made up to run it. The loop declares them once, where it begins, and reads them at each pass. No script can write such a name, which has a `$` in it.
+fn loops_around(program: &Program, sequence: SequenceId) -> Vec<(SequenceId, BTreeSet<&[u8]>)> {
+    let blocks = blocks_around(program, sequence).into_iter();
+    let loops = blocks.filter_map(|entered| {
+        let row = row_of(program, entered).filter(|row| row.form.is_loop())?;
+        let owner = program.sequence(entered.sequence)?.chunks();
+        let code = owner.get(entered.entry)?.code().iter();
+        let declared = code.filter_map(|instruction| {
+            let Instruction::SetVar { name, assignment } = instruction else {
+                return None;
+            };
+            let name = program.strings().get(*name)?;
+            assignment.declares().then_some(name)
+        });
+        let made_up = declared.filter(|name| name.contains(&b'$'));
+        Some((row.body, made_up.collect()))
+    });
+    loops.collect()
 }
 
 /// How many captures the statement at `position` has open there, of those its own code opens.
@@ -337,7 +370,7 @@ impl Translation {
         let kept = Finder {
             crossing,
             heap,
-            forms: None,
+            placed: None,
         };
         let translated = kept.translation(stood);
         match placement {
@@ -361,7 +394,7 @@ impl Translation {
                 let found = Finder {
                     crossing,
                     heap,
-                    forms: Some(placed.collect()),
+                    placed: Some(placed.collect()),
                 };
                 found.translation(stood)
             }),
@@ -440,7 +473,7 @@ struct Finder<'find> {
     crossing: Crossing<'find>,
     heap: &'find Heap,
     /// Where the positions stand that the program does not hold as they were, or `None` where every position has to be held exactly.
-    forms: Option<Vec<(Position, Option<Placed>)>>,
+    placed: Option<Vec<(Position, Option<Placed>)>>,
 }
 
 impl Finder<'_> {
@@ -454,7 +487,7 @@ impl Finder<'_> {
         let waiting = waiting.collect::<Option<_>>()?;
         let choices = stood.choices.raised().map(|(address, frames, target)| {
             let offered = self.choice(address, frames, target);
-            let is_lost = offered.is_none() && self.forms.is_none();
+            let is_lost = offered.is_none() && self.placed.is_none();
             (!is_lost).then_some(offered)
         });
         let choices = choices.collect::<Option<_>>()?;
@@ -492,20 +525,20 @@ impl Finder<'_> {
             arrival: Arrival::There,
             statement: position.at(0),
         };
-        let Some(forms) = &self.forms else {
+        let Some(placed) = &self.placed else {
             return self.crossing.kept_exactly(position).map(there);
         };
         let kept = self.crossing.kept(position).map(there);
         kept.or_else(|| {
-            let placed = forms.iter().find(|(held, _)| *held == position);
-            placed.and_then(|(_, placed)| *placed)
+            let found = placed.iter().find(|(held, _)| *held == position);
+            found.and_then(|(_, placed)| *placed)
         })
     }
 
     /// Where each frame of the call stack `frames` goes on, whose newest frame goes on at `top`. `None` where one of them has no place.
     fn steps(&self, frames: &Frames, top: Option<Position>) -> Option<Vec<Step>> {
         let list = frames.list();
-        let translates = self.forms.is_some();
+        let translates = self.placed.is_some();
         let mut above = list.iter().skip(1);
         let dropped = above.position(|frame| translates && self.is_dropped(frame.symbol));
         let kept = dropped.map_or(list.len(), |place| place.saturating_add(1));
@@ -718,5 +751,74 @@ fn bind_again(
         });
         let (name, number) = variable;
         scope.push(LocalSlot::new(name, number, value));
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use alloc::vec;
+    use alloc::vec::Vec;
+
+    use spark_corpus::{Body, BodyKind, Code, Packed, Statement, Write};
+
+    use crate::fixture::{Silent, run, vm};
+    use crate::snapshot::{Placement, RestoreError, SnapshotKind};
+    use crate::story_part::StoryPart;
+    use crate::vm::{Stop, Vm};
+
+    /// The code that writes `words` as a line.
+    fn line(words: &str) -> Statement {
+        Statement::new(&[Code::text(words), Code::Newline])
+    }
+
+    /// A story of a loop whose body shows two lines and a line after it. The loop runs one pass by the variable `hidden`, which it gives `value`.
+    fn looping(hidden: &str, value: i32) -> Packed {
+        let code = [
+            Code::BeginScope,
+            Code::Int(value),
+            Code::SetVar {
+                name: hidden.into(),
+                write: Write::Local,
+            },
+            Code::EnterBlock(0),
+            Code::EndScope,
+        ];
+        let body = Body::new(BodyKind::Loop, &[], 4).of(&[line("One."), line("Two.")]);
+        let mut story = Packed::new();
+        story.scene(&[Statement::new(&code).block(body), line("After.")]);
+        story
+    }
+
+    /// What the story of `vm` shows next.
+    fn shown(vm: &mut Vm<Silent>) -> Vec<StoryPart> {
+        match run(vm) {
+            Stop::Beat { beat } => beat.parts,
+            Stop::Ended { last, .. } => last.map(|beat| beat.parts).unwrap_or_default(),
+            other => panic!("{other:?}"),
+        }
+    }
+
+    fn text(words: &str) -> Vec<StoryPart> {
+        let text = [words, "\n"].concat().into_bytes().into();
+        vec![StoryPart::Text { text }]
+    }
+
+    #[test]
+    fn a_story_inside_a_loop_goes_on_in_it_only_where_it_runs_by_the_variables_the_frame_holds() {
+        for (hidden, goes_on_with) in [("__forIdx$", "Two."), ("__forIn_iter$", "After.")] {
+            let mut vm = vm(&looping("__forIdx$", 1));
+            assert_eq!(shown(&mut vm), text("One."));
+            let snapshot = vm.capture(SnapshotKind::Keyframe);
+
+            vm.set_program(&looping(hidden, 2).pack()).unwrap();
+            let exact = vm.restore(snapshot, Placement::Exact);
+            vm.restore(snapshot, Placement::Translated).unwrap();
+
+            let flow = Some("start".into());
+            let refused = Err(RestoreError::Unplaced { flow });
+            let is_kept = goes_on_with == "Two.";
+            assert_eq!(exact, if is_kept { Ok(()) } else { refused });
+            assert_eq!(shown(&mut vm), text(goes_on_with));
+        }
     }
 }

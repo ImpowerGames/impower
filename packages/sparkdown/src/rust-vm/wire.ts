@@ -18,6 +18,7 @@ import type {
   LoadSnapshotFailure,
   Menu,
   ProgramFailure,
+  ProgramSet,
   RestoreFailure,
   RunOptions,
   RunResult,
@@ -27,6 +28,7 @@ import type {
   StartTarget,
   Stop,
   StoryPart,
+  UpdateFailure,
   Value,
   VmOptions,
 } from "../vm";
@@ -56,6 +58,7 @@ const VALUE_MAP = 6;
 
 const FAILURE_MALFORMED = 0;
 const FAILURE_UNKNOWN_FUNCTION = 1;
+const FAILURE_WRONG_BASE = 2;
 
 const MOST_NESTED = 64;
 
@@ -291,8 +294,7 @@ const readStop = (wire: WireReader): Stop => {
   throw new Error(`The Rust VM answered with a stop of kind ${kind}, which this reader does not know.`);
 };
 
-const readFailure = (wire: WireReader): ProgramFailure => {
-  const kind = wire.u8();
+const readFailure = (wire: WireReader, kind = wire.u8()): ProgramFailure => {
   if (kind === FAILURE_MALFORMED) {
     return { kind: "malformed", message: wire.text() };
   }
@@ -313,6 +315,18 @@ const whole = <T>(bytes: Uint8Array, read: (wire: WireReader) => T): T => {
 export const decodeMade = (bytes: Uint8Array): ({ readonly ok: true } & Declared) | Failed<ProgramFailure> =>
   whole(bytes, (wire) =>
     wire.flag() ? { ok: true, ...readDeclared(wire) } : { ok: false, failure: readFailure(wire) },
+  );
+
+const readUpdateFailure = (wire: WireReader): UpdateFailure => {
+  const kind = wire.u8();
+  return kind === FAILURE_WRONG_BASE ? { kind: "wrongBase", message: wire.text() } : readFailure(wire, kind);
+};
+
+export const decodeProgramSet = (bytes: Uint8Array): ProgramSet | Failed<UpdateFailure> =>
+  whole(bytes, (wire) =>
+    wire.flag()
+      ? { ok: true, declarations: wire.flag() ? "rerun" : "carried", ...readDeclared(wire) }
+      : { ok: false, failure: readUpdateFailure(wire) },
   );
 
 export const decodeDeclared = (bytes: Uint8Array): Declared => whole(bytes, readDeclared);

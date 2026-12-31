@@ -397,7 +397,7 @@ mod tests {
         let mut snapshots = Snapshots::default();
         let menu = owned(&mut snapshots, 'a', None);
         let after = owned(&mut snapshots, 'b', None);
-        let choice = Address::from_number(0).unwrap();
+        let choice = Address::from_number(0);
         snapshots.set_after(after, AfterChoice { menu, choice });
         snapshots.set_after(after, AfterChoice { menu, choice });
         snapshots.release(menu);

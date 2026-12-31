@@ -1,6 +1,7 @@
 import { describe, expect, test } from "vitest";
+import type { CorpusStory } from "../corpus/CorpusStory";
 import type { Files } from "../corpus/caseFormat";
-import { lines, mainFile, memoryStory, playOn, run, runText } from "./memoryRecordingHarness";
+import { choicesOf, lines, mainFile, memoryStory, playOn, run, runText } from "./memoryRecordingHarness";
 
 const STEPS = lines(
   "store n = 0",
@@ -111,5 +112,186 @@ describe("a program update", () => {
     story.edit(edited("  Four {n}.", "  Four {n}.\n  Five."));
     expect(story.perform({ op: "loadSave", save: "at-two" })).toMatchObject({ ok: true, report: { exact: true } });
     expect(playOn(story).beats).toEqual(["Three 11.", "Four 111.", "Five."]);
+  });
+});
+
+const LANTERNS = lines(
+  "const LIMITS = { 3, 4 }",
+  "store lit = 0",
+  "store oil = 0",
+  "",
+  "scene start",
+  "  At the gate.",
+  "  for number = 1, 3 do",
+  "    Lantern {number}.",
+  "    & lit = lit + 1",
+  "  end",
+  "  Lit {lit}.",
+  '  -> hall(7, "cold")',
+  "end",
+  "",
+  "scene hall(steps, air)",
+  "  The hall is {air}.",
+  "  ->pour(2)->",
+  "  <- wind(5)",
+  "  choose",
+  "    + Go up",
+  "      Up {steps} steps.",
+  "    + Go down",
+  "      Down {steps} steps.",
+  "  end",
+  "  Done {oil}.",
+  "end",
+  "",
+  "scene pour(cups)",
+  "  Pouring {cups}.",
+  "  & oil = oil + cups",
+  "  Poured {oil}.",
+  "  ->->",
+  "end",
+  "",
+  "scene wind(force)",
+  "  Wind {force}.",
+  "  choose",
+  "    + Shut the door",
+  "      Shut against {force}.",
+  "  end",
+  "  done",
+  "end",
+);
+
+type Replacement = readonly [string, string];
+
+const lanternsWith = (...replacements: readonly Replacement[]): Files =>
+  mainFile(
+    replacements.reduce((text, [from, to]) => {
+      if (!text.includes(from)) {
+        throw new Error(`The script holds no ${from}.`);
+      }
+      return text.replace(from, to);
+    }, LANTERNS),
+  );
+
+const holdAfter = (story: CorpusStory, line: string): void => {
+  for (let runs = 0; runs < 20; runs += 1) {
+    if (runText(story) === line) {
+      story.perform({ op: "captureBeat", kind: "keyframe", as: "held" });
+      return;
+    }
+  }
+  throw new Error(`The story never showed ${line}`);
+};
+
+const goBack = (story: CorpusStory): void => {
+  expect(story.perform({ op: "restore", snapshot: "held", placement: "translated" })).toEqual({ op: "restore", ok: true });
+};
+
+describe("a checkpoint from before a program update", () => {
+  test("in a loop whose code is the same goes on with the pass it was in, through a line that the edit wrote there", (context) => {
+    const story = memoryStory(LANTERNS, context);
+    holdAfter(story, "Lantern 2.");
+    story.edit(lanternsWith(["    & lit = lit + 1", "    & lit = lit + 1\n    Now {lit}."]));
+    goBack(story);
+    expect([runText(story), runText(story), runText(story), runText(story)]).toEqual(["Now 2.", "Lantern 3.", "Now 3.", "Lit 3."]);
+  });
+
+  test("in a loop that is written as another kind of loop goes on with the pass it was in", (context) => {
+    const story = memoryStory(LANTERNS, context);
+    holdAfter(story, "Lantern 2.");
+    story.edit(lanternsWith(["for number = 1, 3 do\n    Lantern {number}.", "while lit < 3 do\n    A lantern."]));
+    goBack(story);
+    expect([runText(story), runText(story)]).toEqual(["A lantern.", "Lit 3."]);
+  });
+
+  test("in a scene whose parameters are other ones begins the scene again, with each parameter bound by its name", (context) => {
+    const story = memoryStory(LANTERNS, context);
+    holdAfter(story, "The hall is cold.");
+    story.edit(
+      lanternsWith(
+        ["scene hall(steps, air)", "scene hall(air, steps, light)"],
+        ["The hall is {air}.", "The hall is {air} {steps} {light}."],
+        ['-> hall(7, "cold")', '-> hall("warm", 8, "dim")'],
+      ),
+    );
+    goBack(story);
+    expect(runText(story)).toBe("The hall is cold 7 nil.");
+  });
+
+  test("in a tunnel whose parameters are other ones goes on after the statement that went there", (context) => {
+    const story = memoryStory(LANTERNS, context);
+    holdAfter(story, "Pouring 2.");
+    story.edit(lanternsWith(["scene pour(cups)", "scene pour(cups, from)"]));
+    goBack(story);
+    expect(playOn(story).beats).toEqual(["Wind 5."]);
+    expect(story.perform({ op: "global", name: "oil" })).toMatchObject({ value: 0 });
+  });
+
+  test("at a menu offers what the program still has of it, and a choice that is taken goes on in the new program", (context) => {
+    const story = memoryStory(LANTERNS, context);
+    holdAfter(story, "Wind 5.");
+    expect(choicesOf(run(story).stop)).toHaveLength(3);
+    story.perform({ op: "capture", kind: "delta", as: "menu" });
+    story.edit(
+      lanternsWith(["    + Go up\n      Up {steps} steps.\n", ""], ["Down {steps} steps.", "Down all {steps} steps."]),
+    );
+    expect(story.perform({ op: "restore", snapshot: "menu", placement: "exact" })).toMatchObject({ ok: false });
+    expect(story.perform({ op: "restore", snapshot: "menu" })).toEqual({ op: "restore", ok: true });
+    story.perform({ op: "choose", index: 1 });
+    expect(playOn(story).beats).toEqual(["Go down", "Down all 7 steps.", "Done 2."]);
+  });
+
+  test("in a scene that was renamed goes on in the scene that has its lines now", (context) => {
+    const story = memoryStory(LANTERNS, context);
+    holdAfter(story, "Poured 2.");
+    story.edit(lanternsWith(["scene hall(", "scene lobby("], ["-> hall(", "-> lobby("]));
+    goBack(story);
+    expect(choicesOf(playOn(story).stop)).toHaveLength(3);
+  });
+
+  test("in a scene that one edit deletes and the next gives back has its place again", (context) => {
+    const story = memoryStory(LANTERNS, context);
+    holdAfter(story, "Pouring 2.");
+    const pour = "scene pour(cups)\n  Pouring {cups}.\n  & oil = oil + cups\n  Poured {oil}.\n  ->->\nend\n";
+    story.edit(lanternsWith(["  ->pour(2)->\n", ""], [pour, ""]));
+    expect(story.perform({ op: "restore", snapshot: "held" })).toEqual({
+      op: "restore",
+      ok: false,
+      failure: { kind: "unplaced", flow: "pour" },
+    });
+    story.edit(mainFile(LANTERNS));
+    goBack(story);
+    expect(runText(story)).toBe("Poured 2.");
+  });
+
+  test("gives the constants what the program gives them, and a global that it does not hold its first value", (context) => {
+    const story = memoryStory(LANTERNS, context);
+    holdAfter(story, "Lantern 2.");
+    story.edit(
+      lanternsWith(
+        ["const LIMITS = { 3, 4 }", "const LIMITS = { 8, 9 }\nstore wicks = 6"],
+        ["Lit {lit}.", "Lit {lit} of {LIMITS[1]} with {wicks}."],
+      ),
+    );
+    goBack(story);
+    expect([runText(story), runText(story)]).toEqual(["Lantern 3.", "Lit 3 of 8 with 6."]);
+  });
+});
+
+describe("the declarations after a program update that changes only a scene", () => {
+  const edit: Replacement = ["At the gate.", "By the gate."];
+
+  test("run again where the story wrote to a constant's table", (context) => {
+    const story = memoryStory(LANTERNS.replace("  At the gate.", "  & LIMITS[1] = 30\n  At the gate."), context);
+    run(story);
+    expect(story.edit(lanternsWith(edit))).toMatchObject({ ok: true, declarations: "rerun" });
+    expect(story.perform({ op: "global", name: "LIMITS" })).toMatchObject({ value: [3, 4] });
+  });
+
+  test("run again where one of them raised a warning, and raise it again", (context) => {
+    const joining = 'function join()\n  display({ text = "A", continues = true })\n  return 6\nend\nstore joined = join()\n';
+    const story = memoryStory(`${joining}${LANTERNS}`, context);
+    run(story);
+    const updated = story.edit(mainFile(`${joining}${LANTERNS.replace(...edit)}`));
+    expect(updated).toMatchObject({ ok: true, declarations: "rerun", diagnostics: [{ severity: "warning" }] });
   });
 });

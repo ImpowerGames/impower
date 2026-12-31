@@ -700,12 +700,11 @@ fn each<'captured, T>(
 mod tests {
     use alloc::collections::BTreeMap;
     use alloc::string::String;
-    use alloc::sync::Arc;
     use alloc::vec;
     use alloc::vec::Vec;
 
     use spark_corpus::{ChoiceMark, Code, Function, Packed, Scene, Statement};
-    use spark_program::{CaptureForm, IntrinsicOp, Program};
+    use spark_program::{CaptureForm, IntrinsicOp};
 
     use crate::fixture::{Silent, called, local_function, number, run, vm};
     use crate::heap::{CellId, Closure, Counts, Table, TableId};
@@ -1530,26 +1529,28 @@ mod tests {
     }
 
     #[test]
-    fn a_snapshot_of_another_program_has_no_place_and_says_which_flow_it_stood_in() {
+    fn a_snapshot_has_no_place_in_a_program_without_the_flow_it_stood_in_and_names_that() {
         let mut vm = counting();
         run(&mut vm);
         let snapshot = vm.capture(SnapshotKind::Keyframe);
         vm.end();
         let nowhere = vm.capture(SnapshotKind::Keyframe);
         let mut packed = Packed::new();
-        packed.scene(&[Statement::new(&line("Another."))]);
-        vm.story.program = Arc::new(Program::from_bytes(&packed.pack()).unwrap());
+        let another = [Statement::new(&line("Another."))];
+        packed.add_scene(Scene::named("elsewhere", &another));
+        vm.set_program(&packed.pack()).unwrap();
 
         for placement in [Placement::Translated, Placement::Exact] {
             assert!(!vm.can_restore(snapshot, placement));
             let flow = Some(String::from("start"));
             let restored = vm.restore(snapshot, placement);
             assert_eq!(restored, Err(RestoreError::Unplaced { flow }));
-            let restored = vm.restore(nowhere, placement);
-            assert_eq!(restored, Err(RestoreError::Unplaced { flow: None }));
+            assert_eq!(vm.restore(nowhere, placement), Ok(()));
         }
-        let loaded = vm.load_snapshot(snapshot);
-        assert_eq!(loaded, Err(LoadSnapshotError::Unloadable));
+        for unloadable in [snapshot, nowhere] {
+            let loaded = vm.load_snapshot(unloadable);
+            assert_eq!(loaded, Err(LoadSnapshotError::Unloadable));
+        }
     }
 
     /// What each table and each cell holds as a caller expects it: the number and the other table under the keys 1 and 2 of a table, and the value of a cell.

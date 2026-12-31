@@ -1,6 +1,16 @@
+at-a-menu-offers-what-the-program-still-has-of-it-and-a-choice-d916147e
+gives-the-constants-what-the-program-gives-them-and-a-global-th-d5ffe063
+in-a-loop-that-is-written-as-another-kind-of-loop-goes-on-with-b1e30663
+in-a-loop-whose-code-is-the-same-goes-on-with-the-pass-it-was-i-3eca1d68
+in-a-scene-that-one-edit-deletes-and-the-next-gives-back-has-it-b9248787
+in-a-scene-that-was-renamed-goes-on-in-the-scene-that-has-its-lines-now
+in-a-scene-whose-parameters-are-other-ones-begins-the-scene-aga-674ea087
+in-a-tunnel-whose-parameters-are-other-ones-goes-on-after-the-s-fcb844f4
 keeps-the-history-and-a-checkpoint-taken-before-it-restores-exa-a73ef5f8
 leaves-a-checkpoint-in-a-flow-it-deleted-unplaced-naming-the-flow
 leaves-a-checkpoint-whose-statement-was-emitted-again-to-be-tra-8329fce4
+run-again-where-one-of-them-raised-a-warning-and-raise-it-again
+run-again-where-the-story-wrote-to-a-constant-s-table
 that-changes-a-function-a-declaration-calls-runs-the-declarations-again
 that-changes-a-global-s-initial-value-runs-the-declarations-again
 that-changes-no-code-a-declaration-runs-carries-the-declared-gl-64ce6103

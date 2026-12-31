@@ -248,3 +248,334 @@ fn defines_function(chunk: &Chunk) -> bool {
         at != Some(&Instruction::Visit(export.symbol))
     })
 }
+
+#[cfg(test)]
+mod tests {
+    use alloc::collections::BTreeMap;
+    use alloc::sync::Arc;
+    use alloc::vec;
+    use alloc::vec::Vec;
+
+    use spark_corpus::{Code, Function, Packed, Scene, Statement};
+    use spark_program::{IntrinsicOp, Program, UpdateError};
+
+    use super::{Declarations, declares_alike};
+    use crate::error::{LinkError, SetProgramError};
+    use crate::fixture::{Silent, called, number, run, text, vm};
+    use crate::heap::Tracking;
+    use crate::refs::ValueRef;
+    use crate::snapshot::{Placement, SnapshotKind};
+    use crate::value::{SurfaceValue, Value};
+    use crate::vm::{RunOptions, Status, Stop, Vm};
+
+    /// The code that writes `words` as a line.
+    fn line(words: &str) -> Statement {
+        Statement::new(&[Code::text(words), Code::Newline])
+    }
+
+    /// A statement that adds 1 to the global `n`, and one that shows it.
+    fn counted() -> [Statement; 2] {
+        let add = [
+            Code::get("n"),
+            Code::Int(1),
+            Code::Intrinsic(IntrinsicOp::Add),
+            Code::global("n"),
+        ];
+        let show = [Code::get("n"), Code::Out, Code::Newline];
+        [Statement::new(&add), Statement::new(&show)]
+    }
+
+    /// The declaration of the global `name` as `value`.
+    fn store(name: &str, value: Code) -> Statement {
+        Statement::new(&[value, Code::global(name)])
+    }
+
+    /// A story of three counted lines, a function `twice` that a global holds, and the scenes `more` after its own.
+    fn story(more: &[&str]) -> Packed {
+        let mut story = Packed::new();
+        story.scene(&[counted(), counted(), counted()].concat());
+        let twice = [
+            Code::get("n"),
+            Code::get("n"),
+            Code::Intrinsic(IntrinsicOp::Add),
+            Code::Return,
+        ];
+        story.function(Function::named("twice").body(&twice));
+        story.declare(store("n", Code::Int(0)));
+        story.declare(store("f", Code::sym("twice")));
+        for name in more {
+            story.add_later(Scene::named(name, &[line(name)]));
+        }
+        story
+    }
+
+    /// The VM of [`story`], whose story stands inside its second line.
+    fn inside_a_line() -> Vm<Silent> {
+        let mut vm = vm(&story(&[]));
+        run(&mut vm);
+        let mut options = RunOptions::default();
+        options.steps = Some(6);
+        assert_eq!(vm.run(&options).stop, Stop::StepLimit);
+        assert_eq!(vm.standing().status, Status::Paused);
+        vm
+    }
+
+    /// Everything that the story of `vm` does from where it stands.
+    fn played_on(vm: &mut Vm<Silent>) -> Vec<Stop> {
+        let mut stops = Vec::new();
+        while !matches!(stops.last(), Some(Stop::Ended { .. })) {
+            stops.push(run(vm));
+        }
+        stops
+    }
+
+    /// What the global `name` holds.
+    fn held(vm: &mut Vm<Silent>, name: &str) -> Value {
+        let story = &mut vm.story;
+        let name = story.heap.intern(name.as_bytes());
+        let slot = story.globals.slot_of(name).unwrap();
+        story.globals.get(slot, &story.heap).unwrap()
+    }
+
+    /// The reference that names what the global `name` holds.
+    fn given_out(vm: &mut Vm<Silent>, name: &str) -> ValueRef {
+        let held = held(vm, name);
+        vm.story.refs.ref_of(&vm.story.heap, held)
+    }
+
+    #[test]
+    fn an_update_that_is_declined_leaves_the_story_inside_the_line_it_was_in() {
+        let area = "program-updates";
+        let case = "in-a-scene-that-one-edit-deletes-and-the-next-gives-back-has-it-b9248787";
+        let of_another = spark_corpus::updates(area, case).unwrap().remove(1).update;
+        let mut unknown = story(&["unlinked"]);
+        unknown.function(Function::named("odd").body(&[Code::run_std("no such", 0)]));
+        let mut unread = story(&[]).pack();
+        unread.truncate(50);
+
+        let expected = played_on(&mut inside_a_line());
+        let declined: [(&[u8], fn(&SetProgramError) -> bool); 3] = [
+            (&of_another, |error| {
+                matches!(
+                    error,
+                    SetProgramError::Update(UpdateError::WrongBase { .. })
+                )
+            }),
+            (&unread, |error| {
+                matches!(error, SetProgramError::Update(UpdateError::Malformed(_)))
+            }),
+            (&unknown.pack(), |error| {
+                matches!(
+                    error,
+                    SetProgramError::Link(LinkError::UnknownFunction { .. })
+                )
+            }),
+        ];
+        for (update, is_why) in declined {
+            let mut vm = inside_a_line();
+            let (standing, program) = (vm.standing(), Arc::clone(vm.program()));
+
+            let error = vm.set_program(update).unwrap_err();
+
+            assert!(is_why(&error), "{error}");
+            assert_eq!(vm.standing(), standing);
+            assert!(Arc::ptr_eq(vm.program(), &program));
+            assert_eq!(played_on(&mut vm), expected);
+        }
+    }
+
+    #[test]
+    fn a_function_given_out_after_each_of_many_updates_is_one_reference() {
+        let names = ["a", "b", "c", "d", "e", "f", "g", "h"];
+        let mut vm = vm(&story(&[]));
+        let mut given = Vec::new();
+        let mut held = Vec::new();
+        for count in 1..=names.len() {
+            let update = story(&names[..count]).pack();
+            let (declarations, _) = vm.set_program(&update).unwrap();
+            assert_eq!(declarations, Declarations::Carried);
+            given.push(given_out(&mut vm, "f"));
+            run(&mut vm);
+            held.push(vm.story.refs.len());
+        }
+
+        assert!(given.iter().all(|id| *id == given[0]));
+        assert!(held.iter().all(|entries| *entries == held[0]));
+    }
+
+    #[test]
+    fn a_function_given_out_after_each_of_many_updates_that_renumber_it_is_one_reference_at_a_time()
+    {
+        let mut vm = vm(&story(&[]));
+        let mut held = Vec::new();
+        for round in 0..8 {
+            let start = Function::named("first").body(&[Code::Return]);
+            let mut other = Packed::new();
+            if round % 2 == 0 {
+                other.function(start);
+            }
+            let twice = [Code::Int(round), Code::Return];
+            other.function(Function::named("twice").body(&twice));
+            other.declare(store("f", Code::sym("twice")));
+            let (declarations, _) = vm.set_program(&other.pack_anew(&story(&[]))).unwrap();
+            assert_eq!(declarations, Declarations::Rerun);
+            given_out(&mut vm, "f");
+            held.push(vm.story.refs.len());
+        }
+
+        assert!(held.iter().all(|held| *held == 1), "{held:?}");
+    }
+
+    #[test]
+    fn the_globals_carry_over_an_update_that_adds_a_scene_and_the_story_begins_again() {
+        let mut vm = vm(&story(&[]));
+        run(&mut vm);
+        run(&mut vm);
+
+        let (declarations, declared) = vm.set_program(&story(&["more"]).pack()).unwrap();
+
+        assert_eq!(declarations, Declarations::Carried);
+        assert!(declared.diagnostics.is_empty() && declared.conditions.is_empty());
+        assert_eq!(vm.standing().status, Status::Ready);
+        assert_eq!(vm.global("n"), Ok(number(2.0)));
+        run(&mut vm);
+        assert_eq!(vm.global("n"), Ok(number(3.0)));
+        assert_eq!(called(&mut vm, "twice"), Ok(vec![number(6.0)]));
+    }
+
+    #[test]
+    fn the_declarations_run_again_where_one_of_them_or_a_function_is_another_one() {
+        let changed_function = {
+            let mut changed = Packed::new();
+            changed.scene(&[counted(), counted(), counted()].concat());
+            changed.function(Function::named("twice").body(&[Code::get("n"), Code::Return]));
+            changed.declare(store("n", Code::Int(0)));
+            changed.declare(store("f", Code::sym("twice")));
+            changed
+        };
+        let mut one_more = story(&[]);
+        one_more.declare(store("late", Code::Int(7)));
+
+        for update in [changed_function, one_more] {
+            let mut vm = vm(&story(&[]));
+            run(&mut vm);
+            let given = given_out(&mut vm, "f");
+
+            let (declarations, _) = vm.set_program(&update.pack()).unwrap();
+
+            assert_eq!(declarations, Declarations::Rerun);
+            assert_eq!(vm.global("n"), Ok(number(0.0)));
+            assert!(!vm.story.refs.hold(&vm.story.heap, &given));
+        }
+    }
+
+    #[test]
+    fn a_program_declares_alike_only_where_everything_a_declaration_can_run_is_the_same() {
+        let read = |story: &Packed| Program::from_bytes(&story.pack()).unwrap();
+        let was = read(&story(&[]));
+        assert!(declares_alike(&was, &read(&story(&["more"]))));
+        let mut helped = story(&[]);
+        helped.function(Function::named("help"));
+        assert!(!declares_alike(&was, &read(&helped)));
+        let anew = story(&[]).pack_anew(&story(&[]));
+        assert!(!declares_alike(&was, &Program::from_bytes(&anew).unwrap()));
+    }
+
+    #[test]
+    fn write_tracking_is_off_after_an_update_and_the_changed_set_is_empty() {
+        let mut vm = vm(&story(&[]));
+        vm.story.heap.track_writes(Tracking::On);
+        run(&mut vm);
+
+        vm.set_program(&story(&["more"]).pack()).unwrap();
+
+        assert!(vm.story.heap.take_changed().is_empty());
+        run(&mut vm);
+        assert!(vm.story.heap.take_changed().is_empty());
+    }
+
+    #[test]
+    fn a_function_that_a_snapshot_holds_is_the_same_one_once_an_update_gave_its_symbol_another_id()
+    {
+        let mut vm = vm(&story(&[]));
+        run(&mut vm);
+        let snapshot = vm.capture(SnapshotKind::Keyframe);
+        let mut anew = Packed::new();
+        let shown = [
+            Code::get("f"),
+            Code::sym("twice"),
+            Code::Intrinsic(IntrinsicOp::Equal),
+            Code::Return,
+        ];
+        anew.function(Function::named("same").body(&shown));
+        let mut later = anew.clone();
+        for part in [&mut anew, &mut later] {
+            part.scene(&[counted(), counted(), counted()].concat());
+            part.function(Function::named("twice").body(&[Code::Int(5), Code::Return]));
+            part.declare(store("n", Code::Int(0)));
+            part.declare(store("f", Code::Int(0)));
+        }
+
+        vm.set_program(&anew.pack_anew(&story(&[]))).unwrap();
+        vm.restore(snapshot, Placement::Translated).unwrap();
+
+        assert_eq!(vm.global("n"), Ok(number(1.0)));
+        assert_eq!(called(&mut vm, "same"), Ok(vec![SurfaceValue::Bool(true)]));
+    }
+
+    #[test]
+    fn a_function_that_the_program_no_longer_has_keeps_its_name_and_is_no_other() {
+        let mut vm = vm(&story(&[]));
+        run(&mut vm);
+        let snapshot = vm.capture(SnapshotKind::Keyframe);
+        let mut without = Packed::new();
+        without.scene(&[counted(), counted(), counted()].concat());
+        without.declare(store("n", Code::Int(0)));
+        without.declare(store("f", Code::Int(0)));
+
+        vm.set_program(&without.pack_anew(&story(&[]))).unwrap();
+        vm.restore(snapshot, Placement::Translated).unwrap();
+
+        let Value::Symbol(symbol) = held(&mut vm, "f") else {
+            panic!("the global holds the function")
+        };
+        assert_eq!(vm.story.lost.label(symbol), Some(&b"twice"[..]));
+        assert_eq!(vm.global("n"), Ok(number(1.0)));
+    }
+
+    #[test]
+    fn a_snapshot_comes_back_through_every_version_that_was_played_since() {
+        let mut vm = vm(&story(&[]));
+        let mut taken = BTreeMap::new();
+        for (round, names) in [&[][..], &["a"], &["a", "b"], &["a", "b", "c"]]
+            .iter()
+            .enumerate()
+        {
+            vm.set_program(&story(names).pack()).unwrap();
+            for _ in 0..=round % 3 {
+                run(&mut vm);
+            }
+            taken.insert(vm.capture(SnapshotKind::Delta), vm.global("n").unwrap());
+        }
+        for (snapshot, held) in taken.iter().chain(taken.iter().rev()) {
+            vm.restore(*snapshot, Placement::Exact).unwrap();
+            assert_eq!(vm.global("n"), Ok(held.clone()));
+            vm.reset(Some(1));
+        }
+    }
+
+    #[test]
+    fn a_global_that_the_snapshot_does_not_hold_has_what_its_declaration_gave_it() {
+        let mut vm = vm(&story(&[]));
+        run(&mut vm);
+        let snapshot = vm.capture(SnapshotKind::Keyframe);
+        let mut more = story(&[]);
+        more.declare(store("late", Code::str("first")));
+
+        vm.set_program(&more.pack()).unwrap();
+        vm.restore(snapshot, Placement::Translated).unwrap();
+
+        assert_eq!(vm.global("late"), Ok(text("first")));
+        assert_eq!(vm.global("n"), Ok(number(1.0)));
+    }
+}

@@ -120,8 +120,9 @@ const surfaceOf =
       return created;
     }
     const snapshots: VmSnapshots = created.vm;
-    const vm: Pick<Vm, "standing" | "stack" | "run" | "start" | "choose" | "end" | "reset" | "call" | "global"> = {
+    const vm: Pick<Vm, "setProgram" | "standing" | "stack" | "run" | "start" | "choose" | "end" | "reset" | "call" | "global"> = {
       ...snapshots,
+      setProgram: (update) => created.vm.setProgram(update),
       standing: () => created.vm.standing(),
       stack: () => created.vm.stack(),
       choose: (index) => created.vm.choose(index),

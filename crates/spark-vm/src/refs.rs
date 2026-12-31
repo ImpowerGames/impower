@@ -573,6 +573,12 @@ impl Refs {
         self.handed.clear();
     }
 
+    /// How many tables and functions have an id.
+    #[cfg(test)]
+    pub(crate) fn len(&self) -> usize {
+        self.named.keys().len()
+    }
+
     /// The id of `named`, which is the one it was given before while it has one.
     fn id_of(&mut self, named: Named) -> Key {
         if let Some(id) = self.ids.get(&named) {
@@ -813,24 +819,49 @@ mod tests {
     }
 
     #[test]
-    fn a_function_of_the_program_or_the_library_is_held_whatever_the_heap_frees() {
+    fn a_function_of_the_library_is_named_for_good() {
         let mut heap = Heap::new();
         let mut refs = Refs::new();
-        let functions = [
-            Value::Symbol(SymbolRef::new(4, 1)),
-            Value::Builtin(BuiltinId::at(0)),
-        ];
-        let given = functions.map(|function| refs.ref_of(&heap, function));
+        let function = Value::Builtin(BuiltinId::at(0));
+        let given = refs.ref_of(&heap, function);
         refs.begin_run();
 
         heap.collect(&refs);
         refs.forget_freed(&heap);
 
-        let named = given
-            .each_ref()
-            .map(|reference| refs.function(&heap, function_id(reference)));
-        assert_eq!(named, functions.map(Some));
-        assert!(given.iter().all(|reference| refs.hold(&heap, reference)));
+        assert_eq!(refs.function(&heap, function_id(&given)), Some(function));
+        assert!(refs.hold(&heap, &given));
+    }
+
+    #[test]
+    fn a_function_of_the_program_is_named_while_a_value_or_a_holder_names_it() {
+        let mut heap = Heap::new();
+        let mut refs = Refs::new();
+        let function = Value::Symbol(SymbolRef::new(4, 1));
+        let given = refs.ref_of(&heap, function);
+        let named = |refs: &Refs, heap: &Heap| refs.function(heap, function_id(&given));
+        assert!(refs.hold(&heap, &given));
+        refs.begin_run();
+        heap.collect(&refs);
+        refs.forget_freed(&heap);
+        assert_eq!(named(&refs, &heap), Some(function));
+
+        let mut table = Table::new();
+        table.set(Value::Number(1.0), function).unwrap();
+        let table = heap.new_table(table);
+        let holder = refs.ref_of(&heap, Value::Table(table));
+        assert!(refs.hold(&heap, &holder));
+        refs.release(&given);
+        refs.begin_run();
+        heap.collect(&refs);
+        refs.forget_freed(&heap);
+        assert_eq!(named(&refs, &heap), Some(function));
+
+        refs.release(&holder);
+        heap.collect(&refs);
+        refs.forget_freed(&heap);
+        assert_eq!(named(&refs, &heap), None);
+        assert_ne!(refs.ref_of(&heap, function), given);
     }
 
     #[test]

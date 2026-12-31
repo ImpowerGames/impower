@@ -438,7 +438,8 @@ mod tests {
         }
 
         fn go_back(&mut self, to: SnapshotId) {
-            self.history.go_back(&mut self.snapshots, to, self.executed);
+            self.history
+                .go_back(&mut self.snapshots, to, self.executed, Some);
         }
     }
 
