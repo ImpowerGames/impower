@@ -26,11 +26,12 @@ variables:
     ]
 
   # lookaround: Write owns an unspaced write (`@hud: text`,
-  # `@hud.panel: text`), whose target is a name or a dotted name path glued
-  # to the `@` and followed by a `:`. Luau never follows an attribute with
-  # a `.` or a `:`, so that line is a write, and LuauFunctionAttributes
-  # owns any other line that begins with `@` glued to a name or a `[`. A
-  # spaced write (`@ hud: text`) never begins an attribute.
+  # `@hud.panel: text`, `@hud#left: text`), whose target is one word of
+  # LUAU_WRITE_TARGET_NAME_CHARACTER glued to the `@` and followed by a `:`.
+  # Luau never follows an attribute with a `.`, a `#`, a single `-` or a
+  # `:`, so that line is a write, and LuauFunctionAttributes owns any other
+  # line that begins with `@` glued to a name or a `[`. A spaced write
+  # (`@ hud: text`) never begins an attribute.
   LUAU_ATTRIBUTE_LINE_START: (?={{LUAU_ATTRIBUTE_NOT_WRITE}})
 
   # lookaround: as `LUAU_KEYWORD_ON_COLON_LINE_AHEAD`'s, and `do` and `then` are left to the condition that may hold the line.
@@ -146,6 +147,21 @@ variables:
     - '[.]'
     - '{{LUAU_WORD}}'
     - '{{WS}}*{{LUAU_LEVEL_BLOCK_COMMENT}}*{{LUAU_UNRESERVED_IDENTIFIER}}'
+
+  LUAU_PICTURE_OPTION_WORD: '[a-zA-Z0-9]+(_[a-zA-Z0-9]+)*'
+
+  LUAU_PICTURE_OPTION: '[:]{{LUAU_PICTURE_OPTION_WORD}}([.]{{LUAU_PICTURE_OPTION_WORD}})?'
+
+  # lookaround: as for LuauPictureReference, a `:` or `.` after the last word is read only where the value ends.
+  LUAU_SURPLUS_PICTURE_OPTION: '[.]{{LUAU_PICTURE_OPTION_WORD}}([:.]{{LUAU_PICTURE_OPTION_WORD}})*([:.](?={{WS}}*{{LUAU_PICTURE_END}}))?'
+
+  LUAU_PICTURE_OPTION_GOES_ON:
+    - '[:.]?{{LUAU_NAME_GOES_ON}}'
+    - '{{LUAU_METHOD_TRIVIA}}{{LUAU_FUNCTION_CALL_START}}'
+
+  LUAU_PICTURE_END:
+    - '{{LUAU_LINE_END_OR_COMMENT}}'
+    - '[)\]},;]'
 
   LUAU_OPERAND_WORD_BEHIND:
     - '[\w.]'
@@ -324,7 +340,7 @@ repository:
       LuauOperatorMissingOperand, LuauArithmeticOperation, LuauCompareOperation, LuauConcatOperation,
       LuauLengthOperation, LuauLogicalOperation, LuauTypeCastOperation, LuauParenthetical, LuauAttributedFunctionValue,
       LuauAttributeList, LuauAttribute, LuauNumber, LuauString, LuauBoolean, LuauNil, LuauKeyword, LuauNewExpression,
-      LuauAccessPath, LuauExpressionKeywordMethodAccessor, LuauTable, LuauChainedFunctionCall,
+      LuauPictureReference, LuauAccessPath, LuauExpressionKeywordMethodAccessor, LuauTable, LuauChainedFunctionCall,
       LuauChainedPropertyAccess, LuauTypeAnnotationOperation
     ]
 
@@ -480,6 +496,20 @@ repository:
     tag: variableName
     name: variable.other.readwrite.unit.luau
     match: (?<!\.)[.][.][.](?!\.)
+
+  # lookaround: LuauAccessPath begins on the same `image.`, so no order, split or parent `end:` separates the two. It keeps a `:` whose call arguments start on its line, and a word that goes on past an option stops the match from backing off to a part of what is written. A `:` or `.` after the last option is this rule's own only where the value ends, since LuauTypeCastOperation, LuauConcatOperation and LuauTypeAnnotationOperation read the others.
+  LuauPictureReference:
+    match: (?<#LuauVariableName>image)(?<#LuauAccessorOperator>[.])(?<#LuauPropertyName>{{LUAU_IDENTIFIER}})(?<#AssetCommandFilter>{{LUAU_PICTURE_OPTION}}+)(?<#LuauSurplusPictureOption>{{LUAU_SURPLUS_PICTURE_OPTION}})?(?!{{LUAU_PICTURE_OPTION_GOES_ON}})((?<#LuauUnfinishedPictureOption>[:.])(?={{WS}}*{{LUAU_PICTURE_END}}))?{{LUAU_VALUE_OPERATOR_AHEAD}}
+
+  LuauSurplusPictureOption:
+    tag: invalid
+    name: invalid.illegal.luau
+    match: '{{LUAU_SURPLUS_PICTURE_OPTION}}'
+
+  LuauUnfinishedPictureOption:
+    tag: invalid
+    name: invalid.illegal.luau
+    match: '[:.]'
 
   # lookaround: LuauKeyword reads a word that ends a value, and a header's word is the story's.
   LuauAccessPath:

@@ -38,7 +38,7 @@ sparkdown [0..903]
  │   │       │   │   │       │   ├─ Newline [28..29]: "\n"
  │   │       │   │   │       │   ├─ Whitespace [29..33]: "    "
  │   │       │   │   │       │   ├─ LuauStructInvalidHeader [33..37]
- │   │       │   │   │       │   │   └─ LuauStructInvalidHeader_c2 [36..37]
+ │   │       │   │   │       │   │   └─ LuauStructInvalidHeader_c1 [36..37]
  │   │       │   │   │       │   │       └─ LuauStructInvalidColon [36..37]: ":"
  │   │       │   │   │       │   ├─ Newline [37..38]: "\n"
  │   │       │   │   │       │   ├─ Whitespace [38..42]: "    "

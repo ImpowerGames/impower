@@ -36,14 +36,14 @@ fn display(context: &mut NativeContext<'_>) -> Result<usize, NativeFault> {
     };
     let table = join_parts(context, table)?;
     let table = join_line(context, table)?;
-    show_tags(context, table);
-    context.show(table);
-    if !says(context, table, b"open") {
-        let end = if says(context, table, b"glue") {
+    show_tags(context, table)?;
+    context.show(table)?;
+    if !says(context, table, b"open")? {
+        let end = if says(context, table, b"glue")? {
             LineEnd::Offered
-        } else if says(context, table, b"caption") {
+        } else if says(context, table, b"caption")? {
             LineEnd::Held
-        } else if says(context, table, b"extend") {
+        } else if says(context, table, b"extend")? {
             LineEnd::Extended
         } else {
             LineEnd::Written
@@ -54,24 +54,24 @@ fn display(context: &mut NativeContext<'_>) -> Result<usize, NativeFault> {
 }
 
 /// `__unjoined()` warns that a line which begins with `..` joins no line, where the compiler has found that none can come before it.
-#[expect(
-    clippy::unnecessary_wraps,
-    reason = "a library function returns a result, whether or not it can fail"
-)]
 fn unjoined(context: &mut NativeContext<'_>) -> Result<usize, NativeFault> {
-    context.warn(NOT_JOINED);
+    context.warn(NOT_JOINED.as_bytes())?;
     Ok(0)
 }
 
 /// What `table` holds under the string `key`.
-fn entry(context: &mut NativeContext<'_>, table: TableId, key: &[u8]) -> Value {
-    let key = context.string(key);
-    context.raw_get(table, key)
+fn entry(
+    context: &mut NativeContext<'_>,
+    table: TableId,
+    key: &[u8],
+) -> Result<Value, NativeFault> {
+    let key = context.string(key)?;
+    Ok(context.raw_get(table, key))
 }
 
 /// Whether `table` holds true under the string `key`.
-fn says(context: &mut NativeContext<'_>, table: TableId, key: &[u8]) -> bool {
-    entry(context, table, key) == Value::Bool(true)
+fn says(context: &mut NativeContext<'_>, table: TableId, key: &[u8]) -> Result<bool, NativeFault> {
+    Ok(entry(context, table, key)? == Value::Bool(true))
 }
 
 /// The table to write to in the place of `table`: itself, or a copy where it is frozen, which stands in the call's first slot from then on.
@@ -96,29 +96,29 @@ fn in_order(context: &mut NativeContext<'_>, table: TableId) -> Vec<Value> {
 
 /// Joins the `parts` of `table` into its `text`, and the tags among them into its `tags`, and gives the table that holds them. A table with no `parts` is given back as it is.
 fn join_parts(context: &mut NativeContext<'_>, table: TableId) -> Result<TableId, NativeFault> {
-    let Value::Table(parts) = entry(context, table, b"parts") else {
+    let Value::Table(parts) = entry(context, table, b"parts")? else {
         return Ok(table);
     };
     let parts = in_order(context, parts);
     let mut tags = Vec::new();
     for part in &parts {
         if let Value::Table(part) = part {
-            let tag = entry(context, *part, b"tag");
+            let tag = entry(context, *part, b"tag")?;
             if context.bytes(tag).is_some() {
                 tags.push(tag);
             }
         }
     }
     let table = writable(context, table)?;
-    let text = context.story_text(&parts);
-    let key = context.string(b"text");
+    let text = context.story_text(&parts)?;
+    let key = context.string(b"text")?;
     context.raw_set(table, key, text)?;
     if !tags.is_empty() {
         let listed = context.new_table(tags.len(), 0)?;
         for (tag, place) in tags.into_iter().zip(1_u32..) {
             context.raw_set(listed, Value::Number(f64::from(place)), tag)?;
         }
-        let key = context.string(b"tags");
+        let key = context.string(b"tags")?;
         context.raw_set(table, key, Value::Table(listed))?;
     }
     Ok(table)
@@ -126,23 +126,24 @@ fn join_parts(context: &mut NativeContext<'_>, table: TableId) -> Result<TableId
 
 /// Joins the line that `table` shows to the line before it where the table says that it `continues`, and gives the table to show. Where it joins none, the script is warned and the table shown says nothing of it.
 fn join_line(context: &mut NativeContext<'_>, table: TableId) -> Result<TableId, NativeFault> {
-    if !says(context, table, b"continues") || context.join_line() {
+    if !says(context, table, b"continues")? || context.join_line() {
         return Ok(table);
     }
-    context.warn(NOT_JOINED);
+    context.warn(NOT_JOINED.as_bytes())?;
     let table = writable(context, table)?;
-    let key = context.string(b"continues");
+    let key = context.string(b"continues")?;
     context.raw_set(table, key, Value::Nil)?;
     Ok(table)
 }
 
 /// Writes the strings among the `tags` of `table` as the beat's tags.
-fn show_tags(context: &mut NativeContext<'_>, table: TableId) {
-    if let Value::Table(tags) = entry(context, table, b"tags") {
+fn show_tags(context: &mut NativeContext<'_>, table: TableId) -> Result<(), NativeFault> {
+    if let Value::Table(tags) = entry(context, table, b"tags")? {
         for tag in in_order(context, tags) {
-            context.show_tag(tag);
+            context.show_tag(tag)?;
         }
     }
+    Ok(())
 }
 
 #[cfg(test)]

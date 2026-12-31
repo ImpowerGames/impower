@@ -101,7 +101,7 @@ fn shown(context: &mut NativeContext<'_>) -> Result<usize, NativeFault> {
             shown.join(" ")
         }
     };
-    let line = context.string(line.as_bytes());
+    let line = context.string(line.as_bytes())?;
     context.push(line);
     Ok(1)
 }
@@ -176,5 +176,5 @@ fn a_library_function_gives_what_the_official_luau_vm_gives_for_every_recorded_c
         .map(|((call, recorded), given)| format!("{call} {given}, and Luau {recorded}"))
         .collect();
     assert_eq!(differences, Vec::<String>::new());
-    assert!(cases.len() > 2300, "{} cases", cases.len());
+    assert!(cases.len() > 8300, "{} cases", cases.len());
 }

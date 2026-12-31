@@ -1,8 +1,9 @@
 import type { StoryStatement } from "../../analysis-backend/contract";
-import { globalsIn } from "../typecheck/bridge/definitionShapes";
+import { globalsIn, typeNamesIn } from "../typecheck/bridge/definitionShapes";
 import { STORY_LINES, type UnitStory } from "../typecheck/bridge/LuauDocumentChecker";
 import type { LuauAstUnit, LuauAstUnits } from "../typecheck/bridge/readLuauAst";
 import {
+  AstExprGlobal,
   AstExprIndexExpr,
   AstExprIndexName,
   AstExprLocal,
@@ -12,11 +13,13 @@ import {
   AstStatExpr,
   AstStatFor,
   AstStatForIn,
+  AstStatFunction,
   AstStatIf,
   AstStatLocal,
   AstStatLocalFunction,
   AstStatRepeat,
   AstStatReturn,
+  AstStatTypeAlias,
   AstStatWhile,
   visitAst,
   type AstExpr,
@@ -38,7 +41,7 @@ interface Place {
 
 type Unfinished = Pick<UnfinishedDisplay, "unfinished" | "members">;
 
-export type PlacedStatement = Place & ({ expr: AstExpr; line: number; displayed: boolean } | (Unfinished & { line: number }) | { forgotten: AstLocal[] });
+export type PlacedStatement = Place & ({ expr: AstExpr; line: number; displayed: boolean; isOfUnfinished: boolean } | (Unfinished & { line: number }) | { forgotten: AstLocal[] });
 
 interface AssignedLocal {
   local: AstLocal;
@@ -113,15 +116,27 @@ export function isWithin(sorted: readonly NameRange[], { from, to }: NameRange):
   return lo > 0 && to <= sorted[lo - 1]!.to;
 }
 
-export function placeStory({ flows, emptyFlows, definitions, flowRanges }: LuauAstUnits, { outside, displayed, unfinished, choices }: DocumentLintFacts, starts: number[]): Map<LuauAstUnit, PlacedStatement[]> {
+function namesDeclaredIn({ root }: LuauAstUnit): Set<string> {
+  return new Set(
+    root.body.flatMap((stat) => {
+      if (stat instanceof AstStatFunction) return stat.name instanceof AstExprGlobal ? [stat.name.name] : [];
+      if (stat instanceof AstStatLocal) return stat.vars.map(({ name }) => name);
+      return stat instanceof AstStatTypeAlias ? [stat.name] : [];
+    }),
+  );
+}
+
+export function placeStory({ prelude, flows, emptyFlows, definitions, flowRanges }: LuauAstUnits, { outside, displayed, unfinished, choices }: DocumentLintFacts, starts: number[]): Map<LuauAstUnit, PlacedStatement[]> {
   const placed = new Map<LuauAstUnit, PlacedStatement[]>();
   const document = new Offsets(starts, undefined);
   const flowsByStart = new Map([...flows, ...emptyFlows].map((flow) => [flow.header?.from, flow.withArms ?? flow]));
   const typedFlowsByStart = new Map(definitions.flatMap((unit) => (unit.header ? [[unit.header.from, unit.withArms ?? unit] as const] : [])));
   const assigned = new Map<LuauAstUnit, AssignedLocal[]>();
-  const points: { offset: number; expr?: AstExpr; line?: number; shown?: NameRange; unread?: Unfinished; choice?: NameRange }[] = [
+  const declared = namesDeclaredIn(prelude);
+  const needsFlow = (expr: AstExpr, locals: Place["locals"]) => globalsIn(expr).some(({ name }) => locals.has(name) || declared.has(name)) || [...typeNamesIn(expr)].some((name) => declared.has(name));
+  const points: { offset: number; expr?: AstExpr; line?: number; shown?: NameRange; unread?: Unfinished; display?: NameRange; choice?: NameRange }[] = [
     ...displayed.map(({ expr, line, from, to }) => ({ offset: from, expr, line, shown: { from, to } })),
-    ...unfinished.map(({ unfinished, members, line, from }) => ({ offset: from, unread: { unfinished, members }, line })),
+    ...unfinished.map(({ unfinished, members, line, from, to }) => ({ offset: from, unread: { unfinished, members }, line, display: { from, to } })),
     ...choices.map((choice) => ({ offset: choice.to, choice })),
     ...outside.flatMap(({ expr, statements, method, ignored }) =>
       statements || method || ignored || !readsMember(expr) ? [] : [{ offset: document.of(expr.location.begin), expr }],
@@ -142,8 +157,9 @@ export function placeStory({ flows, emptyFlows, definitions, flowRanges }: LuauA
     if (place && forgotten.length) add(unit, { ...place, forgotten });
   };
   const read: NameRange[] = [];
+  const notFinished: NameRange[] = [];
   let begun = 0;
-  for (const { offset, expr, line = 0, shown, unread, choice } of points) {
+  for (const { offset, expr, line = 0, shown, unread, display, choice } of points) {
     while (begun < flowRanges.length && flowRanges[begun]!.from <= offset) begun++;
     let around = begun - 1;
     while (around >= 0 && flowRanges[around]!.to <= offset) around--;
@@ -152,10 +168,11 @@ export function placeStory({ flows, emptyFlows, definitions, flowRanges }: LuauA
     if (expr) {
       if (!shown && isWithin(read, document.range(expr.location))) continue;
       const place = placeIn(flow, offset, new Offsets(starts, flow.lines));
-      if (!place || !(shown || globalsIn(expr).some(({ name }) => place.locals.has(name)))) continue;
+      if (!place || !(shown || needsFlow(expr, place.locals))) continue;
       if (shown) read.push(shown);
-      add(flow, { ...place, expr, line, displayed: !!shown });
+      add(flow, { ...place, expr, line, displayed: !!shown, isOfUnfinished: !shown && isWithin(notFinished, document.range(expr.location)) });
     } else if (unread) {
+      if (display) notFinished.push(display);
       const place = placeIn(flow, offset, new Offsets(starts, flow.lines));
       if (place) add(flow, { ...place, ...unread, line });
     } else if (choice) {
@@ -211,5 +228,6 @@ export function unitStory(placed: readonly PlacedStatement[], text: string, offs
     for (let line = begin.line; line <= end.line; line++) lines.push(before + line);
     key.push(`${use} ${where} ${begin.column} ${text.slice(from, to)}`);
   }
-  return { statements, returns, lines, unfinished, key: key.join("\n") };
+  const forLists = placed.every((statement) => "unfinished" in statement || ("expr" in statement && statement.isOfUnfinished));
+  return { statements, returns, lines, unfinished, forLists, key: key.join("\n") };
 }

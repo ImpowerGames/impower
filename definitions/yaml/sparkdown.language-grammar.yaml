@@ -25,35 +25,18 @@ variables:
   # referenced-from: definitions/src/language.ts
   STORY_NAME_START: (?<![0-9_\p{L}]|[0-9_\p{L}][@])
   BOOLEAN_WORD: (?:true|false)
-  # lookaround: a number the config lowering reads as one (its
-  # `NUMBER_TEXT`, exponent and sign included) is `ConfigValueNumber`
-  # only where no letter, `%` or `.` follows; its rival is `UnitValue`,
-  # tried after it, which reads `2em` and `50%` as amount and unit. The
-  # character after the digits decides, and `1e3` and `2em` share their
-  # prefix, so only the lookahead can tell them apart.
-  CONFIG_VALUE_NUMBER: (?:[-+]?{{CONFIG_VALUE_NUMBER_DIGITS}}{{CONFIG_VALUE_NUMBER_EXPONENT}}?(?![\w%.]))
   BEFORE_KEYWORD: (?<![{{IDENTIFIER_END_CHAR}}]|[{{IDENTIFIER_END_CHAR}}][@])(?:(?<=\.\.\.)|(?<!\.))
   AFTER_KEYWORD: (?!{{IDENTIFIER_GOES_ON}})(?:(?=\.\.\.)|(?!\.))
   COMPARISON_OPERATOR: (?:[~]|[|]|[\^]|[$]|[*])
   UNQUOTED_STRING_TERMINATOR: (?:$|[\s"'`<>=:(){}\[\]])
   SPARKLE_ELEMENT_BOUNDARY: (?:[;},:]|$|{{SPARKLE_ELEMENT_NAME}})
-  STRUCT_BLOCK_QUOTED: (?:"(?:\\.|[^"\\\n])*(?:"|$))
-  STRUCT_BLOCK_TEXT_STOP: (?:{{LUAU_COMMENT_START}}|[/][/])
-  # lookaround: LuauComment reads `--` and LuauSparkleStraySlash a `//`; a header's text must leave the whitespace before either to them.
-  STRUCT_BLOCK_WS_IN_TEXT: (?:{{WS}}(?!{{WS}}*{{STRUCT_BLOCK_TEXT_STOP}}))
-  STRUCT_BLOCK_SQUOTED: (?:'(?:\\.|[^'\\\n])*')
-  STRUCT_BLOCK_BRACKET_BODY: (?:{{STRUCT_BLOCK_QUOTED}}|{{STRUCT_BLOCK_SQUOTED}}|{{STRUCT_BLOCK_WS_IN_TEXT}}|[\\].|[^\]\\\s"'{}])*
-  STRUCT_BLOCK_BRACKET: (?:[\[]{{STRUCT_BLOCK_BRACKET_BODY}}[\]])
-  STRUCT_BLOCK_LONE_BRACKET: (?:[\[](?!{{STRUCT_BLOCK_BRACKET_BODY}}[\]]))
   # lookaround: LuauSparkleBraceBody reads the `}` of a layout or component, and the keyword's block ends right after it; the rival is the header still waiting for its `{`, which no `}` precedes, so only the character behind the position tells a closed body from an open header.
   STRUCT_KEYWORD_BRACE_CLOSED: (?<=[}])
-  # lookaround: a define, layout or component whose header opens no `{` ends at the first later line that is not blank, a comment or a `{`; the rival is the body rule (LuauDefineBody, LuauSparkleBraceBody) or the table that takes a `{` opening a later line, so the end reads the line without consuming it.
-  HEADER_WITHOUT_BODY_LINE: ^(?!{{WS}}*(?:[{]|$|{{LUAU_COMMENT_START}}))
-  STRUCT_BLOCK_TRAILING_COMMA: (?:[,]{{WS}}*(?:$|[;}]|{{LUAU_COMMENT_START}}))
-  SPARKLE_SQUOTED: (?:'(?:\\.|[^'\\\n])*')
-  SPARKLE_LONE_SQUOTE: (?:'(?!(?:\\.|[^'\\\n])*'))
-  SPARKLE_LONE_SQUOTE_RUN: (?:'(?!(?:\\.|[^'\\\n])*')[^\n]*$)
-  SPARKLE_BACKTICK_CODE: (?:[^{}`"'\n\[-]|[-](?![-])|[\[](?![=]*[\[])|"(?:\\.|[^"\\\n])*"|'(?:\\.|[^'\\\n])*'|`(?:\\.|[^`\\\n])*`|(?:[-][-])?[\[][\[](?:[^\]\n]|[\]](?![\]]))*[\]][\]])
+  SPARKLE_SQUOTED_CHAR: (?:\\.|[^'\\\n])
+  SPARKLE_SQUOTED: (?:'{{SPARKLE_SQUOTED_CHAR}}*')
+  SPARKLE_LONE_SQUOTE: (?:'(?!{{SPARKLE_SQUOTED_CHAR}}*'))
+  SPARKLE_LONE_SQUOTE_RUN: (?:'(?!{{SPARKLE_SQUOTED_CHAR}}*')[^\n]*$)
+  SPARKLE_BACKTICK_CODE: (?:[^{}`"'\n\[-]|[-](?![-])|[\[](?![=]*[\[])|"(?:\\.|[^"\\\n])*"|'{{SPARKLE_SQUOTED_CHAR}}*'|`(?:\\.|[^`\\\n])*`|(?:[-][-])?[\[][\[](?:[^\]\n]|[\]](?![\]]))*[\]][\]])
   SPARKLE_BACKTICK_INTERPOLATION: (?:[{](?:{{SPARKLE_BACKTICK_CODE}}|[{](?:{{SPARKLE_BACKTICK_CODE}})*[}])*[}])
   SPARKLE_BACKTICKED: (?:`(?:\\.|[^`\\{\n]|{{SPARKLE_BACKTICK_INTERPOLATION}})*(?:`|$))
   SPARKLE_LONG_BRACKET: (?:[\[][\[](?:[^\]\n]|[\]](?![\]]))*(?:[\]][\]]|$)|[\[][=]{1}[\[](?:[^\]\n]|[\]](?![=]{1}[\]]))*(?:[\]][=]{1}[\]]|$)|[\[][=]{2}[\[](?:[^\]\n]|[\]](?![=]{2}[\]]))*(?:[\]][=]{2}[\]]|$)|[\[][=]{3}[\[](?:[^\]\n]|[\]](?![=]{3}[\]]))*(?:[\]][=]{3}[\]]|$)|[\[][=]{4}[\[](?:[^\]\n]|[\]](?![=]{4}[\]]))*(?:[\]][=]{4}[\]]|$)|[\[][=]{5}[\[](?:[^\]\n]|[\]](?![=]{5}[\]]))*(?:[\]][=]{5}[\]]|$)|[\[][=]{6}[\[](?:[^\]\n]|[\]](?![=]{6}[\]]))*(?:[\]][=]{6}[\]]|$)|[\[][=]{7}[\[](?:[^\]\n]|[\]](?![=]{7}[\]]))*(?:[\]][=]{7}[\]]|$)|[\[][=]{8,}[\[][^\n]*$)
@@ -200,126 +183,6 @@ repository:
     tag: className
     name: entity.name.type.class.view.sd
     match: ({{IDENTIFIER}})
-
-  ParenPropertyIdentifierString:
-    brackets: true
-    begin: ([(])({{WS}}*)
-    beginCaptures:
-      1:
-        patterns:
-          - { include: "#PunctuationParenOpen" }
-      2:
-        patterns:
-          - { include: "#ExtraWhitespace" }
-    patterns:
-      - { include: "#SelectorRawPart" }
-    end: $|({{WS}}*)([)])
-    endCaptures:
-      1:
-        patterns:
-          - { include: "#ExtraWhitespace" }
-      2:
-        patterns:
-          - { include: "#PunctuationParenClose" }
-
-  BracketPropertyIdentifierString:
-    brackets: true
-    begin: (\[)({{WS}}*)
-    beginCaptures:
-      1:
-        patterns:
-          - { include: "#PunctuationBracketOpen" }
-      2:
-        patterns:
-          - { include: "#ExtraWhitespace" }
-    patterns:
-      - { include: "#SelectorOpaquePart" }
-    end: $|({{WS}}*)(\])
-    endCaptures:
-      1:
-        patterns:
-          - { include: "#ExtraWhitespace" }
-      2:
-        patterns:
-          - { include: "#PunctuationBracketClose" }
-
-  StylingFunctionName:
-    tag: function(name)
-    name: entity.name.function.sd
-    match: ({{IDENTIFIER}})
-
-  ConfigValueShape:
-    patterns:
-      - { include: "#Color" }
-      - { include: "#ConfigValueFunction" }
-      - { include: "#ConfigValueNumber" }
-      - { include: "#UnitValue" }
-      - { include: "#ConfigValueWord" }
-
-  ConfigValueNumber:
-    tag: number
-    name: constant.numeric.sd
-    match: ({{CONFIG_VALUE_NUMBER}})
-
-  ConfigValueWord:
-    tag: content
-    name: markup.raw.text.sd
-    match: ({{IDENTIFIER}})
-
-  # lookaround: a name that a `(` follows is a function's; the rival is
-  # `PlainText`, which reads the name as a word. The end takes nothing and
-  # holds once the parameters have closed.
-  ConfigValueFunction:
-    begin: ({{IDENTIFIER}})({{WS}}*)(?=[(])
-    beginCaptures:
-      1:
-        patterns:
-          - { include: "#StylingFunctionName" }
-      2:
-        patterns:
-          - { include: "#ExtraWhitespace" }
-    patterns:
-      - { include: "#ConfigValueFunctionParameters" }
-    applyEndPatternLast: true
-    end: (?=$|.)
-
-  # lookaround: the parameters end before the quote that closes their value,
-  # so a call left without its `)` leaves that quote to the string.
-  ConfigValueFunctionParameters:
-    brackets: true
-    begin: ([(])({{WS}}*)
-    beginCaptures:
-      1:
-        patterns:
-          - { include: "#PunctuationParenOpen" }
-      2:
-        patterns:
-          - { include: "#ExtraWhitespace" }
-    patterns:
-      - { include: "#LuauStringEscape" }
-      - { include: "#Separator" }
-      - { include: "#Color" }
-      - { include: "#ConfigValueFunction" }
-      - { include: "#ConfigValueFunctionParameters" }
-      - { include: "#ConfigValueNumber" }
-      - { include: "#UnitValue" }
-      - { include: "#PunctuationComma" }
-      - { include: "#CalcOperator" }
-      - { include: "#ParameterStringIdentifier" }
-      - { include: "#ConfigValueFunctionChar" }
-    end: (?=["]|$)|({{WS}}*)([)])
-    endCaptures:
-      1:
-        patterns:
-          - { include: "#ExtraWhitespace" }
-      2:
-        patterns:
-          - { include: "#PunctuationParenClose" }
-
-  ConfigValueFunctionChar:
-    tag: string
-    name: string.unquoted.char.sd
-    match: ([^"()\s])
 
   NumericLiteral:
     patterns:

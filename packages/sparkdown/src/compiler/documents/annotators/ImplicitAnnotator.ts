@@ -3,6 +3,7 @@ import { SparkdownAnnotation } from "../SparkdownAnnotation";
 import { SparkdownAnnotator } from "../SparkdownAnnotator";
 import type { SparkdownSyntaxNodeRef } from "../../types/documentTypes";
 import { readSourceDirective } from "../../syntax/directives";
+import { pictureReferenceParts } from "../../syntax/luauTreeHelpers";
 import { readStylePictureProps, STYLE_PICTURE_HOSTS } from "../stylePictureProp";
 
 export class ImplicitAnnotator extends SparkdownAnnotator<
@@ -19,6 +20,10 @@ export class ImplicitAnnotator extends SparkdownAnnotator<
           annotations.push(SparkdownAnnotation.mark("filteredimage").range(name.from, name.to));
         }
       }
+    }
+    const picture = pictureReferenceParts(nodeRef.node);
+    if (picture) {
+      annotations.push(SparkdownAnnotation.mark("filteredimage").range(picture.name.from, picture.optionsEnd));
     }
     if (STYLE_PICTURE_HOSTS.has(nodeRef.name)) {
       for (const prop of readStylePictureProps(nodeRef.node, (from, to) => this.read(from, to))) {

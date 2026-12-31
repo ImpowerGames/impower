@@ -20,6 +20,7 @@ import {
   AstExprInstantiate,
   AstExprInterpString,
   AstExprLocal,
+  AstExprSparkdownPicture,
   AstExprTable,
   AstExprTypeAssertion,
   AstExprUnary,
@@ -2367,7 +2368,8 @@ export class ConstraintGenerator {
         for (const subExpr of expr.expressions) this.check(scope, subExpr);
 
         result = inference(this.builtinTypes.errorType);
-      } else if (sparkdownValue(expr)) {
+      } else if (expr instanceof AstExprSparkdownPicture) result = this.check(scope, expr.base, expectedType);
+      else if (sparkdownValue(expr)) {
         const value = sparkdownValue(expr)!;
         for (const operand of value.operands) this.check(scope, operand);
         result = inference(
