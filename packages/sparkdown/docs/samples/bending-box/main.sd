@@ -68,8 +68,10 @@ override style.textbox {
     margin = "0 auto 36px"
     color = "#111111"
     transition = "layout 0.2s cubic-bezier(0.3, 1.6, 0.55, 1)"
-    (@showing(exchange)) { width = "92%" }
-    (@showing(phone)) {
+  }
+  (@showing(exchange)) { (>> frame) { width = "92%" } }
+  (@showing(phone)) {
+    (>> frame) {
       min_height = "min(510px, 62%)"
       transition = "layout 0.42s cubic-bezier(0.3, 1.25, 0.42, 1)"
     }

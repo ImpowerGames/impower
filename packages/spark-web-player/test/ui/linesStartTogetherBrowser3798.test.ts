@@ -99,10 +99,14 @@ ${fades("speakername", "0.5s", "0.1s")}
 override style.main {
   (>> frame) {
     color = "rgb(0, 0, 0)"
-    (@showing(dialogue)) {
+  }
+  (@showing(dialogue)) {
+    (>> frame) {
       (>> speakername) { color = "rgb(0, 0, 200)" }
     }
-    (@showing(action)) {
+  }
+  (@showing(action)) {
+    (>> frame) {
       (>> speakername) { color = "rgb(0, 200, 0)" }
       (>> said) { color = "rgb(0, 200, 0)" }
     }

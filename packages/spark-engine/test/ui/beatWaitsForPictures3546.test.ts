@@ -707,7 +707,9 @@ define style.box {
 override style.main {
   (>> nameplate_art) {
     image = "ui_box"
-    (@speaker(hero)) {
+  }
+  (@speaker(hero)) {
+    (>> nameplate_art) {
       image = "ui_box:rim.action"
     }
   }

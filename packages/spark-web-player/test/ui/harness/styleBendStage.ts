@@ -70,8 +70,8 @@ override style.textbox {
     width = "40em"
     transition = "layout 0.2s"
     ${frame}
-    (@showing(action)) { width = "30em" }
   }
+  (@showing(action)) { (>> frame) { width = "30em" } }
 }
 
 define style.box {

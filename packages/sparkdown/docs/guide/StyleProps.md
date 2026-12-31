@@ -28,34 +28,43 @@ When you want a look you reuse, declare a style with `define style.NAME { … }`
 `key = value` (with spaces around `=`, and **no** `#`). A text value is quoted; a number, `true` and `false` are written bare:
 
 ```sparkdown
-define style.blue {
+layout notice {
+  text "Game saved"
+}
+
+define style.notice {
   text_color = "white"
   background_color = "blue"
 }
 ```
 
-A style block targets elements by **name**: any element carrying that name as a
-class (or as its tag) gets the style.
+A style's `NAME` is the name of a **layout** or a **component**, your own or a built-in one. The built-in elements, such as `button` and `text`, count as components. The style reaches the layout's own box, or the outer element of every use of the component.
+
+Everything inside a layout or a component is a part of it: an element with a name of your own, a class, a `content`, a `portrait`, `speakername` or `choice`. A part is styled by a **nested rule** in the style of the layout or component that holds it. `(>> panel)` reaches every element inside that has the name or the class `panel`.
 
 ```sparkdown
 override style.main {
-  (>> panel) { -- applies to any element with the `panel` class
+  (>> panel) { -- applies to any element in `main` with the `panel` class
     background_color = "rgb(0 0 0 / 40%)"
     corner = "8px"
     padding = "16px"
   }
 }
 
-override style.button { -- the tag is a class too, so this styles EVERY button
+override style.button { -- a built-in element, so this styles EVERY button
   cursor = "pointer"
 }
 
 replace layout main {
-  column.panel { -- gets the `panel` style
+  column.panel { -- gets the `panel` rule
     button "OK" -- gets the `button` style
   }
 }
 ```
+
+A style that names a part styles nothing, and the editor warns where it is written, names the layouts and components that hold the part, and shows the rule to write there. A name that nothing in the project has gets a warning too.
+
+A style may also be written only for others to start from, as in `define style.inventory as sheet { … }`. `sheet` then needs no layout or component of its name: it styles nothing itself, and `style.inventory` starts with its values.
 
 ### What you set wins
 
@@ -80,6 +89,10 @@ What you leave out keeps its built-in value. To give a state a look of its own, 
 A layout's own box covers the whole stage, or fills the `slot` when it shows inside another layout. Its place can be changed the same way, with a style of the layout's name:
 
 ```sparkdown
+layout inventory {
+  text "Your bag is empty."
+}
+
 define style.inventory {
   position = "absolute"
   inset = "10% 20%"
@@ -137,6 +150,11 @@ and interaction states. A nested rule is a selector in parentheses followed by a
 block of properties, `(selector) { … }`:
 
 ```sparkdown
+layout poster {
+  text.headline "Lost cat"
+  text "Answers to Biscuit"
+}
+
 define style.poster {
   height = "100%"
   -- a direct child `text`
@@ -209,15 +227,15 @@ The rule applies to the second bubble of each pair, so in a run of three message
 
 `@showing(name)` applies while a layout or an element named `name` is on screen. A layout is on screen while it is open. An element is on screen while it, or an element inside it, has content: text written in its layout, the text of the line it shows, or a picture. A picture hidden with an animation stays on screen until that animation ends, or until it holds the hidden element, or its picture, at full transparency with nothing left to play that could show it again. A fade on an element outside the one the hide names, or a hide animation that sets `display` or animates a custom property, keeps the picture on screen until the animation ends. A layout that closes, and an element that leaves with it, from a cast, by `#clear` or with an `if`, `match` or `for`, is no longer on screen from the moment it starts to leave. A style that hides an element does not change what is on screen.
 
-The condition holds across the whole game, so a style can react to what another layout shows. This frame changes colour while an action line is on screen, wherever the frame is:
+The condition holds across the whole game, so a style can react to what another layout shows. This text box changes colour while an action line is on screen:
 
 ```sparkdown
-define style.frame {
+override style.textbox {
   (@showing(action)) { background_color = "neutral95" }
 }
 ```
 
-Write `@showing(name)` as a state of the style's own selector, alone or beside other states such as `@hovered` or `@theme(dark)`, or as its own nested block, read together with the blocks it sits in; anywhere else, inside another function's parentheses, an at-rule or after a combinator (`(> icon) { (@showing(hud)) { … } }` included), it gets a warning and its block never applies. For the look while a name is not showing, write it as the style's own properties, and the `@showing` block as the look while it is.
+Write `@showing(name)` as a state of the style's own selector, alone or beside other states such as `@hovered` or `@theme(dark)`, or as its own nested block, read together with the blocks it sits in; anywhere else, inside another function's parentheses, an at-rule or after a combinator (`(> icon) { (@showing(hud)) { … } }` included), it gets a warning and its block never applies. To change a part of the layout, write the part's rule inside the block: `(@showing(hud)) { (>> icon) { … } }`. For the look while a name is not showing, write it as the style's own properties, and the `@showing` block as the look while it is.
 
 A name that is no layout and no element gets a warning, because the block would never apply.
 
@@ -234,7 +252,7 @@ Three blocks in a style say how an element appears and leaves:
 - `(@hide) { … }` is the look the element moves to when it leaves. It is removed when that motion ends.
 
 ```sparkdown
-define style.frame {
+override style.textbox {
   opacity = 1
   transition_duration = "80ms"
   (@initial) { opacity = 0 }
@@ -243,7 +261,7 @@ define style.frame {
 }
 ```
 
-The frame fades in over 280ms, takes 80ms for any later change of look, and goes at once when it leaves.
+The box fades in over 280ms, takes 80ms for any later change of look, and goes at once when it leaves.
 
 An element that shows a picture takes the same blocks. Here a portrait fades in when a line gives it a picture, and fades out when it is left without one:
 
@@ -269,16 +287,17 @@ What comes back while it is still leaving turns round. A layout that opens again
 The blocks apply to the element that appears or leaves and to everything inside it, so a child can change only while its parent arrives. An arrival lasts as long as the longest transition or finite animation it starts, on the element or inside it. Here the typing dots show while the bubble fades in, and are gone once it has arrived:
 
 ```sparkdown
-define style.dots {
-  display = "none"
-}
-
-define style.bubble {
-  opacity = 1
-  transition_duration = "0.6s"
-  (@initial) { opacity = 0 }
-  (@show) {
-    (> dots) { display = "flex" }
+define style.phone {
+  (>> dots) {
+    display = "none"
+  }
+  (>> bubble) {
+    opacity = 1
+    transition_duration = "0.6s"
+    (@initial) { opacity = 0 }
+    (@show) {
+      (> dots) { display = "flex" }
+    }
   }
 }
 ```
@@ -727,7 +746,7 @@ A script line may still show a picture in an element whose style sets `image`, s
 
 A condition that changes puts the style's picture back even when it is the picture the style showed before the line, so the editor's preview of a line shows what play shows. `[[hide box]]` hides the picture until the style next writes. A save, a checkpoint and a step back keep which picture each element shows and which one its style last wrote.
 
-Each element keeps the script's picture on its own, and a script line holds only the elements its picture reaches. A condition puts the style's picture back only in the elements whose own styles test it, and a rule tests the elements its whole selector reaches. In `box.left` and `box.right` with styles of their own, `@showing(hud)` in the left one's style ends the script's picture in the left box and leaves it in the right one. In the same way, `define style.frame { (@showing(hud)) { (> box) { image = "ui_box:shape.action" } } }` tests the boxes inside `frame` and leaves a `box` elsewhere holding the script's picture. `[[show box#0 ui_box:shape.torn]]` holds the first box only.
+Each element keeps the script's picture on its own, and a script line holds only the elements its picture reaches. A condition puts the style's picture back only in the elements whose own styles test it, and a rule tests the elements its whole selector reaches. In `box.left` and `box.right` with rules of their own, `@showing(hud)` in the left one's rule ends the script's picture in the left box and leaves it in the right one. In the same way, `(@showing(hud)) { (>> frame > box) { image = "ui_box:shape.action" } }` tests the boxes inside `frame` and leaves a `box` elsewhere holding the script's picture. `[[show box#0 ui_box:shape.torn]]` holds the first box only.
 
 The editor's preview of a line replays the story without drawing any style, so it counts an element whose style sets a picture under no condition or state as showing while its layout is open. A `@showing` that holds only because a picture chosen under a condition or state is showing, such as one under `@hovered`, is not seen while the preview replays, and neither is an element inside an `if`, `match` or `for`, so the preview can then differ from play.
 
@@ -865,13 +884,14 @@ For full keyframed motion sequences, see [Animation](#animation) below.
 Name `layout` in an element's transition to animate any change in its place or size, whatever caused it: its text grew, a sibling was added, removed or moved above it, or a style changed its size. `layout` takes its own duration, easing and delay, wherever a transition names a property.
 
 ```sparkdown
-define style.frame {
-  transition = "layout 0.2s cubic-bezier(0.3, 1.6, 0.55, 1)"
-}
-
-define style.line {
-  transition_property = "opacity, layout"
-  transition_duration = "0.4s"
+override style.exchange {
+  (>> lines) {
+    transition = "layout 0.2s cubic-bezier(0.3, 1.6, 0.55, 1)"
+  }
+  (>> line) {
+    transition_property = "opacity, layout"
+    transition_duration = "0.4s"
+  }
 }
 ```
 
@@ -986,7 +1006,7 @@ The name of a [defined `animation`](./AnimationTheme.md#82-defining-your-own-ani
 If you're already familiar with CSS, you can use **standard CSS property names and property values** inside styles, writing each `-` in a name as `_`:
 
 ```sparkdown
-define style.fancy_box {
+define style.inventory {
   max_width = "100%"
   justify_content = "space-between"
 }

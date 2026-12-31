@@ -306,8 +306,8 @@ describe("in Chromium, an element that shows pictures takes its opacity from its
   (>> portrait) {
     translate = "0px 0"
     transition = "translate 1s linear"
-    (@showing(action)) { translate = "100px 0" }
   }
+  (@showing(action)) { (>> portrait) { translate = "100px 0" } }
 }`;
     const source = story(LAYER, styles, [
       "RAFFLES: [[show portrait raffles]] Follow me.",

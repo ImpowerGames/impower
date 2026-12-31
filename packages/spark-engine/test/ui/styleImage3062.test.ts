@@ -512,9 +512,15 @@ override style.main {
   (>> frame) {
     (box) {
       image = "first"
-      (@showing(hud)) { image = "second" }
     }
     (tray) { image = "first" }
+  }
+  (@showing(hud)) {
+    (>> frame) {
+      (box) {
+        image = "second"
+      }
+    }
   }
 }
 
@@ -707,8 +713,8 @@ layout menu { side { text "Menu" } }
 override style.main {
   (>> frame) {
     (tray) { image = "first" }
-    (@showing(hud) > box, @showing(menu) > tray) { image = "first" }
   }
+  (@showing(hud) >> frame > box, @showing(menu) >> frame > tray) { image = "first" }
 }
 
 scene start
@@ -958,8 +964,8 @@ layout hud { side { text "HUD" } }
 override style.main {
   (>> left) {
     image = "resting"
-    (@showing(hud)) { image = "resting" }
   }
+  (@showing(hud)) { (>> left) { image = "resting" } }
   (>> right) {
     image = "resting"
   }
@@ -1218,7 +1224,7 @@ end
 }
 layout hud { ribbon { text "HUD" } }
 define style.box { image = "resting" }
-override style.main { (>> frame) { (@showing(hud)) { (> box) { image = "raised" } } } }
+override style.main { (@showing(hud)) { (>> frame > box) { image = "raised" } } }
 scene start
   [[show box scripted]] First cue.
   [[open hud]] Open it.
@@ -1247,7 +1253,7 @@ end
 }
 layout hud { ribbon { text "HUD" } }
 define style.box { image = "resting" }
-override style.main { (>> frame) { (@showing(hud)) { (> box) { image = "raised" } } } }
+override style.main { (@showing(hud)) { (>> frame > box) { image = "raised" } } }
 scene start
   [[show box scripted]] First cue.
   [[open hud]] Open it.

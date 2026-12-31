@@ -13,8 +13,8 @@ override style.main {
     left = "50%"
     transition_property = "left, filter"
     transition_duration = "0.18s"
-    (@showing(action)) { left = "26%", filter = "brightness(55%)" }
   }
+  (@showing(action)) { (>> actor) { left = "26%", filter = "brightness(55%)" } }
 }
 
 layout main {

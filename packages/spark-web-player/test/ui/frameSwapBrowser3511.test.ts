@@ -50,8 +50,8 @@ override style.textbox {
     transition_property = "layout"
     transition_duration = "0.3s"
     transition_easing = "linear"
-    (@showing(action)) { width = "300px" }
   }
+  (@showing(action)) { (>> frame) { width = "300px" } }
 }
 
 define style.dialogue {

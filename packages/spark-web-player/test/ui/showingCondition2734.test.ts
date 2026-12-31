@@ -220,8 +220,8 @@ layout hud {
 }
 
 define style.hud {
-  (>> frame) {
-    (@showing(action)) {
+  (@showing(action)) {
+    (>> frame) {
       background_color = "neutral95"
     }
   }
@@ -292,9 +292,7 @@ layout hud {
 }
 
 define style.hud {
-  (>> frame) {
-    (@showing(ribbon)) { opacity = 0.5 }
-  }
+  (@showing(ribbon)) { (>> frame) { opacity = 0.5 } }
 }
 
 ${styles}

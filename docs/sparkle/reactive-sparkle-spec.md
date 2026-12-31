@@ -335,7 +335,7 @@ layout sheet {
 
 ### 4.8 `style`, `animation`, `theme`
 
-A style is a `define style.NAME { … }` whose fields are its properties and whose parenthesised keys are its nested rules:
+A style is a `define style.NAME { … }` whose fields are its properties and whose parenthesised keys are its nested rules. NAME is a layout or a component, or a built-in element; an element or a class inside one is styled by a nested rule in its style:
 
 ```
 define style.poster {

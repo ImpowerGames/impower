@@ -64,7 +64,7 @@ define style.box {
     expect(program.diagnostics?.[URI] ?? []).toEqual([]);
     expect(program.styleImages).toEqual({
       box: { presence: ["show"], always: true },
-      "frame > box": { presence: ["initial"] },
+      "menu frame > box": { presence: ["initial"] },
     });
   });
 

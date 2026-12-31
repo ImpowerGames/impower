@@ -55,11 +55,13 @@ layout hud {
 }
 
 define style.hud {
-  (>> frame) {
-    (@variant(shout)) {
+  (@variant(shout)) {
+    (>> frame) {
       background_color = "neutral95"
     }
-    (@speaker(bunny)) {
+  }
+  (@speaker(bunny)) {
+    (>> frame) {
       opacity = 0.5
     }
   }

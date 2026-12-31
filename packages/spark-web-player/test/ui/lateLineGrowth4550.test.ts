@@ -55,8 +55,8 @@ override style.textbox {
     width = "100px"
     height = "80px"
     image = "ui_box:shape.speech"
-    (@showing(dialogue)) { image = "ui_box:shape.action" }
   }
+  (@showing(dialogue)) { (>> shape) { image = "ui_box:shape.action" } }
 }
 
 override style.dialogue {

@@ -49,7 +49,9 @@ replace layout action {
 override style.textbox {
   (>> frame) {
     transition_duration = "80ms"
-    (@showing(action)) {
+  }
+  (@showing(action)) {
+    (>> frame) {
       opacity = 0.9
     }
   }
@@ -65,8 +67,8 @@ define style.dialogue {
   (>> pip) {
     display = "none"
   }
-  (>> pip_bunny) {
-    (@speaker(bunny)) {
+  (@speaker(bunny)) {
+    (>> pip_bunny) {
       display = "block"
     }
   }
@@ -129,7 +131,9 @@ replace layout action {
 override style.textbox {
   (>> frame) {
     transition = "layout 80ms"
-    (@showing(action)) {
+  }
+  (@showing(action)) {
+    (>> frame) {
       opacity = 0.9
     }
   }
@@ -139,8 +143,8 @@ override style.dialogue {
   (>> pip) {
     display = "none"
   }
-  (>> pip_bunny) {
-    (@speaker(bunny)) {
+  (@speaker(bunny)) {
+    (>> pip_bunny) {
       display = "block"
     }
   }

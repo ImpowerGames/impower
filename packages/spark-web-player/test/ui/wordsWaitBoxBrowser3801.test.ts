@@ -659,8 +659,8 @@ override style.main {
     width = "100px"
     height = "80px"
     image = "ui_box:shape.speech"
-    (@showing(notes)) { image = "ui_box:shape.action" }
   }
+  (@showing(notes)) { (>> shape) { image = "ui_box:shape.action" } }
 }`;
     const source = SOURCE({ box: 'transition = "layout 0.1s linear"', layouts, extra, line: `MIA: [[open notes]] ${text}` });
     const { seen } = await follow(source, latency, undefined, { gap: { before, after } }, ".box .said", { ui_box: UI_BOX });

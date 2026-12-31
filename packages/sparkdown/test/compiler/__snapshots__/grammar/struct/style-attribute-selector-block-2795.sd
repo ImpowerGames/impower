@@ -2,9 +2,15 @@ override style.dialogue {
   (>> speakername) {
     (#variant=left) {
       align_self = "start"
-      (@variant(left)) { opacity = 1 }
     }
     (#variant="right") { align_self = "end" }
     (> text#speaker=bunny) { opacity = 0.5 }
+  }
+  (@variant(left)) {
+    (>> speakername) {
+      (#variant=left) {
+        opacity = 1
+      }
+    }
   }
 }

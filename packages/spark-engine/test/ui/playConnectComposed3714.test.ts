@@ -49,7 +49,9 @@ override style.dialogue {
   }
   (>> pip_raffles) {
     display = "none"
-    (@speaker(raffles)) {
+  }
+  (@speaker(raffles)) {
+    (>> pip_raffles) {
       display = "block"
     }
   }

@@ -3,6 +3,7 @@ import { dirname, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 import { describe, expect, test } from "vitest";
 import { SparkdownCompiler } from "../../src/compiler/SparkdownCompiler";
+import { withChapterLayouts } from "./guideExamples";
 import { streamPropsOf } from "./streamPropsOf";
 
 const HERE = dirname(fileURLToPath(import.meta.url));
@@ -52,6 +53,8 @@ const diagnosticsOf = (program: ReturnType<typeof compile>) =>
     .flat()
     .map((d: any) => `${d.range?.start?.line + 1}: ${typeof d.message === "string" ? d.message : d.message?.value}`);
 
+const inChapter = (block: string) => withChapterLayouts(block, sparkdownBlocks(CHAPTER));
+
 const withStory = (block: string) => (block.includes("scene start") ? block : `${block}\nscene start\n  MIA: Hello.\nend\n`);
 
 const slug = (heading: string) =>
@@ -95,7 +98,7 @@ describe("the text boxes chapter and its sample project (#2749)", () => {
     const blocks = sparkdownBlocks(TEXT_BOXES);
     expect(blocks).toHaveLength(19);
     for (const block of blocks) {
-      expect(diagnosticsOf(compile(`${CHARACTERS}\n${withStory(block)}`)), block).toEqual([]);
+      expect(diagnosticsOf(compile(`${CHARACTERS}\n${withStory(inChapter(block))}`)), block).toEqual([]);
     }
   });
 
@@ -103,7 +106,7 @@ describe("the text boxes chapter and its sample project (#2749)", () => {
     const [exchangeLayout, lineStyle, frameAndNames, exchangeStory] = sparkdownBlocks(section("22.8 An exchange, step by step"));
     const exchange = compile(`${CHARACTERS}\n${exchangeLayout}\n${lineStyle}\n${frameAndNames}\n${exchangeStory}`);
     expect(diagnosticsOf(exchange)).toEqual([]);
-    expect(exchange.context?.["style"]?.["names"]).toMatchObject({ display: "flex", "flex_direction": "row", "justify_content": "space-between" });
+    expect(exchange.context?.["style"]?.["exchange"]?.[">> names"]).toMatchObject({ display: "flex", "flex_direction": "row", "justify_content": "space-between" });
     const [threadLayout, dots, bubble, typewriters, threadStory] = sparkdownBlocks(section("22.9 A message thread, step by step"));
     const [streamExample] = sparkdownBlocks(section("22.7 Streams"));
     const [receive] = sparkdownBlocks(section("22.6 Variants and speakers"));
@@ -119,7 +122,7 @@ describe("the text boxes chapter and its sample project (#2749)", () => {
     const first = (heading: string) => sparkdownBlocks(section(heading))[0]!;
     const [, , frameAndNames] = sparkdownBlocks(section("22.8 An exchange, step by step"));
     const copied = [first("22.2 How an element appears and leaves"), first("22.3 Reacting to what is showing"), first("22.4 Changes of place and size"), frameAndNames].join("\n");
-    const frame = compile(withStory(copied)).context?.["style"]?.["frame"];
+    const frame = compile(withStory(copied)).context?.["style"]?.["textbox"]?.[">> frame"];
     const properties = String(frame?.["transition_property"]).split(",").map((property) => property.trim());
     expect(properties).toEqual(["opacity", "background-color", "translate", "layout"]);
     expect(frame?.["@show"]?.["transition_duration"]).toBe("0.28s, 0.08s, 0.2s, 0.2s");
@@ -128,7 +131,7 @@ describe("the text boxes chapter and its sample project (#2749)", () => {
   test("the worked layouts, streams and stories are the sample's own text", () => {
     const sampleLines = new Set(SAMPLE_SCRIPT.split("\n").map((line) => line.trim()));
     for (const block of sparkdownBlocks(TEXT_BOXES)) {
-      if (/^define style[.]/.test(block)) {
+      if (/^define style[.]|^override style[.](?:textbox|exchange|stage|phone) /.test(block)) {
         continue;
       }
       for (const line of block.split("\n").map((l) => l.trim()).filter((l) => l && l !== "scene start" && l !== "end")) {
@@ -141,25 +144,25 @@ describe("the text boxes chapter and its sample project (#2749)", () => {
     const program = compile(SAMPLE_SCRIPT);
     const style = program.context?.["style"] ?? {};
     expect(style["heading"]).toMatchObject({ "@initial": { opacity: "0" }, "@hide": { opacity: "0", "transition_duration": "0s" } });
-    expect(style["frame"]).toMatchObject({
-      "@initial": { opacity: "0" },
-      "@hide": { opacity: "0" },
-      "@showing(action)": { "background_color": "#222222" },
-      "@showing(exchange)": { width: "92%" },
-      "@variant(left)": { translate: "-9px 0" },
-      "@variant(right)": { translate: "9px 0" },
+    const part = (owner: string, name: string) => style[owner]?.[`>> ${name}`];
+    expect(part("textbox", "frame")).toMatchObject({ "@initial": { opacity: "0" }, "@hide": { opacity: "0" } });
+    expect(style["textbox"]).toMatchObject({
+      "@showing(action)": { ">> frame": { "background_color": "#222222" } },
+      "@showing(exchange)": { ">> frame": { width: "92%" } },
+      "@variant(left)": { ">> frame": { translate: "-9px 0" } },
+      "@variant(right)": { ">> frame": { translate: "9px 0" } },
     });
-    expect(String(style["frame"]?.["transition_property"])).toContain("layout");
-    expect(style["dots"]).toMatchObject({ display: "none" });
-    expect(style["typing"]).toMatchObject({ "@show": { "> dots": { display: "block" }, "> text": { display: "none" } } });
-    expect(style["names"]).toMatchObject({ "flex_direction": "row" });
-    expect(style["line"]).toMatchObject({
+    expect(String(part("textbox", "frame")?.["transition_property"])).toContain("layout");
+    expect(part("phone", "dots")).toMatchObject({ display: "none" });
+    expect(part("phone", "typing")).toMatchObject({ "@show": { "> dots": { display: "block" }, "> text": { display: "none" } } });
+    expect(part("exchange", "names")).toMatchObject({ "flex_direction": "row" });
+    expect(part("exchange", "line")).toMatchObject({
       "@latest": { opacity: "1", scale: "1" },
       "#variant=left": { "@initial": { translate: "-225px 0" } },
       "#variant=right": { "@initial": { translate: "225px 0" } },
     });
-    expect(style["bubble"]).toMatchObject({ "@initial": { opacity: "0" }, "@hide": { opacity: "0" }, "#variant=earlier": { "@initial": { opacity: "1" } } });
-    expect(style["actor"]).toMatchObject({
+    expect(part("phone", "bubble")).toMatchObject({ "@initial": { opacity: "0" }, "@hide": { opacity: "0" }, "#variant=earlier": { "@initial": { opacity: "1" } } });
+    expect(part("stage", "actor")).toMatchObject({
       "@initial": { translate: "96px 0" },
       "#variant=left": { left: "26%", "@initial": { translate: "-96px 0" } },
       "#variant=right": { left: "74%" },

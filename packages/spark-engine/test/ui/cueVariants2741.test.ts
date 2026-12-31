@@ -39,12 +39,8 @@ layout main {
 `;
 
 const STYLES = `override style.main {
-  (>> speakername) {
-    (@speaker(bunny)) { text_color = "sky60" }
-  }
-  (>> said) {
-    (@variant(shout)) { text_size = "lg" }
-  }
+  (@speaker(bunny)) { (>> speakername) { text_color = "sky60" } }
+  (@variant(shout)) { (>> said) { text_size = "lg" } }
 }
 
 `;

@@ -65,11 +65,6 @@ end
 `;
 
 const HIDE_MOTION_SOURCES = [
-  ["in a style of its own", hideMotionSource(`override style.textbox {
-  (>> continuemark) {
-  ${HIDE_MOTION}
-  }
-}`)],
   ["inside the text box's style", hideMotionSource(`override style.textbox {
   (>> continuemark) {
 ${HIDE_MOTION}
@@ -404,8 +399,8 @@ ${styleDecl}
 
     expect(
       await runHideCheck(`override style.textbox {
-  (>> continuemark) {
-    (@showing(dialogue)) {
+  (@showing(dialogue)) {
+    (>> continuemark) {
       transition = "opacity 0.2s"
       (@hide) {
         opacity = 0

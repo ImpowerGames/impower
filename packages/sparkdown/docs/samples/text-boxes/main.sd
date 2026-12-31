@@ -121,14 +121,16 @@ override style.textbox {
     (@initial) { opacity = 0 }
     (@show) { transition_duration = "0.28s, 0.08s, 0.2s, 0.2s" }
     (@hide) { opacity = 0, transition_duration = "0.2s" }
-    (@showing(action)) {
+  }
+  (@showing(action)) {
+    (>> frame) {
       background_color = "#222222"
       color = "#f8f4ea"
     }
-    (@showing(exchange)) { width = "92%" }
-    (@variant(left)) { translate = "-9px 0" }
-    (@variant(right)) { translate = "9px 0" }
   }
+  (@showing(exchange)) { (>> frame) { width = "92%" } }
+  (@variant(left)) { (>> frame) { translate = "-9px 0" } }
+  (@variant(right)) { (>> frame) { translate = "9px 0" } }
 }
 
 override style.dialogue {

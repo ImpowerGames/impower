@@ -46,8 +46,8 @@ override style.textbox {
   (>> frame) {
     width = "40em"
     transition = "layout 0.2s"
-    (@showing(action)) { width = "30em" }
   }
+  (@showing(action)) { (>> frame) { width = "30em" } }
 }
 
 define style.box {
@@ -87,8 +87,8 @@ override style.textbox {
   (>> frame) {
     width = "40em"
     transition = "layout 0.2s"
-    (@showing(action)) { width = "30em" }
   }
+  (@showing(action)) { (>> frame) { width = "30em" } }
 }
 
 define style.action {

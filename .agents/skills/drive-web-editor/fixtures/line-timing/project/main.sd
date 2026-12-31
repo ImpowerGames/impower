@@ -66,8 +66,8 @@ override style.textbox {
     margin_bottom = "36px"
     color = "#1b1b1b"
     transition = "layout 0.2s"
-    (@showing(action)) { width = "50%" }
   }
+  (@showing(action)) { (>> frame) { width = "50%" } }
 }
 
 define style.box {

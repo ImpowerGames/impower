@@ -45,16 +45,16 @@ override style.textbox {
     line_height = "20px"
     background_color = "rgb(0, 0, 255)"
     transition = "background-color 0.4s linear"
-    (@showing(action)) { background_color = "rgb(255, 0, 0)" }
   }
+  (@showing(action)) { (>> frame) { background_color = "rgb(255, 0, 0)" } }
 }
 
 override style.dialogue {
   (>> speakername) {
     opacity = 0.5
     transition = "opacity 0.4s linear"
-    (@showing(dialogue)) { opacity = 1 }
   }
+  (@showing(dialogue)) { (>> speakername) { opacity = 1 } }
 }
 
 scene start

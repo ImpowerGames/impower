@@ -28,8 +28,8 @@ override style.main {
   (>> said) {
     (@hide) { opacity = 0 }
   }
-  (>> frame) {
-    (@showing(portrait)) {
+  (@showing(portrait)) {
+    (>> frame) {
       opacity = 1
     }
   }
@@ -275,11 +275,13 @@ replace layout stage {
 }
 
 override style.main {
-  (>> frame) {
-    (@showing(left)) {
+  (@showing(left)) {
+    (>> frame) {
       opacity = 1
     }
-    (@showing(right)) {
+  }
+  (@showing(right)) {
+    (>> frame) {
       opacity = 1
     }
   }
@@ -382,8 +384,8 @@ layout gallery {
 }
 
 override style.main {
-  (>> frame) {
-    (@showing(face)) {
+  (@showing(face)) {
+    (>> frame) {
       opacity = 1
     }
   }
@@ -437,8 +439,8 @@ layout phone {
 }
 
 override style.main {
-  (>> frame) {
-    (@showing(face)) {
+  (@showing(face)) {
+    (>> frame) {
       opacity = 1
     }
   }
@@ -502,8 +504,8 @@ layout home {
 }
 
 override style.main {
-  (>> frame) {
-    (@showing(face)) {
+  (@showing(face)) {
+    (>> frame) {
       opacity = 1
     }
   }
@@ -545,11 +547,13 @@ layout main {
 }
 
 override style.main {
-  (>> frame) {
-    (@showing(first)) {
+  (@showing(first)) {
+    (>> frame) {
       opacity = 1
     }
-    (@showing(second)) {
+  }
+  (@showing(second)) {
+    (>> frame) {
       opacity = 1
     }
   }

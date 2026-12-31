@@ -18,14 +18,18 @@ layout hud {
 }
 
 define style.hud {
-  (>> frame) {
-    (@showing(action)) {
+  (@showing(action)) {
+    (>> frame) {
       background_color = "neutral95"
     }
-    (@showing(dialogue)) {
+  }
+  (@showing(dialogue)) {
+    (>> frame) {
       background_color = "neutral90"
     }
-    (@showing(hud)) {
+  }
+  (@showing(hud)) {
+    (>> frame) {
       opacity = 1
     }
   }

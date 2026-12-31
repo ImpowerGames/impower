@@ -41,7 +41,7 @@ describe("the pictures in `stage` and the fade in `curtain` (I-3606)", () => {
   });
 
   test("`@showing` finds the layouts always open while a route is searched, as it does in play, and the pictures they always hold", async () => {
-    const conditions = ["stage", "main", "curtain", "emblem", "compass"].map((name) => `  (@showing(${name})) { image = "NIGHT" }\n`).join("");
+    const conditions = ["stage", "main", "curtain", "emblem", "compass"].map((name) => `  (@showing(${name})) { (>> portrait) { image = "NIGHT" } }\n`).join("");
     const h = await start(
       story(
         `replace layout stage {
@@ -52,9 +52,7 @@ replace layout main {
   compass #image=DAY { image }
 }
 override style.stage {
-  (>> portrait) {
-  ${conditions}}
-}
+${conditions}}
 `,
         "Hello.",
       ),

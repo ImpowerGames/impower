@@ -34,8 +34,8 @@ override style.textbox {
   (>> frame) {
     min_height = "160px"
     transition = "layout 0.2s"
-    (@showing(phone)) { min_height = "340px" }
   }
+  (@showing(phone)) { (>> frame) { min_height = "340px" } }
 }
 
 scene start

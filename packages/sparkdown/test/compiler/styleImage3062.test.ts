@@ -59,8 +59,10 @@ define style.box {
   (@screen_size(small)) { image = "none" }
 }
 
-define style.frame {
-  (box) { image = "ui_box:shape.action:header.on" }
+override style.textbox {
+  (>> frame) {
+    (box) { image = "ui_box:shape.action:header.on" }
+  }
 }
 `);
     expect(diagnostics).toEqual([]);
@@ -98,19 +100,21 @@ define style.box {
   (@speaker(mia)) { opacity = 0.5 }
 }
 
-define style.frame {
+override style.textbox {
   (@showing(display)) {
-    (box) { image = "none" }
+    (>> frame) {
+      (box) { image = "none" }
+    }
   }
 }
 
-define style.plain {
+define style.span {
   opacity = 0.5
 }
 `);
     expect(program.styleImages).toEqual({
       box: { showing: ["action"], variant: ["whisper"], always: true },
-      "frame box": { showing: ["display"] },
+      "textbox frame box": { showing: ["display"] },
     });
   });
 
@@ -127,13 +131,19 @@ override style.textbox {
   (>> frame) {
     (box) {
       image = "ui_box"
-      (@showing(hud)) { image = "ui_box:shape.action" }
     }
     (tray) { image = "ui_box" }
   }
+  (@showing(hud)) {
+    (>> frame) {
+      (box) {
+        image = "ui_box:shape.action"
+      }
+    }
+  }
 }
 `);
-    expect(program.styleImages).toEqual({ "frame box": { showing: ["hud"], always: true }, "frame tray": { always: true } });
+    expect(program.styleImages).toEqual({ "textbox frame box": { showing: ["hud"], always: true }, "textbox frame tray": { always: true } });
   });
 
   test("gives each arm of a grouped selector only its own conditions", () => {
@@ -146,8 +156,8 @@ override style.textbox {
 }
 
 override style.textbox {
+  (@showing(hud) >> frame > box, @showing(menu) >> frame > tray) { image = "ui_box" }
   (>> frame) {
-    (@showing(hud) > box, @showing(menu) > tray) { image = "ui_box" }
     (@hovered) {
       (box, tray) { image = "ui_box:shape.action" }
     }
@@ -155,10 +165,10 @@ override style.textbox {
 }
 `);
     expect(program.styleImages).toEqual({
-      "frame > box": { showing: ["hud"] },
-      "frame > tray": { showing: ["menu"] },
-      "frame box": {},
-      "frame tray": {},
+      "textbox frame > box": { showing: ["hud"] },
+      "textbox frame > tray": { showing: ["menu"] },
+      "textbox frame box": {},
+      "textbox frame tray": {},
     });
   });
 
@@ -217,14 +227,14 @@ define style.box {
   });
 
   test("gives a nested block the enclosing selector's self arm as well as its other arms", () => {
-    const style = `define style.frame {
+    const style = `define style.box {
   (@hovered, > ribbon) {
     (@focused) { image = "none" }
   }
 }
 `;
     const held = compile(`replace layout textbox {
-  frame {
+  box {
     image
     ribbon { image }
     slot { dialogue | action }
@@ -233,16 +243,16 @@ define style.box {
 
 ${style}`);
     expect(held.diagnostics).toEqual([]);
-    expect(held.program.styleImages).toEqual({ frame: {}, "frame > ribbon": {} });
+    expect(held.program.styleImages).toEqual({ box: {}, "box > ribbon": {} });
     const empty = compile(`replace layout textbox {
-  frame {
+  box {
     ribbon { image }
     slot { dialogue | action }
   }
 }
 
 ${style}`);
-    expect(empty.diagnostics).toEqual([{ message: coded("style-image-holder", { target: "frame" }), text: "image" }]);
+    expect(empty.diagnostics).toEqual([{ message: coded("style-image-holder", { target: "box" }), text: "image" }]);
   });
 
   test("lists no condition the stylesheet refuses after a combinator", () => {
@@ -263,7 +273,7 @@ override style.textbox {
 }
 `);
     expect(diagnostics.some((d) => isCoded(d.message, "showing-state-after-combinator"))).toBe(true);
-    expect(program.styleImages).toEqual({ "frame > ribbon": {} });
+    expect(program.styleImages).toEqual({ "textbox frame > ribbon": {} });
   });
 
   test("finds the `image` a component places in the element", () => {
@@ -296,19 +306,23 @@ define style.box {
 
 override style.textbox {
   (>> frame) {
-    (box.left) {
-      (@showing(hud)) { image = "ui_box:shape.action" }
-    }
     (box.right) { image = "ui_box" }
+  }
+  (@showing(hud)) {
+    (>> frame) {
+      (box.left) {
+        image = "ui_box:shape.action"
+      }
+    }
   }
 }
 `);
-    expect(program.styleImages).toEqual({ "frame box.left": { showing: ["hud"] }, "frame box.right": { always: true } });
+    expect(program.styleImages).toEqual({ "textbox frame box.left": { showing: ["hud"] }, "textbox frame box.right": { always: true } });
   });
 
   test("lists the children a `> *` block reaches under its element, and warns when none holds an `image`", () => {
-    const style = `define style.frame {
-  (> *) { image = "ui_box" }
+    const style = `override style.textbox {
+  (>> frame > *) { image = "ui_box" }
 }
 `;
     const held = compile(`replace layout textbox {
@@ -319,7 +333,7 @@ override style.textbox {
 }
 
 ${style}`);
-    expect(held.program.styleImages).toEqual({ "frame > *": { always: true } });
+    expect(held.program.styleImages).toEqual({ "textbox frame > *": { always: true } });
     expect(held.diagnostics).toEqual([]);
     const empty = compile(`replace layout textbox {
   frame {
@@ -329,14 +343,14 @@ ${style}`);
 }
 
 ${style}`);
-    expect(empty.diagnostics).toEqual([{ message: coded("style-image-holder", { target: "frame > *" }), text: "image" }]);
+    expect(empty.diagnostics).toEqual([{ message: coded("style-image-holder", { target: "textbox frame > *" }), text: "image" }]);
     const childless = compile(`replace layout textbox {
   frame
   slot { dialogue | action }
 }
 
 ${style}`);
-    expect(childless.diagnostics).toEqual([{ message: coded("style-image-holder", { target: "frame > *" }), text: "image" }]);
+    expect(childless.diagnostics).toEqual([{ message: coded("style-image-holder", { target: "textbox frame > *" }), text: "image" }]);
   });
 
   test("lists a nested block's subject with the elements it sits in, so a same-name element elsewhere is a different subject", () => {
@@ -357,15 +371,15 @@ define style.box {
 }
 
 override style.textbox {
-  (>> frame) {
-    (@showing(hud)) {
+  (@showing(hud)) {
+    (>> frame) {
       (> box) { image = "ui_box:shape.action" }
     }
   }
 }
 `);
     expect(diagnostics).toEqual([]);
-    expect(program.styleImages).toEqual({ box: { always: true }, "frame > box": { showing: ["hud"] } });
+    expect(program.styleImages).toEqual({ box: { always: true }, "textbox frame > box": { showing: ["hud"] } });
   });
 
   test("counts a picture set under an element state, such as `@opened`, as conditional", () => {
@@ -405,8 +419,8 @@ override style.textbox {
   }
 }
 `);
-    expect(program.styleImages).toEqual({ "frame > box.raised": { always: true } });
-    expect(diagnostics).toEqual([{ message: coded("style-image-holder", { target: "frame > box.raised" }), text: "image" }]);
+    expect(program.styleImages).toEqual({ "textbox frame > box.raised": { always: true } });
+    expect(diagnostics).toEqual([{ message: coded("style-image-holder", { target: "textbox frame > box.raised" }), text: "image" }]);
   });
 
   test("finds the `image` a loop places directly in the element", () => {
@@ -443,11 +457,11 @@ override style.textbox {
 }
 `);
     expect(program.styleImages).toEqual({
-      "frame ribbon": { always: true },
-      "frame box": { always: true },
-      "frame tray": { always: true },
+      "textbox frame ribbon": { always: true },
+      "textbox frame box": { always: true },
+      "textbox frame tray": { always: true },
     });
-    expect(diagnostics).toEqual([{ message: coded("style-image-holder", { target: "frame ribbon" }), text: "image" }]);
+    expect(diagnostics).toEqual([{ message: coded("style-image-holder", { target: "textbox frame ribbon" }), text: "image" }]);
   });
 
   test("lists an element whose picture is set only inline, with no conditions", () => {
@@ -482,17 +496,17 @@ end
 
   test("warns when the style's elements hold no `image`", () => {
     const { diagnostics } = compile(`${BOXED}
-define style.frame {
-  image = "ui_box"
+override style.textbox {
+  (>> frame) { image = "ui_box" }
 }
 `);
-    expect(diagnostics).toEqual([{ message: coded("style-image-holder", { target: "frame" }), text: "image" }]);
+    expect(diagnostics).toEqual([{ message: coded("style-image-holder", { target: "textbox frame" }), text: "image" }]);
   });
 
   test("warns at a background image written with options", () => {
     const { diagnostics } = compile(`${BOXED}
-define style.frame {
-  background_image = "ui_box:shape.action"
+override style.textbox {
+  (>> frame) { background_image = "ui_box:shape.action" }
 }
 `);
     expect(diagnostics).toEqual([

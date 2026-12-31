@@ -72,14 +72,16 @@ An entry appears and leaves as any element does (see [Appearing and leaving](./S
 The newest entry is `@latest`, so a style can set it apart from the entries before it:
 
 ```sparkdown
-define style.bubble {
-  text_color = "white"
-  opacity = 0.5
-  (@latest) { opacity = 1 }
+define style.phone {
+  (>> bubble) {
+    text_color = "white"
+    opacity = 0.5
+    (@latest) { opacity = 1 }
+  }
 }
 ```
 
-A stream is an element like any other, so it takes classes and props, and a `define style.stream { … }` or a class styles it. It scrolls to keep its newest entry in view, as the text page does, when the stream or the element around it is given a height and lets its content scroll:
+A stream is an element like any other, so it takes classes and props, and a rule in its layout's style reaches it by name or by class: `(>> stream)` or `(>> thread)`. It scrolls to keep its newest entry in view, as the text page does, when the stream or the element around it is given a height and lets its content scroll:
 
 ```sparkdown
 layout phone {
@@ -626,21 +628,20 @@ When a character and a layer share a name, the layer wins, and the editor warns 
 - `@latest` is true on the entry of whoever is speaking now, and on none during a line with no speaker or one whose speaker has no entry.
 
 ```sparkdown
-define style.actor {
-  left = "62%"
-  transition_property = "left, translate"
-  transition_duration = "0.18s"
-  (@initial) { translate = "64px 0" }
-  (#variant=left) {
-    left = "24%"
-    scale = "-1 1"
-    (@initial) { translate = "-64px 0" }
-  }
-  (#variant=right) { left = "76%" }
-  (@latest) { (> portrait) { filter = "none" } }
-}
-
 override style.stage {
+  (>> actor) {
+    left = "62%"
+    transition_property = "left, translate"
+    transition_duration = "0.18s"
+    (@initial) { translate = "64px 0" }
+    (#variant=left) {
+      left = "24%"
+      scale = "-1 1"
+      (@initial) { translate = "-64px 0" }
+    }
+    (#variant=right) { left = "76%" }
+    (@latest) { (> portrait) { filter = "none" } }
+  }
   (>> portrait) {
     filter = "brightness(55%) saturate(85%)"
     transition = "filter 0.26s"
