@@ -133,13 +133,14 @@ define style.bar {
 }
 
 define style.wrap {
-  display = "contents"
+  ${lines.some((line) => line.includes("hidden")) ? `visibility = "hidden"` : `display = "contents"`}
 }
 
 define style.plain {
   ${STRIPE}
   ${lines.some((line) => line.includes("flag")) ? DARK : ""}
   ${lines.some((line) => line.includes("unseen")) ? "opacity = 0" : ""}
+  ${lines.some((line) => line.includes("hidden")) ? `visibility = "visible"` : ""}
   ${lines.some((line) => line.includes("slowly")) ? `transition = "opacity 1s linear"
   (@initial) { opacity = 0 }` : ""}
 }
@@ -173,6 +174,55 @@ scene start
   Hello there.
   ${SHOWN}
   ${lines.join("\n  ")}
+end
+`;
+
+const PAGED = `define character.MIA {
+  name = "MIA"
+}
+
+define character.SAM {
+  name = "SAM"
+}
+
+layout main {
+  content #kind=dialogue #clear { text }
+}
+
+layout phone {
+  guest {
+    stream.thread #advance=auto #pause=0.2s #replace=run #swap=wait {
+      template.bubble.incoming #kind=dialogue #variant=receive { text }
+      template.bubble.outgoing #kind=dialogue #variant=send #add=after { text }
+    }
+  }
+}
+
+define style.guest {
+  position = "absolute"
+  left = 0
+  top = 0
+  width = "300px"
+  height = "300px"
+  background_color = "#ffffff"
+  pointer_events = "auto"
+  transition = "opacity 5s linear"
+  (@hovered) { opacity = 0.2 }
+}
+
+define style.bubble {
+  background_color = "#204060"
+  transition = "opacity 0.6s linear"
+  (@hide) { opacity = 0 }
+}
+
+scene start
+  Hello there.
+  [[open phone]] >
+  MIA [receive]: one
+  MIA [receive]: two
+  SAM [send]: reply >
+  MIA [receive]: three >
 end
 `;
 
@@ -307,6 +357,7 @@ describe("in Chromium, a fade runs with the page only beside a change the page d
     ["a line that removes a wrapper without a box of its own", ["[[animate guest with slow]]", "& flag = false", "<speed=0>The wrap is gone."], true],
     ["a line that removes an element nobody could see", ["[[animate guest with slow]]", "& flag = false", "<speed=0>The unseen is gone."], false],
     ["a line that adds an element inside the one it fades", ["[[animate guest with slow]]", "& flag = true", "<speed=0>Here."], true],
+    ["a line that adds a hidden wrapper with an element that shows", ["[[animate guest with slow]]", "& flag = true", "<speed=0>The hidden wrap is here."], true],
     ["a line that adds an element nobody can see", ["[[animate guest with slow]]", "& flag = true", "<speed=0>The unseen is here."], false],
     ["a line that adds an element that fades in", ["[[animate guest with slow]]", "& flag = true", "<speed=0>It comes slowly."], false],
   ])("%s", async (_, lines, ticked) => {
@@ -317,6 +368,22 @@ describe("in Chromium, a fade runs with the page only beside a change the page d
     });
     expect(fades.length).toBeGreaterThan(0);
     expect(fades.every((fade) => fade.ticked === ticked), JSON.stringify(fades)).toBe(true);
+  }, 60_000);
+
+  test("a fade the pointer starts before a stream shows its next page", async () => {
+    const seen = await played(PAGED, async (page, probe) => {
+      await page.mouse.move(600, 400);
+      await probe("advance", ".guest", ".guest", 1500);
+      await probe("advance", ".guest", ".guest", 1500);
+      await page.mouse.move(100, 110);
+      const watched = probe("advance", ".guest", ".guest", 1500);
+      await page.waitForSelector("#game-ui [data-sd-staged]", { state: "attached" });
+      const before = (await probe("fadesOf", ".guest")) as { ticked: boolean }[];
+      await page.waitForFunction(() => !document.querySelector("#game-ui [data-sd-staged]"));
+      await watched;
+      return { before, after: (await probe("fadesOf", ".guest")) as { ticked: boolean }[] };
+    });
+    expect(seen).toEqual({ before: [{ ticked: false }], after: [{ ticked: true }] });
   }, 60_000);
 
   test("a fade the pointer starts around a box that is still", async () => {

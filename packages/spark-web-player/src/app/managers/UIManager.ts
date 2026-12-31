@@ -2220,6 +2220,7 @@ export default class UIManager extends Manager {
     for (const el of staged.roots) {
       el.removeAttribute(STAGED_ATTRIBUTE);
     }
+    this._swaps.revealed(staged.roots);
     for (const animation of subtreeAnimations(staged.roots)) {
       const property = (animation as CSSTransition).transitionProperty;
       if (typeof property === "string" && STAGED_PROPERTIES.has(property)) {

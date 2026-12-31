@@ -46,9 +46,13 @@ const meetsNothing = (animation: Animation, leaves: boolean): boolean => {
   return opacity !== undefined && Number(opacity) === 0;
 };
 
+const mayShowOnlyWithin = (element: Element): boolean => {
+  const style = element.ownerDocument.defaultView?.getComputedStyle(element);
+  return style?.display === "contents" || style?.visibility === "hidden";
+};
+
 const shows = (element: Element): boolean =>
-  element.checkVisibility?.({ opacityProperty: true, visibilityProperty: true }) ||
-  (element.ownerDocument.defaultView?.getComputedStyle(element).display === "contents" && Array.from(element.children).some(shows));
+  element.checkVisibility?.({ opacityProperty: true, visibilityProperty: true }) || (mayShowOnlyWithin(element) && Array.from(element.children).some(shows));
 
 export class PictureSwaps {
   protected _waiting = new Map<Element, Set<Animation>>();
@@ -105,6 +109,12 @@ export class PictureSwaps {
 
   placing(element: Element, parent: Element): void {
     if (element.parentElement !== parent) {
+      this._placed.add(element);
+    }
+  }
+
+  revealed(elements: Iterable<Element>): void {
+    for (const element of elements) {
       this._placed.add(element);
     }
   }
