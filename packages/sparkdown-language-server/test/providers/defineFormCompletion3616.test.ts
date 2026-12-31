@@ -181,20 +181,20 @@ describe("@ state keys in a style define (I-3616)", () => {
   const styles = { context: { style: { bubble: { $type: "style", $name: "bubble" } } } } as any;
 
   test("typing @ offers `@carried` and `@latest`, written as a parenthesised rule", () => {
-    const source = "define style.bubble {\n  @ca|\n}\n";
+    const source = "override style.chat {\n  (>> bubble) {\n    @ca|\n  }\n}\n";
     const items = completeAt(source, styles, "@");
     expect(items.map((item) => String(item.label))).toEqual(expect.arrayContaining(["@carried", "@latest"]));
     const carried = items.find((item) => item.label === "@carried")!;
     expect(carried.documentation).toMatchObject({ value: STREAM_ENTRY_STATE_DOCS["carried"] });
-    expect(accept(source, carried).text).toBe("define style.bubble {\n  (@carried) {  }\n}\n");
+    expect(accept(source, carried).text).toBe("override style.chat {\n  (>> bubble) {\n    (@carried) {  }\n  }\n}\n");
   });
 
   test("typing @ after an opening parenthesis closes the rule", () => {
-    const source = "define style.bubble {\n  (@ca|\n}\n";
+    const source = "override style.chat {\n  (>> bubble) {\n    (@ca|\n  }\n}\n";
     const items = completeAt(source, styles, "@");
     const carried = items.find((item) => item.label === "@carried");
     expect(carried, items.map((item) => String(item.label)).join(", ")).toBeDefined();
-    expect(accept(source, carried!).text).toBe("define style.bubble {\n  (@carried) {  }\n}\n");
+    expect(accept(source, carried!).text).toBe("override style.chat {\n  (>> bubble) {\n    (@carried) {  }\n  }\n}\n");
   });
 });
 

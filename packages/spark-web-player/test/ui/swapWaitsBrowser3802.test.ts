@@ -105,9 +105,11 @@ const PLACES: Place[] = [
   content #kind=dialogue #clear { text }
         }`,
         `${look("actor", 120, looks)}
-define style.portrait {
-  height = "100px"
-  width = "100px"
+override style.stage {
+  (>> portrait) {
+    height = "100px"
+    width = "100px"
+  }
 }`,
         `SAM: [[show portrait sam]] <speed=0>One.
 MIA: [[show portrait mia]] ${LINE}

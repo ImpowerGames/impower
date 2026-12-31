@@ -73,18 +73,17 @@ override style.main {
     transition = "layout 0.4s linear"
     ${thread}
   }
-}
-
-define style.bubble {
-  position = "static"
-  height = "40px"
-  flex_shrink = 0
-  opacity = 1
-  background = "rgb(0, 0, 200)"
-  transition = "opacity 0.4s linear, layout 0.4s linear"
-  (@initial) { opacity = 0 }
-  (@hide) { opacity = 0 }
-  ${bubble}
+  (>> bubble) {
+    position = "static"
+    height = "40px"
+    flex_shrink = 0
+    opacity = 1
+    background = "rgb(0, 0, 200)"
+    transition = "opacity 0.4s linear, layout 0.4s linear"
+    (@initial) { opacity = 0 }
+    (@hide) { opacity = 0 }
+    ${bubble}
+  }
 }
 
 ${extra}

@@ -40,14 +40,15 @@ describe("a leaving motion written across an element's styles (#3802)", () => {
     const h = await begin(`${NO_BOX}
 store shown = false
 
-define style.tile {
-  opacity = 1
-  transition = "opacity 0.4s"
-}
-
-define style.fading {
-  (@initial) { opacity = 0 }
-  (@hide) { opacity = 0 }
+override style.main {
+  (>> tile) {
+    opacity = 1
+    transition = "opacity 0.4s"
+  }
+  (>> fading) {
+    (@initial) { opacity = 0 }
+    (@hide) { opacity = 0 }
+  }
 }
 
 layout main {

@@ -44,7 +44,7 @@ define style.phone {
   }
 }
 
-}
+${styles}
 
 scene start
   [[open phone]]
@@ -285,7 +285,7 @@ define image.PLAIN {
   src = "https://example.com/plain.svg"
 }
 
-define style.emblem { image = "PLAIN" }
+define style.phone { (>> emblem) { image = "PLAIN" } }
 
 ${source(
   "#replace=run",

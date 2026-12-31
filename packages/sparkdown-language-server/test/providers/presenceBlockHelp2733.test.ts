@@ -59,7 +59,7 @@ describe("editor help for @initial, @show and @hide (#2733)", () => {
   });
 
   test("the blocks are offered inside a nested selector block", () => {
-    const labels = completeAt("define style.line {\n  (@hovered) {\n    (@|)\n  }\n}\n", program, "@").map(
+    const labels = completeAt("override style.exchange {\n  (>> line) {\n    (@hovered) {\n      (@|)\n    }\n  }\n}\n", program, "@").map(
       (item) => String(item.label),
     );
     expect(labels).toEqual(expect.arrayContaining(["@initial", "@show", "@hide"]));

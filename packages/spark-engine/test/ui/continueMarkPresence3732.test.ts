@@ -65,8 +65,10 @@ end
 `;
 
 const HIDE_MOTION_SOURCES = [
-  ["in a style of its own", hideMotionSource(`define style.continuemark {
-${HIDE_MOTION}
+  ["in a style of its own", hideMotionSource(`override style.textbox {
+  (>> continuemark) {
+  ${HIDE_MOTION}
+  }
 }`)],
   ["inside the text box's style", hideMotionSource(`override style.textbox {
   (>> continuemark) {
@@ -378,30 +380,36 @@ ${styleDecl}
     };
 
     expect(
-      await runHideCheck(`define style.continuemark {
-  (@hide) {
-    opacity = 0
-    transition_duration = "0s, 0s"
+      await runHideCheck(`override style.textbox {
+  (>> continuemark) {
+    (@hide) {
+      opacity = 0
+      transition_duration = "0s, 0s"
+    }
   }
 }`),
     ).toEqual([]);
 
     expect(
-      await runHideCheck(`define style.continuemark {
-  transition = "opacity 0.2s"
-  (@hide) {
-    opacity = 0
-    transition_property = "none"
-  }
-}`),
-    ).toEqual([]);
-
-    expect(
-      await runHideCheck(`define style.continuemark {
-  (@showing(dialogue)) {
+      await runHideCheck(`override style.textbox {
+  (>> continuemark) {
     transition = "opacity 0.2s"
     (@hide) {
       opacity = 0
+      transition_property = "none"
+    }
+  }
+}`),
+    ).toEqual([]);
+
+    expect(
+      await runHideCheck(`override style.textbox {
+  (>> continuemark) {
+    (@showing(dialogue)) {
+      transition = "opacity 0.2s"
+      (@hide) {
+        opacity = 0
+      }
     }
   }
 }`),
@@ -409,10 +417,12 @@ ${styleDecl}
 
     expect(
       await runHideCheck(
-        `define style.dog_ear {
-  (@hide) {
-    scale = "0"
-    transition = "scale 0.2s"
+        `override style.textbox {
+  (>> dog_ear) {
+    (@hide) {
+      scale = "0"
+      transition = "scale 0.2s"
+    }
   }
 }`,
         'continuemark.dog_ear { text "▼" }',
@@ -420,159 +430,191 @@ ${styleDecl}
     ).toEqual(["hide"]);
 
     expect(
-      await runHideCheck(`define style.continuemark {
-  (@hide) {
-    scale = "0"
-    transition = "scale 0s cubic-bezier(0.25, 0.46, 0.45, 0.94)"
+      await runHideCheck(`override style.textbox {
+  (>> continuemark) {
+    (@hide) {
+      scale = "0"
+      transition = "scale 0s cubic-bezier(0.25, 0.46, 0.45, 0.94)"
+    }
   }
 }`),
     ).toEqual([]);
 
     expect(
-      await runHideCheck(`define style.continuemark {
-  (@hide) {
-    opacity = 0
-    transition = "opacity"
+      await runHideCheck(`override style.textbox {
+  (>> continuemark) {
+    (@hide) {
+      opacity = 0
+      transition = "opacity"
+    }
   }
 }`),
     ).toEqual([]);
 
     expect(
-      await runHideCheck(`define style.continuemark {
-  (@hide) {
-    opacity = 0
-    animation = "0.5s bounce, 1s infinite glow"
+      await runHideCheck(`override style.textbox {
+  (>> continuemark) {
+    (@hide) {
+      opacity = 0
+      animation = "0.5s bounce, 1s infinite glow"
+    }
   }
 }`),
     ).toEqual(["hide"]);
 
     expect(
-      await runHideCheck(`define style.continuemark {
-  (@hide) {
-    opacity = 0
-    animation = "0.5s bounce"
-    animation_iteration_count = "infinite"
+      await runHideCheck(`override style.textbox {
+  (>> continuemark) {
+    (@hide) {
+      opacity = 0
+      animation = "0.5s bounce"
+      animation_iteration_count = "infinite"
+    }
   }
 }`),
     ).toEqual([]);
 
     expect(
-      await runHideCheck(`define style.continuemark {
-  (@hide) {
-    opacity = 0
-    animation = "0.5s bounce"
-    animation_duration = "0s"
+      await runHideCheck(`override style.textbox {
+  (>> continuemark) {
+    (@hide) {
+      opacity = 0
+      animation = "0.5s bounce"
+      animation_duration = "0s"
+    }
   }
 }`),
     ).toEqual([]);
 
     expect(
-      await runHideCheck(`define style.continuemark {
-  (@hide) {
-    opacity = 0
-    animation_name = "bounce, glow"
-    animation_duration = "0.5s, 0s"
-    animation_iteration_count = "infinite, 1"
+      await runHideCheck(`override style.textbox {
+  (>> continuemark) {
+    (@hide) {
+      opacity = 0
+      animation_name = "bounce, glow"
+      animation_duration = "0.5s, 0s"
+      animation_iteration_count = "infinite, 1"
+    }
   }
 }`),
     ).toEqual([]);
 
     expect(
-      await runHideCheck(`define style.continuemark {
-  (@hide) {
-    opacity = 0
-    animation_name = "bounce"
-    animation_duration = "0s, 0.5s"
+      await runHideCheck(`override style.textbox {
+  (>> continuemark) {
+    (@hide) {
+      opacity = 0
+      animation_name = "bounce"
+      animation_duration = "0s, 0.5s"
+    }
   }
 }`),
     ).toEqual([]);
 
     expect(
-      await runHideCheck(`define style.continuemark {
-  transition_property = "none"
-  (@hide) {
-    opacity = 0
-    transition_duration = "0.2s"
-  }
-}`),
-    ).toEqual([]);
-
-    expect(
-      await runHideCheck(`define style.continuemark {
-  (@hide) {
-    opacity = 0
-    animation = "0.5s bounce"
-    animation_iterations = "infinite"
-  }
-}`),
-    ).toEqual([]);
-
-    expect(
-      await runHideCheck(`define style.continuemark {
-  (@hide) {
-    opacity = 0
-    animation = "0.5s bounce"
-    iterations = "infinite"
-  }
-}`),
-    ).toEqual([]);
-
-    expect(
-      await runHideCheck(`define style.continuemark {
-  transition = "0s"
-  (@hide) {
-    opacity = 0
-    transition_duration = "0.2s"
-  }
-}`),
-    ).toEqual(["hide"]);
-
-    expect(
-      await runHideCheck(`define style.continuemark {
-  (@hide) {
-    opacity = 0
-    animation_iteration_count = "infinite"
-    animation = "0.5s bounce"
-  }
-}`),
-    ).toEqual(["hide"]);
-
-    expect(
-      await runHideCheck(`define style.continuemark {
-  (@hide) {
-    opacity = 0
+      await runHideCheck(`override style.textbox {
+  (>> continuemark) {
     transition_property = "none"
-    transition = "opacity 0.2s"
+    (@hide) {
+      opacity = 0
+      transition_duration = "0.2s"
+    }
+  }
+}`),
+    ).toEqual([]);
+
+    expect(
+      await runHideCheck(`override style.textbox {
+  (>> continuemark) {
+    (@hide) {
+      opacity = 0
+      animation = "0.5s bounce"
+      animation_iterations = "infinite"
+    }
+  }
+}`),
+    ).toEqual([]);
+
+    expect(
+      await runHideCheck(`override style.textbox {
+  (>> continuemark) {
+    (@hide) {
+      opacity = 0
+      animation = "0.5s bounce"
+      iterations = "infinite"
+    }
+  }
+}`),
+    ).toEqual([]);
+
+    expect(
+      await runHideCheck(`override style.textbox {
+  (>> continuemark) {
+    transition = "0s"
+    (@hide) {
+      opacity = 0
+      transition_duration = "0.2s"
+    }
   }
 }`),
     ).toEqual(["hide"]);
 
     expect(
-      await runHideCheck(`define style.continuemark {
-  (@hide) {
-    opacity = 0
-    transition_property = "none, opacity"
-    transition_duration = "0.5s, 0s"
+      await runHideCheck(`override style.textbox {
+  (>> continuemark) {
+    (@hide) {
+      opacity = 0
+      animation_iteration_count = "infinite"
+      animation = "0.5s bounce"
+    }
+  }
+}`),
+    ).toEqual(["hide"]);
+
+    expect(
+      await runHideCheck(`override style.textbox {
+  (>> continuemark) {
+    (@hide) {
+      opacity = 0
+      transition_property = "none"
+      transition = "opacity 0.2s"
+    }
+  }
+}`),
+    ).toEqual(["hide"]);
+
+    expect(
+      await runHideCheck(`override style.textbox {
+  (>> continuemark) {
+    (@hide) {
+      opacity = 0
+      transition_property = "none, opacity"
+      transition_duration = "0.5s, 0s"
+    }
   }
 }`),
     ).toEqual([]);
 
     expect(
-      await runHideCheck(`define style.continuemark {
-  (@hide) {
-    opacity = 0
-    transition_property = "opacity"
-    transition_duration = "0s, 0.5s"
+      await runHideCheck(`override style.textbox {
+  (>> continuemark) {
+    (@hide) {
+      opacity = 0
+      transition_property = "opacity"
+      transition_duration = "0s, 0.5s"
+    }
   }
 }`),
     ).toEqual([]);
 
     expect(
-      await runHideCheck(`define style.continuemark {
-  (@hide) {
-    opacity = 0
-    animation = "0.5s bounce"
-    animation_iteration_count = "0"
+      await runHideCheck(`override style.textbox {
+  (>> continuemark) {
+    (@hide) {
+      opacity = 0
+      animation = "0.5s bounce"
+      animation_iteration_count = "0"
+    }
   }
 }`),
     ).toEqual([]);

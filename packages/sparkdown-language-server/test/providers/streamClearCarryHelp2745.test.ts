@@ -52,14 +52,14 @@ const styles = { context: { style: { bubble: { $type: "style", $name: "bubble" }
 
 describe("editor help for `@carried` and `@latest` (I-2745)", () => {
   test("typing @ in a style offers `@carried` and `@latest`, written with their braces", () => {
-    const source = "define style.bubble {\n  @ca|\n}\n";
+    const source = "override style.chat {\n  (>> bubble) {\n    @ca|\n  }\n}\n";
     const items = completeAt(source, styles, "@");
     expect(items.map((item) => String(item.label))).toEqual(
       expect.arrayContaining(["@carried", "@latest"]),
     );
     const carried = items.find((item) => item.label === "@carried")!;
     expect(carried.documentation).toMatchObject({ value: STREAM_ENTRY_STATE_DOCS["carried"] });
-    expect(accept(source, carried).text).toBe("define style.bubble {\n  (@carried) {  }\n}\n");
+    expect(accept(source, carried).text).toBe("override style.chat {\n  (>> bubble) {\n    (@carried) {  }\n  }\n}\n");
   });
 
   test("hovering `@carried` and `@latest` explains them", async () => {

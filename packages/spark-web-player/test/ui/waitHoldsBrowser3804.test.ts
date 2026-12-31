@@ -178,7 +178,7 @@ describe("in Chromium, a line with only directives moves on at once and a `wait`
   }, 60_000);
 
   test("before the words that go on in a box whose height moves, it holds them and leaves the words before on screen", async () => {
-    const styles = "define style.narrated {\n  width = 200px\n  transition = \"height 0.2s\"\n}";
+    const styles = "override style.main {\n  (>> narrated) {\n    width = 200px\n    transition = \"height 0.2s\"\n  }\n}";
     await inPage(story(`Abso.. >\n.. [[open phone using fade over 0.6s wait]] lutely. ${LONG}`, { styles }), async (page) => {
       const before = await press(page, ".phone", 500);
       const standing = before.frames.at(-1)!.letters;

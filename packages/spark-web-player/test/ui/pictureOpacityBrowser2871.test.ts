@@ -9,36 +9,48 @@ import { afterAll, beforeAll, describe, expect, test } from "vitest";
 import type { Frame, Look } from "./harness/pictureOpacityPage";
 import { VM_IN_PAGE } from "./harness/vmInPage";
 
-const FADES = `define style.portrait {
-  opacity = 1
-  transition = "opacity 0.6s linear"
-  (@initial) { opacity = 0 }
-  (@hide) { opacity = 0 }
+const FADES = `override style.stage {
+  (>> portrait) {
+    opacity = 1
+    transition = "opacity 0.6s linear"
+    (@initial) { opacity = 0 }
+    (@hide) { opacity = 0 }
+  }
 }`;
 
-const FADES_IN = `define style.portrait {
-  opacity = 1
-  transition = "opacity 0.6s linear"
-  (@initial) { opacity = 0 }
+const FADES_IN = `override style.stage {
+  (>> portrait) {
+    opacity = 1
+    transition = "opacity 0.6s linear"
+    (@initial) { opacity = 0 }
+  }
 }`;
 
-const POPS = `define style.portrait {
-  (@initial) { animation = "pop" }
+const POPS = `override style.stage {
+  (>> portrait) {
+    (@initial) { animation = "pop" }
+  }
 }`;
 
-const SHOW_POPS = `define style.portrait {
-  opacity = 1
-  (@initial) { opacity = 0 }
-  (@show) { animation = "pop" }
+const SHOW_POPS = `override style.stage {
+  (>> portrait) {
+    opacity = 1
+    (@initial) { opacity = 0 }
+    (@show) { animation = "pop" }
+  }
 }`;
 
-const STEPS_IN = `define style.portrait {
-  opacity = 1
-  (@initial) { opacity = 0 }
+const STEPS_IN = `override style.stage {
+  (>> portrait) {
+    opacity = 1
+    (@initial) { opacity = 0 }
+  }
 }`;
 
-const FAINT = `define style.portrait {
-  opacity = 0.6
+const FAINT = `override style.stage {
+  (>> portrait) {
+    opacity = 0.6
+  }
 }`;
 
 const CAST = "cast { template.actor { portrait #clear { image } } }";
@@ -246,10 +258,12 @@ describe("in Chromium, an element that shows pictures takes its opacity from its
   }, 120_000);
 
   test("a dimmed text box stays dimmed when it arrives again", async () => {
-    const styles = `define style.said {
-  opacity = 1
-  transition = "opacity 0.3s linear"
-  (@initial) { opacity = 0 }
+    const styles = `override style.main {
+  (>> said) {
+    opacity = 1
+    transition = "opacity 0.3s linear"
+    (@initial) { opacity = 0 }
+  }
 }`;
     const source = story(LAYER, styles, [
       "RAFFLES: [[show portrait raffles]] Follow me.",
@@ -265,13 +279,15 @@ describe("in Chromium, an element that shows pictures takes its opacity from its
   }, 120_000);
 
   test("a fade on the portrait's `@before` plays once as the portrait returns", async () => {
-    const styles = `define style.portrait {
-  (@before) {
-    content = "''"
-    opacity = 1
-    transition = "opacity 0.6s linear"
+    const styles = `override style.stage {
+  (>> portrait) {
+    (@before) {
+      content = "''"
+      opacity = 1
+      transition = "opacity 0.6s linear"
+    }
+    (@initial @before) { opacity = 0 }
   }
-  (@initial @before) { opacity = 0 }
 }`;
     const source = story(CAST, styles, [
       "RAFFLES: [[show portrait raffles]] Follow me.",
@@ -286,10 +302,12 @@ describe("in Chromium, an element that shows pictures takes its opacity from its
   }, 120_000);
 
   test("a portrait moving from 0 to 100 px keeps moving while it shows new pictures", async () => {
-    const styles = `define style.portrait {
-  translate = "0px 0"
-  transition = "translate 1s linear"
-  (@showing(action)) { translate = "100px 0" }
+    const styles = `override style.stage {
+  (>> portrait) {
+    translate = "0px 0"
+    transition = "translate 1s linear"
+    (@showing(action)) { translate = "100px 0" }
+  }
 }`;
     const source = story(LAYER, styles, [
       "RAFFLES: [[show portrait raffles]] Follow me.",
@@ -690,8 +708,10 @@ define animation.wave {
   }, 120_000);
 
   test("a second picture shown while the portrait's `@initial` animation plays leaves that animation playing", async () => {
-    const styles = `define style.portrait {
-  (@initial) { animation = "pop" }
+    const styles = `override style.stage {
+  (>> portrait) {
+    (@initial) { animation = "pop" }
+  }
 }`;
     const source = story(LAYER, styles, ["They slip out.", "[[show portrait raffles]] Quietly now."]);
     const frames = await open(source, true, (page) =>

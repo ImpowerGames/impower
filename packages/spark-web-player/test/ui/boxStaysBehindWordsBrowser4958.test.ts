@@ -54,7 +54,7 @@ override style.textbox {
 
 define style.ribbon { position = "absolute" right = "0" bottom = "0" width = "10px" height = "10px" background = "rgb(255, 255, 0)" }
 
-define style.backdrop { position = "static" }
+override style.stage { (>> backdrop) { position = "static" } }
 
 define style.box {
   position = "absolute"

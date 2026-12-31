@@ -42,8 +42,10 @@ describe("an element that leaves a `#swap=wait` holder (#3607)", () => {
   test("is waited for when a style around it writes its hide motion", async () => {
     expect(await swap(fades("plate"))).toEqual({ waits: true, hides: 1 });
     expect(
-      await swap(`define style.frame {
-  (>> plate) { (@hide) { opacity = 0, transition = "opacity 0.3s" } }
+      await swap(`override style.main {
+  (>> frame) {
+    (>> plate) { (@hide) { opacity = 0, transition = "opacity 0.3s" } }
+  }
 }`),
     ).toEqual({ waits: true, hides: 1 });
   });
@@ -51,9 +53,11 @@ describe("an element that leaves a `#swap=wait` holder (#3607)", () => {
   test("is not waited for when only the element around it has a hide motion", async () => {
     expect(await swap(fades("frame"))).toEqual({ waits: false, hides: 0 });
     expect(
-      await swap(`define style.frame {
-  transition = "opacity 0.3s"
-  (>> plate) { (@hide) { opacity = 0 } }
+      await swap(`override style.main {
+  (>> frame) {
+    transition = "opacity 0.3s"
+    (>> plate) { (@hide) { opacity = 0 } }
+  }
 }`),
     ).toEqual({ waits: false, hides: 0 });
   });

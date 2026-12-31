@@ -222,8 +222,10 @@ override style {
     const program = compile(`store tint = "red"
 store ink = "white"
 
-define style.background {
-  text_color = ink
+override style.loading {
+  (>> background) {
+    text_color = ink
+  }
 }
 
 ${block}

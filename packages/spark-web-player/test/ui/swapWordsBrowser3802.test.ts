@@ -64,7 +64,7 @@ override style.main {
   }
 }
 
-}
+${fading("badge", NEW)}
 ${fading("plate", OLD)}
 
 scene start

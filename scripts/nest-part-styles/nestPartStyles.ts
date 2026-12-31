@@ -18,6 +18,7 @@ export interface NestResult {
 export interface NestOptions {
   builtinStyles: ReadonlySet<string>;
   intoBuiltin: boolean;
+  owners?: Readonly<Record<string, string>>;
 }
 
 interface Source {
@@ -55,9 +56,17 @@ const closeOf = (text: string, { from, to }: Declared): number => {
   return at > from ? at : -1;
 };
 
-const ownersOf = ({ holders }: PartStyle, { intoBuiltin }: NestOptions) => {
+const ownersOf = ({ name, holders }: PartStyle, { intoBuiltin, owners }: NestOptions, line: number) => {
+  const given = owners?.[`${name}@${line}`] ?? owners?.[name];
+  if (given) return given.split("+").map((owner) => ({ name: owner, written: true, outer: false }));
   const own = holders.filter(({ written }) => written);
   return own.length > 0 ? own : intoBuiltin ? holders.slice(0, 1) : [];
+};
+
+const endAt = ({ text, at, source }: Source, to: number): number => {
+  const filled = to < text.length && source[at[to]!] === "}" && text[to] !== "}";
+  if (!filled || to === 0) return at[to]!;
+  return at[to - 1]! + (source.codePointAt(at[to - 1]!) === 92 ? 2 : 1);
 };
 
 function wholeLines(text: string, from: number, to: number): { from: number; to: number } {
@@ -80,7 +89,7 @@ function nestIn(source: Source, options: NestOptions): { splices: Splice[]; nest
   const removed: PartStyle[] = [];
   for (const part of parts) {
     if (parents.includes(part.name)) continue;
-    const owners = ownersOf(part, options);
+    const owners = ownersOf(part, options, lineOf(source.source, at[part.from]!));
     const refuse = (why: string) => left.push({ at: part.from, name: part.name, why });
     if (part.parent) refuse(`starts from ${part.parent}`);
     else if (openOf(text, part) < 0 || closeOf(text, part) < 0) refuse("has no whole body");
@@ -93,7 +102,7 @@ function nestIn(source: Source, options: NestOptions): { splices: Splice[]; nest
   }
   if (removed.length === 0) return nothing;
 
-  const raw = (from: number, to: number): string => source.source.slice(at[from]!, at[to]!);
+  const raw = (from: number, to: number): string => source.source.slice(at[from]!, endAt(source, to));
   const shifted = (body: string, by: string): string =>
     quoted ? body.replaceAll(/\\n(?!\\n|$)/g, `\\n${by}`) : body.replaceAll(/\n(?=[^\r\n])/g, `\n${by}`);
   const ruleOf = ({ part, outer }: Moved, base: string): string => {
@@ -148,7 +157,7 @@ function nestIn(source: Source, options: NestOptions): { splices: Splice[]; nest
 
 function applied(source: string, places: readonly { source: Source; splices: readonly Splice[] }[]): string {
   const edits = places
-    .flatMap(({ source: { at }, splices }) => splices.map(({ from, to, insert }) => ({ from: at[from]!, to: at[to]!, insert })))
+    .flatMap(({ source, splices }) => splices.map(({ from, to, insert }) => ({ from: source.at[from]!, to: Math.max(source.at[from]!, endAt(source, to)), insert })))
     .sort((a, b) => a.from - b.from || a.to - b.to);
   let result = "";
   let done = 0;

@@ -79,7 +79,7 @@ define style.phone {
   }
 }
 
-}
+${extra}
 
 scene start
   [[open phone]]

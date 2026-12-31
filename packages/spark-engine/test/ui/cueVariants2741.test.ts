@@ -38,13 +38,15 @@ layout main {
 }
 `;
 
-const STYLES = `define style.speakername {
-  (@speaker(bunny)) { text_color = "sky60" }
+const STYLES = `override style.main {
+  (>> speakername) {
+    (@speaker(bunny)) { text_color = "sky60" }
+  }
+  (>> said) {
+    (@variant(shout)) { text_size = "lg" }
+  }
 }
 
-define style.said {
-  (@variant(shout)) { text_size = "lg" }
-}
 `;
 
 const TYPEWRITER = `define typewriter.receive {

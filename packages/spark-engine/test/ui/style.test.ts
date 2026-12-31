@@ -12,12 +12,11 @@ const SOURCE = `override style.main {
       font_size = "3cqh"
     }
   }
-}
-
-define style.dialogue_background {
-  background_image = image.ui_dialogue_box
-  position = "absolute"
-  aspect_ratio = "1341/381"
+  (>> dialogue_background) {
+    background_image = image.ui_dialogue_box
+    position = "absolute"
+    aspect_ratio = "1341/381"
+  }
 }
 
 define image.ui_dialogue_box {

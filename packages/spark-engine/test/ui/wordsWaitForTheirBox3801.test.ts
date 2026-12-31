@@ -956,10 +956,12 @@ describe("a choice made while the words of its line wait, whose next line clears
       lines: "SAM: One.\nchoose\n  SAM: Never shown.\n  + Yes\n    They walk away.\nend\nSAM: After.",
     })
       .replace("content.said #kind=dialogue #clear { text }\n  }", "content.said #kind=dialogue #clear { text }\n    content #kind=action #clear { text }\n  }\n  choice.0 #clear { text }")
-      .replace("override typewriter", `define style.said {
-  opacity = 1
-  transition = "opacity 0.5s"
-  (@hide) { opacity = 0 }
+      .replace("override typewriter", `override style.main {
+  (>> said) {
+    opacity = 1
+    transition = "opacity 0.5s"
+    (@hide) { opacity = 0 }
+  }
 }
 
 override typewriter`);

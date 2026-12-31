@@ -165,10 +165,12 @@ describe("a picture that a line was left before showing (I-4566)", () => {
 
   test("is not drawn where the next line hides its place by its style", async () => {
     const style = `
-define style.portrait {
-  opacity = 1
-  transition = "opacity 0.5s"
-  (@hide) { opacity = 0 }
+override style.stage {
+  (>> portrait) {
+    opacity = 1
+    transition = "opacity 0.5s"
+    (@hide) { opacity = 0 }
+  }
 }
 `;
     const { h } = await leaveHeldLine(SOURCE({ first: "[[show portrait OLD]] SAM: One.", style, next: "[[hide portrait]]\n      They walk away." }));

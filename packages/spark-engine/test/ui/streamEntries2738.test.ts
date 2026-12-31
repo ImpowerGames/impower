@@ -230,8 +230,10 @@ describe("a layout's font plan includes its streams (#2738)", () => {
   test("a font chosen through style stream is loaded with the layout", async () => {
     const h = createHarness(
       `${LAYOUT}
-define style.stream {
-  font_family = "Fancy"
+define style.phone {
+  (>> stream) {
+    font_family = "Fancy"
+  }
 }
 
 scene start
@@ -319,9 +321,11 @@ describe("saves, checkpoints and the preview keep a stream's entries (#2738)", (
 
 describe("an entry that arrives or leaves plays its presence (#2738)", () => {
   const FADING = `${LAYOUT}
-define style.bubble {
-  (@initial) { opacity = 0 }
-  (@hide) { opacity = 0 }
+define style.phone {
+  (>> bubble) {
+    (@initial) { opacity = 0 }
+    (@hide) { opacity = 0 }
+  }
 }
 `;
 
@@ -439,15 +443,17 @@ define style.bubble {
         content.said #kind=dialogue { text }
       }`,
   )}
-define style.bubble {
-  (@initial) { opacity = 0 }
-  (@hide) { opacity = 0 }
-}
-define style.said {
-  (@initial) { opacity = 0 }
-}
-define style.speakername {
-  (@initial) { opacity = 0 }
+define style.phone {
+  (>> bubble) {
+    (@initial) { opacity = 0 }
+    (@hide) { opacity = 0 }
+  }
+  (>> said) {
+    (@initial) { opacity = 0 }
+  }
+  (>> speakername) {
+    (@initial) { opacity = 0 }
+  }
 }
 `;
 

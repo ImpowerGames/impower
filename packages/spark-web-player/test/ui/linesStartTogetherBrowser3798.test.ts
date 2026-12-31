@@ -96,14 +96,16 @@ ${rest}
 const COLOURS = SHARED(`${fades("said", "0.25s", "0.1s", '(@showing(dialogue)) { color = "rgb(200, 0, 0)" }')}
 ${fades("speakername", "0.5s", "0.1s")}
 
-define style.frame {
-  color = "rgb(0, 0, 0)"
-  (@showing(dialogue)) {
-    (>> speakername) { color = "rgb(0, 0, 200)" }
-  }
-  (@showing(action)) {
-    (>> speakername) { color = "rgb(0, 200, 0)" }
-    (>> said) { color = "rgb(0, 200, 0)" }
+override style.main {
+  (>> frame) {
+    color = "rgb(0, 0, 0)"
+    (@showing(dialogue)) {
+      (>> speakername) { color = "rgb(0, 0, 200)" }
+    }
+    (@showing(action)) {
+      (>> speakername) { color = "rgb(0, 200, 0)" }
+      (>> said) { color = "rgb(0, 200, 0)" }
+    }
   }
 }
 
@@ -116,10 +118,12 @@ end
 const HELD_MS = 60;
 
 const INDICATOR = `${PEOPLE}
-define style.continuemark {
-  (@hide) {
-    opacity = 0
-    transition = "opacity 0.2s linear"
+override style.textbox {
+  (>> continuemark) {
+    (@hide) {
+      opacity = 0
+      transition = "opacity 0.2s linear"
+    }
   }
 }
 
@@ -156,19 +160,20 @@ const SLOWLY = `define typewriter.slow {
 
 ${CAST.replace("Where to?", TYPED).replace("content.said #kind=dialogue #clear { text }", "content.said #kind=dialogue #clear #typewriter=slow { text }")}`;
 
-const MARGINS = SHARED(`define style.frame {
-  display = "flex"
-  flex_direction = "column"
-  padding = "20px"
-}
-
-define style.speakername {
-  margin_left = "40px"
-  margin_top = "20px"
-  opacity = 1
-  transition = "all 0.5s linear"
-  (@initial) { opacity = 0 }
-  (@hide) { opacity = 0 }
+const MARGINS = SHARED(`override style.main {
+  (>> frame) {
+    display = "flex"
+    flex_direction = "column"
+    padding = "20px"
+  }
+  (>> speakername) {
+    margin_left = "40px"
+    margin_top = "20px"
+    opacity = 1
+    transition = "all 0.5s linear"
+    (@initial) { opacity = 0 }
+    (@hide) { opacity = 0 }
+  }
 }
 
 scene start
@@ -272,6 +277,36 @@ override style.main {
     background = "rgb(0, 0, 90)"
     ${back}
   }
+  (>> said) {
+    ${words}
+    inset = "auto"
+    margin = "0"
+    padding = "0"
+    align_self = "flex-start"
+    flex_shrink = 0
+    width = "200px"
+    height = "120px"
+    color = "transparent"
+    background = "rgb(0, 128, 0)"
+    opacity = 1
+    transition = "opacity 0.15s linear"
+    (@initial) { opacity = 0 }
+    ${arriving}
+  }
+  (>> told) {
+    ${words}
+    inset = "auto"
+    margin = "0"
+    padding = "0"
+    align_self = "flex-start"
+    flex_shrink = 0
+    width = "260px"
+    height = "120px"
+    color = "transparent"
+    background = "rgb(255, 0, 0)"
+    opacity = 1
+    (@hide) { opacity = 0 transition = "opacity 1.5s linear" }
+  }
 }
 
 define style.badge {
@@ -281,39 +316,7 @@ define style.badge {
   background = "rgb(0, 0, 255)"
 }
 
-define style.said {
-  ${words}
-  inset = "auto"
-  margin = "0"
-  padding = "0"
-  align_self = "flex-start"
-  flex_shrink = 0
-  width = "200px"
-  height = "120px"
-  color = "transparent"
-  background = "rgb(0, 128, 0)"
-  opacity = 1
-  transition = "opacity 0.15s linear"
-  (@initial) { opacity = 0 }
-  ${arriving}
-}
-
 ${around}
-
-define style.told {
-  ${words}
-  inset = "auto"
-  margin = "0"
-  padding = "0"
-  align_self = "flex-start"
-  flex_shrink = 0
-  width = "260px"
-  height = "120px"
-  color = "transparent"
-  background = "rgb(255, 0, 0)"
-  opacity = 1
-  (@hide) { opacity = 0 transition = "opacity 1.5s linear" }
-}
 
 scene start
   They wait.

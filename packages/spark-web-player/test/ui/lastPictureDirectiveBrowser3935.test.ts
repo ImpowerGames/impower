@@ -9,18 +9,22 @@ import { afterAll, beforeAll, describe, expect, test } from "vitest";
 import type { Frame, Look } from "./harness/pictureOpacityPage";
 import { VM_IN_PAGE } from "./harness/vmInPage";
 
-const FADES = `define style.portrait {
-  opacity = 1
-  transition = "opacity 0.6s linear"
-  (@initial) { opacity = 0 }
-  (@hide) { opacity = 0 }
+const FADES = `override style.stage {
+  (>> portrait) {
+    opacity = 1
+    transition = "opacity 0.6s linear"
+    (@initial) { opacity = 0 }
+    (@hide) { opacity = 0 }
+  }
 }`;
 
-const LATE_WORDS = `define style.told {
-  opacity = 1
-  height = "20px"
-  transition = "height 0.3s linear"
-  (@initial) { height = "0px" }
+const LATE_WORDS = `override style.main {
+  (>> told) {
+    opacity = 1
+    height = "20px"
+    transition = "height 0.3s linear"
+    (@initial) { height = "0px" }
+  }
 }`;
 
 const LAYER = "portrait { image }";
@@ -219,8 +223,10 @@ describe("in Chromium, the directive written last for a portrait decides how a l
 });
 
 describe("in Chromium, a loaded save keeps the order the lines wrote (I-3935)", () => {
-  const PICTURED = `define style.portrait {
-  background_image = image.leo
+  const PICTURED = `override style.stage {
+  (>> portrait) {
+    background_image = image.leo
+  }
 }`;
   const CASES: [name: string, styles: string, portrait: string, lines: string[], end: number][] = [
     ["a hide after an earlier line's animation", "", LAYER, ["[[animate portrait with dim]] They wait.", "[[hide portrait]] Quietly."], 0],

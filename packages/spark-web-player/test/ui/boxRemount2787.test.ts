@@ -642,7 +642,7 @@ describe("a typing line keeps its reveal across a pause, however it is rewritten
     ${BRANCH}
   }`).replace(
         "layout main {",
-        "define style.said {\n  opacity = 1\n  (@initial) { opacity = 0 }\n  (@show) { transition_duration = \"280ms\" }\n}\n\nlayout main {",
+        "override style.main {\n  (>> said) {\n    opacity = 1\n    (@initial) { opacity = 0 }\n    (@show) { transition_duration = \"280ms\" }\n  }\n}\n\nlayout main {",
       ),
       0,
       { reactive: true, autoOpenAll: false },
@@ -868,7 +868,7 @@ describe("a replayed line resumes where a line never replayed has got to (#2787)
     end
   }`).replace(
         "layout main {",
-        "define style.said {\n  opacity = 1\n  (@initial) { opacity = 0 }\n  (@show) { transition_duration = \"280ms\" }\n}\n\nlayout main {",
+        "override style.main {\n  (>> said) {\n    opacity = 1\n    (@initial) { opacity = 0 }\n    (@show) { transition_duration = \"280ms\" }\n  }\n}\n\nlayout main {",
       ),
       0,
       { reactive: true, autoOpenAll: false },

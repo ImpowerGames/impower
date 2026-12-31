@@ -24,10 +24,12 @@ async function loadCodemod() {
 }
 
 const args = process.argv.slice(2);
+const given = args.find((arg) => arg.startsWith("--owners="))?.slice("--owners=".length);
+const owners = given ? JSON.parse(fs.readFileSync(given, "utf8")) : {};
 const check = args.includes("--check");
 const targets = args.filter((arg) => !arg.startsWith("--"));
 if (targets.length === 0 || targets.some((target) => !fs.existsSync(target))) {
-  console.error(`usage: node scripts/${NAME}.mjs <directory or file> [...] [--check] [--builtin]`);
+  console.error(`usage: node scripts/${NAME}.mjs <directory or file> [...] [--check] [--builtin] [--owners=<file>]`);
   process.exit(2);
 }
 const codemod = await loadCodemod();
@@ -36,7 +38,8 @@ const options = {
   builtinStyles: new Set([...fs.readFileSync(BUILTINS, "utf8").matchAll(/^define style[.](\w+)/gm)].map((match) => match[1])),
   intoBuiltin: args.includes("--builtin"),
 };
-const nest = (file, source) => {
+const nest = (file, source, relative) => {
+  options.owners = owners[relative];
   if (file.endsWith(".md")) return codemod.nestMarkdown(source, options);
   if (file.endsWith(".jsonl")) return codemod.nestJsonLines(source, options);
   if (SCRIPT_FILE.test(file)) return codemod.nestScript(source, typescript, options, file);
@@ -47,7 +50,7 @@ for (const file of new Set(targets.flatMap((target) => sourceFiles(path.resolve(
   const relative = path.relative(process.cwd(), file).split(path.sep).join("/");
   const source = fs.readFileSync(file, "utf8");
   try {
-    const { text, nested, left } = nest(file, source);
+    const { text, nested, left } = nest(file, source, relative);
     for (const { line, name, why } of left) console.log(`left: ${relative}:${line} ${name}: ${why}`);
     total.left += left.length;
     if (nested === 0) continue;

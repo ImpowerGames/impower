@@ -178,12 +178,15 @@ describe("the tint", () => {
   }, 120_000);
 
   test("leaves a black button and a button with a picture their own look", async () => {
-    const style = `define style.inky {
-  background_color = "black"
+    const style = `override style.main {
+  (>> inky) {
+    background_color = "black"
+  }
+  (>> pictured) {
+    background_image = "url(\\"${PIXEL}\\")"
+  }
 }
-define style.pictured {
-  background_image = "url(\\"${PIXEL}\\")"
-}`;
+`;
     const source = buttons(style).replace("button.plain", "button.inky").replace("button.secondary", "button.pictured");
     await showing(source, DESKTOP, async (page) => {
       const inky = await states(page, ".inky");

@@ -379,7 +379,7 @@ describe("a click that shows a started line whole leaves its picture writes as t
   }
 
   test("a click sends a held show to the holder a style left alone and not to the one it hovered", async () => {
-    const h = createHarness(HOLDERS(true).replace("store extra = false", "store extra = true").replace("exchange }\n  }\n}", "exchange }\n  }\n}\n\ndefine style.frame {\n  transition = \"layout 0.2s\"\n}"), 0, {
+    const h = createHarness(HOLDERS(true).replace("store extra = false", "store extra = true").replace("exchange }\n  }\n}", "exchange }\n  }\n}\n\noverride style.textbox {\n  (>> frame) {\n    transition = \"layout 0.2s\"\n  }\n}"), 0, {
       reactive: true,
       autoOpenAll: false,
       holdLayout: true,
@@ -644,7 +644,7 @@ ${holders ? "    picture { image }\n" : ""}    slot { dialogue | action | title 
 replace layout dialogue {
   content #clear { text }
 }
-${holders ? "\ndefine style.frame {\n  transition = \"layout 0.2s\"\n}\n" : ""}
+${holders ? "\noverride style.textbox {\n  (>> frame) {\n    transition = \"layout 0.2s\"\n  }\n}\n" : ""}
 scene start
   [[show picture old_picture]]
   ADA: Ready.

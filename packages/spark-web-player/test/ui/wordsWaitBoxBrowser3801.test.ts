@@ -53,18 +53,21 @@ layout notes {
 
   const SHEET = `store lines = 1
 
-define style.sheet {
-  position = "absolute"
-  top = "300px"
-  left = "0"
-  padding = "4px"
-  transition = "layout 0.6s linear"
+define style.notes {
+  (>> sheet) {
+    position = "absolute"
+    top = "300px"
+    left = "0"
+    padding = "4px"
+    transition = "layout 0.6s linear"
+  }
+  (>> extra) {
+    position = "static"
+    height = "60px"
+  }
 }
 
-define style.extra {
-  position = "static"
-  height = "60px"
-}`;
+`;
 
   test.each([
     [0, 0],
@@ -643,17 +646,21 @@ layout notes {
   }
 }
 
-define style.sheet {
-  position = "absolute"
-  top = "300px"
+define style.notes {
+  (>> sheet) {
+    position = "absolute"
+    top = "300px"
+  }
 }
 
-define style.shape {
-  position = "absolute"
-  width = "100px"
-  height = "80px"
-  image = "ui_box:shape.speech"
-  (@showing(notes)) { image = "ui_box:shape.action" }
+override style.main {
+  (>> shape) {
+    position = "absolute"
+    width = "100px"
+    height = "80px"
+    image = "ui_box:shape.speech"
+    (@showing(notes)) { image = "ui_box:shape.action" }
+  }
 }`;
     const source = SOURCE({ box: 'transition = "layout 0.1s linear"', layouts, extra, line: `MIA: [[open notes]] ${text}` });
     const { seen } = await follow(source, latency, undefined, { gap: { before, after } }, ".box .said", { ui_box: UI_BOX });

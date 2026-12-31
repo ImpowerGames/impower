@@ -53,10 +53,12 @@ const STYLES = `define style.frame {
   transition = "layout 0.2s cubic-bezier(0.3, 1.6, 0.55, 1)"
 }
 
-define style.line {
-  transition_property = "opacity, layout"
-  transition_duration = "0.4s"
-  opacity = "layout"
+override style.exchange {
+  (>> line) {
+    transition_property = "opacity, layout"
+    transition_duration = "0.4s"
+    opacity = "layout"
+  }
 }
 `;
 

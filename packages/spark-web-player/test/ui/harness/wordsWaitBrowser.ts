@@ -61,8 +61,28 @@ define image.mia {
 ${typewriter ? `override typewriter.dialogue {\n  ${typewriter}\n}\n` : ""}
 ${layouts}
 
-define style.margin {
-  position = "static"
+override style.main {
+  (>> margin) {
+    position = "static"
+  }
+  (>> speakername) {
+    position = "static"
+    height = "20px"
+  }
+  (>> said) {
+    position = "static"
+    font_size = "16px"
+  }
+  (>> portrait) {
+    position = "absolute"
+    top = "10%"
+    width = "120px"
+    height = "160px"
+    opacity = 1
+    transition = "opacity ${portrait} linear"
+    (@initial) { opacity = 0 }
+    (@hide) { opacity = 0 }
+  }
 }
 
 define style.box {
@@ -72,27 +92,6 @@ define style.box {
   padding = "10px"
   background = "rgb(0, 0, 90)"
   ${box}
-}
-
-define style.speakername {
-  position = "static"
-  height = "20px"
-}
-
-define style.said {
-  position = "static"
-  font_size = "16px"
-}
-
-define style.portrait {
-  position = "absolute"
-  top = "10%"
-  width = "120px"
-  height = "160px"
-  opacity = 1
-  transition = "opacity ${portrait} linear"
-  (@initial) { opacity = 0 }
-  (@hide) { opacity = 0 }
 }
 
 ${extra}

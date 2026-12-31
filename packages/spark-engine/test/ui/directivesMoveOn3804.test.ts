@@ -180,7 +180,7 @@ describe("`wait` holds until its motion has ended (#3804)", () => {
 
   test("before the words that go on in a box it holds them, and the page is told that the game starts them", async () => {
     const page = await TimedPage.open(
-      source("Abso.. >\n.. [[open phone using fade over 1s wait]] lutely. >>\nNext.").replace("scene start", "define style.narrated {\n  transition = \"height 0.2s\"\n}\n\nscene start"),
+      source("Abso.. >\n.. [[open phone using fade over 1s wait]] lutely. >>\nNext.").replace("scene start", "override style.main {\n  (>> narrated) {\n    transition = \"height 0.2s\"\n  }\n}\n\nscene start"),
     );
     await page.run(500);
     await page.click();

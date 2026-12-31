@@ -348,19 +348,18 @@ override style.main {
     width = "400px"
     padding = "40px 0 0 100px"
   }
-}
-
-define style.guest {
-  position = "relative"
-  opacity = 1
-  left = "0px"
-  margin_left = "24px"
-  width = "120px"
-  height = "60px"
-  background = "rgb(0, 128, 0)"
-  transition = "all ${ARRIVE_MS}ms linear"
-  (@initial) { opacity = 0, left = "-20px", margin_left = "0px", width = "40px" }
-  (@hide) { opacity = 0, transition_duration = "${LEAVE_MS}ms"${leaves} }
+  (>> guest) {
+    position = "relative"
+    opacity = 1
+    left = "0px"
+    margin_left = "24px"
+    width = "120px"
+    height = "60px"
+    background = "rgb(0, 128, 0)"
+    transition = "all ${ARRIVE_MS}ms linear"
+    (@initial) { opacity = 0, left = "-20px", margin_left = "0px", width = "40px" }
+    (@hide) { opacity = 0, transition_duration = "${LEAVE_MS}ms"${leaves} }
+  }
 }
 
 ${scene(lines)}`;
