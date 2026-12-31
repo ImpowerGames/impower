@@ -371,6 +371,29 @@ fn token() -> impl Strategy<Value = Value> {
     })
 }
 
+/// An entry of a beat's list of changed variables: one of a few variables that a frame holds or that has a value, itself or another's as well, or no entry of the list's form.
+fn changed_variable() -> impl Strategy<Value = Vec<Value>> {
+    let id = 1_i64..5;
+    prop_oneof![
+        vec(token(), 0..6),
+        (id.clone(), 0_i64..2, 0_i64..2).prop_map(|(id, depth, scope)| vec![id, 0, depth, scope]
+            .into_iter()
+            .map(Value::from)
+            .collect()),
+        (id.clone(), token()).prop_map(|(id, held)| vec![
+            json!(id),
+            json!(1),
+            json!(1),
+            json!(-1),
+            held
+        ]),
+        (id.clone(), token(), id).prop_map(|(id, held, other)| {
+            let other = json!({ "^var": "x", "ci": 1, "cell": other });
+            vec![json!(id), json!(1), json!(1), json!(-1), held, other]
+        }),
+    ]
+}
+
 proptest! {
     #![proptest_config(ProptestConfig { cases: 3000, failure_persistence: None, ..ProptestConfig::default() })]
 
@@ -382,7 +405,7 @@ proptest! {
         locals in vec(token(), 2),
         borrowed in vec(token(), 0..2),
         unnamed in token(),
-        changes in vec(vec(token(), 0..6), 0..3),
+        changes in vec(changed_variable(), 0..4),
         is_typed in any::<bool>(),
         played in 0..PROGRAMS.len(),
     ) {
