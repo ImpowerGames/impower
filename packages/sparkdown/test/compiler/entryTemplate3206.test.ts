@@ -457,11 +457,12 @@ describe("stream, cast and template are highlighted as built-in elements (#3206)
     "the grammar generated into %s names them as built-in elements",
     (dir) => {
       const grammar = JSON.parse(readFileSync(resolve(HERE, "../../../..", dir, "sparkdown.language-grammar.json"), "utf8"));
-      const match: string = grammar.repository.LuauSparkleEntryElementName.match;
-      for (const name of ["stream", "cast", "template"]) {
-        expect(match).toMatch(new RegExp(`[(|]${name}[|)]`));
-        expect(grammar.repository.BuiltinComponentName.match).not.toMatch(new RegExp(`[(|]${name}[|)]`));
-      }
+      const names = (rule: string): string[] =>
+        /\(\?:([a-z0-9_]+(?:\|[a-z0-9_]+)+)\)/.exec(grammar.repository[rule].match)![1]!.split("|");
+      const builtins = names("BuiltinComponentName");
+      expect(builtins).toContain("button");
+      expect(names("LuauSparkleEntryElementName")).toEqual(expect.arrayContaining(["stream", "cast", "template"]));
+      expect(builtins.filter((name) => ["stream", "cast", "template"].includes(name))).toEqual([]);
     },
   );
 });

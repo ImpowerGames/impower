@@ -94,7 +94,7 @@ describe("the parent of a component (I-4039, I-3841)", () => {
   });
 
   test("may be any builtin element, for a component", () => {
-    const names = /\(([a-z0-9_|]+)\)/.exec(GRAMMAR.repository.BuiltinComponentName.match)![1]!.split("|");
+    const names = /\(\?:([a-z0-9_]+(?:\|[a-z0-9_]+)+)\)/.exec(GRAMMAR.repository.BuiltinComponentName.match)![1]!.split("|");
     expect(names).toContain("button");
     expect(reports(names.map((name) => `component my_${name} as ${name} {\n}`).join("\n\n"))).toEqual([]);
   });

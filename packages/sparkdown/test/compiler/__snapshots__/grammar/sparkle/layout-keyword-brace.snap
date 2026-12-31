@@ -3,10 +3,13 @@ sparkdown [0..259]
  │   ├─ LuauLayout_begin [0..7]
  │   │   ├─ LuauLayout_begin_c1 0
  │   │   │   └─ OptionalWhitespace 0
- │   │   ├─ LuauLayout_begin_c2 [0..6]
+ │   │   ├─ LuauLayout_begin_c2 0
+ │   │   ├─ LuauLayout_begin_c3 0
+ │   │   ├─ LuauLayout_begin_c4 [0..6]
  │   │   │   └─ LuauLayoutKeyword [0..6]: "layout"
- │   │   └─ LuauLayout_begin_c3 [6..7]
- │   │       └─ OptionalWhitespace [6..7]: " "
+ │   │   ├─ LuauLayout_begin_c5 [6..7]
+ │   │   │   └─ OptionalWhitespace [6..7]: " "
+ │   │   └─ LuauLayout_begin_c6 7
  │   ├─ LuauLayout_content [7..212]
  │   │   ├─ LuauLayoutNameHeader [7..13]
  │   │   │   ├─ LuauLayoutNameHeader_begin [7..12]
@@ -35,9 +38,9 @@ sparkdown [0..259]
  │   │       │   │   │   │           │   └─ StyleAttributeOperator [24..25]: "#"
  │   │       │   │   │   │           ├─ LuauSparklePropAttribute_c2 [25..34]
  │   │       │   │   │   │           │   └─ StyleAttributeName [25..34]: "child_gap"
- │   │       │   │   │   │           ├─ LuauSparklePropAttribute_c4 [34..35]
+ │   │       │   │   │   │           ├─ LuauSparklePropAttribute_c3 [34..35]
  │   │       │   │   │   │           │   └─ EqualOperator [34..35]: "="
- │   │       │   │   │   │           └─ LuauSparklePropAttribute_c6 [35..37]
+ │   │       │   │   │   │           └─ LuauSparklePropAttribute_c4 [35..37]
  │   │       │   │   │   │               └─ InlinePropLiteralValue [35..37]
  │   │       │   │   │   │                   └─ InlinePropLiteralValue_c1 [35..37]
  │   │       │   │   │   │                       └─ InlinePropNumericValue [35..37]: "16"
@@ -103,9 +106,9 @@ sparkdown [0..259]
  │   │       │   │   │       │   │   │               │   └─ EventAttributeOperator [77..78]: "@"
  │   │       │   │   │       │   │   │               ├─ LuauSparkleEventAttribute_c2 [78..83]
  │   │       │   │   │       │   │   │               │   └─ EventAttributeName [78..83]: "click"
- │   │       │   │   │       │   │   │               ├─ LuauSparkleEventAttribute_c4 [83..84]
+ │   │       │   │   │       │   │   │               ├─ LuauSparkleEventAttribute_c3 [83..84]
  │   │       │   │   │       │   │   │               │   └─ EqualOperator [83..84]: "="
- │   │       │   │   │       │   │   │               └─ LuauSparkleEventAttribute_c6 [84..89]
+ │   │       │   │   │       │   │   │               └─ LuauSparkleEventAttribute_c4 [84..89]
  │   │       │   │   │       │   │   │                   └─ LuauSparkleEventHandler [84..89]
  │   │       │   │   │       │   │   │                       └─ LuauSparkleEventHandler_c1 [84..89]
  │   │       │   │   │       │   │   │                           └─ LuauSparkleEventHandlerName [84..89]: "start"
@@ -289,10 +292,13 @@ sparkdown [0..259]
  │   ├─ LuauLayout_begin [214..221]
  │   │   ├─ LuauLayout_begin_c1 214
  │   │   │   └─ OptionalWhitespace 214
- │   │   ├─ LuauLayout_begin_c2 [214..220]
+ │   │   ├─ LuauLayout_begin_c2 214
+ │   │   ├─ LuauLayout_begin_c3 214
+ │   │   ├─ LuauLayout_begin_c4 [214..220]
  │   │   │   └─ LuauLayoutKeyword [214..220]: "layout"
- │   │   └─ LuauLayout_begin_c3 [220..221]
- │   │       └─ OptionalWhitespace [220..221]: " "
+ │   │   ├─ LuauLayout_begin_c5 [220..221]
+ │   │   │   └─ OptionalWhitespace [220..221]: " "
+ │   │   └─ LuauLayout_begin_c6 221
  │   ├─ LuauLayout_content [221..241]
  │   │   ├─ LuauLayoutNameHeader [221..227]
  │   │   │   ├─ LuauLayoutNameHeader_begin [221..226]
@@ -339,10 +345,13 @@ sparkdown [0..259]
  │   ├─ LuauLayout_begin [243..250]
  │   │   ├─ LuauLayout_begin_c1 243
  │   │   │   └─ OptionalWhitespace 243
- │   │   ├─ LuauLayout_begin_c2 [243..249]
+ │   │   ├─ LuauLayout_begin_c2 243
+ │   │   ├─ LuauLayout_begin_c3 243
+ │   │   ├─ LuauLayout_begin_c4 [243..249]
  │   │   │   └─ LuauLayoutKeyword [243..249]: "layout"
- │   │   └─ LuauLayout_begin_c3 [249..250]
- │   │       └─ OptionalWhitespace [249..250]: " "
+ │   │   ├─ LuauLayout_begin_c5 [249..250]
+ │   │   │   └─ OptionalWhitespace [249..250]: " "
+ │   │   └─ LuauLayout_begin_c6 250
  │   ├─ LuauLayout_content [250..258]
  │   │   ├─ LuauLayoutNameHeader [250..256]
  │   │   │   ├─ LuauLayoutNameHeader_begin [250..255]
