@@ -88,7 +88,7 @@ test("in Chromium, an entry with a `translate` of its own starts level with its 
     stream: "",
     template: "template.bubble.told #kind=dialogue #variant=other #from=below { text }",
     bubble: 'transition = "opacity 0.2s linear, translate 0.4s linear, layout 0.4s linear"\n  (@initial) { opacity = 0, translate = "0 60px" }',
-    extra: 'define style.below {\n  margin_top = "100px"\n}',
+    extra: 'override style.below {\n  margin_top = "100px"\n}',
     next: "mia [other]: <speed=0>four >",
   });
   await inPage(source, "three", async (page) => {

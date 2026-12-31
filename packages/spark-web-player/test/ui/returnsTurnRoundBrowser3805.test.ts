@@ -6,6 +6,7 @@ import { join, resolve } from "node:path";
 import { pathToFileURL } from "node:url";
 import { chromium, type Browser, type Page } from "playwright";
 import { afterAll, beforeAll, describe, expect, test } from "vitest";
+import { defineHeader } from "@impower/sparkdown/test/amendedHeaders";
 import type { Shot, Shown } from "./harness/returningPage";
 import { VM_IN_PAGE } from "./harness/vmInPage";
 
@@ -28,7 +29,7 @@ const FADE = `opacity = 1
   (@initial) { opacity = 0 }
   (@hide) { opacity = 0, transition_duration = "${LEAVE_MS}ms" }`;
 
-const card = (name: string, look = FADE, extra = "") => `define style.${name} {
+const card = (name: string, look = FADE, extra = "") => `${defineHeader(`style.${name}`)} {
   position = "absolute"
   top = "20px"
   left = "20px"

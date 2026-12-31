@@ -9,6 +9,7 @@ import { afterAll, beforeAll, describe, expect, test } from "vitest";
 import type { Look } from "./harness/styleRanksPage";
 import { VM_IN_PAGE } from "./harness/vmInPage";
 import { defineHeader } from "@impower/sparkdown/test/amendedHeaders";
+import { compileScript } from "@impower/sparkdown/test/program/programHarness";
 
 interface StyleRanks {
   boot(source: string, css: string, width: number, height: number): Promise<void>;
@@ -32,6 +33,14 @@ const TINT_OFF = "0";
 const PIXEL = "data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='10' height='10'/%3E";
 
 const FORMS = ["define", "override", "replace"];
+
+const redefinitions = (source: string) =>
+  Object.values(compileScript(source).program.diagnostics ?? {})
+    .flat()
+    .map(({ code }) => String(code))
+    .filter((code) => /redefin/.test(code));
+
+const warned = (keyword: string) => (keyword === "define" ? ["redefined-builtin"] : []);
 
 const buttons = (style: string) => `${style}
 replace layout main {
@@ -144,6 +153,7 @@ describe.each(FORMS)("a button colour an author writes with `%s`", (keyword) => 
   ] as const)(
     "shows in every state, in every variant and in a group (%s)",
     async (_, viewport, scheme) => {
+      expect(redefinitions(buttons(style))).toEqual(warned(keyword));
       await showing(
         buttons(style),
         viewport,
@@ -381,6 +391,7 @@ describe("a size an author sets on a built-in style that has a phone size", () =
     async (keyword) => {
       const line = "scene start\n  SAM: Hello there.\nend\n";
       const sized = `${keyword} style.dialogue {\n  (>> speakerinfo) {\n    font_size = "77px"\n  }\n}\n${line}`;
+      expect(redefinitions(sized)).toEqual(warned(keyword));
       const sizeOf = (source: string, viewport: typeof PHONE) =>
         showing(source, viewport, async (page) => {
           await page.evaluate(() => window.styleRanks.until(".speakerinfo"));
