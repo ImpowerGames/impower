@@ -384,13 +384,13 @@ export default class PresencePlayer {
     const followed = this._followed.get(element) ?? [];
     this._followed.delete(element);
     for (const animation of followed) {
-      animation.finish();
+      this.hold.finish(animation);
     }
   }
 
   settle(element: Element): void {
     for (const animation of this._motions.get(element)?.animations ?? []) {
-      animation.finish();
+      this.hold.finish(animation);
     }
     this.settleFollowed(element);
     this.end(element);
@@ -436,7 +436,7 @@ export default class PresencePlayer {
     return () => {
       for (const animation of this.animations(element)) {
         if (!before.has(animation) && finite(animation)) {
-          animation.finish();
+          this.hold.finish(animation);
         }
       }
     };
