@@ -284,7 +284,7 @@ export class StyleImageController<B extends LineBeat> {
     const name = styleImageTarget(element);
     const named = ownEntry(this._store.state.styleImageNames, name);
     const reaching = Object.entries(named?.holds ?? {}).filter(([key]) =>
-      this._tree.textElements(key === "*" ? name : `${name}#${key}`, "all").includes(element),
+      this._tree.textElements(key === "*" ? name : `${name}#${key}`, "all", "keep").includes(element),
     );
     if (reaching.length === 0) {
       return {};
@@ -369,7 +369,7 @@ export class StyleImageController<B extends LineBeat> {
   }
 
   styleImageReach(target: string): Element[] {
-    return this._tree.textElements(target, "all").filter((element) => this.holdsStyleImage(element));
+    return this._tree.textElements(target, "all", "keep").filter((element) => this.holdsStyleImage(element));
   }
 
   holdStyleImages(target: string): void {
@@ -422,7 +422,7 @@ export class StyleImageController<B extends LineBeat> {
   redrawStyleImageHolders(target: string, shows: Record<string, ImageState[]>): void {
     for (const element of this.styleImageReach(target)) {
       const kept = shows[element.id];
-      if (kept) {
+      if (kept && !this._tree.insideLeaving(element)) {
         this.redrawStyleImageHolder(element, kept);
       }
     }
@@ -549,7 +549,7 @@ export class StyleImageController<B extends LineBeat> {
 
   nameShownOn(element: Element): ImageState[] {
     const target = styleImageTarget(element);
-    const index = this._tree.textElements(target, "all").indexOf(element);
+    const index = this._tree.textElements(target, "all", "keep").indexOf(element);
     if (index < 0) {
       return [];
     }
@@ -575,7 +575,7 @@ export class StyleImageController<B extends LineBeat> {
     if (!this._store.state.styleImage) {
       return;
     }
-    for (const element of new Set(targets.flatMap((target) => this._tree.clearReach(target, "marked", this._store.state.line)))) {
+    for (const element of new Set(targets.flatMap((target) => this._tree.clearReach(target, "marked", this._store.state.line, "keep")))) {
       const record = this._store.state.styleImage?.[element.id];
       if (record?.held && record.wrote === undefined) {
         delete record.held;
@@ -596,6 +596,9 @@ export class StyleImageController<B extends LineBeat> {
       delete record.due;
       this.refillClearedPicture(element);
       record.shows = this._port.image().recorded([], [showOf(picture)]);
+      if (this._tree.insideLeaving(element)) {
+        continue;
+      }
       void this._port.image().writeStyle(styleImageTarget(element), element, picture, [], true, false);
     }
   }
@@ -641,7 +644,7 @@ export class StyleImageController<B extends LineBeat> {
       return false;
     }
     const target = styleImageTarget(element);
-    const index = this._tree.textElements(target, "all").indexOf(element);
+    const index = this._tree.textElements(target, "all", "keep").indexOf(element);
     return !ownEntry(this._store.state.image, target) && !(index >= 0 && ownEntry(this._store.state.image, `${target}#${index}`));
   }
 

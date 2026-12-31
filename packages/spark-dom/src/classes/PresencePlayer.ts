@@ -3,7 +3,7 @@ import {
   PRESENCE_WAITING,
   type Presence,
 } from "../../../sparkle-style-transformer/src/utils/sparkleSelector";
-import { continueLook, noteMoved, type LeavingLook, type MovedStyles } from "../utils/continueLook";
+import { cancelOutranked, continueLook, noteMoved, type LeavingLook, type MovedStyles } from "../utils/continueLook";
 import { tickAround } from "../utils/tickWithPage";
 import type AnimationHold from "./AnimationHold";
 
@@ -169,6 +169,9 @@ export default class PresencePlayer {
     element.setAttribute(PRESENCE_ATTRIBUTE, presence);
     if (continues) {
       continueLook(faded === undefined ? continues : fadedLook(continues, element, faded), element, this._moved, before);
+    }
+    if (returns) {
+      cancelOutranked(element, before);
     }
     const after = this.animations(element);
     if (presence === "hide") {
