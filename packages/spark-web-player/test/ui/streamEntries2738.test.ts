@@ -21,8 +21,10 @@ layout phone {
   }
 }
 
-define style.bubble {
-  (@latest) { opacity = 1 }
+define style.phone {
+  (>> bubble) {
+    (@latest) { opacity = 1 }
+  }
 }
 
 scene start

@@ -36,12 +36,14 @@ define image.mia_sad {
 define character.MIA {
   name = "MIA"
 }
-define style.said {
-  opacity = 1
-  transition_property = "layout"
-  transition_duration = "0.2s"
-  (@initial) { opacity = 0 }
-  (@hide) { opacity = 0 }
+override style.main {
+  (>> said) {
+    opacity = 1
+    transition_property = "layout"
+    transition_duration = "0.2s"
+    (@initial) { opacity = 0 }
+    (@hide) { opacity = 0 }
+  }
 }
 ${arrives ? ARRIVES : ""}replace layout stage {
   backdrop {

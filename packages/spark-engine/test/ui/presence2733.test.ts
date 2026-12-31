@@ -273,9 +273,11 @@ define image.SPRITE {
   src = "https://example.com/hero.png"
 }
 
-define style.portrait {
-  (@initial) { opacity = 0 }
-  (@hide) { opacity = 0 }
+override style.stage {
+  (>> portrait) {
+    (@initial) { opacity = 0 }
+    (@hide) { opacity = 0 }
+  }
 }
 
 replace layout stage {
@@ -325,9 +327,11 @@ define image.OTHER {
   src = "https://example.com/other.png"
 }
 
-define style.portrait {
-  (@initial) { opacity = 0 }
-  (@hide) { opacity = 0 }
+override style.stage {
+  (>> portrait) {
+    (@initial) { opacity = 0 }
+    (@hide) { opacity = 0 }
+  }
 }
 
 replace layout stage {
@@ -630,9 +634,11 @@ describe("an if branch that is added or removed (#2733)", () => {
   const BRANCH = `${NO_BOX}
 store shown = false
 
-define style.ribbon {
-  (@initial) { opacity = 0 }
-  (@hide) { opacity = 0 }
+override style.main {
+  (>> ribbon) {
+    (@initial) { opacity = 0 }
+    (@hide) { opacity = 0 }
+  }
 }
 
 layout main {
@@ -782,9 +788,11 @@ layout main {
 
 describe("a layout that opens or closes (#2733)", () => {
   const MENU = `${NO_BOX}
-define style.panel {
-  (@initial) { opacity = 0 }
-  (@hide) { opacity = 0 }
+define style.menu {
+  (>> panel) {
+    (@initial) { opacity = 0 }
+    (@hide) { opacity = 0 }
+  }
 }
 
 layout menu {
@@ -863,9 +871,11 @@ layout menu {
 
   describe("in an outer layout with elements of its own", () => {
     const OUTER = `${NO_BOX}
-define style.banner {
-  (@initial) { opacity = 0 }
-  (@hide) { opacity = 0 }
+define style.menu {
+  (>> banner) {
+    (@initial) { opacity = 0 }
+    (@hide) { opacity = 0 }
+  }
 }
 
 layout menu {

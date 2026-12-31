@@ -60,25 +60,24 @@ override style.textbox {
   flex_direction = "column"
   justify_content = "flex-end"
   align_items = "center"
+  (>> frame) {
+    position = "relative"
+    width = "70%"
+    max_width = "1080px"
+    min_height = "240px"
+    margin = "0 auto 36px"
+    color = "#111111"
+    transition = "layout 0.2s cubic-bezier(0.3, 1.6, 0.55, 1)"
+    (@showing(exchange)) { width = "92%" }
+    (@showing(phone)) {
+      min_height = "min(510px, 62%)"
+      transition = "layout 0.42s cubic-bezier(0.3, 1.25, 0.42, 1)"
+    }
+  }
 }
 
 override style.stage {
   background_color = "#46536a"
-}
-
-define style.frame {
-  position = "relative"
-  width = "70%"
-  max_width = "1080px"
-  min_height = "240px"
-  margin = "0 auto 36px"
-  color = "#111111"
-  transition = "layout 0.2s cubic-bezier(0.3, 1.6, 0.55, 1)"
-  (@showing(exchange)) { width = "92%" }
-  (@showing(phone)) {
-    min_height = "min(510px, 62%)"
-    transition = "layout 0.42s cubic-bezier(0.3, 1.25, 0.42, 1)"
-  }
 }
 
 define style.box {
@@ -99,6 +98,15 @@ override style.dialogue {
     color = "#e5bd30"
     font_weight = 700
   }
+  (>> page) {
+    position = "relative"
+    padding = "99px 16% 48px 11%"
+    (> content) {
+      margin = "0 auto"
+      width = "68%"
+      (@screen_size(sm)) { width = "80%" }
+    }
+  }
 }
 
 override style.exchange {
@@ -116,16 +124,6 @@ override style.exchange {
   (>> lines) {
     position = "relative"
     padding = "96px 12% 60px"
-  }
-}
-
-define style.page {
-  position = "relative"
-  padding = "99px 16% 48px 11%"
-  (> content) {
-    margin = "0 auto"
-    width = "68%"
-    (@screen_size(sm)) { width = "80%" }
   }
 }
 
@@ -157,30 +155,31 @@ define style.display {
   letter_spacing = "0.2em"
 }
 
-define style.thread {
-  position = "relative"
-  display = "flex"
-  flex_direction = "column"
-  gap = "12px"
-  padding = "48px 72px"
-}
-
-define style.bubble {
-  opacity = 1
-  transition = "opacity 0.15s"
-  (@initial) { opacity = 0 }
-  max_width = "70%"
-  padding = "9px 18px"
-  border_radius = "18px"
-  (#variant=receive) {
-    align_self = "flex-start"
-    background_color = "#2a2a2a"
-    color = "#f8f4ea"
+define style.phone {
+  (>> thread) {
+    position = "relative"
+    display = "flex"
+    flex_direction = "column"
+    gap = "12px"
+    padding = "48px 72px"
   }
-  (#variant=send) {
-    align_self = "flex-end"
-    background_color = "#e5bd30"
-    color = "#111111"
+  (>> bubble) {
+    opacity = 1
+    transition = "opacity 0.15s"
+    (@initial) { opacity = 0 }
+    max_width = "70%"
+    padding = "9px 18px"
+    border_radius = "18px"
+    (#variant=receive) {
+      align_self = "flex-start"
+      background_color = "#2a2a2a"
+      color = "#f8f4ea"
+    }
+    (#variant=send) {
+      align_self = "flex-end"
+      background_color = "#e5bd30"
+      color = "#111111"
+    }
   }
 }
 
@@ -205,21 +204,23 @@ override style.textbox {
   }
 }
 
-define style.menu_button {
-  position = "absolute"
-  top = "24px"
-  right = "24px"
-  width = "180px"
-  height = "72px"
-  display = "flex"
-  align_items = "center"
-  justify_content = "center"
-  color = "#f8f4ea"
-  cursor = "pointer"
-  pointer_events = "auto"
-  image = "ui_button"
-  (@hovered) { image = "ui_button:pose.raised" }
-  (@pressed) { image = "ui_button:pose.pressed" }
+define style.hud {
+  (>> menu_button) {
+    position = "absolute"
+    top = "24px"
+    right = "24px"
+    width = "180px"
+    height = "72px"
+    display = "flex"
+    align_items = "center"
+    justify_content = "center"
+    color = "#f8f4ea"
+    cursor = "pointer"
+    pointer_events = "auto"
+    image = "ui_button"
+    (@hovered) { image = "ui_button:pose.raised" }
+    (@pressed) { image = "ui_button:pose.pressed" }
+  }
 }
 
 override style.label {

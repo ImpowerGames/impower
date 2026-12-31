@@ -16,9 +16,11 @@ const SOURCE = `layout phone {
   }
 }
 
-define style.bubble {
-  (@typing) { opacity = 0.5 }
-  (@speaker_repeated) { opacity = 0.8 }
+define style.phone {
+  (>> bubble) {
+    (@typing) { opacity = 0.5 }
+    (@speaker_repeated) { opacity = 0.8 }
+  }
 }
 `;
 

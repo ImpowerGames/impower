@@ -17,11 +17,13 @@ const SOURCE = `define config.ui {
 
 store expanded = true
 
-define style.said {
-  opacity = 1
-  (@initial) { opacity = 0 }
-  (@show) { transition_duration = "280ms" }
-  (@hide) { opacity = 0 }
+override style.main {
+  (>> said) {
+    opacity = 1
+    (@initial) { opacity = 0 }
+    (@show) { transition_duration = "280ms" }
+    (@hide) { opacity = 0 }
+  }
 }
 
 layout main {
@@ -167,9 +169,11 @@ function toggle()
   expanded = not expanded
 end
 
-define style.said {
-  opacity = 1
-  transition = "layout 280ms"
+override style.main {
+  (>> said) {
+    opacity = 1
+    transition = "layout 280ms"
+  }
 }
 
 layout main {

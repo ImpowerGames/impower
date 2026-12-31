@@ -30,12 +30,14 @@ const FADING_BOX = `define config.ui {
   layouts_initial = { }
 }
 
-define style.said {
-  opacity = 1
-  transition_duration = "80ms"
-  (@initial) { opacity = 0 }
-  (@show) { transition_duration = "280ms" }
-  (@hide) { opacity = 0, transition_duration = "120ms" }
+override style.main {
+  (>> said) {
+    opacity = 1
+    transition_duration = "80ms"
+    (@initial) { opacity = 0 }
+    (@show) { transition_duration = "280ms" }
+    (@hide) { opacity = 0, transition_duration = "120ms" }
+  }
 }
 
 layout main {
@@ -360,8 +362,10 @@ define image.SPRITE {
   src = "https://example.com/hero.png"
 }
 
-define style.said {
-  (@hide) { opacity = 0 }
+override style.main {
+  (>> said) {
+    (@hide) { opacity = 0 }
+  }
 }
 
 layout main {

@@ -90,23 +90,26 @@ layout bag {
 define style.menu {
   position = "absolute"
   inset = "0"
+  (>> panel) {
+    position = "absolute"
+    inset = "0"
+  }
 }
 
-define style.panel {
-  position = "absolute"
-  inset = "0"
+define style.pause {
+  (>> paused) {
+    background = "${RED}"
+    width = "300px"
+    height = "200px"
+  }
 }
 
-define style.paused {
-  background = "${RED}"
-  width = "300px"
-  height = "200px"
-}
-
-define style.chosen {
-  background = "${GREEN}"
-  width = "300px"
-  height = "200px"
+define style.settings {
+  (>> chosen) {
+    background = "${GREEN}"
+    width = "300px"
+    height = "200px"
+  }
 }
 ${extra}
 
@@ -253,16 +256,20 @@ layout bag {
   carried { text "Bag" }
 }
 
-define style.saved {
-  background = "${RED}"
-  width = "300px"
-  height = "200px"
+define style.save {
+  (>> saved) {
+    background = "${RED}"
+    width = "300px"
+    height = "200px"
+  }
 }
 
-define style.carried {
-  background = "${GREEN}"
-  width = "300px"
-  height = "200px"
+define style.bag {
+  (>> carried) {
+    background = "${GREEN}"
+    width = "300px"
+    height = "200px"
+  }
 }
 ${extra}
 
@@ -300,31 +307,35 @@ layout after {
   note { text "After" }
 }
 
-define style.talkframe {
-  position = "absolute"
-  inset = "0"
-  display = "flex"
-  flex_direction = "column"
+define style.talk {
+  (>> talkframe) {
+    position = "absolute"
+    inset = "0"
+    display = "flex"
+    flex_direction = "column"
+  }
 }
 
-define style.handset {
-  display = "flex"
-  flex_direction = "column"
-  height = "400px"
-  width = "300px"
+define style.phone {
+  (>> handset) {
+    display = "flex"
+    flex_direction = "column"
+    height = "400px"
+    width = "300px"
+  }
+  (>> compose) {
+    margin_top = "120px"
+  }
+  (>> bubble) {
+    transition = "layout 60s linear"
+  }
 }
 
-define style.compose {
-  margin_top = "120px"
-}
-
-define style.note {
-  height = "40px"
-  width = "200px"
-}
-
-define style.bubble {
-  transition = "layout 60s linear"
+define style.after {
+  (>> note) {
+    height = "40px"
+    width = "200px"
+  }
 }
 
 scene start
@@ -434,10 +445,12 @@ override style.action { position = "absolute" inset = "0" }`;
   ribbon { text "!" }
 }
 
-define style.ribbon {
-  position = "absolute"
-  top = "4px"
-  right = "4px"
+override style.action {
+  (>> ribbon) {
+    position = "absolute"
+    top = "4px"
+    right = "4px"
+  }
 }
 `;
     await inPage(BUILTIN({ lines: `${TO_SPEECH}\n${NARRATION}`, extra }), async (page) => {
@@ -467,10 +480,12 @@ replace layout action {
   content #clear { text }
 }
 
-define style.plain {
-  display = "block"
-  position = "relative"
-  height = "300px"
+override style.textbox {
+  (>> plain) {
+    display = "block"
+    position = "relative"
+    height = "300px"
+  }
 }
 
 ${words("dialogue", "0.6s", "0s", GREEN)}
@@ -674,9 +689,11 @@ ${line} <speed=0>Two.
   veiled { fold }
 }
 
-define style.fold {
-  width = "300px"
-  height = "200px"
+define style.veil {
+  (>> fold) {
+    width = "300px"
+    height = "200px"
+  }
 }
 
 define animation.dim {

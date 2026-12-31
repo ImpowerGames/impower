@@ -18,12 +18,13 @@ layout phone {
   }
 }
 
-define style.bubble {
-  (@hide) { opacity = 0, transition_duration = "0.22s" }
-}
-
-define style.incoming {
-  (@initial) { opacity = 0 }
+define style.phone {
+  (>> bubble) {
+    (@hide) { opacity = 0, transition_duration = "0.22s" }
+  }
+  (>> incoming) {
+    (@initial) { opacity = 0 }
+  }
 }
 
 scene start

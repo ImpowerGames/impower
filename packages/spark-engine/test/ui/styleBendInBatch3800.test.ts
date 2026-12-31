@@ -42,10 +42,12 @@ replace layout action {
   content #clear { text }
 }
 
-define style.frame {
-  width = "40em"
-  transition = "layout 0.2s"
-  (@showing(action)) { width = "30em" }
+override style.textbox {
+  (>> frame) {
+    width = "40em"
+    transition = "layout 0.2s"
+    (@showing(action)) { width = "30em" }
+  }
 }
 
 define style.box {
@@ -81,10 +83,12 @@ replace layout action {
   content #clear { text }
 }
 
-define style.frame {
-  width = "40em"
-  transition = "layout 0.2s"
-  (@showing(action)) { width = "30em" }
+override style.textbox {
+  (>> frame) {
+    width = "40em"
+    transition = "layout 0.2s"
+    (@showing(action)) { width = "30em" }
+  }
 }
 
 define style.action {
@@ -136,10 +140,12 @@ replace layout stage {
   }
 }
 
-define style.guest {
-  opacity = 1
-  transition = "opacity 0.3s linear"
-  (@initial) { opacity = 0 }
+override style.stage {
+  (>> guest) {
+    opacity = 1
+    transition = "opacity 0.3s linear"
+    (@initial) { opacity = 0 }
+  }
 }
 
 define style.box {

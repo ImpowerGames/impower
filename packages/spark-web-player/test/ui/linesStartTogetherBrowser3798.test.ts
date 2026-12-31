@@ -191,10 +191,19 @@ layout main {
   content.told #kind=action #clear { text }
 }
 
-define style.holder {
-  display = "block"
-  position = "relative"
-  padding = "20px"
+override style.main {
+  (>> holder) {
+    display = "block"
+    position = "relative"
+    padding = "20px"
+  }
+  (>> first) {
+    z_index = 5
+    background = "rgb(255, 0, 0)"
+  }
+  (>> second) {
+    background = "rgb(0, 128, 0)"
+  }
 }
 
 define style.card {
@@ -206,15 +215,6 @@ define style.card {
   transition = "opacity 0.2s linear"
   (@initial) { opacity = 0 }
   (@hide) { opacity = 0 transition_duration = "0.8s" }
-}
-
-define style.first {
-  z_index = 5
-  background = "rgb(255, 0, 0)"
-}
-
-define style.second {
-  background = "rgb(0, 128, 0)"
 }
 
 scene start
@@ -251,27 +251,27 @@ layout main {
   cover { text "." }
 }
 
-define style.cover {
-  position = "absolute"
-  top = "0"
-  left = "60px"
-  width = "40px"
-  height = "200px"
-  background = "rgb(255, 255, 0)"
-}
-
-define style.frame {
-  position = "relative"
-  width = "300px"
-  height = "200px"
-  ${frame}
-}
-
-define style.backing {
-  position = "absolute"
-  inset = "0"
-  background = "rgb(0, 0, 90)"
-  ${back}
+override style.main {
+  (>> cover) {
+    position = "absolute"
+    top = "0"
+    left = "60px"
+    width = "40px"
+    height = "200px"
+    background = "rgb(255, 255, 0)"
+  }
+  (>> frame) {
+    position = "relative"
+    width = "300px"
+    height = "200px"
+    ${frame}
+  }
+  (>> backing) {
+    position = "absolute"
+    inset = "0"
+    background = "rgb(0, 0, 90)"
+    ${back}
+  }
 }
 
 define style.badge {
@@ -339,31 +339,30 @@ layout main {
   }
 }
 
-define style.frame {
-  position = "relative"
-  width = "300px"
-  height = "200px"
-}
-
-define style.third {
-  ${RESET}
-  width = "100px"
-}
-
-define style.second {
-  ${RESET}
-  width = "200px"
-  background = "rgb(0, 128, 0)"
-  opacity = 1
-  (@hide) { opacity = 0.9 transition = "opacity 2s linear" }
-}
-
-define style.first {
-  ${RESET}
-  width = "260px"
-  background = "rgb(255, 0, 0)"
-  opacity = 1
-  (@hide) { opacity = 0.9 transition = "opacity 3s linear" }
+override style.main {
+  (>> frame) {
+    position = "relative"
+    width = "300px"
+    height = "200px"
+  }
+  (>> third) {
+    ${RESET}
+    width = "100px"
+  }
+  (>> second) {
+    ${RESET}
+    width = "200px"
+    background = "rgb(0, 128, 0)"
+    opacity = 1
+    (@hide) { opacity = 0.9 transition = "opacity 2s linear" }
+  }
+  (>> first) {
+    ${RESET}
+    width = "260px"
+    background = "rgb(255, 0, 0)"
+    opacity = 1
+    (@hide) { opacity = 0.9 transition = "opacity 3s linear" }
+  }
 }
 
 scene start
@@ -384,36 +383,35 @@ layout main {
   }
 }
 
-define style.frame {
-  position = "relative"
-  display = "grid"
-  grid_template_columns = "max-content 140px"
-  width = "400px"
+override style.main {
+  (>> frame) {
+    position = "relative"
+    display = "grid"
+    grid_template_columns = "max-content 140px"
+    width = "400px"
+  }
+  (>> speakername) {
+    ${RESET}
+    width = "40px"
+  }
+  (>> said) {
+    ${RESET}
+    width = "180px"
+  }
+  (>> told) {
+    ${RESET}
+    grid_column = "2"
+    grid_row = "1"
+    width = "140px"
+    opacity = 1
+    (@hide) { opacity = 0 transition = "opacity 1s linear" }
+  }
 }
 
 define style.column {
   position = "static"
   grid_column = "1"
   grid_row = "1"
-}
-
-define style.speakername {
-  ${RESET}
-  width = "40px"
-}
-
-define style.said {
-  ${RESET}
-  width = "180px"
-}
-
-define style.told {
-  ${RESET}
-  grid_column = "2"
-  grid_row = "1"
-  width = "140px"
-  opacity = 1
-  (@hide) { opacity = 0 transition = "opacity 1s linear" }
 }
 
 scene start
@@ -438,30 +436,29 @@ layout main {
   }
 }
 
-define style.handset {
-  display = "flex"
-  flex_direction = "column"
-  justify_content = "space-between"
-  height = "400px"
-  width = "300px"
-}
-
-define style.bubble {
-  height = "40px"
-  transition_property = "opacity, layout"
-  transition_duration = "0.5s"
-  transition_timing_function = "linear"
-}
-
-define style.composer {
-  position = "static"
-  opacity = 1
-  (@hide) { opacity = 0 transition = "opacity 0.8s linear" }
-}
-
-define style.draft {
-  position = "static"
-  height = "40px"
+override style.main {
+  (>> handset) {
+    display = "flex"
+    flex_direction = "column"
+    justify_content = "space-between"
+    height = "400px"
+    width = "300px"
+  }
+  (>> bubble) {
+    height = "40px"
+    transition_property = "opacity, layout"
+    transition_duration = "0.5s"
+    transition_timing_function = "linear"
+  }
+  (>> composer) {
+    position = "static"
+    opacity = 1
+    (@hide) { opacity = 0 transition = "opacity 0.8s linear" }
+  }
+  (>> draft) {
+    position = "static"
+    height = "40px"
+  }
 }
 
 scene start
@@ -489,34 +486,30 @@ define style.stage {
   position = "relative"
   width = "100%"
   height = "100%"
+  (>> banner) { display = "block" height = "120px" width = "300px" }
+  (>> frame) {
+    display = "flex"
+    flex_direction = "column"
+    position = "static"
+    overflow = "hidden"
+    width = "300px"
+    padding = "20px"
+    background = "rgb(0, 0, 200)"
+    transition = "layout 0.4s linear"
+  }
+  (>> speakername) {
+    display = "block"
+    height = "80px"
+    width = "200px"
+    background = "rgb(255, 0, 0)"
+    color = "transparent"
+    opacity = 1
+    transition = "opacity 1s linear"
+    (@initial) { opacity = 0 }
+    (@hide) { opacity = 0 }
+  }
+  (>> told) { display = "block" height = "160px" width = "200px" }
 }
-
-define style.banner { display = "block" height = "120px" width = "300px" }
-
-define style.frame {
-  display = "flex"
-  flex_direction = "column"
-  position = "static"
-  overflow = "hidden"
-  width = "300px"
-  padding = "20px"
-  background = "rgb(0, 0, 200)"
-  transition = "layout 0.4s linear"
-}
-
-define style.speakername {
-  display = "block"
-  height = "80px"
-  width = "200px"
-  background = "rgb(255, 0, 0)"
-  color = "transparent"
-  opacity = 1
-  transition = "opacity 1s linear"
-  (@initial) { opacity = 0 }
-  (@hide) { opacity = 0 }
-}
-
-define style.told { display = "block" height = "160px" width = "200px" }
 
 scene start
   (write banner Top) MIA: Follow me.
@@ -538,37 +531,35 @@ layout main {
   }
 }
 
-define style.frame {
-  position = "relative"
-  display = "block"
-  width = "300px"
-  height = "200px"
-  background = "rgb(120, 130, 140)"
-}
-
-define style.underlay {
-  position = "absolute"
-  inset = "0"
-  z_index = -1
-  background = "rgb(0, 0, 90)"
-}
-
-define style.first {
-  ${RESET}
-  width = "100px"
-  background = "rgb(255, 0, 0)"
-  opacity = 1
-  (@hide) { opacity = 0 transition = "opacity 3s linear" }
-}
-
-define style.second {
-  ${RESET}
-  width = "100px"
-}
-
-define style.third {
-  ${RESET}
-  width = "100px"
+override style.main {
+  (>> frame) {
+    position = "relative"
+    display = "block"
+    width = "300px"
+    height = "200px"
+    background = "rgb(120, 130, 140)"
+  }
+  (>> underlay) {
+    position = "absolute"
+    inset = "0"
+    z_index = -1
+    background = "rgb(0, 0, 90)"
+  }
+  (>> first) {
+    ${RESET}
+    width = "100px"
+    background = "rgb(255, 0, 0)"
+    opacity = 1
+    (@hide) { opacity = 0 transition = "opacity 3s linear" }
+  }
+  (>> second) {
+    ${RESET}
+    width = "100px"
+  }
+  (>> third) {
+    ${RESET}
+    width = "100px"
+  }
 }
 
 scene start
@@ -597,8 +588,10 @@ define style.scroller {
   width = "300px"
 }
 
-define style.top_pad { display = "block" height = "100px" }
-define style.bottom_pad { display = "block" height = "400px" }
+override style.main {
+  (>> top_pad) { display = "block" height = "100px" }
+  (>> bottom_pad) { display = "block" height = "400px" }
+}
 
 ${fades("speakername", "3s", "0.1s", 'display = "block" height = "40px"')}
 
@@ -643,10 +636,12 @@ replace layout stage {
   portrait { image }
 }
 
-define style.portrait {
-  opacity = 1
-  transition = "opacity 2s linear"
-  (@initial) { opacity = 0 }
+override style.stage {
+  (>> portrait) {
+    opacity = 1
+    transition = "opacity 2s linear"
+    (@initial) { opacity = 0 }
+  }
 }
 
 scene start

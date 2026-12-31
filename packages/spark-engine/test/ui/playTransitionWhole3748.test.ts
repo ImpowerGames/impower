@@ -8,8 +8,10 @@ import {
   settle,
 } from "./harness/uiTestHarness";
 
-const STORY = `define style.speakername {
-  font_family = "chelsea_market"
+const STORY = `override style.dialogue {
+  (>> speakername) {
+    font_family = "chelsea_market"
+  }
 }
 
 define character.raffles {
@@ -92,8 +94,10 @@ define font.fancy {
   src = "https://example.com/fancy.woff2"
 }
 
-define style.speakername {
-  font_family = "fancy"
+override style.dialogue {
+  (>> speakername) {
+    font_family = "fancy"
+  }
 }
 
 define character.raffles {

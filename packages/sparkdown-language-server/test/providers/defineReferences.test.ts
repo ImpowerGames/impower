@@ -309,8 +309,10 @@ describe("provider · layout/style layer interdependency (D2)", () => {
     image = "bg"
   }
 }
-define style.backdrop {
-  background_color = "black"
+define style.s {
+  (>> backdrop) {
+    background_color = "black"
+  }
 }
 `;
 

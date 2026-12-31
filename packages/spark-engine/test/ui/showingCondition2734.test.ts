@@ -17,15 +17,17 @@ layout hud {
   }
 }
 
-define style.frame {
-  (@showing(action)) {
-    background_color = "neutral95"
-  }
-  (@showing(dialogue)) {
-    background_color = "neutral90"
-  }
-  (@showing(hud)) {
-    opacity = 1
+define style.hud {
+  (>> frame) {
+    (@showing(action)) {
+      background_color = "neutral95"
+    }
+    (@showing(dialogue)) {
+      background_color = "neutral90"
+    }
+    (@showing(hud)) {
+      opacity = 1
+    }
   }
 }
 
@@ -311,8 +313,10 @@ layout main {
   }
 }
 
-define style.told {
-  (@hide) { opacity = 0 }
+override style.main {
+  (>> told) {
+    (@hide) { opacity = 0 }
+  }
 }
 
 define style.frame {

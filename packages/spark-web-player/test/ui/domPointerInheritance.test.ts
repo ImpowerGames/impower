@@ -143,11 +143,13 @@ describe("builtin pointer-events inheritance", () => {
 
   test("in Chromium, unhandled display layers and disabled options compute none and pass clicks to #game-view / canvas while handled, tooltipped, and cutscene elements compute auto", async () => {
     const source = `store n = 0
-define style.hud_panel {
-  position = "absolute"
-  top = "8px"
-  right = "8px"
-  width = "220px"
+define style.hud {
+  (>> hud_panel) {
+    position = "absolute"
+    top = "8px"
+    right = "8px"
+    width = "220px"
+  }
 }
 layout hud {
   column.hud_panel {
@@ -246,8 +248,10 @@ end
     const { h } = await renderHarness(`store v = false
 store s = "x"
 store n = 50
-define style.locked {
-  interactable = false
+override style.main {
+  (>> locked) {
+    interactable = false
+  }
 }
 layout main {
   column {

@@ -53,17 +53,18 @@ layout main {
   content #kind=action #clear { text }
 }
 
-define style.spot {
-  position = "static"
+override style.main {
+  (>> spot) {
+    position = "static"
+  }
+  (>> scenery) {
+    position = "static"
+    width = "${PICTURE}px"
+    height = "40px"
+  }
 }
 
-define style.scenery {
-  position = "static"
-  width = "${PICTURE}px"
-  height = "40px"
 }
-
-${fading("badge", NEW)}
 ${fading("plate", OLD)}
 
 scene start

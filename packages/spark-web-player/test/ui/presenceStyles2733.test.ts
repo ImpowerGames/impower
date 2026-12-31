@@ -34,12 +34,14 @@ describe("@initial, @show and @hide in a style (#2733)", () => {
   });
 
   test("a style's three blocks hold their own properties beside the settled look", async () => {
-    const out = await css(`define style.frame {
-  opacity = 1
-  transition_duration = "80ms"
-  (@initial) { opacity = 0 }
-  (@show) { transition_duration = "280ms" }
-  (@hide) { opacity = 0, transition_duration = "0s" }
+    const out = await css(`override style.main {
+  (>> frame) {
+    opacity = 1
+    transition_duration = "80ms"
+    (@initial) { opacity = 0 }
+    (@show) { transition_duration = "280ms" }
+    (@hide) { opacity = 0, transition_duration = "0s" }
+  }
 }
 layout main {
   frame
@@ -83,10 +85,12 @@ layout main {
   }
   timing { duration = 0.3 }
 }
-define style.balloon {
-  (@initial) { animation = "pop", animation_duration = "0.3s" }
-  (@show) { animation = "pop", animation_duration = "0.3s" }
-  (@hide) { animation = "pop", animation_duration = "0.3s" }
+override style.main {
+  (>> balloon) {
+    (@initial) { animation = "pop", animation_duration = "0.3s" }
+    (@show) { animation = "pop", animation_duration = "0.3s" }
+    (@hide) { animation = "pop", animation_duration = "0.3s" }
+  }
 }
 layout main {
   balloon

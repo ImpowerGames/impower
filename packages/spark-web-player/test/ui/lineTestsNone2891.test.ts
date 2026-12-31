@@ -48,12 +48,14 @@ layout hud {
   }
 }
 
-define style.frame {
-  (@speaker(none)) {
-    opacity = 0.25
-  }
-  (@variant(none)) {
-    background_color = "neutral95"
+define style.hud {
+  (>> frame) {
+    (@speaker(none)) {
+      opacity = 0.25
+    }
+    (@variant(none)) {
+      background_color = "neutral95"
+    }
   }
 }
 

@@ -182,8 +182,16 @@ describe("provider · a dotted class and its style", () => {
 layout menu {
   row.panel { text "b" }
 }
-define style.panel {
-  background_color = "black"
+define style.hud {
+  (>> panel) {
+    background_color = "black"
+  }
+}
+
+define style.menu {
+  (>> panel) {
+    background_color = "black"
+  }
 }
 `;
   const classes = spotsOf(source.slice(0, source.indexOf("define style.panel")), ".panel").map((spot) => {
@@ -223,8 +231,10 @@ define style.panel {
       "Use"
   }
 }
-define style.panel {
-  background_color = "black"
+define style.hud {
+  (>> panel) {
+    background_color = "black"
+  }
 }
 `;
     expect(referencesAt(wrapped, "panel", 1, true)).toEqual(["3:7", "7:13"]);
@@ -265,8 +275,10 @@ layout hud {
     card(1).panel
   }
 }
-define style.panel {
-  background_color = "black"
+define style.hud {
+  (>> panel) {
+    background_color = "black"
+  }
 }
 `;
     expect(referencesAt(called, "panel", 1, true)).toEqual(["5:12", "8:13"]);
@@ -277,8 +289,10 @@ define style.panel {
     const named = `layout hud {
   backdrop { text "a" }
 }
-define style.backdrop {
-  background_color = "black"
+define style.hud {
+  (>> backdrop) {
+    background_color = "black"
+  }
 }
 `;
     expect(referencesAt(named, "backdrop", 1, true)).toEqual(["1:2", "3:13"]);

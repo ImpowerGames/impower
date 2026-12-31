@@ -32,9 +32,11 @@ describe("a custom property written with a leading __", () => {
 
   test("a style key sets the custom property and a value in the same style reads it", async () => {
     const h = createDOMHarness(
-      `define style.tile {
-  __accent = "red"
-  border_color = "var(__accent)"
+      `override style.main {
+  (>> tile) {
+    __accent = "red"
+    border_color = "var(__accent)"
+  }
 }
 layout main {
   box.tile
@@ -131,7 +133,7 @@ describe("a theme variable is named through the underscore mapping", () => {
       `define color.brand_40 {
   value = "#0000ff"
 }
-define style.sample { color = "brand_40" }
+override style.main { (>> sample) { color = "brand_40" } }
 layout main {
   box.sample #__theme_color_brand_40="#ff0000"
 }
@@ -162,7 +164,7 @@ describe("a __ name with an uppercase letter keeps its case", () => {
       `define color.skyBlue {
   value = "#0000ff"
 }
-define style.sample { border_color = "var(__theme_color_skyBlue)" }
+override style.main { (>> sample) { border_color = "var(__theme_color_skyBlue)" } }
 layout main {
   box.sample #__theme_color_skyBlue="#ff0000"
 }
@@ -180,9 +182,11 @@ layout main {
 
   test("a style key __myValue sets --myValue and var(__myValue) reads it", async () => {
     const h = createDOMHarness(
-      `define style.tile {
-  __myValue = "red"
-  border_color = "var(__myValue)"
+      `override style.main {
+  (>> tile) {
+    __myValue = "red"
+    border_color = "var(__myValue)"
+  }
 }
 layout main {
   box.tile

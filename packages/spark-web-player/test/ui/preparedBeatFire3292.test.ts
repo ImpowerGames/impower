@@ -22,13 +22,14 @@ layout phone {
   }
 }
 
-define style.thread {
-  overflow_y = "auto"
-  pointer_events = "auto"
-}
-
-define style.messages {
-  gap = "6px"
+define style.phone {
+  (>> thread) {
+    overflow_y = "auto"
+    pointer_events = "auto"
+  }
+  (>> messages) {
+    gap = "6px"
+  }
 }
 
 define style.bubble {

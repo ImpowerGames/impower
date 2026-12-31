@@ -34,12 +34,14 @@ layout phone {
 }
 
 ${before}
-define style.bubble {
-  padding = "4px"
-  transition_property = "opacity"
-  transition_duration = "0.2s"
-  (@hide) { opacity = 0, transition_duration = "0.6s" }
-${bubble}
+define style.phone {
+  (>> bubble) {
+    padding = "4px"
+    transition_property = "opacity"
+    transition_duration = "0.2s"
+    (@hide) { opacity = 0, transition_duration = "0.6s" }
+  ${bubble}
+  }
 }
 
 scene start

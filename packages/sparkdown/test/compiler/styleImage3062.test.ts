@@ -123,12 +123,14 @@ define style.plain {
   }
 }
 
-define style.frame {
-  (box) {
-    image = "ui_box"
-    (@showing(hud)) { image = "ui_box:shape.action" }
+override style.textbox {
+  (>> frame) {
+    (box) {
+      image = "ui_box"
+      (@showing(hud)) { image = "ui_box:shape.action" }
+    }
+    (tray) { image = "ui_box" }
   }
-  (tray) { image = "ui_box" }
 }
 `);
     expect(program.styleImages).toEqual({ "frame box": { showing: ["hud"], always: true }, "frame tray": { always: true } });
@@ -143,10 +145,12 @@ define style.frame {
   }
 }
 
-define style.frame {
-  (@showing(hud) > box, @showing(menu) > tray) { image = "ui_box" }
-  (@hovered) {
-    (box, tray) { image = "ui_box:shape.action" }
+override style.textbox {
+  (>> frame) {
+    (@showing(hud) > box, @showing(menu) > tray) { image = "ui_box" }
+    (@hovered) {
+      (box, tray) { image = "ui_box:shape.action" }
+    }
   }
 }
 `);
@@ -249,10 +253,12 @@ ${style}`);
   }
 }
 
-define style.frame {
-  (> ribbon) {
-    image = "none"
-    (@showing(hud)) { image = "none" }
+override style.textbox {
+  (>> frame) {
+    (> ribbon) {
+      image = "none"
+      (@showing(hud)) { image = "none" }
+    }
   }
 }
 `);
@@ -288,11 +294,13 @@ define style.box {
   }
 }
 
-define style.frame {
-  (box.left) {
-    (@showing(hud)) { image = "ui_box:shape.action" }
+override style.textbox {
+  (>> frame) {
+    (box.left) {
+      (@showing(hud)) { image = "ui_box:shape.action" }
+    }
+    (box.right) { image = "ui_box" }
   }
-  (box.right) { image = "ui_box" }
 }
 `);
     expect(program.styleImages).toEqual({ "frame box.left": { showing: ["hud"] }, "frame box.right": { always: true } });
@@ -348,9 +356,11 @@ define style.box {
   image = "ui_box"
 }
 
-define style.frame {
-  (@showing(hud)) {
-    (> box) { image = "ui_box:shape.action" }
+override style.textbox {
+  (>> frame) {
+    (@showing(hud)) {
+      (> box) { image = "ui_box:shape.action" }
+    }
   }
 }
 `);
@@ -389,8 +399,10 @@ layout menu {
   }
 }
 
-define style.frame {
-  (> box.raised) { image = "ui_box" }
+override style.textbox {
+  (>> frame) {
+    (> box.raised) { image = "ui_box" }
+  }
 }
 `);
     expect(program.styleImages).toEqual({ "frame > box.raised": { always: true } });
@@ -424,8 +436,10 @@ define style.box {
   }
 }
 
-define style.frame {
-  (box, tray, ribbon) { image = "ui_box" }
+override style.textbox {
+  (>> frame) {
+    (box, tray, ribbon) { image = "ui_box" }
+  }
 }
 `);
     expect(program.styleImages).toEqual({

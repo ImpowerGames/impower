@@ -37,20 +37,24 @@ replace layout action {
   content #clear { text }
 }
 
-define style.frame {
-  width = "400px"
-  padding = "8px"
-  font_size = "16px"
-  line_height = "20px"
-  background_color = "rgb(0, 0, 255)"
-  transition = "background-color 0.4s linear"
-  (@showing(action)) { background_color = "rgb(255, 0, 0)" }
+override style.textbox {
+  (>> frame) {
+    width = "400px"
+    padding = "8px"
+    font_size = "16px"
+    line_height = "20px"
+    background_color = "rgb(0, 0, 255)"
+    transition = "background-color 0.4s linear"
+    (@showing(action)) { background_color = "rgb(255, 0, 0)" }
+  }
 }
 
-define style.speakername {
-  opacity = 0.5
-  transition = "opacity 0.4s linear"
-  (@showing(dialogue)) { opacity = 1 }
+override style.dialogue {
+  (>> speakername) {
+    opacity = 0.5
+    transition = "opacity 0.4s linear"
+    (@showing(dialogue)) { opacity = 1 }
+  }
 }
 
 scene start

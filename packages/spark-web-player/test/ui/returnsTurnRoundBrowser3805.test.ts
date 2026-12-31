@@ -92,11 +92,13 @@ layout main {
   content #kind=action #clear { text }
 }
 
-define style.hall {
-  position = "relative"
-  display = "block"
-  width = "300px"
-  height = "300px"
+override style.main {
+  (>> hall) {
+    position = "relative"
+    display = "block"
+    width = "300px"
+    height = "300px"
+  }
 }
 `;
 
@@ -340,10 +342,12 @@ layout main {
   content.told #kind=action #clear { text }
 }
 
-define style.hall {
-  display = "block"
-  width = "400px"
-  padding = "40px 0 0 100px"
+override style.main {
+  (>> hall) {
+    display = "block"
+    width = "400px"
+    padding = "40px 0 0 100px"
+  }
 }
 
 define style.guest {
@@ -465,10 +469,12 @@ layout main {
 }
 
 ${card("guest")}
-define style.dot {
-  opacity = 1
-  transition = "opacity ${ARRIVE_MS}ms linear"
-  (@hide) { opacity = 0, transition_duration = "${slow}ms" }
+override style.main {
+  (>> dot) {
+    opacity = 1
+    transition = "opacity ${ARRIVE_MS}ms linear"
+    (@hide) { opacity = 0, transition_duration = "${slow}ms" }
+  }
 }
 
 ${scene(lines)}`;
@@ -551,10 +557,12 @@ layout main {
   content #kind=action #clear { text }
 }
 
-define style.hall {
-  display = "block"
-  width = "400px"
-  padding = "40px 0 0 100px"
+override style.main {
+  (>> hall) {
+    display = "block"
+    width = "400px"
+    padding = "40px 0 0 100px"
+  }
 }
 
 define style.badge {

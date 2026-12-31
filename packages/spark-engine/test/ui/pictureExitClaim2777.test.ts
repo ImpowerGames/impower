@@ -24,8 +24,10 @@ layout main {
   }
 }
 
-define style.said {
-  (@hide) { opacity = 0 }
+override style.main {
+  (>> said) {
+    (@hide) { opacity = 0 }
+  }
 }
 
 define style.frame {

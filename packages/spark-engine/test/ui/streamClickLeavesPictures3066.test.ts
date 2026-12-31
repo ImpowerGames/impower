@@ -44,8 +44,10 @@ layout handset {
   }
 }
 
-define style.panel {
-  min_height = "160px"
+override style.textbox {
+  (>> panel) {
+    min_height = "160px"
+  }
 }
 `;
 
@@ -140,9 +142,11 @@ replace layout stage {
   }
 }
 
-define style.portrait {
-  image = "painting"
-  (@hovered) { image = "hover_picture" }
+override style.stage {
+  (>> portrait) {
+    image = "painting"
+    (@hovered) { image = "hover_picture" }
+  }
 }
 ${story("[[show portrait script_picture]]")}`,
     );

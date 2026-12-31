@@ -8,8 +8,10 @@ function ruleAt(css: string, selector: string, scope = "#game"): { at: number; b
 }
 
 const SOURCE = `store n = 0
-define style.locked {
-  interactable = false
+override style.main {
+  (>> locked) {
+    interactable = false
+  }
 }
 layout main {
   column {

@@ -25,8 +25,10 @@ layout phone {
   }
 }
 
-define style.thread {
-  gap = "6px"
+define style.phone {
+  (>> thread) {
+    gap = "6px"
+  }
 }
 
 define style.bubble {

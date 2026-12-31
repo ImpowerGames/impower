@@ -101,14 +101,15 @@ layout phone {
   }
 }
 
-define style.frame {
-  min_height = "160px"
-  transition = "layout 0.2s"
-  (@showing(phone)) { min_height = "340px" }
-}
-
-define style.illustration {
-  image = "first_picture"
+override style.textbox {
+  (>> frame) {
+    min_height = "160px"
+    transition = "layout 0.2s"
+    (@showing(phone)) { min_height = "340px" }
+  }
+  (>> illustration) {
+    image = "first_picture"
+  }
 }
 
 scene start
@@ -728,8 +729,10 @@ replace layout dialogue {
   content #clear { text }
 }
 
-define style.frame {
-  transition = "layout 0.2s"
+override style.textbox {
+  (>> frame) {
+    transition = "layout 0.2s"
+  }
 }
 
 define style.picture {
@@ -773,7 +776,7 @@ replace layout dialogue {
   }
 }
 
-define style.frame { transition = "layout 0.2s" }
+override style.textbox { (>> frame) { transition = "layout 0.2s" } }
 
 scene start
   ADA: Ready. [[show portrait first_picture]]
@@ -849,7 +852,7 @@ replace layout dialogue {
   cast { template.actor { content { text } } }
 }
 
-define style.frame { transition = "layout 0.2s" }
+override style.textbox { (>> frame) { transition = "layout 0.2s" } }
 
 scene start
   [[show picture landscape]]

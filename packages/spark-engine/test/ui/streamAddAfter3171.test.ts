@@ -1655,9 +1655,11 @@ layout speech {
   content #kind=dialogue { text }
 }
 
-define style.draft {
-  (@initial) { opacity = 0 }
-  (@hide) { opacity = 0 }
+define style.phone {
+  (>> draft) {
+    (@initial) { opacity = 0 }
+    (@hide) { opacity = 0 }
+  }
 }
 ${PHONE_HIDE}
 scene start

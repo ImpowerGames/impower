@@ -415,8 +415,10 @@ end
   styled { image }
 }
 
-define style.styled {
-  image_slice = "13.5 0 6.5 0"
+override style.main {
+  (>> styled) {
+    image_slice = "13.5 0 6.5 0"
+  }
 }
 
 scene start

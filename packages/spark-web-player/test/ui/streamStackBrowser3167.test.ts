@@ -43,16 +43,17 @@ layout phone {
   }
 }
 
-define style.messages {
-  gap = "6px"
-}
-
-define style.bubble {
-  transition_property = "opacity, translate, layout"
-  transition_duration = "0.38s"
-  transition_timing_function = "linear"
-  (@initial) { opacity = 0, translate = "0 12px" }
-  (@nth_child(2)) { text_color = "#ff0000" }
+define style.phone {
+  (>> messages) {
+    gap = "6px"
+  }
+  (>> bubble) {
+    transition_property = "opacity, translate, layout"
+    transition_duration = "0.38s"
+    transition_timing_function = "linear"
+    (@initial) { opacity = 0, translate = "0 12px" }
+    (@nth_child(2)) { text_color = "#ff0000" }
+  }
 }
 
 scene start
@@ -73,8 +74,10 @@ layout log {
   }
 }
 
-define style.lines {
-  ${align}
+define style.log {
+  (>> lines) {
+    ${align}
+  }
 }
 
 scene start
@@ -669,10 +672,12 @@ layout phone {
   }
 }
 
-define style.bubble {
-  transition_property = "opacity"
-  transition_duration = "0.38s"
-  (@initial) { opacity = 0 }
+define style.phone {
+  (>> bubble) {
+    transition_property = "opacity"
+    transition_duration = "0.38s"
+    (@initial) { opacity = 0 }
+  }
 }
 
 scene start
@@ -710,11 +715,13 @@ layout phone {
   }
 }
 
-define style.steady {
-  transition_property = "opacity, translate"
-  transition_duration = "3s"
-  transition_timing_function = "linear"
-  (@initial) { opacity = 0, translate = "0 12px" }
+define style.phone {
+  (>> steady) {
+    transition_property = "opacity, translate"
+    transition_duration = "3s"
+    transition_timing_function = "linear"
+    (@initial) { opacity = 0, translate = "0 12px" }
+  }
 }
 
 scene start
@@ -880,14 +887,16 @@ layout phone {
   }
 }
 
-define style.steady {
-  transition_property = "opacity, translate"
-  transition_duration = "20s"
-  transition_timing_function = "linear"
-  (@initial) { opacity = 0, translate = "0 12px" }
+define style.phone {
+  (>> steady) {
+    transition_property = "opacity, translate"
+    transition_duration = "20s"
+    transition_timing_function = "linear"
+    (@initial) { opacity = 0, translate = "0 12px" }
+  }
 }
 
-define style.slow {
+define style.message {
   transition_property = "opacity, translate"
   transition_duration = "20s"
   transition_timing_function = "linear"

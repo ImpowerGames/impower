@@ -73,24 +73,24 @@ layout phone {
   }
 }
 
-define style.thread {
-  gap = "6px"
+define style.phone {
+  (>> thread) {
+    gap = "6px"
+  }
+  (>> bubble) {
+    transition_property = "${options.transition ?? "opacity, translate, layout"}"
+    transition_duration = "0.38s"
+    transition_timing_function = "linear"
+    (@initial) { opacity = 0, translate = "0 12px" }
+    (@hide) { opacity = 0, transition_duration = "0.22s" }
+  }
+  (>> draft) {
+    transition = "opacity 0.2s"
+    (@initial) { opacity = 0 }
+    (@hide) { opacity = 0 }
+  }
 }
 
-define style.bubble {
-  transition_property = "${options.transition ?? "opacity, translate, layout"}"
-  transition_duration = "0.38s"
-  transition_timing_function = "linear"
-  (@initial) { opacity = 0, translate = "0 12px" }
-  (@hide) { opacity = 0, transition_duration = "0.22s" }
-}
-
-${options.settledOutgoing === false ? "" : "define style.outgoing {\n  (@initial) { opacity = 1, translate = \"0 0\" }\n}"}
-
-define style.draft {
-  transition = "opacity 0.2s"
-  (@initial) { opacity = 0 }
-  (@hide) { opacity = 0 }
 }
 
 define style.spot {

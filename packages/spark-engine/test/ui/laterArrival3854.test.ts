@@ -13,9 +13,11 @@ define image.SPRITE {
   src = "https://example.com/hero.png"
 }
 
-define style.portrait {
-  opacity = 1
-  (@initial) { opacity = 0 }
+override style.stage {
+  (>> portrait) {
+    opacity = 1
+    (@initial) { opacity = 0 }
+  }
 }
 
 replace layout stage {

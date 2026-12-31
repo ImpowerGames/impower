@@ -30,14 +30,18 @@ define style.box {
   (@hide) { image = "ui_box:shape.folded" }
 }
 
-define style.tag {
-  image = "ui_box"
-  (@show) { image = "ui_box:shape.folded" }
+define style.medal {
+  (>> tag) {
+    image = "ui_box"
+    (@show) { image = "ui_box:shape.folded" }
+  }
 }
 
-define style.plain {
-  image = "ui_box"
-  (@initial) { opacity = 0 }
+define style.frame {
+  (>> plain) {
+    image = "ui_box"
+    (@initial) { opacity = 0 }
+  }
 }
 
 layout menu {

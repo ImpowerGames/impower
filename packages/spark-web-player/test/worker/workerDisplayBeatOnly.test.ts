@@ -727,8 +727,10 @@ replace layout dialogue {
   }
 }
 
-define style.emblem {
-  image = "PLAIN"
+override style.dialogue {
+  (>> emblem) {
+    image = "PLAIN"
+  }
 }
 
 scene start

@@ -219,9 +219,11 @@ layout hud {
   }
 }
 
-define style.frame {
-  (@showing(action)) {
-    background_color = "neutral95"
+define style.hud {
+  (>> frame) {
+    (@showing(action)) {
+      background_color = "neutral95"
+    }
   }
 }
 
@@ -289,8 +291,10 @@ layout hud {
   }
 }
 
-define style.frame {
-  (@showing(ribbon)) { opacity = 0.5 }
+define style.hud {
+  (>> frame) {
+    (@showing(ribbon)) { opacity = 0.5 }
+  }
 }
 
 ${styles}

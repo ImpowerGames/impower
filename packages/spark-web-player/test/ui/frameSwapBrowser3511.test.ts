@@ -41,26 +41,27 @@ replace layout action {
   content #clear { text }
 }
 
-define style.frame {
-  width = "400px"
-  padding = "8px"
-  font_size = "16px"
-  line_height = "20px"
-  transition_property = "layout"
-  transition_duration = "0.3s"
-  transition_easing = "linear"
-  (@showing(action)) { width = "300px" }
-}
-
-define style.speakername {
-  opacity = 1
-  transition = "opacity 0.2s"
-  (@initial) { opacity = 0 }
-  (@hide) { opacity = 0 }
+override style.textbox {
+  (>> frame) {
+    width = "400px"
+    padding = "8px"
+    font_size = "16px"
+    line_height = "20px"
+    transition_property = "layout"
+    transition_duration = "0.3s"
+    transition_easing = "linear"
+    (@showing(action)) { width = "300px" }
+  }
 }
 
 define style.dialogue {
   (> content) {
+    opacity = 1
+    transition = "opacity 0.2s"
+    (@initial) { opacity = 0 }
+    (@hide) { opacity = 0 }
+  }
+  (>> speakername) {
     opacity = 1
     transition = "opacity 0.2s"
     (@initial) { opacity = 0 }
@@ -106,21 +107,39 @@ replace layout exchange {
   }
 }
 
-define style.frame {
-  width = "400px"
-  padding = "8px"
-  font_size = "16px"
-  line_height = "20px"
-  transition_property = "layout"
-  transition_duration = "0.3s"
-  transition_easing = "linear"
+override style.textbox {
+  (>> frame) {
+    width = "400px"
+    padding = "8px"
+    font_size = "16px"
+    line_height = "20px"
+    transition_property = "layout"
+    transition_duration = "0.3s"
+    transition_easing = "linear"
+  }
 }
 
-define style.speakername {
-  opacity = 1
-  transition = "opacity 0.2s"
-  (@initial) { opacity = 0 }
-  (@hide) { opacity = 0 }
+override style.exchange {
+  (>> speakername) {
+    opacity = 1
+    transition = "opacity 0.2s"
+    (@initial) { opacity = 0 }
+    (@hide) { opacity = 0 }
+  }
+  (>> names) {
+    display = "flex"
+    justify_content = "space-between"
+  }
+  (>> lines) {
+    display = "flex"
+    flex_direction = "column"
+  }
+  (>> line) {
+    opacity = 1
+    transition = "opacity 0.2s"
+    (@initial) { opacity = 0 }
+    (@hide) { opacity = 0 }
+  }
 }
 
 define style.dialogue {
@@ -130,23 +149,12 @@ define style.dialogue {
     (@initial) { opacity = 0 }
     (@hide) { opacity = 0 }
   }
-}
-
-define style.names {
-  display = "flex"
-  justify_content = "space-between"
-}
-
-define style.lines {
-  display = "flex"
-  flex_direction = "column"
-}
-
-define style.line {
-  opacity = 1
-  transition = "opacity 0.2s"
-  (@initial) { opacity = 0 }
-  (@hide) { opacity = 0 }
+  (>> speakername) {
+    opacity = 1
+    transition = "opacity 0.2s"
+    (@initial) { opacity = 0 }
+    (@hide) { opacity = 0 }
+  }
 }
 
 scene start

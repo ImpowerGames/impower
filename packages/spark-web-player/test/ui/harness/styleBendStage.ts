@@ -62,17 +62,16 @@ replace layout action {
 
 override style.textbox {
   top = 0
-}
-
-define style.frame {
-  position = "absolute"
-  left = 0
-  top = 0
-  height = "100px"
-  width = "40em"
-  transition = "layout 0.2s"
-  ${frame}
-  (@showing(action)) { width = "30em" }
+  (>> frame) {
+    position = "absolute"
+    left = 0
+    top = 0
+    height = "100px"
+    width = "40em"
+    transition = "layout 0.2s"
+    ${frame}
+    (@showing(action)) { width = "30em" }
+  }
 }
 
 define style.box {
@@ -113,13 +112,15 @@ replace layout stage {
   }
 }
 
-define style.guest {
-  position = "absolute"
-  left = 0
-  top = 0
-  width = "100px"
-  height = "100px"
-  ${FADES}
+override style.stage {
+  (>> guest) {
+    position = "absolute"
+    left = 0
+    top = 0
+    width = "100px"
+    height = "100px"
+    ${FADES}
+  }
 }
 
 define style.box {

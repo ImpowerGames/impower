@@ -36,10 +36,12 @@ layout panel {
   note { text "Panel" }
 }
 
-define style.note {
-  opacity = 1
-  transition = "opacity 0.6s linear"
-  (@initial) { opacity = 0 }
+define style.panel {
+  (>> note) {
+    opacity = 1
+    transition = "opacity 0.6s linear"
+    (@initial) { opacity = 0 }
+  }
 }
 
 replace layout stage {
@@ -55,15 +57,16 @@ layout main {
   speakername #clear { text }
 }
 
-define style.said {
-  color = "rgb(255, 255, 255)"
-}
-
-define style.told {
-  color = "rgb(255, 255, 255)"
-  opacity = 1
-  transition = "opacity ${arrival} linear"
-  (@initial) { opacity = 0 }
+override style.main {
+  (>> said) {
+    color = "rgb(255, 255, 255)"
+  }
+  (>> told) {
+    color = "rgb(255, 255, 255)"
+    opacity = 1
+    transition = "opacity ${arrival} linear"
+    (@initial) { opacity = 0 }
+  }
 }
 
 scene start

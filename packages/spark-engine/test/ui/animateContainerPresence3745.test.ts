@@ -12,12 +12,14 @@ define animation.shake {
   }
 }
 
-define style.portrait {
-  opacity = 1
-  transition_property = "opacity"
-  transition_duration = "0.22s"
-  (@initial) {
-    opacity = 0
+override style.stage {
+  (>> portrait) {
+    opacity = 1
+    transition_property = "opacity"
+    transition_duration = "0.22s"
+    (@initial) {
+      opacity = 0
+    }
   }
 }
 
@@ -121,12 +123,14 @@ define animation.shake {
   }
 }
 
-define style.portrait {
-  opacity = 1
-  transition_property = "opacity"
-  transition_duration = "0.22s"
-  (@initial) {
-    opacity = 0
+override style.stage {
+  (>> portrait) {
+    opacity = 1
+    transition_property = "opacity"
+    transition_duration = "0.22s"
+    (@initial) {
+      opacity = 0
+    }
   }
 }
 

@@ -13,8 +13,10 @@ layout phone {
   }
 }
 
-define style.bubble {
-  text_color = "white"
+define style.phone {
+  (>> bubble) {
+    text_color = "white"
+  }
 }
 
 scene start
@@ -86,9 +88,11 @@ layout phone {
   }
 }
 
-define style.thread {
-  overflow_y = "auto"
-  pointer_events = "auto"
+define style.phone {
+  (>> thread) {
+    overflow_y = "auto"
+    pointer_events = "auto"
+  }
 }
 ```
 
@@ -174,13 +178,15 @@ layout phone {
   }
 }
 
-define style.bubble {
-  transition_property = "opacity, translate, layout"
-  transition_duration = "0.38s"
-  (@initial) { opacity = 0, translate = "0 12px" }
-  (@show) { transition_duration = "0.2s" }
-  (@hide) { opacity = 0, transition_duration = "0.22s" }
-  (@carried) { background_color = "neutral95" }
+define style.phone {
+  (>> bubble) {
+    transition_property = "opacity, translate, layout"
+    transition_duration = "0.38s"
+    (@initial) { opacity = 0, translate = "0 12px" }
+    (@show) { transition_duration = "0.2s" }
+    (@hide) { opacity = 0, transition_duration = "0.22s" }
+    (@carried) { background_color = "neutral95" }
+  }
 }
 
 scene start
@@ -284,10 +290,12 @@ layout phone {
   }
 }
 
-define style.bubble {
-  transition_property = "opacity, translate, layout"
-  transition_duration = "0.38s"
-  (@initial) { opacity = 0, translate = "0 12px" }
+define style.phone {
+  (>> bubble) {
+    transition_property = "opacity, translate, layout"
+    transition_duration = "0.38s"
+    (@initial) { opacity = 0, translate = "0 12px" }
+  }
 }
 
 scene start
@@ -368,17 +376,18 @@ layout phone {
   }
 }
 
-define style.bubble {
-  transition_property = "opacity, translate, layout"
-  transition_duration = "0.38s"
-  (@initial) { opacity = 0, translate = "0 12px" }
-  (@hide) { opacity = 0, transition_duration = "0.22s" }
-}
-
-define style.draft {
-  transition = "opacity 0.2s"
-  (@initial) { opacity = 0 }
-  (@hide) { opacity = 0 }
+define style.phone {
+  (>> bubble) {
+    transition_property = "opacity, translate, layout"
+    transition_duration = "0.38s"
+    (@initial) { opacity = 0, translate = "0 12px" }
+    (@hide) { opacity = 0, transition_duration = "0.22s" }
+  }
+  (>> draft) {
+    transition = "opacity 0.2s"
+    (@initial) { opacity = 0 }
+    (@hide) { opacity = 0 }
+  }
 }
 
 scene start
@@ -441,9 +450,11 @@ replace layout main {
   }
 }
 
-define style.history {
-  overflow_y = "auto"
-  pointer_events = "auto"
+override style.main {
+  (>> history) {
+    overflow_y = "auto"
+    pointer_events = "auto"
+  }
 }
 ```
 
@@ -470,21 +481,21 @@ layout phone {
   }
 }
 
-define style.bubble {
-  transition_property = "opacity, translate, layout"
-  transition_duration = "0.38s"
-  (@initial) { opacity = 0, translate = "0 12px" }
-  (@hide) { opacity = 0, transition_duration = "0.22s" }
-}
-
-define style.outgoing {
-  (@initial) { opacity = 1, translate = "0 0" }
-}
-
-define style.draft {
-  transition = "opacity 0.2s"
-  (@initial) { opacity = 0 }
-  (@hide) { opacity = 0 }
+define style.phone {
+  (>> bubble) {
+    transition_property = "opacity, translate, layout"
+    transition_duration = "0.38s"
+    (@initial) { opacity = 0, translate = "0 12px" }
+    (@hide) { opacity = 0, transition_duration = "0.22s" }
+  }
+  (>> outgoing) {
+    (@initial) { opacity = 1, translate = "0 0" }
+  }
+  (>> draft) {
+    transition = "opacity 0.2s"
+    (@initial) { opacity = 0 }
+    (@hide) { opacity = 0 }
+  }
 }
 
 scene start
@@ -525,9 +536,11 @@ layout log {
   }
 }
 
-define style.said {
-  transition_property = "layout"
-  transition_duration = "0.3s"
+define style.log {
+  (>> said) {
+    transition_property = "layout"
+    transition_duration = "0.3s"
+  }
 }
 ```
 

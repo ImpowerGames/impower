@@ -38,10 +38,12 @@ A style block targets elements by **name**: any element carrying that name as a
 class (or as its tag) gets the style.
 
 ```sparkdown
-define style.panel { -- applies to any element with the `panel` class
-  background_color = "rgb(0 0 0 / 40%)"
-  corner = "8px"
-  padding = "16px"
+override style.main {
+  (>> panel) { -- applies to any element with the `panel` class
+    background_color = "rgb(0 0 0 / 40%)"
+    corner = "8px"
+    padding = "16px"
+  }
 }
 
 override style.button { -- the tag is a class too, so this styles EVERY button
@@ -189,13 +191,16 @@ layout phone {
   }
 }
 
-define style.thread {
-  gap = "0.42em"
+define style.phone {
+  (>> thread) {
+    gap = "0.42em"
+  }
+  (>> incoming) {
+    (+ incoming) { margin_top = "-0.2em" }
+  }
 }
 
-define style.incoming {
-  (+ incoming) { margin_top = "-0.2em" }
-}
+
 ```
 
 The rule applies to the second bubble of each pair, so in a run of three messages from one sender the second and third sit closer and the first keeps the thread's full gap from the reply before it. `+ outgoing` would select a reply that follows a received message. The entries of a [stream](./Streams.md) keep the order the script wrote them in, whatever the stream's `#stack` and their own `order`, so `+` reads them as the conversation runs. The sample project in `packages/sparkdown/docs/samples/phone-thread` groups its bubbles this way ([A phone thread that stacks from the bottom](./TextBoxes.md#2213-a-phone-thread-that-stacks-from-the-bottom)).
@@ -341,18 +346,19 @@ Pausing the game holds a motion where it is. The editor preview on a line, a ste
 ```sparkdown
 store alarm = false
 
-define style.quiet {
-  opacity = 1
-  transition_duration = "0.3s"
-  (@initial) { opacity = 0 }
-  (@hide) { opacity = 0 }
-}
-
-define style.loud {
-  opacity = 1
-  transition_duration = "0.3s"
-  (@initial) { opacity = 0 }
-  (@hide) { opacity = 0 }
+define style.status {
+  (>> quiet) {
+    opacity = 1
+    transition_duration = "0.3s"
+    (@initial) { opacity = 0 }
+    (@hide) { opacity = 0 }
+  }
+  (>> loud) {
+    opacity = 1
+    transition_duration = "0.3s"
+    (@initial) { opacity = 0 }
+    (@hide) { opacity = 0 }
+  }
 }
 
 layout status {
@@ -702,10 +708,12 @@ layout menu {
   }
 }
 
-define style.confirm {
-  image = "ui_button"
-  (@hovered) { image = "ui_button:pose.raised" }
-  (@pressed) { image = "ui_button:pose.pressed" }
+define style.menu {
+  (>> confirm) {
+    image = "ui_button"
+    (@hovered) { image = "ui_button:pose.raised" }
+    (@pressed) { image = "ui_button:pose.pressed" }
+  }
 }
 ```
 

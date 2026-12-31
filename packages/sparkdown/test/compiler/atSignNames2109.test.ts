@@ -306,8 +306,10 @@ end
   });
 
   it("reads a class named with an @ whole, so the style of that name applies", () => {
-    const program = compile(`define style.card@night {
-  opacity = 0.5
+    const program = compile(`override style.main {
+  (>> card@night) {
+    opacity = 0.5
+  }
 }
 
 replace layout main {

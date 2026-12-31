@@ -124,24 +124,22 @@ const IMAGES = [
   image("hero(night)", "hero-paren-night"),
 ];
 
-const SOURCE = `define style.hero_named {
-  background_image = "hero"
-}
-
-define style.hero_referenced {
-  background_image = image.hero
-}
-
-define style.at_named {
-  background_image = "mia@night"
-}
-
-define style.at_referenced {
-  background_image = image.mia@night
-}
-
-define style.paren_named {
-  background_image = "hero(night)"
+const SOURCE = `override style.main {
+  (>> hero_named) {
+    background_image = "hero"
+  }
+  (>> hero_referenced) {
+    background_image = image.hero
+  }
+  (>> at_named) {
+    background_image = "mia@night"
+  }
+  (>> at_referenced) {
+    background_image = image.mia@night
+  }
+  (>> paren_named) {
+    background_image = "hero(night)"
+  }
 }
 
 define color.red@dim {

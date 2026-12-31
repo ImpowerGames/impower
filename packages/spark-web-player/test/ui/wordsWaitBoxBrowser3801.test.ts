@@ -103,18 +103,22 @@ layout talk {
   box { content.said #kind=dialogue #clear { text } }
 }
 
-define style.handset {
-  position = "absolute"
-  left = "0"
-  width = "600px"
-  transition = "layout 0.2s linear"
+define style.phone {
+  (>> handset) {
+    position = "absolute"
+    left = "0"
+    width = "600px"
+    transition = "layout 0.2s linear"
+  }
 }
 
-define style.sheet {
-  position = "absolute"
-  left = "700px"
-  width = "300px"
-  transition = "layout 0.5s linear"
+define style.tablet {
+  (>> sheet) {
+    position = "absolute"
+    left = "700px"
+    width = "300px"
+    transition = "layout 0.5s linear"
+  }
 }
 
 define style.box {
@@ -122,8 +126,10 @@ define style.box {
   display = "block"
 }
 
-define style.said {
-  position = "static"
+define style.talk {
+  (>> said) {
+    position = "static"
+  }
 }
 
 scene start
@@ -164,20 +170,21 @@ layout phone {
   }
 }
 
-define style.thread {
-  position = "absolute"
-  left = "100px"
-  top = "0"
-  width = "300px"
-  transition = "layout 0.2s linear"
-}
-
-define style.bubble {
-  position = "static"
-  width = "300px"
-  height = "40px"
-  transition = "translate 0.5s linear, width 0.5s linear"
-  (@initial) { ${initial} }
+define style.phone {
+  (>> thread) {
+    position = "absolute"
+    left = "100px"
+    top = "0"
+    width = "300px"
+    transition = "layout 0.2s linear"
+  }
+  (>> bubble) {
+    position = "static"
+    width = "300px"
+    height = "40px"
+    transition = "translate 0.5s linear, width 0.5s linear"
+    (@initial) { ${initial} }
+  }
 }
 
 scene start
@@ -221,28 +228,28 @@ layout phone {
   }
 }
 
-define style.backdrop {
-  position = "absolute"
-  left = "0"
-  top = "200px"
-  width = "100px"
-  height = "100px"
-}
-
-define style.thread {
-  position = "absolute"
-  left = "100px"
-  top = "0"
-  width = "300px"
-  ${thread}
-}
-
-define style.bubble {
-  position = "static"
-  width = "300px"
-  height = "40px"
-  opacity = 1
-  ${bubble}
+define style.phone {
+  (>> backdrop) {
+    position = "absolute"
+    left = "0"
+    top = "200px"
+    width = "100px"
+    height = "100px"
+  }
+  (>> thread) {
+    position = "absolute"
+    left = "100px"
+    top = "0"
+    width = "300px"
+    ${thread}
+  }
+  (>> bubble) {
+    position = "static"
+    width = "300px"
+    height = "40px"
+    opacity = 1
+    ${bubble}
+  }
 }
 
 scene start
@@ -393,18 +400,19 @@ define style.box {
   transition = "layout 0.2s linear"
 }
 
-define style.said {
-  position = "static"
-  width = "280px"
-  height = "40px"
-}
-
-define style.backdrop {
-  position = "absolute"
-  left = "0"
-  top = "300px"
-  width = "100px"
-  height = "100px"
+define style.desk {
+  (>> said) {
+    position = "static"
+    width = "280px"
+    height = "40px"
+  }
+  (>> backdrop) {
+    position = "absolute"
+    left = "0"
+    top = "300px"
+    width = "100px"
+    height = "100px"
+  }
 }
 
 scene start
@@ -474,13 +482,15 @@ define style.box {
   ${box}
 }
 
-define style.shape {
-  position = "absolute"
-  left = "0"
-  top = "0"
-  width = "100px"
-  height = "80px"
-  ${shape}
+override style.textbox {
+  (>> shape) {
+    position = "absolute"
+    left = "0"
+    top = "0"
+    width = "100px"
+    height = "80px"
+    ${shape}
+  }
 }
 
 define style.dialogue {
@@ -692,29 +702,29 @@ layout phone {
   draft
 }
 
-define style.thread {
-  position = "absolute"
-  left = "0"
-  top = "0"
-  width = "300px"
-  display = "flex"
-  flex_direction = "row"
-}
-
-define style.draft {
-  position = "absolute"
-  left = "400px"
-  top = "0"
-  width = "60px"
-  height = "40px"
-}
-
-define style.bubble {
-  position = "static"
-  width = "100px"
-  flex_shrink = "0"
-  height = "40px"
-  transition = "layout 0.5s linear"
+define style.phone {
+  (>> thread) {
+    position = "absolute"
+    left = "0"
+    top = "0"
+    width = "300px"
+    display = "flex"
+    flex_direction = "row"
+  }
+  (>> draft) {
+    position = "absolute"
+    left = "400px"
+    top = "0"
+    width = "60px"
+    height = "40px"
+  }
+  (>> bubble) {
+    position = "static"
+    width = "100px"
+    flex_shrink = "0"
+    height = "40px"
+    transition = "layout 0.5s linear"
+  }
 }
 
 scene start
@@ -781,33 +791,32 @@ layout phone {
   }
 }
 
-define style.panel {
-  position = "absolute"
-  left = "0"
-  top = "300px"
-  width = "300px"
-  padding = "4px"
-  transition = "layout 0.1s linear"
-}
-
-define style.note {
-  position = "static"
-}
-
-define style.thread {
-  position = "absolute"
-  left = "100px"
-  top = "0"
-  width = "300px"
-  transition = "layout 0.5s linear"
-}
-
-define style.bubble {
-  position = "static"
-  width = "300px"
-  height = "40px"
-  transition = "width 0.3s linear"
-  (@initial) { width = "60px" }
+define style.phone {
+  (>> panel) {
+    position = "absolute"
+    left = "0"
+    top = "300px"
+    width = "300px"
+    padding = "4px"
+    transition = "layout 0.1s linear"
+  }
+  (>> note) {
+    position = "static"
+  }
+  (>> thread) {
+    position = "absolute"
+    left = "100px"
+    top = "0"
+    width = "300px"
+    transition = "layout 0.5s linear"
+  }
+  (>> bubble) {
+    position = "static"
+    width = "300px"
+    height = "40px"
+    transition = "width 0.3s linear"
+    (@initial) { width = "60px" }
+  }
 }
 
 scene start

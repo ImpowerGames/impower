@@ -242,15 +242,17 @@ replace layout main {
   }
 }
 
-define style.talk_box {
-  position = "absolute"
-  bottom = 0
-  left = 0
-  right = 0
-  display = "flex"
-  flex_direction = "column"
-  align_items = "center"
-  color = "white"
+override style.main {
+  (>> talk_box) {
+    position = "absolute"
+    bottom = 0
+    left = 0
+    right = 0
+    display = "flex"
+    flex_direction = "column"
+    align_items = "center"
+    color = "white"
+  }
 }
 ```
 
@@ -327,15 +329,17 @@ layout phone {
   }
 }
 
-define style.frame {
-  position = "relative"
-  width = "70%"
-  min_height = "240px"
-  transition = "layout 0.2s cubic-bezier(0.3, 1.6, 0.55, 1)"
-  (@showing(exchange)) { width = "92%" }
-  (@showing(phone)) {
-    min_height = "min(510px, 62%)"
-    transition = "layout 0.42s cubic-bezier(0.3, 1.25, 0.42, 1)"
+override style.textbox {
+  (>> frame) {
+    position = "relative"
+    width = "70%"
+    min_height = "240px"
+    transition = "layout 0.2s cubic-bezier(0.3, 1.6, 0.55, 1)"
+    (@showing(exchange)) { width = "92%" }
+    (@showing(phone)) {
+      min_height = "min(510px, 62%)"
+      transition = "layout 0.42s cubic-bezier(0.3, 1.25, 0.42, 1)"
+    }
   }
 }
 
@@ -477,10 +481,12 @@ layout hud {
   }
 }
 
-define style.menu_button {
-  image = "ui_button"
-  (@hovered) { image = "ui_button:pose.raised" }
-  (@pressed) { image = "ui_button:pose.pressed" }
+define style.hud {
+  (>> menu_button) {
+    image = "ui_button"
+    (@hovered) { image = "ui_button:pose.raised" }
+    (@pressed) { image = "ui_button:pose.pressed" }
+  }
 }
 ```
 
@@ -911,16 +917,15 @@ replace layout ending {
   }
 }
 
-define style.thanks {
-  position = "absolute"
-  inset = 0
-  align_items = "center"
-  justify_content = "center"
-  background_color = "rgb(0 0 0 / 60%)"
-}
-
 override style.ending {
   (>> endmark) { color = "sky60" }
+  (>> thanks) {
+    position = "absolute"
+    inset = 0
+    align_items = "center"
+    justify_content = "center"
+    background_color = "rgb(0 0 0 / 60%)"
+  }
 }
 ```
 

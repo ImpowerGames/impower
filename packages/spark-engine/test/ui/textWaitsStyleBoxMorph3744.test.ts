@@ -275,8 +275,10 @@ define style.box {
   (@showing(led)) { image = "ui_box:rim.action:screen.on" }
 }
 
-define style.ribbon {
-  image = "ui_arrow"
+override style.textbox {
+  (>> ribbon) {
+    image = "ui_arrow"
+  }
 }
 
 scene start

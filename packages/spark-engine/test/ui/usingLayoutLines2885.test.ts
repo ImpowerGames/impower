@@ -743,9 +743,11 @@ layout settings {
     }
   }
 }
-define style.panel {
-  transition_duration = "1s"
-  (@hide) { opacity = 0 }
+define style.pause {
+  (>> panel) {
+    transition_duration = "1s"
+    (@hide) { opacity = 0 }
+  }
 }
 layout menu {
   screen {

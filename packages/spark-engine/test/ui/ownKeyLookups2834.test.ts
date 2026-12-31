@@ -227,8 +227,10 @@ replace layout stage {
   ${name} #clear { image }
 }
 
-define style.backdrop {
-  image = "forest"
+override style.stage {
+  (>> backdrop) {
+    image = "forest"
+  }
 }
 
 define style.${name} {

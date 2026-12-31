@@ -3,11 +3,22 @@ import { StartGameMessage } from "@impower/spark-engine/src/game/core/classes/me
 import { afterEach, describe, expect, it } from "vitest";
 import { createPlayerHarness, MAIN_URI, settle } from "./playerHarness";
 
-const LAYOUTS = `define style.panel {
-  opacity = 1
-  (@initial) { opacity = 0 }
-  (@show) { transition_duration = "1500ms" }
-  (@hide) { opacity = 0, transition_duration = "1500ms" }
+const LAYOUTS = `define style.styled {
+  (>> panel) {
+    opacity = 1
+    (@initial) { opacity = 0 }
+    (@show) { transition_duration = "1500ms" }
+    (@hide) { opacity = 0, transition_duration = "1500ms" }
+  }
+}
+
+define style.outgoing {
+  (>> panel) {
+    opacity = 1
+    (@initial) { opacity = 0 }
+    (@show) { transition_duration = "1500ms" }
+    (@hide) { opacity = 0, transition_duration = "1500ms" }
+  }
 }
 
 layout styled {

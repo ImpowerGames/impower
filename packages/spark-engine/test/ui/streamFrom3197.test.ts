@@ -32,18 +32,19 @@ layout phone {
   }
 }
 
-define style.draft {
-  (@hide) { opacity = 0 }
+define style.phone {
+  (>> draft) {
+    (@hide) { opacity = 0 }
+  }
+  (>> bubble) {
+    transition_property = "opacity, translate, layout"
+    transition_duration = "0.38s"
+    (@initial) { opacity = 0, translate = "0 12px" }
+    (@hide) { opacity = 0, transition_duration = "0.22s" }
+  }
 }
 
-define style.bubble {
-  transition_property = "opacity, translate, layout"
-  transition_duration = "0.38s"
-  (@initial) { opacity = 0, translate = "0 12px" }
-  (@hide) { opacity = 0, transition_duration = "0.22s" }
 }
-
-${styles}
 
 scene start
   [[open phone]]
@@ -318,7 +319,7 @@ define image.PLAIN {
 
 layout holder { emblem { image } }
 
-define style.emblem { image = "PLAIN" }
+define style.holder { (>> emblem) { image = "PLAIN" } }
 
 ${source(
   "#replace=run",
@@ -361,7 +362,7 @@ define image.PLAIN {
 
 layout holder { emblem { image } }
 
-define style.emblem { image = "PLAIN" }
+define style.holder { (>> emblem) { image = "PLAIN" } }
 
 ${source(
   "#replace=run",

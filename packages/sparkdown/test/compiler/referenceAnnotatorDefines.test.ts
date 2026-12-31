@@ -140,8 +140,10 @@ hero: Hi.
     image = "bg"
   }
 }
-define style.backdrop {
-  background_color = "black"
+define style.s {
+  (>> backdrop) {
+    background_color = "black"
+  }
 }
 `);
     const layer = find(refs, "backdrop", "property");

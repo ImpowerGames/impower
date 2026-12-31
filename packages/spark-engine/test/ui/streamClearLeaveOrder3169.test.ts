@@ -30,9 +30,8 @@ layout phone {
   ${double ? `stream ${PROPS} { template #kind=dialogue { incoming } }` : ""}
 }
 
-define style.bubble {
+define style.incoming {
   transition = "layout 0.38s"
-  ${hide ? '(@hide) { opacity = 0, transition_duration = "0.22s" }' : ""}
 }
 
 scene start

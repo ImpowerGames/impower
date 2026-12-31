@@ -57,13 +57,26 @@ layout settings {
   page { box { image } }
 }
 
-define style.page {
-  position = "absolute"
-  left = 0
-  top = 0
-  width = "100px"
-  height = "100px"
-  ${FADES}
+define style.pages {
+  (>> page) {
+    position = "absolute"
+    left = 0
+    top = 0
+    width = "100px"
+    height = "100px"
+    ${FADES}
+  }
+}
+
+define style.settings {
+  (>> page) {
+    position = "absolute"
+    left = 0
+    top = 0
+    width = "100px"
+    height = "100px"
+    ${FADES}
+  }
 }
 
 define style.box {
@@ -330,12 +343,14 @@ layout main {
   }
 }
 
-define style.told {
-  position = "absolute"
-  left = 0
-  top = 0
-  width = "300px"
-  height = "100px"
+override style.main {
+  (>> told) {
+    position = "absolute"
+    left = 0
+    top = 0
+    width = "300px"
+    height = "100px"
+  }
 }
 
 define style.box {

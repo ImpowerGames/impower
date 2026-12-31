@@ -198,9 +198,11 @@ layout gallery {
   ${ribbon}
 }
 
-define style.panel {
-  (ribbon) {
-    image = "ui_box"
+define style.menu {
+  (>> panel) {
+    (ribbon) {
+      image = "ui_box"
+    }
   }
 }
 

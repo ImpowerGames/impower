@@ -8,11 +8,13 @@ const SPOTS = `define config.ui {
   layouts_initial = { }
 }
 
-define style.actor {
-  left = "50%"
-  transition_property = "left, filter"
-  transition_duration = "0.18s"
-  (@showing(action)) { left = "26%", filter = "brightness(55%)" }
+override style.main {
+  (>> actor) {
+    left = "50%"
+    transition_property = "left, filter"
+    transition_duration = "0.18s"
+    (@showing(action)) { left = "26%", filter = "brightness(55%)" }
+  }
 }
 
 layout main {

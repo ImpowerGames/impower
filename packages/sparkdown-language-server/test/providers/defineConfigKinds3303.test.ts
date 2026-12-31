@@ -13,9 +13,11 @@ vi.setConfig({ testTimeout: 60_000 });
 
 const MAIN = "file:///proj/main.sd";
 
-const PROJECT = `define style.tile {
-  __accent = "red"
-  border_color = "var(__accent)"
+const PROJECT = `override style.main {
+  (>> tile) {
+    __accent = "red"
+    border_color = "var(__accent)"
+  }
 }
 
 layout main {

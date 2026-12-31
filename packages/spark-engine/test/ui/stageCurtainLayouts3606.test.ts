@@ -51,8 +51,10 @@ describe("the pictures in `stage` and the fade in `curtain` (I-3606)", () => {
 replace layout main {
   compass #image=DAY { image }
 }
-define style.portrait {
-${conditions}}
+override style.stage {
+  (>> portrait) {
+  ${conditions}}
+}
 `,
         "Hello.",
       ),

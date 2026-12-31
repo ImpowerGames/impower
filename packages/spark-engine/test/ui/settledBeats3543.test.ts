@@ -29,8 +29,10 @@ replace layout action {
   content #clear { text }
 }
 
-define style.frame {
-  (@showing(action)) { width = "300px" }
+override style.textbox {
+  (>> frame) {
+    (@showing(action)) { width = "300px" }
+  }
 }
 
 define style.dialogue {

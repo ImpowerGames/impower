@@ -508,12 +508,14 @@ layout hud {
   ribbon { text "HUD" }
 }
 
-define style.frame {
-  (box) {
-    image = "first"
-    (@showing(hud)) { image = "second" }
+override style.main {
+  (>> frame) {
+    (box) {
+      image = "first"
+      (@showing(hud)) { image = "second" }
+    }
+    (tray) { image = "first" }
   }
-  (tray) { image = "first" }
 }
 
 scene start
@@ -702,9 +704,11 @@ describe("a style's `image` on several elements through a reconnect, a move, a c
 layout hud { side { text "HUD" } }
 layout menu { side { text "Menu" } }
 
-define style.frame {
-  (tray) { image = "first" }
-  (@showing(hud) > box, @showing(menu) > tray) { image = "first" }
+override style.main {
+  (>> frame) {
+    (tray) { image = "first" }
+    (@showing(hud) > box, @showing(menu) > tray) { image = "first" }
+  }
 }
 
 scene start
@@ -951,13 +955,14 @@ describe("a style's `image` kept per element (#3062)", () => {
 
 layout hud { side { text "HUD" } }
 
-define style.left {
-  image = "resting"
-  (@showing(hud)) { image = "resting" }
-}
-
-define style.right {
-  image = "resting"
+override style.main {
+  (>> left) {
+    image = "resting"
+    (@showing(hud)) { image = "resting" }
+  }
+  (>> right) {
+    image = "resting"
+  }
 }
 
 scene start
@@ -1005,8 +1010,10 @@ define style.box {
   (@showing(ribbon)) { image = "raised" }
 }
 
-define style.ribbon {
-  image = "resting"
+define style.hud {
+  (>> ribbon) {
+    image = "resting"
+  }
 }
 
 scene start
@@ -1038,8 +1045,10 @@ end
   tray { image }
 }
 
-define style.frame {
-  (> *) { image = "resting" }
+override style.main {
+  (>> frame) {
+    (> *) { image = "resting" }
+  }
 }
 
 scene start
@@ -1096,7 +1105,7 @@ describe("a style's `image` matched by its whole selector and kept with its elem
   frame { box { image } }
   box { image }
 }
-define style.frame { (> *) { image = "raised" } }
+override style.main { (>> frame) { (> *) { image = "raised" } } }
 scene start
   Hello there.
 end
@@ -1119,7 +1128,7 @@ end
   box.left { image }
 }
 define style.box { image = "resting" }
-define style.left { image = "raised" }
+override style.main { (>> left) { image = "raised" } }
 scene start
   [[show box scripted]] First cue.
 end
@@ -1182,7 +1191,7 @@ end
   test("a closed element's picture leaves the pictures a load waits for", async () => {
     const source = `layout main { box { image } }
 layout hud { ribbon { image } }
-define style.ribbon { image = "raised" }
+define style.hud { (>> ribbon) { image = "raised" } }
 scene start
   [[open hud]] Open it.
   [[close hud]] Close it.
@@ -1209,7 +1218,7 @@ end
 }
 layout hud { ribbon { text "HUD" } }
 define style.box { image = "resting" }
-define style.frame { (@showing(hud)) { (> box) { image = "raised" } } }
+override style.main { (>> frame) { (@showing(hud)) { (> box) { image = "raised" } } } }
 scene start
   [[show box scripted]] First cue.
   [[open hud]] Open it.
@@ -1238,7 +1247,7 @@ end
 }
 layout hud { ribbon { text "HUD" } }
 define style.box { image = "resting" }
-define style.frame { (@showing(hud)) { (> box) { image = "raised" } } }
+override style.main { (>> frame) { (@showing(hud)) { (> box) { image = "raised" } } } }
 scene start
   [[show box scripted]] First cue.
   [[open hud]] Open it.
@@ -1264,7 +1273,7 @@ end
     const source = `layout main {
   box.left { image }
 }
-define style.left { image = "resting" }
+override style.main { (>> left) { image = "resting" } }
 scene start
   [[show box scripted]] First cue.
   Later cue.
@@ -1408,7 +1417,7 @@ replace layout stage {
     template.actor { portrait { image } }
   }
 }
-define style.portrait { image = "resting", (@hovered) { image = "raised" } }
+override style.stage { (>> portrait) { image = "resting", (@hovered) { image = "raised" } } }
 scene start
   [[mia@seed]] First cue.
   [[mia@scripted]] Second cue.
@@ -1509,7 +1518,7 @@ layout main {
     box { image }
   }
 }
-define style.frame { (> lead + box) { image = "raised" } }
+override style.main { (>> frame) { (> lead + box) { image = "raised" } } }
 scene start
   First cue.
 end
@@ -1546,7 +1555,7 @@ layout main {
     box { image }
   }
 }
-define style.frame { (> lead + box) { image = "raised" } }
+override style.main { (>> frame) { (> lead + box) { image = "raised" } } }
 scene start
   First cue.
 end
@@ -1574,7 +1583,7 @@ end
     const source = `layout main {
   frame { cluster { box { image } } }
 }
-define style.frame { (cluster >> box) { image = "raised" } }
+override style.main { (>> frame) { (cluster >> box) { image = "raised" } } }
 scene start
   First cue.
 end
@@ -1632,7 +1641,7 @@ describe("a style's `image` through reordered siblings, cast moves, component bo
     const story = `layout main { box { image } }
 layout hud { frame { emblem } }
 component emblem { ribbon { image } }
-define style.frame { (> ribbon) { image = "raised" } }
+define style.hud { (>> frame) { (> ribbon) { image = "raised" } } }
 define style.box {
   image = "resting"
   (@showing(ribbon)) { image = "raised" }
@@ -1662,7 +1671,7 @@ end
   test("a preview lets an inline `none` win over a style that always sets a picture", async () => {
     const story = `layout main { box { image } }
 layout hud { ribbon #image=none { image } }
-define style.ribbon { image = "raised" }
+define style.hud { (>> ribbon) { image = "raised" } }
 define style.box {
   image = "resting"
   (@showing(ribbon)) { image = "raised" }
@@ -1693,7 +1702,7 @@ layout main {
     end
   }
 }
-define style.frame { (> lead + box) { image = "raised" } }
+override style.main { (>> frame) { (> lead + box) { image = "raised" } } }
 scene start
   First cue.
 end
@@ -1728,7 +1737,7 @@ replace layout stage {
     template.actor { portrait { image } }
   }
 }
-define style.portrait { image = "resting", (@hovered) { image = "raised" } }
+override style.stage { (>> portrait) { image = "resting", (@hovered) { image = "raised" } } }
 scene start
   [[mia@seed]] First cue.
   [[animate mia to left over 1s]] Move.

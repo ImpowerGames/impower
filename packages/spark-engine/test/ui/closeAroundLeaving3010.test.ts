@@ -8,13 +8,17 @@ import { wire } from "./harness/wireMessages";
 const INTERFACE = `define config.ui {
   layouts_initial = {}
 }
-define style.panel {
-  transition_duration = "1s"
-  (@hide) { opacity = 0 }
+define style.pause {
+  (>> panel) {
+    transition_duration = "1s"
+    (@hide) { opacity = 0 }
+  }
 }
-define style.tray {
-  transition_duration = "1s"
-  (@hide) { opacity = 0 }
+define style.drawer {
+  (>> tray) {
+    transition_duration = "1s"
+    (@hide) { opacity = 0 }
+  }
 }
 define animation.fade {
   to { opacity = 0 }

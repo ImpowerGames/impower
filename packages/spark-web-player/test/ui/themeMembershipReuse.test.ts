@@ -17,7 +17,7 @@ const styles = (overlay: HTMLElement) =>
 
 const defined = `define color.rebeccapurple {\n  value = "#00ff00"\n}\n`;
 const core =
-  "define style.sample { color = \"rebeccapurple\" }\nlayout main { box.sample }";
+  "override style.main { (>> sample) { color = \"rebeccapurple\" } }\nlayout main { box.sample }";
 
 describe("an author's own --theme-* declaration is an ordinary custom property", () => {
   test("an explicit var() of it passes through unchanged", async () => {

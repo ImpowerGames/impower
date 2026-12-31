@@ -32,24 +32,25 @@ layout phone {
   ${draft}
 }
 
-define style.portrait {
-  position = "absolute"
-  left = "0"
-  top = "200px"
-  width = "100px"
-  height = "100px"
-  opacity = 1
-  transition = "opacity 0.2s linear"
-  (@hide) { opacity = 0 }
-}
-
-define style.thread {
-  position = "absolute"
-  left = "0"
-  top = "0"
-  width = "300px"
-  display = "flex"
-  flex_direction = "row"
+define style.phone {
+  (>> portrait) {
+    position = "absolute"
+    left = "0"
+    top = "200px"
+    width = "100px"
+    height = "100px"
+    opacity = 1
+    transition = "opacity 0.2s linear"
+    (@hide) { opacity = 0 }
+  }
+  (>> thread) {
+    position = "absolute"
+    left = "0"
+    top = "0"
+    width = "300px"
+    display = "flex"
+    flex_direction = "row"
+  }
 }
 
 define style.draft {
