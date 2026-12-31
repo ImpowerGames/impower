@@ -584,6 +584,7 @@ impl Story {
             arguments = usize::from(most);
             self.stack.truncate(base.saturating_add(arguments));
         }
+        self.note_references(base);
         let for_library = self.is_called_by_library();
         self.callees.push(Callee {
             value: callee,

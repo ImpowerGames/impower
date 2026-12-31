@@ -290,6 +290,24 @@ impl Story {
         });
     }
 
+    /// Notes that a library function is given what the variables hold that the stack's values from `base` on refer to.
+    pub(super) fn note_references(&mut self, base: usize) {
+        if !self.tracker.records() {
+            return;
+        }
+        let given = self.stack.get(base..).unwrap_or_default().iter();
+        let cells = given.filter_map(|value| {
+            if let Value::VarPtr(cell) = value {
+                Some(referred(&self.heap, *cell))
+            } else {
+                None
+            }
+        });
+        for cell in cells.collect::<Vec<CellId>>() {
+            self.note_cell(cell);
+        }
+    }
+
     /// Notes that the script read something of `table`, unless it is a table of the library's, which never changes.
     pub(crate) fn note_table(&mut self, table: TableId) {
         if !self.tracker.records() || self.is_of_library(table) {

@@ -479,6 +479,15 @@ impl Story {
         self.variable_named(name).as_table()
     }
 
+    /// Notes that the script looked for the kind that the variable `name` holds, or for a definition of it.
+    fn note_kind(&mut self, name: StringId) {
+        let bytes: Vec<u8> = self.heap.string(name).unwrap_or_default().into();
+        self.note_variable(&bytes);
+        if let Some(kind) = self.table_named(name) {
+            self.note_inheritance(kind);
+        }
+    }
+
     /// The kind that the variable `name` holds.
     fn kind_named(&self, name: StringId) -> Option<TableId> {
         let kind = self.table_named(name)?;
@@ -525,6 +534,7 @@ impl Story {
         let empty = self.heap.intern(b"");
         let kind = self.name_in(name.kind).unwrap_or(empty);
         let name = self.name_in(name.name).unwrap_or(empty);
+        self.note_kind(if kind == empty { name } else { kind });
         if let Some(defined) = self.defined_as(kind, name) {
             return defined;
         }
