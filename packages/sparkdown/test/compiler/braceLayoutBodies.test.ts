@@ -89,7 +89,7 @@ const errorsOf = (text: string) =>
 
 describe("a brace body lowers as its multiline blocks", () => {
   test("bare words remain separate elements before quoted content", () => {
-    const source = 'layout main {\ncolumn row text "First"\n}\n';
+    const source = 'replace layout main {\ncolumn row text "First"\n}\n';
     const tree = lowered(source, "layout", "main").tree;
     expect(tree.children.map((child: any) => child.tag)).toEqual(["column", "row", "text"]);
     expect(tree.children[2].content).toEqual([{ kind: "literal", text: "First" }]);
@@ -97,7 +97,7 @@ describe("a brace body lowers as its multiline blocks", () => {
   });
 
   test("trailing comments preserve both text children and block ownership", () => {
-    const source = 'layout main {\ncolumn { -- ignored }\ntext "First" -- ignored }\ntext "Last"\n}\n}\n';
+    const source = 'replace layout main {\ncolumn { -- ignored }\ntext "First" -- ignored }\ntext "Last"\n}\n}\n';
     const column = lowered(source, "layout", "main").tree.children[0];
     expect(column.children.map((child: any) => child.content)).toEqual([
       [{ kind: "literal", text: "First" }],
@@ -243,7 +243,7 @@ describe("a brace body lowers as its multiline blocks", () => {
   });
 
   test("a component call with a block fills the default slot, and `fill footer { … }` the named one", () => {
-    const indented = `component card(title) {
+    const indented = `replace component card(title) {
   column {
     text "{title}"
     slot
@@ -251,7 +251,7 @@ describe("a brace body lowers as its multiline blocks", () => {
   }
 }
 
-layout main {
+replace layout main {
   card("Inventory") {
     text "body"
     fill footer {
@@ -260,7 +260,7 @@ layout main {
   }
 }
 `;
-    const braced = `component card(title) {
+    const braced = `replace component card(title) {
   column {
     text "{title}"
     slot
@@ -268,7 +268,7 @@ layout main {
   }
 }
 
-layout main {
+replace layout main {
   card("Inventory") {
     text "body"
     fill footer { button "Ok" }
@@ -346,7 +346,7 @@ describe("dotted classes", () => {
 
   test("a style selector keeps its dots", () => {
     const style = compileSource(
-      `define style.card {\n  (&.secondary) {\n    color = "blue"\n  }\n  (> text.label) { color = "red" }\n}\n`,
+      `override style.card {\n  (&.secondary) {\n    color = "blue"\n  }\n  (> text.label) { color = "red" }\n}\n`,
     ).find((e) => e.block?.context?.["style"])?.block?.context?.["style"]?.[
       "card"
     ];
@@ -490,7 +490,7 @@ describe("one-line blocks", () => {
     });
 
     test("Luau long strings and long comments in a closure or a call", () => {
-      const text = `component card(t) {
+      const text = `replace component card(t) {
   text "{t}"
 }
 
@@ -527,7 +527,7 @@ layout hud {
     });
 
     test("calls nested six deep and closures nested eight deep keep the rest of the line", () => {
-      const declarations = `component card(t) {
+      const declarations = `replace component card(t) {
   slot
 }
 
@@ -563,7 +563,7 @@ layout hud {
     });
 
     test("inside a block, calls, values and braces nested deeper than that are read whole", () => {
-      const text = `component card(t) {
+      const text = `replace component card(t) {
   slot
 }
 

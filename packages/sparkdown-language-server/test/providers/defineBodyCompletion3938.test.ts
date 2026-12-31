@@ -67,7 +67,7 @@ describe("a define body offers its type's fields (I-579)", () => {
   test("offers no color for a character, which nothing would show (I-4322)", () => {
     expect(labelsAt("define character.villain {\n  @1\n}\n")).not.toContain("color");
     expect(labelsAt("define character.villain {\n  color = @1\n}\n")).not.toContain("red10");
-    expect(labelsAt("define style.card {\n  text_color = @1\n}\n")).toContain("red10");
+    expect(labelsAt("override style.card {\n  text_color = @1\n}\n")).toContain("red10");
   });
 
   test.each([
@@ -85,8 +85,8 @@ describe("a define body offers its type's fields (I-579)", () => {
     ["a space", "define spell.mine {\n  power = 3 @1\n}\n"],
     ["a word", "define spell.mine {\n  power = 3 st@1\n}\n"],
     ["a new line in a table", "define spell.mine {\n  aim = {\n    width = 1\n    sp@1\n  }\n}\n"],
-    ["a new line in a style's table", "define style.card {\n  hovered = {\n    opacity = 1\n    @1\n  }\n}\n"],
-    ["a space in a style", "define style.card {\n  displayed = true @1\n}\n"],
+    ["a new line in a style's table", "override style.card {\n  hovered = {\n    opacity = 1\n    @1\n  }\n}\n"],
+    ["a space in a style", "override style.card {\n  displayed = true @1\n}\n"],
   ])("offers no field after a finished value and %s, where the compiler asks for a comma", (_place, source) => {
     const labels = labelsAt(source);
     for (const field of [...FIELDS, "spread", "displayed", "opacity"]) expect(labels).not.toContain(field);
@@ -112,7 +112,7 @@ describe("a field's value offers its options (I-579)", () => {
 
   test("a value offers the standard library's names", () => {
     expect(labelsAt("define spell.mine {\n  power = ma@1\n}\n")).toContain("math");
-    expect(labelsAt("define style.card {\n  width = ma@1\n}\n")).not.toContain("math");
+    expect(labelsAt("override style.card {\n  width = ma@1\n}\n")).not.toContain("math");
   });
 
   test("an item of a list the type gives no fields offers the names the script declares", () => {

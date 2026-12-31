@@ -28,7 +28,7 @@ const SOURCE = `replace layout stage {
     image
   }
 }
-layout main {
+replace layout main {
   talkbox {
     ear {
       image

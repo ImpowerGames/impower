@@ -372,7 +372,7 @@ describe("a structural word is a name outside its shape (#984)", () => {
 
   test("each construct still opens in its shape", () => {
     const tree = (source: string) => stripAnsi(dumpTree(source));
-    expect(tree('define style.button {\n  color = "red"\n}\n')).toMatch(/─ LuauDefine \[/);
+    expect(tree('override style.button {\n  color = "red"\n}\n')).toMatch(/─ LuauDefine \[/);
     expect(tree("Hi {match(x) | 1 => \"a\" | 2 => \"b\"}.\n")).toMatch(/─ LuauConditionalAlternatorBlock \[/);
     expect(tree("Hi {match x|1 => \"a\"|2 => \"b\"}.\n")).toMatch(/─ LuauConditionalAlternatorBlock \[/);
     expect(tree("Hi {cycle \"a\" | \"b\" end}.\n")).toMatch(/─ LuauSequentialAlternatorBlock \[/);

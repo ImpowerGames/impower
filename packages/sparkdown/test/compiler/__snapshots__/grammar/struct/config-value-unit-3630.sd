@@ -3,7 +3,7 @@ define animation.fade {
     duration = "0.3s"
   }
 }
-define style.card {
+override style.card {
   corner = "12px"
   width = "50%"
 }

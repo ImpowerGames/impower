@@ -95,7 +95,7 @@ layout hud {
   text "hi"
 --[[ note ]] stray
 }
-component card(title) {
+replace component card(title) {
   --[[ note ]] other
 }
 layout menu {
@@ -141,7 +141,7 @@ external message(text) --[[ note ]] more
   });
 
   test("a component's and an external function's parameters are declared as parameters", () => {
-    const decls = collectDeclarations("component card(size) {\n}\nexternal ring(bell)\n");
+    const decls = collectDeclarations("replace component card(size) {\n}\nexternal ring(bell)\n");
     expect(decls.map((d) => `${d.type} ${d.text}`)).toEqual([
       "define card",
       "param size",

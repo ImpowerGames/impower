@@ -57,7 +57,7 @@ describe("bare (text) directive VM transport & incremental fallback re-lowering 
 
     const session = programSession(
       script(
-        "define config.interpreter {",
+        "override config.interpreter {",
         '  fallbacks = { layer = "portrait", channel = "sound", text = "parenthetical" }',
         "}",
         "scene start",

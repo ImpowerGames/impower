@@ -9,7 +9,7 @@ const branch = (styles: string) => `store shown = false
 
 ${styles}
 
-layout main {
+replace layout main {
   frame {
     spot #swap=wait {
       if shown then
@@ -75,7 +75,7 @@ define style.tile {
   (>> photo) { image = "usual" }
 }
 
-layout main {
+replace layout main {
   caption #clear { text }
 }
 

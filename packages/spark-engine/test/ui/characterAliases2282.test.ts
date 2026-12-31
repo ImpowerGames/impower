@@ -18,7 +18,7 @@ define synth.raffles {
   }
 }
 
-layout main {
+replace layout main {
   talkbox {
     speakerinfo {
       speakername #clear {

@@ -46,7 +46,7 @@ const KINDS: ((n: number) => string[])[] = [
   (n) => [`[[open tile]]`, `[[show portrait SAM]]`, `W${n}w after a picture.`],
 ];
 
-const SOURCE = (lines: readonly string[]) => `define config.ui {
+const SOURCE = (lines: readonly string[]) => `override config.ui {
   layouts_initial = { }
 }
 

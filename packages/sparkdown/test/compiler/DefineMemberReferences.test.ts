@@ -44,7 +44,7 @@ const messages = (text: string) => missing(text).map((d) => d.message);
 
 describe("color, framing, ease and animation names in define bodies", () => {
   it.each(["color", "framing", "ease", "animation"])("warns on an undeclared %s at the name", (kind) => {
-    expect(missing(`define style.card {\n  field = ${kind}.nonexistent\n}\n`)).toEqual([
+    expect(missing(`override style.card {\n  field = ${kind}.nonexistent\n}\n`)).toEqual([
       {
         message: coded("unresolved-name", { type: kind, name: "nonexistent" }),
         code: "unresolved-name",
@@ -63,14 +63,14 @@ describe("color, framing, ease and animation names in define bodies", () => {
     ["ease", "in_out_back", "inoutback"],
     ["animation", "progress_sweep", "progresssweep"],
   ])("suggests the declared name for %s.%s", (kind, written, declared) => {
-    expect(missing(`define style.card {\n  field = ${kind}.${written}\n}\n`)).toMatchObject([
+    expect(missing(`override style.card {\n  field = ${kind}.${written}\n}\n`)).toMatchObject([
       { message: coded("unresolved-name", { type: kind, name: written }), suggestion: declared },
     ]);
   });
 
   it("accepts builtin and author-defined names", () => {
     expect(
-      missing(`define style.card {
+      missing(`override style.card {
   text_color = color.red10
   border_color = color.brand
   framing = framing.topleft
@@ -91,7 +91,7 @@ define animation.glow as show { }
 
   it("checks every place a define holds a value", () => {
     expect(
-      messages(`define style.card {
+      messages(`override style.card {
   hover {
     text_color = color.gone1
     deeper { border_color = (color.gone2) }
@@ -121,7 +121,7 @@ define animation.glow as show { }
 
   it("checks a value whatever its key looks like", () => {
     expect(
-      messages(`define style.card {
+      messages(`override style.card {
   in = ease.gone1
   repeat = animation.gone2
   (text_color) = color.gone3
@@ -151,7 +151,7 @@ define animation.glow as show { }
 
   it("checks a value on the line after its key", () => {
     expect(
-      messages(`define style.card {
+      messages(`override style.card {
   text_color =
     color.gone1
   (border_color) = -- note
@@ -177,7 +177,7 @@ define animation.glow as show { }
 
   it("leaves a name that is one side of an expression to the expression's own error", () => {
     expect(
-      missing(`define style.card {
+      missing(`override style.card {
   first = color.gone or 1
   second = 1 or color.gone
   table = { x = color.gone or 1, y = 1 or color.gone }
@@ -188,7 +188,7 @@ define animation.glow as show { }
 
   it("leaves a name written as text and a local of the same name alone", () => {
     expect(
-      missing(`define style.card {
+      missing(`override style.card {
   text_color = "nonexistent"
   border_color = "color.nonexistent"
 }
@@ -206,7 +206,7 @@ define helper {
   });
 
   it("finds a name another file declares, whichever file is read first", () => {
-    const main = `include other.sd\n\ndefine style.card {\n  text_color = color.brand\n}\n`;
+    const main = `include other.sd\n\noverride style.card {\n  text_color = color.brand\n}\n`;
     const other = `define color.brand { value = "#ff0066" }\n`;
     expect(missingIn(compilerFor({ [uri]: main, [otherUri]: other }))).toEqual([]);
     expect(missingIn(compilerFor({ [otherUri]: other, [uri]: main }))).toEqual([]);
@@ -215,7 +215,7 @@ define helper {
 
   it("follows edits to the declaration and to the use as a cold compile does", () => {
     const sources: Sources = {
-      [uri]: `define style.card {\n  text_color = color.brand\n  animation = { animation.show }\n}\n`,
+      [uri]: `override style.card {\n  text_color = color.brand\n  animation = { animation.show }\n}\n`,
       [otherUri]: `define color.brand { value = "#ff0066" }\n`,
     };
     const compiler = compilerFor(sources);

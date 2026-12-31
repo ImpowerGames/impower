@@ -23,7 +23,7 @@ const literalErrors = (text: string): string[] => {
 describe("a malformed literal is reported once (#3478)", () => {
   test.each([
     ["an indented define value", "define character.hero {\n  size = 16px\n}\n", ["1:9-1:13 Malformed number"]],
-    ["a braced define value", "define style.card { padding = 16px }\n", ["0:30-0:34 Malformed number"]],
+    ["a braced define value", "override style.card { padding = 16px }\n", ["0:30-0:34 Malformed number"]],
     ["each entry of a braced value", "define character.hero {\n  size = {16px, 3em}\n}\n", ["1:10-1:14 Malformed number", "1:16-1:19 Malformed number"]],
     ["a bracket key, which only the validator reports", "define character.hero {\n  [16px] = 2\n}\n", ["1:3-1:7 Malformed number"]],
     ["an interpolation in story text", "scene start\n  Hello {16px} there\nend\n", ["1:9-1:13 Malformed number"]],

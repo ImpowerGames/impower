@@ -17,7 +17,7 @@ const HUD = `layout hud {
 }
 `;
 
-const WITH_HUD = `define config.ui {
+const WITH_HUD = `override config.ui {
   layouts_initial = { "hud" }
 }
 `;
@@ -40,7 +40,7 @@ scene subway
 end
 `;
 
-const WITH_PAGE = `define config.ui {
+const WITH_PAGE = `override config.ui {
   layouts_initial = { "textstream" }
 }
 `;
@@ -148,7 +148,7 @@ describe("the starting display mode chooses the text layout a game opens with (#
   });
 
   test("`layouts_initial` naming textstream starts the run on the text page (I-3860)", () => {
-    const h = play(`define config.ui {
+    const h = play(`override config.ui {
   layouts_initial = { "textstream" }
 }
 

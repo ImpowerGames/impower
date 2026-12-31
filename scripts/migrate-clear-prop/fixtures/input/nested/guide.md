@@ -3,7 +3,7 @@
 A layout in a fence:
 
 ```sparkdown
-layout main {
+replace layout main {
   stage {
     portrait {
       image
@@ -19,7 +19,7 @@ const layout = "portrait { image }";
 ```
 
   ```sd
-  layout textbox {
+  replace layout textbox {
     dialogue { text }
   }
   ```

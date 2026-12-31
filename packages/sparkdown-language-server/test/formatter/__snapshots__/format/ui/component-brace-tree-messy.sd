@@ -1,4 +1,4 @@
-component card(title) {
+replace component card(title) {
       column .tile{
 text .brand "{title}"
         row.body{slot}

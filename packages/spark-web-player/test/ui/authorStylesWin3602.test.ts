@@ -33,7 +33,7 @@ const PIXEL = "data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' widt
 const FORMS = ["define", "override", "replace"];
 
 const buttons = (style: string) => `${style}
-layout main {
+replace layout main {
   column {
     button.plain "Plain"
     button.secondary "Secondary"
@@ -233,7 +233,7 @@ override style.link {
     background_color = "transparent"
   }
 }
-layout main {
+replace layout main {
   button.plain "Plain"
   link.bare "Back"
 }
@@ -261,7 +261,7 @@ override style.link {
     content = "★"
   }
 }
-layout main {
+replace layout main {
   link.marked "Back"
   button.plain "Plain"
 }
@@ -279,7 +279,7 @@ end
 });
 
 describe("a hovered field, which cannot hold a tint", () => {
-  const FIELDS = `layout main {
+  const FIELDS = `replace layout main {
   column #padding=40 #gap=30 {
     input.field #placeholder="Name"
     textarea.area #placeholder="Notes"
@@ -328,7 +328,7 @@ end
 
 describe("a tooltip", () => {
   test("shows on an idle and on a busy button, beside the busy button's spinner", async () => {
-    const source = `layout main {
+    const source = `replace layout main {
   row #padding=80 #gap=20 {
     button.idle "Save" #tooltip="Saves the game"
     button.busy "Saving" #tooltip="Saving now" #busy=true
@@ -354,7 +354,7 @@ end
 describe("a colour an author gives a control", () => {
   test("shows on a checkbox, a radio and a switch, on and off", async () => {
     const kinds = ["checkbox", "radio", "switch"];
-    const source = `${kinds.map((kind) => `define style.${kind} {\n  background_color = "${AUTHORED}"\n  border_color = "rgb(7, 8, 9)"\n}\n`).join("")}layout main {
+    const source = `${kinds.map((kind) => `define style.${kind} {\n  background_color = "${AUTHORED}"\n  border_color = "rgb(7, 8, 9)"\n}\n`).join("")}replace layout main {
   row {
 ${kinds.map((kind) => `    ${kind}.on #name="${kind}" #checked=true\n    ${kind}.off #name="${kind}"\n`).join("")}  }
 }
@@ -396,7 +396,7 @@ describe("a size an author sets on a built-in style that has a phone size", () =
 describe("a style whose value is a variable", () => {
   test("shows in every state", async () => {
     const style = `store tone = "${AUTHORED}"
-define style.button {
+override style.button {
   background_color = tone
 }`;
     await showing(buttons(style), DESKTOP, async (page) => {
@@ -417,7 +417,7 @@ layout page {
 layout notice {
   text "Notice"
 }
-layout main {
+replace layout main {
   text "Main"
 }
 `;
@@ -462,7 +462,7 @@ end
   }, 120_000);
 
   test("goes to a corner when an author lets go of the opposite edges", async () => {
-    const corner = `define style.main {
+    const corner = `override style.main {
   top = "auto"
   left = "auto"
   bottom = 0

@@ -51,7 +51,7 @@ describe("editor help for the template element (#3206)", { timeout: 60000 }, () 
   });
 
   it("offers template directly inside a cast, with an entry name to fill in", () => {
-    const item = complete("layout main {\n  playfield {\n    cast {\n      tem@0\n    }\n  }\n}\n", { program }).items.find(
+    const item = complete("replace layout main {\n  playfield {\n    cast {\n      tem@0\n    }\n  }\n}\n", { program }).items.find(
       (i) => i.label === "template",
     );
     expect(item?.insertText).toBe("template.${1:actor} {\n\t$0\n}");

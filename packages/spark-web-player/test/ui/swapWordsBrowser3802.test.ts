@@ -23,7 +23,7 @@ const fading = (name: string, width: number) => `define style.${name} {
 }
 `;
 
-const SOURCE = (startAfter: string) => `define config.ui {
+const SOURCE = (startAfter: string) => `override config.ui {
   layouts_initial = { }
 }
 
@@ -41,7 +41,7 @@ override typewriter.dialogue {
 
 store shown = false
 
-layout main {
+replace layout main {
   spot #swap=wait {
     if shown then
       badge { content #kind=dialogue #clear { text } }

@@ -42,7 +42,7 @@ describe("the line's own show and hide play their declared timing, and `wait` co
   it("`[[open inventory wait]]` plays the declared `show` delay and holds for it", async () => {
     const h = createHarness(
       `${DEFAULTS}
-layout main {
+replace layout main {
   talkbox {
     content #kind=dialogue #clear {
       text
@@ -88,7 +88,7 @@ define style.styled_exit {
 replace layout stage {
   backdrop styled_exit { image }
 }
-layout main {
+replace layout main {
   talkbox { content #kind=dialogue #clear { text } }
 }
 scene start
@@ -139,7 +139,7 @@ end
   it("`wait` on a layout's `using` transition counts the transition stretched to the written `over`, with its declared delay", async () => {
     const h = createHarness(
       `${MIXED}
-layout main { talkbox { content #kind=dialogue #clear { text } } }
+replace layout main { talkbox { content #kind=dialogue #clear { text } } }
 layout inventory { text "Bag" }
 scene start
   Hi.

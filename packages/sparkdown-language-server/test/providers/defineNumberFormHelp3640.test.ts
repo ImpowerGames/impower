@@ -51,7 +51,7 @@ const hoverAt = async (text: string, needle: string, offsetInNeedle = 1) => {
   return (hover?.contents as { value: string } | undefined)?.value ?? "";
 };
 
-const spin = (value: string) => `define animation.spin {\n  timing {\n    iterations = ${value}\n  }\n}\n`;
+const spin = (value: string) => `override animation.spin {\n  timing {\n    iterations = ${value}\n  }\n}\n`;
 
 describe("number forms complete in a numeric config define value (I-3640)", () => {
   it("offers Infinity after Inf", () => {
@@ -78,8 +78,8 @@ describe("number forms complete in a numeric config define value (I-3640)", () =
   });
 
   it("not in a value whose property reads text", () => {
-    expect(labelsAt("define style.card {\n  text_align = |\n}\n")).not.toContain("Infinity");
-    expect(labelsAt('define animation.spin {\n  timing {\n    easing = |\n  }\n}\n')).not.toContain("Infinity");
+    expect(labelsAt("override style.card {\n  text_align = |\n}\n")).not.toContain("Infinity");
+    expect(labelsAt('override animation.spin {\n  timing {\n    easing = |\n  }\n}\n')).not.toContain("Infinity");
   });
 
   it("not inside a quoted value", () => {

@@ -18,7 +18,7 @@ const OPENS = "[[open textbox to action]]";
 const LONG = "They leave by the door at the back of the hall.";
 
 const SHOWS = `
-layout main {
+replace layout main {
   ribbon { image }
   if armed then
     alarm { text "Armed" }

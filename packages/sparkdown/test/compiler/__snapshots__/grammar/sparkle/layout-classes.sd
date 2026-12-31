@@ -1,4 +1,4 @@
-layout main {
+replace layout main {
   board {
     mask.shadow_1
     text.brand "Inventory"

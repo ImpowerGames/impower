@@ -82,7 +82,7 @@ describe("in Chromium, a line's letters stay with their sounds around a pause (I
 });
 
 describe("in Chromium, a box's size and its bending picture go on together after a pause (I-4816)", () => {
-  const SOURCE_OF_BENDS = `define config.ui {
+  const SOURCE_OF_BENDS = `override config.ui {
   layouts_initial = { }
 }
 

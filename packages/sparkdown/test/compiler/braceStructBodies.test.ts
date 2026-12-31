@@ -61,7 +61,7 @@ function diagnosticsOf(text: string): Found[] {
 const errorsOf = (text: string) =>
   diagnosticsOf(text).filter((d) => d.severity === 1);
 
-const STYLE_INDENTED = `define style.button {
+const STYLE_INDENTED = `override style.button {
   cursor = "pointer"
   (&.secondary) {
     background_color = "slate50"
@@ -81,7 +81,7 @@ const STYLE_INDENTED = `define style.button {
 }
 `;
 
-const STYLE_BRACED = `define style.button {
+const STYLE_BRACED = `override style.button {
   cursor = "pointer"
   (&.secondary) { background_color = "slate50" }
   (> text.label) { text_weight = 600 }
@@ -93,7 +93,7 @@ const STYLE_BRACED = `define style.button {
 }
 `;
 
-const LIST_INDENTED = `define animation.pulse {
+const LIST_INDENTED = `override animation.pulse {
   keyframes {
     {
       offset = 0
@@ -117,7 +117,7 @@ const LIST_INDENTED = `define animation.pulse {
 }
 `;
 
-const LIST_BRACED = `define animation.pulse {
+const LIST_BRACED = `override animation.pulse {
   keyframes {
     { offset = 0, opacity = 0 }
     {
@@ -856,7 +856,7 @@ describe("a field named __proto__", () => {
     ["an object property", '__proto__ = { color = "red" }', { color: "red" }],
     ["a nested block", '__proto__ { color = "red" }', { color: "red" }],
   ])("%s is an own field of the record", (_, line, value) => {
-    const button = structOf(`define style.button {\n  ${line}\n  width = "1px"\n}\n`, "style", "button");
+    const button = structOf(`override style.button {\n  ${line}\n  width = "1px"\n}\n`, "style", "button");
     expect(Object.hasOwn(button, "__proto__")).toBe(true);
     expect(button["__proto__"]).toEqual(value);
     expect(Object.getPrototypeOf(button)).toBe(Object.prototype);

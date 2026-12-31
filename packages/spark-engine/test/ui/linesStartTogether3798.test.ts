@@ -26,7 +26,7 @@ const fades = (...names: string[]) =>
     )
     .join("\n");
 
-const NO_BOX = `define config.ui {
+const NO_BOX = `override config.ui {
   layouts_initial = { }
 }
 `;
@@ -48,12 +48,12 @@ replace layout stage {
     }
   }
 }
-layout main {
+replace layout main {
   caption #clear { text }
 }
 `;
 
-const CAST_AND_PANELS = `define config.ui {
+const CAST_AND_PANELS = `override config.ui {
   layouts_initial = { "main", "menu" }
 }
 
@@ -72,7 +72,7 @@ layout notes {
 const PAIR = `${NO_BOX}
 ${fades("thought", "aside")}
 
-layout main {
+replace layout main {
   thought #clear { text }
   aside #clear { text }
   caption #clear { text }
@@ -84,7 +84,7 @@ store shown = false
 
 ${fades("badge", "plate")}
 
-layout main {
+replace layout main {
   if shown then
     badge { text "!" }
   else
@@ -99,7 +99,7 @@ store place = "inside"
 
 ${fades("lamp", "moon")}
 
-layout main {
+replace layout main {
   match place do
     case "inside"
       lamp { text "Lamp" }
@@ -119,7 +119,7 @@ end
 
 ${fades("item")}
 
-layout main {
+replace layout main {
   for n in items do
     item { text "{n}" }
   end
@@ -127,13 +127,13 @@ layout main {
 }
 `;
 
-const PANEL = `define config.ui {
+const PANEL = `override config.ui {
   layouts_initial = { "main", "panel" }
 }
 
 ${fades("panel", "note")}
 
-layout main {
+replace layout main {
   caption #clear { text }
 }
 
@@ -145,7 +145,7 @@ layout panel {
 const NESTED = `${NO_BOX}
 ${fades("box")}
 
-layout main {
+replace layout main {
   box #clear {
     text
     sub { text }
@@ -155,7 +155,7 @@ layout main {
 `;
 
 const RESIZES = `
-define style.main {
+override style.main {
   transition = "layout 0.2s"
 }
 `;

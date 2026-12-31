@@ -52,7 +52,7 @@ const results = (program: Program) => ({
 const cold = (session: ReturnType<typeof openProject>) =>
   results(openProject(session.texts.get(URI)!, session.texts.get(DEFINITIONS)).compile());
 
-const STYLES = ['const pic = "bg"', "", "define style.card {", "  image = pic", "}", "", "define style.other {", '  color = "red"', "}", ""];
+const STYLES = ['const pic = "bg"', "", "override style.card {", "  image = pic", "}", "", "define style.other {", '  color = "red"', "}", ""];
 const STORY = ["scene main", "  A CRASH of thunder.", "end", ""];
 
 describe("a story edit keeps the context base when no context statement changed (#3598)", () => {

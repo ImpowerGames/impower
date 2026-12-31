@@ -23,7 +23,7 @@ function foldsOf(source: string) {
 
 describe("provider · folding brace blocks", () => {
   test("a block in a body that is not indented at all folds from its header to its `}`", () => {
-    const folds = foldsOf(`define style.card {
+    const folds = foldsOf(`override style.card {
 (> text) {
 text_color = "white"
 }
@@ -91,7 +91,7 @@ opacity = 0
   });
 
   test("a block on one line does not fold", () => {
-    const folds = foldsOf(`define style.card {
+    const folds = foldsOf(`override style.card {
 (> text) { text_color = "white" }
 }
 `);
@@ -99,7 +99,7 @@ opacity = 0
   });
 
   test("an unclosed block folds to its last line", () => {
-    const folds = foldsOf(`define style.card {
+    const folds = foldsOf(`override style.card {
 (> text) {
 text_color = "white"
 `);

@@ -29,7 +29,7 @@ define transition.only_out {
 replace layout stage {
   backdrop { image }
 }
-layout main {
+replace layout main {
   talkbox { content #kind=dialogue #clear { text } }
 }
 layout menu {

@@ -39,7 +39,7 @@ const KINDS: ((n: number) => string[])[] = [
   (n) => [`[[open menu to home]]`, `SAM: W${n}w the page turns back.`],
 ];
 
-const SOURCE = (lines: readonly string[]) => `define config.ui {
+const SOURCE = (lines: readonly string[]) => `override config.ui {
   layouts_initial = { "main", "menu", "home" }
 }
 
@@ -68,7 +68,7 @@ replace layout stage {
     }
   }
 }
-layout main {
+replace layout main {
   box #swap=wait {
     content #kind=dialogue #clear { text }
     content #kind=action #clear { text }

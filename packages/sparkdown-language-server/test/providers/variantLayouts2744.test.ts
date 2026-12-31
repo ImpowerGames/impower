@@ -193,7 +193,7 @@ ${SCENE}`),
 
   it("does not warn for elements in main, which never opens by itself", () => {
     expect(
-      warningsIn(`layout main {
+      warningsIn(`replace layout main {
   box {
     speakername #variant=left #clear { text }
     content #kind=dialogue #variant=left #clear { text }

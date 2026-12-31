@@ -103,7 +103,7 @@ end
   });
 });
 
-const IF = `define config.assets {
+const IF = `override config.assets {
   predict_distance = 4
 }
 

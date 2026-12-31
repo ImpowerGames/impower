@@ -33,7 +33,7 @@ const messages = (program: SparkProgram): string[] =>
     .flat()
     .map(({ message }) => (typeof message === "string" ? message : message.value));
 
-const OWN = 'component card {\n  box {\n    text "Mine"\n  }\n}\n';
+const OWN = 'replace component card {\n  box {\n    text "Mine"\n  }\n}\n';
 
 const NOTHING = { shown: {}, builtin: {}, authored: {} };
 
@@ -124,7 +124,7 @@ end
   });
 
   test("`(write box hello)` is no target where the project's own card has no box", () => {
-    expect(says(programOf(started(`component card {\n  column { slot }\n}\n${CARD}${WRITES}`)), "hello")).toBe(false);
+    expect(says(programOf(started(`replace component card {\n  column { slot }\n}\n${CARD}${WRITES}`)), "hello")).toBe(false);
   });
 
   test("the names offered for `@showing` leave out the parts of components that nothing uses", () => {

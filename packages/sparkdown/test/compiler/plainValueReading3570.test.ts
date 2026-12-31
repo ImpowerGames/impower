@@ -103,7 +103,7 @@ const shape = (value: unknown): unknown => {
 };
 
 const readings = (value: string, trailer: string) => {
-  const text = `define style.card {\n  k = ${value}${trailer}\n  next = 1\n}\n`;
+  const text = `override style.card {\n  k = ${value}${trailer}\n  next = 1\n}\n`;
   const tree = parse(text);
   let prop: SyntaxNode | null = null;
   tree.iterate({

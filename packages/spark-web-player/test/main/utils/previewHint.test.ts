@@ -247,7 +247,7 @@ end
 
   it("predicts the beats the engine predicts for the same line, with the same distance and successors", () => {
     for (const distance of [0, 1, 3, 6]) {
-      const story = `define config.assets {
+      const story = `override config.assets {
   predict_distance = ${distance}
 }
 
@@ -381,7 +381,7 @@ end
 
   it("asks for the files the gate waits for, at each picture's rest pose, for the cursor and the beats ahead (I-3535)", () => {
     const story = `${BLINK}
-define config.assets {
+override config.assets {
   predict_distance = 4
 }
 
@@ -432,7 +432,7 @@ end
   });
 
   it("counts the distance in beats that show text, not in beats that name an asset (#2827)", () => {
-    const story = `define config.assets {
+    const story = `override config.assets {
   predict_distance = 1
 }
 

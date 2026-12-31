@@ -111,7 +111,7 @@ describe("in Chromium, only the old entries hold a page back (#3803)", () => {
       bubble: quick,
       extra: `${SAM}
 
-define style.card {
+override style.card {
   height = "40px"
   transition = "layout 0.9s linear"
   (@speaker(sam)) { height = "140px" }
@@ -326,7 +326,7 @@ describe("in Chromium, a click, a save, a step back and the preview around a tur
   test("a click during the turn of a line before a choice finishes it, and the choices come", async () => {
     const look = {
       stream: "#swap=wait",
-      extra: "layout choices {\n  options {\n    choice.0 #clear { text }\n    choice.1 #clear { text }\n  }\n}",
+      extra: "replace layout choices {\n  options {\n    choice.0 #clear { text }\n    choice.1 #clear { text }\n  }\n}",
       bubble: '(@hide) { opacity = 0, transition_duration = "0.9s, 0.4s" }',
       first: "mia [in]: <speed=0>one >",
       next: "[[clear main]] <speed=0>They look up. >>\nchoose\n  + [Stay.]\n    mia [in]: <speed=0>stayed >\n  + [Go.]\n    mia [in]: <speed=0>went >\nend",

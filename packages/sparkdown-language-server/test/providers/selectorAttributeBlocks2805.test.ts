@@ -39,7 +39,7 @@ beforeAll(() => {
 }, 60_000);
 
 const styled = (body: string) => `${DEFS}
-define style.text {
+override style.text {
 ${body}
 }
 ${SCENE}`;
@@ -116,7 +116,7 @@ describe("completing attribute selectors in a style's parenthesised key (#2805)"
 
 describe("hovering an attribute selector block in a style (#2805)", () => {
   const SOURCE = `${DEFS}
-define style.text {
+override style.text {
   (#variant=left) { opacity = 1 }
   (#speaker=bunny) { opacity = 1 }
   (#tooltip=hint) { opacity = 1 }

@@ -47,11 +47,11 @@ const POSITIONS: Record<string, [string, string]> = {
   UnassignedStyleAttribute: ["define style.s {\n  (#my-prop) { opacity = 1 }\n}", "my-prop"],
   SelectorAttribute: ["define style.s {\n  (@my-state) { opacity = 1 }\n}", "my-state"],
   LuauHyphenatedKeyAssignment: ['define character.hero {\n  my-name = "H"\n}', "my-name"],
-  LuauConfigHyphenatedKeyAssignment: ['define style.card {\n  text-color = "white"\n}', "text-color"],
+  LuauConfigHyphenatedKeyAssignment: ['override style.card {\n  text-color = "white"\n}', "text-color"],
   LuauDefineBlockAssignment: ["define character.hero {\n  my-block {\n    hp = 1\n  }\n}", "my-block"],
-  LuauConfigDefineBlockAssignment: ["define style.card {\n  my-block {\n    opacity = 1\n  }\n}", "my-block"],
+  LuauConfigDefineBlockAssignment: ["override style.card {\n  my-block {\n    opacity = 1\n  }\n}", "my-block"],
   LuauSparkleElement: ["layout hud {\n  my-box {}\n}", "my-box"],
-  LuauSparkleSlotElement: ["component card {\n  slot my-slot\n}", "my-slot"],
+  LuauSparkleSlotElement: ["replace component card {\n  slot my-slot\n}", "my-slot"],
   LuauSparkleFillElement: ["layout hud {\n  card {\n    fill my-fill { text }\n  }\n}", "my-fill"],
   LuauSparkleSlotListEntry: ["layout hud {\n  slot { my-page }\n}", "my-page"],
   LuauSparkleElementClass: ["layout hud {\n  column .my-class {}\n}", "my-class"],
@@ -71,7 +71,7 @@ const KINDS: Record<string, [template: string, plain: string, hyphen: string]> =
   LuauSparkleClassName: ["layout hud {\n  column .NAME {}\n}", "my_class", "my-class"],
   LuauSparkleElementName: ["layout hud {\n  NAME {}\n}", "my_box", "my-box"],
   LuauSparkleEntryElementName: ["layout hud {\n  NAME {}\n}", "cast", "cast-list"],
-  LuauSparkleSlotName: ["component card {\n  slot NAME\n}", "my_slot", "my-slot"],
+  LuauSparkleSlotName: ["replace component card {\n  slot NAME\n}", "my_slot", "my-slot"],
   LuauSparkleSlotLayoutName: ["layout hud {\n  slot { NAME }\n}", "my_page", "my-page"],
   CustomComponentName: ["define style.s {\n  (> NAME) { opacity = 1 }\n}", "my_el", "my-el"],
   BuiltinComponentName: ["define style.s {\n  (> NAME) { opacity = 1 }\n}", "text", "-text"],
@@ -131,7 +131,7 @@ describe("one rule reports a hyphen in every authored name (I-3308)", () => {
     ["animation default prop", "define animation {\n  (#my-prop=1) { opacity = 1 }\n}", ["my-prop"]],
     ["style raw CSS pseudo-classes", "define style.s {\n  (> button:first-child) { opacity = 1 }\n  (:not(my-el)) { opacity = 1 }\n  (::part(my-part)) { opacity = 1 }\n}", []],
     ["non-config define paren key", "define character.hero {\n  (my-key) { hp = 1 }\n  (#my-prop=1) { hp = 1 }\n}", []],
-    ["component and layout bodies", "component card {\n  column #child-gap=16 .my-cls @on-click=go {\n    my-box {}\n  }\n}\nlayout hud {\n  column #row-gap=8 {\n    other-box {}\n  }\n}", ["child-gap", "my-cls", "on-click", "my-box", "row-gap", "other-box"]],
+    ["component and layout bodies", "replace component card {\n  column #child-gap=16 .my-cls @on-click=go {\n    my-box {}\n  }\n}\nlayout hud {\n  column #row-gap=8 {\n    other-box {}\n  }\n}", ["child-gap", "my-cls", "on-click", "my-box", "row-gap", "other-box"]],
   ] as [string, string, string[]][]) {
     test(`default defines, raw CSS and tree bodies: ${label}`, () => {
       expect(hyphenErrors(script)).toEqual(expected);

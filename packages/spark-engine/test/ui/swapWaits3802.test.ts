@@ -24,13 +24,13 @@ import {
 import type { UIHarness } from "./harness/uiTestHarness";
 
 const RESIZES = `
-define style.main {
+override style.main {
   transition = "layout 0.2s"
 }
 `;
 
 const STILL = `
-define style.main {
+override style.main {
   (@hide) { opacity = 0 }
 }
 `;

@@ -5,7 +5,7 @@ import {
   flushMicrotasks,
 } from "./harness/uiTestHarness";
 
-const LAYOUT = `layout main {
+const LAYOUT = `replace layout main {
   talkbox {
     speakerinfo {
       speakername #clear {

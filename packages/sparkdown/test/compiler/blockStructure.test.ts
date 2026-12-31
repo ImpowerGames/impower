@@ -74,7 +74,7 @@ describe("a block without its `}`", () => {
   }
 
   test("an unclosed layout that runs into a scene is an error", () => {
-    const source = "layout main {\n  box {\n  }\n\n-> s\nscene s\nHi.\nend\n";
+    const source = "replace layout main {\n  box {\n  }\n\n-> s\nscene s\nHi.\nend\n";
     const missing = errors(source).filter((e) => MISSING_CLOSE.test(e.message));
     expect(missing).toHaveLength(1);
     expect(missing[0]!.startLine).toBe(0);
@@ -241,7 +241,7 @@ describe("block diagnostics across incremental edits", () => {
   test("match a cold compile as a layout's `}` is deleted and added", () => {
     const seen = run(
       [
-        "layout main {",
+        "replace layout main {",
         "  box {",
         "  }",
         "}",
@@ -257,8 +257,8 @@ describe("block diagnostics across incremental edits", () => {
         ["  }\n}\n", "  }\n"],
         ["Trust is", "Now trust is"],
         ["  }\n", "  }\n}\n"],
-        ["layout main {", "layout main junk {"],
-        ["layout main junk {", "layout main {"],
+        ["replace layout main {", "layout main junk {"],
+        ["layout main junk {", "replace layout main {"],
       ],
     );
     expect(seen.some((m) => MISSING_CLOSE.test(m))).toBe(true);

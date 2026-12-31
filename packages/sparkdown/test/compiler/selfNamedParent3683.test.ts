@@ -51,7 +51,7 @@ describe("a define whose `as` parent is its own name", () => {
   });
 
   test("an animation re-defining a builtin animation without `as` compiles", () => {
-    expect(errorsOf(`define animation.show { }\n`)).toEqual([]);
+    expect(errorsOf(`override animation.show { }\n`)).toEqual([]);
   });
 
   test("a character is not a parent of itself", () => {

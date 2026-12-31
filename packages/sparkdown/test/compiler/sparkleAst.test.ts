@@ -15,7 +15,7 @@ function componentAst(source: string): any {
 
 describe("reactive sparkle AST", () => {
   test("numeric `for i = from, to` lowers to a ForNode.numeric (no `each`)", () => {
-    const ast = layoutAst(`layout main {
+    const ast = layoutAst(`replace layout main {
   for i = 1, 3 do
     text "n={i}"
   end
@@ -32,7 +32,7 @@ describe("reactive sparkle AST", () => {
   });
 
   test("numeric `for i = from, to, step` captures the step bound", () => {
-    const ast = layoutAst(`layout main {
+    const ast = layoutAst(`replace layout main {
   for i = 0, 10, 2 do
     text "n={i}"
   end
@@ -45,7 +45,7 @@ describe("reactive sparkle AST", () => {
   });
 
   test("layout body lowers to a typed element tree (read from grammar tokens)", () => {
-    const ast = layoutAst(`layout main {
+    const ast = layoutAst(`replace layout main {
   playfield {
     backdrop {
       image "black"
@@ -172,7 +172,7 @@ describe("reactive sparkle AST", () => {
   });
 
   test("adjacency content `tag \"...\"` lowers to an element with content", () => {
-    const ast = layoutAst(`layout main {
+    const ast = layoutAst(`replace layout main {
   playfield {
     image "black"
     text "HP: {hp}"
@@ -285,7 +285,7 @@ describe("reactive sparkle AST", () => {
   });
 
   test("class + adjacency content + trailing attribute coexist on one line", () => {
-    const ast = layoutAst(`layout main {
+    const ast = layoutAst(`replace layout main {
   playfield {
     button.primary "Use" @click=use_item
     label.big "HP: {hp}" #color={team_color}
@@ -435,7 +435,7 @@ describe("reactive sparkle AST", () => {
   });
 
   test("slot lowers to SlotNode (default + named)", () => {
-    const ast = componentAst(`component card {
+    const ast = componentAst(`replace component card {
   box {
     slot
     slot footer
@@ -462,7 +462,7 @@ describe("reactive sparkle AST", () => {
   });
 
   test("slot/fill still lower when the NAME collides with a builtin tag", () => {
-    const ast = componentAst(`component card {
+    const ast = componentAst(`replace component card {
   box {
     slot text
     slot button
@@ -530,7 +530,7 @@ describe("reactive sparkle AST", () => {
   });
 
   test("a component-body binding captures the params as evaluator args", () => {
-    const ast = componentAst(`component card(title) {
+    const ast = componentAst(`replace component card(title) {
   text "{title}"
 }
 `);

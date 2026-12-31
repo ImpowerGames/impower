@@ -35,11 +35,11 @@ const lineOf = (source: string, text: string) => source.split("\n").findIndex((l
 
 const HIDES = `(@hide) { image = "${picture("small")}" }`;
 
-const PAGES = (box: string) => `define config.ui {
+const PAGES = (box: string) => `override config.ui {
   layouts_initial = { "main" }
 }
 
-layout main {
+replace layout main {
   content #kind=dialogue #clear { text }
 }
 
@@ -318,11 +318,11 @@ describe("in Chromium, a style that depends on what only the page knows ends on 
   }, 60_000);
 
   test("a text whose own element comes back from its `@initial` picture types once the picture has bent (I-3801)", async () => {
-    const source = `define config.ui {
+    const source = `override config.ui {
   layouts_initial = { "main" }
 }
 
-layout main {
+replace layout main {
   content #kind=dialogue #clear { text }
   content.told #kind=action #clear {
     box { image }

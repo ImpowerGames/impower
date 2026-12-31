@@ -16,7 +16,7 @@ function toggle()
   expanded = not expanded
 end
 
-layout main {
+replace layout main {
   content #kind=dialogue {
     if expanded then
       text.first
@@ -286,7 +286,7 @@ describe("a remounted line replays on the story clock, whatever path writes it (
 
   test("the textstream page reopened while its line types, after a pause", async () => {
     const h = await opened(
-      sourceWith("layout textstream {\n  page\n}", "textstream"),
+      sourceWith("replace layout textstream {\n  page\n}", "textstream"),
     );
     await at(100);
     await beat(h);
@@ -412,13 +412,13 @@ describe("a line first presented during a pause keeps its time on every path (#2
       kind: "a box",
       name: "main",
       selector: ".main .content[data-kind=dialogue]",
-      layout: `layout main {\n  content #kind=dialogue {\n    ${branch}\n  }\n}`,
+      layout: `replace layout main {\n  content #kind=dialogue {\n    ${branch}\n  }\n}`,
     },
     {
       kind: "the textstream page",
       name: "textstream",
       selector: ".page",
-      layout: `layout textstream {\n  page\n}`,
+      layout: `replace layout textstream {\n  page\n}`,
     },
     {
       kind: "a stream entry",

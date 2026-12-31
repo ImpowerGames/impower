@@ -81,7 +81,7 @@ describe("a rule's `node` property names the nodes it builds (I-3630)", () => {
     const parser = new TextmateGrammarParser(structuredClone(grammar) as never);
     const names = nodeNames(
       parser,
-      'define style.card {\n  corner = "12px"\n  (@hovered) { ease = "cubic-bezier(0.4, 0, 0.2, 1)" }\n  ["> text"] = "8px"\n}\n',
+      'override style.card {\n  corner = "12px"\n  (@hovered) { ease = "cubic-bezier(0.4, 0, 0.2, 1)" }\n  ["> text"] = "8px"\n}\n',
     );
     expect(names).toContain("LuauDefineBody_content");
     expect(names).toContain("UnitValue");

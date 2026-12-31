@@ -95,7 +95,7 @@ describe("a variable in a define of the six kinds follows edits to the script (I
   });
 
   it("editing the constant an animation names gives the animation the new value", () => {
-    const session = new Session("const pace = 0.8\ndefine animation.pulse { timing { duration = pace } }");
+    const session = new Session("const pace = 0.8\noverride animation.pulse { timing { duration = pace } }");
     expect((session.of("animation", "pulse")?.["timing"] as Record<string, unknown>)?.["duration"]).toBe(0.8);
     session.edit("0.8", "1.5");
     expect((session.of("animation", "pulse")?.["timing"] as Record<string, unknown>)?.["duration"]).toBe(1.5);

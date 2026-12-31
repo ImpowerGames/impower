@@ -20,7 +20,7 @@ const SOURCE = `replace layout stage {
     mask
   }
 }
-layout main {
+replace layout main {
   talkbox {
     content #kind=dialogue {
       text

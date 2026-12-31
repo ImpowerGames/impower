@@ -12,7 +12,7 @@ function ctxOf(source: string, type: string, name: string): any {
 describe("animation/theme structural lowering", () => {
   test("typed body: numbers stay numbers, quoted CSS stays string, refs resolve, keyframes array", () => {
     const struct = ctxOf(
-      `define animation.ping {
+      `override animation.ping {
   target = layer.self
   keyframes {
     {

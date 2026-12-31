@@ -109,7 +109,7 @@ describe("a parameter that repeats a name is an error on the repeated name outsi
     ["a scene with more arguments", ["scene s(a, a, ...)", "  x", "end"], [repeated(0, 11, "a")]],
     ["a scene that repeats it twice", ["scene s(a, a, a)", "  x", "end"], [repeated(0, 11, "a"), repeated(0, 14, "a")]],
     ["a branch", ["scene s", "  x", "  branch b(hp: number, hp: number)", "    y", "  end", "end"], [repeated(2, 23, "hp")]],
-    ["a component", ["component card(x, y, x) {", '  text "{x}"', "}"], [repeated(0, 21, "x")]],
+    ["a component", ["replace component card(x, y, x) {", '  text "{x}"', "}"], [repeated(0, 21, "x")]],
     ["a scene's `_`", ["scene s(_, _)", "  x", "end"], []],
   ])("%s", (_place, lines, reports) => {
     expect(messagesIn(compileScript([...lines, ...SCENE].join("\n")).program, ERRORS)).toEqual(reports);
@@ -126,7 +126,7 @@ describe("a parameter that repeats a name is an error on the repeated name outsi
 
 test("a component's parameters are those of its header, and not those of a function in its body (I-4369)", () => {
   const { program } = compileScript(
-    ["component card(x) {", '  button "{x}" @click={ local f = function(q) return q end; f(1) }', "}", ...SCENE].join("\n"),
+    ["replace component card(x) {", '  button "{x}" @click={ local f = function(q) return q end; f(1) }', "}", ...SCENE].join("\n"),
   );
   expect(program.sparkle?.components?.["card"]).toMatchObject({ params: ["x"] });
 });

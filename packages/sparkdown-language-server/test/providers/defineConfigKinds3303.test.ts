@@ -18,7 +18,7 @@ const PROJECT = `define style.tile {
   border_color = "var(__accent)"
 }
 
-layout main {
+replace layout main {
   column.tile #__gutter=20px {
     text "Score"
   }

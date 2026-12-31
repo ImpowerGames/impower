@@ -114,7 +114,7 @@ store i = 0
 
 describe("the markers still make references to the builtins resolve", () => {
   test("`game.loading.percent` and `config.assets.predict_distance` compile clean", () => {
-    const program = compileUnseeded(`layout loading {
+    const program = compileUnseeded(`replace layout loading {
   body {
     text "Loading {game.loading.percent}% ahead {config.assets.predict_distance}"
   }
@@ -132,7 +132,7 @@ end
   });
 
   test("a bare instance name is not a global: `assets.predict_distance` warns", () => {
-    const program = compileUnseeded(`layout loading {
+    const program = compileUnseeded(`replace layout loading {
   body {
     text "Ahead {assets.predict_distance}"
   }
@@ -170,7 +170,7 @@ end
   });
 
   test("a leaf-instance override keeps its scoped key", () => {
-    const program = compileUnseeded(`define color.red {
+    const program = compileUnseeded(`override color.red {
   value = "rgb(1,2,3)"
 }
 
@@ -187,7 +187,7 @@ end
   });
 
   test("a dual-typed name used as a type still produces a program", () => {
-    const program = compileUnseeded(`define synth.character {
+    const program = compileUnseeded(`override synth.character {
   wave = "sine"
 }
 

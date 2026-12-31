@@ -40,7 +40,7 @@ const misplacedIn = (declaration: string, position: string): string => {
 
 const DECLARATIONS = [
   { type: "layout", keyword: "layout", name: "sheet", lines: ["layout sheet {", '  text "Hi"', "}"] },
-  { type: "component", keyword: "component", name: "card", lines: ["component card {", "  box {", "  }", "}"] },
+  { type: "component", keyword: "component", name: "card", lines: ["replace component card {", "  box {", "  }", "}"] },
   { type: "style", keyword: "style", name: "fancy", lines: ["define style.fancy {", '  color = "red"', "}"] },
   { type: "animation", keyword: "animation", name: "wobble", lines: ["define animation.wobble {", "  declare duration = 1", "}"] },
   { type: "theme", keyword: "theme", name: "dusk", lines: ["define theme.dusk {", "  g = 1", "}"] },

@@ -4,7 +4,7 @@ scene start
   HERO: It goes -> knot
   HERO (cheerful) >: Hi.
 end
-define style.list {
+override style.list {
   (> list > item) {
     display = "flex"
   }

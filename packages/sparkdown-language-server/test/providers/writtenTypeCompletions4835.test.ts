@@ -152,7 +152,7 @@ describe("values inside the table given to `new` (I-4824)", { timeout: 60000 }, 
   it.each(["text_align = @1", 'text_color = "@1"', 'text_color = "r@1ed"', 'transition_property = "opacity, @1"'])(
     "offers a style's own values, in quotes too: `%s`",
     (entry) => {
-      const control = at(`define style.card {\n  ${entry}\n}\n`).items.map(({ label, textEdit }) => [label, textEdit?.newText]);
+      const control = at(`override style.card {\n  ${entry}\n}\n`).items.map(({ label, textEdit }) => [label, textEdit?.newText]);
       expect(control.length).toBeGreaterThan(0);
       const found = made(`new style { ${entry} }`).items.map(({ label, textEdit }) => [label, textEdit?.newText]);
       expect(found.slice(0, control.length)).toEqual(control);

@@ -59,7 +59,7 @@ export const KINDS: Record<string, string[]> = {
   InlineWrite: ["  @ hud: Score up."],
   LabelAnchor: ["  label here"],
   LuauBreakStatement: ["  break"],
-  LuauComponent: ["  component card {", "  }"],
+  LuauComponent: ["  replace component card {", "  }"],
   LuauContinueStatement: ["  continue"],
   LuauDataTypeDeclaration: ["  type T = number"],
   LuauDefine: ["  define thing {", "  }"],

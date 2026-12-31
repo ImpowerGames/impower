@@ -76,7 +76,7 @@ describe("a starting value that reads a built-in definition's field", () => {
     ["a built-in kind alone", "store c = color\n", coded("starting-value-builtin", { name: "color", store: "c" })],
     [
       "a definition of a kind of settings, written again to read the store",
-      "store c = framing.left\ndefine framing.left {\n  zoom = c\n}\n",
+      "store c = framing.left\noverride framing.left {\n  zoom = c\n}\n",
       coded("starting-value-built-later", { name: "framing.left", store: "c" }),
     ],
     [

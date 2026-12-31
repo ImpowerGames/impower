@@ -3,7 +3,7 @@ import { createHarness, flushMicrotasks } from "./harness/uiTestHarness";
 import { click, coordinator, firstBubble, release, startHeld, updateGame } from "./harness/reactiveDrivers";
 import { wire } from "./harness/wireMessages";
 
-const PICTURES = `define config.ui {
+const PICTURES = `override config.ui {
   layouts_initial = { }
 }
 

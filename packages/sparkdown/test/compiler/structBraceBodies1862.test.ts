@@ -116,7 +116,7 @@ describe("an unindented entry named like a declaration keyword", () => {
     test(`${label} stays in the brace body`, () => {
       const body = `${entries.join("\n")}\n`;
       const extra = "component stat(label) {\n  text label\n}\n";
-      const braceForm = compile(`${COMPONENT}${extra}layout main    {\n${body}}\n${SCENE}`);
+      const braceForm = compile(`${COMPONENT}${extra}replace layout main    {\n${body}}\n${SCENE}`);
       const layout = compiled(braceForm.program, "layout", "main");
       expect((layout.sparkle as any)?.children?.length).toBeGreaterThanOrEqual(entries.length);
       expect(braceForm.diags.filter((d) => /^unclosed-|^This handler /.test(d.message))).toEqual([]);

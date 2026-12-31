@@ -1,4 +1,4 @@
-component card(title) {
+replace component card(title) {
   heading #clear {
     text
   }
@@ -73,7 +73,7 @@ layout board {
   text
 }
 
-layout chat {
+replace layout chat {
   heading #clear { text }
   thread {
     stream {

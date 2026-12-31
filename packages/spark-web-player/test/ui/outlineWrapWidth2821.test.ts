@@ -51,7 +51,7 @@ const AUTHOR_STYLES = {
 `,
 };
 
-const ROW_STYLE = `define style.dialogue {
+const ROW_STYLE = `override style.dialogue {
   (> content) {
     height = "300px"
     display = "flex"
@@ -62,7 +62,7 @@ const ROW_STYLE = `define style.dialogue {
 }
 `;
 
-const TWO_PAIRS = `layout main {
+const TWO_PAIRS = `replace layout main {
   column.pair {
     stroke "First words"
     text "First words"
@@ -75,7 +75,7 @@ scene start
 end
 `;
 
-const TITLE_AND_SUBTITLE = `layout main {
+const TITLE_AND_SUBTITLE = `replace layout main {
   column.tile {
     stroke "Title words"
     text "Title words"
@@ -193,7 +193,7 @@ test("an outline stays on its own text when a text without an outline follows", 
 }, 60_000);
 
 test("an offset an author gives the outline is kept", async () => {
-  const style = `define style.stroke {
+  const style = `override style.stroke {
   top = "4px"
   left = "6px"
 }

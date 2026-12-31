@@ -62,7 +62,7 @@ describe.each(MODES)("a call of a builtin type, %s (I-316)", (_, seeded) => {
     ["in a choice", inScene("choose", "  + [Go {game()}]", "    Gone.", "end"), [refused("game", "2:11-2:15")]],
     ["in a condition", inScene("if game() then", "  Yes.", "end"), [refused("game", "1:5-1:9")]],
     ["in a function", `function f()\n  return color("red")\nend\n${inScene("Hi {f()}.")}`, [refused("color", "1:9-1:14")]],
-    ["in layout text", `layout main {\n  text "{game()}"\n}\n${inScene("Hi.")}`, [refused("game", "1:9-1:13")]],
+    ["in layout text", `replace layout main {\n  text "{game()}"\n}\n${inScene("Hi.")}`, [refused("game", "1:9-1:13")]],
     ["under strict types", `---\ntypecheck: strict\n---\n${inScene("& game()")}`, [refused("game", "4:4-4:8")]],
     ["when the script extends the type", `define game {\n  x = 1\n}\n${inScene("& game()")}`, [refused("game", "4:4-4:8")]],
     ["before a local of its name", inScene("Hi {game()}.", `& local game = ${CALLABLE}`), [refused("game", "1:6-1:10")]],

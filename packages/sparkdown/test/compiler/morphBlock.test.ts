@@ -621,7 +621,7 @@ ${CHILD_KEYFRAMES}}
   });
 
   test("an authored block replaces the builtin of the same type and name", () => {
-    const found = diagnosticsOf(`define animation.fadein {
+    const found = diagnosticsOf(`override animation.fadein {
   timing {
     duration = 9
   }

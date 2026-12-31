@@ -15,7 +15,7 @@ replace layout stage {
     image
   }
 }
-layout main {
+replace layout main {
   content.said #kind=dialogue #clear {
     text
   }
@@ -524,7 +524,7 @@ define style.frame {
   src = "https://example.com/hero.png"
 }
 
-layout main {
+replace layout main {
   first #clear {
     image
   }

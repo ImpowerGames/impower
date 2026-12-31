@@ -1,4 +1,4 @@
-define animation.spin {
+override animation.spin {
   timing {
     repeat = "infinite"
     ease = "ease-in-out"

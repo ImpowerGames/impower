@@ -21,7 +21,7 @@ describe("readers of @ names in the language server (#2109)", { timeout: 60000 }
   value = "#ff0000"
 }
 
-define style.card {
+override style.card {
   background_color = "red@night"
 }
 

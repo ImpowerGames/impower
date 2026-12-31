@@ -13,11 +13,11 @@ layout home {
   home_page { text "Home" }
 }
 
-component card {
+replace component card {
   body { caption }
 }
 
-component badge {
+replace component badge {
   text "New"
 }
 
@@ -114,7 +114,7 @@ describe("the author's own elements beside the builtin ones", () => {
     "names written elsewhere stay offered, in the same layout and in others",
     () => {
       const source = projectWith(
-        `layout main {\n  toolbar { text "x" }\n  tool@0\n  sidebar { status_line }\n}\n`,
+        `replace layout main {\n  toolbar { text "x" }\n  tool@0\n  sidebar { status_line }\n}\n`,
       );
       const { labels } = complete(source, { program: compiled(source) });
       for (const name of ["toolbar", "sidebar", "status_line", "home_page", "body", "card"]) {
@@ -135,7 +135,7 @@ describe("the author's own elements beside the builtin ones", () => {
         "toolbar@0\n  row { toolbar }",
         "home_page@0",
       ]) {
-        const source = projectWith(`layout main {\n  ${body}\n}\n`);
+        const source = projectWith(`replace layout main {\n  ${body}\n}\n`);
         const { labels } = complete(source, { program: compiled(source) });
         expect(labels).toContain(body.slice(0, body.indexOf("@0")));
       }
@@ -146,7 +146,7 @@ describe("the author's own elements beside the builtin ones", () => {
   test(
     "an old element named after a kind of line is not offered again, and a component of that name is",
     () => {
-      const old = "layout main {\n  dialogue { text }\n  row { title }\n  @0\n}\n\nlayout side {\n  action { text }\n}\n";
+      const old = "replace layout main {\n  dialogue { text }\n  row { title }\n  @0\n}\n\nlayout side {\n  action { text }\n}\n";
       const { labels } = complete(projectWith(old), { program: compiled(projectWith(old)) });
       expect(labels).toEqual(expect.arrayContaining(["content", "row"]));
       for (const kind of ["dialogue", "title", "action"]) {
@@ -201,7 +201,7 @@ const cursorIn = (name: string) => `${name.slice(0, 1)}@0${name.slice(1)}`;
 describe("hover on a builtin element", () => {
   test("every builtin element is described where it is written", async () => {
     for (const name of grammarNames()) {
-      const hover = await hoverOn(`layout main {\n  ${cursorIn(name)}\n}\n`);
+      const hover = await hoverOn(`replace layout main {\n  ${cursorIn(name)}\n}\n`);
       expect(hover?.marked, name).toBe(name);
       expect(hover?.value, name).toMatch(/\S/);
     }
@@ -212,7 +212,7 @@ describe("hover on a builtin element", () => {
     async () => {
       const events = new Set<string>();
       for (const name of grammarNames()) {
-        const hover = await hoverOn(`layout main {\n  ${cursorIn(name)}\n}\n`);
+        const hover = await hoverOn(`replace layout main {\n  ${cursorIn(name)}\n}\n`);
         for (const [, event] of hover!.value.matchAll(/@([a-z]+)/g)) {
           events.add(event!);
         }
@@ -220,7 +220,7 @@ describe("hover on a builtin element", () => {
       expect(events).toContain("click");
       const refusalsOf = (event: string) =>
         Object.values(
-          compileProject(projectWith(`layout main {\n  box @${event}={ local x = 1 }\n}\n`))
+          compileProject(projectWith(`replace layout main {\n  box @${event}={ local x = 1 }\n}\n`))
             .diagnostics ?? {},
         )
           .flat()
@@ -245,7 +245,7 @@ describe("hover on a builtin element", () => {
   );
 
   test("foldout says that its quoted text becomes the label", async () => {
-    const hover = await hoverOn(`layout main {\n  ${cursorIn("foldout")} "More" { text "x" }\n}\n`);
+    const hover = await hoverOn(`replace layout main {\n  ${cursorIn("foldout")} "More" { text "x" }\n}\n`);
     expect(hover?.marked).toBe("foldout");
     expect(hover?.value).toContain("foldoutlabel");
   });
@@ -259,14 +259,14 @@ describe("hover on a builtin element", () => {
       'text "t@0able"',
       "row #gap=t@0able",
     ]) {
-      expect(await hoverOn(`layout main {\n  ${body}\n}\n`), body).toBeNull();
+      expect(await hoverOn(`replace layout main {\n  ${body}\n}\n`), body).toBeNull();
     }
   });
 
   test(
     "a component named after a builtin element is refused, and the builtin one stays described",
     async () => {
-      const source = `layout main {\n  ${cursorIn("table")}\n}\n\ncomponent table {\n  text "Mine"\n}\n`;
+      const source = `replace layout main {\n  ${cursorIn("table")}\n}\n\ncomponent table {\n  text "Mine"\n}\n`;
       expect(await hoverOn(source, compiled(source))).toEqual(await hoverOn(source.slice(0, source.indexOf("component"))));
     },
     HANG_GUARD,
@@ -275,7 +275,7 @@ describe("hover on a builtin element", () => {
 
 const COMPONENTS = ["card", "badge", "nav", "grid", "group", "dropdown", "search", "fileinput", "container", "prose", "hint"];
 
-const inLayout = (typed: string, after = "") => `layout main {
+const inLayout = (typed: string, after = "") => `replace layout main {
   ${typed}
 }
 

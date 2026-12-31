@@ -13,7 +13,7 @@ const SOURCE = `${PICTURES.map(
 }
 `,
 ).join("\n")}
-define config.assets {
+override config.assets {
   beat_timeout = 0
 }
 

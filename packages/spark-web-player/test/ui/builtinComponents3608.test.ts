@@ -178,7 +178,7 @@ describe("what is written on a built-in component's use (I-3608)", () => {
 describe("an author's own version of a built-in component (I-3608)", () => {
   const BODY = 'card { text "Mine" }; box.plain { text "Plain" }';
   const card = (before: string) => story(BODY, before);
-  const OWN = "component card {\n  box {\n    slot\n  }\n}\n";
+  const OWN = "replace component card {\n  box {\n    slot\n  }\n}\n";
 
   test.each(["", "replace "])("`%scomponent card` gets none of the built-in card's look", async (keyword) => {
     await showing(card(`${keyword}${OWN}`), async (page) => {

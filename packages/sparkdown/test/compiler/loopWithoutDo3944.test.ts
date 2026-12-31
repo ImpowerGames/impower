@@ -202,7 +202,7 @@ function functionLoopNames(text: string): string[][] {
 }
 
 function layoutFor(header: string) {
-  const source = `layout main {\n  ${header}\n    text "{k}"\n  end\n}\n`;
+  const source = `replace layout main {\n  ${header}\n    text "{k}"\n  end\n}\n`;
   const layout: any = compileSource(source).find((entry) => entry.block?.sparkle?.layouts)?.block?.sparkle?.layouts;
   const node = layout.main.children[0];
   const values = [node.each, node.numeric?.from, node.numeric?.to, node.numeric?.step];
@@ -465,7 +465,7 @@ describe("a loop with no `do` is never without an error, whatever its body begin
     ["a scene's local closure", ["scene start", "local s = function()"], ["end", "Hello.", "end"]],
     ["a define's method", ["define foo {", "function m()"], ["end", "}"]],
     ["a define's field", ["define foo {", "m = function()"], ["end", "}"]],
-    ["a layout's handler", ["layout main {", 'button "a" @click={'], ["}", "}"]],
+    ["a layout's handler", ["replace layout main {", 'button "a" @click={'], ["}", "}"]],
   ];
   const STRING_BODIES = ['"{a}"', '"hi {k}"', "'{a}'", "`{a}`", "[[{a}]]", 'f "{a}"', 'f("{a}")', 'x = "{a}"', '"{cycle | a | b end}"', "`{cycle | a | b end}`"];
 
