@@ -310,7 +310,12 @@ mod tests {
                     beats.extend(last);
                     return (beats, warned);
                 }
-                other @ (Stop::Choices { .. } | Stop::StepLimit | Stop::DepthLimit) => {
+                other @ (Stop::Choices { .. }
+                | Stop::Chose { .. }
+                | Stop::StepLimit
+                | Stop::DepthLimit
+                | Stop::Decision { .. }
+                | Stop::Left { .. }) => {
                     panic!("{other:?}")
                 }
             }
