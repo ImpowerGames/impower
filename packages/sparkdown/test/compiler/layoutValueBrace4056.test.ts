@@ -225,7 +225,7 @@ describe("one rule reads every `{…}` value (I-4056)", () => {
   test("a `#clear` in a stream's template is marked alone, on either side of a `{…}` value", () => {
     const marked = (part: string) => {
       const { messages, marked } = compile(`stream { template #kind=dialogue { text ${part} } }`);
-      return marked.filter((_, i) => messages[i]!.includes("`#clear` has no effect inside a stream"));
+      return marked.filter((_, i) => messages[i] === coded("ignored-stream-clear"));
     };
     expect(marked("#gap={gap} #clear")).toEqual(["#clear"]);
     expect(marked("#clear={gap} #width=5")).toEqual(["#clear={gap}"]);

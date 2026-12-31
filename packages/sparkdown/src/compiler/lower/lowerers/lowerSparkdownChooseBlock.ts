@@ -24,14 +24,14 @@ import {
 } from "../memo/statementShape";
 import { wrapInWeave } from "../weave/blockWrappers";
 import { statementSource } from "../weave/debugMetadata";
-import { labelBetweenOptionsMessage } from "../../diagnostics/compilerDiagnostics";
-import { ErrorType } from "../../../inkjs/compiler/Parser/ErrorType";
 import {
   chooseOptions,
   holdsOption,
   labelsBeforeNextBlockOption,
   optionBodyEnd,
 } from "../../syntax/alternators";
+import { report } from "../../diagnostics/defineDiagnostics.ts";
+import diagnostics from "./lowerSparkdownChooseBlock.diagnostics.ts";
 
 type ChooseOptions = ReturnType<typeof chooseOptions>;
 
@@ -167,8 +167,7 @@ function reportLabelsBetweenOptions(
     .map((label) => {
       const name = getDescendent("LabelDeclarationName", label);
       return {
-        message: labelBetweenOptionsMessage(name ? ctx.read(name.from, name.to) : ""),
-        severity: ErrorType.Error,
+        report: report(diagnostics["label-between-options"], { name: name ? ctx.read(name.from, name.to) : "" }),
         source: statementSource(label, ctx),
       };
     });

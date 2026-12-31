@@ -2,11 +2,11 @@ import { describe, expect, test } from "vitest";
 import { SparkdownCompiler } from "../../src/compiler/SparkdownCompiler";
 import { getParser } from "./grammarSnapshot";
 import { compareEnginesFull, formatDivergences } from "./scopeEquality";
-import { reportText } from "../reportText";
+import { coded, reportText } from "../reportText";
 
 const URI = "inmemory:///main.sd";
 const NO_NAME =
-  "An option of a `match` needs a name: write `| value => ...`, or `| other => ...` for every other value";
+  coded("unnamed-match-option");
 
 const problemsOf = (text: string) => {
   const compiler = new SparkdownCompiler();
@@ -95,12 +95,12 @@ describe("an option of a `match` with no name is an error at that option (I-3913
 
   test("a set with no option shows the new form", () => {
     const messages = problemsOf(inScene("match v", "end")).map(({ message }) => message);
-    expect(messages).toContain("A `match` needs at least one arm, written `| value => ...`");
+    expect(messages).toContain(coded("alternator-without-options", { alternator: "match" }));
   });
 
   test("a line before the first option shows the new form", () => {
     const messages = problemsOf(inScene("match v", "  Stray.", "  | 1 => One.", "end")).map(({ message }) => message);
-    expect(messages).toEqual(["This line is in no arm of the `match`: an arm starts with `|`, as in `| 1 => One.`"]);
+    expect(messages).toEqual([coded("line-outside-arms", { alternator: "match" })]);
   });
 });
 

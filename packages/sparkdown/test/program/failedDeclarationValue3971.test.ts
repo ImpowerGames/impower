@@ -12,10 +12,10 @@ import {
   storyBeats,
   type RecordingContext,
 } from "./programHarness";
-import { coded, reportText } from "../reportText";
+import { coded, isCoded, reportText } from "../reportText";
 
 const OTHER_URI = "inmemory:///other.sd";
-const RAN = "This starting value raised an error when it ran: ";
+const ran = (raised: string) => coded("error-in-starting-value", { raised });
 
 let logged: unknown[][];
 
@@ -56,7 +56,7 @@ describe("a define property whose value fails when the program is built", () => 
     const text = `define character.hero {\n  my_group = { sub_key = a - b }\n}\n${scene("A coin.")}`;
     const { program } = compileScript(text);
     expect(errorsIn(program)).toEqual([
-      ["1:25-1:30", `${RAN}attempt to perform arithmetic (sub) on nil`],
+      ["1:25-1:30", ran("attempt to perform arithmetic (sub) on nil")],
     ]);
     expect(recorded(text, context)).toEqual({
       lines: ["A coin.\n"],
@@ -76,7 +76,7 @@ describe("a define property whose value fails when the program is built", () => 
   ])("that reads a definition %s keeps the program and only the compiler's own errors", ([, texts, at, shown, unread], context) => {
     for (const seedBuiltinsIntoStory of [true, false]) {
       const { program } = programCompiler(texts, { seedBuiltinsIntoStory }).compile();
-      expect(errorsIn(program)).toEqual(unread ? [[at, `${RAN}attempt to index nil with '${unread}'`]] : []);
+      expect(errorsIn(program)).toEqual(unread ? [[at, ran(`attempt to index nil with '${unread}'`)]] : []);
       expect(errorsIn(program, OTHER_URI)).toEqual([]);
       expect(program.chunks).toBeDefined();
     }
@@ -89,7 +89,7 @@ describe("a define property whose value fails when the program is built", () => 
   it("is one error on the expression when it stands on the line after its `=`", () => {
     const { program } = compileScript(`define character.hero {\n  bag {\n    coins =\n      1 - nil\n  }\n}\n${scene("A.")}`);
     expect(errorsIn(program)).toEqual([
-      ["3:6-3:13", `${RAN}attempt to perform arithmetic (sub) on number and nil`],
+      ["3:6-3:13", ran("attempt to perform arithmetic (sub) on number and nil")],
     ]);
   });
 
@@ -103,7 +103,7 @@ describe("a define property whose value fails when the program is built", () => 
   ])("has only the syntax errors of a value the compiler could not read: %j", (declaration, ranges) => {
     const { program } = compileScript(declaration + scene("A."));
     expect(program.chunks).toBeDefined();
-    expect(errorsIn(program).filter(([, message]) => message!.startsWith(RAN))).toEqual([]);
+    expect(errorsIn(program).filter(([, message]) => isCoded(message!, "error-in-starting-value"))).toEqual([]);
     expect(errorsIn(program).map(([range]) => range)).toEqual(expect.arrayContaining(ranges));
   });
 
@@ -188,7 +188,7 @@ describe("a property of an override or a replace whose value fails when the prog
 describe("a definition with one property that names nothing and another whose value cannot be worked out", () => {
   const reportsOf = (text: string) =>
     (compileScript(text).program.diagnostics?.[MAIN_URI] ?? [])
-      .filter((d) => (/^(?:(?:unresolved|refused)-path|unreadable-property-value)/.test(String(d.code)) || /^This starting value/.test(reportText(d))))
+      .filter((d) => /^(?:(?:unresolved|refused)-path|unreadable-property-value|error-in-starting-value)/.test(String(d.code)))
       .map((d) => [d.range.start.line, d.severity, reportText(d)])
       .sort(([a], [b]) => Number(a) - Number(b));
 
@@ -225,7 +225,7 @@ describe("a definition with one property that names nothing and another whose va
     ].join("\n");
     expect(reportsOf(text)).toEqual([
       [5, 2, coded("unresolved-path", { path: "nowhere.thing" })],
-      [7, 1, `${RAN}attempt to concatenate number with nil`],
+      [7, 1, ran("attempt to concatenate number with nil")],
     ]);
     expect(recorded(text, context)).toEqual({
       lines: ["7 8 9\n"],
@@ -268,7 +268,7 @@ describe("a store whose value fails when the program is built", () => {
   it("is one error on its value, and gives a program that plays", (context) => {
     const text = `store h = setmetatable({}, {})()\n${scene("A coin.")}`;
     const { program } = compileScript(text);
-    expect(errorsIn(program)).toEqual([["0:10-0:32", `${RAN}attempt to call a table value`]]);
+    expect(errorsIn(program)).toEqual([["0:10-0:32", ran("attempt to call a table value")]]);
     expect(recorded(text, context)).toEqual({
       lines: ["A coin.\n"],
       raised: ["1: attempt to call a table value"],
@@ -339,7 +339,7 @@ describe("a store whose value fails when the program is built", () => {
 
   it("is reported beside another error on its line that is not on its value", () => {
     const { program } = compileScript(`store a, b = 1 - nil, function() return 1 + end\n${scene("A.")}`);
-    expect(errorsIn(program).filter(([, message]) => message!.startsWith(RAN)).map(([range]) => range)).toEqual([
+    expect(errorsIn(program).filter(([, message]) => isCoded(message!, "error-in-starting-value")).map(([range]) => range)).toEqual([
       "0:13-0:20",
     ]);
   });
@@ -352,7 +352,7 @@ describe("a statement that is no declaration's value and fails when the program 
       "inmemory:///broken.sdm": 'local a = 1\nerror("bad")\n',
     };
     const { program } = programCompiler(texts).compile();
-    expect(errorsIn(program)).toEqual([["1:0-1:12", "This statement raised an error when it ran: bad"]]);
+    expect(errorsIn(program)).toEqual([["1:0-1:12", coded("error-in-statement", { raised: "bad" })]]);
     expect(recorded(texts, context)).toEqual({ lines: ["1 2\n"], raised: ["1: bad"] });
   });
 });

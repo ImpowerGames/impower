@@ -25,9 +25,9 @@ describe("a run file whose code raises while the declarations run (I-3890)", () 
     const raisedOn = () =>
       sent.mock.calls
         .filter(([method, params]) => method === "textDocument/publishDiagnostics" && (params as { uri: string }).uri === BOOM)
-        .map(([, params]) => (params as { diagnostics: { message: string; range: { start: { line: number } } }[] }).diagnostics)
+        .map(([, params]) => (params as { diagnostics: { code: string; range: { start: { line: number } } }[] }).diagnostics)
         .at(-1)
-        ?.filter((d) => d.message === "This line raised an error when it ran: boom")
+        ?.filter((d) => d.code === "error-on-line")
         .map((d) => d.range.start.line);
     const owner = () => (workspace as any)._lastPublishedDiagnostics.get(BOOM)?.owner;
 

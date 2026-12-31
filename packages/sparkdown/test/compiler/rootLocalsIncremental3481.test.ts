@@ -323,7 +323,7 @@ const EDITS: [label: string, find: string, insert: string][] = [
   ["dialogue inside a nested choose block", "Tell me more", "No"],
   ["dialogue inside a then clause", "So that was it", "So that was all of it"],
   ["dialogue inside a loop", "Counting", "Still counting"],
-  ["dialogue inside a block nested in a loop", "More than one", "Two"],
+  ["dialogue inside a block nested in a loop", "More than one, {nested}", "Two, {nested}"],
   ["dialogue outside every block", "The tide is out", "The tide is in again"],
   ["an added declaration", "  & local seen, boats", "  & local tide = 1\n  & local seen, boats"],
   ["an added declaration inside a choice", "      & trust = trust + asked\n", "      & local extra = 1\n      & trust = trust + asked\n"],

@@ -2,12 +2,12 @@ import { afterEach, beforeAll, describe, expect, it, vi } from "vitest";
 import { buildBeatsFixture } from "../../../../scripts/bench/preview-fixture.mjs";
 import type { SparkdownCompiler } from "../../src/compiler/SparkdownCompiler";
 import type { SparkProgram } from "../../src/compiler/types/programTypes";
-import { unsupportedConstructMessage } from "../../src/compiler/story/unsupportedConstructMessage";
 import { ParsedObject } from "../../src/inkjs/compiler/Parser/ParsedHierarchy/Object";
 import { Story } from "../../src/inkjs/compiler/Parser/ParsedHierarchy/Story";
 import { parsedChildren } from "../../src/compiler/lower/weave/parsedChildren";
 import { ProgramResolver } from "../../src/program/ProgramResolver";
 import { describeRoot, errorsOf, MAIN_URI, programCompiler } from "./programHarness";
+import { coded } from "../reportText";
 
 const CHARACTERS = "inmemory:///scripts/characters.sd";
 
@@ -222,7 +222,7 @@ describe("a compile with statement chunks on", () => {
     expect(s.program.chunks).toBeDefined();
     const external = cold({ [MAIN_URI]: "external ext(a)\nscene start\n  ~ ext(1)\n  Line.\nend\n" });
     expect(external.chunks).toBeUndefined();
-    expect(errorsOf(external)).toContainEqual([0, unsupportedConstructMessage("external")]);
+    expect(errorsOf(external)).toContainEqual([0, coded("unsupported-external")]);
   });
 });
 

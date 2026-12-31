@@ -1,7 +1,6 @@
 import { getDescendent } from "@impower/textmate-grammar-tree/src/tree/utils/getDescendent";
 import { type SyntaxNode } from "@lezer/common";
-import type { Reported } from "../../types/diagnosticTypes";
-import { ErrorType } from "../../types/Error";
+import { report, type Reported } from "../../diagnostics/defineDiagnostics.ts";
 import { firstDescendant } from "../../syntax/cstTraversal";
 import { isSyntaxTrivia, lineBreakValues } from "../../syntax/luauTreeHelpers";
 import { recordDroppedEntries, type DroppedEntry } from "../../syntax/layoutStreams";
@@ -39,6 +38,7 @@ import {
   readComponentArgs,
   readParts,
 } from "./sparkleExpressions";
+import diagnostics from "./sparkleBody.diagnostics.ts";
 
 function buildBodyEntries(content: SyntaxNode | null, ctx: LowerContext): BodyNode[] {
   if (!content) return [];
@@ -76,7 +76,7 @@ function buildBracedEntries(container: SyntaxNode, ctx: LowerContext): BodyNode[
       const name = sparkleElementParts(entry).name;
       if (element.kind === "element" && element.tag === TEMPLATE_TAG && name) {
         if (!owner) {
-          warnAt(name.from, name.to, TEMPLATE_OUTSIDE, ctx);
+          warnAt(name.from, name.to, report(diagnostics["template-outside-stream"]), ctx);
           continue;
         }
         const parts = [...sparklePartNodes(entry), ...continuationPartNodes(entry.from, ctx)];
@@ -110,26 +110,26 @@ function buildBracedElement(node: SyntaxNode, ctx: LowerContext): BodyNode {
   };
   const named = slotName ? { name: ctx.read(slotName.from, slotName.to) } : {};
   if (tag === "slot") {
-    const takes = ctx.sparkleSlots?.kind === "layout" ? LAYOUT_SLOT_TAKES : SLOT_HEAD_TAKES.slot;
-    reportSlotHeadParts("slot", takes, args, parts, ctx);
-    if (written) warnAt(written.from, written.to, `${takes}, so this block is ignored.`, ctx);
+    const head = ctx.sparkleSlots?.kind === "layout" ? "layout-slot" : "slot";
+    reportSlotHeadParts(head, args, parts, ctx);
+    if (written) warnAt(written.from, written.to, report(diagnostics[`ignored-${head}-block`]), ctx);
     return { kind: "slot", ...named, ...readSlotList({ word: name!, name: slotName, list }, ctx) };
   }
   if (tag === "fill") {
-    reportSlotHeadParts("fill", SLOT_HEAD_TAKES.fill, args, parts, ctx);
+    reportSlotHeadParts("fill", args, parts, ctx);
     return { kind: "fill", ...named, children: buildBlockEntries() };
   }
   const read = readParts(parts, ctx);
   if (TEMPLATED_TAGS.has(tag)) {
     const sub = buildBlockEntries();
     if (read.content && name) {
-      warnAt(name.from, name.to, TEXT_IGNORED[tag]!, ctx);
+      warnAt(name.from, name.to, report(diagnostics[tag === "cast" ? "ignored-cast-text" : "ignored-stream-text"]), ctx);
     }
     for (const word of blockContent ? streamIgnoredEntries(blockContent, ctx) : []) {
-      warnAt(word.from, word.to, entryIgnored(tag, word.text), ctx);
+      warnAt(word.from, word.to, report(diagnostics["ignored-entry"], { element: tag, word: word.text }), ctx);
     }
     for (const prop of blockContent && tag === "stream" ? streamClearProps(blockContent, ctx) : []) {
-      warnAt(prop.from, sparkleClosureAttributeEnd(prop), STREAM_CLEAR_IGNORED, ctx);
+      warnAt(prop.from, sparkleClosureAttributeEnd(prop), report(diagnostics["ignored-stream-clear"]), ctx);
     }
     return recordDroppedEntries(
       {
@@ -164,14 +164,11 @@ function buildBracedElement(node: SyntaxNode, ctx: LowerContext): BodyNode {
   return element;
 }
 
-const SLOT_HEAD_TAKES = {
-  slot: "A `slot` takes a name and nothing else, as in `slot footer`",
-  fill: "A `fill` takes a name and its `{ … }` block and nothing else, as in `fill footer { … }`",
-};
+type SlotHead = "slot" | "layout-slot" | "fill";
 
-const LAYOUT_SLOT_TAKES = "A `slot` in a layout takes its list and nothing else, as in `slot { home | settings }`";
+type HeadPart = "class" | "prop" | "event" | "text" | "values";
 
-const HEAD_PART_LABELS: Readonly<Record<string, string>> = {
+const HEAD_PARTS: Readonly<Record<string, HeadPart>> = {
   LuauSparkleElementClass: "class",
   LuauSparklePropAttribute: "prop",
   LuauSparklePropClosureAttribute: "prop",
@@ -185,47 +182,32 @@ const HEAD_PART_LABELS: Readonly<Record<string, string>> = {
 };
 
 function reportSlotHeadParts(
-  tag: "slot" | "fill",
-  takes: string,
+  head: SlotHead,
   args: SyntaxNode | null,
   parts: SyntaxNode[],
   ctx: LowerContext,
 ): void {
-  const report = (part: SyntaxNode, label: string) => {
+  const reportPart = (part: SyntaxNode, kind: HeadPart) => {
     const to = sparkleClosureAttributeEnd(part);
     const written = ctx.read(part.from, to);
     const from = part.from + written.length - written.trimStart().length;
-    const name = label === "prop" ? sparkleAttributeName(part) : null;
-    const swaps = tag === "slot" && !!name && ctx.read(name.from, name.to).trim() === SWAP;
+    const name = kind === "prop" ? sparkleAttributeName(part) : null;
+    const swaps = head !== "fill" && !!name && ctx.read(name.from, name.to).trim() === SWAP;
     const end = from + written.trim().length;
     if (swaps) ctx.diagnostics?.push({ report: misplacedSwap(), source: makeSource(from, end, ctx) });
-    else warnAt(from, end, `${takes}, so this ${label} is ignored.`, ctx);
+    else warnAt(from, end, report(diagnostics[`ignored-${head}-${kind}`]), ctx);
   };
   const walk = (part: SyntaxNode) => {
-    const label = HEAD_PART_LABELS[part.name];
-    if (label) {
-      report(part, label);
+    const kind = HEAD_PARTS[part.name];
+    if (kind) {
+      reportPart(part, kind);
       return;
     }
     for (let child = part.firstChild; child; child = child.nextSibling) walk(child);
   };
-  if (args) report(args, "list of values");
+  if (args) reportPart(args, "values");
   parts.forEach(walk);
 }
-
-const TEXT_IGNORED: Readonly<Record<string, string>> = {
-  stream: "A stream shows the lines that go to it, so text written on the stream itself is ignored.",
-  cast: "A cast shows the pictures and names that go to it, so text written on the cast itself is ignored.",
-};
-
-const entryIgnored = (tag: string, word: string) =>
-  `A ${tag} makes its entries from the \`template\` elements written directly inside it, so this \`${word}\` is ignored.`;
-
-const TEMPLATE_OUTSIDE =
-  "A `template` makes entries only when it is written directly inside a `stream` or a `cast`, so this one is ignored.";
-
-const STREAM_CLEAR_IGNORED =
-  "A stream entry keeps its content for as long as the entry stays, so `#clear` has no effect inside a stream.";
 
 const STREAM_CLEAR_PROP = nodeNameSet([
   "LuauSparklePropAttribute",
@@ -291,11 +273,8 @@ function streamIgnoredEntries(
   return ignored;
 }
 
-export function warnAt(from: number, to: number, worded: Reported | string, ctx: LowerContext): void {
-  const source = makeSource(from, to, ctx);
-  ctx.diagnostics?.push(
-    typeof worded === "string" ? { message: worded, severity: ErrorType.Warning, source } : { report: worded, source },
-  );
+export function warnAt(from: number, to: number, reported: Reported, ctx: LowerContext): void {
+  ctx.diagnostics?.push({ report: reported, source: makeSource(from, to, ctx) });
 }
 
 const IF_CONTENT = nodeNameSet(["LuauSparkleBlockIf_content"]);

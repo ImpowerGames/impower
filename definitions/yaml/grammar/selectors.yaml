@@ -49,6 +49,26 @@ variables:
     - '[{{SELECTOR_WORD_CHAR}}]'
     - '{{SELECTOR_WORD_PART_START}}'
 
+  # lookaround: in the formula of `@nth_child(…)`, `ParameterStringIdentifier` reads a longer name that holds the word (`x@NaN`, `Infinity-x`), and `SelectorCssWord` and `SelectorOpaquePunctuation` read the text a `.` joins to it. `NumericLiteral` is tried before them, since it must win at the word alone, so the word's rule refuses both itself.
+  BEFORE_KEYWORD: (?<!{{LONGER_NAME_BEHIND}}){{SPREAD_OR_NO_DOT_BEHIND}}
+
+  # lookaround: as BEFORE_KEYWORD, for the text after the word.
+  AFTER_KEYWORD: (?!{{IDENTIFIER_GOES_ON}}){{SPREAD_OR_NO_DOT_AHEAD}}
+
+  LONGER_NAME_BEHIND:
+    - '[{{IDENTIFIER_END_CHAR}}]'
+    - '[{{IDENTIFIER_END_CHAR}}][@]'
+
+  # lookaround: as BEFORE_KEYWORD.
+  SPREAD_OR_NO_DOT_BEHIND:
+    - (?<=[.]{3})
+    - (?<![.])
+
+  # lookaround: as BEFORE_KEYWORD, for the text after the word.
+  SPREAD_OR_NO_DOT_AHEAD:
+    - (?=[.]{3})
+    - (?![.])
+
 repository:
   SelectorPropertyNamePart:
     patterns: [
@@ -420,6 +440,32 @@ repository:
     patterns: [SelectorValueParameters, ParameterStringIdentifier, SelectorOpaquePart]
     end: (?<#ExtraWhitespace>{{WS}}*){{#PunctuationParenClose}}
     stopBefore: $
+
+  CustomComponentName:
+    tag: className
+    name: entity.name.type.class.view.sd
+    match: '{{IDENTIFIER}}'
+
+  NumericLiteral:
+    patterns: [NumberLiteral, NumericConstantLiteral]
+
+  NumberLiteral:
+    tag: number
+    name: constant.numeric.sd
+    match: '[-]?(\d*[.])?\d+'
+
+  NumericConstantLiteral:
+    patterns: [Infinity, NaN]
+
+  Infinity:
+    tag: atom
+    name: constant.language.infinity.sd
+    match: '{{BEFORE_KEYWORD}}Infinity{{AFTER_KEYWORD}}'
+
+  NaN:
+    tag: atom
+    name: constant.language.nan.sd
+    match: '{{BEFORE_KEYWORD}}NaN{{AFTER_KEYWORD}}'
 
 variants:
   SelectorLine:

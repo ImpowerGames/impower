@@ -69,7 +69,7 @@
    ],
    "rt": [],
    "diags": [
-    "1@5:20-5:25 {\"kind\":\"markdown\",\"value\":\"Unexpected `[[x]]` after this divert's target.\"}"
+    "1@5:20-5:25 text-after-divert-target {\"text\":\"[[x]]\"}"
    ],
    "scopes": "e2c6012c"
   },
@@ -537,7 +537,7 @@
     "RUNTIME ERROR: 'main' line 5: Found tunnel onwards statement (->->), when expected end of flow (-> END or choice)"
    ],
    "diags": [
-    "1@4:13-4:20 {\"kind\":\"markdown\",\"value\":\"Unexpected `*a*@ <-` after this divert's arrow.\"}"
+    "1@4:13-4:20 text-after-divert-arrow {\"text\":\"*a*@ <-\"}"
    ],
    "scopes": "ed20538e"
   },
@@ -677,7 +677,7 @@
     "RUNTIME ERROR: 'main' line 6: Found tunnel onwards statement (->->), when expected end of flow (-> END or choice)"
    ],
    "diags": [
-    "1@5:19-5:43 {\"kind\":\"markdown\",\"value\":\"Unexpected `->->{t[1]} a {\\\"[\\\"} {\\\"[\\\"}` after this divert's arrow.\"}"
+    "1@5:19-5:43 text-after-divert-arrow {\"text\":\"->->{t[1]} a {\\\"[\\\"} {\\\"[\\\"}\"}"
    ],
    "scopes": "c71d7be4"
   },
@@ -747,7 +747,7 @@
    ],
    "rt": [],
    "diags": [
-    "1@5:17-5:20 {\"kind\":\"markdown\",\"value\":\"Unexpected `} \\\\` after this divert's arrow.\"}",
+    "1@5:17-5:20 text-after-divert-arrow {\"text\":\"} \\\\\"}",
     "2@5:12-5:14 unknown-tag {\"tag\":\"\"}"
    ],
    "scopes": "027a7240"
@@ -787,7 +787,7 @@
    ],
    "rt": [],
    "diags": [
-    "1@4:26-4:29 {\"kind\":\"markdown\",\"value\":\"Unexpected `= [` after this divert's arrow.\"}"
+    "1@4:26-4:29 text-after-divert-arrow {\"text\":\"= [\"}"
    ],
    "scopes": "c0b5b966"
   },
@@ -903,7 +903,7 @@
    "rt": [],
    "diags": [
     "2@5:18-5:19 unresolved-name {\"name\":\"x\",\"type\":\"image\"}",
-    "2@5:6-5:32 {\"kind\":\"markdown\",\"value\":\"Blank choice - if you intended a default fallback choice, use the `* ->` syntax\"}"
+    "2@5:6-5:32 blank-choice"
    ],
    "scopes": "366b30ac"
   },
@@ -922,7 +922,7 @@
    ],
    "rt": [],
    "diags": [
-    "1@5:20-5:21 {\"kind\":\"markdown\",\"value\":\"Unexpected `]` after this divert's target.\"}"
+    "1@5:20-5:21 text-after-divert-target {\"text\":\"]\"}"
    ],
    "scopes": "4fc1f4c1"
   },
@@ -961,7 +961,7 @@
    ],
    "rt": [],
    "diags": [
-    "1@4:33-4:38 {\"kind\":\"markdown\",\"value\":\"Unexpected `*a*<-` after this divert's arrow.\"}"
+    "1@4:33-4:38 text-after-divert-arrow {\"text\":\"*a*<-\"}"
    ],
    "scopes": "b5294a4d"
   },
@@ -1016,7 +1016,7 @@
    "rt": [],
    "diags": [
     "1@4:15-4:16 {\"kind\":\"markdown\",\"value\":\"Malformed interpolated string; did you forget to add a `}`?\"}",
-    "1@4:19-4:21 {\"kind\":\"markdown\",\"value\":\"Unexpected `<>` after this divert's arrow.\"}"
+    "1@4:19-4:21 text-after-divert-arrow {\"text\":\"<>\"}"
    ],
    "scopes": "96087551"
   },
@@ -1083,7 +1083,7 @@
    "rt": [],
    "diags": [
     "1@4:12-4:13 {\"kind\":\"markdown\",\"value\":\"Malformed interpolated string; did you forget to add a `}`?\"}",
-    "2@4:4-4:13 {\"kind\":\"markdown\",\"value\":\"Choice is completely empty. Interpreting as a default fallback choice. Add a divert arrow to remove this warning: * ->\"}"
+    "2@4:4-4:13 empty-choice"
    ],
    "scopes": "303a62e9"
   },
@@ -1123,7 +1123,7 @@
    ],
    "rt": [],
    "diags": [
-    "1@4:16-4:19 {\"kind\":\"markdown\",\"value\":\"Unexpected `\\\\\\\\]` after this divert's arrow.\"}"
+    "1@4:16-4:19 text-after-divert-arrow {\"text\":\"\\\\\\\\]\"}"
    ],
    "scopes": "2f94bc08"
   },
@@ -1170,7 +1170,7 @@
    "runs": [],
    "rt": [],
    "diags": [
-    "1@5:10-5:13 {\"kind\":\"markdown\",\"value\":\"Unexpected `{ -` after this divert's arrow.\"}"
+    "1@5:10-5:13 text-after-divert-arrow {\"text\":\"{ -\"}"
    ],
    "scopes": "92424416"
   },
@@ -1236,7 +1236,7 @@
    ],
    "rt": [],
    "diags": [
-    "1@4:13-4:21 {\"kind\":\"markdown\",\"value\":\"Unexpected `[[x]] ..` after this divert's arrow.\"}"
+    "1@4:13-4:21 text-after-divert-arrow {\"text\":\"[[x]] ..\"}"
    ],
    "scopes": "ff6d7e0c"
   },
@@ -1267,8 +1267,8 @@
     "RUNTIME ERROR: 'main' line 4: Found tunnel onwards statement (->->), when expected end of flow (-> END or choice)"
    ],
    "diags": [
-    "1@4:11-4:17 {\"kind\":\"markdown\",\"value\":\"Unexpected `= .. [` after this divert's arrow.\"}",
-    "4@5:0-6:10 {\"kind\":\"markdown\",\"value\":\"Unreachable statement detected.\"}"
+    "1@4:11-4:17 text-after-divert-arrow {\"text\":\"= .. [\"}",
+    "4@5:0-6:10 unreachable-statement"
    ],
    "scopes": "8b83f86b"
   },
@@ -1358,7 +1358,7 @@
    ],
    "rt": [],
    "diags": [
-    "1@4:24-4:38 {\"kind\":\"markdown\",\"value\":\"Unexpected `[a] {t[1]} {x}` after this divert's target.\"}"
+    "1@4:24-4:38 text-after-divert-target {\"text\":\"[a] {t[1]} {x}\"}"
    ],
    "scopes": "ba5eb2ff"
   },
@@ -1464,7 +1464,7 @@
    ],
    "rt": [],
    "diags": [
-    "1@4:18-4:21 {\"kind\":\"markdown\",\"value\":\"Unexpected `[a]` after this divert's target.\"}"
+    "1@4:18-4:21 text-after-divert-target {\"text\":\"[a]\"}"
    ],
    "scopes": "caef1b45"
   },
@@ -1588,7 +1588,7 @@
    "runs": [],
    "rt": [],
    "diags": [
-    "1@4:15-4:19 {\"kind\":\"markdown\",\"value\":\"Unexpected `home` after this divert's target.\"}"
+    "1@4:15-4:19 text-after-divert-target {\"text\":\"home\"}"
    ],
    "scopes": "3c5af99a"
   },
@@ -1600,7 +1600,7 @@
    "runs": [],
    "rt": [],
    "diags": [
-    "1@4:14-4:15 {\"kind\":\"markdown\",\"value\":\"Unexpected `=` after this divert's arrow.\"}",
+    "1@4:14-4:15 text-after-divert-arrow {\"text\":\"=\"}",
     "2@4:9-4:10 unresolved-name {\"name\":\"x\",\"type\":\"image\"}"
    ],
    "scopes": "8f0855ec"
@@ -1708,8 +1708,8 @@
    ],
    "diags": [
     "1@4:15-4:16 {\"kind\":\"markdown\",\"value\":\"target not found: `-> a`\"}",
-    "1@4:17-4:23 {\"kind\":\"markdown\",\"value\":\"Unexpected `\\\\[ [\\\\[` after this divert's target.\"}",
-    "2@4:4-4:25 {\"kind\":\"markdown\",\"value\":\"Blank choice - if you intended a default fallback choice, use the `* ->` syntax\"}"
+    "1@4:17-4:23 text-after-divert-target {\"text\":\"\\\\[ [\\\\[\"}",
+    "2@4:4-4:25 blank-choice"
    ],
    "scopes": "ca2ee5fe"
   },
@@ -1845,7 +1845,7 @@
    ],
    "rt": [],
    "diags": [
-    "1@4:17-4:20 {\"kind\":\"markdown\",\"value\":\"Unexpected `|'>` after this divert's arrow.\"}"
+    "1@4:17-4:20 text-after-divert-arrow {\"text\":\"|'>\"}"
    ],
    "scopes": "bdc1a40d"
   },
@@ -1924,7 +1924,7 @@
    ],
    "rt": [],
    "diags": [
-    "1@4:20-4:21 {\"kind\":\"markdown\",\"value\":\"Unexpected `=` after this divert's arrow.\"}",
+    "1@4:20-4:21 text-after-divert-arrow {\"text\":\"=\"}",
     "2@4:10-4:12 unknown-tag {\"tag\":\"\"}"
    ],
    "scopes": "a8df591c"
@@ -2036,7 +2036,7 @@
    "runs": [],
    "rt": [],
    "diags": [
-    "1@5:16-5:24 {\"kind\":\"markdown\",\"value\":\"Unexpected `*a*{\\\"[\\\"}` after this divert's target.\"}"
+    "1@5:16-5:24 text-after-divert-target {\"text\":\"*a*{\\\"[\\\"}\"}"
    ],
    "scopes": "6b271804"
   },
@@ -2155,7 +2155,7 @@
    "runs": [],
    "rt": [],
    "diags": [
-    "1@4:20-4:30 {\"kind\":\"markdown\",\"value\":\"Unexpected `\\\\[ ( ] | \\\\` after this divert's target.\"}"
+    "1@4:20-4:30 text-after-divert-target {\"text\":\"\\\\[ ( ] | \\\\\"}"
    ],
    "scopes": "e10d4fb6"
   },
@@ -2212,7 +2212,7 @@
    "runs": [],
    "rt": [],
    "diags": [
-    "1@4:15-4:36 {\"kind\":\"markdown\",\"value\":\"Unexpected `<> [a] ->-> [] {t[1]}` after this divert's target.\"}"
+    "1@4:15-4:36 text-after-divert-target {\"text\":\"<> [a] ->-> [] {t[1]}\"}"
    ],
    "scopes": "ccda4bd8"
   },
@@ -2226,8 +2226,8 @@
     "RUNTIME ERROR: 'main' line 5: Tried to divert to a target from a variable, but the variable (x) didn't contain a divert target, it contained 'true'."
    ],
    "diags": [
-    "1@4:19-4:26 {\"kind\":\"markdown\",\"value\":\"Malformed string; did you forget to finish it?\"}",
-    "1@4:19-4:26 {\"kind\":\"markdown\",\"value\":\"Unexpected `\\\"->->..` after this divert's target.\"}"
+    "1@4:19-4:26 text-after-divert-target {\"text\":\"\\\"->->..\"}",
+    "1@4:19-4:26 {\"kind\":\"markdown\",\"value\":\"Malformed string; did you forget to finish it?\"}"
    ],
    "scopes": "b7f019d9"
   },
@@ -2257,7 +2257,7 @@
    "runs": [],
    "rt": [],
    "diags": [
-    "1@4:14-4:25 {\"kind\":\"markdown\",\"value\":\"Unexpected `Go[a]{t[1]}` after this divert's target.\"}"
+    "1@4:14-4:25 text-after-divert-target {\"text\":\"Go[a]{t[1]}\"}"
    ],
    "scopes": "d912c292"
   },
@@ -2271,7 +2271,7 @@
     "RUNTIME ERROR: 'main' line 5: Divert target not found."
    ],
    "diags": [
-    "1@4:12-4:19 {\"kind\":\"markdown\",\"value\":\"Unexpected `Go #tag` after this divert's target.\"}",
+    "1@4:12-4:19 text-after-divert-target {\"text\":\"Go #tag\"}",
     "1@4:9-4:11 {\"kind\":\"markdown\",\"value\":\"target not found: `-> Go`\"}"
    ],
    "scopes": "619dfaa2"
@@ -2680,7 +2680,7 @@
    ],
    "rt": [],
    "diags": [
-    "1@5:21-5:30 {\"kind\":\"markdown\",\"value\":\"Unexpected `' [[x]] a` after this divert's arrow.\"}"
+    "1@5:21-5:30 text-after-divert-arrow {\"text\":\"' [[x]] a\"}"
    ],
    "scopes": "3d0adaed"
   },
@@ -2760,8 +2760,8 @@
    "runs": [],
    "rt": [],
    "diags": [
-    "2@4:4-4:14 {\"kind\":\"markdown\",\"value\":\"Blank choice - if you intended a default fallback choice, use the `* ->` syntax\"}",
-    "2@4:4-4:14 {\"kind\":\"markdown\",\"value\":\"Choice is completely empty. Interpreting as a default fallback choice. Add a divert arrow to remove this warning: * ->\"}"
+    "2@4:4-4:14 blank-choice",
+    "2@4:4-4:14 empty-choice"
    ],
    "scopes": "3a7a89ca"
   },
@@ -3022,7 +3022,7 @@
    ],
    "rt": [],
    "diags": [
-    "1@5:30-5:32 {\"kind\":\"markdown\",\"value\":\"Unexpected `}:` after this divert's arrow.\"}"
+    "1@5:30-5:32 text-after-divert-arrow {\"text\":\"}:\"}"
    ],
    "scopes": "658499df"
   },
@@ -3060,7 +3060,7 @@
    ],
    "rt": [],
    "diags": [
-    "1@4:18-4:23 {\"kind\":\"markdown\",\"value\":\"Unexpected `]home` after this divert's arrow.\"}"
+    "1@4:18-4:23 text-after-divert-arrow {\"text\":\"]home\"}"
    ],
    "scopes": "2006f32f"
   },
@@ -3079,7 +3079,7 @@
    ],
    "rt": [],
    "diags": [
-    "1@5:13-5:22 {\"kind\":\"markdown\",\"value\":\"Unexpected `( _u_ ] =` after this divert's arrow.\"}"
+    "1@5:13-5:22 text-after-divert-arrow {\"text\":\"( _u_ ] =\"}"
    ],
    "scopes": "5575c598"
   },
@@ -3212,7 +3212,7 @@
    "rt": [],
    "diags": [
     "1@4:12-4:13 {\"kind\":\"markdown\",\"value\":\"Malformed interpolated string; did you forget to add a `}`?\"}",
-    "2@4:4-4:13 {\"kind\":\"markdown\",\"value\":\"Choice is completely empty. Interpreting as a default fallback choice. Add a divert arrow to remove this warning: * ->\"}"
+    "2@4:4-4:13 empty-choice"
    ],
    "scopes": "303a62e9"
   },
@@ -3302,7 +3302,7 @@
    ],
    "rt": [],
    "diags": [
-    "1@5:18-5:37 {\"kind\":\"markdown\",\"value\":\"Unexpected `#tag -> next {\\\"->\\\"}` after this divert's target.\"}"
+    "1@5:18-5:37 text-after-divert-target {\"text\":\"#tag -> next {\\\"->\\\"}\"}"
    ],
    "scopes": "bf17e111"
   },
@@ -3369,7 +3369,7 @@
    "runs": [],
    "rt": [],
    "diags": [
-    "2@4:4-4:12 {\"kind\":\"markdown\",\"value\":\"Blank choice - if you intended a default fallback choice, use the `* ->` syntax\"}"
+    "2@4:4-4:12 blank-choice"
    ],
    "scopes": "2f6a78ea"
   },
@@ -3390,7 +3390,7 @@
    ],
    "rt": [],
    "diags": [
-    "1@4:14-4:25 {\"kind\":\"markdown\",\"value\":\"Unexpected `{x} {\\\"[\\\"} [` after this divert's arrow.\"}"
+    "1@4:14-4:25 text-after-divert-arrow {\"text\":\"{x} {\\\"[\\\"} [\"}"
    ],
    "scopes": "ac171f89"
   },
@@ -3499,7 +3499,7 @@
    ],
    "rt": [],
    "diags": [
-    "1@4:23-4:24 {\"kind\":\"markdown\",\"value\":\"Unexpected `'` after this divert's arrow.\"}"
+    "1@4:23-4:24 text-after-divert-arrow {\"text\":\"'\"}"
    ],
    "scopes": "3eb9c5c4"
   },
@@ -3681,7 +3681,7 @@
    "runs": [],
    "rt": [],
    "diags": [
-    "1@4:20-4:25 {\"kind\":\"markdown\",\"value\":\"Unexpected `)<> }` after this divert's target.\"}"
+    "1@4:20-4:25 text-after-divert-target {\"text\":\")<> }\"}"
    ],
    "scopes": "cd34cc10"
   },
@@ -3700,7 +3700,7 @@
    ],
    "rt": [],
    "diags": [
-    "1@4:13-4:24 {\"kind\":\"markdown\",\"value\":\"Unexpected `}{\\\"->\\\"} { }` after this divert's arrow.\"}"
+    "1@4:13-4:24 text-after-divert-arrow {\"text\":\"}{\\\"->\\\"} { }\"}"
    ],
    "scopes": "54ac540d"
   },
@@ -3747,7 +3747,7 @@
    "rt": [],
    "diags": [
     "2@4:12-4:13 unresolved-name {\"name\":\"x\",\"type\":\"image\"}",
-    "2@4:4-4:17 {\"kind\":\"markdown\",\"value\":\"Blank choice - if you intended a default fallback choice, use the `* ->` syntax\"}"
+    "2@4:4-4:17 blank-choice"
    ],
    "scopes": "8564d96f"
   },
@@ -3810,7 +3810,7 @@
    "runs": [],
    "rt": [],
    "diags": [
-    "2@4:4-4:16 {\"kind\":\"markdown\",\"value\":\"Blank choice - if you intended a default fallback choice, use the `* ->` syntax\"}"
+    "2@4:4-4:16 blank-choice"
    ],
    "scopes": "f5b644c9"
   },
@@ -3859,7 +3859,7 @@
    "runs": [],
    "rt": [],
    "diags": [
-    "2@4:4-4:20 {\"kind\":\"markdown\",\"value\":\"Blank choice - if you intended a default fallback choice, use the `* ->` syntax\"}"
+    "2@4:4-4:20 blank-choice"
    ],
    "scopes": "06686847"
   },
@@ -3881,7 +3881,7 @@
    ],
    "rt": [],
    "diags": [
-    "1@4:14-4:18 {\"kind\":\"markdown\",\"value\":\"Unexpected `[ []` after this divert's arrow.\"}",
+    "1@4:14-4:18 text-after-divert-arrow {\"text\":\"[ []\"}",
     "2@4:6-4:8 unknown-tag {\"tag\":\"\"}"
    ],
    "scopes": "3a2dfebb"
@@ -3995,8 +3995,8 @@
    "rt": [],
    "diags": [
     "1@5:21-5:23 {\"kind\":\"markdown\",\"value\":\"target not found: `-> Go`\"}",
-    "1@5:24-5:27 {\"kind\":\"markdown\",\"value\":\"Malformed string; did you forget to finish it?\"}",
-    "1@5:24-5:27 {\"kind\":\"markdown\",\"value\":\"Unexpected `\\\" @` after this divert's target.\"}"
+    "1@5:24-5:27 text-after-divert-target {\"text\":\"\\\" @\"}",
+    "1@5:24-5:27 {\"kind\":\"markdown\",\"value\":\"Malformed string; did you forget to finish it?\"}"
    ],
    "scopes": "1d1702d3"
   },
@@ -4073,7 +4073,7 @@
    ],
    "rt": [],
    "diags": [
-    "1@4:20-4:21 {\"kind\":\"markdown\",\"value\":\"Unexpected `-` after this divert's arrow.\"}"
+    "1@4:20-4:21 text-after-divert-arrow {\"text\":\"-\"}"
    ],
    "scopes": "1a99bc96"
   },
@@ -4136,8 +4136,8 @@
    "runs": [],
    "rt": [],
    "diags": [
-    "2@5:6-5:16 {\"kind\":\"markdown\",\"value\":\"Blank choice - if you intended a default fallback choice, use the `* ->` syntax\"}",
-    "2@5:6-5:16 {\"kind\":\"markdown\",\"value\":\"Choice is completely empty. Interpreting as a default fallback choice. Add a divert arrow to remove this warning: * ->\"}"
+    "2@5:6-5:16 blank-choice",
+    "2@5:6-5:16 empty-choice"
    ],
    "scopes": "2e0927da"
   },
@@ -4263,7 +4263,7 @@
    ],
    "rt": [],
    "diags": [
-    "1@4:18-4:20 {\"kind\":\"markdown\",\"value\":\"Unexpected `[{` after this divert's target.\"}"
+    "1@4:18-4:20 text-after-divert-target {\"text\":\"[{\"}"
    ],
    "scopes": "c508324c"
   },
@@ -4367,8 +4367,8 @@
    ],
    "diags": [
     "1@4:14-4:16 {\"kind\":\"markdown\",\"value\":\"target not found: `-> Go`\"}",
-    "1@4:16-4:19 {\"kind\":\"markdown\",\"value\":\"Unexpected `{x}` after this divert's target.\"}",
-    "4@5:0-6:10 {\"kind\":\"markdown\",\"value\":\"Unreachable statement detected.\"}"
+    "1@4:16-4:19 text-after-divert-target {\"text\":\"{x}\"}",
+    "4@5:0-6:10 unreachable-statement"
    ],
    "scopes": "1f961fcd"
   },
@@ -4433,7 +4433,7 @@
    ],
    "rt": [],
    "diags": [
-    "1@5:19-5:25 {\"kind\":\"markdown\",\"value\":\"Unexpected `= <- [` after this divert's target.\"}"
+    "1@5:19-5:25 text-after-divert-target {\"text\":\"= <- [\"}"
    ],
    "scopes": "a4a0cdc6"
   },
@@ -4592,8 +4592,8 @@
     "RUNTIME ERROR: 'main' line 4: Found tunnel onwards statement (->->), when expected end of flow (-> END or choice)"
    ],
    "diags": [
-    "1@4:10-4:24 {\"kind\":\"markdown\",\"value\":\"Unexpected `\\\\]{\\\"->\\\"} [[x]]` after this divert's arrow.\"}",
-    "4@5:0-6:10 {\"kind\":\"markdown\",\"value\":\"Unreachable statement detected.\"}"
+    "1@4:10-4:24 text-after-divert-arrow {\"text\":\"\\\\]{\\\"->\\\"} [[x]]\"}",
+    "4@5:0-6:10 unreachable-statement"
    ],
    "scopes": "fc7d0c2b"
   },
@@ -4799,7 +4799,7 @@
     "RUNTIME ERROR: 'main' line 4: Found tunnel onwards statement (->->), when expected end of flow (-> END or choice)"
    ],
    "diags": [
-    "4@5:0-6:10 {\"kind\":\"markdown\",\"value\":\"Unreachable statement detected.\"}"
+    "4@5:0-6:10 unreachable-statement"
    ],
    "scopes": "677f77b8"
   },
@@ -4905,8 +4905,8 @@
    "diags": [
     "1@4:7-4:9 {\"kind\":\"markdown\",\"value\":\"Malformed interpolated string; did you forget to add a `}`?\"}",
     "1@4:9-5:0 {\"kind\":\"plaintext\",\"value\":\"Expected identifier when parsing expression, got <eof>\"}",
-    "2@4:4-4:11 {\"kind\":\"markdown\",\"value\":\"Blank choice - if you intended a default fallback choice, use the `* ->` syntax\"}",
-    "2@4:4-4:11 {\"kind\":\"markdown\",\"value\":\"Choice is completely empty. Interpreting as a default fallback choice. Add a divert arrow to remove this warning: * ->\"}"
+    "2@4:4-4:11 blank-choice",
+    "2@4:4-4:11 empty-choice"
    ],
    "scopes": "4aefaee4"
   },
@@ -4920,7 +4920,7 @@
     "RUNTIME ERROR: 'main' line 4: Found tunnel onwards statement (->->), when expected end of flow (-> END or choice)"
    ],
    "diags": [
-    "4@5:0-6:10 {\"kind\":\"markdown\",\"value\":\"Unreachable statement detected.\"}"
+    "4@5:0-6:10 unreachable-statement"
    ],
    "scopes": "9ecc944c"
   },
@@ -4943,7 +4943,7 @@
    "rt": [],
    "diags": [
     "1@5:14-5:15 {\"kind\":\"markdown\",\"value\":\"Malformed interpolated string; did you forget to add a `}`?\"}",
-    "2@5:6-5:15 {\"kind\":\"markdown\",\"value\":\"Choice is completely empty. Interpreting as a default fallback choice. Add a divert arrow to remove this warning: * ->\"}"
+    "2@5:6-5:15 empty-choice"
    ],
    "scopes": "bff34705"
   },
@@ -4962,7 +4962,7 @@
    ],
    "rt": [],
    "diags": [
-    "1@4:22-4:33 {\"kind\":\"markdown\",\"value\":\"Unexpected `#tag : ->->` after this divert's target.\"}"
+    "1@4:22-4:33 text-after-divert-target {\"text\":\"#tag : ->->\"}"
    ],
    "scopes": "1feb664b"
   },
@@ -5049,7 +5049,7 @@
     "RUNTIME ERROR: 'main' line 6: Found tunnel onwards statement (->->), when expected end of flow (-> END or choice)"
    ],
    "diags": [
-    "1@5:12-5:14 {\"kind\":\"markdown\",\"value\":\"Unexpected `[]` after this divert's arrow.\"}"
+    "1@5:12-5:14 text-after-divert-arrow {\"text\":\"[]\"}"
    ],
    "scopes": "d91d1e52"
   },
@@ -5078,7 +5078,7 @@
    ],
    "rt": [],
    "diags": [
-    "1@5:18-5:25 {\"kind\":\"markdown\",\"value\":\"Unexpected `] - {1}` after this divert's arrow.\"}"
+    "1@5:18-5:25 text-after-divert-arrow {\"text\":\"] - {1}\"}"
    ],
    "scopes": "ab058b80"
   },
@@ -5099,7 +5099,7 @@
    ],
    "rt": [],
    "diags": [
-    "1@4:17-4:25 {\"kind\":\"markdown\",\"value\":\"Unexpected `<- = : =` after this divert's arrow.\"}"
+    "1@4:17-4:25 text-after-divert-arrow {\"text\":\"<- = : =\"}"
    ],
    "scopes": "fe18a19c"
   },
@@ -5154,7 +5154,7 @@
    "rt": [],
    "diags": [
     "1@5:8-5:9 {\"kind\":\"markdown\",\"value\":\"Malformed interpolated string; did you forget to add a `}`?\"}",
-    "2@5:6-5:9 {\"kind\":\"markdown\",\"value\":\"Choice is completely empty. Interpreting as a default fallback choice. Add a divert arrow to remove this warning: * ->\"}"
+    "2@5:6-5:9 empty-choice"
    ],
    "scopes": "77e0b397"
   },
@@ -5226,7 +5226,7 @@
    ],
    "rt": [],
    "diags": [
-    "1@4:20-4:21 {\"kind\":\"markdown\",\"value\":\"Unexpected `)` after this divert's target.\"}"
+    "1@4:20-4:21 text-after-divert-target {\"text\":\")\"}"
    ],
    "scopes": "b7b0fe8b"
   },
@@ -5419,7 +5419,7 @@
    "runs": [],
    "rt": [],
    "diags": [
-    "1@4:15-4:22 {\"kind\":\"markdown\",\"value\":\"Unexpected `[] home` after this divert's target.\"}"
+    "1@4:15-4:22 text-after-divert-target {\"text\":\"[] home\"}"
    ],
    "scopes": "c288e338"
   },
@@ -5704,7 +5704,7 @@
    ],
    "rt": [],
    "diags": [
-    "1@4:21-4:30 {\"kind\":\"markdown\",\"value\":\"Unexpected `@ -> next` after this divert's arrow.\"}"
+    "1@4:21-4:30 text-after-divert-arrow {\"text\":\"@ -> next\"}"
    ],
    "scopes": "aa89e06d"
   },
@@ -5729,7 +5729,7 @@
     "RUNTIME ERROR: 'main' line 5: Found tunnel onwards statement (->->), when expected end of flow (-> END or choice)"
    ],
    "diags": [
-    "1@4:11-4:27 {\"kind\":\"markdown\",\"value\":\"Unexpected `' #tag ] ] [[x]]` after this divert's arrow.\"}"
+    "1@4:11-4:27 text-after-divert-arrow {\"text\":\"' #tag ] ] [[x]]\"}"
    ],
    "scopes": "9ee7b9ec"
   },
@@ -5794,7 +5794,7 @@
    ],
    "rt": [],
    "diags": [
-    "1@4:20-4:33 {\"kind\":\"markdown\",\"value\":\"Unexpected `#tag > <- {x}` after this divert's arrow.\"}"
+    "1@4:20-4:33 text-after-divert-arrow {\"text\":\"#tag > <- {x}\"}"
    ],
    "scopes": "044edee6"
   },
@@ -5815,7 +5815,7 @@
    ],
    "rt": [],
    "diags": [
-    "1@4:16-4:17 {\"kind\":\"markdown\",\"value\":\"Unexpected `:` after this divert's arrow.\"}"
+    "1@4:16-4:17 text-after-divert-arrow {\"text\":\":\"}"
    ],
    "scopes": "c9583c50"
   },
@@ -5834,7 +5834,7 @@
    ],
    "rt": [],
    "diags": [
-    "1@5:18-5:20 {\"kind\":\"markdown\",\"value\":\"Unexpected `<-` after this divert's target.\"}"
+    "1@5:18-5:20 text-after-divert-target {\"text\":\"<-\"}"
    ],
    "scopes": "7f7fc4cb"
   },
@@ -5956,7 +5956,7 @@
    ],
    "rt": [],
    "diags": [
-    "1@5:23-5:26 {\"kind\":\"markdown\",\"value\":\"Unexpected `| :` after this divert's arrow.\"}"
+    "1@5:23-5:26 text-after-divert-arrow {\"text\":\"| :\"}"
    ],
    "scopes": "ad7f3e5d"
   },
@@ -5998,7 +5998,7 @@
     "RUNTIME ERROR: 'main' line 5: Found tunnel onwards statement (->->), when expected end of flow (-> END or choice)"
    ],
    "diags": [
-    "1@4:11-4:12 {\"kind\":\"markdown\",\"value\":\"Unexpected `(` after this divert's arrow.\"}"
+    "1@4:11-4:12 text-after-divert-arrow {\"text\":\"(\"}"
    ],
    "scopes": "6f97b452"
   },
@@ -6066,7 +6066,7 @@
    "runs": [],
    "rt": [],
    "diags": [
-    "1@4:11-4:16 {\"kind\":\"markdown\",\"value\":\"Unexpected `] - {` after this divert's arrow.\"}"
+    "1@4:11-4:16 text-after-divert-arrow {\"text\":\"] - {\"}"
    ],
    "scopes": "71fd0004"
   },
@@ -6203,7 +6203,7 @@
    "runs": [],
    "rt": [],
    "diags": [
-    "2@4:4-4:19 {\"kind\":\"markdown\",\"value\":\"Blank choice - if you intended a default fallback choice, use the `* ->` syntax\"}"
+    "2@4:4-4:19 blank-choice"
    ],
    "scopes": "3fe8586c"
   },
@@ -6393,7 +6393,7 @@
    ],
    "rt": [],
    "diags": [
-    "1@4:26-4:36 {\"kind\":\"markdown\",\"value\":\"Unexpected `{t[1]} : -` after this divert's target.\"}"
+    "1@4:26-4:36 text-after-divert-target {\"text\":\"{t[1]} : -\"}"
    ],
    "scopes": "0bbd3118"
   },
@@ -6458,7 +6458,7 @@
    ],
    "rt": [],
    "diags": [
-    "1@5:17-5:24 {\"kind\":\"markdown\",\"value\":\"Unexpected `]{\\\"->\\\"}` after this divert's target.\"}"
+    "1@5:17-5:24 text-after-divert-target {\"text\":\"]{\\\"->\\\"}\"}"
    ],
    "scopes": "6826b7a4"
   },
@@ -6511,7 +6511,7 @@
    ],
    "rt": [],
    "diags": [
-    "1@4:12-4:14 {\"kind\":\"markdown\",\"value\":\"Unexpected `\\\\]` after this divert's arrow.\"}"
+    "1@4:12-4:14 text-after-divert-arrow {\"text\":\"\\\\]\"}"
    ],
    "scopes": "9bf3dfee"
   },
@@ -6700,7 +6700,7 @@
    ],
    "rt": [],
    "diags": [
-    "1@4:14-4:23 {\"kind\":\"markdown\",\"value\":\"Unexpected `{\\\"[\\\"} :{)` after this divert's arrow.\"}"
+    "1@4:14-4:23 text-after-divert-arrow {\"text\":\"{\\\"[\\\"} :{)\"}"
    ],
    "scopes": "70ce39b9"
   },
@@ -6712,7 +6712,7 @@
    "runs": [],
    "rt": [],
    "diags": [
-    "2@4:4-4:12 {\"kind\":\"markdown\",\"value\":\"Blank choice - if you intended a default fallback choice, use the `* ->` syntax\"}"
+    "2@4:4-4:12 blank-choice"
    ],
    "scopes": "9b77603e"
   },
@@ -6836,7 +6836,7 @@
    ],
    "rt": [],
    "diags": [
-    "1@4:16-4:33 {\"kind\":\"markdown\",\"value\":\"Unexpected `-> next-> next --` after this divert's arrow.\"}"
+    "1@4:16-4:33 text-after-divert-arrow {\"text\":\"-> next-> next --\"}"
    ],
    "scopes": "79e5317d"
   },
@@ -6930,7 +6930,7 @@
    "rt": [],
    "diags": [
     "1@2:0-2:11 unclosed-scene",
-    "1@5:22-8:7 {\"kind\":\"markdown\",\"value\":\"Unexpected `{ |  \\n        Body.\\n        done\\n    end` after this divert's target.\"}",
+    "1@5:22-8:7 text-after-divert-target {\"text\":\"{ |  \\n        Body.\\n        done\\n    end\"}",
     "1@6:12-6:13 {\"kind\":\"markdown\",\"value\":\"Expected identifier after '.' on the same line\\n> e.g. `t.a.b`, not `t.a.` with `b` on the next line\"}"
    ],
    "scopes": "31dc46bb"
@@ -6986,7 +6986,7 @@
    ],
    "rt": [],
    "diags": [
-    "1@4:8-4:15 {\"kind\":\"markdown\",\"value\":\"Expected a function name — `{{...}}` is the function-call shorthand (`{{fn}}` or `{{fn(args)}}`). For a literal brace, write `\\\\{`\"}"
+    "1@4:8-4:15 shorthand-without-function {\"shorthand\":\"{{...}}\",\"shorthand_call\":\"{{fn(args)}}\",\"shorthand_name\":\"{{fn}}\"}"
    ],
    "scopes": "d3996539"
   },
@@ -6998,7 +6998,7 @@
    "runs": [],
    "rt": [],
    "diags": [
-    "1@4:9-4:11 {\"kind\":\"markdown\",\"value\":\"Unexpected `<>` after this divert's arrow.\"}"
+    "1@4:9-4:11 text-after-divert-arrow {\"text\":\"<>\"}"
    ],
    "scopes": "ece9bf18"
   },
@@ -7197,7 +7197,7 @@
    ],
    "rt": [],
    "diags": [
-    "1@4:18-4:20 {\"kind\":\"markdown\",\"value\":\"Unexpected `\\\\]` after this divert's arrow.\"}"
+    "1@4:18-4:20 text-after-divert-arrow {\"text\":\"\\\\]\"}"
    ],
    "scopes": "e22968aa"
   },
@@ -7226,7 +7226,7 @@
    "runs": [],
    "rt": [],
    "diags": [
-    "1@4:20-4:21 {\"kind\":\"markdown\",\"value\":\"Unexpected `]` after this divert's arrow.\"}"
+    "1@4:20-4:21 text-after-divert-arrow {\"text\":\"]\"}"
    ],
    "scopes": "24ee9660"
   },
@@ -7240,7 +7240,7 @@
     "RUNTIME ERROR: 'main' line 5: Found tunnel onwards statement (->->), when expected end of flow (-> END or choice)"
    ],
    "diags": [
-    "1@4:14-4:23 {\"kind\":\"markdown\",\"value\":\"Unexpected `<> <- > a` after this divert's arrow.\"}",
+    "1@4:14-4:23 text-after-divert-arrow {\"text\":\"<> <- > a\"}",
     "1@4:7-4:8 {\"kind\":\"markdown\",\"value\":\"Malformed interpolated string; did you forget to add a `}`?\"}"
    ],
    "scopes": "ae77bb1a"
@@ -7382,7 +7382,7 @@
     "RUNTIME ERROR: 'main' line 5: Divert target not found."
    ],
    "diags": [
-    "1@4:19-4:22 {\"kind\":\"markdown\",\"value\":\"Unexpected `\\\\ -` after this divert's arrow.\"}",
+    "1@4:19-4:22 text-after-divert-arrow {\"text\":\"\\\\ -\"}",
     "1@4:9-4:16 {\"kind\":\"markdown\",\"value\":\"target not found: `-> next_u_`\"}"
    ],
    "scopes": "2f67db62"
@@ -7421,7 +7421,7 @@
    ],
    "rt": [],
    "diags": [
-    "1@4:23-4:28 {\"kind\":\"markdown\",\"value\":\"Unexpected `| {x}` after this divert's target.\"}"
+    "1@4:23-4:28 text-after-divert-target {\"text\":\"| {x}\"}"
    ],
    "scopes": "3bf47f09"
   },
@@ -7481,7 +7481,7 @@
    "diags": [
     "1@4:6-4:12 {\"kind\":\"markdown\",\"value\":\"Malformed interpolated string; did you forget to add a `}`?\"}",
     "1@4:7-4:8 {\"kind\":\"markdown\",\"value\":\"Expected identifier when parsing expression, got '|'\"}",
-    "2@4:4-4:12 {\"kind\":\"markdown\",\"value\":\"Choice is completely empty. Interpreting as a default fallback choice. Add a divert arrow to remove this warning: * ->\"}"
+    "2@4:4-4:12 empty-choice"
    ],
    "scopes": "32ebdc00"
   },
@@ -7742,7 +7742,7 @@
    "runs": [],
    "rt": [],
    "diags": [
-    "2@4:4-4:17 {\"kind\":\"markdown\",\"value\":\"Choice is completely empty. Interpreting as a default fallback choice. Add a divert arrow to remove this warning: * ->\"}",
+    "2@4:4-4:17 empty-choice",
     "2@4:6-4:14 unresolved-name {\"name\":\".. ( )\\\\]\",\"type\":\"character\"}"
    ],
    "scopes": "acc7766e"
@@ -7789,7 +7789,7 @@
    "runs": [],
    "rt": [],
    "diags": [
-    "1@5:22-5:26 {\"kind\":\"markdown\",\"value\":\"Unexpected `[ \\\"-` after this divert's target.\"}"
+    "1@5:22-5:26 text-after-divert-target {\"text\":\"[ \\\"-\"}"
    ],
    "scopes": "bb2af5c6"
   },
@@ -8025,7 +8025,7 @@
     "RUNTIME ERROR: 'main' line 4: Found tunnel onwards statement (->->), when expected end of flow (-> END or choice)"
    ],
    "diags": [
-    "4@5:0-6:10 {\"kind\":\"markdown\",\"value\":\"Unreachable statement detected.\"}"
+    "4@5:0-6:10 unreachable-statement"
    ],
    "scopes": "d5c0444e"
   },
@@ -8038,7 +8038,7 @@
    "runs": [],
    "rt": [],
    "diags": [
-    "2@5:6-5:38 {\"kind\":\"markdown\",\"value\":\"Blank choice - if you intended a default fallback choice, use the `* ->` syntax\"}"
+    "2@5:6-5:38 blank-choice"
    ],
    "scopes": "3e4defbe"
   },
@@ -8209,7 +8209,7 @@
    ],
    "rt": [],
    "diags": [
-    "1@4:31-4:32 {\"kind\":\"markdown\",\"value\":\"Unexpected `}` after this divert's target.\"}"
+    "1@4:31-4:32 text-after-divert-target {\"text\":\"}\"}"
    ],
    "scopes": "59e760bf"
   },
@@ -8434,7 +8434,7 @@
    ],
    "rt": [],
    "diags": [
-    "1@4:19-4:20 {\"kind\":\"markdown\",\"value\":\"Unexpected `(` after this divert's arrow.\"}"
+    "1@4:19-4:20 text-after-divert-arrow {\"text\":\"(\"}"
    ],
    "scopes": "de2760b3"
   },
@@ -8537,8 +8537,8 @@
    "runs": [],
    "rt": [],
    "diags": [
-    "2@4:4-4:16 {\"kind\":\"markdown\",\"value\":\"Blank choice - if you intended a default fallback choice, use the `* ->` syntax\"}",
-    "2@4:4-4:16 {\"kind\":\"markdown\",\"value\":\"Choice is completely empty. Interpreting as a default fallback choice. Add a divert arrow to remove this warning: * ->\"}"
+    "2@4:4-4:16 blank-choice",
+    "2@4:4-4:16 empty-choice"
    ],
    "scopes": "32dfd18a"
   },
@@ -8566,7 +8566,7 @@
    ],
    "diags": [
     "1@4:11-4:17 {\"kind\":\"markdown\",\"value\":\"target not found: `-> nextGo`\"}",
-    "1@4:24-4:32 {\"kind\":\"markdown\",\"value\":\"Unexpected `> *a*[a]` after this divert's target.\"}"
+    "1@4:24-4:32 text-after-divert-target {\"text\":\"> *a*[a]\"}"
    ],
    "scopes": "79d35d9c"
   },
@@ -8700,7 +8700,7 @@
    ],
    "rt": [],
    "diags": [
-    "1@5:26-5:28 {\"kind\":\"markdown\",\"value\":\"Unexpected `<-` after this divert's arrow.\"}"
+    "1@5:26-5:28 text-after-divert-arrow {\"text\":\"<-\"}"
    ],
    "scopes": "27c484f9"
   },
@@ -8766,8 +8766,8 @@
    "runs": [],
    "rt": [],
    "diags": [
-    "1@4:26-4:30 {\"kind\":\"markdown\",\"value\":\"Unexpected `#tag` after this divert's target.\"}",
-    "4@5:0-6:10 {\"kind\":\"markdown\",\"value\":\"Unreachable statement detected.\"}"
+    "1@4:26-4:30 text-after-divert-target {\"text\":\"#tag\"}",
+    "4@5:0-6:10 unreachable-statement"
    ],
    "scopes": "e3485545"
   },
@@ -8994,7 +8994,7 @@
    ],
    "rt": [],
    "diags": [
-    "1@4:18-4:28 {\"kind\":\"markdown\",\"value\":\"Unexpected `[]->-> _u_` after this divert's target.\"}"
+    "1@4:18-4:28 text-after-divert-target {\"text\":\"[]->-> _u_\"}"
    ],
    "scopes": "ef7fe8d7"
   },
@@ -9196,7 +9196,7 @@
    "runs": [],
    "rt": [],
    "diags": [
-    "1@4:15-4:29 {\"kind\":\"markdown\",\"value\":\"Unexpected `#tag ->-> home` after this divert's target.\"}"
+    "1@4:15-4:29 text-after-divert-target {\"text\":\"#tag ->-> home\"}"
    ],
    "scopes": "5596a8f2"
   },
@@ -9225,7 +9225,7 @@
    "runs": [],
    "rt": [],
    "diags": [
-    "1@4:15-4:18 {\"kind\":\"markdown\",\"value\":\"Unexpected `}\\\\]` after this divert's arrow.\"}"
+    "1@4:15-4:18 text-after-divert-arrow {\"text\":\"}\\\\]\"}"
    ],
    "scopes": "1e0eb22f"
   },
@@ -9271,7 +9271,7 @@
    ],
    "diags": [
     "2@4:10-4:11 unresolved-name {\"name\":\"x\",\"type\":\"image\"}",
-    "2@4:4-4:24 {\"kind\":\"markdown\",\"value\":\"Blank choice - if you intended a default fallback choice, use the `* ->` syntax\"}"
+    "2@4:4-4:24 blank-choice"
    ],
    "scopes": "d0189fbf"
   },
@@ -9358,7 +9358,7 @@
    ],
    "rt": [],
    "diags": [
-    "1@4:16-4:17 {\"kind\":\"markdown\",\"value\":\"Unexpected `)` after this divert's arrow.\"}"
+    "1@4:16-4:17 text-after-divert-arrow {\"text\":\")\"}"
    ],
    "scopes": "bd299454"
   },
@@ -9388,7 +9388,7 @@
    "runs": [],
    "rt": [],
    "diags": [
-    "1@4:11-4:32 {\"kind\":\"markdown\",\"value\":\"Unexpected `{t[1]} )[] [[x]] ->->` after this divert's arrow.\"}"
+    "1@4:11-4:32 text-after-divert-arrow {\"text\":\"{t[1]} )[] [[x]] ->->\"}"
    ],
    "scopes": "b1a4b10a"
   },
@@ -9400,7 +9400,7 @@
    "runs": [],
    "rt": [],
    "diags": [
-    "1@4:23-4:34 {\"kind\":\"markdown\",\"value\":\"Unexpected `@#tag{\\\"->\\\"}` after this divert's target.\"}"
+    "1@4:23-4:34 text-after-divert-target {\"text\":\"@#tag{\\\"->\\\"}\"}"
    ],
    "scopes": "7731bf6a"
   },
@@ -9412,7 +9412,7 @@
    "runs": [],
    "rt": [],
    "diags": [
-    "2@5:6-5:30 {\"kind\":\"markdown\",\"value\":\"Blank choice - if you intended a default fallback choice, use the `* ->` syntax\"}"
+    "2@5:6-5:30 blank-choice"
    ],
    "scopes": "32da3a84"
   },
@@ -9528,7 +9528,7 @@
    ],
    "rt": [],
    "diags": [
-    "1@5:20-5:33 {\"kind\":\"markdown\",\"value\":\"Unexpected `{t[1]} - .. [` after this divert's arrow.\"}"
+    "1@5:20-5:33 text-after-divert-arrow {\"text\":\"{t[1]} - .. [\"}"
    ],
    "scopes": "a045df7f"
   },
@@ -9631,7 +9631,7 @@
    ],
    "rt": [],
    "diags": [
-    "1@4:15-4:19 {\"kind\":\"markdown\",\"value\":\"Unexpected `[a]>` after this divert's arrow.\"}"
+    "1@4:15-4:19 text-after-divert-arrow {\"text\":\"[a]>\"}"
    ],
    "scopes": "59541839"
   },
@@ -9832,7 +9832,7 @@
    "runs": [],
    "rt": [],
    "diags": [
-    "2@4:4-4:16 {\"kind\":\"markdown\",\"value\":\"Blank choice - if you intended a default fallback choice, use the `* ->` syntax\"}"
+    "2@4:4-4:16 blank-choice"
    ],
    "scopes": "e341e969"
   },
@@ -9884,7 +9884,7 @@
    ],
    "rt": [],
    "diags": [
-    "1@4:21-4:28 {\"kind\":\"markdown\",\"value\":\"Unexpected `[[x]]Go` after this divert's arrow.\"}"
+    "1@4:21-4:28 text-after-divert-arrow {\"text\":\"[[x]]Go\"}"
    ],
    "scopes": "460086e4"
   },
@@ -9898,7 +9898,7 @@
    "diags": [
     "1@4:7-4:10 {\"kind\":\"markdown\",\"value\":\"Malformed interpolated string; did you forget to add a `}`?\"}",
     "1@4:9-4:10 {\"kind\":\"markdown\",\"value\":\"Expected identifier when parsing expression, got '['\"}",
-    "2@4:4-4:10 {\"kind\":\"markdown\",\"value\":\"Choice is completely empty. Interpreting as a default fallback choice. Add a divert arrow to remove this warning: * ->\"}"
+    "2@4:4-4:10 empty-choice"
    ],
    "scopes": "10ba9fcd"
   },
@@ -9912,8 +9912,8 @@
     "RUNTIME ERROR: 'main' line 4: Found tunnel onwards statement (->->), when expected end of flow (-> END or choice)"
    ],
    "diags": [
-    "1@4:10-4:12 {\"kind\":\"markdown\",\"value\":\"Unexpected `[]` after this divert's arrow.\"}",
-    "4@5:0-6:10 {\"kind\":\"markdown\",\"value\":\"Unreachable statement detected.\"}"
+    "1@4:10-4:12 text-after-divert-arrow {\"text\":\"[]\"}",
+    "4@5:0-6:10 unreachable-statement"
    ],
    "scopes": "d28abfe3"
   },
@@ -9990,7 +9990,7 @@
    ],
    "rt": [],
    "diags": [
-    "1@4:22-4:27 {\"kind\":\"markdown\",\"value\":\"Unexpected `[a] {` after this divert's target.\"}"
+    "1@4:22-4:27 text-after-divert-target {\"text\":\"[a] {\"}"
    ],
    "scopes": "65f80fb0"
   },
@@ -10012,7 +10012,7 @@
    ],
    "rt": [],
    "diags": [
-    "1@4:18-4:26 {\"kind\":\"markdown\",\"value\":\"Unexpected `{x}[[x]]` after this divert's arrow.\"}"
+    "1@4:18-4:26 text-after-divert-arrow {\"text\":\"{x}[[x]]\"}"
    ],
    "scopes": "ba695a29"
   },
@@ -10221,7 +10221,7 @@
    ],
    "rt": [],
    "diags": [
-    "1@4:13-4:20 {\"kind\":\"markdown\",\"value\":\"Expected a function name — `{{...}}` is the function-call shorthand (`{{fn}}` or `{{fn(args)}}`). For a literal brace, write `\\\\{`\"}"
+    "1@4:13-4:20 shorthand-without-function {\"shorthand\":\"{{...}}\",\"shorthand_call\":\"{{fn(args)}}\",\"shorthand_name\":\"{{fn}}\"}"
    ],
    "scopes": "d944afbb"
   },
@@ -10234,7 +10234,7 @@
    "runs": [],
    "rt": [],
    "diags": [
-    "1@5:15-5:27 {\"kind\":\"markdown\",\"value\":\"Unexpected `=_u_ {t[1]}-` after this divert's target.\"}"
+    "1@5:15-5:27 text-after-divert-target {\"text\":\"=_u_ {t[1]}-\"}"
    ],
    "scopes": "16ffd02e"
   },
@@ -10272,7 +10272,7 @@
    ],
    "rt": [],
    "diags": [
-    "1@4:16-4:31 {\"kind\":\"markdown\",\"value\":\"Unexpected `\\\" -> [[x]] ->->` after this divert's arrow.\"}"
+    "1@4:16-4:31 text-after-divert-arrow {\"text\":\"\\\" -> [[x]] ->->\"}"
    ],
    "scopes": "37bec047"
   },
@@ -10339,7 +10339,7 @@
    "runs": [],
    "rt": [],
    "diags": [
-    "1@4:14-4:19 {\"kind\":\"markdown\",\"value\":\"Unexpected `[[x]]` after this divert's arrow.\"}"
+    "1@4:14-4:19 text-after-divert-arrow {\"text\":\"[[x]]\"}"
    ],
    "scopes": "d9ec3ed4"
   },
@@ -10359,7 +10359,7 @@
    ],
    "rt": [],
    "diags": [
-    "1@4:13-4:18 {\"kind\":\"markdown\",\"value\":\"Unexpected `[[x]]` after this divert's arrow.\"}"
+    "1@4:13-4:18 text-after-divert-arrow {\"text\":\"[[x]]\"}"
    ],
    "scopes": "0e29335b"
   },
@@ -10379,7 +10379,7 @@
    ],
    "rt": [],
    "diags": [
-    "1@4:15-4:25 {\"kind\":\"markdown\",\"value\":\"Unexpected `\\\\] | [[x]]` after this divert's arrow.\"}"
+    "1@4:15-4:25 text-after-divert-arrow {\"text\":\"\\\\] | [[x]]\"}"
    ],
    "scopes": "2d71a6ff"
   },
@@ -10392,7 +10392,7 @@
    "runs": [],
    "rt": [],
    "diags": [
-    "1@4:14-4:25 {\"kind\":\"markdown\",\"value\":\"Unexpected `: [] [ -> )` after this divert's target.\"}"
+    "1@4:14-4:25 text-after-divert-target {\"text\":\": [] [ -> )\"}"
    ],
    "scopes": "fd0996a2"
   },
@@ -10408,8 +10408,8 @@
     "1@2:0-2:11 unclosed-scene",
     "1@4:19-6:10 {\"kind\":\"markdown\",\"value\":\"Divert to `next` requires 0 arguments, but got 1\"}",
     "1@5:10-5:11 {\"kind\":\"markdown\",\"value\":\"Expected identifier after '.' on the same line\\n> e.g. `t.a.b`, not `t.a.` with `b` on the next line\"}",
-    "1@7:2-7:5 {\"kind\":\"markdown\",\"value\":\"Unexpected `end` after this divert's target.\"}",
-    "2@4:4-7:5 {\"kind\":\"markdown\",\"value\":\"Blank choice - if you intended a default fallback choice, use the `* ->` syntax\"}",
+    "1@7:2-7:5 text-after-divert-target {\"text\":\"end\"}",
+    "2@4:4-7:5 blank-choice",
     "2@5:6-6:10 unresolved-path {\"path\":\"Body.done\"}"
    ],
    "scopes": "c9d48e72"
@@ -10491,7 +10491,7 @@
    ],
    "rt": [],
    "diags": [
-    "1@4:30-4:34 {\"kind\":\"markdown\",\"value\":\"Unexpected `<- }` after this divert's arrow.\"}"
+    "1@4:30-4:34 text-after-divert-arrow {\"text\":\"<- }\"}"
    ],
    "scopes": "29882122"
   },
@@ -10585,7 +10585,7 @@
    ],
    "rt": [],
    "diags": [
-    "1@4:21-4:29 {\"kind\":\"markdown\",\"value\":\"Unexpected `[] [[x]]` after this divert's arrow.\"}"
+    "1@4:21-4:29 text-after-divert-arrow {\"text\":\"[] [[x]]\"}"
    ],
    "scopes": "0eece3ed"
   },
@@ -10618,7 +10618,7 @@
     "RUNTIME ERROR: 'main' line 6: Found tunnel onwards statement (->->), when expected end of flow (-> END or choice)"
    ],
    "diags": [
-    "1@5:13-5:21 {\"kind\":\"markdown\",\"value\":\"Unexpected `<- [a]Go` after this divert's arrow.\"}"
+    "1@5:13-5:21 text-after-divert-arrow {\"text\":\"<- [a]Go\"}"
    ],
    "scopes": "fc3dc8a2"
   },
@@ -10632,7 +10632,7 @@
    "rt": [],
    "diags": [
     "1@2:0-2:11 unclosed-scene",
-    "1@5:15-8:7 {\"kind\":\"markdown\",\"value\":\"Unexpected `{<>\\n        Body.\\n        done\\n    end` after this divert's target.\"}",
+    "1@5:15-8:7 text-after-divert-target {\"text\":\"{<>\\n        Body.\\n        done\\n    end\"}",
     "1@6:12-6:13 {\"kind\":\"markdown\",\"value\":\"Expected identifier after '.' on the same line\\n> e.g. `t.a.b`, not `t.a.` with `b` on the next line\"}"
    ],
    "scopes": "adfd875d"
@@ -10691,7 +10691,7 @@
    ],
    "rt": [],
    "diags": [
-    "1@4:21-4:24 {\"kind\":\"markdown\",\"value\":\"Unexpected `[]|` after this divert's arrow.\"}"
+    "1@4:21-4:24 text-after-divert-arrow {\"text\":\"[]|\"}"
    ],
    "scopes": "ff5efc66"
   },
@@ -10724,7 +10724,7 @@
     "RUNTIME ERROR: 'main' line 6: Found tunnel onwards statement (->->), when expected end of flow (-> END or choice)"
    ],
    "diags": [
-    "1@5:19-5:35 {\"kind\":\"markdown\",\"value\":\"Unexpected `} {\\\"->\\\"} {t[1]}|` after this divert's arrow.\"}"
+    "1@5:19-5:35 text-after-divert-arrow {\"text\":\"} {\\\"->\\\"} {t[1]}|\"}"
    ],
    "scopes": "d0ac0cdc"
   },
@@ -10762,7 +10762,7 @@
    ],
    "rt": [],
    "diags": [
-    "1@4:21-4:30 {\"kind\":\"markdown\",\"value\":\"Unexpected `=\\\\[ | {x}` after this divert's arrow.\"}"
+    "1@4:21-4:30 text-after-divert-arrow {\"text\":\"=\\\\[ | {x}\"}"
    ],
    "scopes": "25af2579"
   },
@@ -10910,7 +10910,7 @@
    ],
    "rt": [],
    "diags": [
-    "1@4:10-4:18 {\"kind\":\"markdown\",\"value\":\"Unexpected `[] [a] =` after this divert's arrow.\"}"
+    "1@4:10-4:18 text-after-divert-arrow {\"text\":\"[] [a] =\"}"
    ],
    "scopes": "02607d97"
   },
@@ -10932,7 +10932,7 @@
    ],
    "rt": [],
    "diags": [
-    "1@5:22-5:39 {\"kind\":\"markdown\",\"value\":\"Unexpected `{\\\"->\\\"} {\\\"->\\\"} [a]` after this divert's arrow.\"}"
+    "1@5:22-5:39 text-after-divert-arrow {\"text\":\"{\\\"->\\\"} {\\\"->\\\"} [a]\"}"
    ],
    "scopes": "32040135"
   },
@@ -10952,7 +10952,7 @@
    ],
    "rt": [],
    "diags": [
-    "1@4:12-4:26 {\"kind\":\"markdown\",\"value\":\"Unexpected `<- home \\\\[ [a]` after this divert's arrow.\"}"
+    "1@4:12-4:26 text-after-divert-arrow {\"text\":\"<- home \\\\[ [a]\"}"
    ],
    "scopes": "78e69707"
   },
@@ -11075,7 +11075,7 @@
    "runs": [],
    "rt": [],
    "diags": [
-    "1@4:15-4:31 {\"kind\":\"markdown\",\"value\":\"Unexpected `[[x]] | .. home}` after this divert's target.\"}"
+    "1@4:15-4:31 text-after-divert-target {\"text\":\"[[x]] | .. home}\"}"
    ],
    "scopes": "00f4e3a5"
   },
@@ -11088,7 +11088,7 @@
    "runs": [],
    "rt": [],
    "diags": [
-    "1@5:16-5:23 {\"kind\":\"markdown\",\"value\":\"Unexpected `[[x]] {` after this divert's target.\"}"
+    "1@5:16-5:23 text-after-divert-target {\"text\":\"[[x]] {\"}"
    ],
    "scopes": "aca54143"
   },
@@ -11226,7 +11226,7 @@
     "1@2:0-2:11 unclosed-scene",
     "1@4:18-6:10 {\"kind\":\"markdown\",\"value\":\"Divert to `next` requires 0 arguments, but got 1\"}",
     "1@5:10-5:11 {\"kind\":\"markdown\",\"value\":\"Expected identifier after '.' on the same line\\n> e.g. `t.a.b`, not `t.a.` with `b` on the next line\"}",
-    "1@7:2-7:5 {\"kind\":\"markdown\",\"value\":\"Unexpected `end` after this divert's target.\"}",
+    "1@7:2-7:5 text-after-divert-target {\"text\":\"end\"}",
     "2@5:6-6:10 unresolved-path {\"path\":\"Body.done\"}"
    ],
    "scopes": "25be9946"
@@ -11247,7 +11247,7 @@
    ],
    "rt": [],
    "diags": [
-    "1@4:23-4:30 {\"kind\":\"markdown\",\"value\":\"Unexpected `\\\\ []*a*` after this divert's arrow.\"}"
+    "1@4:23-4:30 text-after-divert-arrow {\"text\":\"\\\\ []*a*\"}"
    ],
    "scopes": "f9f6573a"
   },
@@ -11285,7 +11285,7 @@
    ],
    "rt": [],
    "diags": [
-    "1@4:12-4:15 {\"kind\":\"markdown\",\"value\":\"Unexpected `[a]` after this divert's arrow.\"}"
+    "1@4:12-4:15 text-after-divert-arrow {\"text\":\"[a]\"}"
    ],
    "scopes": "f40f398d"
   },
@@ -11325,7 +11325,7 @@
    ],
    "rt": [],
    "diags": [
-    "1@4:13-4:22 {\"kind\":\"markdown\",\"value\":\"Unexpected `: [] - \\\\[` after this divert's arrow.\"}"
+    "1@4:13-4:22 text-after-divert-arrow {\"text\":\": [] - \\\\[\"}"
    ],
    "scopes": "841775fa"
   },
@@ -11347,7 +11347,7 @@
    ],
    "rt": [],
    "diags": [
-    "1@4:24-4:25 {\"kind\":\"markdown\",\"value\":\"Unexpected `[` after this divert's arrow.\"}"
+    "1@4:24-4:25 text-after-divert-arrow {\"text\":\"[\"}"
    ],
    "scopes": "f81d33b5"
   },
@@ -11398,7 +11398,7 @@
     "RUNTIME ERROR: 'main' line 5: attempt to get length of a nil value"
    ],
    "diags": [
-    "1@4:17-4:22 {\"kind\":\"markdown\",\"value\":\"Unexpected `) [a]` after this divert's arrow.\"}",
+    "1@4:17-4:22 text-after-divert-arrow {\"text\":\") [a]\"}",
     "1@4:8-4:14 {\"kind\":\"markdown\",\"value\":\"Malformed interpolated string; did you forget to add a `}`?\"}",
     "2@4:11-4:14 unresolved-variable {\"name\":\"tag\"}"
    ],
@@ -11468,7 +11468,7 @@
    "rt": [],
    "diags": [
     "2@5:19-5:21 unknown-tag {\"tag\":\"\"}",
-    "2@5:6-5:21 {\"kind\":\"markdown\",\"value\":\"Blank choice - if you intended a default fallback choice, use the `* ->` syntax\"}"
+    "2@5:6-5:21 blank-choice"
    ],
    "scopes": "95309cfd"
   },
@@ -11490,7 +11490,7 @@
    ],
    "rt": [],
    "diags": [
-    "1@4:22-4:35 {\"kind\":\"markdown\",\"value\":\"Unexpected `[[x]] > [[x]]` after this divert's target.\"}"
+    "1@4:22-4:35 text-after-divert-target {\"text\":\"[[x]] > [[x]]\"}"
    ],
    "scopes": "fb44669b"
   },
@@ -11503,7 +11503,7 @@
    "runs": [],
    "rt": [],
    "diags": [
-    "1@5:16-5:21 {\"kind\":\"markdown\",\"value\":\"Unexpected `= [a]` after this divert's target.\"}"
+    "1@5:16-5:21 text-after-divert-target {\"text\":\"= [a]\"}"
    ],
    "scopes": "308dd8ee"
   },
@@ -11516,7 +11516,7 @@
    "runs": [],
    "rt": [],
    "diags": [
-    "1@4:9-4:17 {\"kind\":\"markdown\",\"value\":\"Unexpected `[a] { <>` after this divert's arrow.\"}"
+    "1@4:9-4:17 text-after-divert-arrow {\"text\":\"[a] { <>\"}"
    ],
    "scopes": "441a9ecc"
   },
@@ -11529,7 +11529,7 @@
    "runs": [],
    "rt": [],
    "diags": [
-    "1@4:9-4:16 {\"kind\":\"markdown\",\"value\":\"Unexpected `[[x]] |` after this divert's arrow.\"}"
+    "1@4:9-4:16 text-after-divert-arrow {\"text\":\"[[x]] |\"}"
    ],
    "scopes": "f6a665ee"
   },
@@ -11736,7 +11736,7 @@
     "RUNTIME ERROR: 'main' line 5: Found tunnel onwards statement (->->), when expected end of flow (-> END or choice)"
    ],
    "diags": [
-    "1@4:12-4:18 {\"kind\":\"markdown\",\"value\":\"Unexpected `{t[1]}` after this divert's arrow.\"}"
+    "1@4:12-4:18 text-after-divert-arrow {\"text\":\"{t[1]}\"}"
    ],
    "scopes": "17231b9e"
   },
@@ -11798,7 +11798,7 @@
    ],
    "rt": [],
    "diags": [
-    "1@4:24-4:25 {\"kind\":\"markdown\",\"value\":\"Unexpected `|` after this divert's arrow.\"}"
+    "1@4:24-4:25 text-after-divert-arrow {\"text\":\"|\"}"
    ],
    "scopes": "66c6081f"
   },
@@ -11936,7 +11936,7 @@
    ],
    "rt": [],
    "diags": [
-    "1@4:14-4:20 {\"kind\":\"markdown\",\"value\":\"Unexpected `{t[1]}` after this divert's arrow.\"}"
+    "1@4:14-4:20 text-after-divert-arrow {\"text\":\"{t[1]}\"}"
    ],
    "scopes": "9e55946f"
   },
@@ -11995,7 +11995,7 @@
    ],
    "rt": [],
    "diags": [
-    "1@5:28-5:31 {\"kind\":\"markdown\",\"value\":\"Unexpected `*a*` after this divert's arrow.\"}"
+    "1@5:28-5:31 text-after-divert-arrow {\"text\":\"*a*\"}"
    ],
    "scopes": "ff1dd91c"
   },
@@ -12201,7 +12201,7 @@
     "RUNTIME ERROR: 'main' line 5: Found tunnel onwards statement (->->), when expected end of flow (-> END or choice)"
    ],
    "diags": [
-    "1@4:11-4:25 {\"kind\":\"markdown\",\"value\":\"Unexpected `' {\\\"->\\\"} a [a]` after this divert's arrow.\"}"
+    "1@4:11-4:25 text-after-divert-arrow {\"text\":\"' {\\\"->\\\"} a [a]\"}"
    ],
    "scopes": "9ee7b9ec"
   },
@@ -12289,7 +12289,7 @@
    "rt": [],
    "diags": [
     "1@2:0-2:11 unclosed-scene",
-    "1@4:26-7:5 {\"kind\":\"markdown\",\"value\":\"Unexpected `{\\n      Body.\\n      done\\n  end` after this divert's target.\"}",
+    "1@4:26-7:5 text-after-divert-target {\"text\":\"{\\n      Body.\\n      done\\n  end\"}",
     "1@5:10-5:11 {\"kind\":\"markdown\",\"value\":\"Expected identifier after '.' on the same line\\n> e.g. `t.a.b`, not `t.a.` with `b` on the next line\"}"
    ],
    "scopes": "fa9f0474"
@@ -12384,7 +12384,7 @@
    ],
    "rt": [],
    "diags": [
-    "1@4:20-4:21 {\"kind\":\"markdown\",\"value\":\"Unexpected `@` after this divert's arrow.\"}"
+    "1@4:20-4:21 text-after-divert-arrow {\"text\":\"@\"}"
    ],
    "scopes": "72237378"
   },
@@ -12476,7 +12476,7 @@
    ],
    "rt": [],
    "diags": [
-    "1@4:32-4:40 {\"kind\":\"markdown\",\"value\":\"Unexpected `{t[1]} }` after this divert's target.\"}"
+    "1@4:32-4:40 text-after-divert-target {\"text\":\"{t[1]} }\"}"
    ],
    "scopes": "b968bced"
   },
@@ -12514,7 +12514,7 @@
    ],
    "rt": [],
    "diags": [
-    "1@4:12-4:21 {\"kind\":\"markdown\",\"value\":\"Unexpected `\\\"{t[1]}->` after this divert's arrow.\"}"
+    "1@4:12-4:21 text-after-divert-arrow {\"text\":\"\\\"{t[1]}->\"}"
    ],
    "scopes": "21b7721c"
   },
@@ -12533,7 +12533,7 @@
    ],
    "rt": [],
    "diags": [
-    "1@4:12-4:18 {\"kind\":\"markdown\",\"value\":\"Expected a function name — `{{...}}` is the function-call shorthand (`{{fn}}` or `{{fn(args)}}`). For a literal brace, write `\\\\{`\"}"
+    "1@4:12-4:18 shorthand-without-function {\"shorthand\":\"{{...}}\",\"shorthand_call\":\"{{fn(args)}}\",\"shorthand_name\":\"{{fn}}\"}"
    ],
    "scopes": "7a494396"
   },
@@ -12630,7 +12630,7 @@
    ],
    "rt": [],
    "diags": [
-    "1@4:26-4:28 {\"kind\":\"markdown\",\"value\":\"Unexpected `\\\\]` after this divert's arrow.\"}"
+    "1@4:26-4:28 text-after-divert-arrow {\"text\":\"\\\\]\"}"
    ],
    "scopes": "ed1335d4"
   },
@@ -12650,7 +12650,7 @@
    ],
    "rt": [],
    "diags": [
-    "1@4:25-4:30 {\"kind\":\"markdown\",\"value\":\"Unexpected `[[x]]` after this divert's arrow.\"}"
+    "1@4:25-4:30 text-after-divert-arrow {\"text\":\"[[x]]\"}"
    ],
    "scopes": "197d2f2e"
   },
@@ -12780,7 +12780,7 @@
    ],
    "rt": [],
    "diags": [
-    "1@4:22-4:25 {\"kind\":\"markdown\",\"value\":\"Unexpected `[a]` after this divert's target.\"}"
+    "1@4:22-4:25 text-after-divert-target {\"text\":\"[a]\"}"
    ],
    "scopes": "75838058"
   },
@@ -12831,7 +12831,7 @@
     "RUNTIME ERROR: 'main' line 5: Found tunnel onwards statement (->->), when expected end of flow (-> END or choice)"
    ],
    "diags": [
-    "1@4:11-4:14 {\"kind\":\"markdown\",\"value\":\"Unexpected `[a]` after this divert's arrow.\"}"
+    "1@4:11-4:14 text-after-divert-arrow {\"text\":\"[a]\"}"
    ],
    "scopes": "d21d7626"
   },
@@ -12875,7 +12875,7 @@
    ],
    "rt": [],
    "diags": [
-    "1@5:23-5:30 {\"kind\":\"markdown\",\"value\":\"Expected a function name — `{{...}}` is the function-call shorthand (`{{fn}}` or `{{fn(args)}}`). For a literal brace, write `\\\\{`\"}"
+    "1@5:23-5:30 shorthand-without-function {\"shorthand\":\"{{...}}\",\"shorthand_call\":\"{{fn(args)}}\",\"shorthand_name\":\"{{fn}}\"}"
    ],
    "scopes": "b4379536"
   },
@@ -12913,7 +12913,7 @@
     "RUNTIME ERROR: 'main' line 5: Found tunnel onwards statement (->->), when expected end of flow (-> END or choice)"
    ],
    "diags": [
-    "1@4:13-4:26 {\"kind\":\"markdown\",\"value\":\"Unexpected `{\\\"->\\\"} {t[1]}` after this divert's arrow.\"}"
+    "1@4:13-4:26 text-after-divert-arrow {\"text\":\"{\\\"->\\\"} {t[1]}\"}"
    ],
    "scopes": "2337fffe"
   },
@@ -13211,7 +13211,7 @@
    ],
    "rt": [],
    "diags": [
-    "1@4:16-4:29 {\"kind\":\"markdown\",\"value\":\"Unexpected `[[x]] <> > ..` after this divert's target.\"}"
+    "1@4:16-4:29 text-after-divert-target {\"text\":\"[[x]] <> > ..\"}"
    ],
    "scopes": "f7a5c58d"
   },
@@ -13247,7 +13247,7 @@
    "runs": [],
    "rt": [],
    "diags": [
-    "4@5:0-5:6 {\"kind\":\"markdown\",\"value\":\"Unreachable statement detected.\"}"
+    "4@5:0-5:6 unreachable-statement"
    ],
    "scopes": "e410f66a"
   },
@@ -13259,7 +13259,7 @@
    "runs": [],
    "rt": [],
    "diags": [
-    "4@4:0-4:6 {\"kind\":\"markdown\",\"value\":\"Unreachable statement detected.\"}"
+    "4@4:0-4:6 unreachable-statement"
    ],
    "scopes": "dc9f81d5"
   },
@@ -13391,7 +13391,7 @@
    "runs": [],
    "rt": [],
    "diags": [
-    "1@3:10-3:11 {\"kind\":\"markdown\",\"value\":\"Unexpected `\\\"` after this divert's arrow.\"}"
+    "1@3:10-3:11 text-after-divert-arrow {\"text\":\"\\\"\"}"
    ],
    "scopes": "35bc393d"
   },
@@ -13403,7 +13403,7 @@
    "runs": [],
    "rt": [],
    "diags": [
-    "1@3:10-3:11 {\"kind\":\"markdown\",\"value\":\"Unexpected `\\\"` after this divert's arrow.\"}"
+    "1@3:10-3:11 text-after-divert-arrow {\"text\":\"\\\"\"}"
    ],
    "scopes": "71d81192"
   },
@@ -13481,9 +13481,9 @@
     "RUNTIME ERROR: 'main' line 4: Found tunnel onwards statement (->->), when expected end of flow (-> END or choice)"
    ],
    "diags": [
-    "1@3:22-3:26 {\"kind\":\"markdown\",\"value\":\"Unexpected `] <-` after this divert's arrow.\"}",
+    "1@3:22-3:26 text-after-divert-arrow {\"text\":\"] <-\"}",
     "2@3:7-3:9 unknown-tag {\"tag\":\"\"}",
-    "4@5:0-5:6 {\"kind\":\"markdown\",\"value\":\"Unreachable statement detected.\"}"
+    "4@5:0-5:6 unreachable-statement"
    ],
    "scopes": "f725b4b8"
   },
@@ -13497,9 +13497,9 @@
     "RUNTIME ERROR: 'main' line 4: Found tunnel onwards statement (->->), when expected end of flow (-> END or choice)"
    ],
    "diags": [
-    "1@3:22-3:26 {\"kind\":\"markdown\",\"value\":\"Unexpected `] <-` after this divert's arrow.\"}",
+    "1@3:22-3:26 text-after-divert-arrow {\"text\":\"] <-\"}",
     "2@3:7-3:9 unknown-tag {\"tag\":\"\"}",
-    "4@4:0-4:6 {\"kind\":\"markdown\",\"value\":\"Unreachable statement detected.\"}"
+    "4@4:0-4:6 unreachable-statement"
    ],
    "scopes": "b1689c4b"
   },
@@ -13513,8 +13513,8 @@
     "RUNTIME ERROR: 'main' line 4: Found tunnel onwards statement (->->), when expected end of flow (-> END or choice)"
    ],
    "diags": [
-    "1@3:11-3:25 {\"kind\":\"markdown\",\"value\":\"Unexpected `]Go{x} {\\\"->\\\"}=` after this divert's arrow.\"}",
-    "4@5:0-5:6 {\"kind\":\"markdown\",\"value\":\"Unreachable statement detected.\"}"
+    "1@3:11-3:25 text-after-divert-arrow {\"text\":\"]Go{x} {\\\"->\\\"}=\"}",
+    "4@5:0-5:6 unreachable-statement"
    ],
    "scopes": "168e8037"
   },
@@ -13528,8 +13528,8 @@
     "RUNTIME ERROR: 'main' line 4: Found tunnel onwards statement (->->), when expected end of flow (-> END or choice)"
    ],
    "diags": [
-    "1@3:11-3:25 {\"kind\":\"markdown\",\"value\":\"Unexpected `]Go{x} {\\\"->\\\"}=` after this divert's arrow.\"}",
-    "4@4:0-4:6 {\"kind\":\"markdown\",\"value\":\"Unreachable statement detected.\"}"
+    "1@3:11-3:25 text-after-divert-arrow {\"text\":\"]Go{x} {\\\"->\\\"}=\"}",
+    "4@4:0-4:6 unreachable-statement"
    ],
    "scopes": "2678d6b0"
   },
@@ -13601,8 +13601,8 @@
    "runs": [],
    "rt": [],
    "diags": [
-    "1@3:15-3:20 {\"kind\":\"markdown\",\"value\":\"Unexpected `a _u_` after this divert's target.\"}",
-    "4@5:0-5:6 {\"kind\":\"markdown\",\"value\":\"Unreachable statement detected.\"}"
+    "1@3:15-3:20 text-after-divert-target {\"text\":\"a _u_\"}",
+    "4@5:0-5:6 unreachable-statement"
    ],
    "scopes": "7e50a352"
   },
@@ -13614,8 +13614,8 @@
    "runs": [],
    "rt": [],
    "diags": [
-    "1@3:15-3:20 {\"kind\":\"markdown\",\"value\":\"Unexpected `a _u_` after this divert's target.\"}",
-    "4@4:0-4:6 {\"kind\":\"markdown\",\"value\":\"Unreachable statement detected.\"}"
+    "1@3:15-3:20 text-after-divert-target {\"text\":\"a _u_\"}",
+    "4@4:0-4:6 unreachable-statement"
    ],
    "scopes": "53ae2b2d"
   },
@@ -13918,7 +13918,7 @@
    "runs": [],
    "rt": [],
    "diags": [
-    "1@3:12-3:26 {\"kind\":\"markdown\",\"value\":\"Unexpected `\\\\[ \\\\ {x} {\\\"[\\\"}` after this divert's arrow.\"}"
+    "1@3:12-3:26 text-after-divert-arrow {\"text\":\"\\\\[ \\\\ {x} {\\\"[\\\"}\"}"
    ],
    "scopes": "de129264"
   },
@@ -13930,7 +13930,7 @@
    "runs": [],
    "rt": [],
    "diags": [
-    "1@3:12-3:26 {\"kind\":\"markdown\",\"value\":\"Unexpected `\\\\[ \\\\ {x} {\\\"[\\\"}` after this divert's arrow.\"}"
+    "1@3:12-3:26 text-after-divert-arrow {\"text\":\"\\\\[ \\\\ {x} {\\\"[\\\"}\"}"
    ],
    "scopes": "c06ff9a7"
   },
@@ -13966,9 +13966,9 @@
    "runs": [],
    "rt": [],
    "diags": [
-    "1@3:26-3:28 {\"kind\":\"markdown\",\"value\":\"Unexpected `\\\\[` after this divert's target.\"}",
+    "1@3:26-3:28 text-after-divert-target {\"text\":\"\\\\[\"}",
     "2@3:9-3:10 unresolved-name {\"name\":\"x\",\"type\":\"image\"}",
-    "4@5:0-5:6 {\"kind\":\"markdown\",\"value\":\"Unreachable statement detected.\"}"
+    "4@5:0-5:6 unreachable-statement"
    ],
    "scopes": "e58124d4"
   },
@@ -13980,9 +13980,9 @@
    "runs": [],
    "rt": [],
    "diags": [
-    "1@3:26-3:28 {\"kind\":\"markdown\",\"value\":\"Unexpected `\\\\[` after this divert's target.\"}",
+    "1@3:26-3:28 text-after-divert-target {\"text\":\"\\\\[\"}",
     "2@3:9-3:10 unresolved-name {\"name\":\"x\",\"type\":\"image\"}",
-    "4@4:0-4:6 {\"kind\":\"markdown\",\"value\":\"Unreachable statement detected.\"}"
+    "4@4:0-4:6 unreachable-statement"
    ],
    "scopes": "37fa0057"
   },
@@ -14120,8 +14120,8 @@
    "runs": [],
    "rt": [],
    "diags": [
-    "1@3:25-3:29 {\"kind\":\"markdown\",\"value\":\"Unexpected `#tag` after this divert's target.\"}",
-    "4@5:0-5:6 {\"kind\":\"markdown\",\"value\":\"Unreachable statement detected.\"}"
+    "1@3:25-3:29 text-after-divert-target {\"text\":\"#tag\"}",
+    "4@5:0-5:6 unreachable-statement"
    ],
    "scopes": "dbe21a24"
   },
@@ -14133,8 +14133,8 @@
    "runs": [],
    "rt": [],
    "diags": [
-    "1@3:25-3:29 {\"kind\":\"markdown\",\"value\":\"Unexpected `#tag` after this divert's target.\"}",
-    "4@4:0-4:6 {\"kind\":\"markdown\",\"value\":\"Unreachable statement detected.\"}"
+    "1@3:25-3:29 text-after-divert-target {\"text\":\"#tag\"}",
+    "4@4:0-4:6 unreachable-statement"
    ],
    "scopes": "aaea4467"
   },
@@ -14239,9 +14239,9 @@
     "RUNTIME ERROR: 'main' line 4: Divert target not found."
    ],
    "diags": [
-    "1@3:12-3:18 {\"kind\":\"markdown\",\"value\":\"Unexpected `<-} \\\\[` after this divert's target.\"}",
+    "1@3:12-3:18 text-after-divert-target {\"text\":\"<-} \\\\[\"}",
     "1@3:9-3:11 {\"kind\":\"markdown\",\"value\":\"target not found: `-> Go`\"}",
-    "4@5:0-5:6 {\"kind\":\"markdown\",\"value\":\"Unreachable statement detected.\"}"
+    "4@5:0-5:6 unreachable-statement"
    ],
    "scopes": "291d461e"
   },
@@ -14255,9 +14255,9 @@
     "RUNTIME ERROR: 'main' line 4: Divert target not found."
    ],
    "diags": [
-    "1@3:12-3:18 {\"kind\":\"markdown\",\"value\":\"Unexpected `<-} \\\\[` after this divert's target.\"}",
+    "1@3:12-3:18 text-after-divert-target {\"text\":\"<-} \\\\[\"}",
     "1@3:9-3:11 {\"kind\":\"markdown\",\"value\":\"target not found: `-> Go`\"}",
-    "4@4:0-4:6 {\"kind\":\"markdown\",\"value\":\"Unreachable statement detected.\"}"
+    "4@4:0-4:6 unreachable-statement"
    ],
    "scopes": "1fc7da45"
   },
@@ -14315,7 +14315,7 @@
     "RUNTIME ERROR: 'main' line 4: Found tunnel onwards statement (->->), when expected end of flow (-> END or choice)"
    ],
    "diags": [
-    "4@5:0-5:6 {\"kind\":\"markdown\",\"value\":\"Unreachable statement detected.\"}"
+    "4@5:0-5:6 unreachable-statement"
    ],
    "scopes": "421b5657"
   },
@@ -14329,7 +14329,7 @@
     "RUNTIME ERROR: 'main' line 4: Found tunnel onwards statement (->->), when expected end of flow (-> END or choice)"
    ],
    "diags": [
-    "4@4:0-4:6 {\"kind\":\"markdown\",\"value\":\"Unreachable statement detected.\"}"
+    "4@4:0-4:6 unreachable-statement"
    ],
    "scopes": "5f4eef76"
   },
@@ -14565,8 +14565,8 @@
    "runs": [],
    "rt": [],
    "diags": [
-    "1@3:18-3:21 {\"kind\":\"markdown\",\"value\":\"Unexpected `{1}` after this divert's target.\"}",
-    "4@5:0-5:6 {\"kind\":\"markdown\",\"value\":\"Unreachable statement detected.\"}"
+    "1@3:18-3:21 text-after-divert-target {\"text\":\"{1}\"}",
+    "4@5:0-5:6 unreachable-statement"
    ],
    "scopes": "32e43fbb"
   },
@@ -14578,8 +14578,8 @@
    "runs": [],
    "rt": [],
    "diags": [
-    "1@3:18-3:21 {\"kind\":\"markdown\",\"value\":\"Unexpected `{1}` after this divert's target.\"}",
-    "4@4:0-4:6 {\"kind\":\"markdown\",\"value\":\"Unreachable statement detected.\"}"
+    "1@3:18-3:21 text-after-divert-target {\"text\":\"{1}\"}",
+    "4@4:0-4:6 unreachable-statement"
    ],
    "scopes": "2cfa00b2"
   },
@@ -14741,7 +14741,7 @@
    "runs": [],
    "rt": [],
    "diags": [
-    "4@5:0-5:6 {\"kind\":\"markdown\",\"value\":\"Unreachable statement detected.\"}"
+    "4@5:0-5:6 unreachable-statement"
    ],
    "scopes": "009aaa7e"
   },
@@ -14753,7 +14753,7 @@
    "runs": [],
    "rt": [],
    "diags": [
-    "4@4:0-4:6 {\"kind\":\"markdown\",\"value\":\"Unreachable statement detected.\"}"
+    "4@4:0-4:6 unreachable-statement"
    ],
    "scopes": "1b93a921"
   },
@@ -14900,7 +14900,7 @@
    "runs": [],
    "rt": [],
    "diags": [
-    "4@5:0-5:6 {\"kind\":\"markdown\",\"value\":\"Unreachable statement detected.\"}"
+    "4@5:0-5:6 unreachable-statement"
    ],
    "scopes": "609eb07b"
   },
@@ -14912,7 +14912,7 @@
    "runs": [],
    "rt": [],
    "diags": [
-    "4@4:0-4:6 {\"kind\":\"markdown\",\"value\":\"Unreachable statement detected.\"}"
+    "4@4:0-4:6 unreachable-statement"
    ],
    "scopes": "3d7745f2"
   },
@@ -14986,9 +14986,9 @@
     "RUNTIME ERROR: 'main' line 4: Found tunnel onwards statement (->->), when expected end of flow (-> END or choice)"
    ],
    "diags": [
-    "1@3:15-3:16 {\"kind\":\"markdown\",\"value\":\"Unexpected `]` after this divert's arrow.\"}",
+    "1@3:15-3:16 text-after-divert-arrow {\"text\":\"]\"}",
     "2@3:7-3:9 unknown-tag {\"tag\":\"\"}",
-    "4@5:0-5:6 {\"kind\":\"markdown\",\"value\":\"Unreachable statement detected.\"}"
+    "4@5:0-5:6 unreachable-statement"
    ],
    "scopes": "2b6bcdaf"
   },
@@ -15002,9 +15002,9 @@
     "RUNTIME ERROR: 'main' line 4: Found tunnel onwards statement (->->), when expected end of flow (-> END or choice)"
    ],
    "diags": [
-    "1@3:15-3:16 {\"kind\":\"markdown\",\"value\":\"Unexpected `]` after this divert's arrow.\"}",
+    "1@3:15-3:16 text-after-divert-arrow {\"text\":\"]\"}",
     "2@3:7-3:9 unknown-tag {\"tag\":\"\"}",
-    "4@4:0-4:6 {\"kind\":\"markdown\",\"value\":\"Unreachable statement detected.\"}"
+    "4@4:0-4:6 unreachable-statement"
    ],
    "scopes": "f183ed6e"
   },
@@ -15060,7 +15060,7 @@
    "runs": [],
    "rt": [],
    "diags": [
-    "1@3:10-3:28 {\"kind\":\"markdown\",\"value\":\"Unexpected `[a] _u_ []{t[1]}\\\\]` after this divert's arrow.\"}"
+    "1@3:10-3:28 text-after-divert-arrow {\"text\":\"[a] _u_ []{t[1]}\\\\]\"}"
    ],
    "scopes": "b0f62c36"
   },
@@ -15108,7 +15108,7 @@
    "runs": [],
    "rt": [],
    "diags": [
-    "1@3:9-3:16 {\"kind\":\"markdown\",\"value\":\"Unexpected `]} a \\\")` after this divert's arrow.\"}"
+    "1@3:9-3:16 text-after-divert-arrow {\"text\":\"]} a \\\")\"}"
    ],
    "scopes": "bb7e80a0"
   },
@@ -15140,8 +15140,8 @@
    "runs": [],
    "rt": [],
    "diags": [
-    "1@3:18-3:22 {\"kind\":\"markdown\",\"value\":\"Unexpected `[..]` after this divert's target.\"}",
-    "4@5:0-5:6 {\"kind\":\"markdown\",\"value\":\"Unreachable statement detected.\"}"
+    "1@3:18-3:22 text-after-divert-target {\"text\":\"[..]\"}",
+    "4@5:0-5:6 unreachable-statement"
    ],
    "scopes": "437e5249"
   },
@@ -15198,8 +15198,8 @@
    "runs": [],
    "rt": [],
    "diags": [
-    "1@3:15-3:26 {\"kind\":\"markdown\",\"value\":\"Unexpected `{\\\"->\\\"} \\\\[ a` after this divert's target.\"}",
-    "4@5:0-5:6 {\"kind\":\"markdown\",\"value\":\"Unreachable statement detected.\"}"
+    "1@3:15-3:26 text-after-divert-target {\"text\":\"{\\\"->\\\"} \\\\[ a\"}",
+    "4@5:0-5:6 unreachable-statement"
    ],
    "scopes": "d56436a8"
   },
@@ -15283,8 +15283,8 @@
    "runs": [],
    "rt": [],
    "diags": [
-    "1@3:10-3:11 {\"kind\":\"markdown\",\"value\":\"Unexpected `a` after this divert's target.\"}",
-    "4@4:0-4:6 {\"kind\":\"markdown\",\"value\":\"Unreachable statement detected.\"}"
+    "1@3:10-3:11 text-after-divert-target {\"text\":\"a\"}",
+    "4@4:0-4:6 unreachable-statement"
    ],
    "scopes": "1b3670cc"
   },
@@ -15296,8 +15296,8 @@
    "runs": [],
    "rt": [],
    "diags": [
-    "1@3:10-3:13 {\"kind\":\"markdown\",\"value\":\"Unexpected `*a*` after this divert's target.\"}",
-    "4@4:0-4:6 {\"kind\":\"markdown\",\"value\":\"Unreachable statement detected.\"}"
+    "1@3:10-3:13 text-after-divert-target {\"text\":\"*a*\"}",
+    "4@4:0-4:6 unreachable-statement"
    ],
    "scopes": "dbb71cb6"
   },
@@ -15309,8 +15309,8 @@
    "runs": [],
    "rt": [],
    "diags": [
-    "1@3:10-3:11 {\"kind\":\"markdown\",\"value\":\"Unexpected `=` after this divert's target.\"}",
-    "4@4:0-4:6 {\"kind\":\"markdown\",\"value\":\"Unreachable statement detected.\"}"
+    "1@3:10-3:11 text-after-divert-target {\"text\":\"=\"}",
+    "4@4:0-4:6 unreachable-statement"
    ],
    "scopes": "1fd6de8c"
   },
@@ -15322,8 +15322,8 @@
    "runs": [],
    "rt": [],
    "diags": [
-    "1@3:10-3:23 {\"kind\":\"markdown\",\"value\":\"Unexpected `{\\\"[\\\"} {t[1]}-` after this divert's target.\"}",
-    "4@4:0-4:6 {\"kind\":\"markdown\",\"value\":\"Unreachable statement detected.\"}"
+    "1@3:10-3:23 text-after-divert-target {\"text\":\"{\\\"[\\\"} {t[1]}-\"}",
+    "4@4:0-4:6 unreachable-statement"
    ],
    "scopes": "de923828"
   },
@@ -15335,8 +15335,8 @@
    "runs": [],
    "rt": [],
    "diags": [
-    "1@3:10-3:13 {\"kind\":\"markdown\",\"value\":\"Unexpected `a<>` after this divert's target.\"}",
-    "4@4:0-4:6 {\"kind\":\"markdown\",\"value\":\"Unreachable statement detected.\"}"
+    "1@3:10-3:13 text-after-divert-target {\"text\":\"a<>\"}",
+    "4@4:0-4:6 unreachable-statement"
    ],
    "scopes": "2779a6f6"
   },
@@ -15348,8 +15348,8 @@
    "runs": [],
    "rt": [],
    "diags": [
-    "1@3:10-3:15 {\"kind\":\"markdown\",\"value\":\"Unexpected `<> ({` after this divert's target.\"}",
-    "4@4:0-4:6 {\"kind\":\"markdown\",\"value\":\"Unreachable statement detected.\"}"
+    "1@3:10-3:15 text-after-divert-target {\"text\":\"<> ({\"}",
+    "4@4:0-4:6 unreachable-statement"
    ],
    "scopes": "38bc2280"
   },
@@ -15362,7 +15362,7 @@
    "rt": [],
    "diags": [
     "1@2:0-2:11 unclosed-scene",
-    "1@3:10-5:3 {\"kind\":\"markdown\",\"value\":\"Unexpected `{ ->-> -\\n  done\\nend` after this divert's target.\"}"
+    "1@3:10-5:3 text-after-divert-target {\"text\":\"{ ->-> -\\n  done\\nend\"}"
    ],
    "scopes": "33a5c9bf"
   },
@@ -15375,7 +15375,7 @@
    "rt": [],
    "diags": [
     "1@2:0-2:11 unclosed-scene",
-    "1@5:0-5:3 {\"kind\":\"markdown\",\"value\":\"Unexpected `end` after this divert's target.\"}"
+    "1@5:0-5:3 text-after-divert-target {\"text\":\"end\"}"
    ],
    "scopes": "f0cdeadd"
   },
@@ -15387,8 +15387,8 @@
    "runs": [],
    "rt": [],
    "diags": [
-    "1@3:10-3:15 {\"kind\":\"markdown\",\"value\":\"Unexpected `\\\\][a]` after this divert's target.\"}",
-    "4@4:0-4:6 {\"kind\":\"markdown\",\"value\":\"Unreachable statement detected.\"}"
+    "1@3:10-3:15 text-after-divert-target {\"text\":\"\\\\][a]\"}",
+    "4@4:0-4:6 unreachable-statement"
    ],
    "scopes": "d68584ba"
   },
@@ -15400,8 +15400,8 @@
    "runs": [],
    "rt": [],
    "diags": [
-    "1@3:10-3:13 {\"kind\":\"markdown\",\"value\":\"Unexpected `: (` after this divert's target.\"}",
-    "4@4:0-4:6 {\"kind\":\"markdown\",\"value\":\"Unreachable statement detected.\"}"
+    "1@3:10-3:13 text-after-divert-target {\"text\":\": (\"}",
+    "4@4:0-4:6 unreachable-statement"
    ],
    "scopes": "dbb71cb6"
   },
@@ -15413,8 +15413,8 @@
    "runs": [],
    "rt": [],
    "diags": [
-    "1@3:10-3:19 {\"kind\":\"markdown\",\"value\":\"Unexpected `> ->-> \\\\]` after this divert's target.\"}",
-    "4@4:0-4:6 {\"kind\":\"markdown\",\"value\":\"Unreachable statement detected.\"}"
+    "1@3:10-3:19 text-after-divert-target {\"text\":\"> ->-> \\\\]\"}",
+    "4@4:0-4:6 unreachable-statement"
    ],
    "scopes": "3b6113c4"
   },
@@ -15426,7 +15426,7 @@
    "runs": [],
    "rt": [],
    "diags": [
-    "4@4:0-4:6 {\"kind\":\"markdown\",\"value\":\"Unreachable statement detected.\"}"
+    "4@4:0-4:6 unreachable-statement"
    ],
    "scopes": "8ebea4a3"
   },
@@ -15438,8 +15438,8 @@
    "runs": [],
    "rt": [],
    "diags": [
-    "1@3:10-3:13 {\"kind\":\"markdown\",\"value\":\"Unexpected `@ >` after this divert's target.\"}",
-    "4@4:0-4:6 {\"kind\":\"markdown\",\"value\":\"Unreachable statement detected.\"}"
+    "1@3:10-3:13 text-after-divert-target {\"text\":\"@ >\"}",
+    "4@4:0-4:6 unreachable-statement"
    ],
    "scopes": "38bc2280"
   },
@@ -15451,8 +15451,8 @@
    "runs": [],
    "rt": [],
    "diags": [
-    "1@3:10-3:16 {\"kind\":\"markdown\",\"value\":\"Unexpected `) \\\\ <-` after this divert's target.\"}",
-    "4@4:0-4:6 {\"kind\":\"markdown\",\"value\":\"Unreachable statement detected.\"}"
+    "1@3:10-3:16 text-after-divert-target {\"text\":\") \\\\ <-\"}",
+    "4@4:0-4:6 unreachable-statement"
    ],
    "scopes": "f96d75ff"
   },
@@ -15464,8 +15464,8 @@
    "runs": [],
    "rt": [],
    "diags": [
-    "1@3:10-3:11 {\"kind\":\"markdown\",\"value\":\"Unexpected `=` after this divert's target.\"}",
-    "4@4:0-4:6 {\"kind\":\"markdown\",\"value\":\"Unreachable statement detected.\"}"
+    "1@3:10-3:11 text-after-divert-target {\"text\":\"=\"}",
+    "4@4:0-4:6 unreachable-statement"
    ],
    "scopes": "1fd6de8c"
   },
@@ -15477,8 +15477,8 @@
    "runs": [],
    "rt": [],
    "diags": [
-    "1@3:10-3:11 {\"kind\":\"markdown\",\"value\":\"Unexpected `:` after this divert's target.\"}",
-    "4@4:0-4:6 {\"kind\":\"markdown\",\"value\":\"Unreachable statement detected.\"}"
+    "1@3:10-3:11 text-after-divert-target {\"text\":\":\"}",
+    "4@4:0-4:6 unreachable-statement"
    ],
    "scopes": "cd89f52c"
   },
@@ -15490,8 +15490,8 @@
    "runs": [],
    "rt": [],
    "diags": [
-    "1@3:10-3:14 {\"kind\":\"markdown\",\"value\":\"Unexpected `#tag` after this divert's target.\"}",
-    "4@4:0-4:6 {\"kind\":\"markdown\",\"value\":\"Unreachable statement detected.\"}"
+    "1@3:10-3:14 text-after-divert-target {\"text\":\"#tag\"}",
+    "4@4:0-4:6 unreachable-statement"
    ],
    "scopes": "cf90985d"
   },
@@ -15503,8 +15503,8 @@
    "runs": [],
    "rt": [],
    "diags": [
-    "1@3:10-3:13 {\"kind\":\"markdown\",\"value\":\"Unexpected `- '` after this divert's target.\"}",
-    "4@4:0-4:6 {\"kind\":\"markdown\",\"value\":\"Unreachable statement detected.\"}"
+    "1@3:10-3:13 text-after-divert-target {\"text\":\"- '\"}",
+    "4@4:0-4:6 unreachable-statement"
    ],
    "scopes": "dbb71cb6"
   },
@@ -15516,8 +15516,8 @@
    "runs": [],
    "rt": [],
    "diags": [
-    "1@3:10-3:13 {\"kind\":\"markdown\",\"value\":\"Unexpected `\\\\]]` after this divert's target.\"}",
-    "4@4:0-4:6 {\"kind\":\"markdown\",\"value\":\"Unreachable statement detected.\"}"
+    "1@3:10-3:13 text-after-divert-target {\"text\":\"\\\\]]\"}",
+    "4@4:0-4:6 unreachable-statement"
    ],
    "scopes": "38bc2280"
   },
@@ -15529,9 +15529,9 @@
    "runs": [],
    "rt": [],
    "diags": [
+    "1@3:10-3:18 text-after-divert-target {\"text\":\"' \\\\[ [a]\"}",
     "1@3:10-3:18 {\"kind\":\"markdown\",\"value\":\"Malformed string; did you forget to finish it?\"}",
-    "1@3:10-3:18 {\"kind\":\"markdown\",\"value\":\"Unexpected `' \\\\[ [a]` after this divert's target.\"}",
-    "4@4:0-4:6 {\"kind\":\"markdown\",\"value\":\"Unreachable statement detected.\"}"
+    "4@4:0-4:6 unreachable-statement"
    ],
    "scopes": "6d197153"
   },
@@ -15543,8 +15543,8 @@
    "runs": [],
    "rt": [],
    "diags": [
-    "1@3:10-3:15 {\"kind\":\"markdown\",\"value\":\"Unexpected `.. {a` after this divert's target.\"}",
-    "4@4:0-4:6 {\"kind\":\"markdown\",\"value\":\"Unreachable statement detected.\"}"
+    "1@3:10-3:15 text-after-divert-target {\"text\":\".. {a\"}",
+    "4@4:0-4:6 unreachable-statement"
    ],
    "scopes": "8c180b2e"
   },
@@ -15556,8 +15556,8 @@
    "runs": [],
    "rt": [],
    "diags": [
-    "1@3:10-3:11 {\"kind\":\"markdown\",\"value\":\"Unexpected `\\\\` after this divert's target.\"}",
-    "4@4:0-4:6 {\"kind\":\"markdown\",\"value\":\"Unreachable statement detected.\"}"
+    "1@3:10-3:11 text-after-divert-target {\"text\":\"\\\\\"}",
+    "4@4:0-4:6 unreachable-statement"
    ],
    "scopes": "1fd6de8c"
   },
@@ -15569,8 +15569,8 @@
    "runs": [],
    "rt": [],
    "diags": [
-    "1@3:10-3:25 {\"kind\":\"markdown\",\"value\":\"Unexpected `{t[1]} \\\"-> next` after this divert's target.\"}",
-    "4@4:0-4:6 {\"kind\":\"markdown\",\"value\":\"Unreachable statement detected.\"}"
+    "1@3:10-3:25 text-after-divert-target {\"text\":\"{t[1]} \\\"-> next\"}",
+    "4@4:0-4:6 unreachable-statement"
    ],
    "scopes": "d191fb3b"
   },
@@ -15582,8 +15582,8 @@
    "runs": [],
    "rt": [],
    "diags": [
-    "1@3:10-3:14 {\"kind\":\"markdown\",\"value\":\"Unexpected `#tag` after this divert's target.\"}",
-    "4@4:0-4:6 {\"kind\":\"markdown\",\"value\":\"Unreachable statement detected.\"}"
+    "1@3:10-3:14 text-after-divert-target {\"text\":\"#tag\"}",
+    "4@4:0-4:6 unreachable-statement"
    ],
    "scopes": "cf90985d"
   },
@@ -15605,7 +15605,7 @@
    "runs": [],
    "rt": [],
    "diags": [
-    "4@4:0-4:6 {\"kind\":\"markdown\",\"value\":\"Unreachable statement detected.\"}"
+    "4@4:0-4:6 unreachable-statement"
    ],
    "scopes": "dbc08ee0"
   },
@@ -15617,8 +15617,8 @@
    "runs": [],
    "rt": [],
    "diags": [
-    "1@3:14-3:19 {\"kind\":\"markdown\",\"value\":\"Unexpected `[[x]]` after this divert's arrow.\"}",
-    "4@4:0-4:6 {\"kind\":\"markdown\",\"value\":\"Unreachable statement detected.\"}"
+    "1@3:14-3:19 text-after-divert-arrow {\"text\":\"[[x]]\"}",
+    "4@4:0-4:6 unreachable-statement"
    ],
    "scopes": "5a8ebeea"
   },
@@ -15630,8 +15630,8 @@
    "runs": [],
    "rt": [],
    "diags": [
-    "1@3:10-3:14 {\"kind\":\"markdown\",\"value\":\"Unexpected `= ->` after this divert's target.\"}",
-    "4@4:0-4:6 {\"kind\":\"markdown\",\"value\":\"Unreachable statement detected.\"}"
+    "1@3:10-3:14 text-after-divert-target {\"text\":\"= ->\"}",
+    "4@4:0-4:6 unreachable-statement"
    ],
    "scopes": "cf90985d"
   },
@@ -15643,8 +15643,8 @@
    "runs": [],
    "rt": [],
    "diags": [
-    "1@3:10-3:13 {\"kind\":\"markdown\",\"value\":\"Unexpected `[a]` after this divert's target.\"}",
-    "4@4:0-4:6 {\"kind\":\"markdown\",\"value\":\"Unreachable statement detected.\"}"
+    "1@3:10-3:13 text-after-divert-target {\"text\":\"[a]\"}",
+    "4@4:0-4:6 unreachable-statement"
    ],
    "scopes": "dbb71cb6"
   },
@@ -15656,8 +15656,8 @@
    "runs": [],
    "rt": [],
    "diags": [
-    "1@3:10-3:12 {\"kind\":\"markdown\",\"value\":\"Unexpected `\\\\]` after this divert's target.\"}",
-    "4@4:0-4:6 {\"kind\":\"markdown\",\"value\":\"Unreachable statement detected.\"}"
+    "1@3:10-3:12 text-after-divert-target {\"text\":\"\\\\]\"}",
+    "4@4:0-4:6 unreachable-statement"
    ],
    "scopes": "38a16033"
   },
@@ -15669,8 +15669,8 @@
    "runs": [],
    "rt": [],
    "diags": [
-    "1@3:10-3:11 {\"kind\":\"markdown\",\"value\":\"Unexpected `[` after this divert's target.\"}",
-    "4@4:0-4:6 {\"kind\":\"markdown\",\"value\":\"Unreachable statement detected.\"}"
+    "1@3:10-3:11 text-after-divert-target {\"text\":\"[\"}",
+    "4@4:0-4:6 unreachable-statement"
    ],
    "scopes": "dbb71cb6"
   },
@@ -15682,8 +15682,8 @@
    "runs": [],
    "rt": [],
    "diags": [
-    "1@3:10-3:13 {\"kind\":\"markdown\",\"value\":\"Unexpected `*a*` after this divert's target.\"}",
-    "4@4:0-4:6 {\"kind\":\"markdown\",\"value\":\"Unreachable statement detected.\"}"
+    "1@3:10-3:13 text-after-divert-target {\"text\":\"*a*\"}",
+    "4@4:0-4:6 unreachable-statement"
    ],
    "scopes": "dbb71cb6"
   },
@@ -15695,8 +15695,8 @@
    "runs": [],
    "rt": [],
    "diags": [
-    "1@3:10-3:25 {\"kind\":\"markdown\",\"value\":\"Unexpected `#tag _u_ {\\\"->\\\"}` after this divert's target.\"}",
-    "4@4:0-4:6 {\"kind\":\"markdown\",\"value\":\"Unreachable statement detected.\"}"
+    "1@3:10-3:25 text-after-divert-target {\"text\":\"#tag _u_ {\\\"->\\\"}\"}",
+    "4@4:0-4:6 unreachable-statement"
    ],
    "scopes": "6cb7b572"
   },
@@ -15708,8 +15708,8 @@
    "runs": [],
    "rt": [],
    "diags": [
-    "1@3:10-3:12 {\"kind\":\"markdown\",\"value\":\"Unexpected `Go` after this divert's target.\"}",
-    "4@4:0-4:6 {\"kind\":\"markdown\",\"value\":\"Unreachable statement detected.\"}"
+    "1@3:10-3:12 text-after-divert-target {\"text\":\"Go\"}",
+    "4@4:0-4:6 unreachable-statement"
    ],
    "scopes": "bfd8c8d3"
   },
@@ -15721,8 +15721,8 @@
    "runs": [],
    "rt": [],
    "diags": [
-    "1@3:10-3:11 {\"kind\":\"markdown\",\"value\":\"Unexpected `=` after this divert's target.\"}",
-    "4@4:0-4:6 {\"kind\":\"markdown\",\"value\":\"Unreachable statement detected.\"}"
+    "1@3:10-3:11 text-after-divert-target {\"text\":\"=\"}",
+    "4@4:0-4:6 unreachable-statement"
    ],
    "scopes": "1fd6de8c"
   },
@@ -15736,7 +15736,7 @@
    "diags": [
     "1@2:0-2:11 unclosed-scene",
     "1@3:2-4:6 {\"kind\":\"markdown\",\"value\":\"Divert to `next` requires 0 arguments, but got 1\"}",
-    "1@5:0-5:3 {\"kind\":\"markdown\",\"value\":\"Unexpected `end` after this divert's target.\"}",
+    "1@5:0-5:3 text-after-divert-target {\"text\":\"end\"}",
     "2@4:2-4:6 unresolved-variable {\"name\":\"done\"}"
    ],
    "scopes": "b787f077"
@@ -15749,8 +15749,8 @@
    "runs": [],
    "rt": [],
    "diags": [
-    "1@3:10-3:13 {\"kind\":\"markdown\",\"value\":\"Unexpected `{x}` after this divert's target.\"}",
-    "4@4:0-4:6 {\"kind\":\"markdown\",\"value\":\"Unreachable statement detected.\"}"
+    "1@3:10-3:13 text-after-divert-target {\"text\":\"{x}\"}",
+    "4@4:0-4:6 unreachable-statement"
    ],
    "scopes": "a2110908"
   },
@@ -15762,8 +15762,8 @@
    "runs": [],
    "rt": [],
    "diags": [
-    "1@3:10-3:13 {\"kind\":\"markdown\",\"value\":\"Unexpected `) -` after this divert's target.\"}",
-    "4@4:0-4:6 {\"kind\":\"markdown\",\"value\":\"Unreachable statement detected.\"}"
+    "1@3:10-3:13 text-after-divert-target {\"text\":\") -\"}",
+    "4@4:0-4:6 unreachable-statement"
    ],
    "scopes": "dbb71cb6"
   },
@@ -15775,8 +15775,8 @@
    "runs": [],
    "rt": [],
    "diags": [
-    "1@3:10-3:17 {\"kind\":\"markdown\",\"value\":\"Unexpected `[ {1} '` after this divert's target.\"}",
-    "4@4:0-4:6 {\"kind\":\"markdown\",\"value\":\"Unreachable statement detected.\"}"
+    "1@3:10-3:17 text-after-divert-target {\"text\":\"[ {1} '\"}",
+    "4@4:0-4:6 unreachable-statement"
    ],
    "scopes": "d68584ba"
   },
@@ -15788,8 +15788,8 @@
    "runs": [],
    "rt": [],
    "diags": [
-    "1@3:10-3:13 {\"kind\":\"markdown\",\"value\":\"Unexpected `| '` after this divert's target.\"}",
-    "4@4:0-4:6 {\"kind\":\"markdown\",\"value\":\"Unreachable statement detected.\"}"
+    "1@3:10-3:13 text-after-divert-target {\"text\":\"| '\"}",
+    "4@4:0-4:6 unreachable-statement"
    ],
    "scopes": "dbb71cb6"
   },
@@ -15802,7 +15802,7 @@
    "rt": [],
    "diags": [
     "1@2:0-2:11 unclosed-scene",
-    "1@5:0-5:3 {\"kind\":\"markdown\",\"value\":\"Unexpected `end` after this divert's target.\"}"
+    "1@5:0-5:3 text-after-divert-target {\"text\":\"end\"}"
    ],
    "scopes": "e567ab7f"
   },
@@ -15814,8 +15814,8 @@
    "runs": [],
    "rt": [],
    "diags": [
-    "1@3:10-3:20 {\"kind\":\"markdown\",\"value\":\"Unexpected `*a* {t[1]}` after this divert's target.\"}",
-    "4@4:0-4:6 {\"kind\":\"markdown\",\"value\":\"Unreachable statement detected.\"}"
+    "1@3:10-3:20 text-after-divert-target {\"text\":\"*a* {t[1]}\"}",
+    "4@4:0-4:6 unreachable-statement"
    ],
    "scopes": "56b8df2b"
   },
@@ -15827,7 +15827,7 @@
    "runs": [],
    "rt": [],
    "diags": [
-    "4@4:0-4:6 {\"kind\":\"markdown\",\"value\":\"Unreachable statement detected.\"}"
+    "4@4:0-4:6 unreachable-statement"
    ],
    "scopes": "ba54a797"
   },
@@ -15839,8 +15839,8 @@
    "runs": [],
    "rt": [],
    "diags": [
-    "1@3:12-3:13 {\"kind\":\"markdown\",\"value\":\"Unexpected `]` after this divert's target.\"}",
-    "4@4:0-4:6 {\"kind\":\"markdown\",\"value\":\"Unreachable statement detected.\"}"
+    "1@3:12-3:13 text-after-divert-target {\"text\":\"]\"}",
+    "4@4:0-4:6 unreachable-statement"
    ],
    "scopes": "acced1bc"
   },
@@ -15852,8 +15852,8 @@
    "runs": [],
    "rt": [],
    "diags": [
-    "1@3:10-3:14 {\"kind\":\"markdown\",\"value\":\"Unexpected `home` after this divert's target.\"}",
-    "4@4:0-4:6 {\"kind\":\"markdown\",\"value\":\"Unreachable statement detected.\"}"
+    "1@3:10-3:14 text-after-divert-target {\"text\":\"home\"}",
+    "4@4:0-4:6 unreachable-statement"
    ],
    "scopes": "59276206"
   },
@@ -15865,7 +15865,7 @@
    "runs": [],
    "rt": [],
    "diags": [
-    "4@4:0-4:6 {\"kind\":\"markdown\",\"value\":\"Unreachable statement detected.\"}"
+    "4@4:0-4:6 unreachable-statement"
    ],
    "scopes": "8ed4ed2b"
   },
@@ -15877,8 +15877,8 @@
    "runs": [],
    "rt": [],
    "diags": [
-    "1@3:10-3:16 {\"kind\":\"markdown\",\"value\":\"Unexpected `Go }[]` after this divert's target.\"}",
-    "4@4:0-4:6 {\"kind\":\"markdown\",\"value\":\"Unreachable statement detected.\"}"
+    "1@3:10-3:16 text-after-divert-target {\"text\":\"Go }[]\"}",
+    "4@4:0-4:6 unreachable-statement"
    ],
    "scopes": "1e8569cb"
   },
@@ -15890,8 +15890,8 @@
    "runs": [],
    "rt": [],
    "diags": [
-    "1@3:10-3:21 {\"kind\":\"markdown\",\"value\":\"Unexpected `\\\\ _u_ [[x]]` after this divert's target.\"}",
-    "4@4:0-4:6 {\"kind\":\"markdown\",\"value\":\"Unreachable statement detected.\"}"
+    "1@3:10-3:21 text-after-divert-target {\"text\":\"\\\\ _u_ [[x]]\"}",
+    "4@4:0-4:6 unreachable-statement"
    ],
    "scopes": "50b0db4e"
   },
@@ -15903,8 +15903,8 @@
    "runs": [],
    "rt": [],
    "diags": [
-    "1@3:10-3:20 {\"kind\":\"markdown\",\"value\":\"Unexpected `\\\\[ {t[1]})` after this divert's target.\"}",
-    "4@4:0-4:6 {\"kind\":\"markdown\",\"value\":\"Unreachable statement detected.\"}"
+    "1@3:10-3:20 text-after-divert-target {\"text\":\"\\\\[ {t[1]})\"}",
+    "4@4:0-4:6 unreachable-statement"
    ],
    "scopes": "56b8df2b"
   },
@@ -15916,8 +15916,8 @@
    "runs": [],
    "rt": [],
    "diags": [
-    "1@3:10-3:11 {\"kind\":\"markdown\",\"value\":\"Unexpected `[` after this divert's target.\"}",
-    "4@4:0-4:6 {\"kind\":\"markdown\",\"value\":\"Unreachable statement detected.\"}"
+    "1@3:10-3:11 text-after-divert-target {\"text\":\"[\"}",
+    "4@4:0-4:6 unreachable-statement"
    ],
    "scopes": "1fd6de8c"
   },
@@ -15929,8 +15929,8 @@
    "runs": [],
    "rt": [],
    "diags": [
-    "1@3:10-3:15 {\"kind\":\"markdown\",\"value\":\"Unexpected `{\\\"[\\\"}` after this divert's target.\"}",
-    "4@4:0-4:6 {\"kind\":\"markdown\",\"value\":\"Unreachable statement detected.\"}"
+    "1@3:10-3:15 text-after-divert-target {\"text\":\"{\\\"[\\\"}\"}",
+    "4@4:0-4:6 unreachable-statement"
    ],
    "scopes": "d3664fe6"
   },
@@ -15942,8 +15942,8 @@
    "runs": [],
    "rt": [],
    "diags": [
-    "1@3:10-3:14 {\"kind\":\"markdown\",\"value\":\"Unexpected `}\\\\ =` after this divert's target.\"}",
-    "4@4:0-4:6 {\"kind\":\"markdown\",\"value\":\"Unreachable statement detected.\"}"
+    "1@3:10-3:14 text-after-divert-target {\"text\":\"}\\\\ =\"}",
+    "4@4:0-4:6 unreachable-statement"
    ],
    "scopes": "cf90985d"
   },
@@ -15955,8 +15955,8 @@
    "runs": [],
    "rt": [],
    "diags": [
-    "1@3:10-3:14 {\"kind\":\"markdown\",\"value\":\"Unexpected `\\\\ ..` after this divert's target.\"}",
-    "4@4:0-4:6 {\"kind\":\"markdown\",\"value\":\"Unreachable statement detected.\"}"
+    "1@3:10-3:14 text-after-divert-target {\"text\":\"\\\\ ..\"}",
+    "4@4:0-4:6 unreachable-statement"
    ],
    "scopes": "cf90985d"
   },
@@ -15968,8 +15968,8 @@
    "runs": [],
    "rt": [],
    "diags": [
-    "1@3:10-3:18 {\"kind\":\"markdown\",\"value\":\"Unexpected `*a* .. \\\"` after this divert's target.\"}",
-    "4@4:0-4:6 {\"kind\":\"markdown\",\"value\":\"Unreachable statement detected.\"}"
+    "1@3:10-3:18 text-after-divert-target {\"text\":\"*a* .. \\\"\"}",
+    "4@4:0-4:6 unreachable-statement"
    ],
    "scopes": "410e71d9"
   },
@@ -15981,8 +15981,8 @@
    "runs": [],
    "rt": [],
    "diags": [
-    "1@3:10-3:15 {\"kind\":\"markdown\",\"value\":\"Unexpected `<- \\\\[` after this divert's target.\"}",
-    "4@4:0-4:6 {\"kind\":\"markdown\",\"value\":\"Unreachable statement detected.\"}"
+    "1@3:10-3:15 text-after-divert-target {\"text\":\"<- \\\\[\"}",
+    "4@4:0-4:6 unreachable-statement"
    ],
    "scopes": "38bc2280"
   },
@@ -15994,8 +15994,8 @@
    "runs": [],
    "rt": [],
    "diags": [
-    "1@3:10-3:21 {\"kind\":\"markdown\",\"value\":\"Unexpected `{\\\"->\\\"} <> (` after this divert's target.\"}",
-    "4@4:0-4:6 {\"kind\":\"markdown\",\"value\":\"Unreachable statement detected.\"}"
+    "1@3:10-3:21 text-after-divert-target {\"text\":\"{\\\"->\\\"} <> (\"}",
+    "4@4:0-4:6 unreachable-statement"
    ],
    "scopes": "0cce4de8"
   },
@@ -16007,8 +16007,8 @@
    "runs": [],
    "rt": [],
    "diags": [
-    "1@3:10-3:15 {\"kind\":\"markdown\",\"value\":\"Unexpected `{\\\"[\\\"}` after this divert's target.\"}",
-    "4@4:0-4:6 {\"kind\":\"markdown\",\"value\":\"Unreachable statement detected.\"}"
+    "1@3:10-3:15 text-after-divert-target {\"text\":\"{\\\"[\\\"}\"}",
+    "4@4:0-4:6 unreachable-statement"
    ],
    "scopes": "7970994f"
   },
@@ -16020,8 +16020,8 @@
    "runs": [],
    "rt": [],
    "diags": [
-    "1@3:10-3:21 {\"kind\":\"markdown\",\"value\":\"Unexpected `[ {x}{t[1]}` after this divert's target.\"}",
-    "4@4:0-4:6 {\"kind\":\"markdown\",\"value\":\"Unreachable statement detected.\"}"
+    "1@3:10-3:21 text-after-divert-target {\"text\":\"[ {x}{t[1]}\"}",
+    "4@4:0-4:6 unreachable-statement"
    ],
    "scopes": "50b0db4e"
   },
@@ -16033,8 +16033,8 @@
    "runs": [],
    "rt": [],
    "diags": [
-    "1@3:10-3:15 {\"kind\":\"markdown\",\"value\":\"Unexpected `<-[ {` after this divert's target.\"}",
-    "4@4:0-4:6 {\"kind\":\"markdown\",\"value\":\"Unreachable statement detected.\"}"
+    "1@3:10-3:15 text-after-divert-target {\"text\":\"<-[ {\"}",
+    "4@4:0-4:6 unreachable-statement"
    ],
    "scopes": "38bc2280"
   },
@@ -16046,8 +16046,8 @@
    "runs": [],
    "rt": [],
    "diags": [
-    "1@3:10-3:13 {\"kind\":\"markdown\",\"value\":\"Unexpected `[a]` after this divert's target.\"}",
-    "4@4:0-4:6 {\"kind\":\"markdown\",\"value\":\"Unreachable statement detected.\"}"
+    "1@3:10-3:13 text-after-divert-target {\"text\":\"[a]\"}",
+    "4@4:0-4:6 unreachable-statement"
    ],
    "scopes": "dbb71cb6"
   },
@@ -16059,8 +16059,8 @@
    "runs": [],
    "rt": [],
    "diags": [
-    "1@3:10-3:13 {\"kind\":\"markdown\",\"value\":\"Unexpected `_u_` after this divert's target.\"}",
-    "4@4:0-4:6 {\"kind\":\"markdown\",\"value\":\"Unreachable statement detected.\"}"
+    "1@3:10-3:13 text-after-divert-target {\"text\":\"_u_\"}",
+    "4@4:0-4:6 unreachable-statement"
    ],
    "scopes": "bef8a9d6"
   },
@@ -16072,8 +16072,8 @@
    "runs": [],
    "rt": [],
    "diags": [
-    "1@3:10-3:21 {\"kind\":\"markdown\",\"value\":\"Unexpected `#tag [] [a]` after this divert's target.\"}",
-    "4@4:0-4:6 {\"kind\":\"markdown\",\"value\":\"Unreachable statement detected.\"}"
+    "1@3:10-3:21 text-after-divert-target {\"text\":\"#tag [] [a]\"}",
+    "4@4:0-4:6 unreachable-statement"
    ],
    "scopes": "50b0db4e"
   },
@@ -16085,8 +16085,8 @@
    "runs": [],
    "rt": [],
    "diags": [
-    "1@3:10-3:13 {\"kind\":\"markdown\",\"value\":\"Unexpected `\\\\ a` after this divert's target.\"}",
-    "4@4:0-4:6 {\"kind\":\"markdown\",\"value\":\"Unreachable statement detected.\"}"
+    "1@3:10-3:13 text-after-divert-target {\"text\":\"\\\\ a\"}",
+    "4@4:0-4:6 unreachable-statement"
    ],
    "scopes": "dbb71cb6"
   },
@@ -16098,8 +16098,8 @@
    "runs": [],
    "rt": [],
    "diags": [
-    "1@3:10-3:11 {\"kind\":\"markdown\",\"value\":\"Unexpected `@` after this divert's target.\"}",
-    "4@4:0-4:6 {\"kind\":\"markdown\",\"value\":\"Unreachable statement detected.\"}"
+    "1@3:10-3:11 text-after-divert-target {\"text\":\"@\"}",
+    "4@4:0-4:6 unreachable-statement"
    ],
    "scopes": "1fd6de8c"
   },
@@ -16111,8 +16111,8 @@
    "runs": [],
    "rt": [],
    "diags": [
-    "1@3:10-3:20 {\"kind\":\"markdown\",\"value\":\"Unexpected `..{\\\"->\\\"} ]` after this divert's target.\"}",
-    "4@4:0-4:6 {\"kind\":\"markdown\",\"value\":\"Unreachable statement detected.\"}"
+    "1@3:10-3:20 text-after-divert-target {\"text\":\"..{\\\"->\\\"} ]\"}",
+    "4@4:0-4:6 unreachable-statement"
    ],
    "scopes": "6c837c5f"
   },
@@ -16124,8 +16124,8 @@
    "runs": [],
    "rt": [],
    "diags": [
-    "1@3:10-3:13 {\"kind\":\"markdown\",\"value\":\"Unexpected `{x}` after this divert's target.\"}",
-    "4@4:0-4:6 {\"kind\":\"markdown\",\"value\":\"Unreachable statement detected.\"}"
+    "1@3:10-3:13 text-after-divert-target {\"text\":\"{x}\"}",
+    "4@4:0-4:6 unreachable-statement"
    ],
    "scopes": "a2110908"
   },
@@ -16137,8 +16137,8 @@
    "runs": [],
    "rt": [],
    "diags": [
-    "1@3:10-3:11 {\"kind\":\"markdown\",\"value\":\"Unexpected `:` after this divert's target.\"}",
-    "4@4:0-4:6 {\"kind\":\"markdown\",\"value\":\"Unreachable statement detected.\"}"
+    "1@3:10-3:11 text-after-divert-target {\"text\":\":\"}",
+    "4@4:0-4:6 unreachable-statement"
    ],
    "scopes": "dbb71cb6"
   },
@@ -16150,8 +16150,8 @@
    "runs": [],
    "rt": [],
    "diags": [
-    "1@3:10-3:15 {\"kind\":\"markdown\",\"value\":\"Unexpected `| [a]` after this divert's target.\"}",
-    "4@4:0-4:6 {\"kind\":\"markdown\",\"value\":\"Unreachable statement detected.\"}"
+    "1@3:10-3:15 text-after-divert-target {\"text\":\"| [a]\"}",
+    "4@4:0-4:6 unreachable-statement"
    ],
    "scopes": "38bc2280"
   },
@@ -16163,8 +16163,8 @@
    "runs": [],
    "rt": [],
    "diags": [
-    "1@3:10-3:19 {\"kind\":\"markdown\",\"value\":\"Unexpected `\\\\] [a]_u_` after this divert's target.\"}",
-    "4@4:0-4:6 {\"kind\":\"markdown\",\"value\":\"Unreachable statement detected.\"}"
+    "1@3:10-3:19 text-after-divert-target {\"text\":\"\\\\] [a]_u_\"}",
+    "4@4:0-4:6 unreachable-statement"
    ],
    "scopes": "3b6113c4"
   },
@@ -16176,8 +16176,8 @@
    "runs": [],
    "rt": [],
    "diags": [
-    "1@3:10-3:14 {\"kind\":\"markdown\",\"value\":\"Unexpected `) []` after this divert's target.\"}",
-    "4@4:0-4:6 {\"kind\":\"markdown\",\"value\":\"Unreachable statement detected.\"}"
+    "1@3:10-3:14 text-after-divert-target {\"text\":\") []\"}",
+    "4@4:0-4:6 unreachable-statement"
    ],
    "scopes": "cf90985d"
   },
@@ -16189,8 +16189,8 @@
    "runs": [],
    "rt": [],
    "diags": [
-    "1@3:10-3:17 {\"kind\":\"markdown\",\"value\":\"Unexpected `..[[x]]` after this divert's target.\"}",
-    "4@4:0-4:6 {\"kind\":\"markdown\",\"value\":\"Unreachable statement detected.\"}"
+    "1@3:10-3:17 text-after-divert-target {\"text\":\"..[[x]]\"}",
+    "4@4:0-4:6 unreachable-statement"
    ],
    "scopes": "8835436c"
   },
@@ -16202,9 +16202,9 @@
    "runs": [],
    "rt": [],
    "diags": [
-    "1@3:10-3:16 {\"kind\":\"markdown\",\"value\":\"Unexpected `home \\\"` after this divert's target.\"}",
+    "1@3:10-3:16 text-after-divert-target {\"text\":\"home \\\"\"}",
     "1@3:15-3:18 {\"kind\":\"markdown\",\"value\":\"Malformed string; did you forget to finish it?\"}",
-    "4@4:0-4:6 {\"kind\":\"markdown\",\"value\":\"Unreachable statement detected.\"}"
+    "4@4:0-4:6 unreachable-statement"
    ],
    "scopes": "fcb33b21"
   },
@@ -16216,8 +16216,8 @@
    "runs": [],
    "rt": [],
    "diags": [
-    "1@3:10-3:22 {\"kind\":\"markdown\",\"value\":\"Unexpected `[ ->-> [[x]]` after this divert's target.\"}",
-    "4@4:0-4:6 {\"kind\":\"markdown\",\"value\":\"Unreachable statement detected.\"}"
+    "1@3:10-3:22 text-after-divert-target {\"text\":\"[ ->-> [[x]]\"}",
+    "4@4:0-4:6 unreachable-statement"
    ],
    "scopes": "e7241ff5"
   },
@@ -16229,8 +16229,8 @@
    "runs": [],
    "rt": [],
    "diags": [
-    "1@3:10-3:15 {\"kind\":\"markdown\",\"value\":\"Unexpected `a =\\\\]` after this divert's target.\"}",
-    "4@4:0-4:6 {\"kind\":\"markdown\",\"value\":\"Unreachable statement detected.\"}"
+    "1@3:10-3:15 text-after-divert-target {\"text\":\"a =\\\\]\"}",
+    "4@4:0-4:6 unreachable-statement"
    ],
    "scopes": "523920da"
   },
@@ -16242,9 +16242,9 @@
    "runs": [],
    "rt": [],
    "diags": [
-    "1@3:10-3:13 {\"kind\":\"markdown\",\"value\":\"Unexpected `{1}` after this divert's target.\"}",
-    "1@3:22-3:25 {\"kind\":\"markdown\",\"value\":\"Unexpected `{x}` after this divert's target.\"}",
-    "4@4:0-4:6 {\"kind\":\"markdown\",\"value\":\"Unreachable statement detected.\"}"
+    "1@3:10-3:13 text-after-divert-target {\"text\":\"{1}\"}",
+    "1@3:22-3:25 text-after-divert-target {\"text\":\"{x}\"}",
+    "4@4:0-4:6 unreachable-statement"
    ],
    "scopes": "ab088bcb"
   },
@@ -16268,7 +16268,7 @@
    "diags": [
     "1@2:0-2:11 unclosed-scene",
     "1@3:2-4:6 {\"kind\":\"markdown\",\"value\":\"Divert to `next` requires 0 arguments, but got 1\"}",
-    "1@5:0-5:3 {\"kind\":\"markdown\",\"value\":\"Unexpected `end` after this divert's target.\"}",
+    "1@5:0-5:3 text-after-divert-target {\"text\":\"end\"}",
     "2@4:2-4:6 unresolved-variable {\"name\":\"done\"}"
    ],
    "scopes": "b787f077"
@@ -16281,8 +16281,8 @@
    "runs": [],
    "rt": [],
    "diags": [
-    "1@3:18-3:23 {\"kind\":\"markdown\",\"value\":\"Unexpected `{\\\"[\\\"}` after this divert's target.\"}",
-    "4@4:0-4:6 {\"kind\":\"markdown\",\"value\":\"Unreachable statement detected.\"}"
+    "1@3:18-3:23 text-after-divert-target {\"text\":\"{\\\"[\\\"}\"}",
+    "4@4:0-4:6 unreachable-statement"
    ],
    "scopes": "e6f7624e"
   },
@@ -16294,8 +16294,8 @@
    "runs": [],
    "rt": [],
    "diags": [
-    "1@3:10-3:12 {\"kind\":\"markdown\",\"value\":\"Unexpected `-\\\\` after this divert's target.\"}",
-    "4@4:0-4:6 {\"kind\":\"markdown\",\"value\":\"Unreachable statement detected.\"}"
+    "1@3:10-3:12 text-after-divert-target {\"text\":\"-\\\\\"}",
+    "4@4:0-4:6 unreachable-statement"
    ],
    "scopes": "38a16033"
   },
@@ -16307,8 +16307,8 @@
    "runs": [],
    "rt": [],
    "diags": [
-    "1@3:10-3:11 {\"kind\":\"markdown\",\"value\":\"Unexpected `-` after this divert's target.\"}",
-    "4@4:0-4:6 {\"kind\":\"markdown\",\"value\":\"Unreachable statement detected.\"}"
+    "1@3:10-3:11 text-after-divert-target {\"text\":\"-\"}",
+    "4@4:0-4:6 unreachable-statement"
    ],
    "scopes": "1fd6de8c"
   },
@@ -16322,7 +16322,7 @@
     "RUNTIME ERROR: 'main' line 6: Found tunnel onwards statement (->->), when expected end of flow (-> END or choice)"
    ],
    "diags": [
-    "1@6:12-6:18 {\"kind\":\"markdown\",\"value\":\"Unexpected `( #tag` after this divert's arrow.\"}"
+    "1@6:12-6:18 text-after-divert-arrow {\"text\":\"( #tag\"}"
    ],
    "scopes": "20c1ffae"
   },
@@ -16402,7 +16402,7 @@
    "runs": [],
    "rt": [],
    "diags": [
-    "1@6:14-6:16 {\"kind\":\"markdown\",\"value\":\"Unexpected `\\\\]` after this divert's arrow.\"}"
+    "1@6:14-6:16 text-after-divert-arrow {\"text\":\"\\\\]\"}"
    ],
    "scopes": "561f924a"
   },
@@ -16542,7 +16542,7 @@
    ],
    "rt": [],
    "diags": [
-    "1@6:15-6:16 {\"kind\":\"markdown\",\"value\":\"Unexpected `)` after this divert's arrow.\"}"
+    "1@6:15-6:16 text-after-divert-arrow {\"text\":\")\"}"
    ],
    "scopes": "d80b2ad5"
   },
@@ -16582,7 +16582,7 @@
     "1@2:0-2:11 unclosed-scene",
     "1@6:18-8:12 {\"kind\":\"markdown\",\"value\":\"Divert to `next` requires 0 arguments, but got 1\"}",
     "1@7:12-7:13 {\"kind\":\"markdown\",\"value\":\"Expected identifier after '.' on the same line\\n> e.g. `t.a.b`, not `t.a.` with `b` on the next line\"}",
-    "1@9:4-9:7 {\"kind\":\"markdown\",\"value\":\"Unexpected `end` after this divert's target.\"}",
+    "1@9:4-9:7 text-after-divert-target {\"text\":\"end\"}",
     "2@7:8-8:12 unresolved-path {\"path\":\"Body.done\"}"
    ],
    "scopes": "790b3cf4"
@@ -16717,7 +16717,7 @@
    "runs": [],
    "rt": [],
    "diags": [
-    "2@5:6-6:11 {\"kind\":\"markdown\",\"value\":\"Blank choice - if you intended a default fallback choice, use the `* ->` syntax\"}"
+    "2@5:6-6:11 blank-choice"
    ],
    "scopes": "49e25340"
   },
@@ -16729,8 +16729,8 @@
    "runs": [],
    "rt": [],
    "diags": [
-    "2@5:6-6:10 {\"kind\":\"markdown\",\"value\":\"Blank choice - if you intended a default fallback choice, use the `* ->` syntax\"}",
-    "2@5:6-6:10 {\"kind\":\"markdown\",\"value\":\"Choice is completely empty. Interpreting as a default fallback choice. Add a divert arrow to remove this warning: * ->\"}"
+    "2@5:6-6:10 blank-choice",
+    "2@5:6-6:10 empty-choice"
    ],
    "scopes": "d72864aa"
   },
@@ -16830,7 +16830,7 @@
     "RUNTIME ERROR: 'main' line 6: Found tunnel onwards statement (->->), when expected end of flow (-> END or choice)"
    ],
    "diags": [
-    "1@6:12-6:15 {\"kind\":\"markdown\",\"value\":\"Unexpected `[ (` after this divert's arrow.\"}"
+    "1@6:12-6:15 text-after-divert-arrow {\"text\":\"[ (\"}"
    ],
    "scopes": "ca26d1b4"
   },
@@ -16842,7 +16842,7 @@
    "runs": [],
    "rt": [],
    "diags": [
-    "1@6:11-6:12 {\"kind\":\"markdown\",\"value\":\"Unexpected `|` after this divert's arrow.\"}"
+    "1@6:11-6:12 text-after-divert-arrow {\"text\":\"|\"}"
    ],
    "scopes": "2e087d22"
   },
@@ -16994,7 +16994,7 @@
    "rt": [],
    "diags": [
     "1@6:11-6:12 {\"kind\":\"markdown\",\"value\":\"target not found: `-> a`\"}",
-    "1@6:13-6:18 {\"kind\":\"markdown\",\"value\":\"Unexpected `{\\\"[\\\"}` after this divert's target.\"}"
+    "1@6:13-6:18 text-after-divert-target {\"text\":\"{\\\"[\\\"}\"}"
    ],
    "scopes": "4d343e6b"
   },
@@ -17136,7 +17136,7 @@
    ],
    "rt": [],
    "diags": [
-    "1@6:12-6:17 {\"kind\":\"markdown\",\"value\":\"Unexpected `) {1}` after this divert's arrow.\"}"
+    "1@6:12-6:17 text-after-divert-arrow {\"text\":\") {1}\"}"
    ],
    "scopes": "d83b9753"
   },
@@ -17184,7 +17184,7 @@
    "runs": [],
    "rt": [],
    "diags": [
-    "1@6:15-6:20 {\"kind\":\"markdown\",\"value\":\"Unexpected `\\\\][a]` after this divert's target.\"}"
+    "1@6:15-6:20 text-after-divert-target {\"text\":\"\\\\][a]\"}"
    ],
    "scopes": "d499fc3e"
   },
@@ -17215,7 +17215,7 @@
    "runs": [],
    "rt": [],
    "diags": [
-    "1@6:16-6:26 {\"kind\":\"markdown\",\"value\":\"Unexpected `|[] {t[1]}` after this divert's target.\"}"
+    "1@6:16-6:26 text-after-divert-target {\"text\":\"|[] {t[1]}\"}"
    ],
    "scopes": "6c2b1c42"
   },
@@ -17236,7 +17236,7 @@
    "rt": [],
    "diags": [
     "1@2:0-2:11 unclosed-scene",
-    "1@6:19-9:7 {\"kind\":\"markdown\",\"value\":\"Unexpected `{ =\\n        Body.\\n        done\\n    end` after this divert's target.\"}",
+    "1@6:19-9:7 text-after-divert-target {\"text\":\"{ =\\n        Body.\\n        done\\n    end\"}",
     "1@7:12-7:13 {\"kind\":\"markdown\",\"value\":\"Expected identifier after '.' on the same line\\n> e.g. `t.a.b`, not `t.a.` with `b` on the next line\"}"
    ],
    "scopes": "1a9ae3ae"
@@ -17252,7 +17252,7 @@
     "RUNTIME ERROR: 'main' line 6: Found tunnel onwards statement (->->), when expected end of flow (-> END or choice)"
    ],
    "diags": [
-    "1@6:13-6:22 {\"kind\":\"markdown\",\"value\":\"Unexpected `[[x]] []|` after this divert's arrow.\"}"
+    "1@6:13-6:22 text-after-divert-arrow {\"text\":\"[[x]] []|\"}"
    ],
    "scopes": "264aadc2"
   },
@@ -17410,7 +17410,7 @@
    "runs": [],
    "rt": [],
    "diags": [
-    "2@4:4-4:16 {\"kind\":\"markdown\",\"value\":\"Choice is completely empty. Interpreting as a default fallback choice. Add a divert arrow to remove this warning: * ->\"}"
+    "2@4:4-4:16 empty-choice"
    ],
    "scopes": "67f86628"
   },
@@ -17861,7 +17861,7 @@
    ],
    "rt": [],
    "diags": [
-    "1@4:19-4:32 {\"kind\":\"markdown\",\"value\":\"Unexpected `#tag {`b{x}`}` after this divert's target.\"}"
+    "1@4:19-4:32 text-after-divert-target {\"text\":\"#tag {`b{x}`}\"}"
    ],
    "scopes": "7bff170f"
   },
@@ -17969,7 +17969,7 @@
    "diags": [
     "1@4:35-4:37 {\"kind\":\"markdown\",\"value\":\"Malformed interpolated string; did you forget to add a `}`?\"}",
     "1@4:36-4:37 {\"kind\":\"markdown\",\"value\":\"Malformed string; did you forget to finish it?\"}",
-    "1@4:39-4:53 {\"kind\":\"markdown\",\"value\":\"Unexpected `\\\"} away* {`a`}` after this divert's arrow.\"}",
+    "1@4:39-4:53 text-after-divert-arrow {\"text\":\"\\\"} away* {`a`}\"}",
     "2@4:12-4:13 unresolved-variable {\"name\":\"b\"}",
     "2@4:12-4:13 unresolved-variable {\"name\":\"b\"}"
    ],
@@ -18240,7 +18240,7 @@
    "runs": [],
    "rt": [],
    "diags": [
-    "2@5:6-5:17 {\"kind\":\"markdown\",\"value\":\"Choice is completely empty. Interpreting as a default fallback choice. Add a divert arrow to remove this warning: * ->\"}"
+    "2@5:6-5:17 empty-choice"
    ],
    "scopes": "b5be4550"
   },
@@ -18680,7 +18680,7 @@
    "runs": [],
    "rt": [],
    "diags": [
-    "2@4:4-4:25 {\"kind\":\"markdown\",\"value\":\"Choice is completely empty. Interpreting as a default fallback choice. Add a divert arrow to remove this warning: * ->\"}"
+    "2@4:4-4:25 empty-choice"
    ],
    "scopes": "7933458e"
   },
@@ -18871,7 +18871,7 @@
    "runs": [],
    "rt": [],
    "diags": [
-    "2@4:4-4:68 {\"kind\":\"markdown\",\"value\":\"Choice is completely empty. Interpreting as a default fallback choice. Add a divert arrow to remove this warning: * ->\"}"
+    "2@4:4-4:68 empty-choice"
    ],
    "scopes": "f806b480"
   },
@@ -19163,7 +19163,7 @@
    ],
    "rt": [],
    "diags": [
-    "1@5:33-5:41 {\"kind\":\"markdown\",\"value\":\"Unexpected `{\\\"a{b}\\\"}` after this divert's target.\"}"
+    "1@5:33-5:41 text-after-divert-target {\"text\":\"{\\\"a{b}\\\"}\"}"
    ],
    "scopes": "0ddb9baf"
   },
@@ -19533,7 +19533,7 @@
    "runs": [],
    "rt": [],
    "diags": [
-    "2@4:4-4:43 {\"kind\":\"markdown\",\"value\":\"Choice is completely empty. Interpreting as a default fallback choice. Add a divert arrow to remove this warning: * ->\"}"
+    "2@4:4-4:43 empty-choice"
    ],
    "scopes": "4db2a975"
   },
@@ -19575,7 +19575,7 @@
    "runs": [],
    "rt": [],
    "diags": [
-    "2@5:6-5:45 {\"kind\":\"markdown\",\"value\":\"Choice is completely empty. Interpreting as a default fallback choice. Add a divert arrow to remove this warning: * ->\"}"
+    "2@5:6-5:45 empty-choice"
    ],
    "scopes": "566f89a1"
   },
@@ -19753,7 +19753,7 @@
    "runs": [],
    "rt": [],
    "diags": [
-    "2@4:4-4:52 {\"kind\":\"markdown\",\"value\":\"Choice is completely empty. Interpreting as a default fallback choice. Add a divert arrow to remove this warning: * ->\"}"
+    "2@4:4-4:52 empty-choice"
    ],
    "scopes": "2941d61d"
   },
@@ -20019,7 +20019,7 @@
    "runs": [],
    "rt": [],
    "diags": [
-    "2@5:6-5:47 {\"kind\":\"markdown\",\"value\":\"Choice is completely empty. Interpreting as a default fallback choice. Add a divert arrow to remove this warning: * ->\"}"
+    "2@5:6-5:47 empty-choice"
    ],
    "scopes": "2de9b448"
   },
@@ -20293,7 +20293,7 @@
    "runs": [],
    "rt": [],
    "diags": [
-    "2@4:4-4:59 {\"kind\":\"markdown\",\"value\":\"Choice is completely empty. Interpreting as a default fallback choice. Add a divert arrow to remove this warning: * ->\"}"
+    "2@4:4-4:59 empty-choice"
    ],
    "scopes": "c4acbfff"
   },
@@ -20793,7 +20793,7 @@
    "runs": [],
    "rt": [],
    "diags": [
-    "2@5:6-5:45 {\"kind\":\"markdown\",\"value\":\"Choice is completely empty. Interpreting as a default fallback choice. Add a divert arrow to remove this warning: * ->\"}"
+    "2@5:6-5:45 empty-choice"
    ],
    "scopes": "3185811a"
   },
@@ -20903,7 +20903,7 @@
    "runs": [],
    "rt": [],
    "diags": [
-    "2@4:4-4:24 {\"kind\":\"markdown\",\"value\":\"Choice is completely empty. Interpreting as a default fallback choice. Add a divert arrow to remove this warning: * ->\"}"
+    "2@4:4-4:24 empty-choice"
    ],
    "scopes": "ec46f3de"
   },
@@ -21594,7 +21594,7 @@
    "diags": [
     "1@5:44-5:46 {\"kind\":\"markdown\",\"value\":\"Malformed interpolated string; did you forget to add a `}`?\"}",
     "1@5:45-5:46 {\"kind\":\"markdown\",\"value\":\"Malformed string; did you forget to finish it?\"}",
-    "1@5:48-5:61 {\"kind\":\"markdown\",\"value\":\"Unexpected `\\\"} away* {x}*` after this divert's arrow.\"}"
+    "1@5:48-5:61 text-after-divert-arrow {\"text\":\"\\\"} away* {x}*\"}"
    ],
    "scopes": "fea25ac1"
   },
@@ -22278,7 +22278,7 @@
    ],
    "rt": [],
    "diags": [
-    "1@5:48-5:58 {\"kind\":\"markdown\",\"value\":\"Unexpected `~~{x}~~ {x` after this divert's target.\"}"
+    "1@5:48-5:58 text-after-divert-target {\"text\":\"~~{x}~~ {x\"}"
    ],
    "scopes": "41b870bb"
   },
@@ -22882,8 +22882,8 @@
    "runs": [],
    "rt": [],
    "diags": [
-    "1@3:51-3:58 {\"kind\":\"markdown\",\"value\":\"Unexpected `*far {x` after this divert's target.\"}",
-    "4@5:0-5:6 {\"kind\":\"markdown\",\"value\":\"Unreachable statement detected.\"}"
+    "1@3:51-3:58 text-after-divert-target {\"text\":\"*far {x\"}",
+    "4@5:0-5:6 unreachable-statement"
    ],
    "scopes": "277e15e7"
   },
@@ -23315,7 +23315,7 @@
    "runs": [],
    "rt": [],
    "diags": [
-    "4@5:0-5:6 {\"kind\":\"markdown\",\"value\":\"Unreachable statement detected.\"}"
+    "4@5:0-5:6 unreachable-statement"
    ],
    "scopes": "160ccace"
   },
@@ -28627,7 +28627,7 @@
    ],
    "rt": [],
    "diags": [
-    "1@4:21-4:25 {\"kind\":\"markdown\",\"value\":\"Unexpected `*/ b` after this divert's target.\"}"
+    "1@4:21-4:25 text-after-divert-target {\"text\":\"*/ b\"}"
    ],
    "scopes": "f7274e00"
   },
@@ -28646,7 +28646,7 @@
    ],
    "rt": [],
    "diags": [
-    "1@4:21-4:33 {\"kind\":\"markdown\",\"value\":\"Unexpected `*/ b -> next` after this divert's target.\"}"
+    "1@4:21-4:33 text-after-divert-target {\"text\":\"*/ b -> next\"}"
    ],
    "scopes": "ef63cc10"
   },
@@ -28666,7 +28666,7 @@
    ],
    "rt": [],
    "diags": [
-    "1@4:24-4:31 {\"kind\":\"markdown\",\"value\":\"Unexpected `*/ b] c` after this divert's target.\"}"
+    "1@4:24-4:31 text-after-divert-target {\"text\":\"*/ b] c\"}"
    ],
    "scopes": "93497117"
   },
@@ -28685,7 +28685,7 @@
    ],
    "rt": [],
    "diags": [
-    "1@4:27-4:31 {\"kind\":\"markdown\",\"value\":\"Unexpected `*/ c` after this divert's target.\"}"
+    "1@4:27-4:31 text-after-divert-target {\"text\":\"*/ c\"}"
    ],
    "scopes": "ea36dc98"
   },
@@ -28704,7 +28704,7 @@
    ],
    "rt": [],
    "diags": [
-    "1@4:27-4:36 {\"kind\":\"markdown\",\"value\":\"Unexpected `*/ b> now` after this divert's target.\"}"
+    "1@4:27-4:36 text-after-divert-target {\"text\":\"*/ b> now\"}"
    ],
    "scopes": "d6da9ac0"
   },
@@ -28723,7 +28723,7 @@
    ],
    "rt": [],
    "diags": [
-    "1@4:25-4:35 {\"kind\":\"markdown\",\"value\":\"Unexpected `*/ b)) now` after this divert's target.\"}",
+    "1@4:25-4:35 text-after-divert-target {\"text\":\"*/ b)) now\"}",
     "2@4:9-4:11 unclosed-directive {\"closer\":\"))\",\"opener\":\"((\"}"
    ],
    "scopes": "76af4deb"
@@ -28744,7 +28744,7 @@
    ],
    "rt": [],
    "diags": [
-    "1@4:25-4:35 {\"kind\":\"markdown\",\"value\":\"Unexpected `*/ b]] now` after this divert's target.\"}"
+    "1@4:25-4:35 text-after-divert-target {\"text\":\"*/ b]] now\"}"
    ],
    "scopes": "76af4deb"
   },
@@ -28763,7 +28763,7 @@
    ],
    "rt": [],
    "diags": [
-    "1@4:26-4:38 {\"kind\":\"markdown\",\"value\":\"Unexpected `*/ away* now` after this divert's target.\"}"
+    "1@4:26-4:38 text-after-divert-target {\"text\":\"*/ away* now\"}"
    ],
    "scopes": "25346dcd"
   },
@@ -28783,7 +28783,7 @@
    ],
    "rt": [],
    "diags": [
-    "1@4:22-4:35 {\"kind\":\"markdown\",\"value\":\"Unexpected `*/ b] -> next` after this divert's target.\"}"
+    "1@4:22-4:35 text-after-divert-target {\"text\":\"*/ b] -> next\"}"
    ],
    "scopes": "95fa0930"
   },
@@ -29904,7 +29904,7 @@
    "rt": [],
    "diags": [
     "1@4:12-4:13 {\"kind\":\"markdown\",\"value\":\"Expected the end of the expression, got '\\\\'\"}",
-    "1@4:24-4:30 {\"kind\":\"markdown\",\"value\":\"Unexpected `*/ now` after this divert's target.\"}",
+    "1@4:24-4:30 text-after-divert-target {\"text\":\"*/ now\"}",
     "1@4:9-4:15 {\"kind\":\"markdown\",\"value\":\"Malformed interpolated string; did you forget to add a `}`?\"}"
    ],
    "scopes": "8c60cc37"
@@ -29925,7 +29925,7 @@
    "rt": [],
    "diags": [
     "1@4:12-4:13 {\"kind\":\"markdown\",\"value\":\"Expected the end of the expression, got '\\\\'\"}",
-    "1@4:24-4:34 {\"kind\":\"markdown\",\"value\":\"Unexpected `*/ -> next` after this divert's target.\"}",
+    "1@4:24-4:34 text-after-divert-target {\"text\":\"*/ -> next\"}",
     "1@4:9-4:15 {\"kind\":\"markdown\",\"value\":\"Malformed interpolated string; did you forget to add a `}`?\"}"
    ],
    "scopes": "8618753f"
@@ -29948,7 +29948,7 @@
    "diags": [
     "1@4:12-4:18 {\"kind\":\"markdown\",\"value\":\"Malformed interpolated string; did you forget to add a `}`?\"}",
     "1@4:15-4:16 {\"kind\":\"markdown\",\"value\":\"Expected the end of the expression, got '\\\\'\"}",
-    "1@4:27-4:34 {\"kind\":\"markdown\",\"value\":\"Unexpected `*/ b] c` after this divert's target.\"}"
+    "1@4:27-4:34 text-after-divert-target {\"text\":\"*/ b] c\"}"
    ],
    "scopes": "c509202c"
   },
@@ -29969,7 +29969,7 @@
    "diags": [
     "1@4:15-4:21 {\"kind\":\"markdown\",\"value\":\"Malformed interpolated string; did you forget to add a `}`?\"}",
     "1@4:18-4:19 {\"kind\":\"markdown\",\"value\":\"Expected the end of the expression, got '\\\\'\"}",
-    "1@4:30-4:34 {\"kind\":\"markdown\",\"value\":\"Unexpected `*/ c` after this divert's target.\"}"
+    "1@4:30-4:34 text-after-divert-target {\"text\":\"*/ c\"}"
    ],
    "scopes": "83928a4a"
   },
@@ -29990,7 +29990,7 @@
    "diags": [
     "1@4:14-4:20 {\"kind\":\"markdown\",\"value\":\"Malformed interpolated string; did you forget to add a `}`?\"}",
     "1@4:17-4:18 {\"kind\":\"markdown\",\"value\":\"Expected the end of the expression, got '\\\\'\"}",
-    "1@4:29-4:41 {\"kind\":\"markdown\",\"value\":\"Unexpected `*/ away* now` after this divert's target.\"}"
+    "1@4:29-4:41 text-after-divert-target {\"text\":\"*/ away* now\"}"
    ],
    "scopes": "2e85ad24"
   },
@@ -30009,7 +30009,7 @@
    ],
    "rt": [],
    "diags": [
-    "1@4:33-4:42 {\"kind\":\"markdown\",\"value\":\"Unexpected `*/ b| now` after this divert's target.\"}"
+    "1@4:33-4:42 text-after-divert-target {\"text\":\"*/ b| now\"}"
    ],
    "scopes": "6aadacbd"
   },
@@ -30028,7 +30028,7 @@
    ],
    "rt": [],
    "diags": [
-    "1@4:33-4:42 {\"kind\":\"markdown\",\"value\":\"Unexpected `*/ b .. x` after this divert's target.\"}"
+    "1@4:33-4:42 text-after-divert-target {\"text\":\"*/ b .. x\"}"
    ],
    "scopes": "6aadacbd"
   },

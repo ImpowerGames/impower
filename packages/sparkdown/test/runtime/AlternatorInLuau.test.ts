@@ -3,6 +3,7 @@ import { testStory } from "../engineUnderTest";
 import { compileScript, describeRoot, errorsOf, programSession, recordedScript, storyRun } from "../program/programHarness";
 import { makeRuntimeStoryFromSource, runToEnd, type RecordingContext } from "./runtimeRecordingHarness";
 import * as internal from "./runtimeTestHarness";
+import { coded, reportText } from "../reportText";
 
 const lines = (...parts: string[]) => parts.join("\n") + "\n";
 const inScene = (...body: string[]) => ["scene start", ...body.filter((line) => line).map((line) => `  ${line}`), "end"];
@@ -81,7 +82,7 @@ describe("a sequential alternator used as a value in a function (I-1284)", () =>
   test("the ticket's function: the arm after the first `|` (a head is no arm, I-1446)", (context) => {
     expect(run(context, lines("function f()", '  local line = cycle "a" | "b" end', "  return line", "end", ...inScene("Value {f()}.")))).toEqual({
       output: "Value b.\n",
-      errors: ["A `cycle` takes no value before its first `|`; write its arms as `| ...`"],
+      errors: [coded("value-before-arms", { alternator: "cycle" })],
     });
   });
 
@@ -262,7 +263,7 @@ describe("the names an alternator's head and arms read, in a closure (round 1, c
   ] as const)("%s, which nothing reads, keeps nothing alive in a save", ([_name, body]) => {
     const source = lines("function make(y)", body, "end", ...inScene('local g = make(string.rep("unused-marker", 100))', "Value {g()}."));
     const { story, errorMessages } = internal.makeRuntimeStoryFromSource(source);
-    expect(errorMessages).toEqual(_name.includes("head") ? ["A `cycle` takes no value before its first `|`; write its arms as `| ...`"] : []);
+    expect(errorMessages).toEqual(_name.includes("head") ? [coded("value-before-arms", { alternator: "cycle" })] : []);
     expect(runToEnd(story)).toBe("Value 3.\n");
     expect(story.state.toJson().includes("unused-marker")).toBe(false);
   });
@@ -435,7 +436,7 @@ describe("an exit in an arm of an alternator used as a value", () => {
       .filter((d) => d.severity === 1)
       .map((d) => {
         const { start, end } = d.range;
-        return `${start.line}:${start.character}-${end.line}:${end.character} ${typeof d.message === "string" ? d.message : d.message.value}`;
+        return `${start.line}:${start.character}-${end.line}:${end.character} ${reportText(d)}`;
       });
   };
   const ARM = (keyword: string) => `cycle | ${keyword === "return" ? "return 5" : keyword} end`;
@@ -451,7 +452,7 @@ describe("an exit in an arm of an alternator used as a value", () => {
       const source = lines("function f()", "  for i = 1, 2 do", line, "  end", "  return 0", "end", ...inScene("Value {f()}."));
       const at = line.indexOf(keyword);
       expect(exitErrors(source)).toEqual([
-        `2:${at}-2:${at + keyword.length} \`${keyword}\` cannot leave an arm of an alternator used as a value; write the alternator as a statement`,
+        `2:${at}-2:${at + keyword.length} ${coded("exit-from-valued-arm", { keyword })}`,
       ]);
     });
   });

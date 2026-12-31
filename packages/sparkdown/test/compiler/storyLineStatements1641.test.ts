@@ -3,7 +3,7 @@ import { compileScript } from "../program/programHarness";
 import { parseSource } from "./grammarSnapshot";
 import { officialErrorList } from "./officialSyntax";
 import { topLevelNodes } from "../../src/compiler/syntax/cstTraversal";
-import { reportText } from "../reportText";
+import { coded, reportText } from "../reportText";
 
 const SCENE = "scene start\n  ";
 
@@ -206,7 +206,7 @@ describe("an option's line reports Luau's errors and shows nothing of what Luau 
   test("an option of a `match` with a call for a name has the one error for its name", () => {
     const errors = syntaxErrors("scene start\n  match x\n  | f(function() x = 1 end) => Zero.\n  | other => Other.\n  end\nend\n");
     expect(errors).toHaveLength(1);
-    expect(errors[0]).toContain("needs a name");
+    expect(errors[0]).toContain(coded("unnamed-match-option"));
   });
 
   test("a block that holds story text is read around the text", () => {
@@ -278,7 +278,7 @@ describe("a divert that ends a line of statements", () => {
     const messages = (body: string) =>
       syntaxErrors(`${SCENE}${head}\n    ${body}-> other end\n  end\n  Shown.\nend\nscene other\n  Shown.\nend\n`).map((error) => error.replace(/^\S+ /, ""));
     expect(messages("y = 1 ")).toEqual(messages(""));
-    expect(messages("").join()).toContain("Unexpected `end` after this divert's target");
+    expect(messages("").join()).toContain(coded("text-after-divert-target", { text: "end" }));
   });
 });
 

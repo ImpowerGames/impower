@@ -1,5 +1,4 @@
 import { type SyntaxNode } from "@lezer/common";
-import { ErrorType } from "../../../inkjs/compiler/Parser/ErrorType";
 import { nodeAfter, nodeBefore, parentInStatement } from "../../syntax/cstTraversal";
 import {
   TRAILING_STATEMENT_NAMES,
@@ -43,6 +42,8 @@ import type { LuauSyntaxError } from "../../typecheck/bridge/readLuauAst";
 import type { LowerContext } from "../context";
 import { enclosingNode, offsetAt, type LuauSource } from "./luauAst";
 import { makeSource } from "../weave/debugMetadata";
+import { report } from "../../diagnostics/defineDiagnostics.ts";
+import diagnostics from "./lineContinuation.diagnostics.ts";
 
 const BLOCK_NAMES = nodeNameSet([
   "LuauSparkdownInlineGluedSequentialAlternatorBlock",
@@ -190,8 +191,7 @@ export function reportUnownedTypeOperatorLine(line: SyntaxNode, ctx: LowerContex
   const text = raw.trim();
   const from = line.from + raw.length - raw.trimStart().length;
   ctx.diagnostics?.push({
-    message: `\`${text}\` continues a type, but the line before it does not end in one.`,
-    severity: ErrorType.Error,
+    report: report(diagnostics["stray-type-continuation"], { text }),
     source: makeSource(from, line.to, ctx),
   });
 }
@@ -215,7 +215,7 @@ export function reportUntakenContinuation(
       reportUntakenLineContinuation(
         parts,
         ctx,
-        "To access the value the cast gives, put the cast in parentheses: `(value :: type)`.",
+        "stray-continuation-of-cast",
       );
       return;
     }
@@ -391,7 +391,7 @@ function astTypeNameSegments(type: AstType): number {
 function reportUntakenLineContinuation(
   nodes: SyntaxNode[],
   ctx: LowerContext,
-  advice = "Join it to the value it continues.",
+  code: "stray-continuation" | "stray-continuation-of-cast" = "stray-continuation",
 ): void {
   for (const node of nodes) {
     if (!isLineContinuation(node) && !isExplicitRuleName(node.name, "LuauAccessPart")) {
@@ -403,8 +403,7 @@ function reportUntakenLineContinuation(
     const from = node.from + raw.length - raw.trimStart().length;
     const to = Math.max(from, node.from + raw.trimEnd().length);
     ctx.diagnostics?.push({
-      message: `\`${text}\` continues the line before it, which does not end in a value it can continue. ${advice}`,
-      severity: ErrorType.Error,
+      report: report(diagnostics[code], { text }),
       source: makeSource(from, to, ctx),
     });
   }
@@ -428,9 +427,6 @@ function isTypeQualifierContinuation(nodes: SyntaxNode[]): boolean {
   }
   return lines > 0;
 }
-
-export const TYPE_NAME_EXTRA_QUALIFIER =
-  "A type name takes at most one module prefix\n> e.g. `types.Button`, not `types.ui.Button`";
 
 function typeNameSegments(node: SyntaxNode): number {
   for (let n = lastSignificantLeaf(node); n && n !== node; n = n.parent) {
@@ -496,8 +492,7 @@ function reportExtraQualifiers(
   const last = extra[extra.length - 1];
   if (!first || !last) return;
   ctx.diagnostics?.push({
-    message: TYPE_NAME_EXTRA_QUALIFIER,
-    severity: ErrorType.Error,
+    report: report(diagnostics["extra-type-qualifier"]),
     source: makeSource(first.from, last.to, ctx),
   });
 }

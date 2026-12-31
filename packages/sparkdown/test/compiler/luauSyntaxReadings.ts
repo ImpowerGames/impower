@@ -18,12 +18,10 @@ export const NOT_SYNTAX: RegExp[] = [
   /^unclosed-(?:scene|branch)\b/,
   /^(?:top-level-statement|local-outside-flow|store-inside-flow|store-inside-function|definition-inside-flow|declaration-inside-flow)\b/,
   /^(?:no-start-scene|start-scene-parameters)\b/,
-  /^`external` functions are not supported: /,
-  /^A function can't be diverted to: /,
-  /^This statement cannot be compiled as it is written\.$/,
-  /^The compile stopped /,
-  /^This (?:starting value|statement|line) raised an error when it ran: /,
-  /takes no value before its first `\|`/,
+  /^(?:unsupported-external|divert-to-function|divert-to-unnamed-function|unsupported-statement)\b/,
+  /^stopped-compile\b/,
+  /^error-(?:in-starting-value|in-statement|on-line)\b/,
+  /^value-before-arms\b/,
 ];
 
 export function messageOf(d: SparkDiagnostic): string {
