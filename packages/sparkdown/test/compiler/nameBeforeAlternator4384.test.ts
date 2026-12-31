@@ -62,6 +62,20 @@ describe("a value right after another value is an error where it stands, an alte
     });
   });
 
+  test.each([
+    ["a divert target", "->", "-> start"],
+    ["a picture with options", "image", "image.a:b"],
+  ])("%s in an `if` header, an `if` value and a call", (_, word, written) => {
+    const scripts: [string, string[]][] = [
+      [THEN, inFunction(`if alpha ${written} then s = 1 end`)],
+      [VALUE_THEN, inFunction(`s = if alpha ${written} then 1 else 2`)],
+      [closing(")", "(", 8), inFunction(`alpha(s ${written})`)],
+    ];
+    for (const [message, lines] of scripts) {
+      expect(errorsIn(lines), message).toEqual([[placeIn(lines, written, word), `${message}, got '${word}'`]]);
+    }
+  });
+
   test("a missing `)` in an `if` header does not report the `then` at the same word", () => {
     const [name, alternator] = ["beta", "cycle | 1 | 2 end"].map((written) => errorsIn(inFunction(`if (alpha ${written}) then s = 1 end`)));
     expect(alternator!.map(([, message]) => message)).toEqual(name!.map(([, message]) => message.replace("beta", "cycle")));
