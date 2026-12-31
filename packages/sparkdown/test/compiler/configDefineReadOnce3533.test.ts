@@ -33,7 +33,7 @@ const SCRIPT = [
   '  background_color = "blue"',
   "}",
   "",
-  "override animation.pulse {",
+  "define animation.throb {",
   "  keyframes {",
   "    (from) { opacity = 0 }",
   "    (to) { opacity = 1 }",

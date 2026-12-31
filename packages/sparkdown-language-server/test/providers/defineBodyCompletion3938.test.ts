@@ -189,7 +189,7 @@ describe("a completed key is written so that it reads back as the same key (I-39
 
 describe("a define named only after its kind completes as a named one does (I-4015)", () => {
   const forms = (kind: string, body: string) =>
-    [`define ${kind} {\n${body}\n}\n`, `define ${kind}.card {\n${body}\n}\n`].map((source) => labelsAt(source));
+    [`define ${kind} {\n${body}\n}\n`, `define ${kind}.chip {\n${body}\n}\n`].map((source) => labelsAt(source));
 
   test.each([
     ["style", "  color = rgb(image.@1)"],
@@ -202,6 +202,11 @@ describe("a define named only after its kind completes as a named one does (I-40
   ])("%s: %s", (kind, body) => {
     const [bare, named] = forms(kind, body);
     expect(bare).toEqual(named!.filter((label) => label !== "declare"));
+  });
+
+  test.each(["style", "animation", "morph"])("a define of the built-in kind %s is reported", (kind) => {
+    const { diagnostics } = compileProject(`define ${kind} {\n}\n`);
+    expect(Object.values(diagnostics ?? {}).flat().map(({ code }) => code)).toContain("redefined-builtin");
   });
 
   test("offers fields, options and pictures in the form with no name", () => {

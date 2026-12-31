@@ -4,6 +4,7 @@ import type { Game } from "../../src/game/core/classes/Game";
 import { createHarness, flushMicrotasks, type UIHarness } from "./harness/uiTestHarness";
 import { setGlobal } from "@impower/sparkdown/test/vmReads";
 import { callInStory } from "../harness/gameUnderTest";
+import { defineHeader } from "@impower/sparkdown/test/amendedHeaders";
 
 const PICTURES = ["mia@happy", "sam@calm"].map((name) => ({
   uri: `file:///${name}.png`,
@@ -16,7 +17,7 @@ const PICTURES = ["mia@happy", "sam@calm"].map((name) => ({
 const fades = (...names: string[]) =>
   names
     .map(
-      (name) => `define style.${name} {
+      (name) => `${defineHeader(`style.${name}`)} {
   opacity = 1
   transition = "opacity 0.3s"
   (@initial) { opacity = 0 }

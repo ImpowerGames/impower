@@ -243,7 +243,7 @@ describe("a remounted line replays on the story clock (#2861)", () => {
 
 describe("a remounted line replays on the story clock, whatever path writes it (#2861)", () => {
   const sourceWith = (layout: string, open: string) =>
-    SOURCE.replace(/layout main \{[\s\S]*?\n\}\n/, `${layout}\n`).replace("[[open main]]", `[[open ${open}]]`);
+    SOURCE.replace(/replace layout main \{[\s\S]*?\n\}\n/, `${layout}\n`).replace("[[open main]]", `[[open ${open}]]`);
 
   async function opened(source: string) {
     const h = harness(source);

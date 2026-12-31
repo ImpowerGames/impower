@@ -285,7 +285,7 @@ describe("a field after `,` or `;` on a line completes as on a line of its own (
   for (const [kind, line, expected] of [
     ["style.tile", 'opacity = "1", te|', "text_align"],
     ["style.tile", 'opacity = "1"; te|', "text_align"],
-    ["animation.pulse", "timing { duration = 0.8, it| }", "iterations"],
+    ["animation.throb", "timing { duration = 0.8, it| }", "iterations"],
     ["framing.sofa", 'x = "60%", z|', "zoom"],
   ] as const) {
     it(`\`${line}\` in \`define ${kind}\``, () => {

@@ -33,7 +33,13 @@ const messages = (program: SparkProgram): string[] =>
     .flat()
     .map(({ message }) => (typeof message === "string" ? message : message.value));
 
-const OWN = 'replace component card {\n  box {\n    text "Mine"\n  }\n}\n';
+const redefinitions = (program: SparkProgram) =>
+  Object.values(program.diagnostics ?? {})
+    .flat()
+    .map(({ code }) => String(code))
+    .filter((code) => code.startsWith("redefin"));
+
+const OWN = 'component card {\n  box {\n    text "Mine"\n  }\n}\n';
 
 const NOTHING = { shown: {}, builtin: {}, authored: {} };
 
@@ -50,12 +56,15 @@ describe("the look of a built-in component goes with its body (I-3608)", () => {
 
   test.each(["", "replace "])("`%scomponent card` leaves nothing of it, and nothing of another component's is lost", (keyword) => {
     const program = compile(`${keyword}${OWN}`);
+    expect(redefinitions(program)).toEqual(keyword ? [] : ["redefined-builtin-element"]);
     expect(lookOf(program, "card")).toEqual(NOTHING);
     expect(lookOf(program, "badge")).toEqual(lookOf(compile(""), "badge"));
   });
 
   test.each(["define", "override", "replace"])("`%s style.card` beside the replacement is all there is", (keyword) => {
-    const { shown, authored } = lookOf(compile(`replace ${OWN}${keyword} style.card {\n  padding = 5\n}\n`), "card");
+    const program = compile(`replace ${OWN}${keyword} style.card {\n  padding = 5\n}\n`);
+    expect(redefinitions(program)).toEqual(keyword === "define" ? ["redefined-builtin"] : []);
+    const { shown, authored } = lookOf(program, "card");
     expect(shown).toEqual({ padding: "5" });
     expect(authored).toEqual({ padding: "5" });
   });

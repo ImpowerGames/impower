@@ -927,7 +927,7 @@ describe("a value of a style, animation or morph whose receiver has no fields (I
   } as NonNullable<Parameters<typeof labelsAt>[1]>["config"];
   const program = compileProject(globals);
   const offered = (source: string) => labelsAt(globals + source, { config, program }).sort();
-  const timing = (kind: string, field: string) => `define ${kind} {\n  timing {\n    ${field}\n  }\n}\n`;
+  const timing = (kind: string, field: string) => `override ${kind} {\n  timing {\n    ${field}\n  }\n}\n`;
 
   test.each([
     ["a style after a space", "override style.card {\n  color = unknown. @1\n}\n"],

@@ -4,6 +4,7 @@ import {
   flattenMessages,
   flushMicrotasks,
 } from "./harness/uiTestHarness";
+import { layoutHeader } from "@impower/sparkdown/test/amendedHeaders";
 
 const inventory = (element: string) => `layout inventory {
   column.panel #child_gap=8 {
@@ -142,7 +143,7 @@ describe("a layout named after a builtin target", () => {
     "portrait",
   ]) {
     test(`\`layout ${target}\` is not hidden when it opens`, async () => {
-      const { hiddenIds, parentOf, created } = await run(`layout ${target} {
+      const { hiddenIds, parentOf, created } = await run(`${layoutHeader(target)} {
   column {
     text "My Game"
   }

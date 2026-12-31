@@ -2,6 +2,7 @@
 import { describe, expect, test } from "vitest";
 import { boot, onPage, openWordsPage, wholeOf } from "./harness/wordsWaitBrowser";
 import type { Followed, Place } from "./harness/wordsWaitPage";
+import { defineHeader } from "@impower/sparkdown/test/amendedHeaders";
 
 openWordsPage();
 
@@ -11,7 +12,7 @@ const WORDS = "Look at that over there.";
 
 const [OLD, NEW, PICTURE] = [110, 220, 330];
 
-const fading = (name: string, width: number) => `define style.${name} {
+const fading = (name: string, width: number) => `${defineHeader(`style.${name}`)} {
   position = "static"
   display = "block"
   width = "${width}px"

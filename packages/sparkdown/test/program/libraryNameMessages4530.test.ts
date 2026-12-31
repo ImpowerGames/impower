@@ -19,6 +19,11 @@ const reportedIn = (program: SparkProgram, uri = MAIN_URI): Reported[] =>
 
 const reported = (text: string) => reportedIn(programCompiler({ [MAIN_URI]: text }).compile().program);
 
+const codesOf = (text: string) =>
+  Object.values(programCompiler({ [MAIN_URI]: text }).compile().program.diagnostics ?? {})
+    .flat()
+    .map(({ code }) => code);
+
 const libraryFunction = (name: string, kind: string) =>
   `\`${name}\` cannot be used for the name of a ${kind} because it's a built in function`;
 const builtinGlobal = (name: string) =>
@@ -149,6 +154,7 @@ describe("a name of a builtin global is one message on each declaration (#4530)"
   test.each(["scene", "function"])("a %s after a define, which may have the name", (kind) => {
     const a = TOP["define"]!("game");
     const b = declare[kind]!("game");
+    expect(codesOf(a + b + START)).toContain("redefined-builtin");
     expect(reported(a + b + START).filter(([place]) => place !== nameIn(a, "game"))).toEqual([
       [nameIn(b, "game", 3), builtinGlobal("game")],
     ]);

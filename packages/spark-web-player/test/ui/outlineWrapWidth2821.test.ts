@@ -33,14 +33,14 @@ const KINDS = [
 
 const AUTHOR_STYLES = {
   "no author style": () => "",
-  "percentage side padding": (kind: string) => `define style.${kind} {
+  "percentage side padding": (kind: string) => `override style.${kind} {
   (> content) {
     padding_left = "15%"
     padding_right = "5%"
   }
 }
 `,
-  "a tall parent that centres its text": (kind: string) => `define style.${kind} {
+  "a tall parent that centres its text": (kind: string) => `override style.${kind} {
   (> content) {
     height = "500px"
     display = "flex"

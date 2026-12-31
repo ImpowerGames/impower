@@ -28,7 +28,7 @@ end
 const projectWith = (body: string) => `${body}\n${REST}`;
 
 const typedIn = (keyword: string, typed: string, after = "") =>
-  projectWith(`${keyword} main {\n  ${typed}@0${after}\n}\n`);
+  projectWith(`${keyword} hall {\n  ${typed}@0${after}\n}\n`);
 
 const compiled = (marked: string) => compileProject(marked.replace("@0", ""));
 
@@ -237,7 +237,7 @@ describe("hover on a builtin element", () => {
     "a nested element in a %s body is described",
     async (keyword) => {
       const hover = await hoverOn(
-        `${keyword} main {\n  table { ${cursorIn("tablefoot")}.totals { tablerow { cell "1" } } }\n}\n`,
+        `${keyword} hall {\n  table { ${cursorIn("tablefoot")}.totals { tablerow { cell "1" } } }\n}\n`,
       );
       expect(hover?.marked).toBe("tablefoot");
       expect(hover?.value).toContain("tablerow");

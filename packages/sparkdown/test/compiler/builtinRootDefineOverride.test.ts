@@ -38,6 +38,12 @@ function compileWith(
   return programCompiler(texts, { seedBuiltinsIntoStory }).compile().program;
 }
 
+const redefinedBuiltins = (program: SparkProgram) =>
+  Object.values(program.diagnostics ?? {})
+    .flat()
+    .map(({ code }) => String(code))
+    .filter((code) => code.startsWith("redefined-builtin"));
+
 function playFirstChoice(program: SparkProgram): string {
   const story = new ProgramStory(program.chunks!);
   const runtimeErrors: string[] = [];
@@ -290,6 +296,7 @@ end
         },
         seeded,
       );
+      expect(redefinedBuiltins(program)).toEqual(["redefined-builtin"]);
       expect(errorsOf(program)).toEqual([
         [4, coded("redefinition", { definition: "`game`", form: "override game { … }", line: 1 })],
       ]);
@@ -396,6 +403,7 @@ end
         },
         true,
       );
+      expect(redefinedBuiltins(program)).toEqual(["redefined-builtin"]);
       expect(
         errorsOf(program),
       ).toEqual([[4, coded("redefinition", { definition: `\`${type}\``, form: `override ${type} { … }`, line: 1 })]]);

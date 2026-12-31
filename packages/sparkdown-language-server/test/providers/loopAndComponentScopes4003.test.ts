@@ -109,7 +109,7 @@ describe("a for loop's variables are offered in its body (I-3996)", () => {
     const documents = new SparkdownDocumentRegistry(["characters", "declarations", "references"]);
     const texts = {
       "file:///main.sd": "function f()\n  local a = 1\nend\n",
-      "file:///other.sd": "function g()\n  for item = 1, 2 do\n  end\nend\nreplace component card(size) {\n}\nexternal ring(bell)\n",
+      "file:///other.sd": "function g()\n  for item = 1, 2 do\n  end\nend\ncomponent tile(size) {\n}\nexternal ring(bell)\n",
     };
     for (const [uri, text] of Object.entries(texts)) {
       documents.set({ textDocument: { uri, text, version: 1, languageId: "sparkdown" } });
@@ -120,7 +120,7 @@ describe("a for loop's variables are offered in its body (I-3996)", () => {
       read: (from: number, to: number) => documents.get(uri)!.read(from, to),
     }]));
     const scopes = getDeclarationScopes(scripts, { uri: "file:///main.sd", offset: 27 });
-    expect(Object.values(scopes).flatMap((scope) => Object.values(scope).flat()).sort()).toEqual(["a", "card", "f", "g", "ring"]);
+    expect(Object.values(scopes).flatMap((scope) => Object.values(scope).flat()).sort()).toEqual(["a", "f", "g", "ring", "tile"]);
   });
 
   test.each(["item", " in rows", "in", " do", "for ", "rows", "it\n  end"])("typing %j into the script offers the variable", (typed) => {

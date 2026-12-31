@@ -138,7 +138,7 @@ describe("a closed brace body whose entries are shaped like declaration headers"
   ];
   const at = (indent: string) => ENTRIES.map((entry) => `${indent}${entry}`).join("\n");
   for (const [kind, name] of [
-    ["layout", "main"],
+    ["layout", "hall"],
     ["component", "tile"],
   ] as const) {
     test(`compiles the same in a ${kind} at column 0 as indented`, () => {
@@ -159,7 +159,7 @@ describe("a closed brace body whose entries are shaped like declaration headers"
 describe("valid brace bodies report nothing", () => {
   const FORMS = [
     ["style", "define style.s", '  color = "red"'],
-    ["layout", "layout main", "  box {\n  }"],
+    ["layout", "layout hall", "  box {\n  }"],
     ["component", "component tile(t)", "  box {\n  }"],
     ["animation", "define animation.a", "  timing { duration = 1 }"],
     ["theme", "define theme.t", "  x = 1"],

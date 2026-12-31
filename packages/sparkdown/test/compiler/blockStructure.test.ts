@@ -41,8 +41,8 @@ const MISSING_CLOSE = /unclosed-(?:define|element-body|field-block|layout-block)
 const UNREADABLE = /unread-(?:define|element)-header/;
 
 const FORMS = [
-  { kind: "layout", keyword: "layout", name: "main", header: "layout main", body: "  box {\n  }" },
-  { kind: "component", keyword: "component", name: "card", header: "component card(t)", body: "  box {\n  }" },
+  { kind: "layout", keyword: "layout", name: "hall", header: "layout hall", body: "  box {\n  }" },
+  { kind: "component", keyword: "component", name: "tile", header: "component tile(t)", body: "  box {\n  }" },
 ] as const;
 
 const article = (word: string) => (/^[aeiou]/.test(word) ? "an" : "a");

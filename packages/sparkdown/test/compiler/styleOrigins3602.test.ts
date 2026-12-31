@@ -20,6 +20,12 @@ function originsOf(program: SparkProgram): StyleOrigins {
   return program.styleOrigins!;
 }
 
+const redefinitions = (program: SparkProgram) =>
+  Object.values(program.diagnostics ?? {})
+    .flat()
+    .map(({ code }) => String(code))
+    .filter((code) => /redefin/.test(code));
+
 const fields = ({ $type: _type, $name: _name, ...rest }: Record<string, any>) => rest;
 
 const plain = originsOf(compile("")).builtin;
@@ -33,7 +39,9 @@ describe("the built-in and authored styles of a program (#3602)", () => {
   });
 
   test.each(["define", "override"])("`%s` leaves the built-in style whole and keeps the author's fields apart", (keyword) => {
-    const { builtin, authored } = originsOf(compile(`${keyword} style.button {\n  background_color = "red"\n  (@hovered) {\n    opacity = 1\n  }\n}\n`));
+    const program = compile(`${keyword} style.button {\n  background_color = "red"\n  (@hovered) {\n    opacity = 1\n  }\n}\n`);
+    expect(redefinitions(program)).toEqual(keyword === "define" ? ["redefined-builtin"] : []);
+    const { builtin, authored } = originsOf(program);
     expect(Object.keys(authored)).toEqual(["button"]);
     expect(fields(authored["button"])).toEqual({ background_color: "red", "@hovered": { opacity: "1" } });
     expect(builtin).toEqual(plain);

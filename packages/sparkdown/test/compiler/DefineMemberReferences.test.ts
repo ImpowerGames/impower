@@ -247,7 +247,7 @@ define helper {
     expect(edit(otherUri, `define color.house { value = "#ff0066" }\n`, "")).toEqual([
       coded("unresolved-name", { type: "color", name: "house" }),
     ]);
-    expect(edit(uri, "define style.card", `define color.house { value = "#000" }\n\ndefine style.card`)).toEqual([]);
+    expect(edit(uri, "override style.card", `define color.house { value = "#000" }\n\noverride style.card`)).toEqual([]);
     expect(edit(uri, "{ animation.show }", "{ animation.shown }")).toEqual([
       coded("unresolved-name", { type: "animation", name: "shown" }),
     ]);

@@ -2,6 +2,7 @@ import { expect } from "vitest";
 import { Coordinator } from "../../../src/game/core/classes/Coordinator";
 import type { Game } from "../../../src/game/core/classes/Game";
 import { createHarness, flushMicrotasks, type UIHarness } from "./uiTestHarness";
+import { defineHeader } from "@impower/sparkdown/test/amendedHeaders";
 
 export const PICTURES = ["mia@happy", "sam@calm", "tree"].map((name) => ({
   uri: `file:///${name}.png`,
@@ -14,7 +15,7 @@ export const PICTURES = ["mia@happy", "sam@calm", "tree"].map((name) => ({
 export const fades = (...names: string[]): string =>
   names
     .map(
-      (name) => `define style.${name} {
+      (name) => `${defineHeader(`style.${name}`)} {
   opacity = 1
   transition = "opacity 0.3s"
   (@initial) { opacity = 0 }

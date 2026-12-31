@@ -43,11 +43,11 @@ const KINDS = ["style", "animation", "theme", "framing", "texteffect"];
 
 describe("a define whose `as` parent is its own name", () => {
   test.each(KINDS)("a %s refuses an undeclared parent", (kind) => {
-    expect(errorsOf(`define ${kind}.card as nothing { }\n`)).toEqual([undeclared(kind, "nothing")]);
+    expect(errorsOf(`define ${kind}.chip as nothing { }\n`)).toEqual([undeclared(kind, "nothing")]);
   });
 
   test.each(KINDS)("a %s is not a parent of itself", (kind) => {
-    expect(errorsOf(`define ${kind}.card as card { }\n`)).toEqual([ownParent(kind, "card")]);
+    expect(errorsOf(`define ${kind}.chip as chip { }\n`)).toEqual([ownParent(kind, "chip")]);
   });
 
   test("a style is not its own parent when an earlier style has its name", () => {

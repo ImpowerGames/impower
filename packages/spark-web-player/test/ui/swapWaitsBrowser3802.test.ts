@@ -8,6 +8,7 @@ import { chromium, type Browser, type Page } from "playwright";
 import { afterAll, beforeAll, describe, expect, test } from "vitest";
 import type { Moment, Seen } from "./harness/leavingPage";
 import { VM_IN_PAGE } from "./harness/vmInPage";
+import { defineHeader } from "@impower/sparkdown/test/amendedHeaders";
 
 const WAIT = "#swap=wait";
 
@@ -33,7 +34,7 @@ store shown = false
 store deep = false
 `;
 
-const look = (name: string, height: number, { out = "0.4s", into = "0.4s", hide = "opacity = 0" } = {}) => `define style.${name} {
+const look = (name: string, height: number, { out = "0.4s", into = "0.4s", hide = "opacity = 0" } = {}) => `${defineHeader(`style.${name}`)} {
   position = "static"
   height = "${height}px"
   opacity = 1

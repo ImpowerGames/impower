@@ -91,7 +91,7 @@ describe("the settings of a built-in config define (#3547)", { timeout: 60000 },
 
   for (const [name, settings] of Object.entries(SETTINGS)) {
     it(`offers every setting of config.${name} on an empty line, with its default and description`, () => {
-      const { items } = at(`define config.${name} {\n  @1\n}\n`);
+      const { items } = at(`override config.${name} {\n  @1\n}\n`);
       expect(settingsIn(items).sort()).toEqual(Object.keys(settings).sort());
       for (const [key, value] of Object.entries(settings)) {
         const item = items.find(({ label }) => label === key);
@@ -104,7 +104,7 @@ describe("the settings of a built-in config define (#3547)", { timeout: 60000 },
 
     it(`explains every setting of config.${name} on hover`, async () => {
       for (const [key, value] of Object.entries(settings)) {
-        const hover = await hoverAt(`define config.${name} {\n  ${key.slice(0, 2)}@1${key.slice(2)} = ${value}\n}\n`);
+        const hover = await hoverAt(`override config.${name} {\n  ${key.slice(0, 2)}@1${key.slice(2)} = ${value}\n}\n`);
         expect(hover?.marked, key).toBe(key);
         expect(hover?.value, key).toContain(`Default \`${value}\`.`);
         expect(hover?.value.split("\n\n").length, key).toBe(3);

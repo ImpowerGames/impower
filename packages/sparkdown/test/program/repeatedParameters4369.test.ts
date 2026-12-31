@@ -109,7 +109,7 @@ describe("a parameter that repeats a name is an error on the repeated name outsi
     ["a scene with more arguments", ["scene s(a, a, ...)", "  x", "end"], [repeated(0, 11, "a")]],
     ["a scene that repeats it twice", ["scene s(a, a, a)", "  x", "end"], [repeated(0, 11, "a"), repeated(0, 14, "a")]],
     ["a branch", ["scene s", "  x", "  branch b(hp: number, hp: number)", "    y", "  end", "end"], [repeated(2, 23, "hp")]],
-    ["a component", ["replace component card(x, y, x) {", '  text "{x}"', "}"], [repeated(0, 21, "x")]],
+    ["a component", ["component tile(x, y, x) {", '  text "{x}"', "}"], [repeated(0, 21, "x")]],
     ["a scene's `_`", ["scene s(_, _)", "  x", "end"], []],
   ])("%s", (_place, lines, reports) => {
     expect(messagesIn(compileScript([...lines, ...SCENE].join("\n")).program, ERRORS)).toEqual(reports);

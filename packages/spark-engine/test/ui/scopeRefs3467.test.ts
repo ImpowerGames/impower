@@ -380,11 +380,11 @@ describe("a loop that loses one of its rows", () => {
 }
 `;
 
-  const LOSES = STORES.replace("component card", `function drop_first()
+  const LOSES = STORES.replace("replace component card", `function drop_first()
   items = { items[2] }
 end
 
-component card`);
+replace component card`);
 
   const ROW_LEFT = ["card: shield", "shield"];
 
