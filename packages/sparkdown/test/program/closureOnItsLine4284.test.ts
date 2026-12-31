@@ -117,9 +117,16 @@ end
     );
   });
 
-  it("follows an edit that opens the closure over two lines and closes it again", () => {
-    const whole = SHAPES[3]![1];
-    const open = whole.replace("One {(function() return 1 end)()}.", "One {(function() return 1\n    end)()}.");
+  it.each([
+    ["a dialogue block", SHAPES[3]![1]],
+    ["an argument on its own line", SHAPES[6]![1]],
+    ["an assignment", `scene start
+  & f = function() return 1 end
+  Last {f()}.
+end
+`],
+  ])("follows an edit that opens a function over two lines and closes it again: %s", (_, whole) => {
+    const open = whole.replace("return 1 end", "return 1\n    end");
     const c = compiled(whole);
     c.compile();
     [open, whole].forEach((text, i) => {
