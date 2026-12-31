@@ -1376,7 +1376,8 @@ impl<'save> Reader<'save> {
                 heap.replace_table(table, Table::new());
             }
             let is_frozen = token.member("frz").is_some();
-            linking::give_stored(heap, table, &fields, is_frozen);
+            let all = is_later || self.is_typed;
+            linking::give_stored(heap, table, &fields, all, is_frozen);
             if let Some(of) = of {
                 add(&mut self.links, (table, Above::Instance(of.to_vec())))?;
             }

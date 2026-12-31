@@ -46,15 +46,17 @@ pub(super) fn takes(heap: &Heap, table: TableId, is_defined: bool, changes: Opti
     }
 }
 
-/// Gives `table`, a definition or an instance, the fields `fields` that it stores. A stored field that they leave out is one the table does not hold.
+/// Gives `table`, a definition or an instance, the fields `fields` that it stores. Where they are `all` of them, a stored field that they leave out is one the table does not hold.
 pub(super) fn give_stored(
     heap: &mut Heap,
     table: TableId,
     fields: &[(Value, Value)],
+    all: bool,
     is_frozen: bool,
 ) {
     let mut own = Vec::new();
-    for key in heap.stored_fields(table, MOST_ABOVE) {
+    let stored = all.then(|| heap.stored_fields(table, MOST_ABOVE));
+    for key in stored.unwrap_or_default() {
         if fields.iter().any(|(own, _)| *own == key) {
             continue;
         }

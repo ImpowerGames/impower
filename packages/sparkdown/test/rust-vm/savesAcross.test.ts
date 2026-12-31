@@ -331,6 +331,12 @@ describe.skipIf(!WASM_DIR)(
       expect(goesOnAlike(program, 13, "the walks")).toBe(13);
     });
 
+    test("a save goes on alike in both VMs where a definition stores a field under bytes that are no text", () => {
+      const ref: CaseRef = { area: "packed-luau-values-3220", name: "packs-a-define-s-bracket-keys-and-its-name-lists-as-their-bytes" };
+
+      expect(goesOnAlike(packedProgram(ref), 2, ref.name)).toBe(2);
+    });
+
     test("a save written once a choice of a thread was taken goes on alike in both VMs where several functions captured the thread's local", () => {
       const program = new CaseProgram(new Map([[MAIN_FILE, SHARED]])).whole;
       const vm = vmOf(createRustVm(program, CORPUS_HOST));
