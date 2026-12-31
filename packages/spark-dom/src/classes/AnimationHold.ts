@@ -17,6 +17,9 @@ const over = (animation: Animation): boolean =>
   animation.replaceState === "removed" ||
   !(animation.effect as KeyframeEffect | null)?.target?.isConnected;
 
+const fading = (element: Element): boolean =>
+  (element.getAnimations?.() ?? []).some(({ playState, effect }) => playState === "running" && Number(effect?.getComputedTiming().activeDuration) > 0);
+
 interface Pause {
   from: number;
   to?: number;
@@ -250,7 +253,7 @@ export default class AnimationHold {
         animation.currentTime = Math.max(time, end);
       } else {
         const target = (animation.effect as KeyframeEffect | null)?.target;
-        tickAround(target ? [target] : []);
+        tickAround(target && fading(target) ? [target] : []);
         animation.finish();
         reached();
       }
