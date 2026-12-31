@@ -15,7 +15,7 @@ export const EXEMPT: readonly { names: RegExp; reason: string }[] = [
       "the outermost body of Luau code, a function's, a method's, a define's, a type function's or a sparkle handler's, which takes only its own closer and reads any other as `LuauStrayCloser`, so a stray `until` stays in it instead of ending the function",
   },
   {
-    names: /^LuauDefine(?:Body|Block|Table)$|^LuauConfigTable$/,
+    names: /^Luau(?:Config)?Define(?:Body|Block)$|^Luau(?:Define|Config)Table$/,
     reason:
       "a brace define's body, the define's outermost body, or a block or a field's table in it, which reads a stray closer as `LuauStrayCloser`, and ends only before an `end` that follows the define (for the body, one no further in than the define's line; for a block or a table, one in the first column; for each, one on the define's own line with no `}` after it), so the block around a define left without its `}` takes it",
   },
