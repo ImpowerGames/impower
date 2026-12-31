@@ -146,6 +146,7 @@ functions:
   __amend: { arity: 5 }
   __definition: { arity: 2 }
   __adjust_iter: { arity: 3 }
+  __adjust_for: { arity: 3 }
   pairs: { arity: 1, params: [ table ] }
   ipairs: { arity: 1, params: [ table ] }
   instances: { arity: 1 }
