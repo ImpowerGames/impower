@@ -1,5 +1,6 @@
 import { describe, expect, test, vi } from "vitest";
 import { SparkdownCompiler } from "../../src/compiler/SparkdownCompiler";
+import { coded, reportText } from "../reportText";
 import { compileTyped } from "../typecheck/compiledTypes";
 
 vi.setConfig({ testTimeout: 240_000 });
@@ -8,7 +9,7 @@ const URI = "file:///project/main.sd";
 const STORY = "scene start\n  Hi.\nend\n";
 const KIND = "define gadget {\n  power = 0\n}\n";
 const MISTYPED = "Expected this to be 'number', but got 'string'";
-const TYPE_ERROR = /^(?:Cannot assign|Expected this to be) /;
+const TYPE_ERROR = /^(?:property-type|Cannot assign|Expected this to be) /;
 const FORMS = ['"x"', "1", "true"];
 
 const configured = (text: string) => {
@@ -23,8 +24,8 @@ const configured = (text: string) => {
 const typeErrors = async (compiler: SparkdownCompiler, text: string) => {
   const lines = text.split("\n");
   const { program } = await compileTyped(compiler, URI);
-  return (program.diagnostics?.[URI] ?? []).flatMap(({ message, range }) => {
-    const value = typeof message === "string" ? message : message.value;
+  return (program.diagnostics?.[URI] ?? []).flatMap(({ code, message, data, range }) => {
+    const value = reportText({ code, message, data });
     const { start, end } = range;
     return TYPE_ERROR.test(value)
       ? [{ message: value, line: start.line, text: lines[start.line]!.slice(start.character, end.character) }]
@@ -98,7 +99,7 @@ describe("a value's type error stands on the value that has the wrong type", () 
 });
 
 describe("a kind with a body of its own checks each value of a repeated key", () => {
-  const REFUSED = "Cannot assign 'string' to 'number' property";
+  const REFUSED = coded("property-type", { type: "string", type_expected: "number" });
   const KNOWN = "override theme {\n  declare pace = 0\n}\n";
 
   test("only the mistyped value is reported", async () => {
