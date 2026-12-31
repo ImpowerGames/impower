@@ -20,7 +20,7 @@ import type { DefinitionAmendment } from "../types/definitionTypes";
 import { amendedByAll, amendedDefinitions, amendedFile, amendmentsByTarget, inheritParent, unreadFields } from "./contextAmendments";
 import { inheritDefaults, isStructMap } from "../syntax/inheritDefaults";
 import { replacedComponents, withoutLooksOf } from "./replacedComponents";
-import { styleOriginsOf } from "./styleOrigins";
+import { parentNameOf, styleOriginsOf } from "./styleOrigins";
 import { publishedReport, wordedCode } from "../diagnostics/wordedDiagnostics";
 
 export type Context = { [type: string]: { [name: string]: any } };
@@ -122,6 +122,7 @@ interface Memory {
 }
 
 const REPLACE_TYPES = new Set(["layout", "component"]);
+const UNBOUND_KINDS = ["texteffect", "style"] as const;
 const STEM = "\u0000";
 
 const CONTEXT_REVISION_ORDINAL = Symbol.for("@impower/sparkdown/contextRevisionOrdinal");
@@ -316,6 +317,7 @@ export class IncrementalContextBuilder {
         contributed: contributions.map((contribution) => ownTable(contribution, "style")),
         merged,
         amendmentsOf: (name) => targets.get(`style/${name}`),
+        unread: ownTable(unread, "style") ?? {},
       });
     const beside = this.assets(run, draft, sources, memory);
     this.implicitImages(run, draft);
@@ -728,15 +730,10 @@ export class IncrementalContextBuilder {
     for (const { kind, name, parent } of bindings?.values() ?? []) {
       if (parent && Object.hasOwn(draft[kind] ?? {}, name)) parentOf.set(`${kind}/${name}`, parent);
     }
-    for (const [name, struct] of Object.entries(draft["texteffect"] ?? {})) {
-      if (
-        !name.startsWith("$") &&
-        isStructMap(struct) &&
-        typeof struct["$extends"] === "string" &&
-        struct["$extends"] &&
-        !parentOf.has(`texteffect/${name}`)
-      ) {
-        parentOf.set(`texteffect/${name}`, struct["$extends"]);
+    for (const kind of UNBOUND_KINDS) {
+      for (const [name, struct] of Object.entries(ownTable(draft, kind) ?? {})) {
+        const parent = name.startsWith("$") ? undefined : parentNameOf(struct);
+        if (parent && !parentOf.has(`${kind}/${name}`)) parentOf.set(`${kind}/${name}`, parent);
       }
     }
     if (parentOf.size === 0) return;
@@ -755,7 +752,7 @@ export class IncrementalContextBuilder {
       resolving.delete(key);
       const unreadHere = getContextEntry(unread, kind, name);
       const result = isStructMap(base)
-        ? run.value(`ancestor:${key}`, key, [base, own, JSON.stringify(unreadHere)], () => inheritParent(base, own, unreadHere))
+        ? run.value(`ancestor:${key}`, key, [base, own, JSON.stringify(unreadHere)], () => inheritParent(base, own, unreadHere, kind === "style"))
         : own;
       effective.set(key, result);
       return result;

@@ -8,6 +8,8 @@ import {
   type VariableLiterals,
 } from "../syntax/contextEntries";
 import { getImageThing } from "../syntax/imageResolution";
+import { parentNameOf } from "../context/styleOrigins";
+import { without } from "../context/styleFields";
 import { ASSET_TYPES } from "../syntax/styleConstants";
 import {
   collectInlineImages,
@@ -66,13 +68,23 @@ function resolveStyleVariables(
     const value = variableLiterals.get(variable);
     return value === null ? true : value;
   };
-  const found: [string, Record<string, unknown>][] = [];
-  for (const [name, fields] of styleVariables) {
-    if (!Object.hasOwn(styles, name)) continue;
-    const resolved = resolveVariableFields(fields, valueOrRuntimePicture);
-    if (resolved) found.push([name, resolved]);
-  }
-  return found;
+  const found = new Map<string, Record<string, unknown> | null>();
+  const resolvedFor = (name: string): Record<string, unknown> | null => {
+    if (found.has(name)) return found.get(name)!;
+    found.set(name, null);
+    const fields = styleVariables.get(name);
+    const own = fields ? resolveVariableFields(fields, valueOrRuntimePicture) : null;
+    const parent = Object.hasOwn(styles, name) ? parentNameOf(styles[name]) : undefined;
+    const inherited = parent === undefined ? null : resolvedFor(parent);
+    const kept = inherited ? without(inherited, styles[name]) : {};
+    const resolved = Object.keys(kept).length > 0 ? withResolvedFields(kept, own ?? {}) : own;
+    found.set(name, resolved);
+    return resolved;
+  };
+  return Object.keys(styles).flatMap((name): [string, Record<string, unknown>][] => {
+    const resolved = resolvedFor(name);
+    return resolved ? [[name, resolved]] : [];
+  });
 }
 
 function sparkleKeyCount(program: SparkProgram): number {

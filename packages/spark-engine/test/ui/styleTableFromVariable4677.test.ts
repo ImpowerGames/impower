@@ -203,6 +203,42 @@ describe("a style's own value is shown over the kind's, fixed or from the story"
   });
 });
 
+describe("a style written `as` another takes the values that the other reads from the story (I-4702)", () => {
+  const PARENT = [TINT, "define style.base { color = tint, gap = '1px', (@hovered) { color = tint, opacity = 1 } }"];
+  const HOVERED = { color: "red", opacity: "1" };
+
+  test.each<[string, string[], Struct]>([
+    ["with constants of its own", ["define style.card_like as base { gap = '2px', (@hovered) { opacity = 0.5 } }"], { color: "red", gap: "2px", "@hovered": { color: "red", opacity: "0.5" } }],
+    ["with nothing of its own", ["define style.card_like as base { }"], { color: "red", gap: "1px", "@hovered": HOVERED }],
+    ["with a value of its own over the parent's", ["define style.card_like as base { color = 'green' }"], { color: "green", gap: "1px", "@hovered": HOVERED }],
+    ["with a value from the story over a constant", ["define style.card_like as base { gap = tint }"], { color: "red", gap: "red", "@hovered": HOVERED }],
+    ["through a style between them", ["define style.card_like as middle { }", "define style.middle as base { gap = '3px' }"], { color: "red", gap: "3px", "@hovered": HOVERED }],
+    ["with the kind's values beneath", ["define style { color = 'blue', border = '2px' }", "define style.card_like as base { }"], { color: "red", gap: "1px", border: "2px", "@hovered": HOVERED }],
+  ])("%s", async (_name, lines, expected) => {
+    const style = await gameWith(...PARENT, ...lines);
+    for (const read of [style.looked, style.drawn]) expect(fieldsOf(read())).toEqual(expected);
+  });
+
+  test("the story reads them there too", async () => {
+    const style = await gameWith(...PARENT, "define style.card_like as base { gap = '2px' }");
+    expect(style.readIn("card_like", "color")).toBe("red");
+    expect(style.readIn("card_like", "@hovered", "color")).toBe("red");
+  });
+
+  test("a built-in parent whose value an `override` reads from the story", async () => {
+    const style = await gameWith(TINT, "override style.button { text_color = tint }", "define style.card_like as button { gap = '2px' }");
+    const plain = await gameWith();
+    expect(style.looked()).toMatchObject({ text_color: "red", gap: "2px", text_weight: "400" });
+    expect(fieldsOf(style.drawn())).toEqual({ text_color: "red", gap: "2px" });
+    expect(fieldsOf(style.drawnBuiltin("card_like"))).toEqual(fieldsOf(plain.drawnBuiltin("button")));
+  });
+
+  test("a parent whose values are all constants", async () => {
+    const style = await gameWith("define style.base { gap = '1px' }", "define style.card_like as base { color = 'red' }");
+    for (const read of [style.looked, style.drawn]) expect(fieldsOf(read())).toEqual({ gap: "1px", color: "red" });
+  });
+});
+
 describe("the style follows the story while the game runs", () => {
   const TABLE = [MINE, KIND, "define style.card_like { hover = mine }"];
 

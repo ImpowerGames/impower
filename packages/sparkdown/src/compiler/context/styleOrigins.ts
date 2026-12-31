@@ -1,13 +1,20 @@
 import { setStructField } from "../../program/StructDefinition";
 import { inheritDefaults, isStructMap } from "../syntax/inheritDefaults";
 import type { StyleOrigins, StyleTable } from "../types/programTypes";
-import { amendedByAll, type TargetAmendments } from "./contextAmendments";
+import { amendedByAll, inheritParent, type TargetAmendments } from "./contextAmendments";
+import { without, type Struct } from "./styleFields";
 
 export interface StyleSources {
   builtin: StyleTable | undefined;
   contributed: readonly (StyleTable | undefined)[];
   merged: StyleTable;
   amendmentsOf(name: string): TargetAmendments | undefined;
+  unread: StyleTable;
+}
+
+export function parentNameOf(struct: unknown): string | undefined {
+  const parent = isStructMap(struct) ? struct["$extends"] : undefined;
+  return typeof parent === "string" && parent !== "" ? parent : undefined;
 }
 
 const isEmpty = (value: unknown): boolean => value == null || value === "";
@@ -26,7 +33,29 @@ export function builtinBeneath(builtin: StyleTable, authored: StyleTable): Style
   return kept;
 }
 
-export function styleOriginsOf({ builtin = {}, contributed, merged, amendmentsOf }: StyleSources): StyleOrigins {
+function withParents(styles: StyleTable, merged: StyleTable, inherit: (parent: Struct, name: string) => Struct): StyleTable {
+  const children = Object.keys(merged).filter((name) => parentNameOf(merged[name]));
+  if (children.length === 0) return styles;
+  const found = new Map<string, Struct | undefined>();
+  const styleOf = (name: string): Struct | undefined => {
+    if (found.has(name)) return found.get(name);
+    const own: Struct | undefined = Object.hasOwn(styles, name) ? styles[name] : undefined;
+    found.set(name, own);
+    const parent = Object.hasOwn(merged, name) ? parentNameOf(merged[name]) : undefined;
+    const inherited = parent === undefined ? undefined : styleOf(parent);
+    const style = inherited ? inherit(inherited, name) : own;
+    found.set(name, style);
+    return style;
+  };
+  const inheriting: StyleTable = { ...styles };
+  for (const name of children) {
+    const style = styleOf(name);
+    if (style) setStructField(inheriting, name, style);
+  }
+  return inheriting;
+}
+
+export function styleOriginsOf({ builtin = {}, contributed, merged, amendmentsOf, unread }: StyleSources): StyleOrigins {
   const authored: StyleTable = {};
   let kept = builtin;
   for (const name of Object.keys(merged)) {
@@ -43,5 +72,10 @@ export function styleOriginsOf({ builtin = {}, contributed, merged, amendmentsOf
       delete kept[name];
     }
   }
-  return { builtin: builtinBeneath(kept, authored), authored };
+  const ownIn = (styles: StyleTable, name: string): Struct => (Object.hasOwn(styles, name) ? styles[name] : { $type: "style", $name: name });
+  const shown = withParents(authored, merged, (parent, name) =>
+    inheritParent(without(parent, ownIn(kept, name), true), ownIn(authored, name), Object.hasOwn(unread, name) ? unread[name] : undefined, true),
+  );
+  const beneath = withParents(kept, merged, (parent, name) => inheritDefaults(parent, ownIn(kept, name), true));
+  return { builtin: builtinBeneath(beneath, shown), authored: shown };
 }

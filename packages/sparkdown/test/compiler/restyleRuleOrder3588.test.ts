@@ -89,7 +89,8 @@ describe("restyling a builtin style keeps the author's rule order", () => {
       }),
       {
         speakerinfo: {
-          inherited: {},
+          parents: {},
+          kind: {},
           own: {
             top: "22%",
             "@screen_size(sm)": { top: "19%", ":hover": { top: "18%" } },

@@ -46,8 +46,8 @@ function asList(value: unknown, cleared: ClearedKeys | true = {}): unknown {
   return items.length > 0 && !items.includes(VARIABLE) ? items.map((item, i) => asList(item, within[String(i + 1)])) : withLists(value, within);
 }
 
-export const inheritParent = (parent: Struct, own: Struct, unread: Struct | undefined): Struct =>
-  unread ? withoutMarks(inheritDefaults(parent, withVariables(own, unread))) : inheritDefaults(parent, own);
+export const inheritParent = (parent: Struct, own: Struct, unread: Struct | undefined, styled = false): Struct =>
+  unread ? withoutMarks(inheritDefaults(parent, withVariables(own, unread), styled)) : inheritDefaults(parent, own, styled);
 
 export function unreadFields(contributed: readonly Definitions[], amendments: readonly DefinitionAmendment[]): Definitions {
   const unread: Definitions = {};
