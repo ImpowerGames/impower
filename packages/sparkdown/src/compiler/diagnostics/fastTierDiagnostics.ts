@@ -3,7 +3,6 @@ import type { Tree } from "@lezer/common";
 import {
   COVERS_LUAU_SYNTAX,
   DiagnosticSeverity,
-  DUPLICATE_NAME_CODE,
   FAST_TIER_ORIGIN,
   mapScope,
   SYNTAX_ERROR_CODE,
@@ -32,6 +31,7 @@ import {
   rangesStartTogether,
 } from "./compilerDiagnostics";
 import { diagnosticMarkup } from "./defineDiagnostics.ts";
+import { DUPLICATE_NAME_CODES } from "./loweringCodes";
 import { isLineInFlow, KEYWORD_LINE_CODES, oneReportPerKeywordLine } from "./keywordLineDiagnostics";
 import { publishedDataField, publishedPlaces, publishedReport, withWordedLines, wordedText, wordingOfReport } from "./wordedDiagnostics";
 
@@ -93,7 +93,7 @@ export function relationOf(rule: RuleDiagnostic, rangeFrom: (from: number, to: n
 }
 
 export const loweringRelationOf = ({ data }: Pick<SparkDiagnostic, "data">): FastTierRelation | undefined =>
-  (data as Partial<ShadowedTypeData> | undefined)?.shadowsBuiltinType ? { suppressedBy: [DUPLICATE_NAME_CODE] } : undefined;
+  (data as Partial<ShadowedTypeData> | undefined)?.shadowsBuiltinType ? { suppressedBy: DUPLICATE_NAME_CODES } : undefined;
 
 const messageOf = ({ message }: Pick<SparkDiagnostic, "message">) => (typeof message === "string" ? message : message.value);
 

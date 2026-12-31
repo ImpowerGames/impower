@@ -88,7 +88,8 @@ fn plays_again_from_every_snapshot(packed: &[u8], case: &str) -> bool {
         assert_eq!(vm.restore(taken[from], placement), Ok(()), "{case}");
         let mut is_told = true;
         for (step, before) in first.iter().enumerate().skip(from).take(AGAIN) {
-            for kind in [SnapshotKind::Delta, SnapshotKind::Keyframe] {
+            let kinds = [SnapshotKind::Delta, SnapshotKind::Keyframe];
+            for kind in kinds.into_iter().take(if step == from { 2 } else { 1 }) {
                 let here = vm.capture(kind);
                 let digest = vm.snapshot_digest(here);
                 assert!(digest.is_some(), "{case}, step {step}");

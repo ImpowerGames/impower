@@ -27,7 +27,7 @@ use spark_vm::heap::Tracking;
 use spark_vm::native::{Builtin, Library, NativeContext, NativeFault, Protected, ScriptError};
 use spark_vm::value::{SurfaceValue, Value};
 use spark_vm::{
-    Beats, CallError, ChooseError, Decisions, Diagnostic, History, Host, LineEnd, Literal,
+    Beats, CallError, ChooseError, Console, Decisions, Diagnostic, History, Host, LineEnd, Literal,
     LogLevel, Placement, RunOptions, SnapshotId, SnapshotKind, Standing, StartTarget, Status, Stop,
     TunnelAtBase, Verdict, Vm, VmOptions, WriteSummary,
 };
@@ -79,6 +79,8 @@ impl Host for Impatient {
     fn local_offset(&mut self, _unix_time: f64) -> i32 {
         0
     }
+
+    fn toggle_console(&mut self, _console: Console) {}
 
     fn progress(&mut self, _at: Option<Address>) {
         match self.left.checked_sub(1) {
@@ -924,12 +926,15 @@ fn offer(name: &str) -> Statement {
     Statement::new(&[raise, Code::Jump { to: 3 }, Code::jump_sym(name)])
 }
 
+/// The program of what was drawn. A quarter of the programs begin with a scene that offers a choice and holds nothing else, so that enough of them show a menu whatever is drawn.
 fn packed((scene, flows, functions, declarations): &DrawnProgram) -> Packed {
     let statements = |drawn: &[Drawn]| drawn.iter().map(Drawn::statement).collect::<Vec<_>>();
     let mut packed = Packed::new();
-    let mut body = statements(scene);
-    body.insert(1, Statement::label("start.mark"));
-    if let Some((number, true, _)) = flows.first() {
+    let offered = flows.first().filter(|(_, is_offered, _)| *is_offered);
+    let is_bare = offered.is_some_and(|(number, ..)| number.is_multiple_of(2));
+    let mut body = statements(if is_bare { &[] } else { scene });
+    body.insert(body.len().min(1), Statement::label("start.mark"));
+    if let Some((number, ..)) = offered {
         body.insert(0, offer(pick(&SYMBOLS, u32::from(*number))));
     }
     packed.scene(&body);
@@ -1082,5 +1087,5 @@ fn no_program_packed_from_arbitrary_instructions_makes_the_vm_panic() {
         "only {finished} programs were played to the end"
     );
     let menus = menus.get();
-    assert!(menus > 100, "the programs showed only {menus} menus");
+    assert!(menus > 500, "the programs showed only {menus} menus");
 }

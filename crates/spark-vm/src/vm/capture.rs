@@ -14,6 +14,7 @@ use spark_program::{Address, Program, SequenceId};
 
 use super::choice::Choices;
 use super::count::{Counts, KeptCounts};
+use super::define::WaitingDefinitions;
 use super::flow::{Position, executes};
 use super::frame::Frames;
 use super::globals::{Globals, KeptGlobals};
@@ -44,6 +45,7 @@ struct Place {
     previous: Option<Address>,
     last_sequence: Option<SequenceId>,
     paused: bool,
+    waiting: WaitingDefinitions,
 }
 
 impl Place {
@@ -55,6 +57,7 @@ impl Place {
             + self.frames.bytes()
             + self.threads.bytes()
             + self.choices.bytes()
+            + self.waiting.bytes()
     }
 }
 
@@ -71,6 +74,7 @@ impl Digest for Captured {
             previous,
             last_sequence,
             paused,
+            waiting,
         } = &self.place;
         to.number(u64::from(self.program.id()));
         to.list(stack.iter(), |to, value| to.value(*value));
@@ -83,6 +87,7 @@ impl Digest for Captured {
         choices.digest(to);
         to.option(*position, |to, position| position.digest(to));
         to.flag(*paused);
+        waiting.digest(to);
         let executes = position.is_some_and(|position| executes(&self.program, position));
         to.option((!executes).then_some(()), |to, ()| {
             to.option(*previous, Digester::address);
@@ -100,6 +105,7 @@ impl Trace for Place {
         self.frames.trace(marker);
         self.threads.trace(marker);
         self.choices.trace(marker);
+        self.waiting.trace(marker);
     }
 }
 
@@ -433,6 +439,7 @@ impl Story {
             previous,
             last_sequence,
             paused,
+            waiting,
         } = to.place.clone();
         go_back_with(
             &layers,
@@ -451,6 +458,7 @@ impl Story {
         self.previous = previous;
         self.last_sequence = last_sequence;
         self.paused = paused;
+        self.definitions.wait_again(waiting);
         self.untouched = false;
         self.note_gone_back();
         self.stand_at(snapshot);
@@ -469,6 +477,7 @@ impl Story {
             previous: self.previous,
             last_sequence: self.last_sequence,
             paused: self.paused,
+            waiting: self.definitions.waiting().clone(),
         }
     }
 

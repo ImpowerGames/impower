@@ -25,8 +25,11 @@ const GLOBALS: u64 = 0;
 /// The number that the metatable goes by which the table of globals begins with.
 const METATABLE: u64 = 1;
 
+/// The number that the mark of a cleared property goes by.
+const CLEARED: u64 = 2;
+
 /// The number that the first table of the library goes by.
-const LIBRARY: u64 = 2;
+const LIBRARY: u64 = 3;
 
 /// What the keyframes that a digest was asked over came to.
 #[derive(Debug, Default)]
@@ -170,7 +173,7 @@ impl Story {
         }
     }
 
-    /// The tables that a script could ask the story for at the time of the newest of `layers`, which `globals` are the globals of, each with the number it goes by: the table of globals, the metatable that table begins with for as long as it has it, and those of the library.
+    /// The tables that a script could ask the story for at the time of the newest of `layers`, which `globals` are the globals of, each with the number it goes by: the table of globals, the metatable that table begins with for as long as it has it, the mark of a cleared property, and those of the library.
     fn asked_for(&self, layers: &[&Captured], globals: &GlobalsThen<'_>) -> Vec<(TableId, u64)> {
         let table = globals.table();
         let metatable = table.filter(|_| !globals.has_given_metatable());
@@ -181,6 +184,7 @@ impl Story {
         let first = [
             table.map(|table| (table, GLOBALS)),
             metatable.map(|table| (table, METATABLE)),
+            self.definitions.cleared().map(|table| (table, CLEARED)),
         ];
         let library = self.library_tables.iter().flat_map(LibraryTables::all);
         let first = first.into_iter().flatten();
@@ -197,7 +201,7 @@ mod tests {
     use spark_program::{Decision, Truth};
 
     use crate::fixture::{Silent, draw, library, run, vm, vm_with};
-    use crate::heap::{CellId, Closure, Table, TableId};
+    use crate::heap::{BlockPlace, CellId, Closure, Notes, Role, StringId, Table, TableId};
     use crate::native::Builtin;
     use crate::search::{Decisions, Verdict};
     use crate::snapshot::{Placement, SnapshotId, SnapshotKind};
@@ -701,6 +705,47 @@ mod tests {
                 table.set_metatable(made.tables.get(second % made.tables.len()).copied());
             }
         }
+    }
+
+    #[test]
+    fn what_is_noted_of_a_table_and_which_definitions_wait_are_part_of_the_state() {
+        let mut vm = story();
+        let [held, holder] = [(); 2].map(|()| table(&mut vm));
+        let metatable = table(&mut vm);
+        let name = vm.story.heap.intern(b"axe");
+        let mut own = vm.story.heap.table_mut(held).unwrap();
+        own.set_metatable(Some(metatable));
+        drop(own);
+        give(&mut vm, 0, Value::Table(held));
+        give(&mut vm, 1, Value::Table(holder));
+        vm.capture(SnapshotKind::Keyframe);
+        let mut digests = vec![digest(&mut vm)];
+        vm.story.heap.table_mut(held).unwrap().notes_mut();
+        assert_eq!(digest(&mut vm), digests[0]);
+
+        let changes: [fn(&mut Notes, TableId, StringId); 7] = [
+            |notes, _, _| notes.written = true,
+            |notes, _, name| notes.cleared.push(Value::String(name)),
+            |notes, _, name| notes.copies = Some(vec![Value::String(name)]),
+            |notes, table, _| notes.children.push(table),
+            |notes, table, name| notes.waiting.push((name, table)),
+            |notes, holder, name| {
+                let field = Value::String(name);
+                notes.role = Some(Role::Block(BlockPlace { holder, field }));
+            },
+            |notes, changes, _| notes.role = Some(Role::Changed { changes }),
+        ];
+        for change in changes {
+            let mut own = vm.story.heap.table_mut(metatable).unwrap();
+            change(own.notes_mut(), holder, name);
+            drop(own);
+            digests.push(digest(&mut vm));
+        }
+
+        let count = digests.len();
+        digests.sort_unstable();
+        digests.dedup();
+        assert_eq!(digests.len(), count);
     }
 
     #[test]

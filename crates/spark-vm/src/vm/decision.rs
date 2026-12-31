@@ -168,7 +168,7 @@ impl Story {
         Some(Stop::Decision {
             site: next.address,
             value: self.condition_ahead(truth),
-            raised: self.choices.raised().collect(),
+            raised: self.choices.raised_at().collect(),
         })
     }
 
@@ -195,7 +195,7 @@ impl Story {
             sequence,
             depth: self.frames.depth(),
             waiting: self.threads.waiting(),
-            raised: self.choices.raised().len(),
+            raised: self.choices.raised(),
         };
         if before == Some(stood) {
             *found = before;

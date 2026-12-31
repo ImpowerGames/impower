@@ -151,6 +151,11 @@ static int32_t host_local_offset(void *user_data, double unix_time) {
   return 0;
 }
 
+static void host_toggle_console(void *user_data, uint32_t console) {
+  (void)user_data;
+  (void)console;
+}
+
 static void host_progress(void *user_data, const int64_t *at) {
   (void)user_data;
   (void)at;
@@ -185,7 +190,7 @@ int main(int argc, char **argv) {
 #endif
   size_t program_len = 0;
   uint8_t *program = read_file(argv[1], &program_len);
-  SparkHost host = {NULL, host_log, host_unix_time, host_clock, host_local_offset, host_progress};
+  SparkHost host = {NULL, host_log, host_unix_time, host_clock, host_local_offset, host_toggle_console, host_progress};
   uint8_t message[256];
   SparkErrorBuffer error = {message, sizeof message, 0};
   SparkVm *vm = NULL;

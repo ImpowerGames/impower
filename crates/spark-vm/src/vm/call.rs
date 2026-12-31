@@ -79,13 +79,13 @@ pub(crate) struct Waited {
 
 /// A function of the script as a call enters it.
 #[derive(Clone, Copy, Debug)]
-struct Entered {
+pub(super) struct Entered {
     /// The function's symbol.
-    symbol: SymbolId,
+    pub(super) symbol: SymbolId,
     /// Where the function is entered.
-    target: Target,
+    pub(super) target: Target,
     /// How many arguments the function takes before a `...`.
-    fixed: usize,
+    pub(super) fixed: usize,
     /// The closure whose captured variables the entry binds, where the function is called through one.
     closure: Option<ClosureId>,
 }
@@ -242,7 +242,7 @@ impl Story {
     }
 
     /// The function of the script that `callee` is, as a call enters it, or `None` when it is none the program defines.
-    fn entered(&self, callee: Value) -> Option<Entered> {
+    pub(super) fn entered(&self, callee: Value) -> Option<Entered> {
         let (function, closure) = match callee {
             Value::Symbol(function) => (function, None),
             Value::Closure(closure) => (self.heap.closure(closure)?.function(), Some(closure)),
@@ -379,6 +379,7 @@ impl Story {
             output,
             self.running,
         );
+        self.frames.note_closure(entered.closure);
         self.position = Some(entered.target.position);
         Ok(())
     }
@@ -968,13 +969,10 @@ impl Story {
             Payload::Message(message) => message,
         };
         let address = error.named_place();
-        let location = address.and_then(|address| self.program.location_of(address));
-        let place = location.map(|location| {
-            let file = location.script.rsplit(|byte| *byte == b'/').next();
-            let name = file.and_then(|file| file.split(|byte| *byte == b'.').next());
-            let line = location.start_line.saturating_add(1);
-            let line = alloc::format!(":{line}: ");
-            [name.unwrap_or_default(), line.as_bytes()].concat()
+        let place = address.and_then(|address| self.source_at(address));
+        let place = place.map(|place| {
+            let line = alloc::format!(":{}: ", place.line);
+            [&place.script[..], line.as_bytes()].concat()
         });
         let text = joined(&[&place.unwrap_or_default(), message]);
         let text = text.and_then(|text| self.heap.try_intern(&text));

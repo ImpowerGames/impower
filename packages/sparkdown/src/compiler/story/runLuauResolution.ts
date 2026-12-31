@@ -1,12 +1,10 @@
 import type { IFileHandler } from "../../inkjs/compiler/IFileHandler";
-import { ErrorType } from "../../inkjs/compiler/Parser/ErrorType";
 import { IncludedFile } from "../../inkjs/compiler/Parser/ParsedHierarchy/IncludedFile";
 import type { Story } from "../../inkjs/compiler/Parser/ParsedHierarchy/Story";
 import type { SourceMetadata } from "../types/Error";
 import type { RunOperand } from "../documents/annotators/CompilationAnnotator";
 import type { SparkdownDocumentRegistry } from "../documents/SparkdownDocumentRegistry";
 import { report, type Reported } from "../diagnostics/defineDiagnostics.ts";
-import { publishedData } from "../diagnostics/wordedDiagnostics";
 import {
   displayScriptPath,
   hasLuauExtension,
@@ -16,14 +14,14 @@ import {
 import type { SparkdownCompilerState } from "../types/configTypes";
 import type { File, SparkProgram } from "../types/programTypes";
 import {
-  ambiguousRunNameMessage,
+  ambiguousRunName,
   findRunName,
   findRunPath,
-  missingRunNameMessage,
-  missingRunPathMessage,
   quotedRunPath,
   relativeRunPath,
   runPathNearMisses,
+  unknownRunName,
+  unknownRunPath,
   type RunFix,
   type RunFixData,
 } from "./runOperand";
@@ -33,7 +31,7 @@ import {
   runWrapperFunctionName,
   runWrapperUri,
 } from "./runWrapper";
-import type { StoryDiagnosticCallback } from "./storyDiagnostics";
+import { reportStoryDiagnostic, type StoryDiagnosticCallback } from "./storyDiagnostics";
 
 export interface RunResolutionHost {
   readonly uriPathsAsWritten: boolean | undefined;
@@ -86,7 +84,7 @@ function resolveRunOperand(
   scriptUri: string,
   program: SparkProgram,
   host: RunResolutionHost,
-): { uri?: string; report?: Reported; message?: string; fixes?: RunFix[] } {
+): { uri: string } | { report: Reported; fixes?: RunFix[] } {
   const asWritten = host.uriPathsAsWritten;
   const resolved = (resolvedUri: string) => {
     program.scripts[resolvedUri] = host.documents.get(resolvedUri)?.version ?? -1;
@@ -117,7 +115,7 @@ function resolveRunOperand(
       asWritten,
     );
     return {
-      message: missingRunPathMessage(
+      report: unknownRunPath(
         run.written,
         spellings.map(({ file }) => file),
       ),
@@ -137,7 +135,7 @@ function resolveRunOperand(
   }
   if (matches.length > 1) {
     return {
-      message: ambiguousRunNameMessage(
+      report: ambiguousRunName(
         run.path,
         matches.map((matchUri) =>
           displayScriptPath(matchUri, program.uri, asWritten),
@@ -155,7 +153,7 @@ function resolveRunOperand(
     return { report: unread };
   }
   return {
-    message: missingRunNameMessage(run.written, nearMisses),
+    report: unknownRunName(run.written, nearMisses),
     fixes: nearMisses.map((name) => ({
       title: `Change to '${name}'`,
       newText: name,
@@ -198,7 +196,6 @@ export function resolveRunWrapper(
     state.fileResolutionState.currentParentUri = uri;
   }
   const resolution = resolveRunOperand(run, uri, program, host);
-  const resolvedFilePath = resolution.uri ?? null;
   const sourceMetadata: SourceMetadata = {
     fileName,
     filePath: uri,
@@ -208,36 +205,17 @@ export function resolveRunWrapper(
     endCharacterNumber: run.source.endCharacterNumber,
   };
   let wrapper: string | undefined;
-  if (resolution.report) {
-    onDiagnostic(
-      resolution.report.message.value,
-      ErrorType.Error,
-      sourceMetadata,
-      undefined,
-      publishedData(undefined, resolution.report),
-      resolution.report.code,
-    );
-  } else if (!resolvedFilePath) {
-    const fixes = resolution.fixes ?? [];
-    onDiagnostic(
-      resolution.message!,
-      ErrorType.Error,
-      sourceMetadata,
-      undefined,
-      fixes.length > 0 ? ({ runFixes: fixes } satisfies RunFixData) : undefined,
-    );
-  } else if (state.fileResolutionState?.runStack?.includes(resolvedFilePath)) {
-    onDiagnostic(
-      `'run' cycle detected: ${[
-        ...(state.fileResolutionState.runStack ?? []),
-        resolvedFilePath,
-      ].join(" -> ")}`,
-      ErrorType.Error,
-      sourceMetadata,
-    );
+  if ("report" in resolution) {
+    const { fixes = [] } = resolution;
+    reportStoryDiagnostic(onDiagnostic, resolution.report, sourceMetadata, {
+      ...(fixes.length > 0 ? { data: { runFixes: fixes } satisfies RunFixData } : {}),
+    });
+  } else if (state.fileResolutionState?.runStack?.includes(resolution.uri)) {
+    const cycle = [...state.fileResolutionState.runStack, resolution.uri].join(" -> ");
+    reportStoryDiagnostic(onDiagnostic, report(diagnostics["run-cycle"], { cycle }), sourceMetadata);
   } else {
     wrapper = ensureRunWrapperDocument({
-      resolvedFilePath,
+      resolvedFilePath: resolution.uri,
       state,
       fileHandler,
       host,

@@ -104,11 +104,6 @@ print(tostring(second))`,
       "val",
     ],
     [
-      "concat called on a table with no such field raises an error",
-      messageOf(inFunction(`local t = { "a", "b" } return t:concat()`)),
-      "attempt to call missing method 'concat' of table",
-    ],
-    [
       "concat called on a table with a function element raises an error",
       `local t = { function() end, concat = table.concat }
 ${trapped(inFunction(`return t:concat()`))}`,
@@ -120,6 +115,13 @@ ${trapped(inFunction(`return t:concat()`))}`,
       "invalid value (function) at index 1 in table for 'concat'",
     ],
   ]);
+
+  test("concat called on a table joins its strings", (context) => {
+    const result = runConformanceSource(`local t = { "a", "b" }
+print(t:concat())`, context, "story");
+    expect(result.errorMessages).toEqual([]);
+    expect(result.returnedOK).toBe(true);
+  });
 });
 
 describe("rawset and rawget", () => {

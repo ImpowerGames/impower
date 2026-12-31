@@ -447,6 +447,69 @@ describe("content that leaves an element", () => {
     expect(t.timeline.leaves(box, "text", () => {})).toBe(false);
   });
 
+  describe("an element that a later show waits to bring back while it leaves (#4960)", () => {
+    const leaving = async (kind: "text" | "image" = "image") => {
+      const t = timelineOf();
+      t.timeline.setMotion(true);
+      const box = t.add("box");
+      t.timeline.contentsOf(box).add(kind);
+      t.timeline.leaves(box, kind, (keepShown) => t.log.push(`hide ${keepShown}`));
+      await answered();
+      const mark = t.timeline.presenceMark(box, false, "wait");
+      t.timeline.contentsOf(box).add("image");
+      void t.timeline.present([box], "show", () => ({ arrival: 7 }));
+      await answered();
+      return { t, box, mark };
+    };
+    const hides = (t: ReturnType<typeof timelineOf>) => t.said().filter((entry) => entry.startsWith("hide"));
+
+    test("goes on leaving with no new mark, and is not taken off the screen when its leave ends", async () => {
+      const { t, box, mark } = await leaving();
+      expect(mark).toEqual({});
+      expect(t.timeline.waitsToArrive(box)).toBe(true);
+      expect(t.timeline.fadesFirst(box)).toBe(true);
+      expect(t.timeline.presenceMark(box, false)).toEqual({});
+      t.said();
+      await t.answer("ui/presence");
+      expect(hides(t)).toEqual([]);
+      expect(t.timeline.fadesFirst(box)).toBe(false);
+    });
+
+    test("gives up the words it was leaving with when its leave ends", async () => {
+      const { t } = await leaving("text");
+      t.said();
+      await t.answer("ui/presence");
+      expect(hides(t)).toEqual(["hide true"]);
+    });
+
+    test("is left shown when a click completes the line", async () => {
+      const { t, box } = await leaving();
+      t.said();
+      t.timeline.setMotion(false);
+      await answered();
+      expect(hides(t)).toEqual([]);
+      expect(t.timeline.waitsToArrive(box)).toBe(false);
+      expect(t.timeline.losesContent(box)).toBe(false);
+    });
+
+    test("leaves for good when the next line hides it before the show has started", async () => {
+      const { t, box } = await leaving();
+      t.said();
+      expect(t.timeline.leaves(box, "image", () => t.log.push("hide again"))).toBe(true);
+      expect(t.timeline.waitsToArrive(box)).toBe(false);
+      await t.answer("ui/presence");
+      expect(hides(t)).toEqual(["hide false"]);
+    });
+
+    test("turns round at once when the next line shows it before the later show has started", async () => {
+      const { t, box } = await leaving();
+      t.said();
+      expect(t.timeline.presenceMark(box, true)).toEqual({});
+      expect(hides(t)).toEqual(["hide true"]);
+      expect(t.timeline.waitsToArrive(box)).toBe(false);
+    });
+  });
+
   test("shown again without arriving, it loses the mark of its leave", async () => {
     const t = timelineOf();
     t.timeline.setMotion(true);

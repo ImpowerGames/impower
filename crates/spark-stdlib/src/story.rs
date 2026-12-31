@@ -5,8 +5,8 @@
 use alloc::vec::Vec;
 
 use spark_vm::LineEnd;
-use spark_vm::heap::TableId;
-use spark_vm::native::{Builtin, Library, NativeContext, NativeFault};
+use spark_vm::heap::{Buffer, TableId};
+use spark_vm::native::{Builtin, CountForm, Library, NativeContext, NativeFault};
 use spark_vm::value::Value;
 
 /// What a line that begins with `..` is warned of where no line before it can be joined.
@@ -14,6 +14,10 @@ const NOT_JOINED: &str = "This line begins with `..`, but the line shown before 
 
 /// Holds each function of this module in `library`, under the name a program calls it by.
 pub(crate) fn define(library: &mut Library) {
+    library.define("count.choices", Builtin::new(count_choices));
+    library.define("count.turns", Builtin::new(count_turns));
+    library.define("count.visited", Builtin::new(count_visited));
+    library.define("count.visits", Builtin::new(count_visits));
     library.define("display", Builtin::new(display).uncounted());
     library.define("__unjoined", Builtin::new(unjoined).uncounted());
 }
@@ -29,10 +33,34 @@ pub(crate) fn define(library: &mut Library) {
 /// | `glue` | offers its end to a line that `continues` |
 /// | `caption` | holds its end for the menu that shows it |
 /// | `extend` | ends, and the next line may still say that it `continues` |
+///
+/// A block of a definition is shown as a copy with every field it reads.
+///
+/// `display(...)` with anything else first shows a line of the text of its arguments, with a space between them. Where what the script writes is taken as a value, that text is added to it, and no line is shown.
 fn display(context: &mut NativeContext<'_>) -> Result<usize, NativeFault> {
-    let Some(table) = context.table(0) else {
+    if context.arguments() == 0 {
         context.end_line(LineEnd::Written);
         return Ok(0);
+    }
+    let table = match context.table(0) {
+        Some(table) if context.is_block(table) => {
+            let copy = context.copy_table(table)?;
+            context.set(0, Value::Table(copy));
+            copy
+        }
+        Some(table) => table,
+        None => {
+            let text = spaced(context)?;
+            if context.is_capturing() {
+                context.write(text)?;
+                return Ok(0);
+            }
+            let table = context.new_table(0, 1)?;
+            let key = context.string(b"text")?;
+            context.raw_set(table, key, text)?;
+            context.set(0, Value::Table(table));
+            table
+        }
     };
     let table = join_parts(context, table)?;
     let table = join_line(context, table)?;
@@ -53,10 +81,76 @@ fn display(context: &mut NativeContext<'_>) -> Result<usize, NativeFault> {
     Ok(0)
 }
 
+/// `count.choices()` returns how many choices the story has raised since one was last taken, those that a menu does not show among them.
+#[expect(
+    clippy::unnecessary_wraps,
+    reason = "a library function returns a result, whether or not it can fail"
+)]
+fn count_choices(context: &mut NativeContext<'_>) -> Result<usize, NativeFault> {
+    let raised = context.choices();
+    context.push(Value::Number(raised as f64));
+    Ok(1)
+}
+
+/// `count.turns(place)` returns how many turns began since the story last visited the scene, the branch or the label, which is -1 for one it never visited, and `count.turns()` how many turns the story has begun.
+///
+/// The compiler writes a call of this function that names a place, and one of `count.visits` and `count.visited`, as an instruction of its own. The library holds the three for a script that reads `count` as a table, or that gives the name a table of its own later on.
+fn count_turns(context: &mut NativeContext<'_>) -> Result<usize, NativeFault> {
+    let turns = match context.argument(0) {
+        Some(place) => context.count_of(CountForm::TurnsSince, place)?,
+        None => f64::from(context.turns()),
+    };
+    context.push(Value::Number(turns));
+    Ok(1)
+}
+
+/// `count.visits(place)` returns how many times the story visited the scene, the branch or the label.
+fn count_visits(context: &mut NativeContext<'_>) -> Result<usize, NativeFault> {
+    let visits = context.count_of(CountForm::Visits, context.value(0))?;
+    context.push(Value::Number(visits));
+    Ok(1)
+}
+
+/// `count.visited(place)` returns whether the story ever visited the scene, the branch or the label.
+fn count_visited(context: &mut NativeContext<'_>) -> Result<usize, NativeFault> {
+    let visits = context.count_of(CountForm::Visited, context.value(0))?;
+    context.push(Value::Bool(visits > 0.0));
+    Ok(1)
+}
+
 /// `__unjoined()` warns that a line which begins with `..` joins no line, where the compiler has found that none can come before it.
 fn unjoined(context: &mut NativeContext<'_>) -> Result<usize, NativeFault> {
     context.warn(NOT_JOINED.as_bytes())?;
     Ok(0)
+}
+
+/// The text of each argument with a space between them: story text where one of them is, and a string otherwise.
+fn spaced(context: &mut NativeContext<'_>) -> Result<Value, NativeFault> {
+    let given = context.arguments();
+    let is_text = (0..given).any(|index| matches!(context.value(index), Value::Text(_)));
+    for index in 0..given {
+        let value = context.value(index);
+        if !matches!(value, Value::Text(_)) {
+            let text = context.text(value)?;
+            context.set(index, text);
+        }
+    }
+    let space = context.string(b" ")?;
+    let mut texts = Vec::new();
+    for index in 0..given {
+        if index > 0 {
+            texts.push(space);
+        }
+        texts.push(context.value(index));
+    }
+    if is_text {
+        return context.story_text(&texts);
+    }
+    let mut joined = Buffer::default();
+    for text in texts {
+        joined.add(context.bytes(text).unwrap_or_default())?;
+    }
+    context.string(joined.bytes())
 }
 
 /// What `table` holds under the string `key`.

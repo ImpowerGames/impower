@@ -2,11 +2,11 @@
 //!
 //! An object has no name that every state gives it: a story that reaches one place by two ways has made the objects it holds there twice, under other ids. So an object is named by how it is reached. The roots of a state are numbered, and [`Digests`] goes through them in order. An object belongs to the first root that reaches it, and its number there is its place among the objects of that root, breadth first. What a root holds is hashed with each object it refers to written as that pair, so the hash says which references lead to one object and which to two. A state's digest is the sum of what each root's hash comes to, and it follows nothing that no root reaches, whatever a snapshot names.
 //!
-//! Two things have a name of their own in every state. What a script can ask the story for, as the table `math` or a story text that the program holds, is that one object and never a copy of it, so it is written as which of them it is. And a global's cell is the global: what it holds is written as what the global holds, and a function that captured the global refers to it by the global. So a global that a function captured once, which nothing refers to any longer, is as it was before.
+//! Three things have a name of their own in every state. What a script can ask the story for, as the table `math` or a story text that the program holds, is that one object and never a copy of it, so it is written as which of them it is. And a global's cell is the global: what it holds is written as what the global holds, and a function that captured the global refers to it by the global. So a global that a function captured once, which nothing refers to any longer, is as it was before. And a table that a global holds itself belongs to that global, or to the first of them that do, wherever else it is reached: a value that refers to a type which a global holds refers to that global, and what the type holds is the type's root's alone.
 //!
 //! # What it costs
 //!
-//! A root whose objects and references are as they were in another state has the hash it had there. [`Digests`] keeps what every root of one state came to, and [`Digests::with`] gives the digest of a state that differs from it in known places by hashing again the roots it cannot rely on: those that hold what changed, those that lost an object to an earlier root, and those that refer to an object whose name is another now. The answer is the one that hashing everything gives.
+//! A root whose objects and references are as they were in another state has the hash it had there. [`Digests`] keeps what every root of one state came to, and [`Digests::with`] gives the digest of a state that differs from it in known places by hashing again the roots it cannot rely on: those that hold what changed, those that lost an object to an earlier root, and those that refer to an object whose name is another now. Since a table that a global holds is a root's own, a change costs what the globals it is made in hold themselves, and not all that can be reached from them. The answer is the one that hashing everything gives.
 //!
 //! # What is left out
 //!
@@ -60,6 +60,8 @@ enum Among {
     Objects,
     /// The variables that the root wrote, one of which is written in place of its cell.
     Variables,
+    /// What the root holds itself, which is one table.
+    Held,
 }
 
 /// Something whose state a digest follows.
@@ -73,8 +75,8 @@ pub(crate) trait Roots {
     /// How many there are.
     fn count(&self) -> u32;
 
-    /// The cell in which the root `root` holds what it does, where it has one.
-    fn cell(&self, root: u32) -> Option<CellId>;
+    /// The value that the root `root` holds, which refers to a cell where it holds what it does in one of its own.
+    fn value(&self, root: u32) -> Value;
 
     /// Writes what the root `root` holds.
     fn write(&self, root: u32, to: &mut Digester<'_, '_>);
@@ -110,6 +112,8 @@ struct Rooted {
     cleared: Vec<Object>,
     /// How many variables it wrote.
     variables: usize,
+    /// The tables it refers to that a root holds itself.
+    held: BTreeSet<TableId>,
 }
 
 /// What the numbered roots of one state came to, from which the digest of a state near it is found.
@@ -125,6 +129,12 @@ pub(crate) struct Digests {
     clearing: Vec<u32>,
     /// The cells that roots hold what they do in, each with its root.
     cells: BTreeMap<CellId, u32>,
+    /// The table that each root holds itself.
+    tables: Vec<Option<TableId>>,
+    /// Each table that a root holds itself, with every root that does, in order. The first is the one it belongs to.
+    holders: BTreeMap<TableId, Vec<u32>>,
+    /// Each of those tables with the roots that refer to it.
+    referring_to: BTreeMap<TableId, Vec<u32>>,
 }
 
 /// One pass over the roots of a state that have to be hashed.
@@ -136,6 +146,8 @@ struct Pass<'state> {
     waiting: BTreeSet<u32>,
     /// The cells that roots hold what they do in, those of the known roots left out.
     cells: BTreeMap<CellId, u32>,
+    /// The root that each table belongs to which a root holds or held itself, where that can be another than was known.
+    owners: BTreeMap<TableId, Option<u32>>,
 }
 
 /// Writes one root into its hash.
@@ -221,17 +233,29 @@ impl Digests {
         let nothing = Self::default();
         let mut pass = Pass::over(then, &nothing);
         pass.waiting.extend(0..roots.count());
-        pass.find_cells(roots);
+        pass.find_owners(roots);
+        let tables: Vec<Option<TableId>> = (0..roots.count())
+            .map(|root| pass.held_by(root, roots))
+            .collect();
         pass.run(roots);
         let mut digests = Self {
             names: pass.names,
             cells: pass.cells,
             ..Self::default()
         };
+        for (root, table) in (0..).zip(&tables) {
+            if let Some(table) = table {
+                digests.holders.entry(*table).or_default().push(root);
+            }
+        }
+        digests.tables = tables;
         for (root, rooted) in pass.rooted {
             digests.sum = digests.sum.wrapping_add(weight(root, rooted.hash));
             for earlier in &rooted.refers {
                 digests.referring.entry(*earlier).or_default().push(root);
+            }
+            for table in &rooted.held {
+                digests.referring_to.entry(*table).or_default().push(root);
             }
             if !rooted.cleared.is_empty() {
                 digests.clearing.push(root);
@@ -249,24 +273,46 @@ impl Digests {
         changed: impl Iterator<Item = u32>,
         last: &dyn Digest,
     ) -> u64 {
+        let mut pass = self.pass(then, roots, changed);
+        let last = pass.hash(LAST, |to| last.digest(to));
+        pass.rooted.insert(LAST, last);
+        pass.sum()
+    }
+
+    /// The numbered roots that have to be hashed for the state that `then` is the heap of, hashed.
+    fn pass<'state>(
+        &'state self,
+        then: &'state Then<'state>,
+        roots: &dyn Roots,
+        changed: impl Iterator<Item = u32>,
+    ) -> Pass<'state> {
         let mut pass = Pass::over(then, self);
         pass.waiting.extend(changed);
         let known = u32::try_from(self.roots.len()).unwrap_or(LAST);
         pass.waiting.extend(known..roots.count());
-        pass.find_cells(roots);
-        let holding = then.changed().filter_map(|object| {
-            let own = if let Object::Cell(cell) = object {
+        let cells = then.changed().filter_map(|object| {
+            if let Object::Cell(cell) = object {
                 self.cells.get(&cell).copied()
             } else {
                 None
-            };
-            own.or_else(|| Some(self.names.get(&object)?.root))
+            }
         });
+        pass.waiting.extend(cells);
+        pass.find_owners(roots);
+        let holding: Vec<u32> = then
+            .changed()
+            .filter_map(|object| {
+                let own = if let Object::Table(table) = object {
+                    pass.owner_of(table)
+                } else {
+                    None
+                };
+                own.or_else(|| Some(self.names.get(&object)?.root))
+            })
+            .collect();
         pass.waiting.extend(holding);
         pass.run(roots);
-        let last = pass.hash(LAST, |to| last.digest(to));
-        pass.rooted.insert(LAST, last);
-        pass.sum()
+        pass
     }
 }
 
@@ -279,14 +325,59 @@ impl<'state> Pass<'state> {
             rooted: BTreeMap::new(),
             waiting: BTreeSet::new(),
             cells: BTreeMap::new(),
+            owners: BTreeMap::new(),
         }
     }
 
-    /// Notes the cell of each root that waits to be hashed.
-    fn find_cells(&mut self, roots: &dyn Roots) {
-        let cells = self.waiting.iter();
-        let cells = cells.filter_map(|root| Some((roots.cell(*root)?, *root)));
-        self.cells.extend(cells);
+    /// Notes the cell of each root that waits, which are all those that hold something else than was known, and finds the root that each table belongs to which one of them holds or held. Where that is another root now, every root that refers to the table waits as well.
+    fn find_owners(&mut self, roots: &dyn Roots) {
+        let known = self.known;
+        let changed = self.waiting.clone();
+        let mut holding: BTreeMap<TableId, Option<u32>> = BTreeMap::new();
+        for root in changed.iter().rev() {
+            if let Value::VarPtr(cell) = roots.value(*root) {
+                self.cells.insert(cell, *root);
+            }
+            if let Some(before) = known.tables.get(*root as usize).copied().flatten() {
+                holding.entry(before).or_default();
+            }
+            if let Some(table) = self.held_by(*root, roots) {
+                holding.insert(table, Some(*root));
+            }
+        }
+        for (table, first) in holding {
+            let holders = known.holders.get(&table);
+            let before = holders.and_then(|holders| holders.first()).copied();
+            let kept = holders.into_iter().flatten();
+            let kept = kept.copied().find(|root| !changed.contains(root));
+            let owner = [first, kept].into_iter().flatten().min();
+            if owner != before {
+                let referring = known.referring_to.get(&table);
+                self.waiting.extend(referring.into_iter().flatten());
+                let named = known.names.get(&Object::Table(table));
+                self.waiting.extend(named.map(|name| name.root));
+            }
+            self.owners.insert(table, owner);
+        }
+    }
+
+    /// The table that `root` holds itself, where no script can ask the story for it.
+    fn held_by(&self, root: u32, roots: &dyn Roots) -> Option<TableId> {
+        let held = roots.value(root);
+        let value = if let Value::VarPtr(cell) = held {
+            self.then.cell(cell)?
+        } else {
+            held
+        };
+        value
+            .as_table()
+            .filter(|table| self.then.number_of(*table).is_none())
+    }
+
+    /// The root that `table` belongs to because the root holds it itself, or `None` for a table that no root does.
+    fn owner_of(&self, table: TableId) -> Option<u32> {
+        let known = || self.known.holders.get(&table)?.first().copied();
+        self.owners.get(&table).copied().unwrap_or_else(known)
     }
 
     /// The root that holds what it does in `cell`.
@@ -351,6 +442,15 @@ impl<'state> Pass<'state> {
 
     /// The name of `object` once every root is hashed, or `None` where no root reaches it.
     fn name_of(&self, object: Object) -> Option<Name> {
+        if let Object::Table(table) = object
+            && let Some(root) = self.owner_of(table)
+        {
+            return Some(Name {
+                root,
+                place: 0,
+                among: Among::Held,
+            });
+        }
         let known = || {
             let name = self.known.names.get(&object).copied()?;
             (!self.rooted.contains_key(&name.root)).then_some(name)
@@ -375,8 +475,11 @@ impl<'state> Pass<'state> {
         for (root, rooted) in kept.chain(hashed) {
             for (place, object) in rooted.cleared.iter().enumerate() {
                 if let Some(name) = self.name_of(*object) {
-                    let place = joined(joined(STEP, place as u64), u64::from(name.root));
-                    sum = sum.wrapping_add(weight(root, joined(place, name.place as u64)));
+                    let mut hash = joined(STEP, place as u64);
+                    for part in [name.among as u64, u64::from(name.root), name.place as u64] {
+                        hash = joined(hash, part);
+                    }
+                    sum = sum.wrapping_add(weight(root, hash));
                 }
             }
         }
@@ -529,6 +632,14 @@ impl<'state> Digester<'_, 'state> {
         if let Some(number) = self.pass.then.number_of(table) {
             self.number(9);
             self.number(number);
+        } else if let Some(root) = self.pass.owner_of(table) {
+            let object = Object::Table(table);
+            if root == self.root && self.rooted.held.insert(table) {
+                self.rooted.objects.push(object);
+            }
+            self.rooted.held.insert(table);
+            self.number(28);
+            self.number(u64::from(root));
         } else {
             self.refer(Object::Table(table));
         }
@@ -604,10 +715,8 @@ impl<'state> Digester<'_, 'state> {
         if name.root != self.root {
             self.rooted.refers.insert(name.root);
         }
-        self.number(match name.among {
-            Among::Objects => 10,
-            Among::Variables => 26,
-        });
+        self.number(10);
+        self.number(name.among as u64);
         self.number(u64::from(name.root));
         self.count(name.place);
     }
@@ -673,6 +782,8 @@ impl<'state> Digester<'_, 'state> {
             }
         }
         self.number(19);
+        let notes = table.notes().filter(|notes| !notes.is_blank());
+        self.option(notes, |to, notes| notes.digest(to));
     }
 
     /// Writes a key whose value was cleared. One that is an object is named once it is known which objects the state reaches.
@@ -703,5 +814,61 @@ impl<'state> Digester<'_, 'state> {
         };
         self.number(21);
         self.rooted.cleared.push(object);
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use alloc::vec::Vec;
+
+    use super::{Asked, Digester, Digests, Roots};
+    use crate::heap::{Heap, Table, TableId};
+    use crate::value::Value;
+
+    /// Roots that each hold one value.
+    struct Values(Vec<Value>);
+
+    impl Roots for Values {
+        fn count(&self) -> u32 {
+            u32::try_from(self.0.len()).unwrap()
+        }
+
+        fn value(&self, root: u32) -> Value {
+            self.0[root as usize]
+        }
+
+        fn write(&self, root: u32, to: &mut Digester<'_, '_>) {
+            to.value(self.0[root as usize]);
+        }
+    }
+
+    fn write(heap: &mut Heap, table: TableId, key: f64, value: Value) {
+        let mut table = heap.table_mut(table).unwrap();
+        table.set(Value::Number(key), value).unwrap();
+    }
+
+    #[test]
+    fn a_change_to_what_a_root_holds_hashes_nothing_that_another_root_holds_itself() {
+        let mut heap = Heap::new();
+        let [own, kind] = [(); 2].map(|()| heap.new_table(Table::new()));
+        for key in 0..100 {
+            let entry = heap.new_table(Table::new());
+            write(&mut heap, kind, f64::from(key), Value::Table(entry));
+        }
+        write(&mut heap, own, 1.0, Value::Table(kind));
+        let roots = Values([own, kind].map(Value::Table).into());
+        let whole = heap.keep_all();
+        let digests = Digests::of(&heap.then(&[&whole], Asked::default()), &roots);
+        let mut hashed = |table| {
+            write(&mut heap, table, 0.5, Value::Bool(true));
+            let change = heap.keep_written();
+            let then = heap.then(&[&change, &whole], Asked::default());
+            let pass = digests.pass(&then, &roots, core::iter::empty());
+            let hashed = pass.rooted.values().map(|rooted| rooted.objects.len());
+            hashed.sum::<usize>()
+        };
+
+        assert_eq!(hashed(own), 1);
+        assert_eq!(hashed(kind), 101);
     }
 }

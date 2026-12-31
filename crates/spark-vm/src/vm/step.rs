@@ -530,16 +530,16 @@ impl Story {
             Instruction::Const(Constant::Void) => self.push(Value::Void),
             Instruction::Const(Constant::True) => self.push(Value::Bool(true)),
             Instruction::Const(Constant::False) => self.push(Value::Bool(false)),
+            Instruction::Const(Constant::Cleared) => {
+                let mark = self.cleared_mark();
+                self.push(mark)
+            }
             Instruction::Sym(symbol) => self.push_symbol(symbol),
             Instruction::VarPtr {
                 name,
                 scope: scope @ (PointerScope::Nearest | PointerScope::Global),
             } => self.push_pointer(name, scope),
-            Instruction::MakeTable {
-                pairs,
-                last,
-                form: TableForm::Plain,
-            } => self.make_table(pairs, last),
+            Instruction::MakeTable { pairs, last, form } => self.make_table(pairs, last, form),
             Instruction::MakeClosure { captures, arity } => self.make_closure(captures, arity),
             Instruction::Dup => self.duplicate(),
             Instruction::Pop => self.pop(1).map(drop),
@@ -634,13 +634,8 @@ impl Story {
             }
             Instruction::ShuffleIndex(symbol) => self.push_shuffled(symbol),
             Instruction::CountOf(form) => self.count_of(form),
-            Instruction::Const(Constant::Cleared)
-            | Instruction::VarPtr {
+            Instruction::VarPtr {
                 scope: PointerScope::RootSlot,
-                ..
-            }
-            | Instruction::MakeTable {
-                form: TableForm::Written,
                 ..
             }
             | Instruction::SetVar { .. } => Err(VmAbort::Unlinked.into()),
@@ -740,8 +735,8 @@ impl Story {
         Ok(())
     }
 
-    /// `MakeTable`: pops `pairs` keys with their values, and pushes a table that holds them. A key given twice keeps its first place and its last value, a nil value makes no entry, and the table has the array part and the hash part that Luau gives a constructor of its list items and its named entries. Where `last` says the last pair is spread, its values go to its key and the whole-number keys after it. A call that returned nothing has none to give: it writes no entry, and its place in the list keeps its slot, as Luau's compiler counts one for a call. The running function's `...` takes a slot for each value it holds and none where it holds none, and it is the multiple value that a local of the function holds.
-    fn make_table(&mut self, pairs: u32, last: LastValue) -> Result<(), Fault> {
+    /// `MakeTable`: pops `pairs` keys with their values, and pushes a table that holds them. A key given twice keeps its first place and its last value, a nil value makes no entry, and neither does a key whose guarded code failed in a declaration, and the table has the array part and the hash part that Luau gives a constructor of its list items and its named entries. Where `last` says the last pair is spread, its values go to its key and the whole-number keys after it. A call that returned nothing has none to give: it writes no entry, and its place in the list keeps its slot, as Luau's compiler counts one for a call. The running function's `...` takes a slot for each value it holds and none where it holds none, and it is the multiple value that a local of the function holds. A table whose `form` says that it was written as a part of a definition is one that the definition fills in.
+    fn make_table(&mut self, pairs: u32, last: LastValue, form: TableForm) -> Result<(), Fault> {
         let count = (pairs as usize).saturating_mul(2);
         let base = self.floor(count)?;
         let written = self.stack.get(base..).unwrap_or_default();
@@ -774,6 +769,9 @@ impl Story {
         let mut table = Table::with_capacity(listed, named)?;
         for (index, [key, value]) in written.iter().enumerate() {
             let key = self.heap.single(*key);
+            if key.is_nil() && self.is_failed_value(base.saturating_add(index.saturating_mul(2))) {
+                continue;
+            }
             match (given(index, *value), key) {
                 (Given::Each(values), Value::Number(first)) => {
                     for (value, offset) in values.iter().zip(0_u32..) {
@@ -786,7 +784,11 @@ impl Story {
             }
         }
         self.stack.truncate(base);
-        self.stack.push(Value::Table(self.heap.new_table(table)));
+        let table = self.heap.new_table(table);
+        if form == TableForm::Written {
+            self.mark_written(table);
+        }
+        self.stack.push(Value::Table(table));
         Ok(())
     }
 
@@ -917,7 +919,11 @@ impl Story {
             Value::Table(table) => {
                 let held = self.heap.table(table);
                 let entries = held.is_some_and(|held| held.entries().next().is_some());
-                Ok(entries || self.globals.is_table(table))
+                let inherited = || {
+                    let fields = self.heap.block_fields(table).into_iter();
+                    self.heap.is_block(table) && !fields.into_iter().all(|(_, held)| held.is_nil())
+                };
+                Ok(entries || self.globals.is_table(table) || inherited())
             }
             Value::Symbol(symbol) => Err(Raised::ConditionTarget {
                 label: self.symbol_label(symbol),

@@ -1,10 +1,14 @@
 apicalls
 assert
 attrib
+basic
+bitwise
 calls
 clear
 closure
 constructs
+datetime
+debug
 events
 exceptions
 explicit-type-instantiations
@@ -16,8 +20,12 @@ math
 move
 pm
 safeenv
+sort
 strconv
 stringinterp
 strings
+tables
 tmerror
+tpack
+utf8
 vararg

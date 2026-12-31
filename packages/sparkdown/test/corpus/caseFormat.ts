@@ -123,7 +123,7 @@ export interface StartPresetStep {
 }
 
 export type Step =
-  | { readonly op: "createVm"; readonly options?: VmOptions }
+  | { readonly op: "createVm"; readonly options?: VmOptions; readonly localOffset?: number }
   | { readonly op: "setProgram"; readonly edit: string }
   | { readonly op: "reset"; readonly seed?: number }
   | { readonly op: "reseed"; readonly seed: number }

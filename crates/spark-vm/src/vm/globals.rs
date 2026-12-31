@@ -156,12 +156,8 @@ impl Roots for GlobalsThen<'_> {
         u32::try_from(self.count).unwrap_or(u32::MAX)
     }
 
-    fn cell(&self, root: u32) -> Option<CellId> {
-        if let Value::VarPtr(cell) = self.global(root)?.value {
-            Some(cell)
-        } else {
-            None
-        }
+    fn value(&self, root: u32) -> Value {
+        self.global(root).map_or(Value::Nil, |global| global.value)
     }
 
     fn write(&self, root: u32, to: &mut Digester<'_, '_>) {

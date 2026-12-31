@@ -389,6 +389,8 @@ mod tests {
             0
         }
 
+        fn toggle_console(&mut self, _: crate::Console) {}
+
         fn progress(&mut self, _at: Option<Address>) {}
     }
 

@@ -6,6 +6,7 @@ import {
   programSession,
   warningsOf,
 } from "./programHarness";
+import { isCoded } from "../reportText";
 
 const scene = (...body: string[]) =>
   [
@@ -69,7 +70,7 @@ describe.each(CALLS)("a wrong target in %s is one error on its name (#4498)", (c
     expect(placedErrorsOf(program)).toEqual([
       [nameIn(text, "game"), `\`game\` is a variable, so remove the \`->\` before it: \`${call}(game)\`.`],
     ]);
-    expect(warningsOf(program).filter(([, message]) => message.includes("this divert"))).toEqual([]);
+    expect(warningsOf(program).filter(([, message]) => isCoded(message, "divert-by-builtin-global"))).toEqual([]);
   });
 
   test("each of two calls on one line", () => {

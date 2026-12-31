@@ -124,7 +124,7 @@ impl Choices {
     }
 
     /// The address of the instruction that raised each choice of the code that is running, the oldest first, fallbacks among them.
-    pub(super) fn raised(&self) -> impl ExactSizeIterator<Item = Address> {
+    pub(super) fn raised_at(&self) -> impl Iterator<Item = Address> {
         self.own().iter().map(|offer| offer.choice.address)
     }
 
@@ -135,7 +135,7 @@ impl Choices {
 
     /// Whether the statement `chunk` raised one of the choices.
     fn raised_by(&self, chunk: ChunkId) -> bool {
-        self.raised().any(|address| address.chunk() == chunk)
+        self.raised_at().any(|address| address.chunk() == chunk)
     }
 
     /// Whether the call stacks the choices hold can take that of `frames` beside them, as one call stack holds its own frames and scopes.
@@ -148,6 +148,11 @@ impl Choices {
         self.frames = self.frames.saturating_add(offer.frames.depth());
         self.scopes = self.scopes.saturating_add(offer.frames.scopes());
         self.offers.push(offer);
+    }
+
+    /// How many choices were raised, those set aside among them.
+    pub(super) const fn raised(&self) -> usize {
+        self.offers.len()
     }
 
     /// How many bytes the choices hold.
@@ -276,6 +281,11 @@ impl<H: Host> Vm<H> {
 }
 
 impl Story {
+    /// How many choices the story has raised since one was last taken.
+    pub(crate) const fn choices_raised(&self) -> usize {
+        self.choices.raised()
+    }
+
     /// Takes the choice at `index` of the menu that shows, as [`Vm::choose`] does.
     pub(super) fn take_shown(&mut self, index: usize) -> Result<(), ChooseError> {
         let menu = self.choices.menu.ok_or(ChooseError::NoMenu)?;

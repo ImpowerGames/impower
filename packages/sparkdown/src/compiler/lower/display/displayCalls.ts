@@ -1,7 +1,6 @@
 import { getDescendent } from "@impower/textmate-grammar-tree/src/tree/utils/getDescendent";
 import { type SyntaxNode } from "@lezer/common";
 import type { StoryCue } from "../../../display/storyParts";
-import { ErrorType } from "../../../inkjs/compiler/Parser/ErrorType";
 import { Divert } from "../../../inkjs/compiler/Parser/ParsedHierarchy/Divert/Divert";
 import { ParsedObject } from "../../../inkjs/compiler/Parser/ParsedHierarchy/Object";
 import { Text } from "../../../inkjs/compiler/Parser/ParsedHierarchy/Text";
@@ -39,6 +38,8 @@ import {
 } from "./displaySegments";
 import { applyDisplayEscapes } from "./displaySpans";
 import { PartObject } from "./partObjects";
+import { report } from "../../diagnostics/defineDiagnostics.ts";
+import diagnostics from "./displayCalls.diagnostics.ts";
 
 export interface DisplayCallRequest {
   readonly parent: SyntaxNode;
@@ -82,9 +83,6 @@ const ACTION_STATEMENTS: ReadonlySet<string> = nodeNameSet([
   "BlockAction",
 ]);
 
-const LOAD_GLUE_MESSAGE =
-  "A `load` line cannot end with `..`. Name every asset it loads on the line.";
-
 function resolveDisplayTarget(
   lineType: string,
   identifier: string | null,
@@ -119,8 +117,7 @@ function reportLoadGlue(
     .at(-1);
   if (!mark) return;
   ctx.diagnostics?.push({
-    message: LOAD_GLUE_MESSAGE,
-    severity: ErrorType.Error,
+    report: report(diagnostics["glue-after-load"]),
     source: makeSource(mark.from, mark.to, ctx),
   });
 }
