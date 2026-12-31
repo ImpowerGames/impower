@@ -83,9 +83,16 @@ describe("a picture reference with nothing after its colon (I-4937)", () => {
     expect(errorsOf(text)).toEqual([`1:23 : ${UNFINISHED}`]);
   });
 
-  test("a call whose method is named on the next line is still that call", () => {
-    const text = lines("function _pick()", "  local pic = image.mia:", "  name()", "  return pic", "end") + SCENE;
-    expect(errorsOf(text)).toEqual([]);
+  test.each([
+    [["name()"]],
+    [['name "x"']],
+    [["--[[ hers ]] name()"]],
+    [["-- hers", "--[[ hers ]] name { 1 }"]],
+    [["--[[ hers", "]] name()"]],
+  ])("a call whose method is named below it, as in %j, is still that call", (call) => {
+    const body = ["local pic = image.mia:", ...call, "return pic"];
+    expect(errorsOf(lines("function _pick()", ...body.map((row) => `  ${row}`), "end") + SCENE)).toEqual([]);
+    expect(errorsOf(define('name = "Mia"', "function look()", ...body.map((row) => `  ${row}`), "end"))).toEqual([]);
   });
 
   test("an edit through it leaves what a new compile of the same text gives", () => {
