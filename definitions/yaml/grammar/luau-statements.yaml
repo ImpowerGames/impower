@@ -774,7 +774,7 @@ repository:
     patterns: [
       LuauCommaLineBreak, LuauCommentedPropertyAccess, LuauValueTrailingBlockComment,
       LuauLineStartTypeTrailingBlockComment, LuauComment, LuauCommaSeparator, LuauPictureReference,
-      LuauAccessPath, LuauAssignmentOperation, LuauExpression, ExtraWhitespace, LuauUnreadableCharacter
+      LuauUnfinishedPictureAccessPath, LuauAccessPath, LuauAssignmentOperation, LuauExpression, ExtraWhitespace, LuauUnreadableCharacter
     ]
     end:
       - '{{LUAU_REASSIGNMENT_END}}'

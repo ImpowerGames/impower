@@ -59,6 +59,10 @@ describe("a picture reference with nothing after its colon (I-4937)", () => {
     ["image.mia:", '--[[ hers ]] ["name"]: string = "Mia"'],
     ["image.mia:", '--[[ hers ]] store name = "Mia"'],
     ["image.mia:", '--[[ hers ]] name --[[ too ]] = "Mia"'],
+    ["image.mia:", 'store ["name"] = "Mia"'],
+    ["image.mia:", '--[[ hers ]] store ["name"] = "Mia"'],
+    ["image.mia:", '--[[ hers ]] read name = "Mia"'],
+    ["image.mia:", '--[[ hers ]] write name = "Mia"'],
     ["image.mia: --[[ next ]]", '["name"] = "Mia"'],
     ["image.mia:,", 'name = "Mia"'],
   ])("%s above %s is one error on the colon, and both fields are kept", (avatar, field) => {
@@ -88,10 +92,19 @@ describe("a picture reference with nothing after its colon (I-4937)", () => {
     expect(errorsOf(text)).toEqual([`1:23 : ${UNFINISHED}`]);
   });
 
+  test("in code, the statement below is kept when the picture is the last or the first of several values", () => {
+    for (const values of ["1, image.mia:", "image.mia:, 1", "image.mia, image.mia:"]) {
+      const text = lines("function _pick()", "  local a, b, other", `  a, b = ${values}`, "  other = 1", "  return a, b, other", "end") + SCENE;
+      expect(errorsOf(text), values).toEqual([`2:${`  a, b = ${values}`.indexOf(":")} : ${UNFINISHED}`]);
+    }
+  });
+
   test.each([
     ["const other = 1"],
     ["type Other = number"],
     ["other = 1"],
+    ["--[[ next ]] other = 1"],
+    ["--[[ next ]] if other then", "  other()", "end"],
     ["if other then", "  other()", "end"],
     ["while other do", "  other()", "end"],
     ["for _ = 1, 2 do", "  other()", "end"],
