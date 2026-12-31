@@ -160,7 +160,7 @@ const BLOCK_BODY_NODES: ReadonlySet<string> = new Set([
   "LuauSparkdownExplicitBlockStatement",
 ]);
 
-const EXPRESSION_PREFIX_OPERATOR = /(?:^|[=([{,;+\-*/%^#<>~]|\.\.)$/;
+const EXPRESSION_PREFIX_OPERATOR = /(?:^|[=([{,;+\-*/\\%^#<>~]|\.\.)$/;
 const EXPRESSION_PREFIX_KEYWORD = /(?:^|[^_\p{L}\p{N}])(?:return|and|or|not|if|elseif|then|else|while|until|in)$/u;
 
 const canStartExpressionBeforeAt = (beforeAt: string): boolean => {
