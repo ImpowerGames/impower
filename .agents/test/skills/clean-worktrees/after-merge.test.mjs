@@ -33,7 +33,7 @@ Object.assign(process.env, scratchSlots(path.join(scratch, "slots"), temp));
 Object.assign(process.env, fakeGithub(github));
 
 const { attempt, LIMITS, nameScratch, resume, start, watch } = await import("../../../skills/clean-worktrees/after-merge.mjs");
-const { dropDead, holderOf, identityOf, lockRow, readRecord, recordDir, recordsRoot, removeRecordDir, takeLock, takeOver, writeRecord } = await import("../../../skills/clean-worktrees/after-merge-records.mjs");
+const { addNamedFolders, dropDead, holderOf, identityOf, lockRow, namedFolders, readRecord, recordDir, recordsRoot, removeRecordDir, takeLock, takeOver, writeRecord } = await import("../../../skills/clean-worktrees/after-merge-records.mjs");
 const { LOG_NAME, jobRootOf, liveDeps, main } = await import("../../../skills/clean-worktrees/clean-worktrees.mjs");
 const { isOnlyOwner, parseConnections, stopSessionServers } = await import("../../../skills/clean-worktrees/session-servers.mjs");
 const { checkoutDir, recordCheckoutOwner, sessionDir } = await import("../../../skills/drive-web-editor/session-dir.mjs");
@@ -765,7 +765,7 @@ try {
     holds(first.stdout, `unnamed  ${named[1]}`);
     assert.deepEqual(t.name(named[1], named[1]), { named, unnamed: [] });
     assert.deepEqual(t.name(), { named, unnamed: [] }, "a later listing drops no name");
-    await sleep(600);
+    holds((await attempt(readRecord(t.dir))).reason, "is open, not merged");
     assert.ok(named.every((dir) => fs.existsSync(dir)), "a named folder went before the merge");
     t.settle("merged");
     await t.finished();
@@ -786,7 +786,8 @@ try {
 
   check("only a whole folder of the session's own recorded scratch directory can be named, and one refusal names none", async () => {
     const t = recordedTicket(52, 152);
-    const mine = t.make("mine"), deeper = t.make("deeper", mine);
+    const mine = t.make("mine"), deeper = t.make("deeper", mine), beside = t.make("beside", path.join(t.pad, "w"));
+    fs.mkdirSync(path.join(t.pad, "w", "launch-52-old"));
     const elsewhere = path.join(path.dirname(t.repo), "elsewhere"), behind = path.join(t.pad, "linked");
     const target = t.make("target", elsewhere);
     fs.symlinkSync(elsewhere, behind, LINK);
@@ -799,10 +800,10 @@ try {
       [target, outside], [foreign, outside], [t.artifacts, outside], [path.join(t.pad, "..", "beside"), outside],
       [t.pad, /the session's scratch directory itself/],
       [behind, /linked is a link/], [path.join(behind, "target"), /linked is a link/],
-      [deeper, /not one of the folders listed/], [path.join(mine, "note.txt"), /not one of the folders listed/],
+      [beside, /not one of the folders listed/], [deeper, /not one of the folders listed/], [path.join(mine, "note.txt"), /not one of the folders listed/],
       [path.join(t.pad, "absent"), /does not exist/],
     ]) assert.throws(() => t.name(mine, folder), why, folder);
-    assert.deepEqual(t.name(), { named: [], unnamed: [mine] }, "a refused call named a folder");
+    assert.deepEqual(t.name(), { named: [], unnamed: [mine, beside] }, "a refused call named a folder");
     fs.unlinkSync(behind);
   });
 
@@ -832,10 +833,47 @@ try {
     assert.deepEqual([fs.readdirSync(t.pad), fs.existsSync(t.folder), fs.existsSync(t.dir)], [[], false, false]);
   }, { alone: true });
 
+  check("a folder named while the cleanup ends keeps the program's record until it is gone, and a record that went takes no name", async () => {
+    const dir = path.join(scratch, "named-late"), folders = ["one", "two"].map((name) => path.join(scratch, `late-${name}`));
+    for (const folder of folders) fs.mkdirSync(folder);
+    const lock = takeLock(dir, "wait");
+    writeRecord(dir, { pr: 56, mainRoot: scratch, startedAt: new Date().toISOString(), limits: { pollMs: 1, retryMs: 1, retryForMs: 600_000, maxAgeMs: 600_000 }, note: null, ended: null });
+    const add = (folder) => addNamedFolders(dir, (before) => [...before, folder]);
+    let tries = 0;
+    const outcome = await watch(dir, lock, {
+      pull: () => ({ state: "merged" }),
+      tryCleanup: async () => {
+        if (tries++) holds(readRecord(dir).note.text, `the session named ${folders[tries - 2]} while the cleanup ran`);
+        for (const folder of tries > 1 ? namedFolders(dir) : []) fs.rmSync(folder, { recursive: true, force: true });
+        return { reason: null };
+      },
+      sweep: async () => { if (folders[tries - 1]) assert.deepEqual(add(folders[tries - 1]), folders.slice(0, tries)); },
+    });
+    lock.release();
+    assert.deepEqual([outcome, tries, folders.some((folder) => fs.existsSync(folder)), fs.existsSync(dir), add(folders[0]), fs.existsSync(dir)], ["done", 3, false, false, null, false]);
+  });
+
+  check("folders named by several calls at once are all kept", async () => {
+    const dir = path.join(scratch, "named-at-once");
+    fs.mkdirSync(dir);
+    writeRecord(dir, { pr: 57 });
+    const module = new URL("../../../skills/clean-worktrees/after-merge-records.mjs", import.meta.url).href;
+    const code = `import { addNamedFolders } from ${JSON.stringify(module)}; for (let i = 0; i < 5; i++) addNamedFolders(process.argv[1], (before) => [...before, process.argv[2] + i]);`;
+    const names = ["a", "b", "c", "d"].map((name) => path.join(scratch, name));
+    const ended = await Promise.all(names.map((name) => new Promise((resolve) => {
+      const child = spawn(process.execPath, ["--input-type=module", "-e", code, dir, name], { windowsHide: true, stdio: ["ignore", "ignore", "inherit"] });
+      children.push(child);
+      child.once("exit", resolve);
+    })));
+    assert.deepEqual([ended, namedFolders(dir).sort()], [[0, 0, 0, 0], names.flatMap((name) => [0, 1, 2, 3, 4].map((i) => name + i))]);
+  });
+
   check("a coordinated ticket and another ticket's program take no names, and a session that recorded no scratch directory is told so", async () => {
     const t = recordedTicket(54, 154);
     const mine = t.make("mine");
-    await t.begin();
+    const got = await t.begin();
+    process.kill(got.pid, "SIGKILL");
+    await until("the program dies", () => !alive(got.pid));
     const pointers = path.join(t.repo, ".git", "orchestrate-issues"), run = path.join(scratch, "run-54.json");
     fs.mkdirSync(pointers);
     fs.writeFileSync(run, JSON.stringify({ issue: 91, title: "ORCH #91", tickets: { 54: {} } }));
@@ -845,6 +883,8 @@ try {
     const record = readRecord(t.dir);
     writeRecord(t.dir, { ...record, ticket: 55 });
     assert.throws(() => t.name(mine), /cleans up #55, not #54/);
+    writeRecord(t.dir, { ...record, ended: { at: record.startedAt, state: "closed", why: "closed" } });
+    assert.throws(() => t.name(mine), /no program waits for pull request #154 \(it was closed without merging\)/);
     writeRecord(t.dir, record);
     fs.rmSync(path.join(t.folder, "scratch-abcdef.json"));
     assert.deepEqual(t.name(), { named: [], unnamed: [] });

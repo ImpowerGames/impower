@@ -70,7 +70,20 @@ export function namedFolders(dir) {
   return folders;
 }
 
-export const writeNamedFolders = (dir, folders) => writeJson(foldersFileOf(dir), folders);
+export function addNamedFolders(dir, change) {
+  try {
+    return whileMarked(foldersFileOf(dir), () => {
+      if (!readRecord(dir)) return null;
+      const before = namedFolders(dir);
+      const after = change(before);
+      if (after.length !== before.length) writeJson(foldersFileOf(dir), after);
+      return after;
+    });
+  } catch (err) {
+    if (err.code === "ENOENT") return null;
+    throw err;
+  }
+}
 
 export function logLine(dir, line) {
   try {
@@ -214,6 +227,17 @@ export function removeRecordDir(mainRoot, dir) {
   } catch (err) {
     if (!["ENOENT", "ENOTEMPTY", "EEXIST", "EPERM", "EBUSY"].includes(err.code)) throw err;
   }
+}
+
+export function finishRecord(mainRoot, dir, isLeft) {
+  return whileMarked(foldersFileOf(dir), () => {
+    const left = namedFolders(dir).filter(isLeft);
+    if (!left.length) {
+      whenFree(() => fs.rmSync(recordFileOf(dir), { force: true }));
+      removeRecordDir(mainRoot, dir);
+    }
+    return left;
+  });
 }
 
 export function listRecords(mainRoot) {

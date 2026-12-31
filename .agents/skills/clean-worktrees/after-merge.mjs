@@ -8,7 +8,7 @@ import { currentOwner } from "../../../scripts/process-table.mjs";
 import { ticketsRepo } from "../../repos.mjs";
 import { scratchRecordsIn, ticketOfFolder, writerJobRootOf } from "../../scripts/writer-job-root.mjs";
 import { driverSession } from "../drive-web-editor/session-dir.mjs";
-import { describeRecord, holderOf, listRecords, lockRow, logLine, namedFolders, readRecord, recordDir, recordFileOf, recordsRoot, removeRecordDir, takeLock, takeOver, writeNamedFolders, writeRecord } from "./after-merge-records.mjs";
+import { addNamedFolders, describeRecord, finishRecord, holderOf, listRecords, lockRow, logLine, namedFolders, readRecord, recordDir, recordFileOf, recordsRoot, removeRecordDir, takeLock, takeOver, writeRecord } from "./after-merge-records.mjs";
 import { LOG_NAME, behindLink, cleanTicketLeftovers, foldersLeftIn, killedRemoval, layoutOf, liveDeps, main as cleanWorktrees, outsideLayouts, parseWorktreeList, runPointers } from "./clean-worktrees.mjs";
 import { stopSessionServers } from "./session-servers.mjs";
 
@@ -190,7 +190,7 @@ function nameRefusal(folder, listed, mainRoot) {
   if (link) return link;
   if (!around.inLayout) return outsideLayouts(around.scratch);
   if (!isThere(folder)) return "it does not exist";
-  return around.folders.some((dir) => samePath(dir, folder)) ? null : `it is not one of the folders listed for ${around.scratch}; name a whole folder from that list`;
+  return samePath(path.dirname(folder), around.scratch) && around.folders.some((dir) => samePath(dir, folder)) ? null : `it is not one of the folders listed at the top of ${around.scratch}, and only one of those can be named`;
 }
 
 export function nameScratch({ pr, artifacts, folders = [], cwd = process.cwd() }, say = console.log) {
@@ -204,12 +204,13 @@ export function nameScratch({ pr, artifacts, folders = [], cwd = process.cwd() }
   const listed = ownScratches(mainRoot, artifacts, owner).map((scratch) => listScratch(scratch, mainRoot));
   const refused = folders.map((folder) => ({ folder, why: nameRefusal(folder, listed, mainRoot) })).filter((r) => r.why);
   if (refused.length) throw new Error(`nothing was named: ${refused.map((r) => `${r.folder}: ${r.why}`).join("; ")}`);
-  if (folders.length && !record) throw new Error(`no program waits for pull request #${pr} (${recordFileOf(dir)} does not exist), so nothing was named; delete these folders yourself or report them`);
-  const named = record ? namedFolders(dir) : [];
-  const isNamed = (folder) => named.some((other) => samePath(other, folder));
-  const before = named.length;
-  for (const folder of folders) if (!isNamed(folder)) named.push(path.resolve(folder));
-  if (named.length > before) writeNamedFolders(dir, named);
+  const unwatched = (why) => new Error(`no program waits for pull request #${pr} (${why}), so nothing was named; delete these folders yourself or report them`);
+  if (folders.length && record?.ended?.state === "closed") throw unwatched("it was closed without merging");
+  const isIn = (list, folder) => list.some((other) => samePath(other, folder));
+  const added = folders.length ? addNamedFolders(dir, (before) => folders.map((folder) => path.resolve(folder)).reduce((all, folder) => (isIn(all, folder) ? all : [...all, folder]), before)) : null;
+  if (folders.length && !added) throw unwatched(`${recordFileOf(dir)} does not exist`);
+  const named = added ?? (record ? namedFolders(dir) : []);
+  const isNamed = (folder) => isIn(named, folder);
   if (!listed.length) say(`the ticket folder of #${owner.issue} records no scratch directory of this session that is still there, so none was checked; when your runner gave you one, list it yourself`);
   const unnamed = [];
   for (const { scratch, folders: left } of listed) {
@@ -322,6 +323,11 @@ async function removeNamed({ mainRoot, pr }, deps, lines) {
     }
   }
   return kept;
+}
+
+function finish(mainRoot, dir) {
+  const left = finishRecord(mainRoot, dir, isThere);
+  return left.length ? `the session named ${left.join(", ")} while the cleanup ran` : null;
 }
 
 async function removeTicket(record, deps, lines) {
@@ -441,15 +447,15 @@ export async function watch(dir, lock, { script = SELF, pull = readPull, tryClea
     if (found.state === "merged") {
       mergedAt ??= now();
       wait = limits.retryMs;
-      const { reason } = await tryCleanup(record, dir, script);
+      let { reason } = await tryCleanup(record, dir, script);
       if (!reason) {
         try {
           await sweep(record, script);
         } catch (err) {
           logSweepFailure(record, dir, firstLine(err.message));
         }
-        removeRecordDir(mainRoot, dir);
-        return "done";
+        reason = finish(mainRoot, dir);
+        if (!reason) return "done";
       }
       if (old || now() - mergedAt >= limits.retryForMs) {
         end(dir, record, "kept", `pull request #${pr} merged, and after the last try something stays: ${reason}`);
@@ -517,9 +523,8 @@ async function resumeOne({ pr, dir }, mainRoot) {
       return `kept     ${of}  ${NO_CODE}`;
     }
     if (pull.state === "merged") {
-      const { reason } = await runAttempt(record, dir, path.join(code, ENTRY));
+      const reason = (await runAttempt(record, dir, path.join(code, ENTRY))).reason ?? finish(mainRoot, dir);
       if (!reason) {
-        removeRecordDir(mainRoot, dir);
         return `cleaned  ${of}  the pull request merged, and nothing of the ticket stays`;
       }
       if (record.ended) {
