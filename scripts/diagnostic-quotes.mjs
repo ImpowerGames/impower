@@ -8,6 +8,11 @@ const RUN = 3;
 const OTHER_RUN = 4;
 const SCRIPT_FILE = /\.[cm]?[jt]sx?$/;
 const SNAPSHOT_NAME = /^exports\[`.*?`\] = /;
+const REGEX_ATOM = /(\\(?:[pP]\{[^}]*\}|[^])|\[(?:\\[^]|[^\]\\])*\]|\.)((?:[*+]|\{\d+(?:,\d*)?\})\??)?/g;
+const VALUE_CLASS = /^\\[wWdDSpP]/;
+const REGEX_ANCHORS = /^\^|(?<!\\)\$$/g;
+const OPTIONAL_BACKTICK = /`\?(?=\u0000)|(?<=\u0000)`\?/g;
+const VALUE_GROUP = /(?<!\\)\((?:\?<\w+>)?[^\p{L}\p{N}()]*\u0000[^\p{L}\p{N}()]*\)[*+?]?/gu;
 
 const wordsOf = (text) => text.match(WORD) ?? [];
 
@@ -22,8 +27,13 @@ const runsOf = (words, length) => Array.from({ length: Math.max(words.length - l
 
 const escaped = (text) => text.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
 
+const anyValues = (text) => text.split(FILLED).map(escaped).join("[^]{0,200}?");
+
 function shortPattern(whole) {
-  const filled = whole.split(FILLED).map(escaped).join("[^]{0,200}?");
+  const filled = whole
+    .split(/(`[^`\u0000]*\u0000[^`]*`)/)
+    .map((piece, i) => (i % 2 === 1 ? `(?:${anyValues(piece)}|${FILLED})` : anyValues(piece)))
+    .join("");
   return new RegExp(wordsOf(whole).length > 1 ? filled : `^${filled}$`);
 }
 
@@ -62,10 +72,24 @@ function holdsPiece(whole, full, piece) {
   return false;
 }
 
-const quotes = ({ whole, long, pattern }, { full, parts }) =>
-  long.some((piece) => holdsPiece(whole, full, piece)) || !!pattern?.test(full) || parts.some((part) => quotesPartOf(whole, part));
+const quotes = ({ whole, long, pattern }, { full, parts, isRegex }) =>
+  long.some((piece) => holdsPiece(whole, full, piece)) ||
+  !!pattern?.test(full) ||
+  parts.some((part) => quotesPartOf(whole, part) && (!isRegex || holdsPiece(whole, full, part)));
 
 const isModulePath = (node) => ts.isImportDeclaration(node.parent) || ts.isExportDeclaration(node.parent);
+
+const isRegexSource = (node) =>
+  ts.isRegularExpressionLiteral(node) ||
+  ((ts.isNewExpression(node.parent) || ts.isCallExpression(node.parent)) && node.parent.expression.getText() === "RegExp" && node.parent.arguments?.[0] === node);
+
+const splitAtWildcards = (source) =>
+  source
+    .replace(REGEX_ANCHORS, "")
+    .replace(REGEX_ATOM, (matched, atom, repeat) => (VALUE_CLASS.test(atom) || (repeat && !atom.startsWith("\\")) ? FILLED : matched))
+    .replace(OPTIONAL_BACKTICK, "")
+    .replace(VALUE_GROUP, FILLED)
+    .split(FILLED);
 
 function literalOf(node) {
   if (ts.isStringLiteralLike(node)) return [node.text];
@@ -78,13 +102,16 @@ function literalsInScript(file, source) {
   const parsed = ts.createSourceFile(file, source, ts.ScriptTarget.Latest, true);
   const literals = [];
   const visit = (node) => {
-    const parts = literalOf(node);
-    if (parts && !isModulePath(node)) {
+    const written = literalOf(node);
+    if (written && !isModulePath(node)) {
+      const isRegex = isRegexSource(node);
+      const parts = isRegex ? splitAtWildcards(written.join(FILLED)) : written;
       literals.push({
         node,
         line: parsed.getLineAndCharacterOfPosition(node.getStart(parsed)).line + 1,
         full: plain(parts.join(FILLED)),
         parts: parts.map(plain),
+        isRegex,
       });
     }
     ts.forEachChild(node, visit);

@@ -1,5 +1,5 @@
 import type { Tree } from "@lezer/common";
-import { globalsIn } from "../typecheck/bridge/definitionShapes";
+import { globalsIn, pictureKindsIn } from "../typecheck/bridge/definitionShapes";
 import { readDocumentUnits, type DefinitionReads, type LuauUnit, type UnitStory } from "../typecheck/bridge/LuauDocumentChecker";
 import { LuauDocumentCache } from "../typecheck/bridge/luauDocumentCache";
 import type { LuauAstUnit } from "../typecheck/bridge/readLuauAst";
@@ -34,9 +34,15 @@ export function readDefinitionReads(
     for (const statement of statements) if ("expr" in statement) inFlows.add(statement.expr);
   }
   const shownInFlows = facts.displayed.filter(({ expr }) => inFlows.has(expr));
+  const isOnErrorLine = (at: number) => facts.errorLines.some(({ from, to }) => from <= at && at < to);
   const readsCertainType = (node: AstNode, within: Offsets) => {
     const types = globalsIn(node).filter(({ name }) => isType(name));
-    return types.length > 0 && !types.some(({ location }) => facts.uncertainGlobalUses.has(within.of(location.begin)));
+    const pictures = pictureKindsIn(node);
+    if (types.length === 0 && pictures.length === 0) return false;
+    return (
+      !types.some(({ location }) => facts.uncertainGlobalUses.has(within.of(location.begin))) &&
+      !pictures.some(({ location }) => isOnErrorLine(within.of(location.begin)))
+    );
   };
   const isInFlow = (at: number) => read.flowRanges.some(({ from, to }) => from <= at && at < to);
   const inArms = facts.arms.flatMap(({ block, lines }): LuauUnit[] => {

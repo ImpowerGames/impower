@@ -1,5 +1,6 @@
 import { readFileSync } from "node:fs";
 import type { LuauVm } from "../luau-conformance/officialLuauVm.ts";
+import { stringCallsToRecord } from "./luauStringCalls.ts";
 
 export const TABLE_RULES = new URL("./luau/tableRules.txt", import.meta.url);
 export const NUMBER_TEXT = new URL("./luau/numberText.txt", import.meta.url);
@@ -829,6 +830,7 @@ export const libraryToRecord = (): Pick<OperatorCase, "op" | "operands">[] => {
     ...OF_SEVERAL.map(([op, operands]) => ({ op, operands: split(operands) })),
     ...READ_IN_BASES.map((operands) => ({ op: "tonumber", operands: split(operands) })),
     ...drawnCurves(),
+    ...stringCallsToRecord(random),
   ];
 };
 

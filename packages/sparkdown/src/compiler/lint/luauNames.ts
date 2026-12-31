@@ -1,5 +1,5 @@
 import {
-  AstExpr, AstExprCall, AstExprError, AstExprFunction, AstExprGlobal, AstExprGroup, AstExprIndexExpr, AstExprIndexName, AstExprLocal, AstExprSparkdownCallShorthand, AstExprSparkdownNew,
+  AstExpr, AstExprCall, AstExprError, AstExprFunction, AstExprGlobal, AstExprGroup, AstExprIndexExpr, AstExprIndexName, AstExprLocal, AstExprSparkdownCallShorthand, AstExprSparkdownNew, AstExprSparkdownPicture,
   AstStatBlock, getFunctionNameAsString,
   AstStatAssign, AstStatCompoundAssign, AstStatFor, AstStatForIn,
   AstStatFunction, AstStatIf, AstStatLocal, AstStatLocalFunction, AstStatRepeat, AstStatSparkdownStore, AstStatWhile,
@@ -371,7 +371,7 @@ function walkNameRoot(state: RootWalkState): void {
         state.conditional = false;
         return false;
       }
-      if (state.seen.has(node)) return false;
+      if (state.seen.has(node) || node instanceof AstExprSparkdownPicture) return false;
       state.seen.add(node);
       if (node instanceof AstStatBlock) {
         const outer = state.scope;
