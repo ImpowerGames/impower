@@ -17,7 +17,7 @@ use crate::error::{DeclarationDiagnostic, Diagnostic, Fault};
 use crate::heap::{Heap, Kept, Marker, StringId, Trace};
 use crate::host::Host;
 use crate::native::VmAbort;
-use crate::value::Value;
+use crate::value::{SymbolRef, Value};
 
 /// The code of one value that a declaration computes, which an error inside leaves.
 #[derive(Clone, Copy, Debug)]
@@ -70,6 +70,16 @@ impl Initial {
     /// Whether nothing the declarations of a program left asks for them to run again in the next version of it.
     pub(super) const fn is_clean(&self) -> bool {
         !self.warned
+    }
+
+    /// Gives each symbol that they left in a global, a table or a captured variable the number that `renumber` gives for it, as [`Heap::renumber`] does for the versions of the tables.
+    pub(super) fn renumber(&mut self, renumber: &mut dyn FnMut(SymbolRef) -> SymbolRef) {
+        for global in &mut self.globals {
+            global.renumber(renumber);
+        }
+        if let Some(objects) = &mut self.objects {
+            objects.renumber(renumber);
+        }
     }
 
     /// The definitions that wait for another in a story that went back to a snapshot of another version of the program: `waiting`, which the snapshot holds, and those of this version whose tables the snapshot knows nothing of. `known` is what the snapshot keeps.

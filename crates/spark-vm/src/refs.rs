@@ -532,6 +532,18 @@ impl Refs {
         })
     }
 
+    /// Gives each function of the program that has an id the number that `renumber` gives for its symbol, so that the id goes on naming the function. Where two of them are one now, the ids of both name it, and it leaves the VM by one of them.
+    pub(crate) fn renumber(&mut self, renumber: &mut dyn FnMut(SymbolRef) -> SymbolRef) {
+        for named in self.named.items_mut() {
+            if let Named::Symbol(symbol) = named {
+                *symbol = renumber(*symbol);
+            }
+        }
+        let named = self.named.keys().into_iter();
+        let ids = named.filter_map(|id| Some((*self.named.get(id)?, id)));
+        self.ids = ids.collect();
+    }
+
     /// Forgets every table and function that a collection of `heap` did not come to, right after it, so that its id is stale from now on and names nothing that comes later. A function of the program that was forgotten is given a new id when it next leaves the VM.
     pub fn forget_freed(&mut self, heap: &Heap) {
         for id in self.named.keys() {

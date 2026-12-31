@@ -56,6 +56,11 @@ impl Global {
         self.name
     }
 
+    /// Gives the symbol it names, if it names one, the number that `renumber` gives for it.
+    pub(super) fn renumber(&mut self, renumber: &mut dyn FnMut(SymbolRef) -> SymbolRef) {
+        self.value = self.value.renumbered(renumber);
+    }
+
     /// What the global itself holds: its value, or a reference to its cell.
     pub(super) const fn value(&self) -> Value {
         self.value
@@ -98,7 +103,7 @@ impl KeptGlobals {
     /// Gives each symbol that a global names the number that `renumber` gives for it.
     pub(super) fn renumber(&mut self, renumber: &mut dyn FnMut(SymbolRef) -> SymbolRef) {
         for global in self.slots.values_mut() {
-            global.value = global.value.renumbered(renumber);
+            global.renumber(renumber);
         }
     }
 
@@ -121,6 +126,13 @@ impl Trace for KeptGlobals {
 }
 
 impl Globals {
+    /// Gives each symbol that a global names the number that `renumber` gives for it. It is no write.
+    pub(super) fn renumber(&mut self, renumber: &mut dyn FnMut(SymbolRef) -> SymbolRef) {
+        for global in &mut self.slots {
+            global.renumber(renumber);
+        }
+    }
+
     /// The globals a story begins with: a slot for each name of `names`, none of them assigned.
     pub(crate) fn new(names: &[GlobalName], heap: &mut Heap) -> Self {
         let mut globals = Self::default();

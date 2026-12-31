@@ -159,7 +159,7 @@ pub(super) fn depth_at(
 }
 
 /// How many scopes the statement that entered a block has open around the block's body.
-fn scopes_in(program: &Program, entered: BlockEntry) -> usize {
+pub(super) fn scopes_in(program: &Program, entered: BlockEntry) -> usize {
     row_of(program, entered).map_or(0, |row| row.scopes as usize)
 }
 

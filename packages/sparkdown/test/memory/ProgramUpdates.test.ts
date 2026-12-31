@@ -226,6 +226,20 @@ describe("a checkpoint from before a program update", () => {
     expect(story.perform({ op: "global", name: "oil" })).toMatchObject({ value: 0 });
   });
 
+  test("in a function whose parameters changed places ends the call with the values it was given, where its statement is the same", (context) => {
+    const between = (header: string) =>
+      lines(`function between(${header})`, "  local far = a - b", "  return far", "end", "scene start", "  One.", "  It is {between(10, 3)}.", "  Two.", "end");
+    const story = memoryStory(between("a, b"), context);
+    run(story);
+    while (story.perform({ op: "run", options: { steps: 1 } }).standing.at !== "main.sd:3:3") {
+      expect(story.steps.length).toBeLessThan(40);
+    }
+    story.perform({ op: "capture", kind: "keyframe", as: "held" });
+    story.edit(mainFile(between("b, a")));
+    expect(story.perform({ op: "restore", snapshot: "held", placement: "exact" })).toEqual({ op: "restore", ok: true });
+    expect([runText(story), runText(story)]).toEqual(["It is 7.", "Two."]);
+  });
+
   test("at a menu offers what the program still has of it, and a choice that is taken goes on in the new program", (context) => {
     const story = memoryStory(LANTERNS, context);
     holdAfter(story, "Wind 5.");

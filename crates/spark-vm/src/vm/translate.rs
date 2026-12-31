@@ -2,26 +2,35 @@
 //!
 //! A story stands in the frames of its threads and of the choices it raised, each of which goes on at a position. A [`Translation`] finds a place for every one of them before anything moves, and gives none where one has no place, so a story either goes back whole or stays. It keeps a position whose statement the program still holds, and finds any other by its form ([`super::placement`]).
 //!
-//! What a frame holds belongs to the code it was made by. So a frame goes on only as far as the code it stands in still fits what it holds, by the rules of the fifth step of loading a position in section 8 of `docs/engine/binary-program.md`:
+//! Where the program still holds every one of those positions, the story goes on with everything it held: a call in a function whose parameters changed ends with the arguments it was given. Otherwise a frame goes on only as far as the code it stands in still fits what it holds, by the rules of the fifth step of loading a position in section 8 of `docs/engine/binary-program.md`:
 //!
-//! - A frame that was inside a statement whose code is another now goes on after it, and so does one inside a loop that runs by other variables of the compiler's than the ones the frame holds. A frame whose own statement had to be found by its form goes on after any loop around it whose code is another. What the statement had on the stack is dropped, and so is what a call it made returns.
+//! - A frame that was inside a statement whose code is another now, or whose own statement is found inside a loop whose code is, goes on after it. What the statement had on the stack is dropped, and so is what a call it made returns.
 //! - A frame of a function or a tunnel that binds its parameters by other code now is dropped with every frame above it, and the one beneath goes on after the statement that made the call.
 //! - A frame in a scene or a branch whose parameters are other ones now begins that flow again past the code that binds them, with each of them bound by its name.
-//! - A choice whose own frame could go on in none of these ways is no longer offered.
+//! - A choice whose own frame could go on in none of these ways, or whose content is no longer there, is no longer offered.
+//!
+//! A position is not held where a loop around it runs by variables that the frame has not got, as one that was a `while` and is a `for` now does: the frame then goes on after that loop.
+//!
+//! A frame keeps the variables of each block around it that is still there. A block that an edit wrote around its position opens a scope of its own, and the scopes of one that an edit took away are closed.
 
 use alloc::boxed::Box;
 use alloc::collections::{BTreeMap, BTreeSet};
+use alloc::vec;
 use alloc::vec::Vec;
+use core::iter::repeat_n;
+use core::mem;
 
-use spark_program::{Address, Instruction, Program, Sequence, SequenceId, SymbolId, SymbolKind};
+use spark_program::{
+    Address, Instruction, Mark, Program, Sequence, SequenceId, SymbolId, SymbolKind,
+};
 
 use super::choice::Choices;
 use super::flow::Position;
-use super::frame::{Answer, FrameParts, Frames, LocalSlot};
-use super::land::{blocks_around, depth_at, flow_symbol, row_of, scopes_of_flows};
-use super::output::Writing;
+use super::frame::{Answer, BlockEntry, FrameParts, Frames, LocalSlot};
+use super::land::{blocks_around, depth_at, flow_symbol, row_of, scopes_in, scopes_of_flows};
+use super::output::Left;
 use super::place;
-use super::placement::{Arrival, Form, Forms, Placed, Placer, raising, same_place};
+use super::placement::{Arrival, Form, Forms, Placed, Placer, Print, pairs, raising, same_place};
 use super::thread::Threads;
 use crate::heap::{CellId, Heap, StringId};
 use crate::snapshot::Placement;
@@ -244,21 +253,56 @@ fn loops_around(program: &Program, sequence: SequenceId) -> Vec<BTreeSet<&[u8]>>
     loops.collect()
 }
 
-/// How many captures the statement at `position` has open there, of those its own code opens.
-fn captures_at(program: &Program, position: Position) -> usize {
-    let chunks = program.sequence(position.sequence()).map(Sequence::chunks);
-    let chunk = chunks.and_then(|chunks| chunks.get(position.entry()));
-    let code = chunk.map_or(&[][..], |chunk| chunk.code());
-    let code = code.iter().take(position.instruction() as usize);
-    code.fold(0, |open: usize, instruction| {
-        if matches!(instruction, Instruction::BeginString) {
-            open.saturating_add(1)
-        } else if matches!(instruction, Instruction::EndString(_)) {
-            open.saturating_sub(1)
-        } else {
-            open
+/// How many captures, and how many tags, directives and printed values, a statement has begun and not ended.
+#[derive(Clone, Copy, Debug, Default)]
+struct Open {
+    captures: usize,
+    marks: usize,
+}
+
+impl Open {
+    /// Those that the statement at `position` has open there.
+    fn at(program: &Program, position: Position) -> Self {
+        let chunks = program.sequence(position.sequence()).map(Sequence::chunks);
+        let chunk = chunks.and_then(|chunks| chunks.get(position.entry()));
+        let code = chunk.map_or(&[][..], |chunk| chunk.code());
+        let mut open = Self::default();
+        for instruction in code.iter().take(position.instruction() as usize) {
+            if matches!(instruction, Instruction::BeginString) {
+                open.captures = open.captures.saturating_add(1);
+            } else if matches!(instruction, Instruction::EndString(_)) {
+                open.captures = open.captures.saturating_sub(1);
+            } else if matches!(
+                instruction,
+                Instruction::BeginTag | Instruction::Run(Mark::ValueOpen | Mark::DirectiveOpen(_))
+            ) {
+                open.marks = open.marks.saturating_add(1);
+            } else if matches!(
+                instruction,
+                Instruction::EndTag | Instruction::Run(Mark::ValueClose | Mark::DirectiveClose)
+            ) {
+                open.marks = open.marks.saturating_sub(1);
+            }
         }
-    })
+        open
+    }
+
+    /// Those of a thread that stands at `position` which the thread it was forked from, standing at `around` in the same frame, had not begun: that one ends the others.
+    fn begun_since(program: &Program, position: Position, around: Option<Position>) -> Self {
+        let own = Self::at(program, position);
+        let around = around.filter(|around| around.at(0) == position.at(0));
+        let shared = around.map_or_else(Self::default, |around| Self::at(program, around));
+        Self {
+            captures: own.captures.saturating_sub(shared.captures),
+            marks: own.marks.saturating_sub(shared.marks),
+        }
+    }
+}
+
+/// Where each frame of the call stack `frames` goes on, whose newest one goes on at `top`.
+fn stood_at(frames: &Frames, top: Option<Position>) -> Vec<Option<Position>> {
+    let returns = frames.list().iter().skip(1).map(|frame| frame.return_to);
+    returns.chain([top]).collect()
 }
 
 /// The start of the statement after the one that `position` is in.
@@ -328,6 +372,8 @@ enum Came {
 /// Where one frame goes on.
 #[derive(Clone, Debug)]
 struct Step {
+    /// Where the frame went on before, or `None` for one that stood nowhere.
+    was: Option<Position>,
     /// The position, or `None` for a frame that stands nowhere.
     position: Option<Position>,
     came: Came,
@@ -355,6 +401,15 @@ pub(super) struct Translation {
     choices: Vec<Option<(Address, Vec<Step>)>>,
 }
 
+/// Whether a story goes on in the statement it was in.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub(super) enum GoesOn {
+    /// It does, with what the statement had on the stack.
+    There,
+    /// It is after that statement, or in another flow.
+    Elsewhere,
+}
+
 /// What a translation gives a story in the place of what it held.
 #[derive(Debug)]
 pub(super) struct Moved {
@@ -362,10 +417,10 @@ pub(super) struct Moved {
     pub(super) position: Option<Position>,
     pub(super) threads: Threads,
     pub(super) choices: Choices,
-    /// Whether the statement that the running thread was in goes on with the line.
-    pub(super) writing: Writing,
-    /// For each capture of the line that was open, the outermost first, whether the story left the statement that opened it.
-    pub(super) left: Vec<bool>,
+    /// Whether the running thread goes on in the statement it was in.
+    pub(super) goes_on: GoesOn,
+    /// What the line holds of statements that the story left.
+    pub(super) left: Left,
 }
 
 impl Translation {
@@ -418,25 +473,31 @@ impl Translation {
         (frames, threads, choices): (Frames, Threads, Choices),
         heap: &mut Heap,
     ) -> Moved {
-        let mut left = Vec::new();
+        let mut left = Left::default();
+        let mut around: Vec<Option<Position>> = Vec::new();
         let waiting = threads
             .stacks()
             .map(|(frames, resume)| (frames, Some(resume)));
         let steps = self.waiting.iter().chain([&self.running]);
         for ((frames, top), steps) in waiting.chain([(&frames, stood)]).zip(steps) {
-            let returns = frames.list().iter().skip(1).map(|frame| frame.return_to);
-            for (place, was) in returns.chain([top]).enumerate() {
+            let stood = stood_at(frames, top);
+            for (place, was) in stood.iter().enumerate() {
                 let step = steps.get(place);
-                let stays = step.is_some_and(|step| matches!(step.came, Came::There));
-                let open = was.map_or(0, |was| captures_at(crossing.from, was));
-                left.extend(core::iter::repeat_n(!stays, open));
+                let is_left = step.is_none_or(|step| !matches!(step.came, Came::There));
+                let around = around.get(place).copied().flatten();
+                let open = was.map_or_else(Open::default, |was| {
+                    Open::begun_since(crossing.from, was, around)
+                });
+                left.captures.extend(repeat_n(is_left, open.captures));
+                left.marks.extend(repeat_n(is_left, open.marks));
             }
+            around = stood;
         }
         let position = self.running.last().and_then(|step| step.position);
         let came = self.running.last().map(|step| &step.came);
-        let writing = match came {
-            Some(Came::There) => Writing::Goes,
-            Some(Came::After | Came::Restarted { .. }) | None => Writing::Left,
+        let goes_on = match came {
+            Some(Came::There) => GoesOn::There,
+            Some(Came::After | Came::Restarted { .. }) | None => GoesOn::Elsewhere,
         };
         let running = crossing.moved(frames, self.running, heap, &|_| None);
         let mut waiting = self.waiting.into_iter();
@@ -460,7 +521,7 @@ impl Translation {
             position,
             threads,
             choices,
-            writing,
+            goes_on,
             left,
         }
     }
@@ -507,7 +568,7 @@ impl Finder<'_> {
         })
     }
 
-    /// The instruction that raises a choice, which was the one at `address`, and where its frames go on, whose newest goes on at `target` once it is taken. `None` where the frame that offers it is dropped or its flow begins again.
+    /// The instruction that raises a choice, which was the one at `address`, and where its frames go on, whose newest goes on at `target` once it is taken. `None` where the frame that offers it is dropped or its flow begins again, and where the code that the choice goes on at is no longer there.
     fn choice(
         &self,
         address: Address,
@@ -517,14 +578,14 @@ impl Finder<'_> {
         let steps = self.steps(frames, Some(target))?;
         let last = steps.last()?;
         let is_whole = steps.len() == frames.depth();
-        if !is_whole || matches!(last.came, Came::Restarted { .. }) {
+        if !is_whole || !matches!(last.came, Came::There) {
             return None;
         }
-        let position = last.position?;
-        let body = self.crossing.to.sequence(position.sequence())?;
-        body.chunks().get(position.entry())?;
-        let raising = raising(self.crossing.to, position);
-        Some((raising.unwrap_or(address), steps))
+        let raising = raising(self.crossing.to, last.position?).or_else(|| {
+            let program = self.crossing.to;
+            program.chunk(address.chunk()).map(|_| address)
+        });
+        Some((raising?, steps))
     }
 
     /// Where `position` stands now.
@@ -556,6 +617,7 @@ impl Finder<'_> {
         for (place, was) in returns.chain([top]).take(kept).enumerate() {
             let Some(was) = was else {
                 steps.push(Step {
+                    was,
                     position: None,
                     came: Came::There,
                 });
@@ -573,6 +635,7 @@ impl Finder<'_> {
                 Arrival::There => (placed.position, Came::There),
             };
             steps.push(Step {
+                was: Some(was),
                 position: Some(position),
                 came,
             });
@@ -590,10 +653,16 @@ impl Finder<'_> {
         })
     }
 
-    /// The step that begins a scene or a branch again, where the frame at `place` of `frames` stood at `was` and stands at `now`, in a flow whose parameters are other ones now and which the frame holds as it was entered. The scene of a branch comes first, since its body goes to the branch again.
-    fn restart(&self, was: Position, now: Position, frames: &Frames, place: usize) -> Option<Step> {
+    /// The step that begins a scene or a branch again, where the frame at `place` of `frames` stood at `was_at` and stands at `now`, in a flow whose parameters are other ones now and which the frame holds as it was entered. The scene of a branch comes first, since its body goes to the branch again.
+    fn restart(
+        &self,
+        was_at: Position,
+        now: Position,
+        frames: &Frames,
+        place: usize,
+    ) -> Option<Step> {
         let Crossing { from, to, .. } = self.crossing;
-        let was_in = flows_of(from, was.sequence());
+        let was_in = flows_of(from, was_at.sequence());
         let now_in = flows_of(to, now.sequence());
         let (was_scene, was_own) = match was_in {
             [Some(scene), Some(branch)] => (Some(scene), Some(branch)),
@@ -624,6 +693,7 @@ impl Finder<'_> {
             }
             let body = to.sequence(to.definition(flow)?.sequence?)?;
             Some(Step {
+                was: Some(was_at),
                 position: Some(past_binding(body, parameters.len())),
                 came: Came::Restarted {
                     was,
@@ -679,7 +749,7 @@ impl Crossing<'_> {
                 }
             }
             match step.position {
-                Some(position) => self.settle(part, position, &step.came, heap, kept),
+                Some(position) => self.settle(part, position, &step, heap, kept),
                 None => part.blocks.clear(),
             }
             beneath = Some(step);
@@ -687,30 +757,96 @@ impl Crossing<'_> {
         Frames::of_parts(parts)
     }
 
-    /// Makes the blocks and the scopes of the frame `part` those of `position`, which it came to by `came`.
+    /// Makes the blocks and the scopes of the frame `part` those of `position`, which it came to by `step`.
     fn settle(
         &self,
         part: &mut FrameParts,
         position: Position,
-        came: &Came,
+        step: &Step,
         heap: &mut Heap,
         kept: &dyn Fn(CellId) -> Option<Value>,
     ) {
         let blocks = blocks_around(self.to, position.sequence());
-        let flows = scopes_of_flows(self.to, position.sequence());
-        let flows = flows.iter().flatten().count();
+        let of_flows = flows_around(self.to, position.sequence());
+        let flows = of_flows.len();
         let depth = depth_at(self.to, position, &blocks, flows);
-        part.blocks = blocks;
-        match came {
-            Came::There => {}
-            Came::After => part.scopes.truncate(depth),
-            Came::Restarted { was, now } => {
-                part.scopes.truncate(depth.min(flows.saturating_add(1)));
-                part.scopes.resize_with(depth, Vec::new);
-                bind_again(&mut part.scopes, flows, (was, now), heap, kept);
+        if let Came::Restarted { was, now } = &step.came {
+            part.scopes.truncate(depth.min(flows.saturating_add(1)));
+            part.scopes.resize_with(depth, Vec::new);
+            bind_again(&mut part.scopes, flows, (was, now), heap, kept);
+        } else {
+            if let Some(was) = step.was {
+                self.rearrange(&mut part.scopes, was, &blocks, &of_flows);
             }
+            part.scopes.resize_with(depth, Vec::new);
         }
+        part.blocks = blocks;
     }
+
+    /// Makes `scopes`, those of a frame that stood at `was`, the ones of a place inside `blocks` and in `flows`, its scene and its branch. The scope of a flow stays with that flow, or with the one that has the place now where its own is not around it. The scopes that a block opened stay with the block that is the same one now, whose statement reads the same or is the edited one in its place: one that an edit wrote around the place opens scopes of its own, and those of one that is no longer around it are closed. The scopes that the statement at `was` had opened come after them.
+    fn rearrange(
+        &self,
+        scopes: &mut Vec<Vec<LocalSlot>>,
+        was: Position,
+        blocks: &[BlockEntry],
+        flows: &[SymbolId],
+    ) {
+        let blocks_were = blocks_around(self.from, was.sequence());
+        let flows_were = flows_around(self.from, was.sequence());
+        if scopes.len() != depth_at(self.from, was, &blocks_were, flows_were.len()) {
+            return;
+        }
+        let mut held = mem::take(scopes).into_iter();
+        scopes.extend(held.next());
+        let mut of_flows: Vec<(Option<SymbolId>, Vec<LocalSlot>)> = flows_were
+            .iter()
+            .map(|flow| self.symbol(*flow))
+            .zip(held.by_ref())
+            .collect();
+        let mut own: Vec<Option<Vec<LocalSlot>>> = Vec::new();
+        for flow in flows {
+            let same = of_flows.iter().position(|(held, _)| *held == Some(*flow));
+            own.push(same.map(|same| of_flows.remove(same).1));
+        }
+        for own in own.iter_mut().rev().filter(|own| own.is_none()) {
+            *own = of_flows.pop().map(|(_, locals)| locals);
+        }
+        scopes.extend(own.into_iter().map(Option::unwrap_or_default));
+        let of_blocks = blocks_were.iter().map(|entered| {
+            let count = scopes_in(self.from, *entered);
+            held.by_ref().take(count).collect()
+        });
+        let mut of_blocks: Vec<Vec<Vec<LocalSlot>>> = of_blocks.collect();
+        let same = pairs(
+            &sources_of(self.to, blocks),
+            &sources_of(self.from, &blocks_were),
+        );
+        for (entered, was) in blocks.iter().zip(same) {
+            let own = was.and_then(|was| of_blocks.get_mut(was)).map(mem::take);
+            let mut own = own.unwrap_or_default();
+            let count = scopes_in(self.to, *entered);
+            let mut opened = vec![Vec::new(); count.saturating_sub(own.len())];
+            opened.extend(own.split_off(own.len().saturating_sub(count)));
+            scopes.extend(opened);
+        }
+        scopes.extend(held);
+    }
+}
+
+/// The source of the statement of each of `blocks`, by which it is found again among those around another place.
+fn sources_of(program: &Program, blocks: &[BlockEntry]) -> Vec<Print> {
+    let source = |entered: &BlockEntry| {
+        let chunks = program.sequence(entered.sequence).map(Sequence::chunks);
+        let chunk = chunks.and_then(|chunks| chunks.get(entered.entry));
+        chunk.map_or([0; 2], |chunk| chunk.fingerprint())
+    };
+    blocks.iter().map(source).collect()
+}
+
+/// The scene and the branch that give a frame which stands in the body `sequence` a scope each, the scene first.
+fn flows_around(program: &Program, sequence: SequenceId) -> Vec<SymbolId> {
+    let flows = scopes_of_flows(program, sequence);
+    flows.into_iter().flatten().collect()
 }
 
 /// Binds the parameters `now` of a flow in the scope at `own` of `scopes`, where the frame holds its parameters as `was` bound them: each to what the parameter of its name held, as a variable of its own, and to nil, or to no value for the `...`, where there was none of its name.
@@ -765,16 +901,19 @@ fn bind_again(
 
 #[cfg(test)]
 mod tests {
+    use alloc::sync::Arc;
     use alloc::vec;
     use alloc::vec::Vec;
 
-    use spark_corpus::{Body, BodyKind, Code, Packed, Statement, Write};
+    use spark_corpus::{
+        Body, BodyKind, ChoiceMark, Code, Function, Packed, Scene, Statement, Write,
+    };
     use spark_program::CaptureForm;
 
     use crate::fixture::{Silent, run, vm};
     use crate::snapshot::{Placement, RestoreError, SnapshotKind};
     use crate::story_part::StoryPart;
-    use crate::vm::{RunOptions, Stop, Vm};
+    use crate::vm::{RunOptions, Status, Stop, Vm};
 
     /// The code that writes `words` as a line.
     fn line(words: &str) -> Statement {
@@ -794,8 +933,10 @@ mod tests {
             Code::EndScope,
         ];
         let body = Body::new(BodyKind::Loop, &[], 4).of(&[line("One."), line("Two.")]);
+        let names = ["__forIdx$", "__forIn_iter$"].map(|name| [Code::str(name), Code::Pop]);
+        let names = Statement::new(names.as_flattened());
         let mut story = Packed::new();
-        story.scene(&[Statement::new(&code).block(body), line("After.")]);
+        story.scene(&[names, Statement::new(&code).block(body), line("After.")]);
         story
     }
 
@@ -822,7 +963,9 @@ mod tests {
             assert_eq!(shown(&mut vm), text("One."));
             let snapshot = vm.capture(SnapshotKind::Keyframe);
 
+            let was = Arc::clone(vm.program());
             vm.set_program(&looping(hidden, 2).pack()).unwrap();
+            assert!(vm.program().continues(&was));
             let exact = vm.restore(snapshot, Placement::Exact);
             vm.restore(snapshot, Placement::Translated).unwrap();
 
@@ -867,5 +1010,245 @@ mod tests {
 
             assert_eq!(shown(&mut vm), text(shown_next));
         }
+    }
+
+    /// The statement `if name then <statements> end`, whose block runs and has a scope of its own.
+    fn scoped(name: &str, statements: &[Statement]) -> Statement {
+        let mut body = Body::new(BodyKind::Plain, &[], 4).of(statements);
+        body.scopes = 1;
+        let code = [
+            Code::get(name),
+            Code::Pop,
+            Code::BeginScope,
+            Code::EnterBlock(0),
+            Code::EndScope,
+        ];
+        Statement::new(&code).block(body)
+    }
+
+    /// The statement `local name = value`.
+    fn local(name: &str, value: i32) -> Statement {
+        Statement::new(&[Code::Int(value), Code::local(name)])
+    }
+
+    /// The statement that shows what the variable `name` holds.
+    fn show(name: &str) -> Statement {
+        Statement::new(&[Code::get(name), Code::Out, Code::Newline])
+    }
+
+    /// The program of the scene `start` whose body is `statements`, after `before` other statements. No statement of it has an id that one of a program with fewer before it has, as where a compiler wrote them again.
+    fn after_others(before: usize, statements: &[Statement]) -> Packed {
+        let mut story = Packed::new();
+        for time in 0..before {
+            let name = alloc::format!("other{time}");
+            story.add_scene(Scene::named(&name, &[line("Other.")]));
+        }
+        story.scene(statements);
+        story
+    }
+
+    /// What a story shows once it went back to where `was` had played `steps` instructions, in `now`, in which every statement was written again.
+    fn shown_after(was: &[Statement], now: &[Statement], steps: Option<u64>) -> Vec<StoryPart> {
+        let [was, now] = [(40, was), (0, now)].map(|(before, body)| after_others(before, body));
+        let mut vm = vm(&was);
+        let options = RunOptions {
+            steps,
+            ..RunOptions::default()
+        };
+        vm.run(&options);
+        let snapshot = vm.capture(SnapshotKind::Keyframe);
+        vm.set_program(&now.pack_anew(&was)).unwrap();
+        vm.restore(snapshot, Placement::Translated).unwrap();
+        let mut parts = Vec::new();
+        while vm.standing().status != Status::Stopped {
+            parts = [parts, shown(&mut vm)].concat();
+        }
+        parts
+    }
+
+    #[test]
+    fn a_frame_keeps_its_variables_where_an_edit_wrote_a_block_around_its_place() {
+        let lines = [line("One."), line("Two."), line("Three.")];
+        let was = [&[local("kept", 42)], &lines[..], &[show("kept")]].concat();
+        let now = [local("kept", 42), scoped("a", &lines), show("kept")];
+        let expected = [text("Two."), text("Three."), text("42")].concat();
+
+        assert_eq!(shown_after(&was, &now, None), expected);
+    }
+
+    #[test]
+    fn a_frame_leaves_the_variables_of_a_block_that_an_edit_took_away_from_around_its_place() {
+        let lines = [line("One."), line("Two."), line("Three.")];
+        let inside = [&[local("x", 2)], &lines[..]].concat();
+        let was = [local("x", 1), scoped("a", &inside), show("x")];
+        let now = [
+            &[local("x", 1), scoped("a", &[local("x", 2)])],
+            &lines[..],
+            &[show("x")],
+        ];
+        let expected = [text("Two."), text("Three."), text("1")].concat();
+
+        assert_eq!(shown_after(&was, &now.concat(), None), expected);
+    }
+
+    #[test]
+    fn a_frame_keeps_the_variables_of_the_block_it_was_in_inside_one_that_an_edit_wrote() {
+        let inner = scoped(
+            "a",
+            &[local("x", 2), line("One."), show("x"), line("Three.")],
+        );
+        let was = [local("x", 1), inner.clone(), show("x")];
+        let now = [
+            local("x", 1),
+            scoped("b", &[inner, line("Four.")]),
+            show("x"),
+        ];
+        let expected = [text("2"), text("Three."), text("Four."), text("1")].concat();
+
+        assert_eq!(shown_after(&was, &now, None), expected);
+    }
+
+    /// The two programs of a story that waits inside a capture of `outer` while a thread forked there is inside a capture of `inner`, and what it shows once it went back in a later version.
+    fn forked(outer: [&str; 2], inner: [&str; 2]) -> Vec<StoryPart> {
+        let version = |version: usize| {
+            let around = Statement::new(&[
+                Code::BeginString,
+                Code::text(outer[version]),
+                Code::Thread { to: 4 },
+                Code::tunnel("side"),
+                Code::EndString(CaptureForm::String),
+                Code::Out,
+                Code::Newline,
+            ]);
+            let inside = Statement::new(&[
+                Code::BeginString,
+                Code::text(inner[version]),
+                Code::text("end"),
+                Code::EndString(CaptureForm::String),
+                Code::Out,
+                Code::Newline,
+            ]);
+            let mut story = after_others(40 - version * 40, &[around, line("After.")]);
+            let done = Statement::new(&[Code::Done]);
+            story.add_scene(Scene::named("side", &[inside, done]));
+            story
+        };
+        let mut vm = vm(&version(0));
+        let options = RunOptions {
+            steps: Some(6),
+            ..RunOptions::default()
+        };
+        assert_eq!(vm.run(&options).stop, Stop::StepLimit);
+        let snapshot = vm.capture(SnapshotKind::Keyframe);
+        vm.set_program(&version(1).pack_anew(&version(0))).unwrap();
+        vm.restore(snapshot, Placement::Translated).unwrap();
+        let mut parts = Vec::new();
+        while vm.standing().status != Status::Stopped {
+            parts = [parts, shown(&mut vm)].concat();
+        }
+        parts
+    }
+
+    #[test]
+    fn a_fork_leaves_only_the_capture_that_it_opened_itself() {
+        let shown = forked(["outer", "outer"], ["inner ", "edited "]);
+
+        assert_eq!(shown, [text("outer"), text("After.")].concat());
+        let shown = forked(["outer", "edited"], ["inner ", "inner "]);
+        assert_eq!(shown, [text("inner end"), text("After.")].concat());
+    }
+
+    #[test]
+    fn a_tag_that_a_statement_had_open_goes_with_it_where_the_function_it_called_goes_on() {
+        let story = |tag: &str, before: usize| {
+            let tagged = Statement::new(&[
+                Code::BeginTag,
+                Code::text(tag),
+                Code::call("f", 0),
+                Code::Pop,
+                Code::EndTag,
+                Code::text("Body."),
+                Code::Newline,
+            ]);
+            let mut story = after_others(before, &[tagged, line("After.")]);
+            let body = [Code::Int(1), Code::Int(2), Code::Pop, Code::Return];
+            story.function(Function::named("f").body(&body));
+            story
+        };
+        let mut vm = vm(&story("was", 40));
+        let options = RunOptions {
+            steps: Some(5),
+            ..RunOptions::default()
+        };
+        assert_eq!(vm.run(&options).stop, Stop::StepLimit);
+        let snapshot = vm.capture(SnapshotKind::Keyframe);
+
+        vm.set_program(&story("now", 0).pack_anew(&story("was", 40)))
+            .unwrap();
+        vm.restore(snapshot, Placement::Translated).unwrap();
+
+        let Stop::Beat { beat } = run(&mut vm) else {
+            panic!("the story shows a line")
+        };
+        assert_eq!((beat.parts, beat.tags.len()), (text("After."), 0));
+    }
+
+    #[test]
+    fn a_choice_whose_content_is_no_longer_there_is_not_offered() {
+        let story = |header: i32, words: &str| {
+            let choose = Statement::new(&[
+                Code::BeginString,
+                Code::text(words),
+                Code::EndString(CaptureForm::StoryText),
+                Code::Choice {
+                    to: 5,
+                    form: vec![ChoiceMark::Start],
+                },
+                Code::DoneForChoices,
+                Code::text("Taken."),
+                Code::Newline,
+                Code::Done,
+            ]);
+            let mut body = Body::new(BodyKind::Loop, &[], 4).of(&[choose]);
+            body.scopes = 1;
+            let code = [
+                Code::BeginScope,
+                Code::Int(header),
+                Code::local("__forIdx$"),
+                Code::EnterBlock(0),
+                Code::EndScope,
+            ];
+            let mut story = Packed::new();
+            story.scene(&[Statement::new(&code).block(body), line("After.")]);
+            story
+        };
+        let mut vm = vm(&story(1, "Pick"));
+        assert!(matches!(run(&mut vm), Stop::Choices { .. }));
+        let snapshot = vm.capture(SnapshotKind::Keyframe);
+
+        vm.set_program(&story(2, "Choose").pack()).unwrap();
+        vm.restore(snapshot, Placement::Translated).unwrap();
+
+        assert_ne!(vm.standing().status, Status::Choosing);
+    }
+
+    #[test]
+    fn a_frame_keeps_the_variables_of_the_branch_that_an_edit_made_a_scene() {
+        let lines = [local("x", 2), line("One."), show("x"), line("Three.")];
+        let story = |branch: &str, before: usize| {
+            let start = [local("x", 1), Statement::new(&[Code::jump_sym(branch)])];
+            let mut story = after_others(before, &start);
+            story.add_scene(Scene::named(branch, &lines));
+            story
+        };
+        let (was, now) = (story("start.inner", 40), story("inner", 0));
+        let mut vm = vm(&was);
+        assert_eq!(shown(&mut vm), text("One."));
+        let snapshot = vm.capture(SnapshotKind::Keyframe);
+
+        vm.set_program(&now.pack_anew(&was)).unwrap();
+        vm.restore(snapshot, Placement::Translated).unwrap();
+
+        assert_eq!(shown(&mut vm), text("2"));
     }
 }

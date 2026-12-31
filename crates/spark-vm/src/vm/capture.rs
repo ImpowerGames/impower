@@ -22,11 +22,11 @@ use super::flow::Position;
 use super::frame::Frames;
 use super::globals::{Globals, KeptGlobals};
 use super::land::flow_symbol;
-use super::output::{Line, Writing};
+use super::output::Line;
 use super::random::Random;
 use super::step::Stop;
 use super::thread::Threads;
-use super::translate::{Crossing, Moved, Translation, Whereabouts};
+use super::translate::{Crossing, GoesOn, Moved, Translation, Whereabouts};
 use super::{Story, Vm};
 use crate::heap::{Heap, Kept, Marker, Trace};
 use crate::host::Host;
@@ -515,22 +515,22 @@ impl Story {
             position,
             mut threads,
             choices,
-            writing,
+            goes_on,
             left,
         } = translation.apply(crossing, self.position, held, &mut self.heap);
         for (cell, held) in threads.find_links(&frames) {
-            self.heap.set_cell(cell, held);
+            self.heap.give_cell_back(cell, held);
         }
         self.frames = frames;
         self.threads = threads;
         self.choices = choices;
         self.position = position;
-        if writing == Writing::Left {
+        if goes_on == GoesOn::Elsewhere {
             self.stack.truncate(self.frames.bottom());
         }
         let awaited = position.map_or(0, |position| crossing.awaited_at(position));
         self.fill_beneath(awaited);
-        for (from, count) in self.line.drop_begun(&left, writing) {
+        for (from, count) in self.line.drop_begun(&left) {
             self.frames.drop_output(from, count);
         }
         self.last_sequence = self.last_sequence.and_then(|body| crossing.body(body));

@@ -197,7 +197,7 @@ impl Story {
         self.intern_strings();
     }
 
-    /// Gives each symbol of `was` that a value names the number it has now, in the heap and in what the snapshots hold beside it, and each lost one of `found` the number that it has again.
+    /// Gives each symbol of `was` that a value names the number it has now, wherever the story, its declarations, its snapshots or a caller hold the value, and each lost one of `found` the number that it has again.
     fn renumber(
         &mut self,
         was: &Program,
@@ -225,6 +225,9 @@ impl Story {
             })
         };
         self.heap.renumber(&mut renumber);
+        self.globals.renumber(&mut renumber);
+        self.initial.renumber(&mut renumber);
+        self.refs.renumber(&mut renumber);
         for captured in self.snapshots.all_captured_mut() {
             captured.renumber(&mut renumber);
         }
@@ -645,5 +648,34 @@ mod tests {
 
         assert_eq!(vm.global("late"), Ok(text("first")));
         assert_eq!(vm.global("n"), Ok(number(1.0)));
+    }
+
+    #[test]
+    fn a_dropped_function_that_a_version_has_again_is_the_one_that_the_story_and_a_caller_hold() {
+        let mut vm = vm(&story(&[]));
+        run(&mut vm);
+        let snapshot = vm.capture(SnapshotKind::Keyframe);
+        let mut without = Packed::new();
+        without.scene(&[counted(), counted(), counted()].concat());
+        without.declare(store("n", Code::Int(0)));
+        without.declare(store("f", Code::Int(0)));
+        vm.set_program(&without.pack_anew(&story(&[]))).unwrap();
+        vm.restore(snapshot, Placement::Translated).unwrap();
+        let given = given_out(&mut vm, "f");
+        let Value::Symbol(lost) = held(&mut vm, "f") else {
+            panic!("the global holds the function")
+        };
+
+        without.add_later(Scene::named("twice", &[line("Again.")]));
+        let (declarations, _) = vm.set_program(&without.pack_anew(&story(&[]))).unwrap();
+
+        assert_eq!(declarations, Declarations::Carried);
+        let Value::Symbol(found) = held(&mut vm, "f") else {
+            panic!("the global holds the function")
+        };
+        assert_ne!(found, lost);
+        assert_eq!(found.generation(), vm.program().generation());
+        assert_eq!(given_out(&mut vm, "f"), given);
+        assert_eq!(vm.story.refs.len(), 1);
     }
 }
