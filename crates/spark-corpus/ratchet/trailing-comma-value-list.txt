@@ -14,6 +14,8 @@ an-unindented-if-expression-after-the-comma-an-assignment-on-th-152183ce
 an-unindented-if-expression-after-the-comma-its-clauses-indented
 local-a-cast-on-the-next-line-and-on-the-same-line
 local-a-comparison-on-the-next-line-and-on-the-same-line
+local-a-method-call-on-the-next-line
+local-a-method-call-on-the-same-line
 local-a-name-continued-by-a-member-line
 local-a-name-continued-by-an-operator-line
 local-a-name-on-the-comma-s-line-continued-by-an-operator-line

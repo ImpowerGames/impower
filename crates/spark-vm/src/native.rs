@@ -24,7 +24,7 @@ use crate::host::{Host, LogLevel};
 use crate::num::number_text;
 use crate::story_part::{append_part, value_part};
 use crate::value::Value;
-use crate::vm::{LineEnd, Story};
+use crate::vm::{LineEnd, Meter, Story, Strings};
 
 /// A function of a library, which a program calls by the name the library holds it under.
 ///
@@ -374,6 +374,11 @@ pub enum VmAbort {
         /// The most it may run, which the run was given.
         limit: u64,
     },
+    /// A library function did more steps of work of its own than one instruction of the story may take in its library functions.
+    Work {
+        /// The most it may take, which the run was given.
+        limit: u64,
+    },
     /// Library functions called back into the script from inside one another more deeply than the VM lets them.
     CallbackDepth {
         /// How deep they may go.
@@ -400,6 +405,10 @@ impl fmt::Display for VmAbort {
             Self::CallbackSteps { limit } => write!(
                 f,
                 "A library function ran more than {limit} instructions of the script it called back."
+            ),
+            Self::Work { limit } => write!(
+                f,
+                "A library function did more work than the {limit} instructions it may take."
             ),
             Self::CallbackDepth { limit } => write!(
                 f,
@@ -719,6 +728,16 @@ impl<'vm> NativeContext<'vm> {
         self.story.plain(held)
     }
 
+    /// The value of `base` at `key`, as a script that indexes it reads it: a table's own entry, or what the `__index` of the metatable gives. An `__index` can run script, so the function keeps what it needs afterwards in slots.
+    ///
+    /// # Errors
+    ///
+    /// The [`NativeFault`] that an `__index` raised, and a [`ScriptError`] with Luau's message where the base, or a value its `__index` leads to, has no entries to read.
+    pub fn index(&mut self, base: Value, key: Value) -> Result<Value, NativeFault> {
+        let read = self.story.index_for_library(self.host, base, key)?;
+        Ok(self.story.plain(read))
+    }
+
     /// Puts `value` under `key` of `table`, written to the table itself: its metatable is not asked.
     ///
     /// # Errors
@@ -913,10 +932,13 @@ impl<'vm> NativeContext<'vm> {
         held.copied().unwrap_or(Value::Nil)
     }
 
-    /// The metatable of `value`, or `None` when it has none.
-    #[must_use]
-    pub fn metatable(&self, value: Value) -> Option<TableId> {
-        self.story.metatable(value)
+    /// The metatable of `value`, or `None` when it has none. Every string has one and the same, which is read-only and leads to the library's table of `string`.
+    pub fn metatable(&mut self, value: Value) -> Option<TableId> {
+        if matches!(value, Value::String(_)) {
+            self.story.string_metatable()
+        } else {
+            self.story.metatable(value)
+        }
     }
 
     /// Gives `table` the metatable `metatable`, or none.
@@ -975,6 +997,27 @@ impl<'vm> NativeContext<'vm> {
         let floor = self.story.stack.len().checked_sub(needed);
         let floor = floor.filter(|_| needed <= held);
         floor.ok_or_else(|| self.story.end(VmAbort::StackUnderflow { needed, held }))
+    }
+
+    /// The story's strings, and the count of the function's own work, lent at once so that the function reads a string where the story holds it while it counts. A function counts its work where that can grow past the size of what the function was given, as a search with a pattern does.
+    ///
+    /// ```
+    /// use spark_vm::native::{NativeContext, NativeFault};
+    /// use spark_vm::value::Value;
+    ///
+    /// fn zeros(context: &mut NativeContext<'_>) -> Result<usize, NativeFault> {
+    ///     let given = context.value(0);
+    ///     let (strings, mut meter) = context.meter();
+    ///     let bytes = strings.bytes(given).unwrap_or_default();
+    ///     meter.count(bytes.len() as u64)?;
+    ///     let zeros = bytes.iter().filter(|byte| **byte == 0).count();
+    ///     context.push(Value::Number(zeros as f64));
+    ///     Ok(1)
+    /// }
+    /// # let _ = zeros;
+    /// ```
+    pub fn meter(&mut self) -> (Strings<'_>, Meter<'_>) {
+        self.story.meter(self.host)
     }
 
     /// The error that says `message`, for the function to return.
@@ -1709,6 +1752,142 @@ mod tests {
             fixture::called(&mut fixture::vm_with(&story, library), "main"),
             Ok(Vec::from([number(1.0)]))
         );
+    }
+
+    /// `reads_as_a_script(base, key)`: returns what a script that indexes the base reads.
+    fn reads_as_a_script(context: &mut NativeContext<'_>) -> Result<usize, NativeFault> {
+        let read = context.index(context.value(0), context.value(1))?;
+        context.push(read);
+        Ok(1)
+    }
+
+    /// What `reads_as_a_script` returns through `pcall` for the base that `base` pushes and the key `x`, beside a function `answers` that returns its second argument.
+    fn read_as_a_script(base: &[Code]) -> Returned {
+        let mut library = fixture::library();
+        library.define("reads_as_a_script", Builtin::new(reads_as_a_script));
+        let answers = Function::named("answers").parameters(&["base", "key"]);
+        let answers = answers.body(&[Code::get("key"), Code::Return]);
+        let mut code = Vec::from([Code::get("reads_as_a_script")]);
+        code.extend(base.iter().cloned());
+        code.extend([Code::str("x"), Code::call_std("pcall", 3), Code::Return]);
+        let story = fixture::story(&[answers, fixture::main(&code)]);
+        fixture::called(&mut fixture::vm_with(&story, library), "main")
+    }
+
+    #[test]
+    fn a_function_indexes_a_value_as_a_script_does_and_its_error_names_no_place() {
+        let answered = |index: &[Code]| {
+            let mut base = Vec::from([Code::MakeTable { pairs: 0 }, Code::str("__index")]);
+            base.extend(index.iter().cloned());
+            base.extend([
+                Code::MakeTable { pairs: 1 },
+                Code::call_std("setmetatable", 2),
+            ]);
+            read_as_a_script(&base)
+        };
+        let gives = |value: SurfaceValue| Ok(Vec::from([SurfaceValue::Bool(true), value]));
+        let refused = || {
+            let message = fixture::text("attempt to index number with 'x'");
+            Ok(Vec::from([SurfaceValue::Bool(false), message]))
+        };
+        let own = [Code::str("x"), Code::Int(7), Code::MakeTable { pairs: 1 }];
+
+        assert_eq!(read_as_a_script(&own), gives(number(7.0)));
+        assert_eq!(answered(&own), gives(number(7.0)));
+        assert_eq!(answered(&[Code::get("answers")]), gives(fixture::text("x")));
+        assert_eq!(read_as_a_script(&[Code::Int(5)]), refused());
+        assert_eq!(answered(&[Code::Int(5)]), refused());
+    }
+
+    /// `reads_as_text(value)`: returns the value's text.
+    fn reads_as_text(context: &mut NativeContext<'_>) -> Result<usize, NativeFault> {
+        let text = context.text(context.value(0))?;
+        context.push(text);
+        Ok(1)
+    }
+
+    #[test]
+    fn a_tostring_that_is_no_function_raises_an_error_that_names_no_place() {
+        let mut library = fixture::library();
+        library.define("reads_as_text", Builtin::new(reads_as_text));
+        let asks = Function::named("asks").parameters(&["handler"]).body(&[
+            Code::MakeTable { pairs: 0 },
+            Code::str("__tostring"),
+            Code::get("handler"),
+            Code::MakeTable { pairs: 1 },
+            Code::call_std("setmetatable", 2),
+            Code::call_std("reads_as_text", 1),
+            Code::Return,
+        ]);
+        let gives_a_table = Function::named("gives_a_table");
+        let gives_a_table = gives_a_table.body(&[Code::MakeTable { pairs: 0 }, Code::Return]);
+        let raised = |handler: Code| {
+            let code = [
+                Code::get("asks"),
+                handler,
+                Code::call_std("pcall", 2),
+                Code::Return,
+            ];
+            let functions = [asks.clone(), gives_a_table.clone(), fixture::main(&code)];
+            let story = fixture::story(&functions);
+            let called = fixture::called(&mut fixture::vm_with(&story, library.clone()), "main");
+            let called = called.unwrap();
+            let [SurfaceValue::Bool(false), SurfaceValue::String(message)] = &called[..] else {
+                panic!("{called:?}");
+            };
+            String::from_utf8_lossy(message).into_owned()
+        };
+
+        assert_eq!(raised(Code::Int(5)), "attempt to call a number value");
+        let placed = raised(Code::get("gives_a_table"));
+        assert!(
+            placed.ends_with(": '__tostring' must return a string"),
+            "{placed}"
+        );
+    }
+
+    /// `metatable_twice(value, collects, library)`: returns whether the value has one read-only metatable before and after the function `collects` ran, and whether what the metatable holds under `__index` is `library`.
+    fn metatable_twice(context: &mut NativeContext<'_>) -> Result<usize, NativeFault> {
+        let given = context.value(0);
+        let before = context.metatable(given);
+        context.push(context.value(1));
+        context.call(0)?;
+        let after = context.metatable(given);
+        let index = context.string(b"__index");
+        let leads = after.map(|table| context.raw_get(table, index));
+        let is_frozen = after.is_some_and(|table| context.is_frozen(table));
+        context.push(Value::Bool(
+            before.is_some() && before == after && is_frozen,
+        ));
+        let leads = leads.unwrap_or(Value::Nil) == context.value(2);
+        context.push(Value::Bool(leads));
+        Ok(2)
+    }
+
+    #[test]
+    fn every_string_has_one_metatable_where_the_library_has_functions_for_strings() {
+        let metatable = |mut library: Library| {
+            library.define("metatable_twice", Builtin::new(metatable_twice));
+            let garbage = |_| [Code::MakeTable { pairs: 0 }, Code::Pop];
+            let mut wastes: Vec<Code> = (0..4096).flat_map(garbage).collect();
+            wastes.extend([Code::Void, Code::Return]);
+            let wastes = Function::named("wastes").body(&wastes);
+            let code = [
+                Code::str("a"),
+                Code::get("wastes"),
+                Code::get("string"),
+                Code::call_std("metatable_twice", 3),
+                Code::Return,
+            ];
+            let story = fixture::story(&[wastes, fixture::main(&code)]);
+            fixture::called(&mut fixture::vm_with(&story, library), "main")
+        };
+        let held = |held| Ok(Vec::from([held, true].map(SurfaceValue::Bool)));
+        let mut with_strings = fixture::library();
+        with_strings.define("string.x", Builtin::new(counts));
+
+        assert_eq!(metatable(fixture::library()), held(false));
+        assert_eq!(metatable(with_strings), held(true));
     }
 
     fn names_itself(context: &mut NativeContext<'_>) -> Result<usize, NativeFault> {

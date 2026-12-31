@@ -42,7 +42,9 @@ member-access-after-a-blank-and-a-comment-line-runs
 member-access-after-a-comment-runs
 member-access-runs
 member-of-a-call-runs
+method-call-runs
 method-call-statement-runs
+method-call-then-member-runs
 multiple-reassignment-runs
 operand-of-a-binary-operation-runs
 operator-line-after-a-continued-member-runs
@@ -60,6 +62,7 @@ qualified-type-named-like-a-primitive-runs
 reassignment-runs
 return-value-runs
 second-value-runs
+stdlib-call-runs
 stdlib-constant-runs
 table-field-runs
 table-item-runs
