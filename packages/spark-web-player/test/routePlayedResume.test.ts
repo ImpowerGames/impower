@@ -494,6 +494,24 @@ describe("a resumed search and the choices last played", () => {
     expect(session.resumedAfter.at(-1)).toBeUndefined();
   }, 120_000);
 
+  test("forces no further condition after a played choice the fallback planner kept while only the previewed line is edited", () => {
+    faithfulBudget.nodes = 0;
+    const { first, resumed, fresh, searches } = afterEdit(
+      [pinOf("[Run.]", BARRED_AFTER_PLAYED)],
+      "Target.",
+      "Target. More.",
+      BARRED_AFTER_PLAYED,
+    );
+    expect(first).toEqual([
+      ["played", "Run.", undefined],
+      AUTO_SECOND,
+      ["forced", "", undefined],
+    ]);
+    expect(resumed.choices).toEqual(first);
+    expect(resumed).toEqual(fresh);
+    expect(searches).toEqual([undefined]);
+  }, 120_000);
+
   test("is cut short by the limit exactly where a search from the top is", () => {
     const played = [pinOf("[Played.]", MENUS)];
     const cuts = [6, 7, 8, 9, 10, 11, 12].map((nodes) => {
@@ -623,6 +641,38 @@ scene start
     -> away
   end
   Target.
+end
+
+scene away
+  Away.
+end
+`;
+
+const BARRED_AFTER_PLAYED = `store flag = false
+
+scene start
+  choose
+    * [Walk.]
+      Walked.
+    * [Run.]
+      Ran.
+  end
+  Between the menus.
+  choose
+    * [First.]
+      & flag = true
+      Chose first.
+    * [Second.]
+      if not flag then
+        -> away
+      end
+  end
+  if flag then
+    -> away
+  end
+  if not flag then
+    Target.
+  end
 end
 
 scene away
