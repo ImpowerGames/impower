@@ -4,6 +4,7 @@ import type { ParsedObject } from "../../../inkjs/compiler/Parser/ParsedHierarch
 import type { MultiVariableAssignment } from "../../../inkjs/compiler/Parser/ParsedHierarchy/Variable/MultiVariableAssignment";
 import type { VariableAssignment } from "../../../inkjs/compiler/Parser/ParsedHierarchy/Variable/VariableAssignment";
 import type { LowerContext } from "../context";
+import { buildDebugMetadata, headerLineRange } from "../weave/debugMetadata";
 import type { StatementMemoEntry } from "./memoTypes";
 
 export interface StatementShape {
@@ -319,6 +320,19 @@ const recordLoopInlineExits = (loop: LoopShape, obj: ParsedObject): void => {
   walk(obj);
 };
 
+const placeAtHeaderLine = (loop: LoopShape, ctx: LowerContext): void => {
+  const base = ctx.chunkFrom ?? 0;
+  const header = headerLineRange(
+    base + loop.body.headStart,
+    base + loop.body.headEnd,
+    ctx,
+  );
+  const range = buildDebugMetadata(header.from, header.to, ctx);
+  for (const part of loop.objects) {
+    part.debugMetadata = range;
+  }
+};
+
 export const inlineChoiceBranches = (
   ctx: LowerContext,
   objects: readonly ParsedObject[],
@@ -354,6 +368,7 @@ export const inlineChoiceBranches = (
     ) {
       if (loop) {
         bodyObjects(body).forEach((part) => recordLoopInlineExits(loop, part));
+        placeAtHeaderLine(loop, ctx);
       }
       inlinedBodies.add(body);
       hoistChoiceBody(owner, body, isChoice, holdsOption);

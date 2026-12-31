@@ -85,6 +85,19 @@ const LOOPS: Record<string, { lines: string[]; inside: [string, string] }> = {
     ],
     inside: ["Step {trust}.", "Step {trust}, again."],
   },
+  "a loop standing in a choose block": {
+    lines: [
+      "  choose",
+      "    + [Boat]",
+      "      You sail.",
+      "    while key do",
+      "      + [Horse]",
+      "        You ride.",
+      "    end",
+      "  end",
+    ],
+    inside: ["You sail.", "You sail.\n      You land."],
+  },
 };
 
 for (const [name, loop] of Object.entries(LOOPS)) BLOCKS[name] = loop.lines;

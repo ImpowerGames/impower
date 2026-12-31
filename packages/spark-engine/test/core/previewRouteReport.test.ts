@@ -393,6 +393,121 @@ describe("the route the preview reports", () => {
     expect(once).toEqual(expect.arrayContaining([5, 6, 7, 8, 9, 12]));
   }, 120_000);
 
+  const loopInChoose = (header: string, body: string[]) => [
+    "store no = false",
+    "scene start",
+    "  choose",
+    "    + [Boat.]",
+    "      You sail.",
+    `    ${header}`,
+    "      + [Horse.]",
+    ...body,
+    "    end",
+    "  end",
+    "  After.",
+    "end",
+    "",
+  ];
+
+  const textsAndLines = (route: PreviewRoute) =>
+    route.decisions.map((d) => [d.kind, d.text, d.location.range.start.line + 1]);
+
+  test.each([
+    ["while no do", "no", ["        You ride.", "        & no = false"]],
+    ["for i = 1, 0 do", "for i = 1, 0", ["        You ride."]],
+    ["for _, v in {} do", "for _, v in {}", ["        You ride."]],
+  ])("a forced `%s` standing in a choose is named by its own line", (header, text, body) => {
+    const { route } = preview(loopInChoose(header, body), 8);
+    expect(textsAndLines(route).map(([, ...at]) => at)).toEqual([
+      [text, 6],
+      ["Horse.", 7],
+    ]);
+  }, 120_000);
+
+  test("a forced loop in an `if` standing in a choose is named by the loop's line", () => {
+    const lines = [
+      "store no = false",
+      "scene start",
+      "  choose",
+      "    if not no then",
+      "      while no do",
+      "        + [Horse.]",
+      "          You ride.",
+      "          & no = false",
+      "      end",
+      "    end",
+      "  end",
+      "  After.",
+      "end",
+      "",
+    ];
+    const { route } = preview(lines, 7);
+    expect(textsAndLines(route)).toEqual([
+      ["forced", "no", 5],
+      ["auto", "Horse.", 6],
+    ]);
+  }, 120_000);
+
+  const skippedLoop = (header: string) => [
+    "store no = false",
+    "scene start",
+    "  choose",
+    `    ${header}`,
+    "      + [Horse.]",
+    "        -> other",
+    "    end",
+    "  end",
+    "  After.",
+    "end",
+    "scene other",
+    "  Other.",
+    "end",
+    "",
+  ];
+
+  test.each([
+    ["while not no do", "not no"],
+    ["for i = 1, 3 do", "for i = 1, 3"],
+  ])("a `%s` standing in a choose and skipped by the preview is clipped at its own line", (header, text) => {
+    const { route } = preview(skippedLoop(header), 9);
+    expect(textsAndLines(route)).toEqual([["clipped", text, 4]]);
+    expect(route.decisions[0]?.passes).toBe(0);
+  }, 120_000);
+
+  test("a loop before the options of a choose is clipped at its own line", () => {
+    const lines = [
+      "store n = 0",
+      "scene start",
+      "  choose",
+      "    while true do",
+      "      & n += 1",
+      "    end",
+      "    + [Horse.]",
+      "      You ride.",
+      "  end",
+      "end",
+      "",
+    ];
+    const { route } = preview(lines, 8);
+    expect(textsAndLines(route)).toEqual([
+      ["clipped", "true", 4],
+      ["auto", "Horse.", 7],
+    ]);
+  }, 120_000);
+
+  test("the executed lines hold the header of a loop standing in a choose, and not its option when the loop is skipped", () => {
+    const entered = executedLinesAt(
+      loopInChoose("while no do", ["        You ride.", "        & no = false"]),
+      8,
+    );
+    expect(entered).toEqual(expect.arrayContaining([3, 6, 7, 8]));
+    expect(entered).not.toContain(5);
+    const skipped = executedLinesAt(skippedLoop("for i = 1, 3 do"), 9);
+    expect(skipped).toEqual(expect.arrayContaining([3, 4, 9]));
+    expect(skipped).not.toContain(5);
+    expect(skipped).not.toContain(6);
+  }, 120_000);
+
   test("a line the program reaches on its own reports no forced or clipped decision", () => {
     const lines = [
       "store total = 0",
