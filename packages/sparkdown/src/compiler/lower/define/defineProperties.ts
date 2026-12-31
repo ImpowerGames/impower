@@ -548,7 +548,7 @@ const readParenKey = (keyNode: SyntaxNode, ctx: LowerContext): string =>
   parenKeyText(keyNode, (from, to) => ctx.read(from, to));
 
 function lowerDefineExpression(
-  reading: NonNullable<ReturnType<typeof readExpressionAst<SyntaxNode>>>,
+  reading: ExpressionReading,
   node: SyntaxNode,
   ctx: LowerContext,
 ): Expression | null {
@@ -558,6 +558,15 @@ function lowerDefineExpression(
   const value = lowerExpression(reading.expr, reading.source, ctx);
   if (value) placeRefusedValue(value, reading.expr.location, reading.source.errors, ctx);
   return value;
+}
+
+type ExpressionReading = NonNullable<ReturnType<typeof readExpressionAst<SyntaxNode>>>;
+
+function namedReading(reading: ExpressionReading, debugname: string): ExpressionReading {
+  const { expr } = reading;
+  if (!(expr instanceof AstExprFunction)) return reading;
+  const prototype = Object.getPrototypeOf(expr) as object;
+  return { ...reading, expr: Object.assign(Object.create(prototype) as AstExprFunction, expr, { debugname }) };
 }
 
 function readBracketKey(indexNode: SyntaxNode, ctx: LowerContext): DefineKey | null {
@@ -712,6 +721,7 @@ function lowerDefineBlock(block: SyntaxNode, ctx: LowerContext, structureErrors:
 
 export interface PropertyKeyAndValue {
   key: DefineKey;
+  writtenName: string;
   values: PropertyValues;
   reading: ReturnType<typeof readExpressionAst<SyntaxNode>>;
 }
@@ -750,7 +760,6 @@ export function readPropertyKeyAndValue(
   const values = valuesOf();
   const { opNode, consumed } = values;
   const reading = values.reading ?? readExpressionAst(consumed, ctx);
-  if (reading?.expr instanceof AstExprFunction) reading.expr.debugname = writtenName;
   if (reading && !reported) reportReadingErrors(reading.source.errors, consumed[0]!, ctx, "string");
   if (
     opNode &&
@@ -760,7 +769,7 @@ export function readPropertyKeyAndValue(
   ) {
     validateAssignmentValue(opNode, ctx);
   }
-  return { key, values, reading };
+  return { key, writtenName, values, reading };
 }
 
 function coverReportedErrors(
@@ -805,7 +814,7 @@ export function readPropertyDefinition(
   const { name, nameBytes, keyExpr, numberKey } = parts.key;
   const { opNode, consumed } = parts.values;
   const reading = parts.reading;
-  const expr = reading ? lowerDefineExpression(reading, propNode, ctx) : null;
+  const expr = reading ? lowerDefineExpression(namedReading(reading, parts.writtenName), propNode, ctx) : null;
   if (!expr || !reading) return null;
   coverReportedErrors(expr, rangeOf(reading.expr.location, ctx), errors, ctx);
   const value: DefineValue = {
