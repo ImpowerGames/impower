@@ -760,11 +760,12 @@ mod tests {
     use alloc::vec::Vec;
 
     use spark_corpus::{Body, BodyKind, Code, Packed, Statement, Write};
+    use spark_program::CaptureForm;
 
     use crate::fixture::{Silent, run, vm};
     use crate::snapshot::{Placement, RestoreError, SnapshotKind};
     use crate::story_part::StoryPart;
-    use crate::vm::{Stop, Vm};
+    use crate::vm::{RunOptions, Stop, Vm};
 
     /// The code that writes `words` as a line.
     fn line(words: &str) -> Statement {
@@ -821,6 +822,41 @@ mod tests {
             let is_kept = goes_on_with == "Two.";
             assert_eq!(exact, if is_kept { Ok(()) } else { refused });
             assert_eq!(shown(&mut vm), text(goes_on_with));
+        }
+    }
+
+    /// A story whose one statement writes two texts into a capture, shows them after `shown` and is followed by another line.
+    fn capturing(shown: &str) -> Packed {
+        let code = [
+            Code::text(shown),
+            Code::BeginString,
+            Code::text("held "),
+            Code::text("text"),
+            Code::EndString(CaptureForm::String),
+            Code::Out,
+            Code::Newline,
+        ];
+        let mut story = Packed::new();
+        story.scene(&[Statement::new(&code), line("After.")]);
+        story
+    }
+
+    #[test]
+    fn what_a_statement_had_captured_goes_with_it_where_the_story_goes_on_after_it() {
+        for (edited, shown_next) in [("Said: ", "Said: held text"), ("Told: ", "Said: After.")] {
+            let mut vm = vm(&capturing("Said: "));
+            let steps = Some(3);
+            let options = RunOptions {
+                steps,
+                ..RunOptions::default()
+            };
+            assert_eq!(vm.run(&options).stop, Stop::StepLimit);
+            let snapshot = vm.capture(SnapshotKind::Keyframe);
+
+            vm.set_program(&capturing(edited).pack()).unwrap();
+            vm.restore(snapshot, Placement::Translated).unwrap();
+
+            assert_eq!(shown(&mut vm), text(shown_next));
         }
     }
 }

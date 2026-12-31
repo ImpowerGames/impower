@@ -428,7 +428,7 @@ What the TypeScript tools do not prove:
 - The harness writes an area's file by reading it, adding the case and writing it whole. Two processes recording cases of one area at once can each write the file without the other's case, so one recording run writes an area at a time.
 - Numbers are read as doubles, so a reader cannot tell a whole-number field written with more digits than a double holds from the rounded value.
 - The path rules aim at one file per path on Windows, macOS and Linux file systems. They do not cover every reserved name or length limit of every file system.
-- The pack tests read the build folder with the TypeScript loader, the Rust runner reads each case's program and its positions from it, and the Rust reader's tests read each update and compare what it makes with the whole program beside it. No runner in another language has played an update yet.
+- The pack tests read the build folder with the TypeScript loader, the Rust runner reads each case's program and its positions from it, and the Rust reader's tests read each update and compare what it makes with the whole program beside it. The Rust runner gives its VM each update as the step says and reads the addresses of the steps after it by the positions the update left.
 
 ## The TypeScript runner
 

@@ -674,7 +674,7 @@ mod tests {
     use alloc::string::ToString;
     use alloc::vec::Vec;
 
-    use spark_corpus::{Code, Function, Packed};
+    use spark_corpus::{Area, Code, Function, Packed};
     use spark_program::{NativeForm, Program};
 
     use super::{LAST_NAMESPACE, Linked, link};
@@ -997,5 +997,46 @@ mod tests {
                 name: "math.nowhere".to_string()
             }
         );
+    }
+
+    /// What `link` gives for `program` with a library that holds whatever the program calls, which `held` grows into.
+    fn linked_with(program: &Program, held: &mut Library) -> Option<Linked> {
+        loop {
+            match link(program, held) {
+                Ok(linked) => return Some(linked),
+                Err(LinkError::UnknownFunction { name }) => {
+                    held.define(&name, Builtin::new(type_of));
+                }
+                Err(LinkError::Instruction { .. }) => return None,
+            }
+        }
+    }
+
+    #[test]
+    fn what_an_update_leaves_linked_is_what_linking_its_program_afresh_gives() {
+        let mut updated = 0;
+        for area in spark_corpus::areas().unwrap() {
+            for case in Area::read(&area).unwrap().case_names() {
+                let updates = spark_corpus::updates(&area, case).unwrap();
+                if updates.is_empty() {
+                    continue;
+                }
+                let packed = spark_corpus::program(&area, case).unwrap();
+                let mut was = Program::from_bytes(&packed).unwrap();
+                let mut library = library();
+                let mut linked = linked_with(&was, &mut library);
+                for update in updates {
+                    let next = was.with_update(&update.update).unwrap();
+                    let fresh = linked_with(&next, &mut library);
+                    if let Some(linked) = &linked {
+                        let next = linked.updated(&was, &next, &library).ok();
+                        assert_eq!(next, fresh, "{area}/{case}, step {}", update.step);
+                        updated += 1;
+                    }
+                    (was, linked) = (next, fresh);
+                }
+            }
+        }
+        assert!(updated > 0);
     }
 }

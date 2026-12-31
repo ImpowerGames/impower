@@ -1,5 +1,6 @@
 import { describe, expect, test } from "vitest";
 import type { CorpusStory } from "../corpus/CorpusStory";
+import type { CorpusStory } from "../corpus/CorpusStory";
 import type { Files } from "../corpus/caseFormat";
 import { choicesOf, lines, mainFile, memoryStory, playOn, run, runText } from "./memoryRecordingHarness";
 
@@ -293,5 +294,63 @@ describe("the declarations after a program update that changes only a scene", ()
     run(story);
     const updated = story.edit(mainFile(`${joining}${LANTERNS.replace(...edit)}`));
     expect(updated).toMatchObject({ ok: true, declarations: "rerun", diagnostics: [{ severity: "warning" }] });
+  });
+});
+
+const ARMOURY = lines(
+  "define item { weight = 1, marks = { old = 1 } }",
+  "define item.axe { weight = 5 }",
+  "define item.bow { weight = 2 }",
+  "store held = item.axe",
+  "store made = nil",
+  "",
+  "scene start",
+  "  One {item.axe.weight}.",
+  "  & made = new item.axe()",
+  "  & made.weight = 7",
+  "  Two {made.weight} {made.marks.old}.",
+  "  & item.bow.weight = 3",
+  "  Three {held.weight} {item.bow.weight}.",
+  "end",
+);
+
+const armouryWith = ([from, to]: Replacement): Files => {
+  if (!ARMOURY.includes(from)) {
+    throw new Error(`The script holds no ${from}.`);
+  }
+  return mainFile(ARMOURY.replace(from, to));
+};
+
+describe("the definitions after a program update", () => {
+  test("that changes only a scene hold what the story wrote to them", (context) => {
+    const story = memoryStory(ARMOURY, context);
+    expect(playOn(story).beats).toEqual(["One 5.", "Two 7 1.", "Three 5 3."]);
+    expect(story.edit(armouryWith(["  Two", "  Then"]))).toMatchObject({ ok: true, declarations: "carried" });
+    expect(story.perform({ op: "global", name: "made" })).toMatchObject({ ok: true });
+    expect(playOn(story).beats).toEqual(["One 5.", "Then 7 1.", "Three 5 3."]);
+  });
+
+  test("that changes one of them are made again, and a checkpoint from before it holds the ones it was taken with", (context) => {
+    const story = memoryStory(ARMOURY, context);
+    expect([runText(story), runText(story)]).toEqual(["One 5.", "Two 7 1."]);
+    story.perform({ op: "captureBeat", kind: "keyframe", as: "held" });
+    expect(story.edit(armouryWith(["define item.axe { weight = 5 }", "define item.axe { weight = 6 }"]))).toMatchObject({
+      ok: true,
+      declarations: "rerun",
+    });
+    expect(runText(story)).toBe("One 6.");
+    goBack(story);
+    expect(story.perform({ op: "global", name: "made" })).toMatchObject({ ok: true });
+    expect(runText(story)).toBe("Three 5 3.");
+  });
+
+  test("that adds one that waits for its parent are linked once the story has the parent", (context) => {
+    const story = memoryStory(ARMOURY, context);
+    run(story);
+    story.perform({ op: "captureBeat", kind: "keyframe", as: "held" });
+    story.edit(armouryWith(["define item.bow { weight = 2 }", "define item.bow as longbow { weight = 2 }\ndefine item.longbow { reach = 9 }"]));
+    expect(story.perform({ op: "global", name: "item" })).toMatchObject({ ok: true });
+    goBack(story);
+    expect(runText(story)).toBe("Two 7 1.");
   });
 });

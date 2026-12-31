@@ -571,4 +571,42 @@ mod tests {
         assert!(heap.table(fresh).is_some());
         assert_eq!(heap.length(stale), None);
     }
+
+    #[test]
+    fn a_symbol_is_renumbered_wherever_a_value_names_it_and_what_holds_it_is_no_newer() {
+        let (was, now) = (SymbolRef::new(4, 0), SymbolRef::new(9, 1));
+        let [was_value, now_value] = [was, now].map(Value::Symbol);
+        let mut heap = Heap::new();
+        let mut table = Table::new();
+        table.set(was_value, Value::Number(1.0)).unwrap();
+        table.set(Value::Number(1.0), was_value).unwrap();
+        let table = heap.new_table(table);
+        let cell = heap.new_cell(was_value);
+        let closure = heap.new_closure(Closure::new(was, 0, vec![]));
+        let mut kept = heap.keep_all();
+        heap.table_mut(table)
+            .unwrap()
+            .set(Value::Bool(true), was_value)
+            .unwrap();
+        let _ = heap.keep_written();
+
+        let mut renumber = |symbol| if symbol == was { now } else { symbol };
+        heap.renumber(&mut renumber);
+        kept.renumber(&mut renumber);
+
+        assert!(heap.keep_written().versions().next().is_none());
+        for held_in_place in [Some(now_value), None] {
+            let held = heap.table(table).unwrap();
+            assert_eq!(held.get(now_value), Value::Number(1.0));
+            assert_eq!(held.get(was_value), Value::Nil);
+            assert_eq!(held.get(Value::Number(1.0)), now_value);
+            assert_eq!(
+                held.get(Value::Bool(true)),
+                held_in_place.unwrap_or(Value::Nil)
+            );
+            heap.go_back(&[&kept], None);
+        }
+        assert_eq!(heap.cell(cell), Some(now_value));
+        assert_eq!(heap.closure(closure).map(Closure::function), Some(now));
+    }
 }
