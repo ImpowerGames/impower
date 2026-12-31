@@ -10,6 +10,7 @@ import {
 } from "../../../syntax/declarations";
 import { DEFINE_ASSET_TYPES, endsItsLine, hasTypedValueCheck, isDefineMemberContent } from "../../../syntax/defineSyntax";
 import { isExplicitRuleName, isLuauName, nodeNameSet } from "../../../syntax/ruleNames";
+import { pictureReferenceAround, pictureReferenceParts } from "../../../syntax/luauTreeHelpers";
 import type { SparkdownSyntaxNodeRef } from "../../../types/documentTypes";
 import { SparkdownAnnotation } from "../../SparkdownAnnotation";
 import type { Reference } from "../ReferenceAnnotator";
@@ -274,6 +275,9 @@ export function collectLuauHeaderReference(
 function collectVariableNameReferences(nodeRef: SparkdownSyntaxNodeRef, read: ReadText): RefRange[] {
   const name = read(nodeRef.from, nodeRef.to);
   if (isPropertyAssignmentName(nodeRef.node)) return [];
+  if (pictureReferenceAround(nodeRef.node)) {
+    return [SparkdownAnnotation.mark<Reference>({ symbolIds: ["." + name], kind: "read", linkable: true }).range(nodeRef.from, nodeRef.to)];
+  }
   const definition = declaredVariableDefinition(nodeRef.node);
   if (definition) {
     const scopeNode = getDescendent("LuauScopeModifier", definition);
@@ -313,6 +317,30 @@ function collectNewExpressionReference(nodeRef: SparkdownSyntaxNodeRef, read: Re
   ];
 }
 
+const PICTURE_TYPES = ["filteredimage", "layeredimage", "image"];
+
+function collectPictureReferences(nodeRef: SparkdownSyntaxNodeRef, read: ReadText): RefRange[] | undefined {
+  const picture = pictureReferenceParts(pictureReferenceAround(nodeRef.node));
+  if (!picture) return undefined;
+  const { from } = picture.name;
+  const to = picture.optionsEnd;
+  const look = read(from, to);
+  const name = read(from, picture.name.to);
+  return [
+    SparkdownAnnotation.mark<Reference>({
+      selectors: [{ types: PICTURE_TYPES, name: look, displayType: "image" }],
+      symbolIds: PICTURE_TYPES.map((type) => `${type}.${look}`),
+      kind: "read",
+      linkable: true,
+    }).range(from, to),
+    SparkdownAnnotation.mark<Reference>({
+      symbolIds: [`image.${name}`],
+      kind: "read",
+      asset: { types: ["image"], name },
+    }).range(from, picture.name.to),
+  ];
+}
+
 function collectDefineValueReference(nodeRef: SparkdownSyntaxNodeRef, read: ReadText): RefRange[] | undefined {
   const kind = defineValueKind(nodeRef.node.parent?.parent?.parent?.parent?.parent, read);
   if (!kind) return undefined;
@@ -328,6 +356,6 @@ export function collectLuauExpressionReferences(nodeRef: SparkdownSyntaxNodeRef,
   if (nodeRef.name === "LuauNewKindName" || nodeRef.name === "LuauNewClassName") {
     return collectNewExpressionReference(nodeRef, read);
   }
-  if (nodeRef.name === "LuauPropertyName") return collectDefineValueReference(nodeRef, read);
+  if (nodeRef.name === "LuauPropertyName") return collectPictureReferences(nodeRef, read) ?? collectDefineValueReference(nodeRef, read);
   return undefined;
 }

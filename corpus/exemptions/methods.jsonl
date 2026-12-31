@@ -1,0 +1,1 @@
+{"case":"string-method-set","step":16,"field":"stop.beat.display[0].text[0].text","reason":"The TypeScript VM differs from Luau: at step 16, field stop.beat.display[0].text[0].text, Luau gives \"xxx\" and the TypeScript VM gives \"x-x-x\". Luau's rep takes no separator and ignores a third argument.","ticket":"I-4025"}

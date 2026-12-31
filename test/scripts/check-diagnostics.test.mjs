@@ -132,6 +132,41 @@ test("a piece of a text inside another message is no quote, and beside a value a
   await refuses({ ...files, [TEST]: 'expect(message).toBe("Nobody may follow `fin` on this street. Send `Bye.` home by a quieter road.");\n' }, [/quotes the text of `text-after-end`/]);
 });
 
+const STREETS = {
+  [TABLE]: table({
+    "lost-street": { severity: "error", text: "Nobody knows a street called `{{path}}`. Perhaps you want one near {{places}}?" },
+    "stray-tag": { severity: "error", text: "`<{{tag}}>` is stray." },
+  }),
+};
+
+test("a regex whose wildcard stands for a value in backticks is a quote", async () => {
+  for (const [quote, code] of [
+    [String.raw`/Nobody knows a street called .+\. Perhaps you want one near/`, "lost-street"],
+    [String.raw`/Nobody knows a street called \w+\. Perhaps you want one near/`, "lost-street"],
+    [String.raw`/^Nobody knows a street called .*$/`, "lost-street"],
+    [String.raw`/knows a street called .+? here/`, "lost-street"],
+    [String.raw`/knows a street called [^.]{1,9}\./`, "lost-street"],
+    [String.raw`/knows a street called (?<path>\S+)/`, "lost-street"],
+    ["/knows a street called (`.+`)/", "lost-street"],
+    ["/knows a street called `?.+`?/", "lost-street"],
+    [String.raw`new RegExp("knows a street called \\w+")`, "lost-street"],
+    [String.raw`/^.+ is stray\.$/`, "stray-tag"],
+  ]) {
+    await refuses({ ...STREETS, [TEST]: `expect(message).toMatch(${quote});\n` }, [new RegExp(`tags\\.test\\.ts:1 quotes the text of \`${code}\``)]);
+  }
+});
+
+test("a regex with a wildcard that matches another message is no quote", async () => {
+  for (const pattern of [
+    String.raw`/The market gets very noisy after .+\. Perhaps you want one near/`,
+    String.raw`/street called .+ near/`,
+    String.raw`/it is stray\./`,
+    String.raw`/knows a street\.+called/`,
+  ]) {
+    await passes({ ...STREETS, [TEST]: `expect(message).toMatch(${pattern});\n` });
+  }
+});
+
 test("a name joined by `_` is one word, and a ported Luau case quotes Luau", async () => {
   const files = { [TABLE]: table({ "removed-size": { severity: "warning", text: "`config.root_text_size` is gone. Set the size of a style instead." } }) };
   await passes({ ...files, [TEST]: 'expect(marked).toEqual(["root_text_size"]);\n' });

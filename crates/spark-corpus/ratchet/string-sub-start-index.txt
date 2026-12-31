@@ -1,0 +1,10 @@
+a-table-end-index-raises
+a-table-end-index-raises-2
+a-table-start-index-names-its-type
+a-table-start-index-names-its-type-2
+an-absent-or-nil-end-index-means-to-the-end
+an-absent-or-nil-end-index-means-to-the-end-2
+an-absent-or-nil-end-index-means-to-the-end-3
+an-absent-or-nil-end-index-means-to-the-end-4
+function-form-raises-invalid-argument-2-for-a-nil-start-index
+method-form-raises-invalid-argument-2-for-a-nil-start-index

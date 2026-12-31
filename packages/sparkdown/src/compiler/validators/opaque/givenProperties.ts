@@ -29,6 +29,7 @@ import {
   AstExprLocal,
   AstExprSparkdownConditionalAlternator,
   AstExprSparkdownNew,
+  AstExprSparkdownPicture,
   AstExprSparkdownSequentialAlternator,
   AstExprTable,
   AstExprTypeAssertion,
@@ -238,6 +239,7 @@ class KindsHeld {
     const name = globalNamed(expr);
     if (name !== undefined) return this.heldByGlobal(name, isInside, seen);
     if (expr instanceof AstExprGroup || expr instanceof AstExprTypeAssertion) return this.heldBy(expr.expr, isInside, names, kindAround, seen);
+    if (expr instanceof AstExprSparkdownPicture) return this.heldBy(expr.base, isInside, names, kindAround, seen);
     if (expr instanceof AstExprIndexName || expr instanceof AstExprIndexExpr) return this.heldBy(expr.expr, true, names, kindAround, seen);
     if (expr instanceof AstExprTable && isInside) return expr.items.flatMap(({ key, value }) => (isInit(key) ? [] : within(value)));
     if (expr instanceof AstExprSparkdownNew || expr instanceof AstExprFunction || isWrittenValue(expr)) return [NO_KIND];
@@ -316,6 +318,7 @@ export class KindsNamed {
 
   kindOf(expr: AstExpr, locals: Locals): DefinedTarget | undefined {
     if (expr instanceof AstExprGroup) return this.kindOf(expr.expr, locals);
+    if (expr instanceof AstExprSparkdownPicture) return this.kindOf(expr.base, NO_LOCALS);
     const held = this.valueOf(expr, locals);
     if (held) return held.value && this.kindOf(held.value, NO_LOCALS);
     if (expr instanceof AstExprGlobal) return this.definitions.isType(expr.name) ? { type: expr.name, name: KIND_DEFAULTS } : undefined;

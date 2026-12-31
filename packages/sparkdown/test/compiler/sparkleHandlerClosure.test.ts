@@ -30,7 +30,7 @@ function diagnosticsFor(source: string): string[] {
 }
 
 const unterminated = (source: string): string[] =>
-  diagnosticsFor(source).filter((m) => /^unclosed-|^This .* is missing its closing `}`/.test(m));
+  diagnosticsFor(source).filter((m) => /^unclosed-|^This handler /.test(m));
 
 describe("inline handler closure termination", () => {
   test("a single-line closure compiles cleanly (no diagnostic)", () => {

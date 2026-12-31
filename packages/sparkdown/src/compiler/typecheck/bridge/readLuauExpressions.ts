@@ -1,4 +1,6 @@
+import type { SyntaxNodeLike } from "@impower/textmate-grammar-tree/src/tree/types/SyntaxNodeLike";
 import { MALFORMED_NUMBER } from "../../syntax/literals";
+import { pictureReferenceParts, type PictureReferenceParts } from "../../syntax/luauTreeHelpers";
 import { OUTSIDE_VARARG_MESSAGE } from "../../types/diagnosticTypes";
 import {
   AstAttr,
@@ -21,6 +23,7 @@ import {
   AstExprLocal,
   AstExprSparkdownFlowArgument,
   AstExprSparkdownNew,
+  AstExprSparkdownPicture,
   AstExprTable,
   AstExprTypeAssertion,
   AstExprUnary,
@@ -369,6 +372,11 @@ function parsePrefixExpr(p: LuauParserState): AstExpr {
 }
 
 export function parsePrimaryExpr(p: LuauParserState, asStatement: boolean): AstExpr {
+  const token = p.current();
+  if (startsPicture(token)) {
+    p.next();
+    return parseSparkdownExpr(p, token);
+  }
   const start = p.current().location.begin;
   let expr = parsePrefixExpr(p);
   const oldRecursionCount = p.recursionCounter;
@@ -475,14 +483,32 @@ function parseSimpleExpr(p: LuauParserState): AstExpr {
   if (p.is("if")) return parseIfElseExpr(p);
   if (token.kind === "sparkdown") {
     p.next();
-    if (token.node?.name === STORY_TEXT_LITERAL) return parseStoryText(p, token);
-    return readSparkdownExpression(p, token);
+    return parseSparkdownExpr(p, token);
   }
   if (token.kind === "flowArgument") {
     p.next();
     return new AstExprSparkdownFlowArgument(start);
   }
   return parsePrimaryExpr(p, false);
+}
+
+export function startsPicture({ kind, node }: Token): boolean {
+  return kind === "sparkdown" && pictureReferenceParts(node ?? null) !== null;
+}
+
+function parseSparkdownExpr(p: LuauParserState, token: Token): AstExpr {
+  if (token.node?.name === STORY_TEXT_LITERAL) return parseStoryText(p, token);
+  const picture = pictureReferenceParts(token.node ?? null);
+  return picture ? pictureOf(p, token, picture) : readSparkdownExpression(p, token);
+}
+
+function pictureOf(p: LuauParserState, token: Token, parts: PictureReferenceParts): AstExpr {
+  const read = (part: SyntaxNodeLike) => p.ctx.text.slice(part.from, part.to);
+  const kindLocation = p.locationOf(parts.kind.from, parts.kind.to);
+  const nameLocation = p.locationOf(parts.name.from, parts.name.to);
+  const name = read(parts.name);
+  const base = new AstExprIndexName(token.location, new AstExprGlobal(kindLocation, read(parts.kind)), name, nameLocation, kindLocation.end, ".");
+  return new AstExprSparkdownPicture(token.location, base, name, parts.options.map(read), { name: parts.node.name, from: parts.node.from, to: parts.node.to, node: parts.node });
 }
 
 function newDefinition(p: LuauParserState, className: string, classLocation: Location, kindName: string, kindLocation?: Location): AstExpr {

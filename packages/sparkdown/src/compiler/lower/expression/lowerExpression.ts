@@ -12,6 +12,7 @@ import { IndexExpression } from "../../../inkjs/compiler/Parser/ParsedHierarchy/
 import { NullExpression } from "../../../inkjs/compiler/Parser/ParsedHierarchy/Expression/NullExpression";
 import { NumberExpression } from "../../../inkjs/compiler/Parser/ParsedHierarchy/Expression/NumberExpression";
 import { ObjectExpression } from "../../../inkjs/compiler/Parser/ParsedHierarchy/Expression/ObjectExpression";
+import { PictureExpression } from "../../../inkjs/compiler/Parser/ParsedHierarchy/Expression/PictureExpression";
 import { SingleValueExpression } from "../../../inkjs/compiler/Parser/ParsedHierarchy/Expression/SingleValueExpression";
 import {
   StashAndRereadExpression,
@@ -61,6 +62,7 @@ import {
   AstExprSparkdownDivertTarget,
   AstExprSparkdownInterpString,
   AstExprSparkdownNew,
+  AstExprSparkdownPicture,
   AstExprSparkdownRegex,
   AstExprSparkdownStoryText,
   AstExprTable,
@@ -396,6 +398,9 @@ function lowerSparkdownExpression(
       },
       ctx,
     );
+  }
+  if (expr instanceof AstExprSparkdownPicture) {
+    return new PictureExpression(expr.look);
   }
   if (expr instanceof AstExprSparkdownNew) return lowerNew(expr, source, ctx);
   if (expr instanceof AstExprSparkdownCallShorthand) {

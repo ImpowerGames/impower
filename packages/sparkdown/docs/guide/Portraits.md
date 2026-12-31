@@ -299,6 +299,20 @@ define filteredimage.mia_party {
 
 `image.mia` refers to the image asset named `mia`. The attributes are written in quotes because a bare `look.left` would be read as a table lookup inside a define. Then `[[mia_party]]` is the same as `[[mia:happy:hat:look.left]]`, and you can still adjust it: `[[mia_party:sad]]` keeps the hat and the look and changes the face, because the later choice in the `face` group wins.
 
+A definition can also hold a combination without a name of its own. After `image.` and the picture's name, write the options as a script line does. This gives a character the picture that stands beside their messages in [the built-in chat](./Streams.md#the-built-in-chat):
+
+```
+define character.MIA {
+  avatar = image.mia
+}
+
+define character.SAM {
+  avatar = image.sam:happy:hat
+}
+```
+
+`image.mia` is the picture with its resting options, and `image.sam:happy:hat` is the picture `[[sam:happy:hat]]` shows. The options stand on one line with no spaces between them. Each word of an option holds letters, digits and underscores, and a dot joins a group to its option, as in `image.sam:look.left`. A hyphen after an option subtracts, so a layer's name cannot have one.
+
 ## Several pictures of one character
 
 A name may hold `@` after its first character. The part before the first `@` says whose picture it is, and the part after it says which picture: an image file named `mia@night.svg` is the image `mia@night`, a picture of `mia`.

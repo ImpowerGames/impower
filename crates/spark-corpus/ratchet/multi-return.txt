@@ -8,3 +8,5 @@ non-last-arg-truncates-a-multi-return
 return-a-b-in-single-target-context-gives-first-value
 select-1-returns-the-last-arg
 single-target-assignment-auto-unwraps-to-first-value
+string-byte-s-returns-first-byte
+string-byte-with-negative-index-counts-from-end
