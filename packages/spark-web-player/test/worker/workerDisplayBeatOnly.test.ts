@@ -187,7 +187,7 @@ const BRANCHED_INSIDE = BRANCHED.replace(
 
 const SHARED = `layout main {
   talkbox {
-    speakername.dialogue_look #clear {
+    speakername.dialogue #clear {
       text
     }
   }
@@ -218,7 +218,7 @@ end
 layout main {
   talkbox {
     if mode then
-      content.deed #kind=title {
+      content.action #kind=title {
         text "Slot:"
       }
     else
@@ -252,7 +252,7 @@ function bump()
 end
 `,
 ).replace(
-  "  textbox {\n    if mode then",
+  "  talkbox {\n    if mode then",
   `  talkbox {
     badge {
       text "{bump()}"
@@ -299,7 +299,7 @@ const SWAPPED = `define image.HAPPY {
 }
 
 replace layout stage {
-  backdrop.actor #clear {
+  backdrop.portrait #clear {
     image
   }
 }

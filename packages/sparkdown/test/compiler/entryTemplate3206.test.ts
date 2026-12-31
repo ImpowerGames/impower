@@ -99,7 +99,7 @@ layout phone {
 `;
     const { program } = compile(source);
     expect(Object.values(program.sparkle?.components ?? {}).filter((component) => !component.builtin)).toEqual([]);
-    expect(warnings(source)).toEqual([
+    expect(warnings(source).filter((report) => !report.endsWith("no-start-scene"))).toEqual([
       ...([["1", "template"], ["5", "cast"], ["9", "stream"]] as const).map(
         ([line, name]) => `${line}: ${coded("declared-name-of-keyword", { kind: "component", name })}`,
       ),

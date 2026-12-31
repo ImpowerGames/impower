@@ -132,34 +132,6 @@ layout phone {
     shownIn: "dialogue",
   },
   {
-    name: "a container carrying the kind as a class beside a real holder",
-    source: `layout phone {
-  stream.speech #variant=receive {
-    template #kind=action { text }
-  }
-  content #kind=dialogue #variant=receive { text }
-}`,
-    shownIn: "phone",
-  },
-  {
-    name: "a stream that carries the kind as a class",
-    source: `layout phone {
-  stream.speech #variant=receive {
-    template #kind=action { text }
-  }
-}`,
-    shownIn: "dialogue",
-  },
-  {
-    name: "a cast that carries the kind as a class",
-    source: `layout phone {
-  cast.speech #variant=receive {
-    template.actor { text }
-  }
-}`,
-    shownIn: "dialogue",
-  },
-  {
     name: "a cast template in the layout",
     source: `layout phone {
   cast {

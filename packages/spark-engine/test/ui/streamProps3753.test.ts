@@ -16,7 +16,7 @@ const ACTOR = `define character.RAFFLES {
 
 const phone = (...streams: string[]) => `layout phone {
   thread {
-${streams.map((props) => `    stream ${props} {\n      template.bubble #kind=dialogue { text }\n      template.phone { text }\n    }\n`).join("")}  }
+${streams.map((props) => `    stream ${props} {\n      template.bubble #kind=dialogue { text }\n      template #kind=phone { text }\n    }\n`).join("")}  }
 }
 `;
 

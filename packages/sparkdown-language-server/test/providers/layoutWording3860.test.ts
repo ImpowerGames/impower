@@ -88,9 +88,9 @@ describe("the language server calls a piece of interface a layout (I-3860)", { t
 
   it.each([
     ["the verbs after `[[`", STORY.replace("[[open menu to settings]]", "[[@0]]")],
-    ["an element of a layout", STORY.replace("  aside #clear", "  @0\n  aside #clear")],
+    ["an element of a layout", STORY.replace("  content #clear", "  @0\n  content #clear")],
     ["an element of a layout with a slot", STORY.replace("  slot", "  @0\n  slot")],
-    ["a prop", STORY.replace("aside #clear", "aside #@0")],
+    ["a prop", STORY.replace("content #clear", "content #@0")],
     ["a name in `@showing`", `define style.box {\n  (@showing(@0)) {\n    opacity = 1\n  }\n}\n\n${STORY}`],
     ["a block at the top level", `s@0\n\n${STORY}`],
   ])("completion of %s calls no piece a view", (_label, source) => {

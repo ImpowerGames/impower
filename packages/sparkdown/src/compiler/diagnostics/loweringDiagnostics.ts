@@ -13,6 +13,7 @@ import {
 import { LANGUAGE_NAME, type DiagnosticDocument } from "../types/documentTypes";
 import structDiagnostics from "../lower/define/structSource.diagnostics.ts";
 import declarationDiagnostics from "../syntax/declarations.diagnostics.ts";
+import amendTargetDiagnostics from "../validators/statement/amendTargets.diagnostics.ts";
 import { isConfigDefineKind } from "../syntax/defineSyntax";
 import { diagnosticMarkup, report, type Reported } from "./defineDiagnostics.ts";
 import { publishedDataField, publishedPlaces, withWordedLines, wordingOfReport } from "./wordedDiagnostics";
@@ -39,6 +40,8 @@ export const PROJECT_DECIDED_CODES: ReadonlySet<string> = new Set([
   structDiagnostics["ignored-list-field"].code,
   structDiagnostics["ignored-field-in-unnamed-list"].code,
   structDiagnostics["ignored-field-beside-positions"].code,
+  amendTargetDiagnostics["amend-target"].code,
+  amendTargetDiagnostics["amend-target-with-match"].code,
 ]);
 
 export const isDecidedByProject = ({ code }: Pick<SparkDiagnostic, "code">): boolean =>

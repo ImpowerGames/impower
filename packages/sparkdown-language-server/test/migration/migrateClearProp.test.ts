@@ -182,7 +182,7 @@ describe("scripts/migrate-clear-prop.mjs", () => {
     const component = source.slice(source.indexOf("component card"), source.indexOf("layout menu"));
     expect(component).toContain("heading {\n    text\n  }");
     expect(migrateClearProp(source).text).toContain(component.replace("heading {", "heading #clear {"));
-    const lone = `${component}\nlayout panel {\n  card("A")\n}\n`;
+    const lone = `${component}\nlayout box {\n  card("A")\n}\n`;
     expect(migrateClearProp(lone)).toMatchObject({ text: lone, migrated: 0 });
   });
 
@@ -191,7 +191,7 @@ describe("scripts/migrate-clear-prop.mjs", () => {
     const chat = source.slice(source.search(/^layout chat/m), source.lastIndexOf("scene start"));
     const migrated = migrateClearProp(chat);
     expect(migrated.text).toContain("heading #clear { text }");
-    expect(migrated.text).toContain("byline #clear { text }");
+    expect(migrated.text).toContain("caption #clear { text }");
     expect(migrated.text).toContain("dialogue.bubble { text }");
     expect(migrated.text).toContain("speakername { text }");
     expect(migrated.text).toContain("dialogue { text }");
@@ -202,7 +202,7 @@ describe("scripts/migrate-clear-prop.mjs", () => {
   test("marks every element that shares a name the unwritten rule emptied, whatever its children", () => {
     const source = [
       "layout main {",
-      "  talkbox {",
+      "  textbox {",
       "    dialogue {",
       "      text",
       "    }",
@@ -210,7 +210,7 @@ describe("scripts/migrate-clear-prop.mjs", () => {
       "      text",
       "    }",
       "  }",
-      "  talkbox {",
+      "  textbox {",
       "    dialogue {",
       "      dialogue_background",
       "    }",
@@ -236,10 +236,10 @@ describe("scripts/migrate-clear-prop.mjs", () => {
     const source = [
       "layout main {",
       "  box {",
-      "    byline { text }",
+      "    caption { text }",
       "  }",
       "  shade {",
-      "    byline",
+      "    caption",
       "    title.big { title_background }",
       "  }",
       "}",
@@ -248,16 +248,16 @@ describe("scripts/migrate-clear-prop.mjs", () => {
       "  title { text }",
       "  thread {",
       "    stream {",
-      "      template.byline { caption_background }",
+      "      template.caption { caption_background }",
       "    }",
       "  }",
       "}",
       "",
     ].join("\n");
     const migrated = migrateClearProp(source);
-    expect(migrated.text).toContain("    byline #clear\n");
+    expect(migrated.text).toContain("    caption #clear\n");
     expect(migrated.text).toContain("title.big { title_background }");
-    expect(migrated.text).toContain("      template.byline { caption_background }");
+    expect(migrated.text).toContain("      template.caption { caption_background }");
     expect(migrated.migrated).toBe(3);
   });
 

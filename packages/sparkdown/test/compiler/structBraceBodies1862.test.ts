@@ -75,7 +75,7 @@ const PAIRS: {
     kind: "component",
     name: "tile",
     header: "component tile(caption) as casing",
-    body: "  box.tile {\n    text caption\n    slot\n  }\n",
+    body: "  box.wide {\n    text caption\n    slot\n  }\n",
     extra: "component casing {\n}\n",
   },
   {

@@ -136,7 +136,8 @@ describe("the guide's examples of content (I-3604)", () => {
       .filter((name) => !code.includes(`define character.${name}`))
       .map((name) => `define character.${name} {\n  name = "${name}"\n}\n\n`)
       .join("");
-    expect(found(`${people}${code}${/^scene /m.test(code) ? "" : START}`)).toEqual([]);
+    const pictures = code.includes('"ui_box') ? 'define image.ui_box { src = "https://example.com/ui_box.svg" }\n\n' : "";
+    expect(found(`${people}${pictures}${code}${/^scene /m.test(code) ? "" : START}`)).toEqual([]);
   });
 });
 

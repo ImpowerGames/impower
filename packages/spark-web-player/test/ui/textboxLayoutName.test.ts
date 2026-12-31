@@ -26,7 +26,7 @@ async function opened(source: string, name: string): Promise<DOMHarness> {
 }
 
 const HUD = `layout hud {
-  readout {
+  hud {
     text "HP"
   }
 }

@@ -132,7 +132,7 @@ end
     expect(Object.keys(beat(h).text)).toEqual(["note"]);
     expect(mounted(h)).toEqual(["note"]);
     expect(findAll(h, "textbox")).toEqual([]);
-    expect(findAll(h, "note").map(({ parent }) => parent?.name)).toEqual(["layouts", "paper"]);
+    expect(findAll(h, "content").map(({ parent }) => parent?.name)).toEqual(["paper"]);
 
     await clickToContinue(h);
     expect(beat(h).kind).toBe("dialogue");

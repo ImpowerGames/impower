@@ -193,7 +193,7 @@ describe("an edit that stops a beat writing an element with words of its own (I-
     const shown = await editsAlike(menu(second), "Which way?", [
       { find: "    * Go right\n      Went right.\n", replace: "" },
     ]);
-    expect(words(shown, "choices")).toEqual(["Go leftSecond"]);
+    expect(words(shown, "options")).toEqual(["Go leftSecond"]);
     expect(paths(shown)).toEqual([LOST]);
   }, 240_000);
 

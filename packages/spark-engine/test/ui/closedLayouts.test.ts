@@ -57,14 +57,14 @@ describe("ClosedLayouts", () => {
   test("empties the elements of a layout that opens beside one that keeps the content", () => {
     const { closed, did, catalog } = closedLayoutsOf(
       { text: { title: words("Mia") }, image: { portrait: picture("mia") } },
-      `${PHONE}layout card {
+      `${PHONE}layout tile {
   content #kind=title { text }
   portrait { image }
 }
 `,
     );
-    closed.forget([open("card")], false);
-    const placeOf = (target: string) => catalog.contentPlaces(target, "all").get("layout:card")![0];
+    closed.forget([open("tile")], false);
+    const placeOf = (target: string) => catalog.contentPlaces(target, "all").get("layout:tile")![0];
     expect(did).toEqual([
       ["layout open", [placeOf("title")]],
       ["pictures", [], [placeOf("portrait")]],

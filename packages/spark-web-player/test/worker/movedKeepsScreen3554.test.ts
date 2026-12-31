@@ -96,7 +96,7 @@ layout main {
   }
 }
 
-${STORY}`;
+${STORY.replace("[[animate textbox ", "[[animate talkbox ")}`;
 
 const STORY_BEATS = [
   "A street.",
@@ -519,8 +519,8 @@ end
     text: `layout main {
   talkbox {
     content #kind=action #clear { text }
-    content #kind=title #clear { caption.text_look "Meanwhile" }
-    subtitle #clear { outline.stroke_look "Meanwhile" }
+    content #kind=title #clear { caption.text "Meanwhile" }
+    subtitle #clear { outline.stroke "Meanwhile" }
   }
 }
 scene start
@@ -1022,7 +1022,7 @@ const markTense = (game: any) => {
   ui.reveal = () => {
     reveal();
     if (previewing === tense) {
-      ui.elements.updateElement(ui.findElements("textbox")[0], { attributes: { "data-mood": "tense" } });
+      ui.elements.updateElement(ui.findElements("talkbox")[0], { attributes: { "data-mood": "tense" } });
     }
   };
 };

@@ -300,6 +300,6 @@ scene start
 end
 `);
     expect(r.errors).toEqual([]);
-    expect(r.layout["s"]["textbox"]).toEqual({ content: { text: {} } });
+    expect(r.layout["s"]["talkbox"]).toEqual({ content: { text: {} } });
   });
 });

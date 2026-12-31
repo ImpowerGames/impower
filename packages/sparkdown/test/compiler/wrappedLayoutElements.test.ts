@@ -94,7 +94,7 @@ store best = 0
 function go()
   score = 1
 end
-component card_look(title) {
+component panel_card(title) {
   column.sheet {
     text.heading_text "{title}"
     slot
@@ -181,7 +181,7 @@ describe("an element's parts on later lines", () => {
   test("a component call, a `fill` and a parts line that ends with the block", () => {
     const wrapped = `${STATE}
 layout hud {
-  card_look("Inventory")
+  panel_card("Inventory")
     .wide
   {
     fill
@@ -197,7 +197,7 @@ layout hud {
 `;
     const oneLine = `${STATE}
 layout hud {
-  card_look("Inventory").wide {
+  panel_card("Inventory").wide {
     fill { text "filled" }
   }
   button "Go" { text "child" }
@@ -338,7 +338,7 @@ layout tail {
   });
 
   test("a fill's block may stand on a later line than its name", () => {
-    const wrapped = `component card_look(title) {
+    const wrapped = `component panel_card(title) {
   column {
     slot footer
   }
@@ -346,11 +346,11 @@ layout tail {
 }
 
 layout hud {
-  card_look("x") {
+  panel_card("x") {
     fill footer
     { text "Hi" }
   }
-  card_look("y")
+  panel_card("y")
   {
     fill footer
     {
@@ -359,7 +359,7 @@ layout hud {
   }
 }
 `;
-    const oneLine = `component card_look(title) {
+    const oneLine = `component panel_card(title) {
   column {
     slot footer
   }
@@ -367,16 +367,16 @@ layout hud {
 }
 
 layout hud {
-  card_look("x") {
+  panel_card("x") {
     fill footer { text "Hi" }
   }
-  card_look("y") {
+  panel_card("y") {
     fill footer { text "There" }
   }
 }
 `;
     expect(everything(wrapped)).toEqual(everything(oneLine));
-    const card = lowered(wrapped, "component", "card_look").tree;
+    const card = lowered(wrapped, "component", "panel_card").tree;
     expect(card.children[0].children[0]).toEqual({ kind: "slot", name: "footer" });
     expect(card.children[1]).toEqual({ kind: "slot", name: "header" });
     const [x, y] = lowered(wrapped, "layout", "hud").tree.children;

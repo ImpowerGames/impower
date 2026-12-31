@@ -159,7 +159,7 @@ const CAME: Record<string, ReturnEvent> = {
   piece: "an item came back",
   home: "a layout came back",
   settings: "a layout came back",
-  card: "a layout came back",
+  tile: "a layout came back",
 };
 
 const ALONE = ["badge", "plate", "lamp", "moon", "flag", "bare", "home", "settings", "tile"];
@@ -312,7 +312,7 @@ export class ReturnOrder extends SwapOrder<ReturnEvent> {
       moon: Number(place === "outside"),
       item: items,
       piece: items,
-      card: Number(card),
+      tile: Number(card),
       home: Number(menu === "home"),
       settings: Number(menu === "settings"),
     };

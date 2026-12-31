@@ -947,7 +947,7 @@ describe("a `for` loop with nothing to repeat empties nothing (I-3762)", () => {
     const source = story(
       `layout stage_ui {
   for n in list do
-    content.item_look #kind=action #clear={flag == (n == 2)} { text }
+    content.pack #kind=action #clear={flag == (n == 2)} { text }
   end
   content.other #kind=action #clear { text }
   content #kind=dialogue #clear { text }

@@ -118,7 +118,7 @@ describe("builtin pointer-events inheritance", () => {
   test("labelled-input widget styles declare pointer-events: auto once at the root and rely on inheritance", async () => {
     const { css } = await renderHarness(`layout main {
   column {
-    checkbox_look "C"
+    checkbox "C"
     input "I"
     radio "R"
     switch "S"
@@ -126,7 +126,7 @@ describe("builtin pointer-events inheritance", () => {
   }
 }
 `);
-    for (const name of ["checkbox_look", "input", "radio", "switch", "slider"]) {
+    for (const name of ["checkbox", "input", "radio", "switch", "slider"]) {
       const block = ruleBlock(css, `.${name}`);
       expect(block, name).toBeDefined();
       const autoMatches = block!.match(/pointer-events:\s*auto;/g) ?? [];
@@ -251,12 +251,12 @@ define style.locked {
 }
 layout main {
   column {
-    checkbox_look.prop_lock_checkbox "PL" #interactable=false #tooltip="Tip" @change={ v = event.checked }
-    checkbox_look.class_lock_checkbox.locked "CL" #tooltip="Tip" @change={ v = event.checked }
-    checkbox_look.open_checkbox "Open" @change={ v = event.checked }
-    checkbox_look.bare_checkbox @change={ v = event.checked }
-    checkbox_look.disabled_labelled_checkbox "Dis" #disabled=true
-    checkbox_look.disabled_bare_checkbox #disabled=true
+    checkbox.prop_lock_checkbox "PL" #interactable=false #tooltip="Tip" @change={ v = event.checked }
+    checkbox.class_lock_checkbox.locked "CL" #tooltip="Tip" @change={ v = event.checked }
+    checkbox.open_checkbox "Open" @change={ v = event.checked }
+    checkbox.bare_checkbox @change={ v = event.checked }
+    checkbox.disabled_labelled_checkbox "Dis" #disabled=true
+    checkbox.disabled_bare_checkbox #disabled=true
 
     input.prop_lock_input "PL" #interactable=false #tooltip="Tip" @change={ s = event.value }
     input.class_lock_input.locked "CL" #tooltip="Tip" @change={ s = event.value }
@@ -283,7 +283,7 @@ layout main {
     slider.bare_slider @input={ n = event.value }
     slider.disabled_bare_slider #disabled=true
 
-    label.checkbox_look.locked {
+    label.checkbox.locked {
       box.control.widget_author_tipped "Tipped" #tooltip="Help"
       box.control.widget_author_plain "Plain"
     }
@@ -298,7 +298,7 @@ layout main {
           return el ? getComputedStyle(el).pointerEvents : null;
         };
         const widgets: Record<string, string | null> = {};
-        for (const kind of ["checkbox_look", "input", "radio", "switch", "slider"]) {
+        for (const kind of ["checkbox", "input", "radio", "switch", "slider"]) {
           for (const prefix of ["prop_lock", "class_lock"]) {
             widgets[`${prefix}_${kind} label`] = pe(`label.${prefix}_${kind}`);
             widgets[`${prefix}_${kind} control`] = pe(`label.${prefix}_${kind} input[data-widget-control]`);
@@ -317,7 +317,7 @@ layout main {
         return widgets;
       });
 
-      for (const kind of ["checkbox_look", "input", "radio", "switch", "slider"]) {
+      for (const kind of ["checkbox", "input", "radio", "switch", "slider"]) {
         expect(result[`prop_lock_${kind} label`], `prop_lock_${kind} label`).toBe("none");
         expect(result[`prop_lock_${kind} control`], `prop_lock_${kind} control`).toBe("none");
         expect(result[`class_lock_${kind} label`], `class_lock_${kind} label`).toBe("none");

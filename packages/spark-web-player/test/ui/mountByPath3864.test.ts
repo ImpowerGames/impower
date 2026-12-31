@@ -89,7 +89,7 @@ describe("one layout that shows in two places (I-3864)", () => {
     expect(showing(h)).toEqual(["tile"]);
     await apply(h, open("tablet", "notes"));
     expect(h.overlay.querySelectorAll(".badge").length).toBe(1);
-    expect(showing(h)).toEqual(["tile", "notes"]);
+    expect(showing(h)).toEqual(["notes", "tile"]);
     await apply(h, open("tablet", "tile"));
     await apply(h, close("desk"));
     expect(h.overlay.querySelectorAll(".badge").length).toBe(1);

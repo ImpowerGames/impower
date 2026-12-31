@@ -111,7 +111,7 @@ describe("a brace body lowers as its multiline blocks", () => {
       `layout hud {
   column.panel #child_gap=8 {
     text.heading_text "Inventory"
-    row.item_look {
+    row.pack {
       image #src={icon}
       button "Use" @click=use_item
     }
@@ -132,7 +132,7 @@ describe("a brace body lowers as its multiline blocks", () => {
       `layout hud {
   column.panel #child_gap=8 {
     text.heading_text "Inventory"
-    row.item_look {
+    row.pack {
       image #src={icon}
       button "Use" @click=use_item
     }
@@ -161,11 +161,11 @@ describe("a brace body lowers as its multiline blocks", () => {
     else
       text "idle"
     end
-    for item_look in bag do
-      row.item_look {
-        image #src={item_look.icon}
-        text "{item_look.name}"
-        button "Use" @click=use_item(item_look)
+    for item in bag do
+      row.pack {
+        image #src={item.icon}
+        text "{item.name}"
+        button "Use" @click=use_item(item)
       }
     else
       text.empty "Your bag is empty."
@@ -193,11 +193,11 @@ describe("a brace body lowers as its multiline blocks", () => {
     else
       text "idle"
     end
-    for item_look in bag do
-      row.item_look {
-        image #src={item_look.icon}
-        text "{item_look.name}"
-        button "Use" @click=use_item(item_look)
+    for item in bag do
+      row.pack {
+        image #src={item.icon}
+        text "{item.name}"
+        button "Use" @click=use_item(item)
       }
     else
       text.empty "Your bag is empty."
@@ -230,7 +230,7 @@ describe("a brace body lowers as its multiline blocks", () => {
     const [ifNode, forNode, matchNode] = column.children;
     expect(ifNode.branches[1].children[0].children[0].tag).toBe("text");
     expect(ifNode.else[0].tag).toBe("text");
-    expect(forNode.children[0].classes).toEqual(["item_look"]);
+    expect(forNode.children[0].classes).toEqual(["pack"]);
     expect(forNode.children[0].children.map((c: any) => c.tag)).toEqual([
       "image",
       "text",
@@ -440,14 +440,14 @@ describe("one-line blocks", () => {
   test("attribute values nest calls three deep and bindings four deep", () => {
     const text = `layout hud {
   row {
-    button "Go" @click=use(item_look, max(1, min(2, x))) .wide
+    button "Go" @click=use(item, max(1, min(2, x))) .wide
     text #x={ {a = {b = {c = 1}}} } "after"
   }
 }
 `;
     const [button, label] = lowered(text, "layout", "hud").tree.children[0].children;
     expect(button.events[0].handler.binding.source).toBe(
-      "use(item_look, max(1, min(2, x)))",
+      "use(item, max(1, min(2, x)))",
     );
     expect(button.classes).toEqual(["wide"]);
     expect(label.props.x.binding.source).toBe("{ {a = {b = {c = 1}}} }");
@@ -677,10 +677,10 @@ describe("indentation inside a brace block", () => {
   const BODY = [
     "  column.panel #child_gap=8 {",
     "    text.heading_text \"Inventory\"",
-    "    for item_look in bag do",
-    "      row.item_look {",
-    "        image #src={item_look.icon}",
-    "        text \"{item_look.name}\"",
+    "    for item in bag do",
+    "      row.pack {",
+    "        image #src={item.icon}",
+    "        text \"{item.name}\"",
     "      }",
     "    else",
     "      text.empty \"Empty\"",
@@ -762,8 +762,8 @@ layout after {
   test("a missing `end` inside a block is reported and the next declaration compiles", () => {
     const text = `layout hud {
   column {
-    for item_look in bag do
-      text "{item_look}"
+    for item in bag do
+      text "{item}"
   }
   text "after column"
 }
@@ -785,7 +785,7 @@ layout after {
     expect(lowered(text, "layout", "after").tree.children[0].tag).toBe("text");
   });
 
-  test("an indented header, a `-` item_look and a block with no element are invalid", () => {
+  test("an indented header, a `-` item and a block with no element are invalid", () => {
     const text = `layout hud {
   column {
     - text

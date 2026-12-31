@@ -517,7 +517,7 @@ describe("a composed beat's writes keep their place in its structure (#1820)", (
     await untilShown(h.overlay);
 
     expect(h.overlay.querySelector(".panel :is(.content[data-kind=dialogue], .dialogue > .content) > .text")?.textContent).toBe("HUD label");
-    expect(h.overlay.querySelector(".textbox :is(.content[data-kind=dialogue], .dialogue > .content) > .text")?.textContent).toBe("Hello.");
+    expect(h.overlay.querySelector(".talkbox :is(.content[data-kind=dialogue], .dialogue > .content) > .text")?.textContent).toBe("Hello.");
   });
 });
 

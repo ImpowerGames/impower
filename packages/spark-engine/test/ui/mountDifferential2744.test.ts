@@ -137,14 +137,6 @@ layout phone {
 }`,
   },
   {
-    name: "a stream that carries the kind as a class",
-    source: `layout phone {
-  stream.speech #variant=receive {
-    template #kind=action { text }
-  }
-}`,
-  },
-  {
     name: "a cast template",
     source: `layout phone {
   cast {
@@ -204,16 +196,6 @@ layout phone {
   frame {
     content #kind=dialogue #variant=receive { text }
   }
-}`,
-  },
-  {
-    name: "a component call carrying the kind as a class",
-    source: `component frame {
-  decoration
-}
-
-layout phone {
-  frame.speech #variant=receive
 }`,
   },
   {

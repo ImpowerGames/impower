@@ -90,8 +90,8 @@ const BODIES: Record<string, { name: string; reads: string; fails?: string }> = 
   framing: { name: "lamp", reads: "zoom = 2", fails: "zoom = -2" },
   morph: { name: "lamp", reads: 'blend = "fade"', fails: 'method = "nope"\n  speed = 2' },
   texteffect: { name: "lamp", reads: "timing { duration = 2 }", fails: "speed = 2" },
-  layout: { name: "main", reads: "stage" },
-  component: { name: "tile", reads: "stage" },
+  layout: { name: "main", reads: "playfield" },
+  component: { name: "tile", reads: "playfield" },
 };
 
 const TREES: ReadonlySet<string> = new Set(["layout", "component"]);

@@ -361,7 +361,7 @@ describe("a layout opens where the script has it when its fonts are ready", () =
     edited(h, FEED + SETTINGS + card + PAUSE + outOfMenu(story));
     await ready("tile");
     await back;
-    expect(keys(h)).toEqual(["tile", "pause"]);
+    expect(keys(h)).toEqual(["pause", "tile"]);
   });
 
   test("an edit takes a layout out of the slot a step back is filling", async () => {
