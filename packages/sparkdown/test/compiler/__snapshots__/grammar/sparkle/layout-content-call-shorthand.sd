@@ -1,5 +1,5 @@
 layout hud {
-  stage {
+  board {
     text "Cry: {{shout}} now"
     label "Sum: {{ fmt(hp, max_hp) }}"
     note "escaped \{brace\} stays"

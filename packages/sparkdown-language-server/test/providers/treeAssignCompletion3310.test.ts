@@ -28,7 +28,7 @@ describe("completion in a tree body offers no `name = ` line (I-3310)", () => {
       `${keyword} hud {\n  row {\n    te@0\n  }\n}\n`,
       `${keyword} hud {\n  row {\n    image@0\n  }\n}\n`,
       `${keyword} hud {\n  row { text "x"; @0 }\n}\n`,
-      `${keyword} hud {\n  stage {\n    backdrop {\n      @0\n    }\n  }\n}\n`,
+      `${keyword} hud {\n  playfield {\n    backdrop {\n      @0\n    }\n  }\n}\n`,
     ]) {
       expect(assigns(`${PROJECT}\n${body}`), body).toEqual([]);
     }

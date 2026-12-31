@@ -3,7 +3,7 @@ import { createHarness, flushMicrotasks } from "./harness/uiTestHarness";
 import { partsOf } from "../harness/markedParts";
 
 const LAYOUTS = `layout main {
-  textbox { content #kind=dialogue { text } }
+  talkbox { content #kind=dialogue { text } }
 }
 layout menu { text "Menu" }
 `;

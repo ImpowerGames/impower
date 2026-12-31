@@ -17,7 +17,7 @@ layout phone {
   }
 }
 
-layout radio {
+layout poll {
   content #kind=dialogue #variant=receive {
     text
   }

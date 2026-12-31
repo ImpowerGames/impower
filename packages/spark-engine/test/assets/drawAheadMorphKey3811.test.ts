@@ -64,7 +64,7 @@ define config.ui {
 }
 
 replace layout textbox {
-  textbox {
+  talkbox {
     box { image }
     slot { dialogue | action | title | heading | transitional | exchange }
   }

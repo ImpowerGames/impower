@@ -327,10 +327,10 @@ end
   });
 
   for (const swap of [
-    "[[close box]] [[open box to b]]",
+    "[[close panel]] [[open panel to b]]",
   ]) {
     test(`forgets an outer layout's picture when ${swap} takes that layout down and brings it back`, async () => {
-      const h = await start(`layout box {
+      const h = await start(`layout panel {
   ribbon { image }
   slot { a | b }
 }
@@ -338,7 +338,7 @@ layout a { note { text } }
 layout b { word { text } }
 
 scene start
-  [[open box to a]] [[show ribbon SEAL]] First.
+  [[open panel to a]] [[show ribbon SEAL]] First.
   ${swap} Second.
 end
 `);
@@ -582,7 +582,7 @@ end
   });
 
   test("keeps the picture of an outer layout that stays while its slot's layouts take turns", async () => {
-    const h = await start(`layout box {
+    const h = await start(`layout panel {
   ribbon { image }
   slot { dialogue | action }
 }
@@ -590,7 +590,7 @@ layout dialogue { content #clear { text } }
 layout action { content #clear { text } }
 
 scene start
-  [[open box]] HERO: First.
+  [[open panel]] HERO: First.
   [[show ribbon SEAL]]
   HERO: Second.
   Third.

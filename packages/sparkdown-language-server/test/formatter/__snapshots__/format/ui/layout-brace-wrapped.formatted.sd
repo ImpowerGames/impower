@@ -15,7 +15,7 @@ layout popup {
   }
   column {
     text
-      .title
+      .brand
       "Inventory"
     button "Go" @click={
       if score > 0 then

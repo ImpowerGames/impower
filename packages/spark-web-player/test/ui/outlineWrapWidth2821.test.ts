@@ -76,7 +76,7 @@ end
 `;
 
 const TITLE_AND_SUBTITLE = `layout main {
-  column.card {
+  column.tile {
     stroke "Title words"
     text "Title words"
     text "Subtitle words"
@@ -187,7 +187,7 @@ test("two outlined texts in one parent each keep their own outline", async () =>
 }, 60_000);
 
 test("an outline stays on its own text when a text without an outline follows", async () => {
-  const { strokes, texts } = await drawn(TITLE_AND_SUBTITLE, ".card", DESKTOP);
+  const { strokes, texts } = await drawn(TITLE_AND_SUBTITLE, ".tile", DESKTOP);
   expect(texts.map((letters) => letters.length)).toEqual([10, 13]);
   expect(strokes).toEqual(texts.slice(0, 1));
 }, 60_000);

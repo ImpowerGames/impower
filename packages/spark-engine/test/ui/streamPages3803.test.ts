@@ -304,7 +304,7 @@ describe("a page turn of a stream with `#swap=wait` (#3803)", () => {
   const WENT_ON = "MIA [receive]: one >\n[[clear phone]] <speed=0>They look up. >>";
   const ACTION = {
     stream: "#swap=wait",
-    beside: "content #kind=action #clear { text }\n    choices { choice { text } }",
+    beside: "content #kind=action #clear { text }\n    options { choice { text } }",
     extra: 'define audio.beep {\n  src = "https://example.com/beep.wav"\n}',
   };
   const endLeaves = (h: UIHarness) => wire(h.messages).filter((m) => m?.method === "ui/end-leave");

@@ -20,7 +20,7 @@ layout main {
   content #kind=action #clear {
     text
   }
-  textbox {
+  talkbox {
     speakerinfo {
       speakername #clear {
         text

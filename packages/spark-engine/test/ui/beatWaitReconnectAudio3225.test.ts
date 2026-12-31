@@ -35,7 +35,7 @@ define image.SPRITE {
 }
 
 layout main {
-  textbox {
+  talkbox {
     speakerinfo {
       speakername #clear {
         text

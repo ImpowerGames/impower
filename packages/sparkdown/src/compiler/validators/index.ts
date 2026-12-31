@@ -21,6 +21,7 @@ export { type DefinedTarget } from "./opaque/definitionReadings";
 export { picturedCharacters } from "./picturedCharacters";
 export { resolveSelector } from "./resolveSelector";
 export { REDEFINITION_CODES } from "./statement/redefinitions";
+export { UNIQUE_NAME_CODES } from "./statement/uniqueNames";
 export { default as startSceneDiagnostics } from "./statement/startScene.diagnostics.ts";
 export {
   kindSetByNew,

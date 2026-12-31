@@ -110,8 +110,8 @@ describe("a brace body lowers as its multiline blocks", () => {
     const indented = lowered(
       `layout hud {
   column.panel #child_gap=8 {
-    text.title "Inventory"
-    row.item {
+    text.heading_text "Inventory"
+    row.pack {
       image #src={icon}
       button "Use" @click=use_item
     }
@@ -131,8 +131,8 @@ describe("a brace body lowers as its multiline blocks", () => {
     const braced = lowered(
       `layout hud {
   column.panel #child_gap=8 {
-    text.title "Inventory"
-    row.item {
+    text.heading_text "Inventory"
+    row.pack {
       image #src={icon}
       button "Use" @click=use_item
     }
@@ -162,7 +162,7 @@ describe("a brace body lowers as its multiline blocks", () => {
       text "idle"
     end
     for item in bag do
-      row.item {
+      row.pack {
         image #src={item.icon}
         text "{item.name}"
         button "Use" @click=use_item(item)
@@ -194,7 +194,7 @@ describe("a brace body lowers as its multiline blocks", () => {
       text "idle"
     end
     for item in bag do
-      row.item {
+      row.pack {
         image #src={item.icon}
         text "{item.name}"
         button "Use" @click=use_item(item)
@@ -230,7 +230,7 @@ describe("a brace body lowers as its multiline blocks", () => {
     const [ifNode, forNode, matchNode] = column.children;
     expect(ifNode.branches[1].children[0].children[0].tag).toBe("text");
     expect(ifNode.else[0].tag).toBe("text");
-    expect(forNode.children[0].classes).toEqual(["item"]);
+    expect(forNode.children[0].classes).toEqual(["pack"]);
     expect(forNode.children[0].children.map((c: any) => c.tag)).toEqual([
       "image",
       "text",
@@ -328,17 +328,17 @@ describe("dotted classes", () => {
     expect(Object.keys(lowered(spaced, "layout", "hud").struct)).toEqual(
       expect.arrayContaining(["choice 0", "mask shadow_1", "row a b"]),
     );
-    const after = `layout hud {\n  column {\n    image @click=go .b\n    text #w=1 --[[ c ]] .h1 "Hi"\n  }\n}\n`;
-    const before = `layout hud {\n  column {\n    image.b @click=go\n    text.h1 #w=1 "Hi"\n  }\n}\n`;
+    const after = `layout hud {\n  column {\n    image @click=go .b\n    text #w=1 --[[ c ]] .big "Hi"\n  }\n}\n`;
+    const before = `layout hud {\n  column {\n    image.b @click=go\n    text.big #w=1 "Hi"\n  }\n}\n`;
     expect(lowered(after, "layout", "hud").struct).toEqual(lowered(before, "layout", "hud").struct);
-    expect(lowered(after, "layout", "hud").struct.column).toEqual({ "image b": {}, "text h1": "Hi" });
+    expect(lowered(after, "layout", "hud").struct.column).toEqual({ "image b": {}, "text big": "Hi" });
   });
 
   test("a dotted class is no longer warned about", () => {
     for (const source of [
       `replace layout main {\n  row.hud #gap=12 {\n    text "x"\n  }\n}\n`,
-      `replace layout main {\n  text.title "Hi"\n}\n`,
-      `replace layout main {\n  row.hud #gap=12 { text.title "x" }\n}\n`,
+      `replace layout main {\n  text.heading_text "Hi"\n}\n`,
+      `replace layout main {\n  row.hud #gap=12 { text.heading_text "x" }\n}\n`,
     ]) {
       expect(diagnosticsOf(source)).toEqual([]);
     }
@@ -676,9 +676,9 @@ layout e {
 describe("indentation inside a brace block", () => {
   const BODY = [
     "  column.panel #child_gap=8 {",
-    "    text.title \"Inventory\"",
+    "    text.heading_text \"Inventory\"",
     "    for item in bag do",
-    "      row.item {",
+    "      row.pack {",
     "        image #src={item.icon}",
     "        text \"{item.name}\"",
     "      }",

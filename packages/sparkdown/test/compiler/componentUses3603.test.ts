@@ -246,7 +246,7 @@ layout phone {
   spoken #variant=receive
 }
 
-layout radio {
+layout poll {
   spoken #variant=receive
 }
 `;
@@ -263,7 +263,7 @@ layout phone {
   box.note #variant=receive { text }
 }
 
-layout radio {
+layout poll {
   box.note #variant=receive { text }
 }
 `;

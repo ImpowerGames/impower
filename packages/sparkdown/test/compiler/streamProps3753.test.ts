@@ -161,7 +161,7 @@ describe("the settings a `stream` element takes as props (I-3753)", () => {
       "a stream's template": `layout phone {\n  stream {\n    template #kind=dialogue ${props} { text }\n  }\n}\n`,
       "a cast's template": `layout phone {\n  cast {\n    template.actor ${props} { portrait { image } }\n  }\n}\n`,
       "an element inside a template": `layout phone {\n  stream {\n    template #kind=dialogue {\n      line ${props} { text }\n    }\n  }\n}\n`,
-      "a textstream": `layout phone {\n  textstream ${props} { text }\n}\n`,
+      "a textstream": `layout phone {\n  textstream_part ${props} { text }\n}\n`,
       "an element in an `if`": `store open = true\nlayout phone {\n  if open then\n    thread ${props} { text }\n  end\n}\n`,
       "a component's element": `component thread() {\n  panel ${props} {\n    slot\n  }\n}\n`,
       "an outer layout's element": `layout shell {\n  frame ${props} {\n    slot { page }\n  }\n}\nlayout page {\n  text "Page"\n}\n`,

@@ -44,9 +44,8 @@ component stat_row(label, value) {
 }
 ```
 
-> Pick class names of your own (`stat_name`, `amount`, `sheet_line`). A class named
-> after something built in, such as `title` or `caption`, also gets what the
-> engine gives that name.
+A component, a layout and a class cannot share a name; [One name for one
+thing](./Layouts.md#one-name-for-one-thing) gives the rule.
 
 Call it with arguments in parentheses:
 
@@ -98,7 +97,7 @@ you show it, because text that reads a parameter with no value is an error:
 
 ```sparkdown
 component note(title) {
-  box.note {
+  box.paper {
     if title then
       text.note_title "{title}"
     end

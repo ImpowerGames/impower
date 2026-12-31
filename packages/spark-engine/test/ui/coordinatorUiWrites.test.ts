@@ -19,7 +19,7 @@ replace layout stage {
   }
 }
 layout main {
-  textbox {
+  talkbox {
     speakerinfo {
       speakername #clear {
         text

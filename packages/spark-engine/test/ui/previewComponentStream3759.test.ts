@@ -180,14 +180,14 @@ ${layout('thread("receive")')}`,
 
   test("a cast inside one shows the character in the template play shows", async () => {
     const source = script(
-      `component stage(name) {
+      `component playfield(name) {
   cast {
     template.other { portrait { image } }
     template.mine #speaker={name} { portrait { image } }
   }
 }
 ${layout(
-  `stage(other)
+  `playfield(other)
   stream { template #kind=dialogue { text } }`,
   "main",
 )}`,

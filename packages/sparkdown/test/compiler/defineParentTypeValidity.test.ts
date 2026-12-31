@@ -117,19 +117,19 @@ define character.companion {
   test.each(["style", "component", "animation", "theme", "morph", "layout"])(
     "does not accept a structural %s instance as an OOP parent",
     (keyword) => {
-      const headers: Record<string, string> = { component: "component card", layout: "layout card" };
+      const headers: Record<string, string> = { component: "component tile", layout: "layout tile" };
       const diagnostics = diagnosticsFor(
-        `${headers[keyword] ?? `define ${keyword}.card`} {\n}\ndefine character.O as card {\n  name = "Orion"\n}\n`,
+        `${headers[keyword] ?? `define ${keyword}.tile`} {\n}\ndefine character.O as tile {\n  name = "Orion"\n}\n`,
       );
-      expect(missingParent(diagnostics, "character", "card")).toBe(true);
+      expect(missingParent(diagnostics, "character", "tile")).toBe(true);
     },
   );
 
   test("accepts an actual define even when a structural instance shares its name", () => {
     const diagnostics = diagnosticsFor(
-      'define style.card {\n}\ndefine character.card {\n  store trust = 0\n}\ndefine character.O as card {\n  name = "Orion"\n}\n',
+      'define style.tile {\n}\ndefine character.tile {\n  store trust = 0\n}\ndefine character.O as tile {\n  name = "Orion"\n}\n',
     );
-    expect(missingParent(diagnostics, "character", "card")).toBe(false);
+    expect(missingParent(diagnostics, "character", "tile")).toBe(false);
   });
 
   test.each([true, false])("only accepts a parent from a participating script (in the project's folder: %s)", (included) => {

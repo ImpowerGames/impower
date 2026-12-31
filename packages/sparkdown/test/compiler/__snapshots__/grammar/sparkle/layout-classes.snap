@@ -25,7 +25,7 @@ sparkdown [0..161]
  │   │       │   ├─ LuauSparkleElement [16..158]
  │   │       │   │   ├─ LuauSparkleElement_begin [16..21]
  │   │       │   │   │   └─ LuauSparkleElement_begin_c1 [16..21]
- │   │       │   │   │       └─ LuauSparkleElementName [16..21]: "stage"
+ │   │       │   │   │       └─ LuauSparkleElementName [16..21]: "board"
  │   │       │   │   ├─ LuauSparkleElement_content [21..158]
  │   │       │   │   │   ├─ LuauSparkleElementAssign [21..22]
  │   │       │   │   │   │   └─ LuauSparkleElementAssign_c1 [21..22]
@@ -63,7 +63,7 @@ sparkdown [0..161]
  │   │       │   │   │       │   │   │           │   ├─ LuauSparkleElementClass_c1 [50..51]
  │   │       │   │   │       │   │   │           │   │   └─ LuauSparkleClassDot [50..51]: "."
  │   │       │   │   │       │   │   │           │   └─ LuauSparkleElementClass_c2 [51..56]
- │   │       │   │   │       │   │   │           │       └─ LuauSparkleClassName [51..56]: "title"
+ │   │       │   │   │       │   │   │           │       └─ LuauSparkleClassName [51..56]: "brand"
  │   │       │   │   │       │   │   │           ├─ RequiredWhitespace [56..57]: " "
  │   │       │   │   │       │   │   │           └─ LuauElementContentStringPlain [57..68]
  │   │       │   │   │       │   │   │               ├─ LuauElementContentStringPlain_c1 [57..58]
