@@ -141,6 +141,22 @@ describe("the searches", () => {
     expect(ids(tree.findElements("title"))).toEqual([staying.id, inside.id]);
   });
 
+  test("a numbered write keeps to its element while that one is inside one that is leaving (I-5016)", () => {
+    const { tree, root, add, ids, leaving } = treeOf();
+    const going = add(root, "panel");
+    const staying = add(root, "title");
+    const inside = add(going, "title");
+    const [first, second] = tree.searchForAll(root, "title");
+    leaving.add(going);
+    const written = (target: string, leaves?: "skip" | "keep") => ids(tree.textElements(target, "all", leaves));
+    expect([first, second].map((el) => written(`title#${[first, second].indexOf(el)}`))).toEqual(
+      [first, second].map((el) => (el === inside ? [] : [staying.id])),
+    );
+    expect(["title#0", "title#1"].map((target) => written(target, "keep"))).toEqual([[first!.id], [second!.id]]);
+    expect(written("title")).toEqual([staying.id]);
+    expect(written("title", "keep")).toEqual([first!.id, second!.id]);
+  });
+
   test("a write reaches nothing inside a stream or a cast, and an entry's own search does", () => {
     const { tree, root, add, ids } = treeOf();
     const stream = add(root, "stream");

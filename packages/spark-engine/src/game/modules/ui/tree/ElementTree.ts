@@ -21,6 +21,8 @@ import { isPagePlace, PAGE } from "../types/PageState";
 import type { TextReasonRule } from "../types/TextReason";
 import type { LiveClears } from "../utils/liveClears";
 
+export type LeavingRead = "skip" | "keep";
+
 export const holdsContent = (el: Element): boolean => el.name.split(" ").some((c) => CONTENT_TAGS.has(c));
 
 const isChoice = (target: string): boolean => target.split(" ")[0] === "choice";
@@ -420,7 +422,11 @@ export class ElementTree {
     );
   }
 
-  writeCandidates(name: string, names: NamesRead = "line"): Element[] {
+  insideLeaving(el: Element): boolean {
+    return this._insideLeaving(el);
+  }
+
+  writeCandidates(name: string, names: NamesRead = "line", leaving: LeavingRead = "skip"): Element[] {
     return this._root
       ? this.named(this.searchForAll(this._root, name), name, names).filter(
           (el) =>
@@ -431,7 +437,7 @@ export class ElementTree {
               this.isPage(el) ||
               this.insideStream(el) ||
               this.insideCast(el) ||
-              this._insideLeaving(el)
+              (leaving === "skip" && this._insideLeaving(el))
             ),
         )
       : [];
@@ -442,18 +448,19 @@ export class ElementTree {
     writes = false,
     admit?: (el: Element) => boolean,
     names: NamesRead = "line",
+    leaving: LeavingRead = "skip",
   ): Element[] {
     const [name, instance] = target.split("#");
     const found: Element[] = [];
     if (this._root && name) {
       const elements = writes
-        ? this.writeTargets(this.writeCandidates(name, names), name, true, admit)
+        ? this.writeTargets(this.writeCandidates(name, names, instance ? "keep" : leaving), name, true, admit)
         : this.writeTargets(this.searchForAll(this._root, name, found).filter((el) => !this._insideLeaving(el)), name, false);
       if (instance) {
         const instanceIndex = Number(instance);
         if (Number.isInteger(instanceIndex) && instanceIndex >= 0) {
           const element = elements.at(instanceIndex);
-          if (element) {
+          if (element && !(writes && leaving === "skip" && this._insideLeaving(element))) {
             return [element];
           }
         }
@@ -468,11 +475,11 @@ export class ElementTree {
     return this._root ? this.searchForAll(this._root, name).filter((el) => el.name === name) : [];
   }
 
-  textElements(target: string, names: NamesRead = "line"): Element[] {
+  textElements(target: string, names: NamesRead = "line", leaving: LeavingRead = "skip"): Element[] {
     if (target.includes("#")) {
-      return this.findElements(target, true, undefined, names);
+      return this.findElements(target, true, undefined, names, leaving);
     }
-    const candidates = this.writeCandidates(target, names);
+    const candidates = this.writeCandidates(target, names, leaving);
     const settled = candidates.some((el) => this.isNamed(el, target) && !this.limited(el));
     return candidates.filter((el) => this.isNamed(el, target) || (!settled && !holdsContent(el)));
   }
@@ -493,8 +500,13 @@ export class ElementTree {
       : this.findElements(target, true, (el) => this.admits(el, line, target));
   }
 
-  clearReach(target: string, reach: TextReasonRule["reach"], line: LineLabels | undefined): Element[] {
-    const elements = this.textElements(target);
+  clearReach(
+    target: string,
+    reach: TextReasonRule["reach"],
+    line: LineLabels | undefined,
+    leaving: LeavingRead = "skip",
+  ): Element[] {
+    const elements = this.textElements(target, "line", leaving);
     if (reach === "name") {
       return elements;
     }
