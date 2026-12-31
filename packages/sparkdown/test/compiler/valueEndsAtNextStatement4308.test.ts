@@ -297,7 +297,7 @@ describe("an `else` or `elseif` after an `if` expression's else value", () => {
 
 describe("what stays as it is", () => {
   test("an operator that waits for its operand, and a word that is a name", () => {
-    for (const line of ["local s = b >c", "local s = b <c", "if b >c then n = 1 end", "s = b + c n = 1", "s = b < c >n", "s = b :: number > c n = 1", "s = b :: Box<number> >n", "type = 2", "s = type(b)", "s = b type = 2", "s = type b = 1", "s = --[[c]]b", "s = t[1]--[[c]].k", "local s, --[[c]]r = 1, 2"]) {
+    for (const line of ["local s = b >c", "local s = b <c", "if b >c then n = 1 end", "s = b + c n = 1", "s = b < c >n", "s = b :: number > c n = 1", "s = b :: Box<number> >n", "s = b :: Box<>n = 1", "type = 2", "s = type(b)", "s = b type = 2", "s = type b = 1", "s = --[[c]]b", "s = t[1]--[[c]].k", "local s, --[[c]]r = 1, 2"]) {
       expect(extentProblems(line), line).toEqual([]);
     }
   });
@@ -321,6 +321,11 @@ describe("what stays as it is", () => {
       const last = story.resolveInner(from + line.length, -1);
       expect(last.name, `${written}${line}`).not.toMatch(/^(?:Word|TextChunk|Punctuation)$/);
     }
+  });
+
+  test.each(['n = "x"He left.', "n = (1)He left.", "n = if b then 1 else (2)He left.", "n = 1 He left."])("a word that begins no statement after a story line's assignment is an error: %s", (line) => {
+    const text = `${STORES}scene start\n  ${line}\nend\n`;
+    expect(new LuauUnitCompile(text, NOT_SYNTAX_IN_STORY).cold.map((report) => report.text)).toContainEqual(expect.stringContaining("Incomplete statement"));
   });
 
   test("a number directly before a word is a malformed number", () => {

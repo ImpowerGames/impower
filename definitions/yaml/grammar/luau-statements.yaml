@@ -512,7 +512,7 @@ variables:
   # lookaround: as for `LUAU_STATEMENT_GLUED_TO_VALUE`, on a story line, where the same declaration or assignment ends in a type or in a value.
   AFTER_LUAU_CLOSED_TYPE_OR_VALUE: (?<={{LUAU_CLOSED_TYPE_OR_VALUE_BEHIND}})(?<!{{LUAU_COMMENT_CLOSE_BEHIND}})
 
-  # lookaround: as for `LUAU_STATEMENT_AFTER_TYPE`, on a story line. `Action` reads a word that no declaration holds as story text, so a declaration there ends only at a word that begins a statement, and keeps any other as its unread text, as it does after a space.
+  # lookaround: as for `LUAU_STATEMENT_AFTER_TYPE`, on a story line. `Action` reads a word that no declaration or assignment holds as story text, so one there ends only at a word that begins a statement, and keeps any other as its unread text, as it does after a space.
   LUAU_STORY_STATEMENT_AFTER_TYPE: (?<={{LUAU_VALUE_LAST_CHARACTER}})(?={{LUAU_STORY_STATEMENT_START}}){{AFTER_LUAU_CLOSED_TYPE_OR_VALUE}}
 
   LUAU_STORY_CALL_OR_KEYWORD:
@@ -695,7 +695,6 @@ variables:
     - (?={{WS}}*;)
     - (?={{WS}}*[)\]}])
     - (?={{WS}}+{{LUAU_STATEMENT_AFTER_VALUE}})
-    - '{{LUAU_STATEMENT_GLUED_TO_VALUE}}'
     - $
     - '{{LUAU_COLUMN_0_LINE_START}}'
 
@@ -791,6 +790,7 @@ repository:
     ]
     end:
       - '{{LUAU_REASSIGNMENT_END}}'
+      - '{{LUAU_STATEMENT_GLUED_TO_VALUE}}'
       - (?<=^{{WS}}*)(?={{LUAU_LIST_LINE_START_STATEMENT}})
     stopBefore:
       - '{{LUAU_GLUED_KEYWORD}}'
@@ -809,6 +809,7 @@ repository:
     end:
       - (?<#LuauSparkdownCommentClose>{{LUAU_COMMENT_CLOSE_BEFORE_CODE}})
       - '{{LUAU_REASSIGNMENT_END}}'
+      - '{{LUAU_STORY_STATEMENT_AFTER_TYPE}}'
       - '{{LUAU_DIVERT_AFTER_VALUE}}'
     stopBefore:
       - '{{LUAU_GLUED_KEYWORD}}'
