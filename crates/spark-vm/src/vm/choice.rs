@@ -1371,6 +1371,48 @@ mod tests {
     }
 
     #[test]
+    fn a_function_that_raised_a_choice_knows_where_it_began_to_write_once_text_before_it_went() {
+        let story = |tag: &str, before: usize| {
+            let mut story = Packed::new();
+            for time in 0..before {
+                let other = Statement::new(&[Code::text("Other."), Code::Newline]);
+                story.add_scene(Scene::named(&alloc::format!("other{time}"), &[other]));
+            }
+            story.scene(&[Statement::new(&[
+                Code::BeginTag,
+                Code::text(tag),
+                Code::call("f", 0),
+                Code::Pop,
+                Code::EndTag,
+                Code::Newline,
+            ])]);
+            let returning = Statement::new(&[Code::Void, Code::Return]);
+            let body = [choose(&[("", FALLBACK)]), returning];
+            story.function(Function::named("f").statements(&body));
+            story
+        };
+        let began = |vm: &Vm<Silent>| {
+            let offers = vm.story.choices.offers.iter();
+            let began = offers.map(|offer| offer.frames.output_start());
+            began.collect::<Vec<_>>()
+        };
+        let was = story("was", 40);
+        let mut vm = vm(&was);
+        let options = RunOptions {
+            steps: Some(5),
+            ..RunOptions::default()
+        };
+        assert_eq!(vm.run(&options).stop, Stop::StepLimit);
+        assert_eq!(began(&vm), [Some(2)]);
+        let snapshot = vm.capture(SnapshotKind::Keyframe);
+
+        vm.set_program(&story("now", 0).pack_anew(&was)).unwrap();
+        vm.restore(snapshot, Placement::Translated).unwrap();
+
+        assert_eq!(began(&vm), [Some(0)]);
+    }
+
+    #[test]
     fn a_statement_that_raises_choices_without_end_raises_an_overflow() {
         let forever = [
             Code::Choice {

@@ -798,6 +798,8 @@ struct Writer {
     exported: BTreeMap<u32, i32>,
     sequences: Vec<Row>,
     chunks: Vec<Vec<i32>>,
+    /// How many choices each of the chunks raises.
+    choices: Vec<usize>,
     initialization: Vec<u32>,
 }
 
@@ -870,6 +872,9 @@ impl Writer {
         for statement in statements {
             let chunk = self.chunks.len();
             self.chunks.push(Vec::new());
+            let raised = statement.code.iter();
+            let raised = raised.filter(|code| matches!(code, Code::Choice { .. }));
+            self.choices.push(raised.count());
             let chunk_id = u32::try_from(chunk + 1).unwrap_or(u32::MAX);
             if let Some(row) = self.sequences.get_mut(id) {
                 row.chunks.push(chunk_id);
@@ -1164,8 +1169,9 @@ impl Writer {
         let parts: Vec<(u32, Vec<u8>)> = self
             .chunks
             .iter()
+            .zip(&self.choices)
             .zip(1_u32..)
-            .filter_map(|(chunk, id)| Some((id, heads(*chunk.get(3)?)?)))
+            .filter_map(|((chunk, choices), id)| Some((id, parts_of(*choices, *chunk.get(3)?)?)))
             .collect();
         let count_ids: Vec<Vec<u8>> = (0..symbols)
             .map(|id| words(&[i32::try_from(id).unwrap_or(i32::MAX)]))
@@ -1214,12 +1220,18 @@ impl Writer {
     }
 }
 
-/// The parts of a statement with `blocks` blocks, each headed by a part of the statement of its own, or `None` for one with no block.
-fn heads(blocks: i32) -> Option<Vec<u8>> {
-    if blocks == 0 {
+/// The parts of a statement that raises `choices` choices and has `blocks` blocks, each headed by a part of its own, or `None` for one with neither.
+fn parts_of(choices: usize, blocks: i32) -> Option<Vec<u8>> {
+    if choices == 0 && blocks == 0 {
         return None;
     }
-    let mut parts = words(&[0, 0, 0, blocks]);
+    let choices = i32::try_from(choices).unwrap_or(i32::MAX);
+    let mut parts = words(&[0, 0, choices]);
+    for choice in 0..choices {
+        parts.extend(text(format!("{choice:x}").as_bytes()));
+        parts.extend(words(&[-1, -1]));
+    }
+    parts.extend(words(&[blocks]));
     for block in 0..blocks {
         parts.extend(text(format!("{block:x}").as_bytes()));
         parts.extend(words(&[-1, block]));
