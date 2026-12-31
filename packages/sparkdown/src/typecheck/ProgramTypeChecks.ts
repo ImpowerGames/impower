@@ -7,7 +7,7 @@ import {
   type AnalysisStats,
   type SparkdownAnalysisResult,
 } from "../compiler/typecheck/bridge/SparkdownAnalysis";
-import { report } from "../compiler/diagnostics/defineDiagnostics.ts";
+import { inPlainText, report } from "../compiler/diagnostics/defineDiagnostics.ts";
 import { publishedReport } from "../compiler/diagnostics/wordedDiagnostics";
 import type { Range, Reported, SparkDiagnostic } from "../compiler/types/diagnosticTypes";
 import { LANGUAGE_NAME } from "../compiler/types/documentTypes";
@@ -96,7 +96,7 @@ function unavailable(program: string, reported: Reported, stats?: TypeCheckStats
     status: "unavailable",
     message: reported.message.value,
     diagnostics: {
-      [program]: [{ range, ...publishedReport(reported, { uri: program, range }), source: LANGUAGE_NAME, origin: "types" }],
+      [program]: [{ range, ...publishedReport(inPlainText(reported), { uri: program, range }), source: LANGUAGE_NAME, origin: "types" }],
     },
     ...(stats ? { stats } : {}),
   };

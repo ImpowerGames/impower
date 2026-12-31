@@ -9,7 +9,7 @@ import { checkingUnits, type LuauUnit } from "./LuauDocumentChecker";
 import type { LuauDocumentCache } from "./luauDocumentCache";
 import { readSparkdownStatements } from "./SparkdownReading";
 import { assignedGlobals } from "./storeDeclarations";
-import { DocumentDiagnostics, type TypecheckDiagnostic, typeErrorReport } from "./unitDiagnostics";
+import { DocumentDiagnostics, type TypecheckDiagnostic, checkerReport } from "./unitDiagnostics";
 import { Mode, parseMode, type Module, type SourceModule } from "../luau/Module";
 import { Scope } from "../luau/Scope";
 import { follow, persist, persistPack, TypeArena, TypeFun } from "../luau/Type";
@@ -119,7 +119,7 @@ export class SparkdownTypechecker {
         const unknownGlobal = data.kind === "UnknownSymbol" && data.context === UnknownSymbolContext.Binding ? data.name : undefined;
         published.add(unit, {
           ...error.location,
-          report: typeErrorReport(data.kind, errorToString(error)),
+          report: checkerReport(data.kind, errorToString(error)),
           ...(unknownGlobal === undefined ? {} : { unknownGlobal }),
         });
       }

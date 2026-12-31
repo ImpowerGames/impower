@@ -1,4 +1,4 @@
-import { mapReportedLines, report, reportUpstream } from "../../diagnostics/defineDiagnostics.ts";
+import { inPlainText, mapReportedLines, report, reportUpstream } from "../../diagnostics/defineDiagnostics.ts";
 import type { Reported } from "../../types/diagnosticTypes";
 import { lintComments } from "../luau/Linter";
 import { Location, Position } from "../luau/Location";
@@ -49,7 +49,7 @@ export type UnitDiagnostic = {
 
 export const inDocumentLines = (unit: LuauUnit, reported: Reported): Reported => mapReportedLines(reported, (line) => documentLine(unit, line - 1) + 1);
 
-export const typeErrorReport = (kind: string, text: string): Reported => reportUpstream(kind, "warning", text, "plain");
+export const checkerReport = (kind: string, text: string): Reported => inPlainText(reportUpstream(kind, "warning", text));
 
 function failureReport({ kind, header, reportedIn, isGivenToNew }: LuauUnit, failure: string): Reported {
   const isGroup = reportedIn !== undefined && reportedIn.length > 1;
@@ -71,7 +71,7 @@ function failureReport({ kind, header, reportedIn, isGivenToNew }: LuauUnit, fai
         return diagnostics[isGivenToNew ? "unchecked-new-values" : "unchecked-definition-values"];
     }
   };
-  return report(entryOf(), { failure });
+  return inPlainText(report(entryOf(), { failure }));
 }
 
 export function reportsAt({ reportedIn }: Pick<LuauUnit, "reportedIn">, { line, column }: Pick<Position, "line" | "column">): boolean {
@@ -219,7 +219,7 @@ export class DocumentDiagnostics {
       this.diagnostics.push({
         start: documentPosition(unit, warning.location.begin),
         end: documentPosition(unit, warning.location.end),
-        report: reportUpstream("CommentDirective", "warning", warning.text, "plain"),
+        report: checkerReport("CommentDirective", warning.text),
       });
     }
   }

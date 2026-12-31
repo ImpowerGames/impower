@@ -32,7 +32,7 @@ import { lineIndexFor, type LuauDocumentCache } from "./luauDocumentCache";
 import { trimmedRange } from "./luauLexUtils";
 import { readSparkdownStatements } from "./SparkdownReading";
 import { storyPlace } from "./storyPlace";
-import { DocumentDiagnostics, type TypecheckDiagnostic, typeErrorReport, withoutRepeatedFailures } from "./unitDiagnostics";
+import { DocumentDiagnostics, type TypecheckDiagnostic, checkerReport, withoutRepeatedFailures } from "./unitDiagnostics";
 
 export interface AnalysisDocumentInput {
   uri: string;
@@ -332,14 +332,14 @@ export class SparkdownAnalysis {
         published.add(unit, {
           begin: range.start,
           end: range.end,
-          report: typeErrorReport(kind, text),
+          report: checkerReport(kind, text),
           ...(unknownGlobal === undefined ? {} : { unknownGlobal }),
           ...(missed === undefined ? {} : { missed }),
         });
       }
       for (const { range, kind, type, path, added, kinds, key } of undeclared) {
         if (isUnfinished(range)) continue;
-        published.add(unit, { begin: range.start, end: range.end, report: typeErrorReport(kind, [type, ...path, key].join(".")), undeclared: { type, path, key, ...(added && { added }), ...(kinds && { kinds }) } });
+        published.add(unit, { begin: range.start, end: range.end, report: checkerReport(kind, [type, ...path, key].join(".")), undeclared: { type, path, key, ...(added && { added }), ...(kinds && { kinds }) } });
       }
     }
     if (document.isFile && prelude) published.addCommentDirectives(prelude.unit, prelude.unit.hotcomments);

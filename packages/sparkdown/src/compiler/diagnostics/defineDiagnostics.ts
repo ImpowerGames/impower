@@ -49,9 +49,7 @@ const BLANK = /\{\{(\w+)\}\}/g;
 
 const SOURCE = Symbol("diagnostic source");
 
-export type UpstreamForm = "plain";
-
-type ReportSource = { readonly entry: Diagnostic; readonly given: Readonly<Record<string, BlankInput>> } | { readonly upstream: string; readonly form: UpstreamForm | undefined };
+type ReportSource = { readonly entry: Diagnostic; readonly given: Readonly<Record<string, BlankInput>> } | { readonly upstream: string };
 
 type Sourced = Reported & { readonly [SOURCE]?: ReportSource };
 
@@ -92,15 +90,10 @@ export function report<Entry extends Diagnostic>(diagnostic: Entry, ...values: B
   return reportOf(diagnostic, values[0] ?? {});
 }
 
-export function reportUpstream(code: string | undefined, severity: DiagnosticLevel, text: string, form?: UpstreamForm): Reported {
-  return {
-    code: code ?? "",
-    severity,
-    message: form === "plain" ? { kind: "plaintext", value: text } : diagnosticMarkup(text),
-    values: {},
-    ...(form === "plain" ? { plain: true } : {}),
-    [SOURCE]: { upstream: text, form },
-  } as unknown as Sourced;
+export const inPlainText = (reported: Reported): Reported => ({ ...reported, message: { kind: "plaintext", value: reported.message.value }, plain: true });
+
+export function reportUpstream(code: string | undefined, severity: DiagnosticLevel, text: string): Reported {
+  return { code: code ?? "", severity, message: diagnosticMarkup(text), values: {}, [SOURCE]: { upstream: text } } as unknown as Sourced;
 }
 
 const upstreamOf = (reported: Reported): string | undefined => {
@@ -114,12 +107,13 @@ export const isSameReport = (a: Reported | undefined, b: Reported): boolean =>
 export function mapReportedLines(reported: Reported, line: (n: number) => number): Reported {
   const source = (reported as Sourced)[SOURCE];
   if (!source) return reported;
+  const inSameForm = (moved: Reported) => (reported.plain ? inPlainText(moved) : moved);
   if ("upstream" in source) {
     const text = withMessageLines(source.upstream, line);
-    return text === source.upstream ? reported : reportUpstream(reported.code, reported.severity, text, source.form);
+    return text === source.upstream ? reported : inSameForm(reportUpstream(reported.code, reported.severity, text));
   }
   const blanks = Object.entries(source.given);
   if (!blanks.some(([, value]) => value instanceof LineNumber)) return reported;
   const moved = blanks.map(([name, value]) => [name, value instanceof LineNumber ? lineNumber(line(value.line)) : value]);
-  return reportOf(source.entry, Object.fromEntries(moved));
+  return inSameForm(reportOf(source.entry, Object.fromEntries(moved)));
 }
