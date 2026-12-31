@@ -130,7 +130,7 @@ scene start
 end
 `;
 
-const SWAPPED = (sizes: string, pictures: string, plate = "", between = "") => {
+const SWAPPED = (sizes: string, pictures: string, plate = "", between = "", look = "") => {
   const story = STORY("0.3", sizes);
   const defined = story.slice(0, story.indexOf("define morph.box_shape")).replace("  cast {", "  guest {\n    image\n    plate { image }\n  }\n  cast {");
   return `${defined}define style.guest {
@@ -141,6 +141,7 @@ const SWAPPED = (sizes: string, pictures: string, plate = "", between = "") => {
   height = "100px"
   background_color = "#ffffff"
   opacity = 1
+  ${look}
 }
 
 define style.plate {
@@ -486,5 +487,29 @@ describe("in Chromium, on screen, a fade from the line before changes with a pic
       expect(Math.abs(shown.opacity - page.opacity), seen).toBeLessThan(0.5 / SLOW_STEPS);
       expect(Math.abs(shown.wide - page.wide), seen).toBeLessThan(1);
     }
+  }, 60_000);
+});
+
+const FADING_LOOK = `transition = "opacity 0.3s linear"
+  (@initial) { opacity = 0 }
+  (@hide) { opacity = 0, transition_duration = "600ms" }`;
+
+describe("in Chromium, on screen, an element still fading away that a line that resizes its box fades back in 8 ms later turns round in the line's first frame (I-4950, I-4960)", () => {
+  test.each([
+    ["on a page that keeps up", 0],
+    ["on a page 25 ms busy after every frame", 25],
+  ])("%s", async (_, busy) => {
+    const film = await filmedSwap(SWAPPED(TALL, "[[show guest after 0.008s over 0.3s]]", "", "IRIS:\n    [[hide guest]]\n    <speed=0>Over there.", FADING_LOOK), busy, false, 150);
+    const seen = film.map(({ page, shown }, i) => `${i}: ${JSON.stringify({ page, shown })}`).join("\n");
+    const starts = film.findIndex(({ page }) => page.line!.name === "TOBY");
+    expect(starts, seen).toBeGreaterThan(0);
+    expect(film[starts]!.shown.opacity, seen).toBeGreaterThan(0.2);
+    const rising = film.slice(starts).filter(({ page }) => page.line!.height < TOBY.height);
+    expect(rising.length, seen).toBeGreaterThan(5);
+    rising.forEach(({ shown, page }, i) => {
+      expect(Math.abs(shown.opacity - page.opacity), seen).toBeLessThan(0.5 / FADE_STEPS);
+      expect(shown.opacity, seen).toBeGreaterThanOrEqual(rising[Math.max(0, i - 1)]!.shown.opacity);
+    });
+    expect(film.at(-1)!.shown.opacity, seen).toBe(1);
   }, 60_000);
 });

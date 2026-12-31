@@ -1,4 +1,5 @@
 import { presentTime } from "../utils/presentTime";
+import { tickAround } from "../utils/tickWithPage";
 
 const PRUNE_FLOOR = 64;
 
@@ -231,6 +232,8 @@ export default class AnimationHold {
       if (this._held) {
         animation.currentTime = Math.max(time, end);
       } else {
+        const target = (animation.effect as KeyframeEffect | null)?.target;
+        tickAround(target ? [target] : []);
         animation.finish();
         reached();
       }
