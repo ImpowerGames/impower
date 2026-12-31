@@ -178,11 +178,11 @@ describe("a component's parameters are offered in the component only (I-3998)", 
   });
 
   test("a component that has no body yet offers its parameter nowhere", () => {
-    expect(labelsAt("component card(size)\nfunction f()\n  local a = s@1\nend\n")).not.toContain("size");
+    expect(labelsAt("component tile(size)\nfunction f()\n  local a = s@1\nend\n")).not.toContain("size");
   });
 
   test("a component written after an open scene keeps its parameter to itself", () => {
-    const source = "scene start\n  Hi.\ncomponent card(size) {\n  text \"{s@1}\"\n}\nscene next\n  You {s@2}.\nend\n";
+    const source = "scene start\n  Hi.\ncomponent tile(size) {\n  text \"{s@1}\"\n}\nscene next\n  You {s@2}.\nend\n";
     expect(offers(source, "size")).toEqual({ 1: 1, 2: 0 });
   });
 
