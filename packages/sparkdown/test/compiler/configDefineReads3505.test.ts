@@ -10,7 +10,7 @@ vi.mock("../../src/compiler/lower/define/configDefineBody", async (importOrigina
 const MAIN = "file:///proj/main.sd";
 
 const SCRIPT = [
-  "override style.card {",
+  "define style.card {",
   '  image = "hero"',
   '  background_color = "red"',
   "  (@hover) {",
@@ -26,7 +26,7 @@ const SCRIPT = [
   '  name = "Mia"',
   "}",
   "",
-  "override animation.pulse {",
+  "define animation.pulse {",
   "  keyframes {",
   "    (from) {",
   "      opacity = 0",

@@ -12,7 +12,7 @@ function ctxOf(source: string, type: string, name: string): any {
 describe("animation/theme structural lowering", () => {
   test("typed body: numbers stay numbers, quoted CSS stays string, refs resolve, keyframes array", () => {
     const struct = ctxOf(
-      `override animation.ping {
+      `define animation.blip {
   target = layer.self
   keyframes {
     {
@@ -35,11 +35,11 @@ describe("animation/theme structural lowering", () => {
 }
 `,
       "animation",
-      "ping",
+      "blip",
     );
     expect(struct).toEqual({
       $type: "animation",
-      $name: "ping",
+      $name: "blip",
       target: { $type: "layer", $name: "self" },
       keyframes: [
         { offset: 0.75, transform: "scale(2)", opacity: 0 },
