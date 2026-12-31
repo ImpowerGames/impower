@@ -596,10 +596,10 @@ says so, as it always does in a `define KIND.NAME` or a `replace KIND.NAME`. In 
 `animation`, `framing`, `morph`, `style`, `texteffect` or `theme`, `nil` is an error. Leave
 the property out there.
 
-A plain `define` without a name does less. `define framing { zoom = 2 }` changes the
-framings you define yourself, and the built-in ones such as `framing.left` keep
-their zoom, while `override framing { zoom = 2 }` changes those too. So the editor
-reports a plain one and names the `override`, but offers no quick fix for it.
+A plain `define` of a kind that exists, such as `define framing { zoom = 2 }`, is the
+same error and changes nothing. The editor names the `override` but offers no quick
+fix for it, because `override framing { zoom = 2 }` changes the zoom of every framing
+that sets none itself, the built-in ones included.
 
 A few rules hold for both words:
 

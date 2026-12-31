@@ -47,8 +47,8 @@ replace layout dialogue {
   content #clear { text }
 }
 
-define animation.bounce {
-  keyframes = { { translate = "0px 0px" } { translate = "30px 0px" } }
+override animation.bounce {
+  keyframes = { { translate = "0px 0px" }, { translate = "30px 0px" } }
   timing {
     duration = 0.5
     easing = "linear"
@@ -66,7 +66,7 @@ define style.actor {
 
 define style.portrait {
   animation = "bounce"
-  (@variant(shout)) { animation_state = "paused" letter_spacing = "7px" }
+  (@variant(shout)) { animation_state = "paused", letter_spacing = "7px" }
   (@initial) { animation_state = "paused" }
 }
 
@@ -74,7 +74,7 @@ define style.frame {
   width = "300px"
   height = "100px"
   animation = "bounce"
-  (@variant(shout)) { animation_state = "paused" letter_spacing = "6px" }
+  (@variant(shout)) { animation_state = "paused", letter_spacing = "6px" }
 }
 
 scene start
