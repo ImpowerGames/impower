@@ -1,6 +1,6 @@
 import type { SyntaxNode, Tree } from "@lezer/common";
 import type { SyntaxNodeLike } from "@impower/textmate-grammar-tree/src/tree/types/SyntaxNodeLike";
-import { endKeywordOf, findChildByName, flowBlockHolding, isTopLevelNode, nodeAfter, topLevelNodes } from "../../syntax/cstTraversal";
+import { endKeywordOf, findChildByName, firstDescendant, flowBlockHolding, isTopLevelNode, nodeAfter, topLevelNodes } from "../../syntax/cstTraversal";
 import { ALTERNATOR_CANDIDATES } from "../../syntax/alternators";
 import { scopeOf } from "../../syntax/declarations";
 import { RUN_WRAPPER_SUFFIX } from "../../syntax/parser";
@@ -603,7 +603,7 @@ function readFlow(
   const readPlain = (tokenizer: LuauTokenizer) => readFlowUnit(tokenizer, flow, tree, documentText, index, options, () => holdsArms);
   const unit = readPlain(plain);
   if (!unit) return undefined;
-  holdsArms ||= plain.tokens.some(({ kind, node }) => kind === "sparkdown" && !!node && ALTERNATOR_CANDIDATES.has(node.name));
+  holdsArms ||= plain.tokens.some(({ node }) => !!node && firstDescendant(node, ALTERNATOR_CANDIDATES) !== null);
   const readWithArms = (tokenizer: LuauTokenizer): LuauAstUnit | undefined => {
     tokenizer.readStoryArms = readArmsAsBranches(tokenizer);
     return readFlowUnit(tokenizer, flow, tree, documentText, index, { ...options, ...(options.arms && { arms: "beside" }) });
