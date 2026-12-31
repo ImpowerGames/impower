@@ -113,6 +113,7 @@ function channelOf(places: Record<string, string[]>) {
         },
         waitsToArrive: (el: Element) => now.waiting.has(el.id),
       } as never,
+      standing: { fill: () => {}, hide: () => {} },
       motions: {
         get collectingPictures() {
           return now.collecting;

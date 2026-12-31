@@ -9,6 +9,7 @@ import type { BeatMotions } from "../compose/BeatMotions";
 import type { BeatWait } from "../compose/Composition";
 import type { PictureExit } from "../compose/Presence";
 import type { PresenceTimeline } from "../compose/PresenceTimeline";
+import type { StandingElements } from "../compose/StandingElements";
 import type { LayoutCatalog } from "../inspect/LayoutCatalog";
 import type { MorphCoordinator } from "../media/MorphCoordinator";
 import type { ImagePick, PictureResolver, ShownPicture } from "../media/PictureResolver";
@@ -64,6 +65,7 @@ export interface ImageParts {
     | "settleMark"
     | "waitsToArrive"
   >;
+  readonly standing: Pick<StandingElements, "fill" | "hide">;
   readonly motions: Pick<BeatMotions, "accompany" | "collectingPictures" | "notePicture" | "supersedeBeatPictures" | "wordsTime">;
   readonly composer: Pick<
     BeatComposer,
@@ -602,6 +604,9 @@ export class ImageChannel {
   }
 
   protected leave({ target, sequence, view, departing }: PictureWrite, targetEls: Element[], hides: PictureReveal["hides"]): Element[] {
+    if (!departing && hides === "plain") {
+      this._parts.standing.fill(targetEls);
+    }
     const leaving = targetEls.filter(
       (targetEl) =>
         !departing &&
@@ -613,6 +618,9 @@ export class ImageChannel {
     );
     for (const targetEl of leaving) {
       this._port.noteHidden(targetEl, !sequence);
+    }
+    if (hides) {
+      this._parts.standing.hide(targetEls);
     }
     if (this._parts.motions.collectingPictures) {
       this._parts.motions.supersedeBeatPictures(leaving);

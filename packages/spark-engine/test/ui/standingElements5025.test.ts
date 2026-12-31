@@ -1,0 +1,87 @@
+import { describe, expect, test } from "vitest";
+import { paintsBox } from "../../src/game/core/utils/paintStyles";
+import { Element } from "../../src/game/modules/ui/classes/helpers/Element";
+import type { ContentKind } from "../../src/game/modules/ui/compose/Presence";
+import { StandingElements } from "../../src/game/modules/ui/compose/StandingElements";
+
+const standingOf = (styles: Record<string, unknown> = {}) => {
+  const root = new Element(null, "root", "div", "ui");
+  const hall = new Element(root, "hall", "div", "hall");
+  const guest = new Element(hall, "guest", "div", "guest");
+  const inner = new Element(guest, "inner", "div", "portrait");
+  const contents = new Map<Element, Set<ContentKind>>();
+  const now = { unseen: new Set<Element>(), holds: new Set<Element>(), created: new Set<Element>(), moves: new Set<Element>() };
+  const contentsOf = (el: Element) => {
+    if (!contents.has(el)) contents.set(el, new Set());
+    return contents.get(el)!;
+  };
+  const standing = new StandingElements({
+    styles: () => styles,
+    contentsOf,
+    shown: (el) => !now.unseen.has(el),
+    holdsContent: (el) => now.holds.has(el),
+    created: (el) => now.created.has(el),
+    moves: (el) => now.moves.has(el),
+  });
+  const fills = () => {
+    contentsOf(guest).clear();
+    standing.fill([guest]);
+    return contentsOf(guest).has("image");
+  };
+  return { standing, now, hall, guest, inner, contentsOf, fills };
+};
+
+describe("an element that no line has shown stands on the screen (I-5025)", () => {
+  test("when its style paints it, or it or an element inside it holds something", () => {
+    expect(standingOf().fills()).toBe(false);
+    expect(standingOf({ guest: { background: "red" } }).fills()).toBe(true);
+    const own = standingOf();
+    own.now.holds.add(own.guest);
+    expect(own.fills()).toBe(true);
+    const words = standingOf();
+    words.contentsOf(words.inner).add("text");
+    expect(words.fills()).toBe(true);
+  });
+
+  test("unless what is inside it, it or an element around it is hidden", () => {
+    const t = standingOf();
+    t.now.holds.add(t.inner);
+    expect(t.fills()).toBe(true);
+    for (const el of [t.inner, t.guest, t.hall]) {
+      t.now.unseen.add(el);
+      expect(t.fills(), el.id).toBe(false);
+      t.now.unseen.delete(el);
+    }
+  });
+
+  test("unless the line itself has put it there, or it is already on its way", () => {
+    const t = standingOf({ guest: { background: "red" } });
+    t.now.created.add(t.guest);
+    expect(t.fills()).toBe(false);
+    t.now.created.clear();
+    t.now.moves.add(t.guest);
+    expect(t.fills()).toBe(false);
+  });
+
+  test("until a hide takes it or the element around it off, and again after a redraw", () => {
+    const t = standingOf({ guest: { background: "red" } });
+    t.standing.hide([t.hall]);
+    expect(t.fills()).toBe(false);
+    t.standing.forget();
+    expect(t.fills()).toBe(true);
+  });
+});
+
+test.each([
+  [{ background: "red" }, true],
+  [{ background_color: "rgb(0, 0, 0)" }, true],
+  [{ "@before": { content: "'x'" } }, true],
+  [{ border: "1px solid red" }, true],
+  [{ box_shadow: "0 0 4px red" }, true],
+  [{ background: "none", border: "0", outline: null }, false],
+  [{ background_size: "cover", border_radius: "4px", outline_offset: "2px" }, false],
+  [{ opacity: 1, "(@hide)": { opacity: 0 } }, false],
+  [undefined, false],
+])("the style %j paints a box: %s", (style, paints) => {
+  expect(paintsBox(style)).toBe(paints);
+});
