@@ -269,6 +269,19 @@ coroutine.resume(wrapped3) ]==]`,
         "Sparkdown has no order of a table's named entries that follows from how a hash happens to be laid out, so the values are put in order before they are joined",
     },
     {
+      find: `    local result = ""
+    for k in pairs(kSelectedBiomes) do result = result .. k end
+    return result
+end)() == "ArcticDunesCanyonsWaterMountainsHillsLavaflowPlainsMarsh")`,
+      replace: `    local result = {}
+    for k in pairs(kSelectedBiomes) do result[#result+1] = k end
+    table.sort(result)
+    return table.concat(result)
+end)() == "ArcticCanyonsDunesHillsLavaflowMarshMountainsPlainsWater")`,
+      reason:
+        "Sparkdown has no order of a table's named entries that follows from how a hash happens to be laid out, so the names are put in order before they are joined",
+    },
+    {
       find: `"false,basic.luau:39: oops"`,
       replace: `"false,main:47: oops"`,
       reason:

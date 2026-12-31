@@ -8,7 +8,6 @@
 //!
 //! A string is asked for a method of its own, as in `s:upper()`, and finds the function of that name here. The compiler writes such a call as one of a built-in method where the name is one the data file lists, so each of those is held a second time under the built-in method's name, as [`method`] describes.
 
-pub(crate) mod buffer;
 mod format;
 mod pack;
 mod pattern;
@@ -17,13 +16,13 @@ mod replace;
 use alloc::vec::Vec;
 use core::ops::Range;
 
+use spark_vm::heap::{Buffer, LONGEST_STRING};
 use spark_vm::native::{Builtin, Library, NativeContext, NativeFault, NativeFunction, ScriptError};
 use spark_vm::value::Value;
 
 use crate::arguments;
 use crate::base::MOST_SLOTS;
 
-use buffer::{Buffer, LONGEST};
 use pattern::{Given, Match, Matcher, Work};
 use replace::gsub;
 
@@ -106,10 +105,10 @@ fn raised(message: impl Into<Vec<u8>>) -> NativeFault {
 }
 
 /// Pushes the string of `bytes` as the one result.
-fn give(context: &mut NativeContext<'_>, bytes: &[u8]) -> usize {
-    let string = context.string(bytes);
+fn give(context: &mut NativeContext<'_>, bytes: &[u8]) -> Result<usize, NativeFault> {
+    let string = context.string(bytes)?;
     context.push(string);
-    1
+    Ok(1)
 }
 
 /// The place in a string of `length` bytes that a script writes as `position`, counted from 1, or from the end of the string where it is negative. 0 is the place before the first byte, and every place further back is 0 as well.
@@ -140,39 +139,42 @@ pub(crate) fn sub(context: &mut NativeContext<'_>) -> Result<usize, NativeFault>
     let first = placed(arguments::integer(context, 1)?, string.len());
     let last = placed(arguments::integer_or(context, 2, -1)?, string.len());
     let part = string.get(between(first, last, string.len()));
-    let part = part.unwrap_or_default().to_vec();
-    Ok(give(context, &part))
+    let part = part.unwrap_or_default();
+    let part = Buffer::of(part)?;
+    give(context, part.bytes())
 }
 
 /// `string.reverse(s)` returns the bytes of the string from the last to the first.
 pub(crate) fn reverse(context: &mut NativeContext<'_>) -> Result<usize, NativeFault> {
-    let mut string = arguments::string(context, 0)?.into_owned();
-    string.reverse();
-    Ok(give(context, &string))
+    let mut string = Buffer::of(&arguments::string(context, 0)?)?;
+    string.bytes_mut().reverse();
+    give(context, string.bytes())
 }
 
 /// `string.lower(s)` returns the string with each upper-case letter of ASCII as its lower-case one.
 fn lower(context: &mut NativeContext<'_>) -> Result<usize, NativeFault> {
-    let string = arguments::string(context, 0)?.to_ascii_lowercase();
-    Ok(give(context, &string))
+    let mut string = Buffer::of(&arguments::string(context, 0)?)?;
+    string.bytes_mut().make_ascii_lowercase();
+    give(context, string.bytes())
 }
 
 /// `string.upper(s)` returns the string with each lower-case letter of ASCII as its upper-case one.
 fn upper(context: &mut NativeContext<'_>) -> Result<usize, NativeFault> {
-    let string = arguments::string(context, 0)?.to_ascii_uppercase();
-    Ok(give(context, &string))
+    let mut string = Buffer::of(&arguments::string(context, 0)?)?;
+    string.bytes_mut().make_ascii_uppercase();
+    give(context, string.bytes())
 }
 
 /// `string.rep(s, n)` returns the string `n` times in a row, which is the empty string for 0 and below. More bytes than a string can have raise an error.
 fn rep(context: &mut NativeContext<'_>) -> Result<usize, NativeFault> {
     let string = arguments::string(context, 0)?;
     let times = usize::try_from(arguments::integer(context, 1)?).unwrap_or(0);
-    if string.len().saturating_mul(times) > LONGEST {
+    if string.len().saturating_mul(times) > LONGEST_STRING {
         return Err(context.error("resulting string too large"));
     }
     let mut repeated = Buffer::default();
     repeated.add_times(&string, times)?;
-    Ok(give(context, repeated.bytes()))
+    give(context, repeated.bytes())
 }
 
 /// `string.byte(s, first, last)` returns the bytes from the place `first`, which is 1 where none is given, to the place `last`, which is `first`, each as a number. More than the function's slots have room for raise an error.
@@ -201,7 +203,7 @@ fn char(context: &mut NativeContext<'_>) -> Result<usize, NativeFault> {
         let byte = u8::try_from(arguments::integer(context, index)?);
         string.push(byte.map_err(|_| arguments::refused(context, index, "invalid value"))?);
     }
-    Ok(give(context, &string))
+    give(context, &string)
 }
 
 /// `string.contains(s, part)` returns whether the string holds the bytes of `part` in a row somewhere.
@@ -251,8 +253,9 @@ fn trimmed(
 ) -> Result<usize, NativeFault> {
     let string = arguments::string(context, 0)?;
     let part = string.get(kept(inner(&string), string.len()));
-    let part = part.unwrap_or_default().to_vec();
-    Ok(give(context, &part))
+    let part = part.unwrap_or_default();
+    let part = Buffer::of(part)?;
+    give(context, part.bytes())
 }
 
 /// What is left of `string` between the white space at its start and at its end, where white space is each character that Unicode calls so, as Rust's `str::trim` takes it. A byte that is no part of UTF-8 is none. A string of nothing but white space leaves nothing, at its end for its start and at its start for its end.
@@ -282,7 +285,7 @@ fn take_string(context: &mut NativeContext<'_>, index: usize) -> Result<(), Nati
         return Ok(());
     }
     let string = arguments::string(context, index)?.into_owned();
-    let string = context.string(&string);
+    let string = context.string(&string)?;
     context.set(index, string);
     Ok(())
 }
@@ -345,7 +348,7 @@ fn push_captures(
 ) -> Result<usize, NativeFault> {
     for index in 0..count {
         let captured = match found.capture(index)? {
-            Given::Bytes(range) => part_of(context, subject, range),
+            Given::Bytes(range) => part_of(context, subject, range)?,
             Given::Place(place) => Value::Number(place.saturating_add(1) as f64),
         };
         context.push(captured);
@@ -354,10 +357,14 @@ fn push_captures(
 }
 
 /// The string of the bytes `range` of the string `subject`.
-fn part_of(context: &mut NativeContext<'_>, subject: Value, range: Range<usize>) -> Value {
+fn part_of(
+    context: &mut NativeContext<'_>,
+    subject: Value,
+    range: Range<usize>,
+) -> Result<Value, NativeFault> {
     let held = context.bytes(subject).unwrap_or_default();
-    let part = held.get(range).unwrap_or_default().to_vec();
-    context.string(&part)
+    let part = Buffer::of(held.get(range).unwrap_or_default())?;
+    context.string(part.bytes())
 }
 
 /// Takes the subject and the pattern of a search, and the place it begins at, which is the third argument or 1. `None` for a place past the end of the subject, where nothing is found.
@@ -458,13 +465,13 @@ fn gmatch_step(context: &mut NativeContext<'_>) -> Result<usize, NativeFault> {
 /// `string.split(s, separator)` returns a table of the parts of the string between the places where the separator stands, which is `,` where none is given. An empty separator parts every byte from the next.
 fn split(context: &mut NativeContext<'_>) -> Result<usize, NativeFault> {
     take_string(context, 0)?;
-    let separator = arguments::string_or(context, 1, b",")?.into_owned();
+    let separator = Buffer::of(&arguments::string_or(context, 1, b",")?)?;
     let subject = context.value(0);
-    let parts = parts_between(context, subject, &separator)?;
+    let parts = parts_between(context, subject, separator.bytes())?;
     let table = context.new_table(parts.len(), 0)?;
     context.push(Value::Table(table));
     for (index, range) in parts.into_iter().enumerate() {
-        let part = part_of(context, subject, range);
+        let part = part_of(context, subject, range)?;
         let key = Value::Number(index.saturating_add(1) as f64);
         context.raw_set(table, key, part)?;
     }

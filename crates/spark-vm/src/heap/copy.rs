@@ -62,7 +62,7 @@ impl Heap {
 
     /// Builds the value that `value` is a copy of, and gives it.
     ///
-    /// Nil, a boolean, a number and a string become themselves. A list becomes a table with its values under the keys 1 to n, and a map a table with its values under its keys as strings, in the map's order. A nil element of a list, and a nil entry of a map, make no entry. Where a map names a key twice, the later entry stands, and a later nil entry clears the earlier one. A list or a map nested deeper than 64 inside each other makes no entry, and is nil on its own.
+    /// Nil, a boolean, a number and a string become themselves. A list becomes a table with its values under the keys 1 to n, and a map a table with its values under its keys as strings, in the map's order. A nil element of a list, and a nil entry of a map, make no entry. Where a map names a key twice, the later entry stands, and a later nil entry clears the earlier one. A list or a map nested deeper than 64 inside each other makes no entry, and is nil on its own, and neither does a string there is no memory for.
     ///
     /// ```
     /// use spark_vm::SurfaceValue;
@@ -287,13 +287,13 @@ impl Heap {
         (!taken).then_some(written)
     }
 
-    /// The value that `value` is a copy of, where `depth` more lists and maps may nest, or `None` for a list or a map nested deeper.
+    /// The value that `value` is a copy of, where `depth` more lists and maps may nest, or `None` for a list or a map nested deeper and for a string there is no memory for.
     fn build(&mut self, value: &SurfaceValue, depth: usize) -> Option<Value> {
         let entries: Vec<(Value, Value)> = match value {
             SurfaceValue::Nil => return Some(Value::Nil),
             SurfaceValue::Bool(boolean) => return Some(Value::Bool(*boolean)),
             SurfaceValue::Number(number) => return Some(Value::Number(*number)),
-            SurfaceValue::String(bytes) => return Some(Value::String(self.intern(bytes))),
+            SurfaceValue::String(bytes) => return self.try_intern(bytes).ok().map(Value::String),
             SurfaceValue::List(values) => {
                 let inside = depth.checked_sub(1)?;
                 let values = values.iter().zip(1u32..);
@@ -305,7 +305,8 @@ impl Heap {
             SurfaceValue::Map(entries) => {
                 let inside = depth.checked_sub(1)?;
                 let entries = entries.iter().filter_map(|(key, value)| {
-                    Some((Value::String(self.intern(key)), self.build(value, inside)?))
+                    let key = Value::String(self.try_intern(key).ok()?);
+                    Some((key, self.build(value, inside)?))
                 });
                 entries.collect()
             }

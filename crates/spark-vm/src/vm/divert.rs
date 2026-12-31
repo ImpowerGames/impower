@@ -233,7 +233,7 @@ impl Story {
         let Value::Symbol(reference) = held else {
             return Err(Raised::DivertVariable {
                 name: shown(),
-                held: self.shown(held),
+                held: self.shown(held)?,
             }
             .into());
         };

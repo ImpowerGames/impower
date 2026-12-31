@@ -20,24 +20,24 @@ fn category(context: &mut NativeContext<'_>) -> Result<usize, NativeFault> {
         context.push(Value::Number(count));
         return Ok(1);
     }
-    let language = language(context);
+    let language = language(context)?;
     let language = context.bytes(language).unwrap_or(b"en");
-    let category = context.string(category_of(count.abs(), language).as_bytes());
+    let category = context.string(category_of(count.abs(), language).as_bytes())?;
     context.push(category);
     Ok(1)
 }
 
 /// What the script holds as its language: the variable `lang.current`, or what the table `lang` holds under `current`.
-fn language(context: &mut NativeContext<'_>) -> Value {
+fn language(context: &mut NativeContext<'_>) -> Result<Value, NativeFault> {
     let whole = context.variable("lang.current");
     if !whole.is_nil() {
-        return whole;
+        return Ok(whole);
     }
     let Value::Table(table) = context.variable("lang") else {
-        return Value::Nil;
+        return Ok(Value::Nil);
     };
-    let current = context.string(b"current");
-    context.raw_get(table, current)
+    let current = context.string(b"current")?;
+    Ok(context.raw_get(table, current))
 }
 
 /// The category that `language` puts `count` in, which is not below 0. The language is read up to its first `-` or `_`, so `en-GB` has the rule of `en`.

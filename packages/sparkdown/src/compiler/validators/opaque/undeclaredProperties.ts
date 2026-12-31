@@ -15,7 +15,6 @@ import { mayBeUnlisted } from "../statement/definitionValues";
 import { type HeldFields, NOTHING_HELD } from "./heldFields";
 import {
   type ArgumentCounts,
-  definitionTypeShape,
   type ExpectedType,
   expectedType,
   functionCounts,
@@ -34,6 +33,7 @@ import {
   type WrittenSignatures,
   type WrittenTypes,
 } from "../tables/definitionProperties";
+import { keptShapeOf } from "../tables/keptShapes";
 import { type AssignedValueType, WRITTEN_VALUE_TYPE } from "../tables/declarationExpectations";
 import diagnostics from "./undeclaredProperties.diagnostics.ts";
 
@@ -99,12 +99,13 @@ export function programDefinitions(
     ![functionLocations, sceneLocations, knotLocations].some((locations) => Object.hasOwn(locations, name));
   const hasTypes = (name: string): boolean => isType(name) && !isRecursiveType(view, name);
   const isKind = (name: string): boolean => hasTypes(name) && knownDefinitionProperties(view, name, KIND_DEFAULTS, [], true).described;
-  const types = { read: view, heldLines: held.linesOf.bind(held), holdsValue: held.holdsValue.bind(held), ...written, found: new Map<string, string>(), ownNames: new Map<string, string>(), isKind };
+  const sources = { read: view, heldLines: held.linesOf.bind(held), holdsValue: held.holdsValue.bind(held), ...written, isKind };
+  const types = { ...sources, found: new Map<string, string>(), ownNames: new Map<string, string>() };
   return {
     view,
     typeNames: Object.keys(context).filter((name) => isLuauName(name) && !RESERVED.has(name) && isType(name)),
     isType,
-    shapeOf: (type) => (isRecursiveType(view, type) ? undefined : definitionTypeShape(types, type)),
+    shapeOf: (type, kept) => keptShapeOf(type, sources, kept),
     expectedType: (type, name, path) => (hasTypes(type) ? expectedType(types, type, name, path) : undefined),
     functionCounts: (type, name, path) => (hasTypes(type) ? functionCounts(types, type, name, path) : undefined),
     makerCounts: (type, name) => (hasTypes(type) ? makerCounts(types, type, name) : undefined),

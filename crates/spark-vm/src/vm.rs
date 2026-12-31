@@ -580,7 +580,7 @@ mod tests {
 
     fn display(context: &mut NativeContext<'_>) -> Result<usize, NativeFault> {
         if let Some(table) = context.table(0) {
-            context.show(table);
+            context.show(table)?;
         }
         context.end_line(LineEnd::Written);
         Ok(0)
@@ -590,7 +590,7 @@ mod tests {
         context: &mut NativeContext<'_>,
     ) -> Result<usize, NativeFault> {
         if let Some(table) = context.table(0) {
-            context.show(table);
+            context.show(table)?;
         }
         Ok(0)
     }

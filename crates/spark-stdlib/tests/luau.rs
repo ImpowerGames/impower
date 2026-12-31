@@ -117,7 +117,7 @@ fn shown(context: &mut NativeContext<'_>) -> Result<usize, NativeFault> {
             shown.join(" ")
         }
     };
-    let line = context.string(line.as_bytes());
+    let line = context.string(line.as_bytes())?;
     context.push(line);
     Ok(1)
 }

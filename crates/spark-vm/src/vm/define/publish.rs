@@ -89,7 +89,7 @@ impl<H: Host> Vm<H> {
     /// use spark_program::Program;
     /// use spark_vm::{Vm, VmOptions};
     ///
-    /// let case = Case::read("instances-held-define", "a-held-define-of-another-type-is-not-an-instance")?;
+    /// let case = Case::read("instances-held-define", "leave-out-a-define-of-another-type-held-under-its-own-name")?;
     /// let program = Arc::new(Program::from_bytes(&case.program)?);
     /// let library = Arc::new(spark_stdlib::library());
     /// let (vm, _) = Vm::new(program, library, CorpusHost::new(), VmOptions::default())?;

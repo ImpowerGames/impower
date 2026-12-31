@@ -6,10 +6,10 @@
 //!
 //! A level counts the calls from the newest, as `error` counts them: 0 is the function of this library itself, 1 what called it, and so on down to the story's own flow, which is a call like any other here and has the name of the scene or the branch it is in. The two functions under `debug.console` are Sparkdown's own, and ask the host for the player's console.
 
-use alloc::format;
-use alloc::vec::Vec;
+use core::fmt::Write;
 
 use spark_vm::Console;
+use spark_vm::heap::{Buffer, NoMemory};
 use spark_vm::native::{Builtin, Described, Library, NativeContext, NativeFault, RunsAs, Source};
 use spark_vm::value::Value;
 
@@ -49,10 +49,10 @@ fn close_console(context: &mut NativeContext<'_>) -> Result<usize, NativeFault> 
 /// `debug.traceback(message, level)` returns a line for each call of the script that is running, the newest first, from the one that `level`, or 1, counts to: the script and the line the call stands at, and the function's name, or the word `scene` and the name of the scene or the branch for the story's own flow. The message, where it is given, is the first line. A function of the library has no line.
 fn traceback(context: &mut NativeContext<'_>) -> Result<usize, NativeFault> {
     let message = context.argument(0).filter(|message| !message.is_nil());
-    let mut trace = Vec::new();
+    let mut trace = Buffer::default();
     if message.is_some() {
-        trace.extend_from_slice(&arguments::string(context, 0)?);
-        trace.push(b'\n');
+        trace.add(&arguments::string(context, 0)?)?;
+        trace.add(b"\n")?;
     }
     let level = arguments::integer_or(context, 1, 1)?;
     let level = usize::try_from(level)
@@ -64,15 +64,15 @@ fn traceback(context: &mut NativeContext<'_>) -> Result<usize, NativeFault> {
             RunsAs::Function(source) => (source, "function"),
             RunsAs::Flow(source) => (source, "scene"),
         };
-        trace.extend_from_slice(&source.script);
-        trace.extend_from_slice(format!(":{}", source.line).as_bytes());
+        trace.add(&source.script)?;
+        write!(trace, ":{}", source.line).map_err(|_| NoMemory)?;
         if let Some(name) = &call.name {
-            trace.extend_from_slice(format!(" {kind} ").as_bytes());
-            trace.extend_from_slice(name);
+            write!(trace, " {kind} ").map_err(|_| NoMemory)?;
+            trace.add(name)?;
         }
-        trace.push(b'\n');
+        trace.add(b"\n")?;
     }
-    let trace = context.string(&trace);
+    let trace = context.string(trace.bytes())?;
     context.push(trace);
     Ok(1)
 }
@@ -109,7 +109,8 @@ fn info(context: &mut NativeContext<'_>) -> Result<usize, NativeFault> {
     let Some(described) = described else {
         return Ok(0);
     };
-    let options = arguments::string(context, 1)?.into_owned();
+    let options = Buffer::of(&arguments::string(context, 1)?)?;
+    let options = options.bytes();
     let floor = context.slots();
     for (place, option) in options.iter().enumerate() {
         let earlier = options.get(..place).unwrap_or_default();
@@ -134,7 +135,7 @@ fn answer(
     match option {
         b's' => {
             let script = source.map_or(LIBRARY_SOURCE, |source: &Source| &source.script);
-            let script = context.string(script);
+            let script = context.string(script)?;
             context.push(script);
         }
         b'l' => {
@@ -142,7 +143,7 @@ fn answer(
             context.push(Value::Number(line as f64));
         }
         b'n' => {
-            let name = context.string(described.name.as_deref().unwrap_or_default());
+            let name = context.string(described.name.as_deref().unwrap_or_default())?;
             context.push(name);
         }
         b'f' => {

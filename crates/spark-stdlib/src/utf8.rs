@@ -6,9 +6,9 @@
 //!
 //! A place in a string is that of a byte, counted from 1, or from the end where it is negative, as in the `string` library. A character is its number in Unicode, and bytes that are no character in UTF-8 are an error or, for `utf8.len`, the place it stops at. The two names Luau's own library does not have, `utf8.nfcnormalize` and `utf8.nfdnormalize`, bring a string to one of Unicode's two canonical forms, and leave the bytes that are no character as they are.
 
-use alloc::string::String;
 use alloc::vec::Vec;
 
+use spark_vm::heap::{Buffer, NoMemory};
 use spark_vm::native::{Builtin, Library, LibraryConstant, NativeContext, NativeFault};
 use spark_vm::value::Value;
 use unicode_normalization::UnicodeNormalization;
@@ -76,23 +76,23 @@ fn character(bytes: &[u8], at: usize) -> Option<(char, usize)> {
 
 /// `utf8.char(...)` returns the string of the characters that the arguments are the numbers of. The numbers from 55,296 to 57,343 are no characters, and are written as the three bytes that Luau writes for them.
 fn char(context: &mut NativeContext<'_>) -> Result<usize, NativeFault> {
-    let mut written = Vec::new();
+    let mut written = Buffer::default();
     for index in 0..context.arguments() {
         let code = arguments::integer(context, index)?;
         let code = u32::try_from(code).ok().filter(|code| *code <= 0x10_FFFF);
         let code = code.ok_or_else(|| arguments::refused(context, index, "value out of range"))?;
         match char::from_u32(code) {
             Some(character) => {
-                written.extend_from_slice(character.encode_utf8(&mut [0; 4]).as_bytes());
+                written.add(character.encode_utf8(&mut [0; 4]).as_bytes())?;
             }
-            None => written.extend([
+            None => written.add(&[
                 0xED,
                 0x80 | (code >> 6 & 0x3F) as u8,
                 0x80 | (code & 0x3F) as u8,
-            ]),
+            ])?,
         }
     }
-    let written = context.string(&written);
+    let written = context.string(written.bytes())?;
     context.push(written);
     Ok(1)
 }
@@ -210,8 +210,8 @@ fn offset(context: &mut NativeContext<'_>) -> Result<usize, NativeFault> {
 
 /// `utf8.codes(s)` returns what a `for` loop needs to go through the characters of the string, each as its place and its number: the step of the walk, the string, and 0 to begin from.
 fn codes(context: &mut NativeContext<'_>) -> Result<usize, NativeFault> {
-    let text = arguments::string(context, 0)?.into_owned();
-    let text = context.string(&text);
+    let text = Buffer::of(&arguments::string(context, 0)?)?;
+    let text = context.string(text.bytes())?;
     let step = context.function(CODES_STEP);
     context.push(step.unwrap_or(Value::Nil));
     context.push(text);
@@ -239,26 +239,34 @@ fn codes_step(context: &mut NativeContext<'_>) -> Result<usize, NativeFault> {
 
 /// `utf8.nfcnormalize(s)` returns the string with each character and the marks on it as one character, wherever Unicode has one.
 fn nfcnormalize(context: &mut NativeContext<'_>) -> Result<usize, NativeFault> {
-    normalized(context, |text| text.nfc().collect())
+    normalized(context, |text, written| add_all(text.nfc(), written))
 }
 
 /// `utf8.nfdnormalize(s)` returns the string with each character that has marks as the plain character and its marks.
 fn nfdnormalize(context: &mut NativeContext<'_>) -> Result<usize, NativeFault> {
-    normalized(context, |text| text.nfd().collect())
+    normalized(context, |text, written| add_all(text.nfd(), written))
+}
+
+/// Adds `characters` to `written`.
+fn add_all(characters: impl Iterator<Item = char>, written: &mut Buffer) -> Result<(), NoMemory> {
+    for character in characters {
+        written.add(character.encode_utf8(&mut [0; 4]).as_bytes())?;
+    }
+    Ok(())
 }
 
 /// Pushes the first argument with each run of it that is UTF-8 as `form` writes it, and with every other byte as it is.
 fn normalized(
     context: &mut NativeContext<'_>,
-    form: fn(&str) -> String,
+    form: fn(&str, &mut Buffer) -> Result<(), NoMemory>,
 ) -> Result<usize, NativeFault> {
     let text = arguments::string(context, 0)?;
-    let mut written = Vec::with_capacity(text.len());
+    let mut written = Buffer::default();
     for run in text.utf8_chunks() {
-        written.extend_from_slice(form(run.valid()).as_bytes());
-        written.extend_from_slice(run.invalid());
+        form(run.valid(), &mut written)?;
+        written.add(run.invalid())?;
     }
-    let written = context.string(&written);
+    let written = context.string(written.bytes())?;
     context.push(written);
     Ok(1)
 }

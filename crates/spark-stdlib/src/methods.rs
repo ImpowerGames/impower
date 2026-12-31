@@ -9,11 +9,10 @@ use alloc::vec::Vec;
 use core::cmp::Ordering;
 use core::ops::Range;
 
-use spark_vm::heap::TableId;
+use spark_vm::heap::{Buffer, TableId};
 use spark_vm::native::{Builtin, Library, NativeContext, NativeFault, NativeFunction};
 use spark_vm::value::Value;
 
-use crate::string::buffer::LONGEST;
 use crate::{string, table};
 
 /// Holds each method of this module in `library`, under the name a program calls it by.
@@ -212,8 +211,8 @@ fn at(context: &mut NativeContext<'_>) -> Result<usize, NativeFault> {
     let place = whole(context, 1)?;
     let bytes = context.bytes(receiver).unwrap_or_default();
     let byte = placed(place, bytes.len()).and_then(|place| bytes.get(place).copied());
-    let given = byte.map_or(Value::Nil, |byte| context.string(&[byte]));
-    context.push(given);
+    let given = byte.map(|byte| context.string(&[byte])).transpose()?;
+    context.push(given.unwrap_or(Value::Nil));
     Ok(1)
 }
 
@@ -245,16 +244,24 @@ fn pad(context: &mut NativeContext<'_>, side: Side) -> Result<usize, NativeFault
     let bytes = context.bytes(receiver).unwrap_or_default();
     let fill = context.bytes(context.value(2)).unwrap_or_default();
     let fill = if fill.is_empty() { b" " } else { fill };
-    if length > LONGEST {
-        return Err(context.error("resulting string too large"));
-    }
     let lacking = length.saturating_sub(bytes.len());
-    let filled = fill.iter().copied().cycle().take(lacking);
-    let padded: Vec<u8> = match side {
-        Side::Start => filled.chain(bytes.iter().copied()).collect(),
-        Side::End => bytes.iter().copied().chain(filled).collect(),
-    };
-    let padded = context.string(&padded);
+    let mut filled = Buffer::default();
+    let whole = lacking / fill.len().max(1);
+    filled.add_times(fill, whole)?;
+    let rest = lacking.saturating_sub(filled.len());
+    filled.add(fill.get(..rest).unwrap_or_default())?;
+    let mut padded = Buffer::default();
+    match side {
+        Side::Start => {
+            padded.add(filled.bytes())?;
+            padded.add(bytes)?;
+        }
+        Side::End => {
+            padded.add(bytes)?;
+            padded.add(filled.bytes())?;
+        }
+    }
+    let padded = context.string(padded.bytes())?;
     context.push(padded);
     Ok(1)
 }

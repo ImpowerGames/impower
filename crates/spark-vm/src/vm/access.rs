@@ -17,7 +17,9 @@ use super::link::{GLOBALS_TABLE, GlobalSlot, Name};
 use super::meta::Event;
 use super::place::Mark;
 use crate::error::{Fault, KeyShown, Raised};
-use crate::heap::{CellId, NextError, StringId, Table, TableId, TableMut, WriteError, found_in};
+use crate::heap::{
+    CellId, NextError, StringId, Table, TableId, TableMut, WriteError, found_in, joined,
+};
 use crate::host::Host;
 use crate::native::VmAbort;
 use crate::value::{SymbolRef, Value};
@@ -603,8 +605,8 @@ impl Story {
             return Value::Nil;
         };
         let member = self.heap.string(key).unwrap_or_default();
-        let name = [b"string.", member].concat();
-        let function = self.library.find(&name);
+        let name = joined(&[b"string.", member]).ok();
+        let function = name.and_then(|name| self.library.find(&name));
         function.map_or(Value::Nil, Value::Builtin)
     }
 

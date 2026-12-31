@@ -2,7 +2,8 @@
 
 use alloc::format;
 use alloc::string::String;
-use alloc::vec::Vec;
+
+use spark_vm::heap::{Buffer, NoMemory};
 
 /// How many seconds a day has.
 const DAY: i64 = 86_400;
@@ -149,20 +150,27 @@ impl Date {
     }
 
     /// The date as `format` writes it, or `None` where a `%` in it stands before a letter that writes nothing. A `%` at the format's end is written as it is.
-    pub(super) fn written(&self, format: &[u8]) -> Option<Vec<u8>> {
-        let mut written = Vec::with_capacity(format.len());
+    ///
+    /// # Errors
+    ///
+    /// [`NoMemory`] where there is none for what the format writes.
+    pub(super) fn written(&self, format: &[u8]) -> Result<Option<Buffer>, NoMemory> {
+        let mut written = Buffer::default();
         let mut rest = format;
         while let Some((byte, after)) = rest.split_first() {
             rest = after;
             match after.split_first() {
                 Some((letter, after)) if *byte == b'%' => {
-                    written.extend_from_slice(self.part(*letter)?.as_bytes());
+                    let Some(part) = self.part(*letter) else {
+                        return Ok(None);
+                    };
+                    written.add(part.as_bytes())?;
                     rest = after;
                 }
-                _ => written.push(*byte),
+                _ => written.add(&[*byte])?,
             }
         }
-        Some(written)
+        Ok(Some(written))
     }
 
     /// What `%` and `letter` write, or `None` where they stand for nothing.
@@ -230,12 +238,13 @@ mod tests {
     use alloc::string::String;
 
     use super::{Date, Zone, days_to};
+    use spark_vm::heap::Buffer;
 
     fn written(time: i64, format: &str) -> String {
         let written = Date::at(time, Zone::Utc)
             .unwrap()
             .written(format.as_bytes());
-        String::from_utf8(written.unwrap()).unwrap()
+        String::from_utf8(written.unwrap().unwrap().into_bytes()).unwrap()
     }
 
     #[test]
@@ -274,8 +283,8 @@ mod tests {
     fn a_letter_that_stands_for_nothing_writes_no_date() {
         let date = Date::at(0, Zone::Utc).unwrap();
 
-        assert_eq!(date.written(b"%Q"), None);
-        assert_eq!(date.written(b"%Ex"), None);
-        assert_eq!(date.written(b"%%%"), Some(b"%%".to_vec()));
+        assert_eq!(date.written(b"%Q"), Ok(None));
+        assert_eq!(date.written(b"%Ex"), Ok(None));
+        assert_eq!(date.written(b"%%%"), Ok(Some(Buffer::of(b"%%").unwrap())));
     }
 }

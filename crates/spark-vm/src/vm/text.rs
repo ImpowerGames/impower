@@ -10,7 +10,7 @@ use super::Story;
 use super::call::raised_for_library;
 use super::meta::Event;
 use crate::error::{Fault, Raised, Shown};
-use crate::heap::{Heap, StringId, TableId, UserdataId};
+use crate::heap::{Heap, NoMemory, StringId, TableId, UserdataId, readable};
 use crate::host::Host;
 use crate::native::BuiltinId;
 use crate::num::number_text;
@@ -55,7 +55,7 @@ impl Story {
     ///
     /// # Errors
     ///
-    /// The fault that the value's `__tostring` raised, and [`Raised::TextResult`] when it returned neither a string nor a number. Where a library function asks for the text, an error of a `__tostring` that could not begin is one whose message a script reads alone.
+    /// The fault that the value's `__tostring` raised, and [`Raised::TextResult`] when it returned neither a string nor a number, and Luau's memory error where there is no memory for the text. Where a library function asks for the text, an error of a `__tostring` that could not begin is one whose message a script reads alone.
     pub(crate) fn text_of(&mut self, host: &mut dyn Host, value: Value) -> Result<StringId, Fault> {
         let value = self.plain(value);
         if let Some(handler) = self.metamethod(value, Event::ToString) {
@@ -88,8 +88,8 @@ impl Story {
         let text = match value {
             Value::String(string) => return Ok(string),
             Value::Text(text) => {
-                let shown = shown_text(self.heap.text(text).unwrap_or_default());
-                return Ok(self.heap.intern(&shown));
+                let shown = shown_text(self.heap.text(text).unwrap_or_default())?;
+                return Ok(self.heap.try_intern(shown.bytes())?);
             }
             Value::Nil | Value::Void | Value::Tuple(_) | Value::VarPtr(_) | Value::Tag(_) => {
                 "nil".into()
@@ -122,12 +122,16 @@ impl Story {
     }
 
     /// What an error says of `value` where a divert or a count wants a scene, a function or a label.
-    pub(super) fn shown(&self, value: Value) -> Shown {
+    ///
+    /// # Errors
+    ///
+    /// [`NoMemory`] where there is none for a string.
+    pub(super) fn shown(&self, value: Value) -> Result<Shown, NoMemory> {
         let value = self.plain(value);
-        match value {
+        Ok(match value {
             Value::String(string) => {
                 let bytes = self.heap.string(string).unwrap_or_default();
-                Shown::String(String::from_utf8_lossy(bytes).into_owned())
+                Shown::String(readable(bytes)?)
             }
             Value::Number(number) if number % 1.0 == 0.0 => Shown::Whole(number_text(number)),
             Value::Number(number) => Shown::Text(number_text(number)),
@@ -142,7 +146,7 @@ impl Story {
             | Value::Builtin(_)
             | Value::Iterator(_)
             | Value::Userdata(_) => Shown::Kind(self.type_name(value)),
-        }
+        })
     }
 
     /// The number that text names `object` by, read as something the story does not hold.

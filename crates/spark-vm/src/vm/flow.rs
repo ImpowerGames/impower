@@ -397,7 +397,7 @@ mod tests {
         let options = VmOptions::default();
         let (mut vm, _) = Vm::new(program, Arc::new(library), Silent, options).unwrap();
         let table = vm.story.heap.new_table(Table::new());
-        vm.story.show(table);
+        vm.story.show(table).unwrap();
         vm.story.end_line(LineEnd::Offered);
         assert_eq!(vm.story.line.length(), 1);
 

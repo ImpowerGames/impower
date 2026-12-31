@@ -8,7 +8,7 @@
 
 mod date;
 
-use spark_vm::heap::TableId;
+use spark_vm::heap::{Buffer, TableId};
 use spark_vm::native::{Builtin, Library, NativeContext, NativeFault};
 use spark_vm::value::Value;
 
@@ -49,9 +49,9 @@ fn time(context: &mut NativeContext<'_>) -> Result<usize, NativeFault> {
         Some(libm::floor(context.unix_time()))
     } else {
         let table = arguments::table(context, 0)?;
-        let second = part(context, table, "sec").unwrap_or(0);
-        let minute = part(context, table, "min").unwrap_or(0);
-        let hour = part(context, table, "hour").unwrap_or(12);
+        let second = part(context, table, "sec")?.unwrap_or(0);
+        let minute = part(context, table, "min")?.unwrap_or(0);
+        let hour = part(context, table, "hour")?.unwrap_or(12);
         let day = needed(context, table, "day")?;
         let month = needed(context, table, "month")?;
         let year = needed(context, table, "year")?;
@@ -64,29 +64,34 @@ fn time(context: &mut NativeContext<'_>) -> Result<usize, NativeFault> {
 }
 
 /// The whole number of 32 bits that `table` itself holds under `name`, or that the string there reads as.
-fn part(context: &mut NativeContext<'_>, table: TableId, name: &str) -> Option<i64> {
-    let key = context.string(name.as_bytes());
+fn part(
+    context: &mut NativeContext<'_>,
+    table: TableId,
+    name: &str,
+) -> Result<Option<i64>, NativeFault> {
+    let key = context.string(name.as_bytes())?;
     let held = context.raw_get(table, key);
-    context.number(held).map(|held| i64::from(held as i32))
+    Ok(context.number(held).map(|held| i64::from(held as i32)))
 }
 
 /// The whole number that [`part`] gives, or the error for a date that lacks it.
 fn needed(context: &mut NativeContext<'_>, table: TableId, name: &str) -> Result<i64, NativeFault> {
-    let held = part(context, table, name);
+    let held = part(context, table, name)?;
     held.ok_or_else(|| context.error(format_args!("field '{name}' missing in date table")))
 }
 
 /// `os.date(format, time)` returns the time, or the time now, as the format writes it, where each `%` and the letter after it stand for a part of the date as in C's `strftime`. A format that begins with `!` writes it in UTC, and any other in the host's local time. The format `*t` gives a table of the date's parts. A letter that stands for nothing raises an error. A time before 1970 has no local date, and one whose year 32 bits do not hold no date, which is nil.
 fn date(context: &mut NativeContext<'_>) -> Result<usize, NativeFault> {
-    let format = arguments::string_or(context, 0, b"%c")?.into_owned();
+    let format = Buffer::of(&arguments::string_or(context, 0, b"%c")?)?;
+    let format = format.bytes();
     let time = match arguments::number_given(context, 1)? {
         Some(time) => time as i64,
         None => libm::floor(context.unix_time()) as i64,
     };
     let (format, date) = match format.strip_prefix(b"!") {
         Some(format) => (format, Date::at(time, Zone::Utc)),
-        None if time < 0 => (&format[..], None),
-        None => (&format[..], local(context, time)),
+        None if time < 0 => (format, None),
+        None => (format, local(context, time)),
     };
     let Some(date) = date else {
         context.push(Value::Nil);
@@ -95,10 +100,10 @@ fn date(context: &mut NativeContext<'_>) -> Result<usize, NativeFault> {
     let written = if format.starts_with(b"*t") && format.len() == 2 {
         Value::Table(parts(context, &date)?)
     } else {
-        let written = date.written(format);
+        let written = date.written(format)?;
         let written = written
             .ok_or_else(|| arguments::refused(context, 0, "invalid conversion specifier"))?;
-        context.string(&written)
+        context.string(written.bytes())?
     };
     context.push(written);
     Ok(1)
@@ -121,10 +126,10 @@ fn parts(context: &mut NativeContext<'_>, date: &Date) -> Result<TableId, Native
     let numbers = date.parts();
     let table = context.new_table(0, numbers.len().saturating_add(1))?;
     for (name, number) in numbers {
-        let name = context.string(name.as_bytes());
+        let name = context.string(name.as_bytes())?;
         context.raw_set(table, name, Value::Number(number as f64))?;
     }
-    let name = context.string(b"isdst");
+    let name = context.string(b"isdst")?;
     context.raw_set(table, name, Value::Bool(date.is_summer()))?;
     Ok(table)
 }

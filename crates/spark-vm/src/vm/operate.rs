@@ -14,10 +14,10 @@ use super::Story;
 use super::meta::Event;
 use super::step::is_true;
 use crate::error::{Fault, Raised};
-use crate::heap::TextId;
+use crate::heap::{Buffer, NoMemory, TextId};
 use crate::host::Host;
 use crate::num::number_text;
-use crate::story_part::{StoryPart, append_part, shown_parts, shown_text, value_part};
+use crate::story_part::{StoryPart, append_part, append_value, shown_parts, shown_text};
 use crate::value::Value;
 
 impl Story {
@@ -151,8 +151,8 @@ impl Story {
                 self.shared_metamethod(left, right, Event::Equal)
             }
             (Value::Text(a), Value::Text(b)) => {
-                let shown = |text: TextId| self.heap.text(text).map(shown_parts);
-                return Ok(shown(a) == shown(b));
+                let shown = |text: TextId| self.heap.text(text).map(shown_parts).transpose();
+                return Ok(shown(a)? == shown(b)?);
             }
             _ => return Ok(left == right),
         };
@@ -254,23 +254,27 @@ impl Story {
     }
 
     /// The story text that `..` makes of two operands, one of them story text and the other story text, a string or a number: the parts of both, in which a string or a number is one part that shows it as written. `None` for any other pair of operands.
-    fn joined_text(&mut self, left: Value, right: Value) -> Option<TextId> {
+    ///
+    /// # Errors
+    ///
+    /// [`NoMemory`] where there is none for the story text.
+    fn joined_text(&mut self, left: Value, right: Value) -> Result<Option<TextId>, NoMemory> {
         if !matches!(left, Value::Text(_)) && !matches!(right, Value::Text(_)) {
-            return None;
+            return Ok(None);
         }
         let mut parts: Vec<StoryPart> = Vec::new();
         for operand in [left, right] {
             match operand {
                 Value::Text(text) => {
-                    for part in self.heap.text(text)? {
-                        append_part(&mut parts, part);
+                    for part in self.heap.text(text).unwrap_or_default() {
+                        append_part(&mut parts, part)?;
                     }
                 }
                 Value::String(string) => {
-                    append_part(&mut parts, &value_part(self.heap.string(string)?));
+                    append_value(&mut parts, self.heap.string(string).unwrap_or_default())?;
                 }
                 Value::Number(number) => {
-                    append_part(&mut parts, &value_part(number_text(number).as_bytes()));
+                    append_value(&mut parts, number_text(number).as_bytes())?;
                 }
                 Value::Nil
                 | Value::Void
@@ -283,22 +287,22 @@ impl Story {
                 | Value::Iterator(_)
                 | Value::Tag(_)
                 | Value::Userdata(_)
-                | Value::VarPtr(_) => return None,
+                | Value::VarPtr(_) => return Ok(None),
             }
         }
-        Some(self.heap.new_text(parts))
+        self.heap.try_new_text(parts).map(Some)
     }
 
     /// `..`: joins two strings or numbers into a string, joins story text with story text, a string or a number into story text, or asks the metamethod of either operand.
     fn concatenate(&mut self, host: &mut dyn Host) -> Result<(), Fault> {
         let (left, right) = self.pop_pair()?;
-        if let Some(joined) = self.joined_text(left, right) {
+        if let Some(joined) = self.joined_text(left, right)? {
             self.stack.push(Value::Text(joined));
             return Ok(());
         }
-        let mut joined = Vec::new();
-        if self.write_text(left, &mut joined) && self.write_text(right, &mut joined) {
-            let joined = self.heap.intern(&joined);
+        let mut joined = Buffer::default();
+        if self.write_text(left, &mut joined)? && self.write_text(right, &mut joined)? {
+            let joined = self.heap.try_intern(joined.bytes())?;
             self.stack.push(Value::String(joined));
             return Ok(());
         }
@@ -318,16 +322,19 @@ impl Story {
     }
 
     /// Adds the bytes of `value` to `text` where it is a string, and its number text where it is a number. `false` for any other value, which `..` does not join.
-    fn write_text(&self, value: Value, text: &mut Vec<u8>) -> bool {
+    ///
+    /// # Errors
+    ///
+    /// [`NoMemory`] where there is none for the longer text.
+    fn write_text(&self, value: Value, text: &mut Buffer) -> Result<bool, NoMemory> {
         if let Value::String(string) = value {
-            text.extend(self.heap.string(string).unwrap_or_default());
-            true
+            text.add(self.heap.string(string).unwrap_or_default())?;
         } else if let Value::Number(number) = value {
-            text.extend(number_text(number).as_bytes());
-            true
+            text.add(number_text(number).as_bytes())?;
         } else {
-            false
+            return Ok(false);
         }
+        Ok(true)
     }
 
     /// `#`: the bytes of a string, the bytes of the text that story text shows, the border of a table, or what the `__len` of a table or a userdata returns.
@@ -337,7 +344,10 @@ impl Story {
         let handler = self.metamethod(operand, Event::Length);
         let length = match (operand, handler) {
             (Value::String(string), _) => self.heap.string(string).map(<[u8]>::len),
-            (Value::Text(text), _) => self.heap.text(text).map(|parts| shown_text(parts).len()),
+            (Value::Text(text), _) => {
+                let shown = self.heap.text(text).map(shown_text).transpose()?;
+                shown.map(|shown| shown.len())
+            }
             (Value::Table(table), None) => Some(self.length_of(table)),
             _ => None,
         };
