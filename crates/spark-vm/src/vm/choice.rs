@@ -124,7 +124,7 @@ impl Choices {
     }
 
     /// The address of the instruction that raised each choice of the code that is running, the oldest first, fallbacks among them.
-    pub(super) fn raised(&self) -> impl Iterator<Item = Address> {
+    pub(super) fn raised(&self) -> impl ExactSizeIterator<Item = Address> {
         self.own().iter().map(|offer| offer.choice.address)
     }
 

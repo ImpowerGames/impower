@@ -21,7 +21,7 @@ use crate::value::Value;
 pub(super) struct Watched {
     decisions: Decisions,
     within: Within,
-    /// Where the story stood when it was last found to be within the scene through a frame of its call stack.
+    /// Where the story stands, where it was found before the instruction it executed last to be within the scene through a frame of its call stack.
     found: Option<Stood>,
 }
 
@@ -34,12 +34,13 @@ enum Within {
     Scene(Option<SymbolId>),
 }
 
-/// The body a story stands in and how deep its call stack and its threads are, which every instruction that changes what scenes the story is inside changes too.
+/// The body a story stands in, how deep its call stack and its threads are, and how many choices wait. One instruction that changes which scenes the call stack stands in changes one of them, so where they are what they were before it, the call stack still stands in the same ones.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 struct Stood {
     sequence: SequenceId,
     depth: usize,
     waiting: usize,
+    raised: usize,
 }
 
 impl<H: Host> Vm<H> {
@@ -184,6 +185,7 @@ impl Story {
 
     /// The name of the scene the story stands in, where that is another than `scene` and nothing on the call stack stands in `scene`. A function stands in no scene.
     fn scene_left(&self, scene: Option<SymbolId>, found: &mut Option<Stood>) -> Option<String> {
+        let before = found.take();
         let sequence = self.position?.sequence();
         let stands_in = self.scene_of(sequence)?;
         if scene == Some(stands_in) {
@@ -193,8 +195,10 @@ impl Story {
             sequence,
             depth: self.frames.depth(),
             waiting: self.threads.waiting(),
+            raised: self.choices.raised().len(),
         };
-        if *found == Some(stood) {
+        if before == Some(stood) {
+            *found = before;
             return None;
         }
         let waiting = self.threads.stacks();
@@ -234,7 +238,7 @@ mod tests {
     use crate::search::{Beats, Decisions, Verdict};
     use crate::snapshot::History;
     use crate::value::SurfaceValue;
-    use crate::vm::{RunOptions, RunResult, Status, Stop, Vm};
+    use crate::vm::{RunOptions, RunResult, StartTarget, Status, Stop, Vm};
 
     fn pausing() -> RunOptions<'static> {
         RunOptions {
@@ -613,7 +617,7 @@ mod tests {
             "other",
             &[
                 Statement::new(&line("There.")),
-                Statement::new(&[Code::TunnelReturn]),
+                Statement::new(&[Code::Void, Code::TunnelReturn]),
             ],
         ));
         vm(&packed)
@@ -646,6 +650,7 @@ mod tests {
 
         let ran = vm.run(&options);
         assert!(matches!(ran.stop, Stop::Ended { .. }), "{:?}", ran.stop);
+        assert_eq!(ran.diagnostics, []);
 
         vm.reset(Some(1));
         let left = vm.run(&within("nowhere")).stop;
@@ -655,6 +660,35 @@ mod tests {
                 scene: "start".into()
             }
         );
+    }
+
+    #[test]
+    fn a_scene_that_a_tunnel_entered_is_left_where_a_function_enters_it_again_without_the_run_s() {
+        let mut packed = Packed::new();
+        packed.scene(&[Statement::new(&[
+            Code::tunnel("helper"),
+            Code::Void,
+            Code::TunnelReturn,
+        ])]);
+        packed.function(Function::named("goes").body(&[
+            Code::tunnel("start"),
+            Code::call("again", 0),
+            Code::Return,
+        ]));
+        packed.function(Function::named("again").body(&[Code::tunnel("helper"), Code::Return]));
+        let helper = [Code::Int(1), Code::Pop, Code::Void, Code::TunnelReturn];
+        packed.add_scene(Scene::named("helper", &[Statement::new(&helper)]));
+        let mut vm = vm(&packed);
+        let goes = StartTarget::Flow {
+            name: "goes",
+            arguments: &[],
+        };
+        vm.start(&goes).unwrap();
+
+        let left = vm.run(&within("start"));
+
+        let scene = "helper".into();
+        assert_eq!((left.stop, left.steps), (Stop::Left { scene }, 12));
     }
 
     /// A scene of three lines.

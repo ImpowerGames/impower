@@ -387,14 +387,18 @@ impl Globals {
         }
     }
 
-    /// Assigns `value` to the global in `slot`: through its cell where it has one, which reaches the variable the global is bound to where it is bound. No value at all is nil, so that a global that was assigned holds a value.
+    /// Assigns `value` to the global in `slot`: through its cell where it has one, which reaches the variable the global is bound to where it is bound, and the write is then that variable's alone. No value at all is nil, so that a global that was assigned holds a value.
     pub(crate) fn set(&mut self, slot: GlobalSlot, value: Value, heap: &mut Heap) {
         let Some(global) = self.changing(slot) else {
             return;
         };
         let value = value.or_nil();
         if let Value::VarPtr(cell) = global.value {
-            heap.set_cell(referred(heap, cell), value);
+            let reached = referred(heap, cell);
+            heap.set_cell(reached, value);
+            if reached != cell {
+                return;
+            }
         } else {
             global.value = value;
         }

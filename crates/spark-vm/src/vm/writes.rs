@@ -253,6 +253,46 @@ mod tests {
     }
 
     #[test]
+    fn a_write_of_a_global_that_is_bound_to_a_variable_is_one_of_the_variable() {
+        let binds = |name: &str, global: &str| [Code::var_ptr(name), Code::global(global)];
+        let make = Function::named("make").statements(&[
+            Statement::new(&[Code::Int(0), Code::local("own")]),
+            Statement::new(&binds("own", "local")),
+            Statement::new(&binds("gold", "other")),
+            Statement::new(&[Code::Void, Code::Return]),
+        ]);
+        let guards = [
+            Code::get("_G"),
+            Code::MakeTable { pairs: 0 },
+            Code::call_std("setmetatable", 2),
+            Code::Pop,
+        ];
+        let gives = |name: &str| [Code::Int(5), Code::set(name)];
+        let mut vm = tracked(&[
+            make,
+            function("local", &gives("local")),
+            function("other", &gives("other")),
+            function("guard", &guards),
+        ]);
+        called(&mut vm, "make").unwrap();
+        vm.take_write_summary();
+
+        for _ in 0..2 {
+            called(&mut vm, "local").unwrap();
+            let summary = vm.take_write_summary();
+            assert_eq!((globals(&summary), summary.captures), ([].into(), 1));
+            called(&mut vm, "other").unwrap();
+            let summary = vm.take_write_summary();
+            assert_eq!(
+                (globals(&summary), summary.captures),
+                ([&b"gold"[..]].into(), 0)
+            );
+            called(&mut vm, "guard").unwrap();
+            vm.take_write_summary();
+        }
+    }
+
+    #[test]
     fn an_operator_that_does_what_a_library_function_does_is_a_call_and_a_sign_is_none() {
         let two = [Code::Int(2), Code::Int(3)];
         let of = |operator| [&two[..], &[Code::Intrinsic(operator), Code::Pop]].concat();
