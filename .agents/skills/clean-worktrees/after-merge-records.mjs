@@ -9,6 +9,7 @@ export const recordDir = (mainRoot, pr) => path.join(recordsRoot(mainRoot), `pr-
 export const recordFileOf = (dir) => path.join(dir, "record.json");
 const lockFileOf = (dir) => path.join(dir, "lock");
 const logFileOf = (dir) => path.join(dir, "program.log");
+const foldersFileOf = (dir) => path.join(dir, "scratch-folders.json");
 
 export function identityOf(pid) {
   if (process.platform !== "darwin") return processIdentity(pid);
@@ -49,17 +50,27 @@ export function readRecord(dir) {
   return text === null ? null : JSON.parse(text);
 }
 
-export function writeRecord(dir, record) {
-  const file = recordFileOf(dir);
+function writeJson(file, value) {
   const next = `${file}.${randomUUID()}`;
   try {
-    fs.writeFileSync(next, `${JSON.stringify(record, null, 2)}\n`);
+    fs.writeFileSync(next, `${JSON.stringify(value, null, 2)}\n`);
     whenFree(() => fs.renameSync(next, file));
   } catch (err) {
     fs.rmSync(next, { force: true });
     throw err;
   }
 }
+
+export const writeRecord = (dir, record) => writeJson(recordFileOf(dir), record);
+
+export function namedFolders(dir) {
+  const text = readText(foldersFileOf(dir));
+  const folders = text === null ? [] : JSON.parse(text);
+  if (!Array.isArray(folders) || !folders.every((folder) => typeof folder === "string" && path.isAbsolute(folder))) throw new Error(`${foldersFileOf(dir)} is not a list of folders`);
+  return folders;
+}
+
+export const writeNamedFolders = (dir, folders) => writeJson(foldersFileOf(dir), folders);
 
 export function logLine(dir, line) {
   try {
