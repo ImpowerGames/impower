@@ -95,6 +95,8 @@ export default class PresencePlayer {
 
   protected _begun = new WeakMap<Element, Map<number, Promise<void>>>();
 
+  protected readonly _leftUnseen = new WeakSet<Element>();
+
   protected readonly _moved: MovedStyles = new WeakMap();
 
   protected readonly _faded = new WeakMap<Element, { opacity: string; at: CSSNumberish | null | undefined }>();
@@ -251,6 +253,7 @@ export default class PresencePlayer {
   dropArrivals(element: Element): void {
     const arrivals = this._arrivals.get(element);
     this._arrivals.delete(element);
+    this._leftUnseen.delete(element);
     for (const { start } of arrivals?.values() ?? []) {
       start(false);
     }
@@ -260,7 +263,12 @@ export default class PresencePlayer {
     return this._arrivals.has(element);
   }
 
+  leftUnseen(element: Element): boolean {
+    return this._leftUnseen.has(element);
+  }
+
   waitUnseen(element: Element): void {
+    this._leftUnseen.add(element);
     const settle = this.enterInitial([element]);
     element.setAttribute(PRESENCE_ATTRIBUTE, PRESENCE_WAITING);
     settle();
@@ -268,6 +276,7 @@ export default class PresencePlayer {
   }
 
   protected markInitial(element: Element): void {
+    this._leftUnseen.delete(element);
     const settle = this.enterInitial([element]);
     element.setAttribute(PRESENCE_ATTRIBUTE, "initial");
     settle();
