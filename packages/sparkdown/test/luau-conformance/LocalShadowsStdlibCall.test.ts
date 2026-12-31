@@ -6,6 +6,7 @@ import type { RecordingContext } from "../corpus/recordedStory";
 import { compileScript, errorsOf, programSession, recordedScript, storyBeats } from "../program/programHarness";
 import type { PlayedStory } from "../program/storyRun";
 import { programListing } from "../programListing";
+import { reportText } from "../reportText";
 
 const quiet = <T>(run: () => T): T => {
   const { warn, error } = console;
@@ -321,10 +322,7 @@ function diagnosticsFor(source: string): string[] {
   });
   const out: string[] = [];
   for (const docDiagnostics of Object.values(result.program.diagnostics ?? {})) {
-    for (const d of docDiagnostics) {
-      const raw = (d as any).message;
-      out.push(typeof raw === "string" ? raw : raw?.value ?? JSON.stringify(d));
-    }
+    for (const d of docDiagnostics) out.push(reportText(d));
   }
   return out;
 }
