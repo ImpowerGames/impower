@@ -112,6 +112,30 @@ describe("which animations the page draws (I-4992)", () => {
     expect(hold.drawing()).toEqual(drawn ? [target] : []);
   });
 
+  test.each([
+    ["the element itself", "", "width"],
+    ["what a style draws before it", "::before", "height"],
+  ])("those a style starts on %s, and no other of that element (I-5000)", (_, pseudoElement, property) => {
+    const hold = new AnimationHold();
+    const animations: ReturnType<typeof animationOf>[] = [];
+    const target = Object.assign(page().element(), {
+      getAnimations: ({ subtree }: { subtree: boolean }) => animations.filter(({ effect }) => subtree || !(effect as KeyframeEffect).pseudoElement),
+    });
+    const started = (property: string, pseudoElement: string | null, on: unknown = target) => {
+      const animation = animationOf(on, [{ [property]: "0" }]);
+      Object.assign(animation.effect!, { pseudoElement });
+      animations.push(animation);
+      return animation;
+    };
+    const own = started("width", null);
+    const before = started("height", "::before");
+    started("clipPath", null, page().element(target));
+    hold.watchStarted(target as unknown as Element, pseudoElement);
+    expect(hold.drawing()).toEqual([target]);
+    (property === "width" ? own : before).playState = "finished";
+    expect(hold.drawing()).toEqual([]);
+  });
+
   test("one that has ended no longer counts", () => {
     const hold = new AnimationHold();
     const animation = animationOf(page().element(), [{ clipPath: "none" }]);

@@ -90,9 +90,7 @@ export default class AnimationHold {
       reached = resolve;
     });
     this._animations.set(animation, reached);
-    if (drawnByPage(animation)) {
-      this._drawn.add(animation);
-    }
+    this.watch(animation);
     if (this._animations.size >= this._pruneAt) {
       this.prune();
       this._pruneAt = Math.max(PRUNE_FLOOR, this._animations.size * 2);
@@ -105,6 +103,21 @@ export default class AnimationHold {
       this.begin(animation);
     }
     return Promise.race([animation.finished, reachedEnd]);
+  }
+
+  protected watch(animation: Animation): void {
+    if (drawnByPage(animation)) {
+      this._drawn.add(animation);
+    }
+  }
+
+  watchStarted(element: Element, pseudoElement = ""): void {
+    for (const animation of element.getAnimations?.({ subtree: pseudoElement !== "" }) ?? []) {
+      const effect = animation.effect as KeyframeEffect | null;
+      if (effect?.target === element && (effect.pseudoElement ?? "") === pseudoElement) {
+        this.watch(animation);
+      }
+    }
   }
 
   drawing(): Element[] {

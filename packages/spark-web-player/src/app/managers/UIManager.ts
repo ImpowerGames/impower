@@ -174,6 +174,8 @@ const LAYOUT_NEUTRAL_METHODS = new Set<string>([
 
 const READER_SCROLL_SETTLE_MS = 200;
 
+const STYLE_MOTION_STARTS = ["transitionrun", "animationstart"] as const;
+
 const SCROLL_KEYS = new Map([
   ["ArrowUp", -1],
   ["ArrowDown", 1],
@@ -928,6 +930,7 @@ export default class UIManager extends Manager {
     const overlay = this.app.overlay;
     registerStyleImageProperty(overlay?.ownerDocument.defaultView);
     registerPageTick(overlay?.ownerDocument.defaultView);
+    STYLE_MOTION_STARTS.forEach((event) => overlay?.addEventListener(event, this.styleMotionStarted, { passive: true }));
     const morphs = this.morphs;
     if (morphs && overlay) {
       const leftOut = this.leftOut(overlay);
@@ -950,6 +953,10 @@ export default class UIManager extends Manager {
     this.beginReconcilePass();
     this.endCutscene(true);
   }
+
+  protected styleMotionStarted = ({ target, pseudoElement }: TransitionEvent | AnimationEvent): void => {
+    this._hold.watchStarted(target as Element, pseudoElement);
+  };
 
   beginReconcilePass(content = false) {
     this.releasePins();
@@ -1406,6 +1413,7 @@ export default class UIManager extends Manager {
       delete disposedOverlay.__sdScaleOwner;
     }
     this.unwatchStyleImages();
+    STYLE_MOTION_STARTS.forEach((event) => this.app.overlay?.removeEventListener(event, this.styleMotionStarted));
     this._motion = { before: new WeakSet() };
     const prepared = (this.app.overlay as OverlayWithBatch | undefined)?.__sdBatch;
     if (prepared?.owner === this) {
