@@ -125,7 +125,7 @@ end
   test("a style takes the fields it does not write from the style defaults", async () => {
     const { harness, read } = defines(`store wide = 3
 
-override style {
+define style {
   text_color = "red"
 }
 
@@ -138,6 +138,8 @@ scene start
 end
 `);
     await harness.ready;
+    const reports = Object.values(harness.game.program.diagnostics ?? {}).flat();
+    expect(reports.map(({ code }) => code)).toContain("redefined-builtin");
     const ctx = buildDefinesContext(read());
     expect(ctx["style"]?.["box"]).toMatchObject({ width: 3, text_color: "red" });
   });

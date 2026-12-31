@@ -82,14 +82,14 @@ hero: Hi.
   });
 
   test("root define (no parent): name is the type", () => {
-    const refs = collectReferences(`override animation {
+    const refs = collectReferences(`define gadget {
   duration = 1
 }
 `);
-    const typeName = find(refs, "animation", "define_type_name");
-    expect(typeName?.symbolIds).toContain("animation");
+    const typeName = find(refs, "gadget", "define_type_name");
+    expect(typeName?.symbolIds).toContain("gadget");
     const prop = find(refs, "duration", "property");
-    expect(prop?.symbolIds).toContain("animation.$default.duration");
+    expect(prop?.symbolIds).toContain("gadget.$default.duration");
   });
 
   test("style: name, property, interdependent layer ids", () => {

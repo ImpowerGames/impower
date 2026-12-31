@@ -223,7 +223,7 @@ describe("a dotted name whose first word is a global of the script", () => {
 
   test("reads a field of a built-in definition the script writes", (context) => {
     const lines = ["define game { lives = 3 }", ROBOT, "define robot.rob { n = { size = game.lives, count = 1 + 2 } }", ...scene("{robot.rob.n.size}")];
-    expect(warningsOf(compile(lines))).toEqual([[0, REDEFINED_GAME]]);
+    expect(warningsOf(compile(lines))).toContainEqual([0, REDEFINED_GAME]);
     expect(play(lines, context)).toEqual(got("3"));
   });
 
@@ -231,7 +231,7 @@ describe("a dotted name whose first word is a global of the script", () => {
     const lines = ["define game { lives = 3 }", ROBOT, "define robot.rob { n = { slot = game.lives, more = game.loading } }", ...scene("it")];
     const { program } = compileScript(script(lines), { seedBuiltinsIntoStory });
     expect(errorsOf(program)).toEqual([]);
-    expect(warningsOf(program)).toEqual([[0, REDEFINED_GAME]]);
+    expect(warningsOf(program)).toContainEqual([0, REDEFINED_GAME]);
     expect(startingValue(program)).toEqual({ slot: 3, more: { $type: "game", $name: "loading" } });
   });
 

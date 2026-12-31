@@ -98,11 +98,12 @@ describe("a value's type error stands on the value that has the wrong type", () 
 });
 
 describe("a kind with a body of its own checks each value of a repeated key", () => {
+  const REFUSED = "Cannot assign 'string' to 'number' property";
   const KNOWN = "override theme {\n  declare pace = 0\n}\n";
 
   test("only the mistyped value is reported", async () => {
     const text = `${KNOWN}define theme.mine {\n  pace = 1\n  pace = "x"\n}\n`;
-    expect(await reported(text)).toEqual([{ message: MISTYPED, line: 5, text: '"x"' }]);
+    expect(await reported(text)).toEqual([{ message: REFUSED, line: 5, text: '"x"' }]);
   });
 
   test.each([
@@ -111,8 +112,8 @@ describe("a kind with a body of its own checks each value of a repeated key", ()
   ])("a mistyped value written %s a variable is reported, and so is the variable's own", async (_, [first, last]) => {
     const text = `store label = "y"\n${KNOWN}define theme.mine {\n  pace = ${first}\n  pace = ${last}\n}\n`;
     expect(await reported(text)).toEqual([
-      { message: MISTYPED, line: 5, text: first },
-      { message: MISTYPED, line: 6, text: last },
+      { message: REFUSED, line: 5, text: first },
+      { message: REFUSED, line: 6, text: last },
     ]);
   });
 });

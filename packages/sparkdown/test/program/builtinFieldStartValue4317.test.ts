@@ -75,7 +75,7 @@ describe("a starting value that reads a built-in definition's field", () => {
     ["a built-in kind alone", "store c = color\n", coded("starting-value-builtin", { name: "color", store: "c" })],
     [
       "a definition of a kind of settings, written again to read the store",
-      "store c = framing.left\noverride framing.left {\n  zoom = c\n}\n",
+      "store c = framing.left\ndefine framing.left {\n  zoom = c\n}\n",
       coded("starting-value-built-later", { name: "framing.left", store: "c" }),
     ],
     [
@@ -89,6 +89,8 @@ describe("a starting value that reads a built-in definition's field", () => {
       Object.values(program.diagnostics ?? {}).flat().filter(({ severity }) => severity === 1).map(reportText);
     expect(errors(editor)).toEqual([error]);
     expect(errors(player)).toEqual([error]);
+    const redefined = Object.values(editor.program.diagnostics ?? {}).flat().filter(({ code }) => code === "redefined-builtin");
+    expect(redefined).toHaveLength(source.includes("define framing.left") ? 1 : 0);
   });
 
   test.each([

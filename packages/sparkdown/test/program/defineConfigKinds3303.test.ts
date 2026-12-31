@@ -74,9 +74,9 @@ const PAIRS: Pair[] = [
   },
   {
     kind: "animation",
-    name: "pulse",
+    name: "throb",
     define: [
-      "override animation.pulse {",
+      "define animation.throb {",
       "  target = layer.self",
       "  keyframes {",
       "    (from) { opacity = 0.4 }",
@@ -88,7 +88,7 @@ const PAIRS: Pair[] = [
     ],
     lowered: {
       $type: "animation",
-      $name: "pulse",
+      $name: "throb",
       target: { $type: "layer", $name: "self" },
       keyframes: [
         { opacity: 0.4, offset: 0 },
@@ -264,7 +264,7 @@ describe("semantic tokens in define bodies", () => {
   });
 
   it("an edit that turns a define into other code leaves its old tokens behind, as a fresh read does", () => {
-    const before = 'store color = 1\noverride style.card {\n  color = "white"\n}\n';
+    const before = 'store color = 1\ndefine style.chip {\n  color = "white"\n}\n';
     const after = 'store color = 1\nfunction run()     \n  color = "white"\nend\n';
     const registry = new SparkdownDocumentRegistry(["semantics"]);
     const uri = "file:///semantics.sd";

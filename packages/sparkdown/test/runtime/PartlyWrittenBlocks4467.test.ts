@@ -5,7 +5,9 @@ const lines = (...rows: string[]): string => `${rows.join("\n")}\n`;
 
 const play = (definitions: readonly string[], body: readonly string[], context: RecordingContext): string[] => {
   const source = lines(...definitions, "scene start", ...body.map((line) => `  ${line}`), "end");
-  const { story, errorMessages } = makeRuntimeStoryFromSource(source, context);
+  const { story, errorMessages, warningMessages } = makeRuntimeStoryFromSource(source, context);
+  const redefined = warningMessages.filter((message) => message.includes("redefined-builtin"));
+  expect(redefined).toHaveLength(source.split("define style {").length - 1);
   const errors = [...errorMessages];
   story.onError = (message: string) => errors.push(message);
   const texts = continueBeats(story).map(({ text }) => text.trim());
@@ -422,7 +424,7 @@ describe("a block over a held definition whose own block is a table from a varia
 });
 
 describe("a block of a style", () => {
-  const STYLE = lines("store mine = { color = 'green' }", "store blue = 'blue'", "store thin = '1px'", "override style { hover { color = blue, opacity = 1, focus { color = thin } } }");
+  const STYLE = lines("store mine = { color = 'green' }", "store blue = 'blue'", "store thin = '1px'", "define style { hover { color = blue, opacity = 1, focus { color = thin } } }");
   const HOVER = "{style.card_like.hover == mine} {style.card_like.hover == style.hover} {style.card_like.hover.color} {style.card_like.hover.opacity}";
   const card = (block: string) => `define style.card_like { ${block} }`;
   const change = (block: string) => `override style.card_like { ${block} }`;

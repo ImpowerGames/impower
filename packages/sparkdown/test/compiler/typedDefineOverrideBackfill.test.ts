@@ -34,7 +34,7 @@ describe("a typed define overriding a builtin instance", () => {
       const program = compileWith(
         `store k = "layouts_element_name"
 
-override config.ui {
+define config.ui {
   [k] = "mine"
 }
 
@@ -47,6 +47,7 @@ end
         seeded,
       );
       expect(errorsOf(program)).toEqual([]);
+      expect(warningsOf(program)).toEqual([[2, coded("redefined-builtin", { definition: "config `ui`", form: "override config.ui { … }" })]]);
       expect(play(program)).toEqual({ output: "mine\n", errors: [] });
     },
   );
@@ -102,7 +103,7 @@ end
   });
 
   test("the unseeded compile of a restated nested table plays the authored key", (context) => {
-    const source = `override config.ui {
+    const source = `define config.ui {
   breakpoints = { xs = 1 }
 }
 
@@ -114,6 +115,7 @@ end
 `;
     const program = compileWith(source, false);
     expect(errorsOf(program)).toEqual([]);
+    expect(warningsOf(program)).toEqual([[0, coded("redefined-builtin", { definition: "config `ui`", form: "override config.ui { … }" })]]);
     expect(play(program, () => recordedScript(source, context))).toEqual({ output: "[1]\n", errors: [] });
   });
 });

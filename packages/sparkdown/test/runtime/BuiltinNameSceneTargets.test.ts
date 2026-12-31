@@ -42,6 +42,13 @@ function messagesOf(program: { diagnostics?: Record<string, any[]> }) {
     .map((d) => (reportText(d)));
 }
 
+function redefinitionsOf(program: { diagnostics?: Record<string, any[]> }) {
+  return Object.values(program.diagnostics ?? {})
+    .flat()
+    .map(({ code }) => code)
+    .filter((code) => /^redefin/.test(code));
+}
+
 function collisionsOf(program: { diagnostics?: Record<string, any[]> }) {
   return Object.values(program.diagnostics ?? {})
     .flat()
@@ -154,7 +161,7 @@ end
 
 describe("an authored define may take a builtin's name in an unseeded compile", () => {
   test("a root override replaces the marker and compiles", () => {
-    const program = compileUnseeded(`override game {
+    const program = compileUnseeded(`define game {
   loading = { percent = 5 }
 }
 
@@ -164,13 +171,14 @@ scene start
 
 end
 `);
+    expect(redefinitionsOf(program)).toEqual(["redefined-builtin"]);
     expect(program.chunks).toBeTruthy();
     expect(messagesOf(program).filter((m) => m.includes("Duplicate identifier"))).toEqual([]);
     expect(messagesOf(program).filter((m) => isUnresolved(m))).toEqual([]);
   });
 
   test("a leaf-instance override keeps its scoped key", () => {
-    const program = compileUnseeded(`override color.red {
+    const program = compileUnseeded(`define color.red {
   value = "rgb(1,2,3)"
 }
 
@@ -180,6 +188,7 @@ scene start
 
 end
 `);
+    expect(redefinitionsOf(program)).toEqual(["redefined-builtin"]);
     const listing = programListing(program.chunks);
     expect(listing.some((line) => /^SetVar \$color_red\b/.test(line))).toBe(true);
     expect(listing.join("\n")).not.toContain("$color_$color_red");
@@ -187,7 +196,7 @@ end
   });
 
   test("a dual-typed name used as a type still produces a program", () => {
-    const program = compileUnseeded(`override synth.character {
+    const program = compileUnseeded(`define synth.character {
   wave = "sine"
 }
 
@@ -208,6 +217,7 @@ scene a
 
 end
 `);
+    expect(redefinitionsOf(program)).toEqual(["redefined-builtin"]);
     expect(program.chunks).toBeTruthy();
     expect(messagesOf(program).filter((m) => m.includes("Duplicate identifier"))).toEqual([]);
   });
@@ -284,7 +294,7 @@ end
   });
 
   test("a scene still named after a builtin global is reported when an authored define took the marker's slot", () => {
-    const program = compileUnseeded(`override game {
+    const program = compileUnseeded(`define game {
   loading = { percent = 5 }
 }
 
@@ -297,6 +307,7 @@ scene game
 
 end
 `);
+    expect(redefinitionsOf(program)).toEqual(["redefined-builtin"]);
     expect(collisionsOf(program).map((c) => c.message)).toEqual([
       DIVERT_MESSAGE("game"),
       SCENE_MESSAGE("game"),
@@ -328,7 +339,7 @@ end
   });
 
   test("a bare divert to a branch named after a builtin global is reported, even under an authored override", () => {
-    const program = compileUnseeded(`override game {
+    const program = compileUnseeded(`define game {
   loading = { percent = 5 }
 }
 
@@ -341,6 +352,7 @@ scene start
   end
 end
 `);
+    expect(redefinitionsOf(program)).toEqual(["redefined-builtin"]);
     expect(collisionsOf(program)).toEqual([
       {
         message: DIVERT_MESSAGE("game"),
