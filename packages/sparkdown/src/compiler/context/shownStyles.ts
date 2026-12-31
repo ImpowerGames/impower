@@ -25,11 +25,11 @@ export function shownStyles<Styles extends object>(styles: Styles, { sparkle, co
 const keptOrigins = new WeakMap<StyleOrigins, StyleOrigins>();
 
 export function shownOrigins(origins: StyleOrigins, program: Declarations): StyleOrigins {
-  const authored = shownStyles(origins.authored, program);
-  if (authored === origins.authored) return origins;
+  const [builtin, authored] = [origins.builtin, origins.authored].map((styles) => shownStyles(styles, program));
+  if (builtin === origins.builtin && authored === origins.authored) return origins;
   const known = keptOrigins.get(origins);
-  if (known?.authored === authored) return known;
-  const shown = { ...origins, authored };
+  if (known?.builtin === builtin && known.authored === authored) return known;
+  const shown = { builtin, authored };
   keptOrigins.set(origins, shown);
   return shown;
 }

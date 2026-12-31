@@ -1,4 +1,5 @@
 import { afterEach, describe, expect, test, vi } from "vitest";
+import { buildPreviewFixture } from "../../../../scripts/bench/preview-fixture.mjs";
 import { SparkdownCompiler } from "../../src/compiler/SparkdownCompiler";
 import type { SparkDiagnostic } from "../../src/compiler/types/diagnosticTypes";
 import type { SparkProgram } from "../../src/compiler/types/programTypes";
@@ -167,8 +168,25 @@ describe("a top-level style names a layout or a component (I-4651)", () => {
     const source = `${PHONE}\ndefine style.bubble as card ${RED}`;
     const program = compiled(source);
     expect(reportsOf(source + START, program)).toEqual([held(7, "bubble", "phone")]);
-    expect(Object.keys(program.styles!)).not.toContain("bubble");
-    expect(Object.keys(program.styleOrigins!.authored)).not.toContain("bubble");
+    const { builtin, authored } = program.styleOrigins!;
+    for (const styles of [program.styles!, builtin, authored]) {
+      expect(Object.keys(styles)).not.toContain("bubble");
+    }
+  });
+
+  test.each([
+    ["the `as` of an `override`, which takes nothing", 'define style.phone {\n  gap = "4px"\n}\noverride style.phone as bubble {\n  gap = "8px"\n}\n', "define style.bubble", 13, "override"],
+    ["the part's own `as`", "", "define style.bubble as bubble", 7, "define"],
+  ])("%s keeps no warning from the part", (_what, others, header, line, mode) => {
+    const source = `${PHONE}${others}\n${header} ${RED}`;
+    expect(partStyles({ [MAIN]: source + START }, compiled(source))).toEqual([held(line, "bubble", "phone", { mode })]);
+  });
+
+  test("a part written `as` another part has the warning, and the other one has it once the first is nested", () => {
+    const first = `define style.incoming as bubble ${RED}`;
+    const nested = 'define style.phone {\n  (>> incoming) {\n    background_color = "red"\n  }\n}\n';
+    expect(reports(`${PHONE}${style("bubble")}${first}`)).toEqual([held(9, "incoming", "phone")]);
+    expect(reports(`${PHONE}${style("bubble")}${nested}`)).toEqual([held(6, "bubble", "phone", { mode: "override" })]);
   });
 
   test.each(["override", "replace"])("%s of a part has this warning alone, and one of an unknown name keeps its own", (header) => {
@@ -209,6 +227,17 @@ define image.ink {
     }
     expect(Object.keys(program.styleImages ?? {})).not.toContain("bubble");
     expect(program.context!["style"]!["bubble"]).toMatchObject({ image: "ink" });
+  });
+
+  test("holds nothing of a built-in style under the name of a style that only gives its values", () => {
+    const program = compiled(`${PHONE}\ndefine style.plain_look as card ${RED}\ndefine style.phone as plain_look {\n  gap = "4px"\n}\n`);
+    const { builtin, authored } = program.styleOrigins!;
+    expect(Object.keys(program.styles!)).toContain("phone");
+    for (const styles of [program.styles!, builtin, authored]) {
+      expect(Object.keys(styles)).not.toContain("plain_look");
+    }
+    expect(builtin["phone"]).toHaveProperty("display", builtin["card"]!["display"]);
+    expect(authored["phone"]).toMatchObject({ background_color: "red", gap: "4px" });
   });
 
   test("keeps the same tables while the styles stay as they are, and gains the style once its name is declared", () => {
@@ -301,6 +330,14 @@ describe("the warning follows edits (I-4651)", () => {
 });
 
 describe("the shipped scripts nest the style of every part (I-4651)", () => {
+  test("the project the benchmarks compile, with every condition of its nested styles", () => {
+    const texts = Object.fromEntries([...buildPreviewFixture().files].filter(([path]) => path.endsWith(".sd")).map(([path, text]) => [`${ROOT}${path}`, text]));
+    const program = programOf(started(texts));
+    const refused = Object.values(program.diagnostics ?? {}).flat().filter(({ code }) => PART_STYLE_CODES.has(String(code)) || String(code).endsWith("-state-after-combinator"));
+    expect(refused).toEqual([]);
+    expect(program.styleImages!["hud status"]).toMatchObject({ showing: ["feed", "hud"] });
+  });
+
   test.each(shippedScripts(START, /\bstyle\s*\./))("%s", (_name, scripts) => {
     const texts = scripts();
     expect(texts.length).toBeGreaterThan(0);

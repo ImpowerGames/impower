@@ -37,7 +37,7 @@ function posAt(source: string, needle: string, occurrence = 1) {
   return { line, character };
 }
 
-describe("provider Â· define references (D2)", () => {
+describe("provider · define references (D2)", () => {
   const source = `define character.raffles {
   name = "RAFFLES"
 }
@@ -84,7 +84,7 @@ raffles: Hello.
   });
 });
 
-describe("provider Â· references to the target of `override` and `replace` (I-396)", () => {
+describe("provider · references to the target of `override` and `replace` (I-396)", () => {
   const source = `define ware.lamp {
   price = 1
 }
@@ -120,7 +120,7 @@ replace layout hud {
   }
 });
 
-describe("provider Â· references to a parent that an `override` or `replace` header names (I-396)", () => {
+describe("provider · references to a parent that an `override` or `replace` header names (I-396)", () => {
   const source = `component tile(label) {
   text label
 }
@@ -169,7 +169,7 @@ override ware.lamp as stand {
   }
 });
 
-describe("provider Â· references through access paths and bindings (I-1969)", () => {
+describe("provider · references through access paths and bindings (I-1969)", () => {
   const CAST = "file:///cast.sd";
   const CHAPTER = "file:///chapter.sd";
   const HELPERS = "file:///helpers.sd";
@@ -303,7 +303,7 @@ describe("provider Â· references through access paths and bindings (I-1969)", 
   });
 });
 
-describe("provider Â· layout/style layer interdependency (D2)", () => {
+describe("provider · layout/style layer interdependency (D2)", () => {
   const source = `layout s {
   backdrop {
     image = "bg"

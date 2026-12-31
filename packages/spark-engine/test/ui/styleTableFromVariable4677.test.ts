@@ -233,6 +233,17 @@ describe("a style written `as` another takes the values that the other reads fro
     expect(fieldsOf(style.drawnBuiltin("box"))).toEqual(fieldsOf(plain.drawnBuiltin("button")));
   });
 
+  test.each([
+    ["constants", "color = 'red'"],
+    ["a value from the story", "color = tint"],
+  ])("a part of a layout written `as` a built-in style, with %s, is in neither sheet", async (_name, field) => {
+    const style = await gameWith(TINT, "layout phone {", "  bubble { text }", "}", `define style.bubble as card { ${field} }`, "define style.box as card { gap = '1px' }");
+    expect(style.drawn()).toMatchObject({ gap: "1px" });
+    expect(style.drawnBuiltin("box")).toBeDefined();
+    expect(style.drawn("bubble")).toBeUndefined();
+    expect(style.drawnBuiltin("bubble")).toBeUndefined();
+  });
+
   test("a parent whose values are all constants", async () => {
     const style = await gameWith("define style.base { gap = '1px' }", "define style.box as base { color = 'red' }");
     for (const read of [style.looked, style.drawn]) expect(fieldsOf(read())).toEqual({ gap: "1px", color: "red" });

@@ -4,7 +4,6 @@ import { amendKeywordNode } from "../../syntax/amendSyntax";
 import { defineHeader, defineParentNode, defineWrittenKindNode } from "../../syntax/defineSyntax";
 import { takesStyle } from "../../syntax/uniqueNames";
 import type { GroupOutcome, GroupValidator, NodeView, ProjectReadView, StatementValidator } from "../contracts";
-import { BUILTIN_ENTRY, CONTEXT_ENTRY } from "../inputTables";
 import { validationDiagnostic } from "../syntax/validationOutcome";
 import { NAME_KINDS } from "../tables/nameKinds";
 import { PART_HOLDERS, type PartHolder } from "../tables/partHolders";
@@ -27,8 +26,11 @@ export const STYLE_USES: StatementValidator<NodeView, StyleUse> = {
     if (node.parent || defineWrittenKindNode(node)?.text().trim() !== "style") return [];
     const nameNode = getDescendent("LuauDefineName", defineHeader(node) ?? node);
     const parentNode = defineParentNode(node);
-    if (nameNode) emit(nameNode.text().trim(), { use: amendKeywordNode(node) ? "amended" : "defined", from: nameNode.from, to: nameNode.to });
-    if (parentNode) emit(parentNode.text().trim(), { use: "parent", from: parentNode.from, to: parentNode.to });
+    const amends = amendKeywordNode(node) != null;
+    const name = nameNode?.text().trim();
+    const parent = parentNode?.text().trim();
+    if (nameNode && name) emit(name, { use: amends ? "amended" : "defined", from: nameNode.from, to: nameNode.to });
+    if (parentNode && parent && parent !== name && !amends) emit(parent, { use: "parent", from: parentNode.from, to: parentNode.to });
     return [];
   },
 };
@@ -38,8 +40,7 @@ function partReport(name: string, holders: readonly PartHolder[], read: ProjectR
   if (!holder) return report(diagnostics["part-style-without-owner"], { name });
   const { name: owner, kind, place } = holder;
   if (holders.length === 1 && place === "outer") return report(diagnostics["part-style-of-outer-element"], { name, owner });
-  const styled = read.get(BUILTIN_ENTRY, ["style", owner]) || read.get(CONTEXT_ENTRY, ["style", owner]);
-  const values = { name, owner, mode: styled ? "override" : "define", selector: place === "inside" ? `>> ${name}` : `&.${name}` };
+  const values = { name, owner, mode: read.has("style", owner) ? "override" : "define", selector: place === "inside" ? `>> ${name}` : `&.${name}` };
   return holders.length > 1
     ? report(diagnostics["part-style-of-several"], { ...values, owners: holders.map((holder) => holder.name) })
     : report(diagnostics["part-style"], { ...values, kind });
