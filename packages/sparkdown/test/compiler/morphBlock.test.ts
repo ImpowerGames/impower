@@ -1787,7 +1787,7 @@ ${root}  layers {
     expect(text).toContain('eyeball_shadow_left = "-1px"');
     const found = errors(text);
     expect(found).toEqual([expect.objectContaining({ line: 3 })]);
-    expect(found[0]!.message).toBe(
+    expect(found[0]!.message).toEqual(
       reported("bare-value-in-layers", { label: "eyeball_shadow_left", container: "eyeball_shadow_left" }),
     );
   });
