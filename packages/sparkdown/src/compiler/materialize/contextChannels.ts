@@ -8,6 +8,7 @@ import {
   type VariableLiterals,
 } from "../syntax/contextEntries";
 import { getImageThing } from "../syntax/imageResolution";
+import { shownStyles } from "../context/shownStyles";
 import { parentNameOf } from "../context/styleOrigins";
 import { without } from "../context/styleFields";
 import { ASSET_TYPES } from "../syntax/styleConstants";
@@ -175,12 +176,14 @@ export class ContextChannelCache {
     const deriveChannel = (
       type: string,
       derive: (structs: { [name: string]: any }) => { [name: string]: any },
-    ) => this.updateEngineChannel(program, channels, type, derive, commit, work);
+      source: { [name: string]: any } | undefined = program.context?.[type],
+    ) => this.updateEngineChannel(source, channels, type, derive, commit, work);
     const layouts = deriveChannel("layout", structuredClone);
     if (layouts) program.layouts = layouts;
     const components = deriveChannel("component", structuredClone);
     if (components) program.components = components;
-    const styles = deriveChannel("style", structuredClone);
+    const shown = program.context?.["style"] && shownStyles(program.context["style"], program);
+    const styles = deriveChannel("style", structuredClone, shown);
     if (styles) program.styles = styles;
     for (const type of ASSET_TYPES) {
       const assets = deriveChannel(type, cloneSharingVocabularies);
@@ -193,14 +196,13 @@ export class ContextChannelCache {
   }
 
   protected updateEngineChannel(
-    program: SparkProgram,
+    source: { [name: string]: any } | undefined,
     channels: Map<string, { source: object; value: { [name: string]: any } }>,
     type: string,
     derive: (structs: { [name: string]: any }) => { [name: string]: any },
     commit: boolean,
     work: ReturnType<PassWorkCounter["pass"]>,
   ): { [name: string]: any } | undefined {
-    const source = program.context?.[type];
     if (!source) {
       return undefined;
     }
@@ -294,10 +296,11 @@ export class ContextChannelCache {
   ): void {
     const work = passWork.pass("populateStyleImages", "keys");
     const sparkleKeys = sparkleKeyCount(program);
-    const styles = program.context?.["style"];
+    const written = program.context?.["style"];
+    const styles = written && shownStyles(written, program);
     const keys = Object.keys(styles ?? {}).length + sparkleKeys;
     const resolved = resolveStyleVariables(
-      styles,
+      written,
       variableLiterals,
       styleVariables,
     );
