@@ -118,7 +118,7 @@ layout help {
 
 You do not write the label as an element. `foldout "Title"` makes it for you, as the foldout's first child: `<summary class="foldoutlabel">Title</summary>`. A `foldout` with no quoted text gets no `foldoutlabel`, and the player's browser shows a label of its own.
 
-To change how labels look, nest a rule for `foldoutlabel` in `override style.foldout`, or in the style of one kind of foldout. `@opened` applies while the foldout is open. The built-in style greys an open foldout's label. A label colour you set applies open and closed; give the open label another under `@opened` if you want one:
+To change how labels look, nest a rule for `foldoutlabel` in `override style.foldout`. For one foldout, nest it in the rule for that foldout, in the style of its layout. `@opened` applies while the foldout is open. The built-in style greys an open foldout's label. A label colour you set applies open and closed; give the open label another under `@opened` if you want one:
 
 ```sparkdown
 define style.riddle {

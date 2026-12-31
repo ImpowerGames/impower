@@ -38,7 +38,7 @@ define style.notice {
 }
 ```
 
-A style's `NAME` is the name of a **layout** or a **component**, your own or a built-in one. The built-in elements, such as `button` and `text`, count as components. The style reaches the layout's own box, or the outer element of every use of the component.
+A style's `NAME` is the name of a **layout** or a **component**, your own or a built-in one. The built-in elements, such as `button` and `text`, count as components. The style reaches the layout's own box, or the outer element of every use of the component. When a component has several outer elements it reaches each of them, and `(&.accent) { … }` inside it styles the one named `accent`.
 
 Everything inside a layout or a component is a part of it: an element with a name of your own, a class, a `content`, a `portrait`, `speakername` or `choice`. A part is styled by a **nested rule** in the style of the layout or component that holds it. `(>> panel)` reaches every element inside that has the name or the class `panel`.
 
@@ -183,7 +183,7 @@ override style.button {
 - `(> selector) { … }` targets a direct child; `(>> selector) { … }` targets any
   descendant. Add a class to a selector with a dot: `> text.headline`.
 - `(+ selector) { … }` targets an element that comes straight after the styled element, in the same parent. See [Styling an element by the one before it](#styling-an-element-by-the-one-before-it).
-- `(&.class) { … }` targets the styled element itself when it also has that class.
+- `(&.class) { … }` targets the styled element itself when it also has that class or name.
 - `(@screen_size(xs|sm|md|lg|xl)) { … }` is a responsive breakpoint. The default `config.ui.breakpoints` are `{ xs = 600, sm = 960, md = 1152, lg = 1536, xl = 1920 }`. When `config.ui.scale_with_screen_size = true` (the default), both `px` lengths and `@screen_size(...)` resolve in `#game-ui`'s logical scaled coordinate space rather than raw physical CSS pixels: at the default `1920×1080` reference resolution with `match = 1`, any `16:9` viewport has a logical width of `1920px` regardless of window size, while a narrow `9:16` portrait viewport has a logical width of `607.5px` (`<= 960px`, matching `sm`). See [Scaling with screen size](./Layouts.md#66-scaling-with-screen-size).
 - `(@hovered) { … }` / `(@focused) { … }` / `(@pressed) { … }` / `(@checked) { … }` /
   `(@disabled) { … }` target interaction states.

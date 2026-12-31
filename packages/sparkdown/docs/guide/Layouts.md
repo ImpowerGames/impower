@@ -643,7 +643,7 @@ The built-in `loading` and `ending` layouts are engine-managed: `load` opens and
 
 ### One name for one thing
 
-A layout, a component, an element and a class each have a name, and `override style.name`, `[[open name]]` and `@showing(name)` all go by it. So a name belongs to one of them, and the editor reports an error where a second one takes it:
+A layout, a component, an element and a class each have a name, and `override style.name`, a nested rule such as `(>> name)`, `[[open name]]` and `@showing(name)` all go by it. So a name belongs to one of them, and the editor reports an error where a second one takes it:
 
 - A layout and a component cannot have the same name, and neither can take the name of a built-in one of the other kind: `layout card` is an error, because `card` is a built-in component.
 - Neither can take the name of a built-in element, such as `box` or `button`, of an element the story fills in (`speakername`, `speakerparen`, `choice`, `portrait`, `backdrop`), or of a keyword of their bodies (`content`, `slot`, `fill`, `template`, `stream`, `cast`). Not even `replace component button` can: restyle `button` with `override style.button`, or build on it in a component of another name.

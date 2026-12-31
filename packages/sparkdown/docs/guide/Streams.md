@@ -513,9 +513,9 @@ scene start
 end
 ```
 
-A click on the first reply empties the draft and fades the two messages while the bubble rises from the strip to the place above the bottom slot, where "maybe" then arrives. The `outgoing` style sets `@initial` to the settled look, so the rise is a sent bubble's only motion.
+A click on the first reply empties the draft and fades the two messages while the bubble rises from the strip to the place above the bottom slot, where "maybe" then arrives. The rule for `outgoing` sets `@initial` to the settled look, so the rise is a sent bubble's only motion.
 
-The word names an element by its name or by one of its classes, as a `define style.NAME { … }` does (see [Names and plain containers](./Structure.md#names-and-plain-containers)): `draft` names `dialogue.draft`, and `compose` would name the strip. The element is the first one written in the stream's own layout that carries the word; the entry itself does not count.
+The word names an element by its name or by one of its classes, as `(>> name) { … }` does in a style (see [Names and plain containers](./Structure.md#names-and-plain-containers)): `draft` names `dialogue.draft`, and `compose` would name the strip. The element is the first one written in the stream's own layout that carries the word; the entry itself does not count.
 
 - The entry starts at the place the element had just before the entry arrived, so an element the same beat empties still gives its place. At a send, the click that adds the bubble also empties the `#clear` draft, and the bubble starts where the draft was.
 - On the stream's stacking direction the entry's centre starts at that element's centre. Across the stream it is at its own place throughout, and it has its final size throughout.

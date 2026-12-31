@@ -8,7 +8,7 @@ import { SPARKLE_ELEMENTS } from "./layoutElements";
 export interface PartHolder {
   kind: "layout" | "component";
   name: string;
-  outer: boolean;
+  place: "inside" | "outer" | "one-outer";
 }
 
 export const PART_HOLDERS: DerivedTable<string, readonly PartHolder[]> = {
@@ -25,9 +25,10 @@ export const PART_HOLDERS: DerivedTable<string, readonly PartHolder[]> = {
     );
     const authored = holders.filter((holder) => holder.authored);
     return (authored.length > 0 ? authored : holders).map(({ kind, name }): PartHolder => {
-      if (kind === "layouts") return { kind: "layout", name, outer: false };
-      const body = componentBody(read.get(SPARKLE_TREE, [kind, name]) as ComponentNode);
-      return { kind: "component", name, outer: directChildElements(body).some(({ tag, name, classes }) => [tag, name, ...classes].includes(part)) };
+      if (kind === "layouts") return { kind: "layout", name, place: "inside" };
+      const outer = directChildElements(componentBody(read.get(SPARKLE_TREE, [kind, name]) as ComponentNode));
+      if (!outer.some(({ tag, name, classes }) => [tag, name, ...classes].includes(part))) return { kind: "component", name, place: "inside" };
+      return { kind: "component", name, place: outer.length > 1 ? "one-outer" : "outer" };
     });
   },
   equal: sameJson,

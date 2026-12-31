@@ -34,16 +34,15 @@ export const STYLE_USES: StatementValidator<NodeView, StyleUse> = {
 };
 
 function partReport(name: string, holders: readonly PartHolder[], read: ProjectReadView): Reported {
-  const [first] = holders;
-  if (!first) return report(diagnostics["part-style-without-owner"], { name });
-  const nesting = holders.filter(({ outer }) => !outer);
-  const owner = nesting[0]?.name;
-  if (owner === undefined) return report(diagnostics["part-style-of-outer-element"], { name, owner: first.name });
+  const holder = holders.find(({ place }) => place === "inside") ?? holders[0];
+  if (!holder) return report(diagnostics["part-style-without-owner"], { name });
+  const { name: owner, kind, place } = holder;
+  if (holders.length === 1 && place === "outer") return report(diagnostics["part-style-of-outer-element"], { name, owner });
   const styled = read.get(BUILTIN_ENTRY, ["style", owner]) || read.get(CONTEXT_ENTRY, ["style", owner]);
-  const values = { name, owner, mode: styled ? "override" : "define" };
-  return nesting.length > 1
-    ? report(diagnostics["part-style-of-several"], { ...values, owners: nesting.map((holder) => holder.name) })
-    : report(diagnostics["part-style"], { ...values, kind: nesting[0]!.kind });
+  const values = { name, owner, mode: styled ? "override" : "define", selector: place === "inside" ? `>> ${name}` : `&.${name}` };
+  return holders.length > 1
+    ? report(diagnostics["part-style-of-several"], { ...values, owners: holders.map((holder) => holder.name) })
+    : report(diagnostics["part-style"], { ...values, kind });
 }
 
 export const PART_STYLES: GroupValidator<StyleUse> = {

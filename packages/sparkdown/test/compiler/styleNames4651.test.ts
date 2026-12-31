@@ -54,8 +54,8 @@ const PHONE = `layout phone {
 }
 `;
 
-const held = (line: number, name: string, owner: string, { kind = "layout", mode = "define" } = {}) =>
-  `${line} ${name}: part-style ${JSON.stringify({ kind, mode, name, owner })}`;
+const held = (line: number, name: string, owner: string, { kind = "layout", mode = "define", selector = `>> ${name}` } = {}) =>
+  `${line} ${name}: part-style ${JSON.stringify({ kind, mode, name, owner, selector })}`;
 
 afterEach(() => {
   vi.restoreAllMocks();
@@ -104,7 +104,30 @@ describe("a top-level style names a layout or a component (I-4651)", () => {
   test("a part that several layouts hold names each of the project's, and says how to write the first", () => {
     const wall = "layout wall {\n  bubble #clear { text }\n}\n";
     expect(reports(`${PHONE}${wall}\n${style("bubble")}`)).toEqual([
-      '10 bubble: part-style-of-several {"mode":"define","name":"bubble","owner":"phone","owners":["phone","wall"]}',
+      '10 bubble: part-style-of-several {"mode":"define","name":"bubble","owner":"phone","owners":["phone","wall"],"selector":">> bubble"}',
+    ]);
+  });
+
+  test.each([
+    ["written one after the other", "  label rope_name { text \"Rope\" }\n  plate.accent { text \"o\" }\n"],
+    ["written in the branches of an `if`", "  if true then\n    label rope_name { text \"Rope\" }\n  else\n    plate.accent { text \"o\" }\n  end\n"],
+  ])("one of a component's several outer elements, %s, is written as a rule for that one", (_what, body) => {
+    const tile = `component tile {\n${body}}\n`;
+    const line = tile.split("\n").length + 1;
+    for (const name of ["rope_name", "plate", "accent"]) {
+      expect(reports(`${tile}\n${style(name)}`)).toEqual([held(line, name, "tile", { kind: "component", selector: `&.${name}` })]);
+    }
+  });
+
+  test("a part that is the outer element of one component names every other holder too", () => {
+    const tile = "component tile {\n  bubble { text \"o\" }\n}\n";
+    const several = (values: object) => `part-style-of-several ${JSON.stringify(values)}`;
+    expect(reports(`${tile}${PHONE}\n${style("bubble")}`)).toEqual([
+      `10 bubble: ${several({ mode: "define", name: "bubble", owner: "phone", owners: ["phone", "tile"], selector: ">> bubble" })}`,
+    ]);
+    const stamp = tile.replace("tile", "stamp");
+    expect(reports(`${tile}${stamp}\n${style("bubble")}`)).toEqual([
+      `8 bubble: ${several({ mode: "define", name: "bubble", owner: "tile", owners: ["tile", "stamp"], selector: "&.bubble" })}`,
     ]);
   });
 
@@ -140,9 +163,20 @@ describe("a top-level style names a layout or a component (I-4651)", () => {
     expect(reports(`${PHONE}${base}define style.phone {\n}\n`)).toEqual([`6 plain_look: part-style-without-owner {"name":"plain_look"}`]);
   });
 
-  test("an `override` of a part has this warning alone, and one of an unknown name keeps its own", () => {
-    expect(reports(`${PHONE}\n${style("bubble", "override")}`)).toEqual([held(7, "bubble", "phone")]);
-    expect(reports(style("buton", "override"))).toEqual([expect.stringMatching(/^1 buton: amend-target-with-match /)]);
+  test("a part that takes from a style still gets it, and is given to nothing", () => {
+    const source = `${PHONE}\ndefine style.bubble as card ${RED}`;
+    const program = compiled(source);
+    expect(reportsOf(source + START, program)).toEqual([held(7, "bubble", "phone")]);
+    expect(Object.keys(program.styles!)).not.toContain("bubble");
+    expect(Object.keys(program.styleOrigins!.authored)).not.toContain("bubble");
+  });
+
+  test.each(["override", "replace"])("%s of a part has this warning alone, and one of an unknown name keeps its own", (header) => {
+    const source = `${PHONE}\n${style("bubble", header)}`;
+    const program = compiled(source);
+    expect(reportsOf(source + START, program)).toEqual([held(7, "bubble", "phone")]);
+    expect(Object.keys(program.styles!)).not.toContain("bubble");
+    expect(reports(style("buton", header))).toEqual([expect.stringMatching(/^1 buton: amend-target-with-match /)]);
   });
 
   test("the layout that holds the part is in another file", () => {
