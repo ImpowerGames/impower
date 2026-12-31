@@ -6,6 +6,7 @@ import path from "node:path";
 import { fileURLToPath } from "node:url";
 import { decide } from "../../hooks/policy.mjs";
 import { normalize } from "../../hooks/pre-tool-use.mjs";
+import { decide as systemTempRule } from "../../hooks/system-temp.mjs";
 import { testShell } from "../../skills/drive-web-editor/redgreen.mjs";
 import { systemTemp } from "../../skills/drive-web-editor/worktree-temp.mjs";
 
@@ -13,6 +14,7 @@ const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "../../.
 const slashes = (p) => p.split(path.sep).join("/");
 const own = systemTemp();
 const temp = slashes(path.dirname(own));
+const absent = `absent-${path.basename(own)}.json`;
 const present = `/tmp/${path.basename(own)}/present.mjs`;
 fs.writeFileSync(path.join(own, "present.mjs"), "");
 const pointAt = (folder) => { for (const name of ["TEMP", "TMP", "TMPDIR", "IMPOWER_SYSTEM_TMPDIR"]) process.env[name] = folder; };
@@ -20,7 +22,7 @@ pointAt(path.dirname(own));
 const scratch = `${temp}/claude/s/123456789012/scratchpad`;
 const artifacts = `${slashes(path.dirname(root))}/impower.writer-jobs/issue-7/writer-7-abcdef`;
 
-const judge = (command, shell, cwd = root) => decide({ kind: "shell", command, shell, cwd });
+const judge = (command, shell, cwd = root) => systemTempRule(command, shell, cwd);
 const REFUSED = /is refused, because it leaves a file or folder directly in the system temp folder.*artifactDir.*scratch directory your runner named/;
 
 const refused = {
@@ -57,8 +59,8 @@ const refused = {
     "mktemp -d -t slice-XXXXXX",
     "mktemp -d /tmp/slice-XXXXXX",
     "mktemp -d -p /tmp",
-    "node build.mjs /tmp/result.json",
-    "node build.mjs --report=/tmp/result.json",
+    `node build.mjs /tmp/${absent}`,
+    `node build.mjs --report=/tmp/${absent}`,
     `node -e "require('fs').writeFileSync('/tmp/x.txt', 'a')"`,
     `python -c "open('/tmp/x.txt', 'w').write('a')"`,
     "npx tsc --outDir=/tmp/out",
@@ -120,7 +122,7 @@ const refused = {
     `[IO.File]::WriteAllText("$env:TEMP/out.txt", 'hi')`,
     "Invoke-WebRequest https://example.invalid -OutFile $env:TEMP/page.html",
     "Expand-Archive a.zip -DestinationPath $env:TEMP/tree",
-    "node build.mjs $env:TEMP/result.json",
+    `node build.mjs $env:TEMP/${absent}`,
     "git archive -o $env:TEMP/tree.tar HEAD",
     "Copy-Item -Path a.txt $env:TEMP/a.txt",
     "Expand-Archive -Path a.zip $env:TEMP/tree",
