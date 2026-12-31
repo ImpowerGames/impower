@@ -253,6 +253,19 @@ mod tests {
     }
 
     #[test]
+    fn an_operator_that_does_what_a_library_function_does_is_a_call_and_a_sign_is_none() {
+        let two = [Code::Int(2), Code::Int(3)];
+        let of = |operator| [&two[..], &[Code::Intrinsic(operator), Code::Pop]].concat();
+        let least = function("least", &of(IntrinsicOp::Min));
+        let mut vm = tracked(&[least, function("sum", &of(IntrinsicOp::Add))]);
+
+        called(&mut vm, "least").unwrap();
+        assert_eq!(vm.take_write_summary().calls, 1);
+        called(&mut vm, "sum").unwrap();
+        assert_eq!(vm.take_write_summary().calls, 0);
+    }
+
+    #[test]
     fn a_fork_writes_no_variable_that_its_thread_captured() {
         let forks = [Code::Thread { to: 2 }, Code::Done, Code::Done];
         let mut packed = Packed::new();

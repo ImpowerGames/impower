@@ -540,18 +540,17 @@ impl Story {
         self.let_go_of_freed();
     }
 
-    /// Notes that a run stopped for `stop`. A line that ended and a story that did are recorded as the points they are, where the run records. The start of a beat that ends in a menu stays, and stands for the menu.
+    /// Notes that a run stopped for `stop`. A line that ended and a story that did are recorded as the points they are, where the run records. A menu was recorded when the run came to it, and any other stop is inside a beat.
     pub(super) fn rest(&mut self, history: History, stop: &Stop) {
         match stop {
-            Stop::Beat { .. } | Stop::Ended { .. } => return self.end_beat(history),
-            Stop::Choices { .. } => {}
-            Stop::Chose { .. }
+            Stop::Beat { .. } | Stop::Ended { .. } => self.end_beat(history),
+            Stop::Choices { .. }
+            | Stop::Chose { .. }
             | Stop::StepLimit
             | Stop::DepthLimit
             | Stop::Decision { .. }
-            | Stop::Left { .. } => return,
+            | Stop::Left { .. } => {}
         }
-        self.record_end(history);
     }
 
     /// Notes that the story ended a line or itself, which is recorded as the point it is, where the run records.
@@ -560,8 +559,8 @@ impl Story {
         self.record_end(history);
     }
 
-    /// Records the point the story stands at, where the run records and no start of a beat stands for it.
-    fn record_end(&mut self, history: History) {
+    /// Records the point the story stands at, where the run records and no start of a beat stands for it. The start of a beat that ends in a menu stays, and stands for the menu.
+    pub(super) fn record_end(&mut self, history: History) {
         if history == History::Record && self.history.start().is_none() {
             let end = self.capture(SnapshotKind::Delta);
             self.history

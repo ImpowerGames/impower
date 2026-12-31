@@ -188,7 +188,7 @@ impl<H: Host> Vm<H> {
         story.beat_addresses = options.record_beat_addresses.then(Vec::new);
         story.tunnel_at_base = options.tunnel_at_base;
         let stop = if story.choices.is_menu() {
-            let stop = story.show_menu(&mut errors);
+            let stop = story.show_menu(History::Skip, &mut errors);
             if matches!(stop, Stop::Ended { .. }) {
                 story.leave_beat();
             }
@@ -279,7 +279,7 @@ impl Story {
             }
             if self.choices.is_menu() {
                 self.release_addresses();
-                return self.show_menu(errors);
+                return self.show_menu(limits.history, errors);
             }
             let is_over = self.line.is_over();
             if is_over {
@@ -326,10 +326,13 @@ impl Story {
         }
     }
 
-    /// Hands the menu that the story shows to the run's caller, or takes the choice that a verdict names.
-    fn show_menu(&mut self, errors: &mut Vec<Diagnostic>) -> Stop {
+    /// Hands the menu that the story shows to the run's caller, or takes the choice that a verdict names. The point the story stopped at for the menu is recorded before the choice is taken, where `history` records.
+    fn show_menu(&mut self, history: History, errors: &mut Vec<Diagnostic>) -> Stop {
         match self.menu() {
-            Ok(menu) => self.decide_menu(menu),
+            Ok(menu) => {
+                self.record_end(history);
+                self.decide_menu(menu)
+            }
             Err(error) => self.end_unshown(error, errors),
         }
     }
@@ -561,7 +564,12 @@ impl Story {
                 self.frames.end_scope();
                 Ok(())
             }
-            Instruction::Intrinsic(operator) => self.operate(host, operator),
+            Instruction::Intrinsic(operator) => {
+                if operator.is_function() {
+                    self.count_call_of_operator();
+                }
+                self.operate(host, operator)
+            }
             Instruction::Native {
                 name,
                 arguments,

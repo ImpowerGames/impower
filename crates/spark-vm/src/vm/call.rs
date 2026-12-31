@@ -559,6 +559,11 @@ impl Story {
         }
     }
 
+    /// Counts an operator that stands for a function of the library among the calls the story made.
+    pub(super) const fn count_call_of_operator(&mut self) {
+        self.calls = self.calls.saturating_add(1);
+    }
+
     /// `Native`: calls the library function that `name` names with the `arguments` values the call wrote, and pushes what it returns. Where a script assigns the global of the function's namespace and gave it a table, the table's function of that name is called in the library's place. Where the function is a built-in method and its receiver, the first argument, is a table or a userdata that holds a function under the method's name, that function is called in the method's place, as Luau calls a method.
     ///
     /// The stack holds the values the call wrote, except in the fixed form of a function that takes a fixed number: there the code brought them to that number, popping the values past it and pushing a value for each one missing, which the function is not given.

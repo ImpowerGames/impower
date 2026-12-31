@@ -550,6 +550,41 @@ mod tests {
     }
 
     #[test]
+    fn a_menu_is_on_the_history_before_a_verdict_takes_its_choice() {
+        let records = |takes: fn(&mut Vm<Silent>, Verdict)| {
+            let mut vm = menu();
+            let choices = sites(&vm, |code| matches!(code, Instruction::Choice { .. }));
+            let paused = RunOptions {
+                history: History::Skip,
+                steps: Some(1),
+                ..RunOptions::default()
+            };
+            vm.run(&paused);
+            let site = sites(&vm, |code| matches!(code, Instruction::Done(_)))
+                .first()
+                .copied();
+            let choice = choices[0];
+            takes(&mut vm, Verdict::Choice { site, choice });
+            let records = vm.history().into_iter();
+            records
+                .map(|record| (record.waited, record.decisions))
+                .collect::<Vec<_>>()
+        };
+
+        let by_verdict = records(|vm, verdict| {
+            vm.set_decisions(&[verdict]);
+            assert!(matches!(run(vm), Stop::Chose { index: 0, .. }));
+        });
+        let by_hand = records(|vm, _| {
+            run(vm);
+            vm.choose(0).unwrap();
+        });
+
+        assert_eq!(by_verdict.len(), 1);
+        assert_eq!(by_verdict, by_hand);
+    }
+
+    #[test]
     fn a_decision_lists_the_choices_raised_before_it() {
         let menu = [
             &raise("One", 11, &[])[..],
