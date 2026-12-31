@@ -1,0 +1,7 @@
+a-call-inside-an-if-block-of-a-closure-names-the-closure-not-the-block
+control-a-call-at-a-function-s-top-level-names-the-function
+debug-info-1-n-inside-a-for-body-names-the-function
+debug-info-1-n-inside-an-if-block-names-the-function
+debug-info-2-n-names-a-caller-stopped-inside-an-if-block
+debug-traceback-inside-a-for-body-names-the-function
+debug-traceback-inside-an-if-block-names-the-function-not-the-block

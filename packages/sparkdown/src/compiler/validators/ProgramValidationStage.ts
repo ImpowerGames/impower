@@ -110,11 +110,7 @@ function isSuppressedDeferred(
     ) {
       return true;
     }
-    if (rule.matchMessage !== undefined) {
-      const msg = typeof d.message === "string" ? d.message : d.message.value;
-      return msg === rule.matchMessage;
-    }
-    return false;
+    return rule.matchCode !== undefined && d.code === rule.matchCode;
   });
 }
 

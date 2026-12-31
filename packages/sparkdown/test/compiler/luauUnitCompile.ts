@@ -15,9 +15,10 @@ const scriptFile = (uri: string, text: string) => {
 export const NOT_SYNTAX_IN_STORY: RegExp[] = [
   ...NOT_SYNTAX,
   /^target not found: /,
-  /^Could not find /,
+  /^unknown-run-/,
+  /^flow-called-/,
   /^A choice with the same label name /,
-  /^`\w+` is a (?:scene|branch|label), (?:not a function|which takes no arguments)/,
+  /^`\w+` is a label, which takes no arguments/,
   /^Functions may not contain diverts, /,
 ];
 

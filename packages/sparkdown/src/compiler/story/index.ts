@@ -9,4 +9,3 @@ export {
   runOperandNameSpan,
   type RunFix,
 } from "./runOperand";
-export { unsupportedConstructMessage } from "./unsupportedConstructMessage";

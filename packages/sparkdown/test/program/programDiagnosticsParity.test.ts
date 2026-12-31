@@ -3,11 +3,10 @@ import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { describe, expect, it } from "vitest";
 import type { SparkProgram } from "../../src/compiler/types/programTypes";
-import { FUNCTION_DIVERT, unsupportedConstructMessage } from "../../src/compiler/story/unsupportedConstructMessage";
 import { fixtures } from "./differentialFixtures";
 import { isTableCode } from "../compiler/tableCodes";
 import { MAIN_URI, programCompiler } from "./programHarness";
-import { reportText } from "../reportText";
+import { isCoded, reportText } from "../reportText";
 
 const HERE = dirname(fileURLToPath(import.meta.url));
 const RECORD = join(HERE, "fixtures", "resolver-diagnostics.json");
@@ -32,8 +31,7 @@ interface Recorded {
 
 const unsupportedConstructOf = (message: string, construct?: string): string | null => {
   if (
-    message === unsupportedConstructMessage(FUNCTION_DIVERT) ||
-    message.startsWith("A function can't be diverted to: call `")
+    isCoded(message, "divert-to-function", "divert-to-unnamed-function")
   ) {
     return "Divert";
   }

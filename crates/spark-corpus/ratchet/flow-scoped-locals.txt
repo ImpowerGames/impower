@@ -14,6 +14,7 @@ keeps-the-local-it-captured-after-the-flow-diverts-away
 keeps-the-scene-s-parameter-and-local-after-a-divert
 keeps-them-in-a-scene-with-a-line-of-its-own-before-the-label
 keeps-them-when-a-store-guards-the-divert
+read-the-global-of-a-name-a-scene-declares-a-local-of
 reads-a-scene-s-local-named-like-a-scene-not-that-scene-s-visit-count
 reads-and-writes-the-scene-s-local
 reads-nil-for-the-scene-s-parameter-after-a-tunnel-from-another-scene

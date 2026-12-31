@@ -1,8 +1,7 @@
-import { BASELINE_NOTE, defineBaselinedRule, type Finding } from "../utils/baseline.ts";
-import { getGrammarIndex, type GrammarIndex } from "../utils/grammar-index.ts";
-import { rangeInSite, readSites, variableText, writtenOut } from "../utils/rule-readings.ts";
+import { defineFindingRule, type Finding } from "../utils/finding.ts";
+import { getGrammarIndex } from "../utils/grammar-index.ts";
+import { rangeInSite, readSites, writtenOut } from "../utils/rule-readings.ts";
 import { type RegexGroup, regexGroups, scanRegex } from "../utils/regex-scan.ts";
-import { siteLabel } from "./lookaround-needs-rival-comment.ts";
 
 interface CharClass {
   start: number;
@@ -95,46 +94,7 @@ function crossesLine(source: string, cls: CharClass, groups: RegexGroup[]): bool
   );
 }
 
-export interface Expanded {
-  text: string;
-  rawOffset: number[];
-  variables: string[][];
-}
-
-const REFERENCE = /\{\{([A-Za-z0-9_]+)\}\}/g;
-
-export function expand(source: string, index: GrammarIndex): Expanded {
-  const out: Expanded = { text: "", rawOffset: [], variables: [] };
-  const visit = (text: string, chain: string[], top: boolean) => {
-    let last = 0;
-    const push = (from: number, to: number) => {
-      for (let i = from; i < to; i++) {
-        out.text += text[i];
-        out.rawOffset.push(top ? i : -1);
-        out.variables.push(chain);
-      }
-    };
-    for (const match of text.matchAll(REFERENCE)) {
-      const name = match[1]!;
-      const at = match.index!;
-      push(last, at);
-      last = at + match[0].length;
-      const value = chain.includes(name) ? null : variableText(index, name);
-      if (value === null) {
-        push(at, last);
-      } else {
-        visit(value, [...chain, name], false);
-      }
-    }
-    push(last, text.length);
-  };
-  visit(source, [], true);
-  const text = writtenOut(index, out.text, 1);
-  if (text === out.text) return out;
-  return { text, rawOffset: Array.from(text, () => -1), variables: Array.from(text, () => []) };
-}
-
-const { rule, find } = defineBaselinedRule(
+export default defineFindingRule(
   {
     type: "problem",
     docs: {
@@ -142,37 +102,24 @@ const { rule, find } = defineBaselinedRule(
         "Disallow a negated character class that lets a pattern read past its line's break; add `\\r\\n` to the class.",
     },
     messages: {
-      crosses: `{{site}}: \`{{cls}}\`{{from}} matches a line break and the pattern reads on past it, into the next line, which VS Code and the editor never show it and an incremental reparse does not redo. Add \`\\r\\n\` to the class. See GRAMMAR.md §11.5.${BASELINE_NOTE}`,
+      crosses: `{{site}}: \`{{cls}}\` matches a line break and the pattern reads on past it, into the next line, which VS Code and the editor never show it and an incremental reparse does not redo. Add \`\\r\\n\` to the class. See GRAMMAR.md §11.5.`,
     },
   },
   (context) => {
     const index = getGrammarIndex(context);
     const findings: Finding[] = [];
     for (const site of readSites(index)) {
-      const expanded = expand(site.source, index);
-      const groups = regexGroups(expanded.text);
-      for (const cls of charClasses(expanded.text)) {
-        const chain = expanded.variables[cls.start]!;
-        if (!crossesLine(expanded.text, cls, groups)) continue;
-        const raw = expanded.rawOffset[cls.start]!;
+      const source = writtenOut(site.source, 1);
+      const groups = regexGroups(source);
+      for (const cls of charClasses(source)) {
+        if (!crossesLine(source, cls, groups)) continue;
         findings.push({
-          owner: site.owner.id,
-          loc:
-            raw >= 0
-              ? rangeInSite(context, site, raw, cls.text.length)
-              : site.scalar.loc,
+          loc: rangeInSite(context, site, source, cls.start, cls.text.length),
           messageId: "crosses",
-          data: {
-            site: siteLabel(site),
-            cls: cls.text,
-            from: chain.length > 0 ? ` (from variable ${chain.at(-1)})` : "",
-          },
+          data: { site: `${site.name}.${site.key}`, cls: cls.text },
         });
       }
     }
     return findings;
   },
 );
-
-export { find };
-export default rule;

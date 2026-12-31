@@ -2,6 +2,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { SparkdownCompiler } from "../../src/compiler/SparkdownCompiler";
 import { makeRuntimeStoryFromSource } from "../runtime/runtimeRecordingHarness";
 import { coded, reportText } from "../reportText";
+import { duplicateIdentifierMessage } from "../../src/inkjs/compiler/Parser/ParsedHierarchy/DuplicateIdentifier";
 
 const MAIN = "file://proj/main.sd";
 
@@ -37,10 +38,7 @@ const errors = (text: string, otherText?: string): string[] =>
     .filter((d) => d.severity === 1)
     .map(
       (d) =>
-        `L${d.range.start.line}:${d.range.start.character} ${message(d).replace(
-          / already exists on .*$/,
-          " already exists",
-        )}`,
+        `L${d.range.start.line}:${d.range.start.character} ${message(d).replace(/ on line \d.*$/, "")}`,
     );
 
 const fullErrors = (text: string): string[] =>
@@ -152,7 +150,7 @@ describe("a local or parameter that shares a store's name", () => {
         ["store tally = 0", "store tally = 1", "", "scene start", "  Count {tally}.", "end", ""].join("\n"),
       ),
     ).toEqual([
-      "L1:6-1:11 Duplicate identifier `tally`. A store named `tally` already exists on line 1 of 'main'",
+      `L1:6-1:11 ${duplicateIdentifierMessage("tally", "store", "line 1 of 'main'")}`,
     ]);
   });
 
@@ -208,7 +206,7 @@ describe("a nested local that shares an outer local's name", () => {
         ].join("\n"),
       ).filter((e) => e.includes("Duplicate identifier `i`")),
     ).toEqual([
-      "L2:10-2:11 Duplicate identifier `i`. A local named `i` already exists on line 2 of 'main'",
+      `L2:10-2:11 ${duplicateIdentifierMessage("i", "local", "line 2 of 'main'")}`,
     ]);
   });
 
@@ -229,7 +227,7 @@ describe("a nested local that shares an outer local's name", () => {
         ].join("\n"),
       ).filter((e) => e.includes("Duplicate identifier `k`")),
     ).toEqual([
-      "L2:10-2:11 Duplicate identifier `k`. A local named `k` already exists on line 2 of 'main'",
+      `L2:10-2:11 ${duplicateIdentifierMessage("k", "local", "line 2 of 'main'")}`,
     ]);
   });
 
@@ -262,7 +260,7 @@ describe("a nested local that shares an outer local's name", () => {
         .map((d) => message(d))
         .filter((m) => m.includes("Duplicate identifier `i`")),
     ).toEqual([
-      "Duplicate identifier `i`. A local named `i` already exists on line 4 of 'main'",
+      duplicateIdentifierMessage("i", "local", "line 4 of 'main'"),
     ]);
   });
 

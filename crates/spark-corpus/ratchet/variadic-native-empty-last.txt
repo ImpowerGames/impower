@@ -1,3 +1,8 @@
+bit-32-band
+bit-32-band-6-g-0
+bit-32-band-g-0-1-raises
+bit-32-extract-8-g-0-raises
+bit-32-replace-8-0-g-0-raises
 function-local-f-math-max-return-f-2-g-0-end
 function-local-f-math-max-return-f-end
 math-abs-g-0-raises

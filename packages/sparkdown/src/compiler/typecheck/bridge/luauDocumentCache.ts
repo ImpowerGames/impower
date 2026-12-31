@@ -1,5 +1,5 @@
 import type { AstExpr, AstExprIndexName } from "../luau/Ast";
-import { Location } from "../luau/Location";
+import { Location, type Position } from "../luau/Location";
 import type { FunctionSignature } from "./functionSignatures";
 import { LuauTokenizer } from "./LuauTokenizer";
 import { appendAll, LineIndex } from "./luauLexUtils";
@@ -154,8 +154,14 @@ export interface KeptArm {
   from: number;
 }
 
+export interface ShownParts {
+  alternators: readonly Location[];
+  ownUses: readonly Position[];
+  assigned: readonly string[];
+}
+
 export type DisplayedReading =
-  | { expr: AstExpr; unfinished?: undefined }
+  | { expr: AstExpr; parts?: ShownParts; unfinished?: undefined }
   | { expr?: undefined; unfinished: AstExpr; members: readonly AstExprIndexName[] }
   | { expr?: undefined; unfinished?: undefined };
 

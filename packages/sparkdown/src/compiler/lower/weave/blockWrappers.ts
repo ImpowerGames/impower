@@ -1,7 +1,6 @@
 import type { GrammarSyntaxNode } from "@impower/textmate-grammar-tree/src/tree/types/GrammarSyntaxNode";
 import { getDescendent } from "@impower/textmate-grammar-tree/src/tree/utils/getDescendent";
 import type { SyntaxNode } from "@lezer/common";
-import { ErrorType } from "../../../inkjs/compiler/Parser/ErrorType";
 import { ParsedObject } from "../../../inkjs/compiler/Parser/ParsedHierarchy/Object";
 import { Weave } from "../../../inkjs/compiler/Parser/ParsedHierarchy/Weave";
 import { Wrap } from "../../../inkjs/compiler/Parser/ParsedHierarchy/Wrap";
@@ -12,6 +11,8 @@ import type { SparkdownNodeName } from "../../types/documentTypes";
 import type { LowerContext } from "../context";
 import type { CompiledBlock } from "../types";
 import { buildDebugMetadata, makeSource } from "./debugMetadata";
+import { report } from "../../diagnostics/defineDiagnostics.ts";
+import diagnostics from "./blockWrappers.diagnostics.ts";
 
 export function wrapInScope(body: ParsedObject[]): ParsedObject[] {
   return [
@@ -86,10 +87,8 @@ export function findLoopDoBlock(
   if (isReportedByReading(loop)) return undefined;
   const keyword =
     getDescendent(["LuauWhileKeyword", "LuauForKeyword"], node) ?? node;
-  const name = ctx.read(keyword.from, keyword.to);
   ctx.diagnostics?.push({
-    message: `Expected \`do\` after the \`${name}\` loop's condition. Write \`${name} ... do\`, the body, then \`end\`.`,
-    severity: ErrorType.Error,
+    report: report(diagnostics["loop-without-do"], { keyword: ctx.read(keyword.from, keyword.to) }),
     source: makeSource(keyword.from, keyword.to, ctx),
   });
   return undefined;

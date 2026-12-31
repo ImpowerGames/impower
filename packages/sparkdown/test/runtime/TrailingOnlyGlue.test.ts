@@ -9,6 +9,7 @@ import {
 import * as internal from "./runtimeTestHarness";
 import { programListing, stringCount } from "../programListing";
 import { writtenParts, type StoryPart } from "../../src/display/storyParts";
+import { coded, reportText } from "../reportText";
 
 type Routing = { target?: string; character?: string };
 
@@ -112,7 +113,7 @@ function errorsIn(program: { diagnostics?: Record<string, any[]> }) {
     .flat()
     .filter((d) => d.severity === 1)
     .map((d) => ({
-      message: String(d.message?.value ?? d.message),
+      message: reportText(d),
       start: d.range.start,
       end: d.range.end,
     }));
@@ -431,7 +432,7 @@ describe("a `load` line that ends with `..`", () => {
     expect(errorsOf(source)).toEqual([
       {
         message:
-          "A `load` line cannot end with `..`. Name every asset it loads on the line.",
+          coded("glue-after-load"),
         start: { line: 1, character: 17 },
         end: { line: 1, character: 19 },
       },

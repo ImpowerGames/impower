@@ -1,6 +1,6 @@
 import { describe, expect, test, vi } from "vitest";
 import { testCompiler } from "../engineUnderTest";
-import { reportText } from "../reportText";
+import { coded, reportText } from "../reportText";
 
 const { CONDITION_THAT_ENDS_BEHIND_END } = vi.hoisted(() => ({ CONDITION_THAT_ENDS_BEHIND_END: "(?=[^\\S\\n]*do\\b)" }));
 
@@ -28,7 +28,7 @@ function errorsOf(text: string): string[] {
 const inFunction = (loop: string) => `store s = 0\nfunction f(it)\n  ${loop}\nend\nscene start\n  Done.\nend\n`;
 const behindAmpersand = (loop: string) => `store s = 0\nscene start\n  & ${loop}\nend\n`;
 const onSceneLines = (header: string) => `store s = 0\nscene start\n  ${header} do\n    & s = 5\n  end\nend\n`;
-const notRead = (keyword: string) => [`This \`${keyword}\` statement cannot run here: its line is not read as a \`${keyword}\` statement.`];
+const notRead = (keyword: string) => [coded("unread-statement", { keyword })];
 
 describe("a loop whose body the grammar does not read as the loop's is reported (I-4377)", () => {
   test.each([

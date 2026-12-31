@@ -1,0 +1,3 @@
+a-data-define-in-a-function-body-is-not-reported-as-a-top-level-30d22194
+define-animation-name-in-a-function-body-is-reported-and-not-registered
+define-theme-name-in-a-function-body-is-reported-and-not-registered

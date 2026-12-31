@@ -1,4 +1,4 @@
-import { BASELINE_NOTE, defineBaselinedRule, type Finding } from "../utils/baseline.ts";
+import { defineFindingRule, type Finding } from "../utils/finding.ts";
 import { getGrammarIndex } from "../utils/grammar-index.ts";
 import { ruleReadings } from "../utils/rule-readings.ts";
 import { closerBounded, exemption as unreadTokenExemption } from "./luau-unread-token.ts";
@@ -33,7 +33,7 @@ function yieldsAt(regex: RegExp, token: string): boolean {
   });
 }
 
-const { rule, find } = defineBaselinedRule(
+export default defineFindingRule(
   {
     type: "problem",
     docs: {
@@ -41,24 +41,22 @@ const { rule, find } = defineBaselinedRule(
         "Require every closer-bounded Luau rule's `end:` to end, with nothing, before a closer it did not open.",
     },
     messages: {
-      foreign: `{{name}} is closer-bounded ({{why}}), so its \`end:\` must end with nothing before \`{{closer}}\`, a closer it did not open, as Luau's parser stops there: add the lookahead its kind shares (\`LUAU_CLOSER\` for a block, \`LUAU_NOT_PARENTHESIS_CLOSER\` and the like for a bracket). See GRAMMAR.md §3.2, §17.2.${BASELINE_NOTE}`,
+      foreign: `{{name}} is closer-bounded ({{why}}), so its \`end:\` must end with nothing before \`{{closer}}\`, a closer it did not open, as Luau's parser stops there: add the lookahead its kind shares (\`LUAU_CLOSER\` for a block, \`LUAU_NOT_PARENTHESIS_CLOSER\` and the like for a bracket). See GRAMMAR.md §3.2, §17.2.`,
     },
   },
   (context) => {
     const index = getGrammarIndex(context);
     const findings: Finding[] = [];
     for (const reading of ruleReadings(index)) {
-      const { owner, name, sites, isEndLast } = reading;
-      if (owner.kind !== "rule" || !owner.name.startsWith("Luau") || exemption(owner.name) !== undefined) continue;
-      if (isEndLast) continue;
-      const bounded = closerBounded(index, reading);
+      const { name, sites, isEndLast } = reading;
+      if (isEndLast || !name.startsWith("Luau") || exemption(name) !== undefined) continue;
+      const bounded = closerBounded(reading);
       if (!bounded) continue;
       const bracket = bounded.closer !== undefined && BRACKET_OWNERS.has(bounded.closer);
       const closers = [...KEYWORD_CLOSERS, ...(bracket ? BRACKET_CLOSERS : [])].filter((token) => token !== bounded.closer);
       const missing = closers.find((token) => !yieldsAt(bounded.regex, token));
       if (missing === undefined) continue;
       findings.push({
-        owner: owner.id,
         loc: sites.end!.scalar.loc,
         messageId: "foreign",
         data: {
@@ -71,6 +69,3 @@ const { rule, find } = defineBaselinedRule(
     return findings;
   },
 );
-
-export { find };
-export default rule;

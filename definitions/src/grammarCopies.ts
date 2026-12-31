@@ -20,7 +20,6 @@ export interface CopySet {
 
 interface Names {
   fileOfRule: (name: string) => string | undefined;
-  isOldRule: (name: string) => boolean;
   isVariable: (name: string) => boolean;
 }
 
@@ -188,7 +187,7 @@ class CopySetReader {
     const names = this.of.flatMap((entry) => {
       if (entry.endsWith("*")) {
         const found = [...rules.keys()].filter((name) => name.startsWith(entry.slice(0, -1)));
-        if (found.length === 0) throw new PatternError(`(\`of\`) \`${entry}\` matches no rule of the new format`);
+        if (found.length === 0) throw new PatternError(`(\`of\`) \`${entry}\` matches no rule`);
         return found;
       }
       if (!entry.startsWith("...")) return [entry];
@@ -204,11 +203,7 @@ class CopySetReader {
   private original(name: string, rules: ReadonlyMap<string, SourceRule>): SourceRule {
     const rule = rules.get(name);
     if (rule) return rule;
-    throw new PatternError(
-      this.names.isOldRule(name)
-        ? `copies \`${name}\`, which is still in the old format; move that rule to a topic file first`
-        : `copies \`${name}\`, which no grammar file declares as a rule`,
-    );
+    throw new PatternError(`copies \`${name}\`, which no grammar file declares as a rule`);
   }
 
   build(rules: Map<string, SourceRule>) {
@@ -216,7 +211,7 @@ class CopySetReader {
     const mapping = new Map<string, Replacement>(originals.map(({ name }) => [name, this.copyName(name)]));
     this.replace.forEach((target, name) => mapping.set(name, target));
     for (const target of this.replace.values()) {
-      if (target !== null && !rules.has(target) && !this.names.isOldRule(target)) this.targets.push(target);
+      if (target !== null && !rules.has(target)) this.targets.push(target);
     }
     for (const original of originals) {
       const name = this.copyName(original.name);

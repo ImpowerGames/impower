@@ -1,8 +1,8 @@
-import { BASELINE_NOTE, defineBaselinedRule, type Finding } from "../utils/baseline.ts";
+import { defineFindingRule, type Finding } from "../utils/finding.ts";
 import { getGrammarIndex, type GrammarIndex } from "../utils/grammar-index.ts";
-import { isSwitch, namedReading, ruleReadings, type RuleReading } from "../utils/rule-readings.ts";
+import { isSwitch, readingsByName, ruleReadings, type RuleReading } from "../utils/rule-readings.ts";
 import { findPair } from "../utils/yaml-ast.ts";
-import { compiled } from "./scoped-end-has-bailout.ts";
+import { compile } from "./scoped-end-has-bailout.ts";
 
 export const UNREAD_TOKEN = "LuauUnreadToken";
 const BLOCK_BODY = "LuauBlockBody";
@@ -35,26 +35,15 @@ export function exemption(name: string): string | undefined {
   return EXEMPT.find((entry) => entry.names.test(name))?.reason;
 }
 
-export function closerBounded(
-  index: GrammarIndex,
-  { sites, includes }: RuleReading,
-): { why: string; closer?: string; regex: RegExp } | undefined {
+export function closerBounded({ sites, includes }: RuleReading): { why: string; closer?: string; regex: RegExp } | undefined {
   if (!sites.begin || !sites.end) return undefined;
-  const regex = compile(index, sites.end.source);
+  const regex = compile(sites.end.source);
   if (!regex) return undefined;
   const consumed = CLOSERS.find((token) => consumes(regex, token));
   const closer = consumed !== undefined && !ORDINARY.some((token) => consumes(regex, token)) ? consumed : undefined;
-  if (includes.includes(BLOCK_BODY)) return { why: `it holds \`#${BLOCK_BODY}\``, closer, regex };
+  if (includes.includes(BLOCK_BODY)) return { why: `it holds \`${BLOCK_BODY}\``, closer, regex };
   if (closer !== undefined) return { why: `its \`end:\` consumes \`${closer}\``, closer, regex };
   return undefined;
-}
-
-function compile(index: GrammarIndex, end: string): RegExp | null {
-  try {
-    return compiled(index, end);
-  } catch {
-    return null;
-  }
 }
 
 function matchLength(regex: RegExp, text: string, at: number): number {
@@ -90,23 +79,23 @@ function includesUnreadToken(index: GrammarIndex, { includes }: RuleReading, see
     if (name === UNREAD_TOKEN) return true;
     if (!name || seen.has(name)) continue;
     seen.add(name);
-    const reading = namedReading(index, name);
+    const reading = readingsByName(index).get(name);
     if (reading && isSwitch(reading) && includesUnreadToken(index, reading, seen)) return true;
   }
   return false;
 }
 
-const { rule, find } = defineBaselinedRule(
+export default defineFindingRule(
   {
     type: "problem",
     docs: {
       description:
-        "Require `#LuauUnreadToken` last in every closer-bounded Luau rule, and refuse it in a zero-width-end or `applyEndPatternLast` rule.",
+        "Require `LuauUnreadToken` last in every closer-bounded Luau rule, and refuse it in a zero-width-end or `applyEndPatternLast` rule.",
     },
     messages: {
-      missing: `{{name}} is closer-bounded ({{why}}), so its \`patterns:\` must end with \`{ include: "#${UNREAD_TOKEN}" }\`, or a token none of them reads closes it before its closer. See GRAMMAR.md §3.2, §17.2.${BASELINE_NOTE}`,
-      zeroWidth: `{{name}}'s \`end:\` consumes nothing, so it ends where its content stops matching; \`#${UNREAD_TOKEN}\` would take the construct after it. See GRAMMAR.md §3.2, §17.2.${BASELINE_NOTE}`,
-      endLast: `{{name}} has \`applyEndPatternLast\`, so \`#${UNREAD_TOKEN}\` would take its closer before the end could match. See GRAMMAR.md §3.2, §17.2.${BASELINE_NOTE}`,
+      missing: `{{name}} is closer-bounded ({{why}}), so its \`patterns:\` must end with \`${UNREAD_TOKEN}\`, or a token none of them reads closes it before its closer. See GRAMMAR.md §3.2, §17.2.`,
+      zeroWidth: `{{name}}'s \`end:\` consumes nothing, so it ends where its content stops matching; \`${UNREAD_TOKEN}\` would take the construct after it. See GRAMMAR.md §3.2, §17.2.`,
+      endLast: `{{name}} has \`applyEndPatternLast\`, so \`${UNREAD_TOKEN}\` would take its closer before the end could match. See GRAMMAR.md §3.2, §17.2.`,
     },
   },
   (context) => {
@@ -114,28 +103,25 @@ const { rule, find } = defineBaselinedRule(
     const findings: Finding[] = [];
     for (const reading of ruleReadings(index)) {
       const { owner, name, mapping, sites, includes, isEndLast } = reading;
-      if (owner.kind !== "rule" || !owner.name.startsWith("Luau")) continue;
+      if (!name.startsWith("Luau")) continue;
       const included = includesUnreadToken(index, reading);
       if (isEndLast) {
-        const { loc } = (findPair(mapping, "applyEndPatternLast") ?? owner.pair)!;
-        if (included) findings.push({ owner: owner.id, loc, messageId: "endLast", data: { name } });
+        const { loc } = findPair(mapping, "applyEndPatternLast") ?? owner.pair;
+        if (included) findings.push({ loc, messageId: "endLast", data: { name } });
         continue;
       }
       if (!sites.begin || !sites.end) continue;
-      const regex = compile(index, sites.end.source);
+      const regex = compile(sites.end.source);
       if (!regex) continue;
       const { loc } = sites.end.scalar;
-      const bounded = closerBounded(index, reading);
+      const bounded = closerBounded(reading);
       if (bounded !== undefined) {
-        if (exemption(owner.name) !== undefined || includes[includes.length - 1] === UNREAD_TOKEN) continue;
-        findings.push({ owner: owner.id, loc, messageId: "missing", data: { name, why: bounded.why } });
+        if (exemption(name) !== undefined || includes[includes.length - 1] === UNREAD_TOKEN) continue;
+        findings.push({ loc, messageId: "missing", data: { name, why: bounded.why } });
       } else if (included && !consumesAnything(regex)) {
-        findings.push({ owner: owner.id, loc, messageId: "zeroWidth", data: { name } });
+        findings.push({ loc, messageId: "zeroWidth", data: { name } });
       }
     }
     return findings;
   },
 );
-
-export { find };
-export default rule;
