@@ -709,6 +709,12 @@ mod tests {
             program_set(Err(&malformed)),
             [0, 0, 4, 0, 0, 0, b'B', b'a', b'd', b'.']
         );
+        let unknown = UpdateFailure::Program(ProgramFailure::UnknownFunction {
+            name: "odd".to_owned(),
+            message: "None.".to_owned(),
+        });
+        let expected = [&[0, 1, 5, 0, 0, 0][..], b"None.", &[3, 0, 0, 0], b"odd"];
+        assert_eq!(program_set(Err(&unknown)), expected.concat());
     }
 
     #[test]

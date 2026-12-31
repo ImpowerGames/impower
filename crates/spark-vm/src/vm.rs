@@ -300,13 +300,12 @@ impl<H: Host> Vm<H> {
         story.globals = Globals::new(story.linked.globals(), &mut story.heap);
         story.counts = Counts::new(story.program.counted());
         story.refs.begin_story();
-        story.heap.track_writes(Tracking::Off);
-        story.heap.take_changed();
         match seed {
             Some(seed) => story.random = Random::new(seed),
             None => story.seed_afresh(&mut self.host),
         }
         let declared = story.run_declarations(&mut self.host);
+        story.heap.take_changed();
         story.place_at_beginning();
         story.untouched = true;
         declared

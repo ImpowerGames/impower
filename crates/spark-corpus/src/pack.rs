@@ -1161,6 +1161,12 @@ impl Writer {
             .zip(1_u32..)
             .map(|(chunk, id)| (id, words(chunk)))
             .collect();
+        let parts: Vec<(u32, Vec<u8>)> = self
+            .chunks
+            .iter()
+            .zip(1_u32..)
+            .filter_map(|(chunk, id)| Some((id, heads(*chunk.get(3)?)?)))
+            .collect();
         let count_ids: Vec<Vec<u8>> = (0..symbols)
             .map(|id| words(&[i32::try_from(id).unwrap_or(i32::MAX)]))
             .collect();
@@ -1199,13 +1205,26 @@ impl Writer {
             ids(&initialization),
             ids(&[]),
             ids(&[]),
-            keyed(&[]),
+            keyed(&parts),
             pool(&self.tags),
             pool(&self.directives),
         ];
         let counted = u32::try_from(symbols).unwrap_or(u32::MAX);
         file(generation, counted, &sections)
     }
+}
+
+/// The parts of a statement with `blocks` blocks, each headed by a part of the statement of its own, or `None` for one with no block.
+fn heads(blocks: i32) -> Option<Vec<u8>> {
+    if blocks == 0 {
+        return None;
+    }
+    let mut parts = words(&[0, 0, 0, blocks]);
+    for block in 0..blocks {
+        parts.extend(text(format!("{block:x}").as_bytes()));
+        parts.extend(words(&[-1, block]));
+    }
+    Some(parts)
 }
 
 /// The two words that stand for `code` as the fingerprint of a statement and as the layout of its code, which a compiler takes from the statement's source: the same for the same code, and others for other code.

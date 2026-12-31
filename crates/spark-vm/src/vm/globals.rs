@@ -62,7 +62,6 @@ pub(super) struct Global {
     assigned: bool,
     /// How many globals were assigned before it was first, or `NEVER` for one that was not, or by a closure alone.
     order: u32,
-    namespace: Option<u8>,
     /// Whether the slot is on the list of those that changed.
     noted: bool,
 }
@@ -103,6 +102,8 @@ pub(crate) struct Globals {
     slots: Vec<Global>,
     /// The slot of each global that linking found the name of, by its place there.
     linked: Vec<GlobalSlot>,
+    /// For each slot, the bit of the library's namespace of the global's name, where linking found it in the program. A slot past the last of them has none.
+    namespaces: Vec<Option<u8>>,
     by_name: BTreeMap<StringId, GlobalSlot>,
     access: Access,
     /// The slots that were made or changed since the globals were last kept or went back, each once.
@@ -202,7 +203,6 @@ impl Roots for GlobalsThen<'_> {
                 value,
                 assigned,
                 order: _,
-                namespace: _,
                 noted: _,
             } = global;
             to.string(name);
@@ -260,9 +260,7 @@ impl Globals {
 
     /// Makes the globals those that the instructions of a program reach where linking found `names`: each of them has a slot, and each that is the name of a library's namespace shadows the library where it was assigned or captured.
     pub(crate) fn link(&mut self, names: &[GlobalName], heap: &mut Heap) {
-        for global in &mut self.slots {
-            global.namespace = None;
-        }
+        self.namespaces.clear();
         self.linked = Vec::with_capacity(names.len());
         self.access.shadowing = 0;
         for named in names {
@@ -270,12 +268,18 @@ impl Globals {
                 break;
             };
             self.linked.push(slot);
-            let Some(global) = self.slots.get_mut(slot.index()) else {
+            let Some(bit) = named.namespace else {
                 continue;
             };
-            global.namespace = named.namespace;
-            let is_written = global.assigned || matches!(global.value, Value::VarPtr(_));
-            if let Some(bit) = named.namespace.filter(|_| is_written) {
+            let end = slot.index().saturating_add(1);
+            if self.namespaces.len() < end {
+                self.namespaces.resize(end, None);
+            }
+            if let Some(held) = self.namespaces.get_mut(slot.index()) {
+                *held = Some(bit);
+            }
+            let global = self.slots.get(slot.index());
+            if global.is_some_and(|global| global.assigned || captured_in(global.value).is_some()) {
                 self.access.shadowing |= 1 << bit;
             }
         }
@@ -302,7 +306,6 @@ impl Globals {
             value: Value::Nil,
             assigned: false,
             order: NEVER,
-            namespace: None,
             noted: true,
         });
         self.by_name.insert(name, slot);
@@ -345,7 +348,6 @@ impl Globals {
                     None => global.value,
                 },
                 order: if is_new { next } else { held.order },
-                namespace: held.namespace,
                 noted: true,
                 ..*global
             };
@@ -530,9 +532,7 @@ impl Globals {
             global.value = value;
         }
         global.assigned = true;
-        if let Some(bit) = global.namespace {
-            self.access.shadowing |= 1 << bit;
-        }
+        self.shadow(slot);
         self.note_written(slot);
     }
 
@@ -570,9 +570,7 @@ impl Globals {
             None => global.value = held,
         }
         global.assigned = true;
-        if let Some(bit) = global.namespace {
-            self.access.shadowing |= 1 << bit;
-        }
+        self.shadow(slot);
         self.note_written(slot);
     }
 
@@ -590,10 +588,15 @@ impl Globals {
         };
         let cell = heap.new_cell(held);
         global.value = Value::VarPtr(cell);
-        if let Some(bit) = global.namespace {
+        self.shadow(slot);
+        Some(cell)
+    }
+
+    /// Notes that the global in `slot` was assigned or captured, so that it shadows the library's namespace of its name, where there is one.
+    fn shadow(&mut self, slot: GlobalSlot) {
+        if let Some(bit) = self.namespaces.get(slot.index()).copied().flatten() {
             self.access.shadowing |= 1 << bit;
         }
-        Some(cell)
     }
 
     /// Whether `cell` is the cell of the global in `slot`, which is what a closure that captured the global holds in its own local of the global's name.

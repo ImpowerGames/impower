@@ -190,11 +190,11 @@ impl<H: Host> Vm<H> {
         story.ended = None;
         story.take_up(&was, program, Arc::new(linked));
         story.track_writes(Tracking::Off);
-        story.heap.take_changed();
         story.digests = KnownDigests::default();
         story.counts = Counts::new(story.program.counted());
         story.seed_afresh(&mut self.host);
         if carries {
+            story.heap.take_changed();
             story.globals.link(story.linked.globals(), &mut story.heap);
             story.place_at_beginning();
             story.untouched = false;
@@ -205,6 +205,7 @@ impl<H: Host> Vm<H> {
         story.globals = Globals::new(story.linked.globals(), &mut story.heap);
         story.refs.begin_story();
         let declared = story.run_declarations(&mut self.host);
+        story.heap.take_changed();
         story.place_at_beginning();
         story.untouched = true;
         Ok((Declarations::Rerun, declared))
@@ -616,6 +617,14 @@ mod tests {
         called(&mut vm, "write").unwrap();
         assert_eq!(vm.take_write_summary(), WriteSummary::default());
         assert!(!vm.story.heap.take_changed().is_empty());
+
+        let mut rerun = story(&["more"]);
+        rerun.declare(Statement::new(&write));
+        let (declarations, _) = vm.set_program(&rerun.pack()).unwrap();
+        assert_eq!(declarations, Declarations::Rerun);
+        assert!(vm.story.heap.take_changed().is_empty());
+        vm.reset(Some(1));
+        assert!(vm.story.heap.take_changed().is_empty());
     }
 
     #[test]

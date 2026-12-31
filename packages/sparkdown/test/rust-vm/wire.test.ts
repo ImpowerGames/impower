@@ -132,6 +132,10 @@ describe("the wire form of the Rust VM's results, read as crates/spark-wire/src/
       ok: false,
       failure: { kind: "malformed", message: "Bad." },
     });
+    expect(decodeProgramSet(bytes(0, 1, 5, 0, 0, 0, text("None."), 3, 0, 0, 0, text("odd")))).toEqual({
+      ok: false,
+      failure: { kind: "unknownFunction", name: "odd", message: "None." },
+    });
   });
 
   test("the warnings before a printed line are a list of diagnostics", () => {

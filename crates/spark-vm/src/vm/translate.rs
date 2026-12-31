@@ -180,6 +180,17 @@ impl<'program> Crossing<'program> {
         loops.all(|reads| reads.is_subset(&made.next().unwrap_or_default()))
     }
 
+    /// Whether the statement at `now` goes on with what a frame holds that was inside the statement at `was`. A loop does not whose variables the frame has not got, unless the frame is at the statement's start or its end.
+    fn keeps_own_loop(&self, was: Position, now: Position) -> bool {
+        let made = loop_variables(self.from, was.sequence(), was.entry());
+        let reads = loop_variables(self.to, now.sequence(), now.entry());
+        let chunks = self.to.sequence(now.sequence()).map(Sequence::chunks);
+        let chunk = chunks.and_then(|chunks| chunks.get(now.entry()));
+        let end = chunk.map_or(0, |chunk| chunk.code().len());
+        let is_inside = (1..end).contains(&(now.instruction() as usize));
+        !is_inside || reads.is_subset(&made)
+    }
+
     /// The instruction of `position` in the statement that was at `entry` of its body, where the program still holds that statement.
     fn held(&self, position: Position, entry: usize) -> Option<Position> {
         let was = self.from.sequence(position.sequence())?.chunks();
@@ -238,19 +249,26 @@ fn loops_around(program: &Program, sequence: SequenceId) -> Vec<BTreeSet<&[u8]>>
     let blocks = blocks_around(program, sequence).into_iter();
     let loops = blocks.filter_map(|entered| {
         row_of(program, entered).filter(|row| row.form.is_loop())?;
-        let owner = program.sequence(entered.sequence)?.chunks();
-        let code = owner.get(entered.entry)?.code().iter();
-        let declared = code.filter_map(|instruction| {
-            let Instruction::SetVar { name, assignment } = instruction else {
-                return None;
-            };
-            let name = program.strings().get(*name)?;
-            assignment.declares().then_some(name)
-        });
-        let made_up = declared.filter(|name| name.starts_with(LOOP_VARIABLE));
-        Some(made_up.collect())
+        Some(loop_variables(program, entered.sequence, entered.entry))
     });
     loops.collect()
+}
+
+/// The names of the variables that the compiler made up for the statement at `entry` of the body `sequence` to run as a loop by, which is none for any other statement.
+fn loop_variables(program: &Program, sequence: SequenceId, entry: usize) -> BTreeSet<&[u8]> {
+    let chunks = program.sequence(sequence).map(Sequence::chunks);
+    let chunk = chunks.and_then(|chunks| chunks.get(entry));
+    let code = chunk.map_or(&[][..], |chunk| chunk.code()).iter();
+    let declared = code.filter_map(|instruction| {
+        let Instruction::SetVar { name, assignment } = instruction else {
+            return None;
+        };
+        let name = program.strings().get(*name)?;
+        assignment.declares().then_some(name)
+    });
+    declared
+        .filter(|name| name.starts_with(LOOP_VARIABLE))
+        .collect()
 }
 
 /// How many captures, and how many tags, directives and printed values, a statement has begun and not ended.
@@ -583,7 +601,11 @@ impl Finder<'_> {
         }
         let raising = raising(self.crossing.to, last.position?).or_else(|| {
             let program = self.crossing.to;
-            program.chunk(address.chunk()).map(|_| address)
+            let is_held = self.crossing.keeps_statements;
+            program
+                .chunk(address.chunk())
+                .filter(|_| is_held)
+                .map(|_| address)
         });
         Some((raising?, steps))
     }
@@ -600,8 +622,18 @@ impl Finder<'_> {
         };
         let kept = self.crossing.kept(position).map(there);
         kept.or_else(|| {
-            let found = placed.iter().find(|(held, _)| *held == position);
-            found.and_then(|(_, placed)| *placed)
+            let mut found = placed.iter().filter(|(held, _)| *held == position);
+            let placed = found.next()?.1?;
+            let goes_on = self.crossing.keeps_own_loop(position, placed.position);
+            Some(if goes_on {
+                placed
+            } else {
+                Placed {
+                    position: after(placed.statement),
+                    arrival: Arrival::After,
+                    ..placed
+                }
+            })
         })
     }
 
@@ -908,7 +940,7 @@ mod tests {
     use spark_corpus::{
         Body, BodyKind, ChoiceMark, Code, Function, Packed, Scene, Statement, Write,
     };
-    use spark_program::CaptureForm;
+    use spark_program::{CaptureForm, LeaveTo};
 
     use crate::fixture::{Silent, run, vm};
     use crate::snapshot::{Placement, RestoreError, SnapshotKind};
@@ -1253,5 +1285,43 @@ mod tests {
         vm.restore(snapshot, Placement::Translated).unwrap();
 
         assert_eq!(shown(&mut vm), text("2"));
+    }
+
+    #[test]
+    fn a_story_between_two_passes_goes_on_with_the_loop_only_where_it_has_the_variables_it_reads() {
+        let story = |hidden: &str, value: i32, before: usize| {
+            let code = [
+                Code::BeginScope,
+                Code::Int(value),
+                Code::local(hidden),
+                Code::EnterBlock(0),
+                Code::Jump { to: 8 },
+                Code::get(hidden),
+                Code::Out,
+                Code::Newline,
+                Code::EndScope,
+            ];
+            let next = Statement::new(&[Code::Leave(LeaveTo::Continue)]);
+            let mut body = Body::new(BodyKind::Loop, &[], 5).of(&[line("One."), next]);
+            body.scopes = 1;
+            after_others(before, &[Statement::new(&code).block(body), line("After.")])
+        };
+        let was = story("__forIdx$", 7, 40);
+        for (hidden, shown_next) in [("__forIdx$", "7"), ("__forIn_iter$", "After.")] {
+            let mut vm = vm(&was);
+            assert_eq!(shown(&mut vm), text("One."));
+            let options = RunOptions {
+                steps: Some(1),
+                ..RunOptions::default()
+            };
+            assert_eq!(vm.run(&options).stop, Stop::StepLimit);
+            let snapshot = vm.capture(SnapshotKind::Keyframe);
+
+            vm.set_program(&story(hidden, 8, 0).pack_anew(&was))
+                .unwrap();
+            vm.restore(snapshot, Placement::Translated).unwrap();
+
+            assert_eq!(shown(&mut vm), text(shown_next));
+        }
     }
 }

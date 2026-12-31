@@ -141,6 +141,14 @@ mod update {
             assert_eq!(shown(&mut vm), "custom\n");
             vm.restore(delta, Placement::Translated).unwrap();
         }
+        let mut options = RunOptions::default();
+        options.steps = Some(1);
+        assert_eq!(vm.run(&options).stop, Stop::StepLimit);
+        let whole = vm.capture_beat(SnapshotKind::Keyframe);
+        for _ in 0..2 {
+            assert_eq!(shown(&mut vm), "custom\n");
+            vm.restore(whole, Placement::Translated).unwrap();
+        }
     }
 
     #[test]
