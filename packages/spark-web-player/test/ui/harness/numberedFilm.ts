@@ -29,12 +29,13 @@ interface Area {
 
 export async function filmNumbered(page: Page, area: Area, work: () => Promise<unknown>, samples: () => Promise<NumberedSample[]>): Promise<FilmedFrame[]> {
   const cdp = await page.context().newCDPSession(page);
-  const pictures: string[] = [];
+  const arrived: { at: number; data: string }[] = [];
   let last = 0;
   let captured = () => {};
   cdp.on("Page.screencastFrame", ({ data, metadata, sessionId }) => {
-    pictures.push(data);
-    last = metadata.timestamp ?? 0;
+    const at = metadata.timestamp ?? last;
+    arrived.push({ at, data });
+    last = Math.max(last, at);
     captured();
     cdp.send("Page.screencastFrameAck", { sessionId }).catch(() => undefined);
   });
@@ -48,6 +49,7 @@ export async function filmNumbered(page: Page, area: Area, work: () => Promise<u
   });
   await cdp.send("Page.stopScreencast");
   await cdp.detach();
+  const pictures = arrived.sort((a, b) => a.at - b.at).map(({ data }) => data);
   const own = await samples();
   const reader = await page.context().newPage();
   try {
@@ -80,6 +82,10 @@ export async function filmNumbered(page: Page, area: Area, work: () => Promise<u
       },
       { pictures, area, bits: NUMBER_BITS, cell: NUMBER_CELL, top: NUMBER_TOP, shade: PICTURE_SHADE },
     );
+    const back = shown.findIndex(({ number }, i) => i > 0 && number < shown[i - 1]!.number);
+    if (back > 0) {
+      throw new Error(`the screen went back from frame ${shown[back - 1]!.number} to frame ${shown[back]!.number}`);
+    }
     if (!shown.some(({ number }) => number >= drawn)) {
       throw new Error(`the film ends before frame ${drawn}, the last one the page drew`);
     }
