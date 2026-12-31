@@ -104,6 +104,15 @@ impl<'program> Crossing<'program> {
         }
     }
 
+    /// The symbol that has the name of `symbol`, or `None` for an anonymous one and for a name that the program does not have. The compiler drops a symbol that no version it made needed any longer, and gives its name another one where a version has it again.
+    pub(super) fn symbol_named_as(&self, symbol: SymbolId) -> Option<SymbolId> {
+        let name = self.from.symbol_name(symbol);
+        let name = name.filter(|name| !name.starts_with(&[0]))?;
+        let count = u32::try_from(self.to.symbol_count()).unwrap_or(u32::MAX);
+        let mut symbols = (0..count).filter_map(|number| self.to.symbol(number));
+        symbols.find(|symbol| self.to.symbol_name(*symbol) == Some(name))
+    }
+
     /// The body that stands for `body`, the last one a story executed anything in: the body itself, or that of the flow it was in.
     pub(super) fn body(&self, body: SequenceId) -> Option<SequenceId> {
         let flow = flow_symbol(self.from, body);
@@ -155,14 +164,11 @@ impl<'program> Crossing<'program> {
         self.keeps_loops(position, now).then_some(now)
     }
 
-    /// Whether every loop around `now` goes on with what a frame holds that stood at `was`: with the variables that the compiler made up for the loop around the same body.
+    /// Whether every loop around `now` goes on with what a frame holds that stood at `was`: with the variables of the loop around that place which is as far out.
     fn keeps_loops(&self, was: Position, now: Position) -> bool {
-        let made = loops_around(self.from, was.sequence());
+        let mut made = loops_around(self.from, was.sequence()).into_iter();
         let mut loops = loops_around(self.to, now.sequence()).into_iter();
-        loops.all(|(body, reads)| {
-            let mut made = made.iter().filter(|(held, _)| *held == body);
-            reads.is_empty() || made.any(|(_, names)| reads.is_subset(names))
-        })
+        loops.all(|reads| reads.is_subset(&made.next().unwrap_or_default()))
     }
 
     /// The instruction of `position` in the statement that was at `entry` of its body, where the program still holds that statement.
@@ -215,11 +221,14 @@ impl<'program> Crossing<'program> {
     }
 }
 
-/// The loops that a frame which stands in the body `sequence` is inside, each by its body, with the names of the variables that the compiler made up to run it. The loop declares them once, where it begins, and reads them at each pass. No script can write such a name, which has a `$` in it.
-fn loops_around(program: &Program, sequence: SequenceId) -> Vec<(SequenceId, BTreeSet<&[u8]>)> {
+/// What the compiler begins the name of a variable with that a `for` loop declares once, where it begins, and reads at each pass.
+const LOOP_VARIABLE: &[u8] = b"__for";
+
+/// The loops that a frame which stands in the body `sequence` is inside, the outermost first, each as the names of the variables that the compiler made up to run it.
+fn loops_around(program: &Program, sequence: SequenceId) -> Vec<BTreeSet<&[u8]>> {
     let blocks = blocks_around(program, sequence).into_iter();
     let loops = blocks.filter_map(|entered| {
-        let row = row_of(program, entered).filter(|row| row.form.is_loop())?;
+        row_of(program, entered).filter(|row| row.form.is_loop())?;
         let owner = program.sequence(entered.sequence)?.chunks();
         let code = owner.get(entered.entry)?.code().iter();
         let declared = code.filter_map(|instruction| {
@@ -229,8 +238,8 @@ fn loops_around(program: &Program, sequence: SequenceId) -> Vec<(SequenceId, BTr
             let name = program.strings().get(*name)?;
             assignment.declares().then_some(name)
         });
-        let made_up = declared.filter(|name| name.contains(&b'$'));
-        Some((row.body, made_up.collect()))
+        let made_up = declared.filter(|name| name.starts_with(LOOP_VARIABLE));
+        Some(made_up.collect())
     });
     loops.collect()
 }

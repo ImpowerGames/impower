@@ -1,6 +1,5 @@
 import { describe, expect, test } from "vitest";
 import type { CorpusStory } from "../corpus/CorpusStory";
-import type { CorpusStory } from "../corpus/CorpusStory";
 import type { Files } from "../corpus/caseFormat";
 import { choicesOf, lines, mainFile, memoryStory, playOn, run, runText } from "./memoryRecordingHarness";
 

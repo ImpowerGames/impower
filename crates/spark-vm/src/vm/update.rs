@@ -4,7 +4,7 @@
 //!
 //! The snapshots and the beat history stay either way. A snapshot is taken to the new program when the story goes back to it, from the program it was captured in, so one that an edit leaves without a place has its place again once a later edit gives it back. The choices noted on the beats are taken there at once, and one that the program no longer has is forgotten.
 //!
-//! Within one generation of a program's tables every id means the same in each version, and the story takes up the strings and the globals that are new. A program of another generation has given out its ids anew, so its declarations always run, and what the snapshots hold of the symbols of the one before is renumbered as the program says. A symbol it dropped goes on as one that names nothing and keeps its label.
+//! Within one generation of a program's tables every id means the same in each version, and the story takes up the strings and the globals that are new. A program of another generation has given out its ids anew, so its declarations always run, and what the snapshots hold of the symbols of the one before is renumbered as the program says. A symbol it dropped goes on as one that names nothing and keeps its label, until a version has a symbol of its name again.
 
 use alloc::boxed::Box;
 use alloc::collections::{BTreeMap, BTreeSet};
@@ -29,27 +29,63 @@ use crate::value::SymbolRef;
 /// The generation of a symbol that no program has any longer, whose number is its place among [`Lost`]: no program's tables are of that generation, since a program lists what became of the symbols of each one before its own.
 const LOST: u32 = u32::MAX;
 
-/// The labels of the symbols that a value of the story names and that a program's tables no longer hold, each once, by which text goes on naming them.
+/// The symbols that a value of the story names and that a program's tables no longer hold, each once.
 #[derive(Clone, Debug, Default)]
-pub(super) struct Lost(Vec<Box<[u8]>>);
+pub(super) struct Lost(Vec<LostSymbol>);
+
+/// A symbol that a program's tables no longer hold.
+#[derive(Clone, Debug)]
+struct LostSymbol {
+    /// Its name, by which a later version has it again, or `None` for an anonymous one, which none has.
+    name: Option<Box<[u8]>>,
+    /// Its label, by which text goes on naming it.
+    label: Box<[u8]>,
+}
 
 impl Lost {
-    /// The reference that stands for the symbol labelled `label` from now on. An anonymous symbol, whose name begins with a NUL, is told from every other by `is_named`, and two of them are never one.
-    fn lose(&mut self, label: &[u8], is_named: bool) -> SymbolRef {
+    /// The reference that stands for the symbol from now on that `program` calls `symbol`.
+    fn lose(&mut self, program: &Program, symbol: SymbolId) -> SymbolRef {
+        let name = program.symbol_name(symbol);
+        let name = name.filter(|name| !name.starts_with(&[0]));
         let mut held = self.0.iter();
-        let place = held.position(|held| is_named && **held == *label);
+        let place = held.position(|held| name.is_some() && held.name.as_deref() == name);
         let place = place.unwrap_or_else(|| {
-            self.0.push(label.into());
+            self.0.push(LostSymbol {
+                name: name.map(Box::from),
+                label: program.symbol_label(symbol).unwrap_or_default().into(),
+            });
             self.0.len().saturating_sub(1)
         });
+        Self::reference(place)
+    }
+
+    /// The reference that stands for the symbol at `place` among them.
+    fn reference(place: usize) -> SymbolRef {
         SymbolRef::new(u32::try_from(place).unwrap_or(u32::MAX), LOST)
+    }
+
+    /// Those of them that `program` has a symbol of the same name for, by the references that stand for them.
+    fn found_in(&self, program: &Program) -> BTreeMap<SymbolRef, SymbolRef> {
+        let names = self.0.iter().enumerate();
+        let places = names.filter_map(|(place, lost)| Some((lost.name.as_deref()?, place)));
+        let places: BTreeMap<&[u8], usize> = places.collect();
+        if places.is_empty() {
+            return BTreeMap::new();
+        }
+        let count = u32::try_from(program.symbol_count()).unwrap_or(u32::MAX);
+        let found = (0..count).filter_map(|number| {
+            let place = places.get(program.symbol_name(program.symbol(number)?)?)?;
+            let now = SymbolRef::new(number, program.generation());
+            Some((Self::reference(*place), now))
+        });
+        found.collect()
     }
 
     /// The label of the symbol that `symbol` stands for, or `None` for one that is not lost.
     pub(super) fn label(&self, symbol: SymbolRef) -> Option<&[u8]> {
         let place = usize::try_from(symbol.symbol()).ok()?;
-        let label = self.0.get(place).filter(|_| symbol.generation() == LOST);
-        label.map(AsRef::as_ref)
+        let lost = self.0.get(place).filter(|_| symbol.generation() == LOST);
+        lost.map(|lost| &*lost.label)
     }
 }
 
@@ -145,8 +181,11 @@ impl Story {
         self.history
             .go_on_in_program(&mut self.snapshots, |choice| crossing.choice(choice));
         self.let_go_of_freed();
+        let found = self.lost.found_in(&program);
+        if !crossing.keeps_tables() || !found.is_empty() {
+            self.renumber(was, crossing, &found);
+        }
         if !crossing.keeps_tables() {
-            self.renumber(was, crossing);
             self.strings.clear();
             self.texts.clear();
             self.methods.clear();
@@ -158,13 +197,21 @@ impl Story {
         self.intern_strings();
     }
 
-    /// Gives each symbol of `was` that a value names the number it has now, in the heap and in what the snapshots hold beside it.
-    fn renumber(&mut self, was: &Program, crossing: Crossing<'_>) {
+    /// Gives each symbol of `was` that a value names the number it has now, in the heap and in what the snapshots hold beside it, and each lost one of `found` the number that it has again.
+    fn renumber(
+        &mut self,
+        was: &Program,
+        crossing: Crossing<'_>,
+        found: &BTreeMap<SymbolRef, SymbolRef>,
+    ) {
         let (from, to) = (was.generation(), crossing.generation());
         let lost = &mut self.lost;
         let mut gone: BTreeMap<SymbolId, SymbolRef> = BTreeMap::new();
         let mut renumber = |reference: SymbolRef| {
-            let is_named = reference.generation() == from;
+            if let Some(now) = found.get(&reference) {
+                return *now;
+            }
+            let is_named = reference.generation() == from && !crossing.keeps_tables();
             let Some(symbol) = was.symbol(reference.symbol()).filter(|_| is_named) else {
                 return reference;
             };
@@ -172,9 +219,9 @@ impl Story {
                 return SymbolRef::new(now.get(), to);
             }
             *gone.entry(symbol).or_insert_with(|| {
-                let name = was.symbol_name(symbol).unwrap_or_default();
-                let label = was.symbol_label(symbol).unwrap_or_default();
-                lost.lose(label, !name.starts_with(&[0]))
+                let again = crossing.symbol_named_as(symbol);
+                let again = again.map(|now| SymbolRef::new(now.get(), to));
+                again.unwrap_or_else(|| lost.lose(was, symbol))
             })
         };
         self.heap.renumber(&mut renumber);
@@ -265,7 +312,7 @@ mod tests {
     use crate::heap::Tracking;
     use crate::refs::ValueRef;
     use crate::snapshot::{Placement, SnapshotKind};
-    use crate::value::{SurfaceValue, Value};
+    use crate::value::{SurfaceValue, SymbolRef, Value};
     use crate::vm::{RunOptions, Status, Stop, Vm};
 
     /// Why an update was declined.
@@ -531,7 +578,7 @@ mod tests {
     }
 
     #[test]
-    fn a_function_that_the_program_no_longer_has_keeps_its_name_and_is_no_other() {
+    fn a_function_that_the_program_dropped_keeps_its_name_until_a_version_has_it_again() {
         let mut vm = vm(&story(&[]));
         run(&mut vm);
         let snapshot = vm.capture(SnapshotKind::Keyframe);
@@ -548,6 +595,20 @@ mod tests {
         };
         assert_eq!(vm.story.lost.label(symbol), Some(&b"twice"[..]));
         assert_eq!(vm.global("n"), Ok(number(1.0)));
+
+        let mut again = without.clone();
+        again.add_later(Scene::named("other", &[line("Other.")]));
+        vm.set_program(&again.pack_anew(&story(&[]))).unwrap();
+        vm.restore(snapshot, Placement::Translated).unwrap();
+        assert_eq!(held(&mut vm, "f"), Value::Symbol(symbol));
+        again.add_later(Scene::named("twice", &[line("Again.")]));
+        vm.set_program(&again.pack_anew(&story(&[]))).unwrap();
+        vm.restore(snapshot, Placement::Translated).unwrap();
+        let program = Arc::clone(vm.program());
+        let mut symbols = (0..).map_while(|number| program.symbol(number));
+        let twice = symbols.find(|symbol| program.symbol_name(*symbol) == Some(b"twice"));
+        let twice = SymbolRef::new(twice.unwrap().get(), program.generation());
+        assert_eq!(held(&mut vm, "f"), Value::Symbol(twice));
     }
 
     #[test]

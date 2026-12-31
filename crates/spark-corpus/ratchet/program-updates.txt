@@ -11,6 +11,9 @@ leaves-a-checkpoint-in-a-flow-it-deleted-unplaced-naming-the-flow
 leaves-a-checkpoint-whose-statement-was-emitted-again-to-be-tra-8329fce4
 run-again-where-one-of-them-raised-a-warning-and-raise-it-again
 run-again-where-the-story-wrote-to-a-constant-s-table
+that-adds-one-that-waits-for-its-parent-are-linked-once-the-sto-e6ef99c1
 that-changes-a-function-a-declaration-calls-runs-the-declarations-again
 that-changes-a-global-s-initial-value-runs-the-declarations-again
 that-changes-no-code-a-declaration-runs-carries-the-declared-gl-64ce6103
+that-changes-one-of-them-are-made-again-and-a-checkpoint-from-b-1e1848e0
+that-changes-only-a-scene-hold-what-the-story-wrote-to-them
