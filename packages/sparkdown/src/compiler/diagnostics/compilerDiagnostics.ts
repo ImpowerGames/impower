@@ -2,6 +2,7 @@ import type { SourceMetadata } from "../types/Error";
 import type { AssetCollision, DiagnosticOrigin, DiagnosticSeverity, Range, RelatedPlace, Reported, SparkDiagnostic } from "../types/diagnosticTypes";
 import { LANGUAGE_NAME, type DiagnosticDocument } from "../types/documentTypes";
 import type { SparkProgram } from "../types/programTypes";
+import runDiagnostics from "../lower/lowerers/lowerRun.diagnostics.ts";
 import assetDiagnostics from "./assetCollisions.diagnostics.ts";
 import { diagnosticMarkup, report } from "./defineDiagnostics.ts";
 import { publishedDataField, publishedPlaces, wordingOfReport } from "./wordedDiagnostics";
@@ -9,17 +10,11 @@ import { publishedDataField, publishedPlaces, wordingOfReport } from "./wordedDi
 export { diagnosticMarkup } from "./defineDiagnostics.ts";
 export { withMessageLines } from "./upstreamLines.ts";
 
-export const CHOICE_OUTSIDE_CHOOSE_MESSAGE =
-  "Choice mark (`*` / `+`) must appear inside a `choose ... end` block. Wrap the choices in `choose` or remove the mark.";
-
-export const labelBetweenOptionsMessage = (name: string): string =>
-  `Inside a block of a \`choose\`, a label can't stand between two options at their own level. To name the option above it, indent \`label ${name}\` further than that option.`;
-
 export const quotePathMessage = (operand: string): string =>
-  `Quote a path: run "${operand}"`;
+  report(runDiagnostics["unquoted-run-path"], { path: operand }).message.value;
 
 export const closeQuoteMessage = (operand: string): string =>
-  `Close the quote: run ${operand}${operand[0]}`;
+  report(runDiagnostics["unclosed-run-quote"], { path: operand, quote: operand.charAt(0) }).message.value;
 
 export function stampOrigin(
   program: SparkProgram,

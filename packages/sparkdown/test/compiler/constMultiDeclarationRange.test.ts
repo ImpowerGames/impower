@@ -1,8 +1,9 @@
 import { describe, expect, it } from "vitest";
 import { SparkdownCompiler } from "../../src/compiler/SparkdownCompiler";
+import { coded, reportText } from "../reportText";
 
 const URI = "inmemory:///main.sd";
-const RULE = "A `const` takes one name and one value";
+const RULE = coded("several-names-in-const");
 const LUAU_RULE = "Missing initializer in const declaration";
 
 function ruleDiagnostics(text: string, rule = RULE) {
@@ -28,7 +29,7 @@ function ruleDiagnostics(text: string, rule = RULE) {
       : Object.values(p.diagnostics ?? {}).flat()
   ).filter(
     (d: any) =>
-      (typeof d.message === "string" ? d.message : d.message?.value) === rule,
+      reportText(d) === rule,
   );
 }
 

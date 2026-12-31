@@ -1,4 +1,3 @@
-import { ErrorType } from "../../types/Error";
 import { ConstantDeclaration } from "../../../inkjs/compiler/Parser/ParsedHierarchy/Declaration/ConstantDeclaration";
 import { MultiVariableAssignment } from "../../../inkjs/compiler/Parser/ParsedHierarchy/Variable/MultiVariableAssignment";
 import { NullExpression } from "../../../inkjs/compiler/Parser/ParsedHierarchy/Expression/NullExpression";
@@ -23,12 +22,14 @@ import {
 } from "../expression/lowerExpression";
 import { astIdentifier, declaredIdentifier, type PathName } from "../expression/pathNames";
 import { rangeOf } from "../luau/luauAst";
-import { publishesConst, reportMissingConstInitializer } from "../luau/publishesConst";
+import { missingConstInitializer, publishesConst, reportMissingConstInitializer } from "../luau/publishesConst";
 import { reportStartupVarargs } from "../luau/startupVarargs";
 import { statementSource } from "../weave/debugMetadata";
 import { validateDefineTypeShadow } from "../validation/validateDefineStructure";
 import { wrapInWeave } from "../weave/blockWrappers";
 import type { StatementSite } from "./lowerLuauStatement";
+import { report } from "../../diagnostics/defineDiagnostics.ts";
+import diagnostics from "./lowerVariableDefinition.diagnostics.ts";
 
 function lowerConstDeclaration(
   stat: AstStatLocal | AstStatSparkdownStore,
@@ -40,14 +41,12 @@ function lowerConstDeclaration(
   const range = rangeOf(stat.location, ctx);
   if (targets.length > 1 || expressions.length > 1) {
     ctx.diagnostics?.push({
-      message: "A `const` takes one name and one value",
-      severity: ErrorType.Error,
+      report: report(diagnostics["several-names-in-const"]),
       source: statementSource(range, ctx),
     });
   } else if (expressions.length === 0 && stat.equalsSignLocation === undefined) {
     ctx.diagnostics?.push({
-      message: "Missing initializer in const declaration",
-      severity: ErrorType.Error,
+      report: missingConstInitializer(),
       source: statementSource(range, ctx),
     });
   }

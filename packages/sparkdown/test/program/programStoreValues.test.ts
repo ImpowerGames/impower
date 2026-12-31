@@ -9,6 +9,7 @@ import {
   storyBeats,
   type RecordingContext,
 } from "./programHarness";
+import { coded } from "../reportText";
 
 const shown = (declarations: string, line: string) =>
   `${declarations}\n\nscene start\n  ${line}\nend\n`;
@@ -131,7 +132,7 @@ describe("a store with more names than values", () => {
     const { program } = compileScript(shown("store a, b = ...", "Value {a} and {b}."));
     expect(errorsOf(program)).toContainEqual([
       0,
-      "A `store` is set when the story starts, outside any function, where `...` has no values: give each name its own value, or call a function that returns them",
+      coded("store-varargs"),
     ]);
   });
 

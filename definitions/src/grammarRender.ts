@@ -160,10 +160,9 @@ class PatternWriter {
   }
 
   private unusedName(label: string): string {
-    const wanted = label.replace(/^#/, "group_");
-    let name = wanted;
+    let name = label;
     const isTaken = (each: string) => this.names.has(each) || !!this.options.takenNames?.has(each);
-    for (let count = 2; isTaken(name); count++) name = `${wanted}_${count}`;
+    for (let count = 2; isTaken(name); count++) name = `${label}_${count}`;
     this.names.add(name);
     return name;
   }

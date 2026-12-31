@@ -1,5 +1,6 @@
 import type { SyntaxNode } from "@lezer/common";
-import { TYPE_NAME_EXTRA_QUALIFIER } from "../../../lower/luau/lineContinuation";
+import { report } from "../../../diagnostics/defineDiagnostics.ts";
+import continuationDiagnostics from "../../../lower/luau/lineContinuation.diagnostics.ts";
 import { authoredIslandEnd } from "../../../lower/validation/validateAssignmentValue";
 import { firstDescendant } from "../../../syntax/cstTraversal";
 import { ownAssignmentOperation, VARIABLE_DEFINITION_CONTENT_NAMES } from "../../../syntax/declarations";
@@ -394,14 +395,14 @@ export function validateLuauTypeAndAccess(host: LuauValidationHost, nodeRef: Spa
     const to = isExplicitRuleName(nodeRef.name, "LuauTypeNameExtraQualifierContinuation")
       ? nodeRef.from + host.read(nodeRef.from, nodeRef.to).trimEnd().length
       : nodeRef.to;
-    host.error(TYPE_NAME_EXTRA_QUALIFIER, nodeRef.from, to);
+    host.error(report(continuationDiagnostics["extra-type-qualifier"]), nodeRef.from, to);
     return true;
   }
   if (isExplicitRuleName(nodeRef.name, "LuauNamedTypeQualification")) {
     let previous = nodeRef.node.prevSibling;
     while (previous && isTrivia(previous)) previous = previous.prevSibling;
     if (previous?.name !== nodeRef.name) return false;
-    host.error(TYPE_NAME_EXTRA_QUALIFIER, nodeRef.from, nodeRef.from + host.read(nodeRef.from, nodeRef.to).trimEnd().length);
+    host.error(report(continuationDiagnostics["extra-type-qualifier"]), nodeRef.from, nodeRef.from + host.read(nodeRef.from, nodeRef.to).trimEnd().length);
     return true;
   }
   return false;

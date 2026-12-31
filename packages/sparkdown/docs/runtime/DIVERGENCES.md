@@ -559,7 +559,7 @@ Functions are values, `local function` declares a local, and a closure captures 
 
 What differs is the builtin methods ([`METHODS.md`](./METHODS.md)), which Sparkdown calls on a string or a table:
 
-- Tables have methods without a metatable (`t:find(x)`, `t:sort()`). They return a new value and leave `t` as it was, where `table.sort(t)` and `table.insert(t, x)` change `t`.
+- Tables have methods without a metatable (`t:find(x)`, `t:sort()`, `t:concat(", ")`), none of which Luau has. `:concat` joins the strings and numbers of a list as `table.concat` does. They return a new value and leave `t` as it was, where `table.sort(t)` and `table.insert(t, x)` change `t`.
 - `s:gsub(old, new)` replaces plain text and returns only the new string, and `s:match(pattern)` returns only the first capture. `string.gsub` and `string.match` follow Luau.
 - In a colon call, a builtin method's name is taken before the receiver is looked at, so `t:find(x)` does not reach a table's or a `define`'s own function of that name (`find`, `sort`, `insert`, `len` and the rest). Give the method another name, or call it with a dot: `t.find(t, x)` calls the table's own `find`, as in Luau.
 

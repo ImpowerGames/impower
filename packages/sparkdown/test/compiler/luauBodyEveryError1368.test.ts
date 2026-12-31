@@ -80,7 +80,7 @@ describe("a Sparkle handler's closure reports every error Luau reports for its b
     `store a, g, x = 0, 0, 0\nlayout desk {\n  button "Go" @click={\n    ${body}\n  }\n}\n`;
   const LAYOUT_OPEN =
     `1:0-1:13 ${coded("unclosed-element-body", { keyword: "layout" })}`;
-  const HANDLER_OPEN = "2:21-2:22 This handler is missing its closing `}`.";
+  const HANDLER_OPEN = `2:21-2:22 ${coded("unclosed-handler")}`;
   const MISSING_AT_BRACE = "4:2-4:3 Expected identifier when parsing expression, got '}'";
   test.each([
     ["a, g = 1,", [MISSING_AT_BRACE]],

@@ -1,0 +1,8 @@
+is-what-the-type-gives-under-that-name-and-the-type-s-defines-s-9df9119c
+keeps-its-own-fields-when-the-type-is-written-after-it
+keeps-its-own-fields-when-the-type-is-written-before-it
+leaves-a-field-that-holds-another-type-s-define-of-that-name
+leaves-the-field-to-props-which-still-skips-the-method
+leaves-the-initializer-to-new
+leaves-the-stored-default-and-the-method-of-that-name-to-the-ty-b99734d4
+written-before-the-type-leaves-a-plain-field-to-the-type-s-defines

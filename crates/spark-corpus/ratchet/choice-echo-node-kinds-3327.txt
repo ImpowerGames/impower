@@ -124,6 +124,8 @@ luau-function-call-shorthand-in-say-nothing-tostring-1-next-the-bce8e7e1
 luau-function-call-shorthand-in-say-nothing-tostring-1-next-the-bce8e7e1-2
 luau-interpolated-string-expression-in-say-nothing-next-the-cue-121393ac
 luau-interpolated-string-expression-in-say-nothing-next-the-cue-121393ac-2
+luau-sparkdown-inline-glued-conditional-alternator-block-in-say-90e044af
+luau-sparkdown-inline-glued-conditional-alternator-block-in-say-90e044af-2
 luau-sparkdown-inline-glued-sequential-alternator-block-in-say-ce6ac2b5
 luau-sparkdown-inline-glued-sequential-alternator-block-in-say-ce6ac2b5-2
 punctuation-in-say-nothing-next-the-cued-echo-s-routing-is-pinned

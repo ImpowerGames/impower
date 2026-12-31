@@ -3,6 +3,7 @@ import { SparkdownCompiler } from "../../src/compiler/SparkdownCompiler";
 import { File } from "../../src/compiler/types/programTypes";
 import { testCompiler, testStory } from "../engineUnderTest";
 import { programContent } from "../programListing";
+import { coded, reportText } from "../reportText";
 
 const MAIN_URI = "file://proj/main.sd";
 
@@ -56,7 +57,7 @@ function errors(program: any): string[] {
   return Object.values(program.diagnostics ?? {}).flatMap((list: any) =>
     list
       .filter((d: any) => d.severity === 1)
-      .map((d: any) => (typeof d.message === "string" ? d.message : (d.message?.value ?? ""))),
+      .map((d: any) => (reportText(d))),
   );
 }
 
@@ -255,13 +256,13 @@ describe("a Luau file that main runs twice", () => {
   });
 });
 
-const INCLUDE_LINE = "Scripts in the project folder are part of the story. Delete this line.";
+const INCLUDE_LINE = coded("stray-include");
 
 const errorLines = (program: any): [string, number, string][] =>
   Object.entries(program.diagnostics ?? {}).flatMap(([uri, list]: [string, any]) =>
     list
       .filter((d: any) => d.severity === 1)
-      .map((d: any) => [uri, d.range.start.line, typeof d.message === "string" ? d.message : d.message?.value]),
+      .map((d: any) => [uri, d.range.start.line, reportText(d)]),
   );
 
 describe("a script with an include line of the script that would include it", () => {

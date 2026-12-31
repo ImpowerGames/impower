@@ -15,6 +15,8 @@ pub(crate) struct Heard {
     pub(crate) logged: Vec<(u32, String, Option<i64>, Vec<u8>)>,
     /// Each time `local_offset` was asked for.
     pub(crate) offsets_asked: Vec<f64>,
+    /// What each `toggle_console` call was given.
+    pub(crate) consoles: Vec<u32>,
     /// The address each `progress` call was given.
     pub(crate) progress: Vec<Option<i64>>,
     /// The VM that `progress` calls back, or null for none.
@@ -31,6 +33,7 @@ impl Heard {
         Box::into_raw(Box::new(Self {
             logged: Vec::new(),
             offsets_asked: Vec::new(),
+            consoles: Vec::new(),
             progress: Vec::new(),
             calls_back: ptr::null_mut(),
             answered: Vec::new(),
@@ -66,6 +69,7 @@ pub(crate) fn host(heard: *mut Heard) -> SparkHost {
         unix_time: Some(unix_time),
         clock: Some(clock),
         local_offset: Some(local_offset),
+        toggle_console: Some(toggle_console),
         progress: Some(progress),
     }
 }
@@ -107,6 +111,13 @@ unsafe extern "C" fn local_offset(user_data: *mut c_void, unix_time: f64) -> i32
         .offsets_asked
         .push(unix_time);
     3600
+}
+
+unsafe extern "C" fn toggle_console(user_data: *mut c_void, console: u32) {
+    // SAFETY: the VM hands back the `Heard` its host was made with.
+    unsafe { &mut *user_data.cast::<Heard>() }
+        .consoles
+        .push(console);
 }
 
 unsafe extern "C" fn progress(user_data: *mut c_void, at: *const i64) {

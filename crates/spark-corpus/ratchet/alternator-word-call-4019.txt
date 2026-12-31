@@ -80,6 +80,7 @@ on-a-root-function-s-own-line-7232d104
 on-a-root-function-s-own-line-776b16f8
 on-a-root-function-s-own-line-7905c977
 on-a-root-function-s-own-line-f881e91a
+plural-in-a-header
 queue-in-a-header
 shuffle-in-a-header
 the-word-after-a-that-touches-a-nested-alternator-s-end-begins-2653e601

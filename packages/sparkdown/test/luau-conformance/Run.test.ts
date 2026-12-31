@@ -5,6 +5,7 @@ import {
   withTestExternals,
 } from "../engineUnderTest";
 import { recordedStory, type RecordingContext } from "../corpus/recordedStory";
+import { coded, reportText } from "../reportText";
 
 function compileWithFiles(files: Array<{ uri: string; text: string }>) {
   const compiler = testCompiler();
@@ -44,8 +45,7 @@ function messagesOf(
   const warns: string[] = [];
   for (const docDiagnostics of Object.values(result.program.diagnostics ?? {})) {
     for (const d of docDiagnostics) {
-      const raw = (d as any).message;
-      const m = typeof raw === "string" ? raw : raw?.value ?? JSON.stringify(d);
+      const m = reportText(d);
       const sev = (d as any).severity;
       if (sev === 1) errs.push(m);
       else if (sev === 2) warns.push(m);
@@ -99,7 +99,7 @@ end
       const { errs } = compileWithFiles([
         { uri: "inmemory:///main.sd", text: `${runLine}\nscene start\n  done\nend\n` },
       ]);
-      expect(errs).toEqual(["Expected a file path after 'run'."]);
+      expect(errs).toEqual([coded("empty-run")]);
     },
   );
 

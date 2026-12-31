@@ -41,9 +41,7 @@ import {
 
 export type { RustRunOptions, RustVmOptions } from "./wire";
 
-export type RustHost = Pick<Host, "log" | "unixTime" | "clock" | "localOffset" | "progress">;
-
-export interface WireHost extends Pick<Host, "unixTime" | "clock" | "localOffset" | "progress"> {
+export interface WireHost extends Omit<Host, "log"> {
   log(level: string, text: string, at: number | null, warnedBefore: Uint8Array): void;
 }
 
@@ -96,7 +94,7 @@ export interface RustVmCreated extends Done, Declared {
 
 export type CreateRustVm = (
   program: PackedProgram,
-  host: RustHost,
+  host: Host,
   options?: RustVmOptions,
 ) => RustVmCreated | Failed<ProgramFailure>;
 
@@ -112,11 +110,12 @@ const chosen = (answer: number): Done | Failed<ChooseFailure> => {
   return { ok: false, failure: answer === NO_MENU ? { kind: "noMenu" } : { kind: "noSuchChoice", choices: answer } };
 };
 
-export const wireHostOver = (host: RustHost): WireHost => ({
+export const wireHostOver = (host: Host): WireHost => ({
   log: (_level, text, at, warnedBefore) => host.log("info", text, at, decodeDiagnostics(warnedBefore)),
   unixTime: () => host.unixTime(),
   clock: () => host.clock(),
   localOffset: (unixTime) => host.localOffset(unixTime),
+  toggleConsole: (open) => host.toggleConsole(open),
   progress: (at) => host.progress(at),
 });
 

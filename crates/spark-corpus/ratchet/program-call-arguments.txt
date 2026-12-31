@@ -9,6 +9,7 @@ as-a-statement-calls-what-a-method-call-returns
 called-with-no-arguments-as-an-operand
 called-with-no-arguments-in-a-table
 called-with-two-arguments
+calls-a-method-of-the-instance-new-builds
 calls-its-first-value
 calls-through-the-links-after-a-call-in-a-function-body
 calls-what-a-field-call-returns
@@ -67,6 +68,8 @@ in-a-top-level-local-drops-an-argument-past-the-parameters-c356dc33
 in-a-top-level-local-passes-nil-for-a-parameter-past-the-arguments
 indexes-by-a-key-that-holds-a-path-after-a-method-call
 indexes-every-part-of-a-link-after-a-method-call
+indexes-the-instance-new-builds
+indexes-the-instance-new-builds-from-a-call-that-returns-two
 indexes-what-a-method-call-returns
 is-a-sort-comparator-s-first-value-and-an-lt-handler-s
 is-a-tostring-handler-s-first-value

@@ -48,7 +48,7 @@ import { nodeNameSet } from "../../src/compiler/syntax/ruleNames";
 import { diagnosticMessage } from "./diagnosticTestHarness";
 import type { OfficialDefinitionLoad, OfficialSession } from "./officialCheck";
 import { topLevelNodes } from "../../src/compiler/syntax/cstTraversal";
-import { wordedText } from "../../src/compiler/diagnostics/wordedDiagnostics";
+import { wordedReportText } from "../reportText";
 
 export type LuauMode = "strict" | "nonstrict" | "nocheck";
 
@@ -861,7 +861,7 @@ function syntaxDiagnosticsOf(
   documents
     .annotations(wrapped.uri)
     .validations.between(wrapped.offset, snippetEnd, (from, to, value) => {
-      const message = wordedText(value.type);
+      const message = wordedReportText(value.type);
       if (message) report(from, to, message);
     });
   for (const d of compilerDiagnostics) {

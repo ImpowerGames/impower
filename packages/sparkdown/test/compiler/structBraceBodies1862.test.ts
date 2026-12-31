@@ -119,7 +119,7 @@ describe("an unindented entry named like a declaration keyword", () => {
       const braceForm = compile(`${COMPONENT}${extra}layout main    {\n${body}}\n${SCENE}`);
       const layout = compiled(braceForm.program, "layout", "main");
       expect((layout.sparkle as any)?.children?.length).toBeGreaterThanOrEqual(entries.length);
-      expect(braceForm.diags.filter((d) => /^unclosed-|^This handler /.test(d.message))).toEqual([]);
+      expect(braceForm.diags.filter((d) => /^unclosed-/.test(d.message))).toEqual([]);
     });
   }
 });
@@ -150,7 +150,7 @@ describe("a closed brace body whose entries are shaped like declaration headers"
       );
       expect(messages(columnZero.diags)).toEqual(messages(indented.diags));
       expect(
-        columnZero.diags.filter((d) => /^unclosed-|^This handler /.test(d.message)),
+        columnZero.diags.filter((d) => /^unclosed-/.test(d.message)),
       ).toEqual([]);
     });
   }

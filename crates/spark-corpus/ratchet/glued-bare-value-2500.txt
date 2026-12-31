@@ -8,6 +8,7 @@ a-bare-plural-in-an-action-gets-one-warning-on-its-value-and-st-f64f8403
 a-bracketed-match-after-a-space-is-not-reported-and-plays-its-arm
 a-bracketed-match-after-a-tab-is-not-reported-and-plays-its-arm
 a-bracketed-match-is-not-reported-and-plays-its-arm
+a-bracketed-plural-is-not-reported-and-plays-its-arm
 a-decimal-number-gets-one-warning-marking-the-value-alone-and-no-error
 a-hexadecimal-number-gets-one-warning-marking-the-value-alone-a-e31c9b77
 a-leading-dot-number-6978570245-gets-one-warning-marking-the-va-5be0c832

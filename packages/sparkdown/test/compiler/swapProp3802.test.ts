@@ -98,7 +98,7 @@ describe("what `#swap` takes and where it applies (I-3802)", () => {
 
   test("another prop on a slot keeps its own message", () => {
     expect(reports(phone("  box {\n    slot #gap=1 { home | settings }\n  }"))).toEqual([
-      "#gap=1 | A `slot` in a layout takes its list and nothing else, as in `slot { home | settings }`, so this prop is ignored.",
+      `#gap=1 | ${coded("ignored-layout-slot-prop")}`,
     ]);
   });
 

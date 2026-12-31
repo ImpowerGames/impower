@@ -1,6 +1,6 @@
 import { describe, expect, test } from "vitest";
 import { SparkdownCompiler } from "../../src/compiler/SparkdownCompiler";
-import { reportText } from "../reportText";
+import { coded, reportText } from "../reportText";
 
 function diagnosticsFor(source: string): string[] {
   const compiler = new SparkdownCompiler();
@@ -30,7 +30,7 @@ function diagnosticsFor(source: string): string[] {
 }
 
 const unterminated = (source: string): string[] =>
-  diagnosticsFor(source).filter((m) => /^unclosed-|^This handler /.test(m));
+  diagnosticsFor(source).filter((m) => /^unclosed-/.test(m));
 
 describe("inline handler closure termination", () => {
   test("a single-line closure compiles cleanly (no diagnostic)", () => {
@@ -55,6 +55,6 @@ describe("inline handler closure termination", () => {
   button "x" @click={ score = 0
     combo = 0
 `;
-    expect(unterminated(src).filter((m) => m.startsWith("This handler"))).toHaveLength(1);
+    expect(unterminated(src).filter((m) => m === coded("unclosed-handler"))).toHaveLength(1);
   });
 });

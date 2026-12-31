@@ -1,18 +1,16 @@
 import { readFileSync } from "node:fs";
-import { dirname, join } from "node:path";
+import { join } from "node:path";
 import { describe, expect, test } from "vitest";
 import YAML from "yaml";
 import { buildGrammarTopics } from "../../../../definitions/src/grammarFormat";
-import { readGrammarSource, readGrammarTopics } from "../../../../definitions/src/grammarSource";
-import { updateGrammarVariables } from "../../../../definitions/src/grammarVariables";
+import { buildGrammarFiles, readGrammarFiles } from "../../../../definitions/src/grammarSource";
 import { includesOf, meaningOf, type RuleMeaning } from "./grammarMeaning";
-import { findUp } from "./grammarSource";
+import { findUp, YAML_DIR } from "./grammarSource";
 
 type Entries = Record<string, any>;
 
 interface Example {
   place: string;
-  isOld: boolean;
   variables: Entries;
   repository: Entries;
   variants: Entries;
@@ -20,49 +18,33 @@ interface Example {
 
 const OMITTED = "...";
 
-const YAML_DIR = join(dirname(findUp(join("definitions", "package.json"))), "yaml");
-
 const GUIDES = ["GRAMMAR.md", "LOWERING.md"].map((name) => ({
   name,
   text: readFileSync(findUp(join("packages", "sparkdown", "docs", "compiler", name)), "utf8").replaceAll("\r\n", "\n"),
 }));
 
-const source = readGrammarSource(YAML_DIR);
+const files = readGrammarFiles(YAML_DIR) as { file: string; source: Entries }[];
 
-const declaredSets: Entries = Object.assign({}, ...readGrammarTopics(YAML_DIR).map((topic) => (topic.source as Entries)["variants"] ?? {}));
+const source = buildGrammarFiles(files);
 
-const { variables, repository } = source.grammar as unknown as { variables: Entries; repository: Entries };
+const sectionOf = (name: string): Entries => Object.assign({}, ...files.map(({ source }) => source[name] ?? {}));
+
+const declaredSets = sectionOf("variants");
+
+const { variables, repository } = source as { variables: Entries; repository: Entries };
 
 const isReal = (section: Entries, name: string) => Object.hasOwn(section, name);
 
-const variableRule = (name: string) => `the variable ${name}`;
-
-const expanded = (rules: Entries, vars: Entries, names: { luauLists: Iterable<string>; calledGroups: Iterable<[string, string]> }): Entries => {
-  const readers = Object.keys(vars).map((name) => [variableRule(name), { match: `{{${name}}}` }]);
-  const grammar: any = {
-    patterns: [],
-    variables: { ...variables, ...vars },
-    repository: { ...structuredClone(rules), ...Object.fromEntries(readers) },
-  };
-  return updateGrammarVariables(grammar, {
-    luauLists: new Set([...source.luauLists!, ...names.luauLists]),
-    calledGroups: new Map([...source.calledGroups!, ...names.calledGroups]),
-  }).repository;
-};
-
-const sourceRules = expanded(repository, variables, { luauLists: [], calledGroups: [] });
-
 const readExamples = ({ name, text: guide }: { name: string; text: string }): Example[] => {
   const examples: Example[] = [];
-  for (const block of guide.matchAll(/^```yaml( old)?\n([^]*?)^```$/gm)) {
-    const [, old, text] = block;
+  for (const block of guide.matchAll(/^```yaml\n([^]*?)^```$/gm)) {
+    const [, text] = block;
     const parsed: Entries = YAML.parse(text!);
     const isSectioned = ["variables", "repository", "variants"].some((section) => isReal(parsed, section));
     const isVariables = Object.keys(parsed).every((name) => /^[A-Z_0-9]+$/.test(name));
     const sections = isSectioned ? parsed : { [isVariables ? "variables" : "repository"]: parsed };
     examples.push({
       place: `${name}:${guide.slice(0, block.index).split("\n").length + 1}`,
-      isOld: !!old,
       variables: sections["variables"] ?? {},
       repository: sections["repository"] ?? {},
       variants: sections["variants"] ?? {},
@@ -79,12 +61,12 @@ const holdsInOrder = (list: string[], parts: string[]): boolean => {
 };
 
 const isReadSomewhereAs = (name: string, text: string): boolean =>
-  Object.values(sourceRules)
+  Object.values(repository)
     .filter((rule) => JSON.stringify(rule).includes(`"#${name}"`))
     .some((rule) => JSON.stringify(meaningOf(rule)).includes(JSON.stringify(`<${name}: ${text}>`).slice(1, -1)));
 
 const ruleDifferences = (name: string, written: Entries, example: Entries): string[] => {
-  const rule = sourceRules[name];
+  const rule = repository[name];
   if (JSON.stringify(rule) === JSON.stringify(example)) return [];
   const [here, there]: RuleMeaning[] = [meaningOf(example), meaningOf(rule)];
   const found: string[] = [];
@@ -142,19 +124,46 @@ const setDifferences = (set: string, written: Entries, groups: Entries): string[
 const withoutOmissions = (entries: Entries): Entries =>
   JSON.parse(JSON.stringify(entries), (_, value) => (isListWithOmission(value) ? value.filter((item) => item !== OMITTED) : value));
 
+const declaredVariables = sectionOf("variables");
+
+const declaredRules = sectionOf("repository");
+
+const originalOf = (name: string): Entries => {
+  const copy = source.copies.get(name);
+  return copy ? originalOf(copy.original) : declaredRules[name];
+};
+
+const knownRules: Entries = {
+  ...declaredRules,
+  ...Object.fromEntries([...source.copies.keys()].map((name) => [name, originalOf(name)])),
+};
+
+const mentionedIn = (value: unknown): string[] => JSON.stringify(value).match(/\w+/g) ?? [];
+
+const knownTo = (example: Entries): Entries => {
+  const known: Entries = { variables: {}, repository: {} };
+  const pending = mentionedIn([example["variables"], example["repository"]]);
+  for (let name = pending.pop(); name !== undefined; name = pending.pop()) {
+    for (const [section, entries] of [["variables", declaredVariables], ["repository", knownRules]] as const) {
+      if (!isReal(entries, name) || isReal(known[section], name) || isReal(example[section], name)) continue;
+      known[section][name] = entries[name];
+      pending.push(...mentionedIn(entries[name]));
+    }
+  }
+  return known;
+};
+
+const NAME_EDGES = Object.entries(declaredVariables).filter(([name]) => /_NAME_(START|END)$/.test(name));
+
 const buildExample = (example: Example) => {
-  const file = example.place;
-  const withoutThose = (section: Entries, names: Entries) => Object.fromEntries(Object.entries(section).filter(([name]) => !isReal(names, name)));
-  const built = buildGrammarTopics(
-    [{ file, source: { variables: example.variables, repository: withoutOmissions(example.repository) } }],
-    {
-      variables: withoutThose(variables, example.variables),
-      repository: withoutThose(repository, example.repository),
-      luauLists: source.luauLists!,
-      fileOf: () => "the source",
-    },
-  );
-  return expanded(built.repository, built.variables, built);
+  const written = {
+    variables: { ...Object.fromEntries(NAME_EDGES), ...example.variables },
+    repository: withoutOmissions(example.repository),
+  };
+  return buildGrammarTopics([
+    { file: example.place, source: written },
+    { file: "the grammar", source: knownTo(written) },
+  ]);
 };
 
 const examples = GUIDES.flatMap(readExamples);
@@ -166,19 +175,19 @@ const groups: Entries = Object.fromEntries(
 const differencesIn = (examples: Example[]) => {
   const compared: string[] = [];
   const differences: string[] = [];
-  for (const example of examples.filter(({ isOld }) => !isOld)) {
+  for (const example of examples) {
     const built = buildExample(example);
     for (const name of Object.keys(example.repository)) {
       if (!isReal(repository, name)) continue;
       compared.push(name);
-      differences.push(...ruleDifferences(name, example.repository[name], built[name]));
+      differences.push(...ruleDifferences(name, example.repository[name], built.repository[name]!));
     }
     for (const name of Object.keys(example.variables)) {
       if (!isReal(variables, name)) continue;
       compared.push(name);
-      const [here, there] = [built[variableRule(name)], sourceRules[variableRule(name)]];
-      if (here.match !== there.match && meaningOf(here).match !== meaningOf(there).match) {
-        differences.push(`${name}: the variable is\n  ${here.match}\nand the source has\n  ${there.match}`);
+      const [here, there] = [built.patternOf(name), source.patternOf(name)];
+      if (here !== there && meaningOf({ match: here }).match !== meaningOf({ match: there }).match) {
+        differences.push(`${name}: the variable is\n  ${here}\nand the source has\n  ${there}`);
       }
     }
     for (const [name, set] of Object.entries(example.variants)) {
@@ -227,18 +236,8 @@ describe("the YAML examples of the compiler guides (I-4059)", () => {
     expect(compared.length).toBeGreaterThan(25);
   });
 
-  test("an example in the old format names nothing of the grammar", () => {
-    const named = examples
-      .filter(({ isOld }) => isOld)
-      .flatMap((example) => [
-        ...Object.keys(example.repository).filter((name) => isReal(repository, name)),
-        ...Object.keys(example.variables).filter((name) => isReal(variables, name)),
-      ]);
-    expect(named).toEqual([]);
-  });
-
   test("a change to any field of an example that names a part of the grammar is noticed", () => {
-    const changes = examples.filter(({ isOld }) => !isOld).flatMap(changesOf);
+    const changes = examples.flatMap(changesOf);
     expect(changes.filter(({ example }) => !isNoticed(example)).map(({ what }) => what)).toEqual([]);
     expect(changes.length).toBeGreaterThan(60);
   }, 60_000);

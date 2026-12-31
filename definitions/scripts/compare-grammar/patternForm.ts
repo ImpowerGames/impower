@@ -1,4 +1,4 @@
-import { mapChildren, readOldPattern, type PatternNode } from "../../src/grammarPattern.ts";
+import { mapChildren, readBuiltPattern, type PatternNode } from "../../src/grammarPattern.ts";
 
 const ONE_CHARACTER = /^\[(?:\\([^\p{L}\p{N}])|([^\\]))\]$/u;
 
@@ -32,7 +32,7 @@ const simplest = (node: PatternNode): PatternNode => {
 
 export const patternForm = (pattern: string): string => {
   try {
-    return JSON.stringify(simplest(readOldPattern(pattern)));
+    return JSON.stringify(simplest(readBuiltPattern(pattern)));
   } catch {
     return pattern;
   }

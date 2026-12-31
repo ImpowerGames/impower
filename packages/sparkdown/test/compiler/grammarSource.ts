@@ -3,9 +3,7 @@ import { dirname, join, resolve } from "node:path";
 import { expect } from "vitest";
 import { patternForm } from "../../../../definitions/scripts/compare-grammar/patternForm";
 import type { PatternNode } from "../../../../definitions/src/grammarPattern";
-import { grammarFilesIn, mergeGrammarFiles, readGrammarTopics } from "../../../../definitions/src/grammarSource";
-import { resolveVariables } from "../../../../definitions/src/grammarVariables";
-import GRAMMAR_DEFINITION from "../../language/sparkdown.language-grammar.json";
+import { grammarFilesIn, readGrammarFiles, readGrammarSource as readSource } from "../../../../definitions/src/grammarSource";
 
 export function findUp(rel: string): string {
   let dir = resolve(process.cwd());
@@ -18,14 +16,16 @@ export function findUp(rel: string): string {
   }
 }
 
-const YAML_DIR = findUp(join("definitions", "yaml"));
+export const YAML_DIR = findUp(join("definitions", "yaml"));
 
 export const GRAMMAR_SOURCE_PATHS = grammarFilesIn(YAML_DIR).map((file) => join(YAML_DIR, file));
 
-export const readGrammarSource = (): any => mergeGrammarFiles(YAML_DIR).grammar;
+const SOURCE = readSource(YAML_DIR);
+
+export const readGrammarSource = (): any => structuredClone(SOURCE.grammar);
 
 export const readTopicSources = () =>
-  readGrammarTopics(YAML_DIR).map(({ source }) => source as Record<string, Record<string, unknown> | undefined>);
+  readGrammarFiles(YAML_DIR).map(({ source }) => source as Record<string, Record<string, unknown> | undefined>);
 
 const endsIn = (node: PatternNode): string[] => {
   if (node.type === "options") return node.options.flatMap(endsIn);
@@ -39,13 +39,8 @@ export const patternEndsInOrder = (pattern: string): string[] => endsIn(JSON.par
 
 export const patternEnds = (pattern: string): string[] => patternEndsInOrder(pattern).sort();
 
-const variables = resolveVariables(
-  GRAMMAR_DEFINITION.variables,
-  new Set(Object.keys(GRAMMAR_DEFINITION.variables).filter((name) => name.startsWith("LUAU_"))),
-);
-
 export const expanded = (pattern: string): string =>
-  pattern.replace(/\{\{(\w+)\}\}/g, (_, name: string) => variables[name]!);
+  pattern.replace(/\{\{(\w+)\}\}/g, (_, name: string) => `(?:${SOURCE.patternOf(name)})`);
 
 export const endsWritten = (...written: string[]): string[] => written.flatMap((pattern) => patternEnds(expanded(pattern)));
 

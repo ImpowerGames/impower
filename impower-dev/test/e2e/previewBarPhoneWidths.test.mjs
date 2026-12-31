@@ -13,7 +13,7 @@ import {
 } from "../../../.agents/skills/drive-web-editor/driver.mjs";
 
 const WIDTHS = [320, 360, 375, 390, 393, 412, 430, 480];
-const SCRIPT = `scene start\n  Hello from the driver.\n${Array.from({ length: 40 }, (_, i) => `  Line ${i + 2} of the story.\n`).join("")}end\n`;
+const SCRIPT = `scene start\n  Hello from the driver.\n${Array.from({ length: 40 }, (_, i) => `  Line ${i + 2} is spoken.\n`).join("")}end\n`;
 const BAR = '[role="group"][aria-label="Playback controls"]';
 const STEP_ENTRIES = ["Step Over", "Step Into", "Step Out", "Toggle breakpoint"];
 

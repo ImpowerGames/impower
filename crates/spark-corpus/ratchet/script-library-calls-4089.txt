@@ -1,4 +1,8 @@
 calls-a-local-of-a-builtin-function-s-name-the-first-choice-declares
+calls-a-table-s-builtin-method-on-it-a-const
+calls-a-table-s-builtin-method-on-it-a-local
+calls-a-table-s-builtin-method-on-it-a-store
+calls-a-table-s-builtin-method-on-it-an-assigned-global
 calls-nothing-when-the-local-s-table-has-no-such-member
 calls-nothing-when-the-script-s-table-has-no-such-member
 calls-nothing-when-the-table-has-no-such-member-a-const
@@ -8,6 +12,7 @@ calls-nothing-when-the-table-has-no-such-member-an-assigned-global
 calls-the-builtin-function-the-first-choice-s-local-does-not-take
 calls-the-builtin-function-the-last-choice-s-local-does-not-take
 calls-the-builtins-until-the-assignment-runs
+calls-the-builtins-when-another-choice-is-picked
 calls-the-library-after-a-jump-over-the-local-to-a-label
 calls-the-library-in-a-block-s-choices-when-another-choice-is-picked
 calls-the-library-in-a-branch-another-scene-enters

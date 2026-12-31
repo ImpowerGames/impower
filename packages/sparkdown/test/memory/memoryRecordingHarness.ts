@@ -12,9 +12,14 @@ export const memoryStory = (
   source: string | Files,
   context: RecordingContext,
   options?: VmOptions,
+  localOffset?: number,
 ): CorpusStory => {
   const { story } = recordedStory(typeof source === "string" ? mainFile(source) : source, "story", context);
-  story.perform({ op: "createVm", ...(options ? { options } : {}) });
+  story.perform({
+    op: "createVm",
+    ...(options ? { options } : {}),
+    ...(localOffset === undefined ? {} : { localOffset }),
+  });
   return story;
 };
 

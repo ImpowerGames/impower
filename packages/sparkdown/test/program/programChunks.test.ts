@@ -7,12 +7,11 @@ import {
   H_FINGERPRINT,
   H_LAYOUT_HASH,
 } from "../../src/program/ProgramChunk";
-import { unsupportedConstructMessage } from "../../src/compiler/story/unsupportedConstructMessage";
 import { compileScript, errorsOf, recordedScript, storyBeats } from "./programHarness";
+import { coded } from "../reportText";
 
 const LOOP_BREAK_IN_OPTION =
   "  for i = 1, 2 do\n    * [B]\n      break\n  end\n";
-const LOOP_BREAK_CONSTRUCT = "a break or continue inside a choice's body";
 const indent = (text: string) =>
   text
     .split("\n")
@@ -281,7 +280,7 @@ describe("a construct the program cannot build", () => {
       {},
     );
     expect(program.chunks).toBeUndefined();
-    expect(errorsOf(program)).toContainEqual([0, unsupportedConstructMessage("external")]);
+    expect(errorsOf(program)).toContainEqual([0, coded("unsupported-external")]);
   });
 
   it("is reported nested in a block, at the line of its statement", () => {
@@ -290,7 +289,7 @@ describe("a construct the program cannot build", () => {
       {},
     );
     expect(program.chunks).toBeUndefined();
-    expect(errorsOf(program)).toContainEqual([2, unsupportedConstructMessage("list")]);
+    expect(errorsOf(program)).toContainEqual([2, coded("unsupported-list-type")]);
   });
 
   it.each([
@@ -308,7 +307,7 @@ describe("a construct the program cannot build", () => {
       {},
     );
     expect(program.chunks).toBeUndefined();
-    expect(errorsOf(program)).toContainEqual([2, unsupportedConstructMessage("list")]);
+    expect(errorsOf(program)).toContainEqual([2, coded("unsupported-list-type")]);
   });
 
   it("is reported in a scene at the line of its statement", () => {
@@ -317,7 +316,7 @@ describe("a construct the program cannot build", () => {
       {},
     );
     expect(program.chunks).toBeUndefined();
-    expect(errorsOf(program)).toContainEqual([5, unsupportedConstructMessage(LOOP_BREAK_CONSTRUCT)]);
+    expect(errorsOf(program)).toContainEqual([5, coded("exit-from-choice-body")]);
   });
 
 });

@@ -578,17 +578,17 @@ returned JS primitive via `Value.Create`.
 
 ### Marking an entry deprecated
 
-If an entry is deprecated in upstream Luau, add a `deprecated` string
-with the suggested replacement:
+If an entry is deprecated in upstream Luau, declare its text with the suggested replacement in `src/compiler/lower/luau/libraryDeprecations.diagnostics.ts`, and name the function that reports it in `DEPRECATED_FUNCTIONS` in `libraryDeprecations.ts` beside it:
 
-```typescript
-"math.pow": {
-  arity: 2,
-  pure: true,
-  deprecated:
-    "`math.pow(a, b)` is deprecated in Luau. Use the `^` exponentiation operator instead (`a ^ b`).",
-  fn: (_, [a, b]) => Math.pow(a, b),
+```ts
+"deprecated-math-pow": {
+  severity: "information",
+  text: "`math.pow(a, b)` is deprecated in Luau. Use the `^` exponentiation operator instead (`a ^ b`).",
 },
+```
+
+```ts
+["math.pow", diagnostics["deprecated-math-pow"]],
 ```
 
 The runtime still dispatches the call — we keep deprecated entries

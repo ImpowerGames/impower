@@ -4,7 +4,7 @@ import {
   makeRuntimeStoryFromFile,
   makeRuntimeStoryFromSource,
 } from "./runtimeRecordingHarness";
-import { coded } from "../reportText";
+import { coded, isCoded } from "../reportText";
 
 describe("Functions — clean-compile invariants", () => {
   test("function param shadowing a gather label in another scene is allowed", (context) => {
@@ -31,12 +31,10 @@ describe("Functions — clean-compile invariants", () => {
       "function-call-restrictions",
     );
     expect(
-      ctx.errorMessages.some((m) => /^`aKnot` is a scene, not a function: go to it with `-> aKnot`/.test(m)),
+      ctx.errorMessages.some((m) => isCoded(m, "flow-called-as-statement") && m.includes('"-> aKnot')),
     ).toBe(true);
     expect(
-      ctx.errorMessages.some((m) =>
-        /^A function can't be diverted to: call `myFunc` instead/.test(m),
-      ),
+      ctx.errorMessages.includes(coded("divert-to-function", { name: "myFunc" })),
     ).toBe(true);
   });
 
