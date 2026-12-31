@@ -18,7 +18,7 @@ import type { ElementTree } from "../tree/ElementTree";
 import type { ImageState } from "../types/ImageState";
 import { EmptiedPictures } from "../utils/EmptiedPictures";
 import { keyframeScale } from "../utils/keyframeScale";
-import { LaterArrivals, showsLater } from "../utils/laterArrivals";
+import { LaterArrivals } from "../utils/laterArrivals";
 import { pictureLineAnimations, pictureWriteLength, type AnimationContext } from "../utils/lineAnimations";
 import type { LiveClears } from "../utils/liveClears";
 import { recordPictures, shownPicture } from "../utils/pictureRecords";
@@ -130,6 +130,7 @@ export class ImageChannel {
     context: () => this._port.context() as AnimationContext,
     wordsTime: (time) => this._parts.motions.wordsTime(time),
     record: (target) => ownEntry(this._state.image, target) ?? [],
+    leavesUndrawn: (target) => this.pictureElements(target).some((el) => this._parts.timeline.leavesUndrawn(el)),
     dropLeft: (target, from) => this._parts.composer.dropLeftPictures(target, from),
     redraw: (target, sequence, kept, last) => {
       const elements = this.pictureElements(target).filter((el) => !kept(el));
@@ -788,37 +789,16 @@ export class ImageChannel {
     }
     this._parts.composer.noteContent("image", [targetEl], true);
     this._parts.composer.flush();
-    void this._port.emitSettled(
-      WriteImageMessage.type.request({
-        target,
-        instructions: left ? this.resolve(left, true, view, targetEl.name) : [],
-        instant: true,
-        elements: [targetEl.id],
-      }),
-    );
+    this.redrawOne(target, targetEl, left ? this.resolve(left, true, view, targetEl.name) : []);
   }
 
   protected redrawFading(target: string, element: Element, picture: ImageInstruction): void {
     this._parts.composer.flush();
-    void this._port.emitSettled(
-      WriteImageMessage.type.request({
-        target,
-        instructions: this.resolve([picture], true, undefined, element.name, false),
-        instant: true,
-        elements: [element.id],
-      }),
-    );
+    this.redrawOne(target, element, this.resolve([picture], true, undefined, element.name, false));
   }
 
-  protected noteUndrawn(target: string, sequence: readonly ImageInstruction[], timed: boolean): void {
-    const show = sequence.find((event) => event.control === "show");
-    if (
-      show &&
-      showsLater(show, timed, this._port.context() as AnimationContext) &&
-      this.pictureElements(target).some((element) => this._parts.timeline.leavesUndrawn(element))
-    ) {
-      this._sent.noteUndrawn(target);
-    }
+  protected redrawOne(target: string, { id }: Element, instructions: WriteImageInstruction[]): void {
+    void this._port.emitSettled(WriteImageMessage.type.request({ target, instructions, instant: true, elements: [id] }));
   }
 
   async clear(target: string) {
@@ -876,8 +856,8 @@ export class ImageChannel {
       pictureShown(ownEntry(this._state.image, target)) ||
       this._parts.timeline.exiting(target) ||
       sequence.some((e) => e.control === "show" && e.assets?.length);
-    if (!instant && !this.simulating()) {
-      this.noteUndrawn(target, sequence, time != null);
+    if (!instant) {
+      this._sent.noteUndrawn(target, sequence, time != null);
     }
     const drawn = this._sent.withUndrawn(target, sequence, time, (el) => pinnedViews.has(el));
     const sent = this.track(target, drawn, instant, time);

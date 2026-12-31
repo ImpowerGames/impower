@@ -1,5 +1,4 @@
-import { mayResizeBox, namesTransition } from "../../../core/utils/boxSizeStyles";
-import { presenceLooks, type PresenceLooks, type PresenceScope } from "../../../core/utils/presenceStyleBlocks";
+import type { PresenceLooks, PresenceScope } from "../../../core/utils/presenceStyleBlocks";
 import { PRESENCE_ATTRIBUTE } from "@impower/sparkdown/src/compiler/syntax";
 import type { Element } from "../classes/helpers/Element";
 import { AnimateElementsMessage } from "../classes/messages/AnimateElementsMessage";
@@ -29,11 +28,10 @@ import type {
   StandingPlace,
 } from "./Presence";
 import type { PresenceComposer, PresencePort } from "./PresencePort";
+import { PresenceStyles } from "./PresenceStyles";
 import { Returns } from "./Returns";
+import { leaveForGood, waitForShow } from "./shownLater";
 import type { SwapGroups } from "./SwapGroups";
-
-const namesLayout = (value: string): boolean =>
-  /(^|[\s,])layout([\s,]|$)/.test(value);
 
 const holdsContentWithin = (el: Element): boolean => el.children.some((child) => holdsContent(child) || holdsContentWithin(child));
 
@@ -44,15 +42,9 @@ export class PresenceTimeline {
 
   protected _endsTransitions = true;
 
-  protected _inlineLayout = false;
-
-  protected _inlineResize = false;
-
   protected _contents = new WeakMap<Element, Set<ContentKind>>();
 
   protected _presence = new PresenceRecords<Element, PresenceRecord>();
-
-  protected readonly _presenceRoots = new WeakMap<Element, PresenceScope>();
 
   protected _leaving = new Map<Element, Leave>();
 
@@ -63,6 +55,8 @@ export class PresenceTimeline {
   protected _retiring = new Set<Retirement>();
 
   protected _leavingRoots = new WeakSet<Element>();
+
+  protected readonly _styles: PresenceStyles;
 
   protected readonly _exits: PictureExits;
 
@@ -76,6 +70,7 @@ export class PresenceTimeline {
     protected readonly _swaps: Pick<SwapGroups, "afterEntry" | "arrive" | "forget" | "hold" | "leave" | "holdsBack" | "leavers" | "release" | "settle" | "still" | "waits" | "waitsWith">,
     protected readonly _port: PresencePort,
   ) {
+    this._styles = new PresenceStyles(_port);
     this._exits = new PictureExits(() => _port.epoch());
     this._returns = new Returns(_composer, _swaps, {
       leaving: () => [...this._retiring].filter(({ root, epoch }) => root === _tree.root && !this.superseded(epoch)),
@@ -128,8 +123,7 @@ export class PresenceTimeline {
     this._motions.settleBeat();
     this.settleRetired();
     this._exits.clear();
-    this._inlineLayout = false;
-    this._inlineResize = false;
+    this._styles.reset();
   }
 
   forget(): void {
@@ -157,62 +151,39 @@ export class PresenceTimeline {
   }
 
   noteRoot(element: Element, scope: PresenceScope): void {
-    this._presenceRoots.set(element, scope);
+    this._styles.noteRoot(element, scope);
   }
 
   isRoot(element: Element): boolean {
-    return this._presenceRoots.has(element);
+    return this._styles.isRoot(element);
   }
 
-  noteLayoutStyle(
-    style: Record<string, unknown> | null | undefined,
-  ): void {
-    if (!style) {
-      return;
-    }
-    const named = namesTransition(style);
-    for (const [key, value] of Object.entries(style)) {
-      this._inlineResize ||= mayResizeBox(key, value, named);
-      if (
-        key.includes("transition") &&
-        typeof value === "string" &&
-        namesLayout(value)
-      ) {
-        this._inlineLayout = true;
-      }
-    }
+  noteLayoutStyle(style: Record<string, unknown> | null | undefined): void {
+    this._styles.noteInline(style);
   }
 
   mayResize(elements: readonly Element[]): boolean {
-    return this._inlineResize || this._styleBends.moving || this.looksAround(elements, "resize");
+    return this._styleBends.moving || this._styles.mayResize(elements);
   }
 
   resizesOnArrival(elements: readonly Element[]): boolean {
-    return this.looksAround(elements, "arrivalResize");
-  }
-
-  protected looksAround(elements: readonly Element[], look: "resize" | "arrivalResize"): boolean {
-    return elements.some((element) => this.rootsAround(element).some((root) => this.looksOf(this._presenceRoots.get(root)!)[look]));
+    return this._styles.looksAround(elements, "arrivalResize");
   }
 
   boxEnd(element: Element): Element {
-    return this.rootsAround(element).at(-1) ?? element;
-  }
-
-  protected rootsAround(element: Element | null): Element[] {
-    return element ? [...(this.isRoot(element) ? [element] : []), ...this.rootsAround(element.parent)] : [];
+    return this._styles.rootsAround(element).at(-1) ?? element;
   }
 
   transitionsLayout(): boolean {
-    return this._inlineLayout || this._port.mountedScopes().some((scope) => this.looksOf(scope).layout);
+    return this._styles.transitionsLayout();
   }
 
   styled(presence: PresenceMotion, elements: readonly Element[]): boolean {
-    return elements.some((element) => this.looksOf(this.presenceScope(element))[presence]);
+    return elements.some((element) => this.looksOf(this._styles.scopeOf(element))[presence]);
   }
 
   looksOf(scope: PresenceScope): PresenceLooks {
-    return presenceLooks(this._port.program()?.sparkle, this._port.context()?.style as Record<string, unknown> | undefined, scope);
+    return this._styles.looksOf(scope);
   }
 
   contentsOf(element: Element): Set<ContentKind> {
@@ -354,7 +325,7 @@ export class PresenceTimeline {
     this._styleBends.askSoon();
     const outgoing = pending ?? this._presence.get(element)?.leave;
     if (outgoing) {
-      this.leavesForGood(outgoing);
+      leaveForGood(outgoing);
     }
     if (outgoing && (outgoing.kind !== kind || (pending && kind === "text"))) {
       outgoing.hide(true);
@@ -376,7 +347,7 @@ export class PresenceTimeline {
       this._leaving.get(element) ?? this._presence.get(element)?.leave;
     if (this.moving() && departing) {
       if (departing.shownLater) {
-        this.leavesForGood(departing);
+        leaveForGood(departing);
         this._presence.dropLater(element);
         this._port.updateElement(element, { attributes: { [PRESENCE_ATTRIBUTE]: "hide" } });
       }
@@ -439,7 +410,7 @@ export class PresenceTimeline {
       this._presence.delete(element);
       if (leave) {
         this._returning.add(element);
-        this.leavesForGood(leave);
+        leaveForGood(leave);
         leave.hide(true);
         this.catchUpWithin(element);
         return {};
@@ -469,23 +440,12 @@ export class PresenceTimeline {
     if (!leave && !this._exits.fades(element)) {
       return false;
     }
-    if (leave && !leave.shownLater) {
-      const { kind, hide } = leave;
-      leave.shownLater = hide;
-      leave.hide = () => {
-        if (kind === "text") {
-          hide(true);
-        }
-      };
+    if (leave) {
+      waitForShow(leave);
     }
     this._styleBends.askSoon();
     this._presence.waitBehind(element);
     return true;
-  }
-
-  protected leavesForGood(leave: Leave): void {
-    leave.hide = leave.shownLater ?? leave.hide;
-    delete leave.shownLater;
   }
 
   settleMark(element: Element, fading = false): Record<string, string | null> {
@@ -518,7 +478,7 @@ export class PresenceTimeline {
     owner: BeatWait | undefined = beat ?? undefined,
   ): Promise<Set<Element>> {
     if (presence === "show" && beat) {
-      const groups = grouped(elements, (element) => this.presenceRoot(element));
+      const groups = grouped(elements, (element) => this._styles.rootOf(element));
       if (groups.length > 1) {
         return joined(groups.map((group) => this.present(group, presence, record, beat, owner)));
       }
@@ -788,19 +748,6 @@ export class PresenceTimeline {
 
   protected superseded(epoch: number): boolean {
     return this._port.epoch() !== epoch;
-  }
-
-  protected presenceRoot(element: Element): Element | undefined {
-    let node: Element | null = element;
-    while (node && !this._presenceRoots.has(node)) {
-      node = node.parent;
-    }
-    return node ?? undefined;
-  }
-
-  protected presenceScope(element: Element): PresenceScope {
-    const root = this.presenceRoot(element);
-    return (root && this._presenceRoots.get(root)) ?? {};
   }
 
   protected settledHidden(element: Element, hidden: WeakSet<Element>): boolean {
