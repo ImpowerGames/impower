@@ -28,14 +28,14 @@ variables:
   CHOICE_CUE_HEAD: '{{CHOICE_CUE_FIRST_WORD}}{{CHOICE_CUE_NEXT_NAME_WORD}}*{{CHOICE_CUE_VARIANT}}?'
 
   # lookaround: `Choice` refuses the spot where a header's begin took its line
-  # break and the line's input ends. The label on the next line owns the
-  # choice's remaining text, `ChoiceStartText`, and both engines try the `end:`
+  # break and the line's input ends. The option's text on the next line is
+  # `ChoiceStartText`'s, and both engines try the `end:`
   # and the patterns once more at that spot, where `(?=$)` would close the
-  # choice before the label. Reordering cannot help, since the `end:` is the
+  # choice before that text. Reordering cannot help, since the `end:` is the
   # only rule that matches there (`ChoiceStartText` refuses a line's end).
   # The enclosing
   # `LuauSparkdownChooseBlock` and `SparkdownStatement` have no terminator here
-  # to carry, and a begin that left the line break would read the label line as
+  # to carry, and a begin that left the line break would read the text's line as
   # display text. No consumed character marks the spot, so only
   # the anchor with nothing after it does.
   CHOICE_HEADER_LINE_BREAK_TAKEN: \G(?![\s\S])
@@ -520,7 +520,7 @@ repository:
       ChoiceLabelLine, Annotation, Newline, ChoiceDivertWhitespace, Divert, ChoiceSpokenText, ChoiceStartText,
       ChoiceSuppression, ExtraWhitespace
     ]
-    # lookaround: `ChoiceStartText` owns the label line after a
+    # lookaround: `ChoiceStartText` owns the text on the line after a
     # header whose begin took its line break; `CHOICE_HEADER_LINE_BREAK_TAKEN`
     # says why only the anchor at the input's end shows that spot.
     end: (?!{{CHOICE_HEADER_LINE_BREAK_TAKEN}})(?=$)
