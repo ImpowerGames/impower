@@ -15,7 +15,7 @@ import type {
 } from "../../../analysis-backend/contract";
 import type { Range } from "../../types/diagnosticTypes";
 import type { TypecheckModeName } from "../../types/typecheckModes";
-import { AstStatTypeFunction, visitAst } from "../luau/Ast";
+import { AstStatTypeFunction, visitAst, type AstStatBlock } from "../luau/Ast";
 import { Mode, parseMode } from "../luau/Module";
 import {
   checkingUnits,
@@ -23,6 +23,7 @@ import {
   readDocumentUnits,
   type DefinitionReads,
   type LuauUnit,
+  type UnitStory,
 } from "./LuauDocumentChecker";
 import { inferredKindsDocument } from "./annotationTypes";
 import { completionPlace } from "./completionPlace";
@@ -99,6 +100,15 @@ interface PlacedDocument {
 
 const TYPE_FUNCTION_LINE = /(\[string "([^"\n]*)"\]:)(\d+)(?=:)/;
 
+function storyIn(root: AstStatBlock, written: AstStatBlock, story: UnitStory): UnitStory {
+  const own = story.statements.get(written);
+  if (!own || root === written) return story;
+  const places = new Map(root.body.map((stat, at) => [stat, at]));
+  let above = 0;
+  const from = [0, ...written.body.map((stat) => (above = Math.max(above, (places.get(stat) ?? -1) + 1)))];
+  return { ...story, statements: new Map([...story.statements, [root, own.map((statement) => ({ ...statement, at: from[statement.at]! }))]]) };
+}
+
 export function unitsToCheck({ uri, text, tree, cache, definitionReads, declares }: AnalysisDocumentInput): Pick<ReadDocument, "units" | "isFile"> {
   if (declares) return { units: [declares], isFile: false };
   const read = checkingUnits(uri, text, tree, cache);
@@ -107,7 +117,9 @@ export function unitsToCheck({ uri, text, tree, cache, definitionReads, declares
     return story ? { ...unit, story, key: `${unit.key}\n${story.key}` } : unit;
   };
   if ("file" in read) return { units: [withStory(read.file), ...(definitionReads?.units ?? [])], isFile: true };
-  const prelude = withStory(read.prelude, storyOf(readDocumentUnits(tree, text, false, cache).prelude));
+  const written = readDocumentUnits(tree, text, false, cache).prelude;
+  const placed = storyOf(written);
+  const prelude = withStory(read.prelude, placed && storyIn(read.prelude.root, written.root, placed));
   const flows = [...read.flows, ...read.emptyFlows.filter(storyOf).map((unit) => ({ ...unit, forLists: storyOf(unit)!.forLists }))];
   return { units: [prelude, ...[...flows, ...read.definitions, ...read.definitionFunctions].map((unit) => withStory(unit.withArms ?? unit)), ...(definitionReads?.units ?? [])], isFile: false };
 }

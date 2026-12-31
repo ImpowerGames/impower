@@ -1,13 +1,9 @@
 import type { LuauUnit } from "../typecheck/bridge/LuauDocumentChecker";
 import { AstStatBlock, type AstStat } from "../typecheck/luau/Ast";
-import { Location, type Position } from "../typecheck/luau/Location";
-import { forgottenByFunctions, inPlaceOrder } from "./functionWrites";
+import { Location } from "../typecheck/luau/Location";
+import { forgottenByFunctions, inPlaceOrder, inWrittenOrder } from "./functionWrites";
 import { Offsets } from "./luauLintSupport";
 import { unitStory } from "./storyStatements";
-
-const LINE = 2 ** 24;
-const of = ({ line, column }: Position): number => line * LINE + column;
-const inWrittenOrder = { of, range: ({ begin, end }: Location) => ({ from: of(begin), to: of(end) }) };
 
 export function inOrder<T extends { location: Location }>(placed: readonly T[]): T[] {
   return [...placed].sort(({ location: { begin: a } }, { location: { begin: b } }) => a.line - b.line || a.column - b.column);

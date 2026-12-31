@@ -31,7 +31,7 @@ import {
 import { armFlowOf } from "../typecheck/luau/DataFlowGraph";
 import { Position } from "../typecheck/luau/Location";
 import type { DisplayedExpression, DocumentLintFacts, UnfinishedDisplay } from "./luauLintFacts";
-import { forgottenByFunctions, inPlaceOrder, localsWrittenLater, namesWrittenLater, type ForgottenAt, type WrittenLater } from "./functionWrites";
+import { forgottenByFunctions, inPlaceOrder, isLoop, localsWrittenLater, type ForgottenAt, type Site, type WrittenLater } from "./functionWrites";
 import type { NameRange } from "./luauNames";
 import { lastFrom, Offsets } from "./luauLintSupport";
 import { alternatorsInCode, isReadWithShown, type ShownRange } from "./shownAlternators";
@@ -40,6 +40,7 @@ interface Place {
   block: AstStatBlock;
   at: number;
   locals: ReadonlyMap<string, AstLocal>;
+  loops: ReadonlyMap<AstLocal, Site>;
 }
 
 type Unfinished = Pick<UnfinishedDisplay, "unfinished" | "members">;
@@ -124,6 +125,7 @@ function enter(stat: AstStat, offset: number, offsets: Offsets, isInCode: boolea
 function placeIn(unit: LuauAstUnit, offset: number, offsets: Offsets, isInCode = false): Place | undefined {
   const [flow] = unit.root.body;
   const locals = new Map<string, AstLocal>();
+  const loops = new Map<AstLocal, Site>();
   const declare = (names: readonly AstLocal[]) => names.forEach((local) => locals.set(local.name, local));
   let block = unit.root;
   if (unit.header) {
@@ -134,10 +136,11 @@ function placeIn(unit: LuauAstUnit, offset: number, offsets: Offsets, isInCode =
   for (let at = 0; ; at++) {
     const stat = block.body[at];
     const range = stat && offsets.range(stat.location);
-    if (!range || range.from >= offset) return { block, at, locals };
+    if (!range || range.from >= offset) return { block, at, locals, loops };
     if (offset < range.to) {
       const inner = enter(stat, offset, offsets, isInCode);
-      if (!inner) return isInCode ? { block, at, locals } : undefined;
+      if (!inner) return isInCode ? { block, at, locals, loops } : undefined;
+      if (isLoop(stat)) for (const local of locals.values()) if (!loops.has(local)) loops.set(local, { block, at, offset: range.from });
       declare(inner.locals);
       block = inner.block;
       at = -1;
@@ -203,11 +206,11 @@ class PlacedStatements {
     return new Offsets(this.starts, lines);
   }
 
-  forgetAssigned(names: readonly string[], offset: number, unit: LuauAstUnit, isInCode: boolean): readonly AstLocal[] {
+  forgetAssigned(names: readonly string[], offset: number, unit: LuauAstUnit, isInCode: boolean): Place | undefined {
     const place = placeIn(unit, offset, this.offsetsOf(unit), isInCode);
     const forgotten = names.flatMap((name) => place?.locals.get(name) ?? []);
     if (place && forgotten.length) this.add(unit, { ...place, offset, forgotten });
-    return forgotten;
+    return place;
   }
 
   forgetAfter(choice: NameRange, unit: LuauAstUnit): void {
@@ -220,10 +223,15 @@ class PlacedStatements {
     if (place && forgotten.length) this.add(unit, { ...place, offset: choice.to, forgotten });
   }
 
-  forgetShown({ expr, assigned, to }: DisplayedExpression, unit: LuauAstUnit): void {
-    const later = namesWrittenLater(expr, new Offsets(this.starts, undefined));
-    const written = this.forgetAssigned(assigned, to, unit, false).filter(({ name, annotation }) => !annotation && later.has(name));
-    for (const local of written) this.writeLater(unit, { local, offset: to });
+  forgetShown({ assigned, writtenLater, to }: DisplayedExpression, unit: LuauAstUnit): void {
+    const place = this.forgetAssigned(assigned, to, unit, false);
+    for (const name of writtenLater) {
+      const local = place?.locals.get(name);
+      if (!local || local.annotation) continue;
+      const loop = place?.loops.get(local);
+      if (loop) this.add(unit, { ...loop, forgotten: [local] });
+      this.writeLater(unit, { local, offset: loop?.offset ?? to });
+    }
   }
 
   forgetInFunctions(definitionFunctions: readonly LuauAstUnit[]): void {

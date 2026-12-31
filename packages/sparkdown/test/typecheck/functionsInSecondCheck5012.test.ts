@@ -81,6 +81,8 @@ const CHANGED: Record<string, readonly string[]> = {
   "a function made at the end of a loop": ["local v = hero.ann", "local f = nil", "while kept do", "  if f then", "    f()", "    use(v.size)", "  end", `  f = ${TURNS}`, "end"],
   "a loop's variable": ["for _, v in { hero.ann } do", `  keep(${TURNS})`, "  kept()", "  use(v.size)", "end"],
   "the condition after `until`": ["repeat", "  local v = hero.ann", "until (function() v = foe.rat; return v.size end)() == 1"],
+  "one function in each branch of an `if`": ["local v = hero.ann", "if kept then", `  local f = ${TURNS}`, "  f()", "elseif use() then", `  local f = ${TURNS}`, "  f()", "  use(v.size)", "else", `  local g = ${TURNS}`, "  g()", "  use(v.size)", "end"],
+  "a second function below a branch that returns": ["local v = hero.ann", "if kept then", `  local f = ${TURNS}`, "  f()", "  do return end", "end", `local g = ${TURNS}`, "g()", "use(v.size)"],
   "a function that assigns itself": ["local v = foe.rat", "local function f() f = nil end", "f()", "use(v.size)"],
 };
 
@@ -96,15 +98,28 @@ describe.each(Object.entries(MODES))("a local that a called function assigns, in
   test.each([
     ["the ticket's scene", inScene("& local v = hero.ann", `& local f = ${TURNS}`, "& f()", "& use(v.size)", "There {v.size}.")],
     ["a function in a line's braces", inScene("& local v = hero.ann", `There {keep(${TURNS})}.`, "& v = hero.ann", "& kept()", "There {v.size}.")],
+    ["one function in each arm of a match", func("", "local v = hero.ann", "match kept", "| 1 =>", `  local f = ${TURNS}`, "  f()", "| other =>", `  local g = ${TURNS}`, "  g()", "  use(v.size)", "end")],
+    ["one function in each option", inScene("& local v = hero.ann", "choose", "  * One", `    & keep(${TURNS})`, "  * Two", "    & v = hero.ann", `    & keep(${TURNS})`, "    & kept()", "    There {v.size}.", "end")],
+    ["one method of a definition in each branch", func("", "local v = hero.ann", "if kept then", "  define foe.big {", "    go()", "      v = foe.rat", "    end", "  }", "  foe.big:go()", "else", "  define foe.huge {", "    go()", "      v = foe.rat", "    end", "  }", "  foe.huge:go()", "  use(v.size)", "end")],
+    ["a function in a line's braces at the end of a loop", inScene("& local v = hero.ann", "while kept do", "  if use() then", "    & kept()", "    & use(v.size)", "    There {v.size}.", "  end", `  There {keep(${TURNS})}.`, "end")],
+    ["a function in an arm in a line's braces", inScene("& local v = hero.ann", `There {cycle | keep(${TURNS}) | 2 end}.`, "& v = hero.ann", "& kept()", "There {v.size}.")],
+    ["a function in an arm in a line's braces in a loop", inScene("& local v = hero.ann", "while use() do", "  & use(v.size)", `  There {cycle | keep(${TURNS}) | 2 end}.`, "end")],
+    ["a function in a line's braces in a loop in a loop", inScene("& local v = hero.ann", "for i = 1, 2 do", "  & use(v.size)", "  while kept do", `    There {keep(${TURNS})}.`, "  end", "end")],
     ["a function in an option", inScene("& local v = hero.ann", "choose", "  * One", `    & keep(${TURNS})`, "  * Two", "    & v = hero.ann", "    & kept()", "    There {v.size}.", "end", "There {v.size}.")],
     ["a function in an arm of the story", inScene("& local v = hero.ann", "cycle", "  |", `    & keep(${TURNS})`, "    There {v.size}.", "  |", "    Hi.", "end", "& kept()", "There {v.size}.")],
     ["a definition's method in a function", func("", "local v = hero.ann", "define foe.big {", "  go()", "    v = foe.rat", "  end", "}", "foe.big:go()", "use(v.size)", "v = hero.ann", "foe.big:go()", "define foe.huge {", "  n: number = v.size", "  go()", "    return v.size", "  end", "}", "return v.size")],
     ["a local function that assigns it, also through a definition", func("", "local v = hero.ann", "local function g()", "  v = hero.ann", "  define foe.big {", "    go()", "      v = foe.rat", "    end", "  }", "  foe.big:go()", "end", "g()", "use(v.size)")],
     ["a definition's method in a function of a scene", inScene("& local v = hero.ann", "& local g = function()", "  define foe.big {", "    go()", "      v = foe.rat", "    end", "  }", "  foe.big:go()", "end", "& g()", "& use(v.size)", "There {v.size}.")],
     ["a function in a store's table", lines("store t = {", "  f = function()", "    local v = hero.ann", `    local g = ${TURNS}`, "    g()", "    return v.size", "  end", "}") + HI],
-    ["a function in a handler", lines("layout main {", `  button "Go" @click={ local v = hero.ann local g = ${TURNS} g() use(v.size) }`, "}") + HI],
+    ["a function in a handler", lines("override layout main {", `  button "Go" @click={ local v = hero.ann local g = ${TURNS} g() use(v.size) }`, "}") + HI],
   ])("is not held to its earlier type for %s", async (_what, script) => {
     expect(await found(script)).toEqual([]);
+  });
+
+  test("is not held to its earlier type at the top level of a file, beside a `store` and written types", async () => {
+    const top = lines("& local v = hero.ann", `& local f = ${TURNS}`, "& f()", "& use(v.size)");
+    expect(await found(top + HI)).toEqual([]);
+    expect(await found(lines("store first: number = 1", "store last = {}") + top + lines("store more: number = 2") + HI)).toEqual([]);
   });
 
   test("is not held to its earlier type in a `.sdm` file that a script runs", async () => {
@@ -125,6 +140,10 @@ describe.each(Object.entries(MODES))("a local that a called function assigns, in
   ])("keeps the type of a local that %s", async (_what, body, expected) => {
     expect(await found(func("", ...body))).toEqual(expected);
     expect(await found(inScene(...marked(body), "Hi."))).toEqual(expected);
+  });
+
+  test("keeps the type of a local that a loop declares, for a line above a function in braces", async () => {
+    expect(await found(inScene("while kept do", "  & local v = hero.ann", "  There {v.powr}.", `  There {keep(${TURNS})}.`, "  There {v.size}.", "end"))).toEqual([ofAnn]);
   });
 
   test("keeps the type of a local for a line above the function", async () => {
