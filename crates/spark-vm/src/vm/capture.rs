@@ -536,6 +536,7 @@ impl Story {
     pub(super) fn leave_beat_by_error(&mut self) {
         self.history.leave(&mut self.snapshots);
         self.history.end_start(&mut self.snapshots);
+        self.move_on();
         self.let_go_of_freed();
     }
 
@@ -604,6 +605,7 @@ mod tests {
         History, LoadSnapshotError, Placement, RestoreError, SnapshotId, SnapshotKind,
     };
     use crate::value::{SurfaceValue, SymbolRef, Value};
+    use crate::vm::frame::{FrameKind, MOST_FRAMES};
     use crate::vm::random::Random;
     use crate::vm::{Ending, RunOptions, StartTarget, Status, Stop, Vm, VmOptions};
 
@@ -1250,6 +1252,31 @@ mod tests {
         assert_ne!(stopped, start);
         vm.restore(stopped, TRANSLATED).unwrap();
         assert_eq!(vm.standing().status, Status::Stopped);
+    }
+
+    #[test]
+    fn a_call_that_fails_before_it_executes_anything_leaves_the_snapshot_the_story_was_at() {
+        for kind in [SnapshotKind::Delta, SnapshotKind::Keyframe] {
+            let mut packed = Packed::new();
+            packed.scene(&[Statement::new(&line("One."))]);
+            packed.function(Function::named("quiet").body(&[Code::Void, Code::Return]));
+            let mut vm = vm(&packed);
+            for _ in 1..MOST_FRAMES {
+                let frames = &mut vm.story.frames;
+                frames.push(FrameKind::Tunnel, None, None, 0, None, None);
+            }
+            run(&mut vm);
+            let ended = recorded(&vm);
+            let executed = vm.story.executed;
+
+            assert_eq!(called(&mut vm, "quiet"), Err("stack overflow".into()));
+            assert_eq!(vm.story.executed, executed);
+            let stopped = vm.capture_beat(kind);
+
+            assert_eq!(recorded(&vm), ended);
+            vm.restore(stopped, TRANSLATED).unwrap();
+            assert_eq!(vm.standing().status, Status::Stopped);
+        }
     }
 
     #[test]
