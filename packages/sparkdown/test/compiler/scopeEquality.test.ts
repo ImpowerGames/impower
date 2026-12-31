@@ -146,6 +146,10 @@ const TARGETED: Record<string, string> = {
   "option-label-then-lines":
     "scene s\n  choose\n    * label a\n      if x then\n        Hi.\n      end\n    * label b\n      & y = 1\n    * label c\n      label d\n    * label e\n      -> s\n    * label f\n      match: Hi.\n    * label g\n  then\n    label h\n  end\nend\n",
   "option-label-in-arm": "scene s\n  choose\n    match 1\n      | 1 => * label a\n        Go\n      | * label b\n      | 2 => * B\n    end\n  end\nend\n",
+  "choice-bare-mark-menu-lines":
+    "scene s\n  choose\n    if a then\n      *\n    elseif b then\n      *\n    else if c then // n\n      *\n    else\n      * A\n    end\n    cycle\n      | *\n      | * B\n    end\n    *\n    * C\n    +\n  then // n\n    D\n  end\n  choose\n    *\n  end // n\nend\n",
+  "choice-bare-mark-text-lines":
+    "scene s\n  choose\n*\nlabel a\n    *\n      label b c\n    *\n      if you dare\n    *\n      end of the road\n    *\n      then we run\n    *\n      else -- n\n    *\n      & x\n    *\n      <- y\n  end\nend\n",
   "choice-bare-mark-newline": "scene s\n  *\n  Label\nend\n",
   "choice-header-newline-at-end": "* label k\n",
   "choice-header-at-end-no-break": "* label k",

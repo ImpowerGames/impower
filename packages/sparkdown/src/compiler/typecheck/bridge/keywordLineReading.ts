@@ -504,9 +504,11 @@ function closesStoryBlock(from: number, to: number, node: SyntaxNodeLike): boole
   return closes;
 }
 
+const startsLine = (at: number, read: ReadText): boolean => read(lineStartOf(at, read), at).trim() === "";
+
 function readText(node: SyntaxNodeLike, read: ReadText, noteRead: NoteRead): KeywordLine | null {
   const word = FIRST_KEYWORD.exec(read(node.from, node.to));
-  if (node.name === OPTION_TEXT && word?.[1] !== "label") return null;
+  if (node.name === OPTION_TEXT && (word?.[1] !== "label" || startsLine(node.from, read))) return null;
   const line = word && followsLineStart(node.from, node, read) ? lineBegunAt(node.from, node, read, noteRead) : null;
   if (!word || !line) return null;
   const keyword = word[1]!;
