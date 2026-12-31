@@ -477,31 +477,93 @@ ${scene(`[[show guest mia@happy]]
     });
   }, 60_000);
 
-  describe("a show later in its line leaves a hide that is still fading alone until it starts (#4960)", () => {
-    const LATER_MS = 100;
-    const LONG_MS = 800;
-    const page = (lines: string) => `${PEOPLE}
+  const page = (lines: string, look = FADE) => `${PEOPLE}
 layout main {
   guest { image }
   content.told #kind=action #clear { text }
 }
 
-${card("guest")}
+${card("guest", look)}
 ${scene(lines)}`;
-    const film = async (source: string) => {
-      let filmed!: { own: (Shown & { at: number })[]; click: number; told: string };
-      await inPage(source, async (page) => {
-        const { shots, turns, told } = await quickly(page, ".guest", { timed: true });
-        filmed = { own: shots.map(({ at, seen }) => ({ ...seen[0]!, at })), click: turns.at(-1)!, told };
+  const film = async (source: string) => {
+    let filmed!: { own: (Shown & { at: number })[]; click: number; told: string };
+    await inPage(source, async (page) => {
+      const { shots, turns, told } = await quickly(page, ".guest", { timed: true });
+      filmed = { own: shots.map(({ at, seen }) => ({ ...seen[0]!, at })), click: turns.at(-1)!, told };
+    });
+    return filmed;
+  };
+  const fadesAtItsPace = (own: readonly (Shown & { at: number })[], from: number, told: string) => {
+    own.slice(from).forEach((is, i) => {
+      const was = own[from + i - 1]!;
+      expect(was.shown - is.shown, told).toBeLessThan((is.at - was.at) / LEAVE_MS + 0.05);
+    });
+  };
+
+  describe("a plain hide of an element that a hide with a clause still fades (#4990)", () => {
+    const QUICK = 300;
+    const fades = (ms: number) => FADE.replace(`${LEAVE_MS}ms`, `${ms}ms`);
+
+    test.each([
+      ["`over`", "[[hide guest over 0.6s]]\n<speed=0>Two.", "[[hide guest]]", LEAVE_MS],
+      ["`after` and `over`", "[[hide guest after 0.1s over 0.6s]]\n<speed=0>Two.", "[[hide guest]]", LEAVE_MS],
+      ["`over`, whose line also gives it another picture", "[[hide guest over 0.6s]]\n<speed=0>Two.", "[[show guest mia@angry]]\n[[hide guest]]", LEAVE_MS],
+      ["`over`, longer than the fade of its style", "[[hide guest over 4s]]\n<speed=0>Two.", "[[hide guest]]", QUICK],
+      ["`over`, with a later show between the two", "[[hide guest over 0.6s]]\n<speed=0>Two. >>\n[[show guest mia@angry after 0.8s]] <speed=0>Three.", "[[hide guest]]", LEAVE_MS],
+      ["`over`, longer than the fade of its style, with a later show between the two", "[[hide guest over 4s]]\n<speed=0>Two. >>\n[[show guest mia@angry after 5s]] <speed=0>Three.", "[[hide guest]]", QUICK],
+    ])("plays the `@hide` of its style from the look it has, after %s", async (_, hide, again, ms) => {
+      const { own, click, told } = await film(page(`[[show guest mia@happy]]\n<speed=0>One.\n${hide}\n${again}\n<speed=0>Four.`, fades(ms)));
+      const gone = own.findIndex(({ shown }, i) => i >= click && shown === 0);
+      const from = own[click - 1]!;
+      expect(from.shown, told).toBeGreaterThan(0.4);
+      expect(gone, told).toBeGreaterThan(click);
+      expect(own[gone]!.at - from.at, told).toBeGreaterThan(ms - FRAME_MS);
+      expect(own[gone]!.at - from.at, told).toBeLessThan(ms + 150);
+      own.slice(click, gone + 1).forEach((is, i) => {
+        const was = own[click + i - 1]!;
+        expect(is.shown, told).toBeLessThanOrEqual(was.shown + 0.001);
+        expect(was.shown - is.shown, told).toBeLessThan((is.at - was.at) / ms + 0.05);
       });
-      return filmed;
-    };
-    const fadesAtItsPace = (own: readonly (Shown & { at: number })[], from: number, told: string) => {
-      own.slice(from).forEach((is, i) => {
-        const was = own[from + i - 1]!;
-        expect(was.shown - is.shown, told).toBeLessThan((is.at - was.at) / LEAVE_MS + 0.05);
-      });
-    };
+      expect(new Set(own.slice(click, gone).map(({ picture }) => picture)), told).toEqual(new Set(["happy"]));
+      expect(own.slice(gone).every(({ shown }) => shown === 0), told).toBe(true);
+    }, 60_000);
+
+    test.each([
+      ["its style has no `@hide`", "[[hide guest over 4s]]\n<speed=0>Two.", arrives("opacity = 0")],
+      ["its style has no `@hide` and a later show stands between the two", "[[hide guest over 4s]]\n<speed=0>Two. >>\n[[show guest mia@angry after 5s]] <speed=0>Three.", arrives("opacity = 0")],
+      ["the `@hide` of its style does not change its opacity", "[[hide guest over 4s]]\n<speed=0>Two.", `${arrives("opacity = 0")}\n  (@hide) { left = "20px" }`],
+    ])("ends the running fade at once where %s", async (_, hide, look) => {
+      const { own, click, told } = await film(page(`[[show guest mia@happy]]\n<speed=0>One.\n${hide}\n[[hide guest]]\n<speed=0>Four.`, look));
+      const gone = own.findIndex(({ shown }, i) => i >= click && shown === 0);
+      expect(own[click - 1]!.shown, told).toBeGreaterThan(0.4);
+      expect(gone, told).toBeGreaterThan(0);
+      expect(own[gone]!.at - own[click - 1]!.at, told).toBeLessThan(150);
+      own.slice(click, gone).forEach((is, i) => expect(is.shown, told).toBeLessThanOrEqual(own[click + i - 1]!.shown + 0.001));
+      expect(own.slice(gone).every(({ shown }) => shown === 0), told).toBe(true);
+    }, 60_000);
+
+    test.each([
+      ["the picture it had", "[[hide guest]]", "happy"],
+      ["the picture the line of the plain hide gave it", "[[show guest mia@angry]]\n[[hide guest]]", "angry"],
+    ])("turns round when a line shows it during the fade of its style, with %s", async (_, again, picture) => {
+      const { own, click, told } = await film(page(`[[show guest mia@happy]]\n<speed=0>One.\n[[hide guest over 4s]]\n<speed=0>Two. >>\n${again}\n<speed=0>Three.\n[[show guest]]\n<speed=0>Four.`));
+      const start = own.findIndex((is, i) => i >= click && is.shown > own[i - 1]!.shown);
+      expect(start, told).toBeGreaterThan(0);
+      expect(own[start - 1]!.shown, told).toBeGreaterThan(0.05);
+      fadesAtItsPace(own, click, told);
+      expect(own.at(-1), told).toMatchObject({ shown: 1, picture, presence: null });
+    }, 60_000);
+
+    test("is gone at once when a click completes the line of the plain hide", async () => {
+      const { own, click, told } = await film(page(`[[show guest mia@happy]]\n<speed=0>One.\n[[hide guest over 4s]]\n<speed=0>Two. >>\n[[hide guest]]\nThrough the window, which is a long way down, so mind the ivy as you go.`));
+      expect(own[click - 1]!.shown, told).toBeGreaterThan(0.05);
+      expect(own.slice(click + 3).every(({ shown }) => shown === 0), told).toBe(true);
+    }, 60_000);
+  });
+
+  describe("a show later in its line leaves a hide that is still fading alone until it starts (#4960)", () => {
+    const LATER_MS = 100;
+    const LONG_MS = 800;
     const arrivesWhole = (own: readonly (Shown & { at: number })[], start: number, picture: string, told: string) => {
       const old = own[start - 1]!;
       own.slice(start).forEach((is, i) => {

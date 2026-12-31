@@ -79,6 +79,11 @@ impl Strings {
         self.arena.get(key).map(|entry| &*entry.bytes)
     }
 
+    /// The hash of the bytes of the string `key` names, or `None` when it names none the heap holds.
+    pub(super) fn hash(&self, key: Key) -> Option<u64> {
+        self.arena.get(key).map(|entry| entry.hash)
+    }
+
     /// The slot of the string `key` names, or `None` when it names none the heap holds.
     pub(super) fn slot_of(&self, key: Key) -> Option<usize> {
         self.arena.slot_of(key)
@@ -141,7 +146,7 @@ impl Strings {
 }
 
 /// The hash of a string's bytes: FNV-1a over the bytes, then mixed.
-fn hash_of(bytes: &[u8]) -> u64 {
+pub(super) fn hash_of(bytes: &[u8]) -> u64 {
     const OFFSET: u64 = 0xcbf2_9ce4_8422_2325;
     const PRIME: u64 = 0x0000_0100_0000_01b3;
     let hashed = bytes.iter().fold(OFFSET, |hash, byte| {

@@ -22,6 +22,18 @@ pub(crate) struct Kept {
 }
 
 impl Kept {
+    /// The version each table had at the time of the newest of `layers`, the first of them.
+    pub(super) fn tables_in<'kept>(
+        layers: &[&'kept Self],
+    ) -> Layered<'kept, TableId, TableVersionId> {
+        Layered::of(layers.iter().map(|kept| &kept.tables))
+    }
+
+    /// What each cell held at the time of the newest of `layers`, the first of them.
+    pub(super) fn cells_in<'kept>(layers: &[&'kept Self]) -> Layered<'kept, CellId, Value> {
+        Layered::of(layers.iter().map(|kept| &kept.cells))
+    }
+
     /// Each version of a table that it names.
     pub(crate) fn versions(&self) -> impl Iterator<Item = TableVersionId> + '_ {
         self.tables.iter().map(|(_, version)| version)
@@ -63,8 +75,8 @@ impl Heap {
 
     /// Keeps on its own everything that `layers`, the newest first, keep together.
     pub(crate) fn keep_again(&mut self, layers: &[&Kept]) -> Kept {
-        let tables = Layered::of(layers.iter().map(|kept| &kept.tables)).gathered();
-        let cells = Layered::of(layers.iter().map(|kept| &kept.cells)).gathered();
+        let tables = Kept::tables_in(layers).gathered();
+        let cells = Kept::cells_in(layers).gathered();
         let tables = tables
             .iter()
             .filter(|(_, version)| self.retain_version(*version));
@@ -124,7 +136,7 @@ impl Heap {
                 changed.cells = self.cells.keys().into_iter().map(CellId).collect();
             }
         }
-        let tables = Layered::of(layers.iter().map(|kept| &kept.tables));
+        let tables = Kept::tables_in(layers);
         for table in distinct(changed.tables) {
             if let Some(version) = tables.get(table) {
                 self.return_to(table, version);
@@ -132,7 +144,7 @@ impl Heap {
                 self.changes.list_table(table, &mut slot.noted);
             }
         }
-        let cells = Layered::of(layers.iter().map(|kept| &kept.cells));
+        let cells = Kept::cells_in(layers);
         for cell in distinct(changed.cells) {
             let Some(held) = self.cells.get_mut(cell.0) else {
                 continue;
