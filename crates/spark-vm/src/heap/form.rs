@@ -322,9 +322,13 @@ impl Heap {
     /// The record that `value` is where its fields join those of another. One that holds a `$type` and a `$name` alone names a definition, so it takes the place of what is there.
     pub(crate) fn as_joined(&self, value: Value) -> Option<TableId> {
         let record = self.as_record(value)?;
-        let entries = self.own_entries(record);
-        let is_name = entries.iter().all(|(key, _)| self.is_name_field(*key));
-        (entries.is_empty() || !is_name).then_some(record)
+        (!self.only_names_definition(record)).then_some(record)
+    }
+
+    /// Whether `table` holds a `$type` and a `$name`, or one of them, and nothing else.
+    fn only_names_definition(&self, table: TableId) -> bool {
+        let entries = self.own_entries(table);
+        !entries.is_empty() && entries.iter().all(|(key, _)| self.is_name_field(*key))
     }
 
     /// Whether `key` is `$type` or `$name`.
@@ -470,14 +474,14 @@ impl Heap {
         matches!(key, Value::String(key) if self.string(key).is_some_and(|key| key.starts_with(b"__")))
     }
 
-    /// The table of changes that a change `change` of a field holds, where it changes a table within.
+    /// The table of changes that a change `change` of a field holds, where it changes a table within. One that only names a definition is a value.
     pub(crate) fn changes_within(&self, change: Option<Value>) -> Option<TableId> {
         let Some(Value::Table(change)) = change else {
             return None;
         };
         let metatable = self.table(change)?.metatable();
         if metatable.is_none() {
-            return Some(change);
+            return (!self.only_names_definition(change)).then_some(change);
         }
         self.changed(change).map(|(_, changes)| changes)
     }
@@ -532,7 +536,7 @@ impl Heap {
     /// Whether `value` is a record that is part of a definition: a plain one, a block or a changed definition.
     fn is_part_record(&self, table: TableId) -> bool {
         let metatable = self.table(table).and_then(Table::metatable);
-        self.as_record(Value::Table(table)).is_some()
+        self.as_joined(Value::Table(table)).is_some()
             && (metatable.is_none() || self.is_block(table) || self.changed(table).is_some())
     }
 

@@ -45,6 +45,20 @@ override card.base {
     art = image.mia:face.sad
   }
 }
+define frame {
+  store art: any = image.ui_box:shape.dialogue
+  store width = 1
+}
+define frame.base {
+  art = image.ui_box:shape.dialogue
+}
+define wall {
+  store left: any = frame.base
+}
+define wall.north {
+  left { width = 2 }
+}
+store hung: any = nil
 store sad = false
 store shown = image.ui_box:shape.action
 `;
@@ -65,7 +79,7 @@ const styleSent = (h: UIHarness, name: string, prop: string): unknown[] => {
     .map((m) => m.params.style[prop]);
 };
 
-const open = async (layout: string) => {
+const open = async (layout: string, writes: readonly string[] = []) => {
   const h = createHarness(
     `${DECLARED}
 replace layout main {
@@ -73,7 +87,7 @@ replace layout main {
 }
 
 scene start
-  Hello.
+  ${[...writes, "Hello."].join("\n  ")}
 end
 `,
     0,
@@ -131,6 +145,18 @@ describe("a picture given to an inline prop is drawn (I-4767)", () => {
   test("a live value draws the picture an override gave a definition that another holds", async () => {
     const h = await open("panel #background_image={card.base.face.art}");
     expect(styleSent(h, "panel", "background_image").map(layersDrawn)).toEqual([["face.sad"]]);
+  });
+
+  test("a live value draws the picture a scene put in a held definition, in a copy of its holder", async () => {
+    const h = await open(["if hung then", "    panel #background_image={hung.left.art}", "  end"].join("\n"), [
+      "& wall.north.left.art = image.ui_box:shape.action",
+      "& hung = new wall.north { left = { width = 3 } }",
+    ]);
+    h.game.continue();
+    await flushMicrotasks(20);
+    h.game.module.ui.refreshLayouts();
+    await flushMicrotasks(20);
+    expect(styleSent(h, "panel", "background_image").map(layersDrawn).at(-1)).toEqual(["shape.action"]);
   });
 
   test("an `image` reference sends the picture's name, with its options", async () => {

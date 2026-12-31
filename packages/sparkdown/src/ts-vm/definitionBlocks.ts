@@ -15,6 +15,7 @@ import {
   isSameValue,
   metaEntry,
   metaText,
+  onlyNamesDefinition,
 } from "./typeFields";
 import { ObjectValue, StringValue, type AbstractValue } from "./Value";
 
@@ -39,10 +40,7 @@ export const isDefineTable = (value: unknown): value is ObjectValue =>
 export const isRecordTable = (value: unknown): value is ObjectValue =>
   isPlainTable(value) && metaText(value, DEFINE_MARKER) === null && !isList(value.value!);
 
-const onlyNamesDefine = ({ value }: ObjectValue): boolean =>
-  value!.size > 0 && [...value!.keys()].every((key) => key === "$type" || key === "$name");
-
-export const isJoinedTable = (value: unknown): value is ObjectValue => isRecordTable(value) && !onlyNamesDefine(value);
+export const isJoinedTable = (value: unknown): value is ObjectValue => isRecordTable(value) && !onlyNamesDefinition(value);
 
 export const isMergeable = (value: unknown): value is ObjectValue =>
   isRecordTable(value) || isDefineTable(value) || isBlock(value);
@@ -187,7 +185,7 @@ export const blockFields = (table: ObjectValue, read = unread, source: ObjectVal
 export const storeCopies = new WeakMap<ObjectValue, string[]>();
 
 const isRecord = (value: unknown): value is ObjectValue =>
-  isRecordTable(value) && (value.metatable === null || isBlock(value) || changedDefinitionOf(value) !== null);
+  isJoinedTable(value) && (value.metatable === null || isBlock(value) || changedDefinitionOf(value) !== null);
 
 const isSameTable = (table: AbstractValue, source: AbstractValue | undefined, depth = 0): boolean => {
   if (!isPlainTable(table) || !isPlainTable(source)) return isSameValue(table, source);

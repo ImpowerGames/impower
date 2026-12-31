@@ -97,8 +97,11 @@ export const definitionOf = (table: ObjectValue): ObjectValue | null =>
 
 export type FieldPath = readonly string[];
 
+export const onlyNamesDefinition = ({ value }: ObjectValue): boolean =>
+  value!.size > 0 && [...value!.keys()].every((key) => key === "$type" || key === "$name");
+
 export const changesWithin = (change: AbstractValue | undefined): ObjectValue | null => {
-  if (!(change instanceof ObjectValue)) return null;
+  if (!(change instanceof ObjectValue) || onlyNamesDefinition(change)) return null;
   return change.metatable ? (changedDefinitionOf(change)?.changes ?? null) : change;
 };
 

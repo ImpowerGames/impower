@@ -314,4 +314,37 @@ describe("an override with a reference replaces what the field held in the runni
       expect(vm.defineOf(["hold", "it", "slot", "a"])).toEqual({ ok: false, failure: { kind: "notDefined" } });
     },
   );
+
+  const played = (look: string, slot: string, write: string) => {
+    const program = compile(
+      lines("define look {", `  store a: any = ${look}`, "  store n = 1", "}", "define look.base {", `  a = ${look}`, "}") +
+        lines("define hold {", "  store slot: any = look.base", "}", "define hold.it {", "  slot {", `    ${slot}`, "  }", "}") +
+        lines("store copy: any = nil", "store kind: any = nil", "scene start", "  One.", `  & hold.it.slot.a = ${write}`) +
+        lines("  & copy = new hold.it { slot = { n = 3 } }", '  & kind = copy.slot.a["$type"]', "  Two.", "end"),
+    );
+    expect(program.diagnostics?.[uri] ?? []).toEqual([]);
+    const { vm } = STORY_VM_BACKEND.create(program.chunks!, fixedHost());
+    vm.run();
+    vm.run();
+    const saved = vm.toSave("");
+    if (!saved.ok) throw new Error("no save");
+    const { vm: loaded } = STORY_VM_BACKEND.create(program.chunks!, fixedHost());
+    expect(loaded.loadSave(saved.save).ok).toBe(true);
+    return {
+      held: [vm, loaded].map((story) => buildDefinesContext(story.defines())["hold"]!["it"].slot.a),
+      kind: vm.global("kind"),
+    };
+  };
+
+  test("a picture that a scene puts in a held definition stays whole, in a copy and in a save too", () => {
+    const { held, kind } = played("image.ui_box:shape.dialogue", "n = 2", "image.ui_box:shape.action");
+    const action = { $type: "filteredimage", $name: "ui_box:shape.action" };
+    expect(held).toEqual([action, action]);
+    expect(kind).toEqual({ ok: true, value: "filteredimage" });
+  });
+
+  test("a table that a scene puts over the picture a block gave stays whole", () => {
+    const { held } = played("{ x = 1 }", "a = image.ui_box:shape.action", "{ x = 1 }");
+    expect(held[0]).toEqual({ x: 1 });
+  });
 });

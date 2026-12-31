@@ -151,6 +151,18 @@ mod define {
             .collect()
     }
 
+    /// The value at `path` in the map `value`.
+    fn at(value: &SurfaceValue, path: &[&str]) -> SurfaceValue {
+        path.iter().fold(value.clone(), |value, name| {
+            let SurfaceValue::Map(fields) = value else {
+                panic!("a map");
+            };
+            let mut fields = fields.into_iter();
+            let field = fields.find(|(key, _)| **key == *name.as_bytes());
+            field.unwrap().1
+        })
+    }
+
     #[test]
     fn a_definition_is_given_with_its_kind_the_kinds_that_list_it_and_its_levels() {
         let vm = vm(
@@ -597,6 +609,43 @@ mod define {
     fn seen(vm: &mut Vm<CorpusHost>) -> (Vec<Define>, Vec<SurfaceValue>) {
         let tool = ["edge", "reach"].map(|field| vm.call(field, &[]).unwrap().values);
         (vm.defines(), tool.concat())
+    }
+
+    #[test]
+    fn a_table_that_the_story_puts_in_a_held_definition_is_given_whole_beside_a_picture() {
+        let picture = |name| vec![("$type", Text("image")), ("$name", Text(name))];
+        let luck = || vec![("luck", Number(5))];
+        let cases = [
+            (picture("paper"), ("edge", Number(7)), picture("mia")),
+            (luck(), ("art", Table(picture("paper"))), luck()),
+        ];
+        let expected = [
+            map(&[("$type", text("image")), ("$name", text("mia"))]),
+            map(&[("luck", number(5))]),
+        ];
+        for ((held, stated, put), given) in cases.into_iter().zip(expected) {
+            let mut code = read(&["hero", "bob", "tool"]);
+            code.push(Code::str("art"));
+            code.extend(table(&put, false));
+            code.push(Code::StoreIndex);
+            let mut vm = vm(
+                vec![
+                    define(
+                        "item",
+                        "",
+                        "",
+                        &[("__storeProps", Table(vec![("1", Text("art"))]))],
+                    ),
+                    define("axe", "item", "", &[("art", Table(held))]),
+                    define("hero", "", "", &[("tool", Definition("item", "axe"))]),
+                    define("bob", "hero", "", &[("tool", Table(vec![stated]))]),
+                ],
+                vec![does("puts", &code)],
+            );
+
+            vm.call("puts", &[]).unwrap();
+            assert_eq!(at(&levels(&vm, "bob")[0], &["tool", "art"]), given);
+        }
     }
 
     #[test]
