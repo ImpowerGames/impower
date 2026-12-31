@@ -471,6 +471,7 @@ try {
     assert.equal(nonBugGate.admitted, false, "integration.mjs refuses non-Bug flake lane ticket");
   }
 
+  const recPending = structuredClone(rec1);
   rec1 = run.updateRecord(record1File, { expectRevision: rec1.revision, coordinator: coord1Id }, (r) => {
     run.withdraw(r, { ticket: 901, evidence: "no writer launched on first pending start" });
   }).record;
@@ -505,6 +506,7 @@ try {
   assert.equal(ig.collectOwnedFlakes(rec1).has(901), true);
   assert.equal(readMachineClaimedBugs(repoDir).has(901), true);
 
+  const recWriter = structuredClone(rec1);
   const snapParentDoneFlakeOpen = structuredClone(snapBothEffort);
   snapParentDoneFlakeOpen.tickets[0] = {
     ...snapParentDoneFlakeOpen.tickets[0],
@@ -542,6 +544,34 @@ try {
     prs: [{ number: 590, state: "MERGED", branch: "fix/901-stabilize-timer", head: head901, base: "main", mergeCommit: mainSha, closes: [901], onMain: true }],
   };
   assert.deepEqual(ig.retireBlockers(rec1, snapAllDone), [], "retire succeeds once the claimed flake writer finishes and its fix is merged");
+
+  const flakeClosed = (stateReason, overrides = {}) => {
+    const snap = structuredClone(snapParentDoneFlakeOpen);
+    snap.flakes[0] = { ...snap.flakes[0], state: "closed", stateReason, delivered: false, prs: [], ...overrides };
+    return snap;
+  };
+  const planned = (record, snapshot, observations) => run.planDispatch({ record, snapshot, preflights, observations, freeBytes: 80 * 2 ** 30, defaults, machine: observePlenty(record) }).flakes.find((t) => t.number === 901);
+  const writerIs = (state) => ({ sessions: { [writerSession]: { state, host: recWriter.coordinator.host } } });
+  for (const reason of ["completed", "duplicate", "not_planned", null]) {
+    for (const [shape, overrides] of Object.entries({ "under the umbrella": {}, "without a parent": { parent: null }, "without the flake label": { labels: [] } })) {
+      const snap = flakeClosed(reason, overrides);
+      const label = `a claimed flake Bug closed as ${reason} ${shape}`;
+      assert.deepEqual(ig.retireBlockers(rec1, snap), [], `${label} does not hold up retire`);
+      const entry = planned(rec1, snap);
+      assert.equal(entry.action, "done", `${label} is not work left for the run: ${entry.reason}`);
+      assert.equal(entry.decides, undefined, `${label} asks nobody for a decision`);
+    }
+    const snap = flakeClosed(reason);
+    assert.deepEqual(ig.retireBlockers(recWriter, snap), ["#901 still has a writer; release it first"], `a writer holds up retire on a flake Bug closed as ${reason}`);
+    assert.equal(planned(recWriter, snap, writerIs("running")).action, "observe", `a running writer on a flake Bug closed as ${reason} is work left for the run`);
+    assert.equal(planned(recWriter, snap, writerIs("completed")).action, "release", `an ended writer on a flake Bug closed as ${reason} is released`);
+    assert.deepEqual(ig.retireBlockers(recPending, snap), ["#901 has a pending start; settle it first"], `a pending start holds up retire on a flake Bug closed as ${reason}`);
+    assert.equal(planned(recPending, snap).action, "reconcile-pending", `a pending start on a flake Bug closed as ${reason} is work left for the run`);
+  }
+  const snapFlakeMissing = structuredClone(snapParentDoneFlakeOpen);
+  snapFlakeMissing.flakes = snapFlakeMissing.flakes.filter((t) => t.number !== 901);
+  assert.ok(ig.retireBlockers(rec1, snapFlakeMissing).some((b) => b.includes("#901") && b.includes("missing from the snapshot")), "retire refuses while a claimed flake Bug is missing from the snapshot");
+  assert.equal(planned(rec1, { ...structuredClone(snapParentDoneFlakeOpen), flakes: [{ ...snapParentDoneFlakeOpen.flakes[0], parent: null }] }).action, "decision-needed", "an open flake Bug outside the umbrella still needs a decision");
 
   console.log("PASS: cross-tree flakes lane caps concurrency at 1, deduplicates across coordinators, admits flake PRs under Test Flakes umbrella, unblocks parent verify-issue, and gates retire");
 } finally {
