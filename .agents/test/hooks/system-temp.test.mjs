@@ -223,6 +223,7 @@ const accepted = {
     "echo hi > src/tmp/out.txt",
     `node x.mjs > ${temp}/impower-profile-abc123/log.txt`,
     `node x.mjs > ${temp}/impower-check-12-abc123/log.txt`,
+    `node x.mjs > ${temp}/playwright-artifacts-abc123/log.txt`,
     "node .agents/scripts/check-agent-tooling.mjs --tier skills",
     `node .agents/skills/resolve-issue/writer-artifacts.mjs --issue 7 --writer w --session s --scratch '${scratch}'`,
     `node scripts/test-suite.mjs run packages/sparkdown test/a.test.ts --wait 600 > '${artifacts}/red.log'`,
