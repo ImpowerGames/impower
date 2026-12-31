@@ -155,9 +155,7 @@ fn yield_schemes(heap: &Heap, base: &Properties, given: &Properties, result: &mu
         property_name(&key)
     };
     let is_scheme = |key: Value| bytes(heap, key).starts_with(SCHEME);
-    let is_block = |value: &Property| {
-        matches!(value, Property::Block(block) if !names_definition(heap, block))
-    };
+    let is_block = |value: &Property| matches!(value, Property::Block(block) if !names_definition(heap, block));
     let valued = given
         .iter()
         .filter(|(key, value)| !bytes(heap, *key).starts_with(b"$") && !is_block(value));
