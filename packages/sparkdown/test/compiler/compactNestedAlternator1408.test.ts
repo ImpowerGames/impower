@@ -11,6 +11,7 @@ import { OVER_TYPESCRIPT_VM } from "../vmUnderTest";
 import { getParser } from "./grammarSnapshot";
 import { Editor, expectParity, openRegistry } from "./incrementalParity";
 import { compareEnginesFull, formatDivergences, vscodeScopeStacksPerChar } from "./scopeEquality";
+import { coded, reportText } from "../reportText";
 
 const URI = "inmemory:///main.sd";
 
@@ -40,7 +41,7 @@ const diagnosticsOf = (text: string) => {
       from: offsetAt(text, d.range.start),
       to: offsetAt(text, d.range.end),
       severity: d.severity,
-      message: typeof d.message === "string" ? d.message : d.message.value,
+      message: reportText(d),
     }))
     .sort((a: any, b: any) => a.from - b.from || a.to - b.to || a.message.localeCompare(b.message));
 };
@@ -214,7 +215,7 @@ describe("a nested alternator whose end stands against the outer bar reads as th
     const source = FORMS.find(([label]) => label === "a reading error in the first arm")![1];
     const errors = diagnosticsOf(source).filter((d: any) => d.severity === 1);
     expect(errors.map((d: any) => `${source.slice(d.from, d.to)}: ${d.message}`)).toEqual([
-      'match("x") | x => "a" end: A `cycle` takes no value before its first `|`; write its arms as `| ...`',
+      `match("x") | x => "a" end: ${coded("value-before-arms", { alternator: "cycle" })}`,
       "..: Expected identifier when parsing expression, got '..'",
       "end: Expected identifier when parsing expression, got 'end'",
     ]);

@@ -58,15 +58,15 @@ function collisionsOf(program: { diagnostics?: Record<string, any[]> }) {
       start: d.range.start,
       end: d.range.end,
     }))
-    .sort((a, b) => (a.message < b.message ? -1 : a.message > b.message ? 1 : 0));
+    .sort((a, b) => a.start.line - b.start.line || a.start.character - b.start.character);
 }
 
 const SCENE_MESSAGE = (name: string) =>
   coded("builtin-global-name", { name });
 const DIVERT_MESSAGE = (name: string) =>
-  `\`${name}\` is a builtin global, so this divert binds to it and cannot reach a scene, branch, or label named \`${name}\``;
+  coded("divert-to-builtin-global", { name });
 const DIVERT_WARNING = (name: string) =>
-  `\`${name}\` is a builtin global; unless the \`${name}\` this divert reads holds a divert target when it runs, the divert binds to the builtin and cannot reach a scene, branch, or label named \`${name}\``;
+  coded("divert-by-builtin-global", { name });
 
 describe("targets named after prelude entries that are not runtime globals", () => {
   test.for(["main", "loading", "red", "title", "text", "assets"])(
@@ -490,7 +490,7 @@ end
     expect(reports.map((d) => [d.severity, d.range.start])).toEqual([
       [1, { line: 10, character: 7 }],
     ]);
-    expect(String(reports[0].message?.value)).toBe(DIVERT_MESSAGE("game"));
+    expect(reportText(reports[0])).toBe(DIVERT_MESSAGE("game"));
   });
 
   test("a local declared after the divert in the same flow is a warning, not silence", () => {

@@ -2,6 +2,7 @@ import { describe, expect, test } from "vitest";
 import { dumpTree, stripAnsi } from "../compiler/grammarSnapshot";
 import { coded } from "../reportText";
 import { collectDiagnostics, makeRuntimeStoryFromSource, type RecordingContext } from "./runtimeRecordingHarness";
+import { duplicateIdentifierMessage } from "../../src/inkjs/compiler/Parser/ParsedHierarchy/DuplicateIdentifier";
 
 function run(context: RecordingContext, source: string) {
   const ctx = makeRuntimeStoryFromSource(source, context);
@@ -785,7 +786,7 @@ describe("a top-level `const` is still the story's published constant", () => {
 
   test("several names report the one-name rule", (context) => {
     const { errors } = run(context, "const X, Y = 1, 2\nscene start\n  Go {X}.\nend\n");
-    expect(errors).toEqual(["A `const` takes one name and one value"]);
+    expect(errors).toEqual([coded("several-names-in-const")]);
   });
 
   test("a value that is not constant is reported", (context) => {
@@ -804,6 +805,6 @@ describe("a top-level `const` is still the story's published constant", () => {
 
   test("a second const of one name with another value is reported", (context) => {
     const { errors } = run(context, "const X = 1\nconst X = 2\nscene start\n  Go {X}.\nend\n");
-    expect(errors).toEqual(["Duplicate identifier `X`. A const named `X` already exists on line 1 of 'main'"]);
+    expect(errors).toEqual([duplicateIdentifierMessage("X", "const", "line 1 of 'main'")]);
   });
 });

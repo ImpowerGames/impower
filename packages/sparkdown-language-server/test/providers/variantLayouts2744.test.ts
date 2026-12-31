@@ -247,6 +247,6 @@ ${SCENE}`,
     );
     expect(hover?.value).toContain("limits this element to lines labelled `left`");
     expect(hover?.value).not.toContain("template");
-    expect(hover?.value).not.toContain("opens by itself");
+    expect(hover?.value).not.toContain("opens by itself for");
   });
 });

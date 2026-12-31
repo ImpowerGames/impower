@@ -1,0 +1,1 @@
+a-define-whose-table-holds-dotted-struct-refs-still-compiles-to-a03c24a4

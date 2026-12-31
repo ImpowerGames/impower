@@ -2,6 +2,7 @@ import { describe, expect, test } from "vitest";
 import type { SparkProgram } from "../../src/compiler/types/programTypes";
 import { MAIN_URI, placeOf, programCompiler, programSession } from "./programHarness";
 import { coded, reportText } from "../reportText";
+import { duplicateIdentifierMessage } from "../../src/inkjs/compiler/Parser/ParsedHierarchy/DuplicateIdentifier";
 
 const START = "scene start\n  Hi.\nend\n";
 const OTHER = "inmemory:///other.sd";
@@ -34,7 +35,7 @@ const overwritten = (name: string) =>
   `Built-in global '${name}' is overwritten here; consider using a local or changing the name`;
 const unused = (name: string) => `Function '${name}' is never used; prefix with '_' to silence`;
 const duplicate = (name: string, kind: string, line: number) =>
-  `Duplicate identifier \`${name}\`. A ${kind} named \`${name}\` already exists on line ${line} of 'main'`;
+  duplicateIdentifierMessage(name, kind, `line ${line} of 'main'`);
 
 const TOP: Record<string, (name: string) => string> = {
   store: (name) => `store ${name} = 1\n`,

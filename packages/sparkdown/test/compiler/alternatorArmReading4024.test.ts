@@ -22,15 +22,15 @@ describe("the arms that the lints and the type checker share (I-4024)", () => {
     "end",
   ]);
 
-  test("are read once for both, of an alternator that stands in a function", () => {
+  test("are read once for both, of an alternator in a function, and once for the lints, of one in shown text", () => {
     const read = vi.spyOn(alternatorParts, "armsOf");
     const tree = parseSource(text);
     sparkdownUnits(tree, text);
     collectLuauLints(tree, (from, to) => text.slice(from, to));
     sparkdownUnits(tree, text);
-    const starts = read.mock.calls.map(([alternator]) => text.slice(alternator.from, alternator.from + 5));
+    const starts = read.mock.calls.map(([alternator]) => text.slice(alternator.from, alternator.from + 9));
     read.mockRestore();
-    expect(starts).toEqual(["queue", "cycle"]);
+    expect(starts).toEqual(["queue | c", "cycle | n", "cycle | 1"]);
   });
 
   test("are no part of the tree that the type checker is given", () => {

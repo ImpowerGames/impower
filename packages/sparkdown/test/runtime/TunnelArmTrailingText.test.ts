@@ -1,5 +1,6 @@
 import { describe, expect, test } from "vitest";
 import { makeRuntimeStoryFromSource, type RecordingContext } from "./runtimeRecordingHarness";
+import { coded } from "../reportText";
 
 const story = (context: RecordingContext, line: string) =>
   makeRuntimeStoryFromSource(
@@ -58,7 +59,7 @@ describe("text after a tunnel chain or an arm divert", () => {
     expect(withText.errorMessages).toEqual(
       stray === null
         ? []
-        : [expect.stringContaining(`Unexpected \`${stray}\` after this divert's ${after}.`)],
+        : [coded(`text-after-divert-${after}`, { text: stray })],
     );
     expect(without.errorMessages).toEqual([]);
     expect(withText.warningMessages).toEqual(without.warningMessages);

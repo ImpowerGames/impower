@@ -206,6 +206,9 @@ const whenDue = (layer: HTMLElement, animation: LineAnimation, player: Animation
 const arriving = (animations: globalThis.Animation[]): globalThis.Animation[] =>
   animations.filter((animation) => drivenByStyle(animation) && setsOpacity(animation));
 
+const fadesOut = (hide: globalThis.Animation): boolean =>
+  layerHides.has(hide) && setsOpacity(hide) && hide.playState === "running" && Number(hide.effect?.getComputedTiming().progress ?? 0) > 0;
+
 const returnsByStyle = (layer: Element): boolean =>
   layer.getAttribute(PRESENCE_ATTRIBUTE) === "hide" && arriving(playing(layer)).length > 0;
 
@@ -297,11 +300,14 @@ const playShow = (
     }
     const hidden = earlier.some((animation) => layerHides.has(animation) && starts.get(animation)! <= at);
     const arrive = presence.arrival(layer, arrival, hidden);
+    const faded = arrive && earlier.some(fadesOut) ? opacityOf(layer) : undefined;
+    const mark = layer.getAttribute(PRESENCE_ATTRIBUTE);
+    const unseen = arrive !== undefined && presence.leftUnseen(layer);
     const turns = !arrive && id !== undefined && write.returns.delete(id);
     if (turns) {
       presence.noteFaded(layer, opacityOf(layer));
     }
-    const shown = lasts ? own.map((animation) => (arrive ? "0" : opacityUnder(animation))) : [];
+    const shown = lasts ? own.map(opacityUnder) : [];
     for (const animation of earlier) {
       if (withheld.delete(animation)) {
         endSparing(animation);
@@ -311,19 +317,21 @@ const playShow = (
         [...before, ...players].forEach((each) => each.remove(animation));
       }
     }
+    let turnsLater = arrive !== undefined && mark === "hide";
     if (arrive) {
       const over = held().filter(
         (animation) =>
           !layerHides.has(animation) && (starts.get(animation) ?? Infinity) <= at && setsOpacity(animation),
       );
       over.forEach(withholdOpacity);
-      const played = arrive();
+      const played = arrive(faded);
+      turnsLater ||= faded !== undefined && arriving(playing(layer)).length > 0;
       arrivals.set(layer, { at, played });
       void played.then(() => over.forEach(giveOpacity));
     }
     const shows = drawnAt();
-    write.replaced?.leaveFrom(shows > 0 && !turns && !returnsByStyle(layer) ? Math.min(1, seen / shows) : 0);
-    shown.forEach((opacity, i) => endAtStyleOpacity(own[i]!, opacity));
+    write.replaced?.leaveFrom(shows > 0 && !turns && !turnsLater && !unseen && !returnsByStyle(layer) ? Math.min(1, seen / shows) : 0);
+    shown.forEach((opacity, i) => endAtStyleOpacity(own[i]!, arrive && !turnsLater ? "0" : opacity));
   };
   if (startsLater(show, write)) {
     whenDue(layer, show, player, start);

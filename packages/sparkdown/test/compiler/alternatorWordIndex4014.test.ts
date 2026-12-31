@@ -3,7 +3,7 @@ import { SparkdownCompiler } from "../../src/compiler/SparkdownCompiler";
 import { DiagnosticSeverity } from "../../src/compiler/types/diagnosticTypes";
 import type { RecordingContext } from "../corpus/recordedTests";
 import { makeRuntimeStoryFromSource } from "../runtime/runtimeRecordingHarness";
-import { reportText } from "../reportText";
+import { coded, reportText } from "../reportText";
 import { dumpTree, stripAnsi } from "./grammarSnapshot";
 import { Editor, expectParity, openRegistry } from "./incrementalParity";
 import { compareEnginesFull, formatDivergences } from "./scopeEquality";
@@ -177,5 +177,5 @@ test("`shuffle` before an indexed sequential word keeps the word's index whole",
   const text = scene("  Hi {shuffle queue[1] | 1 end}.").replaceAll("WORD", "queue");
   expect(tree(text)).toMatch(/LuauVariableName \[\d+\.\.\d+\]: "queue"[^]*LuauVariableName \[\d+\.\.\d+\]: "queue"/);
   expect(tree(text)).toMatch(/AlternatorArms \[/);
-  expect(errorsOf(text)).toEqual([expect.stringContaining("A `shuffle` takes no value before its first `|`")]);
+  expect(errorsOf(text)).toEqual([expect.stringContaining(coded("value-before-arms", { alternator: "shuffle" }))]);
 });

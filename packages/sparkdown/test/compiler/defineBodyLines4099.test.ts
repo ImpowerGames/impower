@@ -14,10 +14,10 @@ const reported = (program: SparkProgram): string[] =>
 
 const messages = (program: SparkProgram): string[] => reported(program).map((report) => report.slice(report.indexOf(" ") + 1));
 
-const repeated = (program: SparkProgram): string[] => reported(program).filter((report) => report.includes("Duplicate identifier"));
+const repeated = (program: SparkProgram): string[] => reported(program).filter((report) => report.includes(" repeated-property "));
 
 const duplicate = (at: string, name: string, line: number) =>
-  `${at} 1 Duplicate identifier \`${name}\`. A property named \`${name}\` already exists on line ${line}`;
+  `${at} 1 ${coded("repeated-property", { name, line })}`;
 
 const structOf = (program: SparkProgram, type: string, name: string) =>
   (program.context as Record<string, Record<string, Record<string, unknown>>>)[type]?.[name];

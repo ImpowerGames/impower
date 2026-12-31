@@ -279,7 +279,7 @@
  "diverts/done-stops-flow.sd": {
   "fallback": null,
   "diagnostics": [
-   "inmemory:///main.sd {\"code\":\"lowering\",\"message\":{\"kind\":\"markdown\",\"value\":\"Unreachable statement detected.\"},\"range\":{\"end\":{\"character\":31,\"line\":2},\"start\":{\"character\":0,\"line\":2}},\"relatedInformation\":[{\"location\":{\"range\":{\"end\":{\"character\":31,\"line\":2},\"start\":{\"character\":0,\"line\":2}},\"uri\":\"inmemory:///main.sd\"},\"message\":\"\"}],\"severity\":4,\"source\":\"sparkdown\",\"tags\":[1]}"
+   "inmemory:///main.sd {\"code\":\"unreachable-statement\",\"range\":{\"end\":{\"character\":31,\"line\":2},\"start\":{\"character\":0,\"line\":2}},\"relatedInformation\":[{\"location\":{\"range\":{\"end\":{\"character\":31,\"line\":2},\"start\":{\"character\":0,\"line\":2}},\"uri\":\"inmemory:///main.sd\"},\"message\":\"\"}],\"severity\":4,\"source\":\"sparkdown\",\"tags\":[1]}"
   ]
  },
  "diverts/dotted-divert-targets-with-arguments.sd": {
@@ -293,7 +293,7 @@
  "diverts/multi-target-tunnel.sd": {
   "fallback": null,
   "diagnostics": [
-   "inmemory:///main.sd {\"code\":\"lowering\",\"message\":{\"kind\":\"markdown\",\"value\":\"Unreachable statement detected.\"},\"range\":{\"end\":{\"character\":6,\"line\":6},\"start\":{\"character\":0,\"line\":5}},\"relatedInformation\":[{\"location\":{\"range\":{\"end\":{\"character\":6,\"line\":6},\"start\":{\"character\":0,\"line\":5}},\"uri\":\"inmemory:///main.sd\"},\"message\":\"\"}],\"severity\":4,\"source\":\"sparkdown\",\"tags\":[1]}"
+   "inmemory:///main.sd {\"code\":\"unreachable-statement\",\"range\":{\"end\":{\"character\":6,\"line\":6},\"start\":{\"character\":0,\"line\":5}},\"relatedInformation\":[{\"location\":{\"range\":{\"end\":{\"character\":6,\"line\":6},\"start\":{\"character\":0,\"line\":5}},\"uri\":\"inmemory:///main.sd\"},\"message\":\"\"}],\"severity\":4,\"source\":\"sparkdown\",\"tags\":[1]}"
   ]
  },
  "diverts/path-to-self.sd": {
@@ -419,8 +419,8 @@
  "functions/function-call-restrictions.sd": {
   "fallback": "Divert",
   "diagnostics": [
-   "inmemory:///main.sd {\"message\":{\"kind\":\"markdown\",\"value\":\"`aKnot` is a scene, not a function: go to it with `-> aKnot` on a line of its own.\"},\"range\":{\"end\":{\"character\":9,\"line\":2},\"start\":{\"character\":4,\"line\":2}},\"relatedInformation\":[{\"location\":{\"range\":{\"end\":{\"character\":9,\"line\":2},\"start\":{\"character\":4,\"line\":2}},\"uri\":\"inmemory:///main.sd\"},\"message\":\"\"}],\"severity\":1,\"source\":\"sparkdown\"}",
-   "inmemory:///main.sd {\"code\":\"lowering\",\"message\":{\"kind\":\"markdown\",\"value\":\"Unreachable statement detected.\"},\"range\":{\"end\":{\"character\":6,\"line\":4},\"start\":{\"character\":0,\"line\":4}},\"relatedInformation\":[{\"location\":{\"range\":{\"end\":{\"character\":6,\"line\":4},\"start\":{\"character\":0,\"line\":4}},\"uri\":\"inmemory:///main.sd\"},\"message\":\"\"}],\"severity\":4,\"source\":\"sparkdown\",\"tags\":[1]}"
+   "inmemory:///main.sd {\"code\":\"flow-called-as-statement\",\"data\":{\"values\":{\"divert\":\"-> aKnot\",\"kind\":\"scene\",\"name\":\"aKnot\"}},\"range\":{\"end\":{\"character\":9,\"line\":2},\"start\":{\"character\":4,\"line\":2}},\"relatedInformation\":[{\"location\":{\"range\":{\"end\":{\"character\":9,\"line\":2},\"start\":{\"character\":4,\"line\":2}},\"uri\":\"inmemory:///main.sd\"},\"message\":\"\"}],\"severity\":1,\"source\":\"sparkdown\"}",
+   "inmemory:///main.sd {\"code\":\"unreachable-statement\",\"range\":{\"end\":{\"character\":6,\"line\":4},\"start\":{\"character\":0,\"line\":4}},\"relatedInformation\":[{\"location\":{\"range\":{\"end\":{\"character\":6,\"line\":4},\"start\":{\"character\":0,\"line\":4}},\"uri\":\"inmemory:///main.sd\"},\"message\":\"\"}],\"severity\":4,\"source\":\"sparkdown\",\"tags\":[1]}"
   ]
  },
  "glue/inline-conditional-empty-then.sd": {
@@ -689,7 +689,7 @@
  "tags/knot-stitch-tags.sd": {
   "fallback": null,
   "diagnostics": [
-   "inmemory:///main.sd {\"message\":{\"kind\":\"markdown\",\"value\":\"Unreachable statement detected.\"},\"range\":{\"end\":{\"character\":5,\"line\":18},\"start\":{\"character\":0,\"line\":13}},\"relatedInformation\":[{\"location\":{\"range\":{\"end\":{\"character\":5,\"line\":18},\"start\":{\"character\":0,\"line\":13}},\"uri\":\"inmemory:///main.sd\"},\"message\":\"\"}],\"severity\":4,\"source\":\"sparkdown\",\"tags\":[1]}"
+   "inmemory:///main.sd {\"code\":\"unreachable-statement\",\"range\":{\"end\":{\"character\":5,\"line\":18},\"start\":{\"character\":0,\"line\":13}},\"relatedInformation\":[{\"location\":{\"range\":{\"end\":{\"character\":5,\"line\":18},\"start\":{\"character\":0,\"line\":13}},\"uri\":\"inmemory:///main.sd\"},\"message\":\"\"}],\"severity\":4,\"source\":\"sparkdown\",\"tags\":[1]}"
   ]
  },
  "tags/tags-in-sequence.sd": {
@@ -905,9 +905,9 @@
  "display screenplay": {
   "fallback": null,
   "diagnostics": [
-   "inmemory:///main.sd {\"message\":{\"kind\":\"markdown\",\"value\":\"Unreachable statement detected.\"},\"range\":{\"end\":{\"character\":5,\"line\":23},\"start\":{\"character\":0,\"line\":21}},\"relatedInformation\":[{\"location\":{\"range\":{\"end\":{\"character\":5,\"line\":23},\"start\":{\"character\":0,\"line\":21}},\"uri\":\"inmemory:///main.sd\"},\"message\":\"\"}],\"severity\":4,\"source\":\"sparkdown\",\"tags\":[1]}",
-   "inmemory:///main.sd {\"message\":{\"kind\":\"markdown\",\"value\":\"Unreachable statement detected.\"},\"range\":{\"end\":{\"character\":5,\"line\":64},\"start\":{\"character\":0,\"line\":62}},\"relatedInformation\":[{\"location\":{\"range\":{\"end\":{\"character\":5,\"line\":64},\"start\":{\"character\":0,\"line\":62}},\"uri\":\"inmemory:///main.sd\"},\"message\":\"\"}],\"severity\":4,\"source\":\"sparkdown\",\"tags\":[1]}",
-   "inmemory:///main.sd {\"message\":{\"kind\":\"markdown\",\"value\":\"Unreachable statement detected.\"},\"range\":{\"end\":{\"character\":5,\"line\":105},\"start\":{\"character\":0,\"line\":103}},\"relatedInformation\":[{\"location\":{\"range\":{\"end\":{\"character\":5,\"line\":105},\"start\":{\"character\":0,\"line\":103}},\"uri\":\"inmemory:///main.sd\"},\"message\":\"\"}],\"severity\":4,\"source\":\"sparkdown\",\"tags\":[1]}",
+   "inmemory:///main.sd {\"code\":\"unreachable-statement\",\"range\":{\"end\":{\"character\":5,\"line\":23},\"start\":{\"character\":0,\"line\":21}},\"relatedInformation\":[{\"location\":{\"range\":{\"end\":{\"character\":5,\"line\":23},\"start\":{\"character\":0,\"line\":21}},\"uri\":\"inmemory:///main.sd\"},\"message\":\"\"}],\"severity\":4,\"source\":\"sparkdown\",\"tags\":[1]}",
+   "inmemory:///main.sd {\"code\":\"unreachable-statement\",\"range\":{\"end\":{\"character\":5,\"line\":64},\"start\":{\"character\":0,\"line\":62}},\"relatedInformation\":[{\"location\":{\"range\":{\"end\":{\"character\":5,\"line\":64},\"start\":{\"character\":0,\"line\":62}},\"uri\":\"inmemory:///main.sd\"},\"message\":\"\"}],\"severity\":4,\"source\":\"sparkdown\",\"tags\":[1]}",
+   "inmemory:///main.sd {\"code\":\"unreachable-statement\",\"range\":{\"end\":{\"character\":5,\"line\":105},\"start\":{\"character\":0,\"line\":103}},\"relatedInformation\":[{\"location\":{\"range\":{\"end\":{\"character\":5,\"line\":105},\"start\":{\"character\":0,\"line\":103}},\"uri\":\"inmemory:///main.sd\"},\"message\":\"\"}],\"severity\":4,\"source\":\"sparkdown\",\"tags\":[1]}",
    "inmemory:///main.sd {\"code\":\"unresolved-name\",\"data\":{\"values\":{\"name\":\"HERO\",\"type\":\"character\"}},\"range\":{\"end\":{\"character\":6,\"line\":8},\"start\":{\"character\":2,\"line\":8}},\"relatedInformation\":[{\"location\":{\"range\":{\"end\":{\"character\":6,\"line\":8},\"start\":{\"character\":2,\"line\":8}},\"uri\":\"inmemory:///main.sd\"},\"message\":\"\"}],\"severity\":2,\"source\":\"sparkdown\"}",
    "inmemory:///main.sd {\"code\":\"unresolved-name\",\"data\":{\"missingAsset\":{\"name\":\"hero_calm\",\"type\":\"image\"},\"values\":{\"name\":\"hero_calm\",\"type\":\"image\"}},\"range\":{\"end\":{\"character\":15,\"line\":9},\"start\":{\"character\":6,\"line\":9}},\"relatedInformation\":[{\"location\":{\"range\":{\"end\":{\"character\":15,\"line\":9},\"start\":{\"character\":6,\"line\":9}},\"uri\":\"inmemory:///main.sd\"},\"message\":\"\"}],\"severity\":2,\"source\":\"sparkdown\"}",
    "inmemory:///main.sd {\"code\":\"unresolved-name\",\"data\":{\"values\":{\"name\":\"RIVAL\",\"type\":\"character\"}},\"range\":{\"end\":{\"character\":7,\"line\":13},\"start\":{\"character\":2,\"line\":13}},\"relatedInformation\":[{\"location\":{\"range\":{\"end\":{\"character\":7,\"line\":13},\"start\":{\"character\":2,\"line\":13}},\"uri\":\"inmemory:///main.sd\"},\"message\":\"\"}],\"severity\":2,\"source\":\"sparkdown\"}",

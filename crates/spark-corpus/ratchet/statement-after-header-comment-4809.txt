@@ -1,4 +1,5 @@
 a-comment-that-begins-on-the-header-s-line-and-closes-before-a-do
+a-statement-on-the-first-line-of-a-define-s-method-runs
 after-the-return-type-any
 after-the-return-type-foo
 after-the-return-type-foo-number-0723f1c1

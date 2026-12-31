@@ -148,6 +148,11 @@ impl Choices {
         self.offers.push(offer);
     }
 
+    /// How many choices were raised, those set aside among them.
+    pub(super) const fn raised(&self) -> usize {
+        self.offers.len()
+    }
+
     /// How many bytes the choices hold.
     pub(crate) fn bytes(&self) -> usize {
         let held = |offer: &Offer| {
@@ -254,6 +259,11 @@ impl<H: Host> Vm<H> {
 }
 
 impl Story {
+    /// How many choices the story has raised since one was last taken.
+    pub(crate) const fn choices_raised(&self) -> usize {
+        self.choices.raised()
+    }
+
     /// `Choice`: pops the text that only the menu shows and the text that the choice's line shows, as `form` says, each with the tags beneath it, and raises the choice they make, which goes on at the instruction `to` of the statement that is executing. A choice that is offered once is not raised where it was taken before: the first instruction it goes on at counts it.
     ///
     /// # Errors

@@ -13,6 +13,7 @@ import { topLevelNodes } from "../../src/compiler/syntax/cstTraversal";
 import { loadOfficialLuau } from "./officialLuau";
 import { messageOf, NOT_SYNTAX } from "./luauSyntaxReadings";
 import { REFUSED_VALUE } from "./valueRefusals";
+import { coded } from "../reportText";
 
 type Rule = { begin?: string; match?: string; patterns?: { include?: string }[] };
 const repository = GRAMMAR_DEFINITION.repository as unknown as Record<string, Rule>;
@@ -327,7 +328,7 @@ describe("a structural word is a name outside its shape (#984)", () => {
 
   test.for(['{cycle [===[a]===] | "b" end}', '{cycle [====[a]====] | "b" end}'])("an inline alternator whose head is a long string still alternates: %s", (alternator, context) => {
     expect(run(`scene start\n  Value ${alternator}.\nend\n`, context)).toEqual({
-      errors: ["A `cycle` takes no value before its first `|`; write its arms as `| ...`"],
+      errors: [coded("value-before-arms", { alternator: "cycle" })],
       warnings: [],
       output: "Value b.\n",
     });

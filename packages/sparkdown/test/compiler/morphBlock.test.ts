@@ -659,7 +659,7 @@ define morph.slow as base {
 }
 `;
     const found = diagnosticsOf(text);
-    expect(found.filter((d) => d.message.includes("Duplicate identifier"))).toEqual([]);
+    expect(found.filter((d) => isCoded(d.message, "repeated-property") || d.message.startsWith("Duplicate identifier"))).toEqual([]);
     expect(found.filter((d) => d.severity === 1)).toEqual([]);
   });
 

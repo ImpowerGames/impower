@@ -1,5 +1,4 @@
 import type { SyntaxNode } from "@lezer/common";
-import { ErrorType } from "../../types/Error";
 import {
   AstExprCall,
   AstExprError,
@@ -21,16 +20,18 @@ import {
 import type { Location } from "../../typecheck/luau/Location";
 import { isCheckedLuauAt } from "../../typecheck/bridge/LuauUnitNodes";
 import type { LowerContext } from "../context";
-import { makeSource } from "../weave/debugMetadata";
+import { isReportedAt, makeSource } from "../weave/debugMetadata";
 import { functionBindings, resolveFunctionBinding } from "./functionBindings";
 import { offsetAt, rangeOf } from "./luauAst";
+import { reportUpstream, type Reported } from "../../diagnostics/defineDiagnostics.ts";
+import { LOWERING_CODE } from "../../types/diagnosticTypes";
 
 export function publishesConst(ctx: LowerContext): boolean {
   return !ctx.functionScopeStack?.length && !ctx.localConsts;
 }
 
 function reportLuauConstError(
-  message: string,
+  reported: Reported,
   location: Location,
   node: SyntaxNode,
   ctx: LowerContext,
@@ -38,15 +39,11 @@ function reportLuauConstError(
   const range = rangeOf(location, ctx);
   if (isCheckedLuauAt(node, range.from, (from, to) => ctx.read(from, to))) return;
   const source = makeSource(range.from, range.to, ctx);
-  const reported = ctx.diagnostics?.some(
-    (d) =>
-      d.message === message &&
-      d.source?.startLineNumber === source.startLineNumber &&
-      d.source?.startCharacterNumber === source.startCharacterNumber,
-  );
-  if (reported) return;
-  ctx.diagnostics?.push({ message, severity: ErrorType.Error, source });
+  if (isReportedAt(reported, source, ctx)) return;
+  ctx.diagnostics?.push({ report: reported, source });
 }
+
+export const missingConstInitializer = (): Reported => reportUpstream(LOWERING_CODE, "error", "Missing initializer in const declaration");
 
 export function reassignedConstName(target: AstExpr): AstExprLocal | undefined {
   if (
@@ -75,7 +72,7 @@ export function reportReassignedConst(
       : undefined;
   if (name === undefined) return;
   reportLuauConstError(
-    `Variable '${name}' is constant and may not be reassigned`,
+    reportUpstream(LOWERING_CODE, "error", `Variable '${name}' is constant and may not be reassigned`),
     (local ?? target).location,
     node,
     ctx,
@@ -91,7 +88,7 @@ export function reportMissingConstInitializer(
   const last = stat.values[stat.values.length - 1];
   const spreads = last instanceof AstExprCall || last instanceof AstExprVarargs;
   if (spreads || stat.values.length >= stat.vars.length) return;
-  reportLuauConstError("Missing initializer in const declaration", stat.location, node, ctx);
+  reportLuauConstError(missingConstInitializer(), stat.location, node, ctx);
 }
 
 export function reportErasedConstErrors(

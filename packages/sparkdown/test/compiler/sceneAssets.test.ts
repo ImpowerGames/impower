@@ -8,6 +8,7 @@ import {
 import { type SparkProgram } from "../../src/compiler/types/programTypes";
 import { programLocator } from "../../src/compiler/workspace/programLocator";
 import { generatePerfScreenplay } from "./perfFixture";
+import { coded, reportText } from "../reportText";
 
 const URI = "file://proj/main.sd";
 
@@ -254,12 +255,8 @@ end
     const program = compile(`scene A\n  -> load B -> Fn\n  ->-> \nend\n\n${scenes}`);
     const messages = Object.values(program.diagnostics ?? {})
       .flat()
-      .map((d: any) =>
-        typeof d?.message === "string" ? d.message : (d?.message?.value ?? ""),
-      );
-    expect(messages.some((m) => m.includes("`load` applies to a single target"))).toBe(
-      true,
-    );
+      .map((d) => reportText(d));
+    expect(messages).toContain(coded("load-with-several-targets"));
   });
 });
 

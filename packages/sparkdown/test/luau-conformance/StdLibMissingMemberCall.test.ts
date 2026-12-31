@@ -54,7 +54,7 @@ describe("calling a missing stdlib member", () => {
 
   test("a deprecated member keeps its deprecation", () => {
     expect(diagnoseWithLints(inScene("& print(table.getn({}))"))).toEqual([
-      "`table.getn(t)` is deprecated in Luau. Use the length operator `#t` instead.",
+      coded("deprecated-table-getn"),
     ]);
   });
 
