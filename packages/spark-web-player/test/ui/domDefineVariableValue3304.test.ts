@@ -27,7 +27,7 @@ async function play(source: string): Promise<DOMHarness> {
 const SOURCE = (declarations: string) => `${declarations}
 
 layout inventory {
-  box.card { text "Rope" }
+  box.tile { text "Rope" }
 }
 
 scene start
@@ -37,11 +37,11 @@ end
 `;
 
 describe("a style value naming a variable is evaluated when the defines initialise (I-3304)", () => {
-  test('`const radius = "8px"` with `define style.card { corner = radius }` gives the element an 8px corner', async () => {
-    const h = await play(SOURCE('const radius = "8px"\n\ndefine style.card { corner = radius }'));
-    const card = h.overlay.querySelector<HTMLElement>(".card");
+  test('`const radius = "8px"` with `define style.tile { corner = radius }` gives the element an 8px corner', async () => {
+    const h = await play(SOURCE('const radius = "8px"\n\ndefine style.tile { corner = radius }'));
+    const card = h.overlay.querySelector<HTMLElement>(".tile");
     expect(card, h.overlay.innerHTML).not.toBeNull();
-    const body = ruleBody(stylesheet(h), ".card");
+    const body = ruleBody(stylesheet(h), ".tile");
     expect(body, stylesheet(h)).toBeDefined();
     expect(body).toMatch(/border-radius: 8px;/);
     expect(body).not.toMatch(/radius;/);
@@ -88,8 +88,8 @@ end
   });
 
   test("the written value gives the same rule as the constant", async () => {
-    const variable = await play(SOURCE('const radius = "8px"\n\ndefine style.card { corner = radius }'));
-    const written = await play(SOURCE('define style.card { corner = "8px" }'));
-    expect(ruleBody(stylesheet(variable), ".card")).toEqual(ruleBody(stylesheet(written), ".card"));
+    const variable = await play(SOURCE('const radius = "8px"\n\ndefine style.tile { corner = radius }'));
+    const written = await play(SOURCE('define style.tile { corner = "8px" }'));
+    expect(ruleBody(stylesheet(variable), ".tile")).toEqual(ruleBody(stylesheet(written), ".tile"));
   });
 });

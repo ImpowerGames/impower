@@ -64,14 +64,14 @@ define config.ui {
 }
 
 replace layout textbox {
-  textbox {
+  talkbox {
     content #kind=title #clear { text }
     content #kind=action #clear { text }
   }
 }
 
 layout banner {
-  banner { content #kind=title { text } }
+  streamer { content #kind=title { text } }
 }
 
 scene start
@@ -106,11 +106,11 @@ define config.ui {
 }
 
 replace layout textbox {
-  textbox { portrait #clear { image } }
+  talkbox { portrait #clear { image } }
 }
 
 layout banner {
-  banner { portrait { image } }
+  streamer { portrait { image } }
 }
 
 scene start
@@ -147,14 +147,14 @@ define config.ui {
 }
 
 replace layout textbox {
-  textbox {
+  talkbox {
     content #kind=title #clear { text }
     content #kind=action #clear { text }
   }
 }
 
 layout banner {
-  banner { content #kind=title #clear { text } }
+  streamer { content #kind=title #clear { text } }
 }
 
 scene start
@@ -178,7 +178,7 @@ define config.ui {
 }
 
 replace layout textbox {
-  textbox {
+  talkbox {
     content #kind=title #clear { text }
     caption { content #kind=title { text } }
     content #kind=action #clear { text }
@@ -234,7 +234,7 @@ define config.ui {
 }
 
 replace layout textbox {
-  textbox {
+  talkbox {
     content #kind=action #clear { text }
     ${children}
   }
@@ -288,7 +288,7 @@ define config.ui {
 }
 
 replace layout textbox {
-  textbox {
+  talkbox {
     content #kind=action #clear { text }
     banner() { content #kind=title #clear { text } }
   }
@@ -313,7 +313,7 @@ define config.ui {
 }
 
 replace layout textbox {
-  textbox {
+  talkbox {
     ${element} #clear { ${leaf} }
     content #kind=action #clear { text }
     banner()
@@ -349,15 +349,15 @@ define config.ui {
 }
 
 replace layout textbox {
-  textbox {
-    checkbox.badge #clear "Heading"
+  talkbox {
+    checkbox.badge_look #clear "Heading"
     content #kind=action #clear { text }
   }
 }
 ${SCENE}`);
-    const marked = (ui.textElements("badge") as any[]).find((el) => el.name === "checkbox badge");
+    const marked = (ui.textElements("badge_look") as any[]).find((el) => el.name === "checkbox badge_look");
     expect(marked).toBeDefined();
-    const atNextLine = ["badge", "checkbox badge"].flatMap((target) =>
+    const atNextLine = ["badge_look", "checkbox badge_look"].flatMap((target) =>
       emptied(ui, h.messages.slice(beats[1]), "ui/write-text", target),
     );
     expect(atNextLine).toContain(marked.id);
@@ -372,7 +372,7 @@ define config.ui {
 }
 
 replace layout textbox {
-  textbox {
+  talkbox {
     content #kind=action #clear { text }
     for n in items do
       content #kind=title #clear { text }
@@ -392,7 +392,7 @@ define config.ui {
 }
 
 replace layout textbox {
-  textbox {
+  talkbox {
     content #kind=action #clear { text }
     content #kind=title${mark} { text }
   }

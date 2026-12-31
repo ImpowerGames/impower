@@ -1,7 +1,7 @@
 const greeting = "Hello.";
 
 export const PLAIN = `layout main {
-  stage {
+  playfield {
     portrait #clear { image }
   }
 }

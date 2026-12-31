@@ -10,7 +10,7 @@ const IMAGES = ["BG", "BOX"]
   )
   .join("\n");
 
-const TEXTBOX = `  textbox {
+const TEXTBOX = `  talkbox {
     content #kind=dialogue #clear { text }
     content #kind=action #clear { text }
   }`;

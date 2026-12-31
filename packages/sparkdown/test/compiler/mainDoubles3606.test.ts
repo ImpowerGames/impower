@@ -5,6 +5,7 @@ const reports = (text: string) => {
   const lines = text.split("\n");
   return Object.values<any[]>((programCompiler({ [MAIN_URI]: text }).compile().program as any).diagnostics ?? {})
     .flat()
+    .filter(({ code }) => code !== "class-name-of-target")
     .map(({ range: { start }, severity, code, data }) => ({
       severity,
       code,
@@ -24,7 +25,7 @@ describe("an element in `main` that `stage` or `curtain` holds too (I-3606)", ()
     ["directly in it", "replace layout main {\n  portrait #clear { image }\n}\n", [doubled("portrait", "portrait #clear { image }")]],
     [
       "in a stage of its own",
-      "replace layout main {\n  stage {\n    backdrop { image }\n    portrait { image }\n  }\n}\n",
+      "replace layout main {\n  playfield {\n    backdrop { image }\n    portrait { image }\n  }\n}\n",
       [doubled("backdrop", "backdrop { image }"), doubled("portrait", "portrait { image }")],
     ],
     [

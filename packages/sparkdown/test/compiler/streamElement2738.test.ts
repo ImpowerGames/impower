@@ -121,7 +121,7 @@ describe("clear names a layout with a stream (#2738)", () => {
   }
 }
 
-layout card {
+layout tile {
   content #kind=dialogue { text }
 }
 `;
@@ -133,8 +133,8 @@ layout card {
   });
 
   test("clearing a layout with no stream warns that it has none", () => {
-    expect(diagnosticsFor(inStart("[[clear card]]"))).toEqual([
-      coded("clear-target", { layout: "card" }),
+    expect(diagnosticsFor(inStart("[[clear tile]]"))).toEqual([
+      coded("clear-target", { layout: "tile" }),
     ]);
     expect(diagnosticsFor(inStart("[[clear textbox]]"))).toEqual([
       coded("clear-target", { layout: "textbox" }),

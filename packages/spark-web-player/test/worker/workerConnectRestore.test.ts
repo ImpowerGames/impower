@@ -40,7 +40,7 @@ const script = (box: string, cue: string) =>
     "  backdrop { image }",
     "}",
     "layout main {",
-    "  textbox {",
+    "  talkbox {",
     `    ${box} {`,
     `      text "Says:"`,
     "    }",

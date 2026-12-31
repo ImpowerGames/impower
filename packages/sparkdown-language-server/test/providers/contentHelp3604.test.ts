@@ -147,7 +147,7 @@ define style.phone {
   test("describes a layout by the kind its content takes", async () => {
     const note = await hoverAt("layout note {\n  paper { content { text } }\n}\n", "note {");
     expect(note?.value).toContain("A line written with `@note:` goes to every open layout");
-    expect(note?.value).toContain("that holds a `content` for it or an element named `note`");
+    expect(note?.value).toContain("that holds a `content` for it");
     expect(await hoverAt("layout phone {\n  content #kind=dialogue { text }\n}\n", "phone {")).toBeNull();
   });
 

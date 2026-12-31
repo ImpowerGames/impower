@@ -17,7 +17,7 @@ import {
   entryInsideValue,
   insideElementValue,
 } from "@impower/sparkdown/src/compiler/syntax";
-import { CONTENT_TAG, getProperty, isBuiltInLineKind, layoutKinds } from "@impower/sparkdown/src/compiler/syntax";
+import { CONTENT_TAG, getProperty, isBuiltInLineKind, layoutKinds, nameKindsOf, namesNoElement } from "@impower/sparkdown/src/compiler/syntax";
 import { layoutNames, showingNames } from "@impower/sparkdown/src/compiler/syntax";
 import { picturedCharacters } from "@impower/sparkdown/src/compiler/validators";
 import { finishedProgramView } from "@impower/sparkdown/src/compiler/validators";
@@ -1397,7 +1397,8 @@ const addSparkleBodyCompletions = (
   visitUnedited("component", program?.sparkle?.components);
   tags.delete(TEMPLATE_ELEMENT);
   for (const tag of tags) {
-    if (!completions.has(tag) && !isBuiltInLineKind(tag)) {
+    const taken = namesNoElement(nameKindsOf(tag, (kind) => program?.sparkle?.[`${kind}s`]?.[tag] !== undefined));
+    if (!completions.has(tag) && !isBuiltInLineKind(tag) && !taken) {
       completions.set(tag, {
         label: tag,
         kind: CompletionItemKind.Property,

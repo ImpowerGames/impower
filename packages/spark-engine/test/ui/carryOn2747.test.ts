@@ -13,7 +13,7 @@ define character.BUNNY {
 }
 
 layout main {
-  textbox {
+  talkbox {
     speakerinfo {
       speakername #clear {
         text
@@ -38,7 +38,7 @@ layout phone {
 
 layout note {
   stream {
-    template.note.memo { text }
+    template.memo #kind=note { text }
   }
 }
 `;

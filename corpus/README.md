@@ -129,8 +129,12 @@ A step is one object. `op` is the name of the operation as the surface's specifi
 | `loadSave` | `save`, the name of a stored save or of a save an earlier `toSave` or `toSaveAt` step wrote | `loadSave(save)` with that save's text |
 | `capture` | `kind`, `"keyframe"` or `"delta"`, and `as`, the name the snapshot takes | `capture(kind)` |
 | `captureBeat` | `kind` and `as`, as `capture` | `captureBeat(kind)` |
+| `canRestore` | `snapshot` and `placement`, as `restore` | `canRestore(snapshot, placement)` |
 | `restore` | `snapshot`, a snapshot's name, and `placement`, optional: `"translated"` or `"exact"` | `restore(snapshot, placement)` |
+| `loadSnapshot` | `snapshot` | `loadSnapshot(snapshot)` |
 | `releaseSnapshot` | `snapshot` | `releaseSnapshot(snapshot)` |
+| `snapshotNeeds` | `snapshot` | `snapshotNeeds(snapshot)` |
+| `snapshotsSize` | `snapshots`, a list of snapshots' names | `snapshotsSize(snapshots)` |
 | `history` | `as`, the stem of the names the snapshots it lists take | `history()` |
 | `saveValues` | none | `saveValues()` |
 | `applySaveValues` | `changes`, a list of [changes](#save-values) | `applySaveValues(changes)` |
@@ -198,8 +202,12 @@ A case's program and its updates are built from its own sources, so a VM accepts
 | `canSaveAt` | `savable`, whether the VM answered that a save can be written | |
 | `loadSave` | `ok`; on success `report`, with `beat`, `beats`, `exact`, `warnings` and `chosen`; `chose`, a menu with the `index` taken, or `null`; and `diagnostics` | `report.header`, which names the VM that wrote the save |
 | `capture`, `captureBeat` | `snapshot`, the snapshot's name | the id |
+| `canRestore` | `restorable`, whether the VM answered that it would restore the snapshot | |
 | `restore` | `ok` | |
+| `loadSnapshot` | `ok` | |
 | `releaseSnapshot` | nothing beside `op` | |
+| `snapshotNeeds` | `needs`, the names that earlier records gave the snapshots it needs, sorted, or `null` for a stale snapshot | the snapshots that no record named, since how many a VM puts between two is its own concern |
+| `snapshotsSize` | `measured`, whether the VM gave an estimate, which it gives none of where one of the snapshots is stale | the estimate |
 | `history` | `beats`, a list of beat records | |
 | `saveValues` | `values`, a list of save values sorted by key, and `frames`, a list of saved frames | |
 | `applySaveValues` | `skipped`, a list of skipped values | |

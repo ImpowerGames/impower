@@ -35,7 +35,7 @@ describe("inline props on generic elements", () => {
     const h = createHarness(
       `layout main {
   column.panel #gap=16 #background_color=navy {
-    text.title "Hi"
+    text.heading_text "Hi"
   }
 }
 `,
@@ -52,7 +52,7 @@ describe("inline props on generic elements", () => {
       "background_color": "navy",
     });
     const title = createsNamed(h, "text").find(
-      (m) => String(m.params?.name) === "text title",
+      (m) => String(m.params?.name) === "text heading_text",
     );
     expect(title).toBeTruthy();
   });

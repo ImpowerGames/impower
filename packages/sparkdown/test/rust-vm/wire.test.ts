@@ -5,7 +5,11 @@ import {
   decodeDeclared,
   decodeDiagnostics,
   decodeGlobal,
+  decodeHistory,
+  decodeLoadedSnapshot,
   decodeMade,
+  decodeNeeds,
+  decodeRestored,
   decodeRun,
   decodeStack,
   decodeStanding,
@@ -74,6 +78,28 @@ describe("the wire form of the Rust VM's results, read as crates/spark-wire/src/
     expect(decodeStack(bytes(0, 0, 0, 0))).toEqual([]);
     expect(decodeStack(bytes(2, 0, 0, 0, AT, AT))).toEqual([ADDRESS, ADDRESS]);
     expect(decodeDeclared(bytes(0, 0, 0, 0, 0, 0, 0, 0))).toEqual({ diagnostics: [], conditions: [] });
+  });
+
+  test("a restore and a load of a snapshot are the flag or why the story did not go back", () => {
+    expect([decodeRestored(bytes(1)), decodeLoadedSnapshot(bytes(1))]).toEqual([{ ok: true }, { ok: true }]);
+    expect(decodeRestored(bytes(0, 0))).toEqual({ ok: false, failure: { kind: "staleSnapshot" } });
+    expect(decodeRestored(bytes(0, 1, 0))).toEqual({ ok: false, failure: { kind: "unplaced", flow: null } });
+    expect(decodeRestored(bytes(0, 1, 1, 4, 0, 0, 0, text("side")))).toEqual({
+      ok: false,
+      failure: { kind: "unplaced", flow: "side" },
+    });
+    expect(decodeLoadedSnapshot(bytes(0, 0))).toEqual({ ok: false, failure: { kind: "staleSnapshot" } });
+    expect(decodeLoadedSnapshot(bytes(0, 1))).toEqual({ ok: false, failure: { kind: "unloadable" } });
+  });
+
+  test("the snapshots one needs are a list of ids or none, and the history its records", () => {
+    const id = [9, 0, 0, 0, 1, 0, 0, 0];
+
+    expect(decodeNeeds(bytes(0))).toBeNull();
+    expect(decodeNeeds(bytes(1, 1, 0, 0, 0, id))).toEqual([2 ** 32 + 9]);
+    expect(decodeHistory(bytes(1, 0, 0, 0, id, 1, 0, 1, 1, 0, 0, 0, AT))).toEqual([
+      { snapshot: 2 ** 32 + 9, waited: true, rewindFloor: false, decisionsFixed: true, decisions: [ADDRESS] },
+    ]);
   });
 
   test("a failure is its kind and what the kind holds", () => {
@@ -193,8 +219,10 @@ describe("the wire form of the Rust VM's results, read as crates/spark-wire/src/
   });
 
   test("the options and the arguments of a call are written as crates/spark-wire/src/input.rs reads them", () => {
-    expect(encodeVmOptions({ processEscapes: false })).toEqual(bytes(0, 1));
-    expect(encodeRunOptions({})).toEqual(bytes(0, 0, 0, 0, 0));
+    expect(encodeVmOptions({ processEscapes: false })).toEqual(bytes(0, 1, 0, 0));
+    expect(encodeVmOptions({ rewindBeats: 2.5, saveHistory: -1 })).toEqual(bytes(1, 1, 1, 2, 0, 0, 0, 1, 0, 0, 0, 0));
+    expect(encodeRunOptions({})).toEqual(bytes(0, 0, 0, 0, 0, 0));
+    expect(encodeRunOptions({ history: "record" })).toEqual(encodeRunOptions({}));
     expect(encodeRunOptions({ tunnelAtBase: "error" })).toEqual(encodeRunOptions({}));
     expect(
       encodeRunOptions({
@@ -203,8 +231,9 @@ describe("the wire form of the Rust VM's results, read as crates/spark-wire/src/
         callDepth: 2 ** 40,
         recordBeatAddresses: true,
         tunnelAtBase: "end",
+        history: "skip",
       }),
-    ).toEqual(bytes(1, 9, 0, 0, 0, 0, 0, 0, 0, 1, 0, 0, 0, 0, 0, 0, 0, 0, 1, 0xff, 0xff, 0xff, 0xff, 1, 1));
+    ).toEqual(bytes(1, 9, 0, 0, 0, 0, 0, 0, 0, 1, 0, 0, 0, 0, 0, 0, 0, 0, 1, 0xff, 0xff, 0xff, 0xff, 1, 1, 1));
     expect(encodeValues([null, true, 1.5, { k: ["hi"] }])).toEqual(
       bytes(
         [4, 0, 0, 0, 0, 2],

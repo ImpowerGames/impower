@@ -64,7 +64,7 @@ function fixture(name) {
     f.pulls.push({ number: pr, ref: branch, sha, merged: !open });
     recordCheckoutOwner(tree, { IMPOWER_DRIVER_HOME: f.driverHome });
     fs.mkdirSync(path.join(f.driver(branch), "session", "profile"), { recursive: true });
-    write(path.join(f.job(pr), "round-1.journal.jsonl"), `${JSON.stringify({ event: "coordinator", pid: SESSION_PID })}\n`);
+    write(path.join(f.job(pr), "round-1.journal.jsonl"), `${JSON.stringify({ event: "coordinator", pid: SESSION_PID, thread: { repo: REPO, number: Number(/\/(\d+)-/.exec(branch)[1]) } })}\n`);
     return tree;
   };
   f.artifacts = (issue, parent = f.folder(issue)) => ["writer", "launch", "resume"].map((kind) => {
@@ -160,6 +160,35 @@ try {
     assert.match(done.report, /Nothing this run made is left/);
     assert.deepEqual(standing(f, "feat/42-theirs", 142), ALL, "another run's ticket was touched");
     assert.deepEqual([...theirs, theirFiler, otherRecord, otherPointer].filter((p) => !fs.existsSync(p)), [], "another run's or session's files were touched");
+  });
+
+  await check("a retirement ends by removing what other finished sessions left, and a cleanup that cannot run does not hold it up", async (f) => {
+    const theirs = f.filer("44444444-4444-4444-8444-444444444444", "local_other");
+    f.start();
+    const done = await f.retire();
+    assert.deepEqual([done.retired, done.removed, done.kept, fs.existsSync(theirs)], [true, true, [], false], shown(done));
+    assert.match(done.leftovers.summary, /^Removed 1 leftover of finished sessions/);
+    const g = fixture("offline");
+    const waits = g.filer("44444444-4444-4444-8444-444444444444", "local_other");
+    g.start();
+    const working = { ...g.over };
+    g.over.exec = (cmd, args, ...rest) => (args[0] === "fetch" && args[1] === "--prune" ? { status: 128, out: "", err: "fatal: offline" } : working.exec(cmd, args, ...rest));
+    const offline = await g.retire();
+    assert.deepEqual([offline.retired, offline.removed, offline.kept, fs.existsSync(waits)], [true, true, [], true], shown(offline));
+    assert.match(offline.leftovers.refused, /fatal: offline; nothing was removed/);
+  });
+
+  await check("a retirement keeps what it was told to keep when it removes what finished sessions left", async (f) => {
+    f.ticket("feat/41-mine", 141);
+    const mine = f.artifacts(41), theirs = f.artifacts(42);
+    f.start({ tickets: { 41: f.held(41, "feat/41-mine", { results: [] }) } });
+    const refused = await f.retire();
+    assert.equal(refused.retired, false, shown(refused));
+    const done = await f.retire({ "--keep": "the writer's outcome is only there" });
+    assert.deepEqual([done.retired, done.removed], [true, true], shown(done));
+    for (const at of [...mine, f.folder(41)]) assert.match(keptAt(done, at).reason, /no report recorded/);
+    assert.deepEqual(done.kept.filter((k) => k.path && !fs.existsSync(k.path)), [], "something the retirement lists as kept is gone");
+    assert.deepEqual(theirs.filter((p) => fs.existsSync(p)), [], shown(done));
   });
 
   await check("a refused removal blocks the retirement, is listed with its path, size and reason, and is retried through the run", async (f) => {
