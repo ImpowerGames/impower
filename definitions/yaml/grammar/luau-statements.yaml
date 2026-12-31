@@ -944,8 +944,8 @@ repository:
       LuauArithmeticOperation, LuauCompareOperation, LuauConcatOperation, LuauLengthOperation, LuauLogicalOperation,
       LuauTypeCastOperation, LuauParenthetical, LuauAttributedFunctionValue, LuauAttributeList, LuauAttribute,
       LuauNumber, LuauString, LuauBoolean, LuauNil, LuauUnitKeywords, LuauNewExpression, LuauPictureReference,
-      LuauAccessPath, LuauExpressionKeywordMethodAccessor, LuauTable, LuauChainedFunctionCall, LuauChainedPropertyAccess,
-      LuauTypeAnnotationOperation
+      LuauUnfinishedPictureAccessPath, LuauAccessPath, LuauExpressionKeywordMethodAccessor, LuauTable,
+      LuauChainedFunctionCall, LuauChainedPropertyAccess, LuauTypeAnnotationOperation
     ]
 
   LuauTargetLineBreak:
@@ -1984,6 +1984,7 @@ variants:
       LuauLineStartTypeTrailingBlockComment: ~
       LuauThenNextLineArm: ~
       LuauNextLineMethodAccessor: ~
+      LuauUnfinishedPictureAccessPath: ~
       LuauKeywordMethodAccessor: ~
       LuauExpressionKeywordMethodAccessor: ~
       LuauIfHeaderMethodColon: ~

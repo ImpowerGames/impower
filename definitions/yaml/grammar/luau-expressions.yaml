@@ -104,11 +104,15 @@ variables:
     - '{{LUAU_FUNCTION_CALL_START}}'
     - (?!{{LUAU_EXACT_LEVEL_BLOCK_COMMENT}}){{LUAU_LINE_END_OR_COMMENT}}
 
-  # lookaround: the rival is LuauNextLineMethodAccessor, which reads the name below a `:` as the method it calls; only the text after the name tells a field from it. No order can: the accessor is open before the name's line is seen, since a regex never spans the break.
-  LUAU_LINE_START_FIELD:
+  # lookaround: LuauAccessPath reads every other path, and a picture whose `:` has a name or a call after it on its line. The next line cannot be read here, since a regex never spans the break.
+  LUAU_UNFINISHED_PICTURE_AHEAD: (?=image[.]{{LUAU_IDENTIFIER}}{{LUAU_METHOD_TRIVIA}}{{LUAU_SINGLE_COLON}}{{WS}}*{{LUAU_LINE_END_OR_COMMENT}})
+
+  # lookaround: the rival is the copy of LuauNextLineMethodAccessor in LuauUnfinishedPicture, which reads the name below a picture's `:` as the method it calls; only the text after the name tells a field from it, and an `if` there is a statement's, which LuauTernaryExpression would read as a value past the line's indentation. No order can: the accessor is open before the name's line is seen, since a regex never spans the break.
+  LUAU_FIELD_OR_IF_LINE_START:
     - '\['
     - '{{LUAU_UNRESERVED_IDENTIFIER}}(?={{LUAU_METHOD_TRIVIA}}{{LUAU_KEY_OPERATOR}})'
     - '{{LUAU_SCOPE_MODIFIERS}}{{WS}}+{{LUAU_UNRESERVED_IDENTIFIER}}'
+    - if{{LUAU_NAME_END}}
 
   LUAU_KEY_OPERATOR:
     - '{{LUAU_ASSIGNMENT_OPERATORS}}'
@@ -355,8 +359,8 @@ repository:
       LuauOperatorMissingOperand, LuauArithmeticOperation, LuauCompareOperation, LuauConcatOperation,
       LuauLengthOperation, LuauLogicalOperation, LuauTypeCastOperation, LuauParenthetical, LuauAttributedFunctionValue,
       LuauAttributeList, LuauAttribute, LuauNumber, LuauString, LuauBoolean, LuauNil, LuauKeyword, LuauNewExpression,
-      LuauPictureReference, LuauAccessPath, LuauExpressionKeywordMethodAccessor, LuauTable, LuauChainedFunctionCall,
-      LuauChainedPropertyAccess, LuauTypeAnnotationOperation
+      LuauPictureReference, LuauUnfinishedPictureAccessPath, LuauAccessPath, LuauExpressionKeywordMethodAccessor,
+      LuauTable, LuauChainedFunctionCall, LuauChainedPropertyAccess, LuauTypeAnnotationOperation
     ]
 
   LuauExpressionDeclarations:
@@ -526,14 +530,12 @@ repository:
     name: invalid.illegal.luau
     match: '[:.]'
 
-  # lookaround: LuauKeyword reads a word that ends a value, and a header's word is the story's. A path is still open at a later line's start only past LuauNextLineMethodAccessor, and there LuauPropertyIndexer and LuauVariable would read the next field's key as this path's. No order decides it, since a field is none of a path's patterns, and neither of the two can tell what stands before the key. `\G` spares the first name of a path that begins its line.
+  # lookaround: LuauKeyword reads a word that ends a value, and a header's word is the story's.
   LuauAccessPath:
     begin: (?!{{BEAT}})(?={{LUAU_SHARED_PATH_KEYWORD_GUARD}}{{LUAU_IDENTIFIER}})
     patterns: [LuauComment, LuauAccessPart]
     end: (?={{LUAU_PATH_END}}){{LUAU_VALUE_OPERATOR_AHEAD}}
-    stopBefore:
-      - '{{BEAT}}'
-      - (?!\G)^{{LUAU_METHOD_TRIVIA}}{{LUAU_LINE_START_FIELD}}
+    stopBefore: '{{BEAT}}'
 
   LuauAccessPart:
     emit: true
@@ -559,22 +561,14 @@ repository:
   # lookahead ends it before a token that is no name, space, line break or
   # comment, wherever the trivia leaves it (`end` at a line's start or after
   # a block comment, a `(`), leaving what is there to be read as what it
-  # is, so the rule never closes incomplete (§17.2). A name is a method's only
-  # where Luau could call it: before its arguments, a comment or the line's
-  # end. Any other name begins what stands on its line, a field or a
-  # statement (`name = "Mia"`), which only the text after the name tells
-  # apart, and is left to `LuauVariableAssignment` and the statement rules.
+  # is, so the rule never closes incomplete (§17.2).
   LuauNextLineMethodAccessor:
     begin: '{{#ExtraWhitespace}}?(?<#LuauAccessorOperator>{{LUAU_SINGLE_COLON}})(?={{WS}}*{{LUAU_LINE_END_OR_COMMENT}})'
     patterns: [LuauComment, ExtraWhitespace, Newline]
     end:
-      - (?!{{BEAT}}){{#ExtraWhitespace}}?(?<#LuauFunctionName>{{LUAU_UNRESERVED_IDENTIFIER}})(?={{LUAU_METHOD_TRIVIA}}{{LUAU_METHOD_CALL_AHEAD}})
+      - (?!{{BEAT}}){{#ExtraWhitespace}}?(?<#LuauFunctionName>{{LUAU_UNRESERVED_IDENTIFIER}})
       - (?!{{LUAU_NEXT_LINE_METHOD_REST}})
-    stopBefore:
-      - '{{BEAT}}'
-      - '{{WS}}*{{LUAU_UNRESERVED_IDENTIFIER}}'
-      - '{{WS}}*\['
-      - ^{{LUAU_METHOD_TRIVIA}}{{LUAU_LINE_START_FIELD}}
+    stopBefore: '{{BEAT}}'
 
   # lookaround: the begin's lookahead is what tells this `:` from the rivals
   # that begin at the same character (`LuauTypeAnnotationOperation`,
@@ -985,6 +979,27 @@ repository:
     end: '{{LUAU_ATTRIBUTED_FUNCTION_END}}'
 
 variants:
+  # lookaround: a picture reference with nothing after its `:` (`image.mia:`) is a method call only where the line below can call the name it begins with. Any other name, or a bracket, begins the next field or statement, which LuauPropertyIndexer and LuauVariable would read as this path's: the path is still open there, no order decides it, since a field is none of a path's patterns, and neither of the two can tell what stands before the key. `\G` spares the path's own first name.
+  LuauUnfinishedPicture:
+    from: Luau
+    node: $original
+    of: [LuauAccessPath, LuauAccessPart]
+    replace:
+      LuauAccessPath:
+        begin: '{{LUAU_UNFINISHED_PICTURE_AHEAD}}'
+        stopBefore:
+          - '{{BEAT}}'
+          - (?!\G)^{{LUAU_METHOD_TRIVIA}}{{LUAU_FIELD_OR_IF_LINE_START}}
+      LuauNextLineMethodAccessor:
+        end:
+          - (?!{{BEAT}}){{#ExtraWhitespace}}?(?<#LuauFunctionName>{{LUAU_UNRESERVED_IDENTIFIER}})(?={{LUAU_METHOD_TRIVIA}}{{LUAU_METHOD_CALL_AHEAD}})
+          - (?!{{LUAU_NEXT_LINE_METHOD_REST}})
+        stopBefore:
+          - '{{BEAT}}'
+          - '{{WS}}*{{LUAU_UNRESERVED_IDENTIFIER}}'
+          - '{{WS}}*\['
+          - ^{{LUAU_METHOD_TRIVIA}}{{LUAU_FIELD_OR_IF_LINE_START}}
+
   # lookaround: `LuauComment` begins at the same comment, so this rule is tried before it, and what follows the comments on the line tells one that a member or an index goes on past from any other. Without the lookbehind it would begin at every comment before a table's `[key]`.
   LuauCommented:
     from: LuauChained

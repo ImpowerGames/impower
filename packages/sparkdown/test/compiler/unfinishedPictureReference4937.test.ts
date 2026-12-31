@@ -89,6 +89,32 @@ describe("a picture reference with nothing after its colon (I-4937)", () => {
   });
 
   test.each([
+    ["const other = 1"],
+    ["type Other = number"],
+    ["other = 1"],
+    ["if other then", "  other()", "end"],
+    ["while other do", "  other()", "end"],
+    ["for _ = 1, 2 do", "  other()", "end"],
+  ])("in code, the statement below that begins with %s is read as one", (...statement) => {
+    const body = ["local _pic = image.mia:", ...statement];
+    const text = lines("function _pick(other)", ...body.map((row) => `  ${row}`), "end") + SCENE;
+    expect(errorsOf(text)).toEqual([`1:24 : ${UNFINISHED}`]);
+  });
+
+  test.each([
+    ["flag:", "const name = 1", "name"],
+    ["flag:", "store name = 1", "name"],
+    ["flag:", "type T = number", "T"],
+    ["flag:", "--[[ next ]] const name = 1", "name"],
+    ["local _x = flag:", "const name = 1", "name"],
+    ["_x = flag.a:", "type T = number", "T"],
+    ["_x = image.mia.a:", "const name = 1", "name"],
+  ])("in code, a colon left after any other value, as in %s above %s, keeps Luau's error", (written, below, got) => {
+    const text = lines("function _pick(flag)", `  ${written}`, `  ${below}`, "end") + SCENE;
+    expect(errorsOf(text).join("\n")).toContain(`Expected '(', '{' or <string> when parsing function call, got '${got}'`);
+  });
+
+  test.each([
     [["name()"]],
     [['name "x"']],
     [["--[[ hers ]] name()"]],
