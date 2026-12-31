@@ -376,7 +376,7 @@ await check("profile shares with --gaps count only the samples taken in a gap", 
   assert.equal(groupOf("ProgramRoot.ts:addressAt"), groupOf("programLocator.ts:addressAt"));
   assert.equal(groupOf("ProgramRoot.ts:addressAt"), groupOf("RoutePlanner.ts:setStartFrom"));
   assert.notEqual(groupOf("RoutePlanner.ts:setStartFrom"), undefined);
-  assert.equal(groupOf("scopeDefineInstances.ts:scopeDefineInstances"), groupOf("SparkdownCompiler.ts:applyBuiltinOverrides"));
+  assert.equal(groupOf("scopeDefineInstances.ts:scopeDefineInstances"), groupOf("StoryAssembler.ts:scopeStoryDefines"));
   assert.notEqual(groupOf("SparkdownCompiler.ts:populateSceneAssets"), groupOf("SparkdownCompiler.ts:compileStory"));
   assert.equal(groupOf("(vm):(garbage collector)"), "garbage collector");
   assert.equal(parseShareArgs(["a.cpuprofile", "--under", "f", "--by-path", "--windows"]).byPath, true);

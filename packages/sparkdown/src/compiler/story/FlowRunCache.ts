@@ -162,6 +162,7 @@ export class FlowRunCache {
     injectingPrelude: boolean;
     prevCompilationIds: ReadonlySet<object> | undefined;
     censusEntries: string[];
+    isRedefinition: (rec: ChunkRecord) => boolean;
   }): boolean {
     const {
       uri,
@@ -169,11 +170,12 @@ export class FlowRunCache {
       injectingPrelude,
       prevCompilationIds,
       censusEntries,
+      isRedefinition,
     } = params;
     let changeHazard = false;
     for (const rec of chunkRecords) {
       const block = rec.block;
-      if (!block.content && !block.hoistedKnots) continue;
+      if ((!block.content && !block.hoistedKnots) || isRedefinition(rec)) continue;
       const scan = this.scanChunk(block);
       if (!injectingPrelude) {
         for (const name of scan.declaredNames) {

@@ -16,7 +16,6 @@ import { ReturnType } from "../ReturnType";
 import { MultiReturnType } from "../MultiReturnType";
 //import { Story } from '../Story';
 import { SymbolType } from "../SymbolType";
-import { overriddenBuiltinKey, rootOverrideKey } from "../Variable/OverrideKeys";
 import { VariableAssignment } from "../Variable/VariableAssignment";
 import { Weave } from "../Weave";
 import { ClosestFlowBase } from "./ClosestFlowBase";
@@ -768,8 +767,7 @@ export abstract class FlowBase extends ParsedObject implements INamedContent {
         return;
       }
 
-      // A root define (`define image { … }`) registers under its bare name,
-      // or under its `rootOverrideKey` when it overrides a builtin's, and a
+      // A root define (`define image { … }`) registers under its bare name and a
       // typed one (`define style.image { … }`) under `$<kind>_<name>`, so the
       // two never share a key. Two defines of different kinds share
       // one only when their kinds and names join to the same text, as
@@ -799,55 +797,6 @@ export abstract class FlowBase extends ParsedObject implements INamedContent {
         if (!this.variableDeclarations.has(qualifiedKey)) {
           this.variableDeclarations.set(qualifiedKey, varDecl);
         }
-        return;
-      }
-
-      if (this.AddRootOverride(varab, varDecl)) {
-        return;
-      }
-
-      // A project OVERRIDING a builtin: the incumbent came from the
-      // source-injected builtins prelude, the newcomer from a user file. The
-      // prelude is injected first purely so its declarations exist to be
-      // overridden, so first-writer-wins is exactly backwards here — it made
-      // every `define slate80 as color` / `define ui as config` a compile
-      // error instead of a re-theme. Hand the slot to the authored declaration.
-      //
-      // The incumbent must NOT be dropped from `variableDeclarations`: its
-      // parsed nodes stay in the prelude's content, and ResolveReferences
-      // walks them regardless — a declaration missing from the registry never
-      // generates its runtime, so its `__def` divert's `runtimeDivert` getter
-      // throws and ABORTS the resolve pass for the whole story (everything
-      // after the prelude is left unresolved; a project with any choice then
-      // fails serialization on a null `pathOnChoice`, with zero diagnostics).
-      // Same hazard the shared-key branch above documents. So the incumbent
-      // re-registers under its own key (`overriddenBuiltinKey`)
-      // immediately BEFORE the authored declaration: the
-      // prelude's `__def` runs first and the authored one re-registers over
-      // it in place — the documented override semantic. The authored `__def`
-      // fills its table from the builtin it replaces with every value the
-      // author didn't restate (see SparkdownCompiler.applyBuiltinOverrides),
-      // so a partial override keeps the builtin's other fields. Two colliding
-      // AUTHORED defines still error below. Narrow on purpose: only another DEFINE may take a
-      // builtin's slot. A property declaration that happens to collide is not
-      // an override and must fall through to the checks below.
-      if (
-        varab.isPreludeDeclaration &&
-        !varDecl.isPreludeDeclaration &&
-        varDecl.isDefineDeclaration
-      ) {
-        this.variableDeclarations.delete(varName);
-        // A declaration-only marker of an unseeded compile
-        // (Story.DeclareBuiltinGlobals) has no parsed node and nothing to
-        // generate, so it is simply dropped rather than re-registered.
-        const incumbentIsMarker = !varab.expression && !varab.structDefinition;
-        if (!incumbentIsMarker) {
-          const shadowKey = overriddenBuiltinKey(varName);
-          if (!this.variableDeclarations.has(shadowKey)) {
-            this.variableDeclarations.set(shadowKey, varab);
-          }
-        }
-        this.variableDeclarations.set(varName, varDecl);
         return;
       }
 
@@ -894,43 +843,6 @@ export abstract class FlowBase extends ParsedObject implements INamedContent {
         varDecl,
       );
     }
-  };
-
-  /** Registers an authored define that overrides `incumbent`, the prelude's
-   *  define of the same key, and reports whether it did. It does so for a
-   *  root define (`define game { … }`, #454) and for one of a config kind
-   *  (`define framing.left { … }`), neither of which carries a
-   *  `structDefinition`, and leaves every other define to the caller. A
-   *  second authored override of the same key is reported as a duplicate.
-   *
-   *  The prelude's root keeps its key and its place in the init order, so the
-   *  prelude's members register into its table as they run; the authored root
-   *  runs at its own place, after the globals its initializer reads, under
-   *  its `rootOverrideKey`, and its `__def` merges it into the table that
-   *  holds the type (`StdLib`'s `mergeIntoRootTable`). */
-  protected AddRootOverride = (
-    incumbent: VariableAssignment,
-    varDecl: VariableAssignment,
-  ): boolean => {
-    const isRoot = (va: VariableAssignment) =>
-      va.isDefineDeclaration && !va.structDefinition && !!va.expression;
-    if (
-      !incumbent.isPreludeDeclaration ||
-      varDecl.isPreludeDeclaration ||
-      !isRoot(incumbent) ||
-      !isRoot(varDecl)
-    ) {
-      return false;
-    }
-    const overrideKey = rootOverrideKey(varDecl.variableName);
-    const earlier = this.variableDeclarations.get(overrideKey);
-    if (earlier) {
-      earlierDefine(earlier, varDecl);
-      varDecl.RefuseAsDuplicate();
-      return true;
-    }
-    this.variableDeclarations.set(overrideKey, varDecl);
-    return true;
   };
 
   /** The flow's checks of its own control flow (a function's diverts, choices

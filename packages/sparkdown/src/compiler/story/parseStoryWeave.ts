@@ -33,6 +33,7 @@ import type { SparkdownDocumentRegistry } from "../documents/SparkdownDocumentRe
 import { BINDING_ID_PREFIX } from "../lower/sparkle/sparkleExpressions";
 import type { SparkdownCompilerState } from "../types/configTypes";
 import type { DefinitionLayerByName, WrittenValues } from "../types/definitionTypes";
+import type { RedefinedBlocks } from "../workspace/redefinedBlocks";
 import type { File, SparkProgram } from "../types/programTypes";
 import type { ChunkRecord, FlowRun, FlowRunCache } from "./FlowRunCache";
 import { rebasedSparkleSpans, rebaseSparkleSpans } from "./rebaseSparkleSpans";
@@ -47,7 +48,6 @@ import {
   placedContent,
 } from "../lower/weave/storyWeave";
 import {
-  recordSparkleDeclarations,
   type StoryDiagnosticCallback,
 } from "./storyDiagnostics";
 
@@ -170,7 +170,6 @@ function restampContent(
 function placeHoistedKnots(params: {
   hoistedKnots: ParsedObject[];
   compiledBlock: object;
-  sparkleCollides: boolean;
   bindingEvaluators: Map<string, FlowBase>;
   supersededEvaluators: Set<FlowBase>;
   topLevelFlowBaseObjs: FlowBase[];
@@ -180,7 +179,6 @@ function placeHoistedKnots(params: {
   const {
     hoistedKnots,
     compiledBlock,
-    sparkleCollides,
     bindingEvaluators,
     supersededEvaluators,
     topLevelFlowBaseObjs,
@@ -191,7 +189,6 @@ function placeHoistedKnots(params: {
     if (!(k instanceof FlowBase)) continue;
     const name = k.identifier?.name;
     if (name?.startsWith(BINDING_ID_PREFIX)) {
-      if (sparkleCollides) continue;
       const earlier = bindingEvaluators.get(name);
       if (earlier) supersededEvaluators.add(earlier);
       bindingEvaluators.set(name, k);
@@ -405,6 +402,7 @@ export interface StoryContributions {
   readonly definitionLayers: DefinitionLayerByName[];
   readonly amendments: PlacedAmendment[];
   readonly writtenValues: WrittenValues[];
+  readonly redefined: RedefinedBlocks;
   readsField?: (path: readonly string[], at: number) => boolean;
 }
 
@@ -429,6 +427,7 @@ export interface ChunkPassContext {
   readonly chunkRecords: readonly ChunkRecord[];
   readonly topLevel: ReadonlyMap<number, boolean> | undefined;
   readonly refused: (rec: ChunkRecord) => boolean;
+  readonly isRedefinition: (rec: ChunkRecord) => boolean;
   readonly sceneResumes: ReadonlySet<number>;
   readonly reportedByFastTier: boolean;
   readonly prevCompilationIds: ReadonlySet<object> | undefined;
@@ -574,7 +573,7 @@ function placeChunkContent(
         startIdx: chunkIdx,
         chunkRecords: ctx.chunkRecords,
         flowReuseDisabled: ctx.flowReuseDisabled,
-        refused: ctx.refused,
+        refused: (rec) => ctx.refused(rec) || ctx.isRedefinition(rec),
         reuseSkipBlocks: ctx.reuseSkipBlocks,
         nextFlowRuns: ctx.nextFlowRuns,
         flowRunsWork: ctx.flowRunsWork,
@@ -658,10 +657,10 @@ export function processChunkRecord(
     );
     return;
   }
-  const sparkleCollides =
-    !!sparkle &&
-    !ctx.injectingPrelude &&
-    recordSparkleDeclarations(sparkle, ctx.uri, ctx.state);
+  if (ctx.isRedefinition(rec)) {
+    reportStatementDiagnostics(ctx.uri, ctx.document, rec, false, ctx.reportedByFastTier, ctx.program);
+    return;
+  }
   const compiledBlock = rec.block as object;
   recordBlockMetadata(ctx, compiledBlock, rec, lineNumberOffset);
   if (hoistedKnots) {
@@ -669,7 +668,6 @@ export function processChunkRecord(
     placeHoistedKnots({
       hoistedKnots,
       compiledBlock,
-      sparkleCollides,
       bindingEvaluators: ctx.bindingEvaluators,
       supersededEvaluators: ctx.supersededEvaluators,
       topLevelFlowBaseObjs: ctx.topLevelFlowBaseObjs,
@@ -689,7 +687,7 @@ export function processChunkRecord(
   if (content) {
     placeChunkContent(ctx, rec, chunkIdx, content, compiledBlock, lineNumberOffset);
   }
-  if (context && !ctx.injectingPrelude && !sparkleCollides) {
+  if (context && !ctx.injectingPrelude) {
     ctx.contributions.context.push(context);
   }
   if (writtenValues && !ctx.injectingPrelude) {
@@ -700,7 +698,7 @@ export function processChunkRecord(
   }
   if (sparkle && !ctx.injectingPrelude) {
     const placed = placedSparkleTrees(sparkle, rec.from, lineNumberOffset, ctx);
-    if (!sparkleCollides) publishSparkleTrees(placed, ctx.program);
+    publishSparkleTrees(placed, ctx.program);
   }
   contributeAmendment(ctx, rec, lineNumberOffset);
   if (defaultDefinitions && !ctx.injectingPrelude) {

@@ -26,6 +26,7 @@ export interface MorphScript {
   read: (from: number, to: number) => string;
   position: (offset: number) => { line: number; character: number };
   tree: Tree;
+  isRedefinition?: (from: number) => boolean;
 }
 
 export interface WrittenMorph {
@@ -209,6 +210,7 @@ export function readWrittenMorphs(scripts: readonly (MorphScript & { uri: string
       documentText: () => script.read(0, script.tree.length),
     };
     for (const node of findMorphNodes(script.tree, script.read(0, script.tree.length))) {
+      if (script.isRedefinition?.(node.from)) continue;
       const amends = amendModeOf(node, script.read);
       const nameNode = getDescendent("LuauDefineName", node);
       const parentNode = amends ? null : defineParentNode(node);

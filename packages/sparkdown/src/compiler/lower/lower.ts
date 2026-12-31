@@ -92,6 +92,7 @@ import {
 } from "./memo/statementShape";
 import type { CompiledBlock } from "./types";
 import { validateDefineBodyDeclarations, validateTopLevelDeclaration } from "./validation/validateDefineStructure";
+import { definitionHeaderOf } from "../syntax/definitionTargets";
 import { amendmentBlock } from "./define/definitionAmendment";
 import { forwardBlockDiagnostics, unwrapBlockContent } from "./weave/blockWrappers";
 import {
@@ -192,7 +193,10 @@ const amendable = (lowerDeclaration: NodeLowerer): NodeLowerer => (nodeRef, ctx)
   if (amendRejection(nodeRef.node, read)) return {};
   const block = lowerDeclaration(nodeRef, ctx);
   const mode = amendModeOf(nodeRef.node, read);
-  return mode && block ? amendmentBlock(block, mode, nodeRef.node, ctx) : block;
+  if (!block) return block;
+  if (mode) return amendmentBlock(block, mode, nodeRef.node, ctx);
+  const definition = definitionHeaderOf(nodeRef.node, ({ from, to }) => ctx.read(from, to))?.target;
+  return definition ? { ...block, definition } : block;
 };
 
 const lowerDefineNode: NodeLowerer = (nodeRef, ctx) => {

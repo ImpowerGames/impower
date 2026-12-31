@@ -33,6 +33,7 @@ import type {
   ProjectInputs,
   ProjectReadView,
 } from "../validators/contracts";
+import type { RedefinedBlocks } from "../workspace/redefinedBlocks";
 import { playRefusalIn } from "../validators/statement/startScene";
 import { ContextChannelCache } from "./contextChannels";
 import { DefinitionLayersChannel } from "./definitionLayersChannel";
@@ -110,6 +111,7 @@ export interface MaterializeContributions {
     readonly layers?: DefinitionLayerByName;
   }[];
   readonly writtenValues: readonly WrittenValues[];
+  readonly redefined: RedefinedBlocks;
   readonly readsField?: (path: readonly string[], at: number) => boolean;
 }
 
@@ -448,6 +450,7 @@ export class ProgramMaterializer<
     const morphSources = this._morphs.collectSources(
       this._host.documents,
       program,
+      plan.contributions.redefined,
       work,
     );
     const writtenMorphs = this._morphs.readWrittenMorphs(

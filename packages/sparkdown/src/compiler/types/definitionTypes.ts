@@ -67,6 +67,11 @@ export interface WrittenValues {
   own?: OwnValues;
 }
 
+export interface DefinitionTarget {
+  readonly type: string;
+  readonly name: string;
+}
+
 export interface DefinitionAmendment {
   mode: AmendMode;
   type: string;
