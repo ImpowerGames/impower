@@ -4,7 +4,7 @@ import { amendKeywordNode } from "../../syntax/amendSyntax";
 import { defineHeader, defineParentNode, defineWrittenKindNode } from "../../syntax/defineSyntax";
 import { takesStyle } from "../../syntax/uniqueNames";
 import type { GroupOutcome, GroupValidator, NodeView, ProjectReadView, StatementValidator } from "../contracts";
-import { BUILTIN_ENTRY } from "../inputTables";
+import { BUILTIN_ENTRY, DEFINITION_LAYERS } from "../inputTables";
 import { validationDiagnostic } from "../syntax/validationOutcome";
 import { NAME_KINDS } from "../tables/nameKinds";
 import { PART_HOLDERS, type PartHolder } from "../tables/partHolders";
@@ -39,7 +39,8 @@ function partReport(name: string, holders: readonly PartHolder[], read: ProjectR
   const nesting = holders.filter(({ outer }) => !outer);
   const owner = nesting[0]?.name;
   if (owner === undefined) return report(diagnostics["part-style-of-outer-element"], { name, owner: first.name });
-  const values = { name, owner, mode: read.get(BUILTIN_ENTRY, ["style", owner]) ? "override" : "define" };
+  const styled = read.get(BUILTIN_ENTRY, ["style", owner]) || read.get(DEFINITION_LAYERS, ["style", owner])?.project;
+  const values = { name, owner, mode: styled ? "override" : "define" };
   return nesting.length > 1
     ? report(diagnostics["part-style-of-several"], { ...values, owners: nesting.map((holder) => holder.name) })
     : report(diagnostics["part-style"], { ...values, kind: nesting[0]!.kind });

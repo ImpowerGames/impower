@@ -44,8 +44,6 @@ const partStyles = (texts: Record<string, string>, program: SparkProgram): strin
     found.filter(({ code }) => PART_STYLE_CODES.has(String(code))).map((diagnostic) => placed(texts[uri]!, diagnostic)),
   );
 
-const partStylesIn = (text: string): string[] => partStyles({ [MAIN]: text }, programOf(started({ [MAIN]: text })));
-
 const RED = '{\n  background_color = "red"\n}\n';
 const style = (name: string, header = "define") => `${header} style.${name} ${RED}`;
 
@@ -115,6 +113,12 @@ describe("a top-level style names a layout or a component (I-4651)", () => {
     expect(reports(`${main}\n${style("talkbox")}`)).toEqual([held(5, "talkbox", "main", { mode: "override" })]);
   });
 
+  test("a layout the project already styles is written with `override`, wherever that style is", () => {
+    const styled = 'define style.phone {\n  gap = "4px"\n}\n';
+    expect(reports(`${PHONE}${styled}\n${style("bubble")}`)).toEqual([held(10, "bubble", "phone", { mode: "override" })]);
+    expect(reports(`${PHONE}\n${style("bubble")}${styled}`)).toEqual([held(7, "bubble", "phone", { mode: "override" })]);
+  });
+
   test.each([
     ["a layout", `${PHONE}\n${style("phone")}`],
     ["a component", `component tile {\n  box { text "Rope" }\n}\n\n${style("tile")}`],
@@ -170,7 +174,7 @@ define image.ink {
       expect(styles["phone"]).toMatchObject({ background_color: "red", gap: "4px" });
     }
     expect(Object.keys(program.styleImages ?? {})).not.toContain("bubble");
-    expect(program.context!["style"]["bubble"]).toMatchObject({ image: "ink" });
+    expect(program.context!["style"]!["bubble"]).toMatchObject({ image: "ink" });
   });
 
   test("keeps the same tables while the styles stay as they are, and gains the style once its name is declared", () => {
@@ -237,6 +241,13 @@ describe("the warning follows edits (I-4651)", () => {
     const { edit } = session(`${PHONE}\n${style("phone")}`);
     expect(edit("layout phone", "layout tablet")).toEqual(['7 phone: part-style-without-owner {"name":"phone"}']);
     expect(edit("  handset {", "  phone { text }\n  handset {")).toEqual([held(8, "phone", "tablet")]);
+  });
+
+  test("it says `override` once the layout has a style, and `define` again when that goes", () => {
+    const { edit } = session(`${PHONE}\n${style("bubble")}`);
+    const styled = 'define style.phone {\n  gap = "4px"\n}\n\nscene start';
+    expect(edit("scene start", styled)).toEqual([held(7, "bubble", "phone", { mode: "override" })]);
+    expect(edit(styled, "scene start")).toEqual([held(7, "bubble", "phone")]);
   });
 
   test("an edit to a line of story text computes nothing of the check", () => {
