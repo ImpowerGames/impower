@@ -4,7 +4,7 @@ What clean-worktrees lists after the worktrees, and when each goes.
 
 ## A worktree inside one of these
 
-A driver directory, a redgreen snapshot, a test-suite run, a ticket folder or a session directory that everything below lets go still stays with a part that cannot be read, and while it is or holds a worktree git lists (unless the same run removes that worktree first) or anything else with a `.git`, or a bare repository, whose work the run cannot judge: check it by hand, then delete it by hand. A [clone in a session directory](#a-clone-in-a-session-directory) that holds nothing of its own is the one exception. The loose files of a session's private scratch directory and of the worktrees root stay while that directory is itself a worktree or a repository. The review and filer job directories have their own [ownership protection](classification.md#review-job-ownership).
+A driver directory, a redgreen snapshot, a test-suite run, a ticket folder or a session directory that everything below lets go still stays with a part that cannot be read, and while it is or holds a worktree git lists (unless the same run removes that worktree first) or anything else with a `.git`, or a bare repository, whose work the run cannot judge: check it by hand, then delete it by hand. The exceptions are a [clone in a session directory](#a-clone-in-a-session-directory) that holds nothing of its own and a [test repository](#a-test-repository-in-a-session-directory) the session made there. The loose files of a session's private scratch directory and of the worktrees root stay while that directory is itself a worktree or a repository. The review and filer job directories have their own [ownership protection](classification.md#review-job-ownership).
 
 ## A clone in a session directory
 
@@ -15,7 +15,19 @@ A repository inside a `writer-<N>-*`, `launch-<N>-*` or `resume-<N>-*` directory
 - Every commit on its branches, tags, HEAD, stash and reflog is also somewhere that stays. For a clone of this repository that is `origin` as the main checkout last fetched it, since the clone's own remote-tracking refs can name branches GitHub has deleted. For any other repository it is the clone's remote-tracking branches of a remote with a network address; a remote that is a path on this machine does not count.
 - Its configuration names no program or other file that reading it could run or follow.
 
-A repository with no remote, a linked worktree, a submodule, a bare repository, and one where any of this cannot be read or times out keep the directory, and the row says why. No other location has this exception.
+Any other repository there keeps the directory, and the row says why, unless it is a test repository by the next section. So does one where any of this cannot be read or times out. No other location has these two exceptions.
+
+## A test repository in a session directory
+
+A session that works on Git tooling makes throwaway repositories. In the same directories, one does not keep the directory, whatever commits, uncommitted files, linked worktrees or bare or separate Git directory it has, when all of this holds:
+
+- **It is all inside the directory**, links followed: its Git directory, its checkout, every linked worktree on its record, present or gone, and any repository it borrows objects from. The main checkout borrows no objects from the directory.
+- **It has no address outside it:** no remote, push address or branch setting names a network address, a path outside the directory, or an address that a `url.<base>.insteadOf` or `pushInsteadOf` setting rewrites, the user's own settings included.
+- **It is unrelated to this project:** the main checkout's repository has none of its commits, and none of their parents. Every commit in its object store counts, so also those only a reflog, the stash or nothing at all names. A history that is cut off, as in a shallow clone, cannot show this and keeps the directory, and so does a main checkout that is itself shallow.
+
+A checkout whose `.git` is a file or a link goes by the repository it leads to. The check reads objects, refs, reflogs and the configuration, and runs no filter or hook of the repository. A repository whose configuration includes another file or turns on per-worktree configuration keeps the directory, and so does one where any of this cannot be read or times out.
+
+This is safe because nothing outside the directory can need such a repository and it holds no work on this project's history. What goes with it is what goes with the loose files beside it, which the run removes anyway. As with a clone, a repository elsewhere that borrows objects from it (`--shared` or `--reference`) is not looked for. Files of this project copied into a new repository without its history count as loose files too.
 
 ## Other folders in a session's scratch
 
@@ -50,7 +62,7 @@ The same run lists every directory under `<main checkout>.filer-jobs`, where `.a
 
 The same run lists the scratch the regression workflow and the test-suite runner write in two places, each row with its size, and `--apply` removes the removable ones and records them in the log. A `redgreen-*` directory under the main checkout's `.tmp/` holds a red/green run's snapshot and its `red.log` and `green.log`; it is removable once it was last written more than a day ago and the pid its `owner.json` names, the red/green run that made it, is not running. A run under the main checkout's `.git/test-suites/` is removable when its `run.json` reports the coordinator released it or names a coordinator pid that is dead, and no unfinished attempt's child pid is running; an unreadable `run.json` keeps it. With no `run.json` a run may be starting, so the folder stays until nothing in it was written for 24 hours; this holds for a direct run's folder too. An `impower-suite-direct-*` folder under the main checkout's `.tmp/` holds the logs of one `test-suite.mjs run` and goes by the same `run.json` rule, but only once that file was last written more than a day ago, since the session that ran it reads the logs afterwards. For all three, a process whose command line names the directory, or a process listing that failed, keeps it. A linked worktree's test-suite runs live in its own git dir and go with the worktree.
 
-The web editor and VS Code drivers' folders under the main checkout's `.tmp/` (`impower-measure-*`, `-diagnostics-*`, `-timing-*`, `-line-timing-*`, `-line-timing-out-*`, `-pacing-*`, `-desktop-*`, `-profile-*`, and Playwright's `playwright-artifacts-*` and `playwright_*dev_profile-*`), and the caches `tsx-*` and `node-compile-cache`, which tsx and Node rebuild, go once nothing in them was written for 24 hours and no process names them. A default report folder is one of these, so give a report you mean to keep an `--out`.
+The web editor and VS Code drivers' folders under the main checkout's `.tmp/` (`impower-measure-*`, `-diagnostics-*`, `-timing-*`, `-line-timing-*`, `-line-timing-out-*`, `-pacing-*`, `-desktop-*`, `-profile-*`, and [Playwright's `playwright-artifacts-*` and `playwright_*dev_profile-*`](#folders-of-a-killed-browser)), and the caches `tsx-*` and `node-compile-cache`, which tsx and Node rebuild, go once nothing in them was written for 24 hours and no process names them. A default report folder is one of these, so give a report you mean to keep an `--out`.
 
 Every other entry directly under the main checkout's `.tmp/`, a file or link included, is listed with its size and when anything in it was last written, and `--apply` keeps it: no rule says whose it is, so check it and delete it by hand. The `.gitignore` that keeps `.tmp/` out of Git is not listed. The tooling checks keep nothing here: each has a folder of its own in the system temp folder, below.
 
@@ -61,6 +73,7 @@ These folders serve every checkout, so no worktree's removal takes them. Each ha
 | Folder | Entries | Limit |
 | --- | --- | --- |
 | system temp | `impower-profile-*` (a measuring command's own browser or VS Code profile), `impower-desktop-*` (a VS Code `desktop` run without `--out`), and the drivers' scratch from before it moved into `.tmp/` | 24 hours |
+| system temp | `playwright-artifacts-*` and `playwright_<browser>dev_profile-*`, [the folders of a killed browser](#folders-of-a-killed-browser) | 24 hours |
 | system temp | `impower-check-<pid>-*`, a tooling check's scratch; kept while the check that made it runs | 24 hours |
 | `<system temp>/impower-vscode-test-web/projects` | one folder per port | 24 hours |
 | `<system temp>/impower-vscode-test-web/logs` | `serve-<port>.log`; kept while a server serves that port from the data folder | 24 hours |
@@ -71,6 +84,14 @@ These folders serve every checkout, so no worktree's removal takes them. Each ha
 A check under `.agents/test` keeps all its scratch in that one folder and removes it when it exits, passed or failed (`.agents/test/scripts/fixtures/own-temp.mjs`), so only a stopped check, or one whose folder something still held, leaves one. A repository inside it does not keep it, since the check made it, unless that repository has a worktree outside the folder; a worktree of this or another repository does.
 
 Directories get a row each. Files get one row with their count and total size, plus a row for each file that is kept past its limit or could not be removed. Reservations, waiting rows and every other file in the test-suite folder are never touched. These profiles sit in the system temp folder because, when Windows long paths are off, Chromium's CacheStorage and VS Code's logs stop working under a path as long as a worktree's `.tmp/`. Only the command line reaches the test-suite folder; `IMPOWER_CLEAN_SUITE_ROOT` names another one for a check.
+
+### Folders of a killed browser
+
+Playwright makes a `playwright-artifacts-<6 characters>` folder for each browser it starts and, unless the script names a profile, a `playwright_<browser>dev_profile-<6 characters>` one. They go in the temp folder of the process that starts the browser, and Playwright deletes them when that browser ends normally. When the process is killed, by a `timeout` for one, they stay.
+
+The names are Playwright's, so another project on the computer can make them too. Removing them is still safe: a folder that nothing has written for 24 hours and no process names is a killed run's leftover, whoever started it. A browser's command line names its profile but not its artifacts folder, so the artifacts folder also stays while a browser under Playwright's control runs that started within three minutes of the folder being made, or whose age or the folder's cannot be read.
+
+The drivers, scripts that import them, and `scripts/test-suite.mjs` start their browsers with the checkout's `.tmp/` as the temp folder, where the same rule applies. A script that calls Playwright itself leaves its folders in the system temp folder.
 
 ## Killed review launchers
 
