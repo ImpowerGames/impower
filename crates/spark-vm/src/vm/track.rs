@@ -413,7 +413,13 @@ impl Story {
         });
     }
 
-    /// Notes that the variable whose cell is `cell` was written, which can be a global's.
+    /// Gives the captured variable whose cell is `cell` what it held in another thread, or when a choice was raised. The story writes nothing by it, so the write summary does not hear of it. The changed set does, since a global that is bound to the variable reads another value from then on.
+    pub(super) fn move_variable(&mut self, cell: CellId, value: Value) {
+        self.heap.move_cell(cell, value);
+        self.note_written_cell(cell);
+    }
+
+    /// Notes that the variable whose cell is `cell` holds another value, which can be a global's or one that a global is bound to.
     pub(super) fn note_written_cell(&mut self, cell: CellId) {
         self.tracker.changed(|changed| {
             changed.cells.insert(cell);
@@ -923,6 +929,40 @@ mod tests {
         assert_eq!(changed(&by_script), 1);
         let by_another_call = [Code::get("held"), Code::call_std("put", 1), Code::Pop];
         assert_eq!(changed(&by_another_call), 1);
+    }
+
+    #[test]
+    fn a_snapshot_s_digest_leaves_out_what_was_read_what_changed_and_which_call_made_a_table() {
+        let make = Function::named("make").body(&[
+            Code::get("nothing"),
+            Code::call_std("made", 1),
+            Code::set("t"),
+            Code::Void,
+            Code::Return,
+        ]);
+        let nothing = Function::named("nothing").parameters(&["held"]);
+        let nothing = nothing.body(&[Code::Void, Code::Return]);
+        let idle = [Code::Int(1), Code::call_std("type", 1), Code::Return];
+        let idle = Function::named("idle").body(&idle);
+        let main = returning(&[Code::get("t.n")]);
+        let digest = |tracking, library_calls| {
+            let mut library = library();
+            library.define("made", Builtin::new(made));
+            let functions = [idle.clone(), make.clone(), nothing.clone(), main.clone()];
+            let mut vm = vm_with(&story(&functions), library);
+            vm.track_changes(tracking);
+            for _ in 0..library_calls {
+                call(&mut vm, "idle", &[]);
+            }
+            call(&mut vm, "make", &[]);
+            call(&mut vm, "main", &[]);
+            let snapshot = vm.capture(SnapshotKind::Keyframe);
+            vm.snapshot_digest(snapshot).unwrap()
+        };
+
+        let plain = digest(Tracking::Off, 0);
+        assert_eq!(digest(Tracking::On, 0), plain);
+        assert_eq!(digest(Tracking::On, 3), plain);
     }
 
     #[test]

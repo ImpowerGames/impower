@@ -420,7 +420,7 @@ mod tests {
     }
 
     #[test]
-    fn showing_a_line_puts_no_table_in_the_changed_set() {
+    fn the_line_joined_in_a_shown_table_is_a_write_of_the_story_s_and_no_change() {
         let joined = [
             Code::str("continues"),
             Code::True,
@@ -438,12 +438,14 @@ mod tests {
         let written = [Code::str("b"), Code::run_std("display", 1)];
         let mut vm = vm(&[joined.to_vec(), written.to_vec()]);
         vm.track_changes(Tracking::On);
+        vm.track_writes(Tracking::On);
 
         let (beats, warned) = played(&mut vm);
 
         assert_eq!(texts(&beats), ["a\n", "b\n"]);
         assert_eq!(warned, [NOT_JOINED]);
         assert_eq!(vm.take_changes().tables, []);
+        assert_eq!(vm.take_write_summary().tables.len(), 1);
     }
 
     #[test]

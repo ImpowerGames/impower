@@ -1,3 +1,4 @@
+a-field-found-through-a-metatable-lists-every-table-the-lookup-reached
 a-table-that-has-left-the-story-is-good-to-write-and-to-pass-by-f8e6342d
 a-tracked-call-lists-a-table-however-it-reads-its-contents
 a-tracked-call-lists-every-global-whose-assignment-changes-its-result
