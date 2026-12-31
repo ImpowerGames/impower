@@ -111,7 +111,7 @@ describe("messages about a piece of interface call it a layout (I-3860)", () => 
     [
       "inside a function",
       'function f()\n  layout hud {\n    text "Hi"\n  }\nend\n',
-      "'layout' is a top-level declaration and cannot be written inside a function",
+      coded("declaration-inside-body", { body: "function", declaration: "layout" }),
     ],
     ["within a scene", 'scene start\n  Hi.\n  layout hud {\n    text "Hi"\n  }\nend\n', coded("definition-inside-flow", { keyword: "layout" })],
     [
@@ -119,20 +119,20 @@ describe("messages about a piece of interface call it a layout (I-3860)", () => 
       'scene start\n  if true then\n    layout hud {\n      text "Hi"\n    }\n  end\nend\n',
       coded("definition-inside-flow", { keyword: "layout" }),
     ],
-    ["as a define's parent", "define style.box as layout {\n  color = 1\n}\n", "A layout is declared with its own keyword: `layout NAME { … }`."],
-    ["with no body", "layout hud\n\nscene start\n  Hi.\nend\n", "A layout body goes in braces: `layout NAME { … }`."],
+    ["as a define's parent", "define style.box as layout {\n  color = 1\n}\n", coded("element-in-define", { element: "layout" })],
+    ["with no body", "layout hud\n\nscene start\n  Hi.\nend\n", coded("unbraced-element-body", { keyword: "layout" })],
     [
       "with a header that cannot be read",
       'layout hud: {\n  text "Hi"\n}\n',
-      "This layout header cannot be read past `layout hud`. A layout header is `layout NAME {`",
+      coded("unread-element-header", { keyword: "layout", header: "layout hud", form: "layout NAME {" }),
     ],
     [
       "with its `{` on the next line",
       'layout hud\n{\n  text "Hi"\n}\n',
-      "A layout's `{` goes at the end of its header line: `layout NAME {`.",
+      coded("element-brace-on-later-line", { form: "layout NAME {", keyword: "layout" }),
     ],
-    ["with no `}`", 'layout hud {\n  text "Hi"\n', "This layout is missing its closing `}`"],
-    ["as a define's kind", "define layout.box {\n  color = 1\n}\n", "A layout is declared with its own keyword: `layout NAME { … }`."],
+    ["with no `}`", 'layout hud {\n  text "Hi"\n', coded("unclosed-element-body", { keyword: "layout" })],
+    ["as a define's kind", "define layout.box {\n  color = 1\n}\n", coded("element-in-define", { element: "layout" })],
     ["that `[[open]]` cannot find", "scene start\n  [[open attic]]\n  Hi.\nend\n", coded("unresolved-name", { type: "layout", name: "attic" })],
     [
       "that `[[open … to …]]` cannot find",
@@ -157,7 +157,7 @@ describe("messages about a piece of interface call it a layout (I-3860)", () => 
     ],
     [
       "that lacks the element of a bare parenthetical",
-      'define config.interpreter {\n  fallbacks = { layer = "portrait", channel = "sound", text = "speakerparen" }\n}\n\nscene start\n  A young man (age 18) looks up.\nend\n',
+      'override config.interpreter {\n  fallbacks = { layer = "portrait", channel = "sound", text = "speakerparen" }\n}\n\nscene start\n  A young man (age 18) looks up.\nend\n',
       coded("write-outside-layout", { target: "speakerparen", layout: "action" }),
     ],
   ])("one %s", (_label, source, message) => {
@@ -166,7 +166,7 @@ describe("messages about a piece of interface call it a layout (I-3860)", () => 
   });
 
   test.each(["layout", "component"])("a define of the kind `%s` gets that message alone", (word) => {
-    const message = expect.stringMatching(`^A ${word} is declared with its own keyword`);
+    const message = coded("element-in-define", { element: word });
     const scene = "\n\nscene start\n  Hi.\nend\n";
     expect(messages(`define ${word}.box {\n  color = 1\n}${scene}`)).toEqual([message]);
     expect(messages(`define ${word} {\n  color = 1\n}${scene}`)).toEqual([message]);

@@ -121,7 +121,7 @@ async function advanceBeat(
 
 describe("a box a style draws morphs when a line trades layouts (#3746)", () => {
   test("typed words wait for the box's morph, which starts beside the old layout's departure", async () => {
-    const source = `define config.ui {
+    const source = `override config.ui {
   layouts_initial = { }
 }
 
@@ -138,7 +138,7 @@ define morph.box_screen_on {
 }
 
 replace layout textbox {
-  textbox {
+  talkbox {
     box { image }
     slot { dialogue | action | title | heading | transitional | exchange | led }
   }
@@ -149,16 +149,16 @@ replace layout action {
 }
 
 layout led {
-  led #clear { text }
+  content #clear { text }
 }
 
-define style.textbox {
+override style.textbox {
   transition_property = "opacity, translate, layout"
   transition_duration = "0.2s, 0.14s, 0.2s"
   (@hide) { opacity = 0 }
 }
 
-define style.action {
+override style.action {
   (> content) {
     transition_property = "opacity"
     transition_duration = "0.2s"
@@ -226,7 +226,7 @@ end
   });
 
   test("typed words wait for the box's morph when the box plays no layout transition", async () => {
-    const source = `define config.ui {
+    const source = `override config.ui {
   layouts_initial = { }
 }
 
@@ -243,7 +243,7 @@ define morph.box_screen_on {
 }
 
 replace layout textbox {
-  textbox {
+  talkbox {
     box { image }
     slot { dialogue | action | title | heading | transitional | exchange | led }
   }
@@ -254,10 +254,10 @@ replace layout action {
 }
 
 layout led {
-  led #clear { text }
+  content #clear { text }
 }
 
-define style.action {
+override style.action {
   (> content) {
     transition_property = "opacity"
     transition_duration = "0.2s"
@@ -320,7 +320,7 @@ end
   });
 
   test("a layout whose words show all at once arrives beside the box's morph and the old layout's departure", async () => {
-    const source = `define config.ui {
+    const source = `override config.ui {
   layouts_initial = { }
 }
 
@@ -337,7 +337,7 @@ define morph.box_screen_on {
 }
 
 replace layout textbox {
-  textbox {
+  talkbox {
     box { image }
     slot { dialogue | action | title | heading | transitional | exchange | display }
   }
@@ -348,16 +348,16 @@ replace layout action {
 }
 
 layout display {
-  display #clear { text }
+  content #clear { text }
 }
 
-define style.textbox {
+override style.textbox {
   transition_property = "opacity, translate, layout"
   transition_duration = "0.2s, 0.14s, 0.2s"
   (@hide) { opacity = 0 }
 }
 
-define style.action {
+override style.action {
   (> content) {
     transition_property = "opacity"
     transition_duration = "0.2s"
@@ -432,7 +432,7 @@ end
   });
 
   test("a style that follows the speaker and the layout asks for its picture once", async () => {
-    const source = `define config.ui {
+    const source = `override config.ui {
   layouts_initial = { }
 }
 
@@ -440,7 +440,7 @@ define character.BUNNY {
   name = "BUNNY"
 }
 
-define typewriter.dialogue {
+override typewriter.dialogue {
   letter_pause = 0.04
 }
 
@@ -453,7 +453,7 @@ define morph.box_screen_on {
 }
 
 replace layout textbox {
-  textbox {
+  talkbox {
     box { image }
     slot { dialogue | action | title | heading | transitional | exchange }
   }
@@ -467,13 +467,13 @@ replace layout dialogue {
   content #clear { text }
 }
 
-define style.textbox {
+override style.textbox {
   transition_property = "opacity, translate, layout"
   transition_duration = "0.2s, 0.14s, 0.2s"
   (@hide) { opacity = 0 }
 }
 
-define style.action {
+override style.action {
   (> content) {
     transition_property = "opacity"
     transition_duration = "0.2s"

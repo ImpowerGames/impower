@@ -3,7 +3,7 @@ import { Coordinator } from "../../src/game/core/classes/Coordinator";
 import { undeclaredTargetMessage } from "../../src/game/modules/ui/inspect/UndeclaredTargets";
 import { createHarness, flushMicrotasks } from "./harness/uiTestHarness";
 
-const script = (element: string) => `define config.ui {
+const script = (element: string) => `override config.ui {
   layouts_initial = { "hud" }
 }
 

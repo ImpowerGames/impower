@@ -1,5 +1,6 @@
 import { describe, expect, test } from "vitest";
 import { SparkdownCompiler } from "../../src/compiler/SparkdownCompiler";
+import { coded, reportText } from "../reportText";
 
 interface Diag {
   message: string;
@@ -34,7 +35,7 @@ function compile(source: string): {
   for (const docDiagnostics of Object.values(result.program.diagnostics ?? {})) {
     for (const d of docDiagnostics as any[]) {
       diags.push({
-        message: typeof d.message === "string" ? d.message : d.message?.value,
+        message: reportText(d),
         severity: d.severity,
         startLine: d.range?.start?.line,
         startCharacter: d.range?.start?.character,
@@ -49,10 +50,10 @@ function compile(source: string): {
 const DECLARATIONS = [
   {
     keyword: "layout",
-    name: "form",
-    lines: ["layout form {", '  text "G: {g}"', '  button "Go" @click={ g = 1 }', "}"],
+    name: "sheet",
+    lines: ["layout sheet {", '  text "G: {g}"', '  button "Go" @click={ g = 1 }', "}"],
   },
-  { keyword: "component", name: "card", lines: ["component card {", "  box {", "  }", "}"] },
+  { keyword: "component", name: "panel", lines: ["component panel {", "  box {", "  }", "}"] },
   { keyword: "style", name: "fancy", lines: ["define style.fancy {", '  color = "red"', "}"], offset: 7 },
   { keyword: "animation", name: "wobble", lines: ["define animation.wobble {", "  declare duration = 1", "}"], offset: 7 },
   { keyword: "theme", name: "dusk", lines: ["define theme.dusk {", "  g = 1", "}"], offset: 7 },
@@ -156,7 +157,7 @@ const SHAPES: Record<
 };
 
 const message = (keyword: string) =>
-  `'${keyword}' is a top-level declaration and cannot be written inside a function`;
+  coded("declaration-inside-body", { body: "function", declaration: keyword });
 
 describe("a top-level Sparkle declaration inside a function (I-1405)", () => {
   for (const decl of DECLARATIONS) {

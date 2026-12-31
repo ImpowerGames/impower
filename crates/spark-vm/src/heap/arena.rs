@@ -180,23 +180,16 @@ impl<T> Arena<T> {
         })
     }
 
-    /// Every object the arena holds, to change, with its key, in the order of their slots.
-    pub(crate) fn iter_mut(&mut self) -> impl Iterator<Item = (Key, &mut T)> {
-        self.slots
-            .iter_mut()
-            .zip(0u32..)
-            .filter_map(|(slot, number)| {
-                let key = Key {
-                    slot: number,
-                    generation: slot.generation,
-                };
-                slot.item.as_mut().map(|item| (key, item))
-            })
-    }
-
     /// The key of every object the arena holds, in the order of their slots.
     pub(crate) fn keys(&self) -> Vec<Key> {
         self.iter().map(|(key, _)| key).collect()
+    }
+
+    /// How many bytes the objects whose slots `marked` marks hold, where `bytes` says how many one does.
+    pub(crate) fn bytes_of(&self, marked: &[bool], bytes: impl Fn(&T) -> usize) -> usize {
+        let held = self.slots.iter().zip(marked).filter(|(_, marked)| **marked);
+        let held = held.filter_map(|(slot, _)| slot.item.as_ref());
+        held.map(bytes).fold(0, usize::saturating_add)
     }
 
     /// Frees every object whose slot `kept` does not mark, handing each to `freed` with the key that named it.

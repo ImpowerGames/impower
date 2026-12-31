@@ -12,7 +12,7 @@ define image.PLAIN {
   src = "https://example.com/plain.svg"
 }
 
-define config.ui {
+override config.ui {
   layouts_initial = { }
 }
 `;
@@ -327,29 +327,29 @@ end
   });
 
   for (const swap of [
-    "[[close box]] [[open box to b]]",
+    "[[close panel]] [[open panel to b]]",
   ]) {
     test(`forgets an outer layout's picture when ${swap} takes that layout down and brings it back`, async () => {
-      const h = await start(`layout box {
-  badge { image }
+      const h = await start(`layout panel {
+  ribbon { image }
   slot { a | b }
 }
 layout a { note { text } }
 layout b { word { text } }
 
 scene start
-  [[open box to a]] [[show badge SEAL]] First.
+  [[open panel to a]] [[show ribbon SEAL]] First.
   ${swap} Second.
 end
 `);
       await play(h, "First.");
-      expect(drawn(h, "badge")).toEqual([["SEAL"]]);
-      const [badge] = h.game.module.ui.textElements("badge");
+      expect(drawn(h, "ribbon")).toEqual([["SEAL"]]);
+      const [ribbon] = h.game.module.ui.textElements("ribbon");
       await play(h, "Second.");
-      expect(h.game.module.ui.findIds("badge")).toHaveLength(1);
-      expect(h.game.module.ui.textElements("badge")[0] === badge).toBe(false);
+      expect(h.game.module.ui.findIds("ribbon")).toHaveLength(1);
+      expect(h.game.module.ui.textElements("ribbon")[0] === ribbon).toBe(false);
       expect(saved(h).image).toEqual([]);
-      expect(drawn(h, "badge")).toEqual([]);
+      expect(drawn(h, "ribbon")).toEqual([]);
     });
   }
 
@@ -582,26 +582,26 @@ end
   });
 
   test("keeps the picture of an outer layout that stays while its slot's layouts take turns", async () => {
-    const h = await start(`layout box {
-  badge { image }
+    const h = await start(`layout panel {
+  ribbon { image }
   slot { dialogue | action }
 }
-layout dialogue { content #clear { text } }
-layout action { content #clear { text } }
+replace layout dialogue { content #clear { text } }
+replace layout action { content #clear { text } }
 
 scene start
-  [[open box]] HERO: First.
-  [[show badge SEAL]]
+  [[open panel]] HERO: First.
+  [[show ribbon SEAL]]
   HERO: Second.
   Third.
 end
 `);
     await play(h, "Second.");
-    const badge = h.game.module.ui.findIds("badge");
-    expect(badge).toHaveLength(1);
+    const ribbon = h.game.module.ui.findIds("ribbon");
+    expect(ribbon).toHaveLength(1);
     await play(h, "Third.");
-    expect(h.game.module.ui.findIds("badge")).toEqual(badge);
-    expect(saved(h).image).toEqual(["badge"]);
-    expect(drawn(h, "badge")).toEqual([]);
+    expect(h.game.module.ui.findIds("ribbon")).toEqual(ribbon);
+    expect(saved(h).image).toEqual(["ribbon"]);
+    expect(drawn(h, "ribbon")).toEqual([]);
   });
 });

@@ -43,8 +43,8 @@ function compileUI(source: string): {
 
 describe("layout · named-element tree", () => {
   test("nested elements + scalars + bare markers", () => {
-    const r = compileUI(`layout main {
-  stage {
+    const r = compileUI(`replace layout main {
+  playfield {
     backdrop {
       image "black"
     }
@@ -63,7 +63,7 @@ end
       $type: "layout",
       $name: "main",
       $recursive: true,
-      stage: {
+      playfield: {
         backdrop: { image: "black" },
         portrait: {
           "mask shadow_1": {},
@@ -76,10 +76,10 @@ end
 });
 
 describe("layout · classed element with content", () => {
-  test("`text.h1 \"…\"` splits into key = tag + classes, value = content", () => {
-    const r = compileUI(`layout main {
+  test("`text.big \"…\"` splits into key = tag + classes, value = content", () => {
+    const r = compileUI(`replace layout main {
   column {
-    text.h1 "Sparkle x Pico"
+    text.big "Sparkle x Pico"
     text "plain"
     image
   }
@@ -93,7 +93,7 @@ end
       $name: "main",
       $recursive: true,
       column: {
-        "text h1": "Sparkle x Pico",
+        "text big": "Sparkle x Pico",
         text: "plain",
         image: {},
       },
@@ -101,9 +101,9 @@ end
   });
 
   test("inline attributes are still excised from a classed content line", () => {
-    const r = compileUI(`layout main {
+    const r = compileUI(`replace layout main {
   column {
-    text.h1 #padding=8 "Titled"
+    text.big #padding=8 "Titled"
     button.primary "Go" @click=noop
   }
 }
@@ -112,7 +112,7 @@ end
 `);
     expect(r.errors).toEqual([]);
     expect(r.layout["main"]!["column"]).toEqual({
-      "text h1": "Titled",
+      "text big": "Titled",
       "button primary": "Go",
     });
   });
@@ -135,8 +135,8 @@ end
 
 describe("layout · adjacency content", () => {
   test("`tag \"content\"` puts its content in the context struct", () => {
-    const r = compileUI(`layout main {
-  stage {
+    const r = compileUI(`replace layout main {
+  playfield {
     backdrop {
       image "black"
     }
@@ -146,7 +146,7 @@ scene start
 end
 `);
     expect(r.errors).toEqual([]);
-    expect(r.layout["main"]["stage"]).toEqual({ backdrop: { image: "black" } });
+    expect(r.layout["main"]["playfield"]).toEqual({ backdrop: { image: "black" } });
   });
 });
 
@@ -175,19 +175,19 @@ end
 
 describe("layout · classes", () => {
   test("classes stay in the static struct key; content is the value", () => {
-    const r = compileUI(`layout main {
-  stage {
+    const r = compileUI(`replace layout main {
+  playfield {
     mask.shadow_1
-    text.title "Inventory"
+    text.heading_text "Inventory"
   }
 }
 scene start
 end
 `);
     expect(r.errors).toEqual([]);
-    expect(r.layout["main"]["stage"]).toEqual({
+    expect(r.layout["main"]["playfield"]).toEqual({
       "mask shadow_1": {},
-      "text title": "Inventory",
+      "text heading_text": "Inventory",
     });
   });
 });
@@ -251,7 +251,7 @@ end
 
 describe("component", () => {
   test("component produces $type component", () => {
-    const r = compileUI(`component card {
+    const r = compileUI(`replace component card {
   body {
     content #kind=title {
       text
@@ -284,11 +284,11 @@ end
 
 describe("layout · coexistence", () => {
   test("layout + style + narrative compile together", () => {
-    const r = compileUI(`define style.title {
+    const r = compileUI(`override style.title {
   font_size = "lg"
 }
 layout s {
-  textbox {
+  talkbox {
     content #kind=title {
       text
     }
@@ -300,6 +300,6 @@ scene start
 end
 `);
     expect(r.errors).toEqual([]);
-    expect(r.layout["s"]["textbox"]).toEqual({ content: { text: {} } });
+    expect(r.layout["s"]["talkbox"]).toEqual({ content: { text: {} } });
   });
 });

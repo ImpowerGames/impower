@@ -24,7 +24,7 @@ function main() {
       `${GRAMMAR} and ${GRAMMAR_COPY} declare different rules` +
         ` (only in the first: ${onlyHere.join(", ") || "none"};` +
         ` only in the second: ${onlyThere.join(", ") || "none"}).` +
-        ` Both are generated from definitions/yaml/sparkdown.language-grammar.yaml, sparkdown-luau.language-grammar.yaml and the files of definitions/yaml/grammar/;` +
+        ` Both are generated from the files of definitions/yaml/grammar/;` +
         ` regenerate both with \`${REGENERATE}\` and commit them together.`,
     );
     process.exitCode = 1;

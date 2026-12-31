@@ -15,7 +15,7 @@ replace layout stage {
     image
   }
 }
-layout main {
+replace layout main {
   content.said #kind=dialogue #clear {
     text
   }
@@ -61,7 +61,7 @@ const marked = (h: UIHarness): string[] => {
   return [...counts].filter(([, count]) => count > 0).map(([name]) => name).sort();
 };
 
-const claims = (h: UIHarness): number => (h.game.module.ui as any).timeline._exits.size;
+const claims = (h: UIHarness): number => (h.game.module.ui as any).timeline._exits._exits.size;
 
 const reportedHides = (h: UIHarness) =>
   wire(h.messages).filter(
@@ -335,7 +335,7 @@ end
   });
 
   const claimed = (h: UIHarness): Element[] =>
-    [...(h.game.module.ui as any).timeline._exits].flatMap((exit: any) => exit.elements);
+    [...(h.game.module.ui as any).timeline._exits._exits].flatMap((exit: any) => exit.elements);
 
   const attached = (h: UIHarness, el: any): boolean => {
     const root = (h.game.module.ui as any)._root;
@@ -524,7 +524,7 @@ define style.frame {
   src = "https://example.com/hero.png"
 }
 
-layout main {
+replace layout main {
   first #clear {
     image
   }

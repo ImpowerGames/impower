@@ -1,4 +1,5 @@
 import { MORPH_DEFAULT_FRAME_RATE, type MorphReplay } from "../../morph/types";
+import { report, type Reported } from "../diagnostics/defineDiagnostics.ts";
 import {
   MORPH_CLIP_LIST_FIELDS,
   MORPH_CONDITION_FIELDS,
@@ -7,6 +8,7 @@ import {
   MORPH_LITERAL_LIST_KEYS,
   morphKey,
 } from "../syntax/morphPoseStates";
+import diagnostics from "./morphSchema.diagnostics.ts";
 
 export {
   MORPH_CLIP_LIST_FIELDS,
@@ -102,15 +104,15 @@ export function parseMorphSpan(value: unknown): number | undefined {
 export const MORPH_TRIGGERS = ["appear", "speech", "change"] as const;
 
 export const MORPH_SPEECH_EXCLUDED_TIMING = {
-  delay: "speech decides when its plays start",
-  iterations: "speech decides how many plays there are",
+  delay: "delay-in-speech-morph",
+  iterations: "iterations-in-speech-morph",
 } as const;
 
 export const MORPH_CHANGE_EXCLUDED_TIMING = {
-  iterations: "it plays once each time the options change",
-  direction: "it always plays from the old drawing to the new one",
-  iteration_delay_min: "it plays once each time the options change",
-  iteration_delay_max: "it plays once each time the options change",
+  iterations: "repeat-in-change-morph",
+  direction: "direction-in-change-morph",
+  iteration_delay_min: "repeat-in-change-morph",
+  iteration_delay_max: "repeat-in-change-morph",
 } as const;
 
 export const MORPH_EXCLUDED_TIMING = {
@@ -118,25 +120,33 @@ export const MORPH_EXCLUDED_TIMING = {
   change: MORPH_CHANGE_EXCLUDED_TIMING,
 } as const;
 
-export const MORPH_CHANGE_KEYFRAME_POSITIONS = "A change morph's keyframes hold only `(from)` and `(to)`.";
+export const changeKeyframePositionProblem = (inherited: boolean): Reported =>
+  report(diagnostics[inherited ? "middle-keyframe-in-change-morph-inherited" : "middle-keyframe-in-change-morph"]);
 
-export const MORPH_CHANGE_KEYFRAME_MOVEMENT = "A change morph's keyframes name states, not movement.";
+export const changeKeyframeMovementProblem = (inherited: boolean): Reported =>
+  report(diagnostics[inherited ? "movement-in-change-morph-inherited" : "movement-in-change-morph"]);
 
-export const MORPH_KEYFRAME_OFFSET_GROUP =
-  "A keyframe cannot pose a group named `offset`: in a keyframe `offset` is its position, so this pose is lost. Rename the group in the artwork.";
+export const keyframeOffsetGroupProblem = (inherited: boolean): Reported =>
+  report(diagnostics[inherited ? "keyframe-group-named-offset-inherited" : "keyframe-group-named-offset"]);
 
-export const keyframeItemProblem = (written: string) => {
+export const keyframeItemProblem = (written: string, inherited: boolean): Reported => {
   const qualified = /^([\w-]+)\.([\w-]+)$/.exec(written);
-  return qualified
-    ? `\`${written}\` is not a pose. Write \`${morphKey(qualified[1]!)} { state = "${qualified[2]}" }\`.`
-    : `${written ? `\`${written}\`` : "This entry"} is not a pose. Write a group with its state, such as \`eyes { state = "closed" }\`.`;
+  if (qualified) {
+    return report(diagnostics[inherited ? "bare-state-in-keyframe-inherited" : "bare-state-in-keyframe"], {
+      written,
+      container: morphKey(qualified[1]!),
+      state: qualified[2]!,
+    });
+  }
+  return written
+    ? report(diagnostics[inherited ? "bare-item-in-keyframe-inherited" : "bare-item-in-keyframe"], { written })
+    : report(diagnostics[inherited ? "unposed-entry-in-keyframe-inherited" : "unposed-entry-in-keyframe"]);
 };
 
-export const changeKeyframeEntryProblem = (key: string) =>
-  `\`${key}\` is not a keyframe. Write each keyframe as a position holding its pose, such as \`(from) { eyes { state = "closed" } }\`.`;
+export const changeKeyframeEntryProblem = (key: string, inherited: boolean): Reported =>
+  report(diagnostics[inherited ? "pose-outside-keyframe-inherited" : "pose-outside-keyframe"], { key });
 
-export const keyframeOffsetProblem = (position: string) =>
-  `A keyframe written as \`(${position})\` takes its offset from that position. Remove \`offset\`.`;
+export const keyframeOffsetProblem = (position: string): Reported => report(diagnostics["offset-in-positioned-keyframe"], { position });
 
 export type MorphChangeEnd = "from" | "to";
 
@@ -173,15 +183,16 @@ export function morphChangePoses(morph: Record<string, unknown>): Partial<Record
   return poses;
 }
 
-export const MORPH_CHANGE_UNUSED_REPLAY =
-  "`replay` does not apply to a change morph: it plays once, from the old drawing to the new one. Remove it, or use `trigger = \"appear\"`.";
-
 export const MORPH_SYNCS = ["none", "beep"] as const;
 
 export const MORPH_BEEP_EXCLUDED_TIMING = {
-  iteration_delay_min: "its character's beeps decide when its plays start",
-  iteration_delay_max: "its character's beeps decide when its plays start",
+  iteration_delay_min: "iteration-delay-in-beep-morph",
+  iteration_delay_max: "iteration-delay-in-beep-morph",
 } as const;
+
+type ValueOf<Table> = Table[keyof Table];
+
+export type ExcludedTimingCode = ValueOf<typeof MORPH_SPEECH_EXCLUDED_TIMING> | ValueOf<typeof MORPH_CHANGE_EXCLUDED_TIMING> | ValueOf<typeof MORPH_BEEP_EXCLUDED_TIMING>;
 
 export const MORPH_REPLAY_COUNT_MAX = 1000;
 
@@ -218,10 +229,6 @@ export function readMorphReplayRange(value: unknown): MorphReplay | undefined {
 export const MORPH_CLIP_SPREAD_DEFAULT = 1;
 
 export const MORPH_MIN_DURATION = 0.001;
-
-export const MORPH_DURATION_MINIMUM_PROBLEM = `\`duration\` must be at least ${MORPH_MIN_DURATION} (one millisecond).`;
-
-export const MORPH_SPREAD_PROBLEM = "`spread` is a length in `px` or `0`, such as `spread = \"1px\"` or `spread = \"-0.5px\"`.";
 
 export function parseMorphSpread(value: unknown): number | undefined {
   if (value === 0) return 0;
@@ -329,38 +336,38 @@ const splitArgs = (text: string): string[] =>
 const isFiniteNumberText = (text: string): boolean =>
   /^[-+]?(?:\d+(?:\.\d*)?|\.\d+)(?:e[-+]?\d+)?$/i.test(text);
 
-export function easingProblem(easing: string): string | null {
+export function easingProblem(easing: string): Reported | null {
   const text = easing.trim();
   if ((MORPH_EASING_KEYWORDS as readonly string[]).includes(text)) return null;
   const call = /^([a-z-]+)\((.*)\)$/i.exec(text);
   if (!call) {
-    return `\`"${text}"\` is not an easing. Use ${MORPH_EASING_KEYWORDS.map((k) => `\`"${k}"\``).join(", ")}, \`"cubic-bezier(…)"\`, \`"steps(…)"\` or \`"linear(…)"\`.`;
+    return report(diagnostics["unknown-easing"], { easing: text, easings: MORPH_EASING_KEYWORDS.map((k) => `\`"${k}"\``).join(", ") });
   }
   const [, fn, body] = call;
   const args = splitArgs(body!);
   if (fn === "cubic-bezier") {
     if (args.length !== 4 || !args.every(isFiniteNumberText)) {
-      return "`cubic-bezier()` takes four numbers: `\"cubic-bezier(x1, y1, x2, y2)\"`.";
+      return report(diagnostics["invalid-cubic-bezier"]);
     }
     const [x1, , x2] = args.map(Number);
     if (x1! < 0 || x1! > 1 || x2! < 0 || x2! > 1) {
-      return "The x values of `cubic-bezier()` (the first and third numbers) must be between 0 and 1.";
+      return report(diagnostics["cubic-bezier-x-out-of-range"]);
     }
     return null;
   }
   if (fn === "steps") {
     const [count, position, ...rest] = args;
     if (rest.length > 0 || !count || !/^\d+$/.test(count) || Number(count) < 1) {
-      return "`steps()` takes a whole number of steps of at least 1 and an optional position: `\"steps(3)\"` or `\"steps(3, jump-start)\"`.";
+      return report(diagnostics["invalid-steps"]);
     }
     if (
       position !== undefined &&
       !(MORPH_STEP_POSITIONS as readonly string[]).includes(position)
     ) {
-      return `\`${position}\` is not a step position. Use ${MORPH_STEP_POSITIONS.map((p) => `\`${p}\``).join(", ")}.`;
+      return report(diagnostics["unknown-step-position"], { position, positions: MORPH_STEP_POSITIONS.map((p) => `\`${p}\``).join(", ") });
     }
     if (position === "jump-none" && Number(count) < 2) {
-      return "`steps()` with `jump-none` needs at least 2 steps.";
+      return report(diagnostics["too-few-steps"]);
     }
     return null;
   }
@@ -377,7 +384,7 @@ export function easingProblem(easing: string): string | null {
       );
     return valid
       ? null
-      : "`linear()` takes at least two stops, each a number optionally followed by one or two percentages: `\"linear(0, 0.5 25%, 1)\"`.";
+      : report(diagnostics["invalid-linear-easing"]);
   }
-  return `\`${fn}()\` is not an easing function. Use \`cubic-bezier()\`, \`steps()\` or \`linear()\`.`;
+  return report(diagnostics["unknown-easing-function"], { function: fn! });
 }

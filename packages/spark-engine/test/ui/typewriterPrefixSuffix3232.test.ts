@@ -19,8 +19,8 @@ replace layout stage {
     image
   }
 }
-layout main {
-  textbox {
+replace layout main {
+  talkbox {
     speakerinfo {
       speakername #clear {
         text
@@ -47,7 +47,7 @@ layout phone {
 }
 `;
 
-const QUOTED_DIALOGUE = `define typewriter.dialogue {
+const QUOTED_DIALOGUE = `override typewriter.dialogue {
   prefix = "“"
   suffix = "”"
 }
@@ -185,7 +185,7 @@ define typewriter.whisper {
   });
 
   test("carries a look opened in a prefix across a click and ends it with the suffix", async () => {
-    const closedExtra = `define typewriter.dialogue {
+    const closedExtra = `override typewriter.dialogue {
   prefix = "<color=blue>“"
   suffix = "”</color>"
 }
@@ -202,7 +202,7 @@ define typewriter.whisper {
     expect(nextEvents.map((e) => e.text).join("")).toBe("After.");
     expect(nextEvents.every((e) => e.style?.["text-color"] === undefined)).toBe(true);
 
-    const unclosedExtra = `define typewriter.dialogue {
+    const unclosedExtra = `override typewriter.dialogue {
   prefix = "<color=blue>“"
   suffix = "”"
 }
@@ -234,7 +234,7 @@ define typewriter.whisper {
 
   test("types a speakername pair once and does not retype it when carrying on under the same cue", async () => {
     const extra = `${QUOTED_DIALOGUE}
-define typewriter.speakername {
+override typewriter.speakername {
   prefix = "["
   suffix = "]"
 }
@@ -271,7 +271,7 @@ define typewriter.speakername {
 
   test("types a speakerparen pair round a cue parenthetical", async () => {
     const extra = `${QUOTED_DIALOGUE}
-define typewriter.speakerparen {
+override typewriter.speakerparen {
   prefix = "«"
   suffix = "»"
 }
@@ -304,7 +304,7 @@ define typewriter.speakerparen {
     const source = story(
       `  MC: Hello.\n  MC [whisper]: Secret.`,
       `${QUOTED_DIALOGUE}
-define typewriter.speakername {
+override typewriter.speakername {
   prefix = "["
   suffix = "]"
 }

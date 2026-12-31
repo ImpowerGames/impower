@@ -1,10 +1,11 @@
 import { describe, expect, it } from "vitest";
 import { SparkdownCompiler } from "../../src/compiler/SparkdownCompiler";
+import { coded, reportText } from "../reportText";
 
 const uri = "file:///project/main.sd";
 
 const GREET_MESSAGE =
-  "A function can't be diverted to: call `greet` instead, as `& greet()` on a line of its own or `{greet()}` in a line.";
+  coded("divert-to-function", { name: "greet" });
 
 const compileDiagnostics = (text: string) => {
   const c = new SparkdownCompiler();
@@ -25,7 +26,7 @@ const compileDiagnostics = (text: string) => {
   return (p.diagnostics?.[uri] ?? []).map((d: any) => ({
     severity: d.severity,
     range: d.range,
-    message: typeof d.message === "string" ? d.message : d.message.value,
+    message: reportText(d),
   }));
 };
 
@@ -34,7 +35,7 @@ describe("divert to a function (#1708)", () => {
 
   it("places the error on the divert's line", () => {
     const ds = compileDiagnostics(text);
-    const d = ds.find((x) => x.message.startsWith("A function can't be diverted to: "));
+    const d = ds.find((x) => x.message === GREET_MESSAGE);
     expect(d, JSON.stringify(ds)).toBeDefined();
     expect(d!.severity).toBe(1);
     expect(d!.message).toBe(GREET_MESSAGE);

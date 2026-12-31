@@ -42,7 +42,7 @@ layout hud {
   }
 }
 
-component card {
+replace component card {
   image = "black"
   color = white
   stage = { text "a" }

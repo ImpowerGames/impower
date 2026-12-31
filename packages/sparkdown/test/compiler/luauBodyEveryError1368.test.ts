@@ -3,6 +3,7 @@ import { SparkdownCompiler } from "../../src/compiler/SparkdownCompiler";
 import { DiagnosticSeverity } from "../../src/compiler/types/diagnosticTypes";
 import { officialErrorList } from "./officialSyntax";
 import { messageOf, NOT_SYNTAX } from "./luauSyntaxReadings";
+import { coded } from "../reportText";
 
 const URI = "inmemory:///main.sd";
 
@@ -60,26 +61,26 @@ describe("a Sparkle handler's closure reports every error Luau reports for its b
         .map((e) => e.replace(/^1:(\d+)-1:(\d+)/, "2:$1-2:$2"))
         .sort();
       expect(official.length, "the official parser reports the form").toBeGreaterThan(0);
-      expect(sparkdownErrors(`layout main {\n  button @click={\n    ${line}\n  }\n}\n`)).toEqual(official);
+      expect(sparkdownErrors(`replace layout main {\n  button @click={\n    ${line}\n  }\n}\n`)).toEqual(official);
     });
   }
 
   test('"return 1 2" in a closure', () => {
-    expect(sparkdownErrors(`layout main {\n  button @click={\n    return 1 2\n  }\n}\n`)).toEqual([
+    expect(sparkdownErrors(`replace layout main {\n  button @click={\n    return 1 2\n  }\n}\n`)).toEqual([
       "2:13-2:14 Expected 'end' (to close 'function' at line 2), got '2'",
     ]);
   });
 
   test('"local s = \\"abc" in a closure is reported once', () => {
-    const errors = sparkdownErrors('layout main {\n  button @click={ local s = "abc }\n}\n');
+    const errors = sparkdownErrors('replace layout main {\n  button @click={ local s = "abc }\n}\n');
     expect(errors.filter((e) => e.endsWith("Malformed string; did you forget to finish it?")), errors.join("\n")).toHaveLength(1);
   });
 
   const closure = (body: string) =>
-    `store a, g, x = 0, 0, 0\nlayout form {\n  button "Go" @click={\n    ${body}\n  }\n}\n`;
+    `store a, g, x = 0, 0, 0\nlayout desk {\n  button "Go" @click={\n    ${body}\n  }\n}\n`;
   const LAYOUT_OPEN =
-    "1:0-1:13 This layout is missing its closing `}`. Without it, every line up to the next `scene` or `branch`, line that starts with `end`, `else`, `elseif` or `case`, or the end of the file is read as part of this layout.";
-  const HANDLER_OPEN = "2:21-2:22 This handler is missing its closing `}`.";
+    `1:0-1:13 ${coded("unclosed-element-body", { keyword: "layout" })}`;
+  const HANDLER_OPEN = `2:21-2:22 ${coded("unclosed-handler")}`;
   const MISSING_AT_BRACE = "4:2-4:3 Expected identifier when parsing expression, got '}'";
   test.each([
     ["a, g = 1,", [MISSING_AT_BRACE]],
@@ -100,7 +101,7 @@ describe("a Sparkle handler's closure reports every error Luau reports for its b
   });
 
   test('"a:" on the closure\'s line names only the `}`', () => {
-    expect(sparkdownErrors(`layout main {\n  button @click={ a: }\n}\n`)).toEqual([
+    expect(sparkdownErrors(`replace layout main {\n  button @click={ a: }\n}\n`)).toEqual([
       "1:21-1:22 Expected identifier when parsing method name, got '}'",
     ]);
   });
@@ -118,7 +119,7 @@ describe("an alternator's arm in these bodies is reported as in a function (I-13
     });
   }
   test("a handler closure", () => {
-    expect(sparkdownErrors(`layout main {\n  button @click={\n    ${ARM}\n  }\n}\n`)).toEqual([`2:28-2:29 ${MISSING}`]);
+    expect(sparkdownErrors(`replace layout main {\n  button @click={\n    ${ARM}\n  }\n}\n`)).toEqual([`2:28-2:29 ${MISSING}`]);
   });
 });
 

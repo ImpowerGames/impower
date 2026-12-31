@@ -1,6 +1,6 @@
 import { describe, expect, test } from "vitest";
 import { SparkdownCompiler } from "../../src/compiler/SparkdownCompiler";
-import { reportText } from "../reportText";
+import { coded, isCoded, reportText } from "../reportText";
 
 interface Diag {
   message: string;
@@ -56,8 +56,8 @@ function readDiags(program: {
 const errors = (source: string) =>
   compile(source).diags.filter((d) => d.severity === 1);
 
-const MISSING_CLOSE = "This define is missing its closing `}`";
-const HEADER = "define header";
+const MISSING_CLOSE = coded("unclosed-define");
+const HEADER = "unread-define-header";
 
 describe("define without its `}`", () => {
   test("an unclosed define before a store is an error on its header", () => {
@@ -101,7 +101,7 @@ describe("define without its `}`", () => {
   test("a define header with no body is an error", () => {
     const errs = errors("define character.X\n\nHi.\nscene start\nend\n");
     expect(errs.map((e) => e.message)).toContain(
-      "A define's body goes in braces: `define KIND.NAME [as PARENT] { … }`.",
+      coded("unbraced-define-body"),
     );
   });
 });
@@ -121,7 +121,7 @@ describe("define header", () => {
     const errs = errors(source);
     const header = errs.filter((e) => e.message.includes(HEADER));
     expect(header).toHaveLength(1);
-    expect(header[0]!.message).toContain("cannot be read past `define character.hero`");
+    expect(header[0]!.message).toBe(coded(HEADER, { header: "define character.hero" }));
     expect(header[0]!.startLine).toBe(0);
     expect(header[0]!.startCharacter).toBe(0);
     expect(header[0]!.endLine).toBe(0);
@@ -137,7 +137,7 @@ describe("define header", () => {
     ].join("\n");
     const header = errors(source).filter((e) => e.message.includes(HEADER));
     expect(header).toHaveLength(1);
-    expect(header[0]!.message).toContain("cannot be read past `define character.hero as companion`");
+    expect(header[0]!.message).toBe(coded(HEADER, { header: "define character.hero as companion" }));
     expect(header[0]!.startLine).toBe(0);
   });
 
@@ -151,7 +151,7 @@ describe("define header", () => {
     ].join("\n");
     const errs = errors(source).filter((e) => e.message.includes("define"));
     expect(errs).toHaveLength(1);
-    expect(errs[0]!.message).toBe("A define's body goes in braces: `define KIND.NAME [as PARENT] { … }`.");
+    expect(errs[0]!.message).toBe(coded("unbraced-define-body"));
     expect(errs[0]!.startLine).toBe(0);
   });
 
@@ -167,7 +167,7 @@ describe("define header", () => {
     ].join("\n");
     const errs = errors(source);
     expect(errs).toHaveLength(1);
-    expect(errs[0]!.message).toBe("A define's `{` goes at the end of its header line: `define KIND.NAME [as PARENT] {`.");
+    expect(errs[0]!.message).toBe(coded("define-brace-on-later-line"));
     expect(errs[0]!.startLine).toBe(1);
     expect(errs[0]!.startCharacter).toBe(0);
   });
@@ -186,7 +186,7 @@ describe("define header", () => {
     ].join("\n");
     const header = errors(source).filter((e) => e.message.includes(HEADER));
     expect(header).toHaveLength(1);
-    expect(header[0]!.message).toContain("cannot be read past `define character.X`");
+    expect(header[0]!.message).toBe(coded(HEADER, { header: "define character.X" }));
     expect(header[0]!.startLine).toBe(2);
   });
 });
@@ -210,8 +210,7 @@ describe("define header the grammar cannot read", () => {
     test(`${label} is reported on the header, not as a missing \`}\``, () => {
       const errs = errors(source);
       expect(errs).toHaveLength(1);
-      expect(errs[0]!.message).toContain(`This define header cannot be read past \`${readable}\``);
-      expect(errs[0]!.message).toContain("A–Z, a–z, 0–9 and `_`");
+      expect(errs[0]!.message).toBe(coded(HEADER, { header: readable }));
       expect(errs[0]!.startLine).toBe(0);
       expect(errs[0]!.startCharacter).toBe(0);
       expect(errs[0]!.endCharacter).toBe(readable.length);
@@ -227,7 +226,7 @@ describe("define name", () => {
     ]) {
       const errs = errors(source);
       expect(errs).toHaveLength(1);
-      expect(errs[0]!.message).toContain("This define has no name");
+      expect(errs[0]!.message).toBe(coded("unnamed-define"));
       expect(errs[0]!.startLine).toBe(0);
     }
   });
@@ -241,17 +240,13 @@ describe("define name", () => {
   };
   for (const [label, [source, token]] of Object.entries(unreadable)) {
     test(`${label} is reported at the token, not as a missing name`, () => {
-      const errs = errors(source).filter((e) =>
-        e.message.includes("cannot be a define name"),
-      );
+      const errs = errors(source).filter((e) => isCoded(e.message, "invalid-define-name"));
       expect(errs).toHaveLength(1);
-      expect(errs[0]!.message).toContain(
-        `\`${token}\` cannot be a define name`,
-      );
+      expect(errs[0]!.message).toBe(coded("invalid-define-name", { name: token }));
       expect(errs[0]!.startLine).toBe(0);
       expect(errs[0]!.startCharacter).toBe("define ".length);
       expect(
-        errors(source).some((e) => e.message.includes("This define has no name")),
+        errors(source).some((e) => e.message === coded("unnamed-define")),
       ).toBe(false);
     });
   }
@@ -275,7 +270,7 @@ describe("a script with a define error still compiles", () => {
 
 describe("valid define forms stay clean", () => {
   const cases: Record<string, string> = {
-    "one-line define": 'define color.red { value = "#13171f" }\nscene start\n  Hi.\nend\n',
+    "one-line define": 'override color.red { value = "#13171f" }\nscene start\n  Hi.\nend\n',
     "empty body": "define character.X {}\nscene start\n  Hi.\nend\n",
     "one-line body": 'define character.X { name = "X", store trust = 0 }\nscene start\n  Hi.\nend\n',
     "brace body": 'define character.hero {\n  name = "Hero"\n  store trust = 0\n}\nscene start\n  Hi.\nend\n',
@@ -373,6 +368,6 @@ describe("define diagnostics across incremental edits", () => {
       seen.push(...incremental);
     }
     expect(seen.some((m) => m.includes(MISSING_CLOSE))).toBe(true);
-    expect(seen.some((m) => m.includes("cannot be read past `define character.hero`"))).toBe(true);
+    expect(seen.some((m) => m.includes(coded(HEADER, { header: "define character.hero" })))).toBe(true);
   });
 });

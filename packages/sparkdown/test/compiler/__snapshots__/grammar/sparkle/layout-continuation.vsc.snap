@@ -93,7 +93,7 @@ text.source.sparkdown [0..854]
  ├─ meta.layout.luau [138..154]
  │   └─ meta.embedded.block.luau [138..154]
  │       ├─ punctuation.whitespace.sd [138..140]: "  "
- │       ├─ entity.name.type.class.view.sd [140..146]: "column"
+ │       ├─ keyword.other.component.builtin.name.sd [140..146]: "column"
  │       ├─ punctuation.definition.class.sd [146..147]: "."
  │       ├─ entity.name.type.class.view.sd [147..152]: "panel"
  │       ├─ punctuation.whitespace.sd [152..153]: " "
@@ -108,7 +108,7 @@ text.source.sparkdown [0..854]
  │   └─ meta.embedded.block.luau [164..176]
  │       ├─ punctuation.whitespace.optional.sd [164..170]: "      "
  │       ├─ punctuation.definition.class.sd [170..171]: "."
- │       └─ entity.name.type.class.view.sd [171..176]: "title"
+ │       └─ entity.name.type.class.view.sd [171..176]: "brand"
  ├─ Newline [176..177]: "\n"
  ├─ meta.layout.luau [177..209]
  │   └─ meta.embedded.block.luau [177..209]
@@ -152,7 +152,7 @@ text.source.sparkdown [0..854]
  ├─ meta.layout.luau [265..272]
  │   └─ meta.embedded.block.luau [265..272]
  │       ├─ punctuation.whitespace.sd [265..269]: "    "
- │       └─ entity.name.type.class.view.sd [269..272]: "row"
+ │       └─ keyword.other.component.builtin.name.sd [269..272]: "row"
  ├─ Newline [272..273]: "\n"
  ├─ meta.layout.luau [273..296]
  │   └─ meta.embedded.block.luau [273..296]
@@ -358,7 +358,7 @@ text.source.sparkdown [0..854]
  ├─ meta.layout.luau [594..603]
  │   └─ meta.embedded.block.luau [594..603]
  │       ├─ punctuation.whitespace.sd [594..596]: "  "
- │       ├─ entity.name.type.class.view.sd [596..601]: "stage"
+ │       ├─ entity.name.type.class.view.sd [596..601]: "board"
  │       ├─ punctuation.whitespace.sd [601..602]: " "
  │       └─ punctuation.definition.template-expression.begin.sd [602..603]: "{"
  ├─ Newline [603..604]: "\n"
@@ -487,7 +487,7 @@ text.source.sparkdown [0..854]
  │   └─ meta.embedded.block.luau [794..805]
  │       ├─ punctuation.whitespace.optional.sd [794..800]: "      "
  │       ├─ punctuation.definition.class.sd [800..801]: "."
- │       └─ entity.name.type.class.view.sd [801..805]: "item"
+ │       └─ entity.name.type.class.view.sd [801..805]: "pack"
  ├─ Newline [805..806]: "\n"
  ├─ meta.component.luau [806..820]
  │   └─ meta.embedded.block.luau [806..820]

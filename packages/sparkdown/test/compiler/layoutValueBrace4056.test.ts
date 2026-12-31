@@ -225,7 +225,7 @@ describe("one rule reads every `{…}` value (I-4056)", () => {
   test("a `#clear` in a stream's template is marked alone, on either side of a `{…}` value", () => {
     const marked = (part: string) => {
       const { messages, marked } = compile(`stream { template #kind=dialogue { text ${part} } }`);
-      return marked.filter((_, i) => messages[i]!.includes("`#clear` has no effect inside a stream"));
+      return marked.filter((_, i) => messages[i] === coded("ignored-stream-clear"));
     };
     expect(marked("#gap={gap} #clear")).toEqual(["#clear"]);
     expect(marked("#clear={gap} #width=5")).toEqual(["#clear={gap}"]);
@@ -327,7 +327,7 @@ describe("a value that is still being typed (I-4056)", () => {
     ["row #gap={gap[1", ["Expected ']' (to close '[' at line 4), got 'text'"]],
     ["image #image={gap", ["Expected the end of the expression, got 'text'"]],
   ])("`%s` gives the lines after it the errors %j", (line, expected) => {
-    expect(compile(line).elsewhere.filter((message) => !/^unclosed-prop-value$|is missing its closing `}`\./.test(message))).toEqual(expected);
+    expect(compile(line).elsewhere.filter((message) => !/^unclosed-(?:prop-value|layout-block|element-body)/.test(message))).toEqual(expected);
   });
 
   test.each([

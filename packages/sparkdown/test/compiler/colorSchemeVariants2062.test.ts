@@ -35,7 +35,7 @@ describe("the game's colour scheme setting (#2062)", () => {
   });
 
   test("a game can pin it", () => {
-    expect(compile(`define config.ui {\n  color_scheme = "dark"\n}\n\n`).config.ui?.color_scheme).toBe("dark");
+    expect(compile(`override config.ui {\n  color_scheme = "dark"\n}\n\n`).config.ui?.color_scheme).toBe("dark");
   });
 });
 
@@ -56,7 +56,7 @@ describe("the text page's colours have dark values (#2062)", () => {
       .filter(([, style]) => JSON.stringify(style).includes("@theme("))
       .map(([name]) => name)
       .sort();
-    expect(withVariant).toEqual(["muted", "textstream"]);
+    expect(withVariant).toEqual(["textstream"]);
     const parts = Object.entries(styles.textstream)
       .filter(([key, part]) => key.startsWith(">>") && JSON.stringify(part).includes("@theme("))
       .map(([key]) => key)

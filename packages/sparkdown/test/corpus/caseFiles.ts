@@ -154,6 +154,21 @@ const checkSaves = (
   }
 };
 
+const snapshotsIn = (step: Step): readonly string[] =>
+  "snapshot" in step ? [step.snapshot] : step.op === "snapshotsSize" ? step.snapshots : [];
+
+const checkNeeds = (index: number, id: string, needs: readonly string[], named: ReadonlySet<string>): void => {
+  needs.forEach((need, at) => {
+    const before = needs[at - 1];
+    if (!named.has(need)) {
+      throw new Error(`Record ${index + 1} of ${id} lists the snapshot ${need}, and no earlier record gave that name.`);
+    }
+    if (before !== undefined && !(before < need)) {
+      throw new Error(`Record ${index + 1} of ${id} lists the snapshot ${need} after ${before}, and a record lists the snapshots one needs once each in the order of their names.`);
+    }
+  });
+};
+
 const checkSnapshots = (id: string, steps: readonly Step[], expected: readonly StepRecord[]): void => {
   const named = new Set<string>();
   const proposed = new Set<string>();
@@ -178,15 +193,13 @@ const checkSnapshots = (id: string, steps: readonly Step[], expected: readonly S
       take(index, record.snapshot, step.as);
     } else if (step.op === "history" && record.op === "history") {
       record.beats.forEach((beat, at) => take(index, beat.snapshot, `${step.as}-${at + 1}`));
-    } else if (
-      (step.op === "restore" ||
-        step.op === "releaseSnapshot" ||
-        step.op === "snapshotDigest" ||
-        step.op === "toSaveAt" ||
-        step.op === "canSaveAt") &&
-      !named.has(step.snapshot)
-    ) {
-      throw new Error(`Step ${index + 1} of ${id} names the snapshot ${step.snapshot}, and no earlier record gave that name.`);
+    }
+    const unnamed = snapshotsIn(step).find((name) => !named.has(name));
+    if (unnamed !== undefined) {
+      throw new Error(`Step ${index + 1} of ${id} names the snapshot ${unnamed}, and no earlier record gave that name.`);
+    }
+    if (record.op === "snapshotNeeds") {
+      checkNeeds(index, id, record.needs ?? [], named);
     }
   });
 };
@@ -381,6 +394,18 @@ const checkRefs = (id: string, steps: readonly Step[], expected: readonly StepRe
       if (name !== null && named.get(name) !== argument.kind) {
         throw new Error(`Step ${index + 1} of ${id} passes the ${argument.kind} ${name}, and no earlier record gave a ${argument.kind} that name.`);
       }
+    }
+    if (step.op === "setEntry" && named.get(step.table) !== "table") {
+      throw new Error(`Step ${index + 1} of ${id} writes the table ${step.table}, and no earlier record gave a table that name.`);
+    }
+    if (step.op === "takeChanges" && step.table !== undefined && record.op === "takeChanges") {
+      if (named.has(step.table)) {
+        throw new Error(`Step ${index + 1} of ${id} names a table ${step.table}, and an earlier record gave that name.`);
+      }
+      if (!record.tables.includes(step.table)) {
+        throw new Error(`Step ${index + 1} of ${id} names a table ${step.table}, and its record does not list it.`);
+      }
+      named.set(step.table, "table");
     }
     for (const set of readSetsOf(record)) {
       for (const table of set?.tables ?? []) {

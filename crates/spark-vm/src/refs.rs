@@ -215,6 +215,7 @@ impl Named {
             | Value::String(_)
             | Value::Text(_)
             | Value::Tuple(_)
+            | Value::Tag(_)
             | Value::Userdata(_)
             | Value::VarPtr(_) => None,
         }
@@ -324,6 +325,7 @@ impl Refs {
             | Value::Symbol(_)
             | Value::Builtin(_)
             | Value::Iterator(_)
+            | Value::Tag(_)
             | Value::Userdata(_)
             | Value::VarPtr(_) => Scalar::Nil,
         };
@@ -446,8 +448,17 @@ impl Refs {
     /// ```
     pub fn entries(&mut self, heap: &Heap, table: TableRefId) -> Option<Vec<TableEntry>> {
         let held = heap.table(self.table(heap, table)?)?;
+        Some(self.listed(heap, held.entries()))
+    }
+
+    /// `entries` as they leave the VM, as [`Refs::entries`] lists those of a table.
+    pub(crate) fn listed(
+        &mut self,
+        heap: &Heap,
+        held: impl IntoIterator<Item = (Value, Value)>,
+    ) -> Vec<TableEntry> {
         let mut entries = Vec::new();
-        for (key, value) in held.entries() {
+        for (key, value) in held {
             let key = if let Value::Number(number) = key {
                 EntryKey::Number(number)
             } else if let Value::String(string) = key
@@ -460,7 +471,7 @@ impl Refs {
             let value = self.ref_of(heap, value);
             entries.push(TableEntry { key, value });
         }
-        Some(entries)
+        entries
     }
 
     /// Writes one entry of a table as the story could have: `value` under `key`, where a nil value removes the entry. The next snapshot, the write summary and the changed set all hear of the write.
@@ -502,7 +513,10 @@ impl Refs {
         let key = match key {
             EntryKey::Number(number) if number.is_nan() => return Err(SetEntryError::NanKey),
             EntryKey::Number(number) => Value::Number(*number),
-            EntryKey::String(bytes) => Value::String(heap.intern(bytes)),
+            EntryKey::String(bytes) => {
+                let key = heap.try_intern(bytes);
+                Value::String(key.map_err(|_| SetEntryError::OutOfMemory)?)
+            }
         };
         let value = heap.value_of_literal(value);
         let written = heap.table_mut(table);
@@ -587,7 +601,9 @@ mod tests {
     use super::{
         Argument, EntryKey, FunctionId, Refs, Scalar, SetEntryError, TableRefId, ValueRef,
     };
-    use crate::heap::{Closure, Heap, NativeIterator, Table, TableId, Tracking, Userdata};
+    use crate::heap::{
+        Closure, Heap, Marker, NativeIterator, Table, TableId, Trace, Tracking, Userdata,
+    };
     use crate::literal::{Literal, LiteralEntry, LiteralTable};
     use crate::native::BuiltinId;
     use crate::story_part::StoryPart;
@@ -995,20 +1011,28 @@ mod tests {
         assert_eq!(heap.collect(&refs), 3);
     }
 
+    /// The references a caller holds, and a table that a snapshot of the story before holds.
+    struct Snapshot<'refs>(&'refs Refs, TableId);
+
+    impl Trace for Snapshot<'_> {
+        fn trace(&self, marker: &mut Marker<'_>) {
+            self.0.trace(marker);
+            marker.table(self.1);
+        }
+    }
+
     #[test]
     fn a_table_of_the_story_before_is_stale_though_a_snapshot_still_keeps_it() {
         let mut heap = Heap::new();
         let mut refs = Refs::new();
         let before = table(&mut heap);
-        let captured = heap.version_of(before).unwrap();
-        heap.retain_version(captured);
         let id = given(&mut refs, &heap, before);
         let handed = ValueRef::Table(id);
         assert!(refs.hold(&heap, &handed));
         let one = EntryKey::Number(1.0);
 
         refs.begin_story();
-        heap.collect(&refs);
+        heap.collect(&Snapshot(&refs, before));
 
         assert!(heap.table(before).is_some());
         assert_eq!(refs.table(&heap, id), None);
@@ -1066,13 +1090,11 @@ mod tests {
         let Value::Table(outer) = heap.table_of(held) else {
             panic!("a table was made")
         };
-        let captured = heap.version_of(outer).unwrap();
-        heap.retain_version(captured);
         let before = given(&mut refs, &heap, outer);
         let listed_before = refs.entries(&heap, before).unwrap();
 
         refs.begin_story();
-        heap.collect(&refs);
+        heap.collect(&Snapshot(&refs, outer));
         assert_eq!(refs.entries(&heap, before), None);
         let after = given(&mut refs, &heap, outer);
         let listed = refs.entries(&heap, after).unwrap();

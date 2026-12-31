@@ -11,8 +11,8 @@ const drive = async (h: any, instant = true) => {
 };
 
 describe("close and open of the SAME layout in one beat", () => {
-  const SOURCE = `layout main {
-  textbox {
+  const SOURCE = `replace layout main {
+  talkbox {
     content #kind=dialogue #clear {
       text
     }
@@ -47,14 +47,14 @@ end
 });
 
 describe("two opens inside the same outer layout in one beat", () => {
-  const SOURCE = `layout main {
-  textbox {
+  const SOURCE = `replace layout main {
+  talkbox {
     content #kind=dialogue #clear {
       text
     }
   }
 }
-layout box {
+layout panel {
   slot { hud | menu }
 }
 layout hud {
@@ -65,7 +65,7 @@ layout menu {
 }
 
 scene start
-  [[open box to hud using fade over 0.5s]] [[open box to menu]]
+  [[open panel to hud using fade over 0.5s]] [[open panel to menu]]
   Hello.
 end
 `;
@@ -79,8 +79,8 @@ end
     h.reset();
     await drive(h, false);
 
-    expect(ui._mountedLayouts.has("box/menu")).toBe(true);
-    expect(ui._mountedLayouts.has("box/hud")).toBe(false);
+    expect(ui._mountedLayouts.has("panel/menu")).toBe(true);
+    expect(ui._mountedLayouts.has("panel/hud")).toBe(false);
     expect(ui._mountedLayouts.has("main")).toBe(true);
   });
 });

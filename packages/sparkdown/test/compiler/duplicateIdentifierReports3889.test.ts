@@ -2,6 +2,7 @@ import { describe, expect, test, vi } from "vitest";
 import type { SparkProgram } from "../../src/compiler/types/programTypes";
 import { MAIN_URI, programCompiler, programSession } from "../program/programHarness";
 import { coded, reportText } from "../reportText";
+import { duplicateIdentifierMessage } from "../../src/inkjs/compiler/Parser/ParsedHierarchy/DuplicateIdentifier";
 
 const OTHER_URI = "inmemory:///other.sd";
 
@@ -30,7 +31,7 @@ const compiled = (texts: string | Record<string, string>, seeded = false): strin
 };
 
 const duplicate = (at: string, name: string, kind: string, line: number, script = "main") =>
-  `${at} Duplicate identifier \`${name}\`. A ${kind} named \`${name}\` already exists on line ${line} of '${script}'`;
+  `${at} ${duplicateIdentifierMessage(name, kind, `line ${line} of '${script}'`)}`;
 
 const builtin = (at: string, name: string) =>
   `${at} Duplicate identifier \`${name}\`. A builtin define named \`${name}\` already exists`;
@@ -76,8 +77,7 @@ describe.each(MODES)("a builtin's name in an %s compile", (_mode, seeded) => {
   });
 
   test("a duplicate named after a builtin type that is no global gives no warning beside the error", () => {
-    const warning =
-      "0:6-0:12 'script' is a reserved builtin type/namespace. The bare name now refers to this variable, which will break 'script.<member>' access — rename this variable.";
+    const warning = `0:6-0:12 ${coded("builtin-type-name", { name: "script" })}`;
     expect(compiled(`const script = 1\nconst script = 2\n${START}`, seeded).sort()).toEqual([
       warning,
       duplicate("1:6-1:12", "script", "const", 1),

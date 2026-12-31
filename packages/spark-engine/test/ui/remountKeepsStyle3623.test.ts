@@ -9,18 +9,18 @@ import {
 } from "./harness/uiTestHarness";
 import { setGlobal } from "@impower/sparkdown/test/vmReads";
 
-const SOURCE = `define config.ui {
+const SOURCE = `override config.ui {
   layouts_initial = { main }
 }
 
 store flag = true
 
-layout main {
+replace layout main {
   content #kind=title {
     text
   }
   if flag then
-    badge {
+    ribbon {
       image
     }
     note {
@@ -73,14 +73,14 @@ describe("an element rebuilt by an if change in Play (#3623)", () => {
     });
     await h.ready;
     const ui: any = h.game.module.ui;
-    await ui.style.update("badge", { color: "red" });
-    await ui.attributes.update("badge", { "data-x": "1" });
+    await ui.style.update("ribbon", { color: "red" });
+    await ui.attributes.update("ribbon", { "data-x": "1" });
     const savedStyle = structuredClone(ui._state.style);
     const savedAttributes = structuredClone(ui._state.attributes);
     await setFlag(h, false);
     h.reset();
     await setFlag(h, true);
-    const [rebuilt] = ui.findIds("badge");
+    const [rebuilt] = ui.findIds("ribbon");
     const afterRebuild = written(h, rebuilt);
     expect(afterRebuild.style).toMatchObject({ color: "red" });
     expect(afterRebuild.attributes).toMatchObject({ "data-x": "1" });
@@ -88,7 +88,7 @@ describe("an element rebuilt by an if change in Play (#3623)", () => {
     expect(ui._state.attributes).toEqual(savedAttributes);
     h.reset();
     await h.reconnect();
-    const [reconnected] = ui.findIds("badge");
+    const [reconnected] = ui.findIds("ribbon");
     const afterReconnect = written(h, reconnected);
     expect(afterRebuild.style["color"]).toBe(afterReconnect.style["color"]);
     expect(afterRebuild.attributes["data-x"]).toBe(afterReconnect.attributes["data-x"]);
@@ -104,7 +104,7 @@ describe("an element rebuilt by an if change in Play (#3623)", () => {
     const ui: any = h.game.module.ui;
     await ui.style.update("title", { color: "blue" });
     await ui.attributes.update("title", { "data-y": "2" });
-    await ui.style.update("badge", { color: "red" });
+    await ui.style.update("ribbon", { color: "red" });
     await setFlag(h, false);
     h.reset();
     await setFlag(h, true);
@@ -113,7 +113,7 @@ describe("an element rebuilt by an if change in Play (#3623)", () => {
   });
 });
 
-const ENTRY_IF_SOURCE = `define config.ui {
+const ENTRY_IF_SOURCE = `override config.ui {
   layouts_initial = { main }
 }
 
@@ -127,14 +127,14 @@ define character.BUNNY {
 
 store flag = true
 
-layout main {
+replace layout main {
   thread {
     stream {
       template.bubble #kind=dialogue {
         text
         if flag then
           continue_indicator { text }
-          badge { text }
+          ribbon { text }
         end
       }
     }
@@ -147,7 +147,7 @@ scene start
 end
 `;
 
-const STREAM_IF_SOURCE = `define config.ui {
+const STREAM_IF_SOURCE = `override config.ui {
   layouts_initial = { main }
 }
 
@@ -161,13 +161,13 @@ define character.BUNNY {
 
 store flag = true
 
-layout main {
+replace layout main {
   thread {
     if flag then
       stream {
         template.bubble #kind=dialogue {
           text
-          badge { text }
+          ribbon { text }
         }
       }
     end
@@ -198,30 +198,30 @@ const styleOf = (h: UIHarness, target: string) =>
 
 type EntryStyles = [Record<string, string> | null, Record<string, string> | null];
 
-async function rebuildStream(source: string, badges: EntryStyles) {
+async function rebuildStream(source: string, ribbons: EntryStyles) {
   const h = createHarness(source, 0, { reactive: true, beforeConnect: playing });
   await h.ready;
   const ui: any = h.game.module.ui;
   h.jumpToFlow("start");
-  for (const badge of badges) {
+  for (const ribbon of ribbons) {
     await playNextDialogue(h);
-    if (badge) {
-      await ui.style.updateWaiting("badge", badge);
+    if (ribbon) {
+      await ui.style.updateWaiting("ribbon", ribbon);
     }
   }
   expect(ui.streams.entries("main")).toHaveLength(2);
-  const played = styleOf(h, "badge");
+  const played = styleOf(h, "ribbon");
   const fresh = createHarness(source, 0, {
     reactive: true,
     beforeConnect: playing,
     loadCheckpoint: h.game.save(),
   });
   await fresh.ready;
-  const loaded = styleOf(fresh, "badge");
+  const loaded = styleOf(fresh, "ribbon");
   await setFlag(h, false);
   h.reset();
   await setFlag(h, true);
-  return { played, loaded, rebuilt: styleOf(h, "badge") };
+  return { played, loaded, rebuilt: styleOf(h, "ribbon") };
 }
 
 describe("an element rebuilt by an if change inside stream entries in Play (#3623)", () => {
@@ -231,20 +231,20 @@ describe("an element rebuilt by an if change inside stream entries in Play (#362
     ["only the older entry styled", [{ color: "green" }, null]],
   ] as [string, EntryStyles][])(
     "gets back only its own entry's saved style, as Play showed it (%s)",
-    async (_, badges) => {
-      const { played, rebuilt } = await rebuildStream(ENTRY_IF_SOURCE, badges);
-      const expected = badges.map((badge) => badge ?? {});
+    async (_, ribbons) => {
+      const { played, rebuilt } = await rebuildStream(ENTRY_IF_SOURCE, ribbons);
+      const expected = ribbons.map((ribbon) => ribbon ?? {});
       expect(played).toEqual(expected);
       expect(rebuilt).toEqual(expected);
     },
   );
 
   test("a whole stream inside the if block comes back as Play showed it and a load draws it", async () => {
-    const badges: EntryStyles = [{ color: "green", opacity: "0.5" }, { color: "red" }];
-    const { played, loaded, rebuilt } = await rebuildStream(STREAM_IF_SOURCE, badges);
-    expect(played).toEqual(badges);
-    expect(loaded).toEqual(badges);
-    expect(rebuilt).toEqual(badges);
+    const ribbons: EntryStyles = [{ color: "green", opacity: "0.5" }, { color: "red" }];
+    const { played, loaded, rebuilt } = await rebuildStream(STREAM_IF_SOURCE, ribbons);
+    expect(played).toEqual(ribbons);
+    expect(loaded).toEqual(ribbons);
+    expect(rebuilt).toEqual(ribbons);
   });
 
   test("gets back the attributes written to every entry", async () => {
@@ -254,13 +254,13 @@ describe("an element rebuilt by an if change inside stream entries in Play (#362
     h.jumpToFlow("start");
     await playNextDialogue(h);
     await playNextDialogue(h);
-    await ui.attributes.update("badge", { "data-x": "1" });
+    await ui.attributes.update("ribbon", { "data-x": "1" });
     await setFlag(h, false);
     h.reset();
     await setFlag(h, true);
-    const badges = ui.findElements("badge");
-    expect(badges).toHaveLength(2);
-    expect(badges.map((el: any) => written(h, el.id).attributes["data-x"])).toEqual(["1", "1"]);
+    const ribbons = ui.findElements("ribbon");
+    expect(ribbons).toHaveLength(2);
+    expect(ribbons.map((el: any) => written(h, el.id).attributes["data-x"])).toEqual(["1", "1"]);
   });
 
   test.each([
@@ -280,12 +280,12 @@ describe("an element rebuilt by an if change inside stream entries in Play (#362
       for (const mark of marks) {
         await playNextDialogue(h);
         if (mark) {
-          ui.setWaitingIndicator("badge", mark);
+          ui.setWaitingIndicator("ribbon", mark);
         }
       }
       await flushMicrotasks(20);
       const presence = (harness: UIHarness) =>
-        ui.findElements("badge").map((el: any) => written(harness, el.id).attributes["data-presence"] ?? null);
+        ui.findElements("ribbon").map((el: any) => written(harness, el.id).attributes["data-presence"] ?? null);
       expect(presence(h)).toEqual(expected);
       await setFlag(h, false);
       h.reset();
@@ -320,13 +320,13 @@ describe("an element rebuilt by an if change inside stream entries in Play (#362
     h.jumpToFlow("start");
     await playNextDialogue(h);
     await playNextDialogue(h);
-    await ui.style.update("badge", { color: "purple" });
-    expect(styleOf(h, "badge")).toEqual([{ color: "purple" }, { color: "purple" }]);
+    await ui.style.update("ribbon", { color: "purple" });
+    expect(styleOf(h, "ribbon")).toEqual([{ color: "purple" }, { color: "purple" }]);
     const saved = Object.values(ui._state.streams ?? {}).flatMap((stream: any) => Object.values(stream.styles ?? {}));
-    expect(saved.filter((styles: any) => styles["badge"])).toEqual([]);
+    expect(saved.filter((styles: any) => styles["ribbon"])).toEqual([]);
     await setFlag(h, false);
     h.reset();
     await setFlag(h, true);
-    expect(styleOf(h, "badge")).toEqual([{}, {}]);
+    expect(styleOf(h, "ribbon")).toEqual([{}, {}]);
   });
 });

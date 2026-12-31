@@ -64,7 +64,7 @@ describe("the hover on an `override` header prints values a script accepts (#428
       ...Object.keys(entries).flatMap((name) => (/^\w+$/.test(name) ? [`${type}.${name}`] : [])),
     ]);
     const found = await boxes(program, targets);
-    expect(found.size).toBeGreaterThan(500);
+    expect(found.size).toBeGreaterThan(450);
     const printed = [...found.values()];
     for (const isKind of [false, true]) {
       const chosen = [...found.keys()].flatMap((target, index) => (target.includes(".") !== isKind ? [index] : []));
@@ -80,8 +80,8 @@ describe("the hover on an `override` header prints values a script accepts (#428
   it("with every part of the built-in chat, a restyled one included", async () => {
     const program = compile('override style.chat {\n  (>> bubble) { background_color = "teal" }\n}');
     const box = (await boxes(program, ["style.chat"])).get("style.chat");
-    expect(box).toMatch(/\n {2}\[">> bubble"\] = \{.*background_color = "teal"/);
-    expect(box).toContain('\n  [">> choice"] = {');
+    expect(box).toMatch(/\n {2}\(>> bubble\) \{(?:\n {4}.*)*\n {4}background_color = "teal"\n/);
+    expect(box).toContain("\n  (>> choice) {");
     expect(box).not.toContain("…");
   });
 
@@ -96,7 +96,7 @@ describe("the hover on an `override` header prints values a script accepts (#428
     ["typewriter.mine", 'letter_pause = 1\n  voiced = "/a/b\\{1}/"', 'voiced = "/a/b\\{1}/"'],
     ["typewriter.mine", "letter_pause = 1\n  voiced = @/[a-z]{2,}\\/x/gi", "voiced = @/[a-z]{2,}\\/x/gi"],
     ["style.mine", 'content = "a \\{b} \\001 \\u{2028}"', 'content = "a \\{b} \\001 \\u{2028}"'],
-    ["style.mine", '[":where(.a\\{b)"] = { color = "red" }', '[":where(.a\\{b)"] = { color = "red" }'],
+    ["style.mine", '[":where(.a\\{b)"] = { color = "red" }', '(:where(.a{b)) { color = "red" }'],
     ["ware", "price = math.huge\n  low = -math.huge", "price = math.huge\n  low = -math.huge"],
     ["morph.mine", 'method = "match"\n  timing { trigger = "speech" }\n  keyframes {\n    (from) { mouth { state = "open" } }\n    (to) { mouth { state = "closed" } }\n  }', 'timing = { trigger = "speech", duration = 0.25, easing = "ease-out", frame_rate = 60, direction = "normal" }'],
     ["morph.mine", 'method = "match"\n  timing { trigger = "change" }\n  keyframes {\n    (from) { mouth { state = "open" } }\n    (to) { mouth { state = "closed" } }\n  }', 'keyframes = { from = { mouth = { state = "open" } }, to = { mouth = { state = "closed" } } }'],

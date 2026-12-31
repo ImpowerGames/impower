@@ -45,8 +45,24 @@ fn bytes_of(digits: &str) -> Vec<u8> {
     bytes.collect::<Result<_, _>>().unwrap()
 }
 
-/// The code that pushes the value a case writes as `token`.
-fn operand(token: &str) -> Code {
+/// The code that pushes the value a case writes as `token`, where `d:` and fields with commas between them is a table of those.
+fn operand(token: &str) -> Vec<Code> {
+    let Some(fields) = token.strip_prefix("d:") else {
+        return vec![constant(token)];
+    };
+    let fields = fields
+        .split(',')
+        .map(|field| field.split_once('=').unwrap());
+    let mut code: Vec<Code> = fields
+        .flat_map(|(key, value)| [Code::str(key), constant(value)])
+        .collect();
+    let pairs = u32::try_from(code.len() / 2).unwrap();
+    code.push(Code::MakeTable { pairs });
+    code
+}
+
+/// The instruction that pushes the value a case writes as `token`, which is no table of fields.
+fn constant(token: &str) -> Code {
     match token {
         "nil" => Code::Nil,
         "true" => Code::True,
@@ -101,7 +117,7 @@ fn shown(context: &mut NativeContext<'_>) -> Result<usize, NativeFault> {
             shown.join(" ")
         }
     };
-    let line = context.string(line.as_bytes());
+    let line = context.string(line.as_bytes())?;
     context.push(line);
     Ok(1)
 }
@@ -113,8 +129,9 @@ fn answers(calls: &[&str]) -> Vec<String> {
         let mut tokens = call.split(' ');
         let name = tokens.next().unwrap();
         let mut code = vec![Code::get(name)];
-        code.extend(tokens.map(operand));
-        let passed = u16::try_from(code.len()).unwrap();
+        let operands: Vec<Vec<Code>> = tokens.map(operand).collect();
+        let passed = u16::try_from(operands.len() + 1).unwrap();
+        code.extend(operands.into_iter().flatten());
         code.extend([
             Code::call_std("pcall", passed),
             Code::call_std("shown", 1),
@@ -176,5 +193,5 @@ fn a_library_function_gives_what_the_official_luau_vm_gives_for_every_recorded_c
         .map(|((call, recorded), given)| format!("{call} {given}, and Luau {recorded}"))
         .collect();
     assert_eq!(differences, Vec::<String>::new());
-    assert!(cases.len() > 2300, "{} cases", cases.len());
+    assert!(cases.len() > 10_800, "{} cases", cases.len());
 }

@@ -9,7 +9,7 @@ import { createDOMHarness, flushMicrotasks, type DOMHarness } from "./domTestHar
 type Scheme = "light" | "dark";
 
 const config = (colorScheme: string, layouts = `{ "textstream" }`) =>
-  `define config.ui {\n  layouts_initial = ${layouts}\n  color_scheme = "${colorScheme}"\n}\n`;
+  `override config.ui {\n  layouts_initial = ${layouts}\n  color_scheme = "${colorScheme}"\n}\n`;
 
 const STORY = `
 scene start
@@ -237,7 +237,7 @@ describe("only the page roles change between schemes (#2062)", () => {
     const variants = [...css.matchAll(/#game \.([a-z_]+) \{/g)]
       .map((m) => m[1]!)
       .filter((name) => (block(css, `#game .${name} {`) ?? "").includes("data-color-scheme"));
-    expect([...new Set(variants)].sort()).toEqual(["muted", "textstream"]);
+    expect([...new Set(variants)].sort()).toEqual(["textstream"]);
   });
 
   test("the engine's stream to the player, apart from random request ids, is the same whichever scheme the preview simulates", async () => {
@@ -261,7 +261,7 @@ describe("only the page roles change between schemes (#2062)", () => {
     "an author's ink with its own dark variant, written with %s, puts the variant after its base colour",
     async (spelling) => {
       const h = await mount(
-        `${config("system")}${STORY}\ndefine style.textstream {\n  ${spelling} = "red50"\n  (@theme(dark)) {\n    ${spelling} = "red90"\n  }\n}\n`,
+        `${config("system")}${STORY}\noverride style.textstream {\n  ${spelling} = "red50"\n  (@theme(dark)) {\n    ${spelling} = "red90"\n  }\n}\n`,
         1,
       );
       const body = block(stylesheet(h), "#game#game .textstream {") ?? "";
@@ -274,7 +274,7 @@ describe("only the page roles change between schemes (#2062)", () => {
   );
 
   test("an author's own ink applies in both schemes", async () => {
-    const h = await mount(`${config("system")}${STORY}\ndefine style.textstream {\n  text_color = "red50"\n}\n`, 1);
+    const h = await mount(`${config("system")}${STORY}\noverride style.textstream {\n  text_color = "red50"\n}\n`, 1);
     const css = stylesheet(h);
     expect(paletteVariable(resolveRole(css, "ink", "color", "light", "#game#game"))).toBe(getThemeVariableName("color", "red50"));
     expect(paletteVariable(resolveRole(css, "ink", "color", "dark", "#game#game"))).toBe(getThemeVariableName("color", "red50"));

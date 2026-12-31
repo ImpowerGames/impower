@@ -8,7 +8,7 @@ import {
 } from "./harness/uiTestHarness";
 import { setGlobal } from "@impower/sparkdown/test/vmReads";
 
-const SOURCE = `define config.ui {
+const SOURCE = `override config.ui {
   layouts_initial = { main }
 }
 
@@ -18,9 +18,9 @@ define image.SEAL {
 
 store flag = true
 
-layout main {
+replace layout main {
   if flag then
-    badge {
+    ribbon {
       image
     }
     note {
@@ -72,17 +72,17 @@ describe("an element rebuilt by an if change in Play (#3567)", () => {
     });
     await h.ready;
     await play(h, {
-      image: { badge: [{ control: "show", assets: ["SEAL"] }] },
+      image: { ribbon: [{ control: "show", assets: ["SEAL"] }] },
       text: { note: [{ text: "Kept." }] },
     });
-    expect(writes(h, "ui/write-image", "badge").length).toBeGreaterThan(0);
+    expect(writes(h, "ui/write-image", "ribbon").length).toBeGreaterThan(0);
     await setFlag(h, false);
     h.reset();
     await setFlag(h, true);
-    const [badge] = h.game.module.ui.findIds("badge");
+    const [ribbon] = h.game.module.ui.findIds("ribbon");
     expect(writes(h, "ui/write-text", "note")).toHaveLength(1);
-    const images = writes(h, "ui/write-image", "badge").filter(
-      (m: any) => !m.params.elements || m.params.elements.includes(badge),
+    const images = writes(h, "ui/write-image", "ribbon").filter(
+      (m: any) => !m.params.elements || m.params.elements.includes(ribbon),
     );
     expect(images.at(-1)?.params.instructions).toHaveLength(1);
   });

@@ -8,8 +8,8 @@ import { createDOMHarness, flushMicrotasks, installJSDOM } from "./domTestHarnes
 
 let beatNumber = 0;
 
-const script = (dialogue: string) => `layout main {
-  textbox {
+const script = (dialogue: string) => `replace layout main {
+  talkbox {
     ${dialogue}
   }
 }

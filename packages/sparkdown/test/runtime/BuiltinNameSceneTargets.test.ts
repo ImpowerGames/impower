@@ -42,6 +42,13 @@ function messagesOf(program: { diagnostics?: Record<string, any[]> }) {
     .map((d) => (reportText(d)));
 }
 
+function redefinitionsOf(program: { diagnostics?: Record<string, any[]> }) {
+  return Object.values(program.diagnostics ?? {})
+    .flat()
+    .map(({ code }) => code)
+    .filter((code) => /^redefin/.test(code));
+}
+
 function collisionsOf(program: { diagnostics?: Record<string, any[]> }) {
   return Object.values(program.diagnostics ?? {})
     .flat()
@@ -51,15 +58,15 @@ function collisionsOf(program: { diagnostics?: Record<string, any[]> }) {
       start: d.range.start,
       end: d.range.end,
     }))
-    .sort((a, b) => (a.message < b.message ? -1 : a.message > b.message ? 1 : 0));
+    .sort((a, b) => a.start.line - b.start.line || a.start.character - b.start.character);
 }
 
 const SCENE_MESSAGE = (name: string) =>
   coded("builtin-global-name", { name });
 const DIVERT_MESSAGE = (name: string) =>
-  `\`${name}\` is a builtin global, so this divert binds to it and cannot reach a scene, branch, or label named \`${name}\``;
+  coded("divert-to-builtin-global", { name });
 const DIVERT_WARNING = (name: string) =>
-  `\`${name}\` is a builtin global; unless the \`${name}\` this divert reads holds a divert target when it runs, the divert binds to the builtin and cannot reach a scene, branch, or label named \`${name}\``;
+  coded("divert-by-builtin-global", { name });
 
 describe("targets named after prelude entries that are not runtime globals", () => {
   test.for(["main", "loading", "red", "title", "text", "assets"])(
@@ -114,7 +121,7 @@ store i = 0
 
 describe("the markers still make references to the builtins resolve", () => {
   test("`game.loading.percent` and `config.assets.predict_distance` compile clean", () => {
-    const program = compileUnseeded(`layout loading {
+    const program = compileUnseeded(`replace layout loading {
   body {
     text "Loading {game.loading.percent}% ahead {config.assets.predict_distance}"
   }
@@ -132,7 +139,7 @@ end
   });
 
   test("a bare instance name is not a global: `assets.predict_distance` warns", () => {
-    const program = compileUnseeded(`layout loading {
+    const program = compileUnseeded(`replace layout loading {
   body {
     text "Ahead {assets.predict_distance}"
   }
@@ -164,6 +171,7 @@ scene start
 
 end
 `);
+    expect(redefinitionsOf(program)).toEqual(["redefined-builtin"]);
     expect(program.chunks).toBeTruthy();
     expect(messagesOf(program).filter((m) => m.includes("Duplicate identifier"))).toEqual([]);
     expect(messagesOf(program).filter((m) => isUnresolved(m))).toEqual([]);
@@ -180,6 +188,7 @@ scene start
 
 end
 `);
+    expect(redefinitionsOf(program)).toEqual(["redefined-builtin"]);
     const listing = programListing(program.chunks);
     expect(listing.some((line) => /^SetVar \$color_red\b/.test(line))).toBe(true);
     expect(listing.join("\n")).not.toContain("$color_$color_red");
@@ -208,6 +217,7 @@ scene a
 
 end
 `);
+    expect(redefinitionsOf(program)).toEqual(["redefined-builtin"]);
     expect(program.chunks).toBeTruthy();
     expect(messagesOf(program).filter((m) => m.includes("Duplicate identifier"))).toEqual([]);
   });
@@ -297,6 +307,7 @@ scene game
 
 end
 `);
+    expect(redefinitionsOf(program)).toEqual(["redefined-builtin"]);
     expect(collisionsOf(program).map((c) => c.message)).toEqual([
       DIVERT_MESSAGE("game"),
       SCENE_MESSAGE("game"),
@@ -341,6 +352,7 @@ scene start
   end
 end
 `);
+    expect(redefinitionsOf(program)).toEqual(["redefined-builtin"]);
     expect(collisionsOf(program)).toEqual([
       {
         message: DIVERT_MESSAGE("game"),
@@ -478,7 +490,7 @@ end
     expect(reports.map((d) => [d.severity, d.range.start])).toEqual([
       [1, { line: 10, character: 7 }],
     ]);
-    expect(String(reports[0].message?.value)).toBe(DIVERT_MESSAGE("game"));
+    expect(reportText(reports[0])).toBe(DIVERT_MESSAGE("game"));
   });
 
   test("a local declared after the divert in the same flow is a warning, not silence", () => {

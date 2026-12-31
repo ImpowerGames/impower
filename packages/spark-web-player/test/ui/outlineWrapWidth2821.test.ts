@@ -33,14 +33,14 @@ const KINDS = [
 
 const AUTHOR_STYLES = {
   "no author style": () => "",
-  "percentage side padding": (kind: string) => `define style.${kind} {
+  "percentage side padding": (kind: string) => `override style.${kind} {
   (> content) {
     padding_left = "15%"
     padding_right = "5%"
   }
 }
 `,
-  "a tall parent that centres its text": (kind: string) => `define style.${kind} {
+  "a tall parent that centres its text": (kind: string) => `override style.${kind} {
   (> content) {
     height = "500px"
     display = "flex"
@@ -51,7 +51,7 @@ const AUTHOR_STYLES = {
 `,
 };
 
-const ROW_STYLE = `define style.dialogue {
+const ROW_STYLE = `override style.dialogue {
   (> content) {
     height = "300px"
     display = "flex"
@@ -62,7 +62,7 @@ const ROW_STYLE = `define style.dialogue {
 }
 `;
 
-const TWO_PAIRS = `layout main {
+const TWO_PAIRS = `replace layout main {
   column.pair {
     stroke "First words"
     text "First words"
@@ -75,8 +75,8 @@ scene start
 end
 `;
 
-const TITLE_AND_SUBTITLE = `layout main {
-  column.card {
+const TITLE_AND_SUBTITLE = `replace layout main {
+  column.tile {
     stroke "Title words"
     text "Title words"
     text "Subtitle words"
@@ -187,13 +187,13 @@ test("two outlined texts in one parent each keep their own outline", async () =>
 }, 60_000);
 
 test("an outline stays on its own text when a text without an outline follows", async () => {
-  const { strokes, texts } = await drawn(TITLE_AND_SUBTITLE, ".card", DESKTOP);
+  const { strokes, texts } = await drawn(TITLE_AND_SUBTITLE, ".tile", DESKTOP);
   expect(texts.map((letters) => letters.length)).toEqual([10, 13]);
   expect(strokes).toEqual(texts.slice(0, 1));
 }, 60_000);
 
 test("an offset an author gives the outline is kept", async () => {
-  const style = `define style.stroke {
+  const style = `override style.stroke {
   top = "4px"
   left = "6px"
 }

@@ -13,7 +13,7 @@ const createsNamed = (h: UIHarness, tag: string): any[] =>
 describe("inline props on generic elements", () => {
   test("static #prop becomes an inline style on the create message", async () => {
     const h = createHarness(
-      `layout main {
+      `replace layout main {
   row #gap=20 #background_color=darkred {
     text "A"
   }
@@ -33,9 +33,9 @@ describe("inline props on generic elements", () => {
 
   test("a dotted class and inline props coexist on the same element", async () => {
     const h = createHarness(
-      `layout main {
+      `replace layout main {
   column.panel #gap=16 #background_color=navy {
-    text.title "Hi"
+    text.heading_text "Hi"
   }
 }
 `,
@@ -52,7 +52,7 @@ describe("inline props on generic elements", () => {
       "background_color": "navy",
     });
     const title = createsNamed(h, "text").find(
-      (m) => String(m.params?.name) === "text title",
+      (m) => String(m.params?.name) === "text heading_text",
     );
     expect(title).toBeTruthy();
   });
@@ -63,7 +63,7 @@ describe("inline props on generic elements", () => {
 function setbg()
   bg = "green"
 end
-layout main {
+replace layout main {
   box #background_color={bg} {
     text "C"
   }

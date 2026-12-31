@@ -3,10 +3,13 @@ sparkdown [0..270]
  │   ├─ LuauLayout_begin [0..7]
  │   │   ├─ LuauLayout_begin_c1 0
  │   │   │   └─ OptionalWhitespace 0
- │   │   ├─ LuauLayout_begin_c2 [0..6]
+ │   │   ├─ LuauLayout_begin_c2 0
+ │   │   ├─ LuauLayout_begin_c3 0
+ │   │   ├─ LuauLayout_begin_c4 [0..6]
  │   │   │   └─ LuauLayoutKeyword [0..6]: "layout"
- │   │   └─ LuauLayout_begin_c3 [6..7]
- │   │       └─ OptionalWhitespace [6..7]: " "
+ │   │   ├─ LuauLayout_begin_c5 [6..7]
+ │   │   │   └─ OptionalWhitespace [6..7]: " "
+ │   │   └─ LuauLayout_begin_c6 7
  │   ├─ LuauLayout_content [7..269]
  │   │   ├─ LuauLayoutNameHeader [7..11]
  │   │   │   ├─ LuauLayoutNameHeader_begin [7..10]
@@ -25,7 +28,7 @@ sparkdown [0..270]
  │   │       │   ├─ LuauSparkleElement [15..267]
  │   │       │   │   ├─ LuauSparkleElement_begin [15..18]
  │   │       │   │   │   └─ LuauSparkleElement_begin_c1 [15..18]
- │   │       │   │   │       └─ LuauSparkleElementName [15..18]: "row"
+ │   │       │   │   │       └─ BuiltinComponentName [15..18]: "row"
  │   │       │   │   ├─ LuauSparkleElement_content [18..267]
  │   │       │   │   │   ├─ LuauSparkleElementAssign [18..19]
  │   │       │   │   │   │   └─ LuauSparkleElementAssign_c1 [18..19]
@@ -62,9 +65,9 @@ sparkdown [0..270]
  │   │       │   │   │       │   │   │               │   └─ EventAttributeOperator [38..39]: "@"
  │   │       │   │   │       │   │   │               ├─ LuauSparkleEventAttribute_c2 [39..44]
  │   │       │   │   │       │   │   │               │   └─ EventAttributeName [39..44]: "click"
- │   │       │   │   │       │   │   │               ├─ LuauSparkleEventAttribute_c4 [44..45]
+ │   │       │   │   │       │   │   │               ├─ LuauSparkleEventAttribute_c3 [44..45]
  │   │       │   │   │       │   │   │               │   └─ EqualOperator [44..45]: "="
- │   │       │   │   │       │   │   │               └─ LuauSparkleEventAttribute_c6 [45..53]
+ │   │       │   │   │       │   │   │               └─ LuauSparkleEventAttribute_c4 [45..53]
  │   │       │   │   │       │   │   │                   └─ LuauSparkleEventHandler [45..53]
  │   │       │   │   │       │   │   │                       └─ LuauSparkleEventHandler_c1 [45..53]
  │   │       │   │   │       │   │   │                           └─ LuauSparkleEventHandlerName [45..53]: "use_item"

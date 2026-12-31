@@ -48,13 +48,13 @@ const notFound = (name: string) => `target not found: \`-> ${name}\``;
 const variable = (name: string) =>
   `Since \`${name}\` is a variable, it shouldn't be preceded by '->' here.`;
 const callInstead = (name: string) =>
-  `A function can't be diverted to: call \`${name}\` instead, as \`& ${name}()\` on a line of its own or \`{${name}()}\` in a line.`;
+  coded("divert-to-function", { name });
 const captured = (name: string) =>
-  `\`${name}\` is a builtin global, so this divert binds to it and cannot reach a scene, branch, or label named \`${name}\``;
+  coded("divert-to-builtin-global", { name });
 const ending = "Can't use '-> DONE' or '-> END' as variable divert targets";
 const hint = (name: string) =>
   `Can't use a divert target like that. Did you intend to call \`-> ${name}\` as a function: \`likeThis()\`, or check the read count: \`likeThis\`, with no arrows?`;
-const REFUSED = "Initial value must be a number, string, boolean, or reference";
+const REFUSED = coded("unreadable-property-value");
 const SCENE_CLASH: Problem = [
   "error",
   "",
@@ -189,7 +189,7 @@ describe("a divert target as a definition's value is one error, from its arrow (
     const text = define("character.bob", "declare goes = 1", "goes = -> nowhere");
     expect(sorted(reported(text))).toEqual(
       sorted([
-        ["error", placeOf(2, 2, "goes"), "Duplicate identifier `goes`. A property named `goes` already exists on line 2"],
+        ["error", placeOf(2, 2, "goes"), coded("repeated-property", { name: "goes", line: 2 })],
         ["error", placeOf(2, 12, "nowhere"), notFound("nowhere")],
       ]),
     );

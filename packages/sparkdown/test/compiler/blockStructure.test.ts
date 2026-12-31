@@ -1,7 +1,7 @@
 import { describe, expect, test } from "vitest";
 import type { SparkProgram } from "../../src/compiler/types/programTypes";
 import { MAIN_URI, programCompiler } from "../program/programHarness";
-import { reportText } from "../reportText";
+import { coded, reportText } from "../reportText";
 
 interface Diag {
   message: string;
@@ -37,12 +37,12 @@ function compile(source: string) {
 const errors = (source: string) =>
   compile(source).diags.filter((d) => d.severity === 1);
 
-const MISSING_CLOSE = /\bThis \w+ is missing its closing `}`/;
-const UNREADABLE = /\bThis \w+ header cannot be read past/;
+const MISSING_CLOSE = /unclosed-(?:define|element-body|field-block|layout-block)/;
+const UNREADABLE = /unread-(?:define|element)-header/;
 
 const FORMS = [
-  { kind: "layout", keyword: "layout", name: "main", header: "layout main", body: "  box {\n  }" },
-  { kind: "component", keyword: "component", name: "card", header: "component card(t)", body: "  box {\n  }" },
+  { kind: "layout", keyword: "layout", name: "hall", header: "layout hall", body: "  box {\n  }" },
+  { kind: "component", keyword: "component", name: "tile", header: "component tile(t)", body: "  box {\n  }" },
 ] as const;
 
 const article = (word: string) => (/^[aeiou]/.test(word) ? "an" : "a");
@@ -60,7 +60,7 @@ describe("a block without its `}`", () => {
         (d) => d.severity === 1 && MISSING_CLOSE.test(d.message),
       );
       expect(missing).toHaveLength(1);
-      expect(missing[0]!.message).toContain(`this ${form.keyword}`);
+      expect(missing[0]!.message).toBe(coded("unclosed-element-body", { keyword: form.keyword }));
       expect(missing[0]).toMatchObject({
         startLine: 0,
         startCharacter: 0,
@@ -74,7 +74,7 @@ describe("a block without its `}`", () => {
   }
 
   test("an unclosed layout that runs into a scene is an error", () => {
-    const source = "layout main {\n  box {\n  }\n\n-> s\nscene s\nHi.\nend\n";
+    const source = "replace layout main {\n  box {\n  }\n\n-> s\nscene s\nHi.\nend\n";
     const missing = errors(source).filter((e) => MISSING_CLOSE.test(e.message));
     expect(missing).toHaveLength(1);
     expect(missing[0]!.startLine).toBe(0);
@@ -101,11 +101,8 @@ describe("a block without its `}`", () => {
       "end",
       "",
     ].join("\n");
-    const layout = errors(source).filter((e) =>
-      e.message.startsWith("This layout is missing its closing `}`"),
-    );
+    const layout = errors(source).filter((e) => e.message === coded("unclosed-element-body", { keyword: "layout" }));
     expect(layout).toHaveLength(1);
-    expect(layout[0]!.message).toContain("`scene` or `branch`, line that starts with `end`, `else`, `elseif` or `case`");
     expect(layout[0]).toMatchObject({
       startLine: 0,
       startCharacter: 0,
@@ -128,7 +125,7 @@ describe("text a block header cannot read", () => {
           UNREADABLE.test(e.message),
         );
         expect(unreadable).toHaveLength(1);
-        expect(unreadable[0]!.message).toContain(`\`${readable}\``);
+        expect(unreadable[0]!.message).toContain(`"header":"${readable}"`);
         expect(unreadable[0]).toMatchObject({
           startLine: 0,
           startCharacter: 0,
@@ -244,7 +241,7 @@ describe("block diagnostics across incremental edits", () => {
   test("match a cold compile as a layout's `}` is deleted and added", () => {
     const seen = run(
       [
-        "layout main {",
+        "replace layout main {",
         "  box {",
         "  }",
         "}",
@@ -260,8 +257,8 @@ describe("block diagnostics across incremental edits", () => {
         ["  }\n}\n", "  }\n"],
         ["Trust is", "Now trust is"],
         ["  }\n", "  }\n}\n"],
-        ["layout main {", "layout main junk {"],
-        ["layout main junk {", "layout main {"],
+        ["replace layout main {", "layout main junk {"],
+        ["layout main junk {", "replace layout main {"],
       ],
     );
     expect(seen.some((m) => MISSING_CLOSE.test(m))).toBe(true);

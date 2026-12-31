@@ -10,7 +10,7 @@ async function render(src: string) {
 
 describe("dom semantic elements", () => {
   test("interactive builtins render as their real HTML tags", async () => {
-    const h = await render(`layout main {
+    const h = await render(`replace layout main {
   link "Home"
   button "Go"
   label "Name"
@@ -26,7 +26,7 @@ describe("dom semantic elements", () => {
   });
 
   test("lists render as real ul/ol/li", async () => {
-    const h = await render(`layout main {
+    const h = await render(`replace layout main {
   list {
     item "Alpha"
     item "Beta"
@@ -46,28 +46,21 @@ describe("dom semantic elements", () => {
     expect(ol!.children.length).toBe(1);
   });
 
-  test("quote/citation are tags; inline styling is CLASSES, not tags", async () => {
-    const h = await render(`layout main {
+  test("quote/citation are tags; the marks in a text are spans", async () => {
+    const h = await render(`replace layout main {
   quote {
     text "Quoted."
     citation "- Someone"
   }
   strong "important"
   emphasis "stressed"
-  text.bold "bold"
-  text.italic "italic"
-  text.underline "u"
-  text.strikethrough "s"
-  text.code "x = 1"
-  text.kbd "Ctrl"
+  text "<b>bold</b> <i>italic</i> <u>u</u> <s>s</s>"
+  text.sample "x = 1"
+  text.keys "Ctrl"
   kbd "Esc"
   h2 "Heading"
   small "fine print"
   paragraph "Prose."
-  text.highlight "highlit"
-  text.deleted "gone"
-  text.inserted "added"
-  text.abbreviation "HTML"
 }
 `);
     expect(h.overlay.querySelector("blockquote")).toBeTruthy();
@@ -95,28 +88,20 @@ describe("dom semantic elements", () => {
         `<${tag}> should no longer be a builtin tag`,
       ).toBeNull();
     }
-    for (const cls of [
-      "bold",
-      "italic",
-      "underline",
-      "strikethrough",
-      "code",
-      "kbd",
-      "highlight",
-      "deleted",
-      "inserted",
-      "abbreviation",
-    ]) {
+    for (const cls of ["sample", "keys"]) {
       expect(
         h.overlay.querySelector(`.text.${cls}`),
         `expected a .text.${cls}`,
       ).toBeTruthy();
     }
-    expect(h.overlay.querySelector(".text.bold")?.textContent).toBe("bold");
+    const marked = Object.fromEntries(
+      ["bold", "italic", "underline", "strikethrough"].map((cls) => [cls, h.overlay.querySelector(`.text .${cls}`)?.textContent]),
+    );
+    expect(marked).toEqual({ bold: "bold", italic: "italic", underline: "u", strikethrough: "s" });
   });
 
   test("structure builtins render as their tags", async () => {
-    const h = await render(`layout main {
+    const h = await render(`replace layout main {
   article {
     header "Title"
     text "Body"
@@ -153,7 +138,7 @@ describe("dom semantic elements", () => {
   });
 
   test("tables render as a real table with direct-child rows and cells", async () => {
-    const h = await render(`layout main {
+    const h = await render(`replace layout main {
   table {
     tablehead {
       tablerow {
@@ -185,15 +170,15 @@ describe("dom semantic elements", () => {
   });
 
   test("style-class names are NOT promoted to tags (no bogus warning path)", async () => {
-    const h = await render(`layout main {
-  text.small "Small print"
-  row.nav #child_gap=8 {
+    const h = await render(`replace layout main {
+  text.little "Small print"
+  nav #child_gap=8 {
     link "Home"
   }
 }
 `);
     expect(h.overlay.querySelector("small")).toBeNull();
-    expect(h.overlay.querySelector(".text.small")?.textContent).toBe(
+    expect(h.overlay.querySelector(".text.little")?.textContent).toBe(
       "Small print",
     );
     expect(h.overlay.querySelector("nav")).toBeNull();
@@ -201,20 +186,20 @@ describe("dom semantic elements", () => {
   });
 
   test("the new semantic builtins ship default styles", async () => {
-    const h = await render(`layout main {
+    const h = await render(`replace layout main {
   list {
     item "x"
   }
   quote {
     text "q"
   }
-  text.code "c"
+  text.sample "c"
 }
 `);
     const css = [...h.overlay.querySelectorAll("style")]
       .map((s) => s.textContent ?? "")
       .join("\n");
-    for (const cls of ["list", "item", "quote", "code", "kbd", "highlight"]) {
+    for (const cls of ["list", "item", "quote", "code", "kbd"]) {
       expect(css, `expected default styles for .${cls}`).toContain(`.${cls}`);
     }
   });

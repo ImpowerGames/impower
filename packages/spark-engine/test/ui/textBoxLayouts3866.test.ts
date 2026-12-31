@@ -70,7 +70,7 @@ const HELD_STEPS: Step[] = [
   { line: "Held again.", shows: "dialogue", open: ["textbox/dialogue"], box: 2 },
 ];
 
-const FROM_START = `define config.ui {
+const FROM_START = `override config.ui {
   layouts_initial = { "textbox" }
 }
 
@@ -135,13 +135,13 @@ const OWN_DIALOGUE_STEPS: Step[] = [
 ];
 
 const OWN_BOX = `replace layout textbox {
-  textbox {
+  talkbox {
     slot { action | dialogue | note }
   }
 }
 
 layout note {
-  note #clear { text }
+  content #clear { text }
 }
 
 scene start
@@ -350,7 +350,7 @@ describe("in text page mode (I-3866)", () => {
 });
 
 describe("the initial list leaves closed a layout that shows inside another (I-3866)", () => {
-  const story = (initial: string) => `define config.ui {
+  const story = (initial: string) => `override config.ui {
   layouts_initial = { ${initial} }
 }
 
@@ -591,7 +591,7 @@ end
 
   test("and a layout that the line leaves where it stands keeps what was written in it, also after a load and a step back", async () => {
     const story = `replace layout dialogue {
-  badge { text }
+  ribbon { text }
   content #clear { text }
 }
 
@@ -605,7 +605,7 @@ layout cover {
 
 scene start
   [[open letter to dialogue]]
-  (write badge Gold)
+  (write ribbon Gold)
   MARA: First.
   [[open letter to cover]] MARA: Second.
   MARA: Third.
@@ -614,7 +614,7 @@ end
     const expectSecond = (h: Harness) => {
       expect(openLayouts(h)).toEqual(["letter/dialogue"]);
       expect(drawnElements(h)("dialogue")).toEqual(["Second."]);
-      expect(drawnElements(h)("badge")).toEqual(["Gold"]);
+      expect(drawnElements(h)("ribbon")).toEqual(["Gold"]);
     };
     const played = await start(story);
     await next(played);
@@ -663,7 +663,7 @@ describe("while the text page is open, the box the story holds stays empty behin
   const boxWords = (h: Harness) => ["dialogue", "action"].flatMap((target) => drawnElements(h)(target).filter(Boolean));
 
   test("from the start, with both in the initial list", async () => {
-    const h = await start(`define config.ui {
+    const h = await start(`override config.ui {
   layouts_initial = { "textbox", "textstream" }
 }
 

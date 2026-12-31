@@ -9,7 +9,7 @@
 use alloc::vec::Vec;
 use core::iter;
 
-use spark_vm::heap::TableId;
+use spark_vm::heap::{Buffer, TableId};
 use spark_vm::native::{
     Builtin, Library, LibraryConstant, NativeContext, NativeFault, Protected, ScriptError,
 };
@@ -30,12 +30,13 @@ const LOOP_STEP: &str = "__loop_step";
 /// The key under which the iterator of such a loop keeps the place of its next key.
 const NEXT_KEY: Value = Value::Number(1.0);
 
-/// The most slots `unpack` fills, its arguments among them, which is how many a function of Luau's library may.
-const MOST_SLOTS: usize = 8_000;
+/// The most slots a function of Luau's library fills, its arguments among them.
+pub(crate) const MOST_SLOTS: usize = 8_000;
 
 /// Holds each function of this module in `library`, under the name a program calls it by.
 pub(crate) fn define(library: &mut Library) {
     library.define_constant("_VERSION", LibraryConstant::String(b"Luau"));
+    library.define("__adjust_for", Builtin::new(adjust_for).uncounted());
     library.define("__adjust_iter", Builtin::new(adjust_iter));
     library.define(IPAIRS_STEP, Builtin::new(ipairs_step));
     library.define(LOOP_STEP, Builtin::new(loop_step));
@@ -74,7 +75,7 @@ pub(crate) fn define(library: &mut Library) {
 fn type_of(context: &mut NativeContext<'_>) -> Result<usize, NativeFault> {
     let value = arguments::any(context, 0)?;
     let name = context.type_name(value);
-    let name = context.string(name.as_bytes());
+    let name = context.string(name.as_bytes())?;
     context.push(name);
     Ok(1)
 }
@@ -106,26 +107,26 @@ fn tonumber(context: &mut NativeContext<'_>) -> Result<usize, NativeFault> {
 /// `print(...)` hands the host the text of its arguments, with a tab between them, as one line.
 fn print(context: &mut NativeContext<'_>) -> Result<usize, NativeFault> {
     let line = joined(context, b'\t')?;
-    context.log(&line);
+    context.log(line.bytes())?;
     Ok(0)
 }
 
 /// `warn(...)` raises a warning that says the text of its arguments, with a space between them. Luau has no such function, so it says what the TypeScript VM's says.
 fn warn(context: &mut NativeContext<'_>) -> Result<usize, NativeFault> {
     let line = joined(context, b' ')?;
-    context.warn(alloc::string::String::from_utf8_lossy(&line));
+    context.warn(line.bytes())?;
     Ok(0)
 }
 
 /// The text of each argument, as `tostring` writes it, with `between` between them.
-fn joined(context: &mut NativeContext<'_>, between: u8) -> Result<Vec<u8>, NativeFault> {
-    let mut line = Vec::new();
+fn joined(context: &mut NativeContext<'_>, between: u8) -> Result<Buffer, NativeFault> {
+    let mut line = Buffer::default();
     for index in 0..context.arguments() {
         if index > 0 {
-            line.push(between);
+            line.add(&[between])?;
         }
         let text = context.text(context.value(index))?;
-        line.extend(context.bytes(text).unwrap_or_default());
+        line.add(context.bytes(text).unwrap_or_default())?;
     }
     Ok(line)
 }
@@ -152,6 +153,7 @@ fn assert(context: &mut NativeContext<'_>) -> Result<usize, NativeFault> {
         return Err(context.error("assertion failed!"));
     }
     let message = arguments::string(context, 1)?;
+    let message = Buffer::of(&message)?.into_bytes();
     Err(ScriptError::message(message).into())
 }
 
@@ -169,10 +171,7 @@ fn pcall(context: &mut NativeContext<'_>) -> Result<usize, NativeFault> {
 
 /// `xpcall(function, handler, ...)` calls the function with the arguments after the handler, and returns true and what it returned, or false and the first value the handler returned for what it raised. The handler runs where the error is raised, with the calls that led there still running.
 fn xpcall(context: &mut NativeContext<'_>) -> Result<usize, NativeFault> {
-    let handler = context.value(1);
-    if context.type_name(handler) != "function" {
-        return Err(arguments::mistyped(context, 1, "function"));
-    }
+    let handler = arguments::function(context, 1)?;
     let function = context.value(0);
     context.set(0, handler);
     context.set(1, function);
@@ -221,7 +220,8 @@ pub(crate) fn unpack(context: &mut NativeContext<'_>) -> Result<usize, NativeFau
         return Err(context.error("too many results to unpack"));
     }
     for key in first..=last {
-        context.push(context.raw_get(list, Value::Number(f64::from(key))));
+        let held = context.raw_get(list, Value::Number(f64::from(key)));
+        context.push(held);
     }
     Ok(given.saturating_add(1))
 }
@@ -238,7 +238,8 @@ fn rawequal(context: &mut NativeContext<'_>) -> Result<usize, NativeFault> {
 fn rawget(context: &mut NativeContext<'_>) -> Result<usize, NativeFault> {
     let table = arguments::table(context, 0)?;
     let key = arguments::any(context, 1)?;
-    context.push(context.raw_get(table, key));
+    let held = context.raw_get(table, key);
+    context.push(held);
     Ok(1)
 }
 
@@ -268,7 +269,9 @@ fn rawlen(context: &mut NativeContext<'_>) -> Result<usize, NativeFault> {
 fn getmetatable(context: &mut NativeContext<'_>) -> Result<usize, NativeFault> {
     let value = arguments::any(context, 0)?;
     let metatable = context.metatable(value);
-    let shown = metatable.map(|metatable| protection(context, metatable));
+    let shown = metatable
+        .map(|metatable| protection(context, metatable))
+        .transpose()?;
     let given = match (metatable, shown) {
         (Some(metatable), Some(Value::Nil)) => Value::Table(metatable),
         (_, shown) => shown.unwrap_or(Value::Nil),
@@ -280,13 +283,14 @@ fn getmetatable(context: &mut NativeContext<'_>) -> Result<usize, NativeFault> {
 /// `setmetatable(table, metatable)` gives the table the metatable, or none for nil, and returns the table. A metatable that holds something under `__metatable` is there for good.
 fn setmetatable(context: &mut NativeContext<'_>) -> Result<usize, NativeFault> {
     let table = arguments::table(context, 0)?;
+    context.overlook(table);
     let metatable = match context.argument(1) {
         Some(Value::Nil) => None,
         Some(Value::Table(metatable)) => Some(metatable),
         _ => return Err(arguments::mistyped(context, 1, "nil or table")),
     };
     if let Some(held) = context.metatable(Value::Table(table))
-        && !protection(context, held).is_nil()
+        && !protection(context, held)?.is_nil()
     {
         return Err(context.error("cannot change a protected metatable"));
     }
@@ -295,10 +299,14 @@ fn setmetatable(context: &mut NativeContext<'_>) -> Result<usize, NativeFault> {
     Ok(1)
 }
 
-/// What a metatable shows in its own place: what it holds under `__metatable`.
-fn protection(context: &mut NativeContext<'_>, metatable: TableId) -> Value {
-    let key = context.string(b"__metatable");
-    context.raw_get(metatable, key)
+/// What a metatable shows in its own place: what it holds under `__metatable`. Asking a table for its metatable is what reads the metatable, so this is no reading of its own.
+pub(crate) fn protection(
+    context: &mut NativeContext<'_>,
+    metatable: TableId,
+) -> Result<Value, NativeFault> {
+    context.overlook(metatable);
+    let key = context.string(b"__metatable")?;
+    Ok(context.raw_get(metatable, key))
 }
 
 /// `newproxy(withMetatable)` returns a userdata of its own, with an empty metatable where the argument is true.
@@ -328,6 +336,14 @@ fn next(context: &mut NativeContext<'_>) -> Result<usize, NativeFault> {
 /// `pairs(table)` returns what a `for` loop needs to go through every entry of the table: the step of the walk, the table, and nil to begin from.
 fn pairs(context: &mut NativeContext<'_>) -> Result<usize, NativeFault> {
     let table = arguments::table(context, 0)?;
+    walk_entries(context, table)
+}
+
+/// Pushes the three values that take a `for` loop through every entry of `table`, as [`pairs`] returns them.
+pub(crate) fn walk_entries(
+    context: &mut NativeContext<'_>,
+    table: TableId,
+) -> Result<usize, NativeFault> {
     walk(context, PAIRS_STEP, table, Value::Nil)
 }
 
@@ -365,6 +381,22 @@ fn ipairs_step(context: &mut NativeContext<'_>) -> Result<usize, NativeFault> {
     Ok(2)
 }
 
+/// `__adjust_for(initial, limit, step)` returns the three bounds of a numeric `for` loop as numbers, a string that reads as one among them. The first that is no number raises the error that names it.
+fn adjust_for(context: &mut NativeContext<'_>) -> Result<usize, NativeFault> {
+    context.truncate(3);
+    for (index, bound) in ["initial value", "limit", "step"].into_iter().enumerate() {
+        let given = context.value(index);
+        let Some(number) = context.number(given) else {
+            let kind = context.type_name(given);
+            return Err(context.error(format_args!(
+                "invalid 'for' {bound} (number expected, got {kind})"
+            )));
+        };
+        context.set(index, Value::Number(number));
+    }
+    Ok(3)
+}
+
 /// `__adjust_iter(iterator, state, first)` returns the three values a `for` loop goes on with, for the ones its `in` gave. A function is its own iterator, and so is a table or a userdata with a `__call`. A value with an `__iter` gives the three values that returns, and any other table is walked from its first entry, as is the table that `pairs` or `next` was given.
 fn adjust_iter(context: &mut NativeContext<'_>) -> Result<usize, NativeFault> {
     let iterated = context.value(0);
@@ -379,11 +411,11 @@ fn adjust_iter(context: &mut NativeContext<'_>) -> Result<usize, NativeFault> {
         }
         return Ok(3);
     }
-    if let Some(handler) = metafield(context, iterated, b"__iter") {
+    if let Some(handler) = metafield(context, iterated, b"__iter")? {
         context.truncate(0);
         context.push(handler);
         context.push(iterated);
-        let returned = context.call(1)?;
+        let returned = context.call_metamethod(1)?;
         context.truncate(3);
         for _ in returned..3 {
             context.push(Value::Nil);
@@ -393,7 +425,7 @@ fn adjust_iter(context: &mut NativeContext<'_>) -> Result<usize, NativeFault> {
         }
         return Ok(3);
     }
-    if metafield(context, iterated, b"__call").is_some() {
+    if metafield(context, iterated, b"__call")?.is_some() {
         return Ok(3);
     }
     if let Value::Table(table) = iterated {
@@ -426,6 +458,7 @@ fn loop_step(context: &mut NativeContext<'_>) -> Result<usize, NativeFault> {
     let Value::Table(next) = context.state(0) else {
         return Ok(0);
     };
+    context.overlook(next);
     let at = context.raw_get(next, NEXT_KEY);
     let mut at = context.number(at).unwrap_or(0.0) as usize;
     loop {
@@ -446,11 +479,17 @@ fn loop_step(context: &mut NativeContext<'_>) -> Result<usize, NativeFault> {
 }
 
 /// What the metatable of `value` holds under `name`, or `None` where it has no metatable or that holds nil there.
-fn metafield(context: &mut NativeContext<'_>, value: Value, name: &[u8]) -> Option<Value> {
-    let metatable = context.metatable(value)?;
-    let name = context.string(name);
+fn metafield(
+    context: &mut NativeContext<'_>,
+    value: Value,
+    name: &[u8],
+) -> Result<Option<Value>, NativeFault> {
+    let Some(metatable) = context.metatable(value) else {
+        return Ok(None);
+    };
+    let name = context.string(name)?;
     let held = context.raw_get(metatable, name);
-    (!held.is_nil()).then_some(held)
+    Ok((!held.is_nil()).then_some(held))
 }
 
 /// `getfenv(functionOrLevel)` returns the table of globals, which every function reads. A level that counts to no call raises an error. The script reads the library's names through the table from then on, so a value it puts there under one takes the library's place.
@@ -499,13 +538,11 @@ fn measure_memory(context: &mut NativeContext<'_>) -> Result<usize, NativeFault>
 fn loadstring(context: &mut NativeContext<'_>) -> Result<usize, NativeFault> {
     let source = arguments::string(context, 0)?;
     let line = source.split(|byte| *byte == b'\n').next();
-    let message = [
-        b"[string \"",
-        line.unwrap_or_default(),
-        b"\"]:1: loadstring is not supported in sparkdown",
-    ]
-    .concat();
-    let message = context.string(&message);
+    let mut message = Buffer::default();
+    message.add(b"[string \"")?;
+    message.add(line.unwrap_or_default())?;
+    message.add(b"\"]:1: loadstring is not supported in sparkdown")?;
+    let message = context.string(message.bytes())?;
     context.push(Value::Nil);
     context.push(message);
     Ok(2)
@@ -637,6 +674,33 @@ mod tests {
             assert_eq!(goes_on_with(step, Code::Int(1)), kept(true), "{step}");
         }
         assert_eq!(goes_on_with("__ipairs_step", Code::Nil), kept(true));
+    }
+
+    #[test]
+    fn a_numeric_for_loop_goes_on_with_its_bounds_as_numbers_or_names_the_first_that_is_none() {
+        let adjusted = |bounds: [Code; 3]| {
+            let mut code = bounds.to_vec();
+            code.extend([Code::call_std("__adjust_for", 3), Code::Return]);
+            returned(&[], &code)
+        };
+        let raised = |bounds| adjusted(bounds).unwrap_err();
+
+        assert_eq!(
+            adjusted([Code::str(" 0x10 "), Code::Int(2), Code::str("-1")]),
+            Ok([16.0, 2.0, -1.0].map(number).to_vec())
+        );
+        assert_eq!(
+            raised([Code::Nil, Code::str("a"), Code::Int(1)]),
+            "invalid 'for' initial value (number expected, got nil)"
+        );
+        assert_eq!(
+            raised([Code::Int(1), Code::str("a"), Code::Nil]),
+            "invalid 'for' limit (number expected, got string)"
+        );
+        assert_eq!(
+            raised([Code::Int(1), Code::Int(2), Code::MakeTable { pairs: 0 }]),
+            "invalid 'for' step (number expected, got table)"
+        );
     }
 
     #[test]

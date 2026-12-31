@@ -10,8 +10,8 @@ const LAYOUT = `replace layout stage {
     image
   }
 }
-layout main {
-  textbox {
+replace layout main {
+  talkbox {
     speakerinfo {
       speakername #clear {
         text
@@ -30,7 +30,7 @@ layout main {
 `;
 
 describe.each(["system", "dark"])("reactive mount (Phase 3 I1), ui.color_scheme %s (#2062)", (colorScheme) => {
-  const THEMED = `define config.ui {\n  color_scheme = "${colorScheme}"\n}\n\n${LAYOUT}`;
+  const THEMED = `override config.ui {\n  color_scheme = "${colorScheme}"\n}\n\n${LAYOUT}`;
   test("the builtin `loading` layout is mounted from the prelude AST", async () => {
     const reactiveH = createHarness(THEMED, 0, { reactive: true });
     await reactiveH.ready;

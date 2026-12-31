@@ -62,7 +62,7 @@ Design principles that constrain every decision below:
 
 ```
 .sd source
-  │  grammar (definitions/yaml/sparkdown-luau.language-grammar.yaml, LuauSparkle*)
+  │  grammar (definitions/yaml/grammar/, LuauSparkle*)
   ▼
 parse tree
   │  lowerer (packages/sparkdown/src/compiler/lower/lowerers/lowerLuauUI.ts, …)
@@ -303,21 +303,21 @@ end
 ```
 component stat_row(label, value) {
   row.stat {
-    text.label "{label}"
+    text.stat_name "{label}"
     text.value "{value}"
   }
 }
 
-component card(title) {
-  box.card {
-    text.card_title "{title}"
-    slot -- default slot: where children passed to <card> land
+component panel(title) {
+  box {
+    text.panel_title "{title}"
+    slot -- default slot: where children passed to <panel> land
     slot footer -- named slot
   }
 }
 
 layout sheet {
-  card("Inventory") {
+  panel("Inventory") {
     text "10 / 20 slots" -- fills the default slot
     fill footer {
       button "Sort" @click=sort_bag
@@ -495,7 +495,7 @@ templates. v1 builtins = the union the reactive layouts need.
 **Layout/text generic:** `box` (generic container), `span`, `scroller`, `label`, `divider`.
 
 **Interactive widgets (NEW — prototype-only today, need engine styles + templates):**
-`button`, `link`, `field`/`input` (text), `slider` (range), `checkbox`, `dropdown`/`option`.
+`button`, `link`, `field`/`input` (text), `slider` (range), `checkbox`, `select`/`option`.
 
 Each builtin declares its **surfaces**:
 
@@ -507,14 +507,14 @@ Each builtin declares its **surfaces**:
 | `field`/`input` | label text | `value` (one-way; write-back via `@input`) | |
 | `slider` | label text | `value`,`min`,`max` → `--_fill-percentage` (computed engine-side, **not** an inline `oninput`) | |
 | `checkbox` | label text | `checked` (write-back via `@change`) | |
-| `dropdown`/`option` | label / option text | selected value | |
+| `select`/`option` | label / option text | selected value | |
 | `box`,`row`,`column`,`stack`,`scroller`,`overlay` | — (children) | — | layout containers |
 
 > **[DECISION D8] Widget builtins source.** The new interactive widgets need engine-side
 > default styles (in `builtins.sd`) and structural templates. **Recommend**
 > porting the prototype's `builtins.ts` HTML templates into engine builtin *definitions*
 > (data, not DOM) so both web and Unity can realize them. Confirm scope for v1 (e.g. ship
-> `button`/`field`/`checkbox`/`slider` first; `dropdown` later).
+> `button`/`field`/`checkbox`/`slider` first; `select` later).
 
 ---
 
@@ -741,7 +741,7 @@ The lowerer (rewritten from scratch, L5) must:
 **HUD (interpolation):**
 ```
 layout hud {
-  row.hud #gap=12 {
+  row.stats #gap=12 {
     text "❤ {player.hp}/{player.max_hp}"
     text "⛀ {player.gold}"
   }
@@ -769,7 +769,7 @@ layout inventory {
   column.panel #gap=8 {
     text.headline "Inventory"
     for item in player.bag do
-      row.item #clear {
+      row.bag_item #clear {
         image #src={item.icon} #width=32 #height=32
         text "{item.name}"
         if item.equipped then

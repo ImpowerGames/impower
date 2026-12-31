@@ -1,8 +1,8 @@
 import { describe, expect, test } from "vitest";
 import { createHarness, flushMicrotasks } from "./harness/uiTestHarness";
 
-const MAIN = `layout main {
-  textbox {
+const MAIN = `replace layout main {
+  talkbox {
     content #kind=dialogue #clear {
       text
     }

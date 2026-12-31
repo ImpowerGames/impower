@@ -60,16 +60,17 @@ export class TimedPage {
 
   constructor(readonly h: UIHarness) {}
 
-  static async open(source: string, { transitions = true, assets = [] }: { transitions?: boolean; assets?: File[] } = {}): Promise<TimedPage> {
+  static async open(source: string, { transitions = true, assets = [], holdWordsPainted = false, composeBeats = true }: { transitions?: boolean; assets?: File[]; holdWordsPainted?: boolean; composeBeats?: boolean } = {}): Promise<TimedPage> {
     let page: TimedPage | undefined;
     const h = createHarness(source, 0, {
       reactive: true,
       autoOpenAll: false,
       holdAnimations: true,
+      holdWordsPainted,
       assets,
       beforeConnect: (game) => {
         game.context.system.previewing = undefined;
-        game.context.system.composeBeats = true;
+        game.context.system.composeBeats = composeBeats;
         game.context.system.transitions = transitions;
         game.context.system.now = () => page?.now ?? 0;
       },

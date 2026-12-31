@@ -104,11 +104,6 @@ print(tostring(second))`,
       "val",
     ],
     [
-      "concat called on a table with no such field raises an error",
-      messageOf(inFunction(`local t = { "a", "b" } return t:concat()`)),
-      "attempt to call missing method 'concat' of table",
-    ],
-    [
       "concat called on a table with a function element raises an error",
       `local t = { function() end, concat = table.concat }
 ${trapped(inFunction(`return t:concat()`))}`,
@@ -120,6 +115,13 @@ ${trapped(inFunction(`return t:concat()`))}`,
       "invalid value (function) at index 1 in table for 'concat'",
     ],
   ]);
+
+  test("concat called on a table joins its strings", (context) => {
+    const result = runConformanceSource(`local t = { "a", "b" }
+print(t:concat())`, context, "story");
+    expect(result.errorMessages).toEqual([]);
+    expect(result.returnedOK).toBe(true);
+  });
 });
 
 describe("rawset and rawget", () => {
@@ -187,6 +189,66 @@ describe("table.sort on values that do not compare", () => {
     [
       "table.sort on a number and a string names both types in order",
       messageOf(`table.sort, {1, "a"}`),
+      "attempt to compare string < number",
+    ],
+  ]);
+});
+
+describe("table.sort with a function", () => {
+  checks([
+    [
+      "table.sort compares the pairs Luau compares in Luau's order",
+      `local pairs_seen = {}
+table.sort({ 3, 1, 2, 5, 4 }, function(a, b)
+  pairs_seen[#pairs_seen + 1] = a .. b
+  return a < b
+end)
+print(table.concat(pairs_seen, " "))`,
+      "43 23 13 53 35 31 45 12",
+    ],
+    [
+      "table.sort refuses a function that puts every value before every other",
+      `local _, e = pcall(table.sort, { 1, 2, 3, 4, 5, 6, 7, 8 }, function() return true end)
+print(e)`,
+      "invalid order function for sorting",
+    ],
+    [
+      "table.sort refuses a function that gives the list a new key",
+      `local list = { 3, 1, 2 }
+local _, e = pcall(table.sort, list, function(a, b)
+  list[#list + 1] = 0
+  return a < b
+end)
+print(e)`,
+      "table modified during sorting",
+    ],
+  ]);
+});
+
+describe("table.find with values that share an __eq", () => {
+  checks([
+    [
+      "table.find asks the __eq of a table about the table itself",
+      `local shared = { __eq = function() return false end }
+local held = setmetatable({}, shared)
+print(table.find({ held }, held))`,
+      "nil",
+    ],
+  ]);
+});
+
+describe("an error a library function's own operation raises", () => {
+  checks([
+    [
+      "a write of a library function to a frozen table names no line",
+      `local _, e = pcall(function() table.insert(table.freeze({}), 1) end)
+print(e)`,
+      "attempt to modify a readonly table",
+    ],
+    [
+      "a comparison of table.sort that Luau does not make names no line",
+      `local _, e = pcall(function() table.sort({ 1, "a" }) end)
+print(e)`,
       "attempt to compare string < number",
     ],
   ]);
@@ -411,6 +473,25 @@ local function cleared(name, value)
 end
 print(cleared(next(_G)) .. " " .. tostring(one) .. tostring(two) .. tostring(three))`,
       "111 nilnilnil",
+    ],
+  ]);
+});
+
+describe("the globals table given to a function of the table library", () => {
+  checks([
+    [
+      "a clone of the globals table holds each global",
+      `held = 5
+print(rawget(table.clone(_G), "held"))`,
+      "5",
+    ],
+    [
+      "clearing the globals table clears each global",
+      `local globals = _G
+held = 5
+table.clear(globals)
+print(held)`,
+      "nil",
     ],
   ]);
 });

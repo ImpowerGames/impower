@@ -45,9 +45,8 @@ function tokens(body: string, names: string[]): [name: string, text: string][] {
 
 const element = (tag: string) => expect.objectContaining({ kind: "element", tag });
 
-const slotTakes = (part: string) => `A \`slot\` takes a name and nothing else, as in \`slot footer\`, so this ${part} is ignored.`;
-const fillTakes = (part: string) =>
-  `A \`fill\` takes a name and its \`{ … }\` block and nothing else, as in \`fill footer { … }\`, so this ${part} is ignored.`;
+const slotTakes = (part: string) => coded(`ignored-slot-${part}`);
+const fillTakes = (part: string) => coded(`ignored-fill-${part}`);
 
 describe("the word after `slot` or `fill` is its name (I-3853)", () => {
   test("on lines of their own", () => {
@@ -121,13 +120,13 @@ describe("the word after `slot` or `fill` is its name (I-3853)", () => {
 
   test("the name is a token of its own, and no class", () => {
     const names = ["LuauSparkleEntryElementName", "LuauSparkleSlotName", "LuauSparkleClassName", "LuauSparkleElementName"];
-    expect(tokens("  slot\n  slot footer\n  fill side { row.wide }", names)).toEqual([
+    expect(tokens("  slot\n  slot footer\n  fill side { aisle.wide }", names)).toEqual([
       ["LuauSparkleEntryElementName", "slot"],
       ["LuauSparkleEntryElementName", "slot"],
       ["LuauSparkleSlotName", "footer"],
       ["LuauSparkleEntryElementName", "fill"],
       ["LuauSparkleSlotName", "side"],
-      ["LuauSparkleElementName", "row"],
+      ["LuauSparkleElementName", "aisle"],
       ["LuauSparkleClassName", "wide"],
     ]);
   });
@@ -148,7 +147,7 @@ describe("anything but a name on a `slot` or `fill` line is reported (I-3853)", 
     ["@click={\n    go()\n  }", "event"],
     ['"some text"', "text"],
     ["'some text'", "text"],
-    ['("x", 2)', "list of values"],
+    ['("x", 2)', "values"],
   ];
 
   for (const [written, part] of PARTS) {
@@ -193,7 +192,7 @@ describe("anything but a name on a `slot` or `fill` line is reported (I-3853)", 
   });
 
   test("a list on a component's `slot` is reported", () => {
-    const noList = "A `slot` in a component takes no list: it is filled where the component is used";
+    const noList = coded("slot-list-in-component");
     expect(reports("  slot { text }\n  slot footer { text }")).toEqual([
       ["{ text }", noList],
       ["{ text }", noList],

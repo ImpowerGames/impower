@@ -1,6 +1,7 @@
 import { describe, expect, test } from "vitest";
 import { SparkdownCompiler } from "../../src/compiler/SparkdownCompiler";
 import type { SparkProgram } from "../../src/compiler/types/programTypes";
+import { reportText } from "../reportText";
 
 const MAIN = "file:///proj/main.sd";
 const P = "file:///proj/assets/Images/Portraits";
@@ -68,7 +69,7 @@ define filteredimage.kit_talking {
   attributes = { "mouth.open" }
 }
 
-define style.title {
+override style.title {
   height = "100%"
 }
 
@@ -160,10 +161,13 @@ const diagnosticsOf = (program: SparkProgram) =>
   Object.entries(program.diagnostics ?? {})
     .flatMap(([uri, list]) =>
       list.map((d) =>
-        JSON.stringify([uri, d.range, d.severity, typeof d.message === "string" ? d.message : d.message.value]),
+        JSON.stringify([uri, d.range, d.severity, reportText(d)]),
       ),
     )
     .sort();
+
+const namesIn = (program: SparkProgram, uri: string): unknown[] =>
+  (program.diagnostics?.[uri] ?? []).flatMap(({ data }) => Object.values(data?.values ?? {}));
 
 const positionOf = (text: string, offset: number) => {
   const before = text.slice(0, offset).split("\n");
@@ -247,9 +251,7 @@ describe("morph checks reuse their results when an edit changes nothing they rea
 
   test("both morphs of the shifted script are reported, and the mixed-forms error of its change morph is withdrawn", () => {
     const { program } = session(SHIFTED);
-    const reported = diagnosticsOf(program).join("\n");
-    expect(reported).toContain("`missing`");
-    expect(reported).toContain("`lost`");
+    expect(namesIn(program, MAIN)).toEqual(expect.arrayContaining(["missing", "lost"]));
     expect(program.diagnostics?.[MAIN]?.some((d) => d.code === "keyframes-mixed")).toBe(false);
   });
 
@@ -290,7 +292,7 @@ describe("morph checks reuse their results when an edit changes nothing they rea
   ])("with morphs in two scripts, lines added above the morphs of the %s move the diagnostics of that script alone", (_which, uri, find, by) => {
     const edit = session(SHIFTED, NOTES_MORPH + NOTES_TEXT);
     const reported = (program: SparkProgram, script: string) => diagnosticsOf(program).filter((d) => JSON.parse(d)[0] === script);
-    expect(reported(edit.program, NOTES).join("\n")).toContain("`faded`");
+    expect(namesIn(edit.program, NOTES)).toContain("faded");
     const before = { ...edit.compiler.morphWorkStats };
     const program = edit.replace(find, by, uri);
     const still = uri === MAIN ? NOTES : MAIN;

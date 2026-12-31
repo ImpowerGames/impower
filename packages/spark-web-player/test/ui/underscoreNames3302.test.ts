@@ -53,11 +53,11 @@ describe("underscore inline props render as their CSS names (#3302)", () => {
 
   test("every element kind emits underscore attribute props with hyphens, at mount and after its binding changes", async () => {
     const h = await render(`store role = "first"
-layout form {
+layout form_view {
   box.panel #data_role={role} #aria_label={role}
   input #data_role={role} #aria_label={role}
   textarea #data_role={role} #aria_label={role}
-  dropdown #data_role={role} #aria_label={role} {
+  select #data_role={role} #aria_label={role} {
     option "Easy" #value="easy" #data_role={role} #aria_label={role} #data_ui_handler="x" #label="E"
   }
 }
@@ -86,14 +86,14 @@ layout form {
 
   test("a style written with underscore attribute and state names writes the hyphen CSS", async () => {
     const h = await render(`
-define style.card {
+define style.tile {
   (> #data_ui_handler) { pointer_events = "auto" }
   (@focus_visible) { opacity = 0.5 }
   (@first_of_type) { opacity = 0.25 }
 }
 
 layout hud {
-  column.card {
+  column.tile {
     text "Score"
   }
 }

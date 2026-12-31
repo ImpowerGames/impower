@@ -82,7 +82,7 @@ A runner performs the steps in order on one VM and compares each record.
 
 An operation that declines does not fail a case. Its record says that it declined and why, and that record is compared like any other.
 
-The VM is constructed with a host that gives the same answers on every machine: `unixTime()` returns 1779148800, midnight UTC on 19 May 2026, `clock()` and `localOffset(unixTime)` return 0, `log` keeps each line for the step's record, and `toggleConsole` and `progress` do nothing. A VM that derives an unseeded story's seed from `unixTime` as the TypeScript VM does (`VmContext.freshSeed`) starts such a story with seed 76.
+The VM is constructed with a host that gives the same answers on every machine: `unixTime()` returns 1779148800, midnight UTC on 19 May 2026, `clock()` returns 0, `localOffset(unixTime)` returns the step's `localOffset`, or 0 where it has none, `log` keeps each line for the step's record, and `toggleConsole` and `progress` do nothing. A VM that derives an unseeded story's seed from `unixTime` as the TypeScript VM does (`VmContext.freshSeed`) starts such a story with seed 76.
 
 A step that produces something only its own VM can read gives it a name in the field `as`, and a later step refers to it by that name. The text of a save is such a thing: the record of the step that wrote it leaves the text out, and the runner keeps the text under the name. No two `toSave` and `toSaveAt` steps of a case take the same name, even when the first declined.
 
@@ -96,7 +96,7 @@ Tables and functions are named the same way, because their ids belong to one VM.
 
 A digest belongs to one VM too, and a case compares digests only with each other. The record of a `snapshotDigest` step holds `digest`: `null` for a stale snapshot, the name an earlier record gave an equal digest, or else the step's `as`. So two records hold the same name exactly when the VM gave the two snapshots equal digests. No two `snapshotDigest` steps of a case take the same `as`.
 
-A changed set is kept by the runner: a `takeChanges` step keeps the set the VM returned under its `as`, and a `restoreChanges` step hands that same set back, so tables no record named are restored as well. No two `takeChanges` steps of a case take the same `as`.
+A changed set is kept by the runner: a `takeChanges` step keeps the set the VM returned under its `as`, and a `restoreChanges` step hands that same set back, so tables no record named are restored as well. No two `takeChanges` steps of a case take the same `as`. A `takeChanges` step with a `table` names a table that nothing else can name, one the story no longer reaches: the set has to hold exactly one table that no earlier record named, which takes that name, and the step's record lists it under it. A later step passes or writes the table by the name.
 
 A thread is named by its place in the list the latest `threads` step returned, counted from 0, because a thread's id belongs to one VM. A `frames` step and a frame scope name a thread so, and a case plays a `threads` step before either. A place past the end of that list names no thread.
 
@@ -110,7 +110,7 @@ A step is one object. `op` is the name of the operation as the surface's specifi
 
 | `op` | Fields | The runner calls |
 | --- | --- | --- |
-| `createVm` | `options`, optional: any of `rewindBeats`, `saveHistory`, `processEscapes` and `collapseWhitespace` | `createVm(program, host, options)` with the case's packed program and the host above |
+| `createVm` | `options`, optional: any of `rewindBeats`, `saveHistory`, `processEscapes` and `collapseWhitespace`; and `localOffset`, optional, a whole number of seconds, which the host then gives for its local time | `createVm(program, host, options)` with the case's packed program and the host above |
 | `setProgram` | `edit`, the name of an edit of the case | `setProgram(update)` with the packed update of this step |
 | `reset` | `seed`, optional, a whole number | `reset(seed)` |
 | `reseed` | `seed`, a whole number | `reseed(seed)` |
@@ -129,8 +129,12 @@ A step is one object. `op` is the name of the operation as the surface's specifi
 | `loadSave` | `save`, the name of a stored save or of a save an earlier `toSave` or `toSaveAt` step wrote | `loadSave(save)` with that save's text |
 | `capture` | `kind`, `"keyframe"` or `"delta"`, and `as`, the name the snapshot takes | `capture(kind)` |
 | `captureBeat` | `kind` and `as`, as `capture` | `captureBeat(kind)` |
+| `canRestore` | `snapshot` and `placement`, as `restore` | `canRestore(snapshot, placement)` |
 | `restore` | `snapshot`, a snapshot's name, and `placement`, optional: `"translated"` or `"exact"` | `restore(snapshot, placement)` |
+| `loadSnapshot` | `snapshot` | `loadSnapshot(snapshot)` |
 | `releaseSnapshot` | `snapshot` | `releaseSnapshot(snapshot)` |
+| `snapshotNeeds` | `snapshot` | `snapshotNeeds(snapshot)` |
+| `snapshotsSize` | `snapshots`, a list of snapshots' names | `snapshotsSize(snapshots)` |
 | `history` | `as`, the stem of the names the snapshots it lists take | `history()` |
 | `saveValues` | none | `saveValues()` |
 | `applySaveValues` | `changes`, a list of [changes](#save-values) | `applySaveValues(changes)` |
@@ -142,6 +146,7 @@ A step is one object. `op` is the name of the operation as the surface's specifi
 | `frames` | `thread`, a thread's place | `frames(thread)` with that thread's id |
 | `variables` | `scope`: `{ "kind": "globals" }` or `{ "kind": "frame", "thread": ..., "frame": ... }`, the thread by its place; and `as`, the stem of the names the tables and functions it lists take | `variables(scope)` |
 | `setVariable` | `scope`, as `variables`; `name`; and `value`, a literal | `setVariable(scope, name, value)` |
+| `setEntry` | `table`, a table's name; `key`, a number or a string, written as a [value](#values); and `value`, a literal | `setEntry(table, key, value)` |
 | `setDecisions`, `extendDecisions` | `verdicts`, a list of `{ "kind": "condition", "site": ..., "value": ... }` and `{ "kind": "choice", "site": ..., "choice": ... }`, each address a position | `setDecisions(verdicts)` or `extendDecisions(verdicts)` with each verdict's addresses |
 | `decisionCursors` | none | `decisionCursors()` |
 | `snapshotDigest` | `snapshot`, a snapshot's name, and `as`, the name the digest takes | `snapshotDigest(snapshot)` |
@@ -150,7 +155,7 @@ A step is one object. `op` is the name of the operation as the surface's specifi
 | `trackChanges` | `tracking` | `trackChanges(tracking)` |
 | `callTracked` | `name`; `args`, a list of `{ "kind": "value", "value": ... }` with a [value](#values), `{ "kind": "text", "text": [...] }` with a story-text value's parts, or a table or function by its name; optional `trapped`, `true` for a call whose error does not end the story; and `as`, as `variables` | `callTracked(name, args, options)` |
 | `textTracked` | `value`, one argument as a `callTracked` step writes each of its `args` | `textTracked(value)` |
-| `takeChanges` | `as`, the name the set takes | `takeChanges()` |
+| `takeChanges` | `as`, the name the set takes; optional `table`, the name that the one table of the set which no earlier record named takes | `takeChanges()` |
 | `restoreChanges` | `changes`, the name of a set an earlier `takeChanges` step took | `restoreChanges(changes)` with that set |
 
 The `args` of a `start` step are literals, as the surface's `Literal`: nil, a boolean, a number, a string, or a table written `{ "entries": [...] }`, each entry `{ "value": ... }` or `{ "key": ..., "value": ... }` with a key that is not nil, and `"partial": true` beside the entries of a table the VM marked partial, one it left an entry out of because that entry has no literal form. Their numbers are written as [values](#values) write them.
@@ -198,8 +203,12 @@ A case's program and its updates are built from its own sources, so a VM accepts
 | `canSaveAt` | `savable`, whether the VM answered that a save can be written | |
 | `loadSave` | `ok`; on success `report`, with `beat`, `beats`, `exact`, `warnings` and `chosen`; `chose`, a menu with the `index` taken, or `null`; and `diagnostics` | `report.header`, which names the VM that wrote the save |
 | `capture`, `captureBeat` | `snapshot`, the snapshot's name | the id |
+| `canRestore` | `restorable`, whether the VM answered that it would restore the snapshot | |
 | `restore` | `ok` | |
+| `loadSnapshot` | `ok` | |
 | `releaseSnapshot` | nothing beside `op` | |
+| `snapshotNeeds` | `needs`, the names that earlier records gave the snapshots it needs, sorted, or `null` for a stale snapshot | the snapshots that no record named, since how many a VM puts between two is its own concern |
+| `snapshotsSize` | `measured`, whether the VM gave an estimate, which it gives none of where one of the snapshots is stale | the estimate |
 | `history` | `beats`, a list of beat records | |
 | `saveValues` | `values`, a list of save values sorted by key, and `frames`, a list of saved frames | |
 | `applySaveValues` | `skipped`, a list of skipped values | |
@@ -210,7 +219,7 @@ A case's program and its updates are built from its own sources, so a VM accepts
 | `threads` | `threads`, a list with `current` for each thread | each thread's `id` |
 | `frames` | `frames`, a list of frames, or `null` | |
 | `variables` | `variables`, a list of variables, or `null` | |
-| `setVariable` | `ok` | |
+| `setVariable`, `setEntry` | `ok` | |
 | `decisionCursors` | `taken`; `conditions` and `choices`, each a list of site cursors sorted by `site` in UTF-16 code units and then by `taken` | |
 | `snapshotDigest` | `digest`, a digest's name or `null` | the digest |
 | `takeWriteSummary` | a set of reads; `captures`; `visits`, each counter as the save-value key that names it, `visits:<name>` for a scene, branch or label and the `place:` key for an option or an alternator; `calls`; and `random` | each counter's number, which belongs to one build of the compiler |
@@ -350,7 +359,7 @@ SPARKDOWN_CORPUS_RECORD=1 node scripts/test-suite.mjs run packages/sparkdown tes
 - A test may bind a function of its script from outside, declared in the test's source as `external name(parameters)`. A case holds no such declaration: its source holds each one as a function that returns the constant the test's function returned, after an `if` with an `elseif` for each other list of arguments the test's function was given, each comparing the count and the values of the call's arguments. A zero is also compared by its sign, through the infinity one divided by it gives, because Luau's `==` holds `0` and `-0` equal; not-a-number is compared as a value unequal to itself. An external that is declared and never called gets an `if` no call can satisfy. The case's records hold the branch conditions those comparisons evaluate, so a script that skips, adds or reorders a call of the external, or gives it other arguments, no longer replays. The harness plays the case before it writes it, and records nothing when anything but those conditions differs from what the test's story recorded, or when the conditions did not take the branch of each call the test's function was given. A test whose external returns different values over the test, a binding made again included, or a table, is not recorded, and neither is a test whose external is given a table or a function, which no constant can be compared with, or is given or returns a string holding a lone UTF-16 surrogate, which a case's source cannot hold, or a code unit from 0x80 to 0xFF, which the TypeScript VM holds alike for a byte and the character of that code, so a case's source cannot say which one Luau compares. A string constant writes a delete character as the escape `\127`. A test that calls an external it never binds is not recorded either, because the case's function for it returns where the test's story raised.
 - When one story a test played cannot be recorded, the test's other stories are not recorded either, so a test is recorded whole or not at all. The harness judges every story of a file, the check of a Luau-layer story against the official VM included, before it writes any case.
 - A test whose VM returned a string with a lone UTF-16 surrogate (half of a character, which `string.sub` can cut) is not recorded, since no case can carry it.
-- A test whose story read the clock or the time zone, or printed a table's identity, during any step, the creation of its VM included, is not recorded. The identity a `textTracked` step writes for a table is not counted as such a read, as `docs/engine/vm-surface.md` says, so a case holds it in the step's `text`. A test whose source holds a carriage return is not recorded either.
+- A test whose story read the clock or the time zone, or printed a table's identity, during any step, the creation of its VM included, is not recorded, unless its `createVm` step gives a `localOffset`: such a case is about what the host answers, and its records hold what the host above answers. The identity a `textTracked` step writes for a table is not counted as such a read, as `docs/engine/vm-surface.md` says, so a case holds it in the step's `text`. A test whose source holds a carriage return is not recorded either.
 - The harness decides whether a test and its story can be recorded before the case takes its name, so a story that is not recorded never keeps another test from its name.
 
 A case proves what the VM returned for the steps the test made. What the compiler reports for the source, its error and warning messages, stays with the test, which goes on checking it in its ordinary run.

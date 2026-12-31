@@ -4,7 +4,7 @@ import type { SparkdownCompilerConfig } from "../../src/compiler/types/configTyp
 import type { SparkProgram } from "../../src/compiler/types/programTypes";
 import { ChunkStore } from "../../src/program/ChunkStore";
 import { compileScript, errorsOf, MAIN_URI, programCompiler, warningsOf } from "./programHarness";
-import { coded } from "../reportText";
+import { coded, isCoded, reported } from "../reportText";
 import { refusedPath } from "../missingNames";
 
 const SCENE = ["scene start", "  Hi.", "end", ""];
@@ -68,7 +68,7 @@ describe.each(KINDS)("a dotted value in `$name` at $path", ({ name, path, define
       program,
       published: fieldAt(definitionIn(program.context, name), path),
       running: fieldAt(definitionIn(runningDefinitions(program), name), path),
-      valueErrors: errorsOf(program).filter(([, message]) => !/two keyframes/.test(message)),
+      valueErrors: errorsOf(program).filter(([, message]) => !isCoded(message, "too-few-keyframes")),
     };
   };
 
@@ -105,7 +105,7 @@ describe.each(KINDS)("a dotted value in `$name` at $path", ({ name, path, define
   test("reports a name the library does not have, where nothing hides the library", () => {
     for (const [value, message] of [
       ["math.pie", refusedPath("math.pie")],
-      ["math.floor", "Initial value must be a number, string, boolean, or reference"],
+      ["math.floor", coded("unreadable-property-value")],
     ] as const) {
       const { program, valueErrors } = read([], value);
       expect(valueErrors.map(([, reported]) => reported)).toEqual([message]);
@@ -144,17 +144,17 @@ describe("a value the kind cannot take", () => {
     ["a misspelt name of the script's own kind", ["define ware { price = 1 }", "define ware.lamp { }"]],
   ])("a framing reports a reference to %s", (_name, before) => {
     const messages = errorsOf(compile([...before, "define framing.sofa { zoom = ware.size }"]));
-    expect(messages).toContainEqual([2, expect.stringContaining("`zoom` should be a number above zero")]);
+    expect(messages).toContainEqual([2, coded("invalid-framing-zoom")]);
   });
 
   test("a framing checks a library constant only where nothing hides the library", () => {
     const errors = (...before: string[]) => errorsOf(compile([...before, "define framing.sofa { zoom = -math.pi }"]));
-    expect(errors()).toEqual([[0, expect.stringContaining("`zoom` should be a number above zero")]]);
+    expect(errors()).toEqual([[0, coded("invalid-framing-zoom")]]);
     expect(errors(OWN_MATH)).toEqual([]);
   });
 
   const EFFECT = (value: string) => ["define texteffect.wobble {", `  keyframes { { scale = ${value} } }`, "  timing { duration = 1 }", "}"];
-  const LITERAL = "`scale` in a `texteffect` must be a literal value (variables are not supported).";
+  const LITERAL = coded("variable-in-text-effect", { field: "scale" });
 
   test.each([
     ["cfg.size", CFG],
@@ -172,7 +172,7 @@ describe("a value the kind cannot take", () => {
 
   test("a morph reports a field it needs before the story runs", () => {
     const errors = errorsOf(compile(['store cfg = { how = "bend" }', "define morph.blink {", "  method = cfg.how", '  timing { trigger = "change" }', "}"]));
-    expect(errors).toEqual([[2, expect.stringMatching(/^A morph needs `method` before the game starts, and `cfg.how` has no value/)]]);
+    expect(errors).toEqual([[2, reported("morph-expression-unset-at-start", { field: "method", name: "cfg.how" })]]);
   });
 });
 
@@ -221,7 +221,7 @@ describe("other places a dotted value stands", () => {
 
   test("a store below the definition is reported as the read that failed", () => {
     expect(errorsOf(compile(["define theme.dark { gap = cfg.size }", CFG]))).toEqual([
-      [0, "This starting value raised an error when it ran: attempt to index nil with 'size'"],
+      [0, coded("error-in-starting-value", { raised: "attempt to index nil with 'size'" })],
     ]);
   });
 });

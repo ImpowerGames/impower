@@ -156,7 +156,7 @@ describe("the checks on elements and pictures reach a listed layout (I-3865)", (
   const reportsOf = (text: string) => project(text).compile().reports;
 
   test("a bare parenthetical is reported unless a layout listed beside its line holds the element it writes to", () => {
-    const text = (page: string, elsewhere: string) => `define config.interpreter {
+    const text = (page: string, elsewhere: string) => `override config.interpreter {
   fallbacks = { layer = "portrait", channel = "sound", text = "margin_note" }
 }
 
@@ -188,18 +188,18 @@ end
   });
 
   test("a style's picture is checked against an element of a listed layout", () => {
-    const text = (badge: string) => `layout menu {
+    const text = (ribbon: string) => `layout menu {
   panel {
     slot { gallery }
   }
 }
 
 layout gallery {
-  ${badge}
+  ${ribbon}
 }
 
 define style.panel {
-  (badge) {
+  (ribbon) {
     image = "ui_box"
   }
 }
@@ -208,18 +208,18 @@ scene start
   Hello.
 end
 `;
-    const missing = (badge: string) => reportsOf(text(badge)).filter((report) => isCoded(report, "style-image-holder"));
-    expect(missing("badge")).toEqual([coded("style-image-holder", { target: "panel badge" })]);
-    expect(missing("badge { image }")).toEqual([]);
+    const missing = (ribbon: string) => reportsOf(text(ribbon)).filter((report) => isCoded(report, "style-image-holder"));
+    expect(missing("ribbon")).toEqual([coded("style-image-holder", { target: "panel ribbon" })]);
+    expect(missing("ribbon { image }")).toEqual([]);
   });
 
   test("a picture in a layout's style is checked against that layout's own parts", () => {
-    const text = (badge: string) => `layout gallery {
-  ${badge}
+    const text = (ribbon: string) => `layout gallery {
+  ${ribbon}
 }
 
 define style.gallery {
-  (> badge) { image = "ui_box" }
+  (> ribbon) { image = "ui_box" }
 }
 
 override style.textbox {
@@ -230,10 +230,10 @@ scene start
   Hello.
 end
 `;
-    const missing = (badge: string) => reportsOf(text(badge)).filter((report) => isCoded(report, "style-image-holder"));
+    const missing = (ribbon: string) => reportsOf(text(ribbon)).filter((report) => isCoded(report, "style-image-holder"));
     const background = coded("style-image-holder", { target: "textbox > background" });
-    expect(missing("badge")).toEqual([coded("style-image-holder", { target: "gallery > badge" }), background]);
-    expect(missing("badge { image }")).toEqual([background]);
+    expect(missing("ribbon")).toEqual([coded("style-image-holder", { target: "gallery > ribbon" }), background]);
+    expect(missing("ribbon { image }")).toEqual([background]);
   });
 
   test("a style's picture is checked again when the slot that lists its element moves or lists another layout", () => {
@@ -244,15 +244,15 @@ end
 }
 
 layout gallery {
-  badge
+  ribbon
 }
 
 layout other {
-  badge { image }
+  ribbon { image }
 }
 
 define style.${subject} {
-  (badge) {
+  (ribbon) {
     image = "ui_box"
   }
 }
@@ -266,14 +266,14 @@ end
     expect(missing(nested.compile())).toEqual([]);
     const outside = "  panel {\n  }\n  slot { gallery }";
     const inside = "  panel {\n    slot { gallery }\n  }";
-    expect(missing(nested.edit(outside, inside))).toEqual([coded("style-image-holder", { target: "panel badge" })]);
+    expect(missing(nested.edit(outside, inside))).toEqual([coded("style-image-holder", { target: "panel ribbon" })]);
     expect(missing(nested.edit(inside, outside))).toEqual([]);
 
     const listed = project(text("menu"));
-    expect(missing(listed.compile())).toEqual([coded("style-image-holder", { target: "menu badge" })]);
+    expect(missing(listed.compile())).toEqual([coded("style-image-holder", { target: "menu ribbon" })]);
     expect(missing(listed.edit("slot { gallery }", "slot { other }"))).toEqual([]);
     expect(missing(listed.edit("slot { other }", "slot { gallery }"))).toEqual([
-      coded("style-image-holder", { target: "menu badge" }),
+      coded("style-image-holder", { target: "menu ribbon" }),
     ]);
   });
 });

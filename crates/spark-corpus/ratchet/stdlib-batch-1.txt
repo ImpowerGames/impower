@@ -1,0 +1,2 @@
+empty-string-yields-nothing
+non-nil-return-breaks-the-loop-and-is-returned

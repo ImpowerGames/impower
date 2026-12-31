@@ -33,9 +33,9 @@ const compiledStyle = (text: string) => {
 const css = (style: Record<string, unknown>) =>
   getStyleContent({ card: style }, { breakpoints: BREAKPOINTS, theme: new Set<string>() });
 
-const bracketStyle = (key: string) => `define style.card {\n  ["${key}"] = { opacity = "0.5" }\n}\n`;
+const bracketStyle = (key: string) => `override style.card {\n  ["${key}"] = { opacity = "0.5" }\n}\n`;
 
-const defineStyle = (key: string) => `define style.card {\n  (${key}) { opacity = "0.5" }\n}\n`;
+const defineStyle = (key: string) => `override style.card {\n  (${key}) { opacity = "0.5" }\n}\n`;
 
 describe("a parenthesised key in `define style.NAME` writes the CSS its bracket key writes (I-3303)", () => {
   for (const key of KEYS) {
@@ -50,8 +50,8 @@ describe("a parenthesised key in `define style.NAME` writes the CSS its bracket 
   }
 
   it("every key in one define writes the CSS the same keys write as bracket keys", () => {
-    const bracket = compiledStyle(`define style.card {\n${KEYS.map((key) => `  ["${key}"] = { opacity = "0.5" }`).join("\n")}\n}\n`);
-    const define = compiledStyle(`define style.card {\n${KEYS.map((key) => `  (${key}) { opacity = "0.5" }`).join("\n")}\n}\n`);
+    const bracket = compiledStyle(`override style.card {\n${KEYS.map((key) => `  ["${key}"] = { opacity = "0.5" }`).join("\n")}\n}\n`);
+    const define = compiledStyle(`override style.card {\n${KEYS.map((key) => `  (${key}) { opacity = "0.5" }`).join("\n")}\n}\n`);
     expect(css(define)).toEqual(css(bracket));
   });
 });

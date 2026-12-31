@@ -21,8 +21,8 @@ const SOURCE = `replace layout stage {
     mask
   }
 }
-layout main {
-  textbox {
+replace layout main {
+  talkbox {
     content #kind=dialogue {
       text
     }

@@ -28,7 +28,7 @@ import { SentPictures, type PictureRequest } from "./SentPictures";
 
 export interface ImageParts {
   readonly store: UIStateStore;
-  readonly tree: Pick<ElementTree, "clearReach" | "findElements" | "textElements">;
+  readonly tree: Pick<ElementTree, "clearReach" | "findElements" | "insideLeaving" | "textElements">;
   readonly catalog: Pick<LayoutCatalog, "contentPlaces" | "markedPaths">;
   readonly clears: Pick<LiveClears, "fully" | "keysOf" | "livePaths" | "paths" | "refilled">;
   readonly pictures: PictureResolver;
@@ -54,6 +54,9 @@ export interface ImageParts {
     | "dropExits"
     | "endExit"
     | "exiting"
+    | "fadesFirst"
+    | "fadesOut"
+    | "leavesUndrawn"
     | "leaves"
     | "moving"
     | "presenceMark"
@@ -103,6 +106,7 @@ interface PictureDraw extends Pick<PictureWriteOptions, "beat" | "sent"> {
   targetEls: Element[];
   writing: Element[];
   arriving: Element[];
+  returning: Element[];
   leaves: boolean;
   later: LaterArrivals<Element>;
   exits: boolean;
@@ -126,12 +130,17 @@ export class ImageChannel {
     context: () => this._port.context() as AnimationContext,
     wordsTime: (time) => this._parts.motions.wordsTime(time),
     record: (target) => ownEntry(this._state.image, target) ?? [],
+    leavesUndrawn: (target) => this.pictureElements(target).some((el) => this._parts.timeline.leavesUndrawn(el)),
     dropLeft: (target, from) => this._parts.composer.dropLeftPictures(target, from),
-    redraw: (target, sequence, kept) =>
+    redraw: (target, sequence, kept, last) => {
+      const elements = this.pictureElements(target).filter((el) => !kept(el));
+      const fading = last ? elements.filter((el) => this._parts.timeline.fadesFirst(el)) : [];
+      fading.forEach((el) => this.redrawFading(target, el, last!));
       void this.applyChanges(target, sequence, true, {
-        elements: this.pictureElements(target).filter((el) => !kept(el)),
+        elements: elements.filter((el) => !fading.includes(el)),
         revealLayer: false,
-      }),
+      });
+    },
   });
 
   protected _clearedPictures?: Record<string, ImageState[]>;
@@ -320,9 +329,9 @@ export class ImageChannel {
       targets.map(async (target) => {
         const rendering = !this.simulating();
         const keeping = keepStylePictures && !!this._state.styleImage;
-        const reached = rendering || keeping ? this._parts.tree.clearReach(target, "marked", this._state.line) : [];
+        const reached = rendering || keeping ? this._parts.tree.clearReach(target, "marked", this._state.line, "keep") : [];
         const kept = new Set(keeping ? reached.filter((element) => this._parts.styleImages.showsOwnStylePicture(element)) : []);
-        const elements = rendering ? reached.filter((element) => !kept.has(element)) : [];
+        const elements = rendering ? reached.filter((element) => !kept.has(element) && !this._parts.tree.insideLeaving(element)) : [];
         const keptPaths = new Set([...kept].flatMap((element) => this._parts.clears.keysOf(element)));
         const fully = this._parts.clears.fully(target);
         if (fully) {
@@ -539,7 +548,7 @@ export class ImageChannel {
     const leaving = this.leave(write, targetEls, hides);
     const writing = targetEls.filter((el) => !leaving.includes(el));
     const later = new LaterArrivals<Element>(moving && revealLayer && !animateOnly ? (sequence ?? []) : [], time != null, this._port.context() as AnimationContext);
-    const arriving = this.reveal(departing ? [] : writing, { sequence, animateOnly, revealLayer, keepsHidden, moving, hides, later });
+    const { arriving, returning } = this.reveal(departing ? [] : writing, { sequence, animateOnly, revealLayer, keepsHidden, moving, hides, later });
     if (!departing && !animateOnly) {
       this._parts.composer.noteContent("image", writing, !sequence);
     }
@@ -547,19 +556,19 @@ export class ImageChannel {
       sent?.([]);
       return;
     }
-    await this.draw(write, { targetEls, writing, arriving, leaves: leaving.length > 0, later, exits, beat, sent });
+    await this.draw(write, { targetEls, writing, arriving, returning, leaves: leaving.length > 0, later, exits, beat, sent });
   }
 
   protected draw(
     write: PictureWrite,
-    { targetEls, writing, arriving, leaves, later, exits, beat, sent }: PictureDraw,
+    { targetEls, writing, arriving, returning, leaves, later, exits, beat, sent }: PictureDraw,
   ): Promise<unknown> {
     const timedExit = exits && !write.instant && write.sequence?.some((e) => this._port.timedPicture(e));
     const exit = timedExit ? this._parts.timeline.beginExit(writing) : undefined;
     this._parts.composer.flush();
     this.present(arriving, later);
     const plays = this.plays(write, writing, arriving);
-    const requests = this.requests(write, writing, later, { exit, leaves, plays });
+    const requests = this.requests(write, writing, later, { exit, leaves, plays, returning });
     sent?.(requests);
     this.noteForBeat(write, targetEls, writing, plays, requests);
     if (!write.instant) {
@@ -599,6 +608,7 @@ export class ImageChannel {
         (!sequence || hides === "plain") &&
         this._parts.timeline.leaves(targetEl, "image", (keepShown) =>
           this.hide(target, targetEl, keepShown, sequence, view),
+          sequence?.some((e) => e.control === "show" && e.assets?.length),
         ),
     );
     for (const targetEl of leaving) {
@@ -610,13 +620,22 @@ export class ImageChannel {
     return leaving;
   }
 
-  protected arrives(targetEl: Element, { revealLayer, moving, hides, later }: PictureReveal): boolean {
-    return (!hides || later.opens) && (revealLayer || !this._parts.timeline.waitsToArrive(targetEl)) && this._parts.timeline.arrives(targetEl, "image", moving);
+  protected arrives(targetEl: Element, { revealLayer, moving, hides, later }: PictureReveal, turns: boolean): boolean {
+    return (!hides || later.opens) && (revealLayer || !this._parts.timeline.waitsToArrive(targetEl)) && this._parts.timeline.arrives(targetEl, "image", moving, turns);
   }
 
-  protected reveal(writing: Element[], write: PictureReveal): Element[] {
-    const { sequence, animateOnly, revealLayer, keepsHidden, moving, hides, later } = write;
+  protected mark(targetEl: Element, { revealLayer, moving, hides }: PictureReveal, { arrives, waits, turns, settles }: Record<"arrives" | "waits" | "turns" | "settles", boolean>): Record<string, string | null> {
+    const { timeline } = this._parts;
+    if (!settles) {
+      return timeline.presenceMark(targetEl, arrives, waits ? "wait" : revealLayer ? "drop" : undefined, turns);
+    }
+    return timeline.contentsOf(targetEl).size === 0 ? timeline.settleMark(targetEl, moving && hides === "timed") : {};
+  }
+
+  protected reveal(writing: Element[], write: PictureReveal): Pick<PictureDraw, "arriving" | "returning"> {
+    const { sequence, animateOnly, revealLayer, keepsHidden, hides, later } = write;
     const arriving: Element[] = [];
+    const returning: Element[] = [];
     for (const targetEl of writing) {
       const unseen = revealLayer && this._parts.timeline.waitsToArrive(targetEl);
       const contents = this._parts.timeline.contentsOf(targetEl);
@@ -625,23 +644,24 @@ export class ImageChannel {
         if (!keepsHidden) {
           this._port.noteHidden(targetEl, false);
         }
-        const arrives = this.arrives(targetEl, write) && !waits;
+        const turns = revealLayer && !waits && this._parts.timeline.fadesOut(targetEl);
+        const arrives = !waits && this.arrives(targetEl, write, turns);
+        if (waits) {
+          contents.add("image");
+        }
         if (arrives) {
           arriving.push(targetEl);
+        }
+        if (arrives && turns) {
+          returning.push(targetEl);
         }
         if (hides) {
           contents.delete("image");
         }
-        const settles = hides && !arrives && !waits;
+        const settles = Boolean(hides) && !arrives && !waits;
         this._port.updateElementUncounted(targetEl, {
           ...(keepsHidden ? {} : { style: { display: settles && unseen ? "none" : null } }),
-          ...presenceAttributes(
-            !settles
-              ? this._parts.timeline.presenceMark(targetEl, arrives, waits ? "wait" : revealLayer ? "drop" : undefined)
-              : contents.size === 0
-                ? this._parts.timeline.settleMark(targetEl, moving && hides === "timed")
-                : {},
-          ),
+          ...presenceAttributes(this.mark(targetEl, write, { arrives, waits, turns, settles })),
         });
       } else if (!sequence && this._parts.timeline.contentsOf(targetEl).size === 0 && !this._port.holdsRoom(targetEl)) {
         this._port.noteHidden(targetEl, true);
@@ -651,7 +671,7 @@ export class ImageChannel {
         });
       }
     }
-    return arriving;
+    return { arriving, returning };
   }
 
   protected present(arriving: Element[], later: LaterArrivals<Element>): void {
@@ -675,11 +695,12 @@ export class ImageChannel {
     { target, sequence, instant, time, view, bends, departing, revealLayer, elementName }: PictureWrite,
     writing: Element[],
     later: LaterArrivals<Element>,
-    { exit, leaves, plays }: { exit: PictureExit | undefined; leaves: boolean; plays: boolean },
+    { exit, leaves, plays, returning }: { exit: PictureExit | undefined; leaves: boolean; plays: boolean; returning: Element[] },
   ): PictureRequest[] {
     const timed = (e: ImageInstruction) => this._port.timedPicture(e);
     const parts = pictureParts(sequence ?? [], instant);
     const exitPart = parts.findLast((part) => pictureHide(part.sequence, timed)) ?? parts.at(-1);
+    const showPart = parts.find((part) => part.sequence.some((e) => e.control === "show"));
     let partView = view;
     return parts.map((part) => {
       const at = part.startsWithLine ? time : this._parts.motions.wordsTime(time);
@@ -694,6 +715,7 @@ export class ImageChannel {
           : {}),
         ...(exit && part === exitPart ? { reportsExit: true } : {}),
         ...(bends && !instant ? { bends: true } : {}),
+        ...(returning.length > 0 && part === showPart ? { returns: returning.map((el) => el.id) } : {}),
       });
       partView = this.viewAfter(part.sequence, partView);
       return this._parts.composer.onBeat(request, plays && !part.startsWithLine);
@@ -767,14 +789,16 @@ export class ImageChannel {
     }
     this._parts.composer.noteContent("image", [targetEl], true);
     this._parts.composer.flush();
-    void this._port.emitSettled(
-      WriteImageMessage.type.request({
-        target,
-        instructions: left ? this.resolve(left, true, view, targetEl.name) : [],
-        instant: true,
-        elements: [targetEl.id],
-      }),
-    );
+    this.redrawOne(target, targetEl, left ? this.resolve(left, true, view, targetEl.name) : []);
+  }
+
+  protected redrawFading(target: string, element: Element, picture: ImageInstruction): void {
+    this._parts.composer.flush();
+    this.redrawOne(target, element, this.resolve([picture], true, undefined, element.name, false));
+  }
+
+  protected redrawOne(target: string, { id }: Element, instructions: WriteImageInstruction[]): void {
+    void this._port.emitSettled(WriteImageMessage.type.request({ target, instructions, instant: true, elements: [id] }));
   }
 
   async clear(target: string) {
@@ -832,6 +856,9 @@ export class ImageChannel {
       pictureShown(ownEntry(this._state.image, target)) ||
       this._parts.timeline.exiting(target) ||
       sequence.some((e) => e.control === "show" && e.assets?.length);
+    if (!instant) {
+      this._sent.noteUndrawn(target, sequence, time != null);
+    }
     const drawn = this._sent.withUndrawn(target, sequence, time, (el) => pinnedViews.has(el));
     const sent = this.track(target, drawn, instant, time);
     this.saveState(target, sequence);
@@ -850,7 +877,7 @@ export class ImageChannel {
       }
       const rest = this.pictureElements(target).filter((el) => !pinnedViews.has(el));
       await Promise.all([
-        ...[...pinnedViews].map(([el, own]) => this.applyChanges(target, sequence, instant, { time, view: own, elements: [el] })),
+        ...[...pinnedViews].filter(([el]) => !this._parts.tree.insideLeaving(el)).map(([el, own]) => this.applyChanges(target, sequence, instant, { time, view: own, elements: [el] })),
         ...(rest.length > 0 ? [this.applyChanges(target, drawn, instant, { time, view, exits, elements: rest, sent })] : []),
       ]);
     }

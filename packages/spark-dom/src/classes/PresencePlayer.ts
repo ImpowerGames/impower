@@ -3,7 +3,7 @@ import {
   PRESENCE_WAITING,
   type Presence,
 } from "../../../sparkle-style-transformer/src/utils/sparkleSelector";
-import { continueLook, noteMoved, type LeavingLook, type MovedStyles } from "../utils/continueLook";
+import { cancelOutranked, continueLook, noteMoved, type LeavingLook, type MovedStyles } from "../utils/continueLook";
 import { tickAround } from "../utils/tickWithPage";
 import type AnimationHold from "./AnimationHold";
 
@@ -67,6 +67,12 @@ const startFrom = (animation: Animation, element: Element, opacity: string): voi
   }
 };
 
+const fadedLook = ({ old, held, own }: LeavingLook, element: Element, opacity: string): LeavingLook => ({
+  old,
+  held: (el, name) => (el === element && name === "opacity" ? opacity : held(el, name)),
+  own: [...new Set([...own, "opacity"])],
+});
+
 export interface PresenceTurns {
   before(element: HTMLElement, arrival?: number): void;
   after(element: HTMLElement, arrival?: number): Promise<unknown> | undefined;
@@ -89,13 +95,18 @@ export default class PresencePlayer {
 
   protected _begun = new WeakMap<Element, Map<number, Promise<void>>>();
 
+  protected readonly _leftUnseen = new WeakSet<Element>();
+
   protected readonly _moved: MovedStyles = new WeakMap();
+
+  protected readonly _faded = new WeakMap<Element, { opacity: string; at: CSSNumberish | null | undefined }>();
 
   constructor(
     protected hold: AnimationHold,
     protected appeared: (element: HTMLElement) => void = () => {},
     protected turns?: PresenceTurns,
-    protected bending: () => readonly Element[] = () => [],
+    protected changing: () => readonly Element[] = () => [],
+    protected turnsFrom: (element: HTMLElement) => LeavingLook | undefined = () => undefined,
   ) {}
 
   protected animations(element: Element): Animation[] {
@@ -103,6 +114,16 @@ export default class PresencePlayer {
     return typeof animated.getAnimations === "function"
       ? animated.getAnimations({ subtree: true }).filter(styleDriven)
       : [];
+  }
+
+  noteFaded(element: Element, opacity: string): void {
+    this._faded.set(element, { opacity, at: element.ownerDocument.timeline?.currentTime });
+  }
+
+  protected fadedTo(element: Element): string | undefined {
+    const faded = this._faded.get(element);
+    this._faded.delete(element);
+    return faded && faded.at === element.ownerDocument.timeline?.currentTime ? faded.opacity : undefined;
   }
 
   async play(
@@ -119,13 +140,19 @@ export default class PresencePlayer {
       }
     }
     const mark = element.getAttribute(PRESENCE_ATTRIBUTE);
-    if (presence === "show" && mark !== "initial" && !(returns && mark === "hide")) {
+    const faded = returns ? this.fadedTo(element) : undefined;
+    if (returns && mark === PRESENCE_WAITING) {
+      this.dropArrivals(element);
+      this.markInitial(element);
+      return this.play(element, presence);
+    }
+    if (presence === "show" && mark !== "initial" && !(returns && (mark === "hide" || faded !== undefined))) {
       return;
     }
     this.end(element);
     const turn = {};
     this._plays.set(element, turn);
-    const opacity = element.ownerDocument.defaultView?.getComputedStyle(element).opacity;
+    const opacity = faded ?? element.ownerDocument.defaultView?.getComputedStyle(element).opacity;
     const current = this.animations(element);
     const before =
       (presence === "show" ? this._before.get(element) : undefined) ??
@@ -141,7 +168,10 @@ export default class PresencePlayer {
     }
     element.setAttribute(PRESENCE_ATTRIBUTE, presence);
     if (continues) {
-      continueLook(continues, element, this._moved, before);
+      continueLook(faded === undefined ? continues : fadedLook(continues, element, faded), element, this._moved, before);
+    }
+    if (returns) {
+      cancelOutranked(element, before);
     }
     const after = this.animations(element);
     if (presence === "hide") {
@@ -169,10 +199,10 @@ export default class PresencePlayer {
       ...carried,
     ];
     const timed = started.filter(finite);
-    tickAround([...(turned ? [element] : []), ...this.bending()]);
     const held = started.map((animation) =>
       this.hold.add(animation).catch(() => undefined),
     );
+    tickAround([...(turned ? [element] : []), ...this.changing()]);
     if (timed.length > 0) {
       let motion!: Motion;
       await new Promise<void>((resolve) => {
@@ -226,12 +256,36 @@ export default class PresencePlayer {
   dropArrivals(element: Element): void {
     const arrivals = this._arrivals.get(element);
     this._arrivals.delete(element);
+    this._leftUnseen.delete(element);
     for (const { start } of arrivals?.values() ?? []) {
       start(false);
     }
   }
 
-  arrival(element: HTMLElement, id: number | undefined, hidden: boolean): (() => Promise<void>) | undefined {
+  awaits(element: Element): boolean {
+    return this._arrivals.has(element);
+  }
+
+  leftUnseen(element: Element): boolean {
+    return this._leftUnseen.has(element);
+  }
+
+  waitUnseen(element: Element): void {
+    this._leftUnseen.add(element);
+    const settle = this.enterInitial([element]);
+    element.setAttribute(PRESENCE_ATTRIBUTE, PRESENCE_WAITING);
+    settle();
+    this._before.delete(element);
+  }
+
+  protected markInitial(element: Element): void {
+    this._leftUnseen.delete(element);
+    const settle = this.enterInitial([element]);
+    element.setAttribute(PRESENCE_ATTRIBUTE, "initial");
+    settle();
+  }
+
+  arrival(element: HTMLElement, id: number | undefined, hidden: boolean): ((faded?: string) => Promise<void>) | undefined {
     const arrivals = this._arrivals.get(element);
     const arrival = id == null ? undefined : arrivals?.get(id);
     if (!arrival) {
@@ -241,15 +295,21 @@ export default class PresencePlayer {
     if (arrivals!.size === 0) {
       this._arrivals.delete(element);
     }
-    if (!hidden && element.getAttribute(PRESENCE_ATTRIBUTE) !== PRESENCE_WAITING) {
+    const mark = element.getAttribute(PRESENCE_ATTRIBUTE);
+    if (!hidden && mark !== PRESENCE_WAITING && mark !== "hide") {
       arrival.start(false);
       return undefined;
     }
-    return () => {
-      const settle = this.enterInitial([element]);
-      element.setAttribute(PRESENCE_ATTRIBUTE, "initial");
-      settle();
-      const played: Promise<void> = this.play(element, "show", false, id).then(() => void this._arriving.delete(played));
+    return (faded) => {
+      const turns = mark === "hide" || faded !== undefined;
+      const from = turns ? this.turnsFrom(element) : undefined;
+      if (faded !== undefined) {
+        this.noteFaded(element, faded);
+      }
+      if (!turns) {
+        this.markInitial(element);
+      }
+      const played: Promise<void> = this.play(element, "show", turns, id, from).then(() => void this._arriving.delete(played));
       this._arriving.add(played);
       this._begun.set(element, (this._begun.get(element) ?? new Map<number, Promise<void>>()).set(id!, played));
       arrival.start(true);
@@ -324,13 +384,13 @@ export default class PresencePlayer {
     const followed = this._followed.get(element) ?? [];
     this._followed.delete(element);
     for (const animation of followed) {
-      animation.finish();
+      this.hold.finish(animation);
     }
   }
 
   settle(element: Element): void {
     for (const animation of this._motions.get(element)?.animations ?? []) {
-      animation.finish();
+      this.hold.finish(animation);
     }
     this.settleFollowed(element);
     this.end(element);
@@ -376,7 +436,7 @@ export default class PresencePlayer {
     return () => {
       for (const animation of this.animations(element)) {
         if (!before.has(animation) && finite(animation)) {
-          animation.finish();
+          this.hold.finish(animation);
         }
       }
     };

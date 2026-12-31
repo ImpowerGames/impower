@@ -6,8 +6,8 @@ import {
   type SnapshotNode,
 } from "./playerHarness";
 
-const OWN_LAYOUT = `layout main {
-  textbox {
+const OWN_LAYOUT = `replace layout main {
+  talkbox {
     content #kind=dialogue {
       text "Says:"
     }

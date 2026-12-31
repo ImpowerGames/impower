@@ -109,7 +109,7 @@ describe("a for loop's variables are offered in its body (I-3996)", () => {
     const documents = new SparkdownDocumentRegistry(["characters", "declarations", "references"]);
     const texts = {
       "file:///main.sd": "function f()\n  local a = 1\nend\n",
-      "file:///other.sd": "function g()\n  for item = 1, 2 do\n  end\nend\ncomponent card(size) {\n}\nexternal ring(bell)\n",
+      "file:///other.sd": "function g()\n  for item = 1, 2 do\n  end\nend\ncomponent tile(size) {\n}\nexternal ring(bell)\n",
     };
     for (const [uri, text] of Object.entries(texts)) {
       documents.set({ textDocument: { uri, text, version: 1, languageId: "sparkdown" } });
@@ -120,7 +120,7 @@ describe("a for loop's variables are offered in its body (I-3996)", () => {
       read: (from: number, to: number) => documents.get(uri)!.read(from, to),
     }]));
     const scopes = getDeclarationScopes(scripts, { uri: "file:///main.sd", offset: 27 });
-    expect(Object.values(scopes).flatMap((scope) => Object.values(scope).flat()).sort()).toEqual(["a", "card", "f", "g", "ring"]);
+    expect(Object.values(scopes).flatMap((scope) => Object.values(scope).flat()).sort()).toEqual(["a", "f", "g", "ring", "tile"]);
   });
 
   test.each(["item", " in rows", "in", " do", "for ", "rows", "it\n  end"])("typing %j into the script offers the variable", (typed) => {
@@ -141,7 +141,7 @@ describe("a for loop's variables are offered in its body (I-3996)", () => {
 describe("a component's parameters are offered in the component only (I-3998)", () => {
   test("a component's parameter is offered inside its braces and nowhere else", () => {
     const source = [
-      "component card(size) {",
+      "replace component card(size) {",
       "  text \"{s@1}\"",
       "  if s@2 then",
       "    text \"a\"",
@@ -166,23 +166,23 @@ describe("a component's parameters are offered in the component only (I-3998)", 
   });
 
   test("a component's parameter shadows a top-level name inside the component only", () => {
-    const source = "const size = 1\ncomponent card(size) {\n  text \"{s@1}\"\n}\nfunction f()\n  local a = s@2\nend\n";
+    const source = "const size = 1\nreplace component card(size) {\n  text \"{s@1}\"\n}\nfunction f()\n  local a = s@2\nend\n";
     expect(offers(source, "size")).toEqual({ 1: 1, 2: 1 });
     expect(complete(source, { at: "1" }).detail("size")).toBe("param");
     expect(complete(source, { at: "2" }).detail("size")).toBe("const");
   });
 
   test("a component's parameter named table hides the library inside the component only", () => {
-    const source = "component card(table) {\n  text \"{table.@1}\"\n}\nfunction f()\n  local a = table.@2\nend\n";
+    const source = "replace component card(table) {\n  text \"{table.@1}\"\n}\nfunction f()\n  local a = table.@2\nend\n";
     expect(offers(source, "insert")).toEqual({ 1: 0, 2: 1 });
   });
 
   test("a component that has no body yet offers its parameter nowhere", () => {
-    expect(labelsAt("component card(size)\nfunction f()\n  local a = s@1\nend\n")).not.toContain("size");
+    expect(labelsAt("component tile(size)\nfunction f()\n  local a = s@1\nend\n")).not.toContain("size");
   });
 
   test("a component written after an open scene keeps its parameter to itself", () => {
-    const source = "scene start\n  Hi.\ncomponent card(size) {\n  text \"{s@1}\"\n}\nscene next\n  You {s@2}.\nend\n";
+    const source = "scene start\n  Hi.\ncomponent tile(size) {\n  text \"{s@1}\"\n}\nscene next\n  You {s@2}.\nend\n";
     expect(offers(source, "size")).toEqual({ 1: 1, 2: 0 });
   });
 

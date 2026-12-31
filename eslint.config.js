@@ -7,12 +7,6 @@ import { readBaseline, sizeLimitConfigs } from "./scripts/size-limits.mjs";
 
 const SCRIPT_FILES = ["**/*.{ts,tsx,mts,cts,js,jsx,mjs,cjs}"];
 
-const GRAMMAR_SOURCES = {
-  story: "definitions/yaml/sparkdown.language-grammar.yaml",
-  luau: "definitions/yaml/sparkdown-luau.language-grammar.yaml",
-  topics: "definitions/yaml/grammar",
-};
-
 const importFormSyntax = (source, message) =>
   [
     `ImportDeclaration[source.value=${source}]`,
@@ -122,8 +116,8 @@ const COMPILER_SYNTAX_LAYER_SYNTAX = compilerLeafSyntax(
 );
 
 const COMPILER_DIAGNOSTICS_SYNTAX = compilerLeafSyntax(
-  "messages|builtins|documents|lower|lint|typecheck|workspace|story|context|materialize|validators(?![\\\\/][\\w\\\\/]+\\.diagnostics\\.ts$)|inspector|inkjs",
-  "packages/sparkdown/src/compiler/diagnostics sits directly above compiler/types and compiler/syntax: import neither higher compiler domains (a validator's *.diagnostics.ts table aside), messages, builtins, SparkdownCompiler, ProgramResolver, ChunkStore nor inkjs there.",
+  "messages|builtins|documents|lower(?![\\\\/][\\w\\\\/]+\\.diagnostics\\.ts$)|lint|typecheck|workspace|story|context|materialize|validators(?![\\\\/][\\w\\\\/]+\\.diagnostics\\.ts$)|inspector|inkjs",
+  "packages/sparkdown/src/compiler/diagnostics sits directly above compiler/types and compiler/syntax: import neither higher compiler domains (the *.diagnostics.ts tables of compiler/lower and compiler/validators aside), messages, builtins, SparkdownCompiler, ProgramResolver, ChunkStore nor inkjs there.",
 );
 
 const COMPILER_NO_ROUTE_MESSAGE =
@@ -834,11 +828,10 @@ export default withStatementListRules(withVitestRetryRules([
   },
   ...yml.configs["flat/base"],
   {
-    files: [GRAMMAR_SOURCES.story, GRAMMAR_SOURCES.luau, `${GRAMMAR_SOURCES.topics}/*.yaml`],
+    files: ["definitions/yaml/grammar/*.yaml"],
     plugins: {
       "sparkdown-grammar": sparkdownGrammar,
     },
-    settings: { "sparkdown-grammar": GRAMMAR_SOURCES },
     rules: { ...sparkdownGrammar.configs.recommended.rules },
   },
   {

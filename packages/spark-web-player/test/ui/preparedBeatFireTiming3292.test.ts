@@ -1,6 +1,7 @@
 import { afterEach, describe, expect, test, vi } from "vitest";
 import AnimationHold from "../../../spark-dom/src/classes/AnimationHold";
 import AnimationPlayer from "../../../spark-dom/src/classes/AnimationPlayer";
+import { PictureSwaps } from "../../src/app/managers/PictureSwaps";
 import { PreparedStart } from "../../src/app/managers/PreparedStart";
 import UIManager from "../../src/app/managers/UIManager";
 import { ToldStart } from "../../src/app/morph/ToldStart";
@@ -140,15 +141,16 @@ describe("an animation started while a batch is prepared waits for the batch to 
     const prepared = new PreparedStart<string>({
       hold,
       morphs: () => undefined,
-      view: () => ({ requestAnimationFrame: () => 0 }) as never,
+      swaps: { changing: () => [], starting: () => [] },
+      root: () => ({ ownerDocument: { defaultView: { requestAnimationFrame: () => 0 } } }) as never,
       now: () => 1000,
       preciseNow: () => 1080,
       lag: () => 0,
       paused: () => false,
       framed: () => false,
       inFrame: (run) => run(),
-      fired: () => {},
-      dropped: () => {},
+      posed: () => {},
+      marks: { fired: () => {}, dropped: () => {} },
       drain: () => {},
     });
     prepared.arm("line", false);
@@ -156,6 +158,33 @@ describe("an animation started while a batch is prepared waits for the batch to 
     vi.advanceTimersByTime(100);
     expect(animation.playState).toBe("running");
     expect(animation.startTime).toBe(starts);
+  });
+
+  test("a picture that changed as the batch was applied still counts as changing until the batch starts (I-4950)", () => {
+    const layer = document.body.appendChild(document.createElement("div"));
+    cleanups.push(() => layer.remove());
+    layer.appendChild(document.createElement("div"));
+    const swaps = new PictureSwaps({ pictures: () => [], bending: () => [], drawing: () => [], gated: () => true });
+    const prepared = new PreparedStart<string>({
+      hold: { pose: () => {}, open: () => {} } as never,
+      morphs: () => undefined,
+      swaps,
+      root: () => ({ ownerDocument: { defaultView: { requestAnimationFrame: () => 0 } } }) as never,
+      now: () => 1000,
+      preciseNow: () => 1000,
+      lag: () => 0,
+      paused: () => false,
+      framed: () => false,
+      inFrame: (run) => run(),
+      posed: () => {},
+      marks: { fired: () => {}, dropped: () => {} },
+      drain: () => {},
+    });
+    swaps.removing(layer);
+    prepared.arm("line", false);
+    expect(swaps.changing()).toEqual([layer]);
+    prepared.fire();
+    expect(swaps.changing()).toEqual([]);
   });
 
   test.each([
@@ -388,17 +417,18 @@ describe("a line that moves nothing else starts its fade and its bend together (
     const start = new ToldStart();
     let fade = NaN;
     const prepared = new PreparedStart<string>({
-      hold: { open: (at?: number) => (fade = at ?? now) } as never,
-      morphs: () => ({ told: start, bending: () => [], open: (_: boolean, lateness?: () => number) => start.set(lateness) }) as never,
-      view: () => window,
+      hold: { pose: () => {}, open: (at?: number) => (fade = at ?? now) } as never,
+      morphs: () => ({ told: start, pose: () => {}, open: (_: boolean, lateness?: () => number) => start.set(lateness) }) as never,
+      swaps: { changing: () => [], starting: () => [] },
+      root: () => document.body,
       now: () => now,
       preciseNow: () => now + behind,
       lag: (at = now) => (paused ? at - 1000 : 0),
       paused: () => paused,
       framed: () => framed,
       inFrame: (run) => run(),
-      fired: () => {},
-      dropped: () => {},
+      posed: () => {},
+      marks: { fired: () => {}, dropped: () => {} },
       drain: () => {},
     });
     prepared.arm("line", true);
@@ -431,7 +461,7 @@ describe("a line that moves nothing else starts its fade and its bend together (
   test("while the game is paused, frames the page misses count for neither", () => {
     const { fade, bendAt } = started({ behind: 138, paused: true });
     expect(fade).toBe(1000);
-    expect(bendAt(5000)).toBe(5000);
+    expect(bendAt(5000)).toBeUndefined();
   });
 
   test("a frame that comes just before the fade's start leaves the bend its start", () => {
@@ -447,17 +477,17 @@ describe("a line that moves nothing else starts its fade and its bend together (
   });
 });
 
-describe("a prepared batch fires a frame after it is prepared (I-3292)", () => {
-  test("it does not fire on a frame that began before its preparation was a frame old, and fires on the next", async () => {
+describe("a prepared batch fires in the first frame after it is prepared (I-3292)", () => {
+  test("it does not fire on a frame that began before its preparation ended, and fires on the next", async () => {
     vi.useFakeTimers({ toFake: ["setTimeout", "clearTimeout"] });
     const t = await setup();
     const params = { messages: [] };
     t.ui.applyBatch(params, [], new Map());
     expect(t.fired).toEqual([]);
     expect(t.ui.busy(), "a prepared beat holds the next one").toBe(true);
-    t.frame(1010);
+    t.frame(999);
     expect(t.fired).toEqual([]);
-    t.frame(1017);
+    t.frame(1010);
     expect(t.fired).toEqual([params]);
     expect(t.ui.busy()).toBe(false);
     vi.advanceTimersByTime(1000);
@@ -580,7 +610,7 @@ describe("a pause while a prepared batch waits to fire keeps the time it had lef
     };
     const params = { messages: [] };
     t.ui.applyBatch(params, [], new Map());
-    at(1005);
+    at(995);
     ui.onPause();
     return { t, ui, at, params };
   };
@@ -595,11 +625,11 @@ describe("a pause while a prepared batch waits to fire keeps the time it had lef
 
   test("it fires after the game goes on, once the time it had left has passed", async () => {
     const { t, ui, at, params } = await paused();
-    at(1305);
+    at(1295);
     ui.onUnpause();
-    at(1310);
+    at(1298);
     expect(t.fired).toEqual([]);
-    at(1317);
+    at(1300);
     expect(t.fired).toEqual([params]);
   });
 

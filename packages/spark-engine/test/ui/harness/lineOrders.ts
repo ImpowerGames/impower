@@ -33,20 +33,20 @@ const KINDS: ((n: number) => string[])[] = [
   (n) => [`[[open menu to settings wait]]`, `MIA [receive]: W${n}w once it has turned >`],
   (n) => [`[[close menu]]`, `W${n}w it goes. >>`],
   (n) => [`[[close menu wait]] W${n}w after it went.`],
-  (n) => [`[[open card wait]] MIA [receive]: W${n}w after it came.`],
-  (n) => [`W${n}w while it comes. [[open card wait]]`],
-  (n) => [`W${n}w while it goes. [[close card wait]] >>`],
-  (n) => [`[[open card]]`, `[[open menu to home]]`, `W${n}w beside them.`],
-  (n) => [`[[open card]]`, `[[close card]]`, `[[open card wait]]`, `W${n}w the last one stays.`],
-  (n) => [`[[close card wait]]`, `[[clear phone]]`, `MIA [receive]: W${n}w on a new page >`],
+  (n) => [`[[open tile wait]] MIA [receive]: W${n}w after it came.`],
+  (n) => [`W${n}w while it comes. [[open tile wait]]`],
+  (n) => [`W${n}w while it goes. [[close tile wait]] >>`],
+  (n) => [`[[open tile]]`, `[[open menu to home]]`, `W${n}w beside them.`],
+  (n) => [`[[open tile]]`, `[[close tile]]`, `[[open tile wait]]`, `W${n}w the last one stays.`],
+  (n) => [`[[close tile wait]]`, `[[clear phone]]`, `MIA [receive]: W${n}w on a new page >`],
   (n) => [`[[clear phone]]`, `MIA [receive]: W${n}w on a new page.`],
   (n) => [`[[clear phone]]`, `W${n}w beside an empty one.`],
   (n) => [`[[close menu]]`, `[[clear phone]]`, `MIA [receive]: W${n}w both.`],
   (n) => [`[[open menu to settings]]`, `((play sound beep))`, `W${n}w after a sound.`],
-  (n) => [`[[open card]]`, `[[show portrait SAM]]`, `W${n}w after a picture.`],
+  (n) => [`[[open tile]]`, `[[show portrait SAM]]`, `W${n}w after a picture.`],
 ];
 
-const SOURCE = (lines: readonly string[]) => `define config.ui {
+const SOURCE = (lines: readonly string[]) => `override config.ui {
   layouts_initial = { }
 }
 
@@ -62,7 +62,7 @@ define image.SAM {
   src = "https://example.com/sam.png"
 }
 
-${fades("actor", "narrated", "bubble", "menu", "home", "settings", "card")}
+${fades("actor", "narrated", "bubble", "menu", "home", "settings", "tile")}
 
 layout phone {
   cast {
@@ -90,7 +90,7 @@ layout settings {
   text "Settings"
 }
 
-layout card {
+layout tile {
   text "Card"
 }
 
@@ -115,7 +115,7 @@ const waits = ({ instructions }: Standing): boolean => (instructions?.layout ?? 
 const idsIn = (request: any): string[] => (request.params.effects ?? []).map((effect: any) => effect.element);
 
 export class LineOrder extends PageOrder {
-  protected override readonly leavers = ["actor", "menu", "home", "settings", "card"];
+  protected override readonly leavers = ["actor", "menu", "home", "settings", "tile"];
 
   protected standing?: Standing;
 
@@ -289,7 +289,7 @@ export class LineOrder extends PageOrder {
 
   protected override pageLeft(): string[] {
     const wrong = [...super.pageLeft(), ...this.early];
-    for (const name of ["menu", "card"]) {
+    for (const name of ["menu", "tile"]) {
       const found = ids(this.h, name).length;
       if (found !== (this.open_.has(name) ? 1 : 0)) {
         wrong.push(`${name} is on the page ${found} times`);

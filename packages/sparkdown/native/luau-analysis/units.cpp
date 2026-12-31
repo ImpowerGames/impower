@@ -36,16 +36,22 @@ bool sameAnnotations(const UnitExports& left, const UnitExports& right) {
 
 struct Mentions : AstVisitor {
     Unit& unit;
+    bool isInAnnotation = false;
     explicit Mentions(Unit& unit)
         : unit(unit) {}
     bool visit(AstExprGlobal* node) override {
         unit.mentions.insert(node->name.value);
-        unit.values.insert(node->name.value);
+        unit.read.insert(node->name.value);
         return true;
     }
     bool visit(AstStatLocal* node) override {
-        for (AstLocal* local : node->vars) unit.holdsAnnotations = unit.holdsAnnotations || isAnnotation(local->name.value);
-        return true;
+        isInAnnotation = declaresAnnotation(node);
+        unit.holdsAnnotations = unit.holdsAnnotations || isInAnnotation;
+        for (AstLocal* local : node->vars)
+            if (local->annotation) local->annotation->visit(this);
+        for (AstExpr* value : node->values) value->visit(this);
+        isInAnnotation = false;
+        return false;
     }
     bool visit(AstExprCall* node) override {
         for (const auto& argument : node->typeArguments) {
@@ -62,6 +68,7 @@ struct Mentions : AstVisitor {
     bool visit(AstTypePack*) override { return true; }
     bool visit(AstTypeReference* node) override {
         unit.mentions.insert(node->name.value);
+        if (!isInAnnotation) unit.read.insert(node->name.value);
         return true;
     }
 };
@@ -326,6 +333,7 @@ void Unit::forgetCheck() {
     undeclared.clear();
     missed.clear();
     held.clear();
+    followed = nullptr;
     kinds = nullptr;
     environment = nullptr;
     exports = nullptr;
@@ -345,7 +353,7 @@ void Units::setSource(const std::string& name, UnitAst ast) {
     unit.source = std::move(ast.source);
     unit.reading = std::move(ast.reading);
     unit.mentions.clear();
-    unit.values.clear();
+    unit.read.clear();
     unit.declaresTypeFunctions = false;
     unit.holdsAnnotations = false;
     Mentions mentions(unit);
@@ -454,7 +462,7 @@ void Units::checkUnit(Frontend& frontend, const SparkdownTypes& types, const std
     limits.finishTime = TimeTrace::getClock() + seconds;
     ShowUnfinished showUnfinished;
     const GlobalReads& reads = *unit.reads;
-    auto check = [&](const std::vector<GlobalRead>& apart, const SettledTypes& settled, Mode mode, const ScopePtr& parent, bool keepsStores = true) {
+    auto check = [&](const std::vector<GlobalRead>& apart, const SettledTypes& settled, Mode mode, const ScopePtr& parent, bool keepsStores = true, const UnitExports* followed = nullptr) {
         SeparateReads separate(apart);
         NormalizerFuel fuel(parent == visible ? int(FInt::LuauNormalizerInitialFuel) : kNormalizerFuelForDefinitions);
         StoredGlobals stored(reads, environment.get(), *programScope);
@@ -463,6 +471,7 @@ void Units::checkUnit(Frontend& frontend, const SparkdownTypes& types, const std
             NotNull{frontend.fileResolver}, parent, environment ? environment->typeFunctionScope : frontend.globals.globalTypeFunctionScope,
             [&](const ModuleName&, const ScopePtr& scope) {
                 if (environment) aliases = environment->installTypes(scope);
+                if (followed) followed->installTypes(scope);
                 if (keepsStores) stored.bind(*scope, unit.mentions, frontend.builtinTypes);
                 separate.bind(*scope, *frontend.builtinTypes, settled);
             },
@@ -513,14 +522,34 @@ void Units::checkUnit(Frontend& frontend, const SparkdownTypes& types, const std
     });
     unit.undeclared.clear();
     unit.named = typed ? typed->named : std::set<std::string>{};
+    unit.followed = nullptr;
+    const std::shared_ptr<UnitExports> given = environment && environment->followed && environment->followed->isNamedIn(unit.read) ? environment->followed : nullptr;
     if (unit.mode != Mode::NoCheck)
-        if (auto untyped = definitionsIn(unit.values, false)) {
-            unit.named.insert(untyped->named.begin(), untyped->named.end());
-            ReadForDefinitions forDefinitions(unit.reading);
-            unit.undeclared = definitions.undeclaredIn(*check(findStoredReads(*unit.source), {}, Mode::Strict, untyped->scope, false), *unit.source);
-            std::set<std::string> followed = untyped->kinds;
-            followed.insert(untyped->named.begin(), untyped->named.end());
-            DefinitionTypes::dropRepeated(*module, unit.undeclared, followed);
+        if (auto untyped = definitionsIn(unit.read, false); untyped || given) {
+            std::set<std::string> kinds;
+            ScopePtr scope = visible;
+            if (untyped) {
+                unit.named.insert(untyped->named.begin(), untyped->named.end());
+                kinds = untyped->kinds;
+                kinds.insert(untyped->named.begin(), untyped->named.end());
+                scope = untyped->scope;
+            }
+            if (given) {
+                kinds.insert(given->kinds.begin(), given->kinds.end());
+                scope = given->valuesWithout(reads.stored, scope);
+            }
+            ModulePtr read;
+            {
+                ReadForDefinitions forDefinitions(unit.reading);
+                read = check(findStoredReads(*unit.source), {}, Mode::Strict, scope, false, given.get());
+                unit.undeclared = definitions.undeclaredIn(*read, *unit.source);
+            }
+            DefinitionTypes::dropRepeated(*module, unit.undeclared, kinds);
+            if (!environment && !isUnfinished(*read)) unit.followed = captureFollowed(frontend, read, *unit.source, reads.stored, [&](TypeId type) { return definitions.levelOf(type) != nullptr; });
+            if (unit.followed) {
+                unit.followed->held = std::move(untyped->tables);
+                unit.followed->kinds = std::move(kinds);
+            }
         }
     unit.missed.clear();
     if (!module->errors.empty()) {
@@ -547,6 +576,7 @@ void Units::refreshExports(Frontend& frontend, const std::string& name, Unit& pr
     prelude.exported = prelude.module;
     auto next = captureExports(frontend, prelude.module, *prelude.source);
     next->held = prelude.held;
+    next->followed = prelude.followed;
     next->serial = ++nextSerial;
     if (prelude.exports) {
         ExportChanges changes = changedExports(*prelude.exports, *next);

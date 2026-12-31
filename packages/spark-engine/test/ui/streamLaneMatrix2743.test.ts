@@ -2,6 +2,7 @@ import { describe, expect, test } from "vitest";
 import { SPEAKER_TARGETS } from "../../src/game/core/classes/presenters/InteractiveFictionPresenter";
 import { createHarness, flushMicrotasks, MAIN_URI } from "./harness/uiTestHarness";
 import { coordinator, press, tick } from "./harness/reactiveDrivers";
+import { layoutHeader } from "@impower/sparkdown/test/amendedHeaders";
 
 type Harness = ReturnType<typeof createHarness>;
 type Step = { line: string; waits: boolean; pause?: number; layouts: Record<string, [number, number]> };
@@ -59,7 +60,7 @@ const actor = `define character.RAFFLES {
 `;
 const auto = (pause: string) => `#advance=auto #pause=${pause}`;
 const AUTO = auto("0.6s");
-const layout = (name: string, props = "", templates = "template #kind=dialogue { text }") => `layout ${name} {
+const layout = (name: string, props = "", templates = "template #kind=dialogue { text }") => `${layoutHeader(name)} {
   thread { stream ${props} { ${templates} } }
 }
 `;
@@ -148,7 +149,7 @@ end
   });
 
   test("a layout that opened by itself leaves at the first line a layout the script opened takes", async () => {
-    const h = await start(`${actor}${layout("note", auto("1s"), "template.note { text }; template #kind=dialogue { text }")}${layout("phone", AUTO)}
+    const h = await start(`${actor}${layout("note", auto("1s"), "template #kind=note { text }; template #kind=dialogue { text }")}${layout("phone", AUTO)}
 scene start
   [[open phone]]
   @note: one
@@ -189,7 +190,7 @@ end
   });
 });
 
-const MIXED = `${actor}${layout("note", AUTO, "template.note { text }; template #kind=dialogue { text }")}${layout("phone", AUTO)}
+const MIXED = `${actor}${layout("note", AUTO, "template #kind=note { text }; template #kind=dialogue { text }")}${layout("phone", AUTO)}
 scene start
   [[open phone]]
   [[open note]]
@@ -286,7 +287,7 @@ end
   });
 
   test.each(["constructor", "toString", "__proto__"])("a layout named %s that opens by itself gathers its run", async (name) => {
-    const h = await start(`${layout(name, auto("0.8s"), `template.note.${name} { text }`)}scene start
+    const h = await start(`${layout(name, auto("0.8s"), `template.note #kind=${name} { text }`)}scene start
   @${name}: one
   @${name}: two >
   The end.

@@ -137,7 +137,7 @@ describe("every route that mounts an element from a node gives it the node's pat
     expect(source).toContain(
       "const el = this.createNodeElement(parent, node, scope, before);\n    this._host.mounted(el, node, scope);\n    return el;",
     );
-    for (const route of ["mountInputWidget", "mountDropdown", "mountTextarea", "mountOption"]) {
+    for (const route of ["mountInputWidget", "mountSelect", "mountTextarea", "mountOption"]) {
       expect(source.match(new RegExp(`this\\.${route}\\(`, "g")), route).toHaveLength(1);
     }
   });
@@ -145,11 +145,11 @@ describe("every route that mounts an element from a node gives it the node's pat
   test("a #clear element of every widget tag and every routed tag carries a marked path", async () => {
     const tags = [...Object.keys(INPUT_WIDGETS), ...routed.filter((tag) => tag !== "option")];
     const lines = tags.map((tag) =>
-      tag === "dropdown"
-        ? `    dropdown.probe_dropdown #clear {\n      option.probe_option #clear "A" #value="a"\n    }`
+      tag === "select"
+        ? `    select.probe_select #clear {\n      option.probe_option #clear "A" #value="a"\n    }`
         : `    ${tag}.probe_${tag} #clear "Label"`,
     );
-    const h = createHarness(`replace layout textbox {\n  textbox {\n${lines.join("\n")}\n    box.probe_box #clear { text }\n  }\n}\n\nscene start\n  Hello.\nend\n`);
+    const h = createHarness(`replace layout textbox {\n  talkbox {\n${lines.join("\n")}\n    box.probe_box #clear { text }\n  }\n}\n\nscene start\n  Hello.\nend\n`);
     await h.ready;
     expect(h.errors).toEqual([]);
     const ui: any = h.game.module.ui;

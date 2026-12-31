@@ -4,6 +4,7 @@ a-bracket-spans-lines-in-an-attribute-list
 a-bracket-spans-lines-in-an-line
 a-bracket-spans-lines-in-an-table
 a-comment-glued-to-the-target
+a-comment-that-spans-lines
 a-comparison-ending-in-an-operator-leaves-the-next-line-to-the-story
 a-concatenation-ending-in-an-operator-leaves-the-next-line-to-the-story
 a-declaration-ending-in-an-operator-leaves-the-next-line-to-the-story
@@ -29,10 +30,13 @@ a-reassignment-s-call
 a-reassignment-s-else-in-the-start-scene
 a-reassignment-s-then-in-the-start-scene
 a-repeat-with-its-until-condition-on-its-line-still-runs
+a-space-before-the-call
 a-statement-inside-the-later-block-still-ends-at-its-own-line
 a-store-declaration-ending-in-an-operator-leaves-the-next-line-9a08ad7d
 a-story-if
 a-story-while
+a-target-list
+a-typed-target
 a-while-still-runs
 an-after-a-reassignment
 an-after-an-if-expression
@@ -42,6 +46,7 @@ an-call
 an-declaration
 an-declaration-ending-in-an-operator-leaves-the-next-line-to-the-story
 an-indented-reassignment-in-a-scene-with-the-story-line-at-column-0
+an-untyped-target
 const
 for-before-a-story-line-reports-luau-s-error-at-its-line-s-end
 for-i-1-3-before-a-story-line-reports-luau-s-error-at-its-line-1dfe7d7f

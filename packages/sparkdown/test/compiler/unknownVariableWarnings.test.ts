@@ -2,15 +2,15 @@ import { describe, expect, test } from "vitest";
 import { testCompiler } from "../engineUnderTest";
 import { diagnosticMessage } from "../luau-conformance/diagnosticTestHarness";
 import { makeRuntimeStoryFromSource } from "../runtime/runtimeRecordingHarness";
-import { coded } from "../reportText";
+import { coded, isCoded } from "../reportText";
 
 const URI = "inmemory:///main.sd";
 const STORE_VARARGS =
-  "A `store` is set when the story starts, outside any function, where `...` has no values: give each name its own value, or call a function that returns them";
+  coded("store-varargs");
 const DEFINE_VARARGS =
-  "A `define` is set when the story starts, outside any function, where `...` has no values: give the property its own value";
+  coded("define-varargs", { keyword: "define" });
 const LUAU_VARARGS = "Cannot use '...' outside of a vararg function";
-const COMPILE_STOPPED = "The compile stopped at this statement";
+const COMPILE_STOPPED = "stopped-compile-at-statement";
 const UNKNOWN = coded("unresolved-variable", { name: "foo" });
 const UNKNOWN_CLASS = coded("unresolved-variable", { name: "Penguin" });
 const WARNING = 2;
@@ -25,7 +25,7 @@ const reportsOf = (program: { diagnostics?: Record<string, any[]> }): Reported[]
         !["no-start-scene", "start-scene-parameters"].includes(String(d.code)) &&
         d.severity <= WARNING &&
         !["LocalUnused", "FunctionUnused"].includes(String(d.code)) &&
-        !diagnosticMessage(d).startsWith(COMPILE_STOPPED),
+        d.code !== COMPILE_STOPPED,
     )
     .map((d) => [
       `${d.range.start.line}:${d.range.start.character}-${d.range.end.line}:${d.range.end.character}`,
@@ -62,7 +62,7 @@ describe("a `store` set to `...`", () => {
   test.each<[string, string, string, string]>([
     ["in a function that takes `...`", "function f(...)\n  store a = ...\n  return 0\nend\n", "1:12-1:15", "1:2-1:15"],
     ["in a function that takes none", "function f()\n  store a = ...\n  return 0\nend\n", "1:12-1:15", "1:2-1:15"],
-    ["with a type", "function f(...)\n  store a = ... :: number\n  return a\nend\n", "1:12-1:15", "1:2-1:15"],
+    ["with a type", "function f(...)\n  store a = ... :: number\n  return a\nend\n", "1:12-1:15", "1:2-1:25"],
     ["in a table in a function that takes none", "function f()\n  store a = {...}\n  return a\nend\n", "1:13-1:16", "1:2-1:17"],
   ])("%s gives one error on the `...`", (_name, source, range, store) => {
     expect(reports(source)).toHaveLength(2);
@@ -123,7 +123,7 @@ describe("a `...` with no values to read", () => {
     const compiler = compilerOf(["function f(...)", "  define style.kit {", `    ${property}`, "  }", "end", ""].join("\n"));
     compiler.configure({ useBuiltinsPrelude: false });
     const found = reportsOf(compiler.compile({ textDocument: { uri: URI } }).program).map(([, , text]) => text);
-    expect(found.filter((text) => text.includes("`...`") || text.includes("open-mark-in-table"))).toEqual([expect.stringContaining(message)]);
+    expect(found.filter((text) => text.includes("`...`") || isCoded(text, "define-varargs", "open-mark-in-table"))).toEqual([expect.stringContaining(message)]);
   });
 
   test.each<[string, string, string]>([

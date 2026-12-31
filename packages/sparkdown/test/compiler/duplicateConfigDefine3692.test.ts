@@ -50,13 +50,13 @@ describe("duplicate config defines (#3692)", () => {
     );
   });
 
-  test("two variable-bearing style defines of the same name report the duplicate as a define with style.card and earlier line", () => {
+  test("two variable-bearing style defines of the same name report the duplicate as a define with style.chip and earlier line", () => {
     expect(
       errorsOf(
-        `store x = 1\ndefine style.card {\n  opacity = x\n}\n\ndefine style.card {\n  opacity = x\n}\n\n`,
+        `store x = 1\ndefine style.chip {\n  opacity = x\n}\n\ndefine style.chip {\n  opacity = x\n}\n\n`,
       ),
     ).toEqual([
-      again("style", "card", 2),
+      again("style", "chip", 2),
     ]);
   });
 

@@ -17,7 +17,9 @@ use super::link::{GLOBALS_TABLE, GlobalSlot, Name};
 use super::meta::Event;
 use super::place::Mark;
 use crate::error::{Fault, KeyShown, Raised};
-use crate::heap::{CellId, StringId, Table, TableId, TableMut, WriteError};
+use crate::heap::{
+    CellId, NextError, StringId, Table, TableId, TableMut, WriteError, found_in, joined,
+};
 use crate::host::Host;
 use crate::native::VmAbort;
 use crate::value::{SymbolRef, Value};
@@ -67,32 +69,68 @@ impl Story {
         Ok((written.ok_or(VmAbort::Unlinked)?, 0))
     }
 
-    /// What the local at `place` among the call stack's locals gives, where the global of the name that was read has the slot `global`: the value it holds, or the value of the variable it refers to where it holds a reference, which is nil where that variable holds nothing. `None` where `place` is none, which is a name the function has no local of, and for a local that refers to the global of its own name, which is the binding of a closure that captured that global: the name then reads as the global does.
-    fn local_value(&self, place: Option<usize>, global: Option<GlobalSlot>) -> Option<Value> {
+    /// What the local at `place` among the call stack's locals gives a script that reads it, where the global of the name that was read has the slot `global`: the value it holds, or the value of the variable it refers to where it holds a reference, which is nil where that variable holds nothing. `None` where `place` is none, which is a name the function has no local of, and for a local that refers to the global of its own name, which is the binding of a closure that captured that global: the name then reads as the global does.
+    fn local_value(&mut self, place: Option<usize>, global: Option<GlobalSlot>) -> Option<Value> {
         let local = self.frames.at(place?)?;
         let Value::VarPtr(cell) = local.value else {
             return Some(local.value);
         };
-        let cell = referred(&self.heap, cell);
-        if global.is_some_and(|slot| self.globals.holds_cell(slot, cell)) {
+        let reached = referred(&self.heap, cell);
+        if global.is_some_and(|slot| self.globals.holds_cell(slot, reached)) {
             return None;
         }
-        Some(self.plain(Value::VarPtr(cell)))
+        self.note_reference(cell);
+        Some(self.plain(Value::VarPtr(reached)))
     }
 
     /// What the variable that `name` names holds, as a local of the function that is running or as a global, or `None` where the story holds no variable of the name.
-    pub(super) fn variable_held(&self, name: StringIndex) -> Result<Option<Value>, Fault> {
+    pub(super) fn variable_held(&mut self, name: StringIndex) -> Result<Option<Value>, Fault> {
         let global = self.linked.name(name).global;
         let written = self.name_of(name)?;
         let local = self.frames.find(written, self.mark_of(name));
         let local = self.local_value(local, global);
+        if local.is_some() {
+            return Ok(local);
+        }
+        self.note_global(written);
         let slot = global.or_else(|| self.globals.slot_of(written));
-        Ok(local.or_else(|| self.globals.get(slot?, &self.heap)))
+        Ok(slot.and_then(|slot| self.globals.get(slot, &self.heap)))
     }
 
     /// The scene or function of the script that `symbol` names, as a value.
-    fn flow_value(&self, symbol: SymbolId) -> Value {
+    pub(super) fn flow_value(&self, symbol: SymbolId) -> Value {
         Value::Symbol(SymbolRef::new(symbol.get(), self.program.generation()))
+    }
+
+    /// Notes that a script read the variable named `name`, as [`Story::variable_named`] gives it.
+    pub(crate) fn note_variable(&mut self, name: &[u8]) {
+        if !self.tracker.records() {
+            return;
+        }
+        let name = self.heap.intern(name);
+        let place = self.frames.find(name, &Mark::Unmarked);
+        match place.and_then(|place| self.frames.at(place)) {
+            Some(local) => {
+                if let Value::VarPtr(cell) = local.value {
+                    self.note_reference(cell);
+                }
+            }
+            None => self.note_global(name),
+        }
+    }
+
+    /// What the variable named `name` holds: the running function's local of that name, or the global, or nil where there is neither.
+    pub(crate) fn variable_named(&self, name: &[u8]) -> Value {
+        let Some(name) = self.heap.find(name) else {
+            return Value::Nil;
+        };
+        let place = self.frames.find(name, &Mark::Unmarked);
+        let local = place.and_then(|place| self.frames.at(place));
+        let held = local.map(|local| local.value).or_else(|| {
+            let slot = self.globals.slot_of(name)?;
+            self.globals.get(slot, &self.heap)
+        });
+        held.map_or(Value::Nil, |held| self.plain(held))
     }
 
     /// `GetVar`: pushes the value of the variable that `name` names.
@@ -117,13 +155,16 @@ impl Story {
         if let Some(value) = self.local_value(local, link.global) {
             return Ok(value);
         }
+        let held = link
+            .global
+            .and_then(|slot| self.globals.get(slot, &self.heap));
+        if !link.globals_table || held.is_some() {
+            self.note_global(string);
+        }
         if self.is_imported(link) {
             return Ok(self.library_named(link, string));
         }
-        match link
-            .global
-            .and_then(|slot| self.globals.get(slot, &self.heap))
-        {
+        match held {
             Some(Value::Nil) => self.behind_globals(host, link, string),
             Some(value) => Ok(value),
             None if link.globals_table => Ok(Value::Table(self.globals_table())),
@@ -190,10 +231,14 @@ impl Story {
         if let Some(value) = self.local_value(local, slot) {
             return self.index_by_each(host, value, rest);
         }
+        let held = slot.and_then(|slot| self.globals.get(slot, &self.heap));
+        if first != GLOBALS_TABLE || held.is_some() {
+            self.note_global(root);
+        }
         if self.is_imported(link) {
             return Ok(self.library_named(link, string));
         }
-        match slot.and_then(|slot| self.globals.get(slot, &self.heap)) {
+        match held {
             Some(Value::Nil) => self.read_behind(host, &path, Root::HoldsNil),
             Some(value) => self.index_by_each(host, value, rest),
             None if first == GLOBALS_TABLE => {
@@ -269,6 +314,7 @@ impl Story {
                 }
                 let value = self.bound_to(value);
                 self.globals.declare(slot, value, &mut self.heap);
+                self.note_assigned(slot);
                 self.note_declared_global();
             } else {
                 let (declared, number) = self.declared(name)?;
@@ -290,7 +336,7 @@ impl Story {
             None => {
                 let slot = self.global_slot(link.global, string)?;
                 if !self.globals.is_guarded(&self.heap) {
-                    self.globals.set(slot, value, &mut self.heap);
+                    self.assign_global(slot, value);
                     return Ok(());
                 }
                 match self.globals.bound(slot, &self.heap) {
@@ -329,6 +375,7 @@ impl Story {
             return self.store_global(host, global, value);
         }
         self.heap.set_cell(cell, value);
+        self.note_written_cell(cell);
         Ok(())
     }
 
@@ -380,6 +427,7 @@ impl Story {
     pub(super) fn cell_of_local(&mut self, place: usize) -> Option<CellId> {
         let local = self.frames.at(place)?;
         if let Value::VarPtr(cell) = local.value {
+            self.frames.give_out(place);
             return Some(cell);
         }
         let cell = self.heap.new_cell(local.value);
@@ -392,6 +440,7 @@ impl Story {
         let key = self.pop_one()?;
         let base = self.pop_one()?;
         let (key, base) = (self.heap.single(key), self.heap.single(base));
+        self.note_named_call(base);
         let value = if self.named_call(base).is_some() && self.looks_up_method() {
             Value::Nil
         } else {
@@ -429,11 +478,17 @@ impl Story {
         key: Value,
     ) -> Result<Value, Fault> {
         let mut base = base;
-        for _ in 0..MOST_LINKS {
+        for link in 0..MOST_LINKS {
             if let Value::Table(table) = base {
+                self.note_entry(table, key);
                 let own = self.own_entry(table, key);
-                if !own.is_nil() {
-                    return Ok(own);
+                match self.defined_entry(table, key, own, link) {
+                    Entry::Value(value) => return Ok(value),
+                    Entry::Above(above) => {
+                        base = Value::Table(above);
+                        continue;
+                    }
+                    Entry::Nothing => {}
                 }
             }
             let handler = match self.index_handler(base, key)? {
@@ -449,15 +504,113 @@ impl Story {
         Err(Raised::IndexChain.into())
     }
 
+    /// What a table gives for a key under which it holds `own` itself, as `link` counts the tables that a read went through before it. A table that is no part of a definition gives what it holds. A definition gives its names, a kind that another inherits from gives the field that its listing of a definition hides, a nil that a table holds of its own is given as it is, and a block reads what it does not hold from the table above it.
+    fn defined_entry(&self, table: TableId, key: Value, own: Value, link: usize) -> Entry {
+        let held = self.heap.table(table);
+        let is_plain = held.is_none_or(|held| held.metatable().is_none() && held.notes().is_none());
+        if is_plain || (link == 0 && !own.is_nil()) {
+            return if own.is_nil() {
+                Entry::Nothing
+            } else {
+                Entry::Value(own)
+            };
+        }
+        if held.is_some_and(|held| own.is_nil() && held.is_cleared(key)) {
+            return Entry::Value(Value::Nil);
+        }
+        if !own.is_nil()
+            && let Some(value) = self.heap.inherited_entry(table, key)
+        {
+            return Entry::Value(value);
+        }
+        if link == 0
+            && let Some(name) = self.heap.name_field(table, key)
+        {
+            return Entry::Value(name);
+        }
+        if !self.heap.is_block(table) {
+            return Entry::Nothing;
+        }
+        let above = self.heap.inherited_from(table);
+        above.map_or(Entry::Value(Value::Nil), Entry::Above)
+    }
+
+    /// What a library function that asks no metatable reads under `key` of `table`: what the table itself holds, or what a block of a definition reads from the definition, or a definition's own name.
+    pub(crate) fn raw_get(&self, table: TableId, key: Value) -> Value {
+        let own = self.own_entry(table, key);
+        let metatable = self.heap.table(table).and_then(Table::metatable);
+        if !own.is_nil() || metatable.is_none() {
+            return own;
+        }
+        if self.heap.is_block(table) {
+            let held = found_in(&self.heap.block_fields(table), key);
+            if held.is_some() {
+                return held.unwrap_or(Value::Nil);
+            }
+        }
+        self.heap.name_field(table, key).unwrap_or(Value::Nil)
+    }
+
+    /// How many values `table` holds in a row from the key 1, with those that a block of a definition reads from the definition.
+    pub(crate) fn length_of(&mut self, table: TableId) -> usize {
+        if !self.heap.is_block(table) {
+            return self.heap.length(table).unwrap_or(0);
+        }
+        let fields = self.heap.block_fields(table);
+        let keys = (1..=fields.len()).map(|key| Value::Number(key as f64));
+        let held = |key: &Value| found_in(&fields, *key).is_some_and(|held| !held.is_nil());
+        keys.take_while(held).count()
+    }
+
+    /// The field that a walk through `table` comes to after the one under `key`, as [`Story::entry_after`] gives it, with those that a block of a definition reads from the definition.
+    pub(crate) fn field_after(
+        &mut self,
+        table: TableId,
+        key: Value,
+    ) -> Result<Option<(Value, Value)>, NextError> {
+        if !self.heap.is_block(table) {
+            return self.entry_after(table, key);
+        }
+        let fields = self.heap.block_fields(table);
+        let from = if key.is_nil() {
+            0
+        } else {
+            match fields.iter().position(|(held, _)| *held == key) {
+                Some(place) => place.saturating_add(1),
+                None => return self.own_field_after(table, key),
+            }
+        };
+        let mut after = fields.into_iter().skip(from);
+        Ok(after.find(|(_, value)| !value.is_nil()))
+    }
+
+    /// The field that a walk through the block `table` comes to after the one under `key`, a key of the block's own whose value was cleared since the walk reached it. A walk comes to the fields that the block inherits before those that it alone has.
+    fn own_field_after(
+        &mut self,
+        table: TableId,
+        key: Value,
+    ) -> Result<Option<(Value, Value)>, NextError> {
+        let above = self.heap.inherited_from(table);
+        let above = above.filter(|above| !self.heap.is_defined(Value::Table(*above)));
+        let inherited = above.map_or_else(Vec::new, |above| self.heap.block_fields(above));
+        let mut after = self.entry_after(table, key)?;
+        while let Some((next, _)) = after
+            && found_in(&inherited, next).is_some()
+        {
+            after = self.entry_after(table, next)?;
+        }
+        Ok(after)
+    }
+
     /// What indexing `base` with `key` gives where the base is no table or has no entry of its own under the key: a value, or the `__index` of its metatable to ask next.
     fn index_handler(&mut self, base: Value, key: Value) -> Result<Indexed, Fault> {
         match base {
             Value::Table(_) => {
-                let handler = self.metamethod(base, Event::Index);
+                let handler = self.asked_metamethod(base, Event::Index);
                 Ok(handler.map_or(Indexed::Value(Value::Nil), Indexed::Handler))
             }
             Value::Userdata(_) => {
-                let handler = self.metamethod(base, Event::Index);
+                let handler = self.asked_metamethod(base, Event::Index);
                 handler
                     .map(Indexed::Handler)
                     .ok_or_else(|| self.index_error(base, key))
@@ -473,6 +626,7 @@ impl Story {
             | Value::Symbol(_)
             | Value::Builtin(_)
             | Value::Iterator(_)
+            | Value::Tag(_)
             | Value::VarPtr(_) => Err(self.index_error(base, key)),
         }
     }
@@ -504,8 +658,8 @@ impl Story {
             return Value::Nil;
         };
         let member = self.heap.string(key).unwrap_or_default();
-        let name = [b"string.", member].concat();
-        let function = self.library.find(&name);
+        let name = joined(&[b"string.", member]).ok();
+        let function = name.and_then(|name| self.library.find(&name));
         function.map_or(Value::Nil, Value::Builtin)
     }
 
@@ -524,6 +678,7 @@ impl Story {
             | Value::Symbol(_)
             | Value::Builtin(_)
             | Value::Iterator(_)
+            | Value::Tag(_)
             | Value::Userdata(_)
             | Value::VarPtr(_) => None,
         };
@@ -565,7 +720,9 @@ impl Story {
             if let Value::Table(table) = base {
                 let own = self.own_entry(table, key);
                 if !own.is_nil() || handler.is_none() {
-                    return self.raw_set(table, key, value);
+                    self.raw_set(table, key, value)?;
+                    self.inherit_stored(table, key, value);
+                    return Ok(());
                 }
             }
             let Some(handler) = handler else {
@@ -581,7 +738,7 @@ impl Story {
         Err(Raised::NewIndexChain.into())
     }
 
-    /// Puts `value` under `key` of `table`, written to the table itself: its metatable is not asked. A string key of the table of globals writes the global of that name, which is assigned what a reference to a variable holds and is never bound to the variable.
+    /// Puts `value` under `key` of `table`, written to the table itself: its metatable is not asked. A string key of the table of globals writes the global of that name, which is assigned what a reference to a variable holds and is never bound to the variable. A walk through the globals comes to every name that has a slot, so the name that is given one here changes the table as well as the global.
     pub(crate) fn raw_set(
         &mut self,
         table: TableId,
@@ -594,9 +751,13 @@ impl Story {
             if self.globals.is_frozen(&self.heap) {
                 return Err(Raised::Readonly.into());
             }
+            let is_new = self.globals.slot_of(name).is_none();
             let slot = self.global_slot(None, name)?;
             let value = self.plain(value);
-            self.globals.set(slot, value, &mut self.heap);
+            self.assign_global(slot, value);
+            if is_new {
+                self.heap.restore_changed(&[table]);
+            }
             return Ok(());
         }
         self.check_write(table, key)?;
@@ -607,6 +768,12 @@ impl Story {
     pub(crate) fn keep(&mut self, table: TableId, key: Value, value: Value) -> Result<(), Fault> {
         self.check_write(table, key)?;
         set_in(self.heap.own_table_mut(table), key, value)
+    }
+
+    /// Puts `value` under `key` of `table`, which a line is shown from, to join the line in it. A key the table does not take is refused before the write is noted, as [`Story::raw_set`] refuses it.
+    pub(crate) fn join(&mut self, table: TableId, key: Value, value: Value) -> Result<(), Fault> {
+        self.check_write(table, key)?;
+        set_in(self.heap.line_table_mut(table), key, value)
     }
 
     /// The error Luau raises for a write under `key` of `table` where the table is frozen or the key is none that a table holds.
@@ -620,8 +787,37 @@ impl Story {
         refused.map_or(Ok(()), |refused| Err(refused.into()))
     }
 
-    /// Gives `table` the metatable `metatable`, or none. The table of globals reaches the library through the metatable it begins with, which the script's takes the place of.
+    /// Gives `table` the metatable `metatable`, or none. The table of globals reaches the library through the metatable it begins with, which the script's takes the place of. A block of a definition holds what it read until then once it is given one of its own, and stays a block where it is given none. The blocks inside a table go on reading what they read.
     pub(crate) fn set_metatable(
+        &mut self,
+        table: TableId,
+        metatable: Option<TableId>,
+    ) -> Result<(), Fault> {
+        if self.heap.table(table).is_some_and(Table::is_frozen) {
+            return Err(Raised::Readonly.into());
+        }
+        let held = self.heap.table(table).and_then(Table::metatable);
+        if self.heap.is_block(table) {
+            if metatable.is_none() {
+                return Ok(());
+            }
+            self.end_block(table);
+        } else if held.is_some() && held != metatable {
+            self.keep_blocks_linked(table);
+        }
+        let was_changed = self.heap.changed(table).is_some();
+        self.replace_metatable(table, metatable)?;
+        if self.globals.is_table(table) {
+            self.note_unheld_globals();
+        }
+        if was_changed && self.heap.changed(table).is_none() {
+            self.drop_nils(table);
+        }
+        Ok(())
+    }
+
+    /// Puts `metatable` in the place of the one `table` has.
+    fn replace_metatable(
         &mut self,
         table: TableId,
         metatable: Option<TableId>,
@@ -638,6 +834,54 @@ impl Story {
             Err(WriteError::Stale) => Ok(()),
         }
     }
+
+    /// Gives the array part of `table` at least `size` slots.
+    pub(crate) fn resize_array(&mut self, table: TableId, size: usize) -> Result<(), Fault> {
+        match self.heap.table_mut(table) {
+            Ok(mut held) => Ok(held.resize_array(size)?),
+            Err(WriteError::Frozen) => Err(Raised::Readonly.into()),
+            Err(WriteError::Stale) => Ok(()),
+        }
+    }
+
+    /// Clears every entry of `table` itself, and every global where it is the table of globals: the names of the script's scenes and functions then hold nil.
+    pub(crate) fn clear_table(&mut self, table: TableId) -> Result<(), Fault> {
+        if self.globals.is_table(table) {
+            for (key, _) in self.entries_of(table) {
+                self.raw_set(table, key, Value::Nil)?;
+            }
+        }
+        match self.heap.table_mut(table) {
+            Ok(mut held) => {
+                held.clear();
+                Ok(())
+            }
+            Err(WriteError::Frozen) => Err(Raised::Readonly.into()),
+            Err(WriteError::Stale) => Ok(()),
+        }
+    }
+
+    /// Makes a table of the entries of `table` itself, each global among them where it is the table of globals, with no metatable and not frozen. A table that is gone has none.
+    ///
+    /// # Errors
+    ///
+    /// The error Luau raises for a table too large to make.
+    pub(crate) fn copy_table(&mut self, table: TableId) -> Result<TableId, Fault> {
+        let held = self.heap.table(table);
+        let mut copy = held.map(Table::detached).unwrap_or_default();
+        if self.heap.is_block(table) {
+            copy = Table::new();
+            for (key, value) in self.entries_of(table) {
+                copy.set(key, value)?;
+            }
+        }
+        if self.globals.is_table(table) {
+            for (key, value) in self.entries_of(table) {
+                copy.set(key, value)?;
+            }
+        }
+        Ok(self.heap.new_table(copy))
+    }
 }
 
 /// What the global of a dotted name's first part holds, where it holds no value to index.
@@ -647,6 +891,17 @@ enum Root {
     Unheld,
     /// Nil, which hides the scene or function of the script of the global's name.
     HoldsNil,
+}
+
+/// What a table that can be part of a definition gives for a key.
+#[derive(Clone, Copy, Debug)]
+enum Entry {
+    /// This value.
+    Value(Value),
+    /// What this table gives, which is the one above a block.
+    Above(TableId),
+    /// Nothing of its own, so its metatable is asked.
+    Nothing,
 }
 
 /// What an index found where a table holds no entry of its own.
@@ -684,6 +939,7 @@ fn key_refusal(key: Value) -> Option<Raised> {
         | Value::Symbol(_)
         | Value::Builtin(_)
         | Value::Iterator(_)
+        | Value::Tag(_)
         | Value::Userdata(_)
         | Value::VarPtr(_) => None,
     }

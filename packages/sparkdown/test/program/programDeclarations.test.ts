@@ -9,6 +9,7 @@ import { compileScript, MAIN_URI, programCompiler, programSession, storyBeats } 
 import { DiagnosticSeverity } from "../../src/compiler/types/diagnosticTypes";
 import type { SparkProgram } from "../../src/compiler/types/programTypes";
 import { storyOf } from "../tsVmInternals";
+import { coded, reportText } from "../reportText";
 
 function posAt(text: string, offset: number) {
   let line = 0;
@@ -196,7 +197,7 @@ describe("the declaration sequence", () => {
       return everyGlobal(new ProgramStory(program.chunks!));
     };
     c.compile();
-    const shadowing = `define typewriter.action {\n  letter_pause = 0.5\n}\n${LINE}`;
+    const shadowing = `override typewriter.action {\n  letter_pause = 0.5\n}\n${LINE}`;
     for (const next of [shadowing, LINE, shadowing]) {
       const program = edit(next);
       expect(program.chunks).toBeDefined();
@@ -301,7 +302,7 @@ describe("a bad initializer", () => {
       .flat()
       .map((d) => ({
         line: d.range.start.line,
-        message: typeof d.message === "string" ? d.message : d.message.value,
+        message: reportText(d),
       }));
   };
 
@@ -356,7 +357,7 @@ describe("a bad initializer", () => {
         {
           line: 1,
           message:
-            "This starting value raised an error when it ran: attempt to perform arithmetic (add) on number and string",
+            coded("error-in-starting-value", { raised: "attempt to perform arithmetic (add) on number and string" }),
         },
       ]);
     } finally {
@@ -411,7 +412,7 @@ describe("a bad initializer", () => {
           line: 9,
           severity: DiagnosticSeverity.Error,
           message:
-            "This starting value raised an error when it ran: attempt to perform arithmetic (add) on number and string",
+            coded("error-in-starting-value", { raised: "attempt to perform arithmetic (add) on number and string" }),
         },
       ]);
     } finally {
@@ -461,7 +462,7 @@ const JOIN_WARNING_AT = (line: number) => ({
   line,
   severity: DiagnosticSeverity.Warning,
   message:
-    "This starting value raised a warning when it ran: This line begins with `..`, but the line shown before it does not end with `..`, so it does not join it.",
+    coded("warning-in-starting-value", { raised: "This line begins with `..`, but the line shown before it does not end with `..`, so it does not join it." }),
 });
 
 const reportsOf = (program: SparkProgram) =>
@@ -470,7 +471,7 @@ const reportsOf = (program: SparkProgram) =>
     .map((d) => ({
       line: d.range.start.line,
       severity: d.severity,
-      message: typeof d.message === "string" ? d.message : d.message.value,
+      message: reportText(d),
     }));
 
 const DECLARING_SCRIPT = [

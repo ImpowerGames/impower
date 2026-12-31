@@ -12,7 +12,7 @@ layout settings {
 }
 
 layout aside {
-  aside #clear { text }
+  content #clear { text }
 }
 
 scene start
@@ -74,9 +74,9 @@ describe("the language server calls a piece of interface a layout (I-3860)", { t
   });
 
   it("offers what a component can extend after `as`, and no type", () => {
-    const items = completed(`component chip as c@0 {\n  text "Hi"\n}\n\ncomponent card {\n  text "Hi"\n}\n\n${STORY}`);
+    const items = completed(`component chip as c@0 {\n  text "Hi"\n}\n\ncomponent tile {\n  text "Hi"\n}\n\n${STORY}`);
     const details = new Map(items.map((item) => [item.label, item.labelDetails?.description]));
-    expect(details.get("card")).toBe("component");
+    expect(details.get("tile")).toBe("component");
     for (const name of ["chip", "settings", "menu", "layout", "view", "component", "style"]) expect([...details.keys()]).not.toContain(name);
   });
 
@@ -88,9 +88,9 @@ describe("the language server calls a piece of interface a layout (I-3860)", { t
 
   it.each([
     ["the verbs after `[[`", STORY.replace("[[open menu to settings]]", "[[@0]]")],
-    ["an element of a layout", STORY.replace("  aside #clear", "  @0\n  aside #clear")],
+    ["an element of a layout", STORY.replace("  content #clear", "  @0\n  content #clear")],
     ["an element of a layout with a slot", STORY.replace("  slot", "  @0\n  slot")],
-    ["a prop", STORY.replace("aside #clear", "aside #@0")],
+    ["a prop", STORY.replace("content #clear", "content #@0")],
     ["a name in `@showing`", `define style.box {\n  (@showing(@0)) {\n    opacity = 1\n  }\n}\n\n${STORY}`],
     ["a block at the top level", `s@0\n\n${STORY}`],
   ])("completion of %s calls no piece a view", (_label, source) => {
@@ -115,9 +115,9 @@ describe("the language server calls a piece of interface a layout (I-3860)", { t
   });
 
   it.each([
-    ["a layout named after a kind of text", "layout heading {\n  text\n}\n", "heading", "goes to every open layout that holds a `content` for it, or lists `heading` in its `slot`"],
-    ["when such a layout closes", "layout heading {\n  text\n}\n", "heading", "when the next line goes to a different layout"],
-    ["the choices layout", "layout choices {\n  choice\n}\n", "choices", "stays in its own layout"],
+    ["a layout named after a kind of text", "replace layout heading {\n  text\n}\n", "heading", "goes to every open layout that holds a `content` for it, or lists `heading` in its `slot`"],
+    ["when such a layout closes", "replace layout heading {\n  text\n}\n", "heading", "when the next line goes to a different layout"],
+    ["the choices layout", "replace layout choices {\n  choice\n}\n", "choices", "stays in its own layout"],
     [
       "`[data-variant=…]`",
       "define style.box {\n  ([data-variant=send]) { opacity = 1 }\n}\n",
@@ -186,13 +186,13 @@ describe("the language server calls a piece of interface a layout (I-3860)", { t
     ],
     [
       "`fallbacks.text`",
-      'define config.interpreter {\n  fallbacks = { text = "parenthetical" }\n}\n',
+      'override config.interpreter {\n  fallbacks = { text = "parenthetical" }\n}\n',
       "text =",
       "When any layout declares an element with this name, bare `(text)` writes to that element",
     ],
     [
       "`fallbacks.text_cue`",
-      'define config.interpreter {\n  fallbacks = { text_cue = "speakerparen" }\n}\n',
+      'override config.interpreter {\n  fallbacks = { text_cue = "speakerparen" }\n}\n',
       "text_cue",
       "When any layout declares an element with this name, the cue parenthetical writes to that element",
     ],
@@ -201,13 +201,13 @@ describe("the language server calls a piece of interface a layout (I-3860)", { t
   });
 
   it("completion of a custom property names the layout that sets it", () => {
-    const items = completed(`layout card {\n  column #__gutter=20px {\n    text #__@0\n  }\n}\n\n${STORY}`);
-    expect(wordsOf(items.find(({ label }) => label === "__gutter")!)).toContain("layout `card`");
+    const items = completed(`layout tile {\n  column #__gutter=20px {\n    text #__@0\n  }\n}\n\n${STORY}`);
+    expect(wordsOf(items.find(({ label }) => label === "__gutter")!)).toContain("layout `tile`");
   });
 
   it.each([
     ["open", "Shows the layout on screen"],
-    ["aside", "goes to every open layout that holds a `content` for it or an element named `aside`"],
+    ["aside", "goes to every open layout that holds a `content` for it"],
   ])("hover on `%s` calls it a layout", async (word, prose) => {
     const value = await hoverAt(STORY, word);
     expect(value).toContain(prose);

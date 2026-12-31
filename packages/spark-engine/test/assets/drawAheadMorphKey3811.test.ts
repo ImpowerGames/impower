@@ -59,12 +59,12 @@ define layeredimage.duo {
 
 ${blinkScript()}
 ${TALK}
-define config.ui {
+override config.ui {
   layouts_initial = { }
 }
 
 replace layout textbox {
-  textbox {
+  talkbox {
     box { image }
     slot { dialogue | action | title | heading | transitional | exchange }
   }

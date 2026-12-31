@@ -12,22 +12,27 @@
 //!
 //! Which table a table is and what it holds are two things. A [`TableId`] is the first, and a table keeps it for as long as it lives. What the table holds is a version in the pool, named by a [`TableVersionId`], and a version counts its holders: the table whose state it is now, and each [`Heap::retain_version`], which is how a snapshot keeps what a table held.
 //!
-//! - A write of the story's never changes a version that anyone retained. [`Heap::table_mut`] first gives the table a copy of its own, so whoever retained the version goes on reading what it held, and the table is still the same table.
+//! - A write of the story's never changes a version that anyone retained. [`Heap::table_mut`] first gives the table a copy of its own, so whoever retained the version goes on reading what it held, and the table is still the same table. [`Heap::return_to`] gives it the version back.
 //! - A field of the host's is the same in every version of its table. [`Heap::set_host_field`] writes them all, so giving a table an earlier version back undoes nothing the host wrote.
-//! - A version is freed when its last holder lets go of it, and not before.
+//! - A version is freed when its last holder lets go of it or with its table, and not before.
 //! - [`Heap::take_dirty`] lists every table and cell that was made or written since it last listed them, so a snapshot that holds those holds everything that differs from the snapshot before it.
 //!
 //! # What the root set keeps
 //!
-//! [`Heap::collect`] frees the objects that no root reaches, and no other. The roots are what the caller's [`Trace`] marks, and two kinds the heap holds itself. A VM marks its stacks, its globals, the values its library functions hold, and its [`Refs`](crate::refs::Refs), which are the tables and functions that code outside the VM holds or was just handed. The heap's own are every version that [`Heap::retain_version`] holds, and every table that the write summary or the changed set is still to list. A table that is reached is traced through the version it holds now, and a retained version keeps what it holds, and its table, whether or not the table still holds that version, so no version outlives its table or anything it refers to. A heap collects only when it is told to, which a VM does between two instructions and before a run returns, so nothing is freed while an operation is using it; [`Heap::wants_collection`] says when it has allocated enough to be worth it.
+//! [`Heap::collect`] frees the objects that no root reaches, and no other. The roots are what the caller's [`Trace`] marks, and one kind the heap holds itself. A VM marks its stacks, its globals, the values its library functions hold, what its snapshots stand on, and its [`Refs`](crate::refs::Refs), which are the tables and functions that code outside the VM holds or was just handed. The heap's own is every table that the write summary or the changed set is still to list. A table that is reached is traced through every version it has, the one it holds now and each that is retained, so whichever it is given back is whole, and no version outlives its table or anything it refers to. A retained version is no root by itself, and neither is what a snapshot keeps for a captured variable: a snapshot can then keep every table there is without keeping one alive that nothing could reach again. A heap collects only when it is told to, which a VM does between two instructions and before a run returns, so nothing is freed while an operation is using it; [`Heap::wants_collection`] says when it has allocated enough to be worth it.
 //!
 //! Nothing a script or a caller can tell depends on when a collection ran. A table keeps the string of a cleared key for as long as the key keeps its place, so the same bytes spelled again are the same key. A table that the write summary or the changed set is still to list is kept until the list is taken. And a table keeps the keys of the fields the host wrote in it.
 
 mod arena;
+mod buffer;
 mod changes;
 mod collect;
 mod copy;
+mod digest;
+mod form;
 mod index;
+mod kept;
+mod measure;
 mod objects;
 mod strings;
 mod table;
@@ -35,6 +40,8 @@ mod versions;
 
 use alloc::boxed::Box;
 use alloc::vec::Vec;
+
+pub(crate) use form::{BlockPlace, Compared, Defined, MOST_LEVELS, Notes, Role, found_in, put_in};
 
 use changes::{Changes, Noted};
 use strings::Strings;
@@ -44,9 +51,14 @@ use crate::story_part::StoryPart;
 use crate::value::Value;
 
 pub(crate) use arena::{Arena, Key};
+pub(crate) use buffer::{joined, readable, room_for};
 
+pub use buffer::{Buffer, LONGEST_STRING, NoMemory};
 pub use changes::{Dirty, Tracking, Written};
 pub use collect::{Marker, Trace};
+pub(crate) use digest::{Asked, Digest, Digester, Digests, Roots, is_same};
+pub(crate) use index::mix;
+pub(crate) use kept::Kept;
 pub use objects::{Closure, NativeIterator, Userdata};
 pub use table::{GrowError, NextError, SetError, Table};
 pub use versions::{HostFieldError, TableMut, WriteError};
@@ -157,6 +169,8 @@ pub struct Heap {
     userdata: Arena<Userdata>,
     cells: Arena<Cell>,
     changes: Changes,
+    /// How often the host wrote a field.
+    host_writes: u64,
     debt: usize,
     threshold: usize,
 }
@@ -174,6 +188,7 @@ impl Default for Heap {
             userdata: Arena::default(),
             cells: Arena::default(),
             changes: Changes::default(),
+            host_writes: 0,
             debt: 0,
             threshold: FIRST_THRESHOLD,
         }
@@ -187,11 +202,22 @@ impl Heap {
         Self::default()
     }
 
-    /// The id of the string with the bytes `bytes`, which the heap holds from now on.
+    /// The id of the string with the bytes `bytes`, which the heap holds from now on. It is for the names and the texts of a program and of a library, whose length no script decides: a machine with no memory for one ends the process. [`Heap::try_intern`] takes a string a script made.
     pub fn intern(&mut self, bytes: &[u8]) -> StringId {
         let interned = self.strings.intern(bytes);
         self.owe(interned.grown);
         StringId(interned.key)
+    }
+
+    /// The id of the string with the bytes `bytes`, which the heap holds from now on, however long a script made it.
+    ///
+    /// # Errors
+    ///
+    /// [`NoMemory`] when the string is longer than [`LONGEST_STRING`], or the machine has no memory for it. The heap is then as it was.
+    pub fn try_intern(&mut self, bytes: &[u8]) -> Result<StringId, NoMemory> {
+        let interned = self.strings.try_intern(bytes)?;
+        self.owe(interned.grown);
+        Ok(StringId(interned.key))
     }
 
     /// The id of the string with the bytes `bytes`, or `None` when the heap holds no such string.
@@ -204,6 +230,18 @@ impl Heap {
     #[must_use]
     pub fn string(&self, string: StringId) -> Option<&[u8]> {
         self.strings.get(string.0)
+    }
+
+    /// Makes story text of `parts`, which a script put together.
+    ///
+    /// # Errors
+    ///
+    /// [`NoMemory`] when the parts hold more than [`LONGEST_STRING`] bytes together.
+    pub(crate) fn try_new_text(&mut self, parts: Vec<StoryPart>) -> Result<TextId, NoMemory> {
+        if text_bytes(&parts) > LONGEST_STRING {
+            return Err(NoMemory);
+        }
+        Ok(self.new_text(parts))
     }
 
     /// Makes story text of `parts`.
@@ -320,6 +358,14 @@ impl Heap {
         true
     }
 
+    /// Writes `value` to a cell as [`Heap::set_cell`] does where the VM moves a captured variable and the story writes none: when a thread forks or ends, when a choice is taken and when the story is about to go back to a snapshot. The next snapshot hears of it, and the write summary does not.
+    pub(crate) fn move_cell(&mut self, cell: CellId, value: Value) {
+        if let Some(held) = self.cells.get_mut(cell.0) {
+            held.value = value;
+            self.changes.made_cell(cell, &mut held.noted);
+        }
+    }
+
     /// How many objects of each kind the heap holds.
     #[must_use]
     pub const fn counts(&self) -> Counts {
@@ -344,14 +390,19 @@ impl Heap {
 
 /// How many bytes story text of `parts` holds.
 fn text_bytes(parts: &[StoryPart]) -> usize {
+    parts_bytes(parts).saturating_add(SLOT_BYTES)
+}
+
+/// How many bytes `parts` hold.
+pub(crate) fn parts_bytes(parts: &[StoryPart]) -> usize {
     let held = parts.iter().map(|part| {
         let text = match part {
             StoryPart::Text { text } | StoryPart::Raw { text } => text.len(),
             StoryPart::Tag { .. } | StoryPart::Directive { .. } => 0,
         };
-        size_of::<StoryPart>() + text
+        size_of::<StoryPart>().saturating_add(text)
     });
-    SLOT_BYTES + held.sum::<usize>()
+    held.fold(0, usize::saturating_add)
 }
 
 /// How many bytes a closure holds.

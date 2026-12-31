@@ -202,9 +202,10 @@ describe("a loop bounded by a library's constant", () => {
     expect(storyBeats(new ProgramStory(program.chunks!)).beats.map((beat) => beat.text.trim())).toEqual(["Got 10."]);
   });
 
-  it("converts nothing in a script that does not take the library's name", () => {
+  it("reads the constant itself in a script that does not take the library's name", () => {
     const { program } = compileScript(loop('store other = { pi = "4" }'));
-    expect(JSON.stringify(describeRoot(program.chunks!))).not.toContain("tonumber");
+    expect(JSON.stringify(describeRoot(program.chunks!))).not.toContain("GetVar math");
+    expect(storyBeats(new ProgramStory(program.chunks!)).beats.map((beat) => beat.text.trim())).toEqual(["Got 6."]);
   });
 });
 

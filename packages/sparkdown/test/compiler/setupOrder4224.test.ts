@@ -122,7 +122,7 @@ ${TOOL}override ware {
 }
 ${SCENE}`,
     });
-    expect(messagesOf(program)).toEqual([[], [[6, expect.stringContaining("shadows the define type")]]]);
+    expect(messagesOf(program)).toEqual([[], [[6, coded("shadowed-define-type", { name: "holder" })]]]);
     expect(value("held").price).toBe(7);
   });
 });
@@ -303,7 +303,7 @@ ${SCENE}`,
     const { program, value } = started({
       [MAIN_URI]: `store before = game.loading.percent + 0
 store cost = ware.price + 1
-define game {
+override game {
   loading = { percent = 5 }
 }
 store after = game.loading.percent + 0

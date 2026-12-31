@@ -21,7 +21,7 @@ const says = (text: string): TextInstruction[] => [{ control: "show", text }] as
 
 const sparkleOf = (layouts: string) => compileProgram(layouts).sparkle;
 
-const cast = (portrait: string) => `layout main {
+const cast = (portrait: string) => `replace layout main {
   cast {
     template.actor {
       ${portrait} { image }
@@ -139,7 +139,7 @@ describe("who a cast holds", () => {
 
   test("characters and elements may have the names of an object's own methods", () => {
     const t = recorderOf(
-      sparkleOf(`layout main {
+      sparkleOf(`replace layout main {
   cast {
     template.actor {
       constructor { image }
@@ -163,7 +163,7 @@ describe("who a cast holds", () => {
 });
 
 describe("which card a character gets", () => {
-  const TEMPLATES = `layout main {
+  const TEMPLATES = `replace layout main {
   cast {
     template.actor { portrait { image } }
     template.actor.tall #speaker=mia { portrait { image }; backdrop { image } }
@@ -191,15 +191,15 @@ describe("which card a character gets", () => {
 
   test("a template that names a parameter is chosen by what the drawn cast holds for it", () => {
     const t = recorderOf(
-      sparkleOf(`component stage(who) {
+      sparkleOf(`component playfield(who) {
   cast {
     template.actor { portrait { image } }
     template.actor.tall #speaker={who} { portrait { image } }
   }
 }
 
-layout main {
-  stage("mia")
+replace layout main {
+  playfield("mia")
 }
 `),
     );
@@ -423,7 +423,7 @@ layout side {
   });
 
   test("a layout that shows in two places keeps a cast in each, and the one that closes starts empty", () => {
-    const t = recorderOf(sparkleOf(`layout chat {
+    const t = recorderOf(sparkleOf(`replace layout chat {
   cast { template.actor { portrait { image } } }
 }
 `));

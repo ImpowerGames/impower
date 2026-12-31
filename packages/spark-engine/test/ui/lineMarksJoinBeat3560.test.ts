@@ -7,11 +7,11 @@ const SOURCE = `define character.mia {
   name = "MIA"
 }
 
-define config.ui {
+override config.ui {
   layouts_initial = { "main" }
 }
 
-layout main {
+replace layout main {
   box {
     speakername #clear { text }
     content #kind=dialogue #clear { text }

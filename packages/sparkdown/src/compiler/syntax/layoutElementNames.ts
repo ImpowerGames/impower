@@ -84,16 +84,47 @@ export const structElementNames = (struct: unknown): StructElementNames => {
   return { named: [...named], content: [...content] };
 };
 
+const tagsByTree = new WeakMap<object, readonly string[]>();
+
+export const elementTagsOf = (tree: object): readonly string[] => {
+  let tags = tagsByTree.get(tree);
+  if (!tags) {
+    tags = sparkleElementNames(tree).tags;
+    tagsByTree.set(tree, tags);
+  }
+  return tags;
+};
+
+export const componentsInUse = (sparkle: SparkProgram["sparkle"] | undefined): readonly (readonly [string, ComponentNode])[] => {
+  const components = sparkle?.components ?? {};
+  const entries = Object.entries(components);
+  const authored = entries.filter(([, { builtin }]) => !builtin);
+  const used = new Set(authored.map(([name]) => name));
+  const visit = (tree: object): void => {
+    for (const tag of elementTagsOf(tree)) {
+      const component = ownEntry(components, tag);
+      if (!component || used.has(tag)) continue;
+      used.add(tag);
+      visit(component);
+    }
+  };
+  [...Object.values(sparkle?.layouts ?? {}), ...authored.map(([, component]) => component)].forEach(visit);
+  return entries.filter(([name]) => used.has(name));
+};
+
+const treesInUse = (sparkle: SparkProgram["sparkle"] | undefined): readonly object[] => [
+  ...Object.values(sparkle?.layouts ?? {}),
+  ...componentsInUse(sparkle).map(([, component]) => component),
+];
+
 export const collectLayoutElementNames = (
   sparkle: SparkProgram["sparkle"] | undefined,
   layoutContext: Readonly<Record<string, unknown>> | undefined,
   target: Set<string>,
 ): void => {
   if (sparkle) {
-    for (const kind of ["layouts", "components"] as const) {
-      for (const tree of Object.values(sparkle[kind] ?? {})) {
-        for (const name of sparkleElementNames(tree).named) target.add(name);
-      }
+    for (const tree of treesInUse(sparkle)) {
+      for (const name of sparkleElementNames(tree).named) target.add(name);
     }
     for (const layout of Object.keys(sparkle.layouts ?? {})) {
       for (const kind of layoutKinds(sparkle, layout)) target.add(kind);
@@ -109,7 +140,7 @@ const elementWords = (node: Record<string, unknown>): string[] =>
     (word): word is string => typeof word === "string" && word.length > 0,
   );
 
-const directChildElements = (children: readonly BodyNode[] | undefined): ElementNode[] =>
+export const directChildElements = (children: readonly BodyNode[] | undefined): ElementNode[] =>
   (children ?? []).flatMap((node) => {
     switch (node.kind) {
       case "element":
@@ -301,9 +332,10 @@ export const imageHoldersIn = (
 export const imageHolders = (program: SparkProgram | undefined): ImageHolderEntry[] => {
   const components: Partial<Sparkle["components"]> = program?.sparkle?.components ?? {};
   const layoutNamed = (name: string) => ownEntry(program?.sparkle?.layouts, name);
-  return (["layouts", "components"] as const).flatMap((kind) =>
-    Object.entries(program?.sparkle?.[kind] ?? {}).flatMap(([name, tree]) => imageHoldersIn(kind, name, tree, components, layoutNamed)),
-  );
+  return [
+    ...Object.entries(program?.sparkle?.layouts ?? {}).flatMap(([name, tree]) => imageHoldersIn("layouts", name, tree, components, layoutNamed)),
+    ...componentsInUse(program?.sparkle).flatMap(([name, tree]) => imageHoldersIn("components", name, tree, components, layoutNamed)),
+  ];
 };
 
 export const layoutNames = (program: SparkProgram | undefined): Set<string> =>
@@ -315,9 +347,7 @@ export const layoutNames = (program: SparkProgram | undefined): Set<string> =>
 
 export const showingNames = (program: SparkProgram | undefined): Set<string> => {
   const elements = [
-    ...(["layouts", "components"] as const)
-      .flatMap((kind) => Object.values(program?.sparkle?.[kind] ?? {}))
-      .map(sparkleElementNames),
+    ...treesInUse(program?.sparkle).map(sparkleElementNames),
     ...Object.values(program?.context?.["layout"] ?? {}).map(structElementNames),
   ];
   return new Set(

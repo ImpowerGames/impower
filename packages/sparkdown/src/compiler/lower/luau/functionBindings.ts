@@ -23,7 +23,8 @@ import { VARARGS_LOCAL_NAME } from "../../../program/ProgramSymbols";
 import { documentText, offsetAt } from "./luauAst";
 import { NilAdmission, recordedDeclarations } from "./nilAdmission";
 import { makeSource } from "../weave/debugMetadata";
-import { ErrorType } from "../../types/Error";
+import { report } from "../../diagnostics/defineDiagnostics.ts";
+import diagnostics from "./functionBindings.diagnostics.ts";
 
 const UNNAMED_BINDING = "_";
 
@@ -57,8 +58,7 @@ export function reportRepeatedParameters(header: SyntaxNode | null | undefined, 
     const name = ctx.read(from, to).trim();
     if (seen.has(name) && name !== UNNAMED_BINDING) {
       ctx.diagnostics?.push({
-        message: `Multiple arguments with the same name: \`${name}\``,
-        severity: ErrorType.Error,
+        report: report(diagnostics["repeated-parameter"], { name }),
         source: makeSource(from, to, ctx),
       });
     }

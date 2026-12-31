@@ -71,6 +71,8 @@ const ROBOT = "define robot { }";
 const OWN_MATH = "store math = { pi = 3 }";
 const NAMED = "{tostring(robot.rob.n.slot['$type'])} {tostring(robot.rob.n.slot['$name'])}";
 
+const REDEFINED_GAME = coded("redefined-builtin", { definition: "`game`", form: "override game { … }" });
+
 type Row = [name: string, before: string[], value: string, read: string, shown: string];
 
 const shows = (rows: Row[]) =>
@@ -151,21 +153,21 @@ describe("a reference to another definition in a table", () => {
     ],
     [
       "is kept when it names a file by the name of a field its kind has",
-      ["define audio { loop = 1 }"],
+      ["override audio { loop = 1 }"],
       "n = { slot = audio.loop, count = 1 + 2 }",
       NAMED,
       "audio loop",
     ],
     [
       "is kept when it names a style by the name of a field the script's own style kind has",
-      ['define style { color = "blue" }', 'define style.color { color = "red" }'],
+      ['override style { color = "blue" }', 'define style.color { color = "red" }'],
       "n = { slot = style.color, count = 1 + 2 }",
       NAMED,
       "style color",
     ],
     [
       "is kept when it names an animation by the name of a field the script's own animation kind has",
-      ["define animation { declare speed = 3 }", "define animation.speed { timing { duration = 1 } }"],
+      ["override animation { declare speed = 3 }", "define animation.speed { timing { duration = 1 } }"],
       "n = { slot = animation.speed, count = 1 + 2 }",
       NAMED,
       "animation speed",
@@ -173,7 +175,7 @@ describe("a reference to another definition in a table", () => {
     [
       "is kept when it names an animation that joins to the letters of an earlier definition and of a field",
       [
-        "define animation { declare big_x = 3 }",
+        "override animation { declare big_x = 3 }",
         "define animation_big { }",
         "define animation_big.x { }",
         "define animation.big_x { timing { duration = 1 } }",
@@ -184,9 +186,9 @@ describe("a reference to another definition in a table", () => {
     ],
     [
       "is kept when it names a built-in definition of a kind the script changes",
-      ["define color { note = 3 }"],
-      "n = { slot = color.red, note = color.note }",
-      `${NAMED} {robot.rob.n.note}`,
+      ["override color { declare note = 3 }"],
+      "n = { slot = color.red, count = 1 + 2 }",
+      `${NAMED} {robot.rob.n.count}`,
       "color red 3",
     ],
   ]);
@@ -213,17 +215,23 @@ describe("a dotted name whose first word is a global of the script", () => {
     ["reads a constant's field", ["const cfg = { size = 7 }"], "n = { size = cfg.size }", "{robot.rob.n.size}", "7"],
     ["reads the globals table", BEFORE, "n = { size = _G.v, count = 1 + 2 }", "{robot.rob.n.size}", "4"],
     ["reads a field of a definition", BEFORE, "n = { size = settings.size, count = 1 + 2 }", "{robot.rob.n.size}", "5"],
-    ["reads a field of a built-in definition the script writes", ["define game { lives = 3 }"], "n = { size = game.lives, count = 1 + 2 }", "{robot.rob.n.size}", "3"],
     ["stays a reference when it is a misspelt name of the script's own kind", ["define pet { }", "define pet.cat { }"], "n = { slot = pet.cta, count = 3 }", `${NAMED} {robot.rob.n.count}`, "pet cta 3"],
     ["stays a reference then beside an operator too", ["define pet { }", "define pet.cat { }"], "n = { slot = pet.cta, count = 1 + 2 }", `${NAMED} {robot.rob.n.count}`, "pet cta 3"],
     ["stays a reference when only a block that runs later adds the field", ["define settings { size = 5 }", "override settings { declare width = 6 }"], "n = { slot = settings.width, count = 1 + 2 }", NAMED, "settings width"],
     ["reads a library's function", BEFORE, "n = { f = math.floor, count = 1 + 2 }", "{robot.rob.n.f(2.5)}", "2"],
   ]);
 
+  test("reads a field of a built-in definition the script writes", (context) => {
+    const lines = ["define game { lives = 3 }", ROBOT, "define robot.rob { n = { size = game.lives, count = 1 + 2 } }", ...scene("{robot.rob.n.size}")];
+    expect(warningsOf(compile(lines))).toContainEqual([0, REDEFINED_GAME]);
+    expect(play(lines, context)).toEqual(got("3"));
+  });
+
   test.each([false, true])("reads a field of a built-in definition the script writes, with the built-ins seeded: %s", (seedBuiltinsIntoStory) => {
     const lines = ["define game { lives = 3 }", ROBOT, "define robot.rob { n = { slot = game.lives, more = game.loading } }", ...scene("it")];
     const { program } = compileScript(script(lines), { seedBuiltinsIntoStory });
     expect(errorsOf(program)).toEqual([]);
+    expect(warningsOf(program)).toContainEqual([0, REDEFINED_GAME]);
     expect(startingValue(program)).toEqual({ slot: 3, more: { $type: "game", $name: "loading" } });
   });
 
@@ -529,9 +537,10 @@ describe("what an edit elsewhere in the script changes", () => {
       "  other = 1",
       "}",
     ]);
+    const line = base.split("\n").indexOf("  other = 1");
+    expect(warningsOf(compileScript(base).program)).toContainEqual([line - 1, REDEFINED_GAME]);
     const session = programCompiler({ [MAIN_URI]: base });
     const first = view(session.compile());
-    const line = base.split("\n").indexOf("  other = 1");
     const rename = (version: number, before: string, text: string) => {
       session.compiler.updateDocument({
         textDocument: { uri: MAIN_URI, version },

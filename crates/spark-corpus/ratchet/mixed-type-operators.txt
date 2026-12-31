@@ -1,0 +1,7 @@
+a-builtin-predicate-on-a-float-returns-a-boolean
+arithmetic-on-a-boolean-raises
+equality-of-different-types-is-false-and-never-raises
+equality-of-one-type-still-compares-values
+metamethods-run-before-the-type-checks-raise
+ordering-of-mixed-types-or-two-booleans-raises
+what-luau-coerces-stays-coerced

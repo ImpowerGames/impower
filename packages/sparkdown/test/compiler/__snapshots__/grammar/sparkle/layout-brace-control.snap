@@ -3,10 +3,13 @@ sparkdown [0..552]
  │   ├─ LuauLayout_begin [0..7]
  │   │   ├─ LuauLayout_begin_c1 0
  │   │   │   └─ OptionalWhitespace 0
- │   │   ├─ LuauLayout_begin_c2 [0..6]
+ │   │   ├─ LuauLayout_begin_c2 0
+ │   │   ├─ LuauLayout_begin_c3 0
+ │   │   ├─ LuauLayout_begin_c4 [0..6]
  │   │   │   └─ LuauLayoutKeyword [0..6]: "layout"
- │   │   └─ LuauLayout_begin_c3 [6..7]
- │   │       └─ OptionalWhitespace [6..7]: " "
+ │   │   ├─ LuauLayout_begin_c5 [6..7]
+ │   │   │   └─ OptionalWhitespace [6..7]: " "
+ │   │   └─ LuauLayout_begin_c6 7
  │   ├─ LuauLayout_content [7..551]
  │   │   ├─ LuauLayoutNameHeader [7..17]
  │   │   │   ├─ LuauLayoutNameHeader_begin [7..16]
@@ -25,7 +28,7 @@ sparkdown [0..552]
  │   │       │   ├─ LuauSparkleElement [21..465]
  │   │       │   │   ├─ LuauSparkleElement_begin [21..27]
  │   │       │   │   │   └─ LuauSparkleElement_begin_c1 [21..27]
- │   │       │   │   │       └─ LuauSparkleElementName [21..27]: "column"
+ │   │       │   │   │       └─ BuiltinComponentName [21..27]: "column"
  │   │       │   │   ├─ LuauSparkleElement_content [27..465]
  │   │       │   │   │   ├─ LuauSparkleElementParts [27..33]
  │   │       │   │   │   │   └─ LuauSparkleElementParts_c1 [27..33]
@@ -122,7 +125,7 @@ sparkdown [0..552]
  │   │       │   │   │       │   │   │   │   │   ├─ LuauSparkleElement [98..122]
  │   │       │   │   │       │   │   │   │   │   │   ├─ LuauSparkleElement_begin [98..101]
  │   │       │   │   │       │   │   │   │   │   │   │   └─ LuauSparkleElement_begin_c1 [98..101]
- │   │       │   │   │       │   │   │   │   │   │   │       └─ LuauSparkleElementName [98..101]: "row"
+ │   │       │   │   │       │   │   │   │   │   │   │       └─ BuiltinComponentName [98..101]: "row"
  │   │       │   │   │       │   │   │   │   │   │   ├─ LuauSparkleElement_content [101..122]
  │   │       │   │   │       │   │   │   │   │   │   │   ├─ LuauSparkleElementParts [101..106]
  │   │       │   │   │       │   │   │   │   │   │   │   │   └─ LuauSparkleElementParts_c1 [101..106]
@@ -259,7 +262,7 @@ sparkdown [0..552]
  │   │       │   │   │       │   │   │   ├─ LuauSparkleElement [194..286]
  │   │       │   │   │       │   │   │   │   ├─ LuauSparkleElement_begin [194..197]
  │   │       │   │   │       │   │   │   │   │   └─ LuauSparkleElement_begin_c1 [194..197]
- │   │       │   │   │       │   │   │   │   │       └─ LuauSparkleElementName [194..197]: "row"
+ │   │       │   │   │       │   │   │   │   │       └─ BuiltinComponentName [194..197]: "row"
  │   │       │   │   │       │   │   │   │   ├─ LuauSparkleElement_content [197..286]
  │   │       │   │   │       │   │   │   │   │   ├─ LuauSparkleElementParts [197..202]
  │   │       │   │   │       │   │   │   │   │   │   └─ LuauSparkleElementParts_c1 [197..202]
@@ -267,7 +270,7 @@ sparkdown [0..552]
  │   │       │   │   │       │   │   │   │   │   │           ├─ LuauSparkleElementClass_c1 [197..198]
  │   │       │   │   │       │   │   │   │   │   │           │   └─ LuauSparkleClassDot [197..198]: "."
  │   │       │   │   │       │   │   │   │   │   │           └─ LuauSparkleElementClass_c2 [198..202]
- │   │       │   │   │       │   │   │   │   │   │               └─ LuauSparkleClassName [198..202]: "item"
+ │   │       │   │   │       │   │   │   │   │   │               └─ LuauSparkleClassName [198..202]: "pack"
  │   │       │   │   │       │   │   │   │   │   ├─ LuauSparkleElementAssign [202..203]
  │   │       │   │   │       │   │   │   │   │   │   └─ LuauSparkleElementAssign_c1 [202..203]
  │   │       │   │   │       │   │   │   │   │   │       └─ Whitespace [202..203]: " "
@@ -494,7 +497,7 @@ sparkdown [0..552]
  │   │       │   │   │       │   │   │   │   │   ├─ LuauSparkleElement [381..421]
  │   │       │   │   │       │   │   │   │   │   │   ├─ LuauSparkleElement_begin [381..384]
  │   │       │   │   │       │   │   │   │   │   │   │   └─ LuauSparkleElement_begin_c1 [381..384]
- │   │       │   │   │       │   │   │   │   │   │   │       └─ LuauSparkleElementName [381..384]: "row"
+ │   │       │   │   │       │   │   │   │   │   │   │       └─ BuiltinComponentName [381..384]: "row"
  │   │       │   │   │       │   │   │   │   │   │   ├─ LuauSparkleElement_content [384..421]
  │   │       │   │   │       │   │   │   │   │   │   │   ├─ LuauSparkleElementParts [384..388]
  │   │       │   │   │       │   │   │   │   │   │   │   │   └─ LuauSparkleElementParts_c1 [384..388]
@@ -616,7 +619,7 @@ sparkdown [0..552]
  │   │       │   │   │   ├─ LuauSparkleElement [488..543]
  │   │       │   │   │   │   ├─ LuauSparkleElement_begin [488..491]
  │   │       │   │   │   │   │   └─ LuauSparkleElement_begin_c1 [488..491]
- │   │       │   │   │   │   │       └─ LuauSparkleElementName [488..491]: "row"
+ │   │       │   │   │   │   │       └─ BuiltinComponentName [488..491]: "row"
  │   │       │   │   │   │   ├─ LuauSparkleElement_content [491..543]
  │   │       │   │   │   │   │   ├─ LuauSparkleElementParts [491..500]
  │   │       │   │   │   │   │   │   └─ LuauSparkleElementParts_c1 [491..500]

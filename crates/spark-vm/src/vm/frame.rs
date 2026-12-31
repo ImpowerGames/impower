@@ -13,7 +13,7 @@ use spark_program::{Address, SequenceId, SymbolId};
 
 use super::flow::Position;
 use super::place::Mark;
-use crate::heap::{CellId, Marker, StringId, Trace};
+use crate::heap::{CellId, ClosureId, Digest, Digester, Marker, StringId, Trace};
 use crate::value::Value;
 
 /// The most frames a call stack holds, which is the most calls Luau lets a script be inside at once.
@@ -21,6 +21,17 @@ pub(crate) const MOST_FRAMES: usize = 20_000;
 
 /// How many scopes a call stack holds at the most when a frame opens one more. The scope each frame has of its own comes with the frame.
 pub(crate) const MOST_SCOPES: usize = 1_000_000;
+
+/// Whether a local is a variable that a closure captured, which lives in a cell.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+enum Captured {
+    /// It is none: it holds its value, or refers to a variable that is declared elsewhere.
+    No,
+    /// It is one, and a closure or a tunnel may refer to its cell.
+    Yes,
+    /// It is a fork's copy of one. A closure made before the fork refers to the cell of the thread that waits, and none was given the copy's yet.
+    Copied,
+}
 
 /// One local variable: the declaration it is, and its value or the reference to its cell.
 #[derive(Clone, Copy, Debug, PartialEq)]
@@ -31,8 +42,8 @@ pub(crate) struct LocalSlot {
     pub(crate) number: u32,
     /// What the variable holds.
     pub(crate) value: Value,
-    /// Whether a capture moved the variable to a cell, which is then what `value` refers to. A local that refers to a variable declared elsewhere is not captured.
-    captured: bool,
+    /// Whether the variable lives in a cell, which is then what `value` refers to.
+    captured: Captured,
 }
 
 /// A block a frame is inside: the statement whose code entered it, and which of the statement's blocks it is.
@@ -66,6 +77,8 @@ pub(crate) struct Frame {
     pub(crate) kind: FrameKind,
     /// The function, the scene or the label that the frame was entered at, or `None` for the thread's flow and for a declaration.
     pub(crate) symbol: Option<SymbolId>,
+    /// The closure that was called to push the frame, or `None` where none was.
+    pub(crate) closure: Option<ClosureId>,
     /// Where the story goes on when the frame returns, or `None` where it then stands nowhere.
     pub(crate) return_to: Option<Position>,
     /// How many values the stack held below the frame's own.
@@ -86,6 +99,52 @@ pub(crate) struct Frames {
     locals: Vec<LocalSlot>,
     scopes: Vec<usize>,
     blocks: Vec<BlockEntry>,
+}
+
+impl Digest for Frames {
+    fn digest(&self, to: &mut Digester<'_, '_>) {
+        to.list(self.frames.iter(), |to, frame| {
+            let Frame {
+                kind,
+                symbol,
+                return_to,
+                stack,
+                output,
+                called_at,
+                closure,
+                locals,
+                scopes,
+                blocks,
+            } = *frame;
+            to.number(kind as u64);
+            to.option(symbol, |to, symbol| to.number(u64::from(symbol.get())));
+            to.option(return_to, |to, position| position.digest(to));
+            to.option(output, Digester::count);
+            to.option(called_at, Digester::address);
+            to.option(closure, |to, closure| to.value(Value::Closure(closure)));
+            for count in [stack, locals, scopes, blocks] {
+                to.count(count);
+            }
+        });
+        to.list(self.locals.iter(), |to, local| {
+            let LocalSlot {
+                name,
+                number,
+                value,
+                captured,
+            } = *local;
+            to.string(name);
+            to.number(u64::from(number));
+            to.flag(captured == Captured::Copied);
+            to.variable(value, captured != Captured::No);
+        });
+        to.list(self.scopes.iter(), |to, scope| to.count(*scope));
+        to.list(self.blocks.iter(), |to, entered| {
+            to.number(u64::from(entered.sequence.get()));
+            to.count(entered.entry);
+            to.number(u64::from(entered.block));
+        });
+    }
 }
 
 impl Default for Frames {
@@ -111,6 +170,14 @@ impl Frames {
         self.push(FrameKind::Flow, None, None, 0, None, None);
     }
 
+    /// How many bytes the call stack holds.
+    pub(crate) fn bytes(&self) -> usize {
+        size_of_val(&*self.frames)
+            + size_of_val(&*self.locals)
+            + size_of_val(&*self.scopes)
+            + size_of_val(&*self.blocks)
+    }
+
     /// How many frames the call stack holds.
     pub(crate) const fn depth(&self) -> usize {
         self.frames.len()
@@ -118,7 +185,7 @@ impl Frames {
 
     /// The instruction that pushed the frame numbered `depth`, counted from 1 at the bottom of the call stack.
     pub(crate) fn called_at(&self, depth: usize) -> Option<Address> {
-        self.frames.get(depth.checked_sub(1)?)?.called_at
+        self.numbered(depth)?.called_at
     }
 
     /// How many scopes the call stack holds, those of every frame.
@@ -150,6 +217,19 @@ impl Frames {
         }
     }
 
+    /// Where each function that has shown nothing yet began to write, from the running one down to the first that has, for [`Frames::unshow`].
+    pub(crate) fn output_starts(&self) -> Vec<usize> {
+        let starts = self.frames.iter().rev().map(|frame| frame.output);
+        starts.map_while(|start| start).collect()
+    }
+
+    /// Has each of the functions that `starts` was taken of show nothing yet, as [`Frames::output_starts`] found them.
+    pub(crate) fn unshow(&mut self, starts: Vec<usize>) {
+        for (frame, start) in self.frames.iter_mut().rev().zip(starts) {
+            frame.output = Some(start);
+        }
+    }
+
     /// Notes that the first `cut` pieces of the line are the line's before, so that a function which began to write after them did so that much nearer to the start of the line.
     pub(crate) fn move_output(&mut self, cut: usize) {
         for frame in &mut self.frames {
@@ -170,6 +250,7 @@ impl Frames {
         self.frames.push(Frame {
             kind,
             symbol,
+            closure: None,
             return_to,
             stack,
             output,
@@ -179,6 +260,18 @@ impl Frames {
             blocks: self.blocks.len(),
         });
         self.scopes.push(self.locals.len());
+    }
+
+    /// Notes that the newest frame runs `closure`.
+    pub(crate) fn note_closure(&mut self, closure: Option<ClosureId>) {
+        if let Some(frame) = self.frames.last_mut() {
+            frame.closure = closure;
+        }
+    }
+
+    /// The frame numbered `depth`, counted from 1 at the bottom of the call stack.
+    pub(crate) fn numbered(&self, depth: usize) -> Option<&Frame> {
+        self.frames.get(depth.checked_sub(1)?)
     }
 
     /// Pops the newest frame with its locals, scopes and blocks, and gives it back. The frame the flow runs in stays, and popping it gives `None`.
@@ -284,13 +377,46 @@ impl Frames {
     pub(crate) fn capture(&mut self, place: usize, cell: CellId) {
         if let Some(local) = self.locals.get_mut(place) {
             local.value = Value::VarPtr(cell);
-            local.captured = true;
+            local.captured = Captured::Yes;
+        }
+    }
+
+    /// Gives the captured variable at `place` among the locals of a fork's call stack the cell `copy`, which nothing else refers to.
+    pub(crate) fn copy_capture(&mut self, place: usize, copy: CellId) {
+        if let Some(local) = self.locals.get_mut(place) {
+            local.value = Value::VarPtr(copy);
+            local.captured = Captured::Copied;
+        }
+    }
+
+    /// Notes that the cell of the local at `place` among the call stack's locals was given out, so that something else may refer to it from now on.
+    pub(crate) fn give_out(&mut self, place: usize) {
+        if let Some(local) = self.locals.get_mut(place)
+            && local.captured == Captured::Copied
+        {
+            local.captured = Captured::Yes;
+        }
+    }
+
+    /// Whether anything but this call stack may refer to the cell of the captured variable at `place` among its locals.
+    pub(crate) fn is_given_out(&self, place: usize) -> bool {
+        let local = self.locals.get(place);
+        local.is_some_and(|local| local.captured == Captured::Yes)
+    }
+
+    /// Makes the local at `place` among the call stack's locals the one that `of`, a call stack this one is a copy of, has there.
+    pub(crate) fn take_back(&mut self, place: usize, of: &Self) {
+        if let (Some(local), Some(taken)) = (self.locals.get_mut(place), of.locals.get(place)) {
+            *local = *taken;
         }
     }
 
     /// The cell of the local at `place` among the call stack's locals, or `None` where the call stack holds no local there and where the local is no captured variable.
     pub(crate) fn captured(&self, place: usize) -> Option<CellId> {
-        let local = self.locals.get(place).filter(|local| local.captured)?;
+        let local = self.locals.get(place)?;
+        if local.captured == Captured::No {
+            return None;
+        }
         if let Value::VarPtr(cell) = local.value {
             Some(cell)
         } else {
@@ -311,13 +437,13 @@ impl Frames {
         match scope.iter_mut().rev().find(held) {
             Some(local) => {
                 local.value = value;
-                local.captured = false;
+                local.captured = Captured::No;
             }
             None => self.locals.push(LocalSlot {
                 name,
                 number,
                 value,
-                captured: false,
+                captured: Captured::No,
             }),
         }
     }
@@ -381,6 +507,9 @@ impl Trace for Frames {
         for local in &self.locals {
             marker.string(local.name);
             marker.value(local.value);
+        }
+        for closure in self.frames.iter().filter_map(|frame| frame.closure) {
+            marker.closure(closure);
         }
     }
 }

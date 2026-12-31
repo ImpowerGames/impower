@@ -10,7 +10,7 @@ text.source.sparkdown [0..552]
  ├─ meta.layout.luau [19..35]
  │   └─ meta.embedded.block.luau [19..35]
  │       ├─ punctuation.whitespace.sd [19..21]: "  "
- │       ├─ entity.name.type.class.view.sd [21..27]: "column"
+ │       ├─ keyword.other.component.builtin.name.sd [21..27]: "column"
  │       ├─ punctuation.definition.class.sd [27..28]: "."
  │       ├─ entity.name.type.class.view.sd [28..33]: "panel"
  │       ├─ punctuation.whitespace.sd [33..34]: " "
@@ -50,7 +50,7 @@ text.source.sparkdown [0..552]
  ├─ meta.layout.luau [92..122]
  │   └─ meta.embedded.block.luau [92..122]
  │       ├─ punctuation.whitespace.sd [92..98]: "      "
- │       ├─ entity.name.type.class.view.sd [98..101]: "row"
+ │       ├─ keyword.other.component.builtin.name.sd [98..101]: "row"
  │       ├─ punctuation.definition.class.sd [101..102]: "."
  │       ├─ entity.name.type.class.view.sd [102..106]: "done"
  │       ├─ punctuation.whitespace.sd [106..107]: " "
@@ -109,9 +109,9 @@ text.source.sparkdown [0..552]
  ├─ meta.layout.luau [188..204]
  │   └─ meta.embedded.block.luau [188..204]
  │       ├─ punctuation.whitespace.sd [188..194]: "      "
- │       ├─ entity.name.type.class.view.sd [194..197]: "row"
+ │       ├─ keyword.other.component.builtin.name.sd [194..197]: "row"
  │       ├─ punctuation.definition.class.sd [197..198]: "."
- │       ├─ entity.name.type.class.view.sd [198..202]: "item"
+ │       ├─ entity.name.type.class.view.sd [198..202]: "pack"
  │       ├─ punctuation.whitespace.sd [202..203]: " "
  │       └─ punctuation.definition.template-expression.begin.sd [203..204]: "{"
  ├─ Newline [204..205]: "\n"
@@ -215,7 +215,7 @@ text.source.sparkdown [0..552]
  ├─ meta.layout.luau [373..390]
  │   └─ meta.embedded.block.luau [373..390]
  │       ├─ punctuation.whitespace.sd [373..381]: "        "
- │       ├─ entity.name.type.class.view.sd [381..384]: "row"
+ │       ├─ keyword.other.component.builtin.name.sd [381..384]: "row"
  │       ├─ punctuation.definition.class.sd [384..385]: "."
  │       ├─ entity.name.type.class.view.sd [385..388]: "one"
  │       ├─ punctuation.whitespace.sd [388..389]: " "
@@ -279,7 +279,7 @@ text.source.sparkdown [0..552]
  ├─ meta.layout.luau [484..502]
  │   └─ meta.embedded.block.luau [484..502]
  │       ├─ punctuation.whitespace.sd [484..488]: "    "
- │       ├─ entity.name.type.class.view.sd [488..491]: "row"
+ │       ├─ keyword.other.component.builtin.name.sd [488..491]: "row"
  │       ├─ punctuation.definition.class.sd [491..492]: "."
  │       ├─ entity.name.type.class.view.sd [492..500]: "indented"
  │       ├─ punctuation.whitespace.sd [500..501]: " "

@@ -1,4 +1,5 @@
 a-call-before-the-multiple-assignment-reaches-the-function
+a-call-before-the-statement-runs-fails-as-luau-s-does
 a-call-from-a-scope-without-the-name-passes-the-local
 a-function-statement-after-the-multiple-assignment-defines-the-017f92bd
 a-local-function-with-reads-itself-as-a-value
@@ -14,6 +15,10 @@ calls-the-function-once-the-statement-has-run
 closure-local-named-base-reads-the-local-the-function-closes-over
 closure-param-named-base-reads-the-local-the-function-closes-over
 defined-twice-in-one-body-a-call-before-the-second-reaches-the-first
+function-foo-is-named-foo-in-debug-info-and-a-traceback-05221137
+function-foo-is-named-foo-in-debug-info-and-a-traceback-498f804b
+local-function-foo-is-named-foo-in-debug-info-and-a-traceback-d34c7ee0
+local-function-foo-is-named-foo-in-debug-info-and-a-traceback-dec22756
 passes-the-function-arguments-and-shares-the-local-it-writes
 the-function-and-a-closure-share-the-local-it-writes
 written-in-a-do-block-is-called-after-the-block

@@ -197,16 +197,16 @@ define style.told {
   }, 120_000);
 
   test("text beside a picture in its own box that makes the box grow starts when the box has its size", async () => {
-    const layouts = LAYOUTS.replace("content.said #kind=dialogue #clear { text }", "content.said #kind=dialogue #clear { text }\n    badge { image }");
-    const extra = `define style.badge {
+    const layouts = LAYOUTS.replace("content.said #kind=dialogue #clear { text }", "content.said #kind=dialogue #clear { text }\n    ribbon { image }");
+    const extra = `define style.ribbon {
   position = "static"
   width = "40px"
 }
 
-define style.badge.instance {
+define style.ribbon.instance {
   height = "60px"
 }`;
-    const played = await play({ layouts, extra, line: `SAM: [[show badge mia]] ${SHORT}` }, { ms: 1200, latency: 60 });
+    const played = await play({ layouts, extra, line: `SAM: [[show ribbon mia]] ${SHORT}` }, { ms: 1200, latency: 60 });
     const told = tell(played);
     expect(resizedAt(played), told).toBeGreaterThan(changed(played));
     expect(typedAt(played), told).toBeGreaterThanOrEqual(resizedAt(played));
@@ -214,7 +214,7 @@ define style.badge.instance {
   }, 120_000);
 
   test.each(["resize", "motion"])("a layout opened with a looping animation holds no words with start_after = \"%s\" (I-3086)", async (waits) => {
-    const extra = `define animation.shake {
+    const extra = `override animation.shake {
   keyframes { { transform = "translateX(0)" }, { transform = "translateX(8px)" }, { transform = "translateX(0)" } }
   timing { duration = "0.4s" }
 }

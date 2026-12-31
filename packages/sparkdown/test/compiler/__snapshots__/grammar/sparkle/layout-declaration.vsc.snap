@@ -31,7 +31,7 @@ text.source.sparkdown [0..64]
  │       ├─ punctuation.whitespace.sd [41..42]: " "
  │       ├─ punctuation.definition.template-expression.begin.sd [42..43]: "{"
  │       ├─ punctuation.whitespace.sd [43..44]: " "
- │       ├─ entity.name.type.class.view.sd [44..47]: "row"
+ │       ├─ keyword.other.component.builtin.name.sd [44..47]: "row"
  │       ├─ punctuation.whitespace.sd [47..48]: " "
  │       ├─ punctuation.definition.template-expression.begin.sd [48..49]: "{"
  │       ├─ punctuation.whitespace.sd [49..50]: " "

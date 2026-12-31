@@ -6,12 +6,13 @@ import { readPropertyKey } from "../../src/compiler/inspector/definitionDeclarat
 import { compileSource } from "./compileSnapshot";
 import { errors, expectIncrementalEqualsCold } from "./defineReadings";
 import { parseSource } from "./grammarSnapshot";
+import { coded } from "../reportText";
 
 const STORY = "scene start\n  Hi.\nend\n";
 
 const errorsOf = (source: string) => errors(`${source}${STORY}`);
 
-const HEADERS = ["define X {", "define theme.t {", "define style.card {"];
+const HEADERS = ["define X {", "define theme.t {", "override style.card {"];
 
 const themeKeys = (body: string) => {
   const read = (e: { block?: { context?: any } }) => e.block?.context?.["theme"]?.["t"];
@@ -52,7 +53,7 @@ describe("a define KIND.NAME brace body reads as the form it replaces (I-3610)",
   );
 
   test("a define without its closing } is still reported on its header", () => {
-    expect(errorsOf("define X {\n  a = 1\n").some((e) => e.startsWith("0:") && e.includes("This define is missing its closing `}`"))).toBe(true);
+    expect(errorsOf("define X {\n  a = 1\n").some((e) => e.startsWith("0:") && e.endsWith(coded("unclosed-define")))).toBe(true);
   });
 
   test.each(
@@ -107,7 +108,7 @@ describe("a define KIND.NAME brace body reads as the form it replaces (I-3610)",
 
   test.each(HEADERS)("%s: a non-ASCII key before a compound operator opens no field", (header) => {
     const source = `${header}\n  名 += 2\n  tail = 3\n}\n`;
-    expect(errorsOf(source).some((e) => /between fields/.test(e))).toBe(false);
+    expect(errorsOf(source).some((e) => e.endsWith(coded("unseparated-fields")))).toBe(false);
     expect(nodeNamesIn(source, "  名 += 2")).not.toContain("LuauPropertyDefinition");
   });
 
@@ -127,7 +128,7 @@ describe("a define KIND.NAME brace body reads as the form it replaces (I-3610)",
   });
 
   test.each(["'width: sm )'", '"width: sm )"', "'width: \\' )'"])("a quoted ) inside a parenthesised rule key ends nothing: %s", (quoted) => {
-    const source = `define style.card {\n  (@container style(--label: ${quoted})) {\n    color = "red"\n  }\n}\n`;
+    const source = `override style.card {\n  (@container style(--label: ${quoted})) {\n    color = "red"\n  }\n}\n`;
     expect(errorsOf(source)).toEqual([]);
     expectIncrementalEqualsCold(`${source}${STORY}`);
   });

@@ -13,7 +13,7 @@ const styles = (overlay: HTMLElement) =>
 describe("a custom property written with a leading __", () => {
   test("an inline prop sets the custom property and a child's var() reads it", async () => {
     const h = createDOMHarness(
-      `layout main {
+      `replace layout main {
   box.outer #__theme_size_gutter=20px {
     box.inner #padding="var(__theme_size_gutter)"
   }
@@ -32,12 +32,12 @@ describe("a custom property written with a leading __", () => {
 
   test("a style key sets the custom property and a value in the same style reads it", async () => {
     const h = createDOMHarness(
-      `define style.card {
+      `define style.tile {
   __accent = "red"
   border_color = "var(__accent)"
 }
-layout main {
-  box.card
+replace layout main {
+  box.tile
 }
 `,
       0,
@@ -51,7 +51,7 @@ layout main {
 
   test("a var() written as CSS text passes through as written", async () => {
     const h = createDOMHarness(
-      `layout main {
+      `replace layout main {
   box.sample #__raw_name=4px #padding="var(__raw_name)"
 }
 `,
@@ -70,7 +70,7 @@ describe("a var() naming a __ custom property in a value", () => {
 
   test("is rewritten in a style value", () => {
     const css = getStyleContent(
-      { card: { border_color: "var(__accent)" } },
+      { tile: { border_color: "var(__accent)" } },
       { breakpoints: {}, theme },
     );
     expect(css).toContain("border-color: var(--accent);");
@@ -132,7 +132,7 @@ describe("a theme variable is named through the underscore mapping", () => {
   value = "#0000ff"
 }
 define style.sample { color = "brand_40" }
-layout main {
+replace layout main {
   box.sample #__theme_color_brand_40="#ff0000"
 }
 `,
@@ -163,7 +163,7 @@ describe("a __ name with an uppercase letter keeps its case", () => {
   value = "#0000ff"
 }
 define style.sample { border_color = "var(__theme_color_skyBlue)" }
-layout main {
+replace layout main {
   box.sample #__theme_color_skyBlue="#ff0000"
 }
 `,
@@ -180,12 +180,12 @@ layout main {
 
   test("a style key __myValue sets --myValue and var(__myValue) reads it", async () => {
     const h = createDOMHarness(
-      `define style.card {
+      `define style.tile {
   __myValue = "red"
   border_color = "var(__myValue)"
 }
-layout main {
-  box.card
+replace layout main {
+  box.tile
 }
 `,
       0,

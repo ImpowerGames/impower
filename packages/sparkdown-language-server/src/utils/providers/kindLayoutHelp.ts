@@ -79,7 +79,7 @@ export const kindLayoutDocumentation = (name: string, around?: string): string =
   }
   const line = BUILT_IN_KINDS.get(name) ?? `A line written with \`@${name}:\``;
   return [
-    `\`${name}\` is named after a kind of text, so it opens by itself. ${line} goes to every open layout that holds a \`content\` for it${BUILT_IN_KINDS.has(name) ? "" : ` or an element named \`${name}\``}, or lists \`${name}\` in its \`slot\`, and the \`slot\` turns to \`${name}\`. ${whenNoneTakesIt(name, around)}`,
+    `\`${name}\` is named after a kind of text, so it opens by itself. ${line} goes to every open layout that holds a \`content\` for it, or lists \`${name}\` in its \`slot\`, and the \`slot\` turns to \`${name}\`. ${whenNoneTakesIt(name, around)}`,
     closesAfterLine(name, around),
     `[Layouts](${LAYOUTS_GUIDE})`,
   ].join("\n\n");

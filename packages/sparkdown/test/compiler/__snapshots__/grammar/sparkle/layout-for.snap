@@ -3,10 +3,13 @@ sparkdown [0..161]
  │   ├─ LuauLayout_begin [0..7]
  │   │   ├─ LuauLayout_begin_c1 0
  │   │   │   └─ OptionalWhitespace 0
- │   │   ├─ LuauLayout_begin_c2 [0..6]
+ │   │   ├─ LuauLayout_begin_c2 0
+ │   │   ├─ LuauLayout_begin_c3 0
+ │   │   ├─ LuauLayout_begin_c4 [0..6]
  │   │   │   └─ LuauLayoutKeyword [0..6]: "layout"
- │   │   └─ LuauLayout_begin_c3 [6..7]
- │   │       └─ OptionalWhitespace [6..7]: " "
+ │   │   ├─ LuauLayout_begin_c5 [6..7]
+ │   │   │   └─ OptionalWhitespace [6..7]: " "
+ │   │   └─ LuauLayout_begin_c6 7
  │   ├─ LuauLayout_content [7..160]
  │   │   ├─ LuauLayoutNameHeader [7..11]
  │   │   │   ├─ LuauLayoutNameHeader_begin [7..10]
@@ -66,7 +69,7 @@ sparkdown [0..161]
  │   │       │   │   │   ├─ LuauSparkleElement [44..115]
  │   │       │   │   │   │   ├─ LuauSparkleElement_begin [44..47]
  │   │       │   │   │   │   │   └─ LuauSparkleElement_begin_c1 [44..47]
- │   │       │   │   │   │   │       └─ LuauSparkleElementName [44..47]: "row"
+ │   │       │   │   │   │   │       └─ BuiltinComponentName [44..47]: "row"
  │   │       │   │   │   │   ├─ LuauSparkleElement_content [47..115]
  │   │       │   │   │   │   │   ├─ LuauSparkleElementAssign [47..48]
  │   │       │   │   │   │   │   │   └─ LuauSparkleElementAssign_c1 [47..48]
@@ -147,9 +150,9 @@ sparkdown [0..161]
  │   │       │   │   │   │   │       │   │   │               │   └─ EventAttributeOperator [94..95]: "@"
  │   │       │   │   │   │   │       │   │   │               ├─ LuauSparkleEventAttribute_c2 [95..100]
  │   │       │   │   │   │   │       │   │   │               │   └─ EventAttributeName [95..100]: "click"
- │   │       │   │   │   │   │       │   │   │               ├─ LuauSparkleEventAttribute_c4 [100..101]
+ │   │       │   │   │   │   │       │   │   │               ├─ LuauSparkleEventAttribute_c3 [100..101]
  │   │       │   │   │   │   │       │   │   │               │   └─ EqualOperator [100..101]: "="
- │   │       │   │   │   │   │       │   │   │               └─ LuauSparkleEventAttribute_c6 [101..109]
+ │   │       │   │   │   │   │       │   │   │               └─ LuauSparkleEventAttribute_c4 [101..109]
  │   │       │   │   │   │   │       │   │   │                   └─ LuauSparkleEventHandler [101..109]
  │   │       │   │   │   │   │       │   │   │                       └─ LuauSparkleEventHandler_c1 [101..109]
  │   │       │   │   │   │   │       │   │   │                           └─ LuauSparkleEventHandlerName [101..109]: "use_item"

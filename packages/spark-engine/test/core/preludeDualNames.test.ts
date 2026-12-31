@@ -28,7 +28,7 @@ function compileStory(source: string): readonly Define[] {
 }
 
 describe("same-TYPE builtin override with a choice in the story", () => {
-  const SOURCE = `define channel.ambient {
+  const SOURCE = `override channel.ambient {
   loop = true
 }
 
@@ -149,7 +149,7 @@ ${SCENE}`);
 });
 
 describe("override back-fill for a dual-defined builtin instance", () => {
-  const SOURCE = `define channel.typewriter {
+  const SOURCE = `override channel.typewriter {
   loop = true
 }
 

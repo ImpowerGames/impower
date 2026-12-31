@@ -6,9 +6,10 @@ import path from "node:path";
 import { fileURLToPath, pathToFileURL } from "node:url";
 import { currentOwner } from "../../../scripts/process-table.mjs";
 import { ticketsRepo } from "../../repos.mjs";
+import { scratchRecordsIn, ticketOfFolder, writerJobRootOf } from "../../scripts/writer-job-root.mjs";
 import { driverSession } from "../drive-web-editor/session-dir.mjs";
-import { describeRecord, holderOf, listRecords, lockRow, logLine, readRecord, recordDir, recordFileOf, recordsRoot, removeRecordDir, takeLock, takeOver, writeRecord } from "./after-merge-records.mjs";
-import { cleanTicketLeftovers, liveDeps, main as cleanWorktrees, parseWorktreeList, runPointers } from "./clean-worktrees.mjs";
+import { addNamedFolders, describeRecord, finishRecord, holderOf, listRecords, lockRow, logLine, namedFolders, readRecord, recordDir, recordFileOf, recordsRoot, removeRecordDir, takeLock, takeOver, writeRecord } from "./after-merge-records.mjs";
+import { LOG_NAME, behindLink, cleanTicketLeftovers, foldersLeftIn, killedRemoval, layoutOf, liveDeps, main as cleanWorktrees, outsideLayouts, parseWorktreeList, runPointers } from "./clean-worktrees.mjs";
 import { stopSessionServers } from "./session-servers.mjs";
 
 const SELF = fileURLToPath(import.meta.url);
@@ -150,14 +151,86 @@ function end(dir, record, state, why) {
   logLine(dir, `ended: ${why}`);
 }
 
+function ownerOf(artifacts) {
+  const file = path.join(artifacts, "owner.json");
+  const owner = JSON.parse(fs.readFileSync(file, "utf8"));
+  if (!Number.isSafeInteger(owner.issue) || owner.issue < 1) throw new Error(`${file} names no ticket`);
+  return owner;
+}
+
+const isThere = (p) => Boolean(fs.lstatSync(p, { throwIfNoEntry: false }));
+
+function ownScratches(mainRoot, artifacts, owner) {
+  const folder = path.dirname(path.resolve(artifacts));
+  if (ticketOfFolder(folder) !== owner.issue || !samePath(path.dirname(folder), writerJobRootOf(mainRoot))) return [];
+  const link = behindLink(folder, { mainRoot }, liveDeps);
+  if (link) throw new Error(link);
+  const records = scratchRecordsIn(folder, fs.readdirSync(folder, { withFileTypes: true }));
+  const unread = records.find((r) => r.unread);
+  if (unread) throw new Error(`the scratch record ${unread.file} could not be read (${unread.unread})`);
+  const own = records.filter((r) => owner.session && r.session === owner.session).map((r) => r.scratch);
+  return own.filter((scratch, at) => own.findIndex((other) => samePath(other, scratch)) === at && isThere(scratch));
+}
+
+function listScratch(scratch, mainRoot) {
+  const link = behindLink(scratch, { mainRoot }, liveDeps);
+  if (link) throw new Error(link);
+  try {
+    return { scratch, inLayout: layoutOf(scratch, { mainRoot }, liveDeps) !== null, folders: foldersLeftIn(scratch, liveDeps) };
+  } catch (err) {
+    throw new Error(`the scratch directory ${scratch} could not be checked (${firstLine(err.message)}); list it by hand`);
+  }
+}
+
+function nameRefusal(folder, listed, mainRoot) {
+  const around = listed.find(({ scratch }) => samePath(folder, scratch) || fold(folder).startsWith(fold(scratch) + path.sep));
+  if (!around) return "it is not in a scratch directory that this session's ticket folder records";
+  if (samePath(folder, around.scratch)) return "it is the session's scratch directory itself, and only a folder in it can be named";
+  const link = behindLink(folder, { mainRoot }, liveDeps);
+  if (link) return link;
+  if (!around.inLayout) return outsideLayouts(around.scratch);
+  if (!isThere(folder)) return "it does not exist";
+  return samePath(path.dirname(folder), around.scratch) && around.folders.some((dir) => samePath(dir, folder)) ? null : `it is not one of the folders listed at the top of ${around.scratch}, and only one of those can be named`;
+}
+
+export function nameScratch({ pr, artifacts, folders = [], cwd = process.cwd() }, say = console.log) {
+  const mainRoot = path.resolve(parseWorktreeList(gitOut(cwd, ["worktree", "list", "--porcelain"]))[0].path);
+  const owner = ownerOf(artifacts);
+  const run = coordinatedBy(mainRoot, owner.issue);
+  if (run) throw new Error(`#${owner.issue} is a ticket of the coordinated run ${JSON.stringify(run)}, whose coordinator lists what is left in scratch directories; nothing was named`);
+  const dir = recordDir(mainRoot, pr);
+  const record = readRecord(dir);
+  if (record && record.ticket !== owner.issue) throw new Error(`the program for pull request #${pr} cleans up #${record.ticket}, not #${owner.issue}; nothing was named`);
+  const listed = ownScratches(mainRoot, artifacts, owner).map((scratch) => listScratch(scratch, mainRoot));
+  const refused = folders.map((folder) => ({ folder, why: nameRefusal(folder, listed, mainRoot) })).filter((r) => r.why);
+  if (refused.length) throw new Error(`nothing was named: ${refused.map((r) => `${r.folder}: ${r.why}`).join("; ")}`);
+  const unwatched = (why) => new Error(`no program waits for pull request #${pr} (${why}), so nothing was named; delete these folders yourself or report them`);
+  if (folders.length && record?.ended?.state === "closed") throw unwatched("it was closed without merging");
+  const isIn = (list, folder) => list.some((other) => samePath(other, folder));
+  const added = folders.length ? addNamedFolders(dir, (before) => folders.map((folder) => path.resolve(folder)).reduce((all, folder) => (isIn(all, folder) ? all : [...all, folder]), before)) : null;
+  if (folders.length && !added) throw unwatched(`${recordFileOf(dir)} does not exist`);
+  const named = added ?? (record ? namedFolders(dir) : []);
+  const isNamed = (folder) => isIn(named, folder);
+  if (!listed.length) say(`the ticket folder of #${owner.issue} records no scratch directory of this session that is still there, so none was checked; when your runner gave you one, list it yourself`);
+  const unnamed = [];
+  for (const { scratch, folders: left } of listed) {
+    say(left.length ? `folders in ${scratch}:` : `no folder is left in ${scratch}`);
+    for (const folder of left) {
+      if (!isNamed(folder)) unnamed.push(folder);
+      say(`${isNamed(folder) ? "named  " : "unnamed"}  ${folder}`);
+    }
+  }
+  if (unnamed.length) say("nothing removes an unnamed folder: name each one you made with --folder, delete it, or report it with the reason it stays");
+  return { named, unnamed };
+}
+
 export async function start({ pr, artifacts, cwd = process.cwd(), limits = LIMITS, env = process.env }, say = console.log) {
   const top = gitOut(cwd, ["rev-parse", "--show-toplevel"]);
   const entries = parseWorktreeList(gitOut(cwd, ["worktree", "list", "--porcelain"]));
   const mainRoot = path.resolve(entries[0].path);
   const entry = entries.find((e) => samePath(e.path, top));
   if (samePath(top, mainRoot) || !entry?.branch) throw new Error("run this from the root of the ticket's worktree, with its branch checked out");
-  const owner = JSON.parse(fs.readFileSync(path.join(artifacts, "owner.json"), "utf8"));
-  if (!Number.isSafeInteger(owner.issue) || owner.issue < 1) throw new Error(`${path.join(artifacts, "owner.json")} names no ticket`);
+  const owner = ownerOf(artifacts);
   const run = coordinatedBy(mainRoot, owner.issue);
   if (run) {
     say(`#${owner.issue} is a ticket of the coordinated run ${JSON.stringify(run)}, whose coordinator cleans up after the merge; nothing was started`);
@@ -213,14 +286,48 @@ function uncarried(record, pull, deps) {
   const entry = parseWorktreeList(listed.out).find((e) => samePath(e.path, at));
   if (!entry) return null;
   if (entry.branch !== record.branch) return `the worktree ${at} has ${entry.branch ?? "no branch"} checked out now, not ${record.branch}`;
-  const head = git(at, ["rev-parse", "HEAD"]);
+  const killed = killedRemoval(entry, { mainRoot: record.mainRoot }, deps, deps.readLog(path.join(record.mainRoot, ".git", LOG_NAME)));
+  const inTree = (args) => (killed ? killed.deps.exec("git", args, at, GIT_TIMEOUT_MS) : git(at, args));
+  const head = inTree(["rev-parse", "HEAD"]);
   if (head.status !== 0) return `the last commit in ${at} could not be read (${firstLine(head.err)})`;
   if (head.out !== pull.sha && git(record.mainRoot, ["merge-base", "--is-ancestor", head.out, "refs/remotes/origin/main"]).status !== 0) return `the worktree ${at} has work the merge did not carry: its commit ${head.out.slice(0, 12)} is neither the head that merged nor on origin/main`;
-  const status = git(at, ["status", "--porcelain"]);
+  const status = inTree(["status", "--porcelain"]);
   if (status.status !== 0) return `git status failed in ${at} (${firstLine(status.err)})`;
   const changes = status.out.split(/\r?\n/).filter((l) => l && !/^\?\? .*\.stackdump"?$/.test(l));
   if (changes.length) return `the worktree ${at} has uncommitted changes (${changes.length} ${changes.length === 1 ? "file" : "files"})`;
   return null;
+}
+
+function worktreeAt(mainRoot, folder) {
+  const listed = git(mainRoot, ["worktree", "list", "--porcelain"]);
+  if (listed.status !== 0) return `the worktrees could not be listed (${firstLine(listed.err)})`;
+  return parseWorktreeList(listed.out).some((e) => samePath(e.path, folder)) ? `${folder} is a registered worktree` : null;
+}
+
+async function removeNamed({ mainRoot, pr }, deps, lines) {
+  let folders;
+  try {
+    folders = namedFolders(recordDir(mainRoot, pr));
+  } catch (err) {
+    return [`the folders the session named could not be read (${firstLine(err.message)})`];
+  }
+  const kept = [];
+  for (const folder of folders) {
+    const from = lines.length;
+    try {
+      if (!isThere(folder)) continue;
+      await cleanWorktrees(["--apply", "--root", mainRoot, "--remove", folder], { ...deps, barsRemoval: () => worktreeAt(mainRoot, folder) });
+      if (isThere(folder)) throw new Error(lines.slice(from).find((l) => /^failed\b/.test(l))?.replace(/\s{2,}/g, "  ") ?? "it is still there");
+    } catch (err) {
+      kept.push(`the named folder ${folder} (${firstLine(err.message)})`);
+    }
+  }
+  return kept;
+}
+
+function finish(mainRoot, dir) {
+  const left = finishRecord(mainRoot, dir, isThere);
+  return left.length ? `the session named ${left.join(", ")} while the cleanup ran` : null;
 }
 
 async function removeTicket(record, deps, lines) {
@@ -241,10 +348,11 @@ async function removeTicket(record, deps, lines) {
     }
     if (fs.existsSync(worktree)) return lines.slice(from).find((l) => /^failed\b/.test(l)) ?? `the worktree ${worktree} is still there`;
   }
+  const named = await removeNamed(record, deps, lines);
   const from = lines.length;
   const left = await cleanTicketLeftovers({ mainRoot, worktree, branch, ticket: record.ticket, writer: (dir, owner) => samePath(dir, record.writer.dir) || Boolean(record.writer.session && owner?.issue === record.ticket && owner.session === record.writer.session) }, deps);
   if (left.refused) return left.refused;
-  const stays = lines.slice(from).filter((l) => /^(?:kept|failed)\s/.test(l) && !left.lasting.includes(l)).map((l) => l.replace(/\s{2,}/g, "  "));
+  const stays = lines.slice(from).filter((l) => /^(?:kept|failed)\s/.test(l) && !left.lasting.includes(l)).map((l) => l.replace(/\s{2,}/g, "  ")).concat(named);
   if (stays.length) return `the worktree is gone, and this stays: ${stays.join("; ")}`;
   if (fs.existsSync(record.writer.dir)) {
     const row = left.lasting.find((l) => l.includes(path.basename(record.writer.dir)));
@@ -279,32 +387,51 @@ export async function attempt(record, over = {}) {
   return { reason, launchers, lines: lines.filter(Boolean) };
 }
 
-function runAttempt(record, dir, script) {
+function runScript(args, cwd) {
   return new Promise((resolve) => {
-    const child = spawn(process.execPath, [script, "attempt", recordFileOf(dir)], { cwd: record.mainRoot, windowsHide: true, stdio: ["ignore", "pipe", "pipe"], timeout: ATTEMPT_TIMEOUT_MS });
+    const child = spawn(process.execPath, args, { cwd, windowsHide: true, stdio: ["ignore", "pipe", "pipe"], timeout: ATTEMPT_TIMEOUT_MS });
     let out = "";
     let err = "";
     child.stdout.on("data", (chunk) => { out += chunk; });
     child.stderr.on("data", (chunk) => { err += chunk; });
     child.once("error", (e) => { err += e.message; });
-    child.once("close", (status) => {
-      let result;
-      try {
-        result = JSON.parse(out.trim().split(/\r?\n/).at(-1));
-      } catch {
-        result = { reason: `the cleanup did not finish (exit ${status}): ${err.trim().split(/\r?\n/).find((l) => /error/i.test(l)) ?? (firstLine(err) || "no output")}`, lines: [] };
-      }
-      for (const line of result.lines) logLine(dir, line);
-      if (result.launchers && !record.launchersChecked) {
-        record.launchersChecked = true;
-        save(dir, record);
-      }
-      resolve(result);
-    });
+    child.once("close", (status) => resolve({ status, out, err }));
   });
 }
 
-export async function watch(dir, lock, { script = SELF, pull = readPull, tryCleanup = runAttempt, now = Date.now } = {}) {
+const errorLine = (err) => err.trim().split(/\r?\n/).find((l) => /error/i.test(l)) ?? (firstLine(err) || "no output");
+
+async function runAttempt(record, dir, script) {
+  const { status, out, err } = await runScript([script, "attempt", recordFileOf(dir)], record.mainRoot);
+  let result;
+  try {
+    result = JSON.parse(out.trim().split(/\r?\n/).at(-1));
+  } catch {
+    result = { reason: `the cleanup did not finish (exit ${status}): ${errorLine(err)}`, lines: [] };
+  }
+  for (const line of result.lines) logLine(dir, line);
+  if (result.launchers && !record.launchersChecked) {
+    record.launchersChecked = true;
+    save(dir, record);
+  }
+  return result;
+}
+
+async function sweepLeftovers({ mainRoot }, script) {
+  const { status, out, err } = await runScript([path.join(path.dirname(script), "clean-worktrees.mjs"), "--apply", "--root", mainRoot, "--leftovers"], mainRoot);
+  if (status !== 0) throw new Error(`exit ${status}: ${err.trim() ? errorLine(err) : out.trim().split(/\r?\n/).at(-1)}`);
+}
+
+function logSweepFailure({ mainRoot, pr }, dir, why) {
+  const failed = `what finished sessions left was not all removed after pull request #${pr} merged (${why})`;
+  try {
+    fs.appendFileSync(path.join(mainRoot, ".git", LOG_NAME), `${JSON.stringify({ at: new Date().toISOString(), failed })}\n`);
+  } catch {
+    logLine(dir, failed);
+  }
+}
+
+export async function watch(dir, lock, { script = SELF, pull = readPull, tryCleanup = runAttempt, sweep = sweepLeftovers, now = Date.now } = {}) {
   let mergedAt = null;
   for (;;) {
     if (!lock.mine()) return "replaced";
@@ -320,10 +447,15 @@ export async function watch(dir, lock, { script = SELF, pull = readPull, tryClea
     if (found.state === "merged") {
       mergedAt ??= now();
       wait = limits.retryMs;
-      const { reason } = await tryCleanup(record, dir, script);
+      let { reason } = await tryCleanup(record, dir, script);
       if (!reason) {
-        removeRecordDir(mainRoot, dir);
-        return "done";
+        try {
+          await sweep(record, script);
+        } catch (err) {
+          logSweepFailure(record, dir, firstLine(err.message));
+        }
+        reason = finish(mainRoot, dir);
+        if (!reason) return "done";
       }
       if (old || now() - mergedAt >= limits.retryForMs) {
         end(dir, record, "kept", `pull request #${pr} merged, and after the last try something stays: ${reason}`);
@@ -391,9 +523,8 @@ async function resumeOne({ pr, dir }, mainRoot) {
       return `kept     ${of}  ${NO_CODE}`;
     }
     if (pull.state === "merged") {
-      const { reason } = await runAttempt(record, dir, path.join(code, ENTRY));
+      const reason = (await runAttempt(record, dir, path.join(code, ENTRY))).reason ?? finish(mainRoot, dir);
       if (!reason) {
-        removeRecordDir(mainRoot, dir);
         return `cleaned  ${of}  the pull request merged, and nothing of the ticket stays`;
       }
       if (record.ended) {
@@ -429,7 +560,18 @@ export async function resume({ cwd = process.cwd() } = {}, say = console.log) {
   }
 }
 
-const USAGE = "Usage: after-merge.mjs start --pr <number> --artifacts <private writer directory>   (from the ticket's worktree)\n       after-merge.mjs resume";
+const USAGE = "Usage: after-merge.mjs start --pr <number> --artifacts <private writer directory>   (from the ticket's worktree)\n       after-merge.mjs scratch --pr <number> --artifacts <private writer directory> [--folder <folder in your scratch directory>]...\n       after-merge.mjs resume";
+
+function scratchArgs(argv) {
+  const folders = [];
+  const rest = [];
+  for (let i = 0; i < argv.length; i += 2) {
+    if (argv[i] !== "--folder") rest.push(...argv.slice(i, i + 2));
+    else if (path.isAbsolute(argv[i + 1] ?? "")) folders.push(argv[i + 1]);
+    else throw new Error(USAGE);
+  }
+  return { ...startArgs(rest), folders };
+}
 
 function startArgs(argv) {
   const opts = {};
@@ -444,6 +586,7 @@ function startArgs(argv) {
 
 async function cli([command, ...rest]) {
   if (command === "start") await start(startArgs(rest));
+  else if (command === "scratch") nameScratch(scratchArgs(rest));
   else if (command === "resume" && !rest.length) await resume();
   else if (command === "run" && rest.length === 1) await runProgram(path.dirname(rest[0]));
   else if (command === "attempt" && rest.length === 1) {

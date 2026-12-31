@@ -2,6 +2,7 @@ import { describe, expect, test, vi } from "vitest";
 import { checkLuau, describeDiagnostic } from "./typecheckTestHarness";
 import { makeRuntimeStoryFromSource } from "../runtime/runtimeRecordingHarness";
 import { parseSource } from "../compiler/grammarSnapshot";
+import { coded } from "../reportText";
 
 const TYPES = [
   ["an optional type", "number?"],
@@ -158,7 +159,7 @@ describe("a union member line that continues no type", () => {
     ["at the start of a function with no return type", `scene start\n  Value {f()}.\nend\nfunction f()\n  | string = display(9)\n  return 5\nend\n`],
   ])("is reported %s", ([_name, source], context) => {
     const ctx = makeRuntimeStoryFromSource(source, context);
-    expect(ctx.errorMessages).toEqual([expect.stringContaining("continues a type, but the line before it does not end in one")]);
+    expect(ctx.errorMessages).toEqual([expect.stringMatching(/^stray-type-continuation \{/)]);
   });
 });
 
@@ -204,7 +205,7 @@ describe("a return type qualified on the next line", () => {
 
   test("with a second module prefix is reported", (context) => {
     const ctx = makeRuntimeStoryFromSource(`scene start\n  Value {f()}.\nend\nfunction f(): types.ui\n  .Button\n  return 5\nend\n`, context);
-    expect(ctx.errorMessages).toEqual([expect.stringContaining("takes at most one module prefix")]);
+    expect(ctx.errorMessages).toEqual([coded("extra-type-qualifier")]);
   });
 });
 

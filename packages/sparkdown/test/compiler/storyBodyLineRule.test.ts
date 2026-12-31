@@ -531,7 +531,7 @@ describe("brackets carry a story statement on", () => {
     const source = "scene start\n  & do x = math.max(1,\n    2)\n  After.\nend\n";
     const missing = errorsOf(source).filter((error) => / (?:unclosed-|This .* is missing its closing )/.test(error));
     expect(missing).toEqual([
-      "1:4-1:22 This `do` block is missing its closing `end` keyword on this `&` line. The following line remains story text.",
+      `1:4-1:22 ${coded("unclosed-block-on-line", { keyword: "do" })}`,
     ]);
     expect(nodesCrossing(source, "  After.")).toEqual([]);
   });

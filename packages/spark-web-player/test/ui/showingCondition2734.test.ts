@@ -125,14 +125,14 @@ describe("@showing(name) compiles to a mark on the game's root (#2734)", () => {
   describe("a block nested under other keys is judged by its joined key", () => {
     const styled = (outer: string, inner: string) =>
       getStyleContent(
-        { frame: { "icon > badge": { opacity: "0.5" }, [outer]: { [inner]: { opacity: "0.75" } } } },
+        { frame: { "icon > ribbon": { opacity: "0.5" }, [outer]: { [inner]: { opacity: "0.75" } } } },
         { breakpoints: { sm: 640 }, theme: {} as never },
       );
     test.each([
       ["> icon", "@showing(action)"],
-      ["icon + badge", "@showing(action) @hovered"],
+      ["icon + ribbon", "@showing(action) @hovered"],
       [">> name", "@showing(action)"],
-      ["icon, > badge", "@showing(action)"],
+      ["icon, > ribbon", "@showing(action)"],
     ])("under %s, %s writes no rule", (outer, inner) => {
       const css = styled(outer, inner);
       expect(css).toContain("0.5");
@@ -209,7 +209,7 @@ const SOURCE = `define character.HERO {
   name = "HERO"
 }
 
-define config.ui {
+override config.ui {
   layouts_initial = { "hud" }
 }
 
@@ -273,12 +273,12 @@ describe("a style under @showing(action) applies in another layout (#2734)", () 
   });
 });
 
-const STYLED = (inline: string, styles: string) => `define config.ui {
-  layouts_initial = { "overlay", "hud" }
+const STYLED = (inline: string, styles: string) => `override config.ui {
+  layouts_initial = { "cover", "hud" }
 }
 
-layout overlay {
-  badge ${inline} {
+layout cover {
+  ribbon ${inline} {
     text "Status"
   }
 }
@@ -290,7 +290,7 @@ layout hud {
 }
 
 define style.frame {
-  (@showing(badge)) { opacity = 0.5 }
+  (@showing(ribbon)) { opacity = 0.5 }
 }
 
 ${styles}
@@ -302,19 +302,19 @@ end
 
 describe("a layout and an element named with @ alternates (#2734)", () => {
   test("are marked under their full names", async () => {
-    const source = `define config.ui {
+    const source = `override config.ui {
   layouts_initial = { "menu@pause" }
 }
 
 layout menu@pause {
-  badge@night {
+  ribbon@night {
     text "Status"
   }
 }
 
 define style.frame {
   (@showing(menu@pause)) { opacity = 1 }
-  (@showing(badge@night)) { opacity = 1 }
+  (@showing(ribbon@night)) { opacity = 1 }
 }
 
 scene start
@@ -327,7 +327,7 @@ end
       await flushMicrotasks(10);
       h.jumpTo("start");
       await showBeat(h);
-      expect(h.overlay.getAttribute("data-showing")).toBe("badge@night menu@pause");
+      expect(h.overlay.getAttribute("data-showing")).toBe("menu@pause ribbon@night");
     } finally {
       h.ui.onDispose();
     }
@@ -336,17 +336,17 @@ end
 
 describe("styling an element does not change whether it is showing (#2734)", () => {
   test.each([
-    ["a style block", "", "define style.badge { display = \"none\" }"],
+    ["a style block", "", "define style.ribbon { display = \"none\" }"],
     ["an inline prop", "#display=none", ""],
-  ])("a badge hidden by %s stays marked", async (_way, inline, styles) => {
+  ])("a ribbon hidden by %s stays marked", async (_way, inline, styles) => {
     const h = createDOMHarness(STYLED(inline, styles), 0, { reactive: true, autoOpenAll: false });
     try {
       await h.ready;
       await flushMicrotasks(10);
       h.jumpTo("start");
       await showBeat(h);
-      expect(h.overlay.querySelector(".badge")?.textContent).toContain("Status");
-      expect(h.overlay.getAttribute("data-showing")).toBe("badge");
+      expect(h.overlay.querySelector(".ribbon")?.textContent).toContain("Status");
+      expect(h.overlay.getAttribute("data-showing")).toBe("ribbon");
     } finally {
       h.ui.onDispose();
     }
@@ -357,11 +357,11 @@ const RETIRING = `define character.HERO {
   name = "HERO"
 }
 
-define config.ui {
-  layouts_initial = { "box", "notice" }
+override config.ui {
+  layouts_initial = { "panel", "notice" }
 }
 
-layout box {
+layout panel {
   speakername #clear {
     text
   }

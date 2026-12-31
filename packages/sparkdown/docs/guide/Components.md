@@ -44,9 +44,8 @@ component stat_row(label, value) {
 }
 ```
 
-> Pick class names of your own (`stat_name`, `amount`, `panel`). A class named
-> after something built in, such as `title` or `caption`, also gets what the
-> engine gives that name.
+A component, a layout and a class cannot share a name; [One name for one
+thing](./Layouts.md#one-name-for-one-thing) gives the rule.
 
 Call it with arguments in parentheses:
 
@@ -72,6 +71,47 @@ for enemy in enemies do
 end
 ```
 
+Quoted text after the component's name is its **first argument**, so
+`name_tag "Mia"` means `name_tag("Mia")`, and any `{…}` in it is
+read in the caller's scope:
+
+```sparkdown
+store hero = "Mia"
+
+component name_tag(name) {
+  box.tag {
+    text "{name}"
+  }
+}
+
+layout crew {
+  name_tag "{hero}"
+}
+```
+
+The editor warns when the text has nowhere to go: the component has no
+parameter, or parentheses already give the first argument.
+
+An argument the caller leaves out has no value. Ask for it with an `if` before
+you show it, because text that reads a parameter with no value is an error:
+
+```sparkdown
+component note(title) {
+  box.paper {
+    if title then
+      text.note_title "{title}"
+    end
+    slot
+  }
+}
+
+layout desk {
+  note {
+    text "No title on this one."
+  }
+}
+```
+
 ---
 
 ## 4.3 Slots
@@ -81,16 +121,16 @@ Parameters pass in **values**. To pass in **UI** — children the caller supplie
 children in the caller's block render there:
 
 ```sparkdown
-component card(title) {
+component panel(title) {
   box {
-    text.card_title "{title}"
+    text.panel_title "{title}"
     slot -- caller's children appear here
   }
 }
 
 layout sheet {
-  card("Inventory") {
-    text "10 / 20 slots" -- fills the card's slot
+  panel("Inventory") {
+    text "10 / 20 slots" -- fills the panel's slot
   }
 }
 ```
@@ -103,16 +143,16 @@ named slot with `fill`:
 ```sparkdown
 function sort_bag() end
 
-component card(title) {
+component panel(title) {
   box {
-    text.card_title "{title}"
+    text.panel_title "{title}"
     slot -- the default slot
     slot footer -- a named slot
   }
 }
 
 layout sheet {
-  card("Inventory") {
+  panel("Inventory") {
     text "10 / 20 slots" -- unnamed children fill the default slot
     fill footer {
       button "Sort" @click=sort_bag
@@ -136,8 +176,8 @@ layout sheet {
 ## 4.4 Classes, props and events on a use
 
 The element a component's body is made of is its **outer element**: the `box`
-in the `card` above. It carries the component's name as a class, so
-`style.card` styles every card and the body doesn't repeat the name. The name
+in the `panel` above. It carries the component's name as a class, so
+`style.panel` styles every panel and the body doesn't repeat the name. The name
 doesn't change which lines the element takes.
 
 Classes, `#props` and `@events` written where you use a component go to its
@@ -199,8 +239,60 @@ component labelled_bar(label, value) {
 }
 ```
 
-Quoted text after a component's name isn't shown, and the editor warns about it.
-Text is an argument like any other, so pass it in parentheses, straight after
-the name and before any class: `tile("Bag").wide`, not `tile.wide "Bag"`.
+An argument in parentheses goes straight after the name, before any class, and
+quoted text goes after the classes: `tile("Bag").wide` and `tile.wide "Bag"` are
+the same tile.
+
+---
+
+## 4.5 The built-in components
+
+Some components come with the engine. Use them like your own:
+
+| Component   | What it is                                                                    |
+| :---------- | :---------------------------------------------------------------------------- |
+| `card`      | A panel that sets its children apart from the page                            |
+| `badge`     | A small label that marks something, such as a count                           |
+| `nav`       | A bar of links, with a `list` for each group of them                          |
+| `grid`      | Columns of equal width, side by side                                          |
+| `group`     | Controls joined into one bar                                                  |
+| `container` | A centred column that keeps its children from growing too wide to read        |
+| `prose`     | Longer text                                                                   |
+| `hint`      | A short, quiet line of help                                                   |
+| `dropdown`  | A button that opens a menu below it; the quoted text is its label             |
+| `search`    | A text field for looking something up; the quoted text labels it              |
+| `fileinput` | A button that lets the player choose a file; the quoted text labels it        |
+
+```sparkdown
+store query = ""
+
+layout library {
+  nav {
+    list {
+      item { link "Home" }
+      item {
+        dropdown "Theme" {
+          list {
+            item { link "Light" }
+            item { link "Dark" }
+          }
+        }
+      }
+    }
+  }
+  search #placeholder="Find a book" #value={query} @input={ query = event.value }
+  card.wide #child_gap=8 {
+    row #child_gap=8 #child_align=center {
+      h3 "Shelves"
+      badge "3"
+    }
+  }
+}
+```
+
+Each one is a body with a style of the same name. Change the look with
+`override style.card { … }`. To build one your own way, write
+`replace component card { … }`: yours starts with **none** of the built-in
+`style.card`, so it looks the way you style it.
 
 Next up: [Interactive Widgets](./Widgets.md) — controls the player can operate.

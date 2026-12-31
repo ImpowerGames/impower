@@ -1,5 +1,6 @@
 import { describe, expect, test } from "vitest";
 import { SparkdownCompiler } from "../../src/compiler/SparkdownCompiler";
+import { reportText, reported } from "../reportText";
 
 const URI = "file:///main.sd";
 
@@ -56,7 +57,7 @@ function diagnosticsOf(text: string, builtins?: Record<string, Record<string, un
   return (program.diagnostics?.[URI] ?? []).map((d) => {
     const { start, end } = d.range;
     return {
-      message: typeof d.message === "string" ? d.message : d.message.value,
+      message: reportText(d),
       severity: d.severity,
       line: start.line,
       text:
@@ -103,7 +104,7 @@ describe("`trigger` in a morph's `timing`", () => {
       expect.objectContaining({
         line: lineOf(text, "trigger"),
         text: '"typing"',
-        message: expect.stringMatching(/`trigger`.*`"appear"`.*`"speech"`/),
+        message: reported("unknown-morph-value", { field: "trigger" }),
       }),
     ]);
   });
@@ -111,8 +112,8 @@ describe("`trigger` in a morph's `timing`", () => {
   test("`delay` and `iterations` are errors on the field of a speech morph", () => {
     const text = talk("    trigger = \"speech\"\n    delay = 1\n    iterations = \"infinite\"\n    duration = 0.16");
     expect(errorsOf(text)).toEqual([
-      expect.objectContaining({ line: lineOf(text, "delay"), text: "delay", message: expect.stringContaining("speech") }),
-      expect.objectContaining({ line: lineOf(text, "iterations"), text: "iterations", message: expect.stringContaining("speech") }),
+      expect.objectContaining({ line: lineOf(text, "delay"), text: "delay", message: expect.stringContaining("-in-speech-morph") }),
+      expect.objectContaining({ line: lineOf(text, "iterations"), text: "iterations", message: expect.stringContaining("-in-speech-morph") }),
     ]);
   });
 
@@ -134,8 +135,8 @@ ${talk("    trigger = \"speech\"", "child", "define morph.child as base {")}`;
     const asLine = lineOf(text, "morph.child as base");
     const found = errorsOf(text);
     expect(found).toEqual([
-      expect.objectContaining({ line: asLine, text: "base", message: expect.stringContaining("`delay`") }),
-      expect.objectContaining({ line: asLine, text: "base", message: expect.stringContaining("`iterations`") }),
+      expect.objectContaining({ line: asLine, text: "base", message: reported("delay-in-speech-morph-inherited", { field: "delay" }) }),
+      expect.objectContaining({ line: asLine, text: "base", message: reported("iterations-in-speech-morph-inherited", { field: "iterations" }) }),
     ]);
   });
 
@@ -150,7 +151,7 @@ define morph.child as base {
     expect(compile(text).context!["morph"]!["child"]["timing"]["trigger"]).toBe("speech");
     const childLine = lineOf(text, "morph.child as base");
     expect(errorsOf(text)).toEqual([
-      expect.objectContaining({ line: lineOf(text, "delay", childLine), text: "delay", message: expect.stringContaining("speech") }),
+      expect.objectContaining({ line: lineOf(text, "delay", childLine), text: "delay", message: expect.stringContaining("-in-speech-morph") }),
     ]);
   });
 
@@ -163,7 +164,7 @@ define morph.child as base {
     const text = talk("    trigger = \"speech\"", "child", "define morph.child as base {");
     const found = errorsOf(text, withConfiguredBase({ [field]: value }));
     expect(found).toEqual([
-      expect.objectContaining({ line: lineOf(text, "morph.child as base"), text: "base", message: expect.stringContaining(`\`${field}\`, inherited,`) }),
+      expect.objectContaining({ line: lineOf(text, "morph.child as base"), text: "base", message: reported(`${field}-in-speech-morph-inherited`, { field }) }),
     ]);
   });
 
@@ -190,8 +191,8 @@ describe("which layer supplies a speech morph's `delay` and `iterations`", () =>
 ${talk("    trigger = \"speech\"", "child", "define morph.child as middle {")}`;
     const asLine = lineOf(text, "morph.child as middle");
     expect(errorsOf(text, withConfiguredBase({ iterations: 1 }))).toEqual([
-      expect.objectContaining({ line: asLine, text: "middle", message: expect.stringMatching(/^`delay`, inherited, does not apply to a speech morph/) }),
-      expect.objectContaining({ line: asLine, text: "middle", message: expect.stringMatching(/^`iterations`, inherited, does not apply to a speech morph/) }),
+      expect.objectContaining({ line: asLine, text: "middle", message: reported("delay-in-speech-morph-inherited", { field: "delay" }) }),
+      expect.objectContaining({ line: asLine, text: "middle", message: reported("iterations-in-speech-morph-inherited", { field: "iterations" }) }),
     ]);
   });
 
@@ -206,8 +207,8 @@ define morph.child as base {
 `;
     const asLine = lineOf(text, "morph.child as base");
     expect(errorsOf(text)).toEqual([
-      expect.objectContaining({ line: lineOf(text, "delay = 1"), text: "delay", message: expect.stringMatching(/^`delay` does not apply to a speech morph/) }),
-      expect.objectContaining({ line: asLine, text: "base", message: expect.stringMatching(/^`iterations`, inherited, does not apply to a speech morph/) }),
+      expect.objectContaining({ line: lineOf(text, "delay = 1"), text: "delay", message: reported("delay-in-speech-morph", { field: "delay" }) }),
+      expect.objectContaining({ line: asLine, text: "base", message: reported("iterations-in-speech-morph-inherited", { field: "iterations" }) }),
     ]);
   });
 
@@ -228,8 +229,8 @@ define morph.alias as middle {
 ${speechChildOf("alias")}`;
     const asLine = lineOf(text, "morph.child as alias");
     expect(errorsOf(text)).toEqual([
-      expect.objectContaining({ line: asLine, text: "alias", message: expect.stringMatching(/^`delay`, inherited, does not apply to a speech morph/) }),
-      expect.objectContaining({ line: asLine, text: "alias", message: expect.stringMatching(/^`iterations`, inherited, does not apply to a speech morph/) }),
+      expect.objectContaining({ line: asLine, text: "alias", message: reported("delay-in-speech-morph-inherited", { field: "delay" }) }),
+      expect.objectContaining({ line: asLine, text: "alias", message: reported("iterations-in-speech-morph-inherited", { field: "iterations" }) }),
     ]);
   });
 
@@ -242,8 +243,8 @@ define morph.alias as middle {
 ${speechChildOf("alias")}`;
     const asLine = lineOf(text, "morph.child as alias");
     expect(errorsOf(text, withConfiguredBase({ iterations: 1 }))).toEqual([
-      expect.objectContaining({ line: asLine, text: "alias", message: expect.stringContaining("`delay`, inherited,") }),
-      expect.objectContaining({ line: asLine, text: "alias", message: expect.stringContaining("`iterations`, inherited,") }),
+      expect.objectContaining({ line: asLine, text: "alias", message: reported("delay-in-speech-morph-inherited", { field: "delay" }) }),
+      expect.objectContaining({ line: asLine, text: "alias", message: reported("iterations-in-speech-morph-inherited", { field: "iterations" }) }),
     ]);
   });
 

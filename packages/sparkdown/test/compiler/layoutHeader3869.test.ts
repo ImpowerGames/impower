@@ -2,6 +2,7 @@ import { describe, expect, test } from "vitest";
 import type { SparkProgram } from "../../src/compiler/types/programTypes";
 import { errorsOf, MAIN_URI, programCompiler, scriptFiles } from "../program/programHarness";
 import { tokenize } from "./vscodeGrammarSnapshot";
+import { coded } from "../reportText";
 
 const SCENE = "\n\nscene start\n  Hi.\nend\n";
 
@@ -41,12 +42,12 @@ describe("a layout is declared by `layout NAME { … }` and nothing else (I-3869
     const program = compile(`${BASE}layout hud ${words} ${body}`);
     expect(partsOf(program, "hud")).toEqual(plain);
     expect(errorsOf(program)).toEqual([
-      [BASE.split("\n").length - 1, expect.stringMatching(/^This layout header cannot be read past `layout hud`\. A layout header is `layout NAME \{`,/)],
+      [BASE.split("\n").length - 1, coded("unread-element-header", { keyword: "layout", header: "layout hud", form: "layout NAME {" })],
     ]);
   });
 
   test("a component's `as` still compiles to the parent it names", () => {
-    const program = compile('component card(label) {\n  text label\n}\n\ncomponent tile(label) as card {\n  text label\n}');
+    const program = compile('replace component card(label) {\n  text label\n}\n\ncomponent tile(label) as card {\n  text label\n}');
     expect(errorsOf(program)).toEqual([]);
     expect(program.sparkle?.components?.["tile"]).toMatchObject({ name: "tile", extends: "card", params: ["label"] });
     expect(program.context?.["component"]?.["tile"]).toMatchObject({ $extends: "card" });

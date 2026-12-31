@@ -59,7 +59,7 @@ describe("`#from` in the editor (I-3197)", () => {
 
   test.each([
     ["an element in a layout", "layout phone {\n  strip #|\n}\n"],
-    ["a template inside a cast", "layout main {\n  cast {\n    template.actor #| { portrait { image } }\n  }\n}\n"],
+    ["a template inside a cast", "replace layout main {\n  cast {\n    template.actor #| { portrait { image } }\n  }\n}\n"],
   ])("`from` is not offered on %s", (_, source) => {
     expect(labels(source, "#")).not.toContain("from");
   });
@@ -94,7 +94,7 @@ describe("`#from` in the editor (I-3197)", () => {
   });
 
   const backlog = (value: string) =>
-    `layout main {\n  backlog {\n    stream.history {\n      template #kind=dialogue #add=after #from=${value} { text }\n    }\n  }\n  box {\n    content #kind=dialogue { text }\n  }\n}\n`;
+    `replace layout main {\n  backlog {\n    stream.history {\n      template #kind=dialogue #add=after #from=${value} { text }\n    }\n  }\n  box {\n    content #kind=dialogue { text }\n  }\n}\n`;
 
   test.each([
     ["with the compiled program", true],
@@ -107,7 +107,7 @@ describe("`#from` in the editor (I-3197)", () => {
   }, 60_000);
 
   test("hover over `#from` on a cast template says it has no effect there", async () => {
-    const hover = await hoverAt("layout main {\n  cast {\n    template.actor #from=stage { portrait { image } }\n  }\n  stage { }\n}\n", "from=");
+    const hover = await hoverAt("replace layout main {\n  cast {\n    template.actor #from=stage { portrait { image } }\n  }\n  playfield { }\n}\n", "from=");
     expect(hover?.value).toBe(
       messageText(propOnCastTemplate("from").message),
     );

@@ -70,7 +70,7 @@ async function play(source: string) {
 }
 
 describe("arrival and leave looks count in the layout whose styles hold them (I-3293)", () => {
-  const SOURCE = `layout card {
+  const SOURCE = `layout tile {
   box.panel {
     content #kind=dialogue { text }
   }
@@ -88,7 +88,7 @@ define style.bubble {
 }
 
 scene start
-  [[open card]]
+  [[open tile]]
   Hello.
 end
 `;
@@ -99,7 +99,7 @@ end
     const sparkle = h.game.program?.sparkle;
     const styles = h.game.context["style"] as Record<string, unknown>;
     expect(presenceLooks(sparkle, styles, { layout: "phone" })).toMatchObject({ show: true, hide: true });
-    expect(presenceLooks(sparkle, styles, { layout: "card" })).toMatchObject({ show: false, hide: false });
+    expect(presenceLooks(sparkle, styles, { layout: "tile" })).toMatchObject({ show: false, hide: false });
   });
 
   test("the built-in chat's looks count in the chat and in no built-in layout beside it", async () => {
@@ -113,14 +113,14 @@ end
     }
   });
 
-  test("an element takes its layout's looks: none in `card`, `bubble`'s in `phone`", async () => {
+  test("an element takes its layout's looks: none in `tile`, `bubble`'s in `phone`", async () => {
     const h = createHarness(SOURCE, 0, { autoOpenAll: false });
     await h.ready;
     const ui = h.game.module.ui as any;
-    ui.constructLayoutsFromAst("card", "phone");
+    ui.constructLayoutsFromAst("tile", "phone");
     const panel = ui.searchForAll(ui._root, "panel")[0];
     const thread = ui.searchForAll(ui._root, "thread")[0];
-    expect(panel, "card's panel is mounted").toBeDefined();
+    expect(panel, "tile's panel is mounted").toBeDefined();
     expect(thread, "phone's thread is mounted").toBeDefined();
     expect(ui.timeline.styled("show", [panel])).toBe(false);
     expect(ui.timeline.styled("hide", [panel])).toBe(false);
@@ -130,7 +130,7 @@ end
 
   test("a line moves layouts only when an open layout's styles name `layout` in a transition, so the built-in chat's do not count while it is closed", async () => {
     const h = createHarness(
-      `layout card {
+      `layout tile {
   box.panel {
     content #kind=dialogue { text }
   }
@@ -147,7 +147,7 @@ define style.bubble {
 }
 
 scene start
-  [[open card]]
+  [[open tile]]
   Hello.
 end
 `,
@@ -156,7 +156,7 @@ end
     );
     await h.ready;
     const ui = h.game.module.ui as any;
-    ui.constructLayoutsFromAst("card");
+    ui.constructLayoutsFromAst("tile");
     expect(ui.timeline.transitionsLayout()).toBe(false);
     ui.constructLayoutsFromAst("chat");
     expect(ui.timeline.transitionsLayout()).toBe(true);

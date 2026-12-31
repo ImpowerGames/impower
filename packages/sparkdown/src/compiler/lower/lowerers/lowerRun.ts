@@ -1,14 +1,14 @@
 import { getDescendent } from "@impower/textmate-grammar-tree/src/tree/utils/getDescendent";
 import { isStatement } from "../../syntax/cstTraversal";
-import { ErrorType } from "../../../inkjs/compiler/Parser/ErrorType";
 import { RunCall } from "../../../inkjs/compiler/Parser/ParsedHierarchy/RunCall";
 import type { SourceMetadata } from "../../types/Error";
 import type { CompiledBlock, RunOperand } from "../types";
 import type { SparkdownSyntaxNodeRef } from "../../types/documentTypes";
-import { closeQuoteMessage, quotePathMessage } from "../../diagnostics/compilerDiagnostics";
 import { withoutLuauExtension } from "../../syntax/parser";
 import type { LowerContext } from "../context";
 import { makeSource, statementBounds, statementSource } from "../weave/debugMetadata";
+import { report, type Reported } from "../../diagnostics/defineDiagnostics.ts";
+import diagnostics from "./lowerRun.diagnostics.ts";
 
 export function lowerRun(
   nodeRef: SparkdownSyntaxNodeRef,
@@ -38,23 +38,20 @@ export function lowerRun(
     return {
       diagnostics: [
         {
-          message: "Expected a file path after 'run'.",
-          severity: ErrorType.Error,
+          report: report(diagnostics["empty-run"]),
           source: statementSource(nodeRef, ctx),
         },
       ],
     };
   }
-  const error = (message: string): CompiledBlock => ({
-    diagnostics: [{ message, severity: ErrorType.Error, source }],
-  });
+  const error = (reported: Reported): CompiledBlock => ({ diagnostics: [{ report: reported, source }] });
   // value-level: the isolated unquoted operand, whose first character opens
   if (!quoted && /^["']/.test(written)) {
-    return error(closeQuoteMessage(written));
+    return error(report(diagnostics["unclosed-run-quote"], { path: written, quote: written[0]! }));
   }
   // value-level: the isolated operand, whose slash makes it a path
   if (!quoted && written.includes("/")) {
-    return error(quotePathMessage(written));
+    return error(report(diagnostics["unquoted-run-path"], { path: written }));
   }
   const bounds = statementBounds(nodeRef.from, nodeRef.to, ctx);
   const line: SourceMetadata = makeSource(bounds.from, bounds.to, ctx);

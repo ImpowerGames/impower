@@ -14,8 +14,8 @@ replace layout stage {
     image
   }
 }
-layout main {
-  textbox {
+replace layout main {
+  talkbox {
     speakerinfo {
       speakername #clear {
         text
@@ -154,7 +154,7 @@ describe("dom render · image lifecycle", () => {
   });
 });
 
-const CHOICE_LAYOUT = `layout main {
+const CHOICE_LAYOUT = `replace layout main {
   content #kind=dialogue #clear {
     text
   }

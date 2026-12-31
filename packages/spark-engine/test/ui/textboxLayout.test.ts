@@ -13,7 +13,7 @@ import { besideStage } from "./harness/besideStage";
 import { typed } from "./harness/reactiveDrivers";
 import { choiceTexts } from "@impower/sparkdown/test/vmReads";
 
-const NO_INITIAL_LAYOUTS = `define config.ui {
+const NO_INITIAL_LAYOUTS = `override config.ui {
   layouts_initial = { }
 }
 `;
@@ -22,8 +22,8 @@ const OWN_MAIN = `define character.HERO {
   name = "HERO"
 }
 
-layout main {
-  textbox {
+replace layout main {
+  talkbox {
     speakerinfo {
       speakername #clear {
         text
@@ -137,17 +137,17 @@ const FONTS = [
   } as any,
 ];
 
-const FANCY_TEXTBOX = `define style.textbox {
+const FANCY_TEXTBOX = `override style.textbox {
   font_family = "Fancy"
 }
 `;
 
-const FANCY_CHOICES = `define style.choices {
+const FANCY_CHOICES = `override style.choices {
   font_family = "Fancy"
 }
 `;
 
-const BOX_FIRST = `define config.ui {
+const BOX_FIRST = `override config.ui {
   layouts_initial = { "textbox" }
 }
 `;
@@ -347,7 +347,7 @@ replace layout stage {
     image
   }
 }
-layout main {
+replace layout main {
   content #kind=action #clear {
     text
   }
@@ -475,7 +475,7 @@ end
 
   test("replacing one of two elements with a target's name delivers the line to the replacement", async () => {
     const h = createHarness(
-      `layout main {
+      `replace layout main {
   content #kind=action #clear {
     text
   }
@@ -576,7 +576,7 @@ end
 
   test("redelivery does not record an untouched target's line a second time", async () => {
     const h = createHarness(
-      `layout main {
+      `replace layout main {
   banner {
     text "Score: "
   }
@@ -682,7 +682,7 @@ end
 
   test("an open inside a layout that closes the only text layout sends the next line to the textbox", async () => {
     const h = createHarness(
-      `define config.ui {
+      `override config.ui {
   layouts_initial = { "menu" }
 }
 
@@ -783,7 +783,7 @@ end
   });
 
   test("an overlay in layouts_initial opens beside textbox even when it holds a text element", async () => {
-    const source = `define config.ui {
+    const source = `override config.ui {
   layouts_initial = { "inventory" }
 }
 
@@ -803,7 +803,7 @@ end
   });
 
   test("an overlay in layouts_initial opens beside a project's own main, and no built-in box opens", async () => {
-    const source = `define config.ui {
+    const source = `override config.ui {
   layouts_initial = { "inventory" }
 }
 

@@ -34,6 +34,11 @@ pub(crate) fn integer_or(
     }
 }
 
+/// A number as `luaL_checkunsigned` takes it: the low 32 bits of its whole part, which is a whole number of 64 bits. NaN is 0, and a number past what 64 bits hold is the last one on its side.
+pub(crate) fn unsigned(context: &NativeContext<'_>, index: usize) -> Result<u32, NativeFault> {
+    number(context, index).map(|number| number as i64 as u32)
+}
+
 /// The bytes of a string, or the text of a number, as `luaL_checklstring` takes them.
 pub(crate) fn string<'context>(
     context: &'context NativeContext<'_>,
@@ -44,10 +49,40 @@ pub(crate) fn string<'context>(
     bytes.ok_or_else(|| mistyped(context, index, "string"))
 }
 
+/// The bytes that [`string`] takes, or `otherwise` for no argument and for nil, as `luaL_optlstring` takes them.
+pub(crate) fn string_or<'context>(
+    context: &'context NativeContext<'_>,
+    index: usize,
+    otherwise: &'static [u8],
+) -> Result<Cow<'context, [u8]>, NativeFault> {
+    match context.argument(index) {
+        None | Some(Value::Nil) => Ok(Cow::Borrowed(otherwise)),
+        Some(_) => string(context, index),
+    }
+}
+
+/// The number that [`number`] takes, or `None` for no argument and for nil, as `luaL_opt` takes it.
+pub(crate) fn number_given(
+    context: &NativeContext<'_>,
+    index: usize,
+) -> Result<Option<f64>, NativeFault> {
+    match context.argument(index) {
+        None | Some(Value::Nil) => Ok(None),
+        Some(_) => number(context, index).map(Some),
+    }
+}
+
 /// A table, as `luaL_checktype` takes one.
 pub(crate) fn table(context: &NativeContext<'_>, index: usize) -> Result<TableId, NativeFault> {
     let table = context.table(index);
     table.ok_or_else(|| mistyped(context, index, "table"))
+}
+
+/// A function, as `luaL_checktype` takes one. A table with a `__call` is none.
+pub(crate) fn function(context: &NativeContext<'_>, index: usize) -> Result<Value, NativeFault> {
+    let function = context.argument(index);
+    let function = function.filter(|value| context.type_name(*value) == "function");
+    function.ok_or_else(|| mistyped(context, index, "function"))
 }
 
 /// Any value, nil among them, as `luaL_checkany` takes it: the argument only has to be there.

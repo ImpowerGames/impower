@@ -315,7 +315,7 @@ describe("static config.ui scaling validation (#3718)", () => {
 
   test("FastTier skips script rules on the builtins prelude URI to match SparkdownCompiler", () => {
     const source = [
-      "define config.ui {",
+      "override config.ui {",
       '  root_text_size = "100%"',
       "}",
       "",
@@ -345,7 +345,7 @@ describe("static config.ui scaling validation (#3718)", () => {
 
   test("warns on invalid config.ui overrides preceded by frontmatter, comments, or another statement", () => {
     const invalidBlock = [
-      "define config.ui {",
+      "override config.ui {",
       '  screen_match_mode = "stretch"',
       "  match = 2",
       '  scale_with_screen_size = "yes"',
@@ -379,7 +379,7 @@ describe("static config.ui scaling validation (#3718)", () => {
       { length: 1500 },
       (_, i) => `function f_${i}(x: number): number\n  return x + ${i}\nend`,
     ).join("\n\n");
-    const header = "define config.ui {\n  match = 0.5\n}\n\n";
+    const header = "override config.ui {\n  match = 0.5\n}\n\n";
     const initial = `${header}${body}\n`;
     const tier = new FastTier();
     tier.documents.add({

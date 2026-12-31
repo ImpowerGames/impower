@@ -15,7 +15,7 @@ use super::Story;
 use super::flow::Position;
 use super::frame::{Frames, MOST_FRAMES, MOST_SCOPES};
 use crate::error::{Fault, Raised};
-use crate::heap::{CellId, Marker, Trace};
+use crate::heap::{CellId, Digest, Digester, Marker, Trace};
 use crate::native::VmAbort;
 use crate::value::Value;
 
@@ -39,7 +39,7 @@ struct Waiting {
     frames: Frames,
     /// Where the thread goes on.
     resume: Position,
-    /// The variables that the fork has in the place of the thread's own.
+    /// The variables that the fork has in the place of the thread's own, by their place.
     links: Vec<Link>,
 }
 
@@ -59,6 +59,14 @@ impl Threads {
         self.waiting.len()
     }
 
+    /// How many bytes the threads that wait hold.
+    pub(crate) fn bytes(&self) -> usize {
+        let held = |thread: &Waiting| {
+            size_of::<Waiting>() + thread.frames.bytes() + size_of_val(&*thread.links)
+        };
+        self.waiting.iter().map(held).sum()
+    }
+
     /// Where the thread that waits for the one that runs goes on, or `None` where none waits.
     pub(crate) fn resume(&self) -> Option<Position> {
         self.waiting.last().map(|thread| thread.resume)
@@ -68,6 +76,32 @@ impl Threads {
     pub(crate) fn lends(&self, cell: CellId) -> bool {
         let links = self.waiting.iter().flat_map(|thread| &thread.links);
         links.into_iter().any(|link| link.original == cell)
+    }
+
+    /// The call stack of the oldest thread, past the first `floor` that wait, whose captured variable at `place` among the locals led to that of `running`, the call stack of the thread that runs. It is `running` itself where the variable is no copy. The cell of each copy on the way that something but its call stack may refer to is added to `copies`.
+    pub(crate) fn origin<'threads>(
+        &'threads self,
+        running: &'threads Frames,
+        place: usize,
+        floor: usize,
+        copies: &mut Vec<CellId>,
+    ) -> &'threads Frames {
+        let mut frames = running;
+        for thread in self.waiting.iter().skip(floor).rev() {
+            let link = thread.links.binary_search_by_key(&place, |link| link.place);
+            let link = link.ok().and_then(|at| thread.links.get(at));
+            let Some(copy) = link.map(|link| link.copy) else {
+                break;
+            };
+            if frames.captured(place) != Some(copy) {
+                break;
+            }
+            if frames.is_given_out(place) {
+                copies.push(copy);
+            }
+            frames = &thread.frames;
+        }
+        frames
     }
 
     /// Whether the call stack `frames` can be held twice beside those that wait, as a fork of it asks.
@@ -96,6 +130,21 @@ impl Threads {
     pub(crate) fn stacks(&self) -> impl Iterator<Item = (&Frames, Position)> {
         let waiting = self.waiting.iter();
         waiting.map(|thread| (&thread.frames, thread.resume))
+    }
+}
+
+impl Digest for Threads {
+    fn digest(&self, to: &mut Digester<'_, '_>) {
+        to.list(self.waiting.iter(), |to, thread| {
+            thread.frames.digest(to);
+            thread.resume.digest(to);
+            to.list(thread.links.iter(), |to, link| {
+                to.count(link.place);
+                to.cell(link.original);
+                to.cell(link.copy);
+                to.value(link.kept);
+            });
+        });
     }
 }
 
@@ -128,8 +177,8 @@ impl Story {
         for (place, original) in frames.captures() {
             let kept = self.heap.cell(original).unwrap_or(Value::Nil);
             let copy = self.heap.new_cell(kept);
-            self.heap.set_cell(original, Value::VarPtr(copy));
-            self.frames.capture(place, copy);
+            self.heap.move_cell(original, Value::VarPtr(copy));
+            self.frames.copy_capture(place, copy);
             links.push(Link {
                 place,
                 original,
@@ -145,7 +194,7 @@ impl Story {
         Ok(())
     }
 
-    /// Ends the thread that runs and goes on with the one it was forked from. `false`, with nothing done, where no thread waits past the first `floor`.
+    /// Ends the thread that runs and goes on with the one it was forked from, which the story is then as far in as when it forked. `false`, with nothing done, where no thread waits past the first `floor`.
     pub(super) fn end_thread(&mut self, floor: usize) -> bool {
         if self.threads.waiting() <= floor {
             return false;
@@ -154,18 +203,28 @@ impl Story {
             return false;
         };
         for link in &thread.links {
-            self.heap.set_cell(link.original, link.kept);
+            self.move_variable(link.original, link.kept);
         }
         self.frames = thread.frames;
         self.position = Some(thread.resume);
+        self.last_sequence = Some(thread.resume.sequence());
         true
+    }
+
+    /// Ends every thread but the oldest where the story is about to go back to a snapshot, so that a closure the snapshot knows nothing of keeps what the thread that made it held. It is no write of the story's.
+    pub(super) fn end_threads(&mut self) {
+        while let Some(thread) = self.threads.pop() {
+            for link in &thread.links {
+                self.heap.move_cell(link.original, link.kept);
+            }
+        }
     }
 
     /// Gives the captured variables of each thread that waits past the first `floor` back to it, so that what runs next reads and writes those of the thread that ran when `floor` threads waited, until [`Story::lend_again`].
     pub(super) fn hand_back(&mut self, floor: usize) {
         let threads = self.threads.waiting.iter().skip(floor).rev();
         for link in threads.flat_map(|thread| &thread.links) {
-            self.heap.set_cell(link.original, link.kept);
+            self.heap.move_cell(link.original, link.kept);
         }
     }
 
@@ -174,7 +233,7 @@ impl Story {
         let threads = self.threads.waiting.iter_mut().skip(floor);
         for link in threads.flat_map(|thread| &mut thread.links) {
             link.kept = self.heap.cell(link.original).unwrap_or(Value::Nil);
-            self.heap.set_cell(link.original, Value::VarPtr(link.copy));
+            self.heap.move_cell(link.original, Value::VarPtr(link.copy));
         }
     }
 
@@ -195,7 +254,7 @@ impl Story {
             mem::take(&mut thread.links).into_iter().partition(holds);
         thread.links = kept;
         for link in dropped {
-            self.heap.set_cell(link.original, link.kept);
+            self.move_variable(link.original, link.kept);
         }
     }
 }

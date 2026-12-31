@@ -163,7 +163,7 @@ describe("the engine records each open layout by its path (I-3863)", () => {
 });
 
 describe("a save that lists its open layouts by name (I-3863)", () => {
-  const STORY = `define config.ui {
+  const STORY = `override config.ui {
   layouts_initial = { "hud" }
 }
 
@@ -223,7 +223,7 @@ end
   test("records no closed screen after `[[close textbox]]`, and loads a save that holds one", async () => {
     const source = `${INTERFACE}
 layout note {
-  note { text }
+  content { text }
 }
 
 scene start
@@ -335,7 +335,7 @@ end
     ...h.game.module.ui.page.entries.map(({ text }) => (text ?? []).map((event) => event.text ?? "").join("")),
   ];
 
-  const menuAfter = (initial: string, before: string) => `define config.ui {
+  const menuAfter = (initial: string, before: string) => `override config.ui {
   layouts_initial = { ${initial} }
 }
 

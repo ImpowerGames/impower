@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { SparkdownCompiler } from "../../src/compiler/SparkdownCompiler";
 import { programContent } from "../programListing";
-import { reportText } from "../reportText";
+import { coded, reportText } from "../reportText";
 
 const URI = "inmemory:///main.sd";
 
@@ -11,10 +11,10 @@ end
 
 store score = 0
 
-component card(title) {
-  column.card {
+component tile(title) {
+  column.sheet {
     text
-      .title
+      .heading_text
       "{title}"
     slot
   }
@@ -98,7 +98,7 @@ function shape(nodes: any[]): string[] {
 const layoutShape = (program: ReturnType<typeof pick>) =>
   shape((program.sparkle as any)?.layouts?.["inventory"]?.children);
 const componentShape = (program: ReturnType<typeof pick>) =>
-  shape((program.sparkle as any)?.components?.["card"]?.children);
+  shape((program.sparkle as any)?.components?.["tile"]?.children);
 
 const INSERTS = [
   {
@@ -111,9 +111,9 @@ const INSERTS = [
   {
     name: "a class line in a block",
     after: '      "Inventory"',
-    text: "\n      .title",
+    text: "\n      .heading_text",
     reads: (p: ReturnType<typeof pick>) =>
-      expect(layoutShape(p)[1]).toMatch(/^column\.panel\[text\.title\[\],/),
+      expect(layoutShape(p)[1]).toMatch(/^column\.panel\[text\.heading_text\[\],/),
   },
   {
     name: "a block on a line of its own",
@@ -127,7 +127,7 @@ const INSERTS = [
     after: '      "{title}"',
     text: "\n      .big",
     reads: (p: ReturnType<typeof pick>) =>
-      expect(componentShape(p)[0]).toMatch(/^column\.card\[text\.title\.big\[\],/),
+      expect(componentShape(p)[0]).toMatch(/^column\.sheet\[text\.heading_text\.big\[\],/),
   },
   {
     name: "a part line that continues nothing",
@@ -136,9 +136,7 @@ const INSERTS = [
     reads: (p: ReturnType<typeof pick>) =>
       expect(
         ((p.diagnostics as any)?.[URI] ?? []).some((d: any) =>
-          (reportText(d)).startsWith(
-            "There is no element for this line to continue",
-          ),
+          d.code === "stray-element-line",
         ),
       ).toBe(true),
   },
@@ -199,7 +197,7 @@ describe("deleting and retyping the `}` of a closure that spans lines", () => {
     expect(
       ((coldDeleted.diagnostics as any)?.[URI] ?? [])
         .filter((d: any) =>
-          reportText(d).startsWith("This layout is missing its closing `}`"),
+          reportText(d) === coded("unclosed-element-body", { keyword: "layout" }),
         )
         .map((d: any) => d.range.start),
     ).toEqual([posAt(SOURCE, open)]);

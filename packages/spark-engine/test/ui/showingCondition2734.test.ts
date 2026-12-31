@@ -7,7 +7,7 @@ const SOURCE = `define character.HERO {
   name = "HERO"
 }
 
-define config.ui {
+override config.ui {
   layouts_initial = { }
 }
 
@@ -141,8 +141,8 @@ describe("the engine marks what is on screen for @showing (#2734)", () => {
   });
 
   test("an element with content declared in its layout is marked while it is on screen", async () => {
-    const source = `layout overlay {
-  badge {
+    const source = `layout cover {
+  ribbon {
     text "Status"
   }
   empty_slot #clear {
@@ -151,7 +151,7 @@ describe("the engine marks what is on screen for @showing (#2734)", () => {
 }
 
 define style.frame {
-  (@showing(badge)) {
+  (@showing(ribbon)) {
     opacity = 1
   }
   (@showing(text)) {
@@ -171,15 +171,15 @@ end
     await flushMicrotasks(10);
     const ui: any = h.game.module.ui;
     expect(ui.showingNames()).toEqual([]);
-    await ui.openLayout("overlay");
+    await ui.openLayout("cover");
     await flushMicrotasks(10);
-    expect(marked(h)).toEqual(["badge", "text"]);
-    ui.hide("badge");
+    expect(marked(h)).toEqual(["ribbon", "text"]);
+    ui.hide("ribbon");
     await flushMicrotasks(10);
     expect(marked(h)).toEqual([]);
-    ui.show("badge");
+    ui.show("ribbon");
     await flushMicrotasks(10);
-    expect(marked(h)).toEqual(["badge", "text"]);
+    expect(marked(h)).toEqual(["ribbon", "text"]);
   });
 
   test("a layout leaving with an exit animation stops counting as showing as it starts to leave", async () => {
@@ -295,14 +295,14 @@ end
 
   test("a line cleared through its @hide leaves the mark, with what it holds, when its hide starts", async () => {
     const h = createHarness(
-      `define config.ui {
+      `override config.ui {
   layouts_initial = { }
 }
 
-layout main {
+replace layout main {
   content.told #kind=action #clear {
     text
-    badge {
+    ribbon {
       text "!"
     }
   }
@@ -319,7 +319,7 @@ define style.frame {
   (@showing(action)) {
     opacity = 1
   }
-  (@showing(badge)) {
+  (@showing(ribbon)) {
     opacity = 1
   }
 }
@@ -335,7 +335,7 @@ define style.frame {
     await ui.text.change("line write", "action", [{ text: "The door opens." }], false);
     h.releasePresence();
     await flushMicrotasks(30);
-    expect(ui.showingNames()).toEqual(expect.arrayContaining(["action", "badge"]));
+    expect(ui.showingNames()).toEqual(expect.arrayContaining(["action", "ribbon"]));
     h.reset();
     void ui.text.change("line replace", ["action"]);
     await flushMicrotasks(10);
@@ -345,24 +345,24 @@ define style.frame {
       .filter((effect: any) => effect.element === action && effect.presence === "hide");
     expect(hides).toHaveLength(1);
     expect(ui.showingNames()).not.toContain("action");
-    expect(ui.showingNames()).not.toContain("badge");
+    expect(ui.showingNames()).not.toContain("ribbon");
     h.releasePresence();
     await flushMicrotasks(30);
-    expect(ui.showingNames()).not.toContain("badge");
+    expect(ui.showingNames()).not.toContain("ribbon");
   });
 
   test("an element written in a leaving layout stops counting as showing with the layout", async () => {
-    const source = `layout overlay {
-  badge #clear {
+    const source = `layout cover {
+  ribbon #clear {
     text
   }
 }
 
 define style.frame {
-  (@showing(overlay)) {
+  (@showing(cover)) {
     opacity = 1
   }
-  (@showing(badge)) {
+  (@showing(ribbon)) {
     opacity = 1
   }
   (@showing(text)) {
@@ -378,21 +378,21 @@ end
     await h.ready;
     await flushMicrotasks(10);
     const ui: any = h.game.module.ui;
-    await ui.openLayout("overlay");
+    await ui.openLayout("cover");
     await flushMicrotasks(10);
-    expect(ui.showingNames()).toEqual(["overlay"]);
-    await ui.text.change("line write", "badge", [{ text: "Status" }], true);
+    expect(ui.showingNames()).toEqual(["cover"]);
+    await ui.text.change("line write", "ribbon", [{ text: "Status" }], true);
     await flushMicrotasks(10);
-    expect(ui.showingNames()).toEqual(["badge", "overlay", "text"]);
+    expect(ui.showingNames()).toEqual(["cover", "ribbon", "text"]);
     expect(ui.beginCompose()).toBe(true);
-    void ui.closeLayout("overlay", [{ with: "fadeout", over: 0.5 }]);
+    void ui.closeLayout("cover", [{ with: "fadeout", over: 0.5 }]);
     await flushMicrotasks(10);
     expect(ui.timeline._retiring.size).toBe(1);
     expect(ui.showingNames()).toEqual([]);
     const [retiring] = [...ui.timeline._retiring];
     void ui.endCompose({ time: 100 });
     await flushMicrotasks(20);
-    expect(showings(h).at(-1)?.params).toEqual({ changes: { badge: -1, overlay: -1, text: -1 } });
+    expect(showings(h).at(-1)?.params).toEqual({ changes: { ribbon: -1, cover: -1, text: -1 } });
     h.reset();
     ui.timeline.retire(retiring);
     expect(showings(h)).toEqual([]);

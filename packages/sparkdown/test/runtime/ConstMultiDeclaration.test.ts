@@ -1,7 +1,8 @@
 import { describe, expect, test } from "vitest";
 import { makeRuntimeStoryFromSource, type RecordingContext } from "./runtimeRecordingHarness";
+import { coded } from "../reportText";
 
-const RULE = "A `const` takes one name and one value";
+const RULE = coded("several-names-in-const");
 
 function run(context: RecordingContext, source: string) {
   const ctx = makeRuntimeStoryFromSource(source, context);

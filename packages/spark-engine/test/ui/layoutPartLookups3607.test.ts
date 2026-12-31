@@ -3,13 +3,13 @@ import { setGlobal } from "@impower/sparkdown/test/vmReads";
 import { describe, expect, test } from "vitest";
 import { savedShowingNames } from "../../src/game/modules/ui/utils/styleSubjects";
 import { fades, letters, looks, marked, openStage, play, settle } from "./harness/swapStage";
-import { compileUI, flattenMessages } from "./harness/uiTestHarness";
+import { compileUI } from "./harness/uiTestHarness";
 
 const branch = (styles: string) => `store shown = false
 
 ${styles}
 
-layout main {
+replace layout main {
   frame {
     spot #swap=wait {
       if shown then
@@ -71,21 +71,21 @@ define image.special {
 describe("a picture written for a part inside a layout's style (#3607)", () => {
   test("does not replace one that a line named for the part before the layout opened", async () => {
     const h = await openStage(`${PICTURES}
-define style.card {
+define style.tile {
   (>> photo) { image = "usual" }
 }
 
-layout main {
+replace layout main {
   caption #clear { text }
 }
 
-layout card {
+layout tile {
   photo { image }
 }
 `);
     await play(h, { ...caption, image: { photo: [{ control: "show", assets: ["special"] }] } });
     await settle(h);
-    await h.game.module.ui.openLayout("card", undefined, true);
+    await h.game.module.ui.openLayout("tile", undefined, true);
     await settle(h);
     const ui = h.game.module.ui as any;
     const [photo] = ui.findElements("photo");
@@ -114,34 +114,5 @@ end
     );
     const names = savedShowingNames({ layout: [{ path: ["textbox", "action"] }] } as never, subjects as never, imageHolders(program));
     expect([...names]).toEqual(expect.arrayContaining(["textbox", "frame", "continuemark"]));
-  });
-});
-
-describe("a write to an element that shares its layout's name (#3607)", () => {
-  test.each(["photo", "photo#0"])("names the element for the page when a line sends a picture to `%s`", async (target) => {
-    const h = await openStage(`${PICTURES}
-replace layout textbox {
-  content #kind=action #clear { text }
-}
-
-layout main {
-  caption #clear { text }
-}
-
-layout photo {
-  photo { image }
-}
-`);
-    const ui = h.game.module.ui as any;
-    h.game.context.system.composeBeats = false;
-    await ui.openLayout("photo", undefined, true);
-    await settle(h);
-    h.reset();
-    await play(h, { ...caption, image: { [target]: [{ control: "show", assets: ["special"] }] } });
-    await settle(h);
-    const written = ui.findElements("photo").filter((el: any) => el.parent.name === "photo").map((el: any) => el.id);
-    const writes = flattenMessages(h.messages).filter((m) => m.method === "ui/write-image" && m.params.target === target);
-    expect(written).toHaveLength(1);
-    expect(writes.map((m) => m.params.elements)).toEqual([written]);
   });
 });

@@ -4,7 +4,6 @@ import {
   DiagnosticSeverity,
   FAST_TIER_ORIGIN,
   LOWERING_CODE,
-  PROJECT_DECIDED_CODES,
   type AnnotatedRangeValue,
   type InkDiagnostic,
   type LoweredBlockLike,
@@ -12,7 +11,9 @@ import {
   type SparkDiagnostic,
 } from "../types/diagnosticTypes";
 import { LANGUAGE_NAME, type DiagnosticDocument } from "../types/documentTypes";
+import structDiagnostics from "../lower/define/structSource.diagnostics.ts";
 import declarationDiagnostics from "../syntax/declarations.diagnostics.ts";
+import amendTargetDiagnostics from "../validators/statement/amendTargets.diagnostics.ts";
 import { isConfigDefineKind } from "../syntax/defineSyntax";
 import { diagnosticMarkup, report, type Reported } from "./defineDiagnostics.ts";
 import { publishedDataField, publishedPlaces, withWordedLines, wordingOfReport } from "./wordedDiagnostics";
@@ -33,6 +34,15 @@ export const severityOf = (type: ErrorType): DiagnosticSeverity =>
 
 const isPlaced = ({ start, end }: Range): boolean =>
   start.character >= 0 && (start.line < end.line || (start.line === end.line && start.character <= end.character));
+
+export const PROJECT_DECIDED_CODES: ReadonlySet<string> = new Set([
+  structDiagnostics["keyframes-mixed"].code,
+  structDiagnostics["ignored-list-field"].code,
+  structDiagnostics["ignored-field-in-unnamed-list"].code,
+  structDiagnostics["ignored-field-beside-positions"].code,
+  amendTargetDiagnostics["amend-target"].code,
+  amendTargetDiagnostics["amend-target-with-match"].code,
+]);
 
 export const isDecidedByProject = ({ code }: Pick<SparkDiagnostic, "code">): boolean =>
   typeof code === "string" && PROJECT_DECIDED_CODES.has(code);
@@ -59,7 +69,7 @@ function topLevelStatement(line: string): Reported {
 }
 
 function loweredDiagnostic(uri: string, diagnostic: InkDiagnostic, line: number): SparkDiagnostic | undefined {
-  const { source, tags } = diagnostic;
+  const { source, tags, data } = diagnostic;
   if (!source) return undefined;
   const range: Range = {
     start: { line: source.startLineNumber - 1 + line, character: source.startCharacterNumber - 1 },
@@ -73,7 +83,7 @@ function loweredDiagnostic(uri: string, diagnostic: InkDiagnostic, line: number)
   return {
     range,
     ...worded,
-    ...publishedDataField(undefined, placed.report),
+    ...publishedDataField(data, placed.report),
     ...(tags?.length ? { tags } : {}),
     relatedInformation: publishedPlaces(undefined, { uri, range }, placed.report),
     source: LANGUAGE_NAME,

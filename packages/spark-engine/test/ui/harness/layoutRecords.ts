@@ -13,7 +13,7 @@ export const PHONE = `replace layout stage {
 layout phone {
   frame { slot { chat | calls } }
 }
-layout chat {
+replace layout chat {
   content #kind=title { text }
   portrait { image }
 }
@@ -24,7 +24,7 @@ layout note {
   caption { text }
   portrait { image }
 }
-layout main {
+replace layout main {
   content #kind=dialogue { text }
 }
 `;

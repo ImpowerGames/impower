@@ -12,8 +12,8 @@ define character.BUNNY {
   name = "BUNNY"
 }
 
-layout main {
-  textbox {
+replace layout main {
+  talkbox {
     speakerinfo {
       speakername #clear {
         text
@@ -38,7 +38,7 @@ layout phone {
 
 layout note {
   stream {
-    template.note.memo { text }
+    template.memo #kind=note { text }
   }
 }
 `;

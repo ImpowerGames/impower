@@ -53,6 +53,51 @@ const COUNTED_MENU = lines(
   "end",
 );
 
+const BUSY = lines(
+  "store rounds = 0",
+  "store seen = {}",
+  "store add = nil",
+  "store read = nil",
+  "",
+  "scene start",
+  "  & make()",
+  "  -> hub",
+  "end",
+  "",
+  "scene hub",
+  "  local here = rounds",
+  "  & rounds = rounds + 1",
+  "  & seen[rounds] = add()",
+  '  Round {rounds} of {#seen}: {read()}, {cycle|"odd"|"even"}, {math.random(1, 1000)}.',
+  "  <- aside",
+  "  choose",
+  "    + [Stay {here}]",
+  "      & seen[rounds] = seen[rounds] * 10",
+  "      Stayed at {here}: {seen[rounds]}.",
+  "    * [Rest once]",
+  "      & add()",
+  "      Rested: {read()}.",
+  "  end",
+  "  -> hub",
+  "end",
+  "",
+  "scene aside",
+  "  local bonus = rounds * 100",
+  "  choose",
+  "    + [Take {bonus}]",
+  "      & rounds = rounds + 1",
+  "      Took {bonus}.",
+  "  end",
+  "  -> hub",
+  "end",
+  "",
+  "function make()",
+  "  local count = 0",
+  "  add = function() count = count + 1 return count end",
+  "  read = function() return count end",
+  "end",
+);
+
 describe("capturing and restoring the story", () => {
   test("a keyframe captured at a beat restores the globals and tables it held, and the run draws again what it drew", (context) => {
     const story = memoryStory(STEPS, context);
@@ -192,5 +237,94 @@ describe("capturing and restoring the story", () => {
       failure: { kind: "noBeatStart" },
     });
     expect(runText(story)).toBe(two);
+  });
+
+  test("loading a snapshot makes its own beat the whole history, and the story plays on from it as it did", (context) => {
+    const story = memoryStory(STEPS, context);
+    run(story);
+    story.perform({ op: "capture", kind: "keyframe", as: "one" });
+    const two = run(story);
+    story.perform({ op: "capture", kind: "delta", as: "two" });
+    expect(story.perform({ op: "canRestore", snapshot: "one", placement: "exact" })).toEqual({ op: "canRestore", restorable: true });
+    expect(story.perform({ op: "snapshotNeeds", snapshot: "one" })).toEqual({ op: "snapshotNeeds", needs: [] });
+    expect(story.perform({ op: "snapshotNeeds", snapshot: "two" })).toEqual({ op: "snapshotNeeds", needs: ["one"] });
+    expect(story.perform({ op: "snapshotsSize", snapshots: ["one", "two"] })).toEqual({ op: "snapshotsSize", measured: true });
+    expect(story.perform({ op: "loadSnapshot", snapshot: "one" })).toEqual({ op: "loadSnapshot", ok: true });
+    expect(story.perform({ op: "global", name: "t" })).toEqual({ op: "global", ok: true, value: { a: 1 } });
+    expect(story.perform({ op: "history", as: "loaded" }).beats).toMatchObject([{ snapshot: "loaded-1", waited: true }]);
+    expect(run(story)).toEqual(two);
+    expect(story.perform({ op: "history", as: "played" }).beats).toMatchObject([{ snapshot: "loaded-1" }, { snapshot: "played-2" }]);
+  });
+
+  test("a snapshot after a choice needs the menu's and cannot be loaded, and going back to it plays the choice on", (context) => {
+    const story = memoryStory(MENU, context);
+    run(story);
+    run(story);
+    story.perform({ op: "captureBeat", kind: "delta", as: "menu" });
+    story.perform({ op: "choose", index: 1 });
+    story.perform({ op: "captureBeat", kind: "keyframe", as: "after" });
+    const taken = run(story);
+    expect(story.perform({ op: "snapshotNeeds", snapshot: "after" })).toEqual({ op: "snapshotNeeds", needs: ["menu"] });
+    expect(story.perform({ op: "loadSnapshot", snapshot: "after" })).toEqual({ op: "loadSnapshot", ok: false, failure: { kind: "unloadable" } });
+    expect(story.perform({ op: "restore", snapshot: "after", placement: "exact" })).toEqual({ op: "restore", ok: true });
+    expect(run(story)).toEqual(taken);
+    expect(story.perform({ op: "loadSnapshot", snapshot: "menu" })).toEqual({ op: "loadSnapshot", ok: true });
+    expect(story.perform({ op: "history", as: "loaded" }).beats).toMatchObject([{ snapshot: "loaded-1", decisions: ["main.sd:9:5"] }]);
+  });
+
+  test("a released snapshot is declined by every operation that names it", (context) => {
+    const story = memoryStory(STEPS, context);
+    story.perform({ op: "capture", kind: "keyframe", as: "kept" });
+    run(story);
+    story.perform({ op: "capture", kind: "keyframe", as: "released" });
+    story.perform({ op: "capture", kind: "keyframe", as: "after" });
+    story.perform({ op: "reset", seed: 1 });
+    story.perform({ op: "releaseSnapshot", snapshot: "released" });
+    expect(story.perform({ op: "canRestore", snapshot: "released" })).toEqual({ op: "canRestore", restorable: false });
+    expect(story.perform({ op: "loadSnapshot", snapshot: "released" })).toEqual({
+      op: "loadSnapshot",
+      ok: false,
+      failure: { kind: "staleSnapshot" },
+    });
+    expect(story.perform({ op: "snapshotNeeds", snapshot: "released" })).toEqual({ op: "snapshotNeeds", needs: null });
+    expect(story.perform({ op: "snapshotsSize", snapshots: ["kept", "released"] })).toEqual({ op: "snapshotsSize", measured: false });
+    expect(story.perform({ op: "snapshotsSize", snapshots: ["kept", "after"] })).toEqual({ op: "snapshotsSize", measured: true });
+    expect(story.perform({ op: "canRestore", snapshot: "kept" })).toEqual({ op: "canRestore", restorable: true });
+  });
+
+  test("a run that skips the history records nothing and keeps no start of its beat, so a menu it stops at is captured as it stands", (context) => {
+    const story = memoryStory(COUNTED_MENU, context);
+    story.perform({ op: "run", options: { history: "skip" } });
+    const menu = story.perform({ op: "run", options: { history: "skip" } });
+    expect(menu.standing.status).toBe("choosing");
+    expect(story.perform({ op: "history", as: "h" })).toEqual({ op: "history", beats: [] });
+    story.perform({ op: "captureBeat", kind: "delta", as: "showing" });
+    story.perform({ op: "choose", index: 0 });
+    const taken = story.perform({ op: "run", options: { history: "skip" } });
+    expect(story.perform({ op: "restore", snapshot: "showing" })).toEqual({ op: "restore", ok: true });
+    expect(story.perform({ op: "global", name: "picked" })).toEqual({ op: "global", ok: true, value: 10 });
+    expect(run(story).stop).toEqual(menu.stop);
+    story.perform({ op: "choose", index: 0 });
+    expect(story.perform({ op: "run", options: { history: "skip" } })).toEqual(taken);
+  });
+
+  test("going back puts counts, alternators, a thread's choices and a captured variable where they were, whichever snapshot the story comes from", (context) => {
+    const story = memoryStory(BUSY, context);
+    const taken: { as: string; next: ReturnType<typeof run> }[] = [];
+    for (let at = 0; at < 12; at += 1) {
+      const as = `at-${at + 1}`;
+      story.perform({ op: "capture", kind: at % 4 === 0 ? "keyframe" : "delta", as });
+      const next = run(story);
+      taken.push({ as, next });
+      if (next.stop.kind === "choices") {
+        story.perform({ op: "choose", index: at % next.stop.choices.length });
+      }
+    }
+    expect(new Set(taken.map(({ next }) => JSON.stringify(next))).size).toBeGreaterThan(8);
+    for (const at of [10, 3, 7, 0, 5, 11, 1]) {
+      const { as, next } = taken[at]!;
+      expect(story.perform({ op: "restore", snapshot: as })).toEqual({ op: "restore", ok: true });
+      expect(run(story)).toEqual(next);
+    }
   });
 });

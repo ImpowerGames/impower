@@ -4,6 +4,7 @@ import { SparkdownCompiler } from "../../src/compiler/SparkdownCompiler";
 import { readConfigDefine } from "../../src/compiler/lower/define/configDefineReading";
 import { createSparkdownParser } from "../../src/compiler/syntax/parser";
 import { sameContextEntry } from "../../src/compiler/syntax/contextEntries";
+import { coded, reportText } from "../reportText";
 
 const MAIN = "file:///proj/main.sd";
 
@@ -114,7 +115,7 @@ const compiledProgram = (text: string) => {
 const messagesOf = (program: ReturnType<typeof compiledProgram>) =>
   Object.values(program.diagnostics ?? {})
     .flat()
-    .map((d) => (typeof d.message === "string" ? d.message : d.message.value));
+    .map((d) => reportText(d));
 
 describe("a morph body naming a variable follows the variable's declaration in another script (#3505)", () => {
   const VARS = "file:///proj/vars.sd";
@@ -162,8 +163,8 @@ describe("a define value followed by an unclosed block comment reads as it does 
   });
 
   test("a style value the config reader cannot take is still reported", () => {
-    const program = compiledProgram(["define style.card {", "  width = 1 + 2", "--[[ unclosed comment"].join("\n"));
-    expect(messagesOf(program)).toContain("Initial value must be a number, string, boolean, or reference");
+    const program = compiledProgram(["define style.chip {", "  width = 1 + 2", "--[[ unclosed comment"].join("\n"));
+    expect(messagesOf(program)).toContain(coded("unreadable-property-value"));
   });
 });
 

@@ -89,7 +89,7 @@ describe("a second definition of the project's own", () => {
     ["define style {\n  opacity = 1\n}\n", 7, "`style`", "style", "override style { … }", "change", "error", "error"],
     ["define animation.sway {\n}\n", 7, "animation `sway`", "animation.sway", "override animation.sway { … }", "change", "error", "error"],
     ['layout menu {\n  text "x"\n}\n', 0, "layout `menu`", "layout menu", "replace layout menu { … }", "replace", "warning", "error"],
-    ['component card(title) {\n  text "x"\n}\n', 0, "component `card`", "component card", "replace component card(title) { … }", "replace", "warning", "error"],
+    ['component panel(title) {\n  text "x"\n}\n', 0, "component `panel`", "component panel", "replace component panel(title) { … }", "replace", "warning", "error"],
   ])("%s", (text, column, shown, target, suggestion, purpose, here, across) => {
     const seen = text.includes("seen") ? "store seen = 1\n" : "";
     const builtinFirst = text.startsWith("define style {") ? 1 : 0;
@@ -241,7 +241,7 @@ describe("a definition the program drops for its place", () => {
   const BUILTIN = "define style.dialogue {\n  opacity = 0.5\n}\n";
   const inDefine = (text: string) => `define style.y {\n${text}}\n`;
   const inBlock = (text: string) => `define style.y {\n  (> text) {\n${text}}\n}\n`;
-  const FIELD = "Expected a field here: `key = value`, `key { … }` or `(key) { … }`.";
+  const FIELD = coded("unread-define-line");
 
   test.each([
     ["a style in a define", inDefine(STYLE), STYLE],

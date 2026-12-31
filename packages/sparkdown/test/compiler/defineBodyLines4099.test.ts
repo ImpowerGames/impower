@@ -1,22 +1,23 @@
 import { describe, expect, test } from "vitest";
 import type { SparkProgram } from "../../src/compiler/types/programTypes";
 import { compileScript, MAIN_URI, programSession } from "../program/programHarness";
+import { coded, reportText } from "../reportText";
 
 const SCENE = "scene start\n  Hi.\nend\n\n";
 const GADGET = "define gadget {\n  power = 0\n}\n\n";
 
 const reported = (program: SparkProgram): string[] =>
-  (program.diagnostics?.[MAIN_URI] ?? []).map(({ range: { start, end }, severity, message }) => {
-    const text = typeof message === "string" ? message : message.value;
-    return `${start.line}:${start.character}-${end.line}:${end.character} ${severity} ${text}`;
+  (program.diagnostics?.[MAIN_URI] ?? []).map((diagnostic) => {
+    const { range: { start, end }, severity } = diagnostic;
+    return `${start.line}:${start.character}-${end.line}:${end.character} ${severity} ${reportText(diagnostic)}`;
   });
 
 const messages = (program: SparkProgram): string[] => reported(program).map((report) => report.slice(report.indexOf(" ") + 1));
 
-const repeated = (program: SparkProgram): string[] => reported(program).filter((report) => report.includes("Duplicate identifier"));
+const repeated = (program: SparkProgram): string[] => reported(program).filter((report) => report.includes(" repeated-property "));
 
 const duplicate = (at: string, name: string, line: number) =>
-  `${at} 1 Duplicate identifier \`${name}\`. A property named \`${name}\` already exists on line ${line}`;
+  `${at} 1 ${coded("repeated-property", { name, line })}`;
 
 const structOf = (program: SparkProgram, type: string, name: string) =>
   (program.context as Record<string, Record<string, Record<string, unknown>>>)[type]?.[name];
@@ -93,7 +94,7 @@ describe("a comment that spans lines ends a list entry (I-4042)", () => {
 
   test("a comment on one line still leaves its line's entries unseparated", () => {
     const { program } = compileScript(`${SCENE}define style.mine {\n  names {\n    "a" --[[ note ]] "b"\n  }\n}\n`);
-    expect(reported(program)).toContain("6:21-6:24 1 Put `,` or `;` between fields written on the same line.");
+    expect(reported(program)).toContain(`6:21-6:24 1 ${coded("unseparated-fields")}`);
   });
 });
 

@@ -23,8 +23,8 @@ const FILES = [
   { uri: "inmemory:///ui_box.svg", type: "image", name: "ui_box", ext: "svg", data: BOX_SVG },
 ];
 
-const SOURCE = `layout main {
-  textbox {
+const SOURCE = `replace layout main {
+  talkbox {
     ear {
       image
     }

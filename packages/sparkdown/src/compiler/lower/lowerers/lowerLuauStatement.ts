@@ -1,5 +1,4 @@
 import { type SyntaxNode } from "@lezer/common";
-import { ErrorType } from "../../../inkjs/compiler/Parser/ErrorType";
 import { ParsedObject } from "../../../inkjs/compiler/Parser/ParsedHierarchy/Object";
 import {
   AstStat,
@@ -67,6 +66,8 @@ import {
 } from "./lowerReassignment";
 import { lowerLuauIfBlock } from "./lowerSparkdownIfBlock";
 import { lowerVariableDefinition } from "./lowerVariableDefinition";
+import { report } from "../../diagnostics/defineDiagnostics.ts";
+import diagnostics from "./lowerLuauStatement.diagnostics.ts";
 
 export const LUAU_STATEMENT_NODES: ReadonlySet<string> = nodeNameSet([
   "LuauVariableDefinition",
@@ -144,8 +145,7 @@ export function unreadStatement(
 
 function reportUnreadStatement(from: number, keyword: string, ctx: LowerContext): void {
   ctx.diagnostics?.push({
-    message: `This \`${keyword}\` statement cannot run here: its line is not read as a \`${keyword}\` statement.`,
-    severity: ErrorType.Error,
+    report: report(diagnostics["unread-statement"], { keyword }),
     source: makeSource(from, from + keyword.length, ctx),
   });
 }
@@ -287,10 +287,12 @@ function validateStatements(
       validated.push(own);
     }
   }
+  const statementStarts = new Set(statements.map(({ statement }) => offsetAt(statement.location.begin, ctx)));
   validated.forEach((own, i) => {
     validateStatementNode(
       own,
       i === validated.length - 1 ? continuation.filter((n) => n !== node) : [],
+      statementStarts,
       ctx,
     );
   });

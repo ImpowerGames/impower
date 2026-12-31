@@ -11,8 +11,8 @@ use alloc::vec::Vec;
 use core::ops::Bound;
 
 use spark_program::{
-    Address, Assignment, Constant, DoneForm, Instruction, Mark, Place, PointerScope, Program,
-    StrForm, StringIndex, SymbolId, SymbolKind, TableForm,
+    Address, Assignment, Instruction, Mark, Place, PointerScope, Program, StrForm, StringIndex,
+    SymbolId, SymbolKind,
 };
 
 use super::flow::Position;
@@ -351,14 +351,9 @@ impl<'program> Linker<'program> {
             }
             | Instruction::Int(_)
             | Instruction::Num(_)
-            | Instruction::Const(
-                Constant::Nil | Constant::Void | Constant::True | Constant::False,
-            )
+            | Instruction::Const(_)
             | Instruction::Sym(_)
-            | Instruction::MakeTable {
-                form: TableForm::Plain,
-                ..
-            }
+            | Instruction::MakeTable { .. }
             | Instruction::MakeClosure { .. }
             | Instruction::Dup
             | Instruction::Pop
@@ -382,28 +377,22 @@ impl<'program> Linker<'program> {
             | Instruction::EnterBlock(_)
             | Instruction::Leave(_)
             | Instruction::GetCount(_)
+            | Instruction::VisitIndex(_)
+            | Instruction::ShuffleIndex(_)
             | Instruction::CountOf(_)
             | Instruction::Visit(_)
             | Instruction::JumpSym { .. }
             | Instruction::Tunnel { .. }
             | Instruction::TunnelReturn
             | Instruction::Thread { .. }
-            | Instruction::Done(DoneForm::Always)
+            | Instruction::Choice { .. }
+            | Instruction::Done(_)
             | Instruction::End => {}
-            Instruction::Const(Constant::Cleared)
-            | Instruction::VarPtr {
+            Instruction::VarPtr {
                 scope: PointerScope::RootSlot,
                 ..
             }
-            | Instruction::MakeTable {
-                form: TableForm::Written,
-                ..
-            }
-            | Instruction::SetVar { .. }
-            | Instruction::VisitIndex(_)
-            | Instruction::ShuffleIndex(_)
-            | Instruction::Choice { .. }
-            | Instruction::Done(DoneForm::WhenChoicesWait) => {
+            | Instruction::SetVar { .. } => {
                 return Err(LinkError::Instruction { address });
             }
         }

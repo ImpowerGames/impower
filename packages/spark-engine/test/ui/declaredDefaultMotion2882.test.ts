@@ -3,9 +3,9 @@ import { type File } from "@impower/sparkdown/src/compiler/types";
 import { createHarness, flushMicrotasks } from "./harness/uiTestHarness";
 import { partsOf } from "../harness/markedParts";
 
-const DEFAULTS = `define animation {
-  show = { timing = { delay = 0.5 } }
-  hide = { timing = { delay = 1.25 } }
+const DEFAULTS = `override animation {
+  declare show = { timing = { delay = 0.5 } }
+  declare hide = { timing = { delay = 1.25 } }
 }
 `;
 
@@ -42,8 +42,8 @@ describe("the line's own show and hide play their declared timing, and `wait` co
   it("`[[open inventory wait]]` plays the declared `show` delay and holds for it", async () => {
     const h = createHarness(
       `${DEFAULTS}
-layout main {
-  textbox {
+replace layout main {
+  talkbox {
     content #kind=dialogue #clear {
       text
     }
@@ -88,8 +88,8 @@ define style.styled_exit {
 replace layout stage {
   backdrop styled_exit { image }
 }
-layout main {
-  textbox { content #kind=dialogue #clear { text } }
+replace layout main {
+  talkbox { content #kind=dialogue #clear { text } }
 }
 scene start
   Hi.
@@ -139,7 +139,7 @@ end
   it("`wait` on a layout's `using` transition counts the transition stretched to the written `over`, with its declared delay", async () => {
     const h = createHarness(
       `${MIXED}
-layout main { textbox { content #kind=dialogue #clear { text } } }
+replace layout main { talkbox { content #kind=dialogue #clear { text } } }
 layout inventory { text "Bag" }
 scene start
   Hi.

@@ -5,8 +5,10 @@ sparkdown [0..85]
  │   │   │   └─ OptionalWhitespace 0
  │   │   ├─ LuauDefine_begin_c2 [0..6]
  │   │   │   └─ LuauDefineKeyword [0..6]: "define"
- │   │   ├─ LuauDefine_begin_c3 [6..7]
+ │   │   ├─ LuauDefine_begin_c3 6
+ │   │   ├─ LuauDefine_begin_c4 [6..7]
  │   │   │   └─ OptionalWhitespace [6..7]: " "
+ │   │   ├─ LuauDefine_begin_c5 7
  │   │   ├─ LuauDefine_begin_c7 [7..19]
  │   │   │   └─ LuauDefineNameAndInheritance [7..19]
  │   │   │       ├─ LuauDefineNameAndInheritance_begin [7..18]
@@ -31,8 +33,13 @@ sparkdown [0..85]
  │   │       │   ├─ Newline [20..21]: "\n"
  │   │       │   ├─ LuauPropertyDefinition [21..32]
  │   │       │   │   ├─ LuauPropertyDefinition_begin [21..23]
- │   │       │   │   │   └─ LuauPropertyDefinition_begin_c1 [21..23]
- │   │       │   │   │       └─ OptionalWhitespace [21..23]: "  "
+ │   │       │   │   │   ├─ LuauPropertyDefinition_begin_c1 [21..23]
+ │   │       │   │   │   │   └─ OptionalWhitespace [21..23]: "  "
+ │   │       │   │   │   ├─ LuauPropertyDefinition_begin_c2 23
+ │   │       │   │   │   ├─ LuauPropertyDefinition_begin_c3 23
+ │   │       │   │   │   ├─ LuauPropertyDefinition_begin_c4 23
+ │   │       │   │   │   ├─ LuauPropertyDefinition_begin_c5 23
+ │   │       │   │   │   └─ LuauPropertyDefinition_begin_c6 23
  │   │       │   │   ├─ LuauPropertyDefinition_content [23..32]
  │   │       │   │   │   ├─ LuauDefineParenKeyAssignment [23..28]
  │   │       │   │   │   │   ├─ LuauDefineParenKeyAssignment_begin 23
@@ -66,8 +73,13 @@ sparkdown [0..85]
  │   │       │   ├─ Newline [32..33]: "\n"
  │   │       │   ├─ LuauPropertyDefinition [33..51]
  │   │       │   │   ├─ LuauPropertyDefinition_begin [33..35]
- │   │       │   │   │   └─ LuauPropertyDefinition_begin_c1 [33..35]
- │   │       │   │   │       └─ OptionalWhitespace [33..35]: "  "
+ │   │       │   │   │   ├─ LuauPropertyDefinition_begin_c1 [33..35]
+ │   │       │   │   │   │   └─ OptionalWhitespace [33..35]: "  "
+ │   │       │   │   │   ├─ LuauPropertyDefinition_begin_c2 35
+ │   │       │   │   │   ├─ LuauPropertyDefinition_begin_c3 35
+ │   │       │   │   │   ├─ LuauPropertyDefinition_begin_c4 35
+ │   │       │   │   │   ├─ LuauPropertyDefinition_begin_c5 35
+ │   │       │   │   │   └─ LuauPropertyDefinition_begin_c6 35
  │   │       │   │   ├─ LuauPropertyDefinition_content [35..51]
  │   │       │   │   │   └─ LuauDefineBlockAssignment [35..51]
  │   │       │   │   │       ├─ LuauDefineBlockAssignment_begin [35..42]
@@ -92,8 +104,13 @@ sparkdown [0..85]
  │   │       │   │   │       │       ├─ LuauDefineBlock_content [43..50]
  │   │       │   │   │       │       │   ├─ LuauPropertyDefinition [43..49]
  │   │       │   │   │       │       │   │   ├─ LuauPropertyDefinition_begin [43..44]
- │   │       │   │   │       │       │   │   │   └─ LuauPropertyDefinition_begin_c1 [43..44]
- │   │       │   │   │       │       │   │   │       └─ OptionalWhitespace [43..44]: " "
+ │   │       │   │   │       │       │   │   │   ├─ LuauPropertyDefinition_begin_c1 [43..44]
+ │   │       │   │   │       │       │   │   │   │   └─ OptionalWhitespace [43..44]: " "
+ │   │       │   │   │       │       │   │   │   ├─ LuauPropertyDefinition_begin_c2 44
+ │   │       │   │   │       │       │   │   │   ├─ LuauPropertyDefinition_begin_c3 44
+ │   │       │   │   │       │       │   │   │   ├─ LuauPropertyDefinition_begin_c4 44
+ │   │       │   │   │       │       │   │   │   ├─ LuauPropertyDefinition_begin_c5 44
+ │   │       │   │   │       │       │   │   │   └─ LuauPropertyDefinition_begin_c6 44
  │   │       │   │   │       │       │   │   ├─ LuauPropertyDefinition_content [44..49]
  │   │       │   │   │       │       │   │   │   └─ LuauVariableAssignment [44..49]
  │   │       │   │   │       │       │   │   │       ├─ LuauVariableAssignment_begin [44..46]
@@ -128,8 +145,13 @@ sparkdown [0..85]
  │   │       │   ├─ Newline [51..52]: "\n"
  │   │       │   ├─ LuauPropertyDefinition [52..82]
  │   │       │   │   ├─ LuauPropertyDefinition_begin [52..54]
- │   │       │   │   │   └─ LuauPropertyDefinition_begin_c1 [52..54]
- │   │       │   │   │       └─ OptionalWhitespace [52..54]: "  "
+ │   │       │   │   │   ├─ LuauPropertyDefinition_begin_c1 [52..54]
+ │   │       │   │   │   │   └─ OptionalWhitespace [52..54]: "  "
+ │   │       │   │   │   ├─ LuauPropertyDefinition_begin_c2 54
+ │   │       │   │   │   ├─ LuauPropertyDefinition_begin_c3 54
+ │   │       │   │   │   ├─ LuauPropertyDefinition_begin_c4 54
+ │   │       │   │   │   ├─ LuauPropertyDefinition_begin_c5 54
+ │   │       │   │   │   └─ LuauPropertyDefinition_begin_c6 54
  │   │       │   │   ├─ LuauPropertyDefinition_content [54..82]
  │   │       │   │   │   └─ LuauDefineBlockAssignment [54..82]
  │   │       │   │   │       ├─ LuauDefineBlockAssignment_begin [54..61]

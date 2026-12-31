@@ -26,12 +26,12 @@ const EXPECTED_RULES: Record<TextReason, Rule> = {
 };
 
 const REASON_SOURCE = `
-define config.ui {
+override config.ui {
   layouts_initial = { "textbox" }
 }
 
 replace layout textbox {
-  textbox {
+  talkbox {
     note #clear { text }
     other { text "Label" }
     tag #clear { text }
@@ -39,7 +39,7 @@ replace layout textbox {
 }
 
 layout banner {
-  banner { tag { text } }
+  streamer { tag { text } }
 }
 
 scene start
@@ -177,29 +177,29 @@ const KINDS: Kind[] = [
   {
     kind: "a line's kind",
     element: "content #kind=action",
-    layout: (c) => `define config.ui {\n  layouts_initial = { "textbox" }\n}\n\nreplace layout textbox {\n  textbox { content #kind=action${c} { text } }\n}\n`,
+    layout: (c) => `override config.ui {\n  layouts_initial = { "textbox" }\n}\n\nreplace layout textbox {\n  talkbox { content #kind=action${c} { text } }\n}\n`,
     names: ["action"],
     slot: "action",
   },
   {
     kind: "an alias",
-    element: "note.badge",
-    layout: (c) => `define config.ui {\n  layouts_initial = { "textbox" }\n}\n\nreplace layout textbox {\n  textbox { note.badge${c} { text } }\n}\n`,
-    names: ["badge", "note"],
-    slot: "note badge",
+    element: "note.marked",
+    layout: (c) => `override config.ui {\n  layouts_initial = { "textbox" }\n}\n\nreplace layout textbox {\n  talkbox { note.marked${c} { text } }\n}\n`,
+    names: ["marked", "note"],
+    slot: "note marked",
   },
   {
     kind: "a multi-name slot",
-    element: "headline.badge",
-    layout: (c) => `define config.ui {\n  layouts_initial = { "textbox" }\n}\n\nreplace layout textbox {\n  textbox { headline.badge${c} { text } }\n}\n`,
-    names: ["headline badge", "badge"],
-    slot: "headline badge",
+    element: "headline.marked",
+    layout: (c) => `override config.ui {\n  layouts_initial = { "textbox" }\n}\n\nreplace layout textbox {\n  talkbox { headline.marked${c} { text } }\n}\n`,
+    names: ["headline marked", "marked"],
+    slot: "headline marked",
   },
   {
     kind: "an element inside a stream",
     element: "content #kind=dialogue",
     layout: (c) =>
-      `define config.ui {\n  layouts_initial = { "textbox" }\n}\n\nreplace layout textbox {\n  textbox { content #kind=dialogue${c} { text } }\n}\n\nlayout log {\n  stream { template.bubble #kind=dialogue${c} { text } }\n}\n`,
+      `override config.ui {\n  layouts_initial = { "textbox" }\n}\n\nreplace layout textbox {\n  talkbox { content #kind=dialogue${c} { text } }\n}\n\nlayout log {\n  stream { template.bubble #kind=dialogue${c} { text } }\n}\n`,
     names: ["dialogue"],
     slot: "dialogue",
     stream: true,
@@ -216,7 +216,7 @@ scene start
 ${kind.scene ?? "  HERO: Hello.\n"}end
 `;
 
-const extraLayout = (kind: Kind) => `\nlayout extra {\n  extra { ${kind.element} { text } }\n}\n`;
+const extraLayout = (kind: Kind) => `\nlayout extra {\n  extra_part { ${kind.element} { text } }\n}\n`;
 
 type Ids = { marked: string[]; unmarked: string[]; all: string[] };
 

@@ -1,7 +1,7 @@
-layout main {
+replace layout main {
 theme --[[ note ]]
 theme --[====[ note ] extra ]====]
-stage label
+board label
 style
 run x
 include shared.sd

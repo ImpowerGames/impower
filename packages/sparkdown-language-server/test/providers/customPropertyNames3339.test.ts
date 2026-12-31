@@ -7,7 +7,7 @@ import { accept, completeAt } from "./braceCompletionHarness";
 
 const MAIN = "file:///proj/main.sd";
 
-const PROJECT = `define style.card {
+const PROJECT = `define style.tile {
   __accent = "red"
   border_color = "var(__accent)"
 }
@@ -20,8 +20,8 @@ define theme.dusk {
   __tint = "blue"
 }
 
-layout main {
-  column.card #__gutter=20px {
+replace layout main {
+  column.tile #__gutter=20px {
     text "Score" #padding="var(__gutter, 8px)"
   }
 }
@@ -132,7 +132,7 @@ describe("custom property and theme names complete (I-3339)", () => {
   });
 
   it("completes a name with an accented letter after # (I-580)", () => {
-    const accented = compile(`define style.card {\n  __größe = "4px"\n}\n`);
+    const accented = compile(`define style.tile {\n  __größe = "4px"\n}\n`);
     const source = `layout hud {\n  column #__grö| {\n  }\n}\n`;
     expect(completeAt(source, accented).map((item) => String(item.label))).toEqual(["__größe"]);
   });

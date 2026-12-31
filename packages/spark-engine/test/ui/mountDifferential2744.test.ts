@@ -137,14 +137,6 @@ layout phone {
 }`,
   },
   {
-    name: "a stream that carries the kind as a class",
-    source: `layout phone {
-  stream.dialogue #variant=receive {
-    template #kind=action { text }
-  }
-}`,
-  },
-  {
     name: "a cast template",
     source: `layout phone {
   cast {
@@ -207,16 +199,6 @@ layout phone {
 }`,
   },
   {
-    name: "a component call carrying the kind as a class",
-    source: `component frame {
-  decoration
-}
-
-layout phone {
-  frame.dialogue #variant=receive
-}`,
-  },
-  {
     name: "a component with several slots",
     source: `component frame {
   top { slot head }
@@ -257,7 +239,7 @@ layout phone {
   incoming
 }
 
-layout radio {
+layout poll {
   incoming
 }`,
   },
@@ -417,7 +399,7 @@ layout phone {
   },
   {
     name: "a component used as a template that holds a stream",
-    source: `component box {
+    source: `component feed {
   stream {
     template #kind=dialogue #variant=receive { text }
   }
@@ -425,7 +407,7 @@ layout phone {
 
 layout phone {
   stream {
-    template { box }
+    template { feed }
   }
 }`,
   },
@@ -858,7 +840,7 @@ function getCalls()
   return calls
 end
 
-layout main {
+replace layout main {
   if bump() then
     content #kind=dialogue { text }
   end
@@ -913,7 +895,7 @@ describe("a content limited to a variant beside one with no limit in another ope
   test("the line shows in at least one open layout", async () => {
     const h = createHarness(
       `${DEFS}
-layout radio {
+layout poll {
   content #kind=dialogue { text }
 }
 
@@ -923,7 +905,7 @@ layout phone {
 
 scene start
   [[close textbox]]
-  [[open radio]]
+  [[open poll]]
   [[open phone]]
   BUNNY [receive]: one
 end
@@ -942,6 +924,6 @@ end
     );
     expect(writtenTo(h, "one").some((id) => open.includes(id))).toBe(true);
     expect(ui(h).showingHoldsLine("phone", "dialogue", { variant: "receive", speaker: "bunny" })).toBe(true);
-    expect(ui(h).showingHoldsLine("radio", "dialogue", { variant: "receive", speaker: "bunny" })).toBe(true);
+    expect(ui(h).showingHoldsLine("poll", "dialogue", { variant: "receive", speaker: "bunny" })).toBe(true);
   });
 });

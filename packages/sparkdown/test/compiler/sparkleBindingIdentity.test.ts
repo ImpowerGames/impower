@@ -1,5 +1,6 @@
 import { describe, expect, test } from "vitest";
 import { SparkdownCompiler } from "../../src/compiler/SparkdownCompiler";
+import { isCoded, reportText } from "../reportText";
 
 const mk = (name: string, text: string) => ({
   uri: `inmemory:///${name}.sd`,
@@ -22,9 +23,7 @@ function compileFiles(files: Record<string, string>) {
   const diagnostics: string[] = [];
   for (const list of Object.values(result.program.diagnostics ?? {})) {
     for (const d of list as any[]) {
-      diagnostics.push(
-        typeof d.message === "string" ? d.message : d.message?.value ?? "",
-      );
+      diagnostics.push(reportText(d));
     }
   }
   return { program: result.program, diagnostics };
@@ -62,7 +61,7 @@ describe("a shadowed loop variable is not a compile error", () => {
     const { diagnostics } = compileFiles({
       main: `store rows = { 1 }
 store cols = { 2 }
-layout main {
+replace layout main {
   for i in rows do
     for i in cols do
       text "{i}"
@@ -72,25 +71,25 @@ layout main {
 `,
     });
     expect(
-      diagnostics.filter((m) => m.includes("same name")),
+      diagnostics.filter((m) => isCoded(m, "shadowed-define-type")),
     ).toEqual([]);
   });
 
   test("a loop re-binding a component param compiles clean", () => {
     const { diagnostics } = compileFiles({
       main: `store items = { 1 }
-component card(item) {
+replace component card(item) {
   for item in items do
     text "{item}"
   end
 }
-layout main {
+replace layout main {
   card(1)
 }
 `,
     });
     expect(
-      diagnostics.filter((m) => m.includes("same name")),
+      diagnostics.filter((m) => isCoded(m, "shadowed-define-type")),
     ).toEqual([]);
   });
 });

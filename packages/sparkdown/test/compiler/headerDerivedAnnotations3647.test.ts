@@ -73,12 +73,12 @@ function expectSameAsCold(registry: SparkdownDocumentRegistry, text: string, lab
 
 const lines = (count: number, line: (i: number) => string) => Array.from({ length: count }, (_, i) => line(i)).join("\n");
 
-const LAYOUT = "layout main {\n  row big {\n    text label\n\n    box {\n      label caption\n    }\n  }\n}\n";
-const STYLE = 'define style.card {\n  (@hovered) {\n    color = "red"\n  }\n}\n';
-const FRAMES = `define style.card {\n  frames = {\n${lines(12, (i) => `    { step_${i} = ${i} }`)}\n  }\n}\n`;
+const LAYOUT = "replace layout main {\n  row big {\n    text label\n\n    box {\n      label caption\n    }\n  }\n}\n";
+const STYLE = 'override style.card {\n  (@hovered) {\n    color = "red"\n  }\n}\n';
+const FRAMES = `override style.card {\n  frames = {\n${lines(12, (i) => `    { step_${i} = ${i} }`)}\n  }\n}\n`;
 
 const RENAMES: [name: string, script: string, find: string, insert: string][] = [
-  ["a block's key", 'define style.card {\n  (> text) {\n    text_color = "white"\n    size = 2\n  }\n}\n', "> text", "> label"],
+  ["a block's key", 'override style.card {\n  (> text) {\n    text_color = "white"\n    size = 2\n  }\n}\n', "> text", "> label"],
   ["a definition with nested keys", STYLE, "card", "cart"],
   ["a definition with plain keys", 'define character.mara {\n  name = "MARA"\n  color = "teal"\n}\n', "mara", "sara"],
   ["a definition with a store field", "define character.companion {\n  store trust = 0\n}\n", "companion", "compaxnion"],
@@ -109,14 +109,14 @@ const SHORT_SCRIPTS: [script: string, from: number, to: number, insert: string][
   ["define ve{=\n i=", 8, 8, ")"],
 ];
 
-const CONTINUED = 'component card {\n  image #width=100\n    #height=50\n    .wide\n    .tall\n    "ui_box"\n  text "after"\n}\n';
+const CONTINUED = 'replace component card {\n  image #width=100\n    #height=50\n    .wide\n    .tall\n    "ui_box"\n  text "after"\n}\n';
 
 const CONTINUED_EDITS: [name: string, script: string, find: string, insert: string][] = [
   ["is renamed from an image", CONTINUED, "image", "text"],
   ["is renamed to an image", CONTINUED.replace("image", "text"), "text", "image"],
   ["is removed", CONTINUED, "  image #width=100\n", ""],
   ["gains a block", CONTINUED, "#width=100", "{ slot }"],
-  ["is directly above the content", 'component card {\n  image #width=100\n    "ui_box"\n}\n', "image", "text"],
+  ["is directly above the content", 'replace component card {\n  image #width=100\n    "ui_box"\n}\n', "image", "text"],
   ["gives way to another element", CONTINUED, "    .wide\n", "    .wide\n  text\n"],
 ];
 
@@ -126,7 +126,7 @@ const SCRIPT = [
   'define character.mara {\n  name = "MARA"\n  color = "teal"\n  stats {\n    trust = 1\n    deep {\n      more = 2\n    }\n  }\n}\n',
   "define mood {\n  level = 1\n  function up(a)\n    return a + 1\n  end\n}\n",
   LAYOUT,
-  "component button {\n  row {\n    text caption\n  }\n}\n",
+  "component button_view {\n  row {\n    text caption\n  }\n}\n",
   CONTINUED,
 ].join("\n");
 

@@ -34,13 +34,14 @@ struct Unit {
     std::string prelude;
     bool onlyDefinitions = false;
     std::set<std::string> mentions;
-    std::set<std::string> values;
+    std::set<std::string> read;
     std::set<std::string> named;
     bool holdsAnnotations = false;
     std::vector<AnnotationPass> passes;
     bool passesOutdated = false;
     AnnotationInputs given;
     std::vector<std::shared_ptr<const void>> held;
+    std::shared_ptr<UnitExports> followed;
     Luau::ScopePtr kinds;
     std::optional<GlobalReads> reads;
     bool declaresTypeFunctions = false;

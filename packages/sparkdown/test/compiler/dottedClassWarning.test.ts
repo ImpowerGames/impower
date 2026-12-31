@@ -41,13 +41,13 @@ describe("dotted-class warning", () => {
   });
 
   test("a dotted class on a content element does not warn", () => {
-    const diags = diagnosticsFor(`replace layout main {\n  text.title "Hi"\n}\nscene start\nend\n`);
+    const diags = diagnosticsFor(`replace layout main {\n  text.heading_text "Hi"\n}\nscene start\nend\n`);
     expect(diags).toEqual([]);
   });
 
   test("a dotted class in a brace block does not warn", () => {
     const diags = diagnosticsFor(
-      `replace layout main {\n  row.hud #gap=12 { text.title "Hi" }\n}\nscene start\nend\n`,
+      `replace layout main {\n  row.hud #gap=12 { text.heading_text "Hi" }\n}\nscene start\nend\n`,
     );
     expect(diags).toEqual([]);
   });
@@ -64,7 +64,7 @@ describe("a CSS-nesting selector is not a dotted class", () => {
       expect(
         warnsDotted(
           diagnosticsFor(
-            `define style.card {\n  (${selector}) {\n    color = "blue"\n  }\n}\n`,
+            `override style.card {\n  (${selector}) {\n    color = "blue"\n  }\n}\n`,
           ),
         ),
       ).toBe(false);

@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import type { SparkProgram } from "../../src/compiler/types/programTypes";
 import { compileScript } from "./programHarness";
-import { reportText } from "../reportText";
+import { coded, reportText } from "../reportText";
 
 const SCENE = ["scene start", "  Hi.", "end", ""].join("\n");
 
@@ -17,8 +17,8 @@ const diagnosticsOf = (program: SparkProgram) =>
 const compiled = (...lines: string[]) => compileScript(`${lines.join("\n")}\n${SCENE}`).program;
 
 const KINDS = [
-  { kind: "style", body: (value: string) => `define style.card { corner = ${value} }` },
-  { kind: "animation", body: (value: string) => `define animation.pulse { timing { duration = ${value} } }` },
+  { kind: "style", body: (value: string) => `override style.card { corner = ${value} }` },
+  { kind: "animation", body: (value: string) => `override animation.pulse { timing { duration = ${value} } }` },
   { kind: "theme", body: (value: string) => `define theme.dusk { scale = ${value} }` },
   { kind: "framing", body: (value: string) => `define framing.near { x = "60%", y = "100%", zoom = ${value} }` },
   { kind: "morph", body: (value: string) => `define morph.blink { timing { duration = ${value} } }` },
@@ -42,9 +42,9 @@ describe("a value naming a variable in one of the config kinds is checked as in 
   }
 
   it("`corner = 2 * 4` still reports the initial-value error", () => {
-    const found = diagnosticsOf(compiled("define style.card { corner = 2 * 4 }"));
+    const found = diagnosticsOf(compiled("override style.card { corner = 2 * 4 }"));
     expect(found).toContainEqual(
-      expect.objectContaining({ severity: 1, line: 0, message: "Initial value must be a number, string, boolean, or reference" }),
+      expect.objectContaining({ severity: 1, line: 0, message: coded("unreadable-property-value") }),
     );
   });
 

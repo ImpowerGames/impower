@@ -1,8 +1,10 @@
 import type { StoryStatement } from "../../analysis-backend/contract";
-import { globalsIn } from "../typecheck/bridge/definitionShapes";
+import { globalsIn, typeNamesIn } from "../typecheck/bridge/definitionShapes";
 import { STORY_LINES, type UnitStory } from "../typecheck/bridge/LuauDocumentChecker";
 import type { LuauAstUnit, LuauAstUnits } from "../typecheck/bridge/readLuauAst";
 import {
+  AstExprFunction,
+  AstExprGlobal,
   AstExprIndexExpr,
   AstExprIndexName,
   AstExprLocal,
@@ -12,11 +14,13 @@ import {
   AstStatExpr,
   AstStatFor,
   AstStatForIn,
+  AstStatFunction,
   AstStatIf,
   AstStatLocal,
   AstStatLocalFunction,
   AstStatRepeat,
   AstStatReturn,
+  AstStatTypeAlias,
   AstStatWhile,
   visitAst,
   type AstExpr,
@@ -26,9 +30,10 @@ import {
 } from "../typecheck/luau/Ast";
 import { armFlowOf } from "../typecheck/luau/DataFlowGraph";
 import { Position } from "../typecheck/luau/Location";
-import type { DocumentLintFacts, UnfinishedDisplay } from "./luauLintFacts";
+import type { DisplayedExpression, DocumentLintFacts, UnfinishedDisplay } from "./luauLintFacts";
 import type { NameRange } from "./luauNames";
-import { Offsets } from "./luauLintSupport";
+import { lastFrom, Offsets } from "./luauLintSupport";
+import { alternatorsInCode, isReadWithShown, type ShownRange } from "./shownAlternators";
 
 interface Place {
   block: AstStatBlock;
@@ -38,7 +43,12 @@ interface Place {
 
 type Unfinished = Pick<UnfinishedDisplay, "unfinished" | "members">;
 
-export type PlacedStatement = Place & ({ expr: AstExpr; line: number; displayed: boolean } | (Unfinished & { line: number }) | { forgotten: AstLocal[] });
+export type PlacedStatement = Place & ({ expr: AstExpr; line: number; displayed: boolean; isOfUnfinished: boolean } | (Unfinished & { line: number }) | { forgotten: AstLocal[] });
+
+export interface PlacedStory {
+  placed: ReadonlyMap<LuauAstUnit, readonly PlacedStatement[]>;
+  inCode: readonly ShownRange[];
+}
 
 interface AssignedLocal {
   local: AstLocal;
@@ -64,7 +74,47 @@ function blockAt(stat: AstStat, offset: number, offsets: Offsets): AstStatBlock 
   return blockAt(stat.elsebody, offset, offsets);
 }
 
-function placeIn(unit: LuauAstUnit, offset: number, offsets: Offsets): Place | undefined {
+function holds(node: AstNode, offset: number, offsets: Offsets): boolean {
+  const { from, to } = offsets.range(node.location);
+  return from <= offset && offset < to;
+}
+
+function functionAt(stat: AstStat, offset: number, offsets: Offsets): AstExprFunction | undefined {
+  let found: AstExprFunction | undefined;
+  visitAst(stat, {
+    visit(node) {
+      if (found || node instanceof AstStatBlock) return false;
+      if (!(node instanceof AstExprFunction)) return true;
+      if (holds(node, offset, offsets)) found = node;
+      return false;
+    },
+  });
+  return found;
+}
+
+function declaredBy(stat: AstStat): readonly AstLocal[] {
+  if (stat instanceof AstStatLocal) return stat.vars;
+  return stat instanceof AstStatLocalFunction ? [stat.name] : [];
+}
+
+function loopVariables(stat: AstStat): readonly AstLocal[] {
+  if (stat instanceof AstStatFor) return [stat.variable];
+  return stat instanceof AstStatForIn ? stat.vars : [];
+}
+
+function enter(stat: AstStat, offset: number, offsets: Offsets, isInCode: boolean): { block: AstStatBlock; locals: readonly AstLocal[] } | undefined {
+  const func = isInCode ? functionAt(stat, offset, offsets) : undefined;
+  if (func) {
+    const around = stat instanceof AstStatRepeat ? stat.body.body.flatMap(declaredBy) : stat instanceof AstStatLocalFunction ? [stat.name] : [];
+    return { block: func.body, locals: [...around, ...(func.self ? [func.self] : []), ...func.args] };
+  }
+  const arms = isInCode ? armFlowOf(stat)?.blocks : undefined;
+  const block = arms ? arms.find((arm) => holds(arm, offset, offsets)) : blockAt(stat, offset, offsets);
+  const isInHeader = isInCode && !!block && offset < offsets.of(block.location.begin);
+  return block && !isInHeader ? { block, locals: loopVariables(stat) } : undefined;
+}
+
+function placeIn(unit: LuauAstUnit, offset: number, offsets: Offsets, isInCode = false): Place | undefined {
   const [flow] = unit.root.body;
   if (!(flow instanceof AstStatLocalFunction)) return undefined;
   const locals = new Map<string, AstLocal>();
@@ -76,14 +126,12 @@ function placeIn(unit: LuauAstUnit, offset: number, offsets: Offsets): Place | u
     const range = stat && offsets.range(stat.location);
     if (!range || range.from >= offset) return { block, at, locals };
     if (offset < range.to) {
-      const inner = blockAt(stat, offset, offsets);
-      if (!inner) return undefined;
-      if (stat instanceof AstStatFor) declare([stat.variable]);
-      else if (stat instanceof AstStatForIn) declare(stat.vars);
-      block = inner;
+      const inner = enter(stat, offset, offsets, isInCode);
+      if (!inner) return isInCode ? { block, at, locals } : undefined;
+      declare(inner.locals);
+      block = inner.block;
       at = -1;
-    } else if (stat instanceof AstStatLocal) declare(stat.vars);
-    else if (stat instanceof AstStatLocalFunction) declare([stat.name]);
+    } else declare(declaredBy(stat));
   }
 }
 
@@ -102,26 +150,37 @@ function assignedLocals(unit: LuauAstUnit, offsets: Offsets): AssignedLocal[] {
   return found;
 }
 
-export function isWithin(sorted: readonly NameRange[], { from, to }: NameRange): boolean {
-  let lo = 0;
-  let hi = sorted.length;
-  while (lo < hi) {
-    const mid = (lo + hi) >> 1;
-    if (sorted[mid]!.from <= from) lo = mid + 1;
-    else hi = mid;
-  }
-  return lo > 0 && to <= sorted[lo - 1]!.to;
+function isWithin(sorted: readonly NameRange[], { from, to }: NameRange): boolean {
+  const around = lastFrom(sorted, from);
+  return !!around && to <= around.to;
 }
 
-export function placeStory({ flows, emptyFlows, definitions, flowRanges }: LuauAstUnits, { outside, displayed, unfinished, choices }: DocumentLintFacts, starts: number[]): Map<LuauAstUnit, PlacedStatement[]> {
+function namesDeclaredIn({ root }: LuauAstUnit): Set<string> {
+  return new Set(
+    root.body.flatMap((stat) => {
+      if (stat instanceof AstStatFunction) return stat.name instanceof AstExprGlobal ? [stat.name.name] : [];
+      if (stat instanceof AstStatLocal) return stat.vars.map(({ name }) => name);
+      return stat instanceof AstStatTypeAlias ? [stat.name] : [];
+    }),
+  );
+}
+
+export function placeStory({ prelude, flows, emptyFlows, definitions, flowRanges }: LuauAstUnits, { outside, displayed, unfinished, choices }: DocumentLintFacts, starts: number[]): PlacedStory {
   const placed = new Map<LuauAstUnit, PlacedStatement[]>();
   const document = new Offsets(starts, undefined);
   const flowsByStart = new Map([...flows, ...emptyFlows].map((flow) => [flow.header?.from, flow.withArms ?? flow]));
   const typedFlowsByStart = new Map(definitions.flatMap((unit) => (unit.header ? [[unit.header.from, unit.withArms ?? unit] as const] : [])));
   const assigned = new Map<LuauAstUnit, AssignedLocal[]>();
-  const points: { offset: number; expr?: AstExpr; line?: number; shown?: NameRange; unread?: Unfinished; choice?: NameRange }[] = [
-    ...displayed.map(({ expr, line, from, to }) => ({ offset: from, expr, line, shown: { from, to } })),
-    ...unfinished.map(({ unfinished, members, line, from }) => ({ offset: from, unread: { unfinished, members }, line })),
+  const inCode = [prelude, ...[...flows, ...emptyFlows].flatMap(({ withArms }) => withArms ?? [])]
+    .flatMap(({ root, lines }) => alternatorsInCode(root, new Offsets(starts, lines)))
+    .sort((a, b) => a.from - b.from);
+  const declared = namesDeclaredIn(prelude);
+  const needsFlow = (expr: AstExpr, locals: Place["locals"]) => globalsIn(expr).some(({ name }) => locals.has(name) || declared.has(name)) || [...typeNamesIn(expr)].some((name) => declared.has(name));
+  const points: { offset: number; expr?: AstExpr; line?: number; shown?: DisplayedExpression; unread?: Unfinished; display?: NameRange; choice?: NameRange; assigns?: readonly string[]; isInCode?: boolean }[] = [
+    ...displayed.map((shown) => ({ offset: shown.from, shown })),
+    ...displayed.filter(({ assigned }) => assigned.length > 0).map(({ to, assigned }) => ({ offset: to, assigns: assigned })),
+    ...inCode.filter(({ assigned }) => assigned.length > 0).map(({ from, assigned }) => ({ offset: from, assigns: assigned, isInCode: true })),
+    ...unfinished.map(({ unfinished, members, line, from, to }) => ({ offset: from, unread: { unfinished, members }, line, display: { from, to } })),
     ...choices.map((choice) => ({ offset: choice.to, choice })),
     ...outside.flatMap(({ expr, statements, method, ignored }) =>
       statements || method || ignored || !readsMember(expr) ? [] : [{ offset: document.of(expr.location.begin), expr }],
@@ -132,6 +191,11 @@ export function placeStory({ flows, emptyFlows, definitions, flowRanges }: LuauA
     if (others) others.push(statement);
     else placed.set(unit, [statement]);
   };
+  const forgetAssigned = (names: readonly string[], offset: number, unit: LuauAstUnit, isInCode: boolean) => {
+    const place = placeIn(unit, offset, new Offsets(starts, unit.lines), isInCode);
+    const forgotten = names.flatMap((name) => place?.locals.get(name) ?? []);
+    if (place && forgotten.length) add(unit, { ...place, forgotten });
+  };
   const forgetAfter = (choice: NameRange, unit: LuauAstUnit) => {
     const offsets = new Offsets(starts, unit.lines);
     let writes = assigned.get(unit);
@@ -141,30 +205,42 @@ export function placeStory({ flows, emptyFlows, definitions, flowRanges }: LuauA
     const forgotten = [...inChoice].filter((local) => place?.locals.get(local.name) === local);
     if (place && forgotten.length) add(unit, { ...place, forgotten });
   };
-  const read: NameRange[] = [];
+  const read: ShownRange[] = [];
+  const notFinished: NameRange[] = [];
+  const addShown = (shown: DisplayedExpression, unit: LuauAstUnit) => {
+    const place = placeIn(unit, shown.from, new Offsets(starts, unit.lines));
+    if (!place) return;
+    read.push(shown);
+    add(unit, { ...place, expr: shown.expr, line: shown.line, displayed: true, isOfUnfinished: false });
+  };
+  const addRead = (expr: AstExpr, offset: number, unit: LuauAstUnit) => {
+    if (isReadWithShown(read, expr, document) || isReadWithShown(inCode, expr, document)) return;
+    const range = document.range(expr.location);
+    const place = placeIn(unit, offset, new Offsets(starts, unit.lines), isWithin(inCode, range));
+    if (place && needsFlow(expr, place.locals)) add(unit, { ...place, expr, line: 0, displayed: false, isOfUnfinished: isWithin(notFinished, range) });
+  };
   let begun = 0;
-  for (const { offset, expr, line = 0, shown, unread, choice } of points) {
+  for (const { offset, expr, line = 0, shown, unread, display, choice, assigns, isInCode = false } of points) {
     while (begun < flowRanges.length && flowRanges[begun]!.from <= offset) begun++;
     let around = begun - 1;
     while (around >= 0 && flowRanges[around]!.to <= offset) around--;
     const flow = flowsByStart.get(flowRanges[around]?.from);
     if (!flow) continue;
-    if (expr) {
-      if (!shown && isWithin(read, document.range(expr.location))) continue;
-      const place = placeIn(flow, offset, new Offsets(starts, flow.lines));
-      if (!place || !(shown || globalsIn(expr).some(({ name }) => place.locals.has(name)))) continue;
-      if (shown) read.push(shown);
-      add(flow, { ...place, expr, line, displayed: !!shown });
-    } else if (unread) {
+    if (shown) addShown(shown, flow);
+    else if (expr) addRead(expr, offset, flow);
+    else if (unread) {
+      if (display) notFinished.push(display);
       const place = placeIn(flow, offset, new Offsets(starts, flow.lines));
       if (place) add(flow, { ...place, ...unread, line });
-    } else if (choice) {
-      forgetAfter(choice, flow);
+    } else {
       const typed = typedFlowsByStart.get(flow.header!.from);
-      if (typed) forgetAfter(choice, typed);
+      for (const unit of typed ? [flow, typed] : [flow]) {
+        if (choice) forgetAfter(choice, unit);
+        else if (assigns) forgetAssigned(assigns, offset, unit, isInCode);
+      }
     }
   }
-  return placed;
+  return { placed, inCode };
 }
 
 function returnsIn(expr: AstExpr): Position[] {
@@ -211,5 +287,6 @@ export function unitStory(placed: readonly PlacedStatement[], text: string, offs
     for (let line = begin.line; line <= end.line; line++) lines.push(before + line);
     key.push(`${use} ${where} ${begin.column} ${text.slice(from, to)}`);
   }
-  return { statements, returns, lines, unfinished, key: key.join("\n") };
+  const forLists = placed.every((statement) => "unfinished" in statement || ("expr" in statement && statement.isOfUnfinished));
+  return { statements, returns, lines, unfinished, forLists, key: key.join("\n") };
 }

@@ -26,11 +26,12 @@ variables:
     ]
 
   # lookaround: Write owns an unspaced write (`@hud: text`,
-  # `@hud.panel: text`), whose target is a name or a dotted name path glued
-  # to the `@` and followed by a `:`. Luau never follows an attribute with
-  # a `.` or a `:`, so that line is a write, and LuauFunctionAttributes
-  # owns any other line that begins with `@` glued to a name or a `[`. A
-  # spaced write (`@ hud: text`) never begins an attribute.
+  # `@hud.panel: text`, `@hud#left: text`), whose target is one word of
+  # LUAU_WRITE_TARGET_NAME_CHARACTER glued to the `@` and followed by a `:`.
+  # Luau never follows an attribute with a `.`, a `#`, a single `-` or a
+  # `:`, so that line is a write, and LuauFunctionAttributes owns any other
+  # line that begins with `@` glued to a name or a `[`. A spaced write
+  # (`@ hud: text`) never begins an attribute.
   LUAU_ATTRIBUTE_LINE_START: (?={{LUAU_ATTRIBUTE_NOT_WRITE}})
 
   # lookaround: as `LUAU_KEYWORD_ON_COLON_LINE_AHEAD`'s, and `do` and `then` are left to the condition that may hold the line.
@@ -98,6 +99,23 @@ variables:
     - '{{WS}}'
     - then{{LUAU_NAME_END}}
 
+  # lookaround: the trivia before this may leave a comment that closes on the line unread, which `{{LUAU_COMMENT_START}}` alone would take for the end of the line.
+  LUAU_METHOD_CALL_AHEAD:
+    - '{{LUAU_FUNCTION_CALL_START}}'
+    - (?!{{LUAU_EXACT_LEVEL_BLOCK_COMMENT}}){{LUAU_LINE_END_OR_COMMENT}}
+
+  # lookaround: LuauAccessPath reads every other path, and a picture whose `:` has a name or a call after it on its line. The next line cannot be read here, since a regex never spans the break.
+  LUAU_UNFINISHED_PICTURE_AHEAD: (?=image[.]{{LUAU_IDENTIFIER}}{{LUAU_METHOD_TRIVIA}}{{LUAU_SINGLE_COLON}}{{WS}}*{{LUAU_LINE_END_OR_COMMENT}})
+
+  # lookaround: the rival is the copy of LuauNextLineMethodAccessor in LuauUnfinishedPicture, which reads the name below a picture's `:` as the method it calls; only the text after the name tells a call from a field or a statement. No order can: the accessor is open before the name's line is seen, since a regex never spans the break.
+  LUAU_LINE_WITHOUT_PICTURE_METHOD: ^{{LUAU_METHOD_TRIVIA}}(?!{{LUAU_PICTURE_METHOD_GOES_ON}})\S
+
+  # lookaround: as for LUAU_LINE_WITHOUT_PICTURE_METHOD, the rival is the copy of LuauNextLineMethodAccessor.
+  LUAU_PICTURE_METHOD_GOES_ON:
+    - '{{WS}}'
+    - '{{LUAU_COMMENT_START}}'
+    - '{{LUAU_UNRESERVED_IDENTIFIER}}(?={{LUAU_METHOD_TRIVIA}}{{LUAU_METHOD_CALL_AHEAD}})'
+
   LUAU_NEXT_LINE_METHOD_REST:
     - '{{WS}}'
     - $
@@ -147,9 +165,20 @@ variables:
     - '{{LUAU_WORD}}'
     - '{{WS}}*{{LUAU_LEVEL_BLOCK_COMMENT}}*{{LUAU_UNRESERVED_IDENTIFIER}}'
 
-  LUAU_BOOLEAN_WORD:
-    - 'true'
-    - 'false'
+  LUAU_PICTURE_OPTION_WORD: '[a-zA-Z0-9]+(_[a-zA-Z0-9]+)*'
+
+  LUAU_PICTURE_OPTION: '[:]{{LUAU_PICTURE_OPTION_WORD}}([.]{{LUAU_PICTURE_OPTION_WORD}})?'
+
+  # lookaround: as for LuauPictureReference, a `:` or `.` after the last word is read only where the value ends.
+  LUAU_SURPLUS_PICTURE_OPTION: '[.]{{LUAU_PICTURE_OPTION_WORD}}([:.]{{LUAU_PICTURE_OPTION_WORD}})*([:.](?={{WS}}*{{LUAU_PICTURE_END}}))?'
+
+  LUAU_PICTURE_OPTION_GOES_ON:
+    - '[:.]?{{LUAU_NAME_GOES_ON}}'
+    - '{{LUAU_METHOD_TRIVIA}}{{LUAU_FUNCTION_CALL_START}}'
+
+  LUAU_PICTURE_END:
+    - '{{LUAU_LINE_END_OR_COMMENT}}'
+    - '[)\]},;]'
 
   LUAU_OPERAND_WORD_BEHIND:
     - '[\w.]'
@@ -212,6 +241,29 @@ variables:
     - while
     - until
     - in
+
+  LUAU_ELSE_CLAUSE_WORD:
+    - else
+    - elseif
+
+  LUAU_TERNARY_CLAUSE_WORD:
+    - then
+    - '{{LUAU_ELSE_CLAUSE_WORD}}'
+
+  # lookaround: as `LUAU_VALUE_COMMENT_BEFORE_STATEMENT`. A clause keyword ends in a name's letters too, and the comment after one stands before the clause's own value, which `LuauComment` reads.
+  LUAU_COMMENT_AFTER_CLAUSE_VALUE: (?!\G)(?<!{{LUAU_NAME_START_BEHIND}}{{LUAU_TERNARY_CLAUSE_WORD}}{{WS}}*){{LUAU_VALUE_COMMENT_BEFORE_STATEMENT}}
+
+  # lookaround: `LuauThenExpression`'s end takes the whitespace before the `else` or `elseif` that goes on with the expression, and a keyword glued to its value. So whitespace that `LuauTernaryExpression` meets itself follows its else value, and a word after it, or glued to that value, belongs to the rules around the expression: a statement's own rule, or the `if` block or header that holds it. Only the text behind tells the else value from a clause keyword that waits for its own.
+  LUAU_WORD_AFTER_TERNARY:
+    - (?<!{{LUAU_NAME_START_BEHIND}}{{LUAU_TERNARY_CLAUSE_WORD}}){{WS}}+{{LUAU_STATEMENT_CODE_START}}
+    - '{{LUAU_STATEMENT_GLUED_TO_VALUE}}'
+    - '{{LUAU_COMMENT_AFTER_CLAUSE_VALUE}}'
+
+  # lookaround: as `AFTER_LUAU_GLUED_THEN`, for the keyword that `LuauThenExpression`'s end takes after its value.
+  AFTER_LUAU_GLUED_ELSE: (?<=else)(?<={{LUAU_GLUEABLE_OPERAND_END}}else)(?<!{{LUAU_LINE_COMMENT_BEHIND}})
+
+  # lookaround: as `AFTER_LUAU_GLUED_ELSE`.
+  AFTER_LUAU_GLUED_ELSEIF: (?<=elseif)(?<={{LUAU_GLUEABLE_OPERAND_END}}elseif)(?<!{{LUAU_LINE_COMMENT_BEHIND}})
 
   LUAU_LENGTH_OPERATOR: '[#]'
 
@@ -328,14 +380,14 @@ repository:
       LuauOperatorMissingOperand, LuauArithmeticOperation, LuauCompareOperation, LuauConcatOperation,
       LuauLengthOperation, LuauLogicalOperation, LuauTypeCastOperation, LuauParenthetical, LuauAttributedFunctionValue,
       LuauAttributeList, LuauAttribute, LuauNumber, LuauString, LuauBoolean, LuauNil, LuauKeyword, LuauNewExpression,
-      LuauAccessPath, LuauExpressionKeywordMethodAccessor, LuauTable, LuauChainedFunctionCall,
-      LuauChainedPropertyAccess, LuauTypeAnnotationOperation
+      LuauPictureReference, LuauUnfinishedPictureAccessPath, LuauAccessPath, LuauExpressionKeywordMethodAccessor,
+      LuauTable, LuauChainedFunctionCall, LuauChainedPropertyAccess, LuauTypeAnnotationOperation
     ]
 
   LuauExpressionDeclarations:
     patterns: [
       LuauShebang, LuauLayout, LuauComponent, LuauDefine, LuauFunctionDefinition, LuauVariableDefinition,
-      LuauFunctionTypeDeclaration, LuauDataTypeDeclaration, LuauGotoStatement, LuauLabel
+      LuauGotoStatement, LuauLabel
     ]
 
   LuauFunctionBody:
@@ -397,6 +449,7 @@ repository:
       - '{{LUAU_VALUE_COMMENT_BEFORE_STATEMENT}}'
       - '{{LUAU_AT_LATER_LINE_TOKEN}}'
       - '{{LUAU_STATEMENT_AFTER_TYPE}}'
+      - '{{LUAU_STATEMENT_GLUED_TO_VALUE}}'
     stopBefore:
       - '{{BEAT}}'
       - ^
@@ -404,8 +457,11 @@ repository:
       - '[,;)\]}]'
       - '{{LUAU_GLUED_KEYWORD}}'
 
+  # lookaround: `LuauThenExpression`'s end took an `elseif` glued to its value.
   LuauTernaryElseifClause:
-    begin: '{{#LuauElseifKeyword}}'
+    begin:
+      - '{{#LuauElseifKeyword}}'
+      - '{{AFTER_LUAU_GLUED_ELSEIF}}'
     patterns: [LuauTernaryExpressionCondition]
     applyEndPatternLast: true
     stopBefore: '{{LUAU_LINE_END_OR_CHARACTER}}'
@@ -429,7 +485,7 @@ repository:
   LuauTernaryExpression:
     begin: '{{LUAU_SHARED_TERNARY_CONTEXT}}{{#OptionalWhitespace}}{{#LuauIfKeyword}}{{#OptionalWhitespace}}'
     patterns: [
-      LuauTernaryExpressionCondition, LuauThenExpression, LuauElseExpression, LuauExpression, LuauTernaryElseifClause,
+      LuauTernaryExpressionCondition, LuauThenExpression, LuauElseExpression, LuauTernaryElseifClause, LuauExpression,
       LuauTernaryKeyword, LuauCommaSeparator, RequiredWhitespace, Newline
     ]
     # lookaround: the statement's own rule reads a line that begins one, as LuauThenExpression says.
@@ -451,12 +507,12 @@ repository:
     # whose value it is (`match if c then "a" else "b" | a => A. end`).
     stopBefore:
       - '{{BEAT}}'
-      - (?!{{AFTER_LUAU_THEN}})$
+      - (?!{{AFTER_LUAU_THEN}})(?!{{AFTER_LUAU_GLUED_ELSE}})$
       - '{{WS}}*[|]'
       - '{{WS}}*{{LUAU_SHARED_WRITTEN_BLOCK_CLOSER_KEYWORDS}}{{LUAU_NAME_END}}'
       - ^{{LUAU_SHARED_TERNARY_NEXT_LINE_GUARD}}
-      - '[)}\],;]'
-      - '{{LUAU_SHARED_NOT_ELSEIF}}{{WS}}+{{LUAU_SHARED_CONDITION_CLOSER_KEYWORDS}}{{LUAU_NAME_END}}'
+      - '{{WS}}*[)}\],;]'
+      - '{{LUAU_WORD_AFTER_TERNARY}}'
       - '{{AFTER_LUAU_GLUEABLE_OPERAND}}{{LUAU_SHARED_CONDITION_CLOSER_KEYWORDS}}{{LUAU_NAME_END}}'
       - '{{LUAU_COLON_BEFORE_HEADER_END}}'
       - '{{LUAU_COLON_BEFORE_LONG_COMMENT}}'
@@ -481,15 +537,33 @@ repository:
 
   # lookaround: LuauConcatOperation reads two dots, and LuauPropertyAccessor and LuauNumber one.
   LuauUnitKeywords:
+    match: (?<#LuauUnitMark>(?<!\.)[.][.][.](?!\.)){{LUAU_VALUE_OPERATOR_AHEAD}}
+
+  LuauUnitMark:
     tag: variableName
     name: variable.other.readwrite.unit.luau
-    match: (?<!\.)[.][.][.](?!\.)
+
+  # lookaround: LuauAccessPath begins on the same `image.`, so no order, split or parent `end:` separates the two. It keeps a `:` whose call arguments start on its line, and a word that goes on past an option stops the match from backing off to a part of what is written. A `:` or `.` after the last option is this rule's own only where the value ends, since LuauTypeCastOperation, LuauConcatOperation and LuauTypeAnnotationOperation read the others.
+  LuauPictureReference:
+    match: (?<#LuauVariableName>image)(?<#LuauAccessorOperator>[.])(?<#LuauPropertyName>{{LUAU_IDENTIFIER}})(?<#AssetCommandFilter>{{LUAU_PICTURE_OPTION}}+)(?<#LuauSurplusPictureOption>{{LUAU_SURPLUS_PICTURE_OPTION}})?(?!{{LUAU_PICTURE_OPTION_GOES_ON}})((?<#LuauUnfinishedPictureOption>[:.])(?={{WS}}*{{LUAU_PICTURE_END}}))?{{LUAU_VALUE_OPERATOR_AHEAD}}
+
+  LuauSurplusPictureOption:
+    tag: invalid
+    name: invalid.illegal.luau
+    match: '{{LUAU_SURPLUS_PICTURE_OPTION}}'
+
+  LuauUnfinishedPictureOption:
+    tag: invalid
+    name: invalid.illegal.luau
+    match: '[:.]'
 
   # lookaround: LuauKeyword reads a word that ends a value, and a header's word is the story's.
   LuauAccessPath:
     begin: (?!{{BEAT}})(?={{LUAU_SHARED_PATH_KEYWORD_GUARD}}{{LUAU_IDENTIFIER}})
     patterns: [LuauComment, LuauAccessPart]
-    end: (?={{LUAU_PATH_END}}){{LUAU_VALUE_OPERATOR_AHEAD}}
+    end:
+      - (?!\G){{LUAU_STATEMENT_GLUED_TO_VALUE}}
+      - (?={{LUAU_PATH_END}}){{LUAU_VALUE_OPERATOR_AHEAD}}
     stopBefore: '{{BEAT}}'
 
   LuauAccessPart:
@@ -934,6 +1008,27 @@ repository:
     end: '{{LUAU_ATTRIBUTED_FUNCTION_END}}'
 
 variants:
+  # lookaround: a picture reference with nothing after its `:` (`image.mia:`) is a method call only where the line below can call the name it begins with. Any other name, or a bracket, begins the next field or statement, which LuauPropertyIndexer and LuauVariable would read as this path's: the path is still open there, no order decides it, since a field is none of a path's patterns, and neither of the two can tell what stands before the key. `\G` spares the path's own first name. The path ends there before its own end can read the line's indentation, so that the declaration around it still ends at the line's start.
+  LuauUnfinishedPicture:
+    from: Luau
+    node: $original
+    of: [LuauAccessPath, LuauAccessPart]
+    replace:
+      LuauAccessPath:
+        begin: '{{LUAU_UNFINISHED_PICTURE_AHEAD}}'
+        end:
+          - (?!\G)(?={{LUAU_LINE_WITHOUT_PICTURE_METHOD}})
+          - '{{$original}}'
+      LuauNextLineMethodAccessor:
+        end:
+          - (?!{{BEAT}}){{#ExtraWhitespace}}?(?<#LuauFunctionName>{{LUAU_UNRESERVED_IDENTIFIER}})(?={{LUAU_METHOD_TRIVIA}}{{LUAU_METHOD_CALL_AHEAD}})
+          - (?!{{LUAU_NEXT_LINE_METHOD_REST}})
+        stopBefore:
+          - '{{BEAT}}'
+          - '{{WS}}*{{LUAU_UNRESERVED_IDENTIFIER}}'
+          - '{{WS}}*\['
+          - '{{LUAU_LINE_WITHOUT_PICTURE_METHOD}}'
+
   # lookaround: `LuauComment` begins at the same comment, so this rule is tried before it, and what follows the comments on the line tells one that a member or an index goes on past from any other. Without the lookbehind it would begin at every comment before a table's `[key]`.
   LuauCommented:
     from: LuauChained

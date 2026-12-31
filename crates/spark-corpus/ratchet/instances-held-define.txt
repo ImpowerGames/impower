@@ -1,0 +1,4 @@
+keep-every-level-of-the-type-and-leave-out-a-define-one-of-the-629ba80f
+leave-out-a-define-of-another-type-held-under-its-own-name
+list-a-define-of-the-type-once-when-another-field-holds-it-too
+list-the-type-s-own-define-when-a-field-of-its-name-holds-anoth-50adcbe8

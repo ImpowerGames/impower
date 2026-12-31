@@ -598,7 +598,7 @@ scene start
 end
 ```
 
-`[[hide mia]]` removes Mia's entry, which plays its `@hide`, and leaves Sam's. `[[animate mia to center over 1s]]` moves only Mia's picture, and `[[animate sam with shake]]` shakes only Sam's. A layer's name reaches every entry in a cast that holds that layer: `[[animate portrait with shake]]` shakes them all, and `[[hide portrait]]` removes them all. A character with no entry on screen is left alone, as hiding an empty layer is.
+`[[hide mia]]` removes Mia's entry, which plays its `@hide`, and leaves Sam's. `[[animate mia to center over 1s]]` moves only Mia's picture, and `[[animate sam with shake]]` shakes only Sam's. A layer's name reaches every entry in a cast that holds that layer: `[[animate portrait with shake]]` shakes them all, and `[[hide portrait]]` removes them all. Written while a `[[hide]]` with an `over` or `after` is still fading a character's picture out, a plain `[[hide]]` takes its place, as [on a plain layer](./StyleProps.md#appearing-and-leaving): where the style of the picture or of the entry has a `@hide` that fades its opacity, that fade plays from the look the picture has at that moment, and otherwise the picture is hidden at once. A character with no entry on screen is left alone, as hiding an empty layer is.
 
 Each entry is its own layer for [framings](./Framings.md), so `[[mia@happy at left]]` frames only Mia's picture and `[[sam@calm at right]]` frames only Sam's. A framing moves the picture inside its own element, and a style places the element, so the two add up. A character keeps their framing in the cast: a later picture of Mia with no `at` stays at `left`, so a side written once lasts through every line after it. The framing changes only when a line writes `at` again for that character or moves them with `[[animate mia to right]]`, and it ends when the script hides the character or the layer, with `[[hide mia]]` or `[[hide portrait]]`. To put a character back at the default, write `at center`: the built-in `center` draws the same view as the default, centred at zoom 1. A plain layer outside a cast works differently, and a picture shown on it without `at` is at the default framing.
 
@@ -676,12 +676,12 @@ The built-in `stage` layout keeps its plain `portrait` slot. Write your own with
 ```sparkdown
 define character.RAFFLES {
   name = "Raffles"
-  avatar = "raffles_face"
+  avatar = image.raffles_face
 }
 
 define character.BUNNY {
   name = "Bunny"
-  avatar = "bunny_face"
+  avatar = image.bunny:face.smile
 }
 
 scene start
@@ -706,7 +706,7 @@ end
 - A line with no speaker shows as a small centred note with no bubble.
 - A menu's options show as replies in a strip under the thread. The strip keeps the height of one reply when it is empty, so the thread does not move when replies appear. Write the reply the player sends as a `[send]` line under its option, with the option's own text in brackets so it is not shown twice.
 
-A character's `avatar` names a picture, as `[[show portrait raffles_face]]` would, either quoted (`avatar = "raffles_face"`) or as the picture itself (`avatar = image.raffles_face`). A quoted name no picture has gets the warning "Cannot find image named `raffles_fcae`". A character with no `avatar` has an empty space where it would be, so their bubbles still line up with everyone else's.
+A character's `avatar` is a picture, written `image.` and the picture's name: `avatar = image.raffles_face` shows the picture `[[show portrait raffles_face]]` would. The picture's [options](./Portraits.md#writing-it-in-the-script) follow it, each after a colon, as in a script line: `avatar = image.bunny:face.smile` shows what `[[show portrait bunny:face.smile]]` would. A name no picture has gets the warning "Cannot find image named `raffles_fcae`", and an option the picture does not have gets the warning a script line gets. A picture with no options may also be written as its name in quotes (`avatar = "raffles_face"`). A character with no `avatar` has an empty space where it would be, so their bubbles still line up with everyone else's.
 
 `chat` is opened like any layout, and closed with `[[close chat]]`. While it is open it takes every line of dialogue and narration and every menu, so the text box does not show for them.
 

@@ -59,19 +59,19 @@ const outsideBanner = (id: string) => !id.includes("-banner-");
 
 describe("#clear empties the element it is written on, not others of its name (I-2732)", () => {
   const BANNER = `
-define config.ui {
+override config.ui {
   layouts_initial = { "textbox" }
 }
 
 replace layout textbox {
-  textbox {
+  talkbox {
     content #kind=title #clear { text }
     content #kind=action #clear { text }
   }
 }
 
 layout banner {
-  banner { content #kind=title { text } }
+  streamer { content #kind=title { text } }
 }
 
 scene start
@@ -101,16 +101,16 @@ end
   });
 
   const PICTURE = `
-define config.ui {
+override config.ui {
   layouts_initial = { "textbox" }
 }
 
 replace layout textbox {
-  textbox { portrait #clear { image } }
+  talkbox { portrait #clear { image } }
 }
 
 layout banner {
-  banner { portrait { image } }
+  streamer { portrait { image } }
 }
 
 scene start
@@ -142,19 +142,19 @@ end
 
   test("two #clear elements of one name in two layouts both empty at the next line, and a restore puts back neither", async () => {
     const { h, ui, beats } = await play(`
-define config.ui {
+override config.ui {
   layouts_initial = { "textbox" }
 }
 
 replace layout textbox {
-  textbox {
+  talkbox {
     content #kind=title #clear { text }
     content #kind=action #clear { text }
   }
 }
 
 layout banner {
-  banner { content #kind=title #clear { text } }
+  streamer { content #kind=title #clear { text } }
 }
 
 scene start
@@ -173,12 +173,12 @@ end
   });
 
   const ONE_LAYOUT = `
-define config.ui {
+override config.ui {
   layouts_initial = { "textbox" }
 }
 
 replace layout textbox {
-  textbox {
+  talkbox {
     content #kind=title #clear { text }
     caption { content #kind=title { text } }
     content #kind=action #clear { text }
@@ -229,12 +229,12 @@ end
     ["the unmarked one first", "content #kind=title { text }\n    content #kind=title #clear { text }", 1],
   ])("two sibling titles, %s: only the marked one empties at the next line", async (_, children, markedAt) => {
     const { h, ui, beats } = await play(`
-define config.ui {
+override config.ui {
   layouts_initial = { "textbox" }
 }
 
 replace layout textbox {
-  textbox {
+  talkbox {
     content #kind=action #clear { text }
     ${children}
   }
@@ -283,12 +283,12 @@ component banner {
   frame { slot }
 }
 
-define config.ui {
+override config.ui {
   layouts_initial = { "textbox" }
 }
 
 replace layout textbox {
-  textbox {
+  talkbox {
     content #kind=action #clear { text }
     banner() { content #kind=title #clear { text } }
   }
@@ -308,12 +308,12 @@ component banner {
   frame { ${element} { ${leaf} } }
 }
 
-define config.ui {
+override config.ui {
   layouts_initial = { "textbox" }
 }
 
 replace layout textbox {
-  textbox {
+  talkbox {
     ${element} #clear { ${leaf} }
     content #kind=action #clear { text }
     banner()
@@ -344,20 +344,20 @@ end
 
   test("a #clear on an input widget empties its text at the next line", async () => {
     const { h, ui, beats } = await play(`
-define config.ui {
+override config.ui {
   layouts_initial = { "textbox" }
 }
 
 replace layout textbox {
-  textbox {
-    checkbox.badge #clear "Heading"
+  talkbox {
+    checkbox.badge_look #clear "Heading"
     content #kind=action #clear { text }
   }
 }
 ${SCENE}`);
-    const marked = (ui.textElements("badge") as any[]).find((el) => el.name === "checkbox badge");
+    const marked = (ui.textElements("badge_look") as any[]).find((el) => el.name === "checkbox badge_look");
     expect(marked).toBeDefined();
-    const atNextLine = ["badge", "checkbox badge"].flatMap((target) =>
+    const atNextLine = ["badge_look", "checkbox badge_look"].flatMap((target) =>
       emptied(ui, h.messages.slice(beats[1]), "ui/write-text", target),
     );
     expect(atNextLine).toContain(marked.id);
@@ -367,12 +367,12 @@ ${SCENE}`);
     const { h, ui, beats } = await play(`
 store items = {1, 2}
 
-define config.ui {
+override config.ui {
   layouts_initial = { "textbox" }
 }
 
 replace layout textbox {
-  textbox {
+  talkbox {
     content #kind=action #clear { text }
     for n in items do
       content #kind=title #clear { text }
@@ -387,12 +387,12 @@ ${SCENE}`);
 
   test("an edited program's #clear marks replace the first program's", async () => {
     const layout = (mark: string) => `
-define config.ui {
+override config.ui {
   layouts_initial = { "textbox" }
 }
 
 replace layout textbox {
-  textbox {
+  talkbox {
     content #kind=action #clear { text }
     content #kind=title${mark} { text }
   }

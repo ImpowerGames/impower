@@ -4,9 +4,9 @@ import { createHarness, flushMicrotasks } from "./harness/uiTestHarness";
 import { seconds, wire } from "./harness/wireMessages";
 import { partsOf } from "../harness/markedParts";
 
-const DECLARATIONS = `define animation {
-  show = { timing = { delay = 0.5 } }
-  hide = { timing = { delay = 1.25 } }
+const DECLARATIONS = `override animation {
+  declare show = { timing = { delay = 0.5 } }
+  declare hide = { timing = { delay = 1.25 } }
 }
 define animation.slow_in {
   keyframes { { opacity = "0" }, { opacity = "1" } }
@@ -29,8 +29,8 @@ define transition.only_out {
 replace layout stage {
   backdrop { image }
 }
-layout main {
-  textbox { content #kind=dialogue #clear { text } }
+replace layout main {
+  talkbox { content #kind=dialogue #clear { text } }
 }
 layout menu {
   slot { inventory | other }

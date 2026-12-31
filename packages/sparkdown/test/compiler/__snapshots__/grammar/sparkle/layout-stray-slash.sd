@@ -1,4 +1,4 @@
-layout main {
+replace layout main {
   // own line
   //glued {name} text
   text "Hi" // tail

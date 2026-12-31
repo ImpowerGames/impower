@@ -15,12 +15,12 @@ const BOX = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 100 100" width
 
 const FILES = [{ uri: "inmemory:///ui_box.svg", type: "image", name: "ui_box", ext: "svg", data: BOX }];
 
-const source = (blocks: string) => `define config.ui {
+const source = (blocks: string) => `override config.ui {
   layouts_initial = { }
 }
 
 replace layout textbox {
-  textbox {
+  talkbox {
     box { image }
     body {
       slot { dialogue | action | title | heading | transitional | exchange | talk }

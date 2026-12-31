@@ -8,10 +8,10 @@ type Position = { line: number; character: number };
 type Published = {
   uri: string;
   version?: number;
-  diagnostics: { range: { start: Position; end: Position }; message: string | { value: string } }[];
+  diagnostics: { range: { start: Position; end: Position }; code?: unknown }[];
 };
 
-const LAYOUT = 'layout form {\n  text "Hi"\n}\n';
+const LAYOUT = 'layout sheet {\n  text "Hi"\n}\n';
 const AFTER = "scene start\n  Go.\nend\n";
 const OUTSIDE = `if true then\nend\n${LAYOUT}${AFTER}`;
 const INSIDE = `if true then\n${LAYOUT}end\n${AFTER}`;
@@ -41,11 +41,11 @@ async function open(text: string) {
         .at(-1);
     await vi.waitFor(() => expect(latest()?.version).toBe(version), { timeout: 20_000 });
     return latest()!
-      .diagnostics.map(({ range, message }) => ({
+      .diagnostics.map(({ range, code }) => ({
         at: `${range.start.line}:${range.start.character}-${range.end.line}:${range.end.character}`,
-        message: typeof message === "string" ? message : message.value,
+        code,
       }))
-      .filter(({ message }) => message.includes("layout"));
+      .filter(({ code }) => code !== "top-level-statement");
   };
   const opened = await about(1, () =>
     workspace.openTextDocument({ textDocument: { uri: MAIN, languageId: "sparkdown", version: 1, text } }),
@@ -57,7 +57,7 @@ describe("the language server publishes one error for a declaration in a story b
   it("shows it on the keyword, and follows the declaration out of the block and back", async () => {
     const error = {
       at: "1:0-1:6",
-      message: "'layout' is a top-level declaration and cannot be written inside an if block",
+      code: "declaration-inside-if-block",
     };
     const { workspace, about, opened } = await open(INSIDE);
     expect(opened).toEqual([error]);

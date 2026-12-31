@@ -295,7 +295,7 @@ Runs the function or scene `name` to its return, on top of whatever the story is
 
 - **Returns:** `values`, a copy of every value returned; `diagnostics`, the warnings raised; `conditions`, `draws` and `ambientReads`, as for a run. A reference to a scene or label returned as a value of its own comes back as text, `-> ` followed by its qualified name, where one inside a returned table is left out as the copy rules say. A function value that names nothing the program defines, as one a save or an update carried after its function was removed, is no such reference: it is a function, and comes back as one.
 - **Fails:** `unknownFunction`; `paused`, when the story is inside a line; `raised`, with `diagnostics`, the warnings and last the error, and with `conditions`, `draws` and `ambientReads`, what the call did before the error.
-- **After `raised`:** the story is `stopped`, as after an error in a run, and what the call wrote stays written.
+- **After `raised`:** the story is `stopped`, as after an error in a run, with no menu, and `previous` is what it was before the call. What the call wrote stays written.
 
 #### `standing()`
 
@@ -385,7 +385,7 @@ Declared in `VmSnapshots.ts`.
 
 #### `capture(kind)`
 
-Captures the story as it stands, in any status, and returns the snapshot's id. A `keyframe` holds the whole story. A `delta` holds what changed since the snapshot the story was last captured as or restored to, and needs that snapshot. When there is no such snapshot, or the chain of deltas behind it has reached the VM's limit, a request for a delta captures a keyframe. `snapshotNeeds` tells which was captured: a keyframe needs nothing.
+Captures the story as it stands, in any status, and returns the snapshot's id. A `keyframe` holds the whole story. A `delta` holds what changed since the snapshot the story was last captured as or restored to, and needs that snapshot. Once that snapshot is let go, a delta holds what changed since the newest one behind it that is still kept, and needs that one. When there is none, or the chain of deltas behind it has reached the VM's limit, a request for a delta captures a keyframe. `snapshotNeeds` tells which was captured: a keyframe needs nothing.
 
 #### `captureBeat(kind)`
 
@@ -579,7 +579,7 @@ The variables of `{ kind: "globals" }`, every global, or of `{ kind: "frame", th
 The name to show for a function value, written as the author writes a reference to it. A closure is named by the function it runs.
 
 - A reference to a scene, branch or label is `-> ` followed by its qualified name, as `call` returns one.
-- A function of the program is its qualified name, such as `helper`, or `outer.inner` for a function or `local function` declared inside another, unless a part of that name holds a `$`: only a name the compiler generated does (see [Generated names](binary-program.md#generated-names)), as for a function written inline or declared as a table's field (`function t.m()`), and such a function has no name.
+- A function of the program is its qualified name, such as `helper`, or `outer.inner` for a function or `local function` declared inside another, unless a part of that name holds a `$`: only a name the compiler generated does (see [Generated names](binary-program.md#generated-names)), as for a function written inline or declared as a table's field (`function t.m()`), and such a function has no name here. A field's function stays without one though `tostring` shows it by the field (`function: outer.m`), because an author writes no reference as `outer.m`, and two functions of one field name would be one name.
 - A function a `run` file declares is qualified by the file's name in place of the wrapper the compiler makes for the file, so `greet` in `helper.sdm` is `helper.greet`, as `tostring` of the function gives it.
 - A library function is the name the library gives it, such as `math.floor` or `tostring`. A string method reached through a string, as `("x").sub`, is the string library's, `string.sub`.
 - A function value that names nothing the program defines, as one a save or an update carried after its function, scene, branch, label or `run` file was removed, has no name. Neither has a closure whose function is no longer a function of the program.
@@ -852,7 +852,7 @@ A snapshot captured while the story is `paused` restores into the same line, so 
 
 **Decision:** the VM calls `Host.progress` once in every 1,024 instructions, in every operation that runs the script, with the address it is at. `call`, `callTracked` and the declarations take no limit.
 
-**Reason:** a function of the host belongs to one VM, so a worker running several stories hears each from its own host, with no listener shared by the worker that has to find its story by object identity or be switched off around a compile. A binding that runs for a second and returns still completes, which a step limit on a call could not allow, since a call cannot be picked up where it stopped. What to do about one that never returns is decided outside the VM, by whoever owns the thread it runs on: the web player's watchdog declares a hang after three seconds of busy notices (`WorkerWatchdog.ts:7-29`).
+**Reason:** a function of the host belongs to one VM, so a worker running several stories hears each from its own host, with no listener shared by the worker that has to find its story by object identity or be switched off around a compile. A binding that runs for a second and returns still completes, which a step limit on a call could not allow, since a call cannot be picked up where it stopped. What to do about one that never returns is decided outside the VM, by whoever owns the thread it runs on: the web player's watchdog declares a hang after three seconds of busy notices (`WorkerWatchdog.ts:7-29`), and the worker's count of busy time starts again whenever a route replay has passed another step of its route (`watchExecution.ts`), so a long replay that moves is not taken for a loop.
 
 **Alternative:** limits on calls and on the declarations, with the caller reading its clock between slices, which cannot tell a long call from a runaway one and ends both.
 

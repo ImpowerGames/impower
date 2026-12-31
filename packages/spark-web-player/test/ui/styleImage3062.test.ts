@@ -22,7 +22,7 @@ const SOURCE = `define character.HERO {
   name = "HERO"
 }
 
-layout main {
+replace layout main {
   box { image }
   tray { image }
   label #image=ui_box:shape.action { image }
@@ -99,6 +99,20 @@ describe("the player reports a style's `image` (#3062)", () => {
     expect(element(h, "label").style.getPropertyValue("--image")).toBe('"ui_box:shape.action"');
   });
 
+  test("an element in a page that waits to come in reports its value once the page is in (I-4917)", async () => {
+    const { h, reports } = await open();
+    const box = element(h, "box");
+    box.setAttribute("data-swap-state", "waiting");
+    h.overlay.setAttribute("data-showing", "action");
+    await read(h);
+    expect(named(h, reports).map(([name]) => name)).not.toContain("box");
+    box.removeAttribute("data-swap-state");
+    h.overlay.removeAttribute("data-showing");
+    await read(h);
+    await read(h);
+    expect(named(h, reports).filter(([name]) => name === "box")).toEqual([["box", "ui_box"]]);
+  });
+
   test("each element that holds an `image` reports the value its style gives it, once", async () => {
     const { h, reports } = await open();
     await read(h);
@@ -131,11 +145,11 @@ describe("the player reports a style's `image` (#3062)", () => {
       return [...(h.ui as any)._imageHolders].map((holder: HTMLElement) => holder.classList[0]).sort();
     };
     expect(await watched(SOURCE)).toEqual(["box", "label", "plain", "tray"]);
-    expect(await watched(`layout main {\n  box { image }\n  other { image }\n}\n\ndefine style.box {\n  opacity = 0.5\n}\n\nscene start\n  Hello.\nend\n`)).toEqual([]);
+    expect(await watched(`replace layout main {\n  box { image }\n  other { image }\n}\n\ndefine style.box {\n  opacity = 0.5\n}\n\nscene start\n  Hello.\nend\n`)).toEqual([]);
   });
 
   test("starts reading a standing holder once an update marks it", async () => {
-    const h = createDOMHarness(`layout main {\n  other { image }\n}\n\nscene start\n  Hello.\nend\n`, 0, { files: FILES, autoOpenAll: false });
+    const h = createDOMHarness(`replace layout main {\n  other { image }\n}\n\nscene start\n  Hello.\nend\n`, 0, { files: FILES, autoOpenAll: false });
     await h.ready;
     await flushMicrotasks(10);
     const ui = h.ui as any;
@@ -153,7 +167,7 @@ describe("the player reports a style's `image` (#3062)", () => {
   });
 
   test("a standing holder an update marks reports its picture, and reports it again when marked anew", async () => {
-    const h = createDOMHarness(`layout main {\n  badge { image }\n}\n\nscene start\n  Hello.\nend\n`, 0, { files: FILES, autoOpenAll: false });
+    const h = createDOMHarness(`replace layout main {\n  badge { image }\n}\n\nscene start\n  Hello.\nend\n`, 0, { files: FILES, autoOpenAll: false });
     await h.ready;
     await flushMicrotasks(10);
     const ui = h.ui as any;
@@ -187,7 +201,7 @@ describe("the player reports a style's `image` (#3062)", () => {
   });
 
   test("stops reading a reused holder once a reconcile removes its mark", async () => {
-    const h = createDOMHarness(`layout main {\n  box #image=ui_box { image }\n}\n\nscene start\n  Hello.\nend\n`, 0, { files: FILES, autoOpenAll: false });
+    const h = createDOMHarness(`replace layout main {\n  box #image=ui_box { image }\n}\n\nscene start\n  Hello.\nend\n`, 0, { files: FILES, autoOpenAll: false });
     await h.ready;
     await flushMicrotasks(10);
     const ui = h.ui as any;
@@ -323,12 +337,12 @@ describe("a line whose condition changes a style's `image` (#3062)", () => {
   name = "HERO"
 }
 
-define config.ui {
+override config.ui {
   layouts_initial = { }
 }
 
 replace layout textbox {
-  textbox {
+  talkbox {
     box { image }
     body {
       slot { dialogue | action | title | heading | transitional | exchange }

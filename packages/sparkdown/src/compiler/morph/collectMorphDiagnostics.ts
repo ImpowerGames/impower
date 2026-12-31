@@ -1,10 +1,12 @@
 import type { SourceSpan } from "../lower/define/structSource";
 import { KIND_DEFAULTS } from "../syntax/amendSyntax";
 import type { VariableLookup } from "../syntax/contextEntries";
-import { IGNORED_LIST_FIELD_CODE, KEYFRAMES_MIXED_CODE } from "../types/diagnosticTypes";
+import { report } from "../diagnostics/defineDiagnostics.ts";
+import structDiagnostics from "../lower/define/structSource.diagnostics.ts";
 import type { MorphProgramChannel } from "../../morph/types";
 import { definedMorphs, type DefinedMorph, type DefinedMorphs } from "./morphAmendments";
 import { bindMorph, morphImages, morphLooks, type MorphBinding } from "./bindMorph";
+import diagnostics from "./collectMorphDiagnostics.diagnostics.ts";
 import { isChangeMorph } from "./morphSchema";
 import { validateMorphDefaults } from "./validateMorph";
 import { ambiguityIssues, coverageIssues, keyframeStateIssues } from "./morphCoverageWarnings";
@@ -208,12 +210,7 @@ function evaluateMorphIssues(state: MorphRunState, morph: WrittenMorph, input: E
         })),
   ];
   if (parentSpan && parentName && ancestors[0]?.name !== parentName) {
-    issues.push({
-      from: parentSpan.from,
-      to: parentSpan.to,
-      severity: "warning",
-      message: `No morph named \`${parentName}\` to inherit from; this morph inherits only the builtin defaults.`,
-    });
+    issues.push({ from: parentSpan.from, to: parentSpan.to, report: report(diagnostics["unknown-morph-parent"], { name: parentName }) });
   }
   return issues;
 }
@@ -254,8 +251,8 @@ function withdrawnFromChangeMorph(morph: WrittenMorph): WithdrawnDiagnostic[] {
   const source = keyframes && typeof keyframes === "object" ? morph.own.sources.get(keyframes) : undefined;
   const at = ({ from, to }: SourceSpan, code: string) => ({ uri: morph.uri, from, to, code });
   return [
-    ...(source?.mixed?.reported ? [at(source.mixed.span, KEYFRAMES_MIXED_CODE)] : []),
-    ...(source?.ignored ?? []).map((span) => at(span, IGNORED_LIST_FIELD_CODE)),
+    ...(source?.mixed?.reported ? [at(source.mixed.span, structDiagnostics["keyframes-mixed"].code)] : []),
+    ...(source?.ignored ?? []).map(({ span, code }) => at(span, code)),
   ];
 }
 

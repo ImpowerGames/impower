@@ -18,8 +18,8 @@ define synth.raffles {
   }
 }
 
-layout main {
-  textbox {
+replace layout main {
+  talkbox {
     speakerinfo {
       speakername #clear {
         text
@@ -89,7 +89,7 @@ describe("a cue that is one of a character's aliases (#2282)", () => {
 
   test("an alias every character inherits from the character define is a unique alias of the one character that inherits it", async () => {
     const h = createHarness(
-      `define character {\n  aliases = { "MASK" }\n}\n\ndefine character.raffles {\n  name = "RAFFLES"\n}\n\n\nscene start\n  MASK:\n    Hello.\nend\n`,
+      `override character {\n  aliases = { "MASK" }\n}\n\ndefine character.raffles {\n  name = "RAFFLES"\n}\n\n\nscene start\n  MASK:\n    Hello.\nend\n`,
     );
     await h.ready;
     h.jumpToFlow("start");

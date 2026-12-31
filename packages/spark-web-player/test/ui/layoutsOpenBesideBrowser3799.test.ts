@@ -63,7 +63,7 @@ const TO_SPEECH = `${NARRATION}
 ${LONG_SPEECH}`;
 
 const MENU = (line: string, extra = "") => `${PEOPLE}
-define config.ui {
+override config.ui {
   layouts_initial = { "main", "menu/pause" }
 }
 
@@ -87,7 +87,7 @@ layout bag {
   carried { text "Bag" }
 }
 
-override style.menu {
+define style.menu {
   position = "absolute"
   inset = "0"
 }
@@ -241,7 +241,7 @@ const both = (moments: Moment[], old: string, next: string) =>
   });
 
 const OVER = (lines: string, extra = "") => `${PEOPLE}
-layout main {
+replace layout main {
   content #kind=action #clear { text }
 }
 
@@ -276,7 +276,7 @@ end
 `;
 
 const HANDSET = `${PEOPLE}
-layout main {
+replace layout main {
   content #kind=action #clear { text }
 }
 
@@ -431,23 +431,23 @@ override style.action { position = "absolute" inset = "0" }`;
   test("a layout written with `replace` over a built-in one leaves and arrives as the built-in one does", async () => {
     const extra = `replace layout action {
   content #clear { text }
-  badge { text "!" }
+  ribbon { text "!" }
 }
 
-define style.badge {
+define style.ribbon {
   position = "absolute"
   top = "4px"
   right = "4px"
 }
 `;
     await inPage(BUILTIN({ lines: `${TO_SPEECH}\n${NARRATION}`, extra }), async (page) => {
-      const moments = await call<Moment[]>(page, "press", [".action > .content", ".badge", ".dialogue > .content"], 1100);
-      for (const selector of [".action > .content", ".badge"]) {
+      const moments = await call<Moment[]>(page, "press", [".action > .content", ".ribbon", ".dialogue > .content"], 1100);
+      for (const selector of [".action > .content", ".ribbon"]) {
         stands(leaving(moments, selector), moments[0]!.seen[selector]![0]!, selector);
       }
-      const back = await call<Moment[]>(page, "press", [".action > .content", ".badge", ".dialogue > .content"], 1100);
+      const back = await call<Moment[]>(page, "press", [".action > .content", ".ribbon", ".dialogue > .content"], 1100);
       stands(leaving(back, ".dialogue > .content"), back[0]!.seen[".dialogue > .content"]![0]!, "the old words");
-      for (const selector of [".action > .content", ".badge"]) {
+      for (const selector of [".action > .content", ".ribbon"]) {
         stands(staying(after(back, ".dialogue > .content"), selector), back.at(-1)!.seen[selector]![0]!, selector);
       }
     });

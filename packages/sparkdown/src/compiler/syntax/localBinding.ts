@@ -3,7 +3,7 @@ import { ancestorMatching, childrenOf, findChildByName, firstEndingAtOrAfter, in
 import { nodeNameSet } from "./ruleNames";
 import { EXPLICIT, VARIABLE_DEFINITION_NAMES, isBareDeclarationTarget, valueListAssignmentName } from "./declarations";
 import { isExplicitRuleName, luauNameAtStart } from "./ruleNames";
-import { VALUE_EXPECTED_TOKENS } from "./luauTreeHelpers";
+import { pictureReferenceAround, VALUE_EXPECTED_TOKENS } from "./luauTreeHelpers";
 import { getLocalScope, LOCAL_SCOPE_NODES, localModifiers, type LocalScope } from "./localScopes";
 
 type Read = (from: number, to: number) => string;
@@ -363,7 +363,7 @@ export class LocalBindings {
     ) {
       node = node.parent;
     }
-    if (!node || node.from !== at) return null;
+    if (!node || node.from !== at || pictureReferenceAround(node)) return null;
     const own = this.ownDeclaration(node);
     if (own !== undefined) return own?.from ?? null;
     return this.bindingAround(node, this.text(node), at);

@@ -6,6 +6,8 @@
 
 use alloc::vec::Vec;
 use core::fmt;
+use core::iter;
+use core::mem;
 use core::ops::{Deref, DerefMut};
 
 use super::arena::Key;
@@ -54,20 +56,27 @@ impl fmt::Display for HostFieldError {
 
 impl core::error::Error for HostFieldError {}
 
-/// A table of a heap: the version it holds now, which lists its last write is on, and the keys of the fields the host wrote in it.
+/// A table of a heap: the version it holds now, the versions of it that are retained, which lists its last write is on, and the keys of the fields the host wrote in it.
 #[derive(Clone, Debug)]
 pub(super) struct TableSlot {
     pub(super) version: TableVersionId,
+    pub(super) retained: Vec<TableVersionId>,
     pub(super) noted: Noted,
     pub(super) host: Vec<Value>,
 }
 
-/// One state of one table, and who holds it.
+impl TableSlot {
+    /// Every version of the table: the one it holds now, and each one that is retained, which can be the same.
+    pub(super) fn versions(&self) -> impl Iterator<Item = TableVersionId> + '_ {
+        iter::once(self.version).chain(self.retained.iter().copied())
+    }
+}
+
+/// One state of one table, and how many holds it has beside that of a table that holds it now.
 #[derive(Clone, Debug)]
 pub(super) struct Version {
     pub(super) state: Table,
-    pub(super) owner: TableId,
-    current: bool,
+    owner: TableId,
     retained: u32,
 }
 
@@ -110,18 +119,18 @@ impl Heap {
         self.owe(table.bytes().saturating_add(SLOT_BYTES * 2));
         let id = TableId(self.tables.insert(TableSlot {
             version: TableVersionId(Key::NONE),
+            retained: Vec::new(),
             noted: Noted::default(),
             host: Vec::new(),
         }));
         let version = TableVersionId(self.versions.insert(Version {
             state: table,
             owner: id,
-            current: true,
             retained: 0,
         }));
         if let Some(slot) = self.tables.get_mut(id.0) {
             slot.version = version;
-            self.changes.touched_table(id, &mut slot.noted);
+            self.changes.made_table(id, &mut slot.noted);
         }
         id
     }
@@ -171,6 +180,17 @@ impl Heap {
         self.written_as(table, Changes::touched_table)
     }
 
+    /// The table that a line is shown from, to join the line in it.
+    ///
+    /// It is handed out as [`Heap::table_mut`] hands one out, and the next snapshot and the write summary hear of the write. The changed set does not, since showing a line changes nothing that a caller shows.
+    ///
+    /// # Errors
+    ///
+    /// Those of [`Heap::table_mut`].
+    pub fn line_table_mut(&mut self, table: TableId) -> Result<TableMut<'_>, WriteError> {
+        self.written_as(table, Changes::line_wrote_table)
+    }
+
     /// A table to write, whose write `note` tells the lists of.
     fn written_as(
         &mut self,
@@ -194,8 +214,6 @@ impl Heap {
     /// Writes one field in which the host publishes its own state to the script: `value` under `key`, where nil removes the field.
     ///
     /// The write is the host's and no part of the story. It is made in every version of the table, the one it holds now and each one that is retained, so every version agrees on the field and giving the table an earlier version back does not undo it. A frozen table takes it, and neither the next snapshot nor the write summary hears of it. The changed set does. The key is remembered as one of the host's, and [`Heap::host_keys`] lists it for whoever writes a table out and has to leave the host's fields behind.
-    ///
-    /// The write looks through every version the pool holds, which suits a field the host writes now and then.
     ///
     /// ```
     /// use spark_vm::heap::{Heap, Table};
@@ -225,16 +243,17 @@ impl Heap {
         key: Value,
         value: Value,
     ) -> Result<(), HostFieldError> {
-        if !self.tables.contains(table.0) {
-            return Err(HostFieldError::Stale);
-        }
+        let slot = self.tables.get(table.0).ok_or(HostFieldError::Stale)?;
         if let Some(error) = key_error(key) {
             return Err(HostFieldError::Table(error));
         }
+        self.host_writes = self.host_writes.saturating_add(1);
         let mut refused = None;
         let mut grown: usize = 0;
-        let versions = self.versions.iter_mut();
-        for (_, version) in versions.filter(|(_, version)| version.owner == table) {
+        for version in slot.versions() {
+            let Some(version) = self.versions.get_mut(version.0) else {
+                continue;
+            };
             let before = version.state.bytes();
             refused = refused.or(version.state.set(key, value).err());
             grown = grown.saturating_add(version.state.bytes().saturating_sub(before));
@@ -253,6 +272,11 @@ impl Heap {
     #[must_use]
     pub fn host_keys(&self, table: TableId) -> Option<&[Value]> {
         self.tables.get(table.0).map(|slot| slot.host.as_slice())
+    }
+
+    /// How often the host wrote a field, which changes what snapshots hold as well.
+    pub(crate) const fn host_writes(&self) -> u64 {
+        self.host_writes
     }
 
     /// A table's length as `#` gives it, or `None` when the id names no table the heap holds.
@@ -305,7 +329,7 @@ impl Heap {
 
     /// Holds a version for the caller, as a snapshot holds what each table held when it was captured: the version stays as it is, and is kept until [`Heap::release_version`] ends the hold. `false` when the id names no version the pool holds.
     ///
-    /// Each retain is ended by one release. A retained version is a root of the heap's own: a collection keeps it, everything it refers to and the table it is a version of, so that the table is there to be given the version back.
+    /// Each retain is ended by one release. A retained version is part of its table: a collection that reaches the table keeps the version and everything it refers to, whichever version the table holds then, so [`Heap::return_to`] finds it whole. A table that nothing reaches is freed with every version of it, since nothing could tell what it is given back.
     ///
     /// ```
     /// use spark_vm::heap::{Heap, Table};
@@ -332,51 +356,78 @@ impl Heap {
             return false;
         };
         held.retained = held.retained.saturating_add(1);
+        if held.retained == 1
+            && let Some(slot) = self.tables.get_mut(held.owner.0)
+        {
+            slot.retained.push(version);
+        }
         true
     }
 
     /// Ends one hold that [`Heap::retain_version`] began, and frees the version when no table holds it and no other hold is left. A version that is not retained, or a stale id, is left alone.
     pub fn release_version(&mut self, version: TableVersionId) {
-        if let Some(held) = self.versions.get_mut(version.0) {
-            held.retained = held.retained.saturating_sub(1);
-            self.free_unheld(version);
+        let Some(held) = self.versions.get_mut(version.0) else {
+            return;
+        };
+        held.retained = held.retained.saturating_sub(1);
+        if held.retained > 0 {
+            return;
         }
-    }
-
-    /// Every version that is retained, which a collection keeps as a root.
-    pub(super) fn retained_versions(&self) -> impl Iterator<Item = TableVersionId> + '_ {
-        let retained = self.versions.iter().filter(|(_, held)| held.retained > 0);
-        retained.map(|(key, _)| TableVersionId(key))
-    }
-
-    /// Ends a table's hold on the version it held, as when the table is freed.
-    pub(super) fn drop_current(&mut self, version: TableVersionId) {
-        if let Some(held) = self.versions.get_mut(version.0) {
-            held.current = false;
-            self.free_unheld(version);
-        }
-    }
-
-    /// Frees a version that nothing holds.
-    fn free_unheld(&mut self, version: TableVersionId) {
-        let unheld = |held: &Version| !held.current && held.retained == 0;
-        if self.versions.get(version.0).is_some_and(unheld) {
+        let Some(slot) = self.tables.get_mut(held.owner.0) else {
+            return;
+        };
+        slot.retained.retain(|retained| *retained != version);
+        if slot.version != version {
             self.versions.remove(version.0);
         }
+    }
+
+    /// Gives a table back what it held as `version`, one of its versions that is retained: the table is the same table, and holds that version from now on. The version it held is freed where nothing retained it. `false`, with nothing done, when the table or the version is stale, or the version is another table's.
+    ///
+    /// No list hears of it: it is what a restore does, and a restore is no write of the story's or of the host's.
+    ///
+    /// ```
+    /// use spark_vm::heap::{Heap, Table};
+    /// use spark_vm::value::Value;
+    ///
+    /// let mut heap = Heap::new();
+    /// let table = heap.new_table(Table::new());
+    /// let captured = heap.version_of(table).ok_or("no table")?;
+    /// heap.retain_version(captured);
+    /// heap.table_mut(table)?.set(Value::Number(1.0), Value::Bool(true))?;
+    ///
+    /// assert!(heap.return_to(table, captured));
+    ///
+    /// let held = heap.table(table).map(|table| table.get(Value::Number(1.0)));
+    /// assert_eq!(held, Some(Value::Nil));
+    /// assert_eq!(heap.counts().versions, 1);
+    /// # Ok::<(), Box<dyn std::error::Error>>(())
+    /// ```
+    pub fn return_to(&mut self, table: TableId, version: TableVersionId) -> bool {
+        let owned = self.versions.get(version.0);
+        if owned.is_none_or(|held| held.owner != table) {
+            return false;
+        }
+        let Some(slot) = self.tables.get_mut(table.0) else {
+            return false;
+        };
+        let left = mem::replace(&mut slot.version, version);
+        if left != version && !slot.retained.contains(&left) {
+            self.versions.remove(left.0);
+        }
+        true
     }
 
     /// The version of a table that the story may write: its current one where no one retained it, and otherwise a copy that becomes its current one.
     fn own_version(&mut self, table: TableId) -> Option<TableVersionId> {
         let current = self.version_of(table)?;
-        let held = self.versions.get_mut(current.0)?;
+        let held = self.versions.get(current.0)?;
         if held.retained == 0 {
             return Some(current);
         }
-        held.current = false;
         let copy = Version {
             state: held.state.clone(),
             owner: table,
-            current: true,
             retained: 0,
         };
         self.owe(copy.state.bytes().saturating_add(SLOT_BYTES));
@@ -485,7 +536,7 @@ mod tests {
     }
 
     #[test]
-    fn a_retained_version_is_a_root_with_its_table_and_everything_it_refers_to() {
+    fn a_retained_version_is_kept_with_everything_it_refers_to_for_as_long_as_its_table_is() {
         let mut heap = Heap::new();
         let score = Value::String(heap.intern(b"score"));
         let child = table_holding(&mut heap, 2.0);
@@ -496,7 +547,7 @@ mod tests {
         heap.retain_version(captured);
         set(&mut heap, table, 3.0).unwrap();
 
-        assert_eq!(heap.collect(&()), 0);
+        assert_eq!(heap.collect(&Value::Table(table)), 0);
 
         assert_eq!(Value::String(heap.intern(b"score")), score);
         let then = heap.version(captured).unwrap();
@@ -504,9 +555,57 @@ mod tests {
         assert_eq!(held(&heap, child), Some(Value::Number(2.0)));
         assert_eq!(held(&heap, table), Some(Value::Number(3.0)));
 
-        heap.release_version(captured);
         assert_eq!(heap.collect(&()), 3);
         assert_eq!(heap.counts().versions, 0);
+        assert!(heap.version(captured).is_none());
+        heap.release_version(captured);
+    }
+
+    #[test]
+    fn a_table_is_given_back_an_earlier_version_and_forks_it_again_when_it_is_next_written() {
+        let mut heap = Heap::new();
+        let table = table_holding(&mut heap, 1.0);
+        let first = heap.version_of(table).unwrap();
+        heap.retain_version(first);
+        set(&mut heap, table, 2.0).unwrap();
+        let second = heap.version_of(table).unwrap();
+        heap.retain_version(second);
+        set(&mut heap, table, 3.0).unwrap();
+        heap.take_dirty();
+
+        assert!(heap.return_to(table, first));
+
+        assert_eq!(held(&heap, table), Some(Value::Number(1.0)));
+        assert_eq!(heap.counts().versions, 2);
+        assert!(heap.take_dirty().tables.is_empty());
+
+        set(&mut heap, table, 4.0).unwrap();
+        assert!(heap.return_to(table, second));
+        assert_eq!(held(&heap, table), Some(Value::Number(2.0)));
+        assert!(heap.return_to(table, first));
+        assert_eq!(held(&heap, table), Some(Value::Number(1.0)));
+
+        heap.release_version(second);
+        heap.release_version(first);
+        assert_eq!(held(&heap, table), Some(Value::Number(1.0)));
+        assert_eq!(heap.counts().versions, 1);
+    }
+
+    #[test]
+    fn a_table_is_given_back_no_version_of_another_and_none_that_was_freed() {
+        let mut heap = Heap::new();
+        let table = table_holding(&mut heap, 1.0);
+        let other = table_holding(&mut heap, 2.0);
+        let of_other = heap.version_of(other).unwrap();
+        let freed = heap.version_of(table).unwrap();
+        heap.retain_version(freed);
+        set(&mut heap, table, 3.0).unwrap();
+        heap.release_version(freed);
+
+        assert!(!heap.return_to(table, of_other));
+        assert!(!heap.return_to(table, freed));
+
+        assert_eq!(held(&heap, table), Some(Value::Number(3.0)));
     }
 
     #[test]

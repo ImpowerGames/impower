@@ -21,8 +21,8 @@ replace layout stage {
     image
   }
 }
-layout main {
-  textbox {
+replace layout main {
+  talkbox {
     content #kind=dialogue #clear {
       text
     }

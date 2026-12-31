@@ -245,7 +245,7 @@ describe("a stream marked `#clear` (I-3756)", () => {
       return { shown: shown(h), entries: started(h) };
     };
     expect(await texts(phone("#clear"))).toEqual({ shown: "", entries: ["well?"] });
-    expect(await texts(phone("#clear", PLAIN, "choices { choice { text } }"))).toEqual({ shown: "", entries: [] });
+    expect(await texts(phone("#clear", PLAIN, "options { choice { text } }"))).toEqual({ shown: "", entries: [] });
   });
 });
 

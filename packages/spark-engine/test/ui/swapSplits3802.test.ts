@@ -40,7 +40,7 @@ describe("a leaving motion written across an element's styles (#3802)", () => {
     const h = await begin(`${NO_BOX}
 store shown = false
 
-define style.card {
+define style.tile {
   opacity = 1
   transition = "opacity 0.4s"
 }
@@ -50,8 +50,8 @@ define style.fading {
   (@hide) { opacity = 0 }
 }
 
-layout main {
-  spot #swap=wait {${ONE("plate.card.fading", "badge.card.fading")}
+replace layout main {
+  spot #swap=wait {${ONE("plate.tile.fading", "badge.tile.fading")}
   }
   caption #clear { text }
 }
@@ -92,7 +92,7 @@ describe("one request for elements of more than one waiting group (#3802)", () =
 store shown = false
 ${fades("badge", "moon", "plate", "lamp")}
 
-layout main {
+replace layout main {
   spot #swap=wait {${ONE("plate", "badge.lit")}
   }
   side #swap=wait {${ONE("lamp", "moon.lit")}
@@ -138,7 +138,7 @@ store shown = false
 ${fades("badge", "plate")}
 ${look("inner")}
 ${look("outer")}
-layout main {
+replace layout main {
   outer { image }
   spot #swap=wait {
     if shown then
@@ -189,7 +189,7 @@ describe("one write for an element in each of two waiting groups (#3802)", () =>
 store shown = false
 ${fades("badge", "moon", "plate", "lamp")}
 
-layout main {
+replace layout main {
   spot #swap=wait {${ONE("plate", "badge").replace('{ text "Next" }', FILLED)}
   }
   side #swap=wait {${ONE("lamp", "moon").replace('{ text "Next" }', FILLED)}

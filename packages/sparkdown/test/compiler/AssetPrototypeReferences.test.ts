@@ -14,7 +14,6 @@ import {
   isStdLibFunctionName,
   lookupGlobalStdLibBuiltin,
   lookupStdLibBuiltin,
-  lookupStdLibDeprecation,
 } from "../../src/program/stdlib/StdLibSignatures";
 import { coded, isCoded, reportText } from "../reportText";
 import { isUnresolved } from "../missingNames";
@@ -115,7 +114,6 @@ describe("prototype asset names at author reference boundaries (#1762)", () => {
     expect(lookupGlobalStdLibBuiltin(name)).toBeNull();
     expect(isStdLibFunctionName(name)).toBe(false);
     expect(isPureNumberStdLibOp(name)).toBe(false);
-    expect(lookupStdLibDeprecation(name)).toBeNull();
     expect(lookupStdLibConstant(name)).toBeUndefined();
     expect(lookupStdLibBuiltin("count", name, 0)).toBeNull();
     expect(lookupStdLibBuiltin(name, "toString", 0)).toBeNull();
@@ -127,7 +125,6 @@ describe("prototype asset names at author reference boundaries (#1762)", () => {
     expect(lookupGlobalStdLibBuiltin("assert")).toBe("assert");
     expect(isStdLibFunctionName("math.abs")).toBe(true);
     expect(isPureNumberStdLibOp("math.abs")).toBe(true);
-    expect(lookupStdLibDeprecation("table.getn")).toContain("deprecated");
     expect(lookupStdLibConstant("math.pi")).toBe(Math.PI);
     expect(lookupStdLibBuiltin("count", "turns", 1)).toBe("TURNS_SINCE");
     expect(lookupStdLibBuiltin("count", "turns", 0)).toBe("count.turns");

@@ -5,7 +5,7 @@ import AnimationHold from "../../../../spark-dom/src/classes/AnimationHold";
 import AnimationPlayer, { getEffectTiming } from "../../../../spark-dom/src/classes/AnimationPlayer";
 import LayoutMotion, { layoutRuleClasses, namesLayoutTransition, type LayoutBox, type LayoutChanges, type LayoutStart } from "../../../../spark-dom/src/classes/LayoutMotion";
 import PresencePlayer from "../../../../spark-dom/src/classes/PresencePlayer";
-import { PAGE_TICK_PROPERTY } from "../../../../spark-dom/src/utils/tickWithPage";
+import { PAGE_TICK_PROPERTY, registerPageTick } from "../../../../spark-dom/src/utils/tickWithPage";
 import { appendImageObjects, createImageElement } from "../../../../spark-dom/src/utils/createImageElement";
 import { endTravelsWithin, haltPicture, movePictureState, placePicture, scheduleTravel, travelPicture } from "../../../../spark-dom/src/utils/placePicture";
 import {
@@ -46,6 +46,7 @@ import {
   STREAM_ORIGIN_ATTRIBUTE,
   STREAM_RESERVED_ATTRIBUTE,
   STREAM_STACK_ATTRIBUTE,
+  SWAP_STATE_ATTRIBUTE,
 } from "@impower/sparkdown/src/compiler/syntax";
 import type { TextInstruction } from "../../../../spark-engine/src/game/core/types/Instruction";
 import type { Animation } from "../../../../spark-engine/src/game/modules/ui/types/Animation";
@@ -64,12 +65,14 @@ import { PresenceElementsMessage } from "../../../../spark-engine/src/game/modul
 import { LayoutMotionMessage } from "../../../../spark-engine/src/game/modules/ui/classes/messages/LayoutMotionMessage";
 import { StyleImageMessage, type StyleStanding } from "../../../../spark-engine/src/game/modules/ui/classes/messages/StyleImageMessage";
 import { StartWordsMessage } from "../../../../spark-engine/src/game/modules/ui/classes/messages/StartWordsMessage";
+import { PictureSwaps } from "./PictureSwaps";
 import { PREPARED_FRAME_MS, PreparedStart } from "./PreparedStart";
 import { StyleBendsMessage } from "../../../../spark-engine/src/game/modules/ui/classes/messages/StyleBendsMessage";
 import { StyleImagesMessage } from "../../../../spark-engine/src/game/modules/ui/classes/messages/StyleImagesMessage";
 import { MotionBeginMessage } from "../../../../spark-engine/src/game/modules/ui/classes/messages/MotionBeginMessage";
 import { MotionEndedMessage } from "../../../../spark-engine/src/game/modules/ui/classes/messages/MotionEndedMessage";
-import { scriptDriven, untilMotionEnds } from "../utils/motionEnded";
+import { WordsPaintedMessage } from "../../../../spark-engine/src/game/modules/ui/classes/messages/WordsPaintedMessage";
+import { playedAnimations, untilMotionEnds } from "../utils/motionEnded";
 import {
   type PlayCutsceneParams,
   PlayCutsceneMessage,
@@ -116,6 +119,7 @@ import { addAnimationEffects, type ImageEffect } from "../utils/imageEffects";
 import { answeredInBatch } from "../utils/answeredInBatch";
 import { endLayerSteps, layerSteps, playLayerStep } from "../utils/layerSteps";
 import { leftoverPictures } from "../utils/leftoverPictures";
+import { setShown, shownOf, shownPicture, type ShownPicture } from "../utils/shownPictures";
 import { onPageFrame, pageHidden } from "../utils/pageFrame";
 import { remainingMs } from "../utils/remainingMs";
 import { shiftBatch } from "../utils/shiftBatch";
@@ -136,6 +140,7 @@ import { DrawAhead } from "./DrawAhead";
 import { LeavingElements } from "./LeavingElements";
 import { PresenceRequests } from "./PresenceRequests";
 import { carriesStyleBends, keepsLayoutMotion, StyleBends } from "./StyleBends";
+import { WordsPainted } from "./WordsPainted";
 import { WordStarts } from "./WordStarts";
 import { getEventData } from "../utils/getEventData";
 import { typesLetters, type WriteParams } from "../utils/typesLetters";
@@ -163,6 +168,7 @@ const LAYOUT_NEUTRAL_METHODS = new Set<string>([
   LayoutMotionMessage.method,
   MotionBeginMessage.method,
   MotionEndedMessage.method,
+  WordsPaintedMessage.method,
   ObserveElementMessage.method,
   UnobserveElementMessage.method,
   StartWordsMessage.method,
@@ -386,6 +392,8 @@ let playSessions = 0;
 
 const MOVIE_IN_STEP = 0.25;
 
+const WAITING_PAGE = `[${SWAP_STATE_ATTRIBUTE}="waiting"]`;
+
 const MOVIE_AT = 0.01;
 
 function batchOps(params: BatchElementsParams): IMessage[] {
@@ -498,26 +506,6 @@ function instantAnimation(animation: Animation | undefined): boolean {
   return Number(delay) <= 0 && Number(duration) <= 0 && Number(endDelay) <= 0;
 }
 
-function shownPicture(property: string, content: NonNullable<WriteImageInstruction["content"]>): string {
-  const { enterAnimations, exitAnimations: _exit, previousHideAnimations: _hide, morph, ...drawn } = content;
-  const entrance = enterAnimations?.length
-    ? enterAnimations.map((animation) => ({
-        ...animation,
-        timing: { ...animation.timing, delay: undefined, duration: undefined },
-      }))
-    : null;
-  return JSON.stringify([property, drawn, morph ? { ...morph, epoch: undefined } : null, entrance]);
-}
-
-interface ShownPicture {
-  key: string;
-  write: { count: number; owner: object };
-}
-
-function shownOf(el: Element): ShownPicture | undefined {
-  return (el as Element & { __sdShows?: ShownPicture }).__sdShows;
-}
-
 const UNREAD_PICTURE: PictureBitmap = {
   image: undefined as unknown as CanvasImageSource,
   width: 1,
@@ -590,15 +578,6 @@ function renewMorph(span: Element, epoch = 0): void {
   const args = layer && mountArgs.get(layer);
   if (args) {
     args[1] = { ...args[1], epoch };
-  }
-}
-
-function setShown(el: Element, shown: ShownPicture | undefined) {
-  const holder = el as Element & { __sdShows?: ShownPicture };
-  if (shown) {
-    holder.__sdShows = shown;
-  } else {
-    delete holder.__sdShows;
   }
 }
 
@@ -841,7 +820,20 @@ export default class UIManager extends Manager {
     answer: (request, starts) => this.app.answer(request, Promise.resolve(StartWordsMessage.type.result(starts))),
   });
 
-  protected _presence = new PresencePlayer(this._hold, (element) => this.elementAppeared(element), this._styleBends, () => this.morphs?.bending() ?? []);
+  protected _wordsPainted = new WordsPainted({
+    overlay: () => (this._disposed ? undefined : (this.app.overlay ?? undefined)),
+    waiting: () => this._heldAt != null || this.busy(),
+    holds: (animation) => this._hold.held || this._hold.waits(animation) || this._hold.restartsAt(animation) !== undefined,
+  });
+
+  protected _presence: PresencePlayer = new PresencePlayer(this._hold, (element) => this.elementAppeared(element), this._styleBends, () => this._swaps.changing(), (element) => this._presenceRequests.turnsFrom(element));
+
+  protected _swaps = new PictureSwaps({
+    pictures: (layer) => this.pictureTargets(layer).flatMap(({ els }) => els.flatMap((contentEl) => Array.from(contentEl.children))),
+    bending: () => this.morphs?.bending() ?? [],
+    drawing: () => this._hold.drawing(),
+    gated: () => this._hold.gated,
+  });
 
   protected _heldAt?: number;
 
@@ -895,7 +887,7 @@ export default class UIManager extends Manager {
   protected _drawAhead = new DrawAhead({
     overlay: () => this.app.overlay ?? undefined,
     morphs: () => this.morphs,
-    busy: () => this.busy(),
+    busy: () => this.busy() || this._hold.restarting,
     seconds: () => this.drawSeconds(),
     box: () => {
       const view = this.app.overlay?.ownerDocument.defaultView;
@@ -944,6 +936,8 @@ export default class UIManager extends Manager {
     await super.onInit();
     const overlay = this.app.overlay;
     registerStyleImageProperty(overlay?.ownerDocument.defaultView);
+    registerPageTick(overlay?.ownerDocument.defaultView);
+    this._hold.watchStarts(overlay);
     const morphs = this.morphs;
     if (morphs && overlay) {
       const leftOut = this.leftOut(overlay);
@@ -1068,6 +1062,7 @@ export default class UIManager extends Manager {
   protected clearImageLayers(el: HTMLElement) {
     for (const tag of ["image", "mask"]) {
       for (const contentEl of this.getContentElements(el, tag)) {
+        this._swaps.removing(contentEl);
         for (const child of Array.from(contentEl.children) as HTMLElement[]) {
           endTravelsWithin(child);
           if (!(child as any).__sdId) {
@@ -1145,6 +1140,7 @@ export default class UIManager extends Manager {
       endTravelsWithin(el);
       this._presence.endWithin(el);
       this._leaving.drop(el);
+      this._swaps.removed(el);
       el.remove();
     }
     this._staleIds.delete(id);
@@ -1171,6 +1167,7 @@ export default class UIManager extends Manager {
 
   override onUpdate(time: Clock) {
     this._bendClock.update(time.elapsedTime);
+    this._swaps.frame();
     this.settleMovies();
   }
 
@@ -1317,7 +1314,7 @@ export default class UIManager extends Manager {
       if (id === undefined || !holder.isConnected) {
         continue;
       }
-      if (!asked && this.withinStaged(holder)) {
+      if (!asked && (this.withinStaged(holder) || holder.closest(WAITING_PAGE))) {
         continue;
       }
       if (asked?.has(id)) {
@@ -1432,6 +1429,7 @@ export default class UIManager extends Manager {
     this._layoutMotion.settle();
     this._presence.endAll();
     this._styleBends.dispose();
+    this._swaps.clear();
     this._leaving.removed.forEach((el) => this.removeElementById((el as any).__sdId));
     this._leaving.clear();
     leaveToNext(this._elements.values());
@@ -2232,6 +2230,7 @@ export default class UIManager extends Manager {
     for (const el of staged.roots) {
       el.removeAttribute(STAGED_ATTRIBUTE);
     }
+    this._swaps.revealed(staged.roots);
     for (const animation of subtreeAnimations(staged.roots)) {
       const property = (animation as CSSTransition).transitionProperty;
       if (typeof property === "string" && STAGED_PROPERTIES.has(property)) {
@@ -3784,15 +3783,16 @@ export default class UIManager extends Manager {
   protected _unfired = new PreparedStart<BatchElementsParams>({
     hold: this._hold,
     morphs: () => this.morphs,
-    view: () => this.app.overlay?.ownerDocument.defaultView,
+    swaps: this._swaps,
+    root: () => this.app.overlay ?? undefined,
     now: () => this.documentNow(),
     preciseNow: (now) => this.preciseNow(now),
     lag: (now) => this.lag(now),
     paused: () => this._heldAt != null,
     framed: () => this._inFrame,
     inFrame: (run) => this.inFrame(run),
-    fired: (params) => this._batchMarks.fired(params),
-    dropped: (params) => this._batchMarks.dropped(params),
+    posed: () => [this._layoutMotion, this._leaving].forEach((moved) => moved.posed()),
+    marks: this._batchMarks,
     drain: () => this.drainWaiting(),
   });
 
@@ -4066,7 +4066,7 @@ export default class UIManager extends Manager {
   }
 
   protected animating(el: Element): boolean {
-    return el.getAnimations?.().some((animation) => animation.playState === "running" || animation.pending) ?? false;
+    return el.getAnimations?.().some((animation) => (animation.playState === "running" && animation.playbackRate !== 0) || animation.pending || this._hold.restartsAt(animation) !== undefined) ?? false;
   }
 
   protected planBatch(ops: IMessage[]): Map<IMessage, WriteDecision> {
@@ -4599,6 +4599,10 @@ export default class UIManager extends Manager {
       await this.motionEnded();
       return MotionEndedMessage.type.result(null);
     }
+    if (WordsPaintedMessage.type.isRequest(msg)) {
+      await this._wordsPainted.painted();
+      return WordsPaintedMessage.type.result(null);
+    }
     if (msg.method.startsWith("ui/") && !retiredOnly(msg) && this.holdsDirect(msg)) {
       return new Promise<Answer>((resolve, reject) => {
         this._queue.pushDirect({ msg, settle: { resolve, reject } });
@@ -4728,6 +4732,7 @@ export default class UIManager extends Manager {
       }
       const parent = this.getElement(params.parent);
       if (parent) {
+        this._swaps.placing(el, parent);
         if (params.before) {
           const before = this.getElement(params.before);
           if (el.parentElement !== parent || el.nextElementSibling !== before) {
@@ -4770,7 +4775,7 @@ export default class UIManager extends Manager {
       this._staleIds.delete(params.element);
       const element = this.getElement(params.element);
       if (element) {
-        const deferred = this.deferredPresence(element, params.attributes);
+        const deferred = this.deferredPresence(element, params.attributes) || this._presenceRequests.staysLeaving(element, params.attributes);
         if (
           params.attributes &&
           PRESENCE_ATTRIBUTE in params.attributes &&
@@ -4857,6 +4862,7 @@ export default class UIManager extends Manager {
         params.reportsExit,
         params.bends,
         params.settles,
+        params.returns,
       );
       return WriteImageMessage.type.result(params.target);
     }
@@ -4932,36 +4938,20 @@ export default class UIManager extends Manager {
     return undefined;
   }
 
-  protected playedAnimations(): globalThis.Animation[] {
-    return this.overlayAnimations(scriptDriven);
-  }
-
-  protected overlayAnimations(keep: (animation: globalThis.Animation) => boolean): globalThis.Animation[] {
-    const overlay = this.app.overlay;
-    const doc = overlay?.ownerDocument as (Document & { getAnimations?: () => globalThis.Animation[] }) | undefined;
-    if (!overlay || typeof doc?.getAnimations !== "function") {
-      return [];
-    }
-    return doc.getAnimations().filter((animation) => {
-      const target = (animation.effect as KeyframeEffect | null)?.target;
-      return keep(animation) && target != null && overlay.contains(target);
-    });
-  }
-
   protected motionEnded(): Promise<void> {
     const motion = this._motion;
     const view = this.app.overlay?.ownerDocument.defaultView ?? globalThis;
     return untilMotionEnds(
       () => this._motion !== motion,
       () => this._heldAt != null || this._hold.restarting || this.busy() || this._presenceRequests.playing,
-      () => this.playedAnimations().filter((animation) => !motion.before.has(animation)),
+      () => playedAnimations(this.app.overlay).filter((animation) => !motion.before.has(animation)),
       () => new Promise((resolve) => view.requestAnimationFrame(resolve)),
     );
   }
 
   override onReceiveNotification(msg: NotificationMessage) {
     if (MotionBeginMessage.type.isNotification(msg)) {
-      this._motion = { before: new WeakSet(this.playedAnimations()) };
+      this._motion = { before: new WeakSet(playedAnimations(this.app.overlay)) };
       return;
     }
     const pauses = BatchElementsMessage.type.isNotification(msg) && isPlainBatch(msg.params) && !this._drawAhead.previewing;
@@ -5042,6 +5032,10 @@ export default class UIManager extends Manager {
     if (BatchElementsMessage.type.isNotification(msg)) {
       const ops = msg.params.messages as IMessage[];
       this.lifting(ops, () => ops.forEach((inner) => this.applyBatchMessage(inner)));
+      for (const write of msg.params.openingPictures?.length ? this._styleBends.chooseSettled(this.batchPage(true), msg.params.openingPictures) : []) {
+        this.applyBatchMessage(write);
+        this.showSettledHolder(write);
+      }
       if (msg.params.settled && this._applying === 0 && this.app.overlay) {
         finishTransitions([this.app.overlay]);
       }
@@ -5403,6 +5397,9 @@ export default class UIManager extends Manager {
     const stale = this._passBegun
       ? targetEls.filter((el) => this._staleTextTargets.has(el))
       : [];
+    if (!instant && !held) {
+      this._wordsPainted.written(targetEls);
+    }
     for (const el of targetEls) {
       this._staleTextTargets.delete(el);
       this._textWritten.add(el);
@@ -5674,6 +5671,7 @@ export default class UIManager extends Manager {
   }
 
   protected startHeldReveal(targetEls: HTMLElement[], startTime?: number) {
+    this._wordsPainted.written(targetEls);
     for (const el of targetEls) {
       const reveal: AnimationPlayer | undefined = (el as any).__sdHeldReveal;
       if (reveal) {
@@ -5933,6 +5931,7 @@ export default class UIManager extends Manager {
       if (shown.includes(el)) {
         this._clearing.add(el);
       } else {
+        this._swaps.removing(contentEl);
         this.removePicture(el);
       }
     }
@@ -5956,6 +5955,7 @@ export default class UIManager extends Manager {
     this._clearingTimer = undefined;
     for (const el of this._clearing) {
       if (el.isConnected) {
+        this._swaps.removing(el.parentElement!);
         this.removePicture(el);
       }
     }
@@ -6052,6 +6052,7 @@ export default class UIManager extends Manager {
     reportsExit?: boolean,
     bends?: boolean,
     settles?: boolean,
+    returns?: readonly string[],
   ) {
     const targetEls = this.writeTargets(target, elements);
     if (settles) {
@@ -6090,12 +6091,13 @@ export default class UIManager extends Manager {
     }
     const targetPlayers: AnimationPlayer[] = [];
     const now = this.preciseNow(this.documentNow());
-    const step = { startTime, now, due: now + PREPARED_FRAME_MS, players: targetPlayers, presence: this._presence, settle: (own: globalThis.Animation) => this.dropSettledAnimation(own) };
+    const step = { startTime, now, due: now + PREPARED_FRAME_MS, players: targetPlayers, presence: this._presence, returns: new Set(returns), settle: (own: globalThis.Animation) => this.dropSettledAnimation(own) };
     const enterEffects: ImageEffect[] = [];
     const exitEffects: ImageEffect[] = [];
     const accompanied = new Set<HTMLElement>();
     const toDestroy: HTMLElement[] = [];
     const outgoing: HTMLElement[] = [];
+    const layerHides: globalThis.Animation[] = [];
     const hiding: { pictureEl: HTMLElement; exits: ReturnType<AnimationPlayer["add"]> }[] = [];
     const starting: { pictureEl: HTMLElement; animation: globalThis.Animation; start: () => void }[] = [];
     const newMovies: { video: HTMLVideoElement; after: AnimationPlayer }[] = [];
@@ -6112,6 +6114,7 @@ export default class UIManager extends Manager {
           if (decision == null && !reportsExit && this.holdClear(contentEl)) {
             continue;
           }
+          this._swaps.removing(contentEl);
           this.releaseMovies(contentEl);
           this.morphs?.releaseWithin(contentEl);
           endTravelsWithin(contentEl);
@@ -6197,6 +6200,7 @@ export default class UIManager extends Manager {
             this.morphs?.requestRelayout();
           }
           if (instruction.control === "hide") {
+            layerHides.push(...targetAnimations);
             for (const pictureEl of pictureEls) {
               hiding.push({ pictureEl, exits: targetAnimations });
             }
@@ -6433,6 +6437,7 @@ export default class UIManager extends Manager {
       ...playEffects(enterEffects, entering),
       ...playEffects(exitEffects, exiting, onExitEnd),
     ]);
+    this._swaps.played(targetEls, { players: targetPlayers, entering, exiting, hides: layerHides });
     for (const el of accompanied) {
       this._presence.follow(el, entering.get(el) ?? []);
     }

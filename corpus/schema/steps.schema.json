@@ -102,6 +102,22 @@
         "value": { "$ref": "value.schema.json#/$defs/literal" }
       }
     },
+    "setEntry": {
+      "type": "object",
+      "required": ["op", "table", "key", "value"],
+      "additionalProperties": false,
+      "properties": {
+        "op": { "const": "setEntry" },
+        "table": { "$ref": "#/$defs/name" },
+        "key": {
+          "anyOf": [
+            { "type": ["string", "number"] },
+            { "$ref": "value.schema.json#/$defs/specialNumber" }
+          ]
+        },
+        "value": { "$ref": "value.schema.json#/$defs/literal" }
+      }
+    },
     "decisions": {
       "type": "object",
       "required": ["op", "verdicts"],
@@ -186,7 +202,11 @@
       "type": "object",
       "required": ["op", "as"],
       "additionalProperties": false,
-      "properties": { "op": { "const": "takeChanges" }, "as": { "$ref": "#/$defs/name" } }
+      "properties": {
+        "op": { "const": "takeChanges" },
+        "as": { "$ref": "#/$defs/name" },
+        "table": { "$ref": "#/$defs/name" }
+      }
     },
     "restoreChanges": {
       "type": "object",
@@ -215,7 +235,8 @@
             "processEscapes": { "type": "boolean" },
             "collapseWhitespace": { "type": "boolean" }
           }
-        }
+        },
+        "localOffset": { "type": "integer" }
       }
     },
     "setProgram": {
@@ -447,18 +468,27 @@
       "required": ["op", "snapshot"],
       "additionalProperties": false,
       "properties": {
-        "op": { "const": "restore" },
+        "op": { "enum": ["canRestore", "restore"] },
         "snapshot": { "$ref": "#/$defs/name" },
         "placement": { "enum": ["translated", "exact"] }
       }
     },
-    "releaseSnapshot": {
+    "ofSnapshot": {
       "type": "object",
       "required": ["op", "snapshot"],
       "additionalProperties": false,
       "properties": {
-        "op": { "const": "releaseSnapshot" },
+        "op": { "enum": ["loadSnapshot", "releaseSnapshot", "snapshotNeeds"] },
         "snapshot": { "$ref": "#/$defs/name" }
+      }
+    },
+    "snapshotsSize": {
+      "type": "object",
+      "required": ["op", "snapshots"],
+      "additionalProperties": false,
+      "properties": {
+        "op": { "const": "snapshotsSize" },
+        "snapshots": { "type": "array", "items": { "$ref": "#/$defs/name" } }
       }
     },
     "history": {
@@ -537,8 +567,12 @@
             "loadSave",
             "capture",
             "captureBeat",
+            "canRestore",
             "restore",
+            "loadSnapshot",
             "releaseSnapshot",
+            "snapshotNeeds",
+            "snapshotsSize",
             "history",
             "saveValues",
             "applySaveValues",
@@ -550,6 +584,7 @@
             "frames",
             "variables",
             "setVariable",
+            "setEntry",
             "setDecisions",
             "extendDecisions",
             "decisionCursors",
@@ -582,8 +617,9 @@
         { "if": { "properties": { "op": { "const": "canSaveAt" } } }, "then": { "$ref": "#/$defs/canSaveAt" } },
         { "if": { "properties": { "op": { "const": "loadSave" } } }, "then": { "$ref": "#/$defs/loadSave" } },
         { "if": { "properties": { "op": { "enum": ["capture", "captureBeat"] } } }, "then": { "$ref": "#/$defs/capture" } },
-        { "if": { "properties": { "op": { "const": "restore" } } }, "then": { "$ref": "#/$defs/restore" } },
-        { "if": { "properties": { "op": { "const": "releaseSnapshot" } } }, "then": { "$ref": "#/$defs/releaseSnapshot" } },
+        { "if": { "properties": { "op": { "enum": ["canRestore", "restore"] } } }, "then": { "$ref": "#/$defs/restore" } },
+        { "if": { "properties": { "op": { "enum": ["loadSnapshot", "releaseSnapshot", "snapshotNeeds"] } } }, "then": { "$ref": "#/$defs/ofSnapshot" } },
+        { "if": { "properties": { "op": { "const": "snapshotsSize" } } }, "then": { "$ref": "#/$defs/snapshotsSize" } },
         { "if": { "properties": { "op": { "const": "history" } } }, "then": { "$ref": "#/$defs/history" } },
         { "if": { "properties": { "op": { "const": "saveValues" } } }, "then": { "$ref": "#/$defs/saveValues" } },
         { "if": { "properties": { "op": { "const": "applySaveValues" } } }, "then": { "$ref": "#/$defs/applySaveValues" } },
@@ -595,6 +631,7 @@
         { "if": { "properties": { "op": { "const": "frames" } } }, "then": { "$ref": "#/$defs/frames" } },
         { "if": { "properties": { "op": { "const": "variables" } } }, "then": { "$ref": "#/$defs/variables" } },
         { "if": { "properties": { "op": { "const": "setVariable" } } }, "then": { "$ref": "#/$defs/setVariable" } },
+        { "if": { "properties": { "op": { "const": "setEntry" } } }, "then": { "$ref": "#/$defs/setEntry" } },
         { "if": { "properties": { "op": { "enum": ["setDecisions", "extendDecisions"] } } }, "then": { "$ref": "#/$defs/decisions" } },
         { "if": { "properties": { "op": { "const": "snapshotDigest" } } }, "then": { "$ref": "#/$defs/snapshotDigest" } },
         { "if": { "properties": { "op": { "enum": ["trackWrites", "trackChanges"] } } }, "then": { "$ref": "#/$defs/tracking" } },

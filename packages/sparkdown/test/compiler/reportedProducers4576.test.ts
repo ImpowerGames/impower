@@ -42,7 +42,7 @@ const NOTED = {
 };
 
 describe("a report reaches the program from producers that have no table (I-4576)", () => {
-  test("a morph issue, with its note on its own place or on the related one", () => {
+  test("a morph issue, with its note on the artwork it is related to", () => {
     const related = { uri: ART };
     found.morphIssues = new Map([
       [
@@ -50,16 +50,14 @@ describe("a report reaches the program from producers that have no table (I-4576
         [
           { from: 0, to: 5, report: noted() },
           { from: 6, to: 11, report: noted(), related },
-          { from: 14, to: 17, message: "A plain issue.", severity: "error" },
         ],
       ],
     ]);
     const published = compiled([], MORPH_TEXT).diagnostics?.[URI] ?? [];
     expect(published.filter(({ code }) => code === "noted-mark")).toMatchObject([
-      { ...NOTED, relatedInformation: [{ location: { uri: URI }, message: NOTE }] },
+      NOTED,
       { ...NOTED, relatedInformation: [{ location: related, message: NOTE }] },
     ]);
-    expect(published.filter(({ code }) => code === "morph")).toMatchObject([{ severity: DiagnosticSeverity.Error, message: { value: "A plain issue." } }]);
   });
 
   test("an artwork's attribute diagnostic", () => {

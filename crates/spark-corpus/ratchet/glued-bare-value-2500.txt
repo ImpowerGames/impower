@@ -8,6 +8,7 @@ a-bare-plural-in-an-action-gets-one-warning-on-its-value-and-st-f64f8403
 a-bracketed-match-after-a-space-is-not-reported-and-plays-its-arm
 a-bracketed-match-after-a-tab-is-not-reported-and-plays-its-arm
 a-bracketed-match-is-not-reported-and-plays-its-arm
+a-bracketed-plural-is-not-reported-and-plays-its-arm
 a-decimal-number-gets-one-warning-marking-the-value-alone-and-no-error
 a-hexadecimal-number-gets-one-warning-marking-the-value-alone-a-e31c9b77
 a-leading-dot-number-6978570245-gets-one-warning-marking-the-va-5be0c832
@@ -30,8 +31,12 @@ story-text-bob-wait-match-it-or-not-fine-is-not-reported-and-pl-97174954
 story-text-bob-wait-match-the-colours-or-not-then-go-is-not-rep-2d1b0a35
 story-text-bob-wait-match-the-colours-or-not-then-go-is-not-rep-8ac5d7d3
 story-text-bob-wait-plural-forms-are-hard-to-learn-is-not-repor-f6f57ab1
+story-text-choose-wait-match-it-or-not-fine-done-end-is-not-rep-2f11390a
+story-text-choose-wait-match-the-colours-or-not-then-go-done-en-f5b416a4
 story-text-count-plural-3-apples-or-more-today-is-not-reported-4bf523d2
+story-text-cycle-wait-match-the-colours-or-not-then-go-b-end-is-de34a69a
 story-text-escaped-match-mood-happy-a-other-b-today-is-not-repo-e729515b
+story-text-it-is-cycle-a-b-today-is-not-reported-and-plays-as-written
 story-text-it-is-match-mood-happy-a-other-b-today-is-not-report-26ef02b6
 story-text-it-is-match-mood-happy-a-other-b-today-is-not-report-93f7da70
 story-text-it-is-match-mood-happy-a-other-b-today-is-not-report-bf4e52e6
@@ -42,6 +47,11 @@ story-text-wait-match-the-colours-or-not-is-not-reported-and-pl-5095406e
 story-text-wait-match-the-colours-or-not-then-go-is-not-reporte-7df74780
 story-text-wait-match-the-colours-or-not-then-go-is-not-reporte-f247a15a
 story-text-wait-match-the-colours-then-go-is-not-reported-and-p-93c77979
+styled-or-interpolated-prose-in-a-choice-wait-match-the-colours-28957dae
+styled-or-interpolated-prose-in-a-choice-wait-match-the-colours-8c4fc454
+styled-or-interpolated-prose-in-a-choice-wait-match-the-colours-99d39cee
+styled-or-interpolated-prose-in-a-choice-wait-match-the-colours-ab01f716
+styled-or-interpolated-prose-in-a-choice-wait-plural-forms-are-c1ec5b60
 styled-or-interpolated-prose-in-a-dialogue-block-wait-match-the-01e7e1de
 styled-or-interpolated-prose-in-a-dialogue-block-wait-match-the-21c4d806
 styled-or-interpolated-prose-in-a-dialogue-block-wait-match-the-2edaef04
@@ -52,6 +62,11 @@ styled-or-interpolated-prose-in-a-dialogue-line-wait-match-the-1788c8bd
 styled-or-interpolated-prose-in-a-dialogue-line-wait-match-the-7b019821
 styled-or-interpolated-prose-in-a-dialogue-line-wait-match-the-e9a51dbd
 styled-or-interpolated-prose-in-a-dialogue-line-wait-plural-for-5bfcc1c1
+styled-or-interpolated-prose-in-a-multi-line-cycle-arm-wait-mat-477139d9
+styled-or-interpolated-prose-in-a-multi-line-cycle-arm-wait-mat-bbd7e903
+styled-or-interpolated-prose-in-a-multi-line-cycle-arm-wait-mat-e1ef59d7
+styled-or-interpolated-prose-in-a-multi-line-cycle-arm-wait-mat-f45ef217
+styled-or-interpolated-prose-in-a-multi-line-cycle-arm-wait-plu-718e9b01
 styled-or-interpolated-prose-in-an-action-wait-match-the-colour-1ec165a3
 styled-or-interpolated-prose-in-an-action-wait-match-the-colour-6ceda651
 styled-or-interpolated-prose-in-an-action-wait-match-the-colour-8f44382d

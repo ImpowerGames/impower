@@ -47,12 +47,12 @@ end
 type Kind = (typeof KINDS)[keyof typeof KINDS];
 
 const layout = (name: string, children: string) => `
-define config.ui {
+override config.ui {
   layouts_initial = { "${name}" }
 }
 
 ${name === "textbox" ? "replace " : ""}layout ${name} {
-  textbox {
+  talkbox {
 ${children}
     content #kind=action #clear { text }
   }
@@ -81,7 +81,7 @@ const EDITS: [string, (k: Kind) => string, ("marked" | "kept")[]][] = [
   ],
   [
     "the layout renamed",
-    (k) => layout("box", `    ${k.element} #clear ${k.body}\n    ${k.element} ${k.body}`),
+    (k) => layout("panel", `    ${k.element} #clear ${k.body}\n    ${k.element} ${k.body}`),
     ["marked", "kept"],
   ],
 ];
@@ -152,7 +152,7 @@ describe("state written before a layout edit (I-2732)", () => {
         await h.ready;
         expect(h.errors).toEqual([]);
         const ui: any = h.game.module.ui;
-        const root = source.includes("layout box") ? "box" : "textbox";
+        const root = source.includes("layout panel") ? "panel" : "textbox";
         const every: any[] = ui.textElements(k.tag);
         const elements = every.filter((el) => inLayout(ui.elementPath(el), root));
         expect(elements).toHaveLength(roles.length);
@@ -208,12 +208,12 @@ describe("an edit between a written mark and a live one (I-3762)", () => {
 
 describe("two element structures whose fingerprints agree in their first 32 bits (I-2732)", () => {
   const pair = (classes: string, children: string) => `
-define config.ui {
+override config.ui {
   layouts_initial = { "textbox" }
 }
 
 replace layout textbox {
-  textbox.${classes} {
+  talkbox.${classes} {
 ${children}
     content #kind=action #clear { text }
   }

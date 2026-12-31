@@ -14,10 +14,10 @@ use super::Story;
 use super::meta::Event;
 use super::step::is_true;
 use crate::error::{Fault, Raised};
-use crate::heap::TextId;
+use crate::heap::{Buffer, NoMemory, TextId};
 use crate::host::Host;
 use crate::num::number_text;
-use crate::story_part::{StoryPart, append_part, shown_parts, shown_text, value_part};
+use crate::story_part::{StoryPart, append_part, append_value, shown_parts, shown_text};
 use crate::value::Value;
 
 impl Story {
@@ -79,8 +79,8 @@ impl Story {
             self.stack.push(Value::Number(compute(event, a, b)));
             return Ok(());
         }
-        let handler = self.metamethod(left, event);
-        let handler = handler.or_else(|| self.metamethod(right, event));
+        let handler = self.asked_metamethod(left, event);
+        let handler = handler.or_else(|| self.asked_metamethod(right, event));
         let Some(handler) = handler else {
             return Err(Raised::Arithmetic {
                 operator: event.name(),
@@ -109,7 +109,7 @@ impl Story {
             self.stack.push(Value::Number(-number));
             return Ok(());
         }
-        let Some(handler) = self.metamethod(operand, Event::Negate) else {
+        let Some(handler) = self.asked_metamethod(operand, Event::Negate) else {
             let of = self.type_name(operand);
             return Err(Raised::Arithmetic {
                 operator: Event::Negate.name(),
@@ -140,7 +140,7 @@ impl Story {
     }
 
     /// Whether `left` and `right` are equal as `==` holds them.
-    pub(super) fn equals(
+    pub(crate) fn equals(
         &mut self,
         host: &mut dyn Host,
         left: Value,
@@ -151,8 +151,8 @@ impl Story {
                 self.shared_metamethod(left, right, Event::Equal)
             }
             (Value::Text(a), Value::Text(b)) => {
-                let shown = |text: TextId| self.heap.text(text).map(shown_parts);
-                return Ok(shown(a) == shown(b));
+                let shown = |text: TextId| self.heap.text(text).map(shown_parts).transpose();
+                return Ok(shown(a)? == shown(b)?);
             }
             _ => return Ok(left == right),
         };
@@ -164,13 +164,14 @@ impl Story {
     }
 
     /// The metamethod for `event` that `left` and `right` share: the one of `left` where both have the same metatable or the same metamethod, and `None` otherwise.
-    fn shared_metamethod(&self, left: Value, right: Value, event: Event) -> Option<Value> {
-        let handler = self.metamethod(left, event)?;
+    fn shared_metamethod(&mut self, left: Value, right: Value, event: Event) -> Option<Value> {
+        let handler = self.asked_metamethod(left, event);
+        let other = self.asked_metamethod(right, event);
+        let handler = handler?;
         if self.metatable(left) == self.metatable(right) {
             return Some(handler);
         }
-        let other = self.metamethod(right, event)?;
-        (handler == other).then_some(handler)
+        (other == Some(handler)).then_some(handler)
     }
 
     /// `<`, `<=`, `>` and `>=`: two numbers by their values, two strings by their bytes, and two other values of one type by the metamethod they share. `>` and `>=` are `<` and `<=` with the operands swapped.
@@ -199,6 +200,16 @@ impl Story {
         let holds = self.ordered(host, left, right, order)?;
         self.stack.push(Value::Bool(holds));
         Ok(())
+    }
+
+    /// Whether `left` is before `right` as `<` orders them.
+    pub(crate) fn less(
+        &mut self,
+        host: &mut dyn Host,
+        left: Value,
+        right: Value,
+    ) -> Result<bool, Fault> {
+        self.ordered(host, left, right, Order::Before)
     }
 
     /// Whether `left` and `right` stand in `order`.
@@ -238,29 +249,34 @@ impl Story {
     }
 
     /// The metamethod for `event` that orders `left` and `right`: the one of `left`, where `right` has the same one.
-    fn order_metamethod(&self, left: Value, right: Value, event: Event) -> Option<Value> {
-        let handler = self.metamethod(left, event)?;
-        (self.metamethod(right, event) == Some(handler)).then_some(handler)
+    fn order_metamethod(&mut self, left: Value, right: Value, event: Event) -> Option<Value> {
+        let handler = self.asked_metamethod(left, event);
+        let other = self.asked_metamethod(right, event);
+        handler.filter(|_| handler == other)
     }
 
     /// The story text that `..` makes of two operands, one of them story text and the other story text, a string or a number: the parts of both, in which a string or a number is one part that shows it as written. `None` for any other pair of operands.
-    fn joined_text(&mut self, left: Value, right: Value) -> Option<TextId> {
+    ///
+    /// # Errors
+    ///
+    /// [`NoMemory`] where there is none for the story text.
+    fn joined_text(&mut self, left: Value, right: Value) -> Result<Option<TextId>, NoMemory> {
         if !matches!(left, Value::Text(_)) && !matches!(right, Value::Text(_)) {
-            return None;
+            return Ok(None);
         }
         let mut parts: Vec<StoryPart> = Vec::new();
         for operand in [left, right] {
             match operand {
                 Value::Text(text) => {
-                    for part in self.heap.text(text)? {
-                        append_part(&mut parts, part);
+                    for part in self.heap.text(text).unwrap_or_default() {
+                        append_part(&mut parts, part)?;
                     }
                 }
                 Value::String(string) => {
-                    append_part(&mut parts, &value_part(self.heap.string(string)?));
+                    append_value(&mut parts, self.heap.string(string).unwrap_or_default())?;
                 }
                 Value::Number(number) => {
-                    append_part(&mut parts, &value_part(number_text(number).as_bytes()));
+                    append_value(&mut parts, number_text(number).as_bytes())?;
                 }
                 Value::Nil
                 | Value::Void
@@ -271,28 +287,29 @@ impl Story {
                 | Value::Symbol(_)
                 | Value::Builtin(_)
                 | Value::Iterator(_)
+                | Value::Tag(_)
                 | Value::Userdata(_)
-                | Value::VarPtr(_) => return None,
+                | Value::VarPtr(_) => return Ok(None),
             }
         }
-        Some(self.heap.new_text(parts))
+        self.heap.try_new_text(parts).map(Some)
     }
 
     /// `..`: joins two strings or numbers into a string, joins story text with story text, a string or a number into story text, or asks the metamethod of either operand.
     fn concatenate(&mut self, host: &mut dyn Host) -> Result<(), Fault> {
         let (left, right) = self.pop_pair()?;
-        if let Some(joined) = self.joined_text(left, right) {
+        if let Some(joined) = self.joined_text(left, right)? {
             self.stack.push(Value::Text(joined));
             return Ok(());
         }
-        let mut joined = Vec::new();
-        if self.write_text(left, &mut joined) && self.write_text(right, &mut joined) {
-            let joined = self.heap.intern(&joined);
+        let mut joined = Buffer::default();
+        if self.write_text(left, &mut joined)? && self.write_text(right, &mut joined)? {
+            let joined = self.heap.try_intern(joined.bytes())?;
             self.stack.push(Value::String(joined));
             return Ok(());
         }
-        let handler = self.metamethod(left, Event::Concat);
-        let handler = handler.or_else(|| self.metamethod(right, Event::Concat));
+        let handler = self.asked_metamethod(left, Event::Concat);
+        let handler = handler.or_else(|| self.asked_metamethod(right, Event::Concat));
         let Some(handler) = handler else {
             return Err(Raised::Concatenate {
                 left: self.type_name(left),
@@ -307,27 +324,36 @@ impl Story {
     }
 
     /// Adds the bytes of `value` to `text` where it is a string, and its number text where it is a number. `false` for any other value, which `..` does not join.
-    fn write_text(&self, value: Value, text: &mut Vec<u8>) -> bool {
+    ///
+    /// # Errors
+    ///
+    /// [`NoMemory`] where there is none for the longer text.
+    fn write_text(&self, value: Value, text: &mut Buffer) -> Result<bool, NoMemory> {
         if let Value::String(string) = value {
-            text.extend(self.heap.string(string).unwrap_or_default());
-            true
+            text.add(self.heap.string(string).unwrap_or_default())?;
         } else if let Value::Number(number) = value {
-            text.extend(number_text(number).as_bytes());
-            true
+            text.add(number_text(number).as_bytes())?;
         } else {
-            false
+            return Ok(false);
         }
+        Ok(true)
     }
 
     /// `#`: the bytes of a string, the bytes of the text that story text shows, the border of a table, or what the `__len` of a table or a userdata returns.
     fn length(&mut self, host: &mut dyn Host) -> Result<(), Fault> {
         let operand = self.pop_one()?;
         let operand = self.heap.single(operand);
-        let handler = self.metamethod(operand, Event::Length);
+        let handler = self.asked_metamethod(operand, Event::Length);
         let length = match (operand, handler) {
             (Value::String(string), _) => self.heap.string(string).map(<[u8]>::len),
-            (Value::Text(text), _) => self.heap.text(text).map(|parts| shown_text(parts).len()),
-            (Value::Table(table), None) => self.heap.length(table),
+            (Value::Text(text), _) => {
+                let shown = self.heap.text(text).map(shown_text).transpose()?;
+                shown.map(|shown| shown.len())
+            }
+            (Value::Table(table), None) => {
+                self.note_fields(table);
+                Some(self.length_of(table))
+            }
             _ => None,
         };
         if let Some(length) = length {
@@ -405,6 +431,7 @@ impl Story {
             | Value::Tuple(_)
             | Value::Builtin(_)
             | Value::Iterator(_)
+            | Value::Tag(_)
             | Value::Userdata(_) => "Object",
         };
         Err(Raised::StoryOperand { name, kind }.into())

@@ -127,7 +127,7 @@ describe("provider · references to a nested key in a brace body", () => {
     ]);
   });
 
-  const style = `define style.card {
+  const style = `override style.card {
   (> text) {
     text_color = "white"
   }
@@ -159,15 +159,15 @@ describe("provider · references to a nested key in a brace body", () => {
   test("a nested layout element's path comes from its blocks, keyed as the static struct keys it", () => {
     const layout = `layout hud {
   column.panel {
-    row.item.x { text "a" }
+    row.entry.x { text "a" }
     card(1) { b }
   }
 }
 `;
     expect(structIds(layout, "layout")).toEqual([
       "layout.hud.column panel",
-      "layout.hud.column panel.row item x",
-      "layout.hud.column panel.row item x.text",
+      "layout.hud.column panel.row entry x",
+      "layout.hud.column panel.row entry x.text",
       "layout.hud.column panel.b",
     ]);
   });
@@ -257,7 +257,7 @@ define style.panel {
   });
 
   test("a dotted class on a component call links to its style too", () => {
-    const called = `component card(n) {
+    const called = `replace component card(n) {
   text "{n}"
 }
 layout hud {

@@ -82,14 +82,14 @@ hero: Hi.
   });
 
   test("root define (no parent): name is the type", () => {
-    const refs = collectReferences(`define animation {
+    const refs = collectReferences(`define gadget {
   duration = 1
 }
 `);
-    const typeName = find(refs, "animation", "define_type_name");
-    expect(typeName?.symbolIds).toContain("animation");
+    const typeName = find(refs, "gadget", "define_type_name");
+    expect(typeName?.symbolIds).toContain("gadget");
     const prop = find(refs, "duration", "property");
-    expect(prop?.symbolIds).toContain("animation.$default.duration");
+    expect(prop?.symbolIds).toContain("gadget.$default.duration");
   });
 
   test("style: name, property, interdependent layer ids", () => {
@@ -116,7 +116,7 @@ hero: Hi.
 
   test("layout: layer names emit layer ids + interdependent style ids", () => {
     const refs = collectReferences(`layout title_screen {
-  stage {
+  playfield {
     backdrop {
       image = "bg"
     }
@@ -129,7 +129,7 @@ hero: Hi.
     const backdrop = find(refs, "backdrop", "property");
     expect(backdrop?.symbolIds).toContain("layer.backdrop");
     expect(backdrop?.symbolIds).toContain(
-      "layout.title_screen.stage.backdrop",
+      "layout.title_screen.playfield.backdrop",
     );
     expect(backdrop?.interdependentIds).toContain("style.backdrop");
   });

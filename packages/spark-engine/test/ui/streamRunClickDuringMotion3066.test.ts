@@ -3,7 +3,7 @@ import { createHarness, flushMicrotasks } from "./harness/uiTestHarness";
 import { coordinator, press, release, tick } from "./harness/reactiveDrivers";
 import { wire } from "./harness/wireMessages";
 
-const SOURCE = `define config.ui {
+const SOURCE = `override config.ui {
   layouts_initial = { }
 }
 

@@ -2,13 +2,15 @@ import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import { describe, expect, test } from "vitest";
 import { SparkdownCompiler } from "../../src/compiler/SparkdownCompiler";
-import { DiagnosticSeverity, IGNORED_STATEMENT_CODE } from "../../src/compiler/types/diagnosticTypes";
+import { DiagnosticSeverity } from "../../src/compiler/types/diagnosticTypes";
 import { asScript, GUIDE_DIR, guideChapters, guideExamples } from "./guideExamples";
+import { coded, isCoded, reportText } from "../reportText";
 
 const MAIN = "inmemory:///main.sd";
 const REPOSITORY = join(GUIDE_DIR, "../../../..");
 const TYPE = "scene start\n  A coin.\nend\n\ndefine gadget {\n  ring = 0\n  power = 0\n}\n\n";
-const NOT_A_FIELD = "Expected a field here: `key = value`, `key { … }` or `(key) { … }`.";
+const NOT_A_FIELD = coded("unread-define-line");
+const IGNORED = coded("ignored-statement");
 
 const configured = (text: string) => {
   const compiler = new SparkdownCompiler();
@@ -22,15 +24,15 @@ const configured = (text: string) => {
 const programOf = (compiler: SparkdownCompiler) => compiler.compile({ textDocument: { uri: MAIN } } as never).program;
 
 const reported = (compiler: SparkdownCompiler) =>
-  (programOf(compiler).diagnostics?.[MAIN] ?? []).map(({ message, range, severity, code }) => ({
-    text: typeof message === "string" ? message : message.value,
+  (programOf(compiler).diagnostics?.[MAIN] ?? []).map(({ message, range, severity, code, data }) => ({
+    text: reportText({ code, message, data }),
     severity,
     code,
     from: [range.start.line, range.start.character],
     to: [range.end.line, range.end.character],
   }));
 
-const ignored = (text: string) => reported(configured(text)).filter(({ code }) => code === IGNORED_STATEMENT_CODE);
+const ignored = (text: string) => reported(configured(text)).filter(({ code }) => code === "ignored-statement");
 
 const STATEMENTS: string[][] = [
   ["if ring then", "  print(1)", "else", "  print(2)", "end"],
@@ -60,15 +62,15 @@ describe.each(BODIES)("a statement in the body of %s", (_name, header) => {
     const before = `${TYPE}${header}\n  power = 5\n`;
     const line = before.split("\n").length - 1;
     const warning = {
-      text: NOT_A_FIELD,
+      text: IGNORED,
       severity: DiagnosticSeverity.Warning,
-      code: IGNORED_STATEMENT_CODE,
+      code: "ignored-statement",
       from: [line, 2],
       to: [line, 2 + lines[0]!.length],
     };
     const text = `${before}${lines.map((part) => `  ${part}\n`).join("")}  ring = 6\n}\n`;
     const found = reported(configured(text));
-    expect(found.filter(({ code }) => code === IGNORED_STATEMENT_CODE)).toEqual([warning]);
+    expect(found.filter(({ code }) => code === "ignored-statement")).toEqual([warning]);
     expect(found.filter(({ severity }) => severity === DiagnosticSeverity.Error)).toEqual([]);
   });
 
@@ -84,7 +86,7 @@ describe.each(BODIES)("a statement in the body of %s", (_name, header) => {
     const text = `${TYPE}${header}\n  power = 5\n  ${written}\n}\n`;
     const line = text.split("\n").length - 3;
     expect(reported(configured(text))).toEqual([
-      { text: NOT_A_FIELD, severity: DiagnosticSeverity.Warning, code: IGNORED_STATEMENT_CODE, from: [line, 2], to: [line, 2 + written.length] },
+      { text: IGNORED, severity: DiagnosticSeverity.Warning, code: "ignored-statement", from: [line, 2], to: [line, 2 + written.length] },
     ]);
   });
 
@@ -153,17 +155,15 @@ describe("a `...` given as a value", () => {
     ["style.mine", "color = ..."],
     ["animation.mine", "duration = ..."],
   ];
-  const message = (word: string) =>
-    `${word} is set when the story starts, outside any function, where \`...\` has no values: give the property its own value`;
 
   test.each(KINDS)("in %s names the word the block opens with: %s", (name, line) => {
     const words = (keyword: string) =>
       reported(configured(`${TYPE}${keyword === "define" ? "" : `define ${name} {\n}\n\n`}${keyword} ${name} {\n  ${line}\n}\n`))
         .map(({ text }) => text)
-        .filter((text) => text.includes("outside any function"));
-    expect(words("define")).toEqual([message("A `define`")]);
-    expect(words("override")).toEqual([message("An `override`")]);
-    expect(words("replace")).toEqual([message("A `replace`")]);
+        .filter((text) => isCoded(text, "define-varargs", "override-varargs"));
+    expect(words("define")).toEqual([coded("define-varargs", { keyword: "define" })]);
+    expect(words("override")).toEqual([coded("override-varargs")]);
+    expect(words("replace")).toEqual([coded("define-varargs", { keyword: "replace" })]);
   });
 });
 

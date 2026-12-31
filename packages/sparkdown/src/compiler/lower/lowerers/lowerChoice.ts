@@ -1,4 +1,3 @@
-import { CHOICE_OUTSIDE_CHOOSE_MESSAGE } from "../../diagnostics/compilerDiagnostics";
 import { identifierAt, statementSource } from "../weave/debugMetadata";
 import { nodeAfter } from "../../syntax/cstTraversal";
 import { nodeNameSet } from "../../syntax/ruleNames";
@@ -11,7 +10,6 @@ import {
 } from "../../syntax/storyBlocks";
 import { getDescendent } from "@impower/textmate-grammar-tree/src/tree/utils/getDescendent";
 import { type SyntaxNode } from "@lezer/common";
-import { ErrorType } from "../../../inkjs/compiler/Parser/ErrorType";
 import {
   Choice,
   ChoiceStartEcho,
@@ -52,6 +50,8 @@ import type { StoryCue } from "../../../display/storyParts";
 import { lowerTagContent } from "../display/tagContent";
 import { recordAlternatorSource, recordEndsFlow } from "../memo/statementShape";
 import { wrapInWeave } from "../weave/blockWrappers";
+import { report } from "../../diagnostics/defineDiagnostics.ts";
+import messages from "./lowerChoice.diagnostics.ts";
 
 function isInsideChoose(node: SyntaxNode): boolean {
   let cur: SyntaxNode | null = node.parent;
@@ -116,8 +116,7 @@ function collectChoiceDiagnostics(
   const diagnostics: InkDiagnostic[] = [];
   if (!isInsideChoose(node)) {
     diagnostics.push({
-      message: CHOICE_OUTSIDE_CHOOSE_MESSAGE,
-      severity: ErrorType.Error,
+      report: report(messages["choice-outside-choose"]),
       source: statementSource(node, ctx),
     });
   }
@@ -131,25 +130,20 @@ function collectChoiceDiagnostics(
     headerEmpty && (innerContent.content.length === 0 || onlyHasAutoNewline);
   if (allContentEmpty && !divertNode) {
     diagnostics.push({
-      message:
-        "Choice is completely empty. Interpreting as a default fallback choice. Add a divert arrow to remove this warning: * ->",
-      severity: ErrorType.Warning,
+      report: report(messages["empty-choice"]),
       source: statementSource(node, ctx),
     });
   }
   if (headerEmpty && hasWeaveStyleInlineBrackets) {
     diagnostics.push({
-      message:
-        "Blank choice - if you intended a default fallback choice, use the `* ->` syntax",
-      severity: ErrorType.Warning,
+      report: report(messages["blank-choice"]),
       source: statementSource(node, ctx),
     });
   }
   const loadProblem = divertNode ? divertLoadShapeProblem(divertNode) : null;
   if (loadProblem) {
     diagnostics.push({
-      message: loadProblem,
-      severity: ErrorType.Warning,
+      report: loadProblem,
       source: statementSource(divertNode!, ctx),
     });
   }

@@ -22,6 +22,7 @@
 .agents/test/hooks/policy.test.mjs
 .agents/test/hooks/repository-copies.test.mjs
 .agents/test/hooks/session-title.test.mjs
+.agents/test/hooks/system-temp.test.mjs
 .agents/test/hooks/worktree-cleanup-timeout.test.mjs
 .agents/test/own-temp.test.mjs
 .agents/test/scripts/agent-handoff-blocked-report.test.mjs
@@ -69,8 +70,11 @@
 .agents/test/skills/clean-worktrees/apply-lock.test.mjs
 .agents/test/skills/clean-worktrees/by-name-leftovers.test.mjs
 .agents/test/skills/clean-worktrees/clean-worktrees.test.mjs
+.agents/test/skills/clean-worktrees/finished-leftovers.test.mjs
 .agents/test/skills/clean-worktrees/job-folder-strays.test.mjs
 .agents/test/skills/clean-worktrees/job-protection.test.mjs
+.agents/test/skills/clean-worktrees/kept-sizes.test.mjs
+.agents/test/skills/clean-worktrees/killed-removal.test.mjs
 .agents/test/skills/clean-worktrees/launcher-leftovers.test.mjs
 .agents/test/skills/clean-worktrees/leftovers.test.mjs
 .agents/test/skills/clean-worktrees/remote-branches.test.mjs

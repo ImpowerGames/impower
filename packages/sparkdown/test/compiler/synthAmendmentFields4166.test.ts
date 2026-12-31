@@ -3,6 +3,7 @@ import { describe, expect, test } from "vitest";
 import { SparkdownCompiler } from "../../src/compiler/SparkdownCompiler";
 import type { SparkProgram } from "../../src/compiler/types/programTypes";
 import { REFUSED_VALUE } from "./valueRefusals";
+import { reportText } from "../reportText";
 
 const URI = "file:///project/main.sd";
 const SOUNDS = "file:///project/sounds.sd";
@@ -31,7 +32,7 @@ function compilerOf(main: string, sounds?: string, seedBuiltinsIntoStory = false
 
 const problems = (program: SparkProgram, uri = URI) =>
   (program.diagnostics?.[uri] ?? []).map(
-    ({ message, range }) => `${range.start.line}: ${typeof message === "string" ? message : message.value}`,
+    (diagnostic) => `${diagnostic.range.start.line}: ${reportText(diagnostic)}`,
   );
 
 const fieldProblems = (program: SparkProgram, uri = URI) =>
@@ -45,7 +46,7 @@ describe("a synth's override and replace blocks are checked as its define is", (
   const slow = "envelope.attack expects a finite number.";
 
   test.each([false, true])("a calculated table is checked on the block that uses it (builtins seeded: %s)", (seeded) => {
-    const correct = 'define synth {\n  shape = "sine"\n}\n';
+    const correct = 'override synth {\n  shape = "sine"\n}\n';
     const env = 'store env = { attack = "slow" }\nstore k = "attack"\n';
     for (const value of ["env", '{ [k] = "slow" }', '{ ["att" .. "ack"] = "slow" }']) {
       const block = (header: string) => `${header} {\n  envelope = ${value}\n}\n`;
@@ -58,10 +59,10 @@ describe("a synth's override and replace blocks are checked as its define is", (
 
   test("a calculated table leaves the fields it does not set with the block that set them", () => {
     const stores = 'store wrong = { attack = "slow" }\nstore right = { decay = 0.2 }\nstore later = { decay = 0.3 }\n';
-    for (const name of ["synth", "synth.a"]) {
+    for (const [name, first] of [["synth", "override"], ["synth.a", "define"]] as const) {
       const block = (keyword: string, table: string) => `${keyword} ${name} {\n  envelope = ${table}\n}\n`;
-      expect(compile(stores + block("define", "wrong") + block("override", "right"))).toEqual([`7: ${slow}`]);
-      expect(compile(stores + block("define", "right") + block("override", "wrong") + block("override", "later"))).toEqual([
+      expect(compile(stores + block(first, "wrong") + block("override", "right"))).toEqual([`7: ${slow}`]);
+      expect(compile(stores + block(first, "right") + block("override", "wrong") + block("override", "later"))).toEqual([
         `10: ${slow}`,
       ]);
     }
@@ -137,19 +138,12 @@ override synth.a {
   });
 
   test("a wrong value is reported once, on the block that sets it", () => {
-    expect(compile("define synth {\n  shape = 3\n}\n")).toEqual(["4: shape expects a string."]);
     expect(compile("override synth {\n  shape = 3\n}\n")).toEqual(["4: shape expects a string."]);
   });
 
-  test("a wrong override of a correct define is reported on the override only", () => {
-    expect(compile('define synth {\n  shape = "sine"\n}\noverride synth {\n  shape = 3\n}\n')).toEqual([
+  test("a wrong override of a correct one is reported on itself only", () => {
+    expect(compile('override synth {\n  shape = "sine"\n}\noverride synth {\n  shape = 3\n}\n')).toEqual([
       "7: shape expects a string.",
-    ]);
-  });
-
-  test("a wrong override above a correct define is reported on the override only", () => {
-    expect(compile('override synth {\n  shape = 3\n}\ndefine synth {\n  shape = "sine"\n}\n')).toEqual([
-      "4: shape expects a string.",
     ]);
   });
 
@@ -157,14 +151,13 @@ override synth.a {
     const corrected = (name: string, keyword: string) =>
       `${keyword} synth${name} {\n  shape = 3\n}\noverride synth${name} {\n  shape = "sine"\n}\n`;
     expect(compile(corrected(".a", "define"))).toEqual([]);
-    expect(compile(corrected("", "define"))).toEqual([]);
     expect(compile(corrected("", "override"))).toEqual([]);
   });
 
   test("each block is reported for the wrong value it sets", () => {
     expect(
       compile(
-        'define synth {\n  volume = "loud"\n}\noverride synth {\n  shape = 3\n}\noverride synth {\n  envelope {\n    attack = "slow"\n  }\n}\n',
+        'override synth {\n  volume = "loud"\n}\noverride synth {\n  shape = 3\n}\noverride synth {\n  envelope {\n    attack = "slow"\n  }\n}\n',
       ),
     ).toEqual([
       "4: volume expects a finite number.",
@@ -174,31 +167,31 @@ override synth.a {
   });
 
   test("the last block to set a wrong value is the one reported", () => {
-    expect(compile("define synth {\n  shape = 3\n}\noverride synth {\n  shape = 4\n}\noverride synth {\n  shape = 5\n}\n")).toEqual([
+    expect(compile("override synth {\n  shape = 3\n}\noverride synth {\n  shape = 4\n}\noverride synth {\n  shape = 5\n}\n")).toEqual([
       "10: shape expects a string.",
     ]);
   });
 
   test("an override of one nested field leaves the define's wrong sibling on the define", () => {
     expect(
-      compile('define synth {\n  envelope = { attack = "slow", decay = 1 }\n}\noverride synth {\n  envelope = { decay = 0.2 }\n}\n'),
+      compile('define synth.a {\n  envelope = { attack = "slow", decay = 1 }\n}\noverride synth.a {\n  envelope = { decay = 0.2 }\n}\n'),
     ).toEqual(["4: envelope.attack expects a finite number."]);
     expect(
-      compile('define synth {\n  envelope = { attack = "slow" }\n}\noverride synth {\n  envelope = {}\n}\n'),
+      compile('define synth.a {\n  envelope = { attack = "slow" }\n}\noverride synth.a {\n  envelope = {}\n}\n'),
     ).toEqual(["4: envelope.attack expects a finite number."]);
   });
 
   test("tables, lists and scalars that replace one another are reported where they are written", () => {
     expect(compile("override synth {\n  shape = { a = 1 }\n}\n")).toEqual(["4: shape expects a string."]);
-    expect(compile("define synth {\n  volume = 0.4\n}\noverride synth {\n  shape = { a = 1 }\n}\n")).toEqual([
+    expect(compile("override synth {\n  volume = 0.4\n}\noverride synth {\n  shape = { a = 1 }\n}\n")).toEqual([
       "7: shape expects a string.",
     ]);
     expect(compile("override synth {\n  envelope = 3\n}\n")).toEqual(["4: envelope expects a table."]);
     expect(compile("override synth {\n  envelope = 3\n}\noverride synth {\n  envelope = { attack = 0.1 }\n}\n")).toEqual([]);
     expect(
-      compile('define synth {\n  volume = 0.4\n}\noverride synth {\n  arpeggio = { steps = { { tone = "high" } } }\n}\n'),
+      compile('override synth {\n  volume = 0.4\n}\noverride synth {\n  arpeggio = { steps = { { tone = "high" } } }\n}\n'),
     ).toEqual(["7: arpeggio.steps[1].tone expects a finite number."]);
-    expect(compile("define synth {\n  volume = 0.4\n}\noverride synth {\n  arpeggio = { constructor = 1 }\n}\n")).toEqual([
+    expect(compile("override synth {\n  volume = 0.4\n}\noverride synth {\n  arpeggio = { constructor = 1 }\n}\n")).toEqual([
       expect.stringMatching(/^7: arpeggio\.constructor is not a field of this table/),
     ]);
   });
@@ -225,7 +218,7 @@ override synth.a {
   });
 
   test("an override in another script is reported in that script", () => {
-    const program = compilerOf('define synth {\n  shape = "sine"\n}\n', "override synth {\n  shape = 3\n}\n").compile({
+    const program = compilerOf('override synth {\n  shape = "sine"\n}\n', "override synth {\n  shape = 3\n}\n").compile({
       textDocument: { uri: URI },
     }).program;
     expect(fieldProblems(program, SOUNDS)).toEqual(["0: shape expects a string."]);
@@ -238,8 +231,8 @@ override synth.a {
     const edits: [text: string, expected: string[]][] = [
       ["override synth {\n  shape = 3\n}\n", ["4: shape expects a string."]],
       ["\n\noverride synth {\n  shape = 3\n}\n", ["6: shape expects a string."]],
-      ['define synth {\n  shape = "sine"\n}\noverride synth {\n  shape = 3\n}\n', ["7: shape expects a string."]],
-      ["define synth {\n  shape = 3\n}\n", ["4: shape expects a string."]],
+      ['override synth {\n  shape = "sine"\n}\noverride synth {\n  shape = 3\n}\n', ["7: shape expects a string."]],
+      ["override synth {\n  shape = 3\n}\n", ["4: shape expects a string."]],
       ['override synth {\n  shape = "sine"\n}\n', []],
       ['define synth.a {\n  volume = 0.5\n}\noverride synth.a {\n  envelope = { attack = "slow" }\n}\n', [`7: ${slow}`]],
       ['\ndefine synth.a {\n  volume = 0.5\n}\nreplace synth.a {\n  envelope = { attack = "slow" }\n}\n', [`8: ${slow}`]],

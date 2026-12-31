@@ -14,7 +14,7 @@ const SOURCE = `define character.hero {
   name = "HERO"
 }
 
-layout card {
+layout tile {
   box {
     image
   }
@@ -31,19 +31,19 @@ define style.box {
 
 scene start
   HERO:
-    Before the card.
+    Before the tile.
 
-  [[open card]]
+  [[open tile]]
 
   HERO:
-    The card is open now.
+    The tile is open now.
 
   HERO:
     A second line.
 end
 `;
 
-const OPEN_LINE = SOURCE.split("\n").findIndex((line) => line.includes("[[open card]]"));
+const OPEN_LINE = SOURCE.split("\n").findIndex((line) => line.includes("[[open tile]]"));
 
 async function previewed() {
   const h = createDOMHarness(SOURCE, 0, { files: FILES, autoOpenAll: false, reactive: true });

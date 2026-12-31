@@ -2,6 +2,7 @@ import type { ProgramAddress } from "../compiler/types/programAddress";
 import type {
   CallFailure,
   Called,
+  ChooseFailure,
   Declared,
   Done,
   Failed,
@@ -13,21 +14,43 @@ import type {
   StartFailure,
   StartTarget,
   Value,
+  Variable,
+  VmDebug,
+  VmReactive,
+  VmSearch,
+  VmSnapshots,
   VmValues,
+  VmWriteTracking,
 } from "../vm";
 import {
+  decodeAssignedGlobal,
   decodeCalled,
+  decodeChanges,
+  decodeCursors,
   decodeDeclared,
   decodeDiagnostics,
   decodeGlobal,
+  decodeHistory,
+  decodeLoadedSnapshot,
   decodeMade,
+  decodeNeeds,
+  decodeRestored,
   decodeRun,
   decodeStack,
   decodeStanding,
   decodeStarted,
+  decodeTrackedCall,
+  decodeTrackedText,
+  decodeVariables,
+  decodeWriteSummary,
+  decodeWrittenEntry,
+  encodeArguments,
+  encodeChanges,
+  encodeEntry,
   encodeRunOptions,
   encodeStartTarget,
   encodeValues,
+  encodeVerdicts,
   encodeVmOptions,
   type RustRunOptions,
   type RustVmOptions,
@@ -35,21 +58,43 @@ import {
 
 export type { RustRunOptions, RustVmOptions } from "./wire";
 
-export type RustHost = Pick<Host, "log" | "unixTime" | "clock" | "localOffset" | "progress">;
-
-export interface WireHost extends Pick<Host, "unixTime" | "clock" | "localOffset" | "progress"> {
+export interface WireHost extends Omit<Host, "log"> {
   log(level: string, text: string, at: number | null, warnedBefore: Uint8Array): void;
 }
 
 interface VmHandle {
   start(target: Uint8Array): Uint8Array;
+  choose(index: number): number;
   end(): void;
-  reset(): Uint8Array;
+  reset(seed?: number): Uint8Array;
   stack(): Uint8Array;
   standing(): Uint8Array;
   run(options: Uint8Array): Uint8Array;
   call(name: string, args: Uint8Array): Uint8Array;
   global(name: string): Uint8Array;
+  globals(): Uint8Array;
+  setGlobal(name: string, value: Uint8Array): Uint8Array;
+  setEntry(table: number, entry: Uint8Array): Uint8Array;
+  trackChanges(on: boolean): void;
+  callTracked(name: string, args: Uint8Array, trapped: boolean): Uint8Array;
+  textTracked(value: Uint8Array): Uint8Array;
+  takeChanges(): Uint8Array;
+  restoreChanges(changes: Uint8Array): void;
+  setDecisions(verdicts: Uint8Array): void;
+  extendDecisions(verdicts: Uint8Array): void;
+  decisionCursors(): Uint8Array;
+  snapshotDigest(snapshot: number): bigint | undefined;
+  trackWrites(on: boolean): void;
+  takeWriteSummary(): Uint8Array;
+  capture(whole: boolean): number;
+  captureBeat(whole: boolean): number;
+  canRestore(snapshot: number, exact: boolean): boolean;
+  restore(snapshot: number, exact: boolean): Uint8Array;
+  loadSnapshot(snapshot: number): Uint8Array;
+  releaseSnapshot(snapshot: number): void;
+  snapshotNeeds(snapshot: number): Uint8Array;
+  snapshotsSize(snapshots: Float64Array): number | undefined;
+  history(): Uint8Array;
 }
 
 interface MadeHandle {
@@ -62,15 +107,19 @@ export interface RustVmModule {
   createVm(program: Uint8Array, options: Uint8Array, host: WireHost): MadeHandle;
 }
 
-export interface RustVm {
+export interface RustVm extends VmSnapshots, VmReactive, VmSearch, VmWriteTracking {
   start(target: StartTarget): Done | Failed<StartFailure>;
+  choose(index: number): Done | Failed<ChooseFailure>;
   end(): void;
-  reset(): Declared;
+  reset(seed?: number): Declared;
   stack(): readonly ProgramAddress[];
   standing(): Standing;
   run(options?: RustRunOptions): RunResult;
   call(name: string, args: readonly Value[]): Called | Failed<CallFailure>;
   global(name: string): ReturnType<VmValues["global"]>;
+  variables(scope: { readonly kind: "globals" }): readonly Variable[];
+  setGlobal: VmValues["setGlobal"];
+  setEntry: VmDebug["setEntry"];
 }
 
 export interface RustVmCreated extends Done, Declared {
@@ -79,15 +128,30 @@ export interface RustVmCreated extends Done, Declared {
 
 export type CreateRustVm = (
   program: PackedProgram,
-  host: RustHost,
+  host: Host,
   options?: RustVmOptions,
 ) => RustVmCreated | Failed<ProgramFailure>;
 
-export const wireHostOver = (host: RustHost): WireHost => ({
+const CHOICE_TAKEN = -1;
+const NO_MENU = 0;
+
+const NO_INDEX = 2 ** 32 - 1;
+
+const DIGEST_RADIX = 36;
+
+const chosen = (answer: number): Done | Failed<ChooseFailure> => {
+  if (answer === CHOICE_TAKEN) {
+    return { ok: true };
+  }
+  return { ok: false, failure: answer === NO_MENU ? { kind: "noMenu" } : { kind: "noSuchChoice", choices: answer } };
+};
+
+export const wireHostOver = (host: Host): WireHost => ({
   log: (_level, text, at, warnedBefore) => host.log("info", text, at, decodeDiagnostics(warnedBefore)),
   unixTime: () => host.unixTime(),
   clock: () => host.clock(),
   localOffset: (unixTime) => host.localOffset(unixTime),
+  toggleConsole: (open) => host.toggleConsole(open),
   progress: (at) => host.progress(at),
 });
 
@@ -98,8 +162,9 @@ const vmOver = (handle: VmHandle): RustVm => ({
     }
     return decodeStarted(handle.start(encodeStartTarget(target)));
   },
+  choose: (index) => chosen(handle.choose(Number.isInteger(index) && index >= 0 && index < NO_INDEX ? index : NO_INDEX)),
   end: () => handle.end(),
-  reset: () => decodeDeclared(handle.reset()),
+  reset: (seed) => decodeDeclared(handle.reset(seed === undefined ? undefined : Math.floor(seed))),
   stack: () => decodeStack(handle.stack()),
   standing: () => decodeStanding(handle.standing()),
   run: (options = {}) => ({
@@ -113,6 +178,30 @@ const vmOver = (handle: VmHandle): RustVm => ({
     const held = decodeGlobal(handle.global(name));
     return held ? { ok: true, value: held.value } : { ok: false, failure: { kind: "unknownGlobal" } };
   },
+  variables: () => decodeVariables(handle.globals()),
+  setGlobal: (name, value) => decodeAssignedGlobal(handle.setGlobal(name, encodeValues([value]))),
+  setEntry: (table, key, value) => decodeWrittenEntry(handle.setEntry(table, encodeEntry(key, value))),
+  trackChanges: (tracking) => handle.trackChanges(tracking === "on"),
+  callTracked: (name, args, { trapped = false } = {}) =>
+    decodeTrackedCall(handle.callTracked(name, encodeArguments(args), trapped)),
+  textTracked: (value) => decodeTrackedText(handle.textTracked(encodeArguments([value]))),
+  takeChanges: () => decodeChanges(handle.takeChanges()),
+  restoreChanges: (changes) => handle.restoreChanges(encodeChanges(changes)),
+  setDecisions: (verdicts) => handle.setDecisions(encodeVerdicts(verdicts)),
+  extendDecisions: (verdicts) => handle.extendDecisions(encodeVerdicts(verdicts)),
+  decisionCursors: () => decodeCursors(handle.decisionCursors()),
+  snapshotDigest: (snapshot) => handle.snapshotDigest(snapshot)?.toString(DIGEST_RADIX) ?? null,
+  trackWrites: (tracking) => handle.trackWrites(tracking === "on"),
+  takeWriteSummary: () => decodeWriteSummary(handle.takeWriteSummary()),
+  capture: (kind) => handle.capture(kind === "keyframe"),
+  captureBeat: (kind) => handle.captureBeat(kind === "keyframe"),
+  canRestore: (snapshot, placement) => handle.canRestore(snapshot, placement === "exact"),
+  restore: (snapshot, placement) => decodeRestored(handle.restore(snapshot, placement === "exact")),
+  loadSnapshot: (snapshot) => decodeLoadedSnapshot(handle.loadSnapshot(snapshot)),
+  releaseSnapshot: (snapshot) => handle.releaseSnapshot(snapshot),
+  snapshotNeeds: (snapshot) => decodeNeeds(handle.snapshotNeeds(snapshot)),
+  snapshotsSize: (snapshots) => handle.snapshotsSize(Float64Array.from(snapshots)) ?? null,
+  history: () => decodeHistory(handle.history()),
 });
 
 export const rustVmOver =

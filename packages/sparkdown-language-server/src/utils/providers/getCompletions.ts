@@ -17,7 +17,7 @@ import {
   entryInsideValue,
   insideElementValue,
 } from "@impower/sparkdown/src/compiler/syntax";
-import { CONTENT_TAG, getProperty, isBuiltInLineKind, layoutKinds } from "@impower/sparkdown/src/compiler/syntax";
+import { CONTENT_TAG, getProperty, isBuiltInLineKind, layoutKinds, nameKindsOf, namesNoElement } from "@impower/sparkdown/src/compiler/syntax";
 import { layoutNames, showingNames } from "@impower/sparkdown/src/compiler/syntax";
 import { picturedCharacters } from "@impower/sparkdown/src/compiler/validators";
 import { finishedProgramView } from "@impower/sparkdown/src/compiler/validators";
@@ -80,7 +80,7 @@ import { addDefineNumberCompletions } from "./defineNumberFormHelp";
 import { type DefineValueReading, inWholeQuotedText, listEntryAt, NAME_AFTER, readDefineValue, stringPartAt } from "./defineValueAt";
 import { addDefineVariableCompletions } from "./defineVariableHelp";
 import { getAtLiteralCompletions } from "./atLiteralHelp";
-import { builtinElementCompletions } from "./builtinElementHelp";
+import { builtinElementCompletions, componentCompletions } from "./builtinElementHelp";
 import {
   type ConfigDefineFieldAt,
   type ConfigDefineValueAt,
@@ -1366,17 +1366,7 @@ const addSparkleBodyCompletions = (
   for (const item of templatedElementCompletions()) {
     completions.set(item.label, item);
   }
-  const components = program?.sparkle?.components ?? {};
-  for (const name of Object.keys(components)) {
-    if (!completions.has(name)) {
-      completions.set(name, {
-        label: name,
-        kind: CompletionItemKind.Class,
-        labelDetails: { description: "component" },
-      });
-    }
-  }
-  for (const item of builtinElementCompletions()) {
+  for (const item of [...componentCompletions(program?.sparkle?.components), ...builtinElementCompletions()]) {
     if (!completions.has(item.label)) {
       completions.set(item.label, item);
     }
@@ -1407,7 +1397,8 @@ const addSparkleBodyCompletions = (
   visitUnedited("component", program?.sparkle?.components);
   tags.delete(TEMPLATE_ELEMENT);
   for (const tag of tags) {
-    if (!completions.has(tag) && !isBuiltInLineKind(tag)) {
+    const taken = namesNoElement(nameKindsOf(tag, (kind) => program?.sparkle?.[`${kind}s`]?.[tag] !== undefined));
+    if (!completions.has(tag) && !isBuiltInLineKind(tag) && !taken) {
       completions.set(tag, {
         label: tag,
         kind: CompletionItemKind.Property,

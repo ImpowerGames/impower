@@ -21,12 +21,17 @@ export default defineDiagnostics({
     severity: "warning",
     text: "`{{written}}` is not applied while `{{component}}` shows: `{{component}}` has no outer element of its own for it to go to. Wrap the body of `{{component}}` in one element, such as `box { … }`.",
   },
-  "quoted-component-text": {
+  "quoted-text-beside-argument": {
     severity: "warning",
-    text: "Quoted text written on `{{component}}` is not shown. Pass it in parentheses straight after the name: `{{call}}`.",
+    text: "Quoted text written on `{{component}}` is not shown, because the parentheses after the name already give the first argument. Write the text in one of the two places.",
   },
   "quoted-text-without-parameter": {
     severity: "warning",
-    text: "Quoted text written on `{{component}}` is not shown. Give the component a parameter, as in `component {{component}}(label)`. Pass it in parentheses straight after the name: `{{call}}`.",
+    text: "Quoted text written on `{{component}}` is not shown. Give the component a parameter for it, as in `component {{component}}(label)`.",
+  },
+  "option-in-dropdown": {
+    severity: "error",
+    text: "An `option` cannot be written in a `dropdown`, which is a button that opens a `list`. Write a `select` for the player to pick an `option` from.",
+    example: 'select #value={size} { option "Small"; option "Large" }',
   },
 });

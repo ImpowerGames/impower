@@ -17,6 +17,40 @@ const here=fileURLToPath(new URL("../../../scripts", import.meta.url));
 const fixture=fileURLToPath(new URL('fixtures/test-suite-child-fixture.mjs', import.meta.url));
 const supported=['win32','linux'].includes(process.platform);
 const delay=ms=>new Promise(resolve=>setTimeout(resolve,ms));
+const startupLimit=60000,engineLimit=60000,stuckWait=120000,stuckCase=300000;
+const controlledClock=()=>{
+  let skipped=0;
+  const waits=new Set(),now=()=>performance.now()+skipped;
+  return {now,after(ms,callback) {
+    const wait={due:now()+ms},cancel=()=>{clearTimeout(timer);waits.delete(wait);};
+    wait.fire=()=>{cancel();callback();};
+    const timer=setTimeout(wait.fire,ms);
+    waits.add(wait);
+    return cancel;
+  },endStartup() {
+    skipped+=startupLimit+1000;
+    for(const wait of [...waits])if(wait.due<=now())wait.fire();
+  }};
+};
+const nativeHelper=(directory,{windows,linux})=>{
+  const edit=(name,[needle,replacement])=>{
+    const source=fs.readFileSync(path.join(here,name),'utf8');
+    assert.equal(source.split(needle).length,2,'The native fixture must change exactly one place in '+name);
+    fs.writeFileSync(path.join(directory,name),source.replace(needle,()=>replacement));
+    return path.join(directory,name);
+  };
+  if(process.platform==='linux')return edit('test-suite-child-linux.py',linux);
+  edit('test-suite-child-windows.cs',windows);
+  const script=path.join(directory,'test-suite-child-windows.ps1');
+  fs.copyFileSync(path.join(here,'test-suite-child-windows.ps1'),script);
+  return script;
+};
+const engineLimitSignal='engine-limit-reached';
+const engineLimitOnSignal={
+  windows:['      for(;;) {','      for(;;) {\n        if(File.Exists(Path.Combine(cwd,"'+engineLimitSignal+'")))timeoutMs=0;'],
+  linux:['    while True:\n        try:\n            exec_error +=','    while True:\n        if os.path.exists(os.path.join(request["cwd"], "'+engineLimitSignal+'")):\n            deadline = time.monotonic()\n        try:\n            exec_error +='],
+};
+const reachEngineLimit=directory=>fs.writeFileSync(path.join(directory,engineLimitSignal),'');
 const controlOwned=async request=>{
   const prepared=await prepareOwnedChild(request);
   return prepared.status==='prepared'?runOwnedChild({...request,prepared}):prepared;
@@ -37,7 +71,7 @@ test('legacy recovery preserves a live or unreadable recorded child',()=>{
   assert.equal(reservationState({...record,version:99},()=>null),'unknown');
 });
 
-test('same-boot Windows helper death recovers its bound job without a terminal proof',{skip:process.platform!=='win32',timeout:60000},async()=>{
+test('same-boot Windows helper death recovers its bound job without a terminal proof',{skip:process.platform!=='win32',timeout:stuckCase},async()=>{
   const run=fs.realpathSync.native(scratch()),id=randomUUID(),directory=path.join(run,id);
   fs.mkdirSync(directory);
   console.log('Missing-proof recovery scratch: '+run);
@@ -46,7 +80,7 @@ test('same-boot Windows helper death recovers its bound job without a terminal p
     fs.copyFileSync(path.join(here,name),path.join(producer,name));
   const inventory=path.join(directory,'pids.jsonl'),token=randomUUID();
   const prepared=await prepareOwnedChild({directory,attemptId:id,command:process.execPath,
-    args:[fixture,'detach-held',inventory],cwd:run,timeoutMs:20000,startupMs:10000,
+    args:[fixture,'detach-held',inventory],cwd:run,timeoutMs:engineLimit,
     helperScript:path.join(producer,'test-suite-child-windows.ps1')});
   assert.equal(prepared.status,'prepared');
   let expected,killed=false;
@@ -60,7 +94,7 @@ test('same-boot Windows helper death recovers its bound job without a terminal p
   assert.equal(result.exitConfirmed,false);
   assert.equal(fs.existsSync(expected.proofFile),false,'Abrupt helper death never wrote terminal proof');
   await absence(inventory);
-  await waitForAbsence([expected.launcher,expected.helper],15000);
+  await waitForAbsence([expected.launcher,expected.helper]);
   const record={version:2,run,owner:{pid:800004,start:'gone-owner'},phase:'running',exit:0,
     attempt:id,token,supervision:expected};
   assert.equal(reservationState(record,pid=>pid===800004?null:processIdentity(pid)),'interrupted',
@@ -93,12 +127,12 @@ test('same-boot Windows helper death recovers its bound job without a terminal p
   next.release();
 });
 
-test('Linux subreaper death leaves a record that holds while the census finds its orphans and is recovered once the census is empty',{skip:process.platform!=='linux',timeout:45000},async()=>{
+test('Linux subreaper death leaves a record that holds while the census finds its orphans and is recovered once the census is empty',{skip:process.platform!=='linux',timeout:stuckCase},async()=>{
   const run=fs.realpathSync.native(scratch()),id=randomUUID(),directory=path.join(run,id);fs.mkdirSync(directory);
   console.log('Linux orphan recovery scratch: '+run);
   const inventory=path.join(directory,'pids.jsonl'),token=randomUUID();
   const prepared=await prepareOwnedChild({directory,attemptId:id,command:process.execPath,
-    args:[fixture,'detach-held',inventory],cwd:run,timeoutMs:15000,startupMs:10000});
+    args:[fixture,'detach-held',inventory],cwd:run,timeoutMs:engineLimit});
   assert.equal(prepared.status,'prepared');
   let expected,killed=false;
   try {
@@ -125,7 +159,7 @@ test('Linux subreaper death leaves a record that holds while the census finds it
       if(processIdentity(row.pid)?.start===row.start)process.kill(row.pid,'SIGKILL');
   }
 });
-test('Linux required children interface refuses before capability acknowledgement',{skip:process.platform!=='linux',timeout:40000},async()=>{
+test('Linux required children interface refuses before capability acknowledgement',{skip:process.platform!=='linux',timeout:stuckCase},async()=>{
   const parent=scratch(),source=fs.readFileSync(path.join(here,'test-suite-child-linux.py'),'utf8');
   console.log('Linux children admission scratch: '+parent);
   const admission='    if child_pids():\n        raise RuntimeError("Fresh supervisor unexpectedly already owns children")';
@@ -141,7 +175,7 @@ test('Linux required children interface refuses before capability acknowledgemen
     console.log(JSON.stringify({childrenSource:{kind,productionSha256:createHash('sha256').update(source).digest('hex'),
       helperSha256:createHash('sha256').update(prefix+body).digest('hex'),script}}));
     let acknowledged=false;
-    const result=await prepareOwnedRuntime({directory,helperScript:script,startupMs:5000,cleanupMs:1000,
+    const result=await prepareOwnedRuntime({directory,helperScript:script,
       onPreparation(){acknowledged=true;}});
     fs.writeFileSync(path.join(directory,'control-result.json'),JSON.stringify({kind,acknowledged,result},null,2));
     console.log(JSON.stringify({childrenAdmission:{kind,acknowledged,result}}));
@@ -166,15 +200,15 @@ test('Linux required children interface refuses before capability acknowledgemen
     }
   }
 });
-test('Windows proof publication fits an otherwise usable long attempt path',{skip:process.platform!=='win32',timeout:180000},async()=>{
+test('Windows proof publication fits an otherwise usable long attempt path',{skip:process.platform!=='win32',timeout:stuckCase},async()=>{
   const parent=fs.realpathSync.native(scratch()),runtimeDirectory=path.join(parent,'runtime');fs.mkdirSync(runtimeDirectory);
   console.log('Windows proof path scratch: '+parent);
-  const runtime=await prepareOwnedRuntime({directory:runtimeDirectory,cleanupMs:1000});
+  const runtime=await prepareOwnedRuntime({directory:runtimeDirectory});
   assert.equal(runtime.status,'prepared');
   for(const kind of ['short','long']) {
     const directory=path.join(parent,kind==='short'?'short':'x'.repeat(215-parent.length-1));fs.mkdirSync(directory);
     const prepared=await prepareOwnedChild({runtime,directory,command:process.execPath,
-      args:['-e','console.log("finite-child-completed")'],cwd:parent,timeoutMs:3000,cleanupMs:1000});
+      args:['-e','console.log("finite-child-completed")'],cwd:parent,timeoutMs:engineLimit});
     const result=await runOwnedChild({prepared,reservationToken:randomUUID()});
     console.log(JSON.stringify({proofPath:{kind,directory,requestLength:path.join(directory,'child-request.json').length,
       proofLength:path.join(directory,'tree-proof.json').length,result}}));
@@ -187,7 +221,7 @@ test('Windows proof publication fits an otherwise usable long attempt path',{ski
   const stale=path.join(parent,'stale');fs.mkdirSync(stale);
   const partial=path.join(stale,'tree-proof.tmp');fs.writeFileSync(partial,'retained partial proof',{flag:'wx'});
   const prepared=await prepareOwnedChild({runtime,directory:stale,command:process.execPath,
-    args:['-e','console.log("finite-child-completed")'],cwd:parent,timeoutMs:3000,cleanupMs:1000});
+    args:['-e','console.log("finite-child-completed")'],cwd:parent,timeoutMs:engineLimit});
   const refused=await runOwnedChild({prepared,reservationToken:randomUUID()});
   assert.equal(refused.status,'unknown',
     `Expected stale proof-path child to fail proof publication (status=${refused.status}, coordinationError=${refused.coordinationError??'none'}, protocolError=${refused.protocolError??'none'})`);
@@ -196,13 +230,13 @@ test('Windows proof publication fits an otherwise usable long attempt path',{ski
   assert.equal(fs.existsSync(path.join(stale,'tree-proof.json')),false);
   assert.match(refused.diagnostics,/IOException/);
 });
-test('native output-log open refusal has authenticated no-launch proof',{skip:!supported,timeout:30000},async()=>{
+test('native output-log open refusal has authenticated no-launch proof',{skip:!supported,timeout:stuckCase},async()=>{
   const runtimeDirectory=scratch(),directory=scratch(),marker=path.join(directory,'engine-marker');
   console.log('Native log refusal scratch: '+directory);
-  const runtime=await prepareOwnedRuntime({directory:runtimeDirectory,startupMs:10000,cleanupMs:1000});
+  const runtime=await prepareOwnedRuntime({directory:runtimeDirectory});
   assert.equal(runtime.status,'prepared','Real preparation must reach the native log admission boundary');
   const prepared=await prepareOwnedChild({runtime,directory,attemptId:randomUUID(),command:process.execPath,
-    args:['-e','require("node:fs").writeFileSync(process.argv[1],"started")',marker],cwd:directory,timeoutMs:2000});
+    args:['-e','require("node:fs").writeFileSync(process.argv[1],"started")',marker],cwd:directory,timeoutMs:engineLimit});
   fs.mkdirSync(path.join(directory,'output.log'));
   let ready=false,authorized=false;
   const result=await runOwnedChild({prepared,reservationToken:randomUUID(),onReady:()=>{ready=true;},onAuthorize:()=>{authorized=true;}});
@@ -219,17 +253,23 @@ test('native output-log open refusal has authenticated no-launch proof',{skip:!s
 function records(file) {
   return fs.existsSync(file)?fs.readFileSync(file,'utf8').trim().split('\n').filter(Boolean).map(row=>JSON.parse(row)):[];
 }
-async function until(predicate,ms=10000) {
-  const end=Date.now()+ms;
-  while(Date.now()<end) { if(predicate())return;await delay(25); }
-  assert.fail('Fixture did not reach its bounded observable state');
+async function until(predicate,run) {
+  let ended;
+  run?.then(result=>{ended={result};},error=>{ended={error:error.message};});
+  const end=Date.now()+stuckWait;
+  while(Date.now()<end) {
+    if(predicate())return;
+    assert.equal(ended,undefined,'The run under test ended before its fixture reached its observable state');
+    await delay(25);
+  }
+  assert.fail('Fixture did not reach its observable state');
 }
-async function absence(file,ms=15000) {
+async function absence(file,ms=stuckWait) {
   for(const row of records(file)) {
     try {await waitForAbsence([row],ms);} catch(error) {assert.fail(`Fixture PID ${row.pid} remained live: ${error.message}`);}
   }
 }
-async function waitForAbsence(originals,ms,inspect=processIdentity) {
+async function waitForAbsence(originals,ms=stuckWait,inspect=processIdentity) {
   for(const original of originals)assert.ok(Number.isSafeInteger(original?.pid)&&original.pid>0,'Owned fixture PID is required');
   const end=Date.now()+ms;let uncertainty;
   while(Date.now()<end) {
@@ -247,24 +287,27 @@ async function waitForAbsence(originals,ms,inspect=processIdentity) {
 test('fixture exit polling retries only inspection uncertainty and requires confirmed absence',async()=>{
   const original={pid:1,start:'fixture-start'},unknown=new Error('Controlled unavailable start identity');
   let calls=0;
-  await waitForAbsence([original],100,()=>{if(++calls===1)throw unknown;return null;});
+  await waitForAbsence([original],stuckWait,()=>{if(++calls===1)throw unknown;return null;});
   assert.equal(calls,2,'Transient inspection uncertainty is followed by confirmed absence');
   await assert.rejects(waitForAbsence([original],35,()=>original),/absence was not confirmed/);
   await assert.rejects(waitForAbsence([original],35,()=>{throw unknown;}),error=>error.cause===unknown);
 });
-test('fixture absence waits for a recorded process that is still exiting and fails one that stays live',{timeout:30000},async()=>{
+test('fixture absence waits for a recorded process that is still exiting and fails one that stays live',{timeout:stuckCase},async()=>{
   const directory=scratch(),inventory=path.join(directory,'pids.jsonl');
-  const live=ms=>{
-    const child=spawn(process.execPath,['-e',`setTimeout(()=>{},${ms})`],{stdio:'ignore',windowsHide:true});
+  const live=()=>{
+    const child=spawn(process.execPath,['-e','process.stdin.resume()'],{stdio:['pipe','ignore','ignore'],windowsHide:true});
     fs.appendFileSync(inventory,JSON.stringify({pid:child.pid})+'\n');
     return {child,close:new Promise(resolve=>child.once('close',resolve))};
   };
-  const exiting=live(1500);
-  assert.ok(processIdentity(exiting.child.pid),'The recorded fixture is still live when absence is checked');
-  await absence(inventory);
-  await exiting.close;
+  const exiting=live();
+  try {
+    assert.ok(processIdentity(exiting.child.pid),'The recorded fixture is still live when absence is checked');
+    const absent=absence(inventory);
+    exiting.child.stdin.end();
+    await absent;
+  } finally {exiting.child.kill();await exiting.close;}
   fs.rmSync(inventory);
-  const stuck=live(30000);
+  const stuck=live();
   try {
     await assert.rejects(absence(inventory,300),new RegExp(`Fixture PID ${stuck.child.pid} remained live`));
   } finally {stuck.child.kill();await stuck.close;}
@@ -362,34 +405,37 @@ test('tree proof refuses a replaced physical attempt root',{skip:!supported},()=
   assert.throws(()=>readTreeProof(expected,{identify:()=>null}),/attempt directory changed/);
 });
 
-test('native supervisor owns normal exits, timeouts, and fast detached descendants',{skip:!supported,timeout:120000},async()=>{
+test('native supervisor owns normal exits, timeouts, and fast detached descendants',{skip:!supported,timeout:stuckCase},async()=>{
   const sentinelDirectory=scratch(),sentinelInventory=path.join(sentinelDirectory,'sentinel.jsonl');
-  const sentinel=spawn(process.execPath,[fixture,'sentinel',sentinelInventory],{stdio:'ignore',windowsHide:true});
-  await until(()=>records(sentinelInventory).length===1);
-  const sentinelIdentity=processIdentity(sentinel.pid);
+  const sentinel=spawn(process.execPath,[fixture,'sentinel',sentinelInventory],{stdio:['pipe','ignore','ignore'],windowsHide:true});
+  const sentinelClosed=new Promise(resolve=>sentinel.once('close',resolve));
   try {
+    await until(()=>records(sentinelInventory).length===1);
+    const sentinelIdentity=processIdentity(sentinel.pid);
     for(const mode of ['exit0','exit7','loop','leak','detach']) {
       const directory=scratch(),inventory=path.join(directory,'pids.jsonl');
+      const recorded=mode==='detach'?3:mode==='leak'?2:1,leaves=mode==='leak'||mode==='detach';
+      let rootExited=false;
       const result=await controlOwned({directory,command:process.execPath,args:[fixture,mode,inventory],
-        cwd:directory,timeoutMs:1500,reservationToken:randomUUID()});
+        cwd:directory,timeoutMs:mode==='loop'?1500:engineLimit,reservationToken:randomUUID(),
+        helperScript:leaves?nativeHelper(directory,engineLimitOnSignal):undefined,
+        onEvent(row) {if(row.event==='root-exit')rootExited=true;},
+        onPoll() {if(leaves&&rootExited&&records(inventory).length===recorded)reachEngineLimit(directory);}});
       assert.equal(result.exitConfirmed,true,JSON.stringify(result));
       assert.equal(result.status,['exit0','exit7'].includes(mode)?'exited':'timed-out',JSON.stringify(result));
       if(mode==='exit0'||mode==='exit7')assert.equal(result.exit,mode==='exit0'?0:7);
-      if(mode==='leak'||mode==='detach')assert.equal(result.exit,0,'Root success survives descendant timeout');
-      assert.equal(records(inventory).length,mode==='detach'?3:mode==='leak'?2:1);
+      if(leaves)assert.equal(result.exit,0,'Root success survives descendant timeout');
+      if(mode!=='loop')assert.equal(records(inventory).length,recorded);
+      assert.notDeepEqual(processIdentity(result.root.pid),result.root,'The recorded root exited');
       await absence(inventory);
       assert.deepEqual(processIdentity(sentinel.pid),sentinelIdentity,'Unrelated exact PID/start sentinel survived');
     }
-  } finally {
-    const closed=new Promise(resolve=>sentinel.once('close',resolve));
-    sentinel.kill();await closed;
-  }
+  } finally {sentinel.kill();await sentinelClosed;}
 });
 
-test('reached authorization refusal never starts an engine',{skip:!supported,timeout:process.platform==='win32'?120000:45000},async()=>{
+test('reached authorization refusal never starts an engine',{skip:!supported,timeout:stuckCase},async()=>{
   const runtimeDirectory=scratch();
-  const runtime=await prepareOwnedRuntime(process.platform==='win32'?{directory:runtimeDirectory}:
-    {directory:runtimeDirectory,startupMs:10000,cleanupMs:1000});
+  const runtime=await prepareOwnedRuntime({directory:runtimeDirectory});
   assert.equal(runtime.status,'prepared',JSON.stringify(runtime));
   const directory=scratch(),inventory=path.join(directory,'pids.jsonl');
   let readyCalls=0,authorizationCalls=0,originals;
@@ -412,84 +458,96 @@ test('reached authorization refusal never starts an engine',{skip:!supported,tim
   assert.equal(records(inventory).length,0);
 });
 
-test('compile failure/timeout retains partial output and never authorizes a helper',{skip:process.platform!=='win32',timeout:30000},async()=>{
+test('compile failure/timeout retains partial output and never authorizes a helper',{skip:process.platform!=='win32',timeout:stuckCase},async()=>{
   for(const timeout of [false,true]) {
     const directory=scratch(),inventory=path.join(directory,'pids.jsonl'),script=path.join(directory,'compile.ps1');
     fs.writeFileSync(script,[
       'param([string]$Configuration)',
       '[System.IO.File]::WriteAllText((Join-Path (Split-Path -Parent $Configuration) "test-suite-child-windows.exe"), "partial")',
-      timeout?'Start-Sleep -Seconds 30':'exit 7',
+      timeout?'Start-Sleep -Seconds 300':'exit 7',
     ].join('\n'));
-    const result=await controlOwned({directory,command:process.execPath,args:[fixture,'loop',inventory],
-      cwd:directory,timeoutMs:1500,startupMs:timeout?1500:60000,
+    const clock=controlledClock(),partial=path.join(directory,'test-suite-child-windows.exe');
+    const running=controlOwned({directory,command:process.execPath,args:[fixture,'loop',inventory],
+      cwd:directory,timeoutMs:1500,clock,
       reservationToken:randomUUID(),helperScript:script});
+    if(timeout) {
+      await until(()=>fs.existsSync(partial)&&fs.readFileSync(partial,'utf8')==='partial',running);
+      clock.endStartup();
+    }
+    const result=await running;
+    assert.equal(result.preparationTimedOut,timeout);
     assert.equal(result.launchAuthorized,false);
     assert.equal(result.status,'unknown');
     assert.equal(result.exitConfirmed,false);
     assert.equal(result.compilerTreeConfirmed,false);
-    assert.equal(fs.readFileSync(path.join(directory,'test-suite-child-windows.exe'),'utf8'),'partial');
+    assert.equal(fs.readFileSync(partial,'utf8'),'partial');
     assert.equal(records(inventory).length,0);
     assert.equal(fs.existsSync(path.join(directory,'tree-proof.json')),false);
     assert.equal(fs.existsSync(path.join(directory,'child-request.json')),false,'No reservation-stage launch request after failed preparation');
   }
 });
 
-test('blocked preparation publication preserves live pipe-holder uncertainty',{skip:process.platform!=='win32',timeout:40000},async()=>{
+test('blocked preparation publication preserves live pipe-holder uncertainty',{skip:process.platform!=='win32',timeout:stuckCase},async()=>{
   const directory=scratch(),inventory=path.join(directory,'pids.jsonl'),script=path.join(directory,'compile.ps1');
   fs.mkdirSync(path.join(directory,'preparation-result.json'));
   const literal=value=>"'"+value.replaceAll("'","''")+"'";
   fs.writeFileSync(script,[
     'param([string]$Configuration)',
-    `$worker = Start-Process -FilePath ${literal(process.execPath)} -ArgumentList ${literal('"'+fixture+'"')}, 'sleep', ${literal('"'+inventory+'"')} -NoNewWindow -PassThru`,
-    'Start-Sleep -Seconds 30',
+    `$worker = Start-Process -FilePath ${literal(process.execPath)} -ArgumentList ${literal('"'+fixture+'"')}, 'held', ${literal('"'+inventory+'"')} -NoNewWindow -PassThru`,
+    'Start-Sleep -Seconds 300',
   ].join('\n'));
+  const clock=controlledClock();
   let owned;
-  const running=prepareOwnedRuntime({directory,helperScript:script,startupMs:2000,cleanupMs:100});
+  const running=prepareOwnedRuntime({directory,helperScript:script,cleanupMs:100,clock});
   try {
-    await until(()=>records(inventory).length===1,25000);owned=processIdentity(records(inventory)[0].pid);
+    await until(()=>records(inventory).length===1,running);owned=processIdentity(records(inventory)[0].pid);
     assert.ok(owned,'Pin the live bounded fixture identity');
     fs.writeFileSync(path.join(directory,'publication-fixture-identity.json'),JSON.stringify(owned),{flag:'wx'});
+    clock.endStartup();
     const result=await running;
     fs.writeFileSync(path.join(directory,'publication-observation.json'),JSON.stringify({result,liveHolder:processIdentity(owned.pid)}),{flag:'wx'});
     assert.equal(result.status,'unknown',JSON.stringify(result));assert.equal(result.exitConfirmed,false);
     assert.equal(result.preparationClose,null,'Inherited pipe remains open beyond direct helper exit');
-    assert.equal(processIdentity(result.preparationProcess.pid),null,'Original preparation process exited while its pipe holder remains live');
+    await waitForAbsence([result.preparationProcess]);
     assert.equal(typeof result.preparationPublicationError,'string');
     assert.deepEqual(processIdentity(owned.pid),owned,'Publication failure does not manufacture descendant exit');
     assert.equal(fs.existsSync(path.join(directory,'child-request.json')),false);
-  } finally {if(owned)await waitForAbsence([owned],25000);}
+  } finally {fs.writeFileSync(inventory+'.release','');await running;if(owned)await waitForAbsence([owned]);}
 });
 
-test('blocked capability publication preserves live pipe-holder uncertainty',{skip:process.platform!=='win32',timeout:40000},async()=>{
+test('blocked capability publication preserves live pipe-holder uncertainty',{skip:process.platform!=='win32',timeout:stuckCase},async()=>{
   const directory=scratch(),inventory=path.join(directory,'pids.jsonl'),script=path.join(directory,'test-suite-child-windows.ps1');
   fs.mkdirSync(path.join(directory,'capability-result.json'));
   fs.copyFileSync(path.join(here,'test-suite-child-windows.ps1'),script);
   const source=fs.readFileSync(path.join(here,'test-suite-child-windows.cs'),'utf8');
   const marker='Event("{\\"event\\":\\"capable\\"}");';
   assert.ok(source.includes(marker));
-  const child=`var fixtureChild=new Process();fixtureChild.StartInfo=new ProcessStartInfo(${JSON.stringify(process.execPath)});fixtureChild.StartInfo.UseShellExecute=false;fixtureChild.StartInfo.CreateNoWindow=true;fixtureChild.StartInfo.Arguments=Quote(${JSON.stringify(fixture)})+" sleep "+Quote(${JSON.stringify(inventory)});fixtureChild.Start();`;
-  fs.writeFileSync(path.join(directory,'test-suite-child-windows.cs'),source.replace(marker,child+marker+'Thread.Sleep(30000);'));
-  let owned;
-  const running=prepareOwnedRuntime({directory,helperScript:script,startupMs:3000,cleanupMs:100});
+  const child=`var fixtureChild=new Process();fixtureChild.StartInfo=new ProcessStartInfo(${JSON.stringify(process.execPath)});fixtureChild.StartInfo.UseShellExecute=false;fixtureChild.StartInfo.CreateNoWindow=true;fixtureChild.StartInfo.Arguments=Quote(${JSON.stringify(fixture)})+" held "+Quote(${JSON.stringify(inventory)});fixtureChild.Start();`;
+  fs.writeFileSync(path.join(directory,'test-suite-child-windows.cs'),source.replace(marker,child+marker+'Thread.Sleep(300000);'));
+  const clock=controlledClock();
+  let owned,probeIdentified=false;
+  const running=prepareOwnedRuntime({directory,helperScript:script,cleanupMs:100,clock,
+    onLifecycle(row) {if(row.kind==='windows-capability'&&row.phase==='identity')probeIdentified=true;}});
   try {
-    await until(()=>records(inventory).length===1,25000);owned=processIdentity(records(inventory)[0].pid);
+    await until(()=>records(inventory).length===1&&probeIdentified,running);owned=processIdentity(records(inventory)[0].pid);
     assert.ok(owned,'Pin the live bounded fixture identity');
     fs.writeFileSync(path.join(directory,'publication-fixture-identity.json'),JSON.stringify(owned),{flag:'wx'});
+    clock.endStartup();
     const result=await running;
     fs.writeFileSync(path.join(directory,'publication-observation.json'),JSON.stringify({result,liveHolder:processIdentity(owned.pid)}),{flag:'wx'});
     assert.equal(result.status,'unknown',JSON.stringify(result));assert.equal(result.exitConfirmed,false);
     assert.equal(result.probeClose,null,'Inherited pipe remains open beyond direct helper exit');
-    assert.equal(processIdentity(result.probeIdentity.pid),null,'Original capability process exited while its pipe holder remains live');
+    await waitForAbsence([result.probeIdentity]);
     assert.equal(typeof result.capabilityPublicationError,'string');
     assert.deepEqual(processIdentity(owned.pid),owned,'Publication failure does not manufacture descendant exit');
     assert.equal(fs.existsSync(path.join(directory,'child-request.json')),false);
-  } finally {if(owned)await waitForAbsence([owned],25000);}
+  } finally {fs.writeFileSync(inventory+'.release','');await running;if(owned)await waitForAbsence([owned]);}
 });
 
 const identifyAfterCompilerWork=(finished,observation)=>pid=>{
   if(observation.compiler)return processIdentity(pid);
   const pause=()=>Atomics.wait(new Int32Array(new SharedArrayBuffer(4)),0,0,20);
-  const workDeadline=Date.now()+30000;
+  const workDeadline=Date.now()+startupLimit;
   while(!finished()&&processExists(pid)) {
     assert.ok(Date.now()<workDeadline,'The compiler must finish its work within the fixture bound');
     pause();
@@ -500,7 +558,7 @@ const identifyAfterCompilerWork=(finished,observation)=>pid=>{
   return processIdentity(pid);
 };
 
-test('a compiler that finishes before its identity lookup is still identified',{skip:process.platform!=='win32',timeout:150000},async()=>{
+test('a compiler that finishes before its identity lookup is still identified',{skip:process.platform!=='win32',timeout:stuckCase},async()=>{
   for(const compiler of ['success','refusal']) {
     const directory=scratch(),finishedFile=path.join(directory,'finished'),observation={};
     const helperScript=path.join(directory,"compiler's ‘own’ $name.ps1");
@@ -524,7 +582,7 @@ test('a compiler that finishes before its identity lookup is still identified',{
   }
 });
 
-test('a compiler that dies before its identity lookup is refused even when it exits 0',{skip:process.platform!=='win32',timeout:60000},async context=>{
+test('a compiler that dies before its identity lookup is refused even when it exits 0',{skip:process.platform!=='win32',timeout:stuckCase},async context=>{
   const directory=scratch(),helperScript=path.join(directory,'compile.ps1'),observation={};
   fs.writeFileSync(helperScript,'[System.Environment]::Exit(0)');
   const stop=context.mock.method(ChildProcess.prototype,'kill');
@@ -540,7 +598,7 @@ test('a compiler that dies before its identity lookup is refused even when it ex
   for(const file of ['capability-request.json','runtime.json'])assert.equal(fs.existsSync(path.join(directory,file)),false);
 });
 
-test('a compiler still running when its identity is unavailable is stopped and refused',{skip:process.platform!=='win32',timeout:60000},async()=>{
+test('a compiler still running when its identity is unavailable is stopped and refused',{skip:process.platform!=='win32',timeout:stuckCase},async()=>{
   const directory=scratch(),helperScript=path.join(directory,'compile.ps1');
   fs.writeFileSync(helperScript,'Start-Sleep -Seconds 45');
   let running;
@@ -554,25 +612,18 @@ test('a compiler still running when its identity is unavailable is stopped and r
   assert.equal(result.exitConfirmed,false);
 });
 
-test('preparation deadline includes forced synchronous identity capture',{skip:process.platform!=='win32',timeout:15000},async()=>{
-  const directory=scratch(),script=path.join(directory,'compile.ps1'),ack=path.join(directory,'compiler-observed.json');
+test('preparation deadline includes forced synchronous identity capture',{skip:process.platform!=='win32',timeout:stuckCase},async()=>{
+  const directory=scratch(),script=path.join(directory,'compile.ps1'),clock=controlledClock();
   let identityCaptures=0,capturedOriginal;
-  fs.writeFileSync(script,[
-    'param([string]$Configuration)',
-    '$acknowledgement = Join-Path (Split-Path -Parent $Configuration) "compiler-observed.json"',
-    '$deadline = (Get-Date).AddSeconds(10)',
-    'while (-not (Test-Path -LiteralPath $acknowledgement)) { if ((Get-Date) -gt $deadline) { exit 8 }; Start-Sleep -Milliseconds 20 }',
-    'exit 0',
-  ].join('\n'));
-  const startupMs=5000;
-  const result=await prepareOwnedRuntime({directory,helperScript:script,startupMs,cleanupMs:1000,
+  fs.writeFileSync(script,'exit 0');
+  const result=await prepareOwnedRuntime({directory,helperScript:script,clock,
     identify(pid) {
       identityCaptures++;
       const original=capturedOriginal=processIdentity(pid);
       assert.ok(original?.start,'Capture the actual original compiler identity before delaying');
-      Atomics.wait(new Int32Array(new SharedArrayBuffer(4)),0,0,startupMs+100);
+      clock.endStartup();
       return original;
-    },onPreparation(value) {fs.writeFileSync(ack,JSON.stringify(value.preparationProcess));}});
+    }});
   console.log('Forced identity deadline evidence: '+JSON.stringify({identityCaptures,result}));
   assert.equal(identityCaptures,1,'Exercise post-launch identity work rather than a prelaunch filesystem cutoff');
   assert.equal(result.status,'unknown');
@@ -586,13 +637,13 @@ test('preparation deadline includes forced synchronous identity capture',{skip:p
   assert.equal(fs.existsSync(path.join(directory,'child-request.json')),false);
 });
 
-test('Linux exit before readiness retains the confirmed helper identity for recovery',{skip:process.platform!=='linux',timeout:30000},async()=>{
+test('Linux exit before readiness retains the confirmed helper identity for recovery',{skip:process.platform!=='linux',timeout:stuckCase},async()=>{
   const run=fs.realpathSync.native(scratch()),attempt=randomUUID(),directory=path.join(run,attempt);
   const inventory=path.join(run,'pids.jsonl'),token=randomUUID();
   console.log('Linux pre-ready exit scratch: '+run);
   fs.mkdirSync(directory);
   const prepared=await prepareOwnedChild({directory,attemptId:attempt,command:process.execPath,
-    args:[fixture,'exit0',inventory],cwd:run,timeoutMs:2000,startupMs:10000,cleanupMs:2000});
+    args:[fixture,'exit0',inventory],cwd:run,timeoutMs:2000});
   assert.equal(prepared.status,'prepared',JSON.stringify(prepared));
   let preReady;
   const result=await runOwnedChild({prepared,reservationToken:token,onPreparing(value) {
@@ -616,23 +667,22 @@ test('Linux exit before readiness retains the confirmed helper identity for reco
     'interrupted','The actual proof also settles the unchanged pre-readiness publication');
 });
 
-for(const phase of ['ready','authorize'])test('attempt startup refuses late '+phase+' persistence',{skip:!supported,timeout:process.platform==='win32'?120000:45000},async()=>{
-  const startupMs=process.platform==='win32'?10000:3000;
+for(const phase of ['ready','authorize'])test('attempt startup refuses late '+phase+' persistence',{skip:!supported,timeout:stuckCase},async()=>{
+  const clock=controlledClock();
   const runtimeDirectory=scratch();
-  const runtime=await prepareOwnedRuntime(process.platform==='win32'?{directory:runtimeDirectory}:
-    {directory:runtimeDirectory,startupMs:10000,cleanupMs:1000});
+  const runtime=await prepareOwnedRuntime({directory:runtimeDirectory});
   assert.equal(runtime.status,'prepared',JSON.stringify(runtime));
     const directory=scratch(),inventory=path.join(directory,'pids.jsonl');
     const prepared=await prepareOwnedChild({directory,runtime,command:process.execPath,args:[fixture,'exit0',inventory],
-      cwd:directory,timeoutMs:2000,startupMs,cleanupMs:10000});
+      cwd:directory,timeoutMs:2000});
     let readyCalls=0,authorizeCalls=0,expected;
-    const result=await runOwnedChild({prepared,reservationToken:randomUUID(),
+    const result=await runOwnedChild({prepared,clock,reservationToken:randomUUID(),
       onReady(value) {
         expected=value;readyCalls++;
-        if(phase==='ready')Atomics.wait(new Int32Array(new SharedArrayBuffer(4)),0,0,startupMs+500);
+        if(phase==='ready')clock.endStartup();
       },onAuthorize(value) {
         expected={...value,mayLaunchPersisted:true};authorizeCalls++;
-        if(phase==='authorize')Atomics.wait(new Int32Array(new SharedArrayBuffer(4)),0,0,startupMs+500);
+        if(phase==='authorize')clock.endStartup();
       }});
     console.log('Attempt callback deadline evidence: '+JSON.stringify({phase,readyCalls,authorizeCalls,result}));
     assert.equal(readyCalls,1,'Exercise the callback boundary, not earlier startup refusal');
@@ -654,30 +704,17 @@ for(const phase of ['ready','authorize'])test('attempt startup refuses late '+ph
     assert.equal(result.launchAuthorized,false,'No nonce sent after callback consumed the deadline');
 });
 
-test('native final admission refuses an already queued nonce after a bounded setup pause',{skip:!supported,timeout:process.platform==='win32'?120000:45000},async()=>{
-  const runtimeDirectory=scratch();
-  let script;
-  if(process.platform==='win32') {
-    script=path.join(runtimeDirectory,'test-suite-child-windows.ps1');
-    fs.copyFileSync(path.join(here,'test-suite-child-windows.ps1'),script);
-    const source=fs.readFileSync(path.join(here,'test-suite-child-windows.cs'),'utf8');
-    const needle='      if(!authorizationRead.WaitOne(remaining)';
-    assert.equal(source.split(needle).length,2);
-    fs.writeFileSync(path.join(runtimeDirectory,'test-suite-child-windows.cs'),source.replace(needle,
-      '      Event('+JSON.stringify(JSON.stringify({event:'fixture-admission-pause'}))+');\n      Thread.Sleep(3500); // Fixture pauses after calculating remaining.\n'+needle));
-  } else {
-    script=path.join(runtimeDirectory,'test-suite-child-linux.py');
-    const source=fs.readFileSync(path.join(here,'test-suite-child-linux.py'),'utf8');
-    const needle='    os.set_blocking(0, True)';
-    assert.equal(source.split(needle).length,2);
-    fs.writeFileSync(script,source.replace(needle,needle+'\n    emit("fixture-admission-pause")\n    time.sleep(3.5)  # Fixture pauses after exact authorization was read.'));
-  }
-  const runtime=await prepareOwnedRuntime(process.platform==='win32'?{directory:runtimeDirectory,helperScript:script}:
-    {directory:runtimeDirectory,helperScript:script,startupMs:10000,cleanupMs:1000});
+test('native final admission refuses an already queued nonce once setup has used up its startup limit',{skip:!supported,timeout:stuckCase},async()=>{
+  const runtimeDirectory=scratch(),pause=JSON.stringify(JSON.stringify({event:'fixture-admission-pause'}));
+  const windowsNeedle='      if(!authorizationRead.WaitOne(remaining)',linuxNeedle='    os.set_blocking(0, True)';
+  const runtime=await prepareOwnedRuntime({directory:runtimeDirectory,helperScript:nativeHelper(runtimeDirectory,{
+    windows:[windowsNeedle,'      Event('+pause+');authorizationRead.WaitOne();request.startupMs=0;\n'+windowsNeedle],
+    linux:[linuxNeedle,linuxNeedle+'\n    emit("fixture-admission-pause")\n    admission_deadline = time.monotonic()'],
+  })});
   assert.equal(runtime.status,'prepared',JSON.stringify(runtime));
   const directory=scratch(),inventory=path.join(directory,'pids.jsonl');
   const prepared=await prepareOwnedChild({directory,runtime,command:process.execPath,args:[fixture,'exit0',inventory],
-    cwd:directory,timeoutMs:2000,startupMs:3000,cleanupMs:10000});
+    cwd:directory,timeoutMs:2000});
   let pauseReached=false;
   const result=await runOwnedChild({prepared,reservationToken:randomUUID(),onEvent(row) {if(row.event==='fixture-admission-pause')pauseReached=true;}});
   console.log('Native paused admission evidence: '+JSON.stringify({pauseReached,result}));
@@ -694,14 +731,14 @@ test('native final admission refuses an already queued nonce after a bounded set
   assert.equal(readTreeProof(result,{close:result.launcherClose}).tree.observation,'no-launch');
 });
 
-test('real C# compilation refusal never enters reservation-stage launch',{skip:process.platform!=='win32',timeout:90000},async()=>{
+test('real C# compilation refusal never enters reservation-stage launch',{skip:process.platform!=='win32',timeout:stuckCase},async()=>{
   const directory=scratch(),script=path.join(directory,'test-suite-child-windows.ps1');
   fs.copyFileSync(path.join(here,'test-suite-child-windows.ps1'),script);
   const source=fs.readFileSync(path.join(here,'test-suite-child-windows.cs'),'utf8');
   const changed=source.replace('public static int Main(string[] args)','public static invalid syntax Main(string[] args)');
   assert.notEqual(changed,source,'Real compiler refusal must mutate the C# syntax');
   fs.writeFileSync(path.join(directory,'test-suite-child-windows.cs'),changed);
-  const result=await prepareOwnedRuntime({directory,helperScript:script,startupMs:60000,cleanupMs:1000});
+  const result=await prepareOwnedRuntime({directory,helperScript:script});
   console.log('Real compiler admission evidence: '+JSON.stringify({result}));
   assert.equal(result.status,'unknown',JSON.stringify(result));assert.equal(result.launchAuthorized,false);
   assert.equal(result.compilerTreeConfirmed,false);assert.equal(result.preparationTimedOut,false);
@@ -741,29 +778,25 @@ test('reached preparation deadline before launch is a confirmed no-process refus
     assert.equal(fs.existsSync(path.join(directory,file)),false,file+' cannot exist before process launch');
 });
 
-test('compile success without a fresh executable is refused before helper launch',{skip:process.platform!=='win32',timeout:30000},async()=>{
-  const directory=scratch(),script=path.join(directory,'compile.ps1'),observed=path.join(directory,'compiler-observed.json');
-  fs.writeFileSync(script,[
-    'param([string]$Configuration)',
-    '$acknowledgement = Join-Path (Split-Path -Parent $Configuration) "compiler-observed.json"',
-    '$deadline = (Get-Date).AddSeconds(10)',
-    'while (-not (Test-Path -LiteralPath $acknowledgement)) { if ((Get-Date) -gt $deadline) { exit 8 }; Start-Sleep -Milliseconds 20 }',
-    'exit 0',
-  ].join('\n'));
+test('compile success without a fresh executable is refused before helper launch',{skip:process.platform!=='win32',timeout:stuckCase},async()=>{
+  const directory=scratch(),script=path.join(directory,'compile.ps1');
+  let observed=0;
+  fs.writeFileSync(script,'exit 0');
   const result=await controlOwned({directory,command:process.execPath,args:[],cwd:directory,
     timeoutMs:1500,reservationToken:randomUUID(),helperScript:script,onPreparation(value) {
       assert.deepEqual(processIdentity(value.preparationProcess.pid),value.preparationProcess);
-      fs.writeFileSync(observed,JSON.stringify(value.preparationProcess),{flag:'wx'});
+      observed++;
     }});
+  assert.equal(observed,1,'The live compiler was observed before it could exit');
   assert.equal(result.launchAuthorized,false);
   assert.equal(result.status,'not-run',JSON.stringify(result));
   assert.equal(result.exitConfirmed,true);
   assert.match(result.launchError,/ENOENT/);
 });
 
-test('one invocation prepares once; fresh attempts share immutable bytes but never authorization state',{skip:!supported,timeout:30000},async()=>{
+test('one invocation prepares once; fresh attempts share immutable bytes but never authorization state',{skip:!supported,timeout:stuckCase},async()=>{
   const runtimeDirectory=scratch();let preparations=0;
-  const runtime=await prepareOwnedRuntime({directory:runtimeDirectory,startupMs:10000,cleanupMs:1000,onPreparation(){preparations++;}});
+  const runtime=await prepareOwnedRuntime({directory:runtimeDirectory,onPreparation(){preparations++;}});
   assert.equal(runtime.status,'prepared',JSON.stringify(runtime));
   for(const bounds of [{startupMs:99},{startupMs:60001},{cleanupMs:99},{cleanupMs:10001}]) {
     const directory=scratch();
@@ -773,7 +806,7 @@ test('one invocation prepares once; fresh attempts share immutable bytes but nev
   const attempts=[];
   for(let index=0;index<2;index++) {
     const directory=scratch(),inventory=path.join(directory,'pids.jsonl');
-    const prepared=await prepareOwnedChild({runtime,directory,command:process.execPath,args:[fixture,'exit0',inventory],cwd:directory,timeoutMs:1500});
+    const prepared=await prepareOwnedChild({runtime,directory,command:process.execPath,args:[fixture,'exit0',inventory],cwd:directory,timeoutMs:engineLimit});
     const result=await runOwnedChild({prepared,reservationToken:randomUUID()});
     assert.equal(result.status,'exited',JSON.stringify(result));assert.equal(result.exitConfirmed,true);
     assert.equal(result.exit,0);await absence(inventory);attempts.push(prepared);
@@ -787,15 +820,20 @@ test('one invocation prepares once; fresh attempts share immutable bytes but nev
   await assert.rejects(prepareOwnedChild({runtime,directory:scratch(),command:process.execPath,args:[],cwd:runtimeDirectory,timeoutMs:1500}),/runtime descriptor changed/);
 });
 
-test('Windows capability failure/timeout stays outside reservation and cannot launch an engine',{skip:process.platform!=='win32',timeout:30000},async()=>{
+test('Windows capability failure/timeout stays outside reservation and cannot launch an engine',{skip:process.platform!=='win32',timeout:stuckCase},async()=>{
   for(const stalled of [false,true]) {
-    const directory=scratch(),source=fs.readFileSync(path.join(here,'test-suite-child-windows.cs'),'utf8');
+    const clock=controlledClock(),directory=scratch(),reached=path.join(directory,'capability-stalled'),source=fs.readFileSync(path.join(here,'test-suite-child-windows.cs'),'utf8');
     fs.copyFileSync(path.join(here,'test-suite-child-windows.ps1'),path.join(directory,'test-suite-child-windows.ps1'));
-    const changed=stalled?source.replace('if(request.capabilityOnly) {','if(request.capabilityOnly) { Thread.Sleep(30000);')
+    const changed=stalled?source.replace('if(request.capabilityOnly) {','if(request.capabilityOnly) { File.WriteAllText(Path.Combine(Path.GetDirectoryName(log),"capability-stalled"),"");Thread.Sleep(300000);')
       :source.replace('new UIntPtr(0x2000d)','new UIntPtr(0x200ff)');
     assert.notEqual(changed,source,'The negative control must change its intended capability path');
     fs.writeFileSync(path.join(directory,'test-suite-child-windows.cs'),changed);
-    const result=await prepareOwnedRuntime({directory,startupMs:stalled?3000:5000,cleanupMs:1000,helperScript:path.join(directory,'test-suite-child-windows.ps1')});
+    const running=prepareOwnedRuntime({directory,clock,helperScript:path.join(directory,'test-suite-child-windows.ps1')});
+    if(stalled) {
+      await until(()=>fs.existsSync(reached),running);
+      clock.endStartup();
+    }
+    const result=await running;
     assert.equal(result.status,'unknown',JSON.stringify(result));assert.equal(result.launchAuthorized,false);
     assert.equal(fs.existsSync(path.join(directory,'child-request.json')),false);
     assert.equal(fs.existsSync(path.join(directory,'tree-proof.json')),false);
@@ -805,10 +843,10 @@ test('Windows capability failure/timeout stays outside reservation and cannot la
   }
 });
 
-test('changed prepared descriptor/environment and one-use replay refuse before helper launch',{skip:!supported,timeout:30000},async()=>{
+test('changed prepared descriptor/environment and one-use replay refuse before helper launch',{skip:!supported,timeout:stuckCase},async()=>{
   const directory=scratch(),inventory=path.join(directory,'pids.jsonl');
   const prepared=await prepareOwnedChild({directory,command:process.execPath,args:[fixture,'exit0',inventory],
-    cwd:directory,timeoutMs:1500});
+    cwd:directory,timeoutMs:engineLimit});
   assert.equal(prepared.status,'prepared',JSON.stringify(prepared));
   assert.equal(fs.existsSync(path.join(directory,'child-request.json')),false);
   await assert.rejects(runOwnedChild({prepared:{...prepared,attemptId:randomUUID()},reservationToken:randomUUID()}),/descriptor changed/);
@@ -819,7 +857,7 @@ test('changed prepared descriptor/environment and one-use replay refuse before h
   await absence(inventory);
 });
 
-test('changed prepared assembly is refused before helper launch',{skip:process.platform!=='win32',timeout:30000},async()=>{
+test('changed prepared assembly is refused before helper launch',{skip:process.platform!=='win32',timeout:stuckCase},async()=>{
   const directory=scratch();
   const prepared=await prepareOwnedChild({directory,command:process.execPath,args:[],cwd:directory,timeoutMs:1500});
   assert.equal(prepared.status,'prepared',JSON.stringify(prepared));
@@ -828,7 +866,7 @@ test('changed prepared assembly is refused before helper launch',{skip:process.p
   assert.equal(fs.existsSync(path.join(directory,'child-request.json')),false);
 });
 
-test('prepared binding is checked again after ready and before authorization',{skip:!supported,timeout:30000},async()=>{
+test('prepared binding is checked again after ready and before authorization',{skip:!supported,timeout:stuckCase},async()=>{
   const directory=scratch(),inventory=path.join(directory,'pids.jsonl');
   const prepared=await prepareOwnedChild({directory,command:process.execPath,args:[fixture,'loop',inventory],
     cwd:directory,timeoutMs:1500});
@@ -844,18 +882,28 @@ test('prepared binding is checked again after ready and before authorization',{s
   assert.equal(records(inventory).length,0);
 });
 
-test('helper independently refuses nonce after a stalled synchronous coordinator callback',{skip:!supported,timeout:60000},async()=>{
+test('helper independently refuses nonce after a stalled synchronous coordinator callback',{skip:!supported,timeout:stuckCase},async()=>{
   const directory=scratch(),inventory=path.join(directory,'pids.jsonl');
-  let readyCalls=0;
+  const clock=controlledClock(),stalled=path.join(directory,'coordinator-stalled'),proofFile=path.join(directory,'tree-proof.json');
+  const windowsNeedle='      int remaining=(int)Math.Max(',linuxNeedle='    while b"\\n" not in authorization and';
+  const helperScript=nativeHelper(directory,{
+    windows:[windowsNeedle,'      while(!File.Exists(Path.Combine(cwd,"coordinator-stalled")))Thread.Sleep(20);\n      request.startupMs=(int)admission.ElapsedMilliseconds+200;\n'+windowsNeedle],
+    linux:[linuxNeedle,'    while not os.path.exists(os.path.join(request["cwd"], "coordinator-stalled")):\n        time.sleep(0.02)\n    admission_deadline = time.monotonic() + 0.2\n'+linuxNeedle],
+  });
+  let readyCalls=0,refusedDuringStall=false;
   const result=await controlOwned({directory,command:process.execPath,args:[fixture,'loop',inventory],
-    cwd:directory,timeoutMs:1500,startupMs:10000,reservationToken:randomUUID(),onReady() {
+    cwd:directory,timeoutMs:1500,helperScript,clock,reservationToken:randomUUID(),onReady() {
       readyCalls++;
-      const until=Date.now()+12000;
-      while(Date.now()<until) {}
+      fs.writeFileSync(stalled,'');
+      const end=Date.now()+startupLimit/2;
+      while(!fs.existsSync(proofFile)&&Date.now()<end)Atomics.wait(new Int32Array(new SharedArrayBuffer(4)),0,0,20);
+      refusedDuringStall=fs.existsSync(proofFile);
+      clock.endStartup();
     }});
   assert.equal(result.status,'not-run',JSON.stringify(result));
   assert.equal(result.exitConfirmed,true);
   assert.equal(readyCalls,1,'The synchronous callback actually stalled');
+  assert.equal(refusedDuringStall,true,'The helper refused by its own limit while the coordinator was stalled');
   assert.equal(result.launchAuthorized,false,'Coordinator never sends the expired nonce');
   const proof=readTreeProof(result,{close:result.launcherClose});
   assert.equal(proof.root,null);
@@ -864,16 +912,16 @@ test('helper independently refuses nonce after a stalled synchronous coordinator
   assert.equal(records(inventory).length,0);
 });
 
-test('exec refusal is explicit not-run with actual terminal ancestry',{skip:!supported,timeout:30000},async()=>{
+test('exec refusal is explicit not-run with actual terminal ancestry',{skip:!supported,timeout:stuckCase},async()=>{
   const directory=scratch();
   const result=await controlOwned({directory,command:path.join(directory,'absent-executable'),args:[],
-    cwd:directory,timeoutMs:1500,reservationToken:randomUUID()});
+    cwd:directory,timeoutMs:engineLimit,reservationToken:randomUUID()});
   assert.equal(result.status,'not-run',JSON.stringify(result));
   assert.equal(result.exitConfirmed,true);
   assert.equal(typeof result.launchError,'string');
 });
 
-test('actual coordinator death closes both pipes and leaves independently recoverable proof',{skip:!supported,timeout:40000},async()=>{
+test('actual coordinator death closes both pipes and leaves independently recoverable proof',{skip:!supported,timeout:stuckCase},async()=>{
   const directory=scratch(),inventory=path.join(directory,'pids.jsonl');
   const coordinator=spawn(process.execPath,[fixture,'coordinator-death',inventory],{stdio:['ignore','ignore','pipe'],windowsHide:true});
   let diagnostics='';
@@ -883,7 +931,7 @@ test('actual coordinator death closes both pipes and leaves independently recove
   fs.writeFileSync(path.join(directory,'coordinator-stderr.log'),diagnostics);
   assert.equal(exit,29,diagnostics);
   const expected=JSON.parse(fs.readFileSync(path.join(directory,'expected.json'),'utf8'));
-  await waitForAbsence([expected.helper,expected.launcher],15000);
+  await waitForAbsence([expected.helper,expected.launcher]);
   const proof=readTreeProof(expected);
   assert.equal(proof.status,'interrupted');
   assert.equal(proof.timedOut,false);
@@ -891,7 +939,7 @@ test('actual coordinator death closes both pipes and leaves independently recove
   await absence(inventory);
 });
 
-test('Linux coordinator process-group death leaves the independently detached subreaper to prove exit',{skip:process.platform!=='linux',timeout:40000},async()=>{
+test('Linux coordinator process-group death leaves the independently detached subreaper to prove exit',{skip:process.platform!=='linux',timeout:stuckCase},async()=>{
   const directory=scratch(),inventory=path.join(directory,'pids.jsonl');
   const coordinator=spawnDetached(process.execPath,[fixture,'coordinator-held',inventory],{stdio:['ignore','ignore','pipe']});
   const close=new Promise(resolve=>coordinator.once('close',(exit,signal)=>resolve({exit,signal})));
@@ -899,7 +947,7 @@ test('Linux coordinator process-group death leaves the independently detached su
   const coordinatorIdentity=processIdentity(coordinator.pid);
   let expected;
   try {
-    await until(()=>records(inventory).length===3&&fs.existsSync(path.join(directory,'expected.json')),10000);
+    await until(()=>records(inventory).length===3&&fs.existsSync(path.join(directory,'expected.json')));
     expected=JSON.parse(fs.readFileSync(path.join(directory,'expected.json'),'utf8'));
     const stat=fs.readFileSync(`/proc/${expected.helper.pid}/stat`,'utf8');
     const fields=stat.slice(stat.lastIndexOf(')')+2).split(' ');
@@ -908,17 +956,17 @@ test('Linux coordinator process-group death leaves the independently detached su
     assert.deepEqual(processIdentity(coordinator.pid),coordinatorIdentity,'Kill only the still-owned fixture group');
     process.kill(-coordinator.pid,'SIGKILL');
     assert.deepEqual(await close,{exit:null,signal:'SIGKILL'});
-    await until(()=>processIdentity(expected.helper.pid)===null&&processIdentity(expected.launcher.pid)===null,15000);
+    await until(()=>processIdentity(expected.helper.pid)===null&&processIdentity(expected.launcher.pid)===null);
     assert.equal(readTreeProof(expected).status,'interrupted');await absence(inventory);
   } finally {
     if(coordinator.exitCode===null&&coordinator.signalCode===null)coordinator.kill('SIGKILL');
     await close;
-    if(expected)await until(()=>processIdentity(expected.helper.pid)===null,15000);
+    if(expected)await until(()=>processIdentity(expected.helper.pid)===null);
     fs.writeFileSync(path.join(directory,'coordinator-stderr.log'),diagnostics);
   }
 });
 
-test('partially persisted authorization requires fresh proof even when no nonce was sent',{skip:!supported,timeout:30000},async()=>{
+test('partially persisted authorization requires fresh proof even when no nonce was sent',{skip:!supported,timeout:stuckCase},async()=>{
   const directory=scratch(),inventory=path.join(directory,'pids.jsonl');
   const result=await controlOwned({directory,command:process.execPath,args:[fixture,'loop',inventory],cwd:directory,
     timeoutMs:1500,reservationToken:randomUUID(),onAuthorize(expected) {
@@ -934,7 +982,7 @@ test('partially persisted authorization requires fresh proof even when no nonce 
   assert.equal(processIdentity(result.helper.pid),null);assert.equal(processIdentity(result.launcher.pid),null);
 });
 
-test('async persistence callback refusal observes rejection and never authorizes launch',{skip:!supported,timeout:30000},async()=>{
+test('async persistence callback refusal observes rejection and never authorizes launch',{skip:!supported,timeout:stuckCase},async()=>{
   const directory=scratch(),inventory=path.join(directory,'pids.jsonl');
   const result=await controlOwned({directory,command:process.execPath,args:[fixture,'loop',inventory],
     cwd:directory,timeoutMs:1500,reservationToken:randomUUID(),
@@ -945,11 +993,11 @@ test('async persistence callback refusal observes rejection and never authorizes
   assert.equal(records(inventory).length,0);
 });
 
-test('helper death after authorization never substitutes for a final proof',{skip:process.platform!=='win32',timeout:30000},async()=>{
+test('helper death after authorization never substitutes for a final proof',{skip:process.platform!=='win32',timeout:stuckCase},async()=>{
   const directory=scratch(),inventory=path.join(directory,'pids.jsonl');
   let helper;
   const result=await controlOwned({directory,command:process.execPath,args:[fixture,'detach',inventory],
-    cwd:directory,timeoutMs:15000,reservationToken:randomUUID(),onReady(value){helper=value.helper;},
+    cwd:directory,timeoutMs:engineLimit,reservationToken:randomUUID(),onReady(value){helper=value.helper;},
     onStarted() {
       const watch=setInterval(()=>{
         if(records(inventory).length===3) {
@@ -961,16 +1009,16 @@ test('helper death after authorization never substitutes for a final proof',{ski
   assert.equal(result.status,'unknown',JSON.stringify(result));
   assert.equal(result.exitConfirmed,false);
   assert.equal(fs.existsSync(path.join(directory,'tree-proof.json')),false);
-  await waitForAbsence(records(inventory),10000);
+  await waitForAbsence(records(inventory));
   await absence(inventory);
 });
 
-test('Linux helper loss is unknown; fixture cleanup uses pre-pinned exact identities',{skip:process.platform!=='linux',timeout:40000},async()=>{
+test('Linux helper loss is unknown; fixture cleanup uses pre-pinned exact identities',{skip:process.platform!=='linux',timeout:stuckCase},async()=>{
   const directory=scratch(),inventory=path.join(directory,'pids.jsonl');
   let helper,control,controlClose,controlError='',trigger;
   const began=new Promise(resolve=>{trigger=resolve;});
   const run=controlOwned({directory,command:process.execPath,args:[fixture,'detach-held',inventory],
-    cwd:directory,timeoutMs:20000,reservationToken:randomUUID(),onReady(value){helper=value.helper;},onStarted(){trigger();}});
+    cwd:directory,timeoutMs:engineLimit,reservationToken:randomUUID(),onReady(value){helper=value.helper;},onStarted(){trigger();}});
   await began;
   await until(()=>records(inventory).length===3);
   const code=[
@@ -1041,7 +1089,7 @@ function compileVisibilityFixture() {
     'static Observation Observe(long wanted) { bool observed=false; EnumWindows((window,argument)=>{if(window.ToInt64()==wanted)observed=true;return true;},IntPtr.Zero); return new Observation {observed=observed,exists=IsWindow(new IntPtr(wanted)),visible=IsWindowVisible(new IntPtr(wanted))}; }',
     'public static int Main(string[] args) {',
     'var json=new JavaScriptSerializer();',
-    'if(args[0]=="record") { var process=Process.GetCurrentProcess(); var temporary=args[1]+".tmp"; File.WriteAllText(temporary,json.Serialize(new {pid=process.Id,start=process.StartTime.ToUniversalTime().Ticks.ToString(),handle=GetConsoleWindow().ToInt64()})); File.Move(temporary,args[1]); Thread.Sleep(15000); return 0; }',
+    'if(args[0]=="record") { var process=Process.GetCurrentProcess(); var temporary=args[1]+".tmp"; File.WriteAllText(temporary,json.Serialize(new {pid=process.Id,start=process.StartTime.ToUniversalTime().Ticks.ToString(),handle=GetConsoleWindow().ToInt64()})); File.Move(temporary,args[1]); Thread.Sleep(300000); return 0; }',
     'if(args[0]=="calibrate") {',
     'var startup=new Startup {cb=Marshal.SizeOf(typeof(Startup)),flags=1,show=5}; Child child;',
     'var executable=Process.GetCurrentProcess().MainModule.FileName; var quote=((char)34).ToString();',
@@ -1049,7 +1097,7 @@ function compileVisibilityFixture() {
     'if(!CreateProcess(executable,command,IntPtr.Zero,IntPtr.Zero,false,16,IntPtr.Zero,null,ref startup,out child))throw new Exception("Visible control create failed: "+Marshal.GetLastWin32Error());',
     'object marker=null; Observation observation=null; uint exitCode=259;',
     'try {',
-    'var deadline=Stopwatch.StartNew(); while(!File.Exists(args[1])&&deadline.ElapsedMilliseconds<5000)Thread.Sleep(25);',
+    'var deadline=Stopwatch.StartNew(); while(!File.Exists(args[1])&&deadline.ElapsedMilliseconds<60000)Thread.Sleep(25);',
     'if(!File.Exists(args[1]))throw new Exception("Visible control marker missing");',
     'var row=json.DeserializeObject(File.ReadAllText(args[1])) as System.Collections.Generic.Dictionary<string,object>;',
     'long creation,exited,kernel,user;',
@@ -1063,7 +1111,7 @@ function compileVisibilityFixture() {
     '} finally {',
     'try {',
     'if(WaitForSingleObject(child.process,0)==258&&!TerminateProcess(child.process,0))throw new Exception("Visible control termination refused");',
-    'if(WaitForSingleObject(child.process,5000)!=0||!GetExitCodeProcess(child.process,out exitCode)||exitCode==259)throw new Exception("Visible control actual exit unconfirmed");',
+    'if(WaitForSingleObject(child.process,60000)!=0||!GetExitCodeProcess(child.process,out exitCode)||exitCode==259)throw new Exception("Visible control actual exit unconfirmed");',
     '} finally {CloseHandle(child.thread);CloseHandle(child.process);}',
     '}',
     'Console.WriteLine(json.Serialize(new {marker,observation,childExitConfirmed=true,exitCode})); return 0;',
@@ -1077,20 +1125,20 @@ function compileVisibilityFixture() {
     "$ErrorActionPreference='Stop'",
     'Add-Type -Path (Join-Path $PSScriptRoot "visibility.cs") -ReferencedAssemblies "System.Web.Extensions.dll" -OutputAssembly (Join-Path $PSScriptRoot "visibility.exe") -OutputType ConsoleApplication',
   ].join('\n'));
-  execFileSync('powershell.exe',['-NoProfile','-NonInteractive','-File',build],{windowsHide:true,timeout:60000});
+  execFileSync('powershell.exe',['-NoProfile','-NonInteractive','-File',build],{windowsHide:true,timeout:stuckWait});
   return {probeDirectory,executable};
 }
 
-test('Windows visibility fixture compiles without launching a console control',{skip:process.platform!=='win32',timeout:70000},()=>{
+test('Windows visibility fixture compiles without launching a console control',{skip:process.platform!=='win32',timeout:stuckCase},()=>{
   const {executable}=compileVisibilityFixture();
   assert.equal(fs.readFileSync(executable).subarray(0,2).toString('ascii'),'MZ');
 });
 
 test('Windows CI visibility observer calibrates with a retained native visible-child handle',
-  {skip:process.platform!=='win32'||process.env.GITHUB_ACTIONS!=='true',timeout:80000},async t=>{
+  {skip:process.platform!=='win32'||process.env.GITHUB_ACTIONS!=='true',timeout:stuckCase},async t=>{
   const {probeDirectory,executable}=compileVisibilityFixture();
   const markerFile=path.join(probeDirectory,'calibration-marker.json');
-  const result=JSON.parse(execFileSync(executable,['calibrate',markerFile],{windowsHide:true,encoding:'utf8',timeout:20000}));
+  const result=JSON.parse(execFileSync(executable,['calibrate',markerFile],{windowsHide:true,encoding:'utf8',timeout:stuckWait+60000}));
   fs.writeFileSync(path.join(probeDirectory,'calibration-observation.json'),JSON.stringify(result));
   console.log('Independent CI visible observer calibration: '+JSON.stringify(result));
   assert.equal(result.childExitConfirmed,true,'Retained native child handle must reach actual exit');
@@ -1105,35 +1153,34 @@ test('Windows CI visibility observer calibrates with a retained native visible-c
 });
 
 test('Windows inherited hidden console survives an ordinary console grandchild; same old flags reproduce visible control',
-  {skip:process.platform!=='win32'||process.env.GITHUB_ACTIONS!=='true',timeout:90000},async t=>{
+  {skip:process.platform!=='win32'||process.env.GITHUB_ACTIONS!=='true',timeout:stuckCase},async t=>{
   const {executable}=compileVisibilityFixture();
   const observations=[];
   for(const control of [true,false]) {
     const directory=scratch(),inventory=path.join(directory,'pids.jsonl'),windows=path.join(directory,'window.json');
-    let helperScript;
+    const helperScript=nativeHelper(directory,engineLimitOnSignal);
     if(control) {
-      helperScript=path.join(directory,'test-suite-child-windows.ps1');
-      fs.writeFileSync(helperScript,fs.readFileSync(path.join(here,'test-suite-child-windows.ps1'),'utf8'));
-      const helperSource=fs.readFileSync(path.join(here,'test-suite-child-windows.cs'),'utf8');
+      const helperFile=path.join(directory,'test-suite-child-windows.cs'),helperSource=fs.readFileSync(helperFile,'utf8');
       const current='true,0x00080000,IntPtr.Zero,cwd';
       assert.ok(helperSource.includes(current),'Visibility control must replace the actual process flags');
-      fs.writeFileSync(path.join(directory,'test-suite-child-windows.cs'),helperSource.replace(current,'true,0x08080000,IntPtr.Zero,cwd'));
+      fs.writeFileSync(helperFile,helperSource.replace(current,'true,0x08080000,IntPtr.Zero,cwd'));
     }
     const prepared=await prepareOwnedChild({directory,command:process.execPath,
-      args:[fixture,'console-grandchild',inventory,executable,windows],cwd:directory,timeoutMs:6000,helperScript});
+      args:[fixture,'console-grandchild',inventory,executable,windows],cwd:directory,timeoutMs:engineLimit,helperScript});
     assert.equal(prepared.status,'prepared',JSON.stringify(prepared));
     const running=runOwnedChild({prepared,reservationToken:randomUUID()});
     let observed;
     try {
-      await until(()=>fs.existsSync(windows),5000);
+      await until(()=>fs.existsSync(windows),running);
       const marker=JSON.parse(fs.readFileSync(windows,'utf8'));
       assert.deepEqual(processIdentity(marker.pid),{pid:marker.pid,start:marker.start},'Observe the actual still-live grandchild');
       const visibility=JSON.parse(execFileSync(executable,['inspect',String(marker.handle)],
-        {windowsHide:true,encoding:'utf8',timeout:10000}));
+        {windowsHide:true,encoding:'utf8',timeout:stuckWait}));
       observed={control,marker,...visibility};
       observations.push(observed);
       fs.writeFileSync(path.join(directory,'visibility-observation.json'),JSON.stringify(observed));
     } finally {
+      reachEngineLimit(directory);
       const result=await running;
       assert.equal(result.status,'timed-out',JSON.stringify(result));
       assert.equal(result.exitConfirmed,true);

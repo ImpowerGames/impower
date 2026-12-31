@@ -6,4 +6,5 @@ if-takes-the-then-branch
 if-takes-the-then-branch-empty-table-is-truthy
 nil-and-false-still-take-the-else-branch-basic-luau-line-87
 not-over-0-nil-true-false-tables-basic-luau-149-151
+t-find-miss-returns-nil-not-0-so-not-t-find-x-works
 while-with-a-0-guard-loops-0-is-truthy

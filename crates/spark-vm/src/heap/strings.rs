@@ -5,6 +5,7 @@
 use alloc::boxed::Box;
 
 use super::arena::{Arena, Key};
+use super::buffer::{NoMemory, joined};
 use super::index::{Index, mix};
 
 /// How many strings a heap with no string has room to index.
@@ -40,23 +41,32 @@ impl Strings {
     /// The key of the string with the bytes `bytes`, which the heap holds from now on.
     pub(super) fn intern(&mut self, bytes: &[u8]) -> Interned {
         let hash = hash_of(bytes);
-        if let Some(key) = self.search(hash, bytes) {
-            return Interned { key, grown: 0 };
+        match self.search(hash, bytes) {
+            Some(key) => Interned { key, grown: 0 },
+            None => self.hold(bytes.into(), hash),
         }
+    }
+
+    /// The key that [`Strings::intern`] gives, or [`NoMemory`] where there is none for a string that is new.
+    pub(super) fn try_intern(&mut self, bytes: &[u8]) -> Result<Interned, NoMemory> {
+        let hash = hash_of(bytes);
+        match self.search(hash, bytes) {
+            Some(key) => Ok(Interned { key, grown: 0 }),
+            None => Ok(self.hold(joined(&[bytes])?, hash)),
+        }
+    }
+
+    /// Holds a string that is new, whose bytes hash to `hash`.
+    fn hold(&mut self, bytes: Box<[u8]>, hash: u64) -> Interned {
         if self.arena.len() >= self.index.room() {
             self.index_again(self.index.room().saturating_mul(2).max(FIRST_ROOM));
         }
-        let key = self.arena.insert(Entry {
-            bytes: bytes.into(),
-            hash,
-        });
+        let grown = bytes.len().saturating_add(ENTRY_BYTES);
+        let key = self.arena.insert(Entry { bytes, hash });
         if let Some(slot) = self.arena.slot_of(key) {
             self.index.insert(hash, slot);
         }
-        Interned {
-            key,
-            grown: bytes.len().saturating_add(ENTRY_BYTES),
-        }
+        Interned { key, grown }
     }
 
     /// The key of the string with the bytes `bytes`, or `None` when the heap holds no such string.
@@ -67,6 +77,11 @@ impl Strings {
     /// The bytes of the string `key` names, or `None` when it names none the heap holds.
     pub(super) fn get(&self, key: Key) -> Option<&[u8]> {
         self.arena.get(key).map(|entry| &*entry.bytes)
+    }
+
+    /// The hash of the bytes of the string `key` names, or `None` when it names none the heap holds.
+    pub(super) fn hash(&self, key: Key) -> Option<u64> {
+        self.arena.get(key).map(|entry| entry.hash)
     }
 
     /// The slot of the string `key` names, or `None` when it names none the heap holds.
@@ -82,6 +97,12 @@ impl Strings {
     /// How many slots the strings have, taken or not.
     pub(super) const fn slots(&self) -> usize {
         self.arena.slots()
+    }
+
+    /// How many bytes the strings whose slots `marked` marks hold.
+    pub(super) fn bytes_of(&self, marked: &[bool]) -> usize {
+        let bytes = |entry: &Entry| entry.bytes.len().saturating_add(ENTRY_BYTES);
+        self.arena.bytes_of(marked, bytes)
     }
 
     /// Frees every string whose slot `kept` does not mark, and says how many bytes the strings left hold. The index is then sized for the strings that are left, so a heap that held many strings once does not go on paying for them.
@@ -125,7 +146,7 @@ impl Strings {
 }
 
 /// The hash of a string's bytes: FNV-1a over the bytes, then mixed.
-fn hash_of(bytes: &[u8]) -> u64 {
+pub(super) fn hash_of(bytes: &[u8]) -> u64 {
     const OFFSET: u64 = 0xcbf2_9ce4_8422_2325;
     const PRIME: u64 = 0x0000_0100_0000_01b3;
     let hashed = bytes.iter().fold(OFFSET, |hash, byte| {

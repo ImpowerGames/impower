@@ -82,15 +82,16 @@ override config.movie {
 }
 ```
 
-The cutscene's backdrop and video are the builtin styles `cutscene` and `cutscenevideo`. The backdrop is black and the video is scaled to fit inside the screen. Restyle them as you would any style:
+The cutscene's backdrop is black, and the video is scaled to fit inside the screen. A cutscene belongs to no layout of yours, so its look is part of `style.layouts`, the style of the root that holds every layout: `cutscene` is the backdrop and `cutscenevideo` the video in it. Restyle them there, with the block copied as it is written here:
 
 ```sparkdown
-override style.cutscene {
-  background_color = "white"
-}
-
-override style.cutscenevideo {
-  object_fit = "cover"
+override style.layouts {
+  (:has(> * > &) > cutscene) {
+    background_color = "white"
+    (> cutscenevideo) {
+      object_fit = "cover"
+    }
+  }
 }
 ```
 

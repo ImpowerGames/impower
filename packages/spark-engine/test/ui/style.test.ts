@@ -26,8 +26,8 @@ define color.accent {
   value = "rgb(10,20,30)"
 }
 
-layout main {
-  textbox {
+replace layout main {
+  talkbox {
     content.said #kind=dialogue #clear {
       text
     }

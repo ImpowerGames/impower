@@ -37,7 +37,7 @@ const TILE = `component tile {
 describe("what is written on a component's use goes to its outer element (I-3603)", () => {
   test("the outer element takes the component's name and the use's classes beside its own", async () => {
     const h = await render(`${TILE}
-layout main {
+replace layout main {
   tile.wide #child_gap=8 {
     text "Inside"
   }
@@ -51,11 +51,11 @@ layout main {
   });
 
   test("the use's prop wins over the body's, and the body keeps the props the use leaves out", async () => {
-    const h = await render(`component badge {
+    const h = await render(`replace component badge {
   box #opacity=0.2 #title="own"
 }
 
-layout main {
+replace layout main {
   badge.changed #opacity=0.7 #lang="fr"
   badge
 }
@@ -72,7 +72,7 @@ layout main {
     const h = await render(`store hint = "first"
 
 ${TILE}
-layout main {
+replace layout main {
   tile.wide #title={hint}
   button.change @click={ hint = "second" }
   button.drop @click={ hint = nil }
@@ -92,7 +92,7 @@ component press_me(word) {
   button.inner @click={ log = log .. word }
 }
 
-layout main {
+replace layout main {
   text.log "{log}"
   for name in {"b", "c"} do
     press_me("a").looped @click={ log = log .. name }
@@ -113,11 +113,11 @@ layout main {
 
 component row_of(item) {
   for item in {"p", "q"} do
-    box.cell { text "{item}" }
+    box.cell_look { text "{item}" }
   end
 }
 
-layout main {
+replace layout main {
   text.log "{log}"
   for item in {"one", "two"} do
     row_of("own") #title={item} @click={ log = log .. item }
@@ -156,7 +156,7 @@ component mood(word) {
   end
 }
 
-layout main {
+replace layout main {
   door.wide #title={hint}
   mood("glad").left #lang="fr"
   mood("sad").right #lang="de"
@@ -188,7 +188,7 @@ component outer(word) {
   inner("x").middle #title={word} #lang={word} @click={ log = log .. "2" }
 }
 
-layout main {
+replace layout main {
   text.log "{log}"
   for name in {"n"} do
     outer("w").use #title="{name} {hint}" @click={ log = log .. "3" .. name }
@@ -215,7 +215,7 @@ component pair {
   box.second
 }
 
-layout main {
+replace layout main {
   text.log "{log}"
   pair.wide #title="lost" @click={ log = "lost" }
 }
@@ -233,7 +233,7 @@ layout main {
   slot
 }
 
-layout main {
+replace layout main {
   passing.wide #title="lost" {
     box.child
   }

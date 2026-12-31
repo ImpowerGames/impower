@@ -7,9 +7,10 @@ use alloc::format;
 use alloc::string::{String, ToString};
 
 use super::Story;
+use super::call::{Caller, raised_for_library};
 use super::meta::Event;
 use crate::error::{Fault, Raised, Shown};
-use crate::heap::{Heap, StringId, TableId, UserdataId};
+use crate::heap::{Heap, NoMemory, StringId, TableId, UserdataId, readable};
 use crate::host::Host;
 use crate::native::BuiltinId;
 use crate::num::number_text;
@@ -54,13 +55,35 @@ impl Story {
     ///
     /// # Errors
     ///
-    /// The fault that the value's `__tostring` raised, and [`Raised::TextResult`] when it returned neither a string nor a number.
+    /// The fault that the value's `__tostring` raised, and [`Raised::TextResult`] when it returned neither a string nor a number, and Luau's memory error where there is no memory for the text. Where a library function asks for the text, an error of a `__tostring` that could not begin is one whose message a script reads alone.
     pub(crate) fn text_of(&mut self, host: &mut dyn Host, value: Value) -> Result<StringId, Fault> {
+        self.text_for(host, value, Caller::Metamethod)
+    }
+
+    /// Whether a `__tostring` says what `value` reads as.
+    pub(super) fn asks_for_text(&self, value: Value) -> bool {
+        self.metamethod(value, Event::ToString).is_some()
+    }
+
+    /// What `value` reads as in text, as [`Story::text_of`] gives it, where `caller` is what the VM calls a `__tostring` for.
+    pub(super) fn text_for(
+        &mut self,
+        host: &mut dyn Host,
+        value: Value,
+        caller: Caller,
+    ) -> Result<StringId, Fault> {
         let value = self.plain(value);
-        if let Some(handler) = self.metamethod(value, Event::ToString) {
+        if let Some(handler) = self.asked_metamethod(value, Event::ToString) {
             self.stack.extend([handler, value]);
-            let returned = self.call_for_value(host, 1)?;
-            return match self.plain(returned) {
+            let for_library = self.is_called_by_library();
+            let returned = self.call_back(host, 1, caller);
+            let returned = returned.and_then(|()| self.pop_one());
+            let returned = if for_library {
+                returned.map_err(raised_for_library)
+            } else {
+                returned
+            };
+            return match self.plain(returned?) {
                 Value::String(string) => Ok(string),
                 Value::Number(number) => Ok(self.heap.intern(number_text(number).as_bytes())),
                 Value::Nil
@@ -73,6 +96,7 @@ impl Story {
                 | Value::Symbol(_)
                 | Value::Builtin(_)
                 | Value::Iterator(_)
+                | Value::Tag(_)
                 | Value::Userdata(_)
                 | Value::VarPtr(_) => Err(Raised::TextResult.into()),
             };
@@ -80,10 +104,12 @@ impl Story {
         let text = match value {
             Value::String(string) => return Ok(string),
             Value::Text(text) => {
-                let shown = shown_text(self.heap.text(text).unwrap_or_default());
-                return Ok(self.heap.intern(&shown));
+                let shown = shown_text(self.heap.text(text).unwrap_or_default())?;
+                return Ok(self.heap.try_intern(shown.bytes())?);
             }
-            Value::Nil | Value::Void | Value::Tuple(_) | Value::VarPtr(_) => "nil".into(),
+            Value::Nil | Value::Void | Value::Tuple(_) | Value::VarPtr(_) | Value::Tag(_) => {
+                "nil".into()
+            }
             Value::Bool(true) => "true".into(),
             Value::Bool(false) => "false".into(),
             Value::Number(number) => number_text(number),
@@ -112,17 +138,21 @@ impl Story {
     }
 
     /// What an error says of `value` where a divert or a count wants a scene, a function or a label.
-    pub(super) fn shown(&self, value: Value) -> Shown {
+    ///
+    /// # Errors
+    ///
+    /// [`NoMemory`] where there is none for a string.
+    pub(super) fn shown(&self, value: Value) -> Result<Shown, NoMemory> {
         let value = self.plain(value);
-        match value {
+        Ok(match value {
             Value::String(string) => {
                 let bytes = self.heap.string(string).unwrap_or_default();
-                Shown::String(String::from_utf8_lossy(bytes).into_owned())
+                Shown::String(readable(bytes)?)
             }
             Value::Number(number) if number % 1.0 == 0.0 => Shown::Whole(number_text(number)),
             Value::Number(number) => Shown::Text(number_text(number)),
             Value::Bool(boolean) => Shown::Text(boolean.to_string()),
-            Value::Nil | Value::Void | Value::Tuple(_) | Value::VarPtr(_) => {
+            Value::Nil | Value::Void | Value::Tuple(_) | Value::VarPtr(_) | Value::Tag(_) => {
                 Shown::Text("nil".into())
             }
             Value::Text(_)
@@ -132,13 +162,18 @@ impl Story {
             | Value::Builtin(_)
             | Value::Iterator(_)
             | Value::Userdata(_) => Shown::Kind(self.type_name(value)),
-        }
+        })
     }
 
     /// The number that text names `object` by, read as something the story does not hold.
     fn identity(&mut self, object: Identified) -> u64 {
-        self.ambient_reads = self.ambient_reads.saturating_add(1);
+        self.note_ambient_read();
         self.identities.number(object)
+    }
+
+    /// Counts one more reading of something the story does not hold.
+    pub(crate) const fn note_ambient_read(&mut self) {
+        self.ambient_reads = self.ambient_reads.saturating_add(1);
     }
 
     /// The text of a function of the script, or of a scene or a label, which names it as a reader is shown it.

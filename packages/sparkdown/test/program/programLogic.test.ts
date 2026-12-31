@@ -29,7 +29,6 @@ import {
   blockScopes,
   type ProgramChunk,
 } from "../../src/program/ProgramChunk";
-import { unsupportedConstructMessage } from "../../src/compiler/story/unsupportedConstructMessage";
 import type { Verdict } from "../../src/vm";
 import { testVm } from "../engineUnderTest";
 import {
@@ -47,6 +46,7 @@ import {
   type TracedStep,
 } from "./programTrace";
 import { plainText } from "../../src/display/storyParts";
+import { coded } from "../reportText";
 
 const chunked = (text: string): ProgramRoot => {
   const { program } = compileScript(text);
@@ -424,6 +424,7 @@ describe("the writer", () => {
       "EndScope",
     ]);
     expect(forLoop).toMatchObject({ blocks: 1, loop: true, passScope: true, resume: 66, break: 76, scopes: 2 });
+    expect(forLoop!.code.join()).not.toContain("__adjust_for");
     expect(forIn!.code).toContain("CallStd __adjust_iter/3");
     expect(forIn!.code).toContain("CallValue 2");
     expect(forIn!.code.filter((op) => op.startsWith("SetVar __forIn_"))).toEqual([
@@ -1220,7 +1221,7 @@ describe("the constructs a compile builds", () => {
     expect(program.chunks).toBeUndefined();
     expect(errorsOf(program)).toContainEqual([
       1,
-      unsupportedConstructMessage("an operand of CallStd"),
+      coded("unsupported-statement"),
     ]);
   }, 60_000);
 });

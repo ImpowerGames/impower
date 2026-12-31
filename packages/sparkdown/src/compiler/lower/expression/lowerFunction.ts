@@ -14,7 +14,6 @@ import { recordFunctionReads } from "../../../inkjs/compiler/Parser/ParsedHierar
 import { Identifier } from "../../../inkjs/compiler/Parser/ParsedHierarchy/Identifier";
 import { CapturePlace } from "../../../inkjs/compiler/Parser/ParsedHierarchy/Variable/capturedNames";
 import { ParsedObject } from "../../../inkjs/compiler/Parser/ParsedHierarchy/Object";
-import { ErrorType } from "../../types/Error";
 import { makeSource } from "../weave/debugMetadata";
 import {
   AstExprCall,
@@ -25,6 +24,7 @@ import {
   AstExprIndexName,
   AstExprLocal,
   AstExprSparkdownNew,
+  AstExprSparkdownPicture,
   AstExprTypeAssertion,
   AstStatAssign,
   AstStatBlock,
@@ -90,9 +90,10 @@ import {
 } from "../memo/statementShape";
 import { readsLocalAt, recordCaptureRead, scopeDeclaredLocals } from "./bindings";
 import { functionBodyReads } from "./functionBodyReads";
-import { report } from "../../diagnostics/defineDiagnostics.ts";
+import { report, reportUpstream } from "../../diagnostics/defineDiagnostics.ts";
 import functionDiagnostics from "./lowerFunction.diagnostics.ts";
 import { wordedText } from "../../diagnostics/wordedDiagnostics";
+import { LOWERING_CODE } from "../../types/diagnosticTypes";
 
 const FUNCTION_BODY_SKIP: ReadonlySet<string> = nodeNameSet([
   "LuauFunctionDeclarationName",
@@ -126,8 +127,7 @@ function reportUnreadFunction(
   const { from, to } = rangeOf(func.location, ctx);
   if (source.errors.some((error) => offsetAt(error.location.begin, ctx) <= to)) return;
   ctx.diagnostics?.push({
-    message: "This function cannot run here: its line is not read as a function.",
-    severity: ErrorType.Error,
+    report: report(functionDiagnostics["unread-function"]),
     source: makeSource(from, from + "function".length, ctx),
   });
 }
@@ -187,8 +187,7 @@ export function reportSyntaxErrors(
     if (reported.has(key)) continue;
     reported.add(key);
     diagnostics.push({
-      message,
-      severity: ErrorType.Error,
+      report: reportUpstream(LOWERING_CODE, "error", message),
       source,
       ...(namesLine ? { messageLinesInChunk: true as const } : {}),
     });
@@ -242,7 +241,7 @@ export function functionArguments(func: AstExprFunction, ctx: LowerContext): Arg
 function walk(root: AstNode, enter: (node: AstNode) => boolean): void {
   visitAst(root, {
     visit: (node) =>
-      node instanceof AstType || node instanceof AstTypePack
+      node instanceof AstType || node instanceof AstTypePack || node instanceof AstExprSparkdownPicture
         ? false
         : enter(node),
   });
@@ -830,8 +829,7 @@ function reportNamedFunctionValue(nameNode: SyntaxNode, ctx: LowerContext) {
   if (!ctx.diagnostics) return;
   const name = ctx.read(nameNode.from, nameNode.to).trim();
   ctx.diagnostics.push({
-    message: `Expected '(' when parsing function, got '${name}'`,
-    severity: ErrorType.Error,
+    report: reportUpstream(LOWERING_CODE, "error", `Expected '(' when parsing function, got '${name}'`),
     source: statementSource(nameNode, ctx),
   });
 }
@@ -889,6 +887,7 @@ export function lowerFunctionExpression(
   if (!alreadyRegistered) {
     reportStatementsInHeader(func, node, source, ctx);
     const fn = buildFunction(func, node, synthName, ctx, upvals, [], unlistedNames(bodyLocalReads));
+    fn._fieldName = func.debugname;
     if (stack && stack.length > 0) {
       stack[stack.length - 1]!.push(fn);
     } else if (ctx.hoistedKnots) {

@@ -28,12 +28,12 @@ replace layout stage {
   }
 }
 
-define config.ui {
+override config.ui {
   layouts_initial = { "textbox" }
 }
 
 replace layout textbox {
-  textbox {
+  talkbox {
     speakername #clear {
       text
     }
@@ -219,12 +219,12 @@ end
 
   test("a restore leaves an element both targets share to the newer one and keeps the older one on its own element", async () => {
     const { ui, restored, destinations } = await playThenRestore(`
-define config.ui {
+override config.ui {
   layouts_initial = { "textbox" }
 }
 
 replace layout textbox {
-  textbox {
+  talkbox {
     solo_said.said { text "Dialogue" }
     solo_told.told { text "Action" }
     decorative.said.told { text "Decoration" }
@@ -255,12 +255,12 @@ replace layout textbox {
     "a save %s puts back nothing on a #clear element that %s when it connects, and shows its line again when the game starts",
     async (_, __, element, target, to, unstamped) => {
       const source = `
-define config.ui {
+override config.ui {
   layouts_initial = { "textbox" }
 }
 
 replace layout textbox {
-  textbox { ${element} #clear { text } }
+  talkbox { ${element} #clear { text } }
 }
 
 scene start
@@ -316,12 +316,12 @@ end
 
   test("a restore records no line stamp", async () => {
     const { ui, stamps } = await playThenRestore(`
-define config.ui {
+override config.ui {
   layouts_initial = { "textbox" }
 }
 
 replace layout textbox {
-  textbox { decorative.said.told { text "Says:" } }
+  talkbox { decorative.said.told { text "Says:" } }
 }
 `);
     expect(stamps).toEqual({
@@ -333,12 +333,12 @@ replace layout textbox {
 
   test("line stamps stay numbered one up in the order their lines ran", async () => {
     const h = createHarness(`
-define config.ui {
+override config.ui {
   layouts_initial = { "textbox" }
 }
 
 replace layout textbox {
-  textbox {
+  talkbox {
     content #kind=action { text }
     content #kind=title { text }
   }
@@ -370,16 +370,16 @@ end
   });
 
   const CHOICE_SOURCE = `
-define config.ui {
+override config.ui {
   layouts_initial = { "textbox" }
 }
 
 replace layout textbox {
-  choices {
+  options {
     choice.0 { text }
     choice.1 { text }
   }
-  textbox { content #kind=action #clear { text } }
+  talkbox { content #kind=action #clear { text } }
 }
 
 scene start
@@ -483,12 +483,12 @@ end
     "a save %s keeps an earlier line on an element without #clear that another name wrote when the game resumes",
     async (_, unstamped) => {
       const source = `${SHARED_PREFIX}
-define config.ui {
+override config.ui {
   layouts_initial = { "textbox" }
 }
 
 replace layout textbox {
-  textbox {
+  talkbox {
     note.told { text }
     content #kind=dialogue #clear { text }
   }
@@ -542,19 +542,19 @@ end
 
   test("a stream's templates leave an element of the same name outside the stream on screen", async () => {
     const h = createHarness(`${SHARED_PREFIX}
-layout main {
+replace layout main {
   content #kind=action { text "Ready" }
   stream {
     template #kind=action { text }
   }
 }
 
-define config.ui {
+override config.ui {
   layouts_initial = { "textbox" }
 }
 
 replace layout textbox {
-  textbox { content #kind=dialogue #clear { text } }
+  talkbox { content #kind=dialogue #clear { text } }
 }
 
 scene start
@@ -574,8 +574,8 @@ end
   name = "HERO"
 }
 
-layout main {
-  textbox {
+replace layout main {
+  talkbox {
     decorative.said.told { text "Default" }
     content #kind=title { text "Title" }
   }
@@ -626,12 +626,12 @@ end
 
   test("a restore puts back only the newest line's text on an element two targets share", async () => {
     const { ui, restored } = await playThenRestore(`
-define config.ui {
+override config.ui {
   layouts_initial = { "textbox" }
 }
 
 replace layout textbox {
-  textbox {
+  talkbox {
     decorative.said.told {
       text "Says:"
     }
@@ -644,12 +644,12 @@ replace layout textbox {
 
   test("a restore keeps a target's text on its own element when another element carries both names", async () => {
     const { ui, restored } = await playThenRestore(`
-define config.ui {
+override config.ui {
   layouts_initial = { "textbox" }
 }
 
 replace layout textbox {
-  textbox {
+  talkbox {
     solo_said.said { text "Dialogue" }
     solo_told.told { text "Action" }
     decorative.said.told { text "Decoration" }
@@ -672,12 +672,12 @@ component shared_box {
   decorative.said.told { text "Says:" }
 }
 
-define config.ui {
+override config.ui {
   layouts_initial = { "textbox" }
 }
 
 replace layout textbox {
-  textbox { shared_box }
+  talkbox { shared_box }
 }
 `);
     expect(ui.findIds("said").length).toBeGreaterThan(0);
@@ -688,12 +688,12 @@ replace layout textbox {
   test("a restore puts nothing back on a #clear element a later line emptied, whichever name wrote it", async () => {
     const { ui, restored } = await playThenRestore(
       `
-define config.ui {
+override config.ui {
   layouts_initial = { "textbox" }
 }
 
 replace layout textbox {
-  textbox { decorative.said.told #clear { text } }
+  talkbox { decorative.said.told #clear { text } }
 }
 `,
       `

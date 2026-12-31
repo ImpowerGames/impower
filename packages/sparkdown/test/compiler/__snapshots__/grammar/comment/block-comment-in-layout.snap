@@ -3,10 +3,13 @@ sparkdown [0..33]
  │   ├─ LuauLayout_begin [0..7]
  │   │   ├─ LuauLayout_begin_c1 0
  │   │   │   └─ OptionalWhitespace 0
- │   │   ├─ LuauLayout_begin_c2 [0..6]
+ │   │   ├─ LuauLayout_begin_c2 0
+ │   │   ├─ LuauLayout_begin_c3 0
+ │   │   ├─ LuauLayout_begin_c4 [0..6]
  │   │   │   └─ LuauLayoutKeyword [0..6]: "layout"
- │   │   └─ LuauLayout_begin_c3 [6..7]
- │   │       └─ OptionalWhitespace [6..7]: " "
+ │   │   ├─ LuauLayout_begin_c5 [6..7]
+ │   │   │   └─ OptionalWhitespace [6..7]: " "
+ │   │   └─ LuauLayout_begin_c6 7
  │   ├─ LuauLayout_content [7..32]
  │   │   ├─ LuauLayoutNameHeader [7..12]
  │   │   │   ├─ LuauLayoutNameHeader_begin [7..11]
@@ -28,7 +31,7 @@ sparkdown [0..33]
  │   │       │   ├─ LuauSparkleElement [24..30]
  │   │       │   │   ├─ LuauSparkleElement_begin [24..27]
  │   │       │   │   │   └─ LuauSparkleElement_begin_c1 [24..27]
- │   │       │   │   │       └─ LuauSparkleElementName [24..27]: "box"
+ │   │       │   │   │       └─ BuiltinComponentName [24..27]: "box"
  │   │       │   │   ├─ LuauSparkleElement_content [27..30]
  │   │       │   │   │   ├─ LuauSparkleElementAssign [27..28]
  │   │       │   │   │   │   └─ LuauSparkleElementAssign_c1 [27..28]

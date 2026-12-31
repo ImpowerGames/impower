@@ -44,8 +44,8 @@ const hoverAt = async (text: string, needle: string) => {
 describe("editor help for the cast element (#2746)", () => {
   it("offers cast as an element in a layout body and in an element's body", () => {
     for (const source of [
-      "layout main {\n  ca@0\n}\n",
-      "layout main {\n  stage {\n    ca@0\n  }\n}\n",
+      "replace layout main {\n  ca@0\n}\n",
+      "replace layout main {\n  playfield {\n    ca@0\n  }\n}\n",
     ]) {
       const item = complete(source, { program }).items.find((i) => i.label === "cast");
       expect(item, source).toBeDefined();

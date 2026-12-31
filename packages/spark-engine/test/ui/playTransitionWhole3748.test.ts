@@ -21,7 +21,7 @@ replace layout stage {
 }
 
 replace layout textbox {
-  textbox {
+  talkbox {
     slot { dialogue | action | title | heading | transitional | exchange }
   }
 }
@@ -48,7 +48,7 @@ const PICTURE_STORY = `define image.HERO {
 replace layout stage {
   portrait #clear { image }
 }
-layout main {
+replace layout main {
   content #kind=action #clear { text }
 }
 
@@ -84,7 +84,7 @@ scene start
 end
 `;
 
-const FONT_STORY = `define config.ui {
+const FONT_STORY = `override config.ui {
   layouts_initial = { }
 }
 
@@ -101,7 +101,7 @@ define character.raffles {
 }
 
 replace layout textbox {
-  textbox {
+  talkbox {
     slot { dialogue | action | title | heading | transitional | exchange }
   }
 }
@@ -194,7 +194,7 @@ describe("Play builds the screen in one frame (#3748)", () => {
     h.game.start();
     await settle(h);
 
-    expect(looseUiOps(h.messages).filter((m: any) => m.method !== "ui/motion-ended")).toEqual([]);
+    expect(looseUiOps(h.messages).filter((m: any) => !["ui/motion-ended", "ui/words-painted"].includes(m.method))).toEqual([]);
     expectWholeFirstBeat(uiBatches(h.messages)[0], "Raffles sighs");
   });
 

@@ -5,8 +5,8 @@ const SOURCE = `define audio.theme {
   src = "https://example.com/theme.wav"
 }
 
-layout main {
-  textbox {
+replace layout main {
+  talkbox {
     content #kind=dialogue #clear {
       text
     }

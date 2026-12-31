@@ -87,7 +87,7 @@ describe("AssetModule", () => {
     });
 
     const small = createHarness(
-      `define config.assets {\n  predict_cache_size = 1\n  load_cache_size = 2\n  trim_layers = false\n}\n\n${STORY}`,
+      `override config.assets {\n  predict_cache_size = 1\n  load_cache_size = 2\n  trim_layers = false\n}\n\n${STORY}`,
       0,
       { assets: ASSETS },
     );
@@ -120,7 +120,7 @@ describe("AssetModule", () => {
 
   it("predicts a bounded window of beats that show text ahead in play, spilling into the next scene", async () => {
     const h = createHarness(
-      `define config.assets {\n  predict_distance = 3\n}\n\n${STORY}`,
+      `override config.assets {\n  predict_distance = 3\n}\n\n${STORY}`,
       0,
       { assets: ASSETS, beforeConnect: playing },
     );
@@ -407,7 +407,7 @@ define style.deck {
   font_family = "'Fancy' , sans-serif"
 }
 
-define style.badge {
+define style.medal {
   font_family = "serif, Fancy"
 }
 
@@ -423,7 +423,7 @@ layout deck {
   text "Cards"
 }
 
-layout badge {
+layout medal {
   text "Rank"
 }
 
@@ -447,13 +447,13 @@ end
     await h.ready;
     expect(h.game.module.ui.getFontNamesForLayout("hud")).toEqual(["Fancy"]);
     expect(h.game.module.ui.getFontNamesForLayout("deck")).toEqual(["Fancy"]);
-    expect(h.game.module.ui.getFontNamesForLayout("badge")).toEqual(["Fancy"]);
+    expect(h.game.module.ui.getFontNamesForLayout("medal")).toEqual(["Fancy"]);
     expect(h.game.module.ui.getFontNamesForLayout("banner")).toEqual(["Fancy"]);
     expect(h.game.module.ui.getFontNamesForLayout("menu")).toEqual([]);
   });
 
   it("collects a font styled on a layout that holds an element of its own name", async () => {
-    const source = `define style.title {
+    const source = `override style.title {
   font_family = "Fancy"
 }
 
@@ -468,7 +468,7 @@ replace layout title {
 }
 
 layout hud {
-  hud {
+  readout {
     text "Score"
   }
 }
@@ -488,7 +488,7 @@ end
   });
 
   it("collects a font styled on the box that holds every layout", async () => {
-    const source = `define style.layouts {
+    const source = `override style.layouts {
   font_family = "Fancy"
 }
 
@@ -523,7 +523,7 @@ define style.deck {
   content = "Plain Display"
 }
 
-define style.card {
+define style.tile {
   font_family = "Plain Display"
 }
 
@@ -535,7 +535,7 @@ layout deck {
   text "Cards"
 }
 
-layout card {
+layout tile {
   text "Card"
 }
 
@@ -560,7 +560,7 @@ end
     expect(h.game.module.ui.getFontNamesForLayout("hud")).toEqual([]);
     expect(h.game.module.ui.getFontNamesForLayout("deck")).toEqual([]);
     expect(h.game.module.ui.getFontNamesForLayout("banner")).toEqual([]);
-    expect(h.game.module.ui.getFontNamesForLayout("card")).toEqual(["Plain"]);
+    expect(h.game.module.ui.getFontNamesForLayout("tile")).toEqual(["Plain"]);
     expect(h.game.module.ui.getFontNamesForLayout("plaque")).toEqual(["Fancy"]);
   });
 
@@ -583,7 +583,7 @@ define style.deck {
   font_family = "'Plain, Display', serif"
 }
 
-define style.card {
+define style.tile {
   font_family = "'O\\\\'Connor', serif"
 }
 
@@ -592,7 +592,7 @@ define font.OConnor {
   font_family = "O'Connor"
 }
 
-layout card {
+layout tile {
   text "Card"
 }
 
@@ -624,8 +624,8 @@ end
     await h.ready;
     expect(h.game.module.ui.getFontNamesForLayout("hud")).toEqual(["Fancy"]);
     expect(h.game.module.ui.getFontNamesForLayout("deck")).toEqual(["Plain"]);
-    expect((h.game.context as any).style?.card?.font_family).toBe("'O\\'Connor', serif");
-    expect(h.game.module.ui.getFontNamesForLayout("card")).toEqual(["OConnor"]);
+    expect((h.game.context as any).style?.tile?.font_family).toBe("'O\\'Connor', serif");
+    expect(h.game.module.ui.getFontNamesForLayout("tile")).toEqual(["OConnor"]);
     expect((h.game.context as any).style?.plaque?.font_family).toBe("O\\'Connor, serif");
     expect(h.game.module.ui.getFontNamesForLayout("plaque")).toEqual(["OConnor"]);
     const items = h.game.module.assets.resolveFontItems(["hud", "deck"]) as { family?: string }[];

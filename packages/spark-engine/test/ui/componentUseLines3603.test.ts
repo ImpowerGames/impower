@@ -101,7 +101,7 @@ component message {
 }
 
 component marked {
-  content.marked #kind=dialogue { text }
+  content.marked_look #kind=dialogue { text }
 }
 
 layout phone {
@@ -118,24 +118,23 @@ layout phone {
     expect(play).toEqual(drawn);
   });
 
-  const NAMED_AFTER_KINDS: [name: string, component: string, use: string, line: string, kind: string][] = [
-    ["dialogue", "component dialogue {\n  box.bubble { text }\n}", "dialogue", "MIA: Chapter", "dialogue"],
-    ["title", "component title {\n  box.bubble { text }\n}", "title", "^: Chapter", "title"],
-    ["title, passed its text", "component title(label) {\n  text.bubble \"{label}\"\n}", 'title("Inventory")', "^: Chapter", "title"],
+  const NAMED_AFTER_KINDS: [name: string, component: string, use: string][] = [
+    ["note", "component note {\n  box.bubble { text }\n}", "note"],
+    ["note, passed its text", "component note(label) {\n  text.bubble \"{label}\"\n}", 'note("Inventory")'],
   ];
 
-  test.each(NAMED_AFTER_KINDS)("a line passes over a component named after its kind: %s", async (_, component, use, line, kind) => {
+  test.each(NAMED_AFTER_KINDS)("a line passes over a component named after its kind: %s", async (_, component, use) => {
     const source = story(
       `${component}
 
 layout gallery {
   ${use}
-  content.plain #kind=${kind} { text }
+  content.plain #kind=note { text }
   content #kind=action { text }
 }
 `,
       `[[open gallery]]
-       ${line}
+       @note: Chapter
        First line.
        Second line.`,
     );
@@ -143,31 +142,9 @@ layout gallery {
     expect(play).toEqual(["Chapter", "First line."]);
   });
 
-  test.each(NAMED_AFTER_KINDS)("a line no layout takes still goes to its kind's own layout: %s", async (_, component, use, line, kind) => {
-    const source = story(
-      `${component}
-
-layout gallery {
-  ${use}
-  content #kind=action { text }
-}
-`,
-      `[[open gallery]]
-       She sits.
-       ${line}
-       First line.`,
-    );
-    const h = await previewed(source, "Chapter");
-    expect(layoutsOpen(h)).toEqual(["gallery", "textbox", kind]);
-    const written = (wire(h.messages) as any[])
-      .filter((m) => m?.method === "ui/write-text" && m.params.instructions?.map((event: any) => event.text ?? "").join("") === "Chapter")
-      .map(({ params }) => params.target);
-    expect(written).toEqual([kind]);
-  });
-
   test("a line written to a component's name goes nowhere, and one written to a class on its use arrives", async () => {
     const source = story(
-      `component card {
+      `replace component card {
   box.panel { text }
 }
 
@@ -350,22 +327,22 @@ layout gallery {
 
   test("a line forgets the layout it left, though another holds a component named after its kind", async () => {
     const source = story(
-      `component title {
+      `component note {
   box.bubble { text }
 }
 
 layout gallery {
-  content.plain #kind=title { text }
+  content.plain #kind=note { text }
   content #kind=action { text }
 }
 
 layout other {
-  title
+  note
 }
 `,
       `[[open gallery]]
        [[open other]]
-       ^: Chapter
+       @note: Chapter
        She sits.
        [[close gallery]]
        She stands.
@@ -375,9 +352,9 @@ layout other {
     );
     const { play } = await everyWay(source, "First line.", "Second line.", (h) => drawnInLayouts(h)["gallery"]);
     expect(play).toEqual(["First line."]);
-    const savedTitle = async (line: string) => ((await played(source, line)).game.module.ui as any)._state.text?.title;
-    expect(await savedTitle("She sits.")).toBeDefined();
-    expect(await savedTitle("She stands.")).toBeUndefined();
+    const savedNote = async (line: string) => ((await played(source, line)).game.module.ui as any)._state.text?.note;
+    expect(await savedNote("She sits.")).toBeDefined();
+    expect(await savedNote("She stands.")).toBeUndefined();
   });
 
   test("a picture sent to a component's name takes the place of the one its style draws", async () => {
@@ -406,7 +383,7 @@ layout gallery {
 
   test("an element with the written `#clear` empties at the next line, though a component names it", async () => {
     const source = story(
-      `component card {
+      `replace component card {
   box.panel #clear { text }
 }
 
@@ -505,51 +482,30 @@ layout log {
 
   test("a line in an entry passes over a component named after its kind", async () => {
     const source = story(
-      `component dialogue {
+      `component note {
   box.bubble { text }
 }
 
 layout log {
   stream {
     template.entry {
-      dialogue
-      content.plain #kind=dialogue { text }
+      note
+      content.plain #kind=note { text }
     }
   }
 }
 `,
       `[[open log]]
-       MIA: one
-       MIA: two`,
+       @note: one
+       @note: two
+       She sits.`,
     );
-    const h = await played(source, "two");
+    const h = await played(source, "She sits.");
     const written = (wire(h.messages) as any[])
       .filter(({ method, params }) => method === "ui/write-text" && params.instructions?.map((event: any) => event.text ?? "").join("") === "one")
       .flatMap(({ params }) => params.elements);
     const names = new Map(created(h).map((params: any) => [params.element, params.name]));
     expect(written.map((id) => names.get(id))).toEqual(["content plain"]);
-  });
-
-  test("a class named after a kind on a use gives its template no line", async () => {
-    const source = story(
-      `component framed {
-  box { text }
-}
-
-layout log {
-  stream {
-    template.quiet { framed.action }
-    template.loud { framed.dialogue }
-  }
-}
-`,
-      `[[open log]]
-       MIA: one
-       She sits.`,
-    );
-    const h = await played(source, "She sits.");
-    expect(h.game.module.ui.streams.entries("log")).toEqual([]);
-    expect(layoutsOpen(h)).toEqual(["log", "textbox", "action"]);
   });
 
   test("a use whose outer element is a stream sets that stream's props", async () => {

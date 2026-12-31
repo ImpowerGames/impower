@@ -1,1 +1,7 @@
 ipairs-over-an-empty-table-runs-zero-iterations
+os-time-accepts-bracket-key-table-form-too
+os-time-year-month-day-hour-min-sec-converts-to-a-unix-timestamp
+string-split-with-empty-separator-splits-into-characters
+table-maxn-returns-0-for-empty-non-numeric-keys
+table-maxn-returns-the-largest-integer-key
+table-move-copies-an-index-range-into-another-table

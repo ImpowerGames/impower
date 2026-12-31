@@ -160,7 +160,7 @@ describe("text after a divert's target is reported on that text", () => {
     ["+ [Go -> plain] ! oops -- note", "! oops"],
   ])("%j", (line, text) => {
     expectReports(line, [
-      { message: `Unexpected \`${text}\` after this divert's target.`, text },
+      { message: coded("text-after-divert-target", { text }), text },
     ]);
   });
 
@@ -174,7 +174,7 @@ describe("text after a divert's target is reported on that text", () => {
     ["<- ! oops", "! oops"],
   ])("%j has the text after an arrow with no target", (line, text) => {
     expectReports(line, [
-      { message: `Unexpected \`${text}\` after this divert's arrow.`, text },
+      { message: coded("text-after-divert-arrow", { text }), text },
     ]);
   });
 
@@ -218,7 +218,7 @@ describe("text after the target of a divert in an alternator's arm is reported o
     ].flatMap(([arm, text]) => ARM_FORMS(arm!).map((line) => [line, text!] as const)),
   )("%j", (line, text) => {
     expectReports(line, [
-      { message: `Unexpected \`${text}\` after this divert's target.`, text },
+      { message: coded("text-after-divert-target", { text }), text },
     ]);
   });
 
@@ -228,7 +228,7 @@ describe("text after the target of a divert in an alternator's arm is reported o
 
   test.each(ARM_FORMS("-> ! oops"))("%j has the text after its arrow", (line) => {
     expectReports(line, [
-      { message: "Unexpected `! oops` after this divert's arrow.", text: "! oops" },
+      { message: coded("text-after-divert-arrow", { text: "! oops" }), text: "! oops" },
     ]);
   });
 

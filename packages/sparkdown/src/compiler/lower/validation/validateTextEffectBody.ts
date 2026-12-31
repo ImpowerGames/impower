@@ -1,5 +1,4 @@
-import { takesTimeMessage } from "../../diagnostics/messageFormatting";
-import { ErrorType } from "../../types/Error";
+import { report, type Reported } from "../../diagnostics/defineDiagnostics.ts";
 import { readAlpha, readColor } from "../../syntax/color";
 import { setStructField } from "../../../program/StructDefinition";
 import { isSafeCssEasing } from "../../syntax/contextEntries";
@@ -17,6 +16,7 @@ import { ValueCheck } from "../../../inkjs/compiler/Parser/ParsedHierarchy/Expre
 import { ConfigConstant, ConfigVariable } from "../define/defineScalars";
 import type { SourceSpan, StructSource } from "../define/structSource";
 import { buildDebugMetadata, makeSource } from "../weave/debugMetadata";
+import diagnostics from "./validateTextEffectBody.diagnostics.ts";
 
 const DIRECTIONS: ReadonlySet<string> = new Set([
   "normal",
@@ -49,10 +49,9 @@ const TIME_TOKEN = /^(-?(?:\d*\.)?\d+)(ms|s)$/i;
 const COLOR_WITH_ALPHA = /^(.+?)\s*\/\s*(.+)$/;
 
 type BuiltinColors = Record<string, { value?: unknown }> | undefined;
-type ReportFn = (message: string, span: SourceSpan | undefined) => void;
+type PushReport = (problem: Reported, span: SourceSpan | undefined) => void;
 
-const literalOnly = (key: string): string =>
-  `\`${key}\` in a \`texteffect\` must be a literal value (variables are not supported).`;
+const literalOnly = (field: string): Reported => report(diagnostics["variable-in-text-effect"], { field });
 
 function readLibraryConstants(
   holder: Record<string, unknown>,
@@ -217,9 +216,9 @@ function validateKeyframeField(
   key: string,
   value: unknown,
   builtinColors: BuiltinColors,
-): string | undefined {
+): Reported | undefined {
   if (!TEXT_EFFECT_KEYFRAME_FIELDS.has(key)) {
-    return `\`${key}\` is not a \`texteffect\` keyframe property. A keyframe sets \`translate\`, \`rotate\`, \`scale\`, \`opacity\`, \`color\`, \`offset\` and \`easing\`.`;
+    return report(diagnostics["unknown-text-effect-keyframe-field"], { field: key });
   }
   if (value instanceof ConfigVariable) {
     return literalOnly(key);
@@ -227,7 +226,7 @@ function validateKeyframeField(
   if (key === "translate") {
     const parsed = parseTranslate(value);
     if (!parsed) {
-      return '`translate` takes one or two lengths in `em`, `%` or `px` (e.g. `translate = "0 -15%"`).';
+      return report(diagnostics["invalid-text-effect-translate"]);
     }
     entry[key] = parsed;
     return undefined;
@@ -235,7 +234,7 @@ function validateKeyframeField(
   if (key === "rotate") {
     const parsed = parseRotate(value);
     if (parsed === undefined) {
-      return '`rotate` takes an angle in `deg` or `turn` (e.g. `rotate = "-6deg"`).';
+      return report(diagnostics["invalid-text-effect-rotate"]);
     }
     entry[key] = parsed;
     return undefined;
@@ -243,7 +242,7 @@ function validateKeyframeField(
   if (key === "scale") {
     const parsed = parseScale(value);
     if (!parsed) {
-      return '`scale` takes one or two plain numbers (e.g. `scale = 1.2` or `scale = "1.2 0.8"`).';
+      return report(diagnostics["invalid-text-effect-scale"]);
     }
     entry[key] = parsed;
     return undefined;
@@ -251,7 +250,7 @@ function validateKeyframeField(
   if (key === "opacity") {
     const parsed = parseOpacity(value);
     if (parsed === undefined) {
-      return "`opacity` takes a number from 0 to 1 (e.g. `opacity = 0.5`).";
+      return report(diagnostics["invalid-text-effect-opacity"]);
     }
     entry[key] = parsed;
     return undefined;
@@ -259,7 +258,7 @@ function validateKeyframeField(
   if (key === "color") {
     const parsed = parseColor(value, builtinColors);
     if (!parsed) {
-      return '`color` takes a colour as `text-color` does (e.g. `color = "#ff8000"` or `color = "red"`).';
+      return report(diagnostics["invalid-text-effect-color"]);
     }
     entry[key] = parsed;
     return undefined;
@@ -267,11 +266,11 @@ function validateKeyframeField(
   if (key === "offset") {
     return typeof value === "number" && Number.isFinite(value) && value >= 0 && value <= 1
       ? undefined
-      : "`offset` takes a number from 0 to 1.";
+      : report(diagnostics["invalid-text-effect-offset"]);
   }
   return typeof value === "string" && isSafeCssEasing(value)
     ? undefined
-    : "`easing` takes an easing name or function string.";
+    : report(diagnostics["invalid-text-effect-easing"]);
 }
 
 function validateKeyframeEntry(
@@ -279,15 +278,15 @@ function validateKeyframeEntry(
   entrySource: StructSource | undefined,
   itemSpan: SourceSpan | undefined,
   builtinColors: BuiltinColors,
-  report: ReportFn,
+  push: PushReport,
 ): void {
   for (const [key, value] of Object.entries(entry)) {
-    const error = validateKeyframeField(entry, key, value, builtinColors);
-    if (!error) continue;
+    const problem = validateKeyframeField(entry, key, value, builtinColors);
+    if (!problem) continue;
     const span = TEXT_EFFECT_KEYFRAME_FIELDS.has(key)
       ? (entrySource?.values.get(key) ?? entrySource?.keys.get(key) ?? itemSpan)
       : (entrySource?.keys.get(key) ?? itemSpan);
-    report(error, span);
+    push(problem, span);
     delete entry[key];
   }
 }
@@ -297,12 +296,12 @@ function validateKeyframes(
   source: StructSource | undefined,
   sources: WeakMap<object, StructSource>,
   builtinColors: BuiltinColors,
-  report: ReportFn,
+  push: PushReport,
 ): void {
   const rawKeyframes = body["keyframes"];
   if (!Array.isArray(rawKeyframes)) {
-    report(
-      "`keyframes` must be a block of keyframe entries.",
+    push(
+      report(diagnostics["unlisted-text-effect-keyframes"]),
       source?.values.get("keyframes") ?? source?.keys.get("keyframes"),
     );
     delete body["keyframes"];
@@ -313,13 +312,13 @@ function validateKeyframes(
   for (let i = 0; i < rawKeyframes.length; i += 1) {
     const entry = rawKeyframes[i];
     if (!isPlainObject(entry)) {
-      report(
-        "Each keyframe entry must be a `{ … }` block.",
+      push(
+        report(diagnostics["unbraced-text-effect-keyframe"]),
         listSource?.items[i] ?? source?.keys.get("keyframes"),
       );
       continue;
     }
-    validateKeyframeEntry(entry, sources.get(entry), listSource?.items[i], builtinColors, report);
+    validateKeyframeEntry(entry, sources.get(entry), listSource?.items[i], builtinColors, push);
     lowered.push(entry);
   }
   body["keyframes"] = lowered;
@@ -329,9 +328,9 @@ function validateTimingField(
   timing: Record<string, unknown>,
   key: string,
   value: unknown,
-): string | undefined {
+): Reported | undefined {
   if (!TIMELINE_TIMING_FIELDS.has(key)) {
-    return `\`${key}\` is not a \`texteffect\` timing field. \`timing\` takes \`duration\`, \`delay\`, \`easing\`, \`iterations\`, \`direction\`, \`fill\` and \`stagger_delay\`.`;
+    return report(diagnostics["unknown-text-effect-timing-field"], { field: key });
   }
   if (value instanceof ConfigVariable) {
     return literalOnly(key);
@@ -339,7 +338,7 @@ function validateTimingField(
   if (key === "duration" || key === "stagger_delay") {
     const parsed = parseTimeSeconds(value, false);
     if (parsed === undefined) {
-      return `\`${key}\` takes a non-negative time in seconds or \`ms\`/\`s\` (e.g. \`${key} = 0.06\`).`;
+      return report(diagnostics["invalid-text-effect-duration"], { field: key });
     }
     timing[key] = parsed;
     return undefined;
@@ -347,7 +346,7 @@ function validateTimingField(
   if (key === "delay") {
     const parsed = parseTimeSeconds(value, true);
     if (parsed === undefined) {
-      return takesTimeMessage(key, "0");
+      return report(diagnostics["invalid-text-effect-delay"]);
     }
     timing[key] = parsed;
     return undefined;
@@ -356,33 +355,33 @@ function validateTimingField(
     return value === "infinite" ||
       (typeof value === "number" && Number.isFinite(value) && value >= 0)
       ? undefined
-      : '`iterations` takes a non-negative number or `"infinite"`.';
+      : report(diagnostics["invalid-text-effect-iterations"]);
   }
   if (key === "direction") {
     return typeof value === "string" && DIRECTIONS.has(value)
       ? undefined
-      : '`direction` takes `"normal"`, `"reverse"`, `"alternate"` or `"alternate-reverse"`.';
+      : report(diagnostics["invalid-text-effect-direction"]);
   }
   if (key === "fill") {
     return typeof value === "string" && FILLS.has(value)
       ? undefined
-      : '`fill` takes `"none"`, `"forwards"`, `"backwards"`, `"both"` or `"auto"`.';
+      : report(diagnostics["invalid-text-effect-fill"]);
   }
   return typeof value === "string" && isSafeCssEasing(value)
     ? undefined
-    : "`easing` takes an easing name or function string.";
+    : report(diagnostics["invalid-text-effect-easing"]);
 }
 
 function validateTiming(
   body: Record<string, unknown>,
   source: StructSource | undefined,
   sources: WeakMap<object, StructSource>,
-  report: ReportFn,
+  push: PushReport,
 ): void {
   const timing = body["timing"];
   if (!isPlainObject(timing)) {
-    report(
-      "`timing` must be a `{ … }` block.",
+    push(
+      report(diagnostics["unbraced-text-effect-timing"]),
       source?.values.get("timing") ?? source?.keys.get("timing"),
     );
     delete body["timing"];
@@ -390,12 +389,12 @@ function validateTiming(
   }
   const timingSource = sources.get(timing);
   for (const [key, value] of Object.entries(timing)) {
-    const error = validateTimingField(timing, key, value);
-    if (!error) continue;
+    const problem = validateTimingField(timing, key, value);
+    if (!problem) continue;
     const span = TIMELINE_TIMING_FIELDS.has(key)
       ? (timingSource?.values.get(key) ?? timingSource?.keys.get(key) ?? source?.keys.get("timing"))
       : (timingSource?.keys.get(key) ?? source?.keys.get("timing"));
-    report(error, span);
+    push(problem, span);
     delete timing[key];
   }
 }
@@ -407,16 +406,12 @@ export function validateAndLowerTextEffectBody(
   ctx: LowerContext,
   checks: ValueCheck[],
 ): InkDiagnostic[] {
-  const diagnostics: InkDiagnostic[] = [];
+  const found: InkDiagnostic[] = [];
   const source = sources.get(body);
   const builtinColors = ctx.config?.definitions?.builtins?.["color"] as BuiltinColors;
-  const report: ReportFn = (message, span) => {
+  const push: PushReport = (problem, span) => {
     const at = span ?? fallback;
-    diagnostics.push({
-      message,
-      severity: ErrorType.Error,
-      source: makeSource(at.from, at.to, ctx),
-    });
+    found.push({ report: problem, source: makeSource(at.from, at.to, ctx) });
   };
   const { keyframes, timing } = body;
   for (const keyframe of Array.isArray(keyframes) ? keyframes : []) {
@@ -425,18 +420,15 @@ export function validateAndLowerTextEffectBody(
   if (isPlainObject(timing)) readLibraryConstants(timing, sources.get(timing), fallback, ctx, checks);
   for (const key of Object.keys(body)) {
     if (!TEXT_EFFECT_FIELDS.has(key)) {
-      report(
-        `\`${key}\` is not a \`texteffect\` field. A \`texteffect\` sets \`keyframes\` and \`timing\`.`,
-        source?.keys.get(key),
-      );
+      push(report(diagnostics["unknown-text-effect-field"], { field: key }), source?.keys.get(key));
       delete body[key];
     }
   }
   if ("keyframes" in body) {
-    validateKeyframes(body, source, sources, builtinColors, report);
+    validateKeyframes(body, source, sources, builtinColors, push);
   }
   if ("timing" in body) {
-    validateTiming(body, source, sources, report);
+    validateTiming(body, source, sources, push);
   }
-  return diagnostics;
+  return found;
 }

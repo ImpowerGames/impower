@@ -3,8 +3,8 @@ import { holdsPresentedText } from "../../src/game/core/classes/presenters/textL
 import { createHarness, flushMicrotasks } from "./harness/uiTestHarness";
 import { setGlobal } from "@impower/sparkdown/test/vmReads";
 
-const SOURCE = `layout main {
-  textbox {
+const SOURCE = `replace layout main {
+  talkbox {
     content #kind=dialogue #clear {
       text
     }
@@ -19,7 +19,7 @@ layout menu {
   }
 }
 
-layout title {
+replace layout title {
   title_page { text "Title" }
 }
 
@@ -264,7 +264,7 @@ layout home {
 describe("each layout answers for its own elements", () => {
   test("a layout that lists another presents the text its own dialogue box holds", async () => {
     const h = await bare(`layout conversation {
-  textbox { content #kind=dialogue #clear { text } }
+  talkbox { content #kind=dialogue #clear { text } }
   slot { page }
 }
 

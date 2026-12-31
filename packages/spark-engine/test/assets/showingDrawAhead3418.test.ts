@@ -12,12 +12,12 @@ const ASSETS = [
   { uri: "inmemory:///ui_box.svg", type: "image", name: "ui_box", ext: "svg", data: BOX, src: "/file:/proj/ui_box.svg?v=1" },
 ] as File[];
 
-const STORY = `define config.ui {
+const STORY = `override config.ui {
   layouts_initial = { }
 }
 
 replace layout textbox {
-  textbox {
+  talkbox {
     box { image }
     slot { dialogue | action | title | heading | transitional | exchange }
   }

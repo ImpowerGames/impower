@@ -2,40 +2,185 @@
 //!
 //! A [`Counts`] holds one count for each symbol the program counts, by the symbol's count id, and how many turns the story has begun. A visit adds one to its symbol's count and notes the turn it was made in, so how old a visit is follows from the turns begun since. A story that was only made, or made anew, has begun no turn, and starting one begins a turn.
 //!
+//! The counts note which of them a visit changed, so a snapshot keeps those alone and going back to one looks at those alone.
+//!
+//! While a write summary is tracked, the counts list each visit too, in order. That list is as long as the script makes it, so a visit that there is no memory to list ends the story as any other want of memory does.
+//!
 //! A label and a choice's body are counted by an instruction of their own, wherever the flow passes it. A scene and a branch are counted when the flow enters them from outside, wherever it lands in them, and a function when it is called, except by itself.
 
+use alloc::vec;
 use alloc::vec::Vec;
+use core::mem;
 
 use spark_program::{CountForm, SequenceId, SymbolId};
 
 use super::Story;
 use super::flow::Position;
 use super::land::flow_symbol;
+use crate::entries::{Entries, Layered};
 use crate::error::{Fault, Raised};
+use crate::heap::{Tracking, mix};
 use crate::value::Value;
 
 /// The visits of one symbol.
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
-struct Visits {
+pub(super) struct Visits {
     /// How many there were.
     count: u32,
     /// How many turns the story had begun at the last of them.
     turn: u32,
 }
 
+impl Visits {
+    /// What the visits of the symbol with the count id `id` come to in a digest, which is nothing where there were none.
+    const fn digest(self, id: u32) -> u64 {
+        if self.count == 0 {
+            return 0;
+        }
+        let made = ((self.count as u64) << 32) | self.turn as u64;
+        mix(mix((id as u64).wrapping_add(1)) ^ made)
+    }
+}
+
 /// The visits a story made, and the turns it began.
-#[derive(Clone, Debug, Default)]
+#[derive(Debug, Default)]
 pub(crate) struct Counts {
     visits: Vec<Visits>,
     turns: u32,
+    /// The count ids that were visited since the counts were last kept or went back, each once.
+    changed: Vec<u32>,
+    /// Whether the count id at each place is on that list.
+    noted: Vec<bool>,
+    /// The count id of each visit, while visits are tracked.
+    visited: Option<Vec<u32>>,
+    /// Whether there was no memory to list a visit.
+    is_refused: bool,
+}
+
+/// What the counts held at one time: the visits of every symbol that had any, or of those visited since the counts were last kept.
+#[derive(Debug)]
+pub(super) struct KeptCounts {
+    visits: Entries<u32, Visits>,
+    turns: u32,
+}
+
+impl KeptCounts {
+    /// How many bytes it holds.
+    pub(super) const fn bytes(&self) -> usize {
+        self.visits.bytes()
+    }
+
+    /// What the visits it holds come to in a digest.
+    pub(super) fn digest(&self) -> u64 {
+        let visits = self.visits.iter();
+        visits.fold(0, |sum, (id, visits)| sum.wrapping_add(visits.digest(id)))
+    }
+
+    /// What the counts at the time of the newest of `layers`, the first of them, add to the digest of a story, where the visits of the last of them, which keeps every visit, come to `whole`.
+    pub(super) fn digest_with(layers: &[&Self], whole: u64) -> u64 {
+        let visits = Layered::of(layers.iter().map(|kept| &kept.visits));
+        let lowest = layers.last().map(|kept| &kept.visits);
+        let changed = visits.changed(|now, before| now == before);
+        let sum = changed.fold(whole, |sum, id| {
+            let now = visits.get(id).unwrap_or_default();
+            let before = lowest.and_then(|lowest| lowest.get(id)).unwrap_or_default();
+            sum.wrapping_add(now.digest(id))
+                .wrapping_sub(before.digest(id))
+        });
+        let turns = layers.first().map_or(0, |kept| kept.turns);
+        mix(sum ^ mix(u64::from(turns).wrapping_add(1)))
+    }
 }
 
 impl Counts {
     /// No visit of any of `counted` symbols, and no turn begun.
     pub(crate) fn new(counted: u32) -> Self {
-        let mut visits = Vec::new();
-        visits.resize(counted as usize, Visits::default());
-        Self { visits, turns: 0 }
+        let counted = counted as usize;
+        Self {
+            visits: vec![Visits::default(); counted],
+            turns: 0,
+            changed: Vec::new(),
+            noted: vec![false; counted],
+            visited: None,
+            is_refused: false,
+        }
+    }
+
+    /// Whether no symbol was visited since the counts were last kept or went back.
+    pub(super) const fn is_unchanged(&self) -> bool {
+        self.changed.is_empty()
+    }
+
+    /// Notes the count id `id` as one whose visits changed.
+    fn note(&mut self, id: u32) {
+        if let Some(noted) = self.noted.get_mut(id as usize)
+            && !mem::replace(noted, true)
+        {
+            self.changed.push(id);
+        }
+    }
+
+    /// Lists each symbol of `kept` as one that was visited since the counts were last kept, as it was before `kept` was taken.
+    pub(super) fn list_again(&mut self, kept: &KeptCounts) {
+        for id in kept.visits.keys() {
+            self.note(id);
+        }
+    }
+
+    /// Empties the list of the ids that were visited, and gives it.
+    fn take_changed(&mut self) -> Vec<u32> {
+        for id in &self.changed {
+            if let Some(noted) = self.noted.get_mut(*id as usize) {
+                *noted = false;
+            }
+        }
+        mem::take(&mut self.changed)
+    }
+
+    /// Keeps the visits of every symbol that has any.
+    pub(super) fn keep_all(&mut self) -> KeptCounts {
+        self.take_changed();
+        let visits = (0..).zip(self.visits.iter().copied());
+        KeptCounts {
+            visits: visits.filter(|(_, visits)| visits.count > 0).collect(),
+            turns: self.turns,
+        }
+    }
+
+    /// Keeps the visits of each symbol that was visited since the counts were last kept or went back.
+    pub(super) fn keep_changed(&mut self) -> KeptCounts {
+        let changed = self.take_changed().into_iter();
+        let held = |id: u32| Some((id, *self.visits.get(id as usize)?));
+        KeptCounts {
+            visits: changed.filter_map(held).collect(),
+            turns: self.turns,
+        }
+    }
+
+    /// Goes back to what the counts held at the time of the newest of `layers`, which is the first of them, where the last keeps every visit. `between` is what was kept on the way there from what the counts were last kept as or went back to, and `None` where they share nothing.
+    pub(super) fn go_back(&mut self, layers: &[&KeptCounts], between: Option<&[&KeptCounts]>) {
+        let mut changed = self.take_changed();
+        match between {
+            Some(between) => {
+                changed.extend(between.iter().flat_map(|kept| kept.visits.keys()));
+            }
+            None => changed = (0..).zip(&self.visits).map(|(id, _)| id).collect(),
+        }
+        let held = Layered::of(layers.iter().map(|kept| &kept.visits));
+        for id in changed {
+            if let Some(visits) = self.visits.get_mut(id as usize) {
+                *visits = held.get(id).unwrap_or_default();
+            }
+        }
+        self.turns = layers.first().map_or(0, |kept| kept.turns);
+    }
+
+    /// Keeps on its own what `layers`, the newest first, keep together.
+    pub(super) fn keep_again(layers: &[&KeptCounts]) -> KeptCounts {
+        KeptCounts {
+            visits: Layered::of(layers.iter().map(|kept| &kept.visits)).gathered(),
+            turns: layers.first().map_or(0, |kept| kept.turns),
+        }
     }
 
     /// Begins a turn.
@@ -50,6 +195,32 @@ impl Counts {
             visits.count = visits.count.saturating_add(1);
             visits.turn = turn;
         }
+        self.note(id);
+        if let Some(visited) = &mut self.visited {
+            if visited.try_reserve(1).is_ok() {
+                visited.push(id);
+            } else {
+                self.is_refused = true;
+            }
+        }
+    }
+
+    /// Begins or stops listing each visit.
+    pub(super) fn track_visits(&mut self, tracking: Tracking) {
+        self.visited = match tracking {
+            Tracking::On => Some(Vec::new()),
+            Tracking::Off => None,
+        };
+    }
+
+    /// The count id of each visit since visits began to be tracked or this was last called, in the order they were made.
+    pub(super) fn take_visited(&mut self) -> Vec<u32> {
+        self.visited.as_mut().map(mem::take).unwrap_or_default()
+    }
+
+    /// Whether there was no memory to list a visit since this was last asked, which is an error of the instruction that made it.
+    pub(super) const fn take_refused(&mut self) -> bool {
+        mem::replace(&mut self.is_refused, false)
     }
 
     /// How many visits there were of the symbol with the count id `id`.
@@ -82,6 +253,11 @@ impl Story {
         }
     }
 
+    /// How many turns the story has begun.
+    pub(crate) const fn turns(&self) -> u32 {
+        self.counts.turns
+    }
+
     /// How many times the story visited `symbol`.
     pub(super) fn visits(&self, symbol: SymbolId) -> u32 {
         let id = self.program.count_id(symbol);
@@ -101,11 +277,18 @@ impl Story {
     /// [`Raised::CountTarget`] for a value that names no symbol.
     pub(super) fn count_of(&mut self, form: CountForm) -> Result<(), Fault> {
         let target = self.pop_one()?;
+        let count = self.count_of_value(form, target)?;
+        self.stack.push(Value::Number(count));
+        Ok(())
+    }
+
+    /// The count that `CountOf` gives for the value `target`.
+    pub(crate) fn count_of_value(&mut self, form: CountForm, target: Value) -> Result<f64, Fault> {
         let target = self.heap.single(target);
         let Value::Symbol(reference) = target else {
             return Err(Raised::CountTarget {
                 call: call_of(form),
-                shown: self.shown(target),
+                shown: self.shown(target)?,
             }
             .into());
         };
@@ -117,12 +300,13 @@ impl Story {
         let id = defined.and_then(|symbol| self.program.count_id(symbol));
         if defined.is_none() {
             let label = self.symbol_label(reference);
-            self.warn(alloc::format!(
+            let warning = alloc::format!(
                 "'{}' cannot find a scene, branch or label at '{label}'.",
                 call_of(form)
-            ));
+            );
+            self.warn(warning.as_bytes())?;
         }
-        let count = match form {
+        Ok(match form {
             CountForm::Visits | CountForm::Visited => {
                 f64::from(id.map_or(0, |id| self.counts.count(id)))
             }
@@ -130,9 +314,7 @@ impl Story {
                 let turns = id.and_then(|id| self.counts.turns_since(id));
                 turns.map_or(-1.0, f64::from)
             }
-        };
-        self.stack.push(Value::Number(count));
-        Ok(())
+        })
     }
 
     /// Counts each flow that the story enters by going to `target` from the flow `left`, or from outside every flow: the scene or the branch, or the function, that `target` is in, and the scene of a branch, where `left` is not in it already.

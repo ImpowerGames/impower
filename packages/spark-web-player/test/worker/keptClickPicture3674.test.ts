@@ -10,12 +10,12 @@ const IMAGES = ["BG", "BOX"]
   )
   .join("\n");
 
-const TEXTBOX = `  textbox {
+const TEXTBOX = `  talkbox {
     content #kind=dialogue #clear { text }
     content #kind=action #clear { text }
   }`;
 
-const REPLAYED = ["illustration", "backdrop", "portrait", "card"].flatMap((target) =>
+const REPLAYED = ["illustration", "backdrop", "portrait", "poster"].flatMap((target) =>
   [`hide ${target}`, `animate ${target} with shake`].map((earlier) => ({ target, earlier })),
 );
 
@@ -23,7 +23,7 @@ const replayed = (target: string, earlier: string) => `${IMAGES}
 replace layout stage {
   ${target} { image }
 }
-layout main {
+replace layout main {
   ${TEXTBOX}
 }
 scene start
@@ -47,7 +47,7 @@ define style.box {
   image = "BOX"
 }
 
-layout main {
+replace layout main {
 ${TEXTBOX}
 }
 scene start
@@ -59,8 +59,8 @@ end
 `;
 
 const CARDED = `${IMAGES}
-layout main {
-  card {
+replace layout main {
+  poster {
     image "BG"
     text
   }
@@ -68,18 +68,18 @@ ${TEXTBOX}
 }
 scene start
   Blank zero.
-  @card: Worded one.
+  @poster: Worded one.
   Worded two.
   Worded three.
-  [[hide card]]
+  [[hide poster]]
   Hidden four.
   Hidden five.
 end
 `;
 
 const EMPTIED = `${IMAGES}
-layout main {
-  card {
+replace layout main {
+  poster {
     image "BG"
     text
   }
@@ -87,7 +87,7 @@ ${TEXTBOX}
 }
 scene start
   Blank zero.
-  [[hide card]]
+  [[hide poster]]
   Hidden one.
   Hidden two.
 end
@@ -213,15 +213,15 @@ describe("a kept display of a line after another line's picture (I-3674)", () =>
     expect(kept(shown)).toEqual([true, true]);
   }, 240_000);
 
-  it("shows a card's own picture again on a line that writes the card after a line that empties it", async () => {
+  it("shows a poster's own picture again on a line that writes the poster after a line that empties it", async () => {
     const shown = await walksAlike(CARDED, ["Blank zero.", "Worded three.", "Worded two.", "Blank zero.", "Hidden five.", "Worded two."]);
-    expect(picturesIn(shown, "card")).toEqual(["bg", "bg", undefined, "bg", "bg"]);
+    expect(picturesIn(shown, "poster")).toEqual(["bg", "bg", undefined, "bg", "bg"]);
     expect(kept(shown)).toEqual([false, true, false, false, false]);
   }, 240_000);
 
-  it("shows a card's own picture again on a line that hides the card after a line that empties it", async () => {
+  it("shows a poster's own picture again on a line that hides the poster after a line that empties it", async () => {
     const shown = await walksAlike(EMPTIED, ["Blank zero.", "Hidden two.", "Blank zero.", "Hidden two."]);
-    expect(picturesIn(shown, "card")).toEqual(["bg", undefined, "bg"]);
+    expect(picturesIn(shown, "poster")).toEqual(["bg", undefined, "bg"]);
     expect(kept(shown)).toEqual([false, false, false]);
   }, 240_000);
 });

@@ -3,7 +3,7 @@ functions:
   math.acos: { arity: 1, pure: true, params: [ number ] }
   math.asin: { arity: 1, pure: true, params: [ number ] }
   math.atan: { arity: variadic, minArgs: 1, pure: true, params: [ number ] }
-  math.atan2: { arity: 2, pure: true, params: [ number, number ], deprecated: "`math.atan2(y, x)` is deprecated in Luau. Use the 2-arg form `math.atan(y, x)` instead." }
+  math.atan2: { arity: 2, pure: true, params: [ number, number ] }
   math.ceil: { arity: 1, pure: true, params: [ number ] }
   math.cos: { arity: 1, pure: true, params: [ number ] }
   math.cosh: { arity: 1, pure: true, params: [ number ] }
@@ -18,7 +18,7 @@ functions:
   math.log10: { arity: 1, pure: true, params: [ number ] }
   math.max: { arity: variadic, minArgs: 1, pure: true, params: [ number ] }
   math.min: { arity: variadic, minArgs: 1, pure: true, params: [ number ] }
-  math.pow: { arity: 2, pure: true, params: [ number, number ], deprecated: "`math.pow(a, b)` is deprecated in Luau. Use the `^` exponentiation operator instead (`a ^ b`)." }
+  math.pow: { arity: 2, pure: true, params: [ number, number ] }
   math.rad: { arity: 1, pure: true, params: [ number ] }
   math.round: { arity: 1, pure: true, params: [ number ] }
   math.sign: { arity: 1, pure: true, params: [ number ] }
@@ -121,12 +121,12 @@ functions:
   bit32.btest: { arity: variadic, pure: true }
   bit32.extract: { arity: variadic, minArgs: 2, pure: true, params: [ number, number ] }
   bit32.replace: { arity: variadic, minArgs: 3, pure: true, params: [ number, number, number ] }
-  table.getn: { arity: 1, params: [ table ], deprecated: "`table.getn(t)` is deprecated in Luau. Use the length operator `#t` instead." }
-  table.maxn: { arity: 1, params: [ table ], deprecated: "`table.maxn(t)` is deprecated in Luau. If you need to scan sparse integer keys, write the loop explicitly with `pairs`." }
+  table.getn: { arity: 1, params: [ table ] }
+  table.maxn: { arity: 1, params: [ table ] }
   table.concat: { arity: variadic, minArgs: 1, params: [ table ] }
   table.find: { arity: variadic, minArgs: 2, params: [ table, any ] }
-  table.foreach: { arity: 2, params: [ table, function ], deprecated: "`table.foreach` is deprecated in Luau. Use `for k, v in pairs(t) do … end`." }
-  table.foreachi: { arity: 2, params: [ table, function ], deprecated: "`table.foreachi` is deprecated in Luau. Use `for i, v in ipairs(t) do … end`." }
+  table.foreach: { arity: 2, params: [ table, function ] }
+  table.foreachi: { arity: 2, params: [ table, function ] }
   table.insert: { arity: variadic, minArgs: 1, params: [ table ] }
   table.remove: { arity: variadic, minArgs: 1, params: [ table ] }
   table.sort: { arity: variadic, validatesArgs: true }
@@ -138,7 +138,7 @@ functions:
   table.freeze: { arity: 1, params: [ table ] }
   table.isfrozen: { arity: 1, params: [ table ] }
   table.unpack: { arity: variadic, minArgs: 1, params: [ table ] }
-  unpack: { arity: variadic, minArgs: 1, params: [ table ], deprecated: The global `unpack` is deprecated in Luau. Use `table.unpack(t)` instead. }
+  unpack: { arity: variadic, minArgs: 1, params: [ table ] }
   next: { arity: variadic, minArgs: 1, params: [ table ] }
   __new: { arity: variadic }
   __def: { arity: 4 }
@@ -146,6 +146,7 @@ functions:
   __amend: { arity: 5 }
   __definition: { arity: 2 }
   __adjust_iter: { arity: 3 }
+  __adjust_for: { arity: 3 }
   pairs: { arity: 1, params: [ table ] }
   ipairs: { arity: 1, params: [ table ] }
   instances: { arity: 1 }

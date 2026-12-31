@@ -12,7 +12,7 @@ const BOX = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 100 100" width
 
 const ASSETS = [{ uri: "inmemory:///ui_box.svg", type: "image", name: "ui_box", ext: "svg", data: BOX }] as any[];
 
-const SOURCE = `define config.ui {
+const SOURCE = `override config.ui {
   layouts_initial = { }
 }
 
@@ -44,7 +44,7 @@ layout menu {
   box { image }
 }
 
-layout badge {
+layout medal {
   tag { image }
 }
 
@@ -52,7 +52,7 @@ layout frame {
   plain { image }
 }
 
-layout main {
+replace layout main {
   content #kind=dialogue #clear {
     text
   }
@@ -489,9 +489,9 @@ describe("`image` in `@initial`, `@show` and `@hide` (#3065)", () => {
     p.holdBends();
     const records = (ui as any).timeline._presence as Map<{ id: string }, unknown>;
     const arriving = (id: string) => [...records].some(([element]) => element.id === id);
-    await ui.openLayout("badge");
+    await ui.openLayout("medal");
     await p.pump();
-    const root = (ui as any)._mountedLayouts.get("badge").element.id;
+    const root = (ui as any)._mountedLayouts.get("medal").element.id;
     expect(writesTo(p, "tag").map((w) => [shown(w), w.params.instant])).toEqual([["ui_box:shape.folded", true]]);
     await p.releasePresence();
     await p.pump();
@@ -551,7 +551,7 @@ describe("`image` in `@initial`, `@show` and `@hide` (#3065)", () => {
     const p = await player();
     const ui = p.h.game.module.ui;
     ui.setMotion(true);
-    await ui.openLayout("badge");
+    await ui.openLayout("medal");
     await p.releasePresence();
     await p.pump();
     const writes = writesTo(p, "tag");
@@ -617,7 +617,7 @@ describe("`image` in `@initial`, `@show` and `@hide` (#3065)", () => {
   test("a save taken while an `@show` picture holds leaves it out, and the loaded game draws the settled picture first", async () => {
     const p = await player();
     p.h.game.module.ui.setMotion(true);
-    const coordinator = new Coordinator(p.h.game, { end: 0, layout: [{ control: "open", name: "badge" }] } as any);
+    const coordinator = new Coordinator(p.h.game, { end: 0, layout: [{ control: "open", name: "medal" }] } as any);
     for (let i = 0; i < 10; i += 1) {
       await p.pump(1);
       (coordinator as any)._onTick?.(100);
@@ -660,7 +660,7 @@ describe("`image` in `@initial`, `@show` and `@hide` (#3065)", () => {
     const ui = p.h.game.module.ui;
     ui.setMotion(true);
     p.holdReports();
-    await ui.openLayout("badge");
+    await ui.openLayout("medal");
     await flushMicrotasks(20);
     const [tag] = (ui as any).findIds("tag") as string[];
     ui.setMotion(false);
@@ -780,7 +780,7 @@ describe("`image` in `@initial`, `@show` and `@hide` (#3065)", () => {
     const p = await player();
     const ui = p.h.game.module.ui as any;
     ui.setMotion(true);
-    await ui.openLayout("badge");
+    await ui.openLayout("medal");
     await p.pump();
     await p.releasePresence();
     await p.pump();
@@ -844,7 +844,7 @@ describe("`image` in `@initial`, `@show` and `@hide` (#3065)", () => {
     const ui = p.h.game.module.ui;
     ui.setMotion(true);
     p.holdReports();
-    await ui.openLayout("badge");
+    await ui.openLayout("medal");
     await flushMicrotasks(20);
     void ui.image.write("tag", [{ control: "show", assets: ["ui_box:shape.wide"] }] as any, true);
     await flushMicrotasks(20);
@@ -913,11 +913,11 @@ describe("`image` in `@initial`, `@show` and `@hide` (#3065)", () => {
     const p = await player();
     const ui = p.h.game.module.ui as any;
     ui.setMotion(true);
-    await ui.openLayout("badge");
+    await ui.openLayout("medal");
     await p.pump(2);
     expect(ui.stateStore.passing).toBe(1);
     ui.setMotion(false);
-    await ui.closeLayout("badge", undefined, true);
+    await ui.closeLayout("medal", undefined, true);
     ui.styleImages.pruneStyleImageRecords();
     expect(ui.stateStore.passing).toBe(0);
   });

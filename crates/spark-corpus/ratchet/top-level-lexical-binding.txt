@@ -5,11 +5,15 @@ keeps-the-scene-s-local-over-a-const-of-its-name-across-the-sce-14893525
 keeps-the-scene-s-local-over-a-store-of-its-name-across-the-sce-d1190e17
 keeps-the-scene-s-local-over-a-top-level-function-of-its-name-a-41ba14fe
 keeps-the-scene-s-local-over-nothing-of-its-name-across-the-sce-8f3e1fd8
+keeps-the-scene-s-local-where-a-choice-s-body-declares-the-name
 of-a-local-function-reads-what-the-function-reads
 reads-a-generic-loop-s-stdlib-named-variable
 reads-a-generic-loop-s-variable-over-a-redeclared-local-of-the-scene
 reads-a-local-declared-on-its-line-after-a
 reads-a-local-declared-on-its-line-after-a-comment
+reads-a-local-of-the-choice-body-it-is-written-in
+reads-a-local-of-the-choice-body-it-is-written-in-though-anothe-13820903
+reads-a-local-of-the-choose-block-s-preamble-from-a-choice-s-body
 reads-a-numeric-loop-s-stdlib-named-variable
 reads-a-numeric-loop-s-variable-over-a-redeclared-local-of-the-scene
 reads-a-numeric-loop-s-variable-where-only-a-scene-below-declar-a9ceea04
@@ -32,10 +36,12 @@ reads-the-global-in-a-narrative-while-loop-s-condition
 reads-the-global-in-an-line-s-while-loop-s-condition
 reads-the-global-not-a-local-another-scene-left-in-the-scope
 reads-the-global-not-a-scene-s-local-of-the-name-03ca6689
+reads-the-global-not-a-scene-s-local-of-the-name-64b9c467
 reads-the-global-not-the-local-of-an-if-that-is-running
 reads-the-global-not-the-variable-of-a-loop-that-is-running
 reads-the-global-past-a-generic-loop-variable-s-type-annotation-fe54e147
 reads-the-global-past-a-local-of-an-line-s-if-arm-before-the-el-0c554960
+reads-the-global-past-a-local-of-another-choice-of-a-choose-in-53cd0c3b
 reads-the-global-past-a-local-of-the-if-arm-before-the-else-lua-3a995c9c
 reads-the-global-past-a-local-of-the-if-arm-before-the-elseif-l-67e8555b
 reads-the-global-past-a-numeric-loop-variable-s-type-annotation-d75ca1a9
@@ -43,6 +49,7 @@ reads-the-parameter-of-the-branch-it-is-written-in
 reads-the-parameter-of-the-scene-it-is-written-in
 reads-the-scene-s-local-declared-above-it-not-the-store-of-its-name
 reads-the-scene-s-local-not-the-local-of-an-if-that-shadows-it
+reads-the-scene-s-local-the-function-is-written-after
 reads-the-scene-s-parameter
 reads-the-store-where-another-scene-declared-a-local-of-the-nam-0d2002e6
 writes-a-local-declared-on-its-line

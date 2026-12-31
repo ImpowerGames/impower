@@ -10,3 +10,11 @@ i-1409-a-store-s-last-call-reads-an-earlier-name-before-it-is-b-647905a1
 i-1409-a-store-s-later-value-reads-an-earlier-name-before-it-is-bound
 i-1485-a-store-through-a-local-that-holds-g-changes-what-a-call-runs
 i-1485-a-store-through-a-parameter-that-holds-g-changes-what-a-call-runs
+i-853-a-string-s-sub-method-with-a-nil-start-raises-its-argumen-285ba866
+i-853-string-sub-with-a-nil-start-raises
+i-856-byte-as-a-string-method
+i-856-format-as-a-string-method
+i-856-gmatch-as-a-string-method
+i-856-pack-as-a-string-method
+i-856-packsize-as-a-string-method
+i-856-unpack-as-a-string-method

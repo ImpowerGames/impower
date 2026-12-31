@@ -138,7 +138,7 @@ impl Story {
     /// What Luau's `type` calls `value`. Story text is a table to a script, a reference to a scene or a function is a function, and several values held at once are the first of them.
     pub(crate) fn type_name(&self, value: Value) -> &'static str {
         match self.heap.single(value) {
-            Value::Nil | Value::Void | Value::Tuple(_) => "nil",
+            Value::Nil | Value::Void | Value::Tuple(_) | Value::Tag(_) => "nil",
             Value::Bool(_) => "boolean",
             Value::Number(_) => "number",
             Value::String(_) => "string",
@@ -152,14 +152,14 @@ impl Story {
         }
     }
 
-    /// `value` as a library function holds it, which is one value that a script can hold: no value at all is nil, several values held at once are the first of them, and a reference to a variable is what the variable holds, read through whatever variable it was bound to.
+    /// `value` as a library function holds it, which is one value that a script can hold: no value at all is nil, several values held at once are the first of them, a choice's tag is nil, and a reference to a variable is what the variable holds, read through whatever variable it was bound to.
     pub(crate) fn plain(&self, value: Value) -> Value {
-        let Value::VarPtr(cell) = self.heap.single(value) else {
-            return self.heap.single(value);
-        };
-        let held = self.heap.cell(referred(&self.heap, cell));
-        let held = self.heap.single(held.unwrap_or(Value::Nil));
-        if matches!(held, Value::VarPtr(_)) {
+        let mut held = self.heap.single(value);
+        if let Value::VarPtr(cell) = held {
+            let referred = self.heap.cell(referred(&self.heap, cell));
+            held = self.heap.single(referred.unwrap_or(Value::Nil));
+        }
+        if matches!(held, Value::VarPtr(_) | Value::Tag(_)) {
             Value::Nil
         } else {
             held
@@ -190,6 +190,7 @@ impl Story {
             | Value::Symbol(_)
             | Value::Builtin(_)
             | Value::Iterator(_)
+            | Value::Tag(_)
             | Value::VarPtr(_) => None,
         }
     }
@@ -199,6 +200,17 @@ impl Story {
         let metatable = self.heap.table(self.metatable(value)?)?;
         let handler = metatable.get(self.metanames.key(event)?);
         (!handler.is_nil()).then_some(handler)
+    }
+
+    /// The metamethod that [`Story::metamethod`] gives, for an operation whose result depends on it: the value and its metatable are read. What the table of globals does not hold is looked for behind it, and is noted by its name alone while the metatable there is the one the table begins with, since a script that gives it another changes every such name.
+    pub(super) fn asked_metamethod(&mut self, value: Value, event: Event) -> Option<Value> {
+        let is_name = event == Event::Index
+            && self.globals.gives_library()
+            && matches!(value, Value::Table(table) if self.globals.is_table(table));
+        if !is_name {
+            self.note_metatable(value);
+        }
+        self.metamethod(value, event)
     }
 
     /// The number `value` is, or reads as when it is a string, as an arithmetic operator takes it. `None` for any other value.
@@ -216,6 +228,7 @@ impl Story {
             | Value::Symbol(_)
             | Value::Builtin(_)
             | Value::Iterator(_)
+            | Value::Tag(_)
             | Value::Userdata(_)
             | Value::VarPtr(_) => None,
         }

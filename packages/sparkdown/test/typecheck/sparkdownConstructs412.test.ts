@@ -7,7 +7,6 @@ import { inScene, ITEM, livingSession, notATime, reports, SCENE, STRICT, without
 import { compilerOf, inFunction, lines, MAIN, OTHER } from "./undeclaredPropertyReports";
 import { coded } from "../reportText";
 import { unknownPropertyInTable } from "../missingNames";
-import { takesTimeMessage } from "../../src/compiler/diagnostics/messageFormatting";
 
 const LIMIT = 240_000;
 
@@ -102,7 +101,7 @@ describe("Sparkdown's constructs have types (I-412)", { timeout: LIMIT }, () => 
     expect((await reports(notTimes + SCENE)).sort()).toEqual([
       notATime('"1.5 s"', "duration"),
       notATime('"slow"', "delay"),
-      `severity 1 "slow": ${takesTimeMessage("delay", "0")}`,
+      `severity 1 "slow": ${coded("invalid-text-effect-delay")}`,
       wrong("true", "(number | string)?", "boolean"),
     ]);
   });
@@ -142,8 +141,8 @@ describe("Sparkdown's constructs have types (I-412)", { timeout: LIMIT }, () => 
   });
 
   test("a built-in kind written again keeps the built-in's types", async () => {
-    const text = lines("define gradient {", '  type = "conic"', "}", "define shadow {", '  layers = { { x = "wide" } }', "}") + SCENE;
-    expect((await reports(text)).filter((report) => !report.includes("redefined-builtin"))).toEqual([wrong('"conic"', '"linear" | "radial"', '"conic"'), wrong('"wide"', "number?", "string")]);
+    const text = lines("override gradient {", '  type = "conic"', "}", "override shadow {", '  layers = { { x = "wide" } }', "}") + SCENE;
+    expect(await reports(text)).toEqual([wrong('"conic"', '"linear" | "radial"', '"conic"'), wrong('"wide"', "number?", "string")]);
   });
 
   test("a store given as a value has the store's type, in a built-in kind, an own kind and from another file (I-4197)", async () => {

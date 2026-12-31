@@ -1,5 +1,6 @@
 import { describe, expect, test } from "vitest";
 import { SparkdownCompiler } from "../../src/compiler/SparkdownCompiler";
+import { UNIQUE_NAME_CODES } from "../../src/compiler/validators";
 
 const URI = "file:///main.sd";
 
@@ -17,7 +18,7 @@ const found = (source: string): [number, string, Record<string, unknown>][] => {
   const { diagnostics } = compiler.compile({ textDocument: { uri: URI } }).program;
   const byLine = [...(diagnostics?.[URI] ?? [])].sort((a, b) => a.range.start.line - b.range.start.line);
   return byLine.map(({ code, severity, range, data }) => {
-    expect(severity, String(code)).toBe(String(code).startsWith("kind") ? 1 : 2);
+    expect(severity, String(code)).toBe(String(code).startsWith("kind") || UNIQUE_NAME_CODES.has(String(code)) ? 1 : 2);
     return [range.start.line + 1, String(code), (data as { values: Record<string, unknown> }).values];
   });
 };
@@ -26,7 +27,7 @@ const KINDS = ["dialogue", "action", "title", "heading", "transitional"];
 
 describe("an element or a template named after a kind of line (I-3605)", () => {
   test.each(KINDS)("an element named `%s` gets one error with the `content` to write", (kind) => {
-    const source = `layout box {
+    const source = `layout menu {
   frame {
     ${kind} { text }
   }
@@ -38,7 +39,7 @@ describe("an element or a template named after a kind of line (I-3605)", () => {
   test("so does one in the layout named after that kind, in a component, in a branch and with classes", () => {
     const source = `store wide = true
 
-layout dialogue {
+replace layout dialogue {
   dialogue { text }
 }
 
@@ -46,7 +47,7 @@ component panel {
   title.large { text }
 }
 
-layout box {
+layout menu {
   panel
   if wide then
     heading { text }
@@ -139,7 +140,12 @@ ${SCENE}`;
   }
 }
 `;
-    const reports = found(source);
+    const all = found(source);
+    expect(all.filter(([, code]) => UNIQUE_NAME_CODES.has(code))).toEqual([
+      [3, "class-name-of-builtin", { kind_taken: "layout", name: "dialogue" }],
+      [4, "class-name-of-builtin", { kind_taken: "layout", name: "action" }],
+    ]);
+    const reports = all.filter(([, code]) => !UNIQUE_NAME_CODES.has(code));
     expect(reports).toEqual([
       [3, "element-without-template", { owner: "stream", head: "bubble.dialogue.big", template: "template.bubble.big #kind=dialogue" }],
       [4, "kind-without-template", { owner: "stream", head: "dialogue.action", template: "template #kind=dialogue" }],
@@ -157,11 +163,11 @@ ${SCENE}`;
   frame { text "Chapter" }
 }
 
-layout dialogue {
+replace layout dialogue {
   content { text }
 }
 
-layout box {
+layout menu {
   title
   frame.action { text "Still" }
   content.large #kind=heading { text }

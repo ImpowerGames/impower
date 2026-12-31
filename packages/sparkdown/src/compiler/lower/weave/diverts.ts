@@ -1,7 +1,6 @@
 import { placedAt } from "../luau/bodyLocalReads";
 import { getDescendent } from "@impower/textmate-grammar-tree/src/tree/utils/getDescendent";
 import { type SyntaxNode } from "@lezer/common";
-import { ErrorType } from "../../../inkjs/compiler/Parser/ErrorType";
 import { Divert } from "../../../inkjs/compiler/Parser/ParsedHierarchy/Divert/Divert";
 import { Expression } from "../../../inkjs/compiler/Parser/ParsedHierarchy/Expression/Expression";
 import { Identifier } from "../../../inkjs/compiler/Parser/ParsedHierarchy/Identifier";
@@ -15,6 +14,8 @@ import { buildDisplayCall } from "../display/displayCall";
 import { PartObject } from "../display/partObjects";
 import { lowerExpressionFromNodes } from "../expression/lowerExpression";
 import { buildDebugMetadata, identifierAt, makeSource } from "./debugMetadata";
+import { report, type Reported } from "../../diagnostics/defineDiagnostics.ts";
+import diagnostics from "./diverts.diagnostics.ts";
 
 function divertPartIdentifier(
   part: SyntaxNode,
@@ -127,7 +128,7 @@ function lowerDivertArguments(params: SyntaxNode, ctx: LowerContext): Expression
         arg = arg.nextSibling;
       }
       reportTargetError(
-        `Unexpected \`${ctx.read(from, arg.to)}\` in this divert's arguments.`,
+        report(diagnostics["unread-divert-argument"], { text: ctx.read(from, arg.to) }),
         from,
         arg.to,
         ctx,
@@ -142,14 +143,13 @@ function lowerDivertArguments(params: SyntaxNode, ctx: LowerContext): Expression
 }
 
 function reportTargetError(
-  message: string,
+  reported: Reported,
   from: number,
   to: number,
   ctx: LowerContext,
 ): void {
   ctx.diagnostics?.push({
-    message,
-    severity: ErrorType.Error,
+    report: reported,
     source: makeSource(from, to, ctx),
   });
 }
@@ -172,10 +172,9 @@ function reportExtraText(
   const read = ctx.read(start, extra[extra.length - 1]!.to);
   const text = read.trim();
   const from = start + (read.length - read.trimStart().length);
+  const code = isList ? "second-divert-arguments" : (`text-after-divert-${after}` as const);
   reportTargetError(
-    isList
-      ? `A divert passes one argument list; \`${text}\` is not passed.`
-      : `Unexpected \`${text}\` after this divert's ${after}.`,
+    report(diagnostics[code], { text }),
     from,
     from + text.length,
     ctx,
@@ -283,15 +282,15 @@ export function withDivertLoad(
   return [...lead, directive, ...objects];
 }
 
-export function divertLoadShapeProblem(divertNode: SyntaxNode): string | null {
+export function divertLoadShapeProblem(divertNode: SyntaxNode): Reported | null {
   if (!getDescendent("DivertLoadKeyword", divertNode)) {
     return null;
   }
   if (getDescendent("TunnelMark", divertNode)) {
-    return "`load` needs a target: `->->` returns rather than diverting.";
+    return report(diagnostics["load-without-target"]);
   }
   if (collectDivertChain(divertNode).links.filter((link) => link.target).length > 1) {
-    return "`load` applies to a single target; split the chain into separate arrows.";
+    return report(diagnostics["load-with-several-targets"]);
   }
   return null;
 }

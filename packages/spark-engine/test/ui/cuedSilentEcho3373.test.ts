@@ -18,8 +18,8 @@ define character.villain {
   name = "VILLAIN"
 }
 
-layout main {
-  textbox {
+replace layout main {
+  talkbox {
     speakerinfo {
       speakername #clear {
         text

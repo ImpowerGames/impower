@@ -1,17 +1,17 @@
-layout main {
-  stage {
+replace layout main {
+  board {
     mask.shadow_1
     choice.0 {
       text
     }
     button.primary.large "Save" @click=save
     row.hud #gap=12 {
-      text.title "Hi"
+      text.brand "Hi"
     }
   }
 }
 
-define style.card {
+override style.card {
   (&.secondary) {
     color = "blue"
   }

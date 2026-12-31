@@ -2,7 +2,6 @@ import type { NodeOf, SyntaxNodeLike } from "@impower/textmate-grammar-tree/src/
 import { getDescendent } from "@impower/textmate-grammar-tree/src/tree/utils/getDescendent";
 import { type SyntaxNode } from "@lezer/common";
 import { storyTextData, storyTextOf } from "../../../display/storyParts";
-import { ErrorType } from "../../../inkjs/compiler/Parser/ErrorType";
 import { ClosureExpression } from "../../../inkjs/compiler/Parser/ParsedHierarchy/Expression/ClosureExpression";
 import { Expression } from "../../../inkjs/compiler/Parser/ParsedHierarchy/Expression/Expression";
 import { NumberExpression } from "../../../inkjs/compiler/Parser/ParsedHierarchy/Expression/NumberExpression";
@@ -10,6 +9,7 @@ import {
   ObjectExpression,
   ObjectExpressionEntry,
 } from "../../../inkjs/compiler/Parser/ParsedHierarchy/Expression/ObjectExpression";
+import { PictureExpression } from "../../../inkjs/compiler/Parser/ParsedHierarchy/Expression/PictureExpression";
 import { StringExpression } from "../../../inkjs/compiler/Parser/ParsedHierarchy/Expression/StringExpression";
 import { Text } from "../../../inkjs/compiler/Parser/ParsedHierarchy/Text";
 import { DefinitionFieldReference } from "../../../inkjs/compiler/Parser/ParsedHierarchy/Variable/DefinitionFieldReference";
@@ -18,6 +18,8 @@ import { namesReadAtRunTime } from "../../../inkjs/compiler/Parser/ParsedHierarc
 import { VariableReference } from "../../../inkjs/compiler/Parser/ParsedHierarchy/Variable/VariableReference";
 import { luauStringText } from "../../../program/luauBytes";
 import { setStructField } from "../../../program/StructDefinition";
+import { report } from "../../diagnostics/defineDiagnostics.ts";
+import { wordedCode, wordedText } from "../../diagnostics/wordedDiagnostics";
 import { ContextVariable, ResolvedContextValue, UNREAD_VALUE } from "../../syntax/contextEntries";
 import { findChildByName } from "../../syntax/cstTraversal";
 import { propertyValueCandidates } from "../../syntax/defineSyntax";
@@ -46,6 +48,7 @@ import { staticStoryText } from "../expression/lowerStoryText";
 import { rangeOf, readExpressionAst, readPlainValueAst, type LuauSource } from "../luau/luauAst";
 import { publishedConstant, publishedReference } from "./publishedValues";
 import { makeSource } from "../weave/debugMetadata";
+import diagnostics from "./defineScalars.diagnostics.ts";
 
 export class ConfigVariable {
   constructor(readonly expression: Expression) {}
@@ -299,6 +302,7 @@ function copyWithStructRefs(
       ? new VariableReference(expr.pathIdentifiers)
       : definitionReference(expr);
   }
+  if (expr instanceof PictureExpression) return new PictureExpression(expr.look);
   return expr instanceof ObjectExpression && expr.entries.length === 0
     ? new ObjectExpression([], expr.spreadsLast)
     : null;
@@ -311,6 +315,7 @@ export function expressionToContextValue(expr: Expression | null): unknown {
     return expr.isSingleString ? publishedConstant(expr.toString(), expr.library) : undefined;
   }
   if (expr instanceof DefinitionReference) return publishedReference(expr);
+  if (expr instanceof PictureExpression) return expr.definitionName;
   if (expr instanceof PartsExpression) {
     const parts = staticStoryParts(expr);
     return parts && !parts.some((part) => part.kind === "directive")
@@ -462,25 +467,18 @@ export function modifiersOf(
   };
 }
 
-export const NOT_A_FIELD = "Expected a field here: `key = value`, `key { … }` or `(key) { … }`.";
-
 export function skipSiblingThrough<N extends SyntaxNodeLike>(first: N, end: number): N {
   let last: SyntaxNodeLike = first;
   while (last.nextSibling && last.nextSibling.from < end) last = last.nextSibling;
   return last as N;
 }
 
-const UNSEPARATED_FIELDS = "Put `,` or `;` between fields written on the same line.";
-const UNCLOSED_BLOCK =
-  "This block is missing its closing `}`. Without it, every line up to the next `}`, the next `scene` or `branch`, or the end of the file is read as part of this block.";
-
 export const lacksValueAfterColon = (field: SyntaxNodeLike): boolean =>
   unvaluedAnnotation(field) !== null || lastSignificantLeaf(field)?.name === "LuauStructInvalidColon";
 
 export function reportUnseparated(at: SyntaxNode, ctx: LowerContext): void {
   ctx.diagnostics?.push({
-    message: UNSEPARATED_FIELDS,
-    severity: ErrorType.Error,
+    report: report(diagnostics["unseparated-fields"]),
     source: makeSource(at.from, at.to, ctx),
   });
 }
@@ -489,11 +487,11 @@ export function isReportedUnseparated(from: number, ctx: LowerContext): boolean 
   const line = ctx.lineNumber(from) + 1;
   const character = ctx.characterNumber(from) + 1;
   return !!ctx.diagnostics?.some(
-    ({ message, source }) =>
-      (message === UNSEPARATED_FIELDS || message === UNSEPARATED_ELEMENTS) &&
-      source?.startLineNumber === line &&
-      source.startCharacterNumber <= character &&
-      (source.endLineNumber > line || source.endCharacterNumber > character),
+    (diagnostic) =>
+      (wordedCode(diagnostic) === diagnostics["unseparated-fields"].code || wordedText(diagnostic) === UNSEPARATED_ELEMENTS) &&
+      diagnostic.source?.startLineNumber === line &&
+      diagnostic.source.startCharacterNumber <= character &&
+      (diagnostic.source.endLineNumber > line || diagnostic.source.endCharacterNumber > character),
   );
 }
 
@@ -510,8 +508,7 @@ export function reportUnclosedBlock(block: SyntaxNode, ctx: LowerContext): void 
   if (blockIsClosed(block)) return;
   const open = blockOpenBrace(block);
   ctx.diagnostics?.push({
-    message: UNCLOSED_BLOCK,
-    severity: ErrorType.Error,
+    report: report(diagnostics["unclosed-field-block"]),
     source: makeSource(open?.from ?? block.from, open?.to ?? block.from + 1, ctx),
   });
 }

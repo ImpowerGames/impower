@@ -16,17 +16,21 @@ use proptest::collection::vec;
 use proptest::prelude::{ProptestConfig, Strategy, any, proptest};
 
 use spark_corpus::{
-    Area, Body, BodyKind, Code, Function, LineMark, Packed, Scene, Statement, Write, areas, program,
+    Area, Body, BodyKind, ChoiceMark, Code, Function, LineMark, Packed, Scene, Statement, Write,
+    areas, program,
 };
 use spark_program::{
     Address, CallResult, CalleePlace, CaptureForm, CountForm, Decision, DivertArguments,
     IntrinsicOp, Keep, LeaveTo, NativeForm, Program, ReceiverPlace, Truth,
 };
+use spark_vm::heap::Tracking;
 use spark_vm::native::{Builtin, Library, NativeContext, NativeFault, Protected, ScriptError};
+use spark_vm::refs::Argument;
 use spark_vm::value::{SurfaceValue, Value};
 use spark_vm::{
-    CallError, Diagnostic, Host, LineEnd, Literal, LogLevel, RunOptions, StartTarget, Status, Stop,
-    TunnelAtBase, Vm, VmOptions,
+    Beats, CallError, ChooseError, Console, Decisions, Diagnostic, History, Host, LineEnd, Literal,
+    LogLevel, OnError, Placement, RunOptions, SnapshotId, SnapshotKind, Standing, StartTarget,
+    Status, Stop, TrackedCallError, TunnelAtBase, Verdict, Vm, VmOptions, WriteSummary,
 };
 
 /// How many progress calls a host hears before it gives up, each one 1,024 instructions.
@@ -76,6 +80,8 @@ impl Host for Impatient {
     fn local_offset(&mut self, _unix_time: f64) -> i32 {
         0
     }
+
+    fn toggle_console(&mut self, _console: Console) {}
 
     fn progress(&mut self, _at: Option<Address>) {
         match self.left.checked_sub(1) {
@@ -209,7 +215,7 @@ fn overreach(context: &mut NativeContext<'_>) -> Result<usize, NativeFault> {
 /// Shows its first argument where it is a table, and ends the line as the number of its arguments says.
 fn show(context: &mut NativeContext<'_>) -> Result<usize, NativeFault> {
     if let Some(table) = context.table(0) {
-        context.show(table);
+        context.show(table)?;
     }
     match context.arguments() {
         0 | 1 => context.end_line(LineEnd::Written),
@@ -221,19 +227,23 @@ fn show(context: &mut NativeContext<'_>) -> Result<usize, NativeFault> {
 }
 
 fn hold(context: &mut NativeContext<'_>) -> Result<usize, NativeFault> {
-    let text = context.story_text(&[context.value(0), context.value(1)]);
+    let text = context.story_text(&[context.value(0), context.value(1)])?;
     context.push(text);
-    context.show_tag(context.value(0));
+    context.show_tag(context.value(0))?;
     context.end_line(LineEnd::Held);
     Ok(1)
 }
 
 fn join(context: &mut NativeContext<'_>) -> Result<usize, NativeFault> {
     if !context.join_line() {
-        context.warn("no line to join");
+        context.warn(b"no line to join")?;
     }
-    let copy = context.table(0).and_then(|table| context.copy_table(table));
-    context.push(copy.map_or(Value::Nil, Value::Table));
+    if let Some(table) = context.table(0) {
+        let copy = context.copy_table(table)?;
+        context.push(Value::Table(copy));
+        return Ok(1);
+    }
+    context.push(Value::Nil);
     Ok(1)
 }
 
@@ -288,7 +298,7 @@ fn library() -> Arc<Library> {
 }
 
 /// The limits every run of these tests is given.
-fn limits() -> RunOptions {
+fn limits() -> RunOptions<'static> {
     let mut options = RunOptions::default();
     options.steps = Some(STEPS);
     options.callback_steps = Some(STEPS);
@@ -302,9 +312,112 @@ fn assert_placed(diagnostics: &[Diagnostic]) {
     }
 }
 
-/// Runs `vm` until its story ends or it has had its runs, within the limits, and checks what each run says of itself.
-fn run_out(vm: &mut Vm<Impatient>) {
-    for _ in 0..RUNS {
+/// Calls each function with `given` as a trapped call that says what it read, which leaves the story where it stood whether or not it raises an error, and reads what each table it names holds. The tables that were written are then put back in the changed set, and taken from it again.
+fn call_tracked(vm: &mut Vm<Impatient>, given: &[SurfaceValue]) {
+    let given: Vec<Argument> = given.iter().cloned().map(Argument::Value).collect();
+    vm.track_changes(Tracking::On);
+    for name in FUNCTIONS {
+        let stood = vm.standing();
+        let reads = match vm.call_tracked(name, &given, OnError::Trapped) {
+            Ok(called) => called.reads,
+            Err(TrackedCallError::Raised(raised)) => raised.reads,
+            Err(
+                TrackedCallError::UnknownFunction
+                | TrackedCallError::Paused
+                | TrackedCallError::StaleArgument { .. },
+            ) => continue,
+        };
+        let now = vm.standing();
+        assert_eq!((now.at, now.status), (stood.at, stood.status));
+        assert_eq!(now.call_depth, stood.call_depth);
+        for table in reads.tables {
+            assert!(vm.entries(table).is_some(), "a table that a call read");
+        }
+    }
+    let changed = vm.take_changes();
+    vm.restore_changes(&changed);
+    assert_eq!(vm.take_changes().tables.len(), changed.tables.len());
+    vm.track_changes(Tracking::Off);
+}
+
+/// Calls a function while `vm` shows a menu, and then takes the choice at `index` of the menu, counted round, or leaves the story stopped where the call raised an error.
+fn call_and_choose(vm: &mut Vm<Impatient>, index: usize) {
+    let shown = vm.run(&limits()).stop;
+    let Stop::Choices { menu } = &shown else {
+        panic!("{shown:?}");
+    };
+    let choices = menu.choices.len();
+    assert_eq!(
+        vm.choose(choices),
+        Err(ChooseError::NoSuchChoice { choices })
+    );
+    match vm.call(FUNCTIONS[index % FUNCTIONS.len()], &[]) {
+        Err(CallError::Raised { .. }) => {
+            assert_eq!(vm.standing().status, Status::Stopped);
+            assert_eq!(vm.choose(0), Err(ChooseError::NoMenu));
+        }
+        Ok(_) | Err(CallError::UnknownFunction | CallError::Paused) => {
+            assert_eq!(vm.standing().status, Status::Choosing);
+            assert_eq!(vm.choose(index % choices), Ok(()));
+            assert_eq!(vm.standing().status, Status::Ready);
+        }
+    }
+}
+
+/// Has `vm` search from where it stands, pausing at each decision and staying within a scene, with a verdict on every decision it pauses at and on every menu, and holds the digest of each state it comes to to being one however the state is captured. It then goes back to where the search began.
+fn search(vm: &mut Vm<Impatient>, seed: usize) {
+    let before = vm.capture(SnapshotKind::Keyframe);
+    vm.track_writes(Tracking::On);
+    let mut options = limits();
+    options.history = History::Skip;
+    options.beats = Beats::Pass;
+    options.decisions = Decisions::Pause;
+    options.within = [None, Some("start"), Some("nowhere")][seed % 3];
+    for run in seed..seed + RUNS {
+        let ran = vm.run(&options);
+        assert_placed(&ran.diagnostics);
+        assert!(ran.steps <= STEPS * 2 + 1, "{} steps", ran.steps);
+        match ran.stop {
+            Stop::Decision { site, .. } => {
+                assert_eq!(ran.standing.status, Status::Paused);
+                let value = run % 2 == 0;
+                vm.extend_decisions(&[Verdict::Condition { site, value }]);
+            }
+            Stop::Choices { menu } => {
+                let choice = menu.choices[run % menu.choices.len()].address;
+                let site = menu.site;
+                vm.set_decisions(&[Verdict::Choice { site, choice }]);
+                assert!(matches!(vm.run(&options).stop, Stop::Chose { .. }));
+                assert_eq!(vm.decision_cursors().taken, 1);
+            }
+            Stop::Left { .. } => options.within = None,
+            Stop::Ended { .. } => break,
+            Stop::Chose { .. } | Stop::StepLimit | Stop::DepthLimit => {}
+            Stop::Beat { beat } => panic!("{beat:?}"),
+        }
+        let kinds = [SnapshotKind::Delta, SnapshotKind::Keyframe];
+        let taken = kinds.map(|kind| vm.capture(kind));
+        let digests = taken.map(|snapshot| vm.snapshot_digest(snapshot));
+        assert!(digests[0].is_some());
+        assert_eq!(digests[0], digests[1]);
+        vm.release_snapshot(taken[run % 2]);
+        vm.take_write_summary();
+        assert_eq!(vm.take_write_summary(), WriteSummary::default());
+    }
+    vm.set_decisions(&[]);
+    vm.track_writes(Tracking::Off);
+    assert_eq!(vm.restore(before, Placement::Exact), Ok(()));
+}
+
+/// Searches from where `vm` stands, and then runs it until its story ends or it has had its runs, within the limits, taking a choice of each menu it shows, and checks what each run says of itself. It then goes back to where each run began. The answer is how many menus it showed.
+fn run_out(vm: &mut Vm<Impatient>) -> u32 {
+    let mut menus = 0;
+    let mut taken = Vec::new();
+    let started = vm.stack().len();
+    search(vm, started);
+    for run in 0..RUNS {
+        let kind = [SnapshotKind::Keyframe, SnapshotKind::Delta][run.min(1)];
+        taken.push((vm.capture(kind), vm.standing()));
         let ran = vm.run(&limits());
         assert!(ran.steps <= STEPS * 2 + 1, "{} steps", ran.steps);
         assert_placed(&ran.diagnostics);
@@ -315,10 +428,53 @@ fn run_out(vm: &mut Vm<Impatient>) {
             assert!(vm.program().location_of(address).is_some());
         }
         assert_eq!(ran.standing, vm.standing());
-        if matches!(ran.stop, Stop::Ended { .. }) {
-            assert_eq!(ran.standing.status, Status::Stopped);
-            break;
+        match ran.stop {
+            Stop::Ended { .. } => {
+                assert_eq!(ran.standing.status, Status::Stopped);
+                break;
+            }
+            Stop::Choices { menu } => {
+                assert_eq!(ran.standing.status, Status::Choosing);
+                for choice in &menu.choices {
+                    assert!(vm.program().location_of(choice.address).is_some());
+                }
+                menus += 1;
+                call_and_choose(vm, run);
+            }
+            Stop::Beat { .. }
+            | Stop::Chose { .. }
+            | Stop::StepLimit
+            | Stop::DepthLimit
+            | Stop::Decision { .. }
+            | Stop::Left { .. } => {}
         }
+    }
+    go_back(vm, &taken);
+    menus
+}
+
+/// Takes the story back to each of `taken`, the last first, where it has to stand as it stood when that one was taken, and runs it on from there. It then goes back to each record of its history, and releases what it took.
+fn go_back(vm: &mut Vm<Impatient>, taken: &[(SnapshotId, Standing)]) {
+    for (snapshot, stood) in taken.iter().rev() {
+        assert_eq!(vm.restore(*snapshot, Placement::Exact), Ok(()));
+        let untouched = false;
+        assert_eq!(
+            vm.standing(),
+            Standing {
+                untouched,
+                ..*stood
+            }
+        );
+        vm.run(&limits());
+        let beat = vm.capture_beat(SnapshotKind::Keyframe);
+        assert!(vm.snapshots_size(&[beat, *snapshot]).is_some());
+        vm.release_snapshot(beat);
+    }
+    for record in vm.history().iter().rev() {
+        assert_eq!(vm.restore(record.snapshot, Placement::Translated), Ok(()));
+    }
+    for (snapshot, _) in taken {
+        vm.release_snapshot(*snapshot);
     }
 }
 
@@ -525,7 +681,8 @@ fn pick<T: Copy>(from: &[T], number: u32) -> T {
 /// The instruction that `draw` makes at the place `at` of a statement of `length` instructions and `blocks` blocks.
 fn instruction(draw: Draw, at: u32, length: u32, blocks: u32) -> Code {
     let to = (draw.1 ^ at) % (length + 1);
-    match draw.0 % 80 {
+    match draw.0 % 88 {
+        kind @ 80.. => choice_instruction(kind, draw.1, draw.2, to),
         kind @ 64.. => divert_instruction(kind, draw.1, draw.2, to),
         kind @ 0..30 => value_instruction(kind, draw.1, draw.2, to),
         kind @ 30..44 => flow_instruction(kind, draw.1, draw.2, to, blocks),
@@ -551,6 +708,34 @@ fn divert_instruction(kind: u8, a: u32, b: u32, to: u32) -> Code {
             Code::CountOf(pick(&forms, a))
         }
         _ => Code::End,
+    }
+}
+
+/// An instruction that raises a choice, stops for those that were raised, or says which arm an alternator is at.
+fn choice_instruction(kind: u8, a: u32, b: u32, to: u32) -> Code {
+    let name = pick(&SYMBOLS, a).to_owned();
+    let forms: [&[ChoiceMark]; 8] = [
+        &[],
+        &[],
+        &[],
+        &[ChoiceMark::Fallback],
+        &[ChoiceMark::Start],
+        &[ChoiceMark::ChoiceOnly, ChoiceMark::Start],
+        &[ChoiceMark::Once],
+        &[
+            ChoiceMark::ChoiceOnly,
+            ChoiceMark::Fallback,
+            ChoiceMark::Once,
+        ],
+    ];
+    match kind {
+        80..=83 => Code::Choice {
+            to,
+            form: pick(&forms, b).to_vec(),
+        },
+        84 | 85 => Code::DoneForChoices,
+        86 => Code::VisitIndex(name),
+        _ => Code::ShuffleIndex(name),
     }
 }
 
@@ -761,11 +946,26 @@ fn any_program() -> impl Strategy<Value = DrawnProgram> {
     )
 }
 
+/// The statement that raises a choice which goes to `name` when it is taken, so that a story which runs out after it shows a menu.
+fn offer(name: &str) -> Statement {
+    let raise = Code::Choice {
+        to: 2,
+        form: Vec::new(),
+    };
+    Statement::new(&[raise, Code::Jump { to: 3 }, Code::jump_sym(name)])
+}
+
+/// The program of what was drawn. A quarter of the programs begin with a scene that offers a choice and holds nothing else, so that enough of them show a menu whatever is drawn.
 fn packed((scene, flows, functions, declarations): &DrawnProgram) -> Packed {
     let statements = |drawn: &[Drawn]| drawn.iter().map(Drawn::statement).collect::<Vec<_>>();
     let mut packed = Packed::new();
-    let mut body = statements(scene);
-    body.insert(1, Statement::label("start.mark"));
+    let offered = flows.first().filter(|(_, is_offered, _)| *is_offered);
+    let is_bare = offered.is_some_and(|(number, ..)| number.is_multiple_of(2));
+    let mut body = statements(if is_bare { &[] } else { scene });
+    body.insert(body.len().min(1), Statement::label("start.mark"));
+    if let Some((number, ..)) = offered {
+        body.insert(0, offer(pick(&SYMBOLS, u32::from(*number))));
+    }
     packed.scene(&body);
     let names = ["a", "b", "c"];
     for ((parameters, variadic, body), (name, label)) in flows.iter().zip(FLOWS) {
@@ -843,11 +1043,9 @@ fn start_everywhere(vm: &mut Vm<Impatient>) {
     }
 }
 
-/// Makes a VM of `packed` where the program is one a VM is made of, calls its functions, reads its globals and runs it out. The answer is whether a VM was made.
-fn play(packed: &Packed, library: &Arc<Library>) -> bool {
-    let Ok(program) = Program::from_bytes(&packed.pack()) else {
-        return false;
-    };
+/// Makes a VM of `packed` where the program is one a VM is made of, calls its functions, reads its globals and runs it out. The answer is how many menus it showed, or `None` where no VM was made.
+fn play(packed: &Packed, library: &Arc<Library>) -> Option<u32> {
+    let program = Program::from_bytes(&packed.pack()).ok()?;
     let options = VmOptions::default();
     let made = Vm::new(
         Arc::new(program),
@@ -855,9 +1053,7 @@ fn play(packed: &Packed, library: &Arc<Library>) -> bool {
         Impatient::new(),
         options,
     );
-    let Ok((mut vm, declared)) = made else {
-        return false;
-    };
+    let (mut vm, declared) = made.ok()?;
     for raised in &declared.diagnostics {
         assert!(raised.diagnostic.address.is_some(), "{raised:?}");
     }
@@ -880,19 +1076,21 @@ fn play(packed: &Packed, library: &Arc<Library>) -> bool {
             let _ = vm.global(global);
         }
     }
-    run_out(&mut vm);
+    call_tracked(&mut vm, &given);
+    let mut menus = run_out(&mut vm);
     start_everywhere(&mut vm);
-    vm.reset();
-    run_out(&mut vm);
+    vm.reset(None);
+    menus += run_out(&mut vm);
     let (mut sibling, _) = vm.sibling(Impatient::new(), options);
-    run_out(&mut sibling);
-    true
+    menus += run_out(&mut sibling);
+    Some(menus)
 }
 
 #[test]
 fn no_program_packed_from_arbitrary_instructions_makes_the_vm_panic() {
     let library = library();
     let (made, finished) = (Cell::new(0_u32), Cell::new(0_u32));
+    let menus = Cell::new(0_u32);
     let config = ProptestConfig {
         cases: 1_500,
         failure_persistence: None,
@@ -902,8 +1100,9 @@ fn no_program_packed_from_arbitrary_instructions_makes_the_vm_panic() {
     proptest!(config, |(drawn in any_program())| {
         let packed = packed(&drawn);
         let done = finishes(|| {
-            if play(&packed, &library) {
+            if let Some(shown) = play(&packed, &library) {
                 made.set(made.get() + 1);
+                menus.set(menus.get() + shown);
             }
         });
         if done {
@@ -917,4 +1116,6 @@ fn no_program_packed_from_arbitrary_instructions_makes_the_vm_panic() {
         finished > 500,
         "only {finished} programs were played to the end"
     );
+    let menus = menus.get();
+    assert!(menus > 500, "the programs showed only {menus} menus");
 }

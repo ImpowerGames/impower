@@ -18,6 +18,7 @@ spark-program = { path = "crates/spark-program", version = "0.1.0" }
 spark-stdlib = { path = "crates/spark-stdlib", version = "0.1.0" }
 spark-vm = { path = "crates/spark-vm", version = "0.1.0" }
 spark-wire = { path = "crates/spark-wire", version = "0.1.0" }
+unicode-normalization = { version = "0.1.25", default-features = false }
 wasm-bindgen = "=0.2.131"
 
 [workspace.lints.rust]

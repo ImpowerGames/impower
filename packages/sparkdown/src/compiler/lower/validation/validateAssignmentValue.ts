@@ -1,6 +1,6 @@
 import { getDescendent } from "@impower/textmate-grammar-tree/src/tree/utils/getDescendent";
 import { type SyntaxNode } from "@lezer/common";
-import { ErrorType } from "../../types/Error";
+import { reportUpstream } from "../../diagnostics/defineDiagnostics.ts";
 import { commentAt } from "../../syntax/codeComments";
 import { nodeAfter, nodePast } from "../../syntax/cstTraversal";
 import {
@@ -47,6 +47,7 @@ import {
   nextLuauToken,
   readLuauExpressionAfter,
 } from "../../typecheck/bridge/readLuauAst";
+import { LOWERING_CODE } from "../../types/diagnosticTypes";
 import { storyRunOnStart } from "../../typecheck/bridge/luauStatementError";
 import type { LowerContext } from "../context";
 import { commaBeforeStatement, typeOperatorLineValue } from "../luau/lineContinuation";
@@ -78,6 +79,7 @@ function isInsignificant(name: string): boolean {
 export function validateStatementNode(
   node: SyntaxNode,
   continuation: readonly SyntaxNode[],
+  statementStarts: ReadonlySet<number>,
   ctx: LowerContext,
 ): void {
   const text = ctx.documentText?.();
@@ -121,11 +123,30 @@ export function validateStatementNode(
       return;
     }
     const content = node.getChild(`${node.name}_content`);
-    if (content) validateReassignmentList(childrenOf(content), continuation, ctx);
+    if (!content) return;
+    const lists = statementParts(childrenOf(content), statementStarts, ctx);
+    lists.forEach((parts, i) => validateReassignmentList(parts, i === lists.length - 1 ? continuation : [], ctx));
     return;
   }
   const op = siblingAssignmentOperation(node);
   if (op) validateAssignmentValue(op, ctx);
+}
+
+function statementParts(
+  parts: readonly SyntaxNode[],
+  statementStarts: ReadonlySet<number>,
+  ctx: LowerContext,
+): SyntaxNode[][] {
+  const lists: SyntaxNode[][] = [[]];
+  for (const part of parts) {
+    if (!isInsignificant(part.name)) {
+      const text = ctx.read(part.from, part.to);
+      const start = part.from + text.length - text.trimStart().length;
+      if (statementStarts.has(start) && lists.at(-1)!.length > 0) lists.push([]);
+    }
+    lists.at(-1)!.push(part);
+  }
+  return lists;
 }
 
 function childrenOf(node: SyntaxNode): SyntaxNode[] {
@@ -204,11 +225,7 @@ export function validateAssignmentValue(opNode: SyntaxNode, ctx: LowerContext): 
   const sourceRange = atKeyword
     ? { from: got.from, to: got.from + got.text.length }
     : range;
-  ctx.diagnostics.push({
-    message: `Expected identifier when parsing expression, got ${display(got)}`,
-    severity: ErrorType.Error,
-    source: makeSource(sourceRange.from, sourceRange.to, ctx),
-  });
+  reportParseError(`Expected identifier when parsing expression, got ${display(got)}`, sourceRange, ctx);
 }
 
 function validateListComma(
@@ -241,11 +258,7 @@ function validateListComma(
   }
   const got = nextTokenAfter(comma, at + 1, ctx);
   const parsing = afterAssignment ? "expression" : "variable name";
-  ctx.diagnostics.push({
-    message: `Expected identifier when parsing ${parsing}, got ${display(got)}`,
-    severity: ErrorType.Error,
-    source: makeSource(at, at + 1, ctx),
-  });
+  reportParseError(`Expected identifier when parsing ${parsing}, got ${display(got)}`, { from: at, to: at + 1 }, ctx);
 }
 
 function validateSecondAssignment(opNode: SyntaxNode, ctx: LowerContext): void {
@@ -254,11 +267,7 @@ function validateSecondAssignment(opNode: SyntaxNode, ctx: LowerContext): void {
   if (!operator) return;
   const range = operatorTokenRange(operator, ctx);
   const got = ctx.read(range.from, range.to);
-  ctx.diagnostics.push({
-    message: `Expected identifier when parsing expression, got '${got}'`,
-    severity: ErrorType.Error,
-    source: makeSource(range.from, range.to, ctx),
-  });
+  reportParseError(`Expected identifier when parsing expression, got '${got}'`, range, ctx);
 }
 
 interface ReassignmentScanState {
@@ -664,8 +673,7 @@ function reportParseError(
   ctx: LowerContext,
 ): void {
   ctx.diagnostics?.push({
-    message,
-    severity: ErrorType.Error,
+    report: reportUpstream(LOWERING_CODE, "error", message),
     source: makeSource(range.from, range.to, ctx),
   });
 }

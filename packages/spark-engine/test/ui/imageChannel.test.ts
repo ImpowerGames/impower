@@ -39,6 +39,7 @@ function channelOf(places: Record<string, string[]>) {
     composing: false,
     leaving: new Set<string>(),
     arriving: new Set<string>(),
+    fading: new Set<string>(),
     waiting: new Set<string>(),
     emptied: new Set<string>(),
     pinned: new Set<string>(),
@@ -57,7 +58,7 @@ function channelOf(places: Record<string, string[]>) {
   const images = new ImageChannel(
     {
       store,
-      tree: { textElements: reach, clearReach: (target) => reach(target), findElements: (target) => reach(target) },
+      tree: { textElements: reach, clearReach: (target) => reach(target), findElements: (target) => reach(target), insideLeaving: () => false },
       catalog: {
         contentPlaces: (target: string) => new Map([[target, [target]]]),
         markedPaths: (target: string) => [target],
@@ -96,6 +97,9 @@ function channelOf(places: Record<string, string[]>) {
         },
         dropExits: (inside: (el: Element) => boolean) => log.push(`drop exits ${ids([...elements.values()].filter(inside))}`),
         exiting: () => false,
+        fadesFirst: () => false,
+        fadesOut: (el: Element) => now.fading.has(el.id),
+        leavesUndrawn: () => false,
         leaves: (el: Element, _kind: string, ends: (keepShown: boolean) => void) => {
           if (!now.leaving.has(el.id)) return false;
           now.hide = ends;
@@ -240,6 +244,18 @@ describe("pictures written to the screen", () => {
     await answered();
     expect(t.log.at(-1)).toBe("end exit");
     expect(t.images.shown("backdrop")).toBeUndefined();
+  });
+
+  test("a show names the elements that a timed hide still fades and that arrive, once and only on the part that shows", async () => {
+    const t = channelOf({ backdrop: ["a", "b", "c"] });
+    t.now.arriving = new Set(["a", "b"]);
+    t.now.fading = new Set(["b", "c"]);
+    await t.images.write("backdrop", [show("sky"), show("sea", { over: 1 })]);
+    expect(t.requests.map(({ returns }) => returns).filter(Boolean)).toEqual([["b"]]);
+    expect(t.requests.find(({ returns }) => returns).instructions[0].content.imageNames).toBe("sky");
+    t.requests.length = 0;
+    await t.images.write("backdrop", [hide({ over: 1 })]);
+    expect(t.requests.map(({ returns }) => returns)).toEqual([undefined]);
   });
 
   test("a plain hide leaves an element with a transition its picture until the hide ends", async () => {

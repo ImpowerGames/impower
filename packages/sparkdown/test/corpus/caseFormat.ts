@@ -4,6 +4,7 @@ import type {
   GlobalFailure,
   InstructionStarts,
   ReseedFailure,
+  LoadSnapshotFailure,
   RestoreFailure,
   SaveAtFailure,
   SaveFailure,
@@ -11,6 +12,7 @@ import type {
   SaveReadFailure,
   SaveWriteFailure,
   SetGlobalFailure,
+  SetEntryFailure,
   SetVariableFailure,
   SkippedValue,
   SnapshotKind,
@@ -122,7 +124,7 @@ export interface StartPresetStep {
 }
 
 export type Step =
-  | { readonly op: "createVm"; readonly options?: VmOptions }
+  | { readonly op: "createVm"; readonly options?: VmOptions; readonly localOffset?: number }
   | { readonly op: "setProgram"; readonly edit: string }
   | { readonly op: "reset"; readonly seed?: number }
   | { readonly op: "reseed"; readonly seed: number }
@@ -147,8 +149,12 @@ export type Step =
   | { readonly op: "loadSave"; readonly save: string }
   | { readonly op: "capture"; readonly kind: SnapshotKind; readonly as: string }
   | { readonly op: "captureBeat"; readonly kind: SnapshotKind; readonly as: string }
+  | { readonly op: "canRestore"; readonly snapshot: string; readonly placement?: SnapshotPlacement }
   | { readonly op: "restore"; readonly snapshot: string; readonly placement?: SnapshotPlacement }
+  | { readonly op: "loadSnapshot"; readonly snapshot: string }
   | { readonly op: "releaseSnapshot"; readonly snapshot: string }
+  | { readonly op: "snapshotNeeds"; readonly snapshot: string }
+  | { readonly op: "snapshotsSize"; readonly snapshots: readonly string[] }
   | { readonly op: "history"; readonly as: string }
   | { readonly op: "saveValues" }
   | { readonly op: "applySaveValues"; readonly changes: readonly SaveValueChange[] }
@@ -160,6 +166,7 @@ export type Step =
   | { readonly op: "frames"; readonly thread: number }
   | { readonly op: "variables"; readonly scope: VariableScopeStep; readonly as: string }
   | { readonly op: "setVariable"; readonly scope: VariableScopeStep; readonly name: string; readonly value: PlainLiteral }
+  | { readonly op: "setEntry"; readonly table: string; readonly key: Plain; readonly value: PlainLiteral }
   | { readonly op: "setDecisions"; readonly verdicts: readonly VerdictStep[] }
   | { readonly op: "extendDecisions"; readonly verdicts: readonly VerdictStep[] }
   | { readonly op: "decisionCursors" }
@@ -175,7 +182,7 @@ export type Step =
       readonly as: string;
     }
   | { readonly op: "textTracked"; readonly value: ArgumentStep }
-  | { readonly op: "takeChanges"; readonly as: string }
+  | { readonly op: "takeChanges"; readonly as: string; readonly table?: string }
   | { readonly op: "restoreChanges"; readonly changes: string };
 
 export type StepOp = Step["op"];
@@ -411,9 +418,14 @@ type StepResult =
   | Declined<"loadSave", SaveFailure>
   | { readonly op: "capture"; readonly snapshot: string }
   | { readonly op: "captureBeat"; readonly snapshot: string }
+  | { readonly op: "canRestore"; readonly restorable: boolean }
   | { readonly op: "restore"; readonly ok: true }
   | Declined<"restore", RestoreFailure>
+  | { readonly op: "loadSnapshot"; readonly ok: true }
+  | Declined<"loadSnapshot", LoadSnapshotFailure>
   | { readonly op: "releaseSnapshot" }
+  | { readonly op: "snapshotNeeds"; readonly needs: readonly string[] | null }
+  | { readonly op: "snapshotsSize"; readonly measured: boolean }
   | { readonly op: "history"; readonly beats: readonly BeatHistoryRecord[] }
   | {
       readonly op: "saveValues";
@@ -431,6 +443,8 @@ type StepResult =
   | { readonly op: "variables"; readonly variables: readonly VariableRecord[] | null }
   | { readonly op: "setVariable"; readonly ok: true }
   | Declined<"setVariable", SetVariableFailure>
+  | { readonly op: "setEntry"; readonly ok: true }
+  | Declined<"setEntry", SetEntryFailure>
   | { readonly op: "setDecisions" }
   | { readonly op: "extendDecisions" }
   | {

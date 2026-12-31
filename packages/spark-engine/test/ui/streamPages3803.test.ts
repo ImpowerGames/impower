@@ -304,7 +304,7 @@ describe("a page turn of a stream with `#swap=wait` (#3803)", () => {
   const WENT_ON = "MIA [receive]: one >\n[[clear phone]] <speed=0>They look up. >>";
   const ACTION = {
     stream: "#swap=wait",
-    beside: "content #kind=action #clear { text }\n    choices { choice { text } }",
+    beside: "content #kind=action #clear { text }\n    options { choice { text } }",
     extra: 'define audio.beep {\n  src = "https://example.com/beep.wav"\n}',
   };
   const endLeaves = (h: UIHarness) => wire(h.messages).filter((m) => m?.method === "ui/end-leave");
@@ -568,7 +568,7 @@ describe("a reply with `#add=after` is in its place before the next line's entry
   });
 
   test("a portrait and a style picture that still change elsewhere on the page do not hold the next entry back", async () => {
-    const extra = `define style.card {
+    const extra = `override style.card {
   image = "MIA"
   (@speaker(SAM)) { image = "SAM" }
 }`;

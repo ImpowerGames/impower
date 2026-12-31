@@ -3,8 +3,8 @@ import { LAYOUT_VERBS } from "@impower/sparkdown/language/sparkdown.layout-verbs
 import type { LayoutInstruction } from "../../src/game/core/types/Instruction";
 import { createHarness, flushMicrotasks } from "./harness/uiTestHarness";
 
-const SOURCE = `layout main {
-  textbox {
+const SOURCE = `replace layout main {
+  talkbox {
     content #kind=dialogue #clear {
       text
     }

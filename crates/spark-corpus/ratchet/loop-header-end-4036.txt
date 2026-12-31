@@ -1,3 +1,11 @@
+a-block-that-ends-the-body-leaves-the-loop-s-own-end
+a-header-with-an-inner-loop-shows-each-of-its-lines-of-text
+a-value-may-go-on-after-the-header-s-end
+behind-12ca83c1
 behind-3cb35ccc
+in-a-function-15d1b605
 in-a-function-589ff60e
+on-a-scene-s-lines-65707408
 on-a-scene-s-lines-8447be71
+the-loop-ends-at-its-own-body-s-end-wherever-it-stands
+whitespace-comments-and-line-breaks-may-stand-between-the-heade-c12df89a

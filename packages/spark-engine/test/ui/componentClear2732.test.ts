@@ -9,7 +9,7 @@ const PREFIX = `define image.SKY {
 
 const KINDS = [
   ["text", "title", "content #kind=title", "text", "^: Chapter One", "ui/write-text"],
-  ["picture", "badge", "badge", "image", "[[show badge SKY]]\n  A sky.", "ui/write-image"],
+  ["picture", "ribbon", "ribbon", "image", "[[show ribbon SKY]]\n  A sky.", "ui/write-image"],
 ] as const;
 
 const source = (element: string, leaf: string, line: string, mark: string, uses: number) => `${PREFIX}
@@ -17,12 +17,12 @@ component banner {
   frame { ${element}${mark} { ${leaf} } }
 }
 
-define config.ui {
+override config.ui {
   layouts_initial = { "textbox" }
 }
 
 replace layout textbox {
-  textbox {
+  talkbox {
     content #kind=action #clear { text }
 ${Array.from({ length: uses }, () => "    banner()").join("\n")}
   }
@@ -116,12 +116,12 @@ component banner {
   frame { crest() }
 }
 
-define config.ui {
+override config.ui {
   layouts_initial = { "textbox" }
 }
 
 replace layout textbox {
-  textbox {
+  talkbox {
     content #kind=action #clear { text }
     banner()
   }

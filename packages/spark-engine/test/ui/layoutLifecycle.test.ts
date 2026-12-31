@@ -7,8 +7,8 @@ import {
 import { setGlobal } from "@impower/sparkdown/test/vmReads";
 
 const SOURCE = `store hp = 100
-layout main {
-  textbox {
+replace layout main {
+  talkbox {
     content #kind=dialogue #clear {
       text
     }
@@ -113,8 +113,8 @@ describe("layout lifecycle ([[open/close LAYOUT]])", () => {
 
   test("the line's using, over, after and ease reach the enter animation", async () => {
     const h = createHarness(
-      `layout main {
-  textbox {
+      `replace layout main {
+  talkbox {
     content #kind=dialogue #clear {
       text
     }
@@ -150,8 +150,8 @@ end
 
   test("`wait` clause inflates the beat duration so advance blocks", async () => {
     const h = createHarness(
-      `layout main {
-  textbox {
+      `replace layout main {
+  talkbox {
     content #kind=dialogue #clear {
       text
     }
@@ -198,14 +198,14 @@ end
 });
 
 const NAV_SOURCE = `store hp = 100
-layout main {
-  textbox {
+replace layout main {
+  talkbox {
     content #kind=dialogue #clear {
       text
     }
   }
 }
-layout overlay {
+layout cover {
   slot { hud }
 }
 layout menu {
@@ -222,7 +222,7 @@ layout settings {
 }
 
 scene start
-  [[open overlay to hud]]
+  [[open cover to hud]]
   [[open menu to pause]]
   Hello.
   [[open menu to settings]]
@@ -263,13 +263,13 @@ describe("opening a layout inside another ([[open <outer> to <inner>]])", () => 
     await drive(h);
     await drive(h);
     expect(ui._mountedLayouts.has("main")).toBe(true);
-    expect(ui._mountedLayouts.has("overlay/hud")).toBe(true);
+    expect(ui._mountedLayouts.has("cover/hud")).toBe(true);
     expect(ui._mountedLayouts.has("menu/pause")).toBe(true);
 
     await drive(h);
     expect(ui._mountedLayouts.has("menu/settings")).toBe(true);
     expect(ui._mountedLayouts.has("menu/pause")).toBe(false);
-    expect(ui._mountedLayouts.has("overlay/hud")).toBe(true);
+    expect(ui._mountedLayouts.has("cover/hud")).toBe(true);
     expect(ui._mountedLayouts.has("main")).toBe(true);
     expect(h.snapshotFiltered("ui/destroy").length).toBeGreaterThan(0);
   });
@@ -284,7 +284,7 @@ describe("opening a layout inside another ([[open <outer> to <inner>]])", () => 
     await drive(h);
     await drive(h);
     expect(ui._mountedLayouts.get("menu/settings")?.path).toEqual(["menu", "settings"]);
-    expect(ui._mountedLayouts.get("overlay/hud")?.path).toEqual(["overlay", "hud"]);
+    expect(ui._mountedLayouts.get("cover/hud")?.path).toEqual(["cover", "hud"]);
     expect(ui._mountedLayouts.get("main")?.path).toEqual(["main"]);
   });
 });
@@ -308,7 +308,7 @@ describe("layout scrub/restore (reactive layouts survive checkpoint restore)", (
     await drive(h);
     await drive(h);
     expect(ui._state.layout).toEqual([
-      { path: ["overlay", "hud"] },
+      { path: ["cover", "hud"] },
       { path: ["menu", "pause"] },
     ]);
   });
@@ -335,7 +335,7 @@ describe("layout scrub/restore (reactive layouts survive checkpoint restore)", (
     await drive(h);
     await drive(h);
     expect(ui._state.layout).toEqual([
-      { path: ["overlay", "hud"] },
+      { path: ["cover", "hud"] },
       { path: ["menu", "settings"] },
     ]);
   });
@@ -347,7 +347,7 @@ describe("layout scrub/restore (reactive layouts survive checkpoint restore)", (
     await drive(h1);
     await drive(h1);
     const ui1: any = h1.game.module.ui;
-    expect(ui1._mountedLayouts.has("overlay/hud")).toBe(true);
+    expect(ui1._mountedLayouts.has("cover/hud")).toBe(true);
     expect(ui1._mountedLayouts.has("menu/pause")).toBe(true);
     const cp = h1.game.save();
     expect(typeof cp).toBe("string");
@@ -360,7 +360,7 @@ describe("layout scrub/restore (reactive layouts survive checkpoint restore)", (
     await h2.ready;
     const ui2: any = h2.game.module.ui;
     expect(ui2._mountedLayouts.has("main")).toBe(true);
-    expect(ui2._mountedLayouts.has("overlay/hud")).toBe(true);
+    expect(ui2._mountedLayouts.has("cover/hud")).toBe(true);
     expect(ui2._mountedLayouts.has("menu/pause")).toBe(true);
   });
 
@@ -381,7 +381,7 @@ describe("layout scrub/restore (reactive layouts survive checkpoint restore)", (
     });
     await h2.ready;
     const ui2: any = h2.game.module.ui;
-    expect(ui2._mountedLayouts.has("overlay/hud")).toBe(true);
+    expect(ui2._mountedLayouts.has("cover/hud")).toBe(true);
     expect(ui2._mountedLayouts.has("menu/settings")).toBe(true);
     expect(ui2._mountedLayouts.has("menu/pause")).toBe(false);
   });
@@ -393,7 +393,7 @@ describe("layout scrub/restore (reactive layouts survive checkpoint restore)", (
     g1.simulate();
     expect(g1.module.ui._reactive).toBe(false);
     expect(g1.module.ui._state.layout).toEqual([
-      { path: ["overlay", "hud"] },
+      { path: ["cover", "hud"] },
       { path: ["menu", "pause"] },
       { path: ["textbox", "action"], auto: true },
     ]);
@@ -406,11 +406,11 @@ describe("layout scrub/restore (reactive layouts survive checkpoint restore)", (
     });
     await h2.ready;
     const ui2: any = h2.game.module.ui;
-    expect(ui2._mountedLayouts.has("overlay/hud")).toBe(true);
+    expect(ui2._mountedLayouts.has("cover/hud")).toBe(true);
     expect(ui2._mountedLayouts.has("menu/pause")).toBe(true);
     await h2.preview(29);
     await flushMicrotasks(10);
-    expect(ui2._mountedLayouts.has("overlay/hud")).toBe(true);
+    expect(ui2._mountedLayouts.has("cover/hud")).toBe(true);
     expect(ui2._mountedLayouts.has("menu/settings")).toBe(true);
     expect(ui2._mountedLayouts.has("menu/pause")).toBe(false);
   });

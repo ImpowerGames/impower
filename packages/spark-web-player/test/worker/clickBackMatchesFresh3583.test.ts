@@ -12,8 +12,8 @@ define image.DUSK {
 replace layout stage {
   backdrop { image "BG" }
 }
-layout main {
-  textbox { content #kind=dialogue { text } }
+replace layout main {
+  talkbox { content #kind=dialogue { text } }
 }
 
 `;
@@ -119,8 +119,8 @@ replace layout stage {
     image
   }
 }
-layout main {
-  textbox {
+replace layout main {
+  talkbox {
     content #kind=dialogue #clear {
       dialogue_box {
         speakername #clear {
@@ -135,7 +135,7 @@ layout main {
       }
     }
   }
-  textbox {
+  talkbox {
     content #kind=dialogue #clear {
       text
     }

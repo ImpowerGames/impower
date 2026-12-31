@@ -44,13 +44,13 @@ describe.each([
   it.each([
     [
       "an accepted block completion, `{ | }`",
-      "layout hud {\n  column.panel {\n    row.item { | }\n  }\n}\n",
-      "layout hud {\n  column.panel {\n    row.item {\n      |\n    }\n  }\n}\n",
+      "layout hud {\n  column.panel {\n    row.entry { | }\n  }\n}\n",
+      "layout hud {\n  column.panel {\n    row.entry {\n      |\n    }\n  }\n}\n",
     ],
     [
       "an auto-closed `{|}`",
-      "define style.card {\n  (&.wide) {|}\n}\n",
-      "define style.card {\n  (&.wide) {\n    |\n  }\n}\n",
+      "override style.card {\n  (&.wide) {|}\n}\n",
+      "override style.card {\n  (&.wide) {\n    |\n  }\n}\n",
     ],
     [
       "a block in a body with no indentation",

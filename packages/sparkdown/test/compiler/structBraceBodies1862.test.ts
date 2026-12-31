@@ -1,7 +1,7 @@
 import { describe, expect, test } from "vitest";
 import type { SparkProgram } from "../../src/compiler/types/programTypes";
 import { MAIN_URI, programCompiler } from "../program/programHarness";
-import { reportText } from "../reportText";
+import { coded, isCoded, reportText } from "../reportText";
 
 interface Diag {
   message: string;
@@ -66,17 +66,17 @@ const PAIRS: {
   {
     label: "a layout with control blocks",
     kind: "layout",
-    name: "title",
-    header: "layout title",
-    body: '  column #child_gap=16 {\n    text "My Game"\n    button "Play" @click=start\n    if visible then\n      text "Shown"\n    end\n  }\n  for item in items do\n    text item\n  end\n  row.footer { text "v1" }\n',
+    name: "title_page",
+    header: "layout title_page",
+    body: '  column #child_gap=16 {\n    text "My Game"\n    button "Play" @click=start\n    if visible then\n      text "Shown"\n    end\n  }\n  for item in items do\n    text item\n  end\n  row.bottom { text "v1" }\n',
   },
   {
     label: "a component with parameters and a parent",
     kind: "component",
-    name: "card",
-    header: "component card(caption) as box",
-    body: "  box.card {\n    text caption\n    slot\n  }\n",
-    extra: "component box {\n}\n",
+    name: "tile",
+    header: "component tile(caption) as casing",
+    body: "  box.wide {\n    text caption\n    slot\n  }\n",
+    extra: "component casing {\n}\n",
   },
   {
     label: "an empty layout",
@@ -116,17 +116,17 @@ describe("an unindented entry named like a declaration keyword", () => {
     test(`${label} stays in the brace body`, () => {
       const body = `${entries.join("\n")}\n`;
       const extra = "component stat(label) {\n  text label\n}\n";
-      const braceForm = compile(`${COMPONENT}${extra}layout main    {\n${body}}\n${SCENE}`);
+      const braceForm = compile(`${COMPONENT}${extra}replace layout main    {\n${body}}\n${SCENE}`);
       const layout = compiled(braceForm.program, "layout", "main");
       expect((layout.sparkle as any)?.children?.length).toBeGreaterThanOrEqual(entries.length);
-      expect(braceForm.diags.filter((d) => /^unclosed-|^This .* is missing its closing /.test(d.message))).toEqual([]);
+      expect(braceForm.diags.filter((d) => /^unclosed-/.test(d.message))).toEqual([]);
     });
   }
 });
 
 describe("a closed brace body whose entries are shaped like declaration headers", () => {
   const ENTRIES = [
-    "component label {",
+    "component tag {",
     "}",
     "function f()",
     "run x",
@@ -138,8 +138,8 @@ describe("a closed brace body whose entries are shaped like declaration headers"
   ];
   const at = (indent: string) => ENTRIES.map((entry) => `${indent}${entry}`).join("\n");
   for (const [kind, name] of [
-    ["layout", "main"],
-    ["component", "card"],
+    ["layout", "hall"],
+    ["component", "tile"],
   ] as const) {
     test(`compiles the same in a ${kind} at column 0 as indented`, () => {
       const columnZero = compile(`${kind} ${name} {\n${at("")}\n}\n${SCENE}`);
@@ -150,7 +150,7 @@ describe("a closed brace body whose entries are shaped like declaration headers"
       );
       expect(messages(columnZero.diags)).toEqual(messages(indented.diags));
       expect(
-        columnZero.diags.filter((d) => /^unclosed-prop-value$|^This .* is missing its closing `}`\./.test(d.message)),
+        columnZero.diags.filter((d) => /^unclosed-/.test(d.message)),
       ).toEqual([]);
     });
   }
@@ -159,8 +159,8 @@ describe("a closed brace body whose entries are shaped like declaration headers"
 describe("valid brace bodies report nothing", () => {
   const FORMS = [
     ["style", "define style.s", '  color = "red"'],
-    ["layout", "layout main", "  box {\n  }"],
-    ["component", "component card(t)", "  box {\n  }"],
+    ["layout", "layout hall", "  box {\n  }"],
+    ["component", "component tile(t)", "  box {\n  }"],
     ["animation", "define animation.a", "  timing { duration = 1 }"],
     ["theme", "define theme.t", "  x = 1"],
   ] as const;
@@ -182,7 +182,7 @@ describe("a brace body opened in the wrong place", () => {
     const source = `layout panel\n{\n  box {\n  }\n}\n\ndefine style.after {\n  corner = "4px"\n}\n${SCENE}`;
     const errs = errors(source);
     expect(errs.map((e) => [e.startLine, e.message])).toEqual([
-      [1, "A layout's `{` goes at the end of its header line: `layout NAME {`."],
+      [1, coded("element-brace-on-later-line", { form: "layout NAME {", keyword: "layout" })],
     ]);
     const context = compile(source).program.context as any;
     expect(context?.layout?.panel).toBeDefined();
@@ -191,23 +191,23 @@ describe("a brace body opened in the wrong place", () => {
 
   test("an unreadable header names the brace form", () => {
     const errs = errors(`layout panel: {\n  box {\n  }\n}\n${SCENE}`).filter((e) =>
-      e.message.includes("layout header cannot be read past"),
+      isCoded(e.message, "unread-element-header"),
     );
     expect(errs).toHaveLength(1);
-    expect(errs[0]!.message).toContain("`layout NAME {`");
+    expect(errs[0]!.message).toBe(coded("unread-element-header", { keyword: "layout", header: "layout panel", form: "layout NAME {" }));
   });
 });
 
 describe("an unclosed brace body", () => {
   const MESSAGE = (keyword: string) =>
-    `This ${keyword} is missing its closing \`}\`. Without it, every line up to the next \`scene\` or \`branch\`, line that starts with \`end\`, \`else\`, \`elseif\` or \`case\`, or the end of the file is read as part of this ${keyword}.`;
+    coded("unclosed-element-body", { keyword });
   const missing = (source: string) =>
-    errors(source).filter((e) => /^This .* is missing its closing `}`\./.test(e.message));
+    errors(source).filter((e) => isCoded(e.message, "unclosed-element-body", "unclosed-layout-block"));
 
   test("is an error on its header line that says where the block runs to", () => {
-    const sparkle = missing(`layout list {\n  row {\n    text "a"\n  }\n${SCENE}`);
+    const sparkle = missing(`layout listing {\n  row {\n    text "a"\n  }\n${SCENE}`);
     expect(sparkle.map((e) => [e.startLine, e.endLine, e.endCharacter, e.message])).toEqual([
-      [0, 0, "layout list {".length, MESSAGE("layout")],
+      [0, 0, "layout listing {".length, MESSAGE("layout")],
     ]);
   });
 
@@ -228,7 +228,7 @@ describe("an unclosed brace body", () => {
   });
 
   test("runs to the next branch", () => {
-    const source = `layout list {\n  row { text "a" }\n\nbranch side\n  Hey.\nend\n${SCENE}`;
+    const source = `layout listing {\n  row { text "a" }\n\nbranch side\n  Hey.\nend\n${SCENE}`;
     expect(missing(source).map((e) => e.startLine)).toEqual([0]);
   });
 

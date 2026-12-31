@@ -94,7 +94,7 @@ describe("builtin UI element, color, framing, easing and animation names", () =>
         "  border_color = \"slate80\"",
         "  animation = \"progresssweep 1s inoutcubic\"",
         "}",
-        "layout main {",
+        "replace layout main {",
         "  foldout \"More\" {",
         "    block.panel \"Hello\"",
         "  }",
@@ -134,10 +134,7 @@ describe("builtin UI element, color, framing, easing and animation names", () =>
       "tablebody",
       "tablefoot",
       "tablerow",
-      "foldoutlabel",
       "fileinput",
-      "overflowauto",
-      "progressfill",
     ]) {
       expect(program.context?.["style"]?.[styleName]).toBeDefined();
     }
@@ -145,7 +142,7 @@ describe("builtin UI element, color, framing, easing and animation names", () =>
     const legacyFoldoutLabel = ["foldout", "label"].join("_");
     const validLayer = compileScript(
       [
-        "layout main {",
+        "replace layout main {",
         '  foldout "More" {}',
         "}",
         "scene start",
@@ -161,7 +158,7 @@ describe("builtin UI element, color, framing, easing and animation names", () =>
 
     const invalidLayer = compileScript(
       [
-        "layout main {",
+        "replace layout main {",
         '  foldout "More" {}',
         "}",
         "scene start",

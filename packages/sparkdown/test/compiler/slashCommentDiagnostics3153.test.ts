@@ -30,8 +30,7 @@ const reported = async (text: string): Promise<string[]> => {
     .map(({ text: line }) => line);
 };
 
-const CONTINUES =
-  "continues the line before it, which does not end in a value it can continue. Join it to the value it continues.";
+const continues = (text: string) => coded("stray-continuation", { text });
 const INCOMPLETE = "Incomplete statement: expected assignment or a function call";
 const global = (name: string) => `Unknown global '${name}'; consider assigning to it first`;
 const variable = (name: string) => coded("unresolved-variable", { name });
@@ -41,7 +40,7 @@ const ROWS: [string, string, string[]][] = [
   [
     "`// note` on the first line of a function",
     inFunction("// note", "print(1)"),
-    [`1:2-1:9 // note | 1 | \`// note\` ${CONTINUES}`, `1:5-1:9 note | 2 | ${global("note")}`],
+    [`1:2-1:9 // note | 1 | ${continues("// note")}`, `1:5-1:9 note | 2 | ${global("note")}`],
   ],
   [
     "`// note` after a call",
@@ -78,7 +77,7 @@ const ROWS: [string, string, string[]][] = [
     "`// b = 2,` inside a table",
     inFunction("local t = {", "  a = 1,", "  // b = 2,", "  c = 3,", "}", "print(t)"),
     [
-      `3:4-3:12 // b = 2 | 1 | \`// b = 2\` ${CONTINUES}`,
+      `3:4-3:12 // b = 2 | 1 | ${continues("// b = 2")}`,
       `3:7-3:8 b | 2 | ${global("b")}`,
       `4:4-4:5 c | 2 | ${global("c")}`,
       `4:6-4:7 = | 1 | ${expected("=")}`,
@@ -104,7 +103,7 @@ const ROWS: [string, string, string[]][] = [
     "`// note` after a `store`",
     `store x = 1 // note\n${scene("{x}")}`,
     [
-      "0:10-0:19 1 // note | 1 | This starting value raised an error when it ran: attempt to perform arithmetic (idiv) on number and nil",
+      `0:10-0:19 1 // note | 1 | ${coded("error-in-starting-value", { raised: "attempt to perform arithmetic (idiv) on number and nil" })}`,
       `0:15-0:19 note | 2 | ${variable("note")}`,
     ],
   ],
@@ -112,7 +111,7 @@ const ROWS: [string, string, string[]][] = [
     "`// note` after a `define` field",
     `define character.hero {\n  name = "Hero" // note\n}\n${scene("Hello.")}`,
     [
-      '1:9-1:23 "Hero" // note | 1 | Initial value must be a number, string, boolean, or reference',
+      `1:9-1:23 "Hero" // note | 1 | ${coded("unreadable-property-value")}`,
       `1:19-1:23 note | 2 | ${variable("note")}`,
     ],
   ],

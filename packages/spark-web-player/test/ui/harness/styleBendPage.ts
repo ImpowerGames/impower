@@ -1,3 +1,5 @@
+import { AudioClockMessage } from "../../../../spark-engine/src/game/modules/audio/classes/messages/AudioClockMessage";
+import { AudioClock } from "../../../src/app/AudioClock";
 import { frameTime } from "../../../src/app/frameClock";
 import { MorphPlayback } from "../../../src/app/morph/MorphPlayback";
 import { readSvgLayer } from "../../../src/app/morph/svgLayerFile";
@@ -14,6 +16,7 @@ export interface PictureFile {
 
 export interface BendSample {
   at: number;
+  drawn: number;
   width: number;
   shown: string;
   wide: number;
@@ -59,6 +62,20 @@ interface Sent {
 
 const requests: Sent[] = [];
 
+let answersAfter = 0;
+
+function delayAnswers(game: BootedPlayer["game"]) {
+  const { connection } = game;
+  const receive = connection.receive.bind(connection);
+  connection.receive = (message: unknown) => {
+    if (answersAfter > 0) {
+      setTimeout(() => receive(message), answersAfter);
+    } else {
+      receive(message);
+    }
+  };
+}
+
 async function boot(source: string, css: string, pictures: PictureFile[], load?: string, play = true) {
   const replaces = load !== undefined ? booted : undefined;
   files.clear();
@@ -75,6 +92,7 @@ async function boot(source: string, css: string, pictures: PictureFile[], load?:
     () => performance.now(),
     play,
     (game) => {
+      delayAnswers(game);
       const connect = game.connect.bind(game);
       game.connect = (to: (message: unknown) => void, ...rest: unknown[]) =>
         connect((message: Sent) => {
@@ -135,6 +153,43 @@ function holdStartingFrames() {
 
 holdStartingFrames();
 
+const ACTS = {
+  click: () => click(),
+  "two clicks": () => {
+    click();
+    coordinator().onUpdate({ deltaMS: 0 });
+    click();
+  },
+  pause: () => booted.ui.onPause(),
+  "step back": () => void stepBack(),
+  stop: () => letPageGo(booted),
+};
+
+let missing = 0;
+
+let missed = 0;
+
+let heldAt = -1;
+
+function whileHeld(act: keyof typeof ACTS) {
+  heldAt = -1;
+  const look = () => {
+    if (booted.ui._unfired.pending) {
+      heldAt = performance.now();
+      ACTS[act]();
+    } else {
+      requestAnimationFrame(look);
+    }
+  };
+  requestAnimationFrame(look);
+}
+
+function delaySound(ms: number) {
+  const { app } = booted.ui;
+  app.audioClock = new AudioClock(0, () => performance.now());
+  app.emit(AudioClockMessage.type.notification(app.audioClock.setContext({ state: "running", currentTime: 0, outputLatency: ms / 1000 })));
+}
+
 const canvas = document.createElement("canvas");
 canvas.width = 100;
 canvas.height = 20;
@@ -143,8 +198,8 @@ const context = canvas.getContext("2d", { willReadFrequently: true })!;
 const spanOf = (holder: Element): HTMLElement | undefined =>
   Array.from(holder.querySelectorAll<HTMLElement>(":scope > .image > .instance")).at(-1);
 
-function wideness(holder: Element): number {
-  const drawn = Array.from(spanOf(holder)?.querySelector(":scope > .morph")?.shadowRoot?.querySelectorAll("canvas") ?? []);
+function wideness(holder: Element, span: Element | undefined = spanOf(holder)): number {
+  const drawn = Array.from(span?.querySelector(":scope > .morph")?.shadowRoot?.querySelectorAll("canvas") ?? []);
   if (drawn.length === 0) {
     return -1;
   }
@@ -172,6 +227,7 @@ const visibleLetters = () =>
 
 const sampleOf = (box: HTMLElement, sized: HTMLElement, at: number): BendSample => ({
   at: Math.round(at * 10) / 10,
+  drawn: Math.round(frameTime.currentTime * 10_000) / 10,
   width: Math.round(sized.getBoundingClientRect().width * 10) / 10,
   shown: box.style.display === "none" ? "" : (spanOf(box)?.getAttribute("image") ?? ""),
   wide: wideness(box),
@@ -183,9 +239,40 @@ const sampleOf = (box: HTMLElement, sized: HTMLElement, at: number): BendSample 
   unfitted: (booted.ui as unknown as { _adopted: unknown[] })._adopted.length,
 });
 
+const widest = (holder: Element): number =>
+  Math.max(
+    0,
+    ...Array.from(holder.querySelectorAll(":scope > .image > .instance"))
+      .filter((span) => Number(getComputedStyle(span).opacity) > 0)
+      .map((span) => wideness(holder, span)),
+  );
+
+const uncovered = (el: HTMLElement): number => {
+  const clip = getComputedStyle(el).clipPath;
+  const [top = "0", right = top, , left = right] = clip.startsWith("inset(") ? clip.slice("inset(".length, -1).split(" ") : [];
+  const cut = [right, left].reduce((sum, inset) => sum + parseFloat(inset) * (inset.endsWith("%") ? el.offsetWidth / 100 : 1), 0);
+  return Math.max(0, el.offsetWidth - cut);
+};
+
 let numbered: NumberedSample[] = [];
 
-function numberFrames(box: string, sized: string, busy = 0) {
+const lineIn = (framed: string): NumberedSample["line"] => {
+  const frame = all(framed)[0]!;
+  const names = all(".speakername").filter((el) => !el.closest("[data-leaving]"));
+  return {
+    name: names.map((el) => el.textContent!.trim()).join(""),
+    colour: getComputedStyle(frame).color,
+    height: Math.round(frame.getBoundingClientRect().height * 100) / 100,
+  };
+};
+
+function numberFrames(box: string, sized: string, busy = 0, plain?: string, framed?: string) {
+  const wideOf = (holder: HTMLElement): number => {
+    if (plain) {
+      return Math.max(0, ...Array.from(holder.querySelectorAll<HTMLElement>(plain)).map(uncovered));
+    }
+    return holder.checkVisibility({ opacityProperty: true, visibilityProperty: true }) ? widest(holder) : 0;
+  };
   const marks = document.body.appendChild(document.createElement("div"));
   marks.style.cssText = `position: fixed; left: 0; top: ${NUMBER_TOP}px; display: flex; z-index: 9999`;
   const cells = Array.from({ length: NUMBER_BITS }, () => marks.appendChild(document.createElement("i")));
@@ -197,7 +284,11 @@ function numberFrames(box: string, sized: string, busy = 0) {
     const holder = all(box).at(-1);
     const el = holder?.closest<HTMLElement>(sized);
     if (holder && el && number > 0) {
-      numbered[number] = { opacity: Number(getComputedStyle(el).opacity), wide: holder.checkVisibility({ opacityProperty: true, visibilityProperty: true }) ? wideness(holder) : 0 };
+      numbered[number] = {
+        opacity: Number(getComputedStyle(el).opacity),
+        wide: wideOf(holder),
+        ...(framed ? { line: lineIn(framed) } : {}),
+      };
     }
   }).observe(pulse);
   const { port1, port2 } = new MessageChannel();
@@ -216,6 +307,14 @@ function numberFrames(box: string, sized: string, busy = 0) {
   };
   requestAnimationFrame(mark);
 }
+
+const fadesOf = (sized: string): { ticked: boolean }[] =>
+  all(sized).flatMap((el) =>
+    el
+      .getAnimations()
+      .filter(({ playState, effect }) => playState === "running" && Number(effect?.getComputedTiming().activeDuration) > 0)
+      .map((animation) => ({ ticked: (animation.effect as KeyframeEffect).getKeyframes().some((keyframe) => "--page-tick" in keyframe) })),
+  );
 
 const areaOf = (size: number) => {
   const overlay = document.getElementById("game-ui") as HTMLElement;
@@ -244,13 +343,40 @@ async function rest(frames = 30) {
 
 const click = () => coordinator().onMessage(EventMessage.type.notification({ type: "pointerdown", button: 0 } as never));
 
+const stateOf = (box: string) =>
+  all(box)
+    .map((el) => [spanOf(el)?.getAttribute("image"), el.closest("[data-presence]")?.getAttribute("data-presence"), el.closest("[data-leaving]") != null].join())
+    .join(";");
+
+const HELD_FRAMES_MAX = 30;
+
+async function missFramesAfter(state: string, box: string) {
+  if (missing === 0 || stateOf(box) === state) {
+    return;
+  }
+  const bends = () => all(box).map((el) => wideness(el)).join();
+  const held = bends();
+  for (let i = 0; i < HELD_FRAMES_MAX && bends() === held; i += 1) {
+    await frame();
+  }
+  if (bends() === held) {
+    return;
+  }
+  for (let i = 1; i < missing; i += 1) {
+    await frame();
+  }
+  missed += missing;
+}
+
 async function watch(box: string, sized: string, ms: number): Promise<BendSample[][]> {
   const start = performance.now();
   const seen: BendSample[][] = [];
   let previous = start;
   while (performance.now() - start < ms) {
     const now = performance.now();
+    const state = missing > 0 ? stateOf(box) : "";
     await step(now - previous);
+    await missFramesAfter(state, box);
     previous = now;
     seen.push(samples(box, sized, performance.now() - start));
   }
@@ -364,8 +490,20 @@ async function replay(before: number, line: number, box: string, sized: string, 
     lateBy = ms;
   },
   lateStarts: () => lateStarts,
+  makeSamplesMiss: (frames: number) => {
+    missing = frames;
+  },
+  missedFrames: () => missed,
+  whileHeld,
+  heldAt: () => heldAt,
+  resume: () => booted.ui.onUnpause(),
+  delaySound,
+  makeAnswersLate: (ms: number) => {
+    answersAfter = ms;
+  },
   numberFrames,
   numbered: () => Array.from(numbered, (sample) => sample ?? null),
   areaOf,
+  fadesOf,
   letGo: () => letPageGo(booted),
 };

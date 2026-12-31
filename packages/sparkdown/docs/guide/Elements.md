@@ -82,13 +82,13 @@ layout inventory {
 
 `#colspan=2` on a cell makes it two columns wide. `table.striped` shades every other row of the `tablebody`.
 
-### Wide tables: `overflowauto`
+### Wide tables
 
-A table with many columns can be wider than its place on a phone. Put it in a container with the class `overflowauto`, and the table scrolls sideways inside it:
+A table with many columns can be wider than its place on a phone. Put it in a `scroller` as wide as its place, with `#overflow_x="auto"`, and the table scrolls sideways inside it:
 
 ```sparkdown
 layout scores {
-  box.overflowauto {
+  scroller #width="100%" #overflow_x="auto" {
     table {
       tablebody {
         tablerow { cell "Chapter one"; cell "1200"; cell "Gold" }
@@ -118,7 +118,7 @@ layout help {
 
 You do not write the label as an element. `foldout "Title"` makes it for you, as the foldout's first child: `<summary class="foldoutlabel">Title</summary>`. A `foldout` with no quoted text gets no `foldoutlabel`, and the player's browser shows a label of its own.
 
-To change how labels look, style `foldoutlabel`, or nest a rule in the style of one kind of foldout. `@opened` applies while the foldout is open. The built-in style greys an open foldout's label. A label colour you set applies open and closed; give the open label another under `@opened` if you want one:
+To change how labels look, nest a rule for `foldoutlabel` in `override style.foldout`, or in the style of one kind of foldout. `@opened` applies while the foldout is open. The built-in style greys an open foldout's label. A label colour you set applies open and closed; give the open label another under `@opened` if you want one:
 
 ```sparkdown
 define style.hint_box {
@@ -144,15 +144,13 @@ layout riddle {
 
 ## 28.5 Choosing a file: `fileinput`
 
-`fileinput` is a class for an `input` whose `#type` is `"file"`. It replaces the text field's box with a button in the style of the game's other buttons:
+`fileinput` is a [built-in component](./Components.md#45-the-built-in-components) that lets the player choose a file. It is a button in the style of the game's other buttons, and quoted text labels it:
 
 ```sparkdown
 layout portrait_picker {
-  input.fileinput #type="file"
+  fileinput "Portrait"
 }
 ```
-
-The class changes only how the control looks. `#type="file"` is what makes it choose a file.
 
 ---
 
@@ -170,16 +168,16 @@ layout hud {
 
 Without `#value`, the bar moves from side to side, for a wait of unknown length.
 
-### A bar of your own: `progressfill`
+### A bar of your own
 
-`progressfill` is a class for the filled part of a bar you build from plain containers, when you want something inside the bar or a fill of your own. It gives the part the bar's full height, round corners and a colour. Its width is yours to set:
+When you want something inside the bar, or a fill of your own, build the bar from two containers: a track, and a filled part whose width follows the value.
 
 ```sparkdown
 store stamina = 60
 
 layout stamina_bar {
   box.stamina_track {
-    box.progressfill #width="{stamina}%"
+    box.stamina_fill #width="{stamina}%"
   }
 }
 
@@ -188,5 +186,11 @@ define style.stamina_track {
   height = "12px"
   corner = "6px"
   background_color = "slate30"
+}
+
+define style.stamina_fill {
+  height = "100%"
+  corner = "6px"
+  background_color = "sky60"
 }
 ```

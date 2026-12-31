@@ -21,19 +21,21 @@ const FILES = [{ uri: "inmemory:///ui_box.svg", type: "image", name: "ui_box", e
 
 const FRAME = 1 / 60;
 
+const FIRST_STEP = 52;
+
 type Trim = "none" | "inside" | "beside";
 
 const source = (trim: Trim, beatTimeout?: number, exit?: boolean) => `define character.HERO {
   name = "HERO"
 }
-${beatTimeout === undefined ? "" : `\ndefine config.assets {\n  beat_timeout = ${beatTimeout}\n}\n`}
-${exit ? `\ndefine animation {\n  hide = { timing = { duration = 0.5 } }\n}\n` : ""}
-define config.ui {
+${beatTimeout === undefined ? "" : `\noverride config.assets {\n  beat_timeout = ${beatTimeout}\n}\n`}
+${exit ? `\noverride animation {\n  declare hide = { timing = { duration = 0.5 } }\n}\n` : ""}
+override config.ui {
   layouts_initial = { }
 }
 
 replace layout textbox {
-  textbox {
+  talkbox {
     box {
       image
       ${trim === "inside" ? "trim { image }" : ""}
@@ -142,10 +144,14 @@ async function bending(options: { trim?: Trim; hidden?: boolean; slowArtwork?: b
   );
   Object.assign(h.game.context.system, { composeBeats: true, previewing: undefined });
   h.jumpTo("start");
+  const clock = h.overlay.ownerDocument.timeline as unknown as { currentTime: number };
   const tick = async (line: { onUpdate(clock: Clock): void }, steps: number, frame?: number) => {
     for (let i = 0; i < steps; i += 1) {
       line.onUpdate({ deltaMS: 50 } as Clock);
-      if (frame !== undefined) playback.advance(frame);
+      if (frame !== undefined) {
+        clock.currentTime += frame * 1000;
+        playback.advance(frame);
+      }
       await flushMicrotasks(40);
       await new Promise((resolve) => setTimeout(resolve, 20));
     }
@@ -174,7 +180,7 @@ async function bending(options: { trim?: Trim; hidden?: boolean; slowArtwork?: b
       () => {
         expect(instance(decoration!)).not.toBe(firstTrim);
         expect(instance(decoration!)?.__sdMorph?.drawn).toBe(true);
-        expect(pose(decoration!)).toBe(40);
+        expect(pose(decoration!)).toBe(FIRST_STEP);
       },
       { timeout: 10_000 },
     );
@@ -191,7 +197,7 @@ async function bending(options: { trim?: Trim; hidden?: boolean; slowArtwork?: b
       () => {
         expect(instance(box)).not.toBe(firstBox);
         expect(instance(box)?.__sdMorph?.drawn).toBe(true);
-        expect(pose(box)).toBe(40);
+        expect(pose(box)).toBe(options.slowArtwork ? 40 : FIRST_STEP);
       },
       { timeout: 15_000 },
     );

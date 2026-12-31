@@ -1,7 +1,7 @@
 import { describe, expect, test } from "vitest";
 import { testCompiler } from "../engineUnderTest";
 import { expectIncrementalEqualsCold } from "./defineReadings";
-import { coded, reportText } from "../reportText";
+import { coded, reportText, reported } from "../reportText";
 
 const URI = "inmemory:///main.sd";
 const STORY = "scene start\n  Hi.\nend\n";
@@ -28,8 +28,8 @@ function compile(define: string) {
   return { reports, context: (program.context ?? {}) as Record<string, Record<string, Record<string, unknown>>> };
 }
 
-const missing = (key: string) => `Nothing is set here, because the \`=\` after \`${key}\` is missing. Write \`${key} = …\`.`;
-const missingBlock = (label: string) => `Nothing is set here, because \`${label}\` holds a block. Write \`${label} { … }\`.`;
+const missing = (key: string) => coded("unassigned-field", { key });
+const missingBlock = (key: string) => coded("unset-block-field", { key });
 const undeclared = (key: string) =>
   coded("unknown-property", { property: key, owner: "animation `mine`", declaration: key });
 
@@ -104,7 +104,7 @@ describe("other names alone in a keyframe of an animation (I-4244)", () => {
 
   test.each(["opacity", "table", "string"])("`%s` with a `:` and a name after it is told that the `:` is an `=`", (name) => {
     const { reports } = compile(inFrom(`${name}: red`, "scale = 2"));
-    expect(reports.filter(([, , message]) => message !== undeclared(name))).toEqual([[3, ":", "Expected '=' when parsing field, got ':'"]]);
+    expect(reports.filter(([, , message]) => message !== undeclared(name))).toEqual([[3, ":", coded("colon-in-field")]]);
   });
 
   test("a name below a line that is a value is still a property", () => {
@@ -152,7 +152,7 @@ describe("a label's name alone in the `layers` of a morph (I-4244)", () => {
   test("a wrong value in a label beside it is still reported", () => {
     expect(compile(layers("eyes", "mouth { fallback = 3 }")).reports).toEqual([
       [3, "eyes", missingBlock("eyes")],
-      [4, "3", expect.stringContaining("is not a `fallback`")],
+      [4, "3", reported("unknown-morph-value", { value: "3", field: "fallback" })],
     ]);
   });
 

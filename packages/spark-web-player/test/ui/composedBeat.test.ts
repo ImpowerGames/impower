@@ -268,8 +268,8 @@ describe("a composed beat on the page (#1820)", () => {
   });
 });
 
-const LAYOUT = (dialogue: string, leaf: string) => `layout main {
-  textbox {
+const LAYOUT = (dialogue: string, leaf: string) => `replace layout main {
+  talkbox {
     ${dialogue} {
       ${leaf}
       stroke
@@ -403,8 +403,8 @@ async function nestedShowing() {
   return { h, outer, inner, writes };
 }
 
-const NESTED = `layout main {
-  textbox {
+const NESTED = `replace layout main {
+  talkbox {
     content.outer #kind=dialogue {
       line {
         content.inner #kind=dialogue { text }
@@ -468,8 +468,8 @@ describe("a composed beat on the page, round 1 of PR #1865", () => {
   });
 });
 
-const HUD = `layout main {
-  textbox {
+const HUD = `replace layout main {
+  talkbox {
     speakerinfo {
       speakername #clear {
         text
@@ -517,7 +517,7 @@ describe("a composed beat's writes keep their place in its structure (#1820)", (
     await untilShown(h.overlay);
 
     expect(h.overlay.querySelector(".panel :is(.content[data-kind=dialogue], .dialogue > .content) > .text")?.textContent).toBe("HUD label");
-    expect(h.overlay.querySelector(".textbox :is(.content[data-kind=dialogue], .dialogue > .content) > .text")?.textContent).toBe("Hello.");
+    expect(h.overlay.querySelector(".talkbox :is(.content[data-kind=dialogue], .dialogue > .content) > .text")?.textContent).toBe("Hello.");
   });
 });
 
@@ -558,8 +558,8 @@ describe("a composed beat applies its ops in order, round 2 of PR #1865", () => 
   test("a write keeps its place before the structure that follows it", async () => {
     const h = await playing(`store alternate = false
 
-layout main {
-  textbox {
+replace layout main {
+  talkbox {
     speakerinfo {
       speakername #clear {
         text
@@ -599,8 +599,8 @@ end
   });
 
   test("a write to an indexed target reaches the element it named, though the beat moves it after", async () => {
-    const h = await playing(`layout main {
-  textbox {
+    const h = await playing(`replace layout main {
+  talkbox {
     content #kind=dialogue #clear {
       text
     }
@@ -644,8 +644,8 @@ end
   });
 });
 
-const TRANSITIONS = `layout main {
-  textbox {
+const TRANSITIONS = `replace layout main {
+  talkbox {
     speakerinfo {
       speakername #clear {
         text
@@ -1145,8 +1145,8 @@ describe("round 5 of PR #1865", () => {
   });
 });
 
-const NAMED = `layout main {
-  textbox {
+const NAMED = `replace layout main {
+  talkbox {
     speakername {
       text "Name:"
     }

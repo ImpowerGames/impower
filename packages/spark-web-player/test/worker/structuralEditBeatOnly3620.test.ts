@@ -39,8 +39,8 @@ const OWN_LAYOUT = `replace layout stage {
     image
   }
 }
-layout main {
-  textbox {
+replace layout main {
+  talkbox {
     speakername #clear {
       text
     }
@@ -76,8 +76,8 @@ function pay()
   return ""
 end
 
-layout main {
-  textbox {
+replace layout main {
+  talkbox {
     badge {
       text "Gold {gold}"
     }
@@ -98,11 +98,11 @@ const VISITED = `function f()
   return ""
 end
 
-layout main {
+replace layout main {
   badge {
     text "{count.visits(-> f)}"
   }
-  textbox {
+  talkbox {
     content #kind=dialogue #clear {
       text
     }
@@ -145,8 +145,8 @@ replace layout stage {
     image
   }
 }
-layout main {
-  textbox {
+replace layout main {
+  talkbox {
     content #kind=title #clear {
       text
     }
@@ -157,7 +157,7 @@ layout main {
       text
     }
   }
-  choices {
+  choices_part {
     choice.0 #clear {
       text
     }

@@ -26,8 +26,12 @@
         "loadSave",
         "capture",
         "captureBeat",
+        "canRestore",
         "restore",
+        "loadSnapshot",
         "releaseSnapshot",
+        "snapshotNeeds",
+        "snapshotsSize",
         "history",
         "saveValues",
         "applySaveValues",
@@ -39,6 +43,7 @@
         "frames",
         "variables",
         "setVariable",
+        "setEntry",
         "setDecisions",
         "extendDecisions",
         "decisionCursors",
@@ -71,8 +76,12 @@
     { "if": { "properties": { "op": { "const": "canSaveAt" } } }, "then": { "$ref": "#/$defs/canSaveAt" } },
     { "if": { "properties": { "op": { "const": "loadSave" } } }, "then": { "$ref": "#/$defs/loadSave" } },
     { "if": { "properties": { "op": { "enum": ["capture", "captureBeat"] } } }, "then": { "$ref": "#/$defs/capture" } },
+    { "if": { "properties": { "op": { "const": "canRestore" } } }, "then": { "$ref": "#/$defs/canRestore" } },
     { "if": { "properties": { "op": { "const": "restore" } } }, "then": { "$ref": "#/$defs/restore" } },
+    { "if": { "properties": { "op": { "const": "loadSnapshot" } } }, "then": { "$ref": "#/$defs/loadSnapshot" } },
     { "if": { "properties": { "op": { "const": "releaseSnapshot" } } }, "then": { "$ref": "#/$defs/releaseSnapshot" } },
+    { "if": { "properties": { "op": { "const": "snapshotNeeds" } } }, "then": { "$ref": "#/$defs/snapshotNeeds" } },
+    { "if": { "properties": { "op": { "const": "snapshotsSize" } } }, "then": { "$ref": "#/$defs/snapshotsSize" } },
     { "if": { "properties": { "op": { "const": "history" } } }, "then": { "$ref": "#/$defs/history" } },
     { "if": { "properties": { "op": { "const": "saveValues" } } }, "then": { "$ref": "#/$defs/saveValues" } },
     { "if": { "properties": { "op": { "const": "applySaveValues" } } }, "then": { "$ref": "#/$defs/applySaveValues" } },
@@ -84,6 +93,7 @@
     { "if": { "properties": { "op": { "const": "frames" } } }, "then": { "$ref": "#/$defs/frames" } },
     { "if": { "properties": { "op": { "const": "variables" } } }, "then": { "$ref": "#/$defs/variables" } },
     { "if": { "properties": { "op": { "const": "setVariable" } } }, "then": { "$ref": "#/$defs/setVariable" } },
+    { "if": { "properties": { "op": { "const": "setEntry" } } }, "then": { "$ref": "#/$defs/setEntry" } },
     { "if": { "properties": { "op": { "const": "decisionCursors" } } }, "then": { "$ref": "#/$defs/decisionCursors" } },
     { "if": { "properties": { "op": { "const": "snapshotDigest" } } }, "then": { "$ref": "#/$defs/snapshotDigest" } },
     { "if": { "properties": { "op": { "const": "takeWriteSummary" } } }, "then": { "$ref": "#/$defs/takeWriteSummary" } },
@@ -231,6 +241,20 @@
             "failure": {
               "additionalProperties": false,
               "properties": { "kind": { "enum": ["noSuchFrame", "unknownVariable", "constant", "boundElsewhere"] } }
+            }
+          }
+        }
+      ]
+    },
+    "setEntry": {
+      "oneOf": [
+        { "$ref": "#/$defs/done" },
+        {
+          "$ref": "#/$defs/declined",
+          "properties": {
+            "failure": {
+              "additionalProperties": false,
+              "properties": { "kind": { "enum": ["staleTable", "frozen", "nanKey"] } }
             }
           }
         }
@@ -563,9 +587,38 @@
         }
       ]
     },
+    "canRestore": {
+      "required": ["restorable"],
+      "additionalProperties": false,
+      "properties": { "op": true, "restorable": { "type": "boolean" } }
+    },
+    "loadSnapshot": {
+      "oneOf": [
+        { "$ref": "#/$defs/done" },
+        {
+          "$ref": "#/$defs/declined",
+          "properties": {
+            "failure": { "additionalProperties": false, "properties": { "kind": { "enum": ["staleSnapshot", "unloadable"] } } }
+          }
+        }
+      ]
+    },
     "releaseSnapshot": {
       "additionalProperties": false,
       "properties": { "op": true }
+    },
+    "snapshotNeeds": {
+      "required": ["needs"],
+      "additionalProperties": false,
+      "properties": {
+        "op": true,
+        "needs": { "anyOf": [{ "type": "null" }, { "type": "array", "uniqueItems": true, "items": { "$ref": "#/$defs/name" } }] }
+      }
+    },
+    "snapshotsSize": {
+      "required": ["measured"],
+      "additionalProperties": false,
+      "properties": { "op": true, "measured": { "type": "boolean" } }
     },
     "history": {
       "required": ["beats"],

@@ -5,8 +5,6 @@ import { readsDefineStatement } from "./defineSyntax";
 import { isLineContinuation, isSyntaxTrivia } from "./luauTreeHelpers";
 import { nodeNameSet } from "./ruleNames";
 
-export const FIELD_COLON = "Expected '=' when parsing field, got ':'";
-
 type Mistake =
   | { kind: "unassigned"; valueIsName: boolean }
   | { kind: "colon"; colon: SyntaxNodeLike }
@@ -39,14 +37,14 @@ const STRING_ARGUMENTS = nodeNameSet(["LuauDoubleQuotedString", "LuauSingleQuote
 const BLOCKS = nodeNameSet(["LuauTable", "LuauDefineBlock"]);
 
 const LINE_VALUES = nodeNameSet([
-  "LuauAccessPath", "LuauNumericDecimal", "LuauNumericHex", "LuauNumericBinary",
+  "LuauAccessPath", "LuauPictureReference", "LuauNumericDecimal", "LuauNumericHex", "LuauNumericBinary",
   "LuauDoubleQuotedString", "LuauSingleQuotedString", "LuauMultilineString",
   "LuauInterpolatedString", "LuauBoolean", "LuauNil", "LuauArithmeticOperation",
   "LuauLengthOperation", "LuauLayout",
 ]);
 
 const NAMES_OR_STRINGS = nodeNameSet([
-  "LuauAccessPath", "LuauDoubleQuotedString", "LuauSingleQuotedString", "LuauMultilineString",
+  "LuauAccessPath", "LuauPictureReference", "LuauDoubleQuotedString", "LuauSingleQuotedString", "LuauMultilineString",
 ]);
 
 const LINE_ENDS = nodeNameSet([

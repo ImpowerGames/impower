@@ -9,6 +9,7 @@ import { filterImage } from "../../src/compiler/syntax/imageResolution";
 import { getImageThing } from "../../src/compiler/syntax/imageResolution";
 import { SparkdownWorkspace } from "../../src/workspace/classes/SparkdownWorkspace";
 import { compileTyped } from "../typecheck/compiledTypes";
+import { reportText } from "../reportText";
 
 const LANGUAGE_DIR = join(dirname(fileURLToPath(import.meta.url)), "../../language");
 const MAIN = "file:///proj/main.sd";
@@ -33,7 +34,7 @@ const compile = (text: string): SparkProgram => configured(text).compile({ textD
 const compileWithItsTypes = async (text: string): Promise<SparkProgram> => (await compileTyped(configured(text), MAIN)).program;
 
 const messages = (program: SparkProgram) =>
-  (program.diagnostics?.[MAIN] ?? []).map((d) => `${d.range.start.line}:${d.code ?? ""}: ${typeof d.message === "string" ? d.message : d.message.value}`);
+  (program.diagnostics?.[MAIN] ?? []).map((d) => `${d.range.start.line}:${d.code ?? ""}: ${reportText(d)}`);
 
 const drawn = (program: SparkProgram, type: string, name: string) =>
   decodeURIComponent(filterImage(program.context!, program.context?.[type]?.[name]).src ?? "");
@@ -109,7 +110,7 @@ end
   });
 
   it("keeps a longer path or a quoted reference in a struct body a string", () => {
-    const program = compile(`define style.card {
+    const program = compile(`override style.card {
   background_image = "image.mia@night.src"
   mask_image = "image.mia@night"
 }
@@ -168,7 +169,7 @@ end
     ["a doubled @ in a style header", "define style.card@@x {\n  opacity = 0.5\n}\n"],
   ])("explains the @ rule when a header holds %s", (_, header) => {
     const program = compile(`${header}\nscene start\nend\n`);
-    const explained = messages(program).filter((message) => message.includes("may hold an `@` between two of those characters"));
+    const explained = messages(program).filter((message) => /: (?:invalid-define-|unread-(?:define|element)-header)/.test(message));
     expect(explained, messages(program).join("\n")).toHaveLength(1);
   });
 

@@ -67,7 +67,7 @@ describe("a define body offers its type's fields (I-579)", () => {
   test("offers no color for a character, which nothing would show (I-4322)", () => {
     expect(labelsAt("define character.villain {\n  @1\n}\n")).not.toContain("color");
     expect(labelsAt("define character.villain {\n  color = @1\n}\n")).not.toContain("red10");
-    expect(labelsAt("define style.card {\n  text_color = @1\n}\n")).toContain("red10");
+    expect(labelsAt("override style.card {\n  text_color = @1\n}\n")).toContain("red10");
   });
 
   test.each([
@@ -85,8 +85,8 @@ describe("a define body offers its type's fields (I-579)", () => {
     ["a space", "define spell.mine {\n  power = 3 @1\n}\n"],
     ["a word", "define spell.mine {\n  power = 3 st@1\n}\n"],
     ["a new line in a table", "define spell.mine {\n  aim = {\n    width = 1\n    sp@1\n  }\n}\n"],
-    ["a new line in a style's table", "define style.card {\n  hovered = {\n    opacity = 1\n    @1\n  }\n}\n"],
-    ["a space in a style", "define style.card {\n  displayed = true @1\n}\n"],
+    ["a new line in a style's table", "override style.card {\n  hovered = {\n    opacity = 1\n    @1\n  }\n}\n"],
+    ["a space in a style", "override style.card {\n  displayed = true @1\n}\n"],
   ])("offers no field after a finished value and %s, where the compiler asks for a comma", (_place, source) => {
     const labels = labelsAt(source);
     for (const field of [...FIELDS, "spread", "displayed", "opacity"]) expect(labels).not.toContain(field);
@@ -112,7 +112,7 @@ describe("a field's value offers its options (I-579)", () => {
 
   test("a value offers the standard library's names", () => {
     expect(labelsAt("define spell.mine {\n  power = ma@1\n}\n")).toContain("math");
-    expect(labelsAt("define style.card {\n  width = ma@1\n}\n")).not.toContain("math");
+    expect(labelsAt("override style.card {\n  width = ma@1\n}\n")).not.toContain("math");
   });
 
   test("an item of a list the type gives no fields offers the names the script declares", () => {
@@ -189,7 +189,7 @@ describe("a completed key is written so that it reads back as the same key (I-39
 
 describe("a define named only after its kind completes as a named one does (I-4015)", () => {
   const forms = (kind: string, body: string) =>
-    [`define ${kind} {\n${body}\n}\n`, `define ${kind}.card {\n${body}\n}\n`].map((source) => labelsAt(source));
+    [`define ${kind} {\n${body}\n}\n`, `define ${kind}.chip {\n${body}\n}\n`].map((source) => labelsAt(source));
 
   test.each([
     ["style", "  color = rgb(image.@1)"],
@@ -204,10 +204,15 @@ describe("a define named only after its kind completes as a named one does (I-40
     expect(bare).toEqual(named!.filter((label) => label !== "declare"));
   });
 
+  test.each(["style", "animation", "morph"])("a define of the built-in kind %s is reported", (kind) => {
+    const { diagnostics } = compileProject(`define ${kind} {\n}\n`);
+    expect(Object.values(diagnostics ?? {}).flat().map(({ code }) => code)).toContain("redefined-builtin");
+  });
+
   test("offers fields, options and pictures in the form with no name", () => {
-    expect(labelsAt("define style {\n  @1\n}\n")).toContain("text_align");
-    expect(labelsAt("define style {\n  text_align = @1\n}\n")).toContain("center");
-    expect(labelsAt("define style {\n  background_image = image.@1\n}\n")).toContain("office");
+    expect(labelsAt("override style {\n  @1\n}\n")).toContain("text_align");
+    expect(labelsAt("override style {\n  text_align = @1\n}\n")).toContain("center");
+    expect(labelsAt("override style {\n  background_image = image.@1\n}\n")).toContain("office");
   });
 
   test("offers only the number names the compiler reads in each form", () => {
@@ -393,8 +398,7 @@ describe("a field starts only where the compiler reads one (I-4097)", () => {
   test("a comment that spans lines ends a list entry, and a field still needs a separator after it, as the compiler reads both (I-4099)", () => {
     const missingSeparators = (entries: string) => {
       const { diagnostics } = compileProject(`define spell {\n  aim { spread = 1, reach = 1 }\n}\ndefine spell.mine {\n  aim {\n${entries}\n  }\n}\n`);
-      const messages = Object.values(diagnostics ?? {}).flat().map(({ message }) => (typeof message === "string" ? message : message.value));
-      return messages.filter((message) => message.startsWith("Put `,`")).length;
+      return Object.values(diagnostics ?? {}).flat().filter(({ code }) => code === "unseparated-fields").length;
     };
     const aim = FORMS.find(([name]) => name === "a block in a define")!;
     expect(missingSeparators(`1 ${SPAN}spread = 2`)).toBe(0);

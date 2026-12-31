@@ -1,13 +1,11 @@
 import { report, type Reported } from "../diagnostics/defineDiagnostics.ts";
-import type { PlainText, Worded } from "../types/diagnosticTypes";
 import diagnostics from "./morphPoseStates.diagnostics.ts";
 
-export type MorphIssue = {
+export interface MorphIssue {
   from: number;
   to: number;
-} & Worded<{ message: PlainText; severity: "error" | "warning" }>;
-
-export type MorphProblem = [report: Reported] | [message: PlainText, severity?: "error" | "warning"];
+  report: Reported;
+}
 
 export interface MorphValueSource {
   values: ReadonlyMap<string, { from: number; to: number }>;
@@ -48,8 +46,10 @@ interface QualifiedPoseState {
   container: Record<string, unknown>;
   group: string;
   keyframe?: number;
+  state: string;
+  prefix: string;
   plain: string;
-  report?: Reported;
+  settled: boolean;
 }
 
 export function poseContainers(struct: Record<string, unknown>): { pose: Record<string, unknown>; keyframe?: number }[] {
@@ -75,31 +75,29 @@ function qualifiedPoseStates(struct: Record<string, unknown>): QualifiedPoseStat
       if (dot < 0) continue;
       const prefix = state.slice(0, dot);
       const plain = state.slice(dot + 1);
-      if (prefix === group && !plain.includes(".")) {
-        container["state"] = plain;
-        found.push({ container, group, keyframe, plain });
-        continue;
-      }
-      if (prefix === group) {
-        found.push({
-          container,
-          group,
-          keyframe,
-          plain,
-          report: report(diagnostics["nested-pose-state"], { state, group }),
-        });
-        continue;
-      }
-      found.push({
-        container,
-        group,
-        keyframe,
-        plain,
-        report: report(diagnostics["pose-state-of-other-group"], { state, group_named: prefix, group, name: plain, container: morphKey(prefix) }),
-      });
+      const settled = prefix === group && !plain.includes(".");
+      if (settled) container["state"] = plain;
+      found.push({ container, group, keyframe, state, prefix, plain, settled });
     }
   }
   return found;
+}
+
+const ownProblem = ({ state, group, prefix, plain }: QualifiedPoseState): Reported =>
+  prefix === group
+    ? report(diagnostics["nested-pose-state"], { state, group })
+    : report(diagnostics["pose-state-of-other-group"], { state, group_named: prefix, group, name: plain, container: morphKey(prefix) });
+
+function inheritedProblem({ state, group, prefix, plain, keyframe }: QualifiedPoseState, supplier: (field: string) => string): Reported {
+  if (prefix === group) {
+    return keyframe === undefined
+      ? report(diagnostics["nested-pose-state-in-inherited-rest"], { state, group, parent: supplier("rest") })
+      : report(diagnostics["nested-pose-state-in-inherited-keyframe"], { state, group, parent: supplier("keyframes"), keyframe: keyframe + 1 });
+  }
+  const named = { state, group_named: prefix, group, name: plain, container: morphKey(prefix) };
+  return keyframe === undefined
+    ? report(diagnostics["pose-state-of-other-group-in-inherited-rest"], { ...named, parent: supplier("rest") })
+    : report(diagnostics["pose-state-of-other-group-in-inherited-keyframe"], { ...named, parent: supplier("keyframes"), keyframe: keyframe + 1 });
 }
 
 export function settleMorphPoseStates(
@@ -107,10 +105,10 @@ export function settleMorphPoseStates(
   sources: WeakMap<object, MorphValueSource>,
 ): MorphIssue[] {
   const issues: MorphIssue[] = [];
-  for (const { container, report: refused } of qualifiedPoseStates(struct)) {
-    if (!refused) continue;
-    const node = sources.get(container)?.values.get("state");
-    if (node) issues.push({ from: node.from, to: node.to, report: refused });
+  for (const found of qualifiedPoseStates(struct)) {
+    if (found.settled) continue;
+    const node = sources.get(found.container)?.values.get("state");
+    if (node) issues.push({ from: node.from, to: node.to, report: ownProblem(found) });
   }
   return issues;
 }
@@ -134,6 +132,5 @@ export function plainPoseStates(struct: Record<string, unknown>): Record<string,
   return copy;
 }
 
-export function poseStateProblems(struct: Record<string, unknown>): { group: string; keyframe?: number; report: Reported }[] {
-  return qualifiedPoseStates(clonePoses(struct)).flatMap(({ group, keyframe, report: refused }) => (refused ? [{ group, keyframe, report: refused }] : []));
-}
+export const inheritedPoseStateProblems = (struct: Record<string, unknown>, supplier: (field: string) => string): Reported[] =>
+  qualifiedPoseStates(clonePoses(struct)).flatMap((found) => (found.settled ? [] : [inheritedProblem(found, supplier)]));

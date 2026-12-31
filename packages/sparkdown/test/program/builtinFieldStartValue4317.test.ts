@@ -3,17 +3,17 @@ import { buildDefinesContext } from "../../src/compiler/context/buildContextFrom
 import type { SparkdownCompiler } from "../../src/compiler/SparkdownCompiler";
 import type { SparkProgram } from "../../src/compiler/types/programTypes";
 import type { Value } from "../../src/vm";
-import { coded, reportText } from "../reportText";
+import { coded, isCoded, reportText } from "../reportText";
 import { compileScript, errorsOf, MAIN_URI, programSession } from "./programHarness";
 
 const SCENE = "scene start\n  hello\nend\n";
 const RED = "rgb(220,38,38)";
-const RAISED = "This starting value raised an error when it ran:";
+const raisedText = (raised: string) => coded("error-in-starting-value", { raised });
 
 const reportsOf = (program: SparkProgram) =>
   Object.values(program.diagnostics ?? {})
     .flat()
-    .map(({ severity, range, message }) => ({ severity, range, message }));
+    .map((d) => ({ severity: d.severity, range: d.range, message: reportText(d) }));
 
 const startOf = (compiler: SparkdownCompiler): Value | undefined => {
   const read = compiler.chunkStore!.declarationVm!.global("c");
@@ -37,7 +37,6 @@ describe("a starting value that reads a built-in definition's field", () => {
     ],
     ["a store of a store of the definition", "store held = color.red\nstore c = held.value\n", RED],
     ["a store of a field of the kind itself", "store c = synth.volume\n", 0.5],
-    ["a store of a field that a kind written again adds", "define color {\n  store shade = 1\n}\nstore c = color.shade\n", 1],
     ["a store of a field that an override adds to the kind", "override color {\n  declare store shade = 1\n}\nstore c = color.shade\n", 1],
     ["a store of a field that an override adds to a definition", "override color.red {\n  declare shade = 1\n}\nstore c = color.red.shade\n", 1],
     ["a table in a store", "store c = { a = color.red.value }\n", { a: RED }],
@@ -56,7 +55,7 @@ describe("a starting value that reads a built-in definition's field", () => {
     ],
     [
       "a kind whose own defaults are written twice",
-      "define color {\n  store shade = 1\n}\noverride color {\n  store shade = 2\n}\nstore c = { a = color.red.shade }\n",
+      "override color {\n  declare store shade = 1\n}\noverride color {\n  store shade = 2\n}\nstore c = { a = color.red.shade }\n",
       { a: 2 },
     ],
     [
@@ -81,7 +80,7 @@ describe("a starting value that reads a built-in definition's field", () => {
     ],
     [
       "a kind, written again to read the store",
-      "store c = color.shade\ndefine color {\n  store shade = c\n}\n",
+      "store c = color.shade\noverride color {\n  declare store shade = c\n}\n",
       coded("starting-value-built-later", { name: "color", store: "c" }),
     ],
   ])("refuses a store of %s, as the player's compile does", (_name, source, error) => {
@@ -90,6 +89,8 @@ describe("a starting value that reads a built-in definition's field", () => {
       Object.values(program.diagnostics ?? {}).flat().filter(({ severity }) => severity === 1).map(reportText);
     expect(errors(editor)).toEqual([error]);
     expect(errors(player)).toEqual([error]);
+    const redefined = Object.values(editor.program.diagnostics ?? {}).flat().filter(({ code }) => code === "redefined-builtin");
+    expect(redefined).toHaveLength(source.includes("define framing.left") ? 1 : 0);
   });
 
   test.each([
@@ -124,7 +125,7 @@ describe("a starting value that reads a built-in definition's field", () => {
     expect(running(editor)).toBe(0.5);
     expect(running(player)).toBe(0.5);
     expect(editor.reports).toEqual(player.reports);
-    expect(editor.reports.filter(({ message }) => String(message).startsWith(RAISED))).toEqual([]);
+    expect(editor.reports.filter(({ message }) => isCoded(message, "error-in-starting-value"))).toEqual([]);
   });
 
   test.each([
@@ -154,7 +155,7 @@ describe("a starting value that reads a built-in definition's field", () => {
     ],
   ])("keeps the error of a value %s", (_name, source, raised) => {
     const [editor, player] = both(source);
-    expect(errorsOf(editor.program)).toEqual([[1, `${RAISED} ${raised}`]]);
+    expect(errorsOf(editor.program)).toEqual([[1, raisedText(raised)]]);
     expect(editor.reports).toEqual(player.reports);
   });
 });
@@ -257,7 +258,7 @@ describe("the built-in definitions' values across edits", () => {
       session.compiler.configure({ useBuiltinsPrelude });
       return errorsOf(session.compiler.compile({ textDocument: { uri: MAIN_URI } }).program).map(([, message]) => message);
     };
-    expect(compile(false)).toContain(`${RAISED} attempt to index nil with 'red'`);
+    expect(compile(false)).toContain(raisedText("attempt to index nil with 'red'"));
     expect(compile(true)).toEqual([]);
   });
 });

@@ -43,6 +43,8 @@ pub(super) struct Declaring {
     globals: u32,
     /// The guards the declaration has opened.
     guards: Vec<Guard>,
+    /// The places on the stack that hold nil for a value whose guarded code failed.
+    failed: Vec<usize>,
     /// The warnings raised while the declaration ran.
     warnings: Vec<DeclarationDiagnostic>,
 }
@@ -56,12 +58,15 @@ impl Story {
         self.random.begin_count();
         self.callback_limit = None;
         self.callback_left = None;
+        self.begin_definitions();
         if !self.program.is_luau() {
             let declarations = self.program.initialization().to_vec();
             for declaration in declarations {
                 diagnostics.extend(self.run_declaration(host, declaration, &mut errors));
+                self.settle_definitions();
             }
         }
+        self.end_definitions();
         diagnostics.extend(errors);
         self.stop();
         self.previous = None;
@@ -96,6 +101,7 @@ impl Story {
             own: 0,
             globals: 0,
             guards: Vec::new(),
+            failed: Vec::new(),
             warnings: Vec::new(),
         });
         self.position = Some(start);
@@ -116,20 +122,31 @@ impl Story {
             self.frames.unwind(depth);
             self.frames.keep_scopes(1);
             self.line.clear();
+            self.choices.clear();
             let Some(guard) = guard else {
                 break;
             };
             self.stack.truncate(guard.height);
             let filled = guard.height.saturating_add(usize::from(guard.values));
             self.stack.resize(filled, Value::Nil);
+            if let Some(declaring) = self.declaring.as_mut() {
+                declaring.failed.extend(guard.height..filled);
+            }
             self.position = Some(start.at(guard.end));
         }
         while self.end_thread(0) {}
+        self.choices.clear();
         let declaring = self.declaring.take();
         let depth = declaring.as_ref().map_or(1, |declaring| declaring.depth);
         self.frames.unwind(depth.saturating_sub(1));
         self.stack.truncate(floor);
         declaring.map_or_else(Vec::new, |declaring| declaring.warnings)
+    }
+
+    /// The first instruction of the declaration that is running, or `None` where none is.
+    pub(super) fn declaration_address(&self) -> Option<Address> {
+        let declaring = self.declaring.as_ref()?;
+        Some(Address::new(declaring.chunk, 0))
     }
 
     /// `diagnostic` as the declaration `declaring` raises it: with the instruction of the declaration that is running, and how many of its globals it has declared.
@@ -211,6 +228,7 @@ impl Story {
         if self.declares_here()
             && let Some(declaring) = self.declaring.as_mut()
         {
+            declaring.failed.retain(|place| *place < height);
             declaring.guards.push(Guard {
                 start: declaring.own,
                 end: to,
@@ -218,6 +236,12 @@ impl Story {
                 height,
             });
         }
+    }
+
+    /// Whether the value at `place` of the stack is the nil that stands for a value of the running declaration whose code failed.
+    pub(super) fn is_failed_value(&self, place: usize) -> bool {
+        let declaring = self.declaring.as_ref();
+        declaring.is_some_and(|declaring| declaring.failed.contains(&place))
     }
 
     /// Counts a global that a declaration's own code declared.
@@ -232,7 +256,9 @@ impl Story {
 
 #[cfg(test)]
 mod tests {
-    use spark_corpus::{Code, Function, Packed, Statement};
+    use alloc::vec::Vec;
+
+    use spark_corpus::{ChoiceMark, Code, Function, Packed, Statement};
     use spark_program::{Address, Decision, IntrinsicOp, Truth};
 
     use crate::error::{DeclarationDiagnostic, Diagnostic, GlobalError, Severity};
@@ -335,6 +361,46 @@ mod tests {
         assert_eq!(vm.global("first"), Ok(SurfaceValue::Nil));
         assert_eq!(vm.global("second"), Ok(SurfaceValue::Nil));
         assert_eq!(vm.global("third"), Ok(number(3.0)));
+    }
+
+    #[test]
+    fn a_choice_that_a_declaration_raises_ends_with_it_or_with_the_value_that_fails() {
+        let raises = |ending: &[Code]| {
+            let mut code = Vec::from([
+                Code::Choice {
+                    to: 2,
+                    form: Vec::from([ChoiceMark::Fallback]),
+                },
+                Code::Jump { to: 4 },
+                Code::Int(1),
+                Code::global("went"),
+            ]);
+            code.extend_from_slice(ending);
+            code
+        };
+        let mut packed = Packed::new();
+        packed.function(Function::named("raises").body(&raises(&[Code::Nil, Code::Return])));
+        packed.function(Function::named("fails").body(&raises(&[
+            Code::Nil,
+            Code::Int(1),
+            Code::Index,
+            Code::Return,
+        ])));
+        packed.function(Function::named("ends").body(&[Code::Done]));
+        packed.declare(Statement::new(&[Code::call("raises", 0), Code::Pop]));
+        packed.declare(Statement::new(&[Code::call("ends", 0), Code::Pop]));
+        packed.declare(Statement::new(&[
+            Code::GuardValue { to: 2, values: 1 },
+            Code::call("fails", 0),
+            Code::global("first"),
+            Code::call("ends", 0),
+            Code::Pop,
+        ]));
+
+        let (vm, _) = declared(&packed);
+
+        assert_eq!(vm.global("first"), Ok(SurfaceValue::Nil));
+        assert_eq!(vm.global("went"), Err(GlobalError::UnknownGlobal));
     }
 
     #[test]

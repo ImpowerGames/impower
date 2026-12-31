@@ -26,6 +26,7 @@ import { assertLiveWatch, samePath, startWatch } from "./watch-liveness.mjs";
 const WATCH_GATED = new Set(["claim", "launch", "start-check", "open", "resume", "release", "result"]);
 import { runParallel } from "./gh-parallel.mjs";
 import { RECORD_VERSION, acquire, launchDirOf, pointerName } from "../clean-worktrees/record-folder.mjs";
+import { sessionOf, streamSession } from "../clean-worktrees/run-identity.mjs";
 import { approvalOf, approverLogin } from "../review-pr/approval.mjs";
 import { SUITE_FILE, SUITE_WORKFLOW, classifyChecks, countedChecks, rollupChecks, suiteRunsOf } from "./suite-run.mjs";
 
@@ -1635,14 +1636,6 @@ export function planDispatch({ record, snapshot, observations = {}, preflights =
     if (!flakeSet.has(t.number)) continue;
     const own = record.tickets[t.number] ?? {};
     const open = (t.prs ?? []).filter((p) => p.state === "OPEN");
-    if (t.parent !== reposConfig.testFlakesUmbrella) {
-      addFlake(t, "decision-needed", `#${t.number} is ${t.parent ? `parented under #${t.parent}` : "unparented"}, not a sub-issue of the standing Test Flakes umbrella #${reposConfig.testFlakesUmbrella}; cross-tree flake lane admits only sub-issues of #${reposConfig.testFlakesUmbrella}`, { decides: "coordinator" });
-      continue;
-    }
-    if (t.type !== "Bug" || !(t.labels ?? []).includes(reposConfig.flakeLabel)) {
-      addFlake(t, "decision-needed", `#${t.number} must have issue type Bug and carry label "${reposConfig.flakeLabel}" (found type=${t.type ?? "none"}, labels=[${(t.labels ?? []).join(", ")}])`, { decides: "coordinator" });
-      continue;
-    }
     if (t.state === "closed") {
       if (own.pending) { addFlake(t, "reconcile-pending", `closed, but ${pendingNext(own.pending)}`, { pending: own.pending }); continue; }
       if (own.owner && statusOf(t.number, own.owner).status === "exited") { addFlake(t, "release", `closed; its flake writer ended (${statusOf(t.number, own.owner).reason}): read its transcript, then record release`, { owner: { route: own.owner.route, launchId: own.owner.launchId ?? null, sessionId: sessionOf(own.owner), handle: own.owner.handle, status: "exited" }, transcript: { from: transcriptOf(own.owner) } }); continue; }
@@ -1651,7 +1644,21 @@ export function planDispatch({ record, snapshot, observations = {}, preflights =
         addFlake(t, "release", `closed with merged PR #${report.pr} on origin/main; record release`, { owner: { route: own.owner.route, launchId: own.owner.launchId ?? null, sessionId: sessionOf(own.owner), handle: own.owner.handle, status: "waiting" }, transcript: { from: transcriptOf(own.owner) } });
         continue;
       }
-      addFlake(t, t.delivered || t.stateReason === "completed" ? "done" : "decision-needed", t.delivered ? "closed with its merged flake fix on origin/main" : `closed (${t.stateReason ?? "unknown"}) without a merged PR on origin/main`, { ...(!t.delivered && t.stateReason !== "completed" && { decides: "coordinator" }) });
+      if (own.owner) {
+        const s = statusOf(t.number, own.owner);
+        const action = { live: "observe", waiting: "collect-report", unknown: "blocked-owner-unknown" }[s.status];
+        addFlake(t, action, `closed, but its flake writer is not released: ${s.reason}`, { owner: { route: own.owner.route, launchId: own.owner.launchId ?? null, sessionId: sessionOf(own.owner), handle: own.owner.handle, status: s.status }, ...(s.status === "waiting" && { transcript: { from: transcriptOf(own.owner) } }) });
+        continue;
+      }
+      addFlake(t, "done", t.delivered ? "closed with its merged flake fix on origin/main" : `closed (${t.stateReason ?? "unknown"}) without a merged PR on origin/main; it needs nothing more from this run`);
+      continue;
+    }
+    if (t.parent !== reposConfig.testFlakesUmbrella) {
+      addFlake(t, "decision-needed", `#${t.number} is ${t.parent ? `parented under #${t.parent}` : "unparented"}, not a sub-issue of the standing Test Flakes umbrella #${reposConfig.testFlakesUmbrella}; cross-tree flake lane admits only sub-issues of #${reposConfig.testFlakesUmbrella}`, { decides: "coordinator" });
+      continue;
+    }
+    if (t.type !== "Bug" || !(t.labels ?? []).includes(reposConfig.flakeLabel)) {
+      addFlake(t, "decision-needed", `#${t.number} must have issue type Bug and carry label "${reposConfig.flakeLabel}" (found type=${t.type ?? "none"}, labels=[${(t.labels ?? []).join(", ")}])`, { decides: "coordinator" });
       continue;
     }
     if (own.pending) {
@@ -2009,12 +2016,6 @@ function noteSession(owner) {
     owner.sessionId = session;
     if (owner.route === "agy-cli") owner.conversationId = session;
   }
-}
-
-export function sessionOf(owner) {
-  if (owner?.sessionId) return owner.sessionId;
-  if (owner?.handle?.kind !== "process" || !owner.handle.launchDir) return null;
-  try { return streamSession(owner.handle.launchDir); } catch { return null; }
 }
 
 export function recordSessions(file) {
@@ -2508,30 +2509,6 @@ export function launch(record, { ticket: number, executable, args = [], prompt, 
 
 const step = (holder, name, state, detail = {}) => { (holder.steps ??= []).push({ step: name, state, time: new Date().toISOString(), ...detail }); };
 const lastOpenStep = (owner) => owner?.opened?.steps?.at(-1) ?? null;
-
-export function streamInitSession(text, label = "stream") {
-  for (const line of String(text ?? "").replace(byteOrderMark, "").split(/\r?\n/)) {
-    let row;
-    try { row = JSON.parse(line); } catch { continue; }
-    if (row?.type === "system" && row.subtype === "init") {
-      if (!new RegExp(`^${UUID}$`, "i").test(row.session_id ?? "")) throw new Error(`The init line of ${label} names no session id`);
-      return row.session_id;
-    }
-    if (row?.event === "init") {
-      if (!new RegExp(`^${UUID}$`, "i").test(row.conversation_id ?? "")) throw new Error(`The init line of ${label} names no conversation id`);
-      return row.conversation_id;
-    }
-  }
-  return null;
-}
-
-export function streamSession(launchDir, use = "open") {
-  const out = path.join(launchDir ?? "", "out.jsonl");
-  if (!launchDir || !fs.existsSync(out)) throw new Error(`No stream at ${out}; the ${use} reads the writer's session from it, and only a detached CLI writer has one`);
-  const session = streamInitSession(fs.readFileSync(out, "utf8"), out);
-  if (session) return session;
-  throw new Error(`${out} has no init line naming the writer's session`);
-}
 
 export function agyStreamOutcome(launchDir) {
   const out = path.join(launchDir ?? "", "out.jsonl");

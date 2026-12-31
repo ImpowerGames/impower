@@ -75,7 +75,7 @@ async function advanceBeat(
 
 describe("typed text waits for style-image box morphs (#3744)", () => {
   test("text that shows all at once (letter_pause = 0) shows with the line while the style-image box morph plays", async () => {
-    const source = `define config.ui {
+    const source = `override config.ui {
   layouts_initial = { }
 }
 
@@ -92,7 +92,7 @@ define morph.box_screen_on {
 }
 
 replace layout textbox {
-  textbox {
+  talkbox {
     box { image }
     body {
       slot { dialogue | action | title | heading | transitional | exchange }
@@ -160,7 +160,7 @@ define character.HERO {
   name = "HERO"
 }
 
-define config.ui {
+override config.ui {
   layouts_initial = { }
 }
 
@@ -173,7 +173,7 @@ define morph.box_screen_on {
 }
 
 replace layout textbox {
-  textbox {
+  talkbox {
     box { image }
     body {
       slot { dialogue | action | title | heading | transitional | exchange | led }
@@ -182,9 +182,9 @@ replace layout textbox {
 }
 
 layout led {
-  led #clear { text }
+  content #clear { text }
   stream {
-    template.item #variant={mode} {
+    template.entry #variant={mode} {
       note { text }
     }
   }
@@ -242,7 +242,7 @@ end
   });
 
   test("an incoming style-image report during compose does not consume the beat's box condition diff before endCompose()", async () => {
-    const source = `define config.ui {
+    const source = `override config.ui {
   layouts_initial = { }
 }
 
@@ -259,9 +259,9 @@ define morph.box_screen_on {
 }
 
 replace layout textbox {
-  textbox {
+  talkbox {
     box { image }
-    badge { image }
+    ribbon { image }
     body {
       slot { dialogue | action | title | heading | transitional | exchange }
       content #kind=action #clear { text }
@@ -275,7 +275,7 @@ define style.box {
   (@showing(led)) { image = "ui_box:rim.action:screen.on" }
 }
 
-define style.badge {
+define style.ribbon {
   image = "ui_arrow"
 }
 
@@ -298,9 +298,9 @@ end
 
     await advanceBeat(h);
     const [boxId] = idsOf(h, "box");
-    const [badgeId] = idsOf(h, "badge");
+    const [ribbonId] = idsOf(h, "ribbon");
     expect(boxId).toBeTruthy();
-    expect(badgeId).toBeTruthy();
+    expect(ribbonId).toBeTruthy();
     h.game.connection.receive({
       jsonrpc: "2.0",
       method: "ui/style-image",
@@ -318,7 +318,7 @@ end
         h.game.connection.receive({
           jsonrpc: "2.0",
           method: "ui/style-image",
-          params: { element: badgeId, image: "ui_arrow" },
+          params: { element: ribbonId, image: "ui_arrow" },
         } as any);
       }
       return origEndCompose(...args);

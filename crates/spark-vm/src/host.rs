@@ -6,7 +6,7 @@ use spark_program::Address;
 
 use crate::error::Diagnostic;
 
-/// How many instructions a VM executes between two calls of [`Host::progress`].
+/// How many instructions a VM executes between two calls of [`Host::progress`], with each step of work that a library function counts as one more.
 pub(crate) const PROGRESS_STEPS: u64 = 1024;
 
 /// What kind of line a script printed.
@@ -14,6 +14,15 @@ pub(crate) const PROGRESS_STEPS: u64 = 1024;
 pub enum LogLevel {
     /// A line that `print` wrote.
     Info,
+}
+
+/// What a script asks of the player's console.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Console {
+    /// To open, which `debug.console.open` asks.
+    Open,
+    /// To close, which `debug.console.close` asks.
+    Closed,
 }
 
 /// What a VM asks of, and tells, its environment.
@@ -38,8 +47,11 @@ pub trait Host {
     /// Seconds east of UTC in effect at `unix_time`, for `os.date` in local time.
     fn local_offset(&mut self, unix_time: f64) -> i32;
 
+    /// Hears that the script asks for the player's console to be as `console` says. The host decides whether to act on it.
+    fn toggle_console(&mut self, console: Console);
+
     /// Hears that the VM is still running.
     ///
-    /// The VM calls it once in every 1,024 instructions it executes, with the address of the instruction it is at, or `None` when the story has run out of instructions.
+    /// The VM calls it once in every 1,024 instructions it executes, and counts a step of a library function's own work, such as a byte that a search with a pattern looks at, as an instruction. It calls it with the address of the instruction it is at, or `None` when the story has run out of instructions.
     fn progress(&mut self, at: Option<Address>);
 }

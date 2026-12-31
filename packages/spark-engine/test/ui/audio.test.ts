@@ -9,8 +9,8 @@ define audio.beep {
   src = "https://example.com/beep.wav"
 }
 
-layout main {
-  textbox {
+replace layout main {
+  talkbox {
     speakerinfo {
       speakername #clear {
         text

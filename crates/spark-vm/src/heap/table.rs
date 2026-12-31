@@ -13,11 +13,13 @@
 //!
 //! Where Luau's answer depends on how its hash part happens to be laid out, or on when its collector ran, a table gives an answer that depends on nothing but the operations it was given, so that it is the same on every machine and in every run. The hash part is visited in the order its entries came to it. It is sized again when a key arrives and every place has held a key, where Luau may also give the new key the place of a cleared one. A table whose hash part has any place keeps no border, where Luau keeps one in the rare layout that has used up its search for free places. And a cleared string key keeps its place until the hash part is next sized, where Luau's loses it as soon as the collector frees a string that nothing else holds.
 
+use alloc::boxed::Box;
 use alloc::vec::Vec;
 use core::fmt;
 use core::mem;
 
 use super::TableId;
+use super::form::Notes;
 use super::index::{Index, mix};
 use crate::value::Value;
 
@@ -158,6 +160,8 @@ pub struct Table {
     index: Index,
     metatable: Option<TableId>,
     frozen: bool,
+    /// What the story notes of the table beside its entries, where it notes anything.
+    pub(super) notes: Option<Box<Notes>>,
 }
 
 impl Table {
@@ -217,6 +221,9 @@ impl Table {
             Some(place) => place,
             None => self.new_key(key)?,
         };
+        if let Some(notes) = &mut self.notes {
+            notes.cleared.retain(|cleared| *cleared != key);
+        }
         self.put(place, value.or_nil());
         Ok(())
     }
@@ -298,6 +305,9 @@ impl Table {
         self.boundary = 0;
         self.nodes.clear();
         self.index.clear();
+        if let Some(notes) = &mut self.notes {
+            notes.cleared.clear();
+        }
     }
 
     /// How many slots the array part has.
@@ -336,13 +346,20 @@ impl Table {
         self.frozen = true;
     }
 
-    /// A table of the same entries, with no metatable and not frozen.
+    /// A table of the same entries, with no metatable and not frozen. Of what is noted of the table, it has the keys that hold nil of their own alone, which are entries too.
     pub(crate) fn detached(&self) -> Self {
-        Self {
+        let mut copy = Self {
             metatable: None,
             frozen: false,
+            notes: None,
             ..self.clone()
+        };
+        if let Some(notes) = &self.notes
+            && !notes.cleared.is_empty()
+        {
+            copy.notes_mut().cleared.clone_from(&notes.cleared);
         }
+        copy
     }
 
     /// How many bytes the table holds, counted towards a heap's debt.
@@ -353,7 +370,7 @@ impl Table {
             + self.index.bytes()
     }
 
-    /// What every value the table refers to is: each key that holds a value, each value, the metatable, and each string that is the key of a cleared entry.
+    /// What every value the table refers to is: each key that holds a value, each value, the metatable, what its notes name, and each string that is the key of a cleared entry.
     ///
     /// A cleared entry keeps its place for its key, and a string is its bytes: the same bytes spelled again have to be the same key. So the table keeps the string, and whether a collection ran between the two spellings changes nothing a script can tell. A cleared key of any other kind names an object that nothing can name again once it is freed.
     pub(super) fn references(&self) -> impl Iterator<Item = Value> + '_ {
@@ -364,6 +381,27 @@ impl Table {
         entries
             .chain(cleared)
             .chain(self.metatable.map(Value::Table))
+            .chain(self.notes.iter().flat_map(|notes| notes.references()))
+    }
+
+    /// Each slot of the array part, nil where the slot's key holds no value.
+    pub(super) fn slots(&self) -> &[Value] {
+        &self.array
+    }
+
+    /// Each place of the hash part that has held a key, in the order the keys came: the key, and the value under it, which is nil once it was cleared.
+    pub(super) fn places(&self) -> impl Iterator<Item = (Value, Value)> {
+        self.nodes.iter().map(|node| (node.key, node.value))
+    }
+
+    /// How much more room the hash part has than the keys in it ask for, which says when it is next sized: 1 where it is as small as it can be, and otherwise a number that tells one room from another. One more key leaves it as it is where the part is again as small as it can be.
+    pub(super) fn spare(&self) -> u64 {
+        let spare = if self.nodes.is_empty() {
+            self.room.saturating_add(1)
+        } else {
+            self.room / self.nodes.len().next_power_of_two()
+        };
+        spare as u64
     }
 
     /// What a search for a border finds, and the border the table keeps after it.
@@ -626,7 +664,7 @@ impl Table {
 /// It is a function of the key alone. A number is hashed by what it is, so that negative zero and zero are filed together, and every other key by what it names.
 fn hash_of(key: Value) -> Option<u64> {
     let (kind, bits): (u64, u64) = match key {
-        Value::Nil | Value::Void => return None,
+        Value::Nil | Value::Void | Value::Tag(_) => return None,
         Value::Number(number) if number.is_nan() => return None,
         Value::Number(number) => (0, if number == 0.0 { 0 } else { number.to_bits() }),
         Value::Bool(boolean) => (1, u64::from(boolean)),

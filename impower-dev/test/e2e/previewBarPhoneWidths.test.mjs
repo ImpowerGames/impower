@@ -13,7 +13,7 @@ import {
 } from "../../../.agents/skills/drive-web-editor/driver.mjs";
 
 const WIDTHS = [320, 360, 375, 390, 393, 412, 430, 480];
-const SCRIPT = `scene start\n  Hello from the driver.\n${Array.from({ length: 40 }, (_, i) => `  Line ${i + 2} of the story.\n`).join("")}end\n`;
+const SCRIPT = `scene start\n  Hello from the driver.\n${Array.from({ length: 40 }, (_, i) => `  Line ${i + 2} is spoken.\n`).join("")}end\n`;
 const BAR = '[role="group"][aria-label="Playback controls"]';
 const STEP_ENTRIES = ["Step Over", "Step Into", "Step Out", "Toggle breakpoint"];
 
@@ -186,7 +186,7 @@ test("the phone preview bar keeps every control a separate 44px target at every 
         for (const problem of problems) failures.push(`${width} px running: ${problem}`);
         if (problems.length) continue;
         const menu = await openMenu(page, running.folded ? "Preview settings" : "Step");
-        for (const missing of await stepEntriesIn(page, menu, running.folded)) failures.push(`${width} px: ${missing} not in the ${running.folded ? "cog menu's Step group" : "Step menu"}`);
+        for (const missing of await stepEntriesIn(page, menu, running.folded)) failures.push(`${width} px: ${missing} is missing from the ${running.folded ? "cog menu's Step group" : "Step menu"}`);
         await closeMenu(page);
       }
       assert.ok(foldedAt[360] && !foldedAt[480], `the Step button folds into the cog menu at 360 and stays in the bar at 480: ${JSON.stringify(foldedAt)}`);

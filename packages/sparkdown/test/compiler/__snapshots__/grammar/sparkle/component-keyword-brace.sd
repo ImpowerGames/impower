@@ -1,7 +1,7 @@
-component card(label, subtitle) as box {
-  box.card {
+replace component card(label, subtitle) as box {
+  box.tile {
     text label
-    text.sub subtitle
+    text.low subtitle
     slot
   }
 }

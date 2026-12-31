@@ -77,8 +77,12 @@ async function atSend(source = SOURCE, before: string[] = ["one", "two"]) {
     const hide = hides.get(this)!;
     return hide.playState === "finished" ? [] : [hide];
   };
+  let frameMS = 0;
   win.requestAnimationFrame = (callback: (time: number) => void) =>
-    setTimeout(() => callback(Number(win.document.timeline.currentTime ?? 0)), 1);
+    setTimeout(() => {
+      win.document.timeline.currentTime += frameMS;
+      callback(win.document.timeline.currentTime);
+    }, 1);
   win.document.timeline.currentTime = 0;
   h.game.context.system.previewing = undefined;
   h.game.start();
@@ -111,6 +115,7 @@ async function atSend(source = SOURCE, before: string[] = ["one", "two"]) {
     order,
     watch: () => observer.observe(h.overlay, { subtree: true, childList: true, attributes: true, attributeFilter: [PRESENCE] }),
     finishHides: () => {
+      frameMS = 16;
       for (const hide of hides.values()) {
         hide.finish();
       }

@@ -5,6 +5,7 @@ import type { ProgramRoot } from "../../src/program/ProgramRoot";
 import type { SparkProgram } from "../../src/compiler/types/programTypes";
 import { SparkdownDocumentRegistry } from "../../src/compiler/documents/SparkdownDocumentRegistry";
 import { compileScript, MAIN_URI } from "./programHarness";
+import { coded, reportText } from "../reportText";
 
 const SCENE = ["scene start", "  Hi.", "end", ""].join("\n");
 
@@ -21,7 +22,7 @@ const diagnosticsOf = (program: SparkProgram) =>
     .map((d) => ({
       severity: d.severity,
       line: d.range.start.line,
-      message: typeof d.message === "string" ? d.message : d.message.value,
+      message: reportText(d),
     }));
 
 const compiled = (...lines: string[]) => {
@@ -43,12 +44,12 @@ interface Pair {
 const PAIRS: Pair[] = [
   {
     kind: "style",
-    name: "card",
+    name: "chip",
     define: [
       "define style.panel {",
       "  opacity = 1",
       "}",
-      "define style.card as panel {",
+      "define style.chip as panel {",
       '  text_color = "white"',
       '  corner = "8px"',
       "  text_weight = 400",
@@ -60,7 +61,7 @@ const PAIRS: Pair[] = [
     ],
     lowered: {
       $type: "style",
-      $name: "card",
+      $name: "chip",
       $extends: "panel",
       text_color: "white",
       corner: "8px",
@@ -73,9 +74,9 @@ const PAIRS: Pair[] = [
   },
   {
     kind: "animation",
-    name: "pulse",
+    name: "throb",
     define: [
-      "define animation.pulse {",
+      "define animation.throb {",
       "  target = layer.self",
       "  keyframes {",
       "    (from) { opacity = 0.4 }",
@@ -87,7 +88,7 @@ const PAIRS: Pair[] = [
     ],
     lowered: {
       $type: "animation",
-      $name: "pulse",
+      $name: "throb",
       target: { $type: "layer", $name: "self" },
       keyframes: [
         { opacity: 0.4, offset: 0 },
@@ -169,7 +170,7 @@ describe("define KIND.NAME { … } declares each of the config kinds", () => {
   });
 
   it("a map-shaped `keyframes` table in `define animation.NAME` is wrapped in a list", () => {
-    const define = compiled("define animation.spin {", '  keyframes = { rotate = "0 360deg" }', "}");
+    const define = compiled("override animation.spin {", '  keyframes = { rotate = "0 360deg" }', "}");
     expect(define.errors).toEqual([]);
     expect(define.program.context?.["animation"]?.["spin"]).toMatchObject({ keyframes: [{ rotate: "0 360deg" }] });
   });
@@ -194,7 +195,7 @@ const tokenAt = (source: string, before: string, word: string) => {
 
 describe("semantic tokens in define bodies", () => {
   const STYLE = [
-    "define style.card {",
+    "override style.card {",
     '  text_color = "white"',
     "  corner = radius",
     "  background_image = image.logo",
@@ -220,8 +221,8 @@ describe("semantic tokens in define bodies", () => {
   });
 
   it("field names and `kind.name` values inside `= { … }` and under bracket keys take the tokens they take in `{ … }`", () => {
-    const block = 'define style.card {\n  (@hovered) {\n    text_color = "white"\n    background_image = image.logo\n  }\n}\n';
-    const table = 'define style.card {\n  (@hovered) = {\n    text_color = "white",\n    ["background_image"] = image.logo\n  }\n}\n';
+    const block = 'override style.card {\n  (@hovered) {\n    text_color = "white"\n    background_image = image.logo\n  }\n}\n';
+    const table = 'override style.card {\n  (@hovered) = {\n    text_color = "white",\n    ["background_image"] = image.logo\n  }\n}\n';
     const property = [{ type: "property", modifiers: [] }];
     expect(tokenAt(block, "    ", "text_color")).toEqual(property);
     expect(tokenAt(table, "    ", "text_color")).toEqual(property);
@@ -231,14 +232,39 @@ describe("semantic tokens in define bodies", () => {
     expect(tokenAt(block, "image.", "logo")).toEqual([{ type: "variable", modifiers: ["readonly"] }]);
   });
 
+  it("a picture written with its options takes the tokens of the plain picture, and its options take none (I-4766)", () => {
+    const style = "override style.card {\n  background_image = image.logo:face.sad\n}\n";
+    expect(tokenAt(style, "background_image = ", "image")).toEqual([{ type: "type", modifiers: [] }]);
+    expect(tokenAt(style, "background_image = image.", "logo")).toEqual([{ type: "variable", modifiers: ["readonly"] }]);
+    const options = style.indexOf(":face.sad");
+    expect(semanticTokens(style).filter(({ from, text }) => from + text.length > options && from < options + ":face.sad".length)).toEqual([]);
+  });
+
+  it("a picture written with its options takes the tokens of the plain picture in a character too (I-4766)", () => {
+    const character = "define character.MIA {\n  avatar = image.mia:face.sad\n}\n";
+    expect(tokenAt(character, "avatar = ", "image")).toEqual([{ type: "type", modifiers: [] }]);
+    expect(tokenAt(character, "avatar = image.", "mia")).toEqual([{ type: "variable", modifiers: ["readonly"] }]);
+  });
+
+  it("a value named `image` gives a picture with options no token (I-4766)", () => {
+    for (const source of [
+      "function pick()\n  const image = 1\n  return image.mia:sad\nend\n",
+      "function pick(image)\n  return image.mia:sad\nend\n",
+      "function image()\n  return 1\nend\ndefine character.MIA {\n  avatar = ready and image.mia:sad\n}\n",
+    ]) {
+      const picture = source.indexOf("image.mia:sad");
+      expect(semanticTokens(source).filter(({ from }) => from >= picture && from < picture + "image.mia:sad".length), source).toEqual([]);
+    }
+  });
+
   it("an unfinished `kind.` value gives no empty token", () => {
-    const tokens = semanticTokens("define style.card {\n  background_image = image.\n}\n");
+    const tokens = semanticTokens("override style.card {\n  background_image = image.\n}\n");
     expect(tokens.filter((token) => token.text === "image")).toEqual([expect.objectContaining({ type: "type" })]);
     expect(tokens.filter((token) => token.text === "")).toEqual([]);
   });
 
   it("an edit that turns a define into other code leaves its old tokens behind, as a fresh read does", () => {
-    const before = 'store color = 1\ndefine style.card {\n  color = "white"\n}\n';
+    const before = 'store color = 1\ndefine style.chip {\n  color = "white"\n}\n';
     const after = 'store color = 1\nfunction run()     \n  color = "white"\nend\n';
     const registry = new SparkdownDocumentRegistry(["semantics"]);
     const uri = "file:///semantics.sd";
@@ -290,12 +316,12 @@ describe("the editor's readers of a define of the six kinds", () => {
   it("references name the kind's declarations, the `as` parent and the fields", () => {
     const pick = (source: string) =>
       referencesOf(source)
-        .filter((r) => ["panel", "card", "text_color"].includes(r.text))
+        .filter((r) => ["panel", "chip", "text_color"].includes(r.text))
         .map(({ text, kind, symbolIds }) => ({ text, kind, symbolIds }));
-    const define = pick('define style.panel { opacity = 1 }\ndefine style.card as panel { text_color = "white" }\n');
+    const define = pick('define style.panel { opacity = 1 }\ndefine style.chip as panel { text_color = "white" }\n');
     expect(define).toContainEqual({ text: "panel", kind: "read", symbolIds: ["style.panel"] });
-    expect(define).toContainEqual({ text: "card", kind: "write", symbolIds: ["style.card"] });
-    expect(define).toContainEqual({ text: "text_color", kind: "write", symbolIds: ["style.card.text_color"] });
+    expect(define).toContainEqual({ text: "chip", kind: "write", symbolIds: ["style.chip"] });
+    expect(define).toContainEqual({ text: "text_color", kind: "write", symbolIds: ["style.chip.text_color"] });
   });
 
   it("selector warnings in a parenthesised key name the at-rule list and the misplaced `@showing`", () => {
@@ -305,7 +331,7 @@ describe("the editor's readers of a define of the six kinds", () => {
         .map((d) => String(d.code ?? ""))
         .filter((code) => code.startsWith("at-rule-") || code === "showing-state-after-combinator")
         .sort();
-    expect(codes("define style.card {", "  (@hovered, @theme(dark)) { opacity = 1 }", "  (> text @showing(hud)) { opacity = 1 }", "}")).toEqual([
+    expect(codes("override style.card {", "  (@hovered, @theme(dark)) { opacity = 1 }", "  (> text @showing(hud)) { opacity = 1 }", "}")).toEqual([
       "at-rule-list-in-preview",
       "showing-state-after-combinator",
     ]);
@@ -314,7 +340,7 @@ describe("the editor's readers of a define of the six kinds", () => {
   it("a parenthesised key in a define of another kind is a plain key with no selector warnings", () => {
     const messages = Object.values(compiled("define character.hero {", "  declare (@foo) = 1", "  declare (a, @theme(x)) = 2", "}").program.diagnostics ?? {})
       .flat()
-      .map((d) => (typeof d.message === "string" ? d.message : d.message.value));
+      .map((d) => reportText(d));
     expect(messages.filter((m) => m.includes("@foo") || m.includes("@theme"))).toEqual([]);
   });
 
@@ -331,7 +357,7 @@ describe("the editor's readers of a define of the six kinds", () => {
         .flat()
         .map((d) => String(d.code ?? ""))
         .filter((code) => code === "showing-name");
-    expect(codes("define animation.pulse {", "  (@showing(foo)) { opacity = 1 }", "}")).toEqual(["showing-name"]);
+    expect(codes("override animation.pulse {", "  (@showing(foo)) { opacity = 1 }", "}")).toEqual(["showing-name"]);
   });
 
   it("each declaration is a UI span", () => {
@@ -343,7 +369,7 @@ describe("the editor's readers of a define of the six kinds", () => {
 
   it("an edit far into a long define's body keeps the define's name in its fields' references, as a fresh read does", () => {
     const padding = Array.from({ length: 40 }, (_, i) => `  __pad_${i} = "${i}"`).join("\n");
-    const before = `define style.panel {\n  opacity = "1"\n}\n\ndefine style.card {\n${padding}\n  text_color = "white"\n}\n`;
+    const before = `define style.panel {\n  opacity = "1"\n}\n\noverride style.card {\n${padding}\n  text_color = "white"\n}\n`;
     const after = before.replace('text_color = "white"', 'text_align = "center"');
     const registry = new SparkdownDocumentRegistry(["references"]);
     registry.set({ textDocument: { uri: MAIN_URI, text: before, version: 1, languageId: "sparkdown" } });
@@ -379,15 +405,15 @@ describe("the editor's readers of a define of the six kinds", () => {
   });
 
   it("a style's `image` inside `= { … }` declares the filtered image it declares inside `{ … }`", () => {
-    const block = compiled("define style.card {", '  (@hovered) { image = "ui_box:shape.action" }', "}");
-    const table = compiled("define style.card {", '  (@hovered) = { image = "ui_box:shape.action" }', "}");
+    const block = compiled("override style.card {", '  (@hovered) { image = "ui_box:shape.action" }', "}");
+    const table = compiled("override style.card {", '  (@hovered) = { image = "ui_box:shape.action" }', "}");
     const filtered = (result: ReturnType<typeof compiled>) => result.program.context?.["filteredimage"]?.["ui_box:shape.action"];
     expect(filtered(block)).toBeDefined();
     expect(filtered(table)).toEqual(filtered(block));
   });
 
   it("a style's quoted `image` picture with options declares its filtered image", () => {
-    const define = compiled("define style.card {", '  image = "ui_box:shape.action"', "}");
+    const define = compiled("override style.card {", '  image = "ui_box:shape.action"', "}");
     expect(define.program.context?.["filteredimage"]?.["ui_box:shape.action"]).toBeDefined();
   });
 });
@@ -396,41 +422,41 @@ describe("a value or line these kinds cannot read is reported, never dropped", (
   const messages = (...lines: string[]) => compiled(...lines).errors.map((e) => [e.line, e.message]);
 
   it("an unquoted hex colour reports what it reports in any define, and the compile goes on", () => {
-    const style = messages("define style.card {", "  background_color = #112233", "}");
+    const style = messages("override style.card {", "  background_color = #112233", "}");
     const character = messages("define character.hero {", "  color = #112233", "}");
-    expect(character).toEqual([[1, "Initial value must be a number, string, boolean, or reference"]]);
+    expect(character).toEqual([[1, coded("unreadable-property-value")]]);
     expect(style).toEqual(character);
   });
 
   it("a call written as a value reports the define value rule", () => {
-    expect(messages("define animation.spin {", "  rotate = scaleX(-1)", "}")).toContainEqual([1, "Initial value must be a number, string, boolean, or reference"]);
+    expect(messages("override animation.spin {", "  rotate = scaleX(-1)", "}")).toContainEqual([1, coded("unreadable-property-value")]);
   });
 
   it("a hyphenated name inside a parenthesised block reports an error on its line", () => {
-    const found = messages("define style.card {", "  (> text) {", '    text-color = "#ffd166"', "  }", "}");
+    const found = messages("override style.card {", "  (> text) {", '    text-color = "#ffd166"', "  }", "}");
     expect(found.map(([line]) => line)).toContain(2);
   });
 
   it("a rule key written without parentheses reports that a field was expected", () => {
-    expect(messages("define style.card {", '  > text { text_color = "#fff" }', "}")).toEqual([
-      [1, "Expected a field here: `key = value`, `key { … }` or `(key) { … }`."],
+    expect(messages("override style.card {", '  > text { text_color = "#fff" }', "}")).toEqual([
+      [1, coded("unread-define-line")],
     ]);
   });
 
   it("a line that is not a field reports once and adds nothing of the line", () => {
-    const result = compiled("define style.card {", '  & >> text { opacity = "0.5" }', "}");
+    const result = compiled("override style.card {", '  & >> text { opacity = "0.5" }', "}");
     expect(result.errors.map((e) => [e.line, e.message])).toEqual([
-      [1, "Expected a field here: `key = value`, `key { … }` or `(key) { … }`."],
+      [1, coded("unread-define-line")],
     ]);
     expect(result.program.context?.["style"]?.["card"]).not.toHaveProperty("text");
   });
 
   it("a computed `[…]` key reports an error where a quoted one is read as its text", () => {
-    const computed = "A key here is read as written, so a computed `[…]` key cannot be read.";
-    expect(messages("define style.card {", '  [k] = "white"', "}")).toEqual([[1, computed]]);
-    expect(messages("define style.card {", '  [k] { opacity = "0.5" }', "}")).toEqual([[1, computed]]);
+    const computed = coded("computed-config-key");
+    expect(messages("override style.card {", '  [k] = "white"', "}")).toEqual([[1, computed]]);
+    expect(messages("override style.card {", '  [k] { opacity = "0.5" }', "}")).toEqual([[1, computed]]);
     expect(messages("define theme.dusk {", '  t = { [k] = "white" }', "}")).toEqual([[1, computed]]);
-    const quoted = compiled("define style.card {", '  ["k"] = "white"', "}");
+    const quoted = compiled("override style.card {", '  ["k"] = "white"', "}");
     expect(quoted.errors).toEqual([]);
     expect(quoted.program.context?.["style"]?.["card"]).toMatchObject({ k: "white" });
   });
@@ -454,9 +480,8 @@ describe("stored properties and methods in the six config kinds", () => {
         expect(errors).toHaveLength(1);
         expect(result.errors).toHaveLength(bare.errors.length + 1);
         expect(errors[0]!.line).toBe(1);
-        const article = /^[aeiou]/.test(pair.kind) ? "An" : "A";
         expect(errors[0]!.message).toBe(
-          `${article} ${pair.kind} has no stored properties, so its fields cannot be marked \`${modifier}\`.`,
+          pair.kind === "animation" ? coded("stored-animation-field", { modifier }) : coded("stored-config-field", { kind: pair.kind, modifier }),
         );
         expect(result.program.context?.[pair.kind]?.["probe"]).toBeDefined();
         expect(result.program.context?.[pair.kind]?.["probe"]).toEqual(bare.program.context?.[pair.kind]?.["probe"]);
@@ -471,8 +496,9 @@ describe("stored properties and methods in the six config kinds", () => {
       expect(errors).toHaveLength(1);
       expect(result.errors).toHaveLength(bare.errors.length + 1);
       expect(errors[0]!.line).toBe(1);
-      expect(errors[0]!.message).toContain(pair.kind);
-      expect(errors[0]!.message).toContain("method");
+      expect(errors[0]!.message).toBe(
+        pair.kind === "animation" ? coded("method-in-animation", { method: "go" }) : coded("method-in-config-define", { kind: pair.kind, method: "go" }),
+      );
     });
   }
 });

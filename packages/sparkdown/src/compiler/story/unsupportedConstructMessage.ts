@@ -1,4 +1,6 @@
-import { CHOICE_OUTSIDE_CHOOSE_MESSAGE } from "../diagnostics/compilerDiagnostics";
+import { report, type Reported } from "../diagnostics/defineDiagnostics.ts";
+import choiceDiagnostics from "../lower/lowerers/lowerChoice.diagnostics.ts";
+import diagnostics from "./unsupportedConstructMessage.diagnostics.ts";
 
 export const FUNCTION_DIVERT = "a divert to a function";
 export const FLOW_CALL = "a call of a scene, a branch or a label";
@@ -15,10 +17,9 @@ export const REPORTED_WHERE_WRITTEN: ReadonlySet<string> = new Set([
 
 export type FlowCallPlace = "statement" | "line" | "handler" | "value";
 
-export const functionDivertMessage = (name: string): string =>
-  `A function can't be diverted to: call \`${name}\` instead, as \`& ${name}()\` on a line of its own or \`{${name}()}\` in a line.`;
+export const functionDivert = (name: string): Reported => report(diagnostics["divert-to-function"], { name });
 
-export const flowCallMessage = ({
+export const flowCall = ({
   name,
   kind,
   place,
@@ -28,39 +29,38 @@ export const flowCallMessage = ({
   kind: string;
   place: FlowCallPlace;
   takesArguments: boolean;
-}): string => {
-  const mistake = `\`${name}\` is a ${kind}, not a function`;
-  const divert = `\`-> ${name}${takesArguments ? "(…)" : ""}\` on a line of its own`;
+}): Reported => {
+  const divert = `-> ${name}${takesArguments ? "(…)" : ""}`;
   switch (place) {
     case "statement":
-      return `${mistake}: go to it with ${divert}.`;
+      return report(diagnostics["flow-called-as-statement"], { name, kind, divert });
     case "line":
-      return `${mistake}, so it gives back no value to show in a line. Go to it with ${divert}.`;
+      return report(diagnostics["flow-called-in-line"], { name, kind, divert });
     case "handler":
-      return `${mistake}, so a handler can't call it.`;
+      return report(diagnostics["flow-called-in-handler"], { name, kind });
     case "value":
-      return `${mistake}: it can't be called and gives back no value.`;
+      return report(diagnostics["flow-called-as-value"], { name, kind });
   }
 };
 
-export const unsupportedConstructMessage = (construct: string): string => {
+export const unsupportedConstruct = (construct: string): Reported => {
   switch (construct) {
     case "Choice":
-      return CHOICE_OUTSIDE_CHOOSE_MESSAGE;
+      return report(choiceDiagnostics["choice-outside-choose"]);
     case "external":
     case "ExternalDeclaration":
-      return "`external` functions are not supported: write the function in Sparkdown.";
+      return report(diagnostics["unsupported-external"]);
     case FUNCTION_DIVERT:
-      return "A function can't be diverted to: call it instead, as `& name()` on a line of its own or `{name()}` in a line.";
+      return report(diagnostics["divert-to-unnamed-function"]);
     case FLOW_CALL:
-      return "A scene, a branch or a label is not a function: it can't be called and gives back no value.";
+      return report(diagnostics["unnamed-flow-call"]);
     case "list":
-      return "The `LIST` type is not supported: use a table.";
+      return report(diagnostics["unsupported-list-type"]);
     case LABEL_CLASH:
-      return "This label has the same name as a branch or another label here: give one of them another name.";
+      return report(diagnostics["clashing-label"]);
     case "a break or continue inside a choice's body":
-      return "A `break` or `continue` can't stand in a choice's body when the loop offers the choice: the loop has ended by the time the player picks it.";
+      return report(diagnostics["exit-from-choice-body"]);
     default:
-      return "This statement cannot be compiled as it is written.";
+      return report(diagnostics["unsupported-statement"]);
   }
 };

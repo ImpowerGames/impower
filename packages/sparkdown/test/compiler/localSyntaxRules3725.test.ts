@@ -122,7 +122,7 @@ describe("migrated LocalSyntaxRule plugins (#3725)", () => {
 
   test("SELECTOR_SYNTAX validates states, @theme, and unclosed lists while skipping non-config define paren keys", () => {
     const source = [
-      "define style.card {",
+      "override style.card {",
       "  (@bogus) { color = \"red\" }",
       "  (@hovered(x)) { color = \"blue\" }",
       "  (@theme(sepia)) { color = \"green\" }",
@@ -178,7 +178,7 @@ describe("migrated LocalSyntaxRule plugins (#3725)", () => {
       expect.arrayContaining([
         coded("clear-beside-element", { element: "dialogue" }),
         coded("unread-layout-line"),
-        "Expected '=' when parsing field, got ':'",
+        coded("colon-in-field"),
       ]),
     );
   });
@@ -279,7 +279,7 @@ describe("migrated LocalSyntaxRule plugins (#3725)", () => {
   test("incremental reannotation clears a SelectorStateName diagnostic spanning @ before the node", () => {
     const registry = new SparkdownDocumentRegistry(["validations"]);
     const uri = "file:///selector.sd";
-    const before = 'define style.card {\n  (@bogus) { color = "red" }\n}\n';
+    const before = 'override style.card {\n  (@bogus) { color = "red" }\n}\n';
     registry.add({ textDocument: { uri, text: before, version: 1, languageId: "sparkdown" } });
     const collectMessages = () => {
       const messages: { from: number; to: number; message: string }[] = [];
@@ -329,7 +329,7 @@ describe("migrated LocalSyntaxRule plugins (#3725)", () => {
     const styleLineIndex = prefix.length;
     const source = [
       ...prefix,
-      'define style.card { (@hovered) { color = "red" } }',
+      'override style.card { (@hovered) { color = "red" } }',
       "var a = 1",
       "var b = 2",
       "var c = 3",

@@ -51,7 +51,7 @@ layout menu@pause {
   box.card@night
 }
 
-layout main {
+replace layout main {
   box.card@night
 }
 `;

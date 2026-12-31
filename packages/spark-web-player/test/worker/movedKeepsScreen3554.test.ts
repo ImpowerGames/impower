@@ -73,8 +73,8 @@ const OWN_LAYOUT = `replace layout stage {
     image
   }
 }
-layout main {
-  textbox {
+replace layout main {
+  talkbox {
     content #kind=title #clear {
       text
     }
@@ -96,7 +96,7 @@ layout main {
   }
 }
 
-${STORY}`;
+${STORY.replace("[[animate textbox ", "[[animate talkbox ")}`;
 
 const STORY_BEATS = [
   "A street.",
@@ -117,8 +117,8 @@ const STORY_BEATS = [
   "The last line.",
 ];
 
-const LIMITED = `layout main {
-  textbox {
+const LIMITED = `replace layout main {
+  talkbox {
     speakername #clear {
       text
     }
@@ -157,11 +157,11 @@ function shown()
   return gold
 end
 
-layout main {
+replace layout main {
   hud {
     text "Gold {${binding}}."
   }
-  textbox {
+  talkbox {
     content #kind=dialogue #clear {
       text
     }
@@ -189,8 +189,8 @@ function set_mode(v)
   return ""
 end
 
-layout main {
-  textbox {
+replace layout main {
+  talkbox {
     if mode then
       content.loud #kind=dialogue #clear {
         text
@@ -260,8 +260,8 @@ scene start
 end
 `;
 
-const DEFAULTED = `layout main {
-  textbox {
+const DEFAULTED = `replace layout main {
+  talkbox {
     content #kind=dialogue {
       text "Says:"
     }
@@ -278,8 +278,8 @@ scene start
 end
 `;
 
-const CLEARED_WORDS = `layout main {
-  textbox {
+const CLEARED_WORDS = `replace layout main {
+  talkbox {
     content #kind=action #clear {
       text
     }
@@ -307,8 +307,8 @@ replace layout stage {
     image
   }
 }
-layout main {
-  textbox {
+replace layout main {
+  talkbox {
     content #kind=dialogue #clear {
       dialogue_box {
         speakername #clear {
@@ -323,7 +323,7 @@ layout main {
       }
     }
   }
-  textbox {
+  talkbox {
     content #kind=dialogue #clear {
       text
     }
@@ -371,8 +371,8 @@ replace layout stage {
     image "BOX"
   }
 }
-layout main {
-  textbox {
+replace layout main {
+  talkbox {
     content #kind=dialogue #clear {
       text
     }
@@ -399,11 +399,11 @@ const VISITED = `function f()
   return ""
 end
 
-layout main {
+replace layout main {
   badge {
     text "{count.visits(-> f)}"
   }
-  textbox {
+  talkbox {
     content #kind=dialogue #clear {
       text
     }
@@ -429,14 +429,14 @@ scene other
 end
 `;
 
-const TEXTBOX = `  textbox {
+const TEXTBOX = `  talkbox {
     speakername #clear { text }
     content #kind=dialogue #clear { text }
     content #kind=action #clear { text }
   }`;
 
-const ANIMATED_DIALOGUE = `layout main {
-  textbox {
+const ANIMATED_DIALOGUE = `replace layout main {
+  talkbox {
     speakername #clear { text }
     content #kind=dialogue {
       image
@@ -463,7 +463,7 @@ layout other {
 replace layout stage {
   portrait { image }
 }
-layout main {
+replace layout main {
   ${TEXTBOX}
 }
 scene start
@@ -477,8 +477,8 @@ end
   {
     name: "a picture in an element whose name the player's own layouts clear",
     text: `${IMAGES}
-layout main {
-  textbox {
+replace layout main {
+  talkbox {
     speakername #clear { text }
     content #kind=dialogue {
       image
@@ -502,7 +502,7 @@ end
     text: `component note_box {
   note { text }
 }
-layout main {
+replace layout main {
   note_box
 ${TEXTBOX}
 }
@@ -516,8 +516,8 @@ end
   },
   {
     name: "own words in a child named by its class",
-    text: `layout main {
-  textbox {
+    text: `replace layout main {
+  talkbox {
     content #kind=action #clear { text }
     content #kind=title #clear { caption.text "Meanwhile" }
     subtitle #clear { outline.stroke "Meanwhile" }
@@ -534,7 +534,7 @@ end
   {
     name: "a picture beside words the line keeps",
     text: `${IMAGES}
-layout main {
+replace layout main {
   card {
     image
     text
@@ -557,7 +557,7 @@ end
 replace layout stage {
   illustration { image "MAP" }
 }
-layout main {
+replace layout main {
   ${TEXTBOX}
 }
 scene start
@@ -575,8 +575,8 @@ end
     name: "own words passed through a component's slot into another component",
     text: `component inner { slot }
 component outer { inner { slot } }
-layout main {
-  textbox {
+replace layout main {
+  talkbox {
     content #kind=action #clear { text }
     content #kind=title #clear { outer { text "Meanwhile" } }
   }
@@ -601,8 +601,8 @@ end
   },
   {
     name: "an animated element with words only whose name the player's own layouts clear",
-    text: `layout main {
-  textbox {
+    text: `replace layout main {
+  talkbox {
     speakername #clear { text }
     content #kind=dialogue { text }
     content #kind=action #clear { text }
@@ -625,7 +625,7 @@ end
 replace layout stage {
   portrait { image }
 }
-layout main {
+replace layout main {
   ${TEXTBOX}
 }
 scene start
@@ -643,8 +643,8 @@ const REBUILDING: { name: string; text: string }[] = [
   {
     name: "a component that wraps an empty content element",
     text: `component wrap { slot }
-layout main {
-  textbox { content #kind=dialogue #clear { wrap { text } } }
+replace layout main {
+  talkbox { content #kind=dialogue #clear { wrap { text } } }
 }
 scene start
   HERO: Line one.
@@ -659,7 +659,7 @@ end
   content #kind=title #clear { slot header }
   content #kind=dialogue #clear { slot body }
 }
-layout main {
+replace layout main {
   speakername #clear { text }
   frame {
     fill header { text "Default Title" }
@@ -680,8 +680,8 @@ const KEEPING: { name: string; text: string }[] = [
   {
     name: "a box with a picture of its own and words from each line",
     text: `${IMAGES}
-layout main {
-  textbox {
+replace layout main {
+  talkbox {
     content #kind=dialogue #clear {
       image "BOX"
       text
@@ -701,8 +701,8 @@ end
 replace layout stage {
   portrait #clear { image #opacity="0.9" }
 }
-layout main {
-  textbox { content #kind=dialogue #clear { text #color="white" } }
+replace layout main {
+  talkbox { content #kind=dialogue #clear { text #color="white" } }
 }
 scene start
   HERO:
@@ -718,11 +718,11 @@ end
   {
     name: "a layout that compares a value with words",
     text: `store mode = "dark"
-layout main {
+replace layout main {
   if mode == "dark" then
     badge { text "Dark" }
   end
-  textbox { content #kind=dialogue #clear { text } }
+  talkbox { content #kind=dialogue #clear { text } }
 }
 scene start
   HERO: Line one.
@@ -761,7 +761,7 @@ interface Shown {
 const contentsOf = (ui: any): Record<string, string[]> => {
   const contents: Record<string, string[]> = {};
   const visit = (el: any, at: string) => {
-    const held = ui.timeline._contents.get(el);
+    const held = ui.timeline._contents._contents.get(el);
     const hidden = ui.showing.isHidden(el) ? ["hidden"] : [];
     if (held?.size || hidden.length) {
       contents[at] = [...(held ?? []), ...hidden].sort();
@@ -999,7 +999,7 @@ describe("a click on another line of the scene (I-3554)", () => {
 
 const outlasting = (name: string) => OUTLASTING.find((kind) => kind.name === name)!;
 
-const TENSE = `layout main {
+const TENSE = `replace layout main {
 ${TEXTBOX}
 }
 scene start
@@ -1022,15 +1022,15 @@ const markTense = (game: any) => {
   ui.reveal = () => {
     reveal();
     if (previewing === tense) {
-      ui.elements.updateElement(ui.findElements("textbox")[0], { attributes: { "data-mood": "tense" } });
+      ui.elements.updateElement(ui.findElements("talkbox")[0], { attributes: { "data-mood": "tense" } });
     }
   };
 };
 
 const OWN_CHOICE = `store open = true
 
-layout main {
-  choices {
+replace layout main {
+  options {
     choice.0 {
       text "Default option"
     }
@@ -1038,7 +1038,7 @@ layout main {
       text
     }
   }
-  textbox {
+  talkbox {
     content #kind=action #clear {
       text
     }
@@ -1060,8 +1060,8 @@ scene start
 end
 `;
 
-const OWN_CLEARED = `layout main {
-  textbox {
+const OWN_CLEARED = `replace layout main {
+  talkbox {
     content #kind=action #clear {
       text
     }
@@ -1086,8 +1086,8 @@ replace layout stage {
     image "BOX"
   }
 }
-layout main {
-  textbox {
+replace layout main {
+  talkbox {
     content #kind=action #clear {
       text
     }

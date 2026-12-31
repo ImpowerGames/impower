@@ -7,7 +7,6 @@ import {
 } from "../../../inkjs/compiler/Parser/ParsedHierarchy/Expression/ObjectExpression";
 import { StringExpression } from "../../../inkjs/compiler/Parser/ParsedHierarchy/Expression/StringExpression";
 import { FunctionCall } from "../../../inkjs/compiler/Parser/ParsedHierarchy/FunctionCall";
-import { duplicateIdentifierMessage } from "../../../inkjs/compiler/Parser/ParsedHierarchy/DuplicateIdentifier";
 import { Identifier } from "../../../inkjs/compiler/Parser/ParsedHierarchy/Identifier";
 import { StructDefinition } from "../../../inkjs/compiler/Parser/ParsedHierarchy/Struct/StructDefinition";
 import { StructPropertyDefinition } from "../../../inkjs/compiler/Parser/ParsedHierarchy/Struct/StructPropertyDefinition";
@@ -35,7 +34,7 @@ import {
 import { findOwnDeclarationName, isSyntaxTrivia as isTrivia, lineTextSpan } from "../../syntax/luauTreeHelpers";
 import { bodyFieldWithoutAssignment } from "../../syntax/unassignedFields";
 import type { UnreadLines } from "../../syntax/unreadLines";
-import { DUPLICATE_NAME_CODE, type InkDiagnostic } from "../../types/diagnosticTypes";
+import type { InkDiagnostic } from "../../types/diagnosticTypes";
 import type { WrittenValue } from "../../types/definitionTypes";
 import type { SourceMetadata } from "../../types/Error";
 import type { SparkdownSyntaxNodeRef } from "../../types/documentTypes";
@@ -83,6 +82,8 @@ import { validateTypewriterBody } from "../validation/validateConfigDefineBody";
 import { validateDefineStructure, validateWholeKindDefine } from "../validation/validateDefineStructure";
 import { wrapInWeave } from "../weave/blockWrappers";
 import { identifierAt, makeSource, stampDebugMetadata } from "../weave/debugMetadata";
+import { lineNumber, report } from "../../diagnostics/defineDiagnostics.ts";
+import diagnostics from "./lowerLuauDefine.diagnostics.ts";
 
 function defineNameNode(define: SyntaxNode): SyntaxNode | null {
   const header = defineHeader(define);
@@ -387,9 +388,7 @@ function reportRepeatedKeys(properties: readonly DefineProperty[], ctx: LowerCon
       continue;
     }
     ctx.diagnostics?.push({
-      message: duplicateIdentifierMessage(name, "property", `line ${firstLine}`),
-      code: DUPLICATE_NAME_CODE,
-      severity: ErrorType.Error,
+      report: report(diagnostics["repeated-property"], { name, line: lineNumber(firstLine) }),
       source: makeSource(from, to, ctx),
       messageLinesInChunk: true,
     });
@@ -408,8 +407,9 @@ function reportInitialValues(
     if (seen.has(name)) return;
     seen.add(name);
     if (definition.expression instanceof NullExpression) return;
-    definition.GetValue((message) => {
-      ctx.diagnostics?.push({ message, severity: ErrorType.Error, source: makeSource(from, to, ctx) });
+    definition.GetValue((worded) => {
+      const source = makeSource(from, to, ctx);
+      ctx.diagnostics?.push(typeof worded === "string" ? { message: worded, severity: ErrorType.Error, source } : { report: worded, source });
     });
   });
 }

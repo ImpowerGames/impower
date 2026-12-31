@@ -2,7 +2,7 @@ import { report, type Reported } from "../../diagnostics/defineDiagnostics.ts";
 import type { BodyNode, PropValue } from "../../types/sparkleTypes";
 import { isBuiltInLineKind } from "../../syntax/contentKinds";
 import { entryTemplateWarnings, templateCallers } from "../../syntax/entryTemplates";
-import { componentUseWarnings } from "../../syntax/componentUses";
+import { componentUseProblems } from "../../syntax/componentUses";
 import { kindNamedElements } from "../../syntax/kindNames";
 import { kindPropProblems } from "../../syntax/kindProps";
 import { mainDoubles } from "../../syntax/mainDoubles";
@@ -99,7 +99,7 @@ export const COMPONENT_USES: ProjectCheck<SparkleRootKey> = {
   name: "component-uses",
   keys: sparkleRoots,
   check: (key, read) =>
-    componentUseWarnings(rootOf(read, key)?.children, sparkleRecord(read).components).map(outcomeOf),
+    componentUseProblems(rootOf(read, key)?.children, sparkleRecord(read).components).map(outcomeOf),
 };
 
 const KIND_PROP_REPORTS = { place: diagnostics["kind-prop-place"], value: diagnostics["kind-prop-value"] } as const;

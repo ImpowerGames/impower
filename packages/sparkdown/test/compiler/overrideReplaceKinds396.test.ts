@@ -324,17 +324,17 @@ describe("an unknown type checking mode", () => {
       .flat()
       .filter(({ code }) => code === "unknown-typecheck-mode")
       .map(({ range }) => range.start.line);
-  const DEFINED = 'define config.typecheck {\n  mode = "slow"\n}\n';
+  const SLOW = 'override config.typecheck {\n  mode = "slow"\n}\n';
 
   test("is reported where the last block that applies writes it", () => {
-    expect(modeLines(DEFINED)).toEqual([1]);
-    expect(modeLines(`override config.typecheck {\n  mode = "fast"\n}\n${DEFINED}`)).toEqual([1]);
-    expect(modeLines(`${DEFINED}override config.typecheck {\n  mode = "fast"\n}\n`)).toEqual([4]);
+    expect(modeLines(SLOW)).toEqual([1]);
+    expect(modeLines(`override config.typecheck {\n  mode = "fast"\n}\n${SLOW}`)).toEqual([4]);
+    expect(modeLines(`${SLOW}override config.typecheck {\n  mode = "fast"\n}\n`)).toEqual([4]);
   });
 
   test("is not reported on a header that cannot be read", () => {
-    expect(modeLines(`${DEFINED}override config.typecheck.mode {\n  mode = "fast"\n}\n`)).toEqual([1]);
-    expect(modeLines(`${DEFINED}replace config.typecheck\n`)).toEqual([1]);
+    expect(modeLines(`${SLOW}override config.typecheck.mode {\n  mode = "fast"\n}\n`)).toEqual([1]);
+    expect(modeLines(`${SLOW}replace config.typecheck\n`)).toEqual([1]);
   });
 
   const reportedIn = (main: string, other: string) => {
@@ -347,12 +347,10 @@ describe("an unknown type checking mode", () => {
   const modeBlock = (word: string, mode: string) => `${word} config.typecheck {\n  mode = "${mode}"\n}\n`;
 
   test("is not reported on a mode that a `replace` drops", () => {
-    expect(reportedIn(`${DEFINED}replace config.typecheck {\n}\n`, modeBlock("override", "fast"))).toEqual([[OTHER, 1]]);
+    expect(reportedIn(`${SLOW}replace config.typecheck {\n}\n`, modeBlock("override", "fast"))).toEqual([[OTHER, 1]]);
   });
 
   test("is reported only in the file whose block sets it", () => {
-    expect(reportedIn(modeBlock("define", "strict"), modeBlock("override", "fast"))).toEqual([[OTHER, 1]]);
-    expect(reportedIn(modeBlock("override", "fast"), modeBlock("define", "strict"))).toEqual([[MAIN_URI, 1]]);
     expect(reportedIn(modeBlock("override", "strict"), modeBlock("override", "fast"))).toEqual([[OTHER, 1]]);
     expect(reportedIn(modeBlock("override", "fast"), modeBlock("override", "strict"))).toEqual([]);
   });
@@ -573,7 +571,7 @@ end
 
   test.each(["override", "replace"])("`%s` inside a function or a method is refused and changes nothing", (word) => {
     const plain = compile(LAMP);
-    const refused = `'${word}' is a top-level declaration and cannot be written inside a function`;
+    const refused = coded("declaration-inside-body", { body: "function", declaration: word });
     for (const value of ["9", "a", "v", "{ width = a }"]) {
       for (const target of word === "override" ? ["ware.lamp", "ware"] : ["ware.lamp"]) {
         const body = ["local a = v", `${word} ${target} {`, `  price = ${value}`, "}", "return a"].map((line) => `  ${line}`);
@@ -608,8 +606,8 @@ end
       ["replace ware lamp {\n  price = 9\n}", readPast("replace ware", "replace ware.lamp")],
       ['override style button {\n  color = "red"\n}', readPast("override style", "override style.button")],
       ["override ware.lamp big {\n  price = 9\n}", readPast("override ware.lamp", "override ware.lamp")],
-      ["replace layout main big {\n  stage\n}", readPast("replace layout main", "replace layout main")],
-      ["replace layout mian big {\n  stage\n}", readPast("replace layout mian", "replace layout mian")],
+      ["replace layout main big {\n  playfield\n}", readPast("replace layout main", "replace layout main")],
+      ["replace layout mian big {\n  playfield\n}", readPast("replace layout mian", "replace layout mian")],
       ["replace ware { prise = 9 }", coded("amend-header", { kind: "ware" })],
       ["replace animation { target = 9 }", coded("amend-header", { kind: "animation" })],
       ["replace waer {\n  price = 9\n}", coded("unknown-replace-kind-with-match", { kind: "waer", match: "ware" })],
@@ -709,7 +707,7 @@ end
       expect(oneLine.reports.join(), member).not.toContain("top-level-statement");
     }
     expect(errorsOf(compile(`${LAMP}\noverride ware { @hover = 9 }\n`)).map(([, message]) => message)).toEqual([
-      expect.stringContaining("Expected a field here"),
+      coded("unread-define-line"),
     ]);
     expect((clean(`${LAMP}\noverride ware.lamp { store price = 9 }\n`).context as Tables)["ware"]!["lamp"].price).toBe(9);
   });
@@ -754,7 +752,7 @@ end
       "replace the http://{care}",
       "replace the lamp {care} // now",
       "override ware.lamp {}",
-      "replace layout main { stage }",
+      "replace layout main { playfield }",
     ])("is one misplaced declaration when a brace does: %s", (line) => {
       const [word] = line.split(" ") as [string];
       const reports = reportsOf(line);
@@ -767,6 +765,6 @@ end
 
   test("a missing brace is a warning that names the word that was written", () => {
     const program = compile(`${LAMP}\noverride ware.lamp {\n  price = 9\n`);
-    expect(messagesOf(program).some((message) => message.startsWith("This `override` is missing its closing"))).toBe(true);
+    expect(messagesOf(program)).toContain(coded("unclosed-amendment", { mode: "override", form: "override ware.lamp { … }" }));
   });
 });

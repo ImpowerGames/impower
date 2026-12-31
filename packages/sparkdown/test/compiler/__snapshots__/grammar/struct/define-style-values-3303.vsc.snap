@@ -4,7 +4,7 @@ text.source.sparkdown [0..310]
  │   ├─ punctuation.whitespace.optional.sd [6..7]: " "
  │   ├─ entity.name.type.define.kind.luau [7..12]: "style"
  │   ├─ meta.template.expression.accessor.sd [12..13]: "."
- │   ├─ entity.name.type.define.luau [13..17]: "card"
+ │   ├─ entity.name.type.define.luau [13..17]: "chip"
  │   ├─ punctuation.whitespace.optional.sd [17..18]: " "
  │   ├─ keyword.control.as.luau [18..20]: "as"
  │   ├─ punctuation.whitespace.optional.sd [20..21]: " "

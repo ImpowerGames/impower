@@ -8,7 +8,7 @@ import {
 } from "./harness/uiTestHarness";
 import { beatText } from "@impower/sparkdown/test/vmReads";
 
-const SOURCE = `define config.ui {
+const SOURCE = `override config.ui {
   layouts_initial = { }
 }
 
@@ -30,7 +30,7 @@ define style.said {
   (@hide) { opacity = 0 }
 }
 
-define style.caption {
+override style.caption {
   opacity = 1
   (@initial) { opacity = 0 }
   (@show) { transition_duration = "500ms" }
@@ -53,7 +53,7 @@ replace layout stage {
     image
   }
 }
-layout main {
+replace layout main {
   content.said #kind=dialogue #clear {
     text
   }
@@ -775,11 +775,11 @@ end
   });
 });
 
-const MENU = `define config.ui {
+const MENU = `override config.ui {
   layouts_initial = { }
 }
 
-layout main {
+replace layout main {
   content.told #kind=action #clear { text }
 }
 

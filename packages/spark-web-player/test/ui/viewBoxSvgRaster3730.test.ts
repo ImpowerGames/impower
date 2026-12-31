@@ -28,8 +28,8 @@ const SOURCE = `replace layout stage {
     image
   }
 }
-layout main {
-  textbox {
+replace layout main {
+  talkbox {
     ear {
       image
     }

@@ -54,6 +54,8 @@ pub enum Value {
     Iterator(IteratorId),
     /// A userdata, which `newproxy` makes.
     Userdata(UserdataId),
+    /// A tag that a choice's text gave, by its text, on its way to the choice that takes it. No script holds one.
+    Tag(StringId),
     /// A reference to a variable: the cell of a variable that a closure captured or a call passed by reference.
     VarPtr(CellId),
 }
@@ -75,6 +77,15 @@ impl Value {
             Self::Nil
         } else {
             self
+        }
+    }
+
+    /// The table that the value is, or `None` for a value of any other kind.
+    pub(crate) const fn as_table(self) -> Option<TableId> {
+        if let Self::Table(table) = self {
+            Some(table)
+        } else {
+            None
         }
     }
 }

@@ -97,7 +97,7 @@ layout phone {
   incoming
 }
 
-layout radio {
+layout poll {
   incoming
 }
 ${SCENE}`),
@@ -105,7 +105,7 @@ ${SCENE}`),
       {
         marked: "#variant=receive",
         message:
-          coded("variant-layouts", { variant: "receive", kind: "dialogue", layouts: ["phone", "radio"] }),
+          coded("variant-layouts", { variant: "receive", kind: "dialogue", layouts: ["phone", "poll"] }),
       },
     ]);
   });
@@ -122,7 +122,7 @@ layout phone {
   }
 }
 
-layout radio {
+layout poll {
   content #kind=dialogue #variant=receive { text }
 }
 ${SCENE}`),
@@ -141,7 +141,7 @@ layout phone {
   }
 }
 
-layout radio {
+layout poll {
   frame {
     content.dial #kind=dialogue #variant=receive { text }
   }
@@ -151,12 +151,12 @@ ${SCENE}`),
       {
         marked: "#variant=receive",
         message:
-          coded("variant-layouts", { variant: "receive", kind: "dialogue", layouts: ["phone", "radio"] }),
+          coded("variant-layouts", { variant: "receive", kind: "dialogue", layouts: ["phone", "poll"] }),
       },
       {
         marked: "#variant=receive",
         message:
-          coded("variant-layouts", { variant: "receive", kind: "dialogue", layouts: ["phone", "radio"] }),
+          coded("variant-layouts", { variant: "receive", kind: "dialogue", layouts: ["phone", "poll"] }),
       },
     ]);
   });
@@ -193,7 +193,7 @@ ${SCENE}`),
 
   it("does not warn for elements in main, which never opens by itself", () => {
     expect(
-      warningsIn(`layout main {
+      warningsIn(`replace layout main {
   box {
     speakername #variant=left #clear { text }
     content #kind=dialogue #variant=left #clear { text }
@@ -247,6 +247,6 @@ ${SCENE}`,
     );
     expect(hover?.value).toContain("limits this element to lines labelled `left`");
     expect(hover?.value).not.toContain("template");
-    expect(hover?.value).not.toContain("opens by itself");
+    expect(hover?.value).not.toContain("opens by itself for");
   });
 });

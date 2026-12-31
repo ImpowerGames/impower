@@ -1,7 +1,7 @@
-define style {
+override style {
   corner = "4px"
 }
-define style.card { corner = "12px" }
+override style.card { corner = "12px" }
 define animation.fade { duration = "0.3s" }
 define theme.dark { corner = "12px" }
 define framing.close { zoom = "1.2" }

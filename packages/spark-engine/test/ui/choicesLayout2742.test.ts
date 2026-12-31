@@ -105,7 +105,7 @@ end
 
 describe("a menu shows in its own choices layout (I-2742)", () => {
   test("choices opens beside the question's box, which keeps its line, and closes on a pick", async () => {
-    const h = await play(`define style.textbox {
+    const h = await play(`override style.textbox {
   (@showing(choices)) {
     opacity = 0.9
   }
@@ -147,15 +147,15 @@ ${QUESTION}`);
   });
 
   test("a captioned menu shows its options in an author's own choices layout", async () => {
-    const h = await play(`layout choices {
-  choices {
+    const h = await play(`replace layout choices {
+  choices_part {
     choice.0 #clear { text }
     choice.1 #clear { text }
     choice.2 #clear { text }
   }
 }
 
-define style.choices {
+override style.choices {
   transition = "opacity 0.2s"
   (@initial) { opacity = 0 }
   (@hide) { opacity = 0 }
@@ -171,14 +171,14 @@ ${CAPTIONED}`);
   test("a pick leaves the option buttons on screen and written while choices plays its @hide", async () => {
     const h = createHarness(
       `${DEFS}
-layout choices {
-  choices {
+replace layout choices {
+  choices_part {
     choice.0 #clear { text }
     choice.1 #clear { text }
   }
 }
 
-define style.choices {
+override style.choices {
   transition = "opacity 0.2s"
   (@initial) { opacity = 0 }
   (@hide) { opacity = 0 }
@@ -484,7 +484,7 @@ ${MENU}`);
   });
 
   test("a project whose own main holds the option buttons keeps its menu there", async () => {
-    const h = await play(`layout main {
+    const h = await play(`replace layout main {
   content #kind=dialogue #clear { text }
   choice.0 #clear { text }
   choice.1 #clear { text }

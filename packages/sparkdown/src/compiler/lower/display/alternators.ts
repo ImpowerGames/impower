@@ -14,7 +14,10 @@ import {
 } from "../../../inkjs/compiler/Parser/ParsedHierarchy/Tag";
 import { Text } from "../../../inkjs/compiler/Parser/ParsedHierarchy/Text";
 import { TunnelOnwards } from "../../../inkjs/compiler/Parser/ParsedHierarchy/TunnelOnwards";
-import { ErrorType } from "../../types/Error";
+import { report, reportUpstream, type Reported } from "../../diagnostics/defineDiagnostics.ts";
+import { LOWERING_CODE } from "../../types/diagnosticTypes";
+import { isReportedAt } from "../weave/debugMetadata";
+import diagnostics from "./alternators.diagnostics.ts";
 import {
   ALTERNATOR_CANDIDATES,
   alternatorHeadNodes,
@@ -22,6 +25,7 @@ import {
   STORY_ALTERNATORS,
 } from "../../syntax/alternators";
 import { findChildByName } from "../../syntax/cstTraversal";
+import { findWithin } from "../../syntax/declarations";
 import { LUAU_BLOCKS } from "../../syntax/localScopes";
 import { isTrivia } from "../../syntax/luauTreeHelpers";
 import {
@@ -193,6 +197,7 @@ const ARM_VALUES = nodeNameSet([
   "LuauBoolean",
   "LuauNil",
   "LuauRegexLiteral",
+  "LuauPictureReference",
   "LuauStoryTextLiteral",
   "LuauDoubleQuotedString",
   "LuauSingleQuotedString",
@@ -335,9 +340,13 @@ function lowerArmElement(
   lowerStoryArmPart(part, current, armNodes, ctx);
 }
 
+const followsBareAttributes = (node: SyntaxNode, last: SyntaxNode | undefined): boolean =>
+  last?.name === "LuauFunctionAttributes" && last.to === node.from && !findWithin(last, "LuauFunctionDefinition");
+
 function readsAsArmStatement(node: SyntaxNode, last: SyntaxNode | undefined, ctx: LowerContext): boolean {
   if (node.name === STATEMENT_SEPARATOR) return last !== undefined && last.from === node.prevSibling?.from;
-  return isArmStatement(node) && !declaresOutsideLuau(node, (from, to) => ctx.read(from, to));
+  if (!isArmStatement(node)) return false;
+  return followsBareAttributes(node, last) || !declaresOutsideLuau(node, (from, to) => ctx.read(from, to));
 }
 
 function declaresOutsideBlocks(node: SyntaxNode): boolean {
@@ -574,7 +583,7 @@ const isInLoop = (ctx: LowerContext): boolean => (ctx.loopStack?.length ?? 0) > 
 function visitArmExits(
   root: AstNode,
   entersAlternators: boolean,
-  report: (exit: AstNode, keyword: string) => void,
+  onExit: (exit: AstNode, keyword: string) => void,
 ): void {
   const run = new Set<AstNode>();
   const walk = (node: AstNode, loops: number) => {
@@ -591,7 +600,7 @@ function visitArmExits(
           return false;
         }
         const keyword = EXIT_KEYWORDS.get(inner.constructor);
-        if (keyword && (keyword === "return" || loops === 0)) report(inner, keyword);
+        if (keyword && (keyword === "return" || loops === 0)) onExit(inner, keyword);
         const runs = entersAlternators && armRunAlternator(inner);
         if (runs) run.add(runs);
         return !isAlternatorExpr(inner) || run.has(inner);
@@ -601,22 +610,21 @@ function visitArmExits(
   walk(root, 0);
 }
 
-function reportExit(exit: AstNode, keyword: string, message: string, ctx: LowerContext): void {
+function reportExit(exit: AstNode, keyword: string, reported: Reported, ctx: LowerContext): void {
   const from = offsetAt(exit.location.begin, ctx);
-  ctx.diagnostics?.push({ message, severity: ErrorType.Error, source: makeSource(from, from + keyword.length, ctx) });
+  ctx.diagnostics?.push({ report: reported, source: makeSource(from, from + keyword.length, ctx) });
 }
 
 function reportArmExits(root: AstNode, ctx: LowerContext): void {
   visitArmExits(root, true, (exit, keyword) => {
     if (keyword !== "return" && !isInLoop(ctx)) return;
-    const message = "`" + keyword + "` cannot leave an arm of an alternator used as a value; write the alternator as a statement";
-    reportExit(exit, keyword, message, ctx);
+    reportExit(exit, keyword, report(diagnostics["exit-from-valued-arm"], { keyword }), ctx);
   });
 }
 
 function reportExitsOutsideLoop(root: AstNode, ctx: LowerContext): void {
   visitArmExits(root, false, (exit, keyword) => {
-    if (keyword !== "return") reportExit(exit, keyword, `${keyword} statement must be inside a loop`, ctx);
+    if (keyword !== "return") reportExit(exit, keyword, reportUpstream(LOWERING_CODE, "error", `${keyword} statement must be inside a loop`), ctx);
   });
 }
 
@@ -698,7 +706,7 @@ function reportUnreadArm(arm: ReadArm, ctx: LowerContext, diverts?: ReadonlySet<
 }
 
 export function reportNestedAlternators(root: AstNode, ctx: LowerContext): void {
-  const report = (expr: AstExpr) => {
+  const reportNested = (expr: AstExpr) => {
     if (!isAlternatorExpr(expr)) return true;
     reportAlternatorHead(expr, ctx);
     for (const arm of expr.arms) reportReadArm(arm, ctx);
@@ -706,8 +714,8 @@ export function reportNestedAlternators(root: AstNode, ctx: LowerContext): void 
   };
   visitAst(root, {
     visit: () => true,
-    visitSparkdownSequentialAlternator: report,
-    visitSparkdownConditionalAlternator: report,
+    visitSparkdownSequentialAlternator: reportNested,
+    visitSparkdownConditionalAlternator: reportNested,
   });
 }
 
@@ -738,18 +746,12 @@ function reportValueBeforeArms(alternator: SyntaxNode, head: readonly SyntaxNode
   const keywords = (begin ? getDescendents("LuauControlKeyword", begin) : [])
     .filter((k) => k.to <= nodes[0]!.from)
     .map((k) => ctx.read(k.from, k.to).trim());
-  const message = `A \`${keywords.join(" ") || "queue"}\` takes no value before its first \`|\`; write its arms as \`| ...\``;
+  const reported = report(diagnostics["value-before-arms"], { alternator: keywords.join(" ") || "queue" });
   const source = statementSource(
     { from: nodes[0]!.from, to: nodes[nodes.length - 1]!.to },
     ctx,
   );
-  const reported = ctx.diagnostics?.some(
-    (d) =>
-      d.message === message &&
-      d.source?.startLineNumber === source.startLineNumber &&
-      d.source?.startCharacterNumber === source.startCharacterNumber,
-  );
-  if (!reported) ctx.diagnostics?.push({ message, severity: ErrorType.Error, source });
+  if (!isReportedAt(reported, source, ctx)) ctx.diagnostics?.push({ report: reported, source });
 }
 
 function storyHeadNodes(alternator: SyntaxNode): SyntaxNode[] {

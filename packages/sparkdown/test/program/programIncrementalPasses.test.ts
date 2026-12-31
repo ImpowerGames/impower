@@ -2,7 +2,6 @@ import { describe, expect, it } from "vitest";
 import { buildBeatsFixture } from "../../../../scripts/bench/preview-fixture.mjs";
 import type { SparkdownCompiler } from "../../src/compiler/SparkdownCompiler";
 import type { SparkProgram } from "../../src/compiler/types/programTypes";
-import { unsupportedConstructMessage } from "../../src/compiler/story/unsupportedConstructMessage";
 import { Divert } from "../../src/inkjs/compiler/Parser/ParsedHierarchy/Divert/Divert";
 import { ChunkStore, type FlowSource } from "../../src/program/ChunkStore";
 import type { ProgramEmitter } from "../../src/program/ProgramEmitter";
@@ -25,7 +24,7 @@ import {
   storyBeats,
 } from "./programHarness";
 import { REDEFINITION_CODES } from "../../src/compiler/validators/statement/redefinitions";
-import { isCoded, reportText } from "../reportText";
+import { coded, isCoded, reportText } from "../reportText";
 
 const CHARACTERS = "inmemory:///scripts/characters.sd";
 
@@ -1009,7 +1008,7 @@ describe("a construct the program cannot compile, written and removed by edits",
       s.edit(find, replace);
       if (!s.program.chunks) {
         const line = s.text.split("\n").findIndex((l) => l.includes("LIST_RANDOM"));
-        expect(errorsOf(s.program)).toContainEqual([line, unsupportedConstructMessage("list")]);
+        expect(errorsOf(s.program)).toContainEqual([line, coded("unsupported-list-type")]);
         outcomes.push("error");
       } else {
         expect(describeRoot(s.root)).toEqual(describeRoot(cold({ [MAIN_URI]: s.text }).chunks!));
@@ -1081,7 +1080,7 @@ describe("a construct the program cannot compile, written and removed by edits",
       programCompiler({ [MAIN_URI]: `${text}\n${unused}` }, { seedBuiltinsIntoStory: true }).compile(),
     ).program;
     expect(listed.chunks).toBeUndefined();
-    expect(errorsOf(listed)).toContainEqual([8, unsupportedConstructMessage("list")]);
+    expect(errorsOf(listed)).toContainEqual([8, coded("unsupported-list-type")]);
   });
 });
 

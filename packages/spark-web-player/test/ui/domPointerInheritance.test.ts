@@ -80,15 +80,15 @@ spark-web-player #viewport, spark-web-player #game { position: relative; width: 
 
 describe("builtin pointer-events inheritance", () => {
   test("display primitives, cutscenevideo, option, stroke, screen, and fileinput drop obsolete pointer-events rules", async () => {
-    const { h, css } = await renderHarness(`layout main {
+    const { h, css } = await renderHarness(`replace layout main {
   text "Plain"
   stroke "Outline"
   image
   mask
-  dropdown #disabled=true {
+  select #disabled=true {
     option "A"
   }
-  input.fileinput #type="file" #disabled=true
+  fileinput #disabled=true
 }
 `);
     const styles = (h.game.context as any)?.style;
@@ -97,10 +97,14 @@ describe("builtin pointer-events inheritance", () => {
     expect(styles?.text?.pointer_events).toBeUndefined();
     expect(styles?.image?.pointer_events).toBeUndefined();
     expect(styles?.mask?.pointer_events).toBeUndefined();
-    expect(styles?.cutscenevideo?.pointer_events).toBeUndefined();
-    expect(styles?.cutscene?.pointer_events).toBe("auto");
+    const cutscene = styles?.layouts?.[":has(> * > &) > cutscene"];
+    expect(cutscene?.["> cutscenevideo"]).toBeDefined();
+    expect(cutscene?.["> cutscenevideo"]?.pointer_events).toBeUndefined();
+    expect(cutscene?.pointer_events).toBe("auto");
+    expect(styles?.curtain?.[">> screen"]).toBeDefined();
+    expect(styles?.curtain?.[">> screen"]?.pointer_events).toBeUndefined();
 
-    for (const sel of [".text", ".image", ".mask", ".cutscenevideo", ".stroke", ".screen", ".fileinput"]) {
+    for (const sel of [".text", ".image", ".mask", ".stroke", ".fileinput"]) {
       const block = ruleBlock(css, sel);
       expect(block, sel).toBeDefined();
       expect(block, sel).not.toMatch(/pointer-events:/);
@@ -112,7 +116,7 @@ describe("builtin pointer-events inheritance", () => {
   });
 
   test("labelled-input widget styles declare pointer-events: auto once at the root and rely on inheritance", async () => {
-    const { css } = await renderHarness(`layout main {
+    const { css } = await renderHarness(`replace layout main {
   column {
     checkbox "C"
     input "I"
@@ -157,10 +161,10 @@ layout hud {
     stroke.plain_stroke "S"
     stroke.handled_stroke "S" @click={ n = n + 1 }
     screen.handled_screen @click={ n = n + 1 }
-    dropdown.disabled_dropdown #disabled=true {
+    select.disabled_dropdown #disabled=true {
       option "Disabled opt"
     }
-    dropdown.enabled_dropdown {
+    select.enabled_dropdown {
       option "Enabled opt"
     }
   }
@@ -245,7 +249,7 @@ store n = 50
 define style.locked {
   interactable = false
 }
-layout main {
+replace layout main {
   column {
     checkbox.prop_lock_checkbox "PL" #interactable=false #tooltip="Tip" @change={ v = event.checked }
     checkbox.class_lock_checkbox.locked "CL" #tooltip="Tip" @change={ v = event.checked }
@@ -259,7 +263,7 @@ layout main {
     input.open_input "Open" @change={ s = event.value }
     input.bare_input @change={ s = event.value }
     input.disabled_bare_input #disabled=true
-    input.fileinput.disabled_file_input #type="file" #disabled=true
+    fileinput.disabled_file_input #disabled=true
 
     radio.prop_lock_radio "PL" #interactable=false #tooltip="Tip" @change={ v = event.checked }
     radio.class_lock_radio.locked "CL" #tooltip="Tip" @change={ v = event.checked }
