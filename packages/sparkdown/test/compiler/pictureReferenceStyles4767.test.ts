@@ -292,4 +292,26 @@ describe("an override with a reference replaces what the field held in the runni
       }
     },
   );
+
+  const pictures = ["paper", "ui_box:shape.action"];
+  test.each(
+    fields.flatMap(([kind, held]) =>
+      ["const", "store"].flatMap((store) => pictures.map((picture) => ({ kind, held, store, picture }))),
+    ),
+  )(
+    "`$held` over `$kind`, in a definition that a `$store` field holds, with $picture",
+    ({ kind, held, store, picture }) => {
+      const looks = lines("define look {", `  a: any = ${kind}`, "}", "define look.base {", `  ${held}`, "}");
+      const holder = lines("define hold {", `  ${store === "store" ? "store " : ""}slot: any = look.base`, "}", "define hold.it {", "  slot = look.base", "}");
+      const given = lines("override hold.it {", "  slot {", `    a = image.${picture}`, "  }", "}");
+      const program = compile(FRAMED + looks + holder + given + SCENE);
+      expect(program.diagnostics?.[uri] ?? []).toEqual([]);
+      const written = { $type: picture.includes(":") ? "filteredimage" : "image", $name: picture };
+      for (const tables of [program.context, buildDefinesContext(heldBy(program))]) {
+        expect(tables?.["hold"]?.["it"].slot.a).toEqual(written);
+      }
+      const { vm } = STORY_VM_BACKEND.create(program.chunks!, fixedHost());
+      expect(vm.defineOf(["hold", "it", "slot", "a"])).toEqual({ ok: false, failure: { kind: "notDefined" } });
+    },
+  );
 });

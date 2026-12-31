@@ -155,9 +155,12 @@ fn yield_schemes(heap: &Heap, base: &Properties, given: &Properties, result: &mu
         property_name(&key)
     };
     let is_scheme = |key: Value| bytes(heap, key).starts_with(SCHEME);
-    let valued = given.iter().filter(|(key, value)| {
-        !bytes(heap, *key).starts_with(b"$") && !matches!(value, Property::Block(_))
-    });
+    let is_block = |value: &Property| {
+        matches!(value, Property::Block(block) if !names_definition(heap, block))
+    };
+    let valued = given
+        .iter()
+        .filter(|(key, value)| !bytes(heap, *key).starts_with(b"$") && !is_block(value));
     let valued: Vec<String> = valued.map(|(key, _)| name(*key)).collect();
     for (key, scheme) in base.iter().filter(|(key, _)| is_scheme(*key)) {
         let Property::Block(scheme) = scheme else {
@@ -486,6 +489,23 @@ mod tests {
         let style = joined(&heap, &base, &given);
 
         let expected = [&b"text-color"[..], b"textColor", b"@theme(dark)", b"gap"];
+        assert_eq!(names(&heap, &style), expected.map(<[u8]>::to_vec));
+    }
+
+    #[test]
+    fn a_property_given_the_name_of_a_picture_leaves_the_scheme_variants_too() {
+        let mut heap = Heap::new();
+        let scheme = Value::String(heap.intern(b"@theme(dark)"));
+        let variant = valued(&mut heap, &["image"], 20.0);
+        let mut base = valued(&mut heap, &["image"], 0.0);
+        base.push((scheme, Property::Block(variant)));
+        let image = base[0].0;
+        let picture = valued(&mut heap, &["$type", "$name"], 10.0);
+        let given = [(image, Property::Block(picture))].to_vec();
+
+        let style = joined(&heap, &base, &given);
+
+        let expected = [&b"image"[..], b"$type", b"$name"];
         assert_eq!(names(&heap, &style), expected.map(<[u8]>::to_vec));
     }
 }

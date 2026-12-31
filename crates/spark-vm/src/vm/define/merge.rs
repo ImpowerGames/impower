@@ -384,7 +384,7 @@ impl Story {
         let fields = self.written_fields(held);
         let stated = self.heap.own_entries(table);
         let is_reference = earlier == Some(value);
-        let is_whole = amending == Amending::Replaces || self.heap.as_record(value).is_none();
+        let is_whole = amending == Amending::Replaces || self.heap.as_joined(value).is_none();
         if is_whole && (is_reference || fields.len() != stated.len()) {
             return false;
         }

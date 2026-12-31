@@ -342,7 +342,7 @@ impl Story {
             let held = self.heap.held(changes, key).unwrap_or(Value::Nil);
             let stated = self
                 .heap
-                .as_record(value)
+                .as_joined(value)
                 .filter(|_| self.is_written(value));
             let (Some(stated), Some(held)) = (stated, self.heap.as_mergeable(held)) else {
                 self.hold(changes, key, value);
@@ -662,7 +662,7 @@ impl Story {
         let (key, value) = field;
         let change = self.change_at(holder, key, value);
         let stated = change.map_or(value, |change| Value::Table(change.stated));
-        let Some(stated) = self.heap.as_record(stated) else {
+        let Some(stated) = self.heap.as_joined(stated) else {
             return;
         };
         let held = above.and_then(|above| self.heap.field(above, key));

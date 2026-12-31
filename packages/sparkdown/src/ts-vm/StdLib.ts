@@ -2255,7 +2255,7 @@ function inheritChanges(changes: ObjectValue, own: ObjectValue, from: Inheritanc
     const place = { root, path: [...path, key] };
     const held = changes.value!.get(key);
     const definition = held instanceof ObjectValue ? definitionNamedBy(held) : null;
-    const isFilled = isRecordTable(value) && isWrittenInPlace(value) && isMergeable(held) && (definition || !held.metatable);
+    const isFilled = isJoinedTable(value) && isWrittenInPlace(value) && isMergeable(held) && (definition || !held.metatable);
     if (!isFilled) {
       changes.value!.set(key, value);
     } else if (definition) {
@@ -2322,7 +2322,7 @@ function inheritBlocks(
     }
     const change = definitions.changeAt(holder, key, value);
     const stated = change?.stated ?? value;
-    if (!isRecordTable(stated)) continue;
+    if (!isJoinedTable(stated)) continue;
     const field = above && fieldOf(above, key);
     const held = isMergeable(field) && field !== stated ? field : null;
     if (change && change.held === held && isDefinition(held) && isStored(key)) continue;
@@ -2603,7 +2603,7 @@ function newRecord(fields: ObjectValue, stated: ObjectValue, inherited: ObjectVa
   return record;
 }
 
-const isPlainRecord = (value: AbstractValue): value is ObjectValue => isJoinedTable(value) && !value.metatable;
+const isPlainRecord = (value: AbstractValue): value is ObjectValue => isRecordTable(value) && !value.metatable;
 
 const isChangedDefinition = (value: AbstractValue | undefined): boolean =>
   value instanceof ObjectValue && !isDefinition(value) && definitionNamedBy(value) !== null;
@@ -2848,7 +2848,7 @@ function holdsWritten(
   if ((held.metatable && !isBlock(held)) || value.metatable) return false;
   const fields = writtenFields(held);
   const isReference = value === earlier;
-  const isWhole = replaces || !isRecordTable(value);
+  const isWhole = replaces || !isJoinedTable(value);
   if (isWhole && (isReference || fields.size !== value.value!.size)) return false;
   const written = isPlainTable(earlier) ? earlier.value : null;
   return [...value.value!].every(([key, entry]) => {

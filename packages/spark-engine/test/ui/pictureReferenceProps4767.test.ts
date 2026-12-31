@@ -31,6 +31,20 @@ define look.base {
 override look.base {
   art = image.ui_box:shape.action
 }
+define look.plain {
+  art = image.framed
+}
+define card {
+  face: any = look.plain
+}
+define card.base {
+  face = look.plain
+}
+override card.base {
+  face {
+    art = image.mia:face.sad
+  }
+}
 store sad = false
 store shown = image.ui_box:shape.action
 `;
@@ -112,6 +126,11 @@ describe("a picture given to an inline prop is drawn (I-4767)", () => {
   test("a live value draws the picture an override gave it, not the one it held", async () => {
     const h = await open("panel #background_image={look.base.art}");
     expect(styleSent(h, "panel", "background_image").map(layersDrawn)).toEqual([["shape.action"]]);
+  });
+
+  test("a live value draws the picture an override gave a definition that another holds", async () => {
+    const h = await open("panel #background_image={card.base.face.art}");
+    expect(styleSent(h, "panel", "background_image").map(layersDrawn)).toEqual([["face.sad"]]);
   });
 
   test("an `image` reference sends the picture's name, with its options", async () => {

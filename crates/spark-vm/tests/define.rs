@@ -348,6 +348,32 @@ mod define {
     }
 
     #[test]
+    fn an_override_with_the_name_of_a_picture_replaces_a_field_of_a_held_definition() {
+        let picture = Table(vec![("$type", Text("image")), ("$name", Text("paper"))]);
+        let mut code = read(&["hero", "bob", "tool"]);
+        code.extend([Code::str("art"), Code::Index, Code::str("src")]);
+        code.extend([Code::Index, Code::Return]);
+        let mut vm = vm(
+            vec![
+                define("image", "", "", &[]),
+                define("frame", "image", "", &[("src", Text("frame.png"))]),
+                define("item", "", "", &[]),
+                define("axe", "item", "", &[("art", Definition("image", "frame"))]),
+                define("hero", "", "", &[("tool", Definition("item", "axe"))]),
+                define("bob", "hero", "", &[("tool", Definition("item", "axe"))]),
+                amend("bob", "hero", &[("tool", Table(vec![("art", picture)]))]),
+            ],
+            vec![Function::named("src").body(&code)],
+        );
+
+        assert_eq!(
+            vm.define_of("hero", &["bob", "tool", "art"]),
+            Err(DefineError::NotDefined)
+        );
+        assert_eq!(vm.call("src", &[]).unwrap().values, [SurfaceValue::Nil]);
+    }
+
+    #[test]
     fn a_clone_of_a_changed_definition_keeps_the_fields_that_an_override_cleared() {
         let mut declarations = bob_with_a_changed_axe();
         declarations.push(amend(
