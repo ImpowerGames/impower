@@ -72,6 +72,10 @@ describe("formatting a declaration in the body of an option", () => {
     },
   );
 
+  test.each(DECLARATIONS)("keeps %s in an option that stands in a scene without a menu", (_, lines) => {
+    expectFormat(text("scene s", "  * Go", "    Hi.", ...lines.map((line) => `    ${line}`), "    After.", "end"));
+  });
+
   test("leaves a branch out of the option above it", () => {
     expectFormat(text("scene s", "  * Go", "    Hi.", "  branch b", "    There.", "  end", "end"));
   });
