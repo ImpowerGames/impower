@@ -22,7 +22,7 @@ Any other repository there keeps the directory, and the row says why, unless it 
 A session that works on Git tooling makes throwaway repositories. In the same directories, one does not keep the directory, whatever commits, uncommitted files, linked worktrees or bare or separate Git directory it has, when all of this holds:
 
 - **It is all inside the directory**, links followed: its Git directory, its checkout, every linked worktree on its record, present or gone, and any repository it borrows objects from. The main checkout borrows no objects from the directory.
-- **It has no address outside it:** no remote, push address or branch setting names a network address or a path outside the directory.
+- **It has no address outside it:** no remote, push address or branch setting names a network address, a path outside the directory, or an address that a `url.<base>.insteadOf` or `pushInsteadOf` setting rewrites, the user's own settings included.
 - **It is unrelated to this project:** the main checkout's repository has none of its commits, and none of their parents. Every commit in its object store counts, so also those only a reflog, the stash or nothing at all names. A history that is cut off, as in a shallow clone, cannot show this and keeps the directory, and so does a main checkout that is itself shallow.
 
 A checkout whose `.git` is a file or a link goes by the repository it leads to. The check reads objects, refs, reflogs and the configuration, and runs no filter or hook of the repository. A repository whose configuration includes another file or turns on per-worktree configuration keeps the directory, and so does one where any of this cannot be read or times out.

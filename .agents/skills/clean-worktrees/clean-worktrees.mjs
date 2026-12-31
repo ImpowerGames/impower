@@ -511,7 +511,9 @@ function isNamedIn(dir, gitDir, deps) {
     const at = pending.pop();
     for (const entry of (deps.readEntries ?? liveDeps.readEntries)(at)) {
       if (entry.isDirectory()) pending.push(path.join(at, entry.name));
-      else if (entry.name.toLowerCase() === ".git" && entry.isFile()) {
+      else if (entry.name.toLowerCase() === ".git" && entry.isSymbolicLink()) {
+        if (samePath(physicalPath(path.join(at, entry.name), deps), physicalPath(gitDir, deps))) return true;
+      } else if (entry.name.toLowerCase() === ".git" && entry.isFile()) {
         const named = /^gitdir:\s*(.+?)\s*$/m.exec((deps.readFile ?? liveDeps.readFile)(path.join(at, entry.name)))?.[1];
         if (named && samePath(physicalPath(path.resolve(at, named), deps), physicalPath(gitDir, deps))) return true;
       }
@@ -2045,7 +2047,7 @@ function ownWork(repo, dir, ctx, deps) {
 
 const READS_ELSEWHERE = /^(?:extensions\.worktreeconfig|include(?:if)?\..*path)$/i;
 const NAMES_REMOTE = /^(?:remote\.[^]*\.(?:push)?url|remote\.pushdefault|branch\.[^]*\.(?:push)?remote)$/i;
-const isRemoteAddress = (url) => isNetworkUrl(url) || /^~/.test(url) || (/^[a-z][a-z0-9+.-]+:(?:\/\/|:)/i.test(url) && !/^file:\/\//i.test(url));
+const isLocalAddress = (url) => /^file:\/\//i.test(url) || (process.platform === "win32" && /^[a-z]:[/\\]/i.test(url)) || !/^(?:~|[^/\\]*:)/.test(url);
 
 function testRepositoryReason(store, { repos, links }, dir, ctx, deps) {
   if (deps.exists(path.join(store, "reftable"))) return "its reflog is in a format this tool does not read";
@@ -2075,9 +2077,14 @@ function testRepositoryReason(store, { repos, links }, dir, ctx, deps) {
   });
   const elsewhere = settings.find(({ key }) => READS_ELSEWHERE.test(key));
   if (elsewhere) return `its configuration sets ${elsewhere.key}, which can point git at other files`;
+  const addresses = settings.filter((s) => NAMES_REMOTE.test(s.key));
+  const rewrites = addresses.length ? deps.exec("git", ["--git-dir", store, "config", "-z", "--get-regexp", "^url[.].*[.](push)?insteadof$"], store, OWN_WORK_TIMEOUT_MS) : { status: 1, out: "", err: "" };
+  if (![0, 1].includes(rewrites.status) || rewrites.err) die(`the addresses git rewrites could not be read (${(rewrites.err || rewrites.out || "no answer in time").split("\n")[0]})`);
+  const prefixes = rewrites.out.split("\0").filter(Boolean).map((entry) => entry.slice(entry.indexOf("\n") + 1));
   const bases = [store, ...(path.basename(store).toLowerCase() === ".git" ? [path.dirname(store)] : []), ...repos];
-  for (const { key, value } of settings.filter((s) => NAMES_REMOTE.test(s.key))) {
-    if (isRemoteAddress(value)) return `its ${key} is a network address`;
+  for (const { key, value } of addresses) {
+    if (prefixes.some((prefix) => value.startsWith(prefix))) return `its ${key} is an address that git rewrites to another one`;
+    if (!isLocalAddress(value)) return `its ${key} is a network address`;
     const local = /^file:\/\//i.test(value) ? fileURLToPath(value) : value;
     const outside = bases.map((from) => path.resolve(from, local)).find((p) => leadsOut(p, dir, deps));
     if (outside) return `its ${key} is ${outside}, outside the folder`;
@@ -2147,9 +2154,10 @@ function ownWorkReason(dir, { repos, stores, links }, ctx, deps) {
     });
     if (!why) continue;
     if (!isDirectory) return `it holds a .git at ${repo}, and ${why}; ${byHand}`;
+    if (borrowed) return `it holds a .git at ${repo}, and ${borrowed}; ${byHand}`;
     let work;
     try {
-      work = borrowed ? "whose objects the main checkout borrows" : ownWork(repo, dir, ctx, deps);
+      work = ownWork(repo, dir, ctx, deps);
     } catch (err) {
       work = `and ${err instanceof Refusal ? err.message : `it could not be read (${err.code ?? err.message})`}`;
     }

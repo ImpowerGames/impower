@@ -210,8 +210,22 @@ try {
     ["a push address on the network", /its remote\.far\.pushurl is a network address/, "remote.far.pushurl", "git@example.invalid:acme/other.git"],
     ["a remote through a helper program", /its remote\.far\.url is a network address/, "remote.far.url", "s3://bucket/other"],
     ["a branch that follows a network address", /its branch\.main\.remote is a network address/, "branch.main.remote", "https://example.invalid/acme/other.git"],
+    ["a network address in brackets", /its remote\.far\.url is a network address/, "remote.far.url", "[::1]:acme/other.git"],
+    ["a remote through a helper with a one-letter name", /its remote\.far\.url is a network address/, "remote.far.url", "x::other"],
+    ["an address the user's settings rewrite", /its remote\.far\.url is an address that git rewrites/, "remote.far.url", "shortcut/other.git"],
     ["settings read from another file", /its configuration sets include\.path/, "include.path", "../more"],
   ]) own(`a test repository with ${name}`, phrase, (dir) => git(init(path.join(dir, "a")), "config", ...settings));
+  for (const rule of ["insteadOf", "pushInsteadOf"]) own(`a test repository with an address its own ${rule} rewrites`, /its remote\.far\.url is an address that git rewrites/, (dir) => {
+    const repo = init(path.join(dir, "a"));
+    git(repo, "config", `url.https://secret@example.invalid/.${rule}`, "upstream/");
+    git(repo, "config", "remote.far.url", "upstream/other.git");
+  });
+  own("a test repository whose .git is a link inside the folder", null, (dir) => {
+    const repo = init(path.join(dir, "a"));
+    fs.renameSync(path.join(repo, ".git"), path.join(dir, "store.git"));
+    fs.symlinkSync(path.join(dir, "store.git"), path.join(repo, ".git"), "junction");
+  });
+  own("a test repository that borrows from a path in quotes", /which objects .* borrows could not be read/, (dir) => fs.writeFileSync(path.join(init(path.join(dir, "a")), ".git", "objects", "info", "alternates"), `"${elsewhere.replaceAll(path.sep, "/")}"\n`));
   own("a test repository with a commit that is damaged", /its (?:objects|commits) could not/, (dir) => {
     const repo = init(path.join(dir, "a")), oid = git(repo, "rev-parse", "HEAD"), object = path.join(repo, ".git", "objects", oid.slice(0, 2), oid.slice(2));
     fs.chmodSync(object, 0o644);
@@ -240,12 +254,18 @@ try {
   const noAnswer = { status: null, out: "", err: "" };
   const gh = (args) => (/\/issues\/\d+$/.test(args[1]) ? { status: 0, out: "closed", err: "" } : { status: 1, out: "", err: "no such request" });
   const list = [{ pid: 777, name: "node.exe", cmd: `node probe.mjs "${busy}"` }];
-  const run = async (...argv) => {
+  const userSettings = path.join(base, "user-settings");
+  fs.writeFileSync(userSettings, "[url \"https://example.invalid/\"]\n\tinsteadOf = shortcut/\n");
+  process.env.GIT_CONFIG_GLOBAL = userSettings;
+  const run = (...argv) => runWith({}, ...argv);
+  const runWith = async ({ shallow = false, alternates = null }, ...argv) => {
     const lines = [];
     const status = await main(argv, {
       ...liveDeps, tmpdir: () => temp, reviewerSlotRoot: () => path.join(base, "slots"), driverHome: () => path.join(base, "driver"), processes: () => ({ ok: true, list }), cwd: () => mine, log: (...a) => lines.push(a.join(" ")),
+      readFile: (p) => (alternates && p === path.join(mine, ".git", "objects", "info", "alternates") ? alternates : liveDeps.readFile(p)),
       exec: (cmd, args, cwd, ...rest) => {
         if (cmd === "gh") return gh(args);
+        if (shallow && cwd === mine && args.includes("--is-shallow-repository")) return { status: 0, out: "true", err: "" };
         if (cwd === slow && args.includes("status")) return noAnswer;
         if (args.includes("rev-list") && args.includes(uncountedTip)) return noAnswer;
         if (args.includes("--batch-all-objects") && args.includes(path.join(unlisted, ".git"))) return noAnswer;
@@ -273,6 +293,15 @@ try {
   judge("dry run", listed, "remove", "keep");
   assert.ok(!listed.lines.join("\n").includes("secret"), "a row shows the address of a remote, which can hold a password");
   assert.ok(expected.every(({ dir }) => fs.existsSync(dir)), "a dry run removed a directory");
+
+  const plain = expected.find(({ name }) => name === "a test repository with uncommitted and untracked files").dir;
+  for (const [how, phrase] of [
+    [{ shallow: true }, /it does not count as a test repository either: the main checkout does not have its own whole history/],
+    [{ alternates: '"quoted"\n' }, /it holds a \.git at \S+, and which objects \S+ borrows could not be read/],
+  ]) {
+    const row = rowOf((await runWith(how, "--leftovers")).lines, plain);
+    if (!row.startsWith("keep ") || !phrase.test(row)) failures.push(`${JSON.stringify(how)}: ${row || "no row"}`);
+  }
 
   const orchestrator = path.join(pad, "writer-1-x", "run.json"), nested = path.join(pad, "w", "launch-900-x", "run.json");
   for (const record of [orchestrator, nested]) {
