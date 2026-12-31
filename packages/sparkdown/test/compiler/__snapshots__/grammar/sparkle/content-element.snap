@@ -3,10 +3,13 @@ sparkdown [0..383]
  │   ├─ LuauLayout_begin [0..7]
  │   │   ├─ LuauLayout_begin_c1 0
  │   │   │   └─ OptionalWhitespace 0
- │   │   ├─ LuauLayout_begin_c2 [0..6]
+ │   │   ├─ LuauLayout_begin_c2 0
+ │   │   ├─ LuauLayout_begin_c3 0
+ │   │   ├─ LuauLayout_begin_c4 [0..6]
  │   │   │   └─ LuauLayoutKeyword [0..6]: "layout"
- │   │   └─ LuauLayout_begin_c3 [6..7]
- │   │       └─ OptionalWhitespace [6..7]: " "
+ │   │   ├─ LuauLayout_begin_c5 [6..7]
+ │   │   │   └─ OptionalWhitespace [6..7]: " "
+ │   │   └─ LuauLayout_begin_c6 7
  │   ├─ LuauLayout_content [7..177]
  │   │   ├─ LuauLayoutNameHeader [7..13]
  │   │   │   ├─ LuauLayoutNameHeader_begin [7..12]
@@ -40,9 +43,9 @@ sparkdown [0..383]
  │   │       │   │   │   │       │   │   └─ StyleAttributeOperator [32..33]: "#"
  │   │       │   │   │   │       │   ├─ LuauSparklePropAttribute_c2 [33..37]
  │   │       │   │   │   │       │   │   └─ StyleAttributeName [33..37]: "kind"
- │   │       │   │   │   │       │   ├─ LuauSparklePropAttribute_c4 [37..38]
+ │   │       │   │   │   │       │   ├─ LuauSparklePropAttribute_c3 [37..38]
  │   │       │   │   │   │       │   │   └─ EqualOperator [37..38]: "="
- │   │       │   │   │   │       │   └─ LuauSparklePropAttribute_c6 [38..46]
+ │   │       │   │   │   │       │   └─ LuauSparklePropAttribute_c4 [38..46]
  │   │       │   │   │   │       │       └─ InlinePropLiteralValue [38..46]
  │   │       │   │   │   │       │           └─ InlinePropLiteralValue_c1 [38..46]
  │   │       │   │   │   │       │               └─ InlinePropWordValue [38..46]
@@ -54,9 +57,9 @@ sparkdown [0..383]
  │   │       │   │   │   │           │   └─ StyleAttributeOperator [47..48]: "#"
  │   │       │   │   │   │           ├─ LuauSparklePropAttribute_c2 [48..55]
  │   │       │   │   │   │           │   └─ StyleAttributeName [48..55]: "variant"
- │   │       │   │   │   │           ├─ LuauSparklePropAttribute_c4 [55..56]
+ │   │       │   │   │   │           ├─ LuauSparklePropAttribute_c3 [55..56]
  │   │       │   │   │   │           │   └─ EqualOperator [55..56]: "="
- │   │       │   │   │   │           └─ LuauSparklePropAttribute_c6 [56..63]
+ │   │       │   │   │   │           └─ LuauSparklePropAttribute_c4 [56..63]
  │   │       │   │   │   │               └─ InlinePropLiteralValue [56..63]
  │   │       │   │   │   │                   └─ InlinePropLiteralValue_c1 [56..63]
  │   │       │   │   │   │                       └─ InlinePropWordValue [56..63]
@@ -111,9 +114,9 @@ sparkdown [0..383]
  │   │       │   │   │       │   │   │   │           │   └─ StyleAttributeOperator [97..98]: "#"
  │   │       │   │   │       │   │   │   │           ├─ LuauSparklePropAttribute_c2 [98..102]
  │   │       │   │   │       │   │   │   │           │   └─ StyleAttributeName [98..102]: "kind"
- │   │       │   │   │       │   │   │   │           ├─ LuauSparklePropAttribute_c4 [102..103]
+ │   │       │   │   │       │   │   │   │           ├─ LuauSparklePropAttribute_c3 [102..103]
  │   │       │   │   │       │   │   │   │           │   └─ EqualOperator [102..103]: "="
- │   │       │   │   │       │   │   │   │           └─ LuauSparklePropAttribute_c6 [103..109]
+ │   │       │   │   │       │   │   │   │           └─ LuauSparklePropAttribute_c4 [103..109]
  │   │       │   │   │       │   │   │   │               └─ InlinePropLiteralValue [103..109]
  │   │       │   │   │       │   │   │   │                   └─ InlinePropLiteralValue_c1 [103..109]
  │   │       │   │   │       │   │   │   │                       └─ InlinePropWordValue [103..109]
@@ -215,10 +218,13 @@ sparkdown [0..383]
  │   ├─ LuauComponent_begin [179..189]
  │   │   ├─ LuauComponent_begin_c1 179
  │   │   │   └─ OptionalWhitespace 179
- │   │   ├─ LuauComponent_begin_c2 [179..188]
+ │   │   ├─ LuauComponent_begin_c2 179
+ │   │   ├─ LuauComponent_begin_c3 179
+ │   │   ├─ LuauComponent_begin_c4 [179..188]
  │   │   │   └─ LuauComponentKeyword [179..188]: "component"
- │   │   └─ LuauComponent_begin_c3 [188..189]
- │   │       └─ OptionalWhitespace [188..189]: " "
+ │   │   ├─ LuauComponent_begin_c5 [188..189]
+ │   │   │   └─ OptionalWhitespace [188..189]: " "
+ │   │   └─ LuauComponent_begin_c6 189
  │   ├─ LuauComponent_content [189..216]
  │   │   ├─ LuauComponentNameAndInheritance [189..194]
  │   │   │   ├─ LuauComponentNameAndInheritance_begin [189..193]

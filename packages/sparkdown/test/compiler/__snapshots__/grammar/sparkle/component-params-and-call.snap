@@ -3,10 +3,13 @@ sparkdown [0..330]
  │   ├─ LuauComponent_begin [0..10]
  │   │   ├─ LuauComponent_begin_c1 0
  │   │   │   └─ OptionalWhitespace 0
- │   │   ├─ LuauComponent_begin_c2 [0..9]
+ │   │   ├─ LuauComponent_begin_c2 0
+ │   │   ├─ LuauComponent_begin_c3 0
+ │   │   ├─ LuauComponent_begin_c4 [0..9]
  │   │   │   └─ LuauComponentKeyword [0..9]: "component"
- │   │   └─ LuauComponent_begin_c3 [9..10]
- │   │       └─ OptionalWhitespace [9..10]: " "
+ │   │   ├─ LuauComponent_begin_c5 [9..10]
+ │   │   │   └─ OptionalWhitespace [9..10]: " "
+ │   │   └─ LuauComponent_begin_c6 10
  │   ├─ LuauComponent_content [10..86]
  │   │   ├─ LuauComponentNameAndInheritance [10..33]
  │   │   │   ├─ LuauComponentNameAndInheritance_begin [10..18]
@@ -141,10 +144,13 @@ sparkdown [0..330]
  │   ├─ LuauComponent_begin [88..98]
  │   │   ├─ LuauComponent_begin_c1 88
  │   │   │   └─ OptionalWhitespace 88
- │   │   ├─ LuauComponent_begin_c2 [88..97]
+ │   │   ├─ LuauComponent_begin_c2 88
+ │   │   ├─ LuauComponent_begin_c3 88
+ │   │   ├─ LuauComponent_begin_c4 [88..97]
  │   │   │   └─ LuauComponentKeyword [88..97]: "component"
- │   │   └─ LuauComponent_begin_c3 [97..98]
- │   │       └─ OptionalWhitespace [97..98]: " "
+ │   │   ├─ LuauComponent_begin_c5 [97..98]
+ │   │   │   └─ OptionalWhitespace [97..98]: " "
+ │   │   └─ LuauComponent_begin_c6 98
  │   ├─ LuauComponent_content [98..169]
  │   │   ├─ LuauComponentNameAndInheritance [98..110]
  │   │   │   ├─ LuauComponentNameAndInheritance_begin [98..102]
@@ -257,10 +263,13 @@ sparkdown [0..330]
  │   ├─ LuauLayout_begin [171..178]
  │   │   ├─ LuauLayout_begin_c1 171
  │   │   │   └─ OptionalWhitespace 171
- │   │   ├─ LuauLayout_begin_c2 [171..177]
+ │   │   ├─ LuauLayout_begin_c2 171
+ │   │   ├─ LuauLayout_begin_c3 171
+ │   │   ├─ LuauLayout_begin_c4 [171..177]
  │   │   │   └─ LuauLayoutKeyword [171..177]: "layout"
- │   │   └─ LuauLayout_begin_c3 [177..178]
- │   │       └─ OptionalWhitespace [177..178]: " "
+ │   │   ├─ LuauLayout_begin_c5 [177..178]
+ │   │   │   └─ OptionalWhitespace [177..178]: " "
+ │   │   └─ LuauLayout_begin_c6 178
  │   ├─ LuauLayout_content [178..329]
  │   │   ├─ LuauLayoutNameHeader [178..184]
  │   │   │   ├─ LuauLayoutNameHeader_begin [178..183]
@@ -387,9 +396,9 @@ sparkdown [0..330]
  │   │       │   │   │       │   │   │       │   │   │               │   └─ EventAttributeOperator [271..272]: "@"
  │   │       │   │   │       │   │   │       │   │   │               ├─ LuauSparkleEventAttribute_c2 [272..277]
  │   │       │   │   │       │   │   │       │   │   │               │   └─ EventAttributeName [272..277]: "click"
- │   │       │   │   │       │   │   │       │   │   │               ├─ LuauSparkleEventAttribute_c4 [277..278]
+ │   │       │   │   │       │   │   │       │   │   │               ├─ LuauSparkleEventAttribute_c3 [277..278]
  │   │       │   │   │       │   │   │       │   │   │               │   └─ EqualOperator [277..278]: "="
- │   │       │   │   │       │   │   │       │   │   │               └─ LuauSparkleEventAttribute_c6 [278..286]
+ │   │       │   │   │       │   │   │       │   │   │               └─ LuauSparkleEventAttribute_c4 [278..286]
  │   │       │   │   │       │   │   │       │   │   │                   └─ LuauSparkleEventHandler [278..286]
  │   │       │   │   │       │   │   │       │   │   │                       └─ LuauSparkleEventHandler_c1 [278..286]
  │   │       │   │   │       │   │   │       │   │   │                           └─ LuauSparkleEventHandlerName [278..286]: "sort_bag"
