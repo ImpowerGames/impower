@@ -235,7 +235,7 @@ export class PresenceTimeline {
   }
 
   fadesFirst(element: Element): boolean {
-    return this._presence.waits(element) && Boolean(this._presence.get(element)?.leave);
+    return this._presence.waits(element) && (Boolean(this._presence.get(element)?.leave) || this.hidesAgain(element));
   }
 
   leavesUndrawn(element: Element): boolean {
@@ -341,8 +341,18 @@ export class PresenceTimeline {
     return !shown && moving && (Boolean(outgoing) || this.styled("show", [element]) || (turns && this.styled("hide", [element])));
   }
 
+  protected hidesAgain(element: Element): boolean {
+    const shown = this.contentsOf(element).has("image") && !this._presence.waits(element);
+    return !shown && this.moving() && this._exits.fades(element) && this.styled("hide", [element]);
+  }
+
   leaves(element: Element, kind: ContentKind, hide: LeaveHide, draws = false): boolean {
+    const returns = kind === "image" && this.hidesAgain(element);
     this._exits.settle(element);
+    if (returns) {
+      this._presence.dropLater(element);
+      this.contentsOf(element).add(kind);
+    }
     const departing =
       this._leaving.get(element) ?? this._presence.get(element)?.leave;
     if (this.moving() && departing) {
@@ -369,7 +379,7 @@ export class PresenceTimeline {
       return false;
     }
     const turn = moves ? this._swaps.leave(element, true) : undefined;
-    this._leaving.set(element, { kind, hide, moves, ...(draws ? { draws } : {}), ...(turn ? { turn, stays: true } : {}) });
+    this._leaving.set(element, { kind, hide, moves, ...(draws ? { draws } : {}), ...(returns ? { returns } : {}), ...(turn ? { turn, stays: true } : {}) });
     if (!this._leavingScheduled) {
       this._leavingScheduled = true;
       queueMicrotask(() => this.startLeaving());
@@ -773,7 +783,7 @@ export class PresenceTimeline {
       }
     }
     for (const [element, leave] of leaving.filter(([el, { moves }]) => moves && this._tree.attached(el))) {
-      void this.present([element], "hide", () => ({ leave })).then((ended) => {
+      void this.present([element], "hide", () => ({ leave, ...(leave.returns ? { returns: true } : {}) })).then((ended) => {
         if (ended.has(element) && this._tree.attached(element)) {
           const record = this._presence.get(element);
           if (leave.turn && record?.leave === leave) {

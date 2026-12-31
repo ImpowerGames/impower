@@ -36,15 +36,9 @@
           "kind": "temp",
           "name": "__forStop_$42",
           "expression": {
-            "type": "FunctionCall",
-            "name": "tonumber",
-            "args": [
-              {
-                "type": "VariableReference",
-                "path": [
-                  "n"
-                ]
-              }
+            "type": "VariableReference",
+            "path": [
+              "n"
             ]
           }
         },
@@ -57,6 +51,9 @@
             "value": 1,
             "subtype": "int"
           }
+        },
+        {
+          "type": "MultiVariableAssignment"
         },
         {
           "type": "Gather",

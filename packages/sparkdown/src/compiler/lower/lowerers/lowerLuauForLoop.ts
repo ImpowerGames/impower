@@ -8,7 +8,9 @@ import { FunctionCall } from "../../../inkjs/compiler/Parser/ParsedHierarchy/Fun
 import { Gather } from "../../../inkjs/compiler/Parser/ParsedHierarchy/Gather/Gather";
 import { Identifier } from "../../../inkjs/compiler/Parser/ParsedHierarchy/Identifier";
 import { NumberExpression } from "../../../inkjs/compiler/Parser/ParsedHierarchy/Expression/NumberExpression";
+import { ParsedObject } from "../../../inkjs/compiler/Parser/ParsedHierarchy/Object";
 import { UnaryExpression } from "../../../inkjs/compiler/Parser/ParsedHierarchy/Expression/UnaryExpression";
+import { MultiVariableAssignment } from "../../../inkjs/compiler/Parser/ParsedHierarchy/Variable/MultiVariableAssignment";
 import { VariableAssignment } from "../../../inkjs/compiler/Parser/ParsedHierarchy/Variable/VariableAssignment";
 import { VariableReference } from "../../../inkjs/compiler/Parser/ParsedHierarchy/Variable/VariableReference";
 import type { CompiledBlock } from "../types";
@@ -32,15 +34,21 @@ const FOR_BODY_SKIP: ReadonlySet<string> = nodeNameSet([
 
 const FOR_NODES = nodeNameSet(["LuauForLoop", "LuauSparkdownForLoop", "LuauSparkdownExplicitLoop"]);
 
-function coerceNumericBound(expr: Expression): Expression {
-  if (expr instanceof NumberExpression && expr.library) {
-    expr.library = expr.library.withOperator("tonumber");
-  }
-  const isNumeric =
-    expr instanceof NumberExpression ||
-    (expr instanceof UnaryExpression &&
-      expr.innerExpression instanceof NumberExpression);
-  return isNumeric ? expr : new FunctionCall(new Identifier("tonumber"), [expr]);
+function isWrittenNumber(expr: Expression): boolean {
+  return expr instanceof NumberExpression && !expr.isBool() && !expr.library;
+}
+
+function buildBoundsCheck(names: readonly string[]): MultiVariableAssignment {
+  return new MultiVariableAssignment(
+    names.map((name) => new Identifier(name)),
+    [
+      new FunctionCall(
+        new Identifier("__adjust_for"),
+        names.map((name) => new VariableReference([new Identifier(name)])),
+      ),
+    ],
+    false,
+  );
 }
 
 function lowerForBounds(
@@ -48,20 +56,12 @@ function lowerForBounds(
   site: StatementSite,
   ctx: LowerContext,
 ): { start: Expression; stop: Expression; step: Expression } | null {
-  const rawStart = lowerPlacedExpression(stat.from, site.source, ctx);
-  if (!rawStart) return null;
-  const rawStop = lowerPlacedExpression(stat.to, site.source, ctx);
-  if (!rawStop) return null;
-  const step = stat.step
-    ? coerceNumericBound(
-        lowerPlacedExpression(stat.step, site.source, ctx) ?? new NumberExpression(1, "int"),
-      )
-    : new NumberExpression(1, "int");
-  return {
-    start: coerceNumericBound(rawStart),
-    stop: coerceNumericBound(rawStop),
-    step,
-  };
+  const start = lowerPlacedExpression(stat.from, site.source, ctx);
+  if (!start) return null;
+  const stop = lowerPlacedExpression(stat.to, site.source, ctx);
+  if (!stop) return null;
+  const step = stat.step && lowerPlacedExpression(stat.step, site.source, ctx);
+  return { start, stop, step: step || new NumberExpression(1, "int") };
 }
 
 function makeTempInit(name: string, assignedExpression: Expression): VariableAssignment {
@@ -143,11 +143,13 @@ export function lowerLuauForLoop(
   const initIdx = makeTempInit(idxName, bounds.start);
   const initStop = makeTempInit(stopName, bounds.stop);
   const initStep = makeTempInit(stepName, bounds.step);
+  const init: ParsedObject[] = [initIdx, initStop, initStep];
+  if (![bounds.start, bounds.stop, bounds.step].every(isWrittenNumber)) {
+    init.push(buildBoundsCheck([idxName, stopName, stepName]));
+  }
 
   const scoped = wrapInScope([
-    initIdx,
-    initStop,
-    initStep,
+    ...init,
     loopGather,
     stepGather,
     breakGather,
@@ -160,7 +162,7 @@ export function lowerLuauForLoop(
         body,
         objects: scoped,
         test: branch,
-        init: [initIdx, initStop, initStep],
+        init,
         copy: copyLoopVar,
         step: stepAssign,
       },
