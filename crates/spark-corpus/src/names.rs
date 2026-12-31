@@ -71,6 +71,11 @@ impl DecisionPlaces {
         }
     }
 
+    /// Forgets every position, as an update of the program does, which gives its addresses anew.
+    pub(crate) fn forget(&mut self) {
+        self.0.clear();
+    }
+
     /// The address that `position` stands for in a verdict, or nothing where no record wrote it for a decision.
     pub(crate) fn find(&self, position: &str) -> Option<Option<Address>> {
         self.0.get(position).copied()

@@ -500,7 +500,7 @@ impl Story {
             self.initial
                 .give(&program, &objects, &mut self.globals, &mut self.heap);
             let waiting = place.waiting.clone();
-            let stands = |name, kind| self.kind_named(name) == Some(kind);
+            let stands = |name, kind| self.global_kind(name) == Some(kind);
             let place = Place {
                 waiting: self.initial.waiting_beside(waiting, &objects, stands),
                 ..place

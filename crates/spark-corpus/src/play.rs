@@ -183,6 +183,7 @@ fn perform(
             };
             let set = vm.set_program(&update.update);
             let set = set.map_err(|error| Stopped::Refused(error.to_string()))?;
+            names.decisions.forget();
             Ok(record::program_set(&set, positions)?)
         }
         ("standing", 0, Some(vm)) => Ok(record::stood(&vm.standing(), positions)?),
@@ -626,4 +627,49 @@ pub(crate) fn surface_value(json: &Value) -> Option<SurfaceValue> {
             SurfaceValue::Map(entries.collect::<Option<_>>()?)
         }
     })
+}
+
+#[cfg(test)]
+mod tests {
+    use serde_json::json;
+
+    use super::{Case, CaseUpdate, Given, Names, Positions, perform};
+    use crate::Tolerance;
+    use crate::names::BEFORE_ANYTHING;
+    use crate::pack::Packed;
+
+    #[test]
+    fn no_verdict_names_a_position_from_before_an_update() {
+        let was = Packed::new();
+        let update = CaseUpdate {
+            step: 2,
+            update: Packed::new().pack_anew(&was),
+            positions: Positions::default(),
+        };
+        let case = Case {
+            area: "area".to_owned(),
+            name: "name".to_owned(),
+            program: was.pack(),
+            steps: Vec::new(),
+            tolerance: Tolerance::Exact,
+            positions: Positions::default(),
+            updates: Vec::new(),
+        };
+        let given = |update| Given {
+            case: &case,
+            update,
+            positions: &case.positions,
+        };
+        let mut vm = None;
+        let mut names = Names::default();
+        let made = json!({ "op": "createVm" });
+        assert!(perform(given(None), &mut vm, &mut names, &made).is_ok());
+        names.decisions.note(None, &case.positions);
+        assert_eq!(names.decisions.find(BEFORE_ANYTHING), Some(None));
+
+        let set = json!({ "op": "setProgram", "edit": "edited" });
+        assert!(perform(given(Some(&update)), &mut vm, &mut names, &set).is_ok());
+
+        assert_eq!(names.decisions.find(BEFORE_ANYTHING), None);
+    }
 }

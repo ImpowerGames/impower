@@ -881,4 +881,42 @@ mod tests {
             assert_eq!(vm.story.definitions.waiting().bytes() > 0, is_waiting);
         }
     }
+
+    #[test]
+    fn a_definition_waits_after_going_back_whatever_locals_the_story_has_or_had() {
+        let story = |hides: bool| {
+            let mut story = Packed::new();
+            let hiding = Statement::new(&[Code::Int(1), Code::local("item")]);
+            let hiding = hides.then_some(hiding).into_iter().collect();
+            let beats = [counted(), counted(), counted()].concat();
+            story.scene(&[hiding, beats].concat());
+            story.declare(store("n", Code::Int(0)));
+            story
+        };
+        for (hides_then, hides_now) in [(false, true), (true, false), (true, true)] {
+            let was = story(hides_then);
+            let mut now = story(hides_now);
+            now.declare(Statement::new(&[
+                Code::str("bow"),
+                Code::str("item"),
+                Code::str("late"),
+                Code::run_std("define_in", 3),
+            ]));
+            let mut library = library();
+            library.define("define_in", Builtin::new(define_in));
+            let mut vm = vm_with(&was, library);
+            run(&mut vm);
+            let snapshot = vm.capture(SnapshotKind::Keyframe);
+            vm.set_program(&now.pack_anew(&was)).unwrap();
+            run(&mut vm);
+            let is_hidden = vm.story.variable_named(b"item").as_table().is_none();
+            assert_eq!(is_hidden, hides_now);
+
+            vm.restore(snapshot, Placement::Translated).unwrap();
+
+            let is_hidden = vm.story.variable_named(b"item").as_table().is_none();
+            assert_eq!(is_hidden, hides_then);
+            assert!(vm.story.definitions.waiting().bytes() > 0);
+        }
+    }
 }

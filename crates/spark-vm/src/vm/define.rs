@@ -528,8 +528,16 @@ impl Story {
     }
 
     /// The kind that the variable `name` holds.
-    pub(super) fn kind_named(&self, name: StringId) -> Option<TableId> {
+    fn kind_named(&self, name: StringId) -> Option<TableId> {
         let kind = self.table_named(name)?;
+        self.heap.defined(kind).map(|_| kind)
+    }
+
+    /// The kind that the global `name` holds, whatever local of that name the story has where it stands.
+    pub(super) fn global_kind(&self, name: StringId) -> Option<TableId> {
+        let slot = self.globals.slot_of(name)?;
+        let held = self.globals.get(slot, &self.heap)?;
+        let kind = self.plain(held).as_table()?;
         self.heap.defined(kind).map(|_| kind)
     }
 
