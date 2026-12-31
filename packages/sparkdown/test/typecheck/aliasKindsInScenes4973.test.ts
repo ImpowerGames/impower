@@ -56,7 +56,7 @@ describe.each(Object.entries(MODES))("a name on a value whose kind comes from th
     ["a function without a written result that takes one with the kind", lines("function each(f: (hero) -> ())", "  return hero.ann", "end") + scene("", "& each(function(h) print(h.powr) end)"), [powr]],
     ["the subject of a `match`", H + scene("h: H", "match h.gret", "  | 1 =>", "    Hi.", "end"), [gret]],
     ["a subject and an argument of a divert that read no local", PICK + lines("scene target(v)", "  Hi.", "end") + scene("", "match pick(hero.ann).powr", "  | 1 =>", "    Hi.", "end", "-> target(pick(hero.ann).gret)"), [powr, gret]],
-    ["a subject that is cast to an alias", H + lines("store kept = 1") + scene("", "match (kept :: H).powr", "  | 1 =>", "    Hi.", "end"), [powr]],
+    ["an argument of a divert that is cast to an alias", H + lines("store kept = 1", "scene target(v)", "  Hi.", "end") + scene("", "-> target(tostring((kept :: H).powr))"), [powr]],
     ["a branch in a scene", H + lines("scene two", "  Hi.", "  branch inner(h: H)", "    Got {h.powr}.", "  end", "end"), [powr]],
     ["a function of a definition", H + lines("define box {", "  open(h: H)", "    print(h.powr)", "  end", "}"), [powr]],
     ["a scene that also reads the kind", H + scene("h: H", "Got {h.powr} {hero.ann.gret}."), [powr, missing("gret", "greet", "ann")]],
