@@ -130,7 +130,7 @@ impl Heap {
         }));
         if let Some(slot) = self.tables.get_mut(id.0) {
             slot.version = version;
-            self.changes.touched_table(id, &mut slot.noted);
+            self.changes.made_table(id, &mut slot.noted);
         }
         id
     }
@@ -195,6 +195,17 @@ impl Heap {
         }
         self.owe(grown);
         true
+    }
+
+    /// The table that a line is shown from, to join the line in it.
+    ///
+    /// It is handed out as [`Heap::table_mut`] hands one out, and the next snapshot and the write summary hear of the write. The changed set does not, since showing a line changes nothing that a caller shows.
+    ///
+    /// # Errors
+    ///
+    /// Those of [`Heap::table_mut`].
+    pub fn line_table_mut(&mut self, table: TableId) -> Result<TableMut<'_>, WriteError> {
+        self.written_as(table, Changes::line_wrote_table)
     }
 
     /// A table to write, whose write `note` tells the lists of.

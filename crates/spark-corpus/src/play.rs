@@ -8,6 +8,7 @@ use core::fmt;
 use serde_json::{Value, json};
 use spark_program::{Program, SymbolKind};
 use spark_vm::heap::Tracking;
+use spark_vm::refs::EntryKey;
 use spark_vm::{
     Beats, Decisions, History, Literal, LiteralEntry, LiteralTable, Placement, RunOptions, Save,
     SaveHistory, SnapshotId, SnapshotKind, StartError, StartTarget, SurfaceValue, TunnelAtBase,
@@ -19,6 +20,7 @@ use crate::compare::{Difference, first_difference};
 use crate::host::CorpusHost;
 use crate::names::Names;
 use crate::record::{self, Unplaced};
+use crate::track;
 
 /// Why a case did not pass.
 #[derive(Clone, Debug, PartialEq)]
@@ -217,6 +219,7 @@ fn perform(
         (op, _, Some(vm)) => {
             let record = perform_search(case, vm, names, op, step);
             let record = record.or_else(|| perform_on_snapshots(case, vm, names, op, step));
+            let record = record.or_else(|| track::perform(case, vm, names, op, step));
             match record.or_else(|| perform_on_saves(case, vm, names, op, step)) {
                 Some(record) => Ok(record?),
                 None => unsupported(&format!("the operation {op}, or an argument of it")),
@@ -577,7 +580,7 @@ fn start(case: &Case, vm: &mut Vm<CorpusHost>, step: &Value) -> Option<Result<()
 }
 
 /// The literal a step writes as JSON, as `corpus/README.md` gives it, or `None` for JSON that is no literal.
-fn literal(json: &Value) -> Option<Literal> {
+pub(crate) fn literal(json: &Value) -> Option<Literal> {
     if let Some(entries) = json.get("entries") {
         let entries = entries.as_array()?.iter().map(|entry| {
             let key = match entry.get("key") {
@@ -601,8 +604,20 @@ fn literal(json: &Value) -> Option<Literal> {
     })
 }
 
+/// The key of a table's entry that a step writes as JSON: a number or a string.
+pub(crate) fn entry_key(json: &Value) -> Option<EntryKey> {
+    match surface_value(json)? {
+        SurfaceValue::Number(number) => Some(EntryKey::Number(number)),
+        SurfaceValue::String(string) => Some(EntryKey::String(string)),
+        SurfaceValue::Nil
+        | SurfaceValue::Bool(_)
+        | SurfaceValue::List(_)
+        | SurfaceValue::Map(_) => None,
+    }
+}
+
 /// The value a step writes as JSON, as `corpus/README.md` gives it, or `None` for JSON that is no value.
-fn surface_value(json: &Value) -> Option<SurfaceValue> {
+pub(crate) fn surface_value(json: &Value) -> Option<SurfaceValue> {
     Some(match json {
         Value::Null => SurfaceValue::Nil,
         Value::Bool(boolean) => SurfaceValue::Bool(*boolean),

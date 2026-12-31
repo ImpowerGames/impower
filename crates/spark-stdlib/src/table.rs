@@ -52,6 +52,7 @@ fn length(context: &mut NativeContext<'_>, table: TableId) -> i32 {
 /// `table.insert(list, value)` puts the value after the last of the list, and `table.insert(list, place, value)` puts it at the place and moves what stood there, and everything after it, one place up. Any other number of arguments raises an error.
 fn insert(context: &mut NativeContext<'_>) -> Result<usize, NativeFault> {
     let list = arguments::table(context, 0)?;
+    context.overlook(list);
     let last = length(context, list);
     let (place, value) = match context.arguments() {
         2 => (last.saturating_add(1), context.value(1)),
@@ -73,7 +74,8 @@ fn remove(context: &mut NativeContext<'_>) -> Result<usize, NativeFault> {
     if !(1..=last).contains(&place) {
         return Ok(0);
     }
-    context.push(context.raw_get(list, key(place)));
+    let held = context.raw_get(list, key(place));
+    context.push(held);
     copy_run(context, list, list, place.saturating_add(1)..=last, place)?;
     context.raw_set(list, key(last), Value::Nil)?;
     Ok(1)
@@ -90,6 +92,9 @@ fn move_entries(context: &mut NativeContext<'_>) -> Result<usize, NativeFault> {
     } else {
         arguments::table(context, 4)?
     };
+    if to != from {
+        context.overlook(to);
+    }
     if first <= last {
         let most = i64::from(i32::MAX);
         let run = i64::from(last) - i64::from(first) + 1;
@@ -269,6 +274,7 @@ fn clone(context: &mut NativeContext<'_>) -> Result<usize, NativeFault> {
 /// `table.freeze(table)` freezes the table, so that from then on a write to it raises an error, and returns it. A table that is frozen already, or whose metatable is protected, raises an error.
 fn freeze(context: &mut NativeContext<'_>) -> Result<usize, NativeFault> {
     let table = arguments::table(context, 0)?;
+    context.overlook(table);
     if context.is_frozen(table) {
         return Err(arguments::refused(context, 0, "table is already frozen"));
     }
@@ -293,7 +299,8 @@ fn refuse_protected(context: &mut NativeContext<'_>, table: TableId) -> Result<(
 /// `table.isfrozen(table)` returns whether the table is frozen.
 fn isfrozen(context: &mut NativeContext<'_>) -> Result<usize, NativeFault> {
     let table = arguments::table(context, 0)?;
-    context.push(Value::Bool(context.is_frozen(table)));
+    let is_frozen = context.is_frozen(table);
+    context.push(Value::Bool(is_frozen));
     Ok(1)
 }
 
@@ -372,6 +379,7 @@ fn call_with(context: &mut NativeContext<'_>, given: [Value; 2]) -> Result<Value
 /// Luau goes on moving the values of a list that `before` froze. A frozen table takes no write here, so the next move raises the error of a write to it.
 fn sort(context: &mut NativeContext<'_>) -> Result<usize, NativeFault> {
     let list = arguments::table(context, 0)?;
+    context.overlook(list);
     let length = context.length(list);
     context.check_writable(list)?;
     let order = if context.value(1).is_nil() {
@@ -419,7 +427,7 @@ struct Sorting<'sort, 'vm> {
 
 impl Sorting<'_, '_> {
     /// The value at `place`.
-    fn value(&self, place: usize) -> Value {
+    fn value(&mut self, place: usize) -> Value {
         self.context.raw_get(self.list, key_at(place))
     }
 

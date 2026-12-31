@@ -260,35 +260,65 @@ pub(crate) fn ran(
     Ok(record)
 }
 
+/// The record of a step of the operation `op` that answers only whether it was done, and otherwise with the kind of its failure.
+#[must_use]
+pub(crate) fn done(op: &str, done: Result<(), &str>) -> Value {
+    match done {
+        Ok(()) => json!({ "op": op, "ok": true }),
+        Err(kind) => json!({ "op": op, "ok": false, "failure": { "kind": kind } }),
+    }
+}
+
+/// The fields that the record of every call holds, whether or not it returned.
+///
+/// # Errors
+///
+/// [`Unplaced`] for an address with no position.
+pub(crate) fn call_fields(
+    diagnostics: &[Diagnostic],
+    conditions: &[ConditionTaken],
+    [draws, ambient_reads]: [u32; 2],
+    case: &Case,
+) -> Result<Map<String, Value>, Unplaced> {
+    let diagnostics = diagnostics
+        .iter()
+        .map(|diagnostic| diagnostic_fields(diagnostic, case).map(Value::Object));
+    let conditions = conditions
+        .iter()
+        .map(|condition| condition_taken(condition, case));
+    let mut fields = Map::new();
+    fields.insert(
+        "diagnostics".to_owned(),
+        diagnostics.collect::<Result<_, _>>()?,
+    );
+    fields.insert(
+        "conditions".to_owned(),
+        conditions.collect::<Result<_, _>>()?,
+    );
+    fields.insert("draws".to_owned(), json!(draws));
+    fields.insert("ambientReads".to_owned(), json!(ambient_reads));
+    Ok(fields)
+}
+
 /// The record of a `call` step.
 ///
 /// # Errors
 ///
 /// [`Unplaced`] for an address with no position.
 pub(crate) fn called(called: &Result<Called, CallError>, case: &Case) -> Result<Value, Unplaced> {
-    let list = |diagnostics: &[Diagnostic]| {
-        let fields = diagnostics.iter();
-        let fields =
-            fields.map(|diagnostic| diagnostic_fields(diagnostic, case).map(Value::Object));
-        fields.collect::<Result<Vec<_>, _>>()
-    };
-    let taken = |conditions: &[ConditionTaken]| {
-        let taken = conditions
-            .iter()
-            .map(|condition| condition_taken(condition, case));
-        taken.collect::<Result<Vec<_>, _>>()
-    };
     let failed = |failure: Value| json!({ "op": "call", "ok": false, "failure": failure });
     Ok(match called {
-        Ok(called) => json!({
-            "op": "call",
-            "ok": true,
-            "values": called.values.iter().map(value).collect::<Vec<_>>(),
-            "diagnostics": list(&called.diagnostics)?,
-            "conditions": taken(&called.conditions)?,
-            "draws": called.draws,
-            "ambientReads": called.ambient_reads,
-        }),
+        Ok(called) => {
+            let counts = [called.draws, called.ambient_reads];
+            let mut fields = call_fields(&called.diagnostics, &called.conditions, counts, case)?;
+            fields.insert("op".to_owned(), json!("call"));
+            fields.insert("ok".to_owned(), json!(true));
+            fields.insert(
+                "values".to_owned(),
+                called.values.iter().map(value).collect(),
+            );
+            Value::Object(fields)
+        }
         Err(CallError::UnknownFunction) => failed(json!({ "kind": "unknownFunction" })),
         Err(CallError::Paused) => failed(json!({ "kind": "paused" })),
         Err(CallError::Raised {
@@ -296,13 +326,12 @@ pub(crate) fn called(called: &Result<Called, CallError>, case: &Case) -> Result<
             conditions,
             draws,
             ambient_reads,
-        }) => failed(json!({
-            "kind": "raised",
-            "diagnostics": list(diagnostics)?,
-            "conditions": taken(conditions)?,
-            "draws": draws,
-            "ambientReads": ambient_reads,
-        })),
+        }) => {
+            let counts = [*draws, *ambient_reads];
+            let mut fields = call_fields(diagnostics, conditions, counts, case)?;
+            fields.insert("kind".to_owned(), json!("raised"));
+            failed(Value::Object(fields))
+        }
     })
 }
 

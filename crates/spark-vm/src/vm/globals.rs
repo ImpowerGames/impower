@@ -8,7 +8,7 @@
 
 use alloc::collections::{BTreeMap, BTreeSet};
 use alloc::vec::Vec;
-use core::mem;
+use core::{iter, mem};
 
 use super::frame::MOST_FRAMES;
 use super::link::{GlobalName, GlobalSlot};
@@ -40,6 +40,15 @@ pub(crate) fn referred_until(heap: &Heap, cell: CellId, ends: impl Fn(CellId) ->
         reached = next;
     }
     reached
+}
+
+/// `cell`, and then each cell that the references it holds lead through, to the one at their end.
+pub(super) fn references(heap: &Heap, cell: CellId) -> impl Iterator<Item = CellId> {
+    let next = |cell: &CellId| match heap.cell(*cell) {
+        Some(Value::VarPtr(next)) => Some(next),
+        _ => None,
+    };
+    iter::successors(Some(cell), next).take(MOST_REFERENCES.saturating_add(1))
 }
 
 /// The order of a global that was not assigned by its own name.
@@ -607,6 +616,16 @@ impl Globals {
     pub(crate) fn holds_cell(&self, slot: GlobalSlot, cell: CellId) -> bool {
         let global = self.slots.get(slot.index());
         global.is_some_and(|global| global.value == Value::VarPtr(cell))
+    }
+
+    /// The global's own cell, which every closure that captured the global in `slot` holds, or `None` for a global that has none.
+    pub(crate) fn own_cell(&self, slot: GlobalSlot) -> Option<CellId> {
+        let global = self.slots.get(slot.index())?;
+        if let Value::VarPtr(cell) = global.value {
+            Some(cell)
+        } else {
+            None
+        }
     }
 
     /// The cell of the variable that the global in `slot` is bound to, which a write of the global reaches, or `None` for a global that is its own.

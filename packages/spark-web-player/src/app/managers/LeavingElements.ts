@@ -325,6 +325,12 @@ export class LeavingElements {
     schedule();
   }
 
+  posed(): void {
+    if (this._frame) {
+      this.followHolders();
+    }
+  }
+
   restore(el: HTMLElement): void {
     const leaver = this._leaving.get(el);
     if (!leaver) {

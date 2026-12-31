@@ -17,6 +17,8 @@ import type {
   StartTarget,
   Value,
   Variable,
+  VmDebug,
+  VmReactive,
   VmSaves,
   VmSearch,
   VmSnapshots,
@@ -24,7 +26,9 @@ import type {
   VmWriteTracking,
 } from "../vm";
 import {
+  decodeAssignedGlobal,
   decodeCalled,
+  decodeChanges,
   decodeCheckedSave,
   decodeCursors,
   decodeDeclared,
@@ -43,8 +47,14 @@ import {
   decodeStack,
   decodeStanding,
   decodeStarted,
+  decodeTrackedCall,
+  decodeTrackedText,
   decodeVariables,
   decodeWriteSummary,
+  decodeWrittenEntry,
+  encodeArguments,
+  encodeChanges,
+  encodeEntry,
   encodeRunOptions,
   encodeSaveHistory,
   encodeStartTarget,
@@ -72,6 +82,13 @@ interface VmHandle {
   call(name: string, args: Uint8Array): Uint8Array;
   global(name: string): Uint8Array;
   globals(): Uint8Array;
+  setGlobal(name: string, value: Uint8Array): Uint8Array;
+  setEntry(table: number, entry: Uint8Array): Uint8Array;
+  trackChanges(on: boolean): void;
+  callTracked(name: string, args: Uint8Array, trapped: boolean): Uint8Array;
+  textTracked(value: Uint8Array): Uint8Array;
+  takeChanges(): Uint8Array;
+  restoreChanges(changes: Uint8Array): void;
   setDecisions(verdicts: Uint8Array): void;
   extendDecisions(verdicts: Uint8Array): void;
   decisionCursors(): Uint8Array;
@@ -105,7 +122,7 @@ export interface RustVmModule {
   createVm(program: Uint8Array, options: Uint8Array, host: WireHost): MadeHandle;
 }
 
-export interface RustVm extends VmSnapshots, VmSearch, VmWriteTracking, Omit<VmSaves, "loadSave"> {
+export interface RustVm extends VmSnapshots, VmReactive, VmSearch, VmWriteTracking, Omit<VmSaves, "loadSave"> {
   loadSave(save: string): SaveLoaded | Failed<SaveFailure>;
   start(target: StartTarget): Done | Failed<StartFailure>;
   choose(index: number): Done | Failed<ChooseFailure>;
@@ -117,6 +134,8 @@ export interface RustVm extends VmSnapshots, VmSearch, VmWriteTracking, Omit<VmS
   call(name: string, args: readonly Value[]): Called | Failed<CallFailure>;
   global(name: string): ReturnType<VmValues["global"]>;
   variables(scope: { readonly kind: "globals" }): readonly Variable[];
+  setGlobal: VmValues["setGlobal"];
+  setEntry: VmDebug["setEntry"];
 }
 
 export interface RustVmCreated extends Done, Declared {
@@ -176,6 +195,14 @@ const vmOver = (handle: VmHandle): RustVm => ({
     return held ? { ok: true, value: held.value } : { ok: false, failure: { kind: "unknownGlobal" } };
   },
   variables: () => decodeVariables(handle.globals()),
+  setGlobal: (name, value) => decodeAssignedGlobal(handle.setGlobal(name, encodeValues([value]))),
+  setEntry: (table, key, value) => decodeWrittenEntry(handle.setEntry(table, encodeEntry(key, value))),
+  trackChanges: (tracking) => handle.trackChanges(tracking === "on"),
+  callTracked: (name, args, { trapped = false } = {}) =>
+    decodeTrackedCall(handle.callTracked(name, encodeArguments(args), trapped)),
+  textTracked: (value) => decodeTrackedText(handle.textTracked(encodeArguments([value]))),
+  takeChanges: () => decodeChanges(handle.takeChanges()),
+  restoreChanges: (changes) => handle.restoreChanges(encodeChanges(changes)),
   setDecisions: (verdicts) => handle.setDecisions(encodeVerdicts(verdicts)),
   extendDecisions: (verdicts) => handle.extendDecisions(encodeVerdicts(verdicts)),
   decisionCursors: () => decodeCursors(handle.decisionCursors()),

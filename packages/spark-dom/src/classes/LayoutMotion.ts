@@ -816,6 +816,12 @@ export default class LayoutMotion {
     });
   }
 
+  posed(): void {
+    if (this._motions.size > 0) {
+      this.update();
+    }
+  }
+
   leave(el: HTMLElement): void {
     if (this._motions.has(el)) {
       this.stop(el);

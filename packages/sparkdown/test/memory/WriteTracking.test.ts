@@ -42,6 +42,41 @@ describe("write tracking", () => {
     expect(empty).toMatchObject({ globals: [], tables: [], otherTables: 0, captures: 0, visits: [], calls: 0, random: false });
   });
 
+  test("counts the line a shown table is given as a write and not as a change, and a list the library makes as neither", (context) => {
+    const story = memoryStory(
+      lines(
+        'store shown = { parts = { "Loud", { tag = "loud" } } }',
+        "store list = { 3, 1, 2 }",
+        "store made = 0",
+        "",
+        "scene start",
+        "  First.",
+        "  & display(shown)",
+        "  & made = list:sort()",
+        "  Last.",
+        "  done",
+        "end",
+      ),
+      context,
+    );
+    const globals = story.perform({ op: "variables", scope: { kind: "globals" }, as: "globals" });
+    const shown = globals.variables!.find((variable) => variable.name === "shown")!.value;
+    expect(shown).toEqual({ kind: "table", table: "globals-1" });
+    story.perform({ op: "trackWrites", tracking: "on" });
+    story.perform({ op: "trackChanges", tracking: "on" });
+    expect(runText(story)).toBe("First.");
+    story.perform({ op: "takeWriteSummary" });
+    story.perform({ op: "takeChanges", as: "first" });
+
+    expect(runText(story)).toBe("Loud");
+    expect(story.perform({ op: "takeWriteSummary" })).toMatchObject({ globals: [], tables: ["globals-1"], otherTables: 0 });
+    expect(story.perform({ op: "takeChanges", as: "joined" })).toMatchObject({ globals: [], tables: [], otherTables: 0 });
+
+    expect(runText(story)).toBe("Last.");
+    expect(story.perform({ op: "takeWriteSummary" })).toMatchObject({ globals: ["made"], tables: [], otherTables: 0 });
+    expect(story.perform({ op: "takeChanges", as: "made" })).toMatchObject({ globals: ["made"], tables: [], otherTables: 0 });
+  });
+
   test("summarizes nothing while tracking is off", (context) => {
     const story = memoryStory(SHOP, context);
     expect(runText(story)).toBe("First.");
