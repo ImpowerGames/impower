@@ -613,7 +613,7 @@ variables:
     - define{{LUAU_NAME_END}}(?!{{LUAU_DECLARATION_NAME_AHEAD}}){{LUAU_DEFINE_WITHOUT_NAME_AHEAD}}
     - '{{LUAU_STORE_OR_CONST}}{{LUAU_DECLARATION_NAME_HIDDEN_AHEAD}}'
 
-  # lookaround: the operator's own rule reads it after a function's `end` (`function() end :: any`, `function() end or f`).
+  # lookaround: `LuauTypeCastOperator`, `LuauLogicalOperator` and the other operators read the operator after a function's `end` (`function() end :: any`, `function() end or f`).
   LUAU_FUNCTION_END_REST:
     - (?<#LuauBlockEndComment>{{LUAU_END_TRAILING_COMMENTS}})
     - (?<#LuauBlockEndSpace>{{WS}}*)(?={{LUAU_VALUE_BINARY_OPERATORS}})
