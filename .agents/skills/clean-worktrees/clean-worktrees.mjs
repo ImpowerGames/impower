@@ -511,7 +511,9 @@ function isNamedIn(dir, gitDir, deps) {
     const at = pending.pop();
     for (const entry of (deps.readEntries ?? liveDeps.readEntries)(at)) {
       if (entry.isDirectory()) pending.push(path.join(at, entry.name));
-      else if (entry.name.toLowerCase() === ".git" && entry.isFile()) {
+      else if (entry.name.toLowerCase() === ".git" && entry.isSymbolicLink()) {
+        if (samePath(physicalPath(path.join(at, entry.name), deps), physicalPath(gitDir, deps))) return true;
+      } else if (entry.name.toLowerCase() === ".git" && entry.isFile()) {
         const named = /^gitdir:\s*(.+?)\s*$/m.exec((deps.readFile ?? liveDeps.readFile)(path.join(at, entry.name)))?.[1];
         if (named && samePath(physicalPath(path.resolve(at, named), deps), physicalPath(gitDir, deps))) return true;
       }
@@ -1991,21 +1993,24 @@ function isOursByRemote(remotes, ctx, deps) {
   });
 }
 
-function mainBorrowsFrom(dir, ctx, deps) {
-  const objects = path.join(ctx.mainRoot, ".git", "objects");
+function borrowedObjects(objects, deps) {
   let text;
   try {
     text = (deps.readFile ?? liveDeps.readFile)(path.join(objects, "info", "alternates"));
   } catch (err) {
-    if (["ENOENT", "ENOTDIR"].includes(err.code)) return false;
+    if (["ENOENT", "ENOTDIR"].includes(err.code)) return [];
     throw err;
   }
-  return text.split(/\r?\n/).filter(Boolean).some((line) => !leadsOut(path.resolve(objects, line), dir, deps));
+  const lines = text.split(/\r?\n/).filter((line) => line && !line.startsWith("#"));
+  const quoted = lines.find((line) => line.startsWith('"'));
+  if (quoted) die(`which objects ${objects} borrows could not be read (${quoted})`);
+  return lines.map((line) => path.resolve(objects, line));
 }
+
+const mainBorrowsFrom = (dir, ctx, deps) => borrowedObjects(path.join(ctx.mainRoot, ".git", "objects"), deps).some((from) => !leadsOut(from, dir, deps));
 
 function ownWork(repo, dir, ctx, deps) {
   const gitDir = path.join(repo, ".git");
-  if (!(deps.lstat ?? liveDeps.lstat)(gitDir).isDirectory()) return "which is a link or names a repository kept elsewhere, so it is a worktree, a submodule or a copy of one";
   if (deps.exists(path.join(gitDir, "reftable"))) return "whose reflog is in a format this tool does not read";
   const needed = embeddedRepoDependency(repo, "dir", dir, deps);
   if (needed) return `which something outside the directory uses: ${needed}`;
@@ -2040,17 +2045,130 @@ function ownWork(repo, dir, ctx, deps) {
   return null;
 }
 
-function ownWorkReason(dir, { repos, stores }, ctx, deps) {
-  for (const repo of repos) {
-    let why;
-    try {
-      why = mainBorrowsFrom(dir, ctx, deps) ? "whose objects the main checkout borrows" : ownWork(repo, dir, ctx, deps);
-    } catch (err) {
-      why = `and ${err instanceof Refusal ? err.message : `it could not be read (${err.code ?? err.message})`}`;
-    }
-    if (why) return `it holds a .git at ${repo}, ${why}; check it by hand, then delete it by hand`;
+const READS_ELSEWHERE = /^(?:extensions\.worktreeconfig|include(?:if)?\..*path)$/i;
+const NAMES_REMOTE = /^(?:remote\.[^]*\.(?:push)?url|remote\.pushdefault|branch\.[^]*\.(?:push)?remote)$/i;
+const isLocalAddress = (url) => /^file:\/\//i.test(url) || (process.platform === "win32" && /^[a-z]:[/\\]/i.test(url)) || !/^(?:~|[^/\\]*:)/.test(url);
+
+function testRepositoryReason(store, { repos, links }, dir, ctx, deps) {
+  if (deps.exists(path.join(store, "reftable"))) return "its reflog is in a format this tool does not read";
+  if (deps.exists(path.join(store, "commondir"))) return "it keeps its objects in another Git directory";
+  const link = links.find((l) => isUnder(l.link, store) && (leadsOut(l.target, dir, deps) || leadsOut(l.link, dir, deps)));
+  if (link) return `its ${path.relative(store, link.link)} is a link that leads outside the folder, to ${link.target}`;
+  const needed = embeddedRepoDependency(store, "store", dir, deps);
+  if (needed) return needed.replaceAll("the job directory", "the folder");
+  const seen = new Set();
+  for (const pending = [path.join(store, "objects")]; pending.length; ) {
+    const objects = pending.pop();
+    if (seen.has(norm(objects))) continue;
+    seen.add(norm(objects));
+    const borrowed = borrowedObjects(objects, deps);
+    const outside = borrowed.find((from) => leadsOut(from, dir, deps));
+    if (outside) return `it borrows objects from ${outside}, outside the folder`;
+    pending.push(...borrowed);
   }
-  return repoReason(dir, { repos: [], stores: stores.filter((store) => !repos.some((repo) => samePath(path.join(repo, ".git"), store))) }, ctx, deps, { any: true });
+  const git = (what, args, { at = ["--git-dir", store], cwd = store, input } = {}) => {
+    const r = deps.exec("git", [...at, "--no-lazy-fetch", "--no-optional-locks", "--no-replace-objects", ...args], cwd, OWN_WORK_TIMEOUT_MS, input);
+    if (r.status !== 0 || r.err) die(`${what} could not be read (${(r.err || r.out || "no answer in time").split("\n")[0]})`);
+    return r.out;
+  };
+  const settings = git("its configuration", ["config", "--file", path.join(store, "config"), "--no-includes", "-z", "--list"]).split("\0").filter(Boolean).map((entry) => {
+    const at = entry.indexOf("\n");
+    return at < 0 ? { key: entry, value: "" } : { key: entry.slice(0, at), value: entry.slice(at + 1) };
+  });
+  const elsewhere = settings.find(({ key }) => READS_ELSEWHERE.test(key));
+  if (elsewhere) return `its configuration sets ${elsewhere.key}, which can point git at other files`;
+  const addresses = settings.filter((s) => NAMES_REMOTE.test(s.key));
+  const rewrites = addresses.length ? deps.exec("git", ["--git-dir", store, "config", "-z", "--get-regexp", "^url[.].*[.](push)?insteadof$"], store, OWN_WORK_TIMEOUT_MS) : { status: 1, out: "", err: "" };
+  if (![0, 1].includes(rewrites.status) || rewrites.err) die(`the addresses git rewrites could not be read (${(rewrites.err || rewrites.out || "no answer in time").split("\n")[0]})`);
+  const prefixes = rewrites.out.split("\0").filter(Boolean).map((entry) => entry.slice(entry.indexOf("\n") + 1));
+  const bases = [store, ...(path.basename(store).toLowerCase() === ".git" ? [path.dirname(store)] : []), ...repos];
+  for (const { key, value } of addresses) {
+    if (prefixes.some((prefix) => value.startsWith(prefix))) return `its ${key} is an address that git rewrites to another one`;
+    if (!isLocalAddress(value)) return `its ${key} is a network address`;
+    const local = /^file:\/\//i.test(value) ? fileURLToPath(value) : value;
+    const outside = bases.map((from) => path.resolve(from, local)).find((p) => leadsOut(p, dir, deps));
+    if (outside) return `its ${key} is ${outside}, outside the folder`;
+  }
+  const kinds = new Map(git("its objects", ["cat-file", "--batch-all-objects", "--batch-check=%(objectname) %(objecttype)"]).split(/\r?\n/).filter(Boolean).map((line) => {
+    const [, oid, kind] = /^([0-9a-f]{40,64}) (commit|tree|blob|tag)$/.exec(line) ?? die(`its objects could not be read (${line})`);
+    return [oid, kind];
+  }));
+  const commits = [...kinds].filter(([, kind]) => kind === "commit").map(([oid]) => oid);
+  const records = (deps.listDirs ?? liveDeps.listDirs)(path.join(store, "worktrees")).map((name) => path.join(store, "worktrees", name));
+  const heads = [store, ...records].map((at) => (deps.readFile ?? liveDeps.readFile)(path.join(at, "HEAD")).trim()).filter((head) => /^[0-9a-f]{40,64}$/.test(head));
+  const refs = git("its refs", ["for-each-ref", "--format=%(objectname)"]).split(/\r?\n/).filter(Boolean);
+  const named = [...heads, ...refs, ...[store, ...records].flatMap((at) => loggedCommits(at, deps))].filter((oid) => !/^0+$/.test(oid));
+  const content = commits.length ? git("its commits", ["cat-file", "--batch"], { input: `${commits.join("\n")}\n` }) : "";
+  const headers = [...content.matchAll(/^tree [0-9a-f]+\n((?:parent [0-9a-f]+\n)*)/gm)];
+  if (headers.length < commits.length) return "its commits could not all be read";
+  const parents = headers.flatMap(([, lines]) => lines.split("\n").filter(Boolean).map((line) => line.slice("parent ".length)));
+  const missing = [...new Set([...named, ...parents])].filter((oid) => !kinds.has(oid));
+  const asked = [...commits, ...missing];
+  if (!asked.length) return null;
+  const main = { at: [], cwd: ctx.mainRoot };
+  const answers = git("the main checkout's commits", ["cat-file", "--batch-check"], { ...main, input: `${asked.join("\n")}\n` }).split(/\r?\n/);
+  if (answers.length !== asked.length) return "whether the main checkout has its commits could not be told";
+  const shared = asked.find((oid, i) => answers[i] !== `${oid} missing`);
+  if (shared) return `it shares commit ${shared.slice(0, 12)} with the main checkout`;
+  if (missing.length) return `commit ${missing[0].slice(0, 12)} in its history is not in it, so whether it comes from this project cannot be told`;
+  if (git("whether the main checkout has its whole history", ["rev-parse", "--is-shallow-repository"], main) !== "false") return "the main checkout does not have its own whole history, so whether this one comes from it cannot be told";
+  return null;
+}
+
+function ownWorkReason(dir, { repos, stores, links }, ctx, deps) {
+  const attempt = (judge) => {
+    try {
+      return judge();
+    } catch (err) {
+      return err instanceof Refusal ? err.message : `it could not be read (${err.code ?? err.message})`;
+    }
+  };
+  const borrowed = attempt(() => (mainBorrowsFrom(dir, ctx, deps) ? "the main checkout borrows objects from the folder" : null));
+  const judged = new Map();
+  const testReason = (store) => {
+    if (!judged.has(norm(store))) judged.set(norm(store), borrowed ?? attempt(() => testRepositoryReason(store, { repos, links }, dir, ctx, deps)));
+    return judged.get(norm(store));
+  };
+  const linkedReason = (repo, isLink) => {
+    const git = path.join(repo, ".git");
+    const gitDir = isLink ? physicalPath(git, deps) : gitDirNamedIn(repo, deps);
+    if (!gitDir) return "its .git file names no Git directory";
+    if (leadsOut(gitDir, dir, deps)) return `its Git directory ${gitDir} is outside the folder`;
+    const physical = physicalPath(gitDir, deps);
+    const store = stores.find((s) => {
+      const at = physicalPath(s, deps);
+      return samePath(at, physical) || samePath(path.join(at, "worktrees"), path.dirname(physical));
+    });
+    if (!store) return `its Git directory ${gitDir} is not there or is not a whole repository`;
+    const why = testReason(store);
+    return why && `it belongs to the repository ${store}, of which this is true: ${why}`;
+  };
+  const byHand = "check it by hand, then delete it by hand";
+  for (const repo of repos) {
+    const git = path.join(repo, ".git");
+    let isDirectory = false;
+    const why = attempt(() => {
+      const at = (deps.lstat ?? liveDeps.lstat)(git);
+      isDirectory = at.isDirectory();
+      return isDirectory ? testReason(git) : linkedReason(repo, at.isSymbolicLink());
+    });
+    if (!why) continue;
+    if (!isDirectory) return `it holds a .git at ${repo}, and ${why}; ${byHand}`;
+    if (borrowed) return `it holds a .git at ${repo}, and ${borrowed}; ${byHand}`;
+    let work;
+    try {
+      work = ownWork(repo, dir, ctx, deps);
+    } catch (err) {
+      work = `and ${err instanceof Refusal ? err.message : `it could not be read (${err.code ?? err.message})`}`;
+    }
+    if (work) return `it holds a .git at ${repo}, ${work}; it does not count as a test repository either: ${why}; ${byHand}`;
+  }
+  for (const store of stores) {
+    if (repos.some((repo) => samePath(path.join(repo, ".git"), store))) continue;
+    const why = testReason(store);
+    if (why) return `it holds a repository at ${store}, and ${why}; ${byHand}`;
+  }
+  return null;
 }
 
 function holdingReason(dir, scan, ctx, deps, fresh, { judged = null, any = true } = {}) {
@@ -2060,7 +2178,7 @@ function holdingReason(dir, scan, ctx, deps, fresh, { judged = null, any = true 
   const stays = (p) => !(ctx.goingFirst ?? []).some((r) => isInside(p, r.entry.path) || (r.physical && isInside(physicalPath(p, deps), r.physical)));
   const around = itselfReason(dir, ctx, deps, fresh, nesting) ?? heldReason(nesting);
   if (around) return around;
-  const inside = { repos: scan.repos.filter(stays), stores: scan.stores.filter(stays) };
+  const inside = { repos: scan.repos.filter(stays), stores: scan.stores.filter(stays), links: scan.links ?? [] };
   if (!judged) return repoReason(dir, inside, ctx, deps, { any });
   if (!judged.has(dir)) judged.set(dir, ownWorkReason(dir, inside, ctx, deps));
   return judged.get(dir);

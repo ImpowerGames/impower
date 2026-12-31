@@ -197,7 +197,7 @@ export const told = (frames: BendSample[][]) =>
       [
         `${i}:`,
         boxes
-          .map((s) => `${s.at} ms w=${s.width} ${s.shown} wide=${s.wide} ${s.presence} o=${s.opacity.toFixed(2)} letters=${s.letters}${s.unfitted ? ` unfitted=${s.unfitted}` : ""}${s.leaving ? " leaving" : ""}`)
+          .map((s) => `${s.at} ms drawn=${s.drawn} w=${s.width} ${s.shown} wide=${s.wide} ${s.presence} o=${s.opacity.toFixed(2)} letters=${s.letters}${s.unfitted ? ` unfitted=${s.unfitted}` : ""}${s.leaving ? " leaving" : ""}`)
           .join(" | "),
       ].join(" "),
     )
@@ -208,6 +208,19 @@ export const firstWhere = (frames: BendSample[][], test: (sample: BendSample) =>
 
 export const reads = (sample: BendSample | undefined, shape: Shape) =>
   sample?.shown === picture(shape) && Math.abs(sample.wide - SHAPES[shape]) < 1;
+
+const FIRST_STEP_MS = 1000 / 60;
+
+export function expectStartsToBend(frames: BendSample[][], seen: (sample: BendSample) => boolean, [from, to]: readonly [Shape, Shape], bendMs: number) {
+  const first = frames.findIndex((boxes) => boxes.some(seen));
+  expect(first, told(frames)).toBeGreaterThan(0);
+  const { wide, drawn } = frames[first]!.find(seen)!;
+  const travel = SHAPES[to] - SHAPES[from];
+  const moved = (wide - SHAPES[from]) * Math.sign(travel);
+  const unseenFor = Math.max(drawn - frames[first - 1]![0]!.drawn, FIRST_STEP_MS);
+  expect(moved, told(frames)).toBeGreaterThan(-1);
+  expect(moved, told(frames)).toBeLessThan((Math.abs(travel) * unseenFor) / bendMs + 1);
+}
 
 export const widths = (frames: BendSample[][]) => new Set(frames.map(([sample]) => sample!.width)).size;
 
