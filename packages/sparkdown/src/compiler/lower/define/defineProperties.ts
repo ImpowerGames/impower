@@ -54,6 +54,7 @@ import {
   type UnassignedField,
 } from "../../syntax/unassignedFields";
 import fieldDiagnostics from "../../syntax/unassignedFields.diagnostics.ts";
+import { AstExprFunction } from "../../typecheck/luau/Ast";
 import { checkerReadsOnTo } from "../../typecheck/bridge/LuauUnitNodes";
 import { luauStatementErrors, luauStatementErrorsWithin, type LuauStatementError } from "../../typecheck/bridge/luauStatementError";
 import { lineIndexFor } from "../../typecheck/bridge/luauDocumentCache";
@@ -725,6 +726,7 @@ export function readPropertyKeyAndValue(
   const parenAssignment = own ? findChildByName(own, "LuauDefineParenKeyAssignment") : null;
   const bracketAssignment = own ? findChildByName(own, "LuauBracketKeyAssignment") : null;
   let key: DefineKey | null;
+  let writtenName = "";
   if (parenAssignment) {
     const keyNode = propertyKeyNode(propNode);
     if (!keyNode) return null;
@@ -742,11 +744,13 @@ export function readPropertyKeyAndValue(
       if (!reported) reportUnreadValueErrors(propNode, ctx);
       return null;
     }
-    key = { name: ctx.read(nameNode.from, nameNode.to) };
+    writtenName = ctx.read(nameNode.from, nameNode.to);
+    key = { name: writtenName };
   }
   const values = valuesOf();
   const { opNode, consumed } = values;
   const reading = values.reading ?? readExpressionAst(consumed, ctx);
+  if (reading?.expr instanceof AstExprFunction) reading.expr.debugname = writtenName;
   if (reading && !reported) reportReadingErrors(reading.source.errors, consumed[0]!, ctx, "string");
   if (
     opNode &&

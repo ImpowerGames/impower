@@ -887,6 +887,7 @@ export function lowerFunctionExpression(
   if (!alreadyRegistered) {
     reportStatementsInHeader(func, node, source, ctx);
     const fn = buildFunction(func, node, synthName, ctx, upvals, [], unlistedNames(bodyLocalReads));
+    fn._fieldName = func.debugname;
     if (stack && stack.length > 0) {
       stack[stack.length - 1]!.push(fn);
     } else if (ctx.hoistedKnots) {
