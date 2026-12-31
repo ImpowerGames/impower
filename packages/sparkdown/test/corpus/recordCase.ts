@@ -257,7 +257,8 @@ export const storyUnrecordableReason = (story: CorpusStory): string | null => {
       return `its external ${name} is given or returns a string with a code unit from 0x80 to 0xFF, which the VM holds alike for a byte and a character, so a case's function for it cannot say which one Luau compares`;
     }
   }
-  if (story.ambientReads > 0) {
+  const pinsItsHost = story.steps.some((step) => step.op === "createVm" && step.localOffset !== undefined);
+  if (story.ambientReads > 0 && !pinsItsHost) {
     return "its script read the clock or the time zone, or printed a table's identity, during a step or the creation of its VM";
   }
   return null;

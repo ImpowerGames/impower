@@ -1,4 +1,13 @@
+a-builtin-in-a-branch
+a-builtin-in-a-scene
+a-builtin-in-an-if-block
+a-function-of-the-script-in-a-branch
+a-function-of-the-script-in-a-scene
+a-function-of-the-script-in-an-if-block
 a-generic-loop-s-variable
+a-library-in-a-branch
+a-library-in-a-scene
+a-library-in-an-if-block
 a-local-named-like-a-library-through-its-member
 a-local-of-a-block-around-it
 a-local-of-the-block

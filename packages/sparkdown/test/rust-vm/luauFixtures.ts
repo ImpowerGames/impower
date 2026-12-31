@@ -1,5 +1,6 @@
 import { readFileSync } from "node:fs";
 import type { LuauVm } from "../luau-conformance/officialLuauVm.ts";
+import { otherCallsToRecord } from "./luauOtherCalls.ts";
 import { stringCallsToRecord } from "./luauStringCalls.ts";
 
 export const TABLE_RULES = new URL("./luau/tableRules.txt", import.meta.url);
@@ -301,6 +302,10 @@ end
 
 const libraryValue = (token: string): string => {
   if (token === "t:") return "{}";
+  if (token.startsWith("d:")) {
+    const fields = token.slice(2).split(",").map((field) => field.split("="));
+    return `{ ${fields.map(([key, value]) => `${key} = ${libraryValue(value!)}`).join(", ")} }`;
+  }
   if (FUNCTION.test(token)) return token.slice(2);
   if (BYTES.test(token)) return luauBytes(token.slice(2));
   return luauValue(token);
@@ -831,6 +836,7 @@ export const libraryToRecord = (): Pick<OperatorCase, "op" | "operands">[] => {
     ...READ_IN_BASES.map((operands) => ({ op: "tonumber", operands: split(operands) })),
     ...drawnCurves(),
     ...stringCallsToRecord(random),
+    ...otherCallsToRecord(random),
   ];
 };
 

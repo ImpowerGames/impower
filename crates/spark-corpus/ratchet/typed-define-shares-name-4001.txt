@@ -1,0 +1,6 @@
+a-divert-reaches-a-branch-of-a-typed-define-s-bare-name
+a-divert-reaches-a-label-of-a-typed-define-s-bare-name
+a-typed-define-and-a-const-of-its-bare-name-each-keep-their-own-aeba731f
+a-typed-define-and-a-const-of-its-bare-name-each-keep-their-own-aeba731f-2
+a-typed-define-and-a-store-of-its-bare-name-each-keep-their-own-723c8585
+a-typed-define-and-a-store-of-its-bare-name-each-keep-their-own-723c8585-2

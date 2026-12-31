@@ -26,6 +26,7 @@ an-arm-s-last-value-after-a-repeat-loop-on-the-until-line-is-th-d6fb5b75
 an-arm-that-is-a-function-with-no-name-gives-that-function
 an-attributed-function-with-no-name-on-a-line-of-its-own-is-the-2719fcfd
 an-attributed-function-with-no-name-on-the-arm-s-line-is-the-arm-s-value
+an-attributed-named-function-in-an-arm-is-declared-as-a-statement
 an-attributed-named-function-in-an-arm-is-declared-as-a-value
 an-empty-arm-gives-nil
 chain-in-a-local-s-value-shares-one-count-across-calls
@@ -35,6 +36,7 @@ chain-written-on-lines-of-its-own-runs-one-arm-per-call
 chain-written-on-one-line-runs-one-arm-per-call
 cycle-a-call-s-values-are-cut-to-its-first-and-none-is-nil
 cycle-a-call-s-values-are-cut-to-its-first-and-none-is-nil-2
+cycle-as-a-statement-an-arm-s-local-is-gone-after-the-alternator
 cycle-as-a-value-an-arm-s-local-is-gone-after-the-alternator
 cycle-in-a-local-s-value-shares-one-count-across-calls
 cycle-nested-in-an-if-block
@@ -55,6 +57,11 @@ match-as-a-value-an-arm-s-local-is-gone-after-the-alternator
 match-gives-the-matching-arm-s-value-and-nil-where-none-matches
 match-runs-the-matching-arm-and-nothing-where-none-matches
 match-s-other-takes-what-no-arm-before-it-matches
+plural-a-call-s-values-are-cut-to-its-first-and-none-is-nil
+plural-a-call-s-values-are-cut-to-its-first-and-none-is-nil-2
+plural-keyed-and-positional
+plural-keyed-and-positional-2
+plural-runs-its-category-s-arm
 queue-in-a-local-s-value-shares-one-count-across-calls
 queue-nested-in-an-if-block
 queue-returned

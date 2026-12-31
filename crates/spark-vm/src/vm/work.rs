@@ -209,6 +209,8 @@ mod tests {
             fn local_offset(&mut self, _: f64) -> i32 {
                 0
             }
+            fn toggle_console(&mut self, _: crate::Console) {}
+
             fn progress(&mut self, at: Option<Address>) {
                 self.0.push(at);
             }

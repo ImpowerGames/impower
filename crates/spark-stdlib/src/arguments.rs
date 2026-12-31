@@ -34,6 +34,11 @@ pub(crate) fn integer_or(
     }
 }
 
+/// A number as `luaL_checkunsigned` takes it: the low 32 bits of its whole part, which is a whole number of 64 bits. NaN is 0, and a number past what 64 bits hold is the last one on its side.
+pub(crate) fn unsigned(context: &NativeContext<'_>, index: usize) -> Result<u32, NativeFault> {
+    number(context, index).map(|number| number as i64 as u32)
+}
+
 /// The bytes of a string, or the text of a number, as `luaL_checklstring` takes them.
 pub(crate) fn string<'context>(
     context: &'context NativeContext<'_>,
@@ -53,6 +58,17 @@ pub(crate) fn string_or<'context>(
     match context.argument(index) {
         None | Some(Value::Nil) => Ok(Cow::Borrowed(otherwise)),
         Some(_) => string(context, index),
+    }
+}
+
+/// The number that [`number`] takes, or `None` for no argument and for nil, as `luaL_opt` takes it.
+pub(crate) fn number_given(
+    context: &NativeContext<'_>,
+    index: usize,
+) -> Result<Option<f64>, NativeFault> {
+    match context.argument(index) {
+        None | Some(Value::Nil) => Ok(None),
+        Some(_) => number(context, index).map(Some),
     }
 }
 

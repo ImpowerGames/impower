@@ -9,6 +9,7 @@ mod capture;
 mod choice;
 mod count;
 mod declare;
+mod define;
 mod divert;
 mod flow;
 mod frame;
@@ -46,6 +47,7 @@ use crate::value::{SurfaceValue, Value};
 
 pub use call::Called;
 pub use choice::{Choice, ChooseError, Menu};
+pub use define::{Amending, Clearing, Define, DefineError, DefineName, DefinitionName};
 pub use flow::{Ending, Standing, Status};
 pub use output::{Beat, LineEnd};
 pub use start::{StartError, StartTarget};
@@ -57,6 +59,7 @@ use capture::{Base, Captured};
 use choice::Choices;
 use count::Counts;
 use declare::Declaring;
+use define::Definitions;
 use flow::{Ended, Position};
 use frame::Frames;
 use globals::Globals;
@@ -218,6 +221,7 @@ pub(crate) struct Story {
     handling: bool,
     conditions: Vec<ConditionTaken>,
     declaring: Option<Declaring>,
+    definitions: Definitions,
     snapshots: Snapshots<Captured>,
     history: BeatHistory,
     /// The snapshot the story was last captured as or went back to, which the next delta is taken over.
@@ -394,6 +398,7 @@ impl Story {
             handling: false,
             conditions: Vec::new(),
             declaring: None,
+            definitions: Definitions::default(),
             snapshots: Snapshots::default(),
             history: BeatHistory::new(options.rewind_beats),
             base: None,
@@ -467,6 +472,7 @@ impl Story {
                 threads: &self.threads,
                 choices: &self.choices,
                 globals: &self.globals,
+                definitions: &self.definitions,
                 library: self.library_tables.as_ref(),
                 snapshots: &self.snapshots,
             };
@@ -493,6 +499,7 @@ struct Roots<'story> {
     threads: &'story Threads,
     choices: &'story Choices,
     globals: &'story Globals,
+    definitions: &'story Definitions,
     library: Option<&'story LibraryTables>,
     snapshots: &'story Snapshots<Captured>,
 }
@@ -525,6 +532,7 @@ impl Trace for Roots<'_> {
         self.threads.trace(marker);
         self.choices.trace(marker);
         self.globals.trace(marker);
+        self.definitions.trace(marker);
         if let Some(tables) = self.library {
             tables.trace(marker);
         }
@@ -561,10 +569,6 @@ mod tests {
     const VAR_PTR: u8 = 35;
     const ROOT_SLOT: u8 = 1;
 
-    /// The opcode of `Const`, and the operand that names the constant an `override` holds for a property it clears.
-    const CONST: u8 = 9;
-    const CLEARED: u16 = 4;
-
     #[derive(Debug)]
     struct Silent;
 
@@ -589,6 +593,8 @@ mod tests {
         fn local_offset(&mut self, _unix_time: f64) -> i32 {
             0
         }
+
+        fn toggle_console(&mut self, _: crate::Console) {}
 
         fn progress(&mut self, _at: Option<Address>) {}
     }
@@ -1046,15 +1052,6 @@ mod tests {
             },
             Code::Done,
         ]);
-        let cleared = Packed::of_scene(&[
-            Code::Raw {
-                opcode: CONST,
-                flags: 0,
-                aux: CLEARED,
-                arg: 0,
-            },
-            Code::Done,
-        ]);
 
         assert_eq!(
             make(&unknown),
@@ -1067,9 +1064,5 @@ mod tests {
             panic!("the program was linked");
         };
         assert_eq!(address.offset(), 2);
-        assert!(matches!(
-            make(&cleared),
-            Some(LinkError::Instruction { .. })
-        ));
     }
 }

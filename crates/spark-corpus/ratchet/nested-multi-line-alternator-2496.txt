@@ -2,6 +2,7 @@ a-bare-match-x-in-an-arm-of-a-cycle-compiles-without-errors-and-plays
 a-cycle-in-a-keyed-match-arm-compiles-without-errors-and-plays
 a-match-x-in-an-arm-of-a-cycle-compiles-without-errors-and-plays
 a-multi-line-if-in-an-arm-stays-clean
+a-plural-in-a-keyed-match-arm-compiles-without-errors-and-plays
 a-queue-in-a-cycle-arm-inside-a-choice-body-compiles-without-er-f89c270e
 a-queue-in-the-first-arm-of-a-cycle-compiles-without-errors-and-plays
 a-queue-in-the-last-arm-of-a-cycle-compiles-without-errors-and-plays
