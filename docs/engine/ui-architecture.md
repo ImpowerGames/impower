@@ -197,7 +197,7 @@ A collaborator is handed the ones built before it. What it needs of a later one 
 | `packages/spark-engine/src/game/modules/ui/channels/TemplatedMounts.ts` | No state. Mounts the element of a stream or a cast and hands it to its channel. |
 | `packages/spark-engine/src/game/modules/ui/channels/WriteTargets.ts` | No state. Whether a write must name its elements, because the target's name alone would reach others. |
 | `packages/spark-engine/src/game/modules/ui/channels/TargetVisibility.ts` | `_indicator`. Shows and hides targets, choices and the waiting indicator. |
-| `packages/spark-engine/src/game/modules/ui/channels/BeatPlayback.ts` | `_playing`, `_speaking`, `_voicedSpeech`. Whether a beat plays, and who speaks in it. |
+| `packages/spark-engine/src/game/modules/ui/channels/BeatPlayback.ts` | `_playing`, `_speaking`, `_voicedSpeech`. Whether a beat plays, and who speaks in it. Asks the page when a played beat's motions have ended (`ui/motion-ended`) and when a line's words have been painted (`ui/words-painted`). |
 | `packages/spark-engine/src/game/modules/ui/channels/Cutscenes.ts` | No state. Plays and skips a movie. |
 | `packages/spark-engine/src/game/modules/ui/channels/GameScreens.ts` | `_loading`, `_reported`. Opens the ending, and opens, updates and closes the loading layout. |
 | `packages/spark-engine/src/game/modules/ui/channels/LineTexts.ts` | No state. Keeps and drops the saved texts of the line on screen. |

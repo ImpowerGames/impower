@@ -588,6 +588,22 @@ const answersWhileHidden = (ms: number): Promise<boolean> =>
     return holds(answered);
   });
 
+const withoutPaint = (hidden: boolean): Promise<boolean> =>
+  withoutFrames(async (hide) => {
+    const text = paintedNow(".box .content", 0).text;
+    click();
+    if (hidden) {
+      hide();
+    } else {
+      await holds(() => told.some(({ method }) => method === "ui/start-words"));
+      hide();
+      await holds(answered);
+      Reflect.deleteProperty(document, "hidden");
+      Reflect.deleteProperty(document, "visibilityState");
+    }
+    return holds(() => paintedNow(".box .content", 0).text !== text && game._coordinator._finishedExecution, 2000);
+  });
+
 export type PausedWhen = "never" | "before the line is due" | "before the line comes";
 
 export interface OnceHidden {
@@ -657,6 +673,58 @@ async function heldMotion(busyBefore: number, busyAfter: number): Promise<{ held
   return { held, frames };
 }
 
+export interface Painted {
+  at: number;
+  text: string;
+  painted: string;
+  whole: boolean;
+  finished: boolean;
+}
+
+export interface Tried {
+  seen: Painted[];
+  asked: number;
+  texts: string[];
+}
+
+const paintedNow = (selector: string, at: number): Painted => {
+  let text = "";
+  let painted = "";
+  let whole = true;
+  for (const root of elements(selector).filter((el) => !el.closest("[data-leaving]"))) {
+    const walker = document.createTreeWalker(root, NodeFilter.SHOW_TEXT);
+    for (let node = walker.nextNode(); node; node = walker.nextNode()) {
+      const shown = shownOf(node.parentElement!) > 0;
+      text += node.textContent;
+      painted += shown ? node.textContent : "";
+      whole &&= !node.textContent?.trim() || shown;
+    }
+  }
+  return { at, text: text.trim(), painted, whole: whole && text.trim() !== "", finished: game._coordinator._finishedExecution };
+};
+
+async function tryClicks(selector: string, clicks: readonly number[], frames: number, busy = 0): Promise<Tried> {
+  await settle();
+  told = [];
+  const seen: Painted[] = [];
+  const start = performance.now();
+  click();
+  for (let i = 0, last = start; i < frames; i += 1) {
+    const now = await new Promise(requestAnimationFrame);
+    seen.push(paintedNow(selector, now - start));
+    spend(busy);
+    await new Promise<void>(afterFrame);
+    clicks.filter((at) => at === i).forEach(() => {
+      click();
+      game._coordinator.onUpdate({ deltaMS: 0 });
+    });
+    game._coordinator.onUpdate({ deltaMS: Math.max(0, now - last) });
+    last = now;
+    await flush(30);
+  }
+  return { seen, asked: told.filter(({ method }) => method === "ui/words-painted").length, texts: seen.map(({ text }) => text).filter((text, i, all) => text !== all[i - 1]) };
+}
+
 const leave = (): void => game.clickedToContinue();
 
 const textIn = (selector: string): string => letters(selector).text;
@@ -678,6 +746,8 @@ const text = (): string => letters(".box .content").text;
   leave,
   heldMotion,
   watch,
+  tryClicks,
+  withoutPaint,
   text,
   textIn,
   stepBack,
