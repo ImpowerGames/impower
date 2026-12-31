@@ -953,8 +953,8 @@ repository:
 
   LuauSparkdownBodyStatements:
     patterns: [
-      Run, LuauSparkdownExplicitStatement, LuauFunctionDefinition, LuauSparkdownVariableDefinition, LuauDeclarations,
-      LuauSparkdownControlBlock, LuauSparkdownStatementSeparator
+      Run, LuauSparkdownExplicitStatement, LuauFunctionAttributes, LuauFunctionDefinition,
+      LuauSparkdownVariableDefinition, LuauDeclarations, LuauSparkdownControlBlock, LuauSparkdownStatementSeparator
     ]
 
   LuauSparkdownOptionBody:
@@ -1349,9 +1349,9 @@ repository:
     begin: '{{#OptionalWhitespace}}{{#LuauChooseKeyword}}{{#OptionalWhitespace}}'
     patterns: [
       Run, Choice, LuauSparkdownChooseThenClause, LuauSparkdownControlBlock, LuauSparkdownExplicitStatement,
-      LuauFunctionDefinition, LuauSparkdownVariableDefinition, LuauDeclarations, LuauSparkdownStatementSeparator,
-      LuauSparkdownFollowingStatement, FlowStatements, Annotation, DisplayStatements, LuauExpression, ExtraWhitespace,
-      Newline
+      LuauFunctionAttributes, LuauFunctionDefinition, LuauSparkdownVariableDefinition, LuauDeclarations,
+      LuauSparkdownStatementSeparator, LuauSparkdownFollowingStatement, FlowStatements, Annotation, DisplayStatements,
+      LuauExpression, ExtraWhitespace, Newline
     ]
     end: '{{#OptionalWhitespace}}{{#LuauEndKeyword}}(?<#LuauComment>{{LUAU_END_TRAILING_COMMENTS}})?'
     stopBefore:
@@ -1361,9 +1361,10 @@ repository:
   LuauSparkdownChooseThenClause:
     begin: '{{#OptionalWhitespace}}{{#LuauThenKeyword}}{{#OptionalWhitespace}}(?<#Label>[(][^()\r\n]*[)]{{WS}}*)?'
     patterns: [
-      Run, LuauSparkdownExplicitStatement, LuauFunctionDefinition, LuauSparkdownVariableDefinition, LuauDeclarations,
-      LuauSparkdownControlBlock, LuauSparkdownStatementSeparator, LuauSparkdownFollowingStatement, FlowStatements,
-      Annotation, DisplayStatements, LuauExpression, ExtraWhitespace, Newline
+      Run, LuauSparkdownExplicitStatement, LuauFunctionAttributes, LuauFunctionDefinition,
+      LuauSparkdownVariableDefinition, LuauDeclarations, LuauSparkdownControlBlock, LuauSparkdownStatementSeparator,
+      LuauSparkdownFollowingStatement, FlowStatements, Annotation, DisplayStatements, LuauExpression, ExtraWhitespace,
+      Newline
     ]
     stopBefore:
       - '{{BEAT}}'

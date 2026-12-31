@@ -22,6 +22,7 @@ import {
   STORY_ALTERNATORS,
 } from "../../syntax/alternators";
 import { findChildByName } from "../../syntax/cstTraversal";
+import { findWithin } from "../../syntax/declarations";
 import { LUAU_BLOCKS } from "../../syntax/localScopes";
 import { isTrivia } from "../../syntax/luauTreeHelpers";
 import {
@@ -336,9 +337,13 @@ function lowerArmElement(
   lowerStoryArmPart(part, current, armNodes, ctx);
 }
 
+const followsBareAttributes = (node: SyntaxNode, last: SyntaxNode | undefined): boolean =>
+  last?.name === "LuauFunctionAttributes" && last.to === node.from && !findWithin(last, "LuauFunctionDefinition");
+
 function readsAsArmStatement(node: SyntaxNode, last: SyntaxNode | undefined, ctx: LowerContext): boolean {
   if (node.name === STATEMENT_SEPARATOR) return last !== undefined && last.from === node.prevSibling?.from;
-  return isArmStatement(node) && !declaresOutsideLuau(node, (from, to) => ctx.read(from, to));
+  if (!isArmStatement(node)) return false;
+  return followsBareAttributes(node, last) || !declaresOutsideLuau(node, (from, to) => ctx.read(from, to));
 }
 
 function declaresOutsideBlocks(node: SyntaxNode): boolean {
