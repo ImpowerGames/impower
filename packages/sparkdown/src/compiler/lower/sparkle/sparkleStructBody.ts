@@ -341,18 +341,24 @@ function oneSpace(key: string): string {
   return out.trim();
 }
 
-function readValue(value: SyntaxNode, ctx: LowerContext): string {
-  return ctx.read(value.from, value.to).trim();
-}
+const CONTENT_CODE_NAMES: ReadonlySet<string> = nodeNameSet([
+  "LuauInterpolatedStringExpression",
+  "LuauFunctionCallShorthand",
+]);
 
 function readScalar(value: SyntaxNode, ctx: LowerContext): unknown {
-  return parseScalar(readValue(value, ctx));
-}
-
-function parseScalar(raw: string): unknown {
-  const s = raw.trim();
-  if (s.length >= 2 && s.startsWith('"') && s.endsWith('"')) {
-    return unescapeString(s.slice(1, -1));
+  const written = ctx.read(value.from, value.to);
+  const text = written.trim();
+  const from = value.from + written.indexOf(text);
+  const to = from + text.length;
+  if (text.length < 2 || !text.startsWith('"') || !text.endsWith('"')) return text;
+  let read = "";
+  let at = from + 1;
+  const content = firstDescendant(value, new Set([`${value.name}_content`]));
+  for (let child = content?.firstChild; child; child = child.nextSibling) {
+    if (!CONTENT_CODE_NAMES.has(child.name)) continue;
+    read += unescapeString(ctx.read(at, child.from)) + ctx.read(child.from, child.to);
+    at = child.to;
   }
-  return s;
+  return read + unescapeString(ctx.read(at, Math.max(at, to - 1)));
 }

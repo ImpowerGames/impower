@@ -292,7 +292,7 @@ variables:
     - '{{LUAU_MEMBER_AFTER_EARLIER_COMMENT}}'
 
   LUAU_TERNARY_PRECEDING_TOKEN:
-    - '[-+*/%^<>=~(\[{,]'
+    - '[-+*/\\%^<>=~(\[{,]'
     - '[.][.]'
     - '{{LUAU_NAME_START_BEHIND}}{{LUAU_TERNARY_PRECEDING_KEYWORDS}}'
 

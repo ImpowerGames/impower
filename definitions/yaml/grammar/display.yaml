@@ -1,17 +1,27 @@
 variables:
+  # lookaround: Escape reads a backslash with the character after it, so a `{` after an odd run of backslashes opens no interpolation.
+  DISPLAY_CHAIN_ESCAPED_BRACE: (?<![\\])([\\][\\])*[\\][{]
+
+  # lookaround: LuauInterpolatedStringExpression reads a `{` that its line leaves open to a `}` on a later line, and a backslash that ends the line inside it is LuauArithmeticOperator's. Only the rest of the line tells such a brace from a closed one. The pieces take a backtick only with its closer, so a brace inside a code span is never one.
+  DISPLAY_CHAIN_OPEN_BRACE: '[{](?={{SKIP_BRACES_PIECE}}*$)'
+
   DISPLAY_CHAIN_TEXT_BEFORE_TAG_END:
     - '{{STORY_COMMENT_START}}'
     - '{{TAG_START}}'
     - '{{CHOICE_PLAIN_INTERPOLATION}}'
+    - '{{DISPLAY_CHAIN_ESCAPED_BRACE}}'
+    - '{{DISPLAY_CHAIN_OPEN_BRACE}}'
 
   # lookaround: Annotation's Tag reads a tag from its first marker to the line's
   # end, comment openers included, so the chain text before a tag stops at the
   # first tag marker and DISPLAY_CHAIN_TAG takes the rest once. Letting the text
   # run past a marker would let each tag start at many places, and a line of
   # tags with no chain mark would take exponential time to refuse. For the same
-  # reason a character never starts what CHOICE_PLAIN_INTERPOLATION takes whole.
+  # reason a character never starts what CHOICE_PLAIN_INTERPOLATION or
+  # DISPLAY_CHAIN_ESCAPED_BRACE takes whole.
   DISPLAY_CHAIN_TEXT_BEFORE_TAG:
     - '{{CHOICE_PLAIN_INTERPOLATION}}'
+    - '{{DISPLAY_CHAIN_ESCAPED_BRACE}}'
     - (?!{{DISPLAY_CHAIN_TEXT_BEFORE_TAG_END}})[^\r\n]
 
   DISPLAY_CHAIN_TAG: '{{TAG_START}}[^\r\n]*?'
