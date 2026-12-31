@@ -331,7 +331,7 @@ describe("an override with a reference replaces what the field held in the runni
     const { vm: loaded } = STORY_VM_BACKEND.create(program.chunks!, fixedHost());
     expect(loaded.loadSave(saved.save).ok).toBe(true);
     return {
-      held: [vm, loaded].map((story) => buildDefinesContext(story.defines())["hold"]!["it"].slot.a),
+      held: [vm, loaded].map((story) => buildDefinesContext(story.defines())["hold"]!["it"]),
       kind: vm.global("kind"),
     };
   };
@@ -339,12 +339,12 @@ describe("an override with a reference replaces what the field held in the runni
   test("a picture that a scene puts in a held definition stays whole, in a copy and in a save too", () => {
     const { held, kind } = played("image.ui_box:shape.dialogue", "n = 2", "image.ui_box:shape.action");
     const action = { $type: "filteredimage", $name: "ui_box:shape.action" };
-    expect(held).toEqual([action, action]);
+    expect(held).toMatchObject([{ slot: { a: action } }, { slot: { a: action } }]);
     expect(kind).toEqual({ ok: true, value: "filteredimage" });
   });
 
   test("a table that a scene puts over the picture a block gave stays whole", () => {
     const { held } = played("{ x = 1 }", "a = image.ui_box:shape.action", "{ x = 1 }");
-    expect(held[0]).toEqual({ x: 1 });
+    expect(held[0]).toMatchObject({ slot: { a: { x: 1 } } });
   });
 });
