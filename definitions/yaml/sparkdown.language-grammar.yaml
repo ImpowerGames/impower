@@ -78,6 +78,8 @@ variables:
   SPARKLE_UNQUOTED_VALUE: (?:(?!{{SPARKLE_SQUOTED}})(?:{{SPARKLE_BACKTICKED}}|{{SPARKLE_LONG_BRACKET}}|[^\s;{}"(,`\[]|[\[](?![=]*[\[])|[,](?![\s;}]|$))+{{SPARKLE_VALUE_END}})
   SPARKLE_EVENT_UNQUOTED_VALUE: (?:(?!{{SPARKLE_SQUOTED}})(?:{{SPARKLE_BACKTICKED}}|(?:[-][-])?{{SPARKLE_LONG_BRACKET}}|[-][-](?![\[][=]*[\[])[^\n]*$|[^\s;{}"(,`\[-]|[-](?![-])|[\[](?![=]*[\[])|[,](?![\s;}]|$))+{{SPARKLE_VALUE_END}})
   SPARKLE_ATTR_VALUE: (?:{{STRUCT_BLOCK_QUOTED}}|{{SPARKLE_SQUOTED}}|{{SPARKLE_UNQUOTED_VALUE}}|{{SPARKLE_LINE_CALL}}|{{SPARKLE_OPEN_QUOTE_VALUE}})
+  SPARKLE_PICTURE_PROP: [backgroundImage, background_image, bgImage, bg_image, image]
+  SPARKLE_PICTURE_VALUE: (?:image[.]{{LUAU_IDENTIFIER}}{{SPARKLE_UNQUOTED_VALUE}}?{{SPARKLE_VALUE_END}})
   SPARKLE_EVENT_VALUE: (?:{{STRUCT_BLOCK_QUOTED}}|{{SPARKLE_SQUOTED}}|{{SPARKLE_EVENT_UNQUOTED_VALUE}}|{{SPARKLE_LINE_HANDLER}}|{{SPARKLE_OPEN_QUOTE_VALUE}})
   # lookaround: LuauSparkleElementParts owns a handler that closes on its line (SPARKLE_LINE_HANDLER) and a prop's `{{fn}}` call (SPARKLE_LINE_CALL), which it reads whole; an open attribute is any other braced value.
   SPARKLE_OPEN_ATTR: (?:(?:{{SPARKLE_PROP_NAME}}{{WS}}*[=]{{WS}}*(?!{{SPARKLE_LINE_CALL}})|{{SPARKLE_EVENT_NAME}}{{WS}}*[=]{{WS}}*(?!{{SPARKLE_LINE_HANDLER}}))[{]{{SPARKLE_QUOTES_CLOSE}})

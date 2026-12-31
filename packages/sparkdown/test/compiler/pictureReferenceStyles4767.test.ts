@@ -1,8 +1,10 @@
 import { describe, expect, test } from "vitest";
+import grammar from "../../language/sparkdown.language-grammar.json";
 import { SparkdownCompiler } from "../../src/compiler/SparkdownCompiler";
 import { collectStylePictures } from "../../src/compiler/syntax";
 import type { File } from "../../src/compiler/types/programTypes";
 import { coded, reportText } from "../reportText";
+import { treeScopes, vscodeScopes } from "../textmate-conformance/engineScopes";
 
 const uri = "file:///project/main.sd";
 
@@ -51,6 +53,8 @@ const inLayout = (element: string) => lines("layout hud {", `  ${element}`, "}")
 
 const inStyle = (property: string, value: string) => lines("define style.menu_card {", `  ${property} = ${value}`, "}") + SCENE;
 
+const PICTURE_PROPS = ["image", "background_image", "bg_image", "backgroundImage", "bgImage"];
+
 const BACKGROUND_WARNING = coded("options-on-background-image");
 
 const lookNames = (program: ReturnType<typeof compile>) =>
@@ -95,6 +99,22 @@ describe("a background takes a picture without options (I-4767)", () => {
   });
 });
 
+describe("an inline picture reference is coloured as a style's is (I-4767)", () => {
+  test.each(["image.ui_box", "image.ui_box:shape.action", "image.mia@night:face.sad"])("`%s`", async (reference) => {
+    const scopesOf = async (text: string) => {
+      const [vscode, tree] = [await vscodeScopes(grammar, text), treeScopes(grammar, text)];
+      expect(tree).toEqual(vscode);
+      const at = text.indexOf(reference);
+      return vscode.slice(at, at + reference.length).map((scopes) => scopes.split(" ").at(-1));
+    };
+    const styled = await scopesOf(lines("define style.box {", `  image = ${reference}`, "}"));
+    expect(new Set(styled).size).toBeGreaterThan(1);
+    for (const property of PICTURE_PROPS) {
+      expect(await scopesOf(lines("layout hud {", `  badge #${property}=${reference} { image }`, "}")), property).toEqual(styled);
+    }
+  });
+});
+
 describe("an inline prop takes a picture reference (I-4767)", () => {
   test("`#image` holds the picture and declares its look", () => {
     const text = inLayout("badge #image=image.ui_box:shape.action { image }");
@@ -111,6 +131,30 @@ describe("an inline prop takes a picture reference (I-4767)", () => {
       expect(styled, value).toHaveLength(1);
       expect(reportsOf(inLayout(`badge #image=${value} { image }`)), value).toEqual(styled);
     }
+  });
+
+  test.each([
+    ["image.ui_box.shape.action", ".shape.action", coded("dot-before-picture-options")],
+    ["image.ui_box:shape.action.extra", ".", coded("second-dot-in-picture-option", { option: "shape.action" })],
+    ["image.ui_box:action.", ".", coded("unfinished-picture-option", { mark: "." })],
+    ["image.ui_box::shape.action", ":", coded("unfinished-picture-option", { mark: ":" })],
+    ["image.ui_box:shape.action-extra", "-extra", coded("unread-picture-text", { text: "-extra" })],
+  ])("a mistyped `%s` is reported where it goes wrong, on a picture and on a background", (value, written, message) => {
+    for (const property of PICTURE_PROPS) {
+      const found = reportsOf(inLayout(`badge #${property}=${value} { image }`));
+      expect(found.filter(({ message }) => message !== BACKGROUND_WARNING), property).toEqual([{ written, message }]);
+    }
+  });
+
+  test("a `:` with no option after it is an error on the `:`", () => {
+    for (const element of ["badge #image=image.ui_box:", "panel #background_image=image.paper:", "badge #image=image.ui_box:shape.action:"]) {
+      expect(reportsOf(inLayout(element)).map(({ written }) => written), element).toEqual([":"]);
+    }
+  });
+
+  test("a prop that takes no picture keeps its word as text", () => {
+    const text = inLayout("badge #text_shadow=image.ui_box:shape.action");
+    expect(JSON.stringify(compile(text).sparkle?.layouts?.["hud"])).toContain('"value":"image.ui_box:shape.action"');
   });
 
   test("a bound `#image` stays refused", () => {

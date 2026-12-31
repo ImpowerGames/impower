@@ -11,7 +11,6 @@ import {
 } from "../../../syntax/braceBlocks";
 import { findChildByName, firstDescendant } from "../../../syntax/cstTraversal";
 import { DEFINE_ASSET_TYPES } from "../../../syntax/defineSyntax";
-import { PICTURE_KIND, readPictureWord } from "../../../syntax/pictureReference";
 import { isLuauName, nodeNameSet } from "../../../syntax/ruleNames";
 import type { SparkdownSyntaxNodeRef } from "../../../types/documentTypes";
 import { SparkdownAnnotation } from "../../SparkdownAnnotation";
@@ -24,7 +23,6 @@ import {
 } from "../../stylePictureProp";
 import type { Reference } from "../ReferenceAnnotator";
 import type { DefineTraversalState } from "./defineReferences";
-import { pictureLookReference } from "./luauReferences";
 
 type ReadText = (from: number, to: number) => string;
 type RefRange = Range<SparkdownAnnotation<Reference>>;
@@ -35,23 +33,12 @@ const EVENT_ATTR_CONTENT = nodeNameSet([
 ]);
 const EVENT_HANDLER_CLOSURE = nodeNameSet(["LuauSparkleHandlerClosure"]);
 
-const readAssetPath = (word: string): { type: string; name: string; look: string } | undefined => {
-  const picture = readPictureWord(word);
-  if (picture) return { type: PICTURE_KIND, name: picture.name, look: picture.look };
-  const [type = "", name = "", ...rest] = word.split(".");
-  return rest.length > 0 || !DEFINE_ASSET_TYPES.includes(type) || !isLuauName(name) ? undefined : { type, name, look: name };
-};
-
-function pushPropAssetPath(annotations: RefRange[], attribute: SyntaxNode, read: ReadText, takesPicture: boolean): void {
+function pushPropAssetPath(annotations: RefRange[], attribute: SyntaxNode, read: ReadText): void {
   const literal = getDescendent("InlinePropWordValue", attribute);
-  const path = literal && readAssetPath(read(literal.from, literal.to));
-  if (!path) return;
-  const { type, name, look } = path;
+  if (!literal) return;
+  const [type = "", name = "", ...rest] = read(literal.from, literal.to).split(".");
+  if (rest.length > 0 || !DEFINE_ASSET_TYPES.includes(type) || !isLuauName(name)) return;
   const nameFrom = literal.from + type.length + 1;
-  if (look !== name) {
-    if (!takesPicture) return;
-    annotations.push(pictureLookReference(look).range(nameFrom, nameFrom + look.length));
-  }
   annotations.push(
     SparkdownAnnotation.mark<Reference>({
       symbolIds: ["." + type, type],
@@ -74,8 +61,8 @@ export function pushStylePictureReferences(
   continuationOwners: ContinuationOwners,
 ): void {
   const props = STYLE_PICTURE_HOSTS.has(nodeRef.name) ? readStylePictureProps(nodeRef.node, read) : [];
-  if (nodeRef.name === "LuauSparklePropAttribute" && (props[0]?.property !== "image" || props[0].value?.reference)) {
-    pushPropAssetPath(annotations, nodeRef.node, read, props.length > 0);
+  if (nodeRef.name === "LuauSparklePropAttribute" && props[0]?.property !== "image") {
+    pushPropAssetPath(annotations, nodeRef.node, read);
   }
   const pictures = props.filter(({ property, value }) => property === "image" && !value?.reference);
   const shownValues =

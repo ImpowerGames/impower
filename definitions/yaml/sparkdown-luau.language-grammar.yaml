@@ -1516,6 +1516,7 @@ repository:
       - { include: "#LuauSparkleStraySlash" }
       - { include: "#LuauSparkleElementClass" }
       - { include: "#LuauSparkleEventAttribute" }
+      - { include: "#LuauSparklePicturePropAttribute" }
       - { include: "#LuauSparklePropAttribute" }
       - { include: "#LuauElementContentStringInterpolated" }
       - { include: "#LuauElementContentStringPlain" }
@@ -1618,6 +1619,35 @@ repository:
           - { include: "#LuauSparkleValueOverflow" }
           - { include: "#InlinePropLiteralValue" }
           - { include: "#RequiredWhitespace" }
+
+  LuauSparklePicturePropAttribute:
+    variantOf: LuauSparklePropAttribute
+    replace: { InlinePropLiteralValue: LuauSparklePictureReference }
+    match: ([#])({{SPARKLE_PICTURE_PROP}})({{WS}}*)([=])({{WS}}*)({{SPARKLE_PICTURE_VALUE}})
+
+  LuauSparklePictureReference:
+    match: (image)([.])({{LUAU_IDENTIFIER}})({{LUAU_PICTURE_OPTION}}*)([^\s]*)
+    captures:
+      1:
+        patterns:
+          - { include: "#LuauVariableName" }
+      2:
+        patterns:
+          - { include: "#LuauAccessorOperator" }
+      3:
+        patterns:
+          - { include: "#LuauPropertyName" }
+      4:
+        patterns:
+          - { include: "#AssetCommandFilter" }
+      5:
+        patterns:
+          - { include: "#LuauSparklePictureSurplus" }
+
+  LuauSparklePictureSurplus:
+    tag: invalid
+    name: invalid.illegal.picture-reference.sd
+    match: ([^\s]+)
 
   LuauSparkleEventAttribute:
     match: ([@])({{SPARKLE_HYPHEN_JOINED}}|{{LUAU_WORD}})({{WS}}*)([=])({{WS}}*)({{SPARKLE_EVENT_VALUE}}?)

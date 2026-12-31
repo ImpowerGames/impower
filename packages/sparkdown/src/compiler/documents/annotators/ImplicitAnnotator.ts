@@ -22,13 +22,12 @@ export class ImplicitAnnotator extends SparkdownAnnotator<
       }
     }
     const picture = pictureReferenceParts(nodeRef.node);
-    if (picture) {
+    if (picture && picture.options.length > 0) {
       annotations.push(SparkdownAnnotation.mark("filteredimage").range(picture.name.from, picture.optionsEnd));
     }
     if (STYLE_PICTURE_HOSTS.has(nodeRef.name)) {
       for (const prop of readStylePictureProps(nodeRef.node, (from, to) => this.read(from, to))) {
-        const declares = prop.value?.reference ? prop.inline : prop.property === "image";
-        if (declares && prop.value?.text.includes(":")) {
+        if (prop.property === "image" && prop.value && !prop.value.reference && prop.value.text.includes(":")) {
           annotations.push(SparkdownAnnotation.mark("filteredimage").range(prop.value.from, prop.value.to));
         }
       }

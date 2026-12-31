@@ -27,7 +27,8 @@ import {
   UnaryOp,
   type AstExpr,
 } from "../typecheck/luau/Ast";
-import { PICTURE_KIND, readPictureWord, stylePictureName, type StylePictureName } from "../syntax/pictureReference";
+import { pictureReferenceParts } from "../syntax/luauTreeHelpers";
+import { PICTURE_KIND, stylePictureName, type StylePictureName } from "../syntax/pictureReference";
 import { readSelectorPath, subjectsAlong } from "../syntax/styleSyntax";
 
 export const STYLE_PICTURE_HOSTS: ReadonlySet<string> = new Set([
@@ -63,6 +64,10 @@ const childNamed = <N extends SyntaxNodeLike>(node: N, name: string): NodeOf<N> 
   return null;
 };
 
+const INLINE_REFERENCE = new Set(["LuauSparklePictureReference"]);
+
+const INLINE_LITERAL = new Set(["InlinePropLiteralValue"]);
+
 const firstDescendantIn = (node: SyntaxNodeLike, names: ReadonlySet<string>): SyntaxNodeLike | null => {
   for (let child = node.firstChild; child; child = child.nextSibling) {
     if (names.has(child.name)) return child;
@@ -93,9 +98,11 @@ const referenceTo = (look: string, from: number): StylePictureProp["value"] => (
   reference: true,
 });
 
-const inlinePicture = (read: (from: number, to: number) => string, from: number, to: number): StylePictureProp["value"] => {
-  const picture = readPictureWord(read(from, to));
-  return picture ? referenceTo(picture.look, from + picture.nameFrom) : quotedPicture(read, from, to);
+const inlinePicture = (read: (from: number, to: number) => string, attribute: SyntaxNodeLike): StylePictureProp["value"] => {
+  const picture = pictureReferenceParts(firstDescendantIn(attribute, INLINE_REFERENCE));
+  if (picture) return referenceTo(read(picture.name.from, picture.optionsEnd), picture.name.from);
+  const literal = firstDescendantIn(attribute, INLINE_LITERAL);
+  return literal ? quotedPicture(read, literal.from, literal.to) : undefined;
 };
 
 const referencedLook = (expr: AstExpr): string | undefined => {
@@ -187,12 +194,12 @@ export const readStylePictureProp = (
     if (!property) return undefined;
     const bound = firstDescendantIn(node, BOUND_VALUES);
     if (bound && read(bound.from, bound.to).includes("\n")) return undefined;
-    const literal = firstDescendantIn(node, new Set(["InlinePropLiteralValue"]));
+    const value = bound ? undefined : inlinePicture(read, node);
     return {
       property,
       key: { from: keyNode.from, to: keyNode.to },
       ...(bound ? { bound: { from: bound.from, to: bound.to } } : {}),
-      ...(!bound && literal ? { value: inlinePicture(read, literal.from, literal.to) } : {}),
+      ...(value ? { value } : {}),
       inline: true,
     };
   }
