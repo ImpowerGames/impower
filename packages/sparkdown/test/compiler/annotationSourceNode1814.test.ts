@@ -257,7 +257,7 @@ describe("an annotation placed away from the node that emitted it (I-1814)", () 
 
   it("stays the same object when emitted again unchanged beside an edit, and is a new one when the text under it changed", () => {
     const props = Array.from({ length: 20 }, (_, i) => `  prop_${i} = "value_${i}"`);
-    const script = ["define style.card {", '  image = "mia:sad"', ...props, "}", ""].join("\n");
+    const script = ["override style.card {", '  image = "mia:sad"', ...props, "}", ""].join("\n");
     const registry = open(script);
     const at = (key: "references" | "implicits", text: string, word: string) => {
       const from = text.indexOf(word);

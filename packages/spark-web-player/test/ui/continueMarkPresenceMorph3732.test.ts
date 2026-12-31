@@ -14,11 +14,11 @@ const DEFAULT_STORY = `scene start
 end
 `;
 
-const ARROW_STORY = `define config.ui {
+const ARROW_STORY = `override config.ui {
   layouts_initial = { }
 }
 
-define typewriter.action {
+override typewriter.action {
   letter_pause = 0.05
 }
 

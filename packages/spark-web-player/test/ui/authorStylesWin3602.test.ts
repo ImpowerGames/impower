@@ -8,6 +8,8 @@ import { chromium, type Browser, type Page } from "playwright";
 import { afterAll, beforeAll, describe, expect, test } from "vitest";
 import type { Look } from "./harness/styleRanksPage";
 import { VM_IN_PAGE } from "./harness/vmInPage";
+import { defineHeader } from "@impower/sparkdown/test/amendedHeaders";
+import { compileScript } from "@impower/sparkdown/test/program/programHarness";
 
 interface StyleRanks {
   boot(source: string, css: string, width: number, height: number): Promise<void>;
@@ -32,8 +34,16 @@ const PIXEL = "data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' widt
 
 const FORMS = ["define", "override", "replace"];
 
+const redefinitions = (source: string) =>
+  Object.values(compileScript(source).program.diagnostics ?? {})
+    .flat()
+    .map(({ code }) => String(code))
+    .filter((code) => /redefin/.test(code));
+
+const warned = (keyword: string) => (keyword === "define" ? ["redefined-builtin"] : []);
+
 const buttons = (style: string) => `${style}
-layout main {
+replace layout main {
   column {
     button.plain "Plain"
     button.secondary "Secondary"
@@ -143,6 +153,7 @@ describe.each(FORMS)("a button colour an author writes with `%s`", (keyword) => 
   ] as const)(
     "shows in every state, in every variant and in a group (%s)",
     async (_, viewport, scheme) => {
+      expect(redefinitions(buttons(style))).toEqual(warned(keyword));
       await showing(
         buttons(style),
         viewport,
@@ -236,7 +247,7 @@ override style.link {
     background_color = "transparent"
   }
 }
-layout main {
+replace layout main {
   button.plain "Plain"
   link.bare "Back"
 }
@@ -264,7 +275,7 @@ override style.link {
     content = "★"
   }
 }
-layout main {
+replace layout main {
   link.marked "Back"
   button.plain "Plain"
 }
@@ -282,7 +293,7 @@ end
 });
 
 describe("a hovered field, which cannot hold a tint", () => {
-  const FIELDS = `layout main {
+  const FIELDS = `replace layout main {
   column #padding=40 #gap=30 {
     input.field #placeholder="Name"
     textarea.area #placeholder="Notes"
@@ -331,7 +342,7 @@ end
 
 describe("a tooltip", () => {
   test("shows on an idle and on a busy button, beside the busy button's spinner", async () => {
-    const source = `layout main {
+    const source = `replace layout main {
   row #padding=80 #gap=20 {
     button.idle "Save" #tooltip="Saves the game"
     button.busy "Saving" #tooltip="Saving now" #busy=true
@@ -357,7 +368,7 @@ end
 describe("a colour an author gives a control", () => {
   test("shows on a checkbox, a radio and a switch, on and off", async () => {
     const kinds = ["checkbox", "radio", "switch"];
-    const source = `${kinds.map((kind) => `define style.${kind} {\n  background_color = "${AUTHORED}"\n  border_color = "rgb(7, 8, 9)"\n}\n`).join("")}layout main {
+    const source = `${kinds.map((kind) => `override style.${kind} {\n  background_color = "${AUTHORED}"\n  border_color = "rgb(7, 8, 9)"\n}\n`).join("")}replace layout main {
   row {
 ${kinds.map((kind) => `    ${kind}.on #name="${kind}" #checked=true\n    ${kind}.off #name="${kind}"\n`).join("")}  }
 }
@@ -383,6 +394,7 @@ describe("a size an author sets on a built-in style that has a phone size", () =
     async (keyword) => {
       const line = "scene start\n  SAM: Hello there.\nend\n";
       const sized = `${keyword} style.dialogue {\n  (>> speakerinfo) {\n    font_size = "77px"\n  }\n}\n${line}`;
+      expect(redefinitions(sized)).toEqual(warned(keyword));
       const sizeOf = (source: string, viewport: typeof PHONE) =>
         showing(source, viewport, async (page) => {
           await page.evaluate(() => window.styleRanks.until(".speakerinfo"));
@@ -399,7 +411,7 @@ describe("a size an author sets on a built-in style that has a phone size", () =
 describe("a style whose value is a variable", () => {
   test("shows in every state", async () => {
     const style = `store tone = "${AUTHORED}"
-define style.button {
+override style.button {
   background_color = tone
 }`;
     await showing(buttons(style), DESKTOP, async (page) => {
@@ -420,7 +432,7 @@ layout page {
 layout notice {
   text "Notice"
 }
-layout main {
+replace layout main {
   text "Main"
 }
 `;
@@ -453,7 +465,7 @@ end
 
   test("takes the position and display an author writes", async () => {
     const placed = ["main", "notice", "page", "panel", "textbox"]
-      .map((name) => `define style.${name} {\n  position = "relative"\n  display = "grid"\n}\n`)
+      .map((name) => `${defineHeader(`style.${name}`)} {\n  position = "relative"\n  display = "grid"\n}\n`)
       .join("");
     await showing(placed + ROOTS + STORY, DESKTOP, async (page) => {
       await page.evaluate(() => window.styleRanks.until(".page"));
@@ -465,7 +477,7 @@ end
   }, 120_000);
 
   test("goes to a corner when an author lets go of the opposite edges", async () => {
-    const corner = `define style.main {
+    const corner = `override style.main {
   top = "auto"
   left = "auto"
   bottom = 0

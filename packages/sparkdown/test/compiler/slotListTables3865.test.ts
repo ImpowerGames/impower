@@ -156,7 +156,7 @@ describe("the checks on elements and pictures reach a listed layout (I-3865)", (
   const reportsOf = (text: string) => project(text).compile().reports;
 
   test("a bare parenthetical is reported unless a layout listed beside its line holds the element it writes to", () => {
-    const text = (page: string, elsewhere: string) => `define config.interpreter {
+    const text = (page: string, elsewhere: string) => `override config.interpreter {
   fallbacks = { layer = "portrait", channel = "sound", text = "margin_note" }
 }
 

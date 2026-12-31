@@ -41,7 +41,7 @@ describe("layer reference validity", () => {
   it("accepts an element the author declares in their own layout", () => {
     const program = compile(
       [
-        "layout main {",
+        "replace layout main {",
         "  playfield {",
         "    weather_overlay",
         "  }",
@@ -61,7 +61,7 @@ describe("layer reference validity", () => {
   it("accepts either token of a classed element", () => {
     const program = compile(
       [
-        "layout main {",
+        "replace layout main {",
         "  playfield {",
         "    portrait {",
         "      mask.shadow_1",
@@ -78,7 +78,7 @@ describe("layer reference validity", () => {
   it("accepts an element whose value is content rather than children", () => {
     const program = compile(
       [
-        "layout main {",
+        "replace layout main {",
         "  column {",
         '    text.big "Sparkle x Pico"',
         '    label "plain"',

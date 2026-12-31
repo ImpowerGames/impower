@@ -243,7 +243,7 @@ describe("asset references in define bodies", () => {
     const program = compile(
       [
         "First beat.",
-        "define style.card {",
+        "override style.card {",
         "  (image) = backdrop",
         "  in = image.missing",
         "  (mask) = filteredimage.missing",
@@ -265,7 +265,7 @@ describe("asset references in define bodies", () => {
 
   it("warns on a typed name nothing supplies in a list, a table and a nested block (#3905)", () => {
     const program = compile([
-      "define style.card {",
+      "override style.card {",
       "  pictures = { image.missing }",
       "  table = { mask = filteredimage.missing }",
       "  layers { layeredimage.missing }",
@@ -345,7 +345,7 @@ describe("asset references in define bodies", () => {
         "  }",
         "  sound = audio.song",
         "}",
-        "define style.card {",
+        "override style.card {",
         "  pictures = { image.backdrop, audio.song }",
         "}",
       ],
@@ -365,7 +365,7 @@ describe("asset references in define bodies", () => {
         "define layeredimage.stack {",
         "  assets = { image.backdrop, image.gone1; (image.gone2) }",
         "}",
-        "define style.card {",
+        "override style.card {",
         "  hover {",
         "    mask = image.gone3",
         "    layeredimage.stack",
@@ -442,7 +442,7 @@ describe("asset references in define bodies", () => {
       "define filteredimage.plain {",
       "  image = image.none",
       "}",
-      "define style.card {",
+      "override style.card {",
       "  pictures = { filteredimage.none }",
       "}",
     ]);
@@ -474,7 +474,7 @@ describe("asset references in define bodies", () => {
       "  image = filteredimage.warm",
       "}",
       "",
-      "define style.card {",
+      "override style.card {",
       "  pictures = { filteredimage.warm }",
       "}",
       "",

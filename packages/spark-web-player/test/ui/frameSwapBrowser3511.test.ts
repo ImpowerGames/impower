@@ -54,7 +54,7 @@ override style.textbox {
   (@showing(action)) { (>> frame) { width = "300px" } }
 }
 
-define style.dialogue {
+override style.dialogue {
   (> content) {
     opacity = 1
     transition = "opacity 0.2s"
@@ -69,7 +69,7 @@ define style.dialogue {
   }
 }
 
-define style.action {
+override style.action {
   (> content) {
     opacity = 1
     transition = "opacity 0.2s"
@@ -142,7 +142,7 @@ override style.exchange {
   }
 }
 
-define style.dialogue {
+override style.dialogue {
   (> content) {
     opacity = 1
     transition = "opacity 0.2s"

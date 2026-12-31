@@ -275,7 +275,7 @@ end
 });
 
 describe("the text page (#3607)", () => {
-  const PAGE = `define config.ui {
+  const PAGE = `override config.ui {
   layouts_initial = { "textstream" }
 }
 `;

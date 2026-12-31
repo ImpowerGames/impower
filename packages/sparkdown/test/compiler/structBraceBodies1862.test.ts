@@ -116,7 +116,7 @@ describe("an unindented entry named like a declaration keyword", () => {
     test(`${label} stays in the brace body`, () => {
       const body = `${entries.join("\n")}\n`;
       const extra = "component stat(label) {\n  text label\n}\n";
-      const braceForm = compile(`${COMPONENT}${extra}layout main    {\n${body}}\n${SCENE}`);
+      const braceForm = compile(`${COMPONENT}${extra}replace layout main    {\n${body}}\n${SCENE}`);
       const layout = compiled(braceForm.program, "layout", "main");
       expect((layout.sparkle as any)?.children?.length).toBeGreaterThanOrEqual(entries.length);
       expect(braceForm.diags.filter((d) => /^unclosed-/.test(d.message))).toEqual([]);
@@ -138,7 +138,7 @@ describe("a closed brace body whose entries are shaped like declaration headers"
   ];
   const at = (indent: string) => ENTRIES.map((entry) => `${indent}${entry}`).join("\n");
   for (const [kind, name] of [
-    ["layout", "main"],
+    ["layout", "hall"],
     ["component", "tile"],
   ] as const) {
     test(`compiles the same in a ${kind} at column 0 as indented`, () => {
@@ -159,7 +159,7 @@ describe("a closed brace body whose entries are shaped like declaration headers"
 describe("valid brace bodies report nothing", () => {
   const FORMS = [
     ["style", "define style.span", '  color = "red"'],
-    ["layout", "layout main", "  box {\n  }"],
+    ["layout", "layout hall", "  box {\n  }"],
     ["component", "component tile(t)", "  box {\n  }"],
     ["animation", "define animation.a", "  timing { duration = 1 }"],
     ["theme", "define theme.t", "  x = 1"],

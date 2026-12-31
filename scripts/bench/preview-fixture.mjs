@@ -145,7 +145,7 @@ const keyframes = (group, from, middle) =>
   ["  keyframes {", ...[["from", from], ["50%", middle], ["to", from]].flatMap(([at, state]) => [`    (${at}) {`, `      ${group} {`, `        state = "${state}"`, "      }", "    }"]), "  }"];
 
 const DEFINITIONS = [
-  "define config.ui {",
+  "override config.ui {",
   '  layouts_initial = { "hud" }',
   "}",
   "",

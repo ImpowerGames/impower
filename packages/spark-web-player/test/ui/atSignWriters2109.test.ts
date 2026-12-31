@@ -55,7 +55,7 @@ layout menu@pause {
   box
 }
 
-layout main {
+replace layout main {
   box
 }
 `;

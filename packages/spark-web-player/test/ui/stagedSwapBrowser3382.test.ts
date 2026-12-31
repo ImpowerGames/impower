@@ -5,7 +5,7 @@ import { call, streamStackBrowser } from "./harness/streamStackBrowser";
 
 const SCENE = `  MIA [receive]: three >`;
 
-const PULSE = `define animation.pulse {
+const PULSE = `override animation.pulse {
   keyframes {
     (from) { scale = 0.95 }
     (to) { scale = 1.05 }

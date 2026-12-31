@@ -95,7 +95,7 @@ describe.each(NAMES)("an effect named %s (I-2834)", (name) => {
 
 describe.each(NAMES)("a layout element written %s (I-2834)", (name) => {
   test("mounts as a plain div that shows its text", async () => {
-    const h = await start(`layout main {\n  ${name} {\n    text "Hi"\n  }\n}\n\nscene start\n  Hello.\nend\n`, true);
+    const h = await start(`replace layout main {\n  ${name} {\n    text "Hi"\n  }\n}\n\nscene start\n  Hello.\nend\n`, true);
     const element = created(h, name);
     expect(element).toBeDefined();
     expect(element.type ?? "div").toBe("div");
@@ -104,7 +104,7 @@ describe.each(NAMES)("a layout element written %s (I-2834)", (name) => {
 
   test("mounts the component defined under that name", async () => {
     const h = await start(
-      `component ${name} {\n  inside {\n    text "Hi"\n  }\n}\n\nlayout main {\n  ${name}\n}\n\nscene start\n  Hello.\nend\n`,
+      `component ${name} {\n  inside {\n    text "Hi"\n  }\n}\n\nreplace layout main {\n  ${name}\n}\n\nscene start\n  Hello.\nend\n`,
       true,
     );
     expect(created(h, `inside ${name}`)).toBeDefined();
@@ -116,7 +116,7 @@ describe.each(NAMES)("a layout named %s (I-2834)", (name) => {
 
   test("opens when it is defined, and @showing marks it", async () => {
     const h = await start(
-      `define config.ui {\n  layouts_initial = { }\n}\n\nlayout ${name} {\n  frame {\n    text "HUD"\n  }\n}\n\ndefine style.span {\n  (@showing(${name})) {\n    opacity = 1\n  }\n}\n\n${OPEN}`,
+      `override config.ui {\n  layouts_initial = { }\n}\n\nlayout ${name} {\n  frame {\n    text "HUD"\n  }\n}\n\ndefine style.span {\n  (@showing(${name})) {\n    opacity = 1\n  }\n}\n\n${OPEN}`,
     );
     h.jumpToFlow("start");
     await displayLive(h, h.nextBeat());
@@ -139,7 +139,7 @@ describe.each(NAMES)("a layout named %s (I-2834)", (name) => {
 });
 
 describe.each(NAMES)("the saved state of an element named %s (I-2834)", (name) => {
-  const SOURCE = `layout main {\n  ${name} {\n    text\n    image\n  }\n}\n\nscene start\n  Hello.\nend\n`;
+  const SOURCE = `replace layout main {\n  ${name} {\n    text\n    image\n  }\n}\n\nscene start\n  Hello.\nend\n`;
 
   test("keeps the style, attributes, words and picture written to it", async () => {
     const h = await start(SOURCE, true);

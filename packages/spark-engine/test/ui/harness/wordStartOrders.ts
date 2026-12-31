@@ -51,7 +51,7 @@ const KINDS: ((n: number) => string)[] = [
   (n) => `[[clear plain]] (write aside N${n}n) SAM [plain]: W${n}w alone. (write aside N${n}m)`,
 ];
 
-const SOURCE = (lines: readonly string[]) => `define config.ui {
+const SOURCE = (lines: readonly string[]) => `override config.ui {
   layouts_initial = { }
 }
 
@@ -108,7 +108,7 @@ override typewriter.action {
 replace layout stage {
   portrait { image }
 }
-layout main {
+replace layout main {
   box {
     speakername #clear { text }
     content #kind=dialogue #clear { text }

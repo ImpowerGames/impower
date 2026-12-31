@@ -59,7 +59,7 @@ const BELOW = `(>> below) {
 `;
 
 const story = (layouts: string, styles: string, lines: string, initial = "") => `${HEAD}
-define config.ui {
+override config.ui {
   layouts_initial = { ${initial} }
 }
 
@@ -95,7 +95,7 @@ const PLACES: Place[] = [
     template.actor { portrait #clear { image } }
   }
         }
-        layout main {
+        replace layout main {
           below { text "Below" }
   content #kind=action #clear { text }
   content #kind=dialogue #clear { text }
@@ -120,7 +120,7 @@ MIA: <speed=0>Three.`,
     next: ".settings",
     source: (swap, looks) =>
       story(
-        `layout main {
+        `replace layout main {
   content #kind=action #clear { text }
 }
 
@@ -155,7 +155,7 @@ ${look("define style.settings", 60, looks)}`,
     next: ".badge",
     source: (swap, looks) =>
       story(
-        `layout main {
+        `replace layout main {
   frame ${swap} {
     if shown then
       badge { text "On" }
@@ -180,7 +180,7 @@ ${LINE}
     next: ".aside",
     source: (swap, looks) =>
       story(
-        `layout main {
+        `replace layout main {
   frame ${swap} {
     thought #clear { text }
     aside #clear { text }

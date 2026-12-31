@@ -20,7 +20,7 @@ interface Sample {
 
 const BEFORE = "Hello there.";
 
-const SOURCE = (line: string, arrival: string, written = "") => `define config.ui {
+const SOURCE = (line: string, arrival: string, written = "") => `override config.ui {
   layouts_initial = { }
 }
 
@@ -49,7 +49,7 @@ replace layout stage {
     image
   }
 }
-layout main {
+replace layout main {
   content.said #kind=dialogue #clear { text }
   content.told #kind=action #clear { text }
   location { text }

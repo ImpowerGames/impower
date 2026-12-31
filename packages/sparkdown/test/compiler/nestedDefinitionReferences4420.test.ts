@@ -78,9 +78,9 @@ describe("keys written after a definition nested in an unclosed define (I-4420)"
   });
 
   it.each(["layout", "component"])("of an outer %s belong to it after a define", (kind) => {
-    const script = `${kind} main {\n  row\n${FINN}  box\n  label\n}\n`;
+    const script = `${kind} hall {\n  row\n${FINN}  box\n  label\n}\n`;
     const elements = /^(?:row|box|column|label)$/;
-    const ids = (...names: string[]) => names.map((name) => `${kind}.main.${name}`);
+    const ids = (...names: string[]) => names.map((name) => `${kind}.hall.${name}`);
     const registry = open(script);
     expect(idsOf(registry, script, elements)).toEqual(ids("row", "box", "label"));
     const text = insertAfter(registry, script, "box", "\n  column");

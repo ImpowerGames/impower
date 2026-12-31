@@ -68,7 +68,7 @@ describe.each(NAMES)("the name %s in the compiler (I-2834)", (name) => {
   });
 
   test("a prop of that name on an element is kept", () => {
-    const program = compile(`layout main {\n  box #${name}=left {\n    text "Hi"\n  }\n}\n`);
+    const program = compile(`replace layout main {\n  box #${name}=left {\n    text "Hi"\n  }\n}\n`);
     const [box] = (program.sparkle?.layouts?.["main"]?.children ?? []) as any[];
     expect(heldAt(box?.props, name)).toBeDefined();
   });

@@ -1,7 +1,7 @@
 import { describe, expect, test } from "vitest";
 import { createHarness } from "./harness/uiTestHarness";
 
-const LAYOUT = `layout main {
+const LAYOUT = `replace layout main {
   button "Go"
 }
 `;

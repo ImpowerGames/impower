@@ -72,7 +72,7 @@ define synth.${field} {
   volume = 0.75
 }
 
-define synth {
+override synth {
   ring = { rate = 5, shape = "square" }
 }
 `);
@@ -131,7 +131,7 @@ override synth {
 
   test.each([
     ["sets", ""],
-    ["changes", `define style {
+    ["changes", `override style {
   color = first
 }
 `],
@@ -172,7 +172,7 @@ override style {
       contextsOf(`store first = 4
 store second = 8
 
-define style {
+override style {
   padding_left = first
 }
 

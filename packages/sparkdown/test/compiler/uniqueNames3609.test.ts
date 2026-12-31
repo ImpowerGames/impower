@@ -124,7 +124,7 @@ describe("a name is used for one thing of the layouts, the components, the eleme
   });
 
   test("one kind twice is the redefinition alone, and a use beside it is still reported", () => {
-    expect(reports(LAYOUT + LAYOUT).filter((report) => !report.includes("redefin"))).toEqual([]);
+    expect(reports(LAYOUT + LAYOUT)).toEqual([expect.stringContaining("redefined-element")]);
     expect(clashes(`${LAYOUT}${LAYOUT}\nlayout menu {\n  box.panel\n}\n`)).toHaveLength(1);
   });
 

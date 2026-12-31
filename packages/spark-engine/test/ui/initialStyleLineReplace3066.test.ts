@@ -90,7 +90,7 @@ describe("consecutive lines in PLAY replace the line before (I-3066)", () => {
   test("when the line's own element is styled with `@initial`", async () => {
     expect(
       await playThree(
-        "define style.dialogue {\n  (> content) {\n    opacity = 1\n    transition = \"opacity 0.1s\"\n    (@initial) { opacity = 0 }\n  }\n}",
+        "override style.dialogue {\n  (> content) {\n    opacity = 1\n    transition = \"opacity 0.1s\"\n    (@initial) { opacity = 0 }\n  }\n}",
       ),
     ).toEqual(["First line.", "Second line.", "Third line."]);
   });

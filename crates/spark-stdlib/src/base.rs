@@ -220,7 +220,8 @@ pub(crate) fn unpack(context: &mut NativeContext<'_>) -> Result<usize, NativeFau
         return Err(context.error("too many results to unpack"));
     }
     for key in first..=last {
-        context.push(context.raw_get(list, Value::Number(f64::from(key))));
+        let held = context.raw_get(list, Value::Number(f64::from(key)));
+        context.push(held);
     }
     Ok(given.saturating_add(1))
 }
@@ -237,7 +238,8 @@ fn rawequal(context: &mut NativeContext<'_>) -> Result<usize, NativeFault> {
 fn rawget(context: &mut NativeContext<'_>) -> Result<usize, NativeFault> {
     let table = arguments::table(context, 0)?;
     let key = arguments::any(context, 1)?;
-    context.push(context.raw_get(table, key));
+    let held = context.raw_get(table, key);
+    context.push(held);
     Ok(1)
 }
 
@@ -281,6 +283,7 @@ fn getmetatable(context: &mut NativeContext<'_>) -> Result<usize, NativeFault> {
 /// `setmetatable(table, metatable)` gives the table the metatable, or none for nil, and returns the table. A metatable that holds something under `__metatable` is there for good.
 fn setmetatable(context: &mut NativeContext<'_>) -> Result<usize, NativeFault> {
     let table = arguments::table(context, 0)?;
+    context.overlook(table);
     let metatable = match context.argument(1) {
         Some(Value::Nil) => None,
         Some(Value::Table(metatable)) => Some(metatable),
@@ -296,11 +299,12 @@ fn setmetatable(context: &mut NativeContext<'_>) -> Result<usize, NativeFault> {
     Ok(1)
 }
 
-/// What a metatable shows in its own place: what it holds under `__metatable`.
+/// What a metatable shows in its own place: what it holds under `__metatable`. Asking a table for its metatable is what reads the metatable, so this is no reading of its own.
 pub(crate) fn protection(
     context: &mut NativeContext<'_>,
     metatable: TableId,
 ) -> Result<Value, NativeFault> {
+    context.overlook(metatable);
     let key = context.string(b"__metatable")?;
     Ok(context.raw_get(metatable, key))
 }
@@ -411,7 +415,7 @@ fn adjust_iter(context: &mut NativeContext<'_>) -> Result<usize, NativeFault> {
         context.truncate(0);
         context.push(handler);
         context.push(iterated);
-        let returned = context.call(1)?;
+        let returned = context.call_metamethod(1)?;
         context.truncate(3);
         for _ in returned..3 {
             context.push(Value::Nil);
@@ -454,6 +458,7 @@ fn loop_step(context: &mut NativeContext<'_>) -> Result<usize, NativeFault> {
     let Value::Table(next) = context.state(0) else {
         return Ok(0);
     };
+    context.overlook(next);
     let at = context.raw_get(next, NEXT_KEY);
     let mut at = context.number(at).unwrap_or(0.0) as usize;
     loop {

@@ -33,7 +33,7 @@ function empty_groups()
   groups = {}
 end
 
-component card(who) {
+replace component card(who) {
   text "card: {who.name}"
 }
 
@@ -97,7 +97,7 @@ describe("a closed scope releases the values it holds at once", () => {
     ["a loop inside an element", `box {\n      for it in items do\n        text "{it.name}"\n      end\n    }`, 2],
     ["a loop inside a component's words", `panel(hero) {\n      for it in items do\n        text "{it.name}"\n      end\n    }`, 3],
   ])("%s in a branch that closes", async (_name, body, holds) => {
-    const { h, refs, run } = await connected(`layout main {
+    const { h, refs, run } = await connected(`replace layout main {
   text "always"
   if open then
     ${body}
@@ -117,7 +117,7 @@ describe("a closed scope releases the values it holds at once", () => {
   });
 
   test("a loop written between a component's braces, when the component's own condition hides it", async () => {
-    const { h, refs, run } = await connected(`layout main {
+    const { h, refs, run } = await connected(`replace layout main {
   panel(hero) {
     for it in items do
       text "{it.name}"
@@ -139,7 +139,7 @@ describe("a closed scope releases the values it holds at once", () => {
   });
 
   test("the loop and the component inside each row of a loop", async () => {
-    const { refs, run } = await connected(`layout main {
+    const { refs, run } = await connected(`replace layout main {
   for group in groups do
     text "{group.name}"
     for it in group.items do
@@ -155,7 +155,7 @@ describe("a closed scope releases the values it holds at once", () => {
   });
 
   test("the words a loop shows while it is empty", async () => {
-    const { refs, run } = await connected(`layout main {
+    const { refs, run } = await connected(`replace layout main {
   for it in items do
     text "{it.name}"
   else
@@ -172,7 +172,7 @@ describe("a closed scope releases the values it holds at once", () => {
   });
 });
 
-const FILLED = `layout main {
+const FILLED = `replace layout main {
   panel(hero) {
     text "bound: {hero.name}"
     if #items > 2 then
@@ -293,7 +293,7 @@ describe("everything written between a component's braces stops while its slot i
   });
 });
 
-const MENU = `layout main {
+const MENU = `replace layout main {
   text "main"
 }
 layout room {
@@ -348,7 +348,7 @@ ${MENU}`, { autoOpenAll: false, holdPresence: true });
   });
 
   test("a loop that leaves with a transition stops growing and holds its rows until they go", async () => {
-    const { h, refs, ui, run } = await connected(`layout main {
+    const { h, refs, ui, run } = await connected(`replace layout main {
   panel(hero) {
     for it in items do
       text "{it.name}"
@@ -372,7 +372,7 @@ ${MENU}`, { autoOpenAll: false, holdPresence: true });
 });
 
 describe("a loop that loses one of its rows", () => {
-  const ROWS = `layout main {
+  const ROWS = `replace layout main {
   for it in items do
     text "{it.name}"
     box { card(it) }
@@ -380,11 +380,11 @@ describe("a loop that loses one of its rows", () => {
 }
 `;
 
-  const LOSES = STORES.replace("component card", `function drop_first()
+  const LOSES = STORES.replace("replace component card", `function drop_first()
   items = { items[2] }
 end
 
-component card`);
+replace component card`);
 
   const ROW_LEFT = ["card: shield", "shield"];
 
@@ -438,7 +438,7 @@ component card`);
   });
 });
 
-const SHOWN = `layout main {
+const SHOWN = `replace layout main {
   card(hero)
   for it in items do
     box { card(it) }
@@ -551,7 +551,7 @@ define character.SAM {
   name = "SAM"
 }
 
-layout main {
+replace layout main {
   stream {
     template.bubble {
       text
@@ -613,7 +613,7 @@ function hide_card()
   shows = false
 end
 
-component card(who) {
+replace component card(who) {
   text "card: {who.side}"
 }
 

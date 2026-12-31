@@ -409,7 +409,7 @@ end
   });
 
   test("single-file raster picture mounts no MorphLayer when unsliced and mounts on demand when --image-slice activates", async () => {
-    const source = `layout main {
+    const source = `replace layout main {
   plain { image }
   sliced #image_slice="16" { image }
   styled { image }
@@ -478,7 +478,7 @@ end
     await flushMicrotasks(10);
     expect(plainSpan.__sdMorph).toBeDefined();
 
-    const unslicedSource = `layout main {
+    const unslicedSource = `replace layout main {
   plain { image }
 }
 

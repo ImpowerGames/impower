@@ -10,7 +10,7 @@ async function render(src: string) {
 
 describe("builtin UI element, color and animation DOM output", () => {
   test("renders orderedlist, table sections, tablerow and foldoutlabel summary", async () => {
-    const h = await render(`layout main {
+    const h = await render(`replace layout main {
   list {
     item "Alpha"
   }
@@ -60,7 +60,7 @@ describe("builtin UI element, color and animation DOM output", () => {
     animation = "progresssweep 1s inoutcubic"
   }
 }
-layout main {
+replace layout main {
   block.swatch "Sample"
 }
 `);

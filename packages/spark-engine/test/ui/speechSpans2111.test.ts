@@ -124,7 +124,7 @@ describe("the speech a typed line yields (#2111)", () => {
   });
 
   test("the cue's name and parenthetical add nothing to the speech", async () => {
-    const typedName = `define typewriter.speakername {
+    const typedName = `override typewriter.speakername {
   letter_pause = 0.025
 }
 `;
@@ -153,7 +153,7 @@ describe("the speech a typed line yields (#2111)", () => {
     [
       "a letter pause of zero",
       "Hi yo",
-      { prelude: "define typewriter.dialogue {\n  letter_pause = 0\n}\n" },
+      { prelude: "override typewriter.dialogue {\n  letter_pause = 0\n}\n" },
     ],
   ] as const)("%s yields no speech", async (label, line, opts) => {
     const beat = await beatOf(line, label === "narration" ? { ...opts, cue: "" } : opts);

@@ -104,7 +104,7 @@ describe("the preview line request", () => {
   });
 
   test("identifies the default synth declaration", () => {
-    const lines = linesOf(`define synth {\n  volume = 0.42\n}\n${SCENE}`);
+    const lines = linesOf(`override synth {\n  volume = 0.42\n}\n${SCENE}`);
     expect(lines(0)).toEqual({ kind: "synth", name: "synth", version: 1 });
     expect(lines(1)).toEqual({ kind: "synth", name: "synth", version: 1 });
   });
@@ -188,7 +188,7 @@ describe("the line the strip labels while the game displays nothing", () => {
 
   test("calls every definition the compiler counts as a declaration setup, layouts and morphs included", () => {
     for (const definition of [
-      'layout main {\n  content {\n    text = "Hi"\n  }\n}',
+      'replace layout main {\n  content {\n    text = "Hi"\n  }\n}',
       "define morph.blink {\n  fallback = \"fade\"\n}",
     ]) {
       const lines = linesOf(`${definition}\n\nscene start\n  Hello.\nend\n`);

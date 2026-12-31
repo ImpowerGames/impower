@@ -37,7 +37,7 @@ describe("in Chromium, whose box a line's words wait for (I-3801)", () => {
 replace layout stage {
   portrait #clear { image }
 }
-layout main {
+replace layout main {
   box {
     speakername #clear { text }
     content.said #kind=dialogue #clear { text }
@@ -90,7 +90,7 @@ override style.stage {
   }, 120_000);
 
   test("a layout shown in two places types in both at once, after the last of its two boxes has settled", async () => {
-    const twice = `define config.ui {
+    const twice = `override config.ui {
   layouts_initial = { }
 }
 
@@ -163,7 +163,7 @@ end
     ["it has its size", "", 'width = "60px"', "width"],
     ["the stream has its size, while it still slides", "", 'translate = "-40px 0"', undefined],
   ] as const)("an entry that joins a stream types once %s", async (_, typewriter, initial, changes) => {
-    const thread = `define config.ui {
+    const thread = `override config.ui {
   layouts_initial = { "phone" }
 }
 
@@ -220,7 +220,7 @@ end
 
   const TOGETHER_MS = 28;
 
-  const PHONE = ({ stream = "", thread = "", bubble = "", line = `SAM: ${SHORT}` }) => `define config.ui {
+  const PHONE = ({ stream = "", thread = "", bubble = "", line = `SAM: ${SHORT}` }) => `override config.ui {
   layouts_initial = { "phone" }
 }
 
@@ -389,7 +389,7 @@ override typewriter.dialogue {
   letter_pause = 0.05
 }
 
-define config.ui {
+override config.ui {
   layouts_initial = { "desk" }
 }
 
@@ -440,7 +440,7 @@ end
     expect(seen[pictured]!.at - seen[whole]!.at, told).toBeLessThan(200);
   }, 120_000);
 
-  const BOX = ({ box = "", shape = "", shapeAtDialogue = "", words = "", main = "" }) => `define config.ui {
+  const BOX = ({ box = "", shape = "", shapeAtDialogue = "", words = "", main = "" }) => `override config.ui {
   layouts_initial = { }
 }
 
@@ -501,7 +501,7 @@ override style.textbox {
   (@showing(dialogue)) { (>> shape) { ${shapeAtDialogue} } }
 }
 
-define style.dialogue {
+override style.dialogue {
   (> content) {
     position = "static"
     width = "280px"
@@ -701,7 +701,7 @@ override style.main {
   }, 120_000);
 
   test.each([0, 250])("an entry that travels from another element types with its sounds while it still travels (%i ms of sound delay)", async (latency) => {
-    const source = `define config.ui {
+    const source = `override config.ui {
   layouts_initial = { "phone" }
 }
 
@@ -782,7 +782,7 @@ end
 
   test("a text outside a stream types once, and what the line writes there after its words comes once they have typed", async () => {
     const opening = "Opening words.";
-    const thread = `define config.ui {
+    const thread = `override config.ui {
   layouts_initial = { "phone" }
 }
 

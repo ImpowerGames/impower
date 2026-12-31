@@ -15,7 +15,7 @@ const SPEECH = "ui_box:shape.speech";
 const ACTION = "ui_box:shape.action";
 const SMALL = "ui_box:shape.small";
 
-const SOURCE = `define config.ui {
+const SOURCE = `override config.ui {
   layouts_initial = { }
 }
 
@@ -64,7 +64,7 @@ scene start
 end
 `;
 
-const PLAIN = `define config.ui {
+const PLAIN = `override config.ui {
   layouts_initial = { }
 }
 
@@ -91,7 +91,7 @@ override style.textbox {
   (@showing(action)) { (>> frame) { width = "30em" } }
 }
 
-define style.action {
+override style.action {
   (> content) {
     transition = "opacity 0.2s"
     (@initial) { opacity = 0 }
@@ -107,7 +107,7 @@ scene start
 end
 `;
 
-const LATE_GUEST = `define config.ui {
+const LATE_GUEST = `override config.ui {
   layouts_initial = { "stage" }
 }
 

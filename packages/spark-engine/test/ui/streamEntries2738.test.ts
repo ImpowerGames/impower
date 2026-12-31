@@ -179,7 +179,7 @@ component feed(n) {
   }
 }
 
-layout main {
+replace layout main {
   feed(score)
 }
 

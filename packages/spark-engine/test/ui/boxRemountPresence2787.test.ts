@@ -11,7 +11,7 @@ import { callInStory } from "../harness/gameUnderTest";
 
 const PRESENCE = "data-presence";
 
-const SOURCE = `define config.ui {
+const SOURCE = `override config.ui {
   layouts_initial = { }
 }
 
@@ -26,7 +26,7 @@ override style.main {
   }
 }
 
-layout main {
+replace layout main {
   if expanded then
     content.first.said #kind=dialogue {
       text
@@ -176,7 +176,7 @@ override style.main {
   }
 }
 
-layout main {
+replace layout main {
   if expanded then
     content.first.said #kind=dialogue {
       text

@@ -5,7 +5,7 @@ import { createHarness, flushMicrotasks, type UIHarness } from "./harness/uiTest
 import { coordinator, press, tick } from "./harness/reactiveDrivers";
 import { wire } from "./harness/wireMessages";
 
-const BASE_SOURCE = `define config.ui {
+const BASE_SOURCE = `override config.ui {
   layouts_initial = { }
 }
 
@@ -41,7 +41,7 @@ const HIDE_MOTION = `  (@initial) {
     transition = "opacity 0.15s linear"
   }`;
 
-const hideMotionSource = (style: string) => `define config.ui {
+const hideMotionSource = (style: string) => `override config.ui {
   layouts_initial = { }
 }
 
@@ -72,7 +72,7 @@ ${HIDE_MOTION}
 }`)],
 ] as const;
 
-const AUTO_AND_END_SOURCE = `define config.ui {
+const AUTO_AND_END_SOURCE = `override config.ui {
   layouts_initial = { }
 }
 
@@ -659,7 +659,7 @@ ${styleDecl}
 
   test("click-to-skip calls finish() and emits show, and advancing during show is never blocked", async () => {
     const h = createHarness(
-      `define typewriter.action {\n  letter_pause = 0.05\n}\n${BASE_SOURCE}`,
+      `override typewriter.action {\n  letter_pause = 0.05\n}\n${BASE_SOURCE}`,
       0,
       {
         reactive: true,

@@ -5,7 +5,7 @@ import { createHarness, flushMicrotasks, type UIHarness } from "./harness/uiTest
 
 const PRESENCE = "data-presence";
 
-const story = (line: string) => `define config.ui {
+const story = (line: string) => `override config.ui {
   layouts_initial = { }
 }
 
@@ -25,7 +25,7 @@ replace layout stage {
     image
   }
 }
-layout main {
+replace layout main {
   content #kind=action #clear {
     text
   }

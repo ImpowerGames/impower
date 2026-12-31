@@ -170,7 +170,7 @@ describe("completion in a block written over a property that holds a definition 
   });
 
   it("leaves `declare` and `...` out where the held definition takes any name without them", () => {
-    const control = at("define style.card {\n  c@1\n}\n").labels;
+    const control = at("override style.card {\n  c@1\n}\n").labels;
     expect(control).toContain("text_color");
     expect(sorted(inBob("look {\n    c@1\n  }").labels)).toEqual(sorted(control));
     expect(inBob("look {\n    .@1\n  }").labels).not.toContain("...");

@@ -111,7 +111,7 @@ override style.main {
   }
 }
 
-layout main {
+replace layout main {
   box.tile
 }
 `;

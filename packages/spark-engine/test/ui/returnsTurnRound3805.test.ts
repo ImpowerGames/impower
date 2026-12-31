@@ -55,7 +55,7 @@ store shown = true
 
 ${fadesIn("override style.main", "badge")}
 
-layout main {
+replace layout main {
   spot ${swap} {
     if shown then
       badge { text "!" }
@@ -82,7 +82,7 @@ end
 
 ${fadesIn("override style.main", "item")}
 
-layout main {
+replace layout main {
   spot ${swap} {
     for n in items do
       item { text "{n}" }
@@ -92,7 +92,7 @@ layout main {
 }
 `;
 
-const NESTED = `define config.ui {
+const NESTED = `override config.ui {
   layouts_initial = { "main", "menu", "home", "second" }
 }
 
@@ -101,7 +101,7 @@ store shown = true
 ${fades("home", "settings", "first", "second")}
 ${fadesIn("define style.menu", "badge")}
 
-layout main {
+replace layout main {
   caption #clear { text }
 }
 
@@ -131,7 +131,7 @@ layout second {
 }
 `;
 
-const WITHIN = `define config.ui {
+const WITHIN = `override config.ui {
   layouts_initial = { "main", "shell", "menu", "home" }
 }
 
@@ -140,7 +140,7 @@ store shown = true
 ${fades("menu", "home", "settings", "other")}
 ${fadesIn("define style.shell", "badge")}
 
-layout main {
+replace layout main {
   caption #clear { text }
 }
 
@@ -177,7 +177,7 @@ store place = "inside"
 
 ${fadesIn("override style.main", "lamp", "moon")}
 
-layout main {
+replace layout main {
   match place do
     case "inside"
       lamp { text "Lamp" }
@@ -216,7 +216,7 @@ replace layout stage {
   }
 }
 
-layout main {
+replace layout main {
   content #kind=dialogue #clear { text }
 }
 
@@ -231,7 +231,7 @@ end
 const loadingStory = (styled: boolean): string => `${NO_BOX}
 ${styled ? fades("loading") : ""}
 
-layout main {
+replace layout main {
   caption #clear { text }
 }
 
@@ -244,13 +244,13 @@ scene start
 end
 `;
 
-const menuStory = (wait: string): string => `define config.ui {
+const menuStory = (wait: string): string => `override config.ui {
   layouts_initial = { "main", "menu" }
 }
 
 ${fades("menu")}
 
-layout main {
+replace layout main {
   content #kind=action #clear { text }
 }
 

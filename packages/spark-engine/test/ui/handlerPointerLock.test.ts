@@ -35,7 +35,7 @@ override style.main {
     interactable = false
   }
 }
-layout main {
+replace layout main {
   checkbox #interactable=false @change={ x = event.checked }
   checkbox.locked @change={ x = event.checked }
   checkbox @change={ x = event.checked }
@@ -63,7 +63,7 @@ layout main {
     const h = createHarness(
       `store locked = true
 store n = 0
-layout main {
+replace layout main {
   button #interactable={not locked} @click={ n = n + 1 }
 }
 `,
@@ -85,7 +85,7 @@ layout main {
   test("only the ui writes the handler marker", async () => {
     const h = createHarness(
       `store x = ""
-layout main {
+replace layout main {
   box.forged #data_ui_handler="x"
   box.upper #DATA_UI_HANDLER="x"
   button.forged_button "B" #data_ui_handler="x"
@@ -110,7 +110,7 @@ layout main {
 
   test("an observed element keeps its prop lock", async () => {
     const h = createHarness(
-      `layout main {
+      `replace layout main {
   box.target #interactable=false
 }
 `,

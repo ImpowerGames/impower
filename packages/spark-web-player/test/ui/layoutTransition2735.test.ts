@@ -257,7 +257,7 @@ describe("layout in a transition list (I-2735)", () => {
   }
 }
 
-layout main {
+replace layout main {
   frame {
     line #clear { text }
   }

@@ -568,7 +568,7 @@ describe("a reply with `#add=after` is in its place before the next line's entry
   });
 
   test("a portrait and a style picture that still change elsewhere on the page do not hold the next entry back", async () => {
-    const extra = `define style.card {
+    const extra = `override style.card {
   image = "MIA"
   (@speaker(SAM)) { image = "SAM" }
 }`;

@@ -43,7 +43,7 @@ describe("@initial, @show and @hide in a style (#2733)", () => {
     (@hide) { opacity = 0, transition_duration = "0s" }
   }
 }
-layout main {
+replace layout main {
   frame
 }
 `);
@@ -92,7 +92,7 @@ override style.main {
     (@hide) { animation = "pop", animation_duration = "0.3s" }
   }
 }
-layout main {
+replace layout main {
   balloon
 }
 `);

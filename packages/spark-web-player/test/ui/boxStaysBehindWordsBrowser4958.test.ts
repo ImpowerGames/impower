@@ -61,7 +61,7 @@ define style.box {
   ${box}
 }
 
-define style.action {
+override style.action {
   ${action}
   (>> told) {
     position = "absolute"

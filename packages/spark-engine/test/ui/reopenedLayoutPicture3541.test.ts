@@ -12,7 +12,7 @@ define image.PLAIN {
   src = "https://example.com/plain.svg"
 }
 
-define config.ui {
+override config.ui {
   layouts_initial = { }
 }
 `;
@@ -586,8 +586,8 @@ end
   ribbon { image }
   slot { dialogue | action }
 }
-layout dialogue { content #clear { text } }
-layout action { content #clear { text } }
+replace layout dialogue { content #clear { text } }
+replace layout action { content #clear { text } }
 
 scene start
   [[open panel]] HERO: First.

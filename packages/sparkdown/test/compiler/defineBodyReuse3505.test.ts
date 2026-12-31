@@ -163,7 +163,7 @@ describe("a define value followed by an unclosed block comment reads as it does 
   });
 
   test("a style value the config reader cannot take is still reported", () => {
-    const program = compiledProgram(["define style.card {", "  width = 1 + 2", "--[[ unclosed comment"].join("\n"));
+    const program = compiledProgram(["define style.span {", "  width = 1 + 2", "--[[ unclosed comment"].join("\n"));
     expect(messagesOf(program)).toContain(coded("unreadable-property-value"));
   });
 });

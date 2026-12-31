@@ -1,7 +1,7 @@
 import type { Instructions } from "../../../src/game/core/types/Instructions";
 import { createHarness, flushMicrotasks } from "./uiTestHarness";
 
-const LAYOUT = `layout main {
+const LAYOUT = `replace layout main {
   content #kind=action #clear {
     text
   }

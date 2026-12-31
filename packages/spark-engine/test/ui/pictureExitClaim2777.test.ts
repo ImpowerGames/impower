@@ -15,7 +15,7 @@ replace layout stage {
     image
   }
 }
-layout main {
+replace layout main {
   content.said #kind=dialogue #clear {
     text
   }
@@ -537,7 +537,7 @@ override style.main {
   src = "https://example.com/hero.png"
 }
 
-layout main {
+replace layout main {
   first #clear {
     image
   }

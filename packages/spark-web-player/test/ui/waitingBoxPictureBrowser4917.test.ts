@@ -19,7 +19,7 @@ const PICTURES: PictureFile[] = [{ name: "ui_box", data: drawing(`${shape("speec
 const SPEECH = "ui_box:shape.speech";
 const ACTION = "ui_box:shape.action";
 
-const story = (lines: string, waitsOn: "frame" | "slot" = "frame", leaves = "0.2s") => `define config.ui {
+const story = (lines: string, waitsOn: "frame" | "slot" = "frame", leaves = "0.2s") => `override config.ui {
   layouts_initial = { }
 }
 
@@ -59,7 +59,7 @@ define style.box {
   (@showing(action)) { image = "${ACTION}" }
 }
 
-define style.action {
+override style.action {
   opacity = 1
   transition = "opacity ${leaves} linear"
   (@hide) { opacity = 0 }

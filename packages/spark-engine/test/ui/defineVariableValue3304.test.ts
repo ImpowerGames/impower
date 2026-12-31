@@ -30,7 +30,7 @@ const CASES: Case[] = [
     name: "card",
     path: ["corner"],
     variable: 'const radius = "8px"',
-    declaration: "define style.card { corner = radius }",
+    declaration: "override style.card { corner = radius }",
     expected: "8px",
   },
   {
@@ -38,7 +38,7 @@ const CASES: Case[] = [
     name: "pulse",
     path: ["timing", "duration"],
     variable: "const pace = 0.8",
-    declaration: "define animation.pulse { timing { duration = pace } }",
+    declaration: "override animation.pulse { timing { duration = pace } }",
     expected: 0.8,
   },
   {
@@ -112,7 +112,7 @@ describe("only a style that names a variable is declared at initialisation (I-33
     const plain = (await runtimeStyles("")).h;
     const builtin = (plain.game.context as Record<string, Record<string, unknown>>)["style"]?.["card"] as Record<string, unknown> | undefined;
     expect(builtin).toBeDefined();
-    const { h } = await runtimeStyles(['const radius = "8px"', "define style.card { corner = radius }"].join("\n"));
+    const { h } = await runtimeStyles(['const radius = "8px"', "override style.card { corner = radius }"].join("\n"));
     expect((h.game.context as Record<string, Record<string, unknown>>)["style"]?.["card"]).toEqual({ ...builtin, corner: "8px" });
   });
 });
@@ -187,7 +187,7 @@ describe("a value naming a `store` variable takes the variable's initial value, 
     const source = [
       'store tint = "rgb(255 120 0)"',
       "define color.accent { value = tint }",
-      "define style.card { text_color = tint }",
+      "override style.card { text_color = tint }",
     ].join("\n");
     const color = await declared(source, "color", "accent");
     expect(color?.["value"]).toBe("rgb(255 120 0)");
@@ -196,7 +196,7 @@ describe("a value naming a `store` variable takes the variable's initial value, 
   });
 
   it("in `define animation.pulse`", async () => {
-    const source = ["store pace = 0.6", "define animation.pulse { timing { duration = pace } }"].join("\n");
+    const source = ["store pace = 0.6", "override animation.pulse { timing { duration = pace } }"].join("\n");
     expect(at(await declared(source, "animation", "pulse"), ["timing", "duration"])).toBe(0.6);
   });
 });

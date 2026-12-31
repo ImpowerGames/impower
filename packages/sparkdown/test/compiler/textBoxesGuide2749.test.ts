@@ -122,7 +122,14 @@ describe("the text boxes chapter and its sample project (#2749)", () => {
     const first = (heading: string) => sparkdownBlocks(section(heading))[0]!;
     const [, , frameAndNames] = sparkdownBlocks(section("22.8 An exchange, step by step"));
     const copied = [first("22.2 How an element appears and leaves"), first("22.3 Reacting to what is showing"), first("22.4 Changes of place and size"), frameAndNames].join("\n");
-    const frame = compile(withStory(copied)).context?.["style"]?.["textbox"]?.[">> frame"];
+    const program = compile(withStory(copied));
+    expect(
+      Object.values(program.diagnostics ?? {})
+        .flat()
+        .map(({ code }) => String(code))
+        .filter((code) => /redefin/.test(code)),
+    ).toEqual(["merged-redefinition", "merged-redefinition", "merged-redefinition"]);
+    const frame = program.context?.["style"]?.["textbox"]?.[">> frame"];
     const properties = String(frame?.["transition_property"]).split(",").map((property) => property.trim());
     expect(properties).toEqual(["opacity", "background-color", "translate", "layout"]);
     expect(frame?.["@show"]?.["transition_duration"]).toBe("0.28s, 0.08s, 0.2s, 0.2s");

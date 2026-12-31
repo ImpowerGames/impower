@@ -18,7 +18,7 @@ const slides = (target: string) => `override style.main {
   }
 }`;
 
-const story = (target: string, styles: string, lines: string[]) => `define config.ui {
+const story = (target: string, styles: string, lines: string[]) => `override config.ui {
   layouts_initial = { }
 }
 
@@ -45,7 +45,7 @@ define animation.squash {
   timing { duration = 0 }
 }
 
-layout main {
+replace layout main {
   ${target} { image }
   content #kind=action #clear { text }
 }

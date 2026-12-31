@@ -77,7 +77,7 @@ const hoverAt = async (marked: string) => {
 
 describe("the settings of a built-in config define (#3547)", { timeout: 60000 }, () => {
   beforeAll(() => {
-    program = compileProject("define config.assets {\n  beat_timeout = 3\n}\n");
+    program = compileProject("override config.assets {\n  beat_timeout = 3\n}\n");
   }, 300000);
 
   it("covers every setting the built-ins compile to", () => {
@@ -91,7 +91,7 @@ describe("the settings of a built-in config define (#3547)", { timeout: 60000 },
 
   for (const [name, settings] of Object.entries(SETTINGS)) {
     it(`offers every setting of config.${name} on an empty line, with its default and description`, () => {
-      const { items } = at(`define config.${name} {\n  @1\n}\n`);
+      const { items } = at(`override config.${name} {\n  @1\n}\n`);
       expect(settingsIn(items).sort()).toEqual(Object.keys(settings).sort());
       for (const [key, value] of Object.entries(settings)) {
         const item = items.find(({ label }) => label === key);
@@ -104,7 +104,7 @@ describe("the settings of a built-in config define (#3547)", { timeout: 60000 },
 
     it(`explains every setting of config.${name} on hover`, async () => {
       for (const [key, value] of Object.entries(settings)) {
-        const hover = await hoverAt(`define config.${name} {\n  ${key.slice(0, 2)}@1${key.slice(2)} = ${value}\n}\n`);
+        const hover = await hoverAt(`override config.${name} {\n  ${key.slice(0, 2)}@1${key.slice(2)} = ${value}\n}\n`);
         expect(hover?.marked, key).toBe(key);
         expect(hover?.value, key).toContain(`Default \`${value}\`.`);
         expect(hover?.value.split("\n\n").length, key).toBe(3);
@@ -113,22 +113,22 @@ describe("the settings of a built-in config define (#3547)", { timeout: 60000 },
   }
 
   it("offers a setting while its name is typed", () => {
-    const item = at("define config.assets {\n  beat@1\n}\n").items.find(({ label }) => label === "beat_timeout");
+    const item = at("override config.assets {\n  beat@1\n}\n").items.find(({ label }) => label === "beat_timeout");
     expect(item?.insertText).toBe("beat_timeout = 8");
   });
 
   it("says what 0 means for the timeouts", async () => {
-    expect((await hoverAt("define config.assets {\n  beat_@1timeout = 3\n}\n"))?.value).toContain("`0` means never time out");
-    expect((await hoverAt("define config.assets {\n  load_@1timeout = 3\n}\n"))?.value).toContain("`0` means never give up");
+    expect((await hoverAt("override config.assets {\n  beat_@1timeout = 3\n}\n"))?.value).toContain("`0` means never time out");
+    expect((await hoverAt("override config.assets {\n  load_@1timeout = 3\n}\n"))?.value).toContain("`0` means never give up");
   });
 
   it("does not offer a setting the define already sets", () => {
     const written = "  beat_timeout = 3\n  trim_layers = false\n";
     for (const source of [
-      `define config.assets {\n${written}  @1\n}\n`,
-      `define config.assets {\n  @1\n${written}}\n`,
-      `define config.assets {\n${written}  be@1\n}\n`,
-      `define config.assets {\n  be@1\n${written}}\n`,
+      `override config.assets {\n${written}  @1\n}\n`,
+      `override config.assets {\n  @1\n${written}}\n`,
+      `override config.assets {\n${written}  be@1\n}\n`,
+      `override config.assets {\n  be@1\n${written}}\n`,
     ]) {
       const { labels } = at(source);
       expect(labels, source).not.toContain("beat_timeout");
@@ -138,7 +138,7 @@ describe("the settings of a built-in config define (#3547)", { timeout: 60000 },
   });
 
   it("offers the setting whose name is being edited, and keeps its value", () => {
-    const item = at("define config.assets {\n  beat_time@1 = 3\n}\n").items.find(({ label }) => label === "beat_timeout");
+    const item = at("override config.assets {\n  beat_time@1 = 3\n}\n").items.find(({ label }) => label === "beat_timeout");
     expect(item?.insertText).toBe("beat_timeout");
   });
 
@@ -148,7 +148,7 @@ describe("the settings of a built-in config define (#3547)", { timeout: 60000 },
       ["fallbacks = { ", " }"],
       ["fallbacks = {\n    ", "\n  }"],
     ]) {
-      const inside = (body: string) => `define config.interpreter {\n  ${opening}${body}${closing}\n}\n`;
+      const inside = (body: string) => `override config.interpreter {\n  ${opening}${body}${closing}\n}\n`;
       const { items } = at(inside('layer = "face", @1'));
       expect(settingsIn(items).sort(), opening).toEqual(["channel", "text", "text_cue"]);
       expect(items.find(({ label }) => label === "channel")?.insertText, opening).toBe('channel = "sound"');
@@ -173,16 +173,16 @@ describe("the settings of a built-in config define (#3547)", { timeout: 60000 },
     expect(settingsIn(sizes).sort()).toEqual(["lg", "md", "sm", "xl"]);
     expect(sizes.find(({ label }) => label === "sm")?.insertText).toBe("sm = 960");
     const hover = await hoverAt(inside('color_@1scheme = "dark"'));
-    expect(hover).toEqual(await hoverAt('define config.ui {\n  color_@1scheme = "dark"\n}\n'));
+    expect(hover).toEqual(await hoverAt('override config.ui {\n  color_@1scheme = "dark"\n}\n'));
     expect(hover?.value).toContain('Default `"system"`.');
   });
 
   it("offers no setting where a value or a new property's name is written", () => {
     for (const source of [
-      "define config.assets {\n  beat_timeout = @1\n}\n",
-      "define config.assets {\n  loading_transition = \"@1\"\n}\n",
-      "define config.assets {\n  declare be@1\n}\n",
-      "define config.assets {\n  -- be@1\n}\n",
+      "override config.assets {\n  beat_timeout = @1\n}\n",
+      "override config.assets {\n  loading_transition = \"@1\"\n}\n",
+      "override config.assets {\n  declare be@1\n}\n",
+      "override config.assets {\n  -- be@1\n}\n",
     ]) {
       expect(at(source).labels, source).not.toContain("load_timeout");
     }
@@ -191,7 +191,7 @@ describe("the settings of a built-in config define (#3547)", { timeout: 60000 },
   it("leaves a config define of the project's own, and other keys, alone", async () => {
     expect(at("define config.mine {\n  @1\n}\n").labels).not.toContain("beat_timeout");
     expect(await hoverAt("define config.mine {\n  beat_@1timeout = 3\n}\n")).toBeNull();
-    expect(await hoverAt("define config.assets {\n  unkn@1own = 3\n}\n")).toBeNull();
-    expect(await hoverAt("define config.assets {\n  beat_timeout = @13\n}\n")).toBeNull();
+    expect(await hoverAt("override config.assets {\n  unkn@1own = 3\n}\n")).toBeNull();
+    expect(await hoverAt("override config.assets {\n  beat_timeout = @13\n}\n")).toBeNull();
   });
 });

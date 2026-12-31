@@ -59,15 +59,15 @@ const MORPH = (duration: number) => `define morph.box_shape {
 
 const STORY = (lines: readonly string[], box: Box) => `store on = true
 
-define config.ui {
+override config.ui {
   layouts_initial = { "main", "stage" }
 }
 
-layout main {
+replace layout main {
   content #kind=dialogue #clear { text }
 }
 
-layout stage {
+replace layout stage {
   ${comesBack(lines) ? `if on then
   ${GUEST(box)}
   end` : GUEST(box)}

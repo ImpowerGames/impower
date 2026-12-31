@@ -63,7 +63,7 @@ const TO_SPEECH = `${NARRATION}
 ${LONG_SPEECH}`;
 
 const MENU = (line: string, extra = "") => `${PEOPLE}
-define config.ui {
+override config.ui {
   layouts_initial = { "main", "menu/pause" }
 }
 
@@ -244,7 +244,7 @@ const both = (moments: Moment[], old: string, next: string) =>
   });
 
 const OVER = (lines: string, extra = "") => `${PEOPLE}
-layout main {
+replace layout main {
   content #kind=action #clear { text }
 }
 
@@ -283,7 +283,7 @@ end
 `;
 
 const HANDSET = `${PEOPLE}
-layout main {
+replace layout main {
   content #kind=action #clear { text }
 }
 

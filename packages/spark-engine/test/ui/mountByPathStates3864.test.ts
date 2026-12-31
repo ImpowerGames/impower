@@ -40,7 +40,7 @@ component feed(who) {
 const PHONE = `layout phone {
   handset { slot { chat | map } }
 }
-layout chat {
+replace layout chat {
   content #kind=heading { text "Chat" }
   body { slot { room | keys } }
 }
@@ -67,7 +67,7 @@ layout settings {
 `;
 
 describe("a layout that leaves with a written animation (I-3864)", () => {
-  const FADE = `define config.ui {
+  const FADE = `override config.ui {
   layouts_initial = {}
 }
 define animation.fade {
@@ -288,7 +288,7 @@ describe("a step back while a layout waits on its fonts (I-3864)", () => {
       `${FEED}layout phone {
   handset { slot { chat | map } }
 }
-layout chat {
+replace layout chat {
   feed("mia")
 }
 layout map {
@@ -358,7 +358,7 @@ ${scene(
 });
 
 describe("an open that waits on its fonts (I-3864)", () => {
-  const SOURCE = `define config.ui {
+  const SOURCE = `override config.ui {
   layouts_initial = {}
 }
 ${MENU}${PHONE}${scene("Hi.")}`;
@@ -378,13 +378,13 @@ ${MENU}${PHONE}${scene("Hi.")}`;
     ["the game connects again", (h) => h.reconnect(), ["phone", "phone/chat"]],
   ])("lets go of what was made ready for it when %s", async (_, happens, shown) => {
     const h = await connected(
-      `define config.ui {
+      `override config.ui {
   layouts_initial = {}
 }
 ${FEED}layout phone {
   handset { slot { chat } }
 }
-layout chat {
+replace layout chat {
   feed("mia")
 }
 ${scene("Hi.")}`,
@@ -457,7 +457,7 @@ layout home {
 layout map {
   text "Map"
 }
-layout chat {
+replace layout chat {
   feed("mia")
 }
 ${scene("Hi.")}`,

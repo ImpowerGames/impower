@@ -3,7 +3,7 @@ import { holdsPresentedText } from "../../src/game/core/classes/presenters/textL
 import { createHarness, flushMicrotasks } from "./harness/uiTestHarness";
 import { setGlobal } from "@impower/sparkdown/test/vmReads";
 
-const SOURCE = `layout main {
+const SOURCE = `replace layout main {
   talkbox {
     content #kind=dialogue #clear {
       text
@@ -19,7 +19,7 @@ layout menu {
   }
 }
 
-layout title {
+replace layout title {
   title_page { text "Title" }
 }
 

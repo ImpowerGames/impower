@@ -6,6 +6,7 @@ import { join, resolve } from "node:path";
 import { pathToFileURL } from "node:url";
 import { chromium, type Browser, type Page } from "playwright";
 import { afterAll, beforeAll, describe, expect, test } from "vitest";
+import { compileScript } from "@impower/sparkdown/test/program/programHarness";
 import { VM_IN_PAGE } from "./harness/vmInPage";
 
 interface StyleRanks {
@@ -29,6 +30,12 @@ scene start
   Hello.
 end
 `;
+
+const redefinitions = (source: string) =>
+  Object.values(compileScript(source).program.diagnostics ?? {})
+    .flat()
+    .map(({ code }) => String(code))
+    .filter((code) => /redefin/.test(code));
 
 let outDir: string;
 let browser: Browser;
@@ -181,7 +188,9 @@ describe("an author's own version of a built-in component (I-3608)", () => {
   const OWN = "component card {\n  box {\n    slot\n  }\n}\n";
 
   test.each(["", "replace "])("`%scomponent card` gets none of the built-in card's look", async (keyword) => {
-    await showing(card(`${keyword}${OWN}`), async (page) => {
+    const source = card(`${keyword}${OWN}`);
+    expect(redefinitions(source)).toEqual(keyword ? [] : ["redefined-builtin-element"]);
+    await showing(source, async (page) => {
       expect(await styleOf(page, ".card")).toEqual(await styleOf(page, ".plain"));
     });
   }, 120_000);
@@ -190,7 +199,9 @@ describe("an author's own version of a built-in component (I-3608)", () => {
     const look = `background_color = "${CARD_GROUND}"`;
     const own = `${keyword} style.card {\n  ${look}\n}\n`;
     const plain = `override style.main {\n  (>> plain) { ${look} }\n}\n`;
-    await showing(card(`replace ${OWN}${own}${plain}`), async (page) => {
+    const source = card(`replace ${OWN}${own}${plain}`);
+    expect(redefinitions(source)).toEqual(keyword === "define" ? ["redefined-builtin"] : []);
+    await showing(source, async (page) => {
       const seen = await styleOf(page, ".card");
       expect(seen).toEqual(await styleOf(page, ".plain"));
       expect(seen["background-color"]).not.toBe("rgba(0, 0, 0, 0)");

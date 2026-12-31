@@ -17,7 +17,7 @@ const fades = (...names: string[]) =>
     )
     .join("\n");
 
-const BOX = `define config.ui {
+const BOX = `override config.ui {
   layouts_initial = { "talkbox" }
 }
 
@@ -44,7 +44,7 @@ layout narration {
 }
 `;
 
-const MENU = `define config.ui {
+const MENU = `override config.ui {
   layouts_initial = { "main" }
 }
 
@@ -56,7 +56,7 @@ layout menu {
   }
 }
 
-layout main {
+replace layout main {
   said #clear { text }
 }
 

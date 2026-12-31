@@ -5,7 +5,7 @@ import { click, coordinator, firstBubble, release, startHeld, updateGame, wroteT
 const LONG = "The first message has plenty of words to type slowly.";
 const FINAL = "The final message.";
 
-const source = (line: string) => `define config.ui {
+const source = (line: string) => `override config.ui {
   layouts_initial = { }
 }
 

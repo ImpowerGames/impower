@@ -231,8 +231,8 @@ ${keyframes}  timing {
 
   for (const keyword of ["const", "store"]) {
     test(`a style picture reads \`image = pic\` with \`${keyword} pic = "bg"\` as \`image = "bg"\``, () => {
-      const literal = compile(`define style.card {\n  image = "bg"\n}\n`);
-      const variable = compile(`${keyword} pic = "bg"\ndefine style.card {\n  image = pic\n}\n`);
+      const literal = compile(`override style.card {\n  image = "bg"\n}\n`);
+      const variable = compile(`${keyword} pic = "bg"\noverride style.card {\n  image = pic\n}\n`);
       expect(literal.program.styleImages).toEqual({ card: { always: true } });
       expect(variable.program.styleImages).toEqual(literal.program.styleImages);
       expect(variable.diagnostics).toEqual(literal.diagnostics);
@@ -248,12 +248,12 @@ ${keyframes}  timing {
   });
 
   test("a style picture naming a variable called `none` with no literal initial value still marks the style's element", () => {
-    const { program } = compile(`const none = string.lower("BG")\ndefine style.card {\n  image = none\n}\n`);
+    const { program } = compile(`const none = string.lower("BG")\noverride style.card {\n  image = none\n}\n`);
     expect(program.styleImages).toEqual({ card: { always: true } });
   });
 
   test("a style picture naming an undeclared variable marks nothing", () => {
-    const { program } = compile(`define style.card {\n  image = nowhere\n}\n`);
+    const { program } = compile(`override style.card {\n  image = nowhere\n}\n`);
     expect(program.styleImages).toBeUndefined();
   });
 

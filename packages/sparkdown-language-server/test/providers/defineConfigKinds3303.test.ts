@@ -20,7 +20,7 @@ const PROJECT = `override style.main {
   }
 }
 
-layout main {
+replace layout main {
   column.tile #__gutter=20px {
     text "Score"
   }
@@ -287,7 +287,7 @@ describe("a field after `,` or `;` on a line completes as on a line of its own (
   for (const [kind, line, expected] of [
     ["style.box", 'opacity = "1", te|', "text_align"],
     ["style.box", 'opacity = "1"; te|', "text_align"],
-    ["animation.pulse", "timing { duration = 0.8, it| }", "iterations"],
+    ["animation.throb", "timing { duration = 0.8, it| }", "iterations"],
     ["framing.sofa", 'x = "60%", z|', "zoom"],
   ] as const) {
     it(`\`${line}\` in \`define ${kind}\``, () => {

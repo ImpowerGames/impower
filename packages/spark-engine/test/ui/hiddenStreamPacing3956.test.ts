@@ -252,7 +252,7 @@ MIA: five
 MIA: six
 [[clear dialogue]]
 MIA: seven`;
-    const byItself = story(layout.replace("stage_ui", "dialogue"), LINES_READ_AHEAD).replace(
+    const byItself = story(layout.replace("layout stage_ui", "replace layout dialogue"), LINES_READ_AHEAD).replace(
       "  [[open stage_ui]]\n",
       "",
     );

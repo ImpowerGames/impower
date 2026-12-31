@@ -39,7 +39,7 @@ define image.sky {
   src = "https://example.com/sky.png"
 }
 
-define config.ui {
+override config.ui {
   layouts_initial = { }
 }
 
@@ -65,7 +65,7 @@ scene start
 end
 `;
 
-const HELD = (props: string) => `define config.ui {
+const HELD = (props: string) => `override config.ui {
   layouts_initial = { }
 }
 
@@ -630,7 +630,7 @@ define image.new_picture {
   src = "https://example.com/new.png"
 }
 
-define config.ui {
+override config.ui {
   layouts_initial = { }
 }
 
@@ -671,7 +671,7 @@ define image.hovered {
   src = "https://example.com/hovered.png"
 }
 
-define config.ui {
+override config.ui {
   layouts_initial = { }
 }
 
@@ -689,7 +689,7 @@ replace layout dialogue {
   content #clear { text }
 }
 
-define style.picture {
+override style.picture {
   image = "resting"
   (@hovered) { image = "hovered" }
 }
@@ -713,7 +713,7 @@ define image.new_picture {
   src = "https://example.com/new.png"
 }
 
-define config.ui {
+override config.ui {
   layouts_initial = { }
 }
 
@@ -735,7 +735,7 @@ override style.textbox {
   }
 }
 
-define style.picture {
+override style.picture {
   (@hide) {
     opacity = 0
     transition = "opacity 0.2s"
@@ -758,7 +758,7 @@ define image.first_picture {
   src = "https://example.com/first.png"
 }
 
-define config.ui {
+override config.ui {
   layouts_initial = { }
 }
 
@@ -785,7 +785,7 @@ scene start
 end
 `;
 
-const HUD = `layout main {
+const HUD = `replace layout main {
   talkbox { content #kind=dialogue #clear { text } }
 }
 
@@ -808,7 +808,7 @@ define image.portrait_asset {
   src = "https://example.com/portrait.png"
 }
 
-define config.ui {
+override config.ui {
   layouts_initial = { }
 }
 
@@ -836,7 +836,7 @@ define image.landscape {
   src = "https://example.com/landscape.png"
 }
 
-define config.ui {
+override config.ui {
   layouts_initial = { }
 }
 

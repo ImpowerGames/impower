@@ -3,7 +3,7 @@ import { formatSource } from "./formatSource";
 
 describe("formatting a body written with brace blocks", () => {
   test("well-formed source round-trips unchanged", () => {
-    const source = `define style.button {
+    const source = `override style.button {
   cursor = "pointer"
   (&.secondary) { background_color = "slate50" }
   (@hovered, @pressed) {

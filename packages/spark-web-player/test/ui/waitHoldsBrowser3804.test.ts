@@ -9,7 +9,7 @@ import { afterAll, beforeAll, describe, expect, test } from "vitest";
 import type { Moment, Seen } from "./harness/leavingPage";
 import { VM_IN_PAGE } from "./harness/vmInPage";
 
-const story = (lines: string, { swap = "", styles = "" } = {}) => `define config.ui {
+const story = (lines: string, { swap = "", styles = "" } = {}) => `override config.ui {
   layouts_initial = { "main" }
 }
 
@@ -18,7 +18,7 @@ define animation.forever {
   timing { duration = "0.3s", iterations = "infinite" }
 }
 
-layout main {
+replace layout main {
   content.narrated #kind=action #clear { text }
 }
 
@@ -40,7 +40,7 @@ layout phone {
   text "Phone"
 }
 
-layout chat {
+replace layout chat {
   stream ${swap} {
     template.entry #kind=dialogue { text }
   }

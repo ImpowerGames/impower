@@ -78,7 +78,7 @@ describe("a field written with `:`", () => {
   });
 
   test("a `define` value's own errors are Luau's, as after an `=`", () => {
-    const written = (op: string) => `define config {\n  speed ${op} 1 +\n  ok = 1\n}\n`;
+    const written = (op: string) => `define settings {\n  speed ${op} 1 +\n  ok = 1\n}\n`;
     const withEquals = diagnosticsOf(written("="));
     expect(withEquals.length).toBeGreaterThan(0);
     const withColon = diagnosticsOf(written(":"));
@@ -87,21 +87,21 @@ describe("a field written with `:`", () => {
   });
 
   test("in a Luau table is Luau's method access, reported as Luau reports it", () => {
-    const found = diagnosticsOf("define config {\n  inner = { speed: 2 }\n}\n");
+    const found = diagnosticsOf("define settings {\n  inner = { speed: 2 }\n}\n");
     expect(found.filter((d) => d.message === FIELD_COLON)).toEqual([]);
     expect(found).toContainEqual({ message: "Expected identifier when parsing method name, got '2'", line: 1, text: "2" });
   });
 
   test.each([
-    ["a method call in a `define`", "define config {\n  speed: go()\n}\n"],
-    ["a method call with a comment before its arguments in a `define`", "define config {\n  speed: go --[[ note ]] ()\n}\n"],
-    ["a method call with type arguments in a `define`", "define config {\n  speed: go<<number>>()\n}\n"],
-    ["a method call with a long string argument in a `define`", "define config {\n  speed: go [[text]]\n}\n"],
-    ["a method call with a comment before its name in a `define`", "define config {\n  speed: --[[ note ]] go()\n}\n"],
-    ["a method call with its arguments on the next line in a `define`", "define config {\n  speed: go\n    ()\n}\n"],
-    ["a method call with a level-four comment before its arguments in a `define`", "define config {\n  speed: go --[====[ note ]====] ()\n}\n"],
-    ["a method call on a modifier-named receiver in a `define`", "define config {\n  store: go(1)\n  const: go \"s\"\n  read: go { 1 }\n}\n"],
-    ["a name after the colon in a `define`, left to Luau's reading", "define items {\n  first = 2\n}\n\ndefine config {\n  typo: items[\"first\"]\n  other: bend\n}\n"],
+    ["a method call in a `define`", "define settings {\n  speed: go()\n}\n"],
+    ["a method call with a comment before its arguments in a `define`", "define settings {\n  speed: go --[[ note ]] ()\n}\n"],
+    ["a method call with type arguments in a `define`", "define settings {\n  speed: go<<number>>()\n}\n"],
+    ["a method call with a long string argument in a `define`", "define settings {\n  speed: go [[text]]\n}\n"],
+    ["a method call with a comment before its name in a `define`", "define settings {\n  speed: --[[ note ]] go()\n}\n"],
+    ["a method call with its arguments on the next line in a `define`", "define settings {\n  speed: go\n    ()\n}\n"],
+    ["a method call with a level-four comment before its arguments in a `define`", "define settings {\n  speed: go --[====[ note ]====] ()\n}\n"],
+    ["a method call on a modifier-named receiver in a `define`", "define settings {\n  store: go(1)\n  const: go \"s\"\n  read: go { 1 }\n}\n"],
+    ["a name after the colon in a `define`, left to Luau's reading", "define items {\n  first = 2\n}\n\ndefine settings {\n  typo: items[\"first\"]\n  other: bend\n}\n"],
     ["a label with a colon in a `morph`", "define morph.m {\n  method = \"bend\"\n  keyframes {\n    (from) { eyes { state = \"open\" } }\n    (to) { eyes { state = \"closed\" } }\n  }\n  clips {\n    {\n      between { \"eyelash_left:eyes\" }\n      targets { \"pupil_left\" }\n    }\n  }\n}\n"],
     ["a URL value in a `theme`", "define theme.t {\n  link = \"http://example.com\"\n}\n"],
   ])("%s is no field colon", (_, text) => {

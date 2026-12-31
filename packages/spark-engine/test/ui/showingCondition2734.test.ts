@@ -7,7 +7,7 @@ const SOURCE = `define character.HERO {
   name = "HERO"
 }
 
-define config.ui {
+override config.ui {
   layouts_initial = { }
 }
 
@@ -301,11 +301,11 @@ end
 
   test("a line cleared through its @hide leaves the mark, with what it holds, when its hide starts", async () => {
     const h = createHarness(
-      `define config.ui {
+      `override config.ui {
   layouts_initial = { }
 }
 
-layout main {
+replace layout main {
   content.told #kind=action #clear {
     text
     ribbon {

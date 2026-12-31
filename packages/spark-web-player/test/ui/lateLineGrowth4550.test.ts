@@ -9,7 +9,7 @@ const GROWS_MS = 200;
 
 const TOGETHER_MS = 28;
 
-const GROWS_AND_BENDS = `define config.ui {
+const GROWS_AND_BENDS = `override config.ui {
   layouts_initial = { }
 }
 

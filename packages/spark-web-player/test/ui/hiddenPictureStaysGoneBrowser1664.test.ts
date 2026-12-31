@@ -18,12 +18,12 @@ const FADES = `override style.stage {
   }
 }`;
 
-const BARE_HIDE = `define animation.hide {
+const BARE_HIDE = `override animation.hide {
   keyframes { { translate = "0 0" } }
   timing { duration = 0 }
 }`;
 
-const story = (styles: string, lines: string[]) => `define config.ui {
+const story = (styles: string, lines: string[]) => `override config.ui {
   layouts_initial = { }
 }
 
@@ -43,7 +43,7 @@ define animation.vanish {
 replace layout stage {
   portrait { image }
 }
-layout main {
+replace layout main {
   content #kind=action #clear { text }
 }
 

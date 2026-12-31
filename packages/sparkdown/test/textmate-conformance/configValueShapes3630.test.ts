@@ -112,7 +112,7 @@ describe("a quoted value in a config kind's body is coloured by its shape (I-363
   test("a name holding digits after `_` or `-` stays plain string text", async () => {
     const names = [`"brand_50"`, `"accent_40"`, `"gray-900"`, `"my_2px"`, `"ease-in-out"`, `"h1"`, `"1_000"`, `"2.px"`];
     const text = [
-      "define style.button {",
+      "override style.button {",
       ...names.map((name, i) => `  value_${i} = ${name}`),
       '  (&.secondary) { background_color = "brand_50" }',
       '  corner = "12px"',
@@ -132,7 +132,7 @@ describe("a quoted value in a config kind's body is coloured by its shape (I-363
 
   test("the shapes are coloured in nested rule bodies of a config define", async () => {
     const text = [
-      "define style.button {",
+      "override style.button {",
       "  (@hovered) {",
       '    corner = "12px"',
       "  }",
@@ -164,7 +164,7 @@ describe("a quoted value in a config kind's body is coloured by its shape (I-363
       '  timing = { duration = "0.3s", easing = "cubic-bezier(0.4, 0, 0.2, 1)" }',
       '  keyframes = { { opacity = "0" }, { opacity = "1" } }',
       "}",
-      "define style.list {",
+      "override style.list {",
       '  margins { "4px", "8px" }',
       "}",
       "define character.hero {",

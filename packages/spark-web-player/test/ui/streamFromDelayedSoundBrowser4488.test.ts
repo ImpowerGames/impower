@@ -16,7 +16,7 @@ const SOURCE = ({
   draft = "draft",
   first = `SAM: ${BEFORE}`,
   lines = `SAM: ${SHORT}`,
-}: { from?: string; before?: string; templates?: string; draft?: string; first?: string; lines?: string }) => `define config.ui {
+}: { from?: string; before?: string; templates?: string; draft?: string; first?: string; lines?: string }) => `override config.ui {
   layouts_initial = { "phone" }
 }
 

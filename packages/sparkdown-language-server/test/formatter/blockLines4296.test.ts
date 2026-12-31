@@ -240,8 +240,8 @@ const BRACES: Script[] = [
   ],
   [
     "a component",
-    calling(['component card(title) { text "x"', "  text #content=title }"], "1"),
-    calling(["component card(title) {", '  text "x"', "  text #content=title", "}"], "1"),
+    calling(['replace component card(title) { text "x"', "  text #content=title }"], "1"),
+    calling(["replace component card(title) {", '  text "x"', "  text #content=title", "}"], "1"),
   ],
 ];
 

@@ -188,7 +188,7 @@ define character.bunny {
   name = "BUNNY"
 }
 
-layout main {
+replace layout main {
   box {
     content.raffles_box #kind=dialogue #speaker=raffles { text }
     content.bunny_box #kind=dialogue #speaker=bunny { text }

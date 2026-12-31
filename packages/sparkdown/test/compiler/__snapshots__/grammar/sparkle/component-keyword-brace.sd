@@ -1,4 +1,4 @@
-component card(label, subtitle) as box {
+replace component card(label, subtitle) as box {
   box.tile {
     text label
     text.low subtitle

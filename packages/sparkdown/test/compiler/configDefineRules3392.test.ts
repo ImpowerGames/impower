@@ -68,17 +68,17 @@ const parenthesised = (header: string) => showing(header, (selector) => `(${sele
 
 describe("a refused `@showing` key far below its define's header follows the header's kind (I-3392)", () => {
   test("the key is refused in a style define", () => {
-    expect(reportsOf(compilerFor(parenthesised("define style.card")), "showing-state-after-combinator")).toEqual(["405:10-405:23"]);
+    expect(reportsOf(compilerFor(parenthesised("define style.span")), "showing-state-after-combinator")).toEqual(["405:10-405:23"]);
   });
 
   test("a style define retyped as a character define withdraws the report", () => {
-    const { incremental, cold } = afterEdit("showing-state-after-combinator", parenthesised("define style.card"), "style.card", "character.card");
+    const { incremental, cold } = afterEdit("showing-state-after-combinator", parenthesised("define style.span"), "style.span", "character.span");
     expect(cold).toEqual([]);
     expect(incremental).toEqual(cold);
   });
 
   test("a character define retyped as a style define reports the key", () => {
-    const { incremental, cold } = afterEdit("showing-state-after-combinator", parenthesised("define character.card"), "character.card", "style.card");
+    const { incremental, cold } = afterEdit("showing-state-after-combinator", parenthesised("define character.span"), "character.span", "style.span");
     expect(cold).toEqual(["405:10-405:23"]);
     expect(incremental).toEqual(cold);
   });
@@ -88,14 +88,14 @@ const aliasing = (header: string) => [`${header} {`, "  aliases = { STRANGER }",
 
 describe("an `aliases` field is an alias list only in a character define (I-3392)", () => {
   test("a style define with a parent named character declares no alias", () => {
-    expect(reportsOf(compilerFor(aliasing("define style.card as character")), "unquoted-alias")).toEqual([]);
+    expect(reportsOf(compilerFor(aliasing("define style.span as character")), "unquoted-alias")).toEqual([]);
   });
 
   test("typing the kind before the name withdraws the report, and removing it reports the form", () => {
-    const withdrawn = afterEdit("unquoted-alias", aliasing("define card as character"), "card", "style.card");
+    const withdrawn = afterEdit("unquoted-alias", aliasing("define span as character"), "span", "style.span");
     expect(withdrawn.cold).toEqual([]);
     expect(withdrawn.incremental).toEqual(withdrawn.cold);
-    const reported = afterEdit("unquoted-alias", aliasing("define style.card as character"), "style.card", "card");
+    const reported = afterEdit("unquoted-alias", aliasing("define style.span as character"), "style.span", "span");
     expect(reported.cold).toEqual(["1:14-1:22"]);
     expect(reported.incremental).toEqual(reported.cold);
   });

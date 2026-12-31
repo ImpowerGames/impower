@@ -31,7 +31,7 @@ const LAYER = "portrait { image }";
 
 const CAST = "cast { template.actor { portrait { image } } }";
 
-const story = (styles: string, lines: string[], portrait = LAYER) => `define config.ui {
+const story = (styles: string, lines: string[], portrait = LAYER) => `override config.ui {
   layouts_initial = { }
 }
 
@@ -72,7 +72,7 @@ define animation.blink {
 replace layout stage {
   ${portrait}
 }
-layout main {
+replace layout main {
   content #kind=dialogue #clear { text }
   content.told #kind=action #clear { text }
   speakername #clear { text }

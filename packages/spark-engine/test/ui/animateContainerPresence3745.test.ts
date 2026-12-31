@@ -6,7 +6,7 @@ const SOURCE = `define image.raffles {
   src = "https://example.com/raffles.png"
 }
 
-define animation.shake {
+override animation.shake {
   keyframes {
     transform = "translateX(-8px)"
   }
@@ -28,7 +28,7 @@ replace layout stage {
     image
   }
 }
-layout main {
+replace layout main {
   content #kind=dialogue #clear {
     text
   }
@@ -117,7 +117,7 @@ describe("animate-only command on container does not trigger data-presence arriv
   src = "https://example.com/raffles.png"
 }
 
-define animation.shake {
+override animation.shake {
   keyframes {
     transform = "translateX(-8px)"
   }
@@ -139,7 +139,7 @@ replace layout stage {
     image
   }
 }
-layout main {
+replace layout main {
   content #kind=dialogue #clear {
     text
   }

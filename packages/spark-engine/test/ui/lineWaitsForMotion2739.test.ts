@@ -9,7 +9,7 @@ import {
 
 const PRESENCE = "data-presence";
 
-const SOURCE = `define config.ui {
+const SOURCE = `override config.ui {
   layouts_initial = { }
 }
 
@@ -36,7 +36,7 @@ replace layout stage {
     image
   }
 }
-layout main {
+replace layout main {
   content.said #kind=dialogue #clear {
     text
   }
@@ -59,7 +59,7 @@ end
 `;
 
 const RESIZES = `${SOURCE}
-define style.main {
+override style.main {
   transition = "layout 280ms"
 }
 `;
@@ -302,10 +302,10 @@ describe("a line whose box may resize (#2739, #3801)", () => {
   });
 });
 
-const BESIDE = (stream: boolean, resizes: boolean) => `define config.ui {
+const BESIDE = (stream: boolean, resizes: boolean) => `override config.ui {
   layouts_initial = { ${stream ? '"textstream"' : ""} }
 }
-${resizes ? '\ndefine style.main {\n  transition = "layout 200ms"\n}\n' : ""}
+${resizes ? '\noverride style.main {\n  transition = "layout 200ms"\n}\n' : ""}
 
 define image.SPRITE {
   src = "https://example.com/hero.png"
@@ -338,7 +338,7 @@ replace layout stage {
     image
   }
 }
-layout main {
+replace layout main {
   content.told #kind=action #clear {
     text
   }

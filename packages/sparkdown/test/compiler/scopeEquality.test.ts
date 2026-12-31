@@ -69,8 +69,8 @@ const TICKET_INPUTS: Record<string, string[]> = {
     ),
   ],
   "unicode-15-names-2659": [
-    'define style.card {\n  (x\u{1e4d0}y @hovered) { color = "red" }\n}\n',
-    'define style.card {\n  (@supports \u{1e4f0}selector(card)) { color = "red" }\n}\n',
+    'override style.card {\n  (x\u{1e4d0}y @hovered) { color = "red" }\n}\n',
+    'override style.card {\n  (@supports \u{1e4f0}selector(card)) { color = "red" }\n}\n',
   ],
   "line-separator-in-speaker-line-3159": ["\u{2028}", "\u{2029}"].map(
     (separator) => `scene start\n  [[hide portrait]]${separator}[[hide backdrop]] Mia [<]: Hello.\nend\n`,
@@ -154,13 +154,13 @@ const TARGETED: Record<string, string> = {
   "struct-scalar-dash-value":
     "define style.box {\n  margin = \"-3px\"\n  aspect_ratio = \"4/3\"\n}\n",
   "struct-object-headers":
-    "define style.dialogue {\n  @screen_size(sm):\n    width = \"100%\"\n  > text:\n    color = \"black\"\n}\n",
+    "override style.dialogue {\n  @screen_size(sm):\n    width = \"100%\"\n  > text:\n    color = \"black\"\n}\n",
   "struct-attr-selector-with-equals":
     "define style.span {\n  > #image^=raffles_:\n    background_color = \"#E5323E\"\n}\n",
   "struct-bare-markers":
-    "layout main {\n  portrait:\n    mask shadow_1\n    image\n}\n",
+    "replace layout main {\n  portrait:\n    mask shadow_1\n    image\n}\n",
   "struct-array-items":
-    "define style.list {\n  items:\n    - \"first\"\n    - \"second\"\n}\n",
+    "override style.list {\n  items:\n    - \"first\"\n    - \"second\"\n}\n",
   "struct-comment-line":
     "define style.box {\n  position = \"absolute\"\n  -- background_color = rgba(0,0,0,0.8)\n  font_size = \"3.4cqh\"\n}\n",
   "struct-brace-quoted-selector":
@@ -209,7 +209,7 @@ const TARGETED: Record<string, string> = {
   "story-line-rule-type-lines":
     "local v: number?\n| string\nlocal w: number\n& w = 2\nstore second = @[native]\nfunction() return 9 end\n",
   "unread-character-in-open-statement":
-    "function f()\n  x = 1 @@ 2\n  y = $5\nend\ndefine X {\n  b = $5\n}\nlayout main {\n  button @click={ x = 1 @@ 2 }\n}\n",
+    "function f()\n  x = 1 @@ 2\n  y = $5\nend\ndefine X {\n  b = $5\n}\nreplace layout main {\n  button @click={ x = 1 @@ 2 }\n}\n",
   "capture-context-trailing-whitespace-1566":
     "BUNNY:   \nHello there.   \n@ ACE  \n  Hi.  \n(quietly)  \nscene main\n  BUNNY:  \n  Hello.  \n  (beat)  \nend\n",
   "capture-context-doc-param-1566":

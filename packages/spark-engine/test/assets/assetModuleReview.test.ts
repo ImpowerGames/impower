@@ -23,7 +23,7 @@ const tick = (deltaMS = 16) => ({ deltaMS }) as any;
 describe("AssetModule, after review", () => {
   it("shows the loading layout for a load with nothing left to fetch", async () => {
     const h = createHarness(
-      `define config.assets {\n  loading_min = 1\n}\n\nscene A\n  Hi.\n  -> load B\nend\n\nscene B\n  Nothing to load here.\nend\n`,
+      `override config.assets {\n  loading_min = 1\n}\n\nscene A\n  Hi.\n  -> load B\nend\n\nscene B\n  Nothing to load here.\nend\n`,
       0,
       { assets: ASSETS, beforeConnect: playing },
     );
@@ -66,7 +66,7 @@ describe("AssetModule, after review", () => {
 
   it("arms the configured timeout, and none when it is 0", async () => {
     const three = createHarness(
-      `define config.assets {\n  beat_timeout = 3\n}\n\nscene A\n  Hi.\nend\n`,
+      `override config.assets {\n  beat_timeout = 3\n}\n\nscene A\n  Hi.\nend\n`,
       0,
       { assets: ASSETS, beforeConnect: playing, holdAssets: true },
     );
@@ -78,7 +78,7 @@ describe("AssetModule, after review", () => {
     expect(three.timerDelays()).toContain(3000);
 
     const none = createHarness(
-      `define config.assets {\n  beat_timeout = 0\n}\n\nscene A\n  Hi.\nend\n`,
+      `override config.assets {\n  beat_timeout = 0\n}\n\nscene A\n  Hi.\nend\n`,
       0,
       { assets: ASSETS, beforeConnect: playing, holdAssets: true },
     );
@@ -93,7 +93,7 @@ describe("AssetModule, after review", () => {
 
   it("tells the page to give up on what each gate waited out, at the limit the gate is set to", async () => {
     const h = createHarness(
-      `define config.assets {\n  beat_timeout = 3\n}\n\ndefine style.hud {\n  font_family = "Fancy"\n}\n\nlayout hud {\n  text "Score"\n}\n\nscene A\n  Hi.\nend\n`,
+      `override config.assets {\n  beat_timeout = 3\n}\n\ndefine style.hud {\n  font_family = "Fancy"\n}\n\nlayout hud {\n  text "Score"\n}\n\nscene A\n  Hi.\nend\n`,
       0,
       { assets: ASSETS, beforeConnect: playing, holdAssets: true, autoOpenAll: false },
     );
@@ -234,8 +234,8 @@ describe("AssetModule, after review", () => {
         `define style.hud {
   (>> score_text) {\n  font_family = "Fancy"\n}
 }`,
-        `define style.card {\n  font_family = "Fancy"\n}`,
-        `component card {\n  card_title "Hi"\n}`,
+        `override style.card {\n  font_family = "Fancy"\n}`,
+        `replace component card {\n  card_title "Hi"\n}`,
         `layout hud {\n  score_text {\n    text "Score"\n  }\n}`,
         `layout deck {\n  card()\n}`,
         `layout medal {\n  text "Badge" #font_family="Fancy"\n}`,
@@ -253,7 +253,7 @@ describe("AssetModule, after review", () => {
 
   it("never mounts the loading layout after its load ended during the font wait", async () => {
     const h = createHarness(
-      `define config.assets {\n  loading_min = 0\n}\n\ndefine style.loading {\n  font_family = "Fancy"\n}\n\nscene A\n  Hi.\nend\n`,
+      `override config.assets {\n  loading_min = 0\n}\n\noverride style.loading {\n  font_family = "Fancy"\n}\n\nscene A\n  Hi.\nend\n`,
       0,
       { assets: ASSETS, beforeConnect: playing, holdAssets: true, autoOpenAll: false },
     );

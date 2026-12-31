@@ -75,7 +75,7 @@ async function advanceBeat(
 
 describe("typed text waits for style-image box morphs (#3744)", () => {
   test("text that shows all at once (letter_pause = 0) shows with the line while the style-image box morph plays", async () => {
-    const source = `define config.ui {
+    const source = `override config.ui {
   layouts_initial = { }
 }
 
@@ -160,7 +160,7 @@ define character.HERO {
   name = "HERO"
 }
 
-define config.ui {
+override config.ui {
   layouts_initial = { }
 }
 
@@ -242,7 +242,7 @@ end
   });
 
   test("an incoming style-image report during compose does not consume the beat's box condition diff before endCompose()", async () => {
-    const source = `define config.ui {
+    const source = `override config.ui {
   layouts_initial = { }
 }
 

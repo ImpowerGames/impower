@@ -455,6 +455,7 @@ impl Story {
             ) => (abort.to_string(), self.previous),
             Fault::VmAbort(
                 abort @ (VmAbort::CallbackDepth { .. }
+                | VmAbort::Reads { .. }
                 | VmAbort::StackUnderflow { .. }
                 | VmAbort::Unlinked
                 | VmAbort::Misplaced),
@@ -846,9 +847,9 @@ impl Story {
                 }
             }
             Truth::Story if decision == Decision::Site => {
-                self.decide(|story| story.story_truth(value))?
+                self.decide(|story| story.read_truth(value))?
             }
-            Truth::Story => self.story_truth(value)?,
+            Truth::Story => self.read_truth(value)?,
         };
         if !holds {
             self.jump(to);
@@ -894,7 +895,7 @@ impl Story {
     /// What `natural` raises, and Luau's memory error where there is no memory to list the condition.
     fn decide(
         &mut self,
-        natural: impl FnOnce(&Self) -> Result<bool, Fault>,
+        natural: impl FnOnce(&mut Self) -> Result<bool, Fault>,
     ) -> Result<bool, Fault> {
         let site = self.running.ok_or(VmAbort::Unlinked)?;
         let value = match self.script.take_condition(site) {
@@ -904,6 +905,14 @@ impl Story {
         self.conditions.try_reserve(1).map_err(|_| NoMemory)?;
         self.conditions.push(ConditionTaken { site, value });
         Ok(value)
+    }
+
+    /// What [`Story::story_truth`] says of `value`, for a condition of the script, which reads the table it asks for an entry.
+    fn read_truth(&mut self, value: Value) -> Result<bool, Fault> {
+        if let Value::Table(table) = value {
+            self.note_fields(table);
+        }
+        self.story_truth(value)
     }
 
     /// What a story's own logic counts `value` as: false for nil, false, zero, the empty string and a table with no entry, and true for anything else.

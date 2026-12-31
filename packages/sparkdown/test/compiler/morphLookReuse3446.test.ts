@@ -89,7 +89,7 @@ define filteredimage.mia_grin {
   attributes = { "mouth.open" }
 }
 
-define style.title {
+override style.title {
   height = "100%"
 }
 `;
@@ -307,8 +307,8 @@ describe("an edit or a preview binds the morphs only on the looks it adds (I-344
     const run = session();
     const shadow: Edit = {
       uri: CAST,
-      find: "define style.title {",
-      by: "define filteredimage.kit_open {\n  image = image.mia,\n  attributes = { \"gloves\" }\n}\n\ndefine style.title {",
+      find: "override style.title {",
+      by: "define filteredimage.kit_open {\n  image = image.mia,\n  attributes = { \"gloves\" }\n}\n\noverride style.title {",
     };
     const written = run.edit(shadow);
     expect(written.bases).toBe(0);

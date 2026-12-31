@@ -117,7 +117,7 @@ describe("project results reused across edits keep their inputs whole (#3393)", 
   test("a story edit reuses the style images when a style reads a variable, and a change to that variable finds again the images of the one style that reads it", () => {
     const session = openProject(
       ["scene main", "  A CRASH of thunder.", "end", ""].join("\n"),
-      ['const pic = "bg"', "", "define style.card {", "  image = pic", "}", "", "define style.box {", '  color = "red"', "}", ""].join("\n"),
+      ['const pic = "bg"', "", "override style.card {", "  image = pic", "}", "", "define style.box {", '  color = "red"', "}", ""].join("\n"),
     );
     const cold = session.compile();
     const coldWork = session.compiler.validationWorkStats["populateStyleImages"]!;

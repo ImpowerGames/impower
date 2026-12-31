@@ -38,7 +38,7 @@ define character.none {
   name = "NOBODY"
 }
 
-define config.ui {
+override config.ui {
   layouts_initial = { "hud" }
 }
 

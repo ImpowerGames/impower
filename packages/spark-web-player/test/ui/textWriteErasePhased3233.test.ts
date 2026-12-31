@@ -2,7 +2,7 @@ import { describe, expect, test } from "vitest";
 import { createDOMHarness, flushMicrotasks } from "./domTestHarness";
 import { advanceTo, animations, useTimedAnimations } from "./timedAnimation";
 
-const PHASED_SCRIPT = `define typewriter.action {
+const PHASED_SCRIPT = `override typewriter.action {
   letter_pause = 0.05
 }
 
@@ -23,7 +23,7 @@ scene start
 end
 `;
 
-const HIDDEN_WRITE_THEN_ERASE_SCRIPT = `define typewriter.action {
+const HIDDEN_WRITE_THEN_ERASE_SCRIPT = `override typewriter.action {
   letter_pause = 0.05
 }
 
@@ -41,7 +41,7 @@ scene start
 end
 `;
 
-const ZERO_PAUSE_SCRIPT = `define typewriter.action {
+const ZERO_PAUSE_SCRIPT = `override typewriter.action {
   letter_pause = 0
 }
 

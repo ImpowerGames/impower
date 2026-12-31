@@ -12,7 +12,7 @@ import { callInStory } from "../harness/gameUnderTest";
 
 const PRESENCE = "data-presence";
 
-const NO_BOX = `define config.ui {
+const NO_BOX = `override config.ui {
   layouts_initial = { }
 }
 `;
@@ -20,7 +20,7 @@ const NO_BOX = `define config.ui {
 const lines = (style: string) => `${NO_BOX}
 ${style}
 
-layout main {
+replace layout main {
   content.said #kind=dialogue #clear {
     text
   }
@@ -506,7 +506,7 @@ define image.SPRITE {
 
 ${FADING}
 
-layout main {
+replace layout main {
   content.said #kind=dialogue #clear {
     text
     image
@@ -539,7 +539,7 @@ define image.SPRITE {
 
 ${FADING}
 
-layout main {
+replace layout main {
   content.said #kind=dialogue #clear {
     text
     image
@@ -574,7 +574,7 @@ define image.SPRITE {
 
 ${FADING}
 
-layout main {
+replace layout main {
   content.said #kind=dialogue #clear {
     text
     image
@@ -657,7 +657,7 @@ override style.main {
   }
 }
 
-layout main {
+replace layout main {
   if shown then
     ribbon {
       text "!"
@@ -711,7 +711,7 @@ layout main {
 });
 
 describe("a for iteration or a match arm that is added or removed (#2733)", () => {
-  const FADING_ITEM = `define style.item {
+  const FADING_ITEM = `override style.item {
   (@initial) { opacity = 0 }
   (@hide) { opacity = 0 }
 }`;
@@ -735,7 +735,7 @@ end
 
 ${FADING_ITEM}
 
-layout main {
+replace layout main {
   for n in items do
     item {
       text "{n}"
@@ -770,7 +770,7 @@ store mood = "calm"
 
 ${FADING_ITEM}
 
-layout main {
+replace layout main {
   match mood do
   case "calm"
     item {

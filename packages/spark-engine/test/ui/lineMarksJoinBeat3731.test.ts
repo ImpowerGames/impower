@@ -11,7 +11,7 @@ define character.raffles {
   name = "RAFFLES"
 }
 
-define config.ui {
+override config.ui {
   layouts_initial = { }
 }
 
@@ -57,7 +57,7 @@ override style.textbox {
   }
 }
 
-define style.dialogue {
+override style.dialogue {
   (> content) {
     (@hide) {
       opacity = 0
@@ -93,7 +93,7 @@ define character.raffles {
   name = "RAFFLES"
 }
 
-define config.ui {
+override config.ui {
   layouts_initial = { }
 }
 

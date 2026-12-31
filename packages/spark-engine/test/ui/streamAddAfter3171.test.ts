@@ -1851,17 +1851,17 @@ SAM [send]: Got it. >
 fin
 `,
         `${MOVING}
-define config.ui {
+override config.ui {
   ending_transition = ""
 }
 
-layout ending {
+replace layout ending {
   panel {
     text "The End"
   }
 }
 
-define style.ending {
+override style.ending {
   transition = "opacity 0.4s"
   (@initial) { opacity = 0 }
 }

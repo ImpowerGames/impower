@@ -27,7 +27,7 @@ describe("style emission", () => {
     }
   }
 }
-layout main {
+replace layout main {
   box.thumbed
 }
 `);
@@ -49,7 +49,7 @@ layout main {
     }
   }
 }
-layout main {
+replace layout main {
   box.k
 }
 `);
@@ -64,7 +64,7 @@ layout main {
     caret_color = "amber60"
   }
 }
-layout main {
+replace layout main {
   box.tinted
 }
 `);
@@ -75,7 +75,7 @@ layout main {
 
   test("dialog is hidden until `open`, then becomes a centred scrim", async () => {
     const out = await css(`store shown = false
-layout main {
+replace layout main {
   modal #open={shown} {
     article {
       text "hi"
@@ -92,7 +92,7 @@ layout main {
 
   test("@busy lowers to an attribute selector with a spinner", async () => {
     const out = await css(`store busy = true
-layout main {
+replace layout main {
   button "Wait" #aria_busy={busy}
 }
 `);
@@ -133,7 +133,7 @@ layout main {
     direction = "normal"
   }
 }
-layout main {
+replace layout main {
   text "x"
 }
 `);
@@ -167,7 +167,7 @@ layout main {
     direction = "normal"
   }
 }
-layout main {
+replace layout main {
   text "x"
 }
 `);
@@ -179,7 +179,7 @@ layout main {
   });
 
   test("tooltip emits a bubble with its arrow in `::after` alone, and a hover/focus reveal", async () => {
-    const out = await css(`layout main {
+    const out = await css(`replace layout main {
   text "Abbr." #tooltip="Abbreviation"
 }
 `);
@@ -205,7 +205,7 @@ layout main {
     }
   }
 }
-layout main {
+replace layout main {
   box.probe {
     text "x"
   }
@@ -217,7 +217,7 @@ layout main {
   });
 
   test("`#tooltip` is written and selected as `data-tooltip`", async () => {
-    const out = await css(`layout main {
+    const out = await css(`replace layout main {
   text "Abbr." #tooltip="Abbreviation"
 }
 `);
@@ -228,7 +228,7 @@ layout main {
   });
 
   test("`list` is bare, `orderedlist` is numbered, `#list-mark` overrides", async () => {
-    const src = `layout main {
+    const src = `replace layout main {
   list {
     item "a"
   }
@@ -274,7 +274,7 @@ layout main {
 
   test("controls carry no margin of their own, and take one when asked", async () => {
     const h = createDOMHarness(
-      `layout main {
+      `replace layout main {
   row {
     input #placeholder="a"
     select {
@@ -308,7 +308,7 @@ layout main {
   });
 
   test("`> child` selectors compose article sections and joined groups", async () => {
-    const out = await css(`layout main {
+    const out = await css(`replace layout main {
   article {
     header "H"
     text "b"
@@ -335,7 +335,7 @@ layout main {
 
   test("the builtin switch has a real thumb that moves when checked", async () => {
     const out = await css(`store on = true
-layout main {
+replace layout main {
   switch #checked={on}
 }
 `);
@@ -355,7 +355,7 @@ layout main {
     background_color = "slate30"
   }
 }
-layout main {
+replace layout main {
   box.linky
 }
 `);
@@ -394,7 +394,7 @@ layout main {
     stroke_width = 2
   }
 }
-layout main {
+replace layout main {
   box.shaped
 }
 `);
@@ -412,7 +412,7 @@ layout main {
     margin = "calc(1px * 2) 4"
   }
 }
-layout main {
+replace layout main {
   box.shaped
 }
 `);

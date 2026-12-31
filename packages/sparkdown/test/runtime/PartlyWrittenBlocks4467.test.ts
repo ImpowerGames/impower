@@ -5,7 +5,9 @@ const lines = (...rows: string[]): string => `${rows.join("\n")}\n`;
 
 const play = (definitions: readonly string[], body: readonly string[], context: RecordingContext): string[] => {
   const source = lines(...definitions, "scene start", ...body.map((line) => `  ${line}`), "end");
-  const { story, errorMessages } = makeRuntimeStoryFromSource(source, context);
+  const { story, errorMessages, warningMessages } = makeRuntimeStoryFromSource(source, context);
+  const redefined = warningMessages.filter((message) => message.includes("redefined-builtin"));
+  expect(redefined).toHaveLength(source.split("define style {").length - 1);
   const errors = [...errorMessages];
   story.onError = (message: string) => errors.push(message);
   const texts = continueBeats(story).map(({ text }) => text.trim());

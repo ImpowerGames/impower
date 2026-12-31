@@ -9,13 +9,13 @@ import {
 } from "./harness/uiTestHarness";
 import { setGlobal } from "@impower/sparkdown/test/vmReads";
 
-const SOURCE = `define config.ui {
+const SOURCE = `override config.ui {
   layouts_initial = { main }
 }
 
 store flag = true
 
-layout main {
+replace layout main {
   content #kind=title {
     text
   }
@@ -113,7 +113,7 @@ describe("an element rebuilt by an if change in Play (#3623)", () => {
   });
 });
 
-const ENTRY_IF_SOURCE = `define config.ui {
+const ENTRY_IF_SOURCE = `override config.ui {
   layouts_initial = { main }
 }
 
@@ -127,7 +127,7 @@ define character.BUNNY {
 
 store flag = true
 
-layout main {
+replace layout main {
   thread {
     stream {
       template.bubble #kind=dialogue {
@@ -147,7 +147,7 @@ scene start
 end
 `;
 
-const STREAM_IF_SOURCE = `define config.ui {
+const STREAM_IF_SOURCE = `override config.ui {
   layouts_initial = { main }
 }
 
@@ -161,7 +161,7 @@ define character.BUNNY {
 
 store flag = true
 
-layout main {
+replace layout main {
   thread {
     if flag then
       stream {

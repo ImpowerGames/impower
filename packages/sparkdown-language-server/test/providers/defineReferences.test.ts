@@ -124,7 +124,7 @@ describe("provider · references to a parent that an `override` or `replace` hea
   const source = `component tile(label) {
   text label
 }
-component card(label) {
+replace component card(label) {
   text label
 }
 replace component card(label) as tile {

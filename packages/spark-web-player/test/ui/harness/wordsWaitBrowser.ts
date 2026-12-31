@@ -29,7 +29,7 @@ export const LAYOUTS = `layout page {
 
 replace layout stage {
 }
-layout main {
+replace layout main {
   portrait #clear { image }
   box {
     speakername #clear { text }
@@ -49,7 +49,7 @@ export const PORTRAIT = (fade: string) => `(>> portrait) {
     (@hide) { opacity = 0 }
   }`;
 
-export const SOURCE = ({ typewriter = "", box = 'transition = "layout 0.3s linear"', portrait = "0.6s", extra = "", line = `MIA: [[mia]] ${LONG}`, layouts = LAYOUTS }: Look) => `define config.ui {
+export const SOURCE = ({ typewriter = "", box = 'transition = "layout 0.3s linear"', portrait = "0.6s", extra = "", line = `MIA: [[mia]] ${LONG}`, layouts = LAYOUTS }: Look) => `override config.ui {
   layouts_initial = { }
 }
 

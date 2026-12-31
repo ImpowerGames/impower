@@ -22,7 +22,7 @@ define theme.dusk {
   __tint = "blue"
 }
 
-layout main {
+replace layout main {
   column.tile #__gutter=20px {
     text "Score" #padding="var(__gutter, 8px)"
   }

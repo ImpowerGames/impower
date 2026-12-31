@@ -2,7 +2,7 @@ import { describe, expect, test } from "vitest";
 import { undeclaredTargetMessage, UndeclaredTargets } from "../../src/game/modules/ui/inspect/UndeclaredTargets";
 import { compileUI } from "./harness/uiTestHarness";
 
-const { sparkle } = compileUI(`component card {
+const { sparkle } = compileUI(`replace component card {
   summary { text }
 }
 

@@ -24,11 +24,11 @@ const LINES = `scene start
 end
 `;
 
-const LAYOUT = `define config.ui {
+const LAYOUT = `override config.ui {
   layouts_initial = { "main" }
 }
 
-layout main {
+replace layout main {
   box {
     speakername #variant=left #clear { text }
     speakername #variant=right #clear { text }
@@ -188,11 +188,11 @@ end
 describe("a line written to a target named after an Object member is written (#2741)", () => {
   test.each(["constructor", "toString", "__proto__"])("@%s: is read and shown", async (name) => {
     const h = await start(`${CHARACTERS}
-define config.ui {
+override config.ui {
   layouts_initial = { "main" }
 }
 
-layout main {
+replace layout main {
   box {
     note #clear.${name} #speaker=bunny { text }
   }
@@ -261,11 +261,11 @@ describe("a bound #variant or #speaker limits the element by its current value (
       `${CHARACTERS}
 store selected = "raffles"
 
-define config.ui {
+override config.ui {
   layouts_initial = { "main" }
 }
 
-layout main {
+replace layout main {
   content.said #kind=dialogue #${prop}={selected} #clear { text }
 }
 

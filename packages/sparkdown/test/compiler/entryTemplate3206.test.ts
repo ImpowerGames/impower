@@ -68,13 +68,13 @@ describe("a stream or a cast keeps only its template elements (#3206)", () => {
   });
 
   test("a cast's non-template child gets the warning with the template form", () => {
-    const source = `layout main {
+    const source = `layout hall {
   cast {
     actor { portrait { image } }
   }
 }
 `;
-    expect(layoutAst(source).main.children[0].templates).toEqual([]);
+    expect(layoutAst(source).hall.children[0].templates).toEqual([]);
     expect(warnings(source)).toContain(`3: ${NOT_TEMPLATE("cast", "actor")}`);
   });
 
@@ -122,7 +122,7 @@ layout phone {
 });
 
 describe("a template built from a component takes only the kinds the component places (#3206)", () => {
-  const source = `component badge {
+  const source = `replace component badge {
   box { slot caption }
 }
 
@@ -327,7 +327,7 @@ describe("template-only properties are checked in layouts (#3206)", () => {
   test("#variant on a cast template warns, and #speaker on one is quiet", () => {
     expect(
       propWarnings(`${CHARACTERS}
-layout main {
+replace layout main {
   cast {
     template.actor #variant=left { portrait { image } }
     template.actor.tall #speaker=mia { portrait { image } }

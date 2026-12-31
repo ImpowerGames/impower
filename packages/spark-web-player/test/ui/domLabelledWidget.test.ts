@@ -8,7 +8,7 @@ function ruleBody(css: string, selector: string): string | undefined {
   return css.slice(start, end);
 }
 
-const LOCKED_BESIDE_AUTHOR = `layout main {
+const LOCKED_BESIDE_AUTHOR = `replace layout main {
   column {
     checkbox "Locked" #interactable=false #tooltip="Help"
     checkbox "Open" #tooltip="Help"

@@ -56,7 +56,7 @@ const showing = (h: UIHarness): string[] => {
 };
 
 const NAMES = `
-define style.caption {
+override style.caption {
   (@showing(emblem)) { opacity = 1 }
   (@showing(plate)) { opacity = 1 }
 }
@@ -275,7 +275,7 @@ store shown = false
 
 ${fadesIn("override style.main", "emblem", "plate", "lamp", "moon")}
 
-layout main {
+replace layout main {
   ${inside}
   caption #clear { text }
 }
@@ -378,7 +378,7 @@ component Panel {
   }
 }
 
-layout main {
+replace layout main {
   Panel #swap=wait
   caption #clear { text }
 }

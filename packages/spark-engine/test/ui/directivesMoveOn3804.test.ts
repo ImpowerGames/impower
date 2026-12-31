@@ -6,7 +6,7 @@ import { atRest, destroyed } from "./harness/swapStage";
 import { TimedPage } from "./harness/timedPage";
 import { wire } from "./harness/wireMessages";
 
-const NAMED = `define config.ui {
+const NAMED = `override config.ui {
   layouts_initial = { "main" }
 }
 
@@ -18,7 +18,7 @@ define image.dusk {
   src = "https://example.com/dusk.png"
 }
 
-define typewriter.dialogue {
+override typewriter.dialogue {
   suffix = "!"
 }
 
@@ -32,7 +32,7 @@ const source = (lines: string, swap = "") => `${NAMED}
 replace layout stage {
   backdrop { image }
 }
-layout main {
+replace layout main {
   sign { text }
   caption {
     content #kind=dialogue #clear {

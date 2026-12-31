@@ -5,7 +5,7 @@ import { close, connected, elementOf, keys, open, scene, start, ui, waitingFor, 
 import { flushMicrotasks } from "./harness/uiTestHarness";
 import { wire } from "./harness/wireMessages";
 
-const INTERFACE = `define config.ui {
+const INTERFACE = `override config.ui {
   layouts_initial = {}
 }
 define style.pause {
@@ -41,7 +41,7 @@ layout inventory {
 layout phone {
   slot { chat | map }
 }
-layout chat {
+replace layout chat {
   slot { pause | settings }
 }
 layout map {

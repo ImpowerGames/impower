@@ -46,12 +46,12 @@ const hoverAt = async (source: string) => {
 
 const VARIABLES = 'const radius = "0px"\n\n';
 
-const spin = (value: string) => `define animation.spin {\n  timing {\n    iterations = ${value}\n  }\n}\n`;
+const spin = (value: string) => `override animation.spin {\n  timing {\n    iterations = ${value}\n  }\n}\n`;
 
 describe("a define value written as story text offers no value help in its text (I-3276)", () => {
   test.each([
     ["number forms", spin("@`{1}|`"), "Infinity"],
-    ["variable names", `${VARIABLES}define style.card {\n  margin = @\`{radius}|\`\n}\n`, "radius"],
+    ["variable names", `${VARIABLES}override style.card {\n  margin = @\`{radius}|\`\n}\n`, "radius"],
   ])("%s after the literal's closing brace, back in its text", (_what, source, label) => {
     expect(labelsAt(source)).not.toContain(label);
   });
@@ -60,18 +60,18 @@ describe("a define value written as story text offers no value help in its text 
     ["empty", "@`|`"],
     ["after a typed word", "@`ce|`"],
   ])("a style's text_align options in %s story text", (_where, value) => {
-    expect(labelsAt(`define style.card {\n  text_align = ${value}\n}\n`)).not.toContain("center");
+    expect(labelsAt(`override style.card {\n  text_align = ${value}\n}\n`)).not.toContain("center");
   });
 
   test.each([
     ["empty", "@`|`"],
     ["after a typed word", "@`he|`"],
   ])("a style's image names in %s story text", (_where, value) => {
-    expect(labelsAt(`define image.hero {\n}\n\ndefine style.card {\n  image = ${value}\n}\n`)).not.toContain("hero");
+    expect(labelsAt(`define image.hero {\n}\n\noverride style.card {\n  image = ${value}\n}\n`)).not.toContain("hero");
   });
 
   test("a style's text_align options in a bare value, as before", () => {
-    expect(labelsAt("define style.card {\n  text_align = ce|\n}\n")).toContain("center");
+    expect(labelsAt("override style.card {\n  text_align = ce|\n}\n")).toContain("center");
   });
 });
 
@@ -82,7 +82,7 @@ describe("a define value's interpolation braces offer code help, not whole-value
   ] as const;
 
   test.each(BRACES)("variable names in %s braces", (_what, value) => {
-    expect(labelsAt(`${VARIABLES}define style.card {\n  margin = ${value.replace("%", "ra")}\n}\n`)).toContain("radius");
+    expect(labelsAt(`${VARIABLES}override style.card {\n  margin = ${value.replace("%", "ra")}\n}\n`)).toContain("radius");
   });
 
   test.each(BRACES)("number forms in %s braces", (_what, value) => {
@@ -90,11 +90,11 @@ describe("a define value's interpolation braces offer code help, not whole-value
   });
 
   test.each(BRACES)("no text_align options in %s braces", (_what, value) => {
-    expect(labelsAt(`define style.card {\n  text_align = ${value.replace("%", "ce")}\n}\n`)).not.toContain("center");
+    expect(labelsAt(`override style.card {\n  text_align = ${value.replace("%", "ce")}\n}\n`)).not.toContain("center");
   });
 
   test.each(BRACES)("no image names in %s braces", (_what, value) => {
-    expect(labelsAt(`define image.hero {\n}\n\ndefine style.card {\n  image = ${value.replace("%", "he")}\n}\n`)).not.toContain("hero");
+    expect(labelsAt(`define image.hero {\n}\n\noverride style.card {\n  image = ${value.replace("%", "he")}\n}\n`)).not.toContain("hero");
   });
 
   test.each([
@@ -104,7 +104,7 @@ describe("a define value's interpolation braces offer code help, not whole-value
     ["backtick string braces before a stray )", "`{ra|)`"],
     ["backtick string braces before a stray ]", "`{ra|]`"],
   ])("variable names in unclosed %s", (_where, value) => {
-    expect(labelsAt(`${VARIABLES}define style.card {\n  margin = ${value}\n}\n`)).toContain("radius");
+    expect(labelsAt(`${VARIABLES}override style.card {\n  margin = ${value}\n}\n`)).toContain("radius");
   });
 
   test("number forms in unclosed story text braces at the line end", () => {
@@ -112,12 +112,12 @@ describe("a define value's interpolation braces offer code help, not whole-value
   });
 
   test("no text_align options in a backtick string's text", () => {
-    expect(labelsAt("define style.card {\n  text_align = `ce|`\n}\n")).not.toContain("center");
+    expect(labelsAt("override style.card {\n  text_align = `ce|`\n}\n")).not.toContain("center");
   });
 });
 
 describe("every string's code braces and text read alike in completion (I-3276)", () => {
-  const card = (key: string, value: string) => `${VARIABLES}define image.hero {\n}\n\ndefine style.card {\n  ${key} = ${value}\n}\n`;
+  const card = (key: string, value: string) => `${VARIABLES}define image.hero {\n}\n\noverride style.card {\n  ${key} = ${value}\n}\n`;
 
   test.each([
     ["a backtick string's double braces", "`{{ ra| }}`"],
@@ -181,10 +181,10 @@ describe("every string's code braces and text read alike in completion (I-3276)"
 
 describe("a string counts until its closing delimiter, and whole-value help needs the whole value (I-3276)", () => {
   const HERO = "define image.hero {\n}\n\n";
-  const style = (key: string, value: string) => `${VARIABLES}${HERO}define style.card {\n  ${key} = ${value}\n}\n`;
+  const style = (key: string, value: string) => `${VARIABLES}${HERO}override style.card {\n  ${key} = ${value}\n}\n`;
   const morph = (value: string) => `${VARIABLES}define morph.blink {\n  timing {\n    easing = ${value}\n  }\n}\n`;
   const avatar = (value: string) => `${VARIABLES}${HERO}define character.alice {\n  avatar = ${value}\n}\n`;
-  const color = (value: string) => `${VARIABLES}define style.card {\n  __accent = "red"\n  color = ${value}\n}\n`;
+  const color = (value: string) => `${VARIABLES}override style.card {\n  __accent = "red"\n  color = ${value}\n}\n`;
 
   test.each([
     ["the first string of a compound value", '"ce|" .. "a"'],
@@ -357,7 +357,7 @@ describe("a string counts until its closing delimiter, and whole-value help need
     const trailing = labelsAt(style("text_align", `"a" .. ${spaces}|`));
     expect(trailing).toContain("radius");
     expect(trailing).not.toContain("displayed");
-    expect(labelsAt(`${VARIABLES}define style.card {\n  text_align = "ce|"\n  (@hovered) {\n    opacity = "1"\n  }\n}\n`)).toContain("center");
+    expect(labelsAt(`${VARIABLES}override style.card {\n  text_align = "ce|"\n  (@hovered) {\n    opacity = "1"\n  }\n}\n`)).toContain("center");
   });
 });
 

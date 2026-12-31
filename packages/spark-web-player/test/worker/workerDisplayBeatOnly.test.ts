@@ -74,7 +74,7 @@ const SECOND = lineIn(SOURCE, "The second line.");
 const MENU = lineIn(SOURCE, "if open then");
 const FOURTH = lineIn(SOURCE, "The fourth line.");
 
-const SLOTTED = (mark: string) => `layout main {
+const SLOTTED = (mark: string) => `replace layout main {
   talkbox {
     speakername${mark} {
       text
@@ -119,7 +119,7 @@ replace layout stage {
     image "{pic}"
   }
 }
-layout main {
+replace layout main {
   talkbox {
     content #kind=dialogue #clear {
       text
@@ -143,7 +143,7 @@ function set_mode(v)
   return ""
 end
 
-layout main {
+replace layout main {
   talkbox {
     if mode then
       content #kind=dialogue #clear {
@@ -185,7 +185,7 @@ const BRANCHED_INSIDE = BRANCHED.replace(
     }`,
 );
 
-const SHARED = `layout main {
+const SHARED = `replace layout main {
   talkbox {
     speakername.dialogue #clear {
       text
@@ -215,7 +215,7 @@ function set_mode(v)
   return ""
 end
 
-layout main {
+replace layout main {
   talkbox {
     if mode then
       content.action #kind=title {
@@ -268,7 +268,7 @@ function bump()
   return evaluations
 end
 
-layout main {
+replace layout main {
   talkbox {
     badge {
       text "{bump()}"
@@ -303,7 +303,7 @@ replace layout stage {
     image
   }
 }
-layout main {
+replace layout main {
   talkbox {
     content #kind=dialogue #clear {
       text
@@ -331,7 +331,7 @@ function set_word(v)
   return ""
 end
 
-layout main {
+replace layout main {
   talkbox {
     content #kind=dialogue {
       text "Says:"
@@ -348,7 +348,7 @@ end
 `;
 const ACTS = lineIn(PERSISTENT, "> Second.");
 
-const PLACEHOLDER = `layout main {
+const PLACEHOLDER = `replace layout main {
   talkbox {
     speakername #clear {
       text
@@ -384,7 +384,7 @@ replace layout stage {
     image "HAPPY:sad"
   }
 }
-layout main {
+replace layout main {
   talkbox {
     content #kind=dialogue #clear {
       text
@@ -403,7 +403,7 @@ end
 `;
 const IMPLIES = lineIn(IMPLIED, "[[show portrait HAPPY:sad]]");
 
-const OPENS = `layout main {
+const OPENS = `replace layout main {
   talkbox {
     content #kind=dialogue #clear {
       text
@@ -462,7 +462,7 @@ function set_mode(v)
   return ""
 end
 
-layout main {
+replace layout main {
   button "Unset" @click=set_mode(false)
   badge {
     text "{mode}"
@@ -502,7 +502,7 @@ function bump()
   return ""
 end
 
-layout main {
+replace layout main {
   badge {
     text "{bump()}"
   }
@@ -524,7 +524,7 @@ scene start
 end
 `;
 
-const READS = (binding: string) => `layout main {
+const READS = (binding: string) => `replace layout main {
   badge {
     text "{${binding}}"
   }
@@ -547,7 +547,7 @@ const VISITED = `function f()
   return ""
 end
 
-layout main {
+replace layout main {
   badge {
     text "{count.visits(-> f)}"
   }
@@ -570,7 +570,7 @@ const CALLING = (call: string, bound: string) => `function shout(s)
   return s
 end
 
-layout main {
+replace layout main {
   badge {
     text "{${bound}}"
   }
@@ -591,7 +591,7 @@ end
 
 const STAMPED = (value: string) => `store stamp = 0
 
-layout main {
+replace layout main {
   badge {
     text "{stamp}"
   }
@@ -613,7 +613,7 @@ end
 const RETAINED = `store stamp = 7
 store skip = true
 
-layout main {
+replace layout main {
   badge {
     text "{stamp}"
   }
@@ -650,7 +650,7 @@ end
 
 const TYPED = `store name = "Zelda"
 
-layout main {
+replace layout main {
   input #value={name} @input={ }
   talkbox {
     content #kind=dialogue #clear {

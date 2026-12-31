@@ -70,7 +70,7 @@ const HELD_STEPS: Step[] = [
   { line: "Held again.", shows: "dialogue", open: ["textbox/dialogue"], box: 2 },
 ];
 
-const FROM_START = `define config.ui {
+const FROM_START = `override config.ui {
   layouts_initial = { "textbox" }
 }
 
@@ -350,7 +350,7 @@ describe("in text page mode (I-3866)", () => {
 });
 
 describe("the initial list leaves closed a layout that shows inside another (I-3866)", () => {
-  const story = (initial: string) => `define config.ui {
+  const story = (initial: string) => `override config.ui {
   layouts_initial = { ${initial} }
 }
 
@@ -663,7 +663,7 @@ describe("while the text page is open, the box the story holds stays empty behin
   const boxWords = (h: Harness) => ["dialogue", "action"].flatMap((target) => drawnElements(h)(target).filter(Boolean));
 
   test("from the start, with both in the initial list", async () => {
-    const h = await start(`define config.ui {
+    const h = await start(`override config.ui {
   layouts_initial = { "textbox", "textstream" }
 }
 

@@ -422,6 +422,7 @@ fn order(
 /// Pushes a list of `values`, which keeps them while a comparison calls the script back.
 fn hold(context: &mut NativeContext<'_>, values: &[Value]) -> Result<TableId, NativeFault> {
     let held = list_of(context, values)?;
+    context.overlook(held);
     context.push(Value::Table(held));
     Ok(held)
 }
@@ -451,7 +452,8 @@ fn furthest(
             furthest = next;
         }
     }
-    context.push(context.raw_get(held, key_at(furthest)));
+    let held = context.raw_get(held, key_at(furthest));
+    context.push(held);
     Ok(1)
 }
 
@@ -557,6 +559,7 @@ const fn is_nan(value: Value) -> bool {
 /// A table that holds each of `values` as a key, which says whether a value is among them.
 fn set_of(context: &mut NativeContext<'_>, values: &[Value]) -> Result<TableId, NativeFault> {
     let set = context.new_table(0, values.len())?;
+    context.overlook(set);
     for value in values.iter().filter(|value| !is_nan(**value)) {
         context.raw_set(set, *value, Value::Bool(true))?;
     }
@@ -570,7 +573,8 @@ fn shared(context: &mut NativeContext<'_>, list: TableId) -> Result<(usize, usiz
     let own = set_of(context, &own)?;
     let others = items(context, other);
     let is_own = |value: &&Value| !context.raw_get(own, **value).is_nil();
-    Ok((others.iter().filter(is_own).count(), others.len()))
+    let held = others.iter().filter(is_own).count();
+    Ok((held, others.len()))
 }
 
 /// `list:some(other)` returns whether the list holds any of the values of the other.
@@ -591,9 +595,10 @@ fn every(context: &mut NativeContext<'_>, list: TableId) -> Result<usize, Native
 fn give_distinct(
     context: &mut NativeContext<'_>,
     values: &[Value],
-    keeps: impl Fn(&NativeContext<'_>, Value) -> bool,
+    keeps: impl Fn(&mut NativeContext<'_>, Value) -> bool,
 ) -> Result<usize, NativeFault> {
     let seen = context.new_table(0, values.len())?;
+    context.overlook(seen);
     let mut kept = Vec::new();
     for value in values {
         if !keeps(context, *value) || !context.raw_get(seen, *value).is_nil() {

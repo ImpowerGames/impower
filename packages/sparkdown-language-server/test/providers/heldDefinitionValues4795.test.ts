@@ -36,7 +36,7 @@ define style.box {
 define animation.fade {
 }
 
-define animation {
+override animation {
   declare next = animation.fade
 }
 
@@ -127,11 +127,11 @@ describe("value completion in a block written over a property that holds a defin
   });
 
   it("offers the values of a held style, in quotes too", () => {
-    const control = at("define style.card {\n  text_align = @1\n}\n").labels;
+    const control = at("override style.card {\n  text_align = @1\n}\n").labels;
     expect(control).toContain("center");
     expect(offeredFirst(inHero("look {\n    text_align = @1\n  }")).map(({ label }) => label)).toEqual(control);
     for (const entry of ['text_color = "@1"', 'transition_property = "opacity, @1"']) {
-      const quoted = at(`define style.card {\n  ${entry}\n}\n`).labels;
+      const quoted = at(`override style.card {\n  ${entry}\n}\n`).labels;
       expect(quoted.length, entry).toBeGreaterThan(0);
       expect(inHero(`look {\n    ${entry}\n  }`).labels, entry).toEqual(quoted);
     }
@@ -140,7 +140,7 @@ describe("value completion in a block written over a property that holds a defin
   it.each(["image", "background_image"])("offers the pictures for `%s` of a held style as a style writes them", (property) => {
     const texts = ({ items }: ReturnType<typeof complete>) =>
       Object.fromEntries(items.flatMap(({ label, textEdit }) => (label.startsWith("cat") ? [[label, textEdit?.newText]] : [])));
-    const control = texts(at(`define style.card {\n  ${property} = @1\n}\n`));
+    const control = texts(at(`override style.card {\n  ${property} = @1\n}\n`));
     expect(control).toEqual({ cat: '"cat"', "cat-2": '"cat-2"' });
     expect(texts(inHero(`look {\n    ${property} = @1\n  }`))).toEqual(control);
   });

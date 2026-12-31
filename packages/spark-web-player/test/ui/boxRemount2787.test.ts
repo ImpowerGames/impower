@@ -18,7 +18,7 @@ function toggle()
   expanded = not expanded
 end
 
-layout main {
+replace layout main {
   ${body}
 }
 
@@ -31,7 +31,7 @@ end
 const inShell = (story: string) =>
   story
     .replace(
-      "layout main {",
+      "replace layout main {",
       "layout shell {\n  if expanded then\n    panel.first\n  else\n    panel.second { slot { page } }\n  end\n}\n\nlayout page {",
     )
     .replace("[[open main]]", "[[open shell to page]]");
@@ -641,8 +641,8 @@ describe("a typing line keeps its reveal across a pause, however it is rewritten
       source(`content.said #kind=dialogue {
     ${BRANCH}
   }`).replace(
-        "layout main {",
-        "override style.main {\n  (>> said) {\n    opacity = 1\n    (@initial) { opacity = 0 }\n    (@show) { transition_duration = \"280ms\" }\n  }\n}\n\nlayout main {",
+        "replace layout main {",
+        "override style.main {\n  (>> said) {\n    opacity = 1\n    (@initial) { opacity = 0 }\n    (@show) { transition_duration = \"280ms\" }\n  }\n}\n\nreplace layout main {",
       ),
       0,
       { reactive: true, autoOpenAll: false },
@@ -867,8 +867,8 @@ describe("a replayed line resumes where a line never replayed has got to (#2787)
       text.second
     end
   }`).replace(
-        "layout main {",
-        "override style.main {\n  (>> said) {\n    opacity = 1\n    (@initial) { opacity = 0 }\n    (@show) { transition_duration = \"280ms\" }\n  }\n}\n\nlayout main {",
+        "replace layout main {",
+        "override style.main {\n  (>> said) {\n    opacity = 1\n    (@initial) { opacity = 0 }\n    (@show) { transition_duration = \"280ms\" }\n  }\n}\n\nreplace layout main {",
       ),
       0,
       { reactive: true, autoOpenAll: false },
@@ -901,7 +901,7 @@ describe("a replayed line resumes where a line never replayed has got to (#2787)
   }`)
         .replace(
           "store expanded = true",
-          "define typewriter.dialogue {\n  letter_pause = 0.005\n}\n\nstore expanded = true",
+          "override typewriter.dialogue {\n  letter_pause = 0.005\n}\n\nstore expanded = true",
         )
         .replace("RAFFLES: slight problem", `RAFFLES: ${alphabet}`),
       0,

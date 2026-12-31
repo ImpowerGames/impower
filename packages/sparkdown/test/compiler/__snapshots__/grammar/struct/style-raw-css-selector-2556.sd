@@ -1,4 +1,4 @@
-define style.card {
+override style.card {
   (@media (min-width: sm) and (max-width: md)) {
     color = "red"
   }

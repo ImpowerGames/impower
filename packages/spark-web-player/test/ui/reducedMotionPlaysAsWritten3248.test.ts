@@ -4,7 +4,7 @@ import { SHOWING_ATTRIBUTE } from "../../../sparkle-style-transformer/src/utils/
 import { createDOMHarness, flushMicrotasks } from "./domTestHarness";
 import { FakeTransition, playBeat as play } from "./transitionFakes.fixture";
 
-const SPOTS = `define config.ui {
+const SPOTS = `override config.ui {
   layouts_initial = { }
 }
 
@@ -17,7 +17,7 @@ override style.main {
   (@showing(action)) { (>> actor) { left = "26%", filter = "brightness(55%)" } }
 }
 
-layout main {
+replace layout main {
   actor {
     content #kind=dialogue {
       text

@@ -61,7 +61,7 @@ function diagnosticsOf(text: string): Found[] {
 const errorsOf = (text: string) =>
   diagnosticsOf(text).filter((d) => d.severity === 1);
 
-const STYLE_INDENTED = `define style.button {
+const STYLE_INDENTED = `define style.span {
   cursor = "pointer"
   (&.secondary) {
     background_color = "slate50"
@@ -81,7 +81,7 @@ const STYLE_INDENTED = `define style.button {
 }
 `;
 
-const STYLE_BRACED = `define style.button {
+const STYLE_BRACED = `define style.span {
   cursor = "pointer"
   (&.secondary) { background_color = "slate50" }
   (> text.label) { text_weight = 600 }
@@ -93,7 +93,7 @@ const STYLE_BRACED = `define style.button {
 }
 `;
 
-const LIST_INDENTED = `define animation.pulse {
+const LIST_INDENTED = `define animation.throb {
   keyframes {
     {
       offset = 0
@@ -117,7 +117,7 @@ const LIST_INDENTED = `define animation.pulse {
 }
 `;
 
-const LIST_BRACED = `define animation.pulse {
+const LIST_BRACED = `define animation.throb {
   keyframes {
     { offset = 0, opacity = 0 }
     {
@@ -195,15 +195,15 @@ const THEME_BRACED = `define theme.dusk {
 
 describe("a brace body lowers to the struct of its multiline blocks", () => {
   test("a style with nested selectors, states and a breakpoint", () => {
-    const indented = structOf(STYLE_INDENTED, "style", "button");
+    const indented = structOf(STYLE_INDENTED, "style", "span");
     expect(indented["&.secondary"]).toEqual({ background_color: "slate50" });
-    expect(structOf(STYLE_BRACED, "style", "button")).toEqual(indented);
+    expect(structOf(STYLE_BRACED, "style", "span")).toEqual(indented);
   });
 
   test("an animation whose keyframes are a list, with timing", () => {
-    const indented = structOf(LIST_INDENTED, "animation", "pulse");
+    const indented = structOf(LIST_INDENTED, "animation", "throb");
     expect(indented.keyframes).toHaveLength(3);
-    expect(structOf(LIST_BRACED, "animation", "pulse")).toEqual(indented);
+    expect(structOf(LIST_BRACED, "animation", "throb")).toEqual(indented);
   });
 
   test("an animation whose keyframes use positions, with timing", () => {
@@ -335,8 +335,8 @@ describe("a brace body lowers to the struct of its multiline blocks", () => {
     const messages = (text: string) =>
       diagnosticsOf(text).map((d) => d.message);
     for (const [indented, braced, type, name] of [
-      [STYLE_INDENTED, STYLE_BRACED, "style", "button"],
-      [LIST_INDENTED, LIST_BRACED, "animation", "pulse"],
+      [STYLE_INDENTED, STYLE_BRACED, "style", "span"],
+      [LIST_INDENTED, LIST_BRACED, "animation", "throb"],
       [POSITIONS_INDENTED, POSITIONS_BRACED, "animation", "fade"],
       [THEME_INDENTED, THEME_BRACED, "theme", "dusk"],
     ] as const) {

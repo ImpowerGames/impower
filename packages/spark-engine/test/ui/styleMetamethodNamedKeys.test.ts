@@ -9,7 +9,7 @@ define style.box as span {
 ${keys}  color = "red"
 }
 
-layout main {
+replace layout main {
   box {
     content #kind=action {
       text

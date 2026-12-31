@@ -78,7 +78,7 @@ describe("in Chromium, a stream's next page starts with the line that turns it (
   }, 60_000);
 
   test("a stream whose parent is scrolled to its end: the old page keeps its place on screen and nothing moves when it is removed", async () => {
-    const look = { outer: ".scroller", extra: `define style.scroller {
+    const look = { outer: ".scroller", extra: `override style.scroller {
   ${SCROLLED}
 }`, thread: 'transition = "none"', bubble: SLOW_LEAVE };
     await inPage(story(look), "three", async (page) => {
@@ -128,7 +128,7 @@ describe("in Chromium, a stream's next page starts with the line that turns it (
     const look = {
       stream: "#replace=run #carry=1",
       outer: ".scroller",
-      extra: 'define style.scroller {\n  max_height = "200px"\n  overflow_y = "auto"\n}',
+      extra: 'override style.scroller {\n  max_height = "200px"\n  overflow_y = "auto"\n}',
       thread: 'transition = "none"',
       bubble: `transition = "opacity 0.4s linear, translate 0.4s linear"
   (@initial) { opacity = 0, translate = "0 24px" }`,
@@ -228,7 +228,7 @@ describe("in Chromium, a stream's next page starts with the line that turns it (
 });
 
 describe("in Chromium, a new entry of a thread that keeps its lines arrives while the ones above it move up (#3803)", () => {
-  const scroller = `define style.scroller {
+  const scroller = `override style.scroller {
   ${SCROLLED}
 }`;
 

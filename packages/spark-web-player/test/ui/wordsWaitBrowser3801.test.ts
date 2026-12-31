@@ -221,7 +221,7 @@ override style.main {
   }, 120_000);
 
   test.each(["resize", "motion"])("a layout opened with a looping animation holds no words with start_after = \"%s\" (I-3086)", async (waits) => {
-    const extra = `define animation.shake {
+    const extra = `override animation.shake {
   keyframes { { transform = "translateX(0)" }, { transform = "translateX(8px)" }, { transform = "translateX(0)" } }
   timing { duration = "0.4s" }
 }
