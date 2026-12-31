@@ -127,7 +127,7 @@ const surfaceOf =
       return created;
     }
     const snapshots: VmSnapshots = created.vm;
-    const vm: Pick<Vm, "standing" | "stack" | "run" | "start" | "choose" | "end" | "reset" | "call" | "global"> = {
+    const vm: Pick<Vm, "standing" | "stack" | "run" | "start" | "choose" | "end" | "reset" | "call" | "global" | "variables"> = {
       ...snapshots,
       standing: () => created.vm.standing(),
       stack: () => created.vm.stack(),
@@ -147,6 +147,12 @@ const surfaceOf =
       },
       call: (name, args) => created.vm.call(name, args),
       global: (name) => created.vm.global(name),
+      variables: (scope) => {
+        if (scope.kind !== "globals") {
+          throw new Error("The Rust VM gives the variables of no frame.");
+        }
+        return created.vm.variables(scope);
+      },
     };
     return { ...created, vm: vm as Vm };
   };

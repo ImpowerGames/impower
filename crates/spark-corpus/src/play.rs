@@ -9,13 +9,13 @@ use serde_json::{Value, json};
 use spark_program::Program;
 use spark_vm::{
     History, Literal, LiteralEntry, LiteralTable, Placement, RunOptions, SnapshotId, SnapshotKind,
-    StartError, StartTarget, SurfaceValue, TunnelAtBase, Vm, VmOptions,
+    StartError, StartTarget, SurfaceValue, TunnelAtBase, VariableScope, Vm, VmOptions,
 };
 
 use crate::case::Case;
 use crate::compare::{Difference, first_difference};
 use crate::host::CorpusHost;
-use crate::names::SnapshotNames;
+use crate::names::Names;
 use crate::record::{self, Unplaced};
 
 /// Why a case did not pass.
@@ -86,7 +86,7 @@ impl core::error::Error for Failure {}
 /// The [`Failure`] of the first step that the VM does not pass.
 pub fn play(case: &Case) -> Result<(), Failure> {
     let mut vm = None;
-    let mut names = SnapshotNames::default();
+    let mut names = Names::default();
     for (step, line) in (1..).zip(&case.steps) {
         let record =
             perform(case, &mut vm, &mut names, &line.step).map_err(|stopped| match stopped {
@@ -121,7 +121,7 @@ impl From<Unplaced> for Stopped {
 fn perform(
     case: &Case,
     vm: &mut Option<Vm<CorpusHost>>,
-    names: &mut SnapshotNames,
+    names: &mut Names,
     step: &Value,
 ) -> Result<Value, Stopped> {
     let op = step.get("op").and_then(Value::as_str).unwrap_or_default();
@@ -206,6 +206,10 @@ fn perform(
             Some(seed) => Ok(record::reset(&vm.reset(Some(seed)), case)?),
             None => unsupported("a reset with a seed that is no whole number of 64 bits"),
         },
+        ("variables", 2, Some(vm)) => match variables(vm, names, step) {
+            Some(record) => Ok(record),
+            None => unsupported("the variables of a scope this runner does not read"),
+        },
         (op, _, Some(vm)) => match perform_on_snapshots(case, vm, names, op, step) {
             Some(record) => Ok(record?),
             None => unsupported(&format!("the operation {op}, or an argument of it")),
@@ -213,14 +217,30 @@ fn perform(
     }
 }
 
+/// Performs a `variables` step and writes its record, or gives `None` where the step names another scope than the globals.
+fn variables(vm: &mut Vm<CorpusHost>, names: &mut Names, step: &Value) -> Option<Value> {
+    let kind = step.pointer("/scope/kind").and_then(Value::as_str);
+    kind.filter(|kind| *kind == "globals")?;
+    let mut namer = names.refs.namer(step.get("as")?.as_str()?);
+    let variables = vm.variables(VariableScope::Globals);
+    let variables = variables.iter().map(|variable| {
+        json!({
+            "name": String::from_utf8_lossy(&variable.name),
+            "value": record::reference(&variable.value, &mut namer),
+        })
+    });
+    Some(json!({ "op": "variables", "variables": variables.collect::<Vec<_>>() }))
+}
+
 /// Performs a step that names the operation `op` on snapshots or on the beat history and writes its record, or gives `None` for any other step and for one with an argument this runner does not read.
 fn perform_on_snapshots(
     case: &Case,
     vm: &mut Vm<CorpusHost>,
-    names: &mut SnapshotNames,
+    names: &mut Names,
     op: &str,
     step: &Value,
 ) -> Option<Result<Value, Unplaced>> {
+    let names = &mut names.snapshots;
     let text = |field: &str| step.get(field).and_then(Value::as_str);
     let kind = || match text("kind")? {
         "keyframe" => Some(SnapshotKind::Keyframe),

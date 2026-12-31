@@ -14,6 +14,7 @@ import {
   decodeStack,
   decodeStanding,
   decodeStarted,
+  decodeVariables,
   encodeRunOptions,
   encodeStartTarget,
   encodeValues,
@@ -367,6 +368,32 @@ describe("the wire form of the Rust VM's results, read as crates/spark-wire/src/
       draws: 0,
       ambientReads: 0,
     });
+  });
+
+  test("the variables are names and references, each by its kind", () => {
+    const name = (letter: string) => [1, 0, 0, 0, ...text(letter)];
+    const id = (number: number) => [number, 0, 0, 0, 0, 0, 0, 0];
+    const written = [
+      ...[...name("a"), 0, 3, 0, 0, 0, 0, 0, 0, 0xf0, 0x3f],
+      ...[...name("b"), 0, 4, 1, 0, 0, 0, ...text("x")],
+      ...[...name("c"), 1, 1, 0, 0, 0, 0, 2, 0, 0, 0, ...text("hi")],
+      ...[...name("d"), 2, ...id(7)],
+      ...[...name("e"), 3, ...id(9)],
+      ...[...name("f"), 0, 0],
+      ...[...name("g"), 0, 2],
+    ];
+
+    expect(decodeVariables(bytes(7, 0, 0, 0, written))).toEqual([
+      { name: "a", value: { kind: "value", value: 1 } },
+      { name: "b", value: { kind: "value", value: "x" } },
+      { name: "c", value: { kind: "text", text: [{ kind: "text", text: "hi" }] } },
+      { name: "d", value: { kind: "table", table: 7 } },
+      { name: "e", value: { kind: "function", function: 9 } },
+      { name: "f", value: { kind: "value", value: null } },
+      { name: "g", value: { kind: "value", value: true } },
+    ]);
+    expect(decodeVariables(bytes(0, 0, 0, 0))).toEqual([]);
+    expect(() => decodeVariables(bytes(1, 0, 0, 0, name("a"), 4))).toThrow("a reference of kind 4");
   });
 
   test("a text keeps the byte order mark it begins with, and a NUL", () => {

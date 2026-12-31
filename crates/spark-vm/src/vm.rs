@@ -14,6 +14,7 @@ mod divert;
 mod flow;
 mod frame;
 mod globals;
+mod inspect;
 mod land;
 mod level;
 mod library;

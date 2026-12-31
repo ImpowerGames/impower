@@ -14,6 +14,7 @@ import type {
   StartFailure,
   StartTarget,
   Value,
+  Variable,
   VmSnapshots,
   VmValues,
 } from "../vm";
@@ -31,6 +32,7 @@ import {
   decodeStack,
   decodeStanding,
   decodeStarted,
+  decodeVariables,
   encodeRunOptions,
   encodeStartTarget,
   encodeValues,
@@ -55,6 +57,7 @@ interface VmHandle {
   run(options: Uint8Array): Uint8Array;
   call(name: string, args: Uint8Array): Uint8Array;
   global(name: string): Uint8Array;
+  globals(): Uint8Array;
   capture(whole: boolean): number;
   captureBeat(whole: boolean): number;
   canRestore(snapshot: number, exact: boolean): boolean;
@@ -86,6 +89,7 @@ export interface RustVm extends VmSnapshots {
   run(options?: RustRunOptions): RunResult;
   call(name: string, args: readonly Value[]): Called | Failed<CallFailure>;
   global(name: string): ReturnType<VmValues["global"]>;
+  variables(scope: { readonly kind: "globals" }): readonly Variable[];
 }
 
 export interface RustVmCreated extends Done, Declared {
@@ -142,6 +146,7 @@ const vmOver = (handle: VmHandle): RustVm => ({
     const held = decodeGlobal(handle.global(name));
     return held ? { ok: true, value: held.value } : { ok: false, failure: { kind: "unknownGlobal" } };
   },
+  variables: () => decodeVariables(handle.globals()),
   capture: (kind) => handle.capture(kind === "keyframe"),
   captureBeat: (kind) => handle.captureBeat(kind === "keyframe"),
   canRestore: (snapshot, placement) => handle.canRestore(snapshot, placement === "exact"),

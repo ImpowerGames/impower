@@ -22,6 +22,8 @@
 //! | called | a flag: 1 and then the list of values, list of diagnostics, list of conditions, draws and ambient reads as `u32`s, or 0 and then the call's failure |
 //! | call's failure | kind 0 for an unknown function and 1 for a paused story, each with nothing after; or kind 2 for an error the function raised, then list of diagnostics, list of conditions, draws and ambient reads as `u32`s |
 //! | global | an optional value, which is none for a global the story does not hold |
+//! | variables | a list of variables, each its name as bytes and its value as a value reference |
+//! | value reference | kind 0 for nil, a boolean, a number or a string, then the value; kind 1 for story text, then its list of parts; kind 2 for a table and 3 for a function, then the number of its id as a `u64` |
 //! | started | a flag: 1 with nothing after, or 0 and then why the story was not placed: kind 0 for an unknown flow, then its name as bytes, or kind 1 for an unknown address, then the address |
 //! | stack | a list of addresses |
 //! | restored | a flag: 1 with nothing after, or 0 and then why the story did not go back: kind 0 for a snapshot that was let go, with nothing after, or kind 1 for one with no place in the program, then the flow it stood in as optional bytes |
@@ -45,10 +47,11 @@
 use alloc::vec::Vec;
 
 use spark_program::Address;
+use spark_vm::refs::{Scalar, ValueRef};
 use spark_vm::{
     Beat, BeatRecord, CallError, Called, Choice, ConditionTaken, DeclarationDiagnostic, Declared,
     Diagnostic, Ending, GlobalError, LoadSnapshotError, Menu, RestoreError, RunResult, Severity,
-    SnapshotId, Standing, StartError, Status, Stop, StoryPart, SurfaceValue,
+    SnapshotId, Standing, StartError, Status, Stop, StoryPart, SurfaceValue, Variable,
 };
 
 use crate::failure::ProgramFailure;
@@ -252,6 +255,17 @@ pub fn global(read: &Result<SurfaceValue, GlobalError>) -> Vec<u8> {
     writer.finish()
 }
 
+/// The wire form of the variables of a scope.
+#[must_use]
+pub fn variables(variables: &[Variable]) -> Vec<u8> {
+    let mut writer = Writer::default();
+    writer.list(variables, |writer, variable| {
+        writer.bytes(&variable.name);
+        write_reference(writer, &variable.value);
+    });
+    writer.finish()
+}
+
 fn write_declared(writer: &mut Writer, declared: &Declared) {
     writer.list(&declared.diagnostics, write_declaration_diagnostic);
     writer.list(&declared.conditions, write_condition);
@@ -369,6 +383,43 @@ fn write_value(writer: &mut Writer, value: &SurfaceValue) {
     }
 }
 
+fn write_reference(writer: &mut Writer, reference: &ValueRef) {
+    match reference {
+        ValueRef::Scalar(scalar) => {
+            writer.u8(0);
+            write_scalar(writer, scalar);
+        }
+        ValueRef::Text(parts) => {
+            writer.u8(1);
+            writer.list(parts, write_part);
+        }
+        ValueRef::Table(table) => {
+            writer.u8(2);
+            writer.u64(table.to_bits());
+        }
+        ValueRef::Function(function) => {
+            writer.u8(3);
+            writer.u64(function.to_bits());
+        }
+    }
+}
+
+fn write_scalar(writer: &mut Writer, scalar: &Scalar) {
+    match scalar {
+        Scalar::Nil => writer.u8(0),
+        Scalar::Bool(false) => writer.u8(1),
+        Scalar::Bool(true) => writer.u8(2),
+        Scalar::Number(number) => {
+            writer.u8(3);
+            writer.f64(*number);
+        }
+        Scalar::String(string) => {
+            writer.u8(4);
+            writer.bytes(string);
+        }
+    }
+}
+
 fn write_diagnostic(writer: &mut Writer, diagnostic: &Diagnostic) {
     writer.u8(match diagnostic.severity {
         Severity::Error => 0,
@@ -397,16 +448,17 @@ mod tests {
     use alloc::vec::Vec;
 
     use spark_program::{Address, ChunkId};
+    use spark_vm::refs::{FunctionId, Scalar, TableRefId, ValueRef};
     use spark_vm::{
         Beat, BeatRecord, CallError, Called, Choice, CompiledTag, ConditionTaken,
         DeclarationDiagnostic, Declared, Diagnostic, Ending, GlobalError, LoadSnapshotError, Menu,
         RestoreError, RunResult, Severity, SnapshotId, Standing, StartError, Status, Stop,
-        StoryPart, SurfaceValue,
+        StoryPart, SurfaceValue, Variable,
     };
 
     use super::{
         called, declared, diagnostics, global, history, loaded_snapshot, made, needs, restored,
-        run, stack, standing, started,
+        run, stack, standing, started, variables,
     };
     use crate::failure::ProgramFailure;
 
@@ -931,6 +983,39 @@ mod tests {
             run(&stopped_by(Stop::DepthLimit)),
             [&[5][..], &rest].concat()
         );
+    }
+
+    #[test]
+    fn the_variables_are_a_list_of_names_and_references_each_by_its_kind() {
+        let variable = |name: &[u8], value| Variable {
+            name: name.into(),
+            value,
+        };
+        let part = StoryPart::Text {
+            text: b"hi"[..].into(),
+        };
+        let held = [
+            variable(b"a", ValueRef::Scalar(Scalar::Number(1.0))),
+            variable(b"b", ValueRef::Scalar(Scalar::String(b"x"[..].into()))),
+            variable(b"c", ValueRef::Text(vec![part])),
+            variable(b"d", ValueRef::Table(TableRefId::from_bits(7).unwrap())),
+            variable(b"e", ValueRef::Function(FunctionId::from_bits(9).unwrap())),
+            variable(b"f", ValueRef::Scalar(Scalar::Nil)),
+            variable(b"g", ValueRef::Scalar(Scalar::Bool(true))),
+        ];
+
+        let written = [
+            &[7, 0, 0, 0][..],
+            &[1, 0, 0, 0, b'a', 0, 3, 0, 0, 0, 0, 0, 0, 0xf0, 0x3f],
+            &[1, 0, 0, 0, b'b', 0, 4, 1, 0, 0, 0, b'x'],
+            &[1, 0, 0, 0, b'c', 1, 1, 0, 0, 0, 0, 2, 0, 0, 0, b'h', b'i'],
+            &[1, 0, 0, 0, b'd', 2, 7, 0, 0, 0, 0, 0, 0, 0],
+            &[1, 0, 0, 0, b'e', 3, 9, 0, 0, 0, 0, 0, 0, 0],
+            &[1, 0, 0, 0, b'f', 0, 0],
+            &[1, 0, 0, 0, b'g', 0, 2],
+        ];
+        assert_eq!(variables(&held), written.concat());
+        assert_eq!(variables(&[]), [0; 4]);
     }
 
     #[test]

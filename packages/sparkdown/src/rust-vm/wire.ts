@@ -21,6 +21,7 @@ import type {
   RestoreFailure,
   RunOptions,
   RunResult,
+  Scalar,
   SnapshotId,
   Standing,
   StartFailure,
@@ -28,6 +29,8 @@ import type {
   Stop,
   StoryPart,
   Value,
+  ValueRef,
+  Variable,
   VmOptions,
 } from "../vm";
 
@@ -70,6 +73,11 @@ const LOAD_FAILURES: readonly (LoadSnapshotFailure["kind"] | undefined)[] = ["st
 const TARGET_BEGINNING = 0;
 const TARGET_FLOW = 1;
 const TARGET_ADDRESS = 2;
+
+const REF_VALUE = 0;
+const REF_TEXT = 1;
+const REF_TABLE = 2;
+const REF_FUNCTION = 3;
 
 const LITERAL_TABLE = 5;
 
@@ -414,6 +422,26 @@ export const decodeDiagnostics = (bytes: Uint8Array): Diagnostic[] =>
 
 export const decodeGlobal = (bytes: Uint8Array): { readonly value: Value } | null =>
   whole(bytes, (wire) => wire.option(() => ({ value: readValue(wire) })));
+
+const readReference = (wire: WireReader): ValueRef => {
+  const kind = wire.u8();
+  if (kind === REF_VALUE) {
+    return { kind: "value", value: readValue(wire) as Scalar };
+  }
+  if (kind === REF_TEXT) {
+    return { kind: "text", text: wire.list(() => readPart(wire)) };
+  }
+  if (kind === REF_TABLE) {
+    return { kind: "table", table: wire.u64() };
+  }
+  if (kind === REF_FUNCTION) {
+    return { kind: "function", function: wire.u64() };
+  }
+  throw new Error(`The Rust VM answered with a reference of kind ${kind}, which this reader does not know.`);
+};
+
+export const decodeVariables = (bytes: Uint8Array): Variable[] =>
+  whole(bytes, (wire) => wire.list(() => ({ name: wire.text(), value: readReference(wire) })));
 
 class WireWriter {
   protected readonly _encoder = new TextEncoder();
