@@ -236,6 +236,13 @@ const widest = (holder: Element): number =>
       .map((span) => wideness(holder, span)),
   );
 
+const uncovered = (el: HTMLElement): number => {
+  const clip = getComputedStyle(el).clipPath;
+  const [top = "0", right = top, , left = right] = clip.startsWith("inset(") ? clip.slice("inset(".length, -1).split(" ") : [];
+  const cut = [right, left].reduce((sum, inset) => sum + parseFloat(inset) * (inset.endsWith("%") ? el.offsetWidth / 100 : 1), 0);
+  return Math.max(0, el.offsetWidth - cut);
+};
+
 let numbered: NumberedSample[] = [];
 
 const lineIn = (framed: string): NumberedSample["line"] => {
@@ -248,7 +255,13 @@ const lineIn = (framed: string): NumberedSample["line"] => {
   };
 };
 
-function numberFrames(box: string, sized: string, busy = 0, framed?: string) {
+function numberFrames(box: string, sized: string, busy = 0, plain?: string, framed?: string) {
+  const wideOf = (holder: HTMLElement): number => {
+    if (plain) {
+      return Math.max(0, ...Array.from(holder.querySelectorAll<HTMLElement>(plain)).map(uncovered));
+    }
+    return holder.checkVisibility({ opacityProperty: true, visibilityProperty: true }) ? widest(holder) : 0;
+  };
   const marks = document.body.appendChild(document.createElement("div"));
   marks.style.cssText = `position: fixed; left: 0; top: ${NUMBER_TOP}px; display: flex; z-index: 9999`;
   const cells = Array.from({ length: NUMBER_BITS }, () => marks.appendChild(document.createElement("i")));
@@ -262,7 +275,7 @@ function numberFrames(box: string, sized: string, busy = 0, framed?: string) {
     if (holder && el && number > 0) {
       numbered[number] = {
         opacity: Number(getComputedStyle(el).opacity),
-        wide: holder.checkVisibility({ opacityProperty: true, visibilityProperty: true }) ? widest(holder) : 0,
+        wide: wideOf(holder),
         ...(framed ? { line: lineIn(framed) } : {}),
       };
     }

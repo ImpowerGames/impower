@@ -105,7 +105,7 @@ export default class PresencePlayer {
     protected hold: AnimationHold,
     protected appeared: (element: HTMLElement) => void = () => {},
     protected turns?: PresenceTurns,
-    protected bending: () => readonly Element[] = () => [],
+    protected changing: () => readonly Element[] = () => [],
     protected turnsFrom: (element: HTMLElement) => LeavingLook | undefined = () => undefined,
   ) {}
 
@@ -196,10 +196,10 @@ export default class PresencePlayer {
       ...carried,
     ];
     const timed = started.filter(finite);
-    tickAround([...(turned ? [element] : []), ...this.bending()]);
     const held = started.map((animation) =>
       this.hold.add(animation).catch(() => undefined),
     );
+    tickAround([...(turned ? [element] : []), ...this.changing()]);
     if (timed.length > 0) {
       let motion!: Motion;
       await new Promise<void>((resolve) => {

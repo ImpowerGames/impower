@@ -5,13 +5,6 @@ export type GrammarSection = "variables" | "repository";
 
 export type TopicSection = GrammarSection | "variants";
 
-export interface OldGrammar {
-  variables: Record<string, string | string[]>;
-  repository: Record<string, Record<string, any>>;
-  luauLists: ReadonlySet<string>;
-  fileOf: (section: GrammarSection, name: string) => string;
-}
-
 export interface WordList {
   words: string[];
 }
@@ -46,7 +39,7 @@ export const PLAIN_FIELDS = [
   "node",
 ];
 
-const OLD_FIELDS: Record<string, string> = {
+const REPLACED_FIELDS: Record<string, string> = {
   captures: "write `{{#Rule}}` or `(?<#Rule>…)` in the pattern",
   beginCaptures: "write `{{#Rule}}` or `(?<#Rule>…)` in `begin`",
   endCaptures: "write `{{#Rule}}` or `(?<#Rule>…)` in `end`",
@@ -143,7 +136,7 @@ const readPatternField = (value: unknown): PatternNode => {
   throw new PatternError("must be a pattern or a list of alternatives; put quotes around a pattern that starts with `{`");
 };
 
-const readPatternsList = (value: unknown): string[] => {
+export const readPatternsList = (value: unknown): string[] => {
   if (!Array.isArray(value)) throw new PatternError("must be a list of rule names");
   return value.map((item) => {
     if (isRecord(item) && typeof item["include"] === "string") {
@@ -187,8 +180,8 @@ const checkEnd = (node: PatternNode) => {
 export const readFields = (raw: Record<string, unknown>): Record<string, unknown> => {
   const fields: Record<string, unknown> = {};
   for (const [key, value] of Object.entries(raw)) {
-    if (Object.hasOwn(OLD_FIELDS, key)) {
-      throw new PatternError(`has \`${key}\`, which the new format does not use; ${OLD_FIELDS[key]}`);
+    if (Object.hasOwn(REPLACED_FIELDS, key)) {
+      throw new PatternError(`has \`${key}\`, which the format does not use; ${REPLACED_FIELDS[key]}`);
     }
     if (!PATTERN_FIELDS.includes(key) && !PLAIN_FIELDS.includes(key) && key !== "patterns") {
       throw new PatternError(`has an unknown field \`${key}\``);

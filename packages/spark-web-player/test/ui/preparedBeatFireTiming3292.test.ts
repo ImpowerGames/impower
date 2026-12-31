@@ -164,7 +164,7 @@ describe("an animation started while a batch is prepared waits for the batch to 
     const layer = document.body.appendChild(document.createElement("div"));
     cleanups.push(() => layer.remove());
     layer.appendChild(document.createElement("div"));
-    const swaps = new PictureSwaps({ pictures: () => [], bending: () => [], gated: () => true });
+    const swaps = new PictureSwaps({ pictures: () => [], bending: () => [], drawing: () => [], gated: () => true });
     const prepared = new PreparedStart<string>({
       hold: { pose: () => {}, open: () => {} } as never,
       morphs: () => undefined,

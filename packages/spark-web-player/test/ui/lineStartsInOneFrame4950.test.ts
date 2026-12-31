@@ -417,7 +417,7 @@ const filmedSwap = async (source: string, busy: number, clicks: boolean, before 
       }
     }, clicks);
     await probe("rest");
-    await probe("numberFrames", ".plate", ".guest", busy, ".frame");
+    await probe("numberFrames", ".plate", ".guest", busy, undefined, ".frame");
     film = await filmNumbered(page, await probe("areaOf", 100), () => (before ? probe("hurry", ".plate", ".guest", before, 700) : probe("advance", ".plate", ".guest", 700)), () => probe("numbered"));
   });
   return film;

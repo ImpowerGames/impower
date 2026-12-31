@@ -1129,7 +1129,6 @@
     "test/compiler/grammarRegexSafety.test.ts": 82.7,
     "test/compiler/grammarSnapshot.test.ts": 5,
     "test/compiler/grammarSourceParity.test.ts": 1.8,
-    "test/compiler/grammarVariants3630.test.ts": 2.4,
     "test/compiler/groupValidator3393.test.ts": 1.9,
     "test/compiler/guideSamplesScaling3719.test.ts": 6.4,
     "test/compiler/headerDerivedAnnotations3647.test.ts": 11.9,
