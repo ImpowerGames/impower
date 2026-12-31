@@ -40,7 +40,10 @@ const run = async (argv, { measure = liveDeps.measure } = {}) => {
     tmpdir: () => path.join(scratch, "temp"),
     driverHome: () => path.join(scratch, "driver"),
     reviewerSlotRoot: () => path.join(scratch, "slots"),
-    processes: () => ({ ok: true, list: [] }),
+    processes: () => {
+      events.push({ listed: true });
+      return { ok: true, list: [] };
+    },
     exec,
     execAsync: async (...args) => exec(...args),
     pidAlive: () => false,
@@ -104,7 +107,7 @@ try {
   await check("--worktrees measures nothing and prints no size", async () => {
     const r = await run(["--worktrees"]);
     assert.equal(r.status, 0, r.out);
-    assert.deepEqual(r.events, []);
+    assert.ok(!r.events.some((e) => e.measured), JSON.stringify(r.events));
     assert.match(r.row("fix/1-open"), /^keep +\S+ +fix\/1-open +1 commit not on origin\/main/);
     assert.doesNotMatch(r.out, /\d MB|not read/);
   });
@@ -155,6 +158,8 @@ try {
     assert.ok(!fs.existsSync(wt("fix/4-merged")) && !fs.existsSync(path.join(jobRoot, "test-done")), "a removable directory is still there");
     const lastRename = r.events.findLastIndex((e) => e.renamed);
     assert.ok(lastRename >= 0 && lastRename < r.events.findIndex((e) => e.measured), JSON.stringify(r.events));
+    const sizesOf = (jobs) => r.events.flatMap((e, i) => (e.measured && e.measured.startsWith(jobRoot) === jobs ? [i] : []));
+    assert.ok(r.events.some((e, i) => e.listed && i > Math.max(...sizesOf(false)) && i < Math.min(...sizesOf(true))), "the processes were not listed again between the sizes and the other locations");
     assert.ok(fs.existsSync(path.join(scratch, "elsewhere", "big.bin")), "a link's target was deleted");
   });
 } finally {
