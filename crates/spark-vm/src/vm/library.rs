@@ -239,9 +239,14 @@ impl Story {
         own(self, Value::Nil)
     }
 
-    /// Every entry of `table` itself, in the order [`Story::entry_after`] visits them.
+    /// Every entry of `table` itself, in the order [`Story::entry_after`] visits them, or the fields of a block of a definition with those it reads from the definition.
     pub(crate) fn entries_of(&mut self, table: TableId) -> Vec<(Value, Value)> {
         if !self.globals.is_table(table) {
+            if self.heap.is_block(table) {
+                let mut fields = self.heap.block_fields(table);
+                fields.retain(|(_, value)| !value.is_nil());
+                return fields;
+            }
             let held = self.heap.table(table);
             return held.map_or_else(Vec::new, |held| held.entries().collect());
         }

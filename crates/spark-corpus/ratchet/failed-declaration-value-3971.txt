@@ -1,3 +1,16 @@
+fails-in-the-property-that-reads-a-local-as-the-function-s-own-ed7c9dfc
+has-a-report-on-each-of-the-two-lines-of-a-config-define-which-eb20a887
+has-a-report-on-each-of-the-two-lines-of-an-override-and-keeps-5d528621
 holds-nil-after-a-function-it-calls-leaves-scopes-text-and-frames-open
 is-one-error-at-the-statement-and-the-declarations-around-it-ho-b4ce4fb2
 is-one-error-on-its-value-and-gives-a-program-that-plays
+is-one-error-on-the-expression-and-the-story-plays
+leaves-the-rest-of-the-override-in-place
+leaves-the-rest-of-the-replace-in-place
+reads-as-if-its-line-were-not-written-and-the-other-properties-301a9b22
+reads-as-if-its-line-were-not-written-and-the-other-properties-301a9b22-2
+reads-as-nil-and-the-declarations-before-and-after-it-hold-their-values
+that-reads-a-definition-above-it-keeps-the-program-and-only-the-1f72ed3a
+that-reads-a-definition-below-it-keeps-the-program-and-only-the-77b06cda
+that-reads-a-definition-in-a-second-script-keeps-the-program-an-7e1c4459
+that-reads-a-definition-in-a-second-script-with-its-type-keeps-bad66f93

@@ -1,0 +1,4 @@
+a-table-that-a-script-writes-with-a-definition-s-type-and-name-58faeb63
+restores-the-property-and-the-definition-it-holds
+when-a-scene-wrote-no-value-over-the-one-that-the-block-gives
+when-a-scene-wrote-no-value-over-the-one-that-the-block-gives-2

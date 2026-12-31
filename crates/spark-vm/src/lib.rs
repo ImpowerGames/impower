@@ -25,7 +25,7 @@ pub mod value;
 mod vm;
 
 pub use error::{CallError, DeclarationDiagnostic, Diagnostic, GlobalError, LinkError, Severity};
-pub use host::{Host, LogLevel};
+pub use host::{Console, Host, LogLevel};
 pub use literal::{Literal, LiteralEntry, LiteralTable};
 pub use save::{Save, SaveHeader, SaveReadError};
 pub use snapshot::{
@@ -38,8 +38,8 @@ pub use story_part::{
 };
 pub use value::SurfaceValue;
 pub use vm::{
-    Beat, Called, Choice, ChooseError, ChosenAgain, ConditionTaken, Declared, Ending, LineEnd,
-    LoadError, LoadReport, Loaded, Menu, MenuTaken, Meter, RunOptions, RunResult, SaveAtError,
-    Standing, StartError, StartTarget, Status, Stop, Strings, TunnelAtBase, Vm, VmOptions,
-    WriteSaveError,
+    Beat, Called, Choice, ChooseError, ChosenAgain, ConditionTaken, Declared, Define, DefineError,
+    DefineName, Ending, LineEnd, LoadError, LoadReport, Loaded, Menu, MenuTaken, Meter, RunOptions,
+    RunResult, SaveAtError, Standing, StartError, StartTarget, Status, Stop, Strings, TunnelAtBase,
+    Vm, VmOptions, WriteSaveError,
 };

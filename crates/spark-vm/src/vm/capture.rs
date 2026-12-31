@@ -14,6 +14,7 @@ use spark_program::{Address, Program, SequenceId};
 
 use super::choice::Choices;
 use super::count::{Counts, KeptCounts};
+use super::define::WaitingDefinitions;
 use super::flow::Position;
 use super::frame::Frames;
 use super::globals::{Globals, KeptGlobals};
@@ -47,6 +48,7 @@ pub(crate) struct Place {
     pub(crate) paused: bool,
     /// What the program's constants hold, as the declarations of the story the snapshot is of left it.
     pub(crate) constants: Arc<Constants>,
+    pub(crate) waiting: WaitingDefinitions,
 }
 
 impl Place {
@@ -58,6 +60,7 @@ impl Place {
             + self.frames.bytes()
             + self.threads.bytes()
             + self.choices.bytes()
+            + self.waiting.bytes()
     }
 }
 
@@ -68,6 +71,7 @@ impl Trace for Place {
         self.frames.trace(marker);
         self.threads.trace(marker);
         self.choices.trace(marker);
+        self.waiting.trace(marker);
     }
 }
 
@@ -405,6 +409,7 @@ impl Story {
             last_sequence,
             paused,
             constants,
+            waiting,
         } = to.place.clone();
         go_back_with(
             &layers,
@@ -424,6 +429,7 @@ impl Story {
         self.last_sequence = last_sequence;
         self.paused = paused;
         self.constants = constants;
+        self.definitions.wait_again(waiting);
         self.untouched = false;
         self.stand_at(snapshot);
     }
@@ -442,6 +448,7 @@ impl Story {
             last_sequence: self.last_sequence,
             paused: self.paused,
             constants: Arc::clone(&self.constants),
+            waiting: self.definitions.waiting().clone(),
         }
     }
 

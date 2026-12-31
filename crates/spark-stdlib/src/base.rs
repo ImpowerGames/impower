@@ -323,6 +323,14 @@ fn next(context: &mut NativeContext<'_>) -> Result<usize, NativeFault> {
 /// `pairs(table)` returns what a `for` loop needs to go through every entry of the table: the step of the walk, the table, and nil to begin from.
 fn pairs(context: &mut NativeContext<'_>) -> Result<usize, NativeFault> {
     let table = arguments::table(context, 0)?;
+    walk_entries(context, table)
+}
+
+/// Pushes the three values that take a `for` loop through every entry of `table`, as [`pairs`] returns them.
+pub(crate) fn walk_entries(
+    context: &mut NativeContext<'_>,
+    table: TableId,
+) -> Result<usize, NativeFault> {
     walk(context, PAIRS_STEP, table, Value::Nil)
 }
 

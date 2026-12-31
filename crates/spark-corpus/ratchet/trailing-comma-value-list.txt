@@ -1,4 +1,5 @@
 a-const-function-is-a-function-not-a-declaration
+a-keyword-can-name-a-define-property
 a-length-still-begins-a-value
 a-local-in-a-scene-function-is-a-function-not-a-declaration
 a-negative-value-still-begins-a-value

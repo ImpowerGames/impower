@@ -1,7 +1,11 @@
 are-shared-by-sibling-closures-and-each-pass-of-a-loop-closes-its-own
 is-a-key-of-its-own-apart-from-the-text-tostring-gives-it
+is-a-symbol-value-wherever-a-function-value-is-held
 marks-each-table-these-builtins-change-in-place-and-the-closed-83f7aac9
 marks-the-table-display-joins-the-parts-of-and-the-one-whose-un-42fc9b32
+names-a-frame-inside-a-block-by-its-function-s-symbol
+names-each-frame-by-its-function-s-symbol
 returns-several-values-spreads-them-into-a-variadic-function-an-07df9b66
+runs-a-script-that-calls-a-function-a-closure-a-builtin-and-a-d-e2ac2fa4
 that-a-save-of-another-program-holds-calls-the-function-of-its-77c1a619
 that-a-save-of-another-program-holds-calls-the-function-of-its-77c1a619-2

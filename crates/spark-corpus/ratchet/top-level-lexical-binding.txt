@@ -38,6 +38,7 @@ reads-the-global-in-a-narrative-while-loop-s-condition
 reads-the-global-in-an-line-s-while-loop-s-condition
 reads-the-global-not-a-local-another-scene-left-in-the-scope
 reads-the-global-not-a-scene-s-local-of-the-name-03ca6689
+reads-the-global-not-a-scene-s-local-of-the-name-64b9c467
 reads-the-global-not-the-local-of-an-if-that-is-running
 reads-the-global-not-the-variable-of-a-loop-that-is-running
 reads-the-global-past-a-generic-loop-variable-s-type-annotation-fe54e147
@@ -50,6 +51,7 @@ reads-the-parameter-of-the-branch-it-is-written-in
 reads-the-parameter-of-the-scene-it-is-written-in
 reads-the-scene-s-local-declared-above-it-not-the-store-of-its-name
 reads-the-scene-s-local-not-the-local-of-an-if-that-shadows-it
+reads-the-scene-s-local-the-function-is-written-after
 reads-the-scene-s-parameter
 reads-the-store-where-another-scene-declared-a-local-of-the-nam-0d2002e6
 writes-a-local-declared-on-its-line

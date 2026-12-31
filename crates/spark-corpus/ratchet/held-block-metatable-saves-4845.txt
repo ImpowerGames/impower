@@ -1,0 +1,2 @@
+a-save-of-a-definition-that-setmetatable-gave-another-metatable-2ad25f0b
+a-save-of-a-definition-that-setmetatable-gave-no-metatable-load-96f70379

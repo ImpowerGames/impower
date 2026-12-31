@@ -18,6 +18,8 @@ typedef enum SparkStatus {
 } SparkStatus;
 
 #define SPARK_LOG_INFO 0u
+#define SPARK_CONSOLE_CLOSED 0u
+#define SPARK_CONSOLE_OPEN 1u
 
 typedef struct SparkVm SparkVm;
 
@@ -38,6 +40,7 @@ typedef struct SparkHost {
   double (*unix_time)(void *user_data);
   double (*clock)(void *user_data);
   int32_t (*local_offset)(void *user_data, double unix_time);
+  void (*toggle_console)(void *user_data, uint32_t console);
   void (*progress)(void *user_data, const int64_t *at);
 } SparkHost;
 

@@ -17,6 +17,7 @@ use spark_program::{Address, Program, SequenceId, SymbolId};
 use super::capture::{Captured, Place, captured_in, each};
 use super::choice::{Choice, Choices, Menu, Offer};
 use super::count::{Counts, Visits};
+use super::define::WaitingDefinitions;
 use super::flow::{Position, Status};
 use super::frame::{
     Captured as CapturedLocal, Frame, FrameKind, FrameParts, Frames, LocalSlot, MOST_FRAMES,
@@ -812,6 +813,7 @@ fn stand(
         last_sequence: standing.last_sequence,
         paused: standing.is_paused && standing.position.is_some(),
         constants: Arc::clone(constants),
+        waiting: WaitingDefinitions::default(),
     })
 }
 

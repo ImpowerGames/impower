@@ -215,6 +215,11 @@ impl Story {
         }
     }
 
+    /// How many turns the story has begun.
+    pub(crate) const fn turns(&self) -> u32 {
+        self.counts.turns
+    }
+
     /// How many times the story visited `symbol`.
     pub(super) fn visits(&self, symbol: SymbolId) -> u32 {
         let id = self.program.count_id(symbol);
@@ -234,6 +239,13 @@ impl Story {
     /// [`Raised::CountTarget`] for a value that names no symbol.
     pub(super) fn count_of(&mut self, form: CountForm) -> Result<(), Fault> {
         let target = self.pop_one()?;
+        let count = self.count_of_value(form, target)?;
+        self.stack.push(Value::Number(count));
+        Ok(())
+    }
+
+    /// The count that `CountOf` gives for the value `target`.
+    pub(crate) fn count_of_value(&mut self, form: CountForm, target: Value) -> Result<f64, Fault> {
         let target = self.heap.single(target);
         let Value::Symbol(reference) = target else {
             return Err(Raised::CountTarget {
@@ -256,7 +268,7 @@ impl Story {
             );
             self.warn(warning.as_bytes())?;
         }
-        let count = match form {
+        Ok(match form {
             CountForm::Visits | CountForm::Visited => {
                 f64::from(id.map_or(0, |id| self.counts.count(id)))
             }
@@ -264,9 +276,7 @@ impl Story {
                 let turns = id.and_then(|id| self.counts.turns_since(id));
                 turns.map_or(-1.0, f64::from)
             }
-        };
-        self.stack.push(Value::Number(count));
-        Ok(())
+        })
     }
 
     /// Counts each flow that the story enters by going to `target` from the flow `left`, or from outside every flow: the scene or the branch, or the function, that `target` is in, and the scene of a branch, where `left` is not in it already.
