@@ -12,10 +12,12 @@ use core::cell::Cell;
 use core::ptr;
 use std::alloc::System;
 
-use spark_corpus::{Code, CorpusHost, Function, Packed, Statement};
+use spark_corpus::{ChoiceMark, Code, CorpusHost, Function, Packed, Statement};
 use spark_program::{CaptureForm, IntrinsicOp, Program};
 use spark_vm::value::SurfaceValue;
-use spark_vm::{Ending, RunOptions, Stop, StoryPart, Vm, VmOptions};
+use spark_vm::{
+    Ending, History, Placement, RunOptions, SnapshotKind, Status, Stop, StoryPart, Vm, VmOptions,
+};
 
 /// The most bytes one allocation has while a story runs.
 const MOST: usize = 1 << 20;
@@ -264,4 +266,58 @@ fn a_line_that_shows_more_than_the_machine_holds_ends_the_story_with_the_error()
         vm.run(&RunOptions::default()).stop,
         Stop::Ended { ending: None, .. }
     ));
+}
+
+#[test]
+fn a_menu_that_cannot_be_shown_again_leaves_the_snapshot_the_story_was_at() {
+    let mut code = repeated(b'x', MOST / 2);
+    for _ in 0..3 {
+        code.extend([s(), Code::Out]);
+    }
+    code.extend([
+        Code::BeginString,
+        Code::text("Only"),
+        Code::EndString(CaptureForm::StoryText),
+        Code::Choice {
+            to: 15,
+            form: vec![ChoiceMark::Start],
+        },
+        Code::Done,
+        Code::Newline,
+        Code::Done,
+    ]);
+    let mut story = Packed::new();
+    story.scene(&[Statement::new(&code)]);
+
+    for history in [History::Record, History::Skip] {
+        for goes_back in [false, true] {
+            let mut options = RunOptions::default();
+            options.history = history;
+            let mut vm = vm(&story);
+            assert!(matches!(vm.run(&options).stop, Stop::Choices { .. }));
+            let menu = vm.capture(SnapshotKind::Delta);
+            let begins = vm.capture_beat(SnapshotKind::Delta);
+            if goes_back {
+                vm.restore(menu, Placement::Translated).unwrap();
+            }
+
+            let ran = while_scarce(|| vm.run(&options));
+
+            assert!(matches!(
+                ran.stop,
+                Stop::Ended {
+                    ending: Some(Ending::Error),
+                    ..
+                }
+            ));
+            let stopped = vm.capture_beat(SnapshotKind::Delta);
+            assert!(stopped != menu && stopped != begins);
+            let is_recorded = vm.history().iter().any(|each| each.snapshot == stopped);
+            assert_eq!(is_recorded, history == History::Record);
+            vm.restore(menu, Placement::Translated).unwrap();
+            assert_eq!(vm.standing().status, Status::Choosing);
+            vm.restore(stopped, Placement::Translated).unwrap();
+            assert_eq!(vm.standing().status, Status::Stopped);
+        }
+    }
 }

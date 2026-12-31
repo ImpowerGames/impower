@@ -518,6 +518,14 @@ impl Story {
         self.let_go_of_freed();
     }
 
+    /// Notes that a run on a story that shows a menu stopped for `stop`. Where there was no memory to show the menu again, that stopped the story, and its beat ends as it does for any other error of a run.
+    pub(super) fn rest_at_menu(&mut self, history: History, stop: &Stop) {
+        if matches!(stop, Stop::Ended { .. }) {
+            self.move_on();
+            self.rest(history, stop);
+        }
+    }
+
     /// Notes that the choice which the instruction at `choice` raised is taken from the menu that shows.
     pub(super) fn leave_beat_by(&mut self, choice: Address) {
         self.history.choose(&mut self.snapshots, choice);

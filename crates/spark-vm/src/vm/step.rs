@@ -160,7 +160,9 @@ impl<H: Host> Vm<H> {
         story.beat_addresses = options.record_beat_addresses.then(Vec::new);
         story.tunnel_at_base = options.tunnel_at_base;
         let stop = if story.choices.is_menu() {
-            story.show_menu(&mut errors)
+            let stop = story.show_menu(&mut errors);
+            story.rest_at_menu(options.history, &stop);
+            stop
         } else if story.has_stopped() {
             Stop::Ended {
                 ending: None,
