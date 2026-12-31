@@ -5,7 +5,7 @@
 use alloc::boxed::Box;
 use alloc::vec::Vec;
 
-use super::{Compared, Heap, Table, TableId, Tables, found_in};
+use super::{Compared, Heap, HoldsTables, Table, TableId, found_in};
 use crate::num::number_text;
 use crate::story_part::StoryPart;
 use crate::value::{SurfaceValue, Value};

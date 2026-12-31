@@ -10,7 +10,7 @@ use alloc::vec::Vec;
 use core::fmt;
 
 use super::MOST_ABOVE;
-use crate::heap::{Compared, StringId, TableId, Tables};
+use crate::heap::{Compared, HoldsTables, StringId, TableId};
 use crate::host::Host;
 use crate::value::{SurfaceValue, Value};
 use crate::vm::{Story, Vm};

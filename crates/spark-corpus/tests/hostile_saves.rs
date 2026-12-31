@@ -240,6 +240,65 @@ fn a_save_cut_short_anywhere_is_refused_as_unreadable() {
     }
 }
 
+/// The programs that made-up saves are loaded into: one with variables, and one whose definitions hold others and change them.
+const PROGRAMS: [(&str, &str); 2] = [
+    (
+        "saves",
+        "continues-to-the-beats-and-state-the-story-had-when-it-was-written",
+    ),
+    (
+        "held-definition-saves-4443",
+        "loads-to-the-changed-values-and-leaves-the-definition-alone",
+    ),
+];
+
+/// Ways to what the declarations of those programs made, some of which lead nowhere.
+const ANCHORS: [&str; 8] = [
+    r#"["weapon"]"#,
+    r#"["$weapon_bow"]"#,
+    r#"["$weapon_bow","@mt"]"#,
+    r#"["$soldier_max"]"#,
+    r#"["$soldier_max",".held"]"#,
+    r#"["$soldier_max",".held","@mt",".__changes"]"#,
+    r#"["soldier",".held",".power"]"#,
+    "[]",
+];
+
+/// The functions of the library that take the steps of a walk.
+const STEPS_OF_WALKS: [&str; 5] = [
+    "__loop_step",
+    "__gmatch_step",
+    "__codes_step",
+    "__instances_step",
+    "__iinstances_step",
+];
+
+/// The members that say what a table is to a definition, or nearly.
+fn of_definitions() -> impl Strategy<Value = Map<String, Value>> {
+    let name = prop_oneof![
+        Just("weapon"),
+        Just("weapon.bow"),
+        Just("soldier.max"),
+        Just("bow"),
+        Just("weapon.power.x"),
+        Just(""),
+    ];
+    let keys = vec(prop_oneof![Just("held"), Just("power"), Just("1")], 0..4);
+    let within = (name.clone(), keys.clone(), any::<bool>());
+    let beside = prop_oneof![
+        name.clone().prop_map(|name| json!({ "defself": name })),
+        name.clone().prop_map(|name| json!({ "defref": name })),
+        (name, vec(keys, 0..3))
+            .prop_map(|(name, changed)| json!({ "defref": name, "changed": changed })),
+        within.prop_map(|(name, keys, is_named)| {
+            let names = is_named.then_some(name).into_iter().chain(keys);
+            json!({ "within": names.collect::<Vec<_>>() })
+        }),
+        Just(json!({ "library": "math" })),
+    ];
+    beside.prop_map(|beside| beside.as_object().unwrap().clone())
+}
+
 /// A value as a save writes one, or nearly.
 fn token() -> impl Strategy<Value = Value> {
     let id = 0..6_i64;
@@ -248,7 +307,10 @@ fn token() -> impl Strategy<Value = Value> {
         Just("1"),
         Just("\"1"),
         Just("__closure_fn"),
-        Just("x~1")
+        Just("x~1"),
+        Just("held"),
+        Just("power"),
+        Just("__index"),
     ];
     let story_text = r#"[{"kind":"text","text":"a"}]"#;
     let leaf = prop_oneof![
@@ -274,7 +336,8 @@ fn token() -> impl Strategy<Value = Value> {
         let sizes = (any::<u32>(), 0..5_u32, any::<u32>());
         let unnamed = vec(vec(inner.clone(), 0..4), 0..3);
         let table = (id.clone(), entries.clone(), inner.clone());
-        let sized = (id.clone(), entries, sizes, unnamed);
+        let sized = (id.clone(), entries.clone(), sizes, unnamed);
+        let defined = (id.clone(), entries, 0..ANCHORS.len());
         let variable = (id.clone(), inner.clone());
         let iterator = (id.clone(), vec(inner.clone(), 0..4));
         prop_oneof![
@@ -289,11 +352,18 @@ fn token() -> impl Strategy<Value = Value> {
             variable.prop_map(|(id, held)| {
                 json!({ "^var": "x", "ci": 1, "cell": id, "closed": 1, "cv": held })
             }),
-            iterator.prop_map(|(id, state)| {
+            (iterator, 0..STEPS_OF_WALKS.len()).prop_map(|((id, state), step)| {
+                let step = format!("^{}", STEPS_OF_WALKS[step]);
                 json!({
                     "objid": id, "is": "iterator",
-                    "obj": { "__iter_step": "^__loop_step", "__iter_state": { "tuple": state } },
+                    "obj": { "__iter_step": step, "__iter_state": { "tuple": state } },
                 })
+            }),
+            (defined, of_definitions()).prop_map(|((id, entries, anchor), beside)| {
+                let mut token = json!({ "objid": id, "anchor": ANCHORS[anchor], "obj": entries });
+                let members = token.as_object_mut().unwrap();
+                members.extend(beside);
+                token
             }),
             (id.clone(), inner)
                 .prop_map(|(id, mt)| json!({ "objid": id, "is": "userdata", "obj": {}, "mt": mt })),
@@ -302,7 +372,7 @@ fn token() -> impl Strategy<Value = Value> {
 }
 
 proptest! {
-    #![proptest_config(ProptestConfig { cases: 1500, failure_persistence: None, ..ProptestConfig::default() })]
+    #![proptest_config(ProptestConfig { cases: 3000, failure_persistence: None, ..ProptestConfig::default() })]
 
     #[test]
     fn a_made_up_save_is_refused_or_loaded_and_never_makes_the_vm_panic(
@@ -314,9 +384,10 @@ proptest! {
         unnamed in token(),
         changes in vec(vec(token(), 0..6), 0..3),
         is_typed in any::<bool>(),
+        played in 0..PROGRAMS.len(),
     ) {
-        let name = "continues-to-the-beats-and-state-the-story-had-when-it-was-written";
-        let packed = program("saves", name).unwrap();
+        let (area, name) = PROGRAMS[played];
+        let packed = program(area, name).unwrap();
         let mut vm = vm(&packed).unwrap();
         vm.run(&RunOptions::default());
         let text = vm.to_save("").unwrap();

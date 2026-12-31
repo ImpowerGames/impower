@@ -20,7 +20,9 @@ use spark_program::Address;
 pub use spark_program::CountForm;
 
 use crate::error::Raised;
-use crate::heap::{Buffer, NativeIterator, NoMemory, Table, TableId, Tables, Userdata, readable};
+use crate::heap::{
+    Buffer, HoldsTables, NativeIterator, NoMemory, Table, TableId, Userdata, readable,
+};
 use crate::host::{Console, Host, LogLevel};
 use crate::num::number_text;
 use crate::story_part::{append_part, append_value};

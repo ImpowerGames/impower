@@ -18,8 +18,8 @@ use super::linking::{self, Above};
 use super::placing::Finder;
 use super::{RUST_VM, STRING_MARK, Save, WRITTEN_BY, unspelled};
 use crate::heap::{
-    CellId, Closure, ClosureId, Heap, IteratorId, NativeIterator, NoMemory, Table, TableId, Tables,
-    Userdata,
+    CellId, Closure, ClosureId, Heap, HoldsTables, IteratorId, NativeIterator, NoMemory, Table,
+    TableId, Userdata,
 };
 use crate::native::{
     BuiltinId, CODES_STEP, GMATCH_STEP, IINSTANCES_STEP, INSTANCES_STEP, IPAIRS_STEP, LOOP_STEP,
@@ -98,6 +98,21 @@ pub(crate) struct Plan {
     pub(crate) chosen: Option<Address>,
     /// Whether the save says a choice that the program has no place for.
     pub(crate) chosen_is_unplaced: bool,
+}
+
+/// What a token of the text says.
+#[derive(Clone, Copy, PartialEq, Eq)]
+enum Kind {
+    Table,
+    Closure,
+    Iterator,
+    Userdata,
+    /// The table of globals.
+    Globals,
+    /// A table that the library is read through.
+    Library,
+    /// A captured variable.
+    Variable,
 }
 
 /// An object whose content is still to be read.
@@ -314,8 +329,7 @@ impl<'save> Reader<'save> {
                 move_iterator(iterator, token, heap)?;
             }
             if let Some(Value::Table(table)) = object
-                && !self.is_constant(Reached::Table(table))
-                && table != self.to.globals_table
+                && self.takes_content(table)
             {
                 self.later(Fill::Table {
                     table,
@@ -748,6 +762,13 @@ impl<'save> Reader<'save> {
         self.constants.contains(&object)
     }
 
+    /// Whether `table` is given what the save says it holds: it is no constant's, and none that the story reads its globals or the library through.
+    fn takes_content(&self, table: TableId) -> bool {
+        !self.is_constant(Reached::Table(table))
+            && table != self.to.globals_table
+            && !self.to.library_tables.values().any(|own| *own == table)
+    }
+
     fn later(&mut self, fill: Fill<'save>) -> Result<(), ReadError> {
         self.fills
             .try_reserve(1)
@@ -894,29 +915,62 @@ impl<'save> Reader<'save> {
         Ok(empty)
     }
 
-    /// The object of the program's that `token` says it is, where it says so and the object is one that takes what the token says. A trial finds the constants' alone, since it writes to no other table of the story's.
+    /// The object of the program's that `token` says it is, where it says so and the object is one that takes what the token says. A trial finds none, so that it reads all that the save says.
     fn programs(&mut self, token: Json<'save>, heap: &Heap) -> Option<Value> {
         let anchor = token.member("anchor")?.text()?;
-        let found = *self.anchors.get(anchor)?;
-        if self.to.is_trial {
-            return found.is_constant.then(|| {
-                self.constants.insert(found.object);
-                found.object.value()
-            });
-        }
-        if let Reached::Table(table) = found.object
-            && token.member("obj").is_some()
-        {
-            let is_defined = token.member("defself").is_some();
-            let changes = token.member("changed").and(token.member("defref"));
-            if !linking::takes(heap, table, is_defined, changes.and_then(Json::text)) {
-                return None;
+        let found = *self.anchors.get(anchor).filter(|_| !self.to.is_trial)?;
+        let is_defined = token.member("defself").is_some();
+        let changes = token.member("changed").and(token.member("defref"));
+        let is_taken = match (found.object, self.kind_of(token)) {
+            (Reached::Table(table), Kind::Table) => {
+                token.member("obj").is_none()
+                    || linking::takes(heap, table, is_defined, changes.and_then(Json::text))
             }
+            (Reached::Closure(_), Kind::Closure)
+            | (Reached::Userdata(_), Kind::Userdata)
+            | (Reached::Cell(_), Kind::Variable) => true,
+            (
+                Reached::Table(_) | Reached::Closure(_) | Reached::Userdata(_) | Reached::Cell(_),
+                _,
+            ) => false,
+        };
+        if !is_taken {
+            return None;
         }
         if found.is_constant {
             self.constants.insert(found.object);
         }
         Some(found.object.value())
+    }
+
+    /// What `token` says an object. A token that only names one says a table.
+    fn kind_of(&self, token: Json<'save>) -> Kind {
+        if token.member("^var").is_some() {
+            return Kind::Variable;
+        }
+        if token.member("library").is_some() {
+            return Kind::Library;
+        }
+        let is = token.member("is").and_then(Json::text);
+        let content = token.member("obj");
+        let is_a = |kind: &[u8], field: &str| {
+            if self.is_typed {
+                is == Some(kind)
+            } else {
+                content.is_some_and(|content| content.member(field).is_some())
+            }
+        };
+        if is_a(b"globals", "__globals_proxy") {
+            Kind::Globals
+        } else if is_a(b"closure", "__closure_fn") {
+            Kind::Closure
+        } else if is_a(b"iterator", "__builtin_iter") {
+            Kind::Iterator
+        } else if is_a(b"userdata", "__userdata") {
+            Kind::Userdata
+        } else {
+            Kind::Table
+        }
     }
 
     /// The object that `token` defines. Where an earlier beat made it, it is given what the token says from now on.
@@ -937,9 +991,7 @@ impl<'save> Reader<'save> {
             self.objects.insert(id, object);
         }
         if let (Some(id), Value::Table(table)) = (id, object)
-            && !self.is_constant(Reached::Table(table))
-            && table != self.to.globals_table
-            && token.member("library").is_none()
+            && self.takes_content(table)
         {
             let is_later = is_known && self.filled.contains_key(&(false, id));
             if self.is_due(false, id) {
@@ -1017,40 +1069,28 @@ impl<'save> Reader<'save> {
         held: usize,
     ) -> Result<Value, ReadError> {
         let content = token.member("obj").ok_or_else(damaged)?;
-        let is = token.member("is").and_then(Json::text);
-        let has = |name: &str| content.member(name).is_some();
-        let is_a = |kind: &[u8], field: &str| {
-            if self.is_typed {
-                is == Some(kind)
-            } else {
-                has(field)
+        match self.kind_of(token) {
+            Kind::Library => {
+                let name = token.member("library").and_then(Json::text);
+                let table = name.and_then(|name| self.to.library_tables.get(name));
+                return table.copied().map(Value::Table).ok_or_else(damaged);
             }
-        };
-        if let Some(name) = token.member("library").and_then(Json::text) {
-            let table = self.to.library_tables.get(name);
-            return table.copied().map(Value::Table).ok_or_else(damaged);
-        }
-        if is_a(b"globals", "__globals_proxy") {
-            return Ok(Value::Table(self.to.globals_table));
-        }
-        if is_a(b"closure", "__closure_fn") {
-            return self.closure(content, heap, held);
-        }
-        if is_a(b"iterator", "__builtin_iter") {
-            return self.iterator(content, id, heap, held);
-        }
-        if is_a(b"userdata", "__userdata") {
-            let metatable = match token.member("mt") {
-                Some(metatable) => {
-                    let metatable = self.value(metatable, heap, held.saturating_add(1))?;
-                    let Value::Table(metatable) = metatable else {
-                        return Err(damaged());
-                    };
-                    Some(metatable)
-                }
-                None => None,
-            };
-            return Ok(Value::Userdata(heap.new_userdata(Userdata::new(metatable))));
+            Kind::Globals => return Ok(Value::Table(self.to.globals_table)),
+            Kind::Closure => return self.closure(content, heap, held),
+            Kind::Iterator => return self.iterator(content, id, heap, held),
+            Kind::Userdata => {
+                let metatable = match token.member("mt") {
+                    Some(metatable) => {
+                        let metatable = self.value(metatable, heap, held.saturating_add(1))?;
+                        Some(metatable.as_table().ok_or_else(damaged)?)
+                    }
+                    None => None,
+                };
+                let userdata = heap.new_userdata(Userdata::new(metatable));
+                return Ok(Value::Userdata(userdata));
+            }
+            Kind::Variable => return Err(damaged()),
+            Kind::Table => {}
         }
         let table = heap.new_table(Table::new());
         if let Some(id) = id {

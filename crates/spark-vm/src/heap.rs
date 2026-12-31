@@ -41,7 +41,8 @@ use alloc::boxed::Box;
 use alloc::vec::Vec;
 
 pub(crate) use form::{
-    Beside, BlockPlace, Compared, Defined, MOST_ABOVE, MOST_LEVELS, Role, Tables, found_in, put_in,
+    Beside, BlockPlace, Compared, Defined, HoldsTables, MOST_ABOVE, MOST_LEVELS, Role, found_in,
+    put_in,
 };
 
 use changes::{Changes, Noted};

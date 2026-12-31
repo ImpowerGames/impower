@@ -22,7 +22,7 @@ use super::{
 use crate::heap::{
     CellId, Heap, IteratorId, NoMemory, StringId, TableId, TableVersionId, UserdataId,
 };
-use crate::heap::{ClosureId, NativeIterator, Table, Tables};
+use crate::heap::{ClosureId, HoldsTables, NativeIterator, Table};
 use crate::native::{
     CODES_STEP, GMATCH_STEP, IINSTANCES_STEP, INSTANCES_STEP, IPAIRS_STEP, LOOP_STEP, Library,
     PAIRS_STEP,

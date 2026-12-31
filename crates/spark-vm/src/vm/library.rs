@@ -11,7 +11,7 @@ use core::iter;
 use super::Story;
 use super::link::{GLOBALS_TABLE, is_script_name};
 use super::meta::Event;
-use crate::heap::{Heap, Marker, NextError, StringId, Table, TableId, Tables, Trace};
+use crate::heap::{Heap, HoldsTables, Marker, NextError, StringId, Table, TableId, Trace};
 use crate::native::{Library, LibraryConstant};
 use crate::value::Value;
 

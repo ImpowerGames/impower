@@ -10,7 +10,8 @@ use alloc::vec::Vec;
 
 use super::key_text;
 use crate::heap::{
-    CellId, ClosureId, Heap, MOST_ABOVE, Marker, Role, Table, TableId, Tables, Trace, UserdataId,
+    CellId, ClosureId, Heap, HoldsTables, MOST_ABOVE, Marker, Role, Table, TableId, Trace,
+    UserdataId,
 };
 use crate::value::Value;
 
@@ -348,4 +349,131 @@ fn stores_nothing(heap: &Heap, table: TableId) -> bool {
         && heap.defined(table).is_none()
         && heap.changed(table).is_none()
         && heap.stored_fields(table, MOST_ABOVE).is_empty()
+}
+
+#[cfg(test)]
+mod tests {
+    use alloc::vec::Vec;
+
+    use super::{Initial, Path, Reached};
+    use crate::heap::{Defined, Heap, Role, Table, TableId, Trace};
+    use crate::value::Value;
+
+    fn path(steps: &[&str]) -> Path {
+        steps.iter().map(|step| step.as_bytes().to_vec()).collect()
+    }
+
+    /// A table of `fields`.
+    fn table(heap: &mut Heap, fields: &[(&str, TableId)]) -> TableId {
+        let mut table = Table::new();
+        for (name, held) in fields {
+            let name = Value::String(heap.intern(name.as_bytes()));
+            table.set(name, Value::Table(*held)).unwrap();
+        }
+        heap.new_table(table)
+    }
+
+    /// What declarations left that gave each of `globals` a table, where `constant` is a constant.
+    fn initial(heap: &Heap, globals: &[(&str, TableId)], constant: &str) -> Initial {
+        let globals = globals.iter();
+        let globals = globals.map(|(name, held)| (name.as_bytes().to_vec(), Value::Table(*held)));
+        let globals: Vec<(Vec<u8>, Value)> = globals.collect();
+        Initial::of([constant.as_bytes()].into_iter(), &globals, heap, &|_| {
+            false
+        })
+    }
+
+    #[test]
+    fn a_path_leads_from_a_global_to_an_object_and_a_constant_keeps_what_it_leads_to() {
+        let mut heap = Heap::new();
+        let inner = table(&mut heap, &[]);
+        let metatable = table(&mut heap, &[("__index", inner)]);
+        let bag = table(&mut heap, &[("inner", inner)]);
+        heap.table_mut(bag).unwrap().set_metatable(Some(metatable));
+        let loose = table(&mut heap, &[]);
+        let limits = table(&mut heap, &[("loose", loose)]);
+        let initial = initial(&heap, &[("bag", bag), ("limits", limits)], "limits");
+
+        for (steps, object, is_constant) in [
+            (&["bag"][..], bag, false),
+            (&["bag", ".inner"], inner, false),
+            (&["bag", "@mt"], metatable, false),
+            (&["limits", ".loose"], loose, true),
+        ] {
+            let object = Reached::Table(object);
+            assert_eq!(initial.path_of(object), Some(path(steps)));
+            let found = initial.object_at(&path(steps), &heap).unwrap();
+            assert_eq!((found.object, found.is_constant), (object, is_constant));
+        }
+        let around = initial.object_at(&path(&["bag", "@mt", ".__index"]), &heap);
+        assert_eq!(around.unwrap().object, Reached::Table(inner));
+        for steps in [&["bag", ".none"][..], &["none"], &[]] {
+            assert!(initial.object_at(&path(steps), &heap).is_none());
+        }
+        heap.collect(&());
+        assert!(initial.object_at(&path(&["bag"]), &heap).is_none());
+    }
+
+    #[test]
+    fn what_a_definition_holds_is_come_to_through_its_own_global_and_not_through_a_field() {
+        let mut heap = Heap::new();
+        let stats = table(&mut heap, &[]);
+        let axe = table(&mut heap, &[("stats", stats)]);
+        let [name, kind] = [&b"axe"[..], b"weapon"].map(|name| heap.intern(name));
+        let role = Role::Defined(Defined {
+            name,
+            kind: Some(kind),
+            undeclared: false,
+            displaced: None,
+            restated: None,
+        });
+        let role = heap.role_table(role, None);
+        heap.table_mut(axe).unwrap().set_metatable(Some(role));
+        let soldier = table(&mut heap, &[("held", axe)]);
+        let initial = initial(
+            &heap,
+            &[("soldier", soldier), ("$weapon_axe", axe)],
+            "soldier",
+        );
+
+        let stats = Reached::Table(stats);
+        assert_eq!(
+            initial.path_of(stats),
+            Some(path(&["$weapon_axe", ".stats"]))
+        );
+        let found = initial.object_at(&path(&["$weapon_axe", ".stats"]), &heap);
+        assert!(found.is_some_and(|found| found.object == stats && !found.is_constant));
+        let through = initial.object_at(&path(&["soldier", ".held", ".stats"]), &heap);
+        assert!(through.is_none());
+        let held = initial.object_at(&path(&["soldier", ".held"]), &heap);
+        assert!(held.is_some_and(|held| held.object == Reached::Table(axe)));
+    }
+
+    #[test]
+    fn an_instance_that_stores_nothing_is_kept_for_its_global() {
+        let mut heap = Heap::new();
+        let kind = table(&mut heap, &[]);
+        let name = heap.intern(b"item");
+        let role = Role::Defined(Defined {
+            name,
+            kind: None,
+            undeclared: false,
+            displaced: None,
+            restated: None,
+        });
+        let role = heap.role_table(role, None);
+        heap.table_mut(kind).unwrap().set_metatable(Some(role));
+        let metatable = table(&mut heap, &[("__index", kind)]);
+        let instance = table(&mut heap, &[]);
+        heap.table_mut(instance)
+            .unwrap()
+            .set_metatable(Some(metatable));
+        let plain = table(&mut heap, &[]);
+        let initial = initial(&heap, &[("worn", instance), ("bag", plain)], "none");
+
+        heap.collect(&initial as &dyn Trace);
+
+        assert!(initial.object_at(&path(&["worn"]), &heap).is_some());
+        assert!(initial.object_at(&path(&["bag"]), &heap).is_none());
+    }
 }

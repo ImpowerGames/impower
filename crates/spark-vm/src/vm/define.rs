@@ -20,7 +20,7 @@ use alloc::vec::Vec;
 
 use super::Story;
 use crate::heap::{
-    Beside, Defined, MOST_ABOVE, Marker, Role, StringId, Table, TableId, Tables, Trace,
+    Beside, Defined, HoldsTables, MOST_ABOVE, Marker, Role, StringId, Table, TableId, Trace,
 };
 use crate::value::Value;
 

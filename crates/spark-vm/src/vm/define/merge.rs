@@ -7,7 +7,7 @@ use alloc::vec::Vec;
 use super::inherit::Inheritance;
 use super::{Amending, Changed};
 use crate::heap::{
-    BlockPlace, Compared, Defined, Role, StringId, Table, TableId, Tables, found_in,
+    BlockPlace, Compared, Defined, HoldsTables, Role, StringId, Table, TableId, found_in,
 };
 use crate::value::Value;
 use crate::vm::Story;

@@ -33,7 +33,7 @@ use super::thread::{Link, Threads, Waiting};
 use super::{Story, Vm};
 use crate::error::Diagnostic;
 use crate::heap::{
-    CellId, ClosureId, Heap, Held, NoMemory, StringId, Table, TableId, TableVersionId, Tables,
+    CellId, ClosureId, Heap, Held, HoldsTables, NoMemory, StringId, Table, TableId, TableVersionId,
     TextId,
 };
 use crate::host::Host;
@@ -213,7 +213,7 @@ pub(crate) struct Moment<'story> {
     objects: Held<'story>,
 }
 
-impl Tables for Moment<'_> {
+impl HoldsTables for Moment<'_> {
     fn table(&self, table: TableId) -> Option<&Table> {
         self.heap.version(self.version(table)?)
     }

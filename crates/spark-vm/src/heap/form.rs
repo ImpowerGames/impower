@@ -161,7 +161,7 @@ pub(crate) struct Compared {
 /// The tables of a story and the strings that they are keyed by, and what each table is to the story's definitions.
 ///
 /// The heap gives a table as it stands, and a [`Moment`](crate::vm::Moment) as one snapshot holds it.
-pub(crate) trait Tables {
+pub(crate) trait HoldsTables {
     /// The table `table`, or `None` where there is none any longer.
     fn table(&self, table: TableId) -> Option<&Table>;
 
@@ -732,7 +732,7 @@ pub(crate) trait Tables {
     }
 }
 
-impl Tables for Heap {
+impl HoldsTables for Heap {
     fn table(&self, table: TableId) -> Option<&Table> {
         self.table(table)
     }
@@ -876,7 +876,7 @@ impl Table {
 
 #[cfg(test)]
 mod tests {
-    use super::{BlockPlace, Defined, Role, Tables};
+    use super::{BlockPlace, Defined, HoldsTables, Role};
     use crate::heap::{Heap, Table, TableId};
     use crate::value::Value;
 

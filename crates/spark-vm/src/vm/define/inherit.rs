@@ -9,7 +9,7 @@ use alloc::vec::Vec;
 
 use super::{Changed, FieldPlace, HeldChange, Update};
 use crate::heap::{
-    BlockPlace, Compared, MOST_LEVELS, Role, Table, TableId, Tables, found_in, put_in,
+    BlockPlace, Compared, HoldsTables, MOST_LEVELS, Role, Table, TableId, found_in, put_in,
 };
 use crate::value::Value;
 use crate::vm::Story;

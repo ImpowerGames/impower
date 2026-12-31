@@ -6,7 +6,7 @@ use alloc::vec::Vec;
 
 use super::definitions::origin_of;
 use super::initial::{Initial, Reached};
-use crate::heap::{Beside, BlockPlace, Heap, MOST_ABOVE, Role, Table, TableId, Tables};
+use crate::heap::{Beside, BlockPlace, Heap, HoldsTables, MOST_ABOVE, Role, Table, TableId};
 use crate::value::Value;
 
 /// What a save says that a table reads the fields from which it does not hold, where that is no metatable of its own.
