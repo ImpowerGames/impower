@@ -85,7 +85,7 @@ describe("a picture reference with nothing after its colon (I-4937)", () => {
   });
 
   test("an edit through it leaves what a new compile of the same text gives", () => {
-    const steps = ["image.mia", "image.mia:", "image.mia:f", "image.mia:face.", "image.mia:", "mia:", "mia:face.sad", 'mia:sad "x"', "mia:sad", "image.mia::face.sad", "image.mia:"];
+    const steps = ["image.mia", "image.mia:", "image.mia:f", "image.mia:face.", "image.mia:", "mia:", "mia", "mia:2", "mia:2.sad", "mia:do", "mia:face.sad", 'mia:sad "x"', "mia:sad", "image.mia::face.sad", "image.mia:"];
     const textOf = (step: string) => define(`avatar = ${step}`, 'name = "Mia"');
     const compiler = compilerOf(textOf(steps[0]!));
     compiler.compile({ textDocument: { uri } });
@@ -120,7 +120,7 @@ describe("a picture reference with nothing after its colon (I-4937)", () => {
 });
 
 describe("a picture reference written without image. (I-4937)", () => {
-  test.each(["mia:sad", "mia:face.sad", "mia@night:face.sad", "mia:face.sad:arms.phone_left", "mia:zoom.2", "mia:tongue.in", "mia:in", "mia:zoom.2:tongue.in"])(
+  test.each(["mia:sad", "mia:face.sad", "mia@night:face.sad", "mia:face.sad:arms.phone_left", "mia:zoom.2", "mia:tongue.in", "mia:in", "mia:zoom.2:tongue.in", "mia:2", "mia:2.sad", "mia:do", "mia:then", "mia:end", "mia:sad:2", "mia:2:sad", "mia:face.do", "mia@night:2"])(
     "%s is one error that gives the reference to write, and keeps the field below",
     (reference) => {
       const text = define(`avatar = ${reference}`, 'name = "Mia"');
@@ -140,10 +140,11 @@ describe("a picture reference written without image. (I-4937)", () => {
   });
 
   test("inside a table, each is reported", () => {
-    const text = define("looks = { a = mia:face.sad, mia:sad }", 'name = "Mia"');
+    const text = define("looks = { a = mia:face.sad, mia:sad, mia:2 }", 'name = "Mia"');
     expect(errorsOf(text)).toEqual([
       `1:16 mia:face.sad ${coded("picture-without-kind", { reference: "mia:face.sad" })}`,
       `1:30 mia:sad ${coded("picture-without-kind", { reference: "mia:sad" })}`,
+      `1:39 mia:2 ${coded("picture-without-kind", { reference: "mia:2" })}`,
     ]);
     expect(mia(text)).toMatchObject({ name: "Mia" });
   });

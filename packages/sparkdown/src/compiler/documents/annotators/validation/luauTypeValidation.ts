@@ -143,7 +143,7 @@ function validateMissingTypeOrMethodColon(
   if (HEADER_METHOD_COLONS.has(nodeRef.name) && (inPureLuau(host, nodeRef.node) || !followsMethodReceiver(nodeRef.node))) {
     return;
   }
-  if (unfinishedPictureColon(nodeRef.node, (from, to) => host.read(from, to))) return;
+  if (unfinishedPictureColon(nodeRef.node, (from, to) => host.read(from, to)) || isInMisspeltPicture(nodeRef.node, host.documentText())) return;
   const methodColon = isMethodColon(nodeRef.node);
   const authoredEnd = methodColon ? authoredIslandEnd(nodeRef.node, host.documentText()) : undefined;
   if (
@@ -256,6 +256,7 @@ function validateEmptyAtEndOperation(host: LuauValidationHost, nodeRef: Sparkdow
   if (!EMPTY_AT_END_OPERATIONS.has(nodeRef.name) || isReadLuau(nodeRef.node, (from, to) => host.read(from, to))) {
     return false;
   }
+  if (isInMisspeltPicture(nodeRef.node, host.documentText())) return false;
   const colon = firstDescendant(nodeRef.node, TYPE_COLON_BEGINS);
   const token = colon ? tokenAfterTrivia(host, colon.to) : undefined;
   if (!colon || !((token && LUAU_NON_TYPE_KEYWORDS.has(token)) || !firstDescendant(nodeRef.node, LUAU_TYPE_LITERAL))) {

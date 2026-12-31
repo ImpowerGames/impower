@@ -9,7 +9,6 @@ export const MISSPELT_PICTURES: LocalSyntaxRule = {
   name: "misspeltPictures",
   nodes: ["LuauAccessPath"],
   check(node, _script, place) {
-    if (!node.text().includes(":")) return [];
     const reference = node.inTree((tree) => misspeltPicture(tree, place.documentText(), (from, to) => place.noteRead(from, to)) ?? null);
     if (reference === null) return [];
     return [

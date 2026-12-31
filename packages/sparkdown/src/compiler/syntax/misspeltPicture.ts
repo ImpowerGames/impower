@@ -39,12 +39,16 @@ export function misspeltPicture(path: SyntaxNodeLike, text: string, noteRead?: (
   const next = nextCodeAt(text, end);
   OPENING.lastIndex = next;
   const opening = OPENING.exec(text)![0];
-  noteRead?.(end, next + opening.length + 1);
+  noteRead?.(Math.min(path.to, end), next + opening.length + 1);
   return CALL_START.test(opening) ? undefined : written[0];
 }
 
 export function isInMisspeltPicture(node: SyntaxNodeLike, text: string): boolean {
-  let path = node.parent;
-  while (path && !isExplicitRuleName(path.name, "LuauAccessPath")) path = path.parent;
-  return path !== null && misspeltPicture(path, text) !== undefined;
+  for (let around: SyntaxNodeLike | null = node; around && around.name !== "LuauDefine"; around = around.parent) {
+    for (const path of [around, around.prevSibling]) {
+      const picture = path && misspeltPicture(path, text);
+      if (picture) return node.from < path.from + picture.length;
+    }
+  }
+  return false;
 }

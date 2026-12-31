@@ -28,6 +28,10 @@ describe.each(MODES)("a picture reference with a doubled colon (I-4937) in %s", 
     expect(await reports(avatar(value))).toEqual(expected);
   });
 
+  test.each(["mia:face.sad", "mia:2"])("%s, written without image., gets no report of its types beside the one on the reference", async (value) => {
+    expect(await reports(avatar(value))).toEqual([`severity 1 ${value}: ${coded("picture-without-kind", { reference: value })}`]);
+  });
+
   test("on a typed property", async () => {
     const text = `${header}${PICTURE}${lines("define hero {", "  portrait: image = image.mia::face.sad", "}")}${SCENE}`;
     expect(await reports(text)).toEqual([doubled("face.sad")]);
