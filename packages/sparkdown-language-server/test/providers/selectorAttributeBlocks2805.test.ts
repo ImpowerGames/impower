@@ -221,9 +221,9 @@ ${SCENE}`;
     expect(hover?.value).toContain("whose `type` attribute is `submit`");
   });
 
-  it("offers presence, attribute, and stream hover inside dotless `define style { … }`", async () => {
+  it("offers presence, attribute, and stream hover inside dotless `override style { … }`", async () => {
     const text = `${DEFS}
-define style {
+override style {
   (@show) { opacity = 1 }
   (#variant=left) { opacity = 1 }
   (@latest) { opacity = 1 }

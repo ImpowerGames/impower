@@ -422,7 +422,7 @@ describe("a block over a held definition whose own block is a table from a varia
 });
 
 describe("a block of a style", () => {
-  const STYLE = lines("store mine = { color = 'green' }", "store blue = 'blue'", "store thin = '1px'", "define style { hover { color = blue, opacity = 1, focus { color = thin } } }");
+  const STYLE = lines("store mine = { color = 'green' }", "store blue = 'blue'", "store thin = '1px'", "override style { hover { color = blue, opacity = 1, focus { color = thin } } }");
   const HOVER = "{style.card_like.hover == mine} {style.card_like.hover == style.hover} {style.card_like.hover.color} {style.card_like.hover.opacity}";
   const card = (block: string) => `define style.card_like { ${block} }`;
   const change = (block: string) => `override style.card_like { ${block} }`;

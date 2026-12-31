@@ -205,9 +205,9 @@ describe("a define named only after its kind completes as a named one does (I-40
   });
 
   test("offers fields, options and pictures in the form with no name", () => {
-    expect(labelsAt("define style {\n  @1\n}\n")).toContain("text_align");
-    expect(labelsAt("define style {\n  text_align = @1\n}\n")).toContain("center");
-    expect(labelsAt("define style {\n  background_image = image.@1\n}\n")).toContain("office");
+    expect(labelsAt("override style {\n  @1\n}\n")).toContain("text_align");
+    expect(labelsAt("override style {\n  text_align = @1\n}\n")).toContain("center");
+    expect(labelsAt("override style {\n  background_image = image.@1\n}\n")).toContain("office");
   });
 
   test("offers only the number names the compiler reads in each form", () => {

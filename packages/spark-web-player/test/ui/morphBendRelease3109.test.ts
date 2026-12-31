@@ -27,7 +27,7 @@ const source = (trim: Trim, beatTimeout?: number, exit?: boolean) => `define cha
   name = "HERO"
 }
 ${beatTimeout === undefined ? "" : `\noverride config.assets {\n  beat_timeout = ${beatTimeout}\n}\n`}
-${exit ? `\ndefine animation {\n  hide = { timing = { duration = 0.5 } }\n}\n` : ""}
+${exit ? `\noverride animation {\n  declare hide = { timing = { duration = 0.5 } }\n}\n` : ""}
 override config.ui {
   layouts_initial = { }
 }

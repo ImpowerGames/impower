@@ -34,7 +34,7 @@ describe("a typed define overriding a builtin instance", () => {
       const program = compileWith(
         `store k = "layouts_element_name"
 
-define config.ui {
+override config.ui {
   [k] = "mine"
 }
 
@@ -102,7 +102,7 @@ end
   });
 
   test("the unseeded compile of a restated nested table plays the authored key", (context) => {
-    const source = `define config.ui {
+    const source = `override config.ui {
   breakpoints = { xs = 1 }
 }
 

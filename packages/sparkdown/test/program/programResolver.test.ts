@@ -7,7 +7,8 @@ import { ParsedObject } from "../../src/inkjs/compiler/Parser/ParsedHierarchy/Ob
 import { Story } from "../../src/inkjs/compiler/Parser/ParsedHierarchy/Story";
 import { parsedChildren } from "../../src/compiler/lower/weave/parsedChildren";
 import { ProgramResolver } from "../../src/program/ProgramResolver";
-import { describeRoot, errorsOf, MAIN_URI, programCompiler } from "./programHarness";
+import { coded } from "../reportText";
+import { describeRoot, errorsOf, MAIN_URI, programCompiler, warningsOf } from "./programHarness";
 
 const CHARACTERS = "inmemory:///scripts/characters.sd";
 
@@ -631,11 +632,14 @@ describe("a naming collision", () => {
   const collisions = (program: SparkProgram) =>
     diagnostics(program).filter((d) => d.includes("Duplicate identifier"));
 
-  it("between a label and an override of a builtin type comes and goes with the override", () => {
+  it("between a label and a define over a builtin type comes and goes with the define", () => {
     const seeded = { seedBuiltinsIntoStory: true };
     const LABEL = "scene start\n  label typewriter\n  Hi.\nend\n";
     const ROOT = "define typewriter {\n  probe_field = 7\n}\n\n";
     const MEMBER = "define override {\n}\n\ndefine override.typewriter {\n  probe_field = 1\n}\n\n";
+    expect(warningsOf(cold({ [MAIN_URI]: `${ROOT}${LABEL}` }, seeded))).toEqual([
+      [0, coded("redefined-builtin", { definition: "`typewriter`", form: "override typewriter { … }" })],
+    ]);
     const s = session({ [MAIN_URI]: LABEL }, seeded);
     for (const [find, replace, clashes] of [
       ["scene start", `${ROOT}scene start`, 1],

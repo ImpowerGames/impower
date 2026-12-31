@@ -36,7 +36,7 @@ define style.plain {
 define animation.fade {
 }
 
-define animation {
+override animation {
   declare next = animation.fade
 }
 

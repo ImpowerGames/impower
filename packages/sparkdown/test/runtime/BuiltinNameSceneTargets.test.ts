@@ -154,7 +154,7 @@ end
 
 describe("an authored define may take a builtin's name in an unseeded compile", () => {
   test("a root override replaces the marker and compiles", () => {
-    const program = compileUnseeded(`define game {
+    const program = compileUnseeded(`override game {
   loading = { percent = 5 }
 }
 
@@ -284,7 +284,7 @@ end
   });
 
   test("a scene still named after a builtin global is reported when an authored define took the marker's slot", () => {
-    const program = compileUnseeded(`define game {
+    const program = compileUnseeded(`override game {
   loading = { percent = 5 }
 }
 
@@ -328,7 +328,7 @@ end
   });
 
   test("a bare divert to a branch named after a builtin global is reported, even under an authored override", () => {
-    const program = compileUnseeded(`define game {
+    const program = compileUnseeded(`override game {
   loading = { percent = 5 }
 }
 

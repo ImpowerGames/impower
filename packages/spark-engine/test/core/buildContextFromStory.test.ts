@@ -125,7 +125,7 @@ end
   test("a style takes the fields it does not write from the style defaults", async () => {
     const { harness, read } = defines(`store wide = 3
 
-define style {
+override style {
   text_color = "red"
 }
 

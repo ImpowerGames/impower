@@ -82,7 +82,7 @@ hero: Hi.
   });
 
   test("root define (no parent): name is the type", () => {
-    const refs = collectReferences(`define animation {
+    const refs = collectReferences(`override animation {
   duration = 1
 }
 `);

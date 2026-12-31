@@ -620,7 +620,7 @@ describe("fields written to a global named like an asset kind (I-578)", () => {
     ["a function", "function image.helper() end\n", "image.", ["helper", "office"]],
     ["an assigned field", "function init()\n  image.width = 1\nend\n", "image.", ["office", "width"]],
     ["a nested field", "function init()\n  image.sub.a = 1\nend\n", "image.sub.", ["a"]],
-    ["a define's field", "define image {\n  width = 1\n}\n", "image.", ["office", "width"]],
+    ["a define's field", "override image {\n  declare width = 1\n}\n", "image.", ["office", "width"]],
   ])("%s is offered in a define's method", (_name, source, path, expected) => {
     expect(labelsAt(source + card(path), { program }).sort()).toEqual(expected);
   });

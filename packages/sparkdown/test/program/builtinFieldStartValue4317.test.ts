@@ -37,7 +37,6 @@ describe("a starting value that reads a built-in definition's field", () => {
     ],
     ["a store of a store of the definition", "store held = color.red\nstore c = held.value\n", RED],
     ["a store of a field of the kind itself", "store c = synth.volume\n", 0.5],
-    ["a store of a field that a kind written again adds", "define color {\n  store shade = 1\n}\nstore c = color.shade\n", 1],
     ["a store of a field that an override adds to the kind", "override color {\n  declare store shade = 1\n}\nstore c = color.shade\n", 1],
     ["a store of a field that an override adds to a definition", "override color.red {\n  declare shade = 1\n}\nstore c = color.red.shade\n", 1],
     ["a table in a store", "store c = { a = color.red.value }\n", { a: RED }],
@@ -56,7 +55,7 @@ describe("a starting value that reads a built-in definition's field", () => {
     ],
     [
       "a kind whose own defaults are written twice",
-      "define color {\n  store shade = 1\n}\noverride color {\n  store shade = 2\n}\nstore c = { a = color.red.shade }\n",
+      "override color {\n  declare store shade = 1\n}\noverride color {\n  store shade = 2\n}\nstore c = { a = color.red.shade }\n",
       { a: 2 },
     ],
     [
@@ -81,7 +80,7 @@ describe("a starting value that reads a built-in definition's field", () => {
     ],
     [
       "a kind, written again to read the store",
-      "store c = color.shade\ndefine color {\n  store shade = c\n}\n",
+      "store c = color.shade\noverride color {\n  declare store shade = c\n}\n",
       coded("starting-value-built-later", { name: "color", store: "c" }),
     ],
   ])("refuses a store of %s, as the player's compile does", (_name, source, error) => {

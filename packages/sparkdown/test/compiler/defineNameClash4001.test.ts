@@ -3,16 +3,18 @@ import type { SparkProgram } from "../../src/compiler/types/programTypes";
 import { MAIN_URI, programCompiler, programSession } from "../program/programHarness";
 import { coded, reportText } from "../reportText";
 
-const errors = (program: SparkProgram): string[] =>
+const reports = (program: SparkProgram, severity: number): string[] =>
   Object.values(program.diagnostics ?? {})
     .flat()
-    .filter((d) => d.severity === 1)
+    .filter((d) => d.severity === severity)
     .map((d) => {
       const { start, end } = d.range;
       const message = reportText(d);
       return `${start.line}:${start.character}-${end.line}:${end.character} ${message}`;
     })
     .sort();
+
+const errors = (program: SparkProgram): string[] => reports(program, 1);
 
 const duplicate = (line: number, column: number, name: string, kind: string, firstLine: number) =>
   `${line}:${column}-${line}:${column + name.length} Duplicate identifier \`${name}\`. A ${kind} named \`${name}\` already exists on line ${firstLine} of 'main'`;
@@ -121,6 +123,8 @@ describe.each([
   test("a define the script writes over a builtin type clashes with a label of its name", () => {
     const define = "define color {\n  prop = 3\n}\n";
     const label = "scene start\n  label color\n  Hi.\nend\n";
+    const { program } = programCompiler({ [MAIN_URI]: define }, { seedBuiltinsIntoStory: seeded }).compile();
+    expect(reports(program, 2)).toEqual([`0:7-0:12 ${coded("redefined-builtin", { definition: "`color`", form: "override color { … }" })}`]);
     expectReports(define, label, [duplicate(4, 8, "color", "define", 1)]);
     expectReports(label, define, [duplicate(4, 7, "color", "label", 2)]);
     expect(cold(label)).toEqual([]);

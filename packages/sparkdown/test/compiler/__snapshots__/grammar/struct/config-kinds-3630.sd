@@ -1,4 +1,4 @@
-define style {
+override style {
   corner = "4px"
 }
 override style.card { corner = "12px" }

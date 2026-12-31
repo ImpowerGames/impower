@@ -98,7 +98,7 @@ describe("a value's type error stands on the value that has the wrong type", () 
 });
 
 describe("a kind with a body of its own checks each value of a repeated key", () => {
-  const KNOWN = "define theme {\n  pace = 0\n}\n";
+  const KNOWN = "override theme {\n  declare pace = 0\n}\n";
 
   test("only the mistyped value is reported", async () => {
     const text = `${KNOWN}define theme.mine {\n  pace = 1\n  pace = "x"\n}\n`;

@@ -104,7 +104,7 @@ describe("the preview line request", () => {
   });
 
   test("identifies the default synth declaration", () => {
-    const lines = linesOf(`define synth {\n  volume = 0.42\n}\n${SCENE}`);
+    const lines = linesOf(`override synth {\n  volume = 0.42\n}\n${SCENE}`);
     expect(lines(0)).toEqual({ kind: "synth", name: "synth", version: 1 });
     expect(lines(1)).toEqual({ kind: "synth", name: "synth", version: 1 });
   });

@@ -44,12 +44,12 @@ interface Pair {
 const PAIRS: Pair[] = [
   {
     kind: "style",
-    name: "card",
+    name: "chip",
     define: [
       "define style.panel {",
       "  opacity = 1",
       "}",
-      "define style.card as panel {",
+      "define style.chip as panel {",
       '  text_color = "white"',
       '  corner = "8px"',
       "  text_weight = 400",
@@ -61,7 +61,7 @@ const PAIRS: Pair[] = [
     ],
     lowered: {
       $type: "style",
-      $name: "card",
+      $name: "chip",
       $extends: "panel",
       text_color: "white",
       corner: "8px",
@@ -316,12 +316,12 @@ describe("the editor's readers of a define of the six kinds", () => {
   it("references name the kind's declarations, the `as` parent and the fields", () => {
     const pick = (source: string) =>
       referencesOf(source)
-        .filter((r) => ["panel", "card", "text_color"].includes(r.text))
+        .filter((r) => ["panel", "chip", "text_color"].includes(r.text))
         .map(({ text, kind, symbolIds }) => ({ text, kind, symbolIds }));
-    const define = pick('define style.panel { opacity = 1 }\ndefine style.card as panel { text_color = "white" }\n');
+    const define = pick('define style.panel { opacity = 1 }\ndefine style.chip as panel { text_color = "white" }\n');
     expect(define).toContainEqual({ text: "panel", kind: "read", symbolIds: ["style.panel"] });
-    expect(define).toContainEqual({ text: "card", kind: "write", symbolIds: ["style.card"] });
-    expect(define).toContainEqual({ text: "text_color", kind: "write", symbolIds: ["style.card.text_color"] });
+    expect(define).toContainEqual({ text: "chip", kind: "write", symbolIds: ["style.chip"] });
+    expect(define).toContainEqual({ text: "text_color", kind: "write", symbolIds: ["style.chip.text_color"] });
   });
 
   it("selector warnings in a parenthesised key name the at-rule list and the misplaced `@showing`", () => {

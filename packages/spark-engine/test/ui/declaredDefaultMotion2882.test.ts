@@ -3,9 +3,9 @@ import { type File } from "@impower/sparkdown/src/compiler/types";
 import { createHarness, flushMicrotasks } from "./harness/uiTestHarness";
 import { partsOf } from "../harness/markedParts";
 
-const DEFAULTS = `define animation {
-  show = { timing = { delay = 0.5 } }
-  hide = { timing = { delay = 1.25 } }
+const DEFAULTS = `override animation {
+  declare show = { timing = { delay = 0.5 } }
+  declare hide = { timing = { delay = 1.25 } }
 }
 `;
 

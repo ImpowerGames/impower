@@ -109,7 +109,7 @@ text_color = "white"
 
 describe("provider · folding struct keyword brace bodies", () => {
   test("each keyword's brace body folds from its header to its `}`", () => {
-    const folds = foldsOf(`define style.card as base {
+    const folds = foldsOf(`define style.chip as base {
   (> text) {
     text_color = "white"
   }
