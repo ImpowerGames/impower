@@ -4,6 +4,7 @@
 //!
 //! What a listener is told never depends on when the heap collected. A table on the written list or the changed list is kept by the heap until its listener takes the list, and a captured variable that was written is counted whether or not its cell is still held. The dirty list is the heap's own business: a snapshot has no use for what nothing reaches, so a collection takes what it freed off that list.
 
+use alloc::collections::BTreeSet;
 use alloc::vec::Vec;
 use core::mem;
 
@@ -224,15 +225,21 @@ impl Heap {
             let noted = self.tables.get_mut(table.0).map(|slot| &mut slot.noted);
             unmark(noted, |noted| noted.written = false)
         });
+        let cells = self.take_written_cells();
+        Written {
+            tables,
+            captures: u32::try_from(cells.len()).unwrap_or(u32::MAX),
+        }
+    }
+
+    /// The cells that were written since they were last taken, each once, freed ones among them. [`Heap::take_written`] then counts none of them.
+    pub(crate) fn take_written_cells(&mut self) -> BTreeSet<CellId> {
         let cells = mem::take(&mut self.changes.written_cells);
         for cell in &cells {
             let noted = self.cells.get_mut(cell.0).map(|held| &mut held.noted);
             unmark(noted, |noted| noted.written = false);
         }
-        Written {
-            tables,
-            captures: u32::try_from(cells.len()).unwrap_or(u32::MAX),
-        }
+        cells.into_iter().collect()
     }
 
     /// Begins or stops keeping the tables that are written, by the story or by the host, for the reactive changed set. Stopping empties the set.

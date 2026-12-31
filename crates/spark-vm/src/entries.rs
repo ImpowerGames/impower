@@ -65,6 +65,15 @@ impl<'entries, K: Copy + Ord, V: Copy> Layered<'entries, K, V> {
         self.upper.get(key).or_else(below)
     }
 
+    /// Each key under which a list above the lowest one holds a value that is not, as `is_same` compares them, the one the lowest list holds.
+    pub(crate) fn changed(&self, is_same: fn(V, V) -> bool) -> impl Iterator<Item = K> {
+        let changed = self.upper.iter().filter(move |(key, value)| {
+            let below = self.lowest.and_then(|lowest| lowest.get(*key));
+            below.is_none_or(|below| !is_same(*value, below))
+        });
+        changed.map(|(key, _)| key)
+    }
+
     /// What the lists hold together, as one.
     pub(crate) fn gathered(&self) -> Entries<K, V> {
         let lowest = self.lowest.into_iter().flat_map(Entries::iter);
@@ -107,5 +116,9 @@ mod tests {
         assert_eq!(found, [Some('a'), Some('c'), Some('b'), None]);
         let gathered: Vec<_> = layered.gathered().iter().collect();
         assert_eq!(gathered, [(1, 'a'), (2, 'c'), (3, 'b')]);
+        let changed: Vec<_> = layered.changed(|now, below| now == below).collect();
+        assert_eq!(changed, [2, 3]);
+        let same = |now: char, below: char| now == below || now == 'b';
+        assert_eq!(layered.changed(same).collect::<Vec<_>>(), [2]);
     }
 }

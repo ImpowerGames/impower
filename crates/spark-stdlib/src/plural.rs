@@ -9,7 +9,7 @@ use crate::arguments;
 
 /// Holds the function of this module in `library`, under the name a program calls it by.
 pub(crate) fn define(library: &mut Library) {
-    library.define("plural.category", Builtin::new(category));
+    library.define("plural.category", Builtin::new(category).uncounted());
 }
 
 /// `plural.category(count, ...)` returns the category of the number in the script's language, as `one` or `other`, or the number itself where it is one of the numbers after it, which are those a text has words of its own for.

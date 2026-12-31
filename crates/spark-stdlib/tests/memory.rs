@@ -298,7 +298,7 @@ fn story_of_menus() -> Packed {
     story
 }
 
-fn options(history: History) -> RunOptions {
+fn options(history: History) -> RunOptions<'static> {
     let mut options = RunOptions::default();
     options.history = history;
     options
