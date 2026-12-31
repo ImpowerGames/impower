@@ -330,3 +330,72 @@ test.each([
     await context.close();
   }
 }, 60_000);
+
+test("in Chromium, a change of no length shows in a line applied while the game is paused, and ends once the game goes on (I-4950)", async () => {
+  const context = await browser.newContext();
+  try {
+    const page = await context.newPage();
+    await page.addScriptTag({ content: script });
+    const { paused, resumed } = await page.evaluate(async () => {
+      const frame = () => new Promise<number>((done) => requestAnimationFrame(done));
+      const el = document.body.appendChild(document.createElement("div"));
+      await frame();
+      await frame();
+      const hold = new (window as any).AnimationHold();
+      hold.pause(Number(document.timeline.currentTime));
+      hold.gate();
+      const animation = el.animate([{ opacity: 0 }, { opacity: 1 }], { fill: "both", duration: 0, delay: 8 });
+      let ended = false;
+      animation.finished.then(() => (ended = true));
+      hold.add(animation).catch(() => {});
+      hold.pose();
+      hold.open(Number(document.timeline.currentTime));
+      const look = () => ({ shown: Number(getComputedStyle(el).opacity), ended });
+      await frame();
+      await frame();
+      const paused = look();
+      hold.resume(Number(document.timeline.currentTime));
+      for (let i = 0; i < 4; i += 1) {
+        await frame();
+      }
+      return { paused, resumed: look() };
+    });
+    expect(paused).toEqual({ shown: 1, ended: false });
+    expect(resumed).toEqual({ shown: 1, ended: true });
+  } finally {
+    await context.close();
+  }
+}, 60_000);
+
+test.each([
+  ["due now", 2, 0, true],
+  ["due a little later", 0.5, 5, false],
+])("in Chromium, a motion %s that plays at %d times the speed is told apart by the page's time (I-4950)", async (_, rate, later, takesStep) => {
+  const context = await browser.newContext();
+  try {
+    const page = await context.newPage();
+    await page.addScriptTag({ content: script });
+    const time = await page.evaluate(
+      async ({ rate, later }) => {
+        const frame = () => new Promise<number>((done) => requestAnimationFrame(done));
+        const el = document.body.appendChild(document.createElement("div"));
+        await frame();
+        await frame();
+        const until = performance.now() + 5;
+        while (performance.now() < until);
+        const hold = new (window as any).AnimationHold();
+        hold.gate();
+        const animation = el.animate([{ opacity: 0 }, { opacity: 1 }], { fill: "both", duration: 300 });
+        animation.playbackRate = rate;
+        animation.startTime = performance.now() + later;
+        hold.add(animation, true).catch(() => {});
+        hold.pose();
+        return Number(animation.currentTime);
+      },
+      { rate, later },
+    );
+    expect(time > 0).toBe(takesStep);
+  } finally {
+    await context.close();
+  }
+}, 60_000);
