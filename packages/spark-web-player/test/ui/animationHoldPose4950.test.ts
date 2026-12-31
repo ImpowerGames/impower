@@ -346,8 +346,7 @@ test("in Chromium, a change of no length shows in a line applied while the game 
       hold.gate();
       const animation = el.animate([{ opacity: 0 }, { opacity: 1 }], { fill: "both", duration: 0, delay: 8 });
       let ended = false;
-      animation.finished.then(() => (ended = true));
-      hold.add(animation).catch(() => {});
+      hold.add(animation).then(() => (ended = true));
       hold.pose();
       hold.open(Number(document.timeline.currentTime));
       const look = () => ({ shown: Number(getComputedStyle(el).opacity), ended });

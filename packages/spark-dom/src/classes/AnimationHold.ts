@@ -229,7 +229,7 @@ export default class AnimationHold {
     }
     if (end <= frame && Number(animation.effect?.getComputedTiming().activeDuration) === 0) {
       if (this._held) {
-        this.hold(animation, reached, Math.max(time, end));
+        animation.currentTime = Math.max(time, end);
       } else {
         animation.finish();
         reached();
