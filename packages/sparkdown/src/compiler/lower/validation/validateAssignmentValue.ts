@@ -346,6 +346,8 @@ function finishReassignmentWithoutAssignment(
   );
 }
 
+const isUnfinishedListComma = (node: SyntaxNode): boolean => isListCommaName(node.name) && !commaLineBreakValue(node);
+
 function validateReassignmentList(
   parts: readonly SyntaxNode[],
   continuation: readonly SyntaxNode[],
@@ -372,7 +374,7 @@ function validateReassignmentList(
     return;
   }
   const lastContinued = continuation.findLast((n) => !isInsignificant(n.name));
-  if (lastContinued?.name === "LuauCommaSeparator") {
+  if (lastContinued && isUnfinishedListComma(lastContinued)) {
     validateListComma(lastContinued, true, ctx);
   } else if (!lastContinued && isListCommaName(state.last?.name)) {
     validateListComma(state.last!, true, ctx);
@@ -458,7 +460,7 @@ function stepVariableDefChild(
 
 function findContinuationOp(continuation: readonly SyntaxNode[]): SyntaxNode | null {
   for (const n of continuation) {
-    if (n.name === "LuauCommaSeparator") break;
+    if (isListCommaName(n.name)) break;
     if (isExplicitRuleName(n.name, "LuauAssignmentOperation")) return n;
   }
   return null;
@@ -499,7 +501,7 @@ function validateVariableDefinition(
     commaBeforeStatement([state.unresolvedComma ?? state.previous, ...continuation], ctx);
   if (beforeStatement) {
     validateListComma(beforeStatement, true, ctx);
-  } else if (lastContinued?.name === "LuauCommaSeparator") {
+  } else if (lastContinued && isUnfinishedListComma(lastContinued)) {
     validateListComma(lastContinued, true, ctx);
   } else if (state.unresolvedComma && !valuesAfterComma && !followsRunOn(node, state.unresolvedComma, ctx)) {
     validateListComma(state.unresolvedComma, state.unresolvedAfterAssignment, ctx);

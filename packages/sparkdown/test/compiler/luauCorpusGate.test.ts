@@ -225,7 +225,7 @@ describe("Luau corpus gate", () => {
     ["a statement that runs into the next", "local a = b (c)()", "local a = b;(c)()", /the tree ends the VariableDefinition 1:0 "local a = b \(c\)\(\)" where Luau ends it as 1:0 "local a = b"/],
     ["a declaration that ends before its value does", "local a = 1 ;+b()", "local a = 1  +b()", /the tree ends the VariableDefinition 1:0 "local a = 1" before the end Luau gives it, 1:0/],
     ["a declaration that ends before its last operand", "local a = 1 < b >;c()", "local a = 1 < b > c()", /the tree ends the VariableDefinition 1:0 "local a = 1 < b >" before the end Luau gives it, 1:0/],
-    ["a return that ends before its list's next value", "return a ; b", "return a , b", /the tree ends the ReturnStatement 1:0 "return a" before the end Luau gives it, 1:0 "return a , b"/],
+    ["a return that ends before its list's next value", "return a ; b", "return a , b", /the tree ends the ReturnStatement 1:0 "return a" before the end Luau gives it, 1:0/],
     ["a declaration that ends before its call's next argument", "local a = f 'x' ;{}", "local a = f 'x'  {}", /the tree ends the VariableDefinition 1:0 "local a = f 'x'" before the end Luau gives it, 1:0/],
     ["an assignment on two lines that ends before its list does", "a, b\n= 1 ;2", "a, b\n= 1 ,2", /the tree ends the Reassignment 1:0 "a, b\\n= 1" before the end Luau gives it, 1:0/],
     ["a path that runs from one statement into the next", "aa.b.c(d)", "a()b.c(d)", /the tree's \w+ runs past the end of Luau's AstStatExpr 1:0 "aa\."/],

@@ -159,7 +159,6 @@ sparkdown [0..129]
  │   │       │   │   │       │       │   │   │               └─ ExtraWhitespace [73..74]: " "
  │   │       │   │   │       │       │   │   └─ LuauAccessPath_end 74
  │   │       │   │   │       │       │   │       └─ LuauAccessPath_end_c1 74
- │   │       │   │   │       │       │   │           └─ OptionalWhitespace 74
  │   │       │   │   │       │       │   └─ LuauDoubleQuotedString [74..77]
  │   │       │   │   │       │       │       ├─ LuauDoubleQuotedString_begin [74..75]
  │   │       │   │   │       │       │       │   └─ LuauDoubleQuotedString_begin_c1 [74..75]
@@ -228,7 +227,6 @@ sparkdown [0..129]
  │   │       │   │   │       │       │   │   │               └─ ExtraWhitespace [103..104]: " "
  │   │       │   │   │       │       │   │   └─ LuauAccessPath_end 104
  │   │       │   │   │       │       │   │       └─ LuauAccessPath_end_c1 104
- │   │       │   │   │       │       │   │           └─ OptionalWhitespace 104
  │   │       │   │   │       │       │   └─ LuauTable [104..107]
  │   │       │   │   │       │       │       ├─ LuauTable_begin [104..105]
  │   │       │   │   │       │       │       │   └─ LuauTable_begin_c1 [104..105]

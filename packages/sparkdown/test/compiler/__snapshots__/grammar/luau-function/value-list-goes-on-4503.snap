@@ -630,41 +630,40 @@ sparkdown [0..373]
  │   │       │   │   │       │   │   │       │   │   │   └─ LuauAssignmentOperator_begin_c2 [229..230]
  │   │       │   │   │       │   │   │       │   │   │       └─ OptionalWhitespace [229..230]: " "
  │   │       │   │   │       │   │   │       │   │   └─ LuauAssignmentOperator_end 230
- │   │       │   │   │       │   │   │       │   ├─ LuauAccessPath [230..239]
+ │   │       │   │   │       │   │   │       │   ├─ LuauAccessPath [230..235]
  │   │       │   │   │       │   │   │       │   │   ├─ LuauAccessPath_begin 230
- │   │       │   │   │       │   │   │       │   │   ├─ LuauAccessPath_content [230..239]
- │   │       │   │   │       │   │   │       │   │   │   └─ LuauAccessPart [230..239]
- │   │       │   │   │       │   │   │       │   │   │       └─ LuauFunctionCall [230..239]
+ │   │       │   │   │       │   │   │       │   │   ├─ LuauAccessPath_content [230..235]
+ │   │       │   │   │       │   │   │       │   │   │   └─ LuauAccessPart [230..235]
+ │   │       │   │   │       │   │   │       │   │   │       └─ LuauFunctionCall [230..235]
  │   │       │   │   │       │   │   │       │   │   │           ├─ LuauFunctionCall_begin [230..232]
  │   │       │   │   │       │   │   │       │   │   │           │   ├─ LuauFunctionCall_begin_c1 [230..231]
  │   │       │   │   │       │   │   │       │   │   │           │   │   └─ LuauFunctionName [230..231]: "g"
  │   │       │   │   │       │   │   │       │   │   │           │   └─ LuauFunctionCall_begin_c2 [231..232]
  │   │       │   │   │       │   │   │       │   │   │           │       └─ ExtraWhitespace [231..232]: " "
- │   │       │   │   │       │   │   │       │   │   │           ├─ LuauFunctionCall_content [232..239]
- │   │       │   │   │       │   │   │       │   │   │           │   ├─ LuauSingleQuotedString [232..235]
- │   │       │   │   │       │   │   │       │   │   │           │   │   ├─ LuauSingleQuotedString_begin [232..233]
- │   │       │   │   │       │   │   │       │   │   │           │   │   │   └─ LuauSingleQuotedString_begin_c1 [232..233]
- │   │       │   │   │       │   │   │       │   │   │           │   │   │       └─ PunctuationStringSingleQuoteOpen [232..233]: "'"
- │   │       │   │   │       │   │   │       │   │   │           │   │   ├─ LuauSingleQuotedString_content [233..234]
- │   │       │   │   │       │   │   │       │   │   │           │   │   │   └─ Word [233..234]: "x"
- │   │       │   │   │       │   │   │       │   │   │           │   │   └─ LuauSingleQuotedString_end [234..235]
- │   │       │   │   │       │   │   │       │   │   │           │   │       ├─ LuauSingleQuotedString_end_c1 [234..235]
- │   │       │   │   │       │   │   │       │   │   │           │   │       │   └─ PunctuationStringSingleQuoteClose [234..235]: "'"
- │   │       │   │   │       │   │   │       │   │   │           │   │       └─ LuauSingleQuotedString_end_c2 235
- │   │       │   │   │       │   │   │       │   │   │           │   ├─ ExtraWhitespace [235..236]: " "
- │   │       │   │   │       │   │   │       │   │   │           │   └─ LuauTable [236..239]
- │   │       │   │   │       │   │   │       │   │   │           │       ├─ LuauTable_begin [236..237]
- │   │       │   │   │       │   │   │       │   │   │           │       │   └─ LuauTable_begin_c1 [236..237]
- │   │       │   │   │       │   │   │       │   │   │           │       │       └─ PunctuationBraceOpen [236..237]: "{"
- │   │       │   │   │       │   │   │       │   │   │           │       └─ LuauTable_end [237..239]
- │   │       │   │   │       │   │   │       │   │   │           │           ├─ LuauTable_end_c1 [237..238]
- │   │       │   │   │       │   │   │       │   │   │           │           │   └─ PunctuationBraceClose [237..238]: "}"
- │   │       │   │   │       │   │   │       │   │   │           │           └─ LuauTable_end_c2 [238..239]
- │   │       │   │   │       │   │   │       │   │   │           │               └─ OptionalWhitespace [238..239]: " "
- │   │       │   │   │       │   │   │       │   │   │           └─ LuauFunctionCall_end 239
- │   │       │   │   │       │   │   │       │   │   └─ LuauAccessPath_end 239
- │   │       │   │   │       │   │   │       │   │       └─ LuauAccessPath_end_c1 239
- │   │       │   │   │       │   │   │       │   │           └─ OptionalWhitespace 239
+ │   │       │   │   │       │   │   │       │   │   │           ├─ LuauFunctionCall_content [232..235]
+ │   │       │   │   │       │   │   │       │   │   │           │   └─ LuauSingleQuotedString [232..235]
+ │   │       │   │   │       │   │   │       │   │   │           │       ├─ LuauSingleQuotedString_begin [232..233]
+ │   │       │   │   │       │   │   │       │   │   │           │       │   └─ LuauSingleQuotedString_begin_c1 [232..233]
+ │   │       │   │   │       │   │   │       │   │   │           │       │       └─ PunctuationStringSingleQuoteOpen [232..233]: "'"
+ │   │       │   │   │       │   │   │       │   │   │           │       ├─ LuauSingleQuotedString_content [233..234]
+ │   │       │   │   │       │   │   │       │   │   │           │       │   └─ Word [233..234]: "x"
+ │   │       │   │   │       │   │   │       │   │   │           │       └─ LuauSingleQuotedString_end [234..235]
+ │   │       │   │   │       │   │   │       │   │   │           │           ├─ LuauSingleQuotedString_end_c1 [234..235]
+ │   │       │   │   │       │   │   │       │   │   │           │           │   └─ PunctuationStringSingleQuoteClose [234..235]: "'"
+ │   │       │   │   │       │   │   │       │   │   │           │           └─ LuauSingleQuotedString_end_c2 235
+ │   │       │   │   │       │   │   │       │   │   │           └─ LuauFunctionCall_end 235
+ │   │       │   │   │       │   │   │       │   │   └─ LuauAccessPath_end 235
+ │   │       │   │   │       │   │   │       │   │       └─ LuauAccessPath_end_c1 235
+ │   │       │   │   │       │   │   │       │   ├─ ExtraWhitespace [235..236]: " "
+ │   │       │   │   │       │   │   │       │   ├─ LuauTable [236..239]
+ │   │       │   │   │       │   │   │       │   │   ├─ LuauTable_begin [236..237]
+ │   │       │   │   │       │   │   │       │   │   │   └─ LuauTable_begin_c1 [236..237]
+ │   │       │   │   │       │   │   │       │   │   │       └─ PunctuationBraceOpen [236..237]: "{"
+ │   │       │   │   │       │   │   │       │   │   └─ LuauTable_end [237..239]
+ │   │       │   │   │       │   │   │       │   │       ├─ LuauTable_end_c1 [237..238]
+ │   │       │   │   │       │   │   │       │   │       │   └─ PunctuationBraceClose [237..238]: "}"
+ │   │       │   │   │       │   │   │       │   │       └─ LuauTable_end_c2 [238..239]
+ │   │       │   │   │       │   │   │       │   │           └─ OptionalWhitespace [238..239]: " "
  │   │       │   │   │       │   │   │       │   ├─ LuauBlockComment [239..247]
  │   │       │   │   │       │   │   │       │   │   ├─ LuauBlockComment_begin [239..243]
  │   │       │   │   │       │   │   │       │   │   │   ├─ LuauBlockComment_begin_c1 239

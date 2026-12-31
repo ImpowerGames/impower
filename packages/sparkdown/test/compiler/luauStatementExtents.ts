@@ -82,7 +82,7 @@ function continuesTarget(part: SyntaxNode): boolean {
 
 const LIST_COMMA = /^Comma(Separator|LineBreak)$/;
 const NO_LIST_VALUE = new Set([...TREE_KINDS, "AssignmentOperation", "SemicolonSeparator"]);
-const VALUE_GOES_ON = /Operation$/;
+const VALUE_GOES_ON = /(Operation|String|^Table)$/;
 
 function nextPart(node: SyntaxNode): SyntaxNode | null {
   let part = node.nextSibling;

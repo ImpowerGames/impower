@@ -963,7 +963,7 @@ repository:
       - '{{BEAT}}'
       - ^
       - $
-      - '{{LUAU_SPACE_AFTER_VALUE}}'
+      - '{{WS}}'
       - '[,;)\]}&]'
       - '{{LUAU_GLUED_KEYWORD}}'
 

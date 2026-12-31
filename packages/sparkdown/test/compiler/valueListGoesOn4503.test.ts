@@ -30,7 +30,7 @@ const expectExtents = (bodies: readonly string[]) => {
 
 async function expectSameScopes(text: string) {
   const { divergences } = await compareEnginesFull(text);
-  expect(divergences.length, formatDivergences(text, divergences)).toBe(0);
+  expect(divergences.length, formatDivergences(text, divergences.slice(0, 5))).toBe(0);
 }
 
 const functions = (bodies: readonly string[]) => bodies.map((body, i) => `function f${i}(...)\n${LOCALS}\n${body}\nend\n`).join("");
@@ -94,7 +94,9 @@ describe("a value list goes on past the whitespace or the line break at its comm
   });
 
   test("with Luau's values", (context) => {
-    returnsAsLuau([...TICKET_FORMS, ...DECLARED_LISTS, ...ASSIGNED_LISTS], context);
+    const bodies = [...TICKET_FORMS, ...DECLARED_LISTS, ...ASSIGNED_LISTS];
+    expectExtents(bodies);
+    returnsAsLuau(bodies, context);
   });
 
   const COMMAS = [",", " , ", " --[[c]] , ", " , --[[c]] ", ",\n  ", " ,\n  ", "\n, ", "\n  ,", " -- c\n, ", ", -- it's =\n  ", ", -- (a)then\n  ", ",\n\n  -- c\n  ", " --[[c\n]] , ", ",--[[c\n]] "];
@@ -163,10 +165,9 @@ describe("a comment's text is never read as the code word it ends in (I-4791)", 
   });
 
   test("and the code after it runs", (context) => {
-    returnsAsLuau(
-      TEXTS.flatMap((text, i) => written(text).filter((_, j) => (i + j) % 4 === 0)).flatMap((body) => [body, `c = true\n${body}`]),
-      context,
-    );
+    const bodies = TEXTS.flatMap((text, i) => written(text).filter((_, j) => (i + j) % 4 === 0));
+    expectExtents(bodies);
+    returnsAsLuau(bodies.flatMap((body) => [body, `c = true\n${body}`]), context);
   });
 
   test("and a `--` in a string is no comment", () => {

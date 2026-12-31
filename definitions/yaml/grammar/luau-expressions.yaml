@@ -469,7 +469,7 @@ repository:
     stopBefore:
       - '{{BEAT}}'
       - ^
-      - '{{LUAU_SPACE_AFTER_VALUE}}'
+      - '{{WS}}'
       - '[,;)\]}]'
       - '{{LUAU_GLUED_KEYWORD}}'
 
@@ -707,7 +707,7 @@ repository:
   # lookaround: LuauVariable reads a name that no call follows.
   LuauFunctionCall:
     begin: (?<#LuauStdLibFunctions|#LuauFunctionName>{{LUAU_IDENTIFIER}}){{#ExtraWhitespace}}?(?={{LUAU_FUNCTION_CALL_START}})
-    patterns: [LuauGenericsInstantiation, LuauFunctionCallParameters, LuauString, LuauTable, LuauArgumentSpace]
+    patterns: [LuauGenericsInstantiation, LuauFunctionCallParameters, LuauString, LuauTable]
     applyEndPatternLast: true
     stopBefore:
       - '{{BEAT}}'

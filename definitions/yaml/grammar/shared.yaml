@@ -1064,14 +1064,14 @@ variables:
     - $
     - .
 
-  # lookaround: as LUAU_VALUE_OPERATOR_AHEAD, after a value that a `(` calls too. After any other value a `(` begins the next statement.
+  # lookaround: as LUAU_VALUE_OPERATOR_AHEAD, after a value that `LuauParenthetical` goes on with as a call. After any other value a `(` begins the next statement.
   LUAU_CALLABLE_OPERATOR_AHEAD:
-    - '{{#OptionalWhitespace}}(?={{LUAU_CALL_OR_OPERATOR_START}})'
+    - '{{#OptionalWhitespace}}(?={{LUAU_PAREN_OR_OPERATOR_START}})'
     - (?={{LUAU_LINE_END_OR_CHARACTER}})
 
-  # lookaround: `LuauFunctionCallParameters`, `LuauString`, `LuauTable` and `LuauParenthetical` read an argument; one glued to the value leaves no whitespace to take.
-  LUAU_CALL_OR_OPERATOR_START:
-    - (?<={{WS}}){{LUAU_FUNCTION_CALL_START}}
+  # lookaround: a `(` glued to the value leaves no whitespace to take, and `LuauFunctionCallParameters` reads it.
+  LUAU_PAREN_OR_OPERATOR_START:
+    - (?<={{WS}})[(]
     - '{{LUAU_VALUE_OPERATOR_AHEAD_LOOKAHEAD}}'
 
   # lookaround: LuauArithmeticOperation, LuauCompareOperation and the other
@@ -2149,8 +2149,21 @@ variables:
 
   LUAU_CALL_OR_MEMBER_START:
     - '{{LUAU_ARGUMENT_OPENER}}'
+    - '{{LUAU_MEMBER_OR_METHOD_START}}'
+
+  LUAU_MEMBER_OR_METHOD_START:
     - '{{LUAU_SHARED_PROPERTY_CHAIN_START}}'
     - '{{LUAU_CALL_TO_NAMED_METHOD}}'
+
+  LUAU_ARM_MARK_BEHIND:
+    - '[|]'
+    - =>
+
+  # lookaround: in an alternator's arm `LuauBlockBody` reads a string or a table after a finished call and a space as the arm's next value (`cycle | x = roll(6) "You rolled." end`). Only the arm's mark, earlier on the line, tells the arm from a function's body, since the statement's own rule is open there and an arm has no rules of its own.
+  LUAU_NOT_AFTER_ARM_MARK: (?<!{{LUAU_ARM_MARK_BEHIND}}[^\n]*)
+
+  # lookaround: `LuauString` and `LuauTable` read the argument. A value that cannot be called takes none.
+  LUAU_ARGUMENT_AFTER_SPACE: (?={{WS}}*{{LUAU_ARGUMENT_OPENER}})(?!{{AFTER_LUAU_UNCALLABLE_VALUE}}){{LUAU_NOT_AFTER_ARM_MARK}}
 
   # lookaround: read only in lookbehinds, with no lookaround of its own. A string or a table that calls the value before it.
   LUAU_CALLED_ARGUMENT_BEHIND: '[\w)\]}"''`]{{WS}}*{{LUAU_LONG_BRACKET_ON_LINE_BEHIND}}*{{LUAU_BARE_ARGUMENT_BEHIND}}'
@@ -2170,7 +2183,8 @@ variables:
   LUAU_ARGUMENT_BEFORE_PAREN: (?={{WS}}*[(]){{AFTER_LUAU_CALLED_ARGUMENT}}
 
   LUAU_VALUE_GOES_ON_PAST_SPACE:
-    - '{{WS}}*{{LUAU_CALL_OR_MEMBER_START}}'
+    - '{{WS}}*{{LUAU_MEMBER_OR_METHOD_START}}'
+    - '{{LUAU_ARGUMENT_AFTER_SPACE}}'
     - '{{LUAU_ARGUMENT_BEFORE_PAREN}}'
 
   # lookaround: `LuauChainedPropertyAccess`, `LuauChainedFunctionCall` and `LuauArgumentSpace` read the whitespace before a member or a call's argument, which belong to the value before it; an end is tried before those patterns, so it leaves that whitespace to them. Any other whitespace after a value is the enclosing rules'.
