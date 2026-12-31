@@ -3,7 +3,7 @@ import type { ImageInstruction } from "../../../core/types/Instruction";
 import type { Instructions } from "../../../core/types/Instructions";
 import { ownEntry, setOwnEntry } from "../../../core/utils/ownEntry";
 import type { Element } from "../classes/helpers/Element";
-import { WriteImageMessage, type LineAnimation, type WriteImageInstruction } from "../classes/messages/WriteImageMessage";
+import { WriteImageMessage, type LineAnimation, type WriteImageInstruction, type WriteImageParams } from "../classes/messages/WriteImageMessage";
 import type { BeatComposer } from "../compose/BeatComposer";
 import type { BeatMotions } from "../compose/BeatMotions";
 import type { BeatWait } from "../compose/Composition";
@@ -23,6 +23,7 @@ import { pictureLineAnimations, pictureWriteLength, type AnimationContext } from
 import type { LiveClears } from "../utils/liveClears";
 import { recordPictures, shownPicture } from "../utils/pictureRecords";
 import { hidesPicture, nextPictureView, onlyAnimates, pictureHide, pictureParts, pictureShown, type PictureView } from "../utils/pictureSequence";
+import { redirects, resolveTravels, travelStart, type WrittenTravel } from "../utils/pictureTravels";
 import type { ImagePort } from "./ImagePort";
 import { SentPictures, type PictureRequest } from "./SentPictures";
 
@@ -111,6 +112,8 @@ interface PictureDraw extends Pick<PictureWriteOptions, "beat" | "sent"> {
   later: LaterArrivals<Element>;
   exits: boolean;
 }
+
+type PictureInstructions = Pick<WriteImageParams, "instructions" | "travels">;
 
 type PictureContent = NonNullable<WriteImageInstruction["content"]>;
 
@@ -291,11 +294,11 @@ export class ImageChannel {
   }
 
   predict(assets: string[], speaker?: string, morph?: string): WriteImageInstruction["content"] | undefined {
-    return this.resolve([{ control: "show", assets, speaker, morph }], true)[0]?.content;
+    return this.resolve([{ control: "show", assets, speaker, morph }], true).instructions[0]?.content;
   }
 
   effectScale(event: ImageInstruction): number {
-    const out = this.resolve([event], true)[0];
+    const out = this.resolve([event], true).instructions[0];
     const lineAnimations = out?.targetAnimations ?? [];
     const arms = [...new Set(lineAnimations.flatMap(({ arm }) => (arm == null ? [] : [arm])))];
     return arms.reduce(
@@ -312,7 +315,7 @@ export class ImageChannel {
   showing(): { target: string; content: NonNullable<WriteImageInstruction["content"]>; at?: string }[] {
     return Object.entries(this._state.image ?? {}).flatMap(([target, events]) => {
       const shown = shownPicture(events);
-      const content = shown ? this.resolve([shown], true)[0]?.content : undefined;
+      const content = shown ? this.resolve([shown], true).instructions[0]?.content : undefined;
       return content ? [{ target, content, ...(shown?.at ? { at: shown.at } : {}) }] : [];
     });
   }
@@ -404,8 +407,10 @@ export class ImageChannel {
     view: PictureView = { picture: false },
     elementName?: string,
     revealLayer = true,
-  ): WriteImageInstruction[] {
+  ): PictureInstructions {
     const instructions: WriteImageInstruction[] = [];
+    const written: WrittenTravel[] = [];
+    let stretch = 0;
     for (const e of sequence) {
       const before = instant || e.control !== "show" ? undefined : view.show;
       const shown = before?.assets?.map((asset) => ({ asset, pick: this._parts.pictures.imagePick(before, asset) }));
@@ -414,10 +419,18 @@ export class ImageChannel {
       const out: WriteImageInstruction = { control: e.control };
       if (e.control === "animate" && e.to && view.picture && !e.assets?.length) {
         const destination = instant ? framing : this._parts.pictures.getFraming(e.to);
-        out.travel = {
-          ...(destination ? { framing: destination } : {}),
-          timing: this._parts.pictures.getTravelTiming(e, instant),
-        };
+        written.push({
+          travel: {
+            instruction: instructions.length,
+            ...(destination ? { framing: destination } : {}),
+            timing: this._parts.pictures.getTravelTiming(e, instant),
+          },
+          start: instant ? 0 : travelStart(e),
+          lasts: !instant && (e.over ?? 0) > 0,
+          stretch,
+        });
+      } else if (!redirects(e)) {
+        stretch += 1;
       }
       const plays = pictureLineAnimations(this._port.context() as AnimationContext, e, instant, { layerElementName: elementName, revealLayer });
       const targetAnimations: LineAnimation[] = plays.targetAnimations;
@@ -445,7 +458,7 @@ export class ImageChannel {
       }
       instructions.push(out);
     }
-    return instructions;
+    return { instructions, ...(written.length > 0 ? { travels: resolveTravels(written) } : {}) };
   }
 
   protected content(e: ImageInstruction, assets: string[], shown: ShownPicture[] | undefined): PictureContent {
@@ -704,9 +717,11 @@ export class ImageChannel {
     let partView = view;
     return parts.map((part) => {
       const at = part.startsWithLine ? time : this._parts.motions.wordsTime(time);
+      const { instructions, ...travels } = this.resolve(part.sequence, instant, partView, elementName, revealLayer);
       const request = WriteImageMessage.type.request({
         target,
-        instructions: later.into(part.sequence, this.resolve(part.sequence, instant, partView, elementName, revealLayer)),
+        instructions: later.into(part.sequence, instructions),
+        ...travels,
         instant,
         ...(at != null ? { time: at } : {}),
         ...(part.startsWithLine ? { startsWithLine: true as const } : {}),
@@ -735,11 +750,11 @@ export class ImageChannel {
       this._parts.motions.notePicture(writing, () =>
         WriteImageMessage.type.request({
           target,
-          instructions: sequence ? this.resolve(sequence, true, view, elementName, revealLayer) : [],
+          ...(sequence ? this.resolve(sequence, true, view, elementName, revealLayer) : { instructions: [] }),
           instant: true,
         }),
         {
-          length: Math.max(0, ...requests.map(({ params }) => pictureWriteLength(params.instructions))),
+          length: Math.max(0, ...requests.map(({ params }) => pictureWriteLength(params))),
           replaces: !onlyAnimates(sequence),
         },
       );
@@ -789,7 +804,7 @@ export class ImageChannel {
     }
     this._parts.composer.noteContent("image", [targetEl], true);
     this._parts.composer.flush();
-    this.redrawOne(target, targetEl, left ? this.resolve(left, true, view, targetEl.name) : []);
+    this.redrawOne(target, targetEl, left ? this.resolve(left, true, view, targetEl.name) : { instructions: [] });
   }
 
   protected redrawFading(target: string, element: Element, picture: ImageInstruction): void {
@@ -797,8 +812,8 @@ export class ImageChannel {
     this.redrawOne(target, element, this.resolve([picture], true, undefined, element.name, false));
   }
 
-  protected redrawOne(target: string, { id }: Element, instructions: WriteImageInstruction[]): void {
-    void this._port.emitSettled(WriteImageMessage.type.request({ target, instructions, instant: true, elements: [id] }));
+  protected redrawOne(target: string, { id }: Element, picture: PictureInstructions): void {
+    void this._port.emitSettled(WriteImageMessage.type.request({ target, ...picture, instant: true, elements: [id] }));
   }
 
   async clear(target: string) {
@@ -914,7 +929,7 @@ export class ImageChannel {
   }
 
   styleInstructions(element: Element, picture: string, before: ImageState[], instant: boolean): WriteImageInstruction[] {
-    return this.resolve([{ control: "show", assets: [picture], speaker: "" }], instant, this.viewAfter(before), element.name, false);
+    return this.resolve([{ control: "show", assets: [picture], speaker: "" }], instant, this.viewAfter(before), element.name, false).instructions;
   }
 
   async writeStyle(

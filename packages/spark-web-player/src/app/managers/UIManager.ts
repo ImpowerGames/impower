@@ -95,6 +95,7 @@ import {
   type LayeredPicture,
   type MorphImageContent,
   pictureStyleValue,
+  type PictureTravel,
   type WriteImageInstruction,
   WriteImageMessage,
   type WriteImageParams,
@@ -449,11 +450,8 @@ function touchedLeafOwners(
   return from ? leafOwners(from, overlay, isLeaf).slice(1) : [];
 }
 
-function movesPicture(instruction: WriteImageInstruction): boolean {
-  if (!instruction.travel) {
-    return false;
-  }
-  const { delay = 0, duration = 0 } = getEffectTiming(instruction.travel.timing);
+function movesPicture({ timing }: PictureTravel): boolean {
+  const { delay = 0, duration = 0 } = getEffectTiming(timing);
   return Number(delay) > 0 || Number(duration) > 0;
 }
 
@@ -583,22 +581,22 @@ function drawsPicture(instruction: WriteImageInstruction): boolean {
   return instruction.control !== "hide" && !!content && !content.video && (!!content.morph || (content.pictures?.length ?? 0) > 0);
 }
 
-function standsStill({ control, content, targetAnimations, travel }: WriteImageInstruction): boolean {
+function standsStill({ control, content, targetAnimations }: WriteImageInstruction): boolean {
   return (
     control === "show" &&
-    !travel &&
     !content?.video &&
     [...(targetAnimations ?? []), ...(content?.enterAnimations ?? []), ...(content?.previousHideAnimations ?? [])].every(instantAnimation)
   );
 }
 
-function imageSignature(instructions: WriteImageInstruction[]): string {
-  const sig = JSON.stringify(
+function imageSignature(instructions: WriteImageInstruction[], travels: readonly PictureTravel[] = []): string {
+  const drawn = JSON.stringify(
     instructions.every(standsStill)
       ? instructions.map(({ content, ...rest }) => ({ ...rest, content: content?.morph ? { ...content, morph: { ...content.morph, epoch: undefined } } : content }))
       : instructions,
   );
-  if (!instructions.some(movesPicture)) {
+  const sig = travels.length > 0 ? `${drawn}#${JSON.stringify(travels)}` : drawn;
+  if (!travels.some(movesPicture)) {
     return sig;
   }
   travelWrites += 1;
@@ -2933,6 +2931,7 @@ export default class UIManager extends Manager {
     page: BatchPage | undefined,
     ops: readonly IMessage[],
     elements?: string[],
+    travels: readonly PictureTravel[] = [],
   ): { zoom: number; scale: number } {
     const known = this._reaches.get(instruction);
     if (known) {
@@ -2942,9 +2941,11 @@ export default class UIManager extends Manager {
     const ahead = content ? this._drawAhead.reachOf(target, content.background) : undefined;
     const at = instructions.indexOf(instruction);
     const next = instructions.findIndex((other, index) => index > at && !!other.content);
-    const shown = at < 0 ? [instruction] : instructions.slice(at, next < 0 ? undefined : next);
+    const end = next < 0 ? instructions.length : next;
+    const shown = at < 0 ? [instruction] : instructions.slice(at, end);
+    const reached = travels.filter((travel) => travel.instruction >= at && travel.instruction < end);
     const reach = {
-      zoom: Math.max(1, ahead?.zoom ?? 1, ...shown.flatMap((each) => [each.framing?.zoom ?? 1, each.travel?.framing?.zoom ?? 1])),
+      zoom: Math.max(1, ahead?.zoom ?? 1, ...[...shown, ...reached].map(({ framing }) => framing?.zoom ?? 1)),
       scale: Math.max(
         1,
         ahead?.scale ?? 1,
@@ -3032,10 +3033,10 @@ export default class UIManager extends Manager {
     const srcs = new Set<string>();
     const prepared: WriteImageInstruction[] = [];
     const later = new Set<MorphLayer>();
-    const stagePrepared = ({ target, elements, instructions }: Pick<WriteImageParams, "target" | "elements" | "instructions">, waits = false) => {
+    const stagePrepared = ({ target, elements, instructions, travels }: Pick<WriteImageParams, "target" | "elements" | "instructions" | "travels">, waits = false) => {
       for (const instruction of instructions.filter(drawsPicture)) {
         const content = instruction.content!;
-        const reach = this.pictureReach(target, instruction, instructions, page, all, elements);
+        const reach = this.pictureReach(target, instruction, instructions, page, all, elements, travels);
         const entries = this.stagedSlots(target, elements, page).flatMap((slots) => this.stageLayers(content, slots, reach));
         if (entries.length === 0) {
           continue;
@@ -3074,11 +3075,11 @@ export default class UIManager extends Manager {
     }
     const staged = new Set<string>();
     const stageWaiting = (write: RequestMessage<string, WriteImageParams>) => {
-      const { target, elements, instructions } = write.params;
+      const { target, elements, instructions, travels } = write.params;
       for (const instruction of instructions.filter(drawsPicture)) {
         const content = instruction.content!;
         const picture = pictureKey(target, content);
-        const reach = this.pictureReach(target, instruction, instructions, page, all, elements);
+        const reach = this.pictureReach(target, instruction, instructions, page, all, elements, travels);
         const key = `${picture}|${reach.zoom}|${reach.scale}`;
         if (staged.has(key)) {
           continue;
@@ -4324,7 +4325,7 @@ export default class UIManager extends Manager {
       const sig =
         kind === WriteTextMessage.type
           ? JSON.stringify(p.instructions)
-          : imageSignature(p.instructions);
+          : imageSignature(p.instructions, (p as WriteImageParams).travels);
       const fxSig =
         kind === WriteTextMessage.type && p.textEffects
           ? JSON.stringify(p.textEffects)
@@ -4850,6 +4851,7 @@ export default class UIManager extends Manager {
         params.bends,
         params.settles,
         params.returns,
+        params.travels,
       );
       return WriteImageMessage.type.result(params.target);
     }
@@ -6052,13 +6054,14 @@ export default class UIManager extends Manager {
     bends?: boolean,
     settles?: boolean,
     returns?: readonly string[],
+    travels: readonly PictureTravel[] = [],
   ) {
     const targetEls = this.writeTargets(target, elements);
     if (settles) {
       targetEls.forEach(endLayerSteps);
     }
     const drawnBefore = targetEls.filter((el) => this._staleImageTargets.delete(el));
-    const sig = imageSignature(instructions);
+    const sig = imageSignature(instructions, travels);
     const leftover = leftoverPictures(instructions, drawnBefore, (el) =>
       this.pictureTargets(el).flatMap(({ els }) => els),
     );
@@ -6124,7 +6127,7 @@ export default class UIManager extends Manager {
         }
         continue;
       }
-      for (const instruction of instructions) {
+      for (const [i, instruction] of instructions.entries()) {
         const written = nextStep(instruction);
         const { player: after, pictures: pictureEls } = written;
         const together =
@@ -6159,10 +6162,10 @@ export default class UIManager extends Manager {
         }
         const content = instruction.content;
         if (!content) {
-          const travel = instruction.travel;
+          const travel = travels.find((each) => each.instruction === i);
           if (travel) {
             const timing = { ...travel.timing, fill: "backwards" as const };
-            const mover = movesPicture(instruction)
+            const mover = movesPicture(travel)
               ? new AnimationPlayer(this._theme, this._hold)
               : undefined;
             if (mover) {
@@ -6174,20 +6177,20 @@ export default class UIManager extends Manager {
                 const animation = mover.addKeyframes(pictureEl, [], timing);
                 const start = scheduleTravel(
                   pictureEl,
-                  travel.framing,
+                  travel,
                   { animation, drop: () => mover.remove(animation) },
-                  instructions,
+                  travels,
                 );
                 starting.push({ pictureEl, animation, start });
                 continue;
               }
-              travelPicture(pictureEl, travel.framing, (keyframes) => {
+              travelPicture(pictureEl, travel, (keyframes) => {
                 if (!mover) {
                   return undefined;
                 }
                 const animation = mover.addKeyframes(pictureEl, keyframes, timing);
                 return { animation, drop: () => mover.remove(animation) };
-              }, instructions);
+              }, travels);
             }
           }
           if (instruction.control === "show") {
@@ -6326,7 +6329,7 @@ export default class UIManager extends Manager {
                 morphGroup,
                 pictures,
                 false,
-                { reach: this.pictureReach(target, instruction, instructions, this.batchPage(), this._batchOps, elements) },
+                { reach: this.pictureReach(target, instruction, instructions, this.batchPage(), this._batchOps, elements, travels) },
               );
             } else if (
               this.morphs &&
@@ -6343,6 +6346,7 @@ export default class UIManager extends Manager {
                   this.batchPage(),
                   this._batchOps,
                   elements,
+                  travels,
                 );
                 if (parseImageSlice(readElementImageSlice(newSpanEl))) {
                   mountPicture(

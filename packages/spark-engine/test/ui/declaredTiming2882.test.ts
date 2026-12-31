@@ -2,6 +2,7 @@ import { describe, expect, it } from "vitest";
 import { type File } from "@impower/sparkdown/src/compiler/types";
 import { createHarness, flushMicrotasks } from "./harness/uiTestHarness";
 import { partsOf } from "../harness/markedParts";
+import { withTravels } from "./harness/pictureTravels";
 
 const ASSETS: File[] = [
   { uri: "inmemory:///bg.png", type: "image", name: "bg", ext: "png", src: "/file:/proj/bg.png?v=1" },
@@ -63,7 +64,7 @@ async function played(content: string, target: string) {
     .filter((m: any) => m?.method === "ui/write-image" && m.params?.target === target)
     .at(-1)?.params;
   const letters = Object.values(beat.text ?? {}).flat() as { text?: string; after?: number }[];
-  return { letters, instruction: write?.instructions.at(-1) };
+  return { letters, instruction: withTravels(write ?? {}).instructions.at(-1) as any };
 }
 
 const line = async (directive: string) => {

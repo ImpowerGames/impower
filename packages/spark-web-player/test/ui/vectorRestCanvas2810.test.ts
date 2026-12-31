@@ -311,8 +311,9 @@ describe("a vector picture's rest pose is drawn on a canvas before its beat fire
         ...show("backdrop", "dusk", ["/src/dusk.svg"], { framing: { x: 0.5, y: 0.5, zoom: 2 }, enter: grow }),
         instructions: [
           { ...show("backdrop", "dusk", ["/src/dusk.svg"], { framing: { x: 0.5, y: 0.5, zoom: 2 }, enter: grow }).instructions[0]!, targetAnimations: [lift] },
-          { control: "animate", travel: { framing: { x: 0.5, y: 0.5, zoom: 3 }, timing: { delay: "0s", duration: "2s", easing: "linear" } } },
+          { control: "animate" },
         ],
+        travels: [{ instruction: 1, framing: { x: 0.5, y: 0.5, zoom: 3 }, timing: { delay: "0s", duration: "2s", easing: "linear" } }],
       },
     ]);
     await until(() => t.rasters.length === 1, "the raster");
@@ -645,7 +646,8 @@ describe("a later beat that redraws a shown picture keeps it shown until the new
         {
           target: "sigil",
           instant: false,
-          instructions: [{ control: "animate", travel: { framing: { x: 0.5, y: 0.5, zoom: 2 }, timing: { delay: "0s", duration: "1s", easing: "linear" } } }],
+          instructions: [{ control: "animate" }],
+          travels: [{ instruction: 0, framing: { x: 0.5, y: 0.5, zoom: 2 }, timing: { delay: "0s", duration: "1s", easing: "linear" } }],
         } as never,
       ],
       92,
@@ -700,7 +702,8 @@ describe("a beat that frames or moves a shown picture at the same zoom fires wit
     const style = canvas.parentElement!.getAttribute("style");
     const before = [canvas.width, canvas.height];
     const reframe = show("badge", "emblem", ["/src/emblem.svg"], { framing: { x: 0, y: 0.5, zoom: 1 } });
-    reframe.instructions.push({ control: "animate", travel: { framing: { x: 1, y: 0.5, zoom: 2 }, timing: { delay: "0s", duration: "2s", easing: "linear" } } } as never);
+    reframe.instructions.push({ control: "animate" });
+    reframe.travels = [{ instruction: 1, framing: { x: 1, y: 0.5, zoom: 2 }, timing: { delay: "0s", duration: "2s", easing: "linear" } }];
     t.beat([reframe], 146);
     await until(() => t.rasters.length === 2, "the raster at the fixed size for the move's zoom");
     await flushMicrotasks(20);
@@ -725,7 +728,8 @@ describe("a beat that frames or moves a shown picture at the same zoom fires wit
         {
           target: "badge",
           instant: false,
-          instructions: [{ control: "animate", travel: { framing: { x: 0, y: 0.5, zoom: 1 }, timing: { delay: "0s", duration: "1s", easing: "linear" } } }],
+          instructions: [{ control: "animate" }],
+          travels: [{ instruction: 0, framing: { x: 0, y: 0.5, zoom: 1 }, timing: { delay: "0s", duration: "1s", easing: "linear" } }],
         } as never,
       ],
       150,
@@ -739,7 +743,8 @@ describe("a beat that frames or moves a shown picture at the same zoom fires wit
     async (duration) => {
       const t = await setup({ holdRasters: true });
       const write = show("badge", "emblem", ["/src/emblem.svg"]);
-      write.instructions.push({ control: "animate", travel: { timing: { delay: "0s", duration, easing: "linear" } } } as never);
+      write.instructions.push({ control: "animate" });
+      write.travels = [{ instruction: 1, timing: { delay: "0s", duration, easing: "linear" } }];
       t.beat([write], 164);
       await until(() => t.rasters.length > 0, "the first raster");
       await flushMicrotasks(20);
@@ -1330,7 +1335,8 @@ describe("a beat waits for its pictures without touching the shown stage (#2837)
         {
           target: "sigil",
           instant: false,
-          instructions: [{ control: "animate", travel: { framing: { x: 0.5, y: 0.5, zoom: 2 }, timing: { delay: "0s", duration: "1s", easing: "linear" } } }],
+          instructions: [{ control: "animate" }],
+          travels: [{ instruction: 0, framing: { x: 0.5, y: 0.5, zoom: 2 }, timing: { delay: "0s", duration: "1s", easing: "linear" } }],
         } as never,
       ],
       182,

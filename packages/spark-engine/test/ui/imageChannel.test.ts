@@ -5,6 +5,7 @@ import { Element } from "../../src/game/modules/ui/classes/helpers/Element";
 import { PictureResolver, type UIContext } from "../../src/game/modules/ui/media/PictureResolver";
 import { UIStateStore } from "../../src/game/modules/ui/state/UIStateStore";
 import type { ImageState } from "../../src/game/modules/ui/types/ImageState";
+import { withTravels } from "./harness/pictureTravels";
 
 const image = (name: string) => ({ $type: "image", $name: name, src: `/${name}.png` });
 
@@ -289,7 +290,7 @@ describe("pictures written to the screen", () => {
     expect(t.log).toEqual([]);
     await t.images.write("backdrop", [show("sky")], true);
     await t.images.write("backdrop", [{ control: "animate", to: "left", over: 2 }]);
-    expect(t.requests.at(-1).instructions[0].travel).toMatchObject({ framing: { x: 0.25, y: 0.5, zoom: 2 }, timing: { duration: "2s" } });
+    expect(withTravels(t.requests.at(-1)).instructions[0]!.travel).toMatchObject({ framing: { x: 0.25, y: 0.5, zoom: 2 }, timing: { duration: "2s" } });
     expect(t.images.shown("backdrop")).toEqual({ assets: ["sky"], at: "left" });
     expect(t.log).toContain("follow backdrop");
   });
