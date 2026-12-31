@@ -3,6 +3,7 @@ import { bakeMorphArtifact } from "../../src/morph/bake";
 import type { MorphArtifact } from "../../src/morph/types";
 import { parse } from "../../src/txml/txml";
 import { blink, CLOSED, EYEBALL, LOWER_OPEN, portrait, shiftPath, UPPER_OPEN } from "./fixtures";
+import { bakedDiagnostics } from "./bakedDiagnostics";
 
 type Layout = "none" | "one" | "pair" | "pair-and-lone" | "three" | "stroke" | "percent" | "text";
 
@@ -136,7 +137,7 @@ describe("the rest outline of a rest no keyframe names", () => {
     const artifact = bakeMorphArtifact({ source, selection: {}, recipes: [recipe], key: `${row.clips}-${row.rest}-${row.left}-${row.right}` });
     if (row.expect !== "live") {
       expect(artifact.status).toBe("static");
-      const errors = artifact.diagnostics.filter((d) => d.severity === "error");
+      const errors = bakedDiagnostics(artifact).filter((d) => d.severity === "error");
       expect(errors).toEqual([expect.objectContaining({ code: row.expect.code })]);
       expect(errors[0]!.message).toContain("rest pose");
       return;
@@ -178,8 +179,8 @@ describe("the rest outline of a rest no keyframe names", () => {
   test("one compound target drawing both eyes, with lids around only one, bakes static naming the target", () => {
     const artifact = compoundBake(lash("left", UPPER_OPEN) + lash("left", LOWER_OPEN));
     expect(artifact.status).toBe("static");
-    expect(artifact.diagnostics).toEqual([expect.objectContaining({ code: "edge-missing", severity: "error" })]);
-    expect(artifact.diagnostics[0]!.message).toContain('"eyeballs"');
+    expect(bakedDiagnostics(artifact)).toEqual([expect.objectContaining({ code: "edge-missing", severity: "error" })]);
+    expect(bakedDiagnostics(artifact)[0]!.message).toContain('"eyeballs"');
   });
 
   test("one compound target drawing both eyes, with lids around each, plays an opening over each eye in its own mask", () => {

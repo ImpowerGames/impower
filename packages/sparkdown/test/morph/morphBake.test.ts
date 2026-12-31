@@ -5,11 +5,12 @@ import { morphFrameState } from "../../src/morph/render";
 import { parse } from "../../src/txml/txml";
 import type { MorphArtifact, MorphTransition } from "../../src/morph/types";
 import { blink, CLOSED, portrait, spreadBlink, spreadPortrait, UPPER_OPEN } from "./fixtures";
+import { bakedDiagnostics } from "./bakedDiagnostics";
 
 const bake = (svg: string, recipe = blink(), selection: Record<string, string> = {}) =>
   bakeMorphArtifact({ source: svg, selection, recipes: [recipe], key: "k1", variant: "bunny", uri: "file:///bunny.svg" });
 
-const errors = (artifact: MorphArtifact) => artifact.diagnostics.filter((d) => d.severity === "error");
+const errors = (artifact: MorphArtifact) => bakedDiagnostics(artifact).filter((d) => d.severity === "error");
 
 type Element = { tagName: string; attributes: Record<string, string>; children: unknown[] };
 const elements = (svg: string): Element[] => {
@@ -171,7 +172,7 @@ describe("a drawing's `spread` in the bake", () => {
     const node = nodeNamed(artifact, label);
     return artifact.segments[segment]!.transitions.find((t) => ("from" in t && t.from === node) || ("node" in t && t.node === node))!;
   };
-  const ignored = (artifact: MorphArtifact) => artifact.diagnostics.filter((d) => d.code === "spread-ignored");
+  const ignored = (artifact: MorphArtifact) => bakedDiagnostics(artifact).filter((d) => d.code === "spread-ignored");
   const spreadRecorded = (artifact: MorphArtifact) => artifact.segments.some((s) => "spread" in s || s.transitions.some((t) => "spread" in t));
 
   test("a morph whose drawings set no `spread`, or set `0`, bakes exactly what it bakes without the field", () => {

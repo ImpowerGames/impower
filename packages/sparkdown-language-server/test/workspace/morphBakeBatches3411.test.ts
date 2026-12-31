@@ -17,6 +17,8 @@ vi.mock("@impower/sparkdown/src/attributes", async (importOriginal) => {
   };
 });
 import { SparkdownLanguageServerWorkspace } from "../../src/classes/SparkdownLanguageServerWorkspace";
+import { wordedCode } from "@impower/sparkdown/src/compiler/diagnostics/wordedDiagnostics";
+import type { MorphBakeDiagnostic } from "@impower/sparkdown/src/morph/types";
 
 const MAIN = "file:///project/main.sd";
 const SCRIPT_A = "file:///project/a.sd";
@@ -161,7 +163,8 @@ function setup(watched: [string, any][], bake?: MorphBakeServiceOptions["bake"])
       .mocked(workspace.sendNotification)
       .mock.calls.filter(([method, params]) => method === "textDocument/publishDiagnostics" && (params as any).uri === uri)
       .map(([, params]) => (params as any).diagnostics as { code: string }[]);
-  const recorded = (key: string) => (workspace as any)._morphDiagnostics?.get(key) as { code: string }[] | undefined;
+  const recorded = (key: string) =>
+    ((workspace as any)._morphDiagnostics?.get(key) as MorphBakeDiagnostic[] | undefined)?.map((diagnostic) => ({ code: wordedCode(diagnostic) }));
   return { workspace, publishes, recorded, state, open: () => open() };
 }
 

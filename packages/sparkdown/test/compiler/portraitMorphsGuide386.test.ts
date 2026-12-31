@@ -11,6 +11,7 @@ import { MorphTimeline, morphRandom } from "../../src/morph/timeline";
 import type { MorphArtifact, MorphTiming } from "../../src/morph/types";
 import { blink, CLOSED, EYEBALL, LOWER_OPEN, maskedBlink, maskedPortrait, MASKED_VARIANTS, partnerPortrait, portrait, spreadBlink, spreadPortrait, UPPER_OPEN } from "../morph/fixtures";
 import { coded, reportText } from "../reportText";
+import { bakedDiagnostics } from "../morph/bakedDiagnostics";
 
 const GUIDE = resolve(dirname(fileURLToPath(import.meta.url)), "../../docs/guide");
 const CHAPTER = resolve(GUIDE, "PortraitMorphs.md");
@@ -353,7 +354,7 @@ describe("the portrait morphs guide chapter", () => {
 const bakeGuide = (source: string, recipe: ReturnType<typeof buildMorphRecipe>, selection: Record<string, string> = {}) =>
   bakeMorphArtifact({ source, selection, recipes: [recipe], key: "guide", variant: "guide", uri: "file:///guide.svg" });
 
-const codesOf = (artifact: MorphArtifact) => artifact.diagnostics.map((d) => [d.code, d.severity]);
+const codesOf = (artifact: MorphArtifact) => bakedDiagnostics(artifact).map((d) => [d.code, d.severity]);
 
 const shadowBlink = (partner: string[]) =>
   buildMorphRecipe("blink", {
@@ -383,8 +384,8 @@ describe("the art and warnings the portrait morphs guide teaches", () => {
     ]) {
       const artifact = bakeGuide(svg, blink());
       expect(artifact.status, svg).not.toBe("live");
-      expect(artifact.diagnostics, svg).toEqual([expect.objectContaining({ severity: "error" })]);
-      expect(artifact.diagnostics[0]!.message, svg).toContain("shows without the morph");
+      expect(bakedDiagnostics(artifact), svg).toEqual([expect.objectContaining({ severity: "error" })]);
+      expect(bakedDiagnostics(artifact)[0]!.message, svg).toContain("shows without the morph");
     }
     const text = chapter();
     expect(text).toContain("### Art the morph can read");
@@ -434,14 +435,14 @@ describe("the art and warnings the portrait morphs guide teaches", () => {
       const artifact = bakeGuide(svg, blink({ layers: { glint: { fallback: "scale" } } }));
       expect(artifact.status, attrs).toBe("live");
       expect(codesOf(artifact), attrs).toContainEqual([code, "warning"]);
-      expect(artifact.diagnostics.find((d) => d.code === code)!.message, attrs).toContain("fades instead of moving");
+      expect(bakedDiagnostics(artifact).find((d) => d.code === code)!.message, attrs).toContain("fades instead of moving");
     }
     expect(chapter()).toContain("A single shape the morph cannot follow fades instead of moving, with a warning naming its layer, while the rest of the portrait still moves");
   });
 
   test("`spread` grows and shrinks fills only, and shrinks a single contour that does not overlap itself and has no mask of its own", () => {
     const why = (label: string, spread: string) =>
-      bakeGuide(spreadPortrait(), spreadBlink({ [label]: { spread } })).diagnostics.filter((d) => d.code === "spread-ignored").map((d) => d.message);
+      bakedDiagnostics(bakeGuide(spreadPortrait(), spreadBlink({ [label]: { spread } }))).filter((d) => d.code === "spread-ignored").map((d) => d.message);
     expect(why("flat", "-1px")).toEqual([]);
     expect(why("flat", "1px")).toEqual([]);
     expect(why("stroked", "1px")).toEqual([expect.stringContaining("grows or shrinks fills only")]);

@@ -8,6 +8,7 @@ import type { MorphArtifact, MorphRecipe } from "../../src/morph/types";
 import { parse } from "../../src/txml/txml";
 import { parsePathData, shapePosition } from "@impower/spark-morph/src/index";
 import { blink, CLOSED, EYEBALL, layeredPortrait, LOWER_OPEN, PUPIL, UPPER_OPEN } from "./fixtures";
+import { bakedDiagnostics } from "./bakedDiagnostics";
 
 type Element = { tagName: string; attributes: Record<string, string>; children: unknown[] };
 const elements = (svg: string): Element[] => {
@@ -36,7 +37,7 @@ const area = (flat: number[]) => {
 const URI = "file:///bunny.svg";
 const bake = (svg: string, recipe: MorphRecipe, selection: Record<string, string> = {}) =>
   bakeMorphArtifact({ source: svg, selection, recipes: [recipe], key: "k", variant: "bunny", uri: URI });
-const codes = (artifact: MorphArtifact) => artifact.diagnostics.map((d) => d.code);
+const codes = (artifact: MorphArtifact) => bakedDiagnostics(artifact).map((d) => d.code);
 
 const art = (open: string, closed: string, extra = "") => `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 120 100">
 <path data-name="face" d="M0,0H120V100H0Z" fill="#fdb"/>
@@ -234,10 +235,10 @@ describe("morph bake: compositing and authored style", () => {
     for (const [where, svg] of Object.entries(sheets)) {
       const artifact = bake(svg, recipe());
       expect(artifact.status, where).toBe("static");
-      expect(artifact.diagnostics, where).toEqual([
+      expect(bakedDiagnostics(artifact), where).toEqual([
         expect.objectContaining({ code: "unsupported-element", severity: "error", uri: URI, variant: "bunny" }),
       ]);
-      expect(artifact.diagnostics[0]!.message, where).toContain("style sheet");
+      expect(bakedDiagnostics(artifact)[0]!.message, where).toContain("style sheet");
       expect(artifact.rest, where).toBe(filterSVGAttributes(svg, {}));
     }
     expect(bake(art(LASHES_OPEN, LASH_CLOSED), recipe()).status).toBe("live");
@@ -275,20 +276,20 @@ describe("morph bake: compositing and authored style", () => {
       const svg = art(LASHES_OPEN, LASH_CLOSED, `<path id="shut" data-name="crease" d="M0,0H5V5H0Z" style="fill:#111;${style}"/>`);
       const artifact = bake(svg, recipe());
       expect(artifact.status, what).toBe("static");
-      expect(artifact.diagnostics, what).toEqual([
+      expect(bakedDiagnostics(artifact), what).toEqual([
         expect.objectContaining({ code: "unsupported-element", severity: "error", uri: URI, variant: "bunny", layer: "crease" }),
       ]);
-      expect(artifact.diagnostics[0]!.message, what).toContain('`<path id="shut">` in layer "crease"');
-      expect(artifact.diagnostics[0]!.message, what).toContain(`(\`${named}\`)`);
+      expect(bakedDiagnostics(artifact)[0]!.message, what).toContain('`<path id="shut">` in layer "crease"');
+      expect(bakedDiagnostics(artifact)[0]!.message, what).toContain(`(\`${named}\`)`);
       expect(artifact.rest, what).toBe(filterSVGAttributes(svg, {}));
       expect(artifact.rest, what).toContain(`fill:#111;${style}`);
     }
     const stop = bake(art(LASHES_OPEN, LASH_CLOSED, '<defs><linearGradient id="g"><stop style="all:unset"/></linearGradient></defs>'), recipe());
     expect(stop.status).toBe("static");
-    expect(stop.diagnostics[0]!.message).toContain("`<stop>` has a style the bake cannot read safely");
+    expect(bakedDiagnostics(stop)[0]!.message).toContain("`<stop>` has a style the bake cannot read safely");
     const attribute = bake(art(LASHES_OPEN, LASH_CLOSED, '<g opacity="calc(.5)"/>'), recipe());
     expect(attribute.status).toBe("static");
-    expect(attribute.diagnostics[0]!.message).toContain('(`opacity="calc(.5)"`)');
+    expect(bakedDiagnostics(attribute)[0]!.message).toContain('(`opacity="calc(.5)"`)');
   });
 
   test("artwork with a transform attribute outside the grammar keeps its static render, naming the element and the attribute", () => {
@@ -296,11 +297,11 @@ describe("morph bake: compositing and authored style", () => {
       const svg = art(LASHES_OPEN, LASH_CLOSED, `<path id="shut" data-name="crease" d="M0,0H5V5H0Z" transform="${transform}"/>`);
       const artifact = bake(svg, recipe());
       expect(artifact.status, transform).toBe("static");
-      expect(artifact.diagnostics, transform).toEqual([
+      expect(bakedDiagnostics(artifact), transform).toEqual([
         expect.objectContaining({ code: "unsupported-transform", severity: "error", uri: URI, variant: "bunny", layer: "crease" }),
       ]);
-      expect(artifact.diagnostics[0]!.message, transform).toContain('`<path id="shut">` in layer "crease" has a `transform` attribute');
-      expect(artifact.diagnostics[0]!.message, transform).toContain(`(\`${transform}\`)`);
+      expect(bakedDiagnostics(artifact)[0]!.message, transform).toContain('`<path id="shut">` in layer "crease" has a `transform` attribute');
+      expect(bakedDiagnostics(artifact)[0]!.message, transform).toContain(`(\`${transform}\`)`);
       expect(artifact.rest, transform).toBe(filterSVGAttributes(svg, {}));
     }
     const valid = bake(art(LASHES_OPEN, LASH_CLOSED, '<path data-name="crease" d="M0,0H5V5H0Z" transform="translate(5, 0) scale(2)"/>'), recipe());
@@ -400,10 +401,10 @@ describe("morph bake: compositing and authored style", () => {
     ] as const) {
       const artifact = bake(art(LASHES_OPEN + shape, LASH_CLOSED), recipe({ fallback: "scale" }));
       expect(artifact.status, shape).toBe("live");
-      expect(artifact.diagnostics, shape).toEqual([
+      expect(bakedDiagnostics(artifact), shape).toEqual([
         expect.objectContaining({ code: "unsupported-element", severity: "warning", layer: "glint" }),
       ]);
-      expect(artifact.diagnostics[0]!.message, shape).toContain(named);
+      expect(bakedDiagnostics(artifact)[0]!.message, shape).toContain(named);
       const transitions = artifact.segments[0]!.transitions;
       expect(transitions.some((t) => t.kind === "scale"), shape).toBe(false);
       const glint = elements(artifact.parts.find((p) => p.kind === "live")!.svg).find((e) => e.attributes["data-name"] === "glint")!;
@@ -411,7 +412,7 @@ describe("morph bake: compositing and authored style", () => {
     }
     const restyled = bake(art(lash(UPPER_OPEN, "eyelash_left", ' style="d:none"') + lash(LOWER_OPEN), LASH_CLOSED), recipe());
     expect(codes(restyled)).toContain("unsupported-element");
-    expect(restyled.diagnostics.find((d) => d.code === "unsupported-element")!.message).toContain("style `d:");
+    expect(bakedDiagnostics(restyled).find((d) => d.code === "unsupported-element")!.message).toContain("style `d:");
   });
 
   test("a drawing moved by a CSS transform the bake cannot follow fades instead of moving", () => {
@@ -509,7 +510,7 @@ describe("morph bake: policies", () => {
     const blobs = art(`<path data-name="mark" d="M0,0H10V10H0Z"/>`, `<path data-name="mark" d="M0,0L12,0L12,12L6,16L0,12Z"/>`);
     const artifact = bake(blobs, recipe({ method: "match" }));
     expect(artifact.status).toBe("live");
-    expect(artifact.diagnostics).toEqual([
+    expect(bakedDiagnostics(artifact)).toEqual([
       expect.objectContaining({ code: "method-failed", severity: "warning", uri: URI, layer: "mark" }),
     ]);
     expect(artifact.segments[0]!.transitions.map((t) => t.kind)).toEqual(["fade", "fade"]);
@@ -527,8 +528,8 @@ describe("morph bake: policies", () => {
   test("compound drawings with different subpath counts fail their method", () => {
     const compound = art(`<path data-name="mark" d="M0,0H10V10H0Z M20,0H30V10H20Z"/>`, `<path data-name="mark" d="M0,0H10V10H0Z"/>`);
     const artifact = bake(compound, recipe({ method: "trace" }));
-    expect(artifact.diagnostics[0]).toMatchObject({ code: "method-failed" });
-    expect(artifact.diagnostics[0]!.message).toContain("subpath-count");
+    expect(bakedDiagnostics(artifact)[0]).toMatchObject({ code: "method-failed" });
+    expect(bakedDiagnostics(artifact)[0]!.message).toContain("subpath-count");
   });
 
   test("unequal counts with neither side single do not pair, and warn once for both directions", () => {
@@ -555,7 +556,7 @@ describe("morph bake: apertures that cannot be built", () => {
   test("a clip none of whose accepted edges the artwork draws is reported on its first edge", () => {
     const artifact = bake(art(ball + LASHES_OPEN, LASH_CLOSED), clip(["missing-edge", "eyelash_right"], ["eyeball"]));
     expect(artifact.status).toBe("static");
-    expect(artifact.diagnostics).toEqual([expect.objectContaining({ code: "edge-missing", layer: "missing-edge", uri: URI })]);
+    expect(bakedDiagnostics(artifact)).toEqual([expect.objectContaining({ code: "edge-missing", layer: "missing-edge", uri: URI })]);
   });
 
   test("an accepted edge the artwork does not draw is no obstacle when the drawn ones form the aperture", () => {
@@ -607,8 +608,8 @@ describe("morph bake: apertures that cannot be built", () => {
 </svg>`;
     const artifact = bake(svg, recipe());
     expect(artifact.status).toBe("static");
-    expect(artifact.diagnostics).toEqual([expect.objectContaining({ code: "unsupported-element", severity: "error", uri: URI })]);
-    expect(artifact.diagnostics[0]!.message).toContain("split it between parts");
+    expect(bakedDiagnostics(artifact)).toEqual([expect.objectContaining({ code: "unsupported-element", severity: "error", uri: URI })]);
+    expect(bakedDiagnostics(artifact)[0]!.message).toContain("split it between parts");
   });
 
   test("a reference to moving art from another part keeps the variant static", () => {
@@ -619,7 +620,7 @@ describe("morph bake: apertures that cannot be built", () => {
     const artifact = bake(svg, recipe());
     expect(artifact.status).toBe("static");
     expect(codes(artifact)).toEqual(["unsupported-element"]);
-    expect(artifact.diagnostics[0]!.message).toContain("standing still");
+    expect(bakedDiagnostics(artifact)[0]!.message).toContain("standing still");
   });
 
   test("a moving drawing reached through a kept group's clip path keeps the variant static", () => {
@@ -632,7 +633,7 @@ describe("morph bake: apertures that cannot be built", () => {
     const artifact = bake(throughGroup, recipe());
     expect(artifact.status).toBe("static");
     expect(codes(artifact)).toEqual(["unsupported-element"]);
-    expect(artifact.diagnostics[0]!.message).toContain("standing still");
+    expect(bakedDiagnostics(artifact)[0]!.message).toContain("standing still");
   });
 
   test("a reference to a drawing that moves on a carrier keeps the variant static", () => {
@@ -645,7 +646,7 @@ describe("morph bake: apertures that cannot be built", () => {
     const artifact = bake(svg, recipe({ fallback: "scale", layers: { copy: { blend: "cut" } } }));
     expect(artifact.status).toBe("static");
     expect(codes(artifact)).toEqual(["unsupported-element"]);
-    expect(artifact.diagnostics[0]!.message).toContain("cannot follow");
+    expect(bakedDiagnostics(artifact)[0]!.message).toContain("cannot follow");
     const plain = bake(svg.replace(`<use data-name="copy" href="#dot" x="100"/>`, ""), recipe({ fallback: "scale" }));
     expect(codes(plain)).toEqual([]);
     expect(plain.status).toBe("live");
@@ -687,7 +688,7 @@ describe("morph bake: apertures that cannot be built", () => {
 
   test("a missing referenced resource is reported on the artwork", () => {
     const artifact = bake(art(lash(UPPER_OPEN, "eyelash_left", ` stroke="url(#gone)"`) + lash(LOWER_OPEN), LASH_CLOSED), recipe());
-    expect(artifact.diagnostics).toEqual([expect.objectContaining({ code: "resource-missing", uri: URI })]);
+    expect(bakedDiagnostics(artifact)).toEqual([expect.objectContaining({ code: "resource-missing", uri: URI })]);
   });
 });
 

@@ -12,6 +12,7 @@ import { morphEasingJumps } from "../../src/morph/easing";
 import { buildMorphRecipe, parseMorphRecipe, serializeMorphRecipe } from "../../src/morph/recipe";
 import { parse as parseXml, type Node } from "../../src/txml/txml";
 import { CLOSED, EYEBALL, LOWER_OPEN, PUPIL, UPPER_OPEN } from "./fixtures";
+import { bakedDiagnostics } from "./bakedDiagnostics";
 
 const FACE = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 200 160" width="200" height="160">
 <defs>
@@ -206,7 +207,7 @@ describe("baking secondary states and layer motion", () => {
   test("a second driven group and moved layers coexist, each moved layer live in its own wrapper in paint order", () => {
     const artifact = bake();
     expect(artifact.status).toBe("live");
-    expect(artifact.diagnostics.filter((d) => d.severity === "error")).toEqual([]);
+    expect(bakedDiagnostics(artifact).filter((d) => d.severity === "error")).toEqual([]);
     expect(Object.keys(artifact.schedules).sort()).toEqual(["brows", "eyes"]);
     expect(artifact.schedules["brows"]!.map((e) => e.state)).toEqual(["up", "down", "up"]);
     expect(Object.keys(artifact.visibility["brows"]!).sort()).toEqual(["down", "up"]);
@@ -263,8 +264,8 @@ describe("baking secondary states and layer motion", () => {
     const source = FACE.replace('<path data-name="brow_left brows.down" d="M10,18H90V24H10Z" fill="url(#ink)"/>', "");
     const artifact = bake({}, {}, source);
     expect(artifact.status).toBe("static");
-    expect(artifact.diagnostics[0]).toMatchObject({ code: "inactive-variant" });
-    expect(artifact.diagnostics[0]!.message).toContain("`brows.down`");
+    expect(bakedDiagnostics(artifact)[0]).toMatchObject({ code: "inactive-variant" });
+    expect(bakedDiagnostics(artifact)[0]!.message).toContain("`brows.down`");
   });
 
   test("a layer two driven groups both switch is an overlapping claim and keeps the variant still", () => {
@@ -274,14 +275,14 @@ describe("baking secondary states and layer motion", () => {
     );
     const artifact = bake({}, {}, source);
     expect(artifact.status).toBe("static");
-    expect(artifact.diagnostics.map((d) => d.code)).toContain("mixed-groups");
+    expect(bakedDiagnostics(artifact).map((d) => d.code)).toContain("mixed-groups");
   });
 
   test("a moved label this artwork does not draw moves nothing there, silently, and the rest still plays", () => {
     const keyframes = KEYFRAMES.map((k) => (k.offset === 0.333 ? { ...k, whiskers: { translate: "0 1px" } } : k));
     const artifact = bake({ keyframes });
     expect(artifact.status).toBe("live");
-    expect(artifact.diagnostics.filter((d) => d.layer === "whiskers")).toEqual([]);
+    expect(bakedDiagnostics(artifact).filter((d) => d.layer === "whiskers")).toEqual([]);
     expect(movedLabels(artifact)).toEqual(["eyebrows", "nose"]);
   });
 
@@ -289,7 +290,7 @@ describe("baking secondary states and layer motion", () => {
     const keyframes = KEYFRAMES.map((k) => (k.offset === 0.333 ? { ...k, "pupil_left": { translate: "0 1px" } } : k));
     const artifact = bake({ keyframes });
     expect(artifact.status).toBe("live");
-    expect(artifact.diagnostics).toContainEqual(expect.objectContaining({ code: "motion-ignored", layer: "pupil_left" }));
+    expect(bakedDiagnostics(artifact)).toContainEqual(expect.objectContaining({ code: "motion-ignored", layer: "pupil_left" }));
     expect(movedLabels(artifact)).toEqual(["eyebrows", "nose"]);
   });
 
@@ -309,14 +310,14 @@ describe("baking secondary states and layer motion", () => {
     );
     const artifact = bake({ keyframes }, {}, shared);
     expect(artifact.status).toBe("live");
-    expect(artifact.diagnostics).toContainEqual(expect.objectContaining({ code: "motion-ignored", layer: "brow", message: expect.stringContaining('"brow" inside it is drawn again by reference') }));
+    expect(bakedDiagnostics(artifact)).toContainEqual(expect.objectContaining({ code: "motion-ignored", layer: "brow", message: expect.stringContaining('"brow" inside it is drawn again by reference') }));
     expect(movedLabels(artifact)).not.toContain("brow");
     expect(movedLabels(artifact)).toEqual(["eyebrows", "nose"]);
     const clipped = FACE.replace(
       '<path data-name="hair"',
       '<defs><clipPath id="cut"><use href="#nose-art"/></clipPath></defs><g data-name="brow"><path id="nose-art" d="M150,30H170V34H150Z"/></g><path d="M0,0H5V5H0Z" clip-path="url(#cut)"/>\n<path data-name="hair"',
     );
-    expect(bake({ keyframes }, {}, clipped).diagnostics).toContainEqual(expect.objectContaining({ code: "motion-ignored", layer: "brow" }));
+    expect(bakedDiagnostics(bake({ keyframes }, {}, clipped))).toContainEqual(expect.objectContaining({ code: "motion-ignored", layer: "brow" }));
   });
 
   test("a gradient defined inside a moved layer and painted elsewhere does not stop the layer moving", () => {
@@ -326,7 +327,7 @@ describe("baking secondary states and layer motion", () => {
       '<g data-name="brow"><linearGradient id="streak"><stop offset="0" stop-color="#000"/><stop offset="1" stop-color="#fff"/></linearGradient><path d="M150,30H170V34H150Z" fill="url(#streak)"/></g>\n<path data-name="hair" d="M0,0H200V6H0Z" fill="url(#streak)"/>',
     );
     const artifact = bake({ keyframes }, {}, painted);
-    expect(artifact.diagnostics.filter((d) => d.code === "motion-ignored")).toEqual([]);
+    expect(bakedDiagnostics(artifact).filter((d) => d.code === "motion-ignored")).toEqual([]);
     expect(movedLabels(artifact)).toEqual(["brow", "eyebrows", "nose"]);
   });
 
@@ -342,7 +343,7 @@ ${marks}
     const recipe = buildMorphRecipe("trio", { blend: "fade", keyframes: [{ offset: 0, ...pose("off") }, { offset: 0.5, ...pose("on") }, { offset: 1, ...pose("off") }] });
     const artifact = bakeMorphArtifact({ source, selection: {}, recipes: [recipe], key: "k3", variant: "trio" });
     expect(artifact.status).toBe("static");
-    expect(artifact.diagnostics).toContainEqual(
+    expect(bakedDiagnostics(artifact)).toContainEqual(
       expect.objectContaining({ code: "mixed-groups", layer: "combined a.on b.on c.on", message: expect.stringContaining("`a.on` and `b.on` and `c.on` meet") }),
     );
     const plain = source.replace('<path data-name="combined a.on b.on c.on" d="M0,30H40V35H0Z"/>\n', "");

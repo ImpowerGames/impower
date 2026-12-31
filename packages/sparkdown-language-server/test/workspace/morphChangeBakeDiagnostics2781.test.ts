@@ -103,14 +103,7 @@ async function playedChange(program: any, fromLook: string, toLook: string) {
   });
   const handle = await host.resolve(ref!);
   expect(handle.artifact.diagnostics.every((d) => d.uri === undefined)).toBe(true);
-  const diagnostics = handle.artifact.diagnostics.map(({ code, severity, message, morphs, layer, path }) => ({
-    code,
-    severity,
-    message,
-    morphs,
-    ...(layer === undefined ? {} : { layer }),
-    ...(path === undefined ? {} : { path }),
-  }));
+  const diagnostics = handle.artifact.diagnostics.map(({ uri: _uri, variant: _variant, ...diagnostic }) => diagnostic);
   handle.release();
   return {
     program: { uri: main, scripts: { ...program.scripts } },

@@ -5,6 +5,7 @@ import type { MorphArtifact, MorphSegment, MorphTransition } from "../../src/mor
 import { morphFrameState, morphPosesAt } from "../../src/morph/render";
 import { parse } from "../../src/txml/txml";
 import { CLOSED, partnerPortrait, shiftPath, type PartnerEyeOptions } from "./fixtures";
+import { bakedDiagnostics } from "./bakedDiagnostics";
 
 type Element = { tagName: string; attributes: Record<string, string>; children: unknown[] };
 const elements = (svg: string): Element[] => {
@@ -204,7 +205,7 @@ describe("a label's `partner` lends it another label's drawing where its own pos
     expect(toGone.transitions).toContainEqual({ kind: "fade", from: carrier });
     expect(toGone.carry?.to).toBeUndefined();
     expect(toOpen.carry).toBeUndefined();
-    expect(artifact.diagnostics).toEqual([expect.objectContaining({ code: "partner-missing", severity: "warning", layer: "eyeball_shadow_left", variant: "partner" })]);
+    expect(bakedDiagnostics(artifact)).toEqual([expect.objectContaining({ code: "partner-missing", severity: "warning", layer: "eyeball_shadow_left", variant: "partner" })]);
   });
 
   test("a shadow carried at the closed pose pairs by name with a shadow the next pose draws, from the shape it carries", () => {
@@ -261,7 +262,7 @@ describe("a label's `partner` lends it another label's drawing where its own pos
     const recipe = partnerBlink(["eyelash_middle"]);
     const messages = ["one", "two"].map((variant) => {
       const artifact = bakeMorphArtifact({ source: partnerPortrait(), selection: {}, recipes: [recipe], key: variant, variant, uri: "file:///partner.svg" });
-      const missing = artifact.diagnostics.filter((d) => d.code === "partner-missing");
+      const missing = bakedDiagnostics(artifact).filter((d) => d.code === "partner-missing");
       expect(missing, variant).toHaveLength(1);
       expect(missing[0]).toMatchObject({ severity: "warning", layer: "eyeball_shadow_left", variant });
       return missing[0]!.message;

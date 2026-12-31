@@ -6,6 +6,7 @@ import { parse } from "../../src/txml/txml";
 import { morphFrameState, morphPosesAt } from "../../src/morph/render";
 import { MorphTimeline } from "../../src/morph/timeline";
 import { blink, CLOSED, EYEBALL, LOWER_OPEN, partnerPortrait, portrait, shiftPath, UPPER_OPEN } from "./fixtures";
+import { bakedDiagnostics } from "./bakedDiagnostics";
 
 const square = (name: string, id: string, y: number) => `<path data-name="${name}" id="${id}" d="M0,${y}H10V${y + 10}H0Z"/>`;
 
@@ -68,7 +69,7 @@ describe("a morph's rest in the bake", () => {
   test("the rest render shows the morph's rest in its driven groups and the look's own choices elsewhere", () => {
     const artifact = bake(undefined, { eyes: "closed" });
     expect(artifact.status).toBe("live");
-    expect(artifact.diagnostics.filter((d) => d.severity === "error")).toEqual([]);
+    expect(bakedDiagnostics(artifact).filter((d) => d.severity === "error")).toEqual([]);
     const shown = ids(artifact.rest);
     expect(shown).toContain("m-teeth");
     expect(shown).toContain("e-closed");
@@ -146,8 +147,8 @@ describe("a morph's rest in the bake", () => {
   test("a look whose drawing folder lacks the rest state bakes still, naming the morph", () => {
     const artifact = bake(undefined, {}, FACE.replace(TEETH_LAYER, ""));
     expect(artifact.status).toBe("static");
-    expect(artifact.diagnostics[0]).toMatchObject({ code: "inactive-variant", morphs: ["flap"] });
-    expect(artifact.diagnostics[0]!.message).toContain("`mouth.teeth`");
+    expect(bakedDiagnostics(artifact)[0]).toMatchObject({ code: "inactive-variant", morphs: ["flap"] });
+    expect(bakedDiagnostics(artifact)[0]!.message).toContain("`mouth.teeth`");
   });
 });
 
@@ -282,8 +283,8 @@ describe("a morph's rest beside other poses", () => {
     const art = partnerPortrait({ more: { bare: `<path data-name="eyeball_white_left" d="${EYEBALL}" fill="#fff"/>` } });
     const artifact = bakeMorphArtifact({ source: art, selection: {}, recipes: [blink({ rest: { eyes: { state: "bare" } } })], key: "bare" });
     expect(artifact.status).toBe("static");
-    expect(artifact.diagnostics).toEqual([expect.objectContaining({ code: "edge-missing", severity: "error" })]);
-    expect(artifact.diagnostics[0]!.message).toContain("rest pose");
+    expect(bakedDiagnostics(artifact)).toEqual([expect.objectContaining({ code: "edge-missing", severity: "error" })]);
+    expect(bakedDiagnostics(artifact)[0]!.message).toContain("rest pose");
   });
 
   test("a morph waiting for its first play shows that play's directed start, which its still can show", () => {

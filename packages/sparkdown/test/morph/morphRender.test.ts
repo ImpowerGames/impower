@@ -22,6 +22,7 @@ import {
   spreadPortrait,
   UPPER_OPEN,
 } from "./fixtures";
+import { bakedDiagnostics } from "./bakedDiagnostics";
 
 type Element = { tagName: string; attributes: Record<string, string>; children: unknown[] };
 const elements = (svg: string): Element[] => {
@@ -84,7 +85,7 @@ describe("artifact playback", () => {
       clips: [{ between: ["eyelash_left"], targets: ["eyeball_white_left", "eyeball_shadow_left", "pupil_left"] }],
     });
     const shadowed = bakeMorphArtifact({ source: shadowedPortrait(), selection: {}, recipes: [recipe], key: "shadowed" });
-    expect(shadowed.diagnostics.filter((d) => d.severity === "error")).toEqual([]);
+    expect(bakedDiagnostics(shadowed).filter((d) => d.severity === "error")).toEqual([]);
     expect(shadowed.status).toBe("live");
     for (const pose of [
       { segment: 0, progress: 0.9 },
@@ -108,7 +109,7 @@ describe("artifact playback", () => {
 </svg>`;
     const recipe = blink({ clips: [] });
     const resting = bakeMorphArtifact({ source: merged, selection: {}, recipes: [recipe], key: "merged" });
-    expect(resting.diagnostics.filter((d) => d.severity === "error")).toEqual([]);
+    expect(bakedDiagnostics(resting).filter((d) => d.severity === "error")).toEqual([]);
     expect(resting.status).toBe("live");
     for (const pose of [
       { segment: 0, progress: 0.5 },
@@ -131,7 +132,7 @@ describe("artifact playback", () => {
 <g data-name="eyes.closed"><ellipse data-name="lash" cx="45" cy="60" rx="30" ry="20" fill="#111"/><ellipse data-name="lash" cx="115" cy="60" rx="30" ry="20" fill="#111"/></g>
 </svg>`;
     const resting = bakeMorphArtifact({ source: ellipses, selection: {}, recipes: [blink({ method: "match", clips: [] })], key: "ellipses" });
-    expect(resting.diagnostics.filter((d) => d.severity === "error")).toEqual([]);
+    expect(bakedDiagnostics(resting).filter((d) => d.severity === "error")).toEqual([]);
     expect(resting.status).toBe("live");
     for (const offset of [0, 1]) {
       const rest = shown(elements(renderMorphAt(resting, offset)));
@@ -168,7 +169,7 @@ ${TORSO}
         .map((e) => frame.indexOf(e) > at);
     };
     const midway = (artifact: MorphArtifact, segment = 0) => elements(renderMorphFrame(artifact, { segment, progress: 0.5 }));
-    const ignored = (artifact: MorphArtifact) => artifact.diagnostics.filter((d) => d.code === "depth-ignored");
+    const ignored = (artifact: MorphArtifact) => bakedDiagnostics(artifact).filter((d) => d.code === "depth-ignored");
 
     test("a moving shape is drawn at the named pose's place between keyframes, in both directions", () => {
       const rest = bake(raise());
@@ -273,7 +274,7 @@ ${TORSO}
 </svg>`;
       const plain = bake(blink({ clips: [] }), lashes);
       const closed = bake(blink({ clips: [], layers: { lash: { depth: "eyes.closed" } } }), lashes);
-      expect(closed.diagnostics.filter((d) => d.severity === "error")).toEqual([]);
+      expect(bakedDiagnostics(closed).filter((d) => d.severity === "error")).toEqual([]);
       expect(closed.status).toBe("live");
       for (const segment of [0, 1]) {
         expect(above(midway(plain, segment), "lash", "brow")).toEqual([false, false]);
@@ -838,7 +839,7 @@ describe("a drawing's `spread` between poses", () => {
     const plain = spreadBake({});
     for (const label of ["ringed", "cornered", "crossing"]) {
       const spread = spreadBake({ [label]: { spread: "-1px" } });
-      expect(spread.diagnostics, label).toEqual([expect.objectContaining({ code: "spread-ignored", layer: label })]);
+      expect(bakedDiagnostics(spread), label).toEqual([expect.objectContaining({ code: "spread-ignored", layer: label })]);
       for (const progress of [0.25, 3 / 7, 0.5, 0.75]) {
         expect(renderMorphFrame(spread, { segment: 0, progress }), `${label} ${progress}`).toBe(renderMorphFrame(plain, { segment: 0, progress }));
       }

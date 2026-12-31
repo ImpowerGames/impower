@@ -6,6 +6,7 @@ import type { MorphArtifact } from "../../src/morph/types";
 import { parse } from "../../src/txml/txml";
 import { buildMorphRecipe } from "../../src/morph/recipe";
 import { MASKED_VARIANTS, maskedBlink, maskedPortrait, partnerPortrait } from "./fixtures";
+import { bakedDiagnostics } from "./bakedDiagnostics";
 
 type Element = { tagName: string; attributes: Record<string, string>; children: unknown[] };
 const elements = (svg: string): Element[] => {
@@ -195,14 +196,14 @@ describe("`paints` recolours a pose's drawings where its condition holds", () =>
     const missing = { ...ENTRY, targets: ["eyelash_left", "eyelash_right"] };
     const masked = bake("masked", [missing]);
     expect(masked.status).toBe("live");
-    expect(masked.diagnostics).toEqual([
+    expect(bakedDiagnostics(masked)).toEqual([
       expect.objectContaining({ code: "paint-target-missing", severity: "warning", layer: "eyelash_right", uri: "file:///masked.svg", variant: "masked" }),
     ]);
-    expect(masked.diagnostics[0]!.message).toContain("eyelash_right");
+    expect(bakedDiagnostics(masked)[0]!.message).toContain("eyelash_right");
     expect(fills(masked, CLOSED)).toEqual([GREY]);
     expect(bake("unmasked", [missing]).diagnostics).toEqual([]);
     const faded = bake("masked", [{ targets: ["eyelash_right"], state: "eyes.closed", opacity: 0 }]);
-    expect(faded.diagnostics.map((d) => d.message)).toEqual([
+    expect(bakedDiagnostics(faded).map((d) => d.message)).toEqual([
       '`paints` entry 1 paints "eyelash_right" at `eyes.closed`, but that pose draws no "eyelash_right", so nothing of it takes the entry\'s paint.',
     ]);
   });

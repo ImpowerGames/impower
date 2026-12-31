@@ -5,6 +5,7 @@ import { renderMorphAt } from "../../src/morph/render";
 import type { MorphArtifact } from "../../src/morph/types";
 import { parse } from "../../src/txml/txml";
 import { blink, CLOSED, EYEBALL, LOWER_OPEN, UPPER_OPEN } from "./fixtures";
+import { bakedDiagnostics } from "./bakedDiagnostics";
 
 type Element = { tagName: string; attributes: Record<string, string>; children: unknown[] };
 const elements = (svg: string): Element[] => {
@@ -27,7 +28,7 @@ const shownNames = (svg: string) =>
     .filter((e) => e.attributes["data-name"] && !/display:\s*none/.test(e.attributes["style"] ?? "") && e.attributes["opacity"] !== "0")
     .map((e) => e.attributes["data-name"]!.split(" ")[0]);
 
-const codes = (artifact: MorphArtifact) => artifact.diagnostics.map((d) => d.code);
+const codes = (artifact: MorphArtifact) => bakedDiagnostics(artifact).map((d) => d.code);
 
 const LID = "M10,10H90V40H10Z";
 
@@ -93,7 +94,7 @@ describe("a clip entry is skipped on a portrait that draws none of its targets",
     );
     const artifact = bakeMorphArtifact({ source: svg, selection: {}, recipes: [blink()], key: "k", variant: "plain" });
     expect(artifact.status).toBe("static");
-    expect(artifact.diagnostics).toEqual([
+    expect(bakedDiagnostics(artifact)).toEqual([
       expect.objectContaining({ code: "target-missing", severity: "warning", layer: "pupil_left" }),
       expect.objectContaining({ code: "edge-missing", severity: "error" }),
     ]);
