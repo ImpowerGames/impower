@@ -1,3 +1,15 @@
+const domWindow = (globalThis as { jsdom?: { window: Window & typeof globalThis } }).jsdom?.window;
+
+if (domWindow) {
+  for (const key of ["Storage", "localStorage", "sessionStorage"] as const) {
+    Object.defineProperty(globalThis, key, {
+      value: domWindow[key],
+      configurable: true,
+      writable: true,
+    });
+  }
+}
+
 if (typeof window !== "undefined" && !window.matchMedia) {
   window.matchMedia = (query: string) =>
     ({
