@@ -1,4 +1,4 @@
-import { AstExprGlobal, AstExprSparkdownNew, AstStatExpr, AstTypeReference, visitAst, type AstNode } from "../luau/Ast";
+import { AstExprGlobal, AstExprSparkdownNew, AstExprSparkdownPicture, AstStatExpr, AstTypeReference, visitAst, type AstNode } from "../luau/Ast";
 import { armFlowOf } from "../luau/DataFlowGraph";
 import { inferredKindsIn, kindsNamedIn } from "./inferredKinds";
 import type { LuauUnit } from "./LuauDocumentChecker";
@@ -12,6 +12,7 @@ export interface DefinitionShapes {
 
 interface NamesRead {
   globals: readonly AstExprGlobal[];
+  pictureKinds: readonly AstExprGlobal[];
   types: ReadonlySet<string>;
 }
 
@@ -21,9 +22,14 @@ function namesIn(root: AstNode): NamesRead {
   let found = namesRead.get(root);
   if (!found) {
     const globals: AstExprGlobal[] = [];
+    const pictureKinds: AstExprGlobal[] = [];
     const types = new Set<string>();
     const visitor = {
       visit(node: AstNode) {
+        if (node instanceof AstExprSparkdownPicture) {
+          pictureKinds.push(...globalsIn(node.base));
+          return false;
+        }
         if (node instanceof AstExprGlobal) globals.push(node);
         if (node instanceof AstTypeReference && !node.prefix) types.add(node.name);
         if (node instanceof AstExprSparkdownNew && node.definition) visitAst(node.definition, visitor);
@@ -32,12 +38,14 @@ function namesIn(root: AstNode): NamesRead {
       },
     };
     visitAst(root, visitor);
-    namesRead.set(root, (found = { globals, types }));
+    namesRead.set(root, (found = { globals, pictureKinds, types }));
   }
   return found;
 }
 
 export const globalsIn = (root: AstNode): readonly AstExprGlobal[] => namesIn(root).globals;
+
+export const pictureKindsIn = (root: AstNode): readonly AstExprGlobal[] => namesIn(root).pictureKinds;
 
 export const typeNamesIn = (root: AstNode): ReadonlySet<string> => namesIn(root).types;
 
@@ -51,8 +59,10 @@ export function readDefinitionShapes(units: Iterable<LuauUnit>, shapes: Definiti
     inferredKindsIn(shape).flatMap(kindsNamedIn).forEach(add);
   };
   for (const unit of units) {
-    const names = [unit.root, ...storyExpressions(unit)].map(namesIn);
-    names.flatMap(({ globals, types }) => [...globals.map((global) => global.name), ...types]).forEach(add);
+    for (const root of [unit.root, ...storyExpressions(unit)]) {
+      for (const { name } of [...globalsIn(root), ...pictureKindsIn(root)]) add(name);
+      typeNamesIn(root).forEach(add);
+    }
   }
   return new Map([...read].sort(([a], [b]) => (a < b ? -1 : 1)));
 }

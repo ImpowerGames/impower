@@ -926,6 +926,23 @@ export class AstExprSparkdownRegex extends AstExpr {
   }
 }
 
+export class AstExprSparkdownPicture extends AstExpr {
+  readonly kind = "SparkdownPicture";
+  constructor(
+    location: Location,
+    public base: AstExpr,
+    public name: string,
+    public options: string[],
+    public source: SparkdownSource,
+  ) {
+    super(location);
+  }
+
+  get look(): string {
+    return [this.name, ...this.options].join(":");
+  }
+}
+
 export class AstExprSparkdownStoryText extends AstExpr {
   readonly kind = "SparkdownStoryText";
   constructor(
@@ -1058,6 +1075,7 @@ export interface AstVisitor {
   visit(node: AstNode): boolean;
   visitSparkdownDivertTarget?(node: AstExprSparkdownDivertTarget): boolean;
   visitSparkdownRegex?(node: AstExprSparkdownRegex): boolean;
+  visitSparkdownPicture?(node: AstExprSparkdownPicture): boolean;
   visitSparkdownStoryText?(node: AstExprSparkdownStoryText): boolean;
   visitSparkdownConditionalAlternator?(node: AstExprSparkdownConditionalAlternator): boolean;
   visitSparkdownSequentialAlternator?(node: AstExprSparkdownSequentialAlternator): boolean;
@@ -1074,6 +1092,7 @@ function dispatchVisit(node: AstNode, v: AstVisitor): boolean {
   if (!isSparkdownNode(node)) return v.visit(node);
   if (node instanceof AstExprSparkdownDivertTarget && v.visitSparkdownDivertTarget) return v.visitSparkdownDivertTarget(node);
   if (node instanceof AstExprSparkdownRegex && v.visitSparkdownRegex) return v.visitSparkdownRegex(node);
+  if (node instanceof AstExprSparkdownPicture && v.visitSparkdownPicture) return v.visitSparkdownPicture(node);
   if (node instanceof AstExprSparkdownStoryText && v.visitSparkdownStoryText) return v.visitSparkdownStoryText(node);
   if (node instanceof AstExprSparkdownConditionalAlternator && v.visitSparkdownConditionalAlternator) return v.visitSparkdownConditionalAlternator(node);
   if (node instanceof AstExprSparkdownSequentialAlternator && v.visitSparkdownSequentialAlternator) return v.visitSparkdownSequentialAlternator(node);
@@ -1212,6 +1231,7 @@ export function visitAst(node: AstNode, v: AstVisitor): void {
     if (node.definitionName instanceof AstExprLocal) visitAst(node.definitionName, v);
     for (const a of node.args) visitAst(a, v);
   } else if (node instanceof AstExprSparkdownCallShorthand) visitAst(node.expr, v);
+  else if (node instanceof AstExprSparkdownPicture) visitAst(node.base, v);
   else if (node instanceof AstExprSparkdownInterpString || node instanceof AstExprSparkdownStoryText) {
     for (const e of node.expressions) visitAst(e, v);
   } else if (node instanceof AstExprSparkdownConditionalAlternator || node instanceof AstExprSparkdownSequentialAlternator) {
