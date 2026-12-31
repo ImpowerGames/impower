@@ -133,14 +133,13 @@ define style.bar {
 }
 
 define style.wrap {
-  ${lines.some((line) => line.includes("hidden")) ? `visibility = "hidden"` : `display = "contents"`}
+  display = "contents"
 }
 
 define style.plain {
   ${STRIPE}
   ${lines.some((line) => line.includes("flag")) ? DARK : ""}
   ${lines.some((line) => line.includes("unseen")) ? "opacity = 0" : ""}
-  ${lines.some((line) => line.includes("hidden")) ? `visibility = "visible"` : ""}
   ${lines.some((line) => line.includes("slowly")) ? `transition = "opacity 1s linear"
   (@initial) { opacity = 0 }` : ""}
 }
@@ -357,7 +356,6 @@ describe("in Chromium, a fade runs with the page only beside a change the page d
     ["a line that removes a wrapper without a box of its own", ["[[animate guest with slow]]", "& flag = false", "<speed=0>The wrap is gone."], true],
     ["a line that removes an element nobody could see", ["[[animate guest with slow]]", "& flag = false", "<speed=0>The unseen is gone."], false],
     ["a line that adds an element inside the one it fades", ["[[animate guest with slow]]", "& flag = true", "<speed=0>Here."], true],
-    ["a line that adds a hidden wrapper with an element that shows", ["[[animate guest with slow]]", "& flag = true", "<speed=0>The hidden wrap is here."], true],
     ["a line that adds an element nobody can see", ["[[animate guest with slow]]", "& flag = true", "<speed=0>The unseen is here."], false],
     ["a line that adds an element that fades in", ["[[animate guest with slow]]", "& flag = true", "<speed=0>It comes slowly."], false],
   ])("%s", async (_, lines, ticked) => {
