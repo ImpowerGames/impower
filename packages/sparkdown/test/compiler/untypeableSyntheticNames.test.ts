@@ -56,6 +56,7 @@ const RUNTIME_NAMES = new Set([
   "__index",
   "__def",
   "__adjust_iter",
+  "__adjust_for",
   "__builtins__",
 ]);
 

@@ -198,6 +198,7 @@ const OPERATOR_NATIVES = new Set([
 const TEXT_BUILTINS = new Set([
   "display",
   "__unjoined",
+  "__adjust_for",
   "plural.category",
   "__def",
   "__defs",
