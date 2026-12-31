@@ -106,7 +106,7 @@ function enter(stat: AstStat, offset: number, offsets: Offsets, isInCode: boolea
   const func = isInCode ? functionAt(stat, offset, offsets) : undefined;
   if (func) {
     const around = stat instanceof AstStatRepeat ? stat.body.body.flatMap(declaredBy) : stat instanceof AstStatLocalFunction ? [stat.name] : [];
-    return { block: func.body, locals: [...around, ...func.args] };
+    return { block: func.body, locals: [...around, ...(func.self ? [func.self] : []), ...func.args] };
   }
   const arms = isInCode ? armFlowOf(stat)?.blocks : undefined;
   const block = arms ? arms.find((arm) => holds(arm, offset, offsets)) : blockAt(stat, offset, offsets);

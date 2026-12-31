@@ -12,6 +12,8 @@ const HI = inScene("Hi.");
 const FORMS = `|one=>1|other=>2`;
 const TURNS_FOE = "(function() v = foe.rat; return 1 end)()";
 
+const METHOD = ["& local f = function()", "  local t = { size = 1 }", "  function t:m()", `    return (plural(self.size)${FORMS})`, "  end", "  return t:m()", "end"];
+
 const scene = (header: string, ...body: string[]) => lines(`scene two(${header})`, ...body.map((line) => `  ${line}`), "end");
 const missing = (key: string, near: string, table = "hero") => `${key}: ${undeclaredKey(key, table, near)}`;
 const ofAnn = missing("powr", "power", "ann");
@@ -47,6 +49,8 @@ describe.each(Object.entries(MODES))("a misspelt name inside an alternator in a 
     ["an arm and an option of the story", scene("h: H", "cycle", "  |", `    & local x = ${ofH}`, "end", "choose", "  * Buy", `    & local y = plural(h.gret)${FORMS}`, "end"), [powr, gret]],
     ["a branch", scene("h: H", "Hi.", "branch b(k: hero)", `  & local x = plural(k.powr)${FORMS}`, `  & local y = plural(h.gret)${FORMS}`, "end", "-> b(h)"), [powr, gret]],
     ["a function's own parameter and the scene's", scene("h: H", `& local f = function(k: foe) return (plural(k.siez)${FORMS}) + (${ofH}) end`), [siez, powr]],
+    ["a named function's parameter and the scene's", scene("h: H", `& local function f(k: foe) return (plural(k.siez)${FORMS}) + (${ofH}) end`), [siez, powr]],
+    ["the scene's `self` in a function without its own", scene("self: hero", `& local f = function() return (plural(self.powr)${FORMS}) end`), [powr]],
     ["blocks of a function", scene("h: H", "& local f = function(k: foe)", "  if k.size == 1 then", `    return (plural(k.siez)${FORMS})`, "  end", "  for _, m in { h } do", `    use((plural(m.powr)${FORMS}))`, "  end", "  return 1", "end"), [siez, powr]],
     ["the scene's local beside a function with a parameter of its name", scene("h: H", "& local x = cycle | (function(h) return h end)(1) | h.powr end"), [powr]],
     ["several lines", scene("h: H", "& local x = (", `  ${ofH}`, ")"), [powr]],
@@ -62,6 +66,10 @@ describe.each(Object.entries(MODES))("a misspelt name inside an alternator in a 
     ["a parameter of a function, with a kind's name", scene("h: H", `& local f = function(hero) return (plural(hero.size)${FORMS}) end`)],
     ["a parameter of a function in a condition", scene("h: H", `if (function(h) return (plural(h.size)${FORMS}) end)(foe.rat) == 1 then`, "  Hi.", "end")],
     ["a parameter of a function in an arm", scene("h: H", `& local x = cycle | (function(h) return (plural(h.size)${FORMS}) end)(foe.rat) | 2 end`)],
+    ["the `self` of a method, beside a parameter of the scene with that name", scene("self: hero", ...METHOD)],
+    ["the `self` of a method, beside a local of the scene with that name", scene("", "& local self = hero.ann", ...METHOD)],
+    ["the `self` of a method in an arm", scene("self: hero", "& local x = cycle | (function()", "  local t = { size = 1 }", "  function t:m()", `    return (plural(self.size)${FORMS}) + self.size`, "  end", "  return t:m()", "end)() | 2 end")],
+    ["the name of a function, beside a parameter of the scene with that name", scene("h: H", `& local function h() return (plural(h.size)${FORMS}) end`)],
     ["the locals of a function's blocks", scene("h: H", "& local f = function()", "  for _, h in { foe.rat } do", `    use((plural(h.size)${FORMS}))`, "  end", "  repeat", "    local h = foe.rat", `  until (plural(h.size)${FORMS}) == 1`, "end")],
     ["a function in a condition after `until`", scene("h: H", "repeat", "  & local h = foe.rat", `until (function(k) return (plural(h.size)${FORMS}) end)(1) == 1`)],
     ["a local of an arm", scene("h: H", "& local x = cycle | local h = foe.rat use(h.size) | 2 end")],
