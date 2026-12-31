@@ -5,7 +5,7 @@ import { TimedPage } from "./harness/timedPage";
 import { flushMicrotasks } from "./harness/uiTestHarness";
 import { wire } from "./harness/wireMessages";
 
-const source = (lines: string) => `define config.ui {
+const source = (lines: string) => `override config.ui {
   layouts_initial = { "main" }
 }
 
@@ -20,7 +20,7 @@ override typewriter.action {
 replace layout stage {
 }
 
-layout main {
+replace layout main {
   sign { text }
   content.said #kind=dialogue #clear { text }
   content.told #kind=action #clear { text }

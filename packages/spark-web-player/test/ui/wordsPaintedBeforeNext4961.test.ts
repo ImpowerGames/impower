@@ -7,7 +7,7 @@ openWordsPage();
 
 const NEXT = "The last line.";
 
-const THREAD = `define config.ui {
+const THREAD = `override config.ui {
   layouts_initial = { "phone" }
 }
 
@@ -34,7 +34,7 @@ scene start
 end
 `;
 
-const AUTO = `define config.ui {
+const AUTO = `override config.ui {
   layouts_initial = { "phone" }
 }
 
@@ -56,7 +56,7 @@ scene start
 end
 `;
 
-const TWICE = `define config.ui {
+const TWICE = `override config.ui {
   layouts_initial = { }
 }
 
