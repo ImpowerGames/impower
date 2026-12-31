@@ -11,6 +11,8 @@ const DUE_SLACK_MS = 1;
 
 const END_SLACK_MS = 0.01;
 
+const STYLE_MOTION_STARTS = ["transitionrun", "animationstart"];
+
 const over = (animation: Animation): boolean =>
   animation.playState === "idle" ||
   animation.playState === "finished" ||
@@ -36,6 +38,10 @@ export default class AnimationHold {
   protected _drawn = new Set<Animation>();
 
   protected _pruneAt = PRUNE_FLOOR;
+
+  protected _pruneDrawnAt = PRUNE_FLOOR;
+
+  protected _watchedRoot?: Element;
 
   protected _gated?: Map<Animation, Pause[]>;
 
@@ -90,9 +96,7 @@ export default class AnimationHold {
       reached = resolve;
     });
     this._animations.set(animation, reached);
-    if (drawnByPage(animation)) {
-      this._drawn.add(animation);
-    }
+    this.watch(animation);
     if (this._animations.size >= this._pruneAt) {
       this.prune();
       this._pruneAt = Math.max(PRUNE_FLOOR, this._animations.size * 2);
@@ -106,6 +110,32 @@ export default class AnimationHold {
     }
     return Promise.race([animation.finished, reachedEnd]);
   }
+
+  protected watch(animation: Animation): void {
+    if (drawnByPage(animation)) {
+      this._drawn.add(animation);
+      if (this._drawn.size >= this._pruneDrawnAt) {
+        this.pruneDrawn();
+        this._pruneDrawnAt = Math.max(PRUNE_FLOOR, this._drawn.size * 2);
+      }
+    }
+  }
+
+  watchStarts(root: Element | null | undefined): void {
+    STYLE_MOTION_STARTS.forEach((event) => this._watchedRoot?.removeEventListener(event, this.styleMotionStarted));
+    this._watchedRoot = root ?? undefined;
+    STYLE_MOTION_STARTS.forEach((event) => root?.addEventListener(event, this.styleMotionStarted, { passive: true }));
+  }
+
+  protected styleMotionStarted = (event: Event): void => {
+    const { target, pseudoElement } = event as TransitionEvent;
+    for (const animation of (target as Element).getAnimations?.({ subtree: pseudoElement !== "" }) ?? []) {
+      const effect = animation.effect as KeyframeEffect | null;
+      if (effect?.target === target && (effect.pseudoElement ?? "") === pseudoElement && !over(animation)) {
+        this.watch(animation);
+      }
+    }
+  };
 
   drawing(): Element[] {
     this.pruneDrawn();
@@ -217,6 +247,7 @@ export default class AnimationHold {
     this.open();
     this.resume();
     this.restartAll();
+    this.watchStarts(undefined);
     this._animations.clear();
     this._drawn.clear();
   }
