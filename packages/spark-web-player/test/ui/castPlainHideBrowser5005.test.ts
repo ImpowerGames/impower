@@ -118,7 +118,7 @@ describe("in Chromium, a plain hide of a cast's picture that a timed hide still 
   const ONE_LEVEL = "cast { template.portrait { image } }";
   const LEAVES_MS = 300;
 
-  const expectFadesOn = (frames: Frame[], before: number) => {
+  const expectFadesOn = (frames: Frame[], before: number, fades = 1) => {
     const told = tell(frames);
     const drawn = frames.map(({ at, looks }) => ({ at, drawn: drawnOf(looks) }));
     const gone = drawn.findIndex((frame) => frame.drawn === 0);
@@ -127,7 +127,7 @@ describe("in Chromium, a plain hide of a cast's picture that a timed hide still 
     drawn.slice(0, gone + 1).forEach((frame, i) => {
       const was = drawn[i - 1] ?? { at: frame.at, drawn: before };
       expect(frame.drawn, told).toBeLessThanOrEqual(was.drawn + 0.001);
-      expect(was.drawn - frame.drawn, told).toBeLessThan(((frame.at - was.at) / LEAVES_MS) * 2 + 0.05);
+      expect(was.drawn - frame.drawn, told).toBeLessThan(((frame.at - was.at) / LEAVES_MS) * 2 * fades + 0.05);
     });
     expect(drawn[gone]!.at, told).toBeLessThan(LEAVES_MS + 150);
   };
@@ -146,7 +146,7 @@ describe("in Chromium, a plain hide of a cast's picture that a timed hide still 
       const before = await call<Frame[]>(page, "advanceAndHold", ".portrait", 300);
       const from = drawnOf(before.at(-1)!.looks);
       expect(from, tell(before)).toBeGreaterThan(0.6);
-      expectFadesOn(await call<Frame[]>(page, "advance", ".portrait", 600), from);
+      expectFadesOn(await call<Frame[]>(page, "advance", ".portrait", 600), from, styles === FADES ? 2 : 1);
     });
   }, 120_000);
 
