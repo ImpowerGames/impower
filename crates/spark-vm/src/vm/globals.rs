@@ -198,24 +198,39 @@ impl Globals {
         assigned.map(|(_, global)| *global).collect()
     }
 
-    /// Gives each global of `declared` what it holds there, where this story has never assigned it, and where `is_constant` says that it is a constant.
+    /// Gives each global of `declared` what it holds there, where this story has never assigned it, and where `is_constant` says that it is a constant. A function that captured the global goes on reading and writing it.
     pub(super) fn take_declared(
         &mut self,
         declared: &[Global],
         is_constant: impl Fn(StringId) -> bool,
-        heap: &Heap,
+        heap: &mut Heap,
     ) {
         for global in declared {
             let Some(slot) = self.slot_for(global.name) else {
                 break;
             };
-            if (is_constant(global.name) || self.get(slot, heap).is_none())
-                && let Some(held) = self.changing(slot)
-            {
-                *held = Global {
-                    noted: true,
-                    ..*global
-                };
+            if !is_constant(global.name) && self.get(slot, heap).is_some() {
+                continue;
+            }
+            let Some(held) = self.changing(slot) else {
+                continue;
+            };
+            let own = held.value;
+            *held = Global {
+                noted: true,
+                ..*global
+            };
+            let Value::VarPtr(own) = own else {
+                continue;
+            };
+            let own = referred(heap, own);
+            if let Value::VarPtr(declared) = global.value {
+                if referred(heap, declared) != own {
+                    heap.give_cell_back(own, global.value);
+                }
+            } else {
+                held.value = Value::VarPtr(own);
+                heap.give_cell_back(own, global.value);
             }
         }
     }

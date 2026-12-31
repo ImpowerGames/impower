@@ -11,7 +11,7 @@ use alloc::collections::{BTreeMap, BTreeSet};
 use alloc::sync::Arc;
 use alloc::vec::Vec;
 
-use spark_program::{Chunk, ChunkId, Instruction, Program, SequenceId, SymbolId};
+use spark_program::{Chunk, ChunkId, Instruction, Place, Program, SequenceId, SymbolId};
 
 use super::count::Counts;
 use super::globals::Globals;
@@ -21,7 +21,7 @@ use super::place::Marked;
 use super::translate::Crossing;
 use super::{Declared, Story, Vm, link};
 use crate::error::SetProgramError;
-use crate::heap::Tracking;
+use crate::heap::{Heap, Tracking};
 use crate::host::Host;
 use crate::story_part::StoryPart;
 use crate::value::SymbolRef;
@@ -29,17 +29,19 @@ use crate::value::SymbolRef;
 /// The generation of a symbol that no program has any longer, whose number is its place among [`Lost`]: no program's tables are of that generation, since a program lists what became of the symbols of each one before its own.
 const LOST: u32 = u32::MAX;
 
-/// The symbols that a value of the story names and that a program's tables no longer hold, each once.
+/// The symbols that a value of the story names and that a program's tables no longer hold. The place of one that no value names any longer, or that a version has again, is free for another.
 #[derive(Clone, Debug, Default)]
-pub(super) struct Lost(Vec<LostSymbol>);
+pub(super) struct Lost(Vec<Option<LostSymbol>>);
 
 /// A symbol that a program's tables no longer hold.
 #[derive(Clone, Debug)]
 struct LostSymbol {
     /// Its name, by which a later version has it again, or `None` for an anonymous one, which none has.
     name: Option<Box<[u8]>>,
-    /// Its label, by which text goes on naming it.
+    /// Its label, by which an error names it.
     label: Box<[u8]>,
+    /// The label that a reader is shown.
+    shown: Vec<u8>,
 }
 
 impl Lost {
@@ -48,14 +50,25 @@ impl Lost {
         let name = program.symbol_name(symbol);
         let name = name.filter(|name| !name.starts_with(&[0]));
         let mut held = self.0.iter();
-        let place = held.position(|held| name.is_some() && held.name.as_deref() == name);
+        let place = held.position(|held| {
+            let held = held.as_ref().and_then(|held| held.name.as_deref());
+            name.is_some() && held == name
+        });
+        if let Some(place) = place {
+            return Self::reference(place);
+        }
+        let place = self.0.iter().position(Option::is_none);
         let place = place.unwrap_or_else(|| {
-            self.0.push(LostSymbol {
-                name: name.map(Box::from),
-                label: program.symbol_label(symbol).unwrap_or_default().into(),
-            });
+            self.0.push(None);
             self.0.len().saturating_sub(1)
         });
+        if let Some(free) = self.0.get_mut(place) {
+            *free = Some(LostSymbol {
+                name: name.map(Box::from),
+                label: program.symbol_label(symbol).unwrap_or_default().into(),
+                shown: program.shown_label(symbol).unwrap_or_default(),
+            });
+        }
         Self::reference(place)
     }
 
@@ -64,28 +77,58 @@ impl Lost {
         SymbolRef::new(u32::try_from(place).unwrap_or(u32::MAX), LOST)
     }
 
-    /// Those of them that `program` has a symbol of the same name for, by the references that stand for them.
-    fn found_in(&self, program: &Program) -> BTreeMap<SymbolRef, SymbolRef> {
+    /// Takes out those that `program` has a symbol of the same name for, and gives what each is now by the reference that stood for it, which nothing may name from then on.
+    fn take_found(&mut self, program: &Program) -> BTreeMap<SymbolRef, SymbolRef> {
+        let mut found = BTreeMap::new();
         let names = self.0.iter().enumerate();
-        let places = names.filter_map(|(place, lost)| Some((lost.name.as_deref()?, place)));
+        let places =
+            names.filter_map(|(place, lost)| Some((lost.as_ref()?.name.as_deref()?, place)));
         let places: BTreeMap<&[u8], usize> = places.collect();
         if places.is_empty() {
-            return BTreeMap::new();
+            return found;
         }
         let count = u32::try_from(program.symbol_count()).unwrap_or(u32::MAX);
-        let found = (0..count).filter_map(|number| {
-            let place = places.get(program.symbol_name(program.symbol(number)?)?)?;
-            let now = SymbolRef::new(number, program.generation());
-            Some((Self::reference(*place), now))
-        });
-        found.collect()
+        for symbol in (0..count).filter_map(|number| program.symbol(number)) {
+            let name = program.symbol_name(symbol);
+            if let Some(place) = name.and_then(|name| places.get(name)) {
+                let now = SymbolRef::new(symbol.get(), program.generation());
+                found.insert(Self::reference(*place), now);
+            }
+        }
+        for (place, lost) in self.0.iter_mut().enumerate() {
+            if found.contains_key(&Self::reference(place)) {
+                *lost = None;
+            }
+        }
+        found
     }
 
-    /// The label of the symbol that `symbol` stands for, or `None` for one that is not lost.
-    pub(super) fn label(&self, symbol: SymbolRef) -> Option<&[u8]> {
+    /// Forgets those that the last collection of `heap` came to no value of, right after it.
+    pub(super) fn forget_freed(&mut self, heap: &Heap) {
+        for (place, lost) in self.0.iter_mut().enumerate() {
+            if !heap.reached(Self::reference(place)) {
+                *lost = None;
+            }
+        }
+        while self.0.last().is_some_and(Option::is_none) {
+            self.0.pop();
+        }
+    }
+
+    fn get(&self, symbol: SymbolRef) -> Option<&LostSymbol> {
         let place = usize::try_from(symbol.symbol()).ok()?;
         let lost = self.0.get(place).filter(|_| symbol.generation() == LOST);
-        lost.map(|lost| &*lost.label)
+        lost?.as_ref()
+    }
+
+    /// The label by which an error names the symbol that `symbol` stands for, or `None` for one that is not lost.
+    pub(super) fn label(&self, symbol: SymbolRef) -> Option<&[u8]> {
+        self.get(symbol).map(|lost| &*lost.label)
+    }
+
+    /// The label that a reader is shown of the symbol that `symbol` stands for, or `None` for one that is not lost.
+    pub(super) fn shown_label(&self, symbol: SymbolRef) -> Option<&[u8]> {
+        self.get(symbol).map(|lost| &*lost.shown)
     }
 }
 
@@ -181,7 +224,7 @@ impl Story {
         self.history
             .go_on_in_program(&mut self.snapshots, |choice| crossing.choice(choice));
         self.let_go_of_freed();
-        let found = self.lost.found_in(&program);
+        let found = self.lost.take_found(&program);
         if !crossing.keeps_tables() || !found.is_empty() {
             self.renumber(was, crossing, &found);
         }
@@ -271,25 +314,26 @@ fn declares_alike(was: &Program, now: &Program) -> bool {
         && functions_of(was) == functions_of(now)
 }
 
-/// The code of the functions of a program: each body that is inside one, with the flow it is in and its statements, and each statement that defines one.
-fn functions_of(program: &Program) -> (Vec<FunctionBody<'_>>, BTreeSet<ChunkId>) {
+/// The code that a declaration can come to beside its own: each body that is inside a function or a block of a declaration, with the flow it is in and its statements, and each statement that defines a function.
+fn functions_of(program: &Program) -> (Vec<Reached<'_>>, BTreeMap<ChunkId, &Arc<Chunk>>) {
     let mut bodies = Vec::new();
-    let mut defining = BTreeSet::new();
+    let mut defining = BTreeMap::new();
     for body in program.sequences() {
-        if in_function(program, body.id()) {
-            let chunks = body.chunks().iter().map(AsRef::as_ref).collect();
-            bodies.push((body.id(), flow_symbol(program, body.id()), chunks));
+        let flow = flow_symbol(program, body.id());
+        let is_block = matches!(body.place(), Place::Block { .. });
+        if in_function(program, body.id()) || (is_block && flow.is_none()) {
+            bodies.push((body.id(), flow, body.chunks()));
         } else {
             let chunks = body.chunks().iter();
             let chunks = chunks.filter(|chunk| defines_function(chunk));
-            defining.extend(chunks.map(|chunk| chunk.id()));
+            defining.extend(chunks.map(|chunk| (chunk.id(), chunk)));
         }
     }
     (bodies, defining)
 }
 
-/// A body inside a function: its id, the flow it is in and its statements.
-type FunctionBody<'program> = (SequenceId, Option<SymbolId>, Vec<&'program Chunk>);
+/// A body that a declaration can come to: its id, the flow it is in and its statements.
+type Reached<'program> = (SequenceId, Option<SymbolId>, &'program [Arc<Chunk>]);
 
 /// Whether a statement defines a function: it exports a symbol that is no label, whose export is the instruction that counts it.
 fn defines_function(chunk: &Chunk) -> bool {
@@ -312,7 +356,7 @@ mod tests {
     use super::{Declarations, declares_alike};
     use crate::error::{LinkError, SetProgramError};
     use crate::fixture::{Silent, called, number, run, text, vm};
-    use crate::heap::Tracking;
+    use crate::heap::{Table, Tracking};
     use crate::refs::ValueRef;
     use crate::snapshot::{Placement, SnapshotKind};
     use crate::value::{SurfaceValue, SymbolRef, Value};
@@ -540,15 +584,34 @@ mod tests {
 
     #[test]
     fn write_tracking_is_off_after_an_update_and_the_changed_set_is_empty() {
+        let write = [
+            Code::get("t"),
+            Code::Int(1),
+            Code::get("n"),
+            Code::StoreIndex,
+        ];
+        let table = [Code::MakeTable { pairs: 0 }, Code::global("t")];
+        let story = |more: &[&str]| {
+            let mut story = story(more);
+            story.declare(Statement::new(&table));
+            story.function(Function::named("write").body(&write));
+            story
+        };
         let mut vm = vm(&story(&[]));
-        vm.story.heap.track_writes(Tracking::On);
-        run(&mut vm);
+        let heap = &mut vm.story.heap;
+        heap.track_writes(Tracking::On);
+        heap.track_changes(Tracking::On);
+        called(&mut vm, "write").unwrap();
+        assert_eq!(vm.story.heap.take_written().tables.len(), 1);
+        called(&mut vm, "write").unwrap();
 
         vm.set_program(&story(&["more"]).pack()).unwrap();
 
+        assert!(vm.story.heap.take_written().tables.is_empty());
         assert!(vm.story.heap.take_changed().is_empty());
-        run(&mut vm);
-        assert!(vm.story.heap.take_changed().is_empty());
+        called(&mut vm, "write").unwrap();
+        assert!(vm.story.heap.take_written().tables.is_empty());
+        assert!(!vm.story.heap.take_changed().is_empty());
     }
 
     #[test]
@@ -677,5 +740,41 @@ mod tests {
         assert_eq!(found.generation(), vm.program().generation());
         assert_eq!(given_out(&mut vm, "f"), given);
         assert_eq!(vm.story.refs.len(), 1);
+        let program = Arc::clone(vm.program());
+        assert!(vm.story.lost.take_found(&program).is_empty());
+    }
+
+    #[test]
+    fn a_dropped_function_is_forgotten_once_no_value_names_it() {
+        let holding = |round: usize| {
+            let name = alloc::format!("\0fn{round}");
+            let mut story = Packed::new();
+            story.function(Function::named(&name).body(&[Code::Return]));
+            story.declare(store("f", Code::sym(&name)));
+            story
+        };
+        let mut vm = vm(&holding(0));
+        let snapshot = vm.capture(SnapshotKind::Keyframe);
+        vm.set_program(&holding(1).pack_anew(&holding(0))).unwrap();
+        vm.restore(snapshot, Placement::Translated).unwrap();
+        let Value::Symbol(lost) = held(&mut vm, "f") else {
+            panic!("the global holds the function")
+        };
+        collect(&mut vm);
+        assert!(vm.story.lost.label(lost).is_some());
+
+        vm.reset(Some(1));
+        vm.release_snapshot(snapshot);
+        collect(&mut vm);
+        assert!(vm.story.lost.0.is_empty());
+    }
+
+    /// Has the heap collect.
+    fn collect(vm: &mut Vm<Silent>) {
+        while !vm.story.heap.wants_collection() {
+            let garbage = Table::with_capacity(4096, 0).unwrap();
+            vm.story.heap.new_table(garbage);
+        }
+        vm.story.collect_when_wanted();
     }
 }

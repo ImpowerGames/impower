@@ -254,8 +254,11 @@ impl<'heap> Marker<'heap> {
                     }
                 }
                 Pending::Closure(key) => {
-                    let captures = heap.closures.get(key).map(|closure| closure.captures());
-                    for cell in captures.into_iter().flatten() {
+                    let Some(closure) = heap.closures.get(key) else {
+                        continue;
+                    };
+                    self.value(Value::Symbol(closure.function()));
+                    for cell in closure.captures() {
                         self.cell(*cell);
                     }
                 }

@@ -7,7 +7,7 @@
 use alloc::vec::Vec;
 use core::mem;
 
-use super::{CellId, Closure, Heap, TableId};
+use super::{CellId, Closure, Heap, TableId, Userdata};
 use crate::value::Value;
 
 /// Whether a listener wants what is written kept for it.
@@ -170,7 +170,7 @@ impl Heap {
         dirty
     }
 
-    /// Notes every table that `held`, what the constants of a program hold, leads to, in the place of those noted before, so that [`Heap::is_constant_written`] tells whether the story wrote one since. A definition that a field holds is no part of the table that has the field, so its own tables are not among them, and neither is what a block of a definition reads from. A function that captured variables counts as written from the start, since it can write them without a table's hearing of it.
+    /// Notes every table that `held`, what the constants of a program hold, leads to, in the place of those noted before, so that [`Heap::is_constant_written`] tells whether the story wrote one since. A definition that a field holds is no part of the table that has the field, so its own tables are not among them, and neither is what a block of a definition reads from. A function that captured variables counts as written from the start, since it can write them without a table's hearing of it, and so does an iterator, whose steps change what it holds.
     pub(crate) fn watch_constants(&mut self, held: Vec<Value>) {
         for table in mem::take(&mut self.changes.constants) {
             if let Some(slot) = self.tables.get_mut(table.0) {
@@ -184,6 +184,11 @@ impl Heap {
                 let captures = self.closure(closure).map(Closure::captures);
                 self.changes.constant_written |= captures.is_some_and(|held| !held.is_empty());
             }
+            if let Value::Userdata(userdata) = value {
+                let metatable = self.userdata(userdata).and_then(Userdata::metatable);
+                left.extend(metatable.map(Value::Table));
+            }
+            self.changes.constant_written |= matches!(value, Value::Iterator(_));
             let Value::Table(table) = value else {
                 continue;
             };
@@ -198,7 +203,7 @@ impl Heap {
                 let entries = held.entries();
                 let own =
                     entries.filter(|(key, value)| !self.holds_definition(table, *value, *key));
-                left.extend(own.map(|(_, value)| value));
+                left.extend(own.flat_map(|(key, value)| [key, value]));
                 let metatable = held.metatable().filter(|_| !self.is_block(table));
                 left.extend(metatable.map(Value::Table));
             }
@@ -583,13 +588,20 @@ mod tests {
     }
 
     #[test]
-    fn a_function_that_captured_variables_may_have_written_the_constant_that_holds_it() {
+    fn a_constant_can_be_changed_through_its_keys_and_by_a_function_that_captured_variables() {
         let mut heap = Heap::new();
         let cell = heap.new_cell(Value::Nil);
         let symbol = SymbolRef::new(1, 0);
         let plain = heap.new_closure(Closure::new(symbol, 0, Vec::new()));
         let capturing = heap.new_closure(Closure::new(symbol, 0, Vec::from([cell])));
 
+        let key = heap.new_table(Table::new());
+        let mut keyed = Table::new();
+        keyed.set(Value::Table(key), Value::Bool(true)).unwrap();
+        let keyed = heap.new_table(keyed);
+        heap.watch_constants(Vec::from([Value::Table(keyed)]));
+        write(&mut heap, key);
+        assert!(heap.is_constant_written());
         heap.watch_constants(Vec::from([Value::Closure(plain)]));
         assert!(!heap.is_constant_written());
         heap.watch_constants(Vec::from([Value::Closure(capturing)]));

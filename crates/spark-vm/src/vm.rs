@@ -450,6 +450,7 @@ impl Story {
             };
             self.heap.collect(&roots);
             self.refs.forget_freed(&self.heap);
+            self.lost.forget_freed(&self.heap);
             self.identities.forget_freed(&self.heap);
         }
     }

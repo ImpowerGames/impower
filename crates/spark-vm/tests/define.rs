@@ -103,7 +103,7 @@ mod define {
         Statement::new(&code)
     }
 
-    fn vm(declarations: Vec<Statement>, functions: Vec<Function>) -> Vm<CorpusHost> {
+    fn story(declarations: Vec<Statement>, functions: Vec<Function>) -> Packed {
         let mut story = Packed::new();
         for declaration in declarations {
             story.declare(declaration);
@@ -111,6 +111,14 @@ mod define {
         for function in functions {
             story.function(function);
         }
+        story
+    }
+
+    fn vm(declarations: Vec<Statement>, functions: Vec<Function>) -> Vm<CorpusHost> {
+        vm_of(&story(declarations, functions))
+    }
+
+    fn vm_of(story: &Packed) -> Vm<CorpusHost> {
         let program = Arc::new(Program::from_bytes(&story.pack()).unwrap());
         let library = Arc::new(spark_stdlib::library());
         let made = Vm::new(program, library, CorpusHost::new(), VmOptions::default());
@@ -634,5 +642,33 @@ mod define {
             vm.restore(snapshot, Placement::Translated).unwrap();
             assert_eq!(levels(&vm, "bow"), alone);
         }
+    }
+
+    #[test]
+    fn a_definition_of_a_later_version_still_waits_once_an_older_snapshot_came_back() {
+        let late = define_beneath("late", "item", "", &[("weight", Number(1))]);
+        let bow = define_beneath("bow", "item", "late", &[("draw", Number(6))]);
+        let comes = does("comes", &late);
+        let was = story(vec![], vec![comes.clone()]);
+        let now = story(
+            vec![
+                define("item", "", "", &[("weight", Number(5))]),
+                Statement::new(&bow),
+            ],
+            vec![comes],
+        );
+        let mut vm = vm_of(&was);
+        let snapshot = vm.capture(SnapshotKind::Keyframe);
+
+        vm.set_program(&now.pack_anew(&was)).unwrap();
+        vm.restore(snapshot, Placement::Translated).unwrap();
+        vm.call("comes", &[]).unwrap();
+
+        let below = [
+            map(&[("draw", number(6))]),
+            map(&[("weight", number(1))]),
+            map(&[("weight", number(5))]),
+        ];
+        assert_eq!(levels(&vm, "bow"), below);
     }
 }

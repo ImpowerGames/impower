@@ -441,7 +441,10 @@ impl Story {
             &mut self.globals,
             &mut self.heap,
         );
-        let is_renumbered = between.is_none();
+        let is_own = |captured: &&Captured| Arc::ptr_eq(&captured.program, &self.program);
+        let is_linked = between
+            .as_ref()
+            .is_some_and(|between| layers.iter().chain(between).all(is_own));
         if let Some(translation) = translation {
             let program = Arc::clone(&self.program);
             let crossing = Crossing::new(&from, &program);
@@ -466,7 +469,7 @@ impl Story {
                 self.base = None;
             }
         } else {
-            if is_renumbered {
+            if !is_linked {
                 self.globals.link(self.linked.globals(), &mut self.heap);
             }
             self.stand(place);
