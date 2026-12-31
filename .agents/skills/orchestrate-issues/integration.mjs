@@ -847,7 +847,8 @@ export async function finishRun(file, { coordinator, expectRevision, evidence, s
   const watch = await endWatch(file, cleanup.watch);
   const retired = retireRun(file, { coordinator, expectRevision: readRecord(file).revision, evidence, snapshot, save, archive, left: kept.length ? { kept, keep } : null });
   const folder = await cleanRecordFolder(file, { record, kept, ...cleanup });
-  const { leftovers, kept: stays } = await sweepLeftovers(file, { record, kept: [...kept, ...folder.kept], ...cleanup });
+  const stays = [...kept, ...folder.kept];
+  const leftovers = await sweepLeftovers(file, { record, kept: stays, ...cleanup });
   const { reason: _, ...result } = retired;
   return { ...result, removed: folder.removed, ...(folder.reason && { reason: folder.reason }), ...(watch.length && { watchStopped: watch }), cleaned, kept: stays, leftovers, ...(keep && kept.length && { keep }), report: keptReport(stays) };
 }

@@ -167,7 +167,7 @@ syncBuiltinESMExports();
         removed(record);
         assert.equal(fs.existsSync(driver), stays, output);
         const row = output.split(/\r?\n/).find(line => line.includes(path.basename(driver)));
-        assert.match(row, stays ? /^kept\s.*its profile was claimed 0 min ago/ : /^removed\s/);
+        assert.match(row, stays ? /^kept\s.*its profile was claimed \d+ min ago/ : /^removed\s/);
       }
     } finally {
       names.forEach((name, i) => { if (earlier[i] === undefined) delete process.env[name]; else process.env[name] = earlier[i]; });

@@ -95,6 +95,8 @@ A dry run never waits. It names the live run, reports what that run is removing 
 
 It judges and removes no worktree, no branch, no coordinator pointer or run record, no reviewer slot, no test-suite recovery archive and no loose file among the worktrees. It does not prune, so what a dead worktree record keeps waits for the full run. A folder the tool does not recognise in session scratch is listed and stays.
 
+It keeps more than the full run where an orchestrate-issues run is active, that is while a [coordinator pointer](locations.md#coordinator-pointers) names its record: the ticket folders, the writer, launch and resume directories and the review job directories of that run's tickets, and the filer jobs of its coordinator's and writers' sessions, all stay for the run, which [cleans up after itself](../../orchestrate-issues/references/cleanup.md). While a pointer or its record cannot be read, all of those stay, whoever made them. A stand-alone session's are judged as in the full run.
+
 Like the full `--apply` it fetches origin first, and removes nothing when that fails or when another cleanup keeps the lock. Whoever runs it goes on with its own work after a refusal or failure, and never forces a kept row.
 
 ### Bounded low-disk recovery

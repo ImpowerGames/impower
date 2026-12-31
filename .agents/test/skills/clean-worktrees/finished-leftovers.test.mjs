@@ -52,7 +52,7 @@ const holding = (dir, days, content) => {
   return dir;
 };
 
-const closed = new Set([7, 101]);
+const closed = new Set([7, 12, 50, 101, 103]);
 const gh = (args) => {
   const number = Number(/\/issues\/(\d+)$/.exec(args[1])?.[1]);
   if (!number) return { status: 0, out: "", err: "" };
@@ -94,7 +94,7 @@ const driverOf = (checkout, state = null) => {
   return dir;
 };
 const filerJob = (id, record) => path.dirname(write(path.join(`${repo}.filer-jobs`, id, "owner.json"), { version: 2, id, owner: "filer", ...record }));
-const reviewJob = (name, pid) => path.dirname(write(path.join(jobRootOf(repo), name, "round-1.journal.jsonl"), `${JSON.stringify({ event: "coordinator", pid })}\n`));
+const reviewJob = (name, pid, ticket) => path.dirname(write(path.join(jobRootOf(repo), name, "round-1.journal.jsonl"), `${JSON.stringify({ event: "coordinator", pid, ...(ticket && { thread: { repo: "acme/widget", number: ticket } }) })}\n`));
 const writerIn = (folder, issue) => path.dirname(write(path.join(folder, `writer-${issue}-abcdef`, "owner.json"), { issue, session: "ended", worktree: repo }));
 
 try {
@@ -138,7 +138,18 @@ try {
     "unrecognised folder": holding(path.join(scratch, "compare-main"), 3),
     "entry of .tmp no rule covers": holding(path.join(repo, ".tmp", "somebody"), 3),
   };
+  const runRecord = write(path.join(base, "run-50", "run.json"), { version: 2, issue: 50, coordinator: { session: "local_run" }, tickets: { 12: { owner: null, pending: null, history: [{ owner: { sessionId: "run-writer" } }] } } });
+  write(path.join(repo, ".git", "orchestrate-issues", pointerName("acme/widget", 50)), { record: runRecord, coordinator: "local_run" });
+  const runWriter = writerIn(ticket(12), 12);
+  const runLaunch = holding(path.join(ticket(12), "launch-12-abcdef"));
+  const runNotes = write(path.join(ticket(12), "filer-12-body.md"));
   const needed = [
+    [runWriter, `#12 belongs to the active run of #50`],
+    [runLaunch, `#12 belongs to the active run of #50`],
+    [ticket(12), `#12 belongs to the active run of #50`],
+    [reviewJob("pr-103", 1, 12), `#12 belongs to the active run of #50`],
+    [filerJob("55555555-5555-4555-8555-555555555555", { owner: "local_run", state: "removed" }), "its session local_run works for the active run of #50"],
+    [filerJob("66666666-6666-4666-8666-666666666666", { owner: "run-writer", state: "removed" }), "its session run-writer works for the active run of #50"],
     [driverOf(tree("repro/filer-running"), { pid: RUNNING }), `names pid ${RUNNING}, still running`],
     [filerJob("44444444-4444-4444-8444-444444444444", { state: "active", tree: tree("fix/3-merged") }), "is still a registered worktree"],
     [reviewJob("pr-102", 1), "open"],
@@ -187,6 +198,16 @@ try {
     assert.deepEqual(standing(), Object.keys(goes));
   });
 
+  await check("--leftovers removes no ticket's, reviewer's or filing run's directory while an active run's record cannot be read", async () => {
+    const readFile = (file, ...rest) => {
+      if (file === runRecord) throw Object.assign(new Error("busy"), { code: "EBUSY" });
+      return liveDeps.readFile(file, ...rest);
+    };
+    const r = await clean(["--leftovers"], { readFile });
+    assert.equal(r.status, 0, r.out);
+    for (const what of ["a finished filing run's job directory", "a closed pull request's review job directory", "a finished session's writer directory", "a closed ticket's folder"]) assert.match(rowNaming(r, path.basename(goes[what])), /^keep\s.*run\.json could not be read \(EBUSY\)/, what);
+  });
+
   const applied = await clean(APPLY);
   for (const [what, at] of Object.entries(goes)) {
     await check(`--apply --leftovers removes ${what} and logs it`, () => {
@@ -217,6 +238,7 @@ try {
     }
     assert.ok(fs.existsSync(live), "the driver directory of a worktree that stays is gone");
     assert.ok(fs.existsSync(openNotes), "an open ticket's session lost its loose file");
+    assert.ok(fs.existsSync(runNotes), "an active run's ticket folder lost its loose file");
   });
 
   await check("--leftovers takes neither --worktrees nor --remove, and needs --root to apply", () => {

@@ -290,12 +290,10 @@ export async function sweepLeftovers(file, { record, kept, over = {} }) {
   const mainRoot = mainCheckout(record.checkout);
   const { deps } = cleanupDeps(file, mainRoot, over);
   const lines = [];
-  let leftovers;
   try {
-    const status = await cleanWorktrees(["--apply", "--root", mainRoot, "--leftovers"], { ...deps, log: (...a) => lines.push(a.join(" ")) });
-    leftovers = { summary: lines.at(-1), ...(status !== 0 && { failed: lines.filter((l) => /^failed\s/.test(l)) }) };
-  } catch (error) { leftovers = { refused: firstLine(error) }; }
-  return { leftovers, kept: kept.filter((k) => !k.path || there(k.path, deps)) };
+    const status = await cleanWorktrees(["--apply", "--root", mainRoot, "--leftovers"], { ...deps, spared: kept.flatMap((k) => k.path ?? []), log: (...a) => lines.push(a.join(" ")) });
+    return { summary: lines.at(-1), ...(status !== 0 && { failed: lines.filter((l) => /^failed\s/.test(l)) }) };
+  } catch (error) { return { refused: firstLine(error) }; }
 }
 
 function recordFolderInUse(dir, mainRoot, deps) {
