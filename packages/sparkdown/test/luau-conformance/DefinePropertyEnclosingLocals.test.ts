@@ -1,6 +1,7 @@
 import { describe, expect, test } from "vitest";
 import type { RecordingContext } from "../corpus/recordedStory";
 import { compileScript, errorsOf, recordedScript, storyBeats, warningsOf } from "../program/programHarness";
+import { coded } from "../reportText";
 
 const quiet = <T>(run: () => T): T => {
   const { warn, error } = console;
@@ -192,7 +193,7 @@ describe("a property of a define written in a function", () => {
     ["the last of two computed keys", ["[key] = a", "[key] = 1"], "thing.n", "1"],
   ];
   const REPEATED_KEYS = new Set(["a later value that reads no local", "a later value that reads a local", "a later bracketed key"]);
-  const DUPLICATE: [number, string][] = [[6, "Duplicate identifier `n`. A property named `n` already exists on line 6"]];
+  const DUPLICATE: [number, string][] = [[6, coded("repeated-property", { name: "n", line: 6 })]];
   for (const [name, members, read, expected] of REPEATS) {
     test(`gives a repeated name to ${name}`, (context) => {
       const source = [

@@ -188,7 +188,7 @@ describe("the statements a `done` leaves unreachable", () => {
   ].join("\n");
   const hints = (program: { diagnostics?: Record<string, unknown[]> }) =>
     ((program.diagnostics?.[MAIN] ?? []) as any[])
-      .filter((d) => String(d.message?.value ?? d.message).startsWith("Unreachable"))
+      .filter((d) => d.code === "unreachable-statement")
       .map(
         (d) =>
           `${d.range.start.line}:${d.range.start.character}-${d.range.end.line}:${d.range.end.character}`,

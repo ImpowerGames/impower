@@ -1,17 +1,16 @@
 import { AstExprFunction, AstExprVarargs, visitAst, type AstExpr } from "../../typecheck/luau/Ast";
 import type { DefineKeyword } from "../../types/definitionTypes";
-import { DEFINE_VARARGS_CODE, STORE_VARARGS_CODE } from "../../types/diagnosticTypes";
-import { ErrorType } from "../../types/Error";
 import type { LowerContext } from "../context";
 import { makeSource } from "../weave/debugMetadata";
 import { rangeOf } from "./luauAst";
+import { report, type Reported } from "../../diagnostics/defineDiagnostics.ts";
+import diagnostics from "./startupVarargs.diagnostics.ts";
 
-const STORE_REPORT = {
-  code: STORE_VARARGS_CODE,
-  remedy: "give each name its own value, or call a function that returns them",
+const startupVarargs = (keyword: DefineKeyword | "store"): Reported => {
+  if (keyword === "store") return report(diagnostics["store-varargs"]);
+  if (keyword === "override") return report(diagnostics["override-varargs"]);
+  return report(diagnostics["define-varargs"], { keyword });
 };
-
-const DEFINE_REPORT = { code: DEFINE_VARARGS_CODE, remedy: "give the property its own value" };
 
 export function varargsIn(expr: AstExpr): AstExprVarargs[] {
   const found: AstExprVarargs[] = [];
@@ -29,14 +28,8 @@ export function reportStartupVarargs(
   values: readonly AstExpr[],
   ctx: LowerContext,
 ): void {
-  const { code, remedy } = keyword === "store" ? STORE_REPORT : DEFINE_REPORT;
   for (const { location } of values.flatMap(varargsIn)) {
     const { from, to } = rangeOf(location, ctx);
-    ctx.diagnostics?.push({
-      message: `${keyword === "override" ? "An" : "A"} \`${keyword}\` is set when the story starts, outside any function, where \`...\` has no values: ${remedy}`,
-      code,
-      severity: ErrorType.Error,
-      source: makeSource(from, to, ctx),
-    });
+    ctx.diagnostics?.push({ report: startupVarargs(keyword), source: makeSource(from, to, ctx) });
   }
 }

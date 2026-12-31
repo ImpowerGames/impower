@@ -8,6 +8,7 @@ import { alternatorArms } from "../../src/compiler/syntax/alternators";
 import { dumpTree, getParser, stripAnsi } from "./grammarSnapshot";
 import { loadOfficialLuau } from "./officialLuau";
 import { compareEnginesFull, formatDivergences } from "./scopeEquality";
+import { coded, reportText } from "../reportText";
 
 const URI = "inmemory:///main.sd";
 
@@ -18,7 +19,7 @@ const run = (context: RecordingContext, text: string) => {
 
 const tree = (text: string) => stripAnsi(dumpTree(text));
 
-const HEAD_ERROR = "A `cycle` takes no value before its first `|`; write its arms as `| ...`";
+const HEAD_ERROR = coded("value-before-arms", { alternator: "cycle" });
 
 const errorsOf = (text: string): string[] => {
   const c = new SparkdownCompiler();
@@ -29,7 +30,7 @@ const errorsOf = (text: string): string[] => {
   return (program.diagnostics?.[URI] ?? [])
     .filter((d: any) => d.severity === DiagnosticSeverity.Error)
     .map((d: any) => {
-      const message = typeof d.message === "string" ? d.message : d.message.value;
+      const message = reportText(d);
       return `${d.range.start.line}:${d.range.start.character}-${d.range.end.line}:${d.range.end.character} ${message}`;
     })
     .sort();

@@ -1,9 +1,7 @@
 import type { SyntaxNodeLike } from "@impower/textmate-grammar-tree/src/tree/types/SyntaxNodeLike";
 import type { SyntaxNode } from "@lezer/common";
-import { ErrorType } from "../../types/Error";
 import {
   lookupStdLibBuiltin,
-  lookupStdLibDeprecation,
 } from "../../../program/stdlib/StdLibSignatures";
 import { findChildByName } from "../../syntax/cstTraversal";
 import {
@@ -29,7 +27,6 @@ import {
 } from "../../typecheck/bridge/readLuauAst";
 import type { LowerContext } from "../context";
 import { reportNestedAlternators } from "../display/alternators";
-import { makeSource } from "../weave/debugMetadata";
 
 export interface LuauSource<N extends SyntaxNodeLike = SyntaxNode> {
   top: N;
@@ -299,23 +296,6 @@ export function mapStdLibCallToBuiltin(
   argCount: number,
 ): string | null {
   return lookupStdLibBuiltin(receiverName, methodName, argCount);
-}
-
-const DIAGNOSTIC_TAG_DEPRECATED = 2;
-
-export function validateStdLibDeprecation(
-  resolvedName: string,
-  range: { from: number; to: number },
-  ctx: LowerContext,
-): void {
-  const message = lookupStdLibDeprecation(resolvedName);
-  if (!message || !ctx.diagnostics) return;
-  ctx.diagnostics.push({
-    message,
-    severity: ErrorType.Information,
-    source: makeSource(range.from, range.to, ctx),
-    tags: [DIAGNOSTIC_TAG_DEPRECATED],
-  });
 }
 
 export function getFunctionBodyContent(

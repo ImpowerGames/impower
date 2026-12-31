@@ -1,5 +1,4 @@
 import { describe, expect, it } from "vitest";
-import { labelBetweenOptionsMessage } from "../../src/compiler/diagnostics/compilerDiagnostics";
 import { divergedFields, fieldSig } from "../compiler/programSignature";
 import {
   compileScript,
@@ -11,6 +10,7 @@ import {
   warningsOf,
   type RecordingContext,
 } from "./programHarness";
+import { coded } from "../reportText";
 
 const indented = (lines: string[], by = "  ") => lines.map((line) => `${by}${line}`);
 
@@ -210,7 +210,7 @@ describe("a `label` at the options' own level inside a block of a `choose`", () 
     const from = lines[line]!.indexOf("label");
     const { program } = compileScript(text);
     expect(placedErrorsOf(program)).toEqual([
-      [`${line}:${from}-${line}:${from + "label sore".length}`, labelBetweenOptionsMessage("sore")],
+      [`${line}:${from}-${line}:${from + "label sore".length}`, coded("label-between-options", { name: "sore" })],
     ]);
   });
 
@@ -249,7 +249,7 @@ describe("a `label` at the options' own level inside a block of a `choose`", () 
       const fresh = compileScript(session.text).program;
       expect(divergedFields(fieldSig(fresh), fieldSig(session.program)), session.text).toEqual([]);
       const messages = errorsOf(session.program).map(([, message]) => message);
-      expect(messages.filter((message) => message === labelBetweenOptionsMessage("sore")), session.text).toHaveLength(errors);
+      expect(messages.filter((message) => message === coded("label-between-options", { name: "sore" })), session.text).toHaveLength(errors);
     }
   });
 });

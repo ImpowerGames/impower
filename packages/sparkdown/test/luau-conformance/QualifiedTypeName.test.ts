@@ -4,6 +4,7 @@ import {
   makeRuntimeStoryFromSource,
 } from "../runtime/runtimeRecordingHarness";
 import { checkLuau } from "./typecheckTestHarness";
+import { coded } from "../reportText";
 
 test.each([
   "local f: { types.Button } = {}",
@@ -66,7 +67,7 @@ test.each([
   ["local x: types.ui.Foo<number>? = nil", ".Foo"],
 ])("%j reports the extra prefix", (source, extra) => {
   const diagnostics = checkLuau(source).syntaxDiagnostics;
-  expect(diagnostics[0]?.message).toEqual(expect.stringContaining("takes at most one module prefix"));
+  expect(diagnostics[0]?.message).toEqual(coded("extra-type-qualifier"));
   if (!extra.endsWith("Foo")) expect(diagnostics).toHaveLength(1);
   const at = source.indexOf(extra);
   expect(diagnostics[0]).toMatchObject({
@@ -80,6 +81,6 @@ test("a two-dot type name is an error and keeps the function whole", () => {
     "scene start\n  Value {f()}.\nend\nfunction f()\n  local z: types.ui.Button = 3\n  return z\nend\n",
   );
   expect(errorMessages).toEqual([
-    expect.stringContaining("takes at most one module prefix"),
+    coded("extra-type-qualifier"),
   ]);
 });

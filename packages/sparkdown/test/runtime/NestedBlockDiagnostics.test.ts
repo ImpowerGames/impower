@@ -1,9 +1,10 @@
 import { describe, expect, test } from "vitest";
 import { SparkdownCompiler } from "../../src/compiler/SparkdownCompiler";
 import { makeRuntimeStoryFromSource, runToEnd } from "./runtimeRecordingHarness";
+import { coded, reportText } from "../reportText";
 
-const CHOICE_MARK = "must appear inside a `choose ... end` block";
-const EMPTY_DIVERT = "Empty diverts (->) are only valid on choices";
+const CHOICE_MARK = coded("choice-outside-choose");
+const EMPTY_DIVERT = coded("empty-divert");
 
 const scene = (body: string) =>
   `store n = 0\nscene start\n${body}\n  Done.\n  fin\n\nend\n`;
@@ -12,7 +13,7 @@ const count = (messages: string[], fragment: string) =>
   messages.filter((m) => m.includes(fragment)).length;
 
 const message = (d: any): string =>
-  typeof d?.message === "string" ? d.message : (d?.message?.value ?? "");
+  reportText(d ?? {});
 
 const diagnosticLines = (source: string, fragment: string) =>
   diagnostics(source, fragment).map((d: any) => d.range.start.line);
@@ -206,8 +207,8 @@ describe("an empty divert as the last arm of a braced inline alternator", () => 
   });
 });
 
-const UNREACHABLE = "Unreachable statement detected.";
-const LOAD_CHAIN = "`load` applies to a single target";
+const UNREACHABLE = coded("unreachable-statement");
+const LOAD_CHAIN = coded("load-with-several-targets");
 
 const TARGETS = "\nscene Far\n  Far.\nend\n\nscene Near\n  Near.\nend\n";
 

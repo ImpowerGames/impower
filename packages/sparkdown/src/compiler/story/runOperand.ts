@@ -1,4 +1,6 @@
 import { closeQuoteMessage, quotePathMessage } from "../diagnostics/compilerDiagnostics";
+import { report, type Reported } from "../diagnostics/defineDiagnostics.ts";
+import diagnostics from "./runOperand.diagnostics.ts";
 import {
   hasLuauExtension,
   LUAU_EXTENSION,
@@ -24,30 +26,25 @@ const withoutLuauExtensionInAnyCase = (text: string): string =>
 export const runPathDisplay = (path: string): string =>
   endsWithLuauExtension(path) ? path : path + LUAU_EXTENSION;
 
-const quotedList = (items: string[], conjunction: string): string => {
-  const quoted = items.map((item) => `'${item}'`);
-  return quoted.length <= 1
-    ? (quoted[0] ?? "")
-    : `${quoted.slice(0, -1).join(", ")} ${conjunction} ${quoted.at(-1)}`;
+const quoted = (items: readonly string[]): string => items.map((item) => `'${item}'`).join(", ");
+
+const eitherOf = (items: readonly string[]): string =>
+  items.length === 1 ? quoted(items) : `${quoted(items.slice(0, -1))} or ${quoted(items.slice(-1))}`;
+
+export const unknownRunName = (name: string, matches: readonly string[]): Reported =>
+  matches.length > 0
+    ? report(diagnostics["unknown-run-name-with-matches"], { name, matches: eitherOf(matches) })
+    : report(diagnostics["unknown-run-name"], { name });
+
+export const unknownRunPath = (written: string, matches: readonly string[]): Reported => {
+  const path = runPathDisplay(written);
+  return matches.length > 0
+    ? report(diagnostics["unknown-run-path-with-matches"], { path, matches: eitherOf(matches) })
+    : report(diagnostics["unknown-run-path"], { path });
 };
 
-const didYouMean = (suggestions: string[]): string =>
-  suggestions.length > 0 ? ` Did you mean ${quotedList(suggestions, "or")}?` : "";
-
-export const missingRunNameMessage = (
-  name: string,
-  suggestions: string[] = [],
-): string =>
-  `Could not find a module file named '${name}' in the project.${didYouMean(suggestions)}`;
-
-export const missingRunPathMessage = (
-  path: string,
-  suggestions: string[] = [],
-): string =>
-  `Could not find '${runPathDisplay(path)}' for 'run' statement.${didYouMean(suggestions)}`;
-
-export const ambiguousRunNameMessage = (name: string, paths: string[]): string =>
-  `More than one module file in the project is named '${name}': ${quotedList(paths, "and")}. Quote the path of the one to run.`;
+export const ambiguousRunName = (name: string, paths: readonly string[]): Reported =>
+  report(diagnostics["ambiguous-run-name"], { name, paths: quoted(paths.slice(0, -1)), path_last: paths.at(-1)! });
 
 export interface RunFix {
   title: string;

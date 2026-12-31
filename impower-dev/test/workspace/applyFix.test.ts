@@ -297,7 +297,7 @@ describe("opening a script for a fix", () => {
         range: { start: { line: 0, character: 0 }, end: { line: 0, character: 20 } },
         changes: [deleteLine],
       },
-      name: "Delete this line",
+      name: "Delete the line",
       done: "Line deleted.",
     };
     const { opening, opened } = reopening(() => after, 4);
@@ -306,7 +306,7 @@ describe("opening a script for a fix", () => {
         {
           range: choice.fix.range,
           message: "Include lines are not supported",
-          data: [{ name: "Delete this line", done: "Line deleted.", changes: [deleteLine] }],
+          data: [{ name: "Delete the line", done: "Line deleted.", changes: [deleteLine] }],
         },
       ],
       version: 4,

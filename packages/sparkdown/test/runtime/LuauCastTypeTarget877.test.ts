@@ -1,11 +1,12 @@
 import { describe, expect, test } from "vitest";
 import { collectDiagnostics, makeRuntimeStoryFromSource } from "./runtimeRecordingHarness";
+import { coded } from "../reportText";
 
 describe("Luau casts to type targets (#877)", () => {
   test.for(["return 55", "local b = 55\nreturn b", "if true then return 55 end"])
     ("preserves unindented statement after unfinished qualification: %s", (statement, context) => {
       const ctx = makeRuntimeStoryFromSource(`function f()\n  local a = 55 :: types.Number. --[[c]]\n${statement}\nend\nscene start\n  Value {f()}.\nend\n`, context);
-      expect(ctx.errorMessages[0]).toEqual(expect.stringContaining("takes at most one module prefix"));
+      expect(ctx.errorMessages[0]).toEqual(coded("extra-type-qualifier"));
       expect(ctx.story.ContinueMaximally()).toBe("Value 55.\n");
     });
   test.for(["types --[[c]] .Number?", "types. --[[c]] Array<number>", "types --[====[long\ncomment]====] .Number?", "types. --[====[long\ncomment]====] Number?"])
