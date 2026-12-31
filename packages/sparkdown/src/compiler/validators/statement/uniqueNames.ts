@@ -73,6 +73,11 @@ type DeclaredUse = NameUse & { use: DeclaredNameKind };
 
 const isDeclared = (fact: NameUse | undefined): fact is DeclaredUse => fact?.use === "layout" || fact?.use === "component";
 
+const declares =
+  (name: string) =>
+  (fact: NameUse | undefined): fact is DeclaredUse =>
+    isDeclared(fact) && !fact.amends && !(fact.use === "component" && namesNoComponent(name));
+
 interface Taken {
   kind: DeclaredNameKind;
   at?: FactPlace;
@@ -131,11 +136,12 @@ export const UNIQUE_NAMES: GroupValidator<NameUse> = {
   suppresses: UNKNOWN_AMEND_TARGETS,
   check(name, facts, read, place) {
     const builtin = DECLARED_NAME_KINDS.find((kind) => read.get(BUILTIN_ENTRY, [kind, name]));
-    const firstDeclared = facts.findIndex(isDeclared);
+    const isDeclaration = declares(name);
+    const firstDeclared = facts.findIndex(isDeclaration);
     const first = facts[firstDeclared];
     const taken = (): Taken | undefined => {
       if (builtin) return { kind: builtin };
-      return isDeclared(first) ? { kind: first.use, at: place(firstDeclared, first.from) } : undefined;
+      return isDeclaration(first) ? { kind: first.use, at: place(firstDeclared, first.from) } : undefined;
     };
     const reportOf = (fact: NameUse, here: () => FactPlace): Reported | undefined => {
       if (isDeclared(fact)) return declarationReport(name, fact, taken(), read, here);
@@ -145,8 +151,8 @@ export const UNIQUE_NAMES: GroupValidator<NameUse> = {
     };
     return facts.flatMap((fact, i): GroupOutcome[] => {
       const { use, amends, from, to } = fact;
-      const ignored = use === "component" && namesNoComponent(name);
-      if (isDeclared(fact) && !ignored && facts.findIndex((other) => other.use === use) !== i) return [];
+      const declaration = isDeclared(fact) ? facts.findIndex((other) => other.use === use && isDeclaration(other)) : -1;
+      if (declaration !== -1 && declaration !== i) return [];
       const reported = reportOf(fact, () => place(i, from));
       if (!reported) return [];
       const unknown = amends ? UNKNOWN_AMEND_TARGETS.map((code): GroupOutcome => ({ kind: "suppress", from, to, code, fact: i })) : [];

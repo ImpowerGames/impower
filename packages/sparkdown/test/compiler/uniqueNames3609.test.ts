@@ -139,6 +139,26 @@ describe("a name is used for one thing of the layouts, the components, the eleme
     expect(reports(`${component("choice")}replace ${component("choice")}`)).toEqual(['1 choice: declared-name-of-target {"kind":"component","name":"choice"}']);
   });
 
+  test("a `replace` with no declaration of its kind is reported each time, and takes the name from nothing", () => {
+    const box = (header: string) => `${header} {\n  box\n}\n`;
+    const twice = (header: string) => box(header) + box(header);
+    expect(reports(twice("replace layout button"))).toEqual(['1 button: layout-named-after-element {"name":"button"}', '4 button: layout-named-after-element {"name":"button"}']);
+    for (const [header, code] of [["replace layout card", "declared-name-of-builtin"], ["replace layout template", "declared-name-of-keyword"], ["replace component choice", "declared-name-of-target"]] as const) {
+      const found = reports(twice(header));
+      expect(found, header).toHaveLength(2);
+      expect(found.every((report) => report.includes(code)), header).toBe(true);
+    }
+    expect(reports(box("replace layout button") + box("layout button"))).toEqual(['4 button: layout-named-after-element {"name":"button"}']);
+    expect(reports(box("replace layout panel") + box("component panel"))).toEqual(['1 panel: declared-name-in-use {"kind":"layout","kind_taken":"component","line":4,"name":"panel"}']);
+    expect(reports(box("replace layout panel"))).toEqual(['1 panel: amend-target {"kind":"layout","name":"panel"}']);
+    expect(clashes(`${box("replace layout panel")}${box("layout panel")}layout menu {\n  box.panel\n}\n`)).toEqual(['8 panel: class-name-in-use {"kind_taken":"layout","line":4,"name":"panel"}']);
+  });
+
+  test("a component that is ignored takes the name from nothing", () => {
+    const template = "component template {\n  box\n}\n\nlayout template {\n  box\n}\n\nlayout menu {\n  box.template\n}\n";
+    expect(clashes(template).at(-1)).toBe('10 template: class-name-in-use {"kind_taken":"layout","line":5,"name":"template"}');
+  });
+
   test("a layout inside a function declares nothing and is not read, and one inside a scene declares a layout and is", () => {
     const inside = (open: string) => `${open}\n  layout inner {\n    box.card\n  }\nend\n`;
     const declared = (text: string) => programOf(started({ [MAIN]: text })).sparkle?.layouts?.["inner"];
