@@ -61,13 +61,13 @@ const POWERSHELL_WRITERS = new Map([
   ["tee-object", { targets: ["-filepath", "-literalpath"], position: 0 }],
   ["new-item", { targets: ["-path"], position: 0, name: "-name" }],
   ["mkdir", { targets: ["-path"], position: 0, name: "-name" }],
-  ["copy-item", { targets: ["-destination"], position: 1, directory: true }],
-  ["move-item", { targets: ["-destination"], position: 1, directory: true }],
+  ["copy-item", { targets: ["-destination"], position: 1, directory: true, here: true }],
+  ["move-item", { targets: ["-destination"], position: 1, directory: true, here: true }],
   ["export-csv", { targets: ["-path", "-literalpath"], position: 0 }],
   ["export-clixml", { targets: ["-path", "-literalpath"], position: 0 }],
   ["start-transcript", { targets: ["-path", "-literalpath", "-outputdirectory"], position: 0, directory: true }],
   ["compress-archive", { targets: ["-destinationpath"], position: 1 }],
-  ["expand-archive", { targets: ["-destinationpath"], position: 1, directory: true }],
+  ["expand-archive", { targets: ["-destinationpath"], position: 1, directory: true, here: true }],
   ["invoke-webrequest", { targets: ["-outfile"], directory: true }],
   ["invoke-restmethod", { targets: ["-outfile"], directory: true }],
   ["start-process", { targets: ["-redirectstandardoutput", "-redirectstandarderror"] }],
@@ -327,6 +327,7 @@ function powershellTargets(cmdlet, args, spec) {
   const position = spec.position - (spec.position ? sourced : 0);
   if (!found.length && positional[position]) found.push(positional[position]);
   if (name) return [{ raw: found[0] ?? ".", child: name }];
+  if (spec.here && !found.length && !positional.some((raw) => raw.startsWith("@"))) return [{ raw: ".", directory: true }];
   return found.filter(Boolean).map((raw) => ({ raw: raw.replace(/,$/, ""), directory: spec.directory }));
 }
 
