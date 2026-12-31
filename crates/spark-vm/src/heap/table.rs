@@ -346,14 +346,20 @@ impl Table {
         self.frozen = true;
     }
 
-    /// A table of the same entries, with no metatable, not frozen and with nothing noted of it.
+    /// A table of the same entries, with no metatable and not frozen. Of what is noted of the table, it has the keys that hold nil of their own alone, which are entries too.
     pub(crate) fn detached(&self) -> Self {
-        Self {
+        let mut copy = Self {
             metatable: None,
             frozen: false,
             notes: None,
             ..self.clone()
+        };
+        if let Some(notes) = &self.notes
+            && !notes.cleared.is_empty()
+        {
+            copy.notes_mut().cleared.clone_from(&notes.cleared);
         }
+        copy
     }
 
     /// How many bytes the table holds, counted towards a heap's debt.

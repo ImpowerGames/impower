@@ -542,11 +542,31 @@ impl Story {
         let from = if key.is_nil() {
             0
         } else {
-            let place = fields.iter().position(|(held, _)| *held == key);
-            place.ok_or(NextError::UnknownKey)?.saturating_add(1)
+            match fields.iter().position(|(held, _)| *held == key) {
+                Some(place) => place.saturating_add(1),
+                None => return self.own_field_after(table, key),
+            }
         };
         let mut after = fields.into_iter().skip(from);
         Ok(after.find(|(_, value)| !value.is_nil()))
+    }
+
+    /// The field that a walk through the block `table` comes to after the one under `key`, a key of the block's own whose value was cleared since the walk reached it. A walk comes to the fields that the block inherits before those that it alone has.
+    fn own_field_after(
+        &mut self,
+        table: TableId,
+        key: Value,
+    ) -> Result<Option<(Value, Value)>, NextError> {
+        let above = self.heap.inherited_from(table);
+        let above = above.filter(|above| !self.heap.is_defined(Value::Table(*above)));
+        let inherited = above.map_or_else(Vec::new, |above| self.heap.block_fields(above));
+        let mut after = self.entry_after(table, key)?;
+        while let Some((next, _)) = after
+            && found_in(&inherited, next).is_some()
+        {
+            after = self.entry_after(table, next)?;
+        }
+        Ok(after)
     }
 
     /// What indexing `base` with `key` gives where the base is no table or has no entry of its own under the key: a value, or the `__index` of its metatable to ask next.

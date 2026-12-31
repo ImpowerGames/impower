@@ -256,9 +256,9 @@ impl Heap {
         fields
     }
 
-    /// The text that a map holds the entry with the key `key` under, or no text for a key that no map holds an entry under.
-    pub(crate) fn key_name(&self, key: Value) -> Box<[u8]> {
-        self.key_text(&[], key).unwrap_or_default()
+    /// The text that a map holds the entry with the key `key` under, or `None` for a key that no map holds an entry under.
+    pub(crate) fn key_name(&self, key: Value) -> Option<Box<[u8]>> {
+        self.key_text(&[], key)
     }
 
     /// The text under which a map holds the entry of `fields` with the key `key`, or `None` when the map holds no such entry.

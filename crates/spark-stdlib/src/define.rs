@@ -2,6 +2,7 @@
 //!
 //! What a definition is, how it is made and what it inherits is the VM's to know, so each function here reads what the compiler wrote and asks the VM for it through [`NativeContext`]. The names with two underscores are the compiler's own, and an argument of one is always of the kind the compiler writes there, except the table itself: a value that a script put in its place is given back as it is.
 
+use spark_vm::heap::TableId;
 use spark_vm::native::{
     Amending, Builtin, Clearing, DefinitionName, Library, NativeContext, NativeFault,
 };
@@ -15,8 +16,11 @@ const NAMED_STEP: &str = "__instances_step";
 /// The step of a walk through definitions by their places, which `iinstances` hands out.
 const PLACED_STEP: &str = "__iinstances_step";
 
-/// The key under which the iterator of such a walk keeps the place of its next definition.
-const NEXT: Value = Value::Number(1.0);
+/// The key under which the iterator of a walk by names keeps the place of the definition it gave last, in a table of its own.
+const LAST: Value = Value::Number(1.0);
+
+/// How many values the iterator of a walk holds before the names: that table, and the kind.
+const NAMES: usize = 2;
 
 /// Holds each function of this module in `library`, under the name a program calls it by.
 pub(crate) fn define(library: &mut Library) {
@@ -141,55 +145,87 @@ fn new(context: &mut NativeContext<'_>) -> Result<usize, NativeFault> {
     Ok(1)
 }
 
-/// Pushes the three values a `for` loop calls its iterator with, for one that goes through the definitions of the kind or below the definition that is the first argument, by the library's function `step`.
-fn walk(context: &mut NativeContext<'_>, step: &str) -> Result<usize, NativeFault> {
+/// Pushes the three values a `for` loop calls its iterator with, for one that goes through the definitions of the kind or below the definition that is the first argument, by the library's function `step` and from `start` on.
+///
+/// The names are those the kind lists when the walk begins, and the iterator holds them after [`NAMES`] values of its own.
+fn walk(context: &mut NativeContext<'_>, step: &str, start: Value) -> Result<usize, NativeFault> {
     let kind = arguments::table(context, 0)?;
-    let next = context.new_table(1, 0)?;
-    context.keep(next, NEXT, Value::Number(1.0))?;
-    let mut state = alloc::vec![Value::Table(next)];
-    for (name, member) in context.instances(kind) {
-        state.extend([name, member]);
-    }
+    let last = context.new_table(1, 0)?;
+    let mut state = alloc::vec![Value::Table(last), Value::Table(kind)];
+    let instances = context.instances(kind).into_iter();
+    state.extend(instances.map(|(name, _)| name));
     let step = context.function(step).unwrap_or(Value::Nil);
     let iterator = context.new_iterator(step, &state);
     context.push(iterator.unwrap_or(Value::Nil));
     context.push(Value::Table(kind));
-    context.push(Value::Nil);
+    context.push(start);
     Ok(3)
 }
 
 /// `instances(kind)` returns what a `for` loop needs to go through each definition of the kind, or each that inherits from the definition, as its name and its table.
 fn instances(context: &mut NativeContext<'_>) -> Result<usize, NativeFault> {
-    walk(context, NAMED_STEP)
+    walk(context, NAMED_STEP, Value::Nil)
 }
 
 /// `iinstances(kind)` returns what a `for` loop needs to go through the definitions that [`instances`] goes through, as their places from 1 and their tables.
 fn iinstances(context: &mut NativeContext<'_>) -> Result<usize, NativeFault> {
-    walk(context, PLACED_STEP)
+    walk(context, PLACED_STEP, Value::Number(0.0))
 }
 
-/// The place, the name and the table of the definition that the running iterator comes to next, or `None` after the last.
-fn step(context: &mut NativeContext<'_>) -> Result<Option<(Value, Value, Value)>, NativeFault> {
-    let Value::Table(next) = context.state(0) else {
-        return Ok(None);
+/// The name that the running iterator holds at `place`, counted from 1, or nil past the last.
+fn name_at(context: &NativeContext<'_>, place: usize) -> Value {
+    context.state(place.saturating_add(NAMES).saturating_sub(1))
+}
+
+/// The place, the name and the table of the first definition past the place `after` that still stands under its name, or `None` where there is none.
+fn standing_after(context: &NativeContext<'_>, after: usize) -> Option<(usize, Value, Value)> {
+    let Value::Table(kind) = context.state(1) else {
+        return None;
     };
-    let place = context.raw_get(next, NEXT);
-    let at = context.number(place).unwrap_or(1.0) as usize;
-    let name = context.state(at.saturating_mul(2).saturating_sub(1));
-    if name.is_nil() {
-        return Ok(None);
+    let mut place = after;
+    loop {
+        place = place.saturating_add(1);
+        let name = name_at(context, place);
+        if name.is_nil() {
+            return None;
+        }
+        if let Some(member) = context.instance_named(kind, name) {
+            return Some((place, name, member));
+        }
     }
-    let member = context.state(at.saturating_mul(2));
-    context.keep(next, NEXT, Value::Number(at.saturating_add(1) as f64))?;
-    Ok(Some((place, name, member)))
+}
+
+/// The place of the definition whose name the loop gives back to the step, or 0 for nil, with which a walk begins. `None` for a name that the walk does not have.
+fn place_reached(context: &NativeContext<'_>, last: TableId) -> Option<usize> {
+    let reached = context.value(1);
+    if reached.is_nil() {
+        return Some(0);
+    }
+    let kept = context.number(context.raw_get(last, LAST)).unwrap_or(1.0) as usize;
+    if name_at(context, kept) == reached {
+        return Some(kept);
+    }
+    let mut places = 1..;
+    let found = places.find(|place| {
+        let name = name_at(context, *place);
+        name.is_nil() || name == reached
+    });
+    found.filter(|place| !name_at(context, *place).is_nil())
 }
 
 /// The step of the walk that `instances` hands out.
 fn named_step(context: &mut NativeContext<'_>) -> Result<usize, NativeFault> {
-    let Some((_, name, member)) = step(context)? else {
+    let Value::Table(last) = context.state(0) else {
         context.push(Value::Nil);
         return Ok(1);
     };
+    let after = place_reached(context, last);
+    let next = after.and_then(|after| standing_after(context, after));
+    let Some((place, name, member)) = next else {
+        context.push(Value::Nil);
+        return Ok(1);
+    };
+    context.keep(last, LAST, Value::Number(place as f64))?;
     context.push(name);
     context.push(member);
     Ok(2)
@@ -197,11 +233,12 @@ fn named_step(context: &mut NativeContext<'_>) -> Result<usize, NativeFault> {
 
 /// The step of the walk that `iinstances` hands out.
 fn placed_step(context: &mut NativeContext<'_>) -> Result<usize, NativeFault> {
-    let Some((place, _, member)) = step(context)? else {
+    let after = context.number(context.value(1)).unwrap_or(0.0) as usize;
+    let Some((place, _, member)) = standing_after(context, after) else {
         context.push(Value::Nil);
         return Ok(1);
     };
-    context.push(place);
+    context.push(Value::Number(place as f64));
     context.push(member);
     Ok(2)
 }
@@ -357,5 +394,55 @@ mod tests {
 
         assert_eq!(first("instances"), Ok(Vec::from([text("axe")])));
         assert_eq!(first("iinstances"), Ok(Vec::from([number(1.0)])));
+    }
+
+    #[test]
+    fn a_walk_passes_over_a_definition_that_was_taken_away_and_begins_again_from_nil() {
+        let define = |name: &str| {
+            [
+                Code::MakeTable { pairs: 0 },
+                Code::str(name),
+                Code::str("item"),
+                Code::str(""),
+                Code::call_std("__def", 4),
+                Code::Pop,
+            ]
+        };
+        let walked = |walk: &str, control: Code, gone: &str| {
+            let mut code = [define("saw"), define("bow")].concat();
+            code.extend([
+                Code::get("item"),
+                Code::call_std(walk, 1),
+                Code::Unpack(1),
+                Code::local("step"),
+                Code::get("item"),
+                Code::str(gone),
+                Code::Nil,
+                Code::StoreIndex,
+                Code::get("step"),
+                Code::get("item"),
+                control,
+                Code::call_value(2),
+                Code::Unpack(1),
+            ]);
+            after(&code)
+        };
+
+        assert_eq!(
+            walked("instances", Code::str("axe"), "saw"),
+            Ok(Vec::from([text("bow")]))
+        );
+        assert_eq!(
+            walked("iinstances", Code::Int(1), "saw"),
+            Ok(Vec::from([number(3.0)]))
+        );
+        assert_eq!(
+            walked("instances", Code::Nil, "axe"),
+            Ok(Vec::from([text("saw")]))
+        );
+        assert_eq!(
+            walked("instances", Code::str("none"), "saw"),
+            Ok(Vec::from([SurfaceValue::Nil]))
+        );
     }
 }

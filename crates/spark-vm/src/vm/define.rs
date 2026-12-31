@@ -1078,6 +1078,13 @@ impl Story {
             .collect()
     }
 
+    /// The kind or the definition that the kind at the top of the way up from `kind` lists under `name`, or `None` where it lists none there.
+    pub(crate) fn instance_named(&self, kind: TableId, name: Value) -> Option<Value> {
+        let home = self.above(kind).last().copied().unwrap_or(kind);
+        let held = self.heap.table(home)?.get(name);
+        self.heap.is_defined(held).then_some(held)
+    }
+
     /// Every field that `table` holds or inherits and that is no function, each once and as the nearest table that has it holds it.
     pub(crate) fn properties_of(&self, table: TableId) -> Vec<(Value, Value)> {
         let mut fields: Vec<(Value, Value)> = Vec::new();

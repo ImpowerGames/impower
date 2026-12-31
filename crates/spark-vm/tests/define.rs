@@ -16,6 +16,7 @@ mod define {
     #[derive(Clone, Debug)]
     enum Written {
         Number(i32),
+        Text(&'static str),
         /// The mark of a property that an `override` clears.
         Cleared,
         /// The definition of this kind and name.
@@ -24,7 +25,7 @@ mod define {
         Table(Vec<(&'static str, Self)>),
     }
 
-    use Written::{Cleared, Definition, Number, Table};
+    use Written::{Cleared, Definition, Number, Table, Text};
 
     /// The instruction that makes a table of `pairs` pairs, which is a part of a definition where `is_part`.
     fn make_table(pairs: usize, is_part: bool) -> Code {
@@ -43,6 +44,7 @@ mod define {
             code.push(Code::str(name));
             match value {
                 Number(number) => code.push(Code::Int(*number)),
+                Text(text) => code.push(Code::str(text)),
                 Cleared => code.push(Code::Raw {
                     opcode: 9,
                     flags: 0,
@@ -238,32 +240,183 @@ mod define {
         );
     }
 
+    /// The code that pushes what the names of `path` lead to, from the global that the first one names.
+    fn read(path: &[&'static str]) -> Vec<Code> {
+        let (global, fields) = path.split_first().unwrap();
+        let mut code = vec![Code::get(global)];
+        code.extend(
+            fields
+                .iter()
+                .flat_map(|field| [Code::str(field), Code::Index]),
+        );
+        code
+    }
+
+    /// The declarations that make `item.axe`, and `hero.bob` with a tool that is the axe with another edge and has a reach of its own, which an item stores.
+    fn bob_with_a_changed_axe() -> Vec<Statement> {
+        vec![
+            define(
+                "item",
+                "",
+                "",
+                &[
+                    ("weight", Number(5)),
+                    ("__storeProps", Table(vec![("1", Text("reach"))])),
+                ],
+            ),
+            define(
+                "axe",
+                "item",
+                "",
+                &[("edge", Number(3)), ("reach", Number(2))],
+            ),
+            define(
+                "hero",
+                "",
+                "",
+                &[
+                    ("tool", Definition("item", "axe")),
+                    ("__storeProps", Table(vec![("1", Text("tool"))])),
+                ],
+            ),
+            define(
+                "bob",
+                "hero",
+                "",
+                &[("tool", Table(vec![("edge", Number(7))]))],
+            ),
+        ]
+    }
+
     #[test]
     fn a_changed_definition_follows_the_definition_it_changes_when_a_later_block_writes_that() {
+        let mut declarations = bob_with_a_changed_axe();
+        declarations.push(amend(
+            "axe",
+            "item",
+            &[
+                ("edge", Number(8)),
+                ("reach", Number(9)),
+                ("weight", Cleared),
+            ],
+        ));
+        let tool = ["hero", "bob", "tool"];
+        let reads = |field: &'static str| {
+            let mut code = read(&[&tool[..], &[field]].concat());
+            code.push(Code::Return);
+            Function::named(field).body(&code)
+        };
+        let mut vm = vm(
+            declarations,
+            vec![reads("edge"), reads("reach"), reads("weight")],
+        );
+
+        assert_eq!(vm.call("edge", &[]).unwrap().values, [number(7)]);
+        assert_eq!(vm.call("reach", &[]).unwrap().values, [number(9)]);
+        assert_eq!(vm.call("weight", &[]).unwrap().values, [number(5)]);
+    }
+
+    #[test]
+    fn a_clone_of_a_changed_definition_keeps_the_fields_that_an_override_cleared() {
+        let mut declarations = bob_with_a_changed_axe();
+        declarations.push(amend(
+            "bob",
+            "hero",
+            &[("tool", Table(vec![("weight", Cleared)]))],
+        ));
+        let reads = |name: &str, copies: bool, field: &'static str| {
+            let mut code = read(&["hero", "bob", "tool"]);
+            if copies {
+                code.push(Code::call_std("table.clone", 1));
+            }
+            code.extend([Code::str(field), Code::Index, Code::Return]);
+            Function::named(name).body(&code)
+        };
+        let mut vm = vm(
+            declarations,
+            vec![
+                reads("held", false, "weight"),
+                reads("cloned", true, "weight"),
+                reads("other", true, "reach"),
+            ],
+        );
+
+        assert_eq!(vm.call("held", &[]).unwrap().values, [SurfaceValue::Nil]);
+        assert_eq!(vm.call("cloned", &[]).unwrap().values, [SurfaceValue::Nil]);
+        assert_eq!(vm.call("other", &[]).unwrap().values, [number(2)]);
+    }
+
+    #[test]
+    fn a_field_whose_key_no_map_holds_takes_the_place_of_no_field_of_the_levels_above() {
+        let keyed = |own: &[Code], ends: &[Code]| {
+            let mut code = vec![Code::get("key")];
+            code.extend(own.iter().cloned());
+            code.extend(ends.iter().cloned());
+            Statement::new(&code)
+        };
+        let held =
+            |field: &str, value: i32| [Code::str(field), Code::Int(value), make_table(1, true)];
+        let item = [
+            &held("b", 2)[..],
+            &[Code::str("")],
+            &held("a", 1),
+            &[make_table(2, false)],
+        ];
+        let list = [Code::Int(1), Code::Int(10), make_table(1, true)];
+        let axe = [&list[..], &[make_table(1, false)]];
+        let ends = |name: &str, kind: &str, last: Code| {
+            [
+                Code::str(name),
+                Code::str(kind),
+                Code::str(""),
+                Code::call_std("__def", 4),
+                last,
+            ]
+        };
         let vm = vm(
             vec![
-                define("item", "", "", &[]),
-                define(
-                    "axe",
-                    "item",
-                    "",
-                    &[("edge", Number(3)), ("weight", Number(1))],
-                ),
-                define(
-                    "hero",
-                    "",
-                    "",
-                    &[
-                        ("tool", Definition("item", "axe")),
-                        ("__storeProps", Table(vec![])),
-                    ],
-                ),
-                amend("axe", "item", &[("edge", Number(8)), ("weight", Cleared)]),
+                Statement::new(&[make_table(0, false), Code::global("key")]),
+                keyed(&item.concat(), &ends("item", "", Code::global("item"))),
+                keyed(&axe.concat(), &ends("axe", "item", Code::Pop)),
             ],
             vec![],
         );
 
-        assert_eq!(levels(&vm, "axe"), [map(&[("edge", number(8))]), map(&[])]);
+        assert_eq!(
+            levels(&vm, "axe"),
+            [map(&[]), map(&[("", map(&[("a", number(1))]))])]
+        );
+    }
+
+    #[test]
+    fn a_walk_through_a_block_goes_on_from_a_key_that_it_cleared() {
+        let stats = |fields: &[(&'static str, Written)]| [("stats", Table(fields.to_vec()))];
+        let block = || read(&["item", "axe", "stats"]);
+        let mut code = block();
+        code.extend([Code::str("edge"), Code::Nil, Code::StoreIndex]);
+        code.extend(block());
+        code.extend([Code::str("edge"), Code::call_std("next", 2), Code::Return]);
+        let mut vm = vm(
+            vec![
+                define("item", "", "", &stats(&[("luck", Number(5))])),
+                define(
+                    "axe",
+                    "item",
+                    "",
+                    &stats(&[
+                        ("edge", Number(3)),
+                        ("luck", Number(6)),
+                        ("speed", Number(1)),
+                    ]),
+                ),
+            ],
+            vec![Function::named("clears").body(&code)],
+        );
+
+        assert_eq!(
+            vm.call("clears", &[]).unwrap().values,
+            [text("speed"), number(1)]
+        );
     }
 
     #[test]

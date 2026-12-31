@@ -1051,6 +1051,12 @@ impl<'vm> NativeContext<'vm> {
         self.story.instances_of(kind)
     }
 
+    /// The definition that stands now under `name`, a name that [`NativeContext::instances`] gave for `kind`, or `None` where the script took it away or put another value there.
+    #[must_use]
+    pub fn instance_named(&self, kind: TableId, name: Value) -> Option<Value> {
+        self.story.instance_named(kind, name)
+    }
+
     /// Each field that `table` holds or inherits and that is no function, with its key: the table's own first, and then those of each table it inherits from that no nearer one has.
     #[must_use]
     pub fn properties(&self, table: TableId) -> Vec<(Value, Value)> {

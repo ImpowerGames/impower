@@ -251,7 +251,7 @@ impl Story {
             && !self.heap.is_defined(value)
     }
 
-    /// The fields of `table` that take the place of a table that `above` holds or inherits there, inside its blocks too.
+    /// The fields of `table` that take the place of a table that `above` holds or inherits there, inside its blocks too. A field whose key no map holds an entry under is in no level, so it is not among them.
     fn replaced_fields(&self, table: TableId, above: TableId) -> Vec<FieldPath> {
         let mut paths = Vec::new();
         for (key, value) in self.heap.inherited_entries(table) {
@@ -263,7 +263,7 @@ impl Story {
                 continue;
             };
             match self.heap.continues(block, held) {
-                None => paths.push(Vec::from([self.heap.key_name(key)])),
+                None => paths.extend(self.under(key, Vec::new())),
                 Some(source) => {
                     let compared = Compared {
                         record: block,
@@ -271,7 +271,7 @@ impl Story {
                         changes: None,
                     };
                     let inner = self.replaced_within(compared, 0).into_iter();
-                    paths.extend(inner.map(|path| self.under(key, path)));
+                    paths.extend(inner.filter_map(|path| self.under(key, path)));
                 }
             }
         }
@@ -287,19 +287,19 @@ impl Story {
             {
                 let inner = self.replaced_within(within, depth.saturating_add(1));
                 let inner = inner.into_iter();
-                paths.extend(inner.map(|path| self.under(change.key, path)));
+                paths.extend(inner.filter_map(|path| self.under(change.key, path)));
             } else if self.replaces(change.value, self.heap.field(compared.source, change.key)) {
-                paths.push(Vec::from([self.heap.key_name(change.key)]));
+                paths.extend(self.under(change.key, Vec::new()));
             }
         }
         paths
     }
 
-    /// `path` inside the field `key`.
-    fn under(&self, key: Value, path: FieldPath) -> FieldPath {
-        let mut whole = Vec::from([self.heap.key_name(key)]);
+    /// `path` inside the field `key`, or `None` for a key that no map holds an entry under.
+    fn under(&self, key: Value, path: FieldPath) -> Option<FieldPath> {
+        let mut whole = Vec::from([self.heap.key_name(key)?]);
         whole.extend(path);
-        whole
+        Some(whole)
     }
 }
 
