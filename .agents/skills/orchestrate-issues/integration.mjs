@@ -749,9 +749,7 @@ export function retireBlockers(record, snapshot) {
     const num = Number(n);
     const snap = flakeByNumber.get(num);
     if (!snap) blockers.push(`claimed flake Bug #${num} is missing from the snapshot; snapshot again before retiring`);
-    else if (snap.state !== "closed" || (!snap.delivered && snap.stateReason !== "completed")) {
-      blockers.push(`claimed flake Bug #${num} is ${snap.state}${snap.state === "closed" ? " without a merged fix on origin/main" : ""}; finish and merge its PR (or complete a planned handoff) before retiring`);
-    }
+    else if (snap.state !== "closed") blockers.push(`claimed flake Bug #${num} is ${snap.state}; finish and merge its PR, or close it when it needs no fix of its own (or complete a planned handoff), before retiring`);
   }
   return blockers;
 }
