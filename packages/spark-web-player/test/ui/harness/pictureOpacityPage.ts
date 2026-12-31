@@ -116,6 +116,8 @@ export async function rest(frames = 30) {
   }
 }
 
+export const lineOver = (): boolean => Boolean(coordinator()?._finishedExecution);
+
 export const click = () =>
   coordinator().onMessage(EventMessage.type.notification({ type: "pointerdown", button: 0 } as never));
 
