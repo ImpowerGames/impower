@@ -574,6 +574,9 @@ variables:
     - '{{LUAU_ASSIGNMENT_OPERATORS}}'
     - ':'
 
+  # lookaround: LuauPropertyDefinition reads a comment, an operator or a `:` past its value itself, so only other text belongs to what follows the field.
+  LUAU_DEFINE_TEXT_AFTER_PROPERTY: (?!{{LUAU_DEFINE_PROPERTY_GOES_ON}})\S
+
   LUAU_DEFINE_BLOCK_KEY:
     - '{{SPARKLE_HYPHEN_JOINED_ELEMENT_NAME}}'
     - '{{LUAU_DEFINE_NAME_OR_BRACKET_KEY}}'
@@ -1006,9 +1009,9 @@ repository:
       LuauPropertyCompoundAssignment, LuauDefineAssignmentOperation, LuauDefineUnfinishedType,
       LuauPropertyColonOperation, LuauDefineTypeAnnotationOperation
     ]
-    # lookaround: `LuauComment` reads a comment that follows the value, and `LuauAssignmentOperation` and `LuauPropertyColonOperation` the operator after a key, so the field stays open for them. `\G` holds only where the begin stopped, at the key the patterns read; any later key starts the next field. So does a key past a comment that begins a later line: `LuauComment` would read that comment as this field's and leave both fields on one line, and it cannot be ordered or narrowed out of it, since the same comment with no key after it is still this field's.
+    # lookaround: `LuauComment` reads a comment that follows the value, and `LuauAssignmentOperation` and `LuauPropertyColonOperation` the operator after a key, so the field stays open for them. `\G` holds only where the begin stopped, at the key the patterns read; any later key starts the next field. So does any other text past a comment that begins a later line: `LuauComment` would read that comment as this field's and leave both fields on one line, and it cannot be ordered or narrowed out of it, since the same comment with nothing or the field's operator after it is still this field's.
     end:
-      - (?!\G)(?<=^{{WS}}*)(?={{LUAU_METHOD_TRIVIA}}{{LUAU_DEFINE_FIELD_START}})
+      - (?!\G)(?<=^{{WS}}*)(?={{LUAU_METHOD_TRIVIA}}{{LUAU_DEFINE_TEXT_AFTER_PROPERTY}})
       - (?!\G)(?!{{WS}}*{{LUAU_DEFINE_PROPERTY_GOES_ON}})
     stopBefore: '{{BEAT}}'
 

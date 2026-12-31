@@ -54,6 +54,10 @@ describe("a picture reference with nothing after its colon (I-4937)", () => {
     ["image.mia:", '--[[ hers ]] ["name"] = "Mia"'],
     ["image.mia:", '--[[ hers ]] --[=[ too ]=] ["name"] = "Mia"'],
     ["image.mia:", '--[[ hers ]] name = "Mia"'],
+    ["image.mia:", '--[[ hers ]] name: string = "Mia"'],
+    ["image.mia:", '--[[ hers ]] ["name"]: string = "Mia"'],
+    ["image.mia:", '--[[ hers ]] store name = "Mia"'],
+    ["image.mia:", '--[[ hers ]] name --[[ too ]] = "Mia"'],
     ["image.mia: --[[ next ]]", '["name"] = "Mia"'],
     ["image.mia:,", 'name = "Mia"'],
   ])("%s above %s is one error on the colon, and both fields are kept", (avatar, field) => {
