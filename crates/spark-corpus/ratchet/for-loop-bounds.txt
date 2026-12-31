@@ -1,0 +1,7 @@
+counts-through-strings-constants-and-worked-out-numbers
+keeps-to-the-library-when-the-script-has-a-tonumber-of-its-own
+names-the-bound-and-the-type-it-was-given
+reads-a-call-as-its-first-value-or-as-nil-where-it-returns-none
+refuses-a-boolean-written-as-one-or-worked-out-from-a-number
+stops-the-story-at-the-loop-s-line-where-nothing-catches-the-error
+works-out-every-bound-before-it-refuses-the-first-wrong-one
