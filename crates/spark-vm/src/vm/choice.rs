@@ -21,7 +21,7 @@ use super::land::flow_symbol;
 use super::output::Beat;
 use super::{Story, Vm};
 use crate::error::{Fault, Raised};
-use crate::heap::{CellId, Marker, NoMemory, Trace, joined};
+use crate::heap::{CellId, Marker, NoMemory, Trace, joined, parts_bytes};
 use crate::host::Host;
 use crate::native::VmAbort;
 use crate::story_part::{StoryPart, append_part, append_text, copied};
@@ -153,6 +153,20 @@ impl Choices {
         self.offers.len()
     }
 
+    /// How many bytes the choices hold.
+    pub(crate) fn bytes(&self) -> usize {
+        let held = |offer: &Offer| {
+            let tags = offer.choice.tags.iter().map(|tag| tag.len());
+            size_of::<Offer>()
+                + offer.frames.bytes()
+                + size_of_val(&*offer.kept)
+                + size_of_val(&*offer.copies)
+                + parts_bytes(&offer.choice.parts)
+                + tags.sum::<usize>()
+        };
+        self.offers.iter().map(held).sum()
+    }
+
     /// Drops every choice, and the menu with them.
     pub(super) fn clear(&mut self) {
         *self = Self::default();
@@ -233,6 +247,7 @@ impl<H: Host> Vm<H> {
         let choices = story.choices.shown().count();
         let chosen = chosen.ok_or(ChooseError::NoSuchChoice { choices })?;
         let target = chosen.target.sequence();
+        story.leave_beat_by(chosen.choice.address);
         story.line.clear();
         story.take(chosen);
         story.choices.menu = None;

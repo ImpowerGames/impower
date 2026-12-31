@@ -26,8 +26,9 @@ use spark_program::{
 use spark_vm::native::{Builtin, Library, NativeContext, NativeFault, Protected, ScriptError};
 use spark_vm::value::{SurfaceValue, Value};
 use spark_vm::{
-    CallError, ChooseError, Console, Diagnostic, Host, LineEnd, Literal, LogLevel, RunOptions,
-    StartTarget, Status, Stop, TunnelAtBase, Vm, VmOptions,
+    CallError, ChooseError, Console, Diagnostic, Host, LineEnd, Literal, LogLevel, Placement,
+    RunOptions, SnapshotId, SnapshotKind, Standing, StartTarget, Status, Stop, TunnelAtBase, Vm,
+    VmOptions,
 };
 
 /// How many progress calls a host hears before it gives up, each one 1,024 instructions.
@@ -333,10 +334,13 @@ fn call_and_choose(vm: &mut Vm<Impatient>, index: usize) {
     }
 }
 
-/// Runs `vm` until its story ends or it has had its runs, within the limits, taking a choice of each menu it shows, and checks what each run says of itself. The answer is how many menus it showed.
+/// Runs `vm` until its story ends or it has had its runs, within the limits, taking a choice of each menu it shows, and checks what each run says of itself. It then goes back to where each run began. The answer is how many menus it showed.
 fn run_out(vm: &mut Vm<Impatient>) -> u32 {
     let mut menus = 0;
+    let mut taken = Vec::new();
     for run in 0..RUNS {
+        let kind = [SnapshotKind::Keyframe, SnapshotKind::Delta][run.min(1)];
+        taken.push((vm.capture(kind), vm.standing()));
         let ran = vm.run(&limits());
         assert!(ran.steps <= STEPS * 2 + 1, "{} steps", ran.steps);
         assert_placed(&ran.diagnostics);
@@ -363,7 +367,33 @@ fn run_out(vm: &mut Vm<Impatient>) -> u32 {
             Stop::Beat { .. } | Stop::StepLimit | Stop::DepthLimit => {}
         }
     }
+    go_back(vm, &taken);
     menus
+}
+
+/// Takes the story back to each of `taken`, the last first, where it has to stand as it stood when that one was taken, and runs it on from there. It then goes back to each record of its history, and releases what it took.
+fn go_back(vm: &mut Vm<Impatient>, taken: &[(SnapshotId, Standing)]) {
+    for (snapshot, stood) in taken.iter().rev() {
+        assert_eq!(vm.restore(*snapshot, Placement::Exact), Ok(()));
+        let untouched = false;
+        assert_eq!(
+            vm.standing(),
+            Standing {
+                untouched,
+                ..*stood
+            }
+        );
+        vm.run(&limits());
+        let beat = vm.capture_beat(SnapshotKind::Keyframe);
+        assert!(vm.snapshots_size(&[beat, *snapshot]).is_some());
+        vm.release_snapshot(beat);
+    }
+    for record in vm.history().iter().rev() {
+        assert_eq!(vm.restore(record.snapshot, Placement::Translated), Ok(()));
+    }
+    for (snapshot, _) in taken {
+        vm.release_snapshot(*snapshot);
+    }
 }
 
 /// Numbers that look arbitrary and are the same in every run.

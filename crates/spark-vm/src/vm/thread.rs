@@ -59,6 +59,14 @@ impl Threads {
         self.waiting.len()
     }
 
+    /// How many bytes the threads that wait hold.
+    pub(crate) fn bytes(&self) -> usize {
+        let held = |thread: &Waiting| {
+            size_of::<Waiting>() + thread.frames.bytes() + size_of_val(&*thread.links)
+        };
+        self.waiting.iter().map(held).sum()
+    }
+
     /// Where the thread that waits for the one that runs goes on, or `None` where none waits.
     pub(crate) fn resume(&self) -> Option<Position> {
         self.waiting.last().map(|thread| thread.resume)
@@ -186,6 +194,15 @@ impl Story {
         self.position = Some(thread.resume);
         self.last_sequence = Some(thread.resume.sequence());
         true
+    }
+
+    /// Ends every thread but the oldest where the story is about to go back to a snapshot, so that a closure the snapshot knows nothing of keeps what the thread that made it held. It is no write of the story's.
+    pub(super) fn end_threads(&mut self) {
+        while let Some(thread) = self.threads.pop() {
+            for link in &thread.links {
+                self.heap.give_cell_back(link.original, link.kept);
+            }
+        }
     }
 
     /// Gives the captured variables of each thread that waits past the first `floor` back to it, so that what runs next reads and writes those of the thread that ran when `floor` threads waited, until [`Story::lend_again`].

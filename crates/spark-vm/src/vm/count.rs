@@ -2,21 +2,26 @@
 //!
 //! A [`Counts`] holds one count for each symbol the program counts, by the symbol's count id, and how many turns the story has begun. A visit adds one to its symbol's count and notes the turn it was made in, so how old a visit is follows from the turns begun since. A story that was only made, or made anew, has begun no turn, and starting one begins a turn.
 //!
+//! The counts note which of them a visit changed, so a snapshot keeps those alone and going back to one looks at those alone.
+//!
 //! A label and a choice's body are counted by an instruction of their own, wherever the flow passes it. A scene and a branch are counted when the flow enters them from outside, wherever it lands in them, and a function when it is called, except by itself.
 
+use alloc::vec;
 use alloc::vec::Vec;
+use core::mem;
 
 use spark_program::{CountForm, SequenceId, SymbolId};
 
 use super::Story;
 use super::flow::Position;
 use super::land::flow_symbol;
+use crate::entries::{Entries, Layered};
 use crate::error::{Fault, Raised};
 use crate::value::Value;
 
 /// The visits of one symbol.
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
-struct Visits {
+pub(super) struct Visits {
     /// How many there were.
     count: u32,
     /// How many turns the story had begun at the last of them.
@@ -24,18 +29,117 @@ struct Visits {
 }
 
 /// The visits a story made, and the turns it began.
-#[derive(Clone, Debug, Default)]
+#[derive(Debug, Default)]
 pub(crate) struct Counts {
     visits: Vec<Visits>,
     turns: u32,
+    /// The count ids that were visited since the counts were last kept or went back, each once.
+    changed: Vec<u32>,
+    /// Whether the count id at each place is on that list.
+    noted: Vec<bool>,
+}
+
+/// What the counts held at one time: the visits of every symbol that had any, or of those visited since the counts were last kept.
+#[derive(Debug)]
+pub(super) struct KeptCounts {
+    visits: Entries<u32, Visits>,
+    turns: u32,
+}
+
+impl KeptCounts {
+    /// How many bytes it holds.
+    pub(super) const fn bytes(&self) -> usize {
+        self.visits.bytes()
+    }
 }
 
 impl Counts {
     /// No visit of any of `counted` symbols, and no turn begun.
     pub(crate) fn new(counted: u32) -> Self {
-        let mut visits = Vec::new();
-        visits.resize(counted as usize, Visits::default());
-        Self { visits, turns: 0 }
+        let counted = counted as usize;
+        Self {
+            visits: vec![Visits::default(); counted],
+            turns: 0,
+            changed: Vec::new(),
+            noted: vec![false; counted],
+        }
+    }
+
+    /// Whether no symbol was visited since the counts were last kept or went back.
+    pub(super) const fn is_unchanged(&self) -> bool {
+        self.changed.is_empty()
+    }
+
+    /// Notes the count id `id` as one whose visits changed.
+    fn note(&mut self, id: u32) {
+        if let Some(noted) = self.noted.get_mut(id as usize)
+            && !mem::replace(noted, true)
+        {
+            self.changed.push(id);
+        }
+    }
+
+    /// Lists each symbol of `kept` as one that was visited since the counts were last kept, as it was before `kept` was taken.
+    pub(super) fn list_again(&mut self, kept: &KeptCounts) {
+        for id in kept.visits.keys() {
+            self.note(id);
+        }
+    }
+
+    /// Empties the list of the ids that were visited, and gives it.
+    fn take_changed(&mut self) -> Vec<u32> {
+        for id in &self.changed {
+            if let Some(noted) = self.noted.get_mut(*id as usize) {
+                *noted = false;
+            }
+        }
+        mem::take(&mut self.changed)
+    }
+
+    /// Keeps the visits of every symbol that has any.
+    pub(super) fn keep_all(&mut self) -> KeptCounts {
+        self.take_changed();
+        let visits = (0..).zip(self.visits.iter().copied());
+        KeptCounts {
+            visits: visits.filter(|(_, visits)| visits.count > 0).collect(),
+            turns: self.turns,
+        }
+    }
+
+    /// Keeps the visits of each symbol that was visited since the counts were last kept or went back.
+    pub(super) fn keep_changed(&mut self) -> KeptCounts {
+        let changed = self.take_changed().into_iter();
+        let held = |id: u32| Some((id, *self.visits.get(id as usize)?));
+        KeptCounts {
+            visits: changed.filter_map(held).collect(),
+            turns: self.turns,
+        }
+    }
+
+    /// Goes back to what the counts held at the time of the newest of `layers`, which is the first of them, where the last keeps every visit. `between` is what was kept on the way there from what the counts were last kept as or went back to, and `None` where they share nothing.
+    pub(super) fn go_back(&mut self, layers: &[&KeptCounts], between: Option<&[&KeptCounts]>) {
+        let mut changed = self.take_changed();
+        match between {
+            Some(between) => {
+                changed.extend(between.iter().flat_map(|kept| kept.visits.keys()));
+            }
+            None => changed = (0..).zip(&self.visits).map(|(id, _)| id).collect(),
+        }
+        let held = Layered::of(layers.iter().map(|kept| &kept.visits));
+        for id in changed {
+            if let Some(visits) = self.visits.get_mut(id as usize) {
+                *visits = held.get(id).unwrap_or_default();
+            }
+        }
+        self.turns = layers.first().map_or(0, |kept| kept.turns);
+    }
+
+    /// Keeps on its own what `layers`, the newest first, keep together.
+    pub(super) fn keep_again(layers: &[&KeptCounts]) -> KeptCounts {
+        KeptCounts {
+            visits: Layered::of(layers.iter().map(|kept| &kept.visits)).gathered(),
+            turns: layers.first().map_or(0, |kept| kept.turns),
+        }
     }
 
     /// Begins a turn.
@@ -50,6 +154,7 @@ impl Counts {
             visits.count = visits.count.saturating_add(1);
             visits.turn = turn;
         }
+        self.note(id);
     }
 
     /// How many visits there were of the symbol with the count id `id`.

@@ -12,7 +12,7 @@ import {
   type RustVmOptions,
 } from "../../src/rust-vm/RustVm";
 import { decodeCalled, decodeRun, encodeValues } from "../../src/rust-vm/wire";
-import type { CreateVm, Failed, Host, ProgramFailure, RunResult, Standing, Vm } from "../../src/vm";
+import type { CreateVm, Failed, Host, ProgramFailure, RunResult, Standing, Vm, VmSnapshots } from "../../src/vm";
 import { BuiltProgram } from "../corpus/BuiltProgram";
 import { MAIN_FILE } from "../corpus/caseFormat";
 import { readCase, type CaseRef } from "../corpus/caseFiles";
@@ -107,7 +107,7 @@ const only = <T extends object>(options: T, taken: readonly (keyof T)[]): void =
   }
 };
 
-const VM_OPTIONS: readonly (keyof RustVmOptions)[] = ["processEscapes", "collapseWhitespace"];
+const VM_OPTIONS: readonly (keyof RustVmOptions)[] = ["processEscapes", "collapseWhitespace", "rewindBeats", "saveHistory"];
 
 const RUN_OPTIONS: readonly (keyof RustRunOptions)[] = [
   "steps",
@@ -115,6 +115,7 @@ const RUN_OPTIONS: readonly (keyof RustRunOptions)[] = [
   "callDepth",
   "recordBeatAddresses",
   "tunnelAtBase",
+  "history",
 ];
 
 const surfaceOf =
@@ -125,7 +126,9 @@ const surfaceOf =
     if (!created.ok) {
       return created;
     }
+    const snapshots: VmSnapshots = created.vm;
     const vm: Pick<Vm, "standing" | "stack" | "run" | "start" | "choose" | "end" | "reset" | "call" | "global"> = {
+      ...snapshots,
       standing: () => created.vm.standing(),
       stack: () => created.vm.stack(),
       choose: (index) => created.vm.choose(index),

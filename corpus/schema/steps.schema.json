@@ -448,18 +448,27 @@
       "required": ["op", "snapshot"],
       "additionalProperties": false,
       "properties": {
-        "op": { "const": "restore" },
+        "op": { "enum": ["canRestore", "restore"] },
         "snapshot": { "$ref": "#/$defs/name" },
         "placement": { "enum": ["translated", "exact"] }
       }
     },
-    "releaseSnapshot": {
+    "ofSnapshot": {
       "type": "object",
       "required": ["op", "snapshot"],
       "additionalProperties": false,
       "properties": {
-        "op": { "const": "releaseSnapshot" },
+        "op": { "enum": ["loadSnapshot", "releaseSnapshot", "snapshotNeeds"] },
         "snapshot": { "$ref": "#/$defs/name" }
+      }
+    },
+    "snapshotsSize": {
+      "type": "object",
+      "required": ["op", "snapshots"],
+      "additionalProperties": false,
+      "properties": {
+        "op": { "const": "snapshotsSize" },
+        "snapshots": { "type": "array", "items": { "$ref": "#/$defs/name" } }
       }
     },
     "history": {
@@ -538,8 +547,12 @@
             "loadSave",
             "capture",
             "captureBeat",
+            "canRestore",
             "restore",
+            "loadSnapshot",
             "releaseSnapshot",
+            "snapshotNeeds",
+            "snapshotsSize",
             "history",
             "saveValues",
             "applySaveValues",
@@ -583,8 +596,9 @@
         { "if": { "properties": { "op": { "const": "canSaveAt" } } }, "then": { "$ref": "#/$defs/canSaveAt" } },
         { "if": { "properties": { "op": { "const": "loadSave" } } }, "then": { "$ref": "#/$defs/loadSave" } },
         { "if": { "properties": { "op": { "enum": ["capture", "captureBeat"] } } }, "then": { "$ref": "#/$defs/capture" } },
-        { "if": { "properties": { "op": { "const": "restore" } } }, "then": { "$ref": "#/$defs/restore" } },
-        { "if": { "properties": { "op": { "const": "releaseSnapshot" } } }, "then": { "$ref": "#/$defs/releaseSnapshot" } },
+        { "if": { "properties": { "op": { "enum": ["canRestore", "restore"] } } }, "then": { "$ref": "#/$defs/restore" } },
+        { "if": { "properties": { "op": { "enum": ["loadSnapshot", "releaseSnapshot", "snapshotNeeds"] } } }, "then": { "$ref": "#/$defs/ofSnapshot" } },
+        { "if": { "properties": { "op": { "const": "snapshotsSize" } } }, "then": { "$ref": "#/$defs/snapshotsSize" } },
         { "if": { "properties": { "op": { "const": "history" } } }, "then": { "$ref": "#/$defs/history" } },
         { "if": { "properties": { "op": { "const": "saveValues" } } }, "then": { "$ref": "#/$defs/saveValues" } },
         { "if": { "properties": { "op": { "const": "applySaveValues" } } }, "then": { "$ref": "#/$defs/applySaveValues" } },

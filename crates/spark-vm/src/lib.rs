@@ -6,6 +6,7 @@
 extern crate alloc;
 
 mod debug;
+mod entries;
 mod error;
 #[cfg(test)]
 mod fixture;
@@ -26,6 +27,9 @@ mod vm;
 pub use error::{CallError, DeclarationDiagnostic, Diagnostic, GlobalError, LinkError, Severity};
 pub use host::{Console, Host, LogLevel};
 pub use literal::{Literal, LiteralEntry, LiteralTable};
+pub use snapshot::{
+    BeatRecord, History, LoadSnapshotError, Placement, RestoreError, SnapshotId, SnapshotKind,
+};
 pub use story_part::{
     ClauseValue, Clauses, CompiledDirective, CompiledTag, CompiledWith, DirectiveKind, StoryPart,
     Styles,

@@ -14,6 +14,7 @@ import type {
   StartFailure,
   StartTarget,
   Value,
+  VmSnapshots,
   VmValues,
 } from "../vm";
 import {
@@ -21,7 +22,11 @@ import {
   decodeDeclared,
   decodeDiagnostics,
   decodeGlobal,
+  decodeHistory,
+  decodeLoadedSnapshot,
   decodeMade,
+  decodeNeeds,
+  decodeRestored,
   decodeRun,
   decodeStack,
   decodeStanding,
@@ -50,6 +55,15 @@ interface VmHandle {
   run(options: Uint8Array): Uint8Array;
   call(name: string, args: Uint8Array): Uint8Array;
   global(name: string): Uint8Array;
+  capture(whole: boolean): number;
+  captureBeat(whole: boolean): number;
+  canRestore(snapshot: number, exact: boolean): boolean;
+  restore(snapshot: number, exact: boolean): Uint8Array;
+  loadSnapshot(snapshot: number): Uint8Array;
+  releaseSnapshot(snapshot: number): void;
+  snapshotNeeds(snapshot: number): Uint8Array;
+  snapshotsSize(snapshots: Float64Array): number | undefined;
+  history(): Uint8Array;
 }
 
 interface MadeHandle {
@@ -62,7 +76,7 @@ export interface RustVmModule {
   createVm(program: Uint8Array, options: Uint8Array, host: WireHost): MadeHandle;
 }
 
-export interface RustVm {
+export interface RustVm extends VmSnapshots {
   start(target: StartTarget): Done | Failed<StartFailure>;
   choose(index: number): Done | Failed<ChooseFailure>;
   end(): void;
@@ -128,6 +142,15 @@ const vmOver = (handle: VmHandle): RustVm => ({
     const held = decodeGlobal(handle.global(name));
     return held ? { ok: true, value: held.value } : { ok: false, failure: { kind: "unknownGlobal" } };
   },
+  capture: (kind) => handle.capture(kind === "keyframe"),
+  captureBeat: (kind) => handle.captureBeat(kind === "keyframe"),
+  canRestore: (snapshot, placement) => handle.canRestore(snapshot, placement === "exact"),
+  restore: (snapshot, placement) => decodeRestored(handle.restore(snapshot, placement === "exact")),
+  loadSnapshot: (snapshot) => decodeLoadedSnapshot(handle.loadSnapshot(snapshot)),
+  releaseSnapshot: (snapshot) => handle.releaseSnapshot(snapshot),
+  snapshotNeeds: (snapshot) => decodeNeeds(handle.snapshotNeeds(snapshot)),
+  snapshotsSize: (snapshots) => handle.snapshotsSize(Float64Array.from(snapshots)) ?? null,
+  history: () => decodeHistory(handle.history()),
 });
 
 export const rustVmOver =

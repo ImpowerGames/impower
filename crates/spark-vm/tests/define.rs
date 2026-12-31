@@ -10,7 +10,9 @@ mod define {
 
     use spark_corpus::{Code, CorpusHost, Function, Packed, Statement};
     use spark_program::Program;
-    use spark_vm::{Define, DefineError, DefineName, SurfaceValue, Vm, VmOptions};
+    use spark_vm::{
+        Define, DefineError, DefineName, Placement, SnapshotKind, SurfaceValue, Vm, VmOptions,
+    };
 
     /// A value that a script writes in a definition.
     #[derive(Clone, Debug)]
@@ -511,5 +513,126 @@ mod define {
         );
 
         assert_eq!(found(&vm, "axe").levels.len(), 2);
+    }
+
+    /// The function `name`, which does what `statement` does.
+    fn does(name: &str, code: &[Code]) -> Function {
+        Function::named(name).body(&[code, &[Code::Nil, Code::Return]].concat())
+    }
+
+    /// `define kind.name as parent { … }` where the kind can have others beneath it, as code.
+    fn define_beneath(
+        name: &str,
+        kind: &str,
+        parent: &str,
+        fields: &[(&'static str, Written)],
+    ) -> Vec<Code> {
+        let mut code = table(fields, false);
+        code.extend([
+            Code::str(name),
+            Code::str(kind),
+            Code::str(parent),
+            Code::call_std("__defs", 4),
+            Code::Pop,
+        ]);
+        code
+    }
+
+    /// What a host reads of the definitions, and what a script reads of a tool that changes one.
+    fn seen(vm: &mut Vm<CorpusHost>) -> (Vec<Define>, Vec<SurfaceValue>) {
+        let tool = ["edge", "reach"].map(|field| vm.call(field, &[]).unwrap().values);
+        (vm.defines(), tool.concat())
+    }
+
+    #[test]
+    fn a_story_goes_back_to_the_definitions_it_had_and_defines_again_as_it_did() {
+        let reads = |field: &'static str| {
+            let mut code = read(&["hero", "bob", "tool", field]);
+            code.push(Code::Return);
+            Function::named(field).body(&code)
+        };
+        let amend_axe = {
+            let mut code = table(&[("edge", Cleared), ("reach", Number(9))], false);
+            code.extend([
+                Code::str("axe"),
+                Code::str("item"),
+                Code::str("merge"),
+                Code::Nil,
+                Code::Nil,
+                Code::True,
+                Code::call_std("__amend", 7),
+                Code::Pop,
+            ]);
+            code
+        };
+        let change = |code: Vec<Code>| does("changes", &code);
+        let changes = [
+            change(amend_axe),
+            change(define_beneath("axe", "item", "", &[("edge", Number(20))])),
+            change(define_beneath("late", "item", "", &[("weight", Number(1))])),
+            change(define_beneath(
+                "saw",
+                "item",
+                "axe",
+                &[("teeth", Number(4))],
+            )),
+        ];
+
+        for kind in [SnapshotKind::Delta, SnapshotKind::Keyframe] {
+            for changes in &changes {
+                let mut vm = vm(
+                    bob_with_a_changed_axe(),
+                    vec![
+                        reads("edge"),
+                        reads("reach"),
+                        does(
+                            "waits",
+                            &define_beneath("bow", "item", "late", &[("draw", Number(6))]),
+                        ),
+                        changes.clone(),
+                    ],
+                );
+                vm.capture(SnapshotKind::Keyframe);
+                vm.call("waits", &[]).unwrap();
+                let before = seen(&mut vm);
+                let snapshot = vm.capture(kind);
+
+                vm.call("changes", &[]).unwrap();
+                let after = seen(&mut vm);
+                assert_ne!(after, before);
+
+                vm.restore(snapshot, Placement::Translated).unwrap();
+                assert_eq!(seen(&mut vm), before);
+
+                vm.call("changes", &[]).unwrap();
+                assert_eq!(seen(&mut vm), after);
+            }
+        }
+    }
+
+    #[test]
+    fn a_definition_that_waits_for_another_waits_again_once_the_story_went_back() {
+        let late = define_beneath("late", "item", "", &[("weight", Number(1))]);
+        let bow = define_beneath("bow", "item", "late", &[("draw", Number(6))]);
+        let mut vm = vm(
+            vec![define("item", "", "", &[("weight", Number(5))])],
+            vec![does("waits", &bow), does("comes", &late)],
+        );
+        let alone = [map(&[("draw", number(6))]), map(&[("weight", number(5))])];
+        let below = [
+            map(&[("draw", number(6))]),
+            map(&[("weight", number(1))]),
+            map(&[("weight", number(5))]),
+        ];
+
+        vm.call("waits", &[]).unwrap();
+        let snapshot = vm.capture(SnapshotKind::Keyframe);
+        assert_eq!(levels(&vm, "bow"), alone);
+        for _ in 0..2 {
+            vm.call("comes", &[]).unwrap();
+            assert_eq!(levels(&vm, "bow"), below);
+            vm.restore(snapshot, Placement::Translated).unwrap();
+            assert_eq!(levels(&vm, "bow"), alone);
+        }
     }
 }

@@ -24,6 +24,11 @@
 //! | global | an optional value, which is none for a global the story does not hold |
 //! | started | a flag: 1 with nothing after, or 0 and then why the story was not placed: kind 0 for an unknown flow, then its name as bytes, or kind 1 for an unknown address, then the address |
 //! | stack | a list of addresses |
+//! | restored | a flag: 1 with nothing after, or 0 and then why the story did not go back: kind 0 for a snapshot that was let go, with nothing after, or kind 1 for one with no place in the program, then the flow it stood in as optional bytes |
+//! | loaded snapshot | a flag: 1 with nothing after, or 0 and then kind 0 for a snapshot that was let go or 1 for one that cannot be loaded |
+//! | needs | an optional list of snapshots, which is none for a snapshot that was let go |
+//! | history | a list of records, each its snapshot, waited, rewind floor and decisions fixed as flags, and the decisions as a list of addresses |
+//! | snapshot | the number of its id, as a `u64` |
 //! | stop | kind 0 for a beat, then the beat; kind 1 for choices, then the menu; kind 3 for ended, then ending (0 none, 1 fin, 2 out, 3 error), last as an optional beat, address as an optional address, tunnel return as a flag; or kind 4 for a step limit and 5 for a depth limit, each with nothing after |
 //! | menu | site as an optional address, which is none for a story that has executed nothing since it was placed, caption as an optional beat, list of choices |
 //! | choice | address as an address, list of parts, list of tags as bytes. Its index is its place in the list |
@@ -41,9 +46,9 @@ use alloc::vec::Vec;
 
 use spark_program::Address;
 use spark_vm::{
-    Beat, CallError, Called, Choice, ConditionTaken, DeclarationDiagnostic, Declared, Diagnostic,
-    Ending, GlobalError, Menu, RunResult, Severity, Standing, StartError, Status, Stop, StoryPart,
-    SurfaceValue,
+    Beat, BeatRecord, CallError, Called, Choice, ConditionTaken, DeclarationDiagnostic, Declared,
+    Diagnostic, Ending, GlobalError, LoadSnapshotError, Menu, RestoreError, RunResult, Severity,
+    SnapshotId, Standing, StartError, Status, Stop, StoryPart, SurfaceValue,
 };
 
 use crate::failure::ProgramFailure;
@@ -110,6 +115,63 @@ pub fn stack(stack: &[Address]) -> Vec<u8> {
     let mut writer = Writer::default();
     writer.list(stack, |writer, address| writer.address(*address));
     writer.finish()
+}
+
+/// The wire form of what a restore returned: that the story went back to the snapshot, or why it did not.
+#[must_use]
+pub fn restored(restored: &Result<(), RestoreError>) -> Vec<u8> {
+    let mut writer = Writer::default();
+    writer.flag(restored.is_ok());
+    match restored {
+        Ok(()) => {}
+        Err(RestoreError::StaleSnapshot) => writer.u8(0),
+        Err(RestoreError::Unplaced { flow }) => {
+            writer.u8(1);
+            writer.option(flow.as_ref(), |writer, flow| writer.bytes(flow.as_bytes()));
+        }
+    }
+    writer.finish()
+}
+
+/// The wire form of what loading a snapshot returned: that it was loaded, or why it was not.
+#[must_use]
+pub fn loaded_snapshot(loaded: Result<(), LoadSnapshotError>) -> Vec<u8> {
+    let mut writer = Writer::default();
+    writer.flag(loaded.is_ok());
+    match loaded {
+        Ok(()) => {}
+        Err(LoadSnapshotError::StaleSnapshot) => writer.u8(0),
+        Err(LoadSnapshotError::Unloadable) => writer.u8(1),
+    }
+    writer.finish()
+}
+
+/// The wire form of the snapshots that a snapshot needs, or of a snapshot that was let go.
+#[must_use]
+pub fn needs(needs: Option<&[SnapshotId]>) -> Vec<u8> {
+    let mut writer = Writer::default();
+    writer.option(needs, |writer, needs| writer.list(needs, write_snapshot));
+    writer.finish()
+}
+
+/// The wire form of the beat history.
+#[must_use]
+pub fn history(history: &[BeatRecord]) -> Vec<u8> {
+    let mut writer = Writer::default();
+    writer.list(history, |writer, record| {
+        write_snapshot(writer, &record.snapshot);
+        writer.flag(record.waited);
+        writer.flag(record.rewind_floor);
+        writer.flag(record.decisions_fixed);
+        writer.list(&record.decisions, |writer, address| {
+            writer.address(*address);
+        });
+    });
+    writer.finish()
+}
+
+fn write_snapshot(writer: &mut Writer, snapshot: &SnapshotId) {
+    writer.u64(snapshot.to_bits());
 }
 
 /// The wire form of what a run did.
@@ -336,12 +398,16 @@ mod tests {
 
     use spark_program::{Address, ChunkId};
     use spark_vm::{
-        Beat, CallError, Called, Choice, CompiledTag, ConditionTaken, DeclarationDiagnostic,
-        Declared, Diagnostic, Ending, GlobalError, Menu, RunResult, Severity, Standing, StartError,
-        Status, Stop, StoryPart, SurfaceValue,
+        Beat, BeatRecord, CallError, Called, Choice, CompiledTag, ConditionTaken,
+        DeclarationDiagnostic, Declared, Diagnostic, Ending, GlobalError, LoadSnapshotError, Menu,
+        RestoreError, RunResult, Severity, SnapshotId, Standing, StartError, Status, Stop,
+        StoryPart, SurfaceValue,
     };
 
-    use super::{called, declared, diagnostics, global, made, run, stack, standing, started};
+    use super::{
+        called, declared, diagnostics, global, history, loaded_snapshot, made, needs, restored,
+        run, stack, standing, started,
+    };
     use crate::failure::ProgramFailure;
 
     const AT: [u8; 8] = [12, 0, 0x20, 0, 0, 0, 0, 0];
@@ -394,6 +460,43 @@ mod tests {
         assert_eq!(started(&Err(unknown_address)), [&[0, 1][..], &AT].concat());
         assert_eq!(stack(&[]), [0, 0, 0, 0]);
         assert_eq!(stack(&[at(), at()]), [&[2, 0, 0, 0][..], &AT, &AT].concat());
+    }
+
+    #[test]
+    fn a_restore_and_a_load_of_a_snapshot_are_the_flag_or_why_the_story_did_not_go_back() {
+        let unplaced = |flow| Err(RestoreError::Unplaced { flow });
+
+        assert_eq!(restored(&Ok(())), [1]);
+        assert_eq!(restored(&Err(RestoreError::StaleSnapshot)), [0, 0]);
+        assert_eq!(restored(&unplaced(None)), [0, 1, 0]);
+        let side = [&[0, 1, 1, 4, 0, 0, 0][..], b"side"].concat();
+        assert_eq!(restored(&unplaced(Some("side".to_owned()))), side);
+
+        assert_eq!(loaded_snapshot(Ok(())), [1]);
+        let stale = LoadSnapshotError::StaleSnapshot;
+        assert_eq!(loaded_snapshot(Err(stale)), [0, 0]);
+        let unloadable = LoadSnapshotError::Unloadable;
+        assert_eq!(loaded_snapshot(Err(unloadable)), [0, 1]);
+    }
+
+    #[test]
+    fn the_snapshots_one_needs_are_a_list_of_ids_or_none_and_the_history_its_records() {
+        const ID: [u8; 8] = [9, 0, 0, 0, 1, 0, 0, 0];
+        let snapshot = SnapshotId::from_bits((1 << 32) + 9).unwrap();
+        let record = BeatRecord {
+            snapshot,
+            waited: true,
+            rewind_floor: false,
+            decisions_fixed: true,
+            decisions: vec![at()],
+        };
+
+        assert_eq!(needs(None), [0]);
+        let one = [&[1, 1, 0, 0, 0][..], &ID].concat();
+        assert_eq!(needs(Some(&[snapshot])), one);
+        assert_eq!(history(&[]), [0; 4]);
+        let written = [&[1, 0, 0, 0][..], &ID, &[1, 0, 1, 1, 0, 0, 0], &AT].concat();
+        assert_eq!(history(&[record]), written);
     }
 
     #[test]

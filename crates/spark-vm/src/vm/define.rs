@@ -174,11 +174,35 @@ impl Trace for Unsettled {
     }
 }
 
+/// The definitions that wait for one of their kind or of a kind beneath it. The only part of a story's [`Definitions`] that says anything once no declaration and no call runs, so a snapshot holds it.
+#[derive(Clone, Debug, Default)]
+pub(super) struct WaitingDefinitions(Vec<Waiting>);
+
+impl WaitingDefinitions {
+    /// How many bytes it holds.
+    pub(super) fn bytes(&self) -> usize {
+        size_of_val(&*self.0)
+    }
+}
+
+impl Trace for WaitingDefinitions {
+    fn trace(&self, marker: &mut Marker<'_>) {
+        for waiting in &self.0 {
+            marker.string(waiting.kind_name);
+            marker.string(waiting.parent);
+            marker.table(waiting.kind);
+            marker.table(waiting.child);
+        }
+    }
+}
+
 /// What a story holds of its definitions beside their tables.
+///
+/// What is noted of a table is in the table's version, so a story that goes back goes back in it too. What is left to settle is empty once the declarations ran, how deep tables are followed and whether one is made again belong to one call, and the mark of a cleared property is one table for as long as the story lasts.
 #[derive(Clone, Debug, Default)]
 pub(super) struct Definitions {
     unsettled: Unsettled,
-    waiting: Vec<Waiting>,
+    waiting: WaitingDefinitions,
     /// The table that stands in the table of an `override` for a property that the block clears.
     cleared: Option<TableId>,
     /// How many tables inside each other are being followed.
@@ -187,15 +211,22 @@ pub(super) struct Definitions {
     is_settling: bool,
 }
 
+impl Definitions {
+    /// The definitions that wait for another.
+    pub(super) const fn waiting(&self) -> &WaitingDefinitions {
+        &self.waiting
+    }
+
+    /// Has `waiting` wait, and no other.
+    pub(super) fn wait_again(&mut self, waiting: WaitingDefinitions) {
+        self.waiting = waiting;
+    }
+}
+
 impl Trace for Definitions {
     fn trace(&self, marker: &mut Marker<'_>) {
         self.unsettled.trace(marker);
-        for waiting in &self.waiting {
-            marker.string(waiting.kind_name);
-            marker.string(waiting.parent);
-            marker.table(waiting.kind);
-            marker.table(waiting.child);
-        }
+        self.waiting.trace(marker);
         if let Some(cleared) = self.cleared {
             marker.table(cleared);
         }
@@ -618,7 +649,7 @@ impl Story {
             let waiting = notes.waiting.iter_mut();
             waiting.for_each(|(_, child)| rename(child));
         });
-        let waiting = self.definitions.waiting.iter_mut();
+        let waiting = self.definitions.waiting.0.iter_mut();
         waiting.for_each(|waiting| rename(&mut waiting.child));
     }
 
@@ -725,7 +756,7 @@ impl Story {
             if let Some(above) = self.parent_in_kinds(kind, parent, definition) {
                 self.link(definition, above);
             } else {
-                self.definitions.waiting.push(Waiting {
+                self.definitions.waiting.0.push(Waiting {
                     kind_name,
                     kind,
                     parent,
@@ -818,7 +849,7 @@ impl Story {
     fn link_waiting_in_kinds(&mut self) {
         let waiting = core::mem::take(&mut self.definitions.waiting);
         let mut still = Vec::new();
-        for each in waiting {
+        for each in waiting.0 {
             if self.kind_named(each.kind_name) != Some(each.kind) {
                 continue;
             }
@@ -831,7 +862,7 @@ impl Story {
                 }
             }
         }
-        self.definitions.waiting = still;
+        self.definitions.waiting = WaitingDefinitions(still);
     }
 
     /// Lists `member` under `key` of `kind`. A field that stood there is kept beside it.

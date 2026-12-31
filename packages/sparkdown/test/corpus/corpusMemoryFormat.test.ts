@@ -40,6 +40,11 @@ describe("the schema of the memory steps", () => {
         { op: "captureBeat", kind: "delta", as: "two" },
         { op: "restore", snapshot: "one" },
         { op: "restore", snapshot: "one", placement: "exact" },
+        { op: "canRestore", snapshot: "one" },
+        { op: "canRestore", snapshot: "one", placement: "translated" },
+        { op: "loadSnapshot", snapshot: "one" },
+        { op: "snapshotNeeds", snapshot: "one" },
+        { op: "snapshotsSize", snapshots: ["one", "two"] },
         { op: "releaseSnapshot", snapshot: "one" },
         { op: "history", as: "h" },
         { op: "saveValues" },
@@ -67,6 +72,8 @@ describe("the schema of the memory steps", () => {
     expect(() => checkedSteps([{ op: "createVm" }, { op: "capture", kind: "full", as: "one" }], "steps")).toThrow(/is not the steps/);
     expect(() => checkedSteps([{ op: "createVm" }, { op: "reseed" }], "steps")).toThrow(/is not the steps/);
     expect(() => checkedSteps([{ op: "createVm" }, { op: "restore", snapshot: "one", placement: "nearby" }], "steps")).toThrow(/is not the steps/);
+    expect(() => checkedSteps([{ op: "createVm" }, { op: "loadSnapshot", snapshot: "one", placement: "exact" }], "steps")).toThrow(/is not the steps/);
+    expect(() => checkedSteps([{ op: "createVm" }, { op: "snapshotsSize", snapshot: "one" }], "steps")).toThrow(/is not the steps/);
     expect(() =>
       checkedSteps([{ op: "createVm" }, { op: "applySaveValues", changes: [{ key: "seed", form: "once", value: 1 }] }], "steps"),
     ).toThrow(/is not the steps/);
@@ -83,6 +90,14 @@ describe("the schema of the memory steps", () => {
       { op: "restore", ok: true },
       { op: "restore", ok: false, failure: { kind: "staleSnapshot" } },
       { op: "restore", ok: false, failure: { kind: "unplaced", flow: null } },
+      { op: "canRestore", restorable: true },
+      { op: "loadSnapshot", ok: true },
+      { op: "loadSnapshot", ok: false, failure: { kind: "staleSnapshot" } },
+      { op: "loadSnapshot", ok: false, failure: { kind: "unloadable" } },
+      { op: "snapshotNeeds", needs: [] },
+      { op: "snapshotNeeds", needs: ["one", "two"] },
+      { op: "snapshotNeeds", needs: null },
+      { op: "snapshotsSize", measured: false },
       { op: "releaseSnapshot" },
       { op: "toSaveAt", ok: true },
       { op: "toSaveAt", ok: false, failure: { kind: "staleSnapshot" } },
@@ -106,6 +121,10 @@ describe("the schema of the memory steps", () => {
     expect(() => checkedRecord({ op: "toSaveAt", ok: true, save: "{}" }, "record")).toThrow(/is not an expected record/);
     expect(() => checkedRecord({ op: "toSaveAt", ok: false, failure: { kind: "noBeatStart" } }, "record")).toThrow(/is not an expected record/);
     expect(() => checkedRecord({ op: "canSaveAt", ok: true }, "record")).toThrow(/is not an expected record/);
+    expect(() => checkedRecord({ op: "loadSnapshot", ok: false, failure: { kind: "unplaced", flow: null } }, "record")).toThrow(
+      /is not an expected record/,
+    );
+    expect(() => checkedRecord({ op: "snapshotsSize", measured: true, size: 9 }, "record")).toThrow(/is not an expected record/);
     expect(() => checkedRecord({ op: "loadSaveValues", ok: false, failure: { kind: "unplaced", flow: null, message: "x" } }, "record")).toThrow(
       /is not an expected record/,
     );
@@ -179,6 +198,24 @@ describe("reading a case with stored saves, snapshots and forms", () => {
         ),
       ),
     ).toThrow("Step 3 of saves/a-case names its snapshots one, and an earlier step took that name.");
+  });
+
+  test("refuses a step that names a snapshot no record named among several, and a list of needed snapshots that is out of order or names one no record did", () => {
+    const captured = [{ op: "createVm" }, { op: "capture", kind: "keyframe", as: "a" }, { op: "capture", kind: "delta", as: "b" }];
+    const capturedRecords = [CREATED, { op: "capture", snapshot: "a" }, { op: "capture", snapshot: "b" }];
+    const needing = (needs: string[]) =>
+      parseCase(REF, filesOf([...captured, { op: "snapshotNeeds", snapshot: "b" }], [...capturedRecords, { op: "snapshotNeeds", needs }]));
+    expect(needing(["a", "b"]).steps).toHaveLength(4);
+    expect(() => needing(["b", "a"])).toThrow(
+      "Record 4 of saves/a-case lists the snapshot a after b, and a record lists the snapshots one needs once each in the order of their names.",
+    );
+    expect(() => needing(["c"])).toThrow("Record 4 of saves/a-case lists the snapshot c, and no earlier record gave that name.");
+    expect(() =>
+      parseCase(
+        REF,
+        filesOf([...captured, { op: "snapshotsSize", snapshots: ["a", "c"] }], [...capturedRecords, { op: "snapshotsSize", measured: true }]),
+      ),
+    ).toThrow("Step 4 of saves/a-case names the snapshot c, and no earlier record gave that name.");
   });
 
   test("refuses a toSaveAt or canSaveAt step whose snapshot no record named, and a load of a save its toSaveAt step declined", () => {

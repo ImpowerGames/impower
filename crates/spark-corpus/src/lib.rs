@@ -7,6 +7,7 @@ mod compare;
 mod error;
 mod faulting;
 mod host;
+mod names;
 mod pack;
 mod play;
 mod ratchet;
