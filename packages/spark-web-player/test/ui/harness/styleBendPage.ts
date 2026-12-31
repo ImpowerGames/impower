@@ -16,6 +16,7 @@ export interface PictureFile {
 
 export interface BendSample {
   at: number;
+  drawn: number;
   width: number;
   shown: string;
   wide: number;
@@ -164,6 +165,10 @@ const ACTS = {
   stop: () => letPageGo(booted),
 };
 
+let missing = 0;
+
+let missed = 0;
+
 let heldAt = -1;
 
 function whileHeld(act: keyof typeof ACTS) {
@@ -222,6 +227,7 @@ const visibleLetters = () =>
 
 const sampleOf = (box: HTMLElement, sized: HTMLElement, at: number): BendSample => ({
   at: Math.round(at * 10) / 10,
+  drawn: Math.round(frameTime.currentTime * 10_000) / 10,
   width: Math.round(sized.getBoundingClientRect().width * 10) / 10,
   shown: box.style.display === "none" ? "" : (spanOf(box)?.getAttribute("image") ?? ""),
   wide: wideness(box),
@@ -337,13 +343,40 @@ async function rest(frames = 30) {
 
 const click = () => coordinator().onMessage(EventMessage.type.notification({ type: "pointerdown", button: 0 } as never));
 
+const stateOf = (box: string) =>
+  all(box)
+    .map((el) => [spanOf(el)?.getAttribute("image"), el.closest("[data-presence]")?.getAttribute("data-presence"), el.closest("[data-leaving]") != null].join())
+    .join(";");
+
+const HELD_FRAMES_MAX = 30;
+
+async function missFramesAfter(state: string, box: string) {
+  if (missing === 0 || stateOf(box) === state) {
+    return;
+  }
+  const bends = () => all(box).map((el) => wideness(el)).join();
+  const held = bends();
+  for (let i = 0; i < HELD_FRAMES_MAX && bends() === held; i += 1) {
+    await frame();
+  }
+  if (bends() === held) {
+    return;
+  }
+  for (let i = 1; i < missing; i += 1) {
+    await frame();
+  }
+  missed += missing;
+}
+
 async function watch(box: string, sized: string, ms: number): Promise<BendSample[][]> {
   const start = performance.now();
   const seen: BendSample[][] = [];
   let previous = start;
   while (performance.now() - start < ms) {
     const now = performance.now();
+    const state = missing > 0 ? stateOf(box) : "";
     await step(now - previous);
+    await missFramesAfter(state, box);
     previous = now;
     seen.push(samples(box, sized, performance.now() - start));
   }
@@ -457,6 +490,10 @@ async function replay(before: number, line: number, box: string, sized: string, 
     lateBy = ms;
   },
   lateStarts: () => lateStarts,
+  makeSamplesMiss: (frames: number) => {
+    missing = frames;
+  },
+  missedFrames: () => missed,
   whileHeld,
   heldAt: () => heldAt,
   resume: () => booted.ui.onUnpause(),
