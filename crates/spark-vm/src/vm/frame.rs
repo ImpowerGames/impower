@@ -122,6 +122,14 @@ impl Frames {
         self.push(FrameKind::Flow, None, None, 0, None, None);
     }
 
+    /// How many bytes the call stack holds.
+    pub(crate) fn bytes(&self) -> usize {
+        size_of_val(&*self.frames)
+            + size_of_val(&*self.locals)
+            + size_of_val(&*self.scopes)
+            + size_of_val(&*self.blocks)
+    }
+
     /// How many frames the call stack holds.
     pub(crate) const fn depth(&self) -> usize {
         self.frames.len()

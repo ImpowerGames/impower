@@ -220,7 +220,7 @@ sparkdown [0..854]
  │   │       │   │   │       │   │   │               ├─ LuauSparkleElementClass_c1 [170..171]
  │   │       │   │   │       │   │   │               │   └─ LuauSparkleClassDot [170..171]: "."
  │   │       │   │   │       │   │   │               └─ LuauSparkleElementClass_c2 [171..176]
- │   │       │   │   │       │   │   │                   └─ LuauSparkleClassName [171..176]: "title"
+ │   │       │   │   │       │   │   │                   └─ LuauSparkleClassName [171..176]: "brand"
  │   │       │   │   │       │   │   └─ LuauSparkleElementContinuation_end 176
  │   │       │   │   │       │   ├─ Newline [176..177]: "\n"
  │   │       │   │   │       │   ├─ LuauLineComment [177..209]
@@ -692,7 +692,7 @@ sparkdown [0..854]
  │   │       │   ├─ LuauSparkleElement [596..625]
  │   │       │   │   ├─ LuauSparkleElement_begin [596..601]
  │   │       │   │   │   └─ LuauSparkleElement_begin_c1 [596..601]
- │   │       │   │   │       └─ LuauSparkleElementName [596..601]: "stage"
+ │   │       │   │   │       └─ LuauSparkleElementName [596..601]: "board"
  │   │       │   │   ├─ LuauSparkleElement_content [601..625]
  │   │       │   │   │   ├─ LuauSparkleElementAssign [601..602]
  │   │       │   │   │   │   └─ LuauSparkleElementAssign_c1 [601..602]
@@ -947,7 +947,7 @@ sparkdown [0..854]
  │   │       │   │   │   │   │               ├─ LuauSparkleElementClass_c1 [800..801]
  │   │       │   │   │   │   │               │   └─ LuauSparkleClassDot [800..801]: "."
  │   │       │   │   │   │   │               └─ LuauSparkleElementClass_c2 [801..805]
- │   │       │   │   │   │   │                   └─ LuauSparkleClassName [801..805]: "item"
+ │   │       │   │   │   │   │                   └─ LuauSparkleClassName [801..805]: "pack"
  │   │       │   │   │   │   └─ LuauSparkleElementContinuation_end 805
  │   │       │   │   │   ├─ Newline [805..806]: "\n"
  │   │       │   │   │   ├─ LuauSparkleElementContinuation [806..820]

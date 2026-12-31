@@ -119,6 +119,8 @@ const PROJECT_ORIGINS_BEFORE_TYPES = [
   "picture-vocabulary",
   "picture-cycles",
   "redefinitions",
+  "name-uses",
+  "unique-names",
   "morph-clauses",
   "using-lines",
   "clear-animations",

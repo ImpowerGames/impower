@@ -8,7 +8,6 @@ import doneOrFin from "../lower/lowerers/lowerDoneOrFin.diagnostics.ts";
 import include from "../lower/lowerers/lowerInclude.diagnostics.ts";
 import luauDefine from "../lower/lowerers/lowerLuauDefine.diagnostics.ts";
 import luauStatement from "../lower/lowerers/lowerLuauStatement.diagnostics.ts";
-import luauUI from "../lower/lowerers/lowerLuauUI.diagnostics.ts";
 import run from "../lower/lowerers/lowerRun.diagnostics.ts";
 import chooseBlock from "../lower/lowerers/lowerSparkdownChooseBlock.diagnostics.ts";
 import conditionalAlternator from "../lower/lowerers/lowerSparkdownConditionalAlternatorBlock.diagnostics.ts";
@@ -35,7 +34,6 @@ export const REPEATS_LUAU_CODES: readonly string[] = [
   include,
   luauDefine,
   luauStatement,
-  luauUI,
   run,
   chooseBlock,
   conditionalAlternator,

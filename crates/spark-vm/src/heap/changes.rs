@@ -54,11 +54,19 @@ pub(super) struct Changes {
     changed_tables: Vec<TableId>,
     tracks_writes: bool,
     tracks_changes: bool,
+    /// Whether anything was made or written since the dirty list was last taken.
+    written: bool,
 }
 
 impl Changes {
     /// Notes a table that was just made, or whose state the heap replaced or adjusted for itself: the next snapshot holds it, and it is no write of the story's.
     pub(super) fn touched_table(&mut self, table: TableId, noted: &mut Noted) {
+        self.written = true;
+        self.list_table(table, noted);
+    }
+
+    /// Puts a table on the dirty list as one the next snapshot holds, though nothing wrote it.
+    pub(super) fn list_table(&mut self, table: TableId, noted: &mut Noted) {
         if !mem::replace(&mut noted.dirty, true) {
             self.dirty_tables.push(table);
         }
@@ -82,6 +90,12 @@ impl Changes {
 
     /// Notes a cell that was just made.
     pub(super) fn made_cell(&mut self, cell: CellId, noted: &mut Noted) {
+        self.written = true;
+        self.list_cell(cell, noted);
+    }
+
+    /// Puts a cell on the dirty list as one the next snapshot holds, though nothing wrote it.
+    pub(super) fn list_cell(&mut self, cell: CellId, noted: &mut Noted) {
         if !mem::replace(&mut noted.dirty, true) {
             self.dirty_cells.push(cell);
         }
@@ -132,6 +146,7 @@ impl Heap {
     /// # Ok::<(), Box<dyn std::error::Error>>(())
     /// ```
     pub fn take_dirty(&mut self) -> Dirty {
+        self.changes.written = false;
         let mut dirty = Dirty {
             tables: mem::take(&mut self.changes.dirty_tables),
             cells: mem::take(&mut self.changes.dirty_cells),
@@ -145,6 +160,11 @@ impl Heap {
             unmark(noted, |noted| noted.dirty = false)
         });
         dirty
+    }
+
+    /// Whether no table and no cell was made or written since the dirty list was last taken, by a snapshot or by going back to one.
+    pub(crate) const fn is_unwritten(&self) -> bool {
+        !self.changes.written
     }
 
     /// Begins or stops keeping what the story writes for the write summary. Beginning while it is kept changes nothing, and stopping drops what was kept.

@@ -74,6 +74,8 @@ It then [removes what the run made](#what-retirement-removes). While something s
 
 With nothing left, or a list accepted with `--keep "<why it stays>"`, it stops the run's own [watch](start.md#the-watch), records the retirement with the accepted list, saves it as the state branch's last checkpoint, then, while the record is unchanged and still unblocked, archives the state branch (below) and removes the coordinator pointer, the record's folder with its `owner.json`, the parent's ticket folder and the loose files in your session's scratch directory. A retired record takes no further changes. A save that fails leaves the pointer and the folder in place: run `retire` again once the remote is reachable. What cannot be removed after the pointer is gone, such as a record folder another process names, joins `kept`, and clean-worktrees judges it from then on. Write no command output into the record folder after the closure.
 
+Last, it runs clean-worktrees' [`--apply --leftovers`](../../clean-worktrees/references/classification.md#what-finished-sessions-left), which also removes what other finished sessions left. It touches nothing of another active run and nothing in the list you accepted with `--keep`; once this run is retired, clean-worktrees judges that list like any other leftover, so move out first what must outlast it. `leftovers` holds its summary, the rows that failed, or why it refused; none of these undoes the retirement or needs another `retire`.
+
 `report` is the list as text. Put it, unedited, in your final report.
 
 ### What retirement removes

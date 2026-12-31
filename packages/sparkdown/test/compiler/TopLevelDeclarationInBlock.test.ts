@@ -39,7 +39,7 @@ const misplacedIn = (declaration: string, position: string): string => {
 };
 
 const DECLARATIONS = [
-  { type: "layout", keyword: "layout", name: "form", lines: ["layout form {", '  text "Hi"', "}"] },
+  { type: "layout", keyword: "layout", name: "sheet", lines: ["layout sheet {", '  text "Hi"', "}"] },
   { type: "component", keyword: "component", name: "card", lines: ["component card {", "  box {", "  }", "}"] },
   { type: "style", keyword: "style", name: "fancy", lines: ["define style.fancy {", '  color = "red"', "}"] },
   { type: "animation", keyword: "animation", name: "wobble", lines: ["define animation.wobble {", "  declare duration = 1", "}"] },
@@ -206,7 +206,7 @@ describe("the error follows edits (I-1530)", () => {
     return positions;
   };
 
-  const LAYOUT = 'layout form {\n  text "Hi"\n}\n';
+  const LAYOUT = 'layout sheet {\n  text "Hi"\n}\n';
   const told = (...positions: (string | undefined)[]) =>
     positions.map((position) => (position === undefined || position === "registered" ? position : misplacedIn("layout", position)));
 

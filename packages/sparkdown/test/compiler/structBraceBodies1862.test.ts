@@ -66,17 +66,17 @@ const PAIRS: {
   {
     label: "a layout with control blocks",
     kind: "layout",
-    name: "title",
-    header: "layout title",
-    body: '  column #child_gap=16 {\n    text "My Game"\n    button "Play" @click=start\n    if visible then\n      text "Shown"\n    end\n  }\n  for item in items do\n    text item\n  end\n  row.footer { text "v1" }\n',
+    name: "title_page",
+    header: "layout title_page",
+    body: '  column #child_gap=16 {\n    text "My Game"\n    button "Play" @click=start\n    if visible then\n      text "Shown"\n    end\n  }\n  for item in items do\n    text item\n  end\n  row.bottom { text "v1" }\n',
   },
   {
     label: "a component with parameters and a parent",
     kind: "component",
-    name: "card",
-    header: "component card(caption) as box",
-    body: "  box.card {\n    text caption\n    slot\n  }\n",
-    extra: "component box {\n}\n",
+    name: "tile",
+    header: "component tile(caption) as casing",
+    body: "  box.wide {\n    text caption\n    slot\n  }\n",
+    extra: "component casing {\n}\n",
   },
   {
     label: "an empty layout",
@@ -126,7 +126,7 @@ describe("an unindented entry named like a declaration keyword", () => {
 
 describe("a closed brace body whose entries are shaped like declaration headers", () => {
   const ENTRIES = [
-    "component label {",
+    "component tag {",
     "}",
     "function f()",
     "run x",
@@ -139,7 +139,7 @@ describe("a closed brace body whose entries are shaped like declaration headers"
   const at = (indent: string) => ENTRIES.map((entry) => `${indent}${entry}`).join("\n");
   for (const [kind, name] of [
     ["layout", "main"],
-    ["component", "card"],
+    ["component", "tile"],
   ] as const) {
     test(`compiles the same in a ${kind} at column 0 as indented`, () => {
       const columnZero = compile(`${kind} ${name} {\n${at("")}\n}\n${SCENE}`);
@@ -160,7 +160,7 @@ describe("valid brace bodies report nothing", () => {
   const FORMS = [
     ["style", "define style.s", '  color = "red"'],
     ["layout", "layout main", "  box {\n  }"],
-    ["component", "component card(t)", "  box {\n  }"],
+    ["component", "component tile(t)", "  box {\n  }"],
     ["animation", "define animation.a", "  timing { duration = 1 }"],
     ["theme", "define theme.t", "  x = 1"],
   ] as const;
@@ -205,9 +205,9 @@ describe("an unclosed brace body", () => {
     errors(source).filter((e) => isCoded(e.message, "unclosed-element-body", "unclosed-layout-block"));
 
   test("is an error on its header line that says where the block runs to", () => {
-    const sparkle = missing(`layout list {\n  row {\n    text "a"\n  }\n${SCENE}`);
+    const sparkle = missing(`layout listing {\n  row {\n    text "a"\n  }\n${SCENE}`);
     expect(sparkle.map((e) => [e.startLine, e.endLine, e.endCharacter, e.message])).toEqual([
-      [0, 0, "layout list {".length, MESSAGE("layout")],
+      [0, 0, "layout listing {".length, MESSAGE("layout")],
     ]);
   });
 
@@ -228,7 +228,7 @@ describe("an unclosed brace body", () => {
   });
 
   test("runs to the next branch", () => {
-    const source = `layout list {\n  row { text "a" }\n\nbranch side\n  Hey.\nend\n${SCENE}`;
+    const source = `layout listing {\n  row { text "a" }\n\nbranch side\n  Hey.\nend\n${SCENE}`;
     expect(missing(source).map((e) => e.startLine)).toEqual([0]);
   });
 

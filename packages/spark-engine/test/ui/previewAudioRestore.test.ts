@@ -6,7 +6,7 @@ const SOURCE = `define audio.theme {
 }
 
 layout main {
-  textbox {
+  talkbox {
     content #kind=dialogue #clear {
       text
     }

@@ -7,7 +7,7 @@ import { layoutRecords } from "./harness/layoutRecords";
 import { open } from "./harness/showings";
 
 const RADIO = `store on_air = true
-layout radio {
+layout poll {
   if on_air then
     content #kind=dialogue #variant=receive { text }
   else
@@ -50,7 +50,7 @@ function claimsOf(source = RADIO) {
     { sparkle: records.sparkle, envOf: (showing) => ({ showing }) as unknown as ScopeEnv },
   );
   const standsOn = (showing: MountedLayout, active: number) => {
-    const node = records.sparkle()!.layouts!["radio"]!.children.find((child) => child.kind === "if") as IfNode;
+    const node = records.sparkle()!.layouts!["poll"]!.children.find((child) => child.kind === "if") as IfNode;
     showing.scope.regions = [{ kind: "cond", node, active, scope: { regions: [], streams: [], casts: [] } }] as never;
   };
   return { ...records, claims, asked, envs, standsOn };
@@ -59,38 +59,38 @@ function claimsOf(source = RADIO) {
 describe("LineClaims", () => {
   test("a mounted layout holds the lines of the branch it shows", () => {
     const { claims, mount, standsOn } = claimsOf();
-    const radio = mount("radio");
+    const radio = mount("poll");
     standsOn(radio, 0);
-    expect(claims.holds("radio", "dialogue", { variant: "receive" })).toBe(true);
-    expect(claims.holds("radio", "dialogue", { variant: "send" })).toBe(false);
+    expect(claims.holds("poll", "dialogue", { variant: "receive" })).toBe(true);
+    expect(claims.holds("poll", "dialogue", { variant: "send" })).toBe(false);
     standsOn(radio, 1);
-    expect(claims.holds("radio", "dialogue", { variant: "receive" })).toBe(false);
-    expect(claims.holds("radio", "dialogue", { variant: "send" })).toBe(true);
+    expect(claims.holds("poll", "dialogue", { variant: "receive" })).toBe(false);
+    expect(claims.holds("poll", "dialogue", { variant: "send" })).toBe(true);
   });
 
   test("a closed layout claims the lines that each of its branches shows, and nobody asks which one it shows", () => {
     const { claims, asked } = claimsOf();
-    expect(claims.claims("radio", "action", { variant: "loud" })).toBe(true);
-    expect(claims.claims("radio", "action", {})).toBe(false);
-    expect(claims.claims("radio", "dialogue", { variant: "receive" })).toBe(false);
-    expect(claims.claims("radio", "dialogue", { variant: "send" })).toBe(false);
+    expect(claims.claims("poll", "action", { variant: "loud" })).toBe(true);
+    expect(claims.claims("poll", "action", {})).toBe(false);
+    expect(claims.claims("poll", "dialogue", { variant: "receive" })).toBe(false);
+    expect(claims.claims("poll", "dialogue", { variant: "send" })).toBe(false);
     expect(asked).toEqual([]);
   });
 
   test("a layout that is open or mounted claims only the lines of the branch it shows", () => {
     const { claims, showings, mount, standsOn, asked } = claimsOf();
-    showings.record([open("radio")]);
-    claims.claims("radio", "dialogue", { variant: "send" });
-    expect(new Set(asked)).toEqual(new Set(["radio"]));
-    standsOn(mount("radio"), 0);
-    expect(claims.claims("radio", "dialogue", { variant: "send" })).toBe(false);
-    expect(claims.claims("radio", "dialogue", { variant: "receive" })).toBe(true);
+    showings.record([open("poll")]);
+    claims.claims("poll", "dialogue", { variant: "send" });
+    expect(new Set(asked)).toEqual(new Set(["poll"]));
+    standsOn(mount("poll"), 0);
+    expect(claims.claims("poll", "dialogue", { variant: "send" })).toBe(false);
+    expect(claims.claims("poll", "dialogue", { variant: "receive" })).toBe(true);
   });
 
   test("reads a template's live label in the scope of its showing, or in an empty one while the layout is closed", () => {
     const { claims, mount, envs } = claimsOf(`store who = "mia"
 layout phone {
-  stream.chat {
+  stream.chat_look {
     template.line #kind=dialogue #variant=receive #speaker={who} { text }
   }
 }

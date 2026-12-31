@@ -17,7 +17,7 @@ text.source.sparkdown [0..2610]
  │       ├─ punctuation.whitespace.sd [24..26]: "  "
  │       ├─ keyword.other.component.builtin.name.sd [26..32]: "column"
  │       ├─ punctuation.definition.class.sd [32..33]: "."
- │       ├─ entity.name.type.class.view.sd [33..37]: "card"
+ │       ├─ entity.name.type.class.view.sd [33..37]: "tile"
  │       ├─ punctuation.whitespace.sd [37..38]: " "
  │       └─ punctuation.definition.template-expression.begin.sd [38..39]: "{"
  ├─ Newline [39..40]: "\n"
@@ -26,7 +26,7 @@ text.source.sparkdown [0..2610]
  │       ├─ punctuation.whitespace.sd [40..44]: "    "
  │       ├─ keyword.other.component.builtin.name.sd [44..48]: "text"
  │       ├─ punctuation.definition.class.sd [48..49]: "."
- │       ├─ entity.name.type.class.view.sd [49..54]: "title"
+ │       ├─ entity.name.type.class.view.sd [49..54]: "brand"
  │       ├─ punctuation.whitespace.required.sd [54..55]: " "
  │       └─ string.quoted.double.sd [55..64]
  │           ├─ punctuation.definition.string.begin.sd [55..56]: "\""
@@ -86,7 +86,7 @@ text.source.sparkdown [0..2610]
  │       ├─ punctuation.whitespace.sd [146..150]: "    "
  │       ├─ keyword.other.component.builtin.name.sd [150..154]: "text"
  │       ├─ punctuation.definition.class.sd [154..155]: "."
- │       ├─ entity.name.type.class.view.sd [155..160]: "title"
+ │       ├─ entity.name.type.class.view.sd [155..160]: "brand"
  │       ├─ punctuation.whitespace.required.sd [160..161]: " "
  │       ├─ string.quoted.double.sd [161..172]
  │       │   ├─ punctuation.definition.string.begin.sd [161..162]: "\""
@@ -110,7 +110,7 @@ text.source.sparkdown [0..2610]
  │       ├─ punctuation.whitespace.sd [188..192]: "    "
  │       ├─ keyword.other.component.builtin.name.sd [192..195]: "row"
  │       ├─ punctuation.definition.class.sd [195..196]: "."
- │       ├─ entity.name.type.class.view.sd [196..200]: "item"
+ │       ├─ entity.name.type.class.view.sd [196..200]: "pack"
  │       ├─ punctuation.definition.class.sd [200..201]: "."
  │       ├─ entity.name.type.class.view.sd [201..205]: "wide"
  │       ├─ punctuation.whitespace.required.sd [205..206]: " "
@@ -832,7 +832,7 @@ text.source.sparkdown [0..2610]
  ├─ meta.layout.luau [1269..1278]
  │   └─ meta.embedded.block.luau [1269..1278]
  │       ├─ punctuation.whitespace.sd [1269..1271]: "  "
- │       ├─ entity.name.type.class.view.sd [1271..1276]: "stage"
+ │       ├─ entity.name.type.class.view.sd [1271..1276]: "board"
  │       ├─ punctuation.whitespace.sd [1276..1277]: " "
  │       └─ punctuation.definition.template-expression.begin.sd [1277..1278]: "{"
  ├─ Newline [1278..1279]: "\n"

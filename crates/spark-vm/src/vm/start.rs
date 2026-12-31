@@ -136,13 +136,15 @@ impl<H: Host> Vm<H> {
             }
         }
         story.untouched = false;
+        story.leave_beat();
         story.collect_when_wanted();
         Ok(())
     }
 
-    /// Stops the story where it stands: it stands nowhere, with no function called and no line begun, until a start places it. Its globals, its tables and its counts stay as they are. Afterwards the story is no longer untouched.
+    /// Stops the story where it stands: it stands nowhere, with no function called and no line begun, until a start places it. Its globals, its tables, its counts, its snapshots and its beat history stay as they are. Afterwards the story is no longer untouched.
     pub fn end(&mut self) {
         self.story.abandon();
+        self.story.leave_beat();
         self.story.untouched = false;
     }
 }

@@ -7,7 +7,7 @@ import { coded, reportText } from "../reportText";
 const OTHER = ["scene other", "  Hello.", "end", ""];
 const START = ["scene start", "  A.", "end", ""];
 const inStart = (...lines: string[]) => [...OTHER, "scene start", ...lines.map((line) => `  ${line}`), "end", ""];
-const inHandler = (handler: string) => [...OTHER, "layout form {", `  button "Go" @click=${handler}`, "}", "", ...START];
+const inHandler = (handler: string) => [...OTHER, "layout sheet {", `  button "Go" @click=${handler}`, "}", "", ...START];
 
 const errorsIn = (program: SparkProgram): string[] =>
   Object.values(program.diagnostics ?? {})
@@ -48,7 +48,7 @@ const CALLS: [string, string[], string, string][] = [
   ["a store's value", [...OTHER, "store m = other()", "", ...START], "other()", NO_VALUE],
   ["a function's body", [...OTHER, "function f()", "  other()", "  return 1", "end", "", ...START], "other()", NO_VALUE],
   ["a function's return", [...OTHER, "function f()", "  return other()", "end", "", ...START], "other()", NO_VALUE],
-  ["a layout's text", [...OTHER, "layout form {", '  text "a {other()}"', "}", "", ...START], "other()", NO_VALUE],
+  ["a layout's text", [...OTHER, "layout sheet {", '  text "a {other()}"', "}", "", ...START], "other()", NO_VALUE],
   ["an inline handler", inHandler("{ other() }"), "other()", NO_HANDLER],
   ["a handler", inHandler("other()"), "other()", NO_HANDLER],
   ["a handler that passes an argument", inHandler("other(1)"), "other(1)", NO_HANDLER],
@@ -160,7 +160,7 @@ describe("a call of a scene, a branch or a label (impower-internal#4364)", () =>
     ["a branch", ["scene start", "  -> spot", "  branch spot", "    Hi.", "  end", "end", ""]],
     ["a label", ["scene start", "  label again", "  A.", "  -> again", "end", ""]],
     ["a library function", inStart("& print()", "A {print()} b.")],
-  ])("advises a form the compiler takes for %s", (_, lines) => {
+  ])("advises a sheet the compiler takes for %s", (_, lines) => {
     expect(errorsIn(compiled(lines))).toEqual([]);
   });
 });

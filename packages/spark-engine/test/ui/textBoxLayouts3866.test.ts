@@ -135,13 +135,13 @@ const OWN_DIALOGUE_STEPS: Step[] = [
 ];
 
 const OWN_BOX = `replace layout textbox {
-  textbox {
+  talkbox {
     slot { action | dialogue | note }
   }
 }
 
 layout note {
-  note #clear { text }
+  content #clear { text }
 }
 
 scene start

@@ -75,7 +75,7 @@ end
 `;
 
 const KEPT = `layout main {
-  textbox {
+  talkbox {
     speakername #clear {
       text
     }

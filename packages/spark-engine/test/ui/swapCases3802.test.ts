@@ -424,7 +424,7 @@ override style.dialogue {
 }
 
 replace layout textbox {
-  textbox ${swap} {
+  talkbox ${swap} {
     slot { dialogue | action }
   }
 }

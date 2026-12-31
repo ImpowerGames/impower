@@ -15,7 +15,7 @@ const DECLARATIONS = [
 ];
 const START = ["scene other(p)", "  Hello.", "end", "scene start", "  A.", "end", ""];
 
-const layout = (...lines: string[]) => ["layout form {", ...lines.map((line) => `  ${line}`), "}"];
+const layout = (...lines: string[]) => ["layout sheet {", ...lines.map((line) => `  ${line}`), "}"];
 
 const PLACES: [place: string, script: (call: string) => string[]][] = [
   ["a layout's handler", (call) => layout(`button "Go" @click=${call}`)],

@@ -23,7 +23,7 @@ const OWN_MAIN = `define character.HERO {
 }
 
 layout main {
-  textbox {
+  talkbox {
     speakerinfo {
       speakername #clear {
         text

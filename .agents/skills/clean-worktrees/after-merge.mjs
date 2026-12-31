@@ -281,32 +281,51 @@ export async function attempt(record, over = {}) {
   return { reason, launchers, lines: lines.filter(Boolean) };
 }
 
-function runAttempt(record, dir, script) {
+function runScript(args, cwd) {
   return new Promise((resolve) => {
-    const child = spawn(process.execPath, [script, "attempt", recordFileOf(dir)], { cwd: record.mainRoot, windowsHide: true, stdio: ["ignore", "pipe", "pipe"], timeout: ATTEMPT_TIMEOUT_MS });
+    const child = spawn(process.execPath, args, { cwd, windowsHide: true, stdio: ["ignore", "pipe", "pipe"], timeout: ATTEMPT_TIMEOUT_MS });
     let out = "";
     let err = "";
     child.stdout.on("data", (chunk) => { out += chunk; });
     child.stderr.on("data", (chunk) => { err += chunk; });
     child.once("error", (e) => { err += e.message; });
-    child.once("close", (status) => {
-      let result;
-      try {
-        result = JSON.parse(out.trim().split(/\r?\n/).at(-1));
-      } catch {
-        result = { reason: `the cleanup did not finish (exit ${status}): ${err.trim().split(/\r?\n/).find((l) => /error/i.test(l)) ?? (firstLine(err) || "no output")}`, lines: [] };
-      }
-      for (const line of result.lines) logLine(dir, line);
-      if (result.launchers && !record.launchersChecked) {
-        record.launchersChecked = true;
-        save(dir, record);
-      }
-      resolve(result);
-    });
+    child.once("close", (status) => resolve({ status, out, err }));
   });
 }
 
-export async function watch(dir, lock, { script = SELF, pull = readPull, tryCleanup = runAttempt, now = Date.now } = {}) {
+const errorLine = (err) => err.trim().split(/\r?\n/).find((l) => /error/i.test(l)) ?? (firstLine(err) || "no output");
+
+async function runAttempt(record, dir, script) {
+  const { status, out, err } = await runScript([script, "attempt", recordFileOf(dir)], record.mainRoot);
+  let result;
+  try {
+    result = JSON.parse(out.trim().split(/\r?\n/).at(-1));
+  } catch {
+    result = { reason: `the cleanup did not finish (exit ${status}): ${errorLine(err)}`, lines: [] };
+  }
+  for (const line of result.lines) logLine(dir, line);
+  if (result.launchers && !record.launchersChecked) {
+    record.launchersChecked = true;
+    save(dir, record);
+  }
+  return result;
+}
+
+async function sweepLeftovers({ mainRoot }, script) {
+  const { status, out, err } = await runScript([path.join(path.dirname(script), "clean-worktrees.mjs"), "--apply", "--root", mainRoot, "--leftovers"], mainRoot);
+  if (status !== 0) throw new Error(`exit ${status}: ${err.trim() ? errorLine(err) : out.trim().split(/\r?\n/).at(-1)}`);
+}
+
+function logSweepFailure({ mainRoot, pr }, dir, why) {
+  const failed = `what finished sessions left was not all removed after pull request #${pr} merged (${why})`;
+  try {
+    fs.appendFileSync(path.join(mainRoot, ".git", LOG_NAME), `${JSON.stringify({ at: new Date().toISOString(), failed })}\n`);
+  } catch {
+    logLine(dir, failed);
+  }
+}
+
+export async function watch(dir, lock, { script = SELF, pull = readPull, tryCleanup = runAttempt, sweep = sweepLeftovers, now = Date.now } = {}) {
   let mergedAt = null;
   for (;;) {
     if (!lock.mine()) return "replaced";
@@ -324,6 +343,11 @@ export async function watch(dir, lock, { script = SELF, pull = readPull, tryClea
       wait = limits.retryMs;
       const { reason } = await tryCleanup(record, dir, script);
       if (!reason) {
+        try {
+          await sweep(record, script);
+        } catch (err) {
+          logSweepFailure(record, dir, firstLine(err.message));
+        }
         removeRecordDir(mainRoot, dir);
         return "done";
       }

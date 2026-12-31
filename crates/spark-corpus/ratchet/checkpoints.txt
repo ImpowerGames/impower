@@ -1,0 +1,14 @@
+a-delta-captured-after-a-keyframe-restores-its-own-beat-and-the-7b0323d3
+a-keyframe-captured-at-a-beat-restores-the-globals-and-tables-i-2a500535
+a-released-snapshot-is-declined-by-every-operation-that-names-it
+a-released-snapshot-that-nothing-else-holds-is-stale-and-so-is-ff81a2f3
+a-released-snapshot-that-the-history-still-holds-restores
+a-run-that-skips-the-history-records-nothing-and-keeps-no-start-f101cc4a
+a-snapshot-after-a-choice-needs-the-menu-s-and-cannot-be-loaded-6c2278e7
+a-snapshot-taken-at-the-beat-before-a-menu-raises-the-menu-agai-ebac8f55
+capturing-the-beat-a-run-ended-twice-with-nothing-changed-betwe-741fe355
+capturing-the-beat-at-a-menu-gives-the-beat-before-it-whose-res-160969e5
+capturing-the-beat-while-a-run-is-paused-inside-it-gives-the-be-55fcab74
+going-back-puts-counts-alternators-a-thread-s-choices-and-a-cap-9fd1fbde
+loading-a-snapshot-makes-its-own-beat-the-whole-history-and-the-82cbb063
+the-history-keeps-the-last-rewind-beats-beats-and-an-older-one-678e4e94

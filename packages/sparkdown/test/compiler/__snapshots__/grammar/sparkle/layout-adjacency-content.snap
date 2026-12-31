@@ -25,7 +25,7 @@ sparkdown [0..164]
  │   │       │   ├─ LuauSparkleElement [16..161]
  │   │       │   │   ├─ LuauSparkleElement_begin [16..21]
  │   │       │   │   │   └─ LuauSparkleElement_begin_c1 [16..21]
- │   │       │   │   │       └─ LuauSparkleElementName [16..21]: "stage"
+ │   │       │   │   │       └─ LuauSparkleElementName [16..21]: "board"
  │   │       │   │   ├─ LuauSparkleElement_content [21..161]
  │   │       │   │   │   ├─ LuauSparkleElementAssign [21..22]
  │   │       │   │   │   │   └─ LuauSparkleElementAssign_c1 [21..22]

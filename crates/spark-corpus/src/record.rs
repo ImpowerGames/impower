@@ -5,9 +5,9 @@
 use serde_json::{Map, Value, json};
 use spark_program::Address;
 use spark_vm::{
-    Beat, CallError, Called, ChooseError, ConditionTaken, DeclarationDiagnostic, Declared,
-    Diagnostic, Ending, GlobalError, RunOptions, RunResult, Severity, Standing, StartError, Status,
-    Stop, StoryPart, SurfaceValue,
+    Beat, BeatRecord, CallError, Called, ChooseError, ConditionTaken, DeclarationDiagnostic,
+    Declared, Diagnostic, Ending, GlobalError, LoadSnapshotError, RestoreError, RunOptions,
+    RunResult, Severity, Standing, StartError, Status, Stop, StoryPart, SurfaceValue,
 };
 
 use crate::case::Case;
@@ -73,6 +73,45 @@ pub(crate) fn chose(chose: Result<(), ChooseError>) -> Value {
             failed(json!({ "kind": "noSuchChoice", "choices": choices }))
         }
     }
+}
+
+/// The record of a `restore` step.
+#[must_use]
+pub(crate) fn restored(restored: &Result<(), RestoreError>) -> Value {
+    let failure = match restored {
+        Ok(()) => return json!({ "op": "restore", "ok": true }),
+        Err(RestoreError::StaleSnapshot) => json!({ "kind": "staleSnapshot" }),
+        Err(RestoreError::Unplaced { flow }) => json!({ "kind": "unplaced", "flow": flow }),
+    };
+    json!({ "op": "restore", "ok": false, "failure": failure })
+}
+
+/// The record of a `loadSnapshot` step.
+#[must_use]
+pub(crate) fn loaded_snapshot(loaded: Result<(), LoadSnapshotError>) -> Value {
+    let kind = match loaded {
+        Ok(()) => return json!({ "op": "loadSnapshot", "ok": true }),
+        Err(LoadSnapshotError::StaleSnapshot) => "staleSnapshot",
+        Err(LoadSnapshotError::Unloadable) => "unloadable",
+    };
+    json!({ "op": "loadSnapshot", "ok": false, "failure": { "kind": kind } })
+}
+
+/// One record of a `history` step, whose snapshot the case names `name`.
+///
+/// # Errors
+///
+/// [`Unplaced`] for an address with no position.
+pub(crate) fn beat_record(beat: &BeatRecord, name: &str, case: &Case) -> Result<Value, Unplaced> {
+    let decisions = beat.decisions.iter();
+    let decisions = decisions.map(|address| position(*address, case));
+    Ok(json!({
+        "snapshot": name,
+        "waited": beat.waited,
+        "rewindFloor": beat.rewind_floor,
+        "decisionsFixed": beat.decisions_fixed,
+        "decisions": decisions.collect::<Result<Vec<_>, _>>()?,
+    }))
 }
 
 /// The record of a `stack` step.

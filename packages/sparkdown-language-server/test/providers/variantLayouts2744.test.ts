@@ -97,7 +97,7 @@ layout phone {
   incoming
 }
 
-layout radio {
+layout poll {
   incoming
 }
 ${SCENE}`),
@@ -105,7 +105,7 @@ ${SCENE}`),
       {
         marked: "#variant=receive",
         message:
-          coded("variant-layouts", { variant: "receive", kind: "dialogue", layouts: ["phone", "radio"] }),
+          coded("variant-layouts", { variant: "receive", kind: "dialogue", layouts: ["phone", "poll"] }),
       },
     ]);
   });
@@ -122,7 +122,7 @@ layout phone {
   }
 }
 
-layout radio {
+layout poll {
   content #kind=dialogue #variant=receive { text }
 }
 ${SCENE}`),
@@ -141,7 +141,7 @@ layout phone {
   }
 }
 
-layout radio {
+layout poll {
   frame {
     content.dial #kind=dialogue #variant=receive { text }
   }
@@ -151,12 +151,12 @@ ${SCENE}`),
       {
         marked: "#variant=receive",
         message:
-          coded("variant-layouts", { variant: "receive", kind: "dialogue", layouts: ["phone", "radio"] }),
+          coded("variant-layouts", { variant: "receive", kind: "dialogue", layouts: ["phone", "poll"] }),
       },
       {
         marked: "#variant=receive",
         message:
-          coded("variant-layouts", { variant: "receive", kind: "dialogue", layouts: ["phone", "radio"] }),
+          coded("variant-layouts", { variant: "receive", kind: "dialogue", layouts: ["phone", "poll"] }),
       },
     ]);
   });

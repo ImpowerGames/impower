@@ -10,7 +10,7 @@ import { createDOMHarness, flushMicrotasks, installJSDOM } from "./domTestHarnes
 let beatNumber = 0;
 
 const src = `layout main {
-  textbox {
+  talkbox {
     content.outer #kind=dialogue {
       text
       line {

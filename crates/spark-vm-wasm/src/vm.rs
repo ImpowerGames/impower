@@ -12,7 +12,9 @@ use alloc::vec::Vec;
 use core::cell::RefCell;
 
 use spark_program::Program;
-use spark_vm::{ChooseError, Vm};
+use spark_vm::{
+    ChooseError, LoadSnapshotError, Placement, RestoreError, SnapshotId, SnapshotKind, Vm,
+};
 use spark_wire::{ProgramFailure, input, result};
 use wasm_bindgen::prelude::wasm_bindgen;
 use wasm_bindgen::{JsError, JsValue};
@@ -125,6 +127,110 @@ impl WasmVm {
         self.call(|vm| result::called(&vm.call(name, &arguments)))
     }
 
+    /// Captures the story as it stands, `whole` or as what changed since the snapshot before it, and gives the number of the snapshot's id.
+    ///
+    /// # Errors
+    ///
+    /// Throws when a host function calls it from inside another call of this VM.
+    pub fn capture(&self, whole: bool) -> Result<f64, JsValue> {
+        self.call(|vm| vm.capture(kind(whole)).to_bits() as f64)
+    }
+
+    /// Captures the beat the story is in, as `capture` captures the story.
+    ///
+    /// # Errors
+    ///
+    /// Throws when a host function calls it from inside another call of this VM.
+    #[wasm_bindgen(js_name = captureBeat)]
+    pub fn capture_beat(&self, whole: bool) -> Result<f64, JsValue> {
+        self.call(|vm| vm.capture_beat(kind(whole)).to_bits() as f64)
+    }
+
+    /// Whether `restore` would take the story back to `snapshot` now.
+    ///
+    /// # Errors
+    ///
+    /// Throws when a host function calls it from inside another call of this VM.
+    #[wasm_bindgen(js_name = canRestore)]
+    pub fn can_restore(&self, snapshot: f64, exact: bool) -> Result<bool, JsValue> {
+        let snapshot = input::snapshot(snapshot);
+        self.call(|vm| snapshot.is_some_and(|snapshot| vm.can_restore(snapshot, placement(exact))))
+    }
+
+    /// Takes the story back to `snapshot`, only where the program holds every position as it was captured where the placement is `exact`, and gives in wire form that it did, or why it did not.
+    ///
+    /// # Errors
+    ///
+    /// Throws when a host function calls it from inside another call of this VM.
+    pub fn restore(&self, snapshot: f64, exact: bool) -> Result<Vec<u8>, JsValue> {
+        let snapshot = input::snapshot(snapshot).ok_or(RestoreError::StaleSnapshot);
+        self.call(|vm| result::restored(&snapshot.and_then(|id| vm.restore(id, placement(exact)))))
+    }
+
+    /// Loads `snapshot` as a save of it would be loaded, and gives in wire form that it did, or why it did not.
+    ///
+    /// # Errors
+    ///
+    /// Throws when a host function calls it from inside another call of this VM.
+    #[wasm_bindgen(js_name = loadSnapshot)]
+    pub fn load_snapshot(&self, snapshot: f64) -> Result<Vec<u8>, JsValue> {
+        let snapshot = input::snapshot(snapshot).ok_or(LoadSnapshotError::StaleSnapshot);
+        self.call(|vm| result::loaded_snapshot(snapshot.and_then(|id| vm.load_snapshot(id))))
+    }
+
+    /// Ends the caller's hold on `snapshot`. An id that names nothing is left alone.
+    ///
+    /// # Errors
+    ///
+    /// Throws when a host function calls it from inside another call of this VM.
+    #[wasm_bindgen(js_name = releaseSnapshot)]
+    pub fn release_snapshot(&self, snapshot: f64) -> Result<(), JsValue> {
+        let snapshot = input::snapshot(snapshot);
+        self.call(|vm| {
+            if let Some(snapshot) = snapshot {
+                vm.release_snapshot(snapshot);
+            }
+        })
+    }
+
+    /// The snapshots that `snapshot` cannot do without, in wire form.
+    ///
+    /// # Errors
+    ///
+    /// Throws when a host function calls it from inside another call of this VM.
+    #[wasm_bindgen(js_name = snapshotNeeds)]
+    pub fn snapshot_needs(&self, snapshot: f64) -> Result<Vec<u8>, JsValue> {
+        let snapshot = input::snapshot(snapshot);
+        self.call(|vm| {
+            let needs = snapshot.and_then(|snapshot| vm.snapshot_needs(snapshot));
+            result::needs(needs.as_deref())
+        })
+    }
+
+    /// An estimate, in bytes, of what `snapshots` hold together, or `undefined` where the id of one names nothing.
+    ///
+    /// # Errors
+    ///
+    /// Throws when a host function calls it from inside another call of this VM.
+    #[wasm_bindgen(js_name = snapshotsSize)]
+    pub fn snapshots_size(&self, snapshots: &[f64]) -> Result<Option<f64>, JsValue> {
+        let snapshots = snapshots.iter().map(|number| input::snapshot(*number));
+        let snapshots: Option<Vec<SnapshotId>> = snapshots.collect();
+        self.call(|vm| {
+            let size = snapshots.and_then(|snapshots| vm.snapshots_size(&snapshots));
+            size.map(|size| size as f64)
+        })
+    }
+
+    /// The beat history, the oldest record first, in wire form.
+    ///
+    /// # Errors
+    ///
+    /// Throws when a host function calls it from inside another call of this VM.
+    pub fn history(&self) -> Result<Vec<u8>, JsValue> {
+        self.call(|vm| result::history(&vm.history()))
+    }
+
     /// What the global `name` holds, in wire form.
     ///
     /// # Errors
@@ -132,6 +238,24 @@ impl WasmVm {
     /// Throws when a host function calls it from inside another call of this VM.
     pub fn global(&self, name: &str) -> Result<Vec<u8>, JsValue> {
         self.call(|vm| result::global(&vm.global(name)))
+    }
+}
+
+/// The kind of a snapshot that is to be `whole`, or not.
+const fn kind(whole: bool) -> SnapshotKind {
+    if whole {
+        SnapshotKind::Keyframe
+    } else {
+        SnapshotKind::Delta
+    }
+}
+
+/// The placement that is `exact`, or not.
+const fn placement(exact: bool) -> Placement {
+    if exact {
+        Placement::Exact
+    } else {
+        Placement::Translated
     }
 }
 
