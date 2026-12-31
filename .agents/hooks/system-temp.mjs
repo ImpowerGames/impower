@@ -12,10 +12,10 @@ const sourceCheckout = path.resolve(path.dirname(fileURLToPath(import.meta.url))
 const UNKNOWN = "\0";
 const POWERSHELL_TEXT = /(?<!\\)\$env:|(?:^|\()\[(?:System\.)?IO\.|^@["']\r?\n|(?:^|[>=])[A-Z]:\\\w/i;
 const POWERSHELL_COMMAND = /^(?:add|clear|compress|convert|convertfrom|convertto|copy|expand|export|foreach|format|get|import|invoke|join|measure|move|new|out|pop|push|read|remove|rename|resolve|select|set|sort|split|start|stop|tee|test|wait|where|write)-[a-z]+$/i;
-const POWERSHELL_WORD = String.raw`(?:'[^']*'|"(?:[^"\x60]|\x60[\s\S])*"|\$\{[^}]*\}|[^\s'"(){};|&,])+`;
-const JOIN_PATH = new RegExp(String.raw`(\$?\(\s*)?\bjoin-path((?:[ \t]+${POWERSHELL_WORD})+)([ \t]*\))?`, "gi");
-const COMBINE = new RegExp(String.raw`(\$?\(\s*)?\[(?:System\.)?IO\.Path\]::Combine\((\s*${POWERSHELL_WORD}(?:\s*,\s*${POWERSHELL_WORD})*)\s*\)(\s*\))?`, "gi");
-const TEMP_PATH = /(\$?\(\s*)?\[(?:System\.)?IO\.Path\]::GetTempPath\(\)(\s*\))?/gi;
+const POWERSHELL_WORD = String.raw`(?:'[^']*'|"(?:[^"\x60]|\x60[\s\S])*"|\$\{[^}]*\}|[^\s'"(){};|&,<>])+`;
+const JOIN_PATH = new RegExp(String.raw`((?<![\w\])$])\$?\(\s*)?\bjoin-path((?:[ \t]+${POWERSHELL_WORD})+)([ \t]*\))?`, "gi");
+const COMBINE = new RegExp(String.raw`((?<![\w\])$])\$?\(\s*)?\[(?:System\.)?IO\.Path\]::Combine\((\s*${POWERSHELL_WORD}(?:\s*,\s*${POWERSHELL_WORD})*)\s*\)(\s*\))?`, "gi");
+const TEMP_PATH = /((?<![\w\])$])\$?\(\s*)?\[(?:System\.)?IO\.Path\]::GetTempPath\(\)(\s*\))?/gi;
 const JOINED = new RegExp(String.raw`(?<![\w'"\]).:$])((?=["'$])${POWERSHELL_WORD})\s*\+\s*((?=["'$])${POWERSHELL_WORD})`, "g");
 const WRAPPED = new RegExp(String.raw`(?<![\w\])$])\$?\(\s*((?=["'$])${POWERSHELL_WORD})\s*\)`, "g");
 const MENTIONS = /te?mp|\/var\/folders\//i;
@@ -54,10 +54,10 @@ const GIT_WRITERS = new Map([
 const GIT_VALUES = new Set(["-C", "-c", "--git-dir", "--work-tree", "--namespace", "--super-prefix", "--config-env", "--attr-source"]);
 const GH_DOWNLOAD = { outputs: ["-D", "--dir", "-O", "--output"], values: ["-n", "--name", "-p", "--pattern", "-R", "--repo", "-A", "--archive"], directory: true, here: [] };
 const POWERSHELL_WRITERS = new Map([
-  ["out-file", { targets: ["-filepath", "-literalpath"], position: 0 }],
+  ["out-file", { targets: ["-filepath", "-path", "-literalpath"], position: 0 }],
   ["set-content", { targets: ["-path", "-literalpath"], position: 0 }],
   ["add-content", { targets: ["-path", "-literalpath"], position: 0 }],
-  ["tee-object", { targets: ["-filepath", "-literalpath"], position: 0 }],
+  ["tee-object", { targets: ["-filepath", "-path", "-literalpath"], position: 0 }],
   ["new-item", { targets: ["-path"], position: 0, name: "-name" }],
   ["mkdir", { targets: ["-path"], position: 0, name: "-name" }],
   ["copy-item", { targets: ["-destination"], position: 1, directory: true }],
@@ -76,7 +76,8 @@ const POWERSHELL_ALIASES = new Map([
   ["cp", "copy-item"], ["copy", "copy-item"], ["cpi", "copy-item"], ["mv", "move-item"], ["move", "move-item"], ["mi", "move-item"],
   ["epcsv", "export-csv"], ["iwr", "invoke-webrequest"], ["irm", "invoke-restmethod"], ["saps", "start-process"], ["start", "start-process"],
 ]);
-const POWERSHELL_SWITCHES = new Set(["-force", "-append", "-recurse", "-nonewline", "-passthru", "-confirm", "-whatif", "-noclobber", "-verbose", "-notypeinformation", "-usebasicparsing", "-container", "-wait", "-nonewwindow", "-update"]);
+const POWERSHELL_SWITCHES = ["-append", "-confirm", "-container", "-debug", "-disablekeepalive", "-force", "-loaduserprofile", "-noclobber", "-nonewline", "-nonewwindow", "-notypeinformation", "-passthru", "-recurse", "-resolve", "-update", "-usebasicparsing", "-useculture", "-usedefaultcredentials", "-usenewenvironment", "-usetransaction", "-verbose", "-wait", "-whatif"];
+const POWERSHELL_PARAMETERS = new Map([["-lp", "-literalpath"], ["-pspath", "-literalpath"], ["-rso", "-redirectstandardoutput"], ["-rse", "-redirectstandarderror"]]);
 const LOCATION = new Set(["cd", "chdir", "sl", "pushd", "set-location", "push-location"]);
 const DECLARATIONS = new Set(["export", "declare", "local", "readonly", "typeset"]);
 const SCRIPT_RUNNER = /^(?:node|python[\d.]*|py|deno|bun|tsx|ts-node|perl|ruby)$/;
@@ -84,7 +85,8 @@ const TOOL_RUNNER = /^(?:npx|npm|pnpm|yarn|tsc|esbuild|playwright|ffmpeg|magick|
 const RUNNER_VALUES = new Set(["-r", "--require", "--import", "--loader", "--experimental-loader", "--max-old-space-size", "--stack-size", "--conditions", "-C", "--env-file", "--input-type", "-W", "-X"]);
 const CODE_FLAG = /^(?:-[a-z]*[ec]|-p|-pe|--eval|--print)$/i;
 const OUTPUT_FLAG = /^-(?:o$|-out)/i;
-const DOT_NET_WRITE = /::(?:WriteAll\w+|AppendAll\w+|AppendText|Create|CreateText|OpenWrite|CreateDirectory)$/i;
+const DOT_NET_WRITE = /::(?:WriteAll\w+|AppendAll\w+|AppendText|Create|CreateText|OpenWrite|CreateDirectory)$|StreamWriter\]::new$/i;
+const DOT_NET_COPY = /::(?:Copy|Move|CreateFromDirectory|ExtractToDirectory)$|\.DownloadFile$/i;
 const LITERAL = String.raw`[rbu]?(["'\x60])((?:(?!\1).)+)\1`;
 const CODE_WRITES = [
   new RegExp(String.raw`\b(?:writeFile|appendFile|mkdir|mkdtemp|makedirs|createWriteStream|outputFile|touch)(?:Sync)?\s*\(\s*` + LITERAL, "g"),
@@ -306,12 +308,12 @@ function powershellTargets(args, spec) {
   for (let at = 0; at < args.length; at++) {
     const { text, raw, quoted } = args[at];
     if (quoted && !raw.startsWith("-") || !/^-[A-Za-z]/.test(text)) { positional.push(raw); continue; }
-    const colon = text.indexOf(":"), flag = (colon < 0 ? text : text.slice(0, colon)).toLowerCase();
-    if (POWERSHELL_SWITCHES.has(flag)) continue;
+    const colon = text.indexOf(":"), given = (colon < 0 ? text : text.slice(0, colon)).toLowerCase(), flag = POWERSHELL_PARAMETERS.get(given) ?? given;
+    if (flag.length > 3 && POWERSHELL_SWITCHES.some((name) => name.startsWith(flag))) continue;
     const value = colon < 0 ? args[++at]?.raw : raw.slice(raw.indexOf(":") + 1);
     if (flag.length > 2 && spec.targets.some((target) => target.startsWith(flag))) found.push(value);
     else if (spec.name && flag === spec.name) name = value;
-    else if (/^-(?:path|literalpath|lp)$/.test(flag)) sourced = 1;
+    else if (/^-(?:path|literalpath)$/.test(flag)) sourced = 1;
   }
   const position = spec.position - (spec.position ? sourced : 0);
   if (!found.length && positional[position]) found.push(positional[position]);
@@ -353,7 +355,7 @@ function joinArguments(text) {
     const name = flag[1].toLowerCase();
     if ("resolve".startsWith(name)) continue;
     const value = flag[2] || words[++at];
-    if ("path".startsWith(name)) named.path = value;
+    if ("path".startsWith(name) || name === "pspath") named.path = value;
     else if ("childpath".startsWith(name)) named.child = value;
     else if ("additionalchildpath".startsWith(name)) rest.push(value);
   }
@@ -551,9 +553,10 @@ function inspect(text, shell, state, depth) {
     const last = own.at(-1), opens = command.slice(last.end).trimStart().startsWith("(");
     const nested = opens ? segments[index + 1] : null;
     if (/^new-temporaryfile$/i.test(name) || own.some((token) => /::GetTempFileName$/i.test(token.text) && !token.quoted)) return refusal(systemTemp(), "A new temporary file");
-    if (nested && DOT_NET_WRITE.test(last.text) && !last.quoted) {
-      const first = nested.tokens[0];
-      const reason = judge([{ raw: command.slice(first.start, first.end).replace(/,$/, "") }], "A .NET file write");
+    const copies = DOT_NET_COPY.test(last.text);
+    if (nested && (copies || DOT_NET_WRITE.test(last.text)) && !last.quoted) {
+      const words = command.slice(nested.tokens[0].start, nested.tokens.at(-1).end).match(new RegExp(POWERSHELL_WORD, "g")) ?? [];
+      const reason = judge([{ raw: words[copies ? 1 : 0], directory: copies }], "A .NET file write");
       if (reason) return reason;
     }
     let found = [];
