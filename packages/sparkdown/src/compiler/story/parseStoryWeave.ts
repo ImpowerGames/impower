@@ -32,8 +32,7 @@ import type { SparkdownDocument } from "../documents/SparkdownDocument";
 import type { SparkdownDocumentRegistry } from "../documents/SparkdownDocumentRegistry";
 import { BINDING_ID_PREFIX } from "../lower/sparkle/sparkleExpressions";
 import type { SparkdownCompilerState } from "../types/configTypes";
-import type { DefinitionLayerByName, WrittenValues } from "../types/definitionTypes";
-import type { RedefinedBlocks } from "../workspace/redefinedBlocks";
+import type { DefinitionLayerByName, RedefinedBlockLookup, WrittenValues } from "../types/definitionTypes";
 import type { File, SparkProgram } from "../types/programTypes";
 import type { ChunkRecord, FlowRun, FlowRunCache } from "./FlowRunCache";
 import { rebasedSparkleSpans, rebaseSparkleSpans } from "./rebaseSparkleSpans";
@@ -402,7 +401,7 @@ export interface StoryContributions {
   readonly definitionLayers: DefinitionLayerByName[];
   readonly amendments: PlacedAmendment[];
   readonly writtenValues: WrittenValues[];
-  readonly redefined: RedefinedBlocks;
+  readonly redefined: RedefinedBlockLookup;
   readsField?: (path: readonly string[], at: number) => boolean;
 }
 

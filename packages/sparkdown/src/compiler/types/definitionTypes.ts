@@ -81,3 +81,7 @@ export interface DefinitionAmendment {
   variables?: Record<string, unknown>;
   tree?: true;
 }
+
+export interface RedefinedBlockLookup {
+  has(uri: string, from: number): boolean;
+}

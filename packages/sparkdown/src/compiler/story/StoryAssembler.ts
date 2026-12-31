@@ -35,7 +35,7 @@ import { placeAmendments } from "./placedAmendments";
 import { autoTerminateFlow, collectChunkRecords, processChunkRecord, type ChunkPassContext, type StoryContributions } from "./parseStoryWeave";
 import { scopeDefineInstances } from "./scopeDefineInstances";
 import { StatementMemoCoordinator } from "./StatementMemoCoordinator";
-import type { RedefinedBlocks } from "../workspace/redefinedBlocks";
+import type { RedefinedBlockLookup } from "../types/definitionTypes";
 import { refusedAtTopLevel } from "../lower/weave/storyWeave";
 import { buildDeferredStoryDiagnostics, makeDiagnosticHandler, reportBuiltinGlobalCollisions, reportUnreachableBranches, type StoryDiagnosticCallback } from "./storyDiagnostics";
 import { clearStoryBindings, type StoryChunkBuilder } from "./StoryChunkBuilder";
@@ -51,7 +51,7 @@ export interface StoryWorkspaceHost {
   ensurePreludeDocument(): void;
   resolveFile(rootUri: string, relativePath: string): string;
   projectScriptsOf(uri: string): string[];
-  syncLayoutElementNames(scripts: readonly string[]): RedefinedBlocks;
+  syncLayoutElementNames(scripts: readonly string[]): RedefinedBlockLookup;
   projectLuauFilesOf(uri: string, files?: readonly string[]): string[];
   flowEndsOf(uri: string): [headerLine: number, endLine: number][];
   topLevelStatementsOf(

@@ -22,7 +22,7 @@ import { inheritDefaults, isStructMap } from "../syntax/inheritDefaults";
 import { setStructField } from "../../program/StructDefinition";
 import type { SparkdownCompilerConfig } from "../types/configTypes";
 import type { ScriptDeclarations } from "../types/declarationTypes";
-import type { DefinitionAmendment, DefinitionLayerByName, WrittenValue, WrittenValues } from "../types/definitionTypes";
+import type { DefinitionAmendment, DefinitionLayerByName, RedefinedBlockLookup, WrittenValue, WrittenValues } from "../types/definitionTypes";
 import type { DiagnosticOrigin } from "../types/diagnosticTypes";
 import type {
   File,
@@ -33,7 +33,6 @@ import type {
   ProjectInputs,
   ProjectReadView,
 } from "../validators/contracts";
-import type { RedefinedBlocks } from "../workspace/redefinedBlocks";
 import { playRefusalIn } from "../validators/statement/startScene";
 import { ContextChannelCache } from "./contextChannels";
 import { DefinitionLayersChannel } from "./definitionLayersChannel";
@@ -111,7 +110,7 @@ export interface MaterializeContributions {
     readonly layers?: DefinitionLayerByName;
   }[];
   readonly writtenValues: readonly WrittenValues[];
-  readonly redefined: RedefinedBlocks;
+  readonly redefined: RedefinedBlockLookup;
   readonly readsField?: (path: readonly string[], at: number) => boolean;
 }
 

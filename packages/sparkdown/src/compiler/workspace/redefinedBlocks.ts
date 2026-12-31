@@ -1,7 +1,7 @@
 import { getContextEntry } from "../syntax/contextEntries";
-import type { CompiledBlock } from "../lower/types";
+import type { CompiledBlock } from "../documents/annotators/CompilationAnnotator";
 import { namesLibraryFunction } from "../syntax/definitionTargets";
-import type { DefinitionTarget } from "../types/definitionTypes";
+import type { DefinitionTarget, RedefinedBlockLookup } from "../types/definitionTypes";
 
 type Context = Record<string, Record<string, unknown>>;
 
@@ -27,7 +27,7 @@ function definedIn({ definition, context, amendment }: CompiledBlock): Definitio
   return undefined;
 }
 
-export class RedefinedBlocks {
+export class RedefinedBlocks implements RedefinedBlockLookup {
   protected readonly _placed = new Map<string, Set<number>>();
 
   constructor(blocks: Iterable<PlacedBlock>, builtins: Context | undefined) {

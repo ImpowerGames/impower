@@ -35,7 +35,7 @@ import {
 import { KeywordIndex } from "../syntax/findKeywordNodes";
 import { LANGUAGE_NAME } from "../types/documentTypes";
 import type { SparkProgram } from "../types/programTypes";
-import type { RedefinedBlocks } from "../workspace/redefinedBlocks";
+import type { RedefinedBlockLookup } from "../types/definitionTypes";
 import type { ProjectReadView, WrittenMorphInput } from "../validators/contracts";
 import { morphTables, type MorphTables } from "../validators/tables/morphs";
 
@@ -105,7 +105,7 @@ export class MorphChannelMaterializer {
   collectSources(
     documents: SparkdownDocumentRegistry,
     program: SparkProgram,
-    redefined: RedefinedBlocks,
+    redefined: RedefinedBlockLookup,
     passWork: PassWorkCounter,
   ): MorphSourcesSnapshot {
     const scripts: (MorphScript & { uri: string })[] = [];
