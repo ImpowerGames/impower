@@ -65,7 +65,7 @@ export interface ImageParts {
     | "settleMark"
     | "waitsToArrive"
   >;
-  readonly standing: Pick<StandingElements, "fill" | "hide">;
+  readonly standing: Pick<StandingElements, "fill">;
   readonly motions: Pick<BeatMotions, "accompany" | "collectingPictures" | "notePicture" | "supersedeBeatPictures" | "wordsTime">;
   readonly composer: Pick<
     BeatComposer,
@@ -551,6 +551,9 @@ export class ImageChannel {
     const writing = targetEls.filter((el) => !leaving.includes(el));
     const later = new LaterArrivals<Element>(moving && revealLayer && !animateOnly ? (sequence ?? []) : [], time != null, this._port.context() as AnimationContext);
     const { arriving, returning } = this.reveal(departing ? [] : writing, { sequence, animateOnly, revealLayer, keepsHidden, moving, hides, later });
+    if (hides) {
+      this._port.noteTaken(targetEls);
+    }
     if (!departing && !animateOnly) {
       this._parts.composer.noteContent("image", writing, !sequence);
     }
@@ -618,9 +621,6 @@ export class ImageChannel {
     );
     for (const targetEl of leaving) {
       this._port.noteHidden(targetEl, !sequence);
-    }
-    if (hides) {
-      this._parts.standing.hide(targetEls);
     }
     if (this._parts.motions.collectingPictures) {
       this._parts.motions.supersedeBeatPictures(leaving);

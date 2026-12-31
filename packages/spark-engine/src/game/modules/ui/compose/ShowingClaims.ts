@@ -1,5 +1,5 @@
 import { ownEntry } from "../../../core/utils/ownEntry";
-import { paintsBox } from "../../../core/utils/paintStyles";
+import { paintsWith } from "../../../core/utils/paintStyles";
 import type { Element } from "../classes/helpers/Element";
 import type { LayoutCatalog } from "../inspect/LayoutCatalog";
 import type { StyleImageController } from "../media/StyleImageController";
@@ -39,7 +39,9 @@ export class ShowingClaims {
 
   protected readonly _content = new WeakSet<Element>();
 
-  protected readonly _painted = new WeakSet<Element>();
+  protected readonly _painted = new WeakMap<Element, Set<string>>();
+
+  protected _taken = new WeakSet<Element>();
 
   constructor(
     protected readonly _parts: ShowingParts,
@@ -56,7 +58,16 @@ export class ShowingClaims {
     } else {
       this._hidden.delete(element);
       this._keptHidden.delete(element);
+      this._taken.delete(element);
     }
+  }
+
+  noteTaken(elements: readonly Element[]): void {
+    elements.forEach((element) => this._taken.add(element));
+  }
+
+  forgetTaken(): void {
+    this._taken = new WeakSet();
   }
 
   keptHidden(element: Element): boolean {
@@ -64,11 +75,11 @@ export class ShowingClaims {
   }
 
   drawn(element: Element): boolean {
-    return !this._hidden.has(element) && !this._keptHidden.has(element) && !this._parts.navigator.hiddenRoots.has(element);
+    return [this._hidden, this._keptHidden, this._taken, this._parts.navigator.hiddenRoots].every((hidden) => !hidden.has(element));
   }
 
   holdsContent(element: Element): boolean {
-    return this._content.has(element) || this._painted.has(element);
+    return this._content.has(element) || Boolean(this._painted.get(element)?.size);
   }
 
   noteDisplay(element: Element, style: ElementState["style"]): void {
@@ -91,12 +102,23 @@ export class ShowingClaims {
   }
 
   noteElementShowing(element: Element, state: ElementState | undefined): void {
-    if (paintsBox(state?.style)) {
-      this._painted.add(element);
-    }
+    this.notePaint(element, state?.style);
     const content = state?.content;
     if (content && "text" in content) {
       this.noteContent(element, Boolean(content.text));
+    }
+  }
+
+  protected notePaint(element: Element, style: ElementState["style"]): void {
+    if (style === null) {
+      this._painted.delete(element);
+    }
+    for (const [key, value] of Object.entries(style ?? {})) {
+      if (paintsWith(key, value)) {
+        this._painted.set(element, (this._painted.get(element) ?? new Set()).add(key));
+      } else {
+        this._painted.get(element)?.delete(key);
+      }
     }
   }
 

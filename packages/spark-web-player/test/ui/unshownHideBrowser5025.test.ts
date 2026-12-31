@@ -91,8 +91,8 @@ const inPage = async (source: string, run: (page: Page) => Promise<void>, play =
 
 const film = async (page: Page, selector: string, clicks = 1) => {
   const { shots, turns, missed } = await call<{ shots: Shot[]; turns: number[]; missed?: string }>(page, "quickly", selector, { clicks });
-  const frames = shots.map(({ at, words, seen }) => ({ at, words, shown: Math.max(0, ...seen.map((each) => each.shown)) }));
-  const told = frames.map(({ at, words, shown }, i) => `${i}${turns.includes(i) ? "*" : ""}: ${Math.round(at)} ${words} @${shown.toFixed(3)}`).join("\n");
+  const frames = shots.map(({ at, words, seen }) => ({ at, words, shown: Math.max(0, ...seen.map((each) => each.shown)), hides: seen.some(({ presence }) => presence === "hide") }));
+  const told = frames.map(({ at, words, shown, hides }, i) => `${i}${turns.includes(i) ? "*" : ""}: ${Math.round(at)} ${words} @${shown.toFixed(3)}${hides ? " hides" : ""}`).join("\n");
   expect(missed, told).toBeUndefined();
   return { frames, turns, told };
 };
@@ -110,6 +110,11 @@ const expectFades = ({ frames, turns, told }: Film) => {
   expect(own.at(-1)!.shown, told).toBe(0);
 };
 
+const expectNoHide = ({ frames, told }: Film, words: string) => {
+  expect(frames.filter(({ hides }) => hides), told).toEqual([]);
+  expect(frames.at(-1)!.words, told).toBe(words);
+};
+
 const expectAtOnce = ({ frames, turns, told }: Film) => {
   const own = frames.slice(turns[0]! - 1);
   expect(own[0]!.shown, told).toBe(1);
@@ -125,6 +130,7 @@ describe("in Chromium, a plain hide of an element that no line has shown (I-5025
     ["an element inside another one", `hall { guest { text "G" } }`, styled("guest", `${PAINT}\n  ${FADE}`), ".guest"],
     ["an element whose words are in an element inside it", `guest { badge { text "G" } }`, styled("guest", FADE), ".badge"],
     ["a painted element whose picture place is empty", "guest { portrait { image } }", styled("guest", `${PAINT}\n  ${FADE}`), ".guest"],
+    ["an element that the style of the element around it paints", "hall { guest { } }", `define style.hall {\n  guest {\n  position = "absolute"\n  width = "120px"\n  height = "160px"\n  ${PAINT}\n  ${FADE}\n  }\n}\n`, ".guest"],
   ])("plays the `@hide` of the style of %s", async (_, inside, styles, selector) => {
     await inPage(story(inside, styles, ONE_TWO), async (page) => {
       expectFades(await film(page, selector));
@@ -168,6 +174,37 @@ ${story(`guest { text "G" }`, styled("guest", `${PAINT}\n  ${FADE}`), ["[[animat
     });
   }, 60_000);
 
+  test("plays the `@hide` of an element inside another one that lines have hidden and shown again", async () => {
+    const lines = ["<speed=0>One.", "[[hide hall]]", "<speed=0>Two.", "[[show hall]]", "<speed=0>Three.", "[[hide guest]]", "<speed=0>Four."];
+    await inPage(story(`hall { guest { text "G" } }`, styled("guest", `${PAINT}\n  ${FADE}`), lines), async (page) => {
+      await film(page, ".guest");
+      await film(page, ".guest");
+      expectFades(await film(page, ".guest"));
+    });
+  }, 60_000);
+
+  test("plays no `@hide` for an element when a line has hidden all that it draws", async () => {
+    const lines = ["<speed=0>One.", "[[hide guest]]", "<speed=0>Two.", "[[hide hall]]", "<speed=0>Three."];
+    await inPage(story(`hall { guest { text "G" } }`, styled("hall", FADE), lines), async (page) => {
+      await film(page, ".guest");
+      expectNoHide(await film(page, ".hall"), "Three.");
+    });
+  }, 60_000);
+
+  test.each([
+    ["the element around it", ["[[hide guest]]", "[[hide hall]]"], styled("hall", FADE) + styled("guest", `${PAINT}\n  ${FADE}`)],
+    ["the element inside it", ["[[hide hall]]", "[[hide guest]]"], styled("hall", `${PAINT}\n  ${FADE}`) + styled("guest", `${PAINT}\n  ${FADE}`)],
+  ])("does not cut a running `@hide` short when the next line hides %s", async (_, [first, second], styles) => {
+    await inPage(story(`hall { guest { text "G" } }`, styles, ["<speed=0>One.", first!, "<speed=0>Two.", second!, "<speed=0>Three."]), async (page) => {
+      const { frames, told } = await film(page, ".guest", 2);
+      frames.slice(1).forEach((frame, i) => {
+        const before = frames[i]!;
+        expect(before.shown - frame.shown, told).toBeLessThan(2 * ((frame.at - before.at) / LEAVE_MS + 0.05));
+      });
+      expect(frames.at(-1)!.shown, told).toBe(0);
+    });
+  }, 60_000);
+
   test("never shows an element that is hidden on the line that opens its layout", async () => {
     const source = `layout menu {
   guest { text "G" }
@@ -181,13 +218,9 @@ ${story("", styled("guest", `${PAINT}\n  ${FADE}`), ["<speed=0>One.", "[[open me
     });
   }, 60_000);
 
-  test("does not hold the story for an element that draws nothing", async () => {
-    const lines = ["<speed=0>One.", "[[hide guest wait]]", "<speed=0>Two."];
-    await inPage(story("guest { portrait { image } }", styled("guest", FADE), lines), async (page) => {
-      const { frames, turns, told } = await film(page, ".guest");
-      const second = frames.findIndex(({ words }) => words === "Two.");
-      expect(frames[second]!.at - frames[turns[0]!]!.at, told).toBeLessThan(LEAVE_MS / 2);
-      expect((await call<Shot["seen"]>(page, "look", ".guest")).map(({ presence }) => presence), told).toEqual([null]);
+  test("plays no `@hide` for an element that draws nothing", async () => {
+    await inPage(story("guest { portrait { image } }", styled("guest", FADE), ONE_TWO), async (page) => {
+      expectNoHide(await film(page, ".guest"), "Two.");
     });
   }, 60_000);
 

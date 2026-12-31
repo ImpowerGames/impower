@@ -74,9 +74,10 @@ export const wireImage = (host: UIHost, ui: UICollaborators): void => {
     styles: () => context()?.style as Record<string, unknown> | undefined,
     contentsOf: (element) => ui.timeline.contentsOf(element),
     shown: (element) => ui.showing.drawn(element),
+    fades: (element) => ui.timeline.losesContent(element) || ui.timeline.fadesOut(element),
     holdsContent: (element) => ui.showing.holdsContent(element),
     created: (element) => ui.composer.newElements?.has(element) === true,
-    moves: (element) => ui.timeline.losesContent(element) || ui.timeline.waitsToArrive(element),
+    waits: (element) => ui.timeline.waitsToArrive(element),
   });
   ui.image = new ImageChannel(
     {
@@ -104,6 +105,7 @@ export const wireImage = (host: UIHost, ui: UICollaborators): void => {
       holdsRoom: (element) => ui.heldRooms.holds(element),
       keptHidden: (element) => ui.showing.keptHidden(element),
       noteHidden: (element, hidden) => ui.showing.noteHidden(element, hidden),
+      noteTaken: (elements) => ui.showing.noteTaken(elements),
       updateElementUncounted: (element, state) => ui.elements.updateElementUncounted(element, state),
       namesWriteElements: (target, elements) => ui.writeTargets.namesElements(target, elements),
       emitSettled: (request) => host.emitSettled(request),

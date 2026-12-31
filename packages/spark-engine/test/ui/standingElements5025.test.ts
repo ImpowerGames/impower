@@ -10,7 +10,7 @@ const standingOf = (styles: Record<string, unknown> = {}) => {
   const guest = new Element(hall, "guest", "div", "guest");
   const inner = new Element(guest, "inner", "div", "portrait");
   const contents = new Map<Element, Set<ContentKind>>();
-  const now = { unseen: new Set<Element>(), holds: new Set<Element>(), created: new Set<Element>(), moves: new Set<Element>() };
+  const now = { unseen: new Set<Element>(), holds: new Set<Element>(), created: new Set<Element>(), fades: new Set<Element>(), waits: new Set<Element>() };
   const contentsOf = (el: Element) => {
     if (!contents.has(el)) contents.set(el, new Set());
     return contents.get(el)!;
@@ -21,14 +21,15 @@ const standingOf = (styles: Record<string, unknown> = {}) => {
     shown: (el) => !now.unseen.has(el),
     holdsContent: (el) => now.holds.has(el),
     created: (el) => now.created.has(el),
-    moves: (el) => now.moves.has(el),
+    fades: (el) => now.fades.has(el),
+    waits: (el) => now.waits.has(el),
   });
   const fills = () => {
     contentsOf(guest).clear();
     standing.fill([guest]);
     return contentsOf(guest).has("image");
   };
-  return { standing, now, hall, guest, inner, contentsOf, fills };
+  return { now, hall, guest, inner, contentsOf, fills };
 };
 
 describe("an element that no line has shown stands on the screen (I-5025)", () => {
@@ -59,16 +60,28 @@ describe("an element that no line has shown stands on the screen (I-5025)", () =
     t.now.created.add(t.guest);
     expect(t.fills()).toBe(false);
     t.now.created.clear();
-    t.now.moves.add(t.guest);
+    t.now.waits.add(t.guest);
+    expect(t.fills()).toBe(false);
+    t.now.waits.clear();
+    t.now.fades.add(t.guest);
     expect(t.fills()).toBe(false);
   });
 
-  test("until a hide takes it or the element around it off, and again after a redraw", () => {
-    const t = standingOf({ guest: { background: "red" } });
-    t.standing.hide([t.hall]);
-    expect(t.fills()).toBe(false);
-    t.standing.forget();
-    expect(t.fills()).toBe(true);
+  test("while the element inside it or around it that a hide has taken off still fades", () => {
+    const inside = standingOf();
+    inside.now.unseen.add(inside.inner);
+    inside.now.fades.add(inside.inner);
+    expect(inside.fills()).toBe(true);
+    const around = standingOf({ guest: { background: "red" } });
+    around.now.unseen.add(around.hall);
+    around.now.fades.add(around.hall);
+    expect(around.fills()).toBe(true);
+  });
+
+  test("when the style of an element around it paints it, and not when its style paints only what is inside it", () => {
+    expect(standingOf({ hall: { guest: { background: "red" } } }).fills()).toBe(true);
+    expect(standingOf({ hall: { badge: { background: "red" } } }).fills()).toBe(false);
+    expect(standingOf({ guest: { badge: { background: "red" } } }).fills()).toBe(false);
   });
 });
 

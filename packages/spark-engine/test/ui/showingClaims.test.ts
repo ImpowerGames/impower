@@ -76,6 +76,31 @@ describe("what is hidden and what holds content", () => {
     expect(claims.keptHidden(box)).toBe(false);
   });
 
+  test("an element that a hide has taken off is not drawn until a show or a redraw", () => {
+    const { claims, root, add } = showingOf();
+    const box = add(root, "box");
+    expect(claims.drawn(box)).toBe(true);
+    for (const back of [() => claims.noteHidden(box, false), () => claims.forgetTaken()]) {
+      claims.noteTaken([box]);
+      expect(claims.drawn(box)).toBe(false);
+      back();
+      expect(claims.drawn(box)).toBe(true);
+    }
+  });
+
+  test("an element holds the paint of its inline style until that is taken away", () => {
+    const { claims, root, add } = showingOf();
+    const box = add(root, "box");
+    claims.noteElementShowing(box, { style: { background: "red", border: "1px solid red" } });
+    claims.noteElementShowing(box, { style: { background: "none", opacity: "1" } });
+    expect(claims.holdsContent(box)).toBe(true);
+    claims.noteElementShowing(box, { style: { border: null } });
+    expect(claims.holdsContent(box)).toBe(false);
+    claims.noteElementShowing(box, { style: { background: "red" } });
+    claims.noteElementShowing(box, { style: null });
+    expect(claims.holdsContent(box)).toBe(false);
+  });
+
   test("is kept for each element", () => {
     const { claims, root, add, held } = showingOf();
     const box = add(root, "box");
