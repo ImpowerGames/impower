@@ -1,10 +1,20 @@
-//! The names a case gives a VM's snapshots.
+//! The names a case gives what a VM names by an id.
 //!
-//! An id belongs to one VM, so a record names a snapshot in its place, as Running a case of `corpus/README.md` says: by the name an earlier record gave the same snapshot, and otherwise by the one its step proposes. A name stands for one snapshot from then on, whether or not the VM keeps the snapshot.
+//! An id belongs to one VM, so a record names a snapshot, a table or a function in its place, as Running a case of `corpus/README.md` says: by the name an earlier record gave the same one, and otherwise by the one its step proposes. A name stands for one of them from then on, whether or not the VM keeps it.
 
 use alloc::collections::BTreeMap;
 
 use spark_vm::SnapshotId;
+use spark_vm::refs::{FunctionId, TableRefId};
+
+/// Every name that the records of a case gave so far.
+#[derive(Debug, Default)]
+pub(crate) struct Names {
+    /// Those of snapshots.
+    pub(crate) snapshots: SnapshotNames,
+    /// Those of tables and functions.
+    pub(crate) refs: RefNames,
+}
 
 /// Each snapshot that a record named, with its name.
 #[derive(Debug, Default)]
@@ -36,11 +46,61 @@ impl SnapshotNames {
     }
 }
 
+/// Each table and each function that a record named, with its name.
+#[derive(Debug, Default)]
+pub(crate) struct RefNames {
+    tables: BTreeMap<TableRefId, String>,
+    functions: BTreeMap<FunctionId, String>,
+}
+
+/// Names what the record of one step holds that no record named yet: the first is the step's stem and `-1`, the next the stem and `-2`.
+#[derive(Debug)]
+pub(crate) struct RefNamer<'names> {
+    names: &'names mut RefNames,
+    stem: &'names str,
+    given: usize,
+}
+
+impl RefNames {
+    /// Names what the record of the step that calls itself `stem` holds.
+    pub(crate) const fn namer<'names>(&'names mut self, stem: &'names str) -> RefNamer<'names> {
+        RefNamer {
+            names: self,
+            stem,
+            given: 0,
+        }
+    }
+}
+
+impl RefNamer<'_> {
+    /// The name of `table`.
+    pub(crate) fn table(&mut self, table: TableRefId) -> String {
+        let name = self.names.tables.entry(table);
+        name.or_insert_with(|| next_name(self.stem, &mut self.given))
+            .clone()
+    }
+
+    /// The name of `function`.
+    pub(crate) fn function(&mut self, function: FunctionId) -> String {
+        let name = self.names.functions.entry(function);
+        name.or_insert_with(|| next_name(self.stem, &mut self.given))
+            .clone()
+    }
+}
+
+/// The name after the `given` names of `stem`.
+fn next_name(stem: &str, given: &mut usize) -> String {
+    *given += 1;
+    format!("{stem}-{given}")
+}
+
 #[cfg(test)]
 mod tests {
     use spark_vm::SnapshotId;
 
-    use super::SnapshotNames;
+    use spark_vm::refs::{FunctionId, TableRefId};
+
+    use super::{RefNames, SnapshotNames};
 
     #[test]
     fn a_snapshot_keeps_the_first_name_a_record_gave_it() {
@@ -54,5 +114,20 @@ mod tests {
         assert_eq!(names.find("b"), Some(second));
         assert_eq!(names.find("c"), None);
         assert_eq!(names.known(&[second, third, first]), ["a", "b"]);
+    }
+
+    #[test]
+    fn a_table_and_a_function_are_named_by_the_step_whose_record_first_holds_them() {
+        let [first, second] = [1, 2].map(|bits| TableRefId::from_bits(bits).unwrap());
+        let function = FunctionId::from_bits(1).unwrap();
+        let mut names = RefNames::default();
+
+        let mut namer = names.namer("a");
+        assert_eq!(namer.table(second), "a-1");
+        assert_eq!(namer.function(function), "a-2");
+        assert_eq!(namer.table(second), "a-1");
+        let mut namer = names.namer("b");
+        assert_eq!(namer.function(function), "a-2");
+        assert_eq!(namer.table(first), "b-1");
     }
 }

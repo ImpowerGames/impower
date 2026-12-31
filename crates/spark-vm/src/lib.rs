@@ -24,6 +24,7 @@ mod story_part;
 pub mod value;
 mod vm;
 
+pub use debug::{Variable, VariableScope};
 pub use error::{CallError, DeclarationDiagnostic, Diagnostic, GlobalError, LinkError, Severity};
 pub use host::{Host, LogLevel};
 pub use literal::{Literal, LiteralEntry, LiteralTable};

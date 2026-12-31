@@ -13,7 +13,8 @@ use core::cell::RefCell;
 
 use spark_program::Program;
 use spark_vm::{
-    ChooseError, LoadSnapshotError, Placement, RestoreError, SnapshotId, SnapshotKind, Vm,
+    ChooseError, LoadSnapshotError, Placement, RestoreError, SnapshotId, SnapshotKind,
+    VariableScope, Vm,
 };
 use spark_wire::{ProgramFailure, input, result};
 use wasm_bindgen::prelude::wasm_bindgen;
@@ -238,6 +239,15 @@ impl WasmVm {
     /// Throws when a host function calls it from inside another call of this VM.
     pub fn global(&self, name: &str) -> Result<Vec<u8>, JsValue> {
         self.call(|vm| result::global(&vm.global(name)))
+    }
+
+    /// The globals that were assigned, in wire form, where a table and a function are their ids.
+    ///
+    /// # Errors
+    ///
+    /// Throws when a host function calls it from inside another call of this VM.
+    pub fn globals(&self) -> Result<Vec<u8>, JsValue> {
+        self.call(|vm| result::variables(&vm.variables(VariableScope::Globals)))
     }
 }
 

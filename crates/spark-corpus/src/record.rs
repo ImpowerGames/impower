@@ -4,6 +4,7 @@
 
 use serde_json::{Map, Value, json};
 use spark_program::Address;
+use spark_vm::refs::{Scalar, ValueRef};
 use spark_vm::{
     Beat, BeatRecord, CallError, Called, ChooseError, ConditionTaken, DeclarationDiagnostic,
     Declared, Diagnostic, Ending, GlobalError, LoadSnapshotError, RestoreError, RunOptions,
@@ -12,6 +13,7 @@ use spark_vm::{
 
 use crate::case::Case;
 use crate::host::LoggedLine;
+use crate::names::RefNamer;
 
 /// What a record writes for the site of a menu that shows before the story executed anything.
 const BEFORE_ANYTHING: &str = "start";
@@ -245,6 +247,22 @@ pub(crate) fn global(read: &Result<SurfaceValue, GlobalError>) -> Value {
         Ok(read) => json!({ "op": "global", "ok": true, "value": value(read) }),
         Err(GlobalError::UnknownGlobal) => {
             json!({ "op": "global", "ok": false, "failure": { "kind": "unknownGlobal" } })
+        }
+    }
+}
+
+/// A value that crossed as a reference, where a table and a function are the names that `names` gives them.
+pub(crate) fn reference(reference: &ValueRef, names: &mut RefNamer<'_>) -> Value {
+    let scalar = |scalar: SurfaceValue| json!({ "kind": "value", "value": value(&scalar) });
+    match reference {
+        ValueRef::Scalar(Scalar::Nil) => scalar(SurfaceValue::Nil),
+        ValueRef::Scalar(Scalar::Bool(boolean)) => scalar(SurfaceValue::Bool(*boolean)),
+        ValueRef::Scalar(Scalar::Number(number)) => scalar(SurfaceValue::Number(*number)),
+        ValueRef::Scalar(Scalar::String(string)) => scalar(SurfaceValue::String(string.clone())),
+        ValueRef::Text(text) => json!({ "kind": "text", "text": parts(text) }),
+        ValueRef::Table(table) => json!({ "kind": "table", "table": names.table(*table) }),
+        ValueRef::Function(function) => {
+            json!({ "kind": "function", "function": names.function(*function) })
         }
     }
 }
