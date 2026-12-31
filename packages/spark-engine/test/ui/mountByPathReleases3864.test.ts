@@ -24,7 +24,7 @@ const PLAYING: HarnessOptions = {
   },
 };
 
-const FADE = `define config.ui {
+const FADE = `override config.ui {
   layouts_initial = {}
 }
 define animation.fade {
@@ -62,7 +62,7 @@ const PHONE = `layout phone {
 }
 `;
 
-const CHAT = `layout chat {
+const CHAT = `replace layout chat {
   feed("mia")
 }
 `;

@@ -10,7 +10,7 @@ const script = (between: string[] = [], ending = false) =>
     "",
     "store mood = 0",
     "",
-    "layout main {",
+    "replace layout main {",
     "  content #kind=dialogue {",
     "    text",
     "  }",

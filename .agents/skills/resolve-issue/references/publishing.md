@@ -18,6 +18,8 @@ Allocation failure stops artifact creation and removes the directory it created,
 
 Everything you make outside a worktree goes in `artifactDir`: logs, probes, downloads, and copies of other repositories. clean-worktrees knows that directory by its name and `owner.json`, and removes it once the ticket closes or its worktree is gone. Whatever else lies in the ticket's folder, such as a filing route's body files, goes once the ticket is closed. In your session's scratch directory it removes loose files, once your tickets are closed, and `writer-<N>-*`, `launch-<N>-*` and `resume-<N>-*` directories by the same rule; it lists every other folder without removing it, so a stand-alone session [names those it made](../../clean-worktrees/references/after-merge.md#name-the-folders-you-made-in-your-scratch-directory) at its handoff.
 
+Nothing goes directly in the system temp folder (`/tmp`, `$TMPDIR`, `$TEMP`, `%TEMP%`), where no cleanup finds it: not a log, a script, a `mktemp` file nor a folder. A hook refuses a shell command that would write there and names the place to use. It leaves alone your session's scratch directory, the names clean-worktrees covers, commands that only read, and text that mentions such a path. For a temporary folder use `mktemp -d -p '<artifactDir>'`. The hook reads only the command's text, so it misses a path a program or script works out itself, one written in a here-document or a script file that then runs, and one in a variable the command does not set; the rule holds for those too.
+
 To look at merged `main` or another commit, add a worktree rather than a clone, and remove it by name when you are done:
 
 ```sh

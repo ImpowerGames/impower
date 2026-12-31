@@ -5,6 +5,7 @@ import { fileURLToPath, pathToFileURL } from "node:url";
 import { baseName, isShellCommandString, programBefore, readCommand } from "./typed-issue-hook.mjs";
 import { installedWindowsNpm, npmOptionKind, parseNpm, verifiesBundledNpm } from "./npm-options.mjs";
 import { copyOperation, copyReason } from "./repository-copies.mjs";
+import { decide as systemTemp } from "./system-temp.mjs";
 
 const route = "Use node .agents/scripts/filer-worktree.mjs remove --record <absolute-owner.json> --owner <filing-session> for owned filing trees, or the guarded clean-worktrees --remove route for other trees.";
 const literalCleanupRoute = "For scratch cleanup, replace variables or expansions with a quoted absolute literal target and retry the identity checks. Single-file forms: rm -f -- '/absolute/scratch/file.log' (Bash), or Remove-Item -LiteralPath 'C:/absolute/scratch/file.log' -Force (PowerShell). A temporary location does not exempt repositories, worktrees, ownership or links from protection. " + route;
@@ -691,7 +692,8 @@ function judge(command, shell, cwd, git) {
 export async function main() {
   let raw = ""; for await (const chunk of process.stdin) raw += chunk;
   const event = JSON.parse(raw), input = event.tool_input;
-  const reason = decide(input?.command, String(event.tool_name).toLowerCase(), event.cwd ?? process.env.CLAUDE_PROJECT_DIR);
+  const shell = String(event.tool_name).toLowerCase(), cwd = event.cwd ?? process.env.CLAUDE_PROJECT_DIR;
+  const reason = decide(input?.command, shell, cwd) ?? systemTemp(input?.command, shell, cwd);
   if (reason) process.stdout.write(JSON.stringify({ hookSpecificOutput: { hookEventName: "PreToolUse", permissionDecision: "deny", permissionDecisionReason: reason } }));
 }
 if (process.argv[1] && pathToFileURL(process.argv[1]).href.toLowerCase() === import.meta.url.toLowerCase()) main().catch(error => { console.error(error); process.exitCode = 2; });

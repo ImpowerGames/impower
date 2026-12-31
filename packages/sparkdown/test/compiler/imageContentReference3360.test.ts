@@ -88,8 +88,8 @@ const picture = (name: string) => ({
 });
 
 const HOSTS: [string, string][] = [
-  ["component", lines("component card {", '  image "ui_box"', "}", "scene start", "end")],
-  ["layout", lines("layout menu {", "  slot { title }", "}", "layout title {", '  image "ui_box"', "}", "scene start", "end")],
+  ["component", lines("replace component card {", '  image "ui_box"', "}", "scene start", "end")],
+  ["layout", lines("layout menu {", "  slot { title }", "}", "replace layout title {", '  image "ui_box"', "}", "scene start", "end")],
 ];
 
 describe("an image element's content names a picture (#3360)", () => {
@@ -98,17 +98,17 @@ describe("an image element's content names a picture (#3360)", () => {
   });
 
   test("single-quoted content records the same reference", () => {
-    const source = lines("component card {", "  image 'ui_box'", "}", "scene start", "end");
+    const source = lines("replace component card {", "  image 'ui_box'", "}", "scene start", "end");
     expect(reads(source, "'ui_box'")).toEqual([picture("ui_box")]);
   });
 
   test("a classed image element's content records the same reference", () => {
-    const source = lines("component card {", '  image.framed "ui_box"', "}", "scene start", "end");
+    const source = lines("replace component card {", '  image.framed "ui_box"', "}", "scene start", "end");
     expect(reads(source, '"ui_box"')).toEqual([picture("ui_box")]);
   });
 
   describe("content with options", () => {
-    const source = lines("component card {", '  image "ui_box:sad"', "}", "scene start", "end");
+    const source = lines("replace component card {", '  image "ui_box:sad"', "}", "scene start", "end");
 
     test("records the picture it is drawn from at the picture's name", () => {
       expect(reads(source, '"ui_box:sad"')).toEqual([picture("ui_box")]);
@@ -128,31 +128,31 @@ describe("an image element's content names a picture (#3360)", () => {
   });
 
   test("content on a continuation line records the reference of the image element it continues", () => {
-    const source = lines("component card {", "  image #width=100", '    "ui_box"', "}", "scene start", "end");
+    const source = lines("replace component card {", "  image #width=100", '    "ui_box"', "}", "scene start", "end");
     expect(reads(source, '"ui_box"')).toEqual([picture("ui_box")]);
     expect(missing(source)).toEqual([{ message: coded("unresolved-name", { type: "image", name: "ui_box" }), line: 2, text: "ui_box" }]);
   });
 
   test("content after several continuation lines records the reference of the image element they continue", () => {
-    const source = lines("component card {", "  image #width=100", "    #height=50", '    "ui_box"', "}", "scene start", "end");
+    const source = lines("replace component card {", "  image #width=100", "    #height=50", '    "ui_box"', "}", "scene start", "end");
     expect(reads(source, '"ui_box"')).toEqual([picture("ui_box")]);
   });
 
   test("content continuing an image element inside a control block records its reference", () => {
-    const source = lines("component card {", "  if busy then", "    image #width=100", '      "ui_box"', "  end", "}", "scene start", "end");
+    const source = lines("replace component card {", "  if busy then", "    image #width=100", '      "ui_box"', "  end", "}", "scene start", "end");
     expect(reads(source, '"ui_box"')).toEqual([picture("ui_box")]);
   });
 
   test.each([
-    ["at the start of a body", lines("component card {", '  "ui_box"', "}", "scene start", "end")],
-    ["after an image element's block", lines("component card {", '  image "frame" {', "    slot", "  }", '  "ui_box"', "}", "scene start", "end")],
+    ["at the start of a body", lines("replace component card {", '  "ui_box"', "}", "scene start", "end")],
+    ["after an image element's block", lines("replace component card {", '  image "frame" {', "    slot", "  }", '  "ui_box"', "}", "scene start", "end")],
   ])("a continuation line %s continues no element and names no picture", (_where, source) => {
     expect(pictureReads(source, '"ui_box"')).toEqual([]);
   });
 
   test("a body's continuation lines are joined once however many content strings they hold", () => {
     const rows = Array.from({ length: 20 }, (_, i) => [`  text #id=t${i}`, `    "line ${i}"`]).flat();
-    const source = lines("component card {", ...rows, "  image #width=100", '    "ui_box"', "}", "scene start", "end");
+    const source = lines("replace component card {", ...rows, "  image #width=100", '    "ui_box"', "}", "scene start", "end");
     vi.mocked(joinSparkleContinuations).mockClear();
     expect(reads(source, '"ui_box"')).toEqual([picture("ui_box")]);
     expect(vi.mocked(joinSparkleContinuations)).toHaveBeenCalledTimes(1);
@@ -161,8 +161,8 @@ describe("an image element's content names a picture (#3360)", () => {
   test("finding a continuation's element walks no further than its body", () => {
     const script = (component: string[], tailLines: number) =>
       lines(...component, "scene start", ...Array.from({ length: tailLines }, (_, i) => `  Line ${i}.`), "end");
-    const continued = ["component card {", "  image #width=100", '    "ui_box"', "}"];
-    const sameLine = ["component card {", '  image "ui_box" #width=100', "}"];
+    const continued = ["replace component card {", "  image #width=100", '    "ui_box"', "}"];
+    const sameLine = ["replace component card {", '  image "ui_box" #width=100', "}"];
     const steps = (source: string) => {
       const next = vi.spyOn(TreeCursor.prototype, "next");
       try {
@@ -177,15 +177,15 @@ describe("an image element's content names a picture (#3360)", () => {
   });
 
   test("a continuation line of another element inside an image element's block names no picture", () => {
-    const source = lines("component card {", '  image "frame" {', "    text #color=white", '      "ui_box"', "  }", "}", "scene start", "end");
+    const source = lines("replace component card {", '  image "frame" {', "    text #color=white", '      "ui_box"', "  }", "}", "scene start", "end");
     expect(pictureReads(source, '"ui_box"')).toEqual([]);
     expect(missing(source, [{ ...UI_BOX, name: "frame", uri: "file:///project/assets/frame.png" }])).toEqual([]);
   });
 
   test.each([
-    ["an element of another kind",lines("component card {", '  text "ui_box"', "}", "scene start", "end"), '"ui_box"'],
-    ["empty content", lines("component card {", '  image ""', "}", "scene start", "end"), '""'],
-    ["bound content", lines("component card {", '  image "{ui_box}"', "}", "scene start", "end"), '"{ui_box}"'],
+    ["an element of another kind",lines("replace component card {", '  text "ui_box"', "}", "scene start", "end"), '"ui_box"'],
+    ["empty content", lines("replace component card {", '  image ""', "}", "scene start", "end"), '""'],
+    ["bound content", lines("replace component card {", '  image "{ui_box}"', "}", "scene start", "end"), '"{ui_box}"'],
   ])("%s names no picture", (_kind, source, value) => {
     expect(pictureReads(source, value)).toEqual([]);
     expect(missing(source)).toEqual([]);
@@ -200,10 +200,10 @@ describe("an image element's content names a picture (#3360)", () => {
 });
 
 describe("a head prop's asset path names a picture (#3360)", () => {
-  const source = lines("component card {", "  panel #background_image=image.ui_box {", "    slot", "  }", "}", "scene start", "end");
+  const source = lines("replace component card {", "  panel #background_image=image.ui_box {", "    slot", "  }", "}", "scene start", "end");
 
   test("records what a style block's asset path records", () => {
-    const style = lines("define style.card {", "  background_image = image.ui_box", "}");
+    const style = lines("override style.card {", "  background_image = image.ui_box", "}");
     const expected = [
       { text: "image", symbolIds: [".image", "image"] },
       { text: "ui_box", symbolIds: ["image.ui_box"], asset: { types: ["image"], name: "ui_box" } },
@@ -226,7 +226,7 @@ describe("a head prop's asset path names a picture (#3360)", () => {
     ["a bare name", "ui_box"],
     ["a path to a non-image asset", "audio.ui_box"],
   ])("%s names no image asset", (_kind, value) => {
-    const other = lines("component card {", `  panel #background_image=${value} {`, "    slot", "  }", "}", "scene start", "end");
+    const other = lines("replace component card {", `  panel #background_image=${value} {`, "    slot", "  }", "}", "scene start", "end");
     expect(pictureReads(other, value)).toEqual([]);
     expect(missing(other)).toEqual([]);
   });

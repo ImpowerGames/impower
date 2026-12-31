@@ -316,7 +316,7 @@ describe("a built-in kind has the names of a definition (I-4490)", () => {
   });
 
   test("the settings of a built-in config", () => {
-    const names = offered("define config.assets {\n  ¦\n}\n");
+    const names = offered("override config.assets {\n  ¦\n}\n");
     expect(names).not.toEqual([]);
     expect(offered(inFunction("local a = new config.assets { ¦ }")).sort()).toEqual(names.sort());
   });
@@ -347,7 +347,7 @@ describe("hover text on a property name inside new KIND { … } (I-4490)", () =>
   });
 
   test("a setting of a built-in config", async () => {
-    const shown = await openAt("define config.assets {\n  load_dis¦tance = 2\n}\n").hover();
+    const shown = await openAt("override config.assets {\n  load_dis¦tance = 2\n}\n").hover();
     expect(shown?.value).toContain("setting");
     expect(await openAt(inFunction("local a = new config.assets { load_dis¦tance = 2 }")).hover()).toEqual(shown);
   });

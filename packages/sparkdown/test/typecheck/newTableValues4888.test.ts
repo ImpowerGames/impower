@@ -129,17 +129,17 @@ describe.each(MODES)("the values in the table given to new, in %s (I-4888)", (_,
 });
 
 test.each([
-  ["a mistake in the shape of a list", "{ paints = 5, clips = 5 }", ["error morph: paints", "error morph: clips"]],
-  ["a list where text belongs", '{ depth = { "x" } }', ['error morph: depth = { "x" }']],
+  ["a mistake in the shape of a list", "{ paints = 5, clips = 5 }", ["error invalid-paints: paints", "error invalid-clips: clips"]],
+  ["a list where text belongs", '{ depth = { "x" } }', ['error invalid-depth: depth = { "x" }']],
   ["a name the kind does not have", "{ bogus_name = 1 }", ["warning: bogus_name"]],
   ["a name of another block", '{ trigger = "nope" }', ["warning: trigger"]],
   ["a value only the type is wrong of", '{ timing = { duration = "0.5" } }', ['warning: "0.5"']],
-  ["two mistakes", '{ default = "true", timing = { sync = 5 } }', ['error morph: "true"', "error morph: 5"]],
-  ["a default beside another trigger", '{ default = true, timing = { trigger = "appear" } }', ["error morph: default"]],
+  ["two mistakes", '{ default = "true", timing = { sync = 5 } }', ['error invalid-default-mark: "true"', "error unknown-morph-value: 5"]],
+  ["a default beside another trigger", '{ default = true, timing = { trigger = "appear" } }', ["error default-outside-speech-morph: default"]],
   [
     "poses written with their positions",
     '{ keyframes = { from = { eyes = { state = "open" } }, to = { eyes = { state = "closed" } } }, depth = "eyes.nope", rest = { mouth = { state = "shut" } } }',
-    ['error morph: "eyes.nope"', "error morph: mouth"],
+    ['error depth-of-unshown-state: "eyes.nope"', "error rest-of-undriven-group: mouth"],
   ],
 ])("one mistake has one message: %s", async (_, table, expected) => {
   expect((await placesIn(made(table, "morph"))).sort()).toEqual([...expected].sort());
@@ -156,11 +156,11 @@ test.each([
   ["a definition's function", lines("define hero {", "  forge = function()", '    return new morph { depth = "x" }', "  end", "}") + inScene("Made.")],
   ["a table over several lines", inScene("& local _made = new morph {", '    blend = "cut",', '    depth = "x",', "  }", "Made.")],
 ])("in %s", async (_, text) => {
-  expect(await placesIn(text)).toEqual(['error morph: "x"']);
+  expect(await placesIn(text)).toEqual(['error invalid-depth: "x"']);
 });
 
 test("a local that nothing assigns counts as its value", async () => {
-  expect(await placesIn(inScene('& local s = "x\\"y"', "& local _made = new morph { depth = s }", "& local _other = new style { opacity = s }", "Made."))).toEqual(["error morph: s", "error property-type: s"]);
+  expect(await placesIn(inScene('& local s = "x\\"y"', "& local _made = new morph { depth = s }", "& local _other = new style { opacity = s }", "Made."))).toEqual(["error invalid-depth: s", "error property-type: s"]);
   expect(await placesIn(inScene('& local s = "x"', '& s = "rest"', "& local _made = new morph { depth = s }", "Made."))).toEqual([]);
 });
 

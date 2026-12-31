@@ -1,7 +1,7 @@
 import { describe, expect, test } from "vitest";
 import { testCompiler } from "../engineUnderTest";
 import { expectIncrementalEqualsCold } from "./defineReadings";
-import { coded, reportText } from "../reportText";
+import { coded, reportText, reported } from "../reportText";
 
 const URI = "inmemory:///main.sd";
 const STORY = "scene start\n  Hi.\nend\n";
@@ -152,7 +152,7 @@ describe("a label's name alone in the `layers` of a morph (I-4244)", () => {
   test("a wrong value in a label beside it is still reported", () => {
     expect(compile(layers("eyes", "mouth { fallback = 3 }")).reports).toEqual([
       [3, "eyes", missingBlock("eyes")],
-      [4, "3", expect.stringContaining("is not a `fallback`")],
+      [4, "3", reported("unknown-morph-value", { value: "3", field: "fallback" })],
     ]);
   });
 

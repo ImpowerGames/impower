@@ -21,7 +21,7 @@ const compile = (text: string) => {
 };
 
 const itemsAt = (body: string) => {
-  const source = `define style.card {\n${body}\n}\n`;
+  const source = `override style.card {\n${body}\n}\n`;
   return complete(source.replace("|", "@0"), { program: compile(source.replace("|", "")), config }).items;
 };
 

@@ -8,7 +8,7 @@ import { click, clickToContinue, coordinator } from "./harness/reactiveDrivers";
 import { createHarness, flushMicrotasks, type UIHarness } from "./harness/uiTestHarness";
 import { wire } from "./harness/wireMessages";
 
-const SOURCE = ({ box = "layout 300ms", typewriter = "", lines = "" } = {}) => `define config.ui {
+const SOURCE = ({ box = "layout 300ms", typewriter = "", lines = "" } = {}) => `override config.ui {
   layouts_initial = { }
 }
 
@@ -33,7 +33,7 @@ layout page {
 replace layout stage {
   portrait { image }
 }
-layout main {
+replace layout main {
   box {
     speakername #clear { text }
     content.said #kind=dialogue #clear { text }
@@ -409,7 +409,7 @@ describe("a click while a line's words wait (I-3801)", () => {
 });
 
 describe("a text in a stream entry that arrives once the entry before it has joined (I-3801)", () => {
-  const THREAD = (typewriter: string, resizes = false) => `define config.ui {
+  const THREAD = (typewriter: string, resizes = false) => `override config.ui {
   layouts_initial = { }
 }
 
@@ -659,7 +659,7 @@ layout phone {`);
   });
 
   test("leaves a text outside the stream at its own start, where the entry comes with no look of its own once the last ones, which the line clears, are gone", async () => {
-    const source = `define config.ui {
+    const source = `override config.ui {
   layouts_initial = { }
 }
 
@@ -856,7 +856,7 @@ SAM: Three.`;
 });
 
 describe("a choice made while the words of its line wait (I-4424)", () => {
-  const CHOICES = `define config.ui {
+  const CHOICES = `override config.ui {
   layouts_initial = { }
 }
 
@@ -873,7 +873,7 @@ layout page {
 replace layout stage {
   portrait { image }
 }
-layout main {
+replace layout main {
   box {
     content.said #kind=dialogue #clear { text }
   }
@@ -982,7 +982,7 @@ override typewriter`);
 });
 
 describe("a line that writes one text in two places (I-3801)", () => {
-  const TWO = `define config.ui {
+  const TWO = `override config.ui {
   layouts_initial = { }
 }
 
@@ -994,7 +994,7 @@ override typewriter.dialogue {
   letter_pause = 0.03
 }
 
-layout main {
+replace layout main {
   box {
     content.said #kind=dialogue #clear { text }
     content #kind=action #clear { text }
@@ -1079,7 +1079,7 @@ define style.box`);
 });
 
 describe("the element a text's box ends at (I-3801)", () => {
-  const HOSTS = `define config.ui {
+  const HOSTS = `override config.ui {
   layouts_initial = { }
 }
 

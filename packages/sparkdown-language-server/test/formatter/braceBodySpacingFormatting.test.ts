@@ -125,7 +125,7 @@ describe("formatting the spacing of a brace body", () => {
   });
 
   test("a struct block's key keeps its whitespace, which the readers take as written", () => {
-    const source = `define style.quote {
+    const source = `override style.quote {
   (> :last-child) {
     margin_bottom = 0
   }
@@ -134,7 +134,7 @@ describe("formatting the spacing of a brace body", () => {
 `;
     expectFormat(
       source,
-      `define style.quote {
+      `override style.quote {
   (> :last-child) {
     margin_bottom = 0
   }

@@ -268,7 +268,7 @@ describe("the values a run brings to each scene's top", () => {
   test("are held from the beat whose checkpoint already stands in the scene, where a stream reads ahead", () => {
     const lines = [
       "store gold = 0",
-      "layout main {",
+      "replace layout main {",
       "  textbox {",
       "    content #kind=dialogue #clear { text }",
       "  }",

@@ -32,6 +32,8 @@ async function gameOf(source: string, connect = true) {
   if (connect) await harness.ready;
   expect(harness.errors).toEqual([]);
   const { game } = harness;
+  const redefined = Object.values(game.program.diagnostics ?? {}).flat().filter(({ code }) => code === "redefined-builtin");
+  expect(redefined).toHaveLength(source.split("\n").filter((line) => line.startsWith("define style {")).length);
   const drawnSheet = (sheet: string): Struct =>
     (harness.snapshotFiltered("ui/create") as Struct[]).findLast(({ params }) => params?.name === sheet)?.["params"].content.styles ?? {};
   return {

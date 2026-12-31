@@ -20,7 +20,7 @@ define animation.fade {
   }
 }
 
-define style.button {
+override style.button {
   cursor = "pointer"
   (&.secondary) { background_color = "slate50" }
   (@hovered, @pressed) {

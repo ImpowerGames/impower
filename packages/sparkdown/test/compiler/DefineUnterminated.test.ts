@@ -270,7 +270,7 @@ describe("a script with a define error still compiles", () => {
 
 describe("valid define forms stay clean", () => {
   const cases: Record<string, string> = {
-    "one-line define": 'define color.red { value = "#13171f" }\nscene start\n  Hi.\nend\n',
+    "one-line define": 'override color.red { value = "#13171f" }\nscene start\n  Hi.\nend\n',
     "empty body": "define character.X {}\nscene start\n  Hi.\nend\n",
     "one-line body": 'define character.X { name = "X", store trust = 0 }\nscene start\n  Hi.\nend\n',
     "brace body": 'define character.hero {\n  name = "Hero"\n  store trust = 0\n}\nscene start\n  Hi.\nend\n',

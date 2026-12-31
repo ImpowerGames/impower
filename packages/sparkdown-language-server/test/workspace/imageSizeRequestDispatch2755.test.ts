@@ -33,7 +33,7 @@ const BLINK = `define morph.blink {
 
 const warnedUris = (program: SparkProgram) =>
   Object.entries(program.diagnostics ?? {}).flatMap(([uri, list]) =>
-    list.some((d) => JSON.stringify(d.message).includes("Export every layer at the document size")) ? [uri] : [],
+    list.some((d) => d.code === "mismatched-layer-size") ? [uri] : [],
   );
 
 class SizingWorkspace extends TestWorkspace {

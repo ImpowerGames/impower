@@ -1,4 +1,4 @@
-define style.button {
+override style.button {
 (&.secondary) { background_color = "slate50" }
 (label) { color = "white" }
 }

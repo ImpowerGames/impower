@@ -1,7 +1,7 @@
 import { describe, expect, test } from "vitest";
 import { testCompiler } from "../engineUnderTest";
 import { expectIncrementalEqualsCold } from "./defineReadings";
-import { coded, reportText } from "../reportText";
+import { coded, reportText, reported } from "../reportText";
 
 const URI = "inmemory:///main.sd";
 const STORY = "scene start\n  Hi.\nend\n";
@@ -81,7 +81,7 @@ describe("the other fields beside a bare name are still checked (I-4150)", () =>
   test("in the `timing` of a morph", () => {
     expect(compile(withTiming("morph", "duration = 0.25", "easing", 'delay = "soon"')).reports).toEqual([
       [3, "easing", missing("easing")],
-      [4, '"soon"', "Timing values are numbers of seconds."],
+      [4, '"soon"', reported("timing-value-in-other-unit")],
     ]);
   });
 

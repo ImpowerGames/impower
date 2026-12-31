@@ -1,4 +1,4 @@
-text.source.sparkdown [0..126]
+text.source.sparkdown [0..128]
  ├─ meta.layout.luau [0..10]
  │   ├─ keyword.control.layout.luau [0..6]: "layout"
  │   ├─ punctuation.whitespace.optional.sd [6..7]: " "
@@ -32,68 +32,68 @@ text.source.sparkdown [0..126]
  │       └─ punctuation.definition.template-expression.end.sd [43..44]: "}"
  ├─ Newline [44..45]: "\n"
  ├─ Newline [45..46]: "\n"
- ├─ meta.function.luau [46..61]
- │   ├─ keyword.control.define.luau [46..52]: "define"
- │   ├─ punctuation.whitespace.optional.sd [52..53]: " "
- │   ├─ entity.name.type.define.luau [53..59]: "config"
- │   ├─ punctuation.whitespace.extra.sd [59..60]: " "
- │   └─ meta.embedded.block.luau [60..61]
- │       └─ punctuation.definition.template-expression.begin.sd [60..61]: "{"
- ├─ Newline [61..62]: "\n"
- ├─ meta.function.luau [62..72]
- │   └─ meta.embedded.block.luau [62..72]
- │       ├─ punctuation.whitespace.optional.sd [62..64]: "  "
- │       ├─ variable.other.readwrite.luau [64..69]: "speed"
- │       ├─ invalid.illegal.struct-colon.sd [69..70]: ":"
- │       ├─ punctuation.whitespace.optional.sd [70..71]: " "
- │       └─ constant.numeric.decimal.luau [71..72]: "2"
- ├─ Newline [72..73]: "\n"
- ├─ meta.function.luau [73..85]
- │   └─ meta.embedded.block.luau [73..85]
- │       ├─ punctuation.whitespace.optional.sd [73..75]: "  "
- │       ├─ variable.other.readwrite.luau [75..79]: "name"
- │       ├─ punctuation.whitespace.optional.sd [79..80]: " "
- │       ├─ invalid.illegal.struct-colon.sd [80..81]: ":"
+ ├─ meta.function.luau [46..63]
+ │   ├─ keyword.control.amend.luau [46..54]: "override"
+ │   ├─ punctuation.whitespace.optional.sd [54..55]: " "
+ │   ├─ entity.name.type.define.luau [55..61]: "config"
+ │   ├─ punctuation.whitespace.extra.sd [61..62]: " "
+ │   └─ meta.embedded.block.luau [62..63]
+ │       └─ punctuation.definition.template-expression.begin.sd [62..63]: "{"
+ ├─ Newline [63..64]: "\n"
+ ├─ meta.function.luau [64..74]
+ │   └─ meta.embedded.block.luau [64..74]
+ │       ├─ punctuation.whitespace.optional.sd [64..66]: "  "
+ │       ├─ variable.other.readwrite.luau [66..71]: "speed"
+ │       ├─ invalid.illegal.struct-colon.sd [71..72]: ":"
+ │       ├─ punctuation.whitespace.optional.sd [72..73]: " "
+ │       └─ constant.numeric.decimal.luau [73..74]: "2"
+ ├─ Newline [74..75]: "\n"
+ ├─ meta.function.luau [75..87]
+ │   └─ meta.embedded.block.luau [75..87]
+ │       ├─ punctuation.whitespace.optional.sd [75..77]: "  "
+ │       ├─ variable.other.readwrite.luau [77..81]: "name"
  │       ├─ punctuation.whitespace.optional.sd [81..82]: " "
- │       └─ string.quoted.double.luau [82..85]
- │           ├─ punctuation.definition.string.double.begin.sd [82..83]: "\""
- │           ├─ markup.raw.text.sd [83..84]: "x"
- │           └─ punctuation.definition.string.double.end.sd [84..85]: "\""
- ├─ Newline [85..86]: "\n"
- ├─ meta.function.luau [86..98]
- │   └─ meta.embedded.block.luau [86..98]
- │       ├─ punctuation.whitespace.extra.sd [86..88]: "  "
- │       ├─ variable.other.readwrite.luau [88..92]: "call"
- │       ├─ meta.template.expression.accessor.sd [92..93]: ":"
- │       ├─ punctuation.whitespace.extra.sd [93..94]: " "
- │       ├─ entity.name.function.luau [94..96]: "go"
- │       ├─ punctuation.definition.template-expression.begin.sd [96..97]: "("
- │       └─ punctuation.definition.template-expression.end.sd [97..98]: ")"
- ├─ Newline [98..99]: "\n"
- ├─ meta.function.luau [99..107]
- │   └─ meta.embedded.block.luau [99..107]
- │       ├─ punctuation.whitespace.optional.sd [99..101]: "  "
- │       ├─ variable.other.readwrite.luau [101..103]: "if"
- │       ├─ punctuation.whitespace.optional.sd [103..104]: " "
- │       ├─ invalid.illegal.struct-colon.sd [104..105]: ":"
+ │       ├─ invalid.illegal.struct-colon.sd [82..83]: ":"
+ │       ├─ punctuation.whitespace.optional.sd [83..84]: " "
+ │       └─ string.quoted.double.luau [84..87]
+ │           ├─ punctuation.definition.string.double.begin.sd [84..85]: "\""
+ │           ├─ markup.raw.text.sd [85..86]: "x"
+ │           └─ punctuation.definition.string.double.end.sd [86..87]: "\""
+ ├─ Newline [87..88]: "\n"
+ ├─ meta.function.luau [88..100]
+ │   └─ meta.embedded.block.luau [88..100]
+ │       ├─ punctuation.whitespace.extra.sd [88..90]: "  "
+ │       ├─ variable.other.readwrite.luau [90..94]: "call"
+ │       ├─ meta.template.expression.accessor.sd [94..95]: ":"
+ │       ├─ punctuation.whitespace.extra.sd [95..96]: " "
+ │       ├─ entity.name.function.luau [96..98]: "go"
+ │       ├─ punctuation.definition.template-expression.begin.sd [98..99]: "("
+ │       └─ punctuation.definition.template-expression.end.sd [99..100]: ")"
+ ├─ Newline [100..101]: "\n"
+ ├─ meta.function.luau [101..109]
+ │   └─ meta.embedded.block.luau [101..109]
+ │       ├─ punctuation.whitespace.optional.sd [101..103]: "  "
+ │       ├─ variable.other.readwrite.luau [103..105]: "if"
  │       ├─ punctuation.whitespace.optional.sd [105..106]: " "
- │       └─ constant.numeric.decimal.luau [106..107]: "3"
- ├─ Newline [107..108]: "\n"
- ├─ meta.function.luau [108..123]
- │   └─ meta.embedded.block.luau [108..123]
- │       ├─ punctuation.whitespace.optional.sd [108..110]: "  "
- │       ├─ punctuation.definition.template-expression.begin.sd [110..111]: "["
- │       ├─ string.quoted.double.luau [111..118]
- │       │   ├─ punctuation.definition.string.double.begin.sd [111..112]: "\""
- │       │   ├─ markup.raw.text.sd [112..117]: "speed"
- │       │   └─ punctuation.definition.string.double.end.sd [117..118]: "\""
- │       ├─ punctuation.definition.template-expression.end.sd [118..119]: "]"
- │       ├─ punctuation.whitespace.optional.sd [119..120]: " "
- │       ├─ invalid.illegal.struct-colon.sd [120..121]: ":"
+ │       ├─ invalid.illegal.struct-colon.sd [106..107]: ":"
+ │       ├─ punctuation.whitespace.optional.sd [107..108]: " "
+ │       └─ constant.numeric.decimal.luau [108..109]: "3"
+ ├─ Newline [109..110]: "\n"
+ ├─ meta.function.luau [110..125]
+ │   └─ meta.embedded.block.luau [110..125]
+ │       ├─ punctuation.whitespace.optional.sd [110..112]: "  "
+ │       ├─ punctuation.definition.template-expression.begin.sd [112..113]: "["
+ │       ├─ string.quoted.double.luau [113..120]
+ │       │   ├─ punctuation.definition.string.double.begin.sd [113..114]: "\""
+ │       │   ├─ markup.raw.text.sd [114..119]: "speed"
+ │       │   └─ punctuation.definition.string.double.end.sd [119..120]: "\""
+ │       ├─ punctuation.definition.template-expression.end.sd [120..121]: "]"
  │       ├─ punctuation.whitespace.optional.sd [121..122]: " "
- │       └─ constant.numeric.decimal.luau [122..123]: "3"
- ├─ Newline [123..124]: "\n"
- ├─ meta.function.luau [124..125]
- │   └─ meta.embedded.block.luau [124..125]
- │       └─ punctuation.definition.template-expression.end.sd [124..125]: "}"
- └─ Newline [125..126]: "\n"
+ │       ├─ invalid.illegal.struct-colon.sd [122..123]: ":"
+ │       ├─ punctuation.whitespace.optional.sd [123..124]: " "
+ │       └─ constant.numeric.decimal.luau [124..125]: "3"
+ ├─ Newline [125..126]: "\n"
+ ├─ meta.function.luau [126..127]
+ │   └─ meta.embedded.block.luau [126..127]
+ │       └─ punctuation.definition.template-expression.end.sd [126..127]: "}"
+ └─ Newline [127..128]: "\n"

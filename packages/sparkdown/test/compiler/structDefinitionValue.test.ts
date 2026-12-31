@@ -20,7 +20,7 @@ function compile(source: string): any {
   return compiler.compile({ textDocument: { uri } }).program;
 }
 
-const SOURCE = String.raw`define character {
+const SOURCE = String.raw`override character {
   name = ""
 }
 

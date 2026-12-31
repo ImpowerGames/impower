@@ -42,6 +42,13 @@ function messagesOf(program: { diagnostics?: Record<string, any[]> }) {
     .map((d) => (reportText(d)));
 }
 
+function redefinitionsOf(program: { diagnostics?: Record<string, any[]> }) {
+  return Object.values(program.diagnostics ?? {})
+    .flat()
+    .map(({ code }) => code)
+    .filter((code) => /^redefin/.test(code));
+}
+
 function collisionsOf(program: { diagnostics?: Record<string, any[]> }) {
   return Object.values(program.diagnostics ?? {})
     .flat()
@@ -114,7 +121,7 @@ store i = 0
 
 describe("the markers still make references to the builtins resolve", () => {
   test("`game.loading.percent` and `config.assets.predict_distance` compile clean", () => {
-    const program = compileUnseeded(`layout loading {
+    const program = compileUnseeded(`replace layout loading {
   body {
     text "Loading {game.loading.percent}% ahead {config.assets.predict_distance}"
   }
@@ -132,7 +139,7 @@ end
   });
 
   test("a bare instance name is not a global: `assets.predict_distance` warns", () => {
-    const program = compileUnseeded(`layout loading {
+    const program = compileUnseeded(`replace layout loading {
   body {
     text "Ahead {assets.predict_distance}"
   }
@@ -164,6 +171,7 @@ scene start
 
 end
 `);
+    expect(redefinitionsOf(program)).toEqual(["redefined-builtin"]);
     expect(program.chunks).toBeTruthy();
     expect(messagesOf(program).filter((m) => m.includes("Duplicate identifier"))).toEqual([]);
     expect(messagesOf(program).filter((m) => isUnresolved(m))).toEqual([]);
@@ -180,6 +188,7 @@ scene start
 
 end
 `);
+    expect(redefinitionsOf(program)).toEqual(["redefined-builtin"]);
     const listing = programListing(program.chunks);
     expect(listing.some((line) => /^SetVar \$color_red\b/.test(line))).toBe(true);
     expect(listing.join("\n")).not.toContain("$color_$color_red");
@@ -208,6 +217,7 @@ scene a
 
 end
 `);
+    expect(redefinitionsOf(program)).toEqual(["redefined-builtin"]);
     expect(program.chunks).toBeTruthy();
     expect(messagesOf(program).filter((m) => m.includes("Duplicate identifier"))).toEqual([]);
   });
@@ -297,6 +307,7 @@ scene game
 
 end
 `);
+    expect(redefinitionsOf(program)).toEqual(["redefined-builtin"]);
     expect(collisionsOf(program).map((c) => c.message)).toEqual([
       DIVERT_MESSAGE("game"),
       SCENE_MESSAGE("game"),
@@ -341,6 +352,7 @@ scene start
   end
 end
 `);
+    expect(redefinitionsOf(program)).toEqual(["redefined-builtin"]);
     expect(collisionsOf(program)).toEqual([
       {
         message: DIVERT_MESSAGE("game"),

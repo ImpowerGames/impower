@@ -63,7 +63,7 @@ describe.each([
 
 test("a function passed to a component, or held by a loop's variable, can be called", { timeout: LIMIT }, async () => {
   const text = lines(
-    "component card(act) {",
+    "replace component card(act) {",
     line("act()"),
     "  for i, each in ipairs({ act }) do",
     `  ${line("each(i)")}`,

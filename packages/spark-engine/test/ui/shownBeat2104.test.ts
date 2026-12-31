@@ -7,7 +7,7 @@ import {
 } from "./harness/uiTestHarness";
 import { beatText, choicesOf } from "@impower/sparkdown/test/vmReads";
 
-const SLOW = `define typewriter.action {
+const SLOW = `override typewriter.action {
   letter_pause = 1
 }
 `;

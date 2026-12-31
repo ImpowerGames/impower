@@ -21,7 +21,7 @@ const compile = (text: string) => {
 
 describe("selector and bracket-key properties", () => {
   test("a style's selector and $-prefixed blocks reach context alongside identifier keys", () => {
-    const result = compile(`define style.text {
+    const result = compile(`override style.text {
   display = "block"
   (>> *) { display = "inline" }
   ($link) { (audio) {} }
@@ -48,7 +48,7 @@ describe("selector and bracket-key properties", () => {
   });
 
   test("compiles without diagnostics", () => {
-    const result = compile(`define style.text {
+    const result = compile(`override style.text {
   (>> *) { display = "inline" }
 }
 

@@ -21,7 +21,7 @@ const SPRITE = {
   src: "/file:/proj/sprite.png?v=1",
 } as File;
 
-const SOURCE = `define config.assets {
+const SOURCE = `override config.assets {
   beat_timeout = ${LIMIT_SECONDS}
 }
 

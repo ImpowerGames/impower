@@ -20,7 +20,7 @@ replace layout stage {
     image
   }
 }
-layout main {
+replace layout main {
   talkbox {
     speakername #clear {
       text

@@ -1,6 +1,7 @@
 import { describe, expect, test } from "vitest";
 import { SparkdownCompiler } from "../../src/compiler/SparkdownCompiler";
 import { isMorphReport } from "./morphReports";
+import { reportText, reported } from "../reportText";
 
 const URI = "file:///main.sd";
 
@@ -51,7 +52,7 @@ function compile(text: string, portrait = PORTRAIT) {
   return compiler.compile({ textDocument: { uri: URI } }).program;
 }
 
-function reported(text: string) {
+function reportsIn(text: string) {
   const program = compile(text);
   const lines = withStart(text).split("\n");
   return (program.diagnostics?.[URI] ?? [])
@@ -60,7 +61,7 @@ function reported(text: string) {
       const { start, end } = d.range;
       return {
         text: (start.line === end.line ? lines[start.line]!.slice(start.character, end.character) : lines[start.line]!.slice(start.character)).trim(),
-        message: typeof d.message === "string" ? d.message : d.message.value,
+        message: reportText(d),
         severity: d.severity,
       };
     });
@@ -68,11 +69,11 @@ function reported(text: string) {
 
 const withReplay = (body: string) => TALK.replace(/  replay \{[\s\S]*?\n  \}\n/, `  replay {\n${body}  }\n`);
 
-const ITEM = "Each item in `replay` is a range's field, such as `chance = \"50%\"`, or a `{ … }` entry holding one range's fields.";
+const ITEM = reported("invalid-replay-item");
 
 describe("a replay block of several entries (#2581)", () => {
   test("the two-entry example reports nothing and reads as two ranges", () => {
-    expect(reported(TALK)).toEqual([]);
+    expect(reportsIn(TALK)).toEqual([]);
     expect(compile(TALK).context?.["morph"]?.["talk"]?.replay).toEqual([
       { from: "0%", to: "40%", chance: "50%" },
       { from: "40%", to: "80%", chance: "25%", count: 2 },
@@ -80,32 +81,32 @@ describe("a replay block of several entries (#2581)", () => {
   });
 
   test.each([
-    ["chance = \"150%\"", '"150%"', "`chance` is a percentage from `\"0%\"` to `\"100%\"` or a number from 0 to 1, such as `chance = \"50%\"`."],
-    ["from = \"-5%\", chance = \"50%\"", '"-5%"', "`from` is a percentage from `\"0%\"` to `\"100%\"` or a number from 0 to 1, such as `from = \"0%\"`."],
-    ["chance = \"50%\", count = 0", "0", "`count` is the most replays this range makes in one play: a whole number from 1 to 1000."],
-    ["chance = \"50%\", delay_min = 0.17", "0.17", "`delay_min` needs `delay_max`: the pause before a replay is drawn between the two."],
-    ["chance = \"50%\", delay_min = 0.35, delay_max = 0.17", "0.17", "`delay_max` (0.17) must be at least `delay_min` (0.35)."],
-    ["chance = \"50%\", weight = 2", "weight", "Unknown morph field `weight`."],
-    ["chance = \"50%\", duration = 1", "duration", "`duration` belongs in `timing { … }`."],
+    ["chance = \"150%\"", '"150%"', reported("invalid-replay-position", { field: "chance", example: "50%" })],
+    ["from = \"-5%\", chance = \"50%\"", '"-5%"', reported("invalid-replay-position", { field: "from", example: "0%" })],
+    ["chance = \"50%\", count = 0", "0", reported("invalid-replay-count", { count_max: 1000 })],
+    ["chance = \"50%\", delay_min = 0.17", "0.17", reported("unpaired-replay-delay", { field: "delay_min", field_missing: "delay_max" })],
+    ["chance = \"50%\", delay_min = 0.35, delay_max = 0.17", "0.17", reported("reversed-replay-delay", { delay_max: 0.17, delay_min: 0.35 })],
+    ["chance = \"50%\", weight = 2", "weight", reported("unknown-morph-field", { field: "weight" })],
+    ["chance = \"50%\", duration = 1", "duration", reported("misplaced-timing-field", { field: "duration" })],
   ])("`{ %s }` in the second entry is reported at that entry's field", (fields, text, message) => {
-    expect(reported(withReplay(`    { from = "0%", to = "40%", chance = "50%" }\n    { to = "80%", ${fields} }\n`))).toEqual([{ text, message, severity: 1 }]);
+    expect(reportsIn(withReplay(`    { from = "0%", to = "40%", chance = "50%" }\n    { to = "80%", ${fields} }\n`))).toEqual([{ text, message, severity: 1 }]);
   });
 
   test("a `from` at or past its entry's `to` is reported at that entry's `to`", () => {
-    expect(reported(withReplay("    { from = \"0%\", to = \"40%\", chance = \"50%\" }\n    { from = \"60%\", to = \"40%\", chance = \"50%\" }\n"))).toEqual([
+    expect(reportsIn(withReplay("    { from = \"0%\", to = \"40%\", chance = \"50%\" }\n    { from = \"60%\", to = \"40%\", chance = \"50%\" }\n"))).toEqual([
       {
         text: '"40%"',
-        message: "`replay` turns back at `to` and resumes from `from`, so `from` must be below `to`: `from` is `\"60%\"` and `to` is `\"40%\"`.",
+        message: reported("reversed-replay", { from: '"60%"', to: '"40%"' }),
         severity: 1,
       },
     ]);
   });
 
   test("an entry with no chance is reported on that entry", () => {
-    expect(reported(withReplay("    { from = \"0%\", to = \"40%\", chance = \"50%\" }\n    { from = \"40%\", to = \"80%\" }\n"))).toEqual([
+    expect(reportsIn(withReplay("    { from = \"0%\", to = \"40%\", chance = \"50%\" }\n    { from = \"40%\", to = \"80%\" }\n"))).toEqual([
       {
         text: '{ from = "40%", to = "80%" }',
-        message: "This `replay` entry needs a `chance`: how likely each replay is, such as `chance = \"50%\"`.",
+        message: reported("replay-entry-without-chance"),
         severity: 1,
       },
     ]);
@@ -116,11 +117,11 @@ describe("a replay block of several entries (#2581)", () => {
       'easing = "linear"',
       'easing = "steps(3)"',
     );
-    expect(reported(text)).toEqual([
+    expect(reportsIn(text)).toEqual([
       {
         text: '{ from = "40%", to = "60%", chance = "50%" }',
         message:
-          "Under `easing = \"steps(3)\"` this play reaches `to` at the same moment as `from`, so the stretch between them takes no time and the play never replays. Move `from` and `to` onto different steps.",
+          reported("replay-within-one-step", { easing: "steps(3)" }),
         severity: 2,
       },
     ]);
@@ -129,19 +130,19 @@ describe("a replay block of several entries (#2581)", () => {
 
 describe("what a replay block may hold (#2581)", () => {
   test("fields and entries together are an error on the block", () => {
-    expect(reported(withReplay("    chance = \"50%\"\n    { from = \"0%\", to = \"40%\", chance = \"50%\" }\n"))).toEqual([
+    expect(reportsIn(withReplay("    chance = \"50%\"\n    { from = \"0%\", to = \"40%\", chance = \"50%\" }\n"))).toEqual([
       {
         text: "replay",
         message:
-          "`replay` holds one range's fields, such as `replay { from = \"0%\", to = \"66.667%\", chance = \"50%\" }`, or `{ … }` entries, one range each, not both.",
+          reported("mixed-replay"),
         severity: 1,
       },
     ]);
   });
 
   test("an item that is neither a field nor an entry is an error on that item", () => {
-    expect(reported(withReplay("    { from = \"0%\", to = \"40%\", chance = \"50%\" }\n    7\n"))).toEqual([{ text: "7", message: ITEM, severity: 1 }]);
-    expect(reported(withReplay("    { from = \"0%\", to = \"40%\", chance = \"50%\" }\n    wide { chance = \"50%\" }\n"))).toEqual([
+    expect(reportsIn(withReplay("    { from = \"0%\", to = \"40%\", chance = \"50%\" }\n    7\n"))).toEqual([{ text: "7", message: ITEM, severity: 1 }]);
+    expect(reportsIn(withReplay("    { from = \"0%\", to = \"40%\", chance = \"50%\" }\n    wide { chance = \"50%\" }\n"))).toEqual([
       { text: 'wide { chance = "50%" }', message: ITEM, severity: 1 },
     ]);
   });
@@ -155,21 +156,21 @@ describe("an inherited list of replays (#2581)", () => {
   test("a child's list replaces its parent's single block", () => {
     const text = withChild(SINGLE, "    { from = \"40%\", to = \"80%\", chance = \"25%\" }\n");
     expect(compile(text).context?.["morph"]?.["quiet"]?.replay).toEqual([{ from: "40%", to: "80%", chance: "25%" }]);
-    expect(reported(text)).toEqual([]);
+    expect(reportsIn(text)).toEqual([]);
   });
 
   test("a child's single block replaces its parent's list", () => {
     const text = withChild(TALK, "    from = \"20%\"\n    chance = \"5%\"\n");
     expect(compile(text).context?.["morph"]?.["quiet"]?.replay).toEqual({ from: "20%", chance: "5%" });
-    expect(reported(text)).toEqual([]);
+    expect(reportsIn(text)).toEqual([]);
   });
 
   test("a child that writes no replay inherits its parent's list, and an invalid inherited entry is reported where the child names its parent", () => {
     const text = `${TALK.replace("count = 2", "count = 0")}\ndefine morph.quiet as talk {\n  blend = "cut"\n}\n`;
     expect(compile(text).context?.["morph"]?.["quiet"]?.replay).toHaveLength(2);
-    expect(reported(text)).toEqual([
-      { text: "0", message: "`count` is the most replays this range makes in one play: a whole number from 1 to 1000.", severity: 1 },
-      { text: "talk", message: "`replay.count`, inherited: `count` is the most replays this range makes in one play: a whole number from 1 to 1000.", severity: 1 },
+    expect(reportsIn(text)).toEqual([
+      { text: "0", message: reported("invalid-replay-count", { count_max: 1000 }), severity: 1 },
+      { text: "talk", message: reported("invalid-replay-count-inherited", { count_max: 1000 }), severity: 1 },
     ]);
   });
 });

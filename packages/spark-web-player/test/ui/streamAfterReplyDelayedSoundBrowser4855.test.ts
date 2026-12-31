@@ -23,7 +23,7 @@ const FADES = `transition = "opacity 0.3s linear, layout 0.3s linear"
 const GROWS = `transition = "width 0.5s linear, layout 0.3s linear"
   (@initial) { width = "60px" }`;
 
-const SOURCE = ({ from = "", bubble = FADES, draft = "0.2s" }: Look) => `define config.ui {
+const SOURCE = ({ from = "", bubble = FADES, draft = "0.2s" }: Look) => `override config.ui {
   layouts_initial = { "phone" }
 }
 

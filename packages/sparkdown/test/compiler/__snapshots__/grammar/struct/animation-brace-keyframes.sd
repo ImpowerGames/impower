@@ -10,7 +10,7 @@ define animation.fade {
   }
 }
 
-define animation.pulse {
+override animation.pulse {
   keyframes {
     { offset = 0, opacity = 0 }
     {

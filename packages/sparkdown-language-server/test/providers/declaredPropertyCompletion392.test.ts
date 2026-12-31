@@ -55,7 +55,7 @@ describe("a property added with `declare` completes where it is known (#392)", {
   });
 
   it("offers the settings a built-in configuration declares", () => {
-    expect(at("define config.assets {\n  pre@1\n}\n").labels).toEqual(expect.arrayContaining(["predict_distance", "load_timeout"]));
+    expect(at("override config.assets {\n  pre@1\n}\n").labels).toEqual(expect.arrayContaining(["predict_distance", "load_timeout"]));
   });
 
   it("offers `declare` where a property is named", () => {
@@ -72,7 +72,7 @@ describe("a property added with `declare` completes where it is known (#392)", {
   it("does not offer `declare` where it cannot be written or says nothing", () => {
     expect(at("define animation.fade {\n  timing = { de@1 }\n}\n").labels).not.toContain("declare");
     expect(at("define widget {\n  de@1\n}\n").labels).not.toContain("declare");
-    expect(at("define style.card {\n  de@1\n}\n").labels).not.toContain("declare");
+    expect(at("override style.card {\n  de@1\n}\n").labels).not.toContain("declare");
     expect(at("define framing.close {\n  de@1\n}\n").labels).not.toContain("declare");
     expect(at("define character.hero {\n  name = de@1\n}\n").labels).not.toContain("declare");
   });
@@ -89,9 +89,9 @@ describe("a property added with `declare` completes where it is known (#392)", {
     }
     for (const body of [
       "define animation.fade {\n  timing = { .@1 }\n}\n",
-      "define style.card {\n  .@1\n}\n",
+      "override style.card {\n  .@1\n}\n",
       "define framing.close {\n  .@1\n}\n",
-      "define config.ui {\n  breakpoints {\n    .@1\n  }\n}\n",
+      "override config.ui {\n  breakpoints {\n    .@1\n  }\n}\n",
     ]) {
       expect(at(body).labels, body).not.toContain("...");
     }
@@ -99,7 +99,7 @@ describe("a property added with `declare` completes where it is known (#392)", {
 
   it("offers neither in an element tree, a list or a method", () => {
     const places: [opening: string, closing: string][] = [
-      ["layout main {\n  ", "\n}\n"],
+      ["replace layout main {\n  ", "\n}\n"],
       ["define synth.coin {\n  envelope {\n    points {\n      ", "\n    }\n  }\n}\n"],
       ["define animation.fade {\n  keyframes {\n    ", "\n  }\n}\n"],
       ["define gadget.pager as phone {\n  function spin()\n    ", "\n  end\n}\n"],

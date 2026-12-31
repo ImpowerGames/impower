@@ -36,13 +36,13 @@ describe("slot inside a control block", () => {
   test("a slot inside `if` still renders the caller's children", async () => {
     const h = createHarness(
       `store expanded = true
-component card {
+replace component card {
   text "title"
   if expanded then
     slot
   end
 }
-layout main {
+replace layout main {
   card()
     text "child content"
 }
@@ -59,12 +59,12 @@ layout main {
   test("a slot inside `for` still renders the caller's children", async () => {
     const h = createHarness(
       `store rows = { 1 }
-component card {
+replace component card {
   for r in rows do
     slot
   end
 }
-layout main {
+replace layout main {
   card()
     text "inside the loop"
 }
@@ -87,7 +87,7 @@ store list = { "one" }
 function swap()
   players = { { name = "C" }, { name = "D" } }
 end
-layout main {
+replace layout main {
   for k, player in players do
     for x in list do
       text "{player.name}:{x}"
@@ -120,7 +120,7 @@ end
 function drop()
   rows = { 1 }
 end
-layout main {
+replace layout main {
   for r in rows do
     button "Row" @click=noop
   end

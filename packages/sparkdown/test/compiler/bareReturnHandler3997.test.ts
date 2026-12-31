@@ -56,7 +56,7 @@ describe("a bare return at the end of a handler", () => {
     expect(errors(layout(entry))).toEqual([]);
   });
 
-  test.each(["component card(t)", "replace layout dialogue"])("in a %s body", (header) => {
+  test.each(["replace component card(t)", "replace layout dialogue"])("in a %s body", (header) => {
     expect(errors(`${header} {\n  button "a" @click={ return }\n  button "b" @click={\n    return\n  }\n}${SCENE}`)).toEqual([]);
   });
 });

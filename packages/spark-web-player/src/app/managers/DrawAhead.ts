@@ -2,6 +2,7 @@ import type { DrawAheadPicture } from "@impower/spark-engine/src/game/modules/as
 import { morphPlaysKey } from "../../../../spark-engine/src/game/modules/assets/utils/morphPlaysKey";
 import type { MorphArtifact } from "../../../../sparkdown/src/morph/types";
 import type { AskedDrawing, MorphLayer, MorphPlayback, PoseTexts } from "../morph/MorphPlayback";
+import { standsStill } from "../utils/remainingMs";
 
 export interface DrawAheadHost {
   overlay(): HTMLElement | undefined;
@@ -39,7 +40,7 @@ const heldBack = (animation: Animation): boolean => {
 };
 
 const moving = (animation: Animation): boolean => {
-  if (animation.playState !== "running" || heldBack(animation)) return false;
+  if (animation.playState !== "running" || standsStill(animation) || heldBack(animation)) return false;
   const end = animation.effect?.getComputedTiming?.().endTime;
   return typeof end === "number" && Number.isFinite(end);
 };

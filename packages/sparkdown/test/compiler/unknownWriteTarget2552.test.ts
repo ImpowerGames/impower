@@ -23,7 +23,7 @@ const targetDiagnostics = (program: SparkProgram) =>
       message: reportText(d),
     }));
 
-const script = (element: string, write = "@clock: 12:00") => `define config.ui {
+const script = (element: string, write = "@clock: 12:00") => `override config.ui {
   layouts_initial = { "hud" }
 }
 

@@ -33,7 +33,7 @@ const HEADER_SHAPED_ENTRIES = [
   "& store x = 5",
   "@[deprecated] function f()",
   "@[deprecated{reason = [====[x]y]====]}] function s() return 6 end",
-  "component card(title) {",
+  "replace component card(title) {",
   "}",
 ];
 

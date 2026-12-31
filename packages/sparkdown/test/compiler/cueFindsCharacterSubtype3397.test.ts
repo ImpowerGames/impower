@@ -241,8 +241,8 @@ end
   });
 
   test("a subtype define in an intermediate table carries the root type's defaults", () => {
-    const context = compile(`define character {
-  voice = "warm"
+    const context = compile(`override character {
+  declare voice = "warm"
 }
 
 define character.companion {
