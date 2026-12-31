@@ -478,6 +478,7 @@ mod tests {
     use crate::native::{Builtin, NativeContext, NativeFault};
     use crate::reactive::OnError;
     use crate::refs::{Scalar, ValueRef};
+    use crate::snapshot::{Placement, SnapshotKind};
     use crate::story_part::StoryPart;
     use crate::value::{SurfaceValue, Value};
     use crate::vm::{Ending, LineEnd, RunOptions, Status, Stop, Vm};
@@ -971,6 +972,34 @@ mod tests {
         vm.take_changes();
 
         while !matches!(vm.run(&RunOptions::default()).stop, Stop::Ended { .. }) {}
+
+        assert_eq!(aliased(&mut vm), scalar(1.0));
+        assert!(vm.take_changes().globals.contains(&b"alias"[..].into()));
+    }
+
+    #[test]
+    fn a_global_bound_to_a_local_that_a_fork_wrote_has_changed_though_the_story_went_back_since() {
+        let line = |text: &str| Statement::new(&[Code::text(text), Code::Newline]);
+        let mut vm = with_a_bound_global(&[
+            line("before"),
+            Statement::new(&[Code::Thread { to: 2 }, Code::jump_sym("start.side")]),
+            line("after"),
+            Statement::new(&[Code::Done]),
+            Statement::label("start.side"),
+            line("one"),
+            assign(5),
+            line("two"),
+            line("three"),
+            Statement::new(&[Code::Done]),
+        ]);
+        vm.run(&RunOptions::default());
+        let before = vm.capture(SnapshotKind::Keyframe);
+        vm.run(&RunOptions::default());
+        vm.take_changes();
+        vm.run(&RunOptions::default());
+        assert_eq!(aliased(&mut vm), scalar(5.0));
+
+        vm.restore(before, Placement::Translated).unwrap();
 
         assert_eq!(aliased(&mut vm), scalar(1.0));
         assert!(vm.take_changes().globals.contains(&b"alias"[..].into()));

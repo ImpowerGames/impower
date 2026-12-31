@@ -419,8 +419,8 @@ impl Story {
     /// Puts everything that `snapshot` holds back into the story, which was captured in the program it plays.
     fn go_back(&mut self, snapshot: SnapshotId) {
         self.settle_writes();
-        self.end_threads();
         self.settle_written_cells();
+        self.end_threads();
         let chain = self.snapshots.chain(snapshot);
         let layers = captured_in(&self.snapshots, &chain);
         let Some(to) = layers.first() else {

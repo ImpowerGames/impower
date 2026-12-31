@@ -221,10 +221,7 @@ fn perform(
             .or_else(|| track::perform(case, vm, names, op, step))
         {
             Some(record) => Ok(record?),
-            None => match perform_on_snapshots(case, vm, names, op, step) {
-                Some(record) => Ok(record?),
-                None => unsupported(&format!("the operation {op}, or an argument of it")),
-            },
+            None => unsupported(&format!("the operation {op}, or an argument of it")),
         },
     }
 }
