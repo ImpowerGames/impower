@@ -55,6 +55,37 @@ describe("the work of keeping fades in step (I-4992)", () => {
     expect(counts).toEqual({ listed: 1, checked: 1 });
   });
 
+  test("elements added to one parent, and what is in them, are looked at once in the next frame", () => {
+    const { counts, element } = page();
+    const parent = element();
+    const swaps = swapsOf([], { gated: false });
+    const place = (into: unknown) => {
+      const added = element();
+      swaps.placing(added as unknown as Element, into as Element);
+      added.parentElement = into;
+      return added;
+    };
+    for (let i = 0; i < 100; i += 1) {
+      place(place(parent));
+    }
+    expect(counts).toEqual({ listed: 0, checked: 0 });
+    swaps.frame();
+    swaps.frame();
+    expect(counts).toEqual({ listed: 1, checked: 1 });
+  });
+
+  test("an element added while a batch is put together still counts when the batch starts", () => {
+    const { element } = page();
+    const parent = element();
+    const swaps = swapsOf([], { gated: true });
+    const added = element();
+    swaps.placing(added as unknown as Element, parent as unknown as Element);
+    added.parentElement = parent;
+    swaps.frame();
+    expect(swaps.starting()).toEqual([parent]);
+    expect(swaps.starting()).toEqual([]);
+  });
+
   test("a removal before a batch does not hide one inside it", () => {
     const { element } = page();
     const parent = element();

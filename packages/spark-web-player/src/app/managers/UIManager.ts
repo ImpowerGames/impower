@@ -4717,6 +4717,7 @@ export default class UIManager extends Manager {
       }
       const parent = this.getElement(params.parent);
       if (parent) {
+        this._swaps.placing(el, parent);
         if (params.before) {
           const before = this.getElement(params.before);
           if (el.parentElement !== parent || el.nextElementSibling !== before) {

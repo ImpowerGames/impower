@@ -57,6 +57,8 @@ export class PictureSwaps {
 
   protected _handed = new Set<Element>();
 
+  protected _placed = new Set<Element>();
+
   constructor(protected readonly _host: PictureSwapsHost) {}
 
   played(layers: readonly HTMLElement[], { players, entering, exiting, hides }: PlayedPictures): void {
@@ -101,7 +103,14 @@ export class PictureSwaps {
     }
   }
 
+  placing(element: Element, parent: Element): void {
+    if (element.parentElement !== parent) {
+      this._placed.add(element);
+    }
+  }
+
   removed(element: Element): void {
+    this._placed.delete(element);
     const parent = element.parentElement;
     const handled = this._host.gated() ? this._changed : this._handed;
     if (parent && !handled.has(parent) && shows(element)) {
@@ -112,7 +121,10 @@ export class PictureSwaps {
 
   frame(): void {
     this._handed.clear();
-    tickAround(this.changing(), true);
+    tickAround([...this.changing(), ...this.arrivedIn()], true);
+    if (!this._host.gated()) {
+      this._placed.clear();
+    }
   }
 
   changing(): Element[] {
@@ -121,15 +133,28 @@ export class PictureSwaps {
   }
 
   starting(): Element[] {
-    const changing = this.changing();
+    const changing = [...this.changing(), ...this.arrivedIn()];
     this._changed.clear();
+    this._placed.clear();
     return changing;
   }
 
   clear(): void {
     this._handed.clear();
+    this._placed.clear();
     this._waiting.clear();
     this._changed.clear();
+  }
+
+  protected arrivedIn(): Element[] {
+    const parents = new Set<Element>();
+    for (const element of this._placed) {
+      const parent = element.parentElement;
+      if (parent?.isConnected && !parents.has(parent) && !this._placed.has(parent) && shows(element)) {
+        parents.add(parent);
+      }
+    }
+    return [...parents];
   }
 
   protected swapNow(layer: Element): void {

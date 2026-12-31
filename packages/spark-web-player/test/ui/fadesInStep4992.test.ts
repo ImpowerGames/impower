@@ -100,7 +100,7 @@ scene start
 end
 `;
 
-const PLAIN = (lines: readonly string[]) => `store flag = true
+const PLAIN = (lines: readonly string[]) => `store flag = ${!lines.includes("& flag = true")}
 
 ${FRONT}
 layout stage {
@@ -140,6 +140,8 @@ define style.plain {
   ${STRIPE}
   ${lines.some((line) => line.includes("flag")) ? DARK : ""}
   ${lines.some((line) => line.includes("unseen")) ? "opacity = 0" : ""}
+  ${lines.some((line) => line.includes("slowly")) ? `transition = "opacity 1s linear"
+  (@initial) { opacity = 0 }` : ""}
 }
 
 define animation.wipe {
@@ -280,6 +282,8 @@ describe("in Chromium, each frame on screen shows the fade and the change beside
     ["a fade around an element an animation wipes (I-4982)", ["[[hide guest with slow]] [[animate bar with wipe]] >"], ({ page }: FilmedFrame) => page.wide > 1 && page.wide < FULL - 1],
     ["a fade around a plain element its line removes (I-4983)", ["[[animate guest with slow]]", "& flag = false", "<speed=0>Gone."], ({ page }: FilmedFrame) => page.wide === 0],
     ["a fade still running as the next line removes a plain element in it (I-4983)", ["[[animate guest with slow]] >", "& flag = false", "<speed=0>Gone."], ({ page }: FilmedFrame) => page.wide === 0, true],
+    ["a fade around a plain element its line adds", ["[[animate guest with slow]]", "& flag = true", "<speed=0>Here."], ({ page }: FilmedFrame) => page.wide === FULL],
+    ["a fade still running as the next line adds a plain element in it", ["[[animate guest with slow]] >", "& flag = true", "<speed=0>Here."], ({ page }: FilmedFrame) => page.wide === FULL, true],
   ])("%s", async (_, lines, changed, hurries = false) => {
     const film = await played(PLAIN(lines), async (page, probe) => {
       await probe("advance", ".guest", ".guest", 300);
@@ -289,7 +293,7 @@ describe("in Chromium, each frame on screen shows the fade and the change beside
     const fading = film.filter((frame) => visible(frame) && changed(frame));
     expect(drawnIn(fading), told(film)).toBeGreaterThan(4);
     expect(told(outOfStep(fading, SLOW_STEPS))).toBe("");
-    expect(told(outOfShape(fading.filter(({ page }) => page.wide <= FULL - SUBPIXEL_CLIP)))).toBe("");
+    expect(told(outOfShape(fading.filter(({ page }) => page.wide === FULL || page.wide <= FULL - SUBPIXEL_CLIP)))).toBe("");
   }, 60_000);
 });
 
@@ -302,6 +306,9 @@ describe("in Chromium, a fade runs with the page only beside a change the page d
     ["a line that removes an element inside the one it fades", ["[[animate guest with slow]]", "& flag = false", "<speed=0>Gone."], true],
     ["a line that removes a wrapper without a box of its own", ["[[animate guest with slow]]", "& flag = false", "<speed=0>The wrap is gone."], true],
     ["a line that removes an element nobody could see", ["[[animate guest with slow]]", "& flag = false", "<speed=0>The unseen is gone."], false],
+    ["a line that adds an element inside the one it fades", ["[[animate guest with slow]]", "& flag = true", "<speed=0>Here."], true],
+    ["a line that adds an element nobody can see", ["[[animate guest with slow]]", "& flag = true", "<speed=0>The unseen is here."], false],
+    ["a line that adds an element that fades in", ["[[animate guest with slow]]", "& flag = true", "<speed=0>It comes slowly."], false],
   ])("%s", async (_, lines, ticked) => {
     const fades = await played(PLAIN(lines), async (_page, probe) => {
       await probe("advance", ".guest", ".guest", 300);
