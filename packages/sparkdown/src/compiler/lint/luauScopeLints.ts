@@ -42,7 +42,7 @@ import {
 import { armFlowOf, doesCallError, getFallthrough } from "../typecheck/luau/DataFlowGraph";
 import type { Location } from "../typecheck/luau/Location";
 import { isAuthoredLuauName, type LuauNameFacts, type NameRange } from "./luauNames";
-import { AlternatorArmBlock, ArmBlock, isAlternatorExpr } from "../typecheck/bridge/readLuauAst";
+import { ArmBlock, isAlternatorExpr } from "../typecheck/bridge/readLuauAst";
 import {
   duplicateFunctionMessage,
   functionUnusedMessage,
@@ -578,8 +578,7 @@ export function lintStatementLayout(
       if (!complete(stat) || !complete(previous) || previous instanceof AstStatError || stat instanceof AstStatError) continue;
       if (offsets.line(previous.location.end) !== line || sameLines.has(line)) continue;
       if (previous.hasSemicolon || stat.explicitMark || !isStatement(stat) || (previous instanceof AstStatLocal && stat instanceof AstStatBlock)) continue;
-      const remedy = node instanceof AlternatorArmBlock ? "put it on its own line" : "add semi-colon on previous statement";
-      out.push({ code: "SameLineStatement", ...offsets.range(stat.location), message: `A new statement is on the same line; ${remedy} to silence` });
+      out.push({ code: "SameLineStatement", ...offsets.range(stat.location), message: "A new statement is on the same line; add semi-colon on previous statement to silence" });
       sameLines.add(line);
     }
     return true;

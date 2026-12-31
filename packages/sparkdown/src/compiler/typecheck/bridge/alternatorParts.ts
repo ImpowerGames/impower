@@ -102,6 +102,7 @@ const lacksOperand = (node: SyntaxNode): boolean => isExplicitRuleName(node.name
 export interface ArmPartNodes {
   statement: boolean;
   nodes: SyntaxNode[];
+  semicolon?: SyntaxNode;
   ownOfLast?: SyntaxNode[];
 }
 
@@ -160,7 +161,12 @@ export function armParts(nodes: readonly SyntaxNode[], functionValues = false): 
   const parts: ArmPartNodes[] = [];
   for (const node of functionValues ? nodes.flatMap(unwrapNamedFunction) : nodes) {
     if (node.name === STATEMENT_SEPARATOR) continue;
-    const last = parts[parts.length - 1];
+    const before = parts[parts.length - 1];
+    const last = before?.semicolon ? undefined : before;
+    if (last && node.name === "LuauSemicolonSeparator") {
+      last.semicolon = node;
+      continue;
+    }
     if (last && addToAttributes(last, node, functionValues)) continue;
     if (
       last?.nodes.length === 1 &&

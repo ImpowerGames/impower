@@ -1,0 +1,127 @@
+text.source.sparkdown [0..176]
+ ├─ meta.function.luau [0..13]
+ │   ├─ keyword.control.luau [0..8]: "function"
+ │   ├─ punctuation.whitespace.optional.sd [8..9]: " "
+ │   ├─ entity.name.function.luau [9..10]: "f"
+ │   └─ meta.parameter.luau [10..13]
+ │       ├─ punctuation.definition.template-expression.begin.sd [10..11]: "("
+ │       ├─ meta.embedded.block.luau [11..12]
+ │       │   └─ variable.parameter.function.luau [11..12]: "n"
+ │       └─ punctuation.definition.template-expression.end.sd [12..13]: ")"
+ ├─ Newline [13..14]: "\n"
+ ├─ meta.function.luau [14..112]
+ │   └─ meta.function.body.luau [14..112]
+ │       └─ meta.embedded.block.luau [14..112]
+ │           ├─ punctuation.whitespace.optional.sd [14..16]: "  "
+ │           ├─ keyword.control.luau [16..21]: "match"
+ │           ├─ punctuation.whitespace.optional.sd [21..22]: " "
+ │           ├─ punctuation.definition.template-expression.begin.sd [22..23]: "("
+ │           ├─ variable.other.readwrite.luau [23..24]: "n"
+ │           ├─ punctuation.definition.template-expression.end.sd [24..25]: ")"
+ │           ├─ punctuation.whitespace.extra.sd [25..26]: " "
+ │           ├─ keyword.operator.alternator.luau [26..27]: "|"
+ │           ├─ punctuation.whitespace.optional.sd [27..28]: " "
+ │           ├─ constant.numeric.decimal.luau [28..29]: "0"
+ │           ├─ punctuation.whitespace.optional.sd [29..30]: " "
+ │           ├─ keyword.operator.equal.luau [30..32]: "=>"
+ │           ├─ punctuation.whitespace.optional.sd [32..33]: " "
+ │           ├─ meta.function.luau [33..41]
+ │           │   ├─ keyword.control.luau [33..39]: "return"
+ │           │   ├─ punctuation.whitespace.optional.sd [39..40]: " "
+ │           │   └─ constant.numeric.decimal.luau [40..41]: "5"
+ │           ├─ keyword.operator.alternator.luau [41..42]: "|"
+ │           ├─ punctuation.whitespace.optional.sd [42..43]: " "
+ │           ├─ constant.numeric.decimal.luau [43..44]: "1"
+ │           ├─ punctuation.whitespace.optional.sd [44..45]: " "
+ │           ├─ keyword.operator.equal.luau [45..47]: "=>"
+ │           ├─ punctuation.whitespace.optional.sd [47..48]: " "
+ │           ├─ meta.function.luau [48..65]
+ │           │   ├─ keyword.control.luau [48..54]: "return"
+ │           │   ├─ punctuation.whitespace.optional.sd [54..55]: " "
+ │           │   ├─ variable.other.readwrite.luau [55..56]: "n"
+ │           │   ├─ punctuation.whitespace.optional.sd [56..57]: " "
+ │           │   ├─ keyword.operator.logical.luau [57..59]
+ │           │   │   └─ keyword.operator.wordlike.luau [57..59]: "or"
+ │           │   ├─ punctuation.whitespace.optional.sd [59..60]: " "
+ │           │   └─ string.quoted.double.luau [60..65]
+ │           │       ├─ punctuation.definition.string.double.begin.sd [60..61]: "\""
+ │           │       ├─ markup.raw.text.sd [61..62]: "a"
+ │           │       ├─ markup.raw.punctuation.sd [62..63]: "|"
+ │           │       ├─ markup.raw.text.sd [63..64]: "b"
+ │           │       └─ punctuation.definition.string.double.end.sd [64..65]: "\""
+ │           ├─ keyword.operator.alternator.luau [65..66]: "|"
+ │           ├─ punctuation.whitespace.optional.sd [66..67]: " "
+ │           ├─ constant.numeric.decimal.luau [67..68]: "2"
+ │           ├─ punctuation.whitespace.optional.sd [68..69]: " "
+ │           ├─ keyword.operator.equal.luau [69..71]: "=>"
+ │           ├─ punctuation.whitespace.optional.sd [71..72]: " "
+ │           ├─ meta.function.luau [72..78]
+ │           │   └─ keyword.control.luau [72..78]: "return"
+ │           ├─ keyword.operator.alternator.luau [78..79]: "|"
+ │           ├─ punctuation.whitespace.optional.sd [79..80]: " "
+ │           ├─ constant.numeric.decimal.luau [80..81]: "3"
+ │           ├─ punctuation.whitespace.optional.sd [81..82]: " "
+ │           ├─ keyword.operator.equal.luau [82..84]: "=>"
+ │           ├─ punctuation.whitespace.optional.sd [84..85]: " "
+ │           ├─ meta.function.luau [85..92]
+ │           │   ├─ keyword.control.luau [85..91]: "return"
+ │           │   └─ punctuation.whitespace.optional.sd [91..92]: " "
+ │           ├─ keyword.operator.alternator.luau [92..93]: "|"
+ │           ├─ punctuation.whitespace.optional.sd [93..94]: " "
+ │           ├─ variable.other.readwrite.luau [94..99]: "other"
+ │           ├─ punctuation.whitespace.optional.sd [99..100]: " "
+ │           ├─ keyword.operator.equal.luau [100..102]: "=>"
+ │           ├─ punctuation.whitespace.optional.sd [102..103]: " "
+ │           ├─ variable.other.readwrite.luau [103..104]: "n"
+ │           ├─ punctuation.whitespace.optional.sd [104..105]: " "
+ │           ├─ keyword.operator.assignment.luau [105..106]: "="
+ │           ├─ punctuation.whitespace.optional.sd [106..107]: " "
+ │           ├─ constant.numeric.decimal.luau [107..108]: "6"
+ │           ├─ punctuation.whitespace.optional.sd [108..109]: " "
+ │           └─ keyword.control.end.luau [109..112]: "end"
+ ├─ Newline [112..113]: "\n"
+ ├─ meta.function.luau [113..160]
+ │   └─ meta.function.body.luau [113..160]
+ │       └─ meta.embedded.block.luau [113..160]
+ │           ├─ punctuation.whitespace.optional.sd [113..115]: "  "
+ │           ├─ keyword.control.luau [115..120]: "cycle"
+ │           ├─ punctuation.whitespace.optional.sd [120..121]: " "
+ │           ├─ keyword.operator.alternator.luau [121..122]: "|"
+ │           ├─ punctuation.whitespace.optional.sd [122..123]: " "
+ │           ├─ meta.function.luau [123..134]
+ │           │   ├─ keyword.control.luau [123..129]: "return"
+ │           │   ├─ punctuation.whitespace.optional.sd [129..130]: " "
+ │           │   ├─ constant.numeric.decimal.luau [130..131]: "1"
+ │           │   ├─ keyword.operator.comma.luau [131..132]: ","
+ │           │   ├─ punctuation.whitespace.optional.sd [132..133]: " "
+ │           │   └─ constant.numeric.decimal.luau [133..134]: "2"
+ │           ├─ keyword.operator.alternator.luau [134..135]: "|"
+ │           ├─ punctuation.whitespace.optional.sd [135..136]: " "
+ │           ├─ meta.function.luau [136..148]
+ │           │   ├─ keyword.control.luau [136..142]: "return"
+ │           │   ├─ punctuation.whitespace.optional.sd [142..143]: " "
+ │           │   ├─ punctuation.definition.template-expression.begin.sd [143..144]: "{"
+ │           │   ├─ punctuation.whitespace.extra.sd [144..145]: " "
+ │           │   ├─ constant.numeric.decimal.luau [145..146]: "3"
+ │           │   ├─ punctuation.whitespace.extra.sd [146..147]: " "
+ │           │   └─ punctuation.definition.template-expression.end.sd [147..148]: "}"
+ │           ├─ keyword.operator.alternator.luau [148..149]: "|"
+ │           ├─ punctuation.whitespace.optional.sd [149..150]: " "
+ │           ├─ meta.function.luau [150..157]
+ │           │   ├─ keyword.control.luau [150..156]: "return"
+ │           │   └─ punctuation.whitespace.optional.sd [156..157]: " "
+ │           └─ keyword.control.end.luau [157..160]: "end"
+ ├─ Newline [160..161]: "\n"
+ ├─ meta.function.luau [161..171]
+ │   └─ meta.function.body.luau [161..171]
+ │       └─ meta.embedded.block.luau [161..171]
+ │           └─ meta.function.luau [161..171]
+ │               ├─ punctuation.whitespace.optional.sd [161..163]: "  "
+ │               ├─ keyword.control.luau [163..169]: "return"
+ │               ├─ punctuation.whitespace.optional.sd [169..170]: " "
+ │               └─ variable.other.readwrite.luau [170..171]: "n"
+ ├─ Newline [171..172]: "\n"
+ ├─ meta.function.luau [172..175]
+ │   └─ meta.embedded.block.luau [172..175]
+ │       └─ keyword.control.end.luau [172..175]: "end"
+ └─ Newline [175..176]: "\n"

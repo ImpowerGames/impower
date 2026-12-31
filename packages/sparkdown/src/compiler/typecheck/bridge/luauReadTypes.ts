@@ -52,6 +52,7 @@ interface AlternatorReading {
 export interface AlternatorValue extends AlternatorReading {
   kind: "value";
   expr: AstExpr;
+  hasSemicolon: boolean;
 }
 
 export interface AlternatorStatements extends AlternatorReading {
@@ -71,8 +72,6 @@ export class ArmBlock extends AstStatBlock {
   }
 }
 
-export class AlternatorArmBlock extends ArmBlock {}
-
 export interface StoryArm {
   block: ArmBlock;
   errors: LuauSyntaxError[];
@@ -81,7 +80,7 @@ export interface StoryArm {
 }
 
 export interface AlternatorArm extends SparkdownAlternatorArm {
-  block: AlternatorArmBlock;
+  block: ArmBlock;
   nodes: AlternatorPart["nodes"];
   parts: readonly AlternatorPart[];
 }

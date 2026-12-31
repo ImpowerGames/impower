@@ -1,0 +1,22 @@
+store n = 1
+function f(n)
+  local a = cycle | if n == 1 then 1 else 'ok' | if n then f(1) else f(2) end
+  local b = cycle | if n == 1 then f(n) else g(n) end | if n == 1 then a = 2 else a = 3 end end
+  local c = match n | 1 => if n then 1 elseif a then 2 else 3 | other => if n then (cycle | 4 | 5 end) else 6 end
+  cycle
+    | if n then f(1) else f(2)
+    | if n then f(1) else f(2) end
+    | if n then a = 1 end
+    |
+      if n then
+        a = 2
+      else
+        a = 3
+      end
+  end
+  return a
+end
+scene start
+  & local d = cycle | if n == 1 then 1 else 2 | if n == 1 then n = 2 end end
+  Value {cycle | if n == 1 then 1 else 2 | 3 end} and {cycle | 3 | if n == 1 then 1 else 2}.
+end

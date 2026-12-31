@@ -705,6 +705,17 @@ variables:
     - '{{LUAU_UNRESERVED_IDENTIFIER}}{{LUAU_SHARED_UNTIL_ACCESS_SUFFIX}}*{{WS}}*<<'
     - '{{LUAU_TYPE_STATEMENT_WORDS}}(function{{WS}}+)?{{LUAU_IDENTIFIER}}'
 
+  LUAU_ONE_LINE_TERNARY_STOP:
+    - '{{BEAT}}'
+    - $
+    - '{{WS}}*{{LUAU_SHARED_WRITTEN_BLOCK_CLOSER_KEYWORDS}}{{LUAU_NAME_END}}'
+    - ^{{LUAU_SHARED_TERNARY_NEXT_LINE_GUARD}}
+    - '{{WS}}*[|]'
+    - '{{WS}}*[)}\],;]'
+    - '[&]'
+    - '{{LUAU_WORD_AFTER_TERNARY}}'
+    - '{{AFTER_LUAU_GLUEABLE_OPERAND}}{{LUAU_SHARED_CONDITION_CLOSER_KEYWORDS}}{{LUAU_NAME_END}}'
+
   LUAU_UNTIL_CONDITION_END_KEYWORDS:
     words: [until, if, while, for, repeat, do, function, end, return, local, break, continue, elseif, else, then]
 
@@ -1586,7 +1597,7 @@ repository:
     stopBefore:
       - '{{BEAT}}'
       - '{{WS}}'
-      - ;
+      - '[;|]'
       - '[}$@!?\\]'
       - '[^\x00-\x7F]'
       - '{{LUAU_RETURN_END_KEYWORDS}}'
@@ -1973,7 +1984,7 @@ variants:
       LuauTypeBinaryOperatorMissingType, LuauTernaryExpressionCondition, LuauTypeLiteral, LuauFunctionCallShorthand,
       LuauInterpolatedStringExpression, LuauAlternatorBlocks, LuauConditionalAlternatorBlock,
       LuauSequentialAlternatorBlock, LuauConditionalAlternatorCondition, LuauAlternatorHead, LuauAlternatorArms,
-      LuauKeylessAlternatorArms, LuauKeylessAlternatorHead
+      LuauKeylessAlternatorArms, LuauKeylessAlternatorHead, LuauArmTernaryExpression
     ]
     with:
       AFTER_LUAU_CONDITION_VALUE: '{{AFTER_LUAU_GLUEABLE_OPERAND}}'
@@ -2061,8 +2072,9 @@ variants:
       LuauBlockBody:
         patterns: [
           LuauTypeTrailingBlockCommentClose, LuauUntilCondition, LuauSparkdownExplicitBlockStatement, LuauDoBlock,
-          LuauIfBlock, LuauSparkdownExplicitLoop, LuauRepeatLoop, LuauReassignment, LuauExpression, LuauCommaSeparator,
-          LuauSemicolonSeparator, ExtraWhitespace, LuauInvalidStatementToken
+          LuauIfBlock, LuauSparkdownExplicitLoop, LuauRepeatLoop, LuauBreakStatement, LuauContinueStatement,
+          LuauReassignment, LuauExpression, LuauCommaSeparator, LuauSemicolonSeparator, ExtraWhitespace,
+          LuauInvalidStatementToken
         ]
       LuauTernaryElseifClause:
         stopBefore: '{{$original}}'
@@ -2111,16 +2123,13 @@ variants:
         end:
           - '{{$original}}'
           - '{{LUAU_DIVERT_AFTER_VALUE}}'
-        stopBefore:
-          - '{{BEAT}}'
-          - $
-          - '{{WS}}*{{LUAU_SHARED_WRITTEN_BLOCK_CLOSER_KEYWORDS}}{{LUAU_NAME_END}}'
-          - ^{{LUAU_SHARED_TERNARY_NEXT_LINE_GUARD}}
-          - '{{WS}}*[|]'
-          - '{{WS}}*[)}\],;]'
-          - '[&]'
-          - '{{LUAU_WORD_AFTER_TERNARY}}'
-          - '{{AFTER_LUAU_GLUEABLE_OPERAND}}{{LUAU_SHARED_CONDITION_CLOSER_KEYWORDS}}{{LUAU_NAME_END}}'
+        stopBefore: '{{LUAU_ONE_LINE_TERNARY_STOP}}'
+      LuauArmTernaryExpression:
+        node: LuauSparkdownExplicitTernaryExpression
+        end:
+          - '{{$original}}'
+          - '{{LUAU_DIVERT_AFTER_VALUE}}'
+        stopBefore: '{{LUAU_ONE_LINE_TERNARY_STOP}}'
       LuauLogicalOperation:
         end:
           - '{{$original}}'
