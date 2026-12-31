@@ -11,6 +11,8 @@ const DUE_SLACK_MS = 1;
 
 const END_SLACK_MS = 0.01;
 
+const STYLE_MOTION_STARTS = ["transitionrun", "animationstart"];
+
 const over = (animation: Animation): boolean =>
   animation.playState === "idle" ||
   animation.playState === "finished" ||
@@ -37,6 +39,10 @@ export default class AnimationHold {
 
   protected _pruneAt = PRUNE_FLOOR;
 
+  protected _pruneDrawnAt = PRUNE_FLOOR;
+
+  protected _watchedRoot?: Element;
+
   protected _gated?: Map<Animation, Pause[]>;
 
   get gated(): boolean {
@@ -44,6 +50,10 @@ export default class AnimationHold {
   }
 
   protected _timed = new WeakSet<Animation>();
+
+  protected _byStyle = new WeakSet<Animation>();
+
+  protected _stilled = new WeakMap<Animation, number>();
 
   protected _begun = new Map<Animation, number>();
 
@@ -68,6 +78,16 @@ export default class AnimationHold {
   }
 
   add(animation: Animation, timed = false): Promise<unknown> {
+    if (this._byStyle.delete(animation) && this._stilled.has(animation)) {
+      const time = animation.currentTime;
+      this.giveRate(animation);
+      animation.pause();
+      animation.currentTime = time;
+    }
+    return this.track(animation, timed);
+  }
+
+  protected track(animation: Animation, timed = false): Promise<unknown> {
     if (timed) {
       this._timed.add(animation);
     }
@@ -76,9 +96,7 @@ export default class AnimationHold {
       reached = resolve;
     });
     this._animations.set(animation, reached);
-    if (drawnByPage(animation)) {
-      this._drawn.add(animation);
-    }
+    this.watch(animation);
     if (this._animations.size >= this._pruneAt) {
       this.prune();
       this._pruneAt = Math.max(PRUNE_FLOOR, this._animations.size * 2);
@@ -92,6 +110,32 @@ export default class AnimationHold {
     }
     return Promise.race([animation.finished, reachedEnd]);
   }
+
+  protected watch(animation: Animation): void {
+    if (drawnByPage(animation)) {
+      this._drawn.add(animation);
+      if (this._drawn.size >= this._pruneDrawnAt) {
+        this.pruneDrawn();
+        this._pruneDrawnAt = Math.max(PRUNE_FLOOR, this._drawn.size * 2);
+      }
+    }
+  }
+
+  watchStarts(root: Element | null | undefined): void {
+    STYLE_MOTION_STARTS.forEach((event) => this._watchedRoot?.removeEventListener(event, this.styleMotionStarted));
+    this._watchedRoot = root ?? undefined;
+    STYLE_MOTION_STARTS.forEach((event) => root?.addEventListener(event, this.styleMotionStarted, { passive: true }));
+  }
+
+  protected styleMotionStarted = (event: Event): void => {
+    const { target, pseudoElement } = event as TransitionEvent;
+    for (const animation of (target as Element).getAnimations?.({ subtree: pseudoElement !== "" }) ?? []) {
+      const effect = animation.effect as KeyframeEffect | null;
+      if (effect?.target === target && (effect.pseudoElement ?? "") === pseudoElement && !over(animation)) {
+        this.watch(animation);
+      }
+    }
+  };
 
   drawing(): Element[] {
     this.pruneDrawn();
@@ -118,7 +162,7 @@ export default class AnimationHold {
   }
 
   pose(root?: Element): void {
-    this.gateTransitions(root);
+    this.gateStyleMotions(root);
     this._posing = true;
     for (const animation of this._gated?.keys() ?? []) {
       this.begin(animation);
@@ -203,23 +247,54 @@ export default class AnimationHold {
     this.open();
     this.resume();
     this.restartAll();
+    this.watchStarts(undefined);
     this._animations.clear();
     this._drawn.clear();
   }
 
-  protected gateTransitions(root?: Element): void {
+  protected gateStyleMotions(root?: Element): void {
     if (!this._gated || typeof root?.getAnimations !== "function") {
       return;
     }
     for (const animation of root.getAnimations({ subtree: true })) {
-      if ("transitionProperty" in animation && animation.startTime == null && animation.playState === "running" && !this._animations.has(animation)) {
+      if (animation.startTime != null || animation.playState !== "running") {
+        continue;
+      }
+      if ("transitionProperty" in animation && !this._animations.has(animation)) {
         void this.add(animation).catch(() => undefined);
+      } else if (this.startedByStyle(animation)) {
+        this._byStyle.add(animation);
+        void this.track(animation).catch(() => undefined);
       }
     }
   }
 
+  protected startedByStyle(animation: Animation): boolean {
+    return (
+      "animationName" in animation &&
+      typeof animation.timeline?.currentTime === "number" &&
+      (!this._animations.has(animation) || (this._byStyle.has(animation) && !this._stilled.has(animation)))
+    );
+  }
+
+  protected rateOf(animation: Animation): number {
+    return this._stilled.get(animation) ?? animation.playbackRate;
+  }
+
+  protected stands(animation: Animation): boolean {
+    return animation.playState === (this._stilled.has(animation) ? "running" : "paused");
+  }
+
+  protected giveRate(animation: Animation): void {
+    const rate = this._stilled.get(animation);
+    if (rate !== undefined) {
+      this._stilled.delete(animation);
+      animation.playbackRate = rate;
+    }
+  }
+
   protected keepWait(animation: Animation, at: number | undefined, now: number | undefined): void {
-    if (at !== undefined && now !== undefined && at > now && animation.playbackRate > 0) {
+    if (at !== undefined && now !== undefined && at > now && this.rateOf(animation) > 0) {
       this._waits.set(animation, at - now);
     }
   }
@@ -238,13 +313,14 @@ export default class AnimationHold {
     const painted = this.paintedTime(animation);
     const now = this.now(animation);
     const reached = this._animations.get(animation);
-    if (this._begun.has(animation) || !reached || painted === undefined || now === undefined || animation.playState !== "paused" || animation.playbackRate <= 0) {
+    if (this._begun.has(animation) || !reached || painted === undefined || now === undefined || !this.stands(animation) || this.rateOf(animation) <= 0) {
       return;
     }
+    const rate = this.rateOf(animation);
     const end = this.endOf(animation);
-    const frame = FRAME_MS * animation.playbackRate;
+    const frame = FRAME_MS * rate;
     const step = Math.min(frame, end - END_SLACK_MS);
-    const due = time + (this._timed.has(animation) ? (now - painted + DUE_SLACK_MS) * animation.playbackRate : 0);
+    const due = time + (this._timed.has(animation) ? (now - painted + DUE_SLACK_MS) * rate : 0);
     if (!(due >= 0)) {
       return;
     }
@@ -254,6 +330,7 @@ export default class AnimationHold {
       } else {
         const target = (animation.effect as KeyframeEffect | null)?.target;
         tickAround(target && fading(target) ? [target] : []);
+        this.giveRate(animation);
         animation.finish();
         reached();
       }
@@ -262,7 +339,7 @@ export default class AnimationHold {
     if (time > step) {
       return;
     }
-    this._begun.set(animation, painted - time / animation.playbackRate + FRAME_MS);
+    this._begun.set(animation, painted - time / rate + FRAME_MS);
     this.hold(animation, reached, step);
   }
 
@@ -273,7 +350,7 @@ export default class AnimationHold {
 
   protected beginFrom(animation: Animation, start: number | undefined, told: boolean): number | undefined {
     const now = this.paintedTime(animation);
-    if (start === undefined || now === undefined || animation.playState !== "paused") {
+    if (start === undefined || now === undefined || !this.stands(animation)) {
       return now;
     }
     const untold = this._timed.has(animation) ? this.begunAt(animation, now) : start + FRAME_MS;
@@ -281,14 +358,14 @@ export default class AnimationHold {
     if (at > now) {
       return at;
     }
-    animation.currentTime = Number(animation.currentTime) + (now - at) * animation.playbackRate;
+    animation.currentTime = Number(animation.currentTime) + (now - at) * this.rateOf(animation);
     return now;
   }
 
   protected startFrom(animation: Animation, start: number | undefined, told: boolean, pauses: readonly Pause[]): number | undefined {
     const time = animation.currentTime;
     const now = this.paintedTime(animation);
-    if (start === undefined || animation.playState !== "paused" || time == null || now === undefined) {
+    if (start === undefined || !this.stands(animation) || time == null || now === undefined) {
       return now;
     }
     const keepsTime = !told && this._timed.has(animation);
@@ -296,13 +373,13 @@ export default class AnimationHold {
     if (this._held && keepsTime) {
       const standsAtPause = pauses.some((pause) => pause.to === undefined);
       const ran = standsAtPause ? 0 : Math.max(0, (this._pausedAt ?? from) - from);
-      animation.currentTime = Number(time) + ran * animation.playbackRate;
+      animation.currentTime = Number(time) + ran * this.rateOf(animation);
       return from;
     }
     if (start >= now && (keepsTime || this.endsBy(animation, Number(time)))) {
       return from;
     }
-    animation.currentTime = Number(time) + (now - start) * animation.playbackRate;
+    animation.currentTime = Number(time) + (now - start) * this.rateOf(animation);
     return now;
   }
 
@@ -360,8 +437,10 @@ export default class AnimationHold {
 
   protected restart(animation: Animation, at?: number): void {
     const time = animation.currentTime;
+    const stood = this.stands(animation);
+    this.giveRate(animation);
     if (
-      animation.playState !== "paused" ||
+      !stood ||
       time == null ||
       at === undefined ||
       animation.playbackRate === 0
@@ -376,20 +455,23 @@ export default class AnimationHold {
     now = this.paintedTime(animation),
   ): number | null {
     const restarts = this._restarts.get(animation);
+    const rate = this.rateOf(animation);
     const start =
-      restarts === undefined
-        ? animation.startTime
-        : restarts - Number(animation.currentTime) / animation.playbackRate;
+      restarts !== undefined
+        ? restarts - Number(animation.currentTime) / rate
+        : this._stilled.has(animation)
+          ? null
+          : animation.startTime;
     const time =
       start != null && now !== undefined
-        ? (now - Number(start)) * animation.playbackRate
+        ? (now - Number(start)) * rate
         : Number(animation.currentTime ?? NaN);
-    const stands = restarts === undefined || animation.playbackRate < 0 ? time : Math.max(time, Number(animation.currentTime));
+    const stands = restarts === undefined || rate < 0 ? time : Math.max(time, Number(animation.currentTime));
     return Number.isFinite(stands) ? stands : null;
   }
 
   protected endsBy(animation: Animation, time: number): boolean {
-    return animation.playbackRate > 0 ? time >= this.endOf(animation) : time <= 0;
+    return this.rateOf(animation) > 0 ? time >= this.endOf(animation) : time <= 0;
   }
 
   protected endOf(animation: Animation): number {
@@ -404,7 +486,12 @@ export default class AnimationHold {
     if (time == null) {
       return;
     }
-    animation.pause();
+    if (!this._byStyle.has(animation)) {
+      animation.pause();
+    } else if (!this._stilled.has(animation)) {
+      this._stilled.set(animation, animation.playbackRate);
+      animation.playbackRate = 0;
+    }
     animation.currentTime = time;
     if (this.endsBy(animation, time)) {
       reached();

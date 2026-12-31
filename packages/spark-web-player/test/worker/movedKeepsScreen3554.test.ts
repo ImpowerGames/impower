@@ -761,7 +761,7 @@ interface Shown {
 const contentsOf = (ui: any): Record<string, string[]> => {
   const contents: Record<string, string[]> = {};
   const visit = (el: any, at: string) => {
-    const held = ui.timeline._contents.get(el);
+    const held = ui.timeline._contents._contents.get(el);
     const hidden = ui.showing.isHidden(el) ? ["hidden"] : [];
     if (held?.size || hidden.length) {
       contents[at] = [...(held ?? []), ...hidden].sort();

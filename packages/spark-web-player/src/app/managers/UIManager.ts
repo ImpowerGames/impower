@@ -928,6 +928,7 @@ export default class UIManager extends Manager {
     const overlay = this.app.overlay;
     registerStyleImageProperty(overlay?.ownerDocument.defaultView);
     registerPageTick(overlay?.ownerDocument.defaultView);
+    this._hold.watchStarts(overlay);
     const morphs = this.morphs;
     if (morphs && overlay) {
       const leftOut = this.leftOut(overlay);

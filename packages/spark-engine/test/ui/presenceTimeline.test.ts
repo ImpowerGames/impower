@@ -728,6 +728,17 @@ describe("an element that is removed", () => {
     expect(t.said()).toEqual(["[update box]"]);
   });
 
+  test("an element that leaves while a picture inside it still fades goes on from the look the picture has (I-5005)", async () => {
+    const t = timelineOf();
+    t.timeline.setMotion(true);
+    const [card, other] = [t.add("card"), t.add("other")];
+    t.timeline.beginExit([t.add("portrait", card)]);
+    t.timeline.retireElement(card);
+    t.timeline.retireElement(other);
+    await answered();
+    expect(t.said()).toEqual(["[presence hide:card:lifts:removed:returns, presence hide:other:lifts:removed]"]);
+  });
+
   test("work that waits for the exits inside an element runs once, when the last of them ends or is cut short (I-4090)", async () => {
     const t = timelineOf();
     const [card, other] = [t.add("card"), t.add("other")];
