@@ -201,9 +201,6 @@ define style.told {
     const extra = `define style.ribbon {
   position = "static"
   width = "40px"
-}
-
-define style.ribbon.instance {
   height = "60px"
 }`;
     const played = await play({ layouts, extra, line: `SAM: [[show ribbon mia]] ${SHORT}` }, { ms: 1200, latency: 60 });

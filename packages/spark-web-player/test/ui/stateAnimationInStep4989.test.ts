@@ -38,7 +38,7 @@ define character.toby {
   name = "TOBY"
 }
 
-define config.ui {
+override config.ui {
   layouts_initial = { "stage" }
 }
 

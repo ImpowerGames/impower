@@ -449,7 +449,7 @@ ${back}
     ["`[[hide]]` with `over`, on a busy page", "over 0.6s", 40],
   ])("an element that a line shows again in the first frame its %s is seen turns round from the look on screen (#4950)", async (_, clause, busy) => {
     const source = `${PEOPLE}
-layout main {
+replace layout main {
   guest { image }
   content.told #kind=action #clear { text }
 }
