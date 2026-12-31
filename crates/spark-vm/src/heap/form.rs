@@ -748,7 +748,8 @@ impl Heap {
                 }
                 let listed = own.or(changes).and_then(|changes| self.held(changes, key));
                 let nested = self.changes_within(listed);
-                let joined = original.filter(|value| self.as_mergeable_in(record, *value).is_some());
+                let joined =
+                    original.filter(|value| self.as_mergeable_in(record, *value).is_some());
                 let change = FieldChange {
                     key,
                     value,

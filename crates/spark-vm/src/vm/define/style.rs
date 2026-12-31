@@ -332,8 +332,8 @@ impl Story {
                 table.is_some_and(|table| self.heap.only_names_definition(table))
             };
             let inherited = record(sources.held, name);
-            let is_replaced = own.or(literal).is_some()
-                && (names_definition(inherited) || names_definition(own));
+            let is_replaced =
+                own.or(literal).is_some() && (names_definition(inherited) || names_definition(own));
             let above = inherited.filter(|_| !is_replaced);
             let source = above.or(own);
             let is_placed = above.zip(sources.held).is_some_and(|(above, held)| {
