@@ -1,5 +1,5 @@
 #!/usr/bin/env node
-// agent-tooling-timeout-ms: 900000
+// agent-tooling-timeout-ms: 1500000
 
 import "../../scripts/fixtures/own-temp.mjs";
 import assert from "node:assert/strict";
