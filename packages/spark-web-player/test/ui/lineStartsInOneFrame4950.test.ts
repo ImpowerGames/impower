@@ -217,7 +217,7 @@ afterAll(async () => {
   rmSync(outDir, { recursive: true, force: true });
 }, 60_000);
 
-type Act = "click" | "pause" | "step back" | "stop";
+type Act = "click" | "two clicks" | "pause" | "step back" | "stop";
 
 interface Probe {
   boot(source: string, css: string, pictures: PictureFile[]): Promise<void>;
@@ -355,9 +355,9 @@ describe("in Chromium, a line that still stands at its first step (I-4950)", () 
     });
   }, 60_000);
 
-  test("gives way to the next line", async () => {
+  test("gives way to the next line at the second click", async () => {
     await held(
-      "click",
+      "two clicks",
       (frames) => {
         expect(frames.at(-1), told(frames)).toMatchObject({ ...IRIS, words: 14 });
       },
