@@ -6,14 +6,17 @@
 //!
 //! A global whose name is that of a library's namespace shadows the library once it is assigned, or once a closure captured it and may assign it: [`Globals::is_shadowing`] answers from one bit, so a call of a library function looks at no global unless a script has replaced its namespace.
 
-use alloc::collections::BTreeMap;
+use alloc::collections::{BTreeMap, BTreeSet};
 use alloc::vec::Vec;
 use core::{iter, mem};
 
 use super::frame::MOST_FRAMES;
 use super::link::{GlobalName, GlobalSlot};
 use crate::entries::{Entries, Layered};
-use crate::heap::{CellId, Heap, Marker, StringId, Table, TableId, Trace};
+use crate::heap::{
+    CellId, Digest, Digester, Heap, Marker, Roots, StringId, Table, TableId, Trace, Tracking,
+    is_same,
+};
 use crate::value::Value;
 
 /// How many references a read or a write follows from one cell to the next. A variable that threads forked inside one another copied is reached through one reference for each of them, and there are at most as many as the call stacks hold frames. A binding never closes a chain of references on itself, so past that the number only keeps a chain that broke that rule from holding the VM.
@@ -48,12 +51,17 @@ pub(super) fn references(heap: &Heap, cell: CellId) -> impl Iterator<Item = Cell
     iter::successors(Some(cell), next).take(MOST_REFERENCES.saturating_add(1))
 }
 
+/// The order of a global that was not assigned by its own name.
+const NEVER: u32 = u32::MAX;
+
 /// One global: its name, what it holds and whether it was ever assigned.
 #[derive(Clone, Copy, Debug)]
 pub(super) struct Global {
     name: StringId,
     value: Value,
     assigned: bool,
+    /// How many globals were assigned before it was first, or `NEVER` for one that was not, or by a closure alone.
+    order: u32,
     namespace: Option<u8>,
     /// Whether the slot is on the list of those that changed.
     noted: bool,
@@ -68,6 +76,8 @@ struct Access {
     table: Option<TableId>,
     metatable_set: bool,
     environment_given: bool,
+    /// How many globals were assigned.
+    ordered: u32,
 }
 
 /// The globals of one story.
@@ -78,6 +88,8 @@ pub(crate) struct Globals {
     access: Access,
     /// The slots that were made or changed since the globals were last kept or went back, each once.
     changed: Vec<GlobalSlot>,
+    /// The slots that were assigned by themselves, and not through a closure's cell, while writes are tracked.
+    written: Option<BTreeSet<GlobalSlot>>,
 }
 
 /// What the globals held at one time: every slot, or those that changed since the globals were last kept.
@@ -93,6 +105,103 @@ impl KeptGlobals {
     /// How many bytes it holds.
     pub(super) const fn bytes(&self) -> usize {
         self.slots.bytes()
+    }
+}
+
+/// What the globals held at one time, read through the layers of the snapshots that keep it.
+#[derive(Debug)]
+pub(super) struct GlobalsThen<'kept> {
+    slots: Layered<'kept, GlobalSlot, Global>,
+    count: usize,
+    access: Access,
+}
+
+impl KeptGlobals {
+    /// What the globals held at the time of the newest of `layers`, the first of them, where the last keeps every slot. `None` where there is none.
+    pub(super) fn then<'kept>(layers: &[&'kept Self]) -> Option<GlobalsThen<'kept>> {
+        let to = layers.first()?;
+        Some(GlobalsThen {
+            slots: Layered::of(layers.iter().map(|kept| &kept.slots)),
+            count: to.count,
+            access: to.access,
+        })
+    }
+}
+
+impl GlobalsThen<'_> {
+    /// The table that a script read the globals through.
+    pub(super) const fn table(&self) -> Option<TableId> {
+        self.access.table
+    }
+
+    /// Whether a script gave that table a metatable or took its metatable away.
+    pub(super) const fn has_given_metatable(&self) -> bool {
+        self.access.metatable_set
+    }
+
+    /// The number of each slot that holds something else than the lowest layer says it did.
+    pub(super) fn changed(&self) -> impl Iterator<Item = u32> {
+        let changed = self.slots.changed(Global::is_same);
+        changed.filter_map(|slot| u32::try_from(slot.index()).ok())
+    }
+
+    /// The global numbered `root`.
+    fn global(&self, root: u32) -> Option<Global> {
+        self.slots.get(GlobalSlot::at(root as usize)?)
+    }
+}
+
+impl Global {
+    /// Whether two states of a global are one, but for what a cell holds that both refer to.
+    fn is_same(self, other: Self) -> bool {
+        self.name == other.name
+            && self.assigned == other.assigned
+            && is_same(self.value, other.value)
+    }
+}
+
+impl Roots for GlobalsThen<'_> {
+    fn count(&self) -> u32 {
+        u32::try_from(self.count).unwrap_or(u32::MAX)
+    }
+
+    fn value(&self, root: u32) -> Value {
+        self.global(root).map_or(Value::Nil, |global| global.value)
+    }
+
+    fn write(&self, root: u32, to: &mut Digester<'_, '_>) {
+        to.option(self.global(root), |to, global| {
+            let Global {
+                name,
+                value,
+                assigned,
+                order: _,
+                namespace: _,
+                noted: _,
+            } = global;
+            to.string(name);
+            let held = if let Value::VarPtr(cell) = value {
+                to.held_in(cell)
+            } else {
+                assigned.then_some(value)
+            };
+            to.option(held, Digester::value);
+        });
+    }
+}
+
+impl Digest for GlobalsThen<'_> {
+    fn digest(&self, to: &mut Digester<'_, '_>) {
+        let Access {
+            shadowing: _,
+            table,
+            metatable_set,
+            environment_given,
+            ordered: _,
+        } = self.access;
+        to.flag(metatable_set);
+        to.flag(environment_given);
+        to.globals_table(table, metatable_set);
     }
 }
 
@@ -138,6 +247,7 @@ impl Globals {
             name,
             value: Value::Nil,
             assigned: false,
+            order: NEVER,
             namespace: None,
             noted: true,
         });
@@ -165,6 +275,44 @@ impl Globals {
     /// Whether no slot was made or changed since the globals were last kept or went back.
     pub(super) const fn is_unchanged(&self) -> bool {
         self.changed.is_empty()
+    }
+
+    /// Begins or stops listing the globals that are assigned.
+    pub(super) fn track_writes(&mut self, tracking: Tracking) {
+        self.written = match tracking {
+            Tracking::On => Some(BTreeSet::new()),
+            Tracking::Off => None,
+        };
+    }
+
+    /// The slots that were assigned since writes began to be tracked or this was last called.
+    pub(super) fn take_written(&mut self) -> BTreeSet<GlobalSlot> {
+        self.written.as_mut().map(mem::take).unwrap_or_default()
+    }
+
+    /// Notes that the global in `slot` is assigned: as the next of them where it was not before, and as one that was written where writes are tracked.
+    fn note_written(&mut self, slot: GlobalSlot) {
+        if let Some(global) = self.slots.get_mut(slot.index())
+            && global.order == NEVER
+        {
+            global.order = self.access.ordered;
+            self.access.ordered = self.access.ordered.saturating_add(1);
+        }
+        if let Some(written) = &mut self.written {
+            written.insert(slot);
+        }
+    }
+
+    /// Takes the globals' own cells out of `cells`, and gives the slot of each global whose cell was among them.
+    pub(super) fn take_own(&self, cells: &mut BTreeSet<CellId>) -> Vec<GlobalSlot> {
+        if cells.is_empty() {
+            return Vec::new();
+        }
+        let slots = self.all().filter(|slot| {
+            let global = self.slots.get(slot.index());
+            matches!(global, Some(Global { value: Value::VarPtr(cell), .. }) if cells.remove(cell))
+        });
+        slots.collect()
     }
 
     /// Empties the list of the slots that changed, and gives it.
@@ -264,14 +412,18 @@ impl Globals {
         }
     }
 
-    /// Assigns `value` to the global in `slot`: through its cell where it has one, which reaches the variable the global is bound to where it is bound. No value at all is nil, so that a global that was assigned holds a value.
+    /// Assigns `value` to the global in `slot`: through its cell where it has one, which reaches the variable the global is bound to where it is bound, and the write is then that variable's alone. No value at all is nil, so that a global that was assigned holds a value.
     pub(crate) fn set(&mut self, slot: GlobalSlot, value: Value, heap: &mut Heap) {
         let Some(global) = self.changing(slot) else {
             return;
         };
         let value = value.or_nil();
         if let Value::VarPtr(cell) = global.value {
-            heap.set_cell(referred(heap, cell), value);
+            let reached = referred(heap, cell);
+            heap.set_cell(reached, value);
+            if reached != cell {
+                return;
+            }
         } else {
             global.value = value;
         }
@@ -279,6 +431,7 @@ impl Globals {
         if let Some(bit) = global.namespace {
             self.access.shadowing |= 1 << bit;
         }
+        self.note_written(slot);
     }
 
     /// Declares the global in `slot` with `value`, as a write that declares it does. A value that is a reference to a variable binds the global to that variable: the global's own cell, which it is given where it has none, refers to the variable's cell from then on, so the global and every closure that captured it read and write the variable, and a later declaration binds them all to another. A reference to the global itself binds nothing, and the caller gives one to the variable that is to be bound (`Story::bound_to`). Any other value is the global's own again, whatever it was bound to.
@@ -318,6 +471,7 @@ impl Globals {
         if let Some(bit) = global.namespace {
             self.access.shadowing |= 1 << bit;
         }
+        self.note_written(slot);
     }
 
     /// The cell of the global in `slot`, which every closure that captures the global shares. The global is given one when it has none, holding what the global held, or no value at all where the global was never assigned. A closure writes the cell without the global's being told, so a namespace's global counts as shadowing its library from then on.
@@ -381,6 +535,14 @@ impl Globals {
     /// The name of the global in `slot`.
     pub(crate) fn name(&self, slot: GlobalSlot) -> Option<StringId> {
         self.slots.get(slot.index()).map(|global| global.name)
+    }
+
+    /// Every slot, in the order in which the globals were first assigned, and after those the slots of the others.
+    pub(super) fn in_order(&self) -> Vec<GlobalSlot> {
+        let order = |slot: &GlobalSlot| self.slots.get(slot.index()).map(|global| global.order);
+        let mut slots: Vec<GlobalSlot> = self.all().collect();
+        slots.sort_by_key(order);
+        slots
     }
 
     /// The slot after `slot`, or the first where that is `None`. `None` past the last.

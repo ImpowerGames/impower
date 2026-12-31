@@ -33,6 +33,7 @@ pub use heap::Tracking;
 pub use host::{Console, Host, LogLevel};
 pub use literal::{Literal, LiteralEntry, LiteralTable};
 pub use reactive::{Deps, OnError, TrackedCall, TrackedText};
+pub use search::{Beats, DecisionCursors, Decisions, SiteCursor, Verdict, WriteSummary};
 pub use snapshot::{
     BeatRecord, History, LoadSnapshotError, Placement, RestoreError, SnapshotId, SnapshotKind,
 };

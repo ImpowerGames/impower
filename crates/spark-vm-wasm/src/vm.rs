@@ -116,7 +116,7 @@ impl WasmVm {
     /// Throws when `options` are not in wire form, when a host function calls it from inside another call of this VM, and throws what a host function threw during the run, once the run has returned.
     pub fn run(&self, options: &[u8]) -> Result<Vec<u8>, JsValue> {
         let options = input::run_options(options).map_err(JsError::from)?;
-        self.call(|vm| result::run(&vm.run(&options)))
+        self.call(|vm| result::run(&vm.run(&options.options())))
     }
 
     /// Runs the function `name` to its return with `arguments`, a list of values in wire form, and gives what the call returned in wire form.
@@ -336,6 +336,69 @@ impl WasmVm {
     /// Throws when a host function calls it from inside another call of this VM.
     pub fn global(&self, name: &str) -> Result<Vec<u8>, JsValue> {
         self.call(|vm| result::global(&vm.global(name)))
+    }
+
+    /// Gives the story `verdicts`, in wire form, to decide by, in the place of any it was given before.
+    ///
+    /// # Errors
+    ///
+    /// Throws when `verdicts` are not in wire form, and when a host function calls it from inside another call of this VM.
+    #[wasm_bindgen(js_name = setDecisions)]
+    pub fn set_decisions(&self, verdicts: &[u8]) -> Result<(), JsValue> {
+        let verdicts = input::verdicts(verdicts).map_err(JsError::from)?;
+        self.call(|vm| vm.set_decisions(&verdicts))
+    }
+
+    /// Gives the story `verdicts`, in wire form, to decide by after those that wait.
+    ///
+    /// # Errors
+    ///
+    /// Throws when `verdicts` are not in wire form, and when a host function calls it from inside another call of this VM.
+    #[wasm_bindgen(js_name = extendDecisions)]
+    pub fn extend_decisions(&self, verdicts: &[u8]) -> Result<(), JsValue> {
+        let verdicts = input::verdicts(verdicts).map_err(JsError::from)?;
+        self.call(|vm| vm.extend_decisions(&verdicts))
+    }
+
+    /// How many verdicts the story took, in wire form.
+    ///
+    /// # Errors
+    ///
+    /// Throws when a host function calls it from inside another call of this VM.
+    #[wasm_bindgen(js_name = decisionCursors)]
+    pub fn decision_cursors(&self) -> Result<Vec<u8>, JsValue> {
+        self.call(|vm| result::cursors(&vm.decision_cursors()))
+    }
+
+    /// A digest of the story that `snapshot` holds, or `undefined` for a snapshot that was let go.
+    ///
+    /// # Errors
+    ///
+    /// Throws when a host function calls it from inside another call of this VM.
+    #[wasm_bindgen(js_name = snapshotDigest)]
+    pub fn snapshot_digest(&self, snapshot: f64) -> Result<Option<u64>, JsValue> {
+        let snapshot = input::snapshot(snapshot);
+        self.call(|vm| snapshot.and_then(|snapshot| vm.snapshot_digest(snapshot)))
+    }
+
+    /// Begins to track what the story writes, or stops where it is not `on`.
+    ///
+    /// # Errors
+    ///
+    /// Throws when a host function calls it from inside another call of this VM.
+    #[wasm_bindgen(js_name = trackWrites)]
+    pub fn track_writes(&self, on: bool) -> Result<(), JsValue> {
+        self.call(|vm| vm.track_writes(if on { Tracking::On } else { Tracking::Off }))
+    }
+
+    /// What the story wrote since writes began to be tracked or this was last called, in wire form.
+    ///
+    /// # Errors
+    ///
+    /// Throws when a host function calls it from inside another call of this VM.
+    #[wasm_bindgen(js_name = takeWriteSummary)]
+    pub fn take_write_summary(&self) -> Result<Vec<u8>, JsValue> {
+        self.call(|vm| result::write_summary(&vm.take_write_summary()))
     }
 
     /// The globals that were assigned, in wire form, where a table and a function are their ids.

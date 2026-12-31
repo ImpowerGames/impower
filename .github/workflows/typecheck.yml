@@ -34,7 +34,6 @@ jobs:
         scripts/typecheck.mjs
         scripts/lowerer-conventions-baseline.json
         scripts/size-limits-baseline.json
-        packages/eslint-plugin-sparkdown-grammar/baseline.json
         definitions/yaml/**
         packages/sparkdown/language/sparkdown.language-grammar.json
         vscode-sparkdown/language/sparkdown.language-grammar.json
@@ -80,7 +79,7 @@ jobs:
         run: node --test packages/eslint-plugin-sparkdown-grammar/test/rules/*.test.ts
 
       - name: Lint the grammar
-        run: npx eslint --max-warnings 0 definitions/yaml/sparkdown.language-grammar.yaml definitions/yaml/sparkdown-luau.language-grammar.yaml definitions/yaml/grammar/*.yaml
+        run: npx eslint --max-warnings 0 definitions/yaml/grammar/*.yaml
 
       - name: Test the import boundary rules
         run: node --test test/eslint.config.test.mjs

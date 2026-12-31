@@ -8,7 +8,9 @@ use alloc::sync::Arc;
 use alloc::vec::Vec;
 use core::slice;
 
-use crate::heap::{Buffer, Heap, Marker, NoMemory, StringId, TableId, TextId, Trace, joined};
+use crate::heap::{
+    Buffer, Digest, Digester, Heap, Marker, NoMemory, StringId, TableId, TextId, Trace, joined,
+};
 use crate::story_part::{
     CompiledDirective, StoryPart, append_part, append_text, append_value, has_content, is_blank,
     shown_text,
@@ -77,6 +79,45 @@ pub(crate) enum Piece {
     Tag(StringId),
     /// Where an open capture begins.
     Capture,
+}
+
+impl Digest for Piece {
+    fn digest(&self, to: &mut Digester<'_, '_>) {
+        match self {
+            Self::Text { string, kind } => {
+                to.number(0);
+                to.string(*string);
+                to.number(*kind as u64);
+            }
+            Self::Story(text) => {
+                to.number(1);
+                to.text(*text);
+            }
+            Self::Table(table) => {
+                to.number(2);
+                to.table(*table);
+            }
+            Self::Part(part) => {
+                to.number(3);
+                to.parts(slice::from_ref(part));
+            }
+            Self::ValueOpen => to.number(4),
+            Self::ValueClose => to.number(5),
+            Self::DirectiveOpen(directive) => {
+                to.number(6);
+                let directive = Arc::clone(directive);
+                to.parts(&[StoryPart::Directive { directive }]);
+            }
+            Self::DirectiveClose => to.number(7),
+            Self::TagOpen => to.number(8),
+            Self::TagClose => to.number(9),
+            Self::Tag(string) => {
+                to.number(10);
+                to.string(*string);
+            }
+            Self::Capture => to.number(11),
+        }
+    }
 }
 
 impl Piece {

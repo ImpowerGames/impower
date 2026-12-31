@@ -247,6 +247,7 @@ impl Heap {
         if let Some(error) = key_error(key) {
             return Err(HostFieldError::Table(error));
         }
+        self.host_writes = self.host_writes.saturating_add(1);
         let mut refused = None;
         let mut grown: usize = 0;
         for version in slot.versions() {
@@ -271,6 +272,11 @@ impl Heap {
     #[must_use]
     pub fn host_keys(&self, table: TableId) -> Option<&[Value]> {
         self.tables.get(table.0).map(|slot| slot.host.as_slice())
+    }
+
+    /// How often the host wrote a field, which changes what snapshots hold as well.
+    pub(crate) const fn host_writes(&self) -> u64 {
+        self.host_writes
     }
 
     /// A table's length as `#` gives it, or `None` when the id names no table the heap holds.

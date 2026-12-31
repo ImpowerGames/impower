@@ -1,299 +1,236 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { grammar, lintRule, readGrammarSource } from "../../src/utils/lint-fixture.ts";
+import { grammar, grammarFile, lintRule, readGrammarFile } from "../../src/utils/lint-fixture.ts";
 
-const lines = (source: string) =>
-  lintRule(source, "scoped-end-has-bailout").map((m) => m.line);
+const open = (source: string, file?: string): string[] => {
+  assert.deepEqual(lintRule(source, "topic-file-builds", file), []);
+  return lintRule(source, "scoped-end-has-bailout", file).map((m) => m.message.match(/^`end:` of (\w+)/)![1]!);
+};
 
-test("an end: with a line end or BEAT passes; a bare closer fails", () => {
+const BEAT = "BEAT: ^{{BEAT_WORD}}[ ]\nBEAT_WORD: [scene, branch]";
+
+test("an end with a line end or BEAT passes; a bare closer fails", () => {
   const source = grammar({
-    variables: `BEAT: (?:^(?:scene|branch)[ ])
-EOL: (?:$|[ ]*$)
-STOP: (?:{{EOL}}|[;])`,
+    variables: `${BEAT}
+EOL: [$, '[ ]*$']
+STOP: ['{{EOL}}', '[;]']`,
     repository: `LineEnd:
   begin: a
-  end: $|([)])
+  end: '[)]'
+  stopBefore: $
 Beat:
   begin: a
-  end: (?={{BEAT}})|([)])
+  end: '[)]'
+  stopBefore: '{{BEAT}}'
 ThroughVariable:
   begin: a
-  end: ({{STOP}})
+  end: '{{STOP}}'
 CharClassDollar:
   begin: a
-  end: ([$])
+  end: '[$]'
 Closer:
   begin: a
-  end: ([)])
+  end: '[)]'
 MatchOnly:
   match: a`,
   });
-  assert.deepEqual(lines(source), [18, 21]);
-});
-
-test("inline begin/end rules are checked too", () => {
-  const source = grammar({
-    repository: `Outer:
-  patterns:
-    - begin: a
-      end: b`,
-  });
-  const messages = lintRule(source, "scoped-end-has-bailout");
-  assert.equal(messages.length, 1);
-  assert.match(messages[0]!.message, /^`end:` of Outer \(inline rule\)/);
+  assert.deepEqual(open(source), ["CharClassDollar", "Closer"]);
 });
 
 test("a line end or BEAT inside a negative lookaround is no bail-out", () => {
   const source = grammar({
-    variables: "BEAT: (?:^(?:scene|branch)[ ])",
+    variables: `${BEAT}
+COMMENT: [$, '//']`,
     repository: `NotAtEnd:
   begin: a
   end: (?!$)[)]
 NotBeat:
   begin: a
   end: (?<!{{BEAT}})[)]
-StillBeat:
-  begin: a
-  end: (?={{BEAT}})|(?!$|[ ])
 IndentationBlock:
   begin: a
-  end: (?=^(?!$|//))`,
+  stopBefore: ^(?!{{COMMENT}})`,
   });
-  assert.deepEqual(lines(source), [7, 10]);
+  assert.deepEqual(open(source), ["NotAtEnd", "NotBeat"]);
 });
 
 test("a line end reached only through the closer is no bail-out", () => {
   const source = grammar({
     repository: `NeedsCloser:
-  begin: "[(]"
-  end: "[)]$"
+  begin: '[(]'
+  end: '[)]$'
 OptionalCloser:
-  begin: "[(]"
-  end: "[)]?$"`,
+  begin: '[(]'
+  end: '[)]?$'`,
   });
-  assert.deepEqual(lines(source), [5]);
+  assert.deepEqual(open(source), ["NeedsCloser"]);
 });
 
-test("a pattern that does not compile falls back to the textual check", () => {
+test("a pattern JavaScript does not compile falls back to the textual check", () => {
   const source = grammar({
+    variables: BEAT,
     repository: `TextualEnd:
   begin: a
-  end: ({{MISSING}})$
+  end: \\G[)]
+  stopBefore: \\G$
+TextualBeat:
+  begin: a
+  end: \\G[)]
+  stopBefore: '{{BEAT}}'
+TextualNegatedBeat:
+  begin: a
+  end: \\G(?!{{BEAT}})[)]
 TextualCloser:
   begin: a
-  end: ({{MISSING}})`,
+  end: \\G[)]`,
   });
-  assert.deepEqual(lines(source), [8]);
+  assert.deepEqual(open(source), ["TextualNegatedBeat", "TextualCloser"]);
 });
 
-test("a back-reference to a begin capture is a required closer", () => {
+test("a back-reference to a label of the begin is a required closer", () => {
   const source = grammar({
-    variables: "EOL: (?:$)",
-    repository: String.raw`Delimited:
-  begin: (["])
-  end: (\1)
+    repository: `Delimited:
+  begin: (?<quote>["])
+  end: \\k<quote>
 DelimitedOrLineEnd:
-  begin: (["])
-  end: (\1)|(?={{EOL}})
-IndentationBlock:
-  begin: ^([ ]*)a
-  end: (?=^(?!$|\1[ ]))`,
+  begin: (?<quote>["])
+  end: \\k<quote>
+  stopBefore: $`,
   });
-  assert.deepEqual(lines(source), [7]);
+  assert.deepEqual(open(source), ["Delimited"]);
 });
 
 test("only a reachable BEAT counts, whatever the closer spells", () => {
   const source = grammar({
-    variables: "BEAT: (?:^(?:scene|branch)[ ])",
+    variables: BEAT,
     repository: `ClosesOnKeyword:
-  begin: "[(]"
-  end: (scene)
+  begin: '[(]'
+  end: scene
 BeatOrWord:
-  begin: "[(]"
-  end: (?={{BEAT}})|([a-z]+)`,
+  begin: '[(]'
+  end: '[a-z]+'
+  stopBefore: '{{BEAT}}'`,
   });
-  assert.deepEqual(lines(source), [7]);
+  assert.deepEqual(open(source), ["ClosesOnKeyword"]);
 });
 
 test("assertions around BEAT keep their meaning", () => {
   const source = grammar({
-    variables: "BEAT: (?:^(?:scene|branch)[ ])",
-    repository: String.raw`WordBoundaryBeat:
-  begin: "[(]"
-  end: (?=\b{{BEAT}})|([)])
+    variables: BEAT,
+    repository: `WordBoundaryBeat:
+  begin: '[(]'
+  end: '[)]'
+  stopBefore: \\b{{BEAT}}
 ContradictedBeat:
-  begin: "[(]"
-  end: (?={{BEAT}})(?!scene[ ])|([)])`,
+  begin: '[(]'
+  end: '[)]'
+  stopBefore: (?!scene[ ]){{BEAT}}
+OneKeywordOnly:
+  begin: '[(]'
+  end: '[)]'
+  stopBefore: (?!branch){{BEAT}}
+SharedStops:
+  begin: '[(]'
+  stopBefore: ['{{BEAT}}', '[a-z]+']`,
   });
-  assert.deepEqual(lines(source), [10]);
+  assert.deepEqual(open(source), ["ContradictedBeat", "OneKeywordOnly"]);
 });
 
 test("the grammar's own BEAT is probed as written", () => {
-  const source =
-    readGrammarSource("story") +
-    String.raw`repository:
+  const changed = readGrammarFile("selectors").replace(/^repository:\n/m, () => `repository:
+  # referenced-from: a fixture
+  Probes:
+    patterns: [ProbePlainBeat, ProbeMissesIndentedBeats, ProbeExcludesEveryBeat, ProbeBorrowedCloser]
   ProbePlainBeat:
-    begin: "[(]"
-    end: (?={{BEAT}})|([)])
+    begin: '[(]'
+    end: '[)]'
+    stopBefore: '{{BEAT}}'
   ProbeMissesIndentedBeats:
-    begin: "[(]"
-    end: (?=\b{{BEAT}})|([)])
+    begin: '[(]'
+    end: '[)]'
+    stopBefore: \\b{{BEAT}}
   ProbeExcludesEveryBeat:
-    begin: "[(]"
-    end: (?={{BEAT}})(?![^\S\r\n]*\w)|([)])
+    begin: '[(]'
+    end: '[)]'
+    stopBefore: (?![^\\S\\r\\n]*\\w){{BEAT}}
   ProbeBorrowedCloser:
-    begin: "[(]"
-    end: (?={{BEAT}})(?!{{BEAT}})|((?:scene|branch)[ ]+\W)
-`;
-  const names = lintRule(source, "scoped-end-has-bailout", {}, "story")
-    .map((m) => m.message.match(/`end:` of (\w+)/)?.[1] ?? m.message)
-    .filter((name) => name.startsWith("Probe"));
-  assert.deepEqual(names, [
+    begin: '[(]'
+    end: '{{PROBE_WORD}}[ ]+\\W'
+    stopBefore: (?!{{BEAT}}){{BEAT}}
+`);
+  const source = changed.replace(/^variables:\n/m, "variables:\n  PROBE_WORD: [scene, branch]\n");
+  assert.deepEqual(open(source, grammarFile("selectors")), [
     "ProbeMissesIndentedBeats",
     "ProbeExcludesEveryBeat",
     "ProbeBorrowedCloser",
   ]);
 });
 
-test("a closer that matches one beat sample does not count", () => {
+test("the words of FLOW_BEAT_KEYWORDS are witnesses for a BEAT that demands an identifier", () => {
   const source = grammar({
-    variables: "BEAT: (?:^(?:scene|branch)[ ])",
-    repository: String.raw`BorrowedCloser:
-  begin: "[(]"
-  end: (?={{BEAT}})(?!{{BEAT}})|((?:scene|branch)[ ]+\W)`,
+    variables: `STORY_NAME_START: (?<![a-z])
+STORY_NAME_END: (?![a-z])
+FLOW_BEAT_KEYWORDS:
+  words: [chapter]
+BEAT: ^{{FLOW_BEAT_KEYWORDS}}[ ]+[A-Za-z_]`,
+    repository: `Chapter:
+  begin: '[(]'
+  end: '[)]'
+  stopBefore: ^chapter[ ]
+Scene:
+  begin: '[(]'
+  end: '[)]'
+  stopBefore: ^scene[ ]`,
   });
-  assert.deepEqual(lines(source), [7]);
+  assert.deepEqual(open(source), ["Scene"]);
 });
 
-test("a BEAT that demands an identifier still has witnesses", () => {
-  const source = grammar({
-    variables:
-      'FLOW_BEAT_KEYWORDS: ["scene", "branch"]\nBEAT: (?:^{{FLOW_BEAT_KEYWORDS}}[ ]+[A-Za-z_][A-Za-z0-9_]*)',
-    repository: `Valid:
-  begin: "[(]"
-  end: (?={{BEAT}})|([)])
-CloserOnly:
-  begin: "[(]"
-  end: ([)])`,
-  });
-  assert.deepEqual(lines(source), [11]);
-});
-
-test("the beat keywords are witnesses in a topic file's `words:` as in an old file's list", () => {
-  const source = (keywords: string, end: string) => `variables:
-  FLOW_BEAT_KEYWORDS: ${keywords}
-  BEAT: ^{{FLOW_BEAT_KEYWORDS}}[ ]+[A-Za-z_]
-repository:
-  Chapter:
-    begin: "[(]"
-    ${end}
-  Scene:
-    begin: "[(]"
-    ${end.replace("chapter", "scene")}
-`;
-  const old = source('["chapter"]', "end: (?=^chapter[ ])|([)])");
-  const topic = source("{ words: [chapter] }", "stopBefore: ^chapter[ ]");
-  assert.deepEqual(lines(old), [10]);
-  assert.deepEqual(lintRule(topic, "scoped-end-has-bailout", {}, "topic").map((m) => m.line), [10]);
-});
-
-test("with no recognisable beat line, a positive BEAT reference counts", () => {
-  const source = grammar({
-    variables: "BEAT: (?:^beat-[0-9]+[ ])",
-    repository: `NamesBeat:
-  begin: "[(]"
-  end: (?={{BEAT}})|([)])
-NegatesBeat:
-  begin: "[(]"
-  end: (?!{{BEAT}})[)]`,
-  });
-  assert.deepEqual(lines(source), [10]);
-});
-
-test("an impossible BEAT branch cannot borrow a match from a closer", () => {
-  const source = grammar({
-    variables: "BEAT: (?:^(?:scene|branch)[ ])",
-    repository: String.raw`SelfContradicting:
-  begin: "[(]"
-  end: (?={{BEAT}})(?!{{BEAT}})|(scene)
-ExcludesKeywords:
-  begin: "[(]"
-  end: (?={{BEAT}})(?!scene\b|branch\b)|(scene)
-GroupedBeat:
-  begin: "[(]"
-  end: (?:(?={{BEAT}})|([a-z]+))`,
-  });
-  assert.deepEqual(lines(source), [7, 10]);
+test("without a BEAT that a beat line matches, only a line end is a bail-out", () => {
+  const rules = `LineEnd:
+  begin: '[(]'
+  end: '[)]'
+  stopBefore: $
+Closer:
+  begin: '[(]'
+  end: '[)]'`;
+  assert.deepEqual(open(grammar({ repository: rules })), ["Closer"]);
+  assert.deepEqual(open(grammar({ variables: "BEAT: ^beat-[0-9]+[ ]", repository: rules })), ["Closer"]);
 });
 
 test("a closer class that matches some line text is no bail-out", () => {
   const source = grammar({
-    repository: String.raw`SymbolCloser:
-  begin: "[(]"
-  end: ([^\w\s])
+    repository: `SymbolCloser:
+  begin: '[(]'
+  end: '[^\\w\\s]'
 AnyNonSpace:
-  begin: "[(]"
-  end: (?=\S)`,
+  begin: '[(]'
+  stopBefore: \\S`,
   });
-  assert.deepEqual(lines(source), [5]);
-});
-
-test("nested and variable wrappers do not hide a BEAT alternative", () => {
-  const source = grammar({
-    variables: "BEAT: (?:^(?:scene|branch)[ ])\n_STOP_: (?:(?={{BEAT}})|([a-z]+))",
-    repository: `DoubleWrapped:
-  begin: "[(]"
-  end: (?:(?:(?={{BEAT}})|([a-z]+)))
-Named:
-  begin: "[(]"
-  end: ({{_STOP_}})`,
-  });
-  assert.deepEqual(lines(source), []);
+  assert.deepEqual(open(source), ["SymbolCloser"]);
 });
 
 test("alternatives may share the line-end check between them", () => {
   const source = grammar({
-    repository: String.raw`SplitLookbehind:
-  begin: "[(]"
-  end: (?<=\w)$|(?<=\W)$
+    repository: `SplitLookbehind:
+  begin: '[(]'
+  stopBefore: ['(?<=\\w)$', '(?<=\\W)$']
 WordOnly:
-  begin: "[(]"
-  end: (?<=\w)[)]|(?<=\W)[)]`,
+  begin: '[(]'
+  end: ['(?<=\\w)[)]', '(?<=\\W)[)]']`,
   });
-  assert.deepEqual(lines(source), [8]);
-});
-
-test("BEAT inside a shared lookahead, after a prefix or in a named group counts", () => {
-  const source = grammar({
-    variables:
-      "BEAT: (?:^(?:scene|branch)[ ])\nWS: (?:[ ])\nSTOPS: (?:{{BEAT}}|[a-z]+)",
-    repository: `SharedLookahead:
-  begin: "[(]"
-  end: (?={{BEAT}}|[a-z]+)
-Prefixed:
-  begin: "[(]"
-  end: ({{WS}}*)(?:(?={{BEAT}})|([a-z]+))
-Named:
-  begin: "[(]"
-  end: (?<stop>(?={{BEAT}})|([a-z]+))
-ThroughVariable:
-  begin: "[(]"
-  end: (?={{STOPS}})
-OneKeywordOnly:
-  begin: "[(]"
-  end: (?={{BEAT}})(?!branch)|([)])`,
-  });
-  assert.deepEqual(lines(source), [21]);
+  assert.deepEqual(open(source), ["WordOnly"]);
 });
 
 test("each newline form counts as a line end", () => {
   const source = grammar({
-    repository: String.raw`CrLf:
-  begin: "[(]"
-  end: (?=\r\n)|([)])
+    repository: `CrLf:
+  begin: '[(]'
+  end: '[)]'
+  stopBefore: \\r\\n
 Cr:
-  begin: "[(]"
-  end: (?=\r)|([)])`,
+  begin: '[(]'
+  end: '[)]'
+  stopBefore: \\r`,
   });
-  assert.deepEqual(lines(source), []);
+  assert.deepEqual(open(source), []);
 });

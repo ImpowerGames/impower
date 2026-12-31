@@ -12,7 +12,19 @@ import {
   type RustVmOptions,
 } from "../../src/rust-vm/RustVm";
 import { decodeCalled, decodeRun, encodeValues } from "../../src/rust-vm/wire";
-import type { CreateVm, Failed, Host, ProgramFailure, RunResult, Standing, Vm, VmReactive, VmSnapshots } from "../../src/vm";
+import type {
+  CreateVm,
+  Failed,
+  Host,
+  ProgramFailure,
+  RunResult,
+  Standing,
+  Vm,
+  VmReactive,
+  VmSearch,
+  VmSnapshots,
+  VmWriteTracking,
+} from "../../src/vm";
 import { BuiltProgram } from "../corpus/BuiltProgram";
 import { MAIN_FILE } from "../corpus/caseFormat";
 import { readCase, type CaseRef } from "../corpus/caseFiles";
@@ -116,6 +128,9 @@ const RUN_OPTIONS: readonly (keyof RustRunOptions)[] = [
   "recordBeatAddresses",
   "tunnelAtBase",
   "history",
+  "stopAtBeats",
+  "decisions",
+  "within",
 ];
 
 const surfaceOf =
@@ -126,12 +141,10 @@ const surfaceOf =
     if (!created.ok) {
       return created;
     }
-    const snapshots: VmSnapshots = created.vm;
-    const reactive: VmReactive = created.vm;
+    const groups: VmSnapshots & VmReactive & VmSearch & VmWriteTracking = created.vm;
     type Operations = "standing" | "stack" | "run" | "start" | "choose" | "end" | "reset" | "call" | "global" | "setGlobal" | "setEntry" | "variables";
     const vm: Pick<Vm, Operations> = {
-      ...snapshots,
-      ...reactive,
+      ...groups,
       standing: () => created.vm.standing(),
       stack: () => created.vm.stack(),
       choose: (index) => created.vm.choose(index),

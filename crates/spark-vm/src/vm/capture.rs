@@ -4,7 +4,7 @@
 //!
 //! Going back puts all of it into the story in place: every table, function and variable is the one it was, so an id that code outside the VM holds names the same one afterwards. What there was when the snapshot was taken holds what it held then, whether or not anything in the story reached it. What was made afterwards is no part of the snapshot, and what code outside the VM still holds of it stays as it is. A field of the host's is in every version of its table, so no way back undoes one.
 //!
-//! What belongs to one operation, as its warnings and its count of draws do, is in no snapshot, since none is running when one is taken. Neither are the tables the library is read as, which never change, the numbers that text names tables by, which are no part of the story, and the caller's holds on tables and functions.
+//! What belongs to one operation, as its warnings and its count of draws do, is in no snapshot, since none is running when one is taken. Neither are the tables the library is read as, which never change, the numbers that text names tables by, which are no part of the story, and what is the caller's: its holds on tables and functions, the verdicts it gave and the summary of what the story wrote.
 
 use alloc::string::String;
 use alloc::sync::Arc;
@@ -15,7 +15,7 @@ use spark_program::{Address, Program, SequenceId};
 use super::choice::Choices;
 use super::count::{Counts, KeptCounts};
 use super::define::WaitingDefinitions;
-use super::flow::Position;
+use super::flow::{Position, executes};
 use super::frame::Frames;
 use super::globals::{Globals, KeptGlobals};
 use super::land::flow_symbol;
@@ -24,7 +24,7 @@ use super::random::Random;
 use super::step::Stop;
 use super::thread::Threads;
 use super::{Story, Vm};
-use crate::heap::{Heap, Kept, Marker, Trace};
+use crate::heap::{Digest, Digester, Heap, Kept, Marker, Trace};
 use crate::host::Host;
 use crate::snapshot::{
     BeatRecord, History, LoadSnapshotError, Placement, RestoreError, SnapshotId, SnapshotKind,
@@ -61,6 +61,43 @@ impl Place {
     }
 }
 
+impl Digest for Captured {
+    fn digest(&self, to: &mut Digester<'_, '_>) {
+        let Place {
+            stack,
+            line,
+            random,
+            frames,
+            threads,
+            choices,
+            position,
+            previous,
+            last_sequence,
+            paused,
+            waiting,
+        } = &self.place;
+        to.number(u64::from(self.program.id()));
+        to.list(stack.iter(), |to, value| to.value(*value));
+        line.digest(to);
+        let (seed, drawn) = random.state();
+        to.number(seed.cast_unsigned());
+        to.number(u64::from(drawn));
+        frames.digest(to);
+        threads.digest(to);
+        choices.digest(to);
+        to.option(*position, |to, position| position.digest(to));
+        to.flag(*paused);
+        waiting.digest(to);
+        let executes = position.is_some_and(|position| executes(&self.program, position));
+        to.option((!executes).then_some(()), |to, ()| {
+            to.option(*previous, Digester::address);
+            to.option(*last_sequence, |to, sequence| {
+                to.number(u64::from(sequence.get()));
+            });
+        });
+    }
+}
+
 impl Trace for Place {
     fn trace(&self, marker: &mut Marker<'_>) {
         self.stack.trace(marker);
@@ -78,9 +115,9 @@ pub(super) struct Captured {
     /// The program whose positions and counts it holds.
     program: Arc<Program>,
     place: Place,
-    counts: KeptCounts,
-    globals: KeptGlobals,
-    objects: Kept,
+    pub(super) counts: KeptCounts,
+    pub(super) globals: KeptGlobals,
+    pub(super) objects: Kept,
 }
 
 impl Captured {
@@ -381,6 +418,7 @@ impl Story {
 
     /// Puts everything that `snapshot` holds back into the story, which was captured in the program it plays.
     fn go_back(&mut self, snapshot: SnapshotId) {
+        self.settle_writes();
         self.end_threads();
         self.settle_written_cells();
         let chain = self.snapshots.chain(snapshot);
@@ -423,6 +461,7 @@ impl Story {
         self.paused = paused;
         self.definitions.wait_again(waiting);
         self.untouched = false;
+        self.note_gone_back();
         self.stand_at(snapshot);
     }
 
@@ -481,6 +520,7 @@ impl Story {
                     ..base
                 });
             }
+            self.digests.forget(freed.snapshot);
             self.heap.let_go(&captured.objects);
         }
     }
@@ -510,13 +550,27 @@ impl Story {
         self.let_go_of_freed();
     }
 
-    /// Notes that a run stopped for `stop`. A line that ended and a story that did are recorded as the points they are, where the run records. The start of a beat that ends in a menu stays, and stands for the menu.
+    /// Notes that a run stopped for `stop`. A line that ended and a story that did are recorded as the points they are, where the run records. A menu was recorded when the run came to it, and any other stop is inside a beat.
     pub(super) fn rest(&mut self, history: History, stop: &Stop) {
         match stop {
-            Stop::Beat { .. } | Stop::Ended { .. } => self.history.end_start(&mut self.snapshots),
-            Stop::Choices { .. } => {}
-            Stop::StepLimit | Stop::DepthLimit => return,
+            Stop::Beat { .. } | Stop::Ended { .. } => self.end_beat(history),
+            Stop::Choices { .. }
+            | Stop::Chose { .. }
+            | Stop::StepLimit
+            | Stop::DepthLimit
+            | Stop::Decision { .. }
+            | Stop::Left { .. } => {}
         }
+    }
+
+    /// Notes that the story ended a line or itself, which is recorded as the point it is, where the run records.
+    pub(super) fn end_beat(&mut self, history: History) {
+        self.history.end_start(&mut self.snapshots);
+        self.record_end(history);
+    }
+
+    /// Records the point the story stands at, where the run records and no start of a beat stands for it. The start of a beat that ends in a menu stays, and stands for the menu.
+    pub(super) fn record_end(&mut self, history: History) {
         if history == History::Record && self.history.start().is_none() {
             let end = self.capture(SnapshotKind::Delta);
             self.history
@@ -562,7 +616,7 @@ impl Story {
 }
 
 /// What each of `snapshots` captured, in their order.
-fn captured_in<'story>(
+pub(super) fn captured_in<'story>(
     held: &'story Snapshots<Captured>,
     snapshots: &[SnapshotId],
 ) -> Vec<&'story Captured> {
@@ -587,7 +641,7 @@ fn go_back_with(
 }
 
 /// One part of each of `captured`, in their order.
-fn each<'captured, T>(
+pub(super) fn each<'captured, T>(
     captured: &[&'captured Captured],
     part: fn(&'captured Captured) -> &'captured T,
 ) -> Vec<&'captured T> {
@@ -695,7 +749,7 @@ mod tests {
         vm.run(&options).stop
     }
 
-    fn steps(steps: u64) -> RunOptions {
+    fn steps(steps: u64) -> RunOptions<'static> {
         RunOptions {
             steps: Some(steps),
             ..RunOptions::default()
