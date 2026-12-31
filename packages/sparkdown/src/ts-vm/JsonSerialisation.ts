@@ -25,6 +25,7 @@ import { throwNullException } from "./NullException";
 import { SimpleJson } from "./SimpleJson";
 import { namingTable } from "./NamedDefinitions";
 import { completeOldChanges } from "./StdLib";
+import { libraryTable, libraryTableName } from "./libraryTables";
 import { blockFields, blockMetaAt, blockOrigin, blockPlace, definitionNamedBy, isBlock, isBlockAt, isEndedBlock, noteEndedBlock } from "./definitionBlocks";
 import { storedFieldNames } from "./storedFields";
 import { stdLibMarker, stdLibMarkerName } from "./StdLibMarker";
@@ -690,6 +691,17 @@ export class JsonSerialisation {
       writer.WriteObjectEnd();
       return;
     }
+    const library = libraryTableName(objVal);
+    if (library !== null) {
+      writer.WriteObjectStart();
+      writer.WritePropertyStart("obj");
+      writer.WriteObjectStart();
+      writer.WriteObjectEnd();
+      writer.WritePropertyEnd();
+      writer.WriteProperty("library", library);
+      writer.WriteObjectEnd();
+      return;
+    }
     if (objVal) {
       const map = objVal.value as Map<string, AbstractValue> | null;
       const memo = JsonSerialisation.writerObjectMemo(writer);
@@ -999,6 +1011,12 @@ export class JsonSerialisation {
 
       if (obj["stdfn"] !== undefined) {
         return stdLibMarker(String(obj["stdfn"]));
+      }
+
+      if (obj["library"] !== undefined) {
+        const library = libraryTable(String(obj["library"]));
+        if (obj["objid"] !== undefined) this._loadSessionObjectsById.set(parseInt(obj["objid"]), library);
+        return library;
       }
 
       if (obj["objref"] !== undefined) {

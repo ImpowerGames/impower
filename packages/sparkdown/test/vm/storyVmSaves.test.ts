@@ -188,6 +188,27 @@ describe("the story VM's save operations over ProgramStory", () => {
   });
 });
 
+describe("a save of the Rust VM that holds a library as a value", () => {
+  test("gives the library's functions and constants under the variable, and is saved again as the library", () => {
+    const { vm } = vmOf(
+      script("store m = nil", "store n = nil", "scene start", "  One.", "  Two {m.floor(2.5)} {m.pi > 3} {m == n}.", "  Three.", "end"),
+    );
+    vm.run();
+    const saved = vm.toSave("");
+    if (!saved.ok) throw new Error("no save");
+    const held = saved.save.replace('"m":"nil","n":"nil"', '"m":{"objid":901,"obj":{},"library":"math"},"n":{"objref":901}');
+    expect(held).not.toBe(saved.save);
+
+    expect(vm.loadSave(held).ok).toBe(true);
+    const again = vm.toSave("");
+    if (!again.ok) throw new Error("no save");
+    expect(vm.run().stop).toMatchObject({ beat: { parts: [{ text: "Two 2 true true.\n" }] } });
+    expect(again.save).toContain('"m":{"obj":{},"library":"math"}');
+    expect(vm.loadSave(again.save).ok).toBe(true);
+    expect(vm.run().stop).toMatchObject({ beat: { parts: [{ text: "Two 2 true true.\n" }] } });
+  });
+});
+
 describe("a save's function value that names nothing in the loaded program", () => {
   const SCENE = ["scene start", "  Beat 1.", "  Beat 2.", "end"];
 

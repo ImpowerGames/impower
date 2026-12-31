@@ -1,23 +1,22 @@
 import { beforeAll, describe, expect, test } from "vitest";
-import type { CreateVm, Failed, Host, PackedProgram, SaveHeader, SnapshotId, Vm, VmOptions } from "../../src/vm";
+import type { CreateVm, Failed, Host, PackedProgram, RunResult, SaveHeader, SnapshotId, Vm, VmOptions } from "../../src/vm";
 import { BuiltProgram } from "../corpus/BuiltProgram";
-import { readCase, type CaseRef } from "../corpus/caseFiles";
-import { MAIN_FILE, type CorpusCase, type Step } from "../corpus/caseFormat";
+import { readCase, readExemptions, type CaseRef } from "../corpus/caseFiles";
+import { caseIdOf, MAIN_FILE, type CorpusCase, type Step } from "../corpus/caseFormat";
 import { CORPUS_HOST } from "../corpus/CasePlayer";
 import { CaseProgram } from "../corpus/CaseProgram";
 import { CORPUS_ROOT } from "../corpus/corpusRoot";
 import { replayCase } from "../corpus/replayCase";
 import { createVmUnderTest } from "../vmUnderTest";
-import { buildFolder, LISTED, loadRustVm, SKIPPED, surfaceOf, WASM_DIR } from "./rustVmUnderTest";
+import { buildFolder, LISTED, loadRustVm, packedProgram, SKIPPED, surfaceOf, WASM_DIR } from "./rustVmUnderTest";
 
 const SAVE_STEPS: ReadonlySet<Step["op"]> = new Set(["toSave", "toSaveAt", "canSaveAt", "loadSave"]);
 
 const PLAYED_ON = 24;
 
-const SHOWN_BY_ONE_VM: ReadonlySet<string> = new Set([
-  "trailing-only-glue/carries-a-caption-s-own-waiting-line-end-2",
-  "trailing-only-glue/carries-what-showed-after-it-through-a-save",
-]);
+const BETWEEN_PROGRAMS = Number(process.env["SAVES_ACROSS_EVERY"] ?? 60);
+
+const LINES = 6;
 
 const ONE_SNAPSHOT: ReadonlySet<string> = new Set([
   "canRestore",
@@ -41,6 +40,53 @@ const SAVED_BY_ROW = [
   "  First.",
   "  & seen = named[tostring(1)] .. \" \" .. named[1] .. \" \" .. named[true] .. \" \" .. (keyed[named] or \"none\")",
   "  {seen}",
+  "end",
+  "",
+].join("\n");
+
+const WALKS = [
+  "define item { store weight = 1 }",
+  "define item.axe { weight = 3 }",
+  "define item.bow { weight = 2 }",
+  "",
+  "scene start",
+  "  for name, member in instances(item) do",
+  "    {name} {member.weight}.",
+  "  end",
+  "  for place, member in iinstances(item) do",
+  "    {place} {member.weight}.",
+  "  end",
+  "  for place, code in utf8.codes(\"hi!\") do",
+  "    {place} {code}.",
+  "  end",
+  "  for word in string.gmatch(\"é one two\", \"%S+\") do",
+  "    Word {word}.",
+  "  end",
+  "  & item.axe.weight = 8",
+  "  & made = new item.axe()",
+  "  & made.weight = 9",
+  "  Made {made.weight} {item.axe.weight}.",
+  "  Then {made.weight} {item.axe.weight} {item.bow.weight}.",
+  "end",
+  "",
+].join("\n");
+
+const INSIDE = [
+  "store same = false",
+  "",
+  "function make(n)",
+  "  return function()",
+  "    display(\"Inside \" .. n .. \".\")",
+  "    same = debug.info(1, \"f\") == inside",
+  "  end",
+  "end",
+  "",
+  "store inside = make(1)",
+  "",
+  "scene start",
+  "  Before.",
+  "  & inside()",
+  "  After {same}.",
   "end",
   "",
 ].join("\n");
@@ -122,11 +168,11 @@ const exchange =
     return { ...created, vm: exchanging(created.vm, writer, (save) => saves.push({ program, options, save })) };
   };
 
-const playedOn = (create: CreateVm, { program, options, save }: WrittenSave) => {
+const playedOn = (create: CreateVm, { program, options, save }: WrittenSave, runCount = PLAYED_ON) => {
   const vm = vmOf(create(program, CORPUS_HOST, options));
   const loaded = vm.loadSave(save);
   const history = vm.history().map(({ snapshot: _snapshot, ...record }) => record);
-  const runs = Array.from({ length: PLAYED_ON }, () => {
+  const runs = Array.from({ length: runCount }, () => {
     const { stop, diagnostics, standing } = vm.run({ steps: 100_000 });
     if (stop.kind === "choices") {
       vm.choose(stop.choices.length - 1);
@@ -134,6 +180,19 @@ const playedOn = (create: CreateVm, { program, options, save }: WrittenSave) => 
     return { stop, diagnostics, standing };
   });
   return { loaded, history, runs };
+};
+
+const takeStep = (vm: Vm): RunResult["stop"] => {
+  const { stop } = vm.run({ steps: 100_000 });
+  if (stop.kind === "choices") {
+    vm.choose(stop.choices.length - 1);
+  }
+  return stop;
+};
+
+const saveOf = (vm: Vm): string | null => {
+  const saved = vm.toSave("");
+  return saved.ok ? saved.save : null;
 };
 
 const headerOf = (vm: Vm, save: string): SaveHeader => {
@@ -172,10 +231,6 @@ describe.skipIf(!WASM_DIR)(
           byTheTypescriptVm.forEach((save, index) => {
             const byRust = byTheRustVm[index]!;
             const inTypescript = playedOn(createVmUnderTest, save);
-            if (SHOWN_BY_ONE_VM.has(`${area}/${corpusCase.name}`)) {
-              expect(playedOn(createRustVm, byRust), corpusCase.name).not.toEqual(inTypescript);
-              return;
-            }
             expect(playedOn(createRustVm, save), corpusCase.name).toEqual(inTypescript);
             expect(playedOn(createVmUnderTest, byRust), corpusCase.name).toEqual(inTypescript);
             expect(playedOn(createRustVm, byRust), corpusCase.name).toEqual(inTypescript);
@@ -184,6 +239,56 @@ describe.skipIf(!WASM_DIR)(
       },
       600_000,
     );
+
+    const goesOnAlike = (program: PackedProgram, lines: number, name: string): number => {
+      const [rust, typescript] = [createRustVm, createVmUnderTest].map((create) => vmOf(create(program, CORPUS_HOST)));
+      const saves: [string | null, string | null][] = [];
+      for (let line = 0; line < lines; line += 1) {
+        saves.push([saveOf(rust!), saveOf(typescript!)]);
+        takeStep(rust!);
+        takeStep(typescript!);
+      }
+      saves.forEach(([byRust, byTypescript], line) => {
+        expect(byRust === null, `${name}, line ${line}`).toBe(byTypescript === null);
+        if (byRust === null || byTypescript === null) {
+          return;
+        }
+        const written = (save: string): WrittenSave => ({ program, options: undefined, save });
+        const expected = playedOn(createVmUnderTest, written(byTypescript), 3);
+        expect(playedOn(createRustVm, written(byTypescript), 3), `${name}, line ${line}, by the TypeScript VM in the Rust VM`).toEqual(expected);
+        expect(playedOn(createVmUnderTest, written(byRust), 3), `${name}, line ${line}, by the Rust VM in the TypeScript VM`).toEqual(expected);
+        expect(playedOn(createRustVm, written(byRust), 3), `${name}, line ${line}, by the Rust VM in the Rust VM`).toEqual(expected);
+      });
+      return saves.length;
+    };
+
+    test("a save written between any two lines of a program of the corpus goes on alike in both VMs, whichever wrote it", () => {
+      const exempted = readExemptions(CORPUS_ROOT);
+      const cases = [...LISTED].flatMap(([area, names]) => names.map((name): CaseRef => ({ area, name })));
+      const listed = cases.filter((ref) => !exempted.has(caseIdOf(ref)));
+      let saves = 0;
+      for (const ref of listed.filter((_, index) => index % BETWEEN_PROGRAMS === 0)) {
+        saves += goesOnAlike(packedProgram(ref), LINES, `${ref.area}/${ref.name}`);
+      }
+
+      expect(saves).toBeGreaterThan(500);
+    }, 1_800_000);
+
+    test("a save written inside a loop over definitions or characters goes on alike in both VMs, and keeps what a definition and an instance store", () => {
+      const program = new CaseProgram(new Map([[MAIN_FILE, WALKS]])).whole;
+      const vm = vmOf(createRustVm(program, CORPUS_HOST));
+      const shown = Array.from({ length: 12 }, () => {
+        const stop = takeStep(vm);
+        return stop.kind === "beat" ? stop.beat.parts.map((part) => ("text" in part ? part.text : "")).join("") : stop.kind;
+      });
+
+      expect(shown).toEqual([
+        ...["axe 3.\n", "bow 2.\n", "1 3.\n", "2 2.\n", "1 104.\n", "2 105.\n", "3 33.\n"],
+        ...["Word é.\n", "Word one.\n", "Word two.\n"],
+        ...["Made 9 8.\n", "Then 9 8 2.\n"],
+      ]);
+      expect(goesOnAlike(program, 13, "the walks")).toBe(13);
+    });
 
     test("a save of the Rust VM names the same format and engine as one of the TypeScript VM", () => {
       const program = new CaseProgram(new Map([[MAIN_FILE, "scene start\n  Hi.\nend\n"]])).whole;
@@ -213,6 +318,19 @@ describe.skipIf(!WASM_DIR)(
       expect(next).toMatchObject({ beat: { parts: [{ kind: "text", text: "text number yes by table\n" }] } });
       expect(again.runs[0]!.stop).toEqual(next);
       expect(playedOn(createVmUnderTest, { program, options: undefined, save: saved.save }).loaded.ok).toBe(true);
+    });
+
+    test("a save of the Rust VM written inside a function keeps the closure it was called through", () => {
+      const program = new CaseProgram(new Map([[MAIN_FILE, INSIDE]])).whole;
+      const vm = vmOf(createRustVm(program, CORPUS_HOST));
+      vm.run();
+      const inside = vm.run().stop;
+      const save = saveOf(vm);
+      const after = vm.run().stop;
+
+      expect(inside).toMatchObject({ beat: { parts: [{ text: "Inside 1.\n" }] } });
+      expect(after).toMatchObject({ beat: { parts: [{ text: "After true.\n" }] } });
+      expect(playedOn(createRustVm, { program, options: undefined, save: save! }).runs[0]!.stop).toEqual(after);
     });
 
     test("a text that is no save, a save of a later format and a save with no place are refused as the TypeScript VM refuses them", () => {

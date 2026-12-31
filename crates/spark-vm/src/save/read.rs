@@ -35,6 +35,9 @@ use crate::vm::{
     TextKind, Visits,
 };
 
+/// The names that the compiler gives the hidden locals of a `for` loop: its iterator, its state and the key it came to last.
+const LOOP_LOCALS: [&[u8]; 3] = [b"__forIn_iter$", b"__forIn_state$", b"__forIn_ctrl$"];
+
 /// How many values can be held inside each other where the inner one has to be made before the outer one, as in a multiple value.
 const MOST_HELD: usize = 64;
 
@@ -306,7 +309,11 @@ impl<'save> Reader<'save> {
         let globals = self.globals(beat, heap)?;
         for token in items_of(beat, "tables") {
             let id = token.member("objid").and_then(Json::whole);
-            if let Some(Value::Table(table)) = id.and_then(|id| self.objects.get(&id)).copied()
+            let object = id.and_then(|id| self.objects.get(&id)).copied();
+            if let Some(Value::Iterator(iterator)) = object.filter(|_| !self.is_typed) {
+                move_iterator(iterator, token, heap)?;
+            }
+            if let Some(Value::Table(table)) = object
                 && !self.is_constant(Reached::Table(table))
                 && table != self.to.globals_table
             {
@@ -529,7 +536,7 @@ impl<'save> Reader<'save> {
         }
     }
 
-    /// The call stack that `holder` holds, whose newest frame stands at `top`.
+    /// The call stack that `holder` holds, whose newest frame stands at `top`. The other VM can have several cells for one local, as after a choice whose thread was forked twice, and each finds the local by its name. Here the first is the local's, and each of the others refers to it.
     fn frames(
         &mut self,
         holder: Json<'save>,
@@ -575,7 +582,10 @@ impl<'save> Reader<'save> {
                         continue;
                     };
                     if is_open {
-                        local.open = Some(cell);
+                        let own = *local.open.get_or_insert(cell);
+                        if own != cell {
+                            heap.set_cell(cell, Value::VarPtr(own));
+                        }
                     } else {
                         local.borrowed.push(cell);
                     }
@@ -1144,10 +1154,7 @@ impl<'save> Reader<'save> {
         if step == CODES_STEP {
             let input = state.member("__utf8codes_input").ok_or_else(damaged)?;
             let input = self.value(input, heap, held.saturating_add(1))?;
-            let place = content
-                .member("__builtin_iter_cursor")
-                .and_then(Json::number);
-            let place = Value::Number(place.unwrap_or(0.0));
+            let place = place_table(cursor_of(content), heap)?;
             let iterator = NativeIterator::new(function, Vec::from([input, place]));
             return Ok(Value::Iterator(heap.new_iterator(iterator)));
         }
@@ -1159,11 +1166,8 @@ impl<'save> Reader<'save> {
         let Some(Value::String(subject)) = strings.first() else {
             return Err(damaged());
         };
-        let passed = content
-            .member("__builtin_iter_cursor")
-            .and_then(Json::index);
         let subject = heap.string(*subject).unwrap_or_default();
-        let passed = bytes_before(subject, passed.unwrap_or(0));
+        let passed = bytes_before(subject, cursor_of(content));
         strings.push(place_table(passed, heap)?);
         let iterator = NativeIterator::new(function, strings);
         Ok(Value::Iterator(heap.new_iterator(iterator)))
@@ -1371,66 +1375,83 @@ impl<'save> Reader<'save> {
         let walks = [PAIRS_STEP, "next"].map(|name| self.to.library.find(name.as_bytes()));
         let codes = self.to.library.find(CODES_STEP.as_bytes());
         for scope in stacks.flatten().flat_map(|frame| &mut frame.scopes) {
-            for place in 0..scope.len() {
-                let Some((iterator, state, control)) = loop_at(scope, place, heap) else {
-                    continue;
-                };
-                if let Value::Iterator(iterator) = iterator {
-                    if let Some(codes) = codes {
-                        resume_codes(codes, iterator, scope, place, heap);
-                    }
-                    continue;
-                }
-                let (Value::Builtin(walk), Value::Table(table)) = (iterator, state) else {
-                    continue;
-                };
-                if !walks.contains(&Some(walk)) {
-                    continue;
-                }
-                let keys = heap.table(table).into_iter().flat_map(Table::entries);
-                let keys: Vec<Value> = keys.map(|(key, _)| key).collect();
-                let reached = keys.iter().position(|key| *key == control);
-                let next = match (control, reached) {
-                    (Value::Nil, _) => 1,
-                    (_, Some(reached)) => reached.saturating_add(2),
-                    (_, None) => keys.len().saturating_add(1),
-                };
-                let mut state = Vec::from([place_table(next, heap)?]);
-                state.extend(keys);
-                let iterator = NativeIterator::new(self.step(LOOP_STEP)?, state);
-                let iterator = Value::Iterator(heap.new_iterator(iterator));
-                if let Some(local) = scope.get_mut(place) {
-                    local.value = iterator;
-                }
+            let Some(places) = loop_in(scope, heap) else {
+                continue;
+            };
+            let held = places.map(|place| scope.get(place).map_or(Value::Nil, |local| local.value));
+            let [iterator, state, control] = held;
+            if let (Value::Iterator(iterator), Some(codes)) = (iterator, codes) {
+                resume_codes(codes, iterator, scope, places, heap);
+            }
+            let (Value::Builtin(walk), Value::Table(table)) = (iterator, state) else {
+                continue;
+            };
+            if !walks.contains(&Some(walk)) {
+                continue;
+            }
+            let entries = heap.block_fields(table).into_iter();
+            let entries = entries.filter(|(_, value)| !value.is_nil());
+            let keys: Vec<Value> = entries.map(|(key, _)| key).collect();
+            let control = control.or_nil();
+            let reached = keys.iter().position(|key| *key == control);
+            let next = match (control, reached) {
+                (Value::Nil, _) => 1,
+                (_, Some(reached)) => reached.saturating_add(2),
+                (_, None) => keys.len().saturating_add(1),
+            };
+            let mut state = Vec::from([place_table(next, heap)?]);
+            state.extend(keys);
+            let iterator = NativeIterator::new(self.step(LOOP_STEP)?, state);
+            let iterator = Value::Iterator(heap.new_iterator(iterator));
+            if let Some(local) = places.first().and_then(|place| scope.get_mut(*place)) {
+                local.value = iterator;
             }
         }
         Ok(())
     }
 }
 
-/// Has the loop whose iterator is the local at `place` of `scope` go on through the characters of a string, where the iterator `iterator` is one of `step` that holds the string and the place it came to: the loop gives the step both.
+/// How far the iterator of the other VM's whose fields are `content` has come.
+fn cursor_of(content: Json<'_>) -> usize {
+    let cursor = content.member("__builtin_iter_cursor");
+    cursor.and_then(Json::index).unwrap_or(0)
+}
+
+/// Moves `iterator` to where `token` says it stands since the beat before. An iterator of the other VM's keeps its place among its own fields, and one of this VM's in the last value of its state.
+fn move_iterator(iterator: IteratorId, token: Json<'_>, heap: &mut Heap) -> Result<(), ReadError> {
+    let content = token.member("obj").ok_or_else(damaged)?;
+    let state = heap.iterator(iterator).map(NativeIterator::state);
+    let Some([Value::String(text), .., Value::Table(kept)]) = state else {
+        return Ok(());
+    };
+    let (text, kept) = (*text, *kept);
+    let is_of_units = content.member("__builtin_iter").and_then(Json::text) == Some(b"^gmatch");
+    let cursor = cursor_of(content);
+    let place = if is_of_units {
+        bytes_before(heap.string(text).unwrap_or_default(), cursor)
+    } else {
+        cursor
+    };
+    heap.replace_table(kept, table_of_place(place)?);
+    Ok(())
+}
+
+/// Has the loop whose hidden locals are at `places` of `scope` go on through the characters of a string, where the iterator `iterator` is one of `step` that holds the string and the place it came to: the loop gives the step both.
 fn resume_codes(
     step: BuiltinId,
     iterator: IteratorId,
     scope: &mut [LoadedLocal],
-    place: usize,
+    places: [usize; 3],
     heap: &Heap,
 ) {
-    let Some(held) = heap.iterator(iterator).filter(|held| held.step() == step) else {
+    let held = heap.iterator(iterator).filter(|held| held.step() == step);
+    let Some([text, reached]) = held.map(NativeIterator::state) else {
         return;
     };
-    let ([text, reached], Some(state), Some(control)) = (
-        held.state(),
-        loop_local(scope, place, b"_state", heap),
-        loop_local(scope, place, b"_ctrl", heap),
-    ) else {
-        return;
-    };
-    for (place, value) in [
-        (place, Value::Builtin(step)),
-        (state, *text),
-        (control, *reached),
-    ] {
+    let reached = reached.as_table().and_then(|reached| heap.table(reached));
+    let reached = reached.map_or(Value::Nil, |reached| reached.get(Value::Number(1.0)));
+    let values = [Value::Builtin(step), *text, reached];
+    for (place, value) in places.into_iter().zip(values) {
         if let Some(local) = scope.get_mut(place) {
             local.value = value;
         }
@@ -1544,10 +1565,15 @@ fn bytes_before(text: &[u8], units: usize) -> usize {
 
 /// A table in which an iterator keeps its place, at `place`.
 fn place_table(place: usize, heap: &mut Heap) -> Result<Value, ReadError> {
+    Ok(Value::Table(heap.new_table(table_of_place(place)?)))
+}
+
+/// A table that holds `place` under 1.
+fn table_of_place(place: usize) -> Result<Table, ReadError> {
     let mut table = Table::with_capacity(1, 0).map_err(|_| ReadError::from(NoMemory))?;
     let set = table.set(Value::Number(1.0), Value::Number(place as f64));
     set.map_err(|_| ReadError::from(NoMemory))?;
-    Ok(Value::Table(heap.new_table(table)))
+    Ok(table)
 }
 
 /// The local `name` of the scope `scope`, or of the innermost scope that has one where that has none.
@@ -1564,25 +1590,14 @@ fn named_in(
     locals.find(|local| local.name == name)
 }
 
-/// What the three hidden locals of a `for` loop hold where the first of them is the local at `place` of `scope`: the iterator, its state and the key it came to last.
-fn loop_at(scope: &[LoadedLocal], place: usize, heap: &Heap) -> Option<(Value, Value, Value)> {
-    let iterator = scope.get(place)?.value;
-    let held = |suffix: &[u8]| {
-        let local = scope.get(loop_local(scope, place, suffix, heap)?)?;
-        Some(local.value)
+/// The places in `scope` of the three hidden locals of a `for` loop: the iterator, its state and the key it came to last.
+fn loop_in(scope: &[LoadedLocal], heap: &Heap) -> Option<[usize; 3]> {
+    let place = |name: &[u8]| {
+        let name = heap.find(name)?;
+        scope.iter().position(|local| local.name == name)
     };
-    Some((iterator, held(b"_state")?, held(b"_ctrl")?.or_nil()))
-}
-
-/// The place in `scope` of the local that the loop whose iterator is the local at `place` keeps under a name that ends in `suffix`.
-fn loop_local(scope: &[LoadedLocal], place: usize, suffix: &[u8], heap: &Heap) -> Option<usize> {
-    let name = heap.string(scope.get(place)?.name)?;
-    let stem = name.strip_suffix(b"_iter")?;
-    if !stem.starts_with(b"__forIn_") {
-        return None;
-    }
-    let name = heap.find(&[stem, suffix].concat())?;
-    scope.iter().position(|local| local.name == name)
+    let [iterator, state, control] = LOOP_LOCALS;
+    Some([place(iterator)?, place(state)?, place(control)?])
 }
 
 /// The plain value that `value` writes, which nests `levels` lists and maps at the most.
