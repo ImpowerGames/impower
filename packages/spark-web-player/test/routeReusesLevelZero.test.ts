@@ -290,6 +290,49 @@ describe("a route search after an earlier one's level zero", () => {
     ).toHaveLength(1);
   }, 120_000);
 
+  test("runs level zero again after an edit moves a line that asks about an earlier pick below its menu", () => {
+    const asking = ["    if b > 0 then", "      Second target.", "    end"];
+    const above = ["  if flag then", "    Never."];
+    const between = [
+      "  end",
+      "  choose",
+      "    * (a) First pick",
+      "    * (b) Second pick",
+      "  end",
+      "  choose",
+      "    * Go on",
+      "  end",
+      "  if flag then",
+      "    First target.",
+    ];
+    const start = ["store flag = false", "store total = 0", "", "scene start", "  Opening."];
+    const lines = [...start, ...above, ...asking, ...between, "  end", "end", ""];
+    const after = [...start, ...above, ...between, ...asking, "  end", "end", ""];
+    const compiler = configure(lines);
+    const game = gameOf(compile(compiler));
+    scrub(game, lines, "First target");
+
+    compiler.updateDocument({
+      textDocument: { uri: URI, version: 2 },
+      contentChanges: [
+        {
+          range: {
+            start: { line: 0, character: 0 },
+            end: { line: lines.length - 1, character: 0 },
+          },
+          text: after.join("\n"),
+        },
+      ],
+    } as never);
+    const program = compile(compiler);
+    game.updateProgram(program);
+    const searched = scrub(game, after, "Second target");
+    expect(searched).toEqual(fresh(program, after, "Second target"));
+    expect(
+      searched.decisions.filter((d) => d.kind === "condition" && d.departs),
+    ).toHaveLength(1);
+  }, 120_000);
+
   test("runs level zero again after an edit to a line it ran", () => {
     const compiler = configure(SOURCE);
     const game = gameOf(compile(compiler));

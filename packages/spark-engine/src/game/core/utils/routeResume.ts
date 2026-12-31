@@ -9,6 +9,7 @@ import type {
 } from "@impower/sparkdown/src/program/ProgramRoot";
 import { chunkOfAddress } from "@impower/sparkdown/src/program/ProgramChunk";
 import { countReadsOf } from "@impower/sparkdown/src/program/countReadsOf";
+import { relocatesChunks } from "@impower/sparkdown/src/program/relocatesChunks";
 
 export const validAddressPrefixLength = (
   steps: ReadonlyArray<RouteStep>,
@@ -116,7 +117,8 @@ export const levelZeroHolds = (
   }
   if (
     work.forkSitesSkipped > 0 &&
-    readsCountsOf(chunks.emitted, after, work.chunks)
+    (readsCountsOf(chunks.emitted, after, work.chunks) ||
+      relocatesChunks(before, after))
   ) {
     return false;
   }
