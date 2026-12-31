@@ -118,7 +118,7 @@ export const wireScopes = ({ game, simulating }: UIHost, ui: UICollaborators): v
     trapped: (read) => bindings.trapped(read),
     tracked: (read) => bindings.tracked(read),
     elementPath: (el) => ui.elementTree.elementPath(el),
-    elements: (target) => ui.elementTree.textElements(target, "all"),
+    elements: (target) => ui.elementTree.textElements(target, "all", "keep"),
     mounted: () => !simulating(),
     layouts: () => ui.openShowings.reached,
   });
