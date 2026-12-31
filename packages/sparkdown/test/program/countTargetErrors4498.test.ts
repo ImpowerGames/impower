@@ -6,7 +6,7 @@ import {
   programSession,
   warningsOf,
 } from "./programHarness";
-import { isCoded } from "../reportText";
+import { coded, isCoded } from "../reportText";
 
 const scene = (...body: string[]) =>
   [
@@ -31,7 +31,7 @@ const nameIn = (text: string, name: string) => {
 };
 
 const missing = (call: string, name: string) =>
-  `\`${call}\` cannot find a scene, branch or label at \`-> ${name}\`.`;
+  coded("unknown-count-target", { call, target: `-> ${name}` });
 
 const CALLS = ["count.visits", "count.visited", "count.turns"] as const;
 
@@ -57,7 +57,7 @@ describe.each(CALLS)("a wrong target in %s is one error on its name (#4498)", (c
   test("an arrow before a variable", () => {
     const text = scene("local x = -> start", `local a = ${call}(-> x)`);
     expect(reported(text)).toEqual([
-      [nameIn(text, "x"), `\`x\` is a variable, so remove the \`->\` before it: \`${call}(x)\`.`],
+      [nameIn(text, "x"), coded("arrow-before-count-variable", { variable: "x", call })],
     ]);
   });
 
@@ -68,7 +68,7 @@ describe.each(CALLS)("a wrong target in %s is one error on its name (#4498)", (c
     const text = scene(...body);
     const { program } = compileScript(text);
     expect(placedErrorsOf(program)).toEqual([
-      [nameIn(text, "game"), `\`game\` is a variable, so remove the \`->\` before it: \`${call}(game)\`.`],
+      [nameIn(text, "game"), coded("arrow-before-count-variable", { variable: "game", call })],
     ]);
     expect(warningsOf(program).filter(([, message]) => isCoded(message, "divert-by-builtin-global"))).toEqual([]);
   });
@@ -104,7 +104,7 @@ describe.each(CALLS)("a wrong target in %s is one error on its name (#4498)", (c
       [nameIn(text, "nowhere"), "target not found: `-> nowhere`"],
       [
         placeOf(1, 12, call),
-        `\`${call}\` takes the scene, branch or label to check, written with \`->\` before its name, as in \`${call}(-> my_scene)\`.`,
+        coded("missing-count-target", { call }),
       ],
     ]);
   });

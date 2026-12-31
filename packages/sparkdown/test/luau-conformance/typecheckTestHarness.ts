@@ -49,6 +49,7 @@ import { diagnosticMessage } from "./diagnosticTestHarness";
 import type { OfficialDefinitionLoad, OfficialSession } from "./officialCheck";
 import { topLevelNodes } from "../../src/compiler/syntax/cstTraversal";
 import { wordedReportText } from "../reportText";
+import luauSyntaxEntries from "../../src/compiler/syntax/luauSyntax.diagnostics.ts";
 
 export type LuauMode = "strict" | "nonstrict" | "nocheck";
 
@@ -865,7 +866,7 @@ function syntaxDiagnosticsOf(
       if (message) report(from, to, message);
     });
   for (const d of compilerDiagnostics) {
-    if (d.code !== "SyntaxError" || !d.range) continue;
+    if ((d.code !== "SyntaxError" && !Object.hasOwn(luauSyntaxEntries, d.code ?? "")) || !d.range) continue;
     const { start, end } = d.range;
     found.push({
       line: start.line,

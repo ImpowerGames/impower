@@ -10,7 +10,8 @@ import {
   parseLayerName,
   resolveAttributes,
 } from "../../src/attributes";
-import { wordedCode, wordedText } from "../../src/compiler/diagnostics/wordedDiagnostics";
+import { wordedCode } from "../../src/compiler/diagnostics/wordedDiagnostics";
+import { coded, wordedReportText } from "../reportText";
 import { filterSVG } from "../../src/compiler/syntax/imageResolution";
 
 const portrait = `<svg xmlns="http://www.w3.org/2000/svg">
@@ -117,13 +118,11 @@ describe("portrait layer naming", () => {
   ])("diagnoses malformed name %s", (name) => {
     const parsed = parseLayerName(name);
     expect(parsed.conditions).toEqual([]);
-    expect(parsed.diagnostics.map((d) => wordedCode(d))).toEqual(["invalid-layer-name"]);
+    expect(parsed.diagnostics.map((d) => wordedCode(d))).toEqual([name.includes(".") ? "invalid-layer-condition" : "invalid-layer-label"]);
   });
 
   it("tells an invalid label to use underscores inside words", () => {
-    expect(parseLayerName("hand~right").diagnostics.map((d) => wordedText(d))[0]).toBe(
-      'Layer "hand~right" needs a plain name or group.option condition; use underscores inside words.',
-    );
+    expect(parseLayerName("hand~right").diagnostics.map((d) => wordedReportText(d))).toEqual([coded("invalid-layer-label", { layer: "hand~right" })]);
   });
 
   it("uses data-name ahead of id and normalizes Affinity and Inkscape labels", () => {
@@ -357,7 +356,7 @@ describe("portrait attributes", () => {
       { key: "down", name: "look.down default" },
     ]);
     expect(vocabulary.diagnostics.map((d) => ({ ...d, code: wordedCode(d) }))).toContainEqual(
-      expect.objectContaining({ code: "conflicting-defaults", group: "look" }),
+      expect.objectContaining({ code: "conflicting-folder-defaults", group: "look" }),
     );
     expect(evaluateAttributeVisibility(vocabulary, {}).visible).toEqual({
       up: true,
@@ -381,7 +380,7 @@ describe("portrait attributes", () => {
       evaluateAttributeVisibility(vocabulary, { arms: "phone_left" }).visible,
     ).toEqual({ hand: true, phone: true });
     expect(
-      vocabulary.diagnostics.some((d) => wordedCode(d) === "conflicting-defaults"),
+      vocabulary.diagnostics.some((d) => wordedCode(d) === "conflicting-folder-defaults"),
     ).toBe(false);
   });
 

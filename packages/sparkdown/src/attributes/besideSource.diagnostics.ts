@@ -7,7 +7,7 @@ export default defineDiagnostics({
   },
   "unnamed-layer-file": {
     severity: "warning",
-    text: "Layer file \"{{file}}\" has no name after its stacking number. Name the layer, as in {{picture}} blush.png or {{picture}} face.happy.png.",
+    text: "Layer file \"{{file}}\" has no name after its stacking number. Name the layer, as in {{file_plain}} or {{file_option}}.",
   },
   "unnumbered-layer": {
     severity: "warning",

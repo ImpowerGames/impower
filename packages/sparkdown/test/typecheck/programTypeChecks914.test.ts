@@ -4,6 +4,10 @@ import { ProgramTypeChecks, type ProgramTypeChecksOptions, type TypeCheckOutcome
 import { withTypeDiagnostics } from "../../src/typecheck/typeDiagnostics";
 import { newCompiler, URI } from "../analysis-backend/analysisSession";
 import { HeldAnalysis } from "./heldAnalysis";
+import entries from "../../src/typecheck/ProgramTypeChecks.diagnostics.ts";
+import { report } from "../../src/compiler/diagnostics/defineDiagnostics.ts";
+import { isTableCode } from "../compiler/tableCodes";
+import { coded, reportText } from "../reportText";
 
 const LIMIT = 240_000;
 const CHECK_DEADLINE = 60_000;
@@ -41,7 +45,7 @@ function edit(compiler: SparkdownCompiler, line: number, text: string) {
 const shown = (outcome: TypeCheckOutcome) =>
   "diagnostics" in outcome
     ? Object.values(outcome.diagnostics).flatMap((list) =>
-        list.map(({ range, code, message }) => `${range.start.line}:${range.start.character} ${code}: ${message}`),
+        list.map((d) => `${d.range.start.line}:${d.range.start.character} ${isTableCode(d.code) ? "" : `${d.code}: `}${reportText(d)}`),
       )
     : outcome.status;
 
@@ -56,7 +60,7 @@ const scene = (...lines: string[]) =>
   ["---", "typecheck: strict", "---", "scene start", ...lines.map((line) => `  ${line}`), "end", ""].join("\n");
 
 const MISMATCH = "4:20 TypeMismatch: Expected this to be 'number', but got 'string'";
-const TOO_SLOW = "0:0 TypecheckUnavailable: Types could not be checked, because the check took longer than 60 seconds";
+const TOO_SLOW = `0:0 ${coded("slow-type-check", { seconds: 60 })}`;
 
 describe("the type check of a program, apart from its compile (I-914)", () => {
   it("answers each compile with that program's warnings and types", async () => {
@@ -118,8 +122,8 @@ describe("the type check of a program, apart from its compile (I-914)", () => {
   it("says that the checker did not load, and loads it at the next compile", async () => {
     const { held, checks, compiler } = start(scene('local n: number = "text"'));
     held.refusal = "luau-analysis.wasm answered 404";
-    const failed = "Types could not be checked, because the type checker did not load: luau-analysis.wasm answered 404";
-    expect(shown(await checks.check(requestOf(compiler)))).toEqual([`0:0 TypecheckUnavailable: ${failed}`]);
+    const failed = report(entries["unloaded-type-checker"], { failure: "luau-analysis.wasm answered 404" }).message.value;
+    expect(shown(await checks.check(requestOf(compiler)))).toEqual([`0:0 ${coded("unloaded-type-checker", { failure: "luau-analysis.wasm answered 404" })}`]);
     expect(await checks.typeAt(at(1, 4, 8))).toEqual({ status: "unavailable", message: failed });
     held.refusal = undefined;
     expect(shown(await checks.check(requestOf(compiler)))).toEqual([MISMATCH]);

@@ -62,7 +62,7 @@ export const createBesideImageDefinitions = (
           unnamed.push({
             path: key,
             layer: "",
-            report: report(entries["unnamed-layer-file"], { file: leaf, picture: picture.name }),
+            report: report(entries["unnamed-layer-file"], { file: leaf, file_plain: `${picture.name} blush.png`, file_option: `${picture.name} face.happy.png` }),
           });
         }
       }

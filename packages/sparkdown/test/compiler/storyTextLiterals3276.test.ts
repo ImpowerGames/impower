@@ -71,7 +71,7 @@ describe("a story-text literal's markup is checked as a story line's is (I-3276)
     ["in a scene", "scene start\n  & local t = @`*a*\n  Hi.\nend\n"],
   ])("an unclosed literal %s is a syntax error", (_where, source) => {
     const messages = (compile(source).diagnostics?.[URI] ?? []).map(messageOf);
-    expect(messages).toContain("Malformed story text; did you forget to add a '`'?");
+    expect(messages).toContain(coded("unclosed-story-text"));
   });
 
   const reported = (source: string) =>
@@ -86,7 +86,7 @@ describe("a story-text literal's markup is checked as a story line's is (I-3276)
     [
       "with no closing backtick",
       "@`*Hi*, {who",
-      ["1:16-1:28 Malformed story text; did you forget to add a '`'?", "1:24-1:28 Malformed interpolated string; did you forget to add a '}'?"],
+      [`1:16-1:28 ${coded("unclosed-story-text")}`, "1:24-1:28 Malformed interpolated string; did you forget to add a '}'?"],
     ],
   ])("an unclosed interpolation %s is reported on its line, and the lines after it read as written", (_where, literal, errors) => {
     const source = `scene start\n  & local msg = ${literal}\n  {msg}\n  After.\nend\n`;
@@ -159,7 +159,7 @@ describe("a story-text literal's markup is checked as a story line's is (I-3276)
     ["a space before the backtick", "@ `*Hi*`"],
   ])("an @ before %s says how story text is written", (_mistake, written) => {
     const errors = reported(`scene start\n  & local msg = ${written}\n  After.\nend\n`);
-    expect(errors).toContain("1:16-1:17 Story text is written @`...`, with its backtick right after the @");
+    expect(errors).toContain(`1:16-1:17 ${coded("miswritten-story-text")}`);
     expect(errors.filter((error) => error.includes("Attribute"))).toEqual([]);
   });
 });
@@ -222,7 +222,7 @@ describe("a define field written as a literal is story text in the program's con
     const program = compile(
       ["define character.lee {", '  name = @`LEE {"x"}`', "}", "scene start", "  Hi.", "end", ""].join("\n"),
     );
-    expect(errorsOf(program)).toContain("Property story text cannot contain any logic.");
+    expect(errorsOf(program)).toContain(coded("logic-in-property-text"));
     expect(storyTextOf(nameOf(program, "lee"))).toBeUndefined();
   });
 
@@ -426,7 +426,7 @@ describe("story text in round-3 edges (I-3276)", () => {
     ["a const", "const msg = @ `*Hi*`\nscene start\n  {msg}\nend\n"],
     ["a function", "function f()\n  return @ `*Hi*`\nend\nscene start\n  Hi.\nend\n"],
   ])("an @ with a space before the backtick in %s says how story text is written", (_where, source) => {
-    expect(errorsIn({ [URI]: source }).map(messageOf)).toContain("Story text is written @`...`, with its backtick right after the @");
+    expect(errorsIn({ [URI]: source }).map(messageOf)).toContain(coded("miswritten-story-text"));
   });
 
   test("table.concat with a story-text separator joins a store list another script declares", async () => {

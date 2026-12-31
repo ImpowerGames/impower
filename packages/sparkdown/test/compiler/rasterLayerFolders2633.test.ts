@@ -5,7 +5,7 @@ import { resolveImageLayers } from "../../src/compiler/syntax/imageResolution";
 import { imageFileNameOf, imageThingsOf } from "../../src/attributes/imageFileName";
 import { SparkdownWorkspace } from "../../src/workspace/classes/SparkdownWorkspace";
 import type { AttributeVocabulary } from "../../src/attributes/types";
-import { reportText } from "../reportText";
+import { coded, reportText } from "../reportText";
 import { wordedCode } from "../../src/compiler/diagnostics/wordedDiagnostics";
 
 const uri = "file:///proj/main.sd";
@@ -95,7 +95,7 @@ describe("layer folders inside a portrait folder (#2633)", () => {
       "mia/60 face.neutral default/40 lids eyes.closed default.png",
     ]);
     const vocabulary = apart.context!["layeredimage"]!["mia"].attribute_vocabulary as AttributeVocabulary;
-    expect(vocabulary.diagnostics.filter((d) => wordedCode(d) === "conflicting-defaults")).toEqual([]);
+    expect(vocabulary.diagnostics.filter((d) => wordedCode(d) === "conflicting-folder-defaults")).toEqual([]);
     expect(drawn(apart.context, "mia", [])).toEqual([
       "mia/90 body.png",
       "mia/60 face.neutral default/40 lids eyes.closed default.png",
@@ -114,7 +114,12 @@ describe("layer folders inside a portrait folder (#2633)", () => {
       "mia/60 face.happy default/40 pupils eyes.open default.png",
       "mia/60 face.happy default/40 lids eyes.closed default.png",
     ]) {
-      expect(messagesOn(clash, path)).toEqual([expect.stringMatching(/"60 face\.happy default".*"mia".*eyes/)]);
+      expect(messagesOn(clash, path)).toEqual([coded("conflicting-portrait-folder-defaults", {
+          folder: "60 face.happy default",
+          portrait: "mia",
+          group: "eyes",
+          layers: "40 lids eyes.closed default.png, 40 pupils eyes.open default.png",
+        })]);
     }
     expect(messagesOn(clash, "mia/90 body.png")).toEqual([]);
   });
@@ -138,7 +143,7 @@ describe("layer folders inside a portrait folder (#2633)", () => {
     const program = compile(["mia/90 body.png", "mia/extras/10 scarf.png"]);
     expect(portraitsOf(program.context)).toEqual(["extras", "mia"]);
     expect(messagesOn(program, "mia/extras/10 scarf.png")).toEqual([
-      expect.stringMatching(/"extras".*"mia".*number and a space/),
+      coded("portrait-in-portrait", { folder: "extras", portrait: "mia" }),
     ]);
     expect(messagesOn(program, "mia/90 body.png")).toEqual([]);
   });
@@ -147,7 +152,7 @@ describe("layer folders inside a portrait folder (#2633)", () => {
     const program = compile(["60 face/10 lids.png", "mia/90 body.png"]);
     expect(portraitsOf(program.context)).toEqual(["mia"]);
     expect(messagesOn(program, "60 face/10 lids.png")).toEqual([
-      expect.stringMatching(/"60 face".*portrait folder/),
+      coded("stray-raster-layer", { file: "10 lids.png", folder: "60 face" }),
     ]);
     expect(imageFileNameOf("/proj/assets/60 face/10 lids.png").layer).toBeUndefined();
   });
@@ -155,17 +160,17 @@ describe("layer folders inside a portrait folder (#2633)", () => {
   it("names a folder and its portrait when a file in a layer folder has no number", () => {
     const program = compile(["mia/90 body.png", "mia/60 face.happy/blush.png", "mia/60 face.sad/40 eyes/lids.png"]);
     expect(messagesOn(program, "mia/60 face.happy/blush.png")).toEqual([
-      expect.stringMatching(/"blush\.png".*"60 face\.happy".*"mia".*"NN blush\.png"/),
+      coded("unnumbered-raster-file-in-folder", { file: "blush.png", folder: "60 face.happy", portrait: "mia" }),
     ]);
     expect(messagesOn(program, "mia/60 face.sad/40 eyes/lids.png")).toEqual([
-      expect.stringMatching(/"lids\.png".*"40 eyes".*"mia".*"NN lids\.png"/),
+      coded("unnumbered-raster-file-in-folder", { file: "lids.png", folder: "40 eyes", portrait: "mia" }),
     ]);
   });
 
   it("warns on an unnumbered subfolder inside a layer folder that holds no layer files of its own", () => {
     const program = compile(["mia/90 body.png", "mia/60 face.happy/extras/10 scarf.png"]);
     expect(messagesOn(program, "mia/60 face.happy/extras/10 scarf.png")).toEqual([
-      expect.stringMatching(/"extras".*"60 face\.happy".*"mia".*number and a space/),
+      coded("portrait-in-portrait-folder", { folder: "extras", folder_outer: "60 face.happy", portrait: "mia" }),
     ]);
   });
 

@@ -64,7 +64,7 @@ describe("bunny_realization.svg vocabulary fixture", () => {
       "realization",
     );
     expect(vocabulary.diagnostics.map((d) => ({ ...d, code: wordedCode(d) }))).toContainEqual(
-      expect.objectContaining({ code: "conflicting-defaults", group: "face" }),
+      expect.objectContaining({ code: "conflicting-folder-defaults", group: "face" }),
     );
     expect(
       evaluateAttributeVisibility(vocabulary, {}).visible[realization.key],
