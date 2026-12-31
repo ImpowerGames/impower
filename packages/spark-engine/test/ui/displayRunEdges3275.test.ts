@@ -10,7 +10,7 @@ define image.picture {
   src = "https://example.com/picture.png"
 }
 
-layout main {
+replace layout main {
   illustration { image }
   speakername #clear { text }
   speakerparen #clear { text }

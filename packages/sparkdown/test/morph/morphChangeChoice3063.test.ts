@@ -3,6 +3,7 @@ import { SparkdownCompiler } from "../../src/compiler/SparkdownCompiler";
 import type { File } from "../../src/compiler/types/programTypes";
 import { SparkdownWorkspace } from "../../src/workspace/classes/SparkdownWorkspace";
 import { materializeMorphChannel, morphRefsForStruct, prepareMorphChannelBase, type ChangeShare } from "../../src/morph/channel";
+import { isCoded, isReport, reportText, reported } from "../reportText";
 
 const MAIN = "file:///proj/main.sd";
 const asset = (path: string): File => ({
@@ -80,9 +81,9 @@ describe("choosing a change morph for each changed group (#3063)", () => {
       files: [{ uri: MAIN, name: "main", type: "script", ext: "sd", text, languageId: "sparkdown", version: 1 }, ...BOX.map(asset)] as never,
     });
     const program = compiler.compile({ textDocument: { uri: MAIN } }).program!;
-    const messages = (program.diagnostics?.[MAIN] ?? []).map((d) => (typeof d.message === "string" ? d.message : d.message.value));
-    expect(messages.some((message) => message.startsWith("`both` cannot move `header`"))).toBe(true);
-    expect(messages.filter((message) => message.includes("does not apply"))).toEqual([]);
+    const messages = (program.diagnostics?.[MAIN] ?? []).map((d) => reportText(d));
+    expect(messages.some((message) => isReport(message, "look-without-change-morph-state", { group: "header", morph: "both" }))).toBe(true);
+    expect(messages.filter((message) => isCoded(message, "image-without-morph-group", "image-without-morph-state", "look-without-morph-state", "look-without-morph-states"))).toEqual([]);
   });
 
   test("a folder that cannot pair a group is reported for that group whether or not the morph also names a group drawn only elsewhere", () => {
@@ -106,9 +107,9 @@ ${extraGroup ? '      header { state = "on" }\n' : ""}    }
         files: [{ uri: MAIN, name: "main", type: "script", ext: "sd", text, languageId: "sparkdown", version: 1 }, ...paths.map(asset)] as never,
       });
       const program = compiler.compile({ textDocument: { uri: MAIN } }).program!;
-      return (program.diagnostics?.[MAIN] ?? []).map((d) => (typeof d.message === "string" ? d.message : d.message.value));
+      return (program.diagnostics?.[MAIN] ?? []).map((d) => reportText(d));
     };
-    const badFolder = expect.stringMatching(/cannot move `rim` on `box`.*badge.*rim\.action/);
+    const badFolder = reported("look-without-change-morph-state", { look: "box", image: "box", group: "rim" });
     expect(messages(false)).toEqual(expect.arrayContaining([badFolder]));
     expect(messages(true)).toEqual(expect.arrayContaining([badFolder]));
   });

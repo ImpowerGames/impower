@@ -5,7 +5,7 @@ import { createHarness, flushMicrotasks, type UIHarness } from "./harness/uiTest
 
 const ui = (h: UIHarness): any => h.game.module.ui;
 
-const STORY = `layout main {
+const STORY = `replace layout main {
   panel {
     content #kind=dialogue { text }
   }
@@ -62,7 +62,7 @@ describe("an element that is leaving", () => {
   (@hide) { opacity = 0 }
 }
 
-layout main {
+replace layout main {
   thought #clear {
     frame { text }
   }

@@ -1,5 +1,6 @@
 import { describe, expect, test } from "vitest";
 import { SparkdownCompiler } from "../../src/compiler/SparkdownCompiler";
+import { isCoded, isReport, reportText, reported } from "../reportText";
 
 const URI = "file:///main.sd";
 
@@ -37,7 +38,7 @@ function readProgram(program: any, source: string) {
     diagnostics: (program.diagnostics?.[URI] ?? []).map((d: any) => {
       const { start, end } = d.range;
       return {
-        message: typeof d.message === "string" ? d.message : d.message.value,
+        message: reportText(d),
         severity: d.severity,
         text: start.line === end.line ? lines[start.line]!.slice(start.character, end.character) : lines[start.line]!.slice(start.character),
       };
@@ -100,20 +101,20 @@ describe("a variable written as a value in a define, in the compile-time channel
     const { diagnostics } = compile(`const how = string.lower("BEND")\n${morph(`  method = how\n  timing {\n    trigger = "change"\n  }`)}`);
     const errors = diagnostics.filter((d: any) => d.severity === 1);
     expect(errors.map((d: any) => d.text)).toEqual(["how"]);
-    expect(errors[0]!.message).toContain("before the game starts");
-    expect(diagnostics.map((d: any) => d.message).join("\n")).not.toContain("is required");
+    expect(errors[0]!.message).toEqual(reported("morph-value-unset-at-start"));
+    expect(diagnostics.map((d: any) => d.message)).not.toContainEqual(reported("morph-without-method"));
   });
 
   test("a layer's `method` naming a variable with no literal initial value is reported on that value, in place of the layer's missing-method message", () => {
     const { diagnostics } = compile(`const how = string.lower("BEND")\n${morph(`  blend = "fade"\n  layers {\n    lip {\n      blend = "morph"\n      method = how\n    }\n  }\n  timing {\n    trigger = "change"\n  }`)}`);
-    const messages = diagnostics.map((d: any) => d.message).join("\n");
-    expect(diagnostics.filter((d: any) => d.severity === 1).map((d: any) => [d.text, d.message.includes("before the game starts")])).toEqual([["how", true]]);
-    expect(messages).not.toContain("needs a `method`");
+    const messages = diagnostics.map((d: any) => d.message);
+    expect(diagnostics.filter((d: any) => d.severity === 1).map((d: any) => [d.text, isReport(d.message, "morph-value-unset-at-start")])).toEqual([["how", true]]);
+    expect(messages).not.toContainEqual(reported("layer-without-method"));
   });
 
   test("`timing.trigger` naming a variable with no literal initial value is reported on that value, and nothing else is", () => {
     const { diagnostics } = compile(`const when_ = string.lower("CHANGE")\n${morph(`  method = "match"\n  timing {\n    trigger = when_\n  }`)}`);
-    expect(diagnostics.filter((d: any) => d.severity === 1).map((d: any) => [d.text, d.message.includes("needs `trigger` before the game starts")])).toEqual([["when_", true]]);
+    expect(diagnostics.filter((d: any) => d.severity === 1).map((d: any) => [d.text, isReport(d.message, "morph-value-unset-at-start", { field: "trigger" })])).toEqual([["when_", true]]);
   });
 
   const offsets = (mid: string) => `  method = "match"
@@ -142,18 +143,18 @@ describe("a variable written as a value in a define, in the compile-time channel
 
   test("a keyframe's `offset` naming a variable with no literal initial value is reported on that value", () => {
     const { diagnostics } = compile(`const mid = 0.1 + 0.1\n${morph(offsets("mid"))}`);
-    expect(diagnostics.filter((d: any) => d.severity === 1).map((d: any) => [d.text, d.message.includes("needs `offset` before the game starts")])).toEqual([["mid", true]]);
+    expect(diagnostics.filter((d: any) => d.severity === 1).map((d: any) => [d.text, isReport(d.message, "morph-value-unset-at-start", { field: "offset" })])).toEqual([["mid", true]]);
   });
 
   test("a keyframe's layer property naming a variable with no literal initial value is reported on that value, and the layer still poses", () => {
     const { diagnostics } = compile(`const deg = string.lower("10DEG")\n${morph(`  method = "match"\n  keyframes {\n    from {\n      mouth { state = smile }\n      lip { rotate = deg }\n    }\n    to {\n      mouth { state = frown }\n      lip { rotate = deg }\n    }\n  }`)}`);
     const errors = diagnostics.filter((d: any) => d.severity === 1);
-    expect(errors.map((d: any) => [d.text, d.message.includes("needs `rotate` before the game starts")])).toEqual([["deg", true], ["deg", true]]);
+    expect(errors.map((d: any) => [d.text, isReport(d.message, "morph-value-unset-at-start", { field: "rotate" })])).toEqual([["deg", true], ["deg", true]]);
   });
 
   test("a paint's `opacity` naming a variable with no literal initial value is reported on that value, in place of the paint's missing-colour message", () => {
     const { diagnostics } = compile(`const o = 0.25 + 0.25\n${morph(`  method = "match"\n  paints {\n    {\n      targets = { "lip" }\n      state = mouth.frown\n      opacity = o\n    }\n  }\n  keyframes {\n    from { mouth { state = smile } }\n    to { mouth { state = frown } }\n  }`)}`);
-    expect(diagnostics.filter((d: any) => d.severity === 1).map((d: any) => [d.text, d.message.includes("needs `opacity` before the game starts")])).toEqual([["o", true]]);
+    expect(diagnostics.filter((d: any) => d.severity === 1).map((d: any) => [d.text, isReport(d.message, "morph-value-unset-at-start", { field: "opacity" })])).toEqual([["o", true]]);
   });
 
   test("speech morphs on one group with a `default` naming a variable with no literal initial value report that value, not that none is marked default", () => {
@@ -169,10 +170,10 @@ ${extra}  keyframes {
 }
 `;
     const unmarked = compile(`${speech("talk")}${speech("chat")}`);
-    expect(unmarked.diagnostics.map((d: any) => d.message).join("\n")).toContain("none is marked `default = true`");
+    expect(unmarked.diagnostics.map((d: any) => d.message)).toContainEqual(reported("competing-speech-morphs-on-images"));
     const { diagnostics } = compile(`const pick = string.lower("TRUE") == "true"\n${speech("talk", "  default = pick\n")}${speech("chat")}`);
-    expect(diagnostics.filter((d: any) => d.severity === 1).map((d: any) => [d.text, d.message.includes("needs `default` before the game starts")])).toEqual([["pick", true]]);
-    expect(diagnostics.map((d: any) => d.message).join("\n")).not.toContain("none is marked `default = true`");
+    expect(diagnostics.filter((d: any) => d.severity === 1).map((d: any) => [d.text, isReport(d.message, "morph-value-unset-at-start", { field: "default" })])).toEqual([["pick", true]]);
+    expect(diagnostics.filter((d: any) => isCoded(d.message, "competing-speech-morphs", "competing-speech-morphs-on-images"))).toEqual([]);
   });
 
   test("a morph with a baked field left unread reports that value and nothing the field would have decided", () => {
@@ -204,13 +205,13 @@ ${keyframes}  timing {
     const rows = (value: string) => compile(script(value)).diagnostics.map((d: any) => [d.text, d.message]);
     const unread = rows("pick");
     const unmarked =
-      "`chat` and `talk` play on `mia` (and 2 more) and drive the same group, and none is marked `default = true`: nothing plays there unless a directive picks one with a `morph` clause. Mark exactly one of them `default = true`.";
+      reported("competing-speech-morphs-on-images", { image: "mia", images_more: 2 });
     expect(rows("true")).toEqual([
-      ["base", "A morph needs at least two keyframes to move between."],
+      ["base", reported("too-few-keyframes")],
       ["talk", unmarked],
       ["chat", unmarked],
     ]);
-    expect(unread.filter(([text]: string[]) => text === "pick")).toEqual([["pick", expect.stringContaining("needs `default` before the game starts")]]);
+    expect(unread.filter(([text]: string[]) => text === "pick")).toEqual([["pick", reported("morph-value-unset-at-start", { field: "default" })]]);
     expect(unread.filter(([text]: string[]) => text !== "pick")).toEqual(rows("true"));
   });
 
@@ -231,8 +232,8 @@ ${keyframes}  timing {
 
   for (const keyword of ["const", "store"]) {
     test(`a style picture reads \`image = pic\` with \`${keyword} pic = "bg"\` as \`image = "bg"\``, () => {
-      const literal = compile(`define style.card {\n  image = "bg"\n}\n`);
-      const variable = compile(`${keyword} pic = "bg"\ndefine style.card {\n  image = pic\n}\n`);
+      const literal = compile(`override style.card {\n  image = "bg"\n}\n`);
+      const variable = compile(`${keyword} pic = "bg"\noverride style.card {\n  image = pic\n}\n`);
       expect(literal.program.styleImages).toEqual({ card: { always: true } });
       expect(variable.program.styleImages).toEqual(literal.program.styleImages);
       expect(variable.diagnostics).toEqual(literal.diagnostics);
@@ -248,12 +249,12 @@ ${keyframes}  timing {
   });
 
   test("a style picture naming a variable called `none` with no literal initial value still marks the style's element", () => {
-    const { program } = compile(`const none = string.lower("BG")\ndefine style.card {\n  image = none\n}\n`);
+    const { program } = compile(`const none = string.lower("BG")\noverride style.card {\n  image = none\n}\n`);
     expect(program.styleImages).toEqual({ card: { always: true } });
   });
 
   test("a style picture naming an undeclared variable marks nothing", () => {
-    const { program } = compile(`define style.card {\n  image = nowhere\n}\n`);
+    const { program } = compile(`override style.card {\n  image = nowhere\n}\n`);
     expect(program.styleImages).toBeUndefined();
   });
 

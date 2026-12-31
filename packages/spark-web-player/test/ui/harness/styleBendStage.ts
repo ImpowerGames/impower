@@ -41,7 +41,7 @@ export const MORPH = (seconds: number) => `define morph.box_shape {
 }
 `;
 
-export const FRAME = (box: string, bend = 0.3, frame = "") => `define config.ui {
+export const FRAME = (box: string, bend = 0.3, frame = "") => `override config.ui {
   layouts_initial = { }
 }
 
@@ -98,11 +98,11 @@ export const FADES = `opacity = 1
 export const FOLDS = `(@initial) { image = "${picture("small")}" }
   (@hide) { image = "${picture("small")}" }`;
 
-export const GUEST = (...lines: string[]) => `define config.ui {
+export const GUEST = (...lines: string[]) => `override config.ui {
   layouts_initial = { "main", "stage" }
 }
 
-layout main {
+replace layout main {
   content #kind=dialogue #clear { text }
 }
 

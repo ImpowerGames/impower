@@ -4,6 +4,7 @@ import {
   flattenMessages,
   flushMicrotasks,
 } from "./harness/uiTestHarness";
+import { layoutHeader } from "@impower/sparkdown/test/amendedHeaders";
 
 const inventory = (element: string) => `layout inventory {
   column.panel #child_gap=8 {
@@ -108,7 +109,7 @@ describe("an author's element whose class names a builtin target", () => {
 
   test("`text.title` in a layout that replaces `main` is not written by the story's title", async () => {
     const { h, hidden, writes, idsNamed, created } = await run(
-      `layout main {
+      `replace layout main {
   column.panel {
     text.title "Inventory"
     text "Rope"
@@ -142,7 +143,7 @@ describe("a layout named after a builtin target", () => {
     "portrait",
   ]) {
     test(`\`layout ${target}\` is not hidden when it opens`, async () => {
-      const { hiddenIds, parentOf, created } = await run(`layout ${target} {
+      const { hiddenIds, parentOf, created } = await run(`${layoutHeader(target)} {
   column {
     text "My Game"
   }
@@ -164,7 +165,7 @@ end
   slot { title }
 }
 
-layout title {
+replace layout title {
   column {
     text "My Game"
   }
@@ -187,7 +188,7 @@ end
   }
 }
 
-layout title {
+replace layout title {
   column {
     text "My Game"
   }
@@ -230,7 +231,7 @@ end
 describe("a target no element is named after", () => {
   test("takes a container carrying its class as its slot in a layout that replaces `main`", async () => {
     const { h, writes, idsNamed, created } = await run(
-      `layout main {
+      `replace layout main {
   column.panel {
     row.caption { text "Inventory" }
     text "Rope"
@@ -262,7 +263,7 @@ end
 
   test("still reveals an author's `text.continuemark` in a layout that replaces `main`", async () => {
     const { hidden, idsNamed, created, h } = await run(
-      `layout main {
+      `replace layout main {
   column.panel {
     text "Rope"
     text.continuemark "Next"

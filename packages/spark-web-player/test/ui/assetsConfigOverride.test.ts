@@ -5,7 +5,7 @@ import { coded, reportText } from "../../../sparkdown/test/reportText";
 function source(defines: string): string {
   return [
     defines,
-    "layout main {",
+    "replace layout main {",
     "  column {",
     '    text "hello"',
     "  }",
@@ -40,7 +40,7 @@ describe("overriding the assets config", () => {
 
   test("compile-time context and the runtime table agree", async () => {
     const h = await render(
-      source(`define config.assets {\n  predict_distance = 4\n}\n`),
+      source(`override config.assets {\n  predict_distance = 4\n}\n`),
     );
     const game = h.game as any;
     expect(game?.program?.context?.config?.assets?.predict_distance).toBe(4);

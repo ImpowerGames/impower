@@ -21,7 +21,7 @@ use super::land::flow_symbol;
 use super::output::Beat;
 use super::{Story, Vm};
 use crate::error::{Fault, Raised};
-use crate::heap::{CellId, Marker, NoMemory, Trace, joined, parts_bytes};
+use crate::heap::{CellId, Digest, Digester, Marker, NoMemory, Trace, joined, parts_bytes};
 use crate::host::Host;
 use crate::native::VmAbort;
 use crate::story_part::{StoryPart, append_part, append_text, copied};
@@ -123,6 +123,11 @@ impl Choices {
         self.own().iter().filter(|offer| !offer.fallback)
     }
 
+    /// The address of the instruction that raised each choice of the code that is running, the oldest first, fallbacks among them.
+    pub(super) fn raised_at(&self) -> impl Iterator<Item = Address> {
+        self.own().iter().map(|offer| offer.choice.address)
+    }
+
     /// Whether the story shows a menu.
     pub(crate) const fn is_menu(&self) -> bool {
         self.menu.is_some()
@@ -130,10 +135,7 @@ impl Choices {
 
     /// Whether the statement `chunk` raised one of the choices.
     fn raised_by(&self, chunk: ChunkId) -> bool {
-        let addresses = self.own().iter().map(|offer| offer.choice.address);
-        addresses
-            .into_iter()
-            .any(|address| address.chunk() == chunk)
+        self.raised_at().any(|address| address.chunk() == chunk)
     }
 
     /// Whether the call stacks the choices hold can take that of `frames` beside them, as one call stack holds its own frames and scopes.
@@ -184,6 +186,39 @@ impl Choices {
             self.scopes = self.scopes.saturating_sub(dropped.frames.scopes());
         }
         self.aside = aside;
+    }
+}
+
+impl Digest for Choices {
+    fn digest(&self, to: &mut Digester<'_, '_>) {
+        to.list(self.offers.iter(), |to, offer| {
+            let Offer {
+                choice,
+                fallback,
+                target,
+                frames,
+                kept,
+                copies,
+            } = offer;
+            to.address(choice.address);
+            to.parts(&choice.parts);
+            to.list(choice.tags.iter(), |to, tag| to.bytes(tag));
+            to.flag(*fallback);
+            target.digest(to);
+            frames.digest(to);
+            to.list(kept.iter(), |to, (cell, held)| {
+                to.cell(*cell);
+                to.value(*held);
+            });
+            to.list(copies.iter(), |to, (copy, cell)| {
+                to.cell(*copy);
+                to.cell(*cell);
+            });
+        });
+        to.count(self.aside);
+        to.option(self.menu, |to, menu| {
+            to.option(menu.left, |to, flow| to.number(u64::from(flow.get())));
+        });
     }
 }
 
@@ -241,20 +276,7 @@ impl<H: Host> Vm<H> {
     ///
     /// [`ChooseError::NoMenu`] when the story shows no menu, and [`ChooseError::NoSuchChoice`] when the menu has no choice at `index`. The story then stands as it stood.
     pub fn choose(&mut self, index: usize) -> Result<(), ChooseError> {
-        let story = &mut self.story;
-        let menu = story.choices.menu.ok_or(ChooseError::NoMenu)?;
-        let chosen = story.choices.shown().nth(index).cloned();
-        let choices = story.choices.shown().count();
-        let chosen = chosen.ok_or(ChooseError::NoSuchChoice { choices })?;
-        let target = chosen.target.sequence();
-        story.leave_beat_by(chosen.choice.address);
-        story.line.clear();
-        story.take(chosen);
-        story.choices.menu = None;
-        story.counts.begin_turn();
-        story.count_entered(target, menu.left);
-        story.collect_when_wanted();
-        Ok(())
+        self.story.take_shown(index)
     }
 }
 
@@ -262,6 +284,23 @@ impl Story {
     /// How many choices the story has raised since one was last taken.
     pub(crate) const fn choices_raised(&self) -> usize {
         self.choices.raised()
+    }
+
+    /// Takes the choice at `index` of the menu that shows, as [`Vm::choose`] does.
+    pub(super) fn take_shown(&mut self, index: usize) -> Result<(), ChooseError> {
+        let menu = self.choices.menu.ok_or(ChooseError::NoMenu)?;
+        let chosen = self.choices.shown().nth(index).cloned();
+        let choices = self.choices.shown().count();
+        let chosen = chosen.ok_or(ChooseError::NoSuchChoice { choices })?;
+        let target = chosen.target.sequence();
+        self.leave_beat_by(chosen.choice.address);
+        self.line.clear();
+        self.take(chosen);
+        self.choices.menu = None;
+        self.counts.begin_turn();
+        self.count_entered(target, menu.left);
+        self.collect_when_wanted();
+        Ok(())
     }
 
     /// `Choice`: pops the text that only the menu shows and the text that the choice's line shows, as `form` says, each with the tags beneath it, and raises the choice they make, which goes on at the instruction `to` of the statement that is executing. A choice that is offered once is not raised where it was taken before: the first instruction it goes on at counts it.
@@ -408,10 +447,10 @@ impl Story {
     /// Puts the story where `offer` goes on, in the flow that raised it as it stood then, and drops every choice of the flow that ended.
     fn take(&mut self, offer: Offer) {
         for (cell, held) in offer.kept {
-            self.heap.set_cell(cell, held);
+            self.move_variable(cell, held);
         }
         for (copy, cell) in offer.copies {
-            self.heap.set_cell(copy, Value::VarPtr(cell));
+            self.move_variable(copy, Value::VarPtr(cell));
         }
         self.frames = offer.frames;
         self.position = Some(offer.target);
@@ -435,8 +474,11 @@ mod tests {
     use crate::fixture::{
         Silent, address_where, library, local_function, number, run, text, vm, vm_with,
     };
-    use crate::heap::Table;
+    use crate::heap::{Table, Tracking};
     use crate::native::{Builtin, NativeContext, NativeFault};
+    use crate::reactive::OnError;
+    use crate::refs::{Scalar, ValueRef};
+    use crate::snapshot::{Placement, SnapshotKind};
     use crate::story_part::StoryPart;
     use crate::value::{SurfaceValue, Value};
     use crate::vm::{Ending, LineEnd, RunOptions, Status, Stop, Vm};
@@ -870,6 +912,97 @@ mod tests {
             run(&mut vm);
             assert_eq!(vm.global("got"), Ok(number(held)));
         }
+    }
+
+    /// `with_a_captured_local`, where the global `alias` is bound to `x` before the statements `raising`, and `aliased` returns it.
+    fn with_a_bound_global(raising: &[Statement]) -> Vm<Silent> {
+        let bind = Statement::new(&[Code::var_ptr("x"), Code::global("alias")]);
+        let mut packed = with_a_captured_local(&[&[bind], raising].concat());
+        let body = [Code::get("alias"), Code::Return];
+        packed.function(Function::named("aliased").body(&body));
+        let mut vm = vm(&packed);
+        vm.track_changes(Tracking::On);
+        vm
+    }
+
+    /// What a tracked call that reads the global `alias` returns, once it is seen to list the global.
+    fn aliased(vm: &mut Vm<Silent>) -> Vec<ValueRef> {
+        let read = vm.call_tracked("aliased", &[], OnError::Stops).unwrap();
+        assert!(read.reads.globals.contains(&b"alias"[..].into()));
+        read.values
+    }
+
+    fn scalar(number: f64) -> Vec<ValueRef> {
+        Vec::from([ValueRef::Scalar(Scalar::Number(number))])
+    }
+
+    #[test]
+    fn a_global_bound_to_a_local_that_a_taken_choice_puts_back_has_changed() {
+        let mut vm =
+            with_a_bound_global(&[reading_choice(), assign(3), Statement::new(&[Code::Done])]);
+        menu(&mut vm);
+        assert_eq!(aliased(&mut vm), scalar(3.0));
+        vm.take_changes();
+
+        vm.choose(0).unwrap();
+
+        assert_eq!(aliased(&mut vm), scalar(1.0));
+        let changed = vm.take_changes().globals;
+        assert_eq!(
+            changed.into_iter().collect::<Vec<_>>(),
+            [b"alias"[..].into()]
+        );
+    }
+
+    #[test]
+    fn a_global_bound_to_a_local_that_an_ended_fork_wrote_has_changed() {
+        let line = |text: &str| Statement::new(&[Code::text(text), Code::Newline]);
+        let mut vm = with_a_bound_global(&[
+            Statement::new(&[Code::Thread { to: 2 }, Code::jump_sym("start.side")]),
+            line("after"),
+            Statement::new(&[Code::Done]),
+            Statement::label("start.side"),
+            assign(5),
+            line("one"),
+            line("two"),
+            Statement::new(&[Code::Done]),
+        ]);
+        vm.run(&RunOptions::default());
+        assert_eq!(aliased(&mut vm), scalar(5.0));
+        vm.take_changes();
+
+        while !matches!(vm.run(&RunOptions::default()).stop, Stop::Ended { .. }) {}
+
+        assert_eq!(aliased(&mut vm), scalar(1.0));
+        assert!(vm.take_changes().globals.contains(&b"alias"[..].into()));
+    }
+
+    #[test]
+    fn a_global_bound_to_a_local_that_a_fork_wrote_has_changed_though_the_story_went_back_since() {
+        let line = |text: &str| Statement::new(&[Code::text(text), Code::Newline]);
+        let mut vm = with_a_bound_global(&[
+            line("before"),
+            Statement::new(&[Code::Thread { to: 2 }, Code::jump_sym("start.side")]),
+            line("after"),
+            Statement::new(&[Code::Done]),
+            Statement::label("start.side"),
+            line("one"),
+            assign(5),
+            line("two"),
+            line("three"),
+            Statement::new(&[Code::Done]),
+        ]);
+        vm.run(&RunOptions::default());
+        let before = vm.capture(SnapshotKind::Keyframe);
+        vm.run(&RunOptions::default());
+        vm.take_changes();
+        vm.run(&RunOptions::default());
+        assert_eq!(aliased(&mut vm), scalar(5.0));
+
+        vm.restore(before, Placement::Translated).unwrap();
+
+        assert_eq!(aliased(&mut vm), scalar(1.0));
+        assert!(vm.take_changes().globals.contains(&b"alias"[..].into()));
     }
 
     #[test]

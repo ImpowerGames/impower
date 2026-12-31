@@ -1,7 +1,10 @@
 import { describe, expect, test } from "vitest";
 import { TOP_LEVEL_START } from "../../src/compiler/types/programAddress";
 import {
+  decodeAssignedGlobal,
   decodeCalled,
+  decodeChanges,
+  decodeCursors,
   decodeDeclared,
   decodeDiagnostics,
   decodeGlobal,
@@ -14,9 +17,18 @@ import {
   decodeStack,
   decodeStanding,
   decodeStarted,
+  decodeTrackedCall,
+  decodeTrackedText,
+  decodeVariables,
+  decodeWriteSummary,
+  decodeWrittenEntry,
+  encodeArguments,
+  encodeChanges,
+  encodeEntry,
   encodeRunOptions,
   encodeStartTarget,
   encodeValues,
+  encodeVerdicts,
   encodeVmOptions,
 } from "../../src/rust-vm/wire";
 import type { Literal, Standing, Value } from "../../src/vm";
@@ -218,12 +230,64 @@ describe("the wire form of the Rust VM's results, read as crates/spark-wire/src/
     expect(decodeGlobal(bytes(0))).toBeNull();
   });
 
+  test("a tracked call is a call's answer with references and what it read", () => {
+    const id = [7, 0, 0, 0, 0, 0, 0, 0];
+    const read = [1, 0, 0, 0, 2, 0, 0, 0, ...text("hp"), 1, 0, 0, 0, ...id];
+    const rest = [...read, ...new Array<number>(8).fill(0), 1, 0, 0, 0, 2, 0, 0, 0];
+    const reads = { globals: ["hp"], tables: [7] };
+    const did = { reads, diagnostics: [], conditions: [], draws: 1, ambientReads: 2 };
+
+    expect(decodeChanges(bytes(read))).toEqual(reads);
+    expect(encodeChanges(reads)).toEqual(bytes(read));
+    expect(decodeTrackedCall(bytes(1, 1, 0, 0, 0, 2, id, rest))).toEqual({ ok: true, values: [{ kind: "table", table: 7 }], ...did });
+    expect(decodeTrackedText(bytes(1, 2, 0, 0, 0, text("hi"), rest))).toEqual({ ok: true, text: "hi", ...did });
+    expect(decodeTrackedCall(bytes(0, 2, rest))).toEqual({ ok: false, failure: { kind: "raised", ...did } });
+    expect(decodeTrackedText(bytes(0, 2, rest))).toEqual({ ok: false, failure: { kind: "raised", ...did } });
+    expect(decodeTrackedCall(bytes(0, 0))).toEqual({ ok: false, failure: { kind: "unknownFunction" } });
+    expect(decodeTrackedCall(bytes(0, 1))).toEqual({ ok: false, failure: { kind: "paused" } });
+    expect(decodeTrackedCall(bytes(0, 3, 2, 0, 0, 0))).toEqual({ ok: false, failure: { kind: "staleArgument", index: 2 } });
+    expect(decodeTrackedText(bytes(0, 3, 0, 0, 0, 0))).toEqual({ ok: false, failure: { kind: "staleArgument", index: 0 } });
+    expect(() => decodeTrackedText(bytes(0, 0))).toThrow("a text names none");
+    expect(() => decodeTrackedCall(bytes(0, 4))).toThrow("a tracked call's failure of kind 4");
+  });
+
+  test("a write from outside is done or the kind of what refused it", () => {
+    expect(decodeAssignedGlobal(bytes(1))).toEqual({ ok: true });
+    expect(decodeAssignedGlobal(bytes(0, 1))).toEqual({ ok: false, failure: { kind: "constant" } });
+    expect(decodeWrittenEntry(bytes(1))).toEqual({ ok: true });
+    expect(decodeWrittenEntry(bytes(0, 0))).toEqual({ ok: false, failure: { kind: "staleTable" } });
+    expect(() => decodeWrittenEntry(bytes(0, 3))).toThrow("a failure to write an entry of kind 3");
+  });
+
+  test("an argument is a value, story text or the number of an id, and a number that is no id is 0", () => {
+    const written = [
+      ...[5, 0, 0, 0, 0, 2, 1, 1, 0, 0, 0],
+      ...[6, 2, 0, 0, 0, 4, 0, 0, 0, ...text("kind"), 4, 3, 0, 0, 0, ...text("raw")],
+      ...[4, 0, 0, 0, ...text("text"), 4, 1, 0, 0, 0, ...text("x")],
+      ...[2, 7, 0, 0, 0, 0, 0, 0, 0],
+      ...[3, 9, 0, 0, 0, 0, 0, 0, 0],
+      ...[2, 0, 0, 0, 0, 0, 0, 0, 0],
+    ];
+    expect(
+      encodeArguments([
+        { kind: "value", value: true },
+        { kind: "text", text: [{ kind: "raw", text: "x" }] },
+        { kind: "table", table: 7 },
+        { kind: "function", function: 9 },
+        { kind: "table", table: NaN },
+      ]),
+    ).toEqual(bytes(written));
+    expect(encodeEntry("k", true)).toEqual(bytes(4, 1, 0, 0, 0, text("k"), 2));
+    expect(encodeEntry(1.5, null)).toEqual(bytes(3, 0, 0, 0, 0, 0, 0, 0xf8, 0x3f, 0));
+  });
+
   test("the options and the arguments of a call are written as crates/spark-wire/src/input.rs reads them", () => {
     expect(encodeVmOptions({ processEscapes: false })).toEqual(bytes(0, 1, 0, 0));
     expect(encodeVmOptions({ rewindBeats: 2.5, saveHistory: -1 })).toEqual(bytes(1, 1, 1, 2, 0, 0, 0, 1, 0, 0, 0, 0));
-    expect(encodeRunOptions({})).toEqual(bytes(0, 0, 0, 0, 0, 0));
+    expect(encodeRunOptions({})).toEqual(bytes(0, 0, 0, 0, 0, 0, 0, 0, 0));
     expect(encodeRunOptions({ history: "record" })).toEqual(encodeRunOptions({}));
     expect(encodeRunOptions({ tunnelAtBase: "error" })).toEqual(encodeRunOptions({}));
+    expect(encodeRunOptions({ stopAtBeats: true, decisions: "take" })).toEqual(encodeRunOptions({}));
     expect(
       encodeRunOptions({
         steps: 9.7,
@@ -232,8 +296,26 @@ describe("the wire form of the Rust VM's results, read as crates/spark-wire/src/
         recordBeatAddresses: true,
         tunnelAtBase: "end",
         history: "skip",
+        stopAtBeats: false,
+        decisions: "pause",
+        within: "hi",
       }),
-    ).toEqual(bytes(1, 9, 0, 0, 0, 0, 0, 0, 0, 1, 0, 0, 0, 0, 0, 0, 0, 0, 1, 0xff, 0xff, 0xff, 0xff, 1, 1, 1));
+    ).toEqual(
+      bytes(
+        [1, 9, 0, 0, 0, 0, 0, 0, 0],
+        [1, 0, 0, 0, 0, 0, 0, 0, 0],
+        [1, 0xff, 0xff, 0xff, 0xff],
+        [1, 1, 1, 1, 1],
+        [1, 2, 0, 0, 0, ...text("hi")],
+      ),
+    );
+    expect(
+      encodeVerdicts([
+        { kind: "condition", site: ADDRESS, value: true },
+        { kind: "choice", site: TOP_LEVEL_START, choice: ADDRESS },
+        { kind: "choice", site: ADDRESS, choice: ADDRESS },
+      ]),
+    ).toEqual(bytes(3, 0, 0, 0, 0, AT, 1, 1, 0, AT, 1, 1, AT, AT));
     expect(encodeValues([null, true, 1.5, { k: ["hi"] }])).toEqual(
       bytes(
         [4, 0, 0, 0, 0, 2],
@@ -338,6 +420,59 @@ describe("the wire form of the Rust VM's results, read as crates/spark-wire/src/
     expect(decodeStanding(bytes(pausedBytes))).toEqual(paused);
     expect(decodeRun(bytes(4, rest))).toEqual(stoppedBy("stepLimit"));
     expect(decodeRun(bytes(5, rest))).toEqual(stoppedBy("depthLimit"));
+    expect(decodeRun(bytes(7, AT, 1, 1, 1, 0, 0, 0, AT, rest)).stop).toEqual({
+      kind: "decision",
+      site: ADDRESS,
+      value: true,
+      raised: [ADDRESS],
+    });
+    expect(decodeRun(bytes(7, AT, 0, 0, 0, 0, 0, rest)).stop).toEqual({
+      kind: "decision",
+      site: ADDRESS,
+      value: null,
+      raised: [],
+    });
+    expect(decodeRun(bytes(8, 4, 0, 0, 0, text("shop"), rest)).stop).toEqual({ kind: "left", scene: "shop" });
+  });
+
+  test("a menu whose choice a verdict took is the menu and the choice's index", () => {
+    const rest = [...READY_BYTES, 1, 0, 0, 0, 0, 0, 0, 0, ...new Array<number>(20).fill(0)];
+    const choices = [1, 0, 0, 0, ...AT, 0, 0, 0, 0, 0, 0, 0, 0];
+
+    expect(decodeRun(bytes(2, 0, 0, choices, 0, 0, 0, 0, rest)).stop).toEqual({
+      kind: "chose",
+      site: TOP_LEVEL_START,
+      caption: null,
+      choices: [{ index: 0, address: ADDRESS, parts: [], tags: [] }],
+      index: 0,
+    });
+  });
+
+  test("the cursors are how many verdicts were taken in all and at each site", () => {
+    const written = [5, 0, 0, 0, 1, 0, 0, 0, ...AT, 2, 0, 0, 0, 2, 0, 0, 0, 0, 1, 0, 0, 0, 1, ...AT, 2, 0, 0, 0];
+
+    expect(decodeCursors(bytes(written))).toEqual({
+      taken: 5,
+      conditions: [{ site: ADDRESS, taken: 2 }],
+      choices: [
+        { site: TOP_LEVEL_START, taken: 1 },
+        { site: ADDRESS, taken: 2 },
+      ],
+    });
+  });
+
+  test("a write summary is its fields in order", () => {
+    const lists = [1, 0, 0, 0, 4, 0, 0, 0, ...text("gold"), 1, 0, 0, 0, 7, 0, 0, 0, 0, 0, 0, 0];
+    const counts = [3, 0, 0, 0, 2, 0, 0, 0, 2, 0, 0, 0, 0, 0, 0, 0, 9, 0, 0, 0, 0, 0, 0, 0, 1];
+
+    expect(decodeWriteSummary(bytes(lists, counts))).toEqual({
+      globals: ["gold"],
+      tables: [7],
+      captures: 3,
+      visits: [2, 0],
+      calls: 9,
+      random: true,
+    });
   });
 
   test("a run that an error ended holds its last beat, its diagnostic and its condition", () => {
@@ -367,6 +502,32 @@ describe("the wire form of the Rust VM's results, read as crates/spark-wire/src/
       draws: 0,
       ambientReads: 0,
     });
+  });
+
+  test("the variables are names and references, each by its kind", () => {
+    const name = (letter: string) => [1, 0, 0, 0, ...text(letter)];
+    const id = (number: number) => [number, 0, 0, 0, 0, 0, 0, 0];
+    const written = [
+      ...[...name("a"), 0, 3, 0, 0, 0, 0, 0, 0, 0xf0, 0x3f],
+      ...[...name("b"), 0, 4, 1, 0, 0, 0, ...text("x")],
+      ...[...name("c"), 1, 1, 0, 0, 0, 0, 2, 0, 0, 0, ...text("hi")],
+      ...[...name("d"), 2, ...id(7)],
+      ...[...name("e"), 3, ...id(9)],
+      ...[...name("f"), 0, 0],
+      ...[...name("g"), 0, 2],
+    ];
+
+    expect(decodeVariables(bytes(7, 0, 0, 0, written))).toEqual([
+      { name: "a", value: { kind: "value", value: 1 } },
+      { name: "b", value: { kind: "value", value: "x" } },
+      { name: "c", value: { kind: "text", text: [{ kind: "text", text: "hi" }] } },
+      { name: "d", value: { kind: "table", table: 7 } },
+      { name: "e", value: { kind: "function", function: 9 } },
+      { name: "f", value: { kind: "value", value: null } },
+      { name: "g", value: { kind: "value", value: true } },
+    ]);
+    expect(decodeVariables(bytes(0, 0, 0, 0))).toEqual([]);
+    expect(() => decodeVariables(bytes(1, 0, 0, 0, name("a"), 4))).toThrow("a reference of kind 4");
   });
 
   test("a text keeps the byte order mark it begins with, and a NUL", () => {

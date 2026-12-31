@@ -1,11 +1,11 @@
 import { describe, expect, test } from "vitest";
 import { TimedPage } from "./harness/timedPage";
 
-const source = (lines: string, swap = "") => `define config.ui {
+const source = (lines: string, swap = "") => `override config.ui {
   layouts_initial = { "main" }
 }
 
-layout main {
+replace layout main {
   content #kind=action #clear { text }
   screen { animation }
 }

@@ -221,13 +221,14 @@ impl Story {
     /// # Errors
     ///
     /// [`Raised::NoDivertVariable`] where the story holds no variable of the name, and [`Raised::DivertVariable`] where the variable holds no scene, function or label.
-    fn symbol_of_variable(&self, name: StringIndex) -> Result<SymbolId, Fault> {
+    fn symbol_of_variable(&mut self, name: StringIndex) -> Result<SymbolId, Fault> {
         let written = self.name_of(name)?;
+        let held = self.variable_held(name)?;
         let shown = || {
             let name = self.heap.string(written).unwrap_or_default();
             String::from_utf8_lossy(name).into_owned()
         };
-        let Some(held) = self.variable_held(name)? else {
+        let Some(held) = held else {
             return Err(Raised::NoDivertVariable { name: shown() }.into());
         };
         let Value::Symbol(reference) = held else {

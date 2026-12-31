@@ -12,7 +12,19 @@ import {
   type RustVmOptions,
 } from "../../src/rust-vm/RustVm";
 import { decodeCalled, decodeRun, encodeValues } from "../../src/rust-vm/wire";
-import type { CreateVm, Failed, Host, ProgramFailure, RunResult, Standing, Vm, VmSnapshots } from "../../src/vm";
+import type {
+  CreateVm,
+  Failed,
+  Host,
+  ProgramFailure,
+  RunResult,
+  Standing,
+  Vm,
+  VmReactive,
+  VmSearch,
+  VmSnapshots,
+  VmWriteTracking,
+} from "../../src/vm";
 import { BuiltProgram } from "../corpus/BuiltProgram";
 import { MAIN_FILE } from "../corpus/caseFormat";
 import { readCase, type CaseRef } from "../corpus/caseFiles";
@@ -116,6 +128,9 @@ const RUN_OPTIONS: readonly (keyof RustRunOptions)[] = [
   "recordBeatAddresses",
   "tunnelAtBase",
   "history",
+  "stopAtBeats",
+  "decisions",
+  "within",
 ];
 
 const surfaceOf =
@@ -126,9 +141,10 @@ const surfaceOf =
     if (!created.ok) {
       return created;
     }
-    const snapshots: VmSnapshots = created.vm;
-    const vm: Pick<Vm, "standing" | "stack" | "run" | "start" | "choose" | "end" | "reset" | "call" | "global"> = {
-      ...snapshots,
+    const groups: VmSnapshots & VmReactive & VmSearch & VmWriteTracking = created.vm;
+    type Operations = "standing" | "stack" | "run" | "start" | "choose" | "end" | "reset" | "call" | "global" | "setGlobal" | "setEntry" | "variables";
+    const vm: Pick<Vm, Operations> = {
+      ...groups,
       standing: () => created.vm.standing(),
       stack: () => created.vm.stack(),
       choose: (index) => created.vm.choose(index),
@@ -147,6 +163,14 @@ const surfaceOf =
       },
       call: (name, args) => created.vm.call(name, args),
       global: (name) => created.vm.global(name),
+      setGlobal: (name, value) => created.vm.setGlobal(name, value),
+      setEntry: (table, key, value) => created.vm.setEntry(table, key, value),
+      variables: (scope) => {
+        if (scope.kind !== "globals") {
+          throw new Error("The Rust VM gives the variables of no frame.");
+        }
+        return created.vm.variables(scope);
+      },
     };
     return { ...created, vm: vm as Vm };
   };

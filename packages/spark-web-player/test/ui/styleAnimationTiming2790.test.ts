@@ -33,7 +33,7 @@ describe("a style's `animation = name` plays the declaration's timing (#2790)", 
     const out = await css(`${POP}define style.box {
   animation = "pop"
 }
-layout main {
+replace layout main {
   box
 }
 `);
@@ -62,7 +62,7 @@ layout main {
 define style.box {
   animation = "whirl"
 }
-layout main {
+replace layout main {
   box
 }
 `);
@@ -92,7 +92,7 @@ layout main {
 define style.box {
   animation = "fade"
 }
-layout main {
+replace layout main {
   box
 }
 `);
@@ -117,7 +117,7 @@ layout main {
 define style.box {
   animation = "forwards"
 }
-layout main {
+replace layout main {
   box
 }
 `);
@@ -140,7 +140,7 @@ layout main {
 define style.box {
   animation = "${name}"
 }
-layout main {
+replace layout main {
   box
 }
 `);
@@ -162,7 +162,7 @@ layout main {
 define style.box {
   animation = "pop, sway"
 }
-layout main {
+replace layout main {
   box
 }
 `);
@@ -176,7 +176,7 @@ layout main {
     const out = await css(`${POP}define style.box {
   animation = "0.5s infinite pop"
 }
-layout main {
+replace layout main {
   box
 }
 `);
@@ -188,7 +188,7 @@ layout main {
   animation = "pop"
   animation_duration = "2s"
 }
-layout main {
+replace layout main {
   box
 }
 `);
@@ -206,7 +206,7 @@ layout main {
   animation = "pop"
   animation_iteration_count = 3
 }
-layout main {
+replace layout main {
   box
 }
 `);
@@ -224,7 +224,7 @@ layout main {
     const out = await css(`${POP}define style.box {
   (@show) { animation = "pop" }
 }
-layout main {
+replace layout main {
   box
 }
 `);

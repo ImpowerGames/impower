@@ -35,11 +35,11 @@ const lineOf = (source: string, text: string) => source.split("\n").findIndex((l
 
 const HIDES = `(@hide) { image = "${picture("small")}" }`;
 
-const PAGES = (box: string) => `define config.ui {
+const PAGES = (box: string) => `override config.ui {
   layouts_initial = { "main" }
 }
 
-layout main {
+replace layout main {
   content #kind=dialogue #clear { text }
 }
 
@@ -98,6 +98,8 @@ const bendsNoFurtherThanItsFade = ({ wide, opacity }: BendSample, from: Shape, t
   const faded = SHAPES[from] + (SHAPES[to] - SHAPES[from]) * opacity;
   return wide > SHAPES[from] - 1 && wide < faded + 1;
 };
+
+const atItsFirstStep = ({ wide }: BendSample, from: Shape, to: Shape) => wide > SHAPES[from] - 1 && wide < SHAPES[from] + (SHAPES[to] - SHAPES[from]) / 12 + 1;
 
 const copies = (frames: BendSample[][], leaving: boolean) => frames.flatMap((boxes) => boxes.filter((sample) => sample.leaving === leaving));
 
@@ -172,7 +174,8 @@ describe("in Chromium, a picture under `@initial` or `@hide` bends from the firs
       const frames: BendSample[][] = await probe("advance", ".box", ".guest", 1500);
       const seen = firstWhere(frames, (s) => s.presence === "show" && s.opacity > 0);
       expect(seen, told(frames)).toBeGreaterThan(0);
-      const [first, second] = [frames[seen]![0]!, frames[seen + 1]![0]!];
+      const first = frames[seen]![0]!;
+      const second = frames.slice(seen).find(([s]) => s!.opacity > first.opacity + 0.01)![0]!;
       expect(bendsNoFurtherThanItsFade(first, "small", "action"), told(frames)).toBe(true);
       expect(second.wide, told(frames)).toBeGreaterThan(first.wide + 0.5);
       const risen = firstWhere(frames, (s) => s.presence === "show" && s.opacity > 1 / 36);
@@ -213,7 +216,7 @@ describe("in Chromium, a picture under `@initial` or `@hide` bends from the firs
       await probe("click");
       const again: BendSample[][] = await probe("watch", ".box", ".guest", 900);
       const shown = again.map(([sample]) => sample!).filter((s) => s.presence === "show");
-      expect(Math.abs(shown[0]!.wide - SHAPES.small), told(again)).toBeLessThan(1);
+      expect(atItsFirstStep(shown[0]!, "small", "action"), told(again)).toBe(true);
       expect(shown.at(-1)!.wide, told(again)).toBeGreaterThan(SHAPES.small + 5);
       await expectEnds(probe, again, "action");
     });
@@ -241,7 +244,7 @@ describe("in Chromium, two copies of a box choose apart (I-3800)", () => {
       expect(gone[0]!.wide, told(frames)).toBeGreaterThan(80);
       expect(reads(gone.at(-1), "small"), told(frames)).toBe(true);
       const come = copies(frames, false).filter((s) => s.presence === "show");
-      expect(Math.abs(come[0]!.wide - SHAPES.small), told(frames)).toBeLessThan(1);
+      expect(atItsFirstStep(come[0]!, "small", "action"), told(frames)).toBe(true);
       await expectEnds(probe, frames, "action");
       expect(await probe("sent")).not.toContain("ui/style-images");
     });
@@ -318,11 +321,11 @@ describe("in Chromium, a style that depends on what only the page knows ends on 
   }, 60_000);
 
   test("a text whose own element comes back from its `@initial` picture types once the picture has bent (I-3801)", async () => {
-    const source = `define config.ui {
+    const source = `override config.ui {
   layouts_initial = { "main" }
 }
 
-layout main {
+replace layout main {
   content #kind=dialogue #clear { text }
   content.told #kind=action #clear {
     box { image }

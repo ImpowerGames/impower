@@ -23,7 +23,7 @@ function compile(source: string): any {
 describe("Sparkle struct/style value trailing comments", () => {
   test("style scalar values drop a trailing --/// comment", () => {
     const style = compile(
-      `define style.card {\n` +
+      `override style.card {\n` +
         `  background_color = "red" -- swap later\n` +
         `  note = "blue" -- done\n` +
         `}\n`,
@@ -34,7 +34,7 @@ describe("Sparkle struct/style value trailing comments", () => {
 
   test("values without a whitespace-delimited comment are untouched", () => {
     const style = compile(
-      `define style.card {\n` +
+      `override style.card {\n` +
         `  transition = "all 0.2s ease-in"\n` +
         `  grid_template = "auto-fill"\n` +
         `  bg = "url(http://x.com/y)"\n` +
@@ -47,7 +47,7 @@ describe("Sparkle struct/style value trailing comments", () => {
 
   test("a quoted value keeps a `--` inside the quotes", () => {
     const style = compile(
-      `define style.card {\n  quip = "a -- b"\n}\n`,
+      `override style.card {\n  quip = "a -- b"\n}\n`,
     ).styles?.["card"];
     expect(style?.["quip"]).toBe("a -- b");
   });
@@ -55,7 +55,7 @@ describe("Sparkle struct/style value trailing comments", () => {
   test("a `://` URL in a prop value is not mistaken for a block header", () => {
     const layouts = (
       compile(
-        `layout main {\n` +
+        `replace layout main {\n` +
           `  link "Docs" #href="https://example.com/a/b?x=1"\n` +
           `}\n`,
       ) as any
@@ -68,7 +68,7 @@ describe("Sparkle struct/style value trailing comments", () => {
   test("a protocol-relative `//` URL survives too", () => {
     const layouts = (
       compile(
-        `layout main {\n` +
+        `replace layout main {\n` +
           `  image #src="//cdn.example.com/x.png"\n` +
           `}\n`,
       ) as any
@@ -81,7 +81,7 @@ describe("Sparkle struct/style value trailing comments", () => {
   test("a block header accepts `--` and `--[[ ]]` trailing comments", () => {
     const layouts = (
       compile(
-        `layout main {\n` +
+        `replace layout main {\n` +
           `  column #child_gap=8 { --[[ long comment ]]\n` +
           `    text "a"\n` +
           `  }\n` +

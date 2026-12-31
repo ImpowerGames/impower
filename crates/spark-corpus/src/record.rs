@@ -4,17 +4,17 @@
 
 use serde_json::{Map, Value, json};
 use spark_program::Address;
+use spark_vm::refs::{Scalar, ValueRef};
 use spark_vm::{
-    Beat, BeatRecord, CallError, Called, ChooseError, ConditionTaken, DeclarationDiagnostic,
-    Declared, Diagnostic, Ending, GlobalError, LoadSnapshotError, RestoreError, RunOptions,
-    RunResult, Severity, Standing, StartError, Status, Stop, StoryPart, SurfaceValue,
+    Beat, BeatRecord, CallError, Called, ChooseError, ConditionTaken, DecisionCursors,
+    DeclarationDiagnostic, Declared, Diagnostic, Ending, GlobalError, LoadSnapshotError, Menu,
+    RestoreError, RunOptions, RunResult, Severity, Standing, StartError, Status, Stop, StoryPart,
+    SurfaceValue,
 };
 
 use crate::case::Case;
 use crate::host::LoggedLine;
-
-/// What a record writes for the site of a menu that shows before the story executed anything.
-const BEFORE_ANYTHING: &str = "start";
+use crate::names::{BEFORE_ANYTHING, RefNamer};
 
 /// An address the VM returned that the case's positions file gives no position.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -140,7 +140,11 @@ pub(crate) fn stood(standing: &Standing, case: &Case) -> Result<Value, Unplaced>
 /// # Errors
 ///
 /// [`Unplaced`] for an address with no position.
-pub(crate) fn ran(run: &RunResult, options: &RunOptions, case: &Case) -> Result<Value, Unplaced> {
+pub(crate) fn ran(
+    run: &RunResult,
+    options: &RunOptions<'_>,
+    case: &Case,
+) -> Result<Value, Unplaced> {
     let diagnostics = run
         .diagnostics
         .iter()
@@ -169,35 +173,65 @@ pub(crate) fn ran(run: &RunResult, options: &RunOptions, case: &Case) -> Result<
     Ok(record)
 }
 
+/// The record of a step of the operation `op` that answers only whether it was done, and otherwise with the kind of its failure.
+#[must_use]
+pub(crate) fn done(op: &str, done: Result<(), &str>) -> Value {
+    match done {
+        Ok(()) => json!({ "op": op, "ok": true }),
+        Err(kind) => json!({ "op": op, "ok": false, "failure": { "kind": kind } }),
+    }
+}
+
+/// The fields that the record of every call holds, whether or not it returned.
+///
+/// # Errors
+///
+/// [`Unplaced`] for an address with no position.
+pub(crate) fn call_fields(
+    diagnostics: &[Diagnostic],
+    conditions: &[ConditionTaken],
+    [draws, ambient_reads]: [u32; 2],
+    case: &Case,
+) -> Result<Map<String, Value>, Unplaced> {
+    let diagnostics = diagnostics
+        .iter()
+        .map(|diagnostic| diagnostic_fields(diagnostic, case).map(Value::Object));
+    let conditions = conditions
+        .iter()
+        .map(|condition| condition_taken(condition, case));
+    let mut fields = Map::new();
+    fields.insert(
+        "diagnostics".to_owned(),
+        diagnostics.collect::<Result<_, _>>()?,
+    );
+    fields.insert(
+        "conditions".to_owned(),
+        conditions.collect::<Result<_, _>>()?,
+    );
+    fields.insert("draws".to_owned(), json!(draws));
+    fields.insert("ambientReads".to_owned(), json!(ambient_reads));
+    Ok(fields)
+}
+
 /// The record of a `call` step.
 ///
 /// # Errors
 ///
 /// [`Unplaced`] for an address with no position.
 pub(crate) fn called(called: &Result<Called, CallError>, case: &Case) -> Result<Value, Unplaced> {
-    let list = |diagnostics: &[Diagnostic]| {
-        let fields = diagnostics.iter();
-        let fields =
-            fields.map(|diagnostic| diagnostic_fields(diagnostic, case).map(Value::Object));
-        fields.collect::<Result<Vec<_>, _>>()
-    };
-    let taken = |conditions: &[ConditionTaken]| {
-        let taken = conditions
-            .iter()
-            .map(|condition| condition_taken(condition, case));
-        taken.collect::<Result<Vec<_>, _>>()
-    };
     let failed = |failure: Value| json!({ "op": "call", "ok": false, "failure": failure });
     Ok(match called {
-        Ok(called) => json!({
-            "op": "call",
-            "ok": true,
-            "values": called.values.iter().map(value).collect::<Vec<_>>(),
-            "diagnostics": list(&called.diagnostics)?,
-            "conditions": taken(&called.conditions)?,
-            "draws": called.draws,
-            "ambientReads": called.ambient_reads,
-        }),
+        Ok(called) => {
+            let counts = [called.draws, called.ambient_reads];
+            let mut fields = call_fields(&called.diagnostics, &called.conditions, counts, case)?;
+            fields.insert("op".to_owned(), json!("call"));
+            fields.insert("ok".to_owned(), json!(true));
+            fields.insert(
+                "values".to_owned(),
+                called.values.iter().map(value).collect(),
+            );
+            Value::Object(fields)
+        }
         Err(CallError::UnknownFunction) => failed(json!({ "kind": "unknownFunction" })),
         Err(CallError::Paused) => failed(json!({ "kind": "paused" })),
         Err(CallError::Raised {
@@ -205,13 +239,12 @@ pub(crate) fn called(called: &Result<Called, CallError>, case: &Case) -> Result<
             conditions,
             draws,
             ambient_reads,
-        }) => failed(json!({
-            "kind": "raised",
-            "diagnostics": list(diagnostics)?,
-            "conditions": taken(conditions)?,
-            "draws": draws,
-            "ambientReads": ambient_reads,
-        })),
+        }) => {
+            let counts = [*draws, *ambient_reads];
+            let mut fields = call_fields(diagnostics, conditions, counts, case)?;
+            fields.insert("kind".to_owned(), json!("raised"));
+            failed(Value::Object(fields))
+        }
     })
 }
 
@@ -245,6 +278,22 @@ pub(crate) fn global(read: &Result<SurfaceValue, GlobalError>) -> Value {
         Ok(read) => json!({ "op": "global", "ok": true, "value": value(read) }),
         Err(GlobalError::UnknownGlobal) => {
             json!({ "op": "global", "ok": false, "failure": { "kind": "unknownGlobal" } })
+        }
+    }
+}
+
+/// A value that crossed as a reference, where a table and a function are the names that `names` gives them.
+pub(crate) fn reference(reference: &ValueRef, names: &mut RefNamer<'_>) -> Value {
+    let scalar = |scalar: SurfaceValue| json!({ "kind": "value", "value": value(&scalar) });
+    match reference {
+        ValueRef::Scalar(Scalar::Nil) => scalar(SurfaceValue::Nil),
+        ValueRef::Scalar(Scalar::Bool(boolean)) => scalar(SurfaceValue::Bool(*boolean)),
+        ValueRef::Scalar(Scalar::Number(number)) => scalar(SurfaceValue::Number(*number)),
+        ValueRef::Scalar(Scalar::String(string)) => scalar(SurfaceValue::String(string.clone())),
+        ValueRef::Text(text) => json!({ "kind": "text", "text": parts(text) }),
+        ValueRef::Table(table) => json!({ "kind": "table", "table": names.table(*table) }),
+        ValueRef::Function(function) => {
+            json!({ "kind": "function", "function": names.function(*function) })
         }
     }
 }
@@ -285,22 +334,11 @@ fn standing_fields(standing: &Standing, case: &Case) -> Result<Map<String, Value
 fn stop(stop: &Stop, case: &Case) -> Result<Value, Unplaced> {
     Ok(match stop {
         Stop::Beat { beat: shown } => json!({ "kind": "beat", "beat": beat(shown) }),
-        Stop::Choices { menu } => {
-            let choices = menu.choices.iter().enumerate().map(|(index, choice)| {
-                Ok(json!({
-                    "index": index,
-                    "address": position(choice.address, case)?,
-                    "parts": parts(&choice.parts),
-                    "tags": tags(&choice.tags),
-                }))
-            });
-            let site = menu.site.map(|site| position(site, case)).transpose()?;
-            json!({
-                "kind": "choices",
-                "site": site.unwrap_or_else(|| json!(BEFORE_ANYTHING)),
-                "caption": menu.caption.as_ref().map(beat),
-                "choices": choices.collect::<Result<Vec<_>, _>>()?,
-            })
+        Stop::Choices { menu } => Value::Object(menu_fields("choices", menu, case)?),
+        Stop::Chose { menu, index } => {
+            let mut fields = menu_fields("chose", menu, case)?;
+            fields.insert("index".to_owned(), json!(index));
+            Value::Object(fields)
         }
         Stop::Ended {
             ending,
@@ -320,7 +358,73 @@ fn stop(stop: &Stop, case: &Case) -> Result<Value, Unplaced> {
         }),
         Stop::StepLimit => json!({ "kind": "stepLimit" }),
         Stop::DepthLimit => json!({ "kind": "depthLimit" }),
+        Stop::Decision {
+            site,
+            value,
+            raised,
+        } => {
+            let raised = raised.iter().map(|address| position(*address, case));
+            json!({
+                "kind": "decision",
+                "site": position(*site, case)?,
+                "value": value,
+                "raised": raised.collect::<Result<Vec<_>, _>>()?,
+            })
+        }
+        Stop::Left { scene } => json!({ "kind": "left", "scene": scene }),
     })
+}
+
+/// The fields of a stop of the kind `kind` at `menu`.
+fn menu_fields(kind: &str, menu: &Menu, case: &Case) -> Result<Map<String, Value>, Unplaced> {
+    let choices = menu.choices.iter().enumerate().map(|(index, choice)| {
+        Ok(json!({
+            "index": index,
+            "address": position(choice.address, case)?,
+            "parts": parts(&choice.parts),
+            "tags": tags(&choice.tags),
+        }))
+    });
+    let fields = [
+        ("kind", json!(kind)),
+        ("site", menu_site(menu.site, case)?),
+        ("caption", json!(menu.caption.as_ref().map(beat))),
+        ("choices", choices.collect::<Result<Vec<_>, _>>()?.into()),
+    ];
+    let fields = fields.map(|(name, value)| (name.to_owned(), value));
+    Ok(fields.into_iter().collect())
+}
+
+/// What a record writes for a menu's site.
+fn menu_site(site: Option<Address>, case: &Case) -> Result<Value, Unplaced> {
+    site.map_or_else(|| Ok(json!(BEFORE_ANYTHING)), |site| position(site, case))
+}
+
+/// The record of a `decisionCursors` step.
+///
+/// # Errors
+///
+/// [`Unplaced`] for an address with no position.
+pub(crate) fn cursors(cursors: &DecisionCursors, case: &Case) -> Result<Value, Unplaced> {
+    let conditions = cursors.conditions.iter();
+    let conditions = conditions.map(|cursor| Ok((position(cursor.site, case)?, cursor.taken)));
+    let choices = cursors.choices.iter();
+    let choices = choices.map(|cursor| Ok((menu_site(cursor.site, case)?, cursor.taken)));
+    Ok(json!({
+        "op": "decisionCursors",
+        "taken": cursors.taken,
+        "conditions": site_cursors(conditions.collect::<Result<_, _>>()?),
+        "choices": site_cursors(choices.collect::<Result<_, _>>()?),
+    }))
+}
+
+/// Cursors, each a site's position and how many verdicts were taken there, in the order a record lists them.
+fn site_cursors(mut cursors: Vec<(Value, u32)>) -> Vec<Value> {
+    let text = |site: &Value| site.as_str().unwrap_or_default().to_owned();
+    cursors.sort_by_key(|(site, taken)| (text(site), *taken));
+    let written = cursors.into_iter();
+    let written = written.map(|(site, taken)| json!({ "site": site, "taken": taken }));
+    written.collect()
 }
 
 fn beat(beat: &Beat) -> Value {

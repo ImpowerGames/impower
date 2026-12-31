@@ -19,7 +19,9 @@ use alloc::collections::{BTreeMap, VecDeque};
 use alloc::vec::Vec;
 
 use super::Story;
-use crate::heap::{Defined, Marker, Notes, Role, StringId, Table, TableId, Trace};
+use crate::heap::{
+    Defined, Digest, Digester, Marker, Notes, Role, StringId, Table, TableId, Trace,
+};
 use crate::value::Value;
 
 pub use publish::{Define, DefineError, DefineName};
@@ -185,6 +187,23 @@ impl WaitingDefinitions {
     }
 }
 
+impl Digest for WaitingDefinitions {
+    fn digest(&self, to: &mut Digester<'_, '_>) {
+        to.list(self.0.iter(), |to, waiting| {
+            let Waiting {
+                kind_name,
+                kind,
+                parent,
+                child,
+            } = *waiting;
+            to.string(kind_name);
+            to.table(kind);
+            to.string(parent);
+            to.table(child);
+        });
+    }
+}
+
 impl Trace for WaitingDefinitions {
     fn trace(&self, marker: &mut Marker<'_>) {
         for waiting in &self.0 {
@@ -215,6 +234,11 @@ impl Definitions {
     /// The definitions that wait for another.
     pub(super) const fn waiting(&self) -> &WaitingDefinitions {
         &self.waiting
+    }
+
+    /// The table that stands for a property that an `override` clears, where the story has made it.
+    pub(super) const fn cleared(&self) -> Option<TableId> {
+        self.cleared
     }
 
     /// Has `waiting` wait, and no other.
@@ -479,6 +503,15 @@ impl Story {
         self.variable_named(name).as_table()
     }
 
+    /// Notes that the script looked for the kind that the variable `name` holds, or for a definition of it.
+    fn note_kind(&mut self, name: StringId) {
+        let bytes: Vec<u8> = self.heap.string(name).unwrap_or_default().into();
+        self.note_variable(&bytes);
+        if let Some(kind) = self.table_named(name) {
+            self.note_inheritance(kind);
+        }
+    }
+
     /// The kind that the variable `name` holds.
     fn kind_named(&self, name: StringId) -> Option<TableId> {
         let kind = self.table_named(name)?;
@@ -503,7 +536,7 @@ impl Story {
         );
         self.set_role(kind, Some(role));
         if let Some(slot) = self.globals.slot_for(name) {
-            self.globals.set(slot, Value::Table(kind), &mut self.heap);
+            self.assign_global(slot, Value::Table(kind));
         }
         kind
     }
@@ -525,6 +558,7 @@ impl Story {
         let empty = self.heap.intern(b"");
         let kind = self.name_in(name.kind).unwrap_or(empty);
         let name = self.name_in(name.name).unwrap_or(empty);
+        self.note_kind(if kind == empty { name } else { kind });
         if let Some(defined) = self.defined_as(kind, name) {
             return defined;
         }
@@ -1144,5 +1178,47 @@ impl Story {
             level = self.heap.inherited_from(reached);
         }
         fields
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use alloc::vec::Vec;
+
+    use spark_corpus::{Code, Packed};
+
+    use super::{Waiting, WaitingDefinitions};
+    use crate::fixture::vm;
+    use crate::heap::Table;
+    use crate::snapshot::SnapshotKind;
+
+    #[test]
+    fn which_definitions_wait_for_which_is_part_of_what_a_digest_says() {
+        let mut vm = vm(&Packed::of_scene(&[Code::Done]));
+        let heap = &mut vm.story.heap;
+        let [item, late, other] = [&b"item"[..], b"late", b"other"].map(|name| heap.intern(name));
+        let [kind, child] = [(); 2].map(|()| heap.new_table(Table::new()));
+        let waits = |kind_name, parent, kind, child| Waiting {
+            kind_name,
+            kind,
+            parent,
+            child,
+        };
+        let waiting = [
+            Vec::new(),
+            Vec::from([waits(item, late, kind, child)]),
+            Vec::from([waits(other, late, kind, child)]),
+            Vec::from([waits(item, other, kind, child)]),
+            Vec::from([waits(item, late, kind, kind)]),
+        ];
+
+        let mut digests: Vec<Option<u64>> = Vec::new();
+        for waiting in waiting {
+            vm.story.definitions.wait_again(WaitingDefinitions(waiting));
+            let snapshot = vm.capture(SnapshotKind::Delta);
+            let digest = vm.snapshot_digest(snapshot);
+            assert!(!digests.contains(&digest));
+            digests.push(digest);
+        }
     }
 }

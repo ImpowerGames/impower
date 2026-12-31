@@ -115,9 +115,9 @@ describe("the language server calls a piece of interface a layout (I-3860)", { t
   });
 
   it.each([
-    ["a layout named after a kind of text", "layout heading {\n  text\n}\n", "heading", "goes to every open layout that holds a `content` for it, or lists `heading` in its `slot`"],
-    ["when such a layout closes", "layout heading {\n  text\n}\n", "heading", "when the next line goes to a different layout"],
-    ["the choices layout", "layout choices {\n  choice\n}\n", "choices", "stays in its own layout"],
+    ["a layout named after a kind of text", "replace layout heading {\n  text\n}\n", "heading", "goes to every open layout that holds a `content` for it, or lists `heading` in its `slot`"],
+    ["when such a layout closes", "replace layout heading {\n  text\n}\n", "heading", "when the next line goes to a different layout"],
+    ["the choices layout", "replace layout choices {\n  choice\n}\n", "choices", "stays in its own layout"],
     [
       "`[data-variant=…]`",
       "define style.box {\n  ([data-variant=send]) { opacity = 1 }\n}\n",
@@ -186,13 +186,13 @@ describe("the language server calls a piece of interface a layout (I-3860)", { t
     ],
     [
       "`fallbacks.text`",
-      'define config.interpreter {\n  fallbacks = { text = "parenthetical" }\n}\n',
+      'override config.interpreter {\n  fallbacks = { text = "parenthetical" }\n}\n',
       "text =",
       "When any layout declares an element with this name, bare `(text)` writes to that element",
     ],
     [
       "`fallbacks.text_cue`",
-      'define config.interpreter {\n  fallbacks = { text_cue = "speakerparen" }\n}\n',
+      'override config.interpreter {\n  fallbacks = { text_cue = "speakerparen" }\n}\n',
       "text_cue",
       "When any layout declares an element with this name, the cue parenthetical writes to that element",
     ],

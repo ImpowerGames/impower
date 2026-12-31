@@ -6,7 +6,7 @@ layout --[[ note ]] hud {
   text "hi"
 }
 
-component --[[ note ]] card {
+replace component --[[ note ]] card {
   text "card"
 }
 

@@ -878,7 +878,7 @@ export default class UIManager extends Manager {
   protected _drawAhead = new DrawAhead({
     overlay: () => this.app.overlay ?? undefined,
     morphs: () => this.morphs,
-    busy: () => this.busy(),
+    busy: () => this.busy() || this._hold.restarting,
     seconds: () => this.drawSeconds(),
     box: () => {
       const view = this.app.overlay?.ownerDocument.defaultView;
@@ -3773,16 +3773,16 @@ export default class UIManager extends Manager {
   protected _unfired = new PreparedStart<BatchElementsParams>({
     hold: this._hold,
     morphs: () => this.morphs,
-    changing: () => this._swaps.starting(),
-    view: () => this.app.overlay?.ownerDocument.defaultView,
+    swaps: this._swaps,
+    root: () => this.app.overlay ?? undefined,
     now: () => this.documentNow(),
     preciseNow: (now) => this.preciseNow(now),
     lag: (now) => this.lag(now),
     paused: () => this._heldAt != null,
     framed: () => this._inFrame,
     inFrame: (run) => this.inFrame(run),
-    fired: (params) => this._batchMarks.fired(params),
-    dropped: (params) => this._batchMarks.dropped(params),
+    posed: () => [this._layoutMotion, this._leaving].forEach((moved) => moved.posed()),
+    marks: this._batchMarks,
     drain: () => this.drainWaiting(),
   });
 
@@ -4056,7 +4056,7 @@ export default class UIManager extends Manager {
   }
 
   protected animating(el: Element): boolean {
-    return el.getAnimations?.().some((animation) => animation.playState === "running" || animation.pending) ?? false;
+    return el.getAnimations?.().some((animation) => animation.playState === "running" || animation.pending || this._hold.restartsAt(animation) !== undefined) ?? false;
   }
 
   protected planBatch(ops: IMessage[]): Map<IMessage, WriteDecision> {

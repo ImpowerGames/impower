@@ -1,7 +1,7 @@
 import { describe, expect, test } from "vitest";
 import { createHarness, flushMicrotasks } from "./harness/uiTestHarness";
 
-const LAYOUT = `layout main {
+const LAYOUT = `replace layout main {
   content #kind=dialogue #clear {
     text
   }

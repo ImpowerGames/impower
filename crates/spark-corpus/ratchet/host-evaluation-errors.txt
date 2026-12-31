@@ -1,2 +1,8 @@
 a-called-function-that-writes-the-table
 a-line-that-writes-the-table
+a-tostring-that-cannot-be-called
+a-tostring-that-raises
+a-tostring-that-returned-no-string-after-a-call-of-another-function
+a-tostring-that-returned-no-string-after-a-run
+a-tostring-that-returned-no-string-after-the-call-that-gave-the-table
+a-tostring-that-writes-a-table-whose-own-returned-no-string

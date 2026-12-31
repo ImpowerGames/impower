@@ -52,7 +52,7 @@ const ANIMATIONS = `define animation.squash {
   timing { duration = 0 }
 }
 
-define animation.fadein {
+override animation.fadein {
   keyframes { { opacity = "0" }, { opacity = "1" } }
   timing { duration = 0.05 }
 }
@@ -91,7 +91,7 @@ define animation.pop {
   timing { duration = 0.8, easing = "linear" }
 }`;
 
-const story = (layout: string, styles: string, lines: string[]) => `define config.ui {
+const story = (layout: string, styles: string, lines: string[]) => `override config.ui {
   layouts_initial = { }
 }
 
@@ -107,7 +107,7 @@ ${ANIMATIONS}
 
 replace layout stage {
 }
-layout main {
+replace layout main {
   ${layout}
   content.said #kind=dialogue #clear { text }
   content #kind=action #clear { text }
@@ -488,7 +488,7 @@ describe("in Chromium, an element that shows pictures takes its opacity from its
     const HIDDEN = "[[hide portrait]] They slip out.";
     const LATE_HIDE = `${FADES}
 
-define animation.hide {
+override animation.hide {
   keyframes { { opacity = "0" } }
   timing { delay = 0.6, duration = 0 }
 }`;
@@ -598,7 +598,7 @@ define animation.hide {
   test("a show that plays back and forth ends on the portrait's own opacity, with no jump", async () => {
     const styles = `${FAINT}
 
-define animation.show {
+override animation.show {
   keyframes { { opacity = "0" }, { opacity = "1" } }
   timing { duration = 0.2, iterations = 3, direction = "alternate", easing = "linear" }
 }`;
@@ -617,7 +617,7 @@ define animation.show {
   const wave = async (timing: string) => {
     const styles = `${FAINT}
 
-define animation.wave {
+override animation.wave {
   keyframes { { opacity = "0" }, { opacity = "1" } }
   timing { duration = 0.4, ${timing}, easing = "linear" }
 }`;
@@ -704,7 +704,7 @@ define animation.wave {
   }, 120_000);
 
   test("an author's own `define animation.show` plays on the picture itself", async () => {
-    const styles = `define animation.show {
+    const styles = `override animation.show {
   keyframes { { opacity = "0" }, { opacity = "0.8" } }
   timing { duration = 0.6, easing = "linear" }
 }`;

@@ -3,6 +3,7 @@ import {
   morphScale,
   morphSubpaths,
   pairShapes,
+  type ApertureDiagnostic,
   type BendTrack,
   type EdgeTrack,
   type LabelledShape,
@@ -18,7 +19,8 @@ import {
   normalizeSVGAttributeNames,
   type AttributeSelection,
 } from "../attributes";
-import { bindVariant, morphRequirements, poseSelection } from "../compiler/morph/bindMorph";
+import { isSameReport, report, type Reported } from "../compiler/diagnostics/defineDiagnostics.ts";
+import { bindVariant, morphRequirements, poseSelection, undrawnFolders, undrawnStates, type MorphVariantProblem } from "../compiler/morph/bindMorph";
 import { MORPH_DEPTH_REST, parseMorphDepth, parseMorphQualifiedState } from "../compiler/morph/morphSchema";
 import {
   applySubpaths,
@@ -28,6 +30,7 @@ import {
   parseTransform,
   type Affine,
 } from "./affine";
+import bakeDiagnostics from "./bake.diagnostics.ts";
 import { readEntryColor } from "./color";
 import { gradientCopy, gradientNumbers, gradientsMatch, readGradient } from "./gradient";
 import { hashText } from "./hash";
@@ -65,7 +68,6 @@ import {
   MORPH_BAKE_FORMAT,
   type MorphArtifact,
   type MorphBakeDiagnostic,
-  type MorphDiagnosticCode,
   type MorphBlend,
   type MorphClipFrames,
   type MorphClipTarget,
@@ -166,7 +168,39 @@ function staticArtifact(
 
 export const idPrefixFor = (key: string) => `_m${hashText(key).slice(0, 8)}_`;
 
-const drivers = (morphs: readonly string[]) => (morphs.length > 1 ? "the morphs drive" : "the morph drives");
+const quoteLabels = (labels: readonly string[]): string => labels.map((label) => `"${label}"`).join(", ");
+
+const quoteNames = (names: readonly string[], separator: string): string => names.map((name) => `\`${name}\``).join(separator);
+
+type IgnoredSpreadCode =
+  | "spread-without-outline"
+  | "spread-of-stroke"
+  | "spread-of-fixed-fill"
+  | "spread-of-polyline"
+  | "spread-of-masked-drawing"
+  | "spread-of-several-contours"
+  | "spread-of-overlapping-contour";
+
+const openingTag = ({ tagName, attributes: { id } }: Element): string => `<${tagName}${id === undefined ? "" : ` id="${id}"`}>`;
+
+function inactiveProblem(morph: string, problems: readonly MorphVariantProblem[]): Reported {
+  const [first, ...others] = problems;
+  if (!first) return report(bakeDiagnostics["inactive-variant"], { morph });
+  return others.length === 0
+    ? report(bakeDiagnostics["variant-without-morph-state"], { morph, folder: first.folder, states: undrawnStates(first) })
+    : report(bakeDiagnostics["variant-without-morph-states"], { morph, folders: undrawnFolders(problems) });
+}
+
+function apertureProblem({ code, edgeIds }: ApertureDiagnostic, edges: readonly EdgeTrack[], clip: number, atRest: boolean): Reported {
+  if (code === "ambiguous") {
+    return report(bakeDiagnostics[atRest ? "aperture-ambiguous-at-rest" : "aperture-ambiguous"], { clip, edges: quoteLabels(edgeIds) });
+  }
+  const edge = edgeIds[0]!;
+  const lone = { clip, edge, label: edges.find(({ id }) => id === edge)!.label };
+  return code === "unpaired-edge"
+    ? report(bakeDiagnostics[atRest ? "aperture-unpaired-at-rest" : "aperture-unpaired"], lone)
+    : report(bakeDiagnostics[atRest ? "aperture-degenerate-at-rest" : "aperture-degenerate"], lone);
+}
 
 function composites(element: Element): boolean {
   for (const [name, value] of Object.entries(element.attributes)) {
@@ -369,18 +403,11 @@ export function* bakeSteps(
   const { recipes, selection } = input;
   const morphNames = recipes.map((recipe) => recipe.name);
   const diagnostics: MorphBakeDiagnostic[] = [];
-  const report = (
-    code: MorphDiagnosticCode,
-    severity: "warning" | "error",
-    message: string,
-    where: { layer?: string; path?: string; morphs?: string[] } = {},
-  ) => {
+  const tell = (problem: Reported, where: { layer?: string; path?: string; morphs?: string[] } = {}) => {
     const morphs = where.morphs ?? morphNames;
-    if (diagnostics.some((d) => d.code === code && d.message === message && d.path === where.path && d.morphs.join("\n") === morphs.join("\n"))) return;
+    if (diagnostics.some((d) => isSameReport(d.report, problem) && d.path === where.path && d.morphs.join("\n") === morphs.join("\n"))) return;
     diagnostics.push({
-      code,
-      severity,
-      message,
+      report: problem,
       morphs,
       ...(input.uri === undefined ? {} : { uri: input.uri }),
       ...(input.variant === undefined ? {} : { variant: input.variant }),
@@ -398,7 +425,7 @@ export function* bakeSteps(
     doc = undefined;
   }
   if (!doc) {
-    report("source-unreadable", "error", "The artwork could not be read as SVG, so it shows without the morph.");
+    tell(report(bakeDiagnostics["source-unreadable"]));
     return staticArtifact(input, text, diagnostics);
   }
   const vocabulary = doc.vocabulary;
@@ -409,23 +436,17 @@ export function* bakeSteps(
   const disable = () => staticArtifact(input, text, diagnostics, shown);
 
   if (doc.styleSheet) {
-    report(
-      "unsupported-element",
-      "error",
-      `This artwork carries a style sheet (\`${doc.styleSheet}\`), whose rules the bake does not read, so this variant shows without the morph. Inline \`style\` attributes and presentation attributes are read.`,
-    );
+    tell(report(bakeDiagnostics["artwork-with-style-sheet"], { style_sheet: doc.styleSheet }));
     return disable();
   }
   for (const element of subtree(doc.root)) {
     const unreadable = unreadableStyle(element);
     if (unreadable === undefined) continue;
-    const id = element.attributes["id"];
     const key = doc.info.get(element)?.key;
     const label = effectiveLabel(doc, element);
-    report(
-      "unsupported-element",
-      "error",
-      `\`<${element.tagName}${id === undefined ? "" : ` id="${id}"`}>\`${label ? ` in layer "${label}"` : ""} has a style the bake cannot read safely (\`${unreadable}\`), so this variant shows without the morph. The bake reads inline styles in plain ASCII, without \`all\`, \`var()\`, comments, escapes, character references or strings, and opacity as a number or a percentage.`,
+    const written = { element: openingTag(element), style: unreadable };
+    tell(
+      label ? report(bakeDiagnostics["unreadable-layer-style"], { ...written, layer: label }) : report(bakeDiagnostics["unreadable-artwork-style"], written),
       { ...(label ? { layer: label } : {}), ...(key === undefined ? {} : { path: key }) },
     );
     return disable();
@@ -433,13 +454,11 @@ export function* bakeSteps(
   for (const element of subtree(doc.root)) {
     const transform = element.attributes["transform"];
     if (transform === undefined || parseTransform(transform)) continue;
-    const id = element.attributes["id"];
     const key = doc.info.get(element)?.key;
     const label = effectiveLabel(doc, element);
-    report(
-      "unsupported-transform",
-      "error",
-      `\`<${element.tagName}${id === undefined ? "" : ` id="${id}"`}>\`${label ? ` in layer "${label}"` : ""} has a \`transform\` attribute the bake cannot read safely (\`${transform}\`), so this variant shows without the morph. The bake reads the six transform functions with plain numbers, separated by space, tab, line breaks or a comma.`,
+    const written = { element: openingTag(element), transform };
+    tell(
+      label ? report(bakeDiagnostics["unreadable-layer-transform"], { ...written, layer: label }) : report(bakeDiagnostics["unreadable-artwork-transform"], written),
       { ...(label ? { layer: label } : {}), ...(key === undefined ? {} : { path: key }) },
     );
     return disable();
@@ -450,13 +469,7 @@ export function* bakeSteps(
     const required = morphRequirements(recipeAsMorph(recipe));
     const binding = bindVariant(vocabulary, input.variant ?? "", selection, required);
     if (binding.status !== "active") {
-      const why = binding.problems.map((p) => p.message).join("; ");
-      report(
-        "inactive-variant",
-        "warning",
-        `\`${recipe.name}\` does not play on this variant${why ? `: ${why}` : ""}.`,
-        { morphs: [recipe.name] },
-      );
+      tell(inactiveProblem(recipe.name, binding.problems), { morphs: [recipe.name] });
       return disable();
     }
     for (const group of required.groups.keys()) recipeOfGroup.set(group, recipe);
@@ -506,10 +519,8 @@ export function* bakeSteps(
       const other = groupOf.get(layer.key);
       if (other && other !== group) {
         const where = ofGroups([other, group]);
-        report(
-          "mixed-groups",
-          "error",
-          `Layer "${layer.name}" changes with both \`${other}\` and \`${group}\`; a drawing can belong to only one group ${drivers(where.morphs)}.`,
+        tell(
+          report(bakeDiagnostics[where.morphs.length > 1 ? "layer-in-groups-of-morphs" : "layer-in-two-groups"], { layer: layer.name, group: other, group_other: group }),
           { layer: layer.name, path: layer.key, ...where },
         );
         return disable();
@@ -534,13 +545,16 @@ export function* bakeSteps(
     const choices = names.map((group) => [...visibleIn.get(group)!.keys()]);
     const count = choices.reduce((product, list) => product * list.length, 1);
     const owner = groupOf.get(layer.key);
-    const mixed = (message: string) => {
-      const where = ofGroups(names);
-      report("mixed-groups", "error", `Layer "${layer.name}" ${message} A drawing can belong to only one group ${drivers(where.morphs)}.`, { layer: layer.name, path: layer.key, ...where });
+    const where = ofGroups(names);
+    const several = where.morphs.length > 1;
+    const mixed = (problem: Reported) => {
+      tell(problem, { layer: layer.name, path: layer.key, ...where });
       return disable();
     };
     if (count > MIXED_GROUP_COMBINATIONS) {
-      return mixed(`is conditioned on ${names.map((g) => `\`${g}\``).join(", ")}, whose ${count} combinations of states are more than the bake checks.`);
+      return mixed(
+        report(bakeDiagnostics[several ? "too-many-layer-states-of-morphs" : "too-many-layer-states"], { layer: layer.name, groups: quoteNames(names, ", "), combinations: count }),
+      );
     }
     for (let index = 0; index < count; index++) {
       const pose: Record<string, string> = {};
@@ -557,8 +571,16 @@ export function* bakeSteps(
       if (!together) combined.set(key, (together = evaluateAttributeVisibility(vocabulary, poseSelection(vocabulary, selection, { ...restPose, ...pose })).visible));
       const alone = owner === undefined ? restVisible : visibleIn.get(owner)!.get(pose[owner] ?? "")!;
       if (!!together[layer.key] === !!alone[layer.key]) continue;
-      const meet = Object.entries(pose).map(([group, state]) => `\`${group}.${state}\``).join(" and ");
-      return mixed(`depends on ${names.map((g) => `\`${g}\``).join(" and ")} together: it ${together[layer.key] ? "shows" : "hides"} when ${meet} meet, which no one group does alone.`);
+      const joint = {
+        layer: layer.name,
+        groups: quoteNames(names, " and "),
+        states: quoteNames(Object.entries(pose).map(([group, state]) => `${group}.${state}`), " and "),
+      };
+      return mixed(
+        together[layer.key]
+          ? report(bakeDiagnostics[several ? "layer-shown-by-joint-states-of-morphs" : "layer-shown-by-joint-states"], joint)
+          : report(bakeDiagnostics[several ? "layer-hidden-by-joint-states-of-morphs" : "layer-hidden-by-joint-states"], joint),
+      );
     }
   }
   const keyOf = (element: Element): string | undefined => {
@@ -588,7 +610,7 @@ export function* bakeSteps(
     for (const label of clip.targets) {
       const matches = [...doc!.byKey.values()].filter((e) => e.layer?.parsed.label === label && !e.resource);
       if (!matches.length) {
-        report("target-missing", "warning", `Clip ${clip.number} targets \`${label}\`, but this artwork has no layer with that label.`, { layer: label, morphs: clip.morphs });
+        tell(report(bakeDiagnostics["target-missing"], { clip: clip.number, label }), { layer: label, morphs: clip.morphs });
       }
       for (const match of matches) found.push(match.element);
     }
@@ -630,12 +652,7 @@ export function* bakeSteps(
       const drawn = allLeaves.filter((leaf) => isAncestorOrSelf(doc!, element, leaf));
       if (!drawn.length) continue;
       if (drawn.some((leaf) => inTarget(leaf) || labelledAny(leaf, edgeLabelList))) {
-        report(
-          "motion-ignored",
-          "warning",
-          `A keyframe moves "${label}", which draws part of a clip's edges or targets. Apertures are cut where the artwork draws their edges and do not follow layer motion, so "${label}" holds still.`,
-          { layer: label, morphs },
-        );
+        tell(report(bakeDiagnostics["motion-of-clip-part"], { label }), { layer: label, morphs });
         continue;
       }
       const inside = new Set(subtree(element));
@@ -645,12 +662,7 @@ export function* bakeSteps(
         return inside.has(target) && drawnLeaves(doc!, target).length > 0;
       });
       if (copied !== undefined) {
-        report(
-          "motion-ignored",
-          "warning",
-          `A keyframe moves "${label}", but "${copied}" inside it is drawn again by reference from outside it, and that copy cannot follow the layer's motion, so "${label}" holds still.`,
-          { layer: label, morphs },
-        );
+        tell(report(bakeDiagnostics["motion-of-reused-drawing"], { label, id: copied }), { layer: label, morphs });
         continue;
       }
       motionOf.set(element, label);
@@ -799,10 +811,8 @@ export function* bakeSteps(
   };
   const shapeIn = (leaf: Leaf, partner: Leaf): string => pathData(applySubpaths(elementSpace(leaf)!, rootGeometry(partner)!));
   const reportMissingPartner = (leaf: Leaf, list: readonly string[]) =>
-    report(
-      "partner-missing",
-      "warning",
-      `"${leaf.label}" takes the drawing of ${list.map((l) => `"${l}"`).join(", ")} where a pose draws none of its own, but a pose it moves to or from draws none of them either, so there it ${inTarget(leaf.element) ? "holds while the aperture moves" : "uses its fallback"}.`,
+    tell(
+      report(bakeDiagnostics[inTarget(leaf.element) ? "partner-missing-in-aperture" : "partner-missing"], { label: leaf.label, partners: quoteLabels(list) }),
       { layer: leaf.label, ...ofLeaf(leaf) },
     );
   const paintPosesOf = (): MorphPaintPose[] => {
@@ -824,12 +834,7 @@ export function* bakeSteps(
       }
       for (const label of entry.targets) {
         if (drawn.some((l) => labelledAny(l.element, [label])) || [...carried.values()].some((l) => labelledAny(l.element, [label]))) continue;
-        report(
-          "paint-target-missing",
-          "warning",
-          `\`paints\` entry ${index + 1} paints "${label}" at \`${entry.state}\`, but that pose draws no "${label}", so nothing of it takes the entry's paint.`,
-          { layer: label, morphs },
-        );
+        tell(report(bakeDiagnostics["paint-target-missing"], { entry: index + 1, label, state: entry.state }), { layer: label, morphs });
       }
       if (!drawn.length && !carried.size) continue;
       const colors: ["fill" | "stroke", MorphColor][] = [];
@@ -910,12 +915,17 @@ export function* bakeSteps(
     let value: Subpath[] | null = null;
     const unreadable = isShape(leaf.element) ? unreadableGeometry(leaf.element) : undefined;
     if (unreadable) {
-      report("unsupported-element", "warning", `Layer "${leaf.label || leaf.key}" sets its geometry with ${unreadable}, which this bake cannot read exactly, so it fades instead of moving.`, { layer: leaf.label, path: leaf.key, ...ofLeaf(leaf) });
+      const layer = leaf.label || leaf.key;
+      const problem =
+        "style" in unreadable
+          ? report(bakeDiagnostics["inexact-geometry-style"], { layer, style: unreadable.style })
+          : report(bakeDiagnostics["inexact-geometry-attribute"], { layer, attribute: unreadable.attribute });
+      tell(problem, { layer: leaf.label, path: leaf.key, ...ofLeaf(leaf) });
     } else if (isShape(leaf.element)) {
       const local = localGeometry(leaf.element) ?? [];
       const space = doc!.info.get(leaf.element)?.rootFromElement ?? null;
       if (!space) {
-        report("unsupported-transform", "warning", `Layer "${leaf.label || leaf.key}" has a transform this bake cannot follow, so it fades instead of moving.`, { layer: leaf.label, path: leaf.key, ...ofLeaf(leaf) });
+        tell(report(bakeDiagnostics["unfollowed-layer-transform"], { layer: leaf.label || leaf.key }), { layer: leaf.label, path: leaf.key, ...ofLeaf(leaf) });
       } else if (local.length) {
         value = applySubpaths(space, local);
       }
@@ -1023,29 +1033,24 @@ export function* bakeSteps(
     if (!spread) return undefined;
     const use = label ? spreadUse.get(`${recipeFor(source).name}\n${label}`) : undefined;
     if (use) use.used = true;
-    const ignored = (why: string) => {
-      report(
-        "spread-ignored",
-        "warning",
-        `"${source.label || source.key}" ${why}, so \`spread = "${spread}px"\` does not apply and it keeps its own size between poses.`,
-        { ...(source.label ? { layer: source.label } : {}), ...ofLeaf(source) },
-      );
+    const ignored = (code: IgnoredSpreadCode) => {
+      tell(report(bakeDiagnostics[code], { layer: source.label || source.key, spread }), { ...(source.label ? { layer: source.label } : {}), ...ofLeaf(source) });
       return undefined;
     };
     if (markups.some((leaf) => !rootGeometry(leaf))) {
-      return ignored("has no outline the bake reads exactly (text, an image, a reference, or a shape whose geometry it cannot read)");
+      return ignored("spread-without-outline");
     }
     const strokedByPaints = (leaf: Leaf) => appliedPaints.some(({ entry }) => entry.stroke !== undefined && labelledAny(leaf.element, entry.targets));
     if (ends.some((leaf) => paintOf(leaf).stroke !== "none" || strokedByPaints(leaf))) {
-      return ignored("paints a stroke, its own or a `paints` entry's, and `spread` grows or shrinks fills only");
+      return ignored("spread-of-stroke");
     }
     if (spread > 0 && [...ends, ...markups].some((leaf) => !growFillOf(leaf, false))) {
-      return ignored("has a fill that cannot be grown: a pattern, a gradient whose stops differ in opacity, or paint the bake cannot read");
+      return ignored("spread-of-fixed-fill");
     }
     if (spread > 0 && markups.some((leaf) => leaf.element.tagName.toLowerCase() === "polyline")) {
-      return ignored("is a `polyline`, whose closing edge a stroke leaves out, so it cannot be grown evenly");
+      return ignored("spread-of-polyline");
     }
-    if (spread < 0 && markups.some(ownMask)) return ignored("has its own `mask`, and shrinking needs a mask of its own on the drawing");
+    if (spread < 0 && markups.some(ownMask)) return ignored("spread-of-masked-drawing");
     if (spread < 0) {
       const evenodd = (leaf: Leaf) => fillRule(doc!, leaf.element) === "evenodd";
       const outlines: { outline: Subpath[]; evenodd: boolean }[] = [
@@ -1058,10 +1063,10 @@ export function* bakeSteps(
       }
       const contours = outlines.map(({ outline, evenodd }) => ({ contours: outline.filter((subpath) => subpath.segments.length > 0), evenodd }));
       if (contours.some(({ contours }) => contours.length !== 1)) {
-        return ignored("is more than one contour, and shrinking cuts along every contour's edge, even one with fill on both sides; draw each contour as a layer of its own to shrink it");
+        return ignored("spread-of-several-contours");
       }
       if (contours.some(({ contours: [contour], evenodd }) => contourOverlapsItself(contour!, evenodd))) {
-        return ignored("has a contour that overlaps itself with fill on both sides, which shrinking would cut open");
+        return ignored("spread-of-overlapping-contour");
       }
     }
     return spread;
@@ -1102,10 +1107,8 @@ export function* bakeSteps(
     }
     const { result, cacheKey, reversed } = found;
     if (!result.ok) {
-      report(
-        "method-failed",
-        "warning",
-        `\`${method}\` could not morph "${who.label}" (${result.failure.code}: ${result.failure.message}), so it uses its fallback.`,
+      tell(
+        report(bakeDiagnostics["method-failed"], { method, label: who.label, failure: result.failure.code, reason: result.failure.message }),
         { layer: who.label, path: cacheKey.slice(0, cacheKey.indexOf(">")), ...ofLeaf(who) },
       );
       return { morph: null, cacheKey, reversed };
@@ -1126,12 +1129,7 @@ export function* bakeSteps(
 
   for (const clip of clips) {
     if (!clip.between.some((label) => leaves.some((leaf) => leaf.label === label))) {
-      report(
-        "edge-missing",
-        "error",
-        `Clip ${clip.number} accepts ${clip.between.map((l) => `"${l}"`).join(", ")} as edges, and this artwork draws none of them, so there is no aperture to cut.`,
-        { layer: clip.between[0], morphs: clip.morphs },
-      );
+      tell(report(bakeDiagnostics["undrawn-clip-edges"], { clip: clip.number, labels: quoteLabels(clip.between) }), { layer: clip.between[0], morphs: clip.morphs });
       return disable();
     }
   }
@@ -1140,10 +1138,8 @@ export function* bakeSteps(
       if (!clip.between.includes(leaf.label)) continue;
       const target = targetsByClip[index]!.find((t) => isAncestorOrSelf(doc!, t, leaf.element));
       if (target) {
-        report(
-          "clip-self-dependent",
-          "error",
-          `Clip ${clip.number}'s edge "${leaf.label}" is inside its own target "${effectiveLabel(doc, target)}"; an aperture cannot clip the edge that forms it.`,
+        tell(
+          report(bakeDiagnostics["clip-self-dependent"], { clip: clip.number, label: leaf.label, target: String(effectiveLabel(doc, target)) }),
           { layer: leaf.label, path: leaf.key, morphs: clip.morphs },
         );
         return disable();
@@ -1235,7 +1231,7 @@ export function* bakeSteps(
       const pairing = pairShapes(fromShapes, toShapes);
       for (const d of pairing.diagnostics) {
         const [fewer, more] = [d.fromCount, d.toCount].sort((a, b) => a - b);
-        report("pairing-count", "warning", `"${d.label}" has ${fewer} drawings in one pose and ${more} in the other; neither is a single drawing, so they cannot pair and each uses its fallback.`, { layer: d.label, ...ofGroup(group) });
+        tell(report(bakeDiagnostics["pairing-count"], { label: String(d.label), drawings_fewer: fewer!, drawings_more: more! }), { layer: d.label, ...ofGroup(group) });
       }
       for (const u of pairing.unpaired) {
         const leaf = byNode.get(u.shape.id)!;
@@ -1268,7 +1264,7 @@ export function* bakeSteps(
         }
         const method = policy(from, "method");
         if (!method) {
-          report("missing-method", "error", `"${from.label}" morphs but has no \`method\`, so it uses its fallback.`, { layer: from.label, path: [from.key, to.key].sort()[0], ...ofLeaf(from) });
+          tell(report(bakeDiagnostics["missing-method"], { label: from.label }), { layer: from.label, path: [from.key, to.key].sort()[0], ...ofLeaf(from) });
           unpairedFrom.push(from);
           unpairedTo.push(to);
           continue;
@@ -1328,12 +1324,12 @@ export function* bakeSteps(
         for (const [clipIndex, clip] of groupClips) {
           if (!clip.between.includes(from.label)) continue;
           if (morph.tracks.length !== 1) {
-            report("edge-compound", "error", `Clip ${clip.number}'s edge "${from.label}" is a compound drawing; an aperture edge must be one closed loop.`, { layer: from.label, path: from.key, morphs: clip.morphs });
+            tell(report(bakeDiagnostics["edge-compound"], { clip: clip.number, label: from.label }), { layer: from.label, path: from.key, morphs: clip.morphs });
             return disable();
           }
           const track = morph.tracks[0];
           if (!isBend(track)) {
-            report("edge-not-bend", "error", `Clip ${clip.number}'s edge "${from.label}" does not morph with \`bend\`; aperture edges need two tapered tips to meet.`, { layer: from.label, path: from.key, morphs: clip.morphs });
+            tell(report(bakeDiagnostics["edge-not-bend"], { clip: clip.number, label: from.label }), { layer: from.label, path: from.key, morphs: clip.morphs });
             return disable();
           }
           const entry = edgeTracks.get(clipIndex) ?? { edges: [], keys: [], homes: [], reversedAll: true, forwardAll: true };
@@ -1349,7 +1345,7 @@ export function* bakeSteps(
       for (const [, clip] of groupClips) {
         for (const leaf of [...fromOnly, ...toOnly]) {
           if (clip.between.includes(leaf.label) && !edgeNodes.has(leaf.node)) {
-            report("edge-not-bend", "error", `Clip ${clip.number}'s edge "${leaf.label}" does not morph to a matching drawing, so it cannot bound an aperture.`, { layer: leaf.label, path: leaf.key, morphs: clip.morphs });
+            tell(report(bakeDiagnostics["edge-without-match"], { clip: clip.number, label: leaf.label }), { layer: leaf.label, path: leaf.key, morphs: clip.morphs });
             return disable();
           }
         }
@@ -1406,7 +1402,7 @@ export function* bakeSteps(
         if (action === "morph" && from && to) {
           const [a, b] = [drawingAt(from), drawingAt(to)];
           if (!method) {
-            report("missing-method", "error", `"${leaf.label}" morphs but has no \`method\`, so it uses its fallback.`, { layer: leaf.label, path: [a.key, b.key].sort()[0], ...ofLeaf(leaf) });
+            tell(report(bakeDiagnostics["missing-method"], { label: leaf.label }), { layer: leaf.label, path: [a.key, b.key].sort()[0], ...ofLeaf(leaf) });
           } else {
             const found = morphFor(a, b, method, leaf);
             if (found.morph) ref = addFrames(found.cacheKey, found.morph, space, found.reversed);
@@ -1496,7 +1492,7 @@ export function* bakeSteps(
             return;
           }
           if (!(isShape(leaf.element) && unreadableGeometry(leaf.element))) {
-            report("unsupported-element", "warning", `"${leaf.label || leaf.key}" has no shape geometry to scale, so it fades.`, { layer: leaf.label, path: leaf.key, ...ofLeaf(leaf) });
+            tell(report(bakeDiagnostics["unscalable-drawing"], { layer: leaf.label || leaf.key }), { layer: leaf.label, path: leaf.key, ...ofLeaf(leaf) });
           }
         }
         const kind = action === "scale" ? "fade" : action;
@@ -1528,12 +1524,11 @@ export function* bakeSteps(
         } else {
           const built = buildApertures(entry.edges);
           for (const d of built.diagnostics) {
-            const code = d.code === "ambiguous" ? "aperture-ambiguous" : d.code === "unpaired-edge" ? "aperture-unpaired" : "aperture-degenerate";
-            report(code, "error", `Clip ${clips[clipIndex]!.number}: ${d.message}`, { morphs: clips[clipIndex]!.morphs });
+            tell(apertureProblem(d, entry.edges, clips[clipIndex]!.number, false), { morphs: clips[clipIndex]!.morphs });
           }
           if (built.diagnostics.length || !built.apertures.length) {
             if (!built.diagnostics.length) {
-              report("aperture-unpaired", "error", `Clip ${clips[clipIndex]!.number}'s edges do not meet at their tips, so they enclose no aperture.`, { morphs: clips[clipIndex]!.morphs });
+              tell(report(bakeDiagnostics["unmet-clip-edges"], { clip: clips[clipIndex]!.number }), { morphs: clips[clipIndex]!.morphs });
             }
             return disable();
           }
@@ -1599,27 +1594,20 @@ export function* bakeSteps(
     const pose = parseMorphDepth(depth);
     const group = pose && pose !== MORPH_DEPTH_REST ? pose.group : "";
     const others = [...groups].filter((g) => g !== group);
-    report(
-      "depth-ignored",
-      "warning",
+    tell(
       others.length === groups.size
-        ? `"${label}" changes with ${others.map((g) => `\`${g}\``).join(" and ")}, not \`${group}\`, so \`depth = "${depth}"\` does not apply and it keeps its place in the rest pose.`
-        : `\`depth = "${depth}"\` draws none of the moving shapes of "${label}", so they keep their place in the rest pose.`,
+        ? report(bakeDiagnostics["depth-of-other-group"], { label, groups: quoteNames(others, " and "), group, depth })
+        : report(bakeDiagnostics["depth-without-drawing"], { label, depth }),
       { layer: label, morphs },
     );
   }
   for (const { label, spread, morphs, used } of spreadUse.values()) {
     if (used || !leaves.some((leaf) => labelledAny(leaf.element, [label]))) continue;
-    report(
-      "spread-ignored",
-      "warning",
-      `"${label}" sets \`spread = "${spread}px"\`, but none of its drawings is drawn between poses or carried to a partner's pose, so it changes nothing.`,
-      { layer: label, morphs },
-    );
+    tell(report(bakeDiagnostics["unmoved-spread"], { label, spread }), { layer: label, morphs });
   }
   for (const [index, clip] of clips.entries()) {
     if (!clipHasFrames[index]) {
-      report("edge-missing", "error", `Clip ${clip.number}'s edges (${clip.between.map((l) => `"${l}"`).join(", ")}) never move in this variant, so there is no aperture to cut.`, { layer: clip.between[0], morphs: clip.morphs });
+      tell(report(bakeDiagnostics["unmoved-clip-edges"], { clip: clip.number, labels: quoteLabels(clip.between) }), { layer: clip.between[0], morphs: clip.morphs });
       return disable();
     }
   }
@@ -1638,7 +1626,7 @@ export function* bakeSteps(
       const result = geometry ? morphSubpaths(geometry, geometry, { method: "bend", stillTolerance: -1 }) : undefined;
       const track = result?.ok && result.morph.tracks.length === 1 ? result.morph.tracks[0] : undefined;
       if (!isBend(track)) {
-        report("edge-not-bend", "error", `Clip ${clip.number}'s edge "${leaf.label}" as the rest pose draws it does not morph with \`bend\`, so the rest's opening cannot be cut; aperture edges need two tapered tips to meet.`, { layer: leaf.label, morphs: clip.morphs });
+        tell(report(bakeDiagnostics["edge-not-bend-at-rest"], { clip: clip.number, label: leaf.label }), { layer: leaf.label, morphs: clip.morphs });
         return disable();
       }
       edges.push({ id: leaf.node, label: leaf.label, track });
@@ -1649,12 +1637,12 @@ export function* bakeSteps(
     for (const leaf of drawnTargets) {
       const geometry = rootGeometry(leaf);
       if (!geometry) {
-        report("edge-missing", "error", `Clip ${clip.number}'s target "${leaf.label}" is drawn in the rest pose with geometry the bake cannot read, so whether the clip's edges surround it cannot be checked.`, { layer: leaf.label, morphs: clip.morphs });
+        tell(report(bakeDiagnostics["unreadable-clip-target-at-rest"], { clip: clip.number, label: leaf.label }), { layer: leaf.label, morphs: clip.morphs });
         return disable();
       }
       const contours = geometry.map((subpath) => hullBox([subpath]));
       if (contours.every((box) => !box || edgeBoxes.some((edge) => edge && boxesMeet(edge, box)))) continue;
-      report("edge-missing", "error", `Clip ${clip.number}'s target "${leaf.label}" is drawn in the rest pose with a part none of the clip's edges surround, so the rest has no opening for it.`, { layer: leaf.label, morphs: clip.morphs });
+      tell(report(bakeDiagnostics["unsurrounded-clip-target-at-rest"], { clip: clip.number, label: leaf.label }), { layer: leaf.label, morphs: clip.morphs });
       return disable();
     }
     const lone = new Set(
@@ -1667,12 +1655,11 @@ export function* bakeSteps(
     }
     const built = buildApertures(facing);
     for (const d of built.diagnostics) {
-      const code = d.code === "ambiguous" ? "aperture-ambiguous" : d.code === "unpaired-edge" ? "aperture-unpaired" : "aperture-degenerate";
-      report(code, "error", `Clip ${clip.number}, in the rest pose: ${d.message}`, { morphs: clip.morphs });
+      tell(apertureProblem(d, facing, clip.number, true), { morphs: clip.morphs });
     }
     if (built.diagnostics.length || !built.apertures.length) {
       if (!built.diagnostics.length) {
-        report("aperture-unpaired", "error", `Clip ${clip.number}'s edges in the rest pose do not meet at their tips, so they enclose no opening.`, { morphs: clip.morphs });
+        tell(report(bakeDiagnostics["unmet-clip-edges-at-rest"], { clip: clip.number }), { morphs: clip.morphs });
       }
       return disable();
     }
@@ -1694,7 +1681,7 @@ export function* bakeSteps(
       const parentSpace = doc.info.get(target)?.parent?.rootFromChildren ?? null;
       const matrix = parentSpace ? invert(parentSpace) : null;
       if (!matrix) {
-        report("unsupported-transform", "error", `Clip ${clips[clipIndex]!.number}'s target "${effectiveLabel(doc, target)}" sits in a coordinate space this bake cannot map an aperture into.`, { morphs: clips[clipIndex]!.morphs });
+        tell(report(bakeDiagnostics["unmapped-clip-target"], { clip: clips[clipIndex]!.number, label: String(effectiveLabel(doc, target)) }), { morphs: clips[clipIndex]!.morphs });
         return disable();
       }
       const id = freshId(`morph-clip-${clipIndex}-${clipSerial++}`);
@@ -1756,12 +1743,7 @@ export function* bakeSteps(
   };
   for (const [index, clip] of clips.entries()) {
     if (clip.spread === undefined || ![...wrappers.values()].flat().some((wrapper) => wrapper.clip === index && !rooted(wrapper))) continue;
-    report(
-      "spread-ignored",
-      "warning",
-      `Clip ${clip.number}'s opening is cut as a clip path in a target's coordinate space, so \`spread = "${clip.spread}px"\` does not apply to it.`,
-      { layer: clip.between[0], morphs: clip.morphs },
-    );
+    tell(report(bakeDiagnostics["unfollowed-clip-spread"], { clip: clip.number, spread: clip.spread }), { layer: clip.between[0], morphs: clip.morphs });
   }
   const apertureElement = (wrapper: Wrapper): Element => {
     const { id, clip, matrix } = wrapper;
@@ -1851,12 +1833,7 @@ export function* bakeSteps(
       return !!leaf && carriers.has(leaf);
     });
     if (!carried) continue;
-    report(
-      "unsupported-element",
-      "error",
-      `"${id}" is drawn again by reference, but the morph moves it on a copy the reference cannot follow, so this variant shows without the morph.`,
-      { ...(keyOf(target) === undefined ? {} : { path: keyOf(target)! }) },
-    );
+    tell(report(bakeDiagnostics["moved-reference"], { id }), { ...(keyOf(target) === undefined ? {} : { path: keyOf(target)! }) });
     return disable();
   }
   if (runs.length > 1) {
@@ -1870,12 +1847,7 @@ export function* bakeSteps(
         const split = parts.has(index) && parts.size > 1;
         const stillCopy = drawn.some((leaf) => moving.has(leaf) && runOf.get(leaf) !== index);
         if (split || stillCopy) {
-          report(
-            "unsupported-element",
-            "error",
-            `"${id}" is drawn again by reference, but the morph would ${split ? "split it between parts" : "leave that copy standing still"}, so this variant shows without the morph.`,
-            { ...(keyOf(target) === undefined ? {} : { path: keyOf(target)! }) },
-          );
+          tell(report(bakeDiagnostics[split ? "split-reference" : "still-reference"], { id }), { ...(keyOf(target) === undefined ? {} : { path: keyOf(target)! }) });
           return disable();
         }
       }
@@ -1984,7 +1956,7 @@ export function* bakeSteps(
     return { kind: run.live ? "live" : "static", svg: serialize(root) };
   });
   for (const id of missing) {
-    report("resource-missing", "warning", `The artwork refers to \`#${id}\`, which it does not define.`);
+    tell(report(bakeDiagnostics["resource-missing"], { id }));
   }
 
   const visibility: MorphArtifact["visibility"] = table();

@@ -6,17 +6,21 @@ use alloc::sync::Arc;
 use core::fmt;
 
 use serde_json::{Value, json};
-use spark_program::Program;
+use spark_program::{Program, SymbolKind};
+use spark_vm::heap::Tracking;
+use spark_vm::refs::EntryKey;
 use spark_vm::{
-    History, Literal, LiteralEntry, LiteralTable, Placement, RunOptions, SnapshotId, SnapshotKind,
-    StartError, StartTarget, SurfaceValue, TunnelAtBase, Vm, VmOptions,
+    Beats, Decisions, History, Literal, LiteralEntry, LiteralTable, Placement, RunOptions,
+    SnapshotId, SnapshotKind, StartError, StartTarget, SurfaceValue, TunnelAtBase, VariableScope,
+    Verdict, Vm, VmOptions,
 };
 
 use crate::case::Case;
 use crate::compare::{Difference, first_difference};
 use crate::host::CorpusHost;
-use crate::names::SnapshotNames;
+use crate::names::Names;
 use crate::record::{self, Unplaced};
+use crate::track;
 
 /// Why a case did not pass.
 #[derive(Clone, Debug, PartialEq)]
@@ -86,7 +90,7 @@ impl core::error::Error for Failure {}
 /// The [`Failure`] of the first step that the VM does not pass.
 pub fn play(case: &Case) -> Result<(), Failure> {
     let mut vm = None;
-    let mut names = SnapshotNames::default();
+    let mut names = Names::default();
     for (step, line) in (1..).zip(&case.steps) {
         let record =
             perform(case, &mut vm, &mut names, &line.step).map_err(|stopped| match stopped {
@@ -121,7 +125,7 @@ impl From<Unplaced> for Stopped {
 fn perform(
     case: &Case,
     vm: &mut Option<Vm<CorpusHost>>,
-    names: &mut SnapshotNames,
+    names: &mut Names,
     step: &Value,
 ) -> Result<Value, Stopped> {
     let op = step.get("op").and_then(Value::as_str).unwrap_or_default();
@@ -152,7 +156,9 @@ fn perform(
         ("run", _, Some(vm)) => match run_options(step) {
             Some(options) => {
                 vm.host_mut().take_logged();
-                let record = record::ran(&vm.run(&options), &options, case)?;
+                let ran = vm.run(&options);
+                names.decisions.note_run(&ran, case);
+                let record = record::ran(&ran, &options, case)?;
                 Ok(record::printing(
                     record,
                     &vm.host_mut().take_logged(),
@@ -160,7 +166,7 @@ fn perform(
                 )?)
             }
             None => unsupported(
-                "run with an option other than steps, callbackSteps, callDepth, tunnelAtBase, recordBeatAddresses and history",
+                "run with an option other than steps, callbackSteps, callDepth, tunnelAtBase, recordBeatAddresses, history, stopAtBeats, decisions and within",
             ),
         },
         ("call", 2, Some(vm)) => {
@@ -206,21 +212,136 @@ fn perform(
             Some(seed) => Ok(record::reset(&vm.reset(Some(seed)), case)?),
             None => unsupported("a reset with a seed that is no whole number of 64 bits"),
         },
-        (op, _, Some(vm)) => match perform_on_snapshots(case, vm, names, op, step) {
+        ("variables", 2, Some(vm)) => match variables(vm, names, step) {
+            Some(record) => Ok(record),
+            None => unsupported("the variables of a scope this runner does not read"),
+        },
+        (op, _, Some(vm)) => match perform_search(case, vm, names, op, step)
+            .or_else(|| perform_on_snapshots(case, vm, names, op, step))
+            .or_else(|| track::perform(case, vm, names, op, step))
+        {
             Some(record) => Ok(record?),
             None => unsupported(&format!("the operation {op}, or an argument of it")),
         },
     }
 }
 
+/// Performs a step that names the operation `op` on the verdicts a caller gives or on what the story wrote and writes its record, or gives `None` for any other step and for one with an argument this runner does not read.
+fn perform_search(
+    case: &Case,
+    vm: &mut Vm<CorpusHost>,
+    names: &mut Names,
+    op: &str,
+    step: &Value,
+) -> Option<Result<Value, Unplaced>> {
+    Some(Ok(match op {
+        "setDecisions" => {
+            vm.set_decisions(&verdicts(names, step)?);
+            json!({ "op": op })
+        }
+        "extendDecisions" => {
+            vm.extend_decisions(&verdicts(names, step)?);
+            json!({ "op": op })
+        }
+        "decisionCursors" => {
+            let cursors = vm.decision_cursors();
+            for cursor in &cursors.conditions {
+                names.decisions.note(Some(cursor.site), case);
+            }
+            for cursor in &cursors.choices {
+                names.decisions.note(cursor.site, case);
+            }
+            return Some(record::cursors(&cursors, case));
+        }
+        "trackWrites" => {
+            vm.track_writes(match step.get("tracking")?.as_str()? {
+                "on" => Tracking::On,
+                "off" => Tracking::Off,
+                _ => return None,
+            });
+            json!({ "op": op })
+        }
+        "takeWriteSummary" => written(vm, names)?,
+        _ => return None,
+    }))
+}
+
+/// The verdicts that `step` gives, or `None` where one of them names a position that no record wrote for a decision.
+fn verdicts(names: &Names, step: &Value) -> Option<Vec<Verdict>> {
+    let verdicts = step.get("verdicts")?.as_array()?.iter().map(|verdict| {
+        let place = |field: &str| names.decisions.find(verdict.get(field)?.as_str()?);
+        Some(match verdict.get("kind")?.as_str()? {
+            "condition" => Verdict::Condition {
+                site: place("site")??,
+                value: verdict.get("value")?.as_bool()?,
+            },
+            "choice" => Verdict::Choice {
+                site: place("site")?,
+                choice: place("choice")??,
+            },
+            _ => return None,
+        })
+    });
+    verdicts.collect()
+}
+
+/// Performs a `takeWriteSummary` step and writes its record, or gives `None` where the story counted a visit of what no scene, branch or label names.
+fn written(vm: &mut Vm<CorpusHost>, names: &Names) -> Option<Value> {
+    let summary = vm.take_write_summary();
+    let program = vm.program();
+    let key_of = |count: u32| {
+        let symbols = 0..u32::try_from(program.symbol_count()).ok()?;
+        let mut symbols = symbols.filter_map(|number| program.symbol(number));
+        let symbol = symbols.find(|symbol| program.count_id(*symbol) == Some(count))?;
+        let kind = program.definition(symbol)?.kind?;
+        let is_named = matches!(
+            kind,
+            SymbolKind::Scene | SymbolKind::Branch | SymbolKind::Label
+        );
+        let name = program.symbol_name(symbol).filter(|_| is_named)?;
+        Some(format!("visits:{}", String::from_utf8_lossy(name)))
+    };
+    let visits = summary.visits.iter().map(|count| key_of(*count));
+    let mut record = names.refs.set(&summary.globals, &summary.tables);
+    let fields = [
+        ("op", json!("takeWriteSummary")),
+        ("captures", json!(summary.captures)),
+        ("visits", json!(visits.collect::<Option<Vec<_>>>()?)),
+        ("calls", json!(summary.calls)),
+        ("random", json!(summary.random)),
+    ];
+    record.extend(fields.map(|(name, value)| (name.to_owned(), value)));
+    Some(Value::Object(record))
+}
+
+/// Performs a `variables` step and writes its record, or gives `None` where the step names another scope than the globals.
+fn variables(vm: &mut Vm<CorpusHost>, names: &mut Names, step: &Value) -> Option<Value> {
+    let kind = step.pointer("/scope/kind").and_then(Value::as_str);
+    kind.filter(|kind| *kind == "globals")?;
+    let mut namer = names.refs.namer(step.get("as")?.as_str()?);
+    let variables = vm.variables(VariableScope::Globals);
+    let variables = variables.iter().map(|variable| {
+        json!({
+            "name": String::from_utf8_lossy(&variable.name),
+            "value": record::reference(&variable.value, &mut namer),
+        })
+    });
+    Some(json!({ "op": "variables", "variables": variables.collect::<Vec<_>>() }))
+}
+
 /// Performs a step that names the operation `op` on snapshots or on the beat history and writes its record, or gives `None` for any other step and for one with an argument this runner does not read.
 fn perform_on_snapshots(
     case: &Case,
     vm: &mut Vm<CorpusHost>,
-    names: &mut SnapshotNames,
+    names: &mut Names,
     op: &str,
     step: &Value,
 ) -> Option<Result<Value, Unplaced>> {
+    let Names {
+        snapshots: names,
+        digests,
+        ..
+    } = names;
     let text = |field: &str| step.get(field).and_then(Value::as_str);
     let kind = || match text("kind")? {
         "keyframe" => Some(SnapshotKind::Keyframe),
@@ -250,6 +371,15 @@ fn perform_on_snapshots(
         "releaseSnapshot" => {
             vm.release_snapshot(snapshot()?);
             json!({ "op": op })
+        }
+        "snapshotDigest" => {
+            let proposed = text("as")?;
+            let digest = vm.snapshot_digest(snapshot()?);
+            let name = digest.map(|digest| {
+                let name = digests.entry(digest);
+                &*name.or_insert_with(|| proposed.to_owned())
+            });
+            json!({ "op": op, "digest": name })
         }
         "snapshotNeeds" => {
             let needs = vm.snapshot_needs(snapshot()?);
@@ -323,7 +453,7 @@ fn vm_options(step: &Value) -> Option<VmOptions> {
 }
 
 /// The options a `run` step sets, or `None` when it sets one this runner does not perform.
-fn run_options(step: &Value) -> Option<RunOptions> {
+fn run_options(step: &Value) -> Option<RunOptions<'_>> {
     let mut options = RunOptions::default();
     for (name, value) in options_of(step, &[])? {
         let whole = value.as_f64().map(|number| number.max(0.0) as u64);
@@ -339,6 +469,21 @@ fn run_options(step: &Value) -> Option<RunOptions> {
                 }
             }
             "recordBeatAddresses" => options.record_beat_addresses = value.as_bool()?,
+            "stopAtBeats" => {
+                options.beats = if value.as_bool()? {
+                    Beats::Stop
+                } else {
+                    Beats::Pass
+                }
+            }
+            "decisions" => {
+                options.decisions = match value.as_str()? {
+                    "take" => Decisions::Take,
+                    "pause" => Decisions::Pause,
+                    _ => return None,
+                }
+            }
+            "within" => options.within = Some(value.as_str()?),
             "history" => {
                 options.history = match value.as_str()? {
                     "record" => History::Record,
@@ -379,7 +524,7 @@ fn start(case: &Case, vm: &mut Vm<CorpusHost>, step: &Value) -> Option<Result<()
 }
 
 /// The literal a step writes as JSON, as `corpus/README.md` gives it, or `None` for JSON that is no literal.
-fn literal(json: &Value) -> Option<Literal> {
+pub(crate) fn literal(json: &Value) -> Option<Literal> {
     if let Some(entries) = json.get("entries") {
         let entries = entries.as_array()?.iter().map(|entry| {
             let key = match entry.get("key") {
@@ -403,8 +548,20 @@ fn literal(json: &Value) -> Option<Literal> {
     })
 }
 
+/// The key of a table's entry that a step writes as JSON: a number or a string.
+pub(crate) fn entry_key(json: &Value) -> Option<EntryKey> {
+    match surface_value(json)? {
+        SurfaceValue::Number(number) => Some(EntryKey::Number(number)),
+        SurfaceValue::String(string) => Some(EntryKey::String(string)),
+        SurfaceValue::Nil
+        | SurfaceValue::Bool(_)
+        | SurfaceValue::List(_)
+        | SurfaceValue::Map(_) => None,
+    }
+}
+
 /// The value a step writes as JSON, as `corpus/README.md` gives it, or `None` for JSON that is no value.
-fn surface_value(json: &Value) -> Option<SurfaceValue> {
+pub(crate) fn surface_value(json: &Value) -> Option<SurfaceValue> {
     Some(match json {
         Value::Null => SurfaceValue::Nil,
         Value::Bool(boolean) => SurfaceValue::Bool(*boolean),

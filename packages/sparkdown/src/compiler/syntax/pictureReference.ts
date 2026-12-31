@@ -1,5 +1,6 @@
 import { getSparklePropertyName } from "../../../../sparkle-style-transformer/src/utils/getCssEquivalent";
 import type { PictureValue } from "../types/sparkleTypes";
+import { PICTURE_KIND } from "./luauTreeHelpers";
 
 export type StylePictureName = "image" | "background-image";
 
@@ -9,8 +10,6 @@ export const stylePictureName = (key: string): StylePictureName | undefined => {
   const property = getSparklePropertyName(key);
   return PICTURE_PROPS.has(property) ? (property as StylePictureName) : undefined;
 };
-
-export const PICTURE_KIND = "image";
 
 export const pictureValue = (look: string): PictureValue => ({
   $type: look.includes(":") ? "filteredimage" : PICTURE_KIND,

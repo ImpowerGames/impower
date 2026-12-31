@@ -48,8 +48,8 @@ const FONT = "font.review_font";
 const BLOCKS: [string, string, string, string][] = [
   ["animation keyframe", lines("define animation.fade {", "  keyframes {", `    (from) { background_image = ${IMAGE} }`, "  }", "}"), "background_image", IMAGE],
   ["theme", lines("define theme.dark {", `  font_family = ${FONT}`, "}"), "font_family", FONT],
-  ["style child selector", lines("define style.card {", `  (> text) { font_family = ${FONT} }`, "}"), "font_family", FONT],
-  ["style state block", lines("define style.card {", "  (@hovered) {", `    background_image = ${IMAGE}`, "  }", "}"), "background_image", IMAGE],
+  ["style child selector", lines("override style.card {", `  (> text) { font_family = ${FONT} }`, "}"), "font_family", FONT],
+  ["style state block", lines("override style.card {", "  (@hovered) {", `    background_image = ${IMAGE}`, "  }", "}"), "background_image", IMAGE],
   ["morph list entry", lines("define morph.blink {", "  keyframes {", `    { offset = 0; eyes { state = ${IMAGE} } }`, "  }", "}"), "state", IMAGE],
 ];
 
@@ -83,7 +83,7 @@ describe("ReferenceAnnotator · asset paths in brace-form blocks", () => {
 
   test("every further segment of a brace-body path is recorded with the path up to it and its root", () => {
     const value = "font.review_font.bold";
-    expect(valueReads(lines("define style.card {", `  font_family = ${value}`, "}"), value)).toEqual([
+    expect(valueReads(lines("override style.card {", `  font_family = ${value}`, "}"), value)).toEqual([
       { text: "font", symbolIds: [".font", "font"], linkable: true, firstMatchOnly: true },
       { text: "review_font", symbolIds: ["font.review_font"], root: 5 },
       { text: "bold", symbolIds: ["font.review_font.bold"], root: 17 },

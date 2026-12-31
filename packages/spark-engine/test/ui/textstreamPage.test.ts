@@ -35,7 +35,7 @@ define character.JON {
 }
 `;
 
-const OPEN_TEXTSTREAM = `define config.ui {
+const OPEN_TEXTSTREAM = `override config.ui {
   layouts_initial = { "textstream" }
 }
 `;
@@ -43,7 +43,7 @@ const OPEN_TEXTSTREAM = `define config.ui {
 const withColorScheme = (colorScheme: string) =>
   OPEN_TEXTSTREAM.replace(/\}\n$/, `  color_scheme = "${colorScheme}"\n}\n`);
 
-const OPEN_BOTH =`define config.ui {
+const OPEN_BOTH =`override config.ui {
   layouts_initial = { "textbox", "textstream" }
 }
 `;
@@ -668,7 +668,7 @@ end
   test("a textstream layout that wraps the page marks its root, which has the scroll style, and not the wrapper", async () => {
     const h = createHarness(
       `${OPEN_TEXTSTREAM}
-layout textstream {
+replace layout textstream {
   reader {
     page
   }
@@ -685,7 +685,7 @@ end
 
   test("a `page` in a layout of another name is not the text page: it is left empty and nothing scrolls", async () => {
     const h = createHarness(
-      `define config.ui {
+      `override config.ui {
   layouts_initial = { "reader_page" }
 }
 

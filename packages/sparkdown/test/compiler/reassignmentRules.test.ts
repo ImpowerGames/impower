@@ -26,26 +26,27 @@ describe("the two reassignment rules", () => {
     expect(narrative.beginCaptures).toEqual(luau.beginCaptures);
   });
 
-  test("share their content, except the Luau rule's comma line break, comment at a later line's start and assignment operation, and the bounded values", () => {
+  test("share their content, except the Luau rule's comma line break, comment at a later line's start, unfinished picture's path and assignment operation, and the bounded values", () => {
     const bounded = (p: { include: string }) => {
       const twin = `LuauSparkdownExplicit${p.include.slice("#Luau".length)}`;
       return repository[twin] ? { include: `#${twin}` } : p;
     };
     expect(
       luau.patterns!
-        .filter((p) => !["#LuauCommaLineBreak", "#LuauLineStartTypeTrailingBlockComment"].includes(p.include))
+        .filter((p) => !["#LuauCommaLineBreak", "#LuauLineStartTypeTrailingBlockComment", "#LuauUnfinishedPictureAccessPath"].includes(p.include))
         .map((p) => p.include === "#LuauAssignmentOperation" ? { include: "#LuauSparkdownAssignmentOperation" } : bounded(p)),
     ).toEqual(narrative.patterns);
     expect(luau.patterns!.map((p) => p.include)).toContain("#LuauCommaLineBreak");
+    expect(luau.patterns!.map((p) => p.include)).toContain("#LuauUnfinishedPictureAccessPath");
     expect(luau.patterns!.map((p) => p.include)).toContain("#LuauAssignmentOperation");
   });
 
-  test("share their end, except the Luau rule's line-start statement end and stop before a `|`, and the narrative rule's stops before a divert and an `&` and its own reading of a comment's closing brackets, which comes first", () => {
+  test("share their end, except the word each ends at right after a value, the Luau rule's line-start statement end and stop before a `|`, and the narrative rule's stops before a divert and an `&` and its own reading of a comment's closing brackets, which comes first", () => {
     expect(narrative.endCaptures).toEqual({ 1: { patterns: [{ include: "#LuauSparkdownCommentClose" }] } });
     expect(luau.endCaptures).toBeUndefined();
-    const luauOwn = endsWritten("(?<=^{{WS}}*)(?={{LUAU_LIST_LINE_START_STATEMENT}})", "(?={{WS}}*[|])");
+    const luauOwn = endsWritten("(?<=^{{WS}}*)(?={{LUAU_LIST_LINE_START_STATEMENT}})", "(?={{WS}}*[|])", "{{LUAU_STATEMENT_GLUED_TO_VALUE}}");
     const commentClose = endsWritten("({{LUAU_COMMENT_CLOSE_BEFORE_CODE}})");
-    const narrativeOwn = [...commentClose, ...endsWritten("{{LUAU_DIVERT_AFTER_VALUE}}", "(?={{WS}}*[&])")];
+    const narrativeOwn = [...commentClose, ...endsWritten("{{LUAU_DIVERT_AFTER_VALUE}}", "{{LUAU_STORY_STATEMENT_AFTER_TYPE}}", "(?={{WS}}*[&])")];
     expect(patternEndsInOrder(narrative.end!).slice(0, 1)).toEqual(commentClose);
     expect(endsBut(narrative, narrativeOwn)).toEqual(endsBut(luau, luauOwn));
   });

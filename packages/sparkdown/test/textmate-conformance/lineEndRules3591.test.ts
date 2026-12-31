@@ -11,7 +11,7 @@ import { createSparkdownParser } from "../../src/compiler/syntax/parser";
 const PRELUDE_URI = "file:///__builtins__.sd";
 
 const BRACE_DEFINE = [
-  "define style.card {",
+  "override style.card {",
   "  padding = 8",
   '  color = "red"',
   "  opacity = 0.5",

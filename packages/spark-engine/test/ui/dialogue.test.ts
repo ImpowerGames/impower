@@ -5,7 +5,7 @@ const LAYOUT = `define character.HERO {
   name = "HERO"
 }
 
-layout main {
+replace layout main {
   talkbox {
     speakerinfo {
       speakername #clear {

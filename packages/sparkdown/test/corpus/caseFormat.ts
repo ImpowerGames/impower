@@ -12,6 +12,7 @@ import type {
   SaveReadFailure,
   SaveWriteFailure,
   SetGlobalFailure,
+  SetEntryFailure,
   SetVariableFailure,
   SkippedValue,
   SnapshotKind,
@@ -165,6 +166,7 @@ export type Step =
   | { readonly op: "frames"; readonly thread: number }
   | { readonly op: "variables"; readonly scope: VariableScopeStep; readonly as: string }
   | { readonly op: "setVariable"; readonly scope: VariableScopeStep; readonly name: string; readonly value: PlainLiteral }
+  | { readonly op: "setEntry"; readonly table: string; readonly key: Plain; readonly value: PlainLiteral }
   | { readonly op: "setDecisions"; readonly verdicts: readonly VerdictStep[] }
   | { readonly op: "extendDecisions"; readonly verdicts: readonly VerdictStep[] }
   | { readonly op: "decisionCursors" }
@@ -180,7 +182,7 @@ export type Step =
       readonly as: string;
     }
   | { readonly op: "textTracked"; readonly value: ArgumentStep }
-  | { readonly op: "takeChanges"; readonly as: string }
+  | { readonly op: "takeChanges"; readonly as: string; readonly table?: string }
   | { readonly op: "restoreChanges"; readonly changes: string };
 
 export type StepOp = Step["op"];
@@ -441,6 +443,8 @@ type StepResult =
   | { readonly op: "variables"; readonly variables: readonly VariableRecord[] | null }
   | { readonly op: "setVariable"; readonly ok: true }
   | Declined<"setVariable", SetVariableFailure>
+  | { readonly op: "setEntry"; readonly ok: true }
+  | Declined<"setEntry", SetEntryFailure>
   | { readonly op: "setDecisions" }
   | { readonly op: "extendDecisions" }
   | {

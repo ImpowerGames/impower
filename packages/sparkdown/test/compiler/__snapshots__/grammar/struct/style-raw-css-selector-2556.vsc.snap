@@ -1,308 +1,308 @@
-text.source.sparkdown [0..499]
- ├─ meta.function.luau [0..19]
- │   ├─ keyword.control.define.luau [0..6]: "define"
- │   ├─ punctuation.whitespace.optional.sd [6..7]: " "
- │   ├─ entity.name.type.define.kind.luau [7..12]: "style"
- │   ├─ meta.template.expression.accessor.sd [12..13]: "."
- │   ├─ entity.name.type.define.luau [13..17]: "card"
- │   ├─ punctuation.whitespace.extra.sd [17..18]: " "
- │   └─ meta.embedded.block.luau [18..19]
- │       └─ punctuation.definition.template-expression.begin.sd [18..19]: "{"
- ├─ Newline [19..20]: "\n"
- ├─ meta.function.luau [20..68]
- │   └─ meta.embedded.block.luau [20..68]
- │       ├─ punctuation.whitespace.optional.sd [20..22]: "  "
- │       ├─ string.unquoted.paren-key.luau [22..66]
- │       │   ├─ punctuation.definition.template-expression.begin.sd [22..23]: "("
- │       │   ├─ entity.name.function.attribute.name.view.sd [23..24]: "@"
- │       │   ├─ entity.name.function.attribute.name.view.sd [24..29]: "media"
- │       │   ├─ markup.raw.whitespace.separator.sd [29..30]: " "
- │       │   ├─ punctuation.definition.template-expression.begin.sd [30..31]: "("
- │       │   ├─ string.unquoted.css.sd [31..40]: "min-width"
- │       │   ├─ keyword.operator.css.sd [40..41]: ":"
- │       │   ├─ markup.raw.whitespace.separator.sd [41..42]: " "
- │       │   ├─ string.unquoted.css.sd [42..44]: "sm"
- │       │   ├─ punctuation.definition.template-expression.end.sd [44..45]: ")"
- │       │   ├─ markup.raw.whitespace.separator.sd [45..46]: " "
- │       │   ├─ string.unquoted.css.sd [46..49]: "and"
- │       │   ├─ markup.raw.whitespace.separator.sd [49..50]: " "
- │       │   ├─ punctuation.definition.template-expression.begin.sd [50..51]: "("
- │       │   ├─ string.unquoted.css.sd [51..60]: "max-width"
- │       │   ├─ keyword.operator.css.sd [60..61]: ":"
- │       │   ├─ markup.raw.whitespace.separator.sd [61..62]: " "
- │       │   ├─ string.unquoted.css.sd [62..64]: "md"
- │       │   ├─ punctuation.definition.template-expression.end.sd [64..65]: ")"
- │       │   └─ punctuation.definition.template-expression.end.sd [65..66]: ")"
- │       ├─ punctuation.whitespace.optional.sd [66..67]: " "
- │       └─ punctuation.definition.template-expression.begin.sd [67..68]: "{"
- ├─ Newline [68..69]: "\n"
- ├─ meta.function.luau [69..86]
- │   └─ meta.embedded.block.luau [69..86]
- │       ├─ punctuation.whitespace.optional.sd [69..73]: "    "
- │       ├─ variable.other.readwrite.luau [73..78]: "color"
- │       ├─ punctuation.whitespace.optional.sd [78..79]: " "
- │       ├─ keyword.operator.assignment.luau [79..80]: "="
+text.source.sparkdown [0..501]
+ ├─ meta.function.luau [0..21]
+ │   ├─ keyword.control.amend.luau [0..8]: "override"
+ │   ├─ punctuation.whitespace.optional.sd [8..9]: " "
+ │   ├─ entity.name.type.define.kind.luau [9..14]: "style"
+ │   ├─ meta.template.expression.accessor.sd [14..15]: "."
+ │   ├─ entity.name.type.define.luau [15..19]: "card"
+ │   ├─ punctuation.whitespace.extra.sd [19..20]: " "
+ │   └─ meta.embedded.block.luau [20..21]
+ │       └─ punctuation.definition.template-expression.begin.sd [20..21]: "{"
+ ├─ Newline [21..22]: "\n"
+ ├─ meta.function.luau [22..70]
+ │   └─ meta.embedded.block.luau [22..70]
+ │       ├─ punctuation.whitespace.optional.sd [22..24]: "  "
+ │       ├─ string.unquoted.paren-key.luau [24..68]
+ │       │   ├─ punctuation.definition.template-expression.begin.sd [24..25]: "("
+ │       │   ├─ entity.name.function.attribute.name.view.sd [25..26]: "@"
+ │       │   ├─ entity.name.function.attribute.name.view.sd [26..31]: "media"
+ │       │   ├─ markup.raw.whitespace.separator.sd [31..32]: " "
+ │       │   ├─ punctuation.definition.template-expression.begin.sd [32..33]: "("
+ │       │   ├─ string.unquoted.css.sd [33..42]: "min-width"
+ │       │   ├─ keyword.operator.css.sd [42..43]: ":"
+ │       │   ├─ markup.raw.whitespace.separator.sd [43..44]: " "
+ │       │   ├─ string.unquoted.css.sd [44..46]: "sm"
+ │       │   ├─ punctuation.definition.template-expression.end.sd [46..47]: ")"
+ │       │   ├─ markup.raw.whitespace.separator.sd [47..48]: " "
+ │       │   ├─ string.unquoted.css.sd [48..51]: "and"
+ │       │   ├─ markup.raw.whitespace.separator.sd [51..52]: " "
+ │       │   ├─ punctuation.definition.template-expression.begin.sd [52..53]: "("
+ │       │   ├─ string.unquoted.css.sd [53..62]: "max-width"
+ │       │   ├─ keyword.operator.css.sd [62..63]: ":"
+ │       │   ├─ markup.raw.whitespace.separator.sd [63..64]: " "
+ │       │   ├─ string.unquoted.css.sd [64..66]: "md"
+ │       │   ├─ punctuation.definition.template-expression.end.sd [66..67]: ")"
+ │       │   └─ punctuation.definition.template-expression.end.sd [67..68]: ")"
+ │       ├─ punctuation.whitespace.optional.sd [68..69]: " "
+ │       └─ punctuation.definition.template-expression.begin.sd [69..70]: "{"
+ ├─ Newline [70..71]: "\n"
+ ├─ meta.function.luau [71..88]
+ │   └─ meta.embedded.block.luau [71..88]
+ │       ├─ punctuation.whitespace.optional.sd [71..75]: "    "
+ │       ├─ variable.other.readwrite.luau [75..80]: "color"
  │       ├─ punctuation.whitespace.optional.sd [80..81]: " "
- │       └─ string.quoted.double.luau [81..86]
- │           ├─ punctuation.definition.string.double.begin.sd [81..82]: "\""
- │           ├─ markup.raw.text.sd [82..85]: "red"
- │           └─ punctuation.definition.string.double.end.sd [85..86]: "\""
- ├─ Newline [86..87]: "\n"
- ├─ meta.function.luau [87..90]
- │   └─ meta.embedded.block.luau [87..90]
- │       ├─ punctuation.whitespace.extra.sd [87..89]: "  "
- │       └─ punctuation.definition.template-expression.end.sd [89..90]: "}"
- ├─ Newline [90..91]: "\n"
- ├─ meta.function.luau [91..141]
- │   └─ meta.embedded.block.luau [91..141]
- │       ├─ punctuation.whitespace.optional.sd [91..93]: "  "
- │       ├─ string.unquoted.paren-key.luau [93..139]
- │       │   ├─ punctuation.definition.template-expression.begin.sd [93..94]: "("
- │       │   ├─ entity.name.function.attribute.name.view.sd [94..95]: "@"
- │       │   ├─ entity.name.function.attribute.name.view.sd [95..103]: "supports"
- │       │   ├─ markup.raw.whitespace.separator.sd [103..104]: " "
- │       │   ├─ punctuation.definition.template-expression.begin.sd [104..105]: "("
- │       │   ├─ string.unquoted.css.sd [105..112]: "display"
- │       │   ├─ keyword.operator.css.sd [112..113]: ":"
- │       │   ├─ markup.raw.whitespace.separator.sd [113..114]: " "
- │       │   ├─ string.unquoted.css.sd [114..118]: "grid"
- │       │   ├─ punctuation.definition.template-expression.end.sd [118..119]: ")"
- │       │   ├─ markup.raw.whitespace.separator.sd [119..120]: " "
- │       │   ├─ string.unquoted.css.sd [120..123]: "and"
- │       │   ├─ markup.raw.whitespace.separator.sd [123..124]: " "
- │       │   ├─ string.unquoted.css.sd [124..132]: "selector"
- │       │   ├─ punctuation.definition.template-expression.begin.sd [132..133]: "("
- │       │   ├─ entity.name.type.class.view.sd [133..137]: "icon"
- │       │   ├─ punctuation.definition.template-expression.end.sd [137..138]: ")"
- │       │   └─ punctuation.definition.template-expression.end.sd [138..139]: ")"
- │       ├─ punctuation.whitespace.optional.sd [139..140]: " "
- │       └─ punctuation.definition.template-expression.begin.sd [140..141]: "{"
- ├─ Newline [141..142]: "\n"
- ├─ meta.function.luau [142..159]
- │   └─ meta.embedded.block.luau [142..159]
- │       ├─ punctuation.whitespace.optional.sd [142..146]: "    "
- │       ├─ variable.other.readwrite.luau [146..151]: "color"
- │       ├─ punctuation.whitespace.optional.sd [151..152]: " "
- │       ├─ keyword.operator.assignment.luau [152..153]: "="
+ │       ├─ keyword.operator.assignment.luau [81..82]: "="
+ │       ├─ punctuation.whitespace.optional.sd [82..83]: " "
+ │       └─ string.quoted.double.luau [83..88]
+ │           ├─ punctuation.definition.string.double.begin.sd [83..84]: "\""
+ │           ├─ markup.raw.text.sd [84..87]: "red"
+ │           └─ punctuation.definition.string.double.end.sd [87..88]: "\""
+ ├─ Newline [88..89]: "\n"
+ ├─ meta.function.luau [89..92]
+ │   └─ meta.embedded.block.luau [89..92]
+ │       ├─ punctuation.whitespace.extra.sd [89..91]: "  "
+ │       └─ punctuation.definition.template-expression.end.sd [91..92]: "}"
+ ├─ Newline [92..93]: "\n"
+ ├─ meta.function.luau [93..143]
+ │   └─ meta.embedded.block.luau [93..143]
+ │       ├─ punctuation.whitespace.optional.sd [93..95]: "  "
+ │       ├─ string.unquoted.paren-key.luau [95..141]
+ │       │   ├─ punctuation.definition.template-expression.begin.sd [95..96]: "("
+ │       │   ├─ entity.name.function.attribute.name.view.sd [96..97]: "@"
+ │       │   ├─ entity.name.function.attribute.name.view.sd [97..105]: "supports"
+ │       │   ├─ markup.raw.whitespace.separator.sd [105..106]: " "
+ │       │   ├─ punctuation.definition.template-expression.begin.sd [106..107]: "("
+ │       │   ├─ string.unquoted.css.sd [107..114]: "display"
+ │       │   ├─ keyword.operator.css.sd [114..115]: ":"
+ │       │   ├─ markup.raw.whitespace.separator.sd [115..116]: " "
+ │       │   ├─ string.unquoted.css.sd [116..120]: "grid"
+ │       │   ├─ punctuation.definition.template-expression.end.sd [120..121]: ")"
+ │       │   ├─ markup.raw.whitespace.separator.sd [121..122]: " "
+ │       │   ├─ string.unquoted.css.sd [122..125]: "and"
+ │       │   ├─ markup.raw.whitespace.separator.sd [125..126]: " "
+ │       │   ├─ string.unquoted.css.sd [126..134]: "selector"
+ │       │   ├─ punctuation.definition.template-expression.begin.sd [134..135]: "("
+ │       │   ├─ entity.name.type.class.view.sd [135..139]: "icon"
+ │       │   ├─ punctuation.definition.template-expression.end.sd [139..140]: ")"
+ │       │   └─ punctuation.definition.template-expression.end.sd [140..141]: ")"
+ │       ├─ punctuation.whitespace.optional.sd [141..142]: " "
+ │       └─ punctuation.definition.template-expression.begin.sd [142..143]: "{"
+ ├─ Newline [143..144]: "\n"
+ ├─ meta.function.luau [144..161]
+ │   └─ meta.embedded.block.luau [144..161]
+ │       ├─ punctuation.whitespace.optional.sd [144..148]: "    "
+ │       ├─ variable.other.readwrite.luau [148..153]: "color"
  │       ├─ punctuation.whitespace.optional.sd [153..154]: " "
- │       └─ string.quoted.double.luau [154..159]
- │           ├─ punctuation.definition.string.double.begin.sd [154..155]: "\""
- │           ├─ markup.raw.text.sd [155..158]: "red"
- │           └─ punctuation.definition.string.double.end.sd [158..159]: "\""
- ├─ Newline [159..160]: "\n"
- ├─ meta.function.luau [160..163]
- │   └─ meta.embedded.block.luau [160..163]
- │       ├─ punctuation.whitespace.extra.sd [160..162]: "  "
- │       └─ punctuation.definition.template-expression.end.sd [162..163]: "}"
- ├─ Newline [163..164]: "\n"
- ├─ meta.function.luau [164..211]
- │   └─ meta.embedded.block.luau [164..211]
- │       ├─ punctuation.whitespace.optional.sd [164..166]: "  "
- │       ├─ string.unquoted.paren-key.luau [166..209]
- │       │   ├─ punctuation.definition.template-expression.begin.sd [166..167]: "("
- │       │   ├─ entity.name.function.attribute.name.view.sd [167..168]: "@"
- │       │   ├─ entity.name.function.attribute.name.view.sd [168..177]: "container"
- │       │   ├─ markup.raw.whitespace.separator.sd [177..178]: " "
- │       │   ├─ string.unquoted.css.sd [178..183]: "style"
- │       │   ├─ punctuation.definition.template-expression.begin.sd [183..184]: "("
- │       │   ├─ string.unquoted.css.sd [184..191]: "--shape"
- │       │   ├─ keyword.operator.css.sd [191..192]: ":"
- │       │   ├─ markup.raw.whitespace.separator.sd [192..193]: " "
- │       │   ├─ string.unquoted.css.sd [193..201]: "selector"
- │       │   ├─ punctuation.definition.template-expression.begin.sd [201..202]: "("
- │       │   ├─ string.unquoted.css.sd [202..206]: "card"
- │       │   ├─ punctuation.definition.template-expression.end.sd [206..207]: ")"
- │       │   ├─ punctuation.definition.template-expression.end.sd [207..208]: ")"
- │       │   └─ punctuation.definition.template-expression.end.sd [208..209]: ")"
- │       ├─ punctuation.whitespace.optional.sd [209..210]: " "
- │       └─ punctuation.definition.template-expression.begin.sd [210..211]: "{"
- ├─ Newline [211..212]: "\n"
- ├─ meta.function.luau [212..229]
- │   └─ meta.embedded.block.luau [212..229]
- │       ├─ punctuation.whitespace.optional.sd [212..216]: "    "
- │       ├─ variable.other.readwrite.luau [216..221]: "color"
- │       ├─ punctuation.whitespace.optional.sd [221..222]: " "
- │       ├─ keyword.operator.assignment.luau [222..223]: "="
+ │       ├─ keyword.operator.assignment.luau [154..155]: "="
+ │       ├─ punctuation.whitespace.optional.sd [155..156]: " "
+ │       └─ string.quoted.double.luau [156..161]
+ │           ├─ punctuation.definition.string.double.begin.sd [156..157]: "\""
+ │           ├─ markup.raw.text.sd [157..160]: "red"
+ │           └─ punctuation.definition.string.double.end.sd [160..161]: "\""
+ ├─ Newline [161..162]: "\n"
+ ├─ meta.function.luau [162..165]
+ │   └─ meta.embedded.block.luau [162..165]
+ │       ├─ punctuation.whitespace.extra.sd [162..164]: "  "
+ │       └─ punctuation.definition.template-expression.end.sd [164..165]: "}"
+ ├─ Newline [165..166]: "\n"
+ ├─ meta.function.luau [166..213]
+ │   └─ meta.embedded.block.luau [166..213]
+ │       ├─ punctuation.whitespace.optional.sd [166..168]: "  "
+ │       ├─ string.unquoted.paren-key.luau [168..211]
+ │       │   ├─ punctuation.definition.template-expression.begin.sd [168..169]: "("
+ │       │   ├─ entity.name.function.attribute.name.view.sd [169..170]: "@"
+ │       │   ├─ entity.name.function.attribute.name.view.sd [170..179]: "container"
+ │       │   ├─ markup.raw.whitespace.separator.sd [179..180]: " "
+ │       │   ├─ string.unquoted.css.sd [180..185]: "style"
+ │       │   ├─ punctuation.definition.template-expression.begin.sd [185..186]: "("
+ │       │   ├─ string.unquoted.css.sd [186..193]: "--shape"
+ │       │   ├─ keyword.operator.css.sd [193..194]: ":"
+ │       │   ├─ markup.raw.whitespace.separator.sd [194..195]: " "
+ │       │   ├─ string.unquoted.css.sd [195..203]: "selector"
+ │       │   ├─ punctuation.definition.template-expression.begin.sd [203..204]: "("
+ │       │   ├─ string.unquoted.css.sd [204..208]: "card"
+ │       │   ├─ punctuation.definition.template-expression.end.sd [208..209]: ")"
+ │       │   ├─ punctuation.definition.template-expression.end.sd [209..210]: ")"
+ │       │   └─ punctuation.definition.template-expression.end.sd [210..211]: ")"
+ │       ├─ punctuation.whitespace.optional.sd [211..212]: " "
+ │       └─ punctuation.definition.template-expression.begin.sd [212..213]: "{"
+ ├─ Newline [213..214]: "\n"
+ ├─ meta.function.luau [214..231]
+ │   └─ meta.embedded.block.luau [214..231]
+ │       ├─ punctuation.whitespace.optional.sd [214..218]: "    "
+ │       ├─ variable.other.readwrite.luau [218..223]: "color"
  │       ├─ punctuation.whitespace.optional.sd [223..224]: " "
- │       └─ string.quoted.double.luau [224..229]
- │           ├─ punctuation.definition.string.double.begin.sd [224..225]: "\""
- │           ├─ markup.raw.text.sd [225..228]: "red"
- │           └─ punctuation.definition.string.double.end.sd [228..229]: "\""
- ├─ Newline [229..230]: "\n"
- ├─ meta.function.luau [230..233]
- │   └─ meta.embedded.block.luau [230..233]
- │       ├─ punctuation.whitespace.extra.sd [230..232]: "  "
- │       └─ punctuation.definition.template-expression.end.sd [232..233]: "}"
- ├─ Newline [233..234]: "\n"
- ├─ meta.function.luau [234..263]
- │   └─ meta.embedded.block.luau [234..263]
- │       ├─ punctuation.whitespace.optional.sd [234..236]: "  "
- │       ├─ string.unquoted.paren-key.luau [236..261]
- │       │   ├─ punctuation.definition.template-expression.begin.sd [236..237]: "("
- │       │   ├─ entity.name.function.attribute.name.view.sd [237..238]: "@"
- │       │   ├─ entity.name.function.attribute.name.view.sd [238..243]: "scope"
- │       │   ├─ markup.raw.whitespace.separator.sd [243..244]: " "
- │       │   ├─ punctuation.definition.template-expression.begin.sd [244..245]: "("
- │       │   ├─ entity.name.type.class.view.sd [245..249]: "card"
- │       │   ├─ punctuation.definition.template-expression.end.sd [249..250]: ")"
- │       │   ├─ markup.raw.whitespace.separator.sd [250..251]: " "
- │       │   ├─ string.unquoted.css.sd [251..253]: "to"
- │       │   ├─ markup.raw.whitespace.separator.sd [253..254]: " "
- │       │   ├─ punctuation.definition.template-expression.begin.sd [254..255]: "("
- │       │   ├─ entity.name.type.class.view.sd [255..259]: "icon"
- │       │   ├─ punctuation.definition.template-expression.end.sd [259..260]: ")"
- │       │   └─ punctuation.definition.template-expression.end.sd [260..261]: ")"
- │       ├─ punctuation.whitespace.optional.sd [261..262]: " "
- │       └─ punctuation.definition.template-expression.begin.sd [262..263]: "{"
- ├─ Newline [263..264]: "\n"
- ├─ meta.function.luau [264..281]
- │   └─ meta.embedded.block.luau [264..281]
- │       ├─ punctuation.whitespace.optional.sd [264..268]: "    "
- │       ├─ variable.other.readwrite.luau [268..273]: "color"
- │       ├─ punctuation.whitespace.optional.sd [273..274]: " "
- │       ├─ keyword.operator.assignment.luau [274..275]: "="
+ │       ├─ keyword.operator.assignment.luau [224..225]: "="
+ │       ├─ punctuation.whitespace.optional.sd [225..226]: " "
+ │       └─ string.quoted.double.luau [226..231]
+ │           ├─ punctuation.definition.string.double.begin.sd [226..227]: "\""
+ │           ├─ markup.raw.text.sd [227..230]: "red"
+ │           └─ punctuation.definition.string.double.end.sd [230..231]: "\""
+ ├─ Newline [231..232]: "\n"
+ ├─ meta.function.luau [232..235]
+ │   └─ meta.embedded.block.luau [232..235]
+ │       ├─ punctuation.whitespace.extra.sd [232..234]: "  "
+ │       └─ punctuation.definition.template-expression.end.sd [234..235]: "}"
+ ├─ Newline [235..236]: "\n"
+ ├─ meta.function.luau [236..265]
+ │   └─ meta.embedded.block.luau [236..265]
+ │       ├─ punctuation.whitespace.optional.sd [236..238]: "  "
+ │       ├─ string.unquoted.paren-key.luau [238..263]
+ │       │   ├─ punctuation.definition.template-expression.begin.sd [238..239]: "("
+ │       │   ├─ entity.name.function.attribute.name.view.sd [239..240]: "@"
+ │       │   ├─ entity.name.function.attribute.name.view.sd [240..245]: "scope"
+ │       │   ├─ markup.raw.whitespace.separator.sd [245..246]: " "
+ │       │   ├─ punctuation.definition.template-expression.begin.sd [246..247]: "("
+ │       │   ├─ entity.name.type.class.view.sd [247..251]: "card"
+ │       │   ├─ punctuation.definition.template-expression.end.sd [251..252]: ")"
+ │       │   ├─ markup.raw.whitespace.separator.sd [252..253]: " "
+ │       │   ├─ string.unquoted.css.sd [253..255]: "to"
+ │       │   ├─ markup.raw.whitespace.separator.sd [255..256]: " "
+ │       │   ├─ punctuation.definition.template-expression.begin.sd [256..257]: "("
+ │       │   ├─ entity.name.type.class.view.sd [257..261]: "icon"
+ │       │   ├─ punctuation.definition.template-expression.end.sd [261..262]: ")"
+ │       │   └─ punctuation.definition.template-expression.end.sd [262..263]: ")"
+ │       ├─ punctuation.whitespace.optional.sd [263..264]: " "
+ │       └─ punctuation.definition.template-expression.begin.sd [264..265]: "{"
+ ├─ Newline [265..266]: "\n"
+ ├─ meta.function.luau [266..283]
+ │   └─ meta.embedded.block.luau [266..283]
+ │       ├─ punctuation.whitespace.optional.sd [266..270]: "    "
+ │       ├─ variable.other.readwrite.luau [270..275]: "color"
  │       ├─ punctuation.whitespace.optional.sd [275..276]: " "
- │       └─ string.quoted.double.luau [276..281]
- │           ├─ punctuation.definition.string.double.begin.sd [276..277]: "\""
- │           ├─ markup.raw.text.sd [277..280]: "red"
- │           └─ punctuation.definition.string.double.end.sd [280..281]: "\""
- ├─ Newline [281..282]: "\n"
- ├─ meta.function.luau [282..285]
- │   └─ meta.embedded.block.luau [282..285]
- │       ├─ punctuation.whitespace.extra.sd [282..284]: "  "
- │       └─ punctuation.definition.template-expression.end.sd [284..285]: "}"
- ├─ Newline [285..286]: "\n"
- ├─ meta.function.luau [286..310]
- │   └─ meta.embedded.block.luau [286..310]
- │       ├─ punctuation.whitespace.optional.sd [286..288]: "  "
- │       ├─ string.unquoted.paren-key.luau [288..308]
- │       │   ├─ punctuation.definition.template-expression.begin.sd [288..289]: "("
- │       │   ├─ entity.name.function.attribute.name.view.sd [289..290]: "@"
- │       │   ├─ entity.name.function.attribute.name.view.sd [290..295]: "layer"
- │       │   ├─ markup.raw.whitespace.separator.sd [295..296]: " "
- │       │   ├─ string.unquoted.css.sd [296..300]: "base"
- │       │   ├─ keyword.operator.comma.sd [300..301]: ","
- │       │   ├─ markup.raw.whitespace.separator.sd [301..302]: " "
- │       │   ├─ string.unquoted.css.sd [302..307]: "theme"
- │       │   └─ punctuation.definition.template-expression.end.sd [307..308]: ")"
- │       ├─ punctuation.whitespace.optional.sd [308..309]: " "
- │       └─ punctuation.definition.template-expression.begin.sd [309..310]: "{"
- ├─ Newline [310..311]: "\n"
- ├─ meta.function.luau [311..328]
- │   └─ meta.embedded.block.luau [311..328]
- │       ├─ punctuation.whitespace.optional.sd [311..315]: "    "
- │       ├─ variable.other.readwrite.luau [315..320]: "color"
- │       ├─ punctuation.whitespace.optional.sd [320..321]: " "
- │       ├─ keyword.operator.assignment.luau [321..322]: "="
+ │       ├─ keyword.operator.assignment.luau [276..277]: "="
+ │       ├─ punctuation.whitespace.optional.sd [277..278]: " "
+ │       └─ string.quoted.double.luau [278..283]
+ │           ├─ punctuation.definition.string.double.begin.sd [278..279]: "\""
+ │           ├─ markup.raw.text.sd [279..282]: "red"
+ │           └─ punctuation.definition.string.double.end.sd [282..283]: "\""
+ ├─ Newline [283..284]: "\n"
+ ├─ meta.function.luau [284..287]
+ │   └─ meta.embedded.block.luau [284..287]
+ │       ├─ punctuation.whitespace.extra.sd [284..286]: "  "
+ │       └─ punctuation.definition.template-expression.end.sd [286..287]: "}"
+ ├─ Newline [287..288]: "\n"
+ ├─ meta.function.luau [288..312]
+ │   └─ meta.embedded.block.luau [288..312]
+ │       ├─ punctuation.whitespace.optional.sd [288..290]: "  "
+ │       ├─ string.unquoted.paren-key.luau [290..310]
+ │       │   ├─ punctuation.definition.template-expression.begin.sd [290..291]: "("
+ │       │   ├─ entity.name.function.attribute.name.view.sd [291..292]: "@"
+ │       │   ├─ entity.name.function.attribute.name.view.sd [292..297]: "layer"
+ │       │   ├─ markup.raw.whitespace.separator.sd [297..298]: " "
+ │       │   ├─ string.unquoted.css.sd [298..302]: "base"
+ │       │   ├─ keyword.operator.comma.sd [302..303]: ","
+ │       │   ├─ markup.raw.whitespace.separator.sd [303..304]: " "
+ │       │   ├─ string.unquoted.css.sd [304..309]: "theme"
+ │       │   └─ punctuation.definition.template-expression.end.sd [309..310]: ")"
+ │       ├─ punctuation.whitespace.optional.sd [310..311]: " "
+ │       └─ punctuation.definition.template-expression.begin.sd [311..312]: "{"
+ ├─ Newline [312..313]: "\n"
+ ├─ meta.function.luau [313..330]
+ │   └─ meta.embedded.block.luau [313..330]
+ │       ├─ punctuation.whitespace.optional.sd [313..317]: "    "
+ │       ├─ variable.other.readwrite.luau [317..322]: "color"
  │       ├─ punctuation.whitespace.optional.sd [322..323]: " "
- │       └─ string.quoted.double.luau [323..328]
- │           ├─ punctuation.definition.string.double.begin.sd [323..324]: "\""
- │           ├─ markup.raw.text.sd [324..327]: "red"
- │           └─ punctuation.definition.string.double.end.sd [327..328]: "\""
- ├─ Newline [328..329]: "\n"
- ├─ meta.function.luau [329..332]
- │   └─ meta.embedded.block.luau [329..332]
- │       ├─ punctuation.whitespace.extra.sd [329..331]: "  "
- │       └─ punctuation.definition.template-expression.end.sd [331..332]: "}"
- ├─ Newline [332..333]: "\n"
- ├─ meta.function.luau [333..353]
- │   └─ meta.embedded.block.luau [333..353]
- │       ├─ punctuation.whitespace.optional.sd [333..335]: "  "
- │       ├─ string.unquoted.paren-key.luau [335..351]
- │       │   ├─ punctuation.definition.template-expression.begin.sd [335..336]: "("
- │       │   ├─ keyword.other.selector.operator.sd [336..337]: "&"
- │       │   ├─ entity.name.function.attribute.name.view.sd [337..338]: ":"
- │       │   ├─ entity.name.function.attribute.name.view.sd [338..343]: "where"
- │       │   ├─ punctuation.definition.template-expression.begin.sd [343..344]: "("
- │       │   ├─ string.unquoted.css.sd [344..349]: "label"
- │       │   ├─ punctuation.definition.template-expression.end.sd [349..350]: ")"
- │       │   └─ punctuation.definition.template-expression.end.sd [350..351]: ")"
- │       ├─ punctuation.whitespace.optional.sd [351..352]: " "
- │       └─ punctuation.definition.template-expression.begin.sd [352..353]: "{"
- ├─ Newline [353..354]: "\n"
- ├─ meta.function.luau [354..371]
- │   └─ meta.embedded.block.luau [354..371]
- │       ├─ punctuation.whitespace.optional.sd [354..358]: "    "
- │       ├─ variable.other.readwrite.luau [358..363]: "color"
- │       ├─ punctuation.whitespace.optional.sd [363..364]: " "
- │       ├─ keyword.operator.assignment.luau [364..365]: "="
+ │       ├─ keyword.operator.assignment.luau [323..324]: "="
+ │       ├─ punctuation.whitespace.optional.sd [324..325]: " "
+ │       └─ string.quoted.double.luau [325..330]
+ │           ├─ punctuation.definition.string.double.begin.sd [325..326]: "\""
+ │           ├─ markup.raw.text.sd [326..329]: "red"
+ │           └─ punctuation.definition.string.double.end.sd [329..330]: "\""
+ ├─ Newline [330..331]: "\n"
+ ├─ meta.function.luau [331..334]
+ │   └─ meta.embedded.block.luau [331..334]
+ │       ├─ punctuation.whitespace.extra.sd [331..333]: "  "
+ │       └─ punctuation.definition.template-expression.end.sd [333..334]: "}"
+ ├─ Newline [334..335]: "\n"
+ ├─ meta.function.luau [335..355]
+ │   └─ meta.embedded.block.luau [335..355]
+ │       ├─ punctuation.whitespace.optional.sd [335..337]: "  "
+ │       ├─ string.unquoted.paren-key.luau [337..353]
+ │       │   ├─ punctuation.definition.template-expression.begin.sd [337..338]: "("
+ │       │   ├─ keyword.other.selector.operator.sd [338..339]: "&"
+ │       │   ├─ entity.name.function.attribute.name.view.sd [339..340]: ":"
+ │       │   ├─ entity.name.function.attribute.name.view.sd [340..345]: "where"
+ │       │   ├─ punctuation.definition.template-expression.begin.sd [345..346]: "("
+ │       │   ├─ string.unquoted.css.sd [346..351]: "label"
+ │       │   ├─ punctuation.definition.template-expression.end.sd [351..352]: ")"
+ │       │   └─ punctuation.definition.template-expression.end.sd [352..353]: ")"
+ │       ├─ punctuation.whitespace.optional.sd [353..354]: " "
+ │       └─ punctuation.definition.template-expression.begin.sd [354..355]: "{"
+ ├─ Newline [355..356]: "\n"
+ ├─ meta.function.luau [356..373]
+ │   └─ meta.embedded.block.luau [356..373]
+ │       ├─ punctuation.whitespace.optional.sd [356..360]: "    "
+ │       ├─ variable.other.readwrite.luau [360..365]: "color"
  │       ├─ punctuation.whitespace.optional.sd [365..366]: " "
- │       └─ string.quoted.double.luau [366..371]
- │           ├─ punctuation.definition.string.double.begin.sd [366..367]: "\""
- │           ├─ markup.raw.text.sd [367..370]: "red"
- │           └─ punctuation.definition.string.double.end.sd [370..371]: "\""
- ├─ Newline [371..372]: "\n"
- ├─ meta.function.luau [372..375]
- │   └─ meta.embedded.block.luau [372..375]
- │       ├─ punctuation.whitespace.extra.sd [372..374]: "  "
- │       └─ punctuation.definition.template-expression.end.sd [374..375]: "}"
- ├─ Newline [375..376]: "\n"
- ├─ meta.function.luau [376..405]
- │   └─ meta.embedded.block.luau [376..405]
- │       ├─ punctuation.whitespace.optional.sd [376..378]: "  "
- │       ├─ string.unquoted.paren-key.luau [378..403]
- │       │   ├─ punctuation.definition.template-expression.begin.sd [378..379]: "("
- │       │   ├─ keyword.other.selector.operator.sd [379..380]: "&"
- │       │   ├─ entity.name.function.attribute.name.view.sd [380..382]: "::"
- │       │   ├─ entity.name.function.attribute.name.view.sd [382..402]: "-webkit-slider-thumb"
- │       │   └─ punctuation.definition.template-expression.end.sd [402..403]: ")"
- │       ├─ punctuation.whitespace.optional.sd [403..404]: " "
- │       └─ punctuation.definition.template-expression.begin.sd [404..405]: "{"
- ├─ Newline [405..406]: "\n"
- ├─ meta.function.luau [406..423]
- │   └─ meta.embedded.block.luau [406..423]
- │       ├─ punctuation.whitespace.optional.sd [406..410]: "    "
- │       ├─ variable.other.readwrite.luau [410..415]: "color"
- │       ├─ punctuation.whitespace.optional.sd [415..416]: " "
- │       ├─ keyword.operator.assignment.luau [416..417]: "="
+ │       ├─ keyword.operator.assignment.luau [366..367]: "="
+ │       ├─ punctuation.whitespace.optional.sd [367..368]: " "
+ │       └─ string.quoted.double.luau [368..373]
+ │           ├─ punctuation.definition.string.double.begin.sd [368..369]: "\""
+ │           ├─ markup.raw.text.sd [369..372]: "red"
+ │           └─ punctuation.definition.string.double.end.sd [372..373]: "\""
+ ├─ Newline [373..374]: "\n"
+ ├─ meta.function.luau [374..377]
+ │   └─ meta.embedded.block.luau [374..377]
+ │       ├─ punctuation.whitespace.extra.sd [374..376]: "  "
+ │       └─ punctuation.definition.template-expression.end.sd [376..377]: "}"
+ ├─ Newline [377..378]: "\n"
+ ├─ meta.function.luau [378..407]
+ │   └─ meta.embedded.block.luau [378..407]
+ │       ├─ punctuation.whitespace.optional.sd [378..380]: "  "
+ │       ├─ string.unquoted.paren-key.luau [380..405]
+ │       │   ├─ punctuation.definition.template-expression.begin.sd [380..381]: "("
+ │       │   ├─ keyword.other.selector.operator.sd [381..382]: "&"
+ │       │   ├─ entity.name.function.attribute.name.view.sd [382..384]: "::"
+ │       │   ├─ entity.name.function.attribute.name.view.sd [384..404]: "-webkit-slider-thumb"
+ │       │   └─ punctuation.definition.template-expression.end.sd [404..405]: ")"
+ │       ├─ punctuation.whitespace.optional.sd [405..406]: " "
+ │       └─ punctuation.definition.template-expression.begin.sd [406..407]: "{"
+ ├─ Newline [407..408]: "\n"
+ ├─ meta.function.luau [408..425]
+ │   └─ meta.embedded.block.luau [408..425]
+ │       ├─ punctuation.whitespace.optional.sd [408..412]: "    "
+ │       ├─ variable.other.readwrite.luau [412..417]: "color"
  │       ├─ punctuation.whitespace.optional.sd [417..418]: " "
- │       └─ string.quoted.double.luau [418..423]
- │           ├─ punctuation.definition.string.double.begin.sd [418..419]: "\""
- │           ├─ markup.raw.text.sd [419..422]: "red"
- │           └─ punctuation.definition.string.double.end.sd [422..423]: "\""
- ├─ Newline [423..424]: "\n"
- ├─ meta.function.luau [424..427]
- │   └─ meta.embedded.block.luau [424..427]
- │       ├─ punctuation.whitespace.extra.sd [424..426]: "  "
- │       └─ punctuation.definition.template-expression.end.sd [426..427]: "}"
- ├─ Newline [427..428]: "\n"
- ├─ meta.function.luau [428..474]
- │   └─ meta.embedded.block.luau [428..474]
- │       ├─ punctuation.whitespace.optional.sd [428..430]: "  "
- │       ├─ string.unquoted.paren-key.luau [430..472]
- │       │   ├─ punctuation.definition.template-expression.begin.sd [430..431]: "("
- │       │   ├─ entity.name.function.attribute.name.view.sd [431..432]: "@"
- │       │   ├─ entity.name.function.attribute.name.view.sd [432..441]: "container"
- │       │   ├─ markup.raw.whitespace.separator.sd [441..442]: " "
- │       │   ├─ string.unquoted.css.sd [442..447]: "style"
- │       │   ├─ punctuation.definition.template-expression.begin.sd [447..448]: "("
- │       │   ├─ string.unquoted.css.sd [448..455]: "--label"
- │       │   ├─ keyword.operator.css.sd [455..456]: ":"
- │       │   ├─ markup.raw.whitespace.separator.sd [456..457]: " "
- │       │   ├─ string.quoted.struct-block-key.sd [457..470]: "'width: sm )'"
- │       │   ├─ punctuation.definition.template-expression.end.sd [470..471]: ")"
- │       │   └─ punctuation.definition.template-expression.end.sd [471..472]: ")"
- │       ├─ punctuation.whitespace.optional.sd [472..473]: " "
- │       └─ punctuation.definition.template-expression.begin.sd [473..474]: "{"
- ├─ Newline [474..475]: "\n"
- ├─ meta.function.luau [475..492]
- │   └─ meta.embedded.block.luau [475..492]
- │       ├─ punctuation.whitespace.optional.sd [475..479]: "    "
- │       ├─ variable.other.readwrite.luau [479..484]: "color"
- │       ├─ punctuation.whitespace.optional.sd [484..485]: " "
- │       ├─ keyword.operator.assignment.luau [485..486]: "="
+ │       ├─ keyword.operator.assignment.luau [418..419]: "="
+ │       ├─ punctuation.whitespace.optional.sd [419..420]: " "
+ │       └─ string.quoted.double.luau [420..425]
+ │           ├─ punctuation.definition.string.double.begin.sd [420..421]: "\""
+ │           ├─ markup.raw.text.sd [421..424]: "red"
+ │           └─ punctuation.definition.string.double.end.sd [424..425]: "\""
+ ├─ Newline [425..426]: "\n"
+ ├─ meta.function.luau [426..429]
+ │   └─ meta.embedded.block.luau [426..429]
+ │       ├─ punctuation.whitespace.extra.sd [426..428]: "  "
+ │       └─ punctuation.definition.template-expression.end.sd [428..429]: "}"
+ ├─ Newline [429..430]: "\n"
+ ├─ meta.function.luau [430..476]
+ │   └─ meta.embedded.block.luau [430..476]
+ │       ├─ punctuation.whitespace.optional.sd [430..432]: "  "
+ │       ├─ string.unquoted.paren-key.luau [432..474]
+ │       │   ├─ punctuation.definition.template-expression.begin.sd [432..433]: "("
+ │       │   ├─ entity.name.function.attribute.name.view.sd [433..434]: "@"
+ │       │   ├─ entity.name.function.attribute.name.view.sd [434..443]: "container"
+ │       │   ├─ markup.raw.whitespace.separator.sd [443..444]: " "
+ │       │   ├─ string.unquoted.css.sd [444..449]: "style"
+ │       │   ├─ punctuation.definition.template-expression.begin.sd [449..450]: "("
+ │       │   ├─ string.unquoted.css.sd [450..457]: "--label"
+ │       │   ├─ keyword.operator.css.sd [457..458]: ":"
+ │       │   ├─ markup.raw.whitespace.separator.sd [458..459]: " "
+ │       │   ├─ string.quoted.struct-block-key.sd [459..472]: "'width: sm )'"
+ │       │   ├─ punctuation.definition.template-expression.end.sd [472..473]: ")"
+ │       │   └─ punctuation.definition.template-expression.end.sd [473..474]: ")"
+ │       ├─ punctuation.whitespace.optional.sd [474..475]: " "
+ │       └─ punctuation.definition.template-expression.begin.sd [475..476]: "{"
+ ├─ Newline [476..477]: "\n"
+ ├─ meta.function.luau [477..494]
+ │   └─ meta.embedded.block.luau [477..494]
+ │       ├─ punctuation.whitespace.optional.sd [477..481]: "    "
+ │       ├─ variable.other.readwrite.luau [481..486]: "color"
  │       ├─ punctuation.whitespace.optional.sd [486..487]: " "
- │       └─ string.quoted.double.luau [487..492]
- │           ├─ punctuation.definition.string.double.begin.sd [487..488]: "\""
- │           ├─ markup.raw.text.sd [488..491]: "red"
- │           └─ punctuation.definition.string.double.end.sd [491..492]: "\""
- ├─ Newline [492..493]: "\n"
- ├─ meta.function.luau [493..496]
- │   └─ meta.embedded.block.luau [493..496]
- │       ├─ punctuation.whitespace.extra.sd [493..495]: "  "
- │       └─ punctuation.definition.template-expression.end.sd [495..496]: "}"
- ├─ Newline [496..497]: "\n"
- ├─ meta.function.luau [497..498]
- │   └─ meta.embedded.block.luau [497..498]
+ │       ├─ keyword.operator.assignment.luau [487..488]: "="
+ │       ├─ punctuation.whitespace.optional.sd [488..489]: " "
+ │       └─ string.quoted.double.luau [489..494]
+ │           ├─ punctuation.definition.string.double.begin.sd [489..490]: "\""
+ │           ├─ markup.raw.text.sd [490..493]: "red"
+ │           └─ punctuation.definition.string.double.end.sd [493..494]: "\""
+ ├─ Newline [494..495]: "\n"
+ ├─ meta.function.luau [495..498]
+ │   └─ meta.embedded.block.luau [495..498]
+ │       ├─ punctuation.whitespace.extra.sd [495..497]: "  "
  │       └─ punctuation.definition.template-expression.end.sd [497..498]: "}"
- └─ Newline [498..499]: "\n"
+ ├─ Newline [498..499]: "\n"
+ ├─ meta.function.luau [499..500]
+ │   └─ meta.embedded.block.luau [499..500]
+ │       └─ punctuation.definition.template-expression.end.sd [499..500]: "}"
+ └─ Newline [500..501]: "\n"

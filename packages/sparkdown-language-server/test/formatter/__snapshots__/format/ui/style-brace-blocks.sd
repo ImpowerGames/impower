@@ -1,4 +1,4 @@
-define style.button {
+override style.button {
   cursor = "pointer"
   (&.secondary) { background_color = "slate50" }
   (> text.label) = { text_weight = 600, color = "white" }

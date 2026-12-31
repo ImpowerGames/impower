@@ -15,7 +15,7 @@ use super::Story;
 use super::flow::Position;
 use super::frame::{Frames, MOST_FRAMES, MOST_SCOPES};
 use crate::error::{Fault, Raised};
-use crate::heap::{CellId, Marker, Trace};
+use crate::heap::{CellId, Digest, Digester, Marker, Trace};
 use crate::native::VmAbort;
 use crate::value::Value;
 
@@ -133,6 +133,21 @@ impl Threads {
     }
 }
 
+impl Digest for Threads {
+    fn digest(&self, to: &mut Digester<'_, '_>) {
+        to.list(self.waiting.iter(), |to, thread| {
+            thread.frames.digest(to);
+            thread.resume.digest(to);
+            to.list(thread.links.iter(), |to, link| {
+                to.count(link.place);
+                to.cell(link.original);
+                to.cell(link.copy);
+                to.value(link.kept);
+            });
+        });
+    }
+}
+
 impl Trace for Threads {
     fn trace(&self, marker: &mut Marker<'_>) {
         for thread in &self.waiting {
@@ -162,7 +177,7 @@ impl Story {
         for (place, original) in frames.captures() {
             let kept = self.heap.cell(original).unwrap_or(Value::Nil);
             let copy = self.heap.new_cell(kept);
-            self.heap.set_cell(original, Value::VarPtr(copy));
+            self.heap.move_cell(original, Value::VarPtr(copy));
             self.frames.copy_capture(place, copy);
             links.push(Link {
                 place,
@@ -188,7 +203,7 @@ impl Story {
             return false;
         };
         for link in &thread.links {
-            self.heap.set_cell(link.original, link.kept);
+            self.move_variable(link.original, link.kept);
         }
         self.frames = thread.frames;
         self.position = Some(thread.resume);
@@ -200,7 +215,7 @@ impl Story {
     pub(super) fn end_threads(&mut self) {
         while let Some(thread) = self.threads.pop() {
             for link in &thread.links {
-                self.heap.give_cell_back(link.original, link.kept);
+                self.heap.move_cell(link.original, link.kept);
             }
         }
     }
@@ -209,7 +224,7 @@ impl Story {
     pub(super) fn hand_back(&mut self, floor: usize) {
         let threads = self.threads.waiting.iter().skip(floor).rev();
         for link in threads.flat_map(|thread| &thread.links) {
-            self.heap.set_cell(link.original, link.kept);
+            self.heap.move_cell(link.original, link.kept);
         }
     }
 
@@ -218,7 +233,7 @@ impl Story {
         let threads = self.threads.waiting.iter_mut().skip(floor);
         for link in threads.flat_map(|thread| &mut thread.links) {
             link.kept = self.heap.cell(link.original).unwrap_or(Value::Nil);
-            self.heap.set_cell(link.original, Value::VarPtr(link.copy));
+            self.heap.move_cell(link.original, Value::VarPtr(link.copy));
         }
     }
 
@@ -239,7 +254,7 @@ impl Story {
             mem::take(&mut thread.links).into_iter().partition(holds);
         thread.links = kept;
         for link in dropped {
-            self.heap.set_cell(link.original, link.kept);
+            self.move_variable(link.original, link.kept);
         }
     }
 }

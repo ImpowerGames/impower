@@ -124,7 +124,7 @@ import {
   placeStatement,
   statementSave,
 } from "../ProgramSave";
-import { ANONYMOUS_FUNCTION_LABEL, SymbolKind, UNDEFINED_KIND } from "../../program/ProgramSymbols";
+import { SymbolKind, UNDEFINED_KIND } from "../../program/ProgramSymbols";
 import {
   applyStartPreset,
   bindStartArguments,
@@ -982,10 +982,10 @@ export class StoryVm implements Vm {
         if (!this._story.NamesSymbol(runs.ref)) {
           return null;
         }
-        const label = this._story.FunctionLabel(runs.ref);
-        if (label.split(".").includes(ANONYMOUS_FUNCTION_LABEL)) {
+        if (this._story.HasGeneratedName(runs.ref)) {
           return null;
         }
+        const label = this._story.FunctionLabel(runs.ref);
         if (this.namesFunction(runs)) {
           return label;
         }

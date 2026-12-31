@@ -3,6 +3,7 @@ import { bakeMorphArtifact } from "../../src/morph/bake";
 import { buildMorphRecipe } from "../../src/morph/recipe";
 import { renderMorphAt } from "../../src/morph/render";
 import { parse, type Node } from "../../src/txml/txml";
+import { bakedDiagnostics } from "./bakedDiagnostics";
 
 type Element = Exclude<Node, string | null>;
 
@@ -47,7 +48,7 @@ describe("morph render with non-zero viewBox origin (#3709)", () => {
       key: "dog-ear",
     });
     expect(artifact.status).toBe("live");
-    expect(artifact.diagnostics.filter((d) => d.severity === "error")).toEqual([]);
+    expect(bakedDiagnostics(artifact).filter((d) => d.severity === "error")).toEqual([]);
 
     const root = parseRoot(renderMorphAt(artifact, 0.5));
     expect(root.attributes["viewBox"]).toBe("173.5 117.5 17.7 7.6");

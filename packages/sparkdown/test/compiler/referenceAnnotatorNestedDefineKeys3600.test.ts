@@ -66,7 +66,7 @@ describe("ReferenceAnnotator · nested keys in a define body", () => {
   });
 
   test("a style's rule keys and the properties inside them carry their layer ids", () => {
-    const refs = collectReferences(`define style.card {
+    const refs = collectReferences(`override style.card {
   (> text) {
     text_color = "white"
   }
@@ -94,7 +94,7 @@ describe("ReferenceAnnotator · nested keys in a define body", () => {
   });
 
   test("a parenthesised key is annotated on its name, whatever surrounds it", () => {
-    const refs = collectReferences(`define style.card {
+    const refs = collectReferences(`override style.card {
   ( from ) { opacity = 0 }
   (@hovered) { color = "red" }
   (.panel) { color = "blue" }
@@ -111,7 +111,7 @@ describe("ReferenceAnnotator · nested keys in a define body", () => {
   });
 
   test("keys inside a rule whose key has no name are keyed by the rule's text", () => {
-    const refs = collectReferences(`define style.card {
+    const refs = collectReferences(`override style.card {
   (> *) {
     position = "absolute"
     (> object) {
@@ -136,7 +136,7 @@ describe("ReferenceAnnotator · nested keys in a define body", () => {
   });
 
   test("a list entry block is keyed by its position in the list", () => {
-    const refs = collectReferences(`define animation.pulse {
+    const refs = collectReferences(`override animation.pulse {
   keyframes {
     { opacity = 0 }
     { opacity = 1 }

@@ -27,7 +27,7 @@ describe("a header's block comments belong to its keyword's begin", () => {
     ["define", "LuauDefine", "define --[[ c ]] Person {\n  name = \"a\"\n}\n", "Person"],
     ["define with a kind", "LuauDefine", "define --[=[ c ]=] --[[ a]b ]] style.banner {\n  color = \"red\"\n}\n", "banner"],
     ["layout", "LuauLayout", "layout --[[ note ]] hud {\n  text \"hi\"\n}\n", "hud"],
-    ["component", "LuauComponent", "component --[[ note ]] card {\n  text \"card\"\n}\n", "card"],
+    ["component", "LuauComponent", "replace component --[[ note ]] card {\n  text \"card\"\n}\n", "card"],
   ])("%s reads its name after the comment, which its begin holds", (_, rule, source, name) => {
     const comments = nodesNamed(source, "LuauBlockComment");
     expect(comments.length).toBeGreaterThan(0);

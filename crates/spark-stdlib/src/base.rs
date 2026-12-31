@@ -36,6 +36,7 @@ pub(crate) const MOST_SLOTS: usize = 8_000;
 /// Holds each function of this module in `library`, under the name a program calls it by.
 pub(crate) fn define(library: &mut Library) {
     library.define_constant("_VERSION", LibraryConstant::String(b"Luau"));
+    library.define("__adjust_for", Builtin::new(adjust_for).uncounted());
     library.define("__adjust_iter", Builtin::new(adjust_iter));
     library.define(IPAIRS_STEP, Builtin::new(ipairs_step));
     library.define(LOOP_STEP, Builtin::new(loop_step));
@@ -219,7 +220,8 @@ pub(crate) fn unpack(context: &mut NativeContext<'_>) -> Result<usize, NativeFau
         return Err(context.error("too many results to unpack"));
     }
     for key in first..=last {
-        context.push(context.raw_get(list, Value::Number(f64::from(key))));
+        let held = context.raw_get(list, Value::Number(f64::from(key)));
+        context.push(held);
     }
     Ok(given.saturating_add(1))
 }
@@ -236,7 +238,8 @@ fn rawequal(context: &mut NativeContext<'_>) -> Result<usize, NativeFault> {
 fn rawget(context: &mut NativeContext<'_>) -> Result<usize, NativeFault> {
     let table = arguments::table(context, 0)?;
     let key = arguments::any(context, 1)?;
-    context.push(context.raw_get(table, key));
+    let held = context.raw_get(table, key);
+    context.push(held);
     Ok(1)
 }
 
@@ -280,6 +283,7 @@ fn getmetatable(context: &mut NativeContext<'_>) -> Result<usize, NativeFault> {
 /// `setmetatable(table, metatable)` gives the table the metatable, or none for nil, and returns the table. A metatable that holds something under `__metatable` is there for good.
 fn setmetatable(context: &mut NativeContext<'_>) -> Result<usize, NativeFault> {
     let table = arguments::table(context, 0)?;
+    context.overlook(table);
     let metatable = match context.argument(1) {
         Some(Value::Nil) => None,
         Some(Value::Table(metatable)) => Some(metatable),
@@ -295,11 +299,12 @@ fn setmetatable(context: &mut NativeContext<'_>) -> Result<usize, NativeFault> {
     Ok(1)
 }
 
-/// What a metatable shows in its own place: what it holds under `__metatable`.
+/// What a metatable shows in its own place: what it holds under `__metatable`. Asking a table for its metatable is what reads the metatable, so this is no reading of its own.
 pub(crate) fn protection(
     context: &mut NativeContext<'_>,
     metatable: TableId,
 ) -> Result<Value, NativeFault> {
+    context.overlook(metatable);
     let key = context.string(b"__metatable")?;
     Ok(context.raw_get(metatable, key))
 }
@@ -376,6 +381,22 @@ fn ipairs_step(context: &mut NativeContext<'_>) -> Result<usize, NativeFault> {
     Ok(2)
 }
 
+/// `__adjust_for(initial, limit, step)` returns the three bounds of a numeric `for` loop as numbers, a string that reads as one among them. The first that is no number raises the error that names it.
+fn adjust_for(context: &mut NativeContext<'_>) -> Result<usize, NativeFault> {
+    context.truncate(3);
+    for (index, bound) in ["initial value", "limit", "step"].into_iter().enumerate() {
+        let given = context.value(index);
+        let Some(number) = context.number(given) else {
+            let kind = context.type_name(given);
+            return Err(context.error(format_args!(
+                "invalid 'for' {bound} (number expected, got {kind})"
+            )));
+        };
+        context.set(index, Value::Number(number));
+    }
+    Ok(3)
+}
+
 /// `__adjust_iter(iterator, state, first)` returns the three values a `for` loop goes on with, for the ones its `in` gave. A function is its own iterator, and so is a table or a userdata with a `__call`. A value with an `__iter` gives the three values that returns, and any other table is walked from its first entry, as is the table that `pairs` or `next` was given.
 fn adjust_iter(context: &mut NativeContext<'_>) -> Result<usize, NativeFault> {
     let iterated = context.value(0);
@@ -394,7 +415,7 @@ fn adjust_iter(context: &mut NativeContext<'_>) -> Result<usize, NativeFault> {
         context.truncate(0);
         context.push(handler);
         context.push(iterated);
-        let returned = context.call(1)?;
+        let returned = context.call_metamethod(1)?;
         context.truncate(3);
         for _ in returned..3 {
             context.push(Value::Nil);
@@ -437,6 +458,7 @@ fn loop_step(context: &mut NativeContext<'_>) -> Result<usize, NativeFault> {
     let Value::Table(next) = context.state(0) else {
         return Ok(0);
     };
+    context.overlook(next);
     let at = context.raw_get(next, NEXT_KEY);
     let mut at = context.number(at).unwrap_or(0.0) as usize;
     loop {
@@ -652,6 +674,33 @@ mod tests {
             assert_eq!(goes_on_with(step, Code::Int(1)), kept(true), "{step}");
         }
         assert_eq!(goes_on_with("__ipairs_step", Code::Nil), kept(true));
+    }
+
+    #[test]
+    fn a_numeric_for_loop_goes_on_with_its_bounds_as_numbers_or_names_the_first_that_is_none() {
+        let adjusted = |bounds: [Code; 3]| {
+            let mut code = bounds.to_vec();
+            code.extend([Code::call_std("__adjust_for", 3), Code::Return]);
+            returned(&[], &code)
+        };
+        let raised = |bounds| adjusted(bounds).unwrap_err();
+
+        assert_eq!(
+            adjusted([Code::str(" 0x10 "), Code::Int(2), Code::str("-1")]),
+            Ok([16.0, 2.0, -1.0].map(number).to_vec())
+        );
+        assert_eq!(
+            raised([Code::Nil, Code::str("a"), Code::Int(1)]),
+            "invalid 'for' initial value (number expected, got nil)"
+        );
+        assert_eq!(
+            raised([Code::Int(1), Code::str("a"), Code::Nil]),
+            "invalid 'for' limit (number expected, got string)"
+        );
+        assert_eq!(
+            raised([Code::Int(1), Code::Int(2), Code::MakeTable { pairs: 0 }]),
+            "invalid 'for' step (number expected, got table)"
+        );
     }
 
     #[test]

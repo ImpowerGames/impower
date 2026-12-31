@@ -118,7 +118,7 @@ component feed(who) {
 const PHONE = `${FEED}layout phone {
   handset { slot { chat | map } }
 }
-layout chat {
+replace layout chat {
   feed("mia")
 }
 layout map {
@@ -135,7 +135,7 @@ describe("a line that waits for the layouts it moves, with no transitions (I-386
 ${style}layout phone {
   handset { slot { chat | map } }
 }
-layout chat {
+replace layout chat {
   body { slot { people | room } }
 }
 layout people {

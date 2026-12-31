@@ -34,7 +34,7 @@ define image.SPRITE {
   src = "${SPRITE.src}"
 }
 
-layout main {
+replace layout main {
   talkbox {
     speakerinfo {
       speakername #clear {

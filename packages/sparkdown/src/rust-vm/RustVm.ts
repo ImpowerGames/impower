@@ -14,11 +14,19 @@ import type {
   StartFailure,
   StartTarget,
   Value,
+  Variable,
+  VmDebug,
+  VmReactive,
+  VmSearch,
   VmSnapshots,
   VmValues,
+  VmWriteTracking,
 } from "../vm";
 import {
+  decodeAssignedGlobal,
   decodeCalled,
+  decodeChanges,
+  decodeCursors,
   decodeDeclared,
   decodeDiagnostics,
   decodeGlobal,
@@ -31,9 +39,18 @@ import {
   decodeStack,
   decodeStanding,
   decodeStarted,
+  decodeTrackedCall,
+  decodeTrackedText,
+  decodeVariables,
+  decodeWriteSummary,
+  decodeWrittenEntry,
+  encodeArguments,
+  encodeChanges,
+  encodeEntry,
   encodeRunOptions,
   encodeStartTarget,
   encodeValues,
+  encodeVerdicts,
   encodeVmOptions,
   type RustRunOptions,
   type RustVmOptions,
@@ -55,6 +72,20 @@ interface VmHandle {
   run(options: Uint8Array): Uint8Array;
   call(name: string, args: Uint8Array): Uint8Array;
   global(name: string): Uint8Array;
+  globals(): Uint8Array;
+  setGlobal(name: string, value: Uint8Array): Uint8Array;
+  setEntry(table: number, entry: Uint8Array): Uint8Array;
+  trackChanges(on: boolean): void;
+  callTracked(name: string, args: Uint8Array, trapped: boolean): Uint8Array;
+  textTracked(value: Uint8Array): Uint8Array;
+  takeChanges(): Uint8Array;
+  restoreChanges(changes: Uint8Array): void;
+  setDecisions(verdicts: Uint8Array): void;
+  extendDecisions(verdicts: Uint8Array): void;
+  decisionCursors(): Uint8Array;
+  snapshotDigest(snapshot: number): bigint | undefined;
+  trackWrites(on: boolean): void;
+  takeWriteSummary(): Uint8Array;
   capture(whole: boolean): number;
   captureBeat(whole: boolean): number;
   canRestore(snapshot: number, exact: boolean): boolean;
@@ -76,7 +107,7 @@ export interface RustVmModule {
   createVm(program: Uint8Array, options: Uint8Array, host: WireHost): MadeHandle;
 }
 
-export interface RustVm extends VmSnapshots {
+export interface RustVm extends VmSnapshots, VmReactive, VmSearch, VmWriteTracking {
   start(target: StartTarget): Done | Failed<StartFailure>;
   choose(index: number): Done | Failed<ChooseFailure>;
   end(): void;
@@ -86,6 +117,9 @@ export interface RustVm extends VmSnapshots {
   run(options?: RustRunOptions): RunResult;
   call(name: string, args: readonly Value[]): Called | Failed<CallFailure>;
   global(name: string): ReturnType<VmValues["global"]>;
+  variables(scope: { readonly kind: "globals" }): readonly Variable[];
+  setGlobal: VmValues["setGlobal"];
+  setEntry: VmDebug["setEntry"];
 }
 
 export interface RustVmCreated extends Done, Declared {
@@ -102,6 +136,8 @@ const CHOICE_TAKEN = -1;
 const NO_MENU = 0;
 
 const NO_INDEX = 2 ** 32 - 1;
+
+const DIGEST_RADIX = 36;
 
 const chosen = (answer: number): Done | Failed<ChooseFailure> => {
   if (answer === CHOICE_TAKEN) {
@@ -142,6 +178,21 @@ const vmOver = (handle: VmHandle): RustVm => ({
     const held = decodeGlobal(handle.global(name));
     return held ? { ok: true, value: held.value } : { ok: false, failure: { kind: "unknownGlobal" } };
   },
+  variables: () => decodeVariables(handle.globals()),
+  setGlobal: (name, value) => decodeAssignedGlobal(handle.setGlobal(name, encodeValues([value]))),
+  setEntry: (table, key, value) => decodeWrittenEntry(handle.setEntry(table, encodeEntry(key, value))),
+  trackChanges: (tracking) => handle.trackChanges(tracking === "on"),
+  callTracked: (name, args, { trapped = false } = {}) =>
+    decodeTrackedCall(handle.callTracked(name, encodeArguments(args), trapped)),
+  textTracked: (value) => decodeTrackedText(handle.textTracked(encodeArguments([value]))),
+  takeChanges: () => decodeChanges(handle.takeChanges()),
+  restoreChanges: (changes) => handle.restoreChanges(encodeChanges(changes)),
+  setDecisions: (verdicts) => handle.setDecisions(encodeVerdicts(verdicts)),
+  extendDecisions: (verdicts) => handle.extendDecisions(encodeVerdicts(verdicts)),
+  decisionCursors: () => decodeCursors(handle.decisionCursors()),
+  snapshotDigest: (snapshot) => handle.snapshotDigest(snapshot)?.toString(DIGEST_RADIX) ?? null,
+  trackWrites: (tracking) => handle.trackWrites(tracking === "on"),
+  takeWriteSummary: () => decodeWriteSummary(handle.takeWriteSummary()),
   capture: (kind) => handle.capture(kind === "keyframe"),
   captureBeat: (kind) => handle.captureBeat(kind === "keyframe"),
   canRestore: (snapshot, placement) => handle.canRestore(snapshot, placement === "exact"),

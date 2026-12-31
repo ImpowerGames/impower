@@ -121,7 +121,7 @@ describe("a video on a layer: Image.write", () => {
     const { h } = await shown(
       `  [[show portrait bunny_wave]]\n  A line.`,
       { playing: true },
-      `define mixer.movie {\n  gain = 0.25\n}\n\ndefine mixer.cinema {\n  gain = 0.5\n}\n`,
+      `override mixer.movie {\n  gain = 0.25\n}\n\ndefine mixer.cinema {\n  gain = 0.5\n}\n`,
     );
     expect(lastContent(h.messages, "portrait")?.video).toMatchObject({
       mixer: "movie",
@@ -130,7 +130,7 @@ describe("a video on a layer: Image.write", () => {
     const { h: routed } = await shown(
       `  [[show portrait bunny_wave]]\n  A line.`,
       { playing: true },
-      `define mixer.cinema {\n  gain = 0.5\n}\n\ndefine channel.movie {\n  mixer = "cinema"\n}\n`,
+      `define mixer.cinema {\n  gain = 0.5\n}\n\noverride channel.movie {\n  mixer = "cinema"\n}\n`,
     );
     expect(lastContent(routed.messages, "portrait")?.video).toMatchObject({
       mixer: "cinema",

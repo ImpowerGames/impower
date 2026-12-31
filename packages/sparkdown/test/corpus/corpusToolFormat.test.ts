@@ -57,6 +57,9 @@ describe("the schema of the debug, search, write tracking and reactive steps", (
         { op: "textTracked", value: { kind: "table", table: "globals-1" } },
         { op: "textTracked", value: { kind: "function", function: "globals-2" } },
         { op: "takeChanges", as: "c" },
+        { op: "takeChanges", as: "d", table: "written" },
+        { op: "setEntry", table: "written", key: 1, value: { entries: [] } },
+        { op: "setEntry", table: "written", key: { $number: "nan" }, value: null },
         { op: "restoreChanges", changes: "c" },
       ],
       "steps",
@@ -71,6 +74,7 @@ describe("the schema of the debug, search, write tracking and reactive steps", (
     expect(() => checkedSteps([{ op: "createVm" }, { op: "trackWrites", tracking: "paused" }], "steps")).toThrow(/is not the steps/);
     expect(() => checkedSteps([{ op: "createVm" }, { op: "frames" }], "steps")).toThrow(/is not the steps/);
     expect(() => checkedSteps([{ op: "createVm" }, { op: "textTracked" }], "steps")).toThrow(/is not the steps/);
+    expect(() => checkedSteps([{ op: "createVm" }, { op: "setEntry", table: "t", key: true, value: 1 }], "steps")).toThrow(/is not the steps/);
     expect(() => checkedSteps([{ op: "createVm" }, { op: "textTracked", value: { kind: "table", table: 7 } }], "steps")).toThrow(/is not the steps/);
   });
 
@@ -85,6 +89,8 @@ describe("the schema of the debug, search, write tracking and reactive steps", (
       { op: "frames", frames: null },
       { op: "variables", variables: [{ name: "n", value: { kind: "value", value: { $number: "nan" } } }, { name: "t", value: { kind: "table", table: "v-1" } }] },
       { op: "setVariable", ok: false, failure: { kind: "boundElsewhere" } },
+      { op: "setEntry", ok: true },
+      { op: "setEntry", ok: false, failure: { kind: "staleTable" } },
       { op: "decisionCursors", taken: 1, conditions: [{ site: "main.sd:2:3", taken: 1 }], choices: [] },
       { op: "snapshotDigest", digest: null },
       { op: "takeWriteSummary", ...NO_READS, captures: 0, visits: ["visits:shop"], calls: 2, random: true },
@@ -266,6 +272,27 @@ describe("reading a case with debug, search and reactive steps", () => {
   test("refuses a changed set restored before a takeChanges step took it", () => {
     expect(() => parseCase(REF, filesOf([{ op: "createVm" }, { op: "restoreChanges", changes: "c" }], [CREATED, { op: "restoreChanges" }]))).toThrow(
       "Step 2 of debugger/a-case restores the set c, and no earlier takeChanges step took that name.",
+    );
+  });
+
+  test("reads the name that a takeChanges step gives a table, and refuses one that its record does not list or an earlier one gave", () => {
+    const steps = (table: string) => [
+      { op: "createVm" },
+      { op: "takeChanges", as: "c", table: "written" },
+      { op: "takeChanges", as: "d", table },
+      { op: "setEntry", table: "written", key: "x", value: 1 },
+    ];
+    const taken = (...tables: string[]) => ({ op: "takeChanges", globals: [], tables, otherTables: 0 });
+    const records = (...tables: string[]) => [CREATED, taken("written"), taken(...tables), { op: "setEntry", ok: true }];
+    expect(parseCase(REF, filesOf(steps("other"), records("other", "written"))).steps).toHaveLength(4);
+    expect(() => parseCase(REF, filesOf(steps("other"), records("written")))).toThrow(
+      "Step 3 of debugger/a-case names a table other, and its record does not list it.",
+    );
+    expect(() => parseCase(REF, filesOf(steps("written"), records("written")))).toThrow(
+      "Step 3 of debugger/a-case names a table written, and an earlier record gave that name.",
+    );
+    expect(() => parseCase(REF, filesOf([{ op: "createVm" }, steps("x")[3]!], [CREATED, { op: "setEntry", ok: true }]))).toThrow(
+      "Step 2 of debugger/a-case writes the table written, and no earlier record gave a table that name.",
     );
   });
 

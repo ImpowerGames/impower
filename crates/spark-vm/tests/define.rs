@@ -10,8 +10,10 @@ mod define {
 
     use spark_corpus::{Code, CorpusHost, Function, Packed, Statement};
     use spark_program::Program;
+    use spark_vm::refs::{Argument, Scalar, ValueRef};
     use spark_vm::{
-        Define, DefineError, DefineName, Placement, SnapshotKind, SurfaceValue, Vm, VmOptions,
+        Define, DefineError, DefineName, OnError, Placement, SnapshotKind, SurfaceValue, Tracking,
+        Vm, VmOptions,
     };
 
     /// A value that a script writes in a definition.
@@ -700,16 +702,32 @@ mod define {
                 vm.call("waits", &[]).unwrap();
                 let before = seen(&mut vm);
                 let snapshot = vm.capture(kind);
+                let digest = |vm: &mut Vm<CorpusHost>| {
+                    let kinds = [SnapshotKind::Delta, SnapshotKind::Keyframe];
+                    let [near, whole] = kinds.map(|kind| {
+                        let here = vm.capture(kind);
+                        vm.snapshot_digest(here)
+                    });
+                    assert_eq!(near, whole);
+                    near
+                };
+                let digest_before = digest(&mut vm);
+                assert_eq!(vm.snapshot_digest(snapshot), digest_before);
 
                 vm.call("changes", &[]).unwrap();
                 let after = seen(&mut vm);
                 assert_ne!(after, before);
+                let digest_after = digest(&mut vm);
+                assert_ne!(digest_after, digest_before);
 
                 vm.restore(snapshot, Placement::Translated).unwrap();
+                assert_eq!(digest(&mut vm), digest_before);
                 assert_eq!(seen(&mut vm), before);
 
+                vm.restore(snapshot, Placement::Translated).unwrap();
                 vm.call("changes", &[]).unwrap();
                 assert_eq!(seen(&mut vm), after);
+                assert_eq!(digest(&mut vm), digest_after);
             }
         }
     }
@@ -738,5 +756,61 @@ mod define {
             vm.restore(snapshot, Placement::Translated).unwrap();
             assert_eq!(levels(&vm, "bow"), alone);
         }
+    }
+
+    #[test]
+    fn a_tracked_call_lists_each_table_that_a_block_reads_its_fields_from() {
+        let stats = |fields: &[(&'static str, Written)]| [("stats", Table(fields.to_vec()))];
+        let axe = [Code::get("item"), Code::str("axe"), Code::Index];
+        let own = [Code::str("stats"), Code::Index, Code::Return];
+        let above = [Code::get("item"), Code::str("stats"), Code::Index];
+        let replace = [
+            Code::get("item"),
+            Code::str("stats"),
+            Code::str("speed"),
+            Code::Int(8),
+            Code::MakeTable { pairs: 1 },
+            Code::StoreIndex,
+            Code::Void,
+            Code::Return,
+        ];
+        let speed = [Code::get("block.speed"), Code::Return];
+        let functions = vec![
+            Function::named("block").body(&[&axe[..], &own].concat()),
+            Function::named("above").body(&[&above[..], &[Code::Return]].concat()),
+            Function::named("replace").body(&replace),
+            Function::named("speed").parameters(&["block"]).body(&speed),
+        ];
+        let kind = define("item", "", "", &stats(&[("speed", Number(1))]));
+        let of_kind = define("axe", "item", "", &stats(&[("luck", Number(9))]));
+        let mut vm = vm(vec![kind, of_kind], functions);
+        vm.track_changes(Tracking::On);
+        let call = |vm: &mut Vm<CorpusHost>, name: &str, arguments: &[Argument]| {
+            vm.call_tracked(name, arguments, OnError::Stops).unwrap()
+        };
+        let table = |value: &ValueRef| {
+            let ValueRef::Table(table) = value else {
+                panic!("{value:?}")
+            };
+            *table
+        };
+
+        let above = table(&call(&mut vm, "above", &[]).values[0]);
+        let block = call(&mut vm, "block", &[]).values.remove(0);
+        let read = call(&mut vm, "speed", &[Argument::from(block.clone())]);
+        assert_eq!(read.values, [ValueRef::Scalar(Scalar::Number(1.0))]);
+        assert!(read.reads.tables.contains(&table(&block)));
+        assert!(read.reads.tables.contains(&above));
+
+        vm.take_changes();
+        call(&mut vm, "replace", &[]);
+        let changed = vm.take_changes().tables;
+        assert!(
+            changed
+                .iter()
+                .any(|table| read.reads.tables.contains(table))
+        );
+        let again = call(&mut vm, "speed", &[Argument::from(block)]);
+        assert_eq!(again.values, [ValueRef::Scalar(Scalar::Number(8.0))]);
     }
 }

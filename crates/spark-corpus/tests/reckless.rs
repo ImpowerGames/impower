@@ -23,12 +23,14 @@ use spark_program::{
     Address, CallResult, CalleePlace, CaptureForm, CountForm, Decision, DivertArguments,
     IntrinsicOp, Keep, LeaveTo, NativeForm, Program, ReceiverPlace, Truth,
 };
+use spark_vm::heap::Tracking;
 use spark_vm::native::{Builtin, Library, NativeContext, NativeFault, Protected, ScriptError};
+use spark_vm::refs::Argument;
 use spark_vm::value::{SurfaceValue, Value};
 use spark_vm::{
-    CallError, ChooseError, Console, Diagnostic, Host, LineEnd, Literal, LogLevel, Placement,
-    RunOptions, SnapshotId, SnapshotKind, Standing, StartTarget, Status, Stop, TunnelAtBase, Vm,
-    VmOptions,
+    Beats, CallError, ChooseError, Console, Decisions, Diagnostic, History, Host, LineEnd, Literal,
+    LogLevel, OnError, Placement, RunOptions, SnapshotId, SnapshotKind, Standing, StartTarget,
+    Status, Stop, TrackedCallError, TunnelAtBase, Verdict, Vm, VmOptions, WriteSummary,
 };
 
 /// How many progress calls a host hears before it gives up, each one 1,024 instructions.
@@ -296,7 +298,7 @@ fn library() -> Arc<Library> {
 }
 
 /// The limits every run of these tests is given.
-fn limits() -> RunOptions {
+fn limits() -> RunOptions<'static> {
     let mut options = RunOptions::default();
     options.steps = Some(STEPS);
     options.callback_steps = Some(STEPS);
@@ -308,6 +310,34 @@ fn assert_placed(diagnostics: &[Diagnostic]) {
     for raised in diagnostics {
         assert!(raised.address.is_some(), "{raised:?} names no instruction");
     }
+}
+
+/// Calls each function with `given` as a trapped call that says what it read, which leaves the story where it stood whether or not it raises an error, and reads what each table it names holds. The tables that were written are then put back in the changed set, and taken from it again.
+fn call_tracked(vm: &mut Vm<Impatient>, given: &[SurfaceValue]) {
+    let given: Vec<Argument> = given.iter().cloned().map(Argument::Value).collect();
+    vm.track_changes(Tracking::On);
+    for name in FUNCTIONS {
+        let stood = vm.standing();
+        let reads = match vm.call_tracked(name, &given, OnError::Trapped) {
+            Ok(called) => called.reads,
+            Err(TrackedCallError::Raised(raised)) => raised.reads,
+            Err(
+                TrackedCallError::UnknownFunction
+                | TrackedCallError::Paused
+                | TrackedCallError::StaleArgument { .. },
+            ) => continue,
+        };
+        let now = vm.standing();
+        assert_eq!((now.at, now.status), (stood.at, stood.status));
+        assert_eq!(now.call_depth, stood.call_depth);
+        for table in reads.tables {
+            assert!(vm.entries(table).is_some(), "a table that a call read");
+        }
+    }
+    let changed = vm.take_changes();
+    vm.restore_changes(&changed);
+    assert_eq!(vm.take_changes().tables.len(), changed.tables.len());
+    vm.track_changes(Tracking::Off);
 }
 
 /// Calls a function while `vm` shows a menu, and then takes the choice at `index` of the menu, counted round, or leaves the story stopped where the call raised an error.
@@ -334,10 +364,57 @@ fn call_and_choose(vm: &mut Vm<Impatient>, index: usize) {
     }
 }
 
-/// Runs `vm` until its story ends or it has had its runs, within the limits, taking a choice of each menu it shows, and checks what each run says of itself. It then goes back to where each run began. The answer is how many menus it showed.
+/// Has `vm` search from where it stands, pausing at each decision and staying within a scene, with a verdict on every decision it pauses at and on every menu, and holds the digest of each state it comes to to being one however the state is captured. It then goes back to where the search began.
+fn search(vm: &mut Vm<Impatient>, seed: usize) {
+    let before = vm.capture(SnapshotKind::Keyframe);
+    vm.track_writes(Tracking::On);
+    let mut options = limits();
+    options.history = History::Skip;
+    options.beats = Beats::Pass;
+    options.decisions = Decisions::Pause;
+    options.within = [None, Some("start"), Some("nowhere")][seed % 3];
+    for run in seed..seed + RUNS {
+        let ran = vm.run(&options);
+        assert_placed(&ran.diagnostics);
+        assert!(ran.steps <= STEPS * 2 + 1, "{} steps", ran.steps);
+        match ran.stop {
+            Stop::Decision { site, .. } => {
+                assert_eq!(ran.standing.status, Status::Paused);
+                let value = run % 2 == 0;
+                vm.extend_decisions(&[Verdict::Condition { site, value }]);
+            }
+            Stop::Choices { menu } => {
+                let choice = menu.choices[run % menu.choices.len()].address;
+                let site = menu.site;
+                vm.set_decisions(&[Verdict::Choice { site, choice }]);
+                assert!(matches!(vm.run(&options).stop, Stop::Chose { .. }));
+                assert_eq!(vm.decision_cursors().taken, 1);
+            }
+            Stop::Left { .. } => options.within = None,
+            Stop::Ended { .. } => break,
+            Stop::Chose { .. } | Stop::StepLimit | Stop::DepthLimit => {}
+            Stop::Beat { beat } => panic!("{beat:?}"),
+        }
+        let kinds = [SnapshotKind::Delta, SnapshotKind::Keyframe];
+        let taken = kinds.map(|kind| vm.capture(kind));
+        let digests = taken.map(|snapshot| vm.snapshot_digest(snapshot));
+        assert!(digests[0].is_some());
+        assert_eq!(digests[0], digests[1]);
+        vm.release_snapshot(taken[run % 2]);
+        vm.take_write_summary();
+        assert_eq!(vm.take_write_summary(), WriteSummary::default());
+    }
+    vm.set_decisions(&[]);
+    vm.track_writes(Tracking::Off);
+    assert_eq!(vm.restore(before, Placement::Exact), Ok(()));
+}
+
+/// Searches from where `vm` stands, and then runs it until its story ends or it has had its runs, within the limits, taking a choice of each menu it shows, and checks what each run says of itself. It then goes back to where each run began. The answer is how many menus it showed.
 fn run_out(vm: &mut Vm<Impatient>) -> u32 {
     let mut menus = 0;
     let mut taken = Vec::new();
+    let started = vm.stack().len();
+    search(vm, started);
     for run in 0..RUNS {
         let kind = [SnapshotKind::Keyframe, SnapshotKind::Delta][run.min(1)];
         taken.push((vm.capture(kind), vm.standing()));
@@ -364,7 +441,12 @@ fn run_out(vm: &mut Vm<Impatient>) -> u32 {
                 menus += 1;
                 call_and_choose(vm, run);
             }
-            Stop::Beat { .. } | Stop::StepLimit | Stop::DepthLimit => {}
+            Stop::Beat { .. }
+            | Stop::Chose { .. }
+            | Stop::StepLimit
+            | Stop::DepthLimit
+            | Stop::Decision { .. }
+            | Stop::Left { .. } => {}
         }
     }
     go_back(vm, &taken);
@@ -994,6 +1076,7 @@ fn play(packed: &Packed, library: &Arc<Library>) -> Option<u32> {
             let _ = vm.global(global);
         }
     }
+    call_tracked(&mut vm, &given);
     let mut menus = run_out(&mut vm);
     start_everywhere(&mut vm);
     vm.reset(None);

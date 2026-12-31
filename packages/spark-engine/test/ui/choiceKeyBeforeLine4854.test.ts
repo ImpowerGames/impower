@@ -4,7 +4,7 @@ import { coordinator } from "./harness/reactiveDrivers";
 import { createHarness, flushMicrotasks, type UIHarness } from "./harness/uiTestHarness";
 import { wire } from "./harness/wireMessages";
 
-const source = (second: string) => `define config.ui {
+const source = (second: string) => `override config.ui {
   layouts_initial = { }
 }
 
@@ -26,7 +26,7 @@ replace layout stage {
   portrait { image }
   backdrop { image }
 }
-layout main {
+replace layout main {
   box {
     speakername #clear { text }
     content #kind=dialogue #clear { text }

@@ -95,7 +95,7 @@ end
   }
 
   test("keeps its text in a layout that replaces `main` when the story writes a title", async () => {
-    const source = `layout main {
+    const source = `replace layout main {
   column.panel {
     text.title "Inventory"
     text "Rope"

@@ -206,14 +206,14 @@ fn join_parts(context: &mut NativeContext<'_>, table: TableId) -> Result<TableId
     let table = writable(context, table)?;
     let text = context.story_text(&parts)?;
     let key = context.string(b"text")?;
-    context.raw_set(table, key, text)?;
+    context.join(table, key, text)?;
     if !tags.is_empty() {
         let listed = context.new_table(tags.len(), 0)?;
         for (tag, place) in tags.into_iter().zip(1_u32..) {
             context.raw_set(listed, Value::Number(f64::from(place)), tag)?;
         }
         let key = context.string(b"tags")?;
-        context.raw_set(table, key, Value::Table(listed))?;
+        context.join(table, key, Value::Table(listed))?;
     }
     Ok(table)
 }
@@ -226,7 +226,7 @@ fn join_line(context: &mut NativeContext<'_>, table: TableId) -> Result<TableId,
     context.warn(NOT_JOINED.as_bytes())?;
     let table = writable(context, table)?;
     let key = context.string(b"continues")?;
-    context.raw_set(table, key, Value::Nil)?;
+    context.join(table, key, Value::Nil)?;
     Ok(table)
 }
 
@@ -249,7 +249,9 @@ mod tests {
     use spark_corpus::{Code, CorpusHost, Packed};
     use spark_program::Program;
     use spark_vm::native::{Builtin, NativeContext, NativeFault};
-    use spark_vm::{Beat, RunOptions, Severity, Stop, StoryPart, SurfaceValue, Vm, VmOptions};
+    use spark_vm::{
+        Beat, RunOptions, Severity, Stop, StoryPart, SurfaceValue, Tracking, Vm, VmOptions,
+    };
 
     use super::NOT_JOINED;
 
@@ -310,7 +312,12 @@ mod tests {
                     beats.extend(last);
                     return (beats, warned);
                 }
-                other @ (Stop::Choices { .. } | Stop::StepLimit | Stop::DepthLimit) => {
+                other @ (Stop::Choices { .. }
+                | Stop::Chose { .. }
+                | Stop::StepLimit
+                | Stop::DepthLimit
+                | Stop::Decision { .. }
+                | Stop::Left { .. }) => {
                     panic!("{other:?}")
                 }
             }
@@ -410,6 +417,35 @@ mod tests {
         };
         let keys: Vec<_> = entries.iter().map(|(key, _)| &**key).collect();
         assert_eq!(keys, [&b"parts"[..], b"text", b"tags"]);
+    }
+
+    #[test]
+    fn the_line_joined_in_a_shown_table_is_a_write_of_the_story_s_and_no_change() {
+        let joined = [
+            Code::str("continues"),
+            Code::True,
+            Code::str("parts"),
+            Code::Int(1),
+            Code::StoryText("a".into()),
+            Code::Int(2),
+            Code::str("tag"),
+            Code::str("loud"),
+            Code::MakeTable { pairs: 1 },
+            Code::MakeTable { pairs: 2 },
+            Code::MakeTable { pairs: 2 },
+            Code::run_std("display", 1),
+        ];
+        let written = [Code::str("b"), Code::run_std("display", 1)];
+        let mut vm = vm(&[joined.to_vec(), written.to_vec()]);
+        vm.track_changes(Tracking::On);
+        vm.track_writes(Tracking::On);
+
+        let (beats, warned) = played(&mut vm);
+
+        assert_eq!(texts(&beats), ["a\n", "b\n"]);
+        assert_eq!(warned, [NOT_JOINED]);
+        assert_eq!(vm.take_changes().tables, []);
+        assert_eq!(vm.take_write_summary().tables.len(), 1);
     }
 
     #[test]

@@ -256,7 +256,7 @@ define style.line {
   transition_duration = "0.4s"
 }
 
-layout main {
+replace layout main {
   frame {
     line #clear { text }
   }
@@ -1098,7 +1098,9 @@ describe("a hide's answer (I-2735)", () => {
     });
     await flushMicrotasks(10);
     expect(answered).toBe(false);
-    await advance(350);
+    await advance(20);
+    await expect.poll(() => sizeOf(dialogue)?.playState).toBe("running");
+    await advance(330);
     await flushMicrotasks(10);
     expect(answered).toBe(true);
   });

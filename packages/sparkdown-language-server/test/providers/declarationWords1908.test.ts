@@ -11,7 +11,7 @@ const TOP_LEVEL: [place: string, before: string, after: string][] = [
   ["an empty script", "", "\n"],
   ["an indented line", "  ", "\n"],
   ["a line after a store", "store gold = 1\n", "\n"],
-  ["a line after a define", "define style.card {\n  color = \"red\"\n}\n", "\n"],
+  ["a line after a define", "override style.card {\n  color = \"red\"\n}\n", "\n"],
   ["a line after a function", "function f()\n  return 1\nend\n", "\n"],
   ["a line after a comment", "-- notes\n", "\n"],
   ["a line after the front matter", "---\ntitle: A\n---\n", "\n"],

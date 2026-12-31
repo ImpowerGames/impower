@@ -1,4 +1,4 @@
-define style.card {
+override style.card {
   (@lang(@scope(card))) {
     color = "red"
   }

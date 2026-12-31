@@ -59,7 +59,7 @@ const outsideBanner = (id: string) => !id.includes("-banner-");
 
 describe("#clear empties the element it is written on, not others of its name (I-2732)", () => {
   const BANNER = `
-define config.ui {
+override config.ui {
   layouts_initial = { "textbox" }
 }
 
@@ -101,7 +101,7 @@ end
   });
 
   const PICTURE = `
-define config.ui {
+override config.ui {
   layouts_initial = { "textbox" }
 }
 
@@ -142,7 +142,7 @@ end
 
   test("two #clear elements of one name in two layouts both empty at the next line, and a restore puts back neither", async () => {
     const { h, ui, beats } = await play(`
-define config.ui {
+override config.ui {
   layouts_initial = { "textbox" }
 }
 
@@ -173,7 +173,7 @@ end
   });
 
   const ONE_LAYOUT = `
-define config.ui {
+override config.ui {
   layouts_initial = { "textbox" }
 }
 
@@ -229,7 +229,7 @@ end
     ["the unmarked one first", "content #kind=title { text }\n    content #kind=title #clear { text }", 1],
   ])("two sibling titles, %s: only the marked one empties at the next line", async (_, children, markedAt) => {
     const { h, ui, beats } = await play(`
-define config.ui {
+override config.ui {
   layouts_initial = { "textbox" }
 }
 
@@ -283,7 +283,7 @@ component banner {
   frame { slot }
 }
 
-define config.ui {
+override config.ui {
   layouts_initial = { "textbox" }
 }
 
@@ -308,7 +308,7 @@ component banner {
   frame { ${element} { ${leaf} } }
 }
 
-define config.ui {
+override config.ui {
   layouts_initial = { "textbox" }
 }
 
@@ -344,7 +344,7 @@ end
 
   test("a #clear on an input widget empties its text at the next line", async () => {
     const { h, ui, beats } = await play(`
-define config.ui {
+override config.ui {
   layouts_initial = { "textbox" }
 }
 
@@ -367,7 +367,7 @@ ${SCENE}`);
     const { h, ui, beats } = await play(`
 store items = {1, 2}
 
-define config.ui {
+override config.ui {
   layouts_initial = { "textbox" }
 }
 
@@ -387,7 +387,7 @@ ${SCENE}`);
 
   test("an edited program's #clear marks replace the first program's", async () => {
     const layout = (mark: string) => `
-define config.ui {
+override config.ui {
   layouts_initial = { "textbox" }
 }
 

@@ -1,0 +1,18 @@
+store n = 0
+store s: any = 0
+store b: any = 1
+store t: any = { 1, k = 1 }
+
+function g(a: any): any
+  return a
+end
+
+scene start
+  & s = "x"while n < 2 do n = n + 1 end
+  & s = (1)n = 9 t.k = 3
+  & s = if b then 1 else 2 if n then n = 1 end
+  & local v = {}if n then n = 1 end
+  s = `x`g(1)
+  s = [[x]]for i = 1, 2 do n = n + 1 end
+  local w = t[1]n = 4
+end

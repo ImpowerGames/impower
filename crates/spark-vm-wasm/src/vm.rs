@@ -12,9 +12,12 @@ use alloc::vec::Vec;
 use core::cell::RefCell;
 
 use spark_program::Program;
+use spark_vm::refs::SetEntryError;
 use spark_vm::{
-    ChooseError, LoadSnapshotError, Placement, RestoreError, SnapshotId, SnapshotKind, Vm,
+    ChooseError, LoadSnapshotError, OnError, Placement, RestoreError, SnapshotId, SnapshotKind,
+    Tracking, VariableScope, Vm,
 };
+use spark_wire::input::InputError;
 use spark_wire::{ProgramFailure, input, result};
 use wasm_bindgen::prelude::wasm_bindgen;
 use wasm_bindgen::{JsError, JsValue};
@@ -113,7 +116,7 @@ impl WasmVm {
     /// Throws when `options` are not in wire form, when a host function calls it from inside another call of this VM, and throws what a host function threw during the run, once the run has returned.
     pub fn run(&self, options: &[u8]) -> Result<Vec<u8>, JsValue> {
         let options = input::run_options(options).map_err(JsError::from)?;
-        self.call(|vm| result::run(&vm.run(&options)))
+        self.call(|vm| result::run(&vm.run(&options.options())))
     }
 
     /// Runs the function `name` to its return with `arguments`, a list of values in wire form, and gives what the call returned in wire form.
@@ -125,6 +128,101 @@ impl WasmVm {
     pub fn call_function(&self, name: &str, arguments: &[u8]) -> Result<Vec<u8>, JsValue> {
         let arguments = input::values(arguments).map_err(JsError::from)?;
         self.call(|vm| result::called(&vm.call(name, &arguments)))
+    }
+
+    /// Begins or stops keeping the changed set and recording what tracked calls read.
+    ///
+    /// # Errors
+    ///
+    /// Throws when a host function calls it from inside another call of this VM.
+    #[wasm_bindgen(js_name = trackChanges)]
+    pub fn track_changes(&self, on: bool) -> Result<(), JsValue> {
+        let tracking = if on { Tracking::On } else { Tracking::Off };
+        self.call(|vm| vm.track_changes(tracking))
+    }
+
+    /// Runs the function `name` to its return with `arguments`, in wire form, as a tracked call, and gives what it returned and read in wire form. The story goes on where it stood after an error of a call that is `trapped`.
+    ///
+    /// # Errors
+    ///
+    /// Throws when `arguments` are not in wire form, when a host function calls it from inside another call of this VM, and throws what a host function threw during the call, once the call has returned.
+    #[wasm_bindgen(js_name = callTracked)]
+    pub fn call_tracked(
+        &self,
+        name: &str,
+        arguments: &[u8],
+        trapped: bool,
+    ) -> Result<Vec<u8>, JsValue> {
+        let arguments = input::arguments(arguments).map_err(JsError::from)?;
+        let on_error = if trapped {
+            OnError::Trapped
+        } else {
+            OnError::Stops
+        };
+        self.call(|vm| result::tracked_call(&vm.call_tracked(name, &arguments, on_error)))
+    }
+
+    /// Writes `value`, a list of one argument in wire form, as text, and gives the text with what writing it read in wire form.
+    ///
+    /// # Errors
+    ///
+    /// Throws when `value` is not one argument in wire form, when a host function calls it from inside another call of this VM, and throws what a host function threw while a `__tostring` ran, once it has returned.
+    #[wasm_bindgen(js_name = textTracked)]
+    pub fn text_tracked(&self, value: &[u8]) -> Result<Vec<u8>, JsValue> {
+        let value = input::arguments(value).map_err(JsError::from)?;
+        let [value] = &value[..] else {
+            return Err(JsError::from(InputError).into());
+        };
+        self.call(|vm| result::tracked_text(&vm.text_tracked(value)))
+    }
+
+    /// Empties the changed set, and gives it in wire form.
+    ///
+    /// # Errors
+    ///
+    /// Throws when a host function calls it from inside another call of this VM.
+    #[wasm_bindgen(js_name = takeChanges)]
+    pub fn take_changes(&self) -> Result<Vec<u8>, JsValue> {
+        self.call(|vm| result::changes(&vm.take_changes()))
+    }
+
+    /// Puts `changes`, in wire form, back in the changed set.
+    ///
+    /// # Errors
+    ///
+    /// Throws when `changes` are not in wire form, and when a host function calls it from inside another call of this VM.
+    #[wasm_bindgen(js_name = restoreChanges)]
+    pub fn restore_changes(&self, changes: &[u8]) -> Result<(), JsValue> {
+        let changes = input::changes(changes).map_err(JsError::from)?;
+        self.call(|vm| vm.restore_changes(&changes))
+    }
+
+    /// Assigns `value`, a list of one value in wire form, to the global `name`, and gives whether it was assigned in wire form.
+    ///
+    /// # Errors
+    ///
+    /// Throws when `value` is not one value in wire form, and when a host function calls it from inside another call of this VM.
+    #[wasm_bindgen(js_name = setGlobal)]
+    pub fn set_global(&self, name: &str, value: &[u8]) -> Result<Vec<u8>, JsValue> {
+        let value = input::values(value).map_err(JsError::from)?;
+        let [value] = &value[..] else {
+            return Err(JsError::from(InputError).into());
+        };
+        self.call(|vm| result::assigned_global(vm.set_global(name, value)))
+    }
+
+    /// Writes `entry`, a key and a value in wire form, to the table whose id has the number `table`, and gives whether it was written in wire form.
+    ///
+    /// # Errors
+    ///
+    /// Throws when `entry` is not in wire form, and when a host function calls it from inside another call of this VM.
+    #[wasm_bindgen(js_name = setEntry)]
+    pub fn set_entry(&self, table: f64, entry: &[u8]) -> Result<Vec<u8>, JsValue> {
+        let (key, value) = input::entry(entry).map_err(JsError::from)?;
+        self.call(|vm| {
+            let table = input::table(table).ok_or(SetEntryError::StaleTable);
+            result::written_entry(table.and_then(|table| vm.set_entry(table, &key, &value)))
+        })
     }
 
     /// Captures the story as it stands, `whole` or as what changed since the snapshot before it, and gives the number of the snapshot's id.
@@ -238,6 +336,78 @@ impl WasmVm {
     /// Throws when a host function calls it from inside another call of this VM.
     pub fn global(&self, name: &str) -> Result<Vec<u8>, JsValue> {
         self.call(|vm| result::global(&vm.global(name)))
+    }
+
+    /// Gives the story `verdicts`, in wire form, to decide by, in the place of any it was given before.
+    ///
+    /// # Errors
+    ///
+    /// Throws when `verdicts` are not in wire form, and when a host function calls it from inside another call of this VM.
+    #[wasm_bindgen(js_name = setDecisions)]
+    pub fn set_decisions(&self, verdicts: &[u8]) -> Result<(), JsValue> {
+        let verdicts = input::verdicts(verdicts).map_err(JsError::from)?;
+        self.call(|vm| vm.set_decisions(&verdicts))
+    }
+
+    /// Gives the story `verdicts`, in wire form, to decide by after those that wait.
+    ///
+    /// # Errors
+    ///
+    /// Throws when `verdicts` are not in wire form, and when a host function calls it from inside another call of this VM.
+    #[wasm_bindgen(js_name = extendDecisions)]
+    pub fn extend_decisions(&self, verdicts: &[u8]) -> Result<(), JsValue> {
+        let verdicts = input::verdicts(verdicts).map_err(JsError::from)?;
+        self.call(|vm| vm.extend_decisions(&verdicts))
+    }
+
+    /// How many verdicts the story took, in wire form.
+    ///
+    /// # Errors
+    ///
+    /// Throws when a host function calls it from inside another call of this VM.
+    #[wasm_bindgen(js_name = decisionCursors)]
+    pub fn decision_cursors(&self) -> Result<Vec<u8>, JsValue> {
+        self.call(|vm| result::cursors(&vm.decision_cursors()))
+    }
+
+    /// A digest of the story that `snapshot` holds, or `undefined` for a snapshot that was let go.
+    ///
+    /// # Errors
+    ///
+    /// Throws when a host function calls it from inside another call of this VM.
+    #[wasm_bindgen(js_name = snapshotDigest)]
+    pub fn snapshot_digest(&self, snapshot: f64) -> Result<Option<u64>, JsValue> {
+        let snapshot = input::snapshot(snapshot);
+        self.call(|vm| snapshot.and_then(|snapshot| vm.snapshot_digest(snapshot)))
+    }
+
+    /// Begins to track what the story writes, or stops where it is not `on`.
+    ///
+    /// # Errors
+    ///
+    /// Throws when a host function calls it from inside another call of this VM.
+    #[wasm_bindgen(js_name = trackWrites)]
+    pub fn track_writes(&self, on: bool) -> Result<(), JsValue> {
+        self.call(|vm| vm.track_writes(if on { Tracking::On } else { Tracking::Off }))
+    }
+
+    /// What the story wrote since writes began to be tracked or this was last called, in wire form.
+    ///
+    /// # Errors
+    ///
+    /// Throws when a host function calls it from inside another call of this VM.
+    #[wasm_bindgen(js_name = takeWriteSummary)]
+    pub fn take_write_summary(&self) -> Result<Vec<u8>, JsValue> {
+        self.call(|vm| result::write_summary(&vm.take_write_summary()))
+    }
+
+    /// The globals that were assigned, in wire form, where a table and a function are their ids.
+    ///
+    /// # Errors
+    ///
+    /// Throws when a host function calls it from inside another call of this VM.
+    pub fn globals(&self) -> Result<Vec<u8>, JsValue> {
+        self.call(|vm| result::variables(&vm.variables(VariableScope::Globals)))
     }
 }
 

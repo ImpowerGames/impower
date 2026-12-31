@@ -1,6 +1,6 @@
 import { describe, expect, test } from "vitest";
 import { testCompiler } from "../engineUnderTest";
-import { coded, reportText } from "../reportText";
+import { coded, reportText, reported } from "../reportText";
 
 const URI = "inmemory:///main.sd";
 
@@ -30,8 +30,7 @@ const morph = (line: string) => `define morph.blink {\n  method = "bend"\n  ${li
 
 const onLine = (line: string) => reportsOf(morph(line)).filter(([at]) => at === LINE);
 
-const SECONDS = "Timing values are numbers of seconds";
-const writeSeconds = (field: string, seconds: string) => `${SECONDS}: write \`${field} = ${seconds}\`.`;
+const writeSeconds = (field: string, seconds: string) => coded("timing-value-as-text", { field, seconds: Number(seconds) });
 
 const holdsBlock = (key: string) => coded("unset-block-field", { key });
 const missing = (key: string) => coded("unassigned-field", { key });
@@ -58,24 +57,24 @@ describe("a morph's seconds written as a string (I-4109)", () => {
   });
 
   test.each([
-    ["delay", '"soon"', "."],
-    ["delay", '"s"', "."],
-    ["delay", '""', "."],
-    ["delay", '"1min"', "."],
-    ["delay", '"Infinity"', "."],
-    ["delay", '"-1s"', ". `delay` must not be negative."],
-    ["duration", '"0s"', ". `duration` must be greater than 0."],
-    ["duration", '"0.1ms"', ". `duration` must be at least 0.001 (one millisecond)."],
-  ])("%s = %s is reported without a form to copy", (field, value, rest) => {
-    expect(onLine(TIMING(field, value))).toEqual([[LINE, value, `${SECONDS}${rest}`]]);
+    ["delay", '"soon"', coded("timing-value-in-other-unit")],
+    ["delay", '"s"', coded("timing-value-in-other-unit")],
+    ["delay", '""', coded("timing-value-in-other-unit")],
+    ["delay", '"1min"', coded("timing-value-in-other-unit")],
+    ["delay", '"Infinity"', coded("timing-value-in-other-unit")],
+    ["delay", '"-1s"', coded("negative-time-as-text", { field: "delay" })],
+    ["duration", '"0s"', coded("non-positive-time-as-text", { field: "duration" })],
+    ["duration", '"0.1ms"', coded("too-short-duration-text", { seconds: 0.001 })],
+  ])("%s = %s is reported without a form to copy", (field, value, message) => {
+    expect(onLine(TIMING(field, value))).toEqual([[LINE, value, message]]);
   });
 
   test("a replay delay holding no number is reported without a form to copy", () => {
-    expect(onLine(REPLAY("delay_min", '"soon"'))).toEqual([[LINE, '"soon"', `${SECONDS}.`]]);
+    expect(onLine(REPLAY("delay_min", '"soon"'))).toEqual([[LINE, '"soon"', coded("timing-value-in-other-unit")]]);
   });
 
   test("a number of seconds below the shortest duration is reported once", () => {
-    expect(onLine(TIMING("duration", "0.0001"))).toEqual([[LINE, "0.0001", "`duration` must be at least 0.001 (one millisecond)."]]);
+    expect(onLine(TIMING("duration", "0.0001"))).toEqual([[LINE, "0.0001", reported("too-short-duration", { seconds: 0.001 })]]);
   });
 });
 

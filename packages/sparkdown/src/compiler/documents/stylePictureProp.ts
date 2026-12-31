@@ -27,8 +27,8 @@ import {
   UnaryOp,
   type AstExpr,
 } from "../typecheck/luau/Ast";
-import { pictureReferenceParts } from "../syntax/luauTreeHelpers";
-import { PICTURE_KIND, stylePictureName, type StylePictureName } from "../syntax/pictureReference";
+import { PICTURE_KIND, pictureReferenceParts } from "../syntax/luauTreeHelpers";
+import { stylePictureName, type StylePictureName } from "../syntax/pictureReference";
 import { readSelectorPath, subjectsAlong } from "../syntax/styleSyntax";
 
 export const STYLE_PICTURE_HOSTS: ReadonlySet<string> = new Set([

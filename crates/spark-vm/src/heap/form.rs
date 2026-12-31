@@ -10,9 +10,10 @@
 //! A field can hold nil of its own, which an `override` that gives a property nil leaves there: the field then reads as nil and not as what the table inherits. A table holds no nil, so the notes of the table list such a key.
 
 use alloc::boxed::Box;
+use alloc::collections::BTreeSet;
 use alloc::vec::Vec;
 
-use super::{Heap, StringId, Table, TableId};
+use super::{Digest, Digester, Heap, StringId, Table, TableId};
 use crate::value::Value;
 
 /// How many tables a read of a field goes through before it gives up, which also ends one that leads round in a circle.
@@ -85,7 +86,62 @@ pub(crate) struct Notes {
     pub(crate) waiting: Vec<(StringId, TableId)>,
 }
 
+impl Digest for Notes {
+    fn digest(&self, to: &mut Digester<'_, '_>) {
+        let Self {
+            role,
+            written,
+            copies,
+            cleared,
+            children,
+            waiting,
+        } = self;
+        to.option(role.as_ref(), |to, role| match role {
+            Role::Defined(defined) => {
+                let Defined {
+                    name,
+                    kind,
+                    undeclared,
+                    displaced,
+                    restated,
+                } = *defined;
+                to.number(0);
+                to.string(name);
+                to.option(kind, Digester::string);
+                to.flag(undeclared);
+                to.option(displaced, Digester::table);
+                to.option(restated, Digester::table);
+            }
+            Role::Block(BlockPlace { holder, field }) => {
+                to.number(1);
+                to.table(*holder);
+                to.value(*field);
+            }
+            Role::Changed { changes } => {
+                to.number(2);
+                to.table(*changes);
+            }
+        });
+        to.flag(*written);
+        to.option(copies.as_ref(), |to, copies| {
+            to.list(copies.iter(), |to, key| to.value(*key));
+        });
+        to.list(cleared.iter(), |to, key| to.value(*key));
+        to.list(children.iter(), |to, child| to.table(*child));
+        to.list(waiting.iter(), |to, (name, child)| {
+            to.string(*name);
+            to.table(*child);
+        });
+    }
+}
+
 impl Notes {
+    /// Whether they note nothing.
+    pub(super) const fn is_blank(&self) -> bool {
+        let is_plain = self.role.is_none() && !self.written && self.copies.is_none();
+        is_plain && self.cleared.is_empty() && self.children.is_empty() && self.waiting.is_empty()
+    }
+
     /// Every value the notes refer to.
     pub(super) fn references(&self) -> impl Iterator<Item = Value> + '_ {
         let role = match &self.role {
@@ -364,6 +420,25 @@ impl Heap {
         let from = self.inherited_past(place.holder, deeper)?;
         let above = self.field_past(from, place.field, deeper)?;
         self.as_mergeable(above).filter(|above| *above != table)
+    }
+
+    /// Every table that decides what `table` gives of the fields it inherits, itself among them: the tables it reads from, the holder of a block with those the holder reads from, and the metatable of each, which says what it is.
+    pub(crate) fn inheritance(&self, table: TableId) -> BTreeSet<TableId> {
+        let mut read = BTreeSet::new();
+        let mut waiting = Vec::from([table]);
+        while let Some(level) = waiting.pop() {
+            if !read.insert(level) {
+                continue;
+            }
+            waiting.extend(self.block_place(level).map(|place| place.holder));
+            waiting.extend(self.inherited_from(level));
+        }
+        let metatables = read.iter();
+        let metatables =
+            metatables.filter_map(|level| self.table(*level).and_then(Table::metatable));
+        let metatables: Vec<TableId> = metatables.collect();
+        read.extend(metatables);
+        read
     }
 
     /// What `table` holds under `key` or inherits there, which is nil where nil is held. `None` where it has nothing.

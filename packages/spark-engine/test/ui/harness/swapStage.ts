@@ -2,6 +2,7 @@ import { expect } from "vitest";
 import { Coordinator } from "../../../src/game/core/classes/Coordinator";
 import type { Game } from "../../../src/game/core/classes/Game";
 import { createHarness, flushMicrotasks, type UIHarness } from "./uiTestHarness";
+import { defineHeader } from "@impower/sparkdown/test/amendedHeaders";
 
 export const PICTURES = ["mia@happy", "sam@calm", "tree"].map((name) => ({
   uri: `file:///${name}.png`,
@@ -14,7 +15,7 @@ export const PICTURES = ["mia@happy", "sam@calm", "tree"].map((name) => ({
 export const fades = (...names: string[]): string =>
   names
     .map(
-      (name) => `define style.${name} {
+      (name) => `${defineHeader(`style.${name}`)} {
   opacity = 1
   transition = "opacity 0.3s"
   (@initial) { opacity = 0 }
@@ -24,7 +25,7 @@ export const fades = (...names: string[]): string =>
     )
     .join("\n");
 
-export const NO_BOX = `define config.ui {
+export const NO_BOX = `override config.ui {
   layouts_initial = { }
 }
 `;
@@ -49,7 +50,7 @@ replace layout stage {
     }
   }
 }
-layout main {
+replace layout main {
   scenery #clear { image }
   caption #clear { text }
 }
@@ -58,7 +59,7 @@ layout main {
 export const pairSource = (swap = "#swap=wait"): string => `${NO_BOX}
 ${fades("thought", "aside")}
 
-layout main {
+replace layout main {
   spot ${swap} {
     thought #clear { text }
     aside #clear { text }
@@ -74,7 +75,7 @@ store mode = nil
 
 ${fades("emblem", "plate")}
 
-layout main {
+replace layout main {
   spot ${swap} {
     if shown then
       emblem { said #clear { text } }
@@ -87,13 +88,13 @@ layout main {
 }
 `;
 
-export const slotSource = (swap = "#swap=wait"): string => `define config.ui {
+export const slotSource = (swap = "#swap=wait"): string => `override config.ui {
   layouts_initial = { "main", "menu", "home" }
 }
 
 ${fades("home", "settings")}
 
-layout main {
+replace layout main {
   scenery #clear { image }
   caption #clear { text }
 }

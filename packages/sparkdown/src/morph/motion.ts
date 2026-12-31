@@ -1,6 +1,8 @@
 import { own } from "./own";
 import { normalizeMorphKeyframes } from "../compiler/morph/normalizeMorphKeyframes";
+import { report, type Reported } from "../compiler/diagnostics/defineDiagnostics.ts";
 import { MORPH_LAYER_PROPERTIES } from "../compiler/morph/morphSchema";
+import diagnostics from "./motion.diagnostics.ts";
 
 export type MorphMotionProperty = (typeof MORPH_LAYER_PROPERTIES)[number];
 
@@ -56,10 +58,6 @@ const FUNCTIONS: Record<string, Kind[][]> = {
   skewy: [["angle"]],
   matrix: [["number", "number", "number", "number", "number", "number"]],
 };
-
-const FUNCTION_NAMES = "`translate()`, `translateX()`, `translateY()`, `scale()`, `scaleX()`, `scaleY()`, `rotate()`, `skew()`, `skewX()`, `skewY()` and `matrix()`";
-
-const THREE_D = "3D transforms are not supported. Use 2D functions such as `translate()`, `rotate()`, `scale()`, `skew()` or `matrix()`.";
 
 function splitTop(text: string, separator: (ch: string) => boolean): string[] | undefined {
   const parts: string[] = [];
@@ -205,8 +203,8 @@ function valueFits(text: string, kind: Kind, percent: boolean): boolean {
 const ORIGIN_X = new Set(["left", "right"]);
 const ORIGIN_Y = new Set(["top", "bottom"]);
 
-function originProblem(parts: string[]): string | null {
-  if (parts.length > 2) return "Only a 2D `transform_origin` is supported: write at most two values, such as `\"left top\"` or `\"50% 0\"`.";
+function originProblem(parts: string[]): Reported | null {
+  if (parts.length > 2) return report(diagnostics["transform-origin-in-three-dimensions"]);
   const keyword = (p: string) => p.toLowerCase();
   const axis = (p: string): "x" | "y" | "center" | "length" | undefined => {
     const k = keyword(p);
@@ -217,23 +215,23 @@ function originProblem(parts: string[]): string | null {
   };
   const axes = parts.map(axis);
   if (axes.some((a) => a === undefined)) {
-    return "`transform_origin` is one or two positions: `\"left\"`, `\"center\"`, `\"right\"`, `\"top\"`, `\"bottom\"`, a length in `px`, a percentage of the layer's own box, or a `calc()` of them.";
+    return report(diagnostics["invalid-transform-origin"]);
   }
   if (axes.length === 2) {
     const [a, b] = axes as string[];
     const valid = (a !== "y" || b === "x" || b === "center") && (b !== "x" || a === "y" || a === "center");
-    if (!valid) return "`transform_origin` names a horizontal position, then a vertical one, such as `\"left top\"` or `\"25% 0\"`.";
+    if (!valid) return report(diagnostics["reversed-transform-origin"]);
   }
   return null;
 }
 
-function transformProblem(text: string): string | null {
+function transformProblem(text: string): Reported | null {
   if (text.trim().toLowerCase() === "none") return null;
   const functions: string[] = [];
   let rest = text.trim();
   while (rest) {
     const match = /^([a-z][a-z0-9]*)\(/i.exec(rest);
-    if (!match) return `\`"${text.trim()}"\` is not a transform list. Write 2D functions such as \`"rotate(2deg) translate(1px, 2px)"\`.`;
+    if (!match) return report(diagnostics["invalid-transform"], { value: text.trim() });
     let depth = 0;
     let end = -1;
     for (let i = match[1]!.length; i < rest.length; i++) {
@@ -243,59 +241,59 @@ function transformProblem(text: string): string | null {
         break;
       }
     }
-    if (end < 0) return `\`"${text.trim()}"\` has a parenthesis left open.`;
+    if (end < 0) return report(diagnostics["unclosed-parenthesis-in-layer-property"], { value: text.trim() });
     functions.push(rest.slice(0, end + 1));
     rest = rest.slice(end + 1).trimStart();
   }
   for (const fn of functions) {
     const open = fn.indexOf("(");
     const name = fn.slice(0, open).toLowerCase();
-    if (THREE_D_FUNCTIONS.has(name)) return THREE_D;
+    if (THREE_D_FUNCTIONS.has(name)) return report(diagnostics["transform-in-three-dimensions"]);
     const signatures = own(FUNCTIONS, name);
-    if (!signatures) return `\`${fn.slice(0, open)}()\` is not a 2D transform function. Use ${FUNCTION_NAMES}.`;
+    if (!signatures) return report(diagnostics["unknown-transform-function"], { function: fn.slice(0, open) });
     const args = splitTop(fn.slice(open + 1, -1), (ch) => ch === ",")?.map((a) => a.trim());
     const fits = !!args && signatures.some((kinds) => kinds.length === args.length && kinds.every((kind, i) => valueFits(args[i]!, kind, false)));
     if (!fits) {
-      const shape = signatures.map((kinds) => `\`${fn.slice(0, open)}(${kinds.map((k) => (k === "length" ? "length" : k)).join(", ")})\``).join(" or ");
-      return `\`${fn}\` takes ${shape}, with lengths in \`px\` or percentages of the layer's own box, angles in \`deg\`, \`rad\`, \`grad\` or \`turn\`, separated by commas.`;
+      const forms = signatures.map((kinds) => `\`${fn.slice(0, open)}(${kinds.map((k) => (k === "length" ? "length" : k)).join(", ")})\``).join(" or ");
+      return report(diagnostics["invalid-transform-arguments"], { call: fn, forms });
     }
   }
   return null;
 }
 
-export function morphMotionProblem(property: MorphMotionProperty, value: unknown): string | null {
+export function morphMotionProblem(property: MorphMotionProperty, value: unknown): Reported | null {
   if (property === "opacity") {
-    if (typeof value === "number") return value >= 0 && value <= 1 ? null : "`opacity` must be between 0 and 1.";
+    if (typeof value === "number") return value >= 0 && value <= 1 ? null : report(diagnostics["layer-opacity-out-of-range"]);
     const percent = typeof value === "string" ? /^(\d+(?:\.\d+)?|\.\d+)%$/.exec(value.trim()) : null;
     if (percent && Number(percent[1]) <= 100) return null;
-    return "`opacity` is a number from 0 to 1, or a percentage.";
+    return report(diagnostics["invalid-layer-opacity"]);
   }
   if (typeof value !== "string" && typeof value !== "number") {
-    return `\`${property}\` takes a value such as ${property === "rotate" ? '`"5deg"`' : '`"0 8px"`'}, not a container.`;
+    return report(diagnostics["container-as-layer-property"], { property, example: property === "rotate" ? "5deg" : "0 8px" });
   }
   const text = String(value).trim();
-  if (text === "") return `\`${property}\` needs a value.`;
+  if (text === "") return report(diagnostics["empty-layer-property"], { property });
   if (/[^\x20-\x7e\t\r\n]/.test(text) || /[;{}!\\"'`]/.test(text)) {
-    return `\`${property}\` holds plain ASCII with no quotes, braces, \`!\` or \`;\` inside it.`;
+    return report(diagnostics["unsafe-layer-property"], { property });
   }
   if (property === "transform") return transformProblem(text);
   const parts = words(text);
-  if (!parts || parts.length === 0) return `\`"${text}"\` has a parenthesis left open.`;
+  if (!parts || parts.length === 0) return report(diagnostics["unclosed-parenthesis-in-layer-property"], { value: text });
   if (property === "transform_origin") return originProblem(parts);
   if (text.toLowerCase() === "none") return null;
   if (property === "rotate") {
-    if (parts.length > 1) return "Only 2D rotation is supported: write one angle, such as `\"5deg\"`.";
-    return valueFits(parts[0]!, "angle", false) ? null : "`rotate` is an angle, such as `\"5deg\"`, `\"-0.1turn\"` or `0`.";
+    if (parts.length > 1) return report(diagnostics["rotate-in-three-dimensions"]);
+    return valueFits(parts[0]!, "angle", false) ? null : report(diagnostics["invalid-rotate"]);
   }
-  if (parts.length > 2) return `Only 2D \`${property}\` is supported: write at most two values (\`x y\`).`;
+  if (parts.length > 2) return report(diagnostics["layer-property-in-three-dimensions"], { property });
   if (property === "translate") {
     return parts.every((p) => valueFits(p, "length", true))
       ? null
-      : "`translate` is one or two lengths, `x y`: lengths in `px`, percentages of the layer's own box or a `calc()` of them, such as `\"0 8px\"`. A bare number other than `0` needs `px`.";
+      : report(diagnostics["invalid-translate"]);
   }
   return parts.every((p) => valueFits(p, "number", true))
     ? null
-    : "`scale` is one or two factors, `x y`: numbers or percentages, such as `1.1` or `\"100% 90%\"`.";
+    : report(diagnostics["invalid-scale"]);
 }
 
 export function morphMotionCss(property: MorphMotionProperty, value: unknown): string | undefined {

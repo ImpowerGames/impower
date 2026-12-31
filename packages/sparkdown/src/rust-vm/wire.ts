@@ -1,6 +1,7 @@
 import { TOP_LEVEL_START, type ProgramAddress } from "../compiler/types/programAddress";
 import type { CompiledDirective, CompiledTag } from "../vm/StoryPart";
 import type {
+  Argument,
   Beat,
   BeatRecord,
   CallFailure,
@@ -8,8 +9,10 @@ import type {
   Called,
   Choice,
   ConditionTaken,
+  DecisionCursors,
   DeclarationDiagnostic,
   Declared,
+  Deps,
   Diagnostic,
   Done,
   Ending,
@@ -21,14 +24,27 @@ import type {
   RestoreFailure,
   RunOptions,
   RunResult,
+  Scalar,
+  SetEntryFailure,
+  SetGlobalFailure,
   SnapshotId,
   Standing,
   StartFailure,
   StartTarget,
   Stop,
   StoryPart,
+  TableId,
+  TrackedCall,
+  TrackedCallFailure,
+  TrackedCallRaised,
+  TrackedText,
+  TrackedTextFailure,
   Value,
+  ValueRef,
+  Variable,
+  Verdict,
   VmOptions,
+  WriteSummary,
 } from "../vm";
 
 const STATUSES: readonly (Standing["status"] | undefined)[] = ["stopped", "ready", "paused", "choosing"];
@@ -37,9 +53,12 @@ const ENDINGS: readonly (Ending | null | undefined)[] = [null, "fin", "out", "er
 
 const STOP_BEAT = 0;
 const STOP_CHOICES = 1;
+const STOP_CHOSE = 2;
 const STOP_ENDED = 3;
 const STOP_STEP_LIMIT = 4;
 const STOP_DEPTH_LIMIT = 5;
+const STOP_DECISION = 7;
+const STOP_LEFT = 8;
 
 const PART_TEXT = 0;
 const PART_RAW = 1;
@@ -71,11 +90,26 @@ const TARGET_BEGINNING = 0;
 const TARGET_FLOW = 1;
 const TARGET_ADDRESS = 2;
 
+const VERDICT_CONDITION = 0;
+const VERDICT_CHOICE = 1;
+
+const REF_VALUE = 0;
+const REF_TEXT = 1;
+const REF_TABLE = 2;
+const REF_FUNCTION = 3;
+
 const LITERAL_TABLE = 5;
 
 const CALL_UNKNOWN_FUNCTION = 0;
 const CALL_PAUSED = 1;
 const CALL_RAISED = 2;
+const CALL_STALE_ARGUMENT = 3;
+
+const SET_GLOBAL_FAILURES: readonly (SetGlobalFailure["kind"] | undefined)[] = ["unknownGlobal", "constant"];
+
+const SET_ENTRY_FAILURES: readonly (SetEntryFailure["kind"] | undefined)[] = ["staleTable", "frozen", "nanKey"];
+
+const NO_ID = 0;
 
 const SEVERITIES: readonly (Diagnostic["severity"] | undefined)[] = ["error", "warning"];
 
@@ -86,7 +120,15 @@ export type RunFields = Pick<
 
 export type RustRunOptions = Pick<
   RunOptions,
-  "steps" | "callbackSteps" | "callDepth" | "recordBeatAddresses" | "tunnelAtBase" | "history"
+  | "steps"
+  | "callbackSteps"
+  | "callDepth"
+  | "recordBeatAddresses"
+  | "tunnelAtBase"
+  | "history"
+  | "stopAtBeats"
+  | "decisions"
+  | "within"
 >;
 
 export type RustVmOptions = Pick<VmOptions, "processEscapes" | "collapseWhitespace" | "rewindBeats" | "saveHistory">;
@@ -273,6 +315,9 @@ const readStop = (wire: WireReader): Stop => {
   if (kind === STOP_CHOICES) {
     return { kind: "choices", ...readMenu(wire) };
   }
+  if (kind === STOP_CHOSE) {
+    return { kind: "chose", ...readMenu(wire), index: wire.u32() };
+  }
   if (kind === STOP_ENDED) {
     return {
       kind: "ended",
@@ -287,6 +332,17 @@ const readStop = (wire: WireReader): Stop => {
   }
   if (kind === STOP_DEPTH_LIMIT) {
     return { kind: "depthLimit" };
+  }
+  if (kind === STOP_DECISION) {
+    return {
+      kind: "decision",
+      site: wire.address(),
+      value: wire.option(() => wire.flag()),
+      raised: wire.list(() => wire.address()),
+    };
+  }
+  if (kind === STOP_LEFT) {
+    return { kind: "left", scene: wire.text() };
   }
   throw new Error(`The Rust VM answered with a stop of kind ${kind}, which this reader does not know.`);
 };
@@ -415,6 +471,104 @@ export const decodeDiagnostics = (bytes: Uint8Array): Diagnostic[] =>
 export const decodeGlobal = (bytes: Uint8Array): { readonly value: Value } | null =>
   whole(bytes, (wire) => wire.option(() => ({ value: readValue(wire) })));
 
+const readReference = (wire: WireReader): ValueRef => {
+  const kind = wire.u8();
+  if (kind === REF_VALUE) {
+    return { kind: "value", value: readValue(wire) as Scalar };
+  }
+  if (kind === REF_TEXT) {
+    return { kind: "text", text: wire.list(() => readPart(wire)) };
+  }
+  if (kind === REF_TABLE) {
+    return { kind: "table", table: wire.u64() };
+  }
+  if (kind === REF_FUNCTION) {
+    return { kind: "function", function: wire.u64() };
+  }
+  throw new Error(`The Rust VM answered with a reference of kind ${kind}, which this reader does not know.`);
+};
+
+const readDeps = (wire: WireReader): Deps => ({
+  globals: wire.list(() => wire.text()),
+  tables: wire.list(() => wire.u64()),
+});
+
+const readRaised = (wire: WireReader): TrackedCallRaised => ({
+  kind: "raised",
+  reads: readDeps(wire),
+  ...readCallRecord(wire),
+});
+
+const readTrackedFailure = (wire: WireReader): TrackedCallFailure => {
+  const kind = wire.u8();
+  if (kind === CALL_UNKNOWN_FUNCTION) {
+    return { kind: "unknownFunction" };
+  }
+  if (kind === CALL_PAUSED) {
+    return { kind: "paused" };
+  }
+  if (kind === CALL_RAISED) {
+    return readRaised(wire);
+  }
+  if (kind === CALL_STALE_ARGUMENT) {
+    return { kind: "staleArgument", index: wire.u32() };
+  }
+  throw new Error(`The Rust VM answered with a tracked call's failure of kind ${kind}, which this reader does not know.`);
+};
+
+export const decodeTrackedCall = (bytes: Uint8Array): TrackedCall | Failed<TrackedCallFailure> =>
+  whole(bytes, (wire) =>
+    wire.flag()
+      ? { ok: true, values: wire.list(() => readReference(wire)), reads: readDeps(wire), ...readCallRecord(wire) }
+      : { ok: false, failure: readTrackedFailure(wire) },
+  );
+
+const textFailure = (failure: TrackedCallFailure): TrackedTextFailure => {
+  if (failure.kind === "unknownFunction") {
+    throw new Error("The Rust VM answered that a text names an unknown function, and a text names none.");
+  }
+  return failure;
+};
+
+export const decodeTrackedText = (bytes: Uint8Array): TrackedText | Failed<TrackedTextFailure> =>
+  whole(bytes, (wire) =>
+    wire.flag()
+      ? { ok: true, text: wire.text(), reads: readDeps(wire), ...readCallRecord(wire) }
+      : { ok: false, failure: textFailure(readTrackedFailure(wire)) },
+  );
+
+export const decodeChanges = (bytes: Uint8Array): Deps => whole(bytes, readDeps);
+
+export const decodeAssignedGlobal = (bytes: Uint8Array): Done | Failed<SetGlobalFailure> =>
+  whole(bytes, (wire) =>
+    wire.flag() ? { ok: true } : { ok: false, failure: { kind: wire.kind(SET_GLOBAL_FAILURES, "a failure to assign a global") } },
+  );
+
+export const decodeWrittenEntry = (bytes: Uint8Array): Done | Failed<SetEntryFailure> =>
+  whole(bytes, (wire) =>
+    wire.flag() ? { ok: true } : { ok: false, failure: { kind: wire.kind(SET_ENTRY_FAILURES, "a failure to write an entry") } },
+  );
+
+export const decodeVariables = (bytes: Uint8Array): Variable[] =>
+  whole(bytes, (wire) => wire.list(() => ({ name: wire.text(), value: readReference(wire) })));
+
+export const decodeCursors = (bytes: Uint8Array): DecisionCursors =>
+  whole(bytes, (wire) => ({
+    taken: wire.u32(),
+    conditions: wire.list(() => ({ site: wire.address(), taken: wire.u32() })),
+    choices: wire.list(() => ({ site: wire.option(() => wire.address()) ?? TOP_LEVEL_START, taken: wire.u32() })),
+  }));
+
+export const decodeWriteSummary = (bytes: Uint8Array): WriteSummary =>
+  whole(bytes, (wire) => ({
+    globals: wire.list(() => wire.text()),
+    tables: wire.list(() => wire.u64()),
+    captures: wire.u32(),
+    visits: wire.list(() => wire.u32()),
+    calls: wire.u64(),
+    random: wire.flag(),
+  }));
+
 class WireWriter {
   protected readonly _encoder = new TextEncoder();
   protected readonly _bytes: number[] = [];
@@ -508,6 +662,24 @@ const writeLiteral = (wire: WireWriter, value: Literal, depth = MOST_NESTED): vo
   }
 };
 
+const writeId = (wire: WireWriter, id: number): void => wire.u64(Number.isSafeInteger(id) && id > 0 ? id : NO_ID);
+
+const writeArgument = (wire: WireWriter, argument: Argument): void => {
+  if (argument.kind === "value") {
+    wire.u8(REF_VALUE);
+    writeValue(wire, argument.value);
+  } else if (argument.kind === "text") {
+    wire.u8(REF_TEXT);
+    wire.list(argument.text, (part) => writeValue(wire, part as unknown as Value));
+  } else if (argument.kind === "table") {
+    wire.u8(REF_TABLE);
+    writeId(wire, argument.table);
+  } else {
+    wire.u8(REF_FUNCTION);
+    writeId(wire, argument.function);
+  }
+};
+
 const limit = (value: number | undefined, most: number): number | undefined =>
   value === undefined || Number.isNaN(value) ? undefined : Math.min(Math.max(Math.floor(value), 0), most);
 
@@ -539,7 +711,25 @@ export const encodeRunOptions = (options: RustRunOptions): Uint8Array =>
     wire.flag(options.recordBeatAddresses ?? false);
     wire.flag(options.tunnelAtBase === "end");
     wire.flag(options.history === "skip");
+    wire.flag(options.stopAtBeats === false);
+    wire.flag(options.decisions === "pause");
+    wire.option(options.within, (scene) => wire.text(scene));
   });
+
+export const encodeVerdicts = (verdicts: readonly Verdict[]): Uint8Array =>
+  writing((wire) =>
+    wire.list(verdicts, (verdict) => {
+      if (verdict.kind === "condition") {
+        wire.u8(VERDICT_CONDITION);
+        wire.address(verdict.site);
+        wire.flag(verdict.value);
+      } else {
+        wire.u8(VERDICT_CHOICE);
+        wire.option(verdict.site === TOP_LEVEL_START ? undefined : verdict.site, (site) => wire.address(site));
+        wire.address(verdict.choice);
+      }
+    }),
+  );
 
 export const encodeStartTarget = (target: StartTarget): Uint8Array =>
   writing((wire) => {
@@ -559,3 +749,18 @@ export const encodeStartTarget = (target: StartTarget): Uint8Array =>
 
 export const encodeValues = (values: readonly Value[]): Uint8Array =>
   writing((wire) => wire.list(values, (value) => writeValue(wire, value)));
+
+export const encodeArguments = (args: readonly Argument[]): Uint8Array =>
+  writing((wire) => wire.list(args, (arg) => writeArgument(wire, arg)));
+
+export const encodeChanges = ({ globals, tables }: Deps): Uint8Array =>
+  writing((wire) => {
+    wire.list(globals, (name) => wire.text(name));
+    wire.list(tables, (table: TableId) => writeId(wire, table));
+  });
+
+export const encodeEntry = (key: string | number, value: Literal): Uint8Array =>
+  writing((wire) => {
+    writeValue(wire, key);
+    writeLiteral(wire, value);
+  });

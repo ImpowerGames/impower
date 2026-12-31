@@ -510,6 +510,51 @@ describe("content that leaves an element", () => {
     });
   });
 
+  describe("an element that a plain hide meets while a hide with a clause still fades it (#4990)", () => {
+    const fading = (styles?: Record<string, unknown>) => {
+      const t = timelineOf(styles);
+      t.timeline.setMotion(true);
+      const box = t.add("box");
+      t.timeline.beginExit([box]);
+      const leaves = () => t.timeline.leaves(box, "image", (keepShown) => t.log.push(`hide ${keepShown}`));
+      return { t, box, leaves };
+    };
+
+    test("leaves by its style from the look it has, and is hidden when that has ended", async () => {
+      const { t, leaves } = fading();
+      expect(leaves()).toBe(true);
+      await answered();
+      expect(t.said()).toEqual(["[presence hide:box:lifts:returns]"]);
+      await t.answer("ui/presence");
+      expect(t.said()).toContain("hide false");
+    });
+
+    test("gives up the show that waited behind the fade", async () => {
+      const { t, box, leaves } = fading();
+      expect(t.timeline.presenceMark(box, false, "wait")).toEqual({});
+      t.timeline.contentsOf(box).add("image");
+      expect(t.timeline.fadesFirst(box)).toBe(true);
+      expect(leaves()).toBe(true);
+      expect(t.timeline.waitsToArrive(box)).toBe(false);
+      expect(t.timeline.contentsOf(box).size).toBe(0);
+      await answered();
+      expect(t.said()).toEqual(["[presence hide:box:lifts:returns]"]);
+    });
+
+    test("does not leave a second time when no style in its layout hides anything", () => {
+      const { t, box, leaves } = fading({ main: {} });
+      expect(leaves()).toBe(false);
+      expect(t.timeline.fadesOut(box)).toBe(false);
+    });
+
+    test("does not leave when it still holds words", () => {
+      const { t, box, leaves } = fading();
+      t.timeline.contentsOf(box).add("text");
+      expect(leaves()).toBe(false);
+      expect([...t.timeline.contentsOf(box)]).toEqual(["text"]);
+    });
+  });
+
   test("shown again without arriving, it loses the mark of its leave", async () => {
     const t = timelineOf();
     t.timeline.setMotion(true);
