@@ -3,7 +3,8 @@ import { TYPE_NAME_EXTRA_QUALIFIER } from "../../../lower/luau/lineContinuation"
 import { authoredIslandEnd } from "../../../lower/validation/validateAssignmentValue";
 import { firstDescendant } from "../../../syntax/cstTraversal";
 import { ownAssignmentOperation, VARIABLE_DEFINITION_CONTENT_NAMES } from "../../../syntax/declarations";
-import { isTrivia, soleVariableName } from "../../../syntax/luauTreeHelpers";
+import { isTrivia, soleVariableName, unfinishedPictureColon } from "../../../syntax/luauTreeHelpers";
+import { isInMisspeltPicture } from "../../../syntax/misspeltPicture";
 import { findExplicitChild, isExplicitRuleName, nodeNameSet } from "../../../syntax/ruleNames";
 import { isReadLuau, loweredExpressionOf, RESERVED } from "../../../typecheck/bridge/LuauUnitNodes";
 import { storyRunOnStart } from "../../../typecheck/bridge/luauStatementError";
@@ -142,6 +143,7 @@ function validateMissingTypeOrMethodColon(
   if (HEADER_METHOD_COLONS.has(nodeRef.name) && (inPureLuau(host, nodeRef.node) || !followsMethodReceiver(nodeRef.node))) {
     return;
   }
+  if (unfinishedPictureColon(nodeRef.node, (from, to) => host.read(from, to))) return;
   const methodColon = isMethodColon(nodeRef.node);
   const authoredEnd = methodColon ? authoredIslandEnd(nodeRef.node, host.documentText()) : undefined;
   if (
@@ -275,6 +277,7 @@ function inDeclarationRunOn(host: LuauValidationHost, node: SyntaxNode): boolean
 
 function validateDanglingAccessor(host: LuauValidationHost, nodeRef: SparkdownSyntaxNodeRef): void {
   if (inDeclarationRunOn(host, nodeRef.node) || inOptionReading(host, nodeRef.node)) return;
+  if (isInMisspeltPicture(nodeRef.node, host.documentText())) return;
   const got = lexedTokenAfter(host, nodeRef.to);
   const nameOnLaterLine =
     got != null &&
@@ -353,6 +356,7 @@ function validateMissingOperand(host: LuauValidationHost, nodeRef: SparkdownSynt
 
 function validateKeywordMethodName(host: LuauValidationHost, nodeRef: SparkdownSyntaxNodeRef): void {
   if (inPureLuau(host, nodeRef.node) || loweredExpressionOf(nodeRef.node)) return;
+  if (isInMisspeltPicture(nodeRef.node, host.documentText())) return;
   const accessor = nodeRef.node.parent?.parent;
   if (
     accessor &&

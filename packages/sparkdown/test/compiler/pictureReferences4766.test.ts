@@ -104,7 +104,7 @@ describe("a picture reference is checked as its parts are (I-4766)", () => {
       ["image.mia.sad", [coded("refused-path", { path: "image.mia.sad" })], ""],
       ['image.mia:face.sad.happy "x"', ["Expected '(', '{' or <string> when parsing function call, got '.'"], ""],
       ["images.mia:sad", ["Expected function call arguments after '('"], ""],
-      ["mia:face.sad", ["Expected '(', '{' or <string> when parsing function call, got '.'"], ""],
+      ["mia:face.sad", [coded("picture-without-kind", { reference: "mia:face.sad" })], ""],
       ["image.:face.sad", ["Expected '(', '{' or <string> when parsing function call, got '.'", "Expected identifier, got ':'"], ""],
       ["image.mia :face.sad", ["Expected '(', '{' or <string> when parsing function call, got '.'"], ""],
       ["image.mia:.sad", ["Expected identifier when parsing method name, got '.'", "Expected '(', '{' or <string> when parsing function call, got '.'"], ""],
@@ -132,14 +132,11 @@ describe("a picture reference is checked as its parts are (I-4766)", () => {
     expect(looksOf(program)).toEqual(["mia:face.sad:arms.phone"]);
   });
 
-  test("a reference with no option after its colon is an error, and holds no picture", () => {
+  test("a reference with no option after its colon is an error, and holds the plain picture", () => {
     const text = avatar("image.mia:") + SCENE;
     const program = compile(text);
-    expect(reportsOf(text, program).filter(({ severity }) => severity === 1).map(({ message }) => message)).toEqual([
-      "Expected identifier when parsing method name, got '}'",
-      "Expected '(', '{' or <string> when parsing function call, got '}'",
-    ]);
-    expect(program.context?.["character"]?.["MIA"]?.avatar).toBe("");
+    expect(reportsOf(text, program).filter(({ severity }) => severity === 1).map(({ message }) => message)).toEqual([coded("unfinished-picture-option", { mark: ":" })]);
+    expect(program.context?.["character"]?.["MIA"]?.avatar).toEqual({ $type: "image", $name: "mia" });
     expect(looksOf(program)).toEqual([]);
   });
 
