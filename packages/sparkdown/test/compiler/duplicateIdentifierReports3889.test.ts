@@ -2,6 +2,7 @@ import { describe, expect, test, vi } from "vitest";
 import type { SparkProgram } from "../../src/compiler/types/programTypes";
 import { MAIN_URI, programCompiler, programSession } from "../program/programHarness";
 import { coded, reportText } from "../reportText";
+import { duplicateIdentifierMessage } from "../../src/inkjs/compiler/Parser/ParsedHierarchy/DuplicateIdentifier";
 
 const OTHER_URI = "inmemory:///other.sd";
 
@@ -30,7 +31,7 @@ const compiled = (texts: string | Record<string, string>, seeded = false): strin
 };
 
 const duplicate = (at: string, name: string, kind: string, line: number, script = "main") =>
-  `${at} Duplicate identifier \`${name}\`. A ${kind} named \`${name}\` already exists on line ${line} of '${script}'`;
+  `${at} ${duplicateIdentifierMessage(name, kind, `line ${line} of '${script}'`)}`;
 
 const builtin = (at: string, name: string) =>
   `${at} Duplicate identifier \`${name}\`. A builtin define named \`${name}\` already exists`;

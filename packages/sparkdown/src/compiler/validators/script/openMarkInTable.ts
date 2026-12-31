@@ -6,10 +6,11 @@ import { LIST_ITEM, nestedBlocks, readsLineVarargs } from "../../syntax/defineSy
 import { stringLiteralValue } from "../../syntax/literals";
 import { isSyntaxTrivia } from "../../syntax/luauTreeHelpers";
 import { luauKeyText, nodeNameSet } from "../../syntax/ruleNames";
-import { DEFINE_VARARGS_CODE, type OpenMarkInTableData } from "../../types/diagnosticTypes";
+import type { OpenMarkInTableData } from "../../types/diagnosticTypes";
 import type { NodeView, Outcome, ScriptFacts, ScriptRule, ScriptStory } from "../contracts";
 import { validationDiagnostic } from "../syntax/validationOutcome";
 import diagnostics from "./openMarkInTable.diagnostics.ts";
+import varargsDiagnostics from "../../lower/luau/startupVarargs.diagnostics.ts";
 
 const MARK = "...";
 
@@ -99,7 +100,7 @@ function openMark(node: NodeView, script: ScriptFacts, read: ScriptStory["read"]
   const entry = diagnostics[levels.at(-1) === ITEM ? "open-mark-in-table-item" : "open-mark-in-table"];
   const opened = report(entry, { name, block: nestedBlocks(levels.map(({ block }) => block), "…") });
   const data: OpenMarkInTableData = { openMarkInTable: { name }, expect: MARK };
-  return [{ ...validationDiagnostic(opened, node.from, node.to), data, supersedes: [DEFINE_VARARGS_CODE] }];
+  return [{ ...validationDiagnostic(opened, node.from, node.to), data, supersedes: [varargsDiagnostics["define-varargs"].code, varargsDiagnostics["override-varargs"].code] }];
 }
 
 export const OPEN_MARK_IN_TABLE: ScriptRule = {

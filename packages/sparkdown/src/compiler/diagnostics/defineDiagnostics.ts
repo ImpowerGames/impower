@@ -94,6 +94,14 @@ export function reportUpstream(code: string, severity: DiagnosticLevel, text: st
   return { code, severity, message: diagnosticMarkup(text), values: {}, [SOURCE]: { upstream: text } } as unknown as Sourced;
 }
 
+const upstreamOf = (reported: Reported): string | undefined => {
+  const source = (reported as Sourced)[SOURCE];
+  return source && "upstream" in source ? source.upstream : undefined;
+};
+
+export const isSameReport = (a: Reported | undefined, b: Reported): boolean =>
+  a?.code === b.code && upstreamOf(a) === upstreamOf(b) && JSON.stringify(a.values) === JSON.stringify(b.values);
+
 export function mapReportedLines(reported: Reported, line: (n: number) => number): Reported {
   const source = (reported as Sourced)[SOURCE];
   if (!source) return reported;

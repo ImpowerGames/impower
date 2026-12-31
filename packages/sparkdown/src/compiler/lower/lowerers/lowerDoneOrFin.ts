@@ -3,7 +3,6 @@ import { nodeAfter } from "../../syntax/cstTraversal";
 import { nodeNameSet } from "../../syntax/ruleNames";
 import { BETWEEN_STATEMENTS } from "../../syntax/storyBlocks";
 import { type SyntaxNode } from "@lezer/common";
-import { ErrorType } from "../../../inkjs/compiler/Parser/ErrorType";
 import { Divert } from "../../../inkjs/compiler/Parser/ParsedHierarchy/Divert/Divert";
 import { Identifier } from "../../../inkjs/compiler/Parser/ParsedHierarchy/Identifier";
 import type { CompiledBlock, InkDiagnostic } from "../types";
@@ -11,6 +10,8 @@ import type { SparkdownSyntaxNodeRef } from "../../types/documentTypes";
 import type { LowerContext } from "../context";
 import { wrapInWeave } from "../weave/blockWrappers";
 import { makeSource } from "../weave/debugMetadata";
+import { report } from "../../diagnostics/defineDiagnostics.ts";
+import diagnostics from "./lowerDoneOrFin.diagnostics.ts";
 
 const UNNECESSARY_TAG = 1;
 
@@ -65,8 +66,6 @@ export function unreachableRead(
   return readOf(node, findUnreachableRange(node), ctx);
 }
 
-export const UNREACHABLE_STATEMENT_MESSAGE = "Unreachable statement detected.";
-
 export function unreachableAfter(
   nodeRef: SparkdownSyntaxNodeRef,
   ctx: LowerContext,
@@ -82,8 +81,7 @@ export function unreachableAfter(
     return undefined;
   }
   return {
-    message: UNREACHABLE_STATEMENT_MESSAGE,
-    severity: ErrorType.Hint,
+    report: report(diagnostics["unreachable-statement"]),
     source: makeSource(unreachable.from.from, unreachable.to.to, ctx),
     tags: [UNNECESSARY_TAG],
   };

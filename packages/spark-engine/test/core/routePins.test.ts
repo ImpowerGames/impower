@@ -580,7 +580,7 @@ const HOLDERS: [form: string, block: string[], forced: Entry[]][] = [
     ["match who", '| "a" =>', '| "b" =>'],
     ["cycle", "|", "|"],
   ].map(([head, first, second]): [string, string[], Entry[]] => [
-    `arm of a ${head!.split(" ")[0]} with a local and statements before the option`,
+    `${head!.split(" ")[0]} arm with a local and statements before the option`,
     [
       head!,
       `  ${first} * [Cart.]`,

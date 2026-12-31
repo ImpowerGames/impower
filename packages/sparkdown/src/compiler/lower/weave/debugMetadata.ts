@@ -1,6 +1,7 @@
 import { Identifier } from "../../../inkjs/compiler/Parser/ParsedHierarchy/Identifier";
 import { ParsedObject } from "../../../inkjs/compiler/Parser/ParsedHierarchy/Object";
 import { DebugMetadata } from "../../diagnostics/DebugMetadata";
+import { isSameReport, type Reported } from "../../diagnostics/defineDiagnostics.ts";
 import type { SourceMetadata } from "../../types/Error";
 import type { LowerContext } from "../context";
 
@@ -19,6 +20,14 @@ export function buildDebugMetadata(
   }
   return dm;
 }
+
+export const isReportedAt = (reported: Reported, source: SourceMetadata, ctx: LowerContext): boolean =>
+  !!ctx.diagnostics?.some(
+    (d) =>
+      isSameReport(d.report, reported) &&
+      d.source?.startLineNumber === source.startLineNumber &&
+      d.source?.startCharacterNumber === source.startCharacterNumber,
+  );
 
 export function identifierAt(
   node: { from: number; to: number },

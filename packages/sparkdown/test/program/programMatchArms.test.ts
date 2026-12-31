@@ -1,7 +1,8 @@
 import { describe, expect, it } from "vitest";
 import { compileScript, errorsOf, recordedScript, storyBeats } from "./programHarness";
+import { coded } from "../reportText";
 
-const NO_ARM = "This line is in no arm of the `match`: an arm starts with `|`, as in `| 1 => One.`";
+const NO_ARM = coded("line-outside-arms", { alternator: "match" });
 
 describe("a match", () => {
   it("reports each line before its first arm", () => {
@@ -26,12 +27,12 @@ describe("a match", () => {
   it("reports a match with no arm", () => {
     const { program } = compileScript("store k = 1\nscene start\n  match (k)\n  end\nend\n");
     expect(errorsOf(program)).toEqual([
-      [2, "A `match` needs at least one arm, written `| value => ...`"],
+      [2, coded("alternator-without-options", { alternator: "match" })],
     ]);
   });
 
   it("reports an inline match with no arm in a display line as the call it is", () => {
-    const noArm: [number, string] = [2, "A `match` needs at least one arm, written `| value => ...`"];
+    const noArm: [number, string] = [2, coded("alternator-without-options", { alternator: "match" })];
     const { program } = compileScript("store k = 1\nscene start\n  Before {match (k) end} After.\nend\n");
     expect(errorsOf(program)).toEqual(errorsOf(compileScript("store k = 1\nscene start\n  Before {foo (k) end} After.\nend\n").program));
     expect(errorsOf(program)).not.toEqual([]);

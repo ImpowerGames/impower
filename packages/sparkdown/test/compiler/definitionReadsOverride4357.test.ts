@@ -3,6 +3,7 @@ import { buildDefinesContext } from "../../src/compiler/context/buildContextFrom
 import type { SparkdownCompiler } from "../../src/compiler/SparkdownCompiler";
 import type { SparkProgram } from "../../src/compiler/types/programTypes";
 import { errorsOf, MAIN_URI, programCompiler, recordedScript, warningsOf } from "../program/programHarness";
+import { coded } from "../reportText";
 
 const OTHER_URI = "inmemory:///other.sd";
 
@@ -23,7 +24,7 @@ const TAG = 'override ware.a {\n  declare tag = "x"\n}\n';
 
 const throughGlobals = (text: string): string => text.replaceAll("= ware.", "= _G.ware.");
 
-const RAISED = "This starting value raised an error when it ran: attempt to index nil with 'price'";
+const RAISED = coded("error-in-starting-value", { raised: "attempt to index nil with 'price'" });
 
 const quietly = <T>(run: () => T): T => {
   const { warn, error } = console;
