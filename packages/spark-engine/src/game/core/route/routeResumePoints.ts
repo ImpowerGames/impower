@@ -4,6 +4,7 @@ import type {
 } from "@impower/sparkdown/src/compiler/types";
 import {
   addressOf,
+  chunkId,
   chunkOfAddress,
 } from "@impower/sparkdown/src/program/ProgramChunk";
 import {
@@ -17,10 +18,7 @@ import {
   type RoutePlan,
   type RouteResumePoint,
 } from "@impower/sparkdown/src/route";
-import type {
-  ChunkPosition,
-  ProgramRoot,
-} from "@impower/sparkdown/src/program/ProgramRoot";
+import type { ProgramRoot } from "@impower/sparkdown/src/program/ProgramRoot";
 import type { SnapshotId, Vm } from "@impower/sparkdown/src/vm";
 import type { RouteResumption } from "../types/RouteResumption";
 import { validAddressPrefixLength } from "../utils/routeResume";
@@ -102,7 +100,8 @@ const resumePointAt = (
     (decision) => decision.kind === "condition",
   ).length;
   const choices = route.choices.slice(0, decisions.length - conditions);
-  const costless = settled && stepsBeforeAnyDecision(route) < at;
+  const costless =
+    settled && (route.fallback === true || stepsBeforeAnyDecision(route) < at);
   return {
     state,
     steps: route.steps.slice(0, at),
@@ -180,14 +179,33 @@ const targetRewritten = (
   );
 };
 
-const samePlace = (
-  before: ChunkPosition | undefined,
-  after: ChunkPosition | undefined,
-): boolean =>
-  before != null &&
-  after != null &&
-  before.sequence.id === after.sequence.id &&
-  before.entry === after.entry;
+const sameOrder = (
+  before: ProgramRoot | undefined,
+  after: ProgramRoot,
+  rewritten?: { was: number; now: number },
+): boolean => {
+  if (!before) {
+    return false;
+  }
+  const rows = [...after.sequences()];
+  return (
+    rows.length === [...before.sequences()].length &&
+    rows.every(({ id, arrays }) => {
+      const old = before.sequence(id)?.arrays;
+      return (
+        old === arrays ||
+        (old?.chunks.length === arrays.chunks.length &&
+          arrays.chunks.every((chunk, entry) => {
+            const now = chunkId(chunk);
+            const was = chunkId(old.chunks[entry]!);
+            return (
+              was === now || (was === rewritten?.was && now === rewritten.now)
+            );
+          }))
+      );
+    })
+  );
+};
 
 const changedOnlyFromTarget = (
   route: RoutePlan,
@@ -203,7 +221,7 @@ const changedOnlyFromTarget = (
     changes.chunks.moved.length === 0 &&
     route.to === addressOf(was, 0) &&
     to === addressOf(now, 0) &&
-    samePlace(planned.root?.position(was), root.position(now))
+    sameOrder(planned.root, root, { was, now })
   );
 };
 
@@ -252,9 +270,11 @@ export const resumptionOf = (
   );
   const settled = costsNothing(route, played, pinned);
   const replayOnly =
-    (settled || sameChunksSince(changes, planned.changeId)) &&
     route.to === to &&
-    validSteps === route.steps.length;
+    validSteps === route.steps.length &&
+    (settled ||
+      (sameChunksSince(changes, planned.changeId) &&
+        sameOrder(planned.root, root)));
   const keptSteps = () => {
     if (replayOnly) {
       return validSteps;

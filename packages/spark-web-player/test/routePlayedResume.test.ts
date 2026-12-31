@@ -606,6 +606,30 @@ scene start
 end
 `;
 
+const OPENED = `store flag = false
+
+scene start
+  Opening.
+  Second beat.
+  & flag = false
+  choose
+    * [First.]
+      Chose first.
+    * [Second.]
+      & flag = false
+      Chose second.
+  end
+  if flag then
+    -> away
+  end
+  Target.
+end
+
+scene away
+  Away.
+end
+`;
+
 const FORCED_AWAY = BARRED.replace("if barred then", "if not barred then");
 
 const AUTO_FIRST = ["auto", "First.", undefined];
@@ -681,6 +705,21 @@ describe("a resumed search with no choice played", () => {
     expect(resumed).toEqual(new Session([], session.text).compile());
   }, 120_000);
 
+  test("searches with the first planner where an edit before the first menu makes the fallback planner's route cost more", () => {
+    faithfulBudget.nodes = 0;
+    const session = new Session([], OPENED);
+    expect(session.compile()).toMatchObject({
+      fallback: true,
+      choices: [AUTO_FIRST],
+    });
+    faithfulBudget.nodes = budget.nodes;
+    session.edit("& flag = false", "& flag = true");
+    const resumed = session.compile();
+    expect(session.resumedAfter).toEqual([0, undefined]);
+    expect(resumed).toMatchObject({ fallback: false, choices: [AUTO_SECOND] });
+    expect(resumed).toEqual(new Session([], session.text).compile());
+  }, 120_000);
+
   test("keeps every pick of a route that forces a condition while only the previewed line is edited", () => {
     faithfulBudget.nodes = 0;
     const { first, resumed, fresh, searches } = afterEdit(
@@ -719,4 +758,26 @@ describe("a resumed search with no choice played", () => {
     expect(searches).toEqual([]);
     expect(resumed.choices).toEqual(FORCED_ROUTE);
   }, 120_000);
+
+  for (const [named, edits] of [
+    ["swaps", []],
+    ["swaps, beside an edit of the previewed line,", [["Target.", "Target. More."]]],
+  ] as const) {
+    test(`takes another option where an edit ${named} two statements off the route that let it reach the line`, () => {
+      const [on, off] = ["      & barred = true\n", "      & barred = false\n"];
+      const chosen = "      Chose second.";
+      const session = new Session(
+        [],
+        FORCED_AWAY.replace(chosen, on + off + chosen),
+      );
+      expect(session.compile().choices).toEqual(FORCED_ROUTE);
+      session.edit(on + off, off + on);
+      for (const [find, replace] of edits) {
+        session.edit(find, replace);
+      }
+      const resumed = session.compile();
+      expect(resumed.choices).toEqual([AUTO_SECOND]);
+      expect(resumed).toEqual(new Session([], session.text).compile());
+    }, 120_000);
+  }
 });
