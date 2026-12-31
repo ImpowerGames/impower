@@ -3,12 +3,12 @@ import { defineDiagnostics } from "../../diagnostics/defineDiagnostics.ts";
 export default defineDiagnostics({
   "part-style": {
     severity: "warning",
-    text: "`{{name}}` is not a layout or a component, so `style.{{name}}` styles nothing. Write it inside the style of the {{kind}} that holds it:",
+    text: "`{{name}}` is not a layout or a component, so `style.{{name}}` styles nothing. Write it inside the style of the {{kind}} that holds it.",
     example: "{{mode}} style.{{owner}} { ({{selector}}) { … } }",
   },
   "part-style-of-several": {
     severity: "warning",
-    text: "`{{name}}` is not a layout or a component, so `style.{{name}}` styles nothing. Write it inside the style of the one that should show it, {{owners}}:",
+    text: "`{{name}}` is not a layout or a component, so `style.{{name}}` styles nothing. Write it inside the style of the one that should show it, {{owners}}.",
     example: "{{mode}} style.{{owner}} { ({{selector}}) { … } }",
   },
   "part-style-of-outer-element": {

@@ -390,6 +390,7 @@ export class ProgramMaterializer<
       this.buildProgramContext(
         resolved,
         amendments,
+        plan.styleVariables,
         definitions,
         program,
         commit,
@@ -519,12 +520,13 @@ export class ProgramMaterializer<
   protected buildProgramContext(
     contributions: readonly ResolvedContribution[],
     amendments: readonly DefinitionAmendment[],
+    styleVariables: ReadonlyMap<string, VariableFields>,
     definitions: Record<string, any> | undefined,
     program: SparkProgram,
     commit: boolean,
   ): ContextBuild {
     const context = this._getContext();
-    context.begin(amendments);
+    context.begin(amendments, styleVariables);
     for (const { values, unread } of contributions) {
       context.contribute(values, unread);
     }

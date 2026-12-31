@@ -219,6 +219,22 @@ describe("a style written `as` another takes the values that the other reads fro
     for (const read of [style.looked, style.drawn]) expect(fieldsOf(read())).toEqual(expected);
   });
 
+  const HELD = "define style.base { (@hovered) { color = 'blue', opacity = 1 } }";
+  const TWO = ["define style.base { color = 'blue' }", "define style.middle as base { gap = '1px' }"];
+
+  test.each<[string, string[], Struct]>([
+    ["one value over a constant of the style above it", ["define style.base { color = 'blue' }", "define style.middle as base { color = tint }", "define style.box as middle { gap = '1px' }"], { color: "red", gap: "1px" }],
+    ["one value that an `override` gives the style between them", [...TWO, "override style.middle { color = tint }", "define style.box as middle { }"], { color: "red", gap: "1px" }],
+    ["one value spelled in another way", ["define style.base { background_color = 'blue' }", "define style.middle as base { ['background-color'] = tint }", "define style.box as middle { }"], { "background-color": "red" }],
+    ["one value inside a block, which keeps the rest of it", [HELD, "define style.middle as base { (@hovered) { color = tint } }", "define style.box as middle { }"], { "@hovered": { color: "red", opacity: "1" } }],
+    ["a whole table, which keeps nothing of the block", [MINE, HELD, "define style.box as base { (@hovered) = mine }"], { "@hovered": RED }],
+    ["a whole table in an `override`", [MINE, HELD, "define style.box as base { }", "override style.box { (@hovered) = mine }"], { "@hovered": RED }],
+    ["a whole table over a block that reads the story", [MINE, "define style.base { (@hovered) { color = tint, opacity = 1 } }", "define style.box as base { (@hovered) = mine }"], { "@hovered": RED }],
+  ])("nearer styles that take %s", async (_name, lines, expected) => {
+    const style = await gameWith(TINT, ...lines);
+    for (const read of [style.looked, style.drawn]) expect(fieldsOf(read())).toEqual(expected);
+  });
+
   test("the story reads them there too", async () => {
     const style = await gameWith(...PARENT, "define style.box as base { gap = '2px' }");
     expect(style.readIn("box", "color")).toBe("red");

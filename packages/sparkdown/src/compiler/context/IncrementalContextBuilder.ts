@@ -17,6 +17,7 @@ import type { PassWork } from "../types/diagnosticTypes";
 import { profile } from "../diagnostics/profile";
 import { setContextEntry } from "../syntax/contextEntries";
 import type { DefinitionAmendment } from "../types/definitionTypes";
+import type { VariableFields } from "../syntax/contextEntries";
 import { amendedByAll, amendedDefinitions, amendedFile, amendmentsByTarget, inheritParent, unreadFields } from "./contextAmendments";
 import { inheritDefaults, isStructMap } from "../syntax/inheritDefaults";
 import { replacedComponents, withoutLooksOf } from "./replacedComponents";
@@ -239,9 +240,9 @@ export class IncrementalContextBuilder {
 
   protected _unread: Context[] = [];
 
-  begin(amendments: readonly DefinitionAmendment[] = []): void {
+  begin(amendments: readonly DefinitionAmendment[] = [], styleVariables: ReadonlyMap<string, VariableFields> = new Map()): void {
     this._pending = [];
-    this._unread = [];
+    this._unread = styleVariables.size > 0 ? [{ style: Object.fromEntries(styleVariables) }] : [];
     this._amendments = amendments;
   }
 
