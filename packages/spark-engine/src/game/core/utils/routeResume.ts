@@ -8,6 +8,7 @@ import type {
   ProgramRoot,
 } from "@impower/sparkdown/src/program/ProgramRoot";
 import { chunkOfAddress } from "@impower/sparkdown/src/program/ProgramChunk";
+import { countReadsOf } from "@impower/sparkdown/src/program/countReadsOf";
 
 export const validAddressPrefixLength = (
   steps: ReadonlyArray<RouteStep>,
@@ -73,8 +74,34 @@ export const validAddressPrefixLength = (
   return steps.length;
 };
 
+const readsCountsOf = (
+  emitted: readonly number[],
+  after: ProgramRoot,
+  searched: ReadonlySet<number>,
+): boolean =>
+  emitted.some((id) => {
+    const at = after.position(id);
+    if (!at) {
+      return false;
+    }
+    const { reads, jumps, unknown } = countReadsOf(
+      at.sequence.arrays.chunks[at.entry]!,
+    );
+    return (
+      jumps.length > 0 ||
+      unknown.length > 0 ||
+      reads.some(({ symbol }) => {
+        const chunk = after.definitionArrays.chunk[symbol] ?? -1;
+        return chunk < 0 || searched.has(chunk);
+      })
+    );
+  });
+
 export const levelZeroHolds = (
-  work: Pick<LevelZeroWork, "chunks" | "moves" | "first" | "ends">,
+  work: Pick<
+    LevelZeroWork,
+    "chunks" | "moves" | "first" | "ends" | "forkSitesSkipped"
+  >,
   before: ProgramRoot,
   after: ProgramRoot,
   changes: ProgramChangeSummary | undefined,
@@ -85,6 +112,12 @@ export const levelZeroHolds = (
     return false;
   }
   if (heldChangeId == null || changes.since !== heldChangeId) {
+    return false;
+  }
+  if (
+    work.forkSitesSkipped > 0 &&
+    readsCountsOf(chunks.emitted, after, work.chunks)
+  ) {
     return false;
   }
   const places = new Map<

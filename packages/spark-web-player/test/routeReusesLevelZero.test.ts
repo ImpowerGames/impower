@@ -242,6 +242,54 @@ describe("a route search after an earlier one's level zero", () => {
     expect(searched.fallback).toBe(false);
   }, 120_000);
 
+  test("runs level zero again after an edit makes a line it never ran ask about an earlier pick", () => {
+    const lines = [
+      "store flag = false",
+      "store total = 0",
+      "",
+      "scene start",
+      "  choose",
+      "    * (a) First pick",
+      "    * (b) Second pick",
+      "  end",
+      "  choose",
+      "    * Go on",
+      "  end",
+      "  if flag then",
+      "    First target.",
+      "    Second target.",
+      "  end",
+      "end",
+      "",
+    ];
+    const compiler = configure(lines);
+    const game = gameOf(compile(compiler));
+    scrub(game, lines, "First target");
+
+    const line = lines.indexOf("    Second target.");
+    const asking = ["    if b > 0 then", "      Second target.", "    end"];
+    compiler.updateDocument({
+      textDocument: { uri: URI, version: 2 },
+      contentChanges: [
+        {
+          range: {
+            start: { line, character: 0 },
+            end: { line, character: lines[line]!.length },
+          },
+          text: asking.join("\n"),
+        },
+      ],
+    } as never);
+    const program = compile(compiler);
+    game.updateProgram(program);
+    const after = [...lines.slice(0, line), ...asking, ...lines.slice(line + 1)];
+    const searched = scrub(game, after, "Second target");
+    expect(searched).toEqual(fresh(program, after, "Second target"));
+    expect(
+      searched.decisions.filter((d) => d.kind === "condition" && d.departs),
+    ).toHaveLength(1);
+  }, 120_000);
+
   test("runs level zero again after an edit to a line it ran", () => {
     const compiler = configure(SOURCE);
     const game = gameOf(compile(compiler));
