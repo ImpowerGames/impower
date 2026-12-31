@@ -13,6 +13,7 @@ import { BEAT_LEAD_MS } from "../utils/sharedClock";
 const CARRIED_AUDIO_WAIT_MS = 1000;
 import { Clock } from "./Clock";
 import type { Game } from "./Game";
+import { WordsPaint } from "./WordsPaint";
 import { EventMessage } from "./messages/EventMessage";
 import {
   InteractiveFictionPresenter,
@@ -138,6 +139,8 @@ export class Coordinator<G extends Game> {
   protected _plays = false;
 
   protected _played?: () => void;
+
+  protected _wordsPaint?: WordsPaint;
 
   protected _motionEnded?: boolean;
 
@@ -412,6 +415,7 @@ export class Coordinator<G extends Game> {
       return;
     }
     this._interacted = true;
+    this._wordsPaint?.clicked();
   }
 
   shouldContinue(): number {
@@ -596,6 +600,18 @@ export class Coordinator<G extends Game> {
     audio.stopChannel("typewriter");
   }
 
+  protected paintsWords(): boolean {
+    const { onward } = this._instructions;
+    return Boolean(this._game.context.system.composeBeats) && !onward && showsText(this._instructions);
+  }
+
+  protected wordsOver(deltaMS: number): boolean {
+    if (this._timeTypedMS < 0) {
+      this._timeTypedMS = this._elapsedMS + deltaMS;
+    }
+    return this._wordsPaint?.finishes() ?? true;
+  }
+
   protected loadAtOnce(options: DisplayOptions | undefined): void {
     const load = this._instructions.load;
     if (
@@ -763,6 +779,7 @@ export class Coordinator<G extends Game> {
       return;
     }
 
+    this._wordsPaint = this.paintsWords() ? new WordsPaint(() => game.module.ui.wordsPainted()) : undefined;
     let elapsedMS = 0;
     let carriedWaitedMS = 0;
     let carriedWaitEnded = carriedAudio.size === 0;
@@ -875,12 +892,11 @@ export class Coordinator<G extends Game> {
           cutsceneTriggerId = null;
           this._cutscenePlaying = false;
         }
-        if (
-          started &&
-          elapsedMS >= totalDurationMS &&
-          cutsceneTriggerId == null &&
-          !game.module.ui.holding
-        ) {
+        if (started) {
+          this._wordsPaint?.approach(totalDurationMS - elapsedMS);
+        }
+        const over = started && elapsedMS >= totalDurationMS && cutsceneTriggerId == null && !game.module.ui.holding;
+        if (over && this.wordsOver(deltaMS)) {
           finished = true;
           handleFinished();
         }

@@ -1,0 +1,151 @@
+// @vitest-environment node
+import { describe, expect, test } from "vitest";
+import { boot, LONG, onPage, openWordsPage, SHORT, SOURCE } from "./harness/wordsWaitBrowser";
+import type { Tried } from "./harness/wordsWaitPage";
+
+openWordsPage();
+
+const NEXT = "The last line.";
+
+const THREAD = `define config.ui {
+  layouts_initial = { "phone" }
+}
+
+override typewriter.dialogue {
+  letter_pause = 0
+}
+
+layout phone {
+  stream.thread {
+    template.bubble.said #kind=dialogue #clear { text }
+  }
+}
+
+define style.bubble {
+  opacity = 1
+  transition = "opacity 0.3s linear 0.2s"
+  (@initial) { opacity = 0 }
+}
+
+scene start
+  SAM: Hello there.
+  SAM: ${SHORT}
+  SAM: ${NEXT}
+end
+`;
+
+const TWICE = `define config.ui {
+  layouts_initial = { }
+}
+
+override typewriter.dialogue {
+  letter_pause = 0
+  start_after = "resize"
+}
+
+layout phone {
+  handset { slot { talk } }
+}
+
+layout tablet {
+  sheet { slot { talk } }
+}
+
+layout talk {
+  box { content.said #kind=dialogue #clear { text } }
+}
+
+define style.handset {
+  position = "absolute"
+  left = "0"
+  width = "300px"
+  transition = "layout 0.1s linear"
+}
+
+define style.sheet {
+  position = "absolute"
+  left = "300px"
+  width = "100px"
+  transition = "layout 0.3s linear"
+}
+
+scene start
+  [[open phone to talk]] [[open tablet to talk]] SAM: Hello there.
+  SAM: ${LONG}
+  SAM: ${NEXT}
+end
+`;
+
+const line = (typewriter: string, text = LONG) => SOURCE({ typewriter, line: `MIA: [[mia]] ${text}` });
+
+const TYPED = line("letter_pause = 0.02", SHORT);
+
+const tryClicks = (source: string, clicks: number[], frames: number, busy = 0, selector = ".box .content"): Promise<Tried> =>
+  onPage(async (page) => {
+    await boot(page, source);
+    return page.evaluate(([selector, clicks, frames, busy]) => (window as any).wordsProbe.tryClicks(selector, clicks, frames, busy), [selector, clicks, frames, busy] as const);
+  });
+
+const tell = ({ seen }: Tried) => seen.map(({ at, text, whole, finished }, i) => `${i}: ${Math.round(at)} ${whole ? "whole" : "not whole"}${finished ? " finished" : ""} ${text.slice(0, 20)}`).join("\n");
+
+const paintedAt = ({ seen }: Tried, text: string) => seen.findIndex((frame) => frame.whole && frame.text.includes(text));
+
+describe("in Chromium, a line is over only once its words have been painted (I-4961)", () => {
+  test.each([
+    ["words that show at once when their box has settled", line('letter_pause = 0 start_after = "resize"'), LONG, 0, ".box .content"],
+    ["words that fade in when their box has settled", line('letter_pause = 0 fade_duration = 0.3 start_after = "resize"'), LONG, 0, ".box .content"],
+    ["words that fade in with the line", line('letter_pause = 0 fade_duration = 0.3 start_after = "nothing"'), LONG, 0, ".box .content"],
+    ["words that fade in when their box has settled, on a busy page", line('letter_pause = 0 fade_duration = 0.3 start_after = "resize"'), LONG, 60, ".box .content"],
+    ["words that type", TYPED, SHORT, 0, ".box .content"],
+    ["words in an entry that fades in later", THREAD, SHORT, 0, ".bubble"],
+    ["words in two boxes", TWICE, LONG, 0, ".said"],
+  ])("a click before %s are painted shows them, and one after moves on", async (_, source, text, busy, selector) => {
+    const unclicked = await tryClicks(source, [], 60, busy, selector);
+    const painted = paintedAt(unclicked, text);
+    expect(painted, tell(unclicked)).toBeGreaterThan(0);
+    const sides = new Set<string>();
+    for (const from of source === TYPED ? [-2, -1, 0, 6] : [-3, -2, -1, 0, 1, 2, 3]) {
+      const at = Math.max(1, painted + from);
+      const tried = await tryClicks(source, [at], painted + 40, busy, selector);
+      const told = `click after frame ${at}\n${tell(tried)}`;
+      const ink = paintedAt(tried, text);
+      expect(ink, told).toBeGreaterThan(0);
+      const last = tried.seen.at(-1)!;
+      if (ink > at) {
+        sides.add("before");
+        expect(last.text, told).toContain(text);
+        expect(last.whole, told).toBe(true);
+        expect(paintedAt(tried, NEXT), told).toBe(-1);
+      } else if (ink < at && (source !== TYPED || tried.seen[at]!.finished)) {
+        sides.add("after");
+        expect(last.text, told).toContain(NEXT);
+      }
+    }
+    expect([...sides].sort()).toEqual(["after", "before"]);
+  }, 180_000);
+
+  test("of two clicks with no frame between them, the first shows the line and the second moves on", async () => {
+    const source = line('letter_pause = 0 start_after = "resize"');
+    const tried = await tryClicks(source, [8, 8], 60);
+    expect(paintedAt(tried, NEXT), tell(tried)).toBeGreaterThan(0);
+  }, 120_000);
+
+  test("a line whose words its style never shows is over all the same", async () => {
+    const source = line("letter_pause = 0", SHORT).replace('font_size = "16px"', 'font_size = "16px"\n  opacity = 0');
+    const tried = await tryClicks(source, [], 30);
+    expect(tried.seen.some(({ whole }) => whole), tell(tried)).toBe(false);
+    expect(tried.asked).toBe(1);
+    expect(tried.seen.at(-1)!.finished, tell(tried)).toBe(true);
+  }, 120_000);
+
+  test.each([
+    ["hidden", true],
+    ["shown but not drawn", false],
+  ])("a line on a page that is %s is over without a frame", async (_, hidden) => {
+    const over = await onPage(async (page) => {
+      await boot(page, line("letter_pause = 0", SHORT));
+      return page.evaluate((hidden) => (window as any).wordsProbe.withoutPaint(hidden), hidden);
+    });
+    expect(over).toBe(true);
+  }, 120_000);
+});
