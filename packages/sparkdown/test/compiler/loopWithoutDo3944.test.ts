@@ -202,7 +202,7 @@ function functionLoopNames(text: string): string[][] {
 }
 
 function layoutFor(header: string) {
-  const source = `replace layout main {\n  ${header}\n    text "{k}"\n  end\n}\n`;
+  const source = `layout main {\n  ${header}\n    text "{k}"\n  end\n}\n`;
   const layout: any = compileSource(source).find((entry) => entry.block?.sparkle?.layouts)?.block?.sparkle?.layouts;
   const node = layout.main.children[0];
   const values = [node.each, node.numeric?.from, node.numeric?.to, node.numeric?.step];

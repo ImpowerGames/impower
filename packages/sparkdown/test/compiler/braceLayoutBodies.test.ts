@@ -89,16 +89,16 @@ const errorsOf = (text: string) =>
 
 describe("a brace body lowers as its multiline blocks", () => {
   test("bare words remain separate elements before quoted content", () => {
-    const source = 'replace layout main {\ncolumn row text "First"\n}\n';
-    const tree = lowered(source, "layout", "main").tree;
+    const source = 'layout hall {\ncolumn row text "First"\n}\n';
+    const tree = lowered(source, "layout", "hall").tree;
     expect(tree.children.map((child: any) => child.tag)).toEqual(["column", "row", "text"]);
     expect(tree.children[2].content).toEqual([{ kind: "literal", text: "First" }]);
     expect(errorsOf(source)).toEqual([]);
   });
 
   test("trailing comments preserve both text children and block ownership", () => {
-    const source = 'replace layout main {\ncolumn { -- ignored }\ntext "First" -- ignored }\ntext "Last"\n}\n}\n';
-    const column = lowered(source, "layout", "main").tree.children[0];
+    const source = 'layout hall {\ncolumn { -- ignored }\ntext "First" -- ignored }\ntext "Last"\n}\n}\n';
+    const column = lowered(source, "layout", "hall").tree.children[0];
     expect(column.children.map((child: any) => child.content)).toEqual([
       [{ kind: "literal", text: "First" }],
       [{ kind: "literal", text: "Last" }],
@@ -243,7 +243,7 @@ describe("a brace body lowers as its multiline blocks", () => {
   });
 
   test("a component call with a block fills the default slot, and `fill footer { … }` the named one", () => {
-    const indented = `replace component card(title) {
+    const indented = `component crate(title) {
   column {
     text "{title}"
     slot
@@ -251,8 +251,8 @@ describe("a brace body lowers as its multiline blocks", () => {
   }
 }
 
-replace layout main {
-  card("Inventory") {
+layout hall {
+  crate("Inventory") {
     text "body"
     fill footer {
       button "Ok"
@@ -260,7 +260,7 @@ replace layout main {
   }
 }
 `;
-    const braced = `replace component card(title) {
+    const braced = `component crate(title) {
   column {
     text "{title}"
     slot
@@ -268,16 +268,16 @@ replace layout main {
   }
 }
 
-replace layout main {
-  card("Inventory") {
+layout hall {
+  crate("Inventory") {
     text "body"
     fill footer { button "Ok" }
   }
 }
 `;
     expect(everything(braced)).toEqual(everything(indented));
-    const call = lowered(braced, "layout", "main").tree.children[0];
-    expect(call.tag).toBe("card");
+    const call = lowered(braced, "layout", "hall").tree.children[0];
+    expect(call.tag).toBe("crate");
     expect(call.params).toHaveLength(1);
     expect(call.children[0].tag).toBe("text");
     expect(call.children[1]).toEqual({
@@ -285,7 +285,7 @@ replace layout main {
       name: "footer",
       children: [expect.objectContaining({ tag: "button" })],
     });
-    const card = lowered(braced, "component", "card").tree.children[0];
+    const card = lowered(braced, "component", "crate").tree.children[0];
     expect(card.children.slice(1)).toEqual([
       { kind: "slot" },
       { kind: "slot", name: "footer" },
@@ -346,7 +346,7 @@ describe("dotted classes", () => {
 
   test("a style selector keeps its dots", () => {
     const style = compileSource(
-      `override style.card {\n  (&.secondary) {\n    color = "blue"\n  }\n  (> text.label) { color = "red" }\n}\n`,
+      `define style.card {\n  (&.secondary) {\n    color = "blue"\n  }\n  (> text.label) { color = "red" }\n}\n`,
     ).find((e) => e.block?.context?.["style"])?.block?.context?.["style"]?.[
       "card"
     ];

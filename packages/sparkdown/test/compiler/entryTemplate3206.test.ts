@@ -68,13 +68,13 @@ describe("a stream or a cast keeps only its template elements (#3206)", () => {
   });
 
   test("a cast's non-template child gets the warning with the template form", () => {
-    const source = `replace layout main {
+    const source = `layout hall {
   cast {
     actor { portrait { image } }
   }
 }
 `;
-    expect(layoutAst(source).main.children[0].templates).toEqual([]);
+    expect(layoutAst(source).hall.children[0].templates).toEqual([]);
     expect(warnings(source)).toContain(`3: ${NOT_TEMPLATE("cast", "actor")}`);
   });
 
@@ -397,7 +397,7 @@ ${templates}
   });
 
   test("a template's signature ignores where it is written and tells different templates apart", () => {
-    const castOf = (body: string) => layoutAst(`replace layout main {\n  cast {\n${body}\n  }\n}\n`).main.children[0] as StreamNode;
+    const castOf = (body: string) => layoutAst(`layout main {\n  cast {\n${body}\n  }\n}\n`).main.children[0] as StreamNode;
     const BOUND = "    template.special #speaker={selected} { portrait { image } }";
     const FALLBACK = "    template.fallback { backdrop { image } }";
     const first = castOf(`${FALLBACK}\n${BOUND}`);
@@ -409,7 +409,7 @@ ${templates}
   });
 
   test("a cast takes the character's own template, else the first without #speaker", () => {
-    const source = `replace layout main {
+    const source = `layout main {
   cast {
     template.actor.mia #speaker=mia { portrait { image } }
     template.actor { portrait { image } }
@@ -426,7 +426,7 @@ ${templates}
 describe("stream, cast and template are highlighted as built-in elements (#3206)", () => {
   test("the parsed tree marks them as built-in element names, as it does text and image", () => {
     const uri = "file:///main.sd";
-    const text = "replace layout main {\n  stream {\n    template #kind=dialogue { text }\n  }\n  cast {\n    template.actor { image }\n  }\n}\n";
+    const text = "layout main {\n  stream {\n    template #kind=dialogue { text }\n  }\n  cast {\n    template.actor { image }\n  }\n}\n";
     const documents = new SparkdownDocumentRegistry(["references"]);
     documents.set({ textDocument: { uri, text, version: 1, languageId: "sparkdown" } });
     const names: string[] = [];
@@ -440,7 +440,7 @@ describe("stream, cast and template are highlighted as built-in elements (#3206)
 
   test("a property written `template = …` in a block is not an element and is not highlighted as one", () => {
     const uri = "file:///main.sd";
-    const text = 'replace layout main {\n  frame {\n    template = "stray"\n  }\n}\n';
+    const text = 'layout main {\n  frame {\n    template = "stray"\n  }\n}\n';
     const documents = new SparkdownDocumentRegistry(["references"]);
     documents.set({ textDocument: { uri, text, version: 1, languageId: "sparkdown" } });
     const named: string[] = [];

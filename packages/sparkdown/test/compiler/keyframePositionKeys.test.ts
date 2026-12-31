@@ -107,7 +107,7 @@ describe("keyframes written as position keys", () => {
 
   test("the list form with explicit offsets is unchanged", () => {
     const struct = structOf(
-      `override animation.ping {
+      `define animation.ping {
   keyframes {
     {
       offset = 0.75
