@@ -14,12 +14,11 @@ type View = Window & typeof globalThis;
 
 const registered = new WeakMap<View, boolean>();
 
-const register = (view: View): boolean => {
-  const known = registered.get(view);
-  if (known !== undefined) {
-    return known;
+export const registerPageTick = (view: Window | null | undefined): void => {
+  if (!view || registered.has(view as View)) {
+    return;
   }
-  const css = view.CSS as Partial<typeof CSS> | undefined;
+  const css = (view as View).CSS as Partial<typeof CSS> | undefined;
   let done = false;
   if (typeof css?.registerProperty === "function") {
     try {
@@ -29,8 +28,7 @@ const register = (view: View): boolean => {
       done = (error as DOMException).name === "InvalidModificationError";
     }
   }
-  registered.set(view, done);
-  return done;
+  registered.set(view as View, done);
 };
 
 export const tickWithPage = (animation: Animation): void => {
@@ -39,7 +37,7 @@ export const tickWithPage = (animation: Animation): void => {
   const view = effect?.target?.ownerDocument.defaultView;
   const keyframes = effect?.getKeyframes?.() ?? [];
   const properties = new Set(keyframes.flatMap((keyframe) => Object.keys(keyframe)));
-  if (!effect || !view || properties.has(PAGE_TICK_PROPERTY) || ![...properties].some((property) => COMPOSITED.has(property)) || !register(view)) {
+  if (!effect || !view || properties.has(PAGE_TICK_PROPERTY) || ![...properties].some((property) => COMPOSITED.has(property)) || !registered.get(view)) {
     return;
   }
   const ticked = keyframes.map(({ computedOffset, ...keyframe }): Keyframe => ({ ...keyframe, [PAGE_TICK_PROPERTY]: String(1 - computedOffset) }));

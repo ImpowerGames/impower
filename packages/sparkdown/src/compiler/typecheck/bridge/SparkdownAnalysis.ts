@@ -25,7 +25,7 @@ import {
 } from "./LuauDocumentChecker";
 import { inferredKindsDocument } from "./annotationTypes";
 import { completionPlace } from "./completionPlace";
-import { readDefinitionShapes, type DefinitionShapes } from "./definitionShapes";
+import { readDefinitionShapes, type DefinitionShapes, type KeptShapes } from "./definitionShapes";
 import { INFERRED_KINDS_URI } from "./inferredKinds";
 import { withoutErrorTypes } from "./errorTypeText";
 import { lineIndexFor, type LuauDocumentCache } from "./luauDocumentCache";
@@ -107,8 +107,7 @@ export function unitsToCheck({ uri, text, tree, cache, definitionReads, declares
     const story = storyOf(unit);
     return story ? { ...unit, story, key: `${unit.key}\n${story.key}` } : unit;
   };
-  const isForLists = (unit: LuauUnit) => ![...storyOf(unit)!.statements.values()].flat().some((statement) => "expr" in statement);
-  const flows = [...read.flows, ...read.emptyFlows.filter(storyOf).map((unit) => ({ ...unit, forLists: isForLists(unit) }))];
+  const flows = [...read.flows, ...read.emptyFlows.filter(storyOf).map((unit) => ({ ...unit, forLists: storyOf(unit)!.forLists }))];
   return { units: [read.prelude, ...[...flows, ...read.definitions].map((unit) => withStory(unit.withArms ?? unit)), ...read.definitionFunctions, ...(definitionReads?.units ?? [])], isFile: false };
 }
 
@@ -173,6 +172,7 @@ export class SparkdownAnalysis {
   private readonly found = new Map<string, Omit<AnalysisUnitDiagnostics, "name" | "version">>();
   private programNames: string | undefined;
   private shapes: ReadonlyMap<string, string> = new Map();
+  private readonly keptShapes: KeptShapes = new Map();
   private nextUnit = 0;
   private requested = 0;
   private serial: Promise<unknown> = Promise.resolve();
@@ -198,7 +198,7 @@ export class SparkdownAnalysis {
     const names: AnalysisProgramNames = { values: [...values].sort(), onlyTypes: [...onlyTypes].sort() };
     const reading = performance.now();
     const read = documents.map(readDocument);
-    const shapes = definitions ? readDefinitionShapes(checkedUnits(read), definitions) : new Map<string, string>();
+    const shapes = definitions ? readDefinitionShapes(checkedUnits(read), definitions, this.keptShapes) : new Map<string, string>();
     const inferredKinds = inferredKindsDocument(shapes);
     if (inferredKinds) read.push(readDocument(inferredKinds));
     const readMs = performance.now() - reading;

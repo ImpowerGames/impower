@@ -504,7 +504,10 @@ impl Refs {
         let key = match key {
             EntryKey::Number(number) if number.is_nan() => return Err(SetEntryError::NanKey),
             EntryKey::Number(number) => Value::Number(*number),
-            EntryKey::String(bytes) => Value::String(heap.intern(bytes)),
+            EntryKey::String(bytes) => {
+                let key = heap.try_intern(bytes);
+                Value::String(key.map_err(|_| SetEntryError::OutOfMemory)?)
+            }
         };
         let value = heap.value_of_literal(value);
         let written = heap.table_mut(table);

@@ -41,6 +41,7 @@ struct Unit {
     bool passesOutdated = false;
     AnnotationInputs given;
     std::vector<std::shared_ptr<const void>> held;
+    std::shared_ptr<UnitExports> followed;
     Luau::ScopePtr kinds;
     std::optional<GlobalReads> reads;
     bool declaresTypeFunctions = false;

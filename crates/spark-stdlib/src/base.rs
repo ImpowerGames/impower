@@ -9,7 +9,7 @@
 use alloc::vec::Vec;
 use core::iter;
 
-use spark_vm::heap::TableId;
+use spark_vm::heap::{Buffer, TableId};
 use spark_vm::native::{
     Builtin, Library, LibraryConstant, NativeContext, NativeFault, Protected, ScriptError,
 };
@@ -74,7 +74,7 @@ pub(crate) fn define(library: &mut Library) {
 fn type_of(context: &mut NativeContext<'_>) -> Result<usize, NativeFault> {
     let value = arguments::any(context, 0)?;
     let name = context.type_name(value);
-    let name = context.string(name.as_bytes());
+    let name = context.string(name.as_bytes())?;
     context.push(name);
     Ok(1)
 }
@@ -106,26 +106,26 @@ fn tonumber(context: &mut NativeContext<'_>) -> Result<usize, NativeFault> {
 /// `print(...)` hands the host the text of its arguments, with a tab between them, as one line.
 fn print(context: &mut NativeContext<'_>) -> Result<usize, NativeFault> {
     let line = joined(context, b'\t')?;
-    context.log(&line);
+    context.log(line.bytes())?;
     Ok(0)
 }
 
 /// `warn(...)` raises a warning that says the text of its arguments, with a space between them. Luau has no such function, so it says what the TypeScript VM's says.
 fn warn(context: &mut NativeContext<'_>) -> Result<usize, NativeFault> {
     let line = joined(context, b' ')?;
-    context.warn(alloc::string::String::from_utf8_lossy(&line));
+    context.warn(line.bytes())?;
     Ok(0)
 }
 
 /// The text of each argument, as `tostring` writes it, with `between` between them.
-fn joined(context: &mut NativeContext<'_>, between: u8) -> Result<Vec<u8>, NativeFault> {
-    let mut line = Vec::new();
+fn joined(context: &mut NativeContext<'_>, between: u8) -> Result<Buffer, NativeFault> {
+    let mut line = Buffer::default();
     for index in 0..context.arguments() {
         if index > 0 {
-            line.push(between);
+            line.add(&[between])?;
         }
         let text = context.text(context.value(index))?;
-        line.extend(context.bytes(text).unwrap_or_default());
+        line.add(context.bytes(text).unwrap_or_default())?;
     }
     Ok(line)
 }
@@ -152,6 +152,7 @@ fn assert(context: &mut NativeContext<'_>) -> Result<usize, NativeFault> {
         return Err(context.error("assertion failed!"));
     }
     let message = arguments::string(context, 1)?;
+    let message = Buffer::of(&message)?.into_bytes();
     Err(ScriptError::message(message).into())
 }
 
@@ -265,7 +266,9 @@ fn rawlen(context: &mut NativeContext<'_>) -> Result<usize, NativeFault> {
 fn getmetatable(context: &mut NativeContext<'_>) -> Result<usize, NativeFault> {
     let value = arguments::any(context, 0)?;
     let metatable = context.metatable(value);
-    let shown = metatable.map(|metatable| protection(context, metatable));
+    let shown = metatable
+        .map(|metatable| protection(context, metatable))
+        .transpose()?;
     let given = match (metatable, shown) {
         (Some(metatable), Some(Value::Nil)) => Value::Table(metatable),
         (_, shown) => shown.unwrap_or(Value::Nil),
@@ -283,7 +286,7 @@ fn setmetatable(context: &mut NativeContext<'_>) -> Result<usize, NativeFault> {
         _ => return Err(arguments::mistyped(context, 1, "nil or table")),
     };
     if let Some(held) = context.metatable(Value::Table(table))
-        && !protection(context, held).is_nil()
+        && !protection(context, held)?.is_nil()
     {
         return Err(context.error("cannot change a protected metatable"));
     }
@@ -293,9 +296,12 @@ fn setmetatable(context: &mut NativeContext<'_>) -> Result<usize, NativeFault> {
 }
 
 /// What a metatable shows in its own place: what it holds under `__metatable`.
-pub(crate) fn protection(context: &mut NativeContext<'_>, metatable: TableId) -> Value {
-    let key = context.string(b"__metatable");
-    context.raw_get(metatable, key)
+pub(crate) fn protection(
+    context: &mut NativeContext<'_>,
+    metatable: TableId,
+) -> Result<Value, NativeFault> {
+    let key = context.string(b"__metatable")?;
+    Ok(context.raw_get(metatable, key))
 }
 
 /// `newproxy(withMetatable)` returns a userdata of its own, with an empty metatable where the argument is true.
@@ -376,7 +382,7 @@ fn adjust_iter(context: &mut NativeContext<'_>) -> Result<usize, NativeFault> {
         }
         return Ok(3);
     }
-    if let Some(handler) = metafield(context, iterated, b"__iter") {
+    if let Some(handler) = metafield(context, iterated, b"__iter")? {
         context.truncate(0);
         context.push(handler);
         context.push(iterated);
@@ -390,7 +396,7 @@ fn adjust_iter(context: &mut NativeContext<'_>) -> Result<usize, NativeFault> {
         }
         return Ok(3);
     }
-    if metafield(context, iterated, b"__call").is_some() {
+    if metafield(context, iterated, b"__call")?.is_some() {
         return Ok(3);
     }
     if let Value::Table(table) = iterated {
@@ -443,11 +449,17 @@ fn loop_step(context: &mut NativeContext<'_>) -> Result<usize, NativeFault> {
 }
 
 /// What the metatable of `value` holds under `name`, or `None` where it has no metatable or that holds nil there.
-fn metafield(context: &mut NativeContext<'_>, value: Value, name: &[u8]) -> Option<Value> {
-    let metatable = context.metatable(value)?;
-    let name = context.string(name);
+fn metafield(
+    context: &mut NativeContext<'_>,
+    value: Value,
+    name: &[u8],
+) -> Result<Option<Value>, NativeFault> {
+    let Some(metatable) = context.metatable(value) else {
+        return Ok(None);
+    };
+    let name = context.string(name)?;
     let held = context.raw_get(metatable, name);
-    (!held.is_nil()).then_some(held)
+    Ok((!held.is_nil()).then_some(held))
 }
 
 /// `getfenv(functionOrLevel)` returns the table of globals, which every function reads. A level that counts to no call raises an error. The script reads the library's names through the table from then on, so a value it puts there under one takes the library's place.
@@ -496,13 +508,11 @@ fn measure_memory(context: &mut NativeContext<'_>) -> Result<usize, NativeFault>
 fn loadstring(context: &mut NativeContext<'_>) -> Result<usize, NativeFault> {
     let source = arguments::string(context, 0)?;
     let line = source.split(|byte| *byte == b'\n').next();
-    let message = [
-        b"[string \"",
-        line.unwrap_or_default(),
-        b"\"]:1: loadstring is not supported in sparkdown",
-    ]
-    .concat();
-    let message = context.string(&message);
+    let mut message = Buffer::default();
+    message.add(b"[string \"")?;
+    message.add(line.unwrap_or_default())?;
+    message.add(b"\"]:1: loadstring is not supported in sparkdown")?;
+    let message = context.string(message.bytes())?;
     context.push(Value::Nil);
     context.push(message);
     Ok(2)
