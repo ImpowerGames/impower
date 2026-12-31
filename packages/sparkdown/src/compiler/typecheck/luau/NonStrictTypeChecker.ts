@@ -19,6 +19,7 @@ import {
   AstExprInstantiate,
   AstExprInterpString,
   AstExprLocal,
+  AstExprSparkdownPicture,
   AstExprTable,
   AstExprTypeAssertion,
   AstExprUnary,
@@ -473,6 +474,7 @@ class NonStrictTypeChecker {
         else if (expr instanceof AstExprInterpString) return this.visitExprInterpString(expr);
         else if (expr instanceof AstExprError) return this.visitExprError(expr);
         else if (expr instanceof AstExprInstantiate) return this.visitExprInstantiate(expr);
+        else if (expr instanceof AstExprSparkdownPicture) return this.visitExpr(expr.base, context);
         else if (sparkdownValue(expr)) {
           for (const operand of sparkdownValue(expr)!.operands) this.visitExpr(operand, ValueContext.RValue);
           return new NonStrictContext();

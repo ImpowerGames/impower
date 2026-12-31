@@ -1,0 +1,4 @@
+a-tostring-that-returns-no-string-is-never-called
+an-absent-argument-still-raises-the-missing-argument-error
+s-takes-a-string-or-a-number-and-raises-for-any-other-value
+the-ticket-s-story-raises-for-a-table-with-tostring

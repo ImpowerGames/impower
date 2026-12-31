@@ -13,6 +13,7 @@ import {
   AstExprLocal,
   AstExprSparkdownFlowArgument,
   AstExprSparkdownNew,
+  AstExprSparkdownPicture,
   AstExprTable,
   AstExprVarargs,
   AstStat,
@@ -198,6 +199,7 @@ function scanLocals(scan: UnusedLocalScan, offsets: Offsets, own: boolean): (nod
     if (!own && node.name !== "self") scan.methodReads.push({ name: node.name, at: offsets.of(node.location.begin) }); // not a node name
   };
   return (node, walk) => {
+    if (node instanceof AstExprSparkdownPicture) return false;
     bindDeclarations(scan, node, offsets, own);
     if (node instanceof AstStatAssign) {
       for (const target of node.vars) if (!isLocalWrite(target) && !(target instanceof AstExprGlobal)) walk(target);

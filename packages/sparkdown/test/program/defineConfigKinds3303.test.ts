@@ -232,6 +232,31 @@ describe("semantic tokens in define bodies", () => {
     expect(tokenAt(block, "image.", "logo")).toEqual([{ type: "variable", modifiers: ["readonly"] }]);
   });
 
+  it("a picture written with its options takes the tokens of the plain picture, and its options take none (I-4766)", () => {
+    const style = "define style.card {\n  background_image = image.logo:face.sad\n}\n";
+    expect(tokenAt(style, "background_image = ", "image")).toEqual([{ type: "type", modifiers: [] }]);
+    expect(tokenAt(style, "background_image = image.", "logo")).toEqual([{ type: "variable", modifiers: ["readonly"] }]);
+    const options = style.indexOf(":face.sad");
+    expect(semanticTokens(style).filter(({ from, text }) => from + text.length > options && from < options + ":face.sad".length)).toEqual([]);
+  });
+
+  it("a picture written with its options takes the tokens of the plain picture in a character too (I-4766)", () => {
+    const character = "define character.MIA {\n  avatar = image.mia:face.sad\n}\n";
+    expect(tokenAt(character, "avatar = ", "image")).toEqual([{ type: "type", modifiers: [] }]);
+    expect(tokenAt(character, "avatar = image.", "mia")).toEqual([{ type: "variable", modifiers: ["readonly"] }]);
+  });
+
+  it("a value named `image` gives a picture with options no token (I-4766)", () => {
+    for (const source of [
+      "function pick()\n  const image = 1\n  return image.mia:sad\nend\n",
+      "function pick(image)\n  return image.mia:sad\nend\n",
+      "function image()\n  return 1\nend\ndefine character.MIA {\n  avatar = ready and image.mia:sad\n}\n",
+    ]) {
+      const picture = source.indexOf("image.mia:sad");
+      expect(semanticTokens(source).filter(({ from }) => from >= picture && from < picture + "image.mia:sad".length), source).toEqual([]);
+    }
+  });
+
   it("an unfinished `kind.` value gives no empty token", () => {
     const tokens = semanticTokens("define style.card {\n  background_image = image.\n}\n");
     expect(tokens.filter((token) => token.text === "image")).toEqual([expect.objectContaining({ type: "type" })]);

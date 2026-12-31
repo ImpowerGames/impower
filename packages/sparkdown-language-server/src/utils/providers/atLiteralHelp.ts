@@ -105,6 +105,7 @@ const NON_EXPRESSION_STOP_NODES: ReadonlySet<string> = new Set([
   "LuauDoubleQuotedString",
   "LuauInterpolatedString",
   "LuauMultilineString",
+  "LuauPictureReference",
   "LuauRegexLiteral",
   "LuauSingleQuotedString",
   "LuauSparkdownExplicitAccessPath",

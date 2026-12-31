@@ -24,6 +24,7 @@ import {
   AstExprIndexName,
   AstExprLocal,
   AstExprSparkdownNew,
+  AstExprSparkdownPicture,
   AstExprTypeAssertion,
   AstStatAssign,
   AstStatBlock,
@@ -240,7 +241,7 @@ export function functionArguments(func: AstExprFunction, ctx: LowerContext): Arg
 function walk(root: AstNode, enter: (node: AstNode) => boolean): void {
   visitAst(root, {
     visit: (node) =>
-      node instanceof AstType || node instanceof AstTypePack
+      node instanceof AstType || node instanceof AstTypePack || node instanceof AstExprSparkdownPicture
         ? false
         : enter(node),
   });

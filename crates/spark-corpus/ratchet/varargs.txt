@@ -1,2 +1,3 @@
+as-last-call-arg-spreads-into-receiving-stdlib
 function-with-regular-params-plus
 select-n-returns-nth-and-following-extras

@@ -196,6 +196,7 @@ const ARM_VALUES = nodeNameSet([
   "LuauBoolean",
   "LuauNil",
   "LuauRegexLiteral",
+  "LuauPictureReference",
   "LuauStoryTextLiteral",
   "LuauDoubleQuotedString",
   "LuauSingleQuotedString",

@@ -89,7 +89,9 @@ const MORPH_LISTS: ReadonlySet<string> = new Set(["keyframes", "clips", "paints"
 
 const referenceText = (value: object): string | undefined => {
   const { $type, $name } = value as { $type?: unknown; $name?: unknown };
-  return typeof $type === "string" && typeof $name === "string" && Object.keys(value).length === 2 ? `${$type}.${$name}` : undefined;
+  if (typeof $type !== "string" || typeof $name !== "string" || Object.keys(value).length !== 2) return undefined;
+  const isPictureWithOptions = $type === "filteredimage" && $name.includes(":");
+  return `${isPictureWithOptions ? "image" : $type}.${$name}`;
 };
 
 const valueText = (value: unknown): string => {
