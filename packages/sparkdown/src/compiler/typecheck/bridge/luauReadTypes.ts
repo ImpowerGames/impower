@@ -20,6 +20,7 @@ export interface LuauSyntaxError {
   sparkdown?: true;
   missingDo?: { loop: number; from: number; to: number };
   missingAttributedFunction?: true;
+  atExpression?: true;
   pastChunkEnd?: Location;
   malformed?: MalformedConstruct;
   unread?: true;

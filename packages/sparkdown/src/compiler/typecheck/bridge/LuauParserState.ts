@@ -389,14 +389,15 @@ export class LuauParserState {
 
   expectLoopDo(loop: "for loop" | "while loop", keyword: Token): boolean {
     const at = this.current();
+    const location = this.unexpectedLocation();
     if (this.expectAndConsume("do", loop)) return true;
     const error = this.errors[this.errors.length - 1];
-    if (error?.location.equals(at.location)) {
+    if (error?.location.equals(location)) {
       delete error.sparkdown;
       const to = at.kind === "sparkdown" ? at.from + firstLexeme(at).length : at.to;
       error.missingDo = { loop: keyword.from, from: at.from, to };
-      if (at.kind === "sparkdown" || (at.kind === "break" && at.text)) {
-        error.location = new Location(this.ctx.index.position(at.from), this.ctx.index.position(to));
+      if (at.kind === "break" && at.text) {
+        error.location = this.locationOf(at.from, at.to);
         error.message = error.message.replace(/<eof>$/, () => `'${at.text}'`);
       }
     }
@@ -424,7 +425,23 @@ export class LuauParserState {
   expectAndConsumeFail(text: string, context?: string, malformed?: MalformedConstruct): void {
     const got = describe(this.rejected());
     const message = context !== undefined ? `Expected '${text}' when parsing ${context}, got ${got}` : `Expected '${text}', got ${got}`;
-    this.report(this.current().location, message, malformed ?? (this.isAnnotationColon() ? "annotation" : undefined));
+    this.reportExpected(message, malformed ?? (this.isAnnotationColon() ? "annotation" : undefined));
+  }
+
+  private reportExpected(message: string, malformed: MalformedConstruct | undefined): LuauSyntaxError | undefined {
+    const reported = this.errors.length;
+    this.report(this.unexpectedLocation(), message, malformed);
+    const error = this.errors[reported];
+    if (error && this.current().kind === "sparkdown") {
+      delete error.sparkdown;
+      error.atExpression = true;
+    }
+    return error;
+  }
+
+  private unexpectedLocation(): Location {
+    const at = this.current();
+    return at.kind === "sparkdown" ? this.locationOf(at.from, at.from + firstLexeme(at).length) : at.location;
   }
 
   stoppingRecoveryAt<T>(text: string, read: () => T): T {
@@ -487,9 +504,8 @@ export class LuauParserState {
       line === begin.location.begin.line
         ? `Expected '${text}' (to close '${open}' at column ${begin.location.begin.column + 1}), got ${got}`
         : `Expected '${text}' (to close '${open}' at line ${begin.location.begin.line + 1}), got ${got}`;
-    const reported = this.errors.length;
-    this.report(location, message, malformed);
-    if (this.errors.length > reported && begin.from < begin.to) this.errors[reported]!.opener = begin.location;
+    const error = this.reportExpected(message, malformed);
+    if (error && begin.from < begin.to) error.opener = begin.location;
   }
 
   endOfInputOnNextLine(): boolean {
