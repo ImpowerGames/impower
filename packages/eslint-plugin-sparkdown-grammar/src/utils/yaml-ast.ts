@@ -87,17 +87,6 @@ export function findPair(
   return undefined;
 }
 
-export function getStringValue(
-  mapping: YAMLMapping,
-  key: string,
-): { value: string; node: YAMLScalar } | undefined {
-  const pair = findPair(mapping, key);
-  if (pair && isScalar(pair.value) && typeof pair.value.value === "string") {
-    return { value: pair.value.value, node: pair.value };
-  }
-  return undefined;
-}
-
 export function valueOf(node: YAMLNode | null): unknown {
   if (isScalar(node)) return node.value;
   if (isSequence(node)) return node.entries.map(valueOf);
@@ -111,24 +100,11 @@ export function stringsUnder(node: YAMLNode | null): string[] {
   return isMapping(node) ? node.pairs.flatMap((pair) => stringsUnder(pair.value)) : [];
 }
 
-export function isDocumentRoot(mapping: YAMLMapping): boolean {
-  const parent = mapping.parent;
-  return parent?.type === "YAMLDocument";
-}
-
 const HOLDS_RULE_FIELDS = new Set(["repository", "variants", "replace"]);
 
 export function isRuleMapping(mapping: YAMLMapping): boolean {
   const parent = mapping.parent;
   if (!parent) return false;
-
-  if (parent.type === "YAMLSequence") {
-    const seqParent = parent.parent;
-    if (seqParent?.type === "YAMLPair" && scalarKey(seqParent) === "patterns") {
-      return true;
-    }
-    return false;
-  }
 
   if (parent.type === "YAMLPair" && parent.value === mapping) {
     const containerMapping = parent.parent;

@@ -2,8 +2,8 @@ import * as chokidar from "chokidar";
 import fs from "fs";
 import path from "path";
 import YAML from "yaml";
-import { GRAMMAR_FILES, readGrammarSource, type GrammarSource } from "./grammarSource.ts";
-import { applyDefaultMatch, resolveVariables, updateGrammarVariables, type GrammarNames, type TmGrammar } from "./grammarVariables.ts";
+import { GRAMMAR_FILES, readGrammarSource, ROOT_PATH, type GrammarSource } from "./grammarSource.ts";
+import { checkNoZeroWidthInPatterns, resolveVariables } from "./grammarVariables.ts";
 
 const outPaths = process.argv.slice(2).filter((path) => !path.startsWith("--"));
 const WATCH = process.argv.includes("--watch");
@@ -29,7 +29,6 @@ const CONFIG_BUILDS =CONFIG_NAMES.flatMap((name) =>
 
 const GRAMMAR_NAME = "sparkdown.language-grammar";
 const IN_YAML_DIR = "./yaml";
-const IN_GRAMMAR_PATHS = GRAMMAR_FILES.map((file) => `${IN_YAML_DIR}/${file}`);
 const OUT_GRAMMAR_PATHS = outPaths.map(
   (outPath) => `${outPath}/${GRAMMAR_NAME}.json`,
 );
@@ -98,16 +97,13 @@ const generatedWarning = (
 };
 
 const writeJson = async (
-  parsed: TmGrammar,
+  parsed: Record<string, unknown>,
   inYamlPaths: string | string[],
   outJsonPath: string,
-  names?: GrammarNames,
 ) => {
-  applyDefaultMatch(parsed);
-  const resolved = updateGrammarVariables(parsed, names);
   const stamped = {
     _generated_: generatedWarning(inYamlPaths, outJsonPath),
-    ...resolved,
+    ...parsed,
   };
   const json = JSON.stringify(stamped, null, 2);
   await fs.promises.writeFile(outJsonPath, json);
@@ -226,23 +222,23 @@ const buildConfigJson = async (inYamlPath: string, outJsonPath: string) => {
   const variables = YAML.parse(
     await fs.promises.readFile(IN_CONFIG_VARIABLES_PATH, "utf8"),
   );
-  const resolved = resolveVariables(variables, undefined);
+  const resolved = resolveVariables(variables);
   await writeJson(
-    replaceConfigVariables(config, resolved, inYamlPath) as TmGrammar,
+    replaceConfigVariables(config, resolved, inYamlPath) as Record<string, unknown>,
     [inYamlPath, IN_CONFIG_VARIABLES_PATH],
     outJsonPath,
   );
 };
 
-const buildGrammarJson = async ({ grammar, ...names }: GrammarSource, outJsonPath: string) => {
-  await writeJson(structuredClone(grammar), IN_GRAMMAR_PATHS, outJsonPath, names);
+const buildGrammarJson = async ({ grammar }: GrammarSource, outJsonPath: string) => {
+  await writeJson(grammar, `${IN_YAML_DIR}/${GRAMMAR_FILES}`, outJsonPath);
 };
 
 const LUAU_FILE_GRAMMAR_NAME = "sparkdown-luau.language-grammar";
 
 const buildLuauFileGrammarJson = async ({ grammar: parsed }: GrammarSource, outGrammarPath: string) => {
   const root = parsed["luauFile"];
-  if (!root?.rule || !parsed.repository?.[root.rule]) {
+  if (!root?.rule || !parsed.repository[root.rule]) {
     throw new Error(
       `Grammar build: the grammar's \`luauFile.rule\` must name a rule of its repository (got ${JSON.stringify(root?.rule)})`,
     );
@@ -252,11 +248,11 @@ const buildLuauFileGrammarJson = async ({ grammar: parsed }: GrammarSource, outG
     `${LUAU_FILE_GRAMMAR_NAME}.json`,
   );
   const grammar = {
-    _generated_: generatedWarning(IN_GRAMMAR_PATHS[0]!, outJsonPath),
+    _generated_: generatedWarning(`${IN_YAML_DIR}/${ROOT_PATH}`, outJsonPath),
     name: root.name,
     scopeName: root.scopeName,
     fileTypes: root.fileTypes,
-    patterns: [{ include: `${parsed.scopeName}#${root.rule}` }],
+    patterns: [{ include: `${parsed["scopeName"]}#${root.rule}` }],
   };
   await fs.promises.writeFile(outJsonPath, JSON.stringify(grammar, null, 2));
 };
@@ -264,7 +260,7 @@ const buildLuauFileGrammarJson = async ({ grammar: parsed }: GrammarSource, outG
 const LAYOUT_VERBS_MODULE_NAME = "sparkdown.layout-verbs";
 
 const buildLayoutVerbsModule = async ({ grammar: parsed }: GrammarSource, outGrammarPath: string) => {
-  const verbs: unknown = parsed.variables?.["LAYOUT_CONTROL_KEYWORDS"];
+  const verbs: unknown = parsed.variables["LAYOUT_CONTROL_KEYWORDS"];
   if (
     !Array.isArray(verbs) ||
     verbs.length === 0 ||
@@ -297,7 +293,7 @@ const buildLayoutVerbsModule = async ({ grammar: parsed }: GrammarSource, outGra
 const CLAUSE_WORDS_MODULE_NAME = "sparkdown.clause-words";
 
 const buildClauseWordsModule = async ({ grammar: parsed }: GrammarSource, outGrammarPath: string) => {
-  const words: unknown = parsed.variables?.["ASSET_VALUE_CLAUSE_KEYWORDS"];
+  const words: unknown = parsed.variables["ASSET_VALUE_CLAUSE_KEYWORDS"];
   if (
     !Array.isArray(words) ||
     words.length === 0 ||
@@ -348,6 +344,7 @@ const build = async () => {
     CONFIG_BUILDS.map(({ inPath, outPath }) => buildConfigJson(inPath, outPath)),
   );
   const source = readGrammarSource(IN_YAML_DIR);
+  checkNoZeroWidthInPatterns(source.grammar);
   await Promise.all(
     OUT_GRAMMAR_PATHS.map((outPath) => buildGrammarJson(source, outPath)),
   );

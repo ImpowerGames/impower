@@ -1,6 +1,5 @@
 import { describe, expect, test } from "vitest";
 import { replacementsIn } from "../../../../definitions/src/grammarCopies";
-import { expandGrammarVariants } from "../../../../definitions/src/grammarVariants";
 import { readGrammarSource, readTopicSources } from "./grammarSource";
 
 const SOURCE = readGrammarSource() as {
@@ -9,7 +8,6 @@ const SOURCE = readGrammarSource() as {
   repository: Record<string, unknown>;
   variables: Record<string, unknown>;
 };
-expandGrammarVariants(SOURCE.repository);
 const TOPICS = readTopicSources();
 const TOPIC_RULES = TOPICS.flatMap((topic) => Object.keys(topic["repository"] ?? {}));
 
