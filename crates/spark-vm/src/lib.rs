@@ -24,7 +24,7 @@ pub mod value;
 mod vm;
 
 pub use error::{CallError, DeclarationDiagnostic, Diagnostic, GlobalError, LinkError, Severity};
-pub use host::{Host, LogLevel};
+pub use host::{Console, Host, LogLevel};
 pub use literal::{Literal, LiteralEntry, LiteralTable};
 pub use story_part::{
     ClauseValue, Clauses, CompiledDirective, CompiledTag, CompiledWith, DirectiveKind, StoryPart,

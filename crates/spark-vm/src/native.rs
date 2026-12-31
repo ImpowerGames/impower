@@ -17,10 +17,11 @@ use alloc::vec::Vec;
 use core::fmt;
 
 use spark_program::Address;
+pub use spark_program::CountForm;
 
 use crate::error::Raised;
 use crate::heap::{NativeIterator, Table, TableId, Userdata};
-use crate::host::{Host, LogLevel};
+use crate::host::{Console, Host, LogLevel};
 use crate::num::number_text;
 use crate::story_part::{append_part, value_part};
 use crate::value::Value;
@@ -466,6 +467,41 @@ pub enum Running {
     },
 }
 
+/// The script and the line that code of the script stands at, as an error or a script that asks is told them.
+#[derive(Clone, Debug, Default, PartialEq, Eq)]
+pub struct Source {
+    /// The script's name, which is its file's without the folders before it and what stands after the first dot.
+    pub script: Vec<u8>,
+    /// The line, counted from 1.
+    pub line: i64,
+}
+
+/// What the code of a call or of a function is.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub enum RunsAs {
+    /// A function of the library, which has no line.
+    Library,
+    /// A function of the script, with the line a running call of it stands at, or the one it begins at.
+    Function(Source),
+    /// The story's own flow, with the line it stands at.
+    Flow(Source),
+}
+
+/// What a script that asks is told of a call that is running, or of a function.
+#[derive(Clone, Debug, PartialEq)]
+pub struct Described {
+    /// The function itself, or nil for the story's own flow, which no script calls.
+    pub function: Value,
+    /// The function's name, without that of the function it is written in, or the name of the scene or the branch. `None` for what has none, as a function that a script writes as a value.
+    pub name: Option<Vec<u8>>,
+    /// What the code is, and where.
+    pub runs: RunsAs,
+    /// How many parameters the function has, those of a `...` and of the variables it captured left out.
+    pub parameters: usize,
+    /// Whether the function takes a `...`, as every function of the library does.
+    pub variadic: bool,
+}
+
 /// What a protected call did.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Protected {
@@ -615,10 +651,28 @@ impl<'vm> NativeContext<'vm> {
         self.story.called_name(self.callee)
     }
 
+    /// The whole name the library holds the function under, as `math.floor`.
+    #[must_use]
+    pub fn library_name(&self) -> Option<&str> {
+        self.story.library_name(self.callee)
+    }
+
     /// The call that `level` counts to, as Luau counts the levels of `error`: this function is level 0, what called it is level 1, and what called that is level 2. `None` past the call that everything else runs in. A function that [`NativeContext::name`] gives no name is no level, so the code of the script that called it is one level up from what it calls.
     #[must_use]
     pub fn running(&self, level: usize) -> Option<Running> {
         self.story.running_call(level)
+    }
+
+    /// What a script is told of the call that `level` counts to, as [`NativeContext::running`] counts them. `None` past the call that everything else runs in.
+    #[must_use]
+    pub fn described_call(&self, level: usize) -> Option<Described> {
+        self.story.described_call(level)
+    }
+
+    /// What a script is told of the function `function`, or `None` for a value that is no function.
+    #[must_use]
+    pub fn described(&self, function: Value) -> Option<Described> {
+        self.story.described(function)
     }
 
     /// Puts `value` in the next slot, and gives the slot's number.
@@ -768,6 +822,18 @@ impl<'vm> NativeContext<'vm> {
             .collect()
     }
 
+    /// The fields of `table` as a script that reads it meets them: its own entries, and for a block of a definition those that it inherits, each once.
+    #[must_use]
+    pub fn fields(&mut self, table: TableId) -> Vec<(Value, Value)> {
+        self.entries(table)
+    }
+
+    /// What `table` holds under `key` among its [`NativeContext::fields`].
+    #[must_use]
+    pub fn field(&self, table: TableId, key: Value) -> Value {
+        self.raw_get(table, key)
+    }
+
     /// The entry of `table` itself that comes after the one under `key`, or the first where `key` is nil, in the order [`NativeContext::entries`] gives them. `None` when no entry is left. The key may be one whose value was cleared since the walk reached it.
     ///
     /// # Errors
@@ -835,6 +901,12 @@ impl<'vm> NativeContext<'vm> {
         let (left, right) = (self.story.plain(left), self.story.plain(right));
         let less = self.story.less(self.host, left, right);
         self.reads_alone(less)
+    }
+
+    /// What the variable named `name` holds where the function was called: the caller's local of that name, or the global. Nil where there is neither.
+    #[must_use]
+    pub fn variable(&self, name: &str) -> Value {
+        self.story.variable_named(name.as_bytes())
     }
 
     /// The table a script reads its globals through, which `_G` names, as the environment of the script's functions: from now on the script reads every name through the table, the names of the library's functions among them, as Luau does once a script holds an environment.
@@ -1055,9 +1127,53 @@ impl<'vm> NativeContext<'vm> {
         self.host.log(LogLevel::Info, &text, at, &warned);
     }
 
+    /// Asks the host for the time, in seconds since the start of 1970 in UTC, which counts as something the operation read from outside the story.
+    pub fn unix_time(&mut self) -> f64 {
+        self.story.note_ambient_read();
+        self.host.unix_time()
+    }
+
+    /// Asks the host for the seconds on a clock that never goes back, which counts as something the operation read from outside the story.
+    pub fn clock(&mut self) -> f64 {
+        self.story.note_ambient_read();
+        self.host.clock()
+    }
+
+    /// Asks the host how many seconds its local time is ahead of UTC at each of `times`, which are seconds since the start of 1970 in UTC. It is one reading of something outside the story, however many times it asks for.
+    pub fn local_offsets<const TIMES: usize>(&mut self, times: [f64; TIMES]) -> [i32; TIMES] {
+        self.story.note_ambient_read();
+        times.map(|time| self.host.local_offset(time))
+    }
+
+    /// Asks the host for the player's console to be as `console` says. The host decides whether to act on it.
+    pub fn toggle_console(&mut self, console: Console) {
+        self.host.toggle_console(console);
+    }
+
     /// Draws from the story's random generator: a whole number from 1 to 2,147,483,646, which the generator's seed and its last draw decide. The operation that runs the story says how often it drew.
     pub const fn draw(&mut self) -> u32 {
         self.story.random.draw()
+    }
+
+    /// How many choices the story has raised since one was last taken, those that no menu shows among them.
+    #[must_use]
+    pub fn choices(&self) -> usize {
+        self.story.choices_raised()
+    }
+
+    /// How often the story visited the scene, the branch or the label that `target` names, or how many turns began since it last did, as `form` says, which is -1 for one it never visited. A target that the program no longer has was never visited, and the story warns of it.
+    ///
+    /// # Errors
+    ///
+    /// A [`ScriptError`] for a value that names none.
+    pub fn count_of(&mut self, form: CountForm, target: Value) -> Result<f64, NativeFault> {
+        self.story.count_of_value(form, target)
+    }
+
+    /// How many turns the story has begun.
+    #[must_use]
+    pub fn turns(&self) -> u32 {
+        self.story.turns()
     }
 
     /// Seeds the story's random generator with `seed`, so that what it draws from now on follows from `seed` alone.
@@ -1073,6 +1189,17 @@ impl<'vm> NativeContext<'vm> {
     /// Says that what the function writes next joins the line before it, and whether it does: a line before it that is still open, one whose end was offered with [`LineEnd::Offered`], and one that ended with [`LineEnd::Extended`].
     pub fn join_line(&mut self) -> bool {
         self.story.line.join()
+    }
+
+    /// Whether what the script writes now is taken as a value, as the text of a string that calls a function in its middle is, and not shown.
+    #[must_use]
+    pub fn is_capturing(&self) -> bool {
+        self.story.is_capturing()
+    }
+
+    /// Writes `text`, which is a string or story text, to the line the story is writing, or to the text that is being taken as a value. Any other value writes nothing.
+    pub fn write(&mut self, text: Value) {
+        self.story.write_shown(text);
     }
 
     /// Writes a tag of the beat to the line the story is writing. `text` is the string that is the tag's text, and a value that is no string writes nothing.

@@ -2,8 +2,12 @@
 //!
 //! Luau numbers the calls that are running from the newest: level 0 is the library function that asks, level 1 what called it, and so on down. Here they stand in two lists, the frames of the script and the functions of the library (a [`Callee`] for each). A library function notes how many frames stood when it was called, so the frames above that number belong to what it called back, and the two lists read as one. A frame notes the instruction that pushed it, which is what the code beneath it is executing.
 
+use alloc::vec::Vec;
+
+use spark_program::{Address, Place, SymbolId, SymbolKind};
+
 use super::Story;
-use crate::native::Running;
+use crate::native::{Described, Running, RunsAs, Source};
 use crate::value::Value;
 
 /// What the name of a built-in method begins with in the library.
@@ -21,9 +25,31 @@ pub(crate) struct Callee {
     pub(crate) depth: usize,
 }
 
+/// One of the calls that are running.
+#[derive(Clone, Copy, Debug)]
+enum Call {
+    /// The library function reached by calling this value.
+    Library(Value),
+    /// Code of the script.
+    Script {
+        /// The frame it runs in, counted from 1 at the bottom of the call stack.
+        frame: usize,
+        /// The instruction it is executing.
+        address: Address,
+    },
+}
+
 impl Story {
     /// The call that `level` counts to from the library function that is running, which is level 0. `None` past the first call.
     pub(crate) fn running_call(&self, level: usize) -> Option<Running> {
+        self.call_at(level).map(|call| match call {
+            Call::Library(_) => Running::Library,
+            Call::Script { address, .. } => Running::Script { address },
+        })
+    }
+
+    /// The call that `level` counts to, as [`Story::running_call`] counts.
+    fn call_at(&self, level: usize) -> Option<Call> {
         let mut left = level;
         let mut depth = self.frames.depth();
         let mut executing = self.running;
@@ -33,12 +59,15 @@ impl Story {
                 if self.called_name(callee.value).is_none() {
                     continue;
                 }
-                Running::Library
+                Call::Library(callee.value)
             } else {
-                let address = executing?;
+                let call = Call::Script {
+                    frame: depth,
+                    address: executing?,
+                };
                 executing = self.frames.called_at(depth);
                 depth = depth.saturating_sub(1);
-                Running::Script { address }
+                call
             };
             if left == 0 {
                 return Some(call);
@@ -48,8 +77,99 @@ impl Story {
         None
     }
 
+    /// What a script that asks is told of the call that `level` counts to, whose line is the one it stands at. `None` past the first call.
+    pub(crate) fn described_call(&self, level: usize) -> Option<Described> {
+        match self.call_at(level)? {
+            Call::Library(callee) => self.described(callee),
+            Call::Script { frame, address } => {
+                let frame = self.frames.numbered(frame)?;
+                let source = self.source_at(address)?;
+                let symbol = frame.symbol.or_else(|| self.flow_at(address));
+                let function = match (frame.closure, symbol) {
+                    (Some(closure), _) => Some(Value::Closure(closure)),
+                    (None, Some(symbol)) => {
+                        let kind = self.program.definition(symbol).and_then(|held| held.kind);
+                        (kind == Some(SymbolKind::Function)).then(|| self.flow_value(symbol))
+                    }
+                    (None, None) => None,
+                };
+                if let Some(described) = function.and_then(|function| self.described(function)) {
+                    return Some(Described {
+                        runs: RunsAs::Function(source),
+                        ..described
+                    });
+                }
+                let label = symbol.and_then(|symbol| self.program.shown_label(symbol));
+                Some(Described {
+                    function: Value::Nil,
+                    name: label.filter(|label| !label.is_empty()),
+                    runs: RunsAs::Flow(source),
+                    parameters: 0,
+                    variadic: false,
+                })
+            }
+        }
+    }
+
+    /// What a script that asks is told of the function `function`, whose line is the one it begins at. `None` for a value that is no function.
+    pub(crate) fn described(&self, function: Value) -> Option<Described> {
+        let Some(entered) = self.entered(function) else {
+            let step = matches!(function, Value::Builtin(_) | Value::Iterator(_));
+            return step.then(|| Described {
+                function,
+                name: self
+                    .called_name(function)
+                    .map(|name| name.as_bytes().to_vec()),
+                runs: RunsAs::Library,
+                parameters: 0,
+                variadic: true,
+            });
+        };
+        let begins = self.program.definition(entered.symbol);
+        let begins = begins.and_then(|definition| definition.entry);
+        let source = begins.and_then(|entry| self.source_at(entry));
+        Some(Described {
+            function,
+            name: self
+                .program
+                .written_name(entered.symbol)
+                .map(<[u8]>::to_vec),
+            runs: RunsAs::Function(source.unwrap_or_default()),
+            parameters: entered.fixed,
+            variadic: entered.target.variadic,
+        })
+    }
+
+    /// The scene, the branch or the function whose body the instruction at `address` stands in, or `None` for one that stands in none.
+    fn flow_at(&self, address: Address) -> Option<SymbolId> {
+        match self.program.holder(address.chunk())?.0.place() {
+            Place::Flow { symbol, .. } => Some(symbol),
+            Place::Block { flow, .. } => flow,
+            Place::Declarations { .. } => None,
+        }
+    }
+
+    /// The script and the line that the instruction at `address` stands at.
+    pub(super) fn source_at(&self, address: Address) -> Option<Source> {
+        let location = self.program.location_of(address)?;
+        let file = location.script.rsplit(|byte| *byte == b'/').next();
+        let name = file.and_then(|file| file.split(|byte| *byte == b'.').next());
+        Some(Source {
+            script: Vec::from(name.unwrap_or_default()),
+            line: location.start_line.saturating_add(1),
+        })
+    }
+
     /// The name that an error calls the library function `callee` by, or `None` for one that no script names.
     pub(crate) fn called_name(&self, callee: Value) -> Option<&str> {
+        let name = self.library_name(callee)?;
+        let member = name.rsplit('.').next().unwrap_or(name);
+        let method = member.strip_prefix(METHOD);
+        method.or_else(|| (!member.starts_with(UNNAMED)).then_some(member))
+    }
+
+    /// The name the library holds the library function `callee` under, or `None` for a value that is none.
+    pub(crate) fn library_name(&self, callee: Value) -> Option<&str> {
         let function = match callee {
             Value::Builtin(function) => function,
             Value::Iterator(iterator) => self.heap.iterator(iterator)?.step(),
@@ -67,9 +187,6 @@ impl Story {
             | Value::Userdata(_)
             | Value::VarPtr(_) => return None,
         };
-        let name = self.library.name(function)?;
-        let member = name.rsplit('.').next().unwrap_or(name);
-        let method = member.strip_prefix(METHOD);
-        method.or_else(|| (!member.starts_with(UNNAMED)).then_some(member))
+        self.library.name(function)
     }
 }

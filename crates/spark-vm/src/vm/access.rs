@@ -91,8 +91,22 @@ impl Story {
     }
 
     /// The scene or function of the script that `symbol` names, as a value.
-    fn flow_value(&self, symbol: SymbolId) -> Value {
+    pub(super) fn flow_value(&self, symbol: SymbolId) -> Value {
         Value::Symbol(SymbolRef::new(symbol.get(), self.program.generation()))
+    }
+
+    /// What the variable named `name` holds: the running function's local of that name, or the global, or nil where there is neither.
+    pub(crate) fn variable_named(&self, name: &[u8]) -> Value {
+        let Some(name) = self.heap.find(name) else {
+            return Value::Nil;
+        };
+        let place = self.frames.find(name, &Mark::Unmarked);
+        let local = place.and_then(|place| self.frames.at(place));
+        let held = local.map(|local| local.value).or_else(|| {
+            let slot = self.globals.slot_of(name)?;
+            self.globals.get(slot, &self.heap)
+        });
+        held.map_or(Value::Nil, |held| self.plain(held))
     }
 
     /// `GetVar`: pushes the value of the variable that `name` names.

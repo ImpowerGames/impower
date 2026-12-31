@@ -13,7 +13,7 @@ use spark_program::{Address, SequenceId, SymbolId};
 
 use super::flow::Position;
 use super::place::Mark;
-use crate::heap::{CellId, Marker, StringId, Trace};
+use crate::heap::{CellId, ClosureId, Marker, StringId, Trace};
 use crate::value::Value;
 
 /// The most frames a call stack holds, which is the most calls Luau lets a script be inside at once.
@@ -77,6 +77,8 @@ pub(crate) struct Frame {
     pub(crate) kind: FrameKind,
     /// The function, the scene or the label that the frame was entered at, or `None` for the thread's flow and for a declaration.
     pub(crate) symbol: Option<SymbolId>,
+    /// The closure that was called to push the frame, or `None` where none was.
+    pub(crate) closure: Option<ClosureId>,
     /// Where the story goes on when the frame returns, or `None` where it then stands nowhere.
     pub(crate) return_to: Option<Position>,
     /// How many values the stack held below the frame's own.
@@ -129,7 +131,7 @@ impl Frames {
 
     /// The instruction that pushed the frame numbered `depth`, counted from 1 at the bottom of the call stack.
     pub(crate) fn called_at(&self, depth: usize) -> Option<Address> {
-        self.frames.get(depth.checked_sub(1)?)?.called_at
+        self.numbered(depth)?.called_at
     }
 
     /// How many scopes the call stack holds, those of every frame.
@@ -181,6 +183,7 @@ impl Frames {
         self.frames.push(Frame {
             kind,
             symbol,
+            closure: None,
             return_to,
             stack,
             output,
@@ -190,6 +193,18 @@ impl Frames {
             blocks: self.blocks.len(),
         });
         self.scopes.push(self.locals.len());
+    }
+
+    /// Notes that the newest frame runs `closure`.
+    pub(crate) fn note_closure(&mut self, closure: Option<ClosureId>) {
+        if let Some(frame) = self.frames.last_mut() {
+            frame.closure = closure;
+        }
+    }
+
+    /// The frame numbered `depth`, counted from 1 at the bottom of the call stack.
+    pub(crate) fn numbered(&self, depth: usize) -> Option<&Frame> {
+        self.frames.get(depth.checked_sub(1)?)
     }
 
     /// Pops the newest frame with its locals, scopes and blocks, and gives it back. The frame the flow runs in stays, and popping it gives `None`.
@@ -425,6 +440,9 @@ impl Trace for Frames {
         for local in &self.locals {
             marker.string(local.name);
             marker.value(local.value);
+        }
+        for closure in self.frames.iter().filter_map(|frame| frame.closure) {
+            marker.closure(closure);
         }
     }
 }

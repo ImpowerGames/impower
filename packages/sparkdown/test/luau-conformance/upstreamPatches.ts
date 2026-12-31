@@ -66,15 +66,15 @@ export const UPSTREAM_PATCHES: Record<string, UpstreamPatch[]> = {
     },
     {
       find: `assert(baz(1, "s") == "debug.luau")`,
-      replace: `assert(baz(1, "s") == "main.sd")`,
+      replace: `assert(baz(1, "s") == "main")`,
       reason:
-        "Sparkdown has no script file of another language, so the case holds the file in main.sd, which is the source of its functions",
+        "Sparkdown has no script file of another language, so the case holds the file in main.sd, whose functions have the source main",
     },
     {
       find: `assert(quux(1, "nlsf")[3] == "debug.luau")`,
-      replace: `assert(quux(1, "nlsf")[3] == "main.sd")`,
+      replace: `assert(quux(1, "nlsf")[3] == "main")`,
       reason:
-        "Sparkdown has no script file of another language, so the case holds the file in main.sd, which is the source of its functions",
+        "Sparkdown has no script file of another language, so the case holds the file in main.sd, whose functions have the source main",
     },
     {
       find: `function bar()
@@ -252,7 +252,7 @@ coroutine.resume(wrapped3) ]==]`,
   "basic.luau": [
     {
       find: `"false,basic.luau:39: oops"`,
-      replace: `"false,main.sd:47: oops"`,
+      replace: `"false,main:47: oops"`,
       reason:
         "Sparkdown has no script file of another language, so the case holds the file in main.sd, where the wrapper puts its line 39 at line 47",
     },
@@ -308,6 +308,39 @@ end`,
     },
   ],
   "tables.luau": [
+    {
+      find: `  local idx = 1
+  for key, val in ordering do
+    if idx == 3 then
+      assert(key == "foo")
+      assert(val == 1)
+    elseif idx == 2 then
+      assert(key == "bar")
+      assert(val == "string")
+    elseif idx == 1 then
+      assert(key == "thing")
+      assert(val == true)
+    end
+
+    idx += 1
+  end`,
+      replace: `  local idx = 1
+  for key, val in ordering do
+    if key == "foo" then
+      assert(val == 1)
+    elseif key == "bar" then
+      assert(val == "string")
+    else
+      assert(key == "thing")
+      assert(val == true)
+    end
+
+    idx += 1
+  end
+  assert(idx == 4)`,
+      reason:
+        "Sparkdown has no order of a table's named entries that follows from how a hash happens to be laid out, so the loop checks each entry by its key and how many there are",
+    },
     {
       find: `local function foo ()
   local getfenv, setfenv, assert, next =

@@ -3,7 +3,7 @@
 use core::mem;
 
 use spark_program::Address;
-use spark_vm::{Diagnostic, Host, LogLevel};
+use spark_vm::{Console, Diagnostic, Host, LogLevel};
 
 /// Midnight UTC on 19 May 2026, in seconds since the Unix epoch.
 const UNIX_TIME: f64 = 1_779_148_800.0;
@@ -64,6 +64,8 @@ impl Host for CorpusHost {
     fn local_offset(&mut self, _unix_time: f64) -> i32 {
         0
     }
+
+    fn toggle_console(&mut self, _console: Console) {}
 
     fn progress(&mut self, _at: Option<Address>) {}
 }

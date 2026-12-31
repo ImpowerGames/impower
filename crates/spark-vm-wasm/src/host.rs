@@ -3,7 +3,7 @@
 //! A [`JsHost`] is that object, and [`CatchingHost`] is the host a VM holds over it. Each function of [`Host`] calls the object's function of the same name in camel case, with numbers as JavaScript numbers, an address that is not there as `null` and the warnings before a printed line as a list of diagnostics in wire form. A function that throws unwinds nothing of the VM: the import catches what it threw, [`CatchingHost`] keeps it, answers the VM with a zero or with nothing, and calls the object no more until the boundary has taken what was thrown, which it throws once the VM's own call has returned.
 
 use spark_program::Address;
-use spark_vm::{Diagnostic, Host, LogLevel};
+use spark_vm::{Console, Diagnostic, Host, LogLevel};
 use spark_wire::result;
 use wasm_bindgen::JsValue;
 use wasm_bindgen::prelude::wasm_bindgen;
@@ -30,6 +30,9 @@ unsafe extern "C" {
 
     #[wasm_bindgen(method, catch, js_name = localOffset)]
     fn js_local_offset(this: &JsHost, unix_time: f64) -> Result<f64, JsValue>;
+
+    #[wasm_bindgen(method, catch, js_name = toggleConsole)]
+    fn js_toggle_console(this: &JsHost, open: bool) -> Result<(), JsValue>;
 
     #[wasm_bindgen(method, catch, js_name = progress)]
     fn js_progress(this: &JsHost, at: JsValue) -> Result<(), JsValue>;
@@ -89,6 +92,10 @@ impl Host for CatchingHost {
 
     fn local_offset(&mut self, unix_time: f64) -> i32 {
         self.ask(|host| host.js_local_offset(unix_time)) as i32
+    }
+
+    fn toggle_console(&mut self, console: Console) {
+        self.ask(|host| host.js_toggle_console(console == Console::Open));
     }
 
     fn progress(&mut self, at: Option<Address>) {

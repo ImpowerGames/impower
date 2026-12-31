@@ -20,7 +20,6 @@ use crate::{arguments, base};
 
 /// Holds each function of this module in `library`, under the name a program calls it by.
 pub(crate) fn define(library: &mut Library) {
-    library.define("__method_insert", Builtin::new(with_inserted));
     library.define("table.clear", Builtin::new(clear));
     library.define("table.clone", Builtin::new(clone));
     library.define("table.concat", Builtin::new(concat));
@@ -64,37 +63,6 @@ fn insert(context: &mut NativeContext<'_>) -> Result<usize, NativeFault> {
     }
     context.raw_set(list, key(place), value)?;
     Ok(0)
-}
-
-/// `list:insert(value)` and `list:insert(place, value)` return a table of what the list holds with the value after its last or at the place, and leave the list as it is. A place outside the list is the nearest one in it. This is the method Sparkdown gives a table that holds nothing under `insert`, which Luau has none for. The new table keeps the entries that are not under a place.
-fn with_inserted(context: &mut NativeContext<'_>) -> Result<usize, NativeFault> {
-    let list = arguments::table(context, 0)?;
-    let (place, value) = match context.arguments() {
-        2 => (None, context.value(1)),
-        3 => (Some(arguments::integer(context, 1)?), context.value(2)),
-        _ => return Err(context.error("wrong number of arguments to 'insert'")),
-    };
-    let held = (1..=i32::MAX).map(|place| context.raw_get(list, key(place)));
-    let mut values: Vec<Value> = held.take_while(|value| !value.is_nil()).collect();
-    let before = place.map(|place| usize::try_from(place.saturating_sub(1)).unwrap_or(0));
-    let before = before.unwrap_or(values.len()).min(values.len());
-    values.insert(before, value);
-    let entries = context.entries(list).into_iter();
-    let others: Vec<(Value, Value)> = entries.filter(|(key, _)| !is_place(*key)).collect();
-    let made = context.new_table(values.len(), others.len())?;
-    for (place, value) in (1..=i32::MAX).zip(values) {
-        context.raw_set(made, key(place), value)?;
-    }
-    for (key, value) in others {
-        context.raw_set(made, key, value)?;
-    }
-    context.push(Value::Table(made));
-    Ok(1)
-}
-
-/// Whether `key` is a whole number that is not below 0, as the places of a list are.
-fn is_place(key: Value) -> bool {
-    matches!(key, Value::Number(number) if number >= 0.0 && number % 1.0 == 0.0)
 }
 
 /// `table.remove(list, place)` takes the value at the place, or the last one, out of the list, moves everything after it one place down and returns it. It returns nothing for a place that is none of the list's.
@@ -167,7 +135,7 @@ fn copy_run(
 }
 
 /// `table.concat(list, separator, first, last)` joins the strings and the numbers the list holds from `first`, or 1, to `last`, or its length, with the separator between them. Any other value among them raises an error, except story text, which makes story text of the whole.
-fn concat(context: &mut NativeContext<'_>) -> Result<usize, NativeFault> {
+pub(crate) fn concat(context: &mut NativeContext<'_>) -> Result<usize, NativeFault> {
     let separator = context.value(1);
     let separator = if separator.is_nil() {
         None

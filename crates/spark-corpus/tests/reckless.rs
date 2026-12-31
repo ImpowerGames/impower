@@ -26,8 +26,8 @@ use spark_program::{
 use spark_vm::native::{Builtin, Library, NativeContext, NativeFault, Protected, ScriptError};
 use spark_vm::value::{SurfaceValue, Value};
 use spark_vm::{
-    CallError, ChooseError, Diagnostic, Host, LineEnd, Literal, LogLevel, RunOptions, StartTarget,
-    Status, Stop, TunnelAtBase, Vm, VmOptions,
+    CallError, ChooseError, Console, Diagnostic, Host, LineEnd, Literal, LogLevel, RunOptions,
+    StartTarget, Status, Stop, TunnelAtBase, Vm, VmOptions,
 };
 
 /// How many progress calls a host hears before it gives up, each one 1,024 instructions.
@@ -77,6 +77,8 @@ impl Host for Impatient {
     fn local_offset(&mut self, _unix_time: f64) -> i32 {
         0
     }
+
+    fn toggle_console(&mut self, _console: Console) {}
 
     fn progress(&mut self, _at: Option<Address>) {
         match self.left.checked_sub(1) {

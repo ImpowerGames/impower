@@ -8,7 +8,7 @@
 //!
 //! A string is asked for a method of its own, as in `s:upper()`, and finds the function of that name here. The compiler writes such a call as one of a built-in method where the name is one the data file lists, so each of those is held a second time under the built-in method's name, as [`method`] describes.
 
-mod buffer;
+pub(crate) mod buffer;
 mod format;
 mod pack;
 mod pattern;
@@ -66,16 +66,12 @@ pub(crate) fn define(library: &mut Library) {
 fn define_methods(library: &mut Library) {
     let mut define = |name, function| library.define(name, Builtin::new(function));
     define("__method_endswith", |context| method(context, endswith));
-    define("__method_find", |context| method(context, find));
     define("__method_gsub", |context| method(context, gsub));
-    define("__method_len", |context| method(context, len));
     define("__method_lower", |context| method(context, lower));
     define("__method_match", |context| method(context, match_of));
     define("__method_rep", |context| method(context, rep));
-    define("__method_reverse", |context| method(context, reverse));
     define("__method_split", |context| method(context, split));
     define("__method_startswith", |context| method(context, startswith));
-    define("__method_sub", |context| method(context, sub));
     define("__method_trim", |context| method(context, trim));
     define("__method_trimend", |context| method(context, trimend));
     define("__method_trimstart", |context| method(context, trimstart));
@@ -84,19 +80,24 @@ fn define_methods(library: &mut Library) {
 
 /// Calls `function` as the method of the string that is the first argument.
 ///
-/// Only a string leads to this library, so any other receiver raises the error Luau raises for a call of a method it does not have: a table that holds nothing under the name has no such method, and a value of another kind has no members at all.
+/// Only a string leads to this library, so any other receiver raises the error of [`missing_method`]. The methods that a table has under the names of four of these are Sparkdown's own, in `crate::methods`.
 fn method(context: &mut NativeContext<'_>, function: NativeFunction) -> Result<usize, NativeFault> {
-    let receiver = context.value(0);
-    if matches!(receiver, Value::String(_)) {
-        return function(context);
+    if matches!(context.value(0), Value::String(_)) {
+        function(context)
+    } else {
+        Err(missing_method(context))
     }
-    let kind = context.type_name(receiver);
+}
+
+/// The error Luau raises for a call of a method that the receiver, the first argument, does not have. A table and a string hold nothing under the name, and a value of another kind has no members at all.
+pub(crate) fn missing_method(context: &NativeContext<'_>) -> NativeFault {
+    let kind = context.type_name(context.value(0));
     let name = context.name().unwrap_or_default();
-    Err(context.error(if kind == "table" {
+    context.error(if matches!(kind, "table" | "string") {
         alloc::format!("attempt to call missing method '{name}' of {kind}")
     } else {
         alloc::format!("attempt to index {kind} with '{name}'")
-    }))
+    })
 }
 
 /// The error that says `message`, for a function that has no context to make it with.
@@ -127,14 +128,14 @@ fn between(first: usize, last: usize, length: usize) -> Range<usize> {
 }
 
 /// `string.len(s)` returns how many bytes the string has.
-fn len(context: &mut NativeContext<'_>) -> Result<usize, NativeFault> {
+pub(crate) fn len(context: &mut NativeContext<'_>) -> Result<usize, NativeFault> {
     let length = arguments::string(context, 0)?.len();
     context.push(Value::Number(length as f64));
     Ok(1)
 }
 
 /// `string.sub(s, first, last)` returns the bytes from the place `first` to the place `last`, which is the end where none is given.
-fn sub(context: &mut NativeContext<'_>) -> Result<usize, NativeFault> {
+pub(crate) fn sub(context: &mut NativeContext<'_>) -> Result<usize, NativeFault> {
     let string = arguments::string(context, 0)?;
     let first = placed(arguments::integer(context, 1)?, string.len());
     let last = placed(arguments::integer_or(context, 2, -1)?, string.len());
@@ -144,7 +145,7 @@ fn sub(context: &mut NativeContext<'_>) -> Result<usize, NativeFault> {
 }
 
 /// `string.reverse(s)` returns the bytes of the string from the last to the first.
-fn reverse(context: &mut NativeContext<'_>) -> Result<usize, NativeFault> {
+pub(crate) fn reverse(context: &mut NativeContext<'_>) -> Result<usize, NativeFault> {
     let mut string = arguments::string(context, 0)?.into_owned();
     string.reverse();
     Ok(give(context, &string))
@@ -381,7 +382,7 @@ fn searched(context: &mut NativeContext<'_>, start: usize) -> Result<Option<Matc
 }
 
 /// `string.find(s, pattern, start, plain)` returns the places of the first and the last byte of the first match of the pattern from the place `start` on, and then the pattern's captures, or nil where it matches nowhere. The pattern is a plain string where `plain` is true.
-fn find(context: &mut NativeContext<'_>) -> Result<usize, NativeFault> {
+pub(crate) fn find(context: &mut NativeContext<'_>) -> Result<usize, NativeFault> {
     let Some(start) = take_search(context)? else {
         context.push(Value::Nil);
         return Ok(1);

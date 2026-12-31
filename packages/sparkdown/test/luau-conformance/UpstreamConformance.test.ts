@@ -17,6 +17,7 @@ import {
 } from "./upstreamCorpus";
 import { UPSTREAM_PATCHES } from "./upstreamPatches";
 
+const MAIN_CHUNK = `=${MAIN_FILE.split(".")[0]}`;
 const recording = process.env["SPARKDOWN_CORPUS_RECORD"] === "1";
 const files = upstreamFiles();
 const cased = files.filter((file) => !(file in UPSTREAM_SKIPS));
@@ -71,7 +72,7 @@ describe("the vendored upstream Luau conformance files", () => {
 
   for (const file of cased) {
     test(`${file} runs to its end as its case holds it in the official Luau VM and returns "OK"`, () => {
-      const run = vm(upstreamOracleSource(file), { chunkname: `=${MAIN_FILE}` });
+      const run = vm(upstreamOracleSource(file), { chunkname: MAIN_CHUNK });
       expect(run.error).toBeNull();
       expect(run.returned).toBe("OK");
     });

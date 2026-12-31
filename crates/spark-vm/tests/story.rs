@@ -9,8 +9,8 @@ mod story {
     use spark_corpus::CorpusHost;
     use spark_program::{Address, ChunkId, Program};
     use spark_vm::{
-        Diagnostic, Ending, Host, LinkError, LogLevel, RunOptions, Severity, Standing, StartTarget,
-        Status, Stop, Vm, VmOptions,
+        Console, Diagnostic, Ending, Host, LinkError, LogLevel, RunOptions, Severity, Standing,
+        StartTarget, Status, Stop, Vm, VmOptions,
     };
 
     /// The two words of the instruction that makes the display table of the story's line, of two pairs.
@@ -43,6 +43,8 @@ mod story {
         fn local_offset(&mut self, _unix_time: f64) -> i32 {
             0
         }
+
+        fn toggle_console(&mut self, _console: Console) {}
 
         fn progress(&mut self, at: Option<Address>) {
             self.heard.push(at);

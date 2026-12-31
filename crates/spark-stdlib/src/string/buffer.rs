@@ -9,7 +9,7 @@ use spark_vm::native::NativeFault;
 use super::raised;
 
 /// The most bytes a string has, which is Luau's limit (`MAXSSIZE`).
-pub(super) const LONGEST: usize = 1 << 30;
+pub(crate) const LONGEST: usize = 1 << 30;
 
 /// The bytes of a string that is not whole yet.
 #[derive(Debug, Default)]

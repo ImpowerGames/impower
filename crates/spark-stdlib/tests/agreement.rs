@@ -14,7 +14,21 @@ use serde_json::Value;
 const DATA: &str = include_str!("../../../packages/sparkdown/language/sparkdown.stdlib.json");
 
 /// The namespaces whose libraries are written.
-const WRITTEN: [&str; 3] = ["math", "string", "table"];
+const WRITTEN: [&str; 13] = [
+    "bit32",
+    "buffer",
+    "coroutine",
+    "count",
+    "debug",
+    "math",
+    "os",
+    "plural",
+    "string",
+    "table",
+    "task",
+    "utf8",
+    "vector",
+];
 
 /// The names with no dot that the library does not hold yet: the builtins that make and walk definitions.
 const WAITING: [&str; 8] = [
@@ -29,7 +43,8 @@ const WAITING: [&str; 8] = [
 ];
 
 /// The functions that a function of the library hands out and no program calls by name, which the data file does not list.
-const HANDED_OUT: [&str; 4] = [
+const HANDED_OUT: [&str; 5] = [
+    "__codes_step",
     "__gmatch_step",
     "__ipairs_step",
     "__loop_step",
