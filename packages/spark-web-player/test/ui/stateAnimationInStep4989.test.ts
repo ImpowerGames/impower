@@ -140,6 +140,9 @@ scene start
   TOBY:
     [[toby]]
     <speed=0>Where to?
+  IRIS:
+    [[iris]]
+    <speed=0>Over the wall.
 end
 `;
 
@@ -181,7 +184,7 @@ afterAll(async () => {
   rmSync(outDir, { recursive: true, force: true });
 }, 60_000);
 
-const clicked = async (source: string, busy: number): Promise<Painted[]> => {
+const clicked = async (source: string, busy: number): Promise<{ frames: Painted[]; next: Painted }> => {
   const context = await browser.newContext({ viewport: { width: 640, height: 480 } });
   try {
     const page = await context.newPage();
@@ -190,7 +193,7 @@ const clicked = async (source: string, busy: number): Promise<Painted[]> => {
     await page.goto(pathToFileURL(join(outDir, "page.html")).href);
     await page.waitForFunction(() => "styleBendProbe" in window);
     await page.evaluate(([source, css, pictures]) => (window as unknown as { styleBendProbe: Probe }).styleBendProbe.boot(source, css, pictures), [source, css, PICTURES] as const);
-    const frames = await page.evaluate(
+    const seen = await page.evaluate(
       async ({ busy, far }) => {
         const probe = (window as unknown as { styleBendProbe: Probe }).styleBendProbe;
         const all = (selector: string) => Array.from(document.querySelectorAll<HTMLElement>(`#game-ui ${selector}`));
@@ -220,12 +223,15 @@ const clicked = async (source: string, busy: number): Promise<Painted[]> => {
         probe.click();
         await probe.watch(".box", ".frame", 700);
         watching = false;
-        return seen;
+        await probe.rest();
+        probe.click();
+        await probe.watch(".box", ".frame", 400);
+        return { frames: seen, next: see() };
       },
       { busy, far: FAR },
     );
     expect(errors).toEqual([]);
-    return frames;
+    return seen;
   } finally {
     await context.close();
   }
@@ -241,7 +247,7 @@ describe("in Chromium, an animation a line's state selector starts keeps step wi
       ["resizes its box", TALL, ""],
       ["starts an animation that never ends", "", `, iterations = "infinite"`],
     ])("where the line %s", async (_, sizes, iterations) => {
-      const frames = await clicked(STORY(sizes, iterations), busy);
+      const { frames, next } = await clicked(STORY(sizes, iterations), busy);
       const told = frames.map((frame, i) => `${i}: ${JSON.stringify(frame)}`).join("\n");
       const starts = frames.findIndex(({ faded }) => faded > 0);
       expect(starts, told).toBeGreaterThan(0);
@@ -255,6 +261,7 @@ describe("in Chromium, an animation a line's state selector starts keeps step wi
       if (!iterations) {
         expect(frames.at(-1), told).toMatchObject({ faded: 1, slid: 1 });
       }
+      expect(next).toMatchObject({ name: "IRIS", slid: 0 });
     }, 60_000);
   });
 });
