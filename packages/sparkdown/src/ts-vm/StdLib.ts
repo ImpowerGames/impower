@@ -25,8 +25,10 @@ import {
   inheritedFrom,
   isBlock,
   isDefineTable,
+  isInStyle,
   isJoinedTable,
   isMergeable,
+  isMergeableIn,
   isPlacedAt,
   isPlainTable,
   isRecordTable,
@@ -34,6 +36,7 @@ import {
   keepBlocksLinked,
   markWritten,
   nameFieldOf,
+  namesDefinition,
   settleWritten,
   storeCopies,
 } from "./definitionBlocks";
@@ -55,6 +58,7 @@ import {
   isUndeclared,
   markDeclared,
   markUndeclared,
+  onlyNamesDefinition,
   placeMember,
   setDisplacedField,
   setOwnField,
@@ -2326,7 +2330,7 @@ function inheritBlocks(
     const stated = change?.stated ?? value;
     if (!isJoinedTable(stated)) continue;
     const field = above && fieldOf(above, key);
-    const held = isMergeable(field) && field !== stated ? field : null;
+    const held = isMergeableIn(holder, field) && field !== stated ? field : null;
     if (change && change.held === held && isDefinition(held) && isStored(key)) continue;
     const isOwn = isWrittenInPlace(stated) || isPlacedAt(stated, holder, key);
     const isMerged = mergesGiven && held !== null && writtenFields(above!).has(key);
@@ -2740,6 +2744,7 @@ function fillMissingEntries(
   active: Set<ObjectValue>,
   definitions: NamedDefinitions,
   holder = from,
+  isStyled = isInStyle(holder),
 ): void {
   const map = into.value!;
   for (const [key, held] of from.value!) {
@@ -2749,6 +2754,7 @@ function fillMissingEntries(
     const value = statedIn(holder, key, held, definitions);
     const own = given && unlinked(given);
     if (own !== undefined && !isJoinedTable(own)) continue;
+    if (own !== undefined && isStyled && value instanceof ObjectValue && namesDefinition(value)) continue;
     if (own === undefined) {
       written(into);
       map.set(key, value);
@@ -2763,7 +2769,7 @@ function fillMissingEntries(
       const below = unlinked(value) as ObjectValue;
       const filled = newRecord(own, own, below);
       active.add(own);
-      fillMissingEntries(filled, below, written, active, definitions);
+      fillMissingEntries(filled, below, written, active, definitions, below, isStyled);
       active.delete(own);
       written(into);
       map.set(key, keptInPlace(filled, value));
@@ -2923,7 +2929,7 @@ function withoutCleared(own: ObjectValue, given: ObjectValue, cleared: ClearedEn
   for (const [key, inner] of cleared) {
     const held = fields.get(key);
     if (!inner) fields.delete(key);
-    else if (isRecordTable(held)) fields.set(key, withoutCleared(held, given.value!.get(key) as ObjectValue, inner));
+    else if (isRecordTable(held) && isMergeable(held)) fields.set(key, withoutCleared(held, given.value!.get(key) as ObjectValue, inner));
   }
   if (isList(fields) && !isList(given.value!)) {
     for (const [key, item] of fields) if (!given.value!.has(key)) given.value!.set(key, item);
@@ -2941,7 +2947,9 @@ function clearOwn(target: ObjectValue, given: ObjectValue, cleared: ClearedEntri
       continue;
     }
     const stated = statedIn(target, key, own, definitions);
-    if (isRecordTable(stated)) setOwnField(target, key, withoutCleared(stated, given.value!.get(key) as ObjectValue, inner), written);
+    if (isRecordTable(stated) && isMergeable(stated)) {
+      setOwnField(target, key, withoutCleared(stated, given.value!.get(key) as ObjectValue, inner), written);
+    }
   }
 }
 
@@ -3028,7 +3036,9 @@ function styleTable(keys: StyleKeys, values: readonly AbstractValue[], { held, g
       map.set(key, values[entry]!);
     } else if (entry !== true) {
       const name = styleName(held, key);
-      const [above, own, literal] = [styleBlock(held, name), styleBlock(given, key), styleBlock(literals, key)];
+      const [inherited, own, literal] = [styleBlock(held, name), styleBlock(given, key), styleBlock(literals, key)];
+      const isReplaced = (own ?? literal) !== null && [inherited, own].some((block) => block !== null && onlyNamesDefinition(block));
+      const above = isReplaced ? null : inherited;
       const source = above ?? own;
       const isFilled = source === null || isWrittenInPlace(source) || (held !== null && isPlacedAt(above, held, name));
       const isWritten = above !== null && (own ?? literal) !== null;

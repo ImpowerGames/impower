@@ -666,7 +666,7 @@ impl Story {
             return;
         };
         let held = above.and_then(|above| self.heap.field(above, key));
-        let held = held.and_then(|held| self.heap.as_mergeable(held));
+        let held = held.and_then(|held| self.heap.as_mergeable_in(holder, held));
         let held = held.filter(|held| *held != stated);
         if let Some(change) = change
             && Some(change.held) == held

@@ -5,6 +5,7 @@ import {
   changedDefinitionOf,
   changesWithin,
   DEFINE_MARKER,
+  DEFINE_PARENT_MARKER,
   definitionNameField,
   definitionOf,
   INDEX_MARKER,
@@ -43,8 +44,9 @@ export const isRecordTable = (value: unknown): value is ObjectValue =>
 export const isJoinedTable = (value: unknown): value is ObjectValue => isRecordTable(value) && !onlyNamesDefinition(value);
 
 const namesLook = (table: ObjectValue): boolean => {
-  const name = table.value!.get("$name");
-  return onlyNamesDefinition(table) && name instanceof StringValue && name.value!.includes(":");
+  const [type, name] = [table.value!.get("$type"), table.value!.get("$name")];
+  const isLook = type instanceof StringValue && type.value === "filteredimage" && name instanceof StringValue && name.value!.includes(":");
+  return isLook && onlyNamesDefinition(table);
 };
 
 export const isMergeable = (value: unknown): value is ObjectValue =>
@@ -130,13 +132,30 @@ const indexOf = (table: ObjectValue): ObjectValue | null => {
   return isPlainTable(index) ? index : null;
 };
 
+export const isInStyle = (table: ObjectValue): boolean => {
+  let holder = table;
+  for (let depth = 0; depth <= INDEX_DEPTH_LIMIT; depth += 1) {
+    const place = blockPlace(holder);
+    if (!place) break;
+    holder = place.holder;
+  }
+  const defined = isDefineTable(holder) ? holder : indexOf(holder);
+  return defined !== null && (metaText(defined, DEFINE_PARENT_MARKER) ?? metaText(defined, DEFINE_MARKER)) === "style";
+};
+
+export const namesDefinition = (table: ObjectValue): boolean =>
+  isDefineTable(table) || changedDefinitionOf(table) !== null || onlyNamesDefinition(table);
+
+export const isMergeableIn = (holder: ObjectValue, value: unknown): value is ObjectValue =>
+  isMergeable(value) && !(namesDefinition(value) && isInStyle(holder));
+
 export const inheritedFrom = (table: ObjectValue, read = unread, depth = 0): ObjectValue | null => {
   const place = blockPlace(table);
   if (!place) return indexOf(table);
   if (depth > INDEX_DEPTH_LIMIT) return null;
   const from = inheritedFrom(place.holder, read, depth + 1);
   const above = from && fieldOf(from, place.field, read, depth + 1);
-  return isMergeable(above) && above !== table ? above : null;
+  return isMergeableIn(place.holder, above) && above !== table ? above : null;
 };
 
 export const fieldOf = (table: ObjectValue, field: string, read = unread, depth = 0): AbstractValue | undefined => {
@@ -283,7 +302,7 @@ export const fieldChanges = (
       const nested = changesWithin((changedDefinitionOf(level)?.changes ?? changes)?.value!.get(key));
       const isWithin =
         isRecord(value) &&
-        isMergeable(original) &&
+        isMergeableIn(record, original) &&
         definitionNamedBy(value) === definitionNamedBy(original) &&
         isPartOf(value, original, isWritten, nested);
       const within = isWithin ? { record: value, source: changedDefinitionOf(value)?.definition ?? original, changes: nested } : null;

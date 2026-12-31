@@ -9,7 +9,10 @@ export const namesDefinition = (value: Struct): boolean => NAME_FIELDS.some((fie
 
 export const isReference = (value: Struct): boolean => namesDefinition(value) && Object.keys(value).every((key) => NAME_FIELDS.includes(key));
 
-export const namesLook = ({ $name }: Struct): boolean => typeof $name === "string" && $name.includes(":");
+export const namesLook = (value: Struct): boolean => {
+  const { $type, $name } = value;
+  return isReference(value) && $type === "filteredimage" && typeof $name === "string" && $name.includes(":");
+};
 
 export const mergedBlock = <Merged extends Struct>(above: Struct, own: Struct, merge: () => Merged, styled = false): Merged =>
-  namesDefinition(own) || namesLook(above) || (styled && namesDefinition(above)) ? (own as Merged) : { ...namesOf(above), ...merge() };
+  namesDefinition(own) || namesLook(above) || (styled && isReference(above)) ? (own as Merged) : { ...namesOf(above), ...merge() };

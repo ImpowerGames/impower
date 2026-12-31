@@ -363,8 +363,9 @@ mod define {
 
     #[test]
     fn a_table_replaces_the_name_of_a_picture_with_options_and_changes_a_plain_picture() {
-        let picture = |name| Table(vec![("$type", Text("image")), ("$name", Text(name))]);
-        let held = [("look", picture("mia:sad")), ("face", picture("mia"))];
+        let picture = |kind, name| Table(vec![("$type", Text(kind)), ("$name", Text(name))]);
+        let look = picture("filteredimage", "mia:sad");
+        let held = [("look", look), ("face", picture("image", "mia"))];
         let luck = || Table(vec![("luck", Number(5))]);
         let vm = vm(
             vec![
@@ -383,6 +384,110 @@ mod define {
         assert_eq!(at(&ann[0], &["look"]), luck);
         let mia = map(&[("$type", text("image")), ("$name", text("mia"))]);
         assert_eq!(ann[1], map(&[("face", mia)]));
+    }
+
+    #[test]
+    fn a_table_that_clears_the_name_of_a_picture_with_options_leaves_nothing_of_it() {
+        let kind = ("$type", Text("filteredimage"));
+        let look = Table(vec![kind, ("$name", Text("mia:sad"))]);
+        let given = Table(vec![("$name", Cleared), ("luck", Number(5))]);
+        let vm = vm(
+            vec![
+                define("hero", "", "", &[("look", Number(7))]),
+                define("bob", "hero", "", &[("look", look)]),
+                amend("bob", "hero", &[("look", given)]),
+            ],
+            vec![],
+        );
+
+        let look = at(&levels(&vm, "bob")[0], &["look"]);
+        assert_eq!(look, map(&[("luck", number(5))]));
+    }
+
+    #[test]
+    fn a_table_joins_one_that_has_a_name_with_a_colon_and_names_no_picture() {
+        let custom = Table(vec![("$type", Text("custom")), ("$name", Text("a:b"))]);
+        let more = Table(vec![("$name", Text("a:b")), ("luck", Number(1))]);
+        let given = Table(vec![("edge", Number(2))]);
+        let vm = vm(
+            vec![
+                define("hero", "", "", &[]),
+                define("bob", "hero", "", &[("look", custom), ("face", more)]),
+                amend("bob", "hero", &[("look", given.clone()), ("face", given)]),
+            ],
+            vec![],
+        );
+
+        let bob = &levels(&vm, "bob")[0];
+        assert_eq!(at(bob, &["look", "$type"]), text("custom"));
+        assert_eq!(at(bob, &["look", "edge"]), number(2));
+        assert_eq!(at(bob, &["face", "luck"]), number(1));
+        assert_eq!(at(bob, &["face", "edge"]), number(2));
+    }
+
+    #[test]
+    fn a_block_of_a_style_replaces_a_picture_and_reads_what_every_style_is_given() {
+        let picture = |kind, name| Table(vec![("$type", Text(kind)), ("$name", Text(name))]);
+        let block = |field, value| ("image", Table(vec![(field, Number(value))]));
+        let mut declarations = vec![
+            define("image", "", "", &[]),
+            define("frame", "image", "", &[("src", Text("frame.png"))]),
+            define("style", "", "", &[]),
+            amend("style", "", &[block("opacity", 5)]),
+        ];
+        let boxes = [
+            ("plain", picture("image", "paper")),
+            ("look", picture("filteredimage", "mia:sad")),
+            ("defined", Definition("image", "frame")),
+        ];
+        let mut functions = Vec::new();
+        for (name, held) in boxes.clone() {
+            declarations.push(define(name, "style", "", &[("image", held)]));
+            declarations.push(amend(name, "style", &[block("color", 7)]));
+            let mut code = read(&["style", name, "image", "opacity"]);
+            code.push(Code::Return);
+            functions.push(Function::named(name).body(&code));
+        }
+        let mut vm = vm(declarations, functions);
+
+        for (name, _) in boxes {
+            let image = at(&levels(&vm, name)[0], &["image"]);
+            assert_eq!(image, map(&[("color", number(7))]));
+            assert_eq!(vm.call(name, &[]).unwrap().values, [number(5)]);
+            assert_eq!(
+                vm.define_of("style", &[name, "image"]),
+                Err(DefineError::NotDefined)
+            );
+        }
+    }
+
+    #[test]
+    fn a_block_of_a_style_reads_nothing_of_the_picture_that_every_style_has() {
+        let color = || Table(vec![("color", Number(7))]);
+        let picture = || Definition("image", "frame");
+        let labelled = Table(vec![("image", picture())]);
+        let given = [
+            ("image", color()),
+            ("label", Table(vec![("image", color())])),
+        ];
+        let mut code = read(&["style", "card", "image", "src"]);
+        code.push(Code::Return);
+        let mut vm = vm(
+            vec![
+                define("image", "", "", &[]),
+                define("frame", "image", "", &[("src", Text("frame.png"))]),
+                define("style", "", "", &[]),
+                amend("style", "", &[("image", picture())]),
+                amend("style", "", &[("label", labelled)]),
+                define("card", "style", "", &given),
+            ],
+            vec![Function::named("src").body(&code)],
+        );
+
+        for path in [&["card", "image"][..], &["card", "label", "image"]] {
+            assert_eq!(vm.define_of("style", path), Err(DefineError::NotDefined));
+        }
+        assert_eq!(vm.call("src", &[]).unwrap().values, [SurfaceValue::Nil]);
     }
 
     #[test]

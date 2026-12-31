@@ -28,6 +28,12 @@ const KIND_FIELD: &[u8] = b"$type";
 /// The key of a definition's name.
 const NAME_FIELD: &[u8] = b"$name";
 
+/// The kind that the name of a picture with options has.
+const LOOK_KIND: &[u8] = b"filteredimage";
+
+/// The kind of the styles.
+const STYLE_KIND: &[u8] = b"style";
+
 /// The key under which a definition lists the names of the fields that an instance gets a copy of.
 const STORED_FIELDS: &[u8] = b"__storeProps";
 
@@ -382,7 +388,7 @@ impl Heap {
     }
 
     /// Whether `table` holds a `$type` and a `$name`, or one of them, and nothing else. A table with a metatable, such as a block, only holds copies of them.
-    fn only_names_definition(&self, table: TableId) -> bool {
+    pub(crate) fn only_names_definition(&self, table: TableId) -> bool {
         let entries = self.own_entries(table);
         self.table(table).and_then(Table::metatable).is_none()
             && !entries.is_empty()
@@ -391,14 +397,18 @@ impl Heap {
 
     /// Whether `table` only names a picture with options, such as `mia:face.sad`. That is no definition, so it has no fields to join another table to.
     fn names_look(&self, table: TableId) -> bool {
-        self.only_names_definition(table)
-            && self.own_entries(table).iter().any(|(key, value)| {
-                let (Value::String(key), Value::String(name)) = (*key, *value) else {
-                    return false;
+        let entries = self.own_entries(table);
+        let text = |field: &[u8]| {
+            entries.iter().find_map(|(key, value)| {
+                let (Value::String(key), Value::String(text)) = (*key, *value) else {
+                    return None;
                 };
-                let name = self.string(name).unwrap_or_default();
-                self.string(key) == Some(NAME_FIELD) && name.contains(&b':')
+                (self.string(key) == Some(field)).then(|| self.string(text))?
             })
+        };
+        text(KIND_FIELD) == Some(LOOK_KIND)
+            && text(NAME_FIELD).is_some_and(|name| name.contains(&b':'))
+            && self.only_names_definition(table)
     }
 
     /// Whether `key` is `$type` or `$name`.
@@ -419,6 +429,33 @@ impl Heap {
         joins.then_some(table)
     }
 
+    /// The table that `value` is where a table that `holder` states can be joined into it. In a style, a block replaces what names a definition, as it replaces a text.
+    pub(crate) fn as_mergeable_in(&self, holder: TableId, value: Value) -> Option<TableId> {
+        let table = self.as_mergeable(value)?;
+        (!self.names_definition(table) || !self.is_in_style(holder)).then_some(table)
+    }
+
+    /// Whether `table` is a kind or a definition, one with changes, or the name of one.
+    pub(crate) fn names_definition(&self, table: TableId) -> bool {
+        self.defined(table).is_some()
+            || self.changed(table).is_some()
+            || self.only_names_definition(table)
+    }
+
+    /// Whether `table` is a style, the kind of the styles, or a block that one of them states.
+    pub(crate) fn is_in_style(&self, table: TableId) -> bool {
+        let mut holder = table;
+        for _ in 0..=MOST_LEVELS {
+            let Some(place) = self.block_place(holder) else {
+                break;
+            };
+            holder = place.holder;
+        }
+        let inherited = || self.defined(self.index_of(holder)?);
+        let defined = self.defined(holder).or_else(inherited);
+        defined.is_some_and(|own| self.string(own.kind.unwrap_or(own.name)) == Some(STYLE_KIND))
+    }
+
     /// The table that `table` reads the fields from that it does not hold.
     pub(crate) fn inherited_from(&self, table: TableId) -> Option<TableId> {
         self.inherited_past(table, 0)
@@ -434,7 +471,8 @@ impl Heap {
         let deeper = depth.saturating_add(1);
         let from = self.inherited_past(place.holder, deeper)?;
         let above = self.field_past(from, place.field, deeper)?;
-        self.as_mergeable(above).filter(|above| *above != table)
+        self.as_mergeable_in(place.holder, above)
+            .filter(|above| *above != table)
     }
 
     /// Every table that decides what `table` gives of the fields it inherits, itself among them: the tables it reads from, the holder of a block with those the holder reads from, and the metatable of each, which says what it is.
@@ -710,12 +748,13 @@ impl Heap {
                 }
                 let listed = own.or(changes).and_then(|changes| self.held(changes, key));
                 let nested = self.changes_within(listed);
+                let joined = original.filter(|value| self.as_mergeable_in(record, *value).is_some());
                 let change = FieldChange {
                     key,
                     value,
                     is_written,
                     is_placed: self.placed_at(value, level, key).is_some(),
-                    within: self.compared_within(value, original, is_written, nested),
+                    within: self.compared_within(value, joined, is_written, nested),
                 };
                 match fields.iter_mut().find(|field| field.key == key) {
                     Some(field) => *field = change,

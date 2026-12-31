@@ -2,14 +2,15 @@ import { describe, expect, test } from "vitest";
 import grammar from "../../language/sparkdown.language-grammar.json";
 import { SparkdownCompiler } from "../../src/compiler/SparkdownCompiler";
 import { buildDefinesContext, compiledStylesOf, declaredStylesOf, mergedStyles } from "../../src/compiler/context";
+import { readRuntimeDefine } from "../../src/compiler/context/buildContextFromStory";
 import { SparkdownDocumentRegistry } from "../../src/compiler/documents/SparkdownDocumentRegistry";
 import { collectStylePictures } from "../../src/compiler/syntax";
 import type { File } from "../../src/compiler/types/programTypes";
 import { ChunkStore } from "../../src/program/ChunkStore";
-import { STORY_VM_BACKEND } from "../../src/program/ProgramVmBackend";
 import { fixedHost } from "../engineUnderTest";
 import { coded, reportText } from "../reportText";
 import { treeScopes, vscodeScopes } from "../textmate-conformance/engineScopes";
+import { vmBackendUnderTest } from "../vmUnderTest";
 
 const uri = "file:///project/main.sd";
 
@@ -290,7 +291,7 @@ describe("an override with a reference replaces what the field held in the runni
         for (const tables of [program.context, buildDefinesContext(heldBy(program))]) {
           expect(tables?.["look"]?.[name!].a).toEqual(written);
         }
-        const { vm } = STORY_VM_BACKEND.create(program.chunks!, fixedHost());
+        const { vm } = vmBackendUnderTest.create(program.chunks!, fixedHost());
         expect(vm.defineOf(["look", ...path])).toEqual({ ok: false, failure: { kind: "notDefined" } });
       }
     },
@@ -313,7 +314,7 @@ describe("an override with a reference replaces what the field held in the runni
       for (const tables of [program.context, buildDefinesContext(heldBy(program))]) {
         expect(tables?.["hold"]?.["it"].slot.a).toEqual(written);
       }
-      const { vm } = STORY_VM_BACKEND.create(program.chunks!, fixedHost());
+      const { vm } = vmBackendUnderTest.create(program.chunks!, fixedHost());
       expect(vm.defineOf(["hold", "it", "slot", "a"])).toEqual({ ok: false, failure: { kind: "notDefined" } });
     },
   );
@@ -326,12 +327,12 @@ describe("an override with a reference replaces what the field held in the runni
         lines("  & copy = new hold.it { slot = { n = 3 } }", '  & kind = copy.slot.a["$type"]', "  Two.", "end"),
     );
     expect(program.diagnostics?.[uri] ?? []).toEqual([]);
-    const { vm } = STORY_VM_BACKEND.create(program.chunks!, fixedHost());
+    const { vm } = vmBackendUnderTest.create(program.chunks!, fixedHost());
     vm.run();
     vm.run();
     const saved = vm.toSave("");
     if (!saved.ok) throw new Error("no save");
-    const { vm: loaded } = STORY_VM_BACKEND.create(program.chunks!, fixedHost());
+    const { vm: loaded } = vmBackendUnderTest.create(program.chunks!, fixedHost());
     expect(loaded.loadSave(saved.save).ok).toBe(true);
     return {
       held: [vm, loaded].map((story) => buildDefinesContext(story.defines())["hold"]!["it"]),
@@ -386,9 +387,24 @@ describe("a table over a picture with options replaces it, as it replaces a text
   });
 
   test("a table that only clears a field leaves nothing of the picture", () => {
-    const program = compile(kind("7") + base + given("override look.base", "  a = { x = nil }") + SCENE);
-    expect(program.diagnostics?.[uri] ?? []).toEqual([]);
-    expect(program.context?.["look"]?.["base"].a).toEqual({});
+    for (const [table, left] of [["{ x = nil }", {}], ['{ ["$name"] = nil }', {}], ['{ ["$name"] = nil, y = 2 }', { y: 2 }]] as const) {
+      const program = compile(kind("7") + base + given("override look.base", `  a = ${table}`) + SCENE);
+      expect(program.diagnostics?.[uri] ?? []).toEqual([]);
+      for (const tables of [program.context, buildDefinesContext(heldBy(program))]) {
+        expect(tables?.["look"]?.["base"].a).toEqual(left);
+      }
+    }
+  });
+
+  test.each([
+    ['{ ["$name"] = "a:b", x = 1 }', { $name: "a:b", x: 1 }],
+    ['{ ["$type"] = "custom", ["$name"] = "a:b" }', { $type: "custom", $name: "a:b" }],
+    ['{ ["$type"] = "filteredimage", ["$name"] = "a:b", x = 1 }', { $type: "filteredimage", $name: "a:b", x: 1 }],
+  ])("`%s` names no picture, so a table joins it", (table, held) => {
+    const program = compile(kind(table) + given("override look", "  a = { y = 2 }") + SCENE);
+    for (const tables of [program.context, buildDefinesContext(heldBy(program))]) {
+      expect(tables?.["look"]?.["$default"].a).toEqual({ ...held, y: 2 });
+    }
   });
 });
 
@@ -402,5 +418,72 @@ describe("a nested block over a style's picture replaces it, as it replaces a qu
     for (const text of [own + block.replace("define", "override"), kind + block]) {
       expect(boxesIn(FRAMED + text).map((box) => box.image)).toEqual([{ color: "red" }, { color: "red" }]);
     }
+  });
+
+  const STORED = lines('store shade = "red"', "store strength = 0.5");
+  const stored = (head: string, ...rows: string[]) => lines(`${head} {`, "  image {", ...rows.map((row) => `    ${row}`), "  }", "}");
+  const COLOURED = "color = shade";
+  const FADED = stored("override style", "opacity = strength");
+
+  const heldBox = (defines: ReturnType<typeof heldBy>) => (buildDefinesContext(defines)["style"] as Record<string, any>)["box"];
+
+  const playing = (text: string) => {
+    const program = compile(FRAMED + STORED + text + SCENE);
+    expect(program.diagnostics?.[uri] ?? []).toEqual([]);
+    const { vm } = vmBackendUnderTest.create(program.chunks!, fixedHost());
+    vm.run();
+    const saved = vm.toSave("");
+    if (!saved.ok) throw new Error("no save");
+    const { vm: loaded } = vmBackendUnderTest.create(program.chunks!, fixedHost());
+    expect(loaded.loadSave(saved.save).ok).toBe(true);
+    return [vm, loaded].map((story) => {
+      const defines = story.defines();
+      return {
+        held: heldBox(defines)["image"],
+        drawn: mergedStyles(compiledStylesOf(program), declaredStylesOf(defines)!)["box"]!["image"],
+        definition: story.defineOf(["style", "box", "image"]),
+      };
+    });
+  };
+
+  const placed = (picture: string, head: string) => lines(`${head} {`, `  image = ${picture}`, "}");
+  const routes: [string, (picture: string) => string, object][] = [
+    ["an override of a style", (picture) => placed(picture, "define style.box") + stored("override style.box", COLOURED), { color: "red" }],
+    [
+      "an override of a style, over a block of every style",
+      (picture) => FADED + placed(picture, "define style.box") + stored("override style.box", COLOURED),
+      { opacity: 0.5, color: "red" },
+    ],
+    ["a style, over the picture of every style", (picture) => placed(picture, "override style") + stored("define style.box", COLOURED), { color: "red" }],
+    ["a style that inherits", (picture) => placed(picture, "define style.frame") + stored("define style.box as frame", COLOURED), { color: "red" }],
+  ];
+
+  test.each(
+    routes.flatMap(([route, write, image]) =>
+      ['"ui_box:shape.action"', "image.framed", "image.ui_box:shape.action"].flatMap((picture) =>
+        (write(picture).startsWith(FADED) ? [true] : [false, true]).map((isStored) => ({ route, write, image, picture, isStored })),
+      ),
+    ),
+  )("in play, $route, over $picture (stored: $isStored)", ({ write, image, picture, isStored }) => {
+    const text = isStored ? lines(`store pic = ${picture}`) + write("pic") : write(picture);
+    const expected = { held: image, drawn: image, definition: { ok: false, failure: { kind: "notDefined" } } };
+    expect(playing(text)).toEqual([expected, expected]);
+  });
+
+  test("in play, in a block that a style states", () => {
+    const text =
+      lines("define style.frame {", "  label { image = image.framed }", "}") +
+      lines("define style.box as frame {", "  label {", "    image { color = shade }", "  }", "}");
+    const program = compile(FRAMED + STORED + text + SCENE);
+    expect(program.diagnostics?.[uri] ?? []).toEqual([]);
+    const { vm } = vmBackendUnderTest.create(program.chunks!, fixedHost());
+    expect(heldBox(vm.defines())["label"]).toEqual({ image: { color: "red" } });
+    expect(vm.defineOf(["style", "box", "label", "image"]).ok).toBe(false);
+  });
+
+  test("one definition's own reading replaces the picture of the kind's defaults", () => {
+    const program = compile(STORED + stored("define style.box", COLOURED) + SCENE);
+    const defaults = { image: { $type: "image", $name: "paper" } };
+    expect(readRuntimeDefine(heldBy(program), "box", "style", defaults)?.["image"]).toEqual({ color: "red" });
   });
 });

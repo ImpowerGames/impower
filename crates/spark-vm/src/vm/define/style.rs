@@ -81,6 +81,12 @@ fn names_definition(heap: &Heap, properties: &Properties) -> bool {
         .any(|(key, _)| NAMES.contains(&bytes(heap, *key)))
 }
 
+/// Whether `properties` are the name of a definition and nothing else.
+fn only_names_definition(heap: &Heap, properties: &Properties) -> bool {
+    let is_name = |(key, _): &(Value, Property)| NAMES.contains(&bytes(heap, *key));
+    !properties.is_empty() && properties.iter().all(is_name)
+}
+
 /// The properties of `base` with those of `given` over them.
 fn joined(heap: &Heap, base: &Properties, given: &Properties) -> Properties {
     let is_name = |key: Value| bytes(heap, key).starts_with(b"$");
@@ -117,7 +123,7 @@ fn joined(heap: &Heap, base: &Properties, given: &Properties) -> Properties {
 
 /// The block that `own` makes over `above`. One that names a definition is a value, so it replaces what is there, and a block replaces it.
 fn joined_block(heap: &Heap, above: &Properties, own: &Properties) -> Properties {
-    if names_definition(heap, own) || names_definition(heap, above) {
+    if names_definition(heap, own) || only_names_definition(heap, above) {
         own.clone()
     } else {
         joined(heap, above, own)
@@ -320,9 +326,15 @@ impl Story {
                 let value = self.heap.held(table?, key)?;
                 self.heap.as_record(value)
             };
-            let above = record(sources.held, name);
             let own = record(sources.given, *key);
             let literal = record(sources.literals, *key);
+            let names_definition = |table: Option<TableId>| {
+                table.is_some_and(|table| self.heap.only_names_definition(table))
+            };
+            let inherited = record(sources.held, name);
+            let is_replaced = own.or(literal).is_some()
+                && (names_definition(inherited) || names_definition(own));
+            let above = inherited.filter(|_| !is_replaced);
             let source = above.or(own);
             let is_placed = above.zip(sources.held).is_some_and(|(above, held)| {
                 let above = Value::Table(above);

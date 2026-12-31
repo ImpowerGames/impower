@@ -199,7 +199,9 @@ impl Story {
 
     /// Gives `into` what `from` holds and it does not, inside the tables that both hold too. `holder` is the table that the fields of `from` stand in, where `from` is a copy of its stated ones.
     pub(super) fn fill(&mut self, into: TableId, from: TableId, holder: Option<TableId>) {
-        self.fill_within(into, from, holder.unwrap_or(from), &mut Vec::from([into]));
+        let holder = holder.unwrap_or(from);
+        let is_styled = self.heap.is_in_style(holder);
+        self.fill_within(into, from, holder, is_styled, &mut Vec::from([into]));
     }
 
     fn fill_within(
@@ -207,6 +209,7 @@ impl Story {
         into: TableId,
         from: TableId,
         holder: TableId,
+        is_styled: bool,
         active: &mut Vec<TableId>,
     ) {
         for (key, held) in self.heap.own_entries(from) {
@@ -223,8 +226,14 @@ impl Story {
                 self.hold(into, key, value);
                 continue;
             };
+            let names_definition = value
+                .as_table()
+                .is_some_and(|table| self.heap.names_definition(table));
+            if is_styled && names_definition {
+                continue;
+            }
             let own = self.unlinked(given);
-            let joined = self.filled(from, (key, value), own, active);
+            let joined = self.filled(from, (key, value), own, is_styled, active);
             if let Some(joined) = joined {
                 self.writes(into);
                 self.hold(into, key, Value::Table(joined));
@@ -238,6 +247,7 @@ impl Story {
         from: TableId,
         field: (Value, Value),
         own: Value,
+        is_styled: bool,
         active: &mut Vec<TableId>,
     ) -> Option<TableId> {
         let (key, value) = field;
@@ -257,7 +267,7 @@ impl Story {
             let below = story.unlinked(value).as_table().unwrap_or(beneath);
             let filled = story.new_record(record, record, below);
             active.push(record);
-            story.fill_within(filled, below, below, active);
+            story.fill_within(filled, below, below, is_styled, active);
             active.retain(|table| *table != record);
             Some(story.kept_in_place(filled, beneath))
         })
@@ -510,13 +520,20 @@ impl Story {
                 Some(inner) if inner.0.is_empty() => {}
                 Some(inner) => {
                     let own = self.stated_in(target, key, own);
-                    if let (Some(own), Value::Table(stated)) = (self.heap.as_record(own), stated) {
+                    let own = self.cleared_record(own);
+                    if let (Some(own), Value::Table(stated)) = (own, stated) {
                         let left = self.without_cleared(own, stated, &inner);
                         self.set_field(target, key, Value::Table(left));
                     }
                 }
             }
         }
+    }
+
+    /// The record that `value` is where a property of it can be cleared: the name of a picture with options has none.
+    fn cleared_record(&self, value: Value) -> Option<TableId> {
+        let record = self.heap.as_record(value)?;
+        self.heap.as_mergeable(Value::Table(record))
     }
 
     /// A copy of the record `own` without the properties `cleared`. Where it is a list and `given` is none, `given` takes the items that are left.
@@ -528,7 +545,7 @@ impl Story {
                 continue;
             };
             let held = self.heap.held(kept, *key).unwrap_or(Value::Nil);
-            if let Some(held) = self.heap.as_record(held)
+            if let Some(held) = self.cleared_record(held)
                 && let Some(Value::Table(given)) = self.heap.held(given, *key)
             {
                 let left = self.without_cleared(held, given, inner);

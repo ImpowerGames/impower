@@ -85,9 +85,9 @@ const styleSent = (h: UIHarness, name: string, prop: string): unknown[] => {
     .map((m) => m.params.style[prop]);
 };
 
-const open = async (layout: string, writes: readonly string[] = []) => {
+const open = async (layout: string, writes: readonly string[] = [], declared = "") => {
   const h = createHarness(
-    `${DECLARED}
+    `${DECLARED}${declared}
 replace layout main {
   ${layout}
 }
@@ -151,6 +151,17 @@ describe("a picture given to an inline prop is drawn (I-4767)", () => {
   test("a live value draws nothing of a look that a table replaced", async () => {
     const h = await open("panel #background_image={look.bare.art}");
     expect(styleSent(h, "panel", "background_image").map(layersDrawn)).toEqual([[]]);
+  });
+
+  test("a live value draws nothing of a picture that a block of a style replaced", async () => {
+    const sent = async (picture: string) => {
+      const declared = [`store tint = "red"`, `override style { image = ${picture} }`, "define style.sheet {", "  image { color = tint }", "}", ""];
+      const h = await open("panel #background_image={style.sheet.image}", [], declared.join("\n"));
+      return styleSent(h, "panel", "background_image");
+    };
+    const drawn = await sent("image.framed");
+    expect(drawn).toEqual(await sent('"framed"'));
+    expect(drawn.join()).not.toContain("framed.png");
   });
 
   test("a live value draws the picture an override gave a definition that another holds", async () => {
