@@ -126,7 +126,7 @@ const SCRIPT = [
   'define character.mara {\n  name = "MARA"\n  color = "teal"\n  stats {\n    trust = 1\n    deep {\n      more = 2\n    }\n  }\n}\n',
   "define mood {\n  level = 1\n  function up(a)\n    return a + 1\n  end\n}\n",
   LAYOUT,
-  "component button {\n  row {\n    text caption\n  }\n}\n",
+  "component button_view {\n  row {\n    text caption\n  }\n}\n",
   CONTINUED,
 ].join("\n");
 

@@ -85,7 +85,7 @@ text.source.sparkdown [0..302]
  │   ├─ keyword.control.layout.luau [134..140]: "layout"
  │   ├─ punctuation.whitespace.optional.sd [140..141]: " "
  │   └─ meta.embedded.block.luau [141..147]
- │       ├─ entity.name.type.define.luau [141..145]: "list"
+ │       ├─ entity.name.type.define.luau [141..145]: "rows"
  │       ├─ punctuation.whitespace.sd [145..146]: " "
  │       └─ punctuation.definition.template-expression.begin.sd [146..147]: "{"
  ├─ Newline [147..148]: "\n"

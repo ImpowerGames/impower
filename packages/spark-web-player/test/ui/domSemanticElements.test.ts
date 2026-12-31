@@ -55,8 +55,8 @@ describe("dom semantic elements", () => {
   strong "important"
   emphasis "stressed"
   text "<b>bold</b> <i>italic</i> <u>u</u> <s>s</s>"
-  text.code "x = 1"
-  text.kbd "Ctrl"
+  text.sample "x = 1"
+  text.keys "Ctrl"
   kbd "Esc"
   h2 "Heading"
   small "fine print"
@@ -88,7 +88,7 @@ describe("dom semantic elements", () => {
         `<${tag}> should no longer be a builtin tag`,
       ).toBeNull();
     }
-    for (const cls of ["code", "kbd"]) {
+    for (const cls of ["sample", "keys"]) {
       expect(
         h.overlay.querySelector(`.text.${cls}`),
         `expected a .text.${cls}`,
@@ -171,14 +171,14 @@ describe("dom semantic elements", () => {
 
   test("style-class names are NOT promoted to tags (no bogus warning path)", async () => {
     const h = await render(`layout main {
-  text.small "Small print"
+  text.little "Small print"
   nav #child_gap=8 {
     link "Home"
   }
 }
 `);
     expect(h.overlay.querySelector("small")).toBeNull();
-    expect(h.overlay.querySelector(".text.small")?.textContent).toBe(
+    expect(h.overlay.querySelector(".text.little")?.textContent).toBe(
       "Small print",
     );
     expect(h.overlay.querySelector("nav")).toBeNull();
@@ -193,7 +193,7 @@ describe("dom semantic elements", () => {
   quote {
     text "q"
   }
-  text.code "c"
+  text.sample "c"
 }
 `);
     const css = [...h.overlay.querySelectorAll("style")]

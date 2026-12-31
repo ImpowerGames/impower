@@ -75,7 +75,7 @@ const MENU = lineIn(SOURCE, "if open then");
 const FOURTH = lineIn(SOURCE, "The fourth line.");
 
 const SLOTTED = (mark: string) => `layout main {
-  textbox {
+  talkbox {
     speakername${mark} {
       text
     }
@@ -120,7 +120,7 @@ replace layout stage {
   }
 }
 layout main {
-  textbox {
+  talkbox {
     content #kind=dialogue #clear {
       text
     }
@@ -144,7 +144,7 @@ function set_mode(v)
 end
 
 layout main {
-  textbox {
+  talkbox {
     if mode then
       content #kind=dialogue #clear {
         text
@@ -186,7 +186,7 @@ const BRANCHED_INSIDE = BRANCHED.replace(
 );
 
 const SHARED = `layout main {
-  textbox {
+  talkbox {
     speakername.dialogue #clear {
       text
     }
@@ -216,7 +216,7 @@ function set_mode(v)
 end
 
 layout main {
-  textbox {
+  talkbox {
     if mode then
       content.action #kind=title {
         text "Slot:"
@@ -252,8 +252,8 @@ function bump()
 end
 `,
 ).replace(
-  "  textbox {\n    if mode then",
-  `  textbox {
+  "  talkbox {\n    if mode then",
+  `  talkbox {
     badge {
       text "{bump()}"
     }
@@ -269,7 +269,7 @@ function bump()
 end
 
 layout main {
-  textbox {
+  talkbox {
     badge {
       text "{bump()}"
     }
@@ -304,7 +304,7 @@ replace layout stage {
   }
 }
 layout main {
-  textbox {
+  talkbox {
     content #kind=dialogue #clear {
       text
     }
@@ -332,7 +332,7 @@ function set_word(v)
 end
 
 layout main {
-  textbox {
+  talkbox {
     content #kind=dialogue {
       text "Says:"
     }
@@ -349,7 +349,7 @@ end
 const ACTS = lineIn(PERSISTENT, "> Second.");
 
 const PLACEHOLDER = `layout main {
-  textbox {
+  talkbox {
     speakername #clear {
       text
     }
@@ -385,7 +385,7 @@ replace layout stage {
   }
 }
 layout main {
-  textbox {
+  talkbox {
     content #kind=dialogue #clear {
       text
     }
@@ -404,7 +404,7 @@ end
 const IMPLIES = lineIn(IMPLIED, "[[show portrait HAPPY:sad]]");
 
 const OPENS = `layout main {
-  textbox {
+  talkbox {
     content #kind=dialogue #clear {
       text
     }
@@ -467,7 +467,7 @@ layout main {
   badge {
     text "{mode}"
   }
-  textbox {
+  talkbox {
     content #kind=dialogue #clear {
       text
     }
@@ -509,7 +509,7 @@ layout main {
   tally {
     text "{counter.n}"
   }
-  textbox {
+  talkbox {
     content #kind=dialogue #clear {
       text
     }
@@ -528,7 +528,7 @@ const READS = (binding: string) => `layout main {
   badge {
     text "{${binding}}"
   }
-  textbox {
+  talkbox {
     content #kind=dialogue #clear {
       text
     }
@@ -551,7 +551,7 @@ layout main {
   badge {
     text "{count.visits(-> f)}"
   }
-  textbox {
+  talkbox {
     content #kind=dialogue #clear {
       text
     }
@@ -574,7 +574,7 @@ layout main {
   badge {
     text "{${bound}}"
   }
-  textbox {
+  talkbox {
     content #kind=dialogue #clear {
       text
     }
@@ -595,7 +595,7 @@ layout main {
   badge {
     text "{stamp}"
   }
-  textbox {
+  talkbox {
     content #kind=dialogue #clear {
       text
     }
@@ -617,12 +617,12 @@ layout main {
   badge {
     text "{stamp}"
   }
-  choices {
+  options {
     choice.0 #clear {
       text
     }
   }
-  textbox {
+  talkbox {
     content #kind=dialogue #clear {
       text
     }
@@ -652,7 +652,7 @@ const TYPED = `store name = "Zelda"
 
 layout main {
   input #value={name} @input={ }
-  textbox {
+  talkbox {
     content #kind=dialogue #clear {
       text
     }

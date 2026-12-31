@@ -12,7 +12,7 @@ define character.VILLAIN {
 }
 
 layout main {
-  textbox {
+  talkbox {
     speakerinfo {
       speakername #clear {
         text

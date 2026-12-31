@@ -8,7 +8,7 @@ layout hud { slot { settings } }
 
 layout settings {
   column.menu #child_gap=16 {
-    text.title "Settings"
+    text.brand "Settings"
     row { button "Back" @click=go_back; button "Apply" @click=save }
     row.empty {}
     select #value={difficulty} @change={ difficulty = event.value } {
@@ -22,6 +22,6 @@ layout settings {
   end
 }
 
-layout badge { text "New" }
+layout medal { text "New" }
 
 layout base {}

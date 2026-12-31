@@ -1,5 +1,5 @@
 layout main {
-  stage {
+  board {
     backdrop {
       image "black"
     }

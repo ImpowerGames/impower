@@ -34,7 +34,7 @@ replace layout action {
 }
 
 layout display {
-  display #clear { text }
+  content #clear { text }
 }
 
 layout phone {

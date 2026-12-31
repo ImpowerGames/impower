@@ -9,7 +9,7 @@ store kept = function() hits = hits + 1 end
 function own()
   hits = hits + 1
 end
-layout form {
+layout sheet {
   text "Hits: {hits} {#list}"
   button @click=${handler} {
     text "Go"

@@ -236,7 +236,7 @@ describe("AssetModule, after review", () => {
         `component card {\n  card_title "Hi"\n}`,
         `layout hud {\n  score_text {\n    text "Score"\n  }\n}`,
         `layout deck {\n  card()\n}`,
-        `layout badge {\n  text "Badge" #font_family="Fancy"\n}`,
+        `layout medal {\n  text "Badge" #font_family="Fancy"\n}`,
         `scene A\n  Hi.\nend`,
       ].join("\n\n") + "\n",
       0,
@@ -246,7 +246,7 @@ describe("AssetModule, after review", () => {
     const ui = h.game.module.ui;
     expect(ui.getFontNamesForLayout("hud")).toEqual(["Fancy"]);
     expect(ui.getFontNamesForLayout("deck")).toEqual(["Fancy"]);
-    expect(ui.getFontNamesForLayout("badge")).toEqual(["Fancy"]);
+    expect(ui.getFontNamesForLayout("medal")).toEqual(["Fancy"]);
   });
 
   it("never mounts the loading layout after its load ended during the font wait", async () => {

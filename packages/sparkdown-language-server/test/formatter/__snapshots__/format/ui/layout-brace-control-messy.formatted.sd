@@ -13,7 +13,7 @@ layout inventory {
       text "idle"
     end
     for item in items do
-      row.item {
+      row.pack {
         text "{item}"
       }
     else

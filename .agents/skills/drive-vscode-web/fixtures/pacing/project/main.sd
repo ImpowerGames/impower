@@ -65,7 +65,7 @@ replace layout stage {
     image
   }
   cast {
-    template.portrait #clear {
+    template.standing #clear {
       mask.shadow_1
       mask.shadow_2
       mask.shadow_3
