@@ -46,37 +46,41 @@ pub(super) fn takes(heap: &Heap, table: TableId, is_defined: bool, changes: Opti
     }
 }
 
-/// Gives `table`, a definition or an instance, the fields `fields` that it stores. Where they are `later` ones, a stored field that they leave out is one the table holds no longer.
+/// Gives `table`, a definition or an instance, the fields `fields` that it stores. A stored field that they leave out is one the table does not hold.
 pub(super) fn give_stored(
     heap: &mut Heap,
     table: TableId,
     fields: &[(Value, Value)],
-    later: bool,
     is_frozen: bool,
 ) {
-    let mut held = heap.table(table).cloned().unwrap_or_default();
-    if later {
-        for key in heap.stored_fields(table, MOST_ABOVE) {
-            if fields.iter().any(|(own, _)| *own == key) {
-                continue;
-            }
-            if !lists(heap, table, key) {
-                held.remove(key);
-            } else if heap.shadowed(table, key).is_some() {
-                keep_beside(heap, table, key, Value::Nil);
-            }
+    let mut own = Vec::new();
+    for key in heap.stored_fields(table, MOST_ABOVE) {
+        if fields.iter().any(|(own, _)| *own == key) {
+            continue;
+        }
+        if !lists(heap, table, key) {
+            own.push((key, None));
+        } else if heap.shadowed(table, key).is_some() {
+            keep_beside(heap, table, key, Value::Nil);
         }
     }
     for (key, value) in fields {
         if lists(heap, table, *key) {
             keep_beside(heap, table, *key, *value);
         } else {
-            held.remove(*key);
-            held.hold(*key, *value);
+            own.push((*key, Some(*value)));
+        }
+    }
+    let Some(mut held) = heap.loaded_table_mut(table) else {
+        return;
+    };
+    for (key, value) in own {
+        held.remove(key);
+        if let Some(value) = value {
+            held.hold(key, value);
         }
     }
     held.set_frozen(is_frozen);
-    heap.replace_table(table, held);
 }
 
 /// Makes `table` read from `definition` what it does not hold.
@@ -85,9 +89,8 @@ fn derive(heap: &mut Heap, table: TableId, definition: TableId) {
     let mut metatable = Table::new();
     metatable.hold(index, Value::Table(definition));
     let metatable = heap.new_table(metatable);
-    if let Some(mut held) = heap.table(table).cloned() {
+    if let Some(mut held) = heap.loaded_table_mut(table) {
         held.set_metatable(Some(metatable));
-        heap.replace_table(table, held);
     }
 }
 
@@ -142,9 +145,8 @@ pub(super) fn link(heap: &mut Heap, initial: &Initial, table: TableId, above: &A
             from.and_then(|from| block_metatable(heap, from, path))
         }
     };
-    if let Some(mut held) = heap.table(table).cloned() {
+    if let Some(mut held) = heap.loaded_table_mut(table) {
         held.set_metatable(metatable);
-        heap.replace_table(table, held);
     }
 }
 

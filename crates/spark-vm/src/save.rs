@@ -153,13 +153,16 @@ impl Save {
     }
 }
 
+/// How many times as long as a save that was read the longest list is that loading it makes. The heap lists each table with more than a table of the save takes, and a list that is full doubles.
+const GROWTH: usize = 3;
+
 /// What the places that `save` names refer to.
 ///
 /// # Errors
 ///
-/// [`ReadError::Unreadable`] for a save that does not say it, and where there is no memory for what it says, which is never more than the save's own text.
+/// [`ReadError::Unreadable`] for a save that does not say it, and where there is no memory for the largest list that anything it says can grow.
 pub(crate) fn source_of(save: &Save) -> Result<Source, ReadError> {
-    room_for(save.document.size())?;
+    room_for(save.document.size().saturating_mul(GROWTH))?;
     let source = form::read_source(save.document.root());
     source.ok_or(ReadError::Unreadable(read::DAMAGED))
 }

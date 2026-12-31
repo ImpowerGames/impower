@@ -457,3 +457,113 @@ fn a_save_whose_table_is_larger_than_the_machine_holds_is_refused_and_leaves_the
     let written = while_scarce(|| vm.to_save_at(snapshot, "", SaveHistory::Beat));
     assert_eq!(written, Err(SaveAtError::NoMemory));
 }
+
+/// What stands in the place of a part of a save so that one list of it, or of what is made of it, is `length` long.
+fn long_lists(length: usize) -> Vec<(&'static str, String)> {
+    let many = |item: &str| vec![item; length].join(",");
+    let numbered = |item: &dyn Fn(usize) -> String| {
+        let items: Vec<String> = (0..length).map(item).collect();
+        items.join(",")
+    };
+    let frame = r#"{"type":0,"start":0,"height":0,"temps":[{}]}"#;
+    let place = r#"{"st":{"levels":[{"s":0,"at":0,"flow":"start"}]},"a":"start"}"#;
+    let locals = numbered(&|place| format!(r#""x{place}":1"#));
+    let captured = numbered(&|place| {
+        format!(
+            r#"{{"^var":"x{place}","ci":1,"cell":{},"si":0}}"#,
+            place + 1
+        )
+    });
+    let variables = numbered(&|place| format!(r#""{place}":{{"^var":"a","ci":0}}"#));
+    let function = r#"{"is":"closure","obj":{"__closure_fn":{"^symsave":"{\"n\":\"start\"}"},"__closure_upvals":{"obj":{VARIABLES}},"__closure_user_arity":0}}"#;
+    let function = function.replace("VARIABLES", &variables);
+    let stacks = [
+        many("1"),
+        many(r#"{"obj":{}}"#),
+        many(r#"{"^var":"x","ci":1}"#),
+        many(r#"{"tuple":[1]}"#),
+        many(r#"{"is":"userdata","obj":{}}"#),
+        many(r##"{"^runs":"[{\"kind\":\"text\",\"text\":\"x\"}]"}"##),
+        numbered(&|place| format!(r#""^text {place}""#)),
+        numbered(&|place| format!(r#"{{"objid":{},"obj":{{}}}}"#, place + 100)),
+        function,
+    ];
+    let stacks = stacks.map(|values| (r#""evalStack":[]"#, format!(r#""evalStack":[{values}]"#)));
+    let mut long = Vec::from(stacks);
+    long.extend([
+        (
+            r#""decisions":[]"#,
+            format!(r#""decisions":[{}]"#, many(place)),
+        ),
+        (
+            r#""output":[]"#,
+            format!(r#""output":[{}]"#, many(r#""^x""#)),
+        ),
+        (r#""frames":["#, format!(r#""frames":[{},"#, many(frame))),
+        (r#""temps":[{}"#, format!(r#""temps":[{{{locals}}}"#)),
+        (
+            r#""temps":[{}"#,
+            format!(r#""upvalues":[{captured}],"temps":[{{{locals}}}"#),
+        ),
+        (r#""temps":["#, format!(r#""temps":[{},"#, many("{}"))),
+        (
+            r#""listings":["#,
+            format!(r#""listings":[{},"#, many(r#"{"n":1,"windows":[]}"#)),
+        ),
+        (
+            r#""parts":["#,
+            format!(r#""parts":[{}"#, many(r#"{"k":"functions","l":[]}"#)),
+        ),
+        (
+            r#""variablesState":{"#,
+            format!(r#""gone":[{}],"variablesState":{{"#, many(r#""none""#)),
+        ),
+        (
+            r#""variablesState":{"#,
+            format!(
+                r#""variablesState":{{{},"#,
+                numbered(&|place| format!(r#""g{place}":1"#))
+            ),
+        ),
+        (
+            r#""variablesState":{"#,
+            format!(
+                r#""threads":[{}],"variablesState":{{"#,
+                many(&format!(r#"{{"position":{place},"frames":[{frame}]}}"#))
+            ),
+        ),
+        (
+            r#""counts":[]"#,
+            format!(r#""counts":[{}]"#, many(r#"[{"n":"start"},1,0]"#)),
+        ),
+        (
+            r#""turnIdx""#,
+            format!(
+                r#""tables":[{}],"turnIdx""#,
+                many(r#"{"objid":1,"obj":{}}"#)
+            ),
+        ),
+    ]);
+    long
+}
+
+#[test]
+fn a_save_that_makes_any_one_list_longer_than_the_machine_holds_ends_nothing() {
+    let mut vm = story_of_a_string(1);
+    let text = vm.to_save("").unwrap();
+    let mut refused = 0;
+    for length in [1000, 3000, 4250, 6000, 12_000, 25_000, 100_000] {
+        for (from, to) in long_lists(length) {
+            let long = text.replacen(from, &to, 1);
+            assert_ne!(long, text, "{from} is in no save: {text}");
+            let save = Save::parse(&long).unwrap();
+
+            let checked = while_scarce(|| vm.check_save(&save));
+            let loaded = while_scarce(|| vm.load_save(&save));
+
+            refused += usize::from(checked.is_err() && loaded.is_err());
+            vm.reset(None);
+        }
+    }
+    assert!(refused > 40, "{refused}");
+}

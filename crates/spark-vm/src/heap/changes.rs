@@ -67,6 +67,8 @@ pub(super) struct Changes {
     changed_tables: Vec<TableId>,
     tracks_writes: bool,
     tracks_changes: bool,
+    /// Whether what is written is no write of the story's, since a save is being loaded, so that the next snapshot alone hears of it.
+    is_loading: bool,
     /// Whether anything was made or written since the dirty list was last taken.
     written: bool,
     /// Who makes and writes tables now.
@@ -108,14 +110,14 @@ impl Changes {
     /// Notes that a line was joined in the table it is shown from, which the changed set does not hear of.
     pub(super) fn line_wrote_table(&mut self, table: TableId, noted: &mut Noted) {
         self.touched_table(table, noted);
-        if self.tracks_writes && !mem::replace(&mut noted.written, true) {
+        if self.tracks_writes && !self.is_loading && !mem::replace(&mut noted.written, true) {
             self.written_tables.push(table);
         }
     }
 
     /// Notes a write of the host's to a table, which only the changed set hears of.
     pub(super) fn host_wrote_table(&mut self, table: TableId, noted: &mut Noted) {
-        if self.tracks_changes && !mem::replace(&mut noted.changed, true) {
+        if self.tracks_changes && !self.is_loading && !mem::replace(&mut noted.changed, true) {
             self.changed_tables.push(table);
         }
     }
@@ -136,7 +138,7 @@ impl Changes {
     /// Notes a write to a cell.
     pub(super) fn wrote_cell(&mut self, cell: CellId, noted: &mut Noted) {
         self.made_cell(cell, noted);
-        if self.tracks_writes && !mem::replace(&mut noted.written, true) {
+        if self.tracks_writes && !self.is_loading && !mem::replace(&mut noted.written, true) {
             self.written_cells.push(cell);
         }
     }
@@ -159,6 +161,11 @@ impl Changes {
 }
 
 impl Heap {
+    /// Says whether what is written from now on is what a save says. The story writes none of it, so neither the write summary nor the changed set hears of it, and both keep what they had heard of.
+    pub(crate) const fn load(&mut self, is_loading: bool) {
+        self.changes.is_loading = is_loading;
+    }
+
     /// Begins a call of a library function, and gives who made and wrote tables before it, for [`Heap::go_on_as`].
     pub(crate) const fn enter_library(&mut self) -> Maker {
         let next = self.changes.last_call.0.wrapping_add(1);

@@ -47,7 +47,7 @@ fn digits_of(print: Print) -> String {
 }
 
 /// The print that `text` writes as [`digits_of`] does.
-fn print_in(text: &[u8]) -> Option<Print> {
+pub(super) fn print_in(text: &[u8]) -> Option<Print> {
     let word = |digits: &[u8]| {
         let digits = core::str::from_utf8(digits).ok()?;
         let is_word = digits.len() == 8 && digits.bytes().all(|byte| byte.is_ascii_hexdigit());

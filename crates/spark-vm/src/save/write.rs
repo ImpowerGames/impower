@@ -21,12 +21,12 @@ use super::{
     unspelled,
 };
 use crate::heap::{
-    CellId, Heap, IteratorId, NoMemory, StringId, TableId, TableVersionId, UserdataId,
+    CellId, Heap, IteratorId, NoMemory, StringId, TableId, TableVersionId, UserdataId, is_same,
 };
 use crate::heap::{ClosureId, HoldsTables, NativeIterator, Table};
 use crate::native::{
-    CODES_STEP, GMATCH_STEP, IINSTANCES_STEP, INSTANCES_STEP, IPAIRS_STEP, LOOP_STEP, Library,
-    PAIRS_STEP,
+    BuiltinId, CODES_STEP, GMATCH_STEP, IINSTANCES_STEP, INSTANCES_STEP, IPAIRS_STEP, LOOP_STEP,
+    Library, PAIRS_STEP,
 };
 use crate::snapshot::Beat;
 use crate::story_part::{StoryPart, shown_text};
@@ -130,6 +130,23 @@ enum CellState {
     Shared { with: CellId, value: Value },
 }
 
+impl CellState {
+    /// Whether the variable is what `other` says too. Zero and negative zero are two values.
+    fn is_same(self, other: Self) -> bool {
+        match (self, other) {
+            (Self::Closed(own), Self::Closed(other)) => is_same(own, other),
+            (
+                Self::Shared { with, value },
+                Self::Shared {
+                    with: other,
+                    value: held,
+                },
+            ) => with == other && is_same(value, held),
+            _ => self == other,
+        }
+    }
+}
+
 /// A captured variable that was written.
 struct KnownCell {
     id: u64,
@@ -169,6 +186,11 @@ enum Task {
         next: usize,
     },
     CloseClosure(u32),
+    /// The step of an iterator and the values it takes it over.
+    Stepped {
+        step: BuiltinId,
+        state: Vec<Value>,
+    },
     CloseIterator,
     CloseAside,
     CloseMap,
@@ -422,15 +444,13 @@ impl<'story> SaveWriter<'story> {
         before: Option<&Moment<'story>>,
     ) -> Result<(), NoMemory> {
         self.json.open_map()?;
+        let earlier = before.map(held_globals).unwrap_or_default().into_iter();
+        let earlier: BTreeMap<StringId, Value> = earlier.collect();
         for (name, value) in held_globals(moment) {
-            let was = before.and_then(|before| {
-                let mut held = before.globals.iter();
-                held.find(|global| global.name == name)
-                    .and_then(|global| before.global(global))
-            });
+            let was = earlier.get(&name).copied();
             let is_unsaid = before.is_none()
                 && matches!(value, Value::Table(table) if is_the_programs(moment, table) && self.stands_at(moment, table, name));
-            if was != Some(value) && !is_unsaid {
+            if !was.is_some_and(|was| is_same(was, value)) && !is_unsaid {
                 self.json
                     .name(moment.heap.string(name).unwrap_or_default())?;
                 self.value(moment, value)?;
@@ -742,7 +762,7 @@ impl<'story> SaveWriter<'story> {
             let Some(held) = self.cells.get_mut(cell) else {
                 continue;
             };
-            if held.state == state || moment.heap.cell(*cell).is_none() {
+            if held.state.is_same(state) || moment.heap.cell(*cell).is_none() {
                 continue;
             }
             held.state = state;
@@ -856,6 +876,7 @@ impl<'story> SaveWriter<'story> {
                     text(&mut self.json, b"is", b"closure")?;
                     self.json.close_map()?;
                 }
+                Task::Stepped { step, state } => self.stepped(step, state, &mut tasks)?,
                 Task::CloseIterator => {
                     self.json.close_list()?;
                     self.json.close_map()?;
@@ -917,7 +938,7 @@ impl<'story> SaveWriter<'story> {
                 match name {
                     PAIRS_STEP | IPAIRS_STEP | CODES_STEP => {
                         self.json.open_map()?;
-                        self.iterator(moment, name, &[], tasks)
+                        self.iterator(moment, function, &[], tasks)
                     }
                     _ => {
                         self.json.open_map()?;
@@ -1070,8 +1091,7 @@ impl<'story> SaveWriter<'story> {
                 let Some(held) = heap.iterator(iterator) else {
                     return self.json.close_map();
                 };
-                let name = self.story.library.name(held.step()).unwrap_or_default();
-                self.iterator(moment, name, held.state(), tasks)
+                self.iterator(moment, held.step(), held.state(), tasks)
             }
             Object::Userdata(userdata) => {
                 self.json.name(b"obj")?;
@@ -1093,14 +1113,15 @@ impl<'story> SaveWriter<'story> {
         }
     }
 
-    /// Writes an iterator whose step is the library's function `name` over the values `state`, in an object that is open: the fields that the other VM steps through, and then the step and the state themselves.
+    /// Writes an iterator whose step is the library's function `step` over the values `state`, in an object that is open: the fields that the other VM steps through, and then the step and the state themselves.
     fn iterator(
         &mut self,
         moment: &Moment<'story>,
-        name: &str,
+        step: BuiltinId,
         state: &[Value],
         tasks: &mut Vec<Task>,
     ) -> Result<(), NoMemory> {
+        let name = self.story.library.name(step).unwrap_or_default();
         self.json.name(b"obj")?;
         self.json.open_map()?;
         let kind: &[u8] = match name {
@@ -1147,6 +1168,23 @@ impl<'story> SaveWriter<'story> {
         } else {
             text(&mut self.json, b"__builtin_iter_cursor", b"nil")?;
         }
+        let state = gathered(state.iter().copied())?;
+        if let (INSTANCES_STEP | IINSTANCES_STEP, Some(kind)) = (name, state.get(1).copied()) {
+            self.json.name(b"__builtin_iter_state")?;
+            later(tasks, Task::Stepped { step, state })?;
+            return later(tasks, Task::Value(kind));
+        }
+        self.stepped(step, state, tasks)
+    }
+
+    /// Writes the members of an iterator that this VM alone reads, and closes it.
+    fn stepped(
+        &mut self,
+        step: BuiltinId,
+        state: Vec<Value>,
+        tasks: &mut Vec<Task>,
+    ) -> Result<(), NoMemory> {
+        let name = self.story.library.name(step).unwrap_or_default();
         self.json.name(b"__iter_step")?;
         self.string(name.as_bytes())?;
         self.json.name(b"__iter_state")?;
@@ -1157,7 +1195,7 @@ impl<'story> SaveWriter<'story> {
         later(
             tasks,
             Task::List {
-                values: gathered(state.iter().copied())?,
+                values: state,
                 next: 0,
             },
         )
@@ -1563,21 +1601,33 @@ fn places_of(moment: &Moment<'_>, table: TableId) -> Result<Vec<(Value, Value)>,
         .into_iter()
         .flat_map(Table::keyed_places)
     {
-        let is_gone = value.is_nil()
-            && Reached::of(key).is_some_and(|object| {
-                let object = match object {
-                    Reached::Table(table) => Object::Table(table),
-                    Reached::Closure(closure) => Object::Closure(closure),
-                    Reached::Userdata(userdata) => Object::Userdata(userdata),
-                    Reached::Cell(_) => return true,
-                };
-                !is_kept(moment.heap, object)
-            });
+        let is_gone = value.is_nil() && !is_held(moment.heap, key);
         if !host.contains(&key) && !is_gone {
             add(&mut places, (key, value))?;
         }
     }
     Ok(places)
+}
+
+/// Whether the heap still holds what the key `key` is.
+fn is_held(heap: &Heap, key: Value) -> bool {
+    match key {
+        Value::Table(table) => heap.table(table).is_some(),
+        Value::Closure(closure) => heap.closure(closure).is_some(),
+        Value::Userdata(userdata) => heap.userdata(userdata).is_some(),
+        Value::Iterator(iterator) => heap.iterator(iterator).is_some(),
+        Value::Text(text) => heap.text(text).is_some(),
+        Value::Tuple(tuple) => heap.tuple(tuple).is_some(),
+        Value::VarPtr(cell) => heap.cell(cell).is_some(),
+        Value::Nil
+        | Value::Void
+        | Value::Bool(_)
+        | Value::Number(_)
+        | Value::String(_)
+        | Value::Symbol(_)
+        | Value::Builtin(_)
+        | Value::Tag(_) => true,
+    }
 }
 
 /// Whether `table` holds nil of its own under `key`.

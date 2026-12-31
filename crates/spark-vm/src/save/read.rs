@@ -96,6 +96,15 @@ pub(crate) struct ToRead<'save> {
     pub(crate) library_tables: BTreeMap<Vec<u8>, TableId>,
 }
 
+/// How much of what a save names more than once can be read again for each name, beside as many things as the save has bytes. A key of a walk counts as one.
+const SPARE_WORK: usize = 1 << 16;
+
+/// How many keys of a walk a captured variable of a closure counts as, whose text is as many times longer.
+const VARIABLE: usize = 16;
+
+/// How many characters of a searched string that are gone through again count as one key.
+const CHARACTERS: usize = 16;
+
 /// Which beat of a save is loaded.
 pub(crate) struct Plan {
     /// The beat's place in the save.
@@ -163,6 +172,7 @@ pub(crate) struct Reader<'save> {
     /// What each table that was filled in this beat reads from.
     links: Vec<(TableId, Above)>,
     spare_slots: usize,
+    spare_work: usize,
     warnings: Vec<String>,
 }
 
@@ -174,6 +184,7 @@ impl<'save> Reader<'save> {
         to: ToRead<'save>,
         heap: &Heap,
     ) -> Result<Self, ReadError> {
+        let spare_work = save.document.size().saturating_add(SPARE_WORK);
         let save = save.document.root();
         let beats = save.member("beats");
         let written_by = save.member(WRITTEN_BY).and_then(Json::text);
@@ -196,6 +207,7 @@ impl<'save> Reader<'save> {
             fills: Vec::new(),
             links: Vec::new(),
             spare_slots: SPARE_SLOTS,
+            spare_work,
             warnings: Vec::new(),
         };
         reader.index(heap)?;
@@ -368,7 +380,9 @@ impl<'save> Reader<'save> {
         }
         let mut visits = Vec::new();
         for count in items_of(beat, "counts") {
-            visits.extend(self.visits(count)?);
+            if let Some(visited) = self.visits(count)? {
+                add(&mut visits, visited)?;
+            }
         }
         let cells = core::mem::take(&mut self.global_cells);
         let of_globals = cells
@@ -379,7 +393,7 @@ impl<'save> Reader<'save> {
         self.global_cells = cells;
         Ok(LoadedMoment {
             is_whole: beat.member("variablesState").is_some(),
-            beat: self.beat_of(beat),
+            beat: self.beat_of(beat)?,
             turns: turns_of(beat.member("turnIdx")).ok_or_else(damaged)?,
             standing,
             visits,
@@ -390,18 +404,18 @@ impl<'save> Reader<'save> {
     }
 
     /// What the beat's record says of it.
-    fn beat_of(&mut self, beat: Json<'save>) -> Beat {
+    fn beat_of(&mut self, beat: Json<'save>) -> Result<Beat, NoMemory> {
         let flags = beat.member("flags").and_then(Json::whole).unwrap_or(1);
         let decisions = items_of(beat, "decisions").filter_map(|decision| {
             let form = read_form(decision)?;
             Some(self.finder.choice(&form)?.1)
         });
-        Beat {
+        Ok(Beat {
             waited: flags & 1 != 0,
             rewind_floor: flags & 2 != 0,
             decisions_fixed: flags & 4 != 0,
-            decisions: decisions.collect(),
-        }
+            decisions: gathered(decisions)?,
+        })
     }
 
     /// The place that `form` means, or `None` for null.
@@ -609,7 +623,7 @@ impl<'save> Reader<'save> {
             }
             for (list, is_open) in [("upvalues", true), ("borrowedUpvalues", false)] {
                 for variable in items_of(frame, list) {
-                    let cell = self.variable(variable, heap)?;
+                    let cell = self.local_variable(variable, heap)?;
                     let name = variable.member("^var").and_then(Json::text);
                     let name = name.and_then(|name| heap.find(name));
                     let scope = self.scope_of(variable);
@@ -635,7 +649,7 @@ impl<'save> Reader<'save> {
                 }
                 None => None,
             };
-            frames.push(LoadedFrame {
+            let frame = LoadedFrame {
                 is_function,
                 symbol,
                 return_to,
@@ -644,7 +658,8 @@ impl<'save> Reader<'save> {
                 output: start.filter(|_| is_function),
                 closure,
                 scopes,
-            });
+            };
+            add(&mut frames, frame)?;
         }
         let newest = frames.last_mut().ok_or_else(damaged)?;
         newest.at = top;
@@ -663,7 +678,10 @@ impl<'save> Reader<'save> {
         let form = choice.member("target").and_then(read_form);
         let form = form.ok_or_else(damaged)?;
         let (target, address) = self.finder.choice(&form).ok_or_else(damaged)?;
-        let tags = items_of(choice, "tags").map(|tag| tag.text().map(Box::from));
+        let mut tags = Vec::new();
+        for tag in items_of(choice, "tags") {
+            add(&mut tags, tag.text().map(Box::from).ok_or_else(damaged)?)?;
+        }
         let fallback = choice.member("isInvisibleDefault").and_then(Json::bool);
         let parts = match choice.member("runs").and_then(Json::text) {
             Some(runs) => story_text(runs)?,
@@ -679,7 +697,7 @@ impl<'save> Reader<'save> {
             choice: Choice {
                 address,
                 parts,
-                tags: tags.collect::<Option<_>>().ok_or_else(damaged)?,
+                tags,
             },
             fallback: fallback == Some(true),
             target,
@@ -777,7 +795,7 @@ impl<'save> Reader<'save> {
             None => Value::Nil,
         };
         let shared = match changed.next() {
-            Some(with) => Some(self.variable(with, heap)?),
+            Some(with) => Some(self.local_variable(with, heap)?),
             None => None,
         };
         let shared = shared.filter(|with| *with != cell);
@@ -942,20 +960,40 @@ impl<'save> Reader<'save> {
             self.objects.insert(id, object);
             return Ok(object);
         }
-        let empty = Value::Table(heap.new_table(Table::new()));
-        self.objects.insert(id, empty);
-        Ok(empty)
+        let object = match self.found(token, heap).map(|found| found.object) {
+            Some(Reached::Closure(_)) => {
+                let nothing = SymbolRef::new(u32::MAX, self.to.program.generation());
+                let closure = Closure::new(nothing, 0, Vec::new());
+                Value::Closure(heap.new_closure(closure))
+            }
+            Some(Reached::Userdata(_)) => Value::Userdata(heap.new_userdata(Userdata::new(None))),
+            Some(Reached::Table(_) | Reached::Cell(_)) | None => {
+                Value::Table(heap.new_table(Table::new()))
+            }
+        };
+        self.objects.insert(id, object);
+        Ok(object)
     }
 
     /// The object of the program's that `token` says it is, where it says so and the object is one that takes what the token says. A trial finds none, so that it reads all that the save says.
     fn programs(&mut self, token: Json<'save>, heap: &Heap) -> Option<Value> {
+        let found = self.found(token, heap).filter(|_| !self.to.is_trial)?;
+        if found.is_constant {
+            self.constants.insert(found.object);
+        }
+        Some(found.object.value())
+    }
+
+    /// Where the object that `token` says stands among the program's, where one of the same kind does that takes what the token says. In a trial `heap` holds none of the program's objects, so any table takes it.
+    fn found(&self, token: Json<'save>, heap: &Heap) -> Option<Found> {
         let anchor = token.member("anchor")?.text()?;
-        let found = *self.anchors.get(anchor).filter(|_| !self.to.is_trial)?;
+        let found = *self.anchors.get(anchor)?;
         let is_defined = token.member("defself").is_some();
         let changes = token.member("changed").and(token.member("defref"));
         let is_taken = match (found.object, self.kind_of(token)) {
             (Reached::Table(table), Kind::Table) => {
-                token.member("obj").is_none()
+                self.to.is_trial
+                    || token.member("obj").is_none()
                     || linking::takes(heap, table, is_defined, changes.and_then(Json::text))
             }
             (Reached::Closure(_), Kind::Closure)
@@ -966,13 +1004,7 @@ impl<'save> Reader<'save> {
                 _,
             ) => false,
         };
-        if !is_taken {
-            return None;
-        }
-        if found.is_constant {
-            self.constants.insert(found.object);
-        }
-        Some(found.object.value())
+        is_taken.then_some(found)
     }
 
     /// What `token` says an object. A token that only names one says a table.
@@ -1152,18 +1184,20 @@ impl<'save> Reader<'save> {
             .and_then(|id| self.definitions.get(&id).copied())
             .unwrap_or(captured);
         let captured = captured.member("obj").ok_or_else(damaged)?;
-        let mut variables: BTreeMap<usize, Json<'save>> = BTreeMap::new();
+        let mut variables: Vec<(usize, Json<'save>)> = Vec::new();
         for (number, variable) in captured.members() {
             let number = core::str::from_utf8(number).ok();
             let number = number.and_then(|number| number.parse().ok());
-            variables.insert(number.ok_or_else(damaged)?, variable);
+            add(&mut variables, (number.ok_or_else(damaged)?, variable))?;
         }
+        self.spend(variables.len().saturating_mul(VARIABLE))?;
+        variables.sort_by_key(|(number, _)| *number);
         let mut cells = Vec::new();
         for (place, (number, variable)) in variables.into_iter().enumerate() {
             if number != place || variable.member("^var").is_none() {
                 return Err(damaged());
             }
-            cells.push(self.variable(variable, heap)?);
+            add(&mut cells, self.variable(variable, heap)?)?;
         }
         let arity = content.member("__closure_user_arity").and_then(Json::whole);
         let arity = arity.and_then(|arity| u32::try_from(arity).ok());
@@ -1214,7 +1248,9 @@ impl<'save> Reader<'save> {
                 return Err(damaged());
             };
             let mut state = Vec::from([place_table(1, heap)?, Value::Table(kind)]);
-            state.extend(heap.instances_of(kind).into_iter().map(|(name, _)| name));
+            let instances = heap.instances_of(kind);
+            self.spend(instances.len())?;
+            state.extend(instances.into_iter().map(|(name, _)| name));
             let iterator = NativeIterator::new(function, state);
             return Ok(Value::Iterator(heap.new_iterator(iterator)));
         }
@@ -1239,16 +1275,42 @@ impl<'save> Reader<'save> {
             return Err(damaged());
         };
         let subject = heap.string(*subject).unwrap_or_default();
+        self.spend(subject.len() / CHARACTERS)?;
         let passed = bytes_before(subject, cursor_of(content));
         strings.push(place_table(passed, heap)?);
         let iterator = NativeIterator::new(function, strings);
         Ok(Value::Iterator(heap.new_iterator(iterator)))
     }
 
+    /// Counts `work` more things that are read for a name of what the save says elsewhere. A trial alone counts them, since the program's own tables are longer than the save says, and what it takes is loaded.
+    ///
+    /// # Errors
+    ///
+    /// An error where the save names more than any save would.
+    fn spend(&mut self, work: usize) -> Result<(), ReadError> {
+        if self.to.is_trial {
+            self.spare_work = self.spare_work.checked_sub(work).ok_or_else(damaged)?;
+        }
+        Ok(())
+    }
+
     /// The library's function `name`, which takes the steps of an iterator.
     fn step(&self, name: &str) -> Result<BuiltinId, ReadError> {
         let step = self.to.library.find(name.as_bytes());
         step.ok_or_else(damaged)
+    }
+
+    /// The cell of the variable that `token` refers to, which a frame declares. A global is none, and a variable of a constant's is another than the one it says.
+    fn local_variable(&mut self, token: Json<'save>, heap: &mut Heap) -> Result<CellId, ReadError> {
+        if token.member("cell").is_none() && token.member("ci").and_then(Json::whole) <= Some(0) {
+            return Err(damaged());
+        }
+        let cell = self.variable(token, heap)?;
+        Ok(if self.is_constant(Reached::Cell(cell)) {
+            heap.new_cell(Value::Nil)
+        } else {
+            cell
+        })
     }
 
     /// The cell of the variable that `token` refers to.
@@ -1314,7 +1376,7 @@ impl<'save> Reader<'save> {
                 heap.replace_table(table, Table::new());
             }
             let is_frozen = token.member("frz").is_some();
-            linking::give_stored(heap, table, &fields, is_later, is_frozen);
+            linking::give_stored(heap, table, &fields, is_frozen);
             if let Some(of) = of {
                 add(&mut self.links, (table, Above::Instance(of.to_vec())))?;
             }
@@ -1448,7 +1510,7 @@ impl<'save> Reader<'save> {
 
     /// Lets each loop through a table that the other VM was inside go on after the key it had come to. That VM's loop calls an iterator that finds its place by the key. The iterator here holds the keys that are left, so it is made once the table holds them.
     fn resume_loops(
-        &self,
+        &mut self,
         standing: &mut LoadedStanding,
         heap: &mut Heap,
     ) -> Result<(), ReadError> {
@@ -1476,6 +1538,7 @@ impl<'save> Reader<'save> {
             let entries = heap.block_fields(table).into_iter();
             let entries = entries.filter(|(_, value)| !value.is_nil());
             let keys = gathered(entries.map(|(key, _)| key))?;
+            self.spend(keys.len())?;
             let control = control.or_nil();
             let reached = keys.iter().position(|key| *key == control);
             let next = match (control, reached) {

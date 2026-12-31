@@ -475,6 +475,8 @@ Left out are the fields a host wrote, the tables the library is read through, wh
 | A reference to a variable | `{"^var": …, "ci": …, "cell": …}`: its name, the number of the frame it is declared in and the number of its cell. A global has a name and the frame 0 alone |
 | A table | `{"objid": …, "obj": {…}}`, with `mt`, `frz`, `cap` and `bnd` for its metatable, whether it is frozen, the slots of its array part and the border it keeps |
 | A function with captured variables | A table with the fields that the TypeScript VM gives one, and `"is": "closure"` |
+| The table of globals, `_G` | A table with the field `__globals_proxy`, and `"is": "globals"`. What it holds is the globals |
+| A function of the library that takes the steps of `pairs`, `ipairs` or `utf8.codes` | An iterator without a number and without values, since that is what the TypeScript VM's calls give |
 | An iterator | A table with the fields that the TypeScript VM steps, and beside them `__iter_step` and `__iter_state`, the name of the library's function that takes the steps and the values it takes them over, and `"is": "iterator"` |
 | A userdata | A table with the field `__userdata`, and `"is": "userdata"` |
 | An object that the text holds already | `{"objref": …}`, its number |
@@ -505,6 +507,7 @@ What a script writes to a field of a definition that it does not store is no par
 
 - The Rust VM writes a whole number as one and any other number in Luau's digits, where the TypeScript VM can write an `f` after a number that it holds as no whole one. Each VM reads both. Minus zero keeps its sign in the Rust VM's text and is 0 in the other.
 - A string key that could be read as a number or a boolean has a `"` before it in a Rust VM's save. The TypeScript VM reads that as part of the key, so a story that keys one table by a number and by the string of its digits keeps the two apart in the Rust VM alone.
+- A stored field that a definition does not hold any longer has no member in the oldest beat. The Rust VM takes it out of the definition as it loads the beat, from either VM's text, and the TypeScript VM leaves the value that the declarations gave it.
 - `vm`, `is`, `hash`, `unnamed`, `closure`, `globalsTable`, `__iter_step`, `__iter_state`, `paused`, `lineCut` and `heldAddresses` are the Rust VM's.
 - The TypeScript VM writes a global whose value is an instance or a definition that stores no field only where a later beat changed it. The Rust VM leaves out only a definition in the global that it was declared as, so a variable that was given another definition holds it after a load.
 

@@ -181,7 +181,7 @@ impl Heap {
     }
 
     /// Has `table` be what `held` is from now on, frozen or not before, with the fields the host wrote as they are. It is how a table that is being read from a save is given what a later beat says it holds: the next snapshot hears of it, and the write summary and the changed set do not, since the story wrote nothing. `false` when the id names no table the heap holds.
-    pub(crate) fn replace_table(&mut self, table: TableId, held: Table) -> bool {
+    pub(crate) fn replace_table(&mut self, table: TableId, mut held: Table) -> bool {
         let Some(version) = self.own_version(table) else {
             return false;
         };
@@ -189,12 +189,31 @@ impl Heap {
             return false;
         };
         self.changes.touched_table(table, &mut slot.noted);
-        let grown = held.bytes();
-        if let Some(version) = self.versions.get_mut(version.0) {
-            version.state = held;
+        let Some(version) = self.versions.get_mut(version.0) else {
+            return false;
+        };
+        for key in &slot.host {
+            if held.set(*key, version.state.get(*key)).is_err() {
+                return false;
+            }
         }
+        let grown = held.bytes();
+        version.state = held;
         self.owe(grown);
         true
+    }
+
+    /// A table to give what a save says that it holds, frozen or not. The next snapshot hears of the write, and the write summary and the changed set do not. `None` when the id names no table the heap holds.
+    pub(crate) fn loaded_table_mut(&mut self, table: TableId) -> Option<TableMut<'_>> {
+        let version = self.own_version(table)?;
+        let slot = self.tables.get_mut(table.0)?;
+        self.changes.touched_table(table, &mut slot.noted);
+        let held = self.versions.get_mut(version.0)?;
+        Some(TableMut {
+            before: held.state.bytes(),
+            table: &mut held.state,
+            debt: &mut self.debt,
+        })
     }
 
     /// The table that a line is shown from, to join the line in it.

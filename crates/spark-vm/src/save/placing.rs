@@ -7,6 +7,7 @@ use alloc::vec::Vec;
 
 use spark_program::{Address, Chunk, ChunkId, Place, Program, Sequence, SequenceId, SymbolId};
 
+use super::form::print_in;
 use super::json::Json;
 use crate::vm::{
     Anchor, BodyOf, Bound, ChoiceCode, Form, Head, Level, Listing, PartRef, Position, Role, Source,
@@ -137,6 +138,9 @@ impl<'save> Finder<'save> {
         for level in form.member("l")?.items() {
             let mut level = level.items();
             let (block, entry) = (level.next()?.whole()?, level.next()?.index()?);
+            if chunk.is_none() && block != -1 {
+                return None;
+            }
             if let Some(owner) = chunk {
                 let block = owner.blocks().get(usize::try_from(block).ok()?)?;
                 body = Some(block.body);
@@ -144,7 +148,8 @@ impl<'save> Finder<'save> {
             let chunks = self.program.sequence(body?)?.chunks();
             chunk = Some(chunks.get(entry)?);
         }
-        let chunk = chunk?;
+        let print = print_in(form.member("p")?.text()?)?;
+        let chunk = chunk.filter(|chunk| chunk.fingerprint() == print)?;
         let offset = u32::try_from(form.member("o")?.whole()?).ok()?;
         let is_instruction = offset % 2 == 0 && ((offset / 2) as usize) < chunk.code().len();
         is_instruction.then(|| Address::new(chunk.id(), offset))

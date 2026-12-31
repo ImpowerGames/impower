@@ -141,6 +141,21 @@ impl Reached {
     }
 }
 
+impl Reached {
+    /// The objects in a table that no step names: each key that is one, and what stands under a key that no name of a member says.
+    fn unnamed(self, heap: &Heap) -> Vec<Self> {
+        let Self::Table(table) = self else {
+            return Vec::new();
+        };
+        let entries = heap.table(table).into_iter().flat_map(Table::entries);
+        let unnamed = entries.filter(|(key, value)| {
+            key_text(heap, *key).is_none() && !heap.holds_definition(table, *value, *key)
+        });
+        let unnamed = unnamed.flat_map(|(key, value)| [key, value]);
+        unnamed.filter_map(Self::of).collect()
+    }
+}
+
 /// The tables that the notes of the metatable `held` name, each with the step that leads to it.
 fn noted_in(held: &Table) -> Vec<(&'static [u8], TableId)> {
     let role = held.notes().and_then(|notes| notes.role.as_ref());
@@ -223,7 +238,7 @@ impl Initial {
             ..Self::default()
         };
         initial.find_all(heap, is_global);
-        initial.mark_constants();
+        initial.mark_constants(heap, is_global);
         initial
     }
 
@@ -257,20 +272,23 @@ impl Initial {
         }
     }
 
-    /// Marks everything that belongs to a constant.
-    fn mark_constants(&mut self) {
+    /// Marks everything that belongs to a constant, what no path leads to included.
+    fn mark_constants(&mut self, heap: &Heap, is_global: &dyn Fn(CellId) -> bool) {
         let constants = self.globals.iter();
         let constants = constants.filter(|(name, _)| self.constants.contains(name));
         let mut pending: Vec<Reached> = constants.map(|(_, object)| *object).collect();
+        let mut marked = BTreeSet::new();
         while let Some(object) = pending.pop() {
-            let number = self.numbers.get(&object);
-            let Some(spot) = number.and_then(|number| self.spots.get_mut(*number)) else {
+            if !marked.insert(object) {
                 continue;
-            };
-            if !core::mem::replace(&mut spot.is_constant, true) {
-                let leads = spot.leads.iter();
-                pending.extend(leads.filter_map(|(_, to, is_held)| (!is_held).then_some(*to)));
             }
+            let number = self.numbers.get(&object);
+            if let Some(spot) = number.and_then(|number| self.spots.get_mut(*number)) {
+                spot.is_constant = true;
+            }
+            let steps = object.steps(heap, is_global).into_iter();
+            pending.extend(steps.filter_map(|step| (!step.is_held).then_some(step.to)));
+            pending.extend(object.unnamed(heap));
         }
     }
 
@@ -421,6 +439,29 @@ mod tests {
         }
         heap.collect(&());
         assert!(initial.object_at(&path(&["bag"]), &heap).is_none());
+    }
+
+    #[test]
+    fn what_a_constant_holds_under_an_object_and_the_object_itself_are_the_constant_s_too() {
+        let mut heap = Heap::new();
+        let shared = table(&mut heap, &[]);
+        let held = table(&mut heap, &[("shared", shared)]);
+        let key = table(&mut heap, &[]);
+        let limits = table(&mut heap, &[]);
+        let mut entry = heap.table_mut(limits).unwrap();
+        entry.set(Value::Table(key), Value::Table(held)).unwrap();
+        drop(entry);
+        let bag = table(&mut heap, &[("key", key), ("shared", shared)]);
+        let initial = initial(&heap, &[("bag", bag), ("limits", limits)], "limits");
+
+        for (steps, is_constant) in [
+            (&["bag"][..], false),
+            (&["bag", ".key"], true),
+            (&["bag", ".shared"], true),
+        ] {
+            let found = initial.object_at(&path(steps), &heap).unwrap();
+            assert_eq!(found.is_constant, is_constant, "{steps:?}");
+        }
     }
 
     #[test]

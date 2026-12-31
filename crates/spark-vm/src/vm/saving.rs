@@ -25,6 +25,7 @@ use super::frame::{
 };
 use super::globals::{Access, Global, Globals};
 use super::land::blocks_around;
+use super::library::LibraryTables;
 use super::link::Linked;
 use super::output::Line;
 use super::place::{Mark, parse};
@@ -545,8 +546,7 @@ impl Story {
         write_save(&ToWrite {
             program: &self.program,
             library: &self.library,
-            library_tables: self
-                .shared_tables()
+            library_tables: shared_tables(self.library_tables.as_ref(), &self.heap)
                 .into_iter()
                 .map(|(name, table)| (table, name))
                 .collect(),
@@ -586,14 +586,9 @@ impl Story {
     fn check(&self, save: &Save) -> Result<Plan, ReadError> {
         let mut heap = Heap::new();
         let globals_table = heap.new_table(Table::new());
-        let library_tables = self.shared_tables().into_iter().collect::<BTreeMap<_, _>>();
-        let is_named = library_tables.is_empty() && names_shared_tables(save)?;
-        let library_tables = if is_named {
-            let named = self.library_names().into_iter();
-            named.map(|name| (name, globals_table)).collect()
-        } else {
-            library_tables
-        };
+        let library_tables =
+            names_shared_tables(save)?.then(|| LibraryTables::of(&self.library, &mut heap));
+        let library_tables = shared_tables(library_tables.as_ref(), &heap);
         let source = source_of(save)?;
         let to = ToRead {
             program: &self.program,
@@ -602,7 +597,7 @@ impl Story {
             texts: Vec::new(),
             is_trial: true,
             globals_table,
-            library_tables,
+            library_tables: library_tables.into_iter().collect(),
         };
         let mut reader = Reader::new(save, &source, to, &self.heap)?;
         let plan = reader.plan()?;
@@ -643,9 +638,16 @@ impl Story {
             texts: self.texts.iter().copied().flatten().collect(),
             is_trial: false,
             globals_table,
-            library_tables: self.shared_tables().into_iter().collect(),
+            library_tables: shared_tables(self.library_tables.as_ref(), &self.heap)
+                .into_iter()
+                .collect(),
         };
         let mut reader = Reader::new(save, &source, to, &self.heap)?;
+        let plan = reader.plan()?;
+        self.settle_writes();
+        self.settle_written_cells();
+        let before = self.capture(SnapshotKind::Delta);
+        self.heap.load(true);
         for name in reader.named_globals() {
             let name_held = self.heap.find(&name);
             if let Some(slot) = name_held.and_then(|name| self.globals.slot_of(name))
@@ -654,17 +656,15 @@ impl Story {
                 reader.bind_global(&name, cell);
             }
         }
-        let plan = reader.plan()?;
-        self.settle_writes();
-        let before = self.capture(SnapshotKind::Delta);
         let mut beats = Vec::new();
         let read = (0..=plan.beat).try_for_each(|beat| {
             let moment = reader.read(beat, &mut self.heap)?;
             beats.extend(self.become_moment(moment)?);
             Ok(())
         });
+        self.heap.load(false);
+        self.globals.take_written();
         if let Err(error) = read {
-            self.forget_written();
             self.go_back(before);
             beats
                 .iter()
@@ -685,18 +685,11 @@ impl Story {
         for snapshot in held.into_iter().chain([before]) {
             self.snapshots.let_go(snapshot);
         }
-        self.forget_written();
         self.note_gone_back();
         self.let_go_of_freed();
         self.refs.begin_story();
         self.collect_when_wanted();
         Ok((plan, reader.warnings()))
-    }
-
-    /// Forgets what a load wrote, which is no write of the story's.
-    fn forget_written(&mut self) {
-        self.heap.take_written_cells();
-        self.globals.take_written();
     }
 
     /// Makes the story what `moment` says, and captures it, a beat that says all of it as a keyframe, since it owes nothing to the story before it. The answer holds the snapshot, and is `None` for a beat that the program has no place for, whose values the story takes all the same for the beats after it.
@@ -733,11 +726,11 @@ impl Story {
         }
         self.counts.take(moment.turns, moment.visits);
         for (name, held) in moment.globals {
-            let name = self.heap.intern(&name);
+            let name = self.heap.try_intern(&name)?;
             self.globals.give(name, held, &mut self.heap);
         }
         for (name, cell) in moment.global_cells {
-            let name = self.heap.intern(&name);
+            let name = self.heap.try_intern(&name)?;
             self.globals.live_in(name, cell, &mut self.heap);
         }
         self.globals.take_access(moment.access);
@@ -767,46 +760,30 @@ impl Story {
         };
         Ok(Some((self.capture(kind), moment.beat)))
     }
+}
 
-    /// The tables that the library is read through, each with the name that a save gives it, where the story made them.
-    fn shared_tables(&self) -> Vec<(Vec<u8>, TableId)> {
-        let Some(tables) = &self.library_tables else {
-            return Vec::new();
-        };
-        let mut shared = Vec::from([(Vec::new(), tables.names)]);
-        let mut place = 0;
-        while let Some((name, table)) = shared.get(place).cloned() {
-            place += 1;
-            for (key, held) in self.heap.table(table).into_iter().flat_map(Table::entries) {
-                if let (Value::String(key), Value::Table(inside)) = (key, held) {
-                    let key = self.heap.string(key).unwrap_or_default();
-                    let dot: &[u8] = if name.is_empty() { b"" } else { b"." };
-                    shared.push(([&*name, dot, key].concat(), inside));
-                }
+/// The tables `tables` that the library is read through, each with the name that a save gives it. There are none where the story made none.
+fn shared_tables(tables: Option<&LibraryTables>, heap: &Heap) -> Vec<(Vec<u8>, TableId)> {
+    let Some(tables) = tables else {
+        return Vec::new();
+    };
+    let mut shared = Vec::from([(Vec::new(), tables.names)]);
+    let mut place = 0;
+    while let Some((name, table)) = shared.get(place).cloned() {
+        place += 1;
+        for (key, held) in heap.table(table).into_iter().flat_map(Table::entries) {
+            if let (Value::String(key), Value::Table(inside)) = (key, held) {
+                let key = heap.string(key).unwrap_or_default();
+                let dot: &[u8] = if name.is_empty() { b"" } else { b"." };
+                shared.push(([&*name, dot, key].concat(), inside));
             }
         }
-        let strings = tables
-            .strings
-            .map(|table| (STRING_METATABLE.to_vec(), table));
-        shared.extend(strings);
-        shared
     }
-
-    /// The names that [`Story::shared_tables`] gives the library's tables, for a story that has not made them.
-    fn library_names(&self) -> Vec<Vec<u8>> {
-        let functions = self.library.functions();
-        let named = functions.chain(self.library.constants().map(|(name, _)| name));
-        let mut names = Vec::from([Vec::new(), STRING_METATABLE.to_vec()]);
-        for name in named {
-            for (dot, _) in name.match_indices('.') {
-                let namespace = name.as_bytes().get(..dot).unwrap_or_default().to_vec();
-                if !names.contains(&namespace) {
-                    names.push(namespace);
-                }
-            }
-        }
-        names
-    }
+    let strings = tables
+        .strings
+        .map(|table| (STRING_METATABLE.to_vec(), table));
+    shared.extend(strings);
+    shared
 }
 
 /// What says where the positions of a save lie in the program.
@@ -964,7 +941,7 @@ fn call_stack(
             let mut locals = Vec::new();
             locals.try_reserve(scope.len()).ok()?;
             for local in scope {
-                let (name, number) = declared(local.name, heap);
+                let (name, number) = declared(local.name, heap).ok()?;
                 let mut slot = LocalSlot::new(name, number, local.value);
                 let is_copy = local.open.is_none() && !local.borrowed.is_empty();
                 let cell = local
@@ -1018,13 +995,17 @@ fn called_from(program: &Program, return_to: Position) -> Option<Address> {
 }
 
 /// The local that a declaration under the name `written` declares: its name, and which of the name's declarations it is.
-fn declared(written: StringId, heap: &mut Heap) -> (StringId, u32) {
+///
+/// # Errors
+///
+/// [`NoMemory`] where there is none for the name.
+fn declared(written: StringId, heap: &mut Heap) -> Result<(StringId, u32), NoMemory> {
     let placed = parse(heap.string(written).unwrap_or_default());
     if let Mark::Deepest(number) = placed.mark {
         let name = placed.path();
-        (heap.intern(&name), number)
+        Ok((heap.try_intern(&name)?, number))
     } else {
-        (written, 0)
+        Ok((written, 0))
     }
 }
 
