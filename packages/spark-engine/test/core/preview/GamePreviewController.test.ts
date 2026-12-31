@@ -203,6 +203,17 @@ describe("a beat played in the preview", () => {
     ]);
   });
 
+  test("counts as shown once it has played, and a still at once", async () => {
+    let shown = 0;
+    const { preview, finishPlay } = previewOf({ host: { previewShown: () => void (shown += 1) } });
+    await preview.preview("main.sd", 3);
+    expect(shown).toBe(1);
+    await preview.preview("main.sd", 3, undefined, undefined, { playId: 7 });
+    expect(shown).toBe(1);
+    finishPlay();
+    expect(shown).toBe(2);
+  });
+
   test("is ended by a newer preview", async () => {
     const { preview, calls } = previewOf();
     await preview.preview("main.sd", 3, undefined, undefined, { playId: 7 });

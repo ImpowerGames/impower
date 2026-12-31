@@ -359,11 +359,11 @@ export class AssetPinCoordinator {
     });
   }
 
-  prepareBeat(instructions: Instructions): number | null {
+  prepareBeat(instructions: Instructions, playing = false): number | null {
     if (this._host.silent) {
       return null;
     }
-    const names = this._resolver.imageNamesOf(instructions, this._host.timed);
+    const names = this._resolver.imageNamesOf(instructions, this._host.timed, playing);
     const items = this._resolver.resolveImageItems(names);
     if (items.length === 0) {
       this.releaseAbandoned();

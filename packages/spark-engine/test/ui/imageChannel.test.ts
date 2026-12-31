@@ -366,6 +366,20 @@ describe("pictures cleared from the screen", () => {
     expect(t.images.clearedStyleShows).toBeUndefined();
   });
 
+  test("a played beat brings back the picture it replaces, and no picture it leaves alone", async () => {
+    const t = channelOf({ backdrop: ["a"], portrait: ["b"] });
+    await t.images.write("backdrop", [show("sky")], true);
+    await t.images.write("portrait", [show("sea")], true);
+    await t.images.clearTransient(["backdrop", "portrait"]);
+    const beat = { image: { portrait: [show("sky")] } };
+    expect(t.images.clearedNames(beat)).toEqual([]);
+    expect(t.images.clearedNames(beat, true)).toEqual(["sea"]);
+    t.requests.length = 0;
+    await t.images.restoreCleared(beat, true);
+    expect(drawn(t.requests)).toEqual([["portrait", ["show sea"], undefined]]);
+    expect(Object.keys(t.store.state.image!)).toEqual(["portrait"]);
+  });
+
   test("a forgotten clear brings nothing back", async () => {
     const t = channelOf({ backdrop: ["a"] });
     await t.images.write("backdrop", [show("sky")], true);

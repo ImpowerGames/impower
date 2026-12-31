@@ -195,8 +195,8 @@ export class AssetModule extends Module<
     this._pins.releaseAbandonedGates();
   }
 
-  prepareBeat(instructions: Instructions): number | null {
-    return this._pins.prepareBeat(instructions);
+  prepareBeat(instructions: Instructions, playing = false): number | null {
+    return this._pins.prepareBeat(instructions, playing);
   }
 
   prepareLayout(name: string, showing?: string): Promise<void> | undefined {
