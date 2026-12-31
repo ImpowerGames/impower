@@ -1,6 +1,6 @@
 //! Saves over the programs of the corpus that the VM plays, one in fifteen of them: a story that is loaded plays on as the story that was saved.
 //!
-//! Each story is played in steps that stop inside its lines and between them. Before each step a snapshot is captured, and a save is written of it. Each save is then loaded into a story of its own, which has to stand where the saved one stood and to do in its next steps what that one did. A step that read something no save holds, as the identity that a table is written as is, may answer otherwise, so its result is not compared. Neither is the instruction that was executed last, which a loaded story does not know. The programs that change what no save holds are left out by name.
+//! Each story is played in steps that stop inside its lines and between them. Before each step a snapshot is captured, and a save is written of it. The save is loaded at once where it was written, which has to give the state the story was in, as its digest tells, and the snapshot is restored. Each save is then loaded into a story of its own, which has to stand where the saved one stood and to do in its next steps what that one did. A step that read something no save holds, as the identity that a table is written as is, may answer otherwise, so its result is not compared. Neither is the instruction that was executed last, which a loaded story does not know. The programs that change what no save holds are left out by name, and so are those whose state alone a load says otherwise, of the comparison of states.
 
 #![cfg(test)]
 
@@ -11,7 +11,8 @@ use alloc::sync::Arc;
 use spark_corpus::{Area, CorpusHost, areas, program};
 use spark_program::{Address, Program};
 use spark_vm::{
-    RunOptions, RunResult, Save, SaveHistory, SnapshotKind, Standing, Status, Stop, Vm, VmOptions,
+    Placement, RunOptions, RunResult, Save, SaveHistory, SnapshotKind, Standing, Status, Stop, Vm,
+    VmOptions,
 };
 
 /// How many steps a story is played for.
@@ -45,6 +46,21 @@ const LOSE_WHAT_NO_SAVE_HOLDS: [&str; 20] = [
     "partly-written-blocks-4467/reads-the-kind-s-field-after-the-scene-changes-it",
     "partly-written-blocks-4467/that-a-definition-writes-reads-the-other-fields-as-they-are-now-5361e850",
     "partly-written-blocks-4467/that-an-override-writes-reads-the-other-fields-as-they-are-now-ad4e9fb3",
+];
+
+/// The programs that play on alike after a load, and whose state a load says otherwise. Most write a field of an instance or a definition that it does not store, and do not read it again. Two hold the numbers that an override takes away, which a load notes in the order of their places, and one has the same results twice on the stack, which a load gives each a place of its own. No script can tell those three.
+const STAND_OTHERWISE: [&str; 11] = [
+    "new-without-init-4448/a-table-a-function-returns",
+    "new-without-init-4448/an-init-gets-a-made-object-it-is-given",
+    "new-without-init-4448/false",
+    "nil-in-override-4299/and-what-a-scene-writes-there-counts-like-any-other-value",
+    "nil-in-override-4299/the-items-after-a-gap-3",
+    "nil-in-override-4299/the-numbers-beside-a-name-4",
+    "partly-written-blocks-4467/is-a-copy-of-a-variable-s-table-when-an-override-writes-a-constant",
+    "partly-written-blocks-4467/is-a-copy-with-the-kind-s-fields-over-a-block-that-the-definition-writes",
+    "partly-written-blocks-4467/with-numbered-items-is-as-long-as-its-own-and-the-kind-s-items-together",
+    "program-call-arguments/indexes-the-instance-new-builds",
+    "stdlib-batch-2/integer-inputs-return-0-at-the-lattice-corners",
 ];
 
 /// What a step did, and where it left the story.
@@ -112,6 +128,15 @@ fn plays_on_from_every_save(packed: &[u8], case: &str) -> bool {
         let snapshot = vm.capture(SnapshotKind::Delta);
         let save = vm.to_save_at(snapshot, "", SaveHistory::History);
         saves.push(save.unwrap());
+        if vm.standing().at.is_some() {
+            let state = vm.snapshot_digest(snapshot);
+            vm.load_save(&Save::parse(&saves[step]).unwrap()).unwrap();
+            let loaded = vm.capture(SnapshotKind::Delta);
+            let same = vm.snapshot_digest(loaded) == state;
+            let same = same || STAND_OTHERWISE.contains(&case);
+            assert!(same, "{case}, save {step}, another state: {}", saves[step]);
+            vm.restore(snapshot, Placement::Exact).unwrap();
+        }
         first.push(take_step(&mut vm, step));
     }
     let (mut loaded, _) = vm.sibling(CorpusHost::new(), options);

@@ -25,6 +25,7 @@ use super::frame::{
 };
 use super::globals::{Access, Global, Globals};
 use super::land::blocks_around;
+use super::link::Linked;
 use super::output::Line;
 use super::place::{Mark, parse};
 use super::random::Random;
@@ -598,6 +599,7 @@ impl Story {
             program: &self.program,
             library: &self.library,
             initial: &self.initial,
+            texts: Vec::new(),
             is_trial: true,
             globals_table,
             library_tables,
@@ -607,10 +609,17 @@ impl Story {
         for beat in 0..=plan.beat {
             let moment = reader.read(beat, &mut heap)?;
             if let Some(standing) = moment.standing {
-                stand(standing, &self.program, self.beside(), &mut heap)?;
+                stand(standing, self.places(), self.beside(), &mut heap)?;
             }
         }
         Ok(plan)
+    }
+
+    fn places(&self) -> Places<'_> {
+        Places {
+            program: &self.program,
+            linked: &self.linked,
+        }
     }
 
     /// What a story that loads a save goes on having of the program's: what its declarations left, and the definitions that wait for another.
@@ -631,6 +640,7 @@ impl Story {
             program: &program,
             library: &library,
             initial: &initial,
+            texts: self.texts.iter().copied().flatten().collect(),
             is_trial: false,
             globals_table,
             library_tables: self.shared_tables().into_iter().collect(),
@@ -689,18 +699,28 @@ impl Story {
         self.globals.take_written();
     }
 
-    /// Makes the story what `moment` says, and captures it. The answer holds the snapshot, and is `None` for a beat that the program has no place for, whose values the story takes all the same for the beats after it.
+    /// Makes the story what `moment` says, and captures it, a beat that says all of it as a keyframe, since it owes nothing to the story before it. The answer holds the snapshot, and is `None` for a beat that the program has no place for, whose values the story takes all the same for the beats after it.
     fn become_moment(
         &mut self,
         moment: LoadedMoment,
     ) -> Result<Option<(SnapshotId, Beat)>, ReadError> {
         let standing = moment.standing;
         let beside = self.beside();
-        let standing = standing.map(|held| stand(held, &self.program, beside, &mut self.heap));
+        let places = Places {
+            program: &self.program,
+            linked: &self.linked,
+        };
+        let standing = standing.map(|held| stand(held, places, beside, &mut self.heap));
         let place = standing.transpose()?;
         self.end_threads();
         if moment.is_whole {
             self.counts.forget();
+            let initial = self.initial.names();
+            let initial = initial.filter_map(|name| self.heap.find(name));
+            let initial = initial.filter_map(|name| self.globals.slot_of(name));
+            let last = initial.map(|slot| slot.index().saturating_add(1)).max();
+            let count = self.linked.globals().len().max(last.unwrap_or(0));
+            self.globals.keep_first(count);
             for name in self.globals.names() {
                 let bytes = self.heap.string(name).unwrap_or_default();
                 if !self.initial.is_constant(bytes) {
@@ -740,7 +760,12 @@ impl Story {
         if self.position.is_none() {
             self.open_menu();
         }
-        Ok(Some((self.capture(SnapshotKind::Delta), moment.beat)))
+        let kind = if moment.is_whole {
+            SnapshotKind::Keyframe
+        } else {
+            SnapshotKind::Delta
+        };
+        Ok(Some((self.capture(kind), moment.beat)))
     }
 
     /// The tables that the library is read through, each with the name that a save gives it, where the story made them.
@@ -784,6 +809,24 @@ impl Story {
     }
 }
 
+/// What says where the positions of a save lie in the program.
+#[derive(Clone, Copy)]
+struct Places<'story> {
+    program: &'story Program,
+    linked: &'story Linked,
+}
+
+impl Places<'_> {
+    /// Whether `frame`, which stands at `at`, is a function's that still binds its arguments. The code that does stands in the statement that writes the function, so the blocks around that are not the call's.
+    fn binds(&self, frame: &LoadedFrame, at: Position) -> bool {
+        let entry = frame.symbol.and_then(|symbol| self.linked.target(symbol));
+        entry.is_some_and(|entry| {
+            let entry = entry.position;
+            frame.is_function && (entry.sequence(), entry.entry()) == (at.sequence(), at.entry())
+        })
+    }
+}
+
 /// Where a story stands that stood as `standing` says, whose objects are in `heap`, and that has beside it what [`Story::beside`] gives.
 ///
 /// # Errors
@@ -791,7 +834,7 @@ impl Story {
 /// An error where the save holds more call frames or scopes than a story can.
 fn stand(
     standing: LoadedStanding,
-    program: &Program,
+    places: Places<'_>,
     (initial, definitions): (Arc<Initial>, WaitingDefinitions),
     heap: &mut Heap,
 ) -> Result<Place, ReadError> {
@@ -801,10 +844,10 @@ fn stand(
     let mut stacks = Vec::new();
     let mut resumes = Vec::new();
     for thread in standing.threads {
-        stacks.push(call_stack(thread.frames, depth, program, heap).ok_or_else(deep)?);
+        stacks.push(call_stack(thread.frames, depth, places, heap).ok_or_else(deep)?);
         resumes.push(thread.resume);
     }
-    let (frames, own) = call_stack(standing.frames, depth, program, heap).ok_or_else(deep)?;
+    let (frames, own) = call_stack(standing.frames, depth, places, heap).ok_or_else(deep)?;
     let mut above = &own;
     let mut links = Vec::new();
     for (_, variables) in stacks.iter().rev() {
@@ -822,8 +865,7 @@ fn stand(
     });
     let mut offers = Vec::new();
     for offer in standing.offers {
-        let (frames, variables) =
-            call_stack(offer.frames, depth, program, heap).ok_or_else(deep)?;
+        let (frames, variables) = call_stack(offer.frames, depth, places, heap).ok_or_else(deep)?;
         offers.push(offered(
             offer.choice,
             offer.fallback,
@@ -899,7 +941,7 @@ fn offered(
 fn call_stack(
     held: Vec<LoadedFrame>,
     depth: usize,
-    program: &Program,
+    places: Places<'_>,
     heap: &mut Heap,
 ) -> Option<(Frames, Vec<Variable>)> {
     let scopes: usize = held.iter().map(|frame| frame.scopes.len()).sum();
@@ -915,6 +957,8 @@ fn call_stack(
             (_, true) => FrameKind::Function,
             (_, false) => FrameKind::Tunnel,
         };
+        let blocks = frame.at.filter(|at| !places.binds(&frame, *at));
+        let blocks = blocks.map(|at| blocks_around(places.program, at.sequence()));
         let mut scopes = Vec::with_capacity(frame.scopes.len());
         for scope in frame.scopes {
             let mut locals = Vec::new();
@@ -946,14 +990,15 @@ fn call_stack(
             }
             scopes.push(locals);
         }
-        let blocks = frame.at.map(|at| blocks_around(program, at.sequence()));
         let mut entered = Frame::new(
             kind,
             frame.symbol,
             frame.return_to,
             frame.stack.min(depth),
             frame.output,
-            frame.return_to.and_then(|to| called_from(program, to)),
+            frame
+                .return_to
+                .and_then(|to| called_from(places.program, to)),
         );
         entered.closure = frame.closure;
         parts.push(FrameParts {

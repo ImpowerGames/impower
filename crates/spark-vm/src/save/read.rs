@@ -14,12 +14,12 @@ use spark_program::{Address, Program, SymbolId};
 use super::form::{binding_text, read_form, read_symbol};
 use super::initial::{Found, Initial, Path, Reached};
 use super::json::{Document, Json, JsonError};
-use super::linking::{self, Above};
+use super::linking::{self, Above, Without};
 use super::placing::Finder;
 use super::{RUST_VM, STRING_MARK, Save, WRITTEN_BY, add, gathered, unspelled};
 use crate::heap::{
     CellId, Closure, ClosureId, Heap, HoldsTables, IteratorId, NativeIterator, NoMemory, SetError,
-    Table, TableId, Userdata, room_for,
+    Table, TableId, TextId, Userdata, room_for,
 };
 use crate::native::{
     BuiltinId, CODES_STEP, GMATCH_STEP, IINSTANCES_STEP, INSTANCES_STEP, IPAIRS_STEP, LOOP_STEP,
@@ -86,6 +86,8 @@ pub(crate) struct ToRead<'save> {
     pub(crate) library: &'save Library,
     /// What its declarations left.
     pub(crate) initial: &'save Initial,
+    /// The story texts of its instructions, none of them in a trial.
+    pub(crate) texts: Vec<TextId>,
     /// Whether the save is read only to say that it can be, into a heap that is not the story's.
     pub(crate) is_trial: bool,
     /// The table of globals that the loaded story reads its globals through.
@@ -840,7 +842,12 @@ impl<'save> Reader<'save> {
         }
         if let Some(runs) = token.member("^runs") {
             let parts = story_text(runs.text().ok_or_else(damaged)?)?;
-            return Ok(Value::Text(heap.try_new_text(parts)?));
+            let mut own = self.to.texts.iter();
+            let own = own.find(|text| heap.text(**text) == Some(&parts));
+            return Ok(Value::Text(match own {
+                Some(text) => *text,
+                None => heap.try_new_text(parts)?,
+            }));
         }
         if let Some(form) = token.member("^symsave") {
             return self.symbol(form.text().ok_or_else(damaged)?);
@@ -1309,12 +1316,13 @@ impl<'save> Reader<'save> {
             return Ok(());
         }
         let held = self.table(token, heap)?;
-        let mut is_ended = false;
+        let mut without = Without::Block;
         if let (Some(of), Some(stated)) = (of, stated) {
             let mut paths = Vec::new();
             for path in stated.items() {
                 add(&mut paths, self.keys(path.items(), heap)?)?;
             }
+            without = Without::Link;
             let above = Above::Changed(of.to_vec(), paths);
             add(&mut self.links, (table, above))?;
         } else if let Some(within) = token.member("within") {
@@ -1322,13 +1330,14 @@ impl<'save> Reader<'save> {
             match names.next() {
                 Some(from) => {
                     let from = from.text().ok_or_else(damaged)?.to_vec();
+                    without = Without::Link;
                     let above = Above::Block(from, self.keys(names, heap)?);
                     add(&mut self.links, (table, above))?;
                 }
-                None => is_ended = true,
+                None => without = Without::Any,
             }
         }
-        linking::put(heap, table, held, is_ended);
+        linking::put(heap, table, held, without);
         Ok(())
     }
 

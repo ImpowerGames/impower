@@ -81,7 +81,7 @@ pub(super) fn origin_of(
 }
 
 /// The way to each field that the table of changes `changes` lists.
-fn stated_in(tables: &impl HoldsTables, changes: TableId) -> Vec<Vec<Value>> {
+pub(super) fn stated_in(tables: &impl HoldsTables, changes: TableId) -> Vec<Vec<Value>> {
     struct Level {
         changes: TableId,
         key: Option<Value>,

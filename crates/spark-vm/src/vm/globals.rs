@@ -495,7 +495,7 @@ impl Globals {
     }
 
     /// Drops every slot past the first `count`.
-    fn keep_first(&mut self, count: usize) {
+    pub(super) fn keep_first(&mut self, count: usize) {
         for dropped in self.slots.drain(count.min(self.slots.len())..) {
             self.by_name.remove(&dropped.name);
         }

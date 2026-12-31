@@ -520,6 +520,8 @@ A load reads the save twice: once into a heap of its own, which says whether eve
 
 What a program's declarations made keeps its identity over a load, as the TypeScript VM's tables do: a definition's fields that it does not store hold what they held in the story that loads the save.
 
+A load puts the story somewhere else and assigns nothing, so the writes a caller drains are those that were made before it. The text gives the globals in the order in which they were first assigned, and a loaded story keeps that order. The verdicts that wait stay as they are over a load, and so do they where the load takes the choice of a menu again, which no verdict decides.
+
 `to_save` returns the text alone. The `watched` list of `docs/engine/vm-surface.md` is empty until I-3050 brings watches.
 
 ### Search and write tracking
@@ -653,7 +655,7 @@ One more test of `spark-corpus` is the VM's. `tests/reckless.rs` gives the VM co
 
 `tests/going_back.rs` holds snapshots to every kind of state a story has. It plays one in three programs of the corpus in steps that stop inside lines and between them, takes a snapshot before each step, goes back to them out of order and takes the same steps again, and each has to do what it did the first time.
 
-`tests/loading.rs` holds saves to the same. It plays one program in fifteen in such steps, writes a save of the snapshot before each, and loads each save into a story of its own, which has to stand where the saved one stood and to do in its next steps what that one did. `tests/hostile_saves.rs` cuts saves short, changes bits of them and gives the reader text that `proptest` makes up from the shapes of a save. Each is refused with an error or loaded, and a story that was refused stands as it stood.
+`tests/loading.rs` holds saves to the same. It plays one program in fifteen in such steps, writes a save of the snapshot before each, and loads each save into a story of its own, which has to stand where the saved one stood and to do in its next steps what that one did. It loads each save at the place it was written too, where the state has to have the digest that the snapshot has. What a save holds in neither VM is a field that a definition or an instance does not store and what a script does to a definition's metatable, so the programs that change those are named in the test and left out. `tests/hostile_saves.rs` cuts saves short, changes bits of them and gives the reader text that `proptest` makes up from the shapes of a save. Each is refused with an error or loaded, and a story that was refused stands as it stood.
 
 `packages/sparkdown/test/rust-vm/savesAcross.test.ts` holds the two VMs to each other through the wasm build. It plays each save case that the ratchet lists name with each VM loading what the other wrote, and holds every record to the case's. Then it loads each save that was written on the way, by either VM, into a new story of each, and holds the four stories to one another as they play on.
 

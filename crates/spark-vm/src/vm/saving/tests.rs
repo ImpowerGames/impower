@@ -1,5 +1,6 @@
 //! What a save of a story keeps of it, shown by loading the save into another VM of the same program.
 
+use alloc::boxed::Box;
 use alloc::string::{String, ToString};
 use alloc::vec;
 use alloc::vec::Vec;
@@ -7,10 +8,12 @@ use alloc::vec::Vec;
 use spark_corpus::{Code, Packed, Statement};
 
 use super::{LoadError, WriteSaveError};
+use crate::debug::VariableScope;
 use crate::fixture::{Silent, library, number, run, vm_with};
-use crate::heap::{Closure, NativeIterator, Table, TableId, Userdata};
+use crate::heap::{Closure, NativeIterator, Table, TableId, Tracking, Userdata};
 use crate::native::{Builtin, LOOP_STEP, Library, NativeContext, NativeFault};
 use crate::save::Save;
+use crate::search::WriteSummary;
 use crate::snapshot::{History, Placement, SaveHistory, SnapshotKind};
 use crate::value::Value;
 use crate::vm::{RunOptions, Status, Stop, Vm, VmOptions};
@@ -488,4 +491,50 @@ fn a_save_of_another_program_is_refused_and_the_story_stands_as_it_stood() {
         "The save cannot be placed in this program: in 'start', no beat it holds can be placed."
     );
     assert!(matches!(run(&mut vm), Stop::Beat { .. }));
+}
+
+#[test]
+fn a_loaded_story_lists_its_globals_in_the_order_they_were_assigned() {
+    let mut vm = story();
+    give(&mut vm, "u", Value::Number(1.0));
+    give(&mut vm, "t", Value::Number(2.0));
+    let names = |vm: &mut Vm<Silent>| {
+        let variables = vm.variables(VariableScope::Globals).into_iter();
+        variables
+            .map(|variable| variable.name)
+            .collect::<Vec<Box<[u8]>>>()
+    };
+    let listed = names(&mut vm);
+
+    let mut other = again(&mut vm);
+
+    assert_eq!(listed, [&b"u"[..], b"t"].map(Box::from));
+    assert_eq!(names(&mut other), listed);
+    let text = vm.to_save("").unwrap();
+    give(&mut other, "t", Value::Nil);
+    loaded_into(&text, &mut other);
+    assert_eq!(names(&mut other), listed);
+}
+
+#[test]
+fn loading_a_save_is_no_write_of_the_story_s_and_leaves_the_state_that_was_saved() {
+    let mut vm = begun();
+    let table = vm.story.heap.new_table(Table::new());
+    give(&mut vm, "t", Value::Table(table));
+    let kept = vm.capture(SnapshotKind::Keyframe);
+    let state = vm.snapshot_digest(kept);
+    let text = vm.to_save("").unwrap();
+    give(&mut vm, "u", Value::Number(3.0));
+    run(&mut vm);
+    let played = vm.capture(SnapshotKind::Delta);
+    assert_ne!(vm.snapshot_digest(played), state);
+    vm.track_writes(Tracking::On);
+
+    loaded_into(&text, &mut vm);
+
+    assert_eq!(vm.take_write_summary(), WriteSummary::default());
+    let loaded = vm.capture(SnapshotKind::Delta);
+    assert_eq!(vm.snapshot_digest(loaded), state);
+    give(&mut vm, "u", Value::Number(4.0));
+    assert_eq!(vm.take_write_summary().globals, [Box::from(&b"u"[..])]);
 }
