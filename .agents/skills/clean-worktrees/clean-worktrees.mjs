@@ -21,6 +21,10 @@ import { showRecords } from "./after-merge-records.mjs";
 import { lockApply, runningApply } from "./apply-lock.mjs";
 import { FETCH_SHARE_MS, limitRun } from "./run-limit.mjs";
 import { isWhole, killedTreeView, writtenSince } from "./killed-removal.mjs";
+import { scanTree } from "./tree-scan.mjs";
+import { JOB_SIZES_MS, KEPT_SIZES_MS, measureTree, sizeReader } from "./kept-sizes.mjs";
+
+export { scanTree };
 
 const norm = (p) => {
   const r = path.resolve(p);
@@ -42,59 +46,6 @@ export function pidAlive(pid, kill = process.kill) {
   } catch (err) {
     return err?.code === "EPERM";
   }
-}
-
-const BATCH = 32;
-export async function scanTree(dir, { sizes = true, stop = () => false } = {}) {
-  const goOn = () => {
-    if (stop()) throw new Error("the scan was stopped before it ended");
-  };
-  const dirs = [dir];
-  const files = [];
-  const linkPaths = [];
-  const unreadable = [];
-  const repos = [];
-  const stores = [];
-  while (dirs.length) {
-    goOn();
-    const batch = dirs.splice(0, BATCH);
-    const lists = await Promise.all(batch.map((d) => fs.promises.readdir(d, { withFileTypes: true }).catch((err) => err)));
-    lists.forEach((items, i) => {
-      if (!Array.isArray(items)) {
-        unreadable.push(`${batch[i]}: ${items.code ?? items.message}`);
-        return;
-      }
-      const names = new Set(items.map((it) => it.name.toLowerCase()));
-      if (["head", "objects", "refs"].every((name) => names.has(name))) stores.push(batch[i]);
-      for (const it of items) {
-        const p = path.join(batch[i], it.name);
-        if (it.name.toLowerCase() === ".git" && batch[i] !== dir) repos.push(batch[i]);
-        if (it.isSymbolicLink()) linkPaths.push(p);
-        else if (it.isDirectory()) dirs.push(p);
-        else if (sizes && it.isFile()) files.push(p);
-      }
-    });
-  }
-  let bytes = sizes ? 0 : null;
-  let newestMs = null;
-  for (let i = 0; i < files.length; i += BATCH) {
-    const stats = await Promise.all(files.slice(i, i + BATCH).map((f) => fs.promises.lstat(f).catch(() => null)));
-    for (const s of stats) if (s) {
-      bytes += s.size;
-      newestMs = Math.max(newestMs ?? s.mtimeMs, s.mtimeMs);
-    }
-  }
-  const links = [];
-  for (let i = 0; i < linkPaths.length; i += BATCH) {
-    goOn();
-    const targets = await Promise.all(linkPaths.slice(i, i + BATCH).map((l) => fs.promises.readlink(l).catch((err) => err)));
-    targets.forEach((t, j) => {
-      const link = linkPaths[i + j];
-      if (typeof t !== "string") unreadable.push(`${link}: ${t.code ?? t.message}`);
-      else links.push({ link, target: path.resolve(path.dirname(link), t.replace(/^\\\\\?\\UNC\\/, "\\\\").replace(/^\\\\\?\\/, "")) });
-    });
-  }
-  return { bytes, newestMs, links, unreadable, repos, stores };
 }
 
 export function linkReason(scan, dir, { outward = false } = {}) {
@@ -289,6 +240,7 @@ export const liveDeps = {
   },
   removeFile: (p) => fs.unlinkSync(p),
   scan: scanTree,
+  measure: measureTree,
   writtenSince,
   freeSpace(dir) {
     try {
@@ -1440,6 +1392,8 @@ export function formatBytes(bytes) {
   return `${i === 0 ? v : v.toFixed(1)} ${units[i]}`;
 }
 
+const sizeCell = (size, note) => (size == null && note != null ? "not read" : formatBytes(size));
+
 const FINISH_BY_NAME = "once nothing holds it, `--apply --root <main> --remove <path>` deletes it";
 
 const bytesUnder = async (dir, deps) => (await deps.scan(dir)).bytes;
@@ -1908,7 +1862,7 @@ async function cleanLeftoversOf(entry, ctx, deps, record, { writer = null, ticke
   else if (branch && deps.listDirs(jobRoot).some((name) => /^pr-\d+$/.test(name))) {
     const { numbers, err } = pullRequestsOf(branch, ctx, deps);
     if (err) keep("its review job directory, if it has one", { path: jobRoot }, `which pull request has the head ${branch} could not be read (${err})`);
-    else collect(await cleanJobsAsync(ctx, deps, true, record, new Set(numbers.map((number) => `pr-${number}`))), (r) => `its review job directory ${r.name}`);
+    else collect(await cleanJobs(ctx, deps, true, record, new Set(numbers.map((number) => `pr-${number}`))), (r) => `its review job directory ${r.name}`);
   }
   const jobs = ticketFolders(ctx, deps);
   const named = Number(TICKET_BRANCH.exec(branch ?? "")?.[1]);
@@ -2578,7 +2532,7 @@ function unlinkLinksIn(dir, guard = () => {}, removedLink = () => {}) {
   return found;
 }
 
-function settleJobs(root, names, verdicts, ctx, deps, apply, record) {
+function settleJobs(root, names, verdicts, sizes, ctx, deps, apply, record) {
   const log = deps.log;
   const rows = [];
   let failed = 0;
@@ -2587,7 +2541,8 @@ function settleJobs(root, names, verdicts, ctx, deps, apply, record) {
     const dir = path.join(root, name);
     const verdict = verdicts[i];
     let decision = verdict.remove ? "remove" : "keep";
-    let why = verdict.reason;
+    const { size, note } = sizes[i];
+    let why = note ? `${verdict.reason}; ${note}` : verdict.reason;
     if (apply) {
       if (!verdict.remove) decision = "kept";
       else {
@@ -2607,11 +2562,13 @@ function settleJobs(root, names, verdicts, ctx, deps, apply, record) {
       }
       record({ decision, path: dir, why });
     }
-    rows.push({ name, decision, why });
-    log(`${decision.padEnd(DECISION_WIDTH)}  ${name}  ${why}`);
+    rows.push({ name, decision, why, size });
+    log(`${decision.padEnd(DECISION_WIDTH)}  ${name}  ${sizeCell(size, note).padEnd(SIZE_WIDTH)}  ${why}`);
   }
-  const removable = rows.filter((r) => r.decision === "remove" || r.decision === "removed" || r.decision === "failed").length;
-  log(`${n(rows.length, "job directory", "job directories")}: ${removable} ${apply ? "removable" : "to remove"}, ${rows.length - removable} kept.`);
+  const removable = rows.filter((r) => r.decision === "remove" || r.decision === "removed" || r.decision === "failed");
+  const unread = removable.filter((r) => r.size == null).length;
+  const bytes = removable.reduce((sum, r) => sum + (r.size ?? 0), 0);
+  log(`${n(rows.length, "job directory", "job directories")}: ${removable.length} ${apply ? "removable" : "to remove"} (${formatBytes(bytes)}${unread ? `, without ${unread} whose size was not read` : ""}), ${rows.length - removable.length} kept.`);
   return { failed, rows };
 }
 
@@ -2626,28 +2583,24 @@ function noJobs(label, root, link, deps, apply, record) {
   return { failed: 0, rows: [{ name, decision, why: link }] };
 }
 
-export function cleanJobs(ctx, deps, apply, record) {
-  const root = jobRootOf(ctx.mainRoot);
-  const names = deps.listDirs(root);
-  const link = behindLink(root, ctx, deps);
-  if (!names.length) return noJobs("review", root, link, deps, apply, record);
-  deps.log("");
-  deps.log(`review job directories under ${root}:`);
-  const jobCtx = { ...ctx, worktreeInventory: ctx.worktreeInventory ?? worktreeInventory(ctx, deps) };
-  const verdicts = names.map((name) => (link ? { remove: false, reason: link } : classifyJob(name, path.join(root, name), deps, jobCtx)));
-  return settleJobs(root, names, verdicts, ctx, deps, apply, record);
+function listProcessesAgain(ctx, deps) {
+  ctx.processes = deps.processes();
+  ctx.processStarts = processStartsOf(ctx.processes);
 }
 
-async function cleanJobsAsync(ctx, deps, apply, record, only = null) {
+export async function cleanJobs(ctx, deps, apply, record, only = null) {
   const root = jobRootOf(ctx.mainRoot);
   const names = deps.listDirs(root).filter((name) => !only || only.has(name));
   const link = behindLink(root, ctx, deps);
   if (!names.length) return noJobs("review", root, link, deps, apply, record);
   deps.log("");
   deps.log(`review job directories under ${root}:`);
+  const read = sizeReader(deps, JOB_SIZES_MS, "review job directories");
+  const sizes = await Promise.all(names.map((name) => (link ? { size: null, note: "" } : read(path.join(root, name)))));
+  if (apply && !link) listProcessesAgain(ctx, deps);
   const jobCtx = { ...ctx, worktreeInventory: ctx.worktreeInventory ?? worktreeInventory(ctx, deps) };
   const verdicts = await mapLimit(names, GH_CONCURRENCY, async (name) => (link ? { remove: false, reason: link } : classifyJobAsync(name, path.join(root, name), deps, jobCtx)));
-  return settleJobs(root, names, verdicts, ctx, deps, apply, record);
+  return settleJobs(root, names, verdicts, sizes, ctx, deps, apply, record);
 }
 
 export const filerJobRootOf = (mainRoot) => `${path.resolve(mainRoot)}.filer-jobs`;
@@ -4148,7 +4101,7 @@ function rowPrinter(rows, ctx, log) {
   const rel = (p) => path.relative(path.dirname(ctx.mainRoot), path.resolve(p)) || ".";
   const branchCell = (r) => (r.stray && !r.stranded ? "(not a worktree)" : r.entry.branch ?? (r.entry.detached ? "(detached)" : ""));
   const widths = [DECISION_WIDTH, Math.max(...rows.map((r) => rel(r.entry.path).length)), Math.max(...rows.map((r) => branchCell(r).length)), SIZE_WIDTH];
-  return (r) => log([r.decision, rel(r.entry.path), branchCell(r), formatBytes(r.size)].map((v, i) => v.padEnd(widths[i])).concat(r.why).join("  ").trimEnd());
+  return (r) => log([r.decision, rel(r.entry.path), branchCell(r), sizeCell(r.size, r.sizeNote)].map((v, i) => v.padEnd(widths[i])).concat(r.why).join("  ").trimEnd());
 }
 
 export function parseArgs(argv) {
@@ -4276,7 +4229,7 @@ async function cleanFinishedLeftovers(argv, apply, ctx, deps, entries) {
   ctx.nestingInventory = ctx.worktreeInventory;
   const results = [
     await cleanDriverDirs(ctx, deps, apply, record, entries.map((entry) => ({ entry, decision: apply ? "kept" : "keep" }))),
-    await cleanJobsAsync(ctx, deps, apply, record),
+    await cleanJobs(ctx, deps, apply, record),
     await cleanFilerJobs(ctx, deps, apply, record),
     cleanJobFiles(ctx, deps, apply, record),
     await cleanScratch(ctx, deps, apply, record, { others: false, suiteRun: classifyDirectRun }),
@@ -4382,6 +4335,11 @@ async function cleanAll(argv, { apply, remove }, ctx, deps, entries, cwd) {
   }
 
   const print = rowPrinter(rows, ctx, log);
+  const readKept = limit ? null : sizeReader(deps, KEPT_SIZES_MS, "kept worktrees");
+  const wantsSize = (row) => Boolean(readKept) && !row.stray && !row.sized && row.entry !== mainEntry && deps.exists(path.resolve(row.entry.path));
+  const startReading = () => {
+    for (const row of rows.filter(wantsSize)) row.keptSize = readKept(path.resolve(row.entry.path));
+  };
   let freed = 0;
   let failed = 0;
   const sizeError = (row) => (err) => {
@@ -4418,7 +4376,13 @@ async function cleanAll(argv, { apply, remove }, ctx, deps, entries, cwd) {
     const starting = () => record({ decision: "removing", since: row.since, path: path.resolve(row.entry.path), branch: row.entry.branch, worktree: true, dir: lastingIdentity(path.resolve(row.entry.path), deps), why: row.why });
     return removeWorktree(row.entry, ctx, deps, { mergedPr: row.facts?.mergedPr ?? null, starting });
   };
-  for (const row of rows) {
+  const removalsFirst = apply ? [...rows.filter((r) => r.verdict.remove), ...rows.filter((r) => !r.verdict.remove)] : rows;
+  let readingKept = false;
+  for (const row of removalsFirst) {
+    if (!readingKept && !row.verdict.remove) {
+      readingKept = true;
+      startReading();
+    }
     if (apply && row.stray && !row.rest && !row.stranded && rests.some((r) => isUnder(r.at, row.entry.path))) row.why = strayReason(row.entry.path, entries, deps.readLog(logPath), deps, ctx);
     const r = await settle(row).catch(rowError(row));
     if (r) {
@@ -4428,6 +4392,12 @@ async function cleanAll(argv, { apply, remove }, ctx, deps, entries, cwd) {
       if (r.outcome === "failed") failed++;
       if (r.outcome === "removed" || (r.outcome === "failed" && r.remaining !== null)) freed += Math.max(0, (row.size ?? 0) - (r.remaining ?? 0));
       if (r.note) row.why = r.outcome === "removed" ? `${row.why}; ${r.note}` : `${r.note}; ${row.why}`;
+    }
+    if (row.keptSize) {
+      const { size, note } = await row.keptSize;
+      row.size = size;
+      row.sizeNote = note;
+      if (note) row.why = `${row.why}; ${note}`;
     }
     print(row);
     if (!row.stray) record({ decision: row.decision, unfinished: row.since && row.decision !== "removed" ? true : undefined, path: path.resolve(row.entry.path), branch: row.entry.branch, worktree: true, dropped: row.dropped, since: row.stoppedAt, dir: row.decision === "failed" ? lastingIdentity(path.resolve(row.entry.path), deps) : undefined, why: row.why });
@@ -4466,6 +4436,7 @@ async function cleanAll(argv, { apply, remove }, ctx, deps, entries, cwd) {
     summary = `Removed ${n(removed, "worktree")}${branches}, freeing ${formatBytes(freed)}; ${n(removable.length - removed - worktrees.filter((r) => r.decision === "failed").length + kept, "worktree")} kept${failed ? `; ${failed} failed (see the rows above for what is left)` : ""}${restNote}${strayNote}${scanNote}.${free != null ? ` Free space now ${formatBytes(free)}.` : ""}`;
     log(summary);
     record({ summary });
+    listProcessesAgain(ctx, deps);
   }
   const postLog = apply ? parseLog(deps.readLog(logPath)) : earlier;
   const branchEntries = apply ? parseWorktreeList(gitOrDie(deps, ["worktree", "list", "--porcelain"], cwd)) : entries;
@@ -4477,7 +4448,7 @@ async function cleanAll(argv, { apply, remove }, ctx, deps, entries, cwd) {
   ctx.nestingInventory = without(ctx.worktreeInventory, going);
   ctx.goingFirst = ctx.worktreeInventory.resolved.filter((r) => !ctx.nestingInventory.resolved.includes(r));
   const drivers = await cleanDriverDirs(ctx, deps, apply, record, rows);
-  const jobs = await cleanJobsAsync(ctx, deps, apply, record);
+  const jobs = await cleanJobs(ctx, deps, apply, record);
   const filerJobs = await cleanFilerJobs(ctx, deps, apply, record);
   const jobFiles = cleanJobFiles(ctx, deps, apply, record);
   const scratch = await cleanScratch(ctx, deps, apply, record);

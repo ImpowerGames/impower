@@ -26,7 +26,7 @@ fs.writeFileSync(path.join(mainRoot, '.gitignore'), 'ignored.txt\n');
 git('add', '.');
 git('commit', '-m', 'fixture');
 const ctx = { mainRoot, processes: { ok: true, list: [] } };
-const deps = { ...liveDeps, pidAlive: () => false, log: () => {}, exec: (cmd, args, cwd) => cmd === 'gh' ? { status: 0, out: 'closed PR' } : liveDeps.exec(cmd, args, cwd) };
+const deps = { ...liveDeps, processes: () => ctx.processes, pidAlive: () => false, log: () => {}, exec: (cmd, args, cwd) => cmd === 'gh' ? { status: 0, out: 'closed PR' } : liveDeps.exec(cmd, args, cwd) };
 const root = jobRootOf(mainRoot);
 let sequence = 0;
 function job() {
@@ -54,7 +54,7 @@ try {
     const verdict = classifyJob(name, dir, deps, ctx);
     assert.equal(verdict.remove, false, `${state} registered descendant was removable`);
     assert.ok(verdict.reason.includes(checkout), verdict.reason);
-    cleanJobs(ctx, deps, true, () => {});
+    await cleanJobs(ctx, deps, true, () => {});
     assert.equal(fs.readFileSync(path.join(checkout, 'ignored.txt'), 'utf8'), 'preserve ignored');
     assert.ok(isRegistered(checkout));
   }
@@ -64,7 +64,7 @@ try {
   fs.writeFileSync(path.join(embedded.dir, 'embedded', 'ignored.txt'), 'embedded sentinel');
   assert.equal(classifyJob(embedded.name, embedded.dir, openDeps, ctx).remove, false, 'an open PR\'s embedded repository was removable');
   assert.equal(classifyJob(embedded.name, embedded.dir, deps, ctx).remove, true, 'a closed PR\'s embedded repository kept it');
-  cleanJobs(ctx, deps, true, () => {});
+  await cleanJobs(ctx, deps, true, () => {});
   assert.equal(fs.existsSync(embedded.dir), false, 'the closed PR\'s embedded repository survived apply');
   for (const kind of ['bare', 'uppercase']) {
     const fixture = job();
@@ -79,7 +79,7 @@ try {
     assert.equal(openVerdict.remove, false, `an open PR's ${kind} repository was removable`);
     assert.ok(openVerdict.reason.includes(`protected embedded Git repository ${repository}`), openVerdict.reason);
     assert.equal(classifyJob(fixture.name, fixture.dir, deps, ctx).remove, true, `a closed PR's ${kind} repository kept it`);
-    cleanJobs(ctx, deps, true, () => {});
+    await cleanJobs(ctx, deps, true, () => {});
     assert.equal(fs.existsSync(repository), false, `the closed PR's ${kind} repository survived apply`);
   }
   {
@@ -139,7 +139,7 @@ try {
     fs.mkdirSync(path.join(innerRepo, '.git', 'worktrees', 'probe'), { recursive: true });
     fs.writeFileSync(path.join(innerRepo, '.git', 'worktrees', 'probe', 'gitdir'), `${path.join(linkedIn.dir, 'probe', '.git')}\n`);
     assert.equal(classifyJob(linkedIn.name, linkedIn.dir, deps, ctx).remove, true, 'a repository whose linked worktree is inside the job directory kept it');
-    cleanJobs(ctx, deps, true, () => {});
+    await cleanJobs(ctx, deps, true, () => {});
     assert.equal(fs.existsSync(inside.dir), false);
     assert.equal(fs.existsSync(linkedIn.dir), false);
     assert.ok(fs.existsSync(outside.dir) && fs.existsSync(linkedOut.dir), 'a job directory something outside depends on was removed');
@@ -153,14 +153,14 @@ try {
     fs.writeFileSync(path.join(testDir, 'owner.jsonl'), JSON.stringify({ event: 'test-owner', pid: 4000000 }) + '\n');
     git('init', path.join(testDir, 'fixture-repo'));
     assert.equal(classifyJob('test-fixture-abc', testDir, deps, ctx).remove, true, 'a dead test\'s embedded repository kept its scratch directory');
-    cleanJobs(ctx, deps, true, () => {});
+    await cleanJobs(ctx, deps, true, () => {});
     assert.equal(fs.existsSync(testDir), false);
   }
   const unknown = job();
   assert.equal(classifyJob(unknown.name, unknown.dir, { ...deps, exec: (cmd, ...args) => cmd === 'git' ? { status: 1, err: 'inventory denied' } : deps.exec(cmd, ...args) }, ctx).remove, false, 'unknown inventory was removable');
   assert.equal(classifyJob(unknown.name, unknown.dir, { ...deps, readEntries: () => { throw new Error('ownership denied'); } }, ctx).remove, false, 'unreadable ownership was removable');
   fs.writeFileSync(path.join(unknown.dir, 'sentinel'), 'unknown sentinel');
-  const denied = cleanJobs(ctx, { ...deps, exec: (cmd, ...args) => cmd === 'git' ? { status: 1, err: 'inventory denied' } : deps.exec(cmd, ...args) }, true, () => {});
+  const denied = await cleanJobs(ctx, { ...deps, exec: (cmd, ...args) => cmd === 'git' ? { status: 1, err: 'inventory denied' } : deps.exec(cmd, ...args) }, true, () => {});
   assert.ok(denied.rows.every((row) => row.decision === 'kept'));
   assert.equal(fs.readFileSync(path.join(unknown.dir, 'sentinel'), 'utf8'), 'unknown sentinel');
   const late = job();
@@ -170,7 +170,7 @@ try {
   assert.equal(classifyJob(late.name, late.dir, deps, ctx).remove, true);
   let registered = false;
   const records = [];
-  cleanJobs(ctx, deps, true, (row) => {
+  await cleanJobs(ctx, deps, true, (row) => {
     records.push(row);
     if (row.path === late.dir && row.decision === 'removing' && !registered) {
       registered = true;
@@ -195,7 +195,7 @@ try {
     }
     return deps.exec(cmd, args, cwd);
   } };
-  const partialResult = cleanJobs(ctx, partialDeps, true, () => {});
+  const partialResult = await cleanJobs(ctx, partialDeps, true, () => {});
   assert.equal(partialResult.failed, 1);
   assert.ok(partialResult.rows.some((row) => row.name === partial.name && row.decision === 'failed' && row.why.includes('already unlinked')));
   assert.equal(fs.readFileSync(path.join(partial.dir, 'checkout', 'ignored.txt'), 'utf8'), 'partial sentinel');
@@ -243,7 +243,7 @@ try {
   fs.writeFileSync(path.join(cloneJob.dir, 'round-1', 'reviewer-a-1', 'report.md'), 'report');
   const cloneVerdict = classifyJob(cloneJob.name, cloneJob.dir, deps, ctx);
   assert.equal(cloneVerdict.remove, true, `a clean probe clone kept its closed PR's directory: ${cloneVerdict.reason}`);
-  const cloneRun = cleanJobs(ctx, deps, true, () => {});
+  const cloneRun = await cleanJobs(ctx, deps, true, () => {});
   assert.ok(cloneRun.rows.some((row) => row.name === cloneJob.name && row.decision === 'removed'), JSON.stringify(cloneRun.rows));
   assert.equal(fs.existsSync(cleanClone), false, 'the clean probe clone survived apply');
   assert.equal(fs.existsSync(cloneJob.dir), false);
@@ -255,7 +255,7 @@ try {
   const heldVerdict = classifyJob(heldJob.name, heldJob.dir, deps, ctx);
   assert.equal(heldVerdict.remove, false, 'a registered worktree beside a probe clone was removable');
   assert.ok(heldVerdict.reason.includes(`protected registered worktree ${heldCheckout}`), heldVerdict.reason);
-  cleanJobs(ctx, deps, true, () => {});
+  await cleanJobs(ctx, deps, true, () => {});
   assert.equal(fs.readFileSync(path.join(heldCheckout, 'ignored.txt'), 'utf8'), 'held sentinel');
   assert.ok(fs.existsSync(path.join(heldClone, '.git')));
   assert.ok(isRegistered(heldCheckout));
@@ -291,14 +291,14 @@ try {
     if (state === 'linked') {
       assert.equal(verdict.remove, false, 'a probe clone with a linked worktree outside the job directory was removable');
       assert.match(verdict.reason, /linked worktree .* is outside the job directory/);
-      cleanJobs(ctx, deps, true, () => {});
+      await cleanJobs(ctx, deps, true, () => {});
       assert.ok(fs.existsSync(path.join(clone, '.git')), 'apply removed the linked probe clone');
       assert.ok(fs.existsSync(path.join(external, '.git')), 'apply broke the linked worktree');
       inClone('worktree', 'remove', '--force', external);
       fs.rmSync(fixture.dir, { recursive: true, force: true });
     } else {
       assert.equal(verdict.remove, true, `a ${state} probe clone kept its closed PR's directory: ${verdict.reason}`);
-      cleanJobs(ctx, deps, true, () => {});
+      await cleanJobs(ctx, deps, true, () => {});
       assert.equal(fs.existsSync(fixture.dir), false, `apply kept the ${state} probe clone`);
     }
   }
@@ -310,7 +310,7 @@ try {
     fs.mkdirSync(path.join(damaged, '.git'), { recursive: true });
     fs.writeFileSync(path.join(damaged, '.git', 'HEAD'), 'garbage');
     assert.equal(classifyJob(fixture.name, fixture.dir, deps, ctx).remove, true, 'a damaged repository kept the closed PR\'s directory');
-    cleanJobs(ctx, deps, true, () => {});
+    await cleanJobs(ctx, deps, true, () => {});
     assert.equal(fs.existsSync(fixture.dir), false);
   }
   const openJob = job();
@@ -329,11 +329,11 @@ try {
   const dottedVerdict = classifyJob(dotted.name, dotted.dir, deps, ctx);
   assert.equal(dottedVerdict.remove, false, '..checkout registered descendant was removable');
   assert.ok(dottedVerdict.reason.includes(dottedCheckout));
-  cleanJobs(ctx, deps, true, () => {});
+  await cleanJobs(ctx, deps, true, () => {});
   assert.equal(fs.readFileSync(path.join(dottedCheckout, 'ignored.txt'), 'utf8'), 'dotted sentinel');
   assert.ok(isRegistered(dottedCheckout));
   const ordinary = job();
-  cleanJobs(ctx, deps, true, () => {});
+  await cleanJobs(ctx, deps, true, () => {});
   assert.equal(fs.existsSync(ordinary.dir), false, 'ordinary closed job was retained');
   const actualJobs = path.join(scratch, 'actual-jobs');
   assert.ok(root.startsWith(scratch + path.sep) && actualJobs.startsWith(scratch + path.sep));
@@ -353,7 +353,7 @@ try {
   const unresolved = classifyJob(alias.name, alias.dir, { ...deps, realpath: () => { const error = new Error('fixture resolution denied'); error.code = 'EACCES'; throw error; } }, ctx);
   assert.equal(unresolved.remove, false, 'uncertain physical ownership was removable');
   assert.match(unresolved.reason, /ownership path could not be resolved/);
-  cleanJobs(ctx, deps, true, () => {});
+  await cleanJobs(ctx, deps, true, () => {});
   assert.equal(fs.readFileSync(path.join(aliasCheckout, 'ignored.txt'), 'utf8'), 'alias sentinel');
   assert.ok(isRegistered(aliasCheckout));
   console.log('PASS review-job ownership protection');
