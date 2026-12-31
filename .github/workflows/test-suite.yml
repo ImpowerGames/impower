@@ -52,11 +52,12 @@ jobs:
           - { package: packages/spark-engine, shard: 4, shards: 6 }
           - { package: packages/spark-engine, shard: 5, shards: 6 }
           - { package: packages/spark-engine, shard: 6, shards: 6 }
-          - { package: packages/spark-web-player, shard: 1, shards: 5 }
-          - { package: packages/spark-web-player, shard: 2, shards: 5 }
-          - { package: packages/spark-web-player, shard: 3, shards: 5 }
-          - { package: packages/spark-web-player, shard: 4, shards: 5 }
-          - { package: packages/spark-web-player, shard: 5, shards: 5 }
+          - { package: packages/spark-web-player, shard: 1, shards: 6 }
+          - { package: packages/spark-web-player, shard: 2, shards: 6 }
+          - { package: packages/spark-web-player, shard: 3, shards: 6 }
+          - { package: packages/spark-web-player, shard: 4, shards: 6 }
+          - { package: packages/spark-web-player, shard: 5, shards: 6 }
+          - { package: packages/spark-web-player, shard: 6, shards: 6 }
           - { package: packages/sparkdown, shard: 1, shards: 16 }
           - { package: packages/sparkdown, shard: 2, shards: 16 }
           - { package: packages/sparkdown, shard: 3, shards: 16 }
@@ -86,7 +87,7 @@ jobs:
       - name: Setup Node
         uses: actions/setup-node@v4
         with:
-          node-version: 24
+          node-version: 26
           cache: npm
 
       - name: Install dependencies
@@ -138,7 +139,7 @@ jobs:
       - name: Setup Node
         uses: actions/setup-node@v4
         with:
-          node-version: 24
+          node-version: 26
           cache: npm
 
       - name: Install dependencies
