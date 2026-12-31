@@ -7,7 +7,7 @@ use alloc::string::String;
 use alloc::vec::Vec;
 
 use super::aliases::property_name;
-use crate::heap::{Heap, Table, TableId, found_in, put_in};
+use crate::heap::{Heap, Table, TableId, Tables, found_in, put_in};
 use crate::value::Value;
 use crate::vm::Story;
 

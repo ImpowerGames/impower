@@ -6,7 +6,9 @@ use alloc::vec::Vec;
 
 use super::inherit::Inheritance;
 use super::{Amending, Changed};
-use crate::heap::{BlockPlace, Compared, Defined, Role, StringId, Table, TableId, found_in};
+use crate::heap::{
+    BlockPlace, Compared, Defined, Role, StringId, Table, TableId, Tables, found_in,
+};
 use crate::value::Value;
 use crate::vm::Story;
 
@@ -284,7 +286,7 @@ impl Story {
             if !own.is_some_and(is_listed) {
                 continue;
             }
-            let levels = self.above(member);
+            let levels = self.heap.above(member);
             if !levels.contains(&kind) {
                 continue;
             }

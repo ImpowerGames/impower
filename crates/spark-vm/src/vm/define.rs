@@ -19,7 +19,9 @@ use alloc::collections::{BTreeMap, VecDeque};
 use alloc::vec::Vec;
 
 use super::Story;
-use crate::heap::{Defined, Marker, Notes, Role, StringId, Table, TableId, Trace};
+use crate::heap::{
+    Beside, Defined, MOST_ABOVE, Marker, Role, StringId, Table, TableId, Tables, Trace,
+};
 use crate::value::Value;
 
 pub use publish::{Define, DefineError, DefineName};
@@ -28,9 +30,6 @@ use inherit::Inheritance;
 
 /// How many tables inside each other a definition is followed through. A table nested deeper is taken as it is.
 const MOST_NESTED: usize = 64;
-
-/// How many tables the levels above a definition are read through.
-const MOST_ABOVE: usize = 64;
 
 /// How many times tables are made again from what they follow when one declaration ends. No story comes near it: it ends two definitions that follow one another round.
 const MOST_UPDATES: usize = 100_000;
@@ -426,34 +425,6 @@ impl Story {
         }
     }
 
-    /// The tables that `table` inherits from in turn, itself first.
-    fn above(&self, table: TableId) -> Vec<TableId> {
-        let mut levels = Vec::from([table]);
-        while levels.len() < MOST_ABOVE
-            && let Some(above) = levels.last().and_then(|level| self.heap.index_of(*level))
-        {
-            levels.push(above);
-        }
-        levels
-    }
-
-    /// Whether the way up from `table` comes to `target`.
-    fn leads_to(&self, table: TableId, target: TableId) -> bool {
-        let mut seen = Vec::new();
-        let mut level = Some(table);
-        while let Some(reached) = level {
-            if reached == target {
-                return true;
-            }
-            if seen.contains(&reached) {
-                return false;
-            }
-            seen.push(reached);
-            level = self.heap.index_of(reached);
-        }
-        false
-    }
-
     /// The string of `bytes` as a key.
     fn key(&mut self, bytes: &[u8]) -> Value {
         Value::String(self.heap.intern(bytes))
@@ -663,7 +634,7 @@ impl Story {
 
     /// Makes `child` inherit from `parent`, unless that inherits from it. The answer is whether it does now.
     fn link(&mut self, child: TableId, parent: TableId) -> bool {
-        if self.leads_to(parent, child) {
+        if self.heap.leads_to(parent, child) {
             return false;
         }
         self.writes(child);
@@ -777,7 +748,7 @@ impl Story {
             self.fill(definition, replaced, None);
         }
         self.copy_stored_down(definition);
-        for level in self.above(kind) {
+        for level in self.heap.above(kind) {
             self.list_member(level, key, definition, taken.awaited);
         }
         self.link_waiting(kind, name, definition);
@@ -882,32 +853,19 @@ impl Story {
     /// Changes the notes of the role of `table`.
     fn change_defined(&mut self, table: TableId, change: impl FnOnce(&mut Defined)) {
         self.writes(table);
-        let metatable = self.heap.table(table).and_then(Table::metatable);
-        if let Some(metatable) = metatable {
-            self.heap.note(metatable, |notes: &mut Notes| {
-                if let Some(Role::Defined(defined)) = &mut notes.role {
-                    change(defined);
-                }
-            });
-        }
+        self.heap.change_defined(table, change);
     }
 
     /// Keeps `value` as the field that stood under `key` of `kind` before a definition of that name came.
     fn set_displaced(&mut self, kind: TableId, key: Value, value: Value) {
-        let fields = self.heap.defined(kind).and_then(|own| own.displaced);
-        let mut fields = fields.map_or_else(Vec::new, |fields| self.heap.own_entries(fields));
-        crate::heap::put_in(&mut fields, key, value);
-        let fields = self.table_with(&fields);
-        self.change_defined(kind, |own| own.displaced = Some(fields));
+        self.writes(kind);
+        self.heap.keep_beside(kind, Beside::Displaced, key, value);
     }
 
     /// Keeps `value` as the field that was given under `key` of `kind` after a definition of that name came.
     fn set_restated(&mut self, kind: TableId, key: Value, value: Value) {
-        let fields = self.heap.defined(kind).and_then(|own| own.restated);
-        let mut fields = fields.map_or_else(Vec::new, |fields| self.heap.own_entries(fields));
-        crate::heap::put_in(&mut fields, key, value);
-        let fields = self.table_with(&fields);
-        self.change_defined(kind, |own| own.restated = Some(fields));
+        self.writes(kind);
+        self.heap.keep_beside(kind, Beside::Restated, key, value);
     }
 
     /// Whether `table` lists a definition under `key`.
@@ -1005,7 +963,7 @@ impl Story {
         let metatable = self.table_with(&[(index, Value::Table(definition))]);
         let instance = self.heap.new_table(Table::new());
         self.set_role(instance, Some(metatable));
-        let levels = self.above(definition);
+        let levels = self.heap.above(definition);
         self.copy_stored(&levels, instance);
         let init = self.key(b"init");
         let inits = levels
@@ -1017,7 +975,7 @@ impl Story {
 
     /// Gives `instance` the fields of `given`, the table that `new` was given for a definition with no `init`. A kind, a definition, and a table that inherits from one, give none.
     pub(crate) fn give_fields(&mut self, instance: TableId, given: TableId) {
-        let levels = self.above(given);
+        let levels = self.heap.above(given);
         if levels
             .iter()
             .any(|level| self.heap.defined(*level).is_some())
@@ -1036,7 +994,7 @@ impl Story {
             instance,
             keys: keys.clone(),
         };
-        for level in self.above(instance).into_iter().skip(1) {
+        for level in self.heap.above(instance).into_iter().skip(1) {
             self.follow(level, instance, &update);
         }
         self.update(update);
@@ -1093,25 +1051,9 @@ impl Story {
         self.settle_written(written);
     }
 
-    /// The definitions that a loop over `kind` goes through, each with its name: those that the kind at the top of the way up from `kind` lists and that inherit from it, in the order they were defined.
-    pub(crate) fn instances_of(&self, kind: TableId) -> Vec<(Value, Value)> {
-        let home = self.above(kind).last().copied().unwrap_or(kind);
-        let entries = self.heap.own_entries(home).into_iter();
-        entries
-            .filter(|(key, member)| {
-                let Value::Table(table) = *member else {
-                    return false;
-                };
-                self.heap.is_declared_under(home, *member, *key)
-                    && table != kind
-                    && (home == kind || self.leads_to(table, kind))
-            })
-            .collect()
-    }
-
     /// The kind or the definition that the kind at the top of the way up from `kind` lists under `name`, or `None` where it lists none there.
     pub(crate) fn instance_named(&self, kind: TableId, name: Value) -> Option<Value> {
-        let home = self.above(kind).last().copied().unwrap_or(kind);
+        let home = self.heap.above(kind).last().copied().unwrap_or(kind);
         let held = self.heap.table(home)?.get(name);
         self.heap.is_defined(held).then_some(held)
     }

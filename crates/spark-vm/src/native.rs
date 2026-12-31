@@ -20,7 +20,7 @@ use spark_program::Address;
 pub use spark_program::CountForm;
 
 use crate::error::Raised;
-use crate::heap::{Buffer, NativeIterator, NoMemory, Table, TableId, Userdata, readable};
+use crate::heap::{Buffer, NativeIterator, NoMemory, Table, TableId, Tables, Userdata, readable};
 use crate::host::{Console, Host, LogLevel};
 use crate::num::number_text;
 use crate::story_part::{append_part, append_value};
@@ -54,6 +54,15 @@ pub const IPAIRS_STEP: &str = "__ipairs_step";
 
 /// The name of the library function that takes a step of what `string.gmatch` gives. The state of its iterator is the string, the pattern and a table that holds under 1 how many bytes of the string were passed.
 pub const GMATCH_STEP: &str = "__gmatch_step";
+
+/// The name of the library function that `utf8.codes` gives as its iterator.
+pub const CODES_STEP: &str = "__codes_step";
+
+/// The name of the library function that takes a step of what `instances` gives. The state of its iterator is a table that holds under 1 the place of the name it came to, counted from 1, then the kind or the definition, and then each name.
+pub const INSTANCES_STEP: &str = "__instances_step";
+
+/// The name of the library function that takes a step of what `iinstances` gives, whose state is that of [`INSTANCES_STEP`].
+pub const IINSTANCES_STEP: &str = "__iinstances_step";
 
 impl BuiltinId {
     /// The place, counted from 0.
@@ -1067,7 +1076,7 @@ impl<'vm> NativeContext<'vm> {
     /// Each definition of the kind `kind`, or each that inherits from it where it is a definition, with its name, in the order they were defined.
     #[must_use]
     pub fn instances(&self, kind: TableId) -> Vec<(Value, Value)> {
-        self.story.instances_of(kind)
+        self.story.heap.instances_of(kind)
     }
 
     /// The definition that stands now under `name`, a name that [`NativeContext::instances`] gave for `kind`, or `None` where the script took it away or put another value there.

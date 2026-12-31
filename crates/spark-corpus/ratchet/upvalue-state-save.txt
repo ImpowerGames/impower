@@ -3,8 +3,10 @@ a-closed-upvalue-of-a-closure-held-by-a-store-keeps-its-value-2
 a-closed-upvalue-of-a-closure-held-by-a-store-keeps-its-value-3
 a-define-a-store-closure-captured-is-the-live-define-after-the-load
 a-define-a-store-closure-captured-is-the-live-define-after-the-load-2
+a-define-a-store-closure-captured-is-the-live-define-after-the-load-3
 a-saved-closure-keeps-sharing-its-cell-with-a-closure-a-define-6ecb118a
 a-saved-closure-keeps-sharing-its-cell-with-a-closure-a-define-6ecb118a-2
+a-saved-closure-keeps-sharing-its-cell-with-a-closure-a-define-6ecb118a-3
 a-store-closure-a-saved-local-shares-keeps-one-cell-after-the-load
 a-store-closure-a-saved-local-shares-keeps-one-cell-after-the-load-2
 a-store-closure-a-saved-local-shares-keeps-one-cell-after-the-load-3

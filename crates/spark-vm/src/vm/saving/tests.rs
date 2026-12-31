@@ -61,7 +61,10 @@ fn give(vm: &mut Vm<Silent>, name: &str, value: Value) {
 }
 
 fn held(vm: &Vm<Silent>, name: &str) -> Value {
-    vm.story.held(name.as_bytes()).unwrap()
+    let story = &vm.story;
+    let name = story.heap.find(name.as_bytes()).unwrap();
+    let slot = story.globals.slot_of(name).unwrap();
+    story.globals.get(slot, &story.heap).unwrap()
 }
 
 /// The table that the global `name` holds.

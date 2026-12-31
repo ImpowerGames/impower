@@ -12,8 +12,9 @@ use alloc::vec::Vec;
 
 use spark_program::{Address, Program, SequenceId, SymbolId};
 
-use super::constants::Reached;
+use super::definitions::{Standing, is_the_programs, standing_of, stored_in, versions_beside};
 use super::form::{FormWriter, binding_text, count, text};
+use super::initial::Reached;
 use super::json::Writer;
 use super::{
     ENGINE, ENGINE_VERSION, FORMAT, RUST_VM, STRING_MARK, WRITTEN_BY, key_text, unspelled,
@@ -21,8 +22,11 @@ use super::{
 use crate::heap::{
     CellId, Heap, IteratorId, NoMemory, StringId, TableId, TableVersionId, UserdataId,
 };
-use crate::heap::{ClosureId, NativeIterator, Table};
-use crate::native::{GMATCH_STEP, IPAIRS_STEP, LOOP_STEP, Library, PAIRS_STEP};
+use crate::heap::{ClosureId, NativeIterator, Table, Tables};
+use crate::native::{
+    CODES_STEP, GMATCH_STEP, IINSTANCES_STEP, INSTANCES_STEP, IPAIRS_STEP, LOOP_STEP, Library,
+    PAIRS_STEP,
+};
 use crate::snapshot::Beat;
 use crate::story_part::{StoryPart, shown_text};
 use crate::value::{SurfaceValue, SymbolRef, Value};
@@ -145,8 +149,8 @@ enum Task {
         entries: Vec<(Vec<u8>, Value)>,
         next: usize,
     },
-    /// What a table is beside those entries, from its metatable on.
-    TableMetatable(TableId),
+    /// What a table is beside those entries, from what it inherits from on.
+    TableAbove(TableId, Standing),
     /// What it is beside its metatable.
     TableRest(TableId),
     /// The entries of a table that have no name, from one of them on.
@@ -400,13 +404,24 @@ impl<'story> SaveWriter<'story> {
                 held.find(|global| global.name == name)
                     .and_then(|global| before.global(global))
             });
-            if was != Some(value) {
+            let is_unsaid = before.is_none()
+                && matches!(value, Value::Table(table) if is_the_programs(moment, table) && self.stands_at(moment, table, name));
+            if was != Some(value) && !is_unsaid {
                 self.json
                     .name(moment.heap.string(name).unwrap_or_default())?;
                 self.value(moment, value)?;
             }
         }
         self.json.close_map()
+    }
+
+    /// Whether the program's declarations left `table` in the global `name`, whose value a loaded story has where the save says none.
+    fn stands_at(&self, moment: &Moment<'story>, table: TableId, name: StringId) -> bool {
+        let global = moment
+            .heap
+            .string(name)
+            .and_then(|name| moment.place.initial.global(name));
+        global == Some(Reached::Table(table))
     }
 
     /// Writes the names of the globals that were assigned at `before` and are not now.
@@ -575,6 +590,12 @@ impl<'story> SaveWriter<'story> {
             if depth > 0 {
                 self.entered(frame.symbol, frame.return_to)?;
             }
+            if let Some(closure) = frame.closure {
+                self.aside = self.aside.saturating_add(1);
+                self.json.name(b"closure")?;
+                self.value(moment, Value::Closure(closure))?;
+                self.aside = self.aside.saturating_sub(1);
+            }
             self.locals(moment, &written)?;
             self.json.close_map()?;
         }
@@ -734,7 +755,7 @@ impl<'story> SaveWriter<'story> {
         self.json.name(b"environmentGiven")?;
         self.json.bool(access.environment_given)?;
         let mut tasks = Vec::new();
-        self.entries(moment, table, &mut tasks)?;
+        self.entries(moment, table, Standing::Plain, &mut tasks)?;
         self.finish(moment, tasks)?;
         self.aside = self.aside.saturating_sub(1);
         Ok(())
@@ -788,13 +809,8 @@ impl<'story> SaveWriter<'story> {
                         later(&mut tasks, Task::Value(entry.key))?;
                     }
                 }
-                Task::TableMetatable(table) => {
-                    later(&mut tasks, Task::TableRest(table))?;
-                    let metatable = moment.table(table).and_then(Table::metatable);
-                    if let Some(metatable) = metatable {
-                        self.json.name(b"mt")?;
-                        later(&mut tasks, Task::Value(Value::Table(metatable)))?;
-                    }
+                Task::TableAbove(table, standing) => {
+                    self.above(moment, table, &standing, &mut tasks)?;
                 }
                 Task::TableRest(table) => self.table_rest(moment, table, &mut tasks)?,
                 Task::CloseClosure(arity) => {
@@ -863,7 +879,7 @@ impl<'story> SaveWriter<'story> {
             Value::Builtin(function) => {
                 let name = self.story.library.name(function).unwrap_or_default();
                 match name {
-                    PAIRS_STEP | IPAIRS_STEP => {
+                    PAIRS_STEP | IPAIRS_STEP | CODES_STEP => {
                         self.json.open_map()?;
                         self.iterator(moment, name, &[], tasks)
                     }
@@ -986,7 +1002,7 @@ impl<'story> SaveWriter<'story> {
                     text(&mut self.json, b"is", b"globals")?;
                     return self.json.close_map();
                 }
-                self.entries(moment, table, tasks)
+                self.entries(moment, table, standing_of(moment, table), tasks)
             }
             Object::Closure(closure) => {
                 let Some(closure) = heap.closure(closure) else {
@@ -1055,6 +1071,9 @@ impl<'story> SaveWriter<'story> {
             LOOP_STEP | PAIRS_STEP => b"^pairs",
             IPAIRS_STEP => b"^ipairs",
             GMATCH_STEP => b"^gmatch",
+            CODES_STEP => b"^utf8codes",
+            INSTANCES_STEP => b"^instances",
+            IINSTANCES_STEP => b"^iinstances",
             _ => b"^",
         };
         text(&mut self.json, b"__builtin_iter", kind)?;
@@ -1108,21 +1127,35 @@ impl<'story> SaveWriter<'story> {
         )
     }
 
-    /// Writes what `table` is, in an object that is open: its entries, its metatable and the rest.
+    /// Writes what `table` is, in an object that is open: its entries, what it inherits from and the rest. A definition and an instance have the fields they store alone, and a block that no definition leads to has those it reads as well, since nothing gives them to it once it is read.
     fn entries(
         &mut self,
         moment: &Moment<'story>,
         table: TableId,
+        standing: Standing,
         tasks: &mut Vec<Task>,
     ) -> Result<(), NoMemory> {
         self.json.name(b"obj")?;
         self.json.open_map()?;
-        let named = places_of(moment, table)?.into_iter();
-        let named = named.filter_map(|(key, value)| {
-            let value = Some(value).filter(|value| !value.is_nil())?;
-            Some((member_name(moment.heap, key)?, value))
-        });
-        later(tasks, Task::TableMetatable(table))?;
+        let entries = match standing {
+            Standing::Defined(_) | Standing::Instance(_) => stored_in(moment, table),
+            Standing::Loose => moment.block_fields(table),
+            Standing::Plain | Standing::Changed(..) | Standing::Block(..) => {
+                let mut places = places_of(moment, table)?;
+                let has_value =
+                    |key: Value, value: Value| !value.is_nil() || is_cleared(moment, table, key);
+                places.retain(|(key, value)| has_value(*key, *value));
+                for (key, value) in moment.own_entries(table) {
+                    if value.is_nil() && !places.iter().any(|(held, _)| *held == key) {
+                        places.push((key, value));
+                    }
+                }
+                places
+            }
+        };
+        let named = entries.into_iter();
+        let named = named.filter_map(|(key, value)| Some((member_name(moment.heap, key)?, value)));
+        later(tasks, Task::TableAbove(table, standing))?;
         later(
             tasks,
             Task::Entries {
@@ -1130,6 +1163,70 @@ impl<'story> SaveWriter<'story> {
                 next: 0,
             },
         )
+    }
+
+    /// Writes what a table inherits from: its metatable, or the definition that `standing` names. A block that the script gave no metatable in the place of the one it had says so, since the program's own is still one.
+    fn above(
+        &mut self,
+        moment: &Moment<'story>,
+        table: TableId,
+        standing: &Standing,
+        tasks: &mut Vec<Task>,
+    ) -> Result<(), NoMemory> {
+        match standing {
+            Standing::Plain => {
+                later(tasks, Task::TableRest(table))?;
+                let metatable = moment.table(table).and_then(Table::metatable);
+                if let Some(metatable) = metatable {
+                    self.json.name(b"mt")?;
+                    later(tasks, Task::Value(Value::Table(metatable)))?;
+                } else if moment.place.initial.was_block(table) {
+                    self.json.name(b"within")?;
+                    self.json.open_list()?;
+                    self.json.close_list()?;
+                }
+                return Ok(());
+            }
+            Standing::Defined(name) => text(&mut self.json, b"defself", name)?,
+            Standing::Instance(of) => text(&mut self.json, b"defref", of)?,
+            Standing::Changed(of, stated) => {
+                text(&mut self.json, b"defref", of)?;
+                self.json.name(b"changed")?;
+                self.json.open_list()?;
+                for path in stated {
+                    self.json.open_list()?;
+                    self.keys(moment, path)?;
+                    self.json.close_list()?;
+                }
+                self.json.close_list()?;
+                return later(tasks, Task::TableRest(table));
+            }
+            Standing::Block(from, path) => {
+                self.json.name(b"within")?;
+                self.json.open_list()?;
+                self.json.string(from)?;
+                self.keys(moment, path)?;
+                self.json.close_list()?;
+                return later(tasks, Task::TableRest(table));
+            }
+            Standing::Loose => {}
+        }
+        if moment.table(table).is_some_and(Table::is_frozen) {
+            self.json.name(b"frz")?;
+            self.json.whole(1)?;
+        }
+        self.json.close_map()
+    }
+
+    /// Writes the keys `path` as the names of members, up to one that has no name.
+    fn keys(&mut self, moment: &Moment<'story>, path: &[Value]) -> Result<(), NoMemory> {
+        for key in path {
+            let Some(name) = member_name(moment.heap, *key) else {
+                return Ok(());
+            };
+            self.json.string(&name)?;
+        }
+        Ok(())
     }
 
     /// Writes what a table is beside its named entries and its metatable, and closes it: whether it is frozen, the sizes of its parts, the border it keeps, and the entries that have no name, among them the keys that were cleared.
@@ -1158,8 +1255,9 @@ impl<'story> SaveWriter<'story> {
         }
         let places = places_of(moment, table)?.into_iter().enumerate();
         let unnamed = places.filter_map(|(place, (key, value))| {
-            let value = Some(value).filter(|value| !value.is_nil());
-            let has_name = value.is_some() && member_name(moment.heap, key).is_some();
+            let is_held = !value.is_nil() || is_cleared(moment, table, key);
+            let value = is_held.then_some(value);
+            let has_name = is_held && member_name(moment.heap, key).is_some();
             (!has_name).then_some(Unnamed { place, key, value })
         });
         let unnamed: Vec<Unnamed> = unnamed.collect();
@@ -1267,16 +1365,16 @@ impl<'story> SaveWriter<'story> {
         }
     }
 
-    /// Writes the member that says where a constant holds `object`, where one leads to it.
+    /// Writes the member that says where `object` stands, where the program's declarations made it.
     fn anchor(&mut self, moment: &Moment<'story>, object: Option<Reached>) -> Result<(), NoMemory> {
-        let constants = &moment.place.constants;
-        let Some(path) = object.and_then(|object| constants.path_of(object)) else {
+        let initial = &moment.place.initial;
+        let Some(path) = object.and_then(|object| initial.path_of(object)) else {
             return Ok(());
         };
         let mut anchor = Writer::default();
         anchor.open_list()?;
         for step in path {
-            anchor.string(step)?;
+            anchor.string(&step)?;
         }
         anchor.close_list()?;
         text(&mut self.json, b"anchor", anchor.text())
@@ -1288,8 +1386,11 @@ impl<'story> SaveWriter<'story> {
             Object::Table(table) => {
                 let is_own = moment.access.table != Some(table)
                     && !self.story.library_tables.contains_key(&table);
-                let version = is_own.then(|| moment.version(table));
-                version.into_iter().collect()
+                if !is_own {
+                    return Vec::new();
+                }
+                let own = [moment.version(table)].into_iter();
+                own.chain(versions_beside(moment, table)).collect()
             }
             Object::Iterator(iterator) => {
                 let state = moment.heap.iterator(iterator).map(NativeIterator::state);
@@ -1349,7 +1450,7 @@ fn is_kept(heap: &Heap, object: Object) -> bool {
 fn held_globals(moment: &Moment<'_>) -> Vec<(StringId, Value)> {
     let is_constant = |name: StringId| {
         let name = moment.heap.string(name).unwrap_or_default();
-        moment.place.constants.holds(name)
+        moment.place.initial.is_constant(name)
     };
     let globals = moment.globals.iter();
     let globals = globals.filter(|global| !is_constant(global.name));
@@ -1422,6 +1523,12 @@ fn places_of(moment: &Moment<'_>, table: TableId) -> Result<Vec<(Value, Value)>,
         }
     }
     Ok(places)
+}
+
+/// Whether `table` holds nil of its own under `key`.
+fn is_cleared(moment: &Moment<'_>, table: TableId, key: Value) -> bool {
+    let held = moment.table(table);
+    held.is_some_and(|held| held.is_cleared(key))
 }
 
 /// The name of the member that an entry under `key` is, or `None` for a key that no name says.

@@ -32,11 +32,15 @@ use super::step::{RunOptions, Stop};
 use super::thread::{Link, Threads, Waiting};
 use super::{Story, Vm};
 use crate::error::Diagnostic;
-use crate::heap::{CellId, Heap, Held, NoMemory, StringId, Table, TableId, TableVersionId};
+use crate::heap::{
+    CellId, ClosureId, Heap, Held, NoMemory, StringId, Table, TableId, TableVersionId, Tables,
+    TextId,
+};
 use crate::host::Host;
-use crate::save::{Constants, Plan, ReadError, Reader, Save, SaveHeader, ToRead, ToWrite};
+use crate::save::{Initial, Plan, ReadError, Reader, Save, SaveHeader, ToRead, ToWrite};
 use crate::save::{names_shared_tables, source_of, write_save};
 use crate::snapshot::{Beat, Placement, SaveHistory, SnapshotId, SnapshotKind, Still, ToSave};
+use crate::story_part::StoryPart;
 use crate::value::Value;
 
 /// The name that a save gives the metatable of every string, which is one of the tables the library is read through.
@@ -209,16 +213,29 @@ pub(crate) struct Moment<'story> {
     objects: Held<'story>,
 }
 
+impl Tables for Moment<'_> {
+    fn table(&self, table: TableId) -> Option<&Table> {
+        self.heap.version(self.version(table)?)
+    }
+
+    fn string(&self, string: StringId) -> Option<&[u8]> {
+        self.heap.string(string)
+    }
+
+    fn text(&self, text: TextId) -> Option<&[StoryPart]> {
+        self.heap.text(text)
+    }
+
+    fn find(&self, bytes: &[u8]) -> Option<StringId> {
+        self.heap.find(bytes)
+    }
+}
+
 impl Moment<'_> {
     /// The version that `table` had, or `None` where there is none any longer.
     pub(crate) fn version(&self, table: TableId) -> Option<TableVersionId> {
         let version = self.objects.version(table);
         version.or_else(|| self.heap.version_of(table))
-    }
-
-    /// What `table` held.
-    pub(crate) fn table(&self, table: TableId) -> Option<&Table> {
-        self.heap.version(self.version(table)?)
     }
 
     /// What `cell` held.
@@ -293,6 +310,8 @@ pub(crate) struct LoadedFrame {
     /// Whether it runs a function, as against a flow.
     pub(crate) is_function: bool,
     pub(crate) symbol: Option<SymbolId>,
+    /// The closure that was called to push it.
+    pub(crate) closure: Option<ClosureId>,
     pub(crate) return_to: Option<Position>,
     /// Where the frame stands.
     pub(crate) at: Option<Position>,
@@ -484,8 +503,8 @@ impl<H: Host> Vm<H> {
 }
 
 impl Story {
-    /// Notes what the program's constants hold, once its declarations ran.
-    pub(super) fn note_constants(&mut self) {
+    /// Notes what the program's declarations left, once they ran.
+    pub(super) fn note_initial(&mut self) {
         let globals = self.globals.names().into_iter();
         let globals = globals.filter_map(|name| {
             let slot = self.globals.slot_of(name)?;
@@ -493,13 +512,13 @@ impl Story {
             Some((self.heap.string(name)?.to_vec(), held))
         });
         let globals: Vec<(Vec<u8>, Value)> = globals.collect();
-        let constants = Constants::of(
+        let initial = Initial::of(
             self.program.constant_names(),
             &globals,
             &self.heap,
             &|cell| self.globals.name_of_cell(cell).is_some(),
         );
-        self.constants = Arc::new(constants);
+        self.initial = Arc::new(initial);
     }
 
     /// Whether the newest beat of `told` can be gone back to, so that a save of it holds a beat.
@@ -576,26 +595,26 @@ impl Story {
         let to = ToRead {
             program: &self.program,
             library: &self.library,
-            constants: &self.constants,
+            initial: &self.initial,
+            is_trial: true,
             globals_table,
             library_tables,
         };
-        let held = |name: &[u8]| self.held(name);
-        let mut reader = Reader::new(save, &source, to, &self.heap, &held);
+        let mut reader = Reader::new(save, &source, to, &self.heap);
         let plan = reader.plan()?;
         for beat in 0..=plan.beat {
             let moment = reader.read(beat, &mut heap)?;
             if let Some(standing) = moment.standing {
-                stand(standing, &self.program, &self.constants, &mut heap)?;
+                stand(standing, &self.program, self.beside(), &mut heap)?;
             }
         }
         Ok(plan)
     }
 
-    /// What the global `name` holds.
-    fn held(&self, name: &[u8]) -> Option<Value> {
-        let slot = self.globals.slot_of(self.heap.find(name)?)?;
-        self.globals.get(slot, &self.heap)
+    /// What a story that loads a save goes on having of the program's: what its declarations left, and the definitions that wait for another.
+    fn beside(&self) -> (Arc<Initial>, WaitingDefinitions) {
+        let waiting = self.definitions.waiting().clone();
+        (Arc::clone(&self.initial), waiting)
     }
 
     /// Loads `save`, and gives which beat of it that was and what the reader had to tell.
@@ -603,24 +622,21 @@ impl Story {
         self.check(save)?;
         let source = source_of(save)?;
         let (program, library) = (Arc::clone(&self.program), Arc::clone(&self.library));
-        let constants = Arc::clone(&self.constants);
+        let initial = Arc::clone(&self.initial);
         let is_shared = names_shared_tables(save);
         let globals_table = self.new_globals_table(is_shared);
         let to = ToRead {
             program: &program,
             library: &library,
-            constants: &constants,
+            initial: &initial,
+            is_trial: false,
             globals_table,
             library_tables: self.shared_tables().into_iter().collect(),
         };
-        let held = |name: &[u8]| self.held(name);
-        let mut reader = Reader::new(save, &source, to, &self.heap, &held);
+        let mut reader = Reader::new(save, &source, to, &self.heap);
         for name in reader.named_globals() {
-            if constants.holds(&name)
-                && let Some(slot) = self
-                    .heap
-                    .find(&name)
-                    .and_then(|name| self.globals.slot_of(name))
+            let name_held = self.heap.find(&name);
+            if let Some(slot) = name_held.and_then(|name| self.globals.slot_of(name))
                 && let Some(cell) = self.globals.cell(slot, &mut self.heap)
             {
                 reader.bind_global(&name, cell);
@@ -631,7 +647,7 @@ impl Story {
         let mut beats = Vec::new();
         let read = (0..=plan.beat).try_for_each(|beat| {
             let moment = reader.read(beat, &mut self.heap)?;
-            beats.extend(self.become_moment(moment, &constants)?);
+            beats.extend(self.become_moment(moment)?);
             Ok(())
         });
         if let Err(error) = read {
@@ -665,18 +681,18 @@ impl Story {
     fn become_moment(
         &mut self,
         moment: LoadedMoment,
-        constants: &Arc<Constants>,
     ) -> Result<Option<(SnapshotId, Beat)>, ReadError> {
         let standing = moment.standing;
-        let standing = standing.map(|held| stand(held, &self.program, constants, &mut self.heap));
+        let beside = self.beside();
+        let standing = standing.map(|held| stand(held, &self.program, beside, &mut self.heap));
         let place = standing.transpose()?;
         self.end_threads();
         if moment.is_whole {
             self.counts.forget();
             for name in self.globals.names() {
                 let bytes = self.heap.string(name).unwrap_or_default();
-                if !constants.holds(bytes) {
-                    self.globals.take(name, None);
+                if !self.initial.is_constant(bytes) {
+                    self.globals.give(name, None, &mut self.heap);
                 }
             }
         }
@@ -753,7 +769,7 @@ impl Story {
     }
 }
 
-/// Where a story stands that stood as `standing` says, whose objects are in `heap`.
+/// Where a story stands that stood as `standing` says, whose objects are in `heap`, and that has beside it what [`Story::beside`] gives.
 ///
 /// # Errors
 ///
@@ -761,7 +777,7 @@ impl Story {
 fn stand(
     standing: LoadedStanding,
     program: &Program,
-    constants: &Arc<Constants>,
+    (initial, definitions): (Arc<Initial>, WaitingDefinitions),
     heap: &mut Heap,
 ) -> Result<Place, ReadError> {
     let deep =
@@ -812,8 +828,8 @@ fn stand(
         previous: None,
         last_sequence: standing.last_sequence,
         paused: standing.is_paused && standing.position.is_some(),
-        constants: Arc::clone(constants),
-        waiting: WaitingDefinitions::default(),
+        initial,
+        waiting: definitions,
     })
 }
 
@@ -914,15 +930,17 @@ fn call_stack(
             scopes.push(locals);
         }
         let blocks = frame.at.map(|at| blocks_around(program, at.sequence()));
+        let mut entered = Frame::new(
+            kind,
+            frame.symbol,
+            frame.return_to,
+            frame.stack.min(depth),
+            frame.output,
+            frame.return_to.and_then(|to| called_from(program, to)),
+        );
+        entered.closure = frame.closure;
         parts.push(FrameParts {
-            frame: Frame::new(
-                kind,
-                frame.symbol,
-                frame.return_to,
-                frame.stack.min(depth),
-                frame.output,
-                frame.return_to.and_then(|to| called_from(program, to)),
-            ),
+            frame: entered,
             scopes,
             blocks: blocks.unwrap_or_default(),
         });

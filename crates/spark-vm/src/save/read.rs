@@ -11,13 +11,20 @@ use alloc::vec::Vec;
 
 use spark_program::{Address, Program, SymbolId};
 
-use super::constants::{Constants, Path, Reached};
 use super::form::{binding_text, read_form, read_symbol};
+use super::initial::{Found, Initial, Path, Reached};
 use super::json::{Document, Json, JsonError};
+use super::linking::{self, Above};
 use super::placing::Finder;
 use super::{RUST_VM, STRING_MARK, Save, WRITTEN_BY, unspelled};
-use crate::heap::{CellId, Closure, Heap, NativeIterator, NoMemory, Table, TableId, Userdata};
-use crate::native::{BuiltinId, GMATCH_STEP, IPAIRS_STEP, LOOP_STEP, Library, PAIRS_STEP};
+use crate::heap::{
+    CellId, Closure, ClosureId, Heap, IteratorId, NativeIterator, NoMemory, Table, TableId, Tables,
+    Userdata,
+};
+use crate::native::{
+    BuiltinId, CODES_STEP, GMATCH_STEP, IINSTANCES_STEP, INSTANCES_STEP, IPAIRS_STEP, LOOP_STEP,
+    Library, PAIRS_STEP,
+};
 use crate::num::{number_text, read_number};
 use crate::snapshot::Beat;
 use crate::story_part::StoryPart;
@@ -68,8 +75,10 @@ pub(crate) struct ToRead<'save> {
     pub(crate) program: &'save Program,
     /// The library it calls.
     pub(crate) library: &'save Library,
-    /// What its constants hold.
-    pub(crate) constants: &'save Constants,
+    /// What its declarations left.
+    pub(crate) initial: &'save Initial,
+    /// Whether the save is read only to say that it can be, into a heap that is not the story's.
+    pub(crate) is_trial: bool,
     /// The table of globals that the loaded story reads its globals through.
     pub(crate) globals_table: TableId,
     /// The tables it reads the library through, by the name that leads to each.
@@ -90,7 +99,12 @@ pub(crate) struct Plan {
 
 /// An object whose content is still to be read.
 enum Fill<'save> {
-    Table(TableId, Json<'save>),
+    Table {
+        table: TableId,
+        token: Json<'save>,
+        /// Whether the text said what it holds at an earlier beat.
+        is_later: bool,
+    },
     Cell(CellId, Json<'save>),
 }
 
@@ -106,8 +120,10 @@ pub(crate) struct Reader<'save> {
     definitions: BTreeMap<i64, Json<'save>>,
     /// Where it defines each captured variable.
     variables: BTreeMap<i64, Json<'save>>,
-    /// The object of a constant's at each path that the text names.
-    anchors: BTreeMap<&'save [u8], Reached>,
+    /// The object of the program's at each path that the text names.
+    anchors: BTreeMap<&'save [u8], Found>,
+    /// Those that a constant leads to, among the objects the text names.
+    constants: BTreeSet<Reached>,
     objects: BTreeMap<i64, Value>,
     cells: BTreeMap<i64, CellId>,
     /// The names of the globals that the text refers to.
@@ -118,18 +134,19 @@ pub(crate) struct Reader<'save> {
     filled: BTreeMap<(bool, i64), usize>,
     beat: usize,
     fills: Vec<Fill<'save>>,
+    /// What each table that was filled in this beat reads from.
+    links: Vec<(TableId, Above)>,
     spare_slots: usize,
     warnings: Vec<String>,
 }
 
 impl<'save> Reader<'save> {
-    /// Reads `save`, whose forms refer to `source`, for `to`. `held` gives what a global holds, by its name, and `heap` holds what the constants do.
+    /// Reads `save`, whose forms refer to `source`, for `to`. `heap` is the story's, which holds what the program's declarations left.
     pub(crate) fn new(
         save: &'save Save,
         source: &'save Source,
         to: ToRead<'save>,
         heap: &Heap,
-        held: &dyn Fn(&[u8]) -> Option<Value>,
     ) -> Self {
         let save = save.document.root();
         let beats = save.member("beats");
@@ -143,6 +160,7 @@ impl<'save> Reader<'save> {
             definitions: BTreeMap::new(),
             variables: BTreeMap::new(),
             anchors: BTreeMap::new(),
+            constants: BTreeSet::new(),
             objects: BTreeMap::new(),
             cells: BTreeMap::new(),
             named_globals: BTreeSet::new(),
@@ -150,15 +168,16 @@ impl<'save> Reader<'save> {
             filled: BTreeMap::new(),
             beat: 0,
             fills: Vec::new(),
+            links: Vec::new(),
             spare_slots: SPARE_SLOTS,
             warnings: Vec::new(),
         };
-        reader.index(heap, held);
+        reader.index(heap);
         reader
     }
 
-    /// Notes where the text defines each object and each captured variable, and which object of a constant's each path that it names leads to.
-    fn index(&mut self, heap: &Heap, held: &dyn Fn(&[u8]) -> Option<Value>) {
+    /// Notes where the text defines each object and each captured variable, and which object of the program's each path that it names leads to.
+    fn index(&mut self, heap: &Heap) {
         let mut pending = Vec::new();
         for beat in self.beats.iter().rev() {
             for (name, member) in beat.members() {
@@ -191,9 +210,9 @@ impl<'save> Reader<'save> {
             if let Some(anchor) = token.member("anchor").and_then(Json::text)
                 && !self.anchors.contains_key(anchor)
                 && let Some(path) = path_in(anchor)
-                && let Some(object) = self.to.constants.object_at(&path, heap, held)
+                && let Some(found) = self.to.initial.object_at(&path, heap)
             {
-                self.anchors.insert(anchor, object);
+                self.anchors.insert(anchor, found);
             }
         }
     }
@@ -288,10 +307,14 @@ impl<'save> Reader<'save> {
         for token in items_of(beat, "tables") {
             let id = token.member("objid").and_then(Json::whole);
             if let Some(Value::Table(table)) = id.and_then(|id| self.objects.get(&id)).copied()
-                && !self.is_constant(token)
+                && !self.is_constant(Reached::Table(table))
                 && table != self.to.globals_table
             {
-                self.later(Fill::Table(table, token))?;
+                self.later(Fill::Table {
+                    table,
+                    token,
+                    is_later: true,
+                })?;
             }
         }
         for changed in items_of(beat, "cells") {
@@ -299,6 +322,11 @@ impl<'save> Reader<'save> {
         }
         let access = self.access(beat)?;
         self.fill(heap)?;
+        for (table, above) in core::mem::take(&mut self.links) {
+            if !self.to.is_trial {
+                linking::link(heap, self.to.initial, table, &above);
+            }
+        }
         if let Some(standing) = standing.as_mut().filter(|_| !self.is_typed) {
             self.resume_loops(standing, heap)?;
         }
@@ -309,7 +337,7 @@ impl<'save> Reader<'save> {
         let cells = core::mem::take(&mut self.global_cells);
         let of_globals = cells
             .iter()
-            .filter(|(name, _)| !self.to.constants.holds(name));
+            .filter(|(name, _)| !self.to.initial.is_constant(name));
         let of_globals = of_globals.map(|(name, cell)| (name.to_vec(), *cell));
         let of_globals = of_globals.collect();
         self.global_cells = cells;
@@ -553,6 +581,15 @@ impl<'save> Reader<'save> {
                     }
                 }
             }
+            let closure = match frame.member("closure") {
+                Some(closure) => {
+                    let Value::Closure(closure) = self.value(closure, heap, 0)? else {
+                        return Err(damaged());
+                    };
+                    Some(closure)
+                }
+                None => None,
+            };
             frames.push(LoadedFrame {
                 is_function,
                 symbol,
@@ -560,6 +597,7 @@ impl<'save> Reader<'save> {
                 at: None,
                 stack: frame.member("height").and_then(Json::index).unwrap_or(0),
                 output: start.filter(|_| is_function),
+                closure,
                 scopes,
             });
         }
@@ -602,7 +640,7 @@ impl<'save> Reader<'save> {
         })
     }
 
-    /// The globals that `beat` says, each with what it holds, or `None` for one that was assigned and no longer is.
+    /// The globals that `beat` says, each with what it holds, or `None` for one that was assigned and no longer is. A beat that says every global leaves out one whose value is the program's to give.
     fn globals(
         &mut self,
         beat: Json<'save>,
@@ -615,13 +653,22 @@ impl<'save> Reader<'save> {
             .flat_map(Json::members)
         {
             let value = self.value(token, heap, 0)?;
-            if !self.to.constants.holds(name) {
+            if !self.to.initial.is_constant(name) {
                 globals.push((name.to_vec(), Some(value)));
+            }
+        }
+        if let Some(said) = beat.member("variablesState") {
+            let said: BTreeSet<&[u8]> = said.members().map(|(name, _)| name).collect();
+            let initial = self.to.initial;
+            for (name, object) in initial.globals() {
+                if !initial.is_constant(name) && !said.contains(name) {
+                    globals.push((name.to_vec(), Some(object.value())));
+                }
             }
         }
         for name in items_of(beat, "gone") {
             let name = name.text().ok_or_else(damaged)?;
-            if !self.to.constants.holds(name) {
+            if !self.to.initial.is_constant(name) {
                 globals.push((name.to_vec(), None));
             }
         }
@@ -639,7 +686,11 @@ impl<'save> Reader<'save> {
             return Ok(Access::through(is_named.then_some(table), false, false));
         };
         let is_true = |name: &str| said.member(name).and_then(Json::bool) == Some(true);
-        self.later(Fill::Table(table, said))?;
+        self.later(Fill::Table {
+            table,
+            token: said,
+            is_later: true,
+        })?;
         Ok(Access::through(
             Some(table),
             is_true("metatableSet"),
@@ -669,16 +720,9 @@ impl<'save> Reader<'save> {
         let id = changed.next().and_then(Json::whole).ok_or_else(damaged)?;
         let is_closed = changed.next().and_then(Json::whole) == Some(1);
         let value = changed.nth(2);
-        let is_constant = self
-            .variables
-            .get(&id)
-            .is_some_and(|token| self.is_constant(*token));
-        let Some(cell) = self
-            .cells
-            .get(&id)
-            .copied()
-            .filter(|_| is_closed && !is_constant)
-        else {
+        let cell = self.cells.get(&id).copied();
+        let is_told = |cell: &CellId| is_closed && !self.is_constant(Reached::Cell(*cell));
+        let Some(cell) = cell.filter(is_told) else {
             return Ok(());
         };
         let value = match value {
@@ -689,10 +733,9 @@ impl<'save> Reader<'save> {
         Ok(())
     }
 
-    /// Whether `token` names an object of a constant's, which keeps what it holds.
-    fn is_constant(&self, token: Json<'save>) -> bool {
-        let anchor = token.member("anchor").and_then(Json::text);
-        anchor.is_some_and(|anchor| self.anchors.contains_key(anchor))
+    /// Whether `object` is one of a constant's, which keeps what it holds.
+    fn is_constant(&self, object: Reached) -> bool {
+        self.constants.contains(&object)
     }
 
     fn later(&mut self, fill: Fill<'save>) -> Result<(), ReadError> {
@@ -707,10 +750,11 @@ impl<'save> Reader<'save> {
     fn fill(&mut self, heap: &mut Heap) -> Result<(), ReadError> {
         while let Some(fill) = self.fills.pop() {
             match fill {
-                Fill::Table(table, token) => {
-                    let held = self.table(token, heap)?;
-                    heap.replace_table(table, held);
-                }
+                Fill::Table {
+                    table,
+                    token,
+                    is_later,
+                } => self.fill_table(table, token, is_later, heap)?,
                 Fill::Cell(cell, token) => {
                     if let Some(held) = token.member("cv") {
                         let held = self.value(held, heap, 0)?;
@@ -828,22 +872,41 @@ impl<'save> Reader<'save> {
         if let Some(object) = self.objects.get(&id) {
             return Ok(*object);
         }
-        if let Some(object) = self.constant(token) {
-            self.objects.insert(id, object);
-            return Ok(object);
-        }
         if let Some(definition) = self.definitions.get(&id).copied() {
             return self.defined(definition, heap, held);
+        }
+        if let Some(object) = self.programs(token, heap) {
+            self.objects.insert(id, object);
+            return Ok(object);
         }
         let empty = Value::Table(heap.new_table(Table::new()));
         self.objects.insert(id, empty);
         Ok(empty)
     }
 
-    /// The object of a constant's that `token` names, where it names one.
-    fn constant(&self, token: Json<'save>) -> Option<Value> {
+    /// The object of the program's that `token` says it is, where it says so and the object is one that takes what the token says. A trial finds the constants' alone, since it writes to no other table of the story's.
+    fn programs(&mut self, token: Json<'save>, heap: &Heap) -> Option<Value> {
         let anchor = token.member("anchor")?.text()?;
-        self.anchors.get(anchor).map(|object| object.value())
+        let found = *self.anchors.get(anchor)?;
+        if self.to.is_trial {
+            return found.is_constant.then(|| {
+                self.constants.insert(found.object);
+                found.object.value()
+            });
+        }
+        if let Reached::Table(table) = found.object
+            && token.member("obj").is_some()
+        {
+            let is_defined = token.member("defself").is_some();
+            let changes = token.member("changed").and(token.member("defref"));
+            if !linking::takes(heap, table, is_defined, changes.and_then(Json::text)) {
+                return None;
+            }
+        }
+        if found.is_constant {
+            self.constants.insert(found.object);
+        }
+        Some(found.object.value())
     }
 
     /// The object that `token` defines. Where an earlier beat made it, it is given what the token says from now on.
@@ -854,20 +917,61 @@ impl<'save> Reader<'save> {
         held: usize,
     ) -> Result<Value, ReadError> {
         let id = token.member("objid").and_then(Json::whole);
-        if let Some(object) = id.and_then(|id| self.objects.get(&id)).copied() {
-            if let (Some(id), Value::Table(table)) = (id, object)
-                && self.is_due(false, id)
-                && !self.is_constant(token)
-                && table != self.to.globals_table
-                && token.member("library").is_none()
-            {
-                self.later(Fill::Table(table, token))?;
-            }
-            return Ok(object);
-        }
-        let object = match self.constant(token) {
+        let is_known = id.is_some_and(|id| self.objects.contains_key(&id));
+        let known = id.and_then(|id| self.objects.get(&id)).copied();
+        let object = match known.or_else(|| self.programs(token, heap)) {
             Some(object) => object,
-            None => self.made(token, id, heap, held)?,
+            None => return self.made(token, id, heap, held),
+        };
+        if let Some(id) = id {
+            self.objects.insert(id, object);
+        }
+        if let (Some(id), Value::Table(table)) = (id, object)
+            && !self.is_constant(Reached::Table(table))
+            && table != self.to.globals_table
+            && token.member("library").is_none()
+        {
+            let is_later = is_known && self.filled.contains_key(&(false, id));
+            if self.is_due(false, id) {
+                self.later(Fill::Table {
+                    table,
+                    token,
+                    is_later,
+                })?;
+            }
+        }
+        if let Value::Closure(closure) = object
+            && !is_known
+            && !self.is_constant(Reached::Closure(closure))
+        {
+            return self.programs_closure(closure, token, id, heap, held);
+        }
+        Ok(object)
+    }
+
+    /// The closure `closure` of the program's, where `token` says a closure of the same function over the same variables, or the one it says. What the variables hold is read either way.
+    fn programs_closure(
+        &mut self,
+        closure: ClosureId,
+        token: Json<'save>,
+        id: Option<i64>,
+        heap: &mut Heap,
+        held: usize,
+    ) -> Result<Value, ReadError> {
+        let made = self.made(token, id, heap, held)?;
+        let Value::Closure(said) = made else {
+            return Ok(made);
+        };
+        let (own, said) = (heap.closure(closure), heap.closure(said));
+        let is_same = own.zip(said).is_some_and(|(own, said)| {
+            own.function() == said.function()
+                && own.arity() == said.arity()
+                && own.captures() == said.captures()
+        });
+        let object = if is_same {
+            Value::Closure(closure)
+        } else {
+            made
         };
         if let Some(id) = id {
             self.objects.insert(id, object);
@@ -882,6 +986,20 @@ impl<'save> Reader<'save> {
 
     /// Makes the object that `token` defines, whose number is `id`. A table is made empty, and what it holds is read later.
     fn made(
+        &mut self,
+        token: Json<'save>,
+        id: Option<i64>,
+        heap: &mut Heap,
+        held: usize,
+    ) -> Result<Value, ReadError> {
+        let object = self.made_of(token, id, heap, held)?;
+        if let Some(id) = id {
+            self.objects.insert(id, object);
+        }
+        Ok(object)
+    }
+
+    fn made_of(
         &mut self,
         token: Json<'save>,
         id: Option<i64>,
@@ -928,7 +1046,11 @@ impl<'save> Reader<'save> {
         if let Some(id) = id {
             self.is_due(false, id);
         }
-        self.later(Fill::Table(table, token))?;
+        self.later(Fill::Table {
+            table,
+            token,
+            is_later: false,
+        })?;
         Ok(Value::Table(table))
     }
 
@@ -995,18 +1117,40 @@ impl<'save> Reader<'save> {
             Some(b"pairs") => PAIRS_STEP,
             Some(b"ipairs") => IPAIRS_STEP,
             Some(b"gmatch") => GMATCH_STEP,
+            Some(b"utf8codes") => CODES_STEP,
+            Some(b"instances") => INSTANCES_STEP,
+            Some(b"iinstances") => IINSTANCES_STEP,
             Some(_) | None => return Err(damaged()),
         };
         let function = self.step(step)?;
-        if step != GMATCH_STEP {
+        if step == PAIRS_STEP || step == IPAIRS_STEP {
             return Ok(Value::Builtin(function));
         }
         let state = content.member("__builtin_iter_state").ok_or_else(damaged)?;
+        if step == INSTANCES_STEP || step == IINSTANCES_STEP {
+            let Value::Table(kind) = self.value(state, heap, held.saturating_add(1))? else {
+                return Err(damaged());
+            };
+            let mut state = Vec::from([place_table(1, heap)?, Value::Table(kind)]);
+            state.extend(heap.instances_of(kind).into_iter().map(|(name, _)| name));
+            let iterator = NativeIterator::new(function, state);
+            return Ok(Value::Iterator(heap.new_iterator(iterator)));
+        }
         let named = state.member("objref").and_then(Json::whole);
         let state = named
             .and_then(|id| self.definitions.get(&id).copied())
             .unwrap_or(state);
         let state = state.member("obj").ok_or_else(damaged)?;
+        if step == CODES_STEP {
+            let input = state.member("__utf8codes_input").ok_or_else(damaged)?;
+            let input = self.value(input, heap, held.saturating_add(1))?;
+            let place = content
+                .member("__builtin_iter_cursor")
+                .and_then(Json::number);
+            let place = Value::Number(place.unwrap_or(0.0));
+            let iterator = NativeIterator::new(function, Vec::from([input, place]));
+            return Ok(Value::Iterator(heap.new_iterator(iterator)));
+        }
         let mut strings = Vec::new();
         for name in ["__gmatch_input", "__gmatch_pattern"] {
             let string = state.member(name).ok_or_else(damaged)?;
@@ -1043,12 +1187,17 @@ impl<'save> Reader<'save> {
             let cells = self.global_cells.entry(name);
             return Ok(*cells.or_insert_with(|| heap.new_cell(Value::Void)));
         };
-        if let Some(Value::VarPtr(cell)) = self.constant(token) {
+        let known = self.cells.get(&id).copied();
+        let programs = match self.programs(token, heap) {
+            Some(Value::VarPtr(cell)) => Some(cell),
+            _ => None,
+        };
+        let cell = known.or(programs);
+        let cell = cell.unwrap_or_else(|| heap.new_cell(Value::Nil));
+        if self.is_constant(Reached::Cell(cell)) {
             self.cells.insert(id, cell);
             return Ok(cell);
         }
-        let known = self.cells.get(&id).copied();
-        let cell = known.unwrap_or_else(|| heap.new_cell(Value::Nil));
         self.cells.insert(id, cell);
         let defines = token.member("closed").is_some() || token.member("si").is_some();
         let definition = if defines {
@@ -1063,6 +1212,72 @@ impl<'save> Reader<'save> {
             self.later(Fill::Cell(cell, definition))?;
         }
         Ok(cell)
+    }
+
+    /// Gives `table` what `token` says it holds, and has it read from the definition the token names.
+    fn fill_table(
+        &mut self,
+        table: TableId,
+        token: Json<'save>,
+        is_later: bool,
+        heap: &mut Heap,
+    ) -> Result<(), ReadError> {
+        let of = token
+            .member("defref")
+            .map(|of| of.text().ok_or_else(damaged));
+        let of = of.transpose()?;
+        let is_defined = token.member("defself").is_some();
+        let stated = token.member("changed");
+        if is_defined || (of.is_some() && stated.is_none()) {
+            let mut fields = Vec::new();
+            for (name, value) in token.member("obj").ok_or_else(damaged)?.members() {
+                let value = self.value(value, heap, 0)?;
+                fields.push((self.key(name, heap)?, value));
+            }
+            if is_later && self.to.initial.path_of(Reached::Table(table)).is_none() {
+                heap.replace_table(table, Table::new());
+            }
+            let is_frozen = token.member("frz").is_some();
+            linking::give_stored(heap, table, &fields, is_later, is_frozen);
+            if let Some(of) = of {
+                self.links.push((table, Above::Instance(of.to_vec())));
+            }
+            return Ok(());
+        }
+        let held = self.table(token, heap)?;
+        let mut is_ended = false;
+        if let (Some(of), Some(stated)) = (of, stated) {
+            let mut paths = Vec::new();
+            for path in stated.items() {
+                paths.push(self.keys(path.items(), heap)?);
+            }
+            self.links.push((table, Above::Changed(of.to_vec(), paths)));
+        } else if let Some(within) = token.member("within") {
+            let mut names = within.items();
+            match names.next() {
+                Some(from) => {
+                    let from = from.text().ok_or_else(damaged)?.to_vec();
+                    let above = Above::Block(from, self.keys(names, heap)?);
+                    self.links.push((table, above));
+                }
+                None => is_ended = true,
+            }
+        }
+        linking::put(heap, table, held, is_ended);
+        Ok(())
+    }
+
+    /// The keys that the names `names` of members are.
+    fn keys(
+        &self,
+        names: impl Iterator<Item = Json<'save>>,
+        heap: &mut Heap,
+    ) -> Result<Vec<Value>, ReadError> {
+        let mut keys = Vec::new();
+        for name in names {
+            keys.push(self.key(name.text().ok_or_else(damaged)?, heap)?);
+        }
+        Ok(keys)
     }
 
     /// The table whose content `token` says.
@@ -1099,6 +1314,9 @@ impl<'save> Reader<'save> {
                 None => Value::Nil,
             };
             table.set(key, held).map_err(|_| damaged())?;
+            if held.is_nil() && value.is_some_and(|value| !value.is_null()) {
+                table.hold(key, held);
+            }
         }
         if let Some(metatable) = token.member("mt") {
             let Value::Table(metatable) = self.value(metatable, heap, 0)? else {
@@ -1151,11 +1369,18 @@ impl<'save> Reader<'save> {
         let stacks = stacks.chain(standing.offers.iter_mut().map(|offer| &mut offer.frames));
         let stacks = stacks.chain([&mut standing.frames]);
         let walks = [PAIRS_STEP, "next"].map(|name| self.to.library.find(name.as_bytes()));
+        let codes = self.to.library.find(CODES_STEP.as_bytes());
         for scope in stacks.flatten().flat_map(|frame| &mut frame.scopes) {
             for place in 0..scope.len() {
                 let Some((iterator, state, control)) = loop_at(scope, place, heap) else {
                     continue;
                 };
+                if let Value::Iterator(iterator) = iterator {
+                    if let Some(codes) = codes {
+                        resume_codes(codes, iterator, scope, place, heap);
+                    }
+                    continue;
+                }
                 let (Value::Builtin(walk), Value::Table(table)) = (iterator, state) else {
                     continue;
                 };
@@ -1180,6 +1405,35 @@ impl<'save> Reader<'save> {
             }
         }
         Ok(())
+    }
+}
+
+/// Has the loop whose iterator is the local at `place` of `scope` go on through the characters of a string, where the iterator `iterator` is one of `step` that holds the string and the place it came to: the loop gives the step both.
+fn resume_codes(
+    step: BuiltinId,
+    iterator: IteratorId,
+    scope: &mut [LoadedLocal],
+    place: usize,
+    heap: &Heap,
+) {
+    let Some(held) = heap.iterator(iterator).filter(|held| held.step() == step) else {
+        return;
+    };
+    let ([text, reached], Some(state), Some(control)) = (
+        held.state(),
+        loop_local(scope, place, b"_state", heap),
+        loop_local(scope, place, b"_ctrl", heap),
+    ) else {
+        return;
+    };
+    for (place, value) in [
+        (place, Value::Builtin(step)),
+        (state, *text),
+        (control, *reached),
+    ] {
+        if let Some(local) = scope.get_mut(place) {
+            local.value = value;
+        }
     }
 }
 
@@ -1312,18 +1566,23 @@ fn named_in(
 
 /// What the three hidden locals of a `for` loop hold where the first of them is the local at `place` of `scope`: the iterator, its state and the key it came to last.
 fn loop_at(scope: &[LoadedLocal], place: usize, heap: &Heap) -> Option<(Value, Value, Value)> {
-    let iterator = scope.get(place)?;
-    let name = heap.string(iterator.name)?;
+    let iterator = scope.get(place)?.value;
+    let held = |suffix: &[u8]| {
+        let local = scope.get(loop_local(scope, place, suffix, heap)?)?;
+        Some(local.value)
+    };
+    Some((iterator, held(b"_state")?, held(b"_ctrl")?.or_nil()))
+}
+
+/// The place in `scope` of the local that the loop whose iterator is the local at `place` keeps under a name that ends in `suffix`.
+fn loop_local(scope: &[LoadedLocal], place: usize, suffix: &[u8], heap: &Heap) -> Option<usize> {
+    let name = heap.string(scope.get(place)?.name)?;
     let stem = name.strip_suffix(b"_iter")?;
     if !stem.starts_with(b"__forIn_") {
         return None;
     }
-    let held = |suffix: &[u8]| {
-        let name = heap.find(&[stem, suffix].concat())?;
-        let local = scope.iter().find(|local| local.name == name);
-        local.map(|local| local.value)
-    };
-    Some((iterator.value, held(b"_state")?, held(b"_ctrl")?.or_nil()))
+    let name = heap.find(&[stem, suffix].concat())?;
+    scope.iter().position(|local| local.name == name)
 }
 
 /// The plain value that `value` writes, which nests `levels` lists and maps at the most.

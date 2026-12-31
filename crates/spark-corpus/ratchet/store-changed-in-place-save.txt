@@ -1,6 +1,7 @@
 a-counter-in-a-frozen-store-table-keeps-counting-after-a-load
 a-counter-in-a-frozen-store-table-keeps-counting-after-a-load-2
 a-define-a-store-table-holds-is-the-live-define-after-a-load
+a-define-a-store-table-holds-is-the-live-define-after-a-load-2
 a-key-that-looks-like-a-metatable-edge-stays-its-own-table-after-a-load
 a-key-that-looks-like-a-metatable-edge-stays-its-own-table-after-a-load-2
 a-saved-local-holding-a-constant-s-nested-table-is-that-table-a-223d286f
@@ -8,8 +9,11 @@ a-saved-local-holding-a-constant-s-nested-table-is-that-table-a-223d286f-2
 a-store-s-frozen-new-instance-is-still-frozen-after-a-load
 a-store-s-frozen-new-instance-is-still-frozen-after-a-load-2
 a-store-s-new-instance-a-saved-closure-shares-stays-one-table-a-df517568
+a-store-s-new-instance-a-saved-closure-shares-stays-one-table-a-df517568-2
 a-store-table-a-define-holds-stays-one-table-after-a-load
+a-store-table-a-define-holds-stays-one-table-after-a-load-2
 a-store-table-a-define-holds-stays-one-table-in-a-program-whose-911fee76
+a-store-table-a-define-holds-stays-one-table-in-a-program-whose-911fee76-2
 a-store-that-holds-a-constant-s-table-keeps-the-edited-program-ad9dccaf
 a-store-that-holds-a-constant-s-table-keeps-the-edited-program-ad9dccaf-2
 a-table-inside-a-frozen-store-table-keeps-its-changes-after-a-load

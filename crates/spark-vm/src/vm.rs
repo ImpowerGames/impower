@@ -43,7 +43,7 @@ use crate::heap::{Heap, Marker, StringId, TextId, Trace};
 use crate::host::Host;
 use crate::native::{Library, VmAbort};
 use crate::refs::Refs;
-use crate::save::Constants;
+use crate::save::Initial;
 use crate::snapshot::{BeatHistory, Snapshots};
 use crate::story_part::{Escapes, Space, StoryPart};
 use crate::value::{SurfaceValue, Value};
@@ -249,8 +249,8 @@ pub(crate) struct Story {
     history: BeatHistory,
     /// The snapshot the story was last captured as or went back to, which the next delta is taken over.
     base: Option<Base>,
-    /// What the program's constants hold, as the declarations left it.
-    constants: Arc<Constants>,
+    /// What the program's declarations left.
+    initial: Arc<Initial>,
     /// How many of the newest records a save holds.
     save_history: usize,
 }
@@ -290,7 +290,7 @@ impl<H: Host> Vm<H> {
     fn of(mut story: Story, mut host: H) -> (Self, Declared) {
         story.seed_afresh(&mut host);
         let declared = story.run_declarations(&mut host);
-        story.note_constants();
+        story.note_initial();
         story.place_at_beginning();
         story.untouched = true;
         (Self { host, story }, declared)
@@ -310,7 +310,7 @@ impl<H: Host> Vm<H> {
             None => story.seed_afresh(&mut self.host),
         }
         let declared = story.run_declarations(&mut self.host);
-        story.note_constants();
+        story.note_initial();
         story.place_at_beginning();
         story.untouched = true;
         declared
@@ -431,7 +431,7 @@ impl Story {
             snapshots: Snapshots::default(),
             history: BeatHistory::new(options.rewind_beats),
             base: None,
-            constants: Arc::default(),
+            initial: Arc::default(),
             save_history: options.save_history.max(1) as usize,
         }
     }
@@ -504,6 +504,7 @@ impl Story {
                 choices: &self.choices,
                 globals: &self.globals,
                 definitions: &self.definitions,
+                initial: &self.initial,
                 library: self.library_tables.as_ref(),
                 snapshots: &self.snapshots,
             };
@@ -531,6 +532,7 @@ struct Roots<'story> {
     choices: &'story Choices,
     globals: &'story Globals,
     definitions: &'story Definitions,
+    initial: &'story Initial,
     library: Option<&'story LibraryTables>,
     snapshots: &'story Snapshots<Captured>,
 }
@@ -564,6 +566,7 @@ impl Trace for Roots<'_> {
         self.choices.trace(marker);
         self.globals.trace(marker);
         self.definitions.trace(marker);
+        self.initial.trace(marker);
         if let Some(tables) = self.library {
             tables.trace(marker);
         }

@@ -1,4 +1,12 @@
 a-table-that-a-script-writes-with-a-definition-s-type-and-name-58faeb63
+loads-to-the-changed-values-and-leaves-the-definition-alone
+loads-to-the-same-definitions-when-a-scene-gave-the-property-an-12e31598
+loads-to-the-same-definitions-when-a-scene-wrote-through-the-property
+loads-to-the-same-definitions-when-nothing-changed
 restores-the-property-and-the-definition-it-holds
+when-a-scene-wrote-a-field-of-a-table-that-the-block-changes
+when-a-scene-wrote-a-field-of-a-table-that-the-block-changes-2
+when-a-scene-wrote-a-field-that-the-block-does-not-list
+when-a-scene-wrote-a-field-that-the-block-does-not-list-2
 when-a-scene-wrote-no-value-over-the-one-that-the-block-gives
 when-a-scene-wrote-no-value-over-the-one-that-the-block-gives-2

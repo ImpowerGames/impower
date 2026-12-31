@@ -354,6 +354,11 @@ impl Table {
         self.frozen = true;
     }
 
+    /// Freezes the table, or lets it be written again, as a table that is read from a save was.
+    pub(crate) const fn set_frozen(&mut self, frozen: bool) {
+        self.frozen = frozen;
+    }
+
     /// A table of the same entries, with no metatable and not frozen. Of what is noted of the table, it has the keys that hold nil of their own alone, which are entries too.
     pub(crate) fn detached(&self) -> Self {
         let mut copy = Self {

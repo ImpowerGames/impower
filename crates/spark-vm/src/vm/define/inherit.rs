@@ -8,7 +8,9 @@ use alloc::collections::BTreeMap;
 use alloc::vec::Vec;
 
 use super::{Changed, FieldPlace, HeldChange, Update};
-use crate::heap::{BlockPlace, Compared, MOST_LEVELS, Role, Table, TableId, found_in, put_in};
+use crate::heap::{
+    BlockPlace, Compared, MOST_LEVELS, Role, Table, TableId, Tables, found_in, put_in,
+};
 use crate::value::Value;
 use crate::vm::Story;
 
@@ -103,7 +105,7 @@ impl Story {
         }
         let own = self.heap.own_entries(table);
         self.inherit_all(table);
-        let above = self.above(table);
+        let above = self.heap.above(table);
         self.copy_stored(above.get(1..).unwrap_or_default(), table);
         let entries = self.heap.own_entries(table).into_iter();
         let copied: Vec<Value> = entries
@@ -283,7 +285,7 @@ impl Story {
             merges_given: from.merges_given,
         };
         self.follow(held, block, &update);
-        for level in self.above(definition) {
+        for level in self.heap.above(definition) {
             self.follow(level, block, &update);
         }
         self.wrote(block);
@@ -410,7 +412,7 @@ impl Story {
         } = changed;
         let update = Update::Changed(changed);
         self.follow(held, record, &update);
-        let levels = self.above(definition);
+        let levels = self.heap.above(definition);
         for level in &levels {
             self.follow(*level, record, &update);
         }

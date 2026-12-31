@@ -1,0 +1,351 @@
+//! What a program's declarations left: the constants, which a save leaves out, and where each object stands that a global led to.
+//!
+//! A definition belongs to the program, and so does a constant, so a loaded story keeps the tables its own declarations made of them. Something else can hold such a table all the same, and after a load it has to hold that very table and no copy. So a save writes beside each object the declarations made where it stands: the path that leads to it from a global, as the names of the fields on the way. [`Initial`] holds the way to every such object, as the declarations left it.
+//!
+//! A path is the one that `packages/sparkdown/src/ts-vm/VariablesState.ts` gives: the global's name, then `.` and the key for each field, `@mt` for a metatable, and, inside a closure, whose captured variables stand under `.__closure_upvals`, `@cell.` and `@cv.` with the variable's number for its cell and for what the cell holds. What the notes of a metatable name stands under the field that the other VM's metatable holds it in.
+
+use alloc::boxed::Box;
+use alloc::collections::{BTreeMap, BTreeSet, VecDeque};
+use alloc::vec::Vec;
+
+use super::key_text;
+use crate::heap::{
+    CellId, ClosureId, Heap, MOST_ABOVE, Marker, Role, Table, TableId, Tables, Trace, UserdataId,
+};
+use crate::value::Value;
+
+/// The field of a closure that holds its captured variables, on a path.
+const CAPTURES: &[u8] = b".__closure_upvals";
+
+/// The way from a global to an object: the global's name and each step after it.
+pub(super) type Path = Vec<Vec<u8>>;
+
+/// An object that a path can lead to.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord)]
+pub(super) enum Reached {
+    /// A table.
+    Table(TableId),
+    /// A closure.
+    Closure(ClosureId),
+    /// A userdata.
+    Userdata(UserdataId),
+    /// The cell of a variable that a closure captured.
+    Cell(CellId),
+}
+
+/// One step from an object to another.
+struct Step {
+    /// What it adds to a path.
+    names: Path,
+    to: Reached,
+    /// Whether it goes to a definition that the first object holds as the value of a field, and so out of what belongs to that object.
+    is_held: bool,
+}
+
+impl Reached {
+    /// The object that `value` is, or `None` for a value that is none.
+    pub(super) const fn of(value: Value) -> Option<Self> {
+        match value {
+            Value::Table(table) => Some(Self::Table(table)),
+            Value::Closure(closure) => Some(Self::Closure(closure)),
+            Value::Userdata(userdata) => Some(Self::Userdata(userdata)),
+            Value::Nil
+            | Value::Void
+            | Value::Bool(_)
+            | Value::Number(_)
+            | Value::String(_)
+            | Value::Text(_)
+            | Value::Tuple(_)
+            | Value::Symbol(_)
+            | Value::Builtin(_)
+            | Value::Iterator(_)
+            | Value::Tag(_)
+            | Value::VarPtr(_) => None,
+        }
+    }
+
+    /// The object as a value. A cell is a reference to its variable.
+    pub(super) const fn value(self) -> Value {
+        match self {
+            Self::Table(table) => Value::Table(table),
+            Self::Closure(closure) => Value::Closure(closure),
+            Self::Userdata(userdata) => Value::Userdata(userdata),
+            Self::Cell(cell) => Value::VarPtr(cell),
+        }
+    }
+
+    /// Whether the heap still holds the object.
+    fn is_kept(self, heap: &Heap) -> bool {
+        match self {
+            Self::Table(table) => heap.table(table).is_some(),
+            Self::Closure(closure) => heap.closure(closure).is_some(),
+            Self::Userdata(userdata) => heap.userdata(userdata).is_some(),
+            Self::Cell(cell) => heap.cell(cell).is_some(),
+        }
+    }
+
+    /// The steps from this object to each that it leads to.
+    fn steps(self, heap: &Heap, is_global: &dyn Fn(CellId) -> bool) -> Vec<Step> {
+        let step = |name: Vec<u8>, to| Step {
+            names: Vec::from([name]),
+            to,
+            is_held: false,
+        };
+        let mut steps = Vec::new();
+        match self {
+            Self::Table(table) => {
+                let Some(held) = heap.table(table) else {
+                    return steps;
+                };
+                for (key, value) in held.entries() {
+                    if let (Some(to), Some(name)) = (Self::of(value), key_text(heap, key)) {
+                        steps.push(Step {
+                            is_held: heap.holds_definition(table, value, key),
+                            ..step([b".", &*name].concat(), to)
+                        });
+                    }
+                }
+                for (name, noted) in noted_in(held) {
+                    steps.push(step(name.to_vec(), Self::Table(noted)));
+                }
+                let metatable = held.metatable().filter(|_| !heap.is_block(table));
+                steps.extend(metatable.map(|to| step(b"@mt".to_vec(), Self::Table(to))));
+            }
+            Self::Closure(closure) => {
+                let captures = heap.closure(closure).map(|closure| closure.captures());
+                for (number, cell) in captures.unwrap_or_default().iter().enumerate() {
+                    if is_global(*cell) {
+                        continue;
+                    }
+                    let step = |of: &str, to| Step {
+                        names: Vec::from([
+                            CAPTURES.to_vec(),
+                            alloc::format!("@{of}.{number}").into_bytes(),
+                        ]),
+                        to,
+                        is_held: false,
+                    };
+                    steps.push(step("cell", Self::Cell(*cell)));
+                    let held = heap.cell(*cell).and_then(Self::of);
+                    steps.extend(held.map(|held| step("cv", held)));
+                }
+            }
+            Self::Userdata(userdata) => {
+                let metatable = heap.userdata(userdata).and_then(|held| held.metatable());
+                steps.extend(metatable.map(|to| step(b"@mt".to_vec(), Self::Table(to))));
+            }
+            Self::Cell(_) => {}
+        }
+        steps
+    }
+}
+
+/// The tables that the notes of the metatable `held` name, each with the step that leads to it.
+fn noted_in(held: &Table) -> Vec<(&'static [u8], TableId)> {
+    let role = held.notes().and_then(|notes| notes.role.as_ref());
+    let noted: [(&'static [u8], Option<TableId>); 2] = match role {
+        Some(Role::Defined(defined)) => [
+            (b".__displacedFields", defined.displaced),
+            (b".__restatedFields", defined.restated),
+        ],
+        Some(Role::Changed { changes }) => [(b".__changes", Some(*changes)), (b"", None)],
+        Some(Role::Block(_)) | None => [(b"", None), (b"", None)],
+    };
+    let noted = noted.into_iter();
+    noted
+        .filter_map(|(name, table)| Some((name, table?)))
+        .collect()
+}
+
+/// An object that the declarations made.
+#[derive(Debug)]
+struct Spot {
+    object: Reached,
+    /// The object it was first come to from, by its number, or `None` for one that a global holds.
+    from: Option<usize>,
+    /// What the way from there adds to the path, which is the global's name for one that a global holds.
+    names: Path,
+    /// Every object it leads to, and whether the way there goes to a definition that a field holds.
+    leads: Vec<(Path, Reached, bool)>,
+    /// Whether a constant leads to it.
+    is_constant: bool,
+    /// Whether it is a block of a definition.
+    is_block: bool,
+}
+
+/// An object of the program's that a path leads to.
+#[derive(Clone, Copy, Debug)]
+pub(super) struct Found {
+    pub(super) object: Reached,
+    /// Whether a constant leads to it, so that it keeps what it holds whatever a save says.
+    pub(super) is_constant: bool,
+}
+
+/// What a program's declarations left.
+#[derive(Debug, Default)]
+pub(crate) struct Initial {
+    constants: BTreeSet<Box<[u8]>>,
+    /// What each global held that held an object, in the order of the globals.
+    globals: Vec<(Box<[u8]>, Reached)>,
+    spots: Vec<Spot>,
+    numbers: BTreeMap<Reached, usize>,
+    /// The instances that a global held and that a save of the TypeScript VM says nothing of where a global still holds one, since they store no field. The story keeps them, so that the global can hold its own again.
+    unsaid: Vec<TableId>,
+}
+
+impl Initial {
+    /// What the declarations left, where the constants are named `constants`, `globals` are the globals with a value and `is_global` says whether a cell is a global's own.
+    pub(crate) fn of<'names>(
+        constants: impl Iterator<Item = &'names [u8]>,
+        globals: &[(Vec<u8>, Value)],
+        heap: &Heap,
+        is_global: &dyn Fn(CellId) -> bool,
+    ) -> Self {
+        let held = globals.iter();
+        let held =
+            held.filter_map(|(name, value)| Some((name.as_slice().into(), Reached::of(*value)?)));
+        let globals: Vec<(Box<[u8]>, Reached)> = held.collect();
+        let tables = globals.iter().filter_map(|(_, object)| match object {
+            Reached::Table(table) => Some(*table),
+            Reached::Closure(_) | Reached::Userdata(_) | Reached::Cell(_) => None,
+        });
+        let mut initial = Self {
+            constants: constants.map(Box::from).collect(),
+            unsaid: tables
+                .filter(|table| stores_nothing(heap, *table))
+                .collect(),
+            globals,
+            ..Self::default()
+        };
+        initial.find_all(heap, is_global);
+        initial.mark_constants();
+        initial
+    }
+
+    /// Goes through everything the globals lead to, the nearest first, and to a definition that a field holds only once nothing else is left, so that the path of a definition is the one of the global that is it.
+    fn find_all(&mut self, heap: &Heap, is_global: &dyn Fn(CellId) -> bool) {
+        let mut next: VecDeque<(Reached, Option<usize>, Path)> = VecDeque::new();
+        let mut held = VecDeque::new();
+        for (name, object) in &self.globals {
+            next.push_back((*object, None, Vec::from([name.to_vec()])));
+        }
+        while let Some((object, from, names)) = next.pop_front().or_else(|| held.pop_front()) {
+            if self.numbers.contains_key(&object) {
+                continue;
+            }
+            let number = self.spots.len();
+            self.numbers.insert(object, number);
+            let mut leads = Vec::new();
+            for step in object.steps(heap, is_global) {
+                let queue = if step.is_held { &mut held } else { &mut next };
+                queue.push_back((step.to, Some(number), step.names.clone()));
+                leads.push((step.names, step.to, step.is_held));
+            }
+            self.spots.push(Spot {
+                object,
+                from,
+                names,
+                leads,
+                is_constant: false,
+                is_block: matches!(object, Reached::Table(table) if heap.is_block(table)),
+            });
+        }
+    }
+
+    /// Marks everything that belongs to a constant.
+    fn mark_constants(&mut self) {
+        let constants = self.globals.iter();
+        let constants = constants.filter(|(name, _)| self.constants.contains(name));
+        let mut pending: Vec<Reached> = constants.map(|(_, object)| *object).collect();
+        while let Some(object) = pending.pop() {
+            let number = self.numbers.get(&object);
+            let Some(spot) = number.and_then(|number| self.spots.get_mut(*number)) else {
+                continue;
+            };
+            if !core::mem::replace(&mut spot.is_constant, true) {
+                let leads = spot.leads.iter();
+                pending.extend(leads.filter_map(|(_, to, is_held)| (!is_held).then_some(*to)));
+            }
+        }
+    }
+
+    /// Whether the global `name` is a constant.
+    pub(crate) fn is_constant(&self, name: &[u8]) -> bool {
+        self.constants.contains(name)
+    }
+
+    /// The object that each global held, by the global's name.
+    pub(super) fn globals(&self) -> impl Iterator<Item = (&[u8], Reached)> {
+        self.globals.iter().map(|(name, object)| (&**name, *object))
+    }
+
+    /// The object that the global `name` held.
+    pub(super) fn global(&self, name: &[u8]) -> Option<Reached> {
+        let mut globals = self.globals();
+        globals.find_map(|(own, object)| (own == name).then_some(object))
+    }
+
+    fn spot_of(&self, object: Reached) -> Option<&Spot> {
+        self.spots.get(*self.numbers.get(&object)?)
+    }
+
+    /// Where `object` stands, or `None` for one that the declarations did not make.
+    pub(super) fn path_of(&self, object: Reached) -> Option<Path> {
+        let mut parts = Vec::new();
+        let mut spot = self.spot_of(object)?;
+        loop {
+            parts.push(&spot.names);
+            match spot.from {
+                Some(from) => spot = self.spots.get(from)?,
+                None => break,
+            }
+        }
+        Some(parts.into_iter().rev().flatten().cloned().collect())
+    }
+
+    /// The object at `path`, where the heap still holds it. A table that is come to through a definition that something else holds belongs to that definition, so no path but its own leads to it.
+    pub(super) fn object_at(&self, path: &Path, heap: &Heap) -> Option<Found> {
+        let (name, mut left) = path.split_first()?;
+        let mut spot = self.spot_of(self.global(name)?)?;
+        let mut passes_definition = false;
+        while !left.is_empty() {
+            let leads = spot.leads.iter();
+            let mut leads = leads.filter(|(names, _, _)| left.starts_with(names));
+            let (names, to, is_held) = leads.next()?;
+            left = left.get(names.len()..)?;
+            spot = self.spot_of(*to)?;
+            let is_named = |table| heap.definition_named_by(table).is_some();
+            passes_definition |= !left.is_empty()
+                && (*is_held || matches!(to, Reached::Table(table) if is_named(*table)));
+        }
+        let object = spot.object;
+        let is_own = !passes_definition || self.path_of(object).as_ref() == Some(path);
+        (is_own && object.is_kept(heap)).then_some(Found {
+            object,
+            is_constant: spot.is_constant,
+        })
+    }
+
+    /// Whether the declarations left `table` a block of a definition.
+    pub(super) fn was_block(&self, table: TableId) -> bool {
+        self.spot_of(Reached::Table(table))
+            .is_some_and(|spot| spot.is_block)
+    }
+}
+
+impl Trace for Initial {
+    fn trace(&self, marker: &mut Marker<'_>) {
+        for table in &self.unsaid {
+            marker.table(*table);
+        }
+    }
+}
+
+/// Whether `table` is an instance of a definition that stores no field.
+fn stores_nothing(heap: &Heap, table: TableId) -> bool {
+    let above = heap.index_of(table);
+    above.is_some_and(|above| heap.defined(above).is_some())
+        && heap.defined(table).is_none()
+        && heap.changed(table).is_none()
+        && heap.stored_fields(table, MOST_ABOVE).is_empty()
+}

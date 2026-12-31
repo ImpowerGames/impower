@@ -15,7 +15,9 @@ a-table-in-parentheses
 a-value-that-is-not-a-table
 an-init-gets-a-made-object-it-is-given
 an-item-made-in-a-scene-saves-and-loads-its-store-properties-as-829e0479
+an-item-made-in-a-scene-saves-and-loads-its-store-properties-as-829e0479-2
 an-item-made-in-a-scene-saves-and-loads-its-store-properties-gi-2f553b8e
+an-item-made-in-a-scene-saves-and-loads-its-store-properties-gi-2f553b8e-2
 false
 in-a-definition-s-value-which-the-compiler-reports-but-plays
 in-a-function-a-stored-value-and-a-definition-s-function

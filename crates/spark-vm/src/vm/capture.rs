@@ -26,7 +26,7 @@ use super::thread::Threads;
 use super::{Story, Vm};
 use crate::heap::{Heap, Kept, Marker, Trace};
 use crate::host::Host;
-use crate::save::Constants;
+use crate::save::Initial;
 use crate::snapshot::{
     BeatRecord, History, LoadSnapshotError, Placement, RestoreError, SnapshotId, SnapshotKind,
     Snapshots, Still,
@@ -46,8 +46,8 @@ pub(crate) struct Place {
     pub(crate) previous: Option<Address>,
     pub(crate) last_sequence: Option<SequenceId>,
     pub(crate) paused: bool,
-    /// What the program's constants hold, as the declarations of the story the snapshot is of left it.
-    pub(crate) constants: Arc<Constants>,
+    /// What the declarations of the story that the snapshot is of left.
+    pub(crate) initial: Arc<Initial>,
     pub(crate) waiting: WaitingDefinitions,
 }
 
@@ -72,6 +72,7 @@ impl Trace for Place {
         self.threads.trace(marker);
         self.choices.trace(marker);
         self.waiting.trace(marker);
+        self.initial.trace(marker);
     }
 }
 
@@ -408,7 +409,7 @@ impl Story {
             previous,
             last_sequence,
             paused,
-            constants,
+            initial,
             waiting,
         } = to.place.clone();
         go_back_with(
@@ -428,7 +429,7 @@ impl Story {
         self.previous = previous;
         self.last_sequence = last_sequence;
         self.paused = paused;
-        self.constants = constants;
+        self.initial = initial;
         self.definitions.wait_again(waiting);
         self.untouched = false;
         self.stand_at(snapshot);
@@ -447,7 +448,7 @@ impl Story {
             previous: self.previous,
             last_sequence: self.last_sequence,
             paused: self.paused,
-            constants: Arc::clone(&self.constants),
+            initial: Arc::clone(&self.initial),
             waiting: self.definitions.waiting().clone(),
         }
     }

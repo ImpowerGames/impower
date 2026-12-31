@@ -4,17 +4,12 @@
 
 use spark_vm::heap::TableId;
 use spark_vm::native::{
-    Amending, Builtin, Clearing, DefinitionName, Library, NativeContext, NativeFault,
+    Amending, Builtin, Clearing, DefinitionName, IINSTANCES_STEP, INSTANCES_STEP, Library,
+    NativeContext, NativeFault,
 };
 use spark_vm::value::Value;
 
 use crate::{arguments, base};
-
-/// The step of a walk through definitions by their names, which `instances` hands out.
-const NAMED_STEP: &str = "__instances_step";
-
-/// The step of a walk through definitions by their places, which `iinstances` hands out.
-const PLACED_STEP: &str = "__iinstances_step";
 
 /// The key under which the iterator of a walk by names keeps the place of the definition it gave last, in a table of its own.
 const LAST: Value = Value::Number(1.0);
@@ -28,8 +23,8 @@ pub(crate) fn define(library: &mut Library) {
     library.define("__def", Builtin::new(def));
     library.define("__definition", Builtin::new(definition));
     library.define("__defs", Builtin::new(defs));
-    library.define(PLACED_STEP, Builtin::new(placed_step));
-    library.define(NAMED_STEP, Builtin::new(named_step));
+    library.define(IINSTANCES_STEP, Builtin::new(placed_step));
+    library.define(INSTANCES_STEP, Builtin::new(named_step));
     library.define("__new", Builtin::new(new));
     library.define("iinstances", Builtin::new(iinstances));
     library.define("instances", Builtin::new(instances));
@@ -164,12 +159,12 @@ fn walk(context: &mut NativeContext<'_>, step: &str, start: Value) -> Result<usi
 
 /// `instances(kind)` returns what a `for` loop needs to go through each definition of the kind, or each that inherits from the definition, as its name and its table.
 fn instances(context: &mut NativeContext<'_>) -> Result<usize, NativeFault> {
-    walk(context, NAMED_STEP, Value::Nil)
+    walk(context, INSTANCES_STEP, Value::Nil)
 }
 
 /// `iinstances(kind)` returns what a `for` loop needs to go through the definitions that [`instances`] goes through, as their places from 1 and their tables.
 fn iinstances(context: &mut NativeContext<'_>) -> Result<usize, NativeFault> {
-    walk(context, PLACED_STEP, Value::Number(0.0))
+    walk(context, IINSTANCES_STEP, Value::Number(0.0))
 }
 
 /// The name that the running iterator holds at `place`, counted from 1, or nil past the last.
