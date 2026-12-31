@@ -10,7 +10,14 @@ import { baseName, isShellCommandString, programBefore, readCommand } from "./ty
 const windows = process.platform === "win32";
 const sourceCheckout = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "../..");
 const UNKNOWN = "\0";
-const POWERSHELL_TEXT = /\$env:|\b[A-Z][a-z]+-[A-Z][A-Za-z]+\b|\[(?:System\.)?IO\.|@["']\r?\n|`"/;
+const POWERSHELL_TEXT = /(?<!\\)\$env:|(?:^|\()\[(?:System\.)?IO\.|^@["']\r?\n|(?:^|[>=])[A-Z]:\\\w/i;
+const POWERSHELL_COMMAND = /^(?:add|clear|compress|convert|convertfrom|convertto|copy|expand|export|foreach|format|get|import|invoke|join|measure|move|new|out|pop|push|read|remove|rename|resolve|select|set|sort|split|start|stop|tee|test|wait|where|write)-[a-z]+$/i;
+const POWERSHELL_WORD = String.raw`(?:'[^']*'|"(?:[^"\x60]|\x60[\s\S])*"|\$\{[^}]*\}|[^\s'"(){};|&,])+`;
+const JOIN_PATH = new RegExp(String.raw`(\$?\(\s*)?\bjoin-path((?:[ \t]+${POWERSHELL_WORD})+)([ \t]*\))?`, "gi");
+const COMBINE = new RegExp(String.raw`(\$?\(\s*)?\[(?:System\.)?IO\.Path\]::Combine\((\s*${POWERSHELL_WORD}(?:\s*,\s*${POWERSHELL_WORD})*)\s*\)(\s*\))?`, "gi");
+const TEMP_PATH = /(\$?\(\s*)?\[(?:System\.)?IO\.Path\]::GetTempPath\(\)(\s*\))?/gi;
+const JOINED = new RegExp(String.raw`(?<![\w'"\]).:$])((?=["'$])${POWERSHELL_WORD})\s*\+\s*((?=["'$])${POWERSHELL_WORD})`, "g");
+const WRAPPED = new RegExp(String.raw`(?<![\w\])$])\$?\(\s*((?=["'$])${POWERSHELL_WORD})\s*\)`, "g");
 const MENTIONS = /te?mp|\/var\/folders\//i;
 const RUNNER_SCRATCH = /^claude(?:-\d+)?$/i;
 const RUNNER_SCRATCH_DEPTH = 4;
@@ -174,7 +181,7 @@ function expand(raw, shell, vars) {
 function locate(text, dir) {
   if (!text) return null;
   let target = windows ? text.replace(/\\/g, "/").replace(/^\/([A-Za-z])(?=\/|$)/, "$1:/") : text;
-  if (windows) target = target.replace(/^\/tmp(?=\/|$)/i, () => namedTemps()[0] ?? systemTemp());
+  if (windows) target = target.replace(/^\/tmp(?=\/|$)/i, () => process.env.LOCALAPPDATA ? path.join(process.env.LOCALAPPDATA, "Temp") : tempRoots()[0] ?? systemTemp());
   if (!path.isAbsolute(target)) {
     if (dir === null || target.startsWith(UNKNOWN) || /^[A-Za-z][\w+.-]*:/.test(target)) return null;
     target = `${dir}/${target}`;
@@ -242,16 +249,13 @@ function bashTargets(args, spec) {
 }
 
 function tarTargets(args) {
-  const { operands } = readArguments(args, { values: ["-f", "-C"] });
+  const options = { values: ["-f", "-C", "-T", "-X", "-b", "-I", "--file", "--directory", "--files-from", "--exclude-from", "--use-compress-program"] };
+  const valueOf = (...names) => readArguments(args, { outputs: names, values: options.values.filter((name) => !names.includes(name)) }).written.at(-1);
+  const { operands } = readArguments(args, options);
   const texts = args.map((arg) => arg.text), bundled = /^[a-z]+$/i.test(texts[0] ?? "") ? texts[0] : "";
-  const modes = bundled + texts.filter((text) => /^-[A-Za-z]/.test(text)).join("");
-  const valueOf = (short, long) => {
-    const at = texts.findIndex((text) => new RegExp(`^-[A-Za-z]*${short}$`).test(text) || text === long);
-    const joined = args.find((arg) => arg.text.startsWith(`${long}=`));
-    return joined ? joined.raw.slice(joined.raw.indexOf("=") + 1) : at < 0 ? null : args[at + 1]?.raw;
-  };
-  if (/x/.test(modes) || texts.includes("--extract")) return [{ raw: valueOf("C", "--directory") ?? ".", directory: true }];
-  if (/c/.test(modes) || texts.includes("--create")) return [{ raw: valueOf("f", "--file") ?? (/f/.test(bundled) ? operands[1] : null) }];
+  const modes = bundled + texts.filter((text) => /^-[A-Za-z]/.test(text)).map((text) => text.replace(/[fCTXbI].*$/s, "")).join("");
+  if (/x/.test(modes) || texts.includes("--extract")) return [{ raw: valueOf("-C", "--directory") ?? ".", directory: true }];
+  if (/c/.test(modes) || texts.includes("--create")) return [{ raw: valueOf("-f", "--file") ?? (/f/.test(bundled) ? operands[1] : null) }];
   return [];
 }
 
@@ -315,16 +319,86 @@ function powershellTargets(args, spec) {
   return found.filter(Boolean).map((raw) => ({ raw: raw.replace(/,$/, ""), directory: spec.directory }));
 }
 
-function joinedPath(raw, shell, vars) {
-  const { segments } = readCommand(raw.replace(/^\(/, "").replace(/\)$/, ""), shell);
-  const tokens = segments[0]?.tokens ?? [], source = raw.replace(/^\(/, "").replace(/\)$/, "");
-  if (segments.length !== 1 || tokens[0]?.text.toLowerCase() !== "join-path") return null;
-  const parts = tokens.slice(1).filter((token) => !/^-[A-Za-z]/.test(token.text)).map((token) => expand(source.slice(token.start, token.end), shell, vars));
-  return parts.length > 1 ? parts.join("/") : null;
+function quotedSpans(text) {
+  const spans = [];
+  for (let at = 0; at < text.length; at++) {
+    const here = /^@(["'])\r?\n/.exec(text.slice(at, at + 4));
+    if (here) {
+      const end = text.indexOf(`\n${here[1]}@`, at + 2);
+      spans.push({ start: at, end: end < 0 ? text.length : end + 3, literal: true });
+    } else if (text[at] === "'") {
+      const end = text.indexOf("'", at + 1);
+      spans.push({ start: at, end: end < 0 ? text.length : end + 1, literal: true });
+    } else if (text[at] === '"') {
+      let end = at + 1;
+      while (end < text.length && text[end] !== '"') end += text[end] === "`" ? 2 : 1;
+      spans.push({ start: at, end: end + 1, literal: false });
+    } else {
+      if (text[at] === "`") at++;
+      continue;
+    }
+    at = spans.at(-1).end - 1;
+  }
+  return spans;
 }
 
-function valueOf(raw, shell, vars) {
-  return (shell === "powershell" && /^\(?\s*join-path\b/i.test(raw) ? joinedPath(raw.trim(), shell, vars) : null) ?? expand(raw, shell, vars);
+const unquotedWord = (word) => word.replace(/'([^']*)'|"((?:[^"`]|`[\s\S])*)"/g, (whole, single, double) => single === undefined ? double : single.replace(/[$`"]/g, "`$&"));
+
+function joinArguments(text) {
+  const named = { path: null, child: null }, rest = [];
+  const words = text.match(new RegExp(POWERSHELL_WORD, "g"));
+  for (let at = 0; at < words.length; at++) {
+    const flag = /^-([A-Za-z]+)(?::([\s\S]*))?$/.exec(words[at]);
+    if (!flag) { rest.push(words[at]); continue; }
+    const name = flag[1].toLowerCase();
+    if ("resolve".startsWith(name)) continue;
+    const value = flag[2] || words[++at];
+    if ("path".startsWith(name)) named.path = value;
+    else if ("childpath".startsWith(name)) named.child = value;
+    else if ("additionalchildpath".startsWith(name)) rest.push(value);
+  }
+  const parts = [named.path ?? rest.shift(), named.child ?? rest.shift(), ...rest];
+  return parts.slice(0, 2).every(Boolean) ? parts : null;
+}
+
+function plainPaths(text) {
+  for (let pass = 0; pass < 5; pass++) {
+    const spans = quotedSpans(text), before = text;
+    const rewrite = (pattern, split) => {
+      const changed = text.replace(pattern, (whole, open = "", inner, close = "", at) => {
+        const span = spans.find(({ start, end }) => at >= start && at < end), wrapped = open && close;
+        if (span && (span.literal || !wrapped || !open.startsWith("$"))) return whole;
+        const parts = split(inner);
+        if (!parts) return whole;
+        const joined = parts.map(unquotedWord).join("/");
+        return (wrapped ? "" : open) + (span ? joined : `"${joined}"`) + (wrapped ? "" : close);
+      });
+      const same = changed === text;
+      text = changed;
+      return same;
+    };
+    const outside = (at, spans) => !spans.some(({ start, end }) => at > start && at < end);
+    if (rewrite(JOIN_PATH, joinArguments) && rewrite(COMBINE, (inner) => inner.match(new RegExp(POWERSHELL_WORD, "g")))) {
+      text = text.replace(TEMP_PATH, (whole, open = "", close = "", at) => {
+        const span = spans.find(({ start, end }) => at > start && at < end), wrapped = open && close;
+        if (span) return span.literal || !wrapped || !open.startsWith("$") ? whole : "${env:TEMP}/";
+        return (wrapped ? "" : open) + '"${env:TEMP}/"' + (wrapped ? "" : close);
+      });
+      if (text === before) text = text.replace(JOINED, (whole, left, right, at) => outside(at, spans) ? `"${[left, right].map((word) => unquotedWord(word.replace(/^\$((?:env:)?\w+)$/i, "$${$1}"))).join("")}"` : whole);
+      if (text === before) text = text.replace(WRAPPED, (whole, word, at) => outside(at, spans) ? word : whole);
+    }
+    if (text === before) break;
+  }
+  return text;
+}
+
+function readsAsPowerShell(command) {
+  return readCommand(command, "bash").segments.some(({ tokens, positions }) => {
+    const name = baseName(tokens[Math.max(...positions)] ?? tokens[0]);
+    if (POWERSHELL_COMMAND.test(name) || (POWERSHELL_ALIASES.has(name) && !BASH_WRITERS.has(name))) return true;
+    if (/^\$\w+(?:=|$)/.test(tokens[0].text) && /^\$\w+\s*=/.test(command.slice(tokens[0].start))) return true;
+    return tokens.some((token) => POWERSHELL_TEXT.test(command.slice(token.start, token.end).replace(/("(?:[^"\\]|\\[\s\S])*")|'[^'\n]*'/g, "$1")));
+  });
 }
 
 function codeTargets(code) {
@@ -383,7 +457,7 @@ function assign(tokens, command, shell, vars) {
     const head = /^\$(env:\w+|\w+)\s*(=?)/i.exec(raws[0] ?? "");
     if (!head || (!head[2] && !raws[1]?.startsWith("="))) return next;
     const source = command.slice(tokens[0].start, tokens.at(-1).end), value = source.slice(source.indexOf("=") + 1).trim();
-    next.set(head[1].toLowerCase(), value ? valueOf(value, shell, vars) : UNKNOWN);
+    next.set(head[1].toLowerCase(), value ? expand(value, shell, vars) : UNKNOWN);
     return next;
   }
   for (const [at, raw] of raws.entries()) {
@@ -401,7 +475,7 @@ function refusal(target, form) {
 
 function inspect(text, shell, state, depth) {
   if (depth > 3) return null;
-  const command = shell === "bash" ? text.replaceAll("{}", "__") : text;
+  const command = shell === "bash" ? text.replaceAll("{}", "__") : plainPaths(text);
   const { roots } = state;
   const { segments, subs } = readCommand(command, shell);
   const tokens = segments.flatMap((segment) => segment.tokens);
@@ -427,7 +501,7 @@ function inspect(text, shell, state, depth) {
     const judge = (found, form, dir = dirAt(start)) => {
       for (const { raw, literal, child, directory = false } of found) {
         if (!raw && !literal) continue;
-        const text = literal ?? valueOf(raw, shell, usable) + (child ? `/${expand(child, shell, usable)}` : "");
+        const text = literal ?? expand(raw, shell, usable) + (child ? `/${expand(child, shell, usable)}` : "");
         const target = locate(text, dir);
         if (uncovered(target, roots, directory)) return refusal(target, form);
       }
@@ -466,7 +540,7 @@ function inspect(text, shell, state, depth) {
       const joined = args.find((arg) => /^-(?:literal)?path:/i.test(arg.text));
       const operand = joined ? joined.raw.slice(joined.raw.indexOf(":") + 1) : args.filter((arg) => !/^-/.test(arg.text)).at(-1)?.raw;
       if (name.startsWith("push")) stack.push(dirAt(start));
-      moves.push({ end: own.at(-1).end, dir: operand ? locate(valueOf(operand, shell, usable), dirAt(start)) : os.homedir() });
+      moves.push({ end: own.at(-1).end, dir: operand ? locate(expand(operand, shell, usable), dirAt(start)) : os.homedir() });
       continue;
     }
     if (name === "popd" || name === "pop-location") {
@@ -477,17 +551,15 @@ function inspect(text, shell, state, depth) {
     const last = own.at(-1), opens = command.slice(last.end).trimStart().startsWith("(");
     const nested = opens ? segments[index + 1] : null;
     if (/^new-temporaryfile$/i.test(name) || own.some((token) => /::GetTempFileName$/i.test(token.text) && !token.quoted)) return refusal(systemTemp(), "A new temporary file");
-    const joinedNext = nested && /^join-path$/i.test(nested.tokens[0].text) ? `(${command.slice(nested.tokens[0].start, nested.tokens.at(-1).end)})` : null;
     if (nested && DOT_NET_WRITE.test(last.text) && !last.quoted) {
       const first = nested.tokens[0];
-      const reason = judge([{ raw: joinedNext ?? command.slice(first.start, first.end).replace(/,$/, "") }], "A .NET file write");
+      const reason = judge([{ raw: command.slice(first.start, first.end).replace(/,$/, "") }], "A .NET file write");
       if (reason) return reason;
     }
     let found = [];
     const spec = shell === "powershell" ? POWERSHELL_WRITERS.get(POWERSHELL_ALIASES.get(name) ?? name) : null;
     if (spec) {
-      const joined = joinedNext ? [{ raw: joinedNext, text: "(", quoted: true }] : [];
-      found = powershellTargets([...args, ...joined], spec);
+      found = powershellTargets(args, spec);
     } else if (BASH_WRITERS.has(name)) found = bashTargets(args, BASH_WRITERS.get(name));
     else if (name === "mktemp") found = mktempTargets(args);
     else if (name === "tar") found = tarTargets(args);
@@ -498,7 +570,7 @@ function inspect(text, shell, state, depth) {
       const tool = TOOL_RUNNER.test(name) || own.slice(0, at).some((token) => baseName(token) === "npx");
       if (tool || SCRIPT_RUNNER.test(name)) found = runnerTargets(name, args, tool, { shell, vars: usable, dir: dirAt(start) });
     }
-    const reason = judge(name === "mktemp" && scoped !== vars ? found.map((target) => ({ ...target, raw: undefined, literal: expand(target.raw, shell, scoped) })) : found, form, name === "git" ? gitBases(args).reduce((dir, base) => locate(valueOf(base, shell, usable), dir), dirAt(start)) : undefined);
+    const reason = judge(name === "mktemp" && scoped !== vars ? found.map((target) => ({ ...target, raw: undefined, literal: expand(target.raw, shell, scoped) })) : found, form, name === "git" ? gitBases(args).reduce((dir, base) => locate(expand(base, shell, usable), dir), dirAt(start)) : undefined);
     if (reason) return reason;
   }
   return null;
@@ -511,7 +583,7 @@ function initialVars(shell) {
 
 export function decide(command, shell, cwd = process.cwd()) {
   if (typeof command !== "string" || !(MENTIONS.test(command) || MENTIONS.test(cwd))) return null;
-  if (shell !== "bash" && shell !== "powershell") return decide(command, POWERSHELL_TEXT.test(command) ? "powershell" : "bash", cwd);
+  if (shell !== "bash" && shell !== "powershell") return decide(command, readsAsPowerShell(command) ? "powershell" : "bash", cwd);
   const roots = tempRoots();
   return inspect(command, shell, { vars: initialVars(shell), dir: path.resolve(cwd), roots }, 0);
 }

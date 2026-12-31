@@ -72,6 +72,10 @@ const refused = {
     "curl -sSLo /tmp/page.html https://example.invalid",
     "tar -xzf a.tgz -C /tmp/tree",
     "tar -czf /tmp/a.tgz packages",
+    "tar -xf a.tgz -C/tmp/tree",
+    "tar -cf/tmp/a.tgz packages",
+    "tar czf /tmp/a.tgz packages",
+    "tar --create --file=/tmp/a.tgz packages",
     "dd if=a.bin of=/tmp/a.bin",
     `bash -c "node x.mjs > /tmp/out.txt"`,
     'echo hi > "${TMPDIR:-/tmp}/out.txt"',
@@ -120,6 +124,24 @@ const refused = {
     "Set-Location -Path:$env:TEMP; echo hi > out.txt",
     "[IO.File]::WriteAllText((Join-Path $env:TEMP 'out.txt'), 'hi')",
     '$d = $env:TEMP; echo hi > "$($d)/out.txt"',
+    "node x.mjs > (Join-Path $env:TEMP 'out.txt')",
+    "node x.mjs > $(Join-Path $env:TEMP 'out.txt')",
+    `node x.mjs > "$(Join-Path $env:TEMP 'logs')/out.txt"`,
+    "$f = (Join-Path $env:TEMP 'out.txt'); node x.mjs | Out-File $f",
+    "Out-File (Join-Path -ChildPath 'out.txt' -Path $env:TEMP)",
+    "Out-File (Join-Path -Path:$env:TEMP -ChildPath:out.txt)",
+    "Out-File (Join-Path (Join-Path $env:TEMP 'logs') 'out.txt')",
+    "$f = [IO.Path]::Combine($env:TEMP, 'out.txt'); echo hi > $f",
+    `node x.mjs | Out-File ("$env:TEMP/out.txt")`,
+    "Set-Content ($env:TEMP + '/out.txt') 'hi'",
+    "$f = $env:TEMP + '/out.txt'; echo hi > $f",
+    "$f = Join-Path ([IO.Path]::GetTempPath()) 'out.txt'; echo hi > $f",
+    `echo hi > "$([IO.Path]::GetTempPath())out.txt"`,
+    `set-content '${temp}/out.txt' 'hi'`,
+    `echo hi | out-file '${temp}/out.txt'`,
+    `sc '${temp}/out.txt' 'hi'`,
+    `iwr https://example.invalid -outfile '${temp}/page.html'`,
+    `copy a.txt '${temp}/a.txt'`,
   ],
 };
 
@@ -168,6 +190,11 @@ const accepted = {
     `node .agents/skills/resolve-issue/writer-artifacts.mjs --issue 7 --writer w --session s --scratch '${scratch}'`,
     `node scripts/test-suite.mjs run packages/sparkdown test/a.test.ts --wait 600 > '${artifacts}/red.log'`,
     "mv /tmp/out.txt here.txt",
+    "tar -xf/tmp/a.tgz",
+    "tar -tf /tmp/a.tgz",
+    `git commit -m "Co-Authored-By: Claude" -m "say \\"x > /tmp/out.txt\\" here"`,
+    `curl -H "Content-Type: text/plain" -d 'it'\\''s >/tmp/out.txt' https://example.invalid`,
+    `git commit -m 'read $env:TEMP' -m 'it'\\''s >/tmp/out.txt'`,
   ],
   powershell: [
     `node x.mjs > '${scratch}/out.txt'`,
@@ -184,6 +211,11 @@ const accepted = {
     `Set-Content '${artifacts}/notes.md' @'\nDon't write >/tmp/out.txt\n'@`,
     'Write-Output "say `">/tmp/out.txt`""',
     "Push-Location $env:TEMP; Get-ChildItem; Pop-Location; echo hi > out.txt",
+    "Get-Content (Join-Path $env:TEMP 'out.txt')",
+    "Set-Content out.txt ($env:TEMP + '/a.txt')",
+    `Out-File (Join-Path '${artifacts}' 'out.txt')`,
+    "git commit -m 'write > (Join-Path $env:TEMP out.txt)'",
+    `Write-Output "use > (Join-Path $env:TEMP out.txt)"`,
   ],
 };
 
@@ -202,6 +234,7 @@ console.log("PASS: covered places, reads, mentions and the repository's own tool
 assert.match(judge("node x.mjs > /tmp/out.txt", undefined) ?? "", REFUSED, "a runner that does not name its shell refuses a Bash write");
 assert.match(judge("node x.mjs > $env:TEMP/out.txt", undefined) ?? "", REFUSED, "a runner that does not name its shell refuses a PowerShell write");
 assert.match(judge(String.raw`node -e "console.log(\"hi\")" > $env:TEMP/out.txt`, undefined) ?? "", REFUSED, "a runner that does not name its shell refuses a PowerShell write after escaped quotes");
+if (process.platform === "win32") assert.match(judge(`mkdir ${temp.replaceAll("/", path.sep)}${path.sep}logs`, undefined) ?? "", REFUSED, "a runner that does not name its shell refuses an unquoted Windows path");
 for (const [shell, commands] of Object.entries(refused)) {
   const missed = commands.filter((command) => !REFUSED.test(judge(command, undefined) ?? ""));
   assert.deepEqual(missed, [], `a runner that does not name its shell refuses the ${shell} forms`);
@@ -220,6 +253,7 @@ assert.match(judge(`npx tsc --outDir='${slashes(tests)}/hooks'`, "bash") ?? "", 
 pointAt(own);
 assert.equal(judge("node x.mjs > $TEMP/out.txt", "bash"), null, "a temp folder that is itself a covered place is accepted");
 const localAppData = process.env.LOCALAPPDATA;
+if (localAppData) assert.match(judge("echo hi > /tmp/out.txt", "bash") ?? "", REFUSED, "/tmp is still the system temp folder when TEMP names a covered place");
 pointAt(path.join(root, ".tmp"));
 delete process.env.IMPOWER_SYSTEM_TMPDIR;
 assert.equal(judge("echo hi > .tmp/out.txt && mkdir $TEMP/logs", "bash"), null, "a checkout's own .tmp is not the system temp folder");
