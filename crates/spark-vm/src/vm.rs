@@ -5,6 +5,7 @@
 mod access;
 mod alternator;
 mod call;
+mod capture;
 mod choice;
 mod count;
 mod declare;
@@ -38,6 +39,7 @@ use crate::heap::{Heap, Marker, StringId, TableId, TextId, Trace};
 use crate::host::Host;
 use crate::native::{Library, VmAbort};
 use crate::refs::Refs;
+use crate::snapshot::{BeatHistory, Snapshots};
 use crate::story_part::{Escapes, Space, StoryPart};
 use crate::value::{SurfaceValue, Value};
 
@@ -49,6 +51,7 @@ pub use start::{StartError, StartTarget};
 pub use step::{ConditionTaken, RunOptions, RunResult, Stop, TunnelAtBase};
 
 use call::{Catch, Waited};
+use capture::{Base, Captured};
 use choice::Choices;
 use count::Counts;
 use declare::Declaring;
@@ -99,12 +102,13 @@ pub struct Vm<H> {
     story: Story,
 }
 
-/// What a VM does with the text of a story, for as long as the VM lives.
+/// How many beats of a story a VM keeps, and what it does with the story's text, for as long as the VM lives.
 ///
 /// ```
 /// use spark_vm::VmOptions;
 ///
 /// let mut options = VmOptions::default();
+/// assert_eq!((options.rewind_beats, options.save_history), (128, 16));
 /// assert!(options.process_escapes && options.collapse_whitespace);
 ///
 /// options.collapse_whitespace = false;
@@ -112,6 +116,10 @@ pub struct Vm<H> {
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 #[non_exhaustive]
 pub struct VmOptions {
+    /// How many records the beat history keeps, the newest ones. One below 1 is taken as 1.
+    pub rewind_beats: u32,
+    /// How many of the newest records a save holds. One below 1 is taken as 1, since a save holds at least the beat it is of.
+    pub save_history: u32,
     /// Whether a backslash escape in a line's text is replaced by the character it stands for.
     pub process_escapes: bool,
     /// Whether a run of spaces and tabs in a line is collapsed into one space, and dropped at the start and the end of the line.
@@ -119,9 +127,11 @@ pub struct VmOptions {
 }
 
 impl Default for VmOptions {
-    /// Both are done.
+    /// The history keeps 128 records and a save 16, and the text has its escapes read and its space collapsed.
     fn default() -> Self {
         Self {
+            rewind_beats: 128,
+            save_history: 16,
             process_escapes: true,
             collapse_whitespace: true,
         }
@@ -155,7 +165,7 @@ pub struct Declared {
     pub conditions: Vec<ConditionTaken>,
 }
 
-/// What a VM holds for its program: where the story stands, its threads and its call stack, the choices it raised, its counts, its globals, its objects and the line it is writing.
+/// What a VM holds for its program: where the story stands, its threads and its call stack, the choices it raised, its counts, its globals, its objects, the line it is writing, and the snapshots and the beats it can go back to.
 #[derive(Debug)]
 pub(crate) struct Story {
     program: Arc<Program>,
@@ -206,6 +216,10 @@ pub(crate) struct Story {
     handling: bool,
     conditions: Vec<ConditionTaken>,
     declaring: Option<Declaring>,
+    snapshots: Snapshots<Captured>,
+    history: BeatHistory,
+    /// The snapshot the story was last captured as or went back to, which the next delta is taken over.
+    base: Option<Base>,
 }
 
 impl<H: Host> Vm<H> {
@@ -223,7 +237,7 @@ impl<H: Host> Vm<H> {
         options: VmOptions,
     ) -> Result<(Self, Declared), LinkError> {
         let linked = Arc::new(link::link(&program, &library)?);
-        let story = Story::new(program, library, linked, options.reading());
+        let story = Story::new(program, library, linked, options);
         Ok(Self::of(story, host))
     }
 
@@ -234,7 +248,7 @@ impl<H: Host> Vm<H> {
             Arc::clone(&story.program),
             Arc::clone(&story.library),
             Arc::clone(&story.linked),
-            options.reading(),
+            options,
         );
         Self::of(story, host)
     }
@@ -248,11 +262,12 @@ impl<H: Host> Vm<H> {
         (Self { host, story }, declared)
     }
 
-    /// Makes the story anew, as [`Vm::new`] made it: the declarations run again, and the story stands at its beginning, ready and untouched, with no visit counted and no turn begun, and its random generator begins from `seed`, or from a seed taken from the host's time where it is given none. What the story held is gone, and an id of a table or a function that was handed out names nothing any longer.
+    /// Makes the story anew, as [`Vm::new`] made it: the declarations run again, and the story stands at its beginning, ready and untouched, with no visit counted and no turn begun, and its random generator begins from `seed`, or from a seed taken from the host's time where it is given none. What the story held is gone, and an id of a table or a function that was handed out names nothing any longer. The beat history is empty, and a snapshot that was captured stays, for as long as its caller does not release it.
     pub fn reset(&mut self, seed: Option<i64>) -> Declared {
         let story = &mut self.story;
         story.begin_operation();
         story.abandon();
+        story.forget_beats();
         story.globals = Globals::new(story.linked.globals(), &mut story.heap);
         story.counts = Counts::new(story.program.counted());
         story.refs.begin_story();
@@ -293,12 +308,12 @@ impl<H: Host> Vm<H> {
 }
 
 impl Story {
-    /// The story of `program` as linking resolved it, whose beats read their lines as `reading` says, with a heap of its own that holds the program's strings, and nothing run yet.
+    /// The story of `program` as linking resolved it, which is kept and whose text is read as `options` say, with a heap of its own that holds the program's strings, and nothing run yet.
     fn new(
         program: Arc<Program>,
         library: Arc<Library>,
         linked: Arc<Linked>,
-        reading: Reading,
+        options: VmOptions,
     ) -> Self {
         let mut heap = Heap::default();
         let counts = Counts::new(program.counted());
@@ -343,7 +358,7 @@ impl Story {
             refs: Refs::new(),
             stack: Vec::new(),
             line: Line::default(),
-            reading,
+            reading: options.reading(),
             beat_addresses: None,
             warnings: Vec::new(),
             unlogged: Vec::new(),
@@ -377,6 +392,9 @@ impl Story {
             handling: false,
             conditions: Vec::new(),
             declaring: None,
+            snapshots: Snapshots::default(),
+            history: BeatHistory::new(options.rewind_beats),
+            base: None,
         }
     }
 
@@ -448,6 +466,7 @@ impl Story {
                 choices: &self.choices,
                 globals: &self.globals,
                 library: self.library_tables.as_ref().map(|tables| tables.names),
+                snapshots: &self.snapshots,
             };
             self.heap.collect(&roots);
             self.refs.forget_freed(&self.heap);
@@ -456,7 +475,7 @@ impl Story {
     }
 }
 
-/// What a story holds outside its heap: the strings and story texts of its program, the names of the built-in methods it calls, the names its marked names mean, the names it asks metatables by, what code outside the VM holds, its stack, the values that were called to reach the library functions that are running, the handlers of the protected calls that are, the line it is writing, the local variables of its call frames, of those of the threads that wait and of those of the choices that were raised, its globals and the table it reads the library through.
+/// What a story holds outside its heap: the strings and story texts of its program, the names of the built-in methods it calls, the names its marked names mean, the names it asks metatables by, what code outside the VM holds, its stack, the values that were called to reach the library functions that are running, the handlers of the protected calls that are, the line it is writing, the local variables of its call frames, of those of the threads that wait and of those of the choices that were raised, its globals, the table it reads the library through and what its snapshots captured.
 struct Roots<'story> {
     strings: &'story [StringId],
     texts: &'story [Option<TextId>],
@@ -473,6 +492,7 @@ struct Roots<'story> {
     choices: &'story Choices,
     globals: &'story Globals,
     library: Option<TableId>,
+    snapshots: &'story Snapshots<Captured>,
 }
 
 impl Trace for Roots<'_> {
@@ -506,6 +526,7 @@ impl Trace for Roots<'_> {
         if let Some(table) = self.library {
             marker.table(table);
         }
+        self.snapshots.trace(marker);
     }
 }
 

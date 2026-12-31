@@ -114,6 +114,7 @@ impl<H: Host> Vm<H> {
         story.begin_operation();
         story.callback_limit = None;
         story.callback_left = None;
+        let executed = story.executed;
         let previous = story.previous;
         let floor = story.stack.len();
         let symbol = SymbolRef::new(function.get(), story.program.generation());
@@ -134,6 +135,7 @@ impl<H: Host> Vm<H> {
                 story.gather(floor, &mut returned);
                 story.stack.truncate(floor);
                 story.previous = previous;
+                story.stay_at_beat(executed);
                 Ok(Called {
                     values: returned
                         .iter()
@@ -150,6 +152,7 @@ impl<H: Host> Vm<H> {
                 story.stop();
                 story.previous = previous;
                 story.line.clear();
+                story.leave_beat_by_error();
                 Err(CallError::Raised {
                     diagnostics,
                     conditions,

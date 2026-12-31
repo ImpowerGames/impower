@@ -25,6 +25,7 @@ use crate::heap::Table;
 use crate::host::{Host, PROGRESS_STEPS};
 use crate::native::{Payload, ScriptError, VmAbort};
 use crate::num::number_text;
+use crate::snapshot::History;
 use crate::value::{SymbolRef, Value};
 
 /// The most values a story's stack holds, which is the most Luau's does.
@@ -123,6 +124,8 @@ pub struct RunOptions {
     pub tunnel_at_base: TunnelAtBase,
     /// Whether the run lists the addresses of its beat in [`RunResult::beat_addresses`].
     pub record_beat_addresses: bool,
+    /// Whether the run keeps the start of the beat it begins and records the points the story rests at on the beat history, which [`Vm::history`] gives.
+    pub history: History,
 }
 
 impl RunOptions {
@@ -166,6 +169,7 @@ impl<H: Host> Vm<H> {
                 tunnel_return: false,
             }
         } else {
+            story.go_on(options.history);
             let limits = Limits {
                 steps: options
                     .steps
@@ -173,11 +177,14 @@ impl<H: Host> Vm<H> {
                 call_depth: options.call_depth.map(|depth| depth.max(1) as usize),
                 callback_steps: options.callback_steps,
             };
-            if options.is_instrumented() {
+            let stop = if options.is_instrumented() {
                 story.step_loop::<true>(&mut self.host, limits, &mut errors)
             } else {
                 story.step_loop::<false>(&mut self.host, limits, &mut errors)
-            }
+            };
+            story.collect_when_wanted();
+            story.rest(options.history, &stop);
+            stop
         };
         story.collect_when_wanted();
         let mut diagnostics = mem::take(&mut story.warnings);

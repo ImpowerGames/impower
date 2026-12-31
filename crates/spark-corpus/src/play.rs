@@ -8,13 +8,14 @@ use core::fmt;
 use serde_json::{Value, json};
 use spark_program::Program;
 use spark_vm::{
-    Literal, LiteralEntry, LiteralTable, RunOptions, StartError, StartTarget, SurfaceValue,
-    TunnelAtBase, Vm, VmOptions,
+    History, Literal, LiteralEntry, LiteralTable, Placement, RunOptions, SnapshotId, SnapshotKind,
+    StartError, StartTarget, SurfaceValue, TunnelAtBase, Vm, VmOptions,
 };
 
 use crate::case::Case;
 use crate::compare::{Difference, first_difference};
 use crate::host::CorpusHost;
+use crate::names::SnapshotNames;
 use crate::record::{self, Unplaced};
 
 /// Why a case did not pass.
@@ -85,15 +86,17 @@ impl core::error::Error for Failure {}
 /// The [`Failure`] of the first step that the VM does not pass.
 pub fn play(case: &Case) -> Result<(), Failure> {
     let mut vm = None;
+    let mut names = SnapshotNames::default();
     for (step, line) in (1..).zip(&case.steps) {
-        let record = perform(case, &mut vm, &line.step).map_err(|stopped| match stopped {
-            Stopped::Refused(reason) => Failure::Refused { reason },
-            Stopped::Unsupported(what) => Failure::Unsupported { step, what },
-            Stopped::Unplaced(Unplaced(address)) => Failure::Unplaced {
-                step,
-                address: address.to_number(),
-            },
-        })?;
+        let record =
+            perform(case, &mut vm, &mut names, &line.step).map_err(|stopped| match stopped {
+                Stopped::Refused(reason) => Failure::Refused { reason },
+                Stopped::Unsupported(what) => Failure::Unsupported { step, what },
+                Stopped::Unplaced(Unplaced(address)) => Failure::Unplaced {
+                    step,
+                    address: address.to_number(),
+                },
+            })?;
         if let Some(difference) = first_difference(&line.expected, &record, case.tolerance) {
             return Err(Failure::Differs { step, difference });
         }
@@ -115,7 +118,12 @@ impl From<Unplaced> for Stopped {
 }
 
 /// Performs one step and writes its record.
-fn perform(case: &Case, vm: &mut Option<Vm<CorpusHost>>, step: &Value) -> Result<Value, Stopped> {
+fn perform(
+    case: &Case,
+    vm: &mut Option<Vm<CorpusHost>>,
+    names: &mut SnapshotNames,
+    step: &Value,
+) -> Result<Value, Stopped> {
     let op = step.get("op").and_then(Value::as_str).unwrap_or_default();
     let arguments = step
         .as_object()
@@ -124,9 +132,7 @@ fn perform(case: &Case, vm: &mut Option<Vm<CorpusHost>>, step: &Value) -> Result
     match (op, arguments, vm.as_mut()) {
         ("createVm", _, None) => {
             let Some(options) = vm_options(step) else {
-                return unsupported(
-                    "createVm with an option other than processEscapes and collapseWhitespace",
-                );
+                return unsupported("createVm with an option this runner does not read");
             };
             let program = Program::from_bytes(&case.program)
                 .map_err(|error| Stopped::Refused(error.to_string()))?;
@@ -154,7 +160,7 @@ fn perform(case: &Case, vm: &mut Option<Vm<CorpusHost>>, step: &Value) -> Result
                 )?)
             }
             None => unsupported(
-                "run with an option other than steps, callbackSteps, callDepth, tunnelAtBase and recordBeatAddresses",
+                "run with an option other than steps, callbackSteps, callDepth, tunnelAtBase, recordBeatAddresses and history",
             ),
         },
         ("call", 2, Some(vm)) => {
@@ -200,8 +206,75 @@ fn perform(case: &Case, vm: &mut Option<Vm<CorpusHost>>, step: &Value) -> Result
             Some(seed) => Ok(record::reset(&vm.reset(Some(seed)), case)?),
             None => unsupported("a reset with a seed that is no whole number of 64 bits"),
         },
-        (op, _, Some(_)) => unsupported(&format!("the operation {op}")),
+        (op, _, Some(vm)) => match perform_on_snapshots(case, vm, names, op, step) {
+            Some(record) => Ok(record?),
+            None => unsupported(&format!("the operation {op}, or an argument of it")),
+        },
     }
+}
+
+/// Performs a step that names the operation `op` on snapshots or on the beat history and writes its record, or gives `None` for any other step and for one with an argument this runner does not read.
+fn perform_on_snapshots(
+    case: &Case,
+    vm: &mut Vm<CorpusHost>,
+    names: &mut SnapshotNames,
+    op: &str,
+    step: &Value,
+) -> Option<Result<Value, Unplaced>> {
+    let text = |field: &str| step.get(field).and_then(Value::as_str);
+    let kind = || match text("kind")? {
+        "keyframe" => Some(SnapshotKind::Keyframe),
+        "delta" => Some(SnapshotKind::Delta),
+        _ => None,
+    };
+    let placement = || match text("placement") {
+        None | Some("translated") => Some(Placement::Translated),
+        Some("exact") => Some(Placement::Exact),
+        Some(_) => None,
+    };
+    let snapshot = || names.find(text("snapshot")?);
+    Some(Ok(match op {
+        "capture" => {
+            let captured = vm.capture(kind()?);
+            json!({ "op": op, "snapshot": names.name(captured, text("as")?) })
+        }
+        "captureBeat" => {
+            let captured = vm.capture_beat(kind()?);
+            json!({ "op": op, "snapshot": names.name(captured, text("as")?) })
+        }
+        "canRestore" => {
+            json!({ "op": op, "restorable": vm.can_restore(snapshot()?, placement()?) })
+        }
+        "restore" => record::restored(&vm.restore(snapshot()?, placement()?)),
+        "loadSnapshot" => record::loaded_snapshot(vm.load_snapshot(snapshot()?)),
+        "releaseSnapshot" => {
+            vm.release_snapshot(snapshot()?);
+            json!({ "op": op })
+        }
+        "snapshotNeeds" => {
+            let needs = vm.snapshot_needs(snapshot()?);
+            json!({ "op": op, "needs": needs.map(|needs| names.known(&needs)) })
+        }
+        "snapshotsSize" => {
+            let listed = step.get("snapshots")?.as_array()?.iter();
+            let listed = listed.map(|name| names.find(name.as_str()?));
+            let listed: Vec<SnapshotId> = listed.collect::<Option<_>>()?;
+            json!({ "op": op, "measured": vm.snapshots_size(&listed).is_some() })
+        }
+        "history" => {
+            let stem = text("as")?;
+            let beats = vm.history();
+            let beats = (1..).zip(&beats).map(|(place, beat)| {
+                let name = names.name(beat.snapshot, &format!("{stem}-{place}"));
+                record::beat_record(beat, &name, case)
+            });
+            match beats.collect::<Result<Vec<_>, _>>() {
+                Ok(beats) => json!({ "op": op, "beats": beats }),
+                Err(unplaced) => return Some(Err(unplaced)),
+            }
+        }
+        _ => return None,
+    }))
 }
 
 /// The options that `step` sets, by their names, or `None` when the step has a field that is not its `options`.
@@ -224,7 +297,10 @@ fn options_of(step: &Value) -> Option<Vec<(&str, &Value)>> {
 fn vm_options(step: &Value) -> Option<VmOptions> {
     let mut options = VmOptions::default();
     for (name, value) in options_of(step)? {
+        let whole = value.as_f64().map(|number| number.max(0.0) as u32);
         match name {
+            "rewindBeats" => options.rewind_beats = whole?,
+            "saveHistory" => options.save_history = whole?,
             "processEscapes" => options.process_escapes = value.as_bool()?,
             "collapseWhitespace" => options.collapse_whitespace = value.as_bool()?,
             _ => return None,
@@ -250,6 +326,13 @@ fn run_options(step: &Value) -> Option<RunOptions> {
                 }
             }
             "recordBeatAddresses" => options.record_beat_addresses = value.as_bool()?,
+            "history" => {
+                options.history = match value.as_str()? {
+                    "record" => History::Record,
+                    "skip" => History::Skip,
+                    _ => return None,
+                }
+            }
             _ => return None,
         }
     }

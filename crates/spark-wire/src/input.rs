@@ -4,13 +4,13 @@
 //!
 //! | Input | Fields |
 //! | --- | --- |
-//! | VM options | process escapes as a flag, collapse whitespace as a flag |
-//! | run options | steps and callback steps as optional `u64`s, call depth as an optional `u32`, record beat addresses as a flag, tunnel at base (0 an error, 1 the end) |
+//! | VM options | process escapes as a flag, collapse whitespace as a flag, rewind beats and save history as optional `u32`s |
+//! | run options | steps and callback steps as optional `u64`s, call depth as an optional `u32`, record beat addresses as a flag, tunnel at base (0 an error, 1 the end), history (0 recorded, 1 skipped) |
 //! | start target | kind 0 for the beginning, with nothing after; kind 1 for a flow, then its name as bytes, which are UTF-8, and its arguments as a list of literals; or kind 2 for an address, then the address and its arguments as an optional list of literals |
 //! | values | a list of values |
 //! | literal | a value of kind 0 to 4, or kind 5 for a table, then partial as a flag and a list of entries, each the key as an optional literal and the value as a literal |
 //!
-//! Options of no bytes are the defaults, no bytes are no values, and a target of no bytes is the beginning. The bytes come from outside the VM, so a buffer that is not in this form is refused with [`InputError`] and never read in part.
+//! A snapshot's id is given as a number by itself, which [`snapshot`] reads. Options of no bytes are the defaults, a `u32` of a VM's options that is not given is the default, no bytes are no values, and a target of no bytes is the beginning. The bytes come from outside the VM, so a buffer that is not in this form is refused with [`InputError`] and never read in part.
 
 use alloc::boxed::Box;
 use alloc::string::String;
@@ -19,8 +19,8 @@ use core::fmt;
 
 use spark_program::Address;
 use spark_vm::{
-    Literal, LiteralEntry, LiteralTable, RunOptions, StartTarget, SurfaceValue, TunnelAtBase,
-    VmOptions,
+    History, Literal, LiteralEntry, LiteralTable, RunOptions, SnapshotId, StartTarget,
+    SurfaceValue, TunnelAtBase, VmOptions,
 };
 
 /// How many lists, maps and tables inside each other a value is read from. The VM copies one in no deeper than 64, so it leaves out what stands past that depth in a value read here.
@@ -80,8 +80,9 @@ impl StartInput {
 /// ```
 /// use spark_wire::input;
 ///
-/// let options = input::vm_options(&[1, 0])?;
+/// let options = input::vm_options(&[1, 0, 0, 1, 4, 0, 0, 0])?;
 /// assert!(options.process_escapes && !options.collapse_whitespace);
+/// assert_eq!((options.rewind_beats, options.save_history), (128, 4));
 /// assert_eq!(input::vm_options(&[])?, spark_vm::VmOptions::default());
 /// # Ok::<(), input::InputError>(())
 /// ```
@@ -94,6 +95,12 @@ pub fn vm_options(bytes: &[u8]) -> Result<VmOptions, InputError> {
     read(bytes, |reader| {
         options.process_escapes = reader.flag()?;
         options.collapse_whitespace = reader.flag()?;
+        if let Some(beats) = reader.option(Reader::u32)? {
+            options.rewind_beats = beats;
+        }
+        if let Some(beats) = reader.option(Reader::u32)? {
+            options.save_history = beats;
+        }
         Some(())
     })?;
     Ok(options)
@@ -116,9 +123,29 @@ pub fn run_options(bytes: &[u8]) -> Result<RunOptions, InputError> {
         } else {
             TunnelAtBase::Error
         };
+        options.history = if reader.flag()? {
+            History::Skip
+        } else {
+            History::Record
+        };
         Some(())
     })?;
     Ok(options)
+}
+
+/// The snapshot whose id crossed the boundary as `number`, or `None` for a number that is no id, which names no snapshot any more than the id of one that was let go does.
+///
+/// ```
+/// use spark_wire::input;
+///
+/// assert_eq!(input::snapshot(3.0).map(|snapshot| snapshot.to_bits()), Some(3));
+/// assert_eq!([0.0, -1.0, 1.5, f64::NAN].map(input::snapshot), [None; 4]);
+/// ```
+#[must_use]
+pub fn snapshot(number: f64) -> Option<SnapshotId> {
+    let bits = number as u64;
+    let is_whole = bits as f64 == number;
+    SnapshotId::from_bits(bits).filter(|_| is_whole)
 }
 
 /// Where the start that `bytes` write places a story.
@@ -285,7 +312,8 @@ mod tests {
 
     use spark_program::{Address, ChunkId};
     use spark_vm::{
-        Literal, LiteralEntry, LiteralTable, RunOptions, SurfaceValue, TunnelAtBase, VmOptions,
+        History, Literal, LiteralEntry, LiteralTable, RunOptions, SurfaceValue, TunnelAtBase,
+        VmOptions,
     };
 
     use super::{
@@ -300,26 +328,29 @@ mod tests {
         every.call_depth = Some(2);
         every.record_beat_addresses = true;
         every.tunnel_at_base = TunnelAtBase::End;
+        every.history = History::Skip;
         let bytes = [
             &[1, 9, 0, 0, 0, 0, 0, 0, 0][..],
             &[1, 0, 0, 0, 0, 0, 0, 0, 0],
             &[1, 2, 0, 0, 0],
-            &[1, 1],
+            &[1, 1, 1],
         ]
         .concat();
 
         assert_eq!(run_options(&bytes), Ok(every));
-        assert_eq!(run_options(&[0, 0, 0, 0, 0]), Ok(RunOptions::default()));
+        assert_eq!(run_options(&[0; 6]), Ok(RunOptions::default()));
         assert_eq!(run_options(&[]), Ok(RunOptions::default()));
     }
 
     #[test]
-    fn a_vm_s_options_are_its_two_flags() {
+    fn a_vm_s_options_are_its_two_flags_and_how_many_beats_it_keeps() {
         let mut kept = VmOptions::default();
         kept.process_escapes = false;
+        kept.rewind_beats = 2;
+        kept.save_history = 0;
 
-        assert_eq!(vm_options(&[0, 1]), Ok(kept));
-        assert_eq!(vm_options(&[1, 1]), Ok(VmOptions::default()));
+        assert_eq!(vm_options(&[0, 1, 1, 2, 0, 0, 0, 1, 0, 0, 0, 0]), Ok(kept));
+        assert_eq!(vm_options(&[1, 1, 0, 0]), Ok(VmOptions::default()));
         assert_eq!(vm_options(&[]), Ok(VmOptions::default()));
     }
 
@@ -393,15 +424,22 @@ mod tests {
 
     #[test]
     fn bytes_that_are_cut_short_or_go_on_or_hold_no_flag_are_refused() {
-        for bytes in [&[1][..], &[1, 1, 0], &[2, 1], &[0, 7]] {
+        for bytes in [
+            &[1][..],
+            &[1, 1, 0],
+            &[1, 1, 0, 0, 0],
+            &[2, 1, 0, 0],
+            &[0, 7, 0, 0],
+        ] {
             assert_eq!(vm_options(bytes), Err(InputError), "{bytes:?}");
         }
         for bytes in [
             &[0][..],
             &[1, 9],
-            &[0; 6],
-            &[0, 0, 2, 0, 0],
-            &[0, 0, 0, 0, 2],
+            &[0; 7],
+            &[0, 0, 2, 0, 0, 0],
+            &[0, 0, 0, 0, 2, 0],
+            &[0, 0, 0, 0, 0, 2],
         ] {
             assert_eq!(run_options(bytes), Err(InputError), "{bytes:?}");
         }
