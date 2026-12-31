@@ -150,6 +150,31 @@ describe("in Chromium, a plain hide of a cast's picture that a timed hide still 
     });
   }, 120_000);
 
+  test.each([
+    ["a layout that closes", "portrait { image }", "[[close stage]]\n  Gone."],
+    ["the branch of an `if` that goes", "if on then\n    portrait { image }\n  end", "& on = false\n  Gone."],
+  ])("plays the `@hide` of a picture inside %s from the look it has", async (_, portrait, line) => {
+    await open(`store on = true\n${story(portrait, [SHOWING, OVER, line], fading("portrait"))}`, async (page) => {
+      const before = await call<Frame[]>(page, "advanceAndHold", ".portrait", 300);
+      const from = drawnOf(before.at(-1)!.looks);
+      expect(from, tell(before)).toBeGreaterThan(0.6);
+      expectFadesOn(await call<Frame[]>(page, "advance", ".portrait", 600), from);
+    });
+  }, 120_000);
+
+  test("turns round when the character comes back during that `@hide`", async () => {
+    await open(story(CAST, [SHOWING, OVER, PLAIN, "MIA: [[show portrait mia]] Back."], fading("portrait")), async (page) => {
+      await call(page, "advanceAndHold", ".portrait", 300);
+      await call(page, "advanceAndHold", ".portrait", 120);
+      const frames = await call<Frame[]>(page, "advance", ".portrait", 600);
+      const drawn = frames.map(({ looks }) => drawnOf(looks));
+      expect(Math.min(...drawn), tell(frames)).toBeGreaterThan(0.1);
+      expect(Math.min(...drawn), tell(frames)).toBeLessThan(0.8);
+      expect(drawn.at(-1), tell(frames)).toBe(1);
+      expect(Math.max(...frames.map(({ looks }) => looks.length)), tell(frames)).toBe(1);
+    });
+  }, 120_000);
+
   test("removes the card once the `@hide` has ended", async () => {
     await open(story(CAST, [SHOWING, OVER, PLAIN], fading("portrait")), async (page) => {
       await call(page, "advanceAndHold", ".portrait", 300);
