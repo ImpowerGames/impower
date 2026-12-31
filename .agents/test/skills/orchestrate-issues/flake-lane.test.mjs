@@ -564,6 +564,8 @@ try {
     const snap = flakeClosed(reason);
     assert.deepEqual(ig.retireBlockers(recWriter, snap), ["#901 still has a writer; release it first"], `a writer holds up retire on a flake Bug closed as ${reason}`);
     assert.equal(planned(recWriter, snap, writerIs("running")).action, "observe", `a running writer on a flake Bug closed as ${reason} is work left for the run`);
+    assert.equal(planned(recWriter, snap, writerIs("idle")).action, "collect-report", `an idle writer on a flake Bug closed as ${reason} is work left for the run`);
+    assert.equal(planned(recWriter, snap).action, "blocked-owner-unknown", `an unobserved writer on a flake Bug closed as ${reason} is work left for the run`);
     assert.equal(planned(recWriter, snap, writerIs("completed")).action, "release", `an ended writer on a flake Bug closed as ${reason} is released`);
     assert.deepEqual(ig.retireBlockers(recPending, snap), ["#901 has a pending start; settle it first"], `a pending start holds up retire on a flake Bug closed as ${reason}`);
     assert.equal(planned(recPending, snap).action, "reconcile-pending", `a pending start on a flake Bug closed as ${reason} is work left for the run`);
