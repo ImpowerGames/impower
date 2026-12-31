@@ -615,4 +615,18 @@ mod tests {
         assert_eq!(heap.cell(cell), Some(now_value));
         assert_eq!(heap.closure(closure).map(Closure::function), Some(now));
     }
+
+    #[test]
+    fn a_symbol_that_is_the_key_of_a_cleared_entry_is_come_to_by_a_collection() {
+        let symbol = SymbolRef::new(4, 0);
+        let mut heap = Heap::new();
+        let mut table = Table::new();
+        table.set(Value::Symbol(symbol), Value::Bool(true)).unwrap();
+        table.set(Value::Symbol(symbol), Value::Nil).unwrap();
+        let table = heap.new_table(table);
+
+        heap.collect(&Value::Table(table));
+
+        assert!(heap.reached(symbol));
+    }
 }

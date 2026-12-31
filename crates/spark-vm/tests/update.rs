@@ -293,4 +293,41 @@ mod update {
         let names: Vec<Box<[u8]>> = globals.map(|global| global.name).collect();
         assert_eq!(names, [&b"b"[..], b"a", b"d", b"c"].map(Box::from));
     }
+
+    #[test]
+    fn a_variable_that_a_global_was_bound_to_keeps_what_it_holds_where_a_later_version_declares_it()
+    {
+        let bind = |name: &str, to: &str| Statement::new(&[Code::var_ptr(to), Code::global(name)]);
+        let mut was = Packed::new();
+        was.declare(bind("x", "y"));
+        let mut now = was.clone();
+        now.declare(Statement::new(&[Code::Int(42), Code::global("x")]));
+        let mut vm = vm(&was);
+        let snapshot = vm.capture(SnapshotKind::Keyframe);
+
+        vm.set_program(&now.pack_anew(&was)).unwrap();
+        vm.restore(snapshot, Placement::Translated).unwrap();
+
+        assert_eq!(vm.global("x"), Ok(number(42)));
+        assert_eq!(vm.global("y"), Err(GlobalError::UnknownGlobal));
+    }
+
+    #[test]
+    fn snapshots_of_two_versions_have_two_digests_though_the_stories_stand_alike() {
+        let story = |words: &str| {
+            let mut story = Packed::new();
+            story.scene(&[line(words)]);
+            story
+        };
+        let was = story("Hello.");
+        let mut vm = vm(&was);
+        vm.reset(Some(1));
+        let older = vm.capture(SnapshotKind::Keyframe);
+
+        vm.set_program(&story("Goodbye.").pack_anew(&was)).unwrap();
+        vm.reset(Some(1));
+        let newer = vm.capture(SnapshotKind::Keyframe);
+
+        assert_ne!(vm.snapshot_digest(older), vm.snapshot_digest(newer));
+    }
 }

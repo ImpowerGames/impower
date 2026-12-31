@@ -331,7 +331,7 @@ impl Globals {
         assigned
     }
 
-    /// Gives each global of `declared` what it holds there, where this story has never assigned it, and where `is_constant` says that it is a constant. A function that captured the global goes on reading and writing it.
+    /// Gives each global of `declared` what it holds there, where this story has never assigned it, and where `is_constant` says that it is a constant. A function that captured the global goes on reading and writing it, and a variable that the global was bound to keeps what it holds.
     pub(super) fn take_declared(
         &mut self,
         declared: &[Global],
@@ -361,9 +361,11 @@ impl Globals {
                 ..*global
             };
             self.access.ordered = next.saturating_add(u32::from(is_new));
-            let own = own.map(|own| referred(heap, own));
-            let declared = captured_in(global.value).map(|cell| referred(heap, cell));
-            if let Some(own) = own.filter(|own| Some(*own) != declared) {
+            let leads_to = |own: CellId| {
+                let declared = captured_in(global.value)?;
+                Some(referred_until(heap, declared, |cell| cell == own))
+            };
+            if let Some(own) = own.filter(|own| leads_to(*own) != Some(*own)) {
                 heap.move_cell(own, global.value);
             }
         }

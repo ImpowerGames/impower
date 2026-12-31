@@ -245,6 +245,8 @@ pub(crate) struct Story {
     history: BeatHistory,
     /// The snapshot the story was last captured as or went back to, which the next delta is taken over.
     base: Option<Base>,
+    /// How many times the VM was given the next version of its program.
+    version: u64,
     /// What the declarations left when they last ran.
     initial: Initial,
     /// The symbols that values name and no program of the VM's holds any longer.
@@ -408,6 +410,7 @@ impl Story {
             snapshots: Snapshots::default(),
             history: BeatHistory::new(options.rewind_beats),
             base: None,
+            version: 0,
             initial: Initial::default(),
             lost: Lost::default(),
             script: Script::default(),

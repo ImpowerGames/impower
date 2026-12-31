@@ -370,14 +370,14 @@ impl Table {
             + self.index.bytes()
     }
 
-    /// What every value the table refers to is: each key that holds a value, each value, the metatable, what its notes name, and each string that is the key of a cleared entry.
+    /// What every value the table refers to is: each key that holds a value, each value, the metatable, what its notes name, and each string and each symbol that is the key of a cleared entry.
     ///
-    /// A cleared entry keeps its place for its key, and a string is its bytes: the same bytes spelled again have to be the same key. So the table keeps the string, and whether a collection ran between the two spellings changes nothing a script can tell. A cleared key of any other kind names an object that nothing can name again once it is freed.
+    /// A cleared entry keeps its place for its key, and a string is its bytes: the same bytes spelled again have to be the same key. So the table keeps the string, and whether a collection ran between the two spellings changes nothing a script can tell. A symbol is the same key wherever it is named, so the table keeps what stands for one that the program dropped. A cleared key of any other kind names an object that nothing can name again once it is freed.
     pub(super) fn references(&self) -> impl Iterator<Item = Value> + '_ {
         let entries = self.entries().flat_map(|(key, value)| [key, value]);
         let cleared = self.nodes.iter().filter(|node| node.value.is_nil());
         let cleared = cleared.map(|node| node.key);
-        let cleared = cleared.filter(|key| matches!(key, Value::String(_)));
+        let cleared = cleared.filter(|key| matches!(key, Value::String(_) | Value::Symbol(_)));
         entries
             .chain(cleared)
             .chain(self.metatable.map(Value::Table))

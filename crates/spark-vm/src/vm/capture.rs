@@ -90,7 +90,7 @@ impl Digest for Captured {
             paused,
             waiting,
         } = &self.place;
-        to.number(u64::from(self.program.id()));
+        to.number(self.version);
         to.list(stack.iter(), |to, value| to.value(*value));
         line.digest(to);
         let (seed, drawn) = random.state();
@@ -128,6 +128,8 @@ impl Trace for Place {
 pub(super) struct Captured {
     /// The program whose positions and counts it holds.
     program: Arc<Program>,
+    /// Which of the versions that the VM played that was, counted from 0.
+    version: u64,
     place: Place,
     pub(super) counts: KeptCounts,
     pub(super) globals: KeptGlobals,
@@ -399,6 +401,7 @@ impl Story {
         };
         let captured = Captured {
             program: Arc::clone(&self.program),
+            version: self.version,
             place,
             counts,
             globals,
@@ -423,6 +426,7 @@ impl Story {
         };
         let captured = Captured {
             program: Arc::clone(&captured.program),
+            version: captured.version,
             place: captured.place.clone(),
             counts: Counts::keep_again(&counts),
             globals,
@@ -496,8 +500,9 @@ impl Story {
             self.initial
                 .give(&program, &objects, &mut self.globals, &mut self.heap);
             let waiting = place.waiting.clone();
+            let stands = |name, kind| self.kind_named(name) == Some(kind);
             let place = Place {
-                waiting: self.initial.waiting_beside(waiting, &objects),
+                waiting: self.initial.waiting_beside(waiting, &objects, stands),
                 ..place
             };
             self.globals.link(self.linked.globals(), &mut self.heap);
@@ -575,6 +580,8 @@ impl Story {
         self.fill_beneath(awaited);
         for (from, count) in self.line.drop_begun(&left) {
             self.frames.drop_output(from, count);
+            self.threads.drop_output(from, count);
+            self.choices.drop_output(from, count);
         }
         self.last_sequence = self.last_sequence.and_then(|body| crossing.body(body));
         if !crossing.keeps_tables() {

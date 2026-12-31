@@ -184,6 +184,13 @@ impl Threads {
         dropped
     }
 
+    /// Notes that `count` pieces were taken off the line from the place `from` on, for the functions of the threads that wait, as [`Frames::drop_output`] does.
+    pub(crate) fn drop_output(&mut self, from: usize, count: usize) {
+        for thread in &mut self.waiting {
+            thread.frames.drop_output(from, count);
+        }
+    }
+
     /// The call stack of each thread that waits and the position it goes on at, the oldest first.
     pub(crate) fn stacks(&self) -> impl Iterator<Item = (&Frames, Position)> {
         let waiting = self.waiting.iter();

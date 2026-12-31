@@ -191,6 +191,7 @@ impl<H: Host> Vm<H> {
         story.take_up(&was, program, Arc::new(linked));
         story.track_writes(Tracking::Off);
         story.digests = KnownDigests::default();
+        story.version = story.version.saturating_add(1);
         story.counts = Counts::new(story.program.counted());
         story.seed_afresh(&mut self.host);
         if carries {
@@ -358,14 +359,15 @@ mod tests {
 
     use super::{Declarations, declares_alike};
     use crate::error::{LinkError, SetProgramError};
-    use crate::fixture::{Silent, address_where, called, number, run, text, vm};
+    use crate::fixture::{Silent, address_where, called, library, number, run, text, vm, vm_with};
     use crate::heap::{Table, Tracking};
+    use crate::native::{Builtin, NativeContext, NativeFault};
     use crate::reactive::Deps;
     use crate::refs::ValueRef;
     use crate::search::{Verdict, WriteSummary};
     use crate::snapshot::{Placement, SnapshotKind};
     use crate::value::{SurfaceValue, SymbolRef, Value};
-    use crate::vm::{ConditionTaken, RunOptions, Status, Stop, Vm};
+    use crate::vm::{ConditionTaken, DefinitionName, RunOptions, Status, Stop, Vm};
 
     /// Why an update was declined.
     #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -840,5 +842,43 @@ mod tests {
 
         let conditions = vm.run(&RunOptions::default()).conditions;
         assert_eq!(conditions, [ConditionTaken { site, value: false }]);
+    }
+
+    /// `define_in(name, kind, parent)`: defines an empty table.
+    fn define_in(context: &mut NativeContext<'_>) -> Result<usize, NativeFault> {
+        let table = context.new_table(0, 0)?;
+        let [name, kind, parent] = [0, 1, 2].map(|place| context.value(place));
+        context.define_in_kinds(table, DefinitionName { name, kind }, parent);
+        Ok(0)
+    }
+
+    #[test]
+    fn a_definition_waits_after_going_back_only_where_the_story_has_the_kind_it_is_of() {
+        let define = |name: &str, parent: Code| {
+            Statement::new(&[
+                Code::str(name),
+                Code::str("item"),
+                parent,
+                Code::run_std("define_in", 3),
+            ])
+        };
+        let mut now = Packed::new();
+        now.declare(define("axe", Code::Nil));
+        now.declare(define("bow", Code::str("late")));
+        let mut with_kind = Packed::new();
+        with_kind.declare(define("axe", Code::Nil));
+
+        for (was, is_waiting) in [(with_kind, false), (Packed::new(), true)] {
+            let mut library = library();
+            library.define("define_in", Builtin::new(define_in));
+            let mut vm = vm_with(&was, library);
+            let snapshot = vm.capture(SnapshotKind::Keyframe);
+
+            vm.set_program(&now.pack_anew(&was)).unwrap();
+            assert!(vm.story.definitions.waiting().bytes() > 0);
+            vm.restore(snapshot, Placement::Translated).unwrap();
+
+            assert_eq!(vm.story.definitions.waiting().bytes() > 0, is_waiting);
+        }
     }
 }

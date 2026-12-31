@@ -1324,4 +1324,45 @@ mod tests {
             assert_eq!(shown(&mut vm), text(shown_next));
         }
     }
+
+    #[test]
+    fn a_function_that_waits_for_a_fork_knows_where_it_began_to_write_once_text_before_it_went() {
+        let story = |tag: &str, before: usize| {
+            let tagged = Statement::new(&[
+                Code::BeginTag,
+                Code::text(tag),
+                Code::call("f", 0),
+                Code::Pop,
+                Code::EndTag,
+                Code::Newline,
+            ]);
+            let mut story = after_others(before, &[tagged, line("After.")]);
+            story.function(Function::named("f").statements(&[
+                Statement::new(&[Code::Thread { to: 2 }, Code::jump_sym("side")]),
+                Statement::new(&[Code::Void, Code::Return]),
+            ]));
+            let aside = [Code::Int(1), Code::Pop, Code::Int(2), Code::Pop, Code::Done];
+            story.add_scene(Scene::named("side", &[Statement::new(&aside)]));
+            story
+        };
+        let began = |vm: &Vm<Silent>| {
+            let threads = &vm.story.threads;
+            let waiting = threads.stacks().next();
+            waiting.and_then(|(frames, _)| frames.output_start())
+        };
+        let was = story("was", 40);
+        let mut vm = vm(&was);
+        let options = RunOptions {
+            steps: Some(8),
+            ..RunOptions::default()
+        };
+        assert_eq!(vm.run(&options).stop, Stop::StepLimit);
+        assert_eq!(began(&vm), Some(2));
+        let snapshot = vm.capture(SnapshotKind::Keyframe);
+
+        vm.set_program(&story("now", 0).pack_anew(&was)).unwrap();
+        vm.restore(snapshot, Placement::Translated).unwrap();
+
+        assert_eq!(began(&vm), Some(0));
+    }
 }

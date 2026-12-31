@@ -529,7 +529,7 @@ A story that stood in a loop goes on in it where the loop runs by the variables 
 
 What a statement had begun on the line goes with it where the story goes on after that statement: a capture, a tag or a directive that it would have ended is dropped with its text, also where the statement is further down the call stack. A choice is offered in the new version where the code it goes on at is there.
 
-Of what a caller asked for, the verdicts stay: each names the instruction it decides, which is that one in the next version or none, so one for a statement that an edit changed waits for good. Write tracking stops, and with it go the lists of the globals and the visits that were written, whose slots and ids may be others now. Tracking changes goes on, with a changed set that is empty once the declarations have run. What the keyframes came to in a digest is forgotten and found again when it is next asked for. A digest holds the program its snapshot was captured in, so snapshots of two versions never have the same one.
+Of what a caller asked for, the verdicts stay: each names the instruction it decides, which is that one in the next version or none, so one for a statement that an edit changed waits for good. Write tracking stops, and with it go the lists of the globals and the visits that were written, whose slots and ids may be others now. Tracking changes goes on, with a changed set that is empty once the declarations have run. What the keyframes came to in a digest is forgotten and found again when it is next asked for. A digest says which of the versions the VM played its snapshot was captured in, so snapshots of two versions never have the same one.
 
 ### Tracked calls and the changed set
 

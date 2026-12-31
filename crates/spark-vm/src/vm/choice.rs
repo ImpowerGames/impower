@@ -144,6 +144,13 @@ impl Choices {
             && self.scopes.saturating_add(frames.scopes()) <= MOST_SCOPES
     }
 
+    /// Notes that `count` pieces were taken off the line from the place `from` on, for the functions that the choices were raised in, as [`Frames::drop_output`] does.
+    pub(super) fn drop_output(&mut self, from: usize, count: usize) {
+        for offer in &mut self.offers {
+            offer.frames.drop_output(from, count);
+        }
+    }
+
     fn push(&mut self, offer: Offer) {
         self.frames = self.frames.saturating_add(offer.frames.depth());
         self.scopes = self.scopes.saturating_add(offer.frames.scopes());

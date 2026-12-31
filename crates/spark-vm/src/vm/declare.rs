@@ -14,7 +14,7 @@ use super::frame::FrameKind;
 use super::globals::{Global, Globals};
 use super::{Declared, Story};
 use crate::error::{DeclarationDiagnostic, Diagnostic, Fault};
-use crate::heap::{Heap, Kept, Marker, StringId, Trace};
+use crate::heap::{Heap, Kept, Marker, StringId, TableId, Trace};
 use crate::host::Host;
 use crate::native::VmAbort;
 use crate::value::{SymbolRef, Value};
@@ -82,14 +82,15 @@ impl Initial {
         }
     }
 
-    /// The definitions that wait for another in a story that went back to a snapshot of another version of the program: `waiting`, which the snapshot holds, and those of this version whose tables the snapshot knows nothing of. `known` is what the snapshot keeps.
+    /// The definitions that wait for another in a story that went back to a snapshot of another version of the program: `waiting`, which the snapshot holds, and those of this version whose tables the snapshot knows nothing of and whose kind the story has, which `stands` says of a kind by its name. `known` is what the snapshot keeps.
     pub(super) fn waiting_beside(
         &self,
         waiting: WaitingDefinitions,
         known: &[&Kept],
+        stands: impl Fn(StringId, TableId) -> bool,
     ) -> WaitingDefinitions {
         let is_new = |table| known.iter().all(|kept| !kept.knows(table));
-        waiting.beside(&self.waiting, is_new)
+        waiting.beside(&self.waiting, is_new, stands)
     }
 
     /// Gives a story that went back to a snapshot of another version of `program` what the declarations of this one gave the constants, and the globals that the snapshot knows nothing of, with what their tables and captured variables held. `known` is what the snapshot keeps.
