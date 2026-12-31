@@ -96,6 +96,10 @@ describe("what is hidden and what holds content", () => {
     expect(claims.holdsContent(box)).toBe(true);
     claims.noteElementShowing(box, { style: { border: null } });
     expect(claims.holdsContent(box)).toBe(false);
+    claims.noteElementShowing(box, { style: { shadow: 2 } });
+    expect(claims.holdsContent(box)).toBe(true);
+    claims.noteElementShowing(box, { style: { box_shadow: "none" } });
+    expect(claims.holdsContent(box)).toBe(false);
     claims.noteElementShowing(box, { style: { background: "red" } });
     claims.noteElementShowing(box, { style: null });
     expect(claims.holdsContent(box)).toBe(false);

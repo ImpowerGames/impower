@@ -1,5 +1,5 @@
 import { ownEntry } from "../../../core/utils/ownEntry";
-import { paintsWith } from "../../../core/utils/paintStyles";
+import { paintNames, paintsWith } from "../../../core/utils/paintStyles";
 import type { Element } from "../classes/helpers/Element";
 import type { LayoutCatalog } from "../inspect/LayoutCatalog";
 import type { StyleImageController } from "../media/StyleImageController";
@@ -110,16 +110,11 @@ export class ShowingClaims {
   }
 
   protected notePaint(element: Element, style: ElementState["style"]): void {
-    if (style === null) {
-      this._painted.delete(element);
-    }
+    const painted = (style !== null && this._painted.get(element)) || new Set<string>();
     for (const [key, value] of Object.entries(style ?? {})) {
-      if (paintsWith(key, value)) {
-        this._painted.set(element, (this._painted.get(element) ?? new Set()).add(key));
-      } else {
-        this._painted.get(element)?.delete(key);
-      }
+      paintNames(key).forEach((name) => (paintsWith(value) ? painted.add(name) : painted.delete(name)));
     }
+    this._painted.set(element, painted);
   }
 
   showingNames(): string[] {

@@ -127,6 +127,7 @@ describe("in Chromium, a plain hide of an element that no line has shown (I-5025
     ["an element with words of its own", `guest { text "G" }`, styled("guest", `${PAINT}\n  ${FADE}`), ".guest"],
     ["an element whose style has an `@initial`", `guest { text "G" }`, styled("guest", `${PAINT}\n  ${FADE}\n  ${INITIAL}`), ".guest"],
     ["an element that only its style paints", "guest { }", styled("guest", `${PAINT}\n  ${FADE}`), ".guest"],
+    ["an element that only a `ring` paints", "guest { }", styled("guest", `ring = "2px red"\n  ${FADE}`), ".guest"],
     ["an element inside another one", `hall { guest { text "G" } }`, styled("guest", `${PAINT}\n  ${FADE}`), ".guest"],
     ["an element whose words are in an element inside it", `guest { badge { text "G" } }`, styled("guest", FADE), ".badge"],
     ["a painted element whose picture place is empty", "guest { portrait { image } }", styled("guest", `${PAINT}\n  ${FADE}`), ".guest"],
@@ -218,8 +219,17 @@ ${story("", styled("guest", `${PAINT}\n  ${FADE}`), ["<speed=0>One.", "[[open me
     });
   }, 60_000);
 
+  test("does not show an element that its style keeps off the screen", async () => {
+    await inPage(story(`guest { text "G" }`, styled("guest", `displayed = false\n  ${PAINT}\n  ${FADE}`), ONE_TWO), async (page) => {
+      const { frames, told } = await film(page, ".guest");
+      expect(frames.filter(({ shown }) => shown > 0), told).toEqual([]);
+      expect(frames.at(-1)!.words, told).toBe("Two.");
+      expect((await call<Shot["seen"]>(page, "look", ".guest")).map(({ presence }) => presence), told).toEqual([null]);
+    });
+  }, 60_000);
+
   test("plays no `@hide` for an element that draws nothing", async () => {
-    await inPage(story("guest { portrait { image } }", styled("guest", FADE), ONE_TWO), async (page) => {
+    await inPage(story("guest { portrait { image } }", styled("guest", `background_fit = "contain"\n  ${FADE}`), ONE_TWO), async (page) => {
       expectNoHide(await film(page, ".guest"), "Two.");
     });
   }, 60_000);
