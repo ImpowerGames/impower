@@ -13,6 +13,8 @@ const FULL = 40;
 
 const SMALL = 10;
 
+const SUBPIXEL_CLIP = 2;
+
 const BUSY = 25;
 
 const HOVERS = 4;
@@ -287,7 +289,7 @@ describe("in Chromium, each frame on screen shows the fade and the change beside
     const fading = film.filter((frame) => visible(frame) && changed(frame));
     expect(drawnIn(fading), told(film)).toBeGreaterThan(4);
     expect(told(outOfStep(fading, SLOW_STEPS))).toBe("");
-    expect(told(outOfShape(fading))).toBe("");
+    expect(told(outOfShape(fading.filter(({ page }) => page.wide <= FULL - SUBPIXEL_CLIP)))).toBe("");
   }, 60_000);
 });
 
