@@ -155,7 +155,7 @@ describe("a picture given to an inline prop is drawn (I-4767)", () => {
 
   test("a live value draws nothing of a picture that a block of a style replaced", async () => {
     const sent = async (picture: string) => {
-      const declared = [`store tint = "red"`, `override style { image = ${picture} }`, "define style.sheet {", "  image { color = tint }", "}", ""];
+      const declared = [`store tint = "red"`, `store pic = ${picture}`, "override style { image = pic }", "define style.sheet {", "  image { color = tint }", "}", ""];
       const h = await open("panel #background_image={style.sheet.image}", [], declared.join("\n"));
       return styleSent(h, "panel", "background_image");
     };

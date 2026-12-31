@@ -472,8 +472,8 @@ describe("a nested block over a style's picture replaces it, as it replaces a qu
 
   test("in play, in a block that a style states", () => {
     const text =
-      lines("define style.frame {", "  label { image = image.framed }", "}") +
-      lines("define style.box as frame {", "  label {", "    image { color = shade }", "  }", "}");
+      lines("store pic = image.framed", "override style {", "  label { image = pic }", "}") +
+      lines("define style.box {", "  label {", "    image { color = shade }", "  }", "}");
     const program = compile(FRAMED + STORED + text + SCENE);
     expect(program.diagnostics?.[uri] ?? []).toEqual([]);
     const { vm } = vmBackendUnderTest.create(program.chunks!, fixedHost());
