@@ -8,7 +8,7 @@ import yml from "eslint-plugin-yml";
 import { collectFindings, collectGrammarFindings } from "../../src/baseline-cli.ts";
 import plugin, { BASELINE_FILE, GRAMMAR_FILES, GRAMMAR_SOURCES, TOPIC_FILES } from "../../src/index.ts";
 import { SETTINGS_KEY } from "../../src/utils/grammar-index.ts";
-import { lintRules, readGrammarSource } from "../../src/utils/lint-fixture.ts";
+import { lintRules } from "../../src/utils/lint-fixture.ts";
 
 const RECOMMENDED = (plugin.configs["recommended"] as { rules: Linter.RulesRecord }).rules;
 
@@ -149,7 +149,7 @@ test("the plain groups of a topic file count towards a long pattern", () => {
   assert.match(messages[0]!, /^5: .*3 `\(…\)` groups/);
 });
 
-test("a fragment repeated in a topic file and an old file is reported", () => {
+test("a fragment repeated in one topic file or in two is reported", () => {
   const fragment = "(repeatedfragment[0-9]+)";
   const rule = "sparkdown-grammar/no-repeated-fragment";
   const inTopic = (body: string) =>
@@ -157,9 +157,11 @@ test("a fragment repeated in a topic file and an old file is reported", () => {
   assert.equal(inTopic(`  One:\n    match: ${fragment}\n`).length, 0);
   assert.equal(inTopic(`  One:\n    match: ${fragment}x\n  Two:\n    match: ${fragment}y\n`).length, 2);
 
-  const story = readGrammarSource("story").match(/\(\?:[^()|]{14,}\)/)?.[0];
-  assert.ok(story, "the story source holds no plain group to repeat");
-  const across = inTopic(`  One:\n    match: '${story.replace("(?:", "(").replace(/'/g, "''")}x'\n`);
+  const other = readFileSync(join(GRAMMAR_SOURCES.topics, "luau-define.yaml"), "utf8").match(
+    /\(\{\{WS\}\}\*\{\{[A-Z_]+\}\}\)/,
+  )?.[0];
+  assert.ok(other, "the other topic file holds no plain group to repeat");
+  const across = inTopic(`  One:\n    match: '${other}x'\n`);
   assert.equal(across.length, 1);
   assert.match(across[0]!.message, /also in /);
 });

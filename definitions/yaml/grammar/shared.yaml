@@ -1,4 +1,39 @@
 variables:
+  STORY_NAME_GOES_ON:
+    - '[0-9_\p{L}]'
+    - '{{IDENTIFIER_AT_PART_START}}'
+
+  # lookaround: a letter, digit or `_`, or an `@` before one, after a word
+  # of one of the story's keyword lists makes it part of a longer name
+  # (`show@é`, `play_x`), which `IDENTIFIER` reads whole. The generator
+  # ends every such list here, and a `-` still ends the word.
+  # referenced-from: definitions/src/language.ts
+  STORY_NAME_END: (?!{{STORY_NAME_GOES_ON}})
+
+  # lookaround: as for `STORY_NAME_END`, before the word (`x@show`), which
+  # `IDENTIFIER` reads whole. The generator starts every such list here.
+  # referenced-from: definitions/src/language.ts
+  STORY_NAME_START: (?<!{{STORY_NAME_BEHIND}})
+
+  STORY_NAME_BEHIND:
+    - '[0-9_\p{L}]'
+    - '[0-9_\p{L}][@]'
+
+  SPARKLE_NAME_PART: '[0-9_\p{L}]*'
+
+  SPARKLE_NAME_AT_PART: '{{IDENTIFIER_AT_PART_START}}{{SPARKLE_NAME_PART}}'
+
+  SPARKLE_NAME: '{{IDENTIFIER_START}}{{SPARKLE_NAME_PART}}{{SPARKLE_NAME_AT_PART}}*'
+
+  SPARKLE_HYPHEN_JOINED_PART: '[-0-9_\p{L}]*'
+
+  SPARKLE_HYPHEN_JOINED: '{{SPARKLE_NAME_PART}}{{SPARKLE_NAME_AT_PART}}*[-]{{SPARKLE_HYPHEN_JOINED_PART}}({{SPARKLE_NAME_AT_PART}}{{SPARKLE_HYPHEN_JOINED_PART}})*'
+
+  # lookaround: LuauComment reads the `--` that a lone hyphen's next hyphen would start. The hyphen stands inside one match, so no rule order or parent end can stop the match before a `--`.
+  SPARKLE_LONE_HYPHEN: '[-](?![-])'
+
+  SPARKLE_HYPHEN_JOINED_ELEMENT_NAME: '{{SPARKLE_NAME}}({{SPARKLE_LONE_HYPHEN}}{{SPARKLE_NAME_PART}}{{SPARKLE_NAME_AT_PART}}*)+'
+
   SPARKLE_ANY_NAME:
     - '{{SPARKLE_HYPHEN_JOINED}}'
     - '{{SPARKLE_NAME}}'
@@ -2051,6 +2086,8 @@ variables:
 
   STRUCT_BLOCK_QUOTED: '"{{STRUCT_BLOCK_QUOTED_PART}}*{{STRUCT_BLOCK_QUOTED_END}}'
 
+  STRUCT_BLOCK_SQUOTED: '''{{LUAU_SINGLE_QUOTED_CHARACTER}}*'''
+
   HEADER_BODY_LINE:
     - '[{]'
     - $
@@ -2084,6 +2121,9 @@ variables:
     - \[=*\[
 
 repository:
+  SparkdownStatement:
+    patterns: [Choice, FlowStatements, DisplayStatements]
+
   Newline:
     tag: content
     name: punctuation.whitespace.newline.sd
@@ -2300,6 +2340,16 @@ repository:
     tag: content
     name: markup.raw.whitespace.sd
     match: .
+
+  ParameterStringIdentifier:
+    tag: string
+    name: string.unquoted.identifier.sd
+    match: '{{IDENTIFIER}}'
+
+  PunctuationComma:
+    tag: operator
+    name: keyword.operator.comma.sd
+    match: ','
 
   UnquotedString:
     tag: string
