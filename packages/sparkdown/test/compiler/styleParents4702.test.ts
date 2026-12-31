@@ -72,6 +72,13 @@ describe("a style written `as` another starts from its fields (I-4702)", () => {
     expect(authored["box"]["text_weight"]).toBe("");
   });
 
+  test("a picture that the story gives a parent's block does not mark a style that gives the block a table", () => {
+    const parent = 'store picture = "card"\nstore mine = { opacity = 1 }\ndefine style.look {\n  (@hovered) {\n    image = picture\n  }\n}\n';
+    const later = 'override style.box {\n  (@hovered) {\n    gap = "1px"\n  }\n}\n';
+    expect(compile(`${parent}define style.box as look {\n}\n${later}`).styleImages).toEqual({ box: {} });
+    expect(compile(`${parent}define style.box as look {\n  (@hovered) = mine\n}\n${later}`).styleImages).toBeUndefined();
+  });
+
   test("two styles written `as` each other keep their own fields", () => {
     const { program } = programCompiler(
       { [MAIN_URI]: `define style.box as span {\n  gap = "1px"\n}\ndefine style.span as box {\n  opacity = 1\n}\n${SCENE}` },

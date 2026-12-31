@@ -240,10 +240,13 @@ export class IncrementalContextBuilder {
 
   protected _unread: Context[] = [];
 
+  protected _styleVariables: Context[string] = {};
+
   begin(amendments: readonly DefinitionAmendment[] = [], styleVariables: ReadonlyMap<string, VariableFields> = new Map()): void {
     this._pending = [];
-    this._unread = styleVariables.size > 0 ? [{ style: Object.fromEntries(styleVariables) }] : [];
+    this._unread = [];
     this._amendments = amendments;
+    this._styleVariables = Object.fromEntries(styleVariables);
   }
 
   contribute(contribution: Context, unread?: Context): void {
@@ -366,7 +369,7 @@ export class IncrementalContextBuilder {
     const memory = this.reuses() ? this._memory : undefined;
     const contributions = this._pending;
     const bindings = bindingsSignature(sources.bindings);
-    const unread = unreadFields(this._unread, amendments);
+    const unread = { ...unreadFields(this._unread, amendments), style: this._styleVariables };
     let next: Memory;
     if (this.canReuseMemory(memory, sources, contributions, amendments, bindings, JSON.stringify(unread))) {
       next = { ...memory, contributions, amendments };

@@ -262,6 +262,46 @@ describe("a style written `as` another takes the values that the other reads fro
     }
   });
 
+  test.each<[string, string[], string]>([
+    ["a store's table", ["store palette = { block = { color = 'red' } }"], "palette.block"],
+    ["another definition's block", ["define palette { block { color = 'red' } }"], "palette.block"],
+    ["a table two fields down", ["store palette = { warm = { block = { color = 'red' } } }"], "palette.warm.block"],
+  ])("%s, read with a dot, is given like any other table", async (_name, lines, table) => {
+    const given = `define style.middle as base { (@hovered) = ${table} }`;
+    const half = "store half = 0.5";
+    const written = await gameWith(...lines, half, HELD, given, "override style.middle { (@hovered) { gap = '2px', opacity = half } }", "define style.box as middle { }");
+    const replaced = await gameWith(...lines, half, HELD, given, "replace style.middle { (@hovered) { gap = '2px' } }", "define style.box as middle { }");
+    for (const read of [written.looked, written.drawn]) {
+      const block = read()["@hovered"];
+      expect({ ...block, opacity: String(block["opacity"]) }).toEqual({ color: "red", gap: "2px", opacity: "0.5" });
+    }
+    for (const read of [replaced.looked, replaced.drawn]) expect(read()["@hovered"]).toEqual({ color: "blue", gap: "2px", opacity: "1" });
+  });
+
+  test.each<[string, string[], Struct]>([
+    ["in a `define`", ["define style.box as button { (@disabled) = mine }"], RED],
+    ["in an `override`", ["define style.box as button { }", "override style.box { (@disabled) = mine }"], RED],
+    ["and written into later", ["define style.box as button { (@disabled) = mine }", "override style.box { (@disabled) { gap = '2px' } }"], { color: "red", gap: "2px" }],
+    ["in a style between them", ["define style.middle as button { (@disabled) = mine }", "define style.box as middle { }"], RED],
+  ])("a table given to a block of a style written `as` a built-in one, %s, keeps the built-in block out of both sheets", async (_name, lines, block) => {
+    const style = await gameWith(MINE, ...lines);
+    for (const read of [style.looked, style.drawn]) expect(read()["@disabled"]).toEqual(block);
+    expect(style.drawnBuiltin("box")).toHaveProperty("text_weight", "400");
+    expect(style.drawnBuiltin("box")).not.toHaveProperty(["@disabled"]);
+    expect(style.drawnBuiltin("button")["@disabled"]).toMatchObject({ pointer_events: "none" });
+  });
+
+  test.each([
+    ["as text", "''"],
+    ["from the story", "cleared"],
+  ])("a built-in style's property emptied %s is in neither sheet, in either spelling", async (_name, value) => {
+    for (const key of ["text_weight", "['text-weight']"]) {
+      const style = await gameWith("store cleared = ''", `define style.box as button { ${key} = ${value} }`, `override style.card { ['background-color'] = ${value} }`);
+      expect(style.drawnBuiltin("box")).not.toHaveProperty("text_weight");
+      expect(style.drawnBuiltin("card")).not.toHaveProperty("background_color");
+    }
+  });
+
   test("a table given to a block inside a block keeps only that inner block away", async () => {
     const style = await gameWith(
       MINE,

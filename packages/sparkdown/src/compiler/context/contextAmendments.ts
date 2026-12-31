@@ -46,12 +46,12 @@ function asList(value: unknown, cleared: ClearedKeys | true = {}): unknown {
   return items.length > 0 && !items.includes(VARIABLE) ? items.map((item, i) => asList(item, within[String(i + 1)])) : withLists(value, within);
 }
 
-function withoutGivenTables(parent: Struct, variables: Struct): Struct {
+export function withoutGivenTables(parent: Struct, variables: Struct = {}): Struct {
   const kept = { ...parent };
   for (const [key, variable] of Object.entries(variables)) {
     const block = Object.hasOwn(parent, key) ? parent[key] : undefined;
-    if (!isStructMap(block) || !isStructMap(variable)) continue;
-    if (Object.hasOwn(variable, GIVEN_TABLE)) delete kept[key];
+    if (!isStructMap(block)) continue;
+    if (!isStructMap(variable) || Object.hasOwn(variable, GIVEN_TABLE)) delete kept[key];
     else setStructField(kept, key, withoutGivenTables(block, variable));
   }
   return kept;
