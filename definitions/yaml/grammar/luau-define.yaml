@@ -822,8 +822,8 @@ repository:
   LuauDefineBlockStatement:
     patterns: [
       LuauLineContinuation, LuauUntilCondition, LuauForLoop, LuauWhileLoop, LuauRepeatLoop, LuauDoBlock,
-      LuauDefineBlockIf, LuauDefineBlockReassignment, LuauDefineReturnStatement, LuauBreakStatement,
-      LuauContinueStatement
+      LuauDefineBlockIf, LuauDefineBlockReassignment, LuauDefineReturnStatement, LuauFunctionTypeDeclaration,
+      LuauDataTypeDeclaration, LuauBreakStatement, LuauContinueStatement
     ]
 
   # lookaround: the stops leave a separator, a `}` and a line that no clause

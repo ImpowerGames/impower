@@ -11184,6 +11184,12 @@
           "include": "#LuauDefineReturnStatement"
         },
         {
+          "include": "#LuauFunctionTypeDeclaration"
+        },
+        {
+          "include": "#LuauDataTypeDeclaration"
+        },
+        {
           "include": "#LuauBreakStatement"
         },
         {
