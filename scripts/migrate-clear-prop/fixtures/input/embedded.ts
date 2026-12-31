@@ -1,13 +1,13 @@
 const greeting = "Hello.";
 
-export const PLAIN = `replace layout main {
+export const PLAIN = `layout main {
   playfield {
     portrait { image }
   }
 }
 `;
 
-export const INTERPOLATED = `replace layout textbox {
+export const INTERPOLATED = `layout textbox {
   dialogue {
     text
   }
@@ -28,7 +28,7 @@ export const SCREEN_ONLY = `layout menu {
 
 const wrap = (body: string) => body;
 
-export const NESTED = `${wrap(`replace layout textbox {
+export const NESTED = `${wrap(`layout textbox {
   action {
     text
   }
