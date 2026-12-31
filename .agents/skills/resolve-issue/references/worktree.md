@@ -20,7 +20,7 @@ PASS  git repo  — C:\...\impower.worktrees\impower\issue-214-fix-455354
 PASS  node_modules  — esbuild and vitest both run
 ```
 
-Resolve-issue preflight inspects candidates through the clean-worktrees skill (`node .agents/skills/clean-worktrees/clean-worktrees.mjs --worktrees`, from the main checkout), before this task's worktree exists. That dry run lists worktrees only, without sizes, and ends after about 90 seconds: a row it did not reach reads `skipped`, which is neither `remove` nor a reason to wait. Once the disk check has passed it is advisory, so a run that fails or leaves rows out holds nothing up; name it in the handoff and go on. No preflight requires or authorizes the broad apply, which is `--apply` without `--remove`. Failed disk headroom blocks a new-worktree start; seek explicit authorization for the skill's bounded recovery procedure, then rerun the disk gate. Preserve active agents and their review/testing gates; do not perform automatic cache or machine-wide cleanup.
+Resolve-issue preflight inspects candidates through the clean-worktrees skill (`node .agents/skills/clean-worktrees/clean-worktrees.mjs --worktrees`, from the main checkout), before this task's worktree exists. That dry run lists worktrees only, without sizes, and ends after about 90 seconds: a row it did not reach reads `skipped`, which is neither `remove` nor a reason to wait. Once the disk check has passed it is advisory, so a run that fails or leaves rows out holds nothing up; name it in the handoff and go on. No preflight requires or authorizes the broad apply, which is `--apply` without `--remove` or `--leftovers`. Failed disk headroom blocks a new-worktree start; seek explicit authorization for the skill's bounded recovery procedure, then rerun the disk gate. Preserve active agents and their review/testing gates; do not perform automatic cache or machine-wide cleanup beyond the `--leftovers` run below.
 
 ### Remove finished worktrees
 
@@ -34,6 +34,14 @@ First [pick up the programs' records](../../clean-worktrees/references/after-mer
 node .agents/skills/clean-worktrees/after-merge.mjs resume
 ```
 
+Next remove [what finished sessions left](../../clean-worktrees/references/classification.md#what-finished-sessions-left) in the agents' scratch folders:
+
+```bash
+node .agents/skills/clean-worktrees/clean-worktrees.mjs --apply --root <absolute-main-checkout> --leftovers
+```
+
+It is advisory: when it refuses or fails, name that in the handoff and go on.
+
 Then a stand-alone session, for each worktree row the dry run marks `remove`, one at a time from the main checkout:
 
 1. Read the ignored paths its row names and move out any file worth keeping, such as a local settings file; leave the worktree and report it when you cannot tell.
@@ -45,7 +53,7 @@ Then a stand-alone session, for each worktree row the dry run marks `remove`, on
 
 3. Read its rows before the next one. A directory that no longer exists was removed by another session: go on.
 
-Act on worktree rows only. `--remove` does not ask whether a branch has merged, so never name a `keep` row, a directory that is not a worktree (unless its row says `remove`: a killed run left it), or anything the run lists under other locations. A refusal or failure stays a recovery blocker for that worktree: leave it and never force it. Report in the handoff what was removed and what a guard kept, with its reason.
+Name worktree rows only. `--remove` does not ask whether a branch has merged, so never name a `keep` row, a directory that is not a worktree (unless its row says `remove`: a killed run left it), or anything the run lists under other locations. A refusal or failure stays a recovery blocker for that worktree: leave it and never force it. Report in the handoff what was removed and what a guard kept, with its reason.
 
 ---
 

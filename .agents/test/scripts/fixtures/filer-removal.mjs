@@ -7,6 +7,7 @@ import { spawn, spawnSync } from "node:child_process";
 import { fileURLToPath, pathToFileURL } from "node:url";
 import * as filer from "../../../scripts/filer-worktree.mjs";
 import { testShell } from "../../../skills/drive-web-editor/redgreen.mjs";
+import { PROFILE_CLAIM_FILE, checkoutDir, recordCheckoutOwner } from "../../../skills/drive-web-editor/session-dir.mjs";
 
 export async function verifyRemoval(selected = "all") {
   const { create, remove, ownShellUsers } = filer;
@@ -149,6 +150,29 @@ syncBuiltinESMExports();
     assert.ok(!fs.existsSync(record.tree));
     preserved();
     console.log("PASS: a removal git stops part-way fails, keeps the rest of the tree, the record, the artifacts and the branch, and names the guarded command, which finishes it");
+  }
+  if (["all", "driver"].includes(selected)) {
+    const owner = "driver-filer";
+    const names = ["IMPOWER_DRIVER_HOME", "IMPOWER_DRIVER_SESSION"], earlier = names.map(name => process.env[name]);
+    process.env.IMPOWER_DRIVER_HOME = path.join(scratch, "driver");
+    process.env.IMPOWER_DRIVER_SESSION = "filing-session";
+    try {
+      for (const [session, stays] of [["filing-session", false], ["another-session", true]]) {
+        const record = await create({ root, owner, toolingOnly: true });
+        recordCheckoutOwner(record.tree);
+        const driver = checkoutDir(record.tree), profile = path.join(driver, "session", "profile");
+        fs.mkdirSync(profile, { recursive: true });
+        fs.writeFileSync(path.join(profile, PROFILE_CLAIM_FILE), JSON.stringify({ session, at: Date.now() }));
+        const output = await remove(record.record, owner);
+        removed(record);
+        assert.equal(fs.existsSync(driver), stays, output);
+        const row = output.split(/\r?\n/).find(line => line.includes(path.basename(driver)));
+        assert.match(row, stays ? /^kept\s.*its profile was claimed \d+ min ago/ : /^removed\s/);
+      }
+    } finally {
+      names.forEach((name, i) => { if (earlier[i] === undefined) delete process.env[name]; else process.env[name] = earlier[i]; });
+    }
+    console.log("PASS: the tree's driver directory goes with it though the filing session just used its profile, and another session's claim keeps it, by name");
   }
   if (["all", "own-shells"].includes(selected)) {
     const owner = "own-shell-filer", record = await create({ root, owner, toolingOnly: true });
