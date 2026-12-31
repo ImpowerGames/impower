@@ -61,7 +61,7 @@ export class AssetModule extends Module<
       layeredImageFiles: (name) => self._game.module.ui.layeredImageFiles(name),
       getFontNamesForLayout: (name) => self._game.module.ui.getFontNamesForLayout(name),
       layoutsShownWith: (name) => self._game.module.ui.layoutsShownWith(name),
-      clearedPictureNames: (beat) => self._game.module.ui.clearedPictureNames(beat),
+      clearedPictureNames: (beat, playing) => self._game.module.ui.clearedPictureNames(beat, playing),
       resolveAudioLoadParams: (ch, names) => self._game.module.audio.resolveLoadParams(ch, names),
       get videos() {
         return (self.context as Record<string, unknown>)?.["video"] as
@@ -346,13 +346,16 @@ export class AssetModule extends Module<
   }
 
   gatePreviewBeat(instructions: Instructions | null, playing = false) {
-    return this._pins.gatePreviewBeat(instructions, (timeoutSeconds, wanted) =>
-      this._game.module.audio.whenBeatAudioLoaded(
-        instructions?.audio,
-        playing,
-        timeoutSeconds,
-        wanted,
-      ),
+    return this._pins.gatePreviewBeat(
+      instructions,
+      (timeoutSeconds, wanted) =>
+        this._game.module.audio.whenBeatAudioLoaded(
+          instructions?.audio,
+          playing,
+          timeoutSeconds,
+          wanted,
+        ),
+      playing,
     );
   }
 
