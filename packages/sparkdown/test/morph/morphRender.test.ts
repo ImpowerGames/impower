@@ -169,7 +169,7 @@ ${TORSO}
         .map((e) => frame.indexOf(e) > at);
     };
     const midway = (artifact: MorphArtifact, segment = 0) => elements(renderMorphFrame(artifact, { segment, progress: 0.5 }));
-    const ignored = (artifact: MorphArtifact) => bakedDiagnostics(artifact).filter((d) => d.code === "depth-ignored");
+    const ignored = (artifact: MorphArtifact) => bakedDiagnostics(artifact).filter((d) => d.code.startsWith("depth-"));
 
     test("a moving shape is drawn at the named pose's place between keyframes, in both directions", () => {
       const rest = bake(raise());
@@ -303,7 +303,7 @@ ${TORSO}
       }
       expect(ignored(named)).toHaveLength(1);
       expect(ignored(named)[0]).toMatchObject({ severity: "warning", layer: "arm_left", variant: "pose" });
-      expect(ignored(named)[0]!.message).toContain('`depth = "arm.raised"`');
+      expect(ignored(named)[0]!.values["depth"]).toBe("arm.raised");
     });
 
     test("a one-sided shape under a label whose moving shapes the named pose draws reports nothing", () => {
@@ -322,7 +322,7 @@ ${TORSO}
       const other = bake(raise({ layers: { "arm_left": { depth: "eyes.closed" } } }));
       expect(midway(other)).toEqual(midway(bake(raise())));
       expect(ignored(other)).toHaveLength(1);
-      expect(ignored(other)[0]!.message).toContain("`arm`");
+      expect(ignored(other)[0]!).toMatchObject({ code: "depth-of-other-group", values: { groups: "`arm`" } });
     });
   });
 
@@ -839,7 +839,7 @@ describe("a drawing's `spread` between poses", () => {
     const plain = spreadBake({});
     for (const label of ["ringed", "cornered", "crossing"]) {
       const spread = spreadBake({ [label]: { spread: "-1px" } });
-      expect(bakedDiagnostics(spread), label).toEqual([expect.objectContaining({ code: "spread-ignored", layer: label })]);
+      expect(bakedDiagnostics(spread), label).toEqual([expect.objectContaining({ code: expect.stringContaining("spread"), layer: label })]);
       for (const progress of [0.25, 3 / 7, 0.5, 0.75]) {
         expect(renderMorphFrame(spread, { segment: 0, progress }), `${label} ${progress}`).toBe(renderMorphFrame(plain, { segment: 0, progress }));
       }

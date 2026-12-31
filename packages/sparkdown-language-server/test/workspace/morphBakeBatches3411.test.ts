@@ -243,7 +243,7 @@ describe("the language server's morph bakes while a project loads and changes (I
     workspace.onChangedFile({ uri: BUNNY, name: "bunny", ext: "svg", type: "image", text: CLEAN });
     workspace.onCompiledTextDocument({ textDocument: { uri: MAIN }, program: compileProgram(MAIN, `${BLINK}\n[[blocker]]\n[[bunny]]\n`, images(CLEAN), false) });
     await settle();
-    expect(codes(publishes(BUNNY).at(-1))).not.toContain("morph-resource-missing");
+    expect(codes(publishes(BUNNY).at(-1))).not.toContain("resource-missing");
   }, 60_000);
 
   it("bakes art deleted while its bake waits from the copy read when it was requested", async () => {
@@ -338,7 +338,7 @@ describe("the language server's morph bakes while a project loads and changes (I
     await until(() => recorded(key) !== undefined);
     await settle();
     expect(codes(recorded(key))).not.toContain("resource-missing");
-    expect(codes(publishes(RABBIT).at(-1))).not.toContain("morph-resource-missing");
+    expect(codes(publishes(RABBIT).at(-1))).not.toContain("resource-missing");
   }, 60_000);
 
   for (const [name, leave] of [

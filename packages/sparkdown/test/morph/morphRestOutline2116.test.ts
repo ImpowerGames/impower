@@ -57,7 +57,14 @@ for (const clips of ["per eye", "shared"] as const) {
         rest: "asleep",
         left,
         right,
-        expect: left === "none" || left === "percent" || left === "text" ? { code: "edge-missing" } : left === "three" ? { code: "aperture-ambiguous" } : "live",
+        expect:
+          left === "percent" || left === "text"
+            ? { code: "unreadable-clip-target-at-rest" }
+            : left === "none"
+              ? { code: "unsurrounded-clip-target-at-rest" }
+              : left === "three"
+                ? { code: "aperture-ambiguous-at-rest" }
+                : "live",
       });
     }
   }
@@ -139,7 +146,6 @@ describe("the rest outline of a rest no keyframe names", () => {
       expect(artifact.status).toBe("static");
       const errors = bakedDiagnostics(artifact).filter((d) => d.severity === "error");
       expect(errors).toEqual([expect.objectContaining({ code: row.expect.code })]);
-      expect(errors[0]!.message).toContain("rest pose");
       return;
     }
     expect(artifact.diagnostics).toEqual([]);
@@ -179,8 +185,7 @@ describe("the rest outline of a rest no keyframe names", () => {
   test("one compound target drawing both eyes, with lids around only one, bakes static naming the target", () => {
     const artifact = compoundBake(lash("left", UPPER_OPEN) + lash("left", LOWER_OPEN));
     expect(artifact.status).toBe("static");
-    expect(bakedDiagnostics(artifact)).toEqual([expect.objectContaining({ code: "edge-missing", severity: "error" })]);
-    expect(bakedDiagnostics(artifact)[0]!.message).toContain('"eyeballs"');
+    expect(bakedDiagnostics(artifact)).toEqual([expect.objectContaining({ code: "unsurrounded-clip-target-at-rest", severity: "error", values: { clip: 1, label: "eyeballs" } })]);
   });
 
   test("one compound target drawing both eyes, with lids around each, plays an opening over each eye in its own mask", () => {

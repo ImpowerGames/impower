@@ -268,7 +268,7 @@ describe("a label's `partner` lends it another label's drawing where its own pos
       return missing[0]!.message;
     });
     expect(messages[0]).toBe(messages[1]);
-    expect(messages[0]).toContain('"eyelash_middle"');
+    expect(messages[0]).toContain("eyelash_middle");
   });
 });
 

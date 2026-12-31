@@ -791,11 +791,11 @@ describe("a live morph's aperture masks", () => {
     const parent: Affine = [1, 1, 1, 1.000001, 0, 0];
     const source = underParent(`matrix(${parent.join(" ")})`, `matrix(${invert(parent)!.join(" ")})`);
     const bake = (spread?: number) => bakeMorphArtifact({ source, selection: {}, recipes: [spreadClip(spread)], key: "k", variant: "bunny" });
-    expect(bakedDiagnostics(bake()).filter((d) => d.code === "spread-ignored")).toEqual([]);
-    const ignored = bakedDiagnostics(bake(2)).filter((d) => d.code === "spread-ignored");
+    expect(bakedDiagnostics(bake()).filter((d) => d.code.includes("spread"))).toEqual([]);
+    const ignored = bakedDiagnostics(bake(2)).filter((d) => d.code.includes("spread"));
     expect(ignored).toHaveLength(1);
     expect(ignored[0]!.severity).toBe("warning");
-    expect(ignored[0]!.message).toMatch(/Clip 1/);
+    expect(ignored[0]).toMatchObject({ code: "unfollowed-clip-spread", values: { clip: 1 } });
   });
 });
 

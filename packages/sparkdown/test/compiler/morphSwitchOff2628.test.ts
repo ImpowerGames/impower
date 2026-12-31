@@ -2,6 +2,7 @@ import { describe, expect, test } from "vitest";
 import { SparkdownCompiler } from "../../src/compiler/SparkdownCompiler";
 import { bindMorph, morphImages, morphLooks } from "../../src/compiler/morph/bindMorph";
 import { isMorphReport } from "./morphReports";
+import { coded, isCoded, isReport, reportText, reported } from "../reportText";
 
 const URI = "file:///main.sd";
 
@@ -46,7 +47,7 @@ const bindingOf = (text: string, name: string, svg: string) => {
 const morphWarnings = (text: string, svg: string) =>
   (compile(text, svg).diagnostics?.[URI] ?? [])
     .filter((d) => isMorphReport(d))
-    .map((d) => (typeof d.message === "string" ? d.message : d.message.value));
+    .map((d) => reportText(d));
 
 const LIDDED = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 100 100">
 <path data-name="face" d="M0,0H100V100H0Z" fill="#fdb"/>
@@ -60,7 +61,7 @@ describe("a switch's off state needs no layer of its own", () => {
     const variant = binding.candidates[0]!.variants[0]!;
     expect(variant.status).toBe("active");
     expect(variant.problems).toEqual([]);
-    expect(morphWarnings(text, LIDDED).filter((m) => m.includes("does not apply"))).toEqual([]);
+    expect(morphWarnings(text, LIDDED).filter((m) => isCoded(m, "image-without-morph-group", "image-without-morph-state", "look-without-morph-state", "look-without-morph-states"))).toEqual([]);
     expect(compile(text, LIDDED).morphs!.variants["bunny"]).toHaveLength(1);
   });
 
@@ -68,7 +69,7 @@ describe("a switch's off state needs no layer of its own", () => {
     const offOnly = LIDDED.replace("lid lids.on", "lid lids.off");
     const text = morph("lower", "lids", ["off", "on", "off"]);
     expect(bindingOf(text, "lower", offOnly).candidates[0]!.variants[0]!.status).toBe("skipped");
-    expect(morphWarnings(text, offOnly).some((m) => m.includes('draws no `lids.on`'))).toBe(true);
+    expect(morphWarnings(text, offOnly).some((m) => isReport(m, "look-without-morph-state", { states: "`lids.on`" }))).toBe(true);
   });
 
   test("a group with named options still skips a look whose folder lacks a named state, with today's warning", () => {
@@ -83,8 +84,8 @@ describe("a switch's off state needs no layer of its own", () => {
 </svg>`;
     const text = morph("blink", "eyes", ["open", "closed", "open"]);
     expect(bindingOf(text, "blink", svg).candidates[0]!.variants[0]!.status).toBe("skipped");
-    const warning = morphWarnings(text, svg).find((m) => m.includes("does not apply to `bunny`"));
-    expect(warning).toContain('folder "right" draws no `eyes.closed`');
+    const warning = morphWarnings(text, svg).find((m) => isReport(m, "look-without-morph-state", { look: "bunny", image: "bunny" }));
+    expect(warning).toEqual(reported("look-without-morph-state", { folder: "right", states: "`eyes.closed`" }));
   });
 });
 
@@ -108,7 +109,7 @@ describe("a clip label no portrait draws is still reported where it is written",
     const text = morph("blink", "eyes", ["open", "closed", "open"], clips);
     expect(bindingOf(text, "blink", svg).candidates[0]!.variants[0]!.status).toBe("active");
     const warnings = morphWarnings(text, svg);
-    expect(warnings).toContain("No image the morph applies to has a layer labelled `eyelash_left`.");
-    expect(warnings).toContain("No image the morph applies to has a layer labelled `eyeball_white_left`.");
+    expect(warnings).toContain(coded("layer-in-no-image", { label: "eyelash_left" }));
+    expect(warnings).toContain(coded("layer-in-no-image", { label: "eyeball_white_left" }));
   });
 });

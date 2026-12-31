@@ -1,6 +1,7 @@
 import { describe, expect, test } from "vitest";
 import { buildPreviewFixture } from "../../../../scripts/bench/preview-fixture.mjs";
 import { SparkdownCompiler } from "../../src/compiler/SparkdownCompiler";
+import { isReport } from "../reportText";
 
 const ROOT = "file:///proj/";
 const MAIN = `${ROOT}main.sd`;
@@ -252,7 +253,7 @@ describe("a morph's parent named by two types (#3393)", () => {
     const run = session({ [DEFINITIONS]: SHARED });
     expect(run.program.context!["morph"]!["child_probe"]!["blend"]).toBe("cut");
     expect(run.program.morphs?.conditions?.["child_probe"]).toEqual({ unless: ["mouth.nonexistent_z"] });
-    expect(messagesOf(run.program).filter((message) => message.includes("nonexistent_z"))).not.toEqual([]);
+    expect(messagesOf(run.program).filter((message) => isReport(message, "state-in-no-image-inherited-from-morph"))).not.toEqual([]);
     expect(diagnosticsOf(run.apply(STORY_WORD))).toEqual(diagnosticsOf(run.cold()));
   });
 
@@ -261,7 +262,7 @@ describe("a morph's parent named by two types (#3393)", () => {
     const edited = run.apply({ uri: DEFINITIONS, find: "define z_base.shared {", by: "define a_base.early {\n}\ndefine z_base.shared {" });
     expect(edited.context!["morph"]!["child_probe"]!["blend"]).toBe("crossfade");
     expect(edited.morphs?.conditions?.["child_probe"]).toEqual({ unless: ["mouth.open"] });
-    expect(messagesOf(edited).filter((message) => message.includes("nonexistent_z"))).toEqual([]);
+    expect(messagesOf(edited).filter((message) => isReport(message, "state-in-no-image-inherited-from-morph"))).toEqual([]);
     expect(diagnosticsOf(edited)).toEqual(diagnosticsOf(run.cold()));
   });
 });

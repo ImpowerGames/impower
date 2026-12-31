@@ -1,6 +1,7 @@
 import { describe, expect, test } from "vitest";
 import { SparkdownCompiler } from "../../src/compiler/SparkdownCompiler";
 import type { SparkProgram } from "../../src/compiler/types/programTypes";
+import { reportText } from "../reportText";
 
 const MAIN = "file:///proj/main.sd";
 const P = "file:///proj/assets/Images/Portraits";
@@ -160,7 +161,7 @@ const diagnosticsOf = (program: SparkProgram) =>
   Object.entries(program.diagnostics ?? {})
     .flatMap(([uri, list]) =>
       list.map((d) =>
-        JSON.stringify([uri, d.range, d.severity, typeof d.message === "string" ? d.message : d.message.value]),
+        JSON.stringify([uri, d.range, d.severity, reportText(d)]),
       ),
     )
     .sort();

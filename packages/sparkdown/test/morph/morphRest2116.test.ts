@@ -147,8 +147,7 @@ describe("a morph's rest in the bake", () => {
   test("a look whose drawing folder lacks the rest state bakes still, naming the morph", () => {
     const artifact = bake(undefined, {}, FACE.replace(TEETH_LAYER, ""));
     expect(artifact.status).toBe("static");
-    expect(bakedDiagnostics(artifact)[0]).toMatchObject({ code: "inactive-variant", morphs: ["flap"] });
-    expect(bakedDiagnostics(artifact)[0]!.message).toContain("`mouth.teeth`");
+    expect(bakedDiagnostics(artifact)[0]).toMatchObject({ code: "variant-without-morph-state", morphs: ["flap"], values: { states: "`mouth.teeth`" } });
   });
 });
 
@@ -283,8 +282,7 @@ describe("a morph's rest beside other poses", () => {
     const art = partnerPortrait({ more: { bare: `<path data-name="eyeball_white_left" d="${EYEBALL}" fill="#fff"/>` } });
     const artifact = bakeMorphArtifact({ source: art, selection: {}, recipes: [blink({ rest: { eyes: { state: "bare" } } })], key: "bare" });
     expect(artifact.status).toBe("static");
-    expect(bakedDiagnostics(artifact)).toEqual([expect.objectContaining({ code: "edge-missing", severity: "error" })]);
-    expect(bakedDiagnostics(artifact)[0]!.message).toContain("rest pose");
+    expect(bakedDiagnostics(artifact)).toEqual([expect.objectContaining({ code: "unsurrounded-clip-target-at-rest", severity: "error" })]);
   });
 
   test("a morph waiting for its first play shows that play's directed start, which its still can show", () => {

@@ -5,7 +5,7 @@ import { normalizeMorphKeyframes } from "../../src/compiler/morph/normalizeMorph
 import { parseMorphRecipe } from "../../src/morph/recipe";
 import { withReadValues } from "../../src/compiler/syntax/contextEntries";
 import { compileSource } from "./compileSnapshot";
-import { coded, isCoded, reportText } from "../reportText";
+import { coded, isCoded, isReport, reportText, reported } from "../reportText";
 import { isMorphReport } from "./morphReports";
 
 const URI = "file:///main.sd";
@@ -166,6 +166,9 @@ function diagnosticsOf(text: string, images?: Image[]): Found[] {
 function morphDiagnostics(text: string, images?: Image[]): Found[] {
   return diagnosticsOf(text, images).filter((d) => isMorphReport(d));
 }
+
+const isUnfit = (message: string) =>
+  isCoded(message, "image-without-morph-group", "image-without-morph-state", "look-without-morph-state", "look-without-morph-states");
 
 function structOf(source: string, name: string): any {
   const entry = compileSource(source).find((e) => e.block?.context?.["morph"]?.[name]);
@@ -436,7 +439,7 @@ describe("morph inheritance", () => {
       timing: { duration: 0.25, delay: 0, easing: "ease-out", iterations: 1, direction: "normal" },
     });
     expect(program.context?.["morph"]?.["m"].timing.iteration_delay_min).toBeUndefined();
-    const found = morphDiagnostics(text).find((d) => d.message.includes("`method` is required"));
+    const found = morphDiagnostics(text).find((d) => isReport(d.message, "morph-without-method"));
     expect(found).toMatchObject({ line: 0, text: "m", severity: 1 });
   });
 
@@ -527,7 +530,7 @@ define morph.child as base {
   }
 ${CHILD_KEYFRAMES}}
 `;
-    expect(morphDiagnostics(text).filter((d) => d.message.includes("inherited from"))).toEqual([]);
+    expect(morphDiagnostics(text).filter((d) => d.message.includes("-inherited"))).toEqual([]);
   });
 
   test("a value invalid in a grandparent morph is reported only where it is written", () => {
@@ -556,7 +559,7 @@ ${CHILD_KEYFRAMES}}
 define morph.child as base {
 ${CHILD_KEYFRAMES}}
 `;
-    const found = morphDiagnostics(text).filter((d) => d.message.includes("must be at least"));
+    const found = morphDiagnostics(text).filter((d) => isReport(d.message, "reversed-iteration-delay"));
     expect(found).toEqual([
       expect.objectContaining({ line: 2, text: "iteration_delay_max" }),
       expect.objectContaining({ line: 5, text: "base" }),
@@ -565,7 +568,7 @@ ${CHILD_KEYFRAMES}}
 
   test("a duration below one millisecond is reported on the field, and one at the minimum compiles", () => {
     const below = morphDiagnostics(withBraceKeyframes(TWO_POSES_BRACED, "  timing { duration = 0.0000001 }\n")).filter(
-      (d) => d.message.includes("at least 0.001"),
+      (d) => isCoded(d.message, "too-short-duration", "too-short-duration-inherited"),
     );
     expect(below).toEqual([expect.objectContaining({ severity: 1, text: "0.0000001" })]);
     expect(
@@ -584,12 +587,12 @@ ${CHILD_KEYFRAMES}}
 define morph.child as base {
 ${CHILD_KEYFRAMES}}
 `;
-    const found = morphDiagnostics(text).filter((d) => d.message.includes("at least 0.001"));
+    const found = morphDiagnostics(text).filter((d) => isCoded(d.message, "too-short-duration", "too-short-duration-inherited"));
     expect(found).toEqual([
       expect.objectContaining({ line: 2, text: "0.0000001" }),
       expect.objectContaining({ line: 5, text: "base" }),
     ]);
-    expect(found[1]!.message).toContain("`duration`, inherited");
+    expect(found[1]!.message).toEqual(reported("too-short-duration-inherited"));
   });
 
   test("a parent morph's invalid value is reported once, where it is written", () => {
@@ -616,7 +619,7 @@ ${CHILD_KEYFRAMES}}
 `);
     expect(found.find((d) => d.text === "nowhere")).toMatchObject({
       severity: 2,
-      message: expect.stringContaining("`nowhere` to inherit from"),
+      message: reported("unknown-morph-parent", { name: "nowhere" }),
     });
   });
 
@@ -685,7 +688,7 @@ define morph.slow as base {
   }
 }
 `;
-    const found = morphDiagnostics(text).find((d) => d.message.includes("needs a `method`"));
+    const found = morphDiagnostics(text).find((d) => isReport(d.message, "layer-without-method"));
     expect(found).toMatchObject({ line: 3, text: "creases" });
     expect(morphDiagnostics(text.replace('blend = "morph"', 'blend = "morph"\n      method = "trace"'))).toEqual([]);
   });
@@ -805,29 +808,29 @@ describe("morph blocks written with braces", () => {
   });
 
   test.each([
-    ["unknown root field", "  speed = 2\n", "Unknown morph field `speed`", "speed"],
-    ["timing field at the root", "  duration = 2\n", "`duration` belongs in `timing { … }`", "duration"],
-    ["policy inside timing", '  timing { method = "bend" }\n', "`method` belongs at the morph root", "method"],
-    ["state at the root", '  state = "open"\n', "`state` belongs in a keyframe container", "state"],
-    ["unknown blend", '  blend = "melt"\n', "`\"melt\"` is not a `blend`", '"melt"'],
-    ["fallback cannot be morph", '  fallback = "morph"\n', "`\"morph\"` is not a `fallback`", '"morph"'],
-    ["unknown method", '  layers { creases { method = "taper" } }\n', "`\"taper\"` is not a `method`", '"taper"'],
-    ["string duration", "  timing { duration = \"0.25s\" }\n", "Timing values are numbers of seconds", "\"0.25s\""],
-    ["zero duration", "  timing { duration = 0 }\n", "`duration` must be greater than 0", "0"],
-    ["negative delay", "  timing { delay = -1 }\n", "`delay` must not be negative", "-1"],
-    ["fractional iterations", "  timing { iterations = 1.5 }\n", "`iterations` is a whole number", "1.5"],
-    ["unknown direction", '  timing { direction = "backwards" }\n', "`\"backwards\"` is not a `direction`", '"backwards"'],
-    ["unknown easing", '  timing { easing = "bouncy" }\n', "`\"bouncy\"` is not an easing", '"bouncy"'],
-    ["bad steps", '  timing { easing = "steps(0)" }\n', "`steps()` takes a whole number", '"steps(0)"'],
-    ["bad cubic-bezier", '  timing { easing = "cubic-bezier(2, 0, 1, 1)" }\n', "x values of `cubic-bezier()`", '"cubic-bezier(2, 0, 1, 1)"'],
-    ["unpaired bound", "  timing { iteration_delay_min = 1 }\n", "`iteration_delay_min` needs `iteration_delay_max`", "iteration_delay_min"],
-    ["reversed bounds", '  timing { iteration_delay_min = 3, iteration_delay_max = 1 }\n', "`iteration_delay_max` (1) must be at least", "iteration_delay_max"],
-    ["negative bound", '  timing { iteration_delay_min = -1, iteration_delay_max = 1 }\n', "`iteration_delay_min` must not be negative", "-1"],
-    ["scalar layers entry", '  layers { creases = "scale" }\n', "`creases` in `layers { … }` is a label", 'creases = "scale"'],
-    ["unknown layer policy field", "  layers { creases { duration = 1 } }\n", "`duration` belongs in `timing { … }`", "duration"],
+    ["unknown root field", "  speed = 2\n", reported("unknown-morph-field", { field: "speed" }), "speed"],
+    ["timing field at the root", "  duration = 2\n", reported("misplaced-timing-field", { field: "duration" }), "duration"],
+    ["policy inside timing", '  timing { method = "bend" }\n', reported("misplaced-policy-field", { field: "method" }), "method"],
+    ["state at the root", '  state = "open"\n', reported("misplaced-container-field", { field: "state" }), "state"],
+    ["unknown blend", '  blend = "melt"\n', reported("unknown-morph-value", { value: '"melt"', field: "blend" }), '"melt"'],
+    ["fallback cannot be morph", '  fallback = "morph"\n', reported("unknown-morph-value", { value: '"morph"', field: "fallback" }), '"morph"'],
+    ["unknown method", '  layers { creases { method = "taper" } }\n', reported("unknown-morph-value", { value: '"taper"', field: "method" }), '"taper"'],
+    ["string duration", "  timing { duration = \"0.25s\" }\n", reported("timing-value-as-text"), "\"0.25s\""],
+    ["zero duration", "  timing { duration = 0 }\n", reported("non-positive-time", { field: "duration" }), "0"],
+    ["negative delay", "  timing { delay = -1 }\n", reported("negative-time", { field: "delay" }), "-1"],
+    ["fractional iterations", "  timing { iterations = 1.5 }\n", reported("invalid-iterations"), "1.5"],
+    ["unknown direction", '  timing { direction = "backwards" }\n', reported("unknown-morph-value", { value: '"backwards"', field: "direction" }), '"backwards"'],
+    ["unknown easing", '  timing { easing = "bouncy" }\n', reported("unknown-easing", { easing: "bouncy" }), '"bouncy"'],
+    ["bad steps", '  timing { easing = "steps(0)" }\n', reported("invalid-steps"), '"steps(0)"'],
+    ["bad cubic-bezier", '  timing { easing = "cubic-bezier(2, 0, 1, 1)" }\n', reported("cubic-bezier-x-out-of-range"), '"cubic-bezier(2, 0, 1, 1)"'],
+    ["unpaired bound", "  timing { iteration_delay_min = 1 }\n", reported("unpaired-iteration-delay", { field: "iteration_delay_min", field_missing: "iteration_delay_max" }), "iteration_delay_min"],
+    ["reversed bounds", '  timing { iteration_delay_min = 3, iteration_delay_max = 1 }\n', reported("reversed-iteration-delay", { delay_max: 1 }), "iteration_delay_max"],
+    ["negative bound", '  timing { iteration_delay_min = -1, iteration_delay_max = 1 }\n', reported("negative-time", { field: "iteration_delay_min" }), "-1"],
+    ["scalar layers entry", '  layers { creases = "scale" }\n', reported("bare-value-in-layers", { label: "creases", container: "creases" }), 'creases = "scale"'],
+    ["unknown layer policy field", "  layers { creases { duration = 1 } }\n", reported("misplaced-timing-field", { field: "duration" }), "duration"],
   ])("%s", (_name, extra, message, text) => {
     const found = morphDiagnostics(withBraceKeyframes(TWO_POSES_BRACED, extra)).find((d) =>
-      d.message.includes(message),
+      message.asymmetricMatch(d.message),
     );
     expect(found, JSON.stringify(morphDiagnostics(withBraceKeyframes(TWO_POSES_BRACED, extra)))).toBeDefined();
     expect(found!.text).toBe(text);
@@ -837,72 +840,72 @@ describe("morph blocks written with braces", () => {
     [
       "a scalar shorthand pose",
       '    (from) { eyes = "closed" }\n    (to) { eyes { state = "open" } }\n',
-      "`eyes = …` is not a pose",
+      reported("bare-value-in-keyframe"),
       'eyes = "closed"',
     ],
     [
       "a scalar list keyframe",
       '    0.5\n    { eyes { state = "open" } }\n',
-      "A keyframe is a pose, not a single value",
+      reported("invalid-keyframe"),
       "0.5",
     ],
     [
       "an empty container",
       '    (from) { eyes {} }\n    (to) { eyes { state = "open" } }\n',
-      "`eyes { … }` poses nothing",
+      reported("empty-pose-container"),
       "eyes {}",
     ],
     [
       "the historical `option` field",
       '    (from) { eyes { option = "closed" } }\n    (to) { eyes { state = "open" } }\n',
-      "Use `state`",
+      reported("option-in-pose-container"),
       "option",
     ],
     [
       "an offset above 1",
       '    { offset = 1.5, eyes { state = "open" } }\n    { eyes { state = "closed" } }\n',
-      coded("keyframe-position-out-of-range", { position: "150%" }),
+      reported("keyframe-position-out-of-range", { position: "150%" }),
       "1.5",
     ],
     [
       "decreasing offsets",
       '    { offset = 0.6, eyes { state = "open" } }\n    { offset = 0.4, eyes { state = "closed" } }\n',
-      "Keyframe offsets must not decrease",
+      reported("decreasing-keyframe-offset"),
       "0.4",
     ],
     [
       "a 3D translate",
       '    (from) { nose { translate = "0 0 5px" } }\n    (to) { nose { translate = "0 0" } }\n',
-      "Only 2D `translate` is supported",
+      reported("layer-property-in-three-dimensions", { property: "translate" }),
       '"0 0 5px"',
     ],
     [
       "a 3D transform function",
       '    (from) { nose { transform = "rotateX(20deg)" } }\n    (to) { nose { transform = "none" } }\n',
-      "3D transforms are not supported",
+      reported("transform-in-three-dimensions"),
       '"rotateX(20deg)"',
     ],
     [
       "an unsupported layer property",
       '    (from) { nose { perspective = "100px" } }\n    (to) { nose { translate = "0 0" } }\n',
-      "Unknown morph field `perspective`",
+      reported("unknown-morph-field", { field: "perspective" }),
       "perspective",
     ],
     [
       "opacity above 1",
       '    (from) { nose { opacity = 2 } }\n    (to) { nose { opacity = 1 } }\n',
-      "`opacity` must be between 0 and 1",
+      reported("layer-opacity-out-of-range"),
       "2",
     ],
     [
       "a keyframe block without positions or items",
       '    eyes { state = "open" }\n',
-      "Write each keyframe as a position",
+      reported("unpositioned-keyframe"),
       "keyframes",
     ],
   ])("%s", (_name, keyframes, message, text) => {
     const found = morphDiagnostics(withBraceKeyframes(keyframes)).find((d) =>
-      d.message.includes(message),
+      message.asymmetricMatch(d.message),
     );
     expect(found, JSON.stringify(morphDiagnostics(withBraceKeyframes(keyframes)))).toBeDefined();
     expect(found!.text).toBe(text);
@@ -911,7 +914,7 @@ describe("morph blocks written with braces", () => {
   test("fewer than two poses", () => {
     const found = morphDiagnostics(
       withBraceKeyframes('    (from) { eyes { state = "open" } }\n'),
-    ).find((d) => d.message.includes("at least two keyframes"));
+    ).find((d) => isReport(d.message, "too-few-keyframes"));
     expect(found?.text).toBe("keyframes");
   });
 
@@ -921,12 +924,12 @@ describe("morph blocks written with braces", () => {
       '  clips {\n    { between { "eyelash_left" }, targets { "eyelash_left" } }\n    { targets { "pupil_left" } }\n  }\n',
     );
     const found = morphDiagnostics(text);
-    expect(found.find((d) => d.message.includes("cannot also clip it"))).toMatchObject({
+    expect(found.find((d) => isReport(d.message, "clip-of-own-edge"))).toMatchObject({
       line: 3,
       text: '"eyelash_left"',
       character: text.split("\n")[3]!.lastIndexOf('"eyelash_left"'),
     });
-    expect(found.find((d) => d.message.includes("needs `between { … }`"))).toMatchObject({
+    expect(found.find((d) => isReport(d.message, "clip-without-labels"))).toMatchObject({
       line: 4,
       text: '{ targets { "pupil_left" } }',
     });
@@ -1017,7 +1020,7 @@ end
     expect(variants.find((v) => v.name === "bunny:sleepy")?.status).toBe("active");
     expect(variants.find((v) => v.name === "bunny:eyes.closed")?.status).toBe("active");
     const warnings = morphDiagnostics(text, [{ name: "bunny", svg: TWO_FOLDERS }]);
-    expect(warnings.filter((d) => d.message.includes("does not apply"))).toEqual([]);
+    expect(warnings.filter((d) => isUnfit(d.message))).toEqual([]);
   });
 
   test("folders that rest in different states both play the morph", () => {
@@ -1048,22 +1051,22 @@ end
     const binding = bindingOf(SIMPLE_BLINK, [{ name: "wink", svg }]);
     expect(binding.candidates[0]!.variants[0]!.status).toBe("skipped");
     const warning = morphDiagnostics(SIMPLE_BLINK, [{ name: "wink", svg }]).find((d) =>
-      d.message.includes("does not apply to `wink`"),
+      isReport(d.message, "look-without-morph-state", { look: "wink", image: "wink" }),
     );
     expect(warning).toMatchObject({ line: 0, text: "blink", severity: 2 });
-    expect(warning!.message).toContain('folder "right" draws no `eyes.closed`');
+    expect(warning!.message).toEqual(reported("look-without-morph-state", { folder: "right", states: "`eyes.closed`" }));
   });
 
   test("a hyphenated state is its own state, not a refinement of the word before it", () => {
     const refined = SIMPLE_BLINK.replace('state = "closed"', 'state = "open_wide"');
     const found = morphDiagnostics(refined, [{ name: "bunny", svg: WIDE }]);
-    expect(found.find((d) => d.message.includes("image `bunny`: its `eyes` group has no `open_wide` state"))).toBeDefined();
+    expect(found.find((d) => isReport(d.message, "image-without-morph-state", { image: "bunny", group: "eyes", state: "open_wide" }))).toBeDefined();
     const wideOnly = `<svg xmlns="http://www.w3.org/2000/svg">
 <g data-name="lids eyes.open_wide default" id="wide"/>
 <g data-name="lids eyes.closed" id="closed"/>
 </svg>`;
     const owl = morphDiagnostics(SIMPLE_BLINK, [{ name: "owl", svg: wideOnly }]);
-    expect(owl.find((d) => d.message.includes("image `owl`: its `eyes` group has no `open` state"))).toBeDefined();
+    expect(owl.find((d) => isReport(d.message, "image-without-morph-state", { image: "owl", group: "eyes", state: "open" }))).toBeDefined();
   });
 
   test("a state missing from only some images warns for those images only", () => {
@@ -1072,11 +1075,11 @@ end
       { name: "raffles", svg: NO_CLOSED },
     ];
     const found = morphDiagnostics(SIMPLE_BLINK, images);
-    const perImage = found.filter((d) => d.message.includes("does not apply"));
+    const perImage = found.filter((d) => isUnfit(d.message));
     expect(perImage).toHaveLength(1);
     expect(perImage[0]).toMatchObject({ line: 0, text: "blink" });
-    expect(perImage[0]!.message).toContain("image `raffles`: its `eyes` group has no `closed` state");
-    expect(found.find((d) => d.message.includes("No image's `eyes` group"))).toBeUndefined();
+    expect(perImage[0]!.message).toEqual(reported("image-without-morph-state", { image: "raffles", group: "eyes", state: "closed" }));
+    expect(found.find((d) => isReport(d.message, "state-in-no-image", { group: "eyes" }))).toBeUndefined();
   });
 
   test("images with none of the morph's groups are not candidates and stay silent", () => {
@@ -1106,9 +1109,9 @@ end
       variants: [],
     });
     expect(binding.candidates.find((c) => c.image === "talker")?.compatible).toBe(true);
-    const found = morphDiagnostics(text, images).filter((d) => d.message.includes("does not apply"));
+    const found = morphDiagnostics(text, images).filter((d) => isUnfit(d.message));
     expect(found).toHaveLength(1);
-    expect(found[0]!.message).toContain("image `bunny`: it has no `mouth` group");
+    expect(found[0]!.message).toEqual(reported("image-without-morph-group", { image: "bunny", groups: "`mouth`" }));
   });
 
   test("a first keyframe that leaves a group out binds without a starting state, so the morph gets no reference and plays nowhere", () => {
@@ -1224,23 +1227,23 @@ define morph.child as m {
   });
 
   test.each([
-    ["a value that is neither `rest` nor `group.state`", "2", "`\"2\"` is not a `depth`"],
-    ["a bare state", "closed", "Write `depth = \"eyes.closed\"`"],
-    ["a group the morph does not drive", "mouth.open", "does not drive `mouth`"],
-    ["a state the keyframes do not name", "eyes.squint", "never shows `\"eyes.squint\"`"],
+    ["a value that is neither `rest` nor `group.state`", "2", reported("invalid-depth", { value: '"2"' })],
+    ["a bare state", "closed", reported("depth-without-group", { depths: '`depth = "eyes.closed"`' })],
+    ["a group the morph does not drive", "mouth.open", reported("depth-of-undriven-group", { group: "mouth" })],
+    ["a state the keyframes do not name", "eyes.squint", reported("depth-of-unshown-state", { value: "eyes.squint" })],
   ])("%s is reported at the value", (_, value, message) => {
     for (const text of [RAISE(`  depth = "${value}"\n`), RAISE("", `, depth = "${value}"`)]) {
       const found = depthErrors(text);
       expect(found).toHaveLength(1);
       expect(found[0]).toMatchObject({ text: `"${value}"`, severity: 1 });
-      expect(found[0]!.message).toContain(message);
+      expect(found[0]!.message).toEqual(message);
     }
   });
 
   test("`depth` in a keyframe container says where it belongs", () => {
     const inContainer = RAISE("", "", '(from) { eyes { state = "open", depth = "eyes.closed" } }\n    (to) { eyes { state = "closed" } }');
     expect(depthErrors(inContainer)).toEqual([
-      expect.objectContaining({ text: "depth", message: "`depth` belongs at the morph root or under a label in `layers { … }`." }),
+      expect.objectContaining({ text: "depth", message: reported("misplaced-policy-field", { field: "depth" }) }),
     ]);
   });
 
@@ -1256,7 +1259,7 @@ define morph.child as m {
     const found = depthErrors(text).filter((d) => d.line > 10);
     expect(found).toHaveLength(1);
     expect(found[0]).toMatchObject({ text: "m", severity: 1 });
-    expect(found[0]!.message).toContain("inherited");
+    expect(found[0]!.message).toEqual(reported("depth-of-unshown-state-inherited"));
   });
 
   test("a parent morph's `depth` is checked against its own keyframes where it is written", () => {
@@ -1276,7 +1279,7 @@ define morph.child as base {
     const found = depthErrors(text);
     expect(found).toHaveLength(1);
     expect(found[0]).toMatchObject({ line: 2, text: '"eyes.missing"', severity: 1 });
-    expect(found[0]!.message).toContain("never shows `\"eyes.missing\"`");
+    expect(found[0]!.message).toEqual(reported("depth-of-unshown-state", { value: "eyes.missing" }));
   });
 
   test("a parent block's own `depth` problem is reported there, not again on a child that keeps it", () => {
@@ -1346,11 +1349,7 @@ define morph.child as m {
   test("an opacity-only entry written without its braces is told an entry may set `opacity`", () => {
     const found = paintErrors(PAINTED(['targets { "eyeshadow_left" }, state = "eyes.closed", opacity = 0']));
     expect(found.length).toBeGreaterThan(0);
-    for (const d of found.filter((d) => d.message.includes("A `paints` entry is"))) {
-      expect(d.message).toContain("at least one of `fill`, `stroke` and `opacity`");
-    }
-    expect(found.some((d) => d.message.includes("A `paints` entry is"))).toBe(true);
-    expect(found.some((d) => d.message.includes("a `fill` or `stroke`:"))).toBe(false);
+    expect(found.some((d) => isReport(d.message, "invalid-paints"))).toBe(true);
   });
 
   test("equal colours give one recipe, and changing a colour changes the bake key", () => {
@@ -1362,32 +1361,32 @@ define morph.child as m {
   });
 
   test.each([
-    ["an entry that is not a `{ … }` block", '"eyelash_left"', '"eyelash_left"', "A `paints` entry is a `{ … }` entry"],
-    ["an unknown field", '{ targets { "eyelash_left" }, state = "eyes.closed", fill = "red", colour = "red" }', "colour", "Unknown morph field `colour`"],
-    ["a field that belongs elsewhere", '{ targets { "eyelash_left" }, state = "eyes.closed", fill = "red", between { "eyelash_left" } }', "between", "`between` belongs in a `clips { … }` entry."],
-    ["missing `targets`", '{ state = "eyes.closed", fill = "red" }', '{ state = "eyes.closed", fill = "red" }', "needs `targets { … }`"],
-    ["empty `targets`", '{ targets { }, state = "eyes.closed", fill = "red" }', "targets", "`targets` is a list of layer labels"],
-    ["a missing `state`", '{ targets { "eyelash_left" }, fill = "red" }', '{ targets { "eyelash_left" }, fill = "red" }', "needs a `state`"],
-    ["a bare `state`", '{ targets { "eyelash_left" }, state = "closed", fill = "red" }', '"closed"', "Write `state = \"eyes.closed\"`"],
-    ["an undriven `state`", '{ targets { "eyelash_left" }, state = "mouth.open", fill = "red" }', '"mouth.open"', "does not drive `mouth`"],
-    ["an unnamed `state`", '{ targets { "eyelash_left" }, state = "eyes.squint", fill = "red" }', '"eyes.squint"', "never shows `\"eyes.squint\"`"],
-    ["the starting state", '{ targets { "eyelash_left" }, state = "eyes.open", fill = "red" }', '"eyes.open"', "the state this morph starts from"],
-    ["a bare `when`", '{ targets { "eyelash_left" }, state = "eyes.closed", when = "on", fill = "red" }', '"on"', "`when` names a state with its group"],
-    ["a `when` naming a driven group", '{ targets { "eyelash_left" }, state = "eyes.closed", when = "eyes.open", fill = "red" }', '"eyes.open"', "which this morph drives"],
-    ["no `fill`, `stroke` or `opacity`", '{ targets { "eyelash_left" }, state = "eyes.closed" }', '{ targets { "eyelash_left" }, state = "eyes.closed" }', "needs a `fill` or `stroke` colour or an `opacity`"],
-    ["an `opacity` over 1", '{ targets { "eyelash_left" }, state = "eyes.closed", opacity = 1.5 }', "1.5", "`opacity` is a number from 0 to 1"],
-    ["an `opacity` over 100%", '{ targets { "eyelash_left" }, state = "eyes.closed", opacity = "140%" }', '"140%"', "`opacity` is a number from 0 to 1"],
-    ["an unreadable `opacity`", '{ targets { "eyelash_left" }, state = "eyes.closed", opacity = "half" }', '"half"', "`opacity` is a number from 0 to 1"],
-    ["a `fill` that does not parse", '{ targets { "eyelash_left" }, state = "eyes.closed", fill = "#c9c9c9z" }', '"#c9c9c9z"', "is not a `fill` colour"],
-    ["a `stroke` that names no colour of its own", '{ targets { "eyelash_left" }, state = "eyes.closed", stroke = "currentColor" }', '"currentColor"', "is not a `stroke` colour"],
-    ["a `span` over 100%", '{ targets { "eyelash_left" }, state = "eyes.closed", fill = "red", span = "140%" }', '"140%"', "`span` is a percentage from `\"0%\"` to `\"100%\"`"],
-    ["a `span` over 1", '{ targets { "eyelash_left" }, state = "eyes.closed", fill = "red", span = 2 }', "2", "`span` is a percentage from `\"0%\"` to `\"100%\"`"],
+    ["an entry that is not a `{ … }` block", '"eyelash_left"', '"eyelash_left"', reported("invalid-paint")],
+    ["an unknown field", '{ targets { "eyelash_left" }, state = "eyes.closed", fill = "red", colour = "red" }', "colour", reported("unknown-morph-field", { field: "colour" })],
+    ["a field that belongs elsewhere", '{ targets { "eyelash_left" }, state = "eyes.closed", fill = "red", between { "eyelash_left" } }', "between", reported("misplaced-clip-field", { field: "between" })],
+    ["missing `targets`", '{ state = "eyes.closed", fill = "red" }', '{ state = "eyes.closed", fill = "red" }', reported("paint-without-targets")],
+    ["empty `targets`", '{ targets { }, state = "eyes.closed", fill = "red" }', "targets", reported("invalid-clip-labels", { field: "targets" })],
+    ["a missing `state`", '{ targets { "eyelash_left" }, fill = "red" }', '{ targets { "eyelash_left" }, fill = "red" }', reported("paint-without-state")],
+    ["a bare `state`", '{ targets { "eyelash_left" }, state = "closed", fill = "red" }', '"closed"', reported("paint-state-without-group")],
+    ["an undriven `state`", '{ targets { "eyelash_left" }, state = "mouth.open", fill = "red" }', '"mouth.open"', reported("paint-of-undriven-group", { group: "mouth" })],
+    ["an unnamed `state`", '{ targets { "eyelash_left" }, state = "eyes.squint", fill = "red" }', '"eyes.squint"', reported("paint-of-unshown-state", { value: "eyes.squint" })],
+    ["the starting state", '{ targets { "eyelash_left" }, state = "eyes.open", fill = "red" }', '"eyes.open"', reported("paint-of-first-state")],
+    ["a bare `when`", '{ targets { "eyelash_left" }, state = "eyes.closed", when = "on", fill = "red" }', '"on"', reported("invalid-paint-condition")],
+    ["a `when` naming a driven group", '{ targets { "eyelash_left" }, state = "eyes.closed", when = "eyes.open", fill = "red" }', '"eyes.open"', reported("paint-condition-on-driven-group")],
+    ["no `fill`, `stroke` or `opacity`", '{ targets { "eyelash_left" }, state = "eyes.closed" }', '{ targets { "eyelash_left" }, state = "eyes.closed" }', reported("paint-without-look")],
+    ["an `opacity` over 1", '{ targets { "eyelash_left" }, state = "eyes.closed", opacity = 1.5 }', "1.5", reported("invalid-paint-opacity")],
+    ["an `opacity` over 100%", '{ targets { "eyelash_left" }, state = "eyes.closed", opacity = "140%" }', '"140%"', reported("invalid-paint-opacity")],
+    ["an unreadable `opacity`", '{ targets { "eyelash_left" }, state = "eyes.closed", opacity = "half" }', '"half"', reported("invalid-paint-opacity")],
+    ["a `fill` that does not parse", '{ targets { "eyelash_left" }, state = "eyes.closed", fill = "#c9c9c9z" }', '"#c9c9c9z"', reported("invalid-paint-colour", { field: "fill" })],
+    ["a `stroke` that names no colour of its own", '{ targets { "eyelash_left" }, state = "eyes.closed", stroke = "currentColor" }', '"currentColor"', reported("invalid-paint-colour", { field: "stroke" })],
+    ["a `span` over 100%", '{ targets { "eyelash_left" }, state = "eyes.closed", fill = "red", span = "140%" }', '"140%"', reported("invalid-paint-span")],
+    ["a `span` over 1", '{ targets { "eyelash_left" }, state = "eyes.closed", fill = "red", span = 2 }', "2", reported("invalid-paint-span")],
   ])("%s is reported on its span", (_, entry, text, message) => {
     const found = paintErrors(PAINTED([entry]));
     expect(found).toHaveLength(1);
     expect(found[0]).toMatchObject({ text, severity: 1 });
-    expect(found[0]!.message).toContain(message);
-    if (!message.startsWith("Unknown") && !message.includes("belongs")) expect(recipeOf(PAINTED([entry])).paints).toBeUndefined();
+    expect(found[0]!.message).toEqual(message);
+    if (!isCoded(found[0]!.message, "unknown-morph-field", "misplaced-clip-field")) expect(recipeOf(PAINTED([entry])).paints).toBeUndefined();
   });
 
   test.each([
@@ -1407,7 +1406,7 @@ define morph.child as m {
 
   test("`paints` that is not a list is reported", () => {
     const found = paintErrors(PAINTED(null, KEYFRAMES, "  paints = 2\n"));
-    expect(found).toEqual([expect.objectContaining({ text: "paints", message: expect.stringContaining("`paints` is a list") })]);
+    expect(found).toEqual([expect.objectContaining({ text: "paints", message: reported("invalid-paints") })]);
   });
 
   test.each([
@@ -1416,7 +1415,7 @@ define morph.child as m {
     ["a clip", (paints: string) => PAINTED([ENTRY], KEYFRAMES, `  clips { { between { "eyelash_left" }, targets { "pupil_left" }, ${paints} } }\n`)],
   ])("`paints` inside %s gets the placement message", (_, place) => {
     const found = paintErrors(place(`paints { ${ENTRY} }`));
-    expect(found).toEqual([expect.objectContaining({ text: "paints", message: "`paints` belongs at the morph root." })]);
+    expect(found).toEqual([expect.objectContaining({ text: "paints", message: reported("misplaced-root-field", { field: "paints" }) })]);
   });
 
   test("an inherited entry the child's keyframes no longer show is reported on its `as`", () => {
@@ -1431,8 +1430,8 @@ define morph.child as m {
     const found = paintErrors(text).filter((d) => d.line > 10);
     expect(found).toHaveLength(1);
     expect(found[0]).toMatchObject({ text: "m" });
-    expect(found[0]!.message).toContain("`paints` (entry 1), inherited");
-    expect(found[0]!.message).toContain("never shows `\"eyes.closed\"`");
+    expect(found[0]!.message).toEqual(reported("paint-of-unshown-state-inherited", { entry: 1 }));
+    expect(found[0]!.message).toEqual(reported("paint-of-unshown-state-inherited", { value: "eyes.closed" }));
   });
 
   test("a parent morph's `paints` entry is checked where the parent writes it", () => {
@@ -1454,15 +1453,15 @@ define morph.child as base {
     const found = paintErrors(text);
     expect(found).toHaveLength(1);
     expect(found[0]).toMatchObject({ line: 7, text: '"nocolour"' });
-    expect(found[0]!.message).toContain("not a `fill` colour");
+    expect(found[0]!.message).toEqual(reported("invalid-paint-colour", { field: "fill" }));
   });
 
   test.each([
-    ["missing `targets`", '{ state = "eyes.closed", fill = "red" }', "needs `targets { … }`"],
-    ["empty `targets`", '{ targets {}, state = "eyes.closed", fill = "red" }', "`targets` is a list of layer labels"],
-    ["a bare `state`", '{ targets { "eyelash_left" }, state = "closed", fill = "red" }', "names a state with its group"],
-    ["an unknown field", '{ targets { "eyelash_left" }, state = "eyes.closed", fill = "red", colour = "red" }', "Unknown morph field `colour`"],
-    ["an entry that is not a block", '"eyelash_left"', "A `paints` entry is a `{ … }` entry"],
+    ["missing `targets`", '{ state = "eyes.closed", fill = "red" }', reported("paint-without-targets")],
+    ["empty `targets`", '{ targets {}, state = "eyes.closed", fill = "red" }', reported("invalid-clip-labels", { field: "targets" })],
+    ["a bare `state`", '{ targets { "eyelash_left" }, state = "closed", fill = "red" }', reported("paint-state-without-group")],
+    ["an unknown field", '{ targets { "eyelash_left" }, state = "eyes.closed", fill = "red", colour = "red" }', reported("unknown-morph-field", { field: "colour" })],
+    ["an entry that is not a block", '"eyelash_left"', reported("invalid-paint")],
   ])("a parent morph's entry with %s is reported where the parent writes it", (_, entry, message) => {
     const text = `define morph.base {
   method = "bend"
@@ -1480,7 +1479,7 @@ define morph.child as base {
 }
 `;
     const found = paintErrors(text);
-    expect(found).toEqual([expect.objectContaining({ line: 7, message: expect.stringContaining(message) })]);
+    expect(found).toEqual([expect.objectContaining({ line: 7, message: message })]);
   });
 });
 
@@ -1499,7 +1498,7 @@ ${root}  layers {
 ${clips}}
 `;
   const recipeOf = (text: string, name = "m") => JSON.parse(compile(text).morphs!.recipes[name]!);
-  const partnerIssues = (text: string) => morphDiagnostics(text).filter((d) => d.message.includes("partner") || d.message.includes("labelled"));
+  const partnerIssues = (text: string) => morphDiagnostics(text).filter((d) => d.message.includes("partner") || isReport(d.message, "layer-in-no-image"));
 
   test("one label, a `= { … }` list and a `{ … }` block lower to the same recipe, the label as a one-label list", () => {
     const scalar = PARTNERED('eyeball_shadow_left { partner = "eyelash_left" }');
@@ -1565,22 +1564,22 @@ define morph.child as base {
   });
 
   test.each([
-    ["`partner` at the morph root", PARTNERED('creases { fallback = "scale" }', '  partner = "eyelash_left"\n'), "partner", "`partner` belongs under a label in `layers { … }`."],
+    ["`partner` at the morph root", PARTNERED('creases { fallback = "scale" }', '  partner = "eyelash_left"\n'), "partner", reported("misplaced-layer-field", { field: "partner" })],
     [
       "`partner` in a clip entry",
       PARTNERED('creases { fallback = "scale" }', "", '  clips {\n    { between { "eyelash_left" }, targets { "pupil_left" }, partner = "eyelash_left" }\n  }\n'),
       "partner",
-      "`partner` belongs under a label in `layers { … }`.",
+      reported("misplaced-layer-field", { field: "partner" }),
     ],
-    ["a value that is not a label", PARTNERED('eyeball_shadow_left { partner { eyelash_left = 2 } }'), "partner", "`partner` names a label or a list of labels"],
-    ["a list item that is not a label", PARTNERED('eyeball_shadow_left { partner { "eyelash_left", { "eyelash_right" } } }'), '{ "eyelash_right" }', "`partner` names a label or a list of labels"],
-    ["an empty list", PARTNERED('eyeball_shadow_left { partner { } }'), "partner", "`partner` needs at least one label"],
-    ["`partner` on a clip's `between` label", PARTNERED('eyelash_left { partner = "eyeball_shadow_left" }'), "partner", "`eyelash_left` forms an aperture in `clips`, so it cannot take a partner"],
+    ["a value that is not a label", PARTNERED('eyeball_shadow_left { partner { eyelash_left = 2 } }'), "partner", reported("invalid-partner")],
+    ["a list item that is not a label", PARTNERED('eyeball_shadow_left { partner { "eyelash_left", { "eyelash_right" } } }'), '{ "eyelash_right" }', reported("invalid-partner")],
+    ["an empty list", PARTNERED('eyeball_shadow_left { partner { } }'), "partner", reported("empty-partner")],
+    ["`partner` on a clip's `between` label", PARTNERED('eyelash_left { partner = "eyeball_shadow_left" }'), "partner", reported("partner-of-aperture-edge", { label: "eyelash_left" })],
   ])("%s is an error on its span", (_, text, span, message) => {
     const found = morphDiagnostics(text).filter((d) => d.severity === 1);
     expect(found).toHaveLength(1);
     expect(found[0]).toMatchObject({ text: span });
-    expect(found[0]!.message).toContain(message);
+    expect(found[0]!.message).toEqual(message);
   });
 
   test("a child whose clip makes an inherited partner's label an aperture edge is reported on its `as`, and loses the partner", () => {
@@ -1593,7 +1592,7 @@ define morph.child as m {
 `;
     const found = morphDiagnostics(text).filter((d) => d.severity === 1);
     expect(found).toEqual([
-      expect.objectContaining({ text: "m", message: "`layers.eyelash_left.partner`, inherited: `eyelash_left` forms an aperture in `clips`, so it cannot take a partner: an aperture edge pairs by its own label." }),
+      expect.objectContaining({ text: "m", message: reported("partner-of-aperture-edge-inherited", { label: "eyelash_left" }) }),
     ]);
     expect(found[0]!.line).toBeGreaterThan(10);
     expect(recipeOf(text, "child").layers["eyelash_left"]).toBeUndefined();
@@ -1606,7 +1605,7 @@ define morph.child as m {
 }
 `;
     const found = morphDiagnostics(text).filter((d) => d.severity === 1);
-    expect(found).toEqual([expect.objectContaining({ text: "partner", message: expect.stringContaining("forms an aperture in `clips`") })]);
+    expect(found).toEqual([expect.objectContaining({ text: "partner", message: reported("partner-of-aperture-edge") })]);
     expect(found[0]!.line).toBeLessThan(10);
   });
 
@@ -1616,14 +1615,14 @@ define morph.child as m {
   });
 
   test.each([
-    ["a list that names only the label itself", 'eyeball_shadow_left { partner = "eyeball_shadow_left" }', '"eyeball_shadow_left"', "names only `eyeball_shadow_left` itself"],
-    ["a label listed twice", 'eyeball_shadow_left { partner = { "eyelash_left", "eyeball_shadow_left", "eyelash_left" } }', '"eyelash_left"', "`eyelash_left` is listed twice"],
-    ["a label no candidate image has", 'eyeball_shadow_left { partner = { "eyeball_shadow_left", "eyelash_middle" } }', '"eyelash_middle"', "No image the morph applies to has a layer labelled `eyelash_middle`."],
+    ["a list that names only the label itself", 'eyeball_shadow_left { partner = "eyeball_shadow_left" }', '"eyeball_shadow_left"', reported("partner-with-itself", { label: "eyeball_shadow_left" })],
+    ["a label listed twice", 'eyeball_shadow_left { partner = { "eyelash_left", "eyeball_shadow_left", "eyelash_left" } }', '"eyelash_left"', reported("repeated-partner", { label: "eyelash_left" })],
+    ["a label no candidate image has", 'eyeball_shadow_left { partner = { "eyeball_shadow_left", "eyelash_middle" } }', '"eyelash_middle"', reported("layer-in-no-image", { label: "eyelash_middle" })],
   ])("%s is a warning on its span", (_, layers, span, message) => {
     const found = partnerIssues(PARTNERED(layers));
     expect(found).toHaveLength(1);
     expect(found[0]).toMatchObject({ text: span, severity: 2 });
-    expect(found[0]!.message).toContain(message);
+    expect(found[0]!.message).toEqual(message);
   });
 
   test("the duplicate is warned on its second mention, and a self-only list leaves `partner` out of the recipe", () => {
@@ -1654,7 +1653,7 @@ define morph.child as base {
 }
 `;
     const found = morphDiagnostics(text).filter((d) => d.severity === 1);
-    expect(found).toEqual([expect.objectContaining({ line: 7, text: "partner", message: expect.stringContaining("`partner` needs at least one label") })]);
+    expect(found).toEqual([expect.objectContaining({ line: 7, text: "partner", message: reported("empty-partner") })]);
   });
 });
 
@@ -1695,7 +1694,7 @@ ${extra}  keyframes {
     const found = errors(CLIPPED(`, spread = "${value}"`));
     expect(found).toHaveLength(1);
     expect(found[0]).toMatchObject({ text: `"${value}"`, severity: 1 });
-    expect(found[0]!.message).toContain("`spread` is a length in `px` or `0`");
+    expect(found[0]!.message).toEqual(reported("invalid-spread"));
   });
 
   test.each([
@@ -1708,7 +1707,7 @@ ${extra}  keyframes {
     const all = errors(text);
     const found = all.filter((d) => d.text === "spread");
     expect(found, JSON.stringify(all.map((d) => [d.text, d.message]))).toHaveLength(1);
-    expect(found[0]!.message).toContain("at the morph root, under a label in `layers { … }` or in a `clips { … }` entry");
+    expect(found[0]!.message).toEqual(reported("misplaced-spread-field"));
   });
 
   test("a child morph inherits its parent's clip entry with its `spread`", () => {
@@ -1779,7 +1778,7 @@ ${root}  layers {
       const found = errors(text);
       expect(found).toHaveLength(1);
       expect(found[0]).toMatchObject({ text: `"${value}"`, severity: 1 });
-      expect(found[0]!.message).toContain("`spread` is a length in `px` or `0`");
+      expect(found[0]!.message).toEqual(reported("invalid-spread"));
     }
   });
 
@@ -1789,7 +1788,7 @@ ${root}  layers {
     const found = errors(text);
     expect(found).toEqual([expect.objectContaining({ line: 3 })]);
     expect(found[0]!.message).toBe(
-      "`eyeball_shadow_left` in `layers { … }` is a label: write `eyeball_shadow_left { … }` with its `blend`, `method`, `fallback`, `depth`, `spread` or `partner` inside.",
+      reported("bare-value-in-layers", { label: "eyeball_shadow_left", container: "eyeball_shadow_left" }),
     );
   });
 

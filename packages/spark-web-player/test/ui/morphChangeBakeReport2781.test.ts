@@ -5,6 +5,8 @@ import { MorphBakeService } from "@impower/sparkdown/src/morph/service";
 import { MorphPlayback } from "../../src/app/morph/MorphPlayback";
 import { RuntimeDiagnosticsRun } from "../../src/utils/RuntimeDiagnosticsRun";
 import { createDOMHarness, flushMicrotasks, installJSDOM } from "./domTestHarness";
+import { report } from "@impower/sparkdown/src/compiler/diagnostics/defineDiagnostics";
+import diagnostics from "@impower/sparkdown/src/morph/bake.diagnostics";
 
 vi.setConfig({ testTimeout: 60_000 });
 
@@ -37,9 +39,7 @@ end
 `;
 
 const PAIRING = {
-  code: "pairing-count",
-  severity: "warning",
-  message: '"lip" has 2 drawings in one pose and 3 in the other; neither is a single drawing, so they cannot pair and each uses its fallback.',
+  report: expect.objectContaining({ code: "pairing-count", severity: "warning", values: { label: "lip", drawings_fewer: 2, drawings_more: 3 } }),
   morphs: ["bend"],
   layer: "lip",
 };
@@ -118,7 +118,7 @@ describe("a change pair's report belongs to the bake it came from (#2781)", () =
     recipes: { bend: "recipe" },
     source: "data:same",
   });
-  const artifact = { diagnostics: [{ ...PAIRING, code: "pairing-count" as const, severity: "warning" as const }] } as unknown as MorphArtifact;
+  const artifact = { diagnostics: [{ ...PAIRING, report: report(diagnostics["pairing-count"], { label: "lip", drawings_fewer: 2, drawings_more: 3 }) }] } as unknown as MorphArtifact;
 
   test("two images with the same art keep one entry each", () => {
     const run = new RuntimeDiagnosticsRun({ uri: "inmemory:///main.sd", scripts: {} }, null);

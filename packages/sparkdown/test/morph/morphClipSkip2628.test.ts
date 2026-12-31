@@ -79,7 +79,7 @@ describe("a clip entry is skipped on a portrait that draws none of its targets",
   test("a portrait drawing none of the clip's targets or edges plays the rest of the morph", () => {
     const artifact = bakeMorphArtifact({ source: noEyeballPortrait, selection: {}, recipes: [blink()], key: "k", variant: "plain" });
     expect(artifact.status).toBe("live");
-    expect(codes(artifact)).not.toContain("edge-missing");
+    expect(codes(artifact)).not.toContain("undrawn-clip-edges");
     expect(codes(artifact)).not.toContain("target-missing");
     const open = elements(renderMorphAt(artifact, 0)).filter((e) => e.attributes["data-name"] === "eye_line" && !/display:\s*none/.test(e.attributes["style"] ?? ""));
     const closed = elements(renderMorphAt(artifact, 0.333)).filter((e) => e.attributes["data-name"] === "eye_line" && !/display:\s*none/.test(e.attributes["style"] ?? ""));
@@ -96,7 +96,7 @@ describe("a clip entry is skipped on a portrait that draws none of its targets",
     expect(artifact.status).toBe("static");
     expect(bakedDiagnostics(artifact)).toEqual([
       expect.objectContaining({ code: "target-missing", severity: "warning", layer: "pupil_left" }),
-      expect.objectContaining({ code: "edge-missing", severity: "error" }),
+      expect.objectContaining({ code: "undrawn-clip-edges", severity: "error" }),
     ]);
   });
 
@@ -107,7 +107,7 @@ describe("a clip entry is skipped on a portrait that draws none of its targets",
     );
     const artifact = bakeMorphArtifact({ source: svg, selection: {}, recipes: [blink()], key: "k", variant: "plain" });
     expect(artifact.status).toBe("static");
-    expect(codes(artifact)).toContain("edge-missing");
+    expect(codes(artifact)).toContain("undrawn-clip-edges");
     expect(codes(artifact)).toContain("target-missing");
   });
 });

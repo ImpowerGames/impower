@@ -109,7 +109,7 @@ describe("a morphing shape's paint follows it between its two drawings", () => {
     test.each(refused)("%s", (_, open) => {
       const artifact = pair(open);
       expect(artifact.status).toBe("static");
-      expect(bakedDiagnostics(artifact).map((d) => d.code)).toEqual(["unsupported-element"]);
+      expect(bakedDiagnostics(artifact).map((d) => d.code)).toEqual(["unreadable-layer-style"]);
       const doc = readArtDocument(source(open))!;
       const lash = [...doc.info.keys()].find((e) => e.attributes["data-name"] === "lash")!;
       expect(effectivePaint(doc, lash).fill).toBeUndefined();

@@ -9,6 +9,7 @@ import { MorphBakeService } from "../../src/morph/service";
 import type { MorphArtifact } from "../../src/morph/types";
 import { blink, blinkScript, talk, talkingPortrait, talkScript } from "./fixtures";
 import { bakedDiagnostics } from "./bakedDiagnostics";
+import { reported } from "../reportText";
 
 const URI = "file:///main.sd";
 
@@ -154,10 +155,9 @@ describe("morphs that drive different groups play together", () => {
     });
     const artifact = bakeSet(svg);
     expect(artifact.status).toBe("static");
-    const mixed = bakedDiagnostics(artifact).filter((d) => d.code === "mixed-groups");
+    const mixed = bakedDiagnostics(artifact).filter((d) => d.code === "layer-shown-by-joint-states-of-morphs");
     expect(mixed).toHaveLength(1);
     expect(mixed[0]).toMatchObject({ severity: "error", morphs: ["blink", "talk"] });
-    expect(mixed[0]!.message).toContain("the morphs drive");
   });
 
   test("a bake diagnostic names the morph it concerns, and an artwork-wide one names the set", () => {
@@ -170,11 +170,11 @@ describe("morphs that drive different groups play together", () => {
     });
     expect(missing.status).toBe("live");
     expect(bakedDiagnostics(missing).filter((d) => d.code === "target-missing")).toEqual([
-      expect.objectContaining({ morphs: ["talk"], layer: "tongue", message: expect.stringContaining("Clip 1 targets `tongue`") }),
+      expect.objectContaining({ morphs: ["talk"], layer: "tongue", message: reported("target-missing", { clip: 1, label: "tongue" }) }),
     ]);
     const styled = bakeSet(talkingPortrait().replace("<defs>", "<defs><style>path{fill:red}</style>"));
     expect(styled.status).toBe("static");
-    expect(bakedDiagnostics(styled)).toEqual([expect.objectContaining({ code: "unsupported-element", morphs: ["blink", "talk"] })]);
+    expect(bakedDiagnostics(styled)).toEqual([expect.objectContaining({ code: "artwork-with-style-sheet", morphs: ["blink", "talk"] })]);
   });
 });
 

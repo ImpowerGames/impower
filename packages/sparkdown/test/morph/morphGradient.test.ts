@@ -250,7 +250,7 @@ describe("a morphing shape's gradient follows it between its two drawings", () =
     test("a quoted reference in an inline style keeps the artwork static", () => {
       const artifact = pair("style=\"fill:url('#a')\"");
       expect(artifact.status).toBe("static");
-      expect(bakedDiagnostics(artifact).map((d) => d.code)).toEqual(["unsupported-element"]);
+      expect(bakedDiagnostics(artifact).map((d) => d.code)).toEqual(["unreadable-layer-style"]);
     });
     test("in-grammar controls blend", () => {
       for (const open of ['fill="url(#a)"', 'fill="URL(#a)"', 'style="fill: url(#a) !important"', 'fill=" url(#a) "']) {

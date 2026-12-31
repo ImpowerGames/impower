@@ -127,30 +127,30 @@ describe("layer motion values", () => {
   });
 
   test.each<[MorphMotionProperty, unknown, string]>([
-    ["translate", 8, "needs `px`"],
-    ["translate", "0 8", "needs `px`"],
-    ["translate", "0 0 5px", "Only 2D `translate`"],
-    ["translate", "0 2em", "lengths in `px`"],
-    ["translate", "calc(50% + 2deg) 0", "lengths in `px`"],
-    ["translate", "calc(50%+2px) 0", "lengths in `px`"],
-    ["rotate", 5, "an angle"],
-    ["rotate", "x 30deg", "Only 2D rotation"],
-    ["rotate", "1 0 0 30deg", "Only 2D rotation"],
-    ["scale", "1 1 2", "Only 2D `scale`"],
-    ["scale", "2px", "factors"],
-    ["transform", "rotateX(30deg)", "3D transforms are not supported"],
-    ["transform", "translate3d(1px, 0, 0)", "3D transforms are not supported"],
-    ["transform", "perspective(100px)", "3D transforms are not supported"],
-    ["transform", "translate(1px 2px)", "separated by commas"],
-    ["transform", "bogus(1)", "is not a 2D transform function"],
-    ["transform", "rotate(2deg", "parenthesis left open"],
-    ["transform_origin", "left top 5px", "Only a 2D `transform_origin`"],
-    ["transform_origin", "top 10px", "horizontal position, then a vertical one"],
-    ["transform_origin", "middle", "one or two positions"],
-    ["opacity", 2, "`opacity` must be between 0 and 1."],
-    ["translate", "0 8px !important", "plain ASCII"],
-  ])("`%s = %s` is refused", (property, value, message) => {
-    expect(morphMotionProblem(property, value)).toContain(message);
+    ["translate", 8, "invalid-translate"],
+    ["translate", "0 8", "invalid-translate"],
+    ["translate", "0 0 5px", "layer-property-in-three-dimensions"],
+    ["translate", "0 2em", "invalid-translate"],
+    ["translate", "calc(50% + 2deg) 0", "invalid-translate"],
+    ["translate", "calc(50%+2px) 0", "invalid-translate"],
+    ["rotate", 5, "invalid-rotate"],
+    ["rotate", "x 30deg", "rotate-in-three-dimensions"],
+    ["rotate", "1 0 0 30deg", "rotate-in-three-dimensions"],
+    ["scale", "1 1 2", "layer-property-in-three-dimensions"],
+    ["scale", "2px", "invalid-scale"],
+    ["transform", "rotateX(30deg)", "transform-in-three-dimensions"],
+    ["transform", "translate3d(1px, 0, 0)", "transform-in-three-dimensions"],
+    ["transform", "perspective(100px)", "transform-in-three-dimensions"],
+    ["transform", "translate(1px 2px)", "invalid-transform-arguments"],
+    ["transform", "bogus(1)", "unknown-transform-function"],
+    ["transform", "rotate(2deg", "unclosed-parenthesis-in-layer-property"],
+    ["transform_origin", "left top 5px", "transform-origin-in-three-dimensions"],
+    ["transform_origin", "top 10px", "reversed-transform-origin"],
+    ["transform_origin", "middle", "invalid-transform-origin"],
+    ["opacity", 2, "layer-opacity-out-of-range"],
+    ["translate", "0 8px !important", "unsafe-layer-property"],
+  ])("`%s = %s` is refused", (property, value, code) => {
+    expect(morphMotionProblem(property, value)).toMatchObject({ code, severity: "error" });
   });
 
   test("CSS text keeps the authored syntax, with opacity as a number", () => {
@@ -264,8 +264,7 @@ describe("baking secondary states and layer motion", () => {
     const source = FACE.replace('<path data-name="brow_left brows.down" d="M10,18H90V24H10Z" fill="url(#ink)"/>', "");
     const artifact = bake({}, {}, source);
     expect(artifact.status).toBe("static");
-    expect(bakedDiagnostics(artifact)[0]).toMatchObject({ code: "inactive-variant" });
-    expect(bakedDiagnostics(artifact)[0]!.message).toContain("`brows.down`");
+    expect(bakedDiagnostics(artifact)[0]).toMatchObject({ code: "variant-without-morph-state", values: { states: "`brows.down`" } });
   });
 
   test("a layer two driven groups both switch is an overlapping claim and keeps the variant still", () => {
@@ -275,7 +274,7 @@ describe("baking secondary states and layer motion", () => {
     );
     const artifact = bake({}, {}, source);
     expect(artifact.status).toBe("static");
-    expect(bakedDiagnostics(artifact).map((d) => d.code)).toContain("mixed-groups");
+    expect(bakedDiagnostics(artifact).map((d) => d.code)).toContain("layer-shown-by-joint-states");
   });
 
   test("a moved label this artwork does not draw moves nothing there, silently, and the rest still plays", () => {
@@ -290,7 +289,7 @@ describe("baking secondary states and layer motion", () => {
     const keyframes = KEYFRAMES.map((k) => (k.offset === 0.333 ? { ...k, "pupil_left": { translate: "0 1px" } } : k));
     const artifact = bake({ keyframes });
     expect(artifact.status).toBe("live");
-    expect(bakedDiagnostics(artifact)).toContainEqual(expect.objectContaining({ code: "motion-ignored", layer: "pupil_left" }));
+    expect(bakedDiagnostics(artifact)).toContainEqual(expect.objectContaining({ code: "motion-of-clip-part", layer: "pupil_left" }));
     expect(movedLabels(artifact)).toEqual(["eyebrows", "nose"]);
   });
 
@@ -310,14 +309,14 @@ describe("baking secondary states and layer motion", () => {
     );
     const artifact = bake({ keyframes }, {}, shared);
     expect(artifact.status).toBe("live");
-    expect(bakedDiagnostics(artifact)).toContainEqual(expect.objectContaining({ code: "motion-ignored", layer: "brow", message: expect.stringContaining('"brow" inside it is drawn again by reference') }));
+    expect(bakedDiagnostics(artifact)).toContainEqual(expect.objectContaining({ code: "motion-of-reused-drawing", layer: "brow", values: { label: "brow", id: "brow" } }));
     expect(movedLabels(artifact)).not.toContain("brow");
     expect(movedLabels(artifact)).toEqual(["eyebrows", "nose"]);
     const clipped = FACE.replace(
       '<path data-name="hair"',
       '<defs><clipPath id="cut"><use href="#nose-art"/></clipPath></defs><g data-name="brow"><path id="nose-art" d="M150,30H170V34H150Z"/></g><path d="M0,0H5V5H0Z" clip-path="url(#cut)"/>\n<path data-name="hair"',
     );
-    expect(bakedDiagnostics(bake({ keyframes }, {}, clipped))).toContainEqual(expect.objectContaining({ code: "motion-ignored", layer: "brow" }));
+    expect(bakedDiagnostics(bake({ keyframes }, {}, clipped))).toContainEqual(expect.objectContaining({ code: "motion-of-reused-drawing", layer: "brow" }));
   });
 
   test("a gradient defined inside a moved layer and painted elsewhere does not stop the layer moving", () => {
@@ -327,7 +326,7 @@ describe("baking secondary states and layer motion", () => {
       '<g data-name="brow"><linearGradient id="streak"><stop offset="0" stop-color="#000"/><stop offset="1" stop-color="#fff"/></linearGradient><path d="M150,30H170V34H150Z" fill="url(#streak)"/></g>\n<path data-name="hair" d="M0,0H200V6H0Z" fill="url(#streak)"/>',
     );
     const artifact = bake({ keyframes }, {}, painted);
-    expect(bakedDiagnostics(artifact).filter((d) => d.code === "motion-ignored")).toEqual([]);
+    expect(bakedDiagnostics(artifact).filter((d) => d.code.startsWith("motion-of-"))).toEqual([]);
     expect(movedLabels(artifact)).toEqual(["brow", "eyebrows", "nose"]);
   });
 
@@ -344,7 +343,7 @@ ${marks}
     const artifact = bakeMorphArtifact({ source, selection: {}, recipes: [recipe], key: "k3", variant: "trio" });
     expect(artifact.status).toBe("static");
     expect(bakedDiagnostics(artifact)).toContainEqual(
-      expect.objectContaining({ code: "mixed-groups", layer: "combined a.on b.on c.on", message: expect.stringContaining("`a.on` and `b.on` and `c.on` meet") }),
+      expect.objectContaining({ code: "layer-shown-by-joint-states", layer: "combined a.on b.on c.on", values: expect.objectContaining({ states: "`a.on` and `b.on` and `c.on`" }) }),
     );
     const plain = source.replace('<path data-name="combined a.on b.on c.on" d="M0,30H40V35H0Z"/>\n', "");
     expect(bakeMorphArtifact({ source: plain, selection: {}, recipes: [recipe], key: "k4", variant: "trio" }).status).toBe("live");

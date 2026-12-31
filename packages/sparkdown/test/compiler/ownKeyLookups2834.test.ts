@@ -5,6 +5,7 @@ import { foldLayoutTree } from "../../src/compiler/syntax/layoutTree";
 import { layoutVariantLimits } from "../../src/compiler/syntax/variantLayouts";
 import { morphMotionProblem } from "../../src/morph/motion";
 import { sharedLocalFrames } from "../../src/program/saveValueSet";
+import { coded, reportText } from "../reportText";
 
 const URI = "file:///main.sd";
 const NAMES = ["constructor", "toString", "valueOf", "__proto__"];
@@ -28,7 +29,7 @@ const compile = (text: string) => {
 };
 
 const messages = (program: ReturnType<typeof compile>) =>
-  (program.diagnostics?.[URI] ?? []).map((d) => (typeof d.message === "string" ? d.message : d.message.value));
+  (program.diagnostics?.[URI] ?? []).map((d) => reportText(d));
 
 const heldAt = (holder: object | undefined, name: string): any =>
   Object.getOwnPropertyDescriptor(holder ?? {}, name)?.value;
@@ -77,12 +78,12 @@ describe.each(NAMES)("the name %s in the compiler (I-2834)", (name) => {
     const program = compile(
       `define morph.blink {\n  ${name} = "bend"\n  keyframes {\n    (0%) { eyes { state = "open" } }\n    (100%) { eyes { state = "open" } }\n  }\n}\n`,
     );
-    expect(messages(program)).toContain(`Unknown morph field \`${name}\`.`);
+    expect(messages(program)).toContain(coded("unknown-morph-field", { field: name }));
   });
 
   test("a morph transform function of that name is reported as unknown", () => {
     const problem = morphMotionProblem("transform", `${name.toLowerCase()}(1px)`);
-    expect(problem).toMatch(/ is not a (2D )?transform/);
+    expect(["invalid-transform", "unknown-transform-function"]).toContain(problem?.code);
   });
 
   test("a saved local of that name is shared only through its own link", () => {
