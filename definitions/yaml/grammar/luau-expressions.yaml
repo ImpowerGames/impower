@@ -104,7 +104,7 @@ variables:
     - '{{LUAU_FUNCTION_CALL_START}}'
     - (?!{{LUAU_EXACT_LEVEL_BLOCK_COMMENT}}){{LUAU_LINE_END_OR_COMMENT}}
 
-  # lookaround: only the text after a name tells a field from the method a `:` above it calls, which LuauNextLineMethodAccessor reads.
+  # lookaround: the rival is LuauNextLineMethodAccessor, which reads the name below a `:` as the method it calls; only the text after the name tells a field from it. No order can: the accessor is open before the name's line is seen, since a regex never spans the break.
   LUAU_LINE_START_FIELD:
     - '\['
     - '{{LUAU_UNRESERVED_IDENTIFIER}}(?!{{LUAU_METHOD_TRIVIA}}{{LUAU_METHOD_CALL_AHEAD}})'
@@ -521,7 +521,7 @@ repository:
     name: invalid.illegal.luau
     match: '[:.]'
 
-  # lookaround: LuauKeyword reads a word that ends a value, and a header's word is the story's. A path that begins its line has its own first name there.
+  # lookaround: LuauKeyword reads a word that ends a value, and a header's word is the story's. A path is still open at a later line's start only past LuauNextLineMethodAccessor, and there LuauPropertyIndexer and LuauVariable would read the next field's key as this path's. No order decides it, since a field is none of a path's patterns, and neither of the two can tell what stands before the key. `\G` spares the first name of a path that begins its line.
   LuauAccessPath:
     begin: (?!{{BEAT}})(?={{LUAU_SHARED_PATH_KEYWORD_GUARD}}{{LUAU_IDENTIFIER}})
     patterns: [LuauComment, LuauAccessPart]

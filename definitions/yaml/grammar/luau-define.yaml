@@ -1006,7 +1006,7 @@ repository:
       LuauPropertyCompoundAssignment, LuauDefineAssignmentOperation, LuauDefineUnfinishedType,
       LuauPropertyColonOperation, LuauDefineTypeAnnotationOperation
     ]
-    # lookaround: `LuauComment` reads a comment that follows the value, and `LuauAssignmentOperation` and `LuauPropertyColonOperation` the operator after a key, so the field stays open for them. `\G` holds only where the begin stopped, at the key the patterns read; any later key starts the next field, and so does a key past a comment that begins a later line.
+    # lookaround: `LuauComment` reads a comment that follows the value, and `LuauAssignmentOperation` and `LuauPropertyColonOperation` the operator after a key, so the field stays open for them. `\G` holds only where the begin stopped, at the key the patterns read; any later key starts the next field. So does a key past a comment that begins a later line: `LuauComment` would read that comment as this field's and leave both fields on one line, and it cannot be ordered or narrowed out of it, since the same comment with no key after it is still this field's.
     end:
       - (?!\G)(?<=^{{WS}}*)(?={{LUAU_METHOD_TRIVIA}}{{LUAU_DEFINE_FIELD_START}})
       - (?!\G)(?!{{WS}}*{{LUAU_DEFINE_PROPERTY_GOES_ON}})
