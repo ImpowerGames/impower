@@ -12,14 +12,14 @@
 
 use alloc::borrow::Cow;
 use alloc::boxed::Box;
-use alloc::string::{String, ToString};
+use alloc::string::ToString;
 use alloc::vec::Vec;
 use core::fmt::{self, Write as _};
 
 use spark_program::Address;
 
 use crate::error::Raised;
-use crate::heap::{Buffer, NativeIterator, NoMemory, Table, TableId, Userdata};
+use crate::heap::{Buffer, NativeIterator, NoMemory, Table, TableId, Userdata, readable};
 use crate::host::{Host, LogLevel};
 use crate::num::number_text;
 use crate::story_part::{append_part, append_value};
@@ -1084,10 +1084,18 @@ impl<'vm> NativeContext<'vm> {
     }
 
     /// Hands the host `text` as a line the script printed, with the instruction that is executing and the warnings raised since the last such line. A byte that is no part of UTF-8 reaches the host as U+FFFD.
-    pub fn log(&mut self, text: &[u8]) {
-        let text = String::from_utf8_lossy(text);
+    ///
+    /// # Errors
+    ///
+    /// Luau's memory error where there is no memory for the text with each such byte as U+FFFD. The host then hears nothing.
+    pub fn log(&mut self, text: &[u8]) -> Result<(), NativeFault> {
+        let text = match str::from_utf8(text) {
+            Ok(text) => Cow::Borrowed(text),
+            Err(_) => Cow::Owned(readable(text)?),
+        };
         let (at, warned) = self.story.logged();
         self.host.log(LogLevel::Info, &text, at, &warned);
+        Ok(())
     }
 
     /// Draws from the story's random generator: a whole number from 1 to 2,147,483,646, which the generator's seed and its last draw decide. The operation that runs the story says how often it drew.
@@ -1100,9 +1108,13 @@ impl<'vm> NativeContext<'vm> {
         self.story.random.seed(seed);
     }
 
-    /// Raises a warning that says `message`, at the instruction that is executing. The story goes on, and the operation that runs it returns the warning among its diagnostics.
-    pub fn warn(&mut self, message: impl fmt::Display) {
-        self.story.warn(message.to_string());
+    /// Raises a warning that says `message`, at the instruction that is executing. The story goes on, and the operation that runs it returns the warning among its diagnostics. A byte that is no part of UTF-8 reads as U+FFFD.
+    ///
+    /// # Errors
+    ///
+    /// Luau's memory error where there is no memory for the warning. The story then raises none.
+    pub fn warn(&mut self, message: &[u8]) -> Result<(), NativeFault> {
+        Ok(self.story.warn(message)?)
     }
 
     /// Says that what the function writes next joins the line before it, and whether it does: a line before it that is still open, one whose end was offered with [`LineEnd::Offered`], and one that ended with [`LineEnd::Extended`].
@@ -2070,8 +2082,8 @@ mod tests {
     fn says(context: &mut NativeContext<'_>) -> Result<usize, NativeFault> {
         let text = context.text(context.value(0))?;
         let text = context.bytes(text).unwrap_or_default().to_vec();
-        context.log(&text);
-        context.warn("mind");
+        context.log(&text)?;
+        context.warn(b"mind")?;
         Ok(0)
     }
 

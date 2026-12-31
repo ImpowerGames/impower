@@ -15,7 +15,7 @@ use std::alloc::System;
 use spark_corpus::{Code, CorpusHost, Function, Packed, Statement};
 use spark_program::{CaptureForm, IntrinsicOp, Program};
 use spark_vm::value::SurfaceValue;
-use spark_vm::{Ending, RunOptions, Stop, Vm, VmOptions};
+use spark_vm::{Ending, RunOptions, Stop, StoryPart, Vm, VmOptions};
 
 /// The most bytes one allocation has while a story runs.
 const MOST: usize = 1 << 20;
@@ -86,6 +86,16 @@ fn growth(first: Code, again: &[Code]) -> Vec<Code> {
         code.push(Code::set("s"));
     }
     code
+}
+
+/// The code that gives `s` a string of `count` times the byte `byte`.
+fn repeated(byte: u8, count: usize) -> Vec<Code> {
+    vec![
+        Code::Str(vec![byte]),
+        Code::Int(i32::try_from(count).unwrap()),
+        Code::call_std("string.rep", 2),
+        Code::set("s"),
+    ]
 }
 
 /// What `pcall` returns for a function that runs `code`.
@@ -166,13 +176,8 @@ fn a_library_function_that_makes_a_string_raises_the_same_error() {
 
 #[test]
 fn story_text_that_writes_a_string_longer_than_it_is_raises_the_same_error() {
-    let backslash = char::from(92).to_string();
-    let escaped = [
-        Code::str(&backslash),
-        Code::Int(i32::try_from(MOST / 4 * 3).unwrap()),
-        Code::call_std("string.rep", 2),
-        Code::set("s"),
-    ];
+    let backslash = 92;
+    let escaped = repeated(backslash, MOST / 4 * 3);
     let joined = [
         Code::StoryText(b"x".to_vec()),
         s(),
@@ -192,13 +197,49 @@ fn story_text_that_writes_a_string_longer_than_it_is_raises_the_same_error() {
 }
 
 #[test]
+fn a_printed_line_or_a_warning_that_reads_longer_than_it_is_raises_the_same_error() {
+    for name in ["print", "warn"] {
+        let says = [s(), Code::run_std(name, 1)];
+
+        let code = [&repeated(0xff, MOST / 2)[..], &says].concat();
+        assert_eq!(caught(&code), refused(), "{name}");
+    }
+}
+
+#[test]
+fn a_display_that_is_refused_leaves_the_line_as_it_was() {
+    let backslash = 92;
+    let long = MOST / 4 * 3;
+    let tagged = [Code::Int(1), Code::str("tag"), Code::MakeTable { pairs: 1 }];
+    let mut code = repeated(backslash, long);
+    code.extend([Code::get("display"), Code::str("text"), s()]);
+    code.push(Code::str("tags"));
+    code.extend(tagged);
+    code.extend([
+        Code::MakeTable { pairs: 2 },
+        Code::call_std("pcall", 2),
+        Code::Pop,
+        Code::text("Hi."),
+        Code::Newline,
+        Code::Done,
+    ]);
+    let mut story = Packed::new();
+    story.scene(&[Statement::new(&code)]);
+    let mut vm = vm(&story);
+
+    let ran = while_scarce(|| vm.run(&RunOptions::default()));
+
+    let Stop::Beat { beat } = ran.stop else {
+        panic!("{ran:?}");
+    };
+    let text = b"Hi.\n"[..].into();
+    assert_eq!(beat.parts, [StoryPart::Text { text }]);
+    assert!(beat.tags.is_empty() && beat.display.is_empty());
+}
+
+#[test]
 fn a_line_that_shows_more_than_the_machine_holds_ends_the_story_with_the_error() {
-    let mut code = vec![
-        Code::str("x"),
-        Code::Int(i32::try_from(MOST).unwrap() / 2),
-        Code::call_std("string.rep", 2),
-        Code::set("s"),
-    ];
+    let mut code = repeated(b'x', MOST / 2);
     for _ in 0..3 {
         code.extend([s(), Code::Out]);
     }

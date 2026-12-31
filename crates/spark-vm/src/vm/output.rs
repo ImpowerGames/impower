@@ -17,7 +17,6 @@
 //! What a function writes that the VM waits for, as a metamethod or a callback of a library function, is no part of the line. [`Line::suspend`] sets the line aside while such a function runs, and [`Line::resume`] drops what the function wrote.
 
 use alloc::boxed::Box;
-use alloc::string::String;
 use alloc::vec::Vec;
 use core::mem;
 
@@ -29,7 +28,9 @@ use super::piece::{
     text_of,
 };
 use crate::error::{Diagnostic, Fault, Severity};
-use crate::heap::{Buffer, Heap, Marker, NoMemory, StringId, Table, TableId, Trace, joined};
+use crate::heap::{
+    Buffer, Heap, Marker, NoMemory, StringId, Table, TableId, Trace, joined, readable,
+};
 use crate::host::Host;
 use crate::native::VmAbort;
 use crate::story_part::{Escapes, Space, StoryPart, append_value, cleaned};
@@ -138,6 +139,14 @@ impl Window {
     const fn holds_addresses(&self) -> bool {
         self.waits || self.cut.is_some() || self.holds
     }
+}
+
+/// Where a line stood when a library function began to write to it.
+#[derive(Clone, Copy, Debug)]
+pub(crate) struct LineMark {
+    pieces: usize,
+    captures: usize,
+    window: Window,
 }
 
 /// What a line that ended behind its output left for the next one.
@@ -302,6 +311,22 @@ impl Line {
         self.pieces.truncate(self.window.start);
         self.captures.truncate(self.window.captures);
         self.window = window;
+    }
+
+    /// Where the output stands before a library function writes to it, for [`Line::go_back`].
+    pub(crate) const fn mark(&self) -> LineMark {
+        LineMark {
+            pieces: self.pieces.len(),
+            captures: self.captures.len(),
+            window: self.window,
+        }
+    }
+
+    /// Drops what was written since [`Line::mark`] gave `mark`, and lets the output stand as it stood then.
+    pub(crate) fn go_back(&mut self, mark: LineMark) {
+        self.pieces.truncate(mark.pieces);
+        self.captures.truncate(mark.captures);
+        self.window = mark.window;
     }
 
     /// Forgets the addresses that are held, as a call from outside the VM does with those of its own instructions.
@@ -703,17 +728,27 @@ impl Story {
         (self.running, mem::take(&mut self.unlogged))
     }
 
-    /// Raises a warning at the instruction that is executing. The operation that runs the story returns it among its diagnostics, and the story goes on.
-    pub(crate) fn warn(&mut self, message: String) {
+    /// Raises a warning at the instruction that is executing. The operation that runs the story returns it among its diagnostics, and the story goes on. A byte of `message` that is no part of UTF-8 reads as U+FFFD.
+    ///
+    /// # Errors
+    ///
+    /// [`NoMemory`] where there is none for the warning. The story then raises none.
+    pub(crate) fn warn(&mut self, message: &[u8]) -> Result<(), NoMemory> {
+        let logged = readable(message)?;
+        let message = readable(message)?;
         let warning = Diagnostic {
             severity: Severity::Warning,
             message,
             address: self.running,
         };
-        self.unlogged.push(warning.clone());
+        self.unlogged.push(Diagnostic {
+            message: logged,
+            ..warning
+        });
         if let Some(warning) = self.warn_in_declaration(warning) {
             self.warnings.push(warning);
         }
+        Ok(())
     }
 
     /// Ends the line where output that shows came after an end that waited, and keeps that output for the next line. A function that began to write after that point then began in the next line.
@@ -813,7 +848,7 @@ mod tests {
     /// Shows a line that says it joins the one before it, and warns where it does not.
     fn joining(context: &mut NativeContext<'_>) -> Result<usize, NativeFault> {
         if !context.join_line() {
-            context.warn("joins none");
+            context.warn(b"joins none")?;
         }
         line(context)
     }

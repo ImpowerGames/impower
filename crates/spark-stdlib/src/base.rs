@@ -106,14 +106,14 @@ fn tonumber(context: &mut NativeContext<'_>) -> Result<usize, NativeFault> {
 /// `print(...)` hands the host the text of its arguments, with a tab between them, as one line.
 fn print(context: &mut NativeContext<'_>) -> Result<usize, NativeFault> {
     let line = joined(context, b'\t')?;
-    context.log(line.bytes());
+    context.log(line.bytes())?;
     Ok(0)
 }
 
 /// `warn(...)` raises a warning that says the text of its arguments, with a space between them. Luau has no such function, so it says what the TypeScript VM's says.
 fn warn(context: &mut NativeContext<'_>) -> Result<usize, NativeFault> {
     let line = joined(context, b' ')?;
-    context.warn(alloc::string::String::from_utf8_lossy(line.bytes()));
+    context.warn(line.bytes())?;
     Ok(0)
 }
 

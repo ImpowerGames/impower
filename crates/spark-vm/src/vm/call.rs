@@ -761,6 +761,7 @@ impl Story {
         };
         let of_library = matches!(callee, Value::Builtin(_) | Value::Iterator(_));
         let window = (!of_library).then(|| self.line.suspend(around));
+        let before = of_library.then(|| (self.line.mark(), self.frames.output_starts()));
         let aside = self.choices.suspend();
         self.waiting.push(Waited {
             caller,
@@ -786,6 +787,10 @@ impl Story {
                 self.position = frame.return_to;
             }
             self.stack.truncate(floor);
+            if let Some((line, starts)) = before {
+                self.line.go_back(line);
+                self.frames.unshow(starts);
+            }
         }
         (self.executing, self.running, self.last_sequence) = at;
         self.ended_by(done)

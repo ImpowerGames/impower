@@ -54,12 +54,8 @@ fn display(context: &mut NativeContext<'_>) -> Result<usize, NativeFault> {
 }
 
 /// `__unjoined()` warns that a line which begins with `..` joins no line, where the compiler has found that none can come before it.
-#[expect(
-    clippy::unnecessary_wraps,
-    reason = "a library function returns a result, whether or not it can fail"
-)]
 fn unjoined(context: &mut NativeContext<'_>) -> Result<usize, NativeFault> {
-    context.warn(NOT_JOINED);
+    context.warn(NOT_JOINED.as_bytes())?;
     Ok(0)
 }
 
@@ -133,7 +129,7 @@ fn join_line(context: &mut NativeContext<'_>, table: TableId) -> Result<TableId,
     if !says(context, table, b"continues")? || context.join_line() {
         return Ok(table);
     }
-    context.warn(NOT_JOINED);
+    context.warn(NOT_JOINED.as_bytes())?;
     let table = writable(context, table)?;
     let key = context.string(b"continues")?;
     context.raw_set(table, key, Value::Nil)?;

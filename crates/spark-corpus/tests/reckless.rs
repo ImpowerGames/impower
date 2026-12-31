@@ -231,7 +231,7 @@ fn hold(context: &mut NativeContext<'_>) -> Result<usize, NativeFault> {
 
 fn join(context: &mut NativeContext<'_>) -> Result<usize, NativeFault> {
     if !context.join_line() {
-        context.warn("no line to join");
+        context.warn(b"no line to join")?;
     }
     if let Some(table) = context.table(0) {
         let copy = context.copy_table(table)?;
