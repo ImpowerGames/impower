@@ -58,6 +58,9 @@ export const readableSymbolLabel = (label: string): string =>
     )
     .join(".");
 
+export const isGeneratedLabel = (label: string): boolean =>
+  readableSymbolLabel(label).split(".").includes(ANONYMOUS_FUNCTION_LABEL);
+
 export const internSymbol = (
   table: ProgramTable,
   name: string,
