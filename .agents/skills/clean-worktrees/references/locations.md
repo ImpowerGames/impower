@@ -19,7 +19,7 @@ A repository with no remote, a linked worktree, a submodule, a bare repository, 
 
 ## Other folders in a session's scratch
 
-Every other folder in the scratch directory of a [listed session](#writer-artifact-directories), at its top or beside the artifact directories one level down, gets a row with its size and the reason it stays: its name does not say whose it is, and it may hold something a person wants. The row also names a worktree or repository inside it and a process using it. A full run never removes one. A desktop app session that neither a ticket folder nor an `owner.json` ties to this checkout is not listed at all, so its folders are not either.
+Every other folder in the scratch directory of a [listed session](#writer-artifact-directories), at its top or beside the artifact directories one level down, gets a row with its size and the reason it stays: its name does not say whose it is, and it may hold something a person wants. The row also names a worktree or repository inside it and a process using it. A full run never removes one; the [program after a merge](after-merge.md#name-the-folders-you-made-in-your-scratch-directory) removes those its session named, by the command below. A desktop app session that neither a ticket folder nor an `owner.json` ties to this checkout is not listed at all, so its folders are not either.
 
 The row names the command that removes the folder once you have looked at it, `--apply --root <main> --remove <path>`. It refuses, and removes nothing, when:
 

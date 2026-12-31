@@ -66,7 +66,7 @@ Before interpreting a row for one of these, read [other locations](references/lo
 
 Run apply only for authorized cleanup after inspecting the dry run. Review removed/kept/failed rows, exit status and the recorded leftovers; a `removed` row is printed only once the directory is gone. Do not claim success for a partial failure. Stop owned dev servers through their drivers and rerun classification; do not force a tree with changes.
 
-A stand-alone resolve-issue session leaves [a program that removes its own files once its pull request merges](references/after-merge.md); the next one's preflight finishes what that left. Cleanup is never a step at the end or archiving of the session itself; unmerged work and other sessions remain protected.
+A stand-alone resolve-issue session leaves [a program that removes its own files and named scratch folders once its pull request merges](references/after-merge.md); the next one's preflight finishes what that left. Cleanup is never a step at the end or archiving of the session itself; unmerged work and other sessions remain protected.
 
 Review jobs containing registered worktrees, embedded repositories with work or uncertain ownership are protected, with inventory refreshed before removal; see [ownership protection](references/classification.md#review-job-ownership).
 
