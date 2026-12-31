@@ -107,8 +107,7 @@ export function unitsToCheck({ uri, text, tree, cache, definitionReads, declares
     const story = storyOf(unit);
     return story ? { ...unit, story, key: `${unit.key}\n${story.key}` } : unit;
   };
-  const isForLists = (unit: LuauUnit) => ![...storyOf(unit)!.statements.values()].flat().some((statement) => "expr" in statement);
-  const flows = [...read.flows, ...read.emptyFlows.filter(storyOf).map((unit) => ({ ...unit, forLists: isForLists(unit) }))];
+  const flows = [...read.flows, ...read.emptyFlows.filter(storyOf).map((unit) => ({ ...unit, forLists: storyOf(unit)!.forLists }))];
   return { units: [read.prelude, ...[...flows, ...read.definitions].map((unit) => withStory(unit.withArms ?? unit)), ...read.definitionFunctions, ...(definitionReads?.units ?? [])], isFile: false };
 }
 
