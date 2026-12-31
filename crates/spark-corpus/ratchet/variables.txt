@@ -4,6 +4,8 @@ const-built-from-a-const-declared-later
 const-explicit-store-const-form
 const-with-an-expression-initializer
 multiple-constant-references
+set-non-existent-variable-throws
 temp-forward-reference-resolves-to-nil-luau-semantics
 variable-declaration-in-conditional
+variable-get-set-api-across-choices
 variable-holds-a-divert-target-store-x-here

@@ -24,11 +24,12 @@ use spark_program::{
     IntrinsicOp, Keep, LeaveTo, NativeForm, Program, ReceiverPlace, Truth,
 };
 use spark_vm::native::{Builtin, Library, NativeContext, NativeFault, Protected, ScriptError};
+use spark_vm::refs::Argument;
 use spark_vm::value::{SurfaceValue, Value};
 use spark_vm::{
-    CallError, ChooseError, Console, Diagnostic, Host, LineEnd, Literal, LogLevel, Placement,
-    RunOptions, SnapshotId, SnapshotKind, Standing, StartTarget, Status, Stop, TunnelAtBase, Vm,
-    VmOptions,
+    CallError, ChooseError, Console, Diagnostic, Host, LineEnd, Literal, LogLevel, OnError,
+    Placement, RunOptions, SnapshotId, SnapshotKind, Standing, StartTarget, Status, Stop,
+    TrackedCallError, Tracking, TunnelAtBase, Vm, VmOptions,
 };
 
 /// How many progress calls a host hears before it gives up, each one 1,024 instructions.
@@ -308,6 +309,34 @@ fn assert_placed(diagnostics: &[Diagnostic]) {
     for raised in diagnostics {
         assert!(raised.address.is_some(), "{raised:?} names no instruction");
     }
+}
+
+/// Calls each function with `given` as a trapped call that says what it read, which leaves the story where it stood whether or not it raises an error, and reads what each table it names holds. The tables that were written are then put back in the changed set, and taken from it again.
+fn call_tracked(vm: &mut Vm<Impatient>, given: &[SurfaceValue]) {
+    let given: Vec<Argument> = given.iter().cloned().map(Argument::Value).collect();
+    vm.track_changes(Tracking::On);
+    for name in FUNCTIONS {
+        let stood = vm.standing();
+        let reads = match vm.call_tracked(name, &given, OnError::Trapped) {
+            Ok(called) => called.reads,
+            Err(TrackedCallError::Raised(raised)) => raised.reads,
+            Err(
+                TrackedCallError::UnknownFunction
+                | TrackedCallError::Paused
+                | TrackedCallError::StaleArgument { .. },
+            ) => continue,
+        };
+        let now = vm.standing();
+        assert_eq!((now.at, now.status), (stood.at, stood.status));
+        assert_eq!(now.call_depth, stood.call_depth);
+        for table in reads.tables {
+            assert!(vm.entries(table).is_some(), "a table that a call read");
+        }
+    }
+    let changed = vm.take_changes();
+    vm.restore_changes(&changed);
+    assert_eq!(vm.take_changes().tables.len(), changed.tables.len());
+    vm.track_changes(Tracking::Off);
 }
 
 /// Calls a function while `vm` shows a menu, and then takes the choice at `index` of the menu, counted round, or leaves the story stopped where the call raised an error.
@@ -994,6 +1023,7 @@ fn play(packed: &Packed, library: &Arc<Library>) -> Option<u32> {
             let _ = vm.global(global);
         }
     }
+    call_tracked(&mut vm, &given);
     let mut menus = run_out(&mut vm);
     start_everywhere(&mut vm);
     vm.reset(None);

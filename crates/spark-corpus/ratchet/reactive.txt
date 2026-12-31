@@ -1,0 +1,9 @@
+a-table-that-has-left-the-story-is-good-to-write-and-to-pass-by-f8e6342d
+a-tracked-call-lists-a-table-however-it-reads-its-contents
+a-tracked-call-lists-every-global-whose-assignment-changes-its-result
+a-tracked-call-lists-no-parameter-and-no-local-among-its-globals
+a-tracked-call-returns-its-reads-and-passes-a-table-by-id
+counts-a-table-first-named-in-its-own-values-among-other-tables
+nothing-is-read-or-changed-while-tracking-is-off
+the-changed-set-holds-what-was-written-and-a-restored-set-returns
+the-changed-set-lists-a-table-however-the-script-writes-it-and-3bc3c6ba
