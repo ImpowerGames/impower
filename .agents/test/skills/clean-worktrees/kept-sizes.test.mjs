@@ -28,11 +28,11 @@ const check = async (name, fn) => {
   }
 };
 
-const run = async (argv, { measure = liveDeps.measure } = {}) => {
+const run = async (argv, { measure = liveDeps.measure, processes = () => [] } = {}) => {
   const lines = [];
   const events = [];
   const at = { ms: 0 };
-  const exec = (cmd, ...args) => (cmd === "gh" ? { status: 1, out: "", err: "no GitHub in this check" } : liveDeps.exec(cmd, ...args));
+  const answer = (cmd, ...args) => (cmd === "gh" ? { status: 1, out: "", err: "no GitHub in this check" } : liveDeps.exec(cmd, ...args));
   const deps = {
     ...liveDeps,
     cwd: () => mainRoot,
@@ -42,10 +42,10 @@ const run = async (argv, { measure = liveDeps.measure } = {}) => {
     reviewerSlotRoot: () => path.join(scratch, "slots"),
     processes: () => {
       events.push({ listed: true });
-      return { ok: true, list: [] };
+      return { ok: true, list: processes(events) };
     },
-    exec,
-    execAsync: async (...args) => exec(...args),
+    exec: answer,
+    execAsync: async (...args) => answer(...args),
     pidAlive: () => false,
     log: (...a) => lines.push(a.join(" ")),
     measure: async (dir, ms) => {
@@ -161,6 +161,32 @@ try {
     const sizesOf = (jobs) => r.events.flatMap((e, i) => (e.measured && e.measured.startsWith(jobRoot) === jobs ? [i] : []));
     assert.ok(r.events.some((e, i) => e.listed && i > Math.max(...sizesOf(false)) && i < Math.min(...sizesOf(true))), "the processes were not listed again between the sizes and the other locations");
     assert.ok(fs.existsSync(path.join(scratch, "elsewhere", "big.bin")), "a link's target was deleted");
+  });
+
+  await check("a process that starts while the review job sizes are read keeps the job directory it names under --apply", async () => {
+    const job = path.join(jobRoot, "test-late");
+    fill(path.join(job, "data.bin"), KB);
+    fs.writeFileSync(path.join(job, "owner.jsonl"), `${JSON.stringify({ event: "test-owner", pid: 9001 })}\n`);
+    const processes = (events) => (events.some((e) => e.measured === job) ? [{ pid: 777, ppid: 1, name: "node.exe", cmd: `node probe.mjs "${job}"` }] : []);
+    const r = await run(["--apply", "--root", mainRoot], { processes });
+    assert.match(r.row("test-late"), /^kept +test-late  1\.0 KB +its path is on the command line of pid 777 \(node\.exe\)$/);
+    assert.ok(fs.existsSync(job), "the job directory a process names was removed");
+  });
+
+  await check("a kept worktree that goes away while its size is read is still waited for", async () => {
+    let ended = false;
+    const gone = wt("fix/3-open");
+    const measure = async (dir) => {
+      if (dir !== gone) return { bytes: KB, unreadable: [] };
+      fs.renameSync(gone, `${gone}-away`);
+      await new Promise((resolve) => setTimeout(resolve, 200));
+      ended = true;
+      return { bytes: 0, unreadable: [`${dir}: ENOENT`] };
+    };
+    const r = await run([], { measure });
+    assert.ok(ended, "the run went on before the measurement ended");
+    assert.match(r.row("fix/3-open"), / not read .*; size not read: it could not be read \(ENOENT\)$/);
+    fs.renameSync(`${gone}-away`, gone);
   });
 } finally {
   liveDeps.unlinkLinks(scratch);

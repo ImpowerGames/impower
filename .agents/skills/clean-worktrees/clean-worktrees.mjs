@@ -2583,6 +2583,11 @@ function noJobs(label, root, link, deps, apply, record) {
   return { failed: 0, rows: [{ name, decision, why: link }] };
 }
 
+function listProcessesAgain(ctx, deps) {
+  ctx.processes = deps.processes();
+  ctx.processStarts = processStartsOf(ctx.processes);
+}
+
 export async function cleanJobs(ctx, deps, apply, record, only = null) {
   const root = jobRootOf(ctx.mainRoot);
   const names = deps.listDirs(root).filter((name) => !only || only.has(name));
@@ -2590,9 +2595,10 @@ export async function cleanJobs(ctx, deps, apply, record, only = null) {
   if (!names.length) return noJobs("review", root, link, deps, apply, record);
   deps.log("");
   deps.log(`review job directories under ${root}:`);
-  const jobCtx = { ...ctx, worktreeInventory: ctx.worktreeInventory ?? worktreeInventory(ctx, deps) };
   const read = sizeReader(deps, JOB_SIZES_MS, "review job directories");
   const sizes = await Promise.all(names.map((name) => (link ? { size: null, note: "" } : read(path.join(root, name)))));
+  if (apply && !link) listProcessesAgain(ctx, deps);
+  const jobCtx = { ...ctx, worktreeInventory: ctx.worktreeInventory ?? worktreeInventory(ctx, deps) };
   const verdicts = await mapLimit(names, GH_CONCURRENCY, async (name) => (link ? { remove: false, reason: link } : classifyJobAsync(name, path.join(root, name), deps, jobCtx)));
   return settleJobs(root, names, verdicts, sizes, ctx, deps, apply, record);
 }
@@ -4331,7 +4337,9 @@ async function cleanAll(argv, { apply, remove }, ctx, deps, entries, cwd) {
   const print = rowPrinter(rows, ctx, log);
   const readKept = limit ? null : sizeReader(deps, KEPT_SIZES_MS, "kept worktrees");
   const wantsSize = (row) => Boolean(readKept) && !row.stray && !row.sized && row.entry !== mainEntry && deps.exists(path.resolve(row.entry.path));
-  const keptSize = (row) => (row.keptSize ??= readKept(path.resolve(row.entry.path)));
+  const startReading = () => {
+    for (const row of rows.filter(wantsSize)) row.keptSize = readKept(path.resolve(row.entry.path));
+  };
   let freed = 0;
   let failed = 0;
   const sizeError = (row) => (err) => {
@@ -4373,7 +4381,7 @@ async function cleanAll(argv, { apply, remove }, ctx, deps, entries, cwd) {
   for (const row of removalsFirst) {
     if (!readingKept && !row.verdict.remove) {
       readingKept = true;
-      rows.filter(wantsSize).forEach(keptSize);
+      startReading();
     }
     if (apply && row.stray && !row.rest && !row.stranded && rests.some((r) => isUnder(r.at, row.entry.path))) row.why = strayReason(row.entry.path, entries, deps.readLog(logPath), deps, ctx);
     const r = await settle(row).catch(rowError(row));
@@ -4385,8 +4393,8 @@ async function cleanAll(argv, { apply, remove }, ctx, deps, entries, cwd) {
       if (r.outcome === "removed" || (r.outcome === "failed" && r.remaining !== null)) freed += Math.max(0, (row.size ?? 0) - (r.remaining ?? 0));
       if (r.note) row.why = r.outcome === "removed" ? `${row.why}; ${r.note}` : `${r.note}; ${row.why}`;
     }
-    if (wantsSize(row)) {
-      const { size, note } = await keptSize(row);
+    if (row.keptSize) {
+      const { size, note } = await row.keptSize;
       row.size = size;
       row.sizeNote = note;
       if (note) row.why = `${row.why}; ${note}`;
@@ -4428,8 +4436,7 @@ async function cleanAll(argv, { apply, remove }, ctx, deps, entries, cwd) {
     summary = `Removed ${n(removed, "worktree")}${branches}, freeing ${formatBytes(freed)}; ${n(removable.length - removed - worktrees.filter((r) => r.decision === "failed").length + kept, "worktree")} kept${failed ? `; ${failed} failed (see the rows above for what is left)` : ""}${restNote}${strayNote}${scanNote}.${free != null ? ` Free space now ${formatBytes(free)}.` : ""}`;
     log(summary);
     record({ summary });
-    ctx.processes = deps.processes();
-    ctx.processStarts = processStartsOf(ctx.processes);
+    listProcessesAgain(ctx, deps);
   }
   const postLog = apply ? parseLog(deps.readLog(logPath)) : earlier;
   const branchEntries = apply ? parseWorktreeList(gitOrDie(deps, ["worktree", "list", "--porcelain"], cwd)) : entries;

@@ -3911,6 +3911,7 @@ await check("a merged review job whose recorded pid was recycled is removed; one
     listDirs: liveDepsListDirs,
     isLink: liveDeps.isLink,
     measure: liveDeps.measure,
+    processes: () => ({ ok: true, list: [] }),
     exists: (p) => fs.existsSync(p),
     pid: () => 1,
     pidAlive: (pid) => pid === LIVE,

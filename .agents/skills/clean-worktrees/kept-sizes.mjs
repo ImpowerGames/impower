@@ -10,8 +10,7 @@ const firstLine = (text) => String(text).trim().split("\n")[0];
 
 export function measureTree(dir, timeoutMs) {
   return new Promise((resolve, reject) => {
-    const options = { encoding: "utf8", windowsHide: true, timeout: timeoutMs, killSignal: "SIGKILL", maxBuffer: 64 * 1024 * 1024, env: { ...process.env, IMPOWER_TREE_TO_SIZE: dir } };
-    execFile(process.execPath, [SIZER], options, (err, stdout, stderr) => {
+    execFile(process.execPath, [SIZER], { encoding: "utf8", windowsHide: true, timeout: timeoutMs, killSignal: "SIGKILL", maxBuffer: 64 * 1024 * 1024, env: { ...process.env, IMPOWER_TREE_TO_SIZE: dir } }, (err, stdout, stderr) => {
       if (err?.killed && err.code !== "ERR_CHILD_PROCESS_STDIO_MAXBUFFER") return resolve(null);
       if (err) return reject(new Error(firstLine(stderr) || firstLine(err.message)));
       try {
