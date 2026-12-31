@@ -132,6 +132,38 @@ test("a piece of a text inside another message is no quote, and beside a value a
   await refuses({ ...files, [TEST]: 'expect(message).toBe("Nobody may follow `fin` on this street. Send `Bye.` home by a quieter road.");\n' }, [/quotes the text of `text-after-end`/]);
 });
 
+test("a whole text is a quote whatever the length of the value in its blank", async () => {
+  const files = {
+    [TABLE]: table({
+      "failed-start": { severity: "error", text: "This shop raised an alarm: {{raised}}" },
+      "lost-parcel": { severity: "error", text: "Nobody can deliver {{parcel}} to the blue door." },
+      "late-guest": { severity: "error", text: "`{{guest}}` arrives after the last song." },
+      "long-list": { severity: "error", text: "{{names}} are missing from the list." },
+    }),
+  };
+  for (const [quote, code] of [
+    ["This shop raised an alarm: attempt to index nil with 'price'", "failed-start"],
+    ["3: This shop raised an alarm: attempt to index nil with 'price'", "failed-start"],
+    ["Nobody can deliver one very heavy wooden box. It broke. to the blue door.", "lost-parcel"],
+    ['Nobody can deliver one very heavy old "oak" box from far away to the blue door.', "lost-parcel"],
+    ["Anna, Bert, Carla, Dora and Emil are missing from the list.", "long-list"],
+  ]) {
+    const refusal = [new RegExp(`quotes the text of \`${code}\``)];
+    await refuses({ ...files, [TEST]: `expect(message).toBe(${JSON.stringify(quote)});\n` }, refusal);
+    await refuses({ ...files, "packages/a/test/tags.json": JSON.stringify([{ code: "b2", message: quote }]) }, refusal);
+  }
+  for (const other of [
+    "The market closes early today because Nobody can deliver bread.",
+    "Whoever sells flowers near `shop` arrives after the last song.",
+    "Nobody can deliver flowers while heavy rain keeps falling.",
+    "The baker told everyone that This shop raised an alarm: `fire`",
+  ]) {
+    await passes({ ...files, [TEST]: `expect(message).toBe(${JSON.stringify(other)});\n` });
+  }
+  const twoMessages = ["Nobody can deliver flowers while heavy rain keeps falling.", "Every cart rolls slowly downhill to the blue door."];
+  await passes({ ...files, "packages/a/test/tags.json": JSON.stringify(twoMessages) });
+});
+
 const STREETS = {
   [TABLE]: table({
     "lost-street": { severity: "error", text: "Nobody knows a street called `{{path}}`. Perhaps you want one near {{places}}?" },

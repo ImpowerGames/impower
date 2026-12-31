@@ -1,16 +1,12 @@
 import type { Rule } from "eslint";
 import { getGrammarIndex } from "../utils/grammar-index.ts";
-import { copyReadingsOf, isSwitch, namedReading, resolveVariables, ruleReadings, writtenOut, type RuleReading } from "../utils/rule-readings.ts";
+import { copyReadingsOf, isSwitch, readingsByName, writtenOut, type RuleReading } from "../utils/rule-readings.ts";
 import {
-  getStringValue,
-  isMapping,
   isScalar,
   isSequence,
   scalarKey,
   type YAMLNode,
   type YAMLPair,
-  type YAMLScalar,
-  type YAMLSequence,
 } from "../utils/yaml-ast.ts";
 
 function isUnconditionallyZeroWidth(source: string): boolean {
@@ -31,12 +27,11 @@ function isUnconditionallyZeroWidth(source: string): boolean {
 }
 
 function computeEffectivelyZeroWidth(
-  rules: Map<string, RuleReading>,
-  textOf: (pattern: string) => string,
+  rules: ReadonlyMap<string, RuleReading>,
 ): Set<string> {
   const zw = new Set<string>();
   for (const [name, { sites }] of rules) {
-    if (sites.match && isUnconditionallyZeroWidth(textOf(sites.match.source))) zw.add(name);
+    if (sites.match && isUnconditionallyZeroWidth(writtenOut(sites.match.source, 1))) zw.add(name);
   }
   for (let pass = 0; pass < rules.size + 1; pass++) {
     let changed = false;
@@ -52,13 +47,6 @@ function computeEffectivelyZeroWidth(
   return zw;
 }
 
-const includedNames = (list: YAMLSequence, isTopic: boolean): { name: string; node: YAMLScalar }[] =>
-  list.entries.flatMap((entry) => {
-    if (isTopic) return isScalar(entry) && typeof entry.value === "string" ? [{ name: entry.value, node: entry }] : [];
-    const include = isMapping(entry) ? getStringValue(entry, "include") : undefined;
-    return include?.value.startsWith("#") ? [{ name: include.value.slice(1), node: include.node }] : [];
-  });
-
 const rule: Rule.RuleModule = {
   meta: {
     type: "problem",
@@ -69,7 +57,7 @@ const rule: Rule.RuleModule = {
     schema: [],
     messages: {
       zeroWidthInPatterns:
-        "Rule `{{target}}` is zero-width-matchable and cannot be included in a `patterns:` list — it would wedge the parser's dispatch loop with no progress. Use `ExtraWhitespace` / `RequiredWhitespace` / `Whitespace` (all `{{WS}}+`) inside `patterns:`; reserve zero-width rules for capture targets. See GRAMMAR.md §12.",
+        "Rule `{{target}}` is zero-width-matchable and cannot be included in a `patterns:` list — it would wedge the parser's dispatch loop with no progress. Use `ExtraWhitespace` / `RequiredWhitespace` / `Whitespace` (all `{{WS}}+`) inside `patterns:`; reserve zero-width rules for the text a pattern hands to a rule (`{{#Rule}}`). See GRAMMAR.md §12.",
     },
   },
   create(context) {
@@ -82,47 +70,13 @@ const rule: Rule.RuleModule = {
 
     const setOf = (pair: YAMLPair): string | undefined => {
       const { copySets } = getGrammarIndex(context);
-      return copySets.find(({ mapping }) => mapping.range[0] <= pair.range[0] && pair.range[1] <= mapping.range[1])?.owner.id;
+      return copySets.find(({ mapping }) => mapping.range[0] <= pair.range[0] && pair.range[1] <= mapping.range[1])?.owner.name;
     };
 
     function ensureComputed(): void {
       if (effectivelyZW !== null) return;
-      const index = getGrammarIndex(context);
-      const readings = index.grammar.documents.flatMap((document) => ruleReadings(index, document));
-      effectivelyZW = computeEffectivelyZeroWidth(
-        new Map(
-          readings
-            .filter(({ owner, name }) => owner.kind === "rule" && name === owner.name)
-            .map((reading) => [reading.name, reading]),
-        ),
-        (pattern) => writtenOut(index, resolveVariables(index, pattern, false), 1),
-      );
+      effectivelyZW = computeEffectivelyZeroWidth(readingsByName(getGrammarIndex(context)));
     }
-
-    const isCaptureHandlerPatterns = (pair: YAMLPair): boolean => {
-      let cur: YAMLNode | null = pair.parent;
-      while (cur) {
-        if (cur.type === "YAMLPair") {
-          const key = scalarKey(cur as YAMLPair);
-          if (
-            key === "captures" ||
-            key === "beginCaptures" ||
-            key === "endCaptures"
-          ) {
-            return true;
-          }
-          if (
-            key === "repository" ||
-            key === "patterns" ||
-            key === "rules"
-          ) {
-            return false;
-          }
-        }
-        cur = cur.parent;
-      }
-      return false;
-    };
 
     return {
       YAMLPair(node: unknown) {
@@ -130,13 +84,12 @@ const rule: Rule.RuleModule = {
         if (scalarKey(pair) !== "patterns") return;
         const seq = pair.value;
         if (!isSequence(seq)) return;
-        if (isCaptureHandlerPatterns(pair)) return;
         ensureComputed();
         if (!effectivelyZW || effectivelyZW.size === 0) return;
-        for (const { name, node } of includedNames(seq, getGrammarIndex(context).isTopic)) {
-          if (!effectivelyZW.has(name)) continue;
-          reported.add(`${setOf(pair)}/${name}`);
-          report(node, name);
+        for (const entry of seq.entries) {
+          if (!isScalar(entry) || !effectivelyZW.has(String(entry.value))) continue;
+          reported.add(`${setOf(pair)}/${entry.value}`);
+          report(entry, String(entry.value));
         }
       },
       "Program:exit"() {
@@ -144,14 +97,14 @@ const rule: Rule.RuleModule = {
         if (index.copySets.length === 0) return;
         ensureComputed();
         for (const { owner, copyOf, includes } of copyReadingsOf(index)) {
-          const before = namedReading(index, copyOf)?.includes ?? [];
+          const before = readingsByName(index).get(copyOf)?.includes ?? [];
           for (const name of includes) {
-            const original = namedReading(index, name)?.copyOf ?? name;
-            const key = `${owner.id}/${name}`;
+            const original = readingsByName(index).get(name)?.copyOf ?? name;
+            const key = `${owner.name}/${name}`;
             if (!effectivelyZW!.has(name) || reported.has(key)) continue;
             if (before.some((each) => effectivelyZW!.has(each) && (each === name || each === original))) continue;
             reported.add(key);
-            report(owner.pair!.key ?? owner.pair!, name);
+            report(owner.pair.key ?? owner.pair, name);
           }
         }
       },

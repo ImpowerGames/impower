@@ -70,6 +70,11 @@ impl Random {
         self.previous = 0;
     }
 
+    /// The seed and the last draw, which say what every later draw is.
+    pub(crate) const fn state(&self) -> (i64, u32) {
+        (self.seed, self.previous)
+    }
+
     /// Begins an operation, whose draws are counted from none.
     pub(crate) const fn begin_count(&mut self) {
         self.draws = 0;
