@@ -590,10 +590,6 @@ exports[`the UI writes the Coordinator makes for a beat (#1988) > a played story
     "[function]",
   ],
   [
-    "ui.afterCompose",
-    "[function]",
-  ],
-  [
     "ui.setWaitingIndicator",
     "continuemark",
     "show",
