@@ -6,7 +6,7 @@ import {
   programSession,
   warningsOf,
 } from "./programHarness";
-import { coded } from "../reportText";
+import { coded, isCoded } from "../reportText";
 
 const scene = (...body: string[]) =>
   [
@@ -141,7 +141,7 @@ describe("a name the script gives a value of its own (#4511)", () => {
         [nameIn(text, "game"), variable("game")],
         ...(text === alone ? [] : [headerIn(text, "scene game")]),
       ]);
-      expect(warningsOf(program).filter(([, message]) => message.includes("this divert"))).toEqual([]);
+      expect(warningsOf(program).filter(([, message]) => isCoded(message, "divert-by-builtin-global"))).toEqual([]);
     }
   });
 

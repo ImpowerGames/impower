@@ -1,8 +1,9 @@
 import { describe, expect, test } from "vitest";
+import type { SparkDiagnostic } from "../../src/compiler/types/diagnosticTypes";
 import { SparkdownCompiler } from "../../src/compiler/SparkdownCompiler";
 import { getParser } from "./grammarSnapshot";
 import { compareEnginesFull, formatDivergences } from "./scopeEquality";
-import { coded } from "../reportText";
+import { coded, reportText } from "../reportText";
 
 const URI = "inmemory:///main.sd";
 const EMPTY_DIVERT = coded("empty-divert");
@@ -31,11 +32,11 @@ const problemsOf = (text: string) => {
   const program = compiler.compile({ textDocument: { uri: URI } } as never).program as {
     diagnostics?: Record<
       string,
-      { message: string | { value: string }; range: { start: { line: number; character: number }; end: { line: number; character: number } } }[]
+      SparkDiagnostic[]
     >;
   };
-  return (program.diagnostics?.[URI] ?? []).map(({ message, range }) => ({
-    message: typeof message === "string" ? message : message.value,
+  return (program.diagnostics?.[URI] ?? []).map(({ range, ...diagnostic }) => ({
+    message: reportText(diagnostic),
     at: [range.start.line, range.start.character, range.end.line, range.end.character],
   }));
 };

@@ -55,6 +55,6 @@ describe("inline handler closure termination", () => {
   button "x" @click={ score = 0
     combo = 0
 `;
-    expect(unterminated(src).filter((m) => m === coded("unclosed-handler-block"))).toHaveLength(1);
+    expect(unterminated(src).filter((m) => m === coded("unclosed-handler"))).toHaveLength(1);
   });
 });

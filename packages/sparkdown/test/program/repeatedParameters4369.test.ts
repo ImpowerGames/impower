@@ -1,15 +1,12 @@
 import { describe, expect, test } from "vitest";
 import type { SparkProgram } from "../../src/compiler/types/programTypes";
 import { compileScript, programSession, recordedScript, storyBeats } from "./programHarness";
-import { coded } from "../reportText";
+import { coded, reportText } from "../reportText";
 
 const messagesIn = (program: SparkProgram, pattern: RegExp): string[] =>
   Object.values(program.diagnostics ?? {})
     .flat()
-    .map(({ severity, range: { start, end }, message }) => {
-      const text = typeof message === "string" ? message : message.value;
-      return `${severity} ${start.line}:${start.character}-${end.line}:${end.character} ${text}`;
-    })
+    .map(({ severity, range: { start, end }, ...diagnostic }) => `${severity} ${start.line}:${start.character}-${end.line}:${end.character} ${reportText(diagnostic)}`)
     .filter((report) => pattern.test(report));
 
 const ERRORS = /^1 /;

@@ -6,7 +6,7 @@ import type { Game } from "../../src/game/core/classes/Game";
 import { GameEncounteredRuntimeErrorMessage } from "../../src/game/core/classes/messages/GameEncounteredRuntimeError";
 import { gameUnderTest } from "../harness/gameUnderTest";
 import { canRun, madeByTheFactory, runLine } from "@impower/sparkdown/test/vmReads";
-import { coded } from "@impower/sparkdown/test/reportText";
+import { coded, reportText } from "@impower/sparkdown/test/reportText";
 
 const MAIN = "file:///local/main.sd";
 
@@ -385,10 +385,7 @@ describe("a compile that holds a construct the program cannot compile", () => {
     const errors = Object.values(program.diagnostics ?? {})
       .flat()
       .filter((d) => d.severity === 1)
-      .map((d) => [
-        d.range.start.line,
-        typeof d.message === "string" ? d.message : d.message.value,
-      ]);
+      .map((d) => [d.range.start.line, reportText(d)]);
     expect(errors).toEqual([[4, coded("unsupported-external")]]);
     expect(program.chunks).toBeUndefined();
     const game = createGame(compile({ [MAIN]: "scene start\n  One.\n  Two.\nend\n" }).program, {

@@ -9,7 +9,7 @@ import {
 import * as internal from "./runtimeTestHarness";
 import { programListing, stringCount } from "../programListing";
 import { writtenParts, type StoryPart } from "../../src/display/storyParts";
-import { coded } from "../reportText";
+import { coded, reportText } from "../reportText";
 
 type Routing = { target?: string; character?: string };
 
@@ -113,7 +113,7 @@ function errorsIn(program: { diagnostics?: Record<string, any[]> }) {
     .flat()
     .filter((d) => d.severity === 1)
     .map((d) => ({
-      message: String(d.message?.value ?? d.message),
+      message: reportText(d),
       start: d.range.start,
       end: d.range.end,
     }));

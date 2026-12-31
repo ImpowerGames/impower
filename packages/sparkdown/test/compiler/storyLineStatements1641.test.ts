@@ -278,7 +278,7 @@ describe("a divert that ends a line of statements", () => {
     const messages = (body: string) =>
       syntaxErrors(`${SCENE}${head}\n    ${body}-> other end\n  end\n  Shown.\nend\nscene other\n  Shown.\nend\n`).map((error) => error.replace(/^\S+ /, ""));
     expect(messages("y = 1 ")).toEqual(messages(""));
-    expect(messages("").join()).toContain("Unexpected `end` after this divert's target");
+    expect(messages("").join()).toContain(coded("text-after-divert-target", { text: "end" }));
   });
 });
 

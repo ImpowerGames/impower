@@ -81,7 +81,7 @@ describe("a compile whose declaration raises an error when it runs", () => {
     const errors = errorsOf(program);
     expect(errors.map(([line]) => line)).toEqual([1]);
     expect(errors[0]![1]).toMatch(
-      /^This starting value raised an error when it ran: .*attempt to perform arithmetic \(idiv\) on number and nil/,
+      /^error-in-starting-value .*attempt to perform arithmetic \(idiv\) on number and nil/,
     );
   });
 
@@ -183,7 +183,7 @@ describe("a compile whose declaration raises an error when it runs", () => {
     const errors = errorsOf(program);
     expect(errors.map(([line]) => line)).toEqual([4]);
     expect(errors[0]![1]).toMatch(
-      /^This starting value raised an error when it ran: .*attempt to perform arithmetic \(idiv\) on number and nil/,
+      /^error-in-starting-value .*attempt to perform arithmetic \(idiv\) on number and nil/,
     );
   });
 

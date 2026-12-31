@@ -2,7 +2,7 @@ import { describe, expect, test } from "vitest";
 import { testCompiler } from "../engineUnderTest";
 import { diagnosticMessage } from "../luau-conformance/diagnosticTestHarness";
 import { makeRuntimeStoryFromSource } from "../runtime/runtimeRecordingHarness";
-import { coded } from "../reportText";
+import { coded, isCoded } from "../reportText";
 
 const URI = "inmemory:///main.sd";
 const STORE_VARARGS =
@@ -123,7 +123,7 @@ describe("a `...` with no values to read", () => {
     const compiler = compilerOf(["function f(...)", "  define style.kit {", `    ${property}`, "  }", "end", ""].join("\n"));
     compiler.configure({ useBuiltinsPrelude: false });
     const found = reportsOf(compiler.compile({ textDocument: { uri: URI } }).program).map(([, , text]) => text);
-    expect(found.filter((text) => text.includes("`...`") || text.includes("open-mark-in-table"))).toEqual([expect.stringContaining(message)]);
+    expect(found.filter((text) => text.includes("`...`") || isCoded(text, "define-varargs", "open-mark-in-table"))).toEqual([expect.stringContaining(message)]);
   });
 
   test.each<[string, string, string]>([

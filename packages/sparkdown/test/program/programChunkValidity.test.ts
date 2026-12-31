@@ -14,7 +14,7 @@ import {
   uniqueKeys,
   untouchedChunks,
 } from "./programStatements";
-import { coded } from "../reportText";
+import { coded, reportText } from "../reportText";
 
 function quiet<T>(fn: () => T): T {
   const { warn, error } = console;
@@ -37,8 +37,7 @@ const diagnosticsOf = (program: SparkProgram): string[] =>
     .flat()
     .map((d) => {
       const { start, end } = d.range;
-      const message = typeof d.message === "string" ? d.message : d.message.value;
-      return `${d.severity} ${start.line}:${start.character}-${end.line}:${end.character} ${message}`;
+      return `${d.severity} ${start.line}:${start.character}-${end.line}:${end.character} ${reportText(d)}`;
     })
     .sort();
 

@@ -1,7 +1,7 @@
 import { describe, expect, test, vi } from "vitest";
 import type { SparkProgram } from "../../src/compiler/types/programTypes";
 import { compileScript, programSession } from "./programHarness";
-import { coded } from "../reportText";
+import { coded, reportText } from "../reportText";
 
 const DECLARATIONS = [
   "function own()",
@@ -38,10 +38,7 @@ const placed = (program: SparkProgram): string[] =>
   Object.values(program.diagnostics ?? {})
     .flat()
     .filter(({ severity, message }) => severity! <= 2 && !/never used/.test(typeof message === "string" ? message : message.value))
-    .map(({ range: { start, end }, message }) => {
-      const text = typeof message === "string" ? message : message.value;
-      return `${start.line}:${start.character}-${end.line}:${end.character} ${text}`;
-    });
+    .map(({ range: { start, end }, ...diagnostic }) => `${start.line}:${start.character}-${end.line}:${end.character} ${reportText(diagnostic)}`);
 
 const reported = (lines: readonly string[]): { reports: string[]; hidden: string[] } => {
   const hidden: string[] = [];

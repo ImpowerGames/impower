@@ -26,7 +26,7 @@ import {
   storyBeats,
   type RecordingContext,
 } from "./programHarness";
-import { coded } from "../reportText";
+import { coded, reportText } from "../reportText";
 
 const injectDraws = () => {
   let s = 0x696;
@@ -1164,7 +1164,7 @@ describe("symbols", () => {
     const errors = Object.values(program.diagnostics ?? {})
       .flat()
       .filter((d) => d.severity === 1)
-      .map((d) => [d.range.start.line, typeof d.message === "string" ? d.message : d.message.value]);
+      .map((d) => [d.range.start.line, reportText(d)]);
     expect(errors).toEqual([
       [1, coded("clashing-label")],
     ]);

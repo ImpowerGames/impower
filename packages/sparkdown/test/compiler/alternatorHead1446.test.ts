@@ -113,7 +113,7 @@ describe("a sequential alternator's head is an error (I-1446)", () => {
     const text = "scene start\n  Hello {cycle `a {} b` | 'a' end}.\nend\n";
     const errors = coldErrors(text);
     expect(errors).toContain(headError(text, "`a {} b`"));
-    expect(errors.filter((e) => !e.endsWith("`| ...`"))).toHaveLength(1);
+    expect(errors.filter((e) => !e.includes(" value-before-arms "))).toHaveLength(1);
     expectIncrementalEqualsCold(text);
   });
 

@@ -3,7 +3,7 @@ import { SparkdownCompiler } from "../../src/compiler/SparkdownCompiler";
 import type { SparkProgram } from "../../src/compiler/types/programTypes";
 import { ProgramStory } from "../../src/ts-vm/ProgramStory";
 import { compileScript, MAIN_URI, programCompiler, scriptFiles } from "./programHarness";
-import { coded } from "../reportText";
+import { coded, reportText } from "../reportText";
 
 const BOOM_URI = "inmemory:///boom.sdm";
 const RUNS_BOOM = "store a = 1\nrun boom\nscene start\n  Begin.\nend\n";
@@ -19,10 +19,10 @@ const errorsIn = (program: SparkProgram): Reported[] =>
   [MAIN_URI, ...Object.keys(program.diagnostics ?? {}).filter((uri) => uri !== MAIN_URI)].flatMap((uri) =>
     (program.diagnostics?.[uri] ?? [])
       .filter((d) => d.severity === 1)
-      .map(({ range: { start, end }, message }) => ({
+      .map(({ range: { start, end }, code, data, message }) => ({
         uri,
         range: `${start.line}:${start.character}-${end.line}:${end.character}`,
-        message: typeof message === "string" ? message : message.value,
+        message: reportText({ code, data, message }),
       })),
   );
 

@@ -51,7 +51,7 @@ function collisionsOf(program: { diagnostics?: Record<string, any[]> }) {
       start: d.range.start,
       end: d.range.end,
     }))
-    .sort((a, b) => (a.message < b.message ? -1 : a.message > b.message ? 1 : 0));
+    .sort((a, b) => a.start.line - b.start.line || a.start.character - b.start.character);
 }
 
 const SCENE_MESSAGE = (name: string) =>
@@ -478,7 +478,7 @@ end
     expect(reports.map((d) => [d.severity, d.range.start])).toEqual([
       [1, { line: 10, character: 7 }],
     ]);
-    expect(String(reports[0].message?.value)).toBe(DIVERT_MESSAGE("game"));
+    expect(reportText(reports[0])).toBe(DIVERT_MESSAGE("game"));
   });
 
   test("a local declared after the divert in the same flow is a warning, not silence", () => {

@@ -5,7 +5,7 @@ import {
   withTestExternals,
 } from "../engineUnderTest";
 import { recordedStory, type RecordingContext } from "../corpus/recordedStory";
-import { coded } from "../reportText";
+import { coded, reportText } from "../reportText";
 
 function compileWithFiles(files: Array<{ uri: string; text: string }>) {
   const compiler = testCompiler();
@@ -45,8 +45,7 @@ function messagesOf(
   const warns: string[] = [];
   for (const docDiagnostics of Object.values(result.program.diagnostics ?? {})) {
     for (const d of docDiagnostics) {
-      const raw = (d as any).message;
-      const m = typeof raw === "string" ? raw : raw?.value ?? JSON.stringify(d);
+      const m = reportText(d);
       const sev = (d as any).severity;
       if (sev === 1) errs.push(m);
       else if (sev === 2) warns.push(m);

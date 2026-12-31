@@ -2,7 +2,7 @@ import { describe, expect, it } from "vitest";
 import { createPlayerHarness, MAIN_URI, settle } from "./playerHarness";
 import { madeByTheFactory } from "@impower/sparkdown/test/vmReads";
 import { type Game } from "@impower/spark-engine/src/game/core/classes/Game";
-import { coded } from "@impower/sparkdown/test/reportText";
+import { coded, reportText } from "@impower/sparkdown/test/reportText";
 
 const SOURCE = `scene start
   HERO:
@@ -162,7 +162,7 @@ const errorsOf = (program: any) =>
   Object.values(program?.diagnostics ?? {})
     .flat()
     .filter((d: any) => d.severity === 1)
-    .map((d: any) => [d.range.start.line, typeof d.message === "string" ? d.message : d.message.value]);
+    .map((d: any) => [d.range.start.line, reportText(d)]);
 
 describe("the player's worker", () => {
   it("reports a construct the program cannot compile at its line, keeps the game it has, and runs the program engine again once it is removed", async () => {

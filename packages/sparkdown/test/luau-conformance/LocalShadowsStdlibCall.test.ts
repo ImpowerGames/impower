@@ -410,7 +410,7 @@ describe("the arity of a stdlib namespace member's call", () => {
 describe("a deprecated stdlib call", () => {
   const deprecations = (lines: string[]) =>
     quiet(() => diagnosticsFor([...lines, ""].join("\n"))).filter((m) =>
-      m.includes("is deprecated"),
+      m.startsWith("deprecated-"),
     );
 
   test("keeps its hint with no local of the name", () => {

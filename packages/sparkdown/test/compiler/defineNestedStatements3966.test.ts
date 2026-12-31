@@ -4,12 +4,11 @@ import { SparkdownDocumentRegistry } from "../../src/compiler/documents/Sparkdow
 import { DiagnosticSeverity } from "../../src/compiler/types/diagnosticTypes";
 import { recordedScript } from "../program/programHarness";
 import { asScript, guideChapters, guideExamples } from "./guideExamples";
-import { coded, reportText } from "../reportText";
+import { coded, isCoded, reportText } from "../reportText";
 
 const MAIN = "inmemory:///main.sd";
 const TYPE = "scene start\n  A coin.\nend\n\ndefine gadget {\n  ring = 0\n  hover {\n    size = 0\n  }\n}\n\n";
 const NOT_A_FIELD = expect.stringMatching(/^(?:unread-define-line|ignored-statement)$/);
-const RAISED_WHEN_RUN = coded("error-in-starting-value", { raised: "" });
 const DOTTED = coded("ignored-dotted-field", { field: "a { b = … }" });
 
 const configured = (text: string) => {
@@ -376,7 +375,7 @@ describe("a value in a nested block stays a value", () => {
     const { above, text } = below(header, lines, under);
     const line = above.split("\n").length - 1;
     return reported(configured(text))
-      .filter(({ from, text }) => from[0]! >= line && !text.startsWith(RAISED_WHEN_RUN))
+      .filter(({ from, text }) => from[0]! >= line && !isCoded(text, "error-in-starting-value"))
       .map(({ from, to, ...rest }) => ({ ...rest, from: [from[0]! - line, from[1]], to: [to[0]! - line, to[1]] }));
   };
 

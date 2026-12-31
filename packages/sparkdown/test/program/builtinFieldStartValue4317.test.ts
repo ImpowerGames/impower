@@ -3,17 +3,17 @@ import { buildDefinesContext } from "../../src/compiler/context/buildContextFrom
 import type { SparkdownCompiler } from "../../src/compiler/SparkdownCompiler";
 import type { SparkProgram } from "../../src/compiler/types/programTypes";
 import type { Value } from "../../src/vm";
-import { coded, reportText } from "../reportText";
+import { coded, isCoded, reportText } from "../reportText";
 import { compileScript, errorsOf, MAIN_URI, programSession } from "./programHarness";
 
 const SCENE = "scene start\n  hello\nend\n";
 const RED = "rgb(220,38,38)";
-const RAISED = "error-in-starting-value";
+const raisedText = (raised: string) => coded("error-in-starting-value", { raised });
 
 const reportsOf = (program: SparkProgram) =>
   Object.values(program.diagnostics ?? {})
     .flat()
-    .map(({ severity, range, message }) => ({ severity, range, message }));
+    .map((d) => ({ severity: d.severity, range: d.range, message: reportText(d) }));
 
 const startOf = (compiler: SparkdownCompiler): Value | undefined => {
   const read = compiler.chunkStore!.declarationVm!.global("c");
@@ -124,7 +124,7 @@ describe("a starting value that reads a built-in definition's field", () => {
     expect(running(editor)).toBe(0.5);
     expect(running(player)).toBe(0.5);
     expect(editor.reports).toEqual(player.reports);
-    expect(editor.reports.filter(({ message }) => String(message).startsWith(RAISED))).toEqual([]);
+    expect(editor.reports.filter(({ message }) => isCoded(message, "error-in-starting-value"))).toEqual([]);
   });
 
   test.each([
@@ -154,7 +154,7 @@ describe("a starting value that reads a built-in definition's field", () => {
     ],
   ])("keeps the error of a value %s", (_name, source, raised) => {
     const [editor, player] = both(source);
-    expect(errorsOf(editor.program)).toEqual([[1, `${RAISED} ${raised}`]]);
+    expect(errorsOf(editor.program)).toEqual([[1, raisedText(raised)]]);
     expect(editor.reports).toEqual(player.reports);
   });
 });
@@ -257,7 +257,7 @@ describe("the built-in definitions' values across edits", () => {
       session.compiler.configure({ useBuiltinsPrelude });
       return errorsOf(session.compiler.compile({ textDocument: { uri: MAIN_URI } }).program).map(([, message]) => message);
     };
-    expect(compile(false)).toContain(`${RAISED} attempt to index nil with 'red'`);
+    expect(compile(false)).toContain(raisedText("attempt to index nil with 'red'"));
     expect(compile(true)).toEqual([]);
   });
 });

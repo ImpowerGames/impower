@@ -241,7 +241,7 @@ test.for<[string, string]>([
 ])("a continuation line %s is reported", ([_name, body], context) => {
   const ctx = makeRuntimeStoryFromSource(inFunction(body), context);
   expect(ctx.errorMessages).toEqual([
-    expect.stringContaining("`.a` continues the line before it"),
+    expect.stringMatching(/^stray-continuation(?:-of-cast)? \{"text":"\.a"\}$/),
   ]);
 });
 
@@ -362,7 +362,7 @@ test.for<[string, string]>([
 ])("a leading-bracket line %s is reported", ([_name, body], context) => {
   const ctx = makeRuntimeStoryFromSource(inFunction(body), context);
   expect(ctx.errorMessages).toEqual([
-    expect.stringContaining("`[1]` continues the line before it"),
+    coded("stray-continuation", { text: "[1]" }),
   ]);
 });
 
