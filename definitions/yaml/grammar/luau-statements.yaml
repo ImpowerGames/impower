@@ -513,14 +513,14 @@ variables:
   AFTER_LUAU_CLOSED_TYPE_OR_VALUE: (?<={{LUAU_CLOSED_TYPE_OR_VALUE_BEHIND}})(?<!{{LUAU_COMMENT_CLOSE_BEHIND}})
 
   # lookaround: as for `LUAU_STATEMENT_AFTER_TYPE`, on a story line. `Action` reads a word that no declaration holds as story text, so a declaration there ends only at a word that begins a statement, and keeps any other as its unread text, as it does after a space.
-  LUAU_STORY_STATEMENT_AFTER_TYPE: (?={{LUAU_STORY_STATEMENT_START}}){{AFTER_LUAU_CLOSED_TYPE_OR_VALUE}}
+  LUAU_STORY_STATEMENT_AFTER_TYPE: (?<={{LUAU_VALUE_LAST_CHARACTER}})(?={{LUAU_STORY_STATEMENT_START}}){{AFTER_LUAU_CLOSED_TYPE_OR_VALUE}}
 
   LUAU_STORY_CALL_OR_KEYWORD:
     - '{{LUAU_CALL_START}}'
     - '{{LUAU_STORY_FOLLOWING_WORDS}}'
 
   # lookaround: `Action` reads a call, a `return` or a `then` as story text; directly after the type or the value of a statement on its line it is Luau, and only the text before it shows that. It is tried at every character of a line of prose, so the lookahead and the single character before it come first; the last lookbehind reads back along the line in Oniguruma.
-  LUAU_STORY_FOLLOWING_AFTER_TYPE: (?={{LUAU_STORY_CALL_OR_KEYWORD}})(?<=[)}\]"'`>?.]){{AFTER_LUAU_CLOSED_TYPE_OR_VALUE}}
+  LUAU_STORY_FOLLOWING_AFTER_TYPE: (?={{LUAU_STORY_CALL_OR_KEYWORD}})(?<={{LUAU_VALUE_LAST_CHARACTER}}){{AFTER_LUAU_CLOSED_TYPE_OR_VALUE}}
 
   LUAU_STORY_FOLLOWING_AFTER_SPACE:
     - '{{WS}}+{{LUAU_STORY_FOLLOWING_START}}'
@@ -613,10 +613,10 @@ variables:
     - define{{LUAU_NAME_END}}(?!{{LUAU_DECLARATION_NAME_AHEAD}}){{LUAU_DEFINE_WITHOUT_NAME_AHEAD}}
     - '{{LUAU_STORE_OR_CONST}}{{LUAU_DECLARATION_NAME_HIDDEN_AHEAD}}'
 
-  # lookaround: `LuauTypeCastOperator` reads the `::` after a function's `end`.
+  # lookaround: the operator's own rule reads it after a function's `end` (`function() end :: any`, `function() end or f`).
   LUAU_FUNCTION_END_REST:
     - (?<#LuauBlockEndComment>{{LUAU_END_TRAILING_COMMENTS}})
-    - (?<#LuauBlockEndSpace>{{WS}}*)(?={{LUAU_TYPECAST_OPERATOR}})
+    - (?<#LuauBlockEndSpace>{{WS}}*)(?={{LUAU_VALUE_BINARY_OPERATORS}})
 
   LUAU_FUNCTION_NAME_BEHIND:
     - '{{LUAU_FUNCTION_HEADER}}{{WS}}*'

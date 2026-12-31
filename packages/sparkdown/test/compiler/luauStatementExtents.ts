@@ -39,6 +39,7 @@ const TREE_KINDS = new Set(Object.values(STATEMENT_KINDS));
 const CLOSED_BY_END = new Set(["FunctionDefinition", "IfBlock", "WhileLoop", "ForLoop", "DoBlock", "FunctionTypeDeclaration"]);
 const ACCESS = /^(AccessPart|Parenthetical|PropertyIndexer|PropertyAccessor|Chained\w+)$/;
 const LINE_CONTINUATION = /^(Indexer)?LineContinuation$/;
+const OPERATOR = /^(?:[-+*/%^<>=~]|\.\.|::|(?:and|or)(?!\w))/;
 const LOOP_PART = /^(WhileLoop|ForLoop|ExplicitLoop)(_|$)/;
 const STATEMENT_LIST =
   /^(FunctionDefinition|FunctionBody|FunctionTypeDeclaration|MethodDefinition|IfBlock|ElseifBlock|ElseBlock|DoBlock|RepeatLoop|WhileLoop|ForLoop|ExplicitStatement|ExplicitBlockStatement|ExplicitLoop|ChooseBlock|ChooseThenClause|SparkleHandlerClosure)(_content)?$/;
@@ -223,7 +224,7 @@ export function statementExtentProblems(tree: Tree, text: string, unit: LuauUnit
       }
       let rest = end;
       while (rest < statement.to && !isCode(rest)) rest++;
-      if (statement.kind !== "RepeatLoop" && rest < statement.to && !text.slice(end, rest).includes("\n")) {
+      if (statement.kind !== "RepeatLoop" && !text.slice(end, rest).includes("\n") && OPERATOR.test(text.slice(rest, statement.to))) {
         problems.push(`the tree ends the ${statement.kind} ${show(statement.from, end)} before the end Luau gives it, ${show(statement.from, statement.to)}`);
         continue;
       }

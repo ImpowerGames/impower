@@ -1,13 +1,9 @@
-store n = 0
-store s: any = 0
-store b: any = 1
-store t: any = { 1, k = 1 }
-
 function g(a: any): any
   return a
 end
 
 function closed(...)
+  local n, s, b: any, t: any = 0, 0, 1, { 1 }
   local x = "x"while n < 2 do n = n + 1 end
   local x = 'x'for i = 1, 2 do n = n + 1 end
   local x = `x`if n then n = 2 end
@@ -28,6 +24,7 @@ function closed(...)
 end
 
 function spread(...)
+  local s
   local a = ... + 1
   local c = ... or 2
   s = ... .. "x"
@@ -36,6 +33,7 @@ function spread(...)
 end
 
 function chosen(c, d)
+  local n: any, s: any = 0, 0
   local x: any = 0
   s = if c then 1 else 2 if d then n = 2 end
   s = if c then(1)elseif(d)then(2)else(3)while n < 2 do n = n + 1 end
@@ -47,19 +45,14 @@ function chosen(c, d)
 end
 
 function types()
+  local n: any, s: any, b: any, t: any = 0, 0, 0, { 1 }
   s = 1 type A = number
   s = t[1] type function f() return nil :: any end
-  local type = 1
-  s = type n = 2
+  local kind: any = type s = kind
   s = b g'x'
 end
 
-scene start
-  & s = "x"while n < 2 do n = n + 1 end
-  & s = (1)n = 9 t.k = 3
-  & s = if b then 1 else 2 if n then n = 1 end
-  & local v = {}if n then n = 1 end
-  s = `x`g(1)
-  s = [[x]]for i = 1, 2 do n = n + 1 end
-  local w = t[1]n = 4
+function made(b)
+  local f = function() end or b
+  local g2 = b == function() end n = 1
 end

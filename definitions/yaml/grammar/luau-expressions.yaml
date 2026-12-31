@@ -243,10 +243,10 @@ variables:
     - '{{LUAU_COMMENT_AFTER_CLAUSE_VALUE}}'
 
   # lookaround: as `AFTER_LUAU_GLUED_THEN`, for the keyword that `LuauThenExpression`'s end takes after its value.
-  AFTER_LUAU_GLUED_ELSE: (?<={{LUAU_GLUEABLE_OPERAND_END}}else)(?<!{{LUAU_LINE_COMMENT_BEHIND}})
+  AFTER_LUAU_GLUED_ELSE: (?<=else)(?<={{LUAU_GLUEABLE_OPERAND_END}}else)(?<!{{LUAU_LINE_COMMENT_BEHIND}})
 
   # lookaround: as `AFTER_LUAU_GLUED_ELSE`.
-  AFTER_LUAU_GLUED_ELSEIF: (?<={{LUAU_GLUEABLE_OPERAND_END}}elseif)(?<!{{LUAU_LINE_COMMENT_BEHIND}})
+  AFTER_LUAU_GLUED_ELSEIF: (?<=elseif)(?<={{LUAU_GLUEABLE_OPERAND_END}}elseif)(?<!{{LUAU_LINE_COMMENT_BEHIND}})
 
   LUAU_LENGTH_OPERATOR: '[#]'
 

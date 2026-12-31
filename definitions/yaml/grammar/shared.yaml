@@ -1301,12 +1301,14 @@ variables:
     - '{{LUAU_TYPE_END}}{{WS}}*[?]'
     - '{{LUAU_CAST_WITH_ARGUMENTS_BEHIND}}'
 
+  LUAU_VALUE_LAST_CHARACTER: '[)}\]"''`.?>]'
+
   LUAU_COMMENT_CLOSE_BEHIND:
     - '{{LUAU_PLAIN_BLOCK_COMMENT}}'
     - ^{{LUAU_EARLIER_LINE_COMMENT_END_BEHIND}}
 
-  # lookaround: as `LUAU_STATEMENT_AFTER_TYPE`, after a value. `LuauAccessPath` reads a name wherever a value may stand, so only the ends of the rules around a complete value can leave the word to the statement it begins. An operator that waits for its operand ends in none of these characters (`a >b`), and neither does a name or a number, which goes on with the word. A comment's `]` completes no value.
-  LUAU_STATEMENT_GLUED_TO_VALUE: '{{LUAU_STATEMENT_CODE_AHEAD}}(?<={{LUAU_VALUE_CLOSER_BEHIND}})(?<!{{LUAU_COMMENT_CLOSE_BEHIND}})'
+  # lookaround: as `LUAU_STATEMENT_AFTER_TYPE`, after a value. `LuauAccessPath` reads a name wherever a value may stand, so only the ends of the rules around a complete value can leave the word to the statement it begins. An operator that waits for its operand ends in none of these characters (`a >b`), and neither does a name or a number, which goes on with the word. A comment's `]` completes no value. The single character is looked for first, since the lookbehinds after it read back along the line in Oniguruma.
+  LUAU_STATEMENT_GLUED_TO_VALUE: '(?<={{LUAU_VALUE_LAST_CHARACTER}}){{LUAU_STATEMENT_CODE_AHEAD}}(?<={{LUAU_VALUE_CLOSER_BEHIND}})(?<!{{LUAU_COMMENT_CLOSE_BEHIND}})'
 
   # lookaround: LuauCompareOperator reads `==`.
   LUAU_TYPE_ANNOTATION_END_TOKEN:
@@ -1745,8 +1747,8 @@ variables:
     - '{{LUAU_VALUE_BINARY_OPERATORS}}'
     - '{{LUAU_ALTERNATOR_OPERATOR}}'
 
-  # lookaround: LuauVariableName reads a longer name that ends in a keyword's letters, so a keyword is glued only to an operand that ends in none.
-  AFTER_LUAU_GLUEABLE_OPERAND: (?<={{LUAU_GLUEABLE_OPERAND_END}})
+  # lookaround: LuauVariableName reads a longer name that ends in a keyword's letters, so a keyword is glued only to an operand that ends in none. The first letter of `then`, `do`, `else` and `elseif`, which every use reads next, is looked for before the text behind it.
+  AFTER_LUAU_GLUEABLE_OPERAND: (?=[tde])(?<={{LUAU_GLUEABLE_OPERAND_END}})
 
   # lookaround: `LuauComment` reads a comment to its line's end, where the text behind may end in the word `then` too, so the second lookbehind tells the keyword from a comment's last word. The condition has taken the keyword, so no order of the arm's rules can.
   AFTER_LUAU_THEN: (?<={{LUAU_THEN_BEHIND}})(?<!{{LUAU_LINE_COMMENT_BEHIND}})
