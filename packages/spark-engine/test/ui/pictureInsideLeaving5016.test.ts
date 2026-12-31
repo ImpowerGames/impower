@@ -147,3 +147,47 @@ test("an animation of a picture inside an element that fades away plays nothing 
   await next(h);
   expect(drawn(h)).toEqual([]);
 });
+
+test("a picture changed inside an element that fades away is in a save made during the fade (I-5016)", async () => {
+  const play = async (h: UIHarness, act: () => void) => {
+    act();
+    for (let i = 0; i < 5; i += 1) {
+      h.game.update({ deltaMS: 10000 } as any);
+      await flushMicrotasks(30);
+    }
+  };
+  const open = async (save?: string) => {
+    const h = createHarness(story(STYLED, "[[show plate SMALL]] <speed=0>Three.\n  [[show guest]] <speed=0>Four.", ""), 0, {
+      reactive: true,
+      autoOpenAll: false,
+      holdPresence: true,
+      beforeConnect: (game) => {
+        live(game);
+        if (save !== undefined) {
+          expect(game.loadToResume(save)).toBe(true);
+        }
+      },
+    });
+    await h.ready;
+    expect(h.errors).toEqual([]);
+    await play(h, () => h.game.start());
+    return h;
+  };
+  const before = await open();
+  const [plate] = before.game.module.ui.elementTree.elementsCalled("plate");
+  before.game.module.ui.styleImages.receiveStyleImage({ element: plate!.id, image: "FULL" });
+  await settle(before);
+  await play(before, () => before.game.clickedToContinue());
+  await play(before, () => before.game.clickedToContinue());
+  expect(before.game.module.ui.elementTree.insideLeaving(plate!)).toBe(true);
+  const after = await open(before.game.saveHere()!.data);
+  const shown = drawn(after);
+  await settle(after);
+  shown.push(...drawn(after));
+  after.reset();
+  await play(after, () => after.game.clickedToContinue());
+  shown.push(...drawn(after));
+  await settle(after);
+  shown.push(...drawn(after));
+  expect(shown.at(-1)).toBe("SMALL");
+});

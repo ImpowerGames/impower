@@ -452,15 +452,17 @@ export class ElementTree {
   ): Element[] {
     const [name, instance] = target.split("#");
     const found: Element[] = [];
+    const reads = (el: Element, read: LeavingRead) => read === "keep" || !this._insideLeaving(el);
     if (this._root && name) {
+      const counted = instance ? "keep" : leaving;
       const elements = writes
-        ? this.writeTargets(this.writeCandidates(name, names, instance ? "keep" : leaving), name, true, admit)
-        : this.writeTargets(this.searchForAll(this._root, name, found).filter((el) => !this._insideLeaving(el)), name, false);
+        ? this.writeTargets(this.writeCandidates(name, names, counted), name, true, admit)
+        : this.writeTargets(this.searchForAll(this._root, name, found).filter((el) => reads(el, counted)), name, false);
       if (instance) {
         const instanceIndex = Number(instance);
         if (Number.isInteger(instanceIndex) && instanceIndex >= 0) {
           const element = elements.at(instanceIndex);
-          if (element && !(writes && leaving === "skip" && this._insideLeaving(element))) {
+          if (element && reads(element, leaving)) {
             return [element];
           }
         }
