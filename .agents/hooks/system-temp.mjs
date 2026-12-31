@@ -10,8 +10,8 @@ import { baseName, isShellCommandString, programBefore, readCommand } from "./ty
 const windows = process.platform === "win32";
 const sourceCheckout = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "../..");
 const UNKNOWN = "\0";
-const ESCAPED_QUOTE = String.raw`\"`;
-const MENTIONS = /te?mp/i;
+const POWERSHELL_TEXT = /\$env:|\b[A-Z][a-z]+-[A-Z][A-Za-z]+\b|\[(?:System\.)?IO\.|@["']\r?\n|`"/;
+const MENTIONS = /te?mp|\/var\/folders\//i;
 const RUNNER_SCRATCH = /^claude(?:-\d+)?$/i;
 const RUNNER_SCRATCH_DEPTH = 4;
 const CODEX_HOME_NAME = /^impower-codex-home-./;
@@ -31,21 +31,21 @@ const BASH_WRITERS = new Map([
   ["rsync", { ...destination, values: ["-e", "--rsh", "-f", "--filter", "--exclude", "--include"] }],
   ["scp", { ...destination, values: ["-c", "-F", "-i", "-J", "-l", "-o", "-P", "-S"] }],
   ["zip", { operands: "first" }],
-  ["curl", { outputs: ["-o", "--output", "--output-dir"], directory: true }],
-  ["wget", { outputs: ["-O", "-o", "-P", "--output-document", "--output-file", "--directory-prefix"], directory: true }],
-  ["unzip", { outputs: ["-d"], directory: true }],
+  ["curl", { outputs: ["-o", "--output", "--output-dir"], directory: true, hereOnly: /^(?:-[A-Za-z]*O|--remote-name(?:-all)?)$/ }],
+  ["wget", { outputs: ["-O", "-o", "-P", "--output-document", "--output-file", "--directory-prefix"], directory: true, here: ["--spider"] }],
+  ["unzip", { outputs: ["-d"], directory: true, here: ["-l", "-t", "-p", "-v", "-Z"] }],
   ["sort", { outputs: ["-o", "--output"] }],
 ]);
 const GIT_WRITERS = new Map([
   ["archive", { outputs: ["-o", "--output"] }],
-  ["format-patch", { outputs: ["-o", "--output-directory"], directory: true }],
+  ["format-patch", { outputs: ["-o", "--output-directory"], directory: true, here: ["--stdout"] }],
   ["diff", { outputs: ["--output"] }],
   ["show", { outputs: ["--output"] }],
   ["log", { outputs: ["--output"] }],
-  ["init", { operands: "all", values: ["-b", "--initial-branch", "--template", "--object-format", "--ref-format"], outputs: ["--separate-git-dir"] }],
+  ["init", { operands: "all", values: ["-b", "--initial-branch", "--template", "--object-format", "--ref-format"], outputs: ["--separate-git-dir"], here: [] }],
 ]);
 const GIT_VALUES = new Set(["-C", "-c", "--git-dir", "--work-tree", "--namespace", "--super-prefix", "--config-env", "--attr-source"]);
-const GH_DOWNLOAD = { outputs: ["-D", "--dir", "-O", "--output"], directory: true };
+const GH_DOWNLOAD = { outputs: ["-D", "--dir", "-O", "--output"], values: ["-n", "--name", "-p", "--pattern", "-R", "--repo", "-A", "--archive"], directory: true, here: [] };
 const POWERSHELL_WRITERS = new Map([
   ["out-file", { targets: ["-filepath", "-literalpath"], position: 0 }],
   ["set-content", { targets: ["-path", "-literalpath"], position: 0 }],
@@ -74,6 +74,7 @@ const LOCATION = new Set(["cd", "chdir", "sl", "pushd", "set-location", "push-lo
 const DECLARATIONS = new Set(["export", "declare", "local", "readonly", "typeset"]);
 const SCRIPT_RUNNER = /^(?:node|python[\d.]*|py|deno|bun|tsx|ts-node|perl|ruby)$/;
 const TOOL_RUNNER = /^(?:npx|npm|pnpm|yarn|tsc|esbuild|playwright|ffmpeg|magick|cargo)$/;
+const RUNNER_VALUES = new Set(["-r", "--require", "--import", "--loader", "--experimental-loader", "--max-old-space-size", "--stack-size", "--conditions", "-C", "--env-file", "--input-type", "-W", "-X"]);
 const CODE_FLAG = /^(?:-[a-z]*[ec]|-p|-pe|--eval|--print)$/i;
 const OUTPUT_FLAG = /^-(?:o$|-out)/i;
 const DOT_NET_WRITE = /::(?:WriteAll\w+|AppendAll\w+|AppendText|Create|CreateText|OpenWrite|CreateDirectory)$/i;
@@ -90,10 +91,17 @@ const inside = (root, target) => {
   return rest === ".." || rest.startsWith(`..${path.sep}`) || path.isAbsolute(rest) ? null : rest;
 };
 
-function tempRoots() {
+const checkoutTemp = (folder) => path.basename(folder) === ".tmp" && fs.existsSync(path.join(path.dirname(folder), ".git"));
+
+function namedTemps() {
   const named = [systemTemp()];
   if (windows && process.env.LOCALAPPDATA) named.push(path.join(process.env.LOCALAPPDATA, "Temp"));
   if (!windows) named.push("/tmp");
+  return named.filter((folder) => !checkoutTemp(folder));
+}
+
+function tempRoots() {
+  const named = namedTemps();
   const physical = named.flatMap((root) => { try { return [fs.realpathSync.native(root)]; } catch { return []; } });
   const all = [...new Set([...named, ...physical].map((root) => path.resolve(root)))];
   return all.filter((root) => !all.some((outer) => { const rest = inside(outer, root); return rest && covered(rest.split(path.sep), outer); }));
@@ -145,14 +153,17 @@ function expand(raw, shell, vars) {
         at = end < 0 ? raw.length : end;
       } else { at++; out += next; }
     } else if (c === "$" && next === "(") {
-      const end = closing(raw, at + 1), simple = bash ? null : /^\s*\$(env:\w+)\s*$/i.exec(raw.slice(at + 2, end));
+      const end = closing(raw, at + 1), simple = bash ? null : /^\s*\$((?:env:)?\w+)\s*$/i.exec(raw.slice(at + 2, end));
       out += simple ? vars.get(simple[1].toLowerCase()) ?? UNKNOWN : UNKNOWN;
       at = end;
     } else if (c === "$") {
       const found = (bash ? /^\$(?:\{(\w+)\}|([A-Za-z_]\w*)|\{[^}]*\}|[\d$?#@*!-])/ : /^\$(?:\{((?:env:)?\w+)\}|((?:env:)?\w+))/i).exec(raw.slice(at));
       if (!found) { out += c; continue; }
       const name = found[1] ?? found[2];
-      out += (name && vars.get(bash ? name : name.toLowerCase())) ?? UNKNOWN;
+      const fallback = bash ? /^\$\{(\w+):?[-=]([^}]*)\}$/.exec(found[0]) : null, trimmed = bash ? /^\$\{(\w+)%%?\/\}$/.exec(found[0]) : null;
+      if (fallback) out += vars.get(fallback[1]) || expand(fallback[2], shell, vars);
+      else if (trimmed) out += vars.get(trimmed[1])?.replace(/[\\/]$/, "") ?? UNKNOWN;
+      else out += (name && vars.get(bash ? name : name.toLowerCase())) ?? UNKNOWN;
       at += found[0].length - 1;
     } else if (c === "~" && at === 0 && !quote && /^(?:[\\/]|$)/.test(next)) out += os.homedir();
     else out += c;
@@ -163,7 +174,7 @@ function expand(raw, shell, vars) {
 function locate(text, dir) {
   if (!text) return null;
   let target = windows ? text.replace(/\\/g, "/").replace(/^\/([A-Za-z])(?=\/|$)/, "$1:/") : text;
-  if (windows) target = target.replace(/^\/tmp(?=\/|$)/i, () => systemTemp());
+  if (windows) target = target.replace(/^\/tmp(?=\/|$)/i, () => namedTemps()[0] ?? systemTemp());
   if (!path.isAbsolute(target)) {
     if (dir === null || target.startsWith(UNKNOWN) || /^[A-Za-z][\w+.-]*:/.test(target)) return null;
     target = `${dir}/${target}`;
@@ -171,16 +182,17 @@ function locate(text, dir) {
   return path.resolve(target);
 }
 
-function redirects(token, raw, next) {
-  const found = [];
+function redirects(token, raw, shell, next) {
+  const found = [], escape = shell === "bash" ? "\\" : "`";
+  if (shell === "powershell" && /^@["']\r?\n/.test(raw)) return found;
   let quote = null;
   for (let at = 0; at < raw.length; at++) {
     const c = raw[at];
     if (quote) {
-      if (c === "\\" && quote === '"') at++;
+      if (c === escape && quote === '"') at++;
       else if (c === quote) quote = null;
     } else if (c === "'" || c === '"') quote = c;
-    else if (c === "\\") at++;
+    else if (c === escape) at++;
     else if (c === ">") {
       while (raw[at + 1] === ">") at++;
       if (raw[at + 1] === "&") at++;
@@ -223,6 +235,9 @@ function bashTargets(args, spec) {
   if (spec.operands === "all") written.push(...operands);
   if (spec.operands === "first" && operands.length) written.push(operands[0]);
   if (spec.operands === "last" && !written.length && operands.length > 1) written.push(operands.at(-1));
+  const texts = args.map((arg) => arg.text);
+  const here = spec.hereOnly ? texts.some((text) => spec.hereOnly.test(text)) : spec.here && !texts.some((text) => spec.here.includes(text) || text === "--help");
+  if (here && !written.length) return [{ raw: ".", directory: true }];
   return written.map((raw) => ({ raw, directory: spec.directory }));
 }
 
@@ -235,7 +250,7 @@ function tarTargets(args) {
     const joined = args.find((arg) => arg.text.startsWith(`${long}=`));
     return joined ? joined.raw.slice(joined.raw.indexOf("=") + 1) : at < 0 ? null : args[at + 1]?.raw;
   };
-  if (/x/.test(modes) || texts.includes("--extract")) return [{ raw: valueOf("C", "--directory"), directory: true }];
+  if (/x/.test(modes) || texts.includes("--extract")) return [{ raw: valueOf("C", "--directory") ?? ".", directory: true }];
   if (/c/.test(modes) || texts.includes("--create")) return [{ raw: valueOf("f", "--file") ?? (/f/.test(bundled) ? operands[1] : null) }];
   return [];
 }
@@ -257,7 +272,14 @@ function copyTargets(program, args) {
     return raw ? { raw, directory: false } : null;
   };
   const copy = copyOperation(program, args, read);
-  return copy ? [...(copy.destinations ?? []), copy.destination].filter(Boolean) : [];
+  if (!copy) return [];
+  return copy.form === "clone" ? copy.destinations.map((written) => written ?? { raw: ".", directory: true }) : [copy.destination].filter(Boolean);
+}
+
+function gitBases(args) {
+  const bases = [];
+  for (let at = 0; args[at]?.text.startsWith("-"); at += GIT_VALUES.has(args[at].text) ? 2 : 1) if (args[at].text === "-C" && args[at + 1]) bases.push(args[at + 1].raw);
+  return bases;
 }
 
 function gitTargets(args) {
@@ -276,7 +298,7 @@ function ghTargets(args) {
 
 function powershellTargets(args, spec) {
   const positional = [], found = [];
-  let name = null;
+  let name = null, sourced = 0;
   for (let at = 0; at < args.length; at++) {
     const { text, raw, quoted } = args[at];
     if (quoted && !raw.startsWith("-") || !/^-[A-Za-z]/.test(text)) { positional.push(raw); continue; }
@@ -285,8 +307,10 @@ function powershellTargets(args, spec) {
     const value = colon < 0 ? args[++at]?.raw : raw.slice(raw.indexOf(":") + 1);
     if (flag.length > 2 && spec.targets.some((target) => target.startsWith(flag))) found.push(value);
     else if (spec.name && flag === spec.name) name = value;
+    else if (/^-(?:path|literalpath|lp)$/.test(flag)) sourced = 1;
   }
-  if (!found.length && spec.position !== undefined && positional[spec.position]) found.push(positional[spec.position]);
+  const position = spec.position - (spec.position ? sourced : 0);
+  if (!found.length && positional[position]) found.push(positional[position]);
   if (name) return [{ raw: found[0] ?? ".", child: name }];
   return found.filter(Boolean).map((raw) => ({ raw: raw.replace(/,$/, ""), directory: spec.directory }));
 }
@@ -312,12 +336,14 @@ function runnerTargets(program, args, tool, { shell, vars, dir }) {
   let script = tool || !SCRIPT_RUNNER.test(program);
   for (let at = 0; at < args.length; at++) {
     const { text, raw } = args[at], flag = /^--?[\w-]+/.exec(text)?.[0];
-    if (!script && CODE_FLAG.test(text) && args[at + 1]) {
+    const inline = script ? null : /^--(?:eval|print)=/.exec(text);
+    if (inline || (!script && CODE_FLAG.test(text) && args[at + 1])) {
       script = true;
-      const code = args[++at];
-      found.push(...codeTargets(expand(code.raw, shell, vars)).map((literal) => ({ literal })));
+      const code = inline ? raw.slice(raw.indexOf("=") + 1) : args[++at].raw;
+      found.push(...codeTargets(expand(code, shell, vars)).map((literal) => ({ literal })));
       continue;
     }
+    if (!script && RUNNER_VALUES.has(text)) { at++; continue; }
     if (!flag && !script) { script = true; continue; }
     const equal = flag ? raw.indexOf("=") : -1;
     if (flag && equal < 0) continue;
@@ -325,7 +351,7 @@ function runnerTargets(program, args, tool, { shell, vars, dir }) {
     if (!/^(?:[\\/]|[A-Za-z]:[\\/])/.test(value)) continue;
     const target = locate(value, dir);
     const output = OUTPUT_FLAG.test(flag ?? (args[at - 1]?.text ?? ""));
-    if (value.includes(UNKNOWN) ? output : !fs.existsSync(target)) found.push({ literal: value });
+    if (output || (!value.includes(UNKNOWN) && !fs.existsSync(target))) found.push({ literal: value });
   }
   return found;
 }
@@ -373,13 +399,19 @@ function refusal(target, form) {
   return `${form} at ${shown} is refused, because it leaves a file or folder directly in the system temp folder, where no cleanup finds it. Write it in your artifactDir, the directory writer-artifacts.mjs printed at your preflight ('<main checkout>.writer-jobs/issue-<N>/writer-<N>-<suffix>'), or, when you have none, in the scratch directory your runner named for this session; a reviewer or filer uses its own job directory. Name it by its quoted absolute path. Reading from the system temp folder stays allowed. See "Private writer allocation" in .agents/skills/resolve-issue/references/publishing.md.`;
 }
 
-function inspect(command, shell, state, depth) {
+function inspect(text, shell, state, depth) {
   if (depth > 3) return null;
+  const command = shell === "bash" ? text.replaceAll("{}", "__") : text;
   const { roots } = state;
   const { segments, subs } = readCommand(command, shell);
   const tokens = segments.flatMap((segment) => segment.tokens);
-  const moves = [];
-  let marks = null;
+  const moves = [], stack = [], nestedAt = [];
+  let marks = null, cursor = 0;
+  for (const sub of subs) {
+    const at = command.indexOf(sub, cursor);
+    nestedAt.push({ sub, at: at < 0 ? cursor : at });
+    if (at >= 0) cursor = at + sub.length;
+  }
   let vars = state.vars;
   const dirAt = (at) => {
     const move = moves.findLast((candidate) => shell === "powershell" || !leavesSubshell(marks ??= parentheses(command, tokens), candidate.end, at));
@@ -408,7 +440,7 @@ function inspect(command, shell, state, depth) {
       return after ? { raw: rawText(command, after, shell), start: after.start } : null;
     };
     for (const token of own) {
-      const reason = judge(token.group ? [] : redirects(token, token.raw, following), "Output redirected to a file");
+      const reason = judge(token.group ? [] : redirects(token, token.raw, shell, following), "Output redirected to a file");
       if (reason) return reason;
     }
     for (const [k, token] of own.entries()) {
@@ -419,6 +451,10 @@ function inspect(command, shell, state, depth) {
       if (reason) return reason;
       readCommand(command, shell);
     }
+    for (const { sub, at: position } of nestedAt.filter((found) => found.at >= start && found.at <= own.at(-1).end)) {
+      const reason = inspect(sub, shell, { ...state, vars: usable, dir: dirAt(position) }, depth + 1);
+      if (reason) return reason;
+    }
     if (persists) vars = scoped;
     if (!program) continue;
     const args = [];
@@ -427,23 +463,30 @@ function inspect(command, shell, state, depth) {
       args.push(own[k]);
     }
     if (LOCATION.has(name)) {
-      const operand = args.filter((arg) => !/^-/.test(arg.text)).at(-1);
-      moves.push({ end: own.at(-1).end, dir: operand ? locate(valueOf(operand.raw, shell, usable), dirAt(start)) : os.homedir() });
+      const joined = args.find((arg) => /^-(?:literal)?path:/i.test(arg.text));
+      const operand = joined ? joined.raw.slice(joined.raw.indexOf(":") + 1) : args.filter((arg) => !/^-/.test(arg.text)).at(-1)?.raw;
+      if (name.startsWith("push")) stack.push(dirAt(start));
+      moves.push({ end: own.at(-1).end, dir: operand ? locate(valueOf(operand, shell, usable), dirAt(start)) : os.homedir() });
+      continue;
+    }
+    if (name === "popd" || name === "pop-location") {
+      moves.push({ end: own.at(-1).end, dir: stack.length ? stack.pop() : null });
       continue;
     }
     const form = `A ${name} write`;
     const last = own.at(-1), opens = command.slice(last.end).trimStart().startsWith("(");
     const nested = opens ? segments[index + 1] : null;
     if (/^new-temporaryfile$/i.test(name) || own.some((token) => /::GetTempFileName$/i.test(token.text) && !token.quoted)) return refusal(systemTemp(), "A new temporary file");
+    const joinedNext = nested && /^join-path$/i.test(nested.tokens[0].text) ? `(${command.slice(nested.tokens[0].start, nested.tokens.at(-1).end)})` : null;
     if (nested && DOT_NET_WRITE.test(last.text) && !last.quoted) {
       const first = nested.tokens[0];
-      const reason = judge([{ raw: command.slice(first.start, first.end).replace(/,$/, "") }], "A .NET file write");
+      const reason = judge([{ raw: joinedNext ?? command.slice(first.start, first.end).replace(/,$/, "") }], "A .NET file write");
       if (reason) return reason;
     }
     let found = [];
     const spec = shell === "powershell" ? POWERSHELL_WRITERS.get(POWERSHELL_ALIASES.get(name) ?? name) : null;
     if (spec) {
-      const joined = nested && /^join-path$/i.test(nested.tokens[0].text) ? [{ raw: `(${command.slice(nested.tokens[0].start, nested.tokens.at(-1).end)})`, text: "(", quoted: true }] : [];
+      const joined = joinedNext ? [{ raw: joinedNext, text: "(", quoted: true }] : [];
       found = powershellTargets([...args, ...joined], spec);
     } else if (BASH_WRITERS.has(name)) found = bashTargets(args, BASH_WRITERS.get(name));
     else if (name === "mktemp") found = mktempTargets(args);
@@ -455,11 +498,7 @@ function inspect(command, shell, state, depth) {
       const tool = TOOL_RUNNER.test(name) || own.slice(0, at).some((token) => baseName(token) === "npx");
       if (tool || SCRIPT_RUNNER.test(name)) found = runnerTargets(name, args, tool, { shell, vars: usable, dir: dirAt(start) });
     }
-    const reason = judge(name === "mktemp" && scoped !== vars ? found.map((target) => ({ ...target, raw: undefined, literal: expand(target.raw, shell, scoped) })) : found, form);
-    if (reason) return reason;
-  }
-  for (const sub of subs) {
-    const reason = inspect(sub, shell, { ...state, vars, dir: moves.length ? moves.at(-1).dir : state.dir }, depth + 1);
+    const reason = judge(name === "mktemp" && scoped !== vars ? found.map((target) => ({ ...target, raw: undefined, literal: expand(target.raw, shell, scoped) })) : found, form, name === "git" ? gitBases(args).reduce((dir, base) => locate(valueOf(base, shell, usable), dir), dirAt(start)) : undefined);
     if (reason) return reason;
   }
   return null;
@@ -472,7 +511,7 @@ function initialVars(shell) {
 
 export function decide(command, shell, cwd = process.cwd()) {
   if (typeof command !== "string" || !(MENTIONS.test(command) || MENTIONS.test(cwd))) return null;
-  if (shell !== "bash" && shell !== "powershell") return decide(command, "bash", cwd) ?? (command.includes(ESCAPED_QUOTE) ? null : decide(command, "powershell", cwd));
+  if (shell !== "bash" && shell !== "powershell") return decide(command, POWERSHELL_TEXT.test(command) ? "powershell" : "bash", cwd);
   const roots = tempRoots();
   return inspect(command, shell, { vars: initialVars(shell), dir: path.resolve(cwd), roots }, 0);
 }

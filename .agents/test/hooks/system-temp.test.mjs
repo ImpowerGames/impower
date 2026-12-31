@@ -1,10 +1,12 @@
 import "../scripts/fixtures/own-temp.mjs";
 import assert from "node:assert/strict";
+import { spawnSync } from "node:child_process";
 import fs from "node:fs";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 import { decide } from "../../hooks/policy.mjs";
 import { normalize } from "../../hooks/pre-tool-use.mjs";
+import { testShell } from "../../skills/drive-web-editor/redgreen.mjs";
 import { systemTemp } from "../../skills/drive-web-editor/worktree-temp.mjs";
 
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "../../..");
@@ -72,6 +74,19 @@ const refused = {
     "tar -czf /tmp/a.tgz packages",
     "dd if=a.bin of=/tmp/a.bin",
     `bash -c "node x.mjs > /tmp/out.txt"`,
+    'echo hi > "${TMPDIR:-/tmp}/out.txt"',
+    'echo hi > "${TEMP%/}/out.txt"',
+    `node --eval="require('fs').writeFileSync('/tmp/x.txt', 'a')"`,
+    `node --max-old-space-size 4096 -e "require('fs').writeFileSync('/tmp/x.txt', 'a')"`,
+    "xargs -I{} cp {} /tmp/logs < list.txt",
+    "git -C /tmp diff --output=change.patch",
+    "git -C /tmp archive -o tree.tar HEAD",
+    "cd /tmp && git clone https://github.com/acme/other.git",
+    "cd /tmp && tar -xzf a.tgz",
+    "cd /tmp && unzip a.zip",
+    "cd /tmp && curl -sSO https://example.invalid/a.zip",
+    "pushd /tmp && echo hi > out.txt && popd",
+    'cd /tmp && x="$(echo hi > out.txt)"',
     "echo hi > /tmp/claude/out.txt",
   ],
   powershell: [
@@ -100,6 +115,11 @@ const refused = {
     "Expand-Archive a.zip -DestinationPath $env:TEMP/tree",
     "node build.mjs $env:TEMP/result.json",
     "git archive -o $env:TEMP/tree.tar HEAD",
+    "Copy-Item -Path a.txt $env:TEMP/a.txt",
+    "Expand-Archive -Path a.zip $env:TEMP/tree",
+    "Set-Location -Path:$env:TEMP; echo hi > out.txt",
+    "[IO.File]::WriteAllText((Join-Path $env:TEMP 'out.txt'), 'hi')",
+    '$d = $env:TEMP; echo hi > "$($d)/out.txt"',
   ],
 };
 
@@ -136,6 +156,11 @@ const accepted = {
     "# node x.mjs > /tmp/out.txt\necho hi",
     "node x.mjs > /dev/null 2>&1",
     "(cd /tmp && ls); echo hi > out.txt",
+    "pushd /tmp && ls && popd && echo hi > out.txt",
+    'x="$(echo hi > out.txt)"; cd /tmp && ls',
+    'x="$(echo hi > out.txt)"; (cd /tmp && ls)',
+    "git clone https://github.com/acme/other.git",
+    "tar -xzf a.tgz",
     "echo hi > src/tmp/out.txt",
     `node x.mjs > ${temp}/impower-profile-abc123/log.txt`,
     `node x.mjs > ${temp}/impower-check-12-abc123/log.txt`,
@@ -156,6 +181,9 @@ const accepted = {
     "git commit -m 'write > $env:TEMP/out.txt'",
     `Set-Content '${artifacts}/notes.md' @'\nnode x.mjs > $env:TEMP/out.txt\n'@`,
     "Select-String -Pattern '> /tmp/' -Path a.md",
+    `Set-Content '${artifacts}/notes.md' @'\nDon't write >/tmp/out.txt\n'@`,
+    'Write-Output "say `">/tmp/out.txt`""',
+    "Push-Location $env:TEMP; Get-ChildItem; Pop-Location; echo hi > out.txt",
   ],
 };
 
@@ -173,15 +201,29 @@ console.log("PASS: covered places, reads, mentions and the repository's own tool
 
 assert.match(judge("node x.mjs > /tmp/out.txt", undefined) ?? "", REFUSED, "a runner that does not name its shell refuses a Bash write");
 assert.match(judge("node x.mjs > $env:TEMP/out.txt", undefined) ?? "", REFUSED, "a runner that does not name its shell refuses a PowerShell write");
-assert.equal(judge(accepted.bash.find((command) => command.includes(String.raw`\"`)), undefined), null, "a runner that does not name its shell accepts quoted text with escaped quotes");
+assert.match(judge(String.raw`node -e "console.log(\"hi\")" > $env:TEMP/out.txt`, undefined) ?? "", REFUSED, "a runner that does not name its shell refuses a PowerShell write after escaped quotes");
+for (const [shell, commands] of Object.entries(refused)) {
+  const missed = commands.filter((command) => !REFUSED.test(judge(command, undefined) ?? ""));
+  assert.deepEqual(missed, [], `a runner that does not name its shell refuses the ${shell} forms`);
+}
+for (const [shell, commands] of Object.entries(accepted)) {
+  const stopped = [...commands, String.raw`echo 'it'\''s >/tmp/out.txt'`].map((command) => [command, judge(command, undefined)]).filter(([, reason]) => reason);
+  assert.deepEqual(stopped, [], `a runner that does not name its shell accepts the ${shell} forms`);
+}
 console.log("PASS: a runner that does not name its shell is read both ways");
 
 const tests = path.join(root, ".agents", "test");
 pointAt(tests);
 assert.equal(judge(`node read.mjs '${slashes(tests)}/hooks/policy.test.mjs'`, "bash"), null, "a script that is handed something already in the system temp folder only reads it");
 assert.match(judge(`node read.mjs '${slashes(tests)}/hooks-not-there.mjs'`, "bash") ?? "", REFUSED, "a script that is handed a path that is not there yet would write it");
+assert.match(judge(`npx tsc --outDir='${slashes(tests)}/hooks'`, "bash") ?? "", REFUSED, "an output option is a write even when its folder is there already");
 pointAt(own);
 assert.equal(judge("node x.mjs > $TEMP/out.txt", "bash"), null, "a temp folder that is itself a covered place is accepted");
+const localAppData = process.env.LOCALAPPDATA;
+pointAt(path.join(root, ".tmp"));
+delete process.env.IMPOWER_SYSTEM_TMPDIR;
+assert.equal(judge("echo hi > .tmp/out.txt && mkdir $TEMP/logs", "bash"), null, "a checkout's own .tmp is not the system temp folder");
+if (localAppData) assert.match(judge("echo hi > /tmp/out.txt", "bash") ?? "", REFUSED, "/tmp is the system temp folder whatever TEMP names");
 pointAt(path.dirname(own));
 console.log("PASS: existing entries are read, and a covered temp folder is accepted");
 
@@ -194,4 +236,19 @@ for (const [harness, event] of [
   assert.match(decide(normalize(event(write), harness)) ?? "", REFUSED, `${harness}: a write is refused`);
   assert.equal(decide(normalize(event(read), harness)), null, `${harness}: a read is accepted`);
 }
-console.log("PASS: every runner's shell events reach the rule");
+const settings = JSON.parse(fs.readFileSync(path.join(root, ".claude", "settings.json"), "utf8"));
+const shellProgram = process.platform === "win32" ? testShell() : "bash";
+for (const [tool, writes, reads] of [["Bash", write, read], ["PowerShell", refused.powershell[0], "Get-Content $env:TEMP/out.txt"]]) {
+  const hooks = settings.hooks.PreToolUse.filter(({ matcher }) => new RegExp(`^(?:${matcher})$`).test(tool)).flatMap((group) => group.hooks);
+  const answers = (command) => hooks.map((hook) => {
+    const child = spawnSync(shellProgram, ["-c", hook.command], { cwd: root, env: { ...process.env, CLAUDE_PROJECT_DIR: slashes(root) }, input: JSON.stringify({ session_id: "system-temp-test", tool_name: tool, tool_input: { command }, cwd: root }), encoding: "utf8", windowsHide: true });
+    assert.equal(child.status, 0, child.stderr);
+    return child.stdout.trim() ? JSON.parse(child.stdout).hookSpecificOutput : null;
+  }).filter(Boolean);
+  const [answer, ...rest] = answers(writes);
+  assert.equal(answer?.permissionDecision, "deny", `Claude's configured ${tool} hooks refuse a write`);
+  assert.match(answer.permissionDecisionReason, REFUSED);
+  assert.deepEqual(rest, [], `one ${tool} hook answers`);
+  assert.deepEqual(answers(reads), [], `Claude's configured ${tool} hooks accept a read`);
+}
+console.log("PASS: every runner's shell events reach the rule, Claude's through its configured hooks");
