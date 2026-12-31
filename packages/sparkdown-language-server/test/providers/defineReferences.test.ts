@@ -37,7 +37,7 @@ function posAt(source: string, needle: string, occurrence = 1) {
   return { line, character };
 }
 
-describe("provider · define references (D2)", () => {
+describe("provider Â· define references (D2)", () => {
   const source = `define character.raffles {
   name = "RAFFLES"
 }
@@ -84,7 +84,7 @@ raffles: Hello.
   });
 });
 
-describe("provider · references to the target of `override` and `replace` (I-396)", () => {
+describe("provider Â· references to the target of `override` and `replace` (I-396)", () => {
   const source = `define ware.lamp {
   price = 1
 }
@@ -120,7 +120,7 @@ replace layout hud {
   }
 });
 
-describe("provider · references to a parent that an `override` or `replace` header names (I-396)", () => {
+describe("provider Â· references to a parent that an `override` or `replace` header names (I-396)", () => {
   const source = `component tile(label) {
   text label
 }
@@ -133,10 +133,10 @@ replace component card(label) as tile {
 define style.plain {
   color = "red"
 }
-define style.loud as plain {
+define style.box as plain {
   color = "blue"
 }
-override style.loud as plain {
+override style.box as plain {
   color = "green"
 }
 define ware.stand {
@@ -169,7 +169,7 @@ override ware.lamp as stand {
   }
 });
 
-describe("provider · references through access paths and bindings (I-1969)", () => {
+describe("provider Â· references through access paths and bindings (I-1969)", () => {
   const CAST = "file:///cast.sd";
   const CHAPTER = "file:///chapter.sd";
   const HELPERS = "file:///helpers.sd";
@@ -303,7 +303,7 @@ describe("provider · references through access paths and bindings (I-1969)", ()
   });
 });
 
-describe("provider · layout/style layer interdependency (D2)", () => {
+describe("provider Â· layout/style layer interdependency (D2)", () => {
   const source = `layout s {
   backdrop {
     image = "bg"
@@ -333,6 +333,6 @@ define style.s {
     );
     const lines = (references ?? []).map((r) => r.range.start.line);
     expect(lines).toContain(1);
-    expect(lines).toContain(5);
+    expect(lines).toContain(6);
   });
 });

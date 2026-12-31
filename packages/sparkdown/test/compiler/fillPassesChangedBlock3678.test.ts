@@ -171,7 +171,7 @@ const SEQUENCES: Record<string, Step[]> = {
     {
       compile: [
         { uri: DEFINITIONS, find: 'define morph.wince as blink {\n  unless = "mouth.teeth"\n}\n', by: "" },
-        { uri: DEFINITIONS, find: "define config.ui {", by: 'define style.extra {\n  height = "10%"\n}\n\ndefine config.ui {' },
+        { uri: DEFINITIONS, find: "define config.ui {", by: 'define style.box {\n  height = "10%"\n}\n\ndefine config.ui {' },
       ],
     },
   ],
@@ -180,17 +180,17 @@ const SEQUENCES: Record<string, Step[]> = {
     { preview: { uri: DEFINITIONS, find: 'height = "90%"', by: 'height = "80%"' } },
   ],
   "lines inserted above every UI and morph definition": [
-    { compile: [{ uri: DEFINITIONS, find: "define config.ui {", by: 'define style.extra {\n  height = "10%"\n}\n\ndefine config.ui {' }] },
+    { compile: [{ uri: DEFINITIONS, find: "define config.ui {", by: 'define style.box {\n  height = "10%"\n}\n\ndefine config.ui {' }] },
     { compile: [{ uri: DEFINITIONS, find: "define morph.wince", by: "\n\n\ndefine morph.wince" }] },
   ],
   "a morph definition added, renamed to another kind and removed": [
-    { compile: [{ uri: DEFINITIONS, find: "define morph.talk {", by: 'define morph.nod as blink {\n  unless = "eyes.closed"\n}\n\ndefine morph.talk {' }] },
-    { compile: [{ uri: DEFINITIONS, find: "define morph.nod as blink {", by: "define style.nod {" }] },
-    { compile: [{ uri: DEFINITIONS, find: 'define style.nod {\n  unless = "eyes.closed"\n}\n\n', by: "" }] },
+    { compile: [{ uri: DEFINITIONS, find: "define morph.talk {", by: 'define morph.preformatted as blink {\n  unless = "eyes.closed"\n}\n\ndefine morph.talk {' }] },
+    { compile: [{ uri: DEFINITIONS, find: "define morph.preformatted as blink {", by: "define style.preformatted {" }] },
+    { compile: [{ uri: DEFINITIONS, find: 'define style.preformatted {\n  unless = "eyes.closed"\n}\n\n', by: "" }] },
     { compile: [{ uri: DEFINITIONS, find: 'define morph.wince as blink {\n  unless = "mouth.teeth"\n}\n', by: "" }] },
   ],
   "a layout opened by an edit and closed by the next": [
-    { compile: [{ uri: DEFINITIONS, find: "define style.status {", by: "layout extra {\n  note { text }\n}\n\ndefine style.status {" }] },
+    { compile: [{ uri: DEFINITIONS, find: "define style.hud {", by: "layout extra {\n  note { text }\n}\n\ndefine style.hud {" }] },
     { compile: [{ uri: DEFINITIONS, find: "layout extra {\n", by: "" }] },
   ],
   "a filtered image's picture swapped under its looks": [
@@ -224,7 +224,7 @@ describe("the fill passes redo only the changed block and match a fresh compile 
       expect(reading[pass]!.reused, pass).toBeGreaterThan(800);
     }
     expect(reading["populateImplicitDefs"]).toMatchObject({ evaluated: 1, evaluatedIn: { [MAIN]: 1 } });
-    run.run({ compile: [{ uri: DEFINITIONS, find: "define config.ui {", by: 'define style.extra {\n  height = "10%"\n}\n\ndefine config.ui {' }] });
+    run.run({ compile: [{ uri: DEFINITIONS, find: "define config.ui {", by: 'define style.box {\n  height = "10%"\n}\n\ndefine config.ui {' }] });
     const inserted = run.compiler.validationWorkStats;
     for (const pass of ["uiSpans", "morphSources"]) {
       expect(inserted[pass]!.evaluated, pass).toBeLessThanOrEqual(4);

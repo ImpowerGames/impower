@@ -42,9 +42,9 @@ describe("a config define's `as` parent declared under a type of its kind", () =
     "a %s refuses a parent reached only through style, whose literal defines have no run-time table",
     (kind) => {
       const refusal = coded("unknown-define-parent", { kind, parent: "hero" });
-      expect(errorsOf(`define ${kind}.style { }\n\ndefine style.hero { }\n\ndefine ${kind}.card as hero { }\n`)).toEqual([refusal]);
+      expect(errorsOf(`define ${kind}.style { }\n\ndefine style.box { }\n\ndefine ${kind}.card as box { }\n`)).toEqual([coded("unknown-define-parent", { kind, parent: "box" })]);
       expect(
-        errorsOf(`define ${kind}.style { }\n\ndefine style.character { }\n\ndefine character.hero { }\n\ndefine ${kind}.card as hero { }\n`),
+        errorsOf(`define ${kind}.style { }\n\nlayout character { text "Hi" }\n\ndefine style.character { }\n\ndefine character.hero { }\n\ndefine ${kind}.card as hero { }\n`),
       ).toEqual([refusal]);
     },
   );

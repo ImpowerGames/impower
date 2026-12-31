@@ -68,7 +68,7 @@ const STYLES = Array.from({ length: 10 }, (_, i) => [
   "",
 ])
   .flat()
-  .concat(["scene start", "  A CRASH of thunder.", "end", ""])
+  .concat(["scene start", "  A CRASH of thunder.", "end", "", ...Array.from({ length: 10 }, (_, i) => `layout card_${i} {\n  image\n}\n`)])
   .join("\n");
 
 describe("define-form fields are reused across compiles (#3505)", () => {
@@ -170,7 +170,7 @@ describe("a define value followed by an unclosed block comment reads as it does 
 
 describe("a define's reading belongs to the text its tree was parsed from (#3505)", () => {
   test("a define of an earlier tree is read from that tree's text after another reader has moved on", () => {
-    const before = ['define style.a {', '  image = "hero"', "}", "", "define morph.blink {", '  blend = "cut"', "}", ""].join("\n");
+    const before = ['define style.box {', '  image = "hero"', "}", "", "define morph.blink {", '  blend = "cut"', "}", ""].join("\n");
     const after = `-- padding\n${before.replace('"cut"', '"ease"')}`;
     const defines: SyntaxNode[] = [];
     createSparkdownParser()

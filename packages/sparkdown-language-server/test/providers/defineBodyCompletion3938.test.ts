@@ -241,10 +241,10 @@ describe("a field starts only where the compiler reads one (I-4097)", () => {
   const body = (header: string) => (text: string) => `${header} {\n${text}\n}\n`;
   const block = (header: string, key: string) => (text: string) => `${header} {\n  ${key} {\n${text}\n  }\n}\n`;
   const FORMS: [string, (text: string) => string, string, string][] = [
-    ["a style", body("define style.mine"), "width", "wi"],
+    ["a style", body("define style.box"), "width", "wi"],
     ["a kind's own style", body("define style"), "width", "wi"],
-    ["a block in a style", block("define style.mine", "(@hovered)"), "width", "wi"],
-    ["a table in a style", block("define style.mine", "hovered ="), "width", "wi"],
+    ["a block in a style", block("define style.box", "(@hovered)"), "width", "wi"],
+    ["a table in a style", block("define style.box", "hovered ="), "width", "wi"],
     ["a define of a type", body("define spell.mine"), "power", "po"],
     ["a block in a define", block("define spell.mine", "aim"), "spread", "sp"],
     ["a table in a define", block("define spell.mine", "aim ="), "spread", "sp"],
@@ -422,7 +422,7 @@ describe("a field starts only where the compiler reads one (I-4097)", () => {
 
   test("a table in parentheses offers the fields a table does, as the compiler reads both alike", () => {
     expect(labelsAt("define spell.mine {\n  aim = ({\n    @1\n  })\n}\n")).toContain("spread");
-    expect(labelsAt("define style.mine {\n  hovered = ({\n    wi@1\n  })\n}\n")).toContain("width");
+    expect(labelsAt("define style.box {\n  hovered = ({\n    wi@1\n  })\n}\n")).toContain("width");
   });
 
   test("a method before the cursor is no part of a value", () => {

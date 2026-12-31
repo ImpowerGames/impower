@@ -34,35 +34,29 @@ define animation.fade@night {
   timing { duration = 0.4 }
 }
 
-override style.main {
-  (>> card@night) {
-    background_color = "red@dim"
-    text_font = "serif@bold"
-    animation = "fade@night"
-    animation_name = "fade@night"
-    animation_easing = "snap@soft"
-    background_image = "mia@night"
-  }
+define style.card@night {
+  background_color = "red@dim"
+  text_font = "serif@bold"
+  animation = "fade@night"
+  animation_name = "fade@night"
+  animation_easing = "snap@soft"
+  background_image = "mia@night"
 }
 
 define style.menu@pause {
   opacity = 0.9
-  (>> card@night) {
-    background_color = "red@dim"
-    text_font = "serif@bold"
-    animation = "fade@night"
-    animation_name = "fade@night"
-    animation_easing = "snap@soft"
-    background_image = "mia@night"
-  }
+}
+
+layout card@night {
+  box
 }
 
 layout menu@pause {
-  box.card@night
+  box
 }
 
 layout main {
-  box.card@night
+  box
 }
 `;
 

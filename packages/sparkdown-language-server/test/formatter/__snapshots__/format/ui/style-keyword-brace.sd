@@ -13,6 +13,6 @@ define style.button as base {
   }
 }
 
-define style.blue { text_color = "white", corner = "8px" }
+define style.box { text_color = "white", corner = "8px" }
 
-define style.empty {}
+define style.span {}

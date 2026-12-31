@@ -238,7 +238,7 @@ describe("asset usage for the whole project in one request (#1033)", { timeout: 
   test("counts a style's font family as a use of the font file, in the Style font role", () => {
     const FONT = `${ROOT}Assets/Fonts/review_font.ttf`;
     const { workspace, program } = setup(
-      { [MAIN]: lines("define style.dialogue_text {", "  font_family = font.review_font", "}", "scene start", "  Hello.", "end") },
+      { [MAIN]: lines("define style.box {", "  font_family = font.review_font", "}", "scene start", "  Hello.", "end") },
       [FONT, UNUSED],
     );
     const usage = provider.getAssetUsage(workspace, program, MAIN)!;
@@ -250,10 +250,10 @@ describe("asset usage for the whole project in one request (#1033)", { timeout: 
     const FONT = `${ROOT}Assets/Fonts/review_font.ttf`;
     const BRACE = {
       [MAIN]: lines(
-        "define style.panel {",
+        "define style.span {",
         "  background_image = image.ui_box",
         "}",
-        "define style.dialogue_text {",
+        "define style.box {",
         "  font_family = font.review_font",
         "}",
         "scene start",

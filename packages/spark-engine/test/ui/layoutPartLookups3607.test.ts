@@ -2,7 +2,7 @@ import { imageHolders, parseStyleSubject } from "@impower/sparkdown/src/compiler
 import { setGlobal } from "@impower/sparkdown/test/vmReads";
 import { describe, expect, test } from "vitest";
 import { savedShowingNames } from "../../src/game/modules/ui/utils/styleSubjects";
-import { fades, letters, looks, marked, openStage, play, settle } from "./harness/swapStage";
+import { fadesIn, letters, looks, marked, openStage, play, settle } from "./harness/swapStage";
 import { compileUI } from "./harness/uiTestHarness";
 
 const branch = (styles: string) => `store shown = false
@@ -40,7 +40,7 @@ const swap = async (styles: string) => {
 
 describe("an element that leaves a `#swap=wait` holder (#3607)", () => {
   test("is waited for when a style around it writes its hide motion", async () => {
-    expect(await swap(fades("plate"))).toEqual({ waits: true, hides: 1 });
+    expect(await swap(fadesIn("override style.main", "plate"))).toEqual({ waits: true, hides: 1 });
     expect(
       await swap(`override style.main {
   (>> frame) {
@@ -51,7 +51,7 @@ describe("an element that leaves a `#swap=wait` holder (#3607)", () => {
   });
 
   test("is not waited for when only the element around it has a hide motion", async () => {
-    expect(await swap(fades("frame"))).toEqual({ waits: false, hides: 0 });
+    expect(await swap(fadesIn("override style.main", "frame"))).toEqual({ waits: false, hides: 0 });
     expect(
       await swap(`override style.main {
   (>> frame) {

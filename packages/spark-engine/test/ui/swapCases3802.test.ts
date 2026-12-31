@@ -5,7 +5,7 @@ import {
   branchSource,
   click,
   destroyed,
-  fades,
+  fadesIn,
   finish,
   ids,
   letters,
@@ -174,7 +174,7 @@ end
   });
 
   test("a second turn before the old one has gone leaves only the last one, and it waits too", async () => {
-    const h = await begin(branchSource().replace("else\n", "elseif mode == \"third\" then\n      ribbon { text \"!\" }\n    else\n") + fades("ribbon"));
+    const h = await begin(branchSource().replace("else\n", "elseif mode == \"third\" then\n      ribbon { text \"!\" }\n    else\n") + fadesIn("override style.main", "ribbon"));
     const [plate] = ids(h, "plate");
     await turn(h, true);
     const [emblem] = ids(h, "emblem");
@@ -273,7 +273,7 @@ end
 const GROUPS = (inside: string) => `${NO_BOX}
 store shown = false
 
-${fades("emblem", "plate", "lamp", "moon")}
+${fadesIn("override style.main", "emblem", "plate", "lamp", "moon")}
 
 layout main {
   ${inside}
@@ -366,7 +366,7 @@ describe("`#swap` on a component's use (#3802)", () => {
     const h = await begin(`${NO_BOX}
 store shown = false
 
-${fades("emblem", "plate")}
+${fadesIn("define style.Panel", "emblem", "plate")}
 
 component Panel {
   spot {

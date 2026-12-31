@@ -88,10 +88,10 @@ class Session {
 
 describe("a variable in a define of the six kinds follows edits to the script (I-3304)", () => {
   it("editing the constant a style names gives the style the new value", () => {
-    const session = new Session('const radius = "8px"\ndefine style.ledger { corner = radius }');
-    expect(session.style("ledger")?.["corner"]).toBe("8px");
+    const session = new Session('const radius = "8px"\ndefine style.box { corner = radius }');
+    expect(session.style("box")?.["corner"]).toBe("8px");
     session.edit('"8px"', '"12px"');
-    expect(session.style("ledger")?.["corner"]).toBe("12px");
+    expect(session.style("box")?.["corner"]).toBe("12px");
   });
 
   it("editing the constant an animation names gives the animation the new value", () => {
@@ -102,36 +102,36 @@ describe("a variable in a define of the six kinds follows edits to the script (I
   });
 
   it("a style that stops naming a variable takes its written value", () => {
-    const session = new Session('const radius = "8px"\ndefine style.ledger { corner = radius }');
+    const session = new Session('const radius = "8px"\ndefine style.box { corner = radius }');
     session.edit("corner = radius", 'corner = "4px"');
-    expect(session.style("ledger")?.["corner"]).toBe("4px");
+    expect(session.style("box")?.["corner"]).toBe("4px");
   });
 
   it("a style that stops naming a variable takes its written value when the story then holds no defines", () => {
-    const session = new Session('const radius = "8px"\ndefine style.ledger { corner = radius }', false);
-    expect(session.style("ledger")?.["corner"]).toBe("8px");
+    const session = new Session('const radius = "8px"\ndefine style.box { corner = radius }', false);
+    expect(session.style("box")?.["corner"]).toBe("8px");
     session.edit("corner = radius", 'corner = "4px"');
-    expect(session.style("ledger")?.["corner"]).toBe("4px");
+    expect(session.style("box")?.["corner"]).toBe("4px");
   });
 
   it("a style that starts naming a variable takes the variable's value", () => {
-    const session = new Session('const radius = "8px"\ndefine style.ledger { corner = "4px" }');
+    const session = new Session('const radius = "8px"\ndefine style.box { corner = "4px" }');
     session.edit('corner = "4px"', "corner = radius");
-    expect(session.style("ledger")?.["corner"]).toBe("8px");
+    expect(session.style("box")?.["corner"]).toBe("8px");
   });
 
   it("editing a written field of a style that names a variable keeps both fields current", () => {
-    const session = new Session('const radius = "8px"\ndefine style.ledger { corner = radius, opacity = "0.5" }');
+    const session = new Session('const radius = "8px"\ndefine style.box { corner = radius, opacity = "0.5" }');
     session.edit('"0.5"', '"0.7"');
-    expect(session.style("ledger")).toMatchObject({ corner: "8px", opacity: "0.7" });
+    expect(session.style("box")).toMatchObject({ corner: "8px", opacity: "0.7" });
   });
 
   it("editing another style keeps the variable's value in the style that names it", () => {
     const session = new Session(
-      'const radius = "8px"\ndefine style.ledger { corner = radius }\ndefine style.tally { opacity = "0.5" }',
+      'const radius = "8px"\ndefine style.box { corner = radius }\ndefine style.span { opacity = "0.5" }',
     );
     session.edit('"0.5"', '"0.6"');
-    expect(session.style("ledger")?.["corner"]).toBe("8px");
-    expect(session.style("tally")?.["opacity"]).toBe("0.6");
+    expect(session.style("box")?.["corner"]).toBe("8px");
+    expect(session.style("span")?.["opacity"]).toBe("0.6");
   });
 });

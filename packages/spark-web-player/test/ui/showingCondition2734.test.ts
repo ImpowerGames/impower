@@ -314,7 +314,7 @@ layout menu@pause {
   }
 }
 
-define style.frame {
+define style.span {
   (@showing(menu@pause)) { opacity = 1 }
   (@showing(ribbon@night)) { opacity = 1 }
 }
@@ -338,7 +338,7 @@ end
 
 describe("styling an element does not change whether it is showing (#2734)", () => {
   test.each([
-    ["a style block", "", "define style.ribbon { display = \"none\" }"],
+    ["a style block", "", "define style.cover { (>> ribbon) { display = \"none\" } }"],
     ["an inline prop", "#display=none", ""],
   ])("a ribbon hidden by %s stays marked", async (_way, inline, styles) => {
     const h = createDOMHarness(STYLED(inline, styles), 0, { reactive: true, autoOpenAll: false });
@@ -383,7 +383,7 @@ layout banner {
   text "Arriving"
 }
 
-define style.frame {
+define style.span {
   (@showing(action)) { opacity = 1 }
   (@showing(dialogue)) { opacity = 1 }
   (@showing(notice)) { opacity = 1 }

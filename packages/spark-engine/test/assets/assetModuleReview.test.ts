@@ -234,7 +234,7 @@ describe("AssetModule, after review", () => {
         `define style.hud {
   (>> score_text) {\n  font_family = "Fancy"\n}
 }`,
-        `define style.card_title {\n  font_family = "Fancy"\n}`,
+        `define style.card {\n  font_family = "Fancy"\n}`,
         `component card {\n  card_title "Hi"\n}`,
         `layout hud {\n  score_text {\n    text "Score"\n  }\n}`,
         `layout deck {\n  card()\n}`,

@@ -26,12 +26,14 @@ define image.sam {
 }
 `;
 
-const fades = (name: string, leave: string, arrive = leave, extra = "") => `define style.${name} {
-  opacity = 1
-  transition = "opacity ${arrive} linear"
-  ${extra}
-  (@initial) { opacity = 0 }
-  (@hide) { opacity = 0 transition_duration = "${leave}" }
+const fades = (name: string, leave: string, arrive = leave, extra = "", layout = "main") => `override style.${layout} {
+  (>> ${name}) {
+    opacity = 1
+    transition = "opacity ${arrive} linear"
+    ${extra}
+    (@initial) { opacity = 0 }
+    (@hide) { opacity = 0 transition_duration = "${leave}" }
+  }
 }
 `;
 
@@ -69,7 +71,7 @@ define style.cast {
   }
 }
 
-${fades("actor", "0.6s", "0.3s", 'background = "rgb(0, 128, 0)"')}
+${fades("actor", "0.6s", "0.3s", 'background = "rgb(0, 128, 0)"', "stage")}
 
 scene start
   MIA:
@@ -93,7 +95,7 @@ layout main {
 ${rest}
 `;
 
-const COLOURS = SHARED(`${fades("said", "0.25s", "0.1s", '(@showing(dialogue)) { color = "rgb(200, 0, 0)" }')}
+const COLOURS = SHARED(`${fades("said", "0.25s", "0.1s")}
 ${fades("speakername", "0.5s", "0.1s")}
 
 override style.main {
@@ -103,6 +105,7 @@ override style.main {
   (@showing(dialogue)) {
     (>> frame) {
       (>> speakername) { color = "rgb(0, 0, 200)" }
+      (>> said) { color = "rgb(200, 0, 0)" }
     }
   }
   (@showing(action)) {
@@ -630,7 +633,7 @@ define style.panel {
   (@hide) { opacity = 0 }
 }
 
-${fades("speakername", "0.4s", "0.1s", 'height = "60px"')}
+${fades("speakername", "0.4s", "0.1s", 'height = "60px"', "panel")}
 
 scene start
   MIA: One.

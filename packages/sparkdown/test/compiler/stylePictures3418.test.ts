@@ -48,14 +48,14 @@ describe("the pictures each style subject's `image` values name (#3418)", () => 
   });
 
   test("files a nested selector's pictures under the subject the selector reaches", () => {
-    const styles = stylesOf(`define style.frame {
+    const styles = stylesOf(`define style.span {
   (box.left) {
     (@showing(hud)) { image = "ui_box:shape.action" }
   }
   (box.right) { image = "ui_box" }
 }
 `);
-    expect(collectStylePictures(styles)).toEqual({ "frame box.left": ["ui_box:shape.action"], "frame box.right": ["ui_box"] });
+    expect(collectStylePictures(styles)).toEqual({ "span box.left": ["ui_box:shape.action"], "span box.right": ["ui_box"] });
   });
 
   test("reads a quoted picture and spacing around its option separators as the player does", () => {

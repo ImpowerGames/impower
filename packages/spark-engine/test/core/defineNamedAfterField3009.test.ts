@@ -141,8 +141,16 @@ store second = "blue"
 store ink = "white"
 
 ${defaults}
+component color {
+  text "Hi"
+}
+
 define style.color {
   text_color = ink
+}
+
+component other {
+  text "Hi"
 }
 
 define style.other {
@@ -176,7 +184,11 @@ override style {
     const plain = respelled("");
     expect(plain).toMatchObject({ "padding-left": 8 });
     expect(plain).not.toHaveProperty("padding_left");
-    expect(respelled(`define style.padding_left {
+    expect(respelled(`component padding_left {
+  text "Hi"
+}
+
+define style.padding_left {
   margin = second
 }
 `)).toEqual(plain);

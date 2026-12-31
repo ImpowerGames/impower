@@ -79,7 +79,7 @@ describe("ReferenceAnnotator · nested keys in a define body", () => {
   });
 
   test("a style's top-level property, state rule and nested property", () => {
-    const refs = collectReferences(`define style.my_button {
+    const refs = collectReferences(`define style.box {
   background_color = "blue"
   (hovered) {
     color = "red"
@@ -87,9 +87,9 @@ describe("ReferenceAnnotator · nested keys in a define body", () => {
 }
 `);
     expect(properties(refs)).toEqual([
-      "background_color style.my_button.background_color layer.background_color",
-      "hovered style.my_button.hovered layer.hovered",
-      "color style.my_button.hovered.color layer.color",
+      "background_color style.box.background_color layer.background_color",
+      "hovered style.box.hovered,style.hovered layer.hovered",
+      "color style.box.hovered.color layer.color",
     ]);
   });
 
@@ -105,7 +105,7 @@ describe("ReferenceAnnotator · nested keys in a define body", () => {
       "opacity style.card.from.opacity layer.opacity",
       "hovered style.card.hovered layer.hovered",
       "color style.card.hovered.color layer.color",
-      "panel style.card.panel layer.panel",
+      "panel style.card.panel,style.panel layer.panel",
       "color style.card.panel.color layer.color",
     ]);
   });
@@ -128,7 +128,7 @@ describe("ReferenceAnnotator · nested keys in a define body", () => {
 `);
     expect(properties(refs)).toEqual([
       "position style.card.> *.position layer.position",
-      "object style.card.> *.object layer.object",
+      "object style.card.> *.object,style.object layer.object",
       "top style.card.> *.object.top layer.top",
       "color style.card.:last-child.color layer.color",
       "opacity style.card.> label.opacity layer.opacity",

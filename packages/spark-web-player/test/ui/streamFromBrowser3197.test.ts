@@ -94,7 +94,7 @@ define style.phone {
   }
 }
 
-${options.settledOutgoing === false ? "" : "define style.phone {\n  (>> outgoing) {\n    (@initial) { opacity = 1, translate = \"0 0\" }\n  }\n}"}
+${options.settledOutgoing === false ? "" : "override style.phone {\n  (>> outgoing) {\n    (@initial) { opacity = 1, translate = \"0 0\" }\n  }\n}"}
 
 ${options.styles ?? ""}
 
@@ -233,7 +233,7 @@ describe("in Chromium, `#from` naming an element inside a scaled strip (I-3197)"
     page = await open(
       phone({
         script: EXAMPLE_SCRIPT,
-        styles: "define style.phone {\n  (>> compose) {\n    scale = 0.5\n    transform_origin = \"top left\"\n  }\n}",
+        styles: "override style.phone {\n  (>> compose) {\n    scale = 0.5\n    transform_origin = \"top left\"\n  }\n}",
       }),
     );
     await call<Sample>(page, "until", REPLY);
@@ -293,7 +293,7 @@ describe("in Chromium, `#from` naming an element that is not on screen (I-3197)"
       phone({
         outgoing: "#add=after #from=ghost",
         below: "ghost { }",
-        styles: "define style.phone {\n  (>> ghost) {\n    display = \"none\"\n  }\n}",
+        styles: "override style.phone {\n  (>> ghost) {\n    display = \"none\"\n  }\n}",
         script: EXAMPLE_SCRIPT,
       }),
     );

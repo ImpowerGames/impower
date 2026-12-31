@@ -34,7 +34,7 @@ describe("provider · completion on struct keyword headers", () => {
   });
 
   test("a body line does not offer `{`", () => {
-    expect(labelsAt("define style.panel {\n  |\n}\n")).not.toContain("{");
+    expect(labelsAt("define style.box {\n  |\n}\n")).not.toContain("{");
   });
 });
 

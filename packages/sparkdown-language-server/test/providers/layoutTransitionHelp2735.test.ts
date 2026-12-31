@@ -49,7 +49,7 @@ const hoverAt = async (text: string, needle: string, n = 0) => {
   return { value: (hover.contents as { value: string }).value, marked: document.getText(hover.range) };
 };
 
-const STYLES = `define style.frame {
+const STYLES = `define style.box {
   transition = "layout 0.2s cubic-bezier(0.3, 1.6, 0.55, 1)"
 }
 
@@ -65,7 +65,7 @@ override style.exchange {
 describe("editor help for layout in a transition (I-2735)", () => {
   test("transition and transition_property offer layout with its description, beside the other property names", () => {
     for (const property of ["transition", "transition_property"]) {
-      const items = valuesAt(`define style.frame {
+      const items = valuesAt(`define style.box {
   ${property} = @1
 }
 `);

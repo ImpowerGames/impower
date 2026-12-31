@@ -254,8 +254,8 @@ describe("a send into a `#replace=run #swap=wait` stream sends the next page to 
   test("a layout that closes with its own `@hide` keeps the order where its removal follows its exit, so no swap is sent for it", async () => {
     const h = await startHeld(
       source("", "#add=after", "MIA [receive]: one\nSAM [send]: reply >\n[[close phone]]\nMIA: later").replace(
-        "define style.draft {",
-        "define style.phone {\n  (@hide) { opacity = 0 }\n}\n\ndefine style.draft {",
+        "define style.phone {\n",
+        "define style.phone {\n  (@hide) { opacity = 0 }\n",
       ),
       "reply",
     );
@@ -281,8 +281,8 @@ describe("a send into a `#replace=run #swap=wait` stream sends the next page to 
       "#add=after",
       "[[open note]]\nMIA [receive]: one\nMIA [receive]: two\nSAM [send]: reply >\n[[close note]] MIA [receive]: three >",
     ).replace(
-      "define style.draft {",
-      "layout note {\n  memo {\n    text \"memo\"\n  }\n}\n\ndefine style.note {\n  (@hide) { opacity = 0 }\n}\n\ndefine style.draft {",
+      "define style.phone {",
+      "layout note {\n  memo {\n    text \"memo\"\n  }\n}\n\ndefine style.note {\n  (@hide) { opacity = 0 }\n}\n\ndefine style.phone {",
     );
     const h = await startHeld(script, "reply");
     const note = ui(h)._mountedLayouts.get("note").element.id;

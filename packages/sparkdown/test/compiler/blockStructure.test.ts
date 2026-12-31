@@ -148,9 +148,9 @@ describe("valid blocks report nothing new", () => {
     "a define with a comment after `{`":
       "define character.hero { -- the lead\n}\nscene start\n  Hi.\nend\n",
     "a style with a comment after `{`":
-      "define style.s { -- note\n  color = \"red\"\n}\nscene start\n  Hi.\nend\n",
+      "define style.box { -- note\n  color = \"red\"\n}\nscene start\n  Hi.\nend\n",
     "a style with a nested block":
-      "define style.s {\n  (&.a) {\n    color = \"red\"\n  }\n}\nscene start\n  Hi.\nend\n",
+      "define style.box {\n  (&.a) {\n    color = \"red\"\n  }\n}\nscene start\n  Hi.\nend\n",
   };
   for (const form of FORMS) {
     cases[`a one-line ${form.kind}`] = `${form.header} {}\nscene start\n  Hi.\nend\n`;
@@ -214,7 +214,7 @@ describe("block diagnostics across incremental edits", () => {
   test("match a cold compile as a define's `}` is deleted and added", () => {
     const seen = run(
       [
-        "define style.s {",
+        "define style.box {",
         '  color = "red"',
         "}",
         "",
@@ -228,9 +228,9 @@ describe("block diagnostics across incremental edits", () => {
       [
         ['  color = "red"\n}\n', '  color = "red"\n'],
         ["Trust is", "Now trust is"],
-        ["define style.s {", "define style.s junk {"],
+        ["define style.box {", "define style.box junk {"],
         ["Now trust is", "Trust is"],
-        ["define style.s junk {", "define style.s {"],
+        ["define style.box junk {", "define style.box {"],
         ['  color = "red"\n', '  color = "red"\n}\n'],
       ],
     );

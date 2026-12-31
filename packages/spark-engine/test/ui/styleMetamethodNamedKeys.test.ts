@@ -1,17 +1,19 @@
 import { describe, expect, test } from "vitest";
 import { createHarness, flushMicrotasks } from "./harness/uiTestHarness";
 
-const source = (keys: string) => `define style.base {
+const source = (keys: string) => `define style.span {
   padding = "4px"
 }
 
-define style.tile as base {
+define style.box as span {
 ${keys}  color = "red"
 }
 
 layout main {
-  content.tile #kind=action {
-    text
+  box {
+    content #kind=action {
+      text
+    }
   }
 }
 
@@ -54,13 +56,13 @@ describe("a style whose keys share a Lua metamethod's name", () => {
     const named = await play('  __index = 1\n  __mode = "k"\n');
     expect(plain.written.join("\n")).toContain("Hello there.");
     expect(named.written.join("\n")).toContain("Hello there.");
-    const card = Object.entries(named.styles.tile);
+    const card = Object.entries(named.styles.box);
     const metamethodKeys = card.filter(([key]) => /^(?:__|--)(?:index|mode)$/.test(key));
     expect(metamethodKeys.map(([key]) => key.slice(2)).sort()).toEqual(["index", "mode"]);
     expect(metamethodKeys.map(([, value]) => String(value)).sort()).toEqual(["1", "k"]);
     expect(
       Object.fromEntries(card.filter(([key]) => !/^(?:__|--)(?:index|mode)$/.test(key))),
-    ).toEqual(plain.styles.tile);
-    expect(named.styles.base).toEqual(plain.styles.base);
+    ).toEqual(plain.styles.box);
+    expect(named.styles.span).toEqual(plain.styles.span);
   });
 });

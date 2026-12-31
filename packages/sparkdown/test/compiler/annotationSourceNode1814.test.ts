@@ -294,7 +294,7 @@ describe("an annotation placed away from the node that emitted it (I-1814)", () 
   it("costs as many passes over the annotations in a long block as in a short one", () => {
     const passes = (length: number) => {
       const props = Array.from({ length }, (_, i) => `  prop_${i} = "value_${i}"`);
-      const script = ["define style.big {", ...props, "}", ""].join("\n");
+      const script = ["define style.box {", ...props, "}", ""].join("\n");
       const registry = open(script);
       return rangeSetWork(() => replace(registry, script, "value_5", "value_x")).updates;
     };

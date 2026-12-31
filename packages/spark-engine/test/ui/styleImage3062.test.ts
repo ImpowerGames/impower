@@ -531,7 +531,7 @@ end
 `;
     const h = createHarness(source, 0, { assets: plain(["first", "second"]), autoOpenAll: false, reactive: true });
     await h.ready;
-    expect(h.game.program?.styleImages).toEqual({ "frame box": { showing: ["hud"], always: true }, "frame tray": { always: true } });
+    expect(h.game.program?.styleImages).toEqual({ "main frame box": { showing: ["hud"], always: true }, "main frame tray": { always: true } });
     const [tray] = idsOf(h, "tray");
     await report(h, "first", tray);
     h.jumpToFlow("start");
@@ -725,9 +725,9 @@ end
     const h = createHarness(source, 0, options);
     await h.ready;
     expect(h.game.program?.styleImages).toEqual({
-      "frame > box": { showing: ["hud"] },
-      "frame > tray": { showing: ["menu"] },
-      "frame tray": { always: true },
+      "main frame > box": { showing: ["hud"] },
+      "main frame > tray": { showing: ["menu"] },
+      "main frame tray": { always: true },
     });
     const [tray] = idsOf(h, "tray");
     await report(h, "first", tray);
@@ -979,7 +979,7 @@ end
     const h = createHarness(source, 0, options);
     await h.ready;
     await flushMicrotasks(25);
-    expect(h.game.program?.styleImages).toEqual({ left: { showing: ["hud"], always: true }, right: { always: true } });
+    expect(h.game.program?.styleImages).toEqual({ "main left": { showing: ["hud"], always: true }, "main right": { always: true } });
     const ids = idsOf(h, "box");
     const [left, right] = ids;
     await report(h, "resting", left);
@@ -1064,7 +1064,7 @@ end
     const h = createHarness(source, 0, options);
     await h.ready;
     await flushMicrotasks(25);
-    expect(h.game.program?.styleImages).toEqual({ "frame > *": { always: true } });
+    expect(h.game.program?.styleImages).toEqual({ "main frame > *": { always: true } });
     const [box] = idsOf(h, "box");
     const [tray] = idsOf(h, "tray");
     const created = (id: string) =>
@@ -1301,9 +1301,9 @@ end
   });
 
   test.each([
-    { name: "an ordinary holder", layout: "ribbon { image }", style: "define style.ribbon { image = \"raised\" }", expires: true },
-    { name: "a holder a `> *` block reaches", layout: "frame { ribbon { image } }", style: "define style.frame { (> *) { image = \"raised\" } }", expires: true },
-    { name: "a holder a branch never builds", layout: "if false then\n    ribbon { image }\n  end", style: "define style.ribbon { image = \"raised\" }", expires: false },
+    { name: "an ordinary holder", layout: "ribbon { image }", style: "define style.hud { (>> ribbon) { image = \"raised\" } }", expires: true },
+    { name: "a holder a `> *` block reaches", layout: "frame { ribbon { image } }", style: "define style.hud { (>> frame) { (> *) { image = \"raised\" } } }", expires: true },
+    { name: "a holder a branch never builds", layout: "if false then\n    ribbon { image }\n  end", style: "define style.hud { (>> ribbon) { image = \"raised\" } }", expires: false },
     { name: "a holder with an inline `#image=none`", layout: "ribbon #image=none { image }", style: "", expires: false },
   ])("a preview counts toward `@showing` only a holder that is built and always shows a picture: $name", async ({ layout, style, expires }) => {
     const source = `layout main { box { image } }
@@ -1490,7 +1490,7 @@ end
   });
 
   test("a preview counts the elements an always-shown picture sits in as showing, as play does", async () => {
-    const source = showingStory("frame { ribbon { image } }", "define style.ribbon { image = \"raised\" }", "frame");
+    const source = showingStory("frame { ribbon { image } }", "define style.hud { (>> ribbon) { image = \"raised\" } }", "frame");
     const play = createHarness(source, 0, options);
     await play.ready;
     play.jumpToFlow("start");
@@ -1505,7 +1505,7 @@ end
   });
 
   test("a preview counts an always-shown picture a component places in an open layout", async () => {
-    const source = showingStory("emblem", "define style.ribbon { image = \"raised\" }", "ribbon", "component emblem {\n  ribbon { image }\n}");
+    const source = showingStory("emblem", "define style.emblem { image = \"raised\" }", "ribbon", "component emblem {\n  ribbon { image }\n}");
     expect(await previewLast(source)).toEqual(["resting"]);
   });
 
@@ -1598,7 +1598,7 @@ end
     await play.ready;
     const [box] = play.game.module.ui.findIds("box");
     expect(box).toBeDefined();
-    expect(play.game.program?.styleImages).toHaveProperty(["frame cluster box"]);
+    expect(play.game.program?.styleImages).toHaveProperty(["main frame cluster box"]);
     expect(
       wire(play.messages).find((m: any) => m?.method === "ui/create" && m.params.element === box)?.params.attributes,
     ).toHaveProperty("data-style-image");

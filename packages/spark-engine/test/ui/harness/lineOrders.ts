@@ -1,7 +1,7 @@
 import { PageOrder, type PageEvent } from "./pageOrders";
 import { coordinator, press } from "./reactiveDrivers";
 import { LINES, type SwapEvent } from "./swapOrders";
-import { fades, ids } from "./swapStage";
+import { fades, fadesIn, ids } from "./swapStage";
 
 export const LINE_EVENTS = [
   "a line",
@@ -62,7 +62,8 @@ define image.SAM {
   src = "https://example.com/sam.png"
 }
 
-${fades("actor", "narrated", "bubble", "menu", "home", "settings", "tile")}
+${fadesIn("define style.phone", "actor", "narrated", "bubble")}
+${fades("menu", "home", "settings", "tile")}
 
 layout phone {
   cast {

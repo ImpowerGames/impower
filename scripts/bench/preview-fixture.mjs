@@ -188,7 +188,7 @@ const DEFINITIONS = [
   "  }",
   "}",
   "",
-  "define style.unread_panel {",
+  "define style.span {",
   '  height = "100%"',
   "}",
   "",

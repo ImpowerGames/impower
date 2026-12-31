@@ -153,7 +153,7 @@ define morph.blink {
   });
 
   test("a body on one line does not fold", () => {
-    const folds = foldsOf(`define style.blue { text_color = "white" }
+    const folds = foldsOf(`define style.box { text_color = "white" }
 layout menu {}
 `);
     expect(folds).toEqual([]);

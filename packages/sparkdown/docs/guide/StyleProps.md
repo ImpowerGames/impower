@@ -217,8 +217,6 @@ define style.phone {
     (+ incoming) { margin_top = "-0.2em" }
   }
 }
-
-
 ```
 
 The rule applies to the second bubble of each pair, so in a run of three messages from one sender the second and third sit closer and the first keeps the thread's full gap from the reply before it. `+ outgoing` would select a reply that follows a received message. The entries of a [stream](./Streams.md) keep the order the script wrote them in, whatever the stream's `#stack` and their own `order`, so `+` reads them as the conversation runs. The sample project in `packages/sparkdown/docs/samples/phone-thread` groups its bubbles this way ([A phone thread that stacks from the bottom](./TextBoxes.md#2213-a-phone-thread-that-stacks-from-the-bottom)).

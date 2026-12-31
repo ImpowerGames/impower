@@ -98,12 +98,12 @@ describe("a brace body compiles", () => {
   }
 
   test("a one-line style separates its entries as an inner block does", () => {
-    const oneLine = compile(`define style.blue { text_color = "white", corner = "8px" }\n${SCENE}`);
-    const lines = compile(`define style.blue {\n  text_color = "white"\n  corner = "8px"\n}\n${SCENE}`);
+    const oneLine = compile(`define style.box { text_color = "white", corner = "8px" }\n${SCENE}`);
+    const lines = compile(`define style.box {\n  text_color = "white"\n  corner = "8px"\n}\n${SCENE}`);
     expect((oneLine.program.context as any)?.style?.blue).toEqual(
       (lines.program.context as any)?.style?.blue,
     );
-    expect(errors(`define style.blue { text_color = "white", corner = "8px" }\n${SCENE}`)).toEqual([]);
+    expect(errors(`define style.box { text_color = "white", corner = "8px" }\n${SCENE}`)).toEqual([]);
   });
 });
 
@@ -158,7 +158,7 @@ describe("a closed brace body whose entries are shaped like declaration headers"
 
 describe("valid brace bodies report nothing", () => {
   const FORMS = [
-    ["style", "define style.s", '  color = "red"'],
+    ["style", "define style.span", '  color = "red"'],
     ["layout", "layout main", "  box {\n  }"],
     ["component", "component tile(t)", "  box {\n  }"],
     ["animation", "define animation.a", "  timing { duration = 1 }"],
@@ -179,14 +179,14 @@ describe("valid brace bodies report nothing", () => {
 
 describe("a brace body opened in the wrong place", () => {
   test("a `{` on the line after the header is an error at the brace, and the next block compiles on its own", () => {
-    const source = `layout panel\n{\n  box {\n  }\n}\n\ndefine style.after {\n  corner = "4px"\n}\n${SCENE}`;
+    const source = `layout panel\n{\n  box {\n  }\n}\n\ndefine style.preformatted {\n  corner = "4px"\n}\n${SCENE}`;
     const errs = errors(source);
     expect(errs.map((e) => [e.startLine, e.message])).toEqual([
       [1, coded("element-brace-on-later-line", { form: "layout NAME {", keyword: "layout" })],
     ]);
     const context = compile(source).program.context as any;
     expect(context?.layout?.panel).toBeDefined();
-    expect(context?.style?.after?.corner).toBe("4px");
+    expect(context?.style?.preformatted?.corner).toBe("4px");
   });
 
   test("an unreadable header names the brace form", () => {

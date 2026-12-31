@@ -1057,8 +1057,10 @@ describe("two texts of one line in boxes of their own (I-3801)", () => {
   letter_pause = 0.02
 }
 
-define style.panel {
-  transition = "layout 300ms"
+override style.main {
+  (>> panel) {
+    transition = "layout 300ms"
+  }
 }
 
 define style.box`);

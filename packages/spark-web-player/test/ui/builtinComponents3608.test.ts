@@ -187,9 +187,10 @@ describe("an author's own version of a built-in component (I-3608)", () => {
   }, 120_000);
 
   test.each(["override", "define", "replace"])("`%s style.card` beside it is the whole look", async (keyword) => {
-    const style = (name: string) => `define style.${name} {\n  background_color = "${CARD_GROUND}"\n}\n`;
-    const own = style("card").replace("define", keyword);
-    await showing(card(`replace ${OWN}${own}${style("plain")}`), async (page) => {
+    const look = `background_color = "${CARD_GROUND}"`;
+    const own = `${keyword} style.card {\n  ${look}\n}\n`;
+    const plain = `override style.main {\n  (>> plain) { ${look} }\n}\n`;
+    await showing(card(`replace ${OWN}${own}${plain}`), async (page) => {
       const seen = await styleOf(page, ".card");
       expect(seen).toEqual(await styleOf(page, ".plain"));
       expect(seen["background-color"]).not.toBe("rgba(0, 0, 0, 0)");

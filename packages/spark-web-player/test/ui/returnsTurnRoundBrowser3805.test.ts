@@ -28,15 +28,25 @@ const FADE = `opacity = 1
   (@initial) { opacity = 0 }
   (@hide) { opacity = 0, transition_duration = "${LEAVE_MS}ms" }`;
 
-const card = (name: string, look = FADE, extra = "") => `define style.${name} {
-  position = "absolute"
+const CARD = `position = "absolute"
   top = "20px"
   left = "20px"
   width = "120px"
   height = "160px"
-  background = "rgb(0, 128, 0)"
+  background = "rgb(0, 128, 0)"`;
+
+const card = (name: string, look = FADE, extra = "", layout = "main") => `override style.${layout} {
+  (>> ${name}) {
+    ${CARD}
+    ${look}
+    ${extra}
+  }
+}
+`;
+
+const menuCard = (look = FADE) => `define style.menu {
+  ${CARD}
   ${look}
-  ${extra}
 }
 `;
 
@@ -67,7 +77,7 @@ define style.cast {
   inset = "0"
 }
 
-${card("actor", look, 'margin = "0"\n  z_index = "auto"')}
+${card("actor", look, 'margin = "0"\n  z_index = "auto"', "stage")}
 ${extra}
 ${scene(
   lines ||
@@ -275,14 +285,14 @@ mia: [[show portrait mia@angry]] Through the window.`;
   }, 60_000);
 
   test("a layout closed and opened by two clicks", async () => {
-    await inPage(`${MENU}\n${card("menu")}\n${scene("<speed=0>One.\n[[close menu]]\n<speed=0>Two.\n[[open menu]]\n<speed=0>Three.")}`, async (page) => {
+    await inPage(`${MENU}\n${menuCard()}\n${scene("<speed=0>One.\n[[close menu]]\n<speed=0>Two.\n[[open menu]]\n<speed=0>Three.")}`, async (page) => {
       const { shots, told } = await quickly(page, ".menu");
       turnsRound(shots, "Menu", told);
     });
   }, 60_000);
 
   test("a layout closed and opened by two lines that follow each other", async () => {
-    await inPage(`${MENU}\n${card("menu")}\n${scene("<speed=0>One.\n[[close menu]]\n[[open menu]]\n<speed=0>Two.")}`, async (page) => {
+    await inPage(`${MENU}\n${menuCard()}\n${scene("<speed=0>One.\n[[close menu]]\n[[open menu]]\n<speed=0>Two.")}`, async (page) => {
       const { shots, told } = await quickly(page, ".menu", { clicks: 1 });
       turnsRound(shots, "Menu", told);
       expect(Math.min(...of(shots, "Menu").map(([seen]) => seen!.shown)), told).toBeGreaterThan(0.7);
@@ -609,11 +619,13 @@ ${scene(lines)}`;
         ribbon { text "ribbon" }
       end
       hat { text "second" }`;
-    const fades = (name: string, start: number) => `define style.${name} {
-  opacity = 1
-  transition = "opacity ${ARRIVE_MS}ms linear"
-  (@initial) { opacity = ${start} }
-  (@hide) { opacity = 0, transition_duration = "${LEAVE_MS}ms" }
+    const fades = (name: string, start: number) => `override style.stage {
+  (>> ${name}) {
+    opacity = 1
+    transition = "opacity ${ARRIVE_MS}ms linear"
+    (@initial) { opacity = ${start} }
+    (@hide) { opacity = 0, transition_duration = "${LEAVE_MS}ms" }
+  }
 }
 `;
     const source = stage({
@@ -646,7 +658,7 @@ mia: [[show portrait mia@happy]] <speed=0>Three.`,
 
   test("one that comes back with an animation plays it from its start, and the old one goes in that frame", async () => {
     const lines = "<speed=0>One.\n[[close menu]]\n<speed=0>Two.\n[[open menu using fade over 0.4s]]\n<speed=0>Three.";
-    await inPage(`${MENU}\n${card("menu")}\n${scene(lines)}`, async (page) => {
+    await inPage(`${MENU}\n${menuCard()}\n${scene(lines)}`, async (page) => {
       const { shots, told } = await quickly(page, ".menu");
       const own = of(shots, "Menu");
       expect(own.every((seen) => seen.length === 1), told).toBe(true);
@@ -658,7 +670,7 @@ mia: [[show portrait mia@happy]] <speed=0>Three.`,
 
   test("one that comes back with no motion is there at once, whole", async () => {
     const still = `opacity = 1\n  (@hide) { opacity = 0, transition = "opacity ${LEAVE_MS}ms linear" }`;
-    await inPage(`${MENU}\n${card("menu", still)}\n${scene("<speed=0>One.\n[[close menu]]\n<speed=0>Two.\n[[open menu]]\n<speed=0>Three.")}`, async (page) => {
+    await inPage(`${MENU}\n${menuCard(still)}\n${scene("<speed=0>One.\n[[close menu]]\n<speed=0>Two.\n[[open menu]]\n<speed=0>Three.")}`, async (page) => {
       const { shots, told } = await quickly(page, ".menu");
       const own = of(shots, "Menu");
       expect(own.every((seen) => seen.length === 1), told).toBe(true);

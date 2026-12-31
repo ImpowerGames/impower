@@ -195,7 +195,7 @@ describe("a quoted value in a config kind's body is coloured by its shape (I-363
   });
 
   test("a string left without its closing quote stays a plain string and the next field is coloured", async () => {
-    const text = ["define style.unclosed_string {", '  padding = "12px', '  duration = "0.3s"', "}", ""].join("\n");
+    const text = ["define style.span {", '  padding = "12px', '  duration = "0.3s"', "}", ""].join("\n");
     const scopes = await bothEngines(text);
     expect(at(text, scopes, `"12px`, 1)).toContain(STRING);
     expect(at(text, scopes, `"12px`, 1).filter((scope) => SHAPE_SCOPES.includes(scope))).toEqual([]);
@@ -229,7 +229,7 @@ describe("a quoted value in a config kind's body is coloured by its shape (I-363
 
   test("an escaped quote inside a call's arguments stays inside its string", async () => {
     const value = `"url(\\"data:image/svg+xml,%3Csvg fill='%23fff'/%3E\\") no-repeat"`;
-    const text = ["define style.check {", `  background_image = ${value}`, '  corner = "12px"', "}", ""].join("\n");
+    const text = ["define style.preformatted {", `  background_image = ${value}`, '  corner = "12px"', "}", ""].join("\n");
     const scopes = await bothEngines(text);
     expect(at(text, scopes, `"url(`, 1)).toContain(FUNCTION_NAME);
     for (let i = 0; i < value.length; i++) {

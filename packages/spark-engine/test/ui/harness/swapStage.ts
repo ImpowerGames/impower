@@ -24,6 +24,20 @@ export const fades = (...names: string[]): string =>
     )
     .join("\n");
 
+export const fadesIn = (header: string, ...names: string[]): string => `${header} {
+${names
+  .map(
+    (name) => `  (>> ${name}) {
+    opacity = 1
+    transition = "opacity 0.3s"
+    (@initial) { opacity = 0 }
+    (@hide) { opacity = 0 }
+  }
+`,
+  )
+  .join("")}}
+`;
+
 export const NO_BOX = `define config.ui {
   layouts_initial = { }
 }
@@ -39,7 +53,7 @@ define character.sam {
 `;
 
 export const castSource = (swap = "#swap=wait"): string => `${CHARACTERS}
-${fades("actor")}
+${fadesIn("override style.stage", "actor")}
 
 replace layout stage {
   cast ${swap} {
@@ -56,7 +70,7 @@ layout main {
 `;
 
 export const pairSource = (swap = "#swap=wait"): string => `${NO_BOX}
-${fades("thought", "aside")}
+${fadesIn("override style.main", "thought", "aside")}
 
 layout main {
   spot ${swap} {
@@ -72,7 +86,7 @@ export const branchSource = (swap = "#swap=wait"): string => `${NO_BOX}
 store shown = false
 store mode = nil
 
-${fades("emblem", "plate")}
+${fadesIn("override style.main", "emblem", "plate")}
 
 layout main {
   spot ${swap} {

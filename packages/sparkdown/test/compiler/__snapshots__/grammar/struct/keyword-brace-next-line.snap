@@ -1,4 +1,4 @@
-sparkdown [0..120]
+sparkdown [0..150]
  ├─ LuauLayout [0..39]
  │   ├─ LuauLayout_begin [0..7]
  │   │   ├─ LuauLayout_begin_c1 0
@@ -233,4 +233,54 @@ sparkdown [0..120]
  │   │               └─ LuauStructBlockClose [118..119]: "}"
  │   └─ LuauDefine_end 119
  │       └─ LuauDefine_end_c1 119
- └─ Newline [119..120]: "\n"
+ ├─ Newline [119..120]: "\n"
+ ├─ Newline [120..121]: "\n"
+ ├─ LuauLayout [121..149]
+ │   ├─ LuauLayout_begin [121..128]
+ │   │   ├─ LuauLayout_begin_c1 121
+ │   │   │   └─ OptionalWhitespace 121
+ │   │   ├─ LuauLayout_begin_c2 [121..127]
+ │   │   │   └─ LuauLayoutKeyword [121..127]: "layout"
+ │   │   └─ LuauLayout_begin_c3 [127..128]
+ │   │       └─ OptionalWhitespace [127..128]: " "
+ │   ├─ LuauLayout_content [128..149]
+ │   │   ├─ LuauLayoutNameHeader [128..134]
+ │   │   │   ├─ LuauLayoutNameHeader_begin [128..133]
+ │   │   │   │   └─ LuauLayoutNameHeader_begin_c1 [128..133]
+ │   │   │   │       └─ LuauDefineName [128..133]: "after"
+ │   │   │   └─ LuauLayoutNameHeader_end [133..134]
+ │   │   │       └─ LuauLayoutNameHeader_end_c1 [133..134]
+ │   │   │           └─ Whitespace [133..134]: " "
+ │   │   └─ LuauSparkleBraceBody [134..149]
+ │   │       ├─ LuauSparkleBraceBody_begin [134..135]
+ │   │       │   └─ LuauSparkleBraceBody_begin_c1 [134..135]
+ │   │       │       └─ LuauStructBlockOpen [134..135]: "{"
+ │   │       ├─ LuauSparkleBraceBody_content [135..148]
+ │   │       │   ├─ Newline [135..136]: "\n"
+ │   │       │   ├─ Whitespace [136..138]: "  "
+ │   │       │   ├─ LuauSparkleElement [138..147]
+ │   │       │   │   ├─ LuauSparkleElement_begin [138..142]
+ │   │       │   │   │   └─ LuauSparkleElement_begin_c1 [138..142]
+ │   │       │   │   │       └─ BuiltinComponentName [138..142]: "text"
+ │   │       │   │   ├─ LuauSparkleElement_content [142..147]
+ │   │       │   │   │   └─ LuauSparkleElementParts [142..147]
+ │   │       │   │   │       └─ LuauSparkleElementParts_c1 [142..147]
+ │   │       │   │   │           ├─ RequiredWhitespace [142..143]: " "
+ │   │       │   │   │           └─ LuauElementContentStringPlain [143..147]
+ │   │       │   │   │               ├─ LuauElementContentStringPlain_c1 [143..144]
+ │   │       │   │   │               │   └─ PunctuationStringOpen [143..144]: "\""
+ │   │       │   │   │               ├─ LuauElementContentStringPlain_c2 [144..146]
+ │   │       │   │   │               │   └─ PlainStringContent [144..146]
+ │   │       │   │   │               │       └─ PlainStringContent_c1 [144..146]
+ │   │       │   │   │               │           ├─ StringCharacter [144..145]: "H"
+ │   │       │   │   │               │           └─ StringCharacter [145..146]: "i"
+ │   │       │   │   │               └─ LuauElementContentStringPlain_c3 [146..147]
+ │   │       │   │   │                   └─ PunctuationStringClose [146..147]: "\""
+ │   │       │   │   └─ LuauSparkleElement_end 147
+ │   │       │   └─ Newline [147..148]: "\n"
+ │   │       └─ LuauSparkleBraceBody_end [148..149]
+ │   │           └─ LuauSparkleBraceBody_end_c1 [148..149]
+ │   │               └─ LuauStructBlockClose [148..149]: "}"
+ │   └─ LuauLayout_end 149
+ │       └─ LuauLayout_end_c1 149
+ └─ Newline [149..150]: "\n"

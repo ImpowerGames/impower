@@ -18,7 +18,7 @@ const SCRIPT = [
   "  }",
   "}",
   "",
-  "define style.plain {",
+  "define style.box {",
   '  background_color = "blue"',
   "}",
   "",
@@ -84,7 +84,7 @@ describe("one compile reads each config define's body once (#3505)", () => {
     const starts = [...SCRIPT.matchAll(/^define /gm)].map((match) => match.index!);
     expect({
       style: perDefine.get(SCRIPT.indexOf("define style.card")),
-      plain: perDefine.get(SCRIPT.indexOf("define style.plain")),
+      plain: perDefine.get(SCRIPT.indexOf("define style.box")),
       morph: perDefine.get(SCRIPT.indexOf("define morph.blink")),
     }).toEqual({ style: 1, plain: 1, morph: 1 });
     expect(starts.map((start) => perDefine.get(start) ?? 0).filter((count) => count > 1)).toEqual([]);
@@ -94,7 +94,8 @@ describe("one compile reads each config define's body once (#3505)", () => {
     const styles = Array.from({ length: 10 }, (_, i) =>
       [`define style.card_${i} {`, `  image = "hero_${i}"`, '  background_color = "red"', "}", ""].join("\n"),
     ).join("\n");
-    const text = `${styles}\nscene start\n  Hello.\nend\n`;
+    const layouts = Array.from({ length: 10 }, (_, i) => `layout card_${i} {\n  image\n}\n`).join("\n");
+    const text = `${styles}\nscene start\n  Hello.\nend\n\n${layouts}`;
     const compiler = new SparkdownCompiler();
     compiler.configure({
       useBuiltinsPrelude: false,

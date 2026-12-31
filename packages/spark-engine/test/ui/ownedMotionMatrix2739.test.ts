@@ -96,7 +96,7 @@ scene start
 end
 `;
 
-const STILL_BOX = SOURCE.replace(/define style\.told \{[^}]*\}/, "");
+const STILL_BOX = SOURCE.replace(/\(>> told\) \{[^}]*\}/, "");
 
 const INLINE = STILL_BOX.replace(
   "  content.told #kind=action #clear {",

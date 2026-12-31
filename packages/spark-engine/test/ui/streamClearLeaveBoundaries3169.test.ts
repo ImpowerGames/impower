@@ -29,6 +29,7 @@ layout phone {
 
 define style.incoming {
   transition = "layout 0.38s"
+  ${hide ? '(@hide) { opacity = 0, transition_duration = "0.22s" }' : ""}
 }
 
 scene start

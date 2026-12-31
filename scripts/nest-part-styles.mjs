@@ -23,6 +23,8 @@ async function loadCodemod() {
   }
 }
 
+const DECLARED = /(?:layout|component)[ ]+([A-Za-z0-9_@]+)/g;
+
 const args = process.argv.slice(2);
 const given = args.find((arg) => arg.startsWith("--owners="))?.slice("--owners=".length);
 const owners = given ? JSON.parse(fs.readFileSync(given, "utf8")) : {};
@@ -50,7 +52,9 @@ for (const file of new Set(targets.flatMap((target) => sourceFiles(path.resolve(
   const relative = path.relative(process.cwd(), file).split(path.sep).join("/");
   const source = fs.readFileSync(file, "utf8");
   try {
-    const { text, nested, left } = nest(file, source, relative);
+    const { text, nested, left: found } = nest(file, source, relative);
+    const beside = new Set([...source.matchAll(DECLARED)].map(([, name]) => name));
+    const left = found.filter(({ name }) => !beside.has(name));
     for (const { line, name, why } of left) console.log(`left: ${relative}:${line} ${name}: ${why}`);
     total.left += left.length;
     if (nested === 0) continue;

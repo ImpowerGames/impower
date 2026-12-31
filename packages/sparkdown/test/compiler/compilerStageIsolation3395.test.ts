@@ -95,7 +95,7 @@ const INITIAL_DEFS = [
   '  color = "#3366cc"',
   "}",
   "",
-  "define style.banner {",
+  "define style.box {",
   '  color = "#ffffff"',
   "}",
   "",

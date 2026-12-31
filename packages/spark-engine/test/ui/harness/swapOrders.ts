@@ -1,6 +1,6 @@
 import { BEAT_LEAD_MS } from "../../../src/game/core/utils/sharedClock";
 import { coordinator, press } from "./reactiveDrivers";
-import { atRest, fades, ids, wire } from "./swapStage";
+import { atRest, fades, fadesIn, ids, wire } from "./swapStage";
 import { createHarness, flushMicrotasks, type UIHarness } from "./uiTestHarness";
 
 export const SWAP_EVENTS = [
@@ -59,7 +59,9 @@ define style.box {
   transition = "layout 300ms"
 }
 
-${fades("dialogue", "action", "actor", "badge", "plate", "lamp", "moon", "flag", "bare", "home", "settings")}
+${fadesIn("override style.main", "badge", "plate", "lamp", "moon", "flag", "bare")}
+${fadesIn("override style.stage", "actor")}
+${fades("dialogue", "action", "home", "settings")}
 
 replace layout stage {
   cast #swap=wait {

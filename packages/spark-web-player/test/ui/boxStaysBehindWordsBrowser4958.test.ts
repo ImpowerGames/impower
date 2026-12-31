@@ -50,11 +50,9 @@ override style.textbox {
     height = "200px"
     ${frame}
   }
+  (>> ribbon) { position = "absolute" right = "0" bottom = "0" width = "10px" height = "10px" background = "rgb(255, 255, 0)" }
+  (>> backdrop) { position = "static" }
 }
-
-define style.ribbon { position = "absolute" right = "0" bottom = "0" width = "10px" height = "10px" background = "rgb(255, 255, 0)" }
-
-override style.stage { (>> backdrop) { position = "static" } }
 
 define style.box {
   position = "absolute"
@@ -64,6 +62,7 @@ define style.box {
 }
 
 define style.action {
+  ${action}
   (>> told) {
     position = "absolute"
     inset = "auto"
@@ -80,6 +79,7 @@ define style.action {
 }
 
 define style.thread {
+  ${thread}
   (>> messages) {
     position = "absolute"
     inset = "0"

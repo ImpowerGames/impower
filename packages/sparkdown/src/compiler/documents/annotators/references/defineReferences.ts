@@ -231,16 +231,21 @@ export function collectDefineHeaderNameReference(
 
 const parenKeyTextNode = (property: SyntaxNode): SyntaxNode | null => {
   const key = propertyNameNode(property) ? null : propertyKeyNode(property);
-  return key?.name === "LuauDefineParenKey" ? getDescendent("LuauDefineParenKeyText", key) : null;
+  return key?.name === "LuauDefineParenKey" ? (getDescendent("LuauDefineParenKeyText", key) ?? null) : null;
 };
-
-const ruleNameIds = (name: string): string[] => [`layer.${name}`, `style.${name}`];
 
 function ruleNameReferences(property: SyntaxNode, keyed: SyntaxNode, read: ReadText): RefRange[] {
   const references: RefRange[] = [];
   parenKeyTextNode(property)?.cursor().iterate(({ name, from, to }) => {
     if (RULE_NAMES.has(name) && from !== keyed.from) {
-      references.push(SparkdownAnnotation.mark<Reference>({ symbolIds: ruleNameIds(read(from, to)), kind: "read" }).range(from, to));
+      const written = read(from, to);
+      references.push(
+        SparkdownAnnotation.mark<Reference>({
+          symbolIds: [`style.${written}`],
+          interdependentIds: [`layer.${written}`],
+          kind: "read",
+        }).range(from, to),
+      );
     }
   });
   return references;
@@ -309,7 +314,7 @@ function structKeyReference(
     symbolIds: [
       `${state.defineType}.${state.defineName}.${path.join(".")}`,
       ...(state.defineType === "layout" ? classWords.map((w) => `layer.${w}`) : []),
-      ...(state.defineType === "style" && RULE_NAMES.has(name) ? ruleNameIds(key) : []),
+      ...(state.defineType === "style" && RULE_NAMES.has(name) ? [`style.${key}`] : []),
     ],
     interdependentIds:
       state.defineType === "style"

@@ -364,7 +364,7 @@ describe("a property with a type and no value says how to give it one (I-411)", 
 
   test("after a value a comment that spans lines leaves the separator due, with a type and without", async () => {
     const due = (at: string) => `${at} ${coded("unseparated-fields")}`;
-    expect(await problems("define style.big {\n  size = 1 --[[ c\n  ]] color = 1\n}\n")).toEqual([due("2:4-2:14")]);
+    expect(await problems("define style.box {\n  size = 1 --[[ c\n  ]] color = 1\n}\n")).toEqual([due("2:4-2:14")]);
     expect(await problems(define("hp = 1 --[[ c", "]] mp = 1"))).toEqual([due("2:4-2:11")]);
     expect(await problems(define("hp: number = 1 --[[ c", "]] mp: number = 1"))).toEqual([due("2:4-2:19")]);
     expect(await problems(define("hp: number = 1 --[[ c ]] mp: number = 1"))).toEqual([due("1:27-1:41")]);
@@ -374,7 +374,7 @@ describe("a property with a type and no value says how to give it one (I-411)", 
     "after `%s`, whose own level has no `=`, such a comment leaves the separator due as well",
     async (field) => {
       const due = coded("unseparated-fields");
-      for (const [open, row] of [["define hero {", 2], ["define style.big {", 2], ["define hero {\n  stats {", 3], ["override hero {", 2]] as const) {
+      for (const [open, row] of [["define hero {", 2], ["define style.box {", 2], ["define hero {\n  stats {", 3], ["override hero {", 2]] as const) {
         const close = open.includes("stats") ? "}\n}\n" : "}\n";
         const reports = await problems(`${open}\n  ${field} --[[ c\n  ]] mp = 1\n${close}`);
         expect(reports.filter((report) => report.endsWith(due)).map((report) => report.split(":")[0]), open).toEqual([String(row)]);
@@ -385,12 +385,12 @@ describe("a property with a type and no value says how to give it one (I-411)", 
   test.each(["color: red", "color:"])("before `%s`, a line with an error of its own, a missing separator is told of only in a nested block", async (field) => {
     const due = coded("unseparated-fields");
     for (const gap of [" ", " --[[ c\n  ]] "]) {
-      for (const open of ["define style.big {", "define hero {", "override hero {"]) {
+      for (const open of ["define style.box {", "define hero {", "override hero {"]) {
         const reports = await problems(`${open}\n  size = 1${gap}${field}\n}\n`);
         expect(reports.length, open).toBeGreaterThan(0);
         expect(reports.filter((report) => report.endsWith(due)), open).toEqual([]);
       }
-      for (const open of ["define style.big {", "define hero {"]) {
+      for (const open of ["define style.box {", "define hero {"]) {
         const reports = await problems(`${open}\n  aim {\n  size = 1${gap}${field}\n  }\n}\n`);
         expect(reports.filter((report) => report.endsWith(due)), open).toHaveLength(1);
       }
@@ -517,7 +517,7 @@ describe("a property with a type and no value says how to give it one (I-411)", 
   });
 
   test("a `style`, where a type does nothing, is told of the value alone", async () => {
-    expect(await problems("define style.big {\n  color: red\n}\n")).toEqual([`1:7-1:8 ${COLON}`]);
+    expect(await problems("define style.box {\n  color: red\n}\n")).toEqual([`1:7-1:8 ${COLON}`]);
   });
 
   test.each([
@@ -542,7 +542,7 @@ describe("a line whose type has no value is a line with an error for the lints (
     ["a type", 'define hero { a = color("red"), b: number }\n'],
     ["an unfinished type", 'define hero { a = color("red"), b: number | }\n'],
     ["a nested block", 'define hero {\n  box { a = color("red"), b: number }\n}\n'],
-    ["a word in a `style`", 'define style.mine { a = color("red"); blend: fade }\n'],
+    ["a word in a `style`", 'define style.span { a = color("red"); blend: fade }\n'],
     ["an `override`", 'define hero { a = 1 }\noverride hero { a = color("red"), b: number }\n'],
     ["a function", 'function make()\n  define hero { a = color("red"), b: number }\nend\n'],
     ["an unfinished type after a parenthesised key", 'define hero { a = color("red"), (max hp): number | }\n'],
@@ -606,7 +606,7 @@ describe("an annotation where a type does nothing (I-411)", () => {
     `${at} ${coded("type-in-untyped-definition", { kind, type: written })}`;
 
   test("each annotation in a `style` warns, at every depth, and none is checked", async () => {
-    const source = 'define style.big {\n  color: number = "red"\n  hover {\n    ...: Missing\n    size : string = 1\n  }\n}\n';
+    const source = 'define style.box {\n  color: number = "red"\n  hover {\n    ...: Missing\n    size : string = 1\n  }\n}\n';
     const reports = reportsOf(await compile(source));
     expect(reports.map(({ at, text }) => `${at} ${text}`)).toEqual([
       ignored("1:7-1:15", ": number"),
@@ -620,11 +620,11 @@ describe("an annotation where a type does nothing (I-411)", () => {
   });
 
   test.each(['"a" | "b"', "number", "number?"])("`color: %s` with no value in a `style` is told of the value alone, once", async (type) => {
-    expect(await problems(`define style.big {\n  color: ${type}\n}\n`)).toEqual([`1:7-1:8 ${COLON}`]);
+    expect(await problems(`define style.box {\n  color: ${type}\n}\n`)).toEqual([`1:7-1:8 ${COLON}`]);
   });
 
   test("a type error warning needs an annotation: a `style` without one is quiet", async () => {
-    expect(await problems('define style.big {\n  color = "red"\n}\n')).toEqual([]);
+    expect(await problems('define style.box {\n  color = "red"\n}\n')).toEqual([]);
   });
 
   test("the bodies of `layout` and `component` keep their own error", async () => {

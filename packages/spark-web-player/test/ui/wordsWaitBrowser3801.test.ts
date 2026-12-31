@@ -206,13 +206,14 @@ override style.main {
 
   test("text beside a picture in its own box that makes the box grow starts when the box has its size", async () => {
     const layouts = LAYOUTS.replace("content.said #kind=dialogue #clear { text }", "content.said #kind=dialogue #clear { text }\n    ribbon { image }");
-    const extra = `define style.ribbon {
-  position = "static"
-  width = "40px"
-}
-
-define style.ribbon.instance {
-  height = "60px"
+    const extra = `override style.main {
+  (>> ribbon) {
+    position = "static"
+    width = "40px"
+  }
+  (>> ribbon.instance) {
+    height = "60px"
+  }
 }`;
     const played = await play({ layouts, extra, line: `SAM: [[show ribbon mia]] ${SHORT}` }, { ms: 1200, latency: 60 });
     const told = tell(played);

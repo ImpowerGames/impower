@@ -9,7 +9,7 @@ import { getRenameEdits } from "../../src/utils/providers/getRenameEdits";
 const ROOT = "file:///proj/";
 const MAIN = `${ROOT}main.sd`;
 const NEWLINE = String.fromCharCode(10);
-const TEXT = ["define style.dialogue_text {", "  font_family = font.title", "}", ""].join(NEWLINE);
+const TEXT = ["define style.box {", "  font_family = font.title", "}", ""].join(NEWLINE);
 const FONTS = [
   `${ROOT}fonts/title.ttf`,
   `${ROOT}fonts/title@bold@italic.ttf`,

@@ -9,6 +9,7 @@ import {
   click,
   destroyed,
   fades,
+  fadesIn,
   finish,
   ids,
   letters,
@@ -52,7 +53,7 @@ const layouts = (text: string, ...layout: Record<string, unknown>[]) => ({ ...ca
 const branch = (swap = ""): string => `${NO_BOX}
 store shown = true
 
-${fades("badge")}
+${fadesIn("override style.main", "badge")}
 
 layout main {
   spot ${swap} {
@@ -79,7 +80,7 @@ function third()
   items = {3}
 end
 
-${fades("item")}
+${fadesIn("override style.main", "item")}
 
 layout main {
   spot ${swap} {
@@ -97,7 +98,8 @@ const NESTED = `define config.ui {
 
 store shown = true
 
-${fades("home", "settings", "first", "second", "badge")}
+${fades("home", "settings", "first", "second")}
+${fadesIn("define style.menu", "badge")}
 
 layout main {
   caption #clear { text }
@@ -135,7 +137,8 @@ const WITHIN = `define config.ui {
 
 store shown = true
 
-${fades("menu", "home", "settings", "other", "badge")}
+${fades("menu", "home", "settings", "other")}
+${fadesIn("define style.shell", "badge")}
 
 layout main {
   caption #clear { text }
@@ -172,7 +175,7 @@ layout other {
 const MATCH = `${NO_BOX}
 store place = "inside"
 
-${fades("lamp", "moon")}
+${fadesIn("override style.main", "lamp", "moon")}
 
 layout main {
   match place do
@@ -202,7 +205,7 @@ define image.BUNNY {
   src = "https://example.com/bunny.png"
 }
 
-${fades("actor")}
+${fadesIn("override style.stage", "actor")}
 
 replace layout stage {
   cast {
@@ -406,7 +409,7 @@ describe("what comes back while it is leaving turns round (#3805)", () => {
   });
 
   test.each(CASES)("$name that comes back with no motion of its own ends the old one", async ({ source, begin, goes, returns, standing }) => {
-    const still = source.replaceAll("  (@initial) { opacity = 0 }\n", "").replaceAll(`  transition = "opacity 0.3s"\n  (@hide) { opacity = 0 }`, `  (@hide) { opacity = 0, transition = "opacity 0.3s" }`);
+    const still = source.replaceAll(/^ +\(@initial\) \{ opacity = 0 \}\n/gm, "").replaceAll(/transition = "opacity 0\.3s"\n +\(@hide\) \{ opacity = 0 \}/g, `(@hide) { opacity = 0, transition = "opacity 0.3s" }`);
     expect(still).not.toBe(source);
     const h = await openStage(still);
     await begin(h);
@@ -623,7 +626,7 @@ describe("what comes back while it is leaving turns round (#3805)", () => {
   test("what still leaves inside a layout that is taken over ends with it, at every depth", async () => {
     const leaving = (h: UIHarness) => [...(h.game.module.ui as any).parts.timeline.retiring].map(({ element }: any) => element.id);
     for (const swap of ["", "#swap=wait"]) {
-      const h = await openStage(NESTED.replace("#swap=wait", swap) + fades("menu"));
+      const h = await openStage(NESTED.replace("#swap=wait", swap) + fades("menu").replace("define", "override"));
       const goTo = (text: string, ...to: string[]) => play(h, layouts(text, { control: "open", name: "menu", to }));
       await goTo("One.", "home", "second");
       await settle(h);
@@ -650,11 +653,11 @@ describe("what comes back while it is leaving turns round (#3805)", () => {
   });
 
   test.each([
-    ["had no transition", ["menu", "badge"]],
-    ["was gone first", ["menu", "home", "badge"]],
-  ])("what still leaves inside a layout that is taken over ends with it when the layout between them %s", async (_, moving) => {
+    ["had no transition", ["menu"], "define style.home"],
+    ["was gone first", ["menu", "home"], "override style.home"],
+  ])("what still leaves inside a layout that is taken over ends with it when the layout between them %s", async (_, moving, home_) => {
     const source = slotSource("")
-      .replace(fades("home", "settings"), `store shown = true\n\n${fades(...moving)}`)
+      .replace(fades("home", "settings"), `store shown = true\n\n${fades(...moving)}\n${fadesIn(home_, "badge")}`)
       .replace('text "Home"', 'text "Home"\n  if shown then\n    badge { text "!" }\n  end');
     const h = await openStage(source);
     await one(h);

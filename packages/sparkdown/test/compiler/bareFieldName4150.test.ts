@@ -147,7 +147,7 @@ describe("a list keeps its entries (I-4150)", () => {
   });
 
   test("a style, whose blocks take any name", () => {
-    expect(compile("define style.mine {\n  names {\n    easing\n    opacity\n  }\n}\n").reports.map(([, , message]) => message)).not.toContain(
+    expect(compile("define style.box {\n  names {\n    easing\n    opacity\n  }\n}\n").reports.map(([, , message]) => message)).not.toContain(
       missing("easing"),
     );
   });

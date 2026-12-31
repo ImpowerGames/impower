@@ -194,7 +194,7 @@ end
 
   test("`using` takes the place of a style's @show and @hide, and each `with` plays beside it", async () => {
     const h = createHarness(
-      `${MAINdefine style.inventory {
+      `${MAIN}define style.inventory {
   (>> bag) {
     opacity = 1
     (@initial) { opacity = 0 }

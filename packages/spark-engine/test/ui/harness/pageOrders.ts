@@ -1,6 +1,6 @@
 import { collectNodes } from "../../../src/game/modules/ui/reactive/reactiveRegions";
 import { LINES, SwapOrder, type SwapEvent } from "./swapOrders";
-import { fades } from "./swapStage";
+import { fadesIn } from "./swapStage";
 
 export const PAGE_EVENTS = [
   "a line",
@@ -64,9 +64,8 @@ define image.SAM {
 store mode = nil
 store open = false
 
-${fades("actor", "narrated", "draft")}
-
-define style.phone {
+${fadesIn("define style.phone", "actor", "narrated", "draft")}
+override style.phone {
   (>> bubble) {
     transition_property = "opacity, translate, layout"
     transition_duration = "0.38s"

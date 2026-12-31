@@ -150,21 +150,21 @@ const TARGETED: Record<string, string> = {
   "plain-action": "Just a line of action.\n\nAnother paragraph.\n",
 
   "struct-scalar-props":
-    "define style.panel {\n  position = \"absolute\"\n  font_size = \"3.4cqh\"\n}\n",
+    "define style.box {\n  position = \"absolute\"\n  font_size = \"3.4cqh\"\n}\n",
   "struct-scalar-dash-value":
-    "define style.panel {\n  margin = \"-3px\"\n  aspect_ratio = \"4/3\"\n}\n",
+    "define style.box {\n  margin = \"-3px\"\n  aspect_ratio = \"4/3\"\n}\n",
   "struct-object-headers":
     "define style.dialogue {\n  @screen_size(sm):\n    width = \"100%\"\n  > text:\n    color = \"black\"\n}\n",
   "struct-attr-selector-with-equals":
-    "define style.shadow {\n  > #image^=raffles_:\n    background_color = \"#E5323E\"\n}\n",
+    "define style.span {\n  > #image^=raffles_:\n    background_color = \"#E5323E\"\n}\n",
   "struct-bare-markers":
     "layout main {\n  portrait:\n    mask shadow_1\n    image\n}\n",
   "struct-array-items":
     "define style.list {\n  items:\n    - \"first\"\n    - \"second\"\n}\n",
   "struct-comment-line":
-    "define style.panel {\n  position = \"absolute\"\n  -- background_color = rgba(0,0,0,0.8)\n  font_size = \"3.4cqh\"\n}\n",
+    "define style.box {\n  position = \"absolute\"\n  -- background_color = rgba(0,0,0,0.8)\n  font_size = \"3.4cqh\"\n}\n",
   "struct-brace-quoted-selector":
-    "define style.panel {\n  (&[data-label=\"a b;{\"]) { color = \"red\" }\n  (&[data-label=\"x\" i], &.on) { color = \"blue\" }\n  (&[data-label='a;b']) { opacity = 0.5 }\n  (&[data-label='space ; { --'], &[data-kind=\"x\"]) = { opacity = 0.25 }\n}\n",
+    "define style.box {\n  (&[data-label=\"a b;{\"]) { color = \"red\" }\n  (&[data-label=\"x\" i], &.on) { color = \"blue\" }\n  (&[data-label='a;b']) { opacity = 0.5 }\n  (&[data-label='space ; { --'], &[data-kind=\"x\"]) = { opacity = 0.25 }\n}\n",
   "struct-brace-quoted-container":
     'define theme.t {\n  ("quoted key") { v = 1 }\n  ("other") = { w = 2 }\n  outer {\n    accents:,\n      v = 1\n  }\n}\n',
   "struct-brace-value-starts-with-comment-mark":

@@ -211,7 +211,7 @@ scene start
 end
 `;
     const missing = (ribbon: string) => reportsOf(text(ribbon)).filter((report) => isCoded(report, "style-image-holder"));
-    expect(missing("ribbon")).toEqual([coded("style-image-holder", { target: "panel ribbon" })]);
+    expect(missing("ribbon")).toEqual([coded("style-image-holder", { target: "menu panel ribbon" })]);
     expect(missing("ribbon { image }")).toEqual([]);
   });
 

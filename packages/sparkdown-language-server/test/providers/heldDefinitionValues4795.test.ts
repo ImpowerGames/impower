@@ -30,7 +30,7 @@ define weapon {
 define weapon.axe {
 }
 
-define style.plain {
+define style.box {
 }
 
 define animation.fade {
@@ -47,7 +47,7 @@ define hero {
   gear {
     main = weapon.axe
   }
-  look = style.plain
+  look = style.box
   squad: { weapon } = { weapon.axe }
 }
 

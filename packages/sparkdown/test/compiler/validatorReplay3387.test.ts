@@ -41,7 +41,7 @@ const SURFACE = [
   "define layer.lamp as item {",
   "}",
   "",
-  "define style.panel {",
+  "define style.box {",
   "  color = color.missing_color",
   "  text_align = sideways",
   "}",
@@ -75,6 +75,10 @@ const SURFACE = [
   "  (@showing(image)) { color = \"red\" }",
   "}",
   "",
+  "define style.clok {",
+  '  color = "red"',
+  "}",
+  "",
   "define layout.board {",
   "  panel = { text = 1 }",
   "}",
@@ -85,7 +89,7 @@ const SURFACE = [
   "define gem.ruby as lamp {",
   "}",
   "",
-  "define style.glint as swell {",
+  "define style.span as swell {",
   "}",
   "",
   "define filteredimage.loop_a {",
@@ -176,8 +180,8 @@ describe("replaying every evaluation against only what it read (#3387)", () => {
           fill: (_, read) => {
             for (const key of [
               ["config", "pace", "speed"],
-              ["style", "panel", "text_align"],
-              ["style", "panel", "color"],
+              ["style", "box", "text_align"],
+              ["style", "box", "color"],
               ["character", "raffles", "name"],
             ] as const) {
               read.get(EXPECTED_PROPERTY_VALUE, key);

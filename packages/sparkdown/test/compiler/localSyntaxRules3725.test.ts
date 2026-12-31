@@ -199,7 +199,7 @@ describe("migrated LocalSyntaxRule plugins (#3725)", () => {
 
   test("SPARKLE_PROP_SYNTAX validates nested define style in validations-only FastTier without poisoning picture-prop cache", () => {
     const defineBlock = [
-      "define style.nested_picture_3725 {",
+      "define style.box {",
       '  background_image = "portrait:happy"',
       '  image = "hero:smile"',
       "}",
@@ -235,7 +235,7 @@ describe("migrated LocalSyntaxRule plugins (#3725)", () => {
     }
     expect(symbolIds).toContain("image.hero:smile");
 
-    const placedSource = `define style.first_3725 {\n  color = "blue"\n}\n\n${defineBlock}\n`;
+    const placedSource = `define style.span {\n  color = "blue"\n}\n\n${defineBlock}\n`;
     const placedOutcomes = runRuleStandalone(SPARKLE_PROP_SYNTAX, placedSource, FACTS, true);
     expect(placedOutcomes.map((o) => o.message)).toContainEqual(
       coded("options-on-background-image"),
@@ -244,11 +244,11 @@ describe("migrated LocalSyntaxRule plugins (#3725)", () => {
 
   test("SELECTOR_SYNTAX reads placed NodeViews using root-relative offsets", () => {
     const source = [
-      "define style.first {",
+      "define style.box {",
       '  color = "blue"',
       "}",
       "",
-      "define style.second {",
+      "define style.span {",
       "  (@theme(dark)) {",
       '    color = "red"',
       "  }",

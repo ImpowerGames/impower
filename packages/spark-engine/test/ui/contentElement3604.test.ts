@@ -6,7 +6,7 @@ import type { OpenLayout } from "../../src/game/modules/ui/state/UIStateStore";
 import type { StreamEntry } from "../../src/game/modules/ui/types/StreamState";
 import { drawnInLayouts } from "./harness/drawnElements";
 import { clickToContinue, tick, typed } from "./harness/reactiveDrivers";
-import { atRest, destroyed, fades, finish, ids, letters, lineBatches, looks, NO_BOX, openStage, play, settle } from "./harness/swapStage";
+import { atRest, destroyed, fadesIn, finish, ids, letters, lineBatches, looks, NO_BOX, openStage, play, settle } from "./harness/swapStage";
 import { settle as settled, shownLine, storyWays } from "./harness/storyWays";
 import { compileUI, createHarness, flushMicrotasks, MAIN_URI } from "./harness/uiTestHarness";
 import { wire } from "./harness/wireMessages";
@@ -728,7 +728,7 @@ describe("the words of a line in an element with `#swap=wait` (I-3604, I-3802)",
   const swapping = (element: string) => `${NO_BOX}
 store shown = false
 
-${fades("badge", "plate")}
+${fadesIn("override style.main", "badge", "plate")}
 
 layout main {
   spot #swap=wait {

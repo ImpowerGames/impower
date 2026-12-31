@@ -273,7 +273,7 @@ describe("a line that Format Document leaves where it is (I-4296)", () => {
     ["one-line blocks in a function", ["function f(a)", "  if a > 1 then gold = 0 end", "  for i = 1, 2 do gold = i end", "  return function () return a end", "end"]],
     ["a function's one line above its `end`", ["function f(a) return a", "end"]],
     ["a comment on the line of a function's header", ["function f(a) -- why", "  gold = a", "  return a", "end"]],
-    ["a method without `function` on the line of its define's header", ["define style.lamp {toggle()", "  return 1", "end", "}"]],
+    ["a method without `function` on the line of its define's header", ["define style.span {toggle()", "  return 1", "end", "}"]],
     ["an `end` where a name belongs", ["function f()", "  local end = 1", "  return 1", "end"]],
     ["an `end` behind an `&`", scene("& if rich then", "  One.", "& end")],
     ["a table in script code", ["function f()", "  local t = {1,", "    2,", "  }", "  return t", "end"]],

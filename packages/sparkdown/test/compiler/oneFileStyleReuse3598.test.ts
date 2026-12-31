@@ -52,7 +52,7 @@ const results = (program: Program) => ({
 const cold = (session: ReturnType<typeof openProject>) =>
   results(openProject(session.texts.get(URI)!, session.texts.get(DEFINITIONS)).compile());
 
-const STYLES = ['const pic = "bg"', "", "define style.card {", "  image = pic", "}", "", "define style.other {", '  color = "red"', "}", ""];
+const STYLES = ['const pic = "bg"', "", "define style.card {", "  image = pic", "}", "", "define style.box {", '  color = "red"', "}", ""];
 const STORY = ["scene main", "  A CRASH of thunder.", "end", ""];
 
 describe("a story edit keeps the context base when no context statement changed (#3598)", () => {
@@ -97,7 +97,7 @@ describe("a story edit keeps the context base when no context statement changed 
   });
 
   test("a same-length edit between two context statements keeps the style record, as neither style changed", () => {
-    const session = openProject(['define style.first { color = "red" }', "local a = 1", 'define style.second { color = "blue" }', ""].join("\n"));
+    const session = openProject(['define style.span { color = "red" }', "local a = 1", 'define style.preformatted { color = "blue" }', ""].join("\n"));
     const first = session.compile();
     session.replace("local a = 1", "local b = 1");
     const edited = session.compile();

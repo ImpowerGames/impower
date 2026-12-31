@@ -41,11 +41,11 @@ const OTHER = Object.values(OTHER_NAME_NODES).flat() as string[];
 const AUTHORED = Object.keys(AUTHORED_NAME_NODES);
 
 const POSITIONS: Record<string, [string, string]> = {
-  SimpleSelectorFunction: ["define style.s {\n  (@screen-size(sm)) { opacity = 1 }\n}", "screen-size"],
-  AssignedQuotedStyleAttribute: ['define style.s {\n  (#my-prop="a") { opacity = 1 }\n}', "my-prop"],
-  AssignedUnquotedStyleAttribute: ["define style.s {\n  (#my-prop=1) { opacity = 1 }\n}", "my-prop"],
-  UnassignedStyleAttribute: ["define style.s {\n  (#my-prop) { opacity = 1 }\n}", "my-prop"],
-  SelectorAttribute: ["define style.s {\n  (@my-state) { opacity = 1 }\n}", "my-state"],
+  SimpleSelectorFunction: ["define style.box {\n  (@screen-size(sm)) { opacity = 1 }\n}", "screen-size"],
+  AssignedQuotedStyleAttribute: ['define style.box {\n  (#my-prop="a") { opacity = 1 }\n}', "my-prop"],
+  AssignedUnquotedStyleAttribute: ["define style.box {\n  (#my-prop=1) { opacity = 1 }\n}", "my-prop"],
+  UnassignedStyleAttribute: ["define style.box {\n  (#my-prop) { opacity = 1 }\n}", "my-prop"],
+  SelectorAttribute: ["define style.box {\n  (@my-state) { opacity = 1 }\n}", "my-state"],
   LuauHyphenatedKeyAssignment: ['define character.hero {\n  my-name = "H"\n}', "my-name"],
   LuauConfigHyphenatedKeyAssignment: ['define style.card {\n  text-color = "white"\n}', "text-color"],
   LuauDefineBlockAssignment: ["define character.hero {\n  my-block {\n    hp = 1\n  }\n}", "my-block"],
@@ -67,15 +67,15 @@ const KINDS: Record<string, [template: string, plain: string, hyphen: string]> =
   LuauSparkleHyphenatedName: ["layout hud {\n  column #NAME=16 {}\n}", "child-gap", "child-gap"],
   StyleAttributeName: ["layout hud {\n  column #NAME=16 {}\n}", "child_gap", "child-gap"],
   EventAttributeName: ["layout hud {\n  button @NAME=go {}\n}", "on_click", "on-click"],
-  SelectorStateName: ["define style.s {\n  (@NAME) { opacity = 1 }\n}", "my_state", "my-state"],
+  SelectorStateName: ["define style.box {\n  (@NAME) { opacity = 1 }\n}", "my_state", "my-state"],
   LuauSparkleClassName: ["layout hud {\n  column .NAME {}\n}", "my_class", "my-class"],
   LuauSparkleElementName: ["layout hud {\n  NAME {}\n}", "my_box", "my-box"],
   LuauSparkleEntryElementName: ["layout hud {\n  NAME {}\n}", "cast", "cast-list"],
   LuauSparkleSlotName: ["component card {\n  slot NAME\n}", "my_slot", "my-slot"],
   LuauSparkleSlotLayoutName: ["layout hud {\n  slot { NAME }\n}", "my_page", "my-page"],
-  CustomComponentName: ["define style.s {\n  (> NAME) { opacity = 1 }\n}", "my_el", "my-el"],
-  BuiltinComponentName: ["define style.s {\n  (> NAME) { opacity = 1 }\n}", "text", "-text"],
-  SelectorHyphenatedName: ["define style.s {\n  (> NAME) { opacity = 1 }\n}", "-my_el", "-my_el"],
+  CustomComponentName: ["define style.box {\n  (> NAME) { opacity = 1 }\n}", "my_el", "my-el"],
+  BuiltinComponentName: ["define style.box {\n  (> NAME) { opacity = 1 }\n}", "text", "-text"],
+  SelectorHyphenatedName: ["define style.box {\n  (> NAME) { opacity = 1 }\n}", "-my_el", "-my_el"],
 };
 
 describe("one rule reports a hyphen in every authored name (I-3308)", () => {
@@ -129,7 +129,7 @@ describe("one rule reports a hyphen in every authored name (I-3308)", () => {
     ["style default prop", "define style {\n  (#child-gap=16) { opacity = 1 }\n}", ["child-gap"]],
     ["style default state", "define style {\n  (@my-state) { opacity = 1 }\n}", ["my-state"]],
     ["animation default prop", "define animation {\n  (#my-prop=1) { opacity = 1 }\n}", ["my-prop"]],
-    ["style raw CSS pseudo-classes", "define style.s {\n  (> button:first-child) { opacity = 1 }\n  (:not(my-el)) { opacity = 1 }\n  (::part(my-part)) { opacity = 1 }\n}", []],
+    ["style raw CSS pseudo-classes", "define style.box {\n  (> button:first-child) { opacity = 1 }\n  (:not(my-el)) { opacity = 1 }\n  (::part(my-part)) { opacity = 1 }\n}", []],
     ["non-config define paren key", "define character.hero {\n  (my-key) { hp = 1 }\n  (#my-prop=1) { hp = 1 }\n}", []],
     ["component and layout bodies", "component card {\n  column #child-gap=16 .my-cls @on-click=go {\n    my-box {}\n  }\n}\nlayout hud {\n  column #row-gap=8 {\n    other-box {}\n  }\n}", ["child-gap", "my-cls", "on-click", "my-box", "row-gap", "other-box"]],
   ] as [string, string, string[]][]) {

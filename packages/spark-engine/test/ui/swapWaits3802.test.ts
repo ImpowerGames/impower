@@ -35,7 +35,7 @@ define style.main {
 }
 `;
 
-const STYLES = /^define style\.\w+ \{\n(?: {2}.*\n)*\}\n/gm;
+const STYLES = /^(?:define|override) style\.\w+ \{\n(?: {2}.*\n)*\}\n/gm;
 
 const speech = (character: string, picture: string, text: string) => ({
   speaker: { character },

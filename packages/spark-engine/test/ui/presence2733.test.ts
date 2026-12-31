@@ -973,7 +973,7 @@ define style.options {
 
     test("a text target in its body arrives with its line and leaves when the line moves on", async () => {
       const h = harness(`${NO_BOX}
-${FADING}
+${FADING.replace("style.main", "style.stage")}
 
 replace layout stage {
   content.said #kind=dialogue #clear { text }

@@ -21,7 +21,7 @@ const KIND = "define style { hover { color = 'blue', opacity = 1 } }";
 const KIND_NESTED = "define style { hover { active { color = 'blue', opacity = 1 }, opacity = 1 } }";
 const KIND_CONDITION = "define style { (@hovered) { color = 'blue', opacity = 1 } }";
 const KIND_CHILD = "define style { (> text) { color = 'blue', opacity = 1 } }";
-const GAP = "define style.card_like { gap = '1px' }";
+const GAP = "define style.box { gap = '1px' }";
 
 const sourceOf = (lines: readonly string[], scene: readonly string[] = SCENE) => [...lines, ...READ, ...scene].join("\n");
 
@@ -36,12 +36,12 @@ async function gameOf(source: string, connect = true) {
     (harness.snapshotFiltered("ui/create") as Struct[]).findLast(({ params }) => params?.name === sheet)?.["params"].content.styles ?? {};
   return {
     game,
-    published: (name = "card_like"): Struct => (buildDefinesContext(game.vm.defines()) as Struct)["style"][name],
-    looked: (name = "card_like"): Struct => (game.context as Struct)["style"][name],
-    drawn: (name = "card_like"): Struct => drawnSheet("style-styles")[name],
+    published: (name = "box"): Struct => (buildDefinesContext(game.vm.defines()) as Struct)["style"][name],
+    looked: (name = "box"): Struct => (game.context as Struct)["style"][name],
+    drawn: (name = "box"): Struct => drawnSheet("style-styles")[name],
     drawnBuiltin: (name: string): Struct => drawnSheet("style-builtins")[name],
-    sent: (name = "card_like"): Struct => game.styleOrigins.authored[name]!,
-    toDraw: (name = "card_like"): Struct => shownStyleOrigins(compiledStylesOf(game.program), declaredStylesOf(game.vm.defines())).authored[name]!,
+    sent: (name = "box"): Struct => game.styleOrigins.authored[name]!,
+    toDraw: (name = "box"): Struct => shownStyleOrigins(compiledStylesOf(game.program), declaredStylesOf(game.vm.defines())).authored[name]!,
     readIn: (...path: string[]): unknown => {
       const called = game.vm.callTracked("read", path.map((value) => ({ kind: "value", value })));
       if (!called.ok) throw new Error(`The story could not read ${path.join(".")}: ${JSON.stringify(called)}`);
@@ -62,22 +62,22 @@ const RED_OPAQUE = { color: "red", opacity: 1 };
 
 describe("a table given to a style is that very table wherever the style is read", () => {
   test.each<[string, string[], string[], Struct]>([
-    ["a state block of a `define`", [MINE, KIND, "define style.card_like { hover = mine }"], ["hover"], RED],
-    ["an `override`", [MINE, KIND, GAP, "override style.card_like { hover = mine }"], ["hover"], RED],
-    ["an `override` of a table with a table", [MINE, "store other = { color = 'green', opacity = 3 }", KIND, "define style.card_like { hover = other }", "override style.card_like { hover = mine }"], ["hover"], { color: "red", opacity: 3 }],
-    ["a `replace`", [MINE, KIND, "define style.card_like { hover { opacity = 0.5, border = '1px' } }", "replace style.card_like { hover = mine }"], ["hover"], RED],
-    ["a `define … as`", [MINE, KIND, "define style.base { gap = '1px' }", "define style.card_like as base { hover = mine }"], ["hover"], RED],
-    ["the result of a function", [KIND, "function make()", "  return { color = 'red' }", "end", "store mine = make()", "define style.card_like { hover = mine }"], ["hover"], RED],
-    ["another definition's block", [KIND, "define palette { warm { color = 'red' } }", "define style.card_like { hover = palette.warm }"], ["hover"], RED],
-    ["an empty table", ["store mine = {}", KIND, "define style.card_like { hover = mine }"], ["hover"], {}],
-    ["a condition", [MINE, KIND_CONDITION, "define style.card_like { (@hovered) = mine }"], ["@hovered"], RED],
-    ["a child block", [MINE, KIND_CHILD, "define style.card_like { (> text) = mine }"], ["> text"], RED],
-    ["a table inside the table", ["store mine = { active = { color = 'red' } }", KIND_NESTED, "define style.card_like { hover = mine }"], ["hover", "active"], RED],
-    ["a table in a block written in place", [MINE, KIND_NESTED, "define style.card_like { hover { active = mine } }"], ["hover", "active"], RED],
+    ["a state block of a `define`", [MINE, KIND, "define style.box { hover = mine }"], ["hover"], RED],
+    ["an `override`", [MINE, KIND, GAP, "override style.box { hover = mine }"], ["hover"], RED],
+    ["an `override` of a table with a table", [MINE, "store other = { color = 'green', opacity = 3 }", KIND, "define style.box { hover = other }", "override style.box { hover = mine }"], ["hover"], { color: "red", opacity: 3 }],
+    ["a `replace`", [MINE, KIND, "define style.box { hover { opacity = 0.5, border = '1px' } }", "replace style.box { hover = mine }"], ["hover"], RED],
+    ["a `define … as`", [MINE, KIND, "define style.base { gap = '1px' }", "define style.box as base { hover = mine }"], ["hover"], RED],
+    ["the result of a function", [KIND, "function make()", "  return { color = 'red' }", "end", "store mine = make()", "define style.box { hover = mine }"], ["hover"], RED],
+    ["another definition's block", [KIND, "define palette { warm { color = 'red' } }", "define style.box { hover = palette.warm }"], ["hover"], RED],
+    ["an empty table", ["store mine = {}", KIND, "define style.box { hover = mine }"], ["hover"], {}],
+    ["a condition", [MINE, KIND_CONDITION, "define style.box { (@hovered) = mine }"], ["@hovered"], RED],
+    ["a child block", [MINE, KIND_CHILD, "define style.box { (> text) = mine }"], ["> text"], RED],
+    ["a table inside the table", ["store mine = { active = { color = 'red' } }", KIND_NESTED, "define style.box { hover = mine }"], ["hover", "active"], RED],
+    ["a table in a block written in place", [MINE, KIND_NESTED, "define style.box { hover { active = mine } }"], ["hover", "active"], RED],
   ])("%s", async (_name, lines, path, table) => {
     const style = await gameWith(...lines);
     for (const field of ["color", "opacity", "border"]) {
-      expect(comparable(style.readIn("card_like", ...path, field)), `the story's ${field}`).toBe(comparable(table[field]));
+      expect(comparable(style.readIn("box", ...path, field)), `the story's ${field}`).toBe(comparable(table[field]));
     }
     expect(at(style.published(), path)).toEqual(table);
     expect(at(style.looked(), path)).toEqual(table);
@@ -85,9 +85,9 @@ describe("a table given to a style is that very table wherever the style is read
   });
 
   test("and the block around it keeps the kind's other fields", async () => {
-    const style = await gameWith(MINE, KIND_NESTED, "define style.card_like { hover { active = mine } }");
+    const style = await gameWith(MINE, KIND_NESTED, "define style.box { hover { active = mine } }");
     for (const read of [style.published, style.looked, style.drawn]) expect(read()["hover"]).toEqual({ opacity: 1, active: RED });
-    const whole = await gameWith("store mine = { active = { color = 'red' } }", KIND_NESTED, "define style.card_like { hover = mine }");
+    const whole = await gameWith("store mine = { active = { color = 'red' } }", KIND_NESTED, "define style.box { hover = mine }");
     for (const read of [whole.published, whole.looked, whole.drawn]) expect(read()["hover"]).toEqual({ active: RED });
   });
 
@@ -102,15 +102,15 @@ describe("a table given to a style is that very table wherever the style is read
 
 describe("a block written in place keeps the kind's other fields", () => {
   test.each<[string, string[], string[], Struct]>([
-    ["a state block", [TINT, KIND, "define style.card_like { hover { color = tint } }"], ["hover"], RED_OPAQUE],
-    ["an `override`", [TINT, KIND, GAP, "override style.card_like { hover { color = tint } }"], ["hover"], RED_OPAQUE],
-    ["a condition", [TINT, KIND_CONDITION, "define style.card_like { (@hovered) { color = tint } }"], ["@hovered"], RED_OPAQUE],
-    ["a child block", [TINT, KIND_CHILD, "define style.card_like { (> text) { color = tint } }"], ["> text"], RED_OPAQUE],
-    ["a block in a block", [TINT, KIND_NESTED, "define style.card_like { hover { active { color = tint } } }"], ["hover", "active"], RED_OPAQUE],
-    ["the style itself", [TINT, "define style { color = 'blue', opacity = 1 }", "define style.card_like { color = tint }"], [], RED_OPAQUE],
+    ["a state block", [TINT, KIND, "define style.box { hover { color = tint } }"], ["hover"], RED_OPAQUE],
+    ["an `override`", [TINT, KIND, GAP, "override style.box { hover { color = tint } }"], ["hover"], RED_OPAQUE],
+    ["a condition", [TINT, KIND_CONDITION, "define style.box { (@hovered) { color = tint } }"], ["@hovered"], RED_OPAQUE],
+    ["a child block", [TINT, KIND_CHILD, "define style.box { (> text) { color = tint } }"], ["> text"], RED_OPAQUE],
+    ["a block in a block", [TINT, KIND_NESTED, "define style.box { hover { active { color = tint } } }"], ["hover", "active"], RED_OPAQUE],
+    ["the style itself", [TINT, "define style { color = 'blue', opacity = 1 }", "define style.box { color = tint }"], [], RED_OPAQUE],
   ])("%s", async (_name, lines, path, block) => {
     const style = await gameWith(...lines);
-    for (const [field, value] of Object.entries(block)) expect(style.readIn("card_like", ...path, field)).toBe(value);
+    for (const [field, value] of Object.entries(block)) expect(style.readIn("box", ...path, field)).toBe(value);
     for (const read of [style.published, style.looked, style.drawn]) expect(fieldsOf(at(read(), path) as Struct)).toEqual(block);
   });
 });
@@ -142,7 +142,7 @@ describe("a style's own value is shown over the kind's, fixed or from the story"
       "store cold = 'blue'",
       "store wide = '2px'",
       `define style { ${ofKind} }`,
-      `define style.card_like { ${ofStyle} }`,
+      `define style.box { ${ofStyle} }`,
     );
     for (const read of [style.looked, style.drawn]) {
       const block = fieldsOf(at(read(), path) as Struct);
@@ -154,7 +154,7 @@ describe("a style's own value is shown over the kind's, fixed or from the story"
     const style = await gameWith(
       "store size = '40px'",
       "define style { (@screen_size(sm)) { text_size = '10px' }, gap = '2px' }",
-      "define style.card_like { text_size = size, (@screen_size(md)) { gap = size } }",
+      "define style.box { text_size = size, (@screen_size(md)) { gap = size } }",
     );
     const keys = Object.keys(fieldsOf(style.drawn()));
     expect(keys).toEqual(["gap", "text_size", "@screen_size(sm)", "@screen_size(md)"]);
@@ -164,15 +164,15 @@ describe("a style's own value is shown over the kind's, fixed or from the story"
     const screens = await gameWith(
       "store size = '40px'",
       "define style { (@screen_size(sm)) { text_size = '10px' }, gap = '2px' }",
-      "define style.card_like { text_size = size, (@screen_size(md)) { gap = '8px' } }",
+      "define style.box { text_size = size, (@screen_size(md)) { gap = '8px' } }",
     );
     expect(Object.keys(fieldsOf(screens.drawn()))).toEqual(["gap", "text_size", "@screen_size(sm)", "@screen_size(md)"]);
-    const states = await gameWith(TINT, "define style { (@hovered) { color = 'blue' } }", "define style.card_like { border_color = tint, (@focused) { color = 'green' } }");
+    const states = await gameWith(TINT, "define style { (@hovered) { color = 'blue' } }", "define style.box { border_color = tint, (@focused) { color = 'green' } }");
     expect(Object.keys(fieldsOf(states.drawn()))).toEqual(["border_color", "@hovered", "@focused"]);
     const nested = await gameWith(
       TINT,
       "define style { (@hovered) { (@focused) { color = 'blue' } } }",
-      "define style.card_like { (@hovered) { border_color = tint, (@pressed) { color = 'green' } } }",
+      "define style.box { (@hovered) { border_color = tint, (@pressed) { color = 'green' } } }",
     );
     expect(Object.keys(nested.drawn()["@hovered"])).toEqual(["border_color", "@focused", "@pressed"]);
   });
@@ -181,7 +181,7 @@ describe("a style's own value is shown over the kind's, fixed or from the story"
     const style = await gameWith(
       TINT,
       "define style { ['background-color'] = 'seagreen', ['--edge'] = 'blue', (@hovered) { ['background-color'] = 'navy' } }",
-      "define style.card_like { background_color = 'purple', __edge = 'red', (@hovered) { background_color = tint } }",
+      "define style.box { background_color = 'purple', __edge = 'red', (@hovered) { background_color = tint } }",
     );
     for (const read of [style.looked, style.drawn]) {
       expect(fieldsOf(read())).toEqual({ background_color: "purple", __edge: "red", "@hovered": { background_color: "red" } });
@@ -208,39 +208,39 @@ describe("a style written `as` another takes the values that the other reads fro
   const HOVERED = { color: "red", opacity: "1" };
 
   test.each<[string, string[], Struct]>([
-    ["with constants of its own", ["define style.card_like as base { gap = '2px', (@hovered) { opacity = 0.5 } }"], { color: "red", gap: "2px", "@hovered": { color: "red", opacity: "0.5" } }],
-    ["with nothing of its own", ["define style.card_like as base { }"], { color: "red", gap: "1px", "@hovered": HOVERED }],
-    ["with a value of its own over the parent's", ["define style.card_like as base { color = 'green' }"], { color: "green", gap: "1px", "@hovered": HOVERED }],
-    ["with a value from the story over a constant", ["define style.card_like as base { gap = tint }"], { color: "red", gap: "red", "@hovered": HOVERED }],
-    ["through a style between them", ["define style.card_like as middle { }", "define style.middle as base { gap = '3px' }"], { color: "red", gap: "3px", "@hovered": HOVERED }],
-    ["with the kind's values beneath", ["define style { color = 'blue', border = '2px' }", "define style.card_like as base { }"], { color: "red", gap: "1px", border: "2px", "@hovered": HOVERED }],
+    ["with constants of its own", ["define style.box as base { gap = '2px', (@hovered) { opacity = 0.5 } }"], { color: "red", gap: "2px", "@hovered": { color: "red", opacity: "0.5" } }],
+    ["with nothing of its own", ["define style.box as base { }"], { color: "red", gap: "1px", "@hovered": HOVERED }],
+    ["with a value of its own over the parent's", ["define style.box as base { color = 'green' }"], { color: "green", gap: "1px", "@hovered": HOVERED }],
+    ["with a value from the story over a constant", ["define style.box as base { gap = tint }"], { color: "red", gap: "red", "@hovered": HOVERED }],
+    ["through a style between them", ["define style.box as middle { }", "define style.middle as base { gap = '3px' }"], { color: "red", gap: "3px", "@hovered": HOVERED }],
+    ["with the kind's values beneath", ["define style { color = 'blue', border = '2px' }", "define style.box as base { }"], { color: "red", gap: "1px", border: "2px", "@hovered": HOVERED }],
   ])("%s", async (_name, lines, expected) => {
     const style = await gameWith(...PARENT, ...lines);
     for (const read of [style.looked, style.drawn]) expect(fieldsOf(read())).toEqual(expected);
   });
 
   test("the story reads them there too", async () => {
-    const style = await gameWith(...PARENT, "define style.card_like as base { gap = '2px' }");
-    expect(style.readIn("card_like", "color")).toBe("red");
-    expect(style.readIn("card_like", "@hovered", "color")).toBe("red");
+    const style = await gameWith(...PARENT, "define style.box as base { gap = '2px' }");
+    expect(style.readIn("box", "color")).toBe("red");
+    expect(style.readIn("box", "@hovered", "color")).toBe("red");
   });
 
   test("a built-in parent whose value an `override` reads from the story", async () => {
-    const style = await gameWith(TINT, "override style.button { text_color = tint }", "define style.card_like as button { gap = '2px' }");
+    const style = await gameWith(TINT, "override style.button { text_color = tint }", "define style.box as button { gap = '2px' }");
     const plain = await gameWith();
     expect(style.looked()).toMatchObject({ text_color: "red", gap: "2px", text_weight: "400" });
     expect(fieldsOf(style.drawn())).toEqual({ text_color: "red", gap: "2px" });
-    expect(fieldsOf(style.drawnBuiltin("card_like"))).toEqual(fieldsOf(plain.drawnBuiltin("button")));
+    expect(fieldsOf(style.drawnBuiltin("box"))).toEqual(fieldsOf(plain.drawnBuiltin("button")));
   });
 
   test("a parent whose values are all constants", async () => {
-    const style = await gameWith("define style.base { gap = '1px' }", "define style.card_like as base { color = 'red' }");
+    const style = await gameWith("define style.base { gap = '1px' }", "define style.box as base { color = 'red' }");
     for (const read of [style.looked, style.drawn]) expect(fieldsOf(read())).toEqual({ gap: "1px", color: "red" });
   });
 });
 
 describe("the style follows the story while the game runs", () => {
-  const TABLE = [MINE, KIND, "define style.card_like { hover = mine }"];
+  const TABLE = [MINE, KIND, "define style.box { hover = mine }"];
 
   test("after a write to the variable's table, to the kind and to the style, and after a load", async () => {
     const scene = [
@@ -250,20 +250,20 @@ describe("the style follows the story while the game runs", () => {
       "  Two.",
       "  & style.hover.opacity = 0.25",
       "  Three.",
-      "  & style.card_like.hover = { color = 'green' }",
+      "  & style.box.hover = { color = 'green' }",
       "  Four.",
       "end",
       "",
     ];
-    const source = sourceOf([...TABLE, "define style.other { hover { color = mine.color } }"], scene);
+    const source = sourceOf([...TABLE, "define style.span { hover { color = mine.color } }"], scene);
     const start = async () => {
       const style = await gameOf(source, false);
       const same = (table: Struct, ofKind: number) => {
-        for (const field of ["color", "opacity", "border"]) expect(comparable(style.readIn("card_like", "hover", field))).toBe(comparable(table[field]));
-        expect(style.readIn("other", "hover", "opacity")).toBe(ofKind);
+        for (const field of ["color", "opacity", "border"]) expect(comparable(style.readIn("box", "hover", field))).toBe(comparable(table[field]));
+        expect(style.readIn("span", "hover", "opacity")).toBe(ofKind);
         for (const read of [style.published, style.toDraw]) {
           expect(read()["hover"]).toEqual(table);
-          expect(read("other")["hover"]).toEqual({ color: "red", opacity: ofKind });
+          expect(read("span")["hover"]).toEqual({ color: "red", opacity: ofKind });
         }
       };
       return { vm: style.game.vm, same };
