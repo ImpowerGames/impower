@@ -357,11 +357,16 @@ export class CastChannel {
       if (written || !timeline.exitsWithin(elements)) {
         continue;
       }
-      timeline.dropExits((el) => elements.includes(el));
-      if (!exits) {
+      const drop = () => timeline.dropExits((el) => elements.includes(el));
+      const hide = () => this.apply(view, entry, { id: entry.id, kind: "image", target, image, view: { picture: true }, exits }, false, time);
+      if (exits) {
+        drop();
+        hide();
+      } else {
         view.timed.delete(target);
+        hide();
+        drop();
       }
-      this.apply(view, entry, { id: entry.id, kind: "image", target, image, view: { picture: true }, exits }, false, time);
     }
   }
 
