@@ -164,6 +164,16 @@ impl Story {
         tables.is_some_and(|tables| tables.namespaces.contains(&table))
     }
 
+    /// Whether `table` is one of those the library is read as, which never change.
+    pub(super) fn is_of_library(&self, table: TableId) -> bool {
+        let tables = self.library_tables.as_ref();
+        tables.is_some_and(|tables| {
+            tables.names == table
+                || tables.strings == Some(table)
+                || tables.namespaces.contains(&table)
+        })
+    }
+
     /// What the library holds under `name`, whose parts after a dot are each read from the table of the part before it, or nil where it holds nothing.
     pub(super) fn library_value(&mut self, name: StringId) -> Value {
         let mut value = Value::Table(self.library_table());
@@ -232,6 +242,7 @@ impl Story {
             | Value::VarPtr(_) => return own(self, key),
         };
         while let Some(reached) = name {
+            self.note_global(reached);
             let value = self.own_entry(table, Value::String(reached));
             if !value.is_nil() {
                 return Ok(Some((Value::String(reached), value)));

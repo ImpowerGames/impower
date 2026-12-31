@@ -7,7 +7,7 @@ use alloc::format;
 use alloc::string::{String, ToString};
 
 use super::Story;
-use super::call::raised_for_library;
+use super::call::{Caller, raised_for_library};
 use super::meta::Event;
 use crate::error::{Fault, Raised, Shown};
 use crate::heap::{Heap, NoMemory, StringId, TableId, UserdataId, readable};
@@ -57,11 +57,27 @@ impl Story {
     ///
     /// The fault that the value's `__tostring` raised, and [`Raised::TextResult`] when it returned neither a string nor a number, and Luau's memory error where there is no memory for the text. Where a library function asks for the text, an error of a `__tostring` that could not begin is one whose message a script reads alone.
     pub(crate) fn text_of(&mut self, host: &mut dyn Host, value: Value) -> Result<StringId, Fault> {
+        self.text_for(host, value, Caller::Metamethod)
+    }
+
+    /// Whether a `__tostring` says what `value` reads as.
+    pub(super) fn asks_for_text(&self, value: Value) -> bool {
+        self.metamethod(value, Event::ToString).is_some()
+    }
+
+    /// What `value` reads as in text, as [`Story::text_of`] gives it, where `caller` is what the VM calls a `__tostring` for.
+    pub(super) fn text_for(
+        &mut self,
+        host: &mut dyn Host,
+        value: Value,
+        caller: Caller,
+    ) -> Result<StringId, Fault> {
         let value = self.plain(value);
-        if let Some(handler) = self.metamethod(value, Event::ToString) {
+        if let Some(handler) = self.asked_metamethod(value, Event::ToString) {
             self.stack.extend([handler, value]);
             let for_library = self.is_called_by_library();
-            let returned = self.call_for_value(host, 1);
+            let returned = self.call_back(host, 1, caller);
+            let returned = returned.and_then(|()| self.pop_one());
             let returned = if for_library {
                 returned.map_err(raised_for_library)
             } else {
