@@ -4,6 +4,7 @@ import path from "node:path";
 import { fileURLToPath } from "node:url";
 import { CHECK_SCRATCH_NAME, SCRATCH_NAME, githubCacheDir, vscodeDataDir } from "../skills/drive-web-editor/scratch-locations.mjs";
 import { systemTemp } from "../skills/drive-web-editor/worktree-temp.mjs";
+import { CMDLET_PARAMETERS, COMMON_PARAMETERS } from "./powershell-parameters.mjs";
 import { copyOperation } from "./repository-copies.mjs";
 import { baseName, isShellCommandString, programBefore, readCommand } from "./typed-issue-hook.mjs";
 
@@ -49,26 +50,26 @@ const GIT_WRITERS = new Map([
   ["diff", { outputs: ["--output"] }],
   ["show", { outputs: ["--output"] }],
   ["log", { outputs: ["--output"] }],
-  ["init", { operands: "all", values: ["-b", "--initial-branch", "--template", "--object-format", "--ref-format"], outputs: ["--separate-git-dir"], here: [] }],
+  ["init", { operands: "all", directory: true, values: ["-b", "--initial-branch", "--template", "--object-format", "--ref-format"], outputs: ["--separate-git-dir"], here: [] }],
 ]);
 const GIT_VALUES = new Set(["-C", "-c", "--git-dir", "--work-tree", "--namespace", "--super-prefix", "--config-env", "--attr-source"]);
 const GH_DOWNLOAD = { outputs: ["-D", "--dir", "-O", "--output"], values: ["-n", "--name", "-p", "--pattern", "-R", "--repo", "-A", "--archive"], directory: true, here: [] };
 const POWERSHELL_WRITERS = new Map([
-  ["out-file", { targets: ["-filepath", "-path", "-literalpath"], position: 0 }],
+  ["out-file", { targets: ["-filepath", "-literalpath"], position: 0 }],
   ["set-content", { targets: ["-path", "-literalpath"], position: 0 }],
   ["add-content", { targets: ["-path", "-literalpath"], position: 0 }],
-  ["tee-object", { targets: ["-filepath", "-path", "-literalpath"], position: 0 }],
+  ["tee-object", { targets: ["-filepath", "-literalpath"], position: 0 }],
   ["new-item", { targets: ["-path"], position: 0, name: "-name" }],
   ["mkdir", { targets: ["-path"], position: 0, name: "-name" }],
   ["copy-item", { targets: ["-destination"], position: 1, directory: true }],
   ["move-item", { targets: ["-destination"], position: 1, directory: true }],
   ["export-csv", { targets: ["-path", "-literalpath"], position: 0 }],
   ["export-clixml", { targets: ["-path", "-literalpath"], position: 0 }],
-  ["start-transcript", { targets: ["-path", "-literalpath", "-outputdirectory"], position: 0 }],
+  ["start-transcript", { targets: ["-path", "-literalpath", "-outputdirectory"], position: 0, directory: true }],
   ["compress-archive", { targets: ["-destinationpath"], position: 1 }],
   ["expand-archive", { targets: ["-destinationpath"], position: 1, directory: true }],
-  ["invoke-webrequest", { targets: ["-outfile"] }],
-  ["invoke-restmethod", { targets: ["-outfile"] }],
+  ["invoke-webrequest", { targets: ["-outfile"], directory: true }],
+  ["invoke-restmethod", { targets: ["-outfile"], directory: true }],
   ["start-process", { targets: ["-redirectstandardoutput", "-redirectstandarderror"] }],
 ]);
 const POWERSHELL_ALIASES = new Map([
@@ -76,8 +77,7 @@ const POWERSHELL_ALIASES = new Map([
   ["cp", "copy-item"], ["copy", "copy-item"], ["cpi", "copy-item"], ["mv", "move-item"], ["move", "move-item"], ["mi", "move-item"],
   ["epcsv", "export-csv"], ["iwr", "invoke-webrequest"], ["irm", "invoke-restmethod"], ["saps", "start-process"], ["start", "start-process"],
 ]);
-const POWERSHELL_SWITCHES = ["-append", "-confirm", "-container", "-debug", "-disablekeepalive", "-force", "-loaduserprofile", "-noclobber", "-nonewline", "-nonewwindow", "-notypeinformation", "-passthru", "-recurse", "-resolve", "-update", "-usebasicparsing", "-useculture", "-usedefaultcredentials", "-usenewenvironment", "-usetransaction", "-verbose", "-wait", "-whatif"];
-const POWERSHELL_PARAMETERS = new Map([["-lp", "-literalpath"], ["-pspath", "-literalpath"], ["-rso", "-redirectstandardoutput"], ["-rse", "-redirectstandarderror"]]);
+const PARAMETERS = new Map([...CMDLET_PARAMETERS].map(([cmdlet, row]) => [cmdlet, `${row} ${COMMON_PARAMETERS}`.split(" ").map((entry) => ({ names: entry.replace("?", "").split("/"), isSwitch: entry.endsWith("?") }))]));
 const LOCATION = new Set(["cd", "chdir", "sl", "pushd", "set-location", "push-location"]);
 const DECLARATIONS = new Set(["export", "declare", "local", "readonly", "typeset"]);
 const SCRIPT_RUNNER = /^(?:node|python[\d.]*|py|deno|bun|tsx|ts-node|perl|ruby)$/;
@@ -302,17 +302,26 @@ function ghTargets(args) {
   return copyTargets("gh", args);
 }
 
-function powershellTargets(args, spec) {
+function parameterOf(cmdlet, given, targets) {
+  const all = PARAMETERS.get(cmdlet) ?? [];
+  const exact = all.find(({ names }) => names.includes(given));
+  if (exact) return exact;
+  const matches = all.filter(({ names }) => names.some((name) => name.startsWith(given)));
+  return matches.find(({ names }) => targets.includes(`-${names[0]}`)) ?? matches.find(({ isSwitch }) => !isSwitch) ?? matches[0] ?? { names: [given], isSwitch: false };
+}
+
+function powershellTargets(cmdlet, args, spec) {
   const positional = [], found = [];
   let name = null, sourced = 0;
   for (let at = 0; at < args.length; at++) {
     const { text, raw, quoted } = args[at];
     if (quoted && !raw.startsWith("-") || !/^-[A-Za-z]/.test(text)) { positional.push(raw); continue; }
-    const colon = text.indexOf(":"), given = (colon < 0 ? text : text.slice(0, colon)).toLowerCase(), flag = POWERSHELL_PARAMETERS.get(given) ?? given;
-    if (flag.length > 3 && POWERSHELL_SWITCHES.some((name) => name.startsWith(flag))) continue;
+    const colon = text.indexOf(":"), given = (colon < 0 ? text.slice(1) : text.slice(1, colon)).toLowerCase();
+    const { names, isSwitch } = parameterOf(cmdlet, given, spec.targets), flag = `-${names[0]}`;
+    if (isSwitch) continue;
     const value = colon < 0 ? args[++at]?.raw : raw.slice(raw.indexOf(":") + 1);
-    if (flag.length > 2 && spec.targets.some((target) => target.startsWith(flag))) found.push(value);
-    else if (spec.name && flag === spec.name) name = value;
+    if (spec.targets.includes(flag)) found.push(value);
+    else if (flag === spec.name) name = value;
     else if (/^-(?:path|literalpath)$/.test(flag)) sourced = 1;
   }
   const position = spec.position - (spec.position ? sourced : 0);
@@ -416,7 +425,7 @@ function runnerTargets(program, args, tool, { shell, vars, dir }) {
     if (inline || (!script && CODE_FLAG.test(text) && args[at + 1])) {
       script = true;
       const code = inline ? raw.slice(raw.indexOf("=") + 1) : args[++at].raw;
-      found.push(...codeTargets(expand(code, shell, vars)).map((literal) => ({ literal })));
+      found.push(...codeTargets(expand(code, shell, vars)).map((literal) => ({ literal, directory: /[\\/]$/.test(literal) })));
       continue;
     }
     if (!script && RUNNER_VALUES.has(text)) { at++; continue; }
@@ -427,7 +436,7 @@ function runnerTargets(program, args, tool, { shell, vars, dir }) {
     if (!/^(?:[\\/]|[A-Za-z]:[\\/])/.test(value)) continue;
     const target = locate(value, dir);
     const output = OUTPUT_FLAG.test(flag ?? (args[at - 1]?.text ?? ""));
-    if (output || (!value.includes(UNKNOWN) && !fs.existsSync(target))) found.push({ literal: value });
+    if (output || (!value.includes(UNKNOWN) && !fs.existsSync(target))) found.push({ literal: value, directory: output });
   }
   return found;
 }
@@ -560,9 +569,9 @@ function inspect(text, shell, state, depth) {
       if (reason) return reason;
     }
     let found = [];
-    const spec = shell === "powershell" ? POWERSHELL_WRITERS.get(POWERSHELL_ALIASES.get(name) ?? name) : null;
+    const cmdlet = POWERSHELL_ALIASES.get(name) ?? name, spec = shell === "powershell" ? POWERSHELL_WRITERS.get(cmdlet) : null;
     if (spec) {
-      found = powershellTargets(args, spec);
+      found = powershellTargets(cmdlet, args, spec);
     } else if (BASH_WRITERS.has(name)) found = bashTargets(args, BASH_WRITERS.get(name));
     else if (name === "mktemp") found = mktempTargets(args);
     else if (name === "tar") found = tarTargets(args);
