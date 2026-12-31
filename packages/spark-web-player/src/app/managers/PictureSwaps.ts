@@ -46,6 +46,9 @@ const meetsNothing = (animation: Animation, leaves: boolean): boolean => {
   return opacity !== undefined && Number(opacity) === 0;
 };
 
+const fadesIn = (element: Element): boolean =>
+  (element.getAnimations?.() ?? []).some((animation) => fades(animation) && meetsNothing(animation, false));
+
 const shows = (element: Element): boolean =>
   element.checkVisibility?.({ opacityProperty: true, visibilityProperty: true }) ||
   (element.ownerDocument.defaultView?.getComputedStyle(element).display === "contents" && Array.from(element.children).some(shows));
@@ -156,7 +159,7 @@ export class PictureSwaps {
     const parents = new Set<Element>();
     for (const element of this._placed) {
       const parent = element.parentElement;
-      if (parent?.isConnected && !parents.has(parent) && !this._placed.has(parent) && shows(element)) {
+      if (parent?.isConnected && !parents.has(parent) && !this._placed.has(parent) && shows(element) && !fadesIn(element)) {
         parents.add(parent);
       }
     }
