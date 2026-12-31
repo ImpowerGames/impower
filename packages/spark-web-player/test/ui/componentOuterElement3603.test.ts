@@ -113,7 +113,7 @@ layout main {
 
 component row_of(item) {
   for item in {"p", "q"} do
-    box.cell { text "{item}" }
+    box.cell_look { text "{item}" }
   end
 }
 

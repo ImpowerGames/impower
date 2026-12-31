@@ -227,7 +227,7 @@ describe("LocalBindings · a use's root resolves to the binding in scope (I-1969
 
   test("a const in an event handler binds inside the handler", () => {
     const { bindingOf, offset } = bindingsOf(
-      'layout form {\n  button "Go" @click={ const settings = 1 print(settings) }\n}\n',
+      'layout sheet {\n  button "Go" @click={ const settings = 1 print(settings) }\n}\n',
     );
     expect(bindingOf("settings", 2)).toBe(offset("settings", 1));
   });
@@ -252,7 +252,7 @@ describe("LocalBindings · a use's root resolves to the binding in scope (I-1969
 
   test("an event handler's implicit event parameter binds inside the handler only", () => {
     const { bindingOf, offset } = bindingsOf(
-      'layout form {\n  button "Go" @click={ x = event.value }\n  button "Save" @click=print(event)\n}\nscene s\n  {event}\nend\n',
+      'layout sheet {\n  button "Go" @click={ x = event.value }\n  button "Save" @click=print(event)\n}\nscene s\n  {event}\nend\n',
     );
     expect(bindingOf("event", 1)).toBe(offset("{ x = event"));
     expect(bindingOf("event", 2)).not.toBeNull();

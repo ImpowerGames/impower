@@ -77,7 +77,7 @@ describe("a Sparkle handler's closure reports every error Luau reports for its b
   });
 
   const closure = (body: string) =>
-    `store a, g, x = 0, 0, 0\nlayout form {\n  button "Go" @click={\n    ${body}\n  }\n}\n`;
+    `store a, g, x = 0, 0, 0\nlayout desk {\n  button "Go" @click={\n    ${body}\n  }\n}\n`;
   const LAYOUT_OPEN =
     `1:0-1:13 ${coded("unclosed-element-body", { keyword: "layout" })}`;
   const HANDLER_OPEN = "2:21-2:22 This handler is missing its closing `}`.";

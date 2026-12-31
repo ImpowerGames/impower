@@ -250,6 +250,10 @@ export default class AnimationPlayer {
     return instance;
   }
 
+  get animations(): Animation[] {
+    return this._instances.map((instance) => instance.animation);
+  }
+
   animationsOn(element: Element): Animation[] {
     return this._instances
       .filter((instance) => instance.element === element)

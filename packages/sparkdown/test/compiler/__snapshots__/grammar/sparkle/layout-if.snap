@@ -3,10 +3,13 @@ sparkdown [0..186]
  │   ├─ LuauLayout_begin [0..7]
  │   │   ├─ LuauLayout_begin_c1 0
  │   │   │   └─ OptionalWhitespace 0
- │   │   ├─ LuauLayout_begin_c2 [0..6]
+ │   │   ├─ LuauLayout_begin_c2 0
+ │   │   ├─ LuauLayout_begin_c3 0
+ │   │   ├─ LuauLayout_begin_c4 [0..6]
  │   │   │   └─ LuauLayoutKeyword [0..6]: "layout"
- │   │   └─ LuauLayout_begin_c3 [6..7]
- │   │       └─ OptionalWhitespace [6..7]: " "
+ │   │   ├─ LuauLayout_begin_c5 [6..7]
+ │   │   │   └─ OptionalWhitespace [6..7]: " "
+ │   │   └─ LuauLayout_begin_c6 7
  │   ├─ LuauLayout_content [7..185]
  │   │   ├─ LuauLayoutNameHeader [7..11]
  │   │   │   ├─ LuauLayoutNameHeader_begin [7..10]
@@ -25,7 +28,7 @@ sparkdown [0..186]
  │   │       │   ├─ LuauSparkleElement [15..183]
  │   │       │   │   ├─ LuauSparkleElement_begin [15..20]
  │   │       │   │   │   └─ LuauSparkleElement_begin_c1 [15..20]
- │   │       │   │   │       └─ LuauSparkleElementName [15..20]: "stage"
+ │   │       │   │   │       └─ LuauSparkleElementName [15..20]: "board"
  │   │       │   │   ├─ LuauSparkleElement_content [20..183]
  │   │       │   │   │   ├─ LuauSparkleElementAssign [20..21]
  │   │       │   │   │   │   └─ LuauSparkleElementAssign_c1 [20..21]

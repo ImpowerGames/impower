@@ -6,11 +6,10 @@ import { fileURLToPath } from "node:url";
 import { readJson } from "../../scripts/review-job-store.mjs";
 import { mainCheckout } from "../../scripts/review-job-root.mjs";
 import { scratchRecordsIn, ticketOfFolder } from "../../scripts/writer-job-root.mjs";
-import { behindLink, linkGuard, liveDeps, removeJobDir, unrecognisedDirs } from "../clean-worktrees/clean-worktrees.mjs";
-import { systemTemp } from "../drive-web-editor/worktree-temp.mjs";
+import { behindLink, foldersLeftIn, linkGuard, liveDeps, removeJobDir } from "../clean-worktrees/clean-worktrees.mjs";
 import { readRecord, updateRecord, pointerFile, acquire, branchTicket, coordinatorMerges, parseCriteria, acceptanceHash, verificationGaps, closedBeforeRun, finishedContainers, withDeliveries, deliveryText, deliveryIdentities, writerKnownEnded, HISTORY, takeSnapshot, readIssueScope, snapshotScope, githubClient, repositoriesOf, closingIn, prRef, qualifyPrs, completingTickets, filedActions, requestMet, mainVerdict, failedJobsOf, MAIN_BRANCH, observeWriterMachine, readWriterDefaults } from "./issue-run.mjs";
 import { assertLiveWatch, endWatch } from "./watch-liveness.mjs";
-import { cleanRecordFolder, cleanRun, keptReport } from "./run-cleanup.mjs";
+import { cleanRecordFolder, cleanRun, keptReport, sweepLeftovers } from "./run-cleanup.mjs";
 import { emptyRecordFolder, recordFolderProblem, within } from "../clean-worktrees/record-folder.mjs";
 import { intent, outcome, ensureSaved, autoCheckpoint, operationText, landing, landingText, fetchState, stateBranch, archiveRun, RETIRING } from "./checkpoint.mjs";
 import { approvalOf, approverLogin, readApproval } from "../review-pr/approval.mjs";
@@ -687,10 +686,7 @@ const OPEN_STATES = new Set(["intent", "uncertain"]);
 
 const NEXT_FOR_LEFT = "Remove each folder this run made (a registered worktree through clean-worktrees --remove) or name it in the final report";
 
-function foldersLeftIn(scratch, own, deps) {
-  if (scratch === path.dirname(scratch) || within(systemTemp(), scratch)) throw new Error("it is not a session's scratch directory");
-  return unrecognisedDirs(scratch, deps, (error) => { throw error; }).filter((dir) => !within(own, dir) && !within(dir, own));
-}
+const foldersBeside = (scratch, own, deps) => foldersLeftIn(scratch, deps).filter((dir) => !within(own, dir) && !within(dir, own));
 
 function recordedScratches(file, ticket, at, deps) {
   const root = path.dirname(ticket);
@@ -725,14 +721,14 @@ export function leftInScratch(file, deps = liveDeps) {
       const folders = scratch.flatMap((dir) => {
         const link = behindLink(dir, at, deps);
         if (link) throw new Error(link);
-        return foldersLeftIn(dir, folder, deps);
+        return foldersBeside(dir, folder, deps);
       });
       return { scratch, folders, ...(folders.length && { next: NEXT_FOR_LEFT }) };
     } catch (error) { return { scratch, folders: null, reason: `the scratch directories this run's sessions recorded could not be checked: ${error.message}; list them by hand` }; }
   }
   const scratch = [parent, path.dirname(parent)].find((dir) => path.basename(dir) === "scratchpad") ?? parent;
   try {
-    const folders = foldersLeftIn(scratch, folder, deps);
+    const folders = foldersBeside(scratch, folder, deps);
     return { scratch, folders, ...(folders.length && { next: NEXT_FOR_LEFT }) };
   } catch (error) { return { scratch, folders: null, reason: `the run's scratch directory could not be checked: ${error.message}; list it by hand` }; }
 }
@@ -848,8 +844,9 @@ export async function finishRun(file, { coordinator, expectRevision, evidence, s
   const retired = retireRun(file, { coordinator, expectRevision: readRecord(file).revision, evidence, snapshot, save, archive, left: kept.length ? { kept, keep } : null });
   const folder = await cleanRecordFolder(file, { record, kept, ...cleanup });
   const stays = [...kept, ...folder.kept];
+  const leftovers = await sweepLeftovers(file, { record, kept: stays, ...cleanup });
   const { reason: _, ...result } = retired;
-  return { ...result, removed: folder.removed, ...(folder.reason && { reason: folder.reason }), ...(watch.length && { watchStopped: watch }), cleaned, kept: stays, ...(keep && kept.length && { keep }), report: keptReport(stays) };
+  return { ...result, removed: folder.removed, ...(folder.reason && { reason: folder.reason }), ...(watch.length && { watchStopped: watch }), cleaned, kept: stays, leftovers, ...(keep && kept.length && { keep }), report: keptReport(stays) };
 }
 
 export const GITHUB_REFUSAL = /GraphQL:|HTTP 4[0-9][0-9]/;

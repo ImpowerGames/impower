@@ -183,7 +183,7 @@ const bothHold = (style: object) => [JSON.stringify(style), JSON.stringify(style
 
 describe("a reference replaces an inherited picture as a quoted name does (I-4767)", () => {
   const spellings: [string, (name: string) => string][] = [
-    ["a quoted name", (name) => `"${name}"`],
+    ["the name in quotes", (name) => `"${name}"`],
     ["a reference", (name) => `image.${name}`],
   ];
   const pictures = ["paper", "ui_box:shape.dialogue"];

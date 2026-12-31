@@ -47,7 +47,7 @@ describe.each([
     { name: "inside closed single-quoted content glued to the name", body: `row { text'a; te|' }`, omits: ["text", "row"] },
     { name: "inside unclosed single-quoted content", body: `row { text 'a; te| }`, omits: ["text", "row"] },
     { name: "inside unclosed single-quoted content glued to the name", body: `row { text'a; te| }`, omits: ["text", "row"] },
-    { name: "inside unclosed single-quoted content after a class", body: `row { text.title'a; te| }`, omits: ["text", "row"] },
+    { name: "inside unclosed single-quoted content after a class", body: `row { text.heading_text'a; te| }`, omits: ["text", "row"] },
     { name: "inside a closed single-quoted attribute", body: `row { text #label='a; te|' }`, omits: ["text", "row"] },
     { name: "inside an unclosed single-quoted attribute", body: `row { text #label='a; te| }`, omits: ["text", "row"] },
     { name: "inside unclosed double-quoted content", body: `row { text "a; te| }`, omits: ["text", "row"] },

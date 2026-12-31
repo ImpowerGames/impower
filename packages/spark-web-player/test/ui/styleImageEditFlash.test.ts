@@ -15,7 +15,7 @@ const source = (text: string, clear = false) => `define character.hero {
   name = "HERO"
 }
 
-layout card {
+layout tile {
   box${clear ? " #clear" : ""} {
     image
   }
@@ -31,7 +31,7 @@ define style.box {
 }
 
 scene start
-  [[open card]]
+  [[open tile]]
 
   HERO:
     ${text}
@@ -115,7 +115,7 @@ async function playLines(lines: string, files: Record<string, unknown>[], onBeat
 
 test("in play, a style-drawn #clear box keeps its picture across advanced lines", async () => {
   const lines = source("First line.", true).replace(
-    "  [[open card]]\n\n  HERO:\n    First line.\n",
+    "  [[open tile]]\n\n  HERO:\n    First line.\n",
     "  HERO: First line.\n  HERO: Second line.\n  HERO: Third line.\n",
   );
   const seen: number[] = [];
@@ -141,7 +141,7 @@ test("in play, a style-drawn #clear box keeps its picture across advanced lines"
 
 test("in play, a #clear box's line picture is emptied on the next line and its style picture comes back", async () => {
   const lines = source("First line.", true).replace(
-    "  [[open card]]\n\n  HERO:\n    First line.\n",
+    "  [[open tile]]\n\n  HERO:\n    First line.\n",
     "  HERO: First line.\n  [[show box portrait]]\n  HERO: Second line.\n  HERO: Third line.\n",
   );
   const observed: string[] = [];
@@ -175,7 +175,7 @@ const JUMPS = `define character.hero {
   name = "HERO"
 }
 
-layout card {
+layout tile {
   box {
     image
   }
@@ -191,7 +191,7 @@ define style.box {
 }
 
 scene start
-  [[open card]]
+  [[open tile]]
 
   HERO:
     Line one with the style picture.
@@ -222,7 +222,7 @@ const AFTER_LINE_PICTURE = (third: string, fourth: string) => `define character.
   name = "HERO"
 }
 
-layout card {
+layout tile {
   box #clear {
     image
   }
@@ -238,7 +238,7 @@ define style.box {
 }
 
 scene start
-  [[open card]]
+  [[open tile]]
 
   HERO:
     Line one.
@@ -380,7 +380,7 @@ const HIDDEN = (lines: string) => `define character.hero {
   name = "HERO"
 }
 
-layout card {
+layout tile {
   box {
     image
   }
@@ -396,7 +396,7 @@ define style.box {
 }
 
 scene start
-  [[open card]]
+  [[open tile]]
 ${lines}end
 `;
 
@@ -490,7 +490,7 @@ test("boxes of a layout opened after a line picture was shown while it was close
   name = "HERO"
 }
 
-layout card {
+layout tile {
   box #clear {
     image
   }
@@ -509,7 +509,7 @@ scene start
   HERO:
     Line two.
 
-  [[open card]]
+  [[open tile]]
 
   HERO:
     Line three.

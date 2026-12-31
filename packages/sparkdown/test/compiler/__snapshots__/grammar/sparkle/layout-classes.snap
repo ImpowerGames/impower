@@ -3,10 +3,13 @@ sparkdown [0..161]
  │   ├─ LuauLayout_begin [0..7]
  │   │   ├─ LuauLayout_begin_c1 0
  │   │   │   └─ OptionalWhitespace 0
- │   │   ├─ LuauLayout_begin_c2 [0..6]
+ │   │   ├─ LuauLayout_begin_c2 0
+ │   │   ├─ LuauLayout_begin_c3 0
+ │   │   ├─ LuauLayout_begin_c4 [0..6]
  │   │   │   └─ LuauLayoutKeyword [0..6]: "layout"
- │   │   └─ LuauLayout_begin_c3 [6..7]
- │   │       └─ OptionalWhitespace [6..7]: " "
+ │   │   ├─ LuauLayout_begin_c5 [6..7]
+ │   │   │   └─ OptionalWhitespace [6..7]: " "
+ │   │   └─ LuauLayout_begin_c6 7
  │   ├─ LuauLayout_content [7..160]
  │   │   ├─ LuauLayoutNameHeader [7..12]
  │   │   │   ├─ LuauLayoutNameHeader_begin [7..11]
@@ -25,7 +28,7 @@ sparkdown [0..161]
  │   │       │   ├─ LuauSparkleElement [16..158]
  │   │       │   │   ├─ LuauSparkleElement_begin [16..21]
  │   │       │   │   │   └─ LuauSparkleElement_begin_c1 [16..21]
- │   │       │   │   │       └─ LuauSparkleElementName [16..21]: "stage"
+ │   │       │   │   │       └─ LuauSparkleElementName [16..21]: "board"
  │   │       │   │   ├─ LuauSparkleElement_content [21..158]
  │   │       │   │   │   ├─ LuauSparkleElementAssign [21..22]
  │   │       │   │   │   │   └─ LuauSparkleElementAssign_c1 [21..22]
@@ -63,7 +66,7 @@ sparkdown [0..161]
  │   │       │   │   │       │   │   │           │   ├─ LuauSparkleElementClass_c1 [50..51]
  │   │       │   │   │       │   │   │           │   │   └─ LuauSparkleClassDot [50..51]: "."
  │   │       │   │   │       │   │   │           │   └─ LuauSparkleElementClass_c2 [51..56]
- │   │       │   │   │       │   │   │           │       └─ LuauSparkleClassName [51..56]: "title"
+ │   │       │   │   │       │   │   │           │       └─ LuauSparkleClassName [51..56]: "brand"
  │   │       │   │   │       │   │   │           ├─ RequiredWhitespace [56..57]: " "
  │   │       │   │   │       │   │   │           └─ LuauElementContentStringPlain [57..68]
  │   │       │   │   │       │   │   │               ├─ LuauElementContentStringPlain_c1 [57..58]
@@ -115,9 +118,9 @@ sparkdown [0..161]
  │   │       │   │   │       │   │   │               │   └─ EventAttributeOperator [94..95]: "@"
  │   │       │   │   │       │   │   │               ├─ LuauSparkleEventAttribute_c2 [95..100]
  │   │       │   │   │       │   │   │               │   └─ EventAttributeName [95..100]: "click"
- │   │       │   │   │       │   │   │               ├─ LuauSparkleEventAttribute_c4 [100..101]
+ │   │       │   │   │       │   │   │               ├─ LuauSparkleEventAttribute_c3 [100..101]
  │   │       │   │   │       │   │   │               │   └─ EqualOperator [100..101]: "="
- │   │       │   │   │       │   │   │               └─ LuauSparkleEventAttribute_c6 [101..109]
+ │   │       │   │   │       │   │   │               └─ LuauSparkleEventAttribute_c4 [101..109]
  │   │       │   │   │       │   │   │                   └─ LuauSparkleEventHandler [101..109]
  │   │       │   │   │       │   │   │                       └─ LuauSparkleEventHandler_c1 [101..109]
  │   │       │   │   │       │   │   │                           └─ LuauSparkleEventHandlerName [101..109]: "use_item"

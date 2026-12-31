@@ -9,10 +9,10 @@
 use alloc::format;
 use alloc::string::{String, ToString};
 
+use spark_vm::heap::Buffer;
 use spark_vm::native::{NativeContext, NativeFault};
 use spark_vm::value::Value;
 
-use super::buffer::Buffer;
 use super::pattern::ESCAPE;
 use super::{give, raised, take_string};
 use crate::arguments;
@@ -39,7 +39,7 @@ pub(super) fn format(context: &mut NativeContext<'_>) -> Result<usize, NativeFau
         let text = context.text(context.value(argument))?;
         writing.add_text(context, text)?;
     }
-    Ok(give(context, writing.written.bytes()))
+    give(context, writing.written.bytes())
 }
 
 /// The place of the format among the arguments.
@@ -94,7 +94,7 @@ impl Writing {
 
     /// Adds the string `text`.
     fn add_text(&mut self, context: &NativeContext<'_>, text: Value) -> Result<(), NativeFault> {
-        self.written.add(context.bytes(text).unwrap_or_default())
+        Ok(self.written.add(context.bytes(text).unwrap_or_default())?)
     }
 }
 
@@ -209,10 +209,10 @@ impl Directive {
         let spaces = self.width.saturating_sub(text.len());
         if self.left {
             written.add(text)?;
-            written.add_times(b" ", spaces)
+            Ok(written.add_times(b" ", spaces)?)
         } else {
             written.add_times(b" ", spaces)?;
-            written.add(text)
+            Ok(written.add(text)?)
         }
     }
 
@@ -228,7 +228,7 @@ impl Directive {
             let length = before.len().saturating_add(digits.len());
             written.add(before.as_bytes())?;
             written.add_times(b"0", self.width.saturating_sub(length))?;
-            written.add(digits.as_bytes())
+            Ok(written.add(digits.as_bytes())?)
         } else {
             self.pad([before, digits].concat().as_bytes(), written)
         }
@@ -363,7 +363,7 @@ impl Directive {
         };
         let is_formed = self.width > 0 || self.precision.is_some() || self.has_flags();
         if !is_formed || (self.precision.is_none() && text.len() >= LONG) {
-            return written.add(&text);
+            return Ok(written.add(&text)?);
         }
         let ended = text.split(|byte| *byte == 0).next().unwrap_or_default();
         let length = self.precision.unwrap_or(ended.len()).min(ended.len());
@@ -410,5 +410,5 @@ fn add_quoted(text: &[u8], written: &mut Buffer) -> Result<(), NativeFault> {
             _ => written.add(&[*byte])?,
         }
     }
-    written.add(b"\"")
+    Ok(written.add(b"\"")?)
 }

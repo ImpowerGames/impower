@@ -13,19 +13,21 @@ node .agents/skills/clean-worktrees/clean-worktrees.mjs --worktrees
 node .agents/skills/clean-worktrees/clean-worktrees.mjs --apply --root <absolute-main-checkout>
 ```
 
-The dry run fetches origin with prune and prints remove/keep reasons and sizes. When the fetch fails it judges against existing refs and says so; `--apply` then refuses, except with `--remove` ([why](references/classification.md#gotchas)). Inspect every proposed removal, including ignored paths such as browser profiles and node_modules; move valuable ignored data out before applying. Both judge every worktree under `<main checkout>.worktrees`, and in any other folder each one whose path ends with its ticket branch (`<any folder>/fix/302-filterimage-layers`). Apply requires the explicit absolute main root and removes eligible worktrees and local branches, the merged local branches no worktree holds, [merged branches on origin](references/locations.md#branches-on-origin), and stray files under the worktrees root. It records outcomes in the main checkout's `.git/clean-worktrees.log`.
+The dry run fetches origin with prune and prints reasons and sizes. When the fetch fails it says so and judges existing refs; `--apply` then refuses, except with `--remove` ([why](references/classification.md#gotchas)). Inspect every proposed removal, including ignored paths such as browser profiles and node_modules; move valuable ignored data out before applying. Both judge every worktree under `<main checkout>.worktrees`, and in any other folder each one whose path ends with its ticket branch (`<any folder>/fix/302-filterimage-layers`). Apply requires the explicit absolute main root and removes eligible worktrees and local branches, the merged local branches no worktree holds, [merged branches on origin](references/locations.md#branches-on-origin), and stray files under the worktrees root. It records outcomes in the main checkout's `.git/clean-worktrees.log`.
 
 One `--apply` runs at a time; a second waits for it, then judges afresh ([concurrent runs](references/classification.md#concurrent-runs)).
 
 `--worktrees` is the preflight's dry run: worktree rows only, without sizes, [stopped after 90 seconds](references/classification.md#the-worktrees-only-dry-run).
 
-In its preflight a stand-alone resolve-issue session removes each worktree its dry run marks `remove`, one at a time with `--remove`, or none when that dry run could not fetch, and [no preflight runs `--apply` without `--remove`](../resolve-issue/references/worktree.md#remove-finished-worktrees). For blocked disk headroom, follow [bounded recovery](references/classification.md#bounded-low-disk-recovery) with explicit authorization.
+`--leftovers` judges only [finished sessions' scratch](references/classification.md#what-finished-sessions-left), never a worktree or branch; sessions run it themselves.
+
+In its preflight a stand-alone resolve-issue session removes each worktree its dry run marks `remove`, one at a time with `--remove`, or none when that dry run could not fetch, and [no preflight runs `--apply` without `--remove` or `--leftovers`](../resolve-issue/references/worktree.md#remove-finished-worktrees). For blocked disk headroom, follow [bounded recovery](references/classification.md#bounded-low-disk-recovery) with explicit authorization.
 
 ## Dead records and one named directory
 
-`--apply` first runs `git worktree prune`, so a record whose directory is gone never blocks a branch deletion or shows as a row that only says to run it. It waits, and says why, while [pruning](references/classification.md#pruning) could drop a record that a directory still uses, such as a `<path>.removing` or a worktree moved by hand. A dry run prunes nothing.
+`--apply` first runs `git worktree prune`, so a record whose directory is gone never blocks a branch deletion. It waits, and says why, while [pruning](references/classification.md#pruning) could drop a record that a directory still uses, such as a `<path>.removing` or a worktree moved by hand. A dry run prunes nothing.
 
-To give one directory back whatever its branch has merged (an abandoned ticket, an open pull request), to remove a worktree in another folder that has no ticket branch or path (a detached benchmark checkout), or to clear a leftover that is not a registered worktree:
+To give one directory back whatever its branch has merged (an abandoned ticket, an open pull request), to remove one elsewhere without a ticket branch or path (a detached benchmark checkout), or to clear a leftover that is not a registered worktree:
 
 ```sh
 node .agents/skills/clean-worktrees/clean-worktrees.mjs --apply --root <absolute-main-checkout> --remove <absolute-directory>
@@ -54,8 +56,7 @@ After the worktrees, the same run lists, with sizes and reasons, and under `--ap
 - the session scratch a ticket folder records or a [runner layout](../references/runner-writing.md) holds: the same directories, and a finished session's loose files; other folders are listed, and go only by name
 - finished runs' [coordinator pointers](references/locations.md#coordinator-pointers), with their run records
 - expired entries in the [machine-wide folders](references/locations.md#machine-wide-folders)
-- killed review launchers' machine-wide reviewer slots
-- killed review launchers' `impower-codex-home-*` login copies
+- killed review launchers' reviewer slots and `impower-codex-home-*` login copies
 
 A directory whose run record a pointer names stays, with the pointer on its row. `--remove` touches no pointer.
 
@@ -65,7 +66,7 @@ Before interpreting a row for one of these, read [other locations](references/lo
 
 Run apply only for authorized cleanup after inspecting the dry run. Review removed/kept/failed rows, exit status and the recorded leftovers; a `removed` row is printed only once the directory is gone. Do not claim success for a partial failure. Stop owned dev servers through their drivers and rerun classification; do not force a tree with changes.
 
-A stand-alone resolve-issue session leaves [a program that removes its own files once its pull request merges](references/after-merge.md); the next one's preflight finishes what that left. Cleanup is never a step at the end or archiving of the session itself; unmerged work and other sessions remain protected.
+A stand-alone resolve-issue session leaves [a program that removes its own files and named scratch folders once its pull request merges](references/after-merge.md); the next one's preflight finishes what that left. Cleanup is never a step at the end or archiving of the session itself; unmerged work and other sessions remain protected.
 
 Review jobs containing registered worktrees, embedded repositories with work or uncertain ownership are protected, with inventory refreshed before removal; see [ownership protection](references/classification.md#review-job-ownership).
 

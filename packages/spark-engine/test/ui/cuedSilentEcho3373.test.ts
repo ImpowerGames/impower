@@ -19,7 +19,7 @@ define character.villain {
 }
 
 layout main {
-  textbox {
+  talkbox {
     speakerinfo {
       speakername #clear {
         text

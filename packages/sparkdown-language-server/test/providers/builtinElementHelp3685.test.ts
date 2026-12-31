@@ -34,7 +34,7 @@ const compiled = (marked: string) => compileProject(marked.replace("@0", ""));
 
 const grammarNames = () => {
   const { match } = GRAMMAR_DEFINITION.repository.BuiltinComponentName;
-  return /\(([a-z0-9_|]+)\)/.exec(match)![1]!.split("|");
+  return /\(\?:([a-z0-9_]+(?:\|[a-z0-9_]+)+)\)/.exec(match)![1]!.split("|");
 };
 
 describe("completion of the builtin elements", () => {
@@ -160,14 +160,14 @@ describe("the author's own elements beside the builtin ones", () => {
   );
 
   test(
-    "a component named after a builtin element is offered as the component",
+    "a component named after a builtin element is refused, and the builtin one stays offered",
     () => {
       const source = `${typedIn("layout", "tab")}\ncomponent table {\n  text "Mine"\n}\n`;
       const { items } = complete(source, { program: compiled(source) });
       const tables = items.filter((item) => item.label === "table");
       expect(tables).toHaveLength(1);
-      expect(tables[0]!.kind).toBe(CompletionItemKind.Class);
-      expect(tables[0]!.documentation).toBeUndefined();
+      expect(tables[0]!.kind).toBe(CompletionItemKind.Property);
+      expect(tables[0]!.documentation).toBeDefined();
     },
     HANG_GUARD,
   );
@@ -264,10 +264,10 @@ describe("hover on a builtin element", () => {
   });
 
   test(
-    "a component named after a builtin element is not described as the builtin one",
+    "a component named after a builtin element is refused, and the builtin one stays described",
     async () => {
       const source = `layout main {\n  ${cursorIn("table")}\n}\n\ncomponent table {\n  text "Mine"\n}\n`;
-      expect(await hoverOn(source, compiled(source))).toBeNull();
+      expect(await hoverOn(source, compiled(source))).toEqual(await hoverOn(source.slice(0, source.indexOf("component"))));
     },
     HANG_GUARD,
   );

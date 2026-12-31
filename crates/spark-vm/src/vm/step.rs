@@ -21,10 +21,11 @@ use super::frame::{BlockEntry, MOST_SCOPES};
 use super::output::Beat;
 use super::{Story, Vm};
 use crate::error::{Diagnostic, Fault, Raised, Severity};
-use crate::heap::Table;
+use crate::heap::{NoMemory, Table, readable};
 use crate::host::{Host, PROGRESS_STEPS};
 use crate::native::{Payload, ScriptError, VmAbort};
 use crate::num::number_text;
+use crate::snapshot::History;
 use crate::value::{SymbolRef, Value};
 
 /// The most values a story's stack holds, which is the most Luau's does.
@@ -123,6 +124,8 @@ pub struct RunOptions {
     pub tunnel_at_base: TunnelAtBase,
     /// Whether the run lists the addresses of its beat in [`RunResult::beat_addresses`].
     pub record_beat_addresses: bool,
+    /// Whether the run keeps the start of the beat it begins and records the points the story rests at on the beat history, which [`Vm::history`] gives.
+    pub history: History,
 }
 
 impl RunOptions {
@@ -146,7 +149,7 @@ pub(super) struct Limits {
 impl<H: Host> Vm<H> {
     /// Runs the story until it finishes a line, shows a menu, reaches a limit of `options` or stops, and says which.
     ///
-    /// A run on a stopped story executes nothing and returns [`Stop::Ended`] with no ending, and one on a story that shows a menu executes nothing and returns the menu again. After any run the story is no longer untouched.
+    /// A run on a stopped story executes nothing and returns [`Stop::Ended`] with no ending, and one on a story that shows a menu executes nothing and returns the menu again, or stops the story with an error where there is no memory for the menu's caption. After any run the story is no longer untouched.
     ///
     /// Every run lets the heap collect before it returns, whatever stopped it, so a story whose runs are each one instruction long, or one that has stopped, frees what it no longer reaches as any other does.
     pub fn run(&mut self, options: &RunOptions) -> RunResult {
@@ -157,7 +160,11 @@ impl<H: Host> Vm<H> {
         story.beat_addresses = options.record_beat_addresses.then(Vec::new);
         story.tunnel_at_base = options.tunnel_at_base;
         let stop = if story.choices.is_menu() {
-            Stop::Choices { menu: story.menu() }
+            let stop = story.show_menu(&mut errors);
+            if matches!(stop, Stop::Ended { .. }) {
+                story.leave_beat();
+            }
+            stop
         } else if story.has_stopped() {
             Stop::Ended {
                 ending: None,
@@ -166,6 +173,7 @@ impl<H: Host> Vm<H> {
                 tunnel_return: false,
             }
         } else {
+            story.go_on(options.history);
             let limits = Limits {
                 steps: options
                     .steps
@@ -173,11 +181,14 @@ impl<H: Host> Vm<H> {
                 call_depth: options.call_depth.map(|depth| depth.max(1) as usize),
                 callback_steps: options.callback_steps,
             };
-            if options.is_instrumented() {
+            let stop = if options.is_instrumented() {
                 story.step_loop::<true>(&mut self.host, limits, &mut errors)
             } else {
                 story.step_loop::<false>(&mut self.host, limits, &mut errors)
-            }
+            };
+            story.collect_when_wanted();
+            story.rest(options.history, &stop);
+            stop
         };
         story.collect_when_wanted();
         let mut diagnostics = mem::take(&mut story.warnings);
@@ -208,7 +219,7 @@ impl Story {
         if !self.paused {
             self.begin_line();
             if self.line.is_over() {
-                return self.finish_line();
+                return self.finish_line(errors);
             }
         }
         loop {
@@ -216,7 +227,10 @@ impl Story {
             self.callback_left = limits.callback_steps;
             if let Some(ended) = self.step(host, errors) {
                 self.release_addresses();
-                let last = self.line.take(&self.heap, self.reading);
+                let last = match self.line.take(&self.heap, self.reading) {
+                    Ok(last) => last,
+                    Err(error) => return self.end_unshown(error, errors),
+                };
                 return Stop::Ended {
                     ending: Some(ended.ending),
                     last: last.shows().then_some(last),
@@ -226,10 +240,10 @@ impl Story {
             }
             if self.choices.is_menu() {
                 self.release_addresses();
-                return Stop::Choices { menu: self.menu() };
+                return self.show_menu(errors);
             }
             if self.line.is_over() {
-                return self.finish_line();
+                return self.finish_line(errors);
             }
             self.collect_when_wanted();
             if limits
@@ -246,13 +260,40 @@ impl Story {
         }
     }
 
+    /// Hands the menu that the story shows to the run's caller.
+    fn show_menu(&mut self, errors: &mut Vec<Diagnostic>) -> Stop {
+        match self.menu() {
+            Ok(menu) => Stop::Choices { menu },
+            Err(error) => self.end_unshown(error, errors),
+        }
+    }
+
+    /// Ends the story with `error` where there is no memory for the text of what it is about to show, and drops that text.
+    fn end_unshown(&mut self, error: NoMemory, errors: &mut Vec<Diagnostic>) -> Stop {
+        let fault = match Fault::from(error) {
+            Fault::ScriptError(error) => error.raised_at(self.previous).into(),
+            Fault::VmAbort(abort) => abort.into(),
+        };
+        errors.push(self.diagnostic_of(&fault));
+        self.stop();
+        self.line.clear();
+        self.previous = None;
+        Stop::Ended {
+            ending: Some(Ending::Error),
+            last: None,
+            address: None,
+            tunnel_return: false,
+        }
+    }
+
     /// Hands the line that is over to the run's caller, and leaves the story between it and the next one.
-    fn finish_line(&mut self) -> Stop {
+    fn finish_line(&mut self, errors: &mut Vec<Diagnostic>) -> Stop {
         self.carry_line();
         self.release_addresses();
         self.paused = false;
-        Stop::Beat {
-            beat: self.line.take(&self.heap, self.reading),
+        match self.line.take(&self.heap, self.reading) {
+            Ok(beat) => Stop::Beat { beat },
+            Err(error) => self.end_unshown(error, errors),
         }
     }
 
@@ -358,12 +399,9 @@ impl Story {
     /// What the diagnostic of a script error that ends the story says: the message, or the value that was raised when it is a string or a number, or what kind of value it is.
     fn message_of(&self, error: &ScriptError) -> String {
         match error.payload() {
-            Payload::Message(message) => String::from_utf8_lossy(message).into_owned(),
+            Payload::Message(message) => said(message),
             Payload::Value(value) => match self.plain(*value) {
-                Value::String(string) => {
-                    let bytes = self.heap.string(string).unwrap_or_default();
-                    String::from_utf8_lossy(bytes).into_owned()
-                }
+                Value::String(string) => said(self.heap.string(string).unwrap_or_default()),
                 Value::Number(number) => number_text(number),
                 other @ (Value::Nil
                 | Value::Void
@@ -879,6 +917,11 @@ enum Given<'heap> {
 /// Whether Luau counts `value` as true: everything but nil and false.
 pub(super) const fn is_true(value: Value) -> bool {
     !matches!(value, Value::Nil | Value::Void | Value::Bool(false))
+}
+
+/// `message` as a diagnostic says it, or what the memory error says where there is no memory for it.
+fn said(message: &[u8]) -> String {
+    readable(message).unwrap_or_else(|error| error.to_string())
 }
 
 #[cfg(test)]

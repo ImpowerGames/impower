@@ -78,7 +78,7 @@ describe("a stream or a cast keeps only its template elements (#3206)", () => {
     expect(warnings(source)).toContain(`3: ${NOT_TEMPLATE("cast", "actor")}`);
   });
 
-  test("a component named template, stream or cast is ignored with a warning", () => {
+  test("a component named template, stream or cast is ignored with an error", () => {
     const source = `component template {
   banner
 }
@@ -99,22 +99,22 @@ layout phone {
 `;
     const { program } = compile(source);
     expect(Object.values(program.sparkle?.components ?? {}).filter((component) => !component.builtin)).toEqual([]);
-    expect(warnings(source).filter((w) => w.includes("this component is ignored"))).toEqual([
-      "1: `template` is a built-in element of streams and casts, so a component cannot be named `template`; this component is ignored.",
-      "5: `cast` is a built-in element of streams and casts, so a component cannot be named `cast`; this component is ignored.",
-      "9: `stream` is a built-in element of streams and casts, so a component cannot be named `stream`; this component is ignored.",
+    expect(warnings(source).filter((report) => !report.endsWith("no-start-scene"))).toEqual([
+      ...([["1", "template"], ["5", "cast"], ["9", "stream"]] as const).map(
+        ([line, name]) => `${line}: ${coded("declared-name-of-keyword", { kind: "component", name })}`,
+      ),
     ]);
   });
 
   test("a template outside a stream or a cast is dropped with a warning", () => {
-    const source = `layout card {
+    const source = `layout tile {
   template #kind=dialogue { text }
   frame {
     template #kind=action { text }
   }
 }
 `;
-    const card = layoutAst(source).card;
+    const card = layoutAst(source).tile;
     expect(card.children.map((c: any) => c.tag)).toEqual(["frame"]);
     expect(card.children[0].children).toEqual([]);
     expect(warnings(source).filter((w) => w.endsWith(OUTSIDE))).toEqual([`2: ${OUTSIDE}`, `4: ${OUTSIDE}`]);
@@ -133,7 +133,7 @@ component framed {
 layout phone {
   stream {
     template.incoming #variant=receive { badge { content #kind=dialogue { text } } }
-    template.framed { framed { content #kind=dialogue { text } } }
+    template.outlined { framed { content #kind=dialogue { text } } }
   }
 }
 `;
@@ -457,11 +457,12 @@ describe("stream, cast and template are highlighted as built-in elements (#3206)
     "the grammar generated into %s names them as built-in elements",
     (dir) => {
       const grammar = JSON.parse(readFileSync(resolve(HERE, "../../../..", dir, "sparkdown.language-grammar.json"), "utf8"));
-      const match: string = grammar.repository.LuauSparkleEntryElementName.match;
-      for (const name of ["stream", "cast", "template"]) {
-        expect(match).toMatch(new RegExp(`[(|]${name}[|)]`));
-        expect(grammar.repository.BuiltinComponentName.match).not.toMatch(new RegExp(`[(|]${name}[|)]`));
-      }
+      const names = (rule: string): string[] =>
+        /\(\?:([a-z0-9_]+(?:\|[a-z0-9_]+)+)\)/.exec(grammar.repository[rule].match)![1]!.split("|");
+      const builtins = names("BuiltinComponentName");
+      expect(builtins).toContain("button");
+      expect(names("LuauSparkleEntryElementName")).toEqual(expect.arrayContaining(["stream", "cast", "template"]));
+      expect(builtins.filter((name) => ["stream", "cast", "template"].includes(name))).toEqual([]);
     },
   );
 });

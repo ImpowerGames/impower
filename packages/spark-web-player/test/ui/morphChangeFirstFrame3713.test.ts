@@ -150,7 +150,7 @@ describe("a change morph shows the right box style on its first frame (#3713)", 
 }
 
 replace layout textbox {
-  textbox {
+  talkbox {
     box #clear {
       image
     }

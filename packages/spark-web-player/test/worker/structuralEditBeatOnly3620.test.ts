@@ -40,7 +40,7 @@ const OWN_LAYOUT = `replace layout stage {
   }
 }
 layout main {
-  textbox {
+  talkbox {
     speakername #clear {
       text
     }
@@ -77,7 +77,7 @@ function pay()
 end
 
 layout main {
-  textbox {
+  talkbox {
     badge {
       text "Gold {gold}"
     }
@@ -102,7 +102,7 @@ layout main {
   badge {
     text "{count.visits(-> f)}"
   }
-  textbox {
+  talkbox {
     content #kind=dialogue #clear {
       text
     }
@@ -146,7 +146,7 @@ replace layout stage {
   }
 }
 layout main {
-  textbox {
+  talkbox {
     content #kind=title #clear {
       text
     }
@@ -157,7 +157,7 @@ layout main {
       text
     }
   }
-  choices {
+  choices_part {
     choice.0 #clear {
       text
     }

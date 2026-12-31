@@ -424,11 +424,11 @@ mod luau {
             ("D", "lt") => vec![Value::Bool(false)],
             (_, "eq" | "lt" | "le" | "newindex") | ("B", "index") => Vec::new(),
             ("A", "len") => vec![Value::Number(42.0)],
-            ("B", "len") => vec![context.string(b"long")],
+            ("B", "len") => vec![context.string(b"long")?],
             ("A", "index") => vec![named("f:A.method")],
             ("K", "call") => vec![Value::Number(7.0)],
-            ("A", "method") => vec![context.string(tag.as_bytes())],
-            ("A", _) => vec![context.string(tag.as_bytes()), Value::Number(99.0)],
+            ("A", "method") => vec![context.string(tag.as_bytes())?],
+            ("A", _) => vec![context.string(tag.as_bytes())?, Value::Number(99.0)],
             _ => vec![Value::Bool(false)],
         };
         for answer in &answers {
@@ -447,14 +447,14 @@ mod luau {
     /// `shown(value)`: returns how a case writes the value.
     fn shows(context: &mut NativeContext<'_>) -> Result<usize, NativeFault> {
         let text = shown(context, context.value(0));
-        let text = context.string(text.as_bytes());
+        let text = context.string(text.as_bytes())?;
         context.push(text);
         Ok(1)
     }
 
     /// The method `gsub` as the library holds it, which no case of the family reaches.
     fn built_in(context: &mut NativeContext<'_>) -> Result<usize, NativeFault> {
-        let answer = context.string(b"built in");
+        let answer = context.string(b"built in")?;
         context.push(answer);
         Ok(1)
     }
@@ -468,7 +468,7 @@ mod luau {
         let table = context.new_table(0, entries.len())?;
         context.push(Value::Table(table));
         for (key, value) in entries {
-            let key = context.string(key.as_bytes());
+            let key = context.string(key.as_bytes())?;
             context.raw_set(table, key, *value)?;
         }
         context.set_metatable(table, metatable)?;
@@ -490,7 +490,7 @@ mod luau {
     fn family(context: &mut NativeContext<'_>) -> Result<usize, NativeFault> {
         let handlers = context.table(0).unwrap();
         let handler = |context: &mut NativeContext<'_>, tag: &str| {
-            let tag = context.string(tag.as_bytes());
+            let tag = context.string(tag.as_bytes()).unwrap();
             context.raw_get(handlers, tag)
         };
         let events = |answer: &mut dyn FnMut(&str) -> Value| -> Vec<(String, Value)> {

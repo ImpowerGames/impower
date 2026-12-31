@@ -2,7 +2,7 @@ import { describe, expect, test } from "vitest";
 import { compileScript, errorsOf } from "../program/programHarness";
 
 const SOURCE = `replace layout main {
-  stage {
+  playfield {
     backdrop { image }
     portrait #clear { image }
     caption #clear #gap=4 {
@@ -34,19 +34,19 @@ describe("a bare prop on a layout element (I-2732)", () => {
 
   test("lowers to true, beside a valued prop", () => {
     const { program } = compileScript(SOURCE);
-    expect(element(program, "stage", "portrait").props).toEqual({
+    expect(element(program, "playfield", "portrait").props).toEqual({
       clear: { kind: "literal", value: true },
     });
-    expect(element(program, "stage", "caption").props).toEqual({
+    expect(element(program, "playfield", "caption").props).toEqual({
       clear: { kind: "literal", value: true },
       gap: { kind: "literal", value: 4 },
     });
-    expect(element(program, "stage", "backdrop").props).toEqual({});
+    expect(element(program, "playfield", "backdrop").props).toEqual({});
   });
 
   test("marks the element $clear in the compiled layout and keeps its key free of the prop", () => {
     const { program } = compileScript(SOURCE);
-    const stage = (program as any).context?.layout?.main?.stage;
+    const stage = (program as any).context?.layout?.main?.playfield;
     expect(stage).toEqual({
       backdrop: { image: {} },
       portrait: { image: {}, $clear: true },
@@ -99,15 +99,15 @@ describe("a bare prop on a layout element (I-2732)", () => {
   };
 
   test("warns when clear is written without # after an element on the same line", () => {
-    const warnings = warningsOf("layout hud {\n  stage {\n    portrait clear { image }\n  }\n}");
+    const warnings = warningsOf("layout hud {\n  playfield {\n    portrait clear { image }\n  }\n}");
     expect(warnings).toHaveLength(1);
     expect(warnings[0]!.slice(0, 2)).toEqual([2, 13]);
     expect(warnings[0]![2]).toContain("Write `portrait #clear`");
   });
 
   test.each([
-    ["a ; between the two elements", "layout hud {\n  stage {\n    portrait; clear { image }\n  }\n}"],
-    ["clear on a line of its own", "layout hud {\n  stage {\n    portrait\n    clear { image }\n  }\n}"],
+    ["a ; between the two elements", "layout hud {\n  playfield {\n    portrait; clear { image }\n  }\n}"],
+    ["clear on a line of its own", "layout hud {\n  playfield {\n    portrait\n    clear { image }\n  }\n}"],
     ["a component body", "component panel {\n  portrait clear { image }\n}"],
   ])("does not warn about an element named clear with %s", (_, layout) => {
     expect(warningsOf(layout)).toEqual([]);

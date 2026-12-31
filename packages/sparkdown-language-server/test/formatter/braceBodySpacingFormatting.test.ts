@@ -13,7 +13,7 @@ describe("formatting the spacing of a brace body", () => {
     expectFormat(
       `layout a {
   column {
-    text   .title   .big "a"   .after #w=1   .y
+    text   .heading_text   .big "a"   .after #w=1   .y
     card("x")   .c
     box   .f { text }
     button @click={ go() }   .wide
@@ -22,7 +22,7 @@ describe("formatting the spacing of a brace body", () => {
 `,
       `layout a {
   column {
-    text.title.big "a" .after #w=1 .y
+    text.heading_text.big "a" .after #w=1 .y
     card("x") .c
     box.f { text }
     button @click={ go() } .wide
@@ -36,8 +36,8 @@ describe("formatting the spacing of a brace body", () => {
     expectFormat(
       `layout a {
   column {
-    café   .title
-    custom_ .title .big
+    café   .heading_text
+    custom_ .heading_text .big
     ñandú_2 .x
     card() .c
   }
@@ -45,8 +45,8 @@ describe("formatting the spacing of a brace body", () => {
 `,
       `layout a {
   column {
-    café.title
-    custom_.title.big
+    café.heading_text
+    custom_.heading_text.big
     ñandú_2.x
     card() .c
   }
@@ -269,7 +269,7 @@ describe("formatting the indentation of a brace body", () => {
       `layout a {
   column {
       text
-        .title
+        .heading_text
   row {
  text "a"
       }
@@ -279,7 +279,7 @@ describe("formatting the indentation of a brace body", () => {
       `layout a {
 \tcolumn {
 \t\ttext
-\t\t\t.title
+\t\t\t.heading_text
 \t\trow {
 \t\t\ttext "a"
 \t\t}

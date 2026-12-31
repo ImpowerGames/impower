@@ -56,6 +56,7 @@ export interface UnitStory {
   returns: readonly Position[];
   lines: number[];
   unfinished: ReadonlySet<number>;
+  forLists: boolean;
   key: string;
 }
 

@@ -116,7 +116,7 @@ hero: Hi.
 
   test("layout: layer names emit layer ids + interdependent style ids", () => {
     const refs = collectReferences(`layout title_screen {
-  stage {
+  playfield {
     backdrop {
       image = "bg"
     }
@@ -129,7 +129,7 @@ hero: Hi.
     const backdrop = find(refs, "backdrop", "property");
     expect(backdrop?.symbolIds).toContain("layer.backdrop");
     expect(backdrop?.symbolIds).toContain(
-      "layout.title_screen.stage.backdrop",
+      "layout.title_screen.playfield.backdrop",
     );
     expect(backdrop?.interdependentIds).toContain("style.backdrop");
   });

@@ -131,7 +131,8 @@ ContradictedBeat:
 test("the grammar's own BEAT is probed as written", () => {
   const source =
     readGrammarSource("story") +
-    String.raw`  ProbePlainBeat:
+    String.raw`repository:
+  ProbePlainBeat:
     begin: "[(]"
     end: (?={{BEAT}})|([)])
   ProbeMissesIndentedBeats:

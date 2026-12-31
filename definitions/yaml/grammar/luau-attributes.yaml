@@ -1,0 +1,1075 @@
+variables:
+  LUAU_BUILTIN_COMPONENT_NAMES:
+    words: [
+      preformatted, orderedlist, paragraph, tablebody, tablefoot, tablehead, checkbox, citation, emphasis, fieldset,
+      progress, scroller, tablerow, textarea, article, caption, divider, foldout, overlay, picture, section, button,
+      column, figure, footer, header, legend, option, select, slider, stroke, strong, switch, block, image, input, label,
+      modal, quote, radio, small, stack, table, cell, code, form, head, item, link, list, mask, span, text, box, kbd, row,
+      sub, sup, h1, h2, h3, h4, h5, h6
+    ]
+
+  LUAU_ENTRY_ELEMENT_NAMES:
+    words: [content, template, stream, cast, slot, fill]
+
+  LUAU_MATCH_CASE_END_KEYWORDS:
+    words: [case, else, end]
+
+  SPARKLE_CONDITION_KEYWORDS:
+    # eslint-disable-next-line sparkdown-grammar/no-handwritten-alternation
+    - if
+    - elseif
+    - match
+
+  SPARKLE_CLOSING_KEYWORDS:
+    words: [end, else, elseif, case]
+
+  # lookaround: LuauSparkleElementName reads a longer name that begins with one of these words, a hyphen included (`if-open`, `text-box`). The rules of the words are tried first, and a word's rule must also refuse a `-`, which the word lists' own edge lets through.
+  SPARKLE_KEYWORD_END: (?!{{IDENTIFIER_GOES_ON}})
+
+  SPARKLE_BLOCK_BAIL:
+    - '{{BEAT}}'
+    - ^{{WS}}*{{SPARKLE_CLOSING_KEYWORDS}}{{SPARKLE_KEYWORD_END}}
+
+  SPARKLE_ELEMENT_NAME: '{{SPARKLE_NAME}}'
+
+  SPARKLE_ANY_ELEMENT_NAME:
+    - '{{SPARKLE_HYPHEN_JOINED_ELEMENT_NAME}}'
+    - '{{SPARKLE_ELEMENT_NAME}}'
+
+  SPARKLE_ELEMENT_BOUNDARY:
+    - '[;},:]'
+    - $
+    - '{{SPARKLE_ELEMENT_NAME}}'
+
+  # lookaround: LuauSparkleElementBlock reads the `}` that closes an element, and it reads a further `{` too, as LuauSparkleElementStrayEqual reads a stray `=`. An element's end is tried before its patterns, so no order of theirs can keep the element open for these two, and only the characters around the position tell its last `}`.
+  SPARKLE_ELEMENT_CLOSED: (?<=[}])(?!{{WS}}*[={])
+
+  SPARKLE_CLASS_NAME: '[0-9_\p{L}]{{SPARKLE_NAME_PART}}{{SPARKLE_NAME_AT_PART}}*'
+
+  SPARKLE_ANY_CLASS_NAME:
+    - '{{SPARKLE_HYPHEN_JOINED}}'
+    - '{{SPARKLE_CLASS_NAME}}'
+
+  SPARKLE_KEY_PROP_NAME: '{{IDENTIFIER_START}}{{SPARKLE_NAME_PART}}'
+
+  SPARKLE_ANY_KEY_PROP_NAME:
+    - '{{SPARKLE_KEY_PROP_NAME}}-{{SPARKLE_HYPHEN_JOINED_PART}}'
+    - '{{SPARKLE_KEY_PROP_NAME}}'
+
+  STYLE_ATTR_HEAD: '{{#StyleAttributeOperator}}(?<#LuauSparkleHyphenatedName|#StyleAttributeName>{{SPARKLE_ANY_KEY_PROP_NAME}})?'
+
+  STYLE_ATTR_ASSIGNMENT: '{{STYLE_ATTR_HEAD}}{{#ComparisonOperator}}?{{#EqualOperator}}'
+
+  # lookaround: the rival is STRUCT_BLOCK_SQUOTED, which reads a string that its line closes. Every list tries it first, but a list inside a repeat could go back and read its `'` alone, so the lone `'` refuses a closed string itself.
+  SPARKLE_LONE_SQUOTE: '''(?!{{LUAU_SINGLE_QUOTED_CHARACTER}}*'')'
+
+  SPARKLE_LONE_SQUOTE_RUN: '{{SPARKLE_LONE_SQUOTE}}[^\n]*$'
+
+  # lookaround: SPARKLE_LONG_BRACKET and SPARKLE_CLOSED_LONG_BRACKET read the `]` that closes the bracket at its own level. Only the text after a `]` tells that one from a `]` of the text, and a negated class cannot stop before a close of several characters.
+  SPARKLE_LONG_BRACKET_CHARACTER:
+    - '[^\]\n]'
+    - \](?!\k<level>\])
+
+  SPARKLE_OPEN_LONG_BRACKET: \[(?<level>={0,7})\[{{SPARKLE_LONG_BRACKET_CHARACTER}}*
+
+  SPARKLE_LONG_BRACKET_END:
+    - \]\k<level>\]
+    - $
+
+  SPARKLE_LONG_BRACKET:
+    - '{{SPARKLE_OPEN_LONG_BRACKET}}{{SPARKLE_LONG_BRACKET_END}}'
+    - \[={8,}\[[^\n]*$
+
+  SPARKLE_CLOSED_LONG_BRACKET: '{{SPARKLE_OPEN_LONG_BRACKET}}\]\k<level>\]'
+
+  SPARKLE_LINE_COMMENT: '{{LUAU_LINE_COMMENT_START}}[^\n]*$'
+
+  SPARKLE_LUAU_COMMENT:
+    - '{{LUAU_COMMENT_START}}{{SPARKLE_LONG_BRACKET}}'
+    - '{{SPARKLE_LINE_COMMENT}}'
+
+  SPARKLE_BACKTICK_CODE:
+    - '[^{}`"''\n\[-]'
+    - '{{SPARKLE_LONE_HYPHEN}}'
+    - '{{LUAU_INDEXER_START}}'
+    - '"{{LUAU_DOUBLE_QUOTED_CHARACTER}}*"'
+    - '{{STRUCT_BLOCK_SQUOTED}}'
+    - '`{{LUAU_BACKTICKED_CHARACTER}}*`'
+    - '{{LUAU_COMMENT_START}}?\[{{LUAU_BLOCK_COMMENT_LEVEL_0_REST}}'
+
+  SPARKLE_BACKTICK_INTERPOLATION_PART:
+    - '{{SPARKLE_BACKTICK_CODE}}'
+    - '[{]{{SPARKLE_BACKTICK_CODE}}*[}]'
+
+  SPARKLE_BACKTICKED_PART:
+    - \\.
+    - '[^`\\{\n]'
+    - '[{]{{SPARKLE_BACKTICK_INTERPOLATION_PART}}*[}]'
+
+  SPARKLE_BACKTICKED_END:
+    - '`'
+    - $
+
+  SPARKLE_BACKTICKED: '`{{SPARKLE_BACKTICKED_PART}}*{{SPARKLE_BACKTICKED_END}}'
+
+  SPARKLE_OPEN_CODE_TOKEN:
+    - '"{{LUAU_DOUBLE_QUOTED_CHARACTER}}*"'
+    - '{{STRUCT_BLOCK_SQUOTED}}'
+    - '`{{SPARKLE_BACKTICKED_PART}}*`'
+    - '{{LUAU_COMMENT_START}}?{{SPARKLE_CLOSED_LONG_BRACKET}}'
+    - '{{SPARKLE_LINE_COMMENT}}'
+    - '[^{}"''`\n\[-]'
+    - '{{SPARKLE_LONE_HYPHEN}}'
+    - '{{LUAU_INDEXER_START}}'
+
+  SPARKLE_LINE_HANDLER_PART:
+    - '{{SPARKLE_OPEN_CODE_TOKEN}}'
+    - '[{]{{SPARKLE_OPEN_CODE_TOKEN}}*[}]'
+
+  SPARKLE_LINE_HANDLER: '[{]{{SPARKLE_LINE_HANDLER_PART}}*[}]'
+
+  SPARKLE_LINE_CALL: '[{]{{SPARKLE_LINE_HANDLER}}[}]'
+
+  SPARKLE_CODE_BEFORE_CLOSER:
+    - '{{SPARKLE_OPEN_CODE_TOKEN}}'
+    - '{{SPARKLE_LINE_HANDLER}}'
+
+  SPARKLE_FLAT_TOKEN:
+    - '[}]{{WS}}*//[^\n]*$'
+    - '[{}]'
+    - '{{SPARKLE_OPEN_CODE_TOKEN}}'
+
+  # lookaround: LuauSparklePropClosure and LuauSparkleHandlerClosure own the `}` that closes the value; this only checks the text before it. Matching the `}` here after the token loop would also make V8 far slower to compile the pattern (GRAMMAR.md §11.7).
+  SPARKLE_QUOTES_CLOSE:
+    - '{{SPARKLE_CODE_BEFORE_CLOSER}}*(?=[}])'
+    - '{{SPARKLE_FLAT_TOKEN}}*$'
+
+  SPARKLE_OPEN_QUOTE_VALUE: '[{][^\r\n]*'
+
+  SPARKLE_PROP_RUN_TOKEN:
+    - '{{STRUCT_BLOCK_QUOTED}}'
+    - '{{STRUCT_BLOCK_SQUOTED}}'
+    - '{{SPARKLE_LONE_SQUOTE_RUN}}'
+    - '{{SPARKLE_BACKTICKED}}'
+    - '{{SPARKLE_LONG_BRACKET}}'
+    - '[^(){}"''`\s\[]'
+    - '[\[]'
+
+  SPARKLE_PROP_WORD_TOKEN:
+    - '{{SPARKLE_BACKTICKED}}'
+    - '{{SPARKLE_LONG_BRACKET}}'
+    - '[^\s;{}"(,`\[]'
+    - '[\[]'
+
+  SPARKLE_COLOR_FUNCTION:
+    - rgb
+    - hsl
+
+  SPARKLE_PROP_COLOR:
+    - '#[0-9a-fA-F]{3,}'
+    - '{{SPARKLE_COLOR_FUNCTION}}a?[(][^\s;"{}]*[)]'
+
+  SPARKLE_ATTR_NAME_CHARACTER: '[^\s=;{}"''(),]'
+
+  SPARKLE_ATTR_NAME: '{{SPARKLE_ATTR_NAME_CHARACTER}}*'
+
+  # lookaround: the rival is SPARKLE_OPEN_ATTR's or SPARKLE_ATTR's own rest, a `=` or the lack of one. Without the check the name could give back its last characters, and a name with a value would read as a shorter one without.
+  SPARKLE_WHOLE_ATTR_NAME: '{{SPARKLE_ATTR_NAME}}(?!{{SPARKLE_ATTR_NAME_CHARACTER}})'
+
+  SPARKLE_PROP_NAME: '#{{SPARKLE_WHOLE_ATTR_NAME}}'
+
+  SPARKLE_EVENT_NAME: '@{{SPARKLE_WHOLE_ATTR_NAME}}'
+
+  SPARKLE_PROP_ASSIGNMENT: '{{#StyleAttributeOperator}}(?<#LuauSparkleHyphenatedName|#StyleAttributeName>{{SPARKLE_ATTR_NAME}}){{#ExtraWhitespace}}?{{#EqualOperator}}{{#ExtraWhitespace}}?'
+
+  SPARKLE_EVENT_ASSIGNMENT: '{{#EventAttributeOperator}}(?<#LuauSparkleHyphenatedName|#EventAttributeName>{{SPARKLE_ATTR_NAME}}){{#ExtraWhitespace}}?{{#EqualOperator}}{{#ExtraWhitespace}}?'
+
+  SPARKLE_AFTER_ENTRY_COMMA:
+    - '{{WS}}'
+    - $
+    - '[;}]'
+
+  SPARKLE_ENTRY_COMMA: ',{{SPARKLE_AFTER_ENTRY_COMMA}}'
+
+  # lookaround: LuauStructBlockTrailingComma and LuauStructBlockEntryComma read a comma that ends the entry; any other comma is part of a value or a head. Both rules come after the head, which is one match, so no order can give the comma back to them.
+  SPARKLE_INNER_COMMA: ',(?!{{SPARKLE_AFTER_ENTRY_COMMA}})'
+
+  SPARKLE_ENTRY_END:
+    - $
+    - '[;}]'
+    - '{{SPARKLE_ENTRY_COMMA}}'
+
+  # lookaround: the element's end and LuauSparkleElementParts read the whitespace and what follows a `=` without a value; the attribute is part of one match, so it can only look for them.
+  SPARKLE_ATTR_NO_VALUE: (?={{WS}}*{{SPARKLE_ENTRY_END}})
+
+  SPARKLE_VALUE_GOES_ON:
+    - '[^\s;{}",]'
+    - '{{SPARKLE_INNER_COMMA}}'
+
+  # lookaround: LuauSparklePropParenAttribute and LuauSparkleEventParenAttribute read a value that holds a `(`. They come after the head, whose match could otherwise end inside such a value, so the head's value must refuse one that goes on.
+  SPARKLE_VALUE_END: (?!{{SPARKLE_VALUE_GOES_ON}})
+
+  SPARKLE_NO_PART_AFTER_WS:
+    - '{{WS}}'
+    - '[;{}=]'
+    - '{{SPARKLE_ENTRY_COMMA}}'
+    - $
+
+  # lookaround: LuauSparkleElementBlock, LuauSparkleElementAssign, LuauSparkleElementStrayEqual and the element's end own the whitespace before a block, a stray `=` or an entry's end. LuauSparkleElementParts and a paren attribute take whitespace only before another part. Both take it inside a match or an end of their own, which is tried before those rules, so order cannot leave it to them.
+  SPARKLE_WS_BEFORE_PART: '{{#RequiredWhitespace}}(?!{{SPARKLE_NO_PART_AFTER_WS}})'
+
+  SPARKLE_PAREN_ATTR_STOP:
+    - '[;{}"]'
+    - '{{SPARKLE_ENTRY_COMMA}}'
+    - $
+    - '{{WS}}+{{SPARKLE_NO_PART_AFTER_WS}}'
+
+  SPARKLE_UNQUOTED_VALUE_PART:
+    - '{{SPARKLE_BACKTICKED}}'
+    - '{{SPARKLE_LONG_BRACKET}}'
+    - '[^\s;{}"(,`\[]'
+    - '{{LUAU_INDEXER_START}}'
+    - '{{SPARKLE_INNER_COMMA}}'
+
+  # lookaround: the rival is STRUCT_BLOCK_SQUOTED, which SPARKLE_ATTR_VALUE tries first. When what follows the string refuses it, the regex would go back and read the string's quotes and text as an unquoted value.
+  SPARKLE_UNQUOTED_VALUE: (?!{{STRUCT_BLOCK_SQUOTED}}){{SPARKLE_UNQUOTED_VALUE_PART}}+{{SPARKLE_VALUE_END}}
+
+  SPARKLE_EVENT_UNQUOTED_VALUE_PART:
+    - '{{SPARKLE_BACKTICKED}}'
+    - '{{LUAU_COMMENT_START}}?{{SPARKLE_LONG_BRACKET}}'
+    - '{{SPARKLE_LINE_COMMENT}}'
+    - '[^\s;{}"(,`\[-]'
+    - '{{SPARKLE_LONE_HYPHEN}}'
+    - '{{LUAU_INDEXER_START}}'
+    - '{{SPARKLE_INNER_COMMA}}'
+
+  # lookaround: as SPARKLE_UNQUOTED_VALUE, for SPARKLE_EVENT_VALUE.
+  SPARKLE_EVENT_UNQUOTED_VALUE: (?!{{STRUCT_BLOCK_SQUOTED}}){{SPARKLE_EVENT_UNQUOTED_VALUE_PART}}+{{SPARKLE_VALUE_END}}
+
+  SPARKLE_ATTR_VALUE:
+    - '{{STRUCT_BLOCK_QUOTED}}'
+    - '{{STRUCT_BLOCK_SQUOTED}}'
+    - '{{SPARKLE_UNQUOTED_VALUE}}'
+    - '{{SPARKLE_LINE_CALL}}'
+    - '{{SPARKLE_OPEN_QUOTE_VALUE}}'
+
+  SPARKLE_PICTURE_PROP:
+    words: [backgroundImage, background_image, bgImage, bg_image, image]
+
+  SPARKLE_PICTURE_VALUE: 'image[.]{{LUAU_IDENTIFIER}}{{SPARKLE_UNQUOTED_VALUE}}?{{SPARKLE_VALUE_END}}'
+
+  SPARKLE_EVENT_VALUE:
+    - '{{STRUCT_BLOCK_QUOTED}}'
+    - '{{STRUCT_BLOCK_SQUOTED}}'
+    - '{{SPARKLE_EVENT_UNQUOTED_VALUE}}'
+    - '{{SPARKLE_LINE_HANDLER}}'
+    - '{{SPARKLE_OPEN_QUOTE_VALUE}}'
+
+  # lookaround: LuauSparkleElementParts owns a handler that closes on its line (SPARKLE_LINE_HANDLER) and a prop's `{{fn}}` call (SPARKLE_LINE_CALL), which it reads whole; an open attribute is any other braced value. A closure attribute ends before one, and an end is tried before any rule of its list, so order cannot tell the two apart.
+  SPARKLE_OPEN_ATTR_ASSIGNMENT:
+    - '{{SPARKLE_PROP_NAME}}{{WS}}*={{WS}}*(?!{{SPARKLE_LINE_CALL}})'
+    - '{{SPARKLE_EVENT_NAME}}{{WS}}*={{WS}}*(?!{{SPARKLE_LINE_HANDLER}})'
+
+  SPARKLE_OPEN_ATTR: '{{SPARKLE_OPEN_ATTR_ASSIGNMENT}}[{]{{SPARKLE_QUOTES_CLOSE}}'
+
+  # lookaround: LuauSparkleEventClosureAttribute and LuauSparklePropClosureAttribute own every value that starts with `{` and whose quotes close, but for a handler that SPARKLE_LINE_HANDLER reads whole and a prop's `{{fn}}` call that SPARKLE_LINE_CALL does; LuauSparkleElementParts must leave it to them.
+  # Reordering cannot do it: the head is one match that starts at the
+  # whitespace before the attribute, ahead of the closure rule's start, so it
+  # wins whatever the patterns order. It is a capture with no end for a parent
+  # to carry.
+  SPARKLE_NOT_OPEN_BRACED: (?![{]{{SPARKLE_QUOTES_CLOSE}})
+
+  # lookaround: LuauSparkleHandlerClosure and LuauSparklePropClosure open the brace, so the begin of a closure attribute cannot consume it.
+  # Which braced values the closure attributes read is settled by order: they
+  # come after LuauSparkleElementParts, which takes the values it reads whole,
+  # and before the paren attributes, whose begin takes any value.
+  SPARKLE_BRACED_AHEAD: (?=[{])
+
+  # lookaround: LuauSparkleElementParts reads the parts after a closure's brace; a closure attribute ends only where an element's head would, before the next closure attribute, or at SPARKLE_BLOCK_BAIL.
+  # The parent element cannot read those parts: SPARKLE_ELEMENT_CLOSED closes
+  # it after any `}`, and only this scope knows the brace was a closure's
+  # rather than a block's. So the attribute holds the parts and ends at the
+  # head's terminators, or before a block or a stray `=` after a non-blank
+  # (its own value's brace comes right after a `=`), or before the next
+  # open attribute, which the element then reads with its own closure rule;
+  # the element reads that `=` as its own part. It also ends before the name
+  # of a second element on the line, which LuauSparkleElement owns; a name
+  # glued to any character but a brace or a quote is part of unread code.
+  SPARKLE_CLOSURE_ATTR_STOP:
+    - '{{WS}}*[;},:]'
+    - '{{WS}}*$'
+    - (?<![=\s]){{WS}}*[{=]
+    - '{{WS}}+{{SPARKLE_ELEMENT_NAME}}'
+    - (?<=[\s}"']){{SPARKLE_ELEMENT_NAME}}
+    - '{{SPARKLE_OPEN_ATTR}}'
+    - '{{SPARKLE_BLOCK_BAIL}}'
+
+  SPARKLE_HEAD_PROP_VALUE:
+    - '{{WS}}*{{SPARKLE_LINE_CALL}}'
+    - '{{WS}}*{{SPARKLE_NOT_OPEN_BRACED}}{{SPARKLE_ATTR_VALUE}}'
+    - '{{SPARKLE_ATTR_NO_VALUE}}'
+
+  SPARKLE_HEAD_EVENT_VALUE:
+    - '{{WS}}*{{SPARKLE_LINE_HANDLER}}'
+    - '{{WS}}*{{SPARKLE_NOT_OPEN_BRACED}}{{SPARKLE_EVENT_VALUE}}'
+    - '{{SPARKLE_ATTR_NO_VALUE}}'
+
+  # lookaround: LuauSparklePropClosureAttribute, LuauSparkleEventClosureAttribute and the two paren attributes read a name with a `=` whose value the head leaves to them. The head comes before them, so it takes a name alone only where no `=` follows.
+  SPARKLE_NO_ASSIGNMENT: (?!{{WS}}*=)
+
+  SPARKLE_HEAD_PROP_REST:
+    - '{{WS}}*={{SPARKLE_HEAD_PROP_VALUE}}'
+    - '{{SPARKLE_NO_ASSIGNMENT}}'
+
+  SPARKLE_HEAD_EVENT_REST:
+    - '{{WS}}*={{SPARKLE_HEAD_EVENT_VALUE}}'
+    - '{{SPARKLE_NO_ASSIGNMENT}}'
+
+  SPARKLE_ATTR:
+    - '{{SPARKLE_PROP_NAME}}{{SPARKLE_HEAD_PROP_REST}}'
+    - '{{SPARKLE_EVENT_NAME}}{{SPARKLE_HEAD_EVENT_REST}}'
+
+  SPARKLE_ANY_ATTR_NAME:
+    - '{{SPARKLE_HYPHEN_JOINED}}'
+    - '{{LUAU_WORD}}'
+
+  SPARKLE_ARGUMENTS_OPEN:
+    - '[(]'
+    - <<
+
+  SPARKLE_PROP_REST:
+    - '{{WS}}*{{#EqualOperator}}{{WS}}*(?<#LuauSparklePropValue>{{SPARKLE_ATTR_VALUE}}?)'
+    - '{{SPARKLE_VALUE_END}}'
+
+  SPARKLE_STRAY_SLASH_TEXT:
+    - '[^\s{}-]'
+    - '{{SPARKLE_LONE_HYPHEN}}'
+
+  SPARKLE_STRAY_SLASH_BRACES_PART:
+    - '[^{}\n]'
+    - '[{][^{}\n]*[}]'
+
+  SPARKLE_STRAY_SLASH_BRACES: '[{]{{SPARKLE_STRAY_SLASH_BRACES_PART}}*[}]'
+
+  SPARKLE_STRAY_SLASH_PART:
+    - '{{WS}}*{{SPARKLE_STRAY_SLASH_TEXT}}'
+    - '{{WS}}*{{SPARKLE_STRAY_SLASH_BRACES}}'
+
+  SPARKLE_AFTER_ELEMENT_BLOCK:
+    - $
+    - '[;,}]'
+    - '{{LUAU_COMMENT_START}}'
+
+  # lookaround: LuauSparkleElementBlock reads braces that end the element, and only what follows their `}` tells them from braces inside the text after the `//` (`row // {n} {`); the head is one match, so no rule of the element's can take the brace back from it.
+  SPARKLE_HEAD_STRAY_SLASH_PART:
+    - '{{WS}}*{{SPARKLE_STRAY_SLASH_TEXT}}'
+    - '{{WS}}*{{SPARKLE_STRAY_SLASH_BRACES}}(?!{{WS}}*{{SPARKLE_AFTER_ELEMENT_BLOCK}})'
+
+  # lookaround: as SPARKLE_WS_BEFORE_PART, without a rule on the whitespace, which LuauSparkleElementPart reads out of the whole head.
+  SPARKLE_HEAD_TOKEN:
+    - '{{STRUCT_BLOCK_QUOTED}}'
+    - '{{STRUCT_BLOCK_SQUOTED}}'
+    - '{{SPARKLE_LONE_SQUOTE}}'
+    - '{{SPARKLE_BACKTICKED}}'
+    - '{{SPARKLE_ATTR}}'
+    - '[()]'
+    - '{{SPARKLE_LUAU_COMMENT}}'
+    - //{{SPARKLE_HEAD_STRAY_SLASH_PART}}*
+    - '[.]{{SPARKLE_ANY_CLASS_NAME}}'
+    - '{{SPARKLE_INNER_COMMA}}'
+    - '{{WS}}+(?!{{SPARKLE_NO_PART_AFTER_WS}})'
+
+  SPARKLE_SLOT_NAME_GOES_ON:
+    - '[0-9_\p{L}]'
+    - '{{IDENTIFIER_AT_PART_START}}'
+    - '{{SPARKLE_LONE_HYPHEN}}'
+
+  # lookaround: LuauSparkleElement reads a longer element name that begins with one of these words (`slots`, `fill_bar`, `slot-side`), and LuauComment reads the `--` right after one (`slot--note`); LuauSparkleSlotElement and LuauSparkleFillElement are tried first, so the word itself must refuse the longer name.
+  SPARKLE_SLOT_KEYWORD_END: (?!{{SPARKLE_SLOT_NAME_GOES_ON}})
+
+  SPARKLE_CONTROL_KEYWORD:
+    - '{{SPARKLE_CONDITION_KEYWORDS}}'
+    - '{{LUAU_IF_BRANCH_END_KEYWORDS}}'
+    - '{{LUAU_MATCH_CASE_END_KEYWORDS}}'
+    - for
+
+  # lookaround: LuauSparkleBlockIf, LuauSparkleBlockFor, LuauSparkleBlockMatch and their clauses own these words where one follows a default slot on its line (`if open then slot end`); the name is part of a begin, so no rule order can give the word back to them.
+  SPARKLE_SLOT_NAME: (?!{{SPARKLE_CONTROL_KEYWORD}}{{SPARKLE_KEYWORD_END}}){{SPARKLE_ANY_ELEMENT_NAME}}
+
+  SPARKLE_SLOT_NAME_AFTER_KEYWORD: '(?<#LuauBlockComment|#ExtraWhitespace>{{LUAU_DEFINE_KEY_GAP}})(?<#LuauSparkleHyphenatedName|#LuauSparkleSlotName>{{SPARKLE_SLOT_NAME}})'
+
+  SPARKLE_BLOCK_ASSIGN_NAME:
+    - '{{SPARKLE_ELEMENT_NAME}}'
+    - '{{STRUCT_BLOCK_QUOTED}}'
+    - \[[^\]\n]*\]
+
+  SPARKLE_BLOCK_ASSIGN_OPERATOR:
+    - =
+    - :{{WS}}+
+
+  SPARKLE_BLOCK_UNKNOWN_TOKEN:
+    - '{{STRUCT_BLOCK_QUOTED}}'
+    - '[^\s;{},"]'
+
+  SPARKLE_AFTER_HANDLER_NAME:
+    - '[@#"'']'
+    - '{{LUAU_COMMENT_START}}'
+    - $
+
+  SPARKLE_ELEMENT_STRING_CHARACTER:
+    - '[^"{\\\r\n]'
+    - \\.
+
+  LUAU_INTERFACE_AMENDMENT: '{{#LuauAmendKeyword}}{{LUAU_AMEND_ELEMENTS_AHEAD}}(?<#OptionalWhitespace>{{WS}}+)'
+
+  LUAU_INTERFACE_HEADER_REST: (?<#OptionalWhitespace>{{WS}}+)(?<#LuauComment>{{LUAU_LEVEL_BLOCK_COMMENT}}+)?{{LUAU_STRUCTURE_NAME_AHEAD}}
+
+  # lookaround: LuauSparkleBraceBody reads the `}` of a layout or component, and the keyword's block ends right after it; the rival is the header still waiting for its `{`, which no `}` precedes, so only the character behind the position tells a closed body from an open header.
+  LUAU_INTERFACE_END: (?<=[}])(?<#LuauBlockEndComment>{{LUAU_END_TRAILING_COMMENTS}})?
+
+  LUAU_COMPONENT_HEADER_PART:
+    - '{{LUAU_INHERITANCE_AHEAD}}'
+    - '[(]'
+
+  # lookaround: LuauInheritanceOperation and LuauFunctionParameters read a component's `as` clause and parameters; the header ends at any other text, which `LuauComponent` then reads. The header's end is tried before its patterns, so it must refuse the two itself.
+  LUAU_COMPONENT_HEADER_STOP: (?!{{LUAU_COMPONENT_HEADER_PART}})\S
+
+repository:
+  BuiltinComponentName:
+    tag: definitionKeyword
+    name: keyword.other.component.builtin.name.sd
+    match: '{{LUAU_BUILTIN_COMPONENT_NAMES}}{{SPARKLE_KEYWORD_END}}'
+
+  StyleAttribute:
+    emit: true
+    patterns: [AssignedQuotedStyleAttribute, AssignedUnquotedStyleAttribute, UnassignedStyleAttribute]
+
+  AssignedQuotedStyleAttribute:
+    tag: string
+    name: string.quoted.double.view.sd
+    begin: '{{STYLE_ATTR_ASSIGNMENT}}{{#PunctuationStringOpen}}'
+    patterns: [StringContent]
+    end: '{{#PunctuationStringClose}}'
+    stopBefore: $
+
+  AssignedUnquotedStyleAttribute:
+    begin: '{{STYLE_ATTR_ASSIGNMENT}}'
+    patterns: [UnquotedStyleAttributeValue]
+    stopBefore:
+      - $
+      - '[\s"''`<>=:(){}\[\],]'
+
+  UnassignedStyleAttribute:
+    match: '{{STYLE_ATTR_HEAD}}'
+
+  StyleAttributeOperator:
+    tag: constant(variableName)
+    name: variable.other.constant.attribute.style.sd
+    match: '#'
+
+  StyleAttributeName:
+    tag: constant(variableName)
+    name: variable.other.constant.attribute.style.sd
+    match: .+
+
+  EventAttributeOperator:
+    tag: function(name)
+    name: entity.name.function.attribute.name.view.sd
+    match: '@'
+
+  EventAttributeName:
+    tag: function(name)
+    name: entity.name.function.attribute.name.view.sd
+    match: .+
+
+  ComparisonOperator:
+    tag: updateOperator
+    name: keyword.operator.comparison.sd
+    match: '[~|^$*]'
+
+  PunctuationStringOpen:
+    tag: string
+    name: punctuation.definition.string.begin.sd
+    match: '"'
+
+  PunctuationStringClose:
+    tag: string
+    name: punctuation.definition.string.end.sd
+    match: '"'
+
+  InlinePropQuotedValue:
+    tag: string
+    name: string.quoted.double.sd
+    match: '{{#PunctuationStringOpen}}{{#PlainStringContent}}{{#PunctuationStringClose}}'
+
+  InlinePropLiteralValue:
+    match: (?<#InlinePropNumericValue|#InlinePropBooleanValue|#InlinePropWordValue>[^\s]+)
+
+  InlinePropNumericValue:
+    tag: number
+    name: constant.numeric.sd
+    match: -?\d+(\.\d+)?$
+
+  InlinePropBooleanValue:
+    tag: bool
+    name: constant.language.boolean.sd
+    match: '{{LUAU_BOOLEAN_WORD}}$'
+
+  InlinePropWordValue:
+    match: (?<#Color|#UnquotedString>[^\s]+)
+
+  LuauLayout:
+    tag: meta
+    name: meta.layout.luau
+    contentName: meta.embedded.block.luau
+    begin: '{{#OptionalWhitespace}}{{LUAU_INTERFACE_AMENDMENT}}?(?<#LuauLayoutKeyword>layout){{LUAU_INTERFACE_HEADER_REST}}'
+    patterns: [LuauComment, LuauLayoutNameHeader, LuauSparkleBraceBody, ExtraWhitespace, Newline]
+    end: '{{LUAU_INTERFACE_END}}'
+    stopBefore:
+      - '{{BEAT}}'
+      - '{{HEADER_WITHOUT_BODY_LINE}}'
+
+  LuauComponent:
+    tag: meta
+    name: meta.component.luau
+    contentName: meta.embedded.block.luau
+    begin: '{{#OptionalWhitespace}}{{LUAU_INTERFACE_AMENDMENT}}?(?<#LuauComponentKeyword>component){{LUAU_INTERFACE_HEADER_REST}}'
+    patterns: [LuauComment, LuauComponentNameAndInheritance, LuauSparkleBraceBody, ExtraWhitespace, Newline]
+    end: '{{LUAU_INTERFACE_END}}'
+    stopBefore:
+      - '{{BEAT}}'
+      - '{{HEADER_WITHOUT_BODY_LINE}}'
+
+  LuauLayoutKeyword:
+    tag: controlKeyword
+    name: keyword.control.layout.luau
+    match: layout{{LUAU_NAME_END}}
+
+  LuauComponentKeyword:
+    tag: controlKeyword
+    name: keyword.control.component.luau
+    match: component{{LUAU_NAME_END}}
+
+  LuauLayoutNameHeader:
+    begin: \G{{#LuauDefineName}}
+    patterns: [ExtraWhitespace]
+    end: '{{#Whitespace}}?(?=[{])'
+    stopBefore:
+      - '{{BEAT}}'
+      - $
+      - \S
+
+  LuauComponentNameAndInheritance:
+    begin: \G{{#LuauDefineName}}
+    patterns: [LuauFunctionParameters, LuauInheritanceOperation, ExtraWhitespace]
+    end: '{{#Whitespace}}?(?=[{])'
+    stopBefore:
+      - '{{BEAT}}'
+      - $
+      - '{{LUAU_COMPONENT_HEADER_STOP}}'
+
+  LuauSparkleBraceBody:
+    brackets: true
+    begin: '{{#LuauStructBlockOpen}}'
+    patterns: [LuauSparkleBlockEntries]
+    end: '{{#LuauStructBlockClose}}'
+    stopBefore: '{{SPARKLE_BLOCK_BAIL}}'
+
+  LuauSparkleBlockEntries:
+    patterns: [
+      LuauComment, LuauSparkleStraySlash, LuauSparkleBlockAssign, LuauSparkleElementContinuation, Whitespace, Newline,
+      LuauStructBlockSeparator, LuauStructBlockTrailingComma, LuauStructBlockEntryComma, LuauSparkleBlockIf,
+      LuauSparkleBlockFor, LuauSparkleBlockMatch, LuauStructBlockItemMark, LuauStructInvalidHeader,
+      LuauSparkleSlotElement, LuauSparkleFillElement, LuauSparkleElement, LuauSparkleElementBlock,
+      LuauSparkleBlockUnknown
+    ]
+
+  LuauSparkleElement:
+    begin: (?<#LuauSparkleHyphenatedName|#LuauSparkleEntryElementName|#BuiltinComponentName|#LuauSparkleElementName>{{SPARKLE_ANY_ELEMENT_NAME}})
+    patterns: [
+      LuauSparkleCallArguments, LuauSparkleElementParts, LuauSparkleElementStrayEqual, LuauSparkleEventClosureAttribute,
+      LuauSparklePropClosureAttribute, LuauSparkleEventParenAttribute, LuauSparklePropParenAttribute,
+      LuauSparkleElementAssign, LuauSparkleElementBlock
+    ]
+    end: '{{SPARKLE_ELEMENT_CLOSED}}'
+    stopBefore:
+      - '{{WS}}*{{SPARKLE_ELEMENT_BOUNDARY}}'
+      - '{{SPARKLE_BLOCK_BAIL}}'
+
+  LuauSparkleElementName:
+    tag: className
+    name: entity.name.type.class.view.sd
+    match: .+
+
+  LuauSparkleEntryElementName:
+    tag: definitionKeyword
+    name: keyword.other.component.builtin.name.sd
+    match: '{{LUAU_ENTRY_ELEMENT_NAMES}}{{SPARKLE_KEYWORD_END}}'
+
+  LuauSparkleHyphenatedName:
+    tag: invalid
+    name: invalid.illegal.hyphenated-name.sd
+    match: '{{SPARKLE_HYPHEN_JOINED}}'
+
+  LuauSparkleSlotName:
+    tag: propertyName
+    name: variable.other.property.slot.sd
+    match: .+
+
+  LuauSparkleElementParts:
+    match: (?<#LuauSparkleElementPart>{{SPARKLE_HEAD_TOKEN}}+)
+
+  LuauSparkleElementPart:
+    patterns: [
+      RequiredWhitespace, LuauComment, LuauSparkleStraySlash, LuauSparkleElementClass, LuauSparkleEventAttribute,
+      LuauSparklePicturePropAttribute, LuauSparklePropAttribute, LuauElementContentStringInterpolated,
+      LuauElementContentStringPlain, LuauElementContentStringSingleQuoted, LuauSparkleElementInvalid
+    ]
+
+  LuauSparkleElementClass:
+    match: '{{#LuauSparkleClassDot}}(?<#LuauSparkleHyphenatedName|#LuauSparkleClassName>{{SPARKLE_ANY_CLASS_NAME}})'
+
+  LuauSparkleClassDot:
+    tag: className
+    name: punctuation.definition.class.sd
+    match: '[.]'
+
+  LuauSparkleClassName:
+    tag: className
+    name: entity.name.type.class.view.sd
+    match: .+
+
+  LuauSparkleElementInvalid:
+    tag: invalid
+    name: invalid.illegal.sparkle-element.sd
+    match: \S
+
+  LuauSparkleStraySlash:
+    tag: invalid
+    name: invalid.illegal.sparkle-stray-slash.sd
+    match: //{{SPARKLE_STRAY_SLASH_PART}}*
+
+  LuauElementContentStringInterpolated:
+    tag: string
+    name: string.quoted.double.sd
+    # lookaround: the rival is LuauElementContentStringPlain, which reads a string with no `{` in it as one match. Both begin at the same quote, so only the text after it tells them apart.
+    begin: '{{#PunctuationStringOpen}}(?={{SPARKLE_ELEMENT_STRING_CHARACTER}}*\{)'
+    patterns: [
+      LuauFunctionCallShorthand, LuauInterpolatedStringExpression, StringEscape, SparkleRichTextTag,
+      SparkleRichTextTagUnknown, Color, StringCharacter
+    ]
+    # eslint-disable-next-line sparkdown-grammar/scoped-end-has-bailout
+    end: '{{#PunctuationStringClose}}'
+
+  LuauElementContentStringPlain:
+    tag: string
+    name: string.quoted.double.sd
+    match: '{{#PunctuationStringOpen}}{{#PlainStringContent}}{{#PunctuationStringClose}}'
+
+  LuauElementContentStringSingleQuoted:
+    tag: string
+    name: string.quoted.single.sd
+    match: '{{#PunctuationStringSingleQuoteOpen}}{{#PlainStringContentSingleQuoted}}{{#PunctuationStringSingleQuoteClose}}'
+
+  LuauSparkleElementStrayEqual:
+    match: '{{#OptionalWhitespace}}{{#LuauSparkleElementEqual}}'
+
+  LuauSparkleElementEqual:
+    tag: invalid
+    name: invalid.illegal.sparkle-block-assign.sd
+    match: =
+
+  LuauSparkleElementAssign:
+    # lookaround: LuauSparkleElementBlock opens the `{`, so this rule reads only the whitespace before it.
+    match: '{{#Whitespace}}(?=[{])'
+
+  LuauSparkleElementBlock:
+    brackets: true
+    begin: '{{#LuauStructBlockOpen}}'
+    patterns: [LuauSparkleBlockEntries]
+    end: '{{#LuauStructBlockClose}}'
+    stopBefore: '{{SPARKLE_BLOCK_BAIL}}'
+
+  LuauSparkleCallArguments:
+    begin: \G{{#Whitespace}}?{{#PunctuationParenOpen}}
+    patterns: [
+      LuauSparkleValueCallee, LuauSparkleValueParens, LuauCommentedPropertyAccess, LuauComment, LuauCommaSeparator,
+      LuauElementContentStringInterpolated, LuauExpression, ExtraWhitespace
+    ]
+    end: '{{#PunctuationParenClose}}'
+    stopBefore:
+      - '{{WS}}*{{LUAU_NOT_PARENTHESIS_CLOSER}}'
+      - $
+      - '{{SPARKLE_BLOCK_BAIL}}'
+
+  LuauSparklePropAttribute:
+    match: '{{#StyleAttributeOperator}}(?<#LuauSparkleHyphenatedName|#StyleAttributeName>{{SPARKLE_ANY_ATTR_NAME}}){{SPARKLE_PROP_REST}}'
+
+  LuauSparklePictureReference:
+    match: (?<#LuauVariableName>image)(?<#LuauAccessorOperator>[.])(?<#LuauPropertyName>{{LUAU_IDENTIFIER}})(?<#AssetCommandFilter>{{LUAU_PICTURE_OPTION}}+)?{{#LuauSparklePictureSurplus}}?
+
+  LuauSparklePictureSurplus:
+    tag: invalid
+    name: invalid.illegal.picture-reference.sd
+    match: \S+
+
+  LuauSparklePropValue:
+    patterns: [
+      LuauFunctionCallShorthand, LuauInterpolatedStringExpression, LuauElementContentStringInterpolated,
+      InlinePropQuotedValue, LuauSparkleValueOverflow, InlinePropLiteralValue, RequiredWhitespace
+    ]
+
+  LuauSparkleValueOverflow:
+    match: '{{#ExtraWhitespace}}(?<#ExtraWhitespace|#LuauSparkleElementInvalid>\S[^\n]*)'
+
+  LuauSparkleEventAttribute:
+    match: '{{#EventAttributeOperator}}(?<#LuauSparkleHyphenatedName|#EventAttributeName>{{SPARKLE_ANY_ATTR_NAME}}){{WS}}*{{#EqualOperator}}{{WS}}*(?<#LuauSparkleEventHandler>{{SPARKLE_EVENT_VALUE}}?)'
+
+  LuauSparkleEventHandler:
+    match: (?<#LuauSparkleValueOverflow|#LuauSparkleHandlerClosure|#LuauSparkleEventHandlerName|#LuauExpression|#ExtraWhitespace|#LuauSparkleElementInvalid>.+)
+
+  LuauSparkleEventHandlerName:
+    tag: heading
+    name: keyword.control.divert.path.sd
+    # lookaround: the rival is LuauExpression, tried after this rule, which reads a name that a call, an index or an operator follows. Both begin at the same name, so only the text after it tells a handler's name from an expression.
+    match: '{{SPARKLE_NAME}}{{LUAU_NAME_END}}(?={{WS}}*{{SPARKLE_AFTER_HANDLER_NAME}})'
+
+  LuauSparkleHandlerClosure:
+    brackets: true
+    begin: '{{#PunctuationBraceOpen}}'
+    patterns: [LuauBlockBody, LuauStrayCloser, LuauUnreadToken]
+    end: '{{#PunctuationBraceClose}}'
+    stopBefore: '{{SPARKLE_BLOCK_BAIL}}'
+
+  LuauSparkleEventClosureAttribute:
+    begin: '{{SPARKLE_EVENT_ASSIGNMENT}}{{SPARKLE_BRACED_AHEAD}}'
+    patterns: [
+      LuauSparkleHandlerClosure, LuauSparkleElementParts, LuauSparkleEventParenAttribute, LuauSparklePropParenAttribute
+    ]
+    stopBefore: '{{SPARKLE_CLOSURE_ATTR_STOP}}'
+
+  LuauSparklePropClosureAttribute:
+    begin: '{{SPARKLE_PROP_ASSIGNMENT}}{{SPARKLE_BRACED_AHEAD}}'
+    patterns: [
+      LuauSparklePropClosure, LuauSparkleElementParts, LuauSparkleEventParenAttribute, LuauSparklePropParenAttribute
+    ]
+    stopBefore: '{{SPARKLE_CLOSURE_ATTR_STOP}}'
+
+  LuauSparklePropClosure:
+    tag: meta
+    name: meta.template.expression.luau
+    contentName: meta.embedded.line.luau
+    brackets: true
+    begin: '{{#PunctuationBraceOpen}}'
+    patterns: [LuauExpression, ExtraWhitespace, Newline, LuauStrayCloser, LuauUnreadToken]
+    end: '{{#PunctuationBraceClose}}'
+    stopBefore: '{{SPARKLE_BLOCK_BAIL}}'
+
+  LuauSparkleEventParenAttribute:
+    begin: '{{SPARKLE_EVENT_ASSIGNMENT}}'
+    patterns: [
+      LuauSparkleHandlerClosure, LuauSparkleEventHandlerName, LuauSparkleEventValueCallee, LuauSparkleValueParens,
+      LuauExpression, LuauSparkleElementInvalid
+    ]
+    end: '{{SPARKLE_WS_BEFORE_PART}}'
+    stopBefore: '{{SPARKLE_PAREN_ATTR_STOP}}'
+
+  LuauSparklePropParenAttribute:
+    begin: '{{SPARKLE_PROP_ASSIGNMENT}}'
+    patterns: [
+      LuauFunctionCallShorthand, LuauInterpolatedStringExpression, LuauElementContentStringInterpolated,
+      InlinePropQuotedValue, LuauSparklePropWord
+    ]
+    end: '{{SPARKLE_WS_BEFORE_PART}}'
+    stopBefore: '{{SPARKLE_PAREN_ATTR_STOP}}'
+
+  # lookaround: LuauExpression's call would read this callee with arguments running past the value's whitespace and the line's end; the callee must leave the `(` to LuauSparkleValueParens.
+  LuauSparkleValueCallee:
+    match: (?<#LuauStdLibFunctions|#LuauFunctionName>{{LUAU_IDENTIFIER}}){{#ExtraWhitespace}}?(?=[(])
+
+  LuauSparkleValueParens:
+    tag: meta
+    name: meta.parameter.luau
+    brackets: true
+    begin: '{{#PunctuationParenOpen}}'
+    patterns: [
+      LuauSparkleValueCallee, LuauSparkleValueParens, LuauCommentedPropertyAccess, LuauComment, LuauCommaSeparator,
+      LuauExpression, ExtraWhitespace, LuauUnreadToken
+    ]
+    end: '{{#PunctuationParenClose}}'
+    stopBefore:
+      - '{{WS}}*{{LUAU_NOT_PARENTHESIS_CLOSER}}'
+      - $
+      - '{{SPARKLE_BLOCK_BAIL}}'
+
+  # lookaround: LuauSparklePropWordColor, LuauSparklePropValueParens and LuauSparklePropValueRun read the word's first character, so the word's begin must leave it to them.
+  LuauSparklePropWord:
+    begin: (?=[^\s;{}"])
+    patterns: [LuauSparklePropWordColor, LuauSparklePropValueParens, LuauSparkleValueComma, LuauSparklePropValueRun]
+    stopBefore:
+      - '{{WS}}'
+      - '[;{}"]'
+      - '{{SPARKLE_ENTRY_COMMA}}'
+      - $
+
+  LuauSparklePropWordColor:
+    match: \G(?<#Color>{{SPARKLE_PROP_COLOR}})
+
+  LuauSparklePropValueRun:
+    match: (?<#LuauSparklePropRunText|#LuauSparklePropRunOverflow>{{SPARKLE_PROP_WORD_TOKEN}}+)
+
+  LuauSparklePropRunText:
+    match: (?<#UnquotedString>[^\s]+)
+
+  LuauSparklePropRunOverflow:
+    tag: invalid
+    name: invalid.illegal.sparkle-element.sd
+    match: '{{#ExtraWhitespace}}\S[^\n]*'
+
+  LuauSparkleValueComma:
+    match: (?<#UnquotedString>,)
+
+  LuauSparklePropValueParens:
+    brackets: true
+    begin: (?<#UnquotedString>[(])
+    patterns: [
+      LuauSparklePropValueParens, LuauSparklePropValueBraces, LuauSparklePropParenRun, LuauSparklePropParenOverflow
+    ]
+    end: (?<#UnquotedString>[)])
+    stopBefore:
+      - '[}]'
+      - $
+      - '{{SPARKLE_BLOCK_BAIL}}'
+
+  LuauSparklePropValueBraces:
+    brackets: true
+    begin: (?<#UnquotedString>[{])
+    patterns: [
+      LuauSparklePropValueParens, LuauSparklePropValueBraces, LuauSparklePropParenRun, LuauSparklePropParenOverflow
+    ]
+    end: (?<#UnquotedString>[}])
+    stopBefore:
+      - '[)]'
+      - $
+      - '{{SPARKLE_BLOCK_BAIL}}'
+
+  LuauSparklePropParenRun:
+    match: (?<#LuauSparklePropRunText|#LuauSparklePropRunOverflow>{{SPARKLE_PROP_RUN_TOKEN}}+)
+
+  LuauSparklePropParenOverflow:
+    begin: '{{#ExtraWhitespace}}'
+    patterns: [LuauSparklePropOverflowGroup, LuauSparklePropOverflowRun, ExtraWhitespace]
+    stopBefore:
+      - '[)}]'
+      - $
+      - '{{SPARKLE_BLOCK_BAIL}}'
+
+  LuauSparklePropOverflowGroup:
+    tag: invalid
+    name: invalid.illegal.sparkle-element.sd
+    begin: '[({]'
+    patterns: [LuauSparklePropOverflowGroup, LuauSparklePropOverflowRun, ExtraWhitespace]
+    end: '[)}]'
+    stopBefore:
+      - $
+      - '{{SPARKLE_BLOCK_BAIL}}'
+
+  LuauSparklePropOverflowRun:
+    tag: invalid
+    name: invalid.illegal.sparkle-element.sd
+    match: '{{SPARKLE_PROP_RUN_TOKEN}}+'
+
+  LuauSparkleBlockAssign:
+    # lookaround: `LuauSparkleBlockIf`, `LuauSparkleBlockElseif` and `LuauSparkleBlockMatch` own a condition whose left operand is missing (`if == 5`). Listing them first would also hand them the entry `if = 5` and open a block at it.
+    begin: '{{#OptionalWhitespace}}(?!{{SPARKLE_CONDITION_KEYWORDS}}{{SPARKLE_KEYWORD_END}}{{WS}}*==)(?<#LuauSparkleBlockAssignName>{{SPARKLE_BLOCK_ASSIGN_NAME}}){{#Whitespace}}?(?<#LuauSparkleBlockAssignOperator|#Whitespace>{{SPARKLE_BLOCK_ASSIGN_OPERATOR}})'
+    patterns: [
+      LuauComment, LuauSparkleBlockAssignBraces, LuauSparkleBlockAssignString, LuauSparkleBlockAssignText,
+      LuauSparkleBlockAssignMark, Whitespace
+    ]
+    stopBefore:
+      - '[;}]'
+      - $
+      - '{{SPARKLE_BLOCK_BAIL}}'
+
+  LuauSparkleBlockAssignName:
+    tag: invalid
+    name: invalid.illegal.sparkle-block-assign.sd
+    match: .+
+
+  LuauSparkleBlockAssignOperator:
+    tag: invalid
+    name: invalid.illegal.sparkle-block-assign.sd
+    match: '[=:]'
+
+  LuauSparkleBlockAssignBraces:
+    brackets: true
+    begin: '{{#LuauStructBlockOpen}}'
+    patterns: [
+      LuauComment, LuauSparkleBlockAssignBraces, LuauSparkleBlockAssignString, LuauSparkleBlockAssignText,
+      LuauSparkleBlockAssignMark, LuauStructBlockSeparator, Whitespace, Newline
+    ]
+    end: '{{#LuauStructBlockClose}}'
+    stopBefore: '{{SPARKLE_BLOCK_BAIL}}'
+
+  LuauSparkleBlockAssignString:
+    tag: string
+    name: string.quoted.sd
+    match:
+      - '{{STRUCT_BLOCK_QUOTED}}'
+      - '{{STRUCT_BLOCK_SQUOTED}}'
+      - '{{SPARKLE_BACKTICKED}}'
+      - '{{SPARKLE_LONG_BRACKET}}'
+
+  LuauSparkleBlockAssignText:
+    match: '[^\s{}"'';`\[/-]+'
+
+  LuauSparkleBlockAssignMark:
+    match: '[/''`\[-]'
+
+  LuauSparkleSlotList:
+    brackets: true
+    begin: '{{#LuauStructBlockOpen}}'
+    patterns: [
+      LuauComment, LuauSparkleStraySlash, Whitespace, Newline, LuauSparkleSlotListBar, LuauSparkleSlotListEntry,
+      LuauSparkleSlotListStraySeparator, LuauSparkleSlotListUnknown
+    ]
+    end: '{{#LuauStructBlockClose}}'
+    stopBefore: '{{SPARKLE_BLOCK_BAIL}}'
+
+  LuauSparkleSlotListBar:
+    tag: operator
+    name: keyword.operator.slot-list.sd
+    match: '[|]'
+
+  LuauSparkleSlotListEntry:
+    match: (?<#LuauSparkleHyphenatedName|#LuauSparkleSlotLayoutName>{{SPARKLE_ANY_ELEMENT_NAME}})
+
+  LuauSparkleSlotLayoutName:
+    tag: typeName
+    name: entity.name.type.layout.slot.sd
+    match: .+
+
+  LuauSparkleSlotListStraySeparator:
+    tag: invalid
+    name: invalid.illegal.sparkle-slot-list.sd
+    match: '[,;]'
+
+  LuauSparkleSlotListUnknown:
+    tag: invalid
+    name: invalid.illegal.sparkle-slot-list.sd
+    match:
+      - '{{STRUCT_BLOCK_QUOTED}}'
+      - '[{]'
+      - '[^\s;{},"|]+'
+
+  LuauSparkleBlockUnknown:
+    tag: invalid
+    name: invalid.illegal.sparkle-block-entry.sd
+    match: '{{SPARKLE_BLOCK_UNKNOWN_TOKEN}}+'
+
+  LuauSparkleBlockIf:
+    begin: (?<#LuauIfKeyword>if){{SPARKLE_KEYWORD_END}}{{#OptionalWhitespace}}
+    patterns: [LuauIfBlockCondition, LuauSparkleBlockElseif, LuauSparkleBlockElse, LuauSparkleBlockEntries]
+    end: (?<#LuauEndKeyword>end){{SPARKLE_KEYWORD_END}}
+    stopBefore:
+      - '[}]'
+      - '{{BEAT}}'
+
+  LuauSparkleBlockElseif:
+    begin: (?<#LuauElseifKeyword>elseif){{SPARKLE_KEYWORD_END}}{{#OptionalWhitespace}}
+    patterns: [LuauElseifBlockCondition, LuauSparkleBlockEntries]
+    stopBefore:
+      - '{{LUAU_IF_BRANCH_END_KEYWORDS}}{{SPARKLE_KEYWORD_END}}'
+      - '[}]'
+      - '{{BEAT}}'
+
+  LuauSparkleBlockElse:
+    begin: (?<#LuauElseKeyword>else){{SPARKLE_KEYWORD_END}}{{#OptionalWhitespace}}
+    patterns: [LuauSparkleBlockEntries]
+    stopBefore:
+      - end{{SPARKLE_KEYWORD_END}}
+      - '[}]'
+      - '{{BEAT}}'
+
+  LuauSparkleBlockFor:
+    begin: (?<#LuauForKeyword>for){{SPARKLE_KEYWORD_END}}{{#OptionalWhitespace}}
+    patterns: [LuauForCondition, LuauSparkleDoMark, LuauSparkleBlockElse, LuauSparkleBlockEntries]
+    end: (?<#LuauEndKeyword>end){{SPARKLE_KEYWORD_END}}
+    stopBefore:
+      - '[}]'
+      - '{{BEAT}}'
+
+  LuauSparkleBlockMatch:
+    begin: (?<#LuauMatchKeyword>match){{SPARKLE_KEYWORD_END}}{{#OptionalWhitespace}}
+    patterns: [
+      LuauSparkleDoMark, LuauSparkleMatchCondition, LuauSparkleBlockCase, LuauSparkleBlockElse, LuauSparkleBlockEntries
+    ]
+    end: (?<#LuauEndKeyword>end){{SPARKLE_KEYWORD_END}}
+    stopBefore:
+      - '[}]'
+      - '{{BEAT}}'
+
+  LuauSparkleBlockCase:
+    begin: (?<#LuauCaseKeyword>case){{SPARKLE_KEYWORD_END}}{{#OptionalWhitespace}}
+    patterns: [LuauSparkleCaseValue, LuauSparkleBlockEntries]
+    stopBefore:
+      - '{{LUAU_MATCH_CASE_END_KEYWORDS}}{{SPARKLE_KEYWORD_END}}'
+      - '[}]'
+      - '{{BEAT}}'
+
+  LuauSparkleDoMark:
+    match: '{{#OptionalWhitespace}}(?<#LuauDoKeyword>do){{LUAU_NAME_END}}{{#OptionalWhitespace}}'
+
+  LuauSparkleMatchCondition:
+    begin: \G
+    patterns: [LuauExpression, ExtraWhitespace, Newline]
+    stopBefore:
+      - '{{BEAT}}'
+      - '{{END}}'
+      - '[}]'
+      - '{{WS}}*do{{LUAU_NAME_END}}'
+
+  # lookaround: the `Newline` of LuauSparkleBlockEntries reads the line break after a bare `case`. The begin takes no text, so without the check it would open there and end at once, before that rule is tried.
+  LuauSparkleCaseValue:
+    begin: \G(?!$)
+    patterns: [LuauExpression, ExtraWhitespace]
+    stopBefore:
+      - $
+      - '[;}]'
+      - '{{WS}}*end{{SPARKLE_KEYWORD_END}}'
+
+variants:
+  LuauSparklePicture:
+    from: LuauSparkle
+    node: $original
+    of: [LuauSparklePropAttribute]
+    match: '{{#StyleAttributeOperator}}(?<#StyleAttributeName>{{SPARKLE_PICTURE_PROP}}){{WS}}*{{#EqualOperator}}{{WS}}*(?<#LuauSparklePictureReference>{{SPARKLE_PICTURE_VALUE}})'
+
+  LuauSparkleElementContinuation:
+    from: LuauSparkleElement
+    of: [LuauSparkleElement]
+    # lookaround: the rival is `Whitespace`, tried after this rule, which reads the indentation of any other line. The begin takes the indentation alone and leaves the `.`, `#`, `@` or quote to `LuauSparkleElementParts`, so only the text after it tells the two lines apart.
+    begin: ^(?={{WS}}*[.#@"']){{#OptionalWhitespace}}
+    replace:
+      LuauSparkleCallArguments: ~
+
+  LuauSparkleSlotElement:
+    from: LuauSparkleElement
+    node: $original
+    of: [LuauSparkleElement]
+    begin: (?<#LuauSparkleEntryElementName>slot{{SPARKLE_SLOT_KEYWORD_END}}){{SPARKLE_SLOT_NAME_AFTER_KEYWORD}}?
+    replace:
+      LuauSparkleElementBlock: LuauSparkleSlotList
+
+  LuauSparkleFillElement:
+    from: LuauSparkleElement
+    node: $original
+    of: [LuauSparkleElement]
+    begin: (?<#LuauSparkleEntryElementName>fill{{SPARKLE_SLOT_KEYWORD_END}}){{SPARKLE_SLOT_NAME_AFTER_KEYWORD}}?
+
+  # lookaround: LuauExpression's call would read this callee with a `{` after its arguments (`go<<number>>(1){`), which opens the element's block; the callee must leave the `<<` to LuauGenericsInstantiation and the `(` to LuauSparkleValueParens.
+  LuauSparkleEventValueCallee:
+    from: LuauSparkleValueCallee
+    node: $original
+    of: [LuauSparkleValueCallee]
+    match: (?<#LuauStdLibFunctions|#LuauFunctionName>{{LUAU_IDENTIFIER}}){{#ExtraWhitespace}}?(?={{SPARKLE_ARGUMENTS_OPEN}})

@@ -23,6 +23,10 @@ export default class AnimationHold {
 
   protected _gated?: Map<Animation, Pause[]>;
 
+  get gated(): boolean {
+    return this._gated !== undefined;
+  }
+
   protected _timed = new WeakSet<Animation>();
 
   protected _pausedAt?: number;

@@ -21,7 +21,7 @@ replace layout stage {
   }
 }
 layout main {
-  textbox {
+  talkbox {
     speakername #clear {
       text
     }
