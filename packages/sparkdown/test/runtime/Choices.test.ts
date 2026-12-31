@@ -4,6 +4,7 @@ import {
   makeRuntimeStoryFromFile,
   playPicking,
 } from "./runtimeRecordingHarness";
+import { coded } from "../reportText";
 
 describe("Choices (ported from inkjs)", () => {
   test("choice text appears in currentChoices[0].text", (context) => {
@@ -231,7 +232,7 @@ describe("Choices (ported from inkjs)", () => {
     const { warningMessages } = collectDiagnostics(
       `\nscene start\n  choose\n    * []\n  end\n`,
     );
-    expect(warningMessages.some((m) => /Blank choice/.test(m))).toBe(true);
+    expect(warningMessages.includes(coded("blank-choice"))).toBe(true);
   });
 
   test("tags in choice attach to label and chosen output separately", (context) => {

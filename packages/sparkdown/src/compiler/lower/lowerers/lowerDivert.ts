@@ -1,5 +1,4 @@
 import { getDescendent } from "@impower/textmate-grammar-tree/src/tree/utils/getDescendent";
-import { ErrorType } from "../../../inkjs/compiler/Parser/ErrorType";
 import type { CompiledBlock, InkDiagnostic } from "../types";
 import type { SparkdownSyntaxNodeRef } from "../../types/documentTypes";
 import type { LowerContext } from "../context";
@@ -10,14 +9,15 @@ import {
 } from "../weave/diverts";
 import { statementSource } from "../weave/debugMetadata";
 import { wrapInWeave } from "../weave/blockWrappers";
+import { report } from "../../diagnostics/defineDiagnostics.ts";
+import diagnostics from "./lowerDivert.diagnostics.ts";
 
 export function emptyDivertDiagnostic(
   node: { from: number; to: number },
   ctx: LowerContext,
 ): InkDiagnostic {
   return {
-    message: "Empty diverts (->) are only valid on choices (e.g. `* ->`).",
-    severity: ErrorType.Warning,
+    report: report(diagnostics["empty-divert"]),
     source: statementSource(node, ctx),
   };
 }
@@ -44,7 +44,7 @@ export function lowerDivert(
   if (loadProblem) {
     block.diagnostics = [
       ...(block.diagnostics ?? []),
-      { message: loadProblem, severity: ErrorType.Warning, source },
+      { report: loadProblem, source },
     ];
   }
   return block;

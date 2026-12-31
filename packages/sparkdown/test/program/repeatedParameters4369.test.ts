@@ -1,14 +1,12 @@
 import { describe, expect, test } from "vitest";
 import type { SparkProgram } from "../../src/compiler/types/programTypes";
 import { compileScript, programSession, recordedScript, storyBeats } from "./programHarness";
+import { coded, reportText } from "../reportText";
 
 const messagesIn = (program: SparkProgram, pattern: RegExp): string[] =>
   Object.values(program.diagnostics ?? {})
     .flat()
-    .map(({ severity, range: { start, end }, message }) => {
-      const text = typeof message === "string" ? message : message.value;
-      return `${severity} ${start.line}:${start.character}-${end.line}:${end.character} ${text}`;
-    })
+    .map(({ severity, range: { start, end }, ...diagnostic }) => `${severity} ${start.line}:${start.character}-${end.line}:${end.character} ${reportText(diagnostic)}`)
     .filter((report) => pattern.test(report));
 
 const ERRORS = /^1 /;
@@ -79,7 +77,7 @@ describe("a function whose parameters repeat a name holds the last argument of t
   ] as const)("%s", ([, kind, handler], context) => {
     const lines = [
       "store r = 0",
-      kind === "handler" ? "layout form {" : "component form {",
+      kind === "handler" ? "layout desk {" : "component desk {",
       `  ${handler("40")}`,
       "}",
       "scene start",
@@ -91,7 +89,7 @@ describe("a function whose parameters repeat a name holds the last argument of t
     expect(messagesIn(program, ERRORS)).toEqual([]);
     expect(messagesIn(program, LINT)).toEqual([expect.stringContaining("Function parameter 'a' already defined")]);
     const id = /"exprId":"([^"]+)"/.exec(
-      JSON.stringify(kind === "handler" ? program.sparkle?.layouts?.["form"] : program.sparkle?.components?.["form"]),
+      JSON.stringify(kind === "handler" ? program.sparkle?.layouts?.["desk"] : program.sparkle?.components?.["desk"]),
     )![1]!;
     const story = recordedScript(lines.join("\n"), context);
     story.EvaluateFunction(id, [0]);
@@ -101,7 +99,7 @@ describe("a function whose parameters repeat a name holds the last argument of t
 
 const SCENE = ["scene start", "  A.", "end", ""];
 const repeated = (line: number, from: number, name: string) =>
-  `1 ${line}:${from}-${line}:${from + name.length} Multiple arguments with the same name: \`${name}\``;
+  `1 ${line}:${from}-${line}:${from + name.length} ${coded("repeated-parameter", { name })}`;
 
 describe("a parameter that repeats a name is an error on the repeated name outside a function (I-4369)", () => {
   test.each<[string, string[], string[]]>([

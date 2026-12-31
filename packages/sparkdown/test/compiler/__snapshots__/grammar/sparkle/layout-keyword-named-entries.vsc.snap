@@ -51,7 +51,7 @@ text.source.sparkdown [0..181]
  ├─ Newline [67..68]: "\n"
  ├─ meta.layout.luau [68..79]
  │   └─ meta.embedded.block.luau [68..79]
- │       ├─ entity.name.type.class.view.sd [68..73]: "stage"
+ │       ├─ entity.name.type.class.view.sd [68..73]: "board"
  │       ├─ punctuation.whitespace.sd [73..74]: " "
  │       └─ keyword.other.component.builtin.name.sd [74..79]: "label"
  ├─ Newline [79..80]: "\n"

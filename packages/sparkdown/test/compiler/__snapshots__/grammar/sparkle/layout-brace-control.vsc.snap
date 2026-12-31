@@ -111,7 +111,7 @@ text.source.sparkdown [0..552]
  │       ├─ punctuation.whitespace.sd [188..194]: "      "
  │       ├─ keyword.other.component.builtin.name.sd [194..197]: "row"
  │       ├─ punctuation.definition.class.sd [197..198]: "."
- │       ├─ entity.name.type.class.view.sd [198..202]: "item"
+ │       ├─ entity.name.type.class.view.sd [198..202]: "pack"
  │       ├─ punctuation.whitespace.sd [202..203]: " "
  │       └─ punctuation.definition.template-expression.begin.sd [203..204]: "{"
  ├─ Newline [204..205]: "\n"

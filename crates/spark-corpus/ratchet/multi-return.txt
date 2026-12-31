@@ -10,3 +10,5 @@ select-1-returns-the-last-arg
 single-target-assignment-auto-unwraps-to-first-value
 string-byte-s-returns-first-byte
 string-byte-with-negative-index-counts-from-end
+utf-8-codepoint-over-a-multi-byte-char
+utf-8-codepoint-s-returns-first-codepoint

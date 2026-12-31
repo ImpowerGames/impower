@@ -1,5 +1,5 @@
 layout hud {
-       stage {
+       board {
  backdrop {
         image "black"
   }
@@ -7,10 +7,10 @@ layout hud {
    mask.shadow_1
           }
     }
-           choices {
+           answers {
      choice.0 { text }
             }
-      textbox {
+      talkbox {
 text
        }
  }

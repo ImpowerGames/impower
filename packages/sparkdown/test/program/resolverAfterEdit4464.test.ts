@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { CONFIG, coldSurface, posAt, quiet, surface } from "./incrementalOracleHarness";
 import { MAIN_URI, programCompiler } from "./programHarness";
+import { coded } from "../reportText";
 
 const script = (...lines: string[]) => [...lines, ""].join("\n");
 
@@ -34,7 +35,7 @@ const saying = (diagnostics: string[], message: string) =>
   diagnostics.filter((d) => d.includes(message));
 
 const UNKNOWN_TOTAL = '"unresolved":"total"';
-const UNREACHABLE = "Unreachable statement detected.";
+const UNREACHABLE = coded("unreachable-statement");
 
 describe("a name a function assigns that is or is not its parameter", () => {
   const broken = script(

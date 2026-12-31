@@ -22,7 +22,7 @@ define config.ui {
 }
 
 replace layout textbox {
-  textbox {
+  talkbox {
     content #kind=action #clear { text }
 ${Array.from({ length: uses }, () => "    banner()").join("\n")}
   }
@@ -121,7 +121,7 @@ define config.ui {
 }
 
 replace layout textbox {
-  textbox {
+  talkbox {
     content #kind=action #clear { text }
     banner()
   }

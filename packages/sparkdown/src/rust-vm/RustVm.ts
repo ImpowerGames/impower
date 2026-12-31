@@ -14,6 +14,7 @@ import type {
   StartFailure,
   StartTarget,
   Value,
+  VmSnapshots,
   VmValues,
 } from "../vm";
 import {
@@ -21,7 +22,11 @@ import {
   decodeDeclared,
   decodeDiagnostics,
   decodeGlobal,
+  decodeHistory,
+  decodeLoadedSnapshot,
   decodeMade,
+  decodeNeeds,
+  decodeRestored,
   decodeRun,
   decodeStack,
   decodeStanding,
@@ -36,9 +41,7 @@ import {
 
 export type { RustRunOptions, RustVmOptions } from "./wire";
 
-export type RustHost = Pick<Host, "log" | "unixTime" | "clock" | "localOffset" | "progress">;
-
-export interface WireHost extends Pick<Host, "unixTime" | "clock" | "localOffset" | "progress"> {
+export interface WireHost extends Omit<Host, "log"> {
   log(level: string, text: string, at: number | null, warnedBefore: Uint8Array): void;
 }
 
@@ -52,6 +55,15 @@ interface VmHandle {
   run(options: Uint8Array): Uint8Array;
   call(name: string, args: Uint8Array): Uint8Array;
   global(name: string): Uint8Array;
+  capture(whole: boolean): number;
+  captureBeat(whole: boolean): number;
+  canRestore(snapshot: number, exact: boolean): boolean;
+  restore(snapshot: number, exact: boolean): Uint8Array;
+  loadSnapshot(snapshot: number): Uint8Array;
+  releaseSnapshot(snapshot: number): void;
+  snapshotNeeds(snapshot: number): Uint8Array;
+  snapshotsSize(snapshots: Float64Array): number | undefined;
+  history(): Uint8Array;
 }
 
 interface MadeHandle {
@@ -64,7 +76,7 @@ export interface RustVmModule {
   createVm(program: Uint8Array, options: Uint8Array, host: WireHost): MadeHandle;
 }
 
-export interface RustVm {
+export interface RustVm extends VmSnapshots {
   start(target: StartTarget): Done | Failed<StartFailure>;
   choose(index: number): Done | Failed<ChooseFailure>;
   end(): void;
@@ -82,7 +94,7 @@ export interface RustVmCreated extends Done, Declared {
 
 export type CreateRustVm = (
   program: PackedProgram,
-  host: RustHost,
+  host: Host,
   options?: RustVmOptions,
 ) => RustVmCreated | Failed<ProgramFailure>;
 
@@ -98,11 +110,12 @@ const chosen = (answer: number): Done | Failed<ChooseFailure> => {
   return { ok: false, failure: answer === NO_MENU ? { kind: "noMenu" } : { kind: "noSuchChoice", choices: answer } };
 };
 
-export const wireHostOver = (host: RustHost): WireHost => ({
+export const wireHostOver = (host: Host): WireHost => ({
   log: (_level, text, at, warnedBefore) => host.log("info", text, at, decodeDiagnostics(warnedBefore)),
   unixTime: () => host.unixTime(),
   clock: () => host.clock(),
   localOffset: (unixTime) => host.localOffset(unixTime),
+  toggleConsole: (open) => host.toggleConsole(open),
   progress: (at) => host.progress(at),
 });
 
@@ -129,6 +142,15 @@ const vmOver = (handle: VmHandle): RustVm => ({
     const held = decodeGlobal(handle.global(name));
     return held ? { ok: true, value: held.value } : { ok: false, failure: { kind: "unknownGlobal" } };
   },
+  capture: (kind) => handle.capture(kind === "keyframe"),
+  captureBeat: (kind) => handle.captureBeat(kind === "keyframe"),
+  canRestore: (snapshot, placement) => handle.canRestore(snapshot, placement === "exact"),
+  restore: (snapshot, placement) => decodeRestored(handle.restore(snapshot, placement === "exact")),
+  loadSnapshot: (snapshot) => decodeLoadedSnapshot(handle.loadSnapshot(snapshot)),
+  releaseSnapshot: (snapshot) => handle.releaseSnapshot(snapshot),
+  snapshotNeeds: (snapshot) => decodeNeeds(handle.snapshotNeeds(snapshot)),
+  snapshotsSize: (snapshots) => handle.snapshotsSize(Float64Array.from(snapshots)) ?? null,
+  history: () => decodeHistory(handle.history()),
 });
 
 export const rustVmOver =

@@ -1,0 +1,7 @@
+a-cue-with-no-leading-directives-is-unchanged
+the-played-line-s-character-keeps-every-directive-the-speaker-a-15cd6871
+the-played-line-s-character-keeps-every-directive-the-speaker-a-1c1e4dc2
+the-played-line-s-character-keeps-every-directive-the-speaker-a-5f935c46
+the-played-line-s-character-keeps-every-directive-the-speaker-a-d3461389
+the-played-line-s-character-keeps-every-directive-the-speaker-a-f48748fd
+three-leading-directives-survive-a-cue

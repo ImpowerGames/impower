@@ -94,9 +94,9 @@ store best = 0
 function go()
   score = 1
 end
-component card(title) {
-  column.card {
-    text.title "{title}"
+component panel_card(title) {
+  column.sheet {
+    text.heading_text "{title}"
     slot
   }
 }
@@ -172,16 +172,16 @@ describe("an element's parts on later lines", () => {
   });
 
   test("a leaf element's later content is its static value", () => {
-    const wrapped = `layout hud {\n  text\n    .title\n    "Inventory"\n  image\n    #src=a.png\n}\n`;
-    const oneLine = `layout hud {\n  text.title "Inventory"\n  image #src=a.png\n}\n`;
+    const wrapped = `layout hud {\n  text\n    .heading_text\n    "Inventory"\n  image\n    #src=a.png\n}\n`;
+    const oneLine = `layout hud {\n  text.heading_text "Inventory"\n  image #src=a.png\n}\n`;
     expect(everything(wrapped)).toEqual(everything(oneLine));
-    expect(lowered(wrapped, "layout", "hud").struct["text title"]).toBe("Inventory");
+    expect(lowered(wrapped, "layout", "hud").struct["text heading_text"]).toBe("Inventory");
   });
 
   test("a component call, a `fill` and a parts line that ends with the block", () => {
     const wrapped = `${STATE}
 layout hud {
-  card("Inventory")
+  panel_card("Inventory")
     .wide
   {
     fill
@@ -197,7 +197,7 @@ layout hud {
 `;
     const oneLine = `${STATE}
 layout hud {
-  card("Inventory").wide {
+  panel_card("Inventory").wide {
     fill { text "filled" }
   }
   button "Go" { text "child" }
@@ -315,7 +315,7 @@ layout tail {
     const wrapped = `layout hud {
   column {
     text
-      .title
+      .heading_text
       -- a comment between parts
       --[[ and another ]]
 
@@ -328,7 +328,7 @@ layout tail {
 `;
     const oneLine = `layout hud {
   column {
-    text.title "Inventory"
+    text.heading_text "Inventory"
   }
   image #src=a.png
 }
@@ -338,7 +338,7 @@ layout tail {
   });
 
   test("a fill's block may stand on a later line than its name", () => {
-    const wrapped = `component card(title) {
+    const wrapped = `component panel_card(title) {
   column {
     slot footer
   }
@@ -346,11 +346,11 @@ layout tail {
 }
 
 layout hud {
-  card("x") {
+  panel_card("x") {
     fill footer
     { text "Hi" }
   }
-  card("y")
+  panel_card("y")
   {
     fill footer
     {
@@ -359,7 +359,7 @@ layout hud {
   }
 }
 `;
-    const oneLine = `component card(title) {
+    const oneLine = `component panel_card(title) {
   column {
     slot footer
   }
@@ -367,16 +367,16 @@ layout hud {
 }
 
 layout hud {
-  card("x") {
+  panel_card("x") {
     fill footer { text "Hi" }
   }
-  card("y") {
+  panel_card("y") {
     fill footer { text "There" }
   }
 }
 `;
     expect(everything(wrapped)).toEqual(everything(oneLine));
-    const card = lowered(wrapped, "component", "card").tree;
+    const card = lowered(wrapped, "component", "panel_card").tree;
     expect(card.children[0].children[0]).toEqual({ kind: "slot", name: "footer" });
     expect(card.children[1]).toEqual({ kind: "slot", name: "header" });
     const [x, y] = lowered(wrapped, "layout", "hud").tree.children;

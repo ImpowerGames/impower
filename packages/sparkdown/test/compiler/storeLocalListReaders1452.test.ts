@@ -3,6 +3,7 @@ import { SparkdownCompiler } from "../../src/compiler/SparkdownCompiler";
 import { DiagnosticSeverity, type SparkDiagnostic } from "../../src/compiler/types/diagnosticTypes";
 import { officialErrorList } from "./officialSyntax";
 import { messageOf, NOT_SYNTAX } from "./luauSyntaxReadings";
+import { coded } from "../reportText";
 
 const URI = "inmemory:///main.sd";
 const SCENE = "scene start\n  Hello.\nend\n";
@@ -139,7 +140,7 @@ describe("a declaration whose line holds another kind of error", () => {
 });
 
 describe("a report in a declaration's span that is no report of its errors", () => {
-  const VARARGS = "A `store` is set when the story starts";
+  const VARARGS = coded("store-varargs");
   for (const line of ["store a, b, = ...", "store a, b = ... 2"]) {
     test(`${JSON.stringify(line)} reports its syntax error beside its \`...\` error`, () => {
       const errors = sparkdownErrors(`${line}\n`);
@@ -164,7 +165,7 @@ describe("a report in a declaration's span that is no report of its errors", () 
   test("a value of another store that fails when it runs", () => {
     const text = `store a = 1 // note\nstore b = 1 2\n${SCENE}`;
     const all = errorsOf(newCompiler(text).compile({ textDocument: { uri: URI } } as never).program.diagnostics?.[URI] ?? [], true);
-    expect(all.some((e) => e.startsWith("0:10-") && e.includes("raised an error when it ran")), "the first store's value failed").toBe(true);
+    expect(all.some((e) => e.startsWith("0:10-") && e.includes("error-in-starting-value")), "the first store's value failed").toBe(true);
     expect(sparkdownErrors(text)).toEqual(official("local a = 1 // note\nlocal b = 1 2\n"));
     expectIncrementalEqualsCold(text);
   });

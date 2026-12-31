@@ -10,7 +10,7 @@ define audio.beep {
 }
 
 layout main {
-  textbox {
+  talkbox {
     speakerinfo {
       speakername #clear {
         text

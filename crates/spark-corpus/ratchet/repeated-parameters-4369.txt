@@ -1,5 +1,7 @@
 a-component-s-handler
 a-declared-function
+a-definition-s-field
+a-definition-s-method
 a-function-in-a-function
 a-function-of-a-table
 a-function-value

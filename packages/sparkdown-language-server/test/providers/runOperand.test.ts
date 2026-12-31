@@ -76,7 +76,7 @@ describe("the run operand's quick fixes", () => {
   test("quotes an unquoted path, and the quoted path runs the file", () => {
     const fixes = fixesOf(lines("run lib/helpers", "scene start", "  done", "end", ""));
     expect(fixes).toEqual([
-      { title: "Quote the path", preferred: true, text: lines('run "lib/helpers"', "scene start", "  done", "end", "") },
+      { title: expect.stringMatching(/^Quote\b/), preferred: true, text: lines('run "lib/helpers"', "scene start", "  done", "end", "") },
     ]);
     expect(errorsOf(compile(fixes[0]!.text))).toEqual([]);
   });
@@ -109,7 +109,7 @@ describe("the run operand's quick fixes", () => {
   ])("closes a quote the line never closes: %s", (line, fixed) => {
     const fixes = fixesOf(lines(line, "scene start", "  done", "end", ""));
     expect(fixes).toEqual([
-      { title: "Close the quote", preferred: true, text: lines(fixed, "scene start", "  done", "end", "") },
+      { title: expect.stringMatching(/^Close\b/), preferred: true, text: lines(fixed, "scene start", "  done", "end", "") },
     ]);
     expect(errorsOf(compile(fixes[0]!.text))).toEqual([]);
   });

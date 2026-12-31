@@ -118,7 +118,7 @@ describe("`#add` in the editor (I-3171)", () => {
   });
 
   test("hover over `#add` on a stream template in a component describes the prop", async () => {
-    const hover = await hoverAt("component chat {\n  stream {\n    template #kind=dialogue #add=after { text }\n  }\n}\n", "add=");
+    const hover = await hoverAt("component chat_view {\n  stream {\n    template #kind=dialogue #add=after { text }\n  }\n}\n", "add=");
     expect(hover?.value).toContain("adds its entry when its line ends instead of when it starts");
   });
 

@@ -2,7 +2,7 @@ import { afterEach, describe, expect, it } from "vitest";
 import { atRest, createPlayerHarness, MAIN_URI, settle } from "./playerHarness";
 
 const worded = (action: string) => `layout main {
-  textbox {
+  talkbox {
     speakername { text }
     content #kind=dialogue { text }
     ${action}
@@ -18,11 +18,11 @@ end
 `;
 
 const menu = (second: string) => `layout main {
-  textbox {
+  talkbox {
     content #kind=dialogue { text }
     content.narrated #kind=action { text }
   }
-  choices {
+  options {
     choice.0 { text "First" }
     ${second}
   }
@@ -54,7 +54,7 @@ replace layout stage {
   illustration { image "BOX" }
 }
 layout main {
-  textbox {
+  talkbox {
     content.narrated #kind=action { text }
   }
 }
@@ -193,7 +193,7 @@ describe("an edit that stops a beat writing an element with words of its own (I-
     const shown = await editsAlike(menu(second), "Which way?", [
       { find: "    * Go right\n      Went right.\n", replace: "" },
     ]);
-    expect(words(shown, "choices")).toEqual(["Go leftSecond"]);
+    expect(words(shown, "options")).toEqual(["Go leftSecond"]);
     expect(paths(shown)).toEqual([LOST]);
   }, 240_000);
 

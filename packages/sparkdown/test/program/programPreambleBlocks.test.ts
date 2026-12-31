@@ -1,5 +1,3 @@
-import { unsupportedConstructMessage } from "../../src/compiler/story/unsupportedConstructMessage";
-import { labelBetweenOptionsMessage } from "../../src/compiler/diagnostics/compilerDiagnostics";
 import { afterEach, describe, expect, it } from "vitest";
 import { shuffleDraws } from "../../src/ts-vm/evaluation";
 import { BinaryProgramReader } from "../../src/program/BinaryProgramReader";
@@ -13,6 +11,7 @@ import {
   run,
   silence,
 } from "./programScopes";
+import { coded } from "../reportText";
 
 const injectDraws = () => {
   let s = 0x1503;
@@ -127,7 +126,7 @@ describe("a do block of a choose block's preamble that offers choices", () => {
       "    end",
     ]);
     const { program } = silence(() => compileScript(text));
-    expect(errorsOf(program)).toEqual([[4, labelBetweenOptionsMessage("between")]]);
+    expect(errorsOf(program)).toEqual([[4, coded("label-between-options", { name: "between" })]]);
   });
 
   it("runs a statement after the do block's end before the choices, without the block's local", () => {
@@ -528,7 +527,7 @@ describe("a loop of a choose block's preamble that offers choices", () => {
     ]);
     const { program } = silence(() => compileScript(text));
     expect(program.chunks).toBeUndefined();
-    expect(errorsOf(program)).toContainEqual([4, unsupportedConstructMessage("a break or continue inside a choice's body")]);
+    expect(errorsOf(program)).toContainEqual([4, coded("exit-from-choice-body")]);
   });
 
   it("emits the same chunks after an edit inside the loop's body as a cold compile", () => {

@@ -7,8 +7,6 @@ export const OUTSIDE_VARARG_MESSAGE = "Cannot use '...' outside of a vararg func
 export const LOWERING_CODE = "lowering";
 export const VALIDATION_CODE = "validation";
 export const SYNTAX_ERROR_CODE = "SyntaxError";
-export const STORE_VARARGS_CODE = "store-varargs";
-export const DEFINE_VARARGS_CODE = "define-varargs";
 export const DUPLICATE_NAME_CODE = "duplicate-name";
 
 export const ARGUMENT_COUNT_CODE = "argument-count";
@@ -121,6 +119,8 @@ const PROJECT_ORIGINS_BEFORE_TYPES = [
   "picture-vocabulary",
   "picture-cycles",
   "redefinitions",
+  "name-uses",
+  "unique-names",
   "morph-clauses",
   "using-lines",
   "clear-animations",
@@ -370,7 +370,7 @@ export interface DeferredStoryDiagnostic {
   readonly suppressIfErrorInLines?: {
     readonly startLine: number;
     readonly endLine: number;
-    readonly matchMessage?: string;
+    readonly matchCode?: string;
   };
   readonly suppressIfErrorMeets?: boolean;
 }

@@ -14,6 +14,7 @@ import {
   type RecordingContext,
 } from "./programHarness";
 import { coded } from "../reportText";
+import { duplicateIdentifierMessage } from "../../src/inkjs/compiler/Parser/ParsedHierarchy/DuplicateIdentifier";
 
 const MISPLACED_STORE = coded("store-inside-function");
 
@@ -130,7 +131,7 @@ it.for<[string, string, number, number, string]>([
 ])("drops the value of a duplicate name given by %s", ([_, script, line, firstLine, expected], context) => {
   const { program } = compileScript(script);
   expect(errorsOf(program)).toEqual([
-    [line, `Duplicate identifier \`a\`. A store named \`a\` already exists on line ${firstLine} of 'main'`],
+    [line, duplicateIdentifierMessage("a", "store", `line ${firstLine} of 'main'`)],
   ]);
   expect(storyBeats(recordedScript(script, context)).beats.map((b) => b.text)).toEqual([
     expected,
@@ -209,7 +210,7 @@ describe("an issue a store's value raises", () => {
   };
 
   const JOIN_WARNING =
-    "This starting value raised a warning when it ran: This line begins with `..`, but the line shown before it does not end with `..`, so it does not join it.";
+    coded("warning-in-starting-value", { raised: "This line begins with `..`, but the line shown before it does not end with `..`, so it does not join it." });
 
   const FAIL = "1 // nil";
   const WARN = "trigger()";

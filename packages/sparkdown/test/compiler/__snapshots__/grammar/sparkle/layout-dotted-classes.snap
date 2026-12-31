@@ -3,10 +3,13 @@ sparkdown [0..323]
  │   ├─ LuauLayout_begin [0..7]
  │   │   ├─ LuauLayout_begin_c1 0
  │   │   │   └─ OptionalWhitespace 0
- │   │   ├─ LuauLayout_begin_c2 [0..6]
+ │   │   ├─ LuauLayout_begin_c2 0
+ │   │   ├─ LuauLayout_begin_c3 0
+ │   │   ├─ LuauLayout_begin_c4 [0..6]
  │   │   │   └─ LuauLayoutKeyword [0..6]: "layout"
- │   │   └─ LuauLayout_begin_c3 [6..7]
- │   │       └─ OptionalWhitespace [6..7]: " "
+ │   │   ├─ LuauLayout_begin_c5 [6..7]
+ │   │   │   └─ OptionalWhitespace [6..7]: " "
+ │   │   └─ LuauLayout_begin_c6 7
  │   ├─ LuauLayout_content [7..173]
  │   │   ├─ LuauLayoutNameHeader [7..12]
  │   │   │   ├─ LuauLayoutNameHeader_begin [7..11]
@@ -25,7 +28,7 @@ sparkdown [0..323]
  │   │       │   ├─ LuauSparkleElement [16..171]
  │   │       │   │   ├─ LuauSparkleElement_begin [16..21]
  │   │       │   │   │   └─ LuauSparkleElement_begin_c1 [16..21]
- │   │       │   │   │       └─ LuauSparkleElementName [16..21]: "stage"
+ │   │       │   │   │       └─ LuauSparkleElementName [16..21]: "board"
  │   │       │   │   ├─ LuauSparkleElement_content [21..171]
  │   │       │   │   │   ├─ LuauSparkleElementAssign [21..22]
  │   │       │   │   │   │   └─ LuauSparkleElementAssign_c1 [21..22]
@@ -123,9 +126,9 @@ sparkdown [0..323]
  │   │       │   │   │       │   │   │               │   └─ EventAttributeOperator [106..107]: "@"
  │   │       │   │   │       │   │   │               ├─ LuauSparkleEventAttribute_c2 [107..112]
  │   │       │   │   │       │   │   │               │   └─ EventAttributeName [107..112]: "click"
- │   │       │   │   │       │   │   │               ├─ LuauSparkleEventAttribute_c4 [112..113]
+ │   │       │   │   │       │   │   │               ├─ LuauSparkleEventAttribute_c3 [112..113]
  │   │       │   │   │       │   │   │               │   └─ EqualOperator [112..113]: "="
- │   │       │   │   │       │   │   │               └─ LuauSparkleEventAttribute_c6 [113..117]
+ │   │       │   │   │       │   │   │               └─ LuauSparkleEventAttribute_c4 [113..117]
  │   │       │   │   │       │   │   │                   └─ LuauSparkleEventHandler [113..117]
  │   │       │   │   │       │   │   │                       └─ LuauSparkleEventHandler_c1 [113..117]
  │   │       │   │   │       │   │   │                           └─ LuauSparkleEventHandlerName [113..117]: "save"
@@ -150,9 +153,9 @@ sparkdown [0..323]
  │   │       │   │   │       │   │   │   │           │   └─ StyleAttributeOperator [130..131]: "#"
  │   │       │   │   │       │   │   │   │           ├─ LuauSparklePropAttribute_c2 [131..134]
  │   │       │   │   │       │   │   │   │           │   └─ StyleAttributeName [131..134]: "gap"
- │   │       │   │   │       │   │   │   │           ├─ LuauSparklePropAttribute_c4 [134..135]
+ │   │       │   │   │       │   │   │   │           ├─ LuauSparklePropAttribute_c3 [134..135]
  │   │       │   │   │       │   │   │   │           │   └─ EqualOperator [134..135]: "="
- │   │       │   │   │       │   │   │   │           └─ LuauSparklePropAttribute_c6 [135..137]
+ │   │       │   │   │       │   │   │   │           └─ LuauSparklePropAttribute_c4 [135..137]
  │   │       │   │   │       │   │   │   │               └─ InlinePropLiteralValue [135..137]
  │   │       │   │   │       │   │   │   │                   └─ InlinePropLiteralValue_c1 [135..137]
  │   │       │   │   │       │   │   │   │                       └─ InlinePropNumericValue [135..137]: "12"
@@ -177,7 +180,7 @@ sparkdown [0..323]
  │   │       │   │   │       │   │   │       │   │   │           │   ├─ LuauSparkleElementClass_c1 [150..151]
  │   │       │   │   │       │   │   │       │   │   │           │   │   └─ LuauSparkleClassDot [150..151]: "."
  │   │       │   │   │       │   │   │       │   │   │           │   └─ LuauSparkleElementClass_c2 [151..156]
- │   │       │   │   │       │   │   │       │   │   │           │       └─ LuauSparkleClassName [151..156]: "title"
+ │   │       │   │   │       │   │   │       │   │   │           │       └─ LuauSparkleClassName [151..156]: "brand"
  │   │       │   │   │       │   │   │       │   │   │           ├─ RequiredWhitespace [156..157]: " "
  │   │       │   │   │       │   │   │       │   │   │           └─ LuauElementContentStringPlain [157..161]
  │   │       │   │   │       │   │   │       │   │   │               ├─ LuauElementContentStringPlain_c1 [157..158]

@@ -6,7 +6,7 @@ const LAYOUT = `define character.HERO {
 }
 
 layout main {
-  textbox {
+  talkbox {
     speakerinfo {
       speakername #clear {
         text

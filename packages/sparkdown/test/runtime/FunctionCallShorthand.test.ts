@@ -4,6 +4,7 @@ import {
   makeRuntimeStoryFromSource,
   runToEnd,
 } from "./runtimeRecordingHarness";
+import { isCoded } from "../reportText";
 
 const SHOUT = `function shout()
   return "HEY"
@@ -89,7 +90,7 @@ describe("{{fn}} function-call shorthand", () => {
       "scene start\n  Bad {{1 + 2}} here.\nend\n",
     );
     expect(
-      errorMessages.some((m) => m.includes("Expected a function name")),
+      errorMessages.some((m) => isCoded(m, "shorthand-without-function")),
     ).toBe(true);
   });
 
@@ -98,7 +99,7 @@ describe("{{fn}} function-call shorthand", () => {
       "scene start\n  Bad {{}} here.\nend\n",
     );
     expect(
-      errorMessages.some((m) => m.includes("Expected a function name")),
+      errorMessages.some((m) => isCoded(m, "shorthand-without-function")),
     ).toBe(true);
   });
 });

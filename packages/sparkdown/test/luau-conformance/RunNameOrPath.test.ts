@@ -2,6 +2,7 @@ import { describe, expect, test } from "vitest";
 import { testCompiler, testStory } from "../engineUnderTest";
 import { recordedStory, type RecordingContext } from "../corpus/recordedStory";
 import { guideExamples } from "../compiler/guideExamples";
+import { coded, reportText } from "../reportText";
 
 const MAIN = "inmemory:///main.sd";
 
@@ -26,14 +27,14 @@ function compileProject(files: Record<string, string>, uriPathsAsWritten?: boole
   const result = compiler.compile({ textDocument: { uri: MAIN } });
   const diagnostics = (uri: string) =>
     (result.program.diagnostics?.[uri] ?? []).filter((d) => d.severity! <= 2).map((d) => ({
-      message: typeof d.message === "string" ? d.message : d.message.value,
+      message: reportText(d),
       severity: d.severity,
       range: d.range,
     }));
   const errors = Object.values(result.program.diagnostics ?? {})
     .flat()
     .filter((d) => d.severity === 1)
-    .map((d) => (typeof d.message === "string" ? d.message : d.message.value));
+    .map((d) => reportText(d));
   return { result, diagnostics, errors };
 }
 
@@ -102,7 +103,7 @@ describe("run by name", () => {
     expect(diagnostics(MAIN)).toEqual([
       {
         message:
-          "More than one module file in the project is named 'helpers': 'lib/helpers.sdm' and 'scripts/helpers.sdm'. Quote the path of the one to run.",
+          coded("ambiguous-run-name", { name: "helpers", paths: "'lib/helpers.sdm'", path_last: "scripts/helpers.sdm" }),
         severity: 1,
         range: operandRange("helpers"),
       },
@@ -143,7 +144,7 @@ describe("run by name", () => {
     });
     expect(diagnostics(MAIN)).toEqual([
       {
-        message: "Could not find a module file named 'missing' in the project.",
+        message: coded("unknown-run-name", { name: "missing" }),
         severity: 1,
         range: operandRange("missing"),
       },
@@ -161,7 +162,7 @@ describe("run by name", () => {
     const { diagnostics } = compileProject(files);
     expect(diagnostics(MAIN)).toEqual([
       {
-        message: `Could not find a module file named '${operand}' in the project. Did you mean ${meant}?`,
+        message: coded("unknown-run-name-with-matches", { name: operand!, matches: meant! }),
         severity: 1,
         range: operandRange(operand!),
       },
@@ -176,7 +177,7 @@ describe("run by name", () => {
       "b/HELPERS.sdm": "harness_record(2)\n",
     });
     expect(diagnostics(MAIN).map((d) => d.message)).toEqual([
-      "Could not find a module file named 'Helpers' in the project. Did you mean 'helpers' or 'HELPERS'?",
+      coded("unknown-run-name-with-matches", { name: "Helpers", matches: "'helpers' or 'HELPERS'" }),
     ]);
   });
 
@@ -189,7 +190,7 @@ describe("run by name", () => {
       "scripts/util.sdm": "harness_record(2)\n",
     });
     expect(errors).toEqual([
-      "More than one module file in the project is named 'util': 'lib/O'Brien/util.sdm' and 'scripts/util.sdm'. Quote the path of the one to run.",
+      coded("ambiguous-run-name", { name: "util", paths: "'lib/O'Brien/util.sdm'", path_last: "scripts/util.sdm" }),
     ]);
     const [diagnostic] = (result.program.diagnostics?.[CHAPTER] ?? []).filter(
       (d) => d.severity === 1,
@@ -198,7 +199,7 @@ describe("run by name", () => {
       start: { line: 1, character: 6 },
       end: { line: 1, character: 10 },
     });
-    expect(diagnostic!.data).toEqual({
+    expect(diagnostic!.data).toMatchObject({
       runFixes: [
         { title: `Use "../lib/O'Brien/util"`, newText: `"../lib/O'Brien/util"` },
         { title: 'Use "../scripts/util"', newText: '"../scripts/util"' },
@@ -232,7 +233,7 @@ describe("run by name", () => {
       asWritten,
     );
     expect(ambiguous.errors).toEqual([
-      `More than one module file in the project is named 'helpers': '${folder}/helpers.sdm' and 'scripts/helpers.sdm'. Quote the path of the one to run.`,
+      coded("ambiguous-run-name", { name: "helpers", paths: `'${folder}/helpers.sdm'`, path_last: "scripts/helpers.sdm" }),
     ]);
     const [error] = (ambiguous.result.program.diagnostics?.[MAIN] ?? []).filter(
       (d) => d.severity === 1,
@@ -259,7 +260,7 @@ describe("run by name", () => {
       const { diagnostics } = compileProject(files);
       expect(diagnostics(MAIN)).toEqual([
         {
-          message: `Close the quote: run ${operand}${operand[0]}`,
+          message: coded("unclosed-run-quote", { path: operand, quote: operand[0]! }),
           severity: 1,
           range: operandRange(operand),
         },
@@ -276,7 +277,7 @@ describe("run by name", () => {
     const { diagnostics } = compileProject(files);
     expect(diagnostics(MAIN)).toEqual([
       {
-        message: 'Quote a path: run "scripts/start"',
+        message: coded("unquoted-run-path", { path: "scripts/start" }),
         severity: 1,
         range: operandRange("scripts/start"),
       },
@@ -315,7 +316,7 @@ describe("run by quoted path", () => {
       const { diagnostics } = compileProject(files);
       expect(diagnostics(MAIN)).toEqual([
         {
-          message: `Could not find '${written}' for 'run' statement. Did you mean '${meant}'?`,
+          message: coded("unknown-run-path-with-matches", { path: written!, matches: `'${meant}'` }),
           severity: 1,
           range: operandRange(operand!),
         },
@@ -334,10 +335,10 @@ describe("run by quoted path", () => {
       ...files,
     });
     expect(diagnostics(MAIN).map((d) => d.message)).toEqual([
-      "Could not find 'other/Helpers.sdm' for 'run' statement. Did you mean 'other/helpers.sdm'?",
+      coded("unknown-run-path-with-matches", { path: "other/Helpers.sdm", matches: "'other/helpers.sdm'" }),
     ]);
     const [error] = (result.program.diagnostics?.[MAIN] ?? []).filter((d) => d.severity === 1);
-    expect(error!.data).toEqual({
+    expect(error!.data).toMatchObject({
       runFixes: [{ title: "Change to 'other/helpers'", newText: '"other/helpers"' }],
     });
     const fixedFiles = { "main.sd": mainRunning('"other/helpers"'), ...files };
@@ -353,7 +354,7 @@ describe("run by quoted path", () => {
       "HELPERS.sdm": "harness_record(2)\n",
     });
     expect(diagnostics(MAIN).map((d) => d.message)).toEqual([
-      "Could not find 'Helpers.sdm' for 'run' statement. Did you mean 'HELPERS.sdm' or 'helpers.sdm'?",
+      coded("unknown-run-path-with-matches", { path: "Helpers.sdm", matches: "'HELPERS.sdm' or 'helpers.sdm'" }),
     ]);
   });
 
@@ -363,7 +364,7 @@ describe("run by quoted path", () => {
       "helpers.sdm": "harness_record(1)\n",
     });
     expect(diagnostics(MAIN).map((d) => d.message)).toEqual([
-      "Could not find 'missing.sdm' for 'run' statement.",
+      coded("unknown-run-path", { path: "missing.sdm" }),
     ]);
   });
 });

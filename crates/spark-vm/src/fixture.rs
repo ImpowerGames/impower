@@ -14,7 +14,7 @@ use spark_program::{Address, Instruction, Program};
 
 use crate::error::{CallError, Diagnostic};
 use crate::heap::TableId;
-use crate::host::{Host, LogLevel};
+use crate::host::{Console, Host, LogLevel};
 use crate::native::{Builtin, Library, NativeContext, NativeFault, Protected, ScriptError};
 use crate::value::{SurfaceValue, Value};
 use crate::vm::{Declared, RunOptions, Stop, Vm, VmOptions};
@@ -29,6 +29,8 @@ pub(crate) struct Silent {
     pub(crate) progress: Vec<Option<Address>>,
     /// Each line the script printed, in order.
     pub(crate) printed: Vec<Printed>,
+    /// What the script asked of the player's console, in order.
+    pub(crate) consoles: Vec<Console>,
 }
 
 impl Host for Silent {
@@ -54,6 +56,10 @@ impl Host for Silent {
 
     fn local_offset(&mut self, _unix_time: f64) -> i32 {
         0
+    }
+
+    fn toggle_console(&mut self, console: Console) {
+        self.consoles.push(console);
     }
 
     fn progress(&mut self, at: Option<Address>) {

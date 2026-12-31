@@ -130,8 +130,8 @@ describe.each([
   describe("Enter between `{` and `}` in a brace body (#1228)", () => {
     const cases: [string, string, string, string][] = [
       ["layout", "layout hud {", "  column.panel {", "}"],
-      ["layout", "  column.panel {", "    row.item {", "}"],
-      ["layout", "  column.panel {", "    row.item #gap=4 {", " }"],
+      ["layout", "  column.panel {", "    row.entry {", "}"],
+      ["layout", "  column.panel {", "    row.entry #gap=4 {", " }"],
       ["layout", "  column {", '    button.primary "Save" @click=save() {', "}"],
       ["layout", "  column {", '    foldout "Level {n}" {', "}"],
       ["layout", "  column {", "    row = {", "}"],
@@ -197,7 +197,7 @@ describe("the division of entries between the two files", () => {
   });
 
   it("keeps the story Enter rules out of the Luau file", () => {
-    for (const before of ["  + Go left", "  * item", "  - item", "  -> next", "  RAFFLES:"]) {
+    for (const before of ["  + Go left", "  * entry", "  - entry", "  -> next", "  RAFFLES:"]) {
       expect(enterRuleMatching(STORY, before), before).toBeDefined();
       expect(enterRuleMatching(LUAU, before), before).toBeUndefined();
     }

@@ -28,10 +28,7 @@ const compile = (text: string) => {
 const listed = (program: any): string[] =>
   ((program.diagnostics?.[MAIN] ?? []) as any[]).map(
     (d) =>
-      `L${d.range.start.line}:${d.range.start.character} ${message(d).replace(
-        / already exists on .*$/,
-        " already exists",
-      )}`,
+      `L${d.range.start.line}:${d.range.start.character} ${message(d).replace(/ on line \d.*$/, "")}`,
   );
 
 const DEFINE = ["define thing {", "  x = 1", "}", ""];

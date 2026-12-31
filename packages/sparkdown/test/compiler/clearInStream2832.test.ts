@@ -1,8 +1,9 @@
 import { describe, expect, test } from "vitest";
 import { SparkdownCompiler } from "../../src/compiler/SparkdownCompiler";
+import { coded, reportText } from "../reportText";
 
 const CLEAR_IN_STREAM =
-  "A stream entry keeps its content for as long as the entry stays, so `#clear` has no effect inside a stream.";
+  coded("ignored-stream-clear");
 
 function clearDiagnostics(source: string) {
   const uri = "file:///main.sd";
@@ -16,7 +17,7 @@ function clearDiagnostics(source: string) {
   const lines = source.split("\n");
   return (program.diagnostics?.[uri] ?? [])
     .map((d) => ({
-      message: typeof d.message === "string" ? d.message : d.message.value,
+      message: reportText(d),
       text: lines[d.range.start.line]!.slice(d.range.start.character, d.range.end.character),
       line: d.range.start.line,
     }))

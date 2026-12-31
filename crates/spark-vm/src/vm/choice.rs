@@ -21,7 +21,7 @@ use super::land::flow_symbol;
 use super::output::Beat;
 use super::{Story, Vm};
 use crate::error::{Fault, Raised};
-use crate::heap::{CellId, Marker, NoMemory, Trace, joined};
+use crate::heap::{CellId, Marker, NoMemory, Trace, joined, parts_bytes};
 use crate::host::Host;
 use crate::native::VmAbort;
 use crate::story_part::{StoryPart, append_part, append_text, copied};
@@ -148,6 +148,25 @@ impl Choices {
         self.offers.push(offer);
     }
 
+    /// How many choices were raised, those set aside among them.
+    pub(super) const fn raised(&self) -> usize {
+        self.offers.len()
+    }
+
+    /// How many bytes the choices hold.
+    pub(crate) fn bytes(&self) -> usize {
+        let held = |offer: &Offer| {
+            let tags = offer.choice.tags.iter().map(|tag| tag.len());
+            size_of::<Offer>()
+                + offer.frames.bytes()
+                + size_of_val(&*offer.kept)
+                + size_of_val(&*offer.copies)
+                + parts_bytes(&offer.choice.parts)
+                + tags.sum::<usize>()
+        };
+        self.offers.iter().map(held).sum()
+    }
+
     /// Drops every choice, and the menu with them.
     pub(super) fn clear(&mut self) {
         *self = Self::default();
@@ -228,6 +247,7 @@ impl<H: Host> Vm<H> {
         let choices = story.choices.shown().count();
         let chosen = chosen.ok_or(ChooseError::NoSuchChoice { choices })?;
         let target = chosen.target.sequence();
+        story.leave_beat_by(chosen.choice.address);
         story.line.clear();
         story.take(chosen);
         story.choices.menu = None;
@@ -239,6 +259,11 @@ impl<H: Host> Vm<H> {
 }
 
 impl Story {
+    /// How many choices the story has raised since one was last taken.
+    pub(crate) const fn choices_raised(&self) -> usize {
+        self.choices.raised()
+    }
+
     /// `Choice`: pops the text that only the menu shows and the text that the choice's line shows, as `form` says, each with the tags beneath it, and raises the choice they make, which goes on at the instruction `to` of the statement that is executing. A choice that is offered once is not raised where it was taken before: the first instruction it goes on at counts it.
     ///
     /// # Errors

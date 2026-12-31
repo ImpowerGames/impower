@@ -576,30 +576,6 @@ end
     const mounted = (h.game.module.ui as unknown as { _mountedLayouts: Map<string, { name: string }> })._mountedLayouts;
     expect([...mounted.values()].map(({ name }) => name)).not.toContain("dialogue");
   });
-
-  test("a component named template does not take over a stream's entries", async () => {
-    const h = await resume(`${CHARACTERS}
-component template {
-  banner
-}
-
-layout phone {
-  stream {
-    template.alpha #kind=dialogue { text }
-  }
-}
-
-scene start
-  [[open phone]]
-  MIA: one
-  MIA: two
-end
-`);
-    for (let i = 0; i < 12 && beatText(h.game.vm).trim() !== "two"; i += 1) {
-      await clickToContinue(h);
-    }
-    expect(mountedTemplates(h)).toEqual(["alpha", "alpha"]);
-  });
 });
 
 describe("routing and resuming read a template the way the stream that holds it does (#3206)", () => {

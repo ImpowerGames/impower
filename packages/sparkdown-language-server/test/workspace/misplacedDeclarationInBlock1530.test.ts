@@ -11,7 +11,7 @@ type Published = {
   diagnostics: { range: { start: Position; end: Position }; code?: unknown }[];
 };
 
-const LAYOUT = 'layout form {\n  text "Hi"\n}\n';
+const LAYOUT = 'layout sheet {\n  text "Hi"\n}\n';
 const AFTER = "scene start\n  Go.\nend\n";
 const OUTSIDE = `if true then\nend\n${LAYOUT}${AFTER}`;
 const INSIDE = `if true then\n${LAYOUT}end\n${AFTER}`;

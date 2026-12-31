@@ -173,6 +173,18 @@ impl Line {
         self.pieces.len().saturating_sub(self.window.start)
     }
 
+    /// How many bytes the line holds, with what it keeps for the next one.
+    pub(crate) fn bytes(&self) -> usize {
+        let carried = self.carried.as_ref();
+        let carried = carried.map_or(0, |carried| {
+            size_of_val(&*carried.pieces) + size_of_val(&*carried.addresses)
+        });
+        size_of_val(&*self.pieces)
+            + size_of_val(&*self.captures)
+            + size_of_val(&*self.held)
+            + carried
+    }
+
     /// The pieces that are written.
     fn written(&self) -> &[Piece] {
         self.pieces.get(self.window.start..).unwrap_or_default()
@@ -692,6 +704,25 @@ impl Story {
             }
         }
         self.put(Piece::Table(shown));
+        Ok(())
+    }
+
+    /// Whether a capture is open.
+    pub(crate) fn is_capturing(&self) -> bool {
+        self.line.capture().is_some()
+    }
+
+    /// Writes the string or the story text `text`.
+    ///
+    /// # Errors
+    ///
+    /// Those of [`Story::put_text`].
+    pub(crate) fn write_shown(&mut self, text: Value) -> Result<(), NoMemory> {
+        if let Value::Text(text) = text {
+            self.put(Piece::Story(text));
+        } else if let Value::String(text) = text {
+            self.put_text(text)?;
+        }
         Ok(())
     }
 
@@ -1611,13 +1642,12 @@ mod tests {
             shown("line", r"  a  \* b "),
         ]);
         let read = |process_escapes: bool, collapse_whitespace: bool| {
-            let mut vm = vm_as(
-                &story,
-                VmOptions {
-                    process_escapes,
-                    collapse_whitespace,
-                },
-            );
+            let options = VmOptions {
+                process_escapes,
+                collapse_whitespace,
+                ..VmOptions::default()
+            };
+            let mut vm = vm_as(&story, options);
             let shown = beat(run(&mut vm).stop);
             let tag = String::from_utf8(shown.tags[0].to_vec()).unwrap();
             (shown.parts, tag)

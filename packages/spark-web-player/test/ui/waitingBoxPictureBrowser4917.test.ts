@@ -25,7 +25,7 @@ const story = (lines: string, waitsOn: "frame" | "slot" = "frame", leaves = "0.2
 
 replace layout textbox {
   frame${waitsOn === "frame" ? " #swap=wait" : ""} {
-    slot${waitsOn === "slot" ? " #swap=wait" : ""} { dialogue | action | title | heading | transitional | exchange }
+    slot${waitsOn === "slot" ? " #swap=wait" : ""} { dialogue | action | title | heading | transitional | exchange_part }
   }
 }
 

@@ -18,9 +18,9 @@ export function scratchRecordsIn(folder, entries, readFile = (file) => fs.readFi
   return entries.filter((entry) => entry.isFile() && SCRATCH_RECORD.test(entry.name)).map((entry) => {
     const file = path.join(folder, entry.name);
     try {
-      const { scratch } = JSON.parse(readFile(file)) ?? {};
+      const { scratch, session = null } = JSON.parse(readFile(file)) ?? {};
       if (typeof scratch !== "string" || !path.isAbsolute(scratch)) throw new Error("it names no absolute directory");
-      return { file, scratch: path.resolve(scratch) };
+      return { file, scratch: path.resolve(scratch), session };
     } catch (error) {
       return { file, unread: String(error.code ?? error.message).split("\n")[0] };
     }

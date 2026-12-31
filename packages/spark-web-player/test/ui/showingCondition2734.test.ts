@@ -274,10 +274,10 @@ describe("a style under @showing(action) applies in another layout (#2734)", () 
 });
 
 const STYLED = (inline: string, styles: string) => `define config.ui {
-  layouts_initial = { "overlay", "hud" }
+  layouts_initial = { "cover", "hud" }
 }
 
-layout overlay {
+layout cover {
   ribbon ${inline} {
     text "Status"
   }
@@ -358,10 +358,10 @@ const RETIRING = `define character.HERO {
 }
 
 define config.ui {
-  layouts_initial = { "box", "notice" }
+  layouts_initial = { "panel", "notice" }
 }
 
-layout box {
+layout panel {
   speakername #clear {
     text
   }

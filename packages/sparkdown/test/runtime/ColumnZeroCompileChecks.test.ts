@@ -1,6 +1,7 @@
 import { describe, expect, test } from "vitest";
 import { makeRuntimeStoryFromSource } from "./runtimeRecordingHarness";
 import { diagnoseDetailed } from "../luau-conformance/diagnosticTestHarness";
+import { coded } from "../reportText";
 
 describe("a scene named after a builtin function", () => {
   test("is diverted to, and calls still reach the builtin", (context) => {
@@ -25,7 +26,7 @@ end
     const errors = diagnoseDetailed(source).filter((d) => d.severity === 1);
     expect(errors.map((d) => [d.message, d.range])).toEqual([
       [
-        "A function can't be diverted to: call `next` instead, as `& next()` on a line of its own or `{next()}` in a line.",
+        coded("divert-to-function", { name: "next" }),
         { start: { line: 1, character: 5 }, end: { line: 1, character: 9 } },
       ],
     ]);

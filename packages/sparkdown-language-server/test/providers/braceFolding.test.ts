@@ -40,7 +40,7 @@ text_color = "red"
   test("layout element blocks fold the same way", () => {
     const folds = foldsOf(`layout hud {
 column.panel {
-row.item {
+row.pack {
 text "a"
 }
 button "b"

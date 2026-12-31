@@ -1,5 +1,5 @@
 layout hud {
-  stage {
+  board {
     text "HP: {hp} / {max_hp}"
     label "score {score + bonus}"
     note "literal \{braces\} only"
