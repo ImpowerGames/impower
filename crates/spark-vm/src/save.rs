@@ -23,7 +23,7 @@ use alloc::string::String;
 use alloc::vec::Vec;
 use core::fmt;
 
-use crate::heap::Heap;
+use crate::heap::{Heap, NoMemory, room_for};
 use crate::num::{number_text, read_number};
 use crate::value::Value;
 use crate::vm::Source;
@@ -157,10 +157,27 @@ impl Save {
 ///
 /// # Errors
 ///
-/// [`ReadError::Unreadable`] for a save that does not say it.
+/// [`ReadError::Unreadable`] for a save that does not say it, and where there is no memory for what it says, which is never more than the save's own text.
 pub(crate) fn source_of(save: &Save) -> Result<Source, ReadError> {
+    room_for(save.document.size())?;
     let source = form::read_source(save.document.root());
     source.ok_or(ReadError::Unreadable(read::DAMAGED))
+}
+
+/// Adds `value` to `values`, which grow with the save, so that a want of memory is an error.
+fn add<T>(values: &mut Vec<T>, value: T) -> Result<(), NoMemory> {
+    values.try_reserve(1).map_err(|_| NoMemory)?;
+    values.push(value);
+    Ok(())
+}
+
+/// Every one of `values`, which are as many as the save or the story holds.
+fn gathered<T>(values: impl IntoIterator<Item = T>) -> Result<Vec<T>, NoMemory> {
+    let mut all = Vec::new();
+    for value in values {
+        add(&mut all, value)?;
+    }
+    Ok(all)
 }
 
 /// The header of the save `save`.

@@ -16,10 +16,10 @@ use super::initial::{Found, Initial, Path, Reached};
 use super::json::{Document, Json, JsonError};
 use super::linking::{self, Above};
 use super::placing::Finder;
-use super::{RUST_VM, STRING_MARK, Save, WRITTEN_BY, unspelled};
+use super::{RUST_VM, STRING_MARK, Save, WRITTEN_BY, add, gathered, unspelled};
 use crate::heap::{
-    CellId, Closure, ClosureId, Heap, HoldsTables, IteratorId, NativeIterator, NoMemory, Table,
-    TableId, Userdata,
+    CellId, Closure, ClosureId, Heap, HoldsTables, IteratorId, NativeIterator, NoMemory, SetError,
+    Table, TableId, Userdata, room_for,
 };
 use crate::native::{
     BuiltinId, CODES_STEP, GMATCH_STEP, IINSTANCES_STEP, INSTANCES_STEP, IPAIRS_STEP, LOOP_STEP,
@@ -43,6 +43,12 @@ const MOST_HELD: usize = 64;
 
 /// How many lists and maps can stand inside each other in a part of a line, which is more than a directive nests.
 const MOST_LEVELS: usize = 256;
+
+/// How many nils of its own a table can hold, which are the fields that the overrides of a definition clear.
+const MOST_NILS: usize = 1 << 12;
+
+/// How many bytes of a name a warning gives.
+const MOST_SHOWN: usize = 256;
 
 /// How many slots the tables of a save can have together beside those that the text fills. A table that asks for more is sized by what it holds.
 const SPARE_SLOTS: usize = 1 << 22;
@@ -165,7 +171,7 @@ impl<'save> Reader<'save> {
         source: &'save Source,
         to: ToRead<'save>,
         heap: &Heap,
-    ) -> Self {
+    ) -> Result<Self, ReadError> {
         let save = save.document.root();
         let beats = save.member("beats");
         let written_by = save.member(WRITTEN_BY).and_then(Json::text);
@@ -173,7 +179,7 @@ impl<'save> Reader<'save> {
             finder: Finder::new(to.program, source),
             to,
             save,
-            beats: beats.into_iter().flat_map(Json::items).collect(),
+            beats: gathered(beats.into_iter().flat_map(Json::items))?,
             is_typed: written_by == Some(RUST_VM.as_bytes()),
             definitions: BTreeMap::new(),
             variables: BTreeMap::new(),
@@ -190,26 +196,32 @@ impl<'save> Reader<'save> {
             spare_slots: SPARE_SLOTS,
             warnings: Vec::new(),
         };
-        reader.index(heap);
-        reader
+        reader.index(heap)?;
+        Ok(reader)
     }
 
     /// Notes where the text defines each object and each captured variable, and which object of the program's each path that it names leads to.
-    fn index(&mut self, heap: &Heap) {
+    fn index(&mut self, heap: &Heap) -> Result<(), NoMemory> {
         let mut pending = Vec::new();
         for beat in self.beats.iter().rev() {
             for (name, member) in beat.members() {
                 if name == b"tables" {
                     let changed = member.items().flat_map(|token| token.members());
-                    pending.extend(changed.map(|(_, member)| member));
+                    for (_, member) in changed {
+                        add(&mut pending, member)?;
+                    }
                 } else {
-                    pending.push(member);
+                    add(&mut pending, member)?;
                 }
             }
         }
         while let Some(token) = pending.pop() {
-            pending.extend(token.items());
-            pending.extend(token.members().map(|(_, member)| member));
+            for inner in token
+                .items()
+                .chain(token.members().map(|(_, member)| member))
+            {
+                add(&mut pending, inner)?;
+            }
             if !token.is_map() {
                 continue;
             }
@@ -233,6 +245,7 @@ impl<'save> Reader<'save> {
                 self.anchors.insert(anchor, found);
             }
         }
+        Ok(())
     }
 
     /// The names of the globals that something in the save refers to.
@@ -436,7 +449,7 @@ impl<'save> Reader<'save> {
         let position = self.position(beat.member("position"))?;
         let mut stack = Vec::new();
         for value in items_of(beat, "evalStack") {
-            stack.push(self.value(value, heap, 0)?);
+            add(&mut stack, self.value(value, heap, 0)?)?;
         }
         let seed = beat.member("storySeed").and_then(whole_of);
         let previous = beat
@@ -447,15 +460,16 @@ impl<'save> Reader<'save> {
         let mut threads = Vec::new();
         for thread in items_of(beat, "threads") {
             let resume = self.position(thread.member("position"))?;
-            threads.push(LoadedThread {
+            let thread = LoadedThread {
                 frames: self.frames(thread, resume, heap)?,
                 resume: resume.ok_or_else(damaged)?,
-            });
+            };
+            add(&mut threads, thread)?;
         }
         let frames = self.frames(beat, position, heap)?;
         let mut offers = Vec::new();
         for choice in items_of(beat, "choices") {
-            offers.push(self.offer(choice, heap)?);
+            add(&mut offers, self.offer(choice, heap)?)?;
         }
         let flow = beat.member("previousFlow").and_then(Json::text);
         Ok(LoadedStanding {
@@ -498,7 +512,9 @@ impl<'save> Reader<'save> {
         let mut addresses = Vec::new();
         for form in items_of(beat, name) {
             let form = Document::read(form.text().ok_or_else(damaged)?).map_err(refused)?;
-            addresses.extend(self.finder.address(form.root()));
+            if let Some(address) = self.finder.address(form.root()) {
+                add(&mut addresses, address)?;
+            }
         }
         Ok(addresses)
     }
@@ -511,7 +527,9 @@ impl<'save> Reader<'save> {
     ) -> Result<Vec<Piece>, ReadError> {
         let mut pieces = Vec::new();
         for piece in items_of(beat, name) {
-            pieces.extend(self.piece(piece, heap)?);
+            if let Some(piece) = self.piece(piece, heap)? {
+                add(&mut pieces, piece)?;
+            }
         }
         Ok(pieces)
     }
@@ -574,14 +592,15 @@ impl<'save> Reader<'save> {
             for scope in items_of(frame, "temps") {
                 let mut locals = Vec::new();
                 for (name, value) in scope.members() {
-                    locals.push(LoadedLocal {
+                    let local = LoadedLocal {
                         name: heap.try_intern(name)?,
                         value: self.value(value, heap, 0)?,
                         open: None,
                         borrowed: Vec::new(),
-                    });
+                    };
+                    add(&mut locals, local)?;
                 }
-                scopes.push(locals);
+                add(&mut scopes, locals)?;
             }
             if scopes.is_empty() {
                 scopes.push(Vec::new());
@@ -601,7 +620,7 @@ impl<'save> Reader<'save> {
                             heap.set_cell(cell, Value::VarPtr(own));
                         }
                     } else {
-                        local.borrowed.push(cell);
+                        add(&mut local.borrowed, cell)?;
                     }
                 }
             }
@@ -648,7 +667,9 @@ impl<'save> Reader<'save> {
             Some(runs) => story_text(runs)?,
             None => {
                 let text = choice.member("text").and_then(Json::text);
-                let text = text.ok_or_else(damaged)?.into();
+                let text = text.ok_or_else(damaged)?;
+                room_for(text.len())?;
+                let text = text.into();
                 Vec::from([StoryPart::Text { text }])
             }
         };
@@ -678,7 +699,7 @@ impl<'save> Reader<'save> {
         {
             let value = self.value(token, heap, 0)?;
             if !self.to.initial.is_constant(name) {
-                globals.push((name.to_vec(), Some(value)));
+                add(&mut globals, (name.to_vec(), Some(value)))?;
             }
         }
         if let Some(said) = beat.member("variablesState") {
@@ -686,14 +707,14 @@ impl<'save> Reader<'save> {
             let initial = self.to.initial;
             for (name, object) in initial.globals() {
                 if !initial.is_constant(name) && !said.contains(name) {
-                    globals.push((name.to_vec(), Some(object.value())));
+                    add(&mut globals, (name.to_vec(), Some(object.value())))?;
                 }
             }
         }
         for name in items_of(beat, "gone") {
             let name = name.text().ok_or_else(damaged)?;
             if !self.to.initial.is_constant(name) {
-                globals.push((name.to_vec(), None));
+                add(&mut globals, (name.to_vec(), None))?;
             }
         }
         Ok(globals)
@@ -770,10 +791,7 @@ impl<'save> Reader<'save> {
     }
 
     fn later(&mut self, fill: Fill<'save>) -> Result<(), ReadError> {
-        self.fills
-            .try_reserve(1)
-            .map_err(|_| ReadError::from(NoMemory))?;
-        self.fills.push(fill);
+        add(&mut self.fills, fill)?;
         Ok(())
     }
 
@@ -840,7 +858,10 @@ impl<'save> Reader<'save> {
         }
         if let Some(name) = token.member("stdfn").and_then(Json::text) {
             let function = self.to.library.find(name);
-            return Ok(function.map_or_else(|| self.nameless(Some(name)), Value::Builtin));
+            return match function {
+                Some(function) => Ok(Value::Builtin(function)),
+                None => self.nameless(Some(name)),
+            };
         }
         if let Some(id) = token.member("objref").and_then(Json::whole) {
             return self.named(id, token, heap, held);
@@ -860,10 +881,7 @@ impl<'save> Reader<'save> {
         let mut values = Vec::new();
         for value in list.items() {
             let value = self.value(value, heap, held.saturating_add(1))?;
-            values
-                .try_reserve(1)
-                .map_err(|_| ReadError::from(NoMemory))?;
-            values.push(value);
+            add(&mut values, value)?;
         }
         Ok(values)
     }
@@ -877,19 +895,21 @@ impl<'save> Reader<'save> {
         let program = self.to.program;
         Ok(match symbol {
             Some(symbol) => Value::Symbol(SymbolRef::new(symbol.get(), program.generation())),
-            None => self.nameless(form.member("n").and_then(Json::text)),
+            None => self.nameless(form.member("n").and_then(Json::text))?,
         })
     }
 
     /// The value of a function that neither the program nor the library has. It goes on naming the symbol `name` where the program names one that it defines nowhere, and otherwise names nothing.
-    fn nameless(&mut self, name: Option<&[u8]>) -> Value {
+    fn nameless(&mut self, name: Option<&[u8]>) -> Result<Value, ReadError> {
         let symbol = name.and_then(|name| self.finder.named(name));
         let symbol = symbol.map_or(u32::MAX, SymbolId::get);
-        let name = name.map_or("an anonymous function".into(), String::from_utf8_lossy);
-        self.warnings.push(alloc::format!(
-            "A function value of the save ({name}) names nothing in this program."
-        ));
-        Value::Symbol(SymbolRef::new(symbol, self.to.program.generation()))
+        let shown = name.map(|name| name.get(..MOST_SHOWN).unwrap_or(name));
+        let shown = shown.map_or("an anonymous function".into(), String::from_utf8_lossy);
+        let warning =
+            alloc::format!("A function value of the save ({shown}) names nothing in this program.");
+        add(&mut self.warnings, warning)?;
+        let symbol = SymbolRef::new(symbol, self.to.program.generation());
+        Ok(Value::Symbol(symbol))
     }
 
     /// The object numbered `id`, which `token` names.
@@ -1276,7 +1296,7 @@ impl<'save> Reader<'save> {
             let mut fields = Vec::new();
             for (name, value) in token.member("obj").ok_or_else(damaged)?.members() {
                 let value = self.value(value, heap, 0)?;
-                fields.push((self.key(name, heap)?, value));
+                add(&mut fields, (self.key(name, heap)?, value))?;
             }
             if is_later && self.to.initial.path_of(Reached::Table(table)).is_none() {
                 heap.replace_table(table, Table::new());
@@ -1284,7 +1304,7 @@ impl<'save> Reader<'save> {
             let is_frozen = token.member("frz").is_some();
             linking::give_stored(heap, table, &fields, is_later, is_frozen);
             if let Some(of) = of {
-                self.links.push((table, Above::Instance(of.to_vec())));
+                add(&mut self.links, (table, Above::Instance(of.to_vec())))?;
             }
             return Ok(());
         }
@@ -1293,16 +1313,17 @@ impl<'save> Reader<'save> {
         if let (Some(of), Some(stated)) = (of, stated) {
             let mut paths = Vec::new();
             for path in stated.items() {
-                paths.push(self.keys(path.items(), heap)?);
+                add(&mut paths, self.keys(path.items(), heap)?)?;
             }
-            self.links.push((table, Above::Changed(of.to_vec(), paths)));
+            let above = Above::Changed(of.to_vec(), paths);
+            add(&mut self.links, (table, above))?;
         } else if let Some(within) = token.member("within") {
             let mut names = within.items();
             match names.next() {
                 Some(from) => {
                     let from = from.text().ok_or_else(damaged)?.to_vec();
                     let above = Above::Block(from, self.keys(names, heap)?);
-                    self.links.push((table, above));
+                    add(&mut self.links, (table, above))?;
                 }
                 None => is_ended = true,
             }
@@ -1319,7 +1340,8 @@ impl<'save> Reader<'save> {
     ) -> Result<Vec<Value>, ReadError> {
         let mut keys = Vec::new();
         for name in names {
-            keys.push(self.key(name.text().ok_or_else(damaged)?, heap)?);
+            let key = self.key(name.text().ok_or_else(damaged)?, heap)?;
+            add(&mut keys, key)?;
         }
         Ok(keys)
     }
@@ -1331,6 +1353,7 @@ impl<'save> Reader<'save> {
         let content = token.member("obj").ok_or_else(damaged)?;
         let mut unnamed = items_of(token, "unnamed").peekable();
         let mut place = 0;
+        let mut nils = 0_usize;
         let mut named = content.members();
         loop {
             let is_next = unnamed.peek().is_some_and(|entry| {
@@ -1357,8 +1380,15 @@ impl<'save> Reader<'save> {
                 Some(value) => self.value(value, heap, 0)?,
                 None => Value::Nil,
             };
-            table.set(key, held).map_err(|_| damaged())?;
+            table.set(key, held).map_err(|error| match error {
+                SetError::OutOfMemory => NoMemory.into(),
+                SetError::NilKey | SetError::NanKey | SetError::TooLarge => damaged(),
+            })?;
             if held.is_nil() && value.is_some_and(|value| !value.is_null()) {
+                nils = nils.saturating_add(1);
+                if nils > MOST_NILS {
+                    return Err(damaged());
+                }
                 table.hold(key, held);
             }
         }
@@ -1431,7 +1461,7 @@ impl<'save> Reader<'save> {
             }
             let entries = heap.block_fields(table).into_iter();
             let entries = entries.filter(|(_, value)| !value.is_nil());
-            let keys: Vec<Value> = entries.map(|(key, _)| key).collect();
+            let keys = gathered(entries.map(|(key, _)| key))?;
             let control = control.or_nil();
             let reached = keys.iter().position(|key| *key == control);
             let next = match (control, reached) {
@@ -1439,8 +1469,8 @@ impl<'save> Reader<'save> {
                 (_, Some(reached)) => reached.saturating_add(2),
                 (_, None) => keys.len().saturating_add(1),
             };
-            let mut state = Vec::from([place_table(next, heap)?]);
-            state.extend(keys);
+            let state = [place_table(next, heap)?].into_iter().chain(keys);
+            let state = gathered(state)?;
             let iterator = NativeIterator::new(self.step(LOOP_STEP)?, state);
             let iterator = Value::Iterator(heap.new_iterator(iterator));
             if let Some(local) = places.first().and_then(|place| scope.get_mut(*place)) {
@@ -1499,19 +1529,21 @@ fn resume_codes(
 }
 
 /// Whether `save` names the table of globals or a table that the library is read through, so that whoever loads it makes them.
-pub(crate) fn names_shared_tables(save: &Save) -> bool {
+pub(crate) fn names_shared_tables(save: &Save) -> Result<bool, ReadError> {
     let mut pending = Vec::from([save.document.root()]);
     let names: BTreeSet<&[u8]> = [&b"library"[..], b"globalsTable", b"__globals_proxy"].into();
     while let Some(token) = pending.pop() {
         for (name, member) in token.members() {
             if names.contains(name) {
-                return true;
+                return Ok(true);
             }
-            pending.push(member);
+            add(&mut pending, member)?;
         }
-        pending.extend(token.items());
+        for item in token.items() {
+            add(&mut pending, item)?;
+        }
     }
-    false
+    Ok(false)
 }
 
 /// The items of the list that the member `name` of `holder` is.
@@ -1676,13 +1708,16 @@ fn part_of(part: Json<'_>) -> Result<Option<StoryPart>, ReadError> {
 
 /// The story text whose parts are the text `parts`.
 fn story_text(parts: &[u8]) -> Result<Vec<StoryPart>, ReadError> {
-    let parts = Document::read(parts).map_err(refused)?;
-    if !parts.root().is_list() {
+    room_for(parts.len())?;
+    let document = Document::read(parts).map_err(refused)?;
+    if !document.root().is_list() {
         return Err(damaged());
     }
     let mut read = Vec::new();
-    for part in parts.root().items() {
-        read.extend(part_of(part)?);
+    for part in document.root().items() {
+        if let Some(part) = part_of(part)? {
+            add(&mut read, part)?;
+        }
     }
     Ok(read)
 }

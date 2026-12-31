@@ -584,7 +584,7 @@ impl Story {
         let mut heap = Heap::new();
         let globals_table = heap.new_table(Table::new());
         let library_tables = self.shared_tables().into_iter().collect::<BTreeMap<_, _>>();
-        let is_named = library_tables.is_empty() && names_shared_tables(save);
+        let is_named = library_tables.is_empty() && names_shared_tables(save)?;
         let library_tables = if is_named {
             let named = self.library_names().into_iter();
             named.map(|name| (name, globals_table)).collect()
@@ -600,7 +600,7 @@ impl Story {
             globals_table,
             library_tables,
         };
-        let mut reader = Reader::new(save, &source, to, &self.heap);
+        let mut reader = Reader::new(save, &source, to, &self.heap)?;
         let plan = reader.plan()?;
         for beat in 0..=plan.beat {
             let moment = reader.read(beat, &mut heap)?;
@@ -623,7 +623,7 @@ impl Story {
         let source = source_of(save)?;
         let (program, library) = (Arc::clone(&self.program), Arc::clone(&self.library));
         let initial = Arc::clone(&self.initial);
-        let is_shared = names_shared_tables(save);
+        let is_shared = names_shared_tables(save)?;
         let globals_table = self.new_globals_table(is_shared);
         let to = ToRead {
             program: &program,
@@ -633,7 +633,7 @@ impl Story {
             globals_table,
             library_tables: self.shared_tables().into_iter().collect(),
         };
-        let mut reader = Reader::new(save, &source, to, &self.heap);
+        let mut reader = Reader::new(save, &source, to, &self.heap)?;
         for name in reader.named_globals() {
             let name_held = self.heap.find(&name);
             if let Some(slot) = name_held.and_then(|name| self.globals.slot_of(name))
@@ -902,7 +902,8 @@ fn call_stack(
         };
         let mut scopes = Vec::with_capacity(frame.scopes.len());
         for scope in frame.scopes {
-            let mut locals = Vec::with_capacity(scope.len());
+            let mut locals = Vec::new();
+            locals.try_reserve(scope.len()).ok()?;
             for local in scope {
                 let (name, number) = declared(local.name, heap);
                 let mut slot = LocalSlot::new(name, number, local.value);
@@ -917,6 +918,7 @@ fn call_stack(
                     } else {
                         CapturedLocal::Yes
                     };
+                    variables.try_reserve(1).ok()?;
                     variables.push(Variable {
                         place,
                         cell,

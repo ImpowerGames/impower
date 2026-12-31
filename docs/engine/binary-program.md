@@ -501,7 +501,7 @@ What a script writes to a field of a definition that it does not store is no par
 
 #### Where the two texts differ
 
-- The Rust VM writes a whole number as one and any other number in Luau's digits, where the TypeScript VM can write an `f` after a number that it holds as no whole one. Each VM reads both.
+- The Rust VM writes a whole number as one and any other number in Luau's digits, where the TypeScript VM can write an `f` after a number that it holds as no whole one. Each VM reads both. Minus zero keeps its sign in the Rust VM's text and is 0 in the other.
 - A string key that could be read as a number or a boolean has a `"` before it in a Rust VM's save. The TypeScript VM reads that as part of the key, so a story that keys one table by a number and by the string of its digits keeps the two apart in the Rust VM alone.
 - `vm`, `is`, `hash`, `unnamed`, `closure`, `globalsTable`, `__iter_step`, `__iter_state`, `paused`, `lineCut` and `heldAddresses` are the Rust VM's.
 - The TypeScript VM writes a global whose value is an instance or a definition that stores no field only where a later beat changed it. The Rust VM leaves out only a definition in the global that it was declared as, so a variable that was given another definition holds it after a load.

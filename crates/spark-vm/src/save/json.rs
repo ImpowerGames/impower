@@ -98,6 +98,11 @@ impl Document {
         Ok(document)
     }
 
+    /// How many bytes the names and the strings of the document have together.
+    pub(super) const fn size(&self) -> usize {
+        self.bytes.len()
+    }
+
     /// Reads one value, which is the member `name` where it stands in an object, and links it to the value before it. The answer is whether it is a container with something in it, whose first value is read next.
     fn value(
         &mut self,

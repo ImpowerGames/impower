@@ -17,7 +17,8 @@ use super::form::{FormWriter, binding_text, count, text};
 use super::initial::Reached;
 use super::json::Writer;
 use super::{
-    ENGINE, ENGINE_VERSION, FORMAT, RUST_VM, STRING_MARK, WRITTEN_BY, key_text, unspelled,
+    ENGINE, ENGINE_VERSION, FORMAT, RUST_VM, STRING_MARK, WRITTEN_BY, add, gathered, key_text,
+    unspelled,
 };
 use crate::heap::{
     CellId, Heap, IteratorId, NoMemory, StringId, TableId, TableVersionId, UserdataId,
@@ -243,8 +244,8 @@ impl<'story> SaveWriter<'story> {
         moment: &Moment<'story>,
         before: Option<&Moment<'story>>,
     ) -> Result<(), NoMemory> {
-        let known: Vec<Object> = self.objects.keys().copied().collect();
-        let known_cells: Vec<CellId> = self.cells.keys().copied().collect();
+        let known = gathered(self.objects.keys().copied())?;
+        let known_cells = gathered(self.cells.keys().copied())?;
         self.locate(moment);
         self.json.open_map()?;
         self.beat(&moment.beat)?;
@@ -334,7 +335,7 @@ impl<'story> SaveWriter<'story> {
         self.json.name(b"position")?;
         self.forms.position(&mut self.json, place.position)?;
         self.json.name(b"evalStack")?;
-        self.values(moment, place.stack.clone())?;
+        self.values(moment, gathered(place.stack.iter().copied())?)?;
         self.json.name(b"output")?;
         self.pieces(moment, place.line.pieces())?;
         if let Some(carried) = place.line.carried() {
@@ -872,7 +873,8 @@ impl<'story> SaveWriter<'story> {
                 self.json.open_list()?;
                 later(tasks, Task::CloseMap)?;
                 later(tasks, Task::CloseList)?;
-                let values = heap.tuple(tuple).unwrap_or_default().to_vec();
+                let values = heap.tuple(tuple).unwrap_or_default().iter();
+                let values = gathered(values.copied())?;
                 later(tasks, Task::List { values, next: 0 })
             }
             Value::Symbol(symbol) => self.symbol(symbol),
@@ -1121,7 +1123,7 @@ impl<'story> SaveWriter<'story> {
         later(
             tasks,
             Task::List {
-                values: state.to_vec(),
+                values: gathered(state.iter().copied())?,
                 next: 0,
             },
         )
@@ -1147,7 +1149,7 @@ impl<'story> SaveWriter<'story> {
                 places.retain(|(key, value)| has_value(*key, *value));
                 for (key, value) in moment.own_entries(table) {
                     if value.is_nil() && !places.iter().any(|(held, _)| *held == key) {
-                        places.push((key, value));
+                        add(&mut places, (key, value))?;
                     }
                 }
                 places
@@ -1159,7 +1161,7 @@ impl<'story> SaveWriter<'story> {
         later(
             tasks,
             Task::Entries {
-                entries: named.collect(),
+                entries: gathered(named)?,
                 next: 0,
             },
         )
@@ -1260,7 +1262,7 @@ impl<'story> SaveWriter<'story> {
             let has_name = is_held && member_name(moment.heap, key).is_some();
             (!has_name).then_some(Unnamed { place, key, value })
         });
-        let unnamed: Vec<Unnamed> = unnamed.collect();
+        let unnamed = gathered(unnamed)?;
         if unnamed.is_empty() {
             return self.json.close_map();
         }
@@ -1410,9 +1412,7 @@ impl<'story> SaveWriter<'story> {
 
 /// Adds `task` to `tasks`.
 fn later(tasks: &mut Vec<Task>, task: Task) -> Result<(), NoMemory> {
-    tasks.try_reserve(1).map_err(|_| NoMemory)?;
-    tasks.push(task);
-    Ok(())
+    add(tasks, task)
 }
 
 /// Notes that an object is written in a part of the kind that `is_aside` says, and says whether it has to be written whole there.
@@ -1518,8 +1518,7 @@ fn places_of(moment: &Moment<'_>, table: TableId) -> Result<Vec<(Value, Value)>,
                 !is_kept(moment.heap, object)
             });
         if !host.contains(&key) && !is_gone {
-            places.try_reserve(1).map_err(|_| NoMemory)?;
-            places.push((key, value));
+            add(&mut places, (key, value))?;
         }
     }
     Ok(places)
