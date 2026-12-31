@@ -143,11 +143,28 @@ export const isInStyle = (table: ObjectValue): boolean => {
   return defined !== null && (metaText(defined, DEFINE_PARENT_MARKER) ?? metaText(defined, DEFINE_MARKER)) === "style";
 };
 
+export const defineTableOf = (value: unknown): ObjectValue | null => {
+  let level: unknown = value;
+  for (let depth = 0; level instanceof ObjectValue && depth <= INDEX_DEPTH_LIMIT; depth += 1) {
+    if (isDefineTable(level)) return level;
+    level = inheritedFrom(level);
+  }
+  return null;
+};
+
+export const instanceOrigin = (table: ObjectValue): ObjectValue | null =>
+  isBlock(table) || isDefineTable(table) ? null : defineTableOf(table);
+
+const holdsName = (table: ObjectValue): boolean =>
+  !table.metatable && ["$type", "$name"].some((field) => table.value!.has(field));
+
 export const namesDefinition = (table: ObjectValue): boolean =>
-  isDefineTable(table) || changedDefinitionOf(table) !== null || onlyNamesDefinition(table);
+  holdsName(table) || (!(isBlock(table) && isInStyle(table)) && defineTableOf(table) !== null);
+
+export const isStyleBlock = (value: unknown): value is ObjectValue => isRecordTable(value) && !namesDefinition(value);
 
 export const isMergeableIn = (holder: ObjectValue, value: unknown): value is ObjectValue =>
-  isMergeable(value) && !(namesDefinition(value) && isInStyle(holder));
+  isMergeable(value) && !(isInStyle(holder) && namesDefinition(value));
 
 export const inheritedFrom = (table: ObjectValue, read = unread, depth = 0): ObjectValue | null => {
   const place = blockPlace(table);

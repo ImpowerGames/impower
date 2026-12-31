@@ -226,13 +226,14 @@ impl Story {
                 self.hold(into, key, value);
                 continue;
             };
-            let names_definition = value
-                .as_table()
-                .is_some_and(|table| self.heap.names_definition(table));
-            if is_styled && names_definition {
+            let own = self.unlinked(given);
+            let names_definition = |side: Value| {
+                let table = side.as_table();
+                table.is_some_and(|table| self.heap.names_definition(table))
+            };
+            if is_styled && (names_definition(own) || names_definition(value)) {
                 continue;
             }
-            let own = self.unlinked(given);
             let joined = self.filled(from, (key, value), own, is_styled, active);
             if let Some(joined) = joined {
                 self.writes(into);
@@ -502,6 +503,7 @@ impl Story {
 
     /// Clears the properties `cleared` of `target`, before what `given` states joins it.
     pub(super) fn clear_fields(&mut self, target: TableId, given: TableId, cleared: Cleared) {
+        let is_styled = self.heap.is_in_style(target);
         for (key, mut inner) in cleared.0 {
             let stated = self.heap.held(given, key).unwrap_or(Value::Nil);
             if let Some(inner) = &mut inner {
@@ -520,9 +522,9 @@ impl Story {
                 Some(inner) if inner.0.is_empty() => {}
                 Some(inner) => {
                     let own = self.stated_in(target, key, own);
-                    let own = self.cleared_record(own);
+                    let own = self.cleared_record(own, is_styled);
                     if let (Some(own), Value::Table(stated)) = (own, stated) {
-                        let left = self.without_cleared(own, stated, &inner);
+                        let left = self.without_cleared(own, stated, &inner, is_styled);
                         self.set_field(target, key, Value::Table(left));
                     }
                 }
@@ -530,14 +532,23 @@ impl Story {
         }
     }
 
-    /// The record that `value` is where a property of it can be cleared: the name of a picture with options has none.
-    fn cleared_record(&self, value: Value) -> Option<TableId> {
+    /// The record that `value` is where a property of it can be cleared. The name of a picture with options has none, and in a style neither has another table that names a definition.
+    fn cleared_record(&self, value: Value, is_styled: bool) -> Option<TableId> {
+        if is_styled {
+            return self.heap.as_style_block(value);
+        }
         let record = self.heap.as_record(value)?;
         self.heap.as_mergeable(Value::Table(record))
     }
 
     /// A copy of the record `own` without the properties `cleared`. Where it is a list and `given` is none, `given` takes the items that are left.
-    fn without_cleared(&mut self, own: TableId, given: TableId, cleared: &Cleared) -> TableId {
+    fn without_cleared(
+        &mut self,
+        own: TableId,
+        given: TableId,
+        cleared: &Cleared,
+        is_styled: bool,
+    ) -> TableId {
         let kept = self.new_record(own, own, own);
         for (key, inner) in &cleared.0 {
             let Some(inner) = inner else {
@@ -545,10 +556,10 @@ impl Story {
                 continue;
             };
             let held = self.heap.held(kept, *key).unwrap_or(Value::Nil);
-            if let Some(held) = self.cleared_record(held)
+            if let Some(held) = self.cleared_record(held, is_styled)
                 && let Some(Value::Table(given)) = self.heap.held(given, *key)
             {
-                let left = self.without_cleared(held, given, inner);
+                let left = self.without_cleared(held, given, inner, is_styled);
                 self.hold(kept, *key, Value::Table(left));
             }
         }

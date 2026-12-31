@@ -425,9 +425,12 @@ describe("a nested block over a style's picture replaces it, as it replaces a qu
   const COLOURED = "color = shade";
   const FADED = stored("override style", "opacity = strength");
 
-  const heldBox = (defines: ReturnType<typeof heldBy>) => (buildDefinesContext(defines)["style"] as Record<string, any>)["box"];
+  const heldBox = (defines: ReturnType<typeof heldBy>) => (buildDefinesContext(defines)["style"] as Record<string, any> | undefined)?.["box"];
 
-  const playing = (text: string) => {
+  const inside = (value: unknown, path: readonly string[]): unknown =>
+    path.reduce((held, key) => (held as Record<string, unknown> | undefined)?.[key], value);
+
+  const playing = (text: string, path = ["image"]) => {
     const program = compile(FRAMED + STORED + text + SCENE);
     expect(program.diagnostics?.[uri] ?? []).toEqual([]);
     const { vm } = vmBackendUnderTest.create(program.chunks!, fixedHost());
@@ -439,9 +442,9 @@ describe("a nested block over a style's picture replaces it, as it replaces a qu
     return [vm, loaded].map((story) => {
       const defines = story.defines();
       return {
-        held: heldBox(defines)["image"],
-        drawn: mergedStyles(compiledStylesOf(program), declaredStylesOf(defines)!)["box"]!["image"],
-        definition: story.defineOf(["style", "box", "image"]),
+        held: inside(heldBox(defines), path),
+        drawn: inside(mergedStyles(compiledStylesOf(program), declaredStylesOf(defines) ?? {})["box"], path),
+        definition: story.defineOf(["style", "box", ...path]),
       };
     });
   };
@@ -468,6 +471,93 @@ describe("a nested block over a style's picture replaces it, as it replaces a qu
     const text = isStored ? lines(`store pic = ${picture}`) + write("pic") : write(picture);
     const expected = { held: image, drawn: image, definition: { ok: false, failure: { kind: "notDefined" } } };
     expect(playing(text)).toEqual([expected, expected]);
+  });
+
+  const MADE = lines("define hold {", "  store pic: any = image.framed", "}", "define hold.it {", '  pic { src = "other.png" }', "}");
+  const OTHER = { $type: "image", $name: "framed", src: "other.png" };
+  const pictures: [string, string, object, object][] = [
+    ["a reference", "store pic: any = image.framed", { $type: "image", $name: "framed" }, { type: "image", name: "framed" }],
+    ["a changed definition", "store pic: any = hold.it.pic", OTHER, { type: "image", name: "framed" }],
+    ["a table made from a definition", 'store pic = new image.framed { src = "other.png" }', OTHER, { type: "image", name: "framed" }],
+    ["a table made from the kind", 'store pic = new image { src = "other.png" }', { $type: "image", $name: null, src: "other.png" }, { type: null, name: "image" }],
+  ];
+  const LITERAL = 'color = "red"';
+  const labelled = (text: string) => text.replace(/ \{\n([^]*)\n\}\n$/, (_, rows: string) => ` {\n  label {\n${rows}\n  }\n}\n`);
+  const besideValue = (text: string) => text.replace(" {", " {\n  color = shade");
+  const covering: [string, (row: string) => string, object?][] = [
+    ["an override of the style", (row) => placed("pic", "define style.box") + stored("override style.box", row)],
+    ["an override of the style, over a block of every style", (row) => FADED + placed("pic", "define style.box") + stored("override style.box", row), { opacity: 0.5 }],
+    ["a second override of every style", (row) => placed("pic", "override style") + stored("override style", row) + lines("define style.box {", "  color = shade", "}")],
+    ["the style's own block", (row) => placed("pic", "override style") + stored("define style.box", row)],
+    ["the style's own block, beside a value", (row) => placed("pic", "override style") + besideValue(stored("define style.box", row))],
+    ["a style that inherits", (row) => placed("pic", "define style.frame") + stored("define style.box as frame", row)],
+    ["a block in a block", (row) => labelled(placed("pic", "override style")) + labelled(stored("define style.box", row))],
+    ["a block in a block, beside a value", (row) => labelled(placed("pic", "override style")) + besideValue(labelled(stored("define style.box", row)))],
+  ];
+  const pathIn = (text: string) => (text.includes("label {") ? ["label", "image"] : ["image"]);
+
+  test.each(pictures.flatMap(([kind, declared]) => covering.map(([route, write, faded]) => ({ kind, declared, route, write, faded }))))(
+    "in play, a block replaces $kind: $route",
+    ({ declared, write, faded }) => {
+      const image = { ...faded, color: "red" };
+      for (const row of [COLOURED, LITERAL]) {
+        const text = write(row);
+        for (const { held, drawn, definition } of playing(MADE + lines(declared) + text, pathIn(text))) {
+          expect(drawn).toEqual(image);
+          expect(definition.ok).toBe(false);
+          if (row === COLOURED) expect(held).toEqual(image);
+        }
+      }
+    },
+  );
+
+  const covered: [string, (row: string) => string][] = [
+    ["an override of the style", (row) => stored("define style.box", row) + placed("pic", "override style.box")],
+    ["a second override of every style", (row) => stored("override style", row) + placed("pic", "override style") + stored("define style.box", COLOURED).replace("image", "label")],
+    ["the style's own picture", (row) => stored("override style", row) + placed("pic", "define style.box")],
+    ["a style that inherits", (row) => stored("define style.frame", row) + placed("pic", "define style.box as frame")],
+    ["a block in a block", (row) => labelled(stored("override style", row)) + labelled(placed("pic", "define style.box"))],
+  ];
+
+  test.each(pictures.flatMap(([kind, declared, picture, name]) => covered.map(([route, write]) => ({ kind, declared, picture, name, route, write }))))(
+    "in play, $kind replaces a block: $route",
+    ({ declared, picture, name, route, write }) => {
+      const isEverywhere = route === "a second override of every style";
+      for (const row of ["opacity = strength", "opacity = 0.5"]) {
+        const text = write(row);
+        const seen = playing(MADE + lines(declared) + text, isEverywhere ? ["image"] : pathIn(text));
+        for (const { held, drawn, definition } of seen) {
+          expect(drawn).toEqual(picture);
+          expect(held).toEqual(picture);
+          if (!isEverywhere) expect(definition).toEqual({ ok: true, ...name });
+        }
+      }
+    },
+  );
+
+  test.each(pictures)("in play, %s replaces the picture of a scheme too", (_, declared, picture) => {
+    const text =
+      lines("store dark: any = image.framed", "define style.box {", "  image { opacity = strength }", "  (@theme(dark)) { image = dark }", "}") +
+      placed("pic", "override style.box");
+    for (const { held, drawn } of playing(MADE + lines(declared) + text, [])) {
+      expect(held).toEqual({ $type: "style", $name: "box", image: picture });
+      expect(drawn).toEqual({ $type: "style", $name: "box", image: picture });
+    }
+  });
+
+  test.each(pictures)("%s has no property for an override to clear", (_, declared) => {
+    const text = placed("pic", "define style.box") + stored("override style.box", "src = nil", COLOURED);
+    const program = compile(FRAMED + STORED + MADE + lines(declared) + text + SCENE);
+    const { vm } = vmBackendUnderTest.create(program.chunks!, fixedHost());
+    expect(heldBox(vm.defines())["image"]).toEqual({ color: "red" });
+    expect(vm.defineOf(["style", "box", "image"]).ok).toBe(false);
+  });
+
+  test("outside a style, a table made from a definition gives its own fields alone", () => {
+    const look = lines("define look {", "  store art: any = 1", "}", "define look.base {", '  art = new image.framed { src = "other.png" }', "}");
+    const { vm } = vmBackendUnderTest.create(compile(FRAMED + look + SCENE).chunks!, fixedHost());
+    const looks = buildDefinesContext(vm.defines())["look"] as Record<string, any>;
+    expect(looks["base"]["art"]).toEqual({ src: "other.png" });
   });
 
   test("in play, in a block that a style states", () => {

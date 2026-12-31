@@ -153,15 +153,29 @@ describe("a picture given to an inline prop is drawn (I-4767)", () => {
     expect(styleSent(h, "panel", "background_image").map(layersDrawn)).toEqual([[]]);
   });
 
-  test("a live value draws nothing of a picture that a block of a style replaced", async () => {
-    const sent = async (picture: string) => {
-      const declared = [`store tint = "red"`, `store pic = ${picture}`, "override style { image = pic }", "define style.sheet {", "  image { color = tint }", "}", ""];
-      const h = await open("panel #background_image={style.sheet.image}", [], declared.join("\n"));
-      return styleSent(h, "panel", "background_image");
-    };
-    const drawn = await sent("image.framed");
-    expect(drawn).toEqual(await sent('"framed"'));
-    expect(drawn.join()).not.toContain("framed.png");
+  const pictures: [string, string][] = [
+    ["a reference", "image.framed"],
+    ["a changed definition", "album.base.art"],
+    ["a table made from a definition", 'new image.framed { src = "/other.png" }'],
+  ];
+  const sheetSent = async (picture: string, ...rows: string[]) => {
+    const album = ["define album {", "  store art: any = image.framed", "}", "define album.base {", '  art { src = "/other.png" }', "}"];
+    const declared = [...album, 'store tint = "red"', `store pic: any = ${picture}`, ...rows, ""].join("\n");
+    const h = await open("panel #background_image={style.sheet.image}", [], declared);
+    return styleSent(h, "panel", "background_image");
+  };
+
+  test.each(pictures)("a live value draws nothing of %s that a block of a style replaced", async (_, picture) => {
+    const rows = ["override style { image = pic }", "define style.sheet {", "  image { color = tint }", "}"];
+    const drawn = await sheetSent(picture, ...rows);
+    expect(drawn).toEqual(await sheetSent('"framed"', ...rows));
+    expect(drawn.join()).not.toMatch(/framed|other/);
+  });
+
+  test.each(pictures)("a live value draws %s that replaced a block of a style", async (_, picture) => {
+    const alone = await sheetSent(picture, "define style.sheet { image = pic }");
+    expect(alone).toEqual(['url("/framed.png")']);
+    expect(await sheetSent(picture, "override style {", "  image { color = tint }", "}", "define style.sheet { image = pic }")).toEqual(alone);
   });
 
   test("a live value draws the picture an override gave a definition that another holds", async () => {

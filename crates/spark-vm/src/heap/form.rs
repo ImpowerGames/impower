@@ -432,14 +432,30 @@ impl Heap {
     /// The table that `value` is where a table that `holder` states can be joined into it. In a style, a block replaces what names a definition, as it replaces a text.
     pub(crate) fn as_mergeable_in(&self, holder: TableId, value: Value) -> Option<TableId> {
         let table = self.as_mergeable(value)?;
-        (!self.names_definition(table) || !self.is_in_style(holder)).then_some(table)
+        (!self.is_in_style(holder) || !self.names_definition(table)).then_some(table)
     }
 
-    /// Whether `table` is a kind or a definition, one with changes, or the name of one.
+    /// The block of properties that `value` is in a style. A table that names a definition is a value there.
+    pub(crate) fn as_style_block(&self, value: Value) -> Option<TableId> {
+        let record = self.as_record(value)?;
+        (!self.names_definition(record)).then_some(record)
+    }
+
+    /// Whether `table` names a kind or a definition: it is one, changes one, was made from one with `new`, or holds a `$type` or a `$name` itself. A block of a style names none, whatever the block above it is.
     pub(crate) fn names_definition(&self, table: TableId) -> bool {
-        self.defined(table).is_some()
-            || self.changed(table).is_some()
-            || self.only_names_definition(table)
+        let entries = self.own_entries(table);
+        let holds_name = self.table(table).and_then(Table::metatable).is_none()
+            && entries.iter().any(|(key, _)| self.is_name_field(*key));
+        let is_part = || self.is_block(table) && self.is_in_style(table);
+        holds_name || (!is_part() && self.defined_above(table).is_some())
+    }
+
+    /// The kind or the definition that `table` was made from with `new`.
+    pub(crate) fn instance_origin(&self, table: TableId) -> Option<TableId> {
+        if self.is_block(table) || self.defined(table).is_some() {
+            return None;
+        }
+        self.defined_above(table)
     }
 
     /// Whether `table` is a style, the kind of the styles, or a block that one of them states.

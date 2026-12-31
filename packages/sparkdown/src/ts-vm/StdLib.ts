@@ -32,6 +32,7 @@ import {
   isPlacedAt,
   isPlainTable,
   isRecordTable,
+  isStyleBlock,
   isWrittenInPlace,
   keepBlocksLinked,
   markWritten,
@@ -58,7 +59,6 @@ import {
   isUndeclared,
   markDeclared,
   markUndeclared,
-  onlyNamesDefinition,
   placeMember,
   setDisplacedField,
   setOwnField,
@@ -2754,7 +2754,7 @@ function fillMissingEntries(
     const value = statedIn(holder, key, held, definitions);
     const own = given && unlinked(given);
     if (own !== undefined && !isJoinedTable(own)) continue;
-    if (own !== undefined && isStyled && value instanceof ObjectValue && namesDefinition(value)) continue;
+    if (own !== undefined && isStyled && [own, value].some((side) => side instanceof ObjectValue && namesDefinition(side))) continue;
     if (own === undefined) {
       written(into);
       map.set(key, value);
@@ -2923,13 +2923,16 @@ function dropCleared(table: ObjectValue): void {
   for (const [key, entry] of table.value!) if (entry instanceof NullValue) table.value!.delete(key);
 }
 
-function withoutCleared(own: ObjectValue, given: ObjectValue, cleared: ClearedEntries): ObjectValue {
+const isClearable = (value: AbstractValue | undefined, isStyled: boolean): value is ObjectValue =>
+  isStyled ? isStyleBlock(value) : isRecordTable(value) && isMergeable(value);
+
+function withoutCleared(own: ObjectValue, given: ObjectValue, cleared: ClearedEntries, isStyled: boolean): ObjectValue {
   const kept = newRecord(own, own, own);
   const fields = kept.value!;
   for (const [key, inner] of cleared) {
     const held = fields.get(key);
     if (!inner) fields.delete(key);
-    else if (isRecordTable(held) && isMergeable(held)) fields.set(key, withoutCleared(held, given.value!.get(key) as ObjectValue, inner));
+    else if (isClearable(held, isStyled)) fields.set(key, withoutCleared(held, given.value!.get(key) as ObjectValue, inner, isStyled));
   }
   if (isList(fields) && !isList(given.value!)) {
     for (const [key, item] of fields) if (!given.value!.has(key)) given.value!.set(key, item);
@@ -2938,6 +2941,7 @@ function withoutCleared(own: ObjectValue, given: ObjectValue, cleared: ClearedEn
 }
 
 function clearOwn(target: ObjectValue, given: ObjectValue, cleared: ClearedEntries, written: Written, definitions: NamedDefinitions): void {
+  const isStyled = isInStyle(target);
   for (const [key, inner] of cleared) {
     if (inner) keepNilsOfHeld(given.value!.get(key) as ObjectValue, inner, fieldOf(target, key));
     const own = inheritedEntry(target, key);
@@ -2947,8 +2951,8 @@ function clearOwn(target: ObjectValue, given: ObjectValue, cleared: ClearedEntri
       continue;
     }
     const stated = statedIn(target, key, own, definitions);
-    if (isRecordTable(stated) && isMergeable(stated)) {
-      setOwnField(target, key, withoutCleared(stated, given.value!.get(key) as ObjectValue, inner), written);
+    if (isClearable(stated, isStyled)) {
+      setOwnField(target, key, withoutCleared(stated, given.value!.get(key) as ObjectValue, inner, isStyled), written);
     }
   }
 }
@@ -2976,8 +2980,9 @@ type StyleKeys = { [key: string]: StyleKeys | number | true };
 function styleKeys(table: ObjectValue | null, values: AbstractValue[]): StyleKeys {
   const keys: StyleKeys = {};
   for (const [key, field] of table?.value ?? []) {
-    const value = isBlock(field) && !isPlacedAt(field, table!, key) ? new ObjectValue(new Map(blockFields(field))) : field;
-    setStructField(keys, key, isRecordTable(value) ? styleKeys(value, values) : values.push(value) - 1);
+    const isElsewhere = isBlock(field) && !isPlacedAt(field, table!, key) && !namesDefinition(field);
+    const value = isElsewhere ? new ObjectValue(new Map(blockFields(field))) : field;
+    setStructField(keys, key, isStyleBlock(value) ? styleKeys(value, values) : values.push(value) - 1);
   }
   return keys;
 }
@@ -2992,14 +2997,14 @@ function styleName(table: ObjectValue | null, key: string): string {
 
 function styleBlock(table: ObjectValue | null, name: string): ObjectValue | null {
   const value = table?.value!.get(name);
-  return isRecordTable(value) ? value : null;
+  return isStyleBlock(value) ? value : null;
 }
 
 function literalStyleKeys(table: AbstractValue | null | undefined): StyleKeys {
   const keys: StyleKeys = {};
   if (!(table instanceof ObjectValue)) return keys;
   for (const [key, value] of table.value!) {
-    setStructField(keys, key, isRecordTable(value) ? literalStyleKeys(value) : true);
+    setStructField(keys, key, isStyleBlock(value) ? literalStyleKeys(value) : true);
   }
   return keys;
 }
@@ -3025,7 +3030,7 @@ function holdsStyle(table: ObjectValue, keys: StyleKeys, values: readonly Abstra
   return fields.size === entries.length && entries.every(([key, entry]) => {
     const field = fields.get(key);
     if (typeof entry === "number") return values[entry] === field;
-    return entry !== true && isRecordTable(field) && holdsStyle(field, entry, values);
+    return entry !== true && isStyleBlock(field) && holdsStyle(field, entry, values);
   });
 }
 
@@ -3036,9 +3041,7 @@ function styleTable(keys: StyleKeys, values: readonly AbstractValue[], { held, g
       map.set(key, values[entry]!);
     } else if (entry !== true) {
       const name = styleName(held, key);
-      const [inherited, own, literal] = [styleBlock(held, name), styleBlock(given, key), styleBlock(literals, key)];
-      const isReplaced = (own ?? literal) !== null && [inherited, own].some((block) => block !== null && onlyNamesDefinition(block));
-      const above = isReplaced ? null : inherited;
+      const [above, own, literal] = [styleBlock(held, name), styleBlock(given, key), styleBlock(literals, key)];
       const source = above ?? own;
       const isFilled = source === null || isWrittenInPlace(source) || (held !== null && isPlacedAt(above, held, name));
       const isWritten = above !== null && (own ?? literal) !== null;

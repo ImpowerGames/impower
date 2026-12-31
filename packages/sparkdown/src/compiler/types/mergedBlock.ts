@@ -15,4 +15,4 @@ export const namesLook = (value: Struct): boolean => {
 };
 
 export const mergedBlock = <Merged extends Struct>(above: Struct, own: Struct, merge: () => Merged, styled = false): Merged =>
-  namesDefinition(own) || namesLook(above) || (styled && isReference(above)) ? (own as Merged) : { ...namesOf(above), ...merge() };
+  namesDefinition(own) || namesLook(above) || (styled && namesDefinition(above)) ? (own as Merged) : { ...namesOf(above), ...merge() };

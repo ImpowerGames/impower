@@ -14,9 +14,6 @@ use crate::vm::Story;
 /// What a scheme variant's key begins with.
 const SCHEME: &[u8] = b"@theme(";
 
-/// The keys that name a definition, in the table of one that was only named.
-const NAMES: [&[u8]; 2] = [b"$type", b"$name"];
-
 /// One property of a style.
 #[derive(Clone, Debug, PartialEq)]
 enum Property {
@@ -74,19 +71,6 @@ fn spelling(heap: &Heap, key: Value) -> Option<Vec<u8>> {
     })
 }
 
-/// Whether `properties` are those of a table that names a definition.
-fn names_definition(heap: &Heap, properties: &Properties) -> bool {
-    properties
-        .iter()
-        .any(|(key, _)| NAMES.contains(&bytes(heap, *key)))
-}
-
-/// Whether `properties` are the name of a definition and nothing else.
-fn only_names_definition(heap: &Heap, properties: &Properties) -> bool {
-    let is_name = |(key, _): &(Value, Property)| NAMES.contains(&bytes(heap, *key));
-    !properties.is_empty() && properties.iter().all(is_name)
-}
-
 /// The properties of `base` with those of `given` over them.
 fn joined(heap: &Heap, base: &Properties, given: &Properties) -> Properties {
     let is_name = |key: Value| bytes(heap, key).starts_with(b"$");
@@ -111,7 +95,7 @@ fn joined(heap: &Heap, base: &Properties, given: &Properties) -> Properties {
         }
         if let (Some(Property::Block(above)), Property::Block(own)) = (inherited, value) {
             result.retain(|(held, _)| held != key);
-            let block = joined_block(heap, above, own);
+            let block = joined(heap, above, own);
             result.push((*key, Property::Block(block)));
         } else {
             place(&mut result, *key, value.clone());
@@ -119,15 +103,6 @@ fn joined(heap: &Heap, base: &Properties, given: &Properties) -> Properties {
     }
     yield_schemes(heap, base, given, &mut result);
     result
-}
-
-/// The block that `own` makes over `above`. One that names a definition is a value, so it replaces what is there, and a block replaces it.
-fn joined_block(heap: &Heap, above: &Properties, own: &Properties) -> Properties {
-    if names_definition(heap, own) || only_names_definition(heap, above) {
-        own.clone()
-    } else {
-        joined(heap, above, own)
-    }
 }
 
 /// Writes the property that `others` spell another way as `key`, in the place of the first of them.
@@ -155,10 +130,9 @@ fn yield_schemes(heap: &Heap, base: &Properties, given: &Properties, result: &mu
         property_name(&key)
     };
     let is_scheme = |key: Value| bytes(heap, key).starts_with(SCHEME);
-    let is_block = |value: &Property| matches!(value, Property::Block(block) if !names_definition(heap, block));
-    let valued = given
-        .iter()
-        .filter(|(key, value)| !bytes(heap, *key).starts_with(b"$") && !is_block(value));
+    let valued = given.iter().filter(|(key, value)| {
+        !bytes(heap, *key).starts_with(b"$") && !matches!(value, Property::Block(_))
+    });
     let valued: Vec<String> = valued.map(|(key, _)| name(*key)).collect();
     for (key, scheme) in base.iter().filter(|(key, _)| is_scheme(*key)) {
         let Property::Block(scheme) = scheme else {
@@ -215,13 +189,13 @@ impl Story {
         for (key, value) in entries {
             let is_here =
                 holder.is_some_and(|holder| self.heap.placed_at(*value, holder, *key).is_some());
-            let elsewhere = value
-                .as_table()
-                .filter(|table| self.heap.is_block(*table) && !is_here);
+            let elsewhere = value.as_table().filter(|table| {
+                self.heap.is_block(*table) && !is_here && !self.heap.names_definition(*table)
+            });
             let block = match elsewhere {
                 Some(table) => Some((self.heap.block_fields(table), None)),
                 None => {
-                    let record = self.heap.as_record(*value);
+                    let record = self.heap.as_style_block(*value);
                     record.map(|record| (self.heap.own_entries(record), Some(record)))
                 }
             };
@@ -240,7 +214,7 @@ impl Story {
         for (key, value) in self.heap.own_entries(literals) {
             let inner = self
                 .heap
-                .as_record(value)
+                .as_style_block(value)
                 .and_then(|inner| self.deeper(None, |story| Some(story.literal_properties(inner))));
             place(
                 &mut properties,
@@ -303,7 +277,7 @@ impl Story {
                     Property::Unset => false,
                     Property::Value(value) => field == Some(*value),
                     Property::Block(inner) => field
-                        .and_then(|field| self.heap.as_record(field))
+                        .and_then(|field| self.heap.as_style_block(field))
                         .is_some_and(|field| self.holds_style(field, inner)),
                 }
             })
@@ -324,17 +298,11 @@ impl Story {
             let name = self.style_key(sources.held, *key);
             let record = |table: Option<TableId>, key: Value| {
                 let value = self.heap.held(table?, key)?;
-                self.heap.as_record(value)
+                self.heap.as_style_block(value)
             };
+            let above = record(sources.held, name);
             let own = record(sources.given, *key);
             let literal = record(sources.literals, *key);
-            let names_definition = |table: Option<TableId>| {
-                table.is_some_and(|table| self.heap.only_names_definition(table))
-            };
-            let inherited = record(sources.held, name);
-            let is_replaced =
-                own.or(literal).is_some() && (names_definition(inherited) || names_definition(own));
-            let above = inherited.filter(|_| !is_replaced);
             let source = above.or(own);
             let is_placed = above.zip(sources.held).is_some_and(|(above, held)| {
                 let above = Value::Table(above);
@@ -493,38 +461,6 @@ mod tests {
         let style = joined(&heap, &base, &given);
 
         let expected = [&b"text-color"[..], b"textColor", b"@theme(dark)", b"gap"];
-        assert_eq!(names(&heap, &style), expected.map(<[u8]>::to_vec));
-    }
-
-    #[test]
-    fn a_block_over_the_name_of_a_picture_replaces_it() {
-        let mut heap = Heap::new();
-        let mut base = valued(&mut heap, &["image"], 0.0);
-        let picture = valued(&mut heap, &["$type", "$name"], 10.0);
-        base[0].1 = Property::Block(picture);
-        let block = valued(&mut heap, &["color"], 20.0);
-        let given = [(base[0].0, Property::Block(block))].to_vec();
-
-        let style = joined(&heap, &base, &given);
-
-        let expected = [&b"image"[..], b"color"];
-        assert_eq!(names(&heap, &style), expected.map(<[u8]>::to_vec));
-    }
-
-    #[test]
-    fn a_property_given_the_name_of_a_picture_leaves_the_scheme_variants_too() {
-        let mut heap = Heap::new();
-        let scheme = Value::String(heap.intern(b"@theme(dark)"));
-        let variant = valued(&mut heap, &["image"], 20.0);
-        let mut base = valued(&mut heap, &["image"], 0.0);
-        base.push((scheme, Property::Block(variant)));
-        let image = base[0].0;
-        let picture = valued(&mut heap, &["$type", "$name"], 10.0);
-        let given = [(image, Property::Block(picture))].to_vec();
-
-        let style = joined(&heap, &base, &given);
-
-        let expected = [&b"image"[..], b"$type", b"$name"];
         assert_eq!(names(&heap, &style), expected.map(<[u8]>::to_vec));
     }
 }
