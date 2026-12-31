@@ -71,9 +71,11 @@ const lookOf = (old: Element, element: HTMLElement, held: LeavingLook["held"], n
 const cancelTransitions = (animations: readonly Animation[]): void =>
   animations.filter(transitionOf).forEach((animation) => animation.cancel());
 
+const inEffect = (animation: Animation): boolean => effectOf(animation)?.getComputedTiming().progress != null;
+
 export const cancelOutranked = (element: Element, standing: { has(animation: Animation): boolean }): void => {
   const own = within((element as Animated).getAnimations?.() ?? [], element);
-  const outranking = new Set(own.filter((animation) => !transitionOf(animation)).flatMap(animatedBy));
+  const outranking = new Set(own.filter((animation) => !transitionOf(animation) && inEffect(animation)).flatMap(animatedBy));
   cancelTransitions(own.filter((animation) => standing.has(animation) && outranking.has(transitionOf(animation) ?? "")));
 };
 
