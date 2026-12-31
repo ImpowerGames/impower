@@ -384,6 +384,26 @@ impl Table {
             .chain(self.notes.iter().flat_map(|notes| notes.references()))
     }
 
+    /// Each slot of the array part, nil where the slot's key holds no value.
+    pub(super) fn slots(&self) -> &[Value] {
+        &self.array
+    }
+
+    /// Each place of the hash part that has held a key, in the order the keys came: the key, and the value under it, which is nil once it was cleared.
+    pub(super) fn places(&self) -> impl Iterator<Item = (Value, Value)> {
+        self.nodes.iter().map(|node| (node.key, node.value))
+    }
+
+    /// How much more room the hash part has than the keys in it ask for, which says when it is next sized: 1 where it is as small as it can be, and otherwise a number that tells one room from another. One more key leaves it as it is where the part is again as small as it can be.
+    pub(super) fn spare(&self) -> u64 {
+        let spare = if self.nodes.is_empty() {
+            self.room.saturating_add(1)
+        } else {
+            self.room / self.nodes.len().next_power_of_two()
+        };
+        spare as u64
+    }
+
     /// What a search for a border finds, and the border the table keeps after it.
     pub(super) fn measure(&self) -> Measure {
         let size = self.array.len();

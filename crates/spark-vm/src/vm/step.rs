@@ -1,8 +1,8 @@
 //! The loop that executes instructions.
 //!
-//! [`Vm::run`] executes one instruction after another until a line ends, a limit is reached or the story stops. Each instruction has a handler, a small function of [`Story`] that takes the instruction's operands and returns `Result<(), Fault>`, and [`Story::execute`] is the one `match` that picks it: it lists every instruction, so an instruction added to the program cannot be left without a handler. A handler that returns a [`Fault`] ends the story with an error diagnostic at the address of the instruction that was executing. Nothing a program holds makes a handler panic.
+//! [`Vm::run`] executes one instruction after another until a line ends, a limit is reached, something the run asked to stop at comes or the story stops. Each instruction has a handler, a small function of [`Story`] that takes the instruction's operands and returns `Result<(), Fault>`, and [`Story::execute`] is the one `match` that picks it: it lists every instruction, so an instruction added to the program cannot be left without a handler. A handler that returns a [`Fault`] ends the story with an error diagnostic at the address of the instruction that was executing. Nothing a program holds makes a handler panic.
 //!
-//! The loop is [`Story::step_loop`], which is compiled twice. A run that asks for nothing to be watched takes the plain one. The instrumented one is where a run that watches each instruction, as the debugger's and the search's do, does its watching, so a run that watches nothing pays for none of it.
+//! The loop is [`Story::step_loop`], which is compiled twice. A run that asks for nothing to be watched takes the plain one. The instrumented one asks before each instruction whether the run stops there, as a search does that pauses at decisions or stays within a scene, so a run that watches nothing pays for none of it.
 //!
 //! A run stops only between two instructions of the story's own code. A library function that calls back into the script, and an operator that calls a metamethod, run what they call as part of the one instruction that called them: [`Story::run_callback`] executes those instructions, which count towards the run's steps and against the instruction's own allowance, `callback_steps`.
 
@@ -16,6 +16,7 @@ use spark_program::{
 };
 
 use super::choice::Menu;
+use super::decision::Watched;
 use super::flow::{Ended, Ending, Next, Position, Standing};
 use super::frame::{BlockEntry, MOST_SCOPES};
 use super::output::Beat;
@@ -25,6 +26,7 @@ use crate::heap::{NoMemory, Table, readable};
 use crate::host::{Host, PROGRESS_STEPS};
 use crate::native::{Payload, ScriptError, VmAbort};
 use crate::num::number_text;
+use crate::search::{Beats, Decisions};
 use crate::snapshot::History;
 use crate::value::{SymbolRef, Value};
 
@@ -55,10 +57,31 @@ pub enum Stop {
         /// Whether the story ended at a tunnel's return that had no tunnel to return from, as [`TunnelAtBase::End`] lets it.
         tunnel_return: bool,
     },
+    /// The story showed a menu at which a verdict waited, and took the choice the verdict names, as [`Vm::choose`] does. It is ready to go on in the choice's body.
+    Chose {
+        /// The menu, as it showed.
+        menu: Menu,
+        /// The place of the choice among the menu's.
+        index: usize,
+    },
     /// The run executed as many instructions as it was given, and the story is paused inside its line.
     StepLimit,
     /// An instruction left the call stack deeper than the run allows, and the story is paused inside its line.
     DepthLimit,
+    /// The story is paused before a condition that is a decision, for which no verdict waits.
+    Decision {
+        /// The decision site: the address of the condition's conditional jump.
+        site: Address,
+        /// The value the condition holds now, or `None` where it holds what no jump can test.
+        value: Option<bool>,
+        /// The instruction that raised each choice that waits to be shown, in the order they were raised, fallbacks among them.
+        raised: Vec<Address>,
+    },
+    /// The story is paused before an instruction outside the scene the run stays in.
+    Left {
+        /// The name of the scene the story stands in.
+        scene: String,
+    },
 }
 
 /// A decision condition that a run evaluated, and the value it took.
@@ -113,7 +136,7 @@ pub enum TunnelAtBase {
 /// ```
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
 #[non_exhaustive]
-pub struct RunOptions {
+pub struct RunOptions<'name> {
     /// How many instructions the run executes before it stops with [`Stop::StepLimit`]. A limit below 1 is taken as 1, so a run always executes an instruction.
     pub steps: Option<u64>,
     /// The most instructions that one instruction of the story's own code may execute in the script that its library functions call back, with each step of work that those functions count as one more. Passing it ends the story with an error that no protected call catches.
@@ -126,16 +149,15 @@ pub struct RunOptions {
     pub record_beat_addresses: bool,
     /// Whether the run keeps the start of the beat it begins and records the points the story rests at on the beat history, which [`Vm::history`] gives.
     pub history: History,
+    /// Whether the run stops at the end of each line, or goes on past it as a search does, which reads no beat.
+    pub beats: Beats,
+    /// Whether the run stops before a decision for which no verdict waits, with [`Stop::Decision`].
+    pub decisions: Decisions,
+    /// The name of the scene the run stays in: it stops with [`Stop::Left`] before an instruction in another scene, unless something on the call stack stands in the named one. A function is in no scene, and the program having no scene of the name leaves every scene outside.
+    pub within: Option<&'name str>,
 }
 
-impl RunOptions {
-    /// Whether the run asks for each instruction to be watched, which is what the instrumented loop does. No option asks for it yet: the debugger's and the search's options are the ones that will.
-    const fn is_instrumented(&self) -> bool {
-        false
-    }
-}
-
-/// A run's limits, as the loop compares them.
+/// A run's limits and what it asks for, as the loop reads them.
 #[derive(Clone, Copy, Debug)]
 pub(super) struct Limits {
     /// The count of executed instructions at which the run stops.
@@ -144,15 +166,21 @@ pub(super) struct Limits {
     call_depth: Option<usize>,
     /// The most instructions one instruction may execute in callbacks.
     callback_steps: Option<u64>,
+    /// What the run records of each line it goes on past.
+    history: History,
+    /// Whether it goes on past a line.
+    beats: Beats,
+    /// What it asks before each instruction.
+    watched: Watched,
 }
 
 impl<H: Host> Vm<H> {
     /// Runs the story until it finishes a line, shows a menu, reaches a limit of `options` or stops, and says which.
     ///
-    /// A run on a stopped story executes nothing and returns [`Stop::Ended`] with no ending, and one on a story that shows a menu executes nothing and returns the menu again, or stops the story with an error where there is no memory for the menu's caption. After any run the story is no longer untouched.
+    /// A run on a stopped story executes nothing and returns [`Stop::Ended`] with no ending, and one on a story that shows a menu executes nothing and returns the menu again, or takes the choice for which a verdict waits by now, or stops the story with an error where there is no memory for the menu's caption. After any run the story is no longer untouched.
     ///
     /// Every run lets the heap collect before it returns, whatever stopped it, so a story whose runs are each one instruction long, or one that has stopped, frees what it no longer reaches as any other does.
-    pub fn run(&mut self, options: &RunOptions) -> RunResult {
+    pub fn run(&mut self, options: &RunOptions<'_>) -> RunResult {
         let story = &mut self.story;
         let executed = story.executed;
         let mut errors = Vec::new();
@@ -160,7 +188,7 @@ impl<H: Host> Vm<H> {
         story.beat_addresses = options.record_beat_addresses.then(Vec::new);
         story.tunnel_at_base = options.tunnel_at_base;
         let stop = if story.choices.is_menu() {
-            let stop = story.show_menu(&mut errors);
+            let stop = story.show_menu(History::Skip, &mut errors);
             if matches!(stop, Stop::Ended { .. }) {
                 story.leave_beat();
             }
@@ -180,11 +208,14 @@ impl<H: Host> Vm<H> {
                     .map(|steps| executed.saturating_add(steps.max(1))),
                 call_depth: options.call_depth.map(|depth| depth.max(1) as usize),
                 callback_steps: options.callback_steps,
+                history: options.history,
+                beats: options.beats,
+                watched: story.watched(options.decisions, options.within),
             };
-            let stop = if options.is_instrumented() {
-                story.step_loop::<true>(&mut self.host, limits, &mut errors)
-            } else {
+            let stop = if limits.watched.is_nothing() {
                 story.step_loop::<false>(&mut self.host, limits, &mut errors)
+            } else {
+                story.step_loop::<true>(&mut self.host, limits, &mut errors)
             };
             story.collect_when_wanted();
             story.rest(options.history, &stop);
@@ -207,22 +238,30 @@ impl<H: Host> Vm<H> {
 }
 
 impl Story {
-    /// Executes instructions until the line the story is writing ends, the story shows a menu, a limit is reached, or the story stops. The line it hands back is no longer the story's, and neither are the tables the line showed, except that the story keeps the caption of a menu for as long as the menu shows. A run that stands between two lines begins the next one, which is over already, with no instruction executed, where the output that the line before it kept for it is a whole line.
+    /// Executes instructions until the line the story is writing ends, where the run stops for one, the story shows a menu, a limit is reached, something the run asked to stop at comes, or the story stops. The line it hands back is no longer the story's, and neither are the tables the line showed, except that the story keeps the caption of a menu for as long as the menu shows. A run that stands between two lines begins the next one, which is over already, with no instruction executed, where the output that the line before it kept for it is a whole line.
     ///
     /// `INSTRUMENTED` is whether the loop watches each instruction for the run. Both loops execute the same instructions and stop for the same reasons.
     pub(super) fn step_loop<const INSTRUMENTED: bool>(
         &mut self,
         host: &mut dyn Host,
-        limits: Limits,
+        mut limits: Limits,
         errors: &mut Vec<Diagnostic>,
     ) -> Stop {
         if !self.paused {
             self.begin_line();
-            if self.line.is_over() {
+        }
+        if self.line.is_over() {
+            if limits.beats == Beats::Stop {
                 return self.finish_line(errors);
             }
+            self.pass_line(limits.history);
+            self.begin_next(limits.history);
         }
         loop {
+            if INSTRUMENTED && let Some(stop) = self.halt_before(&mut limits.watched) {
+                self.paused = true;
+                return stop;
+            }
             self.callback_limit = limits.callback_steps;
             self.callback_left = limits.callback_steps;
             if let Some(ended) = self.step(host, errors) {
@@ -240,30 +279,60 @@ impl Story {
             }
             if self.choices.is_menu() {
                 self.release_addresses();
-                return self.show_menu(errors);
+                return self.show_menu(limits.history, errors);
             }
-            if self.line.is_over() {
-                return self.finish_line(errors);
+            let is_over = self.line.is_over();
+            if is_over {
+                if limits.beats == Beats::Stop {
+                    return self.finish_line(errors);
+                }
+                self.pass_line(limits.history);
             }
             self.collect_when_wanted();
             if limits
                 .call_depth
                 .is_some_and(|depth| self.frames.depth() > depth)
             {
-                self.paused = true;
+                self.paused = !is_over;
                 return Stop::DepthLimit;
             }
             if limits.steps.is_some_and(|steps| self.executed >= steps) {
-                self.paused = true;
+                self.paused = !is_over;
                 return Stop::StepLimit;
+            }
+            if is_over {
+                self.begin_next(limits.history);
             }
         }
     }
 
-    /// Hands the menu that the story shows to the run's caller.
-    fn show_menu(&mut self, errors: &mut Vec<Diagnostic>) -> Stop {
+    /// Leaves the story between the line that is over, which a run goes on past, and the next one.
+    fn pass_line(&mut self, history: History) {
+        self.carry_line();
+        self.release_addresses();
+        self.paused = false;
+        self.line.pass();
+        self.end_beat(history);
+    }
+
+    /// Begins the line after the one that a run went on past. A line that is over already, because the output kept for it is a whole one, is gone past too.
+    fn begin_next(&mut self, history: History) {
+        self.go_on(history);
+        self.begin_line();
+        while self.line.is_over() {
+            self.pass_line(history);
+            self.go_on(history);
+            self.begin_line();
+        }
+    }
+
+    /// Hands the menu that the story shows to the run's caller, or takes the choice that a verdict names. The point the story stopped at for the menu is recorded before the choice is taken, where `history` records.
+    fn show_menu(&mut self, history: History, errors: &mut Vec<Diagnostic>) -> Stop {
         match self.menu() {
-            Ok(menu) => Stop::Choices { menu },
+            Ok(menu) => {
+                self.record_end(history);
+                self.decide_menu(menu)
+            }
             Err(error) => self.end_unshown(error, errors),
         }
     }
@@ -347,6 +416,8 @@ impl Story {
         let done = done.and_then(|()| {
             if self.stack.len() > self.most(MOST_VALUES) {
                 Err(Raised::StackOverflow.into())
+            } else if self.counts.take_refused() {
+                Err(NoMemory.into())
             } else {
                 Ok(())
             }
@@ -493,7 +564,12 @@ impl Story {
                 self.frames.end_scope();
                 Ok(())
             }
-            Instruction::Intrinsic(operator) => self.operate(host, operator),
+            Instruction::Intrinsic(operator) => {
+                if operator.is_function() {
+                    self.count_call_of_operator();
+                }
+                self.operate(host, operator)
+            }
             Instruction::Native {
                 name,
                 arguments,
@@ -756,7 +832,7 @@ impl Story {
         Err(VmAbort::Misplaced.into())
     }
 
-    /// `JumpIfFalse`: pops a value, and jumps to `to` when it is not true.
+    /// `JumpIfFalse`: pops a value, and jumps to `to` when it is not true. A verdict that waits for a decision says whether it is, whatever the value holds.
     fn jump_if_false(&mut self, to: u32, truth: Truth, decision: Decision) -> Result<(), Fault> {
         let value = self.pop_one()?;
         let value = self.heap.single(value);
@@ -764,17 +840,15 @@ impl Story {
             Truth::Luau => {
                 let holds = is_true(value);
                 if decision == Decision::Site && !self.decides_quietly() {
-                    self.note_condition(holds);
+                    self.decide(|_| Ok(holds))?
+                } else {
+                    holds
                 }
-                holds
             }
-            Truth::Story => {
-                let holds = self.story_truth(value)?;
-                if decision == Decision::Site {
-                    self.note_condition(holds);
-                }
-                holds
+            Truth::Story if decision == Decision::Site => {
+                self.decide(|story| story.story_truth(value))?
             }
+            Truth::Story => self.story_truth(value)?,
         };
         if !holds {
             self.jump(to);
@@ -782,20 +856,27 @@ impl Story {
         Ok(())
     }
 
-    /// `JumpIfKeep`: jumps to `to` and keeps the value on top of the stack when that decides the result of an `and` or an `or`, and otherwise pops it.
+    /// `JumpIfKeep`: jumps to `to` and keeps the value on top of the stack when that decides the result of an `and` or an `or`, and otherwise pops it. Where a verdict that waits for a decision says otherwise than the value does, the value kept is the verdict.
     fn jump_if_keep(&mut self, to: u32, keep: Keep, decision: Decision) -> Result<(), Fault> {
         let top = self.pop_one()?;
         let top = self.heap.single(top);
-        let holds = is_true(top);
-        if decision == Decision::Site && !self.decides_quietly() {
-            self.note_condition(holds);
-        }
+        let natural = is_true(top);
+        let holds = if decision == Decision::Site && !self.decides_quietly() {
+            self.decide(|_| Ok(natural))?
+        } else {
+            natural
+        };
         let decides = match keep {
             Keep::And => !holds,
             Keep::Or => holds,
         };
         if decides {
-            self.stack.push(top);
+            let kept = if holds == natural {
+                top
+            } else {
+                Value::Bool(holds)
+            };
+            self.stack.push(kept);
             self.jump(to);
         }
         Ok(())
@@ -806,15 +887,27 @@ impl Story {
         self.declaring.is_some() || self.executing.is_some_and(|at| self.in_function(at))
     }
 
-    /// Lists the condition the executing jump evaluated among those the operation took.
-    fn note_condition(&mut self, value: bool) {
-        if let Some(site) = self.running {
-            self.conditions.push(ConditionTaken { site, value });
-        }
+    /// The value that the condition of the executing jump takes: that of the verdict that waits for it, or `natural`. It is listed among those the operation took.
+    ///
+    /// # Errors
+    ///
+    /// What `natural` raises, and Luau's memory error where there is no memory to list the condition.
+    fn decide(
+        &mut self,
+        natural: impl FnOnce(&Self) -> Result<bool, Fault>,
+    ) -> Result<bool, Fault> {
+        let site = self.running.ok_or(VmAbort::Unlinked)?;
+        let value = match self.script.take_condition(site) {
+            Some(verdict) => verdict,
+            None => natural(self)?,
+        };
+        self.conditions.try_reserve(1).map_err(|_| NoMemory)?;
+        self.conditions.push(ConditionTaken { site, value });
+        Ok(value)
     }
 
     /// What a story's own logic counts `value` as: false for nil, false, zero, the empty string and a table with no entry, and true for anything else.
-    fn story_truth(&self, value: Value) -> Result<bool, Fault> {
+    pub(super) fn story_truth(&self, value: Value) -> Result<bool, Fault> {
         match value {
             Value::Nil | Value::Void => Ok(false),
             Value::Bool(holds) => Ok(holds),
@@ -980,14 +1073,14 @@ mod tests {
         chunk.address(index)
     }
 
-    fn steps(steps: u64) -> RunOptions {
+    fn steps(steps: u64) -> RunOptions<'static> {
         RunOptions {
             steps: Some(steps),
             ..RunOptions::default()
         }
     }
 
-    fn call_depth(depth: u32) -> RunOptions {
+    fn call_depth(depth: u32) -> RunOptions<'static> {
         RunOptions {
             call_depth: Some(depth),
             ..RunOptions::default()
@@ -997,7 +1090,13 @@ mod tests {
     fn ended(stop: &Stop) -> Option<Ending> {
         match stop {
             Stop::Ended { ending, .. } => *ending,
-            Stop::Beat { .. } | Stop::Choices { .. } | Stop::StepLimit | Stop::DepthLimit => None,
+            Stop::Beat { .. }
+            | Stop::Choices { .. }
+            | Stop::Chose { .. }
+            | Stop::StepLimit
+            | Stop::DepthLimit
+            | Stop::Decision { .. }
+            | Stop::Left { .. } => None,
         }
     }
 

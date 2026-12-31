@@ -40,3 +40,45 @@ pub fn library() -> Library {
     utf8::define(&mut library);
     library
 }
+
+#[cfg(test)]
+mod tests {
+    use alloc::sync::Arc;
+
+    use spark_corpus::{Code, CorpusHost, Function, Packed};
+    use spark_program::Program;
+    use spark_vm::heap::Tracking;
+    use spark_vm::{Vm, VmOptions};
+
+    #[test]
+    fn a_call_that_the_compiler_writes_for_a_line_or_a_definition_is_not_one_of_the_story_s() {
+        let named = [Code::str("axe"), Code::str("item"), Code::str("")];
+        let define = [
+            &[Code::MakeTable { pairs: 0 }][..],
+            &named,
+            &[Code::call_std("__def", 4)],
+        ];
+        let plural = [Code::Int(1), Code::call_std("plural.category", 1)];
+        let largest = [Code::Int(1), Code::call_std("math.max", 1)];
+        let mut packed = Packed::new();
+        for (name, code) in [
+            ("define", &define.concat()[..]),
+            ("plural", &plural),
+            ("largest", &largest),
+        ] {
+            packed.function(Function::named(name).body(&[code, &[Code::Return]].concat()));
+        }
+        let program = Arc::new(Program::from_bytes(&packed.pack()).unwrap());
+        let library = Arc::new(super::library());
+        let made = Vm::new(program, library, CorpusHost::new(), VmOptions::default());
+        let (mut vm, _) = made.unwrap();
+        vm.track_writes(Tracking::On);
+
+        let calls = ["define", "plural", "largest"].map(|name| {
+            vm.call(name, &[]).unwrap();
+            vm.take_write_summary().calls
+        });
+
+        assert_eq!(calls, [0, 0, 1]);
+    }
+}

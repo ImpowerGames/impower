@@ -907,6 +907,9 @@
     "__adjust_iter": {
       "arity": 3
     },
+    "__adjust_for": {
+      "arity": 3
+    },
     "pairs": {
       "arity": 1,
       "params": [

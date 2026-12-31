@@ -14,6 +14,7 @@ use super::call::Caller;
 use super::frame::{BlockEntry, FrameKind};
 use super::{Story, Vm};
 use crate::error::Fault;
+use crate::heap::{Digest, Digester};
 use crate::host::Host;
 use crate::native::VmAbort;
 
@@ -56,6 +57,14 @@ impl Position {
             instruction,
             ..self
         }
+    }
+}
+
+impl Digest for Position {
+    fn digest(&self, to: &mut Digester<'_, '_>) {
+        to.number(u64::from(self.sequence.get()));
+        to.count(self.entry);
+        to.number(u64::from(self.instruction));
     }
 }
 
@@ -307,6 +316,11 @@ impl Story {
             call_depth: u32::try_from(self.frames.depth()).unwrap_or(u32::MAX),
         }
     }
+}
+
+/// Whether an instruction of the body that `position` stands in comes next there.
+pub(super) fn executes(program: &Program, position: Position) -> bool {
+    next(program, position).is_some()
 }
 
 /// The instruction at `position`, or the first one after it when the statements from there on hold no code.

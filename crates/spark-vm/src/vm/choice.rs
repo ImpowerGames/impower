@@ -21,7 +21,7 @@ use super::land::flow_symbol;
 use super::output::Beat;
 use super::{Story, Vm};
 use crate::error::{Fault, Raised};
-use crate::heap::{CellId, Marker, NoMemory, Trace, joined, parts_bytes};
+use crate::heap::{CellId, Digest, Digester, Marker, NoMemory, Trace, joined, parts_bytes};
 use crate::host::Host;
 use crate::native::VmAbort;
 use crate::story_part::{StoryPart, append_part, append_text, copied};
@@ -123,6 +123,11 @@ impl Choices {
         self.own().iter().filter(|offer| !offer.fallback)
     }
 
+    /// The address of the instruction that raised each choice of the code that is running, the oldest first, fallbacks among them.
+    pub(super) fn raised_at(&self) -> impl Iterator<Item = Address> {
+        self.own().iter().map(|offer| offer.choice.address)
+    }
+
     /// Whether the story shows a menu.
     pub(crate) const fn is_menu(&self) -> bool {
         self.menu.is_some()
@@ -130,10 +135,7 @@ impl Choices {
 
     /// Whether the statement `chunk` raised one of the choices.
     fn raised_by(&self, chunk: ChunkId) -> bool {
-        let addresses = self.own().iter().map(|offer| offer.choice.address);
-        addresses
-            .into_iter()
-            .any(|address| address.chunk() == chunk)
+        self.raised_at().any(|address| address.chunk() == chunk)
     }
 
     /// Whether the call stacks the choices hold can take that of `frames` beside them, as one call stack holds its own frames and scopes.
@@ -184,6 +186,39 @@ impl Choices {
             self.scopes = self.scopes.saturating_sub(dropped.frames.scopes());
         }
         self.aside = aside;
+    }
+}
+
+impl Digest for Choices {
+    fn digest(&self, to: &mut Digester<'_, '_>) {
+        to.list(self.offers.iter(), |to, offer| {
+            let Offer {
+                choice,
+                fallback,
+                target,
+                frames,
+                kept,
+                copies,
+            } = offer;
+            to.address(choice.address);
+            to.parts(&choice.parts);
+            to.list(choice.tags.iter(), |to, tag| to.bytes(tag));
+            to.flag(*fallback);
+            target.digest(to);
+            frames.digest(to);
+            to.list(kept.iter(), |to, (cell, held)| {
+                to.cell(*cell);
+                to.value(*held);
+            });
+            to.list(copies.iter(), |to, (copy, cell)| {
+                to.cell(*copy);
+                to.cell(*cell);
+            });
+        });
+        to.count(self.aside);
+        to.option(self.menu, |to, menu| {
+            to.option(menu.left, |to, flow| to.number(u64::from(flow.get())));
+        });
     }
 }
 
@@ -241,20 +276,7 @@ impl<H: Host> Vm<H> {
     ///
     /// [`ChooseError::NoMenu`] when the story shows no menu, and [`ChooseError::NoSuchChoice`] when the menu has no choice at `index`. The story then stands as it stood.
     pub fn choose(&mut self, index: usize) -> Result<(), ChooseError> {
-        let story = &mut self.story;
-        let menu = story.choices.menu.ok_or(ChooseError::NoMenu)?;
-        let chosen = story.choices.shown().nth(index).cloned();
-        let choices = story.choices.shown().count();
-        let chosen = chosen.ok_or(ChooseError::NoSuchChoice { choices })?;
-        let target = chosen.target.sequence();
-        story.leave_beat_by(chosen.choice.address);
-        story.line.clear();
-        story.take(chosen);
-        story.choices.menu = None;
-        story.counts.begin_turn();
-        story.count_entered(target, menu.left);
-        story.collect_when_wanted();
-        Ok(())
+        self.story.take_shown(index)
     }
 }
 
@@ -262,6 +284,23 @@ impl Story {
     /// How many choices the story has raised since one was last taken.
     pub(crate) const fn choices_raised(&self) -> usize {
         self.choices.raised()
+    }
+
+    /// Takes the choice at `index` of the menu that shows, as [`Vm::choose`] does.
+    pub(super) fn take_shown(&mut self, index: usize) -> Result<(), ChooseError> {
+        let menu = self.choices.menu.ok_or(ChooseError::NoMenu)?;
+        let chosen = self.choices.shown().nth(index).cloned();
+        let choices = self.choices.shown().count();
+        let chosen = chosen.ok_or(ChooseError::NoSuchChoice { choices })?;
+        let target = chosen.target.sequence();
+        self.leave_beat_by(chosen.choice.address);
+        self.line.clear();
+        self.take(chosen);
+        self.choices.menu = None;
+        self.counts.begin_turn();
+        self.count_entered(target, menu.left);
+        self.collect_when_wanted();
+        Ok(())
     }
 
     /// `Choice`: pops the text that only the menu shows and the text that the choice's line shows, as `form` says, each with the tags beneath it, and raises the choice they make, which goes on at the instruction `to` of the statement that is executing. A choice that is offered once is not raised where it was taken before: the first instruction it goes on at counts it.
@@ -408,10 +447,10 @@ impl Story {
     /// Puts the story where `offer` goes on, in the flow that raised it as it stood then, and drops every choice of the flow that ended.
     fn take(&mut self, offer: Offer) {
         for (cell, held) in offer.kept {
-            self.heap.set_cell(cell, held);
+            self.heap.move_cell(cell, held);
         }
         for (copy, cell) in offer.copies {
-            self.heap.set_cell(copy, Value::VarPtr(cell));
+            self.heap.move_cell(copy, Value::VarPtr(cell));
         }
         self.frames = offer.frames;
         self.position = Some(offer.target);

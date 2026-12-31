@@ -1099,15 +1099,17 @@ export class BinaryProgramWriter implements ProgramEmitter {
   }
 
   protected emitFor(loop: LoopShape): void {
-    const [begin, , , , loopGather, stepGather, breakGather, end] =
-      loop.objects as ParsedObject[];
+    const [begin, ...rest] = loop.objects as ParsedObject[];
+    const [loopGather, stepGather, breakGather, end] = rest.slice(loop.init.length);
+    const [, , , check] = loop.init;
     const { body, test } = this.loopParts(loop);
     this.expect(
-      loop.objects.length === 8 &&
+      loop.objects.length === 5 + loop.init.length &&
         isBeginScope(begin!) &&
         isEndScope(end!) &&
-        loop.init.length === 3 &&
-        loop.init.every((obj, k) => loop.objects[1 + k] === obj) &&
+        (loop.init.length === 3 || check instanceof MultiVariableAssignment) &&
+        loop.init.length <= 4 &&
+        loop.init.every((obj, k) => rest[k] === obj) &&
         loopGather!.content.length === 2 &&
         isConditionalOf(loopGather!.content[0], loop.test) &&
         isDivert(loopGather!.content[1]!) &&
@@ -1129,6 +1131,9 @@ export class BinaryProgramWriter implements ProgramEmitter {
     this.emitObject(index!);
     this.emitObject(stop!);
     this.emitObject(step!);
+    if (check) {
+      this.emitObject(check);
+    }
     const head = this.here();
     const exit = this.emitTest(loop.test);
     this.emitObject(loop.copy!);
