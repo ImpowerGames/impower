@@ -314,6 +314,16 @@ const playStep = (
   return added;
 };
 
+const leadToStyleOpacity = (
+  own: readonly globalThis.Animation[],
+  shown: readonly string[],
+  { arrives, fading, faded }: { arrives: boolean; fading: boolean; faded: string | undefined },
+): void => {
+  const fromNothing = arrives && !fading && faded === undefined;
+  own.forEach(giveOpacity);
+  shown.forEach((opacity, i) => endAtStyleOpacity(own[i]!, fromNothing ? "0" : opacity));
+};
+
 const playShow = (
   layer: HTMLElement,
   show: LineAnimation,
@@ -330,6 +340,8 @@ const playShow = (
   const lasts = Number(getEffectTiming(show.timing).duration ?? 0) > 0;
   if (!lasts) {
     own.forEach(takeOpacityFrom);
+  } else if (startsLater(show, write)) {
+    own.filter((animation) => setsOpacity(animation) && !setsOpacityEarly(animation)).forEach(withholdOpacity);
   }
   const at = startOf(show, write);
   const id = (layer as { __sdId?: string }).__sdId;
@@ -362,6 +374,7 @@ const playShow = (
       }
     }
     let turnsLater = arrive !== undefined && mark === "hide";
+    leadToStyleOpacity(own, shown, { arrives: arrive !== undefined, fading: turnsLater, faded });
     if (arrive) {
       const over = held().filter(
         (animation) =>
@@ -375,7 +388,6 @@ const playShow = (
     }
     const shows = drawnAt();
     write.replaced?.leaveFrom(shows > 0 && !turns && !turnsLater && !unseen && !returnsByStyle(layer) ? Math.min(1, seen / shows) : 0);
-    shown.forEach((opacity, i) => endAtStyleOpacity(own[i]!, arrive && !turnsLater ? "0" : opacity));
   };
   if (startsLater(show, write)) {
     whenDue(layer, show, player, start);
