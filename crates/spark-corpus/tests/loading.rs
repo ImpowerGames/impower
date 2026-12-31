@@ -68,9 +68,13 @@ fn known(standing: Standing) -> Standing {
 fn shown(mut ran: RunResult) -> String {
     ran.standing = known(ran.standing);
     match &mut ran.stop {
-        Stop::Choices { menu } => menu.site = None,
+        Stop::Choices { menu } | Stop::Chose { menu, .. } => menu.site = None,
         Stop::Ended { address, .. } => *address = None,
-        Stop::Beat { .. } | Stop::StepLimit | Stop::DepthLimit => {}
+        Stop::Beat { .. }
+        | Stop::StepLimit
+        | Stop::DepthLimit
+        | Stop::Decision { .. }
+        | Stop::Left { .. } => {}
     }
     format!("{ran:?}")
 }

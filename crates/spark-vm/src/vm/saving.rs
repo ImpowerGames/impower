@@ -479,9 +479,11 @@ impl<H: Host> Vm<H> {
         Ok(loaded)
     }
 
-    /// Runs the loaded story to its menu and takes the choice that the instruction at `chosen` raises there. Where the menu does not offer it, the story goes back to `menu`, the beat that was loaded.
+    /// Runs the loaded story to its menu, where no verdict of the caller's decides, and takes the choice that the instruction at `chosen` raises there. Where the menu does not offer it, the story goes back to `menu`, the beat that was loaded.
     fn choose_again(&mut self, chosen: Address, menu: SnapshotId, loaded: &mut Loaded) {
+        let verdicts = self.story.script.set_choices_aside();
         let ran = self.run(&RunOptions::default());
+        self.story.script.put_choices_back(verdicts);
         loaded.diagnostics = ran.diagnostics;
         if let Stop::Choices { menu } = ran.stop {
             let mut choices = menu.choices.iter();
@@ -505,9 +507,9 @@ impl<H: Host> Vm<H> {
 impl Story {
     /// Notes what the program's declarations left, once they ran.
     pub(super) fn note_initial(&mut self) {
-        let globals = self.globals.names().into_iter();
-        let globals = globals.filter_map(|name| {
-            let slot = self.globals.slot_of(name)?;
+        let globals = self.globals.in_order().into_iter();
+        let globals = globals.filter_map(|slot| {
+            let name = self.globals.name(slot)?;
             let held = self.globals.get(slot, &self.heap)?;
             Some((self.heap.string(name)?.to_vec(), held))
         });
@@ -643,6 +645,7 @@ impl Story {
             }
         }
         let plan = reader.plan()?;
+        self.settle_writes();
         let before = self.capture(SnapshotKind::Delta);
         let mut beats = Vec::new();
         let read = (0..=plan.beat).try_for_each(|beat| {
@@ -651,6 +654,7 @@ impl Story {
             Ok(())
         });
         if let Err(error) = read {
+            self.forget_written();
             self.go_back(before);
             beats
                 .iter()
@@ -671,10 +675,18 @@ impl Story {
         for snapshot in held.into_iter().chain([before]) {
             self.snapshots.let_go(snapshot);
         }
+        self.forget_written();
+        self.note_gone_back();
         self.let_go_of_freed();
         self.refs.begin_story();
         self.collect_when_wanted();
         Ok((plan, reader.warnings()))
+    }
+
+    /// Forgets what a load wrote, which is no write of the story's.
+    fn forget_written(&mut self) {
+        self.heap.take_written_cells();
+        self.globals.take_written();
     }
 
     /// Makes the story what `moment` says, and captures it. The answer holds the snapshot, and is `None` for a beat that the program has no place for, whose values the story takes all the same for the beats after it.
@@ -695,6 +707,9 @@ impl Story {
                     self.globals.give(name, None, &mut self.heap);
                 }
             }
+            let names = self.initial.names();
+            let names = names.filter_map(|name| self.heap.find(name));
+            self.globals.assign_first(names);
         }
         self.counts.take(moment.turns, moment.visits);
         for (name, held) in moment.globals {

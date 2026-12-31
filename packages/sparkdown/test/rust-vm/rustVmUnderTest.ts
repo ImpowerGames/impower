@@ -2,7 +2,7 @@ import { readFileSync, readdirSync } from "node:fs";
 import { join } from "node:path";
 import { pathToFileURL } from "node:url";
 import { rustVmOver, type CreateRustVm, type RustRunOptions, type RustVm, type RustVmModule, type RustVmOptions } from "../../src/rust-vm/RustVm";
-import type { CreateVm, Vm, VmSaves, VmSnapshots } from "../../src/vm";
+import type { CreateVm, Vm, VmSaves, VmSearch, VmSnapshots, VmWriteTracking } from "../../src/vm";
 import type { CaseRef } from "../corpus/caseFiles";
 import { CORPUS_ROOT } from "../corpus/corpusRoot";
 
@@ -53,6 +53,9 @@ const RUN_OPTIONS: readonly (keyof RustRunOptions)[] = [
   "recordBeatAddresses",
   "tunnelAtBase",
   "history",
+  "stopAtBeats",
+  "decisions",
+  "within",
 ];
 
 export const surfaceOf =
@@ -64,9 +67,9 @@ export const surfaceOf =
       return created;
     }
     const { toSave, toSaveAt, canSaveAt, parseSave, checkSave }: RustVm = created.vm;
-    const snapshots: VmSnapshots = created.vm;
-    const vm: Pick<Vm, "standing" | "stack" | "run" | "start" | "choose" | "end" | "reset" | "call" | "global"> & VmSaves = {
-      ...snapshots,
+    const groups: VmSnapshots & VmSearch & VmWriteTracking = created.vm;
+    const vm: Pick<Vm, "standing" | "stack" | "run" | "start" | "choose" | "end" | "reset" | "call" | "global" | "variables"> & VmSaves = {
+      ...groups,
       toSave,
       toSaveAt,
       canSaveAt,
@@ -94,6 +97,12 @@ export const surfaceOf =
       },
       call: (name, args) => created.vm.call(name, args),
       global: (name) => created.vm.global(name),
+      variables: (scope) => {
+        if (scope.kind !== "globals") {
+          throw new Error("The Rust VM gives the variables of no frame.");
+        }
+        return created.vm.variables(scope);
+      },
     };
     return { ...created, vm: vm as Vm };
   };

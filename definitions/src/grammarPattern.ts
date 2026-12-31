@@ -86,11 +86,11 @@ class PatternReader {
 
   private readonly source: string;
 
-  private readonly old: boolean;
+  private readonly isBuilt: boolean;
 
-  constructor(source: string, old: boolean) {
+  constructor(source: string, isBuilt: boolean) {
     this.source = source;
-    this.old = old;
+    this.isBuilt = isBuilt;
   }
 
   read(): PatternNode {
@@ -102,7 +102,7 @@ class PatternReader {
   private options(): PatternNode {
     const options = [this.sequence()];
     while (this.source[this.at] === "|") {
-      if (!this.old) {
+      if (!this.isBuilt) {
         fail("writes alternatives with `|`; write them as a list with `-`, one per line, in the field or in a variable");
       }
       this.at++;
@@ -148,7 +148,7 @@ class PatternReader {
 
   private template([whole, hash, name, mark]: RegExpExecArray): PatternNode {
     this.at += whole!.length;
-    if (this.old && (hash || name === "$original")) fail(`holds \`${whole}\`, which only the new format may hold`);
+    if (this.isBuilt && (hash || name === "$original")) fail(`holds \`${whole}\`, which no built pattern holds`);
     if (mark) fail(`writes \`${whole}\`; remove the \`!\`, which means nothing after a name`);
     if (hash) return { type: "rule", name: name! };
     return name === "$original" ? { type: "original" } : { type: "variable", name: name! };
@@ -160,12 +160,12 @@ class PatternReader {
       const [whole, index, label, called] = reference;
       this.at += whole.length;
       if (index !== undefined) {
-        if (!this.old) {
+        if (!this.isBuilt) {
           fail(`refers back with \`${whole}\`; label the group, \`(?<label>…)\`, and write \`\\k<label>\``);
         }
         return { type: "numberedReference", index: Number(index) };
       }
-      if (called !== undefined) return this.old ? { type: "call", name: called } : fail(`calls a group with \`${whole}\`; name the variable, which may include itself`);
+      if (called !== undefined) return this.isBuilt ? { type: "call", name: called } : fail(`calls a group with \`${whole}\`; name the variable, which may include itself`);
       if (!/^[A-Za-z_][A-Za-z0-9_]*$/.test(label!)) fail(`refers back with \`${whole}\`, which is no label`);
       return { type: "reference", label: label! };
     }
@@ -179,11 +179,11 @@ class PatternReader {
     if (look) return { type: "look", kind: look, content: this.content(1 + look.length) };
     if (rest.startsWith("(?:")) {
       const content = this.content(3);
-      if (!this.old) fail("writes a group as `(?:…)`; write `(…)`, which does not capture");
+      if (!this.isBuilt) fail("writes a group as `(?:…)`; write `(…)`, which does not capture");
       return { type: "group", content };
     }
     if (!rest.startsWith("(?")) {
-      if (!this.old) return { type: "group", content: this.content(1) };
+      if (!this.isBuilt) return { type: "group", content: this.content(1) };
       const index = ++this.groups;
       return { type: "numbered", index, content: this.content(1) };
     }
@@ -193,8 +193,8 @@ class PatternReader {
         `has \`${rest.slice(0, 16)}\`; a group is \`(…)\`, \`(?<#Rule>…)\`, \`(?<#RuleA|#RuleB>…)\`, \`(?<label>…)\`, \`(?<label#Rule>…)\` or a look-around`,
       );
     }
-    if (this.old) {
-      if (named[2]) fail(`lets a rule read text with \`${named[0]}\`, which only the new format may hold`);
+    if (this.isBuilt) {
+      if (named[2]) fail(`lets a rule read text with \`${named[0]}\`, which no built pattern holds`);
       const index = ++this.groups;
       return { type: "numbered", index, label: named[1]!, content: this.content(named[0].length) };
     }
@@ -222,7 +222,7 @@ class PatternReader {
 
 export const readPattern = (source: string): PatternNode => new PatternReader(source, false).read();
 
-export const readOldPattern = (source: string): PatternNode => new PatternReader(source, true).read();
+export const readBuiltPattern = (source: string): PatternNode => new PatternReader(source, true).read();
 
 export const childrenOf = (node: PatternNode): PatternNode[] => {
   switch (node.type) {

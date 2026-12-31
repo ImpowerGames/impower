@@ -29,6 +29,14 @@ pub(super) struct LibraryTables {
     pub(super) strings: Option<TableId>,
 }
 
+impl LibraryTables {
+    /// Every one of the tables, in an order that is the same for as long as the VM lives.
+    pub(super) fn all(&self) -> impl Iterator<Item = TableId> {
+        let first = [Some(self.names), self.strings].into_iter().flatten();
+        first.chain(self.namespaces.iter().copied())
+    }
+}
+
 impl Trace for LibraryTables {
     fn trace(&self, marker: &mut Marker<'_>) {
         marker.table(self.names);

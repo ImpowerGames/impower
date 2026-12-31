@@ -1,10 +1,17 @@
 import { presentTime } from "../utils/presentTime";
+import { drawnByPage } from "../utils/tickWithPage";
 
 const PRUNE_FLOOR = 64;
 
 const FRAME_MS = 1000 / 60;
 
 const RESTART_LIMIT_MS = 100;
+
+const over = (animation: Animation): boolean =>
+  animation.playState === "idle" ||
+  animation.playState === "finished" ||
+  animation.replaceState === "removed" ||
+  !(animation.effect as KeyframeEffect | null)?.target?.isConnected;
 
 interface Pause {
   from: number;
@@ -18,6 +25,8 @@ export default class AnimationHold {
   }
 
   protected _animations = new Map<Animation, () => void>();
+
+  protected _drawn = new Set<Animation>();
 
   protected _pruneAt = PRUNE_FLOOR;
 
@@ -54,6 +63,9 @@ export default class AnimationHold {
       reached = resolve;
     });
     this._animations.set(animation, reached);
+    if (drawnByPage(animation)) {
+      this._drawn.add(animation);
+    }
     if (this._animations.size >= this._pruneAt) {
       this.prune();
       this._pruneAt = Math.max(PRUNE_FLOOR, this._animations.size * 2);
@@ -63,6 +75,11 @@ export default class AnimationHold {
       this.hold(animation, reached, this.position(animation));
     }
     return Promise.race([animation.finished, reachedEnd]);
+  }
+
+  drawing(): Element[] {
+    this.pruneDrawn();
+    return [...this._drawn].map((animation) => (animation.effect as KeyframeEffect).target!);
   }
 
   waits(animation: Animation): boolean {
@@ -141,6 +158,7 @@ export default class AnimationHold {
     this.resume();
     this.restartAll();
     this._animations.clear();
+    this._drawn.clear();
   }
 
   protected startFrom(animation: Animation, start: number | undefined, told: boolean, pauses: readonly Pause[]): number | undefined {
@@ -267,14 +285,17 @@ export default class AnimationHold {
 
   protected prune(): void {
     for (const animation of this._animations.keys()) {
-      const target = (animation.effect as KeyframeEffect | null)?.target;
-      if (
-        animation.playState === "idle" ||
-        animation.playState === "finished" ||
-        animation.replaceState === "removed" ||
-        !target?.isConnected
-      ) {
+      if (over(animation)) {
         this._animations.delete(animation);
+      }
+    }
+    this.pruneDrawn();
+  }
+
+  protected pruneDrawn(): void {
+    for (const animation of this._drawn) {
+      if (over(animation)) {
+        this._drawn.delete(animation);
       }
     }
   }

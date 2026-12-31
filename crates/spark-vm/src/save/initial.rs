@@ -186,6 +186,8 @@ pub(super) struct Found {
 #[derive(Debug, Default)]
 pub(crate) struct Initial {
     constants: BTreeSet<Box<[u8]>>,
+    /// Every global that had a value, in the order they were assigned.
+    names: Vec<Box<[u8]>>,
     /// What each global held that held an object, in the order of the globals.
     globals: Vec<(Box<[u8]>, Reached)>,
     spots: Vec<Spot>,
@@ -202,6 +204,7 @@ impl Initial {
         heap: &Heap,
         is_global: &dyn Fn(CellId) -> bool,
     ) -> Self {
+        let names = globals.iter().map(|(name, _)| name.as_slice().into());
         let held = globals.iter();
         let held =
             held.filter_map(|(name, value)| Some((name.as_slice().into(), Reached::of(*value)?)));
@@ -212,6 +215,7 @@ impl Initial {
         });
         let mut initial = Self {
             constants: constants.map(Box::from).collect(),
+            names: names.collect(),
             unsaid: tables
                 .filter(|table| stores_nothing(heap, *table))
                 .collect(),
@@ -273,6 +277,11 @@ impl Initial {
     /// Whether the global `name` is a constant.
     pub(crate) fn is_constant(&self, name: &[u8]) -> bool {
         self.constants.contains(name)
+    }
+
+    /// The names of the globals that had a value, in the order they were assigned.
+    pub(crate) fn names(&self) -> impl Iterator<Item = &[u8]> {
+        self.names.iter().map(|name| &**name)
     }
 
     /// The object that each global held, by the global's name.

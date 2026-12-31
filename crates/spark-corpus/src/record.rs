@@ -4,8 +4,9 @@
 
 use serde_json::{Map, Value, json};
 use spark_program::Address;
+use spark_vm::refs::{Scalar, ValueRef};
 use spark_vm::{
-    Beat, BeatRecord, CallError, Called, ChooseError, ChosenAgain, ConditionTaken,
+    Beat, BeatRecord, CallError, Called, ChooseError, ChosenAgain, ConditionTaken, DecisionCursors,
     DeclarationDiagnostic, Declared, Diagnostic, Ending, GlobalError, LoadError, LoadSnapshotError,
     Loaded, Menu, RestoreError, RunOptions, RunResult, SaveAtError, SaveReadError, Severity,
     Standing, StartError, Status, Stop, StoryPart, SurfaceValue, WriteSaveError,
@@ -13,9 +14,7 @@ use spark_vm::{
 
 use crate::case::Case;
 use crate::host::LoggedLine;
-
-/// What a record writes for the site of a menu that shows before the story executed anything.
-const BEFORE_ANYTHING: &str = "start";
+use crate::names::{BEFORE_ANYTHING, RefNamer};
 
 /// An address the VM returned that the case's positions file gives no position.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -160,7 +159,8 @@ pub(crate) fn loaded_save(
     };
     let report = &loaded.report;
     let chose = loaded.chose.as_ref().map(|taken| {
-        let mut chose = menu_fields(&taken.menu, case)?;
+        let mut chose = menu_fields("chose", &taken.menu, case)?;
+        chose.remove("kind");
         chose.insert("index".to_owned(), json!(taken.index));
         Ok(Value::Object(chose))
     });
@@ -227,7 +227,11 @@ pub(crate) fn stood(standing: &Standing, case: &Case) -> Result<Value, Unplaced>
 /// # Errors
 ///
 /// [`Unplaced`] for an address with no position.
-pub(crate) fn ran(run: &RunResult, options: &RunOptions, case: &Case) -> Result<Value, Unplaced> {
+pub(crate) fn ran(
+    run: &RunResult,
+    options: &RunOptions<'_>,
+    case: &Case,
+) -> Result<Value, Unplaced> {
     let diagnostics = run
         .diagnostics
         .iter()
@@ -336,6 +340,22 @@ pub(crate) fn global(read: &Result<SurfaceValue, GlobalError>) -> Value {
     }
 }
 
+/// A value that crossed as a reference, where a table and a function are the names that `names` gives them.
+pub(crate) fn reference(reference: &ValueRef, names: &mut RefNamer<'_>) -> Value {
+    let scalar = |scalar: SurfaceValue| json!({ "kind": "value", "value": value(&scalar) });
+    match reference {
+        ValueRef::Scalar(Scalar::Nil) => scalar(SurfaceValue::Nil),
+        ValueRef::Scalar(Scalar::Bool(boolean)) => scalar(SurfaceValue::Bool(*boolean)),
+        ValueRef::Scalar(Scalar::Number(number)) => scalar(SurfaceValue::Number(*number)),
+        ValueRef::Scalar(Scalar::String(string)) => scalar(SurfaceValue::String(string.clone())),
+        ValueRef::Text(text) => json!({ "kind": "text", "text": parts(text) }),
+        ValueRef::Table(table) => json!({ "kind": "table", "table": names.table(*table) }),
+        ValueRef::Function(function) => {
+            json!({ "kind": "function", "function": names.function(*function) })
+        }
+    }
+}
+
 fn position(address: Address, case: &Case) -> Result<Value, Unplaced> {
     case.position(address)
         .map(Value::from)
@@ -372,10 +392,11 @@ fn standing_fields(standing: &Standing, case: &Case) -> Result<Map<String, Value
 fn stop(stop: &Stop, case: &Case) -> Result<Value, Unplaced> {
     Ok(match stop {
         Stop::Beat { beat: shown } => json!({ "kind": "beat", "beat": beat(shown) }),
-        Stop::Choices { menu } => {
-            let mut stop = menu_fields(menu, case)?;
-            stop.insert("kind".to_owned(), json!("choices"));
-            Value::Object(stop)
+        Stop::Choices { menu } => Value::Object(menu_fields("choices", menu, case)?),
+        Stop::Chose { menu, index } => {
+            let mut fields = menu_fields("chose", menu, case)?;
+            fields.insert("index".to_owned(), json!(index));
+            Value::Object(fields)
         }
         Stop::Ended {
             ending,
@@ -395,11 +416,25 @@ fn stop(stop: &Stop, case: &Case) -> Result<Value, Unplaced> {
         }),
         Stop::StepLimit => json!({ "kind": "stepLimit" }),
         Stop::DepthLimit => json!({ "kind": "depthLimit" }),
+        Stop::Decision {
+            site,
+            value,
+            raised,
+        } => {
+            let raised = raised.iter().map(|address| position(*address, case));
+            json!({
+                "kind": "decision",
+                "site": position(*site, case)?,
+                "value": value,
+                "raised": raised.collect::<Result<Vec<_>, _>>()?,
+            })
+        }
+        Stop::Left { scene } => json!({ "kind": "left", "scene": scene }),
     })
 }
 
-/// The fields of a menu.
-fn menu_fields(menu: &Menu, case: &Case) -> Result<Map<String, Value>, Unplaced> {
+/// The fields of a stop of the kind `kind` at `menu`.
+fn menu_fields(kind: &str, menu: &Menu, case: &Case) -> Result<Map<String, Value>, Unplaced> {
     let choices = menu.choices.iter().enumerate().map(|(index, choice)| {
         Ok(json!({
             "index": index,
@@ -408,15 +443,46 @@ fn menu_fields(menu: &Menu, case: &Case) -> Result<Map<String, Value>, Unplaced>
             "tags": tags(&choice.tags),
         }))
     });
-    let site = menu.site.map(|site| position(site, case)).transpose()?;
-    let mut fields = Map::new();
-    let site = site.unwrap_or_else(|| json!(BEFORE_ANYTHING));
-    fields.insert("site".to_owned(), site);
-    let caption = json!(menu.caption.as_ref().map(beat));
-    fields.insert("caption".to_owned(), caption);
-    let choices = choices.collect::<Result<Vec<_>, _>>()?;
-    fields.insert("choices".to_owned(), Value::Array(choices));
-    Ok(fields)
+    let fields = [
+        ("kind", json!(kind)),
+        ("site", menu_site(menu.site, case)?),
+        ("caption", json!(menu.caption.as_ref().map(beat))),
+        ("choices", choices.collect::<Result<Vec<_>, _>>()?.into()),
+    ];
+    let fields = fields.map(|(name, value)| (name.to_owned(), value));
+    Ok(fields.into_iter().collect())
+}
+
+/// What a record writes for a menu's site.
+fn menu_site(site: Option<Address>, case: &Case) -> Result<Value, Unplaced> {
+    site.map_or_else(|| Ok(json!(BEFORE_ANYTHING)), |site| position(site, case))
+}
+
+/// The record of a `decisionCursors` step.
+///
+/// # Errors
+///
+/// [`Unplaced`] for an address with no position.
+pub(crate) fn cursors(cursors: &DecisionCursors, case: &Case) -> Result<Value, Unplaced> {
+    let conditions = cursors.conditions.iter();
+    let conditions = conditions.map(|cursor| Ok((position(cursor.site, case)?, cursor.taken)));
+    let choices = cursors.choices.iter();
+    let choices = choices.map(|cursor| Ok((menu_site(cursor.site, case)?, cursor.taken)));
+    Ok(json!({
+        "op": "decisionCursors",
+        "taken": cursors.taken,
+        "conditions": site_cursors(conditions.collect::<Result<_, _>>()?),
+        "choices": site_cursors(choices.collect::<Result<_, _>>()?),
+    }))
+}
+
+/// Cursors, each a site's position and how many verdicts were taken there, in the order a record lists them.
+fn site_cursors(mut cursors: Vec<(Value, u32)>) -> Vec<Value> {
+    let text = |site: &Value| site.as_str().unwrap_or_default().to_owned();
+    cursors.sort_by_key(|(site, taken)| (text(site), *taken));
+    let written = cursors.into_iter();
+    let written = written.map(|(site, taken)| json!({ "site": site, "taken": taken }));
+    written.collect()
 }
 
 fn beat(beat: &Beat) -> Value {

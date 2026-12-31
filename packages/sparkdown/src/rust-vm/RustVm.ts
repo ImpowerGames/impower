@@ -16,13 +16,17 @@ import type {
   StartFailure,
   StartTarget,
   Value,
+  Variable,
   VmSaves,
+  VmSearch,
   VmSnapshots,
   VmValues,
+  VmWriteTracking,
 } from "../vm";
 import {
   decodeCalled,
   decodeCheckedSave,
+  decodeCursors,
   decodeDeclared,
   decodeDiagnostics,
   decodeGlobal,
@@ -39,10 +43,13 @@ import {
   decodeStack,
   decodeStanding,
   decodeStarted,
+  decodeVariables,
+  decodeWriteSummary,
   encodeRunOptions,
   encodeSaveHistory,
   encodeStartTarget,
   encodeValues,
+  encodeVerdicts,
   encodeVmOptions,
   type RustRunOptions,
   type RustVmOptions,
@@ -64,6 +71,13 @@ interface VmHandle {
   run(options: Uint8Array): Uint8Array;
   call(name: string, args: Uint8Array): Uint8Array;
   global(name: string): Uint8Array;
+  globals(): Uint8Array;
+  setDecisions(verdicts: Uint8Array): void;
+  extendDecisions(verdicts: Uint8Array): void;
+  decisionCursors(): Uint8Array;
+  snapshotDigest(snapshot: number): bigint | undefined;
+  trackWrites(on: boolean): void;
+  takeWriteSummary(): Uint8Array;
   capture(whole: boolean): number;
   captureBeat(whole: boolean): number;
   canRestore(snapshot: number, exact: boolean): boolean;
@@ -91,7 +105,7 @@ export interface RustVmModule {
   createVm(program: Uint8Array, options: Uint8Array, host: WireHost): MadeHandle;
 }
 
-export interface RustVm extends VmSnapshots, Omit<VmSaves, "loadSave"> {
+export interface RustVm extends VmSnapshots, VmSearch, VmWriteTracking, Omit<VmSaves, "loadSave"> {
   loadSave(save: string): SaveLoaded | Failed<SaveFailure>;
   start(target: StartTarget): Done | Failed<StartFailure>;
   choose(index: number): Done | Failed<ChooseFailure>;
@@ -102,6 +116,7 @@ export interface RustVm extends VmSnapshots, Omit<VmSaves, "loadSave"> {
   run(options?: RustRunOptions): RunResult;
   call(name: string, args: readonly Value[]): Called | Failed<CallFailure>;
   global(name: string): ReturnType<VmValues["global"]>;
+  variables(scope: { readonly kind: "globals" }): readonly Variable[];
 }
 
 export interface RustVmCreated extends Done, Declared {
@@ -118,6 +133,8 @@ const CHOICE_TAKEN = -1;
 const NO_MENU = 0;
 
 const NO_INDEX = 2 ** 32 - 1;
+
+const DIGEST_RADIX = 36;
 
 const chosen = (answer: number): Done | Failed<ChooseFailure> => {
   if (answer === CHOICE_TAKEN) {
@@ -158,6 +175,13 @@ const vmOver = (handle: VmHandle): RustVm => ({
     const held = decodeGlobal(handle.global(name));
     return held ? { ok: true, value: held.value } : { ok: false, failure: { kind: "unknownGlobal" } };
   },
+  variables: () => decodeVariables(handle.globals()),
+  setDecisions: (verdicts) => handle.setDecisions(encodeVerdicts(verdicts)),
+  extendDecisions: (verdicts) => handle.extendDecisions(encodeVerdicts(verdicts)),
+  decisionCursors: () => decodeCursors(handle.decisionCursors()),
+  snapshotDigest: (snapshot) => handle.snapshotDigest(snapshot)?.toString(DIGEST_RADIX) ?? null,
+  trackWrites: (tracking) => handle.trackWrites(tracking === "on"),
+  takeWriteSummary: () => decodeWriteSummary(handle.takeWriteSummary()),
   capture: (kind) => handle.capture(kind === "keyframe"),
   captureBeat: (kind) => handle.captureBeat(kind === "keyframe"),
   canRestore: (snapshot, placement) => handle.canRestore(snapshot, placement === "exact"),

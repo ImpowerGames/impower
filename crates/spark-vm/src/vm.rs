@@ -8,12 +8,15 @@ mod call;
 mod capture;
 mod choice;
 mod count;
+mod decision;
 mod declare;
 mod define;
+mod digest;
 mod divert;
 mod flow;
 mod frame;
 mod globals;
+mod inspect;
 mod land;
 mod level;
 mod library;
@@ -31,6 +34,7 @@ mod step;
 mod text;
 mod thread;
 mod work;
+mod writes;
 
 use alloc::boxed::Box;
 use alloc::sync::Arc;
@@ -39,11 +43,12 @@ use alloc::vec::Vec;
 use spark_program::{Address, Place, Program, SequenceId};
 
 use crate::error::{DeclarationDiagnostic, Diagnostic, GlobalError, LinkError};
-use crate::heap::{Heap, Marker, StringId, TextId, Trace};
+use crate::heap::{Heap, Marker, StringId, TextId, Trace, Tracking};
 use crate::host::Host;
 use crate::native::{Library, VmAbort};
 use crate::refs::Refs;
 use crate::save::Initial;
+use crate::search::Script;
 use crate::snapshot::{BeatHistory, Snapshots};
 use crate::story_part::{Escapes, Space, StoryPart};
 use crate::value::{SurfaceValue, Value};
@@ -86,6 +91,7 @@ use capture::{Base, Captured};
 use count::Counts;
 use declare::Declaring;
 use define::Definitions;
+use digest::KnownDigests;
 use flow::Ended;
 use globals::Globals;
 use level::Callee;
@@ -96,6 +102,7 @@ use output::Reading;
 use place::Marked;
 use start::Beginning;
 use text::Identities;
+use writes::Writes;
 
 /// A story VM over one program, which reaches its environment through the host `H`.
 ///
@@ -253,6 +260,12 @@ pub(crate) struct Story {
     initial: Arc<Initial>,
     /// How many of the newest records a save holds.
     save_history: usize,
+    /// The verdicts a caller gave, which are no part of the story: a snapshot holds none, and a reset keeps them.
+    script: Script,
+    /// What the story wrote, while its writes are tracked. It is the caller's record of the story and no part of it, so no snapshot holds it.
+    writes: Option<Writes>,
+    /// What the keyframes that a digest was asked over came to, which follows from them.
+    digests: KnownDigests,
 }
 
 impl<H: Host> Vm<H> {
@@ -296,12 +309,13 @@ impl<H: Host> Vm<H> {
         (Self { host, story }, declared)
     }
 
-    /// Makes the story anew, as [`Vm::new`] made it: the declarations run again, and the story stands at its beginning, ready and untouched, with no visit counted and no turn begun, and its random generator begins from `seed`, or from a seed taken from the host's time where it is given none. What the story held is gone, and an id of a table or a function that was handed out names nothing any longer. The beat history is empty, and a snapshot that was captured stays, for as long as its caller does not release it.
+    /// Makes the story anew, as [`Vm::new`] made it: the declarations run again, and the story stands at its beginning, ready and untouched, with no visit counted and no turn begun, and its random generator begins from `seed`, or from a seed taken from the host's time where it is given none. What the story held is gone, and an id of a table or a function that was handed out names nothing any longer. The beat history is empty, and a snapshot that was captured stays, for as long as its caller does not release it. The verdicts a caller gave stay too, and the declarations take those that wait for them, but writes are no longer tracked.
     pub fn reset(&mut self, seed: Option<i64>) -> Declared {
         let story = &mut self.story;
         story.begin_operation();
         story.abandon();
         story.forget_beats();
+        story.track_writes(Tracking::Off);
         story.globals = Globals::new(story.linked.globals(), &mut story.heap);
         story.counts = Counts::new(story.program.counted());
         story.refs.begin_story();
@@ -433,6 +447,9 @@ impl Story {
             base: None,
             initial: Arc::default(),
             save_history: options.save_history.max(1) as usize,
+            script: Script::default(),
+            writes: None,
+            digests: KnownDigests::default(),
         }
     }
 

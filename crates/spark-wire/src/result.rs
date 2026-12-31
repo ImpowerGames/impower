@@ -22,6 +22,8 @@
 //! | called | a flag: 1 and then the list of values, list of diagnostics, list of conditions, draws and ambient reads as `u32`s, or 0 and then the call's failure |
 //! | call's failure | kind 0 for an unknown function and 1 for a paused story, each with nothing after; or kind 2 for an error the function raised, then list of diagnostics, list of conditions, draws and ambient reads as `u32`s |
 //! | global | an optional value, which is none for a global the story does not hold |
+//! | variables | a list of variables, each its name as bytes and its value as a value reference |
+//! | value reference | kind 0 for nil, a boolean, a number or a string, then the value; kind 1 for story text, then its list of parts; kind 2 for a table and 3 for a function, then the number of its id as a `u64` |
 //! | started | a flag: 1 with nothing after, or 0 and then why the story was not placed: kind 0 for an unknown flow, then its name as bytes, or kind 1 for an unknown address, then the address |
 //! | stack | a list of addresses |
 //! | restored | a flag: 1 with nothing after, or 0 and then why the story did not go back: kind 0 for a snapshot that was let go, with nothing after, or kind 1 for one with no place in the program, then the flow it stood in as optional bytes |
@@ -36,7 +38,9 @@
 //! | save's failure | kind 0 for a text that is unreadable, then message as bytes; kind 1 for a newer format, then the format as an `i64` and message as bytes; or kind 2 for a save with no place in the program, then the flow its newest beat stood in as bytes and message as bytes |
 //! | checked save | a flag: 1 with nothing after, or 0 and then the save's failure |
 //! | loaded save | a flag: 1 and then the save's header, beat and beats as `u32`s, exact as a flag, list of warnings as bytes, chosen (0 none, 1 taken, 2 unplaced), the menu that was passed as an optional value, which is the menu and then the choice's index as a `u32`, and list of diagnostics; or 0 and then the save's failure |
-//! | stop | kind 0 for a beat, then the beat; kind 1 for choices, then the menu; kind 3 for ended, then ending (0 none, 1 fin, 2 out, 3 error), last as an optional beat, address as an optional address, tunnel return as a flag; or kind 4 for a step limit and 5 for a depth limit, each with nothing after |
+//! | cursors | how many verdicts were taken as a `u32`, then a list of condition sites, each an address and how many were taken there as a `u32`, and a list of menu sites, each an optional address and how many |
+//! | write summary | list of the globals' names as bytes, list of the tables' ids as `u64`s, captures as a `u32`, list of the visits' count ids as `u32`s, calls as a `u64`, random as a flag |
+//! | stop | kind 0 for a beat, then the beat; kind 1 for choices, then the menu; kind 2 for a choice that a verdict took, then the menu and the choice's index as a `u32`; kind 3 for ended, then ending (0 none, 1 fin, 2 out, 3 error), last as an optional beat, address as an optional address, tunnel return as a flag; kind 4 for a step limit and 5 for a depth limit, each with nothing after; kind 7 for a decision, then its site as an address, its value as an optional flag and the list of addresses of the choices raised; or kind 8 for a scene that was left, then the name of the scene the story stands in as bytes |
 //! | menu | site as an optional address, which is none for a story that has executed nothing since it was placed, caption as an optional beat, list of choices |
 //! | choice | address as an address, list of parts, list of tags as bytes. Its index is its place in the list |
 //! | beat | list of parts, list of tags as bytes, list of values |
@@ -47,17 +51,18 @@
 //! | declaration diagnostic | a diagnostic, then declaration as an address and global as a `u32` |
 //! | condition | site as an address, value as a flag |
 //!
-//! A status, a stop's kind and an ending are numbered in the order `docs/engine/vm-surface.md` lists them, and a value's kind as the packed program numbers the kinds of a value.
+//! A status, a stop's kind and an ending are numbered in the order `docs/engine/vm-surface.md` lists them, so a stop's kind 6 is that of a breakpoint, and a value's kind as the packed program numbers the kinds of a value.
 
 use alloc::string::String;
 use alloc::vec::Vec;
 
 use spark_program::Address;
+use spark_vm::refs::{Scalar, ValueRef};
 use spark_vm::{
-    Beat, BeatRecord, CallError, Called, Choice, ChosenAgain, ConditionTaken,
+    Beat, BeatRecord, CallError, Called, Choice, ChosenAgain, ConditionTaken, DecisionCursors,
     DeclarationDiagnostic, Declared, Diagnostic, Ending, GlobalError, LoadSnapshotError, Loaded,
     Menu, RestoreError, RunResult, SaveAtError, SaveHeader, Severity, SnapshotId, Standing,
-    StartError, Status, Stop, StoryPart, SurfaceValue, WriteSaveError,
+    StartError, Status, Stop, StoryPart, SurfaceValue, Variable, WriteSaveError, WriteSummary,
 };
 
 use crate::failure::{ProgramFailure, SaveFailure};
@@ -392,6 +397,46 @@ pub fn global(read: &Result<SurfaceValue, GlobalError>) -> Vec<u8> {
     writer.finish()
 }
 
+/// The wire form of the variables of a scope.
+#[must_use]
+pub fn variables(variables: &[Variable]) -> Vec<u8> {
+    let mut writer = Writer::default();
+    writer.list(variables, |writer, variable| {
+        writer.bytes(&variable.name);
+        write_reference(writer, &variable.value);
+    });
+    writer.finish()
+}
+
+/// The wire form of how many verdicts a story took.
+#[must_use]
+pub fn cursors(cursors: &DecisionCursors) -> Vec<u8> {
+    let mut writer = Writer::default();
+    writer.u32(cursors.taken);
+    writer.list(&cursors.conditions, |writer, cursor| {
+        writer.address(cursor.site);
+        writer.u32(cursor.taken);
+    });
+    writer.list(&cursors.choices, |writer, cursor| {
+        writer.option(cursor.site, Writer::address);
+        writer.u32(cursor.taken);
+    });
+    writer.finish()
+}
+
+/// The wire form of what a story wrote.
+#[must_use]
+pub fn write_summary(summary: &WriteSummary) -> Vec<u8> {
+    let mut writer = Writer::default();
+    writer.list(&summary.globals, |writer, name| writer.bytes(name));
+    writer.list(&summary.tables, |writer, table| writer.u64(table.to_bits()));
+    writer.u32(summary.captures);
+    writer.list(&summary.visits, |writer, count| writer.u32(*count));
+    writer.u64(summary.calls);
+    writer.flag(summary.random);
+    writer.finish()
+}
+
 fn write_declared(writer: &mut Writer, declared: &Declared) {
     writer.list(&declared.diagnostics, write_declaration_diagnostic);
     writer.list(&declared.conditions, write_condition);
@@ -421,6 +466,11 @@ fn write_stop(writer: &mut Writer, stop: &Stop) {
             writer.u8(1);
             write_menu(writer, menu);
         }
+        Stop::Chose { menu, index } => {
+            writer.u8(2);
+            write_menu(writer, menu);
+            writer.u32(u32::try_from(*index).unwrap_or(u32::MAX));
+        }
         Stop::Ended {
             ending,
             last,
@@ -440,6 +490,20 @@ fn write_stop(writer: &mut Writer, stop: &Stop) {
         }
         Stop::StepLimit => writer.u8(4),
         Stop::DepthLimit => writer.u8(5),
+        Stop::Decision {
+            site,
+            value,
+            raised,
+        } => {
+            writer.u8(7);
+            writer.address(*site);
+            writer.option(*value, Writer::flag);
+            writer.list(raised, |writer, address| writer.address(*address));
+        }
+        Stop::Left { scene } => {
+            writer.u8(8);
+            writer.bytes(scene.as_bytes());
+        }
     }
 }
 
@@ -509,6 +573,43 @@ fn write_value(writer: &mut Writer, value: &SurfaceValue) {
     }
 }
 
+fn write_reference(writer: &mut Writer, reference: &ValueRef) {
+    match reference {
+        ValueRef::Scalar(scalar) => {
+            writer.u8(0);
+            write_scalar(writer, scalar);
+        }
+        ValueRef::Text(parts) => {
+            writer.u8(1);
+            writer.list(parts, write_part);
+        }
+        ValueRef::Table(table) => {
+            writer.u8(2);
+            writer.u64(table.to_bits());
+        }
+        ValueRef::Function(function) => {
+            writer.u8(3);
+            writer.u64(function.to_bits());
+        }
+    }
+}
+
+fn write_scalar(writer: &mut Writer, scalar: &Scalar) {
+    match scalar {
+        Scalar::Nil => writer.u8(0),
+        Scalar::Bool(false) => writer.u8(1),
+        Scalar::Bool(true) => writer.u8(2),
+        Scalar::Number(number) => {
+            writer.u8(3);
+            writer.f64(*number);
+        }
+        Scalar::String(string) => {
+            writer.u8(4);
+            writer.bytes(string);
+        }
+    }
+}
+
 fn write_diagnostic(writer: &mut Writer, diagnostic: &Diagnostic) {
     writer.u8(match diagnostic.severity {
         Severity::Error => 0,
@@ -538,17 +639,19 @@ mod tests {
     use alloc::vec::Vec;
 
     use spark_program::{Address, ChunkId};
+    use spark_vm::refs::{FunctionId, Scalar, TableRefId, ValueRef};
     use spark_vm::{
         Beat, BeatRecord, CallError, Called, Choice, ChosenAgain, CompiledTag, ConditionTaken,
-        DeclarationDiagnostic, Declared, Diagnostic, Ending, GlobalError, LoadError, LoadReport,
-        LoadSnapshotError, Loaded, Menu, MenuTaken, RestoreError, RunResult, SaveAtError,
-        SaveHeader, SaveReadError, Severity, SnapshotId, Standing, StartError, Status, Stop,
-        StoryPart, SurfaceValue, WriteSaveError,
+        DecisionCursors, DeclarationDiagnostic, Declared, Diagnostic, Ending, GlobalError,
+        LoadError, LoadReport, LoadSnapshotError, Loaded, Menu, MenuTaken, RestoreError, RunResult,
+        SaveAtError, SaveHeader, SaveReadError, Severity, SiteCursor, SnapshotId, Standing,
+        StartError, Status, Stop, StoryPart, SurfaceValue, Variable, WriteSaveError, WriteSummary,
     };
 
     use super::{
-        called, checked_save, declared, diagnostics, global, history, loaded_save, loaded_snapshot,
-        made, needs, parsed_save, restored, run, saved, saved_at, stack, standing, started,
+        called, checked_save, cursors, declared, diagnostics, global, history, loaded_save,
+        loaded_snapshot, made, needs, parsed_save, restored, run, saved, saved_at, stack, standing,
+        started, variables, write_summary,
     };
     use crate::failure::{ProgramFailure, SaveFailure};
 
@@ -1160,6 +1263,14 @@ mod tests {
             run(&shown(None, None)),
             [&[1, 0, 0][..], &choices, &rest].concat()
         );
+        let mut taken = shown(None, None);
+        if let Stop::Choices { menu } = taken.stop {
+            taken.stop = Stop::Chose { menu, index: 1 };
+        }
+        assert_eq!(
+            run(&taken),
+            [&[2, 0, 0][..], &choices, &[1, 0, 0, 0], &rest].concat()
+        );
     }
 
     #[test]
@@ -1190,6 +1301,110 @@ mod tests {
             run(&stopped_by(Stop::DepthLimit)),
             [&[5][..], &rest].concat()
         );
+        let decision = |value, raised: &[Address]| Stop::Decision {
+            site: at(),
+            value,
+            raised: raised.to_vec(),
+        };
+        assert_eq!(
+            run(&stopped_by(decision(Some(true), &[at()]))),
+            [&[7][..], &AT, &[1, 1, 1, 0, 0, 0], &AT, &rest].concat()
+        );
+        assert_eq!(
+            run(&stopped_by(decision(None, &[]))),
+            [&[7][..], &AT, &[0, 0, 0, 0, 0], &rest].concat()
+        );
+        let scene = "shop".to_owned();
+        assert_eq!(
+            run(&stopped_by(Stop::Left { scene })),
+            [&[8, 4, 0, 0, 0][..], b"shop", &rest].concat()
+        );
+    }
+
+    #[test]
+    fn the_cursors_are_how_many_verdicts_were_taken_in_all_and_at_each_site() {
+        let taken = DecisionCursors {
+            taken: 5,
+            conditions: vec![SiteCursor {
+                site: at(),
+                taken: 2,
+            }],
+            choices: vec![
+                SiteCursor {
+                    site: None,
+                    taken: 1,
+                },
+                SiteCursor {
+                    site: Some(at()),
+                    taken: 2,
+                },
+            ],
+        };
+
+        let written = [
+            &[5, 0, 0, 0, 1, 0, 0, 0][..],
+            &AT,
+            &[2, 0, 0, 0, 2, 0, 0, 0, 0, 1, 0, 0, 0, 1],
+            &AT,
+            &[2, 0, 0, 0],
+        ];
+        assert_eq!(cursors(&taken), written.concat());
+        assert_eq!(cursors(&DecisionCursors::default()), [0; 12]);
+    }
+
+    #[test]
+    fn a_write_summary_is_its_fields_in_order() {
+        let summary = WriteSummary {
+            globals: vec![b"gold"[..].into()],
+            tables: vec![TableRefId::from_bits(7).unwrap()],
+            captures: 3,
+            visits: vec![2, 0],
+            calls: 9,
+            random: true,
+        };
+
+        let written = [
+            &[1, 0, 0, 0, 4, 0, 0, 0][..],
+            b"gold",
+            &[1, 0, 0, 0, 7, 0, 0, 0, 0, 0, 0, 0],
+            &[3, 0, 0, 0, 2, 0, 0, 0, 2, 0, 0, 0, 0, 0, 0, 0],
+            &[9, 0, 0, 0, 0, 0, 0, 0, 1],
+        ];
+        assert_eq!(write_summary(&summary), written.concat());
+        assert_eq!(write_summary(&WriteSummary::default()), [0; 25]);
+    }
+
+    #[test]
+    fn the_variables_are_a_list_of_names_and_references_each_by_its_kind() {
+        let variable = |name: &[u8], value| Variable {
+            name: name.into(),
+            value,
+        };
+        let part = StoryPart::Text {
+            text: b"hi"[..].into(),
+        };
+        let held = [
+            variable(b"a", ValueRef::Scalar(Scalar::Number(1.0))),
+            variable(b"b", ValueRef::Scalar(Scalar::String(b"x"[..].into()))),
+            variable(b"c", ValueRef::Text(vec![part])),
+            variable(b"d", ValueRef::Table(TableRefId::from_bits(7).unwrap())),
+            variable(b"e", ValueRef::Function(FunctionId::from_bits(9).unwrap())),
+            variable(b"f", ValueRef::Scalar(Scalar::Nil)),
+            variable(b"g", ValueRef::Scalar(Scalar::Bool(true))),
+        ];
+
+        let written = [
+            &[7, 0, 0, 0][..],
+            &[1, 0, 0, 0, b'a', 0, 3, 0, 0, 0, 0, 0, 0, 0xf0, 0x3f],
+            &[1, 0, 0, 0, b'b', 0, 4, 1, 0, 0, 0, b'x'],
+            &[1, 0, 0, 0, b'c', 1, 1, 0, 0, 0, 0, 2, 0, 0, 0, b'h', b'i'],
+            &[1, 0, 0, 0, b'd', 2, 7, 0, 0, 0, 0, 0, 0, 0],
+            &[1, 0, 0, 0, b'e', 3, 9, 0, 0, 0, 0, 0, 0, 0],
+            &[1, 0, 0, 0, b'f', 0, 0],
+            &[1, 0, 0, 0, b'g', 0, 2],
+        ];
+        assert_eq!(variables(&held), written.concat());
+        assert_eq!(variables(&[]), [0; 4]);
     }
 
     #[test]

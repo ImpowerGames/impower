@@ -118,7 +118,7 @@ fn shown(vm: &Vm<Silent>, value: Value) -> String {
 }
 
 fn entries(vm: &Vm<Silent>, name: &str) -> Vec<(String, String)> {
-    let places = table_in(vm, name).places();
+    let places = table_in(vm, name).keyed_places();
     places
         .map(|(key, value)| (shown(vm, key), shown(vm, value)))
         .collect()
@@ -199,7 +199,7 @@ fn an_entry_under_an_object_comes_back_in_its_place_with_the_object_it_was() {
 
     assert_eq!(entries(&other, "t"), entries(&vm, "t"));
     let inner = held(&other, "u");
-    let places: Vec<(Value, Value)> = table_in(&other, "t").places().collect();
+    let places: Vec<(Value, Value)> = table_in(&other, "t").keyed_places().collect();
     assert_eq!(places[0], (inner, Value::Number(1.0)));
     assert_eq!((places[1].1, places[4].1), (inner, inner));
     let (Value::Userdata(proxy), Value::Userdata(same)) = places[3] else {

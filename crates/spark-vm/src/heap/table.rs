@@ -280,12 +280,12 @@ impl Table {
         array.chain(nodes.map(|node| (node.key, node.value)))
     }
 
-    /// Every place that has a key: each of the array part that holds a value, by its key, and then each of the hash part in the order the keys came to it, whose value is nil where the key was cleared.
-    pub(crate) fn places(&self) -> impl Iterator<Item = (Value, Value)> + '_ {
+    /// Every place that has a key: each of the array part that holds a value, by its key, and then those of the hash part, as [`Table::places`] gives them.
+    pub(crate) fn keyed_places(&self) -> impl Iterator<Item = (Value, Value)> + '_ {
         let array = self.array.iter().zip(1u32..);
         let array = array.filter(|(value, _)| !value.is_nil());
         let array = array.map(|(value, key)| (Value::Number(f64::from(key)), *value));
-        array.chain(self.nodes.iter().map(|node| (node.key, node.value)))
+        array.chain(self.places())
     }
 
     /// The table's length as `#` gives it: a border, a key that holds a value while the key after it holds none, or 0 when the key 1 holds none.
@@ -395,6 +395,26 @@ impl Table {
             .chain(cleared)
             .chain(self.metatable.map(Value::Table))
             .chain(self.notes.iter().flat_map(|notes| notes.references()))
+    }
+
+    /// Each slot of the array part, nil where the slot's key holds no value.
+    pub(super) fn slots(&self) -> &[Value] {
+        &self.array
+    }
+
+    /// Each place of the hash part that has held a key, in the order the keys came: the key, and the value under it, which is nil once it was cleared.
+    pub(super) fn places(&self) -> impl Iterator<Item = (Value, Value)> {
+        self.nodes.iter().map(|node| (node.key, node.value))
+    }
+
+    /// How much more room the hash part has than the keys in it ask for, which says when it is next sized: 1 where it is as small as it can be, and otherwise a number that tells one room from another. One more key leaves it as it is where the part is again as small as it can be.
+    pub(super) fn spare(&self) -> u64 {
+        let spare = if self.nodes.is_empty() {
+            self.room.saturating_add(1)
+        } else {
+            self.room / self.nodes.len().next_power_of_two()
+        };
+        spare as u64
     }
 
     /// What a search for a border finds, and the border the table keeps after it.

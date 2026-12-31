@@ -1446,7 +1446,7 @@ fn is_kept(heap: &Heap, object: Object) -> bool {
     }
 }
 
-/// The globals that a save holds, each with its value: those that were assigned and are no constants.
+/// The globals that a save holds, each with its value: those that were assigned and are no constants, in the order they were assigned.
 fn held_globals(moment: &Moment<'_>) -> Vec<(StringId, Value)> {
     let is_constant = |name: StringId| {
         let name = moment.heap.string(name).unwrap_or_default();
@@ -1454,7 +1454,10 @@ fn held_globals(moment: &Moment<'_>) -> Vec<(StringId, Value)> {
     };
     let globals = moment.globals.iter();
     let globals = globals.filter(|global| !is_constant(global.name));
+    let mut globals: Vec<_> = globals.collect();
+    globals.sort_by_key(|global| global.order);
     globals
+        .into_iter()
         .filter_map(|global| Some((global.name, moment.global(global)?)))
         .collect()
 }
@@ -1506,7 +1509,11 @@ fn spelled(heap: &Heap, local: &LocalSlot) -> Vec<u8> {
 fn places_of(moment: &Moment<'_>, table: TableId) -> Result<Vec<(Value, Value)>, NoMemory> {
     let host = moment.heap.host_keys(table).unwrap_or_default();
     let mut places = Vec::new();
-    for (key, value) in moment.table(table).into_iter().flat_map(Table::places) {
+    for (key, value) in moment
+        .table(table)
+        .into_iter()
+        .flat_map(Table::keyed_places)
+    {
         let is_gone = value.is_nil()
             && Reached::of(key).is_some_and(|object| {
                 let object = match object {
