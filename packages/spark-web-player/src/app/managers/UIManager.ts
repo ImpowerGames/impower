@@ -5,7 +5,7 @@ import AnimationHold from "../../../../spark-dom/src/classes/AnimationHold";
 import AnimationPlayer, { getEffectTiming } from "../../../../spark-dom/src/classes/AnimationPlayer";
 import LayoutMotion, { layoutRuleClasses, namesLayoutTransition, type LayoutBox, type LayoutChanges, type LayoutStart } from "../../../../spark-dom/src/classes/LayoutMotion";
 import PresencePlayer from "../../../../spark-dom/src/classes/PresencePlayer";
-import { PAGE_TICK_PROPERTY } from "../../../../spark-dom/src/utils/tickWithPage";
+import { PAGE_TICK_PROPERTY, registerPageTick } from "../../../../spark-dom/src/utils/tickWithPage";
 import { appendImageObjects, createImageElement } from "../../../../spark-dom/src/utils/createImageElement";
 import { endTravelsWithin, haltPicture, movePictureState, placePicture, scheduleTravel, travelPicture } from "../../../../spark-dom/src/utils/placePicture";
 import {
@@ -65,6 +65,7 @@ import { PresenceElementsMessage } from "../../../../spark-engine/src/game/modul
 import { LayoutMotionMessage } from "../../../../spark-engine/src/game/modules/ui/classes/messages/LayoutMotionMessage";
 import { StyleImageMessage, type StyleStanding } from "../../../../spark-engine/src/game/modules/ui/classes/messages/StyleImageMessage";
 import { StartWordsMessage } from "../../../../spark-engine/src/game/modules/ui/classes/messages/StartWordsMessage";
+import { PictureSwaps } from "./PictureSwaps";
 import { PREPARED_FRAME_MS, PreparedStart } from "./PreparedStart";
 import { StyleBendsMessage } from "../../../../spark-engine/src/game/modules/ui/classes/messages/StyleBendsMessage";
 import { StyleImagesMessage } from "../../../../spark-engine/src/game/modules/ui/classes/messages/StyleImagesMessage";
@@ -117,6 +118,7 @@ import { addAnimationEffects, type ImageEffect } from "../utils/imageEffects";
 import { answeredInBatch } from "../utils/answeredInBatch";
 import { endLayerSteps, layerSteps, playLayerStep } from "../utils/layerSteps";
 import { leftoverPictures } from "../utils/leftoverPictures";
+import { setShown, shownOf, shownPicture, type ShownPicture } from "../utils/shownPictures";
 import { onPageFrame, pageHidden } from "../utils/pageFrame";
 import { remainingMs } from "../utils/remainingMs";
 import { shiftBatch } from "../utils/shiftBatch";
@@ -501,26 +503,6 @@ function instantAnimation(animation: Animation | undefined): boolean {
   return Number(delay) <= 0 && Number(duration) <= 0 && Number(endDelay) <= 0;
 }
 
-function shownPicture(property: string, content: NonNullable<WriteImageInstruction["content"]>): string {
-  const { enterAnimations, exitAnimations: _exit, previousHideAnimations: _hide, morph, ...drawn } = content;
-  const entrance = enterAnimations?.length
-    ? enterAnimations.map((animation) => ({
-        ...animation,
-        timing: { ...animation.timing, delay: undefined, duration: undefined },
-      }))
-    : null;
-  return JSON.stringify([property, drawn, morph ? { ...morph, epoch: undefined } : null, entrance]);
-}
-
-interface ShownPicture {
-  key: string;
-  write: { count: number; owner: object };
-}
-
-function shownOf(el: Element): ShownPicture | undefined {
-  return (el as Element & { __sdShows?: ShownPicture }).__sdShows;
-}
-
 const UNREAD_PICTURE: PictureBitmap = {
   image: undefined as unknown as CanvasImageSource,
   width: 1,
@@ -593,15 +575,6 @@ function renewMorph(span: Element, epoch = 0): void {
   const args = layer && mountArgs.get(layer);
   if (args) {
     args[1] = { ...args[1], epoch };
-  }
-}
-
-function setShown(el: Element, shown: ShownPicture | undefined) {
-  const holder = el as Element & { __sdShows?: ShownPicture };
-  if (shown) {
-    holder.__sdShows = shown;
-  } else {
-    delete holder.__sdShows;
   }
 }
 
@@ -844,7 +817,13 @@ export default class UIManager extends Manager {
     answer: (request, starts) => this.app.answer(request, Promise.resolve(StartWordsMessage.type.result(starts))),
   });
 
-  protected _presence = new PresencePlayer(this._hold, (element) => this.elementAppeared(element), this._styleBends, () => this.morphs?.bending() ?? []);
+  protected _presence = new PresencePlayer(this._hold, (element) => this.elementAppeared(element), this._styleBends, () => this._swaps.changing());
+
+  protected _swaps = new PictureSwaps({
+    pictures: (layer) => this.pictureTargets(layer).flatMap(({ els }) => els.flatMap((contentEl) => Array.from(contentEl.children))),
+    bending: () => this.morphs?.bending() ?? [],
+    gated: () => this._hold.gated,
+  });
 
   protected _heldAt?: number;
 
@@ -947,6 +926,7 @@ export default class UIManager extends Manager {
     await super.onInit();
     const overlay = this.app.overlay;
     registerStyleImageProperty(overlay?.ownerDocument.defaultView);
+    registerPageTick(overlay?.ownerDocument.defaultView);
     const morphs = this.morphs;
     if (morphs && overlay) {
       const leftOut = this.leftOut(overlay);
@@ -1071,6 +1051,7 @@ export default class UIManager extends Manager {
   protected clearImageLayers(el: HTMLElement) {
     for (const tag of ["image", "mask"]) {
       for (const contentEl of this.getContentElements(el, tag)) {
+        this._swaps.removing(contentEl);
         for (const child of Array.from(contentEl.children) as HTMLElement[]) {
           endTravelsWithin(child);
           if (!(child as any).__sdId) {
@@ -1435,6 +1416,7 @@ export default class UIManager extends Manager {
     this._layoutMotion.settle();
     this._presence.endAll();
     this._styleBends.dispose();
+    this._swaps.clear();
     this._leaving.removed.forEach((el) => this.removeElementById((el as any).__sdId));
     this._leaving.clear();
     leaveToNext(this._elements.values());
@@ -3787,6 +3769,7 @@ export default class UIManager extends Manager {
   protected _unfired = new PreparedStart<BatchElementsParams>({
     hold: this._hold,
     morphs: () => this.morphs,
+    changing: () => this._swaps.starting(),
     view: () => this.app.overlay?.ownerDocument.defaultView,
     now: () => this.documentNow(),
     preciseNow: (now) => this.preciseNow(now),
@@ -5941,6 +5924,7 @@ export default class UIManager extends Manager {
       if (shown.includes(el)) {
         this._clearing.add(el);
       } else {
+        this._swaps.removing(contentEl);
         this.removePicture(el);
       }
     }
@@ -5964,6 +5948,7 @@ export default class UIManager extends Manager {
     this._clearingTimer = undefined;
     for (const el of this._clearing) {
       if (el.isConnected) {
+        this._swaps.removing(el.parentElement!);
         this.removePicture(el);
       }
     }
@@ -6105,6 +6090,7 @@ export default class UIManager extends Manager {
     const accompanied = new Set<HTMLElement>();
     const toDestroy: HTMLElement[] = [];
     const outgoing: HTMLElement[] = [];
+    const layerHides: globalThis.Animation[] = [];
     const hiding: { pictureEl: HTMLElement; exits: ReturnType<AnimationPlayer["add"]> }[] = [];
     const starting: { pictureEl: HTMLElement; animation: globalThis.Animation; start: () => void }[] = [];
     const newMovies: { video: HTMLVideoElement; after: AnimationPlayer }[] = [];
@@ -6121,6 +6107,7 @@ export default class UIManager extends Manager {
           if (decision == null && !reportsExit && this.holdClear(contentEl)) {
             continue;
           }
+          this._swaps.removing(contentEl);
           this.releaseMovies(contentEl);
           this.morphs?.releaseWithin(contentEl);
           endTravelsWithin(contentEl);
@@ -6206,6 +6193,7 @@ export default class UIManager extends Manager {
             this.morphs?.requestRelayout();
           }
           if (instruction.control === "hide") {
+            layerHides.push(...targetAnimations);
             for (const pictureEl of pictureEls) {
               hiding.push({ pictureEl, exits: targetAnimations });
             }
@@ -6442,6 +6430,7 @@ export default class UIManager extends Manager {
       ...playEffects(enterEffects, entering),
       ...playEffects(exitEffects, exiting, onExitEnd),
     ]);
+    this._swaps.played(targetEls, { players: targetPlayers, entering, exiting, hides: layerHides });
     for (const el of accompanied) {
       this._presence.follow(el, entering.get(el) ?? []);
     }

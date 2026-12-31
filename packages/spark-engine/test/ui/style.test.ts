@@ -27,7 +27,7 @@ define color.accent {
 }
 
 layout main {
-  textbox {
+  talkbox {
     content.said #kind=dialogue #clear {
       text
     }

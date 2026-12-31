@@ -174,7 +174,7 @@ fn played(context: &mut NativeContext<'_>) -> Result<usize, NativeFault> {
     if heard.calls > 0 {
         shown.push(format!("| {} {}", heard.calls, heard.sum));
     }
-    let line = context.string(shown.join(" ").as_bytes());
+    let line = context.string(shown.join(" ").as_bytes())?;
     context.push(line);
     Ok(1)
 }

@@ -9,10 +9,10 @@
 use alloc::format;
 use alloc::vec::Vec;
 
+use spark_vm::heap::{Buffer, LONGEST_STRING};
 use spark_vm::native::{NativeContext, NativeFault};
 use spark_vm::value::Value;
 
-use super::buffer::{Buffer, LONGEST};
 use super::{give, placed, raised};
 use crate::arguments;
 
@@ -196,7 +196,7 @@ impl<'format> Layout<'format> {
             self.rest = rest;
         }
         let goes_on = self.rest.first().is_some_and(u8::is_ascii_digit);
-        if number.is_some_and(|number| goes_on || number > LONGEST) {
+        if number.is_some_and(|number| goes_on || number > LONGEST_STRING) {
             return Err(raised("size specifier is too large"));
         }
         Ok(number)
@@ -224,12 +224,12 @@ fn add_integer(
 ) -> Result<(), NativeFault> {
     let bytes = number.to_le_bytes();
     let at = |index| bytes.get(index).copied().unwrap_or(beyond);
+    let mut add = |index| packed.add(&[at(index)]);
     match order {
-        Order::Little => (0..size).try_for_each(|index| packed.add(&[at(index)])),
-        Order::Big => (0..size)
-            .rev()
-            .try_for_each(|index| packed.add(&[at(index)])),
+        Order::Little => (0..size).try_for_each(&mut add)?,
+        Order::Big => (0..size).rev().try_for_each(&mut add)?,
     }
+    Ok(())
 }
 
 /// Whether `number` has no more than the bits of `size` bytes.
@@ -248,8 +248,8 @@ fn fits_signed(number: i64, size: usize) -> bool {
 
 /// `string.pack(format, ...)` returns the bytes of the other arguments, each laid out as the next option of the format says.
 pub(super) fn pack(context: &mut NativeContext<'_>) -> Result<usize, NativeFault> {
-    let format = arguments::string(context, 0)?.into_owned();
-    let mut layout = Layout::new(&format);
+    let format = Buffer::of(&arguments::string(context, 0)?)?;
+    let mut layout = Layout::new(format.bytes());
     let mut packed = Buffer::default();
     let mut index = 1_usize;
     while let Some(item) = layout.next(context, packed.len())? {
@@ -268,7 +268,7 @@ pub(super) fn pack(context: &mut NativeContext<'_>) -> Result<usize, NativeFault
             }
         }
     }
-    Ok(give(context, packed.bytes()))
+    give(context, packed.bytes())
 }
 
 /// Adds the argument at `index` as `item` lays it out. One that is not there is nil here, as it is in Luau's own function.
@@ -322,7 +322,7 @@ fn pack_item(
                 return refused("string longer than given size");
             };
             packed.add(&string)?;
-            packed.add_times(&[0], left)
+            Ok(packed.add_times(&[0], left)?)
         }
         Kind::Counted => {
             let string = arguments::string(context, index)?;
@@ -331,7 +331,7 @@ fn pack_item(
                 return refused("string length does not fit in given size");
             }
             add_integer(length, size, 0, order, packed)?;
-            packed.add(&string)
+            Ok(packed.add(&string)?)
         }
         Kind::Ended => {
             let string = arguments::string(context, index)?;
@@ -339,7 +339,7 @@ fn pack_item(
                 return refused("string contains zeros");
             }
             packed.add(&string)?;
-            packed.add(&[0])
+            Ok(packed.add(&[0])?)
         }
         Kind::Padding | Kind::Alignment | Kind::Nothing => Ok(()),
     }
@@ -347,15 +347,15 @@ fn pack_item(
 
 /// `string.packsize(format)` returns how many bytes `string.pack` gives for the format, which holds no string of a length of its own.
 pub(super) fn packsize(context: &mut NativeContext<'_>) -> Result<usize, NativeFault> {
-    let format = arguments::string(context, 0)?.into_owned();
-    let mut layout = Layout::new(&format);
+    let format = Buffer::of(&arguments::string(context, 0)?)?;
+    let mut layout = Layout::new(format.bytes());
     let mut total = 0_usize;
     while let Some(item) = layout.next(context, total)? {
         if matches!(item.kind, Kind::Counted | Kind::Ended) {
             return Err(arguments::refused(context, 0, "variable-length format"));
         }
         total = total.saturating_add(item.size).saturating_add(item.skipped);
-        if total > LONGEST {
+        if total > LONGEST_STRING {
             return Err(arguments::refused(context, 0, "format result too large"));
         }
     }
@@ -365,15 +365,16 @@ pub(super) fn packsize(context: &mut NativeContext<'_>) -> Result<usize, NativeF
 
 /// `string.unpack(format, s, start)` returns the values that the bytes of the string from the place `start` on hold, each as the next option of the format lays it out, and then the place after the last of them.
 pub(super) fn unpack(context: &mut NativeContext<'_>) -> Result<usize, NativeFault> {
-    let format = arguments::string(context, 0)?.into_owned();
-    let packed = arguments::string(context, 1)?.into_owned();
+    let format = Buffer::of(&arguments::string(context, 0)?)?;
+    let packed = Buffer::of(&arguments::string(context, 1)?)?;
+    let packed = packed.bytes();
     let start = placed(arguments::integer_or(context, 2, 1)?, packed.len());
     let mut at = start.saturating_sub(1);
     if at > packed.len() {
         let problem = "initial position out of string";
         return Err(arguments::refused(context, 2, problem));
     }
-    let mut layout = Layout::new(&format);
+    let mut layout = Layout::new(format.bytes());
     let mut found = 0_usize;
     while let Some(item) = layout.next(context, at)? {
         at = at.saturating_add(item.skipped);
@@ -387,14 +388,14 @@ pub(super) fn unpack(context: &mut NativeContext<'_>) -> Result<usize, NativeFau
             Kind::Signed => Value::Number(signed(bytes, item.order)? as f64),
             Kind::Unsigned => Value::Number(unsigned(bytes, item.order)? as f64),
             Kind::Float => Value::Number(float(bytes, item.order)),
-            Kind::Characters => context.string(bytes),
+            Kind::Characters => context.string(bytes)?,
             Kind::Counted => {
                 let length = usize::try_from(unsigned(bytes, item.order)?).ok();
                 let Some(held) = length.and_then(|length| left.get(..length)) else {
                     return Err(arguments::refused(context, 1, "data string too short"));
                 };
                 at = at.saturating_add(held.len());
-                context.string(held)
+                context.string(held)?
             }
             Kind::Ended => {
                 let Some(length) = left.iter().position(|byte| *byte == 0) else {
@@ -402,7 +403,7 @@ pub(super) fn unpack(context: &mut NativeContext<'_>) -> Result<usize, NativeFau
                     return Err(arguments::refused(context, 1, problem));
                 };
                 at = at.saturating_add(length).saturating_add(1);
-                context.string(left.get(..length).unwrap_or_default())
+                context.string(left.get(..length).unwrap_or_default())?
             }
             Kind::Padding | Kind::Alignment | Kind::Nothing => continue,
         };

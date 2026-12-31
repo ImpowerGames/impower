@@ -33,7 +33,7 @@ define config.ui {
 }
 
 replace layout textbox {
-  textbox {
+  talkbox {
     speakername #clear {
       text
     }
@@ -224,7 +224,7 @@ define config.ui {
 }
 
 replace layout textbox {
-  textbox {
+  talkbox {
     solo_said.said { text "Dialogue" }
     solo_told.told { text "Action" }
     decorative.said.told { text "Decoration" }
@@ -260,7 +260,7 @@ define config.ui {
 }
 
 replace layout textbox {
-  textbox { ${element} #clear { text } }
+  talkbox { ${element} #clear { text } }
 }
 
 scene start
@@ -321,7 +321,7 @@ define config.ui {
 }
 
 replace layout textbox {
-  textbox { decorative.said.told { text "Says:" } }
+  talkbox { decorative.said.told { text "Says:" } }
 }
 `);
     expect(stamps).toEqual({
@@ -338,7 +338,7 @@ define config.ui {
 }
 
 replace layout textbox {
-  textbox {
+  talkbox {
     content #kind=action { text }
     content #kind=title { text }
   }
@@ -375,11 +375,11 @@ define config.ui {
 }
 
 replace layout textbox {
-  choices {
+  options {
     choice.0 { text }
     choice.1 { text }
   }
-  textbox { content #kind=action #clear { text } }
+  talkbox { content #kind=action #clear { text } }
 }
 
 scene start
@@ -488,7 +488,7 @@ define config.ui {
 }
 
 replace layout textbox {
-  textbox {
+  talkbox {
     note.told { text }
     content #kind=dialogue #clear { text }
   }
@@ -554,7 +554,7 @@ define config.ui {
 }
 
 replace layout textbox {
-  textbox { content #kind=dialogue #clear { text } }
+  talkbox { content #kind=dialogue #clear { text } }
 }
 
 scene start
@@ -575,7 +575,7 @@ end
 }
 
 layout main {
-  textbox {
+  talkbox {
     decorative.said.told { text "Default" }
     content #kind=title { text "Title" }
   }
@@ -631,7 +631,7 @@ define config.ui {
 }
 
 replace layout textbox {
-  textbox {
+  talkbox {
     decorative.said.told {
       text "Says:"
     }
@@ -649,7 +649,7 @@ define config.ui {
 }
 
 replace layout textbox {
-  textbox {
+  talkbox {
     solo_said.said { text "Dialogue" }
     solo_told.told { text "Action" }
     decorative.said.told { text "Decoration" }
@@ -677,7 +677,7 @@ define config.ui {
 }
 
 replace layout textbox {
-  textbox { shared_box }
+  talkbox { shared_box }
 }
 `);
     expect(ui.findIds("said").length).toBeGreaterThan(0);
@@ -693,7 +693,7 @@ define config.ui {
 }
 
 replace layout textbox {
-  textbox { decorative.said.told #clear { text } }
+  talkbox { decorative.said.told #clear { text } }
 }
 `,
       `

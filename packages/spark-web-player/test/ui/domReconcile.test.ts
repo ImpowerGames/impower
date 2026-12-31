@@ -12,7 +12,7 @@ const V1 = `replace layout stage {
   }
 }
 layout main {
-  textbox {
+  talkbox {
     content #kind=dialogue #clear {
       text
     }
@@ -35,7 +35,7 @@ const V2 = `replace layout stage {
   }
 }
 layout main {
-  textbox {
+  talkbox {
     content #kind=dialogue #clear {
       text
     }

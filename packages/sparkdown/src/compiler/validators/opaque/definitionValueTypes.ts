@@ -337,14 +337,23 @@ class DefinitionValues {
     const messages = new Map(found.flatMap(({ location, report }): [string, Reported][] => (report ? [[messagePlace({ ...location.begin, line: location.begin.line - line }), report]] : [])));
     const written = statementsUnit("definitionValue", found.map(({ statement }) => statement), []);
     const unit = { ...written, lines: written.lines.map((at) => this.places.documentLine(at)) };
-    const key = [BYTES.decode(encodeUnitAst(unit.root, line)), ...[...messages].flatMap(([place, { code, message }]) => [place, code, message.value])].join(NEXT_TYPE);
+    let encoded: string | undefined;
+    const keyOf = () => [BYTES.decode(encodeUnitAst(unit.root, line)), ...[...messages].flatMap(([place, { code, message }]) => [place, code, message.value])].join(NEXT_TYPE);
     const functionBodies = functionBodiesIn(unit.root).map((body) => movedUp(body, line));
     const values = unit.root.body.map(({ location }) => movedUp(location, line));
     const tablesGiven = [
       ...this.tablesGiven.map((given) => tableWith(movedUp(given, line), values)),
       ...this.textsGiven.map(({ whole, texts }): TableGiven => ({ table: movedUp(whole, line), values: texts.map((text) => movedUp(text, line)) })),
     ];
-    return [{ ...unit, key, ...(messages.size > 0 && { messages }), ...(functionBodies.length > 0 && { functionBodies }), ...(tablesGiven.length > 0 && { tablesGiven }) }];
+    return [{
+      ...unit,
+      get key() {
+        return (encoded ??= keyOf());
+      },
+      ...(messages.size > 0 && { messages }),
+      ...(functionBodies.length > 0 && { functionBodies }),
+      ...(tablesGiven.length > 0 && { tablesGiven }),
+    }];
   }
 
   private fields(table: { fields: readonly ConfigField[]; dropsKeys?: true }, path: readonly string[], isInOpen: boolean, around?: WrittenPlace | "kind", isInList = false): void {
@@ -756,7 +765,7 @@ function placesOf({ movedBy: { offset, lines } }: PlacedReading, { text, cache }
 
 export function givenValuesUnits({ target, fields, failureSubject, ...places }: GivenProperties, document: CheckedDocument): LuauUnit[] {
   const reading: CheckedReading = { fields, annotations: new Map(), openAnnotations: [], amends: true, readsNumbers: false };
-  return new DefinitionValues(reading, target, document, places, { isTopLevel: true, localTypes: new Set(), nilIsNoValue: true }).unit().map((unit) => ({ ...unit, failureSubject }));
+  return new DefinitionValues(reading, target, document, places, { isTopLevel: true, localTypes: new Set(), nilIsNoValue: true }).unit().map((unit) => Object.assign(unit, { failureSubject }));
 }
 
 function warningsIn(reading: PlacedReading, target: DefinedTarget, { text, errors, cache, definitions }: CheckedDocument, schemas: Schemas): DefinitionWarning[] {

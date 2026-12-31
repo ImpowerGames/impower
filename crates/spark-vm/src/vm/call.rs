@@ -6,7 +6,7 @@
 //!
 //! The VM also calls functions itself and waits for them: a metamethod for an operator, a callback for a library function, a function for a caller outside the VM. [`Story::call_back`] runs such a call to its return inside the instruction that is executing. Each one that is waiting is a level of the machine's own stack, so the VM holds no more than [`MOST_WAITING`] at once and ends the story before they overflow it.
 
-use alloc::string::String;
+use alloc::string::{String, ToString};
 use alloc::vec::Vec;
 use core::mem;
 
@@ -19,7 +19,7 @@ use super::meta::Event;
 use super::output::Around;
 use super::{Story, Vm};
 use crate::error::{CallError, Diagnostic, Fault, FlowEnd, Raised};
-use crate::heap::{Closure, ClosureId};
+use crate::heap::{Closure, ClosureId, NoMemory, joined};
 use crate::host::Host;
 use crate::native::{
     BuiltinId, Counted, NativeContext, Parameters, Payload, Protected, ScriptError, VmAbort,
@@ -114,6 +114,7 @@ impl<H: Host> Vm<H> {
         story.begin_operation();
         story.callback_limit = None;
         story.callback_left = None;
+        let executed = story.executed;
         let previous = story.previous;
         let floor = story.stack.len();
         let symbol = SymbolRef::new(function.get(), story.program.generation());
@@ -134,6 +135,7 @@ impl<H: Host> Vm<H> {
                 story.gather(floor, &mut returned);
                 story.stack.truncate(floor);
                 story.previous = previous;
+                story.stay_at_beat(executed);
                 Ok(Called {
                     values: returned
                         .iter()
@@ -150,6 +152,7 @@ impl<H: Host> Vm<H> {
                 story.stop();
                 story.previous = previous;
                 story.line.clear();
+                story.leave_beat_by_error();
                 Err(CallError::Raised {
                     diagnostics,
                     conditions,
@@ -761,6 +764,7 @@ impl Story {
         };
         let of_library = matches!(callee, Value::Builtin(_) | Value::Iterator(_));
         let window = (!of_library).then(|| self.line.suspend(around));
+        let before = of_library.then(|| (self.line.mark(), self.frames.output_starts()));
         let aside = self.choices.suspend();
         self.waiting.push(Waited {
             caller,
@@ -786,6 +790,10 @@ impl Story {
                 self.position = frame.return_to;
             }
             self.stack.truncate(floor);
+            if let Some((line, starts)) = before {
+                self.line.go_back(line);
+                self.frames.unshow(starts);
+            }
         }
         (self.executing, self.running, self.last_sequence) = at;
         self.ended_by(done)
@@ -948,7 +956,7 @@ impl Story {
         }
     }
 
-    /// The value a script catches for `error`: the value it carries, or its message as a string, which begins with the script and the line of the place the error names, as Luau writes the errors it raises.
+    /// The value a script catches for `error`: the value it carries, or its message as a string, which begins with the script and the line of the place the error names, as Luau writes the errors it raises. A message there is no memory for is that of the memory error.
     fn raised_value(&mut self, error: &ScriptError) -> Value {
         let message = match error.payload() {
             Payload::Value(value) => return self.plain(*value),
@@ -963,8 +971,10 @@ impl Story {
             let line = alloc::format!(":{line}: ");
             [name.unwrap_or_default(), line.as_bytes()].concat()
         });
-        let text = [&place.unwrap_or_default()[..], message].concat();
-        Value::String(self.heap.intern(&text))
+        let text = joined(&[&place.unwrap_or_default(), message]);
+        let text = text.and_then(|text| self.heap.try_intern(&text));
+        let refused = |error: NoMemory| self.heap.intern(error.to_string().as_bytes());
+        Value::String(text.unwrap_or_else(refused))
     }
 }
 
@@ -1959,7 +1969,7 @@ mod tests {
     }
 
     fn built_in(context: &mut NativeContext<'_>) -> Result<usize, NativeFault> {
-        let answer = context.string(b"built in");
+        let answer = context.string(b"built in")?;
         context.push(answer);
         Ok(1)
     }

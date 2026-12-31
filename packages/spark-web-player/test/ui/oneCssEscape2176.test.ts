@@ -81,7 +81,7 @@ describe("a name inside an authored value is read with the grammar of its proper
 });
 
 describe("the selector translator writes a declarable name as the one escape does (#2176)", () => {
-  const DECLARABLE = ["card", "card_2", "my-card", "_x", "x1", "card@night", "mia@night_2", "a@b@c", "card-2@dim"];
+  const DECLARABLE = ["tile", "card_2", "my-card", "_x", "x1", "tile@night", "mia@night_2", "a@b@c", "tile-2@dim"];
 
   it.each(DECLARABLE)("writes the class %s as escapeCssIdentifier does", (name) => {
     expect(getCSSSelector(name, {})).toBe(`.${escapeCssIdentifier(name)}`);
@@ -105,12 +105,12 @@ define font.plain {
   src = "plain.woff2"
 }
 
-define style.card {
+define style.tile {
   text_font = "face0"
 }
 
 layout main {
-  box.card
+  box.tile
 }
 `;
   let css = "";

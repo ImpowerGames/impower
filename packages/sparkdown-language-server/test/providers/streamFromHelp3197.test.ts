@@ -107,7 +107,7 @@ describe("`#from` in the editor (I-3197)", () => {
   }, 60_000);
 
   test("hover over `#from` on a cast template says it has no effect there", async () => {
-    const hover = await hoverAt("layout main {\n  cast {\n    template.actor #from=stage { portrait { image } }\n  }\n  stage { }\n}\n", "from=");
+    const hover = await hoverAt("layout main {\n  cast {\n    template.actor #from=stage { portrait { image } }\n  }\n  playfield { }\n}\n", "from=");
     expect(hover?.value).toBe(
       messageText(propOnCastTemplate("from").message),
     );

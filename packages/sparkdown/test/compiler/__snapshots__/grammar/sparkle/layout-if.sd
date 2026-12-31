@@ -1,5 +1,5 @@
 layout hud {
-  stage {
+  board {
     if player.dead then
       text "GAME OVER"
     elseif player.hp < 10 then

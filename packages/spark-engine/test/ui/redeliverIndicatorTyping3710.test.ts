@@ -17,7 +17,7 @@ define style.action {
 }
 
 replace layout textbox {
-  textbox {
+  talkbox {
     slot { dialogue | action | title | heading | transitional | exchange }
     continuemark { text "▼" }
   }

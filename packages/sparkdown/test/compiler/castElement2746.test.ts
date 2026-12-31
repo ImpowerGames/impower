@@ -22,7 +22,7 @@ const CLEAR = { clear: { kind: "literal", value: true } };
 describe("the cast element (#2746)", () => {
   test("a cast with a two-level template compiles to a cast node holding the template", () => {
     const ast = layoutAst(`layout main {
-  stage {
+  playfield {
     cast {
       template.actor {
         portrait #clear { image }
@@ -32,7 +32,7 @@ describe("the cast element (#2746)", () => {
 }
 `);
     const stage = ast.main.children[0];
-    expect(stage).toMatchObject({ kind: "element", tag: "stage" });
+    expect(stage).toMatchObject({ kind: "element", tag: "playfield" });
     expect(stage.children).toEqual([
       {
         ...element("cast"),
@@ -63,15 +63,15 @@ describe("the cast element (#2746)", () => {
 
   test("a cast with a one-level template compiles to a cast node holding the picture element", () => {
     const ast = layoutAst(`layout main {
-  stage {
-    cast { template.portrait #clear { image } }
+  playfield {
+    cast { template.portrait_look #clear { image } }
   }
 }
 `);
     expect(ast.main.children[0].children).toEqual([
       {
         ...element("cast"),
-        templates: [{ ...element("template", [element("image")], CLEAR), classes: ["portrait"] }],
+        templates: [{ ...element("template", [element("image")], CLEAR), classes: ["portrait_look"] }],
       },
     ]);
   });

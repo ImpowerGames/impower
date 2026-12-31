@@ -122,6 +122,14 @@ impl Frames {
         self.push(FrameKind::Flow, None, None, 0, None, None);
     }
 
+    /// How many bytes the call stack holds.
+    pub(crate) fn bytes(&self) -> usize {
+        size_of_val(&*self.frames)
+            + size_of_val(&*self.locals)
+            + size_of_val(&*self.scopes)
+            + size_of_val(&*self.blocks)
+    }
+
     /// How many frames the call stack holds.
     pub(crate) const fn depth(&self) -> usize {
         self.frames.len()
@@ -158,6 +166,19 @@ impl Frames {
             if frame.output.take().is_none() {
                 break;
             }
+        }
+    }
+
+    /// Where each function that has shown nothing yet began to write, from the running one down to the first that has, for [`Frames::unshow`].
+    pub(crate) fn output_starts(&self) -> Vec<usize> {
+        let starts = self.frames.iter().rev().map(|frame| frame.output);
+        starts.map_while(|start| start).collect()
+    }
+
+    /// Has each of the functions that `starts` was taken of show nothing yet, as [`Frames::output_starts`] found them.
+    pub(crate) fn unshow(&mut self, starts: Vec<usize>) {
+        for (frame, start) in self.frames.iter_mut().rev().zip(starts) {
+            frame.output = Some(start);
         }
     }
 

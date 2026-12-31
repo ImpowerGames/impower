@@ -10,7 +10,7 @@ const BASE_SOURCE = `define config.ui {
 }
 
 replace layout textbox {
-  textbox {
+  talkbox {
     slot { dialogue | action | title | heading | transitional | exchange }
     continuemark { text "▼" }
   }
@@ -46,7 +46,7 @@ const hideMotionSource = (style: string) => `define config.ui {
 }
 
 replace layout textbox {
-  textbox {
+  talkbox {
     slot { dialogue | action | title | heading | transitional | exchange }
     continuemark { text "▼" }
   }
@@ -80,7 +80,7 @@ const AUTO_AND_END_SOURCE = `define config.ui {
 }
 
 replace layout textbox {
-  textbox {
+  talkbox {
     slot { dialogue | action | title | heading | transitional | exchange }
     continuemark { text "▼" }
   }

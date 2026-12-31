@@ -4,6 +4,7 @@
 
 use alloc::vec;
 use alloc::vec::Vec;
+use core::mem;
 
 use super::arena::Key;
 use super::{
@@ -78,16 +79,16 @@ enum Pending {
 
 /// Which slots of each arena hold an object that a root reaches.
 #[derive(Debug)]
-struct Marks {
-    strings: Vec<bool>,
-    texts: Vec<bool>,
+pub(super) struct Marks {
+    pub(super) strings: Vec<bool>,
+    pub(super) texts: Vec<bool>,
     tables: Vec<bool>,
-    versions: Vec<bool>,
-    closures: Vec<bool>,
-    tuples: Vec<bool>,
-    iterators: Vec<bool>,
-    userdata: Vec<bool>,
-    cells: Vec<bool>,
+    pub(super) versions: Vec<bool>,
+    pub(super) closures: Vec<bool>,
+    pub(super) tuples: Vec<bool>,
+    pub(super) iterators: Vec<bool>,
+    pub(super) userdata: Vec<bool>,
+    pub(super) cells: Vec<bool>,
 }
 
 /// The marking of one collection, which a [`Trace`] is handed to mark what it holds.
@@ -96,10 +97,22 @@ pub struct Marker<'heap> {
     heap: &'heap Heap,
     marks: Marks,
     pending: Vec<Pending>,
+    /// What snapshots keep for a cell, by the cell, which counts once the cell itself is marked.
+    kept: Vec<(CellId, Value)>,
+    tables: Tables,
+}
+
+/// What a marking makes of a table it reaches.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub(super) enum Tables {
+    /// It marks the table with what every version of it holds.
+    Followed,
+    /// It passes the table over.
+    PassedOver,
 }
 
 impl<'heap> Marker<'heap> {
-    fn new(heap: &'heap Heap) -> Self {
+    pub(super) fn new(heap: &'heap Heap, tables: Tables) -> Self {
         Self {
             heap,
             marks: Marks {
@@ -114,6 +127,8 @@ impl<'heap> Marker<'heap> {
                 cells: vec![false; heap.cells.slots()],
             },
             pending: Vec::new(),
+            kept: Vec::new(),
+            tables,
         }
     }
 
@@ -147,24 +162,19 @@ impl<'heap> Marker<'heap> {
         mark(&mut self.marks.texts, self.heap.texts.slot_of(text.0));
     }
 
-    /// Marks a table, with what it holds now and the keys of the fields the host wrote in it.
+    /// Marks a table, with what it holds now, what each version of it that is retained holds and the keys of the fields the host wrote in it.
     pub fn table(&mut self, table: TableId) {
         let heap = self.heap;
-        if mark(&mut self.marks.tables, heap.tables.slot_of(table.0))
+        if self.tables == Tables::Followed
+            && mark(&mut self.marks.tables, heap.tables.slot_of(table.0))
             && let Some(slot) = heap.tables.get(table.0)
         {
-            self.contents(slot.version);
+            for version in slot.versions() {
+                self.contents(version);
+            }
             for key in &slot.host {
                 self.value(*key);
             }
-        }
-    }
-
-    /// Marks a version that is retained, with what it holds and the table it is a version of, so that the table can be given the version back.
-    fn retained(&mut self, version: TableVersionId) {
-        self.contents(version);
-        if let Some(held) = self.heap.versions.get(version.0) {
-            self.table(held.owner);
         }
     }
 
@@ -206,17 +216,41 @@ impl<'heap> Marker<'heap> {
         }
     }
 
+    /// Marks `value`, which a snapshot keeps for the cell `cell`, in case something reaches the cell. A cell that nothing reaches is freed whatever is kept for it, as a table is with its retained versions.
+    pub(super) fn keep_for(&mut self, cell: CellId, value: Value) {
+        let is_plain = matches!(
+            value,
+            Value::Nil
+                | Value::Void
+                | Value::Bool(_)
+                | Value::Number(_)
+                | Value::Symbol(_)
+                | Value::Builtin(_)
+        );
+        if !is_plain {
+            self.kept.push((cell, value));
+        }
+    }
+
     /// Marks a version, whose references are followed later.
-    fn contents(&mut self, version: TableVersionId) {
+    pub(super) fn contents(&mut self, version: TableVersionId) {
         let slot = self.heap.versions.slot_of(version.0);
         if mark(&mut self.marks.versions, slot) {
             self.pending.push(Pending::Version(version.0));
         }
     }
 
+    /// What was marked, once every reference was followed.
+    pub(super) fn into_marks(mut self) -> Marks {
+        self.follow();
+        self.marks
+    }
+
     /// Follows the references of every marked object, until none is left to follow.
-    fn follow(&mut self) {
+    pub(super) fn follow(&mut self) {
         let heap = self.heap;
+        let mut kept = mem::take(&mut self.kept);
+        kept.sort_by_key(|(cell, _)| *cell);
         while let Some(pending) = self.pending.pop() {
             match pending {
                 Pending::Version(key) => {
@@ -257,6 +291,11 @@ impl<'heap> Marker<'heap> {
                     if let Some(cell) = heap.cells.get(key) {
                         self.value(cell.value);
                     }
+                    let from = kept.partition_point(|(cell, _)| cell.0 < key);
+                    let of_cell = kept.iter().skip(from);
+                    for (_, value) in of_cell.take_while(|(cell, _)| cell.0 == key) {
+                        self.value(*value);
+                    }
                 }
             }
         }
@@ -268,7 +307,7 @@ fn mark(marks: &mut [bool], slot: Option<usize>) -> bool {
     let Some(mark) = slot.and_then(|slot| marks.get_mut(slot)) else {
         return false;
     };
-    !core::mem::replace(mark, true)
+    !mem::replace(mark, true)
 }
 
 impl Heap {
@@ -282,7 +321,7 @@ impl Heap {
 
     /// Frees every object that `roots` does not reach, and gives how many it freed.
     ///
-    /// The ids of the freed objects are stale from now on. Two kinds of root are the heap's own, whatever `roots` marks. A version that [`Heap::retain_version`] holds is kept with everything it refers to and with the table it is a version of, so that the table is still there to be given the version back. A table that [`Heap::take_written`] or [`Heap::take_changed`] is still to list is kept until the list is taken.
+    /// The ids of the freed objects are stale from now on. A table that is reached is kept with each version of it that [`Heap::retain_version`] holds and everything those refer to, so that it can be given one of them back. One kind of root is the heap's own, whatever `roots` marks: a table that [`Heap::take_written`] or [`Heap::take_changed`] is still to list is kept until the list is taken.
     ///
     /// ```
     /// use spark_vm::heap::{Heap, Table};
@@ -300,16 +339,12 @@ impl Heap {
     /// ```
     pub fn collect<R: Trace + ?Sized>(&mut self, roots: &R) -> usize {
         let before = self.objects();
-        let mut marker = Marker::new(self);
+        let mut marker = Marker::new(self, Tables::Followed);
         roots.trace(&mut marker);
         for table in self.changes.awaited() {
             marker.table(table);
         }
-        for version in self.retained_versions() {
-            marker.retained(version);
-        }
-        marker.follow();
-        let marks = marker.marks;
+        let marks = marker.into_marks();
         self.sweep(&marks);
         before.saturating_sub(self.objects())
     }
@@ -331,9 +366,9 @@ impl Heap {
     fn sweep(&mut self, marks: &Marks) {
         let mut released = Vec::new();
         self.tables
-            .sweep(&marks.tables, |_, slot| released.push(slot.version));
+            .sweep(&marks.tables, |_, slot| released.extend(slot.versions()));
         for version in released {
-            self.drop_current(version);
+            self.versions.remove(version.0);
         }
         self.texts.sweep(&marks.texts, |_, _| {});
         self.closures.sweep(&marks.closures, |_, _| {});
@@ -544,7 +579,7 @@ mod tests {
     }
 
     #[test]
-    fn a_retained_version_keeps_what_it_held_and_its_table_until_it_is_released() {
+    fn a_retained_version_of_a_table_that_is_reached_keeps_what_it_held_until_it_is_released() {
         let mut heap = Heap::new();
         let inner = heap.new_table(Table::new());
         let outer = heap.new_table(Table::new());
@@ -553,7 +588,7 @@ mod tests {
         heap.retain_version(captured);
         link(&mut heap, outer, 1.0, Value::Nil);
 
-        assert_eq!(heap.collect(&()), 0);
+        assert_eq!(heap.collect(&Value::Table(outer)), 0);
         held_by(&heap, &[inner, outer]);
 
         heap.release_version(captured);

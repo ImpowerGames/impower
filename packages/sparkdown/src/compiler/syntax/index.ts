@@ -46,4 +46,5 @@ export * from "./styleSyntax";
 export * from "./swapProp";
 export * from "./treeEdits";
 export * from "./storyTextEdit";
+export * from "./uniqueNames";
 export * from "./variantLayouts";

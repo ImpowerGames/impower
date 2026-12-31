@@ -32,7 +32,7 @@ function diagnosticMessages(source: string): string[] {
 describe("select dynamic option lists", () => {
   test("`for` inside a select compiles without a dynamic-options warning", () => {
     const src = `list opts = "a", "b"
-layout form {
+layout sheet {
   select {
     for o in opts do
       option "{o}"
@@ -47,7 +47,7 @@ layout form {
 
   test("`if` inside a select compiles without a dynamic-options warning", () => {
     const src = `store unlocked = true
-layout form {
+layout sheet {
   select {
     option "Easy" #value="easy"
     if unlocked then
