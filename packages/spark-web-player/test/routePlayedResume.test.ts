@@ -527,3 +527,196 @@ describe("a resumed search and the choices last played", () => {
     expect(session.resumedAfter).toEqual([]);
   }, 120_000);
 });
+
+const BARRED = `store flag = false
+store barred = false
+
+scene start
+  Opening.
+  choose
+    * [First.]
+      & flag = true
+      Chose first.
+    * [Second.]
+      Chose second.
+  end
+  if barred then
+    -> away
+  end
+  Target.
+end
+
+scene away
+  Away.
+end
+`;
+
+const PASSED_BY = `store flag = false
+store barred = false
+
+scene start
+  Opening.
+  if flag then
+    choose
+      * [Stay.]
+        Stayed.
+    end
+  end
+  choose
+    * [First.]
+      Chose first.
+    * [Second.]
+      Chose second.
+  end
+  if barred then
+    -> away
+  end
+  Target.
+end
+
+scene away
+  Away.
+end
+`;
+
+const GUARDED_BY_FIRST = `store flag = false
+store barred = false
+
+scene start
+  choose
+    * [First.]
+      & flag = true
+      Chose first.
+    * [Second.]
+      Chose second.
+  end
+  if not barred then
+    choose
+      * [Stay.]
+        Stayed.
+      * [Leave.]
+        Left.
+    end
+  end
+  choose
+    * [Go.]
+      Gone.
+  end
+  Target.
+end
+`;
+
+const FORCED_AWAY = BARRED.replace("if barred then", "if not barred then");
+
+const AUTO_FIRST = ["auto", "First.", undefined];
+const AUTO_SECOND = ["auto", "Second.", undefined];
+const FORCED_ROUTE = [AUTO_FIRST, ["forced", "", undefined]];
+
+describe("a resumed search with no choice played", () => {
+  test("takes another option at an earlier menu where an edit makes the kept one force a condition", () => {
+    const { first, resumed, fresh, searches } = afterEdit(
+      [],
+      "if barred then",
+      "if flag then",
+      BARRED,
+    );
+    expect(first).toEqual([AUTO_FIRST]);
+    expect(resumed.simulation).toBe("success");
+    expect(resumed.choices).toEqual([AUTO_SECOND]);
+    expect(resumed).toEqual(fresh);
+    expect(searches).toEqual([1, undefined]);
+  }, 120_000);
+
+  test("takes another option at an earlier menu where an edit makes the kept one pass a pinned one by", () => {
+    const { first, resumed, fresh, searches } = afterEdit(
+      [],
+      "if not barred then",
+      "if not flag then",
+      GUARDED_BY_FIRST,
+      [pinOf("[Leave.]", GUARDED_BY_FIRST)],
+    );
+    const after = [
+      ["pinned", "Leave.", undefined],
+      ["auto", "Go.", undefined],
+    ];
+    expect(first).toEqual([AUTO_FIRST, ...after]);
+    expect(resumed.choices).toEqual([AUTO_SECOND, ...after]);
+    expect(resumed).toEqual(fresh);
+    expect(searches).toEqual([1, undefined]);
+  }, 120_000);
+
+  test("takes another option where an edit off the route lets it reach the line without the condition the route forced", () => {
+    const { first, resumed, fresh } = afterEdit(
+      [],
+      "Chose second.",
+      "& barred = true\n      Chose second.",
+      FORCED_AWAY,
+    );
+    expect(first).toEqual(FORCED_ROUTE);
+    expect(resumed.choices).toEqual([AUTO_SECOND]);
+    expect(resumed).toEqual(fresh);
+  }, 120_000);
+
+  test("forces an earlier condition to meet a pinned option once an edit leaves no route that forces nothing", () => {
+    const { first, resumed, fresh } = afterEdit(
+      [],
+      "if barred then",
+      "if not barred then",
+      PASSED_BY,
+      [pinOf("[Stay.]", PASSED_BY)],
+    );
+    expect(first).toEqual([AUTO_FIRST]);
+    expect(resumed.choices).toContainEqual(["pinned", "Stay.", undefined]);
+    expect(resumed).toEqual(fresh);
+  }, 120_000);
+
+  test("searches with the first planner again where an edit brings a cheaper route within its limit", () => {
+    faithfulBudget.nodes = 3;
+    const session = new Session([], FORCED_AWAY);
+    const first = session.compile();
+    expect(first).toMatchObject({ fallback: true, choices: FORCED_ROUTE });
+    session.edit("if not barred then", "if flag then");
+    const resumed = session.compile();
+    expect(resumed).toMatchObject({ fallback: false, choices: [AUTO_SECOND] });
+    expect(resumed).toEqual(new Session([], session.text).compile());
+  }, 120_000);
+
+  test("keeps every pick of a route that forces a condition while only the previewed line is edited", () => {
+    faithfulBudget.nodes = 0;
+    const { first, resumed, fresh, searches } = afterEdit(
+      [],
+      "Target.",
+      "Target. More.",
+      FORCED_AWAY,
+    );
+    expect(first).toEqual(FORCED_ROUTE);
+    expect(searches).toEqual([1]);
+    expect(resumed.choices).toEqual(FORCED_ROUTE);
+    expect(resumed).toEqual(fresh);
+  }, 120_000);
+
+  test("keeps every pick of a route that never meets a pinned option while only the previewed line is edited", () => {
+    const { resumed, fresh, searches } = afterEdit(
+      [],
+      "Target.",
+      "Target. More.",
+      PASSED_BY,
+      [pinOf("[Stay.]", PASSED_BY)],
+    );
+    expect(searches).toEqual([1]);
+    expect(resumed.choices).toEqual([AUTO_FIRST]);
+    expect(resumed).toEqual(fresh);
+  }, 120_000);
+
+  test("replays a route that forces a condition while an edit changes nothing the story runs", () => {
+    const { first, resumed, searches } = afterEdit(
+      [],
+      "  Target.",
+      "  // A note.\n  Target.",
+      FORCED_AWAY,
+    );
+    expect(first).toEqual(FORCED_ROUTE);
+    expect(searches).toEqual([]);
+    expect(resumed.choices).toEqual(FORCED_ROUTE);
+  }, 120_000);
+});

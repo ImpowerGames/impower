@@ -2,10 +2,14 @@ import type {
   ProgramAddress,
   SparkProgram,
 } from "@impower/sparkdown/src/compiler/types";
-import { chunkOfAddress } from "@impower/sparkdown/src/program/ProgramChunk";
+import {
+  addressOf,
+  chunkOfAddress,
+} from "@impower/sparkdown/src/program/ProgramChunk";
 import {
   costsNothing,
   routeChargeAt,
+  stepsBeforeAnyDecision,
   stepsBeforeDeparture,
   stepsBeforePinMet,
   stepsBeforeTargetDecision,
@@ -13,10 +17,14 @@ import {
   type RoutePlan,
   type RouteResumePoint,
 } from "@impower/sparkdown/src/route";
-import type { ProgramRoot } from "@impower/sparkdown/src/program/ProgramRoot";
+import type {
+  ChunkPosition,
+  ProgramRoot,
+} from "@impower/sparkdown/src/program/ProgramRoot";
 import type { SnapshotId, Vm } from "@impower/sparkdown/src/vm";
 import type { RouteResumption } from "../types/RouteResumption";
 import { validAddressPrefixLength } from "../utils/routeResume";
+import { sameChunksSince } from "./keptRoute";
 
 export interface RoutePlacement {
   readonly vm: Pick<Vm, "canRestore" | "restore" | "standing">;
@@ -27,6 +35,16 @@ export interface RoutePlacement {
   };
   cursorOf(checkpoint: number): number | undefined;
   leaveStanding(): void;
+}
+
+interface PlannedProgram {
+  readonly root: ProgramRoot | undefined;
+  readonly changeId: number | undefined;
+}
+
+interface CurrentProgram {
+  readonly root: ProgramRoot;
+  readonly changes: NonNullable<SparkProgram["changes"]>;
 }
 
 interface FoundResumePoint {
@@ -72,7 +90,7 @@ const resumePointAt = (
   route: RoutePlan,
   state: SnapshotId,
   at: number,
-  played: PinnedOptions,
+  settled: boolean,
 ): RouteResumePoint | null => {
   const charge = route.fallback ? undefined : routeChargeAt(route, at);
   if (!route.fallback && !charge) {
@@ -84,8 +102,7 @@ const resumePointAt = (
     (decision) => decision.kind === "condition",
   ).length;
   const choices = route.choices.slice(0, decisions.length - conditions);
-  const costless =
-    played.offers.size > 0 && stepsBeforeTargetDecision(route) < at;
+  const costless = settled && stepsBeforeAnyDecision(route) < at;
   return {
     state,
     steps: route.steps.slice(0, at),
@@ -126,13 +143,13 @@ const firstOfNewest = <T>(
 const findResumePoint = (
   placement: RoutePlacement,
   validSteps: number,
-  played: PinnedOptions,
+  settled: boolean,
 ): FoundResumePoint | undefined =>
   firstOfNewest(placement, validSteps, (index, cursor) => {
     const placed = placeCheckpoint(placement, index, cursor, validSteps);
     const point =
       placed &&
-      resumePointAt(placement.route, placed.snapshot, placed.at, played);
+      resumePointAt(placement.route, placed.snapshot, placed.at, settled);
     return (
       point && { stepIndex: point.steps.length, checkpointIndex: index, point }
     );
@@ -146,6 +163,50 @@ const findReplayCheckpoint = (
     placeCheckpoint(placement, index, cursor, validSteps) ? index : null,
   );
 
+const targetRewritten = (
+  route: RoutePlan,
+  to: ProgramAddress,
+  changes: SparkProgram["changes"],
+  plannedChangeId: number | undefined,
+): boolean => {
+  const chunks = changes?.chunks;
+  return (
+    chunks != null &&
+    changes?.since === plannedChangeId &&
+    chunks.dropped.length === 1 &&
+    chunks.emitted.length === 1 &&
+    chunks.dropped[0] === chunkOfAddress(route.to) &&
+    chunks.emitted[0] === chunkOfAddress(to)
+  );
+};
+
+const samePlace = (
+  before: ChunkPosition | undefined,
+  after: ChunkPosition | undefined,
+): boolean =>
+  before != null &&
+  after != null &&
+  before.sequence.id === after.sequence.id &&
+  before.entry === after.entry;
+
+const changedOnlyFromTarget = (
+  route: RoutePlan,
+  to: ProgramAddress,
+  planned: PlannedProgram,
+  { root, changes }: CurrentProgram,
+): boolean => {
+  const was = chunkOfAddress(route.to);
+  const now = chunkOfAddress(to);
+  return (
+    targetRewritten(route, to, changes, planned.changeId) &&
+    changes.chunks?.initializers === false &&
+    changes.chunks.moved.length === 0 &&
+    route.to === addressOf(was, 0) &&
+    to === addressOf(now, 0) &&
+    samePlace(planned.root?.position(was), root.position(now))
+  );
+};
+
 const stepsBeforeSearch = (
   route: RoutePlan,
   to: ProgramAddress,
@@ -153,16 +214,10 @@ const stepsBeforeSearch = (
   changes: SparkProgram["changes"],
   plannedChangeId: number | undefined,
 ): number => {
-  const chunks = changes?.chunks;
-  const sameLine =
-    route.to === to ||
-    (chunks != null &&
-      changes?.since === plannedChangeId &&
-      chunks.dropped.length === 1 &&
-      chunks.emitted.length === 1 &&
-      chunks.dropped[0] === chunkOfAddress(route.to) &&
-      chunks.emitted[0] === chunkOfAddress(to));
-  if (!sameLine) {
+  if (
+    route.to !== to &&
+    !targetRewritten(route, to, changes, plannedChangeId)
+  ) {
     return stepsBeforeTargetDecision(route, pinned);
   }
   return route.fallback
@@ -175,11 +230,8 @@ export const resumptionOf = (
   to: ProgramAddress,
   pinned: PinnedOptions,
   played: PinnedOptions,
-  planned: { root: ProgramRoot | undefined; changeId: number | undefined },
-  current: {
-    root: ProgramRoot;
-    changes: NonNullable<SparkProgram["changes"]>;
-  },
+  planned: PlannedProgram,
+  current: CurrentProgram,
 ): RouteResumption => {
   const { route } = placement;
   const { root, changes } = current;
@@ -198,21 +250,27 @@ export const resumptionOf = (
     changes,
     planned.changeId,
   );
-  const settled =
-    played.offers.size === 0 || costsNothing(route, played, pinned);
+  const settled = costsNothing(route, played, pinned);
   const replayOnly =
-    settled && route.to === to && validSteps === route.steps.length;
-  const searchSteps = replayOnly
-    ? validSteps
-    : Math.min(
-        validSteps,
-        settled
-          ? stepsBeforeSearch(route, to, pinned, changes, planned.changeId)
-          : stepsBeforeTargetDecision(route, pinned),
-      );
+    (settled || sameChunksSince(changes, planned.changeId)) &&
+    route.to === to &&
+    validSteps === route.steps.length;
+  const keptSteps = () => {
+    if (replayOnly) {
+      return validSteps;
+    }
+    const routeStands =
+      (!route.fallback || played.offers.size === 0) &&
+      changedOnlyFromTarget(route, to, planned, current);
+    if (settled || routeStands) {
+      return stepsBeforeSearch(route, to, pinned, changes, planned.changeId);
+    }
+    return route.fallback ? 0 : stepsBeforeAnyDecision(route, pinned);
+  };
+  const searchSteps = Math.min(validSteps, keptSteps());
   const replayed =
     !route.fallback && searchSteps < validSteps ? replayedUpTo(validSteps) : {};
-  const resume = findResumePoint(placement, searchSteps, played);
+  const resume = findResumePoint(placement, searchSteps, settled);
   if (!resume) {
     return { validSteps, ...replayed, replayOnly: false };
   }
