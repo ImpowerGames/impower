@@ -241,6 +241,17 @@ replace layout main {
     content #kind=action #clear { text }
   }
 }
+
+define style.talk_box {
+  position = "absolute"
+  bottom = 0
+  left = 0
+  right = 0
+  display = "flex"
+  flex_direction = "column"
+  align_items = "center"
+  color = "white"
+}
 ```
 
 #### How the box is styled and stacked
