@@ -24,11 +24,13 @@ mod story_part;
 pub mod value;
 mod vm;
 
+pub use debug::{Variable, VariableScope};
 pub use error::{
     CallError, DeclarationDiagnostic, Diagnostic, GlobalError, LinkError, SetProgramError, Severity,
 };
 pub use host::{Console, Host, LogLevel};
 pub use literal::{Literal, LiteralEntry, LiteralTable};
+pub use search::{Beats, DecisionCursors, Decisions, SiteCursor, Verdict, WriteSummary};
 pub use snapshot::{
     BeatRecord, History, LoadSnapshotError, Placement, RestoreError, SnapshotId, SnapshotKind,
 };

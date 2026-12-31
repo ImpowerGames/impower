@@ -133,7 +133,7 @@ await check("a merged worktree goes by name with its branch, driver directory an
   rowOf(r.out, "removed", path.join("repo.worktrees", "fix", "1-done"));
   rowOf(r.out, "removed", "  fix/1-done  every commit on it is on origin/main");
   rowOf(r.out, "removed", path.basename(f.driver("fix/1-done")));
-  rowOf(r.out, "removed", "pr-11  PR #11 is closed");
+  assert.match(rowOf(r.out, "removed", "pr-11  "), /pr-11  \d+ B +PR #11 is closed/);
   assert.match(r.last, /is removed; no branch, driver directory, review job directory or ticket folder of it stays\.$/);
   assert.equal(r.atRelease, r.last, "the --apply lock was released before the leftovers were settled");
   const rows = f.logged();
@@ -172,7 +172,7 @@ await check("the branch and review job of an open pull request stay with their r
   assert.equal(r.status, 0, r.out);
   assert.deepEqual(standing(f, "fix/4-open", 14), { tree: false, branch: true, driver: false, job: true }, r.out);
   rowOf(r.out, "kept", "fix/4-open  1 commit not on origin/main");
-  rowOf(r.out, "kept", "pr-14  PR #14 is open");
+  assert.match(rowOf(r.out, "kept", "pr-14  "), /pr-14  \d+ B +PR #14 is open/);
   assert.match(r.last, /still there, for the reasons above: its branch fix\/4-open, its review job directory pr-14\.$/);
   assert.ok(f.logged().some((l) => l.decision === "kept" && l.branch === "fix/4-open"), "the kept branch is not logged");
 });
@@ -260,7 +260,7 @@ await check("each pull request of the branch has its review job judged by its ow
   assert.equal(r.status, 0, r.out);
   assert.deepEqual(standing(f, "fix/27-reopened", 27), none, r.out);
   assert.ok(fs.existsSync(f.job(28)), r.out);
-  rowOf(r.out, "kept", "pr-28  PR #28 is open");
+  assert.match(rowOf(r.out, "kept", "pr-28  "), /pr-28  0 B +PR #28 is open/);
   assert.match(r.last, /still there, for the reasons above: its review job directory pr-28\.$/);
 });
 

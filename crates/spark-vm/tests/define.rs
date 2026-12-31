@@ -604,16 +604,32 @@ mod define {
                 vm.call("waits", &[]).unwrap();
                 let before = seen(&mut vm);
                 let snapshot = vm.capture(kind);
+                let digest = |vm: &mut Vm<CorpusHost>| {
+                    let kinds = [SnapshotKind::Delta, SnapshotKind::Keyframe];
+                    let [near, whole] = kinds.map(|kind| {
+                        let here = vm.capture(kind);
+                        vm.snapshot_digest(here)
+                    });
+                    assert_eq!(near, whole);
+                    near
+                };
+                let digest_before = digest(&mut vm);
+                assert_eq!(vm.snapshot_digest(snapshot), digest_before);
 
                 vm.call("changes", &[]).unwrap();
                 let after = seen(&mut vm);
                 assert_ne!(after, before);
+                let digest_after = digest(&mut vm);
+                assert_ne!(digest_after, digest_before);
 
                 vm.restore(snapshot, Placement::Translated).unwrap();
+                assert_eq!(digest(&mut vm), digest_before);
                 assert_eq!(seen(&mut vm), before);
 
+                vm.restore(snapshot, Placement::Translated).unwrap();
                 vm.call("changes", &[]).unwrap();
                 assert_eq!(seen(&mut vm), after);
+                assert_eq!(digest(&mut vm), digest_after);
             }
         }
     }

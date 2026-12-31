@@ -17,6 +17,7 @@ export interface Leave {
   draws?: boolean;
   shownLater?: LeaveHide;
   stays?: boolean;
+  returns?: boolean;
   turn?: SwapTurn;
 }
 

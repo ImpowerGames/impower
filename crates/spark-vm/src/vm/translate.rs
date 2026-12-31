@@ -945,9 +945,12 @@ mod tests {
         match run(vm) {
             Stop::Beat { beat } => beat.parts,
             Stop::Ended { last, .. } => last.map(|beat| beat.parts).unwrap_or_default(),
-            other @ (Stop::Choices { .. } | Stop::StepLimit | Stop::DepthLimit) => {
-                panic!("{other:?}")
-            }
+            other @ (Stop::Choices { .. }
+            | Stop::Chose { .. }
+            | Stop::Decision { .. }
+            | Stop::Left { .. }
+            | Stop::StepLimit
+            | Stop::DepthLimit) => panic!("{other:?}"),
         }
     }
 

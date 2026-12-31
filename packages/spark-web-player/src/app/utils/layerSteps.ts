@@ -224,6 +224,34 @@ const startHide = (hide: globalThis.Animation): void => {
   }
 };
 
+export const fadeOnByStyle = <T>(layer: Element, leave: () => T): T => {
+  const from = opacityOf(layer);
+  const hides = heldOn(layer, heldPlayers(layer)).filter((each) => layerHides.has(each));
+  const running = hides.filter((hide) => !withheld.has(hide) && setsOpacity(hide));
+  running.forEach(withholdOpacity);
+  const left = leave();
+  const fades = arriving(playing(layer));
+  if (fades.length === 0) {
+    running.forEach(giveOpacity);
+    return left;
+  }
+  for (const hide of hides) {
+    layerHides.delete(hide);
+    if (withheld.delete(hide)) {
+      endSparing(hide);
+    }
+  }
+  for (const fade of fades) {
+    const first = playsForward(fade.effect!.getTiming().direction, 0) ? 0 : 1;
+    const frames = keyframesOf(fade).map(({ computedOffset, ...frame }): Keyframe =>
+      computedOffset === first && "opacity" in frame ? { ...frame, opacity: from } : frame,
+    );
+    (fade.effect as KeyframeEffect).setKeyframes(frames);
+    startAtOpacity(fade, from);
+  }
+  return left;
+};
+
 const giveAfterArrival = (animation: globalThis.Animation): void => {
   const arrival = arrivals.get((animation.effect as KeyframeEffect).target!);
   if (arrival && starts.get(animation)! <= arrival.at) {

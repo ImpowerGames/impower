@@ -14,6 +14,7 @@ use alloc::vec::Vec;
 use spark_program::{Chunk, ChunkId, Instruction, Place, Program, SequenceId, SymbolId};
 
 use super::count::Counts;
+use super::digest::KnownDigests;
 use super::globals::Globals;
 use super::land::{flow_symbol, in_function};
 use super::link::Linked;
@@ -188,8 +189,9 @@ impl<H: Host> Vm<H> {
         story.abandon();
         story.ended = None;
         story.take_up(&was, program, Arc::new(linked));
-        story.heap.track_writes(Tracking::Off);
+        story.track_writes(Tracking::Off);
         story.heap.take_changed();
+        story.digests = KnownDigests::default();
         story.counts = Counts::new(story.program.counted());
         story.seed_afresh(&mut self.host);
         if carries {
@@ -351,16 +353,17 @@ mod tests {
     use alloc::vec::Vec;
 
     use spark_corpus::{Code, Function, Packed, Scene, Statement};
-    use spark_program::{IntrinsicOp, Program, UpdateError};
+    use spark_program::{Decision, Instruction, IntrinsicOp, Program, Truth, UpdateError};
 
     use super::{Declarations, declares_alike};
     use crate::error::{LinkError, SetProgramError};
-    use crate::fixture::{Silent, called, number, run, text, vm};
+    use crate::fixture::{Silent, address_where, called, number, run, text, vm};
     use crate::heap::{Table, Tracking};
     use crate::refs::ValueRef;
+    use crate::search::{Verdict, WriteSummary};
     use crate::snapshot::{Placement, SnapshotKind};
     use crate::value::{SurfaceValue, SymbolRef, Value};
-    use crate::vm::{RunOptions, Status, Stop, Vm};
+    use crate::vm::{ConditionTaken, RunOptions, Status, Stop, Vm};
 
     /// Why an update was declined.
     #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -598,19 +601,20 @@ mod tests {
             story
         };
         let mut vm = vm(&story(&[]));
-        let heap = &mut vm.story.heap;
-        heap.track_writes(Tracking::On);
-        heap.track_changes(Tracking::On);
+        vm.track_writes(Tracking::On);
+        vm.story.heap.track_changes(Tracking::On);
         called(&mut vm, "write").unwrap();
-        assert_eq!(vm.story.heap.take_written().tables.len(), 1);
+        assert_eq!(vm.take_write_summary().tables.len(), 1);
+        run(&mut vm);
         called(&mut vm, "write").unwrap();
 
         vm.set_program(&story(&["more"]).pack()).unwrap();
 
-        assert!(vm.story.heap.take_written().tables.is_empty());
+        assert_eq!(vm.take_write_summary(), WriteSummary::default());
         assert!(vm.story.heap.take_changed().is_empty());
+        run(&mut vm);
         called(&mut vm, "write").unwrap();
-        assert!(vm.story.heap.take_written().tables.is_empty());
+        assert_eq!(vm.take_write_summary(), WriteSummary::default());
         assert!(!vm.story.heap.take_changed().is_empty());
     }
 
@@ -776,5 +780,55 @@ mod tests {
             vm.story.heap.new_table(garbage);
         }
         vm.story.collect_when_wanted();
+    }
+
+    #[test]
+    fn a_digest_is_found_again_after_an_update_that_renumbers_what_a_keyframe_holds() {
+        let mut anew = Packed::new();
+        anew.function(Function::named("first"));
+        anew.scene(&[counted(), counted(), counted()].concat());
+        anew.function(Function::named("twice").body(&[Code::Int(5), Code::Return]));
+        anew.declare(store("n", Code::Int(0)));
+        anew.declare(store("f", Code::sym("twice")));
+        let digest = |asks_before: bool| {
+            let mut vm = vm(&story(&[]));
+            run(&mut vm);
+            let snapshot = vm.capture(SnapshotKind::Keyframe);
+            if asks_before {
+                assert!(vm.snapshot_digest(snapshot).is_some());
+            }
+            vm.set_program(&anew.pack_anew(&story(&[]))).unwrap();
+            vm.snapshot_digest(snapshot).unwrap()
+        };
+
+        assert_eq!(digest(true), digest(false));
+    }
+
+    #[test]
+    fn a_verdict_that_waits_is_taken_in_the_next_version() {
+        let decide = [
+            Code::True,
+            Code::JumpIfFalse {
+                to: 5,
+                truth: Truth::Story,
+                decision: Decision::Site,
+            },
+            Code::text("Yes."),
+            Code::Newline,
+            Code::Done,
+            Code::text("No."),
+            Code::Newline,
+        ];
+        let mut story = Packed::new();
+        story.scene(&[Statement::new(&decide)]);
+        let mut vm = vm(&story);
+        let site = address_where(&vm, |code| matches!(code, Instruction::JumpIfFalse { .. }));
+        vm.set_decisions(&[Verdict::Condition { site, value: false }]);
+        story.add_later(Scene::named("more", &[line("More.")]));
+
+        vm.set_program(&story.pack()).unwrap();
+
+        let conditions = vm.run(&RunOptions::default()).conditions;
+        assert_eq!(conditions, [ConditionTaken { site, value: false }]);
     }
 }

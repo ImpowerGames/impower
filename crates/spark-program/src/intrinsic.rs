@@ -60,6 +60,15 @@ pub enum IntrinsicOp {
 }
 
 impl IntrinsicOp {
+    /// Whether it does what a function of the library does, as the least of two numbers is one, and so counts as a call where calls are counted. An operator that a script writes as a sign or a word is none.
+    #[must_use]
+    pub const fn is_function(self) -> bool {
+        matches!(
+            self,
+            Self::Min | Self::Max | Self::Floor | Self::Ceiling | Self::Int | Self::Float
+        )
+    }
+
     /// The operator that a program names `name`, or `None` where that names no operator.
     pub(crate) const fn named(name: &[u8]) -> Option<Self> {
         Some(match name {

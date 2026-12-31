@@ -28,6 +28,7 @@ mod buffer;
 mod changes;
 mod collect;
 mod copy;
+mod digest;
 mod form;
 mod index;
 mod kept;
@@ -55,6 +56,8 @@ pub(crate) use buffer::{joined, readable, room_for};
 pub use buffer::{Buffer, LONGEST_STRING, NoMemory};
 pub use changes::{Dirty, Tracking, Written};
 pub use collect::{Marker, Trace};
+pub(crate) use digest::{Asked, Digest, Digester, Digests, Roots, is_same};
+pub(crate) use index::mix;
 pub(crate) use kept::Kept;
 pub use objects::{Closure, NativeIterator, Userdata};
 pub use table::{GrowError, NextError, SetError, Table};
@@ -168,6 +171,8 @@ pub struct Heap {
     changes: Changes,
     /// The symbols that the values which the last collection came to name, in order, each once.
     reached: Vec<SymbolRef>,
+    /// How often the host wrote a field.
+    host_writes: u64,
     debt: usize,
     threshold: usize,
 }
@@ -186,6 +191,7 @@ impl Default for Heap {
             cells: Arena::default(),
             changes: Changes::default(),
             reached: Vec::new(),
+            host_writes: 0,
             debt: 0,
             threshold: FIRST_THRESHOLD,
         }
@@ -372,8 +378,8 @@ impl Heap {
         true
     }
 
-    /// Writes `value` to a cell as [`Heap::set_cell`] does, where the story is about to go back to a snapshot: the next snapshot hears of it, and the write summary does not.
-    pub(crate) fn give_cell_back(&mut self, cell: CellId, value: Value) {
+    /// Writes `value` to a cell as [`Heap::set_cell`] does where the VM moves a captured variable and the story writes none: when a thread forks or ends, when a choice is taken and when the story is about to go back to a snapshot. The next snapshot hears of it, and the write summary does not.
+    pub(crate) fn move_cell(&mut self, cell: CellId, value: Value) {
         if let Some(held) = self.cells.get_mut(cell.0) {
             held.value = value;
             self.changes.made_cell(cell, &mut held.noted);
