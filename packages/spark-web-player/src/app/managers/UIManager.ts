@@ -4057,7 +4057,7 @@ export default class UIManager extends Manager {
   }
 
   protected animating(el: Element): boolean {
-    return el.getAnimations?.().some((animation) => animation.playState === "running" || animation.pending || this._hold.restartsAt(animation) !== undefined) ?? false;
+    return el.getAnimations?.().some((animation) => (animation.playState === "running" && animation.playbackRate !== 0) || animation.pending || this._hold.restartsAt(animation) !== undefined) ?? false;
   }
 
   protected planBatch(ops: IMessage[]): Map<IMessage, WriteDecision> {
