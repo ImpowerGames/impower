@@ -6,12 +6,12 @@
 
 use alloc::boxed::Box;
 use alloc::collections::BTreeMap;
-use alloc::string::String;
 use alloc::sync::Arc;
 use alloc::vec::Vec;
 
 use spark_program::{Data, Datum};
 
+use crate::heap::{Buffer, NoMemory, joined, room_for};
 use crate::value::SurfaceValue;
 
 /// The most directives inside each other that a part holds, itself the outermost.
@@ -189,17 +189,34 @@ pub struct CompiledDirective {
 
 impl CompiledDirective {
     /// The same directive, holding the story text `parts`, without the directives of it that already nest [`MOST_NESTED`] deep.
-    pub(crate) fn holding(&self, parts: Vec<StoryPart>) -> Self {
-        let mut kept = Vec::with_capacity(parts.len());
-        for part in &parts {
+    ///
+    /// # Errors
+    ///
+    /// [`NoMemory`] where there is none for the text.
+    pub(crate) fn holding(&self, parts: &[StoryPart]) -> Result<Self, NoMemory> {
+        let mut kept = Vec::new();
+        for part in parts {
             if nesting(part) < MOST_NESTED {
-                append_part(&mut kept, part);
+                append_part(&mut kept, part)?;
             }
         }
+        let nesting = nesting_around(&kept);
+        Ok(self.with_parts(kept, nesting))
+    }
+
+    /// The same directive, holding the story text `text`, which makes it nest `nesting` deep.
+    fn with_parts(&self, text: Vec<StoryPart>, nesting: usize) -> Self {
         Self {
-            nesting: nesting_around(&kept),
-            text: Some(kept),
-            ..self.clone()
+            kind: self.kind,
+            control: self.control.clone(),
+            target: self.target.clone(),
+            to: self.to.clone(),
+            assets: self.assets.clone(),
+            clauses: self.clauses.clone(),
+            with: self.with.clone(),
+            text: Some(text),
+            inline: self.inline,
+            nesting,
         }
     }
 
@@ -585,7 +602,7 @@ fn read_directive_within(plain: &SurfaceValue, depth: usize) -> Option<CompiledD
         let mut parts = Vec::new();
         for part in values_of(text)? {
             if inside > 0 || !is_directive(part) {
-                append_part(&mut parts, &read_part(part, inside)?);
+                append_part(&mut parts, &read_part(part, inside)?).ok()?;
             }
         }
         Some(parts)
@@ -607,20 +624,85 @@ fn read_directive_within(plain: &SurfaceValue, depth: usize) -> Option<CompiledD
 }
 
 /// Adds `part` to the end of `parts`, where text that follows text joins it, raw text that follows raw text joins it, and empty text of either kind adds nothing.
-pub(crate) fn append_part(parts: &mut Vec<StoryPart>, part: &StoryPart) {
+///
+/// # Errors
+///
+/// [`NoMemory`] where there is none for the part.
+pub(crate) fn append_part(parts: &mut Vec<StoryPart>, part: &StoryPart) -> Result<(), NoMemory> {
     match (parts.last_mut(), part) {
-        (_, StoryPart::Text { text } | StoryPart::Raw { text }) if text.is_empty() => {}
-        (Some(StoryPart::Text { text: last }), StoryPart::Text { text })
-        | (Some(StoryPart::Raw { text: last }), StoryPart::Raw { text }) => {
-            *last = [&**last, &**text].concat().into_boxed_slice();
+        (_, StoryPart::Text { text }) => append_text(parts, text),
+        (_, StoryPart::Raw { text }) if text.is_empty() => Ok(()),
+        (Some(StoryPart::Raw { text: last }), StoryPart::Raw { text }) => {
+            *last = joined(&[last, text])?;
+            Ok(())
         }
-        _ => parts.push(part.clone()),
+        (_, StoryPart::Raw { text }) => {
+            let text = joined(&[text])?;
+            push_part(parts, StoryPart::Raw { text })
+        }
+        (_, StoryPart::Tag { .. } | StoryPart::Directive { .. }) => push_part(parts, part.clone()),
     }
 }
 
+/// Adds the text `text` to the end of `parts` as [`append_part`] adds a text part.
+///
+/// # Errors
+///
+/// Those of [`append_part`].
+pub(crate) fn append_text(parts: &mut Vec<StoryPart>, text: &[u8]) -> Result<(), NoMemory> {
+    if text.is_empty() {
+        return Ok(());
+    }
+    if let Some(StoryPart::Text { text: last }) = parts.last_mut() {
+        *last = joined(&[last, text])?;
+        return Ok(());
+    }
+    let text = joined(&[text])?;
+    push_part(parts, StoryPart::Text { text })
+}
+
+/// Adds to `parts` the part that shows `text` as it is written: a text part whose backslashes are doubled, so that none of them escapes the byte after it. A value that a line prints, and a string or a number that joins story text, becomes this part.
+///
+/// # Errors
+///
+/// Those of [`append_part`].
+pub(crate) fn append_value(parts: &mut Vec<StoryPart>, text: &[u8]) -> Result<(), NoMemory> {
+    let backslashes = text.iter().filter(|byte| **byte == b'\\').count();
+    if backslashes == 0 {
+        return append_text(parts, text);
+    }
+    let mut written = room_for(text.len().saturating_add(backslashes))?;
+    for byte in text {
+        if *byte == b'\\' {
+            written.push(b'\\');
+        }
+        written.push(*byte);
+    }
+    append_text(parts, &written)
+}
+
+fn push_part(parts: &mut Vec<StoryPart>, part: StoryPart) -> Result<(), NoMemory> {
+    parts.try_reserve(1).map_err(|_| NoMemory)?;
+    parts.push(part);
+    Ok(())
+}
+
+/// A copy of `parts`.
+///
+/// # Errors
+///
+/// [`NoMemory`] where there is none for the copy.
+pub(crate) fn copied(parts: &[StoryPart]) -> Result<Vec<StoryPart>, NoMemory> {
+    let mut copy = Vec::new();
+    for part in parts {
+        append_part(&mut copy, part)?;
+    }
+    Ok(copy)
+}
+
 /// The text a text part shows: its bytes without the backslashes that escape, each of which is taken out with the byte after it kept as it is. A backslash the text ends with shows nothing.
-pub(crate) fn unescaped(text: &[u8]) -> Vec<u8> {
-    let mut shown = Vec::with_capacity(text.len());
+pub(crate) fn unescaped(text: &[u8]) -> Result<Vec<u8>, NoMemory> {
+    let mut shown = room_for(text.len())?;
     let mut escaped = false;
     for byte in text {
         if escaped || *byte != b'\\' {
@@ -630,61 +712,49 @@ pub(crate) fn unescaped(text: &[u8]) -> Vec<u8> {
             escaped = true;
         }
     }
-    shown
+    Ok(shown)
 }
 
 /// The text that story text shows: each text part with its escapes read, each raw part as it is, and the text of a directive that is part of the line in parentheses, unless it is blank. A tag, and any other directive, shows none.
-pub(crate) fn shown_text(parts: &[StoryPart]) -> Vec<u8> {
-    let mut shown = Vec::new();
+///
+/// # Errors
+///
+/// [`NoMemory`] where there is none for the text.
+pub(crate) fn shown_text(parts: &[StoryPart]) -> Result<Buffer, NoMemory> {
+    let mut shown = Buffer::default();
     for part in parts {
         match part {
-            StoryPart::Text { text } => shown.extend(unescaped(text)),
-            StoryPart::Raw { text } => shown.extend(&**text),
+            StoryPart::Text { text } => shown.add(&unescaped(text)?)?,
+            StoryPart::Raw { text } => shown.add(text)?,
             StoryPart::Tag { .. } => {}
             StoryPart::Directive { directive } => {
-                let inside = directive.inline_text().map(shown_text).unwrap_or_default();
-                if !is_blank(&inside) {
-                    shown.push(b'(');
-                    shown.extend(inside);
-                    shown.push(b')');
+                let inside = shown_text(directive.inline_text().unwrap_or_default())?;
+                if !is_blank(inside.bytes()) {
+                    shown.add(b"(")?;
+                    shown.add(inside.bytes())?;
+                    shown.add(b")")?;
                 }
             }
         }
     }
-    shown
+    Ok(shown)
 }
 
 /// The parts of story text as they show: text and raw text both as the text they show, which joins the text before it, and every tag and directive as it is. Two story texts whose shown parts are equal show the same.
-pub(crate) fn shown_parts(parts: &[StoryPart]) -> Vec<StoryPart> {
+///
+/// # Errors
+///
+/// [`NoMemory`] where there is none for the parts.
+pub(crate) fn shown_parts(parts: &[StoryPart]) -> Result<Vec<StoryPart>, NoMemory> {
     let mut shown = Vec::new();
     for part in parts {
         match part {
-            StoryPart::Text { text } => {
-                let text = unescaped(text).into_boxed_slice();
-                append_part(&mut shown, &StoryPart::Text { text });
-            }
-            StoryPart::Raw { text } => {
-                let text = text.clone();
-                append_part(&mut shown, &StoryPart::Text { text });
-            }
-            StoryPart::Tag { .. } | StoryPart::Directive { .. } => append_part(&mut shown, part),
+            StoryPart::Text { text } => append_text(&mut shown, &unescaped(text)?)?,
+            StoryPart::Raw { text } => append_text(&mut shown, text)?,
+            StoryPart::Tag { .. } | StoryPart::Directive { .. } => append_part(&mut shown, part)?,
         }
     }
-    shown
-}
-
-/// The part that shows `text` as it is written: a text part whose backslashes are doubled, so that none of them escapes the byte after it. A value that a line prints, and a string or a number that joins story text, becomes this part.
-pub(crate) fn value_part(text: &[u8]) -> StoryPart {
-    let mut written = Vec::with_capacity(text.len());
-    for byte in text {
-        if *byte == b'\\' {
-            written.push(b'\\');
-        }
-        written.push(*byte);
-    }
-    StoryPart::Text {
-        text: written.into_boxed_slice(),
-    }
+    Ok(shown)
 }
 
 /// Whether story text shows anything: a tag, a directive, or text that is not blank.
@@ -696,13 +766,14 @@ pub(crate) fn has_content(parts: &[StoryPart]) -> bool {
 }
 
 /// Whether `text` holds nothing but space, as JavaScript's `\s` counts space.
-fn is_blank(text: &[u8]) -> bool {
+pub(crate) fn is_blank(text: &[u8]) -> bool {
     let is_space = |character: char| match character {
         '\u{85}' => false,
         '\u{feff}' => true,
         other => other.is_whitespace(),
     };
-    String::from_utf8_lossy(text).chars().all(is_space)
+    text.utf8_chunks()
+        .all(|chunk| chunk.invalid().is_empty() && chunk.valid().chars().all(is_space))
 }
 
 /// Whether the text of a line has its backslash escapes read.
@@ -724,76 +795,73 @@ pub(crate) enum Space {
 }
 
 /// The parts of a finished line, with its escapes read and its space collapsed where `escapes` and `space` say so. Neither changes raw text, and the space around a tag or a directive is collapsed as if the text before it and after it were one.
-pub(crate) fn cleaned(parts: Vec<StoryPart>, escapes: Escapes, space: Space) -> Vec<StoryPart> {
+///
+/// # Errors
+///
+/// [`NoMemory`] where there is none for the parts.
+pub(crate) fn cleaned(
+    parts: Vec<StoryPart>,
+    escapes: Escapes,
+    space: Space,
+) -> Result<Vec<StoryPart>, NoMemory> {
     let parts = match escapes {
-        Escapes::Read => with_escapes_read(&parts),
+        Escapes::Read => with_escapes_read(&parts)?,
         Escapes::Kept => parts,
     };
     match space {
         Space::Collapsed => with_space_collapsed(&parts),
-        Space::Kept => parts,
+        Space::Kept => Ok(parts),
     }
 }
 
 /// `directive` with its story text as `change` makes it, or as it is where it holds none.
 fn with_text(
     directive: &Arc<CompiledDirective>,
-    change: impl FnOnce(&[StoryPart]) -> Vec<StoryPart>,
-) -> StoryPart {
+    change: impl FnOnce(&[StoryPart]) -> Result<Vec<StoryPart>, NoMemory>,
+) -> Result<StoryPart, NoMemory> {
     let directive = match &directive.text {
-        Some(text) => Arc::new(CompiledDirective {
-            text: Some(change(text)),
-            ..CompiledDirective::clone(directive)
-        }),
+        Some(text) => Arc::new(directive.with_parts(change(text)?, directive.nesting)),
         None => Arc::clone(directive),
     };
-    StoryPart::Directive { directive }
+    Ok(StoryPart::Directive { directive })
 }
 
-fn with_escapes_read(parts: &[StoryPart]) -> Vec<StoryPart> {
-    let mut read = Vec::with_capacity(parts.len());
+fn with_escapes_read(parts: &[StoryPart]) -> Result<Vec<StoryPart>, NoMemory> {
+    let mut read = Vec::new();
     for part in parts {
         match part {
-            StoryPart::Text { text } => {
-                let text = unescaped(text).into_boxed_slice();
-                append_part(&mut read, &StoryPart::Text { text });
-            }
+            StoryPart::Text { text } => append_text(&mut read, &unescaped(text)?)?,
             StoryPart::Directive { directive } => {
-                read.push(with_text(directive, with_escapes_read));
+                push_part(&mut read, with_text(directive, with_escapes_read)?)?;
             }
-            StoryPart::Raw { .. } | StoryPart::Tag { .. } => append_part(&mut read, part),
+            StoryPart::Raw { .. } | StoryPart::Tag { .. } => append_part(&mut read, part)?,
         }
     }
-    read
+    Ok(read)
 }
 
-fn with_space_collapsed(parts: &[StoryPart]) -> Vec<StoryPart> {
-    let mut collapsed = Vec::with_capacity(parts.len());
+fn with_space_collapsed(parts: &[StoryPart]) -> Result<Vec<StoryPart>, NoMemory> {
+    let mut collapsed = Vec::new();
     let mut spaced = false;
     let mut at_line_start = true;
     for part in parts {
         let StoryPart::Text { text } = part else {
             if spaced && !at_line_start {
-                append_part(
-                    &mut collapsed,
-                    &StoryPart::Text {
-                        text: b" "[..].into(),
-                    },
-                );
+                append_text(&mut collapsed, b" ")?;
             }
             spaced = false;
             at_line_start = matches!(part, StoryPart::Raw { text } if text.ends_with(b"\n"));
             match part {
                 StoryPart::Directive { directive } => {
-                    collapsed.push(with_text(directive, with_space_collapsed));
+                    push_part(&mut collapsed, with_text(directive, with_space_collapsed)?)?;
                 }
                 StoryPart::Text { .. } | StoryPart::Raw { .. } | StoryPart::Tag { .. } => {
-                    append_part(&mut collapsed, part);
+                    append_part(&mut collapsed, part)?;
                 }
             }
             continue;
         };
-        let mut kept = Vec::with_capacity(text.len());
+        let mut kept = room_for(text.len().saturating_add(usize::from(spaced)))?;
         for byte in text {
             if matches!(byte, b' ' | b'\t') {
                 spaced = true;
@@ -806,10 +874,9 @@ fn with_space_collapsed(parts: &[StoryPart]) -> Vec<StoryPart> {
             kept.push(*byte);
             at_line_start = *byte == b'\n';
         }
-        let text = kept.into_boxed_slice();
-        append_part(&mut collapsed, &StoryPart::Text { text });
+        append_text(&mut collapsed, &kept)?;
     }
-    collapsed
+    Ok(collapsed)
 }
 
 #[cfg(test)]
@@ -820,8 +887,8 @@ mod tests {
 
     use super::{
         ClauseValue, CompiledDirective, CompiledTag, CompiledWith, DirectiveKind, Escapes,
-        MOST_NESTED, Space, StoryPart, append_part, cleaned, has_content, nesting, shown_parts,
-        shown_text, unescaped, value_part,
+        MOST_NESTED, Space, StoryPart, append_part, append_value, cleaned, has_content, nesting,
+        shown_parts, shown_text, unescaped,
     };
     use crate::value::SurfaceValue;
 
@@ -859,7 +926,9 @@ mod tests {
     fn inline(parts: Vec<StoryPart>) -> StoryPart {
         let directive = CompiledDirective {
             inline: true,
-            ..plain_directive(DirectiveKind::Text).holding(parts)
+            ..plain_directive(DirectiveKind::Text)
+                .holding(&parts)
+                .unwrap()
         };
         StoryPart::Directive {
             directive: Arc::new(directive),
@@ -894,7 +963,7 @@ mod tests {
             bold(),
             text(b"a"),
         ] {
-            append_part(&mut parts, &part);
+            append_part(&mut parts, &part).unwrap();
         }
 
         assert_eq!(
@@ -911,12 +980,20 @@ mod tests {
 
     #[test]
     fn a_backslash_shows_the_byte_after_it_and_a_value_part_shows_what_was_written() {
-        assert_eq!(unescaped(br"a \* b"), b"a * b");
-        assert_eq!(unescaped(br"\\"), br"\");
-        assert_eq!(unescaped(br"end\"), b"end");
-        assert_eq!(unescaped("\\\u{e9}".as_bytes()), "\u{e9}".as_bytes());
-        assert_eq!(value_part(br"a\b"), text(br"a\\b"));
-        assert_eq!(shown_text(&[value_part(br"\*\")]), br"\*\");
+        assert_eq!(unescaped(br"a \* b").unwrap(), b"a * b");
+        assert_eq!(unescaped(br"\\").unwrap(), br"\");
+        assert_eq!(unescaped(br"end\").unwrap(), b"end");
+        assert_eq!(
+            unescaped("\\\u{e9}".as_bytes()).unwrap(),
+            "\u{e9}".as_bytes()
+        );
+        let value = |text: &[u8]| {
+            let mut parts = Vec::new();
+            append_value(&mut parts, text).unwrap();
+            parts
+        };
+        assert_eq!(value(br"a\b"), [text(br"a\\b")]);
+        assert_eq!(shown_text(&value(br"\*\")).unwrap().bytes(), br"\*\");
     }
 
     #[test]
@@ -932,7 +1009,7 @@ mod tests {
             },
         ];
 
-        assert_eq!(shown_text(&parts), br"a*\*(why(not))");
+        assert_eq!(shown_text(&parts).unwrap().bytes(), br"a*\*(why(not))");
     }
 
     #[test]
@@ -945,9 +1022,12 @@ mod tests {
             text(br"\"),
         ];
 
-        assert_eq!(shown_parts(&parts), [text(b"arb")]);
-        assert_eq!(shown_parts(&[text(br"\")]), []);
-        assert_eq!(shown_parts(&[bold(), text(b"a")]), [bold(), text(b"a")]);
+        assert_eq!(shown_parts(&parts).unwrap(), [text(b"arb")]);
+        assert_eq!(shown_parts(&[text(br"\")]).unwrap(), []);
+        assert_eq!(
+            shown_parts(&[bold(), text(b"a")]).unwrap(),
+            [bold(), text(b"a")]
+        );
     }
 
     #[test]
@@ -965,7 +1045,7 @@ mod tests {
     #[test]
     fn a_line_s_space_is_collapsed_across_its_parts_and_kept_in_raw_text() {
         let collapsed =
-            |parts: &[StoryPart]| cleaned(parts.to_vec(), Escapes::Kept, Space::Collapsed);
+            |parts: &[StoryPart]| cleaned(parts.to_vec(), Escapes::Kept, Space::Collapsed).unwrap();
 
         assert_eq!(collapsed(&[text(b"  a \t b  \n  c  ")]), [text(b"a b\nc")]);
         assert_eq!(
@@ -996,17 +1076,17 @@ mod tests {
             ]
         };
 
-        assert_eq!(cleaned(line(), Escapes::Kept, Space::Kept), line());
+        assert_eq!(cleaned(line(), Escapes::Kept, Space::Kept).unwrap(), line());
         assert_eq!(
-            cleaned(line(), Escapes::Read, Space::Kept),
+            cleaned(line(), Escapes::Read, Space::Kept).unwrap(),
             [text(br"a  *b\"), raw(br"\*"), inline(vec![text(b"*  c")])]
         );
         assert_eq!(
-            cleaned(line(), Escapes::Kept, Space::Collapsed),
+            cleaned(line(), Escapes::Kept, Space::Collapsed).unwrap(),
             [text(br"a \*b\\"), raw(br"\*"), inline(vec![text(br"\* c")])]
         );
         assert_eq!(
-            cleaned(line(), Escapes::Read, Space::Collapsed),
+            cleaned(line(), Escapes::Read, Space::Collapsed).unwrap(),
             [text(br"a *b\"), raw(br"\*"), inline(vec![text(b"* c")])]
         );
     }
@@ -1195,12 +1275,12 @@ mod tests {
     #[test]
     fn a_directive_s_text_keeps_no_directive_that_nests_as_deep_as_directives_may() {
         let around = plain_directive(DirectiveKind::Text);
-        let mut nested = around.holding(vec![text(b"a")]);
+        let mut nested = around.holding(&[text(b"a")]).unwrap();
         for _ in 1..MOST_NESTED {
             let inner = StoryPart::Directive {
                 directive: Arc::new(nested),
             };
-            nested = around.holding(vec![inner]);
+            nested = around.holding(&[inner]).unwrap();
         }
         let deepest = StoryPart::Directive {
             directive: Arc::new(nested),
@@ -1208,7 +1288,9 @@ mod tests {
 
         assert_eq!(nesting(&deepest), MOST_NESTED);
         assert_eq!(StoryPart::read(&deepest.plain()), Some(deepest.clone()));
-        let past = around.holding(vec![text(b"b"), deepest.clone(), text(b"c")]);
+        let past = around
+            .holding(&[text(b"b"), deepest.clone(), text(b"c")])
+            .unwrap();
         assert_eq!(past.text, Some(vec![text(b"bc")]));
 
         let mut written = map(&[("kind", string("text"))]);
