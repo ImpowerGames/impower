@@ -924,6 +924,7 @@ function makeWorld() {
         unreadable: (t?.unreadable ?? []).map(([u, code]) => `${path.join(abs, u)}: ${code}`),
       };
     },
+    measure: (p) => w.deps.scan(p),
     lockApply: async () => ({ release: () => {} }),
     runningApply: () => null,
     freeSpace: () => 26 * GB,
@@ -1732,7 +1733,8 @@ async function worldChecks(mainFn, report, wanted = () => true) {
     const r = await run(mainFn, pw, MAIN);
     for (const [t, why] of reasons) {
       const { row } = rowFor(r.out, `  ${t.branch}  `);
-      assert.ok(row.startsWith("keep") && row.endsWith(`  ${why}`), `${t.branch}: the row says more or less than '${why}': ${row}`);
+      const said = t === linked ? `${why}; size not read: it is a link, so what is in it lies somewhere else` : why;
+      assert.ok(row.startsWith("keep") && row.endsWith(`  ${said}`), `${t.branch}: the row says more or less than '${said}': ${row}`);
     }
     for (const [t, why] of reasons) {
       pw.asked.length = 0;
@@ -2305,7 +2307,7 @@ const brokenCopy = async (label, cuts) => {
   text = text.replace('"./record-folder.mjs"', () => JSON.stringify(pathToFileURL(path.join(here, "record-folder.mjs")).href));
   text = text.replace('"./run-identity.mjs"', () => JSON.stringify(pathToFileURL(path.join(here, "run-identity.mjs")).href));
   text = text.replace('"./run-limit.mjs"', () => JSON.stringify(pathToFileURL(path.join(here, "run-limit.mjs")).href));
-  text = text.replace('"./killed-removal.mjs"', () => JSON.stringify(pathToFileURL(path.join(here, "killed-removal.mjs")).href));
+  for (const name of ["killed-removal.mjs", "tree-scan.mjs", "kept-sizes.mjs"]) text = text.replace(`"./${name}"`, () => JSON.stringify(pathToFileURL(path.join(here, name)).href));
   for (const [needle, replacement] of cuts) {
     assert.ok(text.includes(needle), `the fixture was not built: the script no longer contains ${JSON.stringify(needle)}`);
     text = text.replace(needle, () => replacement);
@@ -3427,7 +3429,7 @@ try {
     git(mainRoot, "worktree", "add", "-q", "-b", "try-inner", inner, "origin/main");
     fs.writeFileSync(path.join(inner, "work.txt"), "unsaved\n");
     const r = cli(mainRoot, "--apply", "--root", mainRoot);
-    assert.match(rowOf(r.out, "77-holder"), /^kept\s+\S+\s+chore\/77-holder\s+it holds another worktree \(\S*inner\), which would go with it; remove that one first$/);
+    assert.match(rowOf(r.out, "77-holder"), /^kept\s+\S+\s+chore\/77-holder\s+[\d.]+ K?B\s+it holds another worktree \(\S*inner\), which would go with it; remove that one first$/);
     assert.equal(fs.readFileSync(path.join(inner, "work.txt"), "utf8"), "unsaved\n");
   });
 
@@ -3578,9 +3580,9 @@ try {
     const dry = cli(mainRoot);
     assert.equal(dry.status, 0, dry.out);
     assert.match(dry.out, new RegExp(`review job directories under ${jobs.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")}:`));
-    assert.match(dry.out, /^remove\s+test-dead\s+a test's scratch directory/m);
-    assert.match(dry.out, new RegExp(`^keep\\s+test-live\\s+its journal records 1 process still running \\(pid ${process.pid}\\)`, "m"));
-    assert.match(dry.out, /^keep\s+pr-5\s+the state of #5 could not be read/m);
+    assert.match(dry.out, /^remove\s+test-dead\s+[\d.]+ K?B\s+a test's scratch directory/m);
+    assert.match(dry.out, new RegExp(`^keep\\s+test-live\\s+[\\d.]+ K?B\\s+its journal records 1 process still running \\(pid ${process.pid}\\)`, "m"));
+    assert.match(dry.out, /^keep\s+pr-5\s+[\d.]+ K?B\s+the state of #5 could not be read/m);
     assert.ok(fs.existsSync(deadJob), "the dry run removed a job directory");
     const applied = cli(mainRoot, "--apply", "--root", mainRoot);
     assert.match(applied.out, /^removed\s+test-dead\s+.*2 links unlinked first, targets untouched/m);
@@ -3908,6 +3910,7 @@ await check("a merged review job whose recorded pid was recycled is removed; one
     exec: (cmd, args) => (ghCalls.push(asked(args)), cmd === "git" ? { status: 0, out: `worktree ${mainRoot}\nHEAD fixture\nbranch refs/heads/main`, err: "" } : cmd === "gh" && states[asked(args)] ? { status: 0, out: states[asked(args)], err: "" } : { status: 1, out: "", err: "not found" }),
     listDirs: liveDepsListDirs,
     isLink: liveDeps.isLink,
+    measure: liveDeps.measure,
     exists: (p) => fs.existsSync(p),
     pid: () => 1,
     pidAlive: (pid) => pid === LIVE,
@@ -3916,18 +3919,18 @@ await check("a merged review job whose recorded pid was recycled is removed; one
   const ctx = { mainRoot, processes: { ok: true, list: [] } };
   const decisionOf = (name) => lines.find((l) => l.split(/\s+/)[1] === name) ?? `(no row for ${name})`;
   try {
-    await check("the job dry run lists each job directory with its reason and removes nothing", () => {
-      const result = cleanJobs(ctx, deps, false, (r) => recorded.push(r));
+    await check("the job dry run lists each job directory with its reason and removes nothing", async () => {
+      const result = await cleanJobs(ctx, deps, false, (r) => recorded.push(r));
       assert.equal(result.failed, 0);
-      assert.match(decisionOf("pr-10"), /^remove\s+pr-10\s+PR #10 is closed and no process its journals record is running/);
-      assert.match(decisionOf("pr-11"), /^keep\s+pr-11\s+PR #11 is open/);
-      assert.match(decisionOf("pr-12"), new RegExp(`^keep\\s+pr-12\\s+its journal records 1 process still running \\(pid ${LIVE}\\)`));
+      assert.match(decisionOf("pr-10"), /^remove\s+pr-10\s+[\d.]+ K?B\s+PR #10 is closed and no process its journals record is running/);
+      assert.match(decisionOf("pr-11"), /^keep\s+pr-11\s+[\d.]+ K?B\s+PR #11 is open/);
+      assert.match(decisionOf("pr-12"), new RegExp(`^keep\\s+pr-12\\s+[\\d.]+ K?B\\s+its journal records 1 process still running \\(pid ${LIVE}\\)`));
       assert.match(decisionOf("pr-13"), /^remove\s+pr-13/);
-      assert.match(decisionOf("pr-14"), /^keep\s+pr-14\s+the journal round-1.journal\.jsonl could not be read in full/);
-      assert.match(decisionOf("notes"), /^keep\s+notes\s+not a pr-<N> or test-\* job directory/);
-      assert.match(decisionOf("test-cross-provider-dead"), /^remove\s+test-cross-provider-dead\s+a test's scratch directory, and no process its journals record is running/);
-      assert.match(decisionOf("test-cross-provider-live"), new RegExp(`^keep\\s+test-cross-provider-live\\s+its journal records 1 process still running \\(pid ${LIVE}\\)`));
-      assert.match(decisionOf("test-cross-provider-bare"), /^keep\s+test-cross-provider-bare\s+a test directory with no journal naming its process/);
+      assert.match(decisionOf("pr-14"), /^keep\s+pr-14\s+[\d.]+ K?B\s+the journal round-1.journal\.jsonl could not be read in full/);
+      assert.match(decisionOf("notes"), /^keep\s+notes\s+[\d.]+ K?B\s+not a pr-<N> or test-\* job directory/);
+      assert.match(decisionOf("test-cross-provider-dead"), /^remove\s+test-cross-provider-dead\s+[\d.]+ K?B\s+a test's scratch directory, and no process its journals record is running/);
+      assert.match(decisionOf("test-cross-provider-live"), new RegExp(`^keep\\s+test-cross-provider-live\\s+[\\d.]+ K?B\\s+its journal records 1 process still running \\(pid ${LIVE}\\)`));
+      assert.match(decisionOf("test-cross-provider-bare"), /^keep\s+test-cross-provider-bare\s+[\d.]+ K?B\s+a test directory with no journal naming its process/);
       assert.deepEqual([...new Set(ghCalls.filter(Boolean))].sort(), ["10", "11", "12", "13", "14"], "only pr-<N> directories are looked up on GitHub");
       for (const name of ["pr-10", "pr-11", "pr-12", "pr-13", "pr-14", "notes", "test-cross-provider-dead", "test-cross-provider-live", "test-cross-provider-bare"]) assert.ok(fs.existsSync(path.join(root, name)), `the dry run removed ${name}`);
       assert.equal(recorded.length, 0, "the dry run recorded a row");
@@ -3950,9 +3953,9 @@ await check("a merged review job whose recorded pid was recycled is removed; one
       assert.match(odd.reason, /^the state of #10 could not be read \(unexpected output "MERGED"\)/);
     });
 
-    await check("the job apply run removes only the removable directories, and a junction's target survives", () => {
+    await check("the job apply run removes only the removable directories, and a junction's target survives", async () => {
       lines.length = 0;
-      const result = cleanJobs(ctx, deps, true, (r) => recorded.push(r));
+      const result = await cleanJobs(ctx, deps, true, (r) => recorded.push(r));
       assert.equal(result.failed, 0, lines.join("\n"));
       assert.match(decisionOf("pr-10"), /^removed/);
       assert.match(decisionOf("pr-13"), /^removed\s+pr-13\s.*2 links unlinked first, targets untouched/);
@@ -4722,7 +4725,7 @@ await check("a merged review job whose recorded pid was recycled is removed; one
       assert.match(rowFor(r.out, "orphan"), reach);
       assert.match(rowFor(r.out, "wtref"), reach);
       assert.match(rowFor(r.out, "ahead"), /^keep\s.*its commit is not known to be on origin\/main/);
-      assert.match(rowFor(r.out, "bench"), /^keep\s+other-disk.bench\s+\(detached\)\s+outside .*impower\.worktrees and detached, so whose it is cannot be told; `--apply --root <main> --remove <path>` removes it by name, unless a link or a repository inside it stops that$/);
+      assert.match(rowFor(r.out, "bench"), /^keep\s+other-disk.bench\s+\(detached\)\s+[\d.]+ K?B\s+outside .*impower\.worktrees and detached, so whose it is cannot be told; `--apply --root <main> --remove <path>` removes it by name, unless a link or a repository inside it stops that$/);
     });
 
     await check("--apply removes that worktree without a branch to delete, and leaves every kept one on disk and registered", () => {
@@ -4924,7 +4927,7 @@ await check("parseProcesses reads 6-column Windows start ticks and classifyJob u
   assert.equal(startCalls, 1);
 });
 
-await check("cleanJobs shares one registeredWorktrees read during dry-run classification and refreshes on --apply", () => {
+await check("cleanJobs shares one registeredWorktrees read during dry-run classification and refreshes on --apply", async () => {
   const tmp = fs.realpathSync.native(fs.mkdtempSync(path.join(process.env.IMPOWER_SYSTEM_TMPDIR || os.tmpdir(), "clean-worktrees-inv-")));
   try {
     const mRoot = path.join(tmp, "impower");
@@ -4952,11 +4955,11 @@ await check("cleanJobs shares one registeredWorktrees read during dry-run classi
       },
     };
     const ctx = { mainRoot: mRoot, processes: { ok: true, list: [] } };
-    const dry = cleanJobs(ctx, deps, false, () => {});
+    const dry = await cleanJobs(ctx, deps, false, () => {});
     assert.equal(dry.rows.length, 3);
     assert.equal(worktreeListCalls, 1, "dry-run cleanJobs should run git worktree list once for all job directories");
     worktreeListCalls = 0;
-    const applied = cleanJobs(ctx, deps, true, () => {});
+    const applied = await cleanJobs(ctx, deps, true, () => {});
     assert.equal(applied.rows.filter((r) => r.decision === "removed").length, 3);
     assert.ok(worktreeListCalls > 3, "--apply should refresh registeredWorktrees inside each removal guard");
   } finally {
