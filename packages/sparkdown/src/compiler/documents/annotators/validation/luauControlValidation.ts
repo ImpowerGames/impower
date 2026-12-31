@@ -119,13 +119,19 @@ function clauseHasValue(clause: SyntaxNode, read: (from: number, to: number) => 
   return !!part && !isLineContinuation(part) && isValue(part, read);
 }
 
+function edgeKeyword(clause: SyntaxNode, edge: "begin" | "end", names: typeof LUAU_ELSE_KEYWORD): SyntaxNode | null {
+  const part = findExplicitChild(clause, `${clause.name}_${edge}`);
+  return part && firstDescendant(part, names);
+}
+
 function* ifExpressionParts(content: SyntaxNode | null): Generator<SyntaxNode | null> {
   for (let c = content?.firstChild; c; c = c.nextSibling) {
     if (!isExplicitRuleName(c.name, "LuauTernaryElseifClause")) {
       yield c;
+      if (isExplicitRuleName(c.name, "LuauThenExpression")) yield edgeKeyword(c, "end", LUAU_ELSEIF_KEYWORD);
       continue;
     }
-    yield firstDescendant(c, LUAU_ELSEIF_KEYWORD);
+    yield edgeKeyword(c, "begin", LUAU_ELSEIF_KEYWORD);
     for (let part = findExplicitChild(c, `${c.name}_content`)?.firstChild; part; part = part.nextSibling) {
       yield part;
     }
@@ -153,8 +159,7 @@ function missingIfExpressionPart(
     if (isExplicitRuleName(c.name, "LuauTernaryExpressionCondition")) {
       if (expecting !== "condition") return missing();
       if (!clauseHasValue(c, read)) return { message: IF_EXPRESSION_WITHOUT_VALUE, at };
-      const end = findExplicitChild(c, `${c.name}_end`);
-      const gluedThen = end && firstDescendant(end, LUAU_THEN_KEYWORD);
+      const gluedThen = edgeKeyword(c, "end", LUAU_THEN_KEYWORD);
       if (gluedThen) at = gluedThen;
       expecting = gluedThen ? "then value" : "then";
     } else if (isExplicitRuleName(c.name, "LuauThenExpression")) {
@@ -162,6 +167,7 @@ function missingIfExpressionPart(
       if (!clauseHasValue(c, read)) {
         return { message: IF_EXPRESSION_WITHOUT_VALUE, at: firstDescendant(c, LUAU_THEN_KEYWORD) ?? at };
       }
+      at = edgeKeyword(c, "end", LUAU_ELSE_KEYWORD) ?? at;
       expecting = "else";
     } else if (c.name === "LuauElseifKeyword") {
       if (expecting !== "else") return missing();

@@ -62,7 +62,7 @@ describe("a `store` set to `...`", () => {
   test.each<[string, string, string, string]>([
     ["in a function that takes `...`", "function f(...)\n  store a = ...\n  return 0\nend\n", "1:12-1:15", "1:2-1:15"],
     ["in a function that takes none", "function f()\n  store a = ...\n  return 0\nend\n", "1:12-1:15", "1:2-1:15"],
-    ["with a type", "function f(...)\n  store a = ... :: number\n  return a\nend\n", "1:12-1:15", "1:2-1:15"],
+    ["with a type", "function f(...)\n  store a = ... :: number\n  return a\nend\n", "1:12-1:15", "1:2-1:25"],
     ["in a table in a function that takes none", "function f()\n  store a = {...}\n  return a\nend\n", "1:13-1:16", "1:2-1:17"],
   ])("%s gives one error on the `...`", (_name, source, range, store) => {
     expect(reports(source)).toHaveLength(2);

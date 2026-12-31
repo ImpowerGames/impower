@@ -242,6 +242,29 @@ variables:
     - until
     - in
 
+  LUAU_ELSE_CLAUSE_WORD:
+    - else
+    - elseif
+
+  LUAU_TERNARY_CLAUSE_WORD:
+    - then
+    - '{{LUAU_ELSE_CLAUSE_WORD}}'
+
+  # lookaround: as `LUAU_VALUE_COMMENT_BEFORE_STATEMENT`. A clause keyword ends in a name's letters too, and the comment after one stands before the clause's own value, which `LuauComment` reads.
+  LUAU_COMMENT_AFTER_CLAUSE_VALUE: (?!\G)(?<!{{LUAU_NAME_START_BEHIND}}{{LUAU_TERNARY_CLAUSE_WORD}}{{WS}}*){{LUAU_VALUE_COMMENT_BEFORE_STATEMENT}}
+
+  # lookaround: `LuauThenExpression`'s end takes the whitespace before the `else` or `elseif` that goes on with the expression, and a keyword glued to its value. So whitespace that `LuauTernaryExpression` meets itself follows its else value, and a word after it, or glued to that value, belongs to the rules around the expression: a statement's own rule, or the `if` block or header that holds it. Only the text behind tells the else value from a clause keyword that waits for its own.
+  LUAU_WORD_AFTER_TERNARY:
+    - (?<!{{LUAU_NAME_START_BEHIND}}{{LUAU_TERNARY_CLAUSE_WORD}}){{WS}}+{{LUAU_STATEMENT_CODE_START}}
+    - '{{LUAU_STATEMENT_GLUED_TO_VALUE}}'
+    - '{{LUAU_COMMENT_AFTER_CLAUSE_VALUE}}'
+
+  # lookaround: as `AFTER_LUAU_GLUED_THEN`, for the keyword that `LuauThenExpression`'s end takes after its value.
+  AFTER_LUAU_GLUED_ELSE: (?<=else)(?<={{LUAU_GLUEABLE_OPERAND_END}}else)(?<!{{LUAU_LINE_COMMENT_BEHIND}})
+
+  # lookaround: as `AFTER_LUAU_GLUED_ELSE`.
+  AFTER_LUAU_GLUED_ELSEIF: (?<=elseif)(?<={{LUAU_GLUEABLE_OPERAND_END}}elseif)(?<!{{LUAU_LINE_COMMENT_BEHIND}})
+
   LUAU_LENGTH_OPERATOR: '[#]'
 
   LUAU_WORD_ARGUMENT_BEHIND: '{{LUAU_NAME_START_BEHIND}}{{LUAU_ALTERNATOR_WORDS_BEHIND}}{{WS}}*({{LUAU_BARE_ARGUMENT_BEHIND}}{{WS}}*)*{{LUAU_BARE_ARGUMENT_BEHIND}}'
@@ -364,7 +387,7 @@ repository:
   LuauExpressionDeclarations:
     patterns: [
       LuauShebang, LuauLayout, LuauComponent, LuauDefine, LuauFunctionDefinition, LuauVariableDefinition,
-      LuauFunctionTypeDeclaration, LuauDataTypeDeclaration, LuauGotoStatement, LuauLabel
+      LuauGotoStatement, LuauLabel
     ]
 
   LuauFunctionBody:
@@ -426,6 +449,7 @@ repository:
       - '{{LUAU_VALUE_COMMENT_BEFORE_STATEMENT}}'
       - '{{LUAU_AT_LATER_LINE_TOKEN}}'
       - '{{LUAU_STATEMENT_AFTER_TYPE}}'
+      - '{{LUAU_STATEMENT_GLUED_TO_VALUE}}'
     stopBefore:
       - '{{BEAT}}'
       - ^
@@ -433,8 +457,11 @@ repository:
       - '[,;)\]}]'
       - '{{LUAU_GLUED_KEYWORD}}'
 
+  # lookaround: `LuauThenExpression`'s end took an `elseif` glued to its value.
   LuauTernaryElseifClause:
-    begin: '{{#LuauElseifKeyword}}'
+    begin:
+      - '{{#LuauElseifKeyword}}'
+      - '{{AFTER_LUAU_GLUED_ELSEIF}}'
     patterns: [LuauTernaryExpressionCondition]
     applyEndPatternLast: true
     stopBefore: '{{LUAU_LINE_END_OR_CHARACTER}}'
@@ -458,7 +485,7 @@ repository:
   LuauTernaryExpression:
     begin: '{{LUAU_SHARED_TERNARY_CONTEXT}}{{#OptionalWhitespace}}{{#LuauIfKeyword}}{{#OptionalWhitespace}}'
     patterns: [
-      LuauTernaryExpressionCondition, LuauThenExpression, LuauElseExpression, LuauExpression, LuauTernaryElseifClause,
+      LuauTernaryExpressionCondition, LuauThenExpression, LuauElseExpression, LuauTernaryElseifClause, LuauExpression,
       LuauTernaryKeyword, LuauCommaSeparator, RequiredWhitespace, Newline
     ]
     # lookaround: the statement's own rule reads a line that begins one, as LuauThenExpression says.
@@ -480,12 +507,12 @@ repository:
     # whose value it is (`match if c then "a" else "b" | a => A. end`).
     stopBefore:
       - '{{BEAT}}'
-      - (?!{{AFTER_LUAU_THEN}})$
+      - (?!{{AFTER_LUAU_THEN}})(?!{{AFTER_LUAU_GLUED_ELSE}})$
       - '{{WS}}*[|]'
       - '{{WS}}*{{LUAU_SHARED_WRITTEN_BLOCK_CLOSER_KEYWORDS}}{{LUAU_NAME_END}}'
       - ^{{LUAU_SHARED_TERNARY_NEXT_LINE_GUARD}}
-      - '[)}\],;]'
-      - '{{LUAU_SHARED_NOT_ELSEIF}}{{WS}}+{{LUAU_SHARED_CONDITION_CLOSER_KEYWORDS}}{{LUAU_NAME_END}}'
+      - '{{WS}}*[)}\],;]'
+      - '{{LUAU_WORD_AFTER_TERNARY}}'
       - '{{AFTER_LUAU_GLUEABLE_OPERAND}}{{LUAU_SHARED_CONDITION_CLOSER_KEYWORDS}}{{LUAU_NAME_END}}'
       - '{{LUAU_COLON_BEFORE_HEADER_END}}'
       - '{{LUAU_COLON_BEFORE_LONG_COMMENT}}'
@@ -510,9 +537,11 @@ repository:
 
   # lookaround: LuauConcatOperation reads two dots, and LuauPropertyAccessor and LuauNumber one.
   LuauUnitKeywords:
+    match: (?<#LuauUnitMark>(?<!\.)[.][.][.](?!\.)){{LUAU_VALUE_OPERATOR_AHEAD}}
+
+  LuauUnitMark:
     tag: variableName
     name: variable.other.readwrite.unit.luau
-    match: (?<!\.)[.][.][.](?!\.)
 
   # lookaround: LuauAccessPath begins on the same `image.`, so no order, split or parent `end:` separates the two. It keeps a `:` whose call arguments start on its line, and a word that goes on past an option stops the match from backing off to a part of what is written. A `:` or `.` after the last option is this rule's own only where the value ends, since LuauTypeCastOperation, LuauConcatOperation and LuauTypeAnnotationOperation read the others.
   LuauPictureReference:
@@ -532,7 +561,9 @@ repository:
   LuauAccessPath:
     begin: (?!{{BEAT}})(?={{LUAU_SHARED_PATH_KEYWORD_GUARD}}{{LUAU_IDENTIFIER}})
     patterns: [LuauComment, LuauAccessPart]
-    end: (?={{LUAU_PATH_END}}){{LUAU_VALUE_OPERATOR_AHEAD}}
+    end:
+      - (?!\G){{LUAU_STATEMENT_GLUED_TO_VALUE}}
+      - (?={{LUAU_PATH_END}}){{LUAU_VALUE_OPERATOR_AHEAD}}
     stopBefore: '{{BEAT}}'
 
   LuauAccessPart:
