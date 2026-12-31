@@ -1,13 +1,17 @@
 sparkdown [0..173]
  ├─ LuauComponent [0..113]
  │   ├─ LuauComponent_begin [0..18]
- │   │   ├─ LuauComponent_begin_c1 [0..8]
- │   │   │   ├─ LuauAmendKeyword [0..7]: "replace"
+ │   │   ├─ LuauComponent_begin_c1 0
+ │   │   │   └─ OptionalWhitespace 0
+ │   │   ├─ LuauComponent_begin_c2 [0..7]
+ │   │   │   └─ LuauAmendKeyword [0..7]: "replace"
+ │   │   ├─ LuauComponent_begin_c3 [7..8]
  │   │   │   └─ OptionalWhitespace [7..8]: " "
- │   │   ├─ LuauComponent_begin_c2 [8..17]
+ │   │   ├─ LuauComponent_begin_c4 [8..17]
  │   │   │   └─ LuauComponentKeyword [8..17]: "component"
- │   │   └─ LuauComponent_begin_c3 [17..18]
- │   │       └─ OptionalWhitespace [17..18]: " "
+ │   │   ├─ LuauComponent_begin_c5 [17..18]
+ │   │   │   └─ OptionalWhitespace [17..18]: " "
+ │   │   └─ LuauComponent_begin_c6 18
  │   ├─ LuauComponent_content [18..113]
  │   │   ├─ LuauComponentNameAndInheritance [18..47]
  │   │   │   ├─ LuauComponentNameAndInheritance_begin [18..22]
@@ -130,10 +134,13 @@ sparkdown [0..173]
  │   ├─ LuauComponent_begin [115..125]
  │   │   ├─ LuauComponent_begin_c1 115
  │   │   │   └─ OptionalWhitespace 115
- │   │   ├─ LuauComponent_begin_c2 [115..124]
+ │   │   ├─ LuauComponent_begin_c2 115
+ │   │   ├─ LuauComponent_begin_c3 115
+ │   │   ├─ LuauComponent_begin_c4 [115..124]
  │   │   │   └─ LuauComponentKeyword [115..124]: "component"
- │   │   └─ LuauComponent_begin_c3 [124..125]
- │   │       └─ OptionalWhitespace [124..125]: " "
+ │   │   ├─ LuauComponent_begin_c5 [124..125]
+ │   │   │   └─ OptionalWhitespace [124..125]: " "
+ │   │   └─ LuauComponent_begin_c6 125
  │   ├─ LuauComponent_content [125..151]
  │   │   ├─ LuauComponentNameAndInheritance [125..137]
  │   │   │   ├─ LuauComponentNameAndInheritance_begin [125..129]
@@ -181,10 +188,13 @@ sparkdown [0..173]
  │   ├─ LuauComponent_begin [153..163]
  │   │   ├─ LuauComponent_begin_c1 153
  │   │   │   └─ OptionalWhitespace 153
- │   │   ├─ LuauComponent_begin_c2 [153..162]
+ │   │   ├─ LuauComponent_begin_c2 153
+ │   │   ├─ LuauComponent_begin_c3 153
+ │   │   ├─ LuauComponent_begin_c4 [153..162]
  │   │   │   └─ LuauComponentKeyword [153..162]: "component"
- │   │   └─ LuauComponent_begin_c3 [162..163]
- │   │       └─ OptionalWhitespace [162..163]: " "
+ │   │   ├─ LuauComponent_begin_c5 [162..163]
+ │   │   │   └─ OptionalWhitespace [162..163]: " "
+ │   │   └─ LuauComponent_begin_c6 163
  │   ├─ LuauComponent_content [163..172]
  │   │   ├─ LuauComponentNameAndInheritance [163..170]
  │   │   │   ├─ LuauComponentNameAndInheritance_begin [163..169]

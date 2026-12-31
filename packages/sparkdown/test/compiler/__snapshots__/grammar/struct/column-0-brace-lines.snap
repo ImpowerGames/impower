@@ -343,10 +343,13 @@ sparkdown [0..183]
  │   ├─ LuauLayout_begin [164..171]
  │   │   ├─ LuauLayout_begin_c1 164
  │   │   │   └─ OptionalWhitespace 164
- │   │   ├─ LuauLayout_begin_c2 [164..170]
+ │   │   ├─ LuauLayout_begin_c2 164
+ │   │   ├─ LuauLayout_begin_c3 164
+ │   │   ├─ LuauLayout_begin_c4 [164..170]
  │   │   │   └─ LuauLayoutKeyword [164..170]: "layout"
- │   │   └─ LuauLayout_begin_c3 [170..171]
- │   │       └─ OptionalWhitespace [170..171]: " "
+ │   │   ├─ LuauLayout_begin_c5 [170..171]
+ │   │   │   └─ OptionalWhitespace [170..171]: " "
+ │   │   └─ LuauLayout_begin_c6 171
  │   ├─ LuauLayout_content [171..182]
  │   │   ├─ LuauLayoutNameHeader [171..175]
  │   │   │   ├─ LuauLayoutNameHeader_begin [171..174]

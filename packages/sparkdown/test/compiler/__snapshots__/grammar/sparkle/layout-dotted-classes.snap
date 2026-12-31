@@ -1,13 +1,17 @@
 sparkdown [0..333]
  ├─ LuauLayout [0..181]
  │   ├─ LuauLayout_begin [0..15]
- │   │   ├─ LuauLayout_begin_c1 [0..8]
- │   │   │   ├─ LuauAmendKeyword [0..7]: "replace"
+ │   │   ├─ LuauLayout_begin_c1 0
+ │   │   │   └─ OptionalWhitespace 0
+ │   │   ├─ LuauLayout_begin_c2 [0..7]
+ │   │   │   └─ LuauAmendKeyword [0..7]: "replace"
+ │   │   ├─ LuauLayout_begin_c3 [7..8]
  │   │   │   └─ OptionalWhitespace [7..8]: " "
- │   │   ├─ LuauLayout_begin_c2 [8..14]
+ │   │   ├─ LuauLayout_begin_c4 [8..14]
  │   │   │   └─ LuauLayoutKeyword [8..14]: "layout"
- │   │   └─ LuauLayout_begin_c3 [14..15]
- │   │       └─ OptionalWhitespace [14..15]: " "
+ │   │   ├─ LuauLayout_begin_c5 [14..15]
+ │   │   │   └─ OptionalWhitespace [14..15]: " "
+ │   │   └─ LuauLayout_begin_c6 15
  │   ├─ LuauLayout_content [15..181]
  │   │   ├─ LuauLayoutNameHeader [15..20]
  │   │   │   ├─ LuauLayoutNameHeader_begin [15..19]
@@ -124,9 +128,9 @@ sparkdown [0..333]
  │   │       │   │   │       │   │   │               │   └─ EventAttributeOperator [114..115]: "@"
  │   │       │   │   │       │   │   │               ├─ LuauSparkleEventAttribute_c2 [115..120]
  │   │       │   │   │       │   │   │               │   └─ EventAttributeName [115..120]: "click"
- │   │       │   │   │       │   │   │               ├─ LuauSparkleEventAttribute_c4 [120..121]
+ │   │       │   │   │       │   │   │               ├─ LuauSparkleEventAttribute_c3 [120..121]
  │   │       │   │   │       │   │   │               │   └─ EqualOperator [120..121]: "="
- │   │       │   │   │       │   │   │               └─ LuauSparkleEventAttribute_c6 [121..125]
+ │   │       │   │   │       │   │   │               └─ LuauSparkleEventAttribute_c4 [121..125]
  │   │       │   │   │       │   │   │                   └─ LuauSparkleEventHandler [121..125]
  │   │       │   │   │       │   │   │                       └─ LuauSparkleEventHandler_c1 [121..125]
  │   │       │   │   │       │   │   │                           └─ LuauSparkleEventHandlerName [121..125]: "save"
@@ -151,9 +155,9 @@ sparkdown [0..333]
  │   │       │   │   │       │   │   │   │           │   └─ StyleAttributeOperator [138..139]: "#"
  │   │       │   │   │       │   │   │   │           ├─ LuauSparklePropAttribute_c2 [139..142]
  │   │       │   │   │       │   │   │   │           │   └─ StyleAttributeName [139..142]: "gap"
- │   │       │   │   │       │   │   │   │           ├─ LuauSparklePropAttribute_c4 [142..143]
+ │   │       │   │   │       │   │   │   │           ├─ LuauSparklePropAttribute_c3 [142..143]
  │   │       │   │   │       │   │   │   │           │   └─ EqualOperator [142..143]: "="
- │   │       │   │   │       │   │   │   │           └─ LuauSparklePropAttribute_c6 [143..145]
+ │   │       │   │   │       │   │   │   │           └─ LuauSparklePropAttribute_c4 [143..145]
  │   │       │   │   │       │   │   │   │               └─ InlinePropLiteralValue [143..145]
  │   │       │   │   │       │   │   │   │                   └─ InlinePropLiteralValue_c1 [143..145]
  │   │       │   │   │       │   │   │   │                       └─ InlinePropNumericValue [143..145]: "12"

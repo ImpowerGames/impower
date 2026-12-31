@@ -34,7 +34,7 @@ const compiled = (marked: string) => compileProject(marked.replace("@0", ""));
 
 const grammarNames = () => {
   const { match } = GRAMMAR_DEFINITION.repository.BuiltinComponentName;
-  return /\(([a-z0-9_|]+)\)/.exec(match)![1]!.split("|");
+  return /\(\?:([a-z0-9_]+(?:\|[a-z0-9_]+)+)\)/.exec(match)![1]!.split("|");
 };
 
 describe("completion of the builtin elements", () => {

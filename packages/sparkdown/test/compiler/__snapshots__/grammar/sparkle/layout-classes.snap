@@ -1,13 +1,17 @@
 sparkdown [0..169]
  ├─ LuauLayout [0..168]
  │   ├─ LuauLayout_begin [0..15]
- │   │   ├─ LuauLayout_begin_c1 [0..8]
- │   │   │   ├─ LuauAmendKeyword [0..7]: "replace"
+ │   │   ├─ LuauLayout_begin_c1 0
+ │   │   │   └─ OptionalWhitespace 0
+ │   │   ├─ LuauLayout_begin_c2 [0..7]
+ │   │   │   └─ LuauAmendKeyword [0..7]: "replace"
+ │   │   ├─ LuauLayout_begin_c3 [7..8]
  │   │   │   └─ OptionalWhitespace [7..8]: " "
- │   │   ├─ LuauLayout_begin_c2 [8..14]
+ │   │   ├─ LuauLayout_begin_c4 [8..14]
  │   │   │   └─ LuauLayoutKeyword [8..14]: "layout"
- │   │   └─ LuauLayout_begin_c3 [14..15]
- │   │       └─ OptionalWhitespace [14..15]: " "
+ │   │   ├─ LuauLayout_begin_c5 [14..15]
+ │   │   │   └─ OptionalWhitespace [14..15]: " "
+ │   │   └─ LuauLayout_begin_c6 15
  │   ├─ LuauLayout_content [15..168]
  │   │   ├─ LuauLayoutNameHeader [15..20]
  │   │   │   ├─ LuauLayoutNameHeader_begin [15..19]
@@ -116,9 +120,9 @@ sparkdown [0..169]
  │   │       │   │   │       │   │   │               │   └─ EventAttributeOperator [102..103]: "@"
  │   │       │   │   │       │   │   │               ├─ LuauSparkleEventAttribute_c2 [103..108]
  │   │       │   │   │       │   │   │               │   └─ EventAttributeName [103..108]: "click"
- │   │       │   │   │       │   │   │               ├─ LuauSparkleEventAttribute_c4 [108..109]
+ │   │       │   │   │       │   │   │               ├─ LuauSparkleEventAttribute_c3 [108..109]
  │   │       │   │   │       │   │   │               │   └─ EqualOperator [108..109]: "="
- │   │       │   │   │       │   │   │               └─ LuauSparkleEventAttribute_c6 [109..117]
+ │   │       │   │   │       │   │   │               └─ LuauSparkleEventAttribute_c4 [109..117]
  │   │       │   │   │       │   │   │                   └─ LuauSparkleEventHandler [109..117]
  │   │       │   │   │       │   │   │                       └─ LuauSparkleEventHandler_c1 [109..117]
  │   │       │   │   │       │   │   │                           └─ LuauSparkleEventHandlerName [109..117]: "use_item"

@@ -1,13 +1,17 @@
 sparkdown [0..108]
  ├─ LuauLayout [0..107]
  │   ├─ LuauLayout_begin [0..15]
- │   │   ├─ LuauLayout_begin_c1 [0..8]
- │   │   │   ├─ LuauAmendKeyword [0..7]: "replace"
+ │   │   ├─ LuauLayout_begin_c1 0
+ │   │   │   └─ OptionalWhitespace 0
+ │   │   ├─ LuauLayout_begin_c2 [0..7]
+ │   │   │   └─ LuauAmendKeyword [0..7]: "replace"
+ │   │   ├─ LuauLayout_begin_c3 [7..8]
  │   │   │   └─ OptionalWhitespace [7..8]: " "
- │   │   ├─ LuauLayout_begin_c2 [8..14]
+ │   │   ├─ LuauLayout_begin_c4 [8..14]
  │   │   │   └─ LuauLayoutKeyword [8..14]: "layout"
- │   │   └─ LuauLayout_begin_c3 [14..15]
- │   │       └─ OptionalWhitespace [14..15]: " "
+ │   │   ├─ LuauLayout_begin_c5 [14..15]
+ │   │   │   └─ OptionalWhitespace [14..15]: " "
+ │   │   └─ LuauLayout_begin_c6 15
  │   ├─ LuauLayout_content [15..107]
  │   │   ├─ LuauLayoutNameHeader [15..20]
  │   │   │   ├─ LuauLayoutNameHeader_begin [15..19]
@@ -36,9 +40,9 @@ sparkdown [0..108]
  │   │       │   │   │           │   │   └─ StyleAttributeOperator [31..32]: "#"
  │   │       │   │   │           │   ├─ LuauSparklePropAttribute_c2 [32..35]
  │   │       │   │   │           │   │   └─ StyleAttributeName [32..35]: "gap"
- │   │       │   │   │           │   ├─ LuauSparklePropAttribute_c4 [35..36]
+ │   │       │   │   │           │   ├─ LuauSparklePropAttribute_c3 [35..36]
  │   │       │   │   │           │   │   └─ EqualOperator [35..36]: "="
- │   │       │   │   │           │   └─ LuauSparklePropAttribute_c6 [36..40]
+ │   │       │   │   │           │   └─ LuauSparklePropAttribute_c4 [36..40]
  │   │       │   │   │           │       └─ InlinePropLiteralValue [36..40]
  │   │       │   │   │           │           └─ InlinePropLiteralValue_c1 [36..40]
  │   │       │   │   │           │               └─ InlinePropNumericValue [36..40]: "-1.5"
@@ -48,9 +52,9 @@ sparkdown [0..108]
  │   │       │   │   │           │   │   └─ StyleAttributeOperator [41..42]: "#"
  │   │       │   │   │           │   ├─ LuauSparklePropAttribute_c2 [42..49]
  │   │       │   │   │           │   │   └─ StyleAttributeName [42..49]: "enabled"
- │   │       │   │   │           │   ├─ LuauSparklePropAttribute_c4 [49..50]
+ │   │       │   │   │           │   ├─ LuauSparklePropAttribute_c3 [49..50]
  │   │       │   │   │           │   │   └─ EqualOperator [49..50]: "="
- │   │       │   │   │           │   └─ LuauSparklePropAttribute_c6 [50..54]
+ │   │       │   │   │           │   └─ LuauSparklePropAttribute_c4 [50..54]
  │   │       │   │   │           │       └─ InlinePropLiteralValue [50..54]
  │   │       │   │   │           │           └─ InlinePropLiteralValue_c1 [50..54]
  │   │       │   │   │           │               └─ InlinePropBooleanValue [50..54]: "true"
@@ -60,9 +64,9 @@ sparkdown [0..108]
  │   │       │   │   │           │   │   └─ StyleAttributeOperator [55..56]: "#"
  │   │       │   │   │           │   ├─ LuauSparklePropAttribute_c2 [56..62]
  │   │       │   │   │           │   │   └─ StyleAttributeName [56..62]: "hidden"
- │   │       │   │   │           │   ├─ LuauSparklePropAttribute_c4 [62..63]
+ │   │       │   │   │           │   ├─ LuauSparklePropAttribute_c3 [62..63]
  │   │       │   │   │           │   │   └─ EqualOperator [62..63]: "="
- │   │       │   │   │           │   └─ LuauSparklePropAttribute_c6 [63..68]
+ │   │       │   │   │           │   └─ LuauSparklePropAttribute_c4 [63..68]
  │   │       │   │   │           │       └─ InlinePropLiteralValue [63..68]
  │   │       │   │   │           │           └─ InlinePropLiteralValue_c1 [63..68]
  │   │       │   │   │           │               └─ InlinePropBooleanValue [63..68]: "false"
@@ -72,9 +76,9 @@ sparkdown [0..108]
  │   │       │   │   │           │   │   └─ StyleAttributeOperator [69..70]: "#"
  │   │       │   │   │           │   ├─ LuauSparklePropAttribute_c2 [70..75]
  │   │       │   │   │           │   │   └─ StyleAttributeName [70..75]: "width"
- │   │       │   │   │           │   ├─ LuauSparklePropAttribute_c4 [75..76]
+ │   │       │   │   │           │   ├─ LuauSparklePropAttribute_c3 [75..76]
  │   │       │   │   │           │   │   └─ EqualOperator [75..76]: "="
- │   │       │   │   │           │   └─ LuauSparklePropAttribute_c6 [76..80]
+ │   │       │   │   │           │   └─ LuauSparklePropAttribute_c4 [76..80]
  │   │       │   │   │           │       └─ InlinePropLiteralValue [76..80]
  │   │       │   │   │           │           └─ InlinePropLiteralValue_c1 [76..80]
  │   │       │   │   │           │               └─ InlinePropWordValue [76..80]
@@ -86,9 +90,9 @@ sparkdown [0..108]
  │   │       │   │   │           │   │   └─ StyleAttributeOperator [81..82]: "#"
  │   │       │   │   │           │   ├─ LuauSparklePropAttribute_c2 [82..87]
  │   │       │   │   │           │   │   └─ StyleAttributeName [82..87]: "label"
- │   │       │   │   │           │   ├─ LuauSparklePropAttribute_c4 [87..88]
+ │   │       │   │   │           │   ├─ LuauSparklePropAttribute_c3 [87..88]
  │   │       │   │   │           │   │   └─ EqualOperator [87..88]: "="
- │   │       │   │   │           │   └─ LuauSparklePropAttribute_c6 [88..95]
+ │   │       │   │   │           │   └─ LuauSparklePropAttribute_c4 [88..95]
  │   │       │   │   │           │       └─ InlinePropLiteralValue [88..95]
  │   │       │   │   │           │           └─ InlinePropLiteralValue_c1 [88..95]
  │   │       │   │   │           │               └─ InlinePropWordValue [88..95]
@@ -100,9 +104,9 @@ sparkdown [0..108]
  │   │       │   │   │               │   └─ EventAttributeOperator [96..97]: "@"
  │   │       │   │   │               ├─ LuauSparkleEventAttribute_c2 [97..102]
  │   │       │   │   │               │   └─ EventAttributeName [97..102]: "click"
- │   │       │   │   │               ├─ LuauSparkleEventAttribute_c4 [102..103]
+ │   │       │   │   │               ├─ LuauSparkleEventAttribute_c3 [102..103]
  │   │       │   │   │               │   └─ EqualOperator [102..103]: "="
- │   │       │   │   │               └─ LuauSparkleEventAttribute_c6 [103..105]
+ │   │       │   │   │               └─ LuauSparkleEventAttribute_c4 [103..105]
  │   │       │   │   │                   └─ LuauSparkleEventHandler [103..105]
  │   │       │   │   │                       └─ LuauSparkleEventHandler_c1 [103..105]
  │   │       │   │   │                           └─ LuauSparkleEventHandlerName [103..105]: "go"

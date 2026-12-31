@@ -3,10 +3,13 @@ sparkdown [0..802]
  │   ├─ LuauLayout_begin [0..7]
  │   │   ├─ LuauLayout_begin_c1 0
  │   │   │   └─ OptionalWhitespace 0
- │   │   ├─ LuauLayout_begin_c2 [0..6]
+ │   │   ├─ LuauLayout_begin_c2 0
+ │   │   ├─ LuauLayout_begin_c3 0
+ │   │   ├─ LuauLayout_begin_c4 [0..6]
  │   │   │   └─ LuauLayoutKeyword [0..6]: "layout"
- │   │   └─ LuauLayout_begin_c3 [6..7]
- │   │       └─ OptionalWhitespace [6..7]: " "
+ │   │   ├─ LuauLayout_begin_c5 [6..7]
+ │   │   │   └─ OptionalWhitespace [6..7]: " "
+ │   │   └─ LuauLayout_begin_c6 7
  │   ├─ LuauLayout_content [7..716]
  │   │   ├─ LuauLayoutNameHeader [7..11]
  │   │   │   ├─ LuauLayoutNameHeader_begin [7..10]
@@ -334,9 +337,9 @@ sparkdown [0..802]
  │   │       │   │   │   │           │   └─ StyleAttributeOperator [290..291]: "#"
  │   │       │   │   │   │           ├─ LuauSparklePropAttribute_c2 [291..307]
  │   │       │   │   │   │           │   └─ StyleAttributeName [291..307]: "background_color"
- │   │       │   │   │   │           ├─ LuauSparklePropAttribute_c4 [307..308]
+ │   │       │   │   │   │           ├─ LuauSparklePropAttribute_c3 [307..308]
  │   │       │   │   │   │           │   └─ EqualOperator [307..308]: "="
- │   │       │   │   │   │           └─ LuauSparklePropAttribute_c6 [308..315]
+ │   │       │   │   │   │           └─ LuauSparklePropAttribute_c4 [308..315]
  │   │       │   │   │   │               └─ InlinePropQuotedValue [308..315]
  │   │       │   │   │   │                   ├─ InlinePropQuotedValue_c1 [308..309]
  │   │       │   │   │   │                   │   └─ PunctuationStringOpen [308..309]: "\""
@@ -846,9 +849,9 @@ sparkdown [0..802]
  │   │       │   │   │   │   │           │   │   └─ StyleAttributeOperator [662..663]: "#"
  │   │       │   │   │   │   │           │   ├─ LuauSparklePropAttribute_c2 [663..672]
  │   │       │   │   │   │   │           │   │   └─ StyleAttributeName [663..672]: "child_gap"
- │   │       │   │   │   │   │           │   ├─ LuauSparklePropAttribute_c4 [672..673]
+ │   │       │   │   │   │   │           │   ├─ LuauSparklePropAttribute_c3 [672..673]
  │   │       │   │   │   │   │           │   │   └─ EqualOperator [672..673]: "="
- │   │       │   │   │   │   │           │   └─ LuauSparklePropAttribute_c6 [673..675]
+ │   │       │   │   │   │   │           │   └─ LuauSparklePropAttribute_c4 [673..675]
  │   │       │   │   │   │   │           │       └─ InlinePropLiteralValue [673..675]
  │   │       │   │   │   │   │           │           └─ InlinePropLiteralValue_c1 [673..675]
  │   │       │   │   │   │   │           │               └─ InlinePropNumericValue [673..675]: "16"
@@ -858,9 +861,9 @@ sparkdown [0..802]
  │   │       │   │   │   │   │               │   └─ EventAttributeOperator [676..677]: "@"
  │   │       │   │   │   │   │               ├─ LuauSparkleEventAttribute_c2 [677..682]
  │   │       │   │   │   │   │               │   └─ EventAttributeName [677..682]: "click"
- │   │       │   │   │   │   │               ├─ LuauSparkleEventAttribute_c4 [682..683]
+ │   │       │   │   │   │   │               ├─ LuauSparkleEventAttribute_c3 [682..683]
  │   │       │   │   │   │   │               │   └─ EqualOperator [682..683]: "="
- │   │       │   │   │   │   │               └─ LuauSparkleEventAttribute_c6 [683..691]
+ │   │       │   │   │   │   │               └─ LuauSparkleEventAttribute_c4 [683..691]
  │   │       │   │   │   │   │                   └─ LuauSparkleEventHandler [683..691]
  │   │       │   │   │   │   │                       └─ LuauSparkleEventHandler_c1 [683..691]
  │   │       │   │   │   │   │                           └─ LuauSparkleHandlerClosure [683..691]
@@ -942,13 +945,17 @@ sparkdown [0..802]
  ├─ Newline [717..718]: "\n"
  ├─ LuauComponent [718..801]
  │   ├─ LuauComponent_begin [718..736]
- │   │   ├─ LuauComponent_begin_c1 [718..726]
- │   │   │   ├─ LuauAmendKeyword [718..725]: "replace"
+ │   │   ├─ LuauComponent_begin_c1 718
+ │   │   │   └─ OptionalWhitespace 718
+ │   │   ├─ LuauComponent_begin_c2 [718..725]
+ │   │   │   └─ LuauAmendKeyword [718..725]: "replace"
+ │   │   ├─ LuauComponent_begin_c3 [725..726]
  │   │   │   └─ OptionalWhitespace [725..726]: " "
- │   │   ├─ LuauComponent_begin_c2 [726..735]
+ │   │   ├─ LuauComponent_begin_c4 [726..735]
  │   │   │   └─ LuauComponentKeyword [726..735]: "component"
- │   │   └─ LuauComponent_begin_c3 [735..736]
- │   │       └─ OptionalWhitespace [735..736]: " "
+ │   │   ├─ LuauComponent_begin_c5 [735..736]
+ │   │   │   └─ OptionalWhitespace [735..736]: " "
+ │   │   └─ LuauComponent_begin_c6 736
  │   ├─ LuauComponent_content [736..801]
  │   │   ├─ LuauComponentNameAndInheritance [736..741]
  │   │   │   ├─ LuauComponentNameAndInheritance_begin [736..740]
