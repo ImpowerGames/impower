@@ -91,15 +91,15 @@ function play(text: string, context: RecordingContext): { errors: string[]; outp
 }
 
 function returnsAsLuau(bodies: string[], [, write, result]: Place, context: RecordingContext, head = LOCALS) {
-  const source = `${bodies.map((body, i) => `function f${i}(...)\n  ${head}\n  ${write(body)}\nend\n`).join("")}scene start\n${bodies.map((_, i) => `  ${i}: {f${i}(4)}.`).join("\n")}\nend\n`;
+  const source = `${bodies.map((body, i) => `function f${i}(...)\n  ${head}\n  ${write(body)}\nend\n`).join("")}scene start\n${bodies.map((_, i) => `  Form ${i} gives {f${i}(4)}.`).join("\n")}\nend\n`;
   const wanted = bodies.map((body, i) => {
     const run = luau(`local function f(...)\n  ${head}\n  ${body}\n  ${result}\nend\nreturn f(4)`);
     expect(run.error, body).toBeNull();
-    return `${i}: ${run.returned.replace(/^"|"$/g, "")}.`;
+    return `Form ${i} gives ${run.returned.replace(/^"|"$/g, "")}.`;
   });
   const { errors, output } = play(source, context);
   expect(errors).toEqual([]);
-  expect(output?.trim().split("\n").map((line, i) => `${bodies[i]} gives ${line.trim()}`)).toEqual(wanted.map((line, i) => `${bodies[i]} gives ${line}`));
+  expect(output?.trim().split("\n").map((line, i) => `${bodies[i]} | ${line.trim()}`)).toEqual(wanted.map((line, i) => `${bodies[i]} | ${line}`));
 }
 
 const STORES = "store n: any = 0\nstore s: any = 0\nstore b: any = 1\nstore c: any = 1\nstore t: any = { 1, { 1 }, k = 1 }\nfunction g(a: any): any\n  return a\nend\n";

@@ -1,0 +1,65 @@
+store n = 0
+store s: any = 0
+store b: any = 1
+store t: any = { 1, k = 1 }
+
+function g(a: any): any
+  return a
+end
+
+function closed(...)
+  local x = "x"while n < 2 do n = n + 1 end
+  local x = 'x'for i = 1, 2 do n = n + 1 end
+  local x = `x`if n then n = 2 end
+  local x = [[x]]repeat n = n + 1 until n > 2
+  local c = g(1)n = 9
+  local c = (1)n = 9
+  local c = {}n = 9
+  local c = b + (1)n = 9
+  local c = b :: {}n = 9
+  local c = ...n = 9
+  s = b :: number?if b then n = 2 end
+  s = t[1]local d = 1
+  s = g"x"g(1)
+  s, n = 1, not (b)s = 2
+  s = #t[1]do n = 1 end
+  g(1)n = 2
+  do s = (1)return end
+end
+
+function spread(...)
+  local a = ... + 1
+  local c = ... or 2
+  s = ... .. "x"
+  g(... == 4)
+  return ... + 1
+end
+
+function chosen(c, d)
+  local x: any = 0
+  s = if c then 1 else 2 if d then n = 2 end
+  s = if c then(1)elseif(d)then(2)else(3)while n < 2 do n = n + 1 end
+  local v = 1 + if c then 1 else g(3) for i = 1, 2 do n = n + 1 end
+  if c then x = if d then 1 else 2 else x = 3 end
+  if c then x = if d then 1 else(2)elseif d then x = 3 else x = 4 end
+  if c then return if d then if c then 1 else 2 else 3 else x = 3 end
+  return if c then if d then(1)else(2)else(3)
+end
+
+function types()
+  s = 1 type A = number
+  s = t[1] type function f() return nil :: any end
+  local type = 1
+  s = type n = 2
+  s = b g'x'
+end
+
+scene start
+  & s = "x"while n < 2 do n = n + 1 end
+  & s = (1)n = 9 t.k = 3
+  & s = if b then 1 else 2 if n then n = 1 end
+  & local v = {}if n then n = 1 end
+  s = `x`g(1)
+  s = [[x]]for i = 1, 2 do n = n + 1 end
+  local w = t[1]n = 4
+end

@@ -209,7 +209,9 @@ sparkdown [0..197]
  │   │       │   │   │       │   │   │   └─ LuauReturnStatement_begin_c3 [113..114]
  │   │       │   │   │       │   │   │       └─ OptionalWhitespace [113..114]: " "
  │   │       │   │   │       │   │   ├─ LuauReturnStatement_content [114..117]
- │   │       │   │   │       │   │   │   └─ LuauUnitKeywords [114..117]: "..."
+ │   │       │   │   │       │   │   │   └─ LuauUnitKeywords [114..117]
+ │   │       │   │   │       │   │   │       ├─ LuauUnitKeywords_c1 [114..117]: "..."
+ │   │       │   │   │       │   │   │       └─ LuauUnitKeywords_c2 117
  │   │       │   │   │       │   │   └─ LuauReturnStatement_end 117
  │   │       │   │   │       │   └─ Newline [117..118]: "\n"
  │   │       │   │   │       └─ LuauFunctionBody_end 118
@@ -287,7 +289,9 @@ sparkdown [0..197]
  │   │       │   │   │       │       │   │   │   └─ LuauAssignmentOperator_begin_c2 [162..163]
  │   │       │   │   │       │       │   │   │       └─ OptionalWhitespace [162..163]: " "
  │   │       │   │   │       │       │   │   └─ LuauAssignmentOperator_end 163
- │   │       │   │   │       │       │   └─ LuauUnitKeywords [163..166]: "..."
+ │   │       │   │   │       │       │   └─ LuauUnitKeywords [163..166]
+ │   │       │   │   │       │       │       ├─ LuauUnitKeywords_c1 [163..166]: "..."
+ │   │       │   │   │       │       │       └─ LuauUnitKeywords_c2 166
  │   │       │   │   │       │       └─ LuauAssignmentOperation_end 166
  │   │       │   │   │       └─ LuauVariableAssignment_end 166
  │   │       │   │   └─ LuauVariableDefinition_end 166
@@ -331,7 +335,9 @@ sparkdown [0..197]
  │   │       │   │   │       │           │       │   │   ├─ LuauCommaSeparator_c2 [186..187]: ","
  │   │       │   │   │       │           │       │   │   └─ LuauCommaSeparator_c3 [187..188]
  │   │       │   │   │       │           │       │   │       └─ OptionalWhitespace [187..188]: " "
- │   │       │   │   │       │           │       │   └─ LuauUnitKeywords [188..191]: "..."
+ │   │       │   │   │       │           │       │   └─ LuauUnitKeywords [188..191]
+ │   │       │   │   │       │           │       │       ├─ LuauUnitKeywords_c1 [188..191]: "..."
+ │   │       │   │   │       │           │       │       └─ LuauUnitKeywords_c2 191
  │   │       │   │   │       │           │       └─ LuauFunctionCallParameters_end [191..192]
  │   │       │   │   │       │           │           └─ LuauFunctionCallParameters_end_c1 [191..192]
  │   │       │   │   │       │           │               └─ PunctuationParenClose [191..192]: ")"
