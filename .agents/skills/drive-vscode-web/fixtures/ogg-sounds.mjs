@@ -1,4 +1,5 @@
 import { createRequire } from "node:module";
+import { useWorktreeTemp } from "../../drive-web-editor/worktree-temp.mjs";
 
 export const RATE = 48000;
 
@@ -207,6 +208,7 @@ const decodeInPage = (page, bytes) =>
 export const encodeSounds = async ({ sounds, write, vendor }) => {
   const require = createRequire(import.meta.url);
   const { chromium } = require("playwright");
+  useWorktreeTemp();
   const browser = await chromium.launch();
   const results = [];
   try {

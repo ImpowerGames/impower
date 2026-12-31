@@ -3,7 +3,7 @@ import {
   PRESENCE_WAITING,
   type Presence,
 } from "../../../sparkle-style-transformer/src/utils/sparkleSelector";
-import { continueLook, noteMoved, type LeavingLook, type MovedStyles } from "../utils/continueLook";
+import { cancelOutranked, continueLook, noteMoved, type LeavingLook, type MovedStyles } from "../utils/continueLook";
 import { tickAround } from "../utils/tickWithPage";
 import type AnimationHold from "./AnimationHold";
 
@@ -169,6 +169,9 @@ export default class PresencePlayer {
     element.setAttribute(PRESENCE_ATTRIBUTE, presence);
     if (continues) {
       continueLook(faded === undefined ? continues : fadedLook(continues, element, faded), element, this._moved, before);
+    }
+    if (returns) {
+      cancelOutranked(element, before);
     }
     const after = this.animations(element);
     if (presence === "hide") {
@@ -381,13 +384,13 @@ export default class PresencePlayer {
     const followed = this._followed.get(element) ?? [];
     this._followed.delete(element);
     for (const animation of followed) {
-      animation.finish();
+      this.hold.finish(animation);
     }
   }
 
   settle(element: Element): void {
     for (const animation of this._motions.get(element)?.animations ?? []) {
-      animation.finish();
+      this.hold.finish(animation);
     }
     this.settleFollowed(element);
     this.end(element);
@@ -433,7 +436,7 @@ export default class PresencePlayer {
     return () => {
       for (const animation of this.animations(element)) {
         if (!before.has(animation) && finite(animation)) {
-          animation.finish();
+          this.hold.finish(animation);
         }
       }
     };
