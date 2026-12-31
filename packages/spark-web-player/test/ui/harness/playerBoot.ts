@@ -131,6 +131,7 @@ export async function bootPlayer(
   const ui = new UIManager(app);
   const assets = new AssetManager(app);
   void assets.onInit();
+  await ui.onInit();
   const silent = new SilentManager(app);
   router = new MessageRouter(
     () => [ui, assets, silent] as never,

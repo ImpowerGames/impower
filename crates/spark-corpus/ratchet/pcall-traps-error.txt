@@ -1,4 +1,5 @@
 execution-continues-after-a-trapped-error
 pcall-over-a-successful-callee-returns-true-returns
 pcall-returns-2-values-from-select-s-perspective-when-error-raises
+pcall-returns-false-msg-when-callee-calls-error
 regression-error-outside-pcall-still-propagates-as-a-runtime-error

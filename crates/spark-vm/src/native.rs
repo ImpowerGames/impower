@@ -12,19 +12,19 @@
 
 use alloc::borrow::Cow;
 use alloc::boxed::Box;
-use alloc::string::{String, ToString};
+use alloc::string::ToString;
 use alloc::vec::Vec;
-use core::fmt;
+use core::fmt::{self, Write as _};
 
 use spark_program::Address;
 
 use crate::error::Raised;
-use crate::heap::{NativeIterator, Table, TableId, Userdata};
+use crate::heap::{Buffer, NativeIterator, NoMemory, Table, TableId, Userdata, readable};
 use crate::host::{Host, LogLevel};
 use crate::num::number_text;
-use crate::story_part::{append_part, value_part};
+use crate::story_part::{append_part, append_value};
 use crate::value::Value;
-use crate::vm::{LineEnd, Story};
+use crate::vm::{LineEnd, Meter, Story, Strings};
 
 /// A function of a library, which a program calls by the name the library holds it under.
 ///
@@ -145,7 +145,7 @@ pub enum LibraryConstant {
 ///
 /// fn show(context: &mut NativeContext<'_>) -> Result<usize, NativeFault> {
 ///     if let Some(table) = context.table(0) {
-///         context.show(table);
+///         context.show(table)?;
 ///     }
 ///     context.end_line(LineEnd::Written);
 ///     Ok(0)
@@ -298,6 +298,15 @@ impl ScriptError {
         }
     }
 
+    /// The error that says `message`, or Luau's memory error where there is no memory for what it says.
+    pub(crate) fn saying(message: impl fmt::Display) -> Self {
+        let mut said = Buffer::default();
+        match write!(said, "{message}") {
+            Ok(()) => Self::message(said.into_bytes()),
+            Err(fmt::Error) => NoMemory.into(),
+        }
+    }
+
     /// The error that carries `value`, as `error(value)` raises it.
     ///
     /// The value is a copy that keeps nothing alive, so it is raised at once, before anything else runs the script.
@@ -374,6 +383,11 @@ pub enum VmAbort {
         /// The most it may run, which the run was given.
         limit: u64,
     },
+    /// A library function did more steps of work of its own than one instruction of the story may take in its library functions.
+    Work {
+        /// The most it may take, which the run was given.
+        limit: u64,
+    },
     /// Library functions called back into the script from inside one another more deeply than the VM lets them.
     CallbackDepth {
         /// How deep they may go.
@@ -400,6 +414,10 @@ impl fmt::Display for VmAbort {
             Self::CallbackSteps { limit } => write!(
                 f,
                 "A library function ran more than {limit} instructions of the script it called back."
+            ),
+            Self::Work { limit } => write!(
+                f,
+                "A library function did more work than the {limit} instructions it may take."
             ),
             Self::CallbackDepth { limit } => write!(
                 f,
@@ -436,6 +454,19 @@ pub enum NativeFault {
 impl From<ScriptError> for NativeFault {
     fn from(error: ScriptError) -> Self {
         Self::ScriptError(error)
+    }
+}
+
+/// Luau's memory error, whose message a script reads alone.
+impl From<NoMemory> for ScriptError {
+    fn from(error: NoMemory) -> Self {
+        Self::message(error.to_string()).naming(None)
+    }
+}
+
+impl From<NoMemory> for NativeFault {
+    fn from(error: NoMemory) -> Self {
+        Self::ScriptError(error.into())
     }
 }
 
@@ -651,8 +682,12 @@ impl<'vm> NativeContext<'vm> {
     }
 
     /// The string of the bytes `bytes`, as a value.
-    pub fn string(&mut self, bytes: &[u8]) -> Value {
-        Value::String(self.story.heap.intern(bytes))
+    ///
+    /// # Errors
+    ///
+    /// Luau's memory error when the string is longer than [`LONGEST_STRING`](crate::heap::LONGEST_STRING), or the machine has no memory for it.
+    pub fn string(&mut self, bytes: &[u8]) -> Result<Value, NativeFault> {
+        Ok(Value::String(self.story.heap.try_intern(bytes)?))
     }
 
     /// The bytes of `value`, or `None` when it is no string.
@@ -717,6 +752,16 @@ impl<'vm> NativeContext<'vm> {
     pub fn raw_get(&self, table: TableId, key: Value) -> Value {
         let held = self.story.own_entry(table, self.story.plain(key));
         self.story.plain(held)
+    }
+
+    /// The value of `base` at `key`, as a script that indexes it reads it: a table's own entry, or what the `__index` of the metatable gives. An `__index` can run script, so the function keeps what it needs afterwards in slots.
+    ///
+    /// # Errors
+    ///
+    /// The [`NativeFault`] that an `__index` raised, and a [`ScriptError`] with Luau's message where the base, or a value its `__index` leads to, has no entries to read.
+    pub fn index(&mut self, base: Value, key: Value) -> Result<Value, NativeFault> {
+        let read = self.story.index_for_library(self.host, base, key)?;
+        Ok(self.story.plain(read))
     }
 
     /// Puts `value` under `key` of `table`, written to the table itself: its metatable is not asked.
@@ -835,18 +880,22 @@ impl<'vm> NativeContext<'vm> {
     }
 
     /// Joins `values` into story text: the parts of a value that is story text, and one part that shows a string as it is written. Any other value adds nothing.
-    pub fn story_text(&mut self, values: &[Value]) -> Value {
+    ///
+    /// # Errors
+    ///
+    /// Luau's memory error where there is no memory for the story text.
+    pub fn story_text(&mut self, values: &[Value]) -> Result<Value, NativeFault> {
         let mut parts = Vec::new();
         for value in values {
             if let Value::Text(text) = value {
                 for part in self.story.heap.text(*text).unwrap_or_default() {
-                    append_part(&mut parts, part);
+                    append_part(&mut parts, part)?;
                 }
             } else if let Some(string) = self.bytes(*value) {
-                append_part(&mut parts, &value_part(string));
+                append_value(&mut parts, string)?;
             }
         }
-        Value::Text(self.story.heap.new_text(parts))
+        Ok(Value::Text(self.story.heap.try_new_text(parts)?))
     }
 
     /// Whether `table` is frozen, so that nothing writes to it.
@@ -913,10 +962,13 @@ impl<'vm> NativeContext<'vm> {
         held.copied().unwrap_or(Value::Nil)
     }
 
-    /// The metatable of `value`, or `None` when it has none.
-    #[must_use]
-    pub fn metatable(&self, value: Value) -> Option<TableId> {
-        self.story.metatable(value)
+    /// The metatable of `value`, or `None` when it has none. Every string has one and the same, which is read-only and leads to the library's table of `string`.
+    pub fn metatable(&mut self, value: Value) -> Option<TableId> {
+        if matches!(value, Value::String(_)) {
+            self.story.string_metatable()
+        } else {
+            self.story.metatable(value)
+        }
     }
 
     /// Gives `table` the metatable `metatable`, or none.
@@ -977,9 +1029,30 @@ impl<'vm> NativeContext<'vm> {
         floor.ok_or_else(|| self.story.end(VmAbort::StackUnderflow { needed, held }))
     }
 
+    /// The story's strings, and the count of the function's own work, lent at once so that the function reads a string where the story holds it while it counts. A function counts its work where that can grow past the size of what the function was given, as a search with a pattern does.
+    ///
+    /// ```
+    /// use spark_vm::native::{NativeContext, NativeFault};
+    /// use spark_vm::value::Value;
+    ///
+    /// fn zeros(context: &mut NativeContext<'_>) -> Result<usize, NativeFault> {
+    ///     let given = context.value(0);
+    ///     let (strings, mut meter) = context.meter();
+    ///     let bytes = strings.bytes(given).unwrap_or_default();
+    ///     meter.count(bytes.len() as u64)?;
+    ///     let zeros = bytes.iter().filter(|byte| **byte == 0).count();
+    ///     context.push(Value::Number(zeros as f64));
+    ///     Ok(1)
+    /// }
+    /// # let _ = zeros;
+    /// ```
+    pub fn meter(&mut self) -> (Strings<'_>, Meter<'_>) {
+        self.story.meter(self.host)
+    }
+
     /// The error that says `message`, for the function to return.
     pub fn error(&self, message: impl fmt::Display) -> NativeFault {
-        NativeFault::ScriptError(ScriptError::message(message.to_string()))
+        NativeFault::ScriptError(ScriptError::saying(message))
     }
 
     /// The error that says `message`, which a script reads alone, as Luau gives the errors of the operations a library function makes through it.
@@ -1002,14 +1075,27 @@ impl<'vm> NativeContext<'vm> {
             Some(Running::Script { address }) if level > 0 => Some(address),
             Some(Running::Script { .. } | Running::Library) | None => None,
         };
-        NativeFault::ScriptError(ScriptError::message(message).naming(place))
+        match Buffer::of(message) {
+            Ok(message) => ScriptError::message(message.into_bytes())
+                .naming(place)
+                .into(),
+            Err(error) => error.into(),
+        }
     }
 
     /// Hands the host `text` as a line the script printed, with the instruction that is executing and the warnings raised since the last such line. A byte that is no part of UTF-8 reaches the host as U+FFFD.
-    pub fn log(&mut self, text: &[u8]) {
-        let text = String::from_utf8_lossy(text);
+    ///
+    /// # Errors
+    ///
+    /// Luau's memory error where there is no memory for the text with each such byte as U+FFFD. The host then hears nothing.
+    pub fn log(&mut self, text: &[u8]) -> Result<(), NativeFault> {
+        let text = match str::from_utf8(text) {
+            Ok(text) => Cow::Borrowed(text),
+            Err(_) => Cow::Owned(readable(text)?),
+        };
         let (at, warned) = self.story.logged();
         self.host.log(LogLevel::Info, &text, at, &warned);
+        Ok(())
     }
 
     /// Draws from the story's random generator: a whole number from 1 to 2,147,483,646, which the generator's seed and its last draw decide. The operation that runs the story says how often it drew.
@@ -1022,9 +1108,13 @@ impl<'vm> NativeContext<'vm> {
         self.story.random.seed(seed);
     }
 
-    /// Raises a warning that says `message`, at the instruction that is executing. The story goes on, and the operation that runs it returns the warning among its diagnostics.
-    pub fn warn(&mut self, message: impl fmt::Display) {
-        self.story.warn(message.to_string());
+    /// Raises a warning that says `message`, at the instruction that is executing. The story goes on, and the operation that runs it returns the warning among its diagnostics. A byte that is no part of UTF-8 reads as U+FFFD.
+    ///
+    /// # Errors
+    ///
+    /// Luau's memory error where there is no memory for the warning. The story then raises none.
+    pub fn warn(&mut self, message: &[u8]) -> Result<(), NativeFault> {
+        Ok(self.story.warn(message)?)
     }
 
     /// Says that what the function writes next joins the line before it, and whether it does: a line before it that is still open, one whose end was offered with [`LineEnd::Offered`], and one that ended with [`LineEnd::Extended`].
@@ -1033,15 +1123,24 @@ impl<'vm> NativeContext<'vm> {
     }
 
     /// Writes a tag of the beat to the line the story is writing. `text` is the string that is the tag's text, and a value that is no string writes nothing.
-    pub fn show_tag(&mut self, text: Value) {
+    ///
+    /// # Errors
+    ///
+    /// Luau's memory error where there is no memory for the pieces the text is written as.
+    pub fn show_tag(&mut self, text: Value) -> Result<(), NativeFault> {
         if let Value::String(text) = text {
-            self.story.show_tag(text);
+            self.story.show_tag(text)?;
         }
+        Ok(())
     }
 
     /// Writes `table` to the line the story is writing, as a display table: the table is shown with the line's beat, and its `text`, story text or a string, is the line's text. The beat copies the table when the line ends, so it shows what the table then holds, except that a table whose `text` is a string is shown as it is now.
-    pub fn show(&mut self, table: TableId) {
-        self.story.show(table);
+    ///
+    /// # Errors
+    ///
+    /// Luau's memory error where there is no memory for the text of a table whose `text` is a string. Nothing is then written.
+    pub fn show(&mut self, table: TableId) -> Result<(), NativeFault> {
+        Ok(self.story.show(table)?)
     }
 
     /// Ends the line the story is writing, as `end` says. A line that nothing is written to has no end, and a line ends once.
@@ -1216,7 +1315,7 @@ mod tests {
     fn fills(context: &mut NativeContext<'_>) -> Result<usize, NativeFault> {
         let table = context.new_table(2, 1)?;
         context.push(Value::Table(table));
-        let key = context.string(b"name");
+        let key = context.string(b"name")?;
         context.raw_set(table, Value::Number(1.0), Value::Bool(true))?;
         context.raw_set(table, key, Value::Number(7.0))?;
         let read = context.raw_get(table, key);
@@ -1463,7 +1562,7 @@ mod tests {
         let given = context.value(0);
         let table = context.new_table(0, 1)?;
         context.push(Value::Table(table));
-        let key = context.string(b"held");
+        let key = context.string(b"held")?;
         context.raw_set(table, key, given)?;
         let held = context.raw_get(table, key);
         context.push(given);
@@ -1711,9 +1810,145 @@ mod tests {
         );
     }
 
+    /// `reads_as_a_script(base, key)`: returns what a script that indexes the base reads.
+    fn reads_as_a_script(context: &mut NativeContext<'_>) -> Result<usize, NativeFault> {
+        let read = context.index(context.value(0), context.value(1))?;
+        context.push(read);
+        Ok(1)
+    }
+
+    /// What `reads_as_a_script` returns through `pcall` for the base that `base` pushes and the key `x`, beside a function `answers` that returns its second argument.
+    fn read_as_a_script(base: &[Code]) -> Returned {
+        let mut library = fixture::library();
+        library.define("reads_as_a_script", Builtin::new(reads_as_a_script));
+        let answers = Function::named("answers").parameters(&["base", "key"]);
+        let answers = answers.body(&[Code::get("key"), Code::Return]);
+        let mut code = Vec::from([Code::get("reads_as_a_script")]);
+        code.extend(base.iter().cloned());
+        code.extend([Code::str("x"), Code::call_std("pcall", 3), Code::Return]);
+        let story = fixture::story(&[answers, fixture::main(&code)]);
+        fixture::called(&mut fixture::vm_with(&story, library), "main")
+    }
+
+    #[test]
+    fn a_function_indexes_a_value_as_a_script_does_and_its_error_names_no_place() {
+        let answered = |index: &[Code]| {
+            let mut base = Vec::from([Code::MakeTable { pairs: 0 }, Code::str("__index")]);
+            base.extend(index.iter().cloned());
+            base.extend([
+                Code::MakeTable { pairs: 1 },
+                Code::call_std("setmetatable", 2),
+            ]);
+            read_as_a_script(&base)
+        };
+        let gives = |value: SurfaceValue| Ok(Vec::from([SurfaceValue::Bool(true), value]));
+        let refused = || {
+            let message = fixture::text("attempt to index number with 'x'");
+            Ok(Vec::from([SurfaceValue::Bool(false), message]))
+        };
+        let own = [Code::str("x"), Code::Int(7), Code::MakeTable { pairs: 1 }];
+
+        assert_eq!(read_as_a_script(&own), gives(number(7.0)));
+        assert_eq!(answered(&own), gives(number(7.0)));
+        assert_eq!(answered(&[Code::get("answers")]), gives(fixture::text("x")));
+        assert_eq!(read_as_a_script(&[Code::Int(5)]), refused());
+        assert_eq!(answered(&[Code::Int(5)]), refused());
+    }
+
+    /// `reads_as_text(value)`: returns the value's text.
+    fn reads_as_text(context: &mut NativeContext<'_>) -> Result<usize, NativeFault> {
+        let text = context.text(context.value(0))?;
+        context.push(text);
+        Ok(1)
+    }
+
+    #[test]
+    fn a_tostring_that_is_no_function_raises_an_error_that_names_no_place() {
+        let mut library = fixture::library();
+        library.define("reads_as_text", Builtin::new(reads_as_text));
+        let asks = Function::named("asks").parameters(&["handler"]).body(&[
+            Code::MakeTable { pairs: 0 },
+            Code::str("__tostring"),
+            Code::get("handler"),
+            Code::MakeTable { pairs: 1 },
+            Code::call_std("setmetatable", 2),
+            Code::call_std("reads_as_text", 1),
+            Code::Return,
+        ]);
+        let gives_a_table = Function::named("gives_a_table");
+        let gives_a_table = gives_a_table.body(&[Code::MakeTable { pairs: 0 }, Code::Return]);
+        let raised = |handler: Code| {
+            let code = [
+                Code::get("asks"),
+                handler,
+                Code::call_std("pcall", 2),
+                Code::Return,
+            ];
+            let functions = [asks.clone(), gives_a_table.clone(), fixture::main(&code)];
+            let story = fixture::story(&functions);
+            let called = fixture::called(&mut fixture::vm_with(&story, library.clone()), "main");
+            let called = called.unwrap();
+            let [SurfaceValue::Bool(false), SurfaceValue::String(message)] = &called[..] else {
+                panic!("{called:?}");
+            };
+            String::from_utf8_lossy(message).into_owned()
+        };
+
+        assert_eq!(raised(Code::Int(5)), "attempt to call a number value");
+        let placed = raised(Code::get("gives_a_table"));
+        assert!(
+            placed.ends_with(": '__tostring' must return a string"),
+            "{placed}"
+        );
+    }
+
+    /// `metatable_twice(value, collects, library)`: returns whether the value has one read-only metatable before and after the function `collects` ran, and whether what the metatable holds under `__index` is `library`.
+    fn metatable_twice(context: &mut NativeContext<'_>) -> Result<usize, NativeFault> {
+        let given = context.value(0);
+        let before = context.metatable(given);
+        context.push(context.value(1));
+        context.call(0)?;
+        let after = context.metatable(given);
+        let index = context.string(b"__index")?;
+        let leads = after.map(|table| context.raw_get(table, index));
+        let is_frozen = after.is_some_and(|table| context.is_frozen(table));
+        context.push(Value::Bool(
+            before.is_some() && before == after && is_frozen,
+        ));
+        let leads = leads.unwrap_or(Value::Nil) == context.value(2);
+        context.push(Value::Bool(leads));
+        Ok(2)
+    }
+
+    #[test]
+    fn every_string_has_one_metatable_where_the_library_has_functions_for_strings() {
+        let metatable = |mut library: Library| {
+            library.define("metatable_twice", Builtin::new(metatable_twice));
+            let garbage = |_| [Code::MakeTable { pairs: 0 }, Code::Pop];
+            let mut wastes: Vec<Code> = (0..4096).flat_map(garbage).collect();
+            wastes.extend([Code::Void, Code::Return]);
+            let wastes = Function::named("wastes").body(&wastes);
+            let code = [
+                Code::str("a"),
+                Code::get("wastes"),
+                Code::get("string"),
+                Code::call_std("metatable_twice", 3),
+                Code::Return,
+            ];
+            let story = fixture::story(&[wastes, fixture::main(&code)]);
+            fixture::called(&mut fixture::vm_with(&story, library), "main")
+        };
+        let held = |held| Ok(Vec::from([held, true].map(SurfaceValue::Bool)));
+        let mut with_strings = fixture::library();
+        with_strings.define("string.x", Builtin::new(counts));
+
+        assert_eq!(metatable(fixture::library()), held(false));
+        assert_eq!(metatable(with_strings), held(true));
+    }
+
     fn names_itself(context: &mut NativeContext<'_>) -> Result<usize, NativeFault> {
         let name = context.name().unwrap_or("nobody").to_string();
-        let name = context.string(name.as_bytes());
+        let name = context.string(name.as_bytes())?;
         context.push(name);
         Ok(1)
     }
@@ -1847,8 +2082,8 @@ mod tests {
     fn says(context: &mut NativeContext<'_>) -> Result<usize, NativeFault> {
         let text = context.text(context.value(0))?;
         let text = context.bytes(text).unwrap_or_default().to_vec();
-        context.log(&text);
-        context.warn("mind");
+        context.log(&text)?;
+        context.warn(b"mind")?;
         Ok(0)
     }
 

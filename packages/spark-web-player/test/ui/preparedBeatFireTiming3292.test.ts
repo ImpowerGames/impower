@@ -140,6 +140,7 @@ describe("an animation started while a batch is prepared waits for the batch to 
     const prepared = new PreparedStart<string>({
       hold,
       morphs: () => undefined,
+      changing: () => [],
       root: () => ({ ownerDocument: { defaultView: { requestAnimationFrame: () => 0 } } }) as never,
       now: () => 1000,
       preciseNow: () => 1080,
@@ -389,7 +390,8 @@ describe("a line that moves nothing else starts its fade and its bend together (
     let fade = NaN;
     const prepared = new PreparedStart<string>({
       hold: { pose: () => {}, open: (at?: number) => (fade = at ?? now) } as never,
-      morphs: () => ({ told: start, pose: () => {}, bending: () => [], open: (_: boolean, lateness?: () => number) => start.set(lateness) }) as never,
+      morphs: () => ({ told: start, pose: () => {}, open: (_: boolean, lateness?: () => number) => start.set(lateness) }) as never,
+      changing: () => [],
       root: () => document.body,
       now: () => now,
       preciseNow: () => now + behind,

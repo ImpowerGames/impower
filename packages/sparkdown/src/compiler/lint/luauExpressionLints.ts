@@ -17,6 +17,7 @@ import {
   AstExprSparkdownDivertTarget,
   AstExprSparkdownInterpString,
   AstExprSparkdownNew,
+  AstExprSparkdownPicture,
   AstExprSparkdownRegex,
   AstExprSparkdownStoryText,
   AstExprTable,
@@ -60,6 +61,7 @@ function similarSparkdown(a: AstExpr, b: AstExpr): boolean | undefined {
   if (a instanceof AstExprSparkdownCallShorthand && b instanceof AstExprSparkdownCallShorthand) return similar(a.expr, b.expr);
   if (a instanceof AstExprSparkdownDivertTarget && b instanceof AstExprSparkdownDivertTarget) return a.path === b.path;
   if (a instanceof AstExprSparkdownRegex && b instanceof AstExprSparkdownRegex) return a.pattern === b.pattern && a.flags === b.flags;
+  if (a instanceof AstExprSparkdownPicture && b instanceof AstExprSparkdownPicture) return a.look === b.look;
   if (a instanceof AstExprSparkdownStoryText && b instanceof AstExprSparkdownStoryText) return false;
   if (a instanceof AstExprSparkdownNew && b instanceof AstExprSparkdownNew) {
     if (a.className !== b.className || a.kindName !== b.kindName || a.hasArgs !== b.hasArgs || a.args.length !== b.args.length) return false;

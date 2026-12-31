@@ -1,0 +1,1380 @@
+variables:
+  # lookaround: a number the config lowering reads as one (its
+  # `NUMBER_TEXT`, exponent and sign included) is `ConfigValueNumber`
+  # only where no letter, `%` or `.` follows; its rival is `UnitValue`,
+  # tried after it, which reads `2em` and `50%` as amount and unit. The
+  # character after the digits decides, and `1e3` and `2em` share their
+  # prefix, so only the lookahead can tell them apart.
+  CONFIG_VALUE_NUMBER: '[-+]?{{CONFIG_VALUE_NUMBER_DIGITS}}{{CONFIG_VALUE_NUMBER_EXPONENT}}?(?![\w%.])'
+
+  STRUCT_BLOCK_TEXT_STOP:
+    - '{{LUAU_COMMENT_START}}'
+    - //
+
+  # lookaround: LuauComment reads `--` and LuauSparkleStraySlash a `//`; a header's text must leave the whitespace before either to them.
+  STRUCT_BLOCK_WS_IN_TEXT: '{{WS}}(?!{{WS}}*{{STRUCT_BLOCK_TEXT_STOP}})'
+
+  STRUCT_BLOCK_SQUOTED: '''{{LUAU_SINGLE_QUOTED_CHARACTER}}*'''
+
+  STRUCT_BLOCK_BRACKET_PART:
+    - '{{STRUCT_BLOCK_QUOTED}}'
+    - '{{STRUCT_BLOCK_SQUOTED}}'
+    - '{{STRUCT_BLOCK_WS_IN_TEXT}}'
+    - \\.
+    - '[^\]\\\s"''{}]'
+
+  STRUCT_BLOCK_BRACKET: \[{{STRUCT_BLOCK_BRACKET_PART}}*\]
+
+  # lookaround: the rival is `STRUCT_BLOCK_BRACKET`, which reads a bracket that its line closes. It comes first in `STRUCT_BLOCK_HEADER_TEXT`, but order is not enough: `LuauStructInvalidHeader` repeats that list lazily up to a `:`, so on `[a:b]` the regex would go back to this option and take the `:` inside the bracket as the header's.
+  STRUCT_BLOCK_LONE_BRACKET: \[(?!{{STRUCT_BLOCK_BRACKET_PART}}*\])
+
+  # lookaround: LuauSparkleStraySlash reads a `//`, so a slash is a header's text only where no second one follows.
+  STRUCT_BLOCK_HEADER_TEXT:
+    - '{{STRUCT_BLOCK_QUOTED}}'
+    - '{{STRUCT_BLOCK_BRACKET}}'
+    - '{{STRUCT_BLOCK_LONE_BRACKET}}'
+    - '[^\s{};"\[/]'
+    - /(?!/)
+    - '{{STRUCT_BLOCK_WS_IN_TEXT}}'
+
+  STRUCT_BLOCK_ENTRY_END:
+    - '{{WS}}*$'
+    - '{{WS}}*[;{},]'
+    - '{{WS}}*{{LUAU_COMMENT_START}}'
+    - '{{WS}}+//'
+
+  STRUCT_BLOCK_AFTER_TRAILING_COMMA:
+    - $
+    - '[;}]'
+    - '{{LUAU_COMMENT_START}}'
+
+  # lookaround: an `end` that a letter outside ASCII continues is a key (`endé = 2`, LUAU_DEFINE_LETTER_KEY), which the ASCII name end alone would leave the rules around it to end before.
+  LUAU_DEFINE_END_WORD: end{{LUAU_NAME_END}}(?!\p{L})
+
+  # lookaround: read only in lookbehinds, with no lookaround of its own. One character of code, or a whole string or comment; a `[` takes the character after it, so it never begins a long bracket.
+  LUAU_CODE_TEXT_BEHIND:
+    - '{{LUAU_WHOLE_STRING_OR_COMMENT}}'
+    - '[^"''`\[\n]'
+    - \[{{LUAU_CODE_AFTER_SQUARE_BRACKET_BEHIND}}
+
+  LUAU_CODE_AFTER_SQUARE_BRACKET_BEHIND:
+    - '[^\[="''`\n]'
+    - '{{LUAU_STRING_ON_LINE}}'
+
+  # lookaround: read only in lookbehinds, with no lookaround of its own.
+  LUAU_CODE_BEFORE_DEFINE_BEHIND: '{{LUAU_CODE_TEXT_BEHIND}}*[^a-zA-Z0-9_@"''`\[\n]'
+
+  LUAU_DEFINE_WORDS_BEHIND:
+    words: [define, override, replace]
+
+  # lookaround: read only in lookbehinds, with no lookaround of its own. `override` and `replace` need a target before the `{`, since either word before a `{` is a block's key.
+  LUAU_DEFINE_OPEN_BEHIND:
+    - define{{WS}}*[{]
+    - '{{LUAU_DEFINE_WORDS_BEHIND}}{{WS}}+[^\s{][^{\n]*[{]'
+
+  # lookaround: a define's line up to the `{` of its body, or of a block or a table in it that opens on that line, which the begins that end before an `end` there label `line` (`LUAU_DEFINE_LINE_END`). The label is empty unless an `end` follows on the line, so the text of a line goes into the end's pattern only there. The text before the define is read from the line's start with its strings and comments whole, so a `define x {` inside one opens nothing.
+  LUAU_DEFINE_LINE:
+    - (?=[^\n]*{{LUAU_DEFINE_END_WORD}})(?<=^(?<line>{{LUAU_CODE_BEFORE_DEFINE_BEHIND}}?{{LUAU_DEFINE_OPEN_BEHIND}}[^\n]*))
+    - ''
+
+  # lookaround: a plain character steps aside for `LUAU_WHOLE_STRING_OR_COMMENT`, as in `LUAU_CALL_CHAR`, and for a `--` that begins a line comment, which ends the text.
+  LUAU_TEXT_BEFORE_BRACE_CLOSE:
+    - '{{LUAU_WHOLE_STRING_OR_COMMENT}}'
+    - (?!--)(?!{{LUAU_WHOLE_STRING_OR_COMMENT}})[^}\n]
+
+  # lookaround: as `LUAU_DEFINE_LINE_END` says; it takes nothing of the line. A `}` in a string or a comment closes nothing.
+  LUAU_NO_BRACE_CLOSE_ON_LINE: (?!{{LUAU_TEXT_BEFORE_BRACE_CLOSE}}*[}])
+
+  # lookaround: an `end` on the line of a define's `{`, with no `}` after it there, follows a define left without its `}` (`if a then define X { end`), and the block around the define takes it; the rival is `LuauStrayCloser`, which reads an `end` that a `}` follows (`define X { a = 1 end }`). The begin of the body, the block or the table labels its line up to its `{` when the define opens on that line and an `end` follows there (`LUAU_DEFINE_LINE`), so `(?!\k<line>)`, which an empty label fails, asks for such a line, and the lookbehind for the same one.
+  LUAU_DEFINE_LINE_END: (?!\k<line>)(?={{WS}}*{{LUAU_DEFINE_END_WORD}}{{LUAU_NO_BRACE_CLOSE_ON_LINE}})(?<=^\k<line>[^\n]*)
+
+  # lookaround: a define's brace body ends before an `end` that begins a line no further in than the define's own line, whose indentation the body's begin labels. Such an `end` follows a define left without its `}`, and the block around the define takes it; the rival is the body's `LuauStrayCloser`, which reads every other `end`, and a stray `else`, `elseif` or `until`, so the body reports that token and keeps its own `}`. A rule sees one line, so the indentation is the only sign of which of the two an `end` is. A `)` or `]` never ends the body: a define is no value, so no bracket holds one, and the `end` of a function in a bracket comes before that bracket's closer.
+  LUAU_DEFINE_BODY_FOREIGN_CLOSER:
+    - ^(?!\k<indentation>{{WS}}){{WS}}*{{LUAU_DEFINE_END_WORD}}
+    - '{{LUAU_DEFINE_LINE_END}}'
+
+  # lookaround: a block nested in a define body (LuauDefineBlock) and a table that is a field's value (LuauDefineTable) end before an `end` that begins its line, since a define stands at the top level and an `end` that follows it is there too. The rival is the `LuauStrayCloser` of the block or the table, which reads every other closer word. Neither sees the define's indentation, only its own line's. A `)` or `]` ends neither, as for the body.
+  LUAU_DEFINE_BLOCK_FOREIGN_CLOSER:
+    - ^{{LUAU_DEFINE_END_WORD}}
+    - '{{LUAU_DEFINE_LINE_END}}'
+
+  LUAU_DEFINE_BODY_OPEN: '{{#LuauStructBlockOpen}}{{LUAU_DEFINE_LINE}}{{LUAU_LINE_INDENTATION_BEHIND}}'
+
+  LUAU_TYPE_VALUE_QUOTED:
+    - '"[^"\n]*"'
+    - '''[^''\n]*'''
+
+  LUAU_TYPE_VALUE_COMMENT: '{{LUAU_COMMENT_START}}\[{{LUAU_BLOCK_COMMENT_REST}}'
+
+  # lookaround: `LuauComment` reads a `--`, and a closer in a comment closes nothing. The text goes on after a block comment and stops at a line comment.
+  LUAU_TYPE_VALUE_TEXT:
+    - '[^(){}\[\]"''\n-]'
+    - -(?!-)
+    - '{{LUAU_TYPE_VALUE_COMMENT}}'
+    - '{{LUAU_TYPE_VALUE_QUOTED}}'
+
+  LUAU_TYPE_VALUE_NESTED_1:
+    - '{{LUAU_TYPE_VALUE_TEXT}}'
+    - '[({\[]{{LUAU_TYPE_VALUE_TEXT}}*[)}\]]'
+
+  LUAU_TYPE_VALUE_NESTED_2:
+    - '{{LUAU_TYPE_VALUE_TEXT}}'
+    - '[({\[]{{LUAU_TYPE_VALUE_NESTED_1}}*[)}\]]'
+
+  LUAU_TYPE_VALUE_NESTED_3:
+    - '{{LUAU_TYPE_VALUE_TEXT}}'
+    - '[({\[]{{LUAU_TYPE_VALUE_NESTED_2}}*[)}\]]'
+
+  # lookaround: as for `LUAU_TYPE_VALUE_TEXT`.
+  LUAU_TYPE_ARGUMENT_VALUE_TEXT:
+    - '[^>"''\n-]'
+    - ->
+    - -(?![->])
+    - '{{LUAU_TYPE_VALUE_COMMENT}}'
+    - '{{LUAU_TYPE_VALUE_QUOTED}}'
+
+  # lookaround: a type's bracket that a definition's property leaves open ends at the `=` of the property's value (`items: { x: number = { x = 1 }`), which `LuauAssignmentOperation` reads. An `=` that the bracket's own closer follows on its line was written inside the type (`{ x: number = 5 } = { x = 5 }`), so the bracket keeps it for `LuauUnreadToken` and closes at its closer.
+  LUAU_DEFINE_TYPE_VALUE: '{{WS}}*{{LUAU_SINGLE_EQUALS}}(?!{{LUAU_TYPE_VALUE_NESTED_3}}*[)}\]])'
+
+  # lookaround: as for `LUAU_DEFINE_TYPE_VALUE`, with the `>` that closes a type's arguments.
+  LUAU_DEFINE_TYPE_ARGUMENT_VALUE: '{{WS}}*{{LUAU_SINGLE_EQUALS}}(?!{{LUAU_TYPE_ARGUMENT_VALUE_TEXT}}*>)'
+
+  LUAU_DEFINE_TYPE_REST:
+    - '[,;]'
+    - '{{LUAU_DEFINE_UNFINISHED_TYPE_PART}}'
+
+  LUAU_DEFINE_TYPE_STRAY_IN_PARENTHESES: '[}\]>]{{LUAU_DEFINE_TYPE_REST}}*'
+
+  LUAU_REASSIGNMENT_PATH_PART:
+    - '{{WS}}*{{LUAU_REASSIGNMENT_TARGET_FIELD}}'
+    - '{{WS}}*{{LUAU_REASSIGNMENT_CALL}}'
+    - '{{LUAU_REASSIGNMENT_METHOD_FIELD}}'
+
+  # lookaround: a path whose last part is a call's `)`, which `LuauDefineCallBeforeComma` reads; any other path before a comma is a target of `LuauReassignment`.
+  LUAU_PATH_TO_CALL: '{{LUAU_IDENTIFIER}}({{WS}}*{{LUAU_PATH_PART_BEFORE_CALL}})*(?<=[)])'
+
+  LUAU_PATH_PART_BEFORE_CALL:
+    - '[.:]{{WS}}*{{LUAU_IDENTIFIER}}'
+    - '{{LUAU_REASSIGNMENT_INDEX}}'
+    - \({{LUAU_CALL_TEXT}}\)
+
+  LUAU_DEFINE_BRACKET_KEY: \[[^\]\r\n]*\]
+
+  LUAU_DEFINE_NAME_OR_BRACKET_KEY:
+    - '{{LUAU_IDENTIFIER}}'
+    - '{{LUAU_DEFINE_BRACKET_KEY}}'
+
+  LUAU_DEFINE_COLON_KEY_NAME:
+    - '{{LUAU_IDENTIFIER}}'
+    - '{{SPARKLE_HYPHEN_JOINED_ELEMENT_NAME}}'
+
+  LUAU_DEFINE_COLON_KEY: '{{LUAU_DEFINE_COLON_KEY_NAME}}{{LUAU_DEFINE_KEY_GAP}}{{LUAU_DEFINE_KEY_COLON}}'
+
+  # lookaround: a `:` after a key, before a type or a value written with no `=`, or with nothing after it yet. The rivals are `LuauFunctionAccessor` and the statement rules, which read a call and an expression after the `:`, `LuauTypeCastOperation`, which reads `::`, and `LuauNextLineMethodAccessor`, which would read the name on the next line, the key of the property below, as a method's. Reordering cannot help, since this is read inside `LuauPropertyDefinition`'s begin lookahead, before any rule of the body has claimed the line, and tightening those rules would take a method call split over two lines from every other place that reads one.
+  LUAU_DEFINE_KEY_COLON: '{{LUAU_SINGLE_COLON}}(?!{{LUAU_LINE_TRIVIA_AHEAD}}{{LUAU_DEFINE_VALUE_NAME}})'
+
+  LUAU_DEFINE_KEY_OPERATOR:
+    - '{{LUAU_SINGLE_EQUALS}}'
+    - '{{LUAU_DEFINE_KEY_COLON}}'
+
+  LUAU_DEFINE_AFTER_VALUE_NAME:
+    - '["''`({\[]'
+    - '{{LUAU_DEFINE_VALUE_OPERATOR}}'
+
+  # lookaround: a name with its arguments right after it is a call, and one with a value's operator after it an expression (`x: a + 1`), which `LuauFunctionAccessor` and the statement rules read; `typeof(...)` is a type.
+  LUAU_DEFINE_VALUE_NAME: '{{LUAU_SHARED_NOT_TYPEOF}}{{LUAU_IDENTIFIER}}{{LUAU_DOTTED_NAME}}?{{WS}}*{{LUAU_DEFINE_AFTER_VALUE_NAME}}'
+
+  # lookaround: the `=` that sets a property's value (`LuauAssignmentOperation`) and the `<` that opens a type's arguments (`LuauNamedTypeArguments`) follow a type.
+  LUAU_DEFINE_VALUE_OPERATOR: (?!{{LUAU_DEFINE_SIGN_AFTER_TYPE}}){{LUAU_VALUE_OPERATOR_AFTER_TYPE}}
+
+  # lookaround: the rival is `LuauCompareOperator`, which reads `==` and `<=`.
+  LUAU_DEFINE_SIGN_AFTER_TYPE: '[=<](?!=)'
+
+  LUAU_DEFINE_NO_WHOLE_TYPE:
+    - '{{LUAU_DEFINE_LONE_VALUE}}'
+    - '{{LUAU_DEFINE_VALUE_NAME}}'
+    - '{{LUAU_DEFINE_UNFINISHED_TYPE}}{{LUAU_DEFINE_FIELD_END}}'
+
+  LUAU_DEFINE_TYPE_START:
+    - '[|&<{("'']'
+    - ->
+    - '{{LUAU_LONG_BRACKET_OPEN}}'
+    - nil{{LUAU_NAME_END}}
+    - '{{LUAU_DEFINE_TYPE_BOOLEAN}}'
+    - '{{LUAU_IDENTIFIER}}'
+
+  # lookaround: a property's annotation (`hp: number = 3`, or `hp: number` while it has no value) is a `:` with a type after it. Its rivals begin with the same key and `:`, so no order of rules separates them, and what follows the `:` has to: `LuauPropertyColonOperation` reads a value written after a `:` in place of the `=`, and `LuauDefineUnfinishedType` a type that ends at an operator. The type itself is left to the type rules.
+  LUAU_DEFINE_KEY_ANNOTATION: '{{LUAU_SINGLE_COLON}}{{LUAU_LINE_TRIVIA_AHEAD}}(?!{{LUAU_DEFINE_NO_WHOLE_TYPE}}){{LUAU_DEFINE_TYPE_START}}'
+
+  LUAU_DEFINE_TYPE_FOLLOW:
+    - '{{LUAU_DEFINE_TYPE_OPERATOR}}'
+    - '{{LUAU_SINGLE_EQUALS}}'
+
+  LUAU_DEFINE_TYPE_READ_AS_VALUE:
+    - '{{LUAU_DEFINE_CLOSED_TYPE}}({{LUAU_DEFINE_TYPE_GAP}}[)\]}])*{{LUAU_DEFINE_TYPE_GAP}}{{LUAU_DEFINE_TYPE_FOLLOW}}'
+    - '[(]{{LUAU_DEFINE_GROUPED_TYPE_TEXT}}*[|&]'
+
+  LUAU_DEFINE_GROUPED_TYPE_TEXT:
+    - '{{LUAU_DEFINE_TYPE_QUOTED}}'
+    - '{{LUAU_DEFINE_TYPE_COMMENT}}'
+    - '[^()\[\]{}"''|&\r\n]'
+
+  # lookaround: quoted text, `true`, `(...)`, `{...}` and `->` begin a type and a value alike, and no order of rules separates the two. They are a value, `LuauPropertyColonOperation`'s, unless an operator of a type or the `=` follows them, the parentheses hold a `|` or an `&`, or the table's first entry is one only a type has.
+  LUAU_DEFINE_LONE_VALUE: (?!{{LUAU_DEFINE_TYPE_READ_AS_VALUE}}){{LUAU_DEFINE_LONE_VALUE_START}}
+
+  # lookaround: as for `LUAU_DEFINE_LONE_VALUE`.
+  LUAU_DEFINE_LONE_VALUE_START:
+    - '["''(]'
+    - ->
+    - '{{LUAU_LONG_BRACKET_OPEN}}'
+    - '{{LUAU_DEFINE_TYPE_BOOLEAN}}'
+    - '[{](?!{{LUAU_DEFINE_TYPE_GAP}}{{LUAU_DEFINE_TABLE_TYPE_START}})'
+
+  LUAU_DEFINE_CLOSED_TYPE:
+    - '{{LUAU_DEFINE_TYPE_LITERAL}}'
+    - '[(]{{LUAU_DEFINE_TYPE_GROUP_PART}}*{{LUAU_DEFINE_TYPE_STRAY_IN_PARENTHESES}}+[)]'
+    - '{{LUAU_DEFINE_TYPE_GROUP}}'
+    - ->
+
+  LUAU_DEFINE_TYPE_OPERATOR:
+    - '[|&?]'
+    - ->
+
+  LUAU_DEFINE_TABLE_TYPE_START: ({{LUAU_DEFINE_TYPE_KEY}}?{{LUAU_DEFINE_TYPE_GAP}}[{]{{LUAU_DEFINE_TYPE_GAP}})*{{LUAU_DEFINE_TABLE_TYPE_ENTRY}}
+
+  LUAU_DEFINE_TABLE_TYPE_ENTRY:
+    - '{{LUAU_DEFINE_TYPE_KEY_ACCESS}}?{{LUAU_DEFINE_TYPE_INDEX}}{{LUAU_DEFINE_TYPE_GAP}}:'
+    - '{{LUAU_DEFINE_TYPE_KEY}}{{LUAU_DEFINE_NOT_LONE_LITERAL}}'
+    - '{{LUAU_DEFINE_CLOSED_TYPE}}{{LUAU_DEFINE_TYPE_GAP}}{{LUAU_DEFINE_TYPE_OPERATOR}}'
+    - '{{LUAU_DEFINE_LISTED_TYPE_NAME}}{{LUAU_DEFINE_TYPE_ARGUMENTS}}?{{LUAU_DEFINE_TYPE_GAP}}{{LUAU_DEFINE_AFTER_LISTED_TYPE}}'
+    - typeof{{LUAU_DEFINE_TYPE_GAP}}[(]
+    - <
+
+  LUAU_DEFINE_LONE_LITERAL:
+    - '{{LUAU_ARITHMETIC_MINUS}}'
+    - '[{.#0-9]'
+    - '{{LUAU_DEFINE_TYPE_LITERAL}}{{LUAU_DEFINE_TYPE_GAP}}[,;}]'
+
+  # lookaround: a key's own value in a table written with `:` (`{ hp: 3 }`) is a value of `LuauPropertyColonOperation`, as it is alone; a table after the key is told by its own first entry.
+  LUAU_DEFINE_NOT_LONE_LITERAL: (?!{{LUAU_DEFINE_TYPE_GAP}}{{LUAU_DEFINE_LONE_LITERAL}})
+
+  LUAU_DEFINE_AFTER_LISTED_TYPE:
+    - '[}]'
+    - '{{LUAU_DEFINE_TYPE_OPERATOR}}'
+
+  # lookaround: a name alone, or before a type's operator, is a list's type; `true` or `false` alone is a value of `LuauPropertyColonOperation`.
+  LUAU_DEFINE_LISTED_TYPE_NAME: (?!{{LUAU_DEFINE_TYPE_BOOLEAN}}){{LUAU_WORD}}([.]{{LUAU_WORD}})?
+
+  # lookaround: a group after a name is its arguments when it opens with `<`; the rival is a call in a list of values, which `LuauFunctionCall` reads.
+  LUAU_DEFINE_TYPE_ARGUMENTS: '{{LUAU_DEFINE_TYPE_GAP}}(?=<){{LUAU_DEFINE_TYPE_GROUP}}'
+
+  LUAU_DEFINE_TYPE_INDEX_PART:
+    - '{{LUAU_DEFINE_TYPE_COMMENT}}'
+    - '[^\]\r\n]'
+
+  LUAU_DEFINE_TYPE_INDEX: \[{{LUAU_DEFINE_TYPE_INDEX_PART}}*\]
+
+  LUAU_DEFINE_TYPE_KEY: '{{LUAU_DEFINE_TYPE_KEY_ACCESS}}?{{LUAU_WORD}}{{LUAU_DEFINE_TYPE_GAP}}{{LUAU_SINGLE_COLON}}'
+
+  LUAU_DEFINE_TYPE_ACCESS_WORD:
+    words: [read, write]
+
+  LUAU_DEFINE_TYPE_KEY_ACCESS: '{{LUAU_DEFINE_TYPE_ACCESS_WORD}}{{LUAU_DEFINE_TYPE_GAP}}'
+
+  LUAU_DEFINE_TYPE_LITERAL:
+    - '{{LUAU_DEFINE_TYPE_QUOTED}}'
+    - '{{LUAU_DEFINE_TYPE_BOOLEAN}}'
+
+  LUAU_DEFINE_TYPE_BOOLEAN: '{{LUAU_BOOLEAN_WORD}}{{LUAU_NAME_END}}'
+
+  LUAU_DEFINE_TYPE_QUOTED:
+    - '{{LUAU_DOUBLE_QUOTED_STRING_ON_LINE}}'
+    - '{{LUAU_SINGLE_QUOTED_STRING_ON_LINE}}'
+
+  LUAU_DEFINE_TYPE_COMMENT: '{{LUAU_COMMENT_START}}\[{{LUAU_ANY_LEVEL_BLOCK_COMMENT_REST}}'
+
+  LUAU_DEFINE_TYPE_GAP_PART:
+    - '{{WS}}'
+    - '{{LUAU_DEFINE_TYPE_COMMENT}}'
+
+  LUAU_DEFINE_TYPE_GAP: '{{LUAU_DEFINE_TYPE_GAP_PART}}*'
+
+  LUAU_DEFINE_UNFINISHED_TYPE: '{{LUAU_DEFINE_UNFINISHED_TYPE_PART}}*{{LUAU_DEFINE_LAST_TYPE_OPERATOR}}'
+
+  # lookaround: the `.` after a module's name (`Map.`), whose type's name is still to be written, is no part of a number (`LuauNumericDecimal`) or of `...` (`LuauDefineOpenMark`).
+  LUAU_DEFINE_LAST_TYPE_OPERATOR:
+    - '{{LUAU_TYPE_BINARY_OPERATORS}}'
+    - (?<=[a-zA-Z_][0-9]*)[.]
+
+  # lookaround: as for `LUAU_DEFINE_TYPE_CHAR`.
+  LUAU_DEFINE_UNFINISHED_TYPE_PART:
+    - '{{LUAU_DEFINE_TYPE_GROUP}}'
+    - '{{LUAU_DEFINE_TYPE_QUOTED}}'
+    - '{{LUAU_DEFINE_TYPE_COMMENT}}'
+    - ->
+    - -(?![->])
+    - '[^()\[\]{}<>,;="''\r\n-]'
+
+  LUAU_DEFINE_AFTER_FIELD:
+    - '{{LUAU_LINE_END}}'
+    - '{{LUAU_LINE_COMMENT_START}}'
+    - '[,;}]'
+
+  # lookaround: what ends the field is left to the rule that reads it: `Newline`, `LuauComment`, the separators or the enclosing block's closer.
+  LUAU_DEFINE_FIELD_END: (?={{LUAU_LINE_TRIVIA_AHEAD}}{{LUAU_DEFINE_AFTER_FIELD}})
+
+  # lookaround: a `-` alone is a character of the type. Its rivals are `->`, a function type's arrow, tried before it so that its `>` closes no bracket of `LUAU_DEFINE_TYPE_GROUP`, and `--`, which begins a comment (`LuauComment`) and is no part of the type.
+  LUAU_DEFINE_TYPE_CHAR:
+    - '{{LUAU_DEFINE_TYPE_QUOTED}}'
+    - '{{LUAU_DEFINE_TYPE_COMMENT}}'
+    - ->
+    - -(?![->])
+    - '[^()\[\]{}<>"''\r\n-]'
+
+  LUAU_DEFINE_TYPE_GROUP_4: '[({<\[]{{LUAU_DEFINE_TYPE_CHAR}}*[)}>\]]'
+
+  LUAU_DEFINE_TYPE_GROUP_3_PART:
+    - '{{LUAU_DEFINE_TYPE_CHAR}}'
+    - '{{LUAU_DEFINE_TYPE_GROUP_4}}'
+
+  LUAU_DEFINE_TYPE_GROUP_3: '[({<\[]{{LUAU_DEFINE_TYPE_GROUP_3_PART}}*[)}>\]]'
+
+  LUAU_DEFINE_TYPE_GROUP_2_PART:
+    - '{{LUAU_DEFINE_TYPE_CHAR}}'
+    - '{{LUAU_DEFINE_TYPE_GROUP_3}}'
+
+  LUAU_DEFINE_TYPE_GROUP_2: '[({<\[]{{LUAU_DEFINE_TYPE_GROUP_2_PART}}*[)}>\]]'
+
+  LUAU_DEFINE_TYPE_GROUP_PART:
+    - '{{LUAU_DEFINE_TYPE_CHAR}}'
+    - '{{LUAU_DEFINE_TYPE_GROUP_2}}'
+
+  LUAU_DEFINE_TYPE_GROUP: '[({<\[]{{LUAU_DEFINE_TYPE_GROUP_PART}}*[)}>\]]'
+
+  LUAU_DEFINE_KEY_WORD:
+    - '{{LUAU_KEYWORD}}'
+    - '{{LUAU_SCOPE_MODIFIERS}}'
+    - '{{LUAU_ACCESS_MODIFIERS}}'
+
+  # lookaround: LuauDefine and the blocks around it end at a closer, so a reserved word is a key only when it is none.
+  LUAU_DEFINE_RESERVED_OR_LETTER_KEY:
+    - (?!{{LUAU_CLOSER}}){{LUAU_DEFINE_KEY_WORD}}
+    - '{{LUAU_DEFINE_LETTER_KEY}}'
+
+  # lookaround: LuauRepeatLoop and the other blocks a reserved word begins read any word not before a lone `=`.
+  LUAU_DEFINE_KEYWORD_KEY: '{{LUAU_DEFINE_RESERVED_OR_LETTER_KEY}}(?={{LUAU_DEFINE_KEY_GAP}}{{LUAU_DEFINE_KEY_OPERATOR}})'
+
+  # lookaround: a letter outside ASCII; the rival is a non-ASCII space or symbol, which LUAU_DEFINE_LETTER_KEY must not count as the letter that takes a name from LuauVariableAssignment.
+  LUAU_NON_ASCII_LETTER: (?![\x00-\x7F])\p{L}
+
+  # lookaround: a define key is a name of letters, digits and underscores in any script (`名 = 2`), as a struct key is; one with a letter outside ASCII is no Luau name, so LuauVariableAssignment cannot read it and LUAU_DEFINE_KEYWORD_KEY takes it whole, outside the closer guard of a reserved word's key, since a closer's ASCII name end would otherwise refuse `elseé` at its `else`. The rival is LuauUnreadCharacter, which reads such a letter as text nothing declares. The ahead lookaround requires a letter outside ASCII within the name (LUAU_NON_ASCII_LETTER), so an ASCII name stays with LuauVariableAssignment, and the behind lookaround starts the key only at the start of its name, so no key opens inside a longer word.
+  LUAU_DEFINE_LETTER_KEY: (?<![0-9_\p{L}])(?=[0-9_\p{L}]*{{LUAU_NON_ASCII_LETTER}})[_\p{L}][0-9_\p{L}]*(?![0-9_\p{L}])
+
+  # lookaround: LuauCompareOperator reads `==`.
+  LUAU_SINGLE_EQUALS: =(?!=)
+
+  LUAU_DEFINE_AHEAD:
+    - '{{LUAU_DECLARATION_NAME_AHEAD}}'
+    - '{{LUAU_DEFINE_WITHOUT_NAME_AHEAD}}'
+
+  LUAU_DECLARE_KEYWORDS:
+    words: [declare]
+
+  LUAU_SEPARATOR_AFTER_CALL: '{{WS}}*[;,]'
+
+  # lookaround: a plain character steps aside for `LUAU_WHOLE_STRING_OR_COMMENT`, so the two never match at the same place and a call the line does not finish fails in linear time.
+  LUAU_CALL_CHAR:
+    - '{{LUAU_WHOLE_STRING_OR_COMMENT}}'
+    - (?!{{LUAU_WHOLE_STRING_OR_COMMENT}})[^()\n]
+
+  LUAU_WHOLE_STRING_OR_COMMENT:
+    - '{{LUAU_PLAIN_BLOCK_COMMENT}}'
+    - '{{LUAU_PLAIN_LONG_BRACKET}}'
+    - '{{LUAU_STRING_ON_LINE}}'
+
+  LUAU_CALL_LEVEL_6: \({{LUAU_CALL_CHAR}}*\)
+
+  LUAU_CALL_LEVEL_5_PART:
+    - '{{LUAU_CALL_CHAR}}'
+    - '{{LUAU_CALL_LEVEL_6}}'
+
+  LUAU_CALL_LEVEL_5: \({{LUAU_CALL_LEVEL_5_PART}}*\)
+
+  LUAU_CALL_LEVEL_4_PART:
+    - '{{LUAU_CALL_CHAR}}'
+    - '{{LUAU_CALL_LEVEL_5}}'
+
+  LUAU_CALL_LEVEL_4: \({{LUAU_CALL_LEVEL_4_PART}}*\)
+
+  LUAU_CALL_LEVEL_3_PART:
+    - '{{LUAU_CALL_CHAR}}'
+    - '{{LUAU_CALL_LEVEL_4}}'
+
+  LUAU_CALL_LEVEL_3: \({{LUAU_CALL_LEVEL_3_PART}}*\)
+
+  LUAU_CALL_LEVEL_2_PART:
+    - '{{LUAU_CALL_CHAR}}'
+    - '{{LUAU_CALL_LEVEL_3}}'
+
+  LUAU_CALL_LEVEL_2: \({{LUAU_CALL_LEVEL_2_PART}}*\)
+
+  LUAU_CALL_PART:
+    - '{{LUAU_CALL_CHAR}}'
+    - '{{LUAU_CALL_LEVEL_2}}'
+
+  LUAU_CALL_TEXT: '{{LUAU_CALL_PART}}*'
+
+  # lookaround: block comments of levels 0 to 8 at the start of a member line, each read to the close of its own level (`LUAU_EXACT_LEVEL_BLOCK_COMMENT`, as LuauBlockComment closes it); an `end` after them (`--[[c]] end`) is excluded because it is the method's own, and LuauMethodDefinition's `end`, which does not read past a comment, cannot take it first.
+  LUAU_MEMBER_LINE_LEADING_COMMENTS: '{{LUAU_EXACT_LEVEL_BLOCK_COMMENT}}+(?!end{{LUAU_NAME_END}})'
+
+  LUAU_MEMBER_LINE_CODE:
+    - '[^\s-]'
+    - -[^-]
+
+  # lookaround: a method that begins its line also stops before a code line at its indentation, the define's next member, read ahead so that the define's body reads it; the method's `end`, tried first, has already taken an `end` there. Block comments that begin such a line are passed over (`LUAU_MEMBER_LINE_LEADING_COMMENTS`), so a method written after them (`--[[c]] g()`) opens. At a line start `(?<=\k<brace>)` holds only for an empty label, since the text behind a line start ends in a line break, so no code line ends a method that opens right after a brace body's `{`, whose body may begin at any indentation.
+  LUAU_METHOD_SAME_INDENT_CODE_LINE: ^(?<=\k<brace>)\k<indentation>{{LUAU_MEMBER_LINE_LEADING_COMMENTS}}?{{LUAU_MEMBER_LINE_CODE}}
+
+  LUAU_LONGER_LEVEL_COMMENT_TO_LAST_CLOSE: --\[====+\[[^\r\n]*\]====+\]
+
+  LUAU_LINE_LEADING_BLOCK_COMMENTS:
+    - '{{LUAU_PLAIN_BLOCK_COMMENTS}}'
+    - '{{LUAU_PLAIN_BLOCK_COMMENTS}}?{{WS}}*{{LUAU_LONGER_LEVEL_COMMENT_TO_LAST_CLOSE}}{{LUAU_PLAIN_BLOCK_COMMENTS}}?{{WS}}*'
+
+  # lookaround: a method that opens right after a brace body's `{`
+  # (`define X { f()`) labels that `{` as `brace`, and the label stays empty
+  # otherwise; the method's line-start stop
+  # (`LUAU_METHOD_SAME_INDENT_CODE_LINE`) holds only while it is empty. The
+  # rival is a method that begins its line, which that stop ends. Block
+  # comments between the `{` and the method's name are trivia (`{ --[[c]] f()`),
+  # so the lookbehind passes over them as it passes over the whitespace the
+  # begin takes after it; without them the method's rival, LuauBlockBody's
+  # call statement, reads `f()` and leaves the method's `end` to the body.
+  # A `{` written inside a block comment that the line's comments close
+  # (`--[[define Fake { --[[c]] print(1)`) opens no body, so the
+  # `(?<!…)` refuses a `{` behind an unclosed comment's open on its line.
+  LUAU_AFTER_BRACE_BODY_OPEN: (?<=(?<brace>[{]){{LUAU_LINE_LEADING_BLOCK_COMMENTS}}?)(?<!--\[=*\[[^\]\r\n]*[{]{{LUAU_LINE_LEADING_BLOCK_COMMENTS}})
+
+  # lookaround: as `LuauMethodDefinition` says.
+  LUAU_METHOD_PLACE:
+    - ^
+    - (?<=^{{LUAU_LINE_LEADING_BLOCK_COMMENTS}})
+    - '{{LUAU_AFTER_BRACE_BODY_OPEN}}'
+
+  # lookaround: a method's header up to its `(`, which begins LuauMethodDefinition and LuauMethodDefinitionOverLines; LuauMethodDefinition says what each part leaves to its rivals.
+  LUAU_METHOD_HEADER: '{{LUAU_METHOD_PLACE}}{{#OptionalWhitespace}}{{LUAU_LINE_INDENTATION_BEHIND}}{{#LuauFunctionName}}{{#OptionalWhitespace}}(?=[(])'
+
+  LUAU_DEFINE_HEADER_NAME: '{{LUAU_IDENTIFIER}}{{LUAU_DOTTED_NAME}}?'
+
+  # lookaround: a brace header's name is never the bare word `as`, which
+  # starts a parent; the rival is `LuauDefineUnreadHeader`, which takes
+  # `define as { … }` as text the header cannot read, so the define
+  # reports it and declares nothing.
+  LUAU_DEFINE_BRACE_HEADER_NAME: (?!as{{LUAU_NAME_END}}){{LUAU_DEFINE_HEADER_NAME}}
+
+  LUAU_DEFINE_HEADER_TAIL_PART:
+    - '{{LUAU_INHERITANCE_AHEAD}}'
+    - '{{WS}}'
+
+  LUAU_DEFINE_BRACE_HEADER: '{{LUAU_DEFINE_BRACE_HEADER_NAME}}{{LUAU_DEFINE_HEADER_TAIL_PART}}*{{LUAU_PLAIN_BLOCK_COMMENTS}}?'
+
+  LUAU_CONFIG_DEFINE_KIND:
+    words: [style, animation, theme, framing, morph, texteffect]
+
+  LUAU_CONFIG_DEFINE_NAME_BEHIND:
+    - '[.][^{\r\n]*'
+    - '{{WS}}[^{\r\n]*'
+
+  # lookaround: the body of a define whose header names a config kind opens
+  # `LuauConfigDefineBody`; its rival is `LuauDefineBody`, tried after it.
+  # The kind is in the header, which `LuauDefine`'s begin has already taken,
+  # and a rule sees no capture of its parent, so only the text behind the
+  # `{` on its line can tell the kinds apart. A header holds no `{`, so the
+  # text behind stops at the define the `{` belongs to.
+  LUAU_CONFIG_DEFINE_HEADER_BEHIND: (?<=^{{WS}}*{{LUAU_DEFINE_WORDS_BEHIND}}{{WS}}+{{LUAU_CONFIG_DEFINE_KIND}}{{LUAU_CONFIG_DEFINE_NAME_BEHIND}}?)
+
+  LUAU_CONFIG_AFTER_QUOTED_VALUE:
+    - $
+    - '[,;)\]}]'
+    - '{{LUAU_COMMENT_START}}'
+
+  # lookaround: a quoted value whose closing quote ends the value opens
+  # `LuauConfigDoubleQuotedString`; its rival is `LuauExpression`, tried after
+  # it, which reads a string that an operator or a call goes on from as it
+  # reads it in any other body.
+  LUAU_CONFIG_QUOTED_VALUE_AHEAD: (?={{LUAU_DOUBLE_QUOTED_STRING_PART}}*"{{WS}}*{{LUAU_CONFIG_AFTER_QUOTED_VALUE}})
+
+  LUAU_DEFINE_AFTER_PAREN_KEY:
+    - '{{LUAU_DEFINE_KEY_VALUE_START}}'
+    - '{{LUAU_DEFINE_KEY_GAP}}{{LUAU_DEFINE_KEY_COLON}}'
+
+  # lookaround: a `( … )` that begins a define member, at the start
+  # of its line or after a `{`, `,` or `;` with whitespace between, and that
+  # `=`, `{` or an annotation follows, is a parenthesised key (`LuauDefineParenKey`). The
+  # rivals are a `(` after a value that another member's rule stopped before
+  # (`call: go()`), which `LuauBlockBody` reads as a parenthesised
+  # expression, and a positional value that begins with `(` (`(1 + 2) * 3`
+  # in a block), which `LuauExpression` reads; tried first, as it must be to
+  # see the key at all, `LuauPropertyDefinition` would take both. A member's
+  # begin cannot see what the rule before it read, so the character before
+  # the `(` decides the first, and the token after the key the second, as
+  # it does for a name or bracket key.
+  LUAU_DEFINE_PAREN_KEY_FIELD: (?<![^\s{,;]){{LUAU_DEFINE_PAREN_KEY}}{{LUAU_DEFINE_AFTER_PAREN_KEY}}
+
+  LUAU_DEFINE_PAREN_KEY: '[(]{{LUAU_DEFINE_PAREN_KEY_TEXT}}[)]'
+
+  # lookaround: a key's text runs to the first `)` that a type's `:` follows, where no more than one pair of parentheses nests in it, or else to the first `)` that `=` or `{` follows, or that ends the text (`$`, where a capture hands LuauDefineParenKey the key alone). The rival is LuauDefineParenKey's own `)`, which would end the key at a `)` inside it (`(@showing(action))`), and which no character class can tell from the last one.
+  LUAU_DEFINE_PAREN_KEY_TEXT:
+    - '{{LUAU_DEFINE_TYPED_PAREN_KEY_PART}}*(?=[)]{{LUAU_DEFINE_KEY_GAP}}{{LUAU_DEFINE_KEY_COLON}})'
+    - '{{LUAU_DEFINE_PAREN_KEY_CHARACTER}}*(?=[)])'
+
+  LUAU_DEFINE_TYPED_PAREN_KEY_PART:
+    - '[^()\r\n]'
+    - '[(][^()\r\n]*[)]'
+
+  LUAU_DEFINE_LAST_PAREN_AHEAD:
+    - '{{LUAU_DEFINE_KEY_VALUE_START}}'
+    - $
+
+  # lookaround: as LUAU_DEFINE_PAREN_KEY_TEXT.
+  LUAU_DEFINE_PAREN_KEY_CHARACTER: (?![)]{{LUAU_DEFINE_LAST_PAREN_AHEAD}})[^\r\n]
+
+  LUAU_DEFINE_KEY_VALUE_START:
+    - '{{WS}}*{{LUAU_ASSIGNMENT_OPERATORS}}'
+    - '{{LUAU_DEFINE_KEY_FIELD_START}}'
+
+  LUAU_DEFINE_EQUALS_OR_BRACE:
+    - '{{LUAU_SINGLE_EQUALS}}'
+    - '[{]'
+
+  LUAU_DEFINE_KEY_FIELD_START: '{{LUAU_DEFINE_KEY_GAP}}{{LUAU_DEFINE_EQUALS_OR_BRACE}}'
+
+  LUAU_HYPHENATED_DEFINE_KEY: '{{SPARKLE_HYPHEN_JOINED_ELEMENT_NAME}}{{LUAU_DEFINE_KEY_FIELD_START}}'
+
+  LUAU_DEFINE_FIELD_START:
+    - '{{LUAU_DEFINE_NAME_OR_BRACKET_KEY}}{{LUAU_DEFINE_KEY_VALUE_START}}'
+    - '{{LUAU_DEFINE_LETTER_KEY}}{{LUAU_DEFINE_KEY_FIELD_START}}'
+    - '{{LUAU_DEFINE_KEYWORD_KEY}}'
+    - '{{LUAU_DEFINE_PAREN_KEY_FIELD}}'
+    - '{{LUAU_HYPHENATED_DEFINE_KEY}}'
+
+  LUAU_DEFINE_PROPERTY_MODIFIER:
+    - '{{LUAU_SCOPE_MODIFIERS}}'
+    - '{{LUAU_ACCESS_MODIFIERS}}'
+
+  # lookaround: once LUAU_DEFINE_KEYWORD_KEY has read a key, which ends in a letter, a digit or a `_`, only its operator follows it; without one, LuauPropertyDefinition needs a name or another key before the `=`.
+  LUAU_DEFINE_PROPERTY_AHEAD:
+    - '{{LUAU_DEFINE_NAME_OR_BRACKET_KEY}}{{LUAU_DEFINE_KEY_VALUE_START}}'
+    - '{{LUAU_DEFINE_LETTER_KEY}}{{LUAU_DEFINE_KEY_GAP}}[{]'
+    - '{{LUAU_DEFINE_BRACKET_KEY}}{{LUAU_DEFINE_KEY_GAP}}:'
+    - (?<=[0-9_\p{L}]){{LUAU_DEFINE_KEY_GAP}}{{LUAU_DEFINE_KEY_OPERATOR}}
+    - '{{LUAU_DEFINE_COLON_KEY}}'
+    - '{{LUAU_DEFINE_PAREN_KEY_FIELD}}'
+    - '{{LUAU_HYPHENATED_DEFINE_KEY}}'
+
+  LUAU_DEFINE_PROPERTY_GOES_ON:
+    - '{{LUAU_COMMENT_START}}'
+    - '{{LUAU_ASSIGNMENT_OPERATORS}}'
+    - ':'
+
+  LUAU_DEFINE_BLOCK_KEY:
+    - '{{SPARKLE_HYPHEN_JOINED_ELEMENT_NAME}}'
+    - '{{LUAU_DEFINE_NAME_OR_BRACKET_KEY}}'
+    - '{{LUAU_DEFINE_PAREN_KEY}}'
+
+  LUAU_DEFINE_BLOCK_KEY_READERS:
+    - (?<#LuauDefineKeywordKey>{{LUAU_DEFINE_LETTER_KEY}})
+    - (?<#LuauSparkleHyphenatedName|#LuauDefineParenKey|#LuauTableIndexDeclaration|#LuauVariableName>{{LUAU_DEFINE_BLOCK_KEY}})
+
+  # lookaround: the end of a line, before its line break or the end of the
+  # file; the rival is `LuauUnreadToken`, which reads the define's header
+  # text that `LUAU_DEFINE_UNREAD_HEADER_TAIL` stops before when that text
+  # is not the line's last.
+  LUAU_LINE_END: (?![^\r\n])
+
+  LUAU_LONG_BRACKET_OPEN: \[=*\[
+
+  LUAU_DEFINE_HEADER_STRING:
+    - '{{LUAU_STRING_ON_LINE}}'
+    - '{{LUAU_PLAIN_LONG_BRACKET}}'
+
+  # lookaround: unread header text takes no `--` or `[[` as a plain
+  # character. The rivals are `LUAU_PLAIN_BLOCK_COMMENT` and
+  # `LUAU_DEFINE_HEADER_STRING`, which take a block comment or long-bracket
+  # string whole, and `LuauComment`, which reads a line comment past any `{`
+  # on its line.
+  LUAU_DEFINE_UNREAD_HEADER_GUARD: (?!--)(?!{{LUAU_LONG_BRACKET_OPEN}})
+
+  LUAU_DEFINE_UNREAD_HEADER_START:
+    - '{{LUAU_DEFINE_HEADER_STRING}}'
+    - '{{LUAU_DEFINE_UNREAD_HEADER_GUARD}}[^\s{"''`]'
+
+  LUAU_DEFINE_UNREAD_HEADER_PART:
+    - '{{LUAU_DEFINE_HEADER_STRING}}'
+    - '{{LUAU_PLAIN_BLOCK_COMMENT}}'
+    - '{{LUAU_DEFINE_UNREAD_HEADER_GUARD}}[^{\r\n"''`]'
+
+  # lookaround: text a define header cannot read, up to a `{` on its line,
+  # a line comment or the line's end, is taken by the define's begin, after
+  # a header or in place of one, so that `{` still opens the body right after it
+  # (`LuauDefineBody` begins at `\G`) and the body's members are read and
+  # reported. The rival is the `{` read as a `LuauTable`, whose fields hold
+  # no statements. The text passes over strings, long-bracket strings and
+  # block comments whole.
+  LUAU_DEFINE_UNREAD_HEADER_TEXT: '{{LUAU_DEFINE_UNREAD_HEADER_START}}{{LUAU_DEFINE_UNREAD_HEADER_PART}}*'
+
+  LUAU_DEFINE_UNREAD_HEADER_END:
+    - '[{]'
+    - '{{WS}}*{{LUAU_LINE_COMMENT_START}}'
+    - '{{WS}}*{{LUAU_LINE_END}}'
+
+  # lookaround: the begin takes unread text that a `{`, a line comment or
+  # the line's end follows (`LUAU_DEFINE_UNREAD_HEADER_END`), so a header
+  # with no name it can read (`define as companion`, `define 123`) ends at
+  # the next line as a header with no body does, and leaves the lines after
+  # it to the rules that read them. The rival is text the define's content
+  # would read as `LuauUnreadToken`, which the define's validation could not
+  # tell from its header. The text cannot be tightened to the header's
+  # shapes, since it holds whatever the header could not read.
+  LUAU_DEFINE_UNREAD_HEADER_TAIL: (?<#LuauDefineUnreadHeader>{{LUAU_DEFINE_UNREAD_HEADER_TEXT}}(?={{LUAU_DEFINE_UNREAD_HEADER_END}}))
+
+  LUAU_DEFINE_HEADER_KEYWORD:
+    - '{{#LuauDefineKeyword}}{{LUAU_DEFINE_AHEAD}}'
+    - '{{#LuauAmendKeyword}}{{LUAU_AMEND_TARGET_AHEAD}}'
+
+  LUAU_DEFINE_HEADER:
+    - (?<#LuauDefineNameAndInheritance|#LuauComment>{{LUAU_DEFINE_BRACE_HEADER}}){{LUAU_DEFINE_UNREAD_HEADER_TAIL}}?
+    - '{{LUAU_DEFINE_UNREAD_HEADER_TAIL}}'
+    - ''
+
+  LUAU_ELSE_BEHIND: '{{LUAU_NAME_START_BEHIND}}else'
+
+  LUAU_DEFINE_BLOCK_IF_CLOSER_TOKEN:
+    - '[}]'
+    - '{{LUAU_SHARED_WRITTEN_BLOCK_CLOSER_KEYWORDS}}{{LUAU_NAME_END}}'
+
+  # lookaround: an arm leaves the keyword that ends it to `LuauDefineBlockIf`, and a `}` to `LuauDefineBlock`.
+  LUAU_DEFINE_BLOCK_IF_CLOSER:
+    - '{{BEAT}}'
+    - '{{WS}}*{{LUAU_DEFINE_BLOCK_IF_CLOSER_TOKEN}}'
+
+  # lookaround: `LuauBlockComment` owns a comment that a value may follow on its line.
+  LUAU_DEFINE_BLOCK_IF_NEXT_LINE:
+    - $
+    - '{{LUAU_LINE_COMMENT_START}}'
+    - '{{LUAU_PLAIN_BLOCK_COMMENT}}{{WS}}*$'
+    - '{{LUAU_IF_BLOCK_KEYWORDS}}{{LUAU_NAME_END}}'
+    - end{{LUAU_NAME_END}}
+
+  # lookaround: a line that `LuauDefineBlockIf` goes on to, blank, only a comment or begun by a clause keyword; `LuauDefineBlock` reads any other.
+  LUAU_DEFINE_BLOCK_IF_NEXT_LINE_GUARD: (?!{{WS}}*{{LUAU_DEFINE_BLOCK_IF_NEXT_LINE}})
+
+  LUAU_DEFINE_BLOCK_IF_STOP:
+    - '[},;]'
+    - '{{LUAU_UNTIL}}'
+
+  LUAU_KEYFRAME_POINT:
+    - from
+    - to
+    - '[-+]?(\d*[.])?\d+%'
+
+  # lookaround: as `LuauDefineOpenMissingType` says.
+  LUAU_DEFINE_AFTER_OPEN_TYPE_COLON:
+    - (?={{LUAU_LINE_TRIVIA_AHEAD}}=)
+    - '{{LUAU_DEFINE_FIELD_END}}'
+
+repository:
+  ParenPropertyIdentifierString:
+    brackets: true
+    begin: '{{#PunctuationParenOpen}}{{#ExtraWhitespace}}?'
+    patterns: [SelectorRawPart]
+    end: '{{#ExtraWhitespace}}?{{#PunctuationParenClose}}'
+    stopBefore: $
+
+  BracketPropertyIdentifierString:
+    brackets: true
+    begin: '{{#PunctuationBracketOpen}}{{#ExtraWhitespace}}?'
+    patterns: [SelectorOpaquePart]
+    end: '{{#ExtraWhitespace}}?{{#PunctuationBracketClose}}'
+    stopBefore: $
+
+  StylingFunctionName:
+    tag: function(name)
+    name: entity.name.function.sd
+    match: '{{IDENTIFIER}}'
+
+  ConfigValueShape:
+    patterns: [Color, ConfigValueFunction, ConfigValueNumber, UnitValue, ConfigValueWord]
+
+  ConfigValueNumber:
+    tag: number
+    name: constant.numeric.sd
+    match: '{{CONFIG_VALUE_NUMBER}}'
+
+  ConfigValueWord:
+    tag: content
+    name: markup.raw.text.sd
+    match: '{{IDENTIFIER}}'
+
+  # lookaround: a name that a `(` follows is a function's; the rival is
+  # `PlainText`, which reads the name as a word. The function takes nothing
+  # past its parameters and ends once they have closed.
+  ConfigValueFunction:
+    begin: '{{#StylingFunctionName}}{{#ExtraWhitespace}}?(?=[(])'
+    patterns: [ConfigValueFunctionParameters]
+    applyEndPatternLast: true
+    stopBefore:
+      - $
+      - .
+
+  # lookaround: the parameters end before the quote that closes their value,
+  # so a call left without its `)` leaves that quote to the string.
+  ConfigValueFunctionParameters:
+    brackets: true
+    begin: '{{#PunctuationParenOpen}}{{#ExtraWhitespace}}?'
+    patterns: [
+      LuauStringEscape, Separator, Color, ConfigValueFunction, ConfigValueFunctionParameters, ConfigValueNumber,
+      UnitValue, PunctuationComma, CalcOperator, ParameterStringIdentifier, ConfigValueFunctionChar
+    ]
+    end: '{{#ExtraWhitespace}}?{{#PunctuationParenClose}}'
+    stopBefore:
+      - '"'
+      - $
+
+  ConfigValueFunctionChar:
+    tag: string
+    name: string.unquoted.char.sd
+    match: '[^"()\s]'
+
+  # lookaround: before its name `LuauDefine` opens; ordering alone cannot
+  # leave that to it, since this rule comes first so that it takes the rest
+  # from `LuauDefine`, and both rules share `LuauDeclarations`' path into a
+  # narrative body and a Luau one, so the Switch cannot be split by context
+  # there.
+  LuauDefineAsName:
+    match: '{{#OptionalWhitespace}}(?<#LuauAccessPath>define){{LUAU_NAME_END}}(?!{{LUAU_DECLARATION_NAME_AHEAD}}){{LUAU_DEFINE_WITHOUT_NAME_AHEAD}}'
+
+  # lookaround: a define ends after its body's `}` (`LuauDefineBody`), or
+  # before a closer it did not open (`LUAU_NOT_BRACE_CLOSER`), as its body
+  # does; the rival is the `end` of a block around a define left without its
+  # `}`, which that block's own end must take. Reordering cannot decide it,
+  # since an end does not choose among a rule's patterns, and the body's own
+  # rule cannot end its parent. The begin takes the header, with the text it
+  # cannot read after it or in its place; a define with neither takes the
+  # last, empty form of `LUAU_DEFINE_HEADER`. `LuauDefineBody` opens
+  # only right after the header (`\G`). Without a body, a define ends at the
+  # first later line that is not blank, a comment or a `{`, so a header with
+  # no body leaves the lines after it to the rules that read them; a `{` on
+  # the next line is read as a table, after whose `}` the define ends, and
+  # the define's validation reports where it stands.
+  LuauDefine:
+    tag: meta
+    name: meta.function.luau
+    contentName: meta.embedded.block.luau
+    begin: '{{#OptionalWhitespace}}{{LUAU_DEFINE_HEADER_KEYWORD}}{{#OptionalWhitespace}}(?<#LuauComment>{{LUAU_LEVEL_BLOCK_COMMENT}}+)?{{LUAU_DEFINE_HEADER}}'
+    patterns: [LuauConfigDefineBody, LuauDefineBody, LuauComment, LuauBlockBody, LuauStrayCloser, LuauUnreadToken]
+    end: (?<=[}])(?<#LuauBlockEndComment>{{LUAU_END_TRAILING_COMMENTS}})?
+    stopBefore:
+      - '{{BEAT}}'
+      - '{{WS}}*{{LUAU_NOT_BRACE_CLOSER}}'
+      - '{{HEADER_WITHOUT_BODY_LINE}}'
+
+  LuauDefineBody:
+    brackets: true
+    begin: \G{{LUAU_DEFINE_BODY_OPEN}}
+    patterns: [
+      Newline, LuauComment, LuauDefineOpenMark, LuauDefineOpenType, LuauPropertyDefinition, LuauFunctionDefinition,
+      LuauMethodDefinitionOverLines, LuauMethodDefinition, LuauDefineReturnStatement, LuauDefineBlockReassignment,
+      LuauDefineCallBeforeComma, LuauStrayBracket, LuauBlockBody, LuauStrayCloser, LuauUnreadToken
+    ]
+    end: '{{#LuauStructBlockClose}}'
+    stopBefore:
+      - '{{BEAT}}'
+      - '{{LUAU_DEFINE_BODY_FOREIGN_CLOSER}}'
+
+  LuauConfigValue:
+    patterns: [LuauConfigDoubleQuotedString, LuauConfigTable, LuauExpression]
+
+  LuauConfigTableEntry:
+    patterns: [
+      LuauConfigHyphenatedKeyAssignment, LuauConfigDoubleQuotedString, LuauConfigTable, LuauConfigAssignmentOperation,
+      LuauExpression, LuauStrayCloser, LuauStrayBracket
+    ]
+
+  LuauDefineValue:
+    patterns: [LuauDefineTable, LuauExpression]
+
+  LuauDefineTableEntry:
+    patterns: [LuauDefineTable, LuauDefineAssignmentOperation, LuauExpression, LuauStrayCloser, LuauStrayBracket]
+
+  LuauDefineBlock:
+    brackets: true
+    begin: '{{#LuauStructBlockOpen}}{{LUAU_DEFINE_LINE}}'
+    patterns: [
+      Newline, LuauComment, LuauDefineBlock, LuauDefineOpenMark, LuauDefineOpenType, LuauPropertyDefinition,
+      LuauCommaSeparator, LuauSemicolonSeparator, LuauDefineBlockStatement, LuauStrayBracket, LuauExpression,
+      ExtraWhitespace, LuauStrayCloser, LuauUnreadToken
+    ]
+    end: '{{#LuauStructBlockClose}}'
+    stopBefore:
+      - '{{BEAT}}'
+      - '{{LUAU_DEFINE_BLOCK_FOREIGN_CLOSER}}'
+
+  LuauDefineBlockStatement:
+    patterns: [
+      LuauLineContinuation, LuauUntilCondition, LuauForLoop, LuauWhileLoop, LuauRepeatLoop, LuauDoBlock,
+      LuauDefineBlockIf, LuauDefineBlockReassignment, LuauDefineReturnStatement, LuauBreakStatement,
+      LuauContinueStatement
+    ]
+
+  # lookaround: the stops leave a separator, a `}` and a line that no clause
+  # keyword begins to `LuauDefineBlock`. Only the next line can show an `end`,
+  # so the rule takes the line break after its `else` arm. `LuauDefineBlockIfThen`
+  # takes its own `else` and the whitespace before its own `elseif`, so any other
+  # here is an outer `if`'s.
+  LuauDefineBlockIf:
+    node: LuauTernaryExpression
+    begin: '{{#OptionalWhitespace}}{{#LuauIfKeyword}}{{#OptionalWhitespace}}'
+    patterns: [
+      LuauTernaryExpressionCondition, LuauDefineBlockIfThen, LuauDefineBlockIfElse, LuauTernaryElseifClause,
+      LuauTernaryKeyword, LuauComment, ExtraWhitespace, Newline, LuauUnreadToken
+    ]
+    end: '{{#OptionalWhitespace}}{{#LuauEndKeyword}}'
+    stopBefore:
+      - '{{BEAT}}'
+      - '{{WS}}*else{{LUAU_NAME_END}}'
+      - '{{WS}}+elseif{{LUAU_NAME_END}}'
+      - '{{WS}}*{{LUAU_DEFINE_BLOCK_IF_STOP}}'
+      - ^{{LUAU_DEFINE_BLOCK_IF_NEXT_LINE_GUARD}}
+
+  # lookaround: as `LuauThenExpression`, whose begin this is. The end takes the
+  # arm's own `else`, so that `LuauDefineBlockIfElse` opens after it and an
+  # `else` that `LuauDefineBlockIf` meets later, in any column, is an outer
+  # `if`'s.
+  LuauDefineBlockIfThen:
+    node: LuauThenExpression
+    begin:
+      - (?=then{{LUAU_NAME_END}})
+      - '{{AFTER_LUAU_THEN}}'
+    patterns: [LuauThenOperator, LuauDefineBlockIf, LuauBlockBody, LuauUnreadToken]
+    end:
+      - '{{#OptionalWhitespace}}{{#LuauElseKeyword}}'
+      - '{{#OptionalWhitespace}}(?=elseif{{LUAU_NAME_END}})'
+    stopBefore: '{{LUAU_DEFINE_BLOCK_IF_CLOSER}}'
+
+  # lookaround: the arm opens after the `else` that `LuauDefineBlockIfThen`
+  # took and is one line, so it stops at the end of the line, but not of the
+  # `else`'s own, which `LuauDefineBlockIfElseOperator` reads. A nested `if`
+  # that took its line break leaves the arm at the start of the next line.
+  LuauDefineBlockIfElse:
+    node: LuauElseExpression
+    begin: (?<={{LUAU_ELSE_BEHIND}})
+    patterns: [LuauDefineBlockIfElseOperator, LuauDefineBlockIf, LuauBlockBody, LuauUnreadToken]
+    stopBefore:
+      - '{{LUAU_DEFINE_BLOCK_IF_CLOSER}}'
+      - '{{WS}}*else(if)?{{LUAU_NAME_END}}'
+      - '{{WS}}*[,;]'
+      - (?<!{{LUAU_ELSE_BEHIND}})$
+      - ^{{WS}}
+
+  # lookaround: as `LuauThenOperator` after a `then` that a sibling's end took.
+  LuauDefineBlockIfElseOperator:
+    node: LuauElseOperator
+    begin: (?<={{LUAU_ELSE_BEHIND}})(?={{LUAU_SPACE_DASHES_OR_LINE_END}}){{#OptionalWhitespace}}
+    patterns: [LuauComment, ExtraWhitespace, Newline]
+    end: (?!{{LUAU_SPACE_DASHES_OR_LINE_END}})
+    stopBefore: '{{BEAT}}'
+
+  # lookaround: a comma ends a call written by mistake in a define's body, as it ends a field, so `print(1), c = 2` is a statement and a field. The rival is `LuauReassignment`, which would read the call as the first target of a multiple assignment; Luau assigns to no call.
+  LuauDefineCallBeforeComma:
+    node: LuauReassignment
+    begin: (?!{{BEAT}}){{#OptionalWhitespace}}(?={{LUAU_SHARED_PATH_KEYWORD_GUARD}}{{LUAU_PATH_TO_CALL}}{{WS}}*,)
+    patterns: [LuauAccessPath]
+    end: (?!\G)
+    stopBefore: '{{BEAT}}'
+
+  # lookaround: `(?=[{])` leaves a key that no `{` follows to the rules that
+  # read `key = value` (`LuauVariableAssignment`, `LuauBracketKeyAssignment`,
+  # `LuauDefineParenKey` and `LuauAssignmentOperation`). Tried after them,
+  # this rule would never see `name {`, which `LuauExpression` reads as a
+  # call with a table argument (`f { … }`); tried first without the
+  # lookahead, it would take every key. The token after the key decides. The
+  # end needs no closer of its own: `\G` holds only at the `{`, and past it
+  # the block has closed, at its `}` or before a closer it leaves.
+  LuauDefineBlockAssignment:
+    begin: '{{LUAU_DEFINE_BLOCK_KEY_READERS}}(?<#LuauBlockComment|#OptionalWhitespace>{{LUAU_DEFINE_KEY_GAP}})(?=[{])'
+    patterns: [LuauDefineBlock]
+    end: (?!\G)
+    stopBefore: '{{BEAT}}'
+
+  # lookaround: the rival is `LuauDefineParenKey` itself, which
+  # `LuauPropertyDefinition` would otherwise open at any later `(` of the
+  # field, since a property tries its patterns at every position. `\G` holds
+  # only where the property's begin stopped, at its key, and `(?=[(])` leaves
+  # the `(` to the key's own begin. The key rule cannot carry the `\G`
+  # itself: `LuauDefineBlockAssignment` reads the same key inside a capture,
+  # where vscode-textmate holds no `\G`. The end takes nothing of its own
+  # and closes once the key has taken its `)`, which only the character
+  # behind the position shows.
+  LuauDefineParenKeyAssignment:
+    begin: \G(?=[(])
+    patterns: [LuauDefineParenKey]
+    end: (?<=[)])
+    stopBefore: $
+
+  LuauDefineParenKey:
+    tag: string
+    name: string.unquoted.paren-key.luau
+    match: '{{#PunctuationParenOpen}}(?<#LuauDefineParenKeyText>{{LUAU_DEFINE_PAREN_KEY_TEXT}}){{#PunctuationParenClose}}'
+
+  LuauDefineParenKeyText:
+    match: (?<#LuauStructBlockKeyBracket|#LuauStructBlockKeyString|#LuauKeyframeSelector|#SelectorKeyListPart|#SelectorStrayParen|#LuauStructBlockKeyChar>[^\r\n]+)
+
+  # lookaround: the header's `(?=[(])` leaves a name without a parameter list
+  # to LuauPropertyDefinition and LuauBlockBody. The begin's `^`, or its
+  # lookbehind over block comments that begin the line (`--[[c]] f()`,
+  # comments being trivia, `LUAU_LINE_LEADING_BLOCK_COMMENTS`), or its
+  # lookbehind right after a brace body's `{` (`LuauDefineBody`, the only
+  # rule that includes this one and opens with `{`; the label `brace` records
+  # that `{`, `LUAU_AFTER_BRACE_BODY_OPEN`), leaves a
+  # `name(` after code on its line (`y = 1; print(1)`) to LuauBlockBody,
+  # which reads it as a call statement of the define's body: the body
+  # tries its patterns again at every position, so without it a call after
+  # a `;` would open this rule and take the method's `end` from the line
+  # after it. Ordering cannot decide it: LuauBlockBody tried first reads every
+  # header's `name(` as a call too, and tried after, as here, it is reached
+  # only where this rule declines. Splitting the rule cannot either, since a
+  # header and a call share their whole prefix; the body's end cannot
+  # decide where a child opens; and the name pattern cannot see what came
+  # before it on the line. Only the position is left, which the `^` and the
+  # lookbehinds read. A comment that spans lines still hides the header,
+  # since a lookbehind sees no further back than its line. The end takes the
+  # method's own `end` at any indentation, since
+  # the blocks in the method have taken theirs. The line-start stop
+  # (`LUAU_METHOD_SAME_INDENT_CODE_LINE`) compares a line with the indentation
+  # of the header's line (`LUAU_LINE_INDENTATION_BEHIND`), never
+  # with the whitespace before the name, and leaves every other line to the
+  # method's body (LuauBlockBody); the lines it stops before are the define
+  # body's (LuauPropertyDefinition, this rule again). The last
+  # stop comes before any `}` the method reaches, which closes the
+  # brace body around it (`LuauDefineBody`): a table in the method takes its
+  # own `}` inside `LuauTable`, so its rival is the method's
+  # `LuauStrayCloser`, which would otherwise take the body's `}`.
+  # A call written by mistake at the start of a line of a define's body
+  # (`print(1); ring = 2`) looks like a method's header, and this rule would
+  # read the field after its `;` or `,` as part of the method. Luau takes
+  # neither right after a function's parameters, so the begin refuses such a
+  # line, and LuauBlockBody reads the call as a statement. The begin must
+  # decide it: once the method is open, a `;` after its header and one after a
+  # call in its body follow the same `)`. The call's text passes over strings
+  # and comments whole, and its parentheses nest up to six deep.
+  LuauMethodDefinition:
+    tag: meta
+    name: meta.function.luau
+    begin: '{{LUAU_METHOD_HEADER}}(?!\({{LUAU_CALL_TEXT}}\){{LUAU_SEPARATOR_AFTER_CALL}})'
+    patterns: [
+      LuauComment, LuauFunctionParameters, LuauFunctionReturnMissingType, LuauFunctionReturnType, LuauBlockBody,
+      LuauStrayCloser, LuauUnreadToken
+    ]
+    end: '{{#OptionalWhitespace}}{{#LuauEndKeyword}}'
+    stopBefore:
+      - '{{LUAU_METHOD_SAME_INDENT_CODE_LINE}}'
+      - '{{BEAT}}'
+      - '{{WS}}*[}]'
+
+  LuauDefineUnreadHeader:
+    match: (?<#LuauDefineUnreadKey|#ExtraWhitespace|#LuauStrayCloser|#LuauUnreadToken>{{LUAU_DEFINE_UNREAD_HEADER_TEXT}})
+
+  LuauDefineUnreadKey:
+    match: (?<#LuauUnreadCharacter>[.])(?<#LuauUnreadName>{{LUAU_WORD}})?
+
+  # lookaround: LuauInheritanceOperation reads an `as` clause after a define's name; the header ends at any other text, which `LuauDefine` then reads, since a header that cannot read a character would otherwise pass over it.
+  LuauDefineNameAndInheritance:
+    begin: (?<#LuauDefineKindPrefix|#LuauDefineName>{{LUAU_DEFINE_HEADER_NAME}})
+    patterns: [LuauInheritanceOperation, ExtraWhitespace]
+    stopBefore:
+      - '{{BEAT}}'
+      - $
+      - (?!{{LUAU_INHERITANCE_AHEAD}})\S
+
+  LuauInheritanceOperation:
+    match: '{{#OptionalWhitespace}}{{#LuauAsKeyword}}{{#OptionalWhitespace}}(?<#LuauDefineParentName>{{LUAU_NAME_OR_LINE_END}}){{#OptionalWhitespace}}'
+
+  LuauPropertyDefinition:
+    # lookaround: `LuauMethodDefinition`, `LuauFunctionDefinition` and `LuauBlockBody` read a line that names no key with a value after it; the key stays unconsumed for the rule that reads that kind of field (`LuauDefineBlockAssignment`, `LuauVariableAssignment` and the others below), each with its own captures. A modifier before a lone `=`, or the `:` written in its place, is the key LUAU_DEFINE_KEYWORD_KEY reads.
+    begin: '{{#OptionalWhitespace}}({{#LuauDeclareModifier}}{{#RequiredWhitespace}})?((?<#LuauScopeModifier|#LuauAccessModifier>{{LUAU_DEFINE_PROPERTY_MODIFIER}})(?!{{LUAU_DEFINE_KEY_GAP}}{{LUAU_DEFINE_KEY_OPERATOR}}){{#OptionalWhitespace}})?(?<#LuauDefineKeywordKey>{{LUAU_DEFINE_KEYWORD_KEY}})?(?={{LUAU_DEFINE_PROPERTY_AHEAD}})'
+    patterns: [
+      LuauComment, LuauDefineBlockAssignment, LuauBracketKeyAssignment, LuauDefineParenKeyAssignment,
+      LuauPropertyColonAssignment, LuauHyphenatedKeyAssignment, LuauDefineVariableAssignment,
+      LuauPropertyCompoundAssignment, LuauDefineAssignmentOperation, LuauDefineUnfinishedType,
+      LuauPropertyColonOperation, LuauDefineTypeAnnotationOperation
+    ]
+    # lookaround: `LuauComment` reads a comment that follows the value, and `LuauAssignmentOperation` and `LuauPropertyColonOperation` the operator after a key, so the field stays open for them. `\G` holds only where the begin stopped, at the key the patterns read; any later key starts the next field.
+    end: (?!\G)(?!{{WS}}*{{LUAU_DEFINE_PROPERTY_GOES_ON}})
+    stopBefore: '{{BEAT}}'
+
+  LuauPropertyColonAssignment:
+    # lookaround: `LuauVariableAssignment` reads the same name before an `=`, after this rule in `LuauPropertyDefinition`, and before an annotation (`LUAU_DEFINE_KEY_ANNOTATION`); the `:` stays unconsumed for `LuauPropertyColonOperation`, which reads it with its own captures.
+    begin: '{{#LuauVariableName}}(?<#LuauBlockComment|#OptionalWhitespace>{{LUAU_DEFINE_KEY_GAP}})(?={{LUAU_DEFINE_KEY_COLON}})(?!{{LUAU_DEFINE_KEY_ANNOTATION}})'
+    patterns: [LuauDefineUnfinishedType, LuauPropertyColonOperation]
+    end:
+      - '{{LUAU_VALUE_COMMENT_BEFORE_STATEMENT}}'
+      - '{{LUAU_AT_LATER_LINE_TOKEN}}'
+    stopBefore:
+      - '{{BEAT}}'
+      - ^
+      - $
+      - '{{WS}}'
+      - '[,;)\]}]'
+      - '{{LUAU_LINE_COMMENT_START}}'
+
+  # lookaround: as `LUAU_DEFINE_KEY_ANNOTATION` says.
+  LuauPropertyColonOperation:
+    begin: '{{#OptionalWhitespace}}(?!{{LUAU_DEFINE_KEY_ANNOTATION}}){{#LuauStructInvalidColon}}{{#OptionalWhitespace}}'
+    patterns: [LuauCommentedPropertyAccess, LuauValueTrailingBlockComment, LuauComment, LuauDefineValue]
+    end:
+      - '{{LUAU_AT_LATER_LINE_TOKEN}}'
+      - '{{LUAU_VALUE_COMMENT_BEFORE_STATEMENT}}'
+    stopBefore:
+      - '{{BEAT}}'
+      - ^
+      - $
+      - '{{WS}}'
+      - '[,;)\]}]'
+      - '{{LUAU_LINE_COMMENT_START}}'
+      - '{{LUAU_GLUED_KEYWORD}}'
+
+  # lookaround: `LuauTableIndexDeclaration` reads the whole key, its `[` included, with captures and a scope of its own, so this begin cannot take the `[`. `LuauPropertyDefinition` has already found that the line holds a key and leaves it to its list, where `LuauDefineBlockAssignment`, tried first, takes a bracket key that a `{` follows, and this rule opens for every other one.
+  LuauBracketKeyAssignment:
+    begin: (?=\[)
+    patterns: [LuauComment, LuauTableIndexDeclaration, LuauDefineAssignmentOperation]
+    stopBefore:
+      - '{{BEAT}}'
+      - $
+      - '{{WS}}'
+      - '[,:]'
+
+  # lookaround: LuauStructBlockKeyChar reads a word or a number that is part of a longer one (`top`, `x.50%`), which only the characters around it show.
+  LuauKeyframeSelector:
+    tag: constant(variableName)
+    name: constant.other.keyframe-selector.sd
+    match: (?<![\w.%@-]){{LUAU_KEYFRAME_POINT}}(?![\w.%@-])
+
+  LuauStructBlockKeyChar:
+    match: .
+
+  LuauStructBlockKeyBracket:
+    match: (?<#LuauStructBlockKeyString|#LuauStructBlockKeyChar>{{STRUCT_BLOCK_BRACKET}})
+
+  LuauStructBlockKeyString:
+    tag: string
+    name: string.quoted.struct-block-key.sd
+    match:
+      - '"{{LUAU_DOUBLE_QUOTED_STRING_PART}}*"?'
+      - '''{{LUAU_SINGLE_QUOTED_STRING_PART}}*''?'
+
+  LuauStructBlockOpen:
+    tag: keyword
+    name: punctuation.definition.template-expression.begin.sd
+    match: '[{]'
+
+  LuauStructBlockClose:
+    tag: keyword
+    name: punctuation.definition.template-expression.end.sd
+    match: '[}]'
+
+  LuauStructBlockSeparator:
+    tag: punctuation
+    name: punctuation.separator.semicolon.sd
+    match: ;
+
+  # lookaround: the rival is `LuauStructBlockEntryComma`, tried after this rule. Both read one comma, so only the text after it tells a comma that another entry follows on its line from one that ends the line or the block.
+  LuauStructBlockTrailingComma:
+    tag: punctuation
+    name: punctuation.separator.comma.sd
+    match: ',(?={{WS}}*{{STRUCT_BLOCK_AFTER_TRAILING_COMMA}})'
+
+  LuauStructBlockEntryComma:
+    tag: punctuation
+    name: punctuation.separator.comma.sd
+    match: ','
+
+  LuauStructInvalidHeader:
+    # lookaround: the colon ends a header only before the end of its entry (a line end, `;`, a brace, `,`, a comment, or a `//` after whitespace), which the lookahead reads and leaves for LuauStructBlockSeparator, LuauComment, LuauSparkleStraySlash and the braces; a colon inside a line's text (`text "a:b"`) or a URL (`#src=https://a.b`) is not a header's.
+    match: '{{STRUCT_BLOCK_HEADER_TEXT}}+?{{WS}}*{{#LuauStructInvalidColon}}(?={{STRUCT_BLOCK_ENTRY_END}})'
+
+  LuauStructInvalidColon:
+    tag: invalid
+    name: invalid.illegal.struct-colon.sd
+    match: ':'
+
+  # lookaround: the rivals are `LuauStructInvalidHeader` and `LuauSparkleBlockUnknown`, tried after this rule, which read the text of an entry. A `-` that a word follows is part of that text, and only the character after the `-` tells the two apart.
+  LuauStructBlockItemMark:
+    tag: invalid
+    name: invalid.illegal.struct-block-item.sd
+    match: -(?={{SPACE_OR_LINE_END}})
+
+  LuauHyphenatedKeyAssignment:
+    # lookaround: the `=` stays unconsumed for `LuauAssignmentOperation`, and a `:` for `LuauTypeAnnotationOperation` or `LuauPropertyColonOperation`, which read them with their own captures.
+    begin: (?<#LuauSparkleHyphenatedName>{{SPARKLE_HYPHEN_JOINED_ELEMENT_NAME}})(?<#LuauBlockComment|#OptionalWhitespace>{{LUAU_DEFINE_KEY_GAP}})(?={{LUAU_DEFINE_KEY_OPERATOR}})
+    patterns: [LuauDefineAssignmentOperation]
+    applyEndPatternLast: true
+    stopBefore:
+      - $
+      - .
+
+  # lookaround: the table or string after `new KIND` is its argument, so the match takes the whitespace before it and leaves the argument to `LuauTable` or `LuauString`. The rival is the end of the statement or field that holds the `new`, which stops before whitespace and would leave the argument to the rules around it.
+  LuauNewExpression:
+    tag: meta
+    name: meta.new.luau
+    match: '{{#LuauNewKeyword}}{{#OptionalWhitespace}}(?<#LuauNewKindPrefix|#LuauNewClassName>{{LUAU_DEFINE_HEADER_NAME}})({{#OptionalWhitespace}}(?={{LUAU_ARGUMENT_OPENER}}))?'
+
+  LuauNewKeyword:
+    tag: controlKeyword
+    name: keyword.control.new.luau
+    match: new{{LUAU_NAME_END}}
+
+  LuauNewKindPrefix:
+    match: '{{#LuauNewKindName}}(?<#LuauAccessorOperator>[.])'
+
+  LuauNewKindName:
+    tag: typeName
+    name: entity.name.type.new.kind.luau
+    match: '{{LUAU_IDENTIFIER}}'
+
+  LuauNewClassName:
+    tag: typeName
+    name: entity.name.type.new.luau
+    match: '{{LUAU_IDENTIFIER}}'
+
+  LuauDefineKeyword:
+    tag: controlKeyword
+    name: keyword.control.define.luau
+    match: define{{LUAU_NAME_END}}
+
+  LuauAmendKeyword:
+    tag: controlKeyword
+    name: keyword.control.amend.luau
+    match: '{{LUAU_AMEND_KEYWORDS}}'
+
+  LuauDefineName:
+    tag: definition(typeName)
+    name: entity.name.type.define.luau
+    match: '{{LUAU_IDENTIFIER}}'
+
+  LuauDefineParentName:
+    tag: typeName
+    name: entity.name.type.define.parent.luau
+    match: '{{LUAU_IDENTIFIER}}'
+
+  LuauDefineKindPrefix:
+    match: '{{#LuauDefineKindName}}(?<#LuauAccessorOperator>[.])'
+
+  LuauDefineKindName:
+    tag: typeName
+    name: entity.name.type.define.kind.luau
+    match: '{{LUAU_IDENTIFIER}}'
+
+  LuauDeclareModifier:
+    tag: modifier
+    name: storage.modifier.declare.sd
+    match: '{{LUAU_DECLARE_KEYWORDS}}'
+
+  LuauDefineOpenMark:
+    tag: modifier
+    name: storage.modifier.open.sd
+    match: '[.][.][.]'
+
+  # lookaround: the `:` right after an open mark (`LuauDefineOpenMark`) gives the type of the level's values, and stays unconsumed for `LuauTypeAnnotationOperation`, which reads it with its own captures. The mark keeps its own node, since what reads a level asks for the mark alone, so only the text behind tells this `:` from one that `LuauPropertyDefinition` left unread after a key.
+  LuauDefineOpenType:
+    begin: (?<=[.][.][.]){{#OptionalWhitespace}}(?={{LUAU_SINGLE_COLON}})
+    patterns: [LuauDefineOpenMissingType, LuauDefineUnfinishedType, LuauDefineTypeAnnotationOperation]
+    applyEndPatternLast: true
+    stopBefore:
+      - $
+      - .
+
+  # lookaround: a `:` that ends its field has no type. The rival is `LuauTypeAnnotationOperation`, which reads on to the next line for the type and would take the name of the property there; tried first, this rule must see that nothing follows on the line, and what does follow is left to the rule that reads it.
+  LuauDefineOpenMissingType:
+    tag: invalid
+    name: invalid.illegal.luau
+    match: '{{LUAU_SINGLE_COLON}}{{LUAU_DEFINE_AFTER_OPEN_TYPE_COLON}}'
+
+  # lookaround: a type that ends its field at a `|`, `&`, `->` or a module's `.` has no type after it. The rivals are `LuauTypeBinaryOperation` and `LuauQualifiedTypeReference`, which read on to the next line for the type, as Luau does, and would take the name of the property there; what ends the field is left to the rule that reads it.
+  LuauDefineUnfinishedType:
+    match: (?<#LuauTypeAnnotationOperator>{{LUAU_SINGLE_COLON}})(?<#LuauTypeLiteral|#ExtraWhitespace>{{LUAU_DEFINE_UNFINISHED_TYPE_PART}}*)(?<#LuauDefineLastTypeOperator>{{LUAU_DEFINE_LAST_TYPE_OPERATOR}}){{LUAU_DEFINE_FIELD_END}}
+
+  LuauDefineLastTypeOperator:
+    tag: invalid
+    name: invalid.illegal.luau
+    match:
+      - '{{LUAU_TYPE_BINARY_OPERATORS}}'
+      - '[.]'
+
+  LuauPropertyIndexer:
+    brackets: true
+    begin: '{{#ExtraWhitespace}}?(?<#PunctuationBracketOpen>{{LUAU_INDEXER_START}})'
+    patterns: [
+      LuauLineContinuation, LuauIndexerLineContinuation, LuauCommaSeparator, LuauExpression, ExtraWhitespace, Newline,
+      LuauUnreadToken
+    ]
+    # eslint-disable-next-line sparkdown-grammar/scoped-end-has-bailout
+    end: '{{#PunctuationBracketClose}}'
+    stopBefore:
+      - '{{NAMED_BEAT}}'
+      - '{{WS}}*{{LUAU_NOT_SQUARE_BRACKET_CLOSER}}'
+
+  LuauPropertyName:
+    tag: propertyName
+    name: variable.other.property.luau
+    match: '{{LUAU_WORD}}'
+
+  LuauDefineKeywordKey:
+    tag: variableName
+    name: variable.other.readwrite.luau
+    match:
+      - '{{LUAU_DEFINE_LETTER_KEY}}'
+      - '{{LUAU_WORD}}'
+
+variants:
+  # lookaround: a closer of another bracket ends a type's bracket, since the bracket around it may own the closer (`({ x: number) -> string`). In a definition it is a stray one when the bracket's own closer follows on the line with no `=` before it (`{ x: number) } = { x = 1 }`), whatever other closers stand between: then the bracket keeps it for `LuauUnreadToken`, and its own closer never reaches the definition's body, which a `}` would close. Only the text after the closer tells the two apart. A `}` is such a closer in parentheses too (`(number}) = 10`), though it closes the definition when no `)` follows.
+  LuauDefine:
+    from: Luau
+    node: $original
+    of: [
+      LuauVariableAssignment, LuauAssignmentOperation, LuauTypeAnnotationOperation, LuauTypeOperatorComments,
+      LuauTypeLiteral, LuauTypeBinaryOperation, LuauTypeBinaryOperator, LuauQualifiedTypeReference,
+      LuauNamedTypeReference, LuauNamedTypeQualification, LuauTypeArgumentContents, LuauTypeNamedFunctionParameter
+    ]
+    with:
+      LUAU_NOT_TYPE_BRACE_CLOSER: (?!([)\]>]{{LUAU_DEFINE_TYPE_REST}}*)+[}]){{LUAU_NOT_TYPE_BRACE_CLOSER}}
+      LUAU_NOT_TYPE_GENERIC_CLOSER: (?!([)}\]]{{LUAU_DEFINE_TYPE_REST}}*)+>){{LUAU_NOT_TYPE_GENERIC_CLOSER}}
+      LUAU_NOT_TYPE_PARENTHESIS_CLOSER: (?!{{LUAU_DEFINE_TYPE_STRAY_IN_PARENTHESES}}+[)]){{LUAU_NOT_TYPE_PARENTHESIS_CLOSER}}
+      LUAU_NOT_TYPE_SQUARE_BRACKET_CLOSER: (?!([)}>]{{LUAU_DEFINE_TYPE_REST}}*)+\]){{LUAU_NOT_TYPE_SQUARE_BRACKET_CLOSER}}
+    replace:
+      LuauExpression: LuauDefineValue
+      LuauTable:
+        begin: '{{$original}}{{LUAU_DEFINE_LINE}}'
+        # eslint-disable-next-line sparkdown-grammar/scoped-end-has-bailout
+        stopBefore:
+          - '{{NAMED_BEAT}}'
+          - '{{LUAU_DEFINE_BLOCK_FOREIGN_CLOSER}}'
+        replace:
+          LuauExpression: LuauDefineTableEntry
+      LuauNamedTypeArguments:
+        stopBefore:
+          - '{{$original}}'
+          - '{{LUAU_DEFINE_TYPE_ARGUMENT_VALUE}}'
+      LuauTypeGenerics:
+        # eslint-disable-next-line sparkdown-grammar/scoped-end-has-bailout
+        stopBefore:
+          - '{{$original}}'
+          - '{{LUAU_DEFINE_TYPE_ARGUMENT_VALUE}}'
+      LuauTypeTableStruct:
+        # eslint-disable-next-line sparkdown-grammar/scoped-end-has-bailout
+        stopBefore:
+          - '{{$original}}'
+          - '{{LUAU_DEFINE_TYPE_VALUE}}'
+      LuauTypeTableIndexer:
+        # eslint-disable-next-line sparkdown-grammar/scoped-end-has-bailout
+        stopBefore:
+          - '{{$original}}'
+          - '{{LUAU_DEFINE_TYPE_VALUE}}'
+      LuauTypeFunctionParameters:
+        # eslint-disable-next-line sparkdown-grammar/scoped-end-has-bailout
+        stopBefore:
+          - '{{$original}}'
+          - '{{LUAU_DEFINE_TYPE_VALUE}}'
+
+  # lookaround: a line of a define's body or block is a member of its own, so a `return` written there by mistake ends with its line and leaves the next line's field its name; the rival is `LuauExpression`, which would read that name as the value returned.
+  LuauDefineReturn:
+    from: LuauReturn
+    node: $original
+    of: [LuauReturnLineBreak]
+    stopBefore:
+      - '{{$original}}'
+      - $
+    replace:
+      LuauReturnStatement:
+        end: ~
+
+  # lookaround: a comma ends a field of a block, so `a.b = 1, c = 2` holds one
+  # statement and one field, and the statement stops before it; the
+  # rival is `LuauCommaSeparator`, which would read it inside the statement as
+  # the list of a multiple assignment. The begin takes one target for the same
+  # reason, and only one with a `.`, an index or a call, since
+  # `LuauPropertyDefinition` reads a bare name. A later line that begins a
+  # field ends a statement still without its value, which would otherwise read
+  # the field's key as that value.
+  LuauDefineBlock:
+    from: Luau
+    node: $original
+    of: [LuauReassignment]
+    begin: '{{#OptionalWhitespace}}(?<#LuauReassignmentTargets>{{LUAU_IDENTIFIER}}{{LUAU_REASSIGNMENT_PATH_PART}}+)(?={{WS}}*{{LUAU_ASSIGNMENT_OPERATORS}})'
+    end:
+      - '{{$original}}'
+      - (?<=^{{WS}}*)(?={{LUAU_DEFINE_FIELD_START}})
+    stopBefore:
+      - '{{$original}}'
+      - '{{WS}}*,'
+    replace:
+      LuauAssignmentOperation: LuauDefineAssignmentOperation
+
+  # lookaround: `LuauDefineVariableAssignment`, tried first in `LuauPropertyDefinition`, takes every name before a lone `=`, so only a compound operator is left here. It sets nothing in a define, and reading it with its key and value lets the lowering report it; it stays unconsumed for `LuauAssignmentOperation`, which reads it with its own captures.
+  LuauPropertyCompound:
+    from: LuauVariable
+    node: $original
+    of: [LuauVariableAssignment]
+    begin: '{{#LuauVariableName}}{{#OptionalWhitespace}}(?={{LUAU_ASSIGNMENT_OPERATORS}})'
+    replace:
+      LuauAssignmentOperation: LuauDefineAssignmentOperation
+
+  # lookaround: a method's header or a call whose `(` its line leaves open. The begin cannot see which it is, so the parameters hand it on: before a `)` that a `;` or `,` follows, which Luau takes after no header, `LuauMethodParametersOverLines` ends and leaves the `)`, and this end takes it, so the node holds the call alone and the field after the separator is the body's. The rival is the method's body, whose calls take their own `)`. `LuauMethodDefinition` reads a header or a call that its line closes, since its begin can tell the two apart by what follows the `)`.
+  LuauMethodDefinitionOverLines:
+    from: LuauMethodDefinition
+    node: $original
+    of: [LuauMethodDefinition]
+    begin: '{{LUAU_METHOD_HEADER}}(?!\({{LUAU_CALL_TEXT}}\))'
+    end:
+      - '{{$original}}'
+      - '{{#PunctuationParenClose}}(?={{LUAU_SEPARATOR_AFTER_CALL}})'
+    replace:
+      LuauFunctionParameters: LuauMethodParametersOverLines
+
+  # lookaround: the set `LuauMethodDefinitionOverLines` says why a `)` that a `;` or `,` follows is left to the end of that copy of `LuauMethodDefinition`.
+  LuauMethodParametersOverLines:
+    from: LuauFunctionParameters
+    node: $original
+    of: [LuauFunctionParameters]
+    begin: \G{{#PunctuationParenOpen}}
+    # eslint-disable-next-line sparkdown-grammar/scoped-end-has-bailout
+    end: '{{#PunctuationParenClose}}(?!{{LUAU_SEPARATOR_AFTER_CALL}})'
+    stopBefore:
+      - '{{$original}}'
+      - '[)]{{LUAU_SEPARATOR_AFTER_CALL}}'
+
+  LuauConfig:
+    from: Luau
+    node: $original
+    of: [
+      LuauPropertyDefinition, LuauHyphenatedKeyAssignment, LuauDefineBlockAssignment, LuauDefineBlock,
+      LuauBracketKeyAssignment, LuauVariableAssignment, LuauAssignmentOperation
+    ]
+    replace:
+      LuauDefineVariableAssignment: LuauConfigVariableAssignment
+      LuauDefineAssignmentOperation: LuauConfigAssignmentOperation
+      LuauTypeAnnotationOperation: LuauDefineTypeAnnotationOperation
+      LuauExpression: LuauConfigValue
+      LuauDefineBody:
+        begin: \G{{LUAU_CONFIG_DEFINE_HEADER_BEHIND}}{{LUAU_DEFINE_BODY_OPEN}}
+      LuauDoubleQuotedString:
+        begin: '{{$original}}{{LUAU_CONFIG_QUOTED_VALUE_AHEAD}}'
+        replace:
+          Color: ConfigValueShape
+      LuauTable:
+        begin: '{{$original}}{{LUAU_DEFINE_LINE}}'
+        # eslint-disable-next-line sparkdown-grammar/scoped-end-has-bailout
+        stopBefore:
+          - '{{NAMED_BEAT}}'
+          - '{{LUAU_DEFINE_BLOCK_FOREIGN_CLOSER}}'
+        replace:
+          LuauExpression: LuauConfigTableEntry

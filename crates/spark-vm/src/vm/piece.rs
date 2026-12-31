@@ -2,11 +2,17 @@
 //!
 //! A [`Piece`] is what one instruction, or one step of a library function, adds to the line the story is writing: text, story text, a display table, a tag, or a mark that says how the pieces around it are read. A run of pieces is read once, when the line or a capture ends: [`parts_of`] gives the story text it shows and [`text_of`] its plain text. A piece names what it holds by the ids of the story's heap, so whoever keeps pieces is a root of the heap for them.
 
+use alloc::borrow::Cow;
+use alloc::boxed::Box;
 use alloc::sync::Arc;
 use alloc::vec::Vec;
+use core::slice;
 
-use crate::heap::{Heap, Marker, StringId, TableId, TextId, Trace};
-use crate::story_part::{CompiledDirective, StoryPart, append_part, shown_text, value_part};
+use crate::heap::{Buffer, Heap, Marker, NoMemory, StringId, TableId, TextId, Trace, joined};
+use crate::story_part::{
+    CompiledDirective, StoryPart, append_part, append_text, append_value, has_content, is_blank,
+    shown_text,
+};
 use crate::value::Value;
 
 /// The key under which a display table holds the text its line shows.
@@ -182,21 +188,19 @@ pub(crate) fn split_line_ends(text: &[u8]) -> Option<Vec<&[u8]>> {
     Some(pieces)
 }
 
-/// The story text that a display table shows, which its `text` holds: none where that is neither story text nor a string.
-pub(crate) fn table_parts(table: TableId, heap: &Heap) -> Vec<StoryPart> {
-    let key = heap.find(TEXT).map(Value::String);
-    match key.and_then(|key| Some(heap.table(table)?.get(key))) {
-        Some(Value::Text(text)) => heap.text(text).unwrap_or_default().to_vec(),
-        Some(Value::String(string)) => string_parts(heap.string(string).unwrap_or_default()),
-        _ => Vec::new(),
-    }
+/// What a display table holds as its `text`.
+fn table_text(table: TableId, heap: &Heap) -> Option<Value> {
+    let key = heap.find(TEXT).map(Value::String)?;
+    Some(heap.table(table)?.get(key))
 }
 
-/// The story text that shows `text` as it is written.
-pub(crate) fn string_parts(text: &[u8]) -> Vec<StoryPart> {
-    let mut parts = Vec::new();
-    append_part(&mut parts, &value_part(text));
-    parts
+/// Whether a display table shows any text: a `text` that is neither story text nor a string shows none.
+pub(crate) fn table_shows(table: TableId, heap: &Heap) -> bool {
+    match table_text(table, heap) {
+        Some(Value::Text(text)) => has_content(heap.text(text).unwrap_or_default()),
+        Some(Value::String(string)) => !is_blank(heap.string(string).unwrap_or_default()),
+        _ => false,
+    }
 }
 
 /// The story text being read, or the text of one directive in it.
@@ -208,30 +212,31 @@ struct Level {
     /// How many printed values are open, one inside another.
     values: usize,
     /// The text of the open values so far.
-    value: Vec<u8>,
+    value: Buffer,
 }
 
 impl Level {
     /// Ends the printed value that is being read, whose text becomes a part that shows it as it is written.
-    fn close_value(&mut self) {
-        if !self.value.is_empty() {
-            let value = value_part(&self.value);
-            append_part(&mut self.parts, &value);
-            self.value.clear();
+    fn close_value(&mut self) -> Result<(), NoMemory> {
+        append_value(&mut self.parts, self.value.bytes())?;
+        self.value.clear();
+        Ok(())
+    }
+
+    /// Adds `parts`, which end the value that is being read.
+    fn add(&mut self, parts: &[StoryPart]) -> Result<(), NoMemory> {
+        self.close_value()?;
+        for part in parts {
+            append_part(&mut self.parts, part)?;
         }
+        Ok(())
     }
 
-    fn add(&mut self, part: &StoryPart) {
-        self.close_value();
-        append_part(&mut self.parts, part);
-    }
-
-    fn add_text(&mut self, text: &[u8]) {
+    fn add_text(&mut self, text: &[u8]) -> Result<(), NoMemory> {
         if self.values > 0 {
-            self.value.extend(text);
+            self.value.add(text)
         } else {
-            let text = text.into();
-            append_part(&mut self.parts, &StoryPart::Text { text });
+            append_text(&mut self.parts, text)
         }
     }
 }
@@ -248,38 +253,40 @@ impl PartsReader {
     }
 
     /// Ends the newest open directive, which becomes a part of what stands around it. Where none is open there is nothing to end.
-    fn close_directive(&mut self) {
+    fn close_directive(&mut self) -> Result<(), NoMemory> {
         let Some(mut closed) = self.open.pop() else {
-            return;
+            return Ok(());
         };
-        closed.close_value();
+        closed.close_value()?;
         if let Some(directive) = closed.directive {
-            let directive = Arc::new(directive.holding(closed.parts));
-            self.level().add(&StoryPart::Directive { directive });
+            let directive = Arc::new(directive.holding(&closed.parts)?);
+            self.level().add(&[StoryPart::Directive { directive }])?;
         }
+        Ok(())
     }
 
-    fn read(&mut self, piece: &Piece, heap: &Heap) {
+    fn read(&mut self, piece: &Piece, heap: &Heap) -> Result<(), NoMemory> {
         match piece {
             Piece::Text { string, .. } => {
                 let text = heap.string(*string).unwrap_or_default();
-                self.level().add_text(text);
+                self.level().add_text(text)?;
             }
             Piece::Story(text) => {
-                let level = self.level();
-                level.close_value();
-                for part in heap.text(*text).unwrap_or_default() {
-                    append_part(&mut level.parts, part);
-                }
+                self.level().add(heap.text(*text).unwrap_or_default())?;
             }
             Piece::Table(table) => {
                 let level = self.level();
-                level.close_value();
-                for part in table_parts(*table, heap) {
-                    append_part(&mut level.parts, &part);
+                level.close_value()?;
+                match table_text(*table, heap) {
+                    Some(Value::Text(text)) => level.add(heap.text(text).unwrap_or_default())?,
+                    Some(Value::String(string)) => {
+                        let text = heap.string(string).unwrap_or_default();
+                        append_value(&mut level.parts, text)?;
+                    }
+                    _ => {}
                 }
             }
-            Piece::Part(part) => self.level().add(part),
+            Piece::Part(part) => self.level().add(slice::from_ref(part))?,
             Piece::ValueOpen => {
                 let level = self.level();
                 level.values = level.values.saturating_add(1);
@@ -287,54 +294,64 @@ impl PartsReader {
             Piece::ValueClose => {
                 let level = self.level();
                 if level.values == 1 {
-                    level.close_value();
+                    level.close_value()?;
                 }
                 level.values = level.values.saturating_sub(1);
             }
             Piece::DirectiveOpen(directive) => {
-                self.level().close_value();
+                self.level().close_value()?;
                 self.open.push(Level {
                     directive: Some(Arc::clone(directive)),
                     ..Level::default()
                 });
             }
-            Piece::DirectiveClose => self.close_directive(),
+            Piece::DirectiveClose => self.close_directive()?,
             Piece::TagOpen | Piece::TagClose | Piece::Tag(_) | Piece::Capture => {}
         }
+        Ok(())
     }
 }
 
 /// The story text that `pieces` show, in which the tags of the beat have no part. A directive that no piece closes ends with the pieces.
+///
+/// # Errors
+///
+/// [`NoMemory`] where there is none for the text.
 pub(crate) fn parts_of<'line>(
     pieces: impl Iterator<Item = &'line Piece>,
     heap: &Heap,
-) -> Vec<StoryPart> {
+) -> Result<Vec<StoryPart>, NoMemory> {
     let mut reader = PartsReader {
         outer: Level::default(),
         open: Vec::new(),
     };
     for piece in pieces {
-        reader.read(piece, heap);
+        reader.read(piece, heap)?;
     }
     while !reader.open.is_empty() {
-        reader.close_directive();
+        reader.close_directive()?;
     }
-    reader.outer.close_value();
-    reader.outer.parts
+    reader.outer.close_value()?;
+    Ok(reader.outer.parts)
 }
 
 /// The plain text that `pieces` write: text as it is, the text that story text shows, and raw text. A tag, a display table and the text of a directive write none.
-pub(crate) fn text_of(pieces: &[Piece], heap: &Heap) -> Vec<u8> {
-    let mut texts: Vec<Vec<u8>> = Vec::new();
+///
+/// # Errors
+///
+/// [`NoMemory`] where there is none for the text.
+pub(crate) fn text_of(pieces: &[Piece], heap: &Heap) -> Result<Box<[u8]>, NoMemory> {
+    let mut texts: Vec<Cow<'_, [u8]>> = Vec::new();
     for piece in outside_directives(pieces) {
         match piece {
             Piece::Text { string, .. } => {
-                texts.push(heap.string(*string).unwrap_or_default().to_vec());
+                texts.push(Cow::Borrowed(heap.string(*string).unwrap_or_default()));
             }
             Piece::Story(text) => {
-                texts.push(shown_text(heap.text(*text).unwrap_or_default()));
+                let shown = shown_text(heap.text(*text).unwrap_or_default())?;
+                texts.push(Cow::Owned(shown.into_bytes()));
             }
-            Piece::Part(StoryPart::Raw { text }) => texts.push(text.to_vec()),
+            Piece::Part(StoryPart::Raw { text }) => texts.push(Cow::Borrowed(text)),
             Piece::Part(
                 StoryPart::Text { .. } | StoryPart::Tag { .. } | StoryPart::Directive { .. },
             )
@@ -349,8 +366,8 @@ pub(crate) fn text_of(pieces: &[Piece], heap: &Heap) -> Vec<u8> {
             | Piece::Capture => {}
         }
     }
-    texts.reverse();
-    texts.concat()
+    let texts: Vec<&[u8]> = texts.iter().rev().map(|text| &**text).collect();
+    joined(&texts)
 }
 
 /// The pieces that stand in no directive's text, the last one first. An edge that has no other edge to match holds nothing in.
@@ -429,9 +446,9 @@ mod tests {
         }
     }
 
-    fn holding(parts: Vec<StoryPart>) -> StoryPart {
+    fn holding(parts: &[StoryPart]) -> StoryPart {
         StoryPart::Directive {
-            directive: Arc::new(aside().holding(parts)),
+            directive: Arc::new(aside().holding(parts).unwrap()),
         }
     }
 
@@ -443,7 +460,7 @@ mod tests {
     }
 
     fn read(heap: &Heap, pieces: &[Piece]) -> Vec<StoryPart> {
-        parts_of(pieces.iter(), heap)
+        parts_of(pieces.iter(), heap).unwrap()
     }
 
     #[test]
@@ -486,7 +503,7 @@ mod tests {
         ];
 
         assert_eq!(read(&heap, &pieces), [text(r"\a\\b\\c\d")]);
-        assert_eq!(text_of(&pieces, &heap), br"\a\b\c\d");
+        assert_eq!(&*text_of(&pieces, &heap).unwrap(), br"\a\b\c\d");
     }
 
     #[test]
@@ -512,7 +529,7 @@ mod tests {
             read(&heap, &pieces),
             [text(r"\\\*"), tag(), text(r"\\"), raw("r"), text(r"\\t")]
         );
-        assert_eq!(text_of(&pieces, &heap), br"\*\r");
+        assert_eq!(&*text_of(&pieces, &heap).unwrap(), br"\*\r");
     }
 
     #[test]
@@ -536,15 +553,15 @@ mod tests {
             read(&heap, &pieces),
             [
                 text("a"),
-                holding(vec![text("b"), holding(vec![text(r"\\")]), text("c")]),
+                holding(&[text("b"), holding(&[text(r"\\")]), text("c")]),
                 text("d")
             ]
         );
-        assert_eq!(text_of(&pieces[..9], &heap), b"a");
-        assert_eq!(text_of(&pieces[..3], &heap), b"ab");
+        assert_eq!(&*text_of(&pieces[..9], &heap).unwrap(), b"a");
+        assert_eq!(&*text_of(&pieces[..3], &heap).unwrap(), b"ab");
         assert_eq!(
             read(&heap, &pieces[..3]),
-            [text("a"), holding(vec![text("b")])]
+            [text("a"), holding(&[text("b")])]
         );
     }
 }
