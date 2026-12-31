@@ -45,6 +45,8 @@ const PAREN_KEY_TOKENS = nodeNameSet([
   "SelectorStateName",
 ]);
 
+const RULE_NAMES = nodeNameSet(["CustomComponentName", "LuauSparkleClassName"]);
+
 interface DefineHeaderState {
   defineType: string;
   defineName: string;
@@ -227,10 +229,26 @@ export function collectDefineHeaderNameReference(
   return undefined;
 }
 
+const parenKeyTextNode = (property: SyntaxNode): SyntaxNode | null => {
+  const key = propertyNameNode(property) ? null : propertyKeyNode(property);
+  return key?.name === "LuauDefineParenKey" ? getDescendent("LuauDefineParenKeyText", key) : null;
+};
+
+const ruleNameIds = (name: string): string[] => [`layer.${name}`, `style.${name}`];
+
+function ruleNameReferences(property: SyntaxNode, keyed: SyntaxNode, read: ReadText): RefRange[] {
+  const references: RefRange[] = [];
+  parenKeyTextNode(property)?.cursor().iterate(({ name, from, to }) => {
+    if (RULE_NAMES.has(name) && from !== keyed.from) {
+      references.push(SparkdownAnnotation.mark<Reference>({ symbolIds: ruleNameIds(read(from, to)), kind: "read" }).range(from, to));
+    }
+  });
+  return references;
+}
+
 function defineKeyToken(property: SyntaxNode, read: ReadText): { node: SyntaxNode; text: string; paren: boolean } | null {
   const name = propertyNameNode(property);
-  const parenKey = name ? null : propertyKeyNode(property);
-  const keyText = parenKey?.name === "LuauDefineParenKey" ? getDescendent("LuauDefineParenKeyText", parenKey) : null;
+  const keyText = parenKeyTextNode(property);
   const node: SyntaxNode | null = name ?? (keyText ? firstDescendant(keyText, PAREN_KEY_TOKENS) : null);
   const text = node ? read(node.from, node.to).trim() : "";
   return node && text ? { node, text, paren: !name } : null;
@@ -283,8 +301,7 @@ function structKeyReference(
   state: DefineTraversalState,
   path: (string | number)[],
   key: string,
-  from: number,
-  to: number,
+  { from, to, name }: SyntaxNode,
 ): RefRange {
   const classWords = key.split(" ").filter(Boolean);
   return SparkdownAnnotation.mark<Reference>({
@@ -292,6 +309,7 @@ function structKeyReference(
     symbolIds: [
       `${state.defineType}.${state.defineName}.${path.join(".")}`,
       ...(state.defineType === "layout" ? classWords.map((w) => `layer.${w}`) : []),
+      ...(state.defineType === "style" && RULE_NAMES.has(name) ? ruleNameIds(key) : []),
     ],
     interdependentIds:
       state.defineType === "style"
@@ -488,7 +506,8 @@ export function collectDefinePropertyReferences(
   const path = containerPath(nodeRef.node.parent, state, read);
   const key = path && defineKeyToken(nodeRef.node, read);
   if (!path || !key) return [];
-  const references: RefRange[] = [structKeyReference(state, [...path, key.text], key.text, key.node.from, key.node.to)];
+  const references: RefRange[] = [structKeyReference(state, [...path, key.text], key.text, key.node)];
+  if (state.defineType === "style") references.push(...ruleNameReferences(nodeRef.node, key.node, read));
   if (path.length > 0 || key.paren) return references;
   const blockKey = propertyKeyNode(nodeRef.node);
   const propName = key.text;

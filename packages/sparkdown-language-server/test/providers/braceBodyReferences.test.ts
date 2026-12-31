@@ -173,7 +173,7 @@ describe("provider · references to a nested key in a brace body", () => {
   });
 });
 
-describe("provider · a dotted class and its style", () => {
+describe("provider · a dotted class and the rules that style it", () => {
   const source = `layout hud {
   column.panel {
     text.panel "a"
@@ -189,41 +189,38 @@ define style.hud {
 }
 
 define style.menu {
-  (>> panel) {
+  (> row.panel) {
     background_color = "black"
   }
 }
 `;
-  const classes = spotsOf(source.slice(0, source.indexOf("define style.panel")), ".panel").map((spot) => {
-    const [line, character] = spot.split(":").map(Number);
-    return `${line}:${character! + 1}`;
-  });
-  const styleName = "8:13";
+  const uses = spotsOf(source, "panel");
+  const rules = uses.slice(3);
 
-  test("find references on a dotted class reaches every use of the class and the style", () => {
+  test("find references on a dotted class reaches every use of the class and the rules that name it", () => {
     expect(referencesAt(source, "panel", 1, true)).toEqual(
-      [...classes, styleName].sort(),
+      [...uses].sort(),
     );
     expect(referencesAt(source, "panel", 3, true)).toEqual(
-      [...classes, styleName].sort(),
+      [...uses].sort(),
     );
   });
 
-  test("find references on the style reaches every dotted class of its name", () => {
+  test("find references on a rule reaches every dotted class it names", () => {
     expect(referencesAt(source, "panel", 4, true)).toEqual(
-      [...classes, styleName].sort(),
+      [...uses].sort(),
     );
   });
 
-  test("rename on a dotted class or its style rewrites every use of the class and the style", () => {
-    for (const occurrence of [2, 4]) {
+  test("rename on a dotted class or in a rule rewrites every use of the class and the rules that name it", () => {
+    for (const occurrence of [2, 4, 5]) {
       const edits = renameAt(source, "panel", occurrence, "card");
-      expect(edits.map((e) => e.at).sort()).toEqual([...classes, styleName].sort());
+      expect(edits.map((e) => e.at).sort()).toEqual([...uses].sort());
       expect(edits.every((e) => e.newText === "card")).toBe(true);
     }
   });
 
-  test("a class on a line that continues an element links to its style", () => {
+  test("a class on a line that continues an element links to its rule", () => {
     const wrapped = `layout hud {
   column {
     button
@@ -237,11 +234,11 @@ define style.hud {
   }
 }
 `;
-    expect(referencesAt(wrapped, "panel", 1, true)).toEqual(["3:7", "7:13"]);
-    expect(referencesAt(wrapped, "panel", 2, true)).toEqual(["3:7", "7:13"]);
+    expect(referencesAt(wrapped, "panel", 1, true)).toEqual(["3:7", "8:6"]);
+    expect(referencesAt(wrapped, "panel", 2, true)).toEqual(["3:7", "8:6"]);
   });
 
-  test("go to definition on a dotted class reaches the style", () => {
+  test("go to definition on a dotted class reaches a rule that starts with it", () => {
     const { documents, workspace } = makeWorkspace(source);
     for (const occurrence of [1, 3]) {
       const { references } = getReferences(
@@ -262,11 +259,11 @@ define style.hud {
         (references ?? []).map(
           (r) => `${r.range.start.line}:${r.range.start.character}`,
         ),
-      ).toEqual([styleName]);
+      ).toEqual([rules[0]]);
     }
   });
 
-  test("a dotted class on a component call links to its style too", () => {
+  test("a dotted class on a component call links to its rule too", () => {
     const called = `component card(n) {
   text "{n}"
 }
@@ -281,11 +278,11 @@ define style.hud {
   }
 }
 `;
-    expect(referencesAt(called, "panel", 1, true)).toEqual(["5:12", "8:13"]);
-    expect(referencesAt(called, "panel", 2, true)).toEqual(["5:12", "8:13"]);
+    expect(referencesAt(called, "panel", 1, true)).toEqual(["5:12", "9:6"]);
+    expect(referencesAt(called, "panel", 2, true)).toEqual(["5:12", "9:6"]);
   });
 
-  test("an element's name links to the style of its name too", () => {
+  test("an element's name links to the rule of its name too", () => {
     const named = `layout hud {
   backdrop { text "a" }
 }
@@ -295,7 +292,7 @@ define style.hud {
   }
 }
 `;
-    expect(referencesAt(named, "backdrop", 1, true)).toEqual(["1:2", "3:13"]);
-    expect(referencesAt(named, "backdrop", 2, true)).toEqual(["1:2", "3:13"]);
+    expect(referencesAt(named, "backdrop", 1, true)).toEqual(["1:2", "4:6"]);
+    expect(referencesAt(named, "backdrop", 2, true)).toEqual(["1:2", "4:6"]);
   });
 });
