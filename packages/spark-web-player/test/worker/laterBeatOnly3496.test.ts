@@ -74,7 +74,7 @@ ${LEAD}  HERO:
 end
 `;
 
-const KEPT = `layout main {
+const KEPT = `replace layout main {
   talkbox {
     speakername #clear {
       text

@@ -2,7 +2,7 @@ import { describe, expect, test } from "vitest";
 import { SparkdownCompiler } from "../../src/compiler/SparkdownCompiler";
 import type { SparkProgram } from "../../src/compiler/types/programTypes";
 import { materializeMorphChannel, prepareMorphChannelBase } from "../../src/morph/channel";
-import { reportText } from "../reportText";
+import { isCoded, reportText } from "../reportText";
 
 const ROOT = "file:///proj/";
 const MAIN = `${ROOT}main.sd`;
@@ -89,7 +89,7 @@ define filteredimage.mia_grin {
   attributes = { "mouth.open" }
 }
 
-define style.title {
+override style.title {
   height = "100%"
 }
 `;
@@ -154,7 +154,7 @@ const morphsOf = (program: SparkProgram) => ({
   sizeWarnings: Object.entries(program.diagnostics ?? {}).flatMap(([uri, list]) =>
     list
       .map((d) => (reportText(d)))
-      .filter((message) => message.startsWith("Layer file"))
+      .filter((message) => isCoded(message, "mismatched-layer-size", "unchecked-layer-size"))
       .map((message) => [uri, message]),
   ),
 });
@@ -307,8 +307,8 @@ describe("an edit or a preview binds the morphs only on the looks it adds (I-344
     const run = session();
     const shadow: Edit = {
       uri: CAST,
-      find: "define style.title {",
-      by: "define filteredimage.kit_open {\n  image = image.mia,\n  attributes = { \"gloves\" }\n}\n\ndefine style.title {",
+      find: "override style.title {",
+      by: "define filteredimage.kit_open {\n  image = image.mia,\n  attributes = { \"gloves\" }\n}\n\noverride style.title {",
     };
     const written = run.edit(shadow);
     expect(written.bases).toBe(0);

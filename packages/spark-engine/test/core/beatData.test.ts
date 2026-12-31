@@ -7,7 +7,7 @@ const SOURCE = `define character.HERO {
   name = "Hero"
 }
 
-layout main {
+replace layout main {
   content #kind=title #clear {
     text
   }
@@ -199,7 +199,7 @@ replace layout stage {
     image
   }
 }
-layout main {
+replace layout main {
   choice.0 #clear {
     text
   }

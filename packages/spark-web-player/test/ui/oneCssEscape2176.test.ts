@@ -109,7 +109,7 @@ define style.tile {
   text_font = "face0"
 }
 
-layout main {
+replace layout main {
   box.tile
 }
 `;

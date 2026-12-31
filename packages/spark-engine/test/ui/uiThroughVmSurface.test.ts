@@ -196,10 +196,10 @@ describe("tables a layout keeps cross the surface by id", () => {
   test("a component given a table reads its fields", async () => {
     const h = createHarness(
       `store hero = {name = "Ada"}
-component card(who) {
+replace component card(who) {
   text "name: {who.name}"
 }
-layout main {
+replace layout main {
   card(hero)
 }
 `,
@@ -216,7 +216,7 @@ layout main {
       `component detail_card(detail) {
   text "detail: {detail or 'fallback'}"
 }
-layout main {
+replace layout main {
   detail_card()
 }
 `,
@@ -233,10 +233,10 @@ layout main {
   test("a component given a table shows the field a handler changes", async () => {
     const h = createHarness(
       `store hero = {name = "Ada"}
-component card(who) {
+replace component card(who) {
   text "name: {who.name}"
 }
-layout main {
+replace layout main {
   card(hero)
   button "Rename" @click={ hero.name = "Grace" }
 }
@@ -256,7 +256,7 @@ layout main {
     const h = createHarness(
       `store items = { {name = "sword"}, {name = "shield"} }
 store picked = "none"
-layout main {
+replace layout main {
   text "picked: {picked}"
   for it in items do
     button "{it.name}" @click={ picked = it.name }
@@ -276,7 +276,7 @@ layout main {
   });
 
   test("a layout holds the items of a list it shows", async () => {
-    const source = `layout main {
+    const source = `replace layout main {
   for it in { {name = "sword"}, {name = "shield"} } do
     text "{it.name}"
   end
@@ -312,7 +312,7 @@ layout main {
   });
 
   test("a row hidden with a transition keeps its items held until its elements go", async () => {
-    const source = `layout main {
+    const source = `replace layout main {
   for it in { {name = "sword"}, {name = "shield"} } do
     text "{it.name}"
   end
@@ -364,7 +364,7 @@ function hit()
   end
   return node
 end
-layout main {
+replace layout main {
   text "count: {count}"
   button "Hit" @click=hit
 }
@@ -383,7 +383,7 @@ layout main {
   });
 
   test("a list's items stay good while the loop mounts each of them", async () => {
-    const source = `layout main {
+    const source = `replace layout main {
   for it in { {name = "sword"}, {name = "shield"} } do
     text "row: {it.name}"
   end
@@ -409,7 +409,7 @@ layout main {
   test("a loop's key over a list reaches its bindings as the text of its index", async () => {
     const h = createHarness(
       `store items = { "apple" }
-layout main {
+replace layout main {
   for key, item in items do
     if key == "1" then
       text "first: {item}"
@@ -429,7 +429,7 @@ layout main {
   test("an event handler reads the event's fields", async () => {
     const h = createHarness(
       `store said = "nothing"
-layout main {
+replace layout main {
   text "said: {said}"
   button "Say" @click={ said = event.type }
 }
@@ -448,7 +448,7 @@ layout main {
   test("a binding that raises an error reports it once", async () => {
     const h = createHarness(
       `store hero = nil
-layout main {
+replace layout main {
   text "name: {hero.name}"
 }
 `,

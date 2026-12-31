@@ -134,7 +134,7 @@ describe("`using` plays its transition in place of a picture line's own show or 
   });
 
   it("a typewriter's `fade_duration` does not stretch the transition, and the line's own `over` still does", async () => {
-    const h = createHarness(`define typewriter.portrait {\n  fade_duration = 5\n}\n${STORY}`, 0, { assets: ASSETS });
+    const h = createHarness(`override typewriter.portrait {\n  fade_duration = 5\n}\n${STORY}`, 0, { assets: ASSETS });
     await h.ready;
     h.jumpToFlow("start");
     const write = async (line: string) => {

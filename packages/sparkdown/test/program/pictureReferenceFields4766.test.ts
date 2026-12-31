@@ -24,7 +24,7 @@ const played = (definitions: string, reads: readonly string[], context: Recordin
 
 describe.each(PICTURES)("%s takes the place of the whole value above it (I-4766)", (_label, picture, { $type, $name }) => {
   test("over the kind's default", (context) => {
-    const definitions = lines("define character {", "  avatar = image.sam", "}", "define character.MIA {", `  avatar = ${picture}`, "}");
+    const definitions = lines("override character {", "  declare avatar = image.sam", "}", "define character.MIA {", `  avatar = ${picture}`, "}");
     const at = "character.MIA.avatar";
     expect(played(definitions, [`${at}["$type"]`, `${at}["$name"]`, `${at}.tag`], context)).toBe(`Holds ${$type} ${$name} nil.`);
   });

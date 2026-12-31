@@ -15,7 +15,7 @@ async function finishLine(h: Harness) {
   expect(coordinator(h)?._finishedExecution).toBe(true);
 }
 
-const STORY = (line: string) => `define config.ui {
+const STORY = (line: string) => `override config.ui {
   layouts_initial = { }
 }
 

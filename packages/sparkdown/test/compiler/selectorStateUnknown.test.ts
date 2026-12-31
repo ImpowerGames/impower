@@ -34,7 +34,7 @@ function diagnose(source: string): string[] {
 }
 
 const style = (selector: string) =>
-  `define style.card {\n  text_color = "slate20"\n  (${selector}) {\n    text_color = "slate90"\n  }\n}\n`;
+  `override style.card {\n  text_color = "slate20"\n  (${selector}) {\n    text_color = "slate90"\n  }\n}\n`;
 
 const unknownStateWarnings = (source: string) =>
   diagnose(source).filter((d) => d.includes(" unknown-selector-state"));
@@ -168,7 +168,7 @@ describe("unknown selector state", () => {
   test("leaves layout event handlers alone", () => {
     expect(
       unknownStateWarnings(
-        "layout main {\n  button @click={ print(1) }\n  button @chnage=score\n}\n",
+        "replace layout main {\n  button @click={ print(1) }\n  button @chnage=score\n}\n",
       ),
     ).toEqual([]);
   });

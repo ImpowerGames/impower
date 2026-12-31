@@ -17,7 +17,7 @@ define gadget.phone {
   }
 }
 
-component card(label) {
+replace component card(label) {
   text label
 }
 

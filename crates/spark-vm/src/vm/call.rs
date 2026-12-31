@@ -6,6 +6,7 @@
 //!
 //! The VM also calls functions itself and waits for them: a metamethod for an operator, a callback for a library function, a function for a caller outside the VM. [`Story::call_back`] runs such a call to its return inside the instruction that is executing. Each one that is waiting is a level of the machine's own stack, so the VM holds no more than [`MOST_WAITING`] at once and ends the story before they overflow it.
 
+use alloc::borrow::Cow;
 use alloc::boxed::Box;
 use alloc::string::{String, ToString};
 use alloc::vec::Vec;
@@ -280,8 +281,8 @@ impl Story {
     pub(super) fn symbol_label(&self, reference: SymbolRef) -> String {
         let label = self.symbol_of(reference);
         let label = label.and_then(|symbol| self.program.symbol_label(symbol));
-        let label = label.or_else(|| self.lost.label(reference));
-        String::from_utf8_lossy(label.unwrap_or_default()).into_owned()
+        let label = label.or_else(|| self.lost.label(reference).map(Cow::Borrowed));
+        String::from_utf8_lossy(&label.unwrap_or_default()).into_owned()
     }
 
     /// `MakeClosure`: pops the references to the variables a function captures and the symbol of its code beneath them, and pushes the closure they make.

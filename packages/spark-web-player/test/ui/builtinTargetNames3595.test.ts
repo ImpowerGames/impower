@@ -108,7 +108,7 @@ end
 
   test("`define style.dialogue` styles the root of the built-in `dialogue` layout (I-3860)", async () => {
     const h = createDOMHarness(
-      `define style.dialogue {
+      `override style.dialogue {
   background_color = "rgb(1, 2, 3)"
 }
 

@@ -16,7 +16,7 @@ const slides = (target: string) => `define style.${target} {
   transition = "opacity 0.3s linear, translate 0.3s linear"
 }`;
 
-const story = (target: string, styles: string, lines: string[]) => `define config.ui {
+const story = (target: string, styles: string, lines: string[]) => `override config.ui {
   layouts_initial = { }
 }
 
@@ -43,7 +43,7 @@ define animation.squash {
   timing { duration = 0 }
 }
 
-layout main {
+replace layout main {
   ${target} { image }
   content #kind=action #clear { text }
 }

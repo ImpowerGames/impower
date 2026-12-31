@@ -71,7 +71,7 @@ describe("completion inside a slot's list (I-3865)", { timeout: 60_000 }, () => 
   test.each([
     ["in the layout's body", "layout menu {\n  sl@1\n}", true],
     ["inside an element", "layout menu {\n  panel {\n    @1\n  }\n}", true],
-    ["in a layout the engine manages", "layout main {\n  sl@1\n}", false],
+    ["in a layout the engine manages", "replace layout main {\n  sl@1\n}", false],
     ["in the layout of the pictures", "replace layout stage {\n  sl@1\n}", false],
     ["in the layout of the fade", "replace layout curtain {\n  sl@1\n}", false],
   ])("the word itself is offered where a layout can hold a list: %s", (_, menu, expected) => {
@@ -113,7 +113,7 @@ describe("completion inside a slot's list (I-3865)", { timeout: 60_000 }, () => 
 
   test.each([
     ["after a name, where a bar belongs", "layout menu {\n  slot { home @1 }\n}"],
-    ["in a component's `slot`", "component card {\n  slot { @1 }\n}"],
+    ["in a component's `slot`", "replace component card {\n  slot { @1 }\n}"],
     ["in `main`", "replace layout main {\n  slot { @1 }\n}"],
     ["in `stage`", "replace layout stage {\n  slot { @1 }\n}"],
     ["in `curtain`", "replace layout curtain {\n  slot { @1 }\n}"],
@@ -212,12 +212,12 @@ describe("the hover on a slot's list (I-3865)", { timeout: 60_000 }, () => {
 
   test("shows nothing about a list while the block does not parse, and in a component the hover is the one it had", async () => {
     const about = async (text: string, needle = "slot") => (await hoverAt(text, needle))?.value ?? "";
-    const filled = story("component card {\n  slot body\n}\n\nlayout menu {\n  card {\n    fill body {\n      slot { home | settings }\n    }\n  }\n}");
+    const filled = story("replace component card {\n  slot body\n}\n\nlayout menu {\n  card {\n    fill body {\n      slot { home | settings }\n    }\n  }\n}");
     expect(await about(filled, "fill body")).toBe("");
     expect(await about(filled, "slot { home")).toContain("`home` is the default");
     expect(await about(`layout menu {\n  slot { home | settings\n}\n\n${PAGES}`)).not.toContain("listed here");
     expect(await about(story("layout menu {\n  slot { home, settings }\n}"))).not.toContain("listed here");
-    expect(await about(story("component card {\n  slot { home | settings }\n}"))).toBe(await about(story("component card {\n  slot\n}")));
+    expect(await about(story("replace component card {\n  slot { home | settings }\n}"))).toBe(await about(story("replace component card {\n  slot\n}")));
   });
 });
 

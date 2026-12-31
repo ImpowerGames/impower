@@ -24,7 +24,7 @@ interface Project {
 async function compile(project: Project): Promise<SparkProgram> {
   const lines: string[] = [];
   if (project.frontMatter !== undefined) lines.push("---", "title: Modes", `${project.keyword ?? "typecheck"}: ${project.frontMatter}`, "---", "");
-  if (project.config !== undefined) lines.push("define config.typecheck {", `  mode = "${project.config}"`, "}", "");
+  if (project.config !== undefined) lines.push("override config.typecheck {", `  mode = "${project.config}"`, "}", "");
   if (project.luau !== undefined) lines.push('run "helper"');
   else lines.push("local x: string = 1", "& missing()");
   const files = [

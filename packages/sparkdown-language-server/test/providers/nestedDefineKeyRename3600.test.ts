@@ -64,7 +64,7 @@ describe("provider · parenthesised keys in a define body", () => {
     ( to ) { opacity = 1 }
   }
 }
-define animation.pulse {
+override animation.pulse {
   keyframes {
     (from) { opacity = 1 }
   }
@@ -77,7 +77,7 @@ define animation.pulse {
     expect(spans(animation, "to", 1, false)).toEqual(["3:to"]);
   });
 
-  const style = `define style.card {
+  const style = `override style.card {
   (@hovered) { color = "red" }
   (.panel) { color = "blue" }
 }

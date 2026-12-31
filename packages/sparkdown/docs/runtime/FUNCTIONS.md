@@ -140,7 +140,7 @@ What holds for all of them:
 
 - `type(f)` and `typeof(f)` return `"function"` (`luauTypeOf`, `ts-vm/StdLib.ts`), so a closure never shows as a table. Indexing one raises `attempt to index function with 'x'`, which is also what a method call on one (`f:call()`) raises.
 - `f == g` holds for two references to one named function, and for a closure only with itself: each run of a function expression builds a closure of its own. Comparing a named function with a closure or a builtin raises a cast error (`Can't cast g from 4 to 6`) where Luau answers false.
-- `tostring(f)` is `function: ` and the function's name, with `<anonymous>` for the name of a function written as an expression, and `function: builtin: math.abs` for a builtin (`functionText`, `ts-vm/Value.ts`).
+- `tostring(f)` is `function: ` and the function's name, with the field's name for a function written as a table's field, `<anonymous>` for any other function written as an expression, and `function: builtin: math.abs` for a builtin (`functionText`, `ts-vm/Value.ts`).
 - A call gives missing arguments nil and drops surplus ones. A function value carries no parameter names: the arity comes from `__closure_user_arity` or from the function's code (`FunctionTargetOf`).
 
 ### Decision 3: Anonymous function syntax: Luau's only

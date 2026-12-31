@@ -10,7 +10,7 @@ const INTERFACE = `layout phone {
   handset { slot { chat | map } }
 }
 
-layout chat {
+replace layout chat {
   content #kind=heading { text "Chat" }
   body { slot { room | people } }
 }

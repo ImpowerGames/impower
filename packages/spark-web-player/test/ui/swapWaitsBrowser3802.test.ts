@@ -8,6 +8,7 @@ import { chromium, type Browser, type Page } from "playwright";
 import { afterAll, beforeAll, describe, expect, test } from "vitest";
 import type { Moment, Seen } from "./harness/leavingPage";
 import { VM_IN_PAGE } from "./harness/vmInPage";
+import { defineHeader } from "@impower/sparkdown/test/amendedHeaders";
 
 const WAIT = "#swap=wait";
 
@@ -33,7 +34,7 @@ store shown = false
 store deep = false
 `;
 
-const look = (name: string, height: number, { out = "0.4s", into = "0.4s", hide = "opacity = 0" } = {}) => `define style.${name} {
+const look = (name: string, height: number, { out = "0.4s", into = "0.4s", hide = "opacity = 0" } = {}) => `${defineHeader(`style.${name}`)} {
   position = "static"
   height = "${height}px"
   opacity = 1
@@ -56,13 +57,13 @@ define style.below {
   transition = "layout 0.3s linear"
 }
 
-define style.caption {
+override style.caption {
   position = "static"
 }
 `;
 
 const story = (layouts: string, styles: string, lines: string, initial = "") => `${HEAD}
-define config.ui {
+override config.ui {
   layouts_initial = { ${initial} }
 }
 
@@ -99,7 +100,7 @@ const PLACES: Place[] = [
     template.actor { portrait #clear { image } }
   }
         }
-        layout main {
+        replace layout main {
           below { text "Below" }
   content #kind=action #clear { text }
   content #kind=dialogue #clear { text }
@@ -120,7 +121,7 @@ MIA: <speed=0>Three.`,
     next: ".settings",
     source: (swap, looks) =>
       story(
-        `layout main {
+        `replace layout main {
   content #kind=action #clear { text }
 }
 
@@ -152,7 +153,7 @@ ${look("settings", 60, looks)}`,
     next: ".badge",
     source: (swap, looks) =>
       story(
-        `layout main {
+        `replace layout main {
   frame ${swap} {
     if shown then
       badge { text "On" }
@@ -177,7 +178,7 @@ ${LINE}
     next: ".aside",
     source: (swap, looks) =>
       story(
-        `layout main {
+        `replace layout main {
   frame ${swap} {
     thought #clear { text }
     aside #clear { text }

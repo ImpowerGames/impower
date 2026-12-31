@@ -17,19 +17,25 @@ const live = (program: SparkProgram) =>
 const seeded = (text: string): SparkProgram =>
   programCompiler({ [MAIN_URI]: text }, { seedBuiltinsIntoStory: true }).compile().program;
 
+const warningCodes = (program: SparkProgram) =>
+  Object.values(program.diagnostics ?? {})
+    .flat()
+    .filter(({ severity }) => severity === 2)
+    .map(({ code }) => code);
+
 describe("a table a variable holds, given to a built-in definition", () => {
   test.each(["define", "override"])("`%s` fills in the definition's other fields and leaves the variable alone", (keyword) => {
     const before = live(seeded(SCENE))["config"]!["ui"].breakpoints;
-    const tables = live(
-      seeded(`store points = { xs = 1 }
+    const program = seeded(`store points = { xs = 1 }
 ${keyword} config.ui {
   breakpoints = points
 }
 define ware {
   held = points
 }
-${SCENE}`),
-    );
+${SCENE}`);
+    const tables = live(program);
+    expect(warningCodes(program)).toEqual(keyword === "define" ? ["redefined-builtin"] : []);
     expect(Object.keys(before).length).toBeGreaterThan(1);
     expect(tables["config"]!["ui"].breakpoints).toEqual({ ...before, xs: 1 });
     expect(tables["ware"]!["$default"].held).toEqual({ xs: 1 });

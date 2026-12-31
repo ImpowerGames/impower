@@ -44,7 +44,7 @@ const SOURCE = `define character.bunny {
   name = "BUNNY"
 }
 
-define config.ui {
+override config.ui {
   layouts_initial = { "hud" }
 }
 

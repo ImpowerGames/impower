@@ -398,7 +398,7 @@ const event = (tool_name, tool_input) => ({ session_id: "policy-test", tool_name
       "/* block prose */",
       "-- top-level dialogue line",
       "Visit https://example.com today.",
-      "define config.ui {",
+      "override config.ui {",
       "  -- struct prose",
       "  --[[ long prose ]]",
       "  --[=[ nested ]] long prose ]=]",

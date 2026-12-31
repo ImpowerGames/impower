@@ -151,7 +151,7 @@ describe("a stream's entries come from its template elements (#3206)", () => {
       phone(`      template.incoming #variant=receive { badge { content #kind=dialogue { text } } }
       template.fallback #kind=dialogue { text }`).replace(
         "layout phone {",
-        `component badge {
+        `replace component badge {
   box { slot caption }
 }
 

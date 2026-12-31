@@ -15,7 +15,7 @@ type Harness = ReturnType<typeof createHarness>;
 const LONG = "The first message has plenty of words to type slowly.";
 const FINAL = "The final message.";
 
-const source = `define config.ui {
+const source = `override config.ui {
   layouts_initial = { }
 }
 

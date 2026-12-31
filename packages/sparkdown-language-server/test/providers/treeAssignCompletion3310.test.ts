@@ -1,7 +1,7 @@
 import { describe, expect, test } from "vitest";
 import { compileProject, complete } from "./completionHarness";
 
-const PROJECT = `component card {
+const PROJECT = `replace component card {
   body { caption }
 }
 

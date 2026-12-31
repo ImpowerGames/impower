@@ -32,7 +32,7 @@ define font.courier_prime_sans {
   font_family = "courier_prime_sans"
 }
 
-define style.stage {
+override style.stage {
   font_family = font.chelsea_market
 }
 

@@ -210,7 +210,7 @@ end
   name = "BUNNY"
 }
 
-define config.interpreter {
+override config.interpreter {
   fallbacks = { text_cue = "aside" }
 }
 
@@ -230,7 +230,7 @@ end
   name = "BUNNY"
 }
 
-define config.interpreter {
+override config.interpreter {
   fallbacks = { text = "", text_cue = "" }
 }
 
@@ -256,7 +256,7 @@ end
   });
 
   it("follows a customized fallbacks.text to its declaring layout", async () => {
-    const text = `define config.interpreter {
+    const text = `override config.interpreter {
   fallbacks = { text = "speakerparen" }
 }
 
@@ -272,7 +272,7 @@ end
   });
 
   it("explains text and text_cue in a fallbacks table", async () => {
-    const text = `define config.interpreter {
+    const text = `override config.interpreter {
   fallbacks = { layer = "portrait", channel = "sound", text = "parenthetical", text_cue = "speakerparen" }
 }
 `;
@@ -287,7 +287,7 @@ end
   });
 
   it("explains prefix and suffix in a typewriter", async () => {
-    const text = `define typewriter.parenthetical {
+    const text = `override typewriter.parenthetical {
   prefix = "<color=blue><i>("
   suffix = ")</i></color>"
 }

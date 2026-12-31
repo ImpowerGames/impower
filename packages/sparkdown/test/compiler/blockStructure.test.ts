@@ -41,8 +41,8 @@ const MISSING_CLOSE = /unclosed-(?:define|element-body|field-block|layout-block)
 const UNREADABLE = /unread-(?:define|element)-header/;
 
 const FORMS = [
-  { kind: "layout", keyword: "layout", name: "main", header: "layout main", body: "  box {\n  }" },
-  { kind: "component", keyword: "component", name: "card", header: "component card(t)", body: "  box {\n  }" },
+  { kind: "layout", keyword: "layout", name: "hall", header: "layout hall", body: "  box {\n  }" },
+  { kind: "component", keyword: "component", name: "tile", header: "component tile(t)", body: "  box {\n  }" },
 ] as const;
 
 const article = (word: string) => (/^[aeiou]/.test(word) ? "an" : "a");
@@ -74,7 +74,7 @@ describe("a block without its `}`", () => {
   }
 
   test("an unclosed layout that runs into a scene is an error", () => {
-    const source = "layout main {\n  box {\n  }\n\n-> s\nscene s\nHi.\nend\n";
+    const source = "replace layout main {\n  box {\n  }\n\n-> s\nscene s\nHi.\nend\n";
     const missing = errors(source).filter((e) => MISSING_CLOSE.test(e.message));
     expect(missing).toHaveLength(1);
     expect(missing[0]!.startLine).toBe(0);
@@ -241,7 +241,7 @@ describe("block diagnostics across incremental edits", () => {
   test("match a cold compile as a layout's `}` is deleted and added", () => {
     const seen = run(
       [
-        "layout main {",
+        "replace layout main {",
         "  box {",
         "  }",
         "}",
@@ -257,8 +257,8 @@ describe("block diagnostics across incremental edits", () => {
         ["  }\n}\n", "  }\n"],
         ["Trust is", "Now trust is"],
         ["  }\n", "  }\n}\n"],
-        ["layout main {", "layout main junk {"],
-        ["layout main junk {", "layout main {"],
+        ["replace layout main {", "layout main junk {"],
+        ["layout main junk {", "replace layout main {"],
       ],
     );
     expect(seen.some((m) => MISSING_CLOSE.test(m))).toBe(true);

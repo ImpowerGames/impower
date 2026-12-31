@@ -7,7 +7,7 @@ import {
 import { setGlobal } from "@impower/sparkdown/test/vmReads";
 
 const SOURCE = `store hp = 100
-layout main {
+replace layout main {
   talkbox {
     content #kind=dialogue #clear {
       text
@@ -113,7 +113,7 @@ describe("layout lifecycle ([[open/close LAYOUT]])", () => {
 
   test("the line's using, over, after and ease reach the enter animation", async () => {
     const h = createHarness(
-      `layout main {
+      `replace layout main {
   talkbox {
     content #kind=dialogue #clear {
       text
@@ -150,7 +150,7 @@ end
 
   test("`wait` clause inflates the beat duration so advance blocks", async () => {
     const h = createHarness(
-      `layout main {
+      `replace layout main {
   talkbox {
     content #kind=dialogue #clear {
       text
@@ -198,7 +198,7 @@ end
 });
 
 const NAV_SOURCE = `store hp = 100
-layout main {
+replace layout main {
   talkbox {
     content #kind=dialogue #clear {
       text

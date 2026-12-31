@@ -24,7 +24,7 @@ const story = (lines: string, { styles = "", image = SPEECH } = {}) => `define i
   src = "https://example.com/plain_box.png"
 }
 
-define config.ui {
+override config.ui {
   layouts_initial = { }
 }
 
@@ -167,7 +167,7 @@ describe("in Chromium, a text box that comes back shows its picture in the frame
   }, 60_000);
 
   test("when its layout fades in", async () => {
-    const styles = `define style.textbox {
+    const styles = `override style.textbox {
   opacity = 1
   transition = "opacity 0.2s linear"
   (@initial) { opacity = 0 }
@@ -190,7 +190,7 @@ describe("in Chromium, a text box that comes back while it is still leaving turn
     ["on another kind of line, whose picture its style picks", "They come back, after a while.", ACTION, 40, ARRIVES],
     ["whose style names a way to leave and none to arrive", "SAM: Back again, after a while.", SPEECH, 100, ""],
   ])("%s", async (_, line, shown, wide, arrives) => {
-    const styles = `define style.textbox {\n  ${LEAVES}\n  ${arrives}\n}`;
+    const styles = `override style.textbox {\n  ${LEAVES}\n  ${arrives}\n}`;
     await played(story(`SAM: Hello there.\n[[close textbox]] >\n${line}`, { styles }), async (probe) => {
       const left = (await probe("advance", ".box", ".textbox", 200)).at(-1) as BendSample[];
       expect(left.map(({ leaving }) => leaving), told([left])).toEqual([true]);

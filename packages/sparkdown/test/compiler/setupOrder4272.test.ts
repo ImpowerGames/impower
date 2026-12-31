@@ -26,7 +26,7 @@ const FILL = "function fill(t)\n  t.n = 5\n  return t.n\nend\n";
 
 const SET = 'function set()\n  _G["total"] = 5\n  return 1\nend\nstore total = 0\n';
 
-const RESTATED ="define game {\n  loading = { percent = 5 }\n}\n";
+const RESTATED = "override game {\n  loading = { percent = 5 }\n}\n";
 
 const valueOf = ({ chunkStore }: SparkdownCompiler, name: string) =>
   (chunkStore!.declarationVm!.global(name) as { value?: any } | undefined)?.value;
@@ -221,9 +221,9 @@ describe("a block whose own value changes something keeps its written place, as 
     ["a variable above it that reads the definition below it", (middle: string) => `store p = ware.price + 0\n${middle}${READS}`, ["p", "ware.price"], [0, 0]],
     [
       "a variable above it that reads a built-in definition restated below it",
-      (middle: string) => `store p = game.loading.percent + 0\n${middle}define game {\n  loading = { percent = total }\n}\n`,
+      (middle: string) => `store p = game.loading.percent + 0\n${middle}override game {\n  loading = { percent = total }\n}\n`,
       ["p", "game.loading.percent"],
-      [0, 1],
+      [0, 0],
     ],
     [
       "a block above it reads the old value",

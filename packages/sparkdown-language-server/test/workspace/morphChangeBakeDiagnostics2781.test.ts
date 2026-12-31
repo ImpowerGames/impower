@@ -8,6 +8,7 @@ import { MorphBakeService } from "@impower/sparkdown/src/morph/service";
 import { afterEach, describe, expect, it, vi } from "vitest";
 vi.mock("@impower/sparkdown/src/worker/sparkdown.worker", () => ({ default: "" }));
 import { SparkdownLanguageServerWorkspace } from "../../src/classes/SparkdownLanguageServerWorkspace";
+import bakeDiagnostics from "@impower/sparkdown/src/morph/bake.diagnostics";
 
 const main = "file:///project/main.sd";
 
@@ -85,7 +86,7 @@ function setup() {
       .map(([, params]) => params as any)
       .filter((p) => p.uri === uri)
       .map((p) => p.diagnostics);
-  const morphOn = (uri: string) => (published(uri).at(-1) ?? []).filter((d: any) => String(d.code).startsWith("morph-"));
+  const morphOn = (uri: string) => (published(uri).at(-1) ?? []).filter((d: any) => Object.hasOwn(bakeDiagnostics, String(d.code)));
   return { workspace, compiled, report, published, morphOn };
 }
 
@@ -103,14 +104,7 @@ async function playedChange(program: any, fromLook: string, toLook: string) {
   });
   const handle = await host.resolve(ref!);
   expect(handle.artifact.diagnostics.every((d) => d.uri === undefined)).toBe(true);
-  const diagnostics = handle.artifact.diagnostics.map(({ code, severity, message, morphs, layer, path }) => ({
-    code,
-    severity,
-    message,
-    morphs,
-    ...(layer === undefined ? {} : { layer }),
-    ...(path === undefined ? {} : { path }),
-  }));
+  const diagnostics = handle.artifact.diagnostics.map(({ uri: _uri, variant: _variant, ...diagnostic }) => diagnostic);
   handle.release();
   return {
     program: { uri: main, scripts: { ...program.scripts } },
@@ -135,9 +129,10 @@ describe("a change morph's bake diagnostics", () => {
     expect(morphOn(asset)).toEqual([
       expect.objectContaining({
         severity: 2,
-        code: "morph-pairing-count",
+        code: "pairing-count",
         source: "sparkdown",
-        message: 'Morph `bend` on `mia:mouth.frown` (layer "lip"): "lip" has 2 drawings in one pose and 3 in the other; neither is a single drawing, so they cannot pair and each uses its fallback.',
+        message: expect.stringContaining('Morph `bend` on `mia:mouth.frown` (layer "lip"): '),
+        data: { values: { label: "lip", drawings_fewer: 2, drawings_more: 3 } },
       }),
     ]);
   }, 60_000);
@@ -237,7 +232,7 @@ describe("a change morph's bake diagnostics", () => {
     workspace.onChangedFile({ uri: asset, name: "mia", ext: "svg", type: "image", text: fixed });
     report(played);
     expect(morphOn(asset)).toEqual([]);
-    expect(workspace.getDiagnostics(program, asset).filter((d: any) => String(d.code).startsWith("morph-"))).toEqual([]);
+    expect(workspace.getDiagnostics(program, asset).filter((d: any) => Object.hasOwn(bakeDiagnostics, String(d.code)))).toEqual([]);
   }, 60_000);
 
   it("an entry with no source to check against the artwork is ignored", async () => {
@@ -327,7 +322,7 @@ describe("a change morph's bake diagnostics", () => {
     ["a jump at the end of the line between the shows", `${CHANGE}\nscene start\n  [[show portrait mia:mouth.smile]]\n  First. -> elsewhere\n  [[show portrait mia:mouth.frown]]\n  Second.\nend\n\nscene elsewhere\n  Arrived.\nend\n`],
     ["a target only an unopened layout holds", `${CHANGE}\nlayout unused {\n  ghost\n}\n\nscene start\n  [[show ghost mia:mouth.smile]]\n  Mia smiles.\n  [[show ghost mia:mouth.frown]]\n  Then she does not.\nend\n`],
     ["two change morphs driving the changed group", `${CHANGE}${replaceOrThrow(CHANGE, "define morph.bend {", "define morph.sway {")}${shows("mia:mouth.smile", "mia:mouth.frown")}`],
-    ["a target nested in a text area", `${CHANGE}\nlayout main {\n  textarea {\n    ghost { image }\n  }\n}\n\nscene start\n  [[show ghost mia:mouth.smile]]\n  First.\n  [[show ghost mia:mouth.frown]]\n  Second.\nend\n`],
+    ["a target nested in a text area", `${CHANGE}\nreplace layout main {\n  textarea {\n    ghost { image }\n  }\n}\n\nscene start\n  [[show ghost mia:mouth.smile]]\n  First.\n  [[show ghost mia:mouth.frown]]\n  Second.\nend\n`],
   ])("%s: a compile with no play bakes no change pair and reports none", async (_case, script) => {
     const request = vi.spyOn(MorphBakeService.prototype, "request");
     const { compiled, morphOn } = setup();

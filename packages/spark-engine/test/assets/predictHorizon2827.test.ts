@@ -63,7 +63,7 @@ end
 `;
 
 const configured = (distance: number, story: string) =>
-  `define config.assets {\n  predict_distance = ${distance}\n}\n\n${story}`;
+  `override config.assets {\n  predict_distance = ${distance}\n}\n\n${story}`;
 
 const playing = (game: Game) => {
   game.context.system.previewing = undefined;
@@ -200,7 +200,7 @@ end
   });
 
   it("draws a loaded scene's first pictures when the beat settled on is a directive line after the scene's last text", async () => {
-    const story = `define config.assets {
+    const story = `override config.assets {
   predict_distance = 2
   load_distance = 0
   loading_min = 0

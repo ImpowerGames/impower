@@ -1,7 +1,7 @@
 import { describe, expect, test } from "vitest";
 import { accept, completeAt } from "./braceCompletionHarness";
 
-const inLayout = (head: string) => `layout main {\n  playfield {\n    ${head}\n  }\n}\n`;
+const inLayout = (head: string) => `replace layout main {\n  playfield {\n    ${head}\n  }\n}\n`;
 
 const labels = (source: string) => completeAt(source, undefined, "#").map((i) => i.label);
 
@@ -37,7 +37,7 @@ describe("variant and speaker completion on a layout element (I-2898)", () => {
   });
 
   test("outside a layout neither is offered", () => {
-    const found = labels("component card {\n  content #kind=dialogue #|\n}\n");
+    const found = labels("replace component card {\n  content #kind=dialogue #|\n}\n");
     expect(found).not.toContain("variant");
     expect(found).not.toContain("speaker");
   });

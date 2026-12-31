@@ -303,7 +303,7 @@ ${SCENE}`,
     const { program, value } = started({
       [MAIN_URI]: `store before = game.loading.percent + 0
 store cost = ware.price + 1
-define game {
+override game {
   loading = { percent = 5 }
 }
 store after = game.loading.percent + 0

@@ -385,14 +385,16 @@ const LENGTH_ATTRIBUTES: Record<string, string[]> = {
 };
 const GEOMETRY_PROPERTIES = new Set(["x", "y", "width", "height", "rx", "ry", "cx", "cy", "r", "d"]);
 
-export function unreadableGeometry(element: Element): string | undefined {
+export type UnreadableGeometry = { style: string } | { attribute: string };
+
+export function unreadableGeometry(element: Element): UnreadableGeometry | undefined {
   const declared = styleDeclarations(element).find(([name]) => GEOMETRY_PROPERTIES.has(name));
-  if (declared) return `style \`${declared[0]}: ${declared[1]}\``;
+  if (declared) return { style: `${declared[0]}: ${declared[1]}` };
   for (const name of LENGTH_ATTRIBUTES[element.tagName.toLowerCase()] ?? []) {
     const value = element.attributes[name];
     if (value === undefined || USER_LENGTH.test(value)) continue;
     if ((name === "rx" || name === "ry") && cssTrim(value).toLowerCase() === "auto") continue;
-    return `\`${name}="${value}"\``;
+    return { attribute: `${name}="${value}"` };
   }
   return undefined;
 }

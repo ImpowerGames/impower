@@ -35,7 +35,7 @@ replace layout stage {
     image
   }
 }
-layout main {
+replace layout main {
   talkbox {
     speakerinfo {
       speakername #clear {
@@ -143,7 +143,7 @@ describe("a `..` on each side of a break carries on in the box", () => {
     expect(on(beats[1], "speakerparen")).toBe("");
     expect(on(beats[1], "dialogue")).toBe("Quiet (louder)\nnow!");
 
-    const fallback = `${DEFS}\ndefine config.interpreter {\n  fallbacks = { layer = "portrait", channel = "sound", text = "speakerparen" }\n}\ndefine typewriter.speakerparen {\n  prefix = "("\n  suffix = ")"\n}\n-> start\n\nscene start\n  HERO:\n    Quiet .. >\n    .. (louder)\n    now!\nend\n`;
+    const fallback = `${DEFS}\noverride config.interpreter {\n  fallbacks = { layer = "portrait", channel = "sound", text = "speakerparen" }\n}\noverride typewriter.speakerparen {\n  prefix = "("\n  suffix = ")"\n}\n-> start\n\nscene start\n  HERO:\n    Quiet .. >\n    .. (louder)\n    now!\nend\n`;
     const h = createHarness(fallback);
     await h.ready;
     h.jumpToFlow("start");

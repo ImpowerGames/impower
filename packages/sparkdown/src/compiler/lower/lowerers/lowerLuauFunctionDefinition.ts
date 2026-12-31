@@ -204,6 +204,7 @@ function lowerPropertyTargetFunctionDefinition(
     stack && stack.length > 0 ? stack[stack.length - 1] : null;
   if (!enclosingScope && !ctx.hoistedKnots) return {};
   const fn = buildFunction(func, node, synthName, ctx, upvals, leading, unlistedNames(bodyLocalReads));
+  fn._fieldName = func.debugname;
   if (enclosingScope) {
     enclosingScope.push(fn);
   } else {

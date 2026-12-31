@@ -32,7 +32,7 @@ impl Story {
         let arms = arms.filter(|arms| (1..=most).contains(arms));
         let arms = arms.ok_or(VmAbort::Unlinked)?;
         let name = self.program.symbol_label(symbol).unwrap_or_default();
-        let name = String::from_utf8_lossy(name);
+        let name = String::from_utf8_lossy(&name);
         let name = name.encode_utf16().map(u64::from).sum();
         let arm = self.random.deal(name, place, arms);
         self.stack.push(Value::Number(arm as f64));

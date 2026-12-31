@@ -4,7 +4,7 @@ import type { SparkdownCompilerConfig } from "../../src/compiler/types/configTyp
 import type { SparkProgram } from "../../src/compiler/types/programTypes";
 import { ChunkStore } from "../../src/program/ChunkStore";
 import { compileScript, errorsOf, MAIN_URI, programCompiler, warningsOf } from "./programHarness";
-import { coded } from "../reportText";
+import { coded, isCoded, reported } from "../reportText";
 import { refusedPath } from "../missingNames";
 
 const SCENE = ["scene start", "  Hi.", "end", ""];
@@ -68,7 +68,7 @@ describe.each(KINDS)("a dotted value in `$name` at $path", ({ name, path, define
       program,
       published: fieldAt(definitionIn(program.context, name), path),
       running: fieldAt(definitionIn(runningDefinitions(program), name), path),
-      valueErrors: errorsOf(program).filter(([, message]) => !/two keyframes/.test(message)),
+      valueErrors: errorsOf(program).filter(([, message]) => !isCoded(message, "too-few-keyframes")),
     };
   };
 
@@ -172,7 +172,7 @@ describe("a value the kind cannot take", () => {
 
   test("a morph reports a field it needs before the story runs", () => {
     const errors = errorsOf(compile(['store cfg = { how = "bend" }', "define morph.blink {", "  method = cfg.how", '  timing { trigger = "change" }', "}"]));
-    expect(errors).toEqual([[2, expect.stringMatching(/^A morph needs `method` before the game starts, and `cfg.how` has no value/)]]);
+    expect(errors).toEqual([[2, reported("morph-expression-unset-at-start", { field: "method", name: "cfg.how" })]]);
   });
 });
 

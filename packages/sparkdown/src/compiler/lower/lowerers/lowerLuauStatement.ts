@@ -287,10 +287,12 @@ function validateStatements(
       validated.push(own);
     }
   }
+  const statementStarts = new Set(statements.map(({ statement }) => offsetAt(statement.location.begin, ctx)));
   validated.forEach((own, i) => {
     validateStatementNode(
       own,
       i === validated.length - 1 ? continuation.filter((n) => n !== node) : [],
+      statementStarts,
       ctx,
     );
   });

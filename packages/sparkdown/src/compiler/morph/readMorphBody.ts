@@ -1,12 +1,12 @@
 import type { StructSource } from "../lower/define/structSource";
 import {
   plainPoseStates,
-  poseStateProblems,
+  inheritedPoseStateProblems,
   settleMorphPoseStates,
   type MorphIssue,
 } from "../syntax/morphPoseStates";
 
-export { plainPoseStates, poseStateProblems, settleMorphPoseStates, type MorphIssue };
+export { plainPoseStates, inheritedPoseStateProblems, settleMorphPoseStates, type MorphIssue };
 
 export interface MorphBody {
   struct: Record<string, unknown>;

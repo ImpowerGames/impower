@@ -29,16 +29,42 @@ export const NUMBERED_SYNTHETIC_NAMES = /__synth\$[^$\s]*\$\d+/g;
 
 const GENERATED_LABEL_PART = /^__[A-Za-z]\w*\$/;
 
+const FIELD_NAMED_PART = /^(__[A-Za-z]\w*\$[\w$]*)=(\w+)$/;
+
+export const fieldNamedPart = (
+  generated: string,
+  field: string | null,
+): string => {
+  const named = `${generated}=${field}`;
+  return field && FIELD_NAMED_PART.test(named) ? named : generated;
+};
+
+export const identifyingLabel = (label: string): string =>
+  label
+    .split(".")
+    .map((part) => FIELD_NAMED_PART.exec(part)?.[1] ?? part)
+    .join(".");
+
 export const readableVariableName = (name: string): string =>
   name === VARARGS_LOCAL_NAME ? "..." : name;
 
 export const readableSymbolLabel = (label: string): string =>
   label
     .split(".")
-    .map((part) =>
-      GENERATED_LABEL_PART.test(part) ? ANONYMOUS_FUNCTION_LABEL : part,
+    .map(
+      (part) =>
+        FIELD_NAMED_PART.exec(part)?.[2] ??
+        (GENERATED_LABEL_PART.test(part) ? ANONYMOUS_FUNCTION_LABEL : part),
     )
     .join(".");
+
+export const isGeneratedLabel = (label: string): boolean =>
+  label
+    .split(".")
+    .some(
+      (part) =>
+        part === ANONYMOUS_FUNCTION_LABEL || GENERATED_LABEL_PART.test(part),
+    );
 
 export const internSymbol = (
   table: ProgramTable,

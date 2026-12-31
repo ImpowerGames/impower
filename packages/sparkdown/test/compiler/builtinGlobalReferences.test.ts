@@ -28,7 +28,7 @@ const compile = (text: string, seed: boolean) => {
   return { program: result.program, messages: messages(result.program) };
 };
 
-const LAYOUT = `layout loading {
+const LAYOUT = `replace layout loading {
   background
   body {
     text "Loading {game.loading.name}... {game.loading.percent}% ahead {config.assets.predict_distance}"
@@ -44,7 +44,7 @@ scene A
 end
 `;
 
-const BARE_INSTANCE = `layout loading {
+const BARE_INSTANCE = `replace layout loading {
   body {
     text "Ahead {assets.predict_distance}"
   }
@@ -79,7 +79,7 @@ describe("references to builtin defines", () => {
 
   test("an unknown name still warns in an unseeded compile", () => {
     const { messages } = compile(
-      `layout loading {\n  text "{nope.field}"\n}\n\nscene A\n  Hi.\nend\n`,
+      `replace layout loading {\n  text "{nope.field}"\n}\n\nscene A\n  Hi.\nend\n`,
       false,
     );
     expect(messages.some((m) => m.includes(coded("unresolved-path", { path: "nope.field" })))).toBe(true);
@@ -87,7 +87,7 @@ describe("references to builtin defines", () => {
 
   test("an authored define may still take a builtin's name in an unseeded compile", () => {
     const { program, messages } = compile(
-      `define config.assets {\n  predict_distance = 4\n}\n\nlayout loading {\n  text "{config.assets.predict_distance}"\n}\n\nscene A\n  Hi.\nend\n`,
+      `override config.assets {\n  predict_distance = 4\n}\n\nreplace layout loading {\n  text "{config.assets.predict_distance}"\n}\n\nscene A\n  Hi.\nend\n`,
       false,
     );
     expect(program.chunks).toBeTruthy();
