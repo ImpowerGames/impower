@@ -8,7 +8,9 @@ const FUNCTIONS: ReadonlySet<string> = new Set(["LuauFunctionDefinition", "LuauM
 const NAME_WITH_OPTIONS =
   /(\w+(?:@\w+)*)(?::[a-zA-Z0-9]+(?:_[a-zA-Z0-9]+)*(?:[.][a-zA-Z0-9]+(?:_[a-zA-Z0-9]+)*)?)+(?=[ \t]*(?:$|[\r\n,;)}\]]|--))/y;
 
-const CALL_START = /["'({[`<]/;
+const OPENING = /\[=*\[?|<<?|[^]?/y;
+
+const CALL_START = /^(?:<<|["'({]|\[=*\[)$/;
 
 function isDefinitionValue(node: SyntaxNodeLike): boolean {
   for (let around = node.parent; around; around = around.parent) {
@@ -35,8 +37,10 @@ export function misspeltPicture(path: SyntaxNodeLike, text: string, noteRead?: (
   if (!written || written[1] === PICTURE_KIND || !isDefinitionValue(path)) return undefined;
   const end = path.from + written[0].length;
   const next = nextCodeAt(text, end);
-  noteRead?.(end, next + 1);
-  return CALL_START.test(text.charAt(next)) ? undefined : written[0];
+  OPENING.lastIndex = next;
+  const opening = OPENING.exec(text)![0];
+  noteRead?.(end, next + opening.length + 1);
+  return CALL_START.test(opening) ? undefined : written[0];
 }
 
 export function isInMisspeltPicture(node: SyntaxNodeLike, text: string): boolean {

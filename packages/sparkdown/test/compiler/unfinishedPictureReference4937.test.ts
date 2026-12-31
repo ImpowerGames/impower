@@ -129,6 +129,16 @@ describe("a picture reference written without image. (I-4937)", () => {
     },
   );
 
+  test("above a field whose name is in brackets, it is the same one error", () => {
+    const text = define("avatar = mia:sad", '["name"] = "Mia"');
+    expect(errorsOf(text)).toEqual([`1:11 mia:sad ${coded("picture-without-kind", { reference: "mia:sad" })}`]);
+    expect(mia(text)).toMatchObject({ name: "Mia", avatar: "" });
+  });
+
+  test.each(['"x"', "(1)", "{ 1 }", "[[x]]", "[=[x]=]"])("above %s, which calls it, it is a method call", (argument) => {
+    expect(errorsOf(define("avatar = mia:sad", argument)).join()).not.toContain("picture-without-kind");
+  });
+
   test("inside a table, each is reported", () => {
     const text = define("looks = { a = mia:face.sad, mia:sad }", 'name = "Mia"');
     expect(errorsOf(text)).toEqual([
