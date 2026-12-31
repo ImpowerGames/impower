@@ -2,7 +2,7 @@ import { describe, expect, test } from "vitest";
 import { SparkdownCompiler } from "../../src/compiler/SparkdownCompiler";
 import type { SparkProgram } from "../../src/compiler/types/programTypes";
 import { materializeMorphChannel, prepareMorphChannelBase } from "../../src/morph/channel";
-import { reportText } from "../reportText";
+import { isCoded, reportText } from "../reportText";
 
 const ROOT = "file:///proj/";
 const MAIN = `${ROOT}main.sd`;
@@ -154,7 +154,7 @@ const morphsOf = (program: SparkProgram) => ({
   sizeWarnings: Object.entries(program.diagnostics ?? {}).flatMap(([uri, list]) =>
     list
       .map((d) => (reportText(d)))
-      .filter((message) => message.startsWith("Layer file"))
+      .filter((message) => isCoded(message, "mismatched-layer-size", "unchecked-layer-size"))
       .map((message) => [uri, message]),
   ),
 });
