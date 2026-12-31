@@ -397,8 +397,13 @@ impl<H: Host> Vm<H> {
         };
         let executed = story.executed;
         let snapshots = &mut story.snapshots;
+        let was = story.history.newest(snapshots);
         let told = story.history.save_at_rest(snapshots, live, still, executed);
         let written = story.write(told, game_version);
+        if written.is_err() {
+            story.history.take_back(&mut story.snapshots, live, was);
+        }
+        was.end(&mut story.snapshots);
         story.snapshots.let_go(live);
         story.let_go_of_freed();
         Ok(written?)
@@ -481,7 +486,7 @@ impl<H: Host> Vm<H> {
         Ok(loaded)
     }
 
-    /// Runs the loaded story to its menu, where no verdict of the caller's decides, and takes the choice that the instruction at `chosen` raises there. Where the menu does not offer it, the story goes back to `menu`, the beat that was loaded.
+    /// Runs the loaded story to its menu and takes the choice that the instruction at `chosen` raises there. A condition on the way takes the verdict that waits for it, as in any run, and a verdict on the menu goes on waiting, since the save says what is chosen. Where the menu does not offer the choice, the story goes back to `menu`, the beat that was loaded.
     fn choose_again(&mut self, chosen: Address, menu: SnapshotId, loaded: &mut Loaded) {
         let verdicts = self.story.script.set_choices_aside();
         let ran = self.run(&RunOptions::default());
@@ -647,6 +652,7 @@ impl Story {
         self.settle_writes();
         self.settle_written_cells();
         let before = self.capture(SnapshotKind::Delta);
+        let untouched = self.untouched;
         self.heap.load(true);
         for name in reader.named_globals() {
             let name_held = self.heap.find(&name);
@@ -658,14 +664,21 @@ impl Story {
         }
         let mut beats = Vec::new();
         let read = (0..=plan.beat).try_for_each(|beat| {
+            self.end_threads();
             let moment = reader.read(beat, &mut self.heap)?;
-            beats.extend(self.become_moment(moment)?);
+            let kind = if beats.is_empty() {
+                SnapshotKind::Keyframe
+            } else {
+                SnapshotKind::Delta
+            };
+            beats.extend(self.become_moment(moment, kind)?);
             Ok(())
         });
         self.heap.load(false);
         self.globals.take_written();
         if let Err(error) = read {
             self.go_back(before);
+            self.untouched = untouched;
             beats
                 .iter()
                 .for_each(|(snapshot, _)| self.snapshots.let_go(*snapshot));
@@ -692,10 +705,11 @@ impl Story {
         Ok((plan, reader.warnings()))
     }
 
-    /// Makes the story what `moment` says, and captures it, a beat that says all of it as a keyframe, since it owes nothing to the story before it. The answer holds the snapshot, and is `None` for a beat that the program has no place for, whose values the story takes all the same for the beats after it.
+    /// Makes the story what `moment` says, and captures it as `kind` says. Every thread of the beat before has ended. The answer holds the snapshot, and is `None` for a beat that the program has no place for, whose values the story takes all the same for the beats after it.
     fn become_moment(
         &mut self,
         moment: LoadedMoment,
+        kind: SnapshotKind,
     ) -> Result<Option<(SnapshotId, Beat)>, ReadError> {
         let standing = moment.standing;
         let beside = self.beside();
@@ -705,7 +719,6 @@ impl Story {
         };
         let standing = standing.map(|held| stand(held, places, beside, &mut self.heap));
         let place = standing.transpose()?;
-        self.end_threads();
         if moment.is_whole {
             self.counts.forget();
             let initial = self.initial.names();
@@ -753,11 +766,6 @@ impl Story {
         if self.position.is_none() {
             self.open_menu();
         }
-        let kind = if moment.is_whole {
-            SnapshotKind::Keyframe
-        } else {
-            SnapshotKind::Delta
-        };
         Ok(Some((self.capture(kind), moment.beat)))
     }
 }

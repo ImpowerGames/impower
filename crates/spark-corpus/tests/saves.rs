@@ -1,4 +1,4 @@
-//! What a load leaves alone, and what a save says of what is easily lost: constants, the host's fields, zeros, cleared fields and keys, and the lists a caller takes changes from.
+//! What a load leaves alone, what the beats of a save are one after another, and what a save says of what is easily lost: constants, the host's fields, zeros, cleared fields and keys, and the lists a caller takes changes from.
 
 #![cfg(test)]
 
@@ -8,11 +8,12 @@ use alloc::sync::Arc;
 use core::time::Duration;
 use std::time::Instant;
 
+use serde_json::{Value, json};
 use spark_corpus::{Body, BodyKind, Code, CorpusHost, Function, Packed, Statement, program};
-use spark_program::Program;
+use spark_program::{IntrinsicOp, Program};
 use spark_vm::{
-    HostField, LoadError, OnError, RunOptions, Save, SaveHistory, SnapshotKind, SurfaceValue,
-    Tracking, Vm, VmOptions,
+    HostField, LoadError, OnError, Placement, RunOptions, Save, SaveHistory, SnapshotKind, Status,
+    Stop, SurfaceValue, Tracking, VariableScope, Vm, VmOptions,
 };
 
 fn vm_of(packed: &[u8]) -> Vm<CorpusHost> {
@@ -430,4 +431,248 @@ fn an_instruction_of_a_statement_that_reads_otherwise_is_none_that_the_line_came
 
         assert_eq!(other.run(&all).beat_addresses, untouched, "{place}");
     }
+}
+
+/// The save that `text` is, once `change` changed it.
+fn rewritten(text: &str, change: impl FnOnce(&mut Value)) -> Save {
+    let mut save: Value = serde_json::from_str(text).unwrap();
+    change(&mut save);
+    Save::parse(&save.to_string()).unwrap()
+}
+
+/// Has the program have no place for the beat numbered `beat` of `save`.
+fn displace(save: &mut Value, beat: usize) {
+    save["beats"][beat]["position"]["st"]["levels"][0]["flow"] = json!("nowhere");
+}
+
+fn number_from(vm: &mut Vm<CorpusHost>, function: &str) -> SurfaceValue {
+    vm.call(function, &[]).unwrap().values.remove(0)
+}
+
+/// A function that gives what the global function `held` gives.
+fn asks(name: &str, held: &str) -> Function {
+    Function::named(name).body(&[Code::get(held), Code::call_value(0), Code::Return])
+}
+
+fn global_names(vm: &mut Vm<CorpusHost>) -> Vec<String> {
+    let globals = vm.variables(VariableScope::Globals).into_iter();
+    let names = globals.map(|global| String::from_utf8_lossy(&global.name).into_owned());
+    names.collect()
+}
+
+/// A story whose scene makes a table and a function over a variable, both of which its locals alone lead to, and changes both in each line after the first.
+fn changing_locals() -> Packed {
+    let read = [Code::get("x"), Code::Return];
+    let set = [
+        Code::get("x"),
+        Code::Int(1),
+        Code::Intrinsic(IntrinsicOp::Add),
+        Code::set("x"),
+        Code::Void,
+        Code::Return,
+    ];
+    let mut packed = Packed::new();
+    packed.function(Function::named("pair").statements(&[
+        Statement::new(&[Code::Int(1), Code::local("x")]),
+        local_closure("read", "read_fn", &["x"], &read),
+        local_closure("raise", "raise_fn", &["x"], &set),
+        Statement::new(&[
+            Code::str("read"),
+            Code::get("read"),
+            Code::str("raise"),
+            Code::get("raise"),
+            Code::MakeTable { pairs: 2 },
+            Code::Return,
+        ]),
+    ]));
+    let change = |words: &str| {
+        Statement::new(&[
+            Code::get("outer"),
+            Code::str("inner"),
+            Code::Index,
+            Code::str("n"),
+            Code::Int(i32::try_from(words.len()).unwrap()),
+            Code::StoreIndex,
+            Code::get("both"),
+            Code::str("raise"),
+            Code::Index,
+            Code::call_value(0),
+            Code::Pop,
+            Code::text(words),
+            Code::Newline,
+        ])
+    };
+    packed.scene(&[
+        Statement::new(&[
+            Code::str("inner"),
+            Code::str("n"),
+            Code::Int(1),
+            Code::MakeTable { pairs: 1 },
+            Code::MakeTable { pairs: 1 },
+            Code::local("outer"),
+            Code::call("pair", 0),
+            Code::local("both"),
+            Code::text("one"),
+            Code::Newline,
+        ]),
+        change("four"),
+        change("seventh"),
+        Statement::new(&[
+            Code::get("outer"),
+            Code::str("inner"),
+            Code::Index,
+            Code::str("n"),
+            Code::Index,
+            Code::global("n"),
+            Code::get("both"),
+            Code::str("read"),
+            Code::Index,
+            Code::call_value(0),
+            Code::global("x"),
+            Code::text("last"),
+            Code::Newline,
+        ]),
+    ]);
+    packed
+}
+
+#[test]
+fn what_a_beat_without_a_place_made_and_a_later_one_changed_is_what_the_later_one_says() {
+    let mut vm = vm_of(&changing_locals().pack());
+    for _ in 0..3 {
+        vm.run(&RunOptions::default());
+    }
+    let text = vm.to_save("").unwrap();
+    for displaced in [&[][..], &[0], &[0, 1], &[0, 1, 2]] {
+        let save = rewritten(&text, |save| {
+            for beat in displaced {
+                displace(save, *beat);
+            }
+        });
+        let mut other = sibling(&vm);
+        assert_eq!(other.check_save(&save), Ok(()));
+        other.load_save(&save).unwrap();
+        assert_eq!(other.history().len(), 4 - displaced.len());
+
+        other.run(&RunOptions::default());
+
+        let told = ["n", "x"].map(|name| other.global(name).unwrap());
+        let expected = [7.0, 3.0].map(SurfaceValue::Number);
+        assert_eq!(told, expected, "{displaced:?}");
+    }
+}
+
+#[test]
+fn a_variable_that_a_fork_took_over_holds_what_the_newest_beat_says() {
+    let mut packed = Packed::new();
+    let read = [Code::get("x"), Code::Return];
+    packed.function(asks("held", "get"));
+    let sets = |value: i32, words: &str| {
+        Statement::new(&[
+            Code::Int(value),
+            Code::set("x"),
+            Code::text(words),
+            Code::Newline,
+        ])
+    };
+    packed.scene(&[
+        Statement::new(&[Code::Int(1), Code::local("x")]),
+        local_closure("reads", "reads_fn", &["x"], &read),
+        Statement::new(&[Code::get("reads"), Code::global("get")]),
+        Statement::new(&[
+            Code::Thread { to: 2 },
+            Code::jump_sym("start.fork"),
+            Code::Int(99),
+            Code::set("x"),
+            Code::text("outer"),
+            Code::Newline,
+            Code::End,
+        ]),
+        Statement::label("start.fork"),
+        sets(2, "one"),
+        sets(3, "two"),
+        Statement::new(&[Code::Done]),
+    ]);
+    let mut vm = vm_of(&packed.pack());
+    for value in [2.0, 3.0, 99.0] {
+        vm.run(&RunOptions::default());
+        assert_eq!(number_from(&mut vm, "held"), SurfaceValue::Number(value));
+        let save = Save::parse(&vm.to_save("").unwrap()).unwrap();
+        let mut other = sibling(&vm);
+        for _ in 0..2 {
+            other.load_save(&save).unwrap();
+            assert_eq!(number_from(&mut other, "held"), SurfaceValue::Number(value));
+        }
+    }
+}
+
+#[test]
+fn the_oldest_beat_that_a_load_keeps_needs_nothing_of_the_story_before_it() {
+    let mut packed = Packed::new();
+    packed.scene(&[line("one"), line("two"), line("three")]);
+    let mut vm = vm_of(&packed.pack());
+    vm.run(&RunOptions::default());
+    vm.run(&RunOptions::default());
+    let save = rewritten(&vm.to_save("").unwrap(), |save| displace(save, 0));
+
+    for _ in 0..3 {
+        vm.load_save(&save).unwrap();
+
+        let oldest = vm.history()[0].snapshot;
+        assert_eq!(vm.snapshot_needs(oldest), Some(Vec::new()));
+    }
+}
+
+#[test]
+fn a_global_that_was_gone_is_assigned_again_after_those_assigned_meanwhile() {
+    let mut packed = Packed::new();
+    packed.function(Function::named("keep").statements(&[
+        local_closure("reads", "reads_fn", &["a"], &[Code::get("a"), Code::Return]),
+        Statement::new(&[Code::Void, Code::Return]),
+    ]));
+    packed.scene(&[line("one"), line("two"), line("three")]);
+    let mut vm = vm_of(&packed.pack());
+    for _ in 0..3 {
+        vm.run(&RunOptions::default());
+    }
+    let text = vm.to_save("").unwrap();
+    let captured = json!({ "^var": "a", "ci": 0 });
+    for stack in [json!([]), json!([captured])] {
+        let save = rewritten(&text, |save| {
+            let beats = save["beats"].as_array_mut().unwrap();
+            beats[0]["variablesState"] = json!({ "a": 1, "b": 2 });
+            beats[1]["globals"] = json!({ "c": 3 });
+            beats[1]["gone"] = json!(["a", "b"]);
+            for beat in &mut *beats {
+                beat["evalStack"] = stack.clone();
+            }
+            let newest = beats.last_mut().unwrap();
+            newest["globals"] = json!({ "a": 4 });
+        });
+        let mut other = sibling(&vm);
+        other.load_save(&save).unwrap();
+        assert_eq!(global_names(&mut other), ["c", "a"], "{stack}");
+
+        let gone = other.history()[1].snapshot;
+        other.restore(gone, Placement::Exact).unwrap();
+        assert_eq!(global_names(&mut other), ["c"], "{stack}");
+    }
+}
+
+#[test]
+fn a_choice_that_no_menu_shows_makes_no_menu_of_a_save() {
+    let links_back = "once-only-choices-can-link-back-to-self-via-labeled-visit-count";
+    let mut vm = case("choices", links_back);
+    while !matches!(vm.run(&RunOptions::default()).stop, Stop::Choices { .. }) {}
+    let snapshot = vm.capture(SnapshotKind::Keyframe);
+    let text = vm.to_save_at(snapshot, "", SaveHistory::Beat).unwrap();
+    let save = rewritten(&text, |save| {
+        let choices = save["beats"][0]["choices"].as_array_mut().unwrap();
+        choices.retain(|choice| choice["isInvisibleDefault"] == json!(true));
+        assert_eq!(choices.len(), 1);
+    });
+
+    vm.load_save(&save).unwrap();
+
+    assert_eq!(vm.standing().status, Status::Stopped);
 }

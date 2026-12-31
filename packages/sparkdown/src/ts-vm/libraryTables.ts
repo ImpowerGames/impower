@@ -17,17 +17,18 @@ const membersOf = (library: string): Map<string, AbstractValue> => {
     const [member, ...rest] = name.slice(prefix.length).split(".");
     if (members.has(member!)) continue;
     const constant = STDLIB_CONSTANTS[name];
-    if (rest.length > 0) members.set(member!, libraryTable(`${prefix}${member}`));
+    if (rest.length > 0) members.set(member!, libraryTable(`${prefix}${member}`)!);
     else members.set(member!, constant === undefined ? stdLibMarker(name) : Value.Create(constant)!);
   }
   return members;
 };
 
-export const libraryTable = (library: string): ObjectValue => {
+export const libraryTable = (library: string): ObjectValue | null => {
   const known = tables.get(library);
   if (known) return known;
   const members =
-    library === STRING_METATABLE ? new Map<string, AbstractValue>([["__index", libraryTable("string")]]) : membersOf(library);
+    library === STRING_METATABLE ? new Map<string, AbstractValue>([["__index", libraryTable("string")!]]) : membersOf(library);
+  if (members.size === 0) return null;
   const table = new ObjectValue(members);
   table.Freeze();
   tables.set(library, table);

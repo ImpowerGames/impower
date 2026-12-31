@@ -436,9 +436,9 @@ impl Story {
         true
     }
 
-    /// Shows the choices that were raised as a menu, where there is any, and says whether it did.
+    /// Shows the choices that were raised as a menu, where there is any that a menu shows, and says whether it did.
     pub(super) fn open_menu(&mut self) -> bool {
-        if self.choices.own().is_empty() {
+        if self.choices.shown().next().is_none() {
             return false;
         }
         let left = self.last_sequence;

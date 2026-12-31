@@ -417,26 +417,19 @@ impl Globals {
         self.access = to.access;
     }
 
-    /// Holds `held` as the global `name`, where `None` is one that was never assigned, whatever the global was before. A value that refers to a cell is the reference to the global's own.
-    pub(super) fn take(&mut self, name: StringId, held: Option<Value>) {
+    /// Holds `value` as the global `name`, whatever the global was before: the reference to the global's own cell, or else what it holds. One that is not `assigned` never was, and is the next that is assigned once it is.
+    fn take(&mut self, name: StringId, value: Value, assigned: bool) {
         let next = self.access.ordered;
         let Some(global) = self.slot_for(name).and_then(|slot| self.changing(slot)) else {
             return;
         };
-        global.value = held.unwrap_or(Value::Nil);
-        global.assigned = held.is_some();
-        let namespace = global.namespace;
-        let is_first = held.is_some() && global.order == NEVER;
-        if is_first {
+        global.value = value;
+        global.assigned = assigned;
+        if !assigned {
+            global.order = NEVER;
+        } else if global.order == NEVER {
             global.order = next;
-        }
-        if is_first {
             self.access.ordered = next.saturating_add(1);
-        }
-        if let Some(bit) = namespace
-            && held.is_some()
-        {
-            self.access.shadowing |= 1 << bit;
         }
     }
 
@@ -461,15 +454,15 @@ impl Globals {
             .slot_of(name)
             .and_then(|slot| self.slots.get(slot.index()));
         let own = slot.map(|global| global.value);
-        let held = match (own, held) {
+        let value = match (own, held) {
             (Some(Value::VarPtr(cell)), held) => {
                 heap.set_cell(cell, held.unwrap_or(Value::Void));
-                Some(Value::VarPtr(cell))
+                Value::VarPtr(cell)
             }
-            (_, Some(bound @ Value::VarPtr(_))) => Some(Value::VarPtr(heap.new_cell(bound))),
-            (_, held) => held,
+            (_, Some(bound @ Value::VarPtr(_))) => Value::VarPtr(heap.new_cell(bound)),
+            (_, held) => held.unwrap_or(Value::Nil),
         };
-        self.take(name, held);
+        self.take(name, value, held.is_some());
     }
 
     /// Has the global `name` live in `cell` from now on, with what it holds.
@@ -484,13 +477,15 @@ impl Globals {
             Some((_, false)) | None => Value::Void,
         };
         heap.set_cell(cell, held);
-        self.take(name, Some(Value::VarPtr(cell)));
+        self.take(name, Value::VarPtr(cell), held != Value::Void);
     }
 
-    /// Takes what a script did to the globals as a whole from `access`, whose namespaces are those of the globals that are assigned.
+    /// Takes what a script did to the globals as a whole from `access`, whose namespaces are those of the globals that are assigned or that a closure captured.
     pub(super) fn take_access(&mut self, access: Access) {
-        let assigned = self.slots.iter().filter(|global| global.assigned);
-        let bits = assigned.filter_map(|global| global.namespace);
+        let may_hold =
+            |global: &&Global| global.assigned || matches!(global.value, Value::VarPtr(_));
+        let held = self.slots.iter().filter(may_hold);
+        let bits = held.filter_map(|global| global.namespace);
         self.access = Access {
             shadowing: bits.fold(0, |bits, bit| bits | 1 << bit),
             ordered: self.access.ordered,

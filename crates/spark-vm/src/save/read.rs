@@ -346,6 +346,7 @@ impl<'save> Reader<'save> {
         let mut standing = if is_placed {
             Some(self.standing(beat, heap)?)
         } else {
+            self.make_all(beat, heap)?;
             None
         };
         let globals = self.globals(beat, heap)?;
@@ -401,6 +402,31 @@ impl<'save> Reader<'save> {
             global_cells: of_globals,
             access,
         })
+    }
+
+    /// Makes what `beat`, which the program has no place for, says where it stood, so that a later beat finds it as this one left it.
+    fn make_all(&mut self, beat: Json<'save>, heap: &mut Heap) -> Result<(), ReadError> {
+        let standing = [
+            "evalStack",
+            "output",
+            "carried",
+            "frames",
+            "threads",
+            "choices",
+        ];
+        let mut pending = gathered(standing.iter().filter_map(|name| beat.member(name)))?;
+        while let Some(token) = pending.pop() {
+            let is = |name: &str| token.member(name).is_some();
+            if (is("obj") && is("objid")) || (is("^var") && is("cell")) {
+                self.value(token, heap, 0)?;
+                continue;
+            }
+            let members = token.members().map(|(_, member)| member);
+            for inner in token.items().chain(members) {
+                add(&mut pending, inner)?;
+            }
+        }
+        Ok(())
     }
 
     /// What the beat's record says of it.

@@ -17,7 +17,7 @@ use spark_program::{Chunk, ChunkId, ChunkPart, ChunkParts, Instruction, LineStar
 
 pub(crate) use align::Print;
 pub(crate) use form::Forms;
-pub(crate) use symbol::{Binding, Bound, SymbolForm, binding_of};
+pub(crate) use symbol::{Binding, Bound, Owners, SymbolForm, binding_of};
 
 /// One of the four lists of a statement's parts.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]

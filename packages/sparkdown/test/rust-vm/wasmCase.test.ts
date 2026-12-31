@@ -66,6 +66,7 @@ interface Played {
   run(): RunResult;
   start(): unknown;
   standing(): Standing;
+  parseSave(save: string): unknown;
 }
 
 type PlayOn = (host: Host) => Played;
@@ -85,7 +86,7 @@ const onTypescript: PlayOn = (host) => {
     throw new Error(created.failure.message);
   }
   const { vm } = created;
-  return { run: () => vm.run(), start: () => vm.start({ kind: "beginning" }), standing: () => vm.standing() };
+  return { run: () => vm.run(), start: () => vm.start({ kind: "beginning" }), standing: () => vm.standing(), parseSave: (save) => vm.parseSave(save) };
 };
 
 const playUpToTheProgressCall = (played: Played): void => {
@@ -125,7 +126,7 @@ describe.skipIf(!WASM_DIR)(
         throw new Error(created.failure.message);
       }
       const { vm } = created;
-      return { run: () => vm.run(), start: () => vm.start({ kind: "beginning" }), standing: () => vm.standing() };
+      return { run: () => vm.run(), start: () => vm.start({ kind: "beginning" }), standing: () => vm.standing(), parseSave: (save) => vm.parseSave(save) };
     };
 
     beforeAll(async () => {
@@ -298,9 +299,9 @@ describe.skipIf(!WASM_DIR)(
     });
 
     test("throws at a host function that calls the VM that is calling it, as the TypeScript VM does, and plays on", () => {
-      const calledBackOn = (playOn: PlayOn) => {
+      const calledBackOn = (playOn: PlayOn, callBack: (played: Played) => unknown) => {
         const calls: Played[] = [];
-        const played = playOn({ ...CORPUS_HOST, progress: () => calls[0]?.standing() });
+        const played = playOn({ ...CORPUS_HOST, progress: () => calls[0] && callBack(calls[0]) });
         calls.push(played);
         playUpToTheProgressCall(played);
         const thrown = thrownBy(() => played.run());
@@ -310,8 +311,10 @@ describe.skipIf(!WASM_DIR)(
 
       const expected = { thrown: NOT_REENTRANT, answersAfterwards: true, line: onRust(CORPUS_HOST).run().stop };
 
-      expect(calledBackOn(onRust)).toEqual(expected);
-      expect(calledBackOn(onTypescript)).toEqual(expected);
+      for (const callBack of [(played: Played) => played.standing(), (played: Played) => played.parseSave("")]) {
+        expect(calledBackOn(onRust, callBack)).toEqual(expected);
+        expect(calledBackOn(onTypescript, callBack)).toEqual(expected);
+      }
     });
 
     test("runs a program's declarations as it makes the VM, and returns what they raised with the progress the host heard, as the TypeScript VM does", () => {

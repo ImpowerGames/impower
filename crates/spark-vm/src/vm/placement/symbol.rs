@@ -3,6 +3,7 @@
 //! A scene, a branch, a label and a function with a name keep that name. A choice, an alternator and a function without a name are known by the statement they are written in and their place among its parts of that kind.
 
 use alloc::boxed::Box;
+use alloc::collections::BTreeMap;
 use alloc::vec::Vec;
 
 use spark_program::{Chunk, ChunkId, Instruction, Place, Program, Sequence, SymbolId, SymbolKind};
@@ -127,27 +128,42 @@ pub(crate) fn binding_of(program: &Program, symbol: SymbolId) -> Option<Binding>
     }
 }
 
-/// The statement that the symbol `symbol` is written in, the kind of the part it belongs to and that part's place, or `None` for a symbol that belongs to none.
-fn owner_of(program: &Program, symbol: SymbolId) -> Option<(ChunkId, PartKind, usize)> {
-    program.chunks().find_map(|chunk| {
-        let parts = program.chunk_parts(chunk.id())?;
-        WITH_SYMBOLS.into_iter().find_map(|kind| {
-            let mut parts = kind.of(parts).iter();
-            let index = parts.position(|part| part.symbol() == Some(symbol))?;
-            Some((chunk.id(), kind, index))
-        })
-    })
+/// The part of a statement that each symbol of a program belongs to, found once for all of them.
+#[derive(Debug)]
+pub(crate) struct Owners {
+    /// The statement, the kind of the part and that part's place, by the symbol. A symbol of two parts belongs to the first.
+    parts: BTreeMap<SymbolId, (ChunkId, PartKind, usize)>,
+}
+
+impl Owners {
+    /// The owners of the symbols of `program`.
+    pub(crate) fn of(program: &Program) -> Self {
+        let mut owners = BTreeMap::new();
+        for chunk in program.chunks() {
+            let Some(parts) = program.chunk_parts(chunk.id()) else {
+                continue;
+            };
+            for kind in WITH_SYMBOLS {
+                for (index, part) in kind.of(parts).iter().enumerate() {
+                    if let Some(symbol) = part.symbol() {
+                        owners.entry(symbol).or_insert((chunk.id(), kind, index));
+                    }
+                }
+            }
+        }
+        Self { parts: owners }
+    }
 }
 
 impl Forms<'_> {
-    /// The form of `symbol`, or `None` for one that the program does not hold and for one without a name that belongs to no statement.
-    pub(crate) fn symbol(&mut self, symbol: SymbolId) -> Option<SymbolForm> {
+    /// The form of `symbol`, whose part `owners` finds, or `None` for one that the program does not hold and for one without a name that belongs to no statement.
+    pub(crate) fn symbol(&mut self, symbol: SymbolId, owners: &Owners) -> Option<SymbolForm> {
         let program = self.program;
         let name = program.symbol_name(symbol)?;
         if !name.starts_with(&[0]) {
             return Some(SymbolForm::Named(name.into()));
         }
-        let (chunk, kind, index) = owner_of(program, symbol)?;
+        let (chunk, kind, index) = *owners.parts.get(&symbol)?;
         let (body, entry) = program.holder(chunk)?;
         Some(SymbolForm::Part {
             levels: self.levels(body, entry)?,

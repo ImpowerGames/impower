@@ -209,6 +209,27 @@ describe("a save of the Rust VM that holds a library as a value", () => {
   });
 });
 
+describe("a save that names a library there is none of", () => {
+  test("is refused each time, and leaves the story as it stood", () => {
+    const { vm } = vmOf(script("store m = nil", "scene start", "  One.", "  Two {m}.", "end"));
+    vm.run();
+    const saved = vm.toSave("");
+    if (!saved.ok) throw new Error("no save");
+    const standing = vm.standing();
+
+    for (const library of ["maths", "math.floor", "__proto__", "math"]) {
+      const held = saved.save.replace('"m":"nil"', `"m":{"objid":901,"obj":{},"library":"${library}"}`);
+      if (library === "math") {
+        expect(vm.loadSave(held).ok).toBe(true);
+        continue;
+      }
+      expect(() => vm.loadSave(held)).toThrow("A save names a library that there is none of.");
+      expect(() => vm.loadSave(held)).toThrow("A save names a library that there is none of.");
+      expect(vm.standing()).toEqual(standing);
+    }
+  });
+});
+
 describe("a save's function value that names nothing in the loaded program", () => {
   const SCENE = ["scene start", "  Beat 1.", "  Beat 2.", "end"];
 

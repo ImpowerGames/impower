@@ -162,6 +162,104 @@ fn plays_on_from_every_save(packed: &[u8], case: &str) -> bool {
     true
 }
 
+/// More programs whose stories define a kind or a definition as they play, or write to a field that one does not store. They play on alike all the same, and a fresh story that loads their save stands otherwise.
+const DEFINE_AS_THEY_PLAY: [&str; 10] = [
+    "define-property-enclosing-locals/evaluates-a-computed-key-of-a-global-after-a-local-s-property-w-812e5c39",
+    "define-property-enclosing-locals/reads-locals-in-a-call-through-the-local",
+    "define-property-enclosing-locals/reads-the-function-s-variable-arguments-in-a-list-for-a-define-of-a-kind",
+    "define-table-values-4137/in-a-definition-a-function-builds-a-table-with-a-reference-and-f3ea89a3-2",
+    "definition-held-by-property-4443/with-a-field-of-the-definition-written",
+    "held-block-metatable-saves-4845/a-save-of-a-definition-that-setmetatable-gave-another-metatable-2ad25f0b",
+    "partly-written-blocks-4467/asks-the-function-that-setmetatable-gave-the-kind-s-block-for-a-48138ef3",
+    "partly-written-blocks-4467/is-the-block-of-the-other-definition",
+    "partly-written-blocks-4467/over-a-held-definition-that-overrides-write-is-sorted-by-a-fiel-b9279688",
+    "unfinished-field-assignment-3897/above-a-b-read-is-reported-and-the-other-fields-that-read-a-loc-4250f816",
+];
+
+/// How many lines a story shows for a save of its whole history.
+const LINES: usize = 7;
+
+/// The digest of the state that each record of the history of `vm` stands for.
+fn states(vm: &mut Vm<CorpusHost>) -> Vec<Option<u64>> {
+    let records = vm.history().into_iter();
+    let states = records.map(|record| vm.snapshot_digest(record.snapshot));
+    states.collect()
+}
+
+/// Has the program have no place for the beat numbered `beat` of the text `save`, which stays as it is otherwise.
+fn displace(save: &mut String, beat: usize) {
+    const FLOW: &str = r#""flow":""#;
+    let mut beats = save.match_indices(r#"{"flags":"#);
+    let (at, _) = beats.nth(beat).unwrap();
+    let place = at + save[at..].find(r#""position":"#).unwrap();
+    let name = place + save[place..].find(FLOW).unwrap() + FLOW.len();
+    save.insert_str(name, "no ");
+}
+
+/// Plays the program `packed` line by line, and after each line loads a save of its history into a story of its own, whole and with the program having no place for the oldest beats. Each beat of the loaded history has to have the state that the beat had when it was saved. Not compared is a beat that ended a body of statements: the state names the body the story was in last, and a save the flow.
+fn holds_each_beat_of_every_save(packed: &[u8], case: &str) -> bool {
+    let program = Arc::new(Program::from_bytes(packed).unwrap());
+    let library = Arc::new(spark_stdlib::library());
+    let options = VmOptions::default();
+    let Ok((mut vm, _)) = Vm::new(program, library, CorpusHost::new(), options) else {
+        return false;
+    };
+    let mut limits = RunOptions::default();
+    limits.steps = Some(5000);
+    let mut at_ends = Vec::new();
+    for line in 0..LINES {
+        if vm.standing().status == Status::Choosing {
+            assert!(vm.choose(0).is_ok(), "{case}");
+        }
+        vm.run(&limits);
+        if vm.standing().status != Status::Ready {
+            continue;
+        }
+        let text = vm.to_save("").unwrap();
+        let saved = states(&mut vm);
+        if vm.standing().at.is_none() {
+            at_ends.extend(saved.last().copied());
+        }
+        let mut save = text.clone();
+        for (beat, then) in (0..saved.len()).map(|beat| (beat, &saved[beat..])) {
+            let (mut other, _) = vm.sibling(CorpusHost::new(), options);
+            let load = other.load_save(&Save::parse(&save).unwrap());
+            assert!(load.is_ok(), "{case}, line {line}: {load:?}");
+            let loaded = states(&mut other);
+            let mut both = loaded.iter().zip(then);
+            let is_same = both.all(|(now, then)| now == then || at_ends.contains(then));
+            assert!(
+                is_same && loaded.len() == then.len(),
+                "{case}, line {line}, from beat {beat}: {loaded:?} for {then:?} {text}"
+            );
+            displace(&mut save, beat);
+        }
+    }
+    true
+}
+
+#[test]
+fn each_beat_of_a_loaded_history_has_the_state_it_was_saved_in() {
+    let mut played = 0;
+    for area in areas().unwrap() {
+        let area = Area::read(&area).unwrap();
+        for name in area.case_names().step_by(15) {
+            let case = format!("{}/{name}", area.name());
+            let otherwise = [
+                &LOSE_WHAT_NO_SAVE_HOLDS[..],
+                &STAND_OTHERWISE,
+                &DEFINE_AS_THEY_PLAY,
+            ];
+            if otherwise.concat().contains(&&*case) {
+                continue;
+            }
+            let packed = program(area.name(), name).unwrap();
+            played += usize::from(holds_each_beat_of_every_save(&packed, &case));
+        }
+    }
+    assert!(played > 400, "only {played} programs were played");
+}
+
 #[test]
 fn a_loaded_story_plays_on_as_the_story_that_was_saved() {
     let mut played = 0;

@@ -32,6 +32,22 @@ struct Current {
     executed: u64,
 }
 
+/// The newest record of a history before a save was written, for [`BeatHistory::take_back`]. It holds the record's snapshot and beat until [`Newest::end`].
+#[derive(Clone, Copy, Debug)]
+pub(crate) struct Newest {
+    record: Option<Record>,
+    unsettled: bool,
+}
+
+impl Newest {
+    /// Ends the holds on the record's snapshot and beat.
+    pub(crate) fn end<S>(self, snapshots: &mut Snapshots<S>) {
+        if let Some(record) = self.record {
+            forget(snapshots, record);
+        }
+    }
+}
+
 /// The beats that a save holds, the oldest first, and the choice taken after the newest of them.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub(crate) struct ToSave {
@@ -108,6 +124,37 @@ impl BeatHistory {
             beats,
             chosen: None,
         }
+    }
+
+    /// The newest record as it is, and what is said of it.
+    pub(crate) fn newest<S>(&self, snapshots: &mut Snapshots<S>) -> Newest {
+        let record = self.records.back().copied();
+        if let Some(record) = record {
+            snapshots.hold(record.snapshot);
+            snapshots.hold_beat(record.beat);
+        }
+        Newest {
+            record,
+            unsettled: self.unsettled,
+        }
+    }
+
+    /// Undoes what [`BeatHistory::save_at_rest`] did for `live`, where the newest record was `was` before it and no save was written.
+    pub(crate) fn take_back<S>(
+        &mut self,
+        snapshots: &mut Snapshots<S>,
+        live: SnapshotId,
+        was: Newest,
+    ) {
+        let added = |record: &Record| was.record.is_none_or(|was| was.beat != record.beat);
+        if self.records.back().is_some_and(added) {
+            let kept = self.records.len().saturating_sub(1);
+            self.keep_first(snapshots, kept);
+        } else if let Some(record) = was.record.filter(|record| record.snapshot != live) {
+            let place = self.records.len().saturating_sub(1);
+            self.point(snapshots, place, record.snapshot);
+        }
+        self.unsettled = was.unsettled;
     }
 
     /// The beats that a save of `snapshot` holds, of which `history` says how many. A snapshot after a choice stands for the menu's beat and the choice.

@@ -6,7 +6,7 @@
 //!
 //! The other VM reads what is written under a name that it knows and passes over the rest. An object that is first written inside such a part has to be written once more where that VM reads it, so [`Seen`] tells the two kinds of places apart.
 
-use alloc::collections::BTreeMap;
+use alloc::collections::{BTreeMap, BTreeSet};
 use alloc::string::String;
 use alloc::vec::Vec;
 
@@ -75,6 +75,7 @@ pub(crate) fn write_save(story: &ToWrite<'_>) -> Result<String, NoMemory> {
         spots: BTreeMap::new(),
         shared: BTreeMap::new(),
         owners: BTreeMap::new(),
+        counted: counted_in(story.program),
         aside: 0,
     };
     writer.save()?;
@@ -230,8 +231,22 @@ struct SaveWriter<'story> {
     shared: BTreeMap<CellId, Vec<CellId>>,
     /// The name of each global of the moment that was captured, by its own cell.
     owners: BTreeMap<CellId, StringId>,
+    /// The symbol that each count id counts, where the program defines it.
+    counted: BTreeMap<u32, SymbolId>,
     /// How many parts that this VM alone reads are being written, one inside another.
     aside: usize,
+}
+
+/// The symbol that each count id of `program` counts, of those that the program defines.
+fn counted_in(program: &Program) -> BTreeMap<u32, SymbolId> {
+    let symbols = u32::try_from(program.symbol_count()).unwrap_or(u32::MAX);
+    let symbols = (0..symbols).filter_map(|number| program.symbol(number));
+    let defined = symbols.filter(|symbol| {
+        let definition = program.definition(*symbol);
+        definition.is_some_and(|definition| definition.kind.is_some())
+    });
+    let counted = defined.filter_map(|symbol| Some((program.count_id(symbol)?, symbol)));
+    counted.collect()
 }
 
 impl<'story> SaveWriter<'story> {
@@ -491,20 +506,16 @@ impl<'story> SaveWriter<'story> {
         moment: &Moment<'story>,
         before: Option<&Moment<'story>>,
     ) -> Result<(), NoMemory> {
-        let program = self.story.program;
-        let symbols = u32::try_from(program.symbol_count()).unwrap_or(u32::MAX);
-        let symbols = (0..symbols).filter_map(|number| program.symbol(number));
-        let counted = symbols.filter_map(|symbol| Some((program.count_id(symbol)?, symbol)));
-        let counted: BTreeMap<u32, SymbolId> = counted.collect();
         self.json.name(b"counts")?;
         self.json.open_list()?;
-        for (id, symbol) in counted {
+        let earlier = before.into_iter().flat_map(|before| before.visits.keys());
+        let ids: BTreeSet<u32> = moment.visits.keys().chain(earlier).copied().collect();
+        for id in ids {
             let visits = moment.visits.get(&id).copied().unwrap_or_default();
-            let was = before.map(|before| before.visits.get(&id).copied().unwrap_or_default());
-            let is_defined = program
-                .definition(symbol)
-                .is_some_and(|definition| definition.kind.is_some());
-            if visits != was.unwrap_or_default() && is_defined {
+            let was = before.and_then(|before| before.visits.get(&id)).copied();
+            if visits != was.unwrap_or_default()
+                && let Some(symbol) = self.counted.get(&id).copied()
+            {
                 self.visits(symbol, visits)?;
             }
         }

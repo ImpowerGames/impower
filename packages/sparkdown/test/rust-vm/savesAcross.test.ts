@@ -1,5 +1,5 @@
 import { beforeAll, describe, expect, test } from "vitest";
-import type { CreateVm, Failed, Host, PackedProgram, RunResult, SaveHeader, SnapshotId, Vm, VmOptions } from "../../src/vm";
+import type { CreateVm, Failed, Host, PackedProgram, RunResult, SaveHeader, SnapshotId, Verdict, Vm, VmOptions } from "../../src/vm";
 import { BuiltProgram } from "../corpus/BuiltProgram";
 import { readCase, readExemptions, type CaseRef } from "../corpus/caseFiles";
 import { caseIdOf, MAIN_FILE, type CorpusCase, type Step } from "../corpus/caseFormat";
@@ -347,6 +347,38 @@ describe.skipIf(!WASM_DIR)(
 
       expect(shown).toEqual(["Main 1.\n", "choices", "Shallow 2\n", "In 2 2 2.\n", "Then 7 7 7.\n", "Later 7 7.\n", "Last 11.\n"]);
       expect(goesOnAlike(program, 8, "the shared local")).toBe(8);
+    });
+
+    test("a load that takes a choice again takes the verdicts on the conditions it meets in both VMs, and leaves one on the menu waiting", () => {
+      const program = packedProgram({ area: "choices", name: "cond-guards-filter-which-choices-appear" });
+      const [rust, typescript] = [createRustVm, createVmUnderTest].map((create) => {
+        const vm = vmOf(create(program, CORPUS_HOST));
+        const conditions: RunResult["conditions"][number][] = [];
+        let { stop, conditions: met } = vm.run();
+        for (conditions.push(...met); stop.kind !== "choices"; conditions.push(...met)) {
+          ({ stop, conditions: met } = vm.run());
+        }
+        vm.choose(0);
+        const save = saveOf(vm)!;
+        const guard = conditions.find((condition) => condition.value)!.site;
+        const last = stop.choices[stop.choices.length - 1]!.address;
+        const verdicts: Verdict[] = [
+          { kind: "condition", site: guard, value: false },
+          { kind: "choice", site: stop.site!, choice: last },
+        ];
+        return verdicts.map((verdict) => {
+          const loading = vmOf(create(program, CORPUS_HOST));
+          loading.setDecisions([verdict]);
+          const loaded = loading.loadSave(save);
+          return { loaded, cursors: loading.decisionCursors() };
+        });
+      });
+
+      expect(rust).toEqual(typescript);
+      expect(rust).toMatchObject([
+        { loaded: { report: { chosen: "unplaced", exact: false }, chose: null }, cursors: { taken: 1 } },
+        { loaded: { report: { chosen: "taken", exact: true }, chose: { index: 0 } }, cursors: { taken: 0 } },
+      ]);
     });
 
     test("a save of the Rust VM names the same format and engine as one of the TypeScript VM", () => {

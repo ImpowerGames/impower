@@ -1,6 +1,6 @@
 //! What a script reads when it grows a string or story text past what the machine holds: Luau's `not enough memory`, which `pcall` catches.
 //!
-//! The machine here is this test's own allocator, which refuses each allocation of more than [`MOST`] bytes while a story runs, as a real one refuses what it does not have. An allocation that the VM cannot do without would end the whole test process.
+//! The machine here is this test's own allocator, which refuses each allocation of more than [`MOST`] bytes while a story runs, or one of the large ones alone, as a real one refuses what it does not have. An allocation that the VM cannot do without would end the whole test process.
 
 #![cfg(test)]
 
@@ -27,8 +27,13 @@ const MOST: usize = 1 << 20;
 /// How often a script doubles what it holds, which is more often than the machine has room for.
 const DOUBLINGS: usize = 24;
 
+/// The fewest bytes of an allocation that [`while_one_is_refused`] counts.
+const LARGE: usize = 1 << 16;
+
 thread_local! {
     static IS_SCARCE: Cell<bool> = const { Cell::new(false) };
+    /// How many large allocations are left before one is refused.
+    static LEFT: Cell<Option<usize>> = const { Cell::new(None) };
 }
 
 /// An allocator that refuses what a small machine does not hold.
@@ -36,6 +41,12 @@ struct Scarce;
 
 impl Scarce {
     fn refuses(size: usize) -> bool {
+        if size >= LARGE
+            && let Some(left) = LEFT.get()
+        {
+            LEFT.set(left.checked_sub(1));
+            return left == 0;
+        }
         size > MOST && IS_SCARCE.get()
     }
 }
@@ -72,6 +83,14 @@ fn while_scarce<T>(run: impl FnOnce() -> T) -> T {
     IS_SCARCE.set(true);
     let done = run();
     IS_SCARCE.set(false);
+    done
+}
+
+/// What `run` gives where the machine refuses one large allocation, the one after `passed` others.
+fn while_one_is_refused<T>(passed: usize, run: impl FnOnce() -> T) -> T {
+    LEFT.set(Some(passed));
+    let done = run();
+    LEFT.set(None);
     done
 }
 
@@ -566,4 +585,66 @@ fn a_save_that_makes_any_one_list_longer_than_the_machine_holds_ends_nothing() {
         }
     }
     assert!(refused > 40, "{refused}");
+}
+
+#[test]
+fn a_save_that_the_machine_has_no_memory_for_leaves_the_beat_history_as_it_was() {
+    let grown = [&repeated(b'x', 2 * MOST)[..], &[Code::Nil, Code::Return]].concat();
+    let mut story = Packed::new();
+    story.function(Function::named("grow").body(&grown));
+    let line = |words: &str| Statement::new(&[Code::text(words), Code::Newline]);
+    story.scene(&[line("One."), line("Two.")]);
+    for (runs, history) in [
+        (0, History::Record),
+        (1, History::Record),
+        (1, History::Skip),
+    ] {
+        let mut vm = vm(&story);
+        let mut options = RunOptions::default();
+        options.history = history;
+        for _ in 0..runs {
+            vm.run(&options);
+        }
+        let before = vm.history();
+        vm.call("grow", &[]).unwrap();
+
+        let written = while_scarce(|| vm.to_save(""));
+
+        assert_eq!(written, Err(WriteSaveError::NoMemory));
+        assert_eq!(vm.history(), before);
+        let needs = before
+            .iter()
+            .map(|record| vm.snapshot_needs(record.snapshot));
+        assert!(needs.collect::<Option<Vec<_>>>().is_some());
+        if let Some(newest) = before.last() {
+            vm.restore(newest.snapshot, Placement::Exact).unwrap();
+            assert!(vm.global("s").is_err());
+            vm.call("grow", &[]).unwrap();
+        }
+        assert!(vm.to_save("").is_ok());
+        assert_eq!(vm.history().len(), before.len());
+    }
+}
+
+#[test]
+fn a_load_that_ends_part_way_for_want_of_memory_leaves_an_untouched_story_untouched() {
+    let text = story_of_a_string(2 * LARGE).to_save("").unwrap();
+    let save = Save::parse(&text).unwrap();
+    let mut story = Packed::new();
+    let grown = [&repeated(b'x', 2 * LARGE)[..], &[Code::Nil, Code::Return]].concat();
+    story.function(Function::named("grow").body(&grown));
+    story.scene(&[Statement::new(&[Code::text("Before."), Code::Newline])]);
+    let mut passed = 0;
+    loop {
+        let mut fresh = vm(&story);
+        let standing = fresh.standing();
+        assert!(standing.untouched);
+        if while_one_is_refused(passed, || fresh.load_save(&save)).is_ok() {
+            break;
+        }
+        assert_eq!(fresh.standing(), standing, "{passed}");
+        assert!(fresh.history().is_empty());
+        passed += 1;
+    }
+    assert!(passed > 3, "{passed}");
 }

@@ -80,7 +80,7 @@ pub(crate) use land::flow_symbol;
 pub(crate) use output::{Carried, Joining, Line};
 pub(crate) use piece::{Piece, TextKind};
 pub(crate) use placement::{
-    Anchor, Binding, BodyOf, Bound, ChoiceCode, Form, Forms, Head, Level, Listing, Offset,
+    Anchor, Binding, BodyOf, Bound, ChoiceCode, Form, Forms, Head, Level, Listing, Offset, Owners,
     PartKind, PartList, PartRef, Print, Role, Source, SymbolForm, Window, binding_of, choices_of,
     prints_of,
 };

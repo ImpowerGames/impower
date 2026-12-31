@@ -1015,6 +1015,7 @@ export class JsonSerialisation {
 
       if (obj["library"] !== undefined) {
         const library = libraryTable(String(obj["library"]));
+        if (!library) throw new Error("A save names a library that there is none of.");
         if (obj["objid"] !== undefined) this._loadSessionObjectsById.set(parseInt(obj["objid"]), library);
         return library;
       }

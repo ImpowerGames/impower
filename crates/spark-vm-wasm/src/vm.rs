@@ -371,11 +371,16 @@ impl WasmVm {
     }
 
     /// What the text `save` says of itself, in wire form, or why it is no save this VM reads.
+    ///
+    /// # Errors
+    ///
+    /// Throws when a host function calls it from inside another call of this VM.
     #[wasm_bindgen(js_name = parseSave)]
-    #[must_use]
-    pub fn parse_save(&self, save: &str) -> Vec<u8> {
-        let save = Save::parse(save).map_err(SaveFailure::from);
-        result::parsed_save(save.as_ref().map(Save::header))
+    pub fn parse_save(&self, save: &str) -> Result<Vec<u8>, JsValue> {
+        self.call(|_| {
+            let save = Save::parse(save).map_err(SaveFailure::from);
+            result::parsed_save(save.as_ref().map(Save::header))
+        })
     }
 
     /// Whether `loadSave` would load the text `save`, in wire form, or why it would not.

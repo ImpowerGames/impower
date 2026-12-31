@@ -12,8 +12,8 @@ use spark_program::{Address, Place, Program, SymbolId};
 use super::json::{Json, Writer};
 use crate::heap::NoMemory;
 use crate::vm::{
-    Anchor, Binding, BodyOf, Bound, Form, Forms, Head, Level, Listing, Offset, PartKind, PartList,
-    PartRef, Position, Print, Role, Source, SymbolForm, Window, binding_of,
+    Anchor, Binding, BodyOf, Bound, Form, Forms, Head, Level, Listing, Offset, Owners, PartKind,
+    PartList, PartRef, Position, Print, Role, Source, SymbolForm, Window, binding_of,
 };
 
 /// What the name of a flow begins with where it stands for the writes among a script's declarations, before the script's uri, in which each `.` is `%2E`.
@@ -92,6 +92,8 @@ fn names(json: &mut Writer, name: &[u8], values: &[Box<[u8]>]) -> Result<(), NoM
 pub(super) struct FormWriter<'program> {
     program: &'program Program,
     forms: Forms<'program>,
+    /// What each symbol without a name belongs to, once one was written.
+    owners: Option<Owners>,
 }
 
 impl<'program> FormWriter<'program> {
@@ -99,6 +101,7 @@ impl<'program> FormWriter<'program> {
         Self {
             program,
             forms: Forms::new(program),
+            owners: None,
         }
     }
 
@@ -126,7 +129,8 @@ impl<'program> FormWriter<'program> {
     /// Writes `symbol` by its name, or by its statement and part where it has none.
     pub(super) fn symbol(&mut self, json: &mut Writer, symbol: SymbolId) -> Result<(), NoMemory> {
         json.open_map()?;
-        match self.forms.symbol(symbol) {
+        let owners = self.owners.get_or_insert_with(|| Owners::of(self.program));
+        match self.forms.symbol(symbol, owners) {
             Some(SymbolForm::Named(name)) => text(json, b"n", &name)?,
             Some(SymbolForm::Part { levels, part }) => {
                 write_levels(json, &levels, None)?;
