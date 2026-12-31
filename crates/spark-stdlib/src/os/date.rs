@@ -112,6 +112,12 @@ impl Date {
         };
         let year = year_of_era + era * 400 + i64::from(month <= 2);
         i32::try_from(year).ok()?;
+        let is_leap = year % 4 == 0 && (year % 100 != 0 || year % 400 == 0);
+        let yearday = if from_march < 10 {
+            of_year + 59 + i64::from(is_leap)
+        } else {
+            of_year - 306
+        };
         Some(Self {
             year,
             month,
@@ -120,7 +126,7 @@ impl Date {
             minute: second / 60 % 60,
             second: second % 60,
             weekday: (days + 4).rem_euclid(7),
-            yearday: days - days_to(year, 1, 1),
+            yearday,
             zone,
         })
     }

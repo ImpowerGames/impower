@@ -85,9 +85,12 @@ const drawnCharacters = (draw: Draw): LibraryCall[] =>
 const LETTERS = "aAbBcdHIjmMpSUwWxXyYzZ".split("");
 const TIMES = ["0", "-1", "-86400", "0.5", "-0.5", "nan", "951782400", "951868799", "1779287445", "1798675199", "1798675200", "4102444800", "253402300799"];
 const DATE = "%Y-%m-%d %H:%M:%S %U %W %w %j";
+const DAYS_FROM_YEAR_MINUS_4800 = [0, 58, 59, 60, 364, 365, 366, -1, -365, -366, -36525, -146097, 146097];
+const EARLY_DAYS = DAYS_FROM_YEAR_MINUS_4800.map((days) => days - 2472692);
 
 const dates = (): LibraryCall[] => [
   ...LETTERS.flatMap((letter) => TIMES.map((time) => ({ op: "os.date", operands: [textOf(`!%${letter}`), time] }))),
+  ...EARLY_DAYS.map((day) => ({ op: "os.date", operands: [textOf(`!${DATE}`), String(day * 86400)] })),
   ...["!%%", "!%", "!a%", "!%Q", "!%e", "!%Ex", "!", "!%d%d", "!*tx", "%Q", "%"].map((format) => ({ op: "os.date", operands: [textOf(format), "86400"] })),
   ...written("os.date", ["s:x -1", "s:x t:", "s:x s:y", "s:x s:86400", "t:", "s:x nil", "5 0"]),
   ...written("os.difftime", ["", "5", "5 2", "5.7 2.9", "-5.7 2.9", "nan 1", "1e300 1", "5 nil", "5 s:x", "nil", "s:5 s:2"]),

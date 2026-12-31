@@ -57,8 +57,7 @@ fn traceback(context: &mut NativeContext<'_>) -> Result<usize, NativeFault> {
     let level = arguments::integer_or(context, 1, 1)?;
     let level = usize::try_from(level)
         .map_err(|_| arguments::refused(context, 1, "level can't be negative"))?;
-    let calls = (level..).map_while(|level| context.described_call(level));
-    for call in calls {
+    for call in context.described_calls(level) {
         let (source, kind) = match &call.runs {
             RunsAs::Library => continue,
             RunsAs::Function(source) => (source, "function"),

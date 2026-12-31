@@ -10,7 +10,7 @@ use wasm_bindgen::prelude::wasm_bindgen;
 
 #[wasm_bindgen]
 unsafe extern "C" {
-    /// An object with the functions `log`, `unixTime`, `clock`, `localOffset` and `progress`.
+    /// An object with the functions `log`, `unixTime`, `clock`, `localOffset`, `toggleConsole` and `progress`.
     pub type JsHost;
 
     #[wasm_bindgen(method, catch, js_name = log)]

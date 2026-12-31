@@ -692,6 +692,11 @@ impl<'vm> NativeContext<'vm> {
         self.story.described_call(level)
     }
 
+    /// What a script is told of each running call from the one that `level` counts to on, the newest first, as [`NativeContext::described_call`] gives it.
+    pub fn described_calls(&self, level: usize) -> impl Iterator<Item = Described> + '_ {
+        self.story.described_calls(level)
+    }
+
     /// What a script is told of the function `function`, or `None` for a value that is no function.
     #[must_use]
     pub fn described(&self, function: Value) -> Option<Described> {

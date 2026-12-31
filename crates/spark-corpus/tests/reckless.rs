@@ -843,12 +843,15 @@ fn offer(name: &str) -> Statement {
     Statement::new(&[raise, Code::Jump { to: 3 }, Code::jump_sym(name)])
 }
 
+/// The program of what was drawn. A quarter of the programs begin with a scene that offers a choice and holds nothing else, so that enough of them show a menu whatever is drawn.
 fn packed((scene, flows, functions, declarations): &DrawnProgram) -> Packed {
     let statements = |drawn: &[Drawn]| drawn.iter().map(Drawn::statement).collect::<Vec<_>>();
     let mut packed = Packed::new();
-    let mut body = statements(scene);
-    body.insert(1, Statement::label("start.mark"));
-    if let Some((number, true, _)) = flows.first() {
+    let offered = flows.first().filter(|(_, is_offered, _)| *is_offered);
+    let is_bare = offered.is_some_and(|(number, ..)| number.is_multiple_of(2));
+    let mut body = statements(if is_bare { &[] } else { scene });
+    body.insert(body.len().min(1), Statement::label("start.mark"));
+    if let Some((number, ..)) = offered {
         body.insert(0, offer(pick(&SYMBOLS, u32::from(*number))));
     }
     packed.scene(&body);
@@ -1001,5 +1004,5 @@ fn no_program_packed_from_arbitrary_instructions_makes_the_vm_panic() {
         "only {finished} programs were played to the end"
     );
     let menus = menus.get();
-    assert!(menus > 100, "the programs showed only {menus} menus");
+    assert!(menus > 500, "the programs showed only {menus} menus");
 }

@@ -46,7 +46,9 @@ fn category_of(count: f64, language: &[u8]) -> &'static str {
     let language = language.split(is_mark).next().unwrap_or_default();
     let of_ten = count % 10.0;
     let of_hundred = count % 100.0;
-    match &language.to_ascii_lowercase()[..] {
+    let letters: Option<&[u8; 2]> = language.try_into().ok();
+    let letters = letters.map(|letters| letters.map(|letter| letter.to_ascii_lowercase()));
+    match &letters.unwrap_or_default() {
         b"ja" | b"zh" | b"ko" | b"vi" | b"th" => "other",
         b"fr" | b"pt" if count == 0.0 || count == 1.0 => "one",
         b"ru" if of_ten == 1.0 && of_hundred != 11.0 => "one",
