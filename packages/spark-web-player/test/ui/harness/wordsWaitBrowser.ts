@@ -38,6 +38,17 @@ layout main {
 }
 `;
 
+export const PORTRAIT = (fade: string) => `(>> portrait) {
+    position = "absolute"
+    top = "10%"
+    width = "120px"
+    height = "160px"
+    opacity = 1
+    transition = "opacity ${fade} linear"
+    (@initial) { opacity = 0 }
+    (@hide) { opacity = 0 }
+  }`;
+
 export const SOURCE = ({ typewriter = "", box = 'transition = "layout 0.3s linear"', portrait = "0.6s", extra = "", line = `MIA: [[mia]] ${LONG}`, layouts = LAYOUTS }: Look) => `define config.ui {
   layouts_initial = { }
 }
@@ -76,16 +87,7 @@ override style.main {
     position = "static"
     font_size = "16px"
   }
-  (>> portrait) {
-    position = "absolute"
-    top = "10%"
-    width = "120px"
-    height = "160px"
-    opacity = 1
-    transition = "opacity ${portrait} linear"
-    (@initial) { opacity = 0 }
-    (@hide) { opacity = 0 }
-  }
+  ${PORTRAIT(portrait)}
 }
 
 define style.box {

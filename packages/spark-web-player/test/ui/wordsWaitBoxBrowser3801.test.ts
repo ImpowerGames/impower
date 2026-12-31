@@ -13,6 +13,7 @@ import {
   onPage,
   openWordsPage,
   play,
+  PORTRAIT,
   resizedAt,
   SHORT,
   SOURCE,
@@ -67,6 +68,9 @@ define style.notes {
   }
 }
 
+override style.stage {
+  ${PORTRAIT("0.6s")}
+}
 `;
 
   test.each([
