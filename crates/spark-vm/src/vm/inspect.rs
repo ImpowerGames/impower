@@ -4,7 +4,6 @@
 
 use alloc::boxed::Box;
 use alloc::vec::Vec;
-use core::iter;
 
 use super::{Story, Vm};
 use crate::debug::{Variable, VariableScope, is_made_by_compiler};
@@ -12,7 +11,7 @@ use crate::host::Host;
 use crate::value::Value;
 
 impl<H: Host> Vm<H> {
-    /// The variables of `scope`, without those the compiler made for itself. A global that was never assigned is none. The globals come in the order in which the program first names them.
+    /// The variables of `scope`, without those the compiler made for itself. A global that was never assigned is none. The globals come in the order in which they were first assigned.
     ///
     /// ```
     /// use std::sync::Arc;
@@ -49,8 +48,7 @@ impl<H: Host> Vm<H> {
 impl Story {
     /// The name of each global that was assigned with what it holds, those the compiler made left out.
     fn assigned_globals(&self) -> Vec<(Box<[u8]>, Value)> {
-        let first = self.globals.slot_after(None);
-        let slots = iter::successors(first, |slot| self.globals.slot_after(Some(*slot)));
+        let slots = self.globals.in_order().into_iter();
         let held = slots.filter_map(|slot| {
             let name = self.heap.string(self.globals.name(slot)?)?;
             let value = self.globals.get(slot, &self.heap)?;
@@ -74,6 +72,8 @@ mod tests {
     #[test]
     fn the_globals_are_those_that_were_assigned_and_that_an_author_wrote() {
         let mut packed = Packed::new();
+        let first = [Code::get("cleared"), Code::Return];
+        packed.function(Function::named("first").body(&first));
         packed.function(Function::named("fill").body(&[
             Code::Int(3),
             Code::set("count"),

@@ -4,6 +4,8 @@
 //!
 //! The counts note which of them a visit changed, so a snapshot keeps those alone and going back to one looks at those alone.
 //!
+//! While a write summary is tracked, the counts list each visit too, in order. That list is as long as the script makes it, so a visit that there is no memory to list ends the story as any other want of memory does.
+//!
 //! A label and a choice's body are counted by an instruction of their own, wherever the flow passes it. A scene and a branch are counted when the flow enters them from outside, wherever it lands in them, and a function when it is called, except by itself.
 
 use alloc::vec;
@@ -17,6 +19,7 @@ use super::flow::Position;
 use super::land::flow_symbol;
 use crate::entries::{Entries, Layered};
 use crate::error::{Fault, Raised};
+use crate::heap::{Tracking, mix};
 use crate::value::Value;
 
 /// The visits of one symbol.
@@ -28,6 +31,17 @@ pub(super) struct Visits {
     turn: u32,
 }
 
+impl Visits {
+    /// What the visits of the symbol with the count id `id` come to in a digest, which is nothing where there were none.
+    const fn digest(self, id: u32) -> u64 {
+        if self.count == 0 {
+            return 0;
+        }
+        let made = ((self.count as u64) << 32) | self.turn as u64;
+        mix(mix((id as u64).wrapping_add(1)) ^ made)
+    }
+}
+
 /// The visits a story made, and the turns it began.
 #[derive(Debug, Default)]
 pub(crate) struct Counts {
@@ -37,6 +51,10 @@ pub(crate) struct Counts {
     changed: Vec<u32>,
     /// Whether the count id at each place is on that list.
     noted: Vec<bool>,
+    /// The count id of each visit, while visits are tracked.
+    visited: Option<Vec<u32>>,
+    /// Whether there was no memory to list a visit.
+    is_refused: bool,
 }
 
 /// What the counts held at one time: the visits of every symbol that had any, or of those visited since the counts were last kept.
@@ -51,6 +69,27 @@ impl KeptCounts {
     pub(super) const fn bytes(&self) -> usize {
         self.visits.bytes()
     }
+
+    /// What the visits it holds come to in a digest.
+    pub(super) fn digest(&self) -> u64 {
+        let visits = self.visits.iter();
+        visits.fold(0, |sum, (id, visits)| sum.wrapping_add(visits.digest(id)))
+    }
+
+    /// What the counts at the time of the newest of `layers`, the first of them, add to the digest of a story, where the visits of the last of them, which keeps every visit, come to `whole`.
+    pub(super) fn digest_with(layers: &[&Self], whole: u64) -> u64 {
+        let visits = Layered::of(layers.iter().map(|kept| &kept.visits));
+        let lowest = layers.last().map(|kept| &kept.visits);
+        let changed = visits.changed(|now, before| now == before);
+        let sum = changed.fold(whole, |sum, id| {
+            let now = visits.get(id).unwrap_or_default();
+            let before = lowest.and_then(|lowest| lowest.get(id)).unwrap_or_default();
+            sum.wrapping_add(now.digest(id))
+                .wrapping_sub(before.digest(id))
+        });
+        let turns = layers.first().map_or(0, |kept| kept.turns);
+        mix(sum ^ mix(u64::from(turns).wrapping_add(1)))
+    }
 }
 
 impl Counts {
@@ -62,6 +101,8 @@ impl Counts {
             turns: 0,
             changed: Vec::new(),
             noted: vec![false; counted],
+            visited: None,
+            is_refused: false,
         }
     }
 
@@ -155,6 +196,31 @@ impl Counts {
             visits.turn = turn;
         }
         self.note(id);
+        if let Some(visited) = &mut self.visited {
+            if visited.try_reserve(1).is_ok() {
+                visited.push(id);
+            } else {
+                self.is_refused = true;
+            }
+        }
+    }
+
+    /// Begins or stops listing each visit.
+    pub(super) fn track_visits(&mut self, tracking: Tracking) {
+        self.visited = match tracking {
+            Tracking::On => Some(Vec::new()),
+            Tracking::Off => None,
+        };
+    }
+
+    /// The count id of each visit since visits began to be tracked or this was last called, in the order they were made.
+    pub(super) fn take_visited(&mut self) -> Vec<u32> {
+        self.visited.as_mut().map(mem::take).unwrap_or_default()
+    }
+
+    /// Whether there was no memory to list a visit since this was last asked, which is an error of the instruction that made it.
+    pub(super) const fn take_refused(&mut self) -> bool {
+        mem::replace(&mut self.is_refused, false)
     }
 
     /// How many visits there were of the symbol with the count id `id`.

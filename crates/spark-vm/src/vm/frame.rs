@@ -13,7 +13,7 @@ use spark_program::{Address, SequenceId, SymbolId};
 
 use super::flow::Position;
 use super::place::Mark;
-use crate::heap::{CellId, Marker, StringId, Trace};
+use crate::heap::{CellId, Digest, Digester, Marker, StringId, Trace};
 use crate::value::Value;
 
 /// The most frames a call stack holds, which is the most calls Luau lets a script be inside at once.
@@ -97,6 +97,50 @@ pub(crate) struct Frames {
     locals: Vec<LocalSlot>,
     scopes: Vec<usize>,
     blocks: Vec<BlockEntry>,
+}
+
+impl Digest for Frames {
+    fn digest(&self, to: &mut Digester<'_, '_>) {
+        to.list(self.frames.iter(), |to, frame| {
+            let Frame {
+                kind,
+                symbol,
+                return_to,
+                stack,
+                output,
+                called_at,
+                locals,
+                scopes,
+                blocks,
+            } = *frame;
+            to.number(kind as u64);
+            to.option(symbol, |to, symbol| to.number(u64::from(symbol.get())));
+            to.option(return_to, |to, position| position.digest(to));
+            to.option(output, Digester::count);
+            to.option(called_at, Digester::address);
+            for count in [stack, locals, scopes, blocks] {
+                to.count(count);
+            }
+        });
+        to.list(self.locals.iter(), |to, local| {
+            let LocalSlot {
+                name,
+                number,
+                value,
+                captured,
+            } = *local;
+            to.string(name);
+            to.number(u64::from(number));
+            to.value(value);
+            to.number(captured as u64);
+        });
+        to.list(self.scopes.iter(), |to, scope| to.count(*scope));
+        to.list(self.blocks.iter(), |to, entered| {
+            to.number(u64::from(entered.sequence.get()));
+            to.count(entered.entry);
+            to.number(u64::from(entered.block));
+        });
+    }
 }
 
 impl Default for Frames {

@@ -29,7 +29,8 @@ use super::piece::{
 };
 use crate::error::{Diagnostic, Fault, Severity};
 use crate::heap::{
-    Buffer, Heap, Marker, NoMemory, StringId, Table, TableId, Trace, joined, readable,
+    Buffer, Digest, Digester, Heap, Marker, NoMemory, StringId, Table, TableId, Trace, joined,
+    readable,
 };
 use crate::host::Host;
 use crate::native::VmAbort;
@@ -370,6 +371,11 @@ impl Line {
         beat
     }
 
+    /// Drops what the line shows, where nobody is handed it, and leaves the line as [`Line::take`] does.
+    pub(super) fn pass(&mut self) {
+        self.empty();
+    }
+
     /// What the line shows.
     ///
     /// # Errors
@@ -417,6 +423,36 @@ impl Line {
             tags,
             display,
         })
+    }
+}
+
+impl Digest for Line {
+    fn digest(&self, to: &mut Digester<'_, '_>) {
+        let Window {
+            start,
+            captures,
+            ended,
+            written,
+            waits,
+            joinable,
+            cut,
+            joined: _,
+            holds,
+        } = self.window;
+        to.list(self.pieces.iter(), |to, piece| piece.digest(to));
+        to.list(self.captures.iter(), |to, capture| to.count(*capture));
+        to.count(start);
+        to.count(captures);
+        for flag in [ended, written, waits, joinable, holds] {
+            to.flag(flag);
+        }
+        to.option(cut, Digester::count);
+        to.option(self.carried.as_ref(), |to, carried| {
+            to.list(carried.pieces.iter(), |to, piece| piece.digest(to));
+            to.flag(carried.waits);
+            to.list(carried.addresses.iter(), |to, address| to.address(*address));
+        });
+        to.list(self.held.iter(), |to, address| to.address(*address));
     }
 }
 
@@ -926,7 +962,7 @@ mod tests {
     }
 
     /// The options of a run that lists the addresses of its beat.
-    fn recording() -> RunOptions {
+    fn recording() -> RunOptions<'static> {
         RunOptions {
             record_beat_addresses: true,
             ..RunOptions::default()
@@ -963,7 +999,12 @@ mod tests {
             match ran.stop {
                 Stop::Beat { beat } => beats.push(text(&beat)),
                 Stop::Ended { last, .. } => return (beats, last.as_ref().map(text)),
-                other @ (Stop::Choices { .. } | Stop::StepLimit | Stop::DepthLimit) => {
+                other @ (Stop::Choices { .. }
+                | Stop::Chose { .. }
+                | Stop::StepLimit
+                | Stop::DepthLimit
+                | Stop::Decision { .. }
+                | Stop::Left { .. }) => {
                     panic!("{other:?}")
                 }
             }
@@ -1144,7 +1185,12 @@ mod tests {
                     shown.push(String::from_utf8(text.to_vec()).unwrap());
                 }
                 Stop::Ended { .. } => return (shown, warned),
-                other @ (Stop::Choices { .. } | Stop::StepLimit | Stop::DepthLimit) => {
+                other @ (Stop::Choices { .. }
+                | Stop::Chose { .. }
+                | Stop::StepLimit
+                | Stop::DepthLimit
+                | Stop::Decision { .. }
+                | Stop::Left { .. }) => {
                     panic!("{other:?}")
                 }
             }
