@@ -11,7 +11,7 @@ export const ruleHeader = (key: string): string => `(${key})`;
 
 export const isRuleKey = (key: string, headersAround: readonly string[]): boolean => {
   if (isLuauName(key)) return false;
-  const above = ["define style.scratch", ...headersAround].map((header) => `${header} {\n`).join("");
+  const above = ["define style.box", ...headersAround].map((header) => `${header} {\n`).join("");
   const text = `${above}${ruleHeader(key)} {\n${"}\n".repeat(headersAround.length + 2)}`;
   const documents = new SparkdownDocumentRegistry(["validations"]);
   documents.set({ textDocument: { uri: SCRATCH_URI, text, version: 1, languageId: "sparkdown" } });
