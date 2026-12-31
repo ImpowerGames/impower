@@ -676,6 +676,7 @@ async function heldMotion(busyBefore: number, busyAfter: number): Promise<{ held
 export interface Painted {
   at: number;
   text: string;
+  painted: string;
   whole: boolean;
   finished: boolean;
 }
@@ -688,15 +689,18 @@ export interface Tried {
 
 const paintedNow = (selector: string, at: number): Painted => {
   let text = "";
+  let painted = "";
   let whole = true;
   for (const root of elements(selector).filter((el) => !el.closest("[data-leaving]"))) {
     const walker = document.createTreeWalker(root, NodeFilter.SHOW_TEXT);
     for (let node = walker.nextNode(); node; node = walker.nextNode()) {
+      const shown = shownOf(node.parentElement!) > 0;
       text += node.textContent;
-      whole &&= !node.textContent?.trim() || shownOf(node.parentElement!) > 0;
+      painted += shown ? node.textContent : "";
+      whole &&= !node.textContent?.trim() || shown;
     }
   }
-  return { at, text: text.trim(), whole: whole && text.trim() !== "", finished: game._coordinator._finishedExecution };
+  return { at, text: text.trim(), painted, whole: whole && text.trim() !== "", finished: game._coordinator._finishedExecution };
 };
 
 async function tryClicks(selector: string, clicks: readonly number[], frames: number, busy = 0): Promise<Tried> {

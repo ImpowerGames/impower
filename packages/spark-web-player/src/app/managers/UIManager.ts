@@ -822,8 +822,7 @@ export default class UIManager extends Manager {
 
   protected _wordsPainted = new WordsPainted({
     overlay: () => this.app.overlay ?? undefined,
-    paused: () => this._heldAt != null,
-    waiting: () => this.busy(),
+    waiting: () => this._heldAt != null || this.busy(),
     holds: (animation) => this._hold.held || this._hold.waits(animation) || this._hold.restartsAt(animation) !== undefined,
   });
 
@@ -5397,7 +5396,7 @@ export default class UIManager extends Manager {
     const stale = this._passBegun
       ? targetEls.filter((el) => this._staleTextTargets.has(el))
       : [];
-    if (!instant) {
+    if (!instant && !held) {
       this._wordsPainted.written(targetEls);
     }
     for (const el of targetEls) {
@@ -5671,6 +5670,7 @@ export default class UIManager extends Manager {
   }
 
   protected startHeldReveal(targetEls: HTMLElement[], startTime?: number) {
+    this._wordsPainted.written(targetEls);
     for (const el of targetEls) {
       const reveal: AnimationPlayer | undefined = (el as any).__sdHeldReveal;
       if (reveal) {

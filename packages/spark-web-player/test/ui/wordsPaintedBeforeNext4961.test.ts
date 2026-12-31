@@ -34,6 +34,28 @@ scene start
 end
 `;
 
+const AUTO = `define config.ui {
+  layouts_initial = { "phone" }
+}
+
+override typewriter.dialogue {
+  letter_pause = 0
+}
+
+layout phone {
+  stream.thread #advance=auto #pause=0.2s {
+    template.bubble.said #kind=dialogue { text }
+  }
+}
+
+scene start
+  Before.
+  SAM: One.
+  SAM: Two.
+  SAM: Three.
+end
+`;
+
 const TWICE = `define config.ui {
   layouts_initial = { }
 }
@@ -123,6 +145,14 @@ describe("in Chromium, a line is over only once its words have been painted (I-4
     }
     expect([...sides].sort()).toEqual(["after", "before"]);
   }, 180_000);
+
+  test("each line of a stream that goes on by itself is over without the words of the lines after it", async () => {
+    const tried = await tryClicks(AUTO, [], 90, 0, ".bubble");
+    const painted = ["One.", "Two.", "Three."].map((text) => tried.seen.findIndex((frame) => frame.painted.includes(text)));
+    expect(painted[0], tell(tried)).toBeGreaterThan(0);
+    expect(painted[1], tell(tried)).toBeGreaterThan(painted[0]!);
+    expect(painted[2], tell(tried)).toBeGreaterThan(painted[1]!);
+  }, 120_000);
 
   test("of two clicks with no frame between them, the first shows the line and the second moves on", async () => {
     const source = line('letter_pause = 0 start_after = "resize"');

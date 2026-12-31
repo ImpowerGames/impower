@@ -12,7 +12,6 @@ const UNDRAWN_TIMER_MS = 25;
 
 export interface WordsPaintedHost {
   overlay(): HTMLElement | undefined;
-  paused(): boolean;
   waiting(): boolean;
   holds(animation: globalThis.Animation): boolean;
 }
@@ -83,7 +82,7 @@ export class WordsPainted {
   }
 
   protected awaited(): boolean {
-    if (this._host.paused() || this._host.waiting()) {
+    if (this._host.waiting()) {
       return true;
     }
     const seen: Seen = new Map();
