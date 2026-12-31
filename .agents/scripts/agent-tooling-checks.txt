@@ -72,6 +72,7 @@
 .agents/test/skills/clean-worktrees/finished-leftovers.test.mjs
 .agents/test/skills/clean-worktrees/job-folder-strays.test.mjs
 .agents/test/skills/clean-worktrees/job-protection.test.mjs
+.agents/test/skills/clean-worktrees/kept-sizes.test.mjs
 .agents/test/skills/clean-worktrees/killed-removal.test.mjs
 .agents/test/skills/clean-worktrees/launcher-leftovers.test.mjs
 .agents/test/skills/clean-worktrees/leftovers.test.mjs

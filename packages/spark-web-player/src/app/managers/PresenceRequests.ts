@@ -3,6 +3,7 @@ import type { LeavingLook } from "../../../../spark-dom/src/utils/continueLook";
 import type LayoutMotion from "../../../../spark-dom/src/classes/LayoutMotion";
 import type PresencePlayer from "../../../../spark-dom/src/classes/PresencePlayer";
 import type { PresenceElementsParams } from "../../../../spark-engine/src/game/modules/ui/classes/messages/PresenceElementsMessage";
+import { fadeOnByStyle } from "../utils/layerSteps";
 import type { LeavingElements } from "./LeavingElements";
 
 export interface PresenceRequestsHost {
@@ -51,7 +52,7 @@ export class PresenceRequests {
         continue;
       }
       played.push(effect.element);
-      motions.push(effect.presence === "hide" ? this.hide(element, effect.lifts) : this.show(element, effect.returns, effect.continues));
+      motions.push(effect.presence === "hide" ? this.hide(element, effect.lifts, effect.returns) : this.show(element, effect.returns, effect.continues));
     }
     this._playing += 1;
     try {
@@ -109,9 +110,10 @@ export class PresenceRequests {
     return presence;
   }
 
-  protected hide(element: HTMLElement, lifts = false): Promise<void> {
+  protected hide(element: HTMLElement, lifts = false, returns = false): Promise<void> {
     this.hidden.delete(element);
-    const presence = this._host.presence.play(element, "hide");
+    const play = () => this._host.presence.play(element, "hide");
+    const presence = returns ? fadeOnByStyle(element, play) : play();
     this._turns.set(element, presence);
     this.hiding.add(element);
     void presence.then(() => {
