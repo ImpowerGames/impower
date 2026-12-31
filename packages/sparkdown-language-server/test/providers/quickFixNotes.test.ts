@@ -352,14 +352,14 @@ describe("quick fix notes", () => {
     expect(fromData).toEqual(fromProvider);
 
     const all = fromData.flat();
-    expect(all.map((action) => [action.name.split(" ")[0], "done" in action ? action.done : undefined]).sort()).toEqual(
+    expect(all.map((action) => [action.name.startsWith("Delete") ? "Delete" : action.name, "done" in action ? action.done : undefined]).sort()).toEqual(
       [
-        ["Add", undefined],
-        ["Change", "Changed to an assignment."],
+        ["Add alcie to assets", undefined],
+        ["Change to an assignment", "Changed to an assignment."],
         ["Delete", "Line deleted."],
-        ["Remove", "Note removed."],
-        ["Remove", "Note removed."],
-        ["Use", "Changed to alice."],
+        ["Remove the note", "Note removed."],
+        ["Remove the note", "Note removed."],
+        ["Use alice instead", "Changed to alice."],
       ].sort(),
     );
     expect(all.flatMap((action) => ("expect" in action && action.expect !== undefined ? [action.expect] : [])).sort()).toEqual(

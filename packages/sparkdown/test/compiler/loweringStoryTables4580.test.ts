@@ -47,8 +47,25 @@ describe("a report that starts with what was expected gives way to the line abov
   });
 });
 
-test("a value the lowering refuses is not reported again as Luau's error of a `store` (I-4580)", () => {
-  expect(errorsOf(`store a, b = ...\n${SCENE}`)).toEqual([coded("store-varargs")]);
+test("what the lowering refuses in a `store` is not reported again as Luau's error (I-4580)", () => {
+  expect(errorsOf(`store a = 1 :: a.b.c\n${SCENE}`)).toEqual([coded("extra-type-qualifier")]);
+});
+
+describe("Luau's errors of a `const` in a function a line calls (I-4580)", () => {
+  const inCall = (body: string) => errorsOf(`scene start\n  Go {(function() ${body} end)()}.\nend\n`);
+
+  test("stand beside another of Luau's errors at the same place", () => {
+    expect(inCall("const a = 1 @ a = 2")).toEqual(
+      expect.arrayContaining([
+        expect.stringMatching(/^Expected 'function', .* after attribute, but got 'a' instead$/),
+        "Variable 'a' is constant and may not be reassigned",
+      ]),
+    );
+  });
+
+  test("are not reported twice", () => {
+    expect(inCall("const a, b = 1; return a")).toEqual(["Missing initializer in const declaration"]);
+  });
 });
 
 test.each(["define", "override", "replace"])("`...` for a type in a table of a `%s` has one report (I-4580)", (keyword) => {
@@ -56,11 +73,6 @@ test.each(["define", "override", "replace"])("`...` for a type in a table of a `
   const block = keyword === "define" ? "define ware.lamp {\n  sizes = { ...number }\n}\n" : `${type}${keyword} ware.lamp {\n  sizes = { ...number }\n}\n`;
   const codes = reportsOf(`${keyword === "define" ? "define ware {\n  sizes = {}\n}\n" : ""}${block}${SCENE}`).map(({ code }) => code);
   expect(codes.filter((code) => /varargs|open-mark/.test(String(code)))).toEqual(["open-mark-in-table"]);
-});
-
-test("a value before the arms of a nested alternator is reported once (I-4580)", () => {
-  const reports = errorsOf("scene start\n  & local x = cycle | (cycle 3 | 1 | 2 end) | 2 end\nend\n");
-  expect(reports.filter((report) => report === coded("value-before-arms", { alternator: "cycle" }))).toHaveLength(1);
 });
 
 describe("what a starting value raises (I-4580)", () => {

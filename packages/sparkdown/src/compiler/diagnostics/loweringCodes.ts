@@ -24,7 +24,7 @@ import blockWrappers from "../lower/weave/blockWrappers.diagnostics.ts";
 import diverts from "../lower/weave/diverts.diagnostics.ts";
 import { DUPLICATE_NAME_CODE } from "../types/diagnosticTypes";
 
-export const LOWERED_CODES: readonly string[] = [
+export const REPEATS_LUAU_CODES: readonly string[] = [
   alternators,
   displayCalls,
   lowerExpression,

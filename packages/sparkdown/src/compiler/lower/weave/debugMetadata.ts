@@ -1,8 +1,7 @@
 import { Identifier } from "../../../inkjs/compiler/Parser/ParsedHierarchy/Identifier";
 import { ParsedObject } from "../../../inkjs/compiler/Parser/ParsedHierarchy/Object";
 import { DebugMetadata } from "../../diagnostics/DebugMetadata";
-import type { Reported } from "../../diagnostics/defineDiagnostics.ts";
-import { isSameReport } from "../../diagnostics/wordedDiagnostics";
+import { isSameReport, type Reported } from "../../diagnostics/defineDiagnostics.ts";
 import type { SourceMetadata } from "../../types/Error";
 import type { LowerContext } from "../context";
 

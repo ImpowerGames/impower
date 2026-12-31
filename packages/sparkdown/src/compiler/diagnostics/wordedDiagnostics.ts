@@ -20,9 +20,6 @@ export interface Wording {
 
 export const detailOfReport = (reported: Reported): DiagnosticDetail => ({ code: reported.code, data: publishedData(undefined, reported) });
 
-export const isSameReport = (a: Reported | undefined, b: Reported): boolean =>
-  a?.code === b.code && JSON.stringify(a.values) === JSON.stringify(b.values);
-
 export const wordingOfReport = ({ code, severity, message }: Reported): Wording => ({
   code,
   severity: severityOfLevel(severity),
