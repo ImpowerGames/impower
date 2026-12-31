@@ -4,6 +4,7 @@ import type { BeatSpeech } from "../../../core/types/Instructions";
 import { MotionBeginMessage } from "../classes/messages/MotionBeginMessage";
 import { MotionEndedMessage } from "../classes/messages/MotionEndedMessage";
 import { SpeechMessage } from "../classes/messages/SpeechMessage";
+import { WordsPaintedMessage } from "../classes/messages/WordsPaintedMessage";
 import type { BeatComposer } from "../compose/BeatComposer";
 import type { BeatMotions } from "../compose/BeatMotions";
 import type { SwapGroups } from "../compose/SwapGroups";
@@ -48,6 +49,10 @@ export class BeatPlayback {
       await this._port.emitSettled(MotionEndedMessage.type.request({}));
       await swaps().idle();
     } while (swaps().entered !== entered);
+  }
+
+  async wordsPainted(): Promise<void> {
+    await this._port.emitSettled(WordsPaintedMessage.type.request({}));
   }
 
   showsMovieStill(): boolean {

@@ -1,4 +1,4 @@
-import { click, holdLines, player, step } from "./pictureOpacityPage";
+import { click, holdLines, lineOver, player, step } from "./pictureOpacityPage";
 import "./leavingPage";
 import { assetFiles } from "./playerBoot";
 
@@ -102,9 +102,11 @@ const block = (ms: number) => {
   for (const end = performance.now() + ms; performance.now() < end; );
 };
 
+const afterPaint = () => new Promise((resolve) => setTimeout(resolve, 0));
+
 async function quickly(
   selector: string,
-  { clicks = 2, below = 0.7, properties = [], busy = 0, last, during, half, after = 0, timed = false }: { clicks?: number; below?: number; properties?: string[]; busy?: number; last?: string; during?: string; half?: boolean; after?: number; timed?: boolean },
+  { clicks = 2, below = 0.7, properties = [], busy = 0, last, during, half, after = 0, timed = false, over = false }: { clicks?: number; below?: number; properties?: string[]; busy?: number; last?: string; during?: string; half?: boolean; after?: number; timed?: boolean; over?: boolean },
 ): Promise<{ shots: Shot[]; turns: number[]; missed?: string }> {
   const shots: Shot[] = [];
   const turns: number[] = [];
@@ -114,6 +116,7 @@ async function quickly(
   const shoot = async () => {
     const now = performance.now();
     await step(now - previous);
+    await afterPaint();
     previous = now;
     shots.push({ at: Number(document.timeline.currentTime), words: wordsShown(), playing: playing(), seen: elements(selector).map((el) => see(el, properties)) });
   };
@@ -136,7 +139,7 @@ async function quickly(
   let before = new Set<string>();
   for (let turn = 0; turn < clicks; turn += 1) {
     if (turn > 0) {
-      await until(() => shots.at(-1)!.seen.some((each) => (timed || (goes(each) && !before.has(each.id))) && each.shown < below && each.shown > 0.05), "nothing was on its way out");
+      await until(() => (!over || lineOver()) && shots.at(-1)!.seen.some((each) => (timed || (goes(each) && !before.has(each.id))) && each.shown < below && each.shown > 0.05), "nothing was on its way out");
     }
     before = new Set(shots.at(-1)!.seen.flatMap((each) => (goes(each) ? [each.id] : [])));
     turns.push(shots.length);
