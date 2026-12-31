@@ -1,5 +1,5 @@
 import { describe, expect, test } from "vitest";
-import { paintsBox } from "../../src/game/core/utils/paintStyles";
+import { paintsBox, stylesPaint } from "../../src/game/core/utils/paintStyles";
 import { Element } from "../../src/game/modules/ui/classes/helpers/Element";
 import type { ContentKind } from "../../src/game/modules/ui/compose/Presence";
 import { StandingElements } from "../../src/game/modules/ui/compose/StandingElements";
@@ -86,10 +86,26 @@ describe("an element that no line has shown stands on the screen (I-5025)", () =
 });
 
 test.each([
+  ["a reference to an asset", { guest: { background_image: { $type: "image", $name: "sky" } } }, "guest", true],
+  ["a reference in the style around it", { hall: { guest: { background_color: { $type: "color", $name: "red" } } } }, "guest", true],
+  ["a reference that paints the element inside it", { guest: { badge: { background_color: { $type: "color", $name: "red" } } } }, "guest", false],
+  ["a conditioned rule for an element with the name of a property", { hall: { "(@screen_size(sm))": { content: { opacity: 1 } } } }, "content", false],
+  ["a conditioned rule that paints an element with the name of a property", { hall: { "(@screen_size(sm))": { content: { background: "red" } } } }, "content", true],
+])("%s: the styles paint the element or not", (_, styles, name, paints) => {
+  expect(stylesPaint(styles, [name], ["hall"])).toBe(paints);
+  const named = Object.fromEntries(Object.entries(styles).map(([key, style]) => [key, { $type: "style", $name: key, ...style }]));
+  expect(stylesPaint(named, [name], ["hall"])).toBe(paints);
+});
+
+test.each([
   [{ background: "red" }, true],
   [{ background_color: "rgb(0, 0, 0)" }, true],
   [{ "@before": { content: "'x'" } }, true],
   [{ border: "1px solid red" }, true],
+  [{ border_width: 1 }, true],
+  [{ border_width_top: "2px" }, true],
+  [{ outline_style: "solid" }, true],
+  [{ border_color: "red", border_style: "dashed", outline_color: "red", outline_width: "2px" }, false],
   [{ box_shadow: "0 0 4px red" }, true],
   [{ shadow: 2 }, true],
   [{ shadow_inset: "sm" }, true],
@@ -99,6 +115,9 @@ test.each([
   [{ backgroundColor: "red" }, true],
   [{ background_fit: "contain", background_align: "center", corner: "4px" }, false],
   [{ glow: "none", shadow: 0 }, false],
+  [{ background_color: { $type: "color", $name: "red" } }, true],
+  [{ background_color: { $type: "color", $name: "transparent" } }, false],
+  [{ content: { opacity: 1 }, "background:hover": { opacity: 1 } }, false],
   [{ background: "none", border: "0", outline: null }, false],
   [{ background_size: "cover", border_radius: "4px", outline_offset: "2px" }, false],
   [{ opacity: 1, "(@hide)": { opacity: 0 } }, false],

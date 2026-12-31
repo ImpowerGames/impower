@@ -128,6 +128,7 @@ describe("in Chromium, a plain hide of an element that no line has shown (I-5025
     ["an element whose style has an `@initial`", `guest { text "G" }`, styled("guest", `${PAINT}\n  ${FADE}\n  ${INITIAL}`), ".guest"],
     ["an element that only its style paints", "guest { }", styled("guest", `${PAINT}\n  ${FADE}`), ".guest"],
     ["an element that only a `ring` paints", "guest { }", styled("guest", `ring = "2px red"\n  ${FADE}`), ".guest"],
+    ["an element that a color asset paints", "guest { }", styled("guest", `background_color = color.red\n  ${FADE}`), ".guest"],
     ["an element inside another one", `hall { guest { text "G" } }`, styled("guest", `${PAINT}\n  ${FADE}`), ".guest"],
     ["an element whose words are in an element inside it", `guest { badge { text "G" } }`, styled("guest", FADE), ".badge"],
     ["a painted element whose picture place is empty", "guest { portrait { image } }", styled("guest", `${PAINT}\n  ${FADE}`), ".guest"],
