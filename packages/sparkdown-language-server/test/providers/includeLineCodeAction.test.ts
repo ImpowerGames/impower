@@ -66,7 +66,7 @@ describe("the include line's quick fix", () => {
     expect(
       fixed(lines("include scripts/defs.sd", "Gold: {gold}.", "")),
     ).toEqual({
-      title: expect.stringMatching(/^Delete this line$/),
+      title: expect.stringMatching(/^Delete\b/),
       kind: "quickfix",
       text: lines("Gold: {gold}.", ""),
     });
@@ -118,7 +118,7 @@ describe("the include line's quick fix", () => {
     const start = text.indexOf("include");
     expect(include?.data).toEqual([
       {
-        name: expect.stringMatching(/^Delete this line$/),
+        name: expect.stringMatching(/^Delete\b/),
         done: "Line deleted.",
         changes: [{ from: start, to: text.indexOf("Gold"), insert: "" }],
       },

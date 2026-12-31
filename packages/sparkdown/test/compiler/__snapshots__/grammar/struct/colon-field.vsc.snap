@@ -10,7 +10,7 @@ text.source.sparkdown [0..126]
  ├─ meta.layout.luau [11..21]
  │   └─ meta.embedded.block.luau [11..21]
  │       ├─ punctuation.whitespace.sd [11..13]: "  "
- │       ├─ entity.name.type.class.view.sd [13..19]: "column"
+ │       ├─ keyword.other.component.builtin.name.sd [13..19]: "column"
  │       ├─ punctuation.whitespace.sd [19..20]: " "
  │       └─ punctuation.definition.template-expression.begin.sd [20..21]: "{"
  ├─ Newline [21..22]: "\n"

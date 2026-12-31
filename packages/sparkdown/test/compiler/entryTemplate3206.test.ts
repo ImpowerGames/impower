@@ -98,7 +98,7 @@ layout phone {
 }
 `;
     const { program } = compile(source);
-    expect(Object.keys(program.sparkle?.components ?? {})).toEqual([]);
+    expect(Object.values(program.sparkle?.components ?? {}).filter((component) => !component.builtin)).toEqual([]);
     expect(warnings(source).filter((w) => w.includes("built-in-component-name"))).toEqual([
       `1: ${coded("built-in-component-name", { name: "template" })}`,
       `5: ${coded("built-in-component-name", { name: "cast" })}`,

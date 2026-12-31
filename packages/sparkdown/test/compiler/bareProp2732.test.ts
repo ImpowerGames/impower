@@ -108,7 +108,7 @@ describe("a bare prop on a layout element (I-2732)", () => {
   test.each([
     ["a ; between the two elements", "layout hud {\n  stage {\n    portrait; clear { image }\n  }\n}"],
     ["clear on a line of its own", "layout hud {\n  stage {\n    portrait\n    clear { image }\n  }\n}"],
-    ["a component body", "component card {\n  portrait clear { image }\n}"],
+    ["a component body", "component panel {\n  portrait clear { image }\n}"],
   ])("does not warn about an element named clear with %s", (_, layout) => {
     expect(warningsOf(layout)).toEqual([]);
   });

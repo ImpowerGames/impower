@@ -261,7 +261,7 @@ define morph.box_screen_on {
 replace layout textbox {
   textbox {
     box { image }
-    badge { image }
+    ribbon { image }
     body {
       slot { dialogue | action | title | heading | transitional | exchange }
       content #kind=action #clear { text }
@@ -275,7 +275,7 @@ define style.box {
   (@showing(led)) { image = "ui_box:rim.action:screen.on" }
 }
 
-define style.badge {
+define style.ribbon {
   image = "ui_arrow"
 }
 
@@ -298,9 +298,9 @@ end
 
     await advanceBeat(h);
     const [boxId] = idsOf(h, "box");
-    const [badgeId] = idsOf(h, "badge");
+    const [ribbonId] = idsOf(h, "ribbon");
     expect(boxId).toBeTruthy();
-    expect(badgeId).toBeTruthy();
+    expect(ribbonId).toBeTruthy();
     h.game.connection.receive({
       jsonrpc: "2.0",
       method: "ui/style-image",
@@ -318,7 +318,7 @@ end
         h.game.connection.receive({
           jsonrpc: "2.0",
           method: "ui/style-image",
-          params: { element: badgeId, image: "ui_arrow" },
+          params: { element: ribbonId, image: "ui_arrow" },
         } as any);
       }
       return origEndCompose(...args);

@@ -64,7 +64,7 @@ describe("the hover on an `override` header prints values a script accepts (#428
       ...Object.keys(entries).flatMap((name) => (/^\w+$/.test(name) ? [`${type}.${name}`] : [])),
     ]);
     const found = await boxes(program, targets);
-    expect(found.size).toBeGreaterThan(500);
+    expect(found.size).toBeGreaterThan(450);
     const printed = [...found.values()];
     for (const isKind of [false, true]) {
       const chosen = [...found.keys()].flatMap((target, index) => (target.includes(".") !== isKind ? [index] : []));

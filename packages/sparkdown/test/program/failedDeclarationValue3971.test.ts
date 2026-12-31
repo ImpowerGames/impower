@@ -188,7 +188,7 @@ describe("a property of an override or a replace whose value fails when the prog
 describe("a definition with one property that names nothing and another whose value cannot be worked out", () => {
   const reportsOf = (text: string) =>
     (compileScript(text).program.diagnostics?.[MAIN_URI] ?? [])
-      .filter((d) => (/^(?:(?:unresolved|refused)-path|unreadable-property-value)/.test(String(d.code)) || /^This starting value/.test(reportText(d))))
+      .filter((d) => /^(?:(?:unresolved|refused)-path|unreadable-property-value|error-in-starting-value)/.test(String(d.code)))
       .map((d) => [d.range.start.line, d.severity, reportText(d)])
       .sort(([a], [b]) => Number(a) - Number(b));
 

@@ -103,7 +103,7 @@ const block = (ms: number) => {
 
 async function quickly(
   selector: string,
-  { clicks = 2, below = 0.7, properties = [], busy = 0, last, during, half, after = 0 }: { clicks?: number; below?: number; properties?: string[]; busy?: number; last?: string; during?: string; half?: boolean; after?: number },
+  { clicks = 2, below = 0.7, properties = [], busy = 0, last, during, half, after = 0, timed = false }: { clicks?: number; below?: number; properties?: string[]; busy?: number; last?: string; during?: string; half?: boolean; after?: number; timed?: boolean },
 ): Promise<{ shots: Shot[]; turns: number[]; missed?: string }> {
   const shots: Shot[] = [];
   const turns: number[] = [];
@@ -125,6 +125,9 @@ async function quickly(
     }
   };
   await shoot();
+  if (timed && !half) {
+    await until(() => !moving() && shots.at(-1)!.seen.some(({ shown }) => shown > below), "it never came to rest before the hide");
+  }
   if (half) {
     click();
     await until(() => shots.at(-1)!.seen.some(({ leaving, shown }) => !leaving && shown > 0.3), "nothing came");
@@ -132,7 +135,7 @@ async function quickly(
   let before = new Set<string>();
   for (let turn = 0; turn < clicks; turn += 1) {
     if (turn > 0) {
-      await until(() => shots.at(-1)!.seen.some((each) => goes(each) && !before.has(each.id) && each.shown < below && each.shown > 0.05), "nothing was on its way out");
+      await until(() => shots.at(-1)!.seen.some((each) => (timed || (goes(each) && !before.has(each.id))) && each.shown < below && each.shown > 0.05), "nothing was on its way out");
     }
     before = new Set(shots.at(-1)!.seen.flatMap((each) => (goes(each) ? [each.id] : [])));
     turns.push(shots.length);

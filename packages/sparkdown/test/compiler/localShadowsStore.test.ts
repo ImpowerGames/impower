@@ -38,10 +38,7 @@ const errors = (text: string, otherText?: string): string[] =>
     .filter((d) => d.severity === 1)
     .map(
       (d) =>
-        `L${d.range.start.line}:${d.range.start.character} ${message(d).replace(
-          / already exists on .*$/,
-          " already exists",
-        )}`,
+        `L${d.range.start.line}:${d.range.start.character} ${message(d).replace(/ on line \d.*$/, "")}`,
     );
 
 const fullErrors = (text: string): string[] =>

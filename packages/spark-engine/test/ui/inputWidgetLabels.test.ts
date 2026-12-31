@@ -260,7 +260,7 @@ layout settings {
   box "Mixed case" #data_Widget_Control="yes"
   box "Bound" #data_widget_control={flag}
   checkbox "Labelled, authored too" #data_widget_control={flag}
-  dropdown {
+  select {
     option "Option" #data_widget_control="yes" #DATA_WIDGET_CONTROL="yes"
   }
 }

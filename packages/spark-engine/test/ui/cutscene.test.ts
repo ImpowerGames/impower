@@ -367,6 +367,8 @@ describe("a cutscene: the UI module", () => {
   });
 });
 
+const cutsceneIn = (style: any) => style.layouts[":has(> * > &) > cutscene"];
+
 describe("a cutscene: the builtins", () => {
   test("`movie` config turns `stop_music` on", async () => {
     const h = createHarness(story("  A line."), 0, { assets: ASSETS });
@@ -378,41 +380,42 @@ describe("a cutscene: the builtins", () => {
     expect(authored).toEqual({ stop_music: true });
   });
 
-  test("`style cutscene` and `style cutscenevideo` exist above the loading screen", async () => {
+  test("the look of the backdrop and its video is in `style layouts`, above the loading screen", async () => {
     const h = createHarness(story("  A line."), 0, { assets: ASSETS });
     await h.ready;
     const styles = (h.game.context as any)?.style;
-    expect(Number(styles.cutscene.z_index)).toBeGreaterThan(
+    const cutscene = cutsceneIn(styles);
+    expect(Number(cutscene.z_index)).toBeGreaterThan(
       Number(styles.loading.z_index),
     );
-    expect(styles.cutscene).toMatchObject({
+    expect(cutscene).toMatchObject({
       z_index: "2000",
       position: "absolute",
       inset: "0",
       background_color: "black",
       pointer_events: "auto",
     });
-    expect(styles.cutscenevideo).toMatchObject({
+    expect(cutscene["> cutscenevideo"]).toMatchObject({
       position: "absolute",
       inset: "0",
       width: "100%",
       height: "100%",
       object_fit: "contain",
     });
-    expect(styles.cutscenevideo.pointer_events).toBeUndefined();
+    expect(cutscene["> cutscenevideo"].pointer_events).toBeUndefined();
   });
 
-  test("an author restyles the cutscene with `define style.cutscene { … }`", async () => {
+  test("an author restyles the cutscene in `override style.layouts { … }`", async () => {
     const h = createHarness(
       story(
         "  A line.",
-        "define style.cutscene {\n  background_color = \"white\"\n}\n",
+        "override style.layouts {\n  (:has(> * > &) > cutscene) {\n    background_color = \"white\"\n  }\n}\n",
       ),
       0,
       { assets: ASSETS },
     );
     await h.ready;
-    const cutscene = (h.game.context as any)?.style?.cutscene;
+    const cutscene = cutsceneIn((h.game.context as any).style);
     expect(cutscene?.background_color).toBe("white");
     expect(cutscene?.z_index).toBe("2000");
   });

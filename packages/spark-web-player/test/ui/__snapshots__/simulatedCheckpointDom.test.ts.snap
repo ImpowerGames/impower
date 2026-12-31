@@ -579,6 +579,64 @@ spark-web-player #game .layouts {
       animation-iteration-count: infinite;
     }
   }
+  & .textline {
+    display: block;
+    text-wrap: wrap;
+  }
+  & .textword {
+    display: inline-block;
+  }
+  & .textspace {
+    display: inline;
+  }
+  & .object {
+    height: 100%;
+    max-width: none;
+    max-height: none;
+    object-fit: cover;
+    visibility: hidden;
+  }
+  & .bold {
+    font-weight: 700;
+  }
+  & .italic {
+    font-style: italic;
+  }
+  & .underline {
+    text-decoration-line: underline;
+    &.strikethrough {
+      text-decoration-line: underline line-through;
+    }
+  }
+  & .strikethrough {
+    text-decoration-line: line-through;
+  }
+  & .uppercase {
+    text-transform: uppercase;
+  }
+  & .lowercase {
+    text-transform: lowercase;
+  }
+  & .smallcaps {
+    font-variant: small-caps;
+  }
+  & .nobr {
+    white-space: nowrap;
+  }
+  :has(> * > &)>.cutscene {
+    position: absolute;
+    inset: 0px;
+    z-index: 2000;
+    background-color: var(--theme-color-black);
+    pointer-events: auto;
+    >.cutscenevideo {
+      position: absolute;
+      inset: 0px;
+      width: 100%;
+      height: 100%;
+      object-fit: contain;
+    }
+  }
 }
 spark-web-player #game .row {
   display: flex;
@@ -637,16 +695,6 @@ spark-web-player #game .stroke {
     }
   }
 }
-spark-web-player #game .textline {
-  display: block;
-  text-wrap: wrap;
-}
-spark-web-player #game .textword {
-  display: inline-block;
-}
-spark-web-player #game .textspace {
-  display: inline;
-}
 spark-web-player #game .image {
   display: block;
   position: absolute;
@@ -697,13 +745,6 @@ spark-web-player #game .image {
     right: 0px;
     width: auto;
   }
-}
-spark-web-player #game .object {
-  height: 100%;
-  max-width: none;
-  max-height: none;
-  object-fit: cover;
-  visibility: hidden;
 }
 spark-web-player #game .mask {
   display: block;
@@ -789,23 +830,11 @@ spark-web-player #game .loading {
     transition: transform 0.15s linear;
   }
 }
-spark-web-player #game .cutscene {
-  position: absolute;
-  inset: 0px;
-  z-index: 2000;
-  background-color: var(--theme-color-black);
-  pointer-events: auto;
-}
-spark-web-player #game .cutscenevideo {
-  position: absolute;
-  inset: 0px;
-  width: 100%;
-  height: 100%;
-  object-fit: contain;
-}
-spark-web-player #game .screen {
-  position: absolute;
-  inset: 0px;
+spark-web-player #game .curtain {
+  & .screen {
+    position: absolute;
+    inset: 0px;
+  }
 }
 spark-web-player #game .stage {
   position: absolute;
@@ -1064,6 +1093,30 @@ spark-web-player #game .input {
       margin-top: 6px;
     }
   }
+  &.invalid:where(:not(label)), &.invalid>:where(.control) {
+    border-color: #964a50;
+    padding-right: 60px;
+    background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23ce7e7b' stroke-width='2' stroke-linecap='round'%3E%3Ccircle cx='12' cy='12' r='10'/%3E%3Cpath d='M12 8v4M12 16h.01'/%3E%3C/svg%3E");
+    background-position: center right 18px;
+    background-size: 24px auto;
+    background-repeat: no-repeat;
+    &:focus {
+      border-color: #964a50;
+      box-shadow: 0 0 0 1.5px #ce7e7b;
+    }
+  }
+  &.valid:where(:not(label)), &.valid>:where(.control) {
+    border-color: #2a7b6f;
+    padding-right: 60px;
+    background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%2362af9a' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M20 6 9 17l-5-5'/%3E%3C/svg%3E");
+    background-position: center right 18px;
+    background-size: 24px auto;
+    background-repeat: no-repeat;
+    &:focus {
+      border-color: #2a7b6f;
+      box-shadow: 0 0 0 1.5px #62af9a;
+    }
+  }
   &:where(:not(label)), >:where(.control) {
     color-scheme: dark;
     line-height: 1.5;
@@ -1255,6 +1308,30 @@ spark-web-player #game .textarea {
   color: var(--theme-color-slate90);
   transition: all 0.2s ease-in-out;
   resize: vertical;
+  &.invalid {
+    border-color: #964a50;
+    padding-right: 60px;
+    background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23ce7e7b' stroke-width='2' stroke-linecap='round'%3E%3Ccircle cx='12' cy='12' r='10'/%3E%3Cpath d='M12 8v4M12 16h.01'/%3E%3C/svg%3E");
+    background-position: center right 18px;
+    background-size: 24px auto;
+    background-repeat: no-repeat;
+    &:focus {
+      border-color: #964a50;
+      box-shadow: 0 0 0 1.5px #ce7e7b;
+    }
+  }
+  &.valid {
+    border-color: #2a7b6f;
+    padding-right: 60px;
+    background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%2362af9a' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M20 6 9 17l-5-5'/%3E%3C/svg%3E");
+    background-position: center right 18px;
+    background-size: 24px auto;
+    background-repeat: no-repeat;
+    &:focus {
+      border-color: #2a7b6f;
+      box-shadow: 0 0 0 1.5px #62af9a;
+    }
+  }
   &::placeholder {
     color: var(--theme-color-slate70);
   }
@@ -1378,7 +1455,7 @@ spark-web-player #game .link {
     color: var(--theme-color-slate90);
   }
 }
-spark-web-player #game .dropdown {
+spark-web-player #game .select {
   width: 100%;
   pointer-events: auto;
   appearance: none;
@@ -1420,10 +1497,18 @@ spark-web-player #game .dropdown {
     cursor: default;
   }
   &.invalid {
-    background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%238891a4' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m6 9 6 6 6-6'/%3E%3C/svg%3E");
+    border-color: #964a50;
+    &:focus {
+      border-color: #964a50;
+      box-shadow: 0 0 0 1.5px #ce7e7b;
+    }
   }
   &.valid {
-    background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%238891a4' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m6 9 6 6 6-6'/%3E%3C/svg%3E");
+    border-color: #2a7b6f;
+    &:focus {
+      border-color: #2a7b6f;
+      box-shadow: 0 0 0 1.5px #62af9a;
+    }
   }
 }
 spark-web-player #game .h1 {
@@ -1491,12 +1576,6 @@ spark-web-player #game .h6 {
   }
   margin-bottom: 24px;
 }
-spark-web-player #game .muted {
-  color: var(--theme-color-slate60);
-  :where([data-color-scheme="dark"]) & {
-    color: var(--theme-color-slate70);
-  }
-}
 spark-web-player #game .paragraph {
   display: block;
   margin-bottom: 24px;
@@ -1521,33 +1600,6 @@ spark-web-player #game .strong {
 spark-web-player #game .emphasis {
   display: inline;
   font-style: italic;
-}
-spark-web-player #game .bold {
-  font-weight: 700;
-}
-spark-web-player #game .italic {
-  font-style: italic;
-}
-spark-web-player #game .underline {
-  text-decoration-line: underline;
-  &.strikethrough {
-    text-decoration-line: underline line-through;
-  }
-}
-spark-web-player #game .strikethrough {
-  text-decoration-line: line-through;
-}
-spark-web-player #game .uppercase {
-  text-transform: uppercase;
-}
-spark-web-player #game .lowercase {
-  text-transform: lowercase;
-}
-spark-web-player #game .smallcaps {
-  font-variant: small-caps;
-}
-spark-web-player #game .nobr {
-  white-space: nowrap;
 }
 spark-web-player #game .sub {
   vertical-align: sub;
@@ -1574,31 +1626,6 @@ spark-web-player #game .kbd {
   color: var(--theme-color-slate20);
   border-radius: 6px;
   padding: 9px;
-  line-height: normal;
-}
-spark-web-player #game .highlight {
-  display: inline-block;
-  justify-self: start;
-  align-self: flex-start;
-  background-color: var(--theme-color-sky20);
-  color: var(--theme-color-white);
-  padding: 3px 6px;
-  line-height: normal;
-}
-spark-web-player #game .deleted {
-  text-decoration: line-through;
-  color: #ce7e7b;
-}
-spark-web-player #game .inserted {
-  color: #62af9a;
-}
-spark-web-player #game .abbreviation {
-  display: inline-block;
-  justify-self: start;
-  align-self: flex-start;
-  border-bottom-width: 1.5px;
-  border-bottom-style: dotted;
-  cursor: help;
   line-height: normal;
 }
 spark-web-player #game .divider {
@@ -1633,10 +1660,10 @@ spark-web-player #game .list {
   list-style: none;
   padding-left: 0px;
   margin-bottom: 24px;
-}
-spark-web-player #game .bulleted {
-  list-style-type: disc;
-  padding-left: 60px;
+  &.bulleted {
+    list-style-type: disc;
+    padding-left: 60px;
+  }
 }
 spark-web-player #game .orderedlist {
   display: block;
@@ -1677,6 +1704,13 @@ spark-web-player #game .table {
   border-collapse: collapse;
   text-align: left;
   margin-bottom: 24px;
+  &.striped {
+    >.tablebody {
+      >:nth-child(odd) {
+        background-color: rgb(111 120 135 / 3.75%);
+      }
+    }
+  }
 }
 spark-web-player #game .head {
   display: table-cell;
@@ -1692,13 +1726,6 @@ spark-web-player #game .cell {
   border-bottom-width: 1.5px;
   border-bottom-style: solid;
   border-bottom-color: var(--theme-color-slate30);
-}
-spark-web-player #game .striped {
-  >.tablebody {
-    >:nth-child(odd) {
-      background-color: rgb(111 120 135 / 3.75%);
-    }
-  }
 }
 spark-web-player #game .figure {
   display: block;
@@ -1719,74 +1746,74 @@ spark-web-player #game .caption {
     display: inline;
   }
 }
-spark-web-player #game .foldoutlabel {
-  pointer-events: auto;
-  display: list-item;
-  line-height: 1;
-  list-style: none;
-  cursor: pointer;
-  font-weight: 400;
-  &::after {
-    content: "";
-    display: block;
-    width: 24px;
-    height: 24px;
-    float: right;
-    margin-left: 12px;
-    background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%238891a4' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m6 9 6 6 6-6'/%3E%3C/svg%3E");
-    background-position: right center;
-    background-size: 24px auto;
-    background-repeat: no-repeat;
-    transform: rotate(-90deg);
-    transition: transform 0.2s ease-in-out;
-  }
-  &.secondary {
-    padding: 18px 24px;
-    border-radius: 6px;
-    border-width: 1.5px;
-    border-style: solid;
-    background-color: var(--theme-color-slate50);
-    border-color: transparent;
-    color: var(--theme-color-white);
-    font-weight: 400;
-    transition: all 0.2s ease-in-out;
-    &::after {
-      margin-left: 12px;
-      transform: rotate(0);
-      background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23fff' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m6 9 6 6 6-6'/%3E%3C/svg%3E");
-    }
-    :where(&) {
-      position: relative;
-    }
-    &:where(:not([aria-busy="true"])) {
-      &::before {
-        content: "";
-        position: absolute;
-        z-index: 1;
-        top: 50%;
-        left: 50%;
-        box-sizing: content-box;
-        width: 100%;
-        height: 100%;
-        translate: -50% -50%;
-        border-width: inherit;
-        border-style: solid;
-        border-color: transparent;
-        border-radius: inherit;
-        background-color: currentColor;
-        opacity: 0;
-        pointer-events: none;
-        cursor: default;
-        transition: opacity 0.2s ease-in-out;
-      }
-      &:hover::before, &:active::before, &:focus::before {
-        opacity: 0.13;
-      }
-    }
-  }
-}
 spark-web-player #game .foldout {
   display: block;
+  >.foldoutlabel {
+    pointer-events: auto;
+    display: list-item;
+    line-height: 1;
+    list-style: none;
+    cursor: pointer;
+    font-weight: 400;
+    &::after {
+      content: "";
+      display: block;
+      width: 24px;
+      height: 24px;
+      float: right;
+      margin-left: 12px;
+      background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%238891a4' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m6 9 6 6 6-6'/%3E%3C/svg%3E");
+      background-position: right center;
+      background-size: 24px auto;
+      background-repeat: no-repeat;
+      transform: rotate(-90deg);
+      transition: transform 0.2s ease-in-out;
+    }
+    &.secondary {
+      padding: 18px 24px;
+      border-radius: 6px;
+      border-width: 1.5px;
+      border-style: solid;
+      background-color: var(--theme-color-slate50);
+      border-color: transparent;
+      color: var(--theme-color-white);
+      font-weight: 400;
+      transition: all 0.2s ease-in-out;
+      &::after {
+        margin-left: 12px;
+        transform: rotate(0);
+        background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23fff' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m6 9 6 6 6-6'/%3E%3C/svg%3E");
+      }
+      :where(&) {
+        position: relative;
+      }
+      &:where(:not([aria-busy="true"])) {
+        &::before {
+          content: "";
+          position: absolute;
+          z-index: 1;
+          top: 50%;
+          left: 50%;
+          box-sizing: content-box;
+          width: 100%;
+          height: 100%;
+          translate: -50% -50%;
+          border-width: inherit;
+          border-style: solid;
+          border-color: transparent;
+          border-radius: inherit;
+          background-color: currentColor;
+          opacity: 0;
+          pointer-events: none;
+          cursor: default;
+          transition: opacity 0.2s ease-in-out;
+        }
+        &:hover::before, &:active::before, &:focus::before {
+          opacity: 0.13;
+        }
+      }
+    }
+  }
   &[open] {
     >.foldoutlabel {
       color: var(--theme-color-slate60);
@@ -1801,7 +1828,7 @@ spark-web-player #game .foldout {
     }
   }
 }
-spark-web-player #game .menu {
+spark-web-player #game .dropdown {
   position: relative;
   >.list {
     display: none;
@@ -1939,12 +1966,6 @@ spark-web-player #game .fileinput {
   }
 }
 spark-web-player #game .scroller {
-  pointer-events: auto;
-}
-spark-web-player #game .overflowauto {
-  display: block;
-  overflow-x: auto;
-  width: 100%;
   pointer-events: auto;
 }
 spark-web-player #game .article {
@@ -2091,7 +2112,7 @@ spark-web-player #game .group {
   display: inline-flex;
   flex-direction: row;
   gap: 0px;
-  >.input, >.dropdown, >.textarea, >.button {
+  >.input, >.select, >.textarea, >.button {
     margin-bottom: 0px;
   }
   margin-bottom: 24px;
@@ -2151,50 +2172,17 @@ spark-web-player #game .progress {
   border-style: none;
   border-width: 0px;
 }
-spark-web-player #game .progressfill {
-  height: 100%;
-  border-radius: 6px;
-  background-color: var(--theme-color-sky60);
-}
 spark-web-player #game .label {
   pointer-events: auto;
   font-weight: 400;
   margin-bottom: 9px;
-  >.input, >.slider, >.dropdown, >.textarea {
+  >.input, >.slider, >.select, >.textarea {
     margin-top: 6px;
   }
 }
 spark-web-player #game .hint {
   color: var(--theme-color-slate60);
   font-size: 21px;
-}
-spark-web-player #game .invalid {
-  &:where(:not(label)), >:where(.control) {
-    border-color: #964a50;
-    padding-right: 60px;
-    background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23ce7e7b' stroke-width='2' stroke-linecap='round'%3E%3Ccircle cx='12' cy='12' r='10'/%3E%3Cpath d='M12 8v4M12 16h.01'/%3E%3C/svg%3E");
-    background-position: center right 18px;
-    background-size: 24px auto;
-    background-repeat: no-repeat;
-    &:focus {
-      border-color: #964a50;
-      box-shadow: 0 0 0 1.5px #ce7e7b;
-    }
-  }
-}
-spark-web-player #game .valid {
-  &:where(:not(label)), >:where(.control) {
-    border-color: #2a7b6f;
-    padding-right: 60px;
-    background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%2362af9a' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M20 6 9 17l-5-5'/%3E%3C/svg%3E");
-    background-position: center right 18px;
-    background-size: 24px auto;
-    background-repeat: no-repeat;
-    &:focus {
-      border-color: #2a7b6f;
-      box-shadow: 0 0 0 1.5px #62af9a;
-    }
-  }
 }
 spark-web-player #game .textbox {
   position: absolute;

@@ -1385,8 +1385,8 @@ function holdsOnly(dir, rests, deps) {
   }
 }
 
-async function writtenReason(abs, since, deps, stop) {
-  const left = `it is what the --apply run at ${since} left when it was stopped`;
+async function writtenReason(abs, since, deps, { stop, failed = false } = {}) {
+  const left = failed ? `it is what a removal that stopped at ${since} left` : `it is what the --apply run at ${since} left when it was stopped`;
   try {
     const file = await deps.writtenSince(abs, Date.parse(since), stop);
     return file ? `${left}, and ${path.relative(abs, file)} in it was written after that; move out what is worth keeping, then delete the rest by hand` : null;
@@ -1485,6 +1485,7 @@ async function clearLeft(abs, deps, notes, afterHand) {
   } catch (err) {
     stopped = ` (${err.code ?? err.message})`;
   }
+  const since = deps.now();
   if (!deps.exists(abs)) {
     notes.push(`git worktree remove reported success but left the directory${unlinked ? ` with ${n(unlinked, "link")} in it; ${unlinked === 1 ? "it was" : "they were"} unlinked, targets untouched, and the directory` : ", which"} was removed directly`);
     return null;
@@ -1492,7 +1493,7 @@ async function clearLeft(abs, deps, notes, afterHand) {
   const scan = await deps.scan(abs);
   const { bytes, links } = scan;
   const linksLeft = links.length ? ` and ${n(links.length, "link")} (${listSome(links.map((l) => path.relative(abs, l.link)), 3)})` : "";
-  return { outcome: "failed", note: `git worktree remove reported success but left ${abs}, which is no longer a worktree, and removing the rest stopped${stopped}; ${formatBytes(bytes)}${linksLeft} remain there${scan.unreadable.length ? `, and ${unreadIn(scan, abs)}` : ""}; ${FINISH_BY_NAME}${afterHand}`, remaining: scan.unreadable.length ? null : bytes, dropped: true };
+  return { outcome: "failed", note: `git worktree remove reported success but left ${abs}, which is no longer a worktree, and removing the rest stopped${stopped}; ${formatBytes(bytes)}${linksLeft} remain there${scan.unreadable.length ? `, and ${unreadIn(scan, abs)}` : ""}; ${FINISH_BY_NAME}${afterHand}`, remaining: scan.unreadable.length ? null : bytes, dropped: true, since };
 }
 
 const gitWorktreeRemove = (abs, ctx, deps) => deps.exec("git", ["-c", "core.longpaths=true", "worktree", "remove", abs], ctx.mainRoot);
@@ -1527,17 +1528,18 @@ async function gitRemoveTree(abs, ctx, deps, notes, afterHand) {
   const kept = (note) => ({ outcome: "kept", note, remaining: null });
   const failed = (note, remaining) => ({ outcome: "failed", note, remaining });
   const rm = gitWorktreeRemove(abs, ctx, deps);
+  const since = deps.now();
   if (rm.status === 0) return clearLeft(abs, deps, notes, afterHand);
   const gitErr = rm.err || rm.out;
   if (!deps.exists(abs)) notes.push(`git worktree remove reported an error but the directory is gone (${gitErr})`);
   else {
     const reg = registration(abs, ctx, deps);
-    if (!reg.known) return failed(`git worktree remove failed (${gitErr}) and whether git still holds its record could not be read (git worktree list failed: ${reg.err}); nothing more was touched; check the directory and \`git worktree list\` by hand${afterHand ? "; the branch stays until then" : ""}`, await bytesUnder(abs, deps));
+    if (!reg.known) return { ...failed(`git worktree remove failed (${gitErr}) and whether git still holds its record could not be read (git worktree list failed: ${reg.err}); nothing more was touched; check the directory and \`git worktree list\` by hand${afterHand ? "; the branch stays until then" : ""}`, await bytesUnder(abs, deps)), since };
     if (reg.registered) {
       return kept(`git worktree remove refused (${gitErr}) and kept its record; nothing more was touched`);
     }
     const remaining = await bytesUnder(abs, deps);
-    return { ...failed(`git worktree remove stopped part-way (${gitErr}) and dropped its record, so ${abs} is no longer a worktree; ${formatBytes(remaining)} remain there and nothing more was removed; ${FINISH_BY_NAME}${afterHand}`, remaining), dropped: true };
+    return { ...failed(`git worktree remove stopped part-way (${gitErr}) and dropped its record, so ${abs} is no longer a worktree; ${formatBytes(remaining)} remain there and nothing more was removed; ${FINISH_BY_NAME}${afterHand}`, remaining), dropped: true, since };
   }
   dropRecord(abs, ctx, deps, notes);
   return null;
@@ -1738,7 +1740,7 @@ async function removeOne(target, ctx, deps, entries, record, report = null) {
   const killed = entry ? killedRemoval(entry, ctx, deps, earlier) : null;
   if (killed) deps = killed.deps;
   const rest = known?.decision === "removing" ? known : null;
-  const since = killed?.since ?? (rest ? began(rest.row) : undefined);
+  const since = killed?.since ?? (known ? began(known.row) : undefined);
   const shared = sharedReason(abs, Boolean(entry), inventory, deps);
   if (shared) die(`${rel}: ${shared}; nothing was touched`);
   const scratch = isWithin(abs, ctx.root, deps) || entry || inside || known || job ? null : await scratchFolder(abs, ctx, deps, entries);
@@ -1768,7 +1770,8 @@ async function removeOne(target, ctx, deps, entries, record, report = null) {
   const owner = entry ?? known;
   const owedBranch = strandedBranches(earlier).find((r) => owner && r.dir === dir && (owner.branch === undefined || r.branch === owner.branch))?.branch;
   let dropped = known?.dropped;
-  const logged = (decision, why) => record({ decision, path: abs, branch: decision === "removed" ? owedBranch : rest?.branch, since: decision === "removing" ? since : undefined, unfinished: decision === "failed" && since ? true : undefined, ...(live || known ? { worktree: true, dropped: decision === "removed" ? undefined : dropped, dir: decision === "removed" ? undefined : lastingIdentity(abs, deps) } : {}), why });
+  let stoppedAt = since;
+  const logged = (decision, why) => record({ decision, path: abs, branch: decision === "removed" ? owedBranch : rest?.branch, since: decision === "removed" ? undefined : stoppedAt, unfinished: decision === "failed" && (killed || rest) ? true : undefined, ...(live || known ? { worktree: true, dropped: decision === "removed" ? undefined : dropped, dir: decision === "removed" ? undefined : lastingIdentity(abs, deps) } : {}), why });
   if (live) {
     const elsewhere = elsewhereReason(abs, ctx, deps, inventory);
     if (elsewhere) die(`${rel}: ${elsewhere}; nothing was touched`);
@@ -1782,7 +1785,7 @@ async function removeOne(target, ctx, deps, entries, record, report = null) {
   if (blocked) die(`${rel}: ${blocked}; nothing was touched`);
   const embedded = repoReason(abs, scan, ctx, deps, { any: !live && !known });
   if (embedded) die(`${rel}: ${embedded}; nothing was touched`);
-  const written = since ? await writtenReason(abs, since, deps) : null;
+  const written = since ? await writtenReason(abs, since, deps, { failed: Boolean(known && !rest) }) : null;
   if (written) die(`${rel}: ${written}; nothing was touched`);
   const finish = (decision, note, size) => {
     if (report) {
@@ -1830,6 +1833,7 @@ async function removeOne(target, ctx, deps, entries, record, report = null) {
     const stopped = killed ? await removeKilledTree(abs, since, ctx, deps, notes) : await gitRemoveTree(abs, ctx, deps, notes, "");
     if (stopped) {
       dropped = stopped.dropped;
+      stoppedAt ??= stopped.since;
       return finish("failed", `${said()}${stopped.note}`, scan.bytes);
     }
   } else {
@@ -4293,7 +4297,7 @@ async function cleanAll(argv, { apply, remove }, ctx, deps, entries, cwd) {
     if (row.sized) {
       const abs = path.resolve(row.entry.path);
       const scan = await deps.scan(abs).catch(sizeError(row));
-      const written = scan && row.since && row.verdict.remove ? await writtenReason(abs, row.since, deps, limit?.over) : null;
+      const written = scan && row.since && row.verdict.remove ? await writtenReason(abs, row.since, deps, { stop: limit?.over }) : null;
       if (limit?.over()) {
         Object.assign(row, unjudged());
         return null;
@@ -4324,12 +4328,13 @@ async function cleanAll(argv, { apply, remove }, ctx, deps, entries, cwd) {
     if (r) {
       row.decision = r.outcome;
       row.dropped = r.dropped;
+      row.stoppedAt = r.since;
       if (r.outcome === "failed") failed++;
       if (r.outcome === "removed" || (r.outcome === "failed" && r.remaining !== null)) freed += Math.max(0, (row.size ?? 0) - (r.remaining ?? 0));
       if (r.note) row.why = r.outcome === "removed" ? `${row.why}; ${r.note}` : `${r.note}; ${row.why}`;
     }
     print(row);
-    if (!row.stray) record({ decision: row.decision, unfinished: row.since && row.decision !== "removed" ? true : undefined, path: path.resolve(row.entry.path), branch: row.entry.branch, worktree: true, dropped: row.dropped, dir: row.decision === "failed" ? lastingIdentity(path.resolve(row.entry.path), deps) : undefined, why: row.why });
+    if (!row.stray) record({ decision: row.decision, unfinished: row.since && row.decision !== "removed" ? true : undefined, path: path.resolve(row.entry.path), branch: row.entry.branch, worktree: true, dropped: row.dropped, since: row.stoppedAt, dir: row.decision === "failed" ? lastingIdentity(path.resolve(row.entry.path), deps) : undefined, why: row.why });
   }
 
   const worktrees = rows.filter((r) => !r.stray && r.entry !== mainEntry);

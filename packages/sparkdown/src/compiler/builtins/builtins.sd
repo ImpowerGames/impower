@@ -1279,6 +1279,64 @@ define style.layouts {
       animation_iteration_count = "infinite"
     }
   }
+  (>> textline) {
+    display = "block"
+    text_wrap = "wrap"
+  }
+  (>> textword) {
+    display = "inline-block"
+  }
+  (>> textspace) {
+    display = "inline"
+  }
+  (>> object) {
+    height = "100%"
+    max_width = "none"
+    max_height = "none"
+    object_fit = "cover"
+    visibility = "hidden"
+  }
+  (>> bold) {
+    text_weight = 700
+  }
+  (>> italic) {
+    text_style = "italic"
+  }
+  (>> underline) {
+    text_decoration_line = "underline"
+    (&.strikethrough) {
+      text_decoration_line = "underline line-through"
+    }
+  }
+  (>> strikethrough) {
+    text_decoration_line = "line-through"
+  }
+  (>> uppercase) {
+    text_case = "uppercase"
+  }
+  (>> lowercase) {
+    text_case = "lowercase"
+  }
+  (>> smallcaps) {
+    font_variant = "small-caps"
+  }
+  (>> nobr) {
+    white_space = "nowrap"
+  }
+  (:has(> * > &) > cutscene) {
+    position = "absolute"
+    inset = 0
+    z_index = 2000
+    background_color = "black"
+    pointer_events = "auto"
+    (> cutscenevideo) {
+      position = "absolute"
+      inset = 0
+      width = "100%"
+      height = "100%"
+      object_fit = "contain"
+    }
+  }
 }
 
 define style.row {
@@ -1345,22 +1403,6 @@ define style.stroke {
   }
 }
 
-define style.textline {
-  display = "block"
-  text_wrap = "wrap"
-}
-
-define style.textword {
-  display = "inline-block"
-}
-
-define style.textspace {
-  display = "inline"
-}
-
-define style.textletter {
-}
-
 define style.image {
   display = "block"
   position = "absolute"
@@ -1411,14 +1453,6 @@ define style.image {
     right = 0
     width = "auto"
   }
-}
-
-define style.object {
-  height = "100%"
-  max_width = "none"
-  max_height = "none"
-  object_fit = "cover"
-  visibility = "hidden"
 }
 
 define style.mask {
@@ -1507,25 +1541,11 @@ define style.loading {
   }
 }
 
-define style.cutscene {
-  position = "absolute"
-  inset = 0
-  z_index = 2000
-  background_color = "black"
-  pointer_events = "auto"
-}
-
-define style.cutscenevideo {
-  position = "absolute"
-  inset = 0
-  width = "100%"
-  height = "100%"
-  object_fit = "contain"
-}
-
-define style.screen {
-  position = "absolute"
-  inset = 0
+define style.curtain {
+  (>> screen) {
+    position = "absolute"
+    inset = 0
+  }
 }
 
 define style.stage {
@@ -1786,6 +1806,30 @@ define style.input {
       margin_top = "6px"
     }
   }
+  (&.invalid:where(:not(label)), &.invalid > :where(.control)) {
+    border_color = "#964a50"
+    padding_right = "60px"
+    background_image = "url(\"data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23ce7e7b' stroke-width='2' stroke-linecap='round'%3E%3Ccircle cx='12' cy='12' r='10'/%3E%3Cpath d='M12 8v4M12 16h.01'/%3E%3C/svg%3E\")"
+    background_position = "center right 18px"
+    background_size = "24px auto"
+    background_repeat = "no-repeat"
+    (@focused) {
+      border_color = "#964a50"
+      shadow = "0 0 0 1.5px #ce7e7b"
+    }
+  }
+  (&.valid:where(:not(label)), &.valid > :where(.control)) {
+    border_color = "#2a7b6f"
+    padding_right = "60px"
+    background_image = "url(\"data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%2362af9a' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M20 6 9 17l-5-5'/%3E%3C/svg%3E\")"
+    background_position = "center right 18px"
+    background_size = "24px auto"
+    background_repeat = "no-repeat"
+    (@focused) {
+      border_color = "#2a7b6f"
+      shadow = "0 0 0 1.5px #62af9a"
+    }
+  }
   (&:where(:not(label)), > :where(.control)) {
     color_scheme = "dark"
     text_leading = 1.5
@@ -1977,6 +2021,30 @@ define style.textarea {
   text_color = "slate90"
   transition = "all 0.2s ease-in-out"
   resize = "vertical"
+  (&.invalid) {
+    border_color = "#964a50"
+    padding_right = "60px"
+    background_image = "url(\"data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23ce7e7b' stroke-width='2' stroke-linecap='round'%3E%3Ccircle cx='12' cy='12' r='10'/%3E%3Cpath d='M12 8v4M12 16h.01'/%3E%3C/svg%3E\")"
+    background_position = "center right 18px"
+    background_size = "24px auto"
+    background_repeat = "no-repeat"
+    (@focused) {
+      border_color = "#964a50"
+      shadow = "0 0 0 1.5px #ce7e7b"
+    }
+  }
+  (&.valid) {
+    border_color = "#2a7b6f"
+    padding_right = "60px"
+    background_image = "url(\"data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%2362af9a' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M20 6 9 17l-5-5'/%3E%3C/svg%3E\")"
+    background_position = "center right 18px"
+    background_size = "24px auto"
+    background_repeat = "no-repeat"
+    (@focused) {
+      border_color = "#2a7b6f"
+      shadow = "0 0 0 1.5px #62af9a"
+    }
+  }
   (@placeholder) {
     text_color = "slate70"
   }
@@ -2100,7 +2168,7 @@ define style.link {
   }
 }
 
-define style.dropdown {
+define style.select {
   width = "100%"
   pointer_events = "auto"
   appearance = "none"
@@ -2141,10 +2209,18 @@ define style.dropdown {
     pointer_events = "none"
   }
   (&.invalid) {
-    background_image = "url(\"data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%238891a4' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m6 9 6 6 6-6'/%3E%3C/svg%3E\")"
+    border_color = "#964a50"
+    (@focused) {
+      border_color = "#964a50"
+      shadow = "0 0 0 1.5px #ce7e7b"
+    }
   }
   (&.valid) {
-    background_image = "url(\"data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%238891a4' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m6 9 6 6 6-6'/%3E%3C/svg%3E\")"
+    border_color = "#2a7b6f"
+    (@focused) {
+      border_color = "#2a7b6f"
+      shadow = "0 0 0 1.5px #62af9a"
+    }
   }
 }
 
@@ -2222,13 +2298,6 @@ define style.h6 {
   margin_bottom = "24px"
 }
 
-define style.muted {
-  text_color = "slate60"
-  (@theme(dark)) {
-    text_color = "slate70"
-  }
-}
-
 define style.paragraph {
   display = "block"
   margin_bottom = "24px"
@@ -2260,41 +2329,6 @@ define style.emphasis {
   text_style = "italic"
 }
 
-define style.bold {
-  text_weight = 700
-}
-
-define style.italic {
-  text_style = "italic"
-}
-
-define style.underline {
-  text_decoration_line = "underline"
-  (&.strikethrough) {
-    text_decoration_line = "underline line-through"
-  }
-}
-
-define style.strikethrough {
-  text_decoration_line = "line-through"
-}
-
-define style.uppercase {
-  text_case = "uppercase"
-}
-
-define style.lowercase {
-  text_case = "lowercase"
-}
-
-define style.smallcaps {
-  font_variant = "small-caps"
-}
-
-define style.nobr {
-  white_space = "nowrap"
-}
-
 define style.sub {
   vertical_align = "sub"
 }
@@ -2323,35 +2357,6 @@ define style.kbd {
   text_color = "slate20"
   corner = "6px"
   padding = "9px"
-  text_leading = "normal"
-}
-
-define style.highlight {
-  display = "inline-block"
-  justify_self = "start"
-  align_self = "start"
-  background_color = "sky20"
-  text_color = "white"
-  padding = "3px 6px"
-  text_leading = "normal"
-}
-
-define style.deleted {
-  text_decoration = "line-through"
-  text_color = "#ce7e7b"
-}
-
-define style.inserted {
-  text_color = "#62af9a"
-}
-
-define style.abbreviation {
-  display = "inline-block"
-  justify_self = "start"
-  align_self = "start"
-  border_bottom_width = "1.5px"
-  border_bottom_style = "dotted"
-  cursor = "help"
   text_leading = "normal"
 }
 
@@ -2390,11 +2395,10 @@ define style.list {
   list_style = "none"
   padding_left = 0
   margin_bottom = "24px"
-}
-
-define style.bulleted {
-  list_style_type = "disc"
-  padding_left = "60px"
+  (&.bulleted) {
+    list_style_type = "disc"
+    padding_left = "60px"
+  }
 }
 
 define style.orderedlist {
@@ -2442,6 +2446,13 @@ define style.table {
   border_collapse = "collapse"
   text_align = "left"
   margin_bottom = "24px"
+  (&.striped) {
+    (> tablebody) {
+      (> @odd) {
+        background_color = "rgb(111 120 135 / 3.75%)"
+      }
+    }
+  }
 }
 
 define style.head {
@@ -2459,14 +2470,6 @@ define style.cell {
   border_bottom_width = "1.5px"
   border_bottom_style = "solid"
   border_bottom_color = "slate30"
-}
-
-define style.striped {
-  (> tablebody) {
-    (> @odd) {
-      background_color = "rgb(111 120 135 / 3.75%)"
-    }
-  }
 }
 
 define style.figure {
@@ -2491,73 +2494,73 @@ define style.caption {
   }
 }
 
-define style.foldoutlabel {
-  pointer_events = "auto"
-  display = "list-item"
-  text_leading = 1
-  list_style = "none"
-  cursor = "pointer"
-  text_weight = 400
-  (@after) {
-    content = ""
-    display = "block"
-    width = "24px"
-    height = "24px"
-    float = "right"
-    margin_left = "12px"
-    background_image = "url(\"data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%238891a4' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m6 9 6 6 6-6'/%3E%3C/svg%3E\")"
-    background_position = "right center"
-    background_size = "24px auto"
-    background_repeat = "no-repeat"
-    transform = "rotate(-90deg)"
-    transition = "transform 0.2s ease-in-out"
-  }
-  (&.secondary) {
-    padding = "18px 24px"
-    corner = "6px"
-    border_width = "1.5px"
-    border_style = "solid"
-    background_color = "slate50"
-    border_color = "transparent"
-    text_color = "white"
-    text_weight = 400
-    transition = "all 0.2s ease-in-out"
-    (@after) {
-      margin_left = "12px"
-      transform = "rotate(0)"
-      background_image = "url(\"data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23fff' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m6 9 6 6 6-6'/%3E%3C/svg%3E\")"
-    }
-    (:where(&)) {
-      position = "relative"
-    }
-    (&:where(:not(@busy))) {
-      (@before) {
-        content = ""
-        position = "absolute"
-        z_index = 1
-        top = "50%"
-        left = "50%"
-        box_sizing = "content-box"
-        width = "100%"
-        height = "100%"
-        translate = "-50% -50%"
-        border_width = "inherit"
-        border_style = "solid"
-        border_color = "transparent"
-        corner = "inherit"
-        background_color = "currentColor"
-        opacity = 0
-        pointer_events = "none"
-        transition = "opacity 0.2s ease-in-out"
-      }
-      (@hovered @before, @pressed @before, @focused @before) {
-        opacity = 0.13
-      }
-    }
-  }
-}
 define style.foldout {
   display = "block"
+  (> foldoutlabel) {
+    pointer_events = "auto"
+    display = "list-item"
+    text_leading = 1
+    list_style = "none"
+    cursor = "pointer"
+    text_weight = 400
+    (@after) {
+      content = ""
+      display = "block"
+      width = "24px"
+      height = "24px"
+      float = "right"
+      margin_left = "12px"
+      background_image = "url(\"data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%238891a4' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m6 9 6 6 6-6'/%3E%3C/svg%3E\")"
+      background_position = "right center"
+      background_size = "24px auto"
+      background_repeat = "no-repeat"
+      transform = "rotate(-90deg)"
+      transition = "transform 0.2s ease-in-out"
+    }
+    (&.secondary) {
+      padding = "18px 24px"
+      corner = "6px"
+      border_width = "1.5px"
+      border_style = "solid"
+      background_color = "slate50"
+      border_color = "transparent"
+      text_color = "white"
+      text_weight = 400
+      transition = "all 0.2s ease-in-out"
+      (@after) {
+        margin_left = "12px"
+        transform = "rotate(0)"
+        background_image = "url(\"data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23fff' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m6 9 6 6 6-6'/%3E%3C/svg%3E\")"
+      }
+      (:where(&)) {
+        position = "relative"
+      }
+      (&:where(:not(@busy))) {
+        (@before) {
+          content = ""
+          position = "absolute"
+          z_index = 1
+          top = "50%"
+          left = "50%"
+          box_sizing = "content-box"
+          width = "100%"
+          height = "100%"
+          translate = "-50% -50%"
+          border_width = "inherit"
+          border_style = "solid"
+          border_color = "transparent"
+          corner = "inherit"
+          background_color = "currentColor"
+          opacity = 0
+          pointer_events = "none"
+          transition = "opacity 0.2s ease-in-out"
+        }
+        (@hovered @before, @pressed @before, @focused @before) {
+          opacity = 0.13
+        }
+      }
+    }
+  }
   (&@opened) {
     (> foldoutlabel) {
       text_color = "slate60"
@@ -2572,7 +2575,8 @@ define style.foldout {
     }
   }
 }
-define style.menu {
+
+define style.dropdown {
   position = "relative"
   (> list) {
     display = "none"
@@ -2712,13 +2716,6 @@ define style.fileinput {
 }
 
 define style.scroller {
-  pointer_events = "auto"
-}
-
-define style.overflowauto {
-  display = "block"
-  overflow_x = "auto"
-  width = "100%"
   pointer_events = "auto"
 }
 
@@ -2878,7 +2875,7 @@ define style.group {
   display = "inline-flex"
   child_arrangement = "row"
   child_gap = 0
-  (> input, > dropdown, > textarea, > button) {
+  (> input, > select, > textarea, > button) {
     margin_bottom = 0
   }
   margin_bottom = "24px"
@@ -2940,17 +2937,11 @@ define style.progress {
   border_width = 0
 }
 
-define style.progressfill {
-  height = "100%"
-  corner = "6px"
-  background_color = "sky60"
-}
-
 define style.label {
   pointer_events = "auto"
   text_weight = 400
   margin_bottom = "9px"
-  (> input, > slider, > dropdown, > textarea) {
+  (> input, > slider, > select, > textarea) {
     margin_top = "6px"
   }
 }
@@ -2958,36 +2949,6 @@ define style.label {
 define style.hint {
   text_color = "slate60"
   text_size = "21px"
-}
-
-define style.invalid {
-  (&:where(:not(label)), > :where(.control)) {
-    border_color = "#964a50"
-    padding_right = "60px"
-    background_image = "url(\"data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23ce7e7b' stroke-width='2' stroke-linecap='round'%3E%3Ccircle cx='12' cy='12' r='10'/%3E%3Cpath d='M12 8v4M12 16h.01'/%3E%3C/svg%3E\")"
-    background_position = "center right 18px"
-    background_size = "24px auto"
-    background_repeat = "no-repeat"
-    (@focused) {
-      border_color = "#964a50"
-      shadow = "0 0 0 1.5px #ce7e7b"
-    }
-  }
-}
-
-define style.valid {
-  (&:where(:not(label)), > :where(.control)) {
-    border_color = "#2a7b6f"
-    padding_right = "60px"
-    background_image = "url(\"data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%2362af9a' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M20 6 9 17l-5-5'/%3E%3C/svg%3E\")"
-    background_position = "center right 18px"
-    background_size = "24px auto"
-    background_repeat = "no-repeat"
-    (@focused) {
-      border_color = "#2a7b6f"
-      shadow = "0 0 0 1.5px #62af9a"
-    }
-  }
 }
 
 define style.textbox {
@@ -3558,6 +3519,106 @@ define style.textstream {
       text_color = "red80"
     }
   }
+}
+
+component card(text) {
+  box {
+    if text then
+      span "{text}"
+    end
+    slot
+  }
+}
+
+component badge(text) {
+  box {
+    if text then
+      span "{text}"
+    end
+    slot
+  }
+}
+
+component nav(text) {
+  box {
+    if text then
+      span "{text}"
+    end
+    slot
+  }
+}
+
+component grid(text) {
+  box {
+    if text then
+      span "{text}"
+    end
+    slot
+  }
+}
+
+component group(text) {
+  box {
+    if text then
+      span "{text}"
+    end
+    slot
+  }
+}
+
+component container(text) {
+  block {
+    if text then
+      span "{text}"
+    end
+    slot
+  }
+}
+
+component prose(text) {
+  block {
+    if text then
+      span "{text}"
+    end
+    slot
+  }
+}
+
+component hint(text) {
+  box {
+    if text then
+      span "{text}"
+    end
+    slot
+  }
+}
+
+component dropdown(label) {
+  if label then
+    foldout "{label}" {
+      slot
+    }
+  else
+    foldout {
+      slot
+    }
+  end
+}
+
+component search(label) {
+  if label then
+    input "{label}" #type="search"
+  else
+    input #type="search"
+  end
+}
+
+component fileinput(label) {
+  if label then
+    input "{label}" #type="file"
+  else
+    input #type="file"
+  end
 }
 
 layout loading {

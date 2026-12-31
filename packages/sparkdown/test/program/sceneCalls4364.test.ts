@@ -212,14 +212,14 @@ describe("a construct the program cannot build (impower-internal#4364)", () => {
     },
   );
 
-  it("keeps the construct beside the message", () => {
+  it("keeps the construct beside the code", () => {
     const { program } = compileScript(
       ["scene start", "  choose", "    for i = 1, 2 do", "      * B {i}", "        break", "    end", "  end", "end", ""].join("\n"),
     );
     const [found] = Object.values(program.diagnostics ?? {}).flat();
     expect(found).toMatchObject({
       construct: "a break or continue inside a choice's body",
-      message: { value: expect.stringMatching(/^A `break` or `continue` can't stand in a choice's body/) },
+      code: "exit-from-choice-body",
     });
   });
 
