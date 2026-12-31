@@ -4,7 +4,7 @@ import { describe, expect, test } from "vitest";
 import { createDOMHarness, flushMicrotasks } from "./domTestHarness";
 import { advanceTo, useTimedAnimations } from "./timedAnimation";
 
-const LAYOUT = `layout main {
+const LAYOUT = `replace layout main {
   content.told #kind=action #clear {
     text
   }
@@ -90,7 +90,7 @@ end
   test("~~a ::b::~~ renders nested effect spans with independent --letter-index and both effect classes", async () => {
     const { h, restore } = await renderBeat(
       `${LAYOUT}
-define texteffect.wavy {
+override texteffect.wavy {
   keyframes {
     { translate = "0 -15%", opacity = 0.4, color = "#ff0000" }
     { translate = "0 0", opacity = 1, color = "#00ff00" }
@@ -102,7 +102,7 @@ define texteffect.wavy {
   }
 }
 
-define texteffect.shaky {
+override texteffect.shaky {
   keyframes {
     { translate = "2px 2px", opacity = 0.8, color = "#0000ff" }
     { translate = "-2px -2px", opacity = 0.9, color = "#ffffff" }
@@ -161,7 +161,7 @@ define style.told {
   }
 }
 
-define texteffect.wavy {
+override texteffect.wavy {
   keyframes {
     { rotate = "-10deg", opacity = 0.5 }
     { rotate = "10deg", opacity = 1 }
@@ -237,7 +237,7 @@ end
 
   test("editing a texteffect with identical text instructions updates stylesheet and rebuilds letters without duplication in batched and unbatched paths", async () => {
     const initialSource = `${LAYOUT}
-define texteffect.wavy {
+override texteffect.wavy {
   keyframes {
     { translate = "0 -15%" }
     { translate = "0 0" }

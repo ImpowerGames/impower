@@ -24,18 +24,18 @@ import {
 import type { UIHarness } from "./harness/uiTestHarness";
 
 const RESIZES = `
-define style.main {
+override style.main {
   transition = "layout 0.2s"
 }
 `;
 
 const STILL = `
-define style.main {
+override style.main {
   (@hide) { opacity = 0 }
 }
 `;
 
-const STYLES = /^define style\.\w+ \{\n(?: {2}.*\n)*\}\n/gm;
+const STYLES = /^(?:define|override) style\.\w+ \{\n(?: {2}.*\n)*\}\n/gm;
 
 const speech = (character: string, picture: string, text: string) => ({
   speaker: { character },

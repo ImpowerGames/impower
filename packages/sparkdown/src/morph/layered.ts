@@ -1,7 +1,6 @@
 import { ATTRIBUTE_ROOT, type AttributeLayer } from "../attributes";
 import { fileNameOfUri } from "../attributes/filePath";
-import { report } from "../compiler/diagnostics/defineDiagnostics.ts";
-import { DiagnosticSeverity, type UnconvertedText, type Worded } from "../compiler/types/diagnosticTypes";
+import { report, type Reported } from "../compiler/diagnostics/defineDiagnostics.ts";
 import { resolveImageAttributes, resolveImageReference, resolveImageRoot } from "../compiler/syntax/imageResolution";
 import { resolveImageLayers } from "../compiler/syntax/imageResolution";
 import { parse, type Node } from "../txml/txml";
@@ -165,7 +164,10 @@ export function layeredSizeCheck(context: Context | undefined, image: any): Laye
   return { mismatches: mismatchesOf(stack.files), unchecked: [...unchecked.values()], unsized: stack.unsized };
 }
 
-export type LayeredSizeReport = { uri: string } & Worded<{ severity: DiagnosticSeverity; message: UnconvertedText }>;
+export interface LayeredSizeReport {
+  uri: string;
+  report: Reported;
+}
 
 const fileLabel = (file: LayeredMorphFile) => {
   if (!file.uri) return file.name;
@@ -182,16 +184,8 @@ export function layeredSizeReports(
   const odd = mismatches.flatMap(({ file, size, bottom, pictureSize }): LayeredSizeReport[] => {
     const uri = file.uri ?? bottom.uri ?? pictureUri;
     if (!uri) return [];
-    return [
-      {
-        uri,
-        severity: DiagnosticSeverity.Warning,
-        message: {
-          kind: "markdown",
-          value: `Layer file "${fileLabel(file)}" is ${sizeLabel(size)} pixels, but picture "${picture}" is ${sizeLabel(pictureSize)}, the size of its bottom layer "${fileLabel(bottom)}". Morphs do not play on "${picture}" while its layer files differ in size. Export every layer at the document size.`,
-        },
-      },
-    ];
+    const sizes = { size: sizeLabel(size), size_picture: sizeLabel(pictureSize) };
+    return [{ uri, report: report(diagnostics["mismatched-layer-size"], { file: fileLabel(file), picture, file_bottom: fileLabel(bottom), ...sizes }) }];
   });
   const skipped = unchecked.flatMap((file): LayeredSizeReport[] => {
     const uri = file.uri ?? pictureUri;

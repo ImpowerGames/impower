@@ -110,7 +110,7 @@ end
   });
 
   it("keeps a longer path or a quoted reference in a struct body a string", () => {
-    const program = compile(`define style.card {
+    const program = compile(`override style.card {
   background_image = "image.mia@night.src"
   mask_image = "image.mia@night"
 }

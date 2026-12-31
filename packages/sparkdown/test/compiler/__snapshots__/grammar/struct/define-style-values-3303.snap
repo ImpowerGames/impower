@@ -18,7 +18,7 @@ sparkdown [0..310]
  │   │   │       │       │   │   └─ LuauDefineKindName [7..12]: "style"
  │   │   │       │       │   └─ LuauDefineKindPrefix_c2 [12..13]
  │   │   │       │       │       └─ LuauAccessorOperator [12..13]: "."
- │   │   │       │       └─ LuauDefineName [13..17]: "card"
+ │   │   │       │       └─ LuauDefineName [13..17]: "chip"
  │   │   │       ├─ LuauDefineNameAndInheritance_content [17..27]
  │   │   │       │   └─ LuauInheritanceOperation [17..27]
  │   │   │       │       ├─ LuauInheritanceOperation_c1 [17..18]

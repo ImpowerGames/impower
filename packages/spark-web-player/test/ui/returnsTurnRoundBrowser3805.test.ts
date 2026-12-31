@@ -6,6 +6,7 @@ import { join, resolve } from "node:path";
 import { pathToFileURL } from "node:url";
 import { chromium, type Browser, type Page } from "playwright";
 import { afterAll, beforeAll, describe, expect, test } from "vitest";
+import { defineHeader } from "@impower/sparkdown/test/amendedHeaders";
 import type { Shot, Shown } from "./harness/returningPage";
 import { VM_IN_PAGE } from "./harness/vmInPage";
 
@@ -28,7 +29,7 @@ const FADE = `opacity = 1
   (@initial) { opacity = 0 }
   (@hide) { opacity = 0, transition_duration = "${LEAVE_MS}ms" }`;
 
-const card = (name: string, look = FADE, extra = "") => `define style.${name} {
+const card = (name: string, look = FADE, extra = "") => `${defineHeader(`style.${name}`)} {
   position = "absolute"
   top = "20px"
   left = "20px"
@@ -58,11 +59,11 @@ replace layout stage {
   }
 }
 
-layout main {
+replace layout main {
   ${beside}
 }
 
-define style.cast {
+override style.cast {
   position = "absolute"
   inset = "0"
 }
@@ -80,7 +81,7 @@ sam: [[show portrait sam@calm]] <speed=0>After you.`,
 const HALL = `store on = true
 store items = {1, 2}
 
-layout main {
+replace layout main {
   hall {
     if on then
       badge { text "Badge" }
@@ -100,11 +101,11 @@ define style.hall {
 }
 `;
 
-const MENU = `define config.ui {
+const MENU = `override config.ui {
   layouts_initial = { "main", "menu" }
 }
 
-layout main {
+replace layout main {
   content #kind=action #clear { text }
 }
 
@@ -295,7 +296,7 @@ mia: [[show portrait mia@angry]] Through the window.`;
   ])("an element that a line shows again while it fades out, %s, takes its whole arrival from there (#4947)", async (_, inside, changes, hidden, shown) => {
     const lines = changes.map((change, i) => (change.startsWith("mia:") ? change : `${change}\n<speed=0>Line ${i}.`)).join("\n");
     const source = `${PEOPLE}
-layout main {
+replace layout main {
   ${inside}
   content.told #kind=action #clear { text }
 }
@@ -333,7 +334,7 @@ ${scene(lines)}`;
   ])("an element that is held in its place, out of the flow, by %s goes on from the place and size it is drawn at (#4947)", async (_, inside, changes, half, leaves) => {
     const lines = [...(half ? ["<speed=0>Zero."] : []), ...changes.map((change, i) => (change.startsWith("mia:") ? change : `${change}\n<speed=0>Line ${i}.`))].join("\n");
     const source = `${PEOPLE}
-layout main {
+replace layout main {
   hall {
     ${inside}
   }
@@ -404,7 +405,7 @@ define animation.fadeaway {
   timing { duration = "600ms", easing = "linear", fill = "both" }
 }
 
-layout main {
+replace layout main {
   guest { image }
   content.told #kind=action #clear { text }
 }
@@ -478,7 +479,7 @@ ${scene(`[[show guest mia@happy]]
   }, 60_000);
 
   const page = (lines: string, look = FADE) => `${PEOPLE}
-layout main {
+replace layout main {
   guest { image }
   content.told #kind=action #clear { text }
 }
@@ -635,7 +636,7 @@ ${scene(lines)}`;
     const source = `store items = {1, 2}
 
 ${PEOPLE}
-layout main {
+replace layout main {
   guest {
     image
     for n in items do
@@ -723,7 +724,7 @@ ${scene(lines)}`;
     const lines = ["<speed=0>One.", ...(half ? [turn(true, "Two")] : []), turn(false, "Three"), turn(true, "Four")].join("\n");
     const source = `store on = ${!half}
 
-layout main {
+replace layout main {
   hall {
     if on then
       badge { text "Badge" }
@@ -738,7 +739,7 @@ define style.hall {
   padding = "40px 0 0 100px"
 }
 
-define style.badge {
+override style.badge {
   position = "relative"
   opacity = 1
   left = "0px"
@@ -894,7 +895,7 @@ mia: [[show portrait mia@angry]] Through the window, which is a long way down, s
 
   test("the page is not settled while its first line is finished and waits to be drawn (#4968)", async () => {
     const source = `${PEOPLE}
-layout main {
+replace layout main {
   guest { image }
   content.told #kind=action #clear { text }
 }

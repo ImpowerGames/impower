@@ -6,6 +6,7 @@ import { lintComments } from "../luau/Linter";
 import { Location, Position } from "../luau/Location";
 import type { HotComment } from "../luau/Module";
 import { documentLine, documentPosition, isHiddenLine, isStoryLine, type LuauUnit, type TableGiven } from "./LuauDocumentChecker";
+import { doubledColonReport } from "./doubledPictureColon";
 import { trimmedRange, type LineIndex } from "./luauLexUtils";
 
 export const TYPECHECK_UNAVAILABLE_CODE = "TypecheckUnavailable";
@@ -150,6 +151,7 @@ const spanOf = ({ begin, end }: UnitDiagnostic): Location => new Location(new Po
 
 const UNPLACED_RETURN_CODE = "TypePackMismatch";
 const MISMATCH_CODE = "TypeMismatch";
+const UNKNOWN_NAME_CODE = "UnknownSymbol";
 export const UNEXPECTED_ITEM_CODE = "UnexpectedArrayLikeTableItem";
 
 const isAtReturn = ({ story }: LuauUnit, { line, column }: Pick<Position, "line" | "column">): boolean =>
@@ -173,7 +175,7 @@ export class DocumentDiagnostics {
     const diagnostic: TypecheckDiagnostic = {
       start: documentPosition(unit, begin),
       end: documentPosition(unit, end),
-      ...wordedIn(unit, found, unit.messages?.get(messagePlace(begin))),
+      ...wordedIn(unit, found, unit.messages?.get(messagePlace(begin)) ?? (code === UNKNOWN_NAME_CODE && unknownGlobal === undefined ? doubledColonReport(unit, begin) : undefined)),
       ...(unknownGlobal === undefined ? {} : { unknownGlobal, ...(isStoryLine(begin.line) ? { displayed: true } : {}) }),
       ...(undeclared === undefined ? {} : { undeclared }),
       ...(missed === undefined ? {} : { missed }),

@@ -1,27 +1,27 @@
+import { report, type Reported } from "../diagnostics/defineDiagnostics.ts";
 import type { SourceSpan, StructSource } from "../lower/define/structSource";
 import { morphRequirements } from "./bindMorph";
 import { MORPH_POLICY_FIELDS, parseMorphPartner } from "./morphSchema";
 import type { MorphIssue } from "./readMorphBody";
 import {
   ALLOWED,
-  HOME,
   POLICY_VOCABULARY,
+  choiceProblem,
   depthFormProblem,
   depthProblem,
-  describeValue,
   edgeLabels,
-  has,
   isRecord,
   keyframeStates,
-  partnerEdgeProblem,
   partnerFormProblem,
-  quoteValues,
   spreadProblem,
+  strayFieldProblem,
   type MorphDeclaration,
   type MorphValidationContext,
   type Span,
   type Where,
 } from "./morphValidationRules";
+import rulesDiagnostics from "./morphValidationRules.diagnostics.ts";
+import diagnostics from "./validateMorph.diagnostics.ts";
 import {
   validateOwnClips,
   validateOwnConditions,
@@ -43,7 +43,6 @@ import {
   validateInheritedPolicies,
   validateInheritedRest,
 } from "./validateMorphEffective";
-import type { MorphProblem } from "../syntax/morphPoseStates";
 
 export type { MorphDeclaration };
 
@@ -56,10 +55,10 @@ function createValidationContext(decl: MorphDeclaration, issues: MorphIssue[]): 
   const posesUnread = readsUnreadPoses(decl.unread);
   const startUnread = readsUnreadStart(decl.unread);
   const unread = (...path: string[]) => isUnread(decl.unread, ...path);
-  const push = (span: Span | undefined | null, ...[problem, severity = "error"]: MorphProblem) => {
+  const push = (span: Span | undefined | null, problem: Reported) => {
     const at = span ?? decl.name;
     if (unreadSpans.some(({ from, to }) => from <= at.from && at.to <= to)) return;
-    issues.push({ from: at.from, to: at.to, ...(typeof problem === "string" ? { message: problem, severity } : { report: problem }) });
+    issues.push({ from: at.from, to: at.to, report: problem });
   };
   const src = (obj: unknown): StructSource | undefined => (obj && typeof obj === "object" ? sources.get(obj) : undefined);
   const keySpan = (obj: unknown, key: string): SourceSpan | undefined => src(obj)?.keys.get(key) ?? src(obj)?.lines.get(key);
@@ -73,9 +72,7 @@ function createValidationContext(decl: MorphDeclaration, issues: MorphIssue[]): 
     for (const key of Object.keys(obj)) {
       if (ALLOWED[where].includes(key) || ignore(key)) continue;
       const span = keySpan(obj, key);
-      if (key === "option" && where === "container") push(span, "Use `state` to choose an attribute state: `state = \"closed\"`.");
-      else if (HOME[key]) push(span, `\`${key}\` belongs ${HOME[key]}.`);
-      else push(span, `Unknown morph field \`${key}\`.`);
+      push(span, key === "option" && where === "container" ? report(diagnostics["option-in-pose-container"]) : strayFieldProblem(key));
     }
   };
   const checkPolicy = (obj: Record<string, unknown>) => {
@@ -87,9 +84,7 @@ function createValidationContext(decl: MorphDeclaration, issues: MorphIssue[]): 
         field === "spread"
           ? spreadProblem(value)
           : vocab
-            ? has(vocab, value)
-              ? null
-              : `${describeValue(value)} is not a \`${field}\`. Use ${quoteValues(vocab)}.`
+            ? choiceProblem(field, vocab, value)
             : posesUnread
               ? depthFormProblem(value)
               : depthProblem(value, driven);
@@ -103,19 +98,19 @@ function createValidationContext(decl: MorphDeclaration, issues: MorphIssue[]): 
     const itemSpan = (i: number) => (list ? (src(list)?.itemValues[i] ?? src(list)?.items[i]) : valueSpan(policy, "partner"));
     const problem = partnerFormProblem(value);
     if (problem) {
-      push(problem.item === undefined ? keySpan(policy, "partner") : itemSpan(problem.item), problem.message);
+      push(problem.item === undefined ? keySpan(policy, "partner") : itemSpan(problem.item), problem.report);
       return;
     }
     if (edges.has(label) && !unread("clips")) {
-      push(keySpan(policy, "partner"), partnerEdgeProblem(label));
+      push(keySpan(policy, "partner"), report(rulesDiagnostics["partner-of-aperture-edge"], { label }));
       return;
     }
     const labels = parseMorphPartner(value)!;
     if (labels.every((l) => l === label)) {
-      push(itemSpan(0), `\`partner\` names only \`${label}\` itself, which pairs by name just as leaving \`partner\` out does.`, "warning");
+      push(itemSpan(0), report(diagnostics["partner-with-itself"], { label }));
     }
     labels.forEach((l, i) => {
-      if (labels.indexOf(l) < i) push(itemSpan(i), `\`${l}\` is listed twice in \`partner\`; its first mention sets its rank.`, "warning");
+      if (labels.indexOf(l) < i) push(itemSpan(i), report(diagnostics["repeated-partner"], { label: l }));
     });
   };
   return { decl, driven, edges, start, push, src, keySpan, valueSpan, lineSpan, writtenAsVariable, posesUnread, startUnread, unread, unreadIn, checkFields, checkPolicy, checkPartner };

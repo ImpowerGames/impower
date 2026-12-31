@@ -5,10 +5,10 @@ import { File } from "../../src/compiler/types/programTypes";
 const URI = "file://proj/main.sd";
 
 const SOURCE = [
-  "define style.card {",
+  "override style.card {",
   "  background_color = \"black\"",
   "}",
-  "layout main {",
+  "replace layout main {",
   "  box",
   "}",
   "scene start",

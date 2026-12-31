@@ -19,7 +19,7 @@ layout poll {
     content #kind=action #variant=loud { text }
   end
 }
-layout main {
+replace layout main {
   content #kind=dialogue { text }
 }
 `;
@@ -94,7 +94,7 @@ layout phone {
     template.line #kind=dialogue #variant=receive #speaker={who} { text }
   }
 }
-layout main {
+replace layout main {
   content #kind=dialogue { text }
 }
 `);

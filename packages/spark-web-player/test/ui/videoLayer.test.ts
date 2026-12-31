@@ -519,7 +519,7 @@ const SOUND_SOURCE = `define video.bunny_wave {
   src = "${WAVE}"
 }
 
-define mixer.movie {
+override mixer.movie {
   gain = 0.25
 }
 

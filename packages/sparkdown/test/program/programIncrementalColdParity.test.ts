@@ -280,11 +280,11 @@ describe("I-4375: a call's row after a `)` closes the call on a later line", () 
     ["a call", "r(\n=end", "[[0,-1,0,25,1,1]]"],
     ["a call with a value on the later line", "r(\n1 =end", "[[0,-1,0,25,1,3]]"],
     ["a call holding an open call", "r(1, g(\n=end", "[[0,-1,0,25,1,1]]"],
-    ["a call after an assignment", "a=(1)r(\n=end", "[[0,-1,0,25,0,30],[4,-1,0,30,1,1]]"],
+    ["a call after an assignment", "a=(1)r(\n=end", "[[0,-1,0,30,1,1]]"],
     [
       "a call after an assignment, with a value on the later line",
       "a=(1)r(\n1 =end",
-      "[[0,-1,0,25,0,30],[4,-1,0,30,1,3]]",
+      "[[0,-1,0,30,1,3]]",
     ],
   ])("ends where a cold compile ends it: %s", (_, code, rows) => {
     const { cold } = replay(`scene\nfunction end e=(function)${code}`, [insertAfter(code, ")")]);

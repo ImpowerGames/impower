@@ -47,6 +47,7 @@ end
         seeded,
       );
       expect(errorsOf(program)).toEqual([]);
+      expect(warningsOf(program)).toEqual([[2, coded("redefined-builtin", { definition: "config `ui`", form: "override config.ui { … }" })]]);
       expect(play(program)).toEqual({ output: "mine\n", errors: [] });
     },
   );
@@ -114,6 +115,7 @@ end
 `;
     const program = compileWith(source, false);
     expect(errorsOf(program)).toEqual([]);
+    expect(warningsOf(program)).toEqual([[0, coded("redefined-builtin", { definition: "config `ui`", form: "override config.ui { … }" })]]);
     expect(play(program, () => recordedScript(source, context))).toEqual({ output: "[1]\n", errors: [] });
   });
 });

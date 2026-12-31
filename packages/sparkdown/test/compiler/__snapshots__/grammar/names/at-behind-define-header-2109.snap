@@ -99,7 +99,7 @@ sparkdown [0..95]
  │   │   │   └─ LuauDefineNameAndInheritance [47..49]
  │   │   │       ├─ LuauDefineNameAndInheritance_begin [47..48]
  │   │   │       │   └─ LuauDefineNameAndInheritance_begin_c1 [47..48]
- │   │   │       │       └─ LuauDefineName [47..48]: "d"
+ │   │   │       │       └─ LuauDefineName [47..48]: "f"
  │   │   │       ├─ LuauDefineNameAndInheritance_content [48..49]
  │   │   │       │   └─ ExtraWhitespace [48..49]: " "
  │   │   │       └─ LuauDefineNameAndInheritance_end 49

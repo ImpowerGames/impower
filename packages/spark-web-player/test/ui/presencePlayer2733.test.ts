@@ -26,7 +26,7 @@ const installTransitions = (win: any) => {
   };
 };
 
-const FADING_BOX = `define config.ui {
+const FADING_BOX = `override config.ui {
   layouts_initial = { }
 }
 
@@ -38,7 +38,7 @@ define style.said {
   (@hide) { opacity = 0, transition_duration = "120ms" }
 }
 
-layout main {
+replace layout main {
   content.said #kind=dialogue #clear {
     text
   }
@@ -296,17 +296,17 @@ describe("the player plays an element's @initial, @show and @hide (#2733)", () =
   });
 
   test("a click that shows the whole line removes a branch still leaving", async () => {
-    const h = await playing(`define config.ui {
+    const h = await playing(`override config.ui {
   layouts_initial = { }
 }
 
 store shown = true
 
-define style.badge {
+override style.badge {
   (@hide) { opacity = 0 }
 }
 
-layout main {
+replace layout main {
   if shown then
     badge {
       text "Badge"
@@ -352,7 +352,7 @@ layout main {
   });
 
   test("a picture replacing a leaving line clears the line and keeps the target", async () => {
-    const h = await playing(`define config.ui {
+    const h = await playing(`override config.ui {
   layouts_initial = { }
 }
 
@@ -364,7 +364,7 @@ define style.said {
   (@hide) { opacity = 0 }
 }
 
-layout main {
+replace layout main {
   content.said #kind=dialogue #clear {
     text
     image

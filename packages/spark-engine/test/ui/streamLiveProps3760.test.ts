@@ -4,6 +4,7 @@ import type { StreamEntry } from "../../src/game/modules/ui/types/StreamState";
 import { collectNodes } from "../../src/game/modules/ui/reactive/reactiveRegions";
 import { coordinator, finishThenPress, tick, typed } from "./harness/reactiveDrivers";
 import { createHarness, flattenMessages, flushMicrotasks, MAIN_URI } from "./harness/uiTestHarness";
+import { layoutHeader } from "@impower/sparkdown/test/amendedHeaders";
 
 type Harness = ReturnType<typeof createHarness>;
 
@@ -33,7 +34,7 @@ define character.MIA {
 
 const TEMPLATE = "template.bubble #kind=dialogue { text }";
 
-const phone = (props: string, name = "phone") => `layout ${name} {
+const phone = (props: string, name = "phone") => `${layoutHeader(name)} {
   stream.thread ${props} {
     ${TEMPLATE}
   }

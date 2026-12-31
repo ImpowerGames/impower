@@ -47,7 +47,7 @@ async function stressOf(line: string, prelude = "") {
 }
 
 const typewriter = (settings: Record<string, number>) =>
-  `\ndefine typewriter {\n${Object.entries(settings)
+  `\noverride typewriter {\n${Object.entries(settings)
     .map(([key, value]) => `  ${key} = ${value}`)
     .join("\n")}\n}\n`;
 

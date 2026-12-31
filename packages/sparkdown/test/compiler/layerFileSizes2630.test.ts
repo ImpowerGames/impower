@@ -72,17 +72,9 @@ const LIDS = `${P}/ava lids.on.png`;
 const sizeWarnings = (program: ReturnType<typeof compile>) =>
   Object.entries(program.diagnostics ?? {}).flatMap(([uri, list]) =>
     list
-      .filter((diagnostic) => {
-        const message = diagnostic.message as unknown as { value: string } | string;
-        return /document size/.test(typeof message === "string" ? message : message.value);
-      })
+      .filter(({ code }) => code === "mismatched-layer-size")
       .map((diagnostic) => ({ uri, diagnostic })),
   );
-
-const text = (diagnostic: { message: unknown }) => {
-  const message = diagnostic.message as { value: string } | string;
-  return typeof message === "string" ? message : message.value;
-};
 
 describe("a layered picture whose layer files differ in pixel size (#2630)", () => {
   test("one warning on the odd file, naming both sizes, and no morph reference", () => {
@@ -90,11 +82,7 @@ describe("a layered picture whose layer files differ in pixel size (#2630)", () 
     const warnings = sizeWarnings(program);
     expect(warnings).toHaveLength(1);
     expect(warnings[0]!.uri).toBe(LIDS);
-    const message = text(warnings[0]!.diagnostic);
-    expect(message).toContain("480×640");
-    expect(message).toContain("512×768");
-    expect(message).toContain('"ava"');
-    expect(message).toContain('"ava.png"');
+    expect(warnings[0]!.diagnostic.data.values).toEqual({ file: "ava lids.on.png", size: "480×640", picture: "ava", size_picture: "512×768", file_bottom: "ava.png" });
     expect(warnings[0]!.diagnostic.severity).toBe(2);
     expect(program.morphs?.variants["ava"]).toBeUndefined();
   });
@@ -170,7 +158,7 @@ end
     expect(matching.morphs?.variants["ava"]).toHaveLength(1);
     const odd = compile(BLINK, sizes(jpeg(180, 240, [], scan)));
     expect(sizeWarnings(odd).map(({ uri }) => uri)).toEqual([LIDS]);
-    expect(text(sizeWarnings(odd)[0]!.diagnostic)).toContain("180×240");
+    expect(sizeWarnings(odd)[0]!.diagnostic.data.values.size).toBe("180×240");
     expect(odd.morphs?.variants["ava"]).toBeUndefined();
     for (const lids of [
       jpeg(180, 240, exif, scan),

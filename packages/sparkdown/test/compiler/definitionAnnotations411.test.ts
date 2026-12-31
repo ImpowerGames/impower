@@ -1070,7 +1070,7 @@ describe("modes (I-411)", () => {
       .map(({ at }) => Number(at.split(":")[0]));
 
   const frontMatter = (mode: string) => `---\ntypecheck: ${mode}\n---\n`;
-  const config = (mode: string) => `define config.typecheck {\n  mode = "${mode}"\n}\n`;
+  const config = (mode: string) => `override config.typecheck {\n  mode = "${mode}"\n}\n`;
 
   test.each([
     ["the front matter", frontMatter],

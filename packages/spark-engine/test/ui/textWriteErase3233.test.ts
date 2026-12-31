@@ -135,7 +135,7 @@ define typewriter.location {
   suffix = "]"
 }
 
-define typewriter.dialogue {
+override typewriter.dialogue {
   letter_pause = 0.02
 }
 
@@ -404,7 +404,7 @@ end
   });
 
   test("mid-line erase preserves after timing and multiple mid-line writes keep every phase in ui/write-text", async () => {
-    const source = `define typewriter.action {
+    const source = `override typewriter.action {
   letter_pause = 0.05
 }
 
@@ -482,7 +482,7 @@ end
   });
 
   test("timed write-then-erase unhides a newly opened hidden text slot so the intermediate write is visible", async () => {
-    const source = `define typewriter.action {
+    const source = `override typewriter.action {
   letter_pause = 0.05
 }
 

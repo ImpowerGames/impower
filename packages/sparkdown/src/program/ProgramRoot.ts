@@ -8,6 +8,7 @@ import {
   START_FLOW_NAME,
   SymbolKind,
   UNDEFINED_KIND,
+  identifyingLabel,
   readableSymbolLabel,
   type SequenceKind,
 } from "./ProgramSymbols";
@@ -471,8 +472,12 @@ export class ProgramRoot {
     return this.parts.definitions.chunk[symbol]! >= 0 ? this.place(symbol) : undefined;
   }
 
-  labelOf(symbol: number): string {
+  protected recordedLabelOf(symbol: number): string {
     return this.parts.labels.get(symbol) ?? this.table.symbols[symbol] ?? "";
+  }
+
+  labelOf(symbol: number): string {
+    return identifyingLabel(this.recordedLabelOf(symbol));
   }
 
   runFileOf(symbol: number): RunFile | undefined {
@@ -484,7 +489,7 @@ export class ProgramRoot {
     if (file) {
       return file.label;
     }
-    const label = readableSymbolLabel(this.labelOf(symbol));
+    const label = readableSymbolLabel(this.recordedLabelOf(symbol));
     if (this.parts.runFiles.size === 0) {
       return label;
     }

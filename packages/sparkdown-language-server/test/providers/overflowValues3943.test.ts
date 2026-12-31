@@ -20,7 +20,7 @@ const compile = (text: string) => {
   return compiler.compile({ textDocument: { uri: MAIN } }).program!;
 };
 
-const styleOf = (line: string, inBlock: boolean) => `define style.card {\n${inBlock ? `  (& >> *) {\n    ${line}\n  }` : `  ${line}`}\n}\n`;
+const styleOf = (line: string, inBlock: boolean) => `override style.card {\n${inBlock ? `  (& >> *) {\n    ${line}\n  }` : `  ${line}`}\n}\n`;
 
 describe.each([
   ["at the top level of a style", false],

@@ -77,6 +77,7 @@ import { sameNumbers, TwinLikeness, unlikeness, type AlignmentNesting } from "./
 import {
   anonymousSymbol,
   parentScene,
+  fieldNamedPart,
   internSymbol,
   isAnonymousSymbol,
   NUMBERED_SYNTHETIC_NAME,
@@ -3763,7 +3764,8 @@ const functionLabel = (fn: ParsedObject): string => {
   let at: ParsedObject | null = fn;
   while (at && !(at instanceof ParsedStory)) {
     if (at instanceof FlowBase) {
-      names.unshift(at._authoredName ?? at.identifier?.name ?? "");
+      const name = at._authoredName ?? at.identifier?.name ?? "";
+      names.unshift(fieldNamedPart(name, at._fieldName));
     }
     at = at.parent;
   }

@@ -48,7 +48,7 @@ const PICTURE_STORY = `define image.HERO {
 replace layout stage {
   portrait #clear { image }
 }
-layout main {
+replace layout main {
   content #kind=action #clear { text }
 }
 
@@ -84,7 +84,7 @@ scene start
 end
 `;
 
-const FONT_STORY = `define config.ui {
+const FONT_STORY = `override config.ui {
   layouts_initial = { }
 }
 

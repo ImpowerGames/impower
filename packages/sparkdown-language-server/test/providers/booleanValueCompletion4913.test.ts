@@ -9,11 +9,11 @@ vi.setConfig({ testTimeout: 60_000 });
 
 const config = { definitions: { optionals: DEFAULT_OPTIONAL_DEFINITIONS, schemas: DEFAULT_SCHEMA_DEFINITIONS } } as any;
 
-const program = compileProject("define style.card {\n  opacity = 1\n}\n");
+const program = compileProject("override style.card {\n  opacity = 1\n}\n");
 
 const itemsIn = (source: string, trigger?: string) => complete(source, { program, config, ...(trigger && { trigger }) }).items;
 
-const inStyle = (body: string, trigger?: string) => itemsIn(`define style.card {\n${body}\n}\n`, trigger);
+const inStyle = (body: string, trigger?: string) => itemsIn(`override style.card {\n${body}\n}\n`, trigger);
 
 const booleansOf = (items: ReturnType<typeof itemsIn>) => items.filter(({ label }) => /\b(?:true|false)\b/.test(label));
 

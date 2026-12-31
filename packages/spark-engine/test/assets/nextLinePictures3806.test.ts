@@ -218,7 +218,7 @@ end
   });
 
   it("across the end of a scene, when one loaded scene follows it, and at rest when more than one can", async () => {
-    const story = (end: string, start: string) => `define config.assets {
+    const story = (end: string, start: string) => `override config.assets {
   load_distance = 0
   loading_min = 0
 }
@@ -269,7 +269,7 @@ end
   it("through a scene with no line of its own, and at rest when that scene can lead to more than one", async () => {
     const story = (onward: string) => `store flag = true
 
-define config.assets {
+override config.assets {
   load_distance = 0
   loading_min = 0
 }
@@ -353,7 +353,7 @@ end
 
 describe("a picture a style changes is listed with its change (#3806)", () => {
   const BOX = [image("ui_box", looks("shape", "dialogue", "action")), image("iris")];
-  const story = (layout: string, start = "") => `define config.ui {
+  const story = (layout: string, start = "") => `override config.ui {
   layouts_initial = { }
 }
 
@@ -616,7 +616,7 @@ end
   });
 
   it("no further than predict_distance", async () => {
-    const t = await play(`define config.assets {
+    const t = await play(`override config.assets {
   predict_distance = 2
 }
 

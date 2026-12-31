@@ -28,16 +28,16 @@ const CASES: Case[] = [
     kind: "style",
     name: "card",
     path: ["opacity"],
-    number: "define style.card { opacity = 0.5 }",
-    quoted: 'define style.card { opacity = "0.5" }',
+    number: "override style.card { opacity = 0.5 }",
+    quoted: 'override style.card { opacity = "0.5" }',
     expected: "0.5",
   },
   {
     kind: "animation",
     name: "pulse",
     path: ["timing", "duration"],
-    number: "define animation.pulse { timing { duration = 0.8 } }",
-    quoted: 'define animation.pulse { timing { duration = "0.8" } }',
+    number: "override animation.pulse { timing { duration = 0.8 } }",
+    quoted: 'override animation.pulse { timing { duration = "0.8" } }',
     expected: 0.8,
   },
   {
@@ -100,18 +100,18 @@ const played = async (declaration: string) => {
 describe("keyframes written in `define animation.NAME` play (I-3303)", () => {
   it("`(from)`, `(50%)` and `(to)` keys play the animation their keyframe list plays", async () => {
     const positions = await played(
-      'define animation.pulse {\n  keyframes {\n    (from) { opacity = 0.4 }\n    (50%) { opacity = 1 }\n    (to) { opacity = 0.4 }\n  }\n  timing { duration = "0.8" }\n}',
+      'override animation.pulse {\n  keyframes {\n    (from) { opacity = 0.4 }\n    (50%) { opacity = 1 }\n    (to) { opacity = 0.4 }\n  }\n  timing { duration = "0.8" }\n}',
     );
     expect(positions?.keyframes?.length).toBe(3);
     const list = await played(
-      "define animation.pulse {\n  keyframes {\n    { offset = 0, opacity = 0.4 }\n    { offset = 0.5, opacity = 1 }\n    { offset = 1, opacity = 0.4 }\n  }\n  timing { duration = 0.8 }\n}",
+      "override animation.pulse {\n  keyframes {\n    { offset = 0, opacity = 0.4 }\n    { offset = 0.5, opacity = 1 }\n    { offset = 1, opacity = 0.4 }\n  }\n  timing { duration = 0.8 }\n}",
     );
     expect(positions).toEqual(list);
   });
 
   it("a keyframe list plays each of its frames", async () => {
     const list = await played(
-      "define animation.pulse {\n  keyframes {\n    { offset = 0, opacity = 0 }\n    { offset = 1, opacity = 1 }\n  }\n  timing { duration = 0.8 }\n}",
+      "override animation.pulse {\n  keyframes {\n    { offset = 0, opacity = 0 }\n    { offset = 1, opacity = 1 }\n  }\n  timing { duration = 0.8 }\n}",
     );
     expect(list?.keyframes?.length).toBe(2);
   });

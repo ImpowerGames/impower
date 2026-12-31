@@ -15,7 +15,7 @@ import {
 import { LANGUAGE_NAME } from "../../types/documentTypes";
 import { evaluatedIn, type PassWorkCounter } from "../../diagnostics/passWork";
 import { profile } from "../../diagnostics/profile";
-import { publishedPlaces, publishedReport, severityOfLevel } from "../../diagnostics/wordedDiagnostics";
+import { publishedDataField, publishedPlaces, wordingOfReport } from "../../diagnostics/wordedDiagnostics";
 
 export interface MorphSources {
   scripts: (MorphScript & { uri: string })[];
@@ -128,20 +128,19 @@ export function morphIssuePass(host: MorphIssuesHost): (program: SparkProgram) =
     }
     for (const [scriptUri, issues] of issuesByUri) {
       const doc = host.documents.get(scriptUri)!;
-      for (const issue of issues) {
-        const shift = shiftSinceCheck(scriptUri, issue.from);
-        const range = doc.range(issue.from + shift, issue.to + shift);
+      for (const { from, to, report, related } of issues) {
+        const shift = shiftSinceCheck(scriptUri, from);
+        const range = doc.range(from + shift, to + shift);
         ((program.diagnostics ??= {})[scriptUri] ??= []).push({
           range,
-          ...(issue.report
-            ? publishedReport(issue.report, { uri: scriptUri, range })
-            : { code: "morph", severity: severityOfLevel(issue.severity), message: { kind: "markdown", value: issue.message } }),
-          ...(issue.related
+          ...wordingOfReport(report),
+          ...publishedDataField(undefined, report),
+          ...(related
             ? {
                 relatedInformation: publishedPlaces(
-                  [{ location: { uri: issue.related.uri, range: { start: { line: 0, character: 0 }, end: { line: 0, character: 0 } } }, message: issue.related.message }],
+                  [{ location: { uri: related.uri, range: { start: { line: 0, character: 0 }, end: { line: 0, character: 0 } } } }],
                   { uri: scriptUri, range },
-                  issue.report,
+                  report,
                 ),
               }
             : {}),

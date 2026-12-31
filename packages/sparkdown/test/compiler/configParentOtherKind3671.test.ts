@@ -29,7 +29,7 @@ const KINDS = ["style", "animation", "theme", "framing", "texteffect"];
 
 describe("a config define's `as` parent declared under a type of its kind", () => {
   test.each(KINDS)("a %s accepts a parent declared under a builtin kind that is one of its defines", (kind) => {
-    expect(errorsOf(`define ${kind}.character { }\n\ndefine character.hero { }\n\ndefine ${kind}.card as hero { }\n`)).toEqual([]);
+    expect(errorsOf(`define ${kind}.character { }\n\ndefine character.hero { }\n\ndefine ${kind}.chip as hero { }\n`)).toEqual([]);
   });
 
   test.each(KINDS)("a %s accepts a parent declared under a declared type that is one of its defines", (kind) => {
@@ -42,9 +42,9 @@ describe("a config define's `as` parent declared under a type of its kind", () =
     "a %s refuses a parent reached only through style, whose literal defines have no run-time table",
     (kind) => {
       const refusal = coded("unknown-define-parent", { kind, parent: "hero" });
-      expect(errorsOf(`define ${kind}.style { }\n\ndefine style.hero { }\n\ndefine ${kind}.card as hero { }\n`)).toEqual([refusal]);
+      expect(errorsOf(`define ${kind}.style { }\n\ndefine style.hero { }\n\ndefine ${kind}.chip as hero { }\n`)).toEqual([refusal]);
       expect(
-        errorsOf(`define ${kind}.style { }\n\ndefine style.character { }\n\ndefine character.hero { }\n\ndefine ${kind}.card as hero { }\n`),
+        errorsOf(`define ${kind}.style { }\n\ndefine style.character { }\n\ndefine character.hero { }\n\ndefine ${kind}.chip as hero { }\n`),
       ).toEqual([refusal]);
     },
   );

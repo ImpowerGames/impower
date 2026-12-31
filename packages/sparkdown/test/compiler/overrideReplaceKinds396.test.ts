@@ -324,17 +324,17 @@ describe("an unknown type checking mode", () => {
       .flat()
       .filter(({ code }) => code === "unknown-typecheck-mode")
       .map(({ range }) => range.start.line);
-  const DEFINED = 'define config.typecheck {\n  mode = "slow"\n}\n';
+  const SLOW = 'override config.typecheck {\n  mode = "slow"\n}\n';
 
   test("is reported where the last block that applies writes it", () => {
-    expect(modeLines(DEFINED)).toEqual([1]);
-    expect(modeLines(`override config.typecheck {\n  mode = "fast"\n}\n${DEFINED}`)).toEqual([1]);
-    expect(modeLines(`${DEFINED}override config.typecheck {\n  mode = "fast"\n}\n`)).toEqual([4]);
+    expect(modeLines(SLOW)).toEqual([1]);
+    expect(modeLines(`override config.typecheck {\n  mode = "fast"\n}\n${SLOW}`)).toEqual([4]);
+    expect(modeLines(`${SLOW}override config.typecheck {\n  mode = "fast"\n}\n`)).toEqual([4]);
   });
 
   test("is not reported on a header that cannot be read", () => {
-    expect(modeLines(`${DEFINED}override config.typecheck.mode {\n  mode = "fast"\n}\n`)).toEqual([1]);
-    expect(modeLines(`${DEFINED}replace config.typecheck\n`)).toEqual([1]);
+    expect(modeLines(`${SLOW}override config.typecheck.mode {\n  mode = "fast"\n}\n`)).toEqual([1]);
+    expect(modeLines(`${SLOW}replace config.typecheck\n`)).toEqual([1]);
   });
 
   const reportedIn = (main: string, other: string) => {
@@ -347,12 +347,10 @@ describe("an unknown type checking mode", () => {
   const modeBlock = (word: string, mode: string) => `${word} config.typecheck {\n  mode = "${mode}"\n}\n`;
 
   test("is not reported on a mode that a `replace` drops", () => {
-    expect(reportedIn(`${DEFINED}replace config.typecheck {\n}\n`, modeBlock("override", "fast"))).toEqual([[OTHER, 1]]);
+    expect(reportedIn(`${SLOW}replace config.typecheck {\n}\n`, modeBlock("override", "fast"))).toEqual([[OTHER, 1]]);
   });
 
   test("is reported only in the file whose block sets it", () => {
-    expect(reportedIn(modeBlock("define", "strict"), modeBlock("override", "fast"))).toEqual([[OTHER, 1]]);
-    expect(reportedIn(modeBlock("override", "fast"), modeBlock("define", "strict"))).toEqual([[MAIN_URI, 1]]);
     expect(reportedIn(modeBlock("override", "strict"), modeBlock("override", "fast"))).toEqual([[OTHER, 1]]);
     expect(reportedIn(modeBlock("override", "fast"), modeBlock("override", "strict"))).toEqual([]);
   });

@@ -45,7 +45,7 @@ const KINDS: ((n: number) => string[])[] = [
   (n) => [`& open = not open`, `MIA [aside]: W${n}w and the group turns >`],
 ];
 
-const SOURCE = (lines: readonly string[]) => `define config.ui {
+const SOURCE = (lines: readonly string[]) => `override config.ui {
   layouts_initial = { }
 }
 

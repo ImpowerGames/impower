@@ -1,7 +1,7 @@
 import { describe, expect, test } from "vitest";
 import { testCompiler } from "../engineUnderTest";
 import { expectIncrementalEqualsCold } from "./defineReadings";
-import { coded, reportText } from "../reportText";
+import { coded, reportText, reported } from "../reportText";
 
 const URI = "inmemory:///main.sd";
 
@@ -39,9 +39,9 @@ const missing = (key: string) => coded("unassigned-field", { key });
 const missingInBlock = (key: string) =>
   coded("unassigned-field-or-entries", { key });
 
-const NEEDS_TWO = "A morph needs at least two keyframes to move between.";
-const PLAIN_DELAY = "Timing values are numbers of seconds.";
-const EASING = "`easing` is a timing function, such as `\"ease-out\"` or `\"steps(3)\"`.";
+const NEEDS_TWO = reported("too-few-keyframes");
+const PLAIN_DELAY = reported("timing-value-in-other-unit");
+const EASING = reported("invalid-easing");
 
 describe("a morph line without its `=` is reported on its own line (I-2165)", () => {
   test.each([
@@ -55,7 +55,7 @@ describe("a morph line without its `=` is reported on its own line (I-2165)", ()
     expect(reports).toEqual([
       [3, line, message],
       [4, '"soon"', PLAIN_DELAY],
-      [5, other.split(" = ")[1], other === "easing = 5" ? EASING : expect.stringContaining("`frame_rate` is a number")],
+      [5, other.split(" = ")[1], other === "easing = 5" ? EASING : reported("invalid-frame-rate")],
     ]);
   });
 
@@ -64,7 +64,7 @@ describe("a morph line without its `=` is reported on its own line (I-2165)", ()
     expect(layers("fallback fade")).toEqual([[3, "fallback fade", missingInBlock("fallback")]]);
     expect(layers("fallback fade", 'blend = "melt"')).toEqual([
       [3, "fallback fade", missingInBlock("fallback")],
-      [3, '"melt"', expect.stringContaining("is not a `blend`")],
+      [3, '"melt"', reported("unknown-morph-value", { field: "blend" })],
     ]);
   });
 
@@ -90,17 +90,17 @@ describe("the other mistakes of a morph with such a line are still reported (I-2
     expect(
       reportsOf(morph("blink", 'method = "bent"', 'blend "fade"', "bogus = 1", "timing { duration = 0 }", "rest { mouth { } }", ...KEYFRAMES)),
     ).toEqual([
-      [1, '"bent"', expect.stringContaining("is not a `method`")],
+      [1, '"bent"', reported("unknown-morph-value", { field: "method" })],
       [2, 'blend "fade"', missing("blend")],
-      [3, "bogus", "Unknown morph field `bogus`."],
-      [4, "0", "`duration` must be greater than 0."],
-      [5, "mouth { }", expect.stringContaining("needs a `state`")],
+      [3, "bogus", reported("unknown-morph-field", { field: "bogus" })],
+      [4, "0", reported("non-positive-time", { field: "duration" })],
+      [5, "mouth { }", reported("stateless-rest-container", { container: "mouth" })],
     ]);
   });
 
   test("an absent field that no line names", () => {
     expect(reportsOf(morph("blink", "timing { duration 1 }", ...KEYFRAMES))).toEqual([
-      [0, "blink", expect.stringContaining("`method` is required")],
+      [0, "blink", reported("morph-without-method")],
       [1, "duration 1", missing("duration")],
     ]);
   });
@@ -115,7 +115,7 @@ describe("the other mistakes of a morph with such a line are still reported (I-2
       reportsOf(morph("blink", 'method = "bend"', "timing { duration 1 }", "keyframes {", "  (from) { eyes { } }", '  (to) { mouth { translate = "0 8px" } }', "}")),
     ).toEqual([
       [2, "duration 1", missing("duration")],
-      [4, "eyes { }", expect.stringContaining("poses nothing")],
+      [4, "eyes { }", reported("empty-pose-container")],
     ]);
   });
 
@@ -123,7 +123,7 @@ describe("the other mistakes of a morph with such a line are still reported (I-2
     const parent = morph("blink", "method bend", ...KEYFRAMES);
     expect(reportsOf(`${parent}${morph("wink as blink", "timing { delay = -1 }")}`)).toEqual([
       [1, "method bend", missing("method")],
-      [8, "-1", "`delay` must not be negative."],
+      [8, "-1", reported("negative-time", { field: "delay" })],
     ]);
   });
 });
@@ -178,7 +178,7 @@ describe("no report follows from the line alone (I-2165)", () => {
     expect(reportsOf(`${parent}${morph("wink as blink", 'method = "bend"', "timing { iteration_delay_min = 3; iteration_delay_max = 2 }")}`)).toEqual([
       [1, "method bend", missing("method")],
       [3, "iteration_delay_min 1", missing("iteration_delay_min")],
-      [11, "iteration_delay_max", "`iteration_delay_max` (2) must be at least `iteration_delay_min` (3)."],
+      [11, "iteration_delay_max", reported("reversed-iteration-delay", { delay_max: 2, delay_min: 3 })],
     ]);
   });
 
@@ -196,8 +196,8 @@ describe("no report follows from the line alone (I-2165)", () => {
       reportsOf(morph("blink", 'method = "bend"', line, "keyframes {", `  (from) { eyes { ${from} } }`, '  (to) { eyes { state = "wide" } }', "}"), [face])
         .map(([, , message]) => message)
         .filter((message) => !message.startsWith("unassigned-field"));
-    const NO_WIDE = "No image's `eyes` group has a `wide` state.";
-    const UNFIT = "`blink` does not apply to image `face`: its `eyes` group has no `wide` state.";
+    const NO_WIDE = reported("state-in-no-image", { group: "eyes", state: "wide" });
+    const UNFIT = reported("image-without-morph-state", { morph: "blink", image: "face", group: "eyes", state: "wide" });
     expect(warnings("timing { duration 1 }", 'state = "open"')).toEqual([UNFIT, NO_WIDE]);
     expect(warnings("timing { duration = 1 }", "state open")).toEqual([NO_WIDE]);
     expect(warnings('when "eyes.open"', 'state = "open"')).toEqual([NO_WIDE]);
@@ -213,8 +213,8 @@ describe("a morph field set to a variable that has no value yet (I-2165)", () =>
   test("leaves the other mistakes of the morph reported", () => {
     const reports = reportsOf(`const m = 1 + 1\n${morph("blink", "method = m", "timing { duration = 0 }", ...KEYFRAMES)}`);
     expect(reports).toEqual([
-      [2, "m", expect.stringContaining("A morph needs `method` before the game starts")],
-      [3, "0","`duration` must be greater than 0."],
+      [2, "m", reported("morph-value-unset-at-start", { field: "method" })],
+      [3, "0",reported("non-positive-time", { field: "duration" })],
     ]);
   });
 });

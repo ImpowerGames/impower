@@ -12,7 +12,7 @@ const ASSETS: File[] = [
   },
 ];
 
-const story = (load: string) => `define config.assets {
+const story = (load: string) => `override config.assets {
   loading_transition = "screenfade"
 }
 

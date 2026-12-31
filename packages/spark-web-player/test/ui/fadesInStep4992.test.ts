@@ -33,11 +33,11 @@ const PICTURES = [
   { name: "bunny", data: drawing(`<rect width="100" height="100" fill="#fff"/>`) },
 ];
 
-const FRONT = `define config.ui {
+const FRONT = `override config.ui {
   layouts_initial = { "main", "stage" }
 }
 
-layout main {
+replace layout main {
   content #kind=dialogue #clear { text }
 }
 `;
@@ -61,7 +61,7 @@ const DARK = `background_color = "#204060"`;
 const SHOWN = "[[open textbox]] [[show guest bunny]] Quietly.";
 
 const HOVERED = (bends: boolean) => `${FRONT}
-layout stage {
+replace layout stage {
   guest {
     image
     box { image }
@@ -103,7 +103,7 @@ end
 const PLAIN = (lines: readonly string[]) => `store flag = ${!lines.includes("& flag = true")}
 
 ${FRONT}
-layout stage {
+replace layout stage {
   guest {
     image
     bar
@@ -184,7 +184,7 @@ define character.SAM {
   name = "SAM"
 }
 
-layout main {
+replace layout main {
   content #kind=dialogue #clear { text }
 }
 

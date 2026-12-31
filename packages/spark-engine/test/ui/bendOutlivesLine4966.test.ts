@@ -17,7 +17,7 @@ const SMALL = "ui_box:shape.small";
 
 const LEAVE = "They leave by the door at the back of the hall.";
 
-const story = (...lines: string[]) => `define config.ui {
+const story = (...lines: string[]) => `override config.ui {
   layouts_initial = { }
 }
 

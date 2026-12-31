@@ -17,7 +17,7 @@ component banner {
   frame { ${element}${mark} { ${leaf} } }
 }
 
-define config.ui {
+override config.ui {
   layouts_initial = { "textbox" }
 }
 
@@ -116,7 +116,7 @@ component banner {
   frame { crest() }
 }
 
-define config.ui {
+override config.ui {
   layouts_initial = { "textbox" }
 }
 

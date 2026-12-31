@@ -43,7 +43,7 @@ function compileUI(source: string): {
 
 describe("layout · named-element tree", () => {
   test("nested elements + scalars + bare markers", () => {
-    const r = compileUI(`layout main {
+    const r = compileUI(`replace layout main {
   playfield {
     backdrop {
       image "black"
@@ -77,7 +77,7 @@ end
 
 describe("layout · classed element with content", () => {
   test("`text.big \"…\"` splits into key = tag + classes, value = content", () => {
-    const r = compileUI(`layout main {
+    const r = compileUI(`replace layout main {
   column {
     text.big "Sparkle x Pico"
     text "plain"
@@ -101,7 +101,7 @@ end
   });
 
   test("inline attributes are still excised from a classed content line", () => {
-    const r = compileUI(`layout main {
+    const r = compileUI(`replace layout main {
   column {
     text.big #padding=8 "Titled"
     button.primary "Go" @click=noop
@@ -135,7 +135,7 @@ end
 
 describe("layout · adjacency content", () => {
   test("`tag \"content\"` puts its content in the context struct", () => {
-    const r = compileUI(`layout main {
+    const r = compileUI(`replace layout main {
   playfield {
     backdrop {
       image "black"
@@ -175,7 +175,7 @@ end
 
 describe("layout · classes", () => {
   test("classes stay in the static struct key; content is the value", () => {
-    const r = compileUI(`layout main {
+    const r = compileUI(`replace layout main {
   playfield {
     mask.shadow_1
     text.heading_text "Inventory"
@@ -251,7 +251,7 @@ end
 
 describe("component", () => {
   test("component produces $type component", () => {
-    const r = compileUI(`component card {
+    const r = compileUI(`replace component card {
   body {
     content #kind=title {
       text
@@ -284,7 +284,7 @@ end
 
 describe("layout · coexistence", () => {
   test("layout + style + narrative compile together", () => {
-    const r = compileUI(`define style.title {
+    const r = compileUI(`override style.title {
   font_size = "lg"
 }
 layout s {

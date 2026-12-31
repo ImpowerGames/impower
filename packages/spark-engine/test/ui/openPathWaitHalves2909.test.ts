@@ -8,7 +8,7 @@ const SOURCE = `replace layout stage {
     image
   }
 }
-layout main {
+replace layout main {
   talkbox {
     content #kind=dialogue #clear {
       text

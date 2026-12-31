@@ -591,13 +591,13 @@ ${root}  paints {
 `, "paints")).toContain("Colours and opacities that layers take at one pose");
     expect(docOf(PAINTED("|"), "targets")).toContain("whose drawings this entry paints");
     expect(docOf(PAINTED("|"), "state")).toContain("The pose the colour belongs to");
-    expect(docOf(PAINTED("|"), "when")).toContain("does not drive");
+    expect(docOf(PAINTED("|"), "when")).toContain("Applies the entry only in variants");
     expect(docOf(PAINTED("|"), "fill")).toContain("fill colour");
     expect(docOf(PAINTED("|"), "stroke")).toContain("stroke colour");
     expect(docOf(PAINTED("|"), "opacity")).toContain("The opacity the drawings take at the pose");
     expect(docOf(PAINTED("|"), "span")).toContain("Default `\"100%\"`");
     expect(docOf(PAINTED('state = "|"'), "eyes.closed")).toContain("The pose the colour belongs to");
-    expect(docOf(PAINTED('when = "|"'), "mask.on")).toContain("does not drive");
+    expect(docOf(PAINTED('when = "|"'), "mask.on")).toContain("Applies the entry only in variants");
   });
 });
 

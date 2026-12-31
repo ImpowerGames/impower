@@ -78,7 +78,7 @@ describe("typing a closing word outdents its line once (I-2645)", () => {
     ["else", "scene s\n  if a then\n    Hello.\n    |\n  end\nend\n", "else x", "scene s\n  if a then\n    Hello.\n  else x|\n  end\nend\n"],
     ["a line indented too far", "function f(a)\n  if a then\n    local t = 1\n      |\nend\n", "end x", "function f(a)\n  if a then\n    local t = 1\n  end x|\nend\n"],
     ["until", "function f(a)\n  repeat\n    a = 2\n    |\nend\n", "until a", "function f(a)\n  repeat\n    a = 2\n  until a|\nend\n"],
-    ["a brace", "define style.card {\n  color = 1\n  |\n", "} x", "define style.card {\n  color = 1\n} x|\n"],
+    ["a brace", "override style.card {\n  color = 1\n  |\n", "} x", "override style.card {\n  color = 1\n} x|\n"],
     ["a line below a finished block", "scene s\n  if a then\n    Hello.\n  end\n    |\n", "end", "scene s\n  if a then\n    Hello.\n  end\nend|\n"],
     ["a value on its own line", "function g(a)\n  local t =\n    1\n      |\n", "end", "function g(a)\n  local t =\n    1\nend|\n"],
     ["a parenthesis", "function h(a)\n  c = foo(\n    1,\n      |\nend\n", ") x", "function h(a)\n  c = foo(\n    1,\n  ) x|\nend\n"],
@@ -95,7 +95,7 @@ describe("typing a closing word outdents its line once (I-2645)", () => {
   });
 
   const LAYOUT = (line: string) =>
-    `layout main {\n  column {\n    if hp == 5 then\n      text "Five"\n${line}\n      text "More"\n    end\n  }\n}\n`;
+    `replace layout main {\n  column {\n    if hp == 5 then\n      text "Five"\n${line}\n      text "More"\n    end\n  }\n}\n`;
 
   it("leaves an `elseif` beside its `if` where it is", () => {
     expect(type(open(LAYOUT("    elseif | > 5 then")), "a")).toBe(LAYOUT("    elseif a| > 5 then"));

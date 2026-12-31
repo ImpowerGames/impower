@@ -126,7 +126,7 @@ describe("store initialized from another variable", () => {
     ["a field that a definition writes over its kind", "define tool { power = c }\ndefine tool.axe { power = 2 }\nstore b = tool.axe.power\nstore c = 1\n"],
     ["a method that reads a later store", "define note {\n  function read()\n    return c\n  end\n}\nstore b = note\nstore c = 1\n"],
     ["a field that an override fills from it, in an `or`", "define note { page = 1 }\nstore b = note.page or 0\noverride note { page = b }\n"],
-    ["a builtin's field that a define below fills from it, in a table", "store b = { v = game.loading }\ndefine game {\n  loading = { percent = b }\n}\n"],
+    ["a builtin's field that an override below fills from it, in a table", "store b = { v = game.loading }\noverride game {\n  loading = { percent = b }\n}\n"],
     ["a definition that a call changes above an override, by its field alone", `${CUT}define note { page = 1 }\nstore a = cut(note, 2)\nstore b = note.page\nstore d = cut(note, 3)\noverride note { page = 5 }\n`],
     ["a definition that a call changes above an override, in a sum", `${CUT}define note { page = 1 }\nstore a = cut(note, 2)\nstore b = note.page + 0\nstore d = cut(note, 3)\noverride note { page = 5 }\n`],
     ["a define below, built from a store between", `store b = note.page\nstore c = 1\n${IN_NOTE}`],
