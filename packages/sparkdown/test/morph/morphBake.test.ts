@@ -5,11 +5,12 @@ import { morphFrameState } from "../../src/morph/render";
 import { parse } from "../../src/txml/txml";
 import type { MorphArtifact, MorphTransition } from "../../src/morph/types";
 import { blink, CLOSED, portrait, spreadBlink, spreadPortrait, UPPER_OPEN } from "./fixtures";
+import { bakedDiagnostics } from "./bakedDiagnostics";
 
 const bake = (svg: string, recipe = blink(), selection: Record<string, string> = {}) =>
   bakeMorphArtifact({ source: svg, selection, recipes: [recipe], key: "k1", variant: "bunny", uri: "file:///bunny.svg" });
 
-const errors = (artifact: MorphArtifact) => artifact.diagnostics.filter((d) => d.severity === "error");
+const errors = (artifact: MorphArtifact) => bakedDiagnostics(artifact).filter((d) => d.severity === "error");
 
 type Element = { tagName: string; attributes: Record<string, string>; children: unknown[] };
 const elements = (svg: string): Element[] => {
@@ -171,7 +172,7 @@ describe("a drawing's `spread` in the bake", () => {
     const node = nodeNamed(artifact, label);
     return artifact.segments[segment]!.transitions.find((t) => ("from" in t && t.from === node) || ("node" in t && t.node === node))!;
   };
-  const ignored = (artifact: MorphArtifact) => artifact.diagnostics.filter((d) => d.code === "spread-ignored");
+  const ignored = (artifact: MorphArtifact) => bakedDiagnostics(artifact).filter((d) => d.code.includes("spread"));
   const spreadRecorded = (artifact: MorphArtifact) => artifact.segments.some((s) => "spread" in s || s.transitions.some((t) => "spread" in t));
 
   test("a morph whose drawings set no `spread`, or set `0`, bakes exactly what it bakes without the field", () => {
@@ -221,33 +222,32 @@ describe("a drawing's `spread` in the bake", () => {
   });
 
   test.each([
-    ["stroked", "-1px", "paints a stroke"],
-    ["patterned", "1px", "has a fill that cannot be grown"],
-    ["mottled", "1px", "has a fill that cannot be grown"],
-    ["masked", "-1px", "has its own `mask`"],
-    ["still", "-1px", "none of its drawings is drawn between poses or carried"],
-    ["lettered", "-1px", "has no outline the bake reads exactly"],
-    ["lettered", "1px", "has no outline the bake reads exactly"],
-    ["doubled", "-1px", "is more than one contour"],
-    ["crossing", "-1px", "is more than one contour"],
-    ["ringed", "-1px", "is more than one contour"],
-    ["cornered", "-1px", "is more than one contour"],
-    ["holed", "-1px", "is more than one contour"],
-    ["speck", "-1px", "is more than one contour"],
-    ["looped", "-1px", "has a contour that overlaps itself with fill on both sides"],
-    ["implicitloop", "-1px", "has a contour that overlaps itself with fill on both sides"],
-    ["curled", "-1px", "has a contour that overlaps itself with fill on both sides"],
-    ["wedged", "-1px", "has a contour that overlaps itself with fill on both sides"],
-    ["retraced", "-1px", "has a contour that overlaps itself with fill on both sides"],
-    ["lined", "-1px", "has a contour that overlaps itself with fill on both sides"],
-    ["polylined", "1px", "is a `polyline`"],
-  ])("`spread-ignored` on %s at `spread = %s` is reported once per artwork with one message for every variant, and the drawing keeps its own size", (label, spread, why) => {
+    ["stroked", "-1px", "spread-of-stroke"],
+    ["patterned", "1px", "spread-of-fixed-fill"],
+    ["mottled", "1px", "spread-of-fixed-fill"],
+    ["masked", "-1px", "spread-of-masked-drawing"],
+    ["still", "-1px", "unmoved-spread"],
+    ["lettered", "-1px", "spread-without-outline"],
+    ["lettered", "1px", "spread-without-outline"],
+    ["doubled", "-1px", "spread-of-several-contours"],
+    ["crossing", "-1px", "spread-of-several-contours"],
+    ["ringed", "-1px", "spread-of-several-contours"],
+    ["cornered", "-1px", "spread-of-several-contours"],
+    ["holed", "-1px", "spread-of-several-contours"],
+    ["speck", "-1px", "spread-of-several-contours"],
+    ["looped", "-1px", "spread-of-overlapping-contour"],
+    ["implicitloop", "-1px", "spread-of-overlapping-contour"],
+    ["curled", "-1px", "spread-of-overlapping-contour"],
+    ["wedged", "-1px", "spread-of-overlapping-contour"],
+    ["retraced", "-1px", "spread-of-overlapping-contour"],
+    ["lined", "-1px", "spread-of-overlapping-contour"],
+    ["polylined", "1px", "spread-of-polyline"],
+  ])("%s at `spread = %s` is reported once per artwork with one message for every variant, and the drawing keeps its own size (%s)", (label, spread, code) => {
     const messages = ["bunny", "raffles"].map((variant) => {
       const artifact = spreadBake({ [label]: { spread } }, {}, variant);
       const found = ignored(artifact);
-      expect(found, variant).toEqual([expect.objectContaining({ severity: "warning", layer: label, variant })]);
-      expect(found[0]!.message).toContain(why);
-      expect(found[0]!.message).toContain(`\`spread = "${spread}"\``);
+      expect(found, variant).toEqual([expect.objectContaining({ code, severity: "warning", layer: label, variant })]);
+      expect(`${found[0]!.values["spread"]}px`).toBe(spread);
       expect(spreadRecorded(artifact)).toBe(false);
       expect(artifact).not.toHaveProperty("spreads");
       return found[0]!.message;
@@ -255,12 +255,11 @@ describe("a drawing's `spread` in the bake", () => {
     expect(messages[0]).toBe(messages[1]);
   });
 
-  test("a `paints` entry that strokes a growing drawing keeps it its own size, with `spread-ignored`, and its stroke shows between poses", () => {
+  test("a `paints` entry that strokes a growing drawing keeps it its own size, with a warning, and its stroke shows between poses", () => {
     const paints = [{ targets: ["flat"], state: "eyes.closed", stroke: "#f00" }];
     const artifact = spreadBake({ flat: { spread: "1px" } }, { paints });
     const found = ignored(artifact);
-    expect(found).toEqual([expect.objectContaining({ severity: "warning", layer: "flat" })]);
-    expect(found[0]!.message).toContain("a `paints` entry's");
+    expect(found).toEqual([expect.objectContaining({ code: "spread-of-stroke", severity: "warning", layer: "flat" })]);
     expect(spreadRecorded(artifact)).toBe(false);
     const draw = (transitionOf(artifact, "flat") as { draw: string }).draw;
     const paint = morphFrameState(artifact, { eyes: { segment: 0, progress: 0.5 } }).paint.get(draw)!;
@@ -307,7 +306,7 @@ describe("a drawing's `spread` in the bake", () => {
     for (const node of [fade.from!, fade.to!]) expect(state.paint.get(node)?.["mask"], node).toBe(`url(#${artifact.spreads![node]!.mask})`);
   });
 
-  test("a single contour that folds over itself only between stored frames shrinks, with no `spread-ignored`", () => {
+  test("a single contour that folds over itself only between stored frames shrinks, with no warning", () => {
     const artifact = spreadBake({ folding: { spread: "-1px" } });
     expect(ignored(artifact)).toEqual([]);
     expect(transitionOf(artifact, "folding")).toMatchObject({ kind: "morph", spread: -1 });

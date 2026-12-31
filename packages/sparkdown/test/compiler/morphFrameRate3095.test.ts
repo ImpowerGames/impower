@@ -32,8 +32,6 @@ scene start
 end
 `;
 
-const RATE_PROBLEM = "`frame_rate` is a number of frames a second greater than 0, such as `frame_rate = 60`.";
-
 const PROJECT_SETTING =["morph", "frame", "rate"].join("_");
 const PLAYER_SETTING = ["morph", "Frame", "Rate"].join("");
 
@@ -74,10 +72,10 @@ describe("a morph's own `frame_rate` in `timing` (#3095)", () => {
     const { program, messages } = compile(morph(`    frame_rate = ${value}\n`));
     const found = Object.values(program.diagnostics ?? {})
       .flat()
-      .filter((d: any) => (typeof d.message === "string" ? d.message : d.message?.value) === RATE_PROBLEM);
+      .filter((d: any) => d.code === "invalid-frame-rate" && d.data.values.frame_rate === 60);
     expect(found, messages.join("\n")).toHaveLength(1);
     expect((found[0] as any).range).toEqual({ start: { line: 5, character: 17 }, end: { line: 5, character: 17 + value.length } });
-    expect(messages.filter((message) => message.startsWith("Unknown morph field"))).toEqual([]);
+    expect(Object.values(program.diagnostics ?? {}).flat().filter((d: any) => d.code === "unknown-morph-field")).toEqual([]);
   });
 
   test("a morph that does not write `frame_rate` compiles with 60 on its timing", () => {
@@ -90,7 +88,7 @@ describe("a morph's own `frame_rate` in `timing` (#3095)", () => {
     const { program } = compile(morph(`    ${PROJECT_SETTING} = 120\n`));
     const found = Object.values(program.diagnostics ?? {})
       .flat()
-      .filter((d: any) => String(typeof d.message === "string" ? d.message : d.message?.value).includes(`Unknown morph field \`${PROJECT_SETTING}\``));
+      .filter((d: any) => d.code === "unknown-morph-field" && d.data.values.field === PROJECT_SETTING);
     expect(found).toHaveLength(1);
     expect((found[0] as any).range).toEqual({ start: { line: 5, character: 4 }, end: { line: 5, character: 4 + PROJECT_SETTING.length } });
   });

@@ -3,6 +3,7 @@ import { SparkdownCompiler } from "../../src/compiler/SparkdownCompiler";
 import { MORPH_FIELD_DOCS } from "../../src/compiler/morph/morphSchema";
 import { parseMorphRecipe } from "../../src/morph/recipe";
 import { isMorphReport } from "./morphReports";
+import { reportText, reported } from "../reportText";
 
 const URI = "file:///main.sd";
 
@@ -32,7 +33,7 @@ function morphIssues(text: string) {
   return (compile(text).diagnostics?.[URI] ?? [])
     .filter((d) => isMorphReport(d))
     .map((d) => ({
-      message: typeof d.message === "string" ? d.message : d.message.value,
+      message: reportText(d),
       severity: d.severity,
       text: lines[d.range.start.line]!.slice(d.range.start.character, d.range.end.character),
     }));
@@ -72,7 +73,7 @@ describe("secondary states and layer motion in a morph declaration", () => {
     const text = morph('eyes { state = "open" }', 'eyes { state = "closed" }, brows { state = "down" }', 'eyes { state = "open" }, brows { state = "up" }');
     const issues = morphIssues(text);
     expect(issues).toContainEqual(
-      expect.objectContaining({ severity: 1, text: '"down"', message: expect.stringContaining("`brows` takes a `state` in a later keyframe but not in the first one") }),
+      expect.objectContaining({ severity: 1, text: '"down"', message: reported("missing-first-state", { group: "brows", container: "brows" }) }),
     );
     const program = compile(text);
     expect(program.morphs!.recipes["blink"]).toBeDefined();
@@ -89,18 +90,18 @@ describe("secondary states and layer motion in a morph declaration", () => {
   });
 
   test.each([
-    ["a bare length", 'nose { translate = "0 8" }', '"0 8"', "A bare number other than `0` needs `px`"],
-    ["an individual 3D rotation", 'nose { rotate = "x 30deg" }', '"x 30deg"', "Only 2D rotation is supported"],
-    ["a 3D function in a list", 'nose { transform = "translate(1px, 0) rotateY(10deg)" }', '"translate(1px, 0) rotateY(10deg)"', "3D transforms are not supported"],
-    ["a 3D origin", 'nose { transform_origin = "left top 5px" }', '"left top 5px"', "Only a 2D `transform_origin` is supported"],
-    ["an unknown layer property", 'nose { skew = "2deg" }', "skew", "Unknown morph field `skew`"],
+    ["a bare length", 'nose { translate = "0 8" }', '"0 8"', reported("invalid-translate")],
+    ["an individual 3D rotation", 'nose { rotate = "x 30deg" }', '"x 30deg"', reported("rotate-in-three-dimensions")],
+    ["a 3D function in a list", 'nose { transform = "translate(1px, 0) rotateY(10deg)" }', '"translate(1px, 0) rotateY(10deg)"', reported("transform-in-three-dimensions")],
+    ["a 3D origin", 'nose { transform_origin = "left top 5px" }', '"left top 5px"', reported("transform-origin-in-three-dimensions")],
+    ["an unknown layer property", 'nose { skew = "2deg" }', "skew", reported("unknown-morph-field", { field: "skew" })],
   ])("%s is refused where it is written", (_name, container, text, message) => {
     const issues = morphIssues(morph('eyes { state = "open" }', `eyes { state = "closed" }, ${container}`));
-    expect(issues).toContainEqual(expect.objectContaining({ severity: 1, text, message: expect.stringContaining(message) }));
+    expect(issues).toContainEqual(expect.objectContaining({ severity: 1, text, message }));
   });
 
   test("a moved label no image draws is reported on the container", () => {
     const issues = morphIssues(morph('eyes { state = "open" }', 'eyes { state = "closed" }, whiskers { translate = "0 1px" }'));
-    expect(issues).toContainEqual(expect.objectContaining({ severity: 2, text: "whiskers", message: "No image the morph applies to has a layer labelled `whiskers`." }));
+    expect(issues).toContainEqual(expect.objectContaining({ severity: 2, text: "whiskers", message: reported("layer-in-no-image", { label: "whiskers" }) }));
   });
 });

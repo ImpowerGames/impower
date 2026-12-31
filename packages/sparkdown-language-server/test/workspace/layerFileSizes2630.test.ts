@@ -117,8 +117,7 @@ describe("layer files of different pixel sizes in the language server (#2630)", 
     expect(published).toHaveLength(1);
     expect(published[0].diagnostics).toHaveLength(1);
     expect(published[0].diagnostics[0].severity).toBe(2);
-    expect(published[0].diagnostics[0].message).toContain("480×640");
-    expect(published[0].diagnostics[0].message).toContain("512×768");
+    expect(published[0].diagnostics[0]).toMatchObject({ code: "mismatched-layer-size", data: { values: { size: "480×640", size_picture: "512×768" } } });
     expect(publishes().some((params) => params.uri === base && params.diagnostics.length > 0)).toBe(false);
   });
 

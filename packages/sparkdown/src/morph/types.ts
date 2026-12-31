@@ -1,6 +1,6 @@
 import type { PlainText, Worded } from "../compiler/types/diagnosticTypes";
 
-export const MORPH_BAKE_FORMAT = 31;
+export const MORPH_BAKE_FORMAT = 32;
 
 export const MORPH_DEFAULT_FRAME_RATE = 60;
 
@@ -95,30 +95,6 @@ export interface MorphProgramChannel {
   picks?: Record<string, Record<string, MorphRef[]>>;
 }
 
-export type MorphDiagnosticCode =
-  | "method-failed"
-  | "missing-method"
-  | "pairing-count"
-  | "edge-not-bend"
-  | "edge-missing"
-  | "edge-compound"
-  | "aperture-ambiguous"
-  | "aperture-unpaired"
-  | "aperture-degenerate"
-  | "clip-self-dependent"
-  | "target-missing"
-  | "mixed-groups"
-  | "unsupported-transform"
-  | "unsupported-element"
-  | "resource-missing"
-  | "source-unreadable"
-  | "inactive-variant"
-  | "depth-ignored"
-  | "spread-ignored"
-  | "paint-target-missing"
-  | "partner-missing"
-  | "motion-ignored";
-
 export interface MorphDiagnosticPlace {
   uri?: string;
   morphs: string[];
@@ -127,7 +103,7 @@ export interface MorphDiagnosticPlace {
 }
 
 export type MorphBakeDiagnostic = MorphDiagnosticPlace & { variant?: string } & Worded<{
-    code: MorphDiagnosticCode;
+    code: string;
     severity: "warning" | "error";
     message: PlainText;
   }>;

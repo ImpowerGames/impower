@@ -877,7 +877,7 @@ await check("compiler-profile arguments parse defaults, overrides and reject unk
   assert.deepEqual(parseCompilerProfileArgs([]), { scenes: 280, edits: 10, warmup: 3 });
   assert.deepEqual(parseCompilerProfileArgs(["--scenes", "20", "--edits", "4", "--warmup", "0"]), { scenes: 20, edits: 4, warmup: 0 });
   assert.throws(() => parseCompilerProfileArgs(["--bogus"]), /unknown argument --bogus/);
-  assert.throws(() => parseCompilerProfileArgs(["--scenes", "1"]), /at least 2/);
+  assert.throws(() => parseCompilerProfileArgs(["--scenes", "1"]), /least 2/);
 });
 
 if (failures) {
