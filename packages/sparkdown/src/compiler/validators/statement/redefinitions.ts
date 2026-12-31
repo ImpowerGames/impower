@@ -18,7 +18,8 @@ import {
 import { DECLARATION_PLACEMENT_CODES } from "../../syntax/declarationPlacement";
 import { isLibraryFunctionName } from "../../../program/stdlib/libraryFunctionNames";
 import type { AmendMode } from "../../types/definitionTypes";
-import { DUPLICATE_NAME_CODE, type RedefinitionData } from "../../types/diagnosticTypes";
+import { DUPLICATE_NAME_CODES } from "../../diagnostics/loweringCodes";
+import type { RedefinitionData } from "../../types/diagnosticTypes";
 import type { FactPlace, GroupOutcome, GroupValidator, NodeView, ProjectReadView, StatementValidator } from "../contracts";
 import { BUILTIN_ENTRY } from "../inputTables";
 import { AMENDMENT_NODES } from "../syntax/amendHeaderForm";
@@ -174,7 +175,7 @@ function redefinition(fact: number, facts: readonly DefinitionFact[], reported: 
   return {
     ...validationDiagnostic(reported, from, to),
     fact,
-    suppressedBy: [...DECLARATION_PLACEMENT_CODES, DUPLICATE_NAME_CODE],
+    suppressedBy: [...DECLARATION_PLACEMENT_CODES, ...DUPLICATE_NAME_CODES],
     ...(keepsProgramAmended(fact, facts) ? { data } : {}),
   };
 }

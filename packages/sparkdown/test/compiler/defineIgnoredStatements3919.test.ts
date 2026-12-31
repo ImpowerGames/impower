@@ -4,7 +4,7 @@ import { describe, expect, test } from "vitest";
 import { SparkdownCompiler } from "../../src/compiler/SparkdownCompiler";
 import { DiagnosticSeverity } from "../../src/compiler/types/diagnosticTypes";
 import { asScript, GUIDE_DIR, guideChapters, guideExamples } from "./guideExamples";
-import { coded, reportText } from "../reportText";
+import { coded, isCoded, reportText } from "../reportText";
 
 const MAIN = "inmemory:///main.sd";
 const REPOSITORY = join(GUIDE_DIR, "../../../..");
@@ -155,17 +155,15 @@ describe("a `...` given as a value", () => {
     ["style.mine", "color = ..."],
     ["animation.mine", "duration = ..."],
   ];
-  const message = (word: string) =>
-    `${word} is set when the story starts, outside any function, where \`...\` has no values: give the property its own value`;
 
   test.each(KINDS)("in %s names the word the block opens with: %s", (name, line) => {
     const words = (keyword: string) =>
       reported(configured(`${TYPE}${keyword === "define" ? "" : `define ${name} {\n}\n\n`}${keyword} ${name} {\n  ${line}\n}\n`))
         .map(({ text }) => text)
-        .filter((text) => text.includes("outside any function"));
-    expect(words("define")).toEqual([message("A `define`")]);
-    expect(words("override")).toEqual([message("An `override`")]);
-    expect(words("replace")).toEqual([message("A `replace`")]);
+        .filter((text) => isCoded(text, "define-varargs", "override-varargs"));
+    expect(words("define")).toEqual([coded("define-varargs", { keyword: "define" })]);
+    expect(words("override")).toEqual([coded("override-varargs")]);
+    expect(words("replace")).toEqual([coded("define-varargs", { keyword: "replace" })]);
   });
 });
 

@@ -8,6 +8,7 @@ import {
   programCompiler,
   programSession,
 } from "./programHarness";
+import { coded } from "../reportText";
 
 const SCRIPT = [
   "store k = 1",
@@ -33,7 +34,7 @@ describe("a compile whose statement throws", () => {
     const { program } = compileScript(SCRIPT);
     expect(program.chunks).toBeUndefined();
     expect(errorsOf(program)).toEqual([
-      [3, "The compile stopped at this statement, so no program was made: emit failed"],
+      [3, coded("stopped-compile-at-statement", { thrown: "emit failed" })],
     ]);
   });
 
@@ -67,7 +68,7 @@ describe("a compile whose statement throws", () => {
     expect(errorsOf(program)).toEqual([
       [
         0,
-        "The compile stopped in this script, so no program was made: A statement served from its memo has to be lowered again: a test",
+        coded("stopped-compile", { thrown: "A statement served from its memo has to be lowered again: a test" }),
       ],
     ]);
   });
@@ -80,7 +81,7 @@ describe("a compile whose declaration raises an error when it runs", () => {
     const errors = errorsOf(program);
     expect(errors.map(([line]) => line)).toEqual([1]);
     expect(errors[0]![1]).toMatch(
-      /^This starting value raised an error when it ran: .*attempt to perform arithmetic \(idiv\) on number and nil/,
+      /^error-in-starting-value .*attempt to perform arithmetic \(idiv\) on number and nil/,
     );
   });
 
@@ -99,7 +100,7 @@ describe("a compile whose declaration raises an error when it runs", () => {
     expect(program.chunks).toBeDefined();
     const errors = errorsOf(program);
     expect(errors.map(([line]) => line)).toEqual([5]);
-    expect(errors[0]![1]).toMatch(/^This starting value raised an error when it ran: .*bad/);
+    expect(errors[0]![1]).toMatch(/^error-in-starting-value .*bad/);
   });
 
   it("reports such a store in the other script of the project that holds it", () => {
@@ -129,7 +130,7 @@ describe("a compile whose declaration raises an error when it runs", () => {
     expect(program.chunks).toBeDefined();
     const errors = errorsOf(program);
     expect(errors.map(([line]) => line)).toEqual([1]);
-    expect(errors[0]![1]).toMatch(/^This starting value raised an error when it ran: .*Infinity/);
+    expect(errors[0]![1]).toMatch(/^error-in-starting-value .*Infinity/);
   });
 
   it("reports that store below a line of spacing", () => {
@@ -171,7 +172,7 @@ describe("a compile whose declaration raises an error when it runs", () => {
     expect(program.chunks).toBeDefined();
     const errors = errorsOf(program);
     expect(errors.map(([line]) => line)).toEqual([5]);
-    expect(errors[0]![1]).toMatch(/^This starting value raised an error when it ran: .*bad/);
+    expect(errors[0]![1]).toMatch(/^error-in-starting-value .*bad/);
   });
 
   it("reports a store after such a store at its own line", () => {
@@ -182,7 +183,7 @@ describe("a compile whose declaration raises an error when it runs", () => {
     const errors = errorsOf(program);
     expect(errors.map(([line]) => line)).toEqual([4]);
     expect(errors[0]![1]).toMatch(
-      /^This starting value raised an error when it ran: .*attempt to perform arithmetic \(idiv\) on number and nil/,
+      /^error-in-starting-value .*attempt to perform arithmetic \(idiv\) on number and nil/,
     );
   });
 

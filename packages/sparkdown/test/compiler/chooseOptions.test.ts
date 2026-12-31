@@ -796,7 +796,7 @@ describe("the messages on a menu whose blocks hold options", () => {
     const text = withShop(menu);
     const messages = messagesOf(text);
     expect(messages).toHaveLength(1);
-    expect(messages[0]).toMatch(/Unreachable statement detected/);
+    expect(messages[0]).toMatch(/: unreachable-statement$/);
     const reported = Number(messages[0]!.split(":")[0]);
     expect([lineOf(text, "Lost."), lineOf(text, "Lost.") - 1]).toContain(reported);
   });

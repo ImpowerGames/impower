@@ -289,11 +289,11 @@ describe("one report for the line (I-4534)", () => {
     ["a scene without indentation below a closed `if`", ["scene start", "if x then Hello.", "Yes.", "end", "if x then", "Open.", "end"], ["unclosed-scene", "scene start"]],
     ["a scene around a closed branch", ["scene start", "  branch b", "    if x then Hello.", "    end", "  end", "  Hi."], ["unclosed-scene", "scene start"]],
     ["an `if` around a closed menu", ["scene start", "  if x then", "    choose Pick one.", "      * One", "    end", "    Hi.", "end"], ["unclosed-scene", "scene start"]],
-    ["an empty `match` in the option above a `then`", ["scene start", "  choose", "    * One", "      match n", "      end", "  then Hello.", "  end", "end"], ["lowering", "      match n"]],
+    ["an empty `match` in the option above a `then`", ["scene start", "  choose", "    * One", "      match n", "      end", "  then Hello.", "  end", "end"], ["alternator-without-options", "      match n"]],
     ["a comment left open below a label", ["scene start", "  label spot Hello.", "  /* open", "end"], ["unclosed-block-comment", "  /* open"]],
     ["an `else` with no `if` below a label", ["scene start", "  label spot Hello.", "  else", "  end", "end"], ["SyntaxError", "  else"]],
-    ["an empty `match` below a label", ["scene start", "  label spot Hello.", "  match n", "  end", "end"], ["lowering", "  match n"]],
-    ["an empty `queue` below an `else`", ["scene start", "  if x then", "    Yes.", "  else No.", "    queue", "    end", "  end", "end"], ["lowering", "    queue"]],
+    ["an empty `match` below a label", ["scene start", "  label spot Hello.", "  match n", "  end", "end"], ["alternator-without-options", "  match n"]],
+    ["an empty `queue` below an `else`", ["scene start", "  if x then", "    Yes.", "  else No.", "    queue", "    end", "  end", "end"], ["alternator-without-arms", "    queue"]],
   ])("another mistake keeps its report: %s", (_name, lines, [code, line]) => {
     const { program } = compileScript([...PRELUDE, ...lines, ""].join("\n"));
     const errors = allOf(program).filter(({ severity }) => severity === 1);

@@ -11,7 +11,6 @@ export interface StdLibSignature {
   minArgs?: number;
   pure?: true | PureStdLibType[];
   validatesArgs?: true;
-  deprecated?: string;
   params?: string[];
 }
 
@@ -20,7 +19,6 @@ interface StdLibSignatureSource {
   minArgs?: number;
   pure?: true | PureStdLibType[];
   validatesArgs?: true;
-  deprecated?: string;
   params?: string[];
 }
 
@@ -97,9 +95,6 @@ export function isStateAwareStdLib(name: string): boolean {
   return signature != null && !signature.pure;
 }
 
-export function lookupStdLibDeprecation(name: string): string | null {
-  return lookupStdLibSignature(name)?.deprecated ?? null;
-}
 
 export function lookupStdLibBuiltin(
   receiverName: string,

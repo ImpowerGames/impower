@@ -4,6 +4,7 @@ import { continueShown, makeRuntimeStoryFromSource, shownParts, type RecordingCo
 import { parseSource } from "../compiler/grammarSnapshot";
 import { tokenize } from "../compiler/vscodeGrammarSnapshot";
 import { compareEngines } from "../compiler/scopeEquality";
+import { coded, reportText } from "../reportText";
 
 const compile = (text: string) => {
   const compiler = testCompiler();
@@ -26,7 +27,7 @@ const compile = (text: string) => {
     for (const d of ds as any[]) {
       if (d?.severity === 1) {
         errors.push({
-          message: typeof d.message === "string" ? d.message : d.message.value,
+          message: reportText(d),
           line: d.range.start.line,
           endLine: d.range.end.line,
         });
@@ -104,7 +105,7 @@ describe("choice lines without a comment that read differently from main, as the
   test("D: an arrow before or inside a bracket pair ends the choice text and diverts", (context) => {
     const stray = (text: string) => [
       {
-        message: `Unexpected \`${text}\` after this divert's target.`,
+        message: coded("text-after-divert-target", { text }),
         line: CHOICE_LINE,
         endLine: CHOICE_LINE,
       },

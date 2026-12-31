@@ -1922,6 +1922,12 @@ repository:
     match: '{{LUAU_IDENTIFIER}}'
 
 variants:
+  SparkdownExplicit:
+    of: [Annotation, Tags, Tag, TagContent, DivertPath]
+    replace:
+      LuauFunctionCallShorthand: LuauSparkdownExplicitFunctionCallShorthand
+      LuauInterpolatedStringExpression: LuauSparkdownExplicitInterpolatedStringExpression
+
   # lookaround: the `ExtraWhitespace` inside `LuauFunctionHeaderLineBreak` reads the whitespace of a line that holds nothing else, which is Luau; this copy of it, outside the carrier's `contentName`, takes only what follows the header on its own line.
   LuauFunctionHeaderEnd:
     from: Extra

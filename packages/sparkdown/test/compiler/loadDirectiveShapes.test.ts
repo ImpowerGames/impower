@@ -1,6 +1,6 @@
 import { describe, expect, test } from "vitest";
 import { SparkdownCompiler } from "../../src/compiler/SparkdownCompiler";
-import { isCoded, reportText } from "../reportText";
+import { coded, isCoded, reportText } from "../reportText";
 
 const URI = "inmemory:///main.sd";
 
@@ -44,16 +44,16 @@ describe("the load verb in every arrow and directive shape", () => {
 
   test("load on the second arrow of a chain is a diagnostic, and the chain keeps every successor", () => {
     const { program, messages } = compile(`scene A\n  -> B -> load C\nend\n${SCENES}`);
-    expect(messages.some((m) => m.includes("`load` applies to a single target"))).toBe(true);
+    expect(messages.includes(coded("load-with-several-targets"))).toBe(true);
     expect(messages.filter((m) => m.includes("target not found"))).toEqual([]);
     expect(program.sceneAssets?.["A"]?.successors).toEqual(["B", "C"]);
   });
 
   test("load on a chain written as a choice or mid-line is the same diagnostic", () => {
     const choice = compile(`scene A\n  * Go -> load B -> C\n  * Stay\nend\n${SCENES}`);
-    expect(choice.messages.some((m) => m.includes("`load` applies to a single target"))).toBe(true);
+    expect(choice.messages.includes(coded("load-with-several-targets"))).toBe(true);
     const inline = compile(`scene A\n  Off we go. -> load B -> C\nend\n${SCENES}`);
-    expect(inline.messages.some((m) => m.includes("`load` applies to a single target"))).toBe(true);
+    expect(inline.messages.includes(coded("load-with-several-targets"))).toBe(true);
   });
 
   test("load inside an alternator arm lowers to a load beat", () => {
@@ -68,7 +68,7 @@ describe("the load verb in every arrow and directive shape", () => {
     const { messages } = compile(
       `scene A\n  -> Helper ->\n  Back.\nend\n\nscene Helper\n  ->-> load B\nend\n${SCENES}`,
     );
-    expect(messages.some((m) => m.includes("`load` needs a target"))).toBe(true);
+    expect(messages.includes(coded("load-without-target"))).toBe(true);
   });
 
   test("((load …)) inside audio brackets names no load", () => {

@@ -14,7 +14,7 @@ const OUTSIDE_SCENE =
 const LOCAL_AT_TOP =
   coded("local-outside-flow");
 const INCLUDE_LINE =
-  "Scripts in the project folder are part of the story. Delete this line.";
+  coded("stray-include");
 
 const quiet = <T>(run: () => T): T => {
   const { warn, error, log } = console;

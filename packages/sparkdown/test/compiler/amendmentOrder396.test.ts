@@ -223,7 +223,7 @@ describe("a value a definition cannot hold", () => {
     ["price = ware.stand", coded("unresolved-path", { path: "ware.stand" })],
     [
       "price = ...",
-      "A `define` is set when the story starts, outside any function, where `...` has no values: give the property its own value",
+      coded("define-varargs", { keyword: "define" }),
     ],
   ])("%s is reported in a block as in a `define`, naming the block's own word", async (line, message) => {
     const defined = await typedReports(`define ware.other {\n  ${line}\n}`);
@@ -231,7 +231,7 @@ describe("a value a definition cannot hold", () => {
     for (const word of ["override", "replace"]) {
       const named = defined.map((report) => ({
         ...report,
-        message: report.message.replace("A `define`", word === "override" ? "An `override`" : "A `replace`"),
+        message: report.message === coded("define-varargs", { keyword: "define" }) ? (word === "override" ? coded("override-varargs") : coded("define-varargs", { keyword: "replace" })) : report.message,
       }));
       expect(await typedReports(`${word} ware.lamp {\n  ${line}\n}`), word).toEqual(named);
     }
@@ -259,7 +259,7 @@ describe("a value a definition cannot hold", () => {
 
   test("a property written twice is reported", async () => {
     expect((await typedReports("override ware.lamp {\n  price = 2\n  price = 3\n}")).map(({ message }) => message)).toEqual([
-      "Duplicate identifier `price`. A property named `price` already exists on line 10",
+      coded("repeated-property", { name: "price", line: 10 }),
     ]);
   });
 });
