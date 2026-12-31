@@ -17,14 +17,10 @@ export interface CheckpointBody {
   readonly parts: readonly HeldPart[];
 }
 
-export interface AddedItem {
-  readonly path: HeldPart["path"];
-  readonly key: string | number;
-  readonly item: object;
-  readonly bytes: number;
-}
-
 const MODULES = "modules";
+
+const partsOf = (module: string, { parts }: HeldState): HeldPart[] =>
+  parts.map(({ path, items }) => ({ path: [MODULES, module, ...path], items }));
 
 export const checkpointBody = (
   save: Omit<SaveData, "modules">,
@@ -34,9 +30,7 @@ export const checkpointBody = (
   const parts: HeldPart[] = [];
   for (const [name, held] of modules) {
     states[name] = held.state;
-    for (const { path, items } of held.parts) {
-      parts.push({ path: [MODULES, name, ...path], items });
-    }
+    parts.push(...partsOf(name, held));
   }
   return { json: JSON.stringify({ [MODULES]: states, ...save }), parts };
 };
@@ -50,46 +44,31 @@ export const readCheckpointBody = ({ json, parts }: CheckpointBody): SaveData =>
   return save;
 };
 
-export const withModuleState = (body: CheckpointBody, module: string, state: unknown): CheckpointBody | null => {
+export const withModuleState = (body: CheckpointBody, module: string, held: HeldState): CheckpointBody | null => {
   const save = JSON.parse(body.json);
   if (!save[MODULES] || !Object.hasOwn(save[MODULES], module)) {
     return null;
   }
-  save[MODULES][module] = state;
+  save[MODULES][module] = held.state;
   return {
     json: JSON.stringify(save),
-    parts: body.parts.filter(({ path }) => path[1] !== module),
+    parts: [...body.parts.filter(({ path }) => path[1] !== module), ...partsOf(module, held)],
   };
 };
 
-const itemsAt = (body: CheckpointBody | undefined, path: HeldPart["path"]): HeldItems | undefined =>
-  body?.parts.find((part) => part.path.length === path.length && part.path.every((key, i) => key === path[i]))?.items;
+const itemsOf = (part: HeldPart | undefined): readonly object[] => (part ? Object.values(part.items) : []);
 
-const itemOf = (items: HeldItems | undefined, key: string | number): object | undefined =>
-  (items as Readonly<Record<string | number, object>> | undefined)?.[key];
+export const itemCount = (part: HeldPart): number => itemsOf(part).length;
 
-export const itemCount = ({ items }: HeldPart): number =>
-  Array.isArray(items) ? items.length : Object.keys(items).length;
-
-export const holdsItem = (body: CheckpointBody, { path, key, item }: AddedItem): boolean =>
-  itemOf(itemsAt(body, path), key) === item;
-
-export const itemsAddedAfter = (previous: CheckpointBody | undefined, body: CheckpointBody): AddedItem[] =>
-  body.parts.flatMap(({ path, items }) => {
-    const before = itemsAt(previous, path);
-    const added: AddedItem[] = [];
-    const add = (key: string | number): boolean => {
-      const item = itemOf(items, key)!;
-      if (item === itemOf(before, key)) {
-        return false;
-      }
-      added.push({ path, key, item, bytes: JSON.stringify(item).length * 2 });
-      return true;
-    };
-    if (Array.isArray(items)) {
-      for (let at = items.length - 1; at >= 0 && add(at); at -= 1);
-    } else {
-      Object.keys(items).forEach(add);
+export const itemsAddedAfter = (previous: CheckpointBody | undefined, { parts }: CheckpointBody): object[] =>
+  parts.flatMap((part) => {
+    const items = itemsOf(part);
+    const before = itemsOf(
+      previous?.parts.find(({ path }) => path.length === part.path.length && path.every((key, i) => key === part.path[i])),
+    );
+    if (before.every((item, i) => item === items[i])) {
+      return items.slice(before.length);
     }
-    return added;
+    const held = new Set(before);
+    return items.filter((item) => !held.has(item));
   });

@@ -100,6 +100,11 @@ function replay(lines: number, options: { onCapture?: (state: UIState) => void; 
 
 const entriesOf = (state: UIState) => Object.values(state.streams ?? {}).flatMap(({ entries }) => entries);
 
+const savedValuesOf = (state: UIState) =>
+  Object.values(state.streams ?? {}).flatMap(({ styles, attributes }) =>
+    [styles, attributes].flatMap((saved) => Object.values(saved ?? {})),
+  );
+
 describe("the checkpoints of a replayed route (I-4977)", () => {
   test("write out what their beat changed, not the lines the scene already showed", () => {
     const written: number[] = [];
@@ -128,9 +133,11 @@ describe("the checkpoints of a replayed route (I-4977)", () => {
     const { store, states } = replay(40, {
       onCapture: (state) => {
         entriesOf(state).forEach(deepFreeze);
+        savedValuesOf(state).forEach(deepFreeze);
         state.page?.entries.forEach(deepFreeze);
       },
     });
+    expect(savedValuesOf(states.at(-1)!).length).toBeGreaterThan(30);
     expect(store.snapshotAt(store.length - 1)!.save["modules"].ui).toEqual(states.at(-1));
   });
 
