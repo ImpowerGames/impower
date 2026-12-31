@@ -1,4 +1,9 @@
 import { describe, expect, test, vi } from "vitest";
+import { statementsUnit } from "../../src/compiler/lint/statementsUnit";
+import { LineIndex } from "../../src/compiler/typecheck/bridge/luauLexUtils";
+import { withWrittenDivision } from "../../src/compiler/typecheck/bridge/writtenDivision";
+import { AstExprBinary, AstExprConstantNumber, AstExprConstantString, AstStatExpr, BinaryOp } from "../../src/compiler/typecheck/luau/Ast";
+import { Location, Position } from "../../src/compiler/typecheck/luau/Location";
 import { reports, STRICT } from "./typeReports";
 import { compileTyped } from "./compiledTypes";
 import { compilerOf, lines, MAIN } from "./undeclaredPropertyReports";
@@ -47,6 +52,32 @@ describe("the type warning for a floor division names the sign the author writes
   test("a string that spells the other sign is left as it is", async () => {
     const [found] = await reports(STRICT + inFunction('local s: "a // b" = "b"', "return s"));
     expect(found).toContain('"a // b"');
+  });
+});
+
+describe("in a unit whose lines are counted from its first one, as a definition's values are, the sign is read on its own line (I-4659)", () => {
+  const span = (line: number, from: number, to: number, toLine = line) => new Location(new Position(line, from), new Position(toLine, to));
+
+  const divided = (left: Location, right: Location) =>
+    new AstExprBinary(Location.span(left, right), BinaryOp.FloorDiv, new AstExprConstantString(left, "x"), new AstExprConstantNumber(right, 2));
+
+  const worded = (text: string, divisions: AstExprBinary[], [startLine, start, endLine, end]: [number, number, number, number]) => {
+    const unit = statementsUnit("definitionValue", divisions.map((division) => new AstStatExpr(division.location, division)), []);
+    const document = { units: [{ unit }], text, lineIndex: () => new LineIndex(text) };
+    const range = { start: { line: startLine, column: start }, end: { line: endLine, column: end } };
+    return withWrittenDivision(`Operator '//' could not be applied${NO_OVERLOAD}`, unit, range, document, () => [document]);
+  };
+
+  test("over two lines", () => {
+    const text = lines("", "define hero {", '  a = { "x" \\', "    2 }", "}");
+    expect(worded(text, [divided(span(2, 8, 11), span(3, 4, 5))], [0, 8, 1, 5])).toContain("Operator '\\'");
+  });
+
+  test("beside a division with the other sign", () => {
+    const text = lines("", "define hero {", '  a = { "x" \\ 2, "y" // 2 }', "}");
+    const divisions = [divided(span(2, 8, 11), span(2, 14, 15)), divided(span(2, 17, 20), span(2, 24, 25))];
+    expect(worded(text, divisions, [0, 8, 0, 15])).toContain("Operator '\\'");
+    expect(worded(text, divisions, [0, 17, 0, 25])).toContain("Operator '//'");
   });
 });
 

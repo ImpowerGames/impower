@@ -31,8 +31,8 @@ function tokenStart(text: string, from: number): number {
 const linesUp = (lines: number, { begin, end }: Location): Location =>
   new Location(new Position(begin.line - lines, begin.column), new Position(end.line - lines, end.column));
 
-function treesOf({ root, story }: LuauUnit): { tree: AstNode; firstLine: number }[] {
-  const trees: { tree: AstNode; firstLine: number }[] = [{ tree: root, firstLine: 0 }];
+function treesOf({ root, firstLine = 0, story }: LuauUnit): { tree: AstNode; firstLine: number }[] {
+  const trees: { tree: AstNode; firstLine: number }[] = [{ tree: root, firstLine }];
   for (const statement of [...(story?.statements.values() ?? [])].flat()) {
     if ("expr" in statement) trees.push({ tree: statement.expr, firstLine: statement.firstLine });
     if ("unfinished" in statement) trees.push({ tree: statement.unfinished, firstLine: statement.firstLine });
