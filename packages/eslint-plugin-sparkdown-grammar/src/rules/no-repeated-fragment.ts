@@ -1,4 +1,4 @@
-import { BASELINE_NOTE, defineBaselinedRule, type Finding } from "../utils/baseline.ts";
+import { defineFindingRule, type Finding } from "../utils/finding.ts";
 import { getGrammarIndex, groupsAsWritten, type PatternSite } from "../utils/grammar-index.ts";
 import { type RegexGroup } from "../utils/regex-scan.ts";
 import { rangeInScalar } from "../utils/yaml-ast.ts";
@@ -11,15 +11,15 @@ interface Occurrence {
   group: RegexGroup;
 }
 
-const { rule, find } = defineBaselinedRule(
+export default defineFindingRule(
   {
     type: "suggestion",
     docs: {
       description:
-        "Flag `(?:…)` groups repeated verbatim across patterns that should be a variable.",
+        "Flag `(…)` groups repeated verbatim across patterns that should be a variable.",
     },
     messages: {
-      repeated: `\`{{fragment}}\` is written verbatim {{count}} times ({{where}}). {{advice}} See GRAMMAR.md §7.${BASELINE_NOTE}`,
+      repeated: `\`{{fragment}}\` is written verbatim {{count}} times ({{where}}). {{advice}} See GRAMMAR.md §7.`,
     },
   },
   (context) => {
@@ -63,7 +63,6 @@ const { rule, find } = defineBaselinedRule(
         const others = sites.filter((s) => s !== site).map(siteLabel);
         const named = occurrences.find(isWholeVariable);
         findings.push({
-          owner: site.owner.id,
           loc: rangeInScalar(context, site.scalar, group.start, group.end + 1 - group.start),
           messageId: "repeated",
           data: {
@@ -86,6 +85,3 @@ const { rule, find } = defineBaselinedRule(
     return findings;
   },
 );
-
-export { find };
-export default rule;
