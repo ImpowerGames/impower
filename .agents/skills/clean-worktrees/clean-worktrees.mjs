@@ -5,7 +5,7 @@ import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
-import { CHECKOUT_OWNER_FILE, PROFILE_CLAIM_FILE, PROFILE_CLAIM_MS, PROFILE_LOCK_STALE_MS, checkoutDir, checkoutStateFiles, driverHome } from "../drive-web-editor/session-dir.mjs";
+import { CHECKOUT_OWNER_FILE, PROFILE_CLAIM_FILE, PROFILE_CLAIM_MS, PROFILE_LOCK_STALE_MS, checkoutDir, checkoutStateFiles, driverHome, driverSession } from "../drive-web-editor/session-dir.mjs";
 import { CHECKOUT_SCRATCH_NAME, CHECK_SCRATCH_NAME, GITHUB_CACHE_AGE_MS, GITHUB_CACHE_NAME, SCRATCH_AGE_MS, SCRATCH_NAME, VSCODE_BUILD_AGE_MS, VSCODE_LOG_AGE_MS, VSCODE_LOG_NAME, VSCODE_PROJECT_AGE_MS, checkScratchPid, githubCacheDir, vscodeDataDir, vscodeLayout } from "../drive-web-editor/scratch-locations.mjs";
 import { systemTemp } from "../drive-web-editor/worktree-temp.mjs";
 import { readRepos, ticketsRepo } from "../../repos.mjs";
@@ -308,6 +308,7 @@ export const liveDeps = {
   lockApply,
   runningApply,
   driverHome: () => driverHome(),
+  driverSession: () => driverSession(),
   tmpdir: () => systemTemp(),
   reviewerSlotRoot: () => machineSlotRoot,
   readEntries: (p) => fs.readdirSync(p, { withFileTypes: true }),
@@ -2115,7 +2116,7 @@ function unless(verdict, reasonOf) {
   return reason ? { remove: false, reason } : verdict;
 }
 
-export function driverDirKeeps(dir, deps, nowMs, processes) {
+export function driverDirKeeps(dir, deps, nowMs, processes, ownSession = null) {
   const keep = [];
   const why = (err) => String(err?.code ?? err?.message ?? err).split("\n")[0];
   const inspect = (file, label) => {
@@ -2172,7 +2173,7 @@ export function driverDirKeeps(dir, deps, nowMs, processes) {
     else if (claimAt.st) {
       const r = readJson(claim);
       if (r.err || typeof r.value?.at !== "number") keep.push(`session ${name}: its profile claim could not be read${r.err ? ` (${r.err})` : ""}`);
-      else if (nowMs - r.value.at < PROFILE_CLAIM_MS) keep.push(`session ${name}: its profile was claimed ${Math.max(0, Math.round((nowMs - r.value.at) / 60_000))} min ago, under the driver's ${PROFILE_CLAIM_MS / 60_000} min`);
+      else if (nowMs - r.value.at < PROFILE_CLAIM_MS && !(ownSession && r.value.session === ownSession)) keep.push(`session ${name}: its profile was claimed ${Math.max(0, Math.round((nowMs - r.value.at) / 60_000))} min ago, under the driver's ${PROFILE_CLAIM_MS / 60_000} min`);
     }
   }
   if (!processes.ok) keep.push("the processes on this machine could not be listed, so whether one is using it is unknown");
@@ -2224,6 +2225,7 @@ export async function cleanDriverDirs(ctx, deps, apply, record, rows, only = nul
   for (const r of worktrees.filter(goes)) for (const h of hashes(r.entry.path)) if (!owner.has(h)) owner.set(h, r.entry.path);
   const rel = (p) => path.relative(path.dirname(ctx.mainRoot), path.resolve(p));
   const nowMs = Date.parse(deps.now());
+  const ownSession = only ? deps.driverSession?.() ?? null : null;
   const out = [];
   let failed = 0;
   for (const name of names) {
@@ -2240,7 +2242,7 @@ export async function cleanDriverDirs(ctx, deps, apply, record, rows, only = nul
       decision = apply ? "kept" : "keep";
       why = recorded.keep;
     } else {
-      const keep = driverDirKeeps(dir, deps, nowMs, ctx.processes);
+      const keep = driverDirKeeps(dir, deps, nowMs, ctx.processes, ownSession);
       const holds = keep.length ? null : holdingReason(dir, scan, ctx, deps, apply);
       if (holds) keep.push(holds);
       if (keep.length) {
@@ -2880,18 +2882,18 @@ async function listOtherScratch(tmp, covered, deps, apply, record) {
   return rows;
 }
 
-export async function cleanScratch(ctx, deps, apply, record) {
+export async function cleanScratch(ctx, deps, apply, record, { others = true, suiteRun = classifyTestRun } = {}) {
   const tmp = path.join(ctx.mainRoot, ".tmp");
   const suites = path.join(ctx.mainRoot, ".git", "test-suites");
   const groups = [
     { label: `redgreen snapshots under ${tmp}`, root: tmp, names: deps.listDirs(tmp).filter((d) => /^redgreen-/.test(d)), classify: classifyRedgreen },
     { label: `test-suite runs under ${tmp}`, root: tmp, names: deps.listDirs(tmp).filter((d) => /^impower-suite-direct-/.test(d)), classify: classifyDirectRun },
-    { label: `test-suite runs under ${suites}`, root: suites, names: deps.listDirs(suites), classify: classifyTestRun },
+    { label: `test-suite runs under ${suites}`, root: suites, names: deps.listDirs(suites), classify: suiteRun },
     { label: `driver scratch and caches under ${tmp}`, root: tmp, names: deps.listDirs(tmp).filter((d) => CHECKOUT_SCRATCH_NAME.test(d)), classify: aged("driver scratch or a cache", SCRATCH_AGE_MS) },
   ];
   const { failed, rows } = await cleanGroups(groups, ctx, deps, apply, record);
   const covered = new Set(groups.filter((g) => g.root === tmp).flatMap((g) => g.names));
-  rows.push(...await listOtherScratch(tmp, covered, deps, apply, record));
+  if (others) rows.push(...await listOtherScratch(tmp, covered, deps, apply, record));
   return { failed, rows };
 }
 
@@ -4100,11 +4102,12 @@ function rowPrinter(rows, ctx, log) {
 }
 
 export function parseArgs(argv) {
-  const opts = { apply: false, root: null, remove: null, worktrees: false };
+  const opts = { apply: false, root: null, remove: null, worktrees: false, leftovers: false };
   for (let i = 0; i < argv.length; i++) {
     const a = argv[i];
     if (a === "--apply") opts.apply = true;
     else if (a === "--worktrees") opts.worktrees = true;
+    else if (a === "--leftovers") opts.leftovers = true;
     else if (a === "--root" || a.startsWith("--root=")) {
       opts.root = a === "--root" ? argv[++i] : a.slice("--root=".length);
       if (!opts.root) die("--root needs the path of the main checkout after it");
@@ -4113,16 +4116,17 @@ export function parseArgs(argv) {
       opts.remove = a === "--remove" ? argv[++i] : a.slice("--remove=".length);
       if (!opts.remove) die("--remove needs the path of the directory to remove after it");
       if (!path.isAbsolute(opts.remove)) die(`--remove ${opts.remove} is not an absolute path; --remove names the directory in full, so that a relative path resolved against whatever directory the shell is in never names the wrong one`);
-    } else die(`unknown option ${a}; the options are --worktrees, --apply, --root <path> and --remove <path>`);
+    } else die(`unknown option ${a}; the options are --worktrees, --leftovers, --apply, --root <path> and --remove <path>`);
   }
   if (opts.worktrees && (opts.apply || opts.remove)) die("--worktrees is a dry run that lists worktrees only; it takes neither --apply nor --remove");
+  if (opts.leftovers && (opts.worktrees || opts.remove)) die("--leftovers judges only what finished sessions left in the agents' scratch folders, never a worktree; it takes neither --worktrees nor --remove");
   if (opts.apply && !opts.root) die("--apply needs --root <path>, the main checkout it is to act on, so the repository comes from the command line and never from the current directory alone; the dry run needs no --root");
   if (opts.remove && !opts.apply) die("--remove <path> needs --apply --root <path>: it removes the one directory it names and has no dry run");
   return opts;
 }
 
 export async function main(argv, given = liveDeps) {
-  const { apply, root: namedRoot, remove, worktrees } = parseArgs(argv);
+  const { apply, root: namedRoot, remove, worktrees, leftovers } = parseArgs(argv);
   const { deps, limit } = worktrees ? limitRun(given, runExec) : { deps: given, limit: null };
   const log = deps.log;
 
@@ -4151,12 +4155,13 @@ export async function main(argv, given = liveDeps) {
   if (!apply) {
     ctx.running = deps.runningApply(mainRoot);
     if (ctx.running) log(`the --apply run of pid ${ctx.running.pid}, started ${ctx.running.at}, is removing things now, so rows may be out of date; run this again once it ends`);
-    return cleanAll(argv, { apply, remove }, ctx, deps, entries, cwd);
+    return leftovers ? cleanFinishedLeftovers(argv, apply, ctx, deps, entries) : cleanAll(argv, { apply, remove }, ctx, deps, entries, cwd);
   }
   const lock = await deps.lockApply(mainRoot, argv.join(" "), log, lockOptions(deps));
   if (lock.refused) die(lock.refused);
   try {
-    return await cleanAll(argv, { apply, remove }, ctx, deps, parseWorktreeList(gitOrDie(deps, ["worktree", "list", "--porcelain"], cwd)), cwd);
+    const current = parseWorktreeList(gitOrDie(deps, ["worktree", "list", "--porcelain"], cwd));
+    return await (leftovers ? cleanFinishedLeftovers(argv, apply, ctx, deps, current) : cleanAll(argv, { apply, remove }, ctx, deps, current, cwd));
   } finally {
     lock.release();
   }
@@ -4197,6 +4202,45 @@ export async function cleanTicketLeftovers({ mainRoot, worktree = null, branch =
   } finally {
     lock.release();
   }
+}
+
+async function cleanFinishedLeftovers(argv, apply, ctx, deps, entries) {
+  const { log } = deps;
+  const { mainRoot } = ctx;
+  const logPath = path.join(mainRoot, ".git", LOG_NAME);
+  const record = apply ? recorder(logPath, ctx, deps) : () => {};
+  log("fetching origin with --prune ...");
+  const fetched = deps.exec("git", ["fetch", "--prune", "origin"], mainRoot, FETCH_TIMEOUT_MS);
+  if (fetched.status !== 0) {
+    const why = `git fetch --prune origin failed in ${mainRoot}: ${fetched.err || fetched.out || "no output"}`;
+    if (apply) die(`${why}; nothing was removed`);
+    log(`${why}; the rows below are judged against the origin refs as of the last successful fetch`);
+  }
+  ctx.processes = deps.processes();
+  ctx.processStarts = processStartsOf(ctx.processes);
+  record({ run: argv.join(" "), main: mainRoot });
+  ctx.ownWorktrees = ownWorktreesOf(entries, parseLog(deps.readLog(logPath)));
+  ctx.worktreeInventory = worktreeInventory(ctx, deps);
+  ctx.nestingInventory = ctx.worktreeInventory;
+  const results = [
+    await cleanDriverDirs(ctx, deps, apply, record, entries.map((entry) => ({ entry, decision: apply ? "kept" : "keep" }))),
+    await cleanJobsAsync(ctx, deps, apply, record),
+    await cleanFilerJobs(ctx, deps, apply, record),
+    cleanJobFiles(ctx, deps, apply, record),
+    await cleanScratch(ctx, deps, apply, record, { others: false, suiteRun: classifyDirectRun }),
+    await cleanMachineScratch(ctx, { ...deps, suiteRoot: null }, apply, record),
+    await cleanWriterArtifacts(ctx, deps, apply, record),
+  ];
+  const rows = results.flatMap((r) => r.rows);
+  const going = rows.filter((r) => r.decision === (apply ? "removed" : "remove"));
+  const failed = results.reduce((sum, r) => sum + r.failed, 0);
+  const count = n(going.length, "leftover");
+  const kept = rows.length - going.length - failed;
+  const summary = `${apply ? `Removed ${count}` : `Dry run; nothing was removed. ${count} to remove`} of finished sessions, ${kept} kept${failed ? `, ${failed} failed` : ""}. No worktree, branch, coordinator pointer or reviewer slot was judged.`;
+  log("");
+  log(summary);
+  record({ summary });
+  return failed ? 1 : 0;
 }
 
 async function cleanAll(argv, { apply, remove }, ctx, deps, entries, cwd) {

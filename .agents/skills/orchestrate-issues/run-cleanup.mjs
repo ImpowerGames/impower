@@ -286,6 +286,18 @@ export function keptReport(kept) {
   return ["This run left these on this machine:", ...kept.map((k) => `- ${k.kind}${k.ticket ? ` of #${k.ticket}` : ""} ${k.path ?? k.branch ?? "(not listed)"}${k.files ? ` (${k.files.length} files)` : ""}, ${k.bytes === null ? (k.branch ? "no files of its own" : "size unknown") : formatBytes(k.bytes)}: ${k.reason}`)].join("\n");
 }
 
+export async function sweepLeftovers(file, { record, kept, over = {} }) {
+  const mainRoot = mainCheckout(record.checkout);
+  const { deps } = cleanupDeps(file, mainRoot, over);
+  const lines = [];
+  let leftovers;
+  try {
+    const status = await cleanWorktrees(["--apply", "--root", mainRoot, "--leftovers"], { ...deps, log: (...a) => lines.push(a.join(" ")) });
+    leftovers = { summary: lines.at(-1), ...(status !== 0 && { failed: lines.filter((l) => /^failed\s/.test(l)) }) };
+  } catch (error) { leftovers = { refused: firstLine(error) }; }
+  return { leftovers, kept: kept.filter((k) => !k.path || there(k.path, deps)) };
+}
+
 function recordFolderInUse(dir, mainRoot, deps) {
   const { records, unreadable } = runPointers({ mainRoot }, deps);
   const named = records.find((p) => within(p.record, dir));

@@ -220,6 +220,37 @@ try {
     await until("the program exits", () => !alive(got.pid));
   });
 
+  check("the program then removes what a filing run of the session left, and no other worktree or branch", async () => {
+    const repo = repository();
+    const t = ticketIn(repo, 30, 130);
+    const other = ticketIn(repo, 31, 131);
+    const id = "33333333-3333-4333-8333-333333333333";
+    const filerTree = path.join(`${repo}.worktrees`, "repro", "filer-33333333333343338333333333333333");
+    const job = path.join(`${repo}.filer-jobs`, id);
+    fs.mkdirSync(job, { recursive: true });
+    fs.writeFileSync(path.join(job, "owner.json"), JSON.stringify({ version: 2, id, owner: "session-a", tree: filerTree, state: "removed" }));
+    recordCheckoutOwner(filerTree);
+    const driver = checkoutDir(filerTree);
+    await t.start();
+    assert.deepEqual([fs.existsSync(job), fs.existsSync(driver)], [true, true]);
+    t.settle("merged");
+    await t.finished();
+    assert.deepEqual([t.standing(), fs.existsSync(job), fs.existsSync(driver), other.standing()], [none, false, false, all]);
+  });
+
+  check("a sweep of finished sessions' leftovers that fails does not hold up the program", async () => {
+    const dir = path.join(scratch, "failed-sweep");
+    const lock = takeLock(dir, "wait");
+    writeRecord(dir, { pr: 32, mainRoot: scratch, startedAt: new Date().toISOString(), limits: LIMITS, note: null, ended: null });
+    let swept = 0;
+    try {
+      assert.equal(await watch(dir, lock, { pull: () => ({ state: "merged" }), tryCleanup: async () => ({ reason: null }), sweep: async () => { swept++; throw new Error("held"); } }), "done");
+    } finally {
+      lock.release();
+    }
+    assert.deepEqual([swept, fs.existsSync(path.join(dir, "record.json"))], [1, false]);
+  });
+
   check("a pull request closed without merging keeps everything, and its record says why until the files are gone", async () => {
     const repo = repository();
     const t = ticketIn(repo, 2, 102);
@@ -634,7 +665,7 @@ try {
     fs.writeFileSync = (file, ...rest) => (String(file).startsWith(path.join(dir, "record.json.")) ? full() : write(file, ...rest));
     let tries = 0;
     try {
-      assert.equal(await watch(dir, lock, { pull: () => ({ state: tries ? "merged" : "open" }), tryCleanup: async () => ({ reason: null }), now: () => { tries++; return Date.now(); } }), "done");
+      assert.equal(await watch(dir, lock, { pull: () => ({ state: tries ? "merged" : "open" }), tryCleanup: async () => ({ reason: null }), sweep: async () => {}, now: () => { tries++; return Date.now(); } }), "done");
     } finally {
       fs.writeFileSync = write;
       lock.release();

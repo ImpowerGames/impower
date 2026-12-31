@@ -10,7 +10,7 @@ import { behindLink, linkGuard, liveDeps, removeJobDir, unrecognisedDirs } from 
 import { systemTemp } from "../drive-web-editor/worktree-temp.mjs";
 import { readRecord, updateRecord, pointerFile, acquire, branchTicket, coordinatorMerges, parseCriteria, acceptanceHash, verificationGaps, closedBeforeRun, finishedContainers, withDeliveries, deliveryText, deliveryIdentities, writerKnownEnded, HISTORY, takeSnapshot, readIssueScope, snapshotScope, githubClient, repositoriesOf, closingIn, prRef, qualifyPrs, completingTickets, filedActions, requestMet, mainVerdict, failedJobsOf, MAIN_BRANCH, observeWriterMachine, readWriterDefaults } from "./issue-run.mjs";
 import { assertLiveWatch, endWatch } from "./watch-liveness.mjs";
-import { cleanRecordFolder, cleanRun, keptReport } from "./run-cleanup.mjs";
+import { cleanRecordFolder, cleanRun, keptReport, sweepLeftovers } from "./run-cleanup.mjs";
 import { emptyRecordFolder, recordFolderProblem, within } from "../clean-worktrees/record-folder.mjs";
 import { intent, outcome, ensureSaved, autoCheckpoint, operationText, landing, landingText, fetchState, stateBranch, archiveRun, RETIRING } from "./checkpoint.mjs";
 import { approvalOf, approverLogin, readApproval } from "../review-pr/approval.mjs";
@@ -847,9 +847,9 @@ export async function finishRun(file, { coordinator, expectRevision, evidence, s
   const watch = await endWatch(file, cleanup.watch);
   const retired = retireRun(file, { coordinator, expectRevision: readRecord(file).revision, evidence, snapshot, save, archive, left: kept.length ? { kept, keep } : null });
   const folder = await cleanRecordFolder(file, { record, kept, ...cleanup });
-  const stays = [...kept, ...folder.kept];
+  const { leftovers, kept: stays } = await sweepLeftovers(file, { record, kept: [...kept, ...folder.kept], ...cleanup });
   const { reason: _, ...result } = retired;
-  return { ...result, removed: folder.removed, ...(folder.reason && { reason: folder.reason }), ...(watch.length && { watchStopped: watch }), cleaned, kept: stays, ...(keep && kept.length && { keep }), report: keptReport(stays) };
+  return { ...result, removed: folder.removed, ...(folder.reason && { reason: folder.reason }), ...(watch.length && { watchStopped: watch }), cleaned, kept: stays, leftovers, ...(keep && kept.length && { keep }), report: keptReport(stays) };
 }
 
 export const GITHUB_REFUSAL = /GraphQL:|HTTP 4[0-9][0-9]/;

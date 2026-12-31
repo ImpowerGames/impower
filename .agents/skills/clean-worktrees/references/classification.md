@@ -89,9 +89,17 @@ A dry run never waits. It names the live run, reports what that run is removing 
 
 `--worktrees` judges the worktrees by the same rules as the full dry run, reads every link and repository inside a removable one, and lists the after-merge records. It measures no size, lists no other location, and takes neither `--apply` nor `--remove`. The whole run has 90 seconds, 45 of them at most for the fetch. When they are up, it stops the command it is waiting for and prints every worktree it had not finished judging as `skipped`, never as `remove`. Several can run at once; none waits for or reads another's answers.
 
+### What finished sessions left
+
+`--apply --root <main> --leftovers` runs the full run's classifiers, guards, lock and log on these places only: [driver directories](locations.md#web-editor-driver-directories) whose checkout is gone, [review](locations.md#review-job-directories) and [filer job directories](locations.md#filer-job-directories), loose files directly in the review, filer and writer job folders, [scratch directories](locations.md#scratch-directories), the scratch, caches and logs in the system temp folder, [ticket folders](locations.md#ticket-folders) and session scratch. It removes no row the full run would keep, and it keeps a finished test-suite run under `.git/test-suites/` for 24 hours, since the session that started it may still be reading its logs.
+
+It judges and removes no worktree, no branch, no coordinator pointer or run record, no reviewer slot, no test-suite recovery archive and no loose file among the worktrees. It does not prune, so what a dead worktree record keeps waits for the full run. A folder the tool does not recognise in session scratch is listed and stays.
+
+Like the full `--apply` it fetches origin first, and removes nothing when that fails or when another cleanup keeps the lock. Whoever runs it goes on with its own work after a refusal or failure, and never forces a kept row.
+
 ### Bounded low-disk recovery
 
-Ticket preflight never runs the broad apply; what a stand-alone session's preflight removes by name is only what its dry run marks `remove`, and any other target needs this procedure. Failed disk headroom blocks a new worktree. Obtain explicit authorization for bounded recovery: select one exact target, confirm with its owner that it is idle and no other session needs it, inspect `git status --ignored`, and preserve needed ignored files and review/reproduction artifacts outside the target. Use targeted `--remove` only when eligible, then rerun preflight. A refusal or partial failure remains a recovery blocker; preserve the log and leftovers. Leave already-running agents and review/testing gates alone. No automatic cache or machine-wide cleanup.
+Ticket preflight never runs the broad apply, which is `--apply` without `--remove` or `--leftovers`; what a stand-alone session's preflight removes by name is only what its dry run marks `remove`, and any other target needs this procedure. Failed disk headroom blocks a new worktree. Obtain explicit authorization for bounded recovery: select one exact target, confirm with its owner that it is idle and no other session needs it, inspect `git status --ignored`, and preserve needed ignored files and review/reproduction artifacts outside the target. Use targeted `--remove` only when eligible, then rerun preflight. A refusal or partial failure remains a recovery blocker; preserve the log and leftovers. Leave already-running agents and review/testing gates alone. No automatic cache or machine-wide cleanup beyond `--leftovers`.
 
 ## Gotchas
 

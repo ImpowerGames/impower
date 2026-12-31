@@ -134,10 +134,12 @@ const check = async (name, body) => {
 try {
   await check("a finished run's retirement removes everything it made, its record folder and its scratch, and nothing of another run or session", async (f) => {
     f.ticket("feat/41-mine", 141);
-    f.ticket("feat/42-theirs", 142);
+    f.closed.delete(42);
+    f.ticket("feat/42-theirs", 142, { open: true });
     const mine = f.artifacts(41), theirs = f.artifacts(42);
     write(path.join(f.folder(41), "filer-41-body.md"));
     const myFiler = f.filer("33333333-3333-4333-8333-333333333333", WRITER), theirFiler = f.filer("44444444-4444-4444-8444-444444444444", "local_other");
+    write(path.join(theirFiler, "owner.json"), JSON.stringify({ version: 2, id: "44444444-4444-4444-8444-444444444444", owner: "local_other", state: "active", tree: f.tree("feat/42-theirs") }));
     f.start({ tickets: { 41: f.held(41, "feat/41-mine") }, checkIn: { state: "scheduled", job: "cron-7" } });
     write(path.join(f.scratch, "notes.md"));
     const otherRecord = write(path.join(f.folder(43), "writer-43-run", "run.json"), JSON.stringify({ version: run.RECORD_VERSION, issue: 43, tickets: { 42: { owner: { worktree: f.tree("feat/42-theirs") } } } }));
@@ -160,6 +162,22 @@ try {
     assert.match(done.report, /Nothing this run made is left/);
     assert.deepEqual(standing(f, "feat/42-theirs", 142), ALL, "another run's ticket was touched");
     assert.deepEqual([...theirs, theirFiler, otherRecord, otherPointer].filter((p) => !fs.existsSync(p)), [], "another run's or session's files were touched");
+  });
+
+  await check("a retirement ends by removing what other finished sessions left, and a cleanup that cannot run does not hold it up", async (f) => {
+    const theirs = f.filer("44444444-4444-4444-8444-444444444444", "local_other");
+    f.start();
+    const done = await f.retire();
+    assert.deepEqual([done.retired, done.removed, done.kept, fs.existsSync(theirs)], [true, true, [], false], shown(done));
+    assert.match(done.leftovers.summary, /^Removed 1 leftover of finished sessions/);
+    const g = fixture("offline");
+    const waits = g.filer("44444444-4444-4444-8444-444444444444", "local_other");
+    g.start();
+    const { exec } = g.over;
+    g.over.exec = (cmd, args, ...rest) => (args[0] === "fetch" && args[1] === "--prune" ? { status: 128, out: "", err: "fatal: offline" } : exec(cmd, args, ...rest));
+    const offline = await g.retire();
+    assert.deepEqual([offline.retired, offline.removed, offline.kept, fs.existsSync(waits)], [true, true, [], true], shown(offline));
+    assert.match(offline.leftovers.refused, /fatal: offline; nothing was removed/);
   });
 
   await check("a refused removal blocks the retirement, is listed with its path, size and reason, and is retried through the run", async (f) => {
