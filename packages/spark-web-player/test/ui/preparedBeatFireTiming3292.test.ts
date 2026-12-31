@@ -1,6 +1,7 @@
 import { afterEach, describe, expect, test, vi } from "vitest";
 import AnimationHold from "../../../spark-dom/src/classes/AnimationHold";
 import AnimationPlayer from "../../../spark-dom/src/classes/AnimationPlayer";
+import { PictureSwaps } from "../../src/app/managers/PictureSwaps";
 import { PreparedStart } from "../../src/app/managers/PreparedStart";
 import UIManager from "../../src/app/managers/UIManager";
 import { ToldStart } from "../../src/app/morph/ToldStart";
@@ -140,7 +141,7 @@ describe("an animation started while a batch is prepared waits for the batch to 
     const prepared = new PreparedStart<string>({
       hold,
       morphs: () => undefined,
-      changing: () => [],
+      swaps: { changing: () => [], starting: () => [] },
       root: () => ({ ownerDocument: { defaultView: { requestAnimationFrame: () => 0 } } }) as never,
       now: () => 1000,
       preciseNow: () => 1080,
@@ -157,6 +158,33 @@ describe("an animation started while a batch is prepared waits for the batch to 
     vi.advanceTimersByTime(100);
     expect(animation.playState).toBe("running");
     expect(animation.startTime).toBe(starts);
+  });
+
+  test("a picture that changed as the batch was applied still counts as changing until the batch starts (I-4950)", () => {
+    const layer = document.body.appendChild(document.createElement("div"));
+    cleanups.push(() => layer.remove());
+    layer.appendChild(document.createElement("div"));
+    const swaps = new PictureSwaps({ pictures: () => [], bending: () => [], gated: () => true });
+    const prepared = new PreparedStart<string>({
+      hold: { pose: () => {}, open: () => {} } as never,
+      morphs: () => undefined,
+      swaps,
+      root: () => ({ ownerDocument: { defaultView: { requestAnimationFrame: () => 0 } } }) as never,
+      now: () => 1000,
+      preciseNow: () => 1000,
+      lag: () => 0,
+      paused: () => false,
+      framed: () => false,
+      inFrame: (run) => run(),
+      posed: () => {},
+      marks: { fired: () => {}, dropped: () => {} },
+      drain: () => {},
+    });
+    swaps.removing(layer);
+    prepared.arm("line", false);
+    expect(swaps.changing()).toEqual([layer]);
+    prepared.fire();
+    expect(swaps.changing()).toEqual([]);
   });
 
   test.each([
@@ -391,7 +419,7 @@ describe("a line that moves nothing else starts its fade and its bend together (
     const prepared = new PreparedStart<string>({
       hold: { pose: () => {}, open: (at?: number) => (fade = at ?? now) } as never,
       morphs: () => ({ told: start, pose: () => {}, open: (_: boolean, lateness?: () => number) => start.set(lateness) }) as never,
-      changing: () => [],
+      swaps: { changing: () => [], starting: () => [] },
       root: () => document.body,
       now: () => now,
       preciseNow: () => now + behind,

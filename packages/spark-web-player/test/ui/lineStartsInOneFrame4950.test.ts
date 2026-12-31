@@ -437,6 +437,8 @@ describe("in Chromium, on screen, a picture changed in one frame inside a fade c
         ["and swaps the picture", "[[hide guest with gone]] [[show plate plate:shape.small]]", "", SMALL, false],
         ["and hides the picture", "[[hide guest with gone]] [[hide plate]]", "", 0, false],
         ["and its style swaps the picture", "[[hide guest with gone]]", `(@speaker(toby)) { image = "plate:shape.small" }`, SMALL, false],
+        ["and swaps the picture 8 ms later", "[[hide guest with gone]] [[show plate plate:shape.small after 0.008s]]", "", SMALL, false],
+        ["and hides the picture 8 ms later", "[[hide guest with gone]] [[hide plate after 0.008s]]", "", 0, false],
         ["and swaps the picture, with one click a frame after it first shows", "[[hide guest with gone]] [[show plate plate:shape.small]]", "", SMALL, true],
       ])("%s", async (_, pictures, plate, becomes, clicks) => {
         const film = await filmedSwap(SWAPPED(sizes, pictures, plate), busy, clicks);

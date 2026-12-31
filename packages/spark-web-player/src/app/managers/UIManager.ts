@@ -3769,7 +3769,7 @@ export default class UIManager extends Manager {
   protected _unfired = new PreparedStart<BatchElementsParams>({
     hold: this._hold,
     morphs: () => this.morphs,
-    changing: () => this._swaps.starting(),
+    swaps: this._swaps,
     root: () => this.app.overlay ?? undefined,
     now: () => this.documentNow(),
     preciseNow: (now) => this.preciseNow(now),

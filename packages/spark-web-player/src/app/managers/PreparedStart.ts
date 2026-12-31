@@ -1,6 +1,7 @@
 import type AnimationHold from "../../../../spark-dom/src/classes/AnimationHold";
 import { tickAround } from "../../../../spark-dom/src/utils/tickWithPage";
 import type { MorphPlayback } from "../morph/MorphPlayback";
+import type { PictureSwaps } from "./PictureSwaps";
 
 export const PREPARED_FRAME_MS = 1000 / 60;
 
@@ -13,7 +14,7 @@ const TOLD_FRAME_SLACK_MS = 1;
 export interface PreparedStartHost<Batch> {
   hold: AnimationHold;
   morphs(): MorphPlayback | undefined;
-  changing(): readonly Element[];
+  swaps: Pick<PictureSwaps, "changing" | "starting">;
   root(): Element | undefined;
   now(): number;
   preciseNow(now: number): number;
@@ -54,7 +55,7 @@ export class PreparedStart<Batch> {
     host.marks.fired(armed.batch);
     const told = armed.at !== undefined;
     const at = this.startOf(armed);
-    tickAround(host.changing());
+    tickAround(host.swaps.starting());
     host.hold.open(at === undefined ? undefined : at + (told ? PREPARED_FRAME_MS : 0) + host.lag(), told);
     host.morphs()?.open(host.framed(), at === undefined ? undefined : this.latenessOf(at));
   }
@@ -109,7 +110,7 @@ export class PreparedStart<Batch> {
       this.fire();
       return;
     }
-    tickAround(this._host.changing());
+    tickAround(this._host.swaps.changing());
     const fireThenDrain = () => {
       if (this._armed === armed && !this._host.paused()) {
         this.fire();

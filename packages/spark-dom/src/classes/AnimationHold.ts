@@ -221,13 +221,18 @@ export default class AnimationHold {
       return;
     }
     const end = this.endOf(animation);
-    const step = Math.min(FRAME_MS * animation.playbackRate, end - END_SLACK_MS);
+    const frame = FRAME_MS * animation.playbackRate;
+    const step = Math.min(frame, end - END_SLACK_MS);
     const due = time + (this._timed.has(animation) ? now - painted + DUE_SLACK_MS : 0);
-    if (!(due >= 0) || time > step) {
+    if (!(due >= 0)) {
       return;
     }
-    if (end <= 0) {
-      this.hold(animation, reached, 0);
+    if (end <= frame && Number(animation.effect?.getComputedTiming().activeDuration) === 0) {
+      animation.finish();
+      reached();
+      return;
+    }
+    if (time > step) {
       return;
     }
     this._begun.set(animation, painted - time / animation.playbackRate + FRAME_MS);

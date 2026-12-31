@@ -287,14 +287,17 @@ describe("in Chromium, a motion that stands at its first step until its line sta
   }, 60_000);
 });
 
-test("in Chromium, a change of no length that is due shows with the first step of the motions due with it (I-4942, I-4950)", async () => {
+test.each([
+  ["", 0],
+  [" and has a delay that ends within that step", 8],
+])("in Chromium, a change of no length that is due%s shows with the first step of the motions due with it (I-4942, I-4950)", async (_, delay) => {
   const context = await browser.newContext();
   try {
     const page = await context.newPage();
     await page.addScriptTag({ content: script });
-    const { held, after } = await page.evaluate(async () => {
+    const { held, after } = await page.evaluate(async (delay) => {
       const frame = () => new Promise<number>((done) => requestAnimationFrame(done));
-      const timings = [{ duration: 300 }, { duration: 0 }];
+      const timings = [{ duration: 300 }, { duration: 0, delay }];
       const els = timings.map(() => document.body.appendChild(document.createElement("div")));
       const shown = () => els.map((el) => Number(getComputedStyle(el).opacity));
       await frame();
@@ -319,7 +322,7 @@ test("in Chromium, a change of no length that is due shows with the first step o
         after.push(shown());
       }
       return { held, after };
-    });
+    }, delay);
     expect(held[0]).toBeCloseTo(STEP_MS / 300, 2);
     expect(held[1]).toBe(1);
     expect(after.map(([, swapped]) => swapped)).toEqual([1, 1, 1, 1]);
