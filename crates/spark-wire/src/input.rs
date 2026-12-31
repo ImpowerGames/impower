@@ -5,12 +5,13 @@
 //! | Input | Fields |
 //! | --- | --- |
 //! | VM options | process escapes as a flag, collapse whitespace as a flag, rewind beats and save history as optional `u32`s |
-//! | run options | steps and callback steps as optional `u64`s, call depth as an optional `u32`, record beat addresses as a flag, tunnel at base (0 an error, 1 the end), history (0 recorded, 1 skipped) |
+//! | run options | steps and callback steps as optional `u64`s, call depth as an optional `u32`, record beat addresses as a flag, tunnel at base (0 an error, 1 the end), history (0 recorded, 1 skipped), beats (0 stopped at, 1 passed), decisions (0 taken, 1 paused at), and the name of the scene to stay within as optional bytes, which are UTF-8 |
+//! | verdicts | a list, each kind 0 for one on a condition, then its site as an address and its value as a flag; or kind 1 for one on a menu, then its site as an optional address and the address of the choice |
 //! | start target | kind 0 for the beginning, with nothing after; kind 1 for a flow, then its name as bytes, which are UTF-8, and its arguments as a list of literals; or kind 2 for an address, then the address and its arguments as an optional list of literals |
 //! | values | a list of values |
 //! | literal | a value of kind 0 to 4, or kind 5 for a table, then partial as a flag and a list of entries, each the key as an optional literal and the value as a literal |
 //!
-//! A snapshot's id is given as a number by itself, which [`snapshot`] reads. Options of no bytes are the defaults, a `u32` of a VM's options that is not given is the default, no bytes are no values, and a target of no bytes is the beginning. The bytes come from outside the VM, so a buffer that is not in this form is refused with [`InputError`] and never read in part.
+//! A snapshot's id is given as a number by itself, which [`snapshot`] reads. Options of no bytes are the defaults, a `u32` of a VM's options that is not given is the default, no bytes are no values and no verdicts, and a target of no bytes is the beginning. The bytes come from outside the VM, so a buffer that is not in this form is refused with [`InputError`] and never read in part.
 
 use alloc::boxed::Box;
 use alloc::string::String;
@@ -19,8 +20,8 @@ use core::fmt;
 
 use spark_program::Address;
 use spark_vm::{
-    History, Literal, LiteralEntry, LiteralTable, RunOptions, SnapshotId, StartTarget,
-    SurfaceValue, TunnelAtBase, VmOptions,
+    Beats, Decisions, History, Literal, LiteralEntry, LiteralTable, RunOptions, SnapshotId,
+    StartTarget, SurfaceValue, TunnelAtBase, Verdict, VmOptions,
 };
 
 /// How many lists, maps and tables inside each other a value is read from. The VM copies one in no deeper than 64, so it leaves out what stands past that depth in a value read here.
@@ -37,6 +38,23 @@ impl fmt::Display for InputError {
 }
 
 impl core::error::Error for InputError {}
+
+/// What a caller asks of a run, which holds what a [`RunOptions`] borrows.
+#[derive(Clone, Debug, Default, PartialEq, Eq)]
+pub struct RunInput {
+    options: RunOptions<'static>,
+    within: Option<String>,
+}
+
+impl RunInput {
+    /// The options, as [`Vm::run`](spark_vm::Vm::run) takes them.
+    #[must_use]
+    pub fn options(&self) -> RunOptions<'_> {
+        let mut options: RunOptions<'_> = self.options;
+        options.within = self.within.as_deref();
+        options
+    }
+}
 
 /// Where a caller starts a story, which holds what a [`StartTarget`] borrows.
 #[derive(Clone, Debug, Default, PartialEq)]
@@ -110,9 +128,10 @@ pub fn vm_options(bytes: &[u8]) -> Result<VmOptions, InputError> {
 ///
 /// # Errors
 ///
-/// [`InputError`] when the bytes are not in the wire form.
-pub fn run_options(bytes: &[u8]) -> Result<RunOptions, InputError> {
+/// [`InputError`] when the bytes are not in the wire form, and when the name of the scene is not UTF-8.
+pub fn run_options(bytes: &[u8]) -> Result<RunInput, InputError> {
     let mut options = RunOptions::default();
+    let mut within = None;
     read(bytes, |reader| {
         options.steps = reader.option(Reader::u64)?;
         options.callback_steps = reader.option(Reader::u64)?;
@@ -128,9 +147,46 @@ pub fn run_options(bytes: &[u8]) -> Result<RunOptions, InputError> {
         } else {
             History::Record
         };
+        options.beats = if reader.flag()? {
+            Beats::Pass
+        } else {
+            Beats::Stop
+        };
+        options.decisions = if reader.flag()? {
+            Decisions::Pause
+        } else {
+            Decisions::Take
+        };
+        within = reader.option(|reader| String::from_utf8(reader.bytes()?.into()).ok())?;
         Some(())
     })?;
-    Ok(options)
+    Ok(RunInput { options, within })
+}
+
+/// The verdicts that `bytes` write, as a story is given them to decide by.
+///
+/// # Errors
+///
+/// [`InputError`] when the bytes are not in the wire form, and when an address is none a program can hold.
+pub fn verdicts(bytes: &[u8]) -> Result<Vec<Verdict>, InputError> {
+    let mut verdicts = Vec::new();
+    read(bytes, |reader| {
+        verdicts = reader.list(|reader| {
+            Some(match reader.u8()? {
+                0 => Verdict::Condition {
+                    site: reader.address()?,
+                    value: reader.flag()?,
+                },
+                1 => Verdict::Choice {
+                    site: reader.option(Reader::address)?,
+                    choice: reader.address()?,
+                },
+                _ => return None,
+            })
+        })?;
+        Some(())
+    })?;
+    Ok(verdicts)
 }
 
 /// The snapshot whose id crossed the boundary as `number`, or `None` for a number that is no id, which names no snapshot any more than the id of one that was let go does.
@@ -163,7 +219,7 @@ pub fn start_target(bytes: &[u8]) -> Result<StartInput, InputError> {
                 arguments: reader.literals()?,
             },
             2 => StartInput::Address {
-                address: Address::from_number(reader.u64()?.cast_signed())?,
+                address: reader.address()?,
                 arguments: reader.option(Reader::literals)?,
             },
             _ => return None,
@@ -231,6 +287,10 @@ impl Reader<'_> {
 
     fn u64(&mut self) -> Option<u64> {
         self.take().map(u64::from_le_bytes)
+    }
+
+    fn address(&mut self) -> Option<Address> {
+        Address::from_number(self.u64()?.cast_signed())
     }
 
     fn bytes(&mut self) -> Option<Box<[u8]>> {
@@ -312,12 +372,13 @@ mod tests {
 
     use spark_program::{Address, ChunkId};
     use spark_vm::{
-        History, Literal, LiteralEntry, LiteralTable, RunOptions, SurfaceValue, TunnelAtBase,
-        VmOptions,
+        Beats, Decisions, History, Literal, LiteralEntry, LiteralTable, RunOptions, SurfaceValue,
+        TunnelAtBase, Verdict, VmOptions,
     };
 
     use super::{
-        InputError, MOST_NESTED, StartInput, run_options, start_target, values, vm_options,
+        InputError, MOST_NESTED, RunInput, StartInput, run_options, start_target, values, verdicts,
+        vm_options,
     };
 
     #[test]
@@ -329,17 +390,54 @@ mod tests {
         every.record_beat_addresses = true;
         every.tunnel_at_base = TunnelAtBase::End;
         every.history = History::Skip;
+        every.beats = Beats::Pass;
+        every.decisions = Decisions::Pause;
+        every.within = Some("hi");
         let bytes = [
             &[1, 9, 0, 0, 0, 0, 0, 0, 0][..],
             &[1, 0, 0, 0, 0, 0, 0, 0, 0],
             &[1, 2, 0, 0, 0],
-            &[1, 1, 1],
+            &[1, 1, 1, 1, 1],
+            &[1, 2, 0, 0, 0, b'h', b'i'],
         ]
         .concat();
 
-        assert_eq!(run_options(&bytes), Ok(every));
-        assert_eq!(run_options(&[0; 6]), Ok(RunOptions::default()));
-        assert_eq!(run_options(&[]), Ok(RunOptions::default()));
+        assert_eq!(run_options(&bytes).unwrap().options(), every);
+        assert_eq!(run_options(&[0; 9]), Ok(RunInput::default()));
+        assert_eq!(run_options(&[]), Ok(RunInput::default()));
+        assert_eq!(RunInput::default().options(), RunOptions::default());
+    }
+
+    #[test]
+    fn verdicts_are_a_list_of_sites_with_what_is_decided_there() {
+        let at = |offset| Address::new(ChunkId::new(1), offset);
+        let bytes = [
+            &[3, 0, 0, 0, 0, 12, 0, 0x20, 0, 0, 0, 0, 0, 1][..],
+            &[1, 0, 2, 0, 0x20, 0, 0, 0, 0, 0],
+            &[1, 1, 12, 0, 0x20, 0, 0, 0, 0, 0, 2, 0, 0x20, 0, 0, 0, 0, 0],
+        ]
+        .concat();
+        let choice = |site| Verdict::Choice {
+            site,
+            choice: at(2),
+        };
+        let condition = Verdict::Condition {
+            site: at(12),
+            value: true,
+        };
+
+        let expected = vec![condition, choice(None), choice(Some(at(12)))];
+        assert_eq!(verdicts(&bytes), Ok(expected));
+        assert_eq!(verdicts(&[]), Ok(vec![]));
+        for bytes in [
+            &bytes[..bytes.len() - 1],
+            &[1, 0, 0, 0, 2],
+            &[
+                1, 0, 0, 0, 0, 0xff, 0xff, 0xff, 0xff, 0xff, 0xff, 0xff, 0xff, 1,
+            ],
+        ] {
+            assert_eq!(verdicts(bytes), Err(InputError), "{bytes:?}");
+        }
     }
 
     #[test]
@@ -436,10 +534,13 @@ mod tests {
         for bytes in [
             &[0][..],
             &[1, 9],
-            &[0; 7],
-            &[0, 0, 2, 0, 0, 0],
-            &[0, 0, 0, 0, 2, 0],
-            &[0, 0, 0, 0, 0, 2],
+            &[0; 10],
+            &[0, 0, 2, 0, 0, 0, 0, 0, 0],
+            &[0, 0, 0, 0, 2, 0, 0, 0, 0],
+            &[0, 0, 0, 0, 0, 2, 0, 0, 0],
+            &[0, 0, 0, 0, 0, 0, 2, 0, 0],
+            &[0, 0, 0, 0, 0, 0, 0, 2, 0],
+            &[0, 0, 0, 0, 0, 0, 0, 0, 1, 1, 0, 0, 0, 0xff],
         ] {
             assert_eq!(run_options(bytes), Err(InputError), "{bytes:?}");
         }
