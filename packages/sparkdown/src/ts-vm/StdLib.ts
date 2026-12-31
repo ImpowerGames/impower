@@ -137,6 +137,8 @@ export function readInheritedEntry(
   return inheritedEntry(level, key);
 }
 
+const FOR_BOUNDS = ["initial value", "limit", "step"];
+
 export function coerceNumber(v: any): number | null {
   if (typeof v === "number") return v;
   if (typeof v === "string") return parseLuauNumber(v);
@@ -4867,6 +4869,16 @@ export const STDLIB_IMPLEMENTATIONS: Record<string, StateAwareStdLibFn> = {
     settleWritten(tableArg);
     return done;
   },
+  "__adjust_for": (story, bounds) =>
+    FOR_BOUNDS.map((bound, k) => {
+      const given = bounds[k];
+      const value = given instanceof Void ? null : given;
+      const number = coerceNumber(value);
+      if (number === null) {
+        story.Error(`invalid 'for' ${bound} (number expected, got ${luauTypeOf(value)})`);
+      }
+      return number;
+    }),
   "__adjust_iter": (story, [fRaw, s, c]) => {
     let f = fRaw;
     if (f instanceof MultiValue) f = f.values[0] ?? new NullValue();
