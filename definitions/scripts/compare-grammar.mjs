@@ -83,8 +83,9 @@ for (const location of LOCATIONS) {
   );
   if (topKeys.length > 0) failed = true;
   const luauFile = `${location}/${LUAU_FILE_GRAMMAR}`;
-  const luauSame = atBase(luauFile) === atHead(luauFile);
-  report.push(`${LUAU_FILE_GRAMMAR}: ${luauSame ? "byte-identical" : "differs"}`);
+  const luauGrammar = (text) => ({ ...JSON.parse(text), _generated_: undefined });
+  const luauSame = same(luauGrammar(atBase(luauFile)), luauGrammar(atHead(luauFile)));
+  report.push(`${LUAU_FILE_GRAMMAR}: ${luauSame ? "same" : "differs"}`);
   if (!luauSame) failed = true;
   console.log(`${file} against ${base}:\n  ${report.join("\n  ")}`);
 }

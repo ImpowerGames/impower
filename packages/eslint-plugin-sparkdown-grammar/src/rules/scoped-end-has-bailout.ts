@@ -1,8 +1,7 @@
-import { BASELINE_NOTE, defineBaselinedRule, type Finding } from "../utils/baseline.ts";
-import { findPair, isMapping, isScalar, isSequence } from "../utils/yaml-ast.ts";
+import { defineFindingRule, type Finding } from "../utils/finding.ts";
 import { getGrammarIndex, type GrammarIndex } from "../utils/grammar-index.ts";
 import { regexGroups, scanRegex } from "../utils/regex-scan.ts";
-import { isAsOriginal, resolveVariables, ruleReadings, writtenOut } from "../utils/rule-readings.ts";
+import { isAsOriginal, ruleReadings, topicsOf, writtenOut } from "../utils/rule-readings.ts";
 
 const NESTED_LEVELS = 2;
 
@@ -39,33 +38,32 @@ export function withoutBackreferences(source: string): string {
   );
 }
 
-export const compiled = (index: GrammarIndex, source: string): RegExp =>
-  new RegExp(writtenOut(index, withoutBackreferences(resolveVariables(index, source, false)), NESTED_LEVELS), "muy");
+const beatPattern = (index: GrammarIndex): string | undefined => {
+  const { variables, patternOf } = topicsOf(index);
+  return variables["BEAT"] === undefined ? undefined : patternOf("BEAT");
+};
 
-const beatLinesCache = new WeakMap<GrammarIndex, string[] | null>();
-function beatLines(index: GrammarIndex): string[] | null {
-  if (beatLinesCache.has(index)) return beatLinesCache.get(index)!;
-  let lines: string[] = [];
-  if (index.grammar.variables.has("BEAT")) {
-    const declared = index.grammar.variables.get("FLOW_BEAT_KEYWORDS")?.value ?? null;
-    const words = isMapping(declared) ? (findPair(declared, "words")?.value ?? null) : declared;
-    const keywords = isSequence(words)
-      ? words.entries.flatMap((e) =>
-          isScalar(e) && typeof e.value === "string" ? [e.value] : [],
-        )
-      : [];
-    try {
-      const beat = compiled(index, "{{BEAT}}");
-      lines = [...new Set([...keywords, ...DEFAULT_BEAT_KEYWORDS])]
-        .flatMap(beatCandidates)
-        .filter((line) => matchesAt(beat, line, 2));
-    } catch {
-      lines = [];
-    }
+export function compile(source: string): RegExp | undefined {
+  try {
+    return new RegExp(writtenOut(withoutBackreferences(source), NESTED_LEVELS), "muy");
+  } catch {
+    return undefined;
   }
-  const result = lines.length > 0 ? lines : null;
-  beatLinesCache.set(index, result);
-  return result;
+}
+
+const beatLinesCache = new WeakMap<GrammarIndex, string[]>();
+function beatLines(index: GrammarIndex): string[] {
+  let lines = beatLinesCache.get(index);
+  if (!lines) {
+    const pattern = beatPattern(index);
+    const beat = pattern === undefined ? undefined : compile(pattern);
+    const keywords = [topicsOf(index).variables["FLOW_BEAT_KEYWORDS"] ?? []].flat();
+    lines = [...new Set([...keywords, ...DEFAULT_BEAT_KEYWORDS])]
+      .flatMap(beatCandidates)
+      .filter((line) => beat && matchesAt(beat, line, 2));
+    beatLinesCache.set(index, lines);
+  }
+  return lines;
 }
 
 function atLineBoundary(regex: RegExp): boolean {
@@ -75,53 +73,23 @@ function atLineBoundary(regex: RegExp): boolean {
 }
 
 export function hasBailOut(index: GrammarIndex, end: string): boolean {
-  let regex: RegExp;
-  try {
-    regex = compiled(index, end);
-  } catch {
-    return hasTextualBailOut(index, end);
-  }
+  const regex = compile(end);
+  if (!regex) return hasTextualBailOut(index, end);
   if (atLineBoundary(regex)) return true;
   const beats = beatLines(index);
-  if (beats === null) {
-    return namesPositiveBeat(resolveVariables(index, end, true));
-  }
-  return beats.every((line) => matchesAt(regex, line, 2));
-}
-
-function positiveAt(source: string): (at: number) => boolean {
-  const negated = regexGroups(source).filter(
-    (g) => g.kind === "negative-lookahead" || g.kind === "negative-lookbehind",
-  );
-  return (at) => !negated.some((g) => g.start < at && at < g.end);
-}
-
-function namesPositiveBeat(source: string): boolean {
-  const positive = positiveAt(source);
-  for (const tok of scanRegex(source)) {
-    if (tok.inCharClass) continue;
-    if (tok.text === "{" && source.startsWith("{{BEAT}}", tok.index) && positive(tok.index)) {
-      return true;
-    }
-  }
-  return false;
+  return beats.length > 0 && beats.every((line) => matchesAt(regex, line, 2));
 }
 
 function hasTextualBailOut(index: GrammarIndex, end: string): boolean {
-  const resolved = resolveVariables(index, end, true);
-  if (namesPositiveBeat(resolved)) return true;
-  const positive = positiveAt(resolved);
-  for (const tok of scanRegex(resolved)) {
-    if (tok.inCharClass) continue;
-    if (tok.text === "$" && positive(tok.index)) return true;
-    if (tok.text === "^" && resolved.startsWith("(?!", tok.index + 1) && positive(tok.index)) {
-      return true;
-    }
-  }
-  return false;
+  const beat = beatPattern(index);
+  const negated = regexGroups(end).filter((g) => g.kind === "negative-lookahead" || g.kind === "negative-lookbehind");
+  return [...scanRegex(end)].some(({ text, index: at, inCharClass }) => {
+    if (inCharClass || negated.some((g) => g.start < at && at < g.end)) return false;
+    return text === "$" || end.startsWith("^(?!", at) || (beat !== undefined && end.startsWith(beat, at));
+  });
 }
 
-const { rule, find } = defineBaselinedRule(
+export default defineFindingRule(
   {
     type: "problem",
     docs: {
@@ -129,20 +97,17 @@ const { rule, find } = defineBaselinedRule(
         "Require a `{{BEAT}}` or `$` bail-out in every `begin`/`end` rule's `end:` pattern.",
     },
     messages: {
-      noBailOut: `\`end:\` of {{name}} matches only after its closer, with no \`{{BEAT}}\` or line-end alternative, so a missing closer lets the rule run on to the end of the document. Add \`(?={{BEAT}})|\` or a \`$\` alternative. See GRAMMAR.md §3.1, §18.${BASELINE_NOTE}`,
+      noBailOut: `\`end:\` of {{name}} matches only after its closer, with no \`{{BEAT}}\` or line-end alternative, so a missing closer lets the rule run on to the end of the document. Add \`{{BEAT}}\` or \`$\` to its \`stopBefore:\`. See GRAMMAR.md §3.1, §18.`,
     },
   },
   (context) => {
     const index = getGrammarIndex(context);
     const findings: Finding[] = [];
     for (const reading of ruleReadings(index)) {
-      const { owner, name, sites } = reading;
+      const { name, sites } = reading;
       if (!sites.begin || !sites.end || isAsOriginal(index, reading, "end") || hasBailOut(index, sites.end.source)) continue;
-      findings.push({ owner: owner.id, loc: sites.end.scalar.loc, messageId: "noBailOut", data: { name } });
+      findings.push({ loc: sites.end.scalar.loc, messageId: "noBailOut", data: { name } });
     }
     return findings;
   },
 );
-
-export { find };
-export default rule;

@@ -1,0 +1,20 @@
+fileTypes: [sd]
+keyEquivalent: ^~S
+indentUnit: "  "
+name: Sparkdown
+scopeName: text.source.sparkdown
+uuid: E26C862D-2A5E-4F10-B0C3-D6BCB838CB7F
+flags: mu
+
+luauFile:
+  name: Sparkdown Luau
+  scopeName: source.sparkdown.luau
+  fileTypes: [luau]
+  rule: LuauFile
+
+patterns: [
+  EndOfLine, Newline, FrontMatter, Annotation, Include, Run, SceneBlock, BranchBlock, LuauExternalDeclaration,
+  LuauSparkdownExplicitStatement, LuauFunctionAttributes, LuauFunctionDefinition, LuauSparkdownVariableDefinition,
+  LuauDeclarations, LuauSparkdownControlBlock, LuauEndKeyword, LuauSparkdownStatementSeparator,
+  LuauSparkdownFollowingStatement, SparkdownStatement, Whitespace
+]
