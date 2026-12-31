@@ -2,6 +2,7 @@ import { describe, expect, test } from "vitest";
 import grammar from "../../language/sparkdown.language-grammar.json";
 import { SparkdownCompiler } from "../../src/compiler/SparkdownCompiler";
 import { buildDefinesContext, compiledStylesOf, declaredStylesOf, mergedStyles } from "../../src/compiler/context";
+import { SparkdownDocumentRegistry } from "../../src/compiler/documents/SparkdownDocumentRegistry";
 import { collectStylePictures } from "../../src/compiler/syntax";
 import type { File } from "../../src/compiler/types/programTypes";
 import { ChunkStore } from "../../src/program/ChunkStore";
@@ -181,6 +182,24 @@ const boxOf = (text: string) => {
 
 const bothHold = (style: object) => [JSON.stringify(style), JSON.stringify(style)];
 
+describe("an inline picture reference has a style's semantic tokens (I-4767)", () => {
+  const tokensOf = (text: string) => {
+    const registry = new SparkdownDocumentRegistry(["semantics"]);
+    registry.add({ textDocument: { uri, languageId: "sparkdown", version: 1, text } });
+    const tokens: { text: string; type: unknown }[] = [];
+    registry.annotations(uri).semantics.between(text.indexOf("=") + 1, text.indexOf("}"), (from, to, { type }) => {
+      tokens.push({ text: text.slice(from, to), type });
+    });
+    return tokens;
+  };
+
+  test.each(["image.paper", "image.ui_box:shape.action", "image.mia@night:face.sad"])("`%s`", (reference) => {
+    const styled = tokensOf(inStyle("image", reference));
+    expect(styled.map(({ text }) => text)).toEqual(["image", reference.slice("image.".length).split(":")[0]]);
+    for (const property of PICTURE_PROPS) expect(tokensOf(inLayout(`panel #${property}=${reference}`))).toEqual(styled);
+  });
+});
+
 describe("a reference replaces an inherited picture as a quoted name does (I-4767)", () => {
   const spellings: [string, (name: string) => string][] = [
     ["the name in quotes", (name) => `"${name}"`],
@@ -231,17 +250,31 @@ describe("a reference replaces an inherited picture as a quoted name does (I-476
     expect(boxOf(base + override(`  background_image = ${write(picture)}`))).toEqual(bothHold({ background_image: picture, background: "none" }));
   });
 
-  test("an overridden layer keeps its place among the layers", () => {
-    const assets = (...rows: string[]) => ["  assets {", ...rows, "  }", "}"];
-    const text =
-      lines("define layeredimage.duo {", ...assets("    back = image.ui_box", "    front = image.paper")) +
-      lines("override layeredimage.duo {", ...assets("    back = image.mia")) +
-      SCENE;
-    const program = compile(text);
-    const playing = buildDefinesContext(heldBy(program));
-    for (const tables of [program.context, playing]) {
-      expect(JSON.stringify(named(tables?.["layeredimage"]?.["duo"]?.["assets"]))).toBe('{"back":"mia","front":"paper"}');
-    }
+  describe("a reference keeps the place of the reference it replaces, compiled and playing", () => {
+    const fields = (...rows: string[]) => ["  assets {", ...rows.map((row) => `    ${row}`), "  }", "}"];
+    const duo = lines("define layeredimage.duo {", ...fields("back = image.ui_box", "front = image.paper"));
+    const placed = (program: ReturnType<typeof compile>, kind: string, name: string) =>
+      [program.context, buildDefinesContext(heldBy(program))].map((tables) => {
+        const { $extends: _parent, ...held } = tables?.[kind]?.[name] ?? {};
+        return JSON.stringify(named(held));
+      });
+    const framed = lines("define image.framed {", '  src = "framed.png"', "}");
+
+    test.each([
+      ["a picture file's name", "mia", ""],
+      ["a defined picture", "framed", framed],
+    ])("%s, in a layered image", (_, picture, defined) => {
+      const overridden = compile(defined + duo + lines("override layeredimage.duo {", ...fields(`back = image.${picture}`)) + SCENE);
+      expect(placed(overridden, "layeredimage", "duo")).toEqual(bothHold({ assets: { back: picture, front: "paper" } }));
+      const inherited = compile(defined + duo + lines("define layeredimage.trio as duo {", ...fields(`back = image.${picture}`)) + SCENE);
+      expect(placed(inherited, "layeredimage", "trio")).toEqual(bothHold({ assets: { back: picture, front: "paper" } }));
+    });
+
+    test("over the defaults of its kind", () => {
+      const kind = lines("define look {", "  back = image.ui_box", "  size = 1", "}");
+      const program = compile(kind + lines("define look.plain {", "  back = image.paper", "}") + SCENE);
+      expect(placed(program, "look", "plain")).toEqual(bothHold({ back: "paper", size: 1 }));
+    });
   });
 
   test("an edit from one spelling to another compiles as a fresh compile does", () => {
