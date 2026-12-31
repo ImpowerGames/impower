@@ -105,7 +105,7 @@ impl Story {
         let Value::Symbol(reference) = target else {
             return Err(Raised::CountTarget {
                 call: call_of(form),
-                shown: self.shown(target),
+                shown: self.shown(target)?,
             }
             .into());
         };

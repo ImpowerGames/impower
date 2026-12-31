@@ -8,10 +8,10 @@
 
 use core::ops::Range;
 
+use spark_vm::heap::Buffer;
 use spark_vm::native::{NativeContext, NativeFault};
 use spark_vm::value::Value;
 
-use super::buffer::Buffer;
 use super::pattern::{ESCAPE, Given, Match, Work};
 use super::{Search, give, is_anchored, matched, push_captures, raised, take_string};
 use crate::arguments;
@@ -206,13 +206,13 @@ impl Replacing {
     ) -> Result<(), NativeFault> {
         if matches!(given, Value::Nil | Value::Bool(false)) {
             let whole = bytes_in(context, SUBJECT, found.whole());
-            return self.replaced.add(whole);
+            return Ok(self.replaced.add(whole)?);
         }
         let Some(given) = context.string_bytes(given) else {
             let kind = context.type_name(given);
             return Err(context.error(format_args!("invalid replacement value (a {kind})")));
         };
-        self.replaced.add(&given)
+        Ok(self.replaced.add(&given)?)
     }
 
     /// Adds the replacement string, with each `%` and digit in it as the capture of the match `found` that it names.
@@ -240,7 +240,7 @@ impl Replacing {
             }
             rest = escape.get(2..).unwrap_or_default();
         }
-        self.replaced.add(rest)
+        Ok(self.replaced.add(rest)?)
     }
 
     /// Adds a capture as text.
@@ -252,11 +252,11 @@ impl Replacing {
         match capture {
             Given::Bytes(range) => {
                 let bytes = bytes_in(context, SUBJECT, range.clone());
-                self.replaced.add(bytes)
+                Ok(self.replaced.add(bytes)?)
             }
             Given::Place(place) => {
                 let place = alloc::format!("{}", place.saturating_add(1));
-                self.replaced.add(place.as_bytes())
+                Ok(self.replaced.add(place.as_bytes())?)
             }
         }
     }
@@ -265,7 +265,7 @@ impl Replacing {
     fn finish(&mut self, context: &mut NativeContext<'_>) -> Result<usize, NativeFault> {
         let rest = bytes_in(context, SUBJECT, self.at..self.length);
         self.replaced.add(rest)?;
-        give(context, self.replaced.bytes());
+        give(context, self.replaced.bytes())?;
         context.push(Value::Number(f64::from(self.count)));
         Ok(2)
     }

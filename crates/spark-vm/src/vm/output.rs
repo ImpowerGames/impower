@@ -25,14 +25,14 @@ use spark_program::{Address, CaptureForm, Mark, StringIndex};
 
 use super::Story;
 use super::piece::{
-    LINE_END, Piece, TEXT, TextKind, outside_directives, parts_of, split_line_ends, string_parts,
-    table_parts, text_of,
+    LINE_END, Piece, TEXT, TextKind, outside_directives, parts_of, split_line_ends, table_shows,
+    text_of,
 };
 use crate::error::{Diagnostic, Fault, Severity};
-use crate::heap::{Heap, Marker, StringId, Table, TableId, Trace};
+use crate::heap::{Buffer, Heap, Marker, NoMemory, StringId, Table, TableId, Trace, joined};
 use crate::host::Host;
 use crate::native::VmAbort;
-use crate::story_part::{Escapes, Space, StoryPart, cleaned, has_content};
+use crate::story_part::{Escapes, Space, StoryPart, append_value, cleaned};
 use crate::value::{SurfaceValue, Value};
 
 /// What one line shows.
@@ -77,24 +77,27 @@ pub(crate) struct Reading {
 
 impl Reading {
     /// The parts of a finished line as its beat shows them, and those of a choice as its menu does.
-    pub(super) fn clean(self, parts: Vec<StoryPart>) -> Vec<StoryPart> {
+    pub(super) fn clean(self, parts: Vec<StoryPart>) -> Result<Vec<StoryPart>, NoMemory> {
         cleaned(parts, self.escapes, self.space)
     }
 
     /// A tag of the beat whose text was written as `text`, or `None` where nothing was written.
-    fn tag(self, text: Vec<u8>) -> Option<Box<[u8]>> {
-        (!text.is_empty()).then(|| self.tag_text(text))
+    fn tag(self, text: &Buffer) -> Result<Option<Box<[u8]>>, NoMemory> {
+        if text.is_empty() {
+            return Ok(None);
+        }
+        self.tag_text(text).map(Some)
     }
 
     /// The text of a tag that was written as `text`.
-    fn tag_text(self, text: Vec<u8>) -> Box<[u8]> {
-        let text = text.into_boxed_slice();
-        let cleaned = self.clean(Vec::from([StoryPart::Text { text }]));
-        let texts = cleaned.into_iter().filter_map(|part| match part {
-            StoryPart::Text { text } => Some(text),
+    fn tag_text(self, text: &Buffer) -> Result<Box<[u8]>, NoMemory> {
+        let text = joined(&[text.bytes()])?;
+        let cleaned = self.clean(Vec::from([StoryPart::Text { text }]))?;
+        let texts = cleaned.iter().filter_map(|part| match part {
+            StoryPart::Text { text } => Some(&**text),
             StoryPart::Raw { .. } | StoryPart::Tag { .. } | StoryPart::Directive { .. } => None,
         });
-        texts.collect::<Vec<_>>().concat().into_boxed_slice()
+        joined(&texts.collect::<Vec<_>>())
     }
 }
 
@@ -320,33 +323,46 @@ impl Line {
     }
 
     /// What the line shows, as a run hands it to its caller: nothing is then written to the line, and it holds none of what it held.
-    pub(crate) fn take(&mut self, heap: &Heap, reading: Reading) -> Beat {
+    ///
+    /// # Errors
+    ///
+    /// Those of [`Line::beat`].
+    pub(crate) fn take(&mut self, heap: &Heap, reading: Reading) -> Result<Beat, NoMemory> {
         let beat = self.beat(heap, reading);
         self.empty();
         beat
     }
 
     /// What the line shows.
-    pub(super) fn beat(&self, heap: &Heap, reading: Reading) -> Beat {
+    ///
+    /// # Errors
+    ///
+    /// [`NoMemory`] where there is none for the text of the line or of a tag.
+    pub(super) fn beat(&self, heap: &Heap, reading: Reading) -> Result<Beat, NoMemory> {
         let mut shown = Vec::new();
         let mut display = Vec::new();
         let mut tags = Vec::new();
-        let mut open: Option<Vec<u8>> = None;
+        let mut open: Option<Buffer> = None;
         for piece in self.written() {
             match (piece, &mut open) {
                 (Piece::TagOpen, _) => {
-                    let before = open.replace(Vec::new());
-                    tags.extend(before.and_then(|text| reading.tag(text)));
+                    if let Some(before) = open.replace(Buffer::default()) {
+                        tags.extend(reading.tag(&before)?);
+                    }
                 }
                 (Piece::TagClose, _) => {
-                    tags.extend(open.take().and_then(|text| reading.tag(text)));
+                    if let Some(text) = open.take() {
+                        tags.extend(reading.tag(&text)?);
+                    }
                 }
                 (Piece::Text { string, .. }, Some(text)) => {
-                    text.extend(heap.string(*string).unwrap_or_default());
+                    text.add(heap.string(*string).unwrap_or_default())?;
                 }
                 (Piece::Tag(string), None) => {
-                    let text = heap.string(*string).filter(|text| !text.is_empty());
-                    tags.extend(text.map(Into::into));
+                    let text = heap.string(*string).unwrap_or_default();
+                    if !text.is_empty() {
+                        tags.push(joined(&[text])?);
+                    }
                 }
                 (_, Some(_)) => {}
                 (Piece::Table(table), None) => {
@@ -356,12 +372,14 @@ impl Line {
                 (_, None) => shown.push(piece),
             }
         }
-        tags.extend(open.and_then(|text| reading.tag(text)));
-        Beat {
-            parts: reading.clean(parts_of(shown.into_iter(), heap)),
+        if let Some(text) = open {
+            tags.extend(reading.tag(&text)?);
+        }
+        Ok(Beat {
+            parts: reading.clean(parts_of(shown.into_iter(), heap)?)?,
             tags,
             display,
-        }
+        })
     }
 }
 
@@ -378,14 +396,15 @@ impl Story {
     /// `Text`: writes a string of the program.
     pub(super) fn write_string(&mut self, string: StringIndex) -> Result<(), Fault> {
         let string = self.strings.get(string.get()).copied();
-        self.put_text(string.ok_or(VmAbort::Unlinked)?);
-        Ok(())
+        Ok(self.put_text(string.ok_or(VmAbort::Unlinked)?)?)
     }
 
     /// `Newline`: writes a line end, where the line has one to write.
     pub(super) fn write_line_end(&mut self) {
         let line_end = self.heap.intern(LINE_END);
-        self.put_text(line_end);
+        if !self.put_captured(line_end, TextKind::LineEnd) {
+            self.put_piece_of_text(line_end, TextKind::LineEnd);
+        }
     }
 
     /// `Out`: pops a value and writes what it reads as. No value at all writes nothing, story text is written as its parts, and any other value shows as it is written, whatever its text holds.
@@ -400,10 +419,10 @@ impl Story {
         }
         let text = self.text_of(host, value)?;
         if self.line.capture().is_some() {
-            self.put_text(text);
+            self.put_text(text)?;
         } else {
             self.put(Piece::ValueOpen);
-            self.put_text(text);
+            self.put_text(text)?;
             self.put(Piece::ValueClose);
         }
         Ok(())
@@ -437,8 +456,12 @@ impl Story {
             | Piece::Tag(_)
             | Piece::Capture => None,
         });
-        let text = self.reading.tag_text(written.collect::<Vec<_>>().concat());
-        let text = self.heap.intern(&text);
+        let mut text = Buffer::default();
+        for written in written {
+            text.add(written)?;
+        }
+        let text = self.reading.tag_text(&text)?;
+        let text = self.heap.try_intern(&text)?;
         self.stack.push(Value::Tag(text));
         Ok(())
     }
@@ -488,18 +511,18 @@ impl Story {
         let is_tag = |piece: &&Piece| matches!(piece, Piece::Tag(_));
         let (value, tags): (Value, Vec<Piece>) = match form {
             CaptureForm::String => {
-                let text = text_of(&pieces, &self.heap);
+                let text = text_of(&pieces, &self.heap)?;
                 let tags = outside_directives(&pieces).filter(is_tag);
                 (
-                    Value::String(self.heap.intern(&text)),
+                    Value::String(self.heap.try_intern(&text)?),
                     tags.cloned().collect(),
                 )
             }
             CaptureForm::StoryText => {
-                let parts = parts_of(pieces.iter(), &self.heap);
+                let parts = parts_of(pieces.iter(), &self.heap)?;
                 let tags = pieces.iter().filter(is_tag);
                 (
-                    Value::Text(self.heap.new_text(parts)),
+                    Value::Text(self.heap.try_new_text(parts)?),
                     tags.cloned().collect(),
                 )
             }
@@ -512,34 +535,48 @@ impl Story {
     }
 
     /// Writes `text` to the line, or to the innermost open capture. On the line, the line ends that `text` begins with are one line end, and so are those it ends with, whatever blank text stands among them, and a line end that the line has no use for is dropped.
-    pub(super) fn put_text(&mut self, text: StringId) {
+    ///
+    /// # Errors
+    ///
+    /// [`NoMemory`] where there is none for a piece of the text.
+    pub(super) fn put_text(&mut self, text: StringId) -> Result<(), NoMemory> {
         let bytes = self.heap.string(text).unwrap_or_default();
         let kind = TextKind::of(bytes);
-        if let Some(capture) = self.line.capture() {
-            if self.writes_inside(capture) {
-                match kind {
-                    TextKind::LineEnd => return,
-                    TextKind::Blank => {}
-                    TextKind::Shown => self.frames.mark_shown(),
-                }
-            }
-            self.line.push(Piece::Text { string: text, kind });
-            return;
+        if self.put_captured(text, kind) {
+            return Ok(());
         }
+        let bytes = self.heap.string(text).unwrap_or_default();
         let is_space = |byte: &u8| matches!(byte, b' ' | b'\t' | b'\n');
         if !bytes.iter().all(is_space) {
             self.line.note_shown();
         }
         let Some(split) = split_line_ends(bytes) else {
             self.put_piece_of_text(text, kind);
-            return;
+            return Ok(());
         };
-        let split: Vec<Vec<u8>> = split.into_iter().map(Vec::from).collect();
-        for piece in split {
+        let split = split.into_iter().map(|piece| joined(&[piece]));
+        for piece in split.collect::<Result<Vec<_>, _>>()? {
             let kind = TextKind::of(&piece);
-            let string = self.heap.intern(&piece);
+            let string = self.heap.try_intern(&piece)?;
             self.put_piece_of_text(string, kind);
         }
+        Ok(())
+    }
+
+    /// Writes `text`, which is of the kind `kind`, to the innermost open capture, and says whether one is open.
+    fn put_captured(&mut self, text: StringId, kind: TextKind) -> bool {
+        let Some(capture) = self.line.capture() else {
+            return false;
+        };
+        if self.writes_inside(capture) {
+            match kind {
+                TextKind::LineEnd => return true,
+                TextKind::Blank => {}
+                TextKind::Shown => self.frames.mark_shown(),
+            }
+        }
+        self.line.push(Piece::Text { string: text, kind });
+        true
     }
 
     /// Whether the running function was called while the capture that begins at `capture` was open, and has shown nothing in it yet.
@@ -571,7 +608,7 @@ impl Story {
             self.line.note_shown();
         }
         let shown = if let Piece::Table(table) = piece {
-            has_content(&table_parts(table, &self.heap))
+            table_shows(table, &self.heap)
         } else {
             let inside = capture.is_none_or(|capture| self.writes_inside(capture));
             piece.is_mark() && inside
@@ -610,13 +647,18 @@ impl Story {
     }
 
     /// Writes `table` as a display table: it is shown with the line's beat, and its `text` is the line's text. Where `text` is a string, the beat shows a copy of the table whose `text` is story text that shows the string as it is written.
-    pub(crate) fn show(&mut self, table: TableId) {
+    ///
+    /// # Errors
+    ///
+    /// [`NoMemory`] where there is none for that story text. Nothing is then written.
+    pub(crate) fn show(&mut self, table: TableId) -> Result<(), NoMemory> {
         let key = self.heap.find(TEXT).map(Value::String);
         let held = key.and_then(|key| Some((key, self.heap.table(table)?.get(key))));
         let mut shown = table;
         if let Some((key, Value::String(text))) = held {
-            let parts = string_parts(self.heap.string(text).unwrap_or_default());
-            let parts = Value::Text(self.heap.new_text(parts));
+            let mut parts = Vec::new();
+            append_value(&mut parts, self.heap.string(text).unwrap_or_default())?;
+            let parts = Value::Text(self.heap.try_new_text(parts)?);
             let copy = self.heap.table(table).map(Table::detached);
             if let Some(mut copy) = copy
                 && copy.set(key, parts).is_ok()
@@ -625,13 +667,19 @@ impl Story {
             }
         }
         self.put(Piece::Table(shown));
+        Ok(())
     }
 
     /// Writes a tag of the beat whose text is `text`.
-    pub(crate) fn show_tag(&mut self, text: StringId) {
+    ///
+    /// # Errors
+    ///
+    /// Those of [`Story::put_text`].
+    pub(crate) fn show_tag(&mut self, text: StringId) -> Result<(), NoMemory> {
         self.put(Piece::TagOpen);
-        self.put_text(text);
+        self.put_text(text)?;
         self.put(Piece::TagClose);
+        Ok(())
     }
 
     /// Ends the line as `end` says.
@@ -734,7 +782,7 @@ mod tests {
 
     fn shows(context: &mut NativeContext<'_>, end: Option<LineEnd>) -> Result<usize, NativeFault> {
         if let Some(table) = context.table(0) {
-            context.show(table);
+            context.show(table)?;
         }
         if let Some(end) = end {
             context.end_line(end);
@@ -771,7 +819,7 @@ mod tests {
     }
 
     fn tagged(context: &mut NativeContext<'_>) -> Result<usize, NativeFault> {
-        context.show_tag(context.value(0));
+        context.show_tag(context.value(0))?;
         Ok(0)
     }
 
@@ -1475,7 +1523,7 @@ mod tests {
         run(&mut vm);
         let story = &mut vm.story;
         let line = story.heap.new_table(Table::new());
-        story.show(line);
+        story.show(line).unwrap();
         let printed = story.heap.new_table(Table::new());
 
         story.heap.collect(&story.line);
@@ -1490,7 +1538,7 @@ mod tests {
         let fails = Vec::from([Code::call_std("fails", 0)]);
         let raises_as_it_shows = |context: &mut NativeContext<'_>| {
             let table = context.new_table(0, 0)?;
-            context.show(table);
+            context.show(table)?;
             Err(context.error("no"))
         };
         let ended = |code: &[Vec<Code>]| {
@@ -1627,7 +1675,7 @@ mod tests {
     fn a_table_s_own_writes_after_it_is_shown_are_in_the_beat() {
         let mut vm = vm(&scene(&[shown("open", "a"), newline()]));
         let table = vm.story.heap.new_table(Table::new());
-        vm.story.show(table);
+        vm.story.show(table).unwrap();
         let key = Value::String(vm.story.heap.intern(b"late"));
         let mut held = vm.story.heap.table_mut(table).unwrap();
         held.set(key, Value::Bool(true)).unwrap();
@@ -1637,6 +1685,6 @@ mod tests {
         let shown = vm.story.line.take(&vm.story.heap, reading);
 
         let late = SurfaceValue::Map(Vec::from([(b"late"[..].into(), SurfaceValue::Bool(true))]));
-        assert_eq!(shown.display, [late]);
+        assert_eq!(shown.unwrap().display, [late]);
     }
 }

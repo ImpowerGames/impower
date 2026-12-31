@@ -12,7 +12,7 @@ use alloc::borrow::Cow;
 use alloc::vec::Vec;
 use core::ops::RangeInclusive;
 
-use spark_vm::heap::TableId;
+use spark_vm::heap::{Buffer, TableId};
 use spark_vm::native::{Builtin, Library, NativeContext, NativeFault};
 use spark_vm::value::Value;
 
@@ -171,11 +171,11 @@ fn concat(context: &mut NativeContext<'_>) -> Result<usize, NativeFault> {
     let separator = context.value(1);
     let separator = if separator.is_nil() {
         None
-    } else if matches!(separator, Value::Text(_)) {
+    } else if matches!(separator, Value::Text(_) | Value::String(_)) {
         Some(separator)
     } else {
         let separator = arguments::string(context, 1)?.into_owned();
-        Some(context.string(&separator))
+        Some(context.string(&separator)?)
     };
     let list = arguments::table(context, 0)?;
     let first = arguments::integer_or(context, 2, 1)?;
@@ -197,33 +197,33 @@ fn concat(context: &mut NativeContext<'_>) -> Result<usize, NativeFault> {
     }
     let mut given = separator.iter().chain(&joined);
     let joined = if given.any(|value| matches!(value, Value::Text(_))) {
-        join_text(context, &joined)
+        join_text(context, &joined)?
     } else {
-        join(context, &joined)
+        join(context, &joined)?
     };
     context.push(joined);
     Ok(1)
 }
 
 /// The story text of `values`, each a string, a number or story text.
-fn join_text(context: &mut NativeContext<'_>, values: &[Value]) -> Value {
+fn join_text(context: &mut NativeContext<'_>, values: &[Value]) -> Result<Value, NativeFault> {
     let written = values.iter().map(|value| {
         let number = matches!(value, Value::Number(_));
         let text = context.string_bytes(*value).filter(|_| number);
         let text = text.map(Cow::into_owned);
-        text.map_or(*value, |text| context.string(&text))
+        text.map_or(Ok(*value), |text| context.string(&text))
     });
-    let written: Vec<Value> = written.collect();
+    let written: Vec<Value> = written.collect::<Result<_, _>>()?;
     context.story_text(&written)
 }
 
 /// The string of the bytes of `values`, each a string or a number.
-fn join(context: &mut NativeContext<'_>, values: &[Value]) -> Value {
-    let mut bytes = Vec::new();
+fn join(context: &mut NativeContext<'_>, values: &[Value]) -> Result<Value, NativeFault> {
+    let mut joined = Buffer::default();
     for value in values {
-        bytes.extend_from_slice(&context.string_bytes(*value).unwrap_or_default());
+        joined.add(&context.string_bytes(*value).unwrap_or_default())?;
     }
-    context.string(&bytes)
+    context.string(joined.bytes())
 }
 
 /// `table.pack(...)` returns a table of its arguments under 1, 2 and so on, which holds how many there are under `n`.
@@ -233,7 +233,7 @@ fn pack(context: &mut NativeContext<'_>) -> Result<usize, NativeFault> {
     for (place, index) in (1..=i32::MAX).zip(0..given) {
         context.raw_set(packed, key(place), context.value(index))?;
     }
-    let count = context.string(b"n");
+    let count = context.string(b"n")?;
     context.raw_set(packed, count, Value::Number(given as f64))?;
     context.push(Value::Table(packed));
     Ok(1)
@@ -313,7 +313,9 @@ fn freeze(context: &mut NativeContext<'_>) -> Result<usize, NativeFault> {
 /// The error for the first argument, `table`, where its metatable holds something under `__metatable`.
 fn refuse_protected(context: &mut NativeContext<'_>, table: TableId) -> Result<(), NativeFault> {
     let metatable = context.metatable(Value::Table(table));
-    if metatable.is_some_and(|metatable| !base::protection(context, metatable).is_nil()) {
+    if let Some(metatable) = metatable
+        && !base::protection(context, metatable)?.is_nil()
+    {
         let problem = "table has a protected metatable";
         return Err(arguments::refused(context, 0, problem));
     }

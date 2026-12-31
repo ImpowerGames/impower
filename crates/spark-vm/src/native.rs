@@ -14,15 +14,15 @@ use alloc::borrow::Cow;
 use alloc::boxed::Box;
 use alloc::string::{String, ToString};
 use alloc::vec::Vec;
-use core::fmt;
+use core::fmt::{self, Write as _};
 
 use spark_program::Address;
 
 use crate::error::Raised;
-use crate::heap::{NativeIterator, Table, TableId, Userdata};
+use crate::heap::{Buffer, NativeIterator, NoMemory, Table, TableId, Userdata};
 use crate::host::{Host, LogLevel};
 use crate::num::number_text;
-use crate::story_part::{append_part, value_part};
+use crate::story_part::{append_part, append_value};
 use crate::value::Value;
 use crate::vm::{LineEnd, Meter, Story, Strings};
 
@@ -145,7 +145,7 @@ pub enum LibraryConstant {
 ///
 /// fn show(context: &mut NativeContext<'_>) -> Result<usize, NativeFault> {
 ///     if let Some(table) = context.table(0) {
-///         context.show(table);
+///         context.show(table)?;
 ///     }
 ///     context.end_line(LineEnd::Written);
 ///     Ok(0)
@@ -298,6 +298,15 @@ impl ScriptError {
         }
     }
 
+    /// The error that says `message`, or Luau's memory error where there is no memory for what it says.
+    pub(crate) fn saying(message: impl fmt::Display) -> Self {
+        let mut said = Buffer::default();
+        match write!(said, "{message}") {
+            Ok(()) => Self::message(said.into_bytes()),
+            Err(fmt::Error) => NoMemory.into(),
+        }
+    }
+
     /// The error that carries `value`, as `error(value)` raises it.
     ///
     /// The value is a copy that keeps nothing alive, so it is raised at once, before anything else runs the script.
@@ -445,6 +454,19 @@ pub enum NativeFault {
 impl From<ScriptError> for NativeFault {
     fn from(error: ScriptError) -> Self {
         Self::ScriptError(error)
+    }
+}
+
+/// Luau's memory error, whose message a script reads alone.
+impl From<NoMemory> for ScriptError {
+    fn from(error: NoMemory) -> Self {
+        Self::message(error.to_string()).naming(None)
+    }
+}
+
+impl From<NoMemory> for NativeFault {
+    fn from(error: NoMemory) -> Self {
+        Self::ScriptError(error.into())
     }
 }
 
@@ -660,8 +682,12 @@ impl<'vm> NativeContext<'vm> {
     }
 
     /// The string of the bytes `bytes`, as a value.
-    pub fn string(&mut self, bytes: &[u8]) -> Value {
-        Value::String(self.story.heap.intern(bytes))
+    ///
+    /// # Errors
+    ///
+    /// Luau's memory error when the string is longer than [`LONGEST_STRING`](crate::heap::LONGEST_STRING), or the machine has no memory for it.
+    pub fn string(&mut self, bytes: &[u8]) -> Result<Value, NativeFault> {
+        Ok(Value::String(self.story.heap.try_intern(bytes)?))
     }
 
     /// The bytes of `value`, or `None` when it is no string.
@@ -854,18 +880,22 @@ impl<'vm> NativeContext<'vm> {
     }
 
     /// Joins `values` into story text: the parts of a value that is story text, and one part that shows a string as it is written. Any other value adds nothing.
-    pub fn story_text(&mut self, values: &[Value]) -> Value {
+    ///
+    /// # Errors
+    ///
+    /// Luau's memory error where there is no memory for the story text.
+    pub fn story_text(&mut self, values: &[Value]) -> Result<Value, NativeFault> {
         let mut parts = Vec::new();
         for value in values {
             if let Value::Text(text) = value {
                 for part in self.story.heap.text(*text).unwrap_or_default() {
-                    append_part(&mut parts, part);
+                    append_part(&mut parts, part)?;
                 }
             } else if let Some(string) = self.bytes(*value) {
-                append_part(&mut parts, &value_part(string));
+                append_value(&mut parts, string)?;
             }
         }
-        Value::Text(self.story.heap.new_text(parts))
+        Ok(Value::Text(self.story.heap.try_new_text(parts)?))
     }
 
     /// Whether `table` is frozen, so that nothing writes to it.
@@ -1022,7 +1052,7 @@ impl<'vm> NativeContext<'vm> {
 
     /// The error that says `message`, for the function to return.
     pub fn error(&self, message: impl fmt::Display) -> NativeFault {
-        NativeFault::ScriptError(ScriptError::message(message.to_string()))
+        NativeFault::ScriptError(ScriptError::saying(message))
     }
 
     /// The error that says `message`, which a script reads alone, as Luau gives the errors of the operations a library function makes through it.
@@ -1045,7 +1075,12 @@ impl<'vm> NativeContext<'vm> {
             Some(Running::Script { address }) if level > 0 => Some(address),
             Some(Running::Script { .. } | Running::Library) | None => None,
         };
-        NativeFault::ScriptError(ScriptError::message(message).naming(place))
+        match Buffer::of(message) {
+            Ok(message) => ScriptError::message(message.into_bytes())
+                .naming(place)
+                .into(),
+            Err(error) => error.into(),
+        }
     }
 
     /// Hands the host `text` as a line the script printed, with the instruction that is executing and the warnings raised since the last such line. A byte that is no part of UTF-8 reaches the host as U+FFFD.
@@ -1076,15 +1111,24 @@ impl<'vm> NativeContext<'vm> {
     }
 
     /// Writes a tag of the beat to the line the story is writing. `text` is the string that is the tag's text, and a value that is no string writes nothing.
-    pub fn show_tag(&mut self, text: Value) {
+    ///
+    /// # Errors
+    ///
+    /// Luau's memory error where there is no memory for the pieces the text is written as.
+    pub fn show_tag(&mut self, text: Value) -> Result<(), NativeFault> {
         if let Value::String(text) = text {
-            self.story.show_tag(text);
+            self.story.show_tag(text)?;
         }
+        Ok(())
     }
 
     /// Writes `table` to the line the story is writing, as a display table: the table is shown with the line's beat, and its `text`, story text or a string, is the line's text. The beat copies the table when the line ends, so it shows what the table then holds, except that a table whose `text` is a string is shown as it is now.
-    pub fn show(&mut self, table: TableId) {
-        self.story.show(table);
+    ///
+    /// # Errors
+    ///
+    /// Luau's memory error where there is no memory for the text of a table whose `text` is a string. Nothing is then written.
+    pub fn show(&mut self, table: TableId) -> Result<(), NativeFault> {
+        Ok(self.story.show(table)?)
     }
 
     /// Ends the line the story is writing, as `end` says. A line that nothing is written to has no end, and a line ends once.
@@ -1259,7 +1303,7 @@ mod tests {
     fn fills(context: &mut NativeContext<'_>) -> Result<usize, NativeFault> {
         let table = context.new_table(2, 1)?;
         context.push(Value::Table(table));
-        let key = context.string(b"name");
+        let key = context.string(b"name")?;
         context.raw_set(table, Value::Number(1.0), Value::Bool(true))?;
         context.raw_set(table, key, Value::Number(7.0))?;
         let read = context.raw_get(table, key);
@@ -1506,7 +1550,7 @@ mod tests {
         let given = context.value(0);
         let table = context.new_table(0, 1)?;
         context.push(Value::Table(table));
-        let key = context.string(b"held");
+        let key = context.string(b"held")?;
         context.raw_set(table, key, given)?;
         let held = context.raw_get(table, key);
         context.push(given);
@@ -1853,7 +1897,7 @@ mod tests {
         context.push(context.value(1));
         context.call(0)?;
         let after = context.metatable(given);
-        let index = context.string(b"__index");
+        let index = context.string(b"__index")?;
         let leads = after.map(|table| context.raw_get(table, index));
         let is_frozen = after.is_some_and(|table| context.is_frozen(table));
         context.push(Value::Bool(
@@ -1892,7 +1936,7 @@ mod tests {
 
     fn names_itself(context: &mut NativeContext<'_>) -> Result<usize, NativeFault> {
         let name = context.name().unwrap_or("nobody").to_string();
-        let name = context.string(name.as_bytes());
+        let name = context.string(name.as_bytes())?;
         context.push(name);
         Ok(1)
     }

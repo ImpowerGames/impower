@@ -210,7 +210,7 @@ fn overreach(context: &mut NativeContext<'_>) -> Result<usize, NativeFault> {
 /// Shows its first argument where it is a table, and ends the line as the number of its arguments says.
 fn show(context: &mut NativeContext<'_>) -> Result<usize, NativeFault> {
     if let Some(table) = context.table(0) {
-        context.show(table);
+        context.show(table)?;
     }
     match context.arguments() {
         0 | 1 => context.end_line(LineEnd::Written),
@@ -222,9 +222,9 @@ fn show(context: &mut NativeContext<'_>) -> Result<usize, NativeFault> {
 }
 
 fn hold(context: &mut NativeContext<'_>) -> Result<usize, NativeFault> {
-    let text = context.story_text(&[context.value(0), context.value(1)]);
+    let text = context.story_text(&[context.value(0), context.value(1)])?;
     context.push(text);
-    context.show_tag(context.value(0));
+    context.show_tag(context.value(0))?;
     context.end_line(LineEnd::Held);
     Ok(1)
 }
