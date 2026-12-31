@@ -22,7 +22,9 @@ mod operate;
 mod output;
 mod piece;
 mod place;
+mod placement;
 mod random;
+mod saving;
 mod start;
 mod step;
 mod text;
@@ -40,6 +42,7 @@ use crate::heap::{Heap, Marker, StringId, TextId, Trace};
 use crate::host::Host;
 use crate::native::{Library, VmAbort};
 use crate::refs::Refs;
+use crate::save::Constants;
 use crate::snapshot::{BeatHistory, Snapshots};
 use crate::story_part::{Escapes, Space, StoryPart};
 use crate::value::{SurfaceValue, Value};
@@ -48,28 +51,48 @@ pub use call::Called;
 pub use choice::{Choice, ChooseError, Menu};
 pub use flow::{Ending, Standing, Status};
 pub use output::{Beat, LineEnd};
+pub use saving::{
+    ChosenAgain, LoadError, LoadReport, Loaded, MenuTaken, SaveAtError, WriteSaveError,
+};
 pub use start::{StartError, StartTarget};
 pub use step::{ConditionTaken, RunOptions, RunResult, Stop, TunnelAtBase};
 pub use work::{Meter, Strings};
 
+pub(crate) use capture::Place as StandingPlace;
+pub(crate) use choice::{Choices, Offer};
+pub(crate) use count::Visits;
+pub(crate) use flow::Position;
+pub(crate) use frame::{Captured as CapturedLocal, FrameKind, Frames, LocalSlot};
+pub(crate) use globals::Access;
+pub(crate) use land::flow_symbol;
+pub(crate) use output::{Carried, Joining, Line};
+pub(crate) use piece::{Piece, TextKind};
+pub(crate) use placement::{
+    Anchor, Binding, BodyOf, Bound, ChoiceCode, Form, Forms, Head, Level, Listing, Offset,
+    PartKind, PartList, PartRef, Print, Role, Source, SymbolForm, Window, binding_of, choices_of,
+    prints_of,
+};
+pub(crate) use random::Random;
+pub(crate) use saving::{
+    LoadedFrame, LoadedGlobal, LoadedLocal, LoadedMoment, LoadedOffer, LoadedStanding,
+    LoadedThread, Moment,
+};
+pub(crate) use thread::Threads;
+
 use call::{Catch, Waited};
 use capture::{Base, Captured};
-use choice::Choices;
 use count::Counts;
 use declare::Declaring;
-use flow::{Ended, Position};
-use frame::Frames;
+use flow::Ended;
 use globals::Globals;
 use level::Callee;
 use library::LibraryTables;
 use link::Linked;
 use meta::Metanames;
-use output::{Line, Reading};
+use output::Reading;
 use place::Marked;
-use random::Random;
 use start::Beginning;
 use text::Identities;
-use thread::Threads;
 
 /// A story VM over one program, which reaches its environment through the host `H`.
 ///
@@ -222,6 +245,10 @@ pub(crate) struct Story {
     history: BeatHistory,
     /// The snapshot the story was last captured as or went back to, which the next delta is taken over.
     base: Option<Base>,
+    /// What the program's constants hold, as the declarations left it.
+    constants: Arc<Constants>,
+    /// How many of the newest records a save holds.
+    save_history: usize,
 }
 
 impl<H: Host> Vm<H> {
@@ -259,6 +286,7 @@ impl<H: Host> Vm<H> {
     fn of(mut story: Story, mut host: H) -> (Self, Declared) {
         story.seed_afresh(&mut host);
         let declared = story.run_declarations(&mut host);
+        story.note_constants();
         story.place_at_beginning();
         story.untouched = true;
         (Self { host, story }, declared)
@@ -278,6 +306,7 @@ impl<H: Host> Vm<H> {
             None => story.seed_afresh(&mut self.host),
         }
         let declared = story.run_declarations(&mut self.host);
+        story.note_constants();
         story.place_at_beginning();
         story.untouched = true;
         declared
@@ -397,6 +426,8 @@ impl Story {
             snapshots: Snapshots::default(),
             history: BeatHistory::new(options.rewind_beats),
             base: None,
+            constants: Arc::default(),
+            save_history: options.save_history.max(1) as usize,
         }
     }
 

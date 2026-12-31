@@ -8,14 +8,14 @@ use core::fmt;
 use serde_json::{Value, json};
 use spark_program::Program;
 use spark_vm::{
-    History, Literal, LiteralEntry, LiteralTable, Placement, RunOptions, SnapshotId, SnapshotKind,
-    StartError, StartTarget, SurfaceValue, TunnelAtBase, Vm, VmOptions,
+    History, Literal, LiteralEntry, LiteralTable, Placement, RunOptions, Save, SaveHistory,
+    SnapshotId, SnapshotKind, StartError, StartTarget, SurfaceValue, TunnelAtBase, Vm, VmOptions,
 };
 
 use crate::case::Case;
 use crate::compare::{Difference, first_difference};
 use crate::host::CorpusHost;
-use crate::names::SnapshotNames;
+use crate::names::{Names, SnapshotNames};
 use crate::record::{self, Unplaced};
 
 /// Why a case did not pass.
@@ -86,7 +86,7 @@ impl core::error::Error for Failure {}
 /// The [`Failure`] of the first step that the VM does not pass.
 pub fn play(case: &Case) -> Result<(), Failure> {
     let mut vm = None;
-    let mut names = SnapshotNames::default();
+    let mut names = Names::default();
     for (step, line) in (1..).zip(&case.steps) {
         let record =
             perform(case, &mut vm, &mut names, &line.step).map_err(|stopped| match stopped {
@@ -121,7 +121,7 @@ impl From<Unplaced> for Stopped {
 fn perform(
     case: &Case,
     vm: &mut Option<Vm<CorpusHost>>,
-    names: &mut SnapshotNames,
+    names: &mut Names,
     step: &Value,
 ) -> Result<Value, Stopped> {
     let op = step.get("op").and_then(Value::as_str).unwrap_or_default();
@@ -206,10 +206,13 @@ fn perform(
             Some(seed) => Ok(record::reset(&vm.reset(Some(seed)), case)?),
             None => unsupported("a reset with a seed that is no whole number of 64 bits"),
         },
-        (op, _, Some(vm)) => match perform_on_snapshots(case, vm, names, op, step) {
-            Some(record) => Ok(record?),
-            None => unsupported(&format!("the operation {op}, or an argument of it")),
-        },
+        (op, _, Some(vm)) => {
+            let record = perform_on_snapshots(case, vm, &mut names.snapshots, op, step);
+            match record.or_else(|| perform_on_saves(case, vm, names, op, step)) {
+                Some(record) => Ok(record?),
+                None => unsupported(&format!("the operation {op}, or an argument of it")),
+            }
+        }
     }
 }
 
@@ -271,6 +274,53 @@ fn perform_on_snapshots(
             match beats.collect::<Result<Vec<_>, _>>() {
                 Ok(beats) => json!({ "op": op, "beats": beats }),
                 Err(unplaced) => return Some(Err(unplaced)),
+            }
+        }
+        _ => return None,
+    }))
+}
+
+/// Performs a step that names the operation `op` on saves and writes its record, or gives `None` for any other step and for one with an argument this runner does not read.
+fn perform_on_saves(
+    case: &Case,
+    vm: &mut Vm<CorpusHost>,
+    names: &mut Names,
+    op: &str,
+    step: &Value,
+) -> Option<Result<Value, Unplaced>> {
+    let text = |field: &str| step.get(field).and_then(Value::as_str);
+    Some(Ok(match op {
+        "toSave" => {
+            let name = text("as")?;
+            let saved = vm.to_save(text("gameVersion")?);
+            record::saved(saved.map(|save| {
+                names.saves.insert(name.to_owned(), save);
+            }))
+        }
+        "toSaveAt" => {
+            let name = text("as")?;
+            let history = match text("history")? {
+                "beat" => SaveHistory::Beat,
+                "history" => SaveHistory::History,
+                "reached" => SaveHistory::Reached,
+                _ => return None,
+            };
+            let snapshot = names.snapshots.find(text("snapshot")?)?;
+            let saved = vm.to_save_at(snapshot, text("gameVersion")?, history);
+            record::saved_at(saved.map(|save| {
+                names.saves.insert(name.to_owned(), save);
+            }))
+        }
+        "canSaveAt" => {
+            let snapshot = names.snapshots.find(text("snapshot")?)?;
+            json!({ "op": op, "savable": vm.can_save_at(snapshot) })
+        }
+        "loadSave" => {
+            let name = text("save")?;
+            let save = names.saves.get(name).or_else(|| case.saves.get(name))?;
+            match Save::parse(save) {
+                Ok(save) => return Some(record::loaded_save(&vm.load_save(&save), case)),
+                Err(error) => record::refused_save(&error),
             }
         }
         _ => return None,

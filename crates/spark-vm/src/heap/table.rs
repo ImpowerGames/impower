@@ -273,6 +273,14 @@ impl Table {
         array.chain(nodes.map(|node| (node.key, node.value)))
     }
 
+    /// Every place that has a key: each of the array part that holds a value, by its key, and then each of the hash part in the order the keys came to it, whose value is nil where the key was cleared.
+    pub(crate) fn places(&self) -> impl Iterator<Item = (Value, Value)> + '_ {
+        let array = self.array.iter().zip(1u32..);
+        let array = array.filter(|(value, _)| !value.is_nil());
+        let array = array.map(|(value, key)| (Value::Number(f64::from(key)), *value));
+        array.chain(self.nodes.iter().map(|node| (node.key, node.value)))
+    }
+
     /// The table's length as `#` gives it: a border, a key that holds a value while the key after it holds none, or 0 when the key 1 holds none.
     ///
     /// A table with holes has several borders, and this gives the one Luau gives. The table keeps the border it found, as Luau does, which is why measuring takes the table to change.
@@ -413,12 +421,12 @@ impl Table {
     }
 
     /// Stores the border a search found, which [`Table::measure`] gave.
-    pub(super) const fn keep_boundary(&mut self, boundary: usize) {
+    pub(crate) const fn keep_boundary(&mut self, boundary: usize) {
         self.boundary = boundary;
     }
 
     /// The border the table keeps, 0 for none.
-    pub(super) const fn boundary(&self) -> usize {
+    pub(crate) const fn boundary(&self) -> usize {
         self.boundary
     }
 

@@ -21,26 +21,26 @@ use crate::value::Value;
 
 /// A captured variable of a thread that waits, and the variable the fork has in its place.
 #[derive(Clone, Copy, Debug)]
-struct Link {
+pub(crate) struct Link {
     /// The place of the local among the locals of the fork's call stack.
-    place: usize,
+    pub(crate) place: usize,
     /// The cell of the waiting thread's variable, which refers to `copy` for as long as the link stands.
-    original: CellId,
+    pub(crate) original: CellId,
     /// The cell of the fork's variable.
-    copy: CellId,
+    pub(crate) copy: CellId,
     /// What the waiting thread's variable holds.
-    kept: Value,
+    pub(crate) kept: Value,
 }
 
 /// A thread that waits for the one forked from it to end.
 #[derive(Clone, Debug)]
-struct Waiting {
+pub(crate) struct Waiting {
     /// The thread's call stack.
-    frames: Frames,
+    pub(crate) frames: Frames,
     /// Where the thread goes on.
-    resume: Position,
+    pub(crate) resume: Position,
     /// The variables that the fork has in the place of the thread's own, by their place.
-    links: Vec<Link>,
+    pub(crate) links: Vec<Link>,
 }
 
 /// The threads of a story that wait, each for the one after it, and the last for the one that runs.
@@ -54,6 +54,20 @@ pub(crate) struct Threads {
 }
 
 impl Threads {
+    /// The threads `waiting`, each of which waits for the one after it, and the last for the one that runs. `None` where their call stacks hold more together than the threads that wait can.
+    pub(crate) fn of(waiting: Vec<Waiting>) -> Option<Self> {
+        let mut threads = Self::default();
+        for thread in waiting {
+            threads.push(thread);
+        }
+        (threads.frames <= MOST_FRAMES && threads.scopes <= MOST_SCOPES).then_some(threads)
+    }
+
+    /// Each thread that waits, the oldest first.
+    pub(crate) fn each(&self) -> &[Waiting] {
+        &self.waiting
+    }
+
     /// How many threads wait.
     pub(crate) const fn waiting(&self) -> usize {
         self.waiting.len()

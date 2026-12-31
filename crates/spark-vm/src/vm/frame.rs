@@ -24,7 +24,7 @@ pub(crate) const MOST_SCOPES: usize = 1_000_000;
 
 /// Whether a local is a variable that a closure captured, which lives in a cell.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
-enum Captured {
+pub(crate) enum Captured {
     /// It is none: it holds its value, or refers to a variable that is declared elsewhere.
     No,
     /// It is one, and a closure or a tunnel may refer to its cell.
@@ -43,7 +43,7 @@ pub(crate) struct LocalSlot {
     /// What the variable holds.
     pub(crate) value: Value,
     /// Whether the variable lives in a cell, which is then what `value` refers to.
-    captured: Captured,
+    pub(crate) captured: Captured,
 }
 
 /// A block a frame is inside: the statement whose code entered it, and which of the statement's blocks it is.
@@ -90,6 +90,41 @@ pub(crate) struct Frame {
     blocks: usize,
 }
 
+impl Frame {
+    /// The call of the kind `kind` that was entered at `symbol` and returns to `return_to`, off any call stack, above a stack of `stack` values. A function that has shown nothing began to write at `output`, and `called_at` is the instruction that made the call.
+    pub(crate) const fn new(
+        kind: FrameKind,
+        symbol: Option<SymbolId>,
+        return_to: Option<Position>,
+        stack: usize,
+        output: Option<usize>,
+        called_at: Option<Address>,
+    ) -> Self {
+        Self {
+            kind,
+            symbol,
+            return_to,
+            stack,
+            output,
+            called_at,
+            locals: 0,
+            scopes: 0,
+            blocks: 0,
+        }
+    }
+}
+
+/// One frame with everything it holds, off its call stack.
+#[derive(Clone, Debug)]
+pub(crate) struct FrameParts {
+    /// The call.
+    pub(crate) frame: Frame,
+    /// The locals of each of its scopes, the frame's own scope first.
+    pub(crate) scopes: Vec<Vec<LocalSlot>>,
+    /// The blocks it is inside, the outermost first.
+    pub(crate) blocks: Vec<BlockEntry>,
+}
+
 /// The call stack of one thread of a story.
 #[derive(Clone, Debug)]
 pub(crate) struct Frames {
@@ -112,6 +147,26 @@ impl Default for Frames {
     }
 }
 
+impl LocalSlot {
+    /// A variable that nothing captured: the declaration `number` of `name`, which holds `value`.
+    pub(crate) const fn new(name: StringId, number: u32, value: Value) -> Self {
+        Self {
+            name,
+            number,
+            value,
+            captured: Captured::No,
+        }
+    }
+
+    /// The cell the variable lives in, where a closure captured it.
+    pub(crate) fn captured(&self) -> Option<CellId> {
+        match (self.captured, self.value) {
+            (Captured::Yes | Captured::Copied, Value::VarPtr(cell)) => Some(cell),
+            _ => None,
+        }
+    }
+}
+
 impl Frames {
     /// Drops every frame, and leaves the one the story's flow runs in, with no local, one scope and no block.
     pub(crate) fn reset(&mut self) {
@@ -120,6 +175,52 @@ impl Frames {
         self.scopes.clear();
         self.blocks.clear();
         self.push(FrameKind::Flow, None, None, 0, None, None);
+    }
+
+    /// Takes the call stack apart into its frames, the oldest first.
+    pub(crate) fn into_parts(mut self) -> Vec<FrameParts> {
+        let mut parts = Vec::with_capacity(self.frames.len());
+        while let Some(frame) = self.frames.pop() {
+            let from = |start: usize, length: usize| start.min(length);
+            let bases = self.scopes.split_off(from(frame.scopes, self.scopes.len()));
+            let mut scopes = Vec::with_capacity(bases.len());
+            for base in bases.into_iter().rev() {
+                scopes.push(self.locals.split_off(from(base, self.locals.len())));
+            }
+            scopes.reverse();
+            let blocks = self.blocks.split_off(from(frame.blocks, self.blocks.len()));
+            parts.push(FrameParts {
+                frame,
+                scopes,
+                blocks,
+            });
+        }
+        parts.reverse();
+        parts
+    }
+
+    /// The call stack of the frames `parts`, the oldest first.
+    pub(crate) fn of_parts(parts: Vec<FrameParts>) -> Self {
+        let mut frames = Self {
+            frames: Vec::with_capacity(parts.len()),
+            locals: Vec::new(),
+            scopes: Vec::new(),
+            blocks: Vec::new(),
+        };
+        for part in parts {
+            frames.frames.push(Frame {
+                locals: frames.locals.len(),
+                scopes: frames.scopes.len(),
+                blocks: frames.blocks.len(),
+                ..part.frame
+            });
+            for scope in part.scopes {
+                frames.scopes.push(frames.locals.len());
+                frames.locals.extend(scope);
+            }
+            frames.blocks.extend(part.blocks);
+        }
+        frames
     }
 
     /// How many bytes the call stack holds.
@@ -352,15 +453,7 @@ impl Frames {
 
     /// The cell of the local at `place` among the call stack's locals, or `None` where the call stack holds no local there and where the local is no captured variable.
     pub(crate) fn captured(&self, place: usize) -> Option<CellId> {
-        let local = self.locals.get(place)?;
-        if local.captured == Captured::No {
-            return None;
-        }
-        if let Value::VarPtr(cell) = local.value {
-            Some(cell)
-        } else {
-            None
-        }
+        self.locals.get(place)?.captured()
     }
 
     /// The place among the call stack's locals, and the cell, of each local that is a captured variable.
@@ -378,12 +471,7 @@ impl Frames {
                 local.value = value;
                 local.captured = Captured::No;
             }
-            None => self.locals.push(LocalSlot {
-                name,
-                number,
-                value,
-                captured: Captured::No,
-            }),
+            None => self.locals.push(LocalSlot::new(name, number, value)),
         }
     }
 

@@ -26,7 +26,7 @@ pub(super) struct LibraryTables {
     /// The table of each namespace.
     namespaces: Vec<TableId>,
     /// The metatable of every string, where the library has a namespace `string`.
-    strings: Option<TableId>,
+    pub(super) strings: Option<TableId>,
 }
 
 impl Trace for LibraryTables {
@@ -176,13 +176,19 @@ impl Story {
         if let Some(table) = self.globals.table() {
             return table;
         }
-        let library = Value::Table(self.library_table());
-        let metatable = self.indexing(library);
-        let mut table = Table::new();
-        table.set_metatable(Some(metatable));
-        let table = self.heap.new_table(table);
+        let table = self.new_globals_table(true);
         self.globals.set_table(table);
         table
+    }
+
+    /// Makes a table such as [`Story::globals_table`] gives, through which the story does not read its globals yet. Where it is not `is_read`, nothing will be read through it, and the library's tables are not made for it.
+    pub(super) fn new_globals_table(&mut self, is_read: bool) -> TableId {
+        let mut table = Table::new();
+        if is_read {
+            let library = Value::Table(self.library_table());
+            table.set_metatable(Some(self.indexing(library)));
+        }
+        self.heap.new_table(table)
     }
 
     /// The entry of `table` itself after the one under `key`, or its first where `key` is nil, as [`Table::next`] gives it. The table of globals gives each global that holds a value.

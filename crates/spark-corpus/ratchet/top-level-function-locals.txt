@@ -1,6 +1,8 @@
 calls-a-closure-the-local-holds
 calls-a-method-of-a-local-that-takes-a-stdlib-namespace-s-name
 keeps-its-own-local-of-the-name
+loads-into-a-fresh-game-where-the-function-and-a-closure-still-a2d089f1
+loads-into-a-fresh-game-where-the-function-and-a-closure-still-a2d089f1-2
 passes-the-local-to-a-closure-it-makes
 reads-a-const
 reads-a-local-that-takes-a-stdlib-namespace-s-name

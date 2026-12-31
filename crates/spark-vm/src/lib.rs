@@ -27,8 +27,10 @@ mod vm;
 pub use error::{CallError, DeclarationDiagnostic, Diagnostic, GlobalError, LinkError, Severity};
 pub use host::{Host, LogLevel};
 pub use literal::{Literal, LiteralEntry, LiteralTable};
+pub use save::{Save, SaveHeader, SaveReadError};
 pub use snapshot::{
-    BeatRecord, History, LoadSnapshotError, Placement, RestoreError, SnapshotId, SnapshotKind,
+    BeatRecord, History, LoadSnapshotError, Placement, RestoreError, SaveHistory, SnapshotId,
+    SnapshotKind,
 };
 pub use story_part::{
     ClauseValue, Clauses, CompiledDirective, CompiledTag, CompiledWith, DirectiveKind, StoryPart,
@@ -36,7 +38,8 @@ pub use story_part::{
 };
 pub use value::SurfaceValue;
 pub use vm::{
-    Beat, Called, Choice, ChooseError, ConditionTaken, Declared, Ending, LineEnd, Menu, Meter,
-    RunOptions, RunResult, Standing, StartError, StartTarget, Status, Stop, Strings, TunnelAtBase,
-    Vm, VmOptions,
+    Beat, Called, Choice, ChooseError, ChosenAgain, ConditionTaken, Declared, Ending, LineEnd,
+    LoadError, LoadReport, Loaded, Menu, MenuTaken, Meter, RunOptions, RunResult, SaveAtError,
+    Standing, StartError, StartTarget, Status, Stop, Strings, TunnelAtBase, Vm, VmOptions,
+    WriteSaveError,
 };

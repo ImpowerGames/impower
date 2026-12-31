@@ -1,3 +1,9 @@
 a-closed-upvalue-of-a-closure-held-by-a-store-keeps-its-value
+a-closed-upvalue-of-a-closure-held-by-a-store-keeps-its-value-2
+a-closed-upvalue-of-a-closure-held-by-a-store-keeps-its-value-3
 a-store-closure-a-saved-local-shares-keeps-one-cell-after-the-load
+a-store-closure-a-saved-local-shares-keeps-one-cell-after-the-load-2
+a-store-closure-a-saved-local-shares-keeps-one-cell-after-the-load-3
 a-thread-s-own-local-does-not-close-the-cell-its-parent-thread-222e061f
+an-upvalue-open-in-a-block-stays-open-across-a-choice-and-close-685b15fa
+an-upvalue-open-in-a-block-stays-open-across-a-choice-and-close-685b15fa-2

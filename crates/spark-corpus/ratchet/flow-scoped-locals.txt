@@ -29,4 +29,12 @@ reads-the-scene-s-parameter-not-the-branch-it-left-after-a-dive-cf05d41c
 shares-the-scene-s-scope-through-a-tunnel
 writes-the-scene-s-local-through-a-tunnel-0ad39c63
 writes-the-scene-s-local-through-a-tunnel-2edead01
+written-after-a-divert-from-a-branch-to-a-label-of-its-scene-ke-00ce3998
+written-after-a-divert-from-a-branch-to-a-label-of-its-scene-ke-00ce3998-2
 written-as-a-local-function-reads-and-writes-the-scene-s-local
+written-inside-a-branch-round-trips-the-scene-s-and-the-branch-s-locals
+written-inside-a-branch-round-trips-the-scene-s-and-the-branch-s-locals-2
+written-inside-a-scene-round-trips-its-locals
+written-inside-a-scene-round-trips-its-locals-2
+written-inside-a-tunnel-into-the-scene-s-own-branch-keeps-the-s-50470ee3
+written-inside-a-tunnel-into-the-scene-s-own-branch-keeps-the-s-50470ee3-2

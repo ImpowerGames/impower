@@ -21,11 +21,11 @@ use crate::value::Value;
 
 /// The visits of one symbol.
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
-pub(super) struct Visits {
+pub(crate) struct Visits {
     /// How many there were.
-    count: u32,
+    pub(crate) count: u32,
     /// How many turns the story had begun at the last of them.
-    turn: u32,
+    pub(crate) turn: u32,
 }
 
 /// The visits a story made, and the turns it began.
@@ -47,6 +47,16 @@ pub(super) struct KeptCounts {
 }
 
 impl KeptCounts {
+    /// How many turns the story had begun.
+    pub(super) const fn turns(&self) -> u32 {
+        self.turns
+    }
+
+    /// The visits of each symbol it holds, by the symbol's count id.
+    pub(super) fn visits(&self) -> impl Iterator<Item = (u32, Visits)> + '_ {
+        self.visits.iter()
+    }
+
     /// How many bytes it holds.
     pub(super) const fn bytes(&self) -> usize {
         self.visits.bytes()
@@ -140,6 +150,24 @@ impl Counts {
             visits: Layered::of(layers.iter().map(|kept| &kept.visits)).gathered(),
             turns: layers.first().map_or(0, |kept| kept.turns),
         }
+    }
+
+    /// Holds the visits `visits`, each by its symbol's count id, in the place of those it holds of the same symbols, with `turns` turns begun. An id the program does not count is passed over.
+    pub(super) fn take(&mut self, turns: u32, visits: impl IntoIterator<Item = (u32, Visits)>) {
+        self.turns = turns;
+        for (id, visits) in visits {
+            if let Some(held) = self.visits.get_mut(id as usize) {
+                *held = visits;
+                self.note(id);
+            }
+        }
+    }
+
+    /// Holds no visit of any symbol.
+    pub(super) fn forget(&mut self) {
+        let counted = u32::try_from(self.visits.len()).unwrap_or(u32::MAX);
+        let turns = self.turns;
+        self.take(turns, (0..counted).map(|id| (id, Visits::default())));
     }
 
     /// Begins a turn.

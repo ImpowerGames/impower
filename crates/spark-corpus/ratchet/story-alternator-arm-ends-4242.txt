@@ -83,5 +83,7 @@ through-a-line-after-a-line
 through-a-local-a-choice-in-the-arm-declares
 through-a-loop-in-the-arm-that-is-left
 through-a-menu
+through-a-save-made-in-the-arm-and-loaded
+through-a-save-made-in-the-arm-and-loaded-2
 through-a-tunnel
 through-an-arm-in-the-arm

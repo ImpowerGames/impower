@@ -1,6 +1,6 @@
 //! The cases of the corpus, as `corpus/README.md` lays them out.
 //!
-//! An [`Area`] is the file `cases/<area>.jsonl`, whose lines hold the area's cases one after another. A [`Case`] is one of them, read whole: its steps with the record each expects, from the area's file, and its packed program with the position of every address, from the build folder that the pack step writes.
+//! An [`Area`] is the file `cases/<area>.jsonl`, whose lines hold the area's cases one after another. A [`Case`] is one of them, read whole: its stored saves and its steps with the record each expects, from the area's file, and its packed program with the position of every address, from the build folder that the pack step writes.
 
 use alloc::collections::BTreeMap;
 use core::ops::Range;
@@ -197,8 +197,15 @@ impl Area {
             }
         };
         let mut steps = Vec::new();
+        let mut saves = BTreeMap::new();
         for line in self.lines.get(lines.clone()).unwrap_or_default() {
             let mut line: Value = parse(line, &self.path)?;
+            if let Some(save) = line.get("save").and_then(Value::as_str) {
+                let text = line.get("text").and_then(Value::as_str);
+                let text =
+                    text.ok_or_else(|| format_error(&self.path, "holds a save with no text"))?;
+                saves.insert(save.to_owned(), text.to_owned());
+            }
             if let Some(step) = line.get_mut("step").map(Value::take) {
                 let expected = line.get_mut("expected").map(Value::take);
                 let expected = expected.ok_or_else(|| {
@@ -213,6 +220,7 @@ impl Area {
             area: self.name.clone(),
             name: name.to_owned(),
             program: program(&self.name, name)?,
+            saves,
             steps,
             tolerance,
             positions,
@@ -238,6 +246,8 @@ pub struct Case {
     pub name: String,
     /// The packed program that the pack step compiled from the case's project.
     pub program: Vec<u8>,
+    /// The texts of the saves that were written before the case, by their names.
+    pub saves: BTreeMap<String, String>,
     /// The case's steps, in the order they are performed.
     pub steps: Vec<Step>,
     /// How closely the story's own numbers have to match the expected ones.
@@ -374,6 +384,7 @@ mod tests {
             area: "area".to_owned(),
             name: "name".to_owned(),
             program: Vec::new(),
+            saves: BTreeMap::new(),
             steps: steps
                 .map(|(step, expected)| Step { step, expected })
                 .collect(),

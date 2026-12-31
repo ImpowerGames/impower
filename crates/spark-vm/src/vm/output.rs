@@ -151,10 +151,24 @@ pub(crate) struct LineMark {
 
 /// What a line that ended behind its output left for the next one.
 #[derive(Clone, Debug)]
-struct Carried {
-    pieces: Vec<Piece>,
-    waits: bool,
-    addresses: Vec<Address>,
+pub(crate) struct Carried {
+    /// The output that ended the line.
+    pub(crate) pieces: Vec<Piece>,
+    /// Whether the line end that this output writes waits.
+    pub(crate) waits: bool,
+    /// The instructions that ran while it was written, which belong to the next line.
+    pub(crate) addresses: Vec<Address>,
+}
+
+/// Where a line that ended stands towards the line after it.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+pub(crate) struct Joining {
+    /// Whether the line's end waits.
+    pub(crate) waits: bool,
+    /// Whether a line that says it joins the one before it may join it.
+    pub(crate) joinable: bool,
+    /// How many pieces the line had where an end that waited ended it, once output that shows came after it.
+    pub(crate) cut: Option<usize>,
 }
 
 /// The line a story is writing.
@@ -168,6 +182,57 @@ pub(crate) struct Line {
 }
 
 impl Line {
+    /// The line that `pieces` are written to, which leaves `carried` for the next one and holds the addresses `held` until it is known whose they are.
+    pub(crate) fn of(
+        pieces: Vec<Piece>,
+        joining: Joining,
+        carried: Option<Carried>,
+        held: Vec<Address>,
+    ) -> Self {
+        let is_capture =
+            |(at, piece): (usize, &Piece)| matches!(piece, Piece::Capture).then_some(at);
+        let captures = pieces.iter().enumerate().filter_map(is_capture).collect();
+        let length = pieces.len();
+        let mut line = Self {
+            pieces,
+            captures,
+            window: Window {
+                waits: joining.waits,
+                joinable: joining.joinable,
+                cut: joining.cut.map(|cut| cut.min(length)),
+                ..Window::default()
+            },
+            carried,
+            held,
+        };
+        line.recount();
+        line
+    }
+
+    /// Every piece that is written, in order.
+    pub(crate) fn pieces(&self) -> &[Piece] {
+        &self.pieces
+    }
+
+    /// Where the line stands towards the line after it.
+    pub(crate) const fn joining(&self) -> Joining {
+        Joining {
+            waits: self.window.waits,
+            joinable: self.window.joinable,
+            cut: self.window.cut,
+        }
+    }
+
+    /// The instructions that ran while the line's end waited, whose beat is not known yet.
+    pub(crate) fn held_addresses(&self) -> &[Address] {
+        &self.held
+    }
+
+    /// What the line leaves for the next one, where it ended behind its output.
+    pub(crate) const fn carried(&self) -> Option<&Carried> {
+        self.carried.as_ref()
+    }
+
     /// How many pieces are written.
     pub(crate) const fn length(&self) -> usize {
         self.pieces.len().saturating_sub(self.window.start)

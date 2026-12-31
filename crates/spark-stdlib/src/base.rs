@@ -11,21 +11,13 @@ use core::iter;
 
 use spark_vm::heap::{Buffer, TableId};
 use spark_vm::native::{
-    Builtin, Library, LibraryConstant, NativeContext, NativeFault, Protected, ScriptError,
+    Builtin, IPAIRS_STEP, LOOP_STEP, Library, LibraryConstant, NativeContext, NativeFault,
+    PAIRS_STEP, Protected, ScriptError,
 };
 use spark_vm::num::read_whole_number;
 use spark_vm::value::Value;
 
 use crate::arguments;
-
-/// The step of a walk through every entry of a table, which `pairs` hands out.
-const PAIRS_STEP: &str = "__pairs_step";
-
-/// The step of a walk through the values under 1, 2 and so on, which `ipairs` hands out.
-const IPAIRS_STEP: &str = "__ipairs_step";
-
-/// The step of a `for` loop through a table, which goes by the keys the table held when the loop began.
-const LOOP_STEP: &str = "__loop_step";
 
 /// The key under which the iterator of such a loop keeps the place of its next key.
 const NEXT_KEY: Value = Value::Number(1.0);

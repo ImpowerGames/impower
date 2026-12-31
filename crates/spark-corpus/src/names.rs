@@ -1,4 +1,4 @@
-//! The names a case gives a VM's snapshots.
+//! The names a case gives a VM's snapshots and the saves it wrote.
 //!
 //! An id belongs to one VM, so a record names a snapshot in its place, as Running a case of `corpus/README.md` says: by the name an earlier record gave the same snapshot, and otherwise by the one its step proposes. A name stands for one snapshot from then on, whether or not the VM keeps the snapshot.
 
@@ -10,6 +10,15 @@ use spark_vm::SnapshotId;
 #[derive(Debug, Default)]
 pub(crate) struct SnapshotNames {
     names: BTreeMap<SnapshotId, String>,
+}
+
+/// What the steps of a case named.
+#[derive(Debug, Default)]
+pub(crate) struct Names {
+    /// The snapshots.
+    pub(crate) snapshots: SnapshotNames,
+    /// The texts of the saves that the VM wrote.
+    pub(crate) saves: BTreeMap<String, String>,
 }
 
 impl SnapshotNames {

@@ -1,0 +1,10 @@
+a-counter-in-a-frozen-store-table-keeps-counting-after-a-load
+a-counter-in-a-frozen-store-table-keeps-counting-after-a-load-2
+a-key-that-looks-like-a-metatable-edge-stays-its-own-table-after-a-load
+a-key-that-looks-like-a-metatable-edge-stays-its-own-table-after-a-load-2
+a-saved-local-holding-a-constant-s-nested-table-is-that-table-a-223d286f
+a-saved-local-holding-a-constant-s-nested-table-is-that-table-a-223d286f-2
+a-store-that-holds-a-constant-s-table-keeps-the-edited-program-ad9dccaf
+a-store-that-holds-a-constant-s-table-keeps-the-edited-program-ad9dccaf-2
+a-table-inside-a-frozen-store-table-keeps-its-changes-after-a-load
+a-table-inside-a-frozen-store-table-keeps-its-changes-after-a-load-2

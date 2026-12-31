@@ -26,7 +26,7 @@ pub(super) enum Forked {
 }
 
 /// The flow whose symbol the program gives the body `sequence`: the scene, the branch or the function it is in, or `None` for a body in none.
-pub(super) fn flow_symbol(program: &Program, sequence: SequenceId) -> Option<SymbolId> {
+pub(crate) fn flow_symbol(program: &Program, sequence: SequenceId) -> Option<SymbolId> {
     match program.sequence(sequence)?.place() {
         Place::Flow { symbol, .. } => Some(symbol),
         Place::Block { flow, .. } => flow,
@@ -55,7 +55,7 @@ fn row_of(program: &Program, entered: BlockEntry) -> Option<&spark_program::Bloc
 }
 
 /// The blocks that a frame which stands in the body `sequence` is inside, the outermost first. They end at the body of a function that is written inside a statement, whose own block is among them.
-fn blocks_around(program: &Program, sequence: SequenceId) -> Vec<BlockEntry> {
+pub(crate) fn blocks_around(program: &Program, sequence: SequenceId) -> Vec<BlockEntry> {
     let mut blocks = Vec::new();
     let mut body = program.sequence(sequence);
     while let Some(entered) = body.and_then(|body| owner_of(program, body)) {

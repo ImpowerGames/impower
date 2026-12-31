@@ -1,0 +1,5 @@
+a-nil-store-reloads-as-nil
+a-nil-store-reloads-as-nil-2
+store-number-serializes
+store-number-store-trust-1-serializes
+store-trust-serializes

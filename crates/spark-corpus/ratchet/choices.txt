@@ -10,6 +10,7 @@ default-simple-gather-auto-fires-and-flows-to-gather
 expr-interpolation-inside-choice-tag-content
 expr-interpolation-inside-choice-text-resolves-per-section
 fallback-choice-on-thread-fires-when-no-visible-sibling-remains
+fallback-choices-remain-hidden-after-state-save-load
 inner-fallback-bypasses-the-outer-gather
 non-text-in-choice-inner-content-option-text-interpolation
 once-only-choices-can-link-back-to-self-via-labeled-visit-count

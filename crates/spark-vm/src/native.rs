@@ -39,6 +39,20 @@ pub type NativeFunction = fn(&mut NativeContext<'_>) -> Result<usize, NativeFaul
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash, PartialOrd, Ord)]
 pub struct BuiltinId(u16);
 
+/// The name of the library function that takes a step of a `for` loop through a table. The state of its iterator is a table that holds under 1 the place of the next key among the values after it, counted from 1, and then each key.
+///
+/// The functions that take an iterator's steps have names here because a save tells them apart: the TypeScript VM writes each kind of iterator in a form of its own.
+pub const LOOP_STEP: &str = "__loop_step";
+
+/// The name of the library function that `pairs` gives as its iterator.
+pub const PAIRS_STEP: &str = "__pairs_step";
+
+/// The name of the library function that `ipairs` gives as its iterator.
+pub const IPAIRS_STEP: &str = "__ipairs_step";
+
+/// The name of the library function that takes a step of what `string.gmatch` gives. The state of its iterator is the string, the pattern and a table that holds under 1 how many bytes of the string were passed.
+pub const GMATCH_STEP: &str = "__gmatch_step";
+
 impl BuiltinId {
     /// The place, counted from 0.
     pub(crate) const fn index(self) -> usize {

@@ -25,6 +25,7 @@ use super::thread::Threads;
 use super::{Story, Vm};
 use crate::heap::{Heap, Kept, Marker, Trace};
 use crate::host::Host;
+use crate::save::Constants;
 use crate::snapshot::{
     BeatRecord, History, LoadSnapshotError, Placement, RestoreError, SnapshotId, SnapshotKind,
     Snapshots, Still,
@@ -33,17 +34,19 @@ use crate::value::Value;
 
 /// Where a story stands, with everything that says how it goes on from there.
 #[derive(Clone, Debug)]
-struct Place {
-    stack: Vec<Value>,
-    line: Line,
-    random: Random,
-    frames: Frames,
-    threads: Threads,
-    choices: Choices,
-    position: Option<Position>,
-    previous: Option<Address>,
-    last_sequence: Option<SequenceId>,
-    paused: bool,
+pub(crate) struct Place {
+    pub(crate) stack: Vec<Value>,
+    pub(crate) line: Line,
+    pub(crate) random: Random,
+    pub(crate) frames: Frames,
+    pub(crate) threads: Threads,
+    pub(crate) choices: Choices,
+    pub(crate) position: Option<Position>,
+    pub(crate) previous: Option<Address>,
+    pub(crate) last_sequence: Option<SequenceId>,
+    pub(crate) paused: bool,
+    /// What the program's constants hold, as the declarations of the story the snapshot is of left it.
+    pub(crate) constants: Arc<Constants>,
 }
 
 impl Place {
@@ -73,10 +76,10 @@ impl Trace for Place {
 pub(super) struct Captured {
     /// The program whose positions and counts it holds.
     program: Arc<Program>,
-    place: Place,
-    counts: KeptCounts,
-    globals: KeptGlobals,
-    objects: Kept,
+    pub(super) place: Place,
+    pub(super) counts: KeptCounts,
+    pub(super) globals: KeptGlobals,
+    pub(super) objects: Kept,
 }
 
 impl Captured {
@@ -286,7 +289,7 @@ impl<H: Host> Vm<H> {
 
 impl Story {
     /// Whether the story stands at the snapshot it was last captured as or went back to, with nothing executed, written or counted since.
-    fn still(&self) -> Still {
+    pub(super) fn still(&self) -> Still {
         let unchanged =
             self.heap.is_unwritten() && self.counts.is_unchanged() && self.globals.is_unchanged();
         let base = self.base.filter(|base| {
@@ -299,7 +302,7 @@ impl Story {
     }
 
     /// Captures the story as it stands. The answer holds the snapshot, until it is let go.
-    fn capture(&mut self, kind: SnapshotKind) -> SnapshotId {
+    pub(super) fn capture(&mut self, kind: SnapshotKind) -> SnapshotId {
         let base = self.base.map(|base| base.snapshot);
         let takes_delta = |base: &SnapshotId| self.snapshots.takes_delta(*base);
         let parent = match kind {
@@ -358,7 +361,11 @@ impl Story {
     }
 
     /// Whether the story can go back to `snapshot`, and why not. A snapshot has a place in the program it was captured in alone, whichever placement is asked for.
-    fn restorable(&self, snapshot: SnapshotId, placement: Placement) -> Result<(), RestoreError> {
+    pub(super) fn restorable(
+        &self,
+        snapshot: SnapshotId,
+        placement: Placement,
+    ) -> Result<(), RestoreError> {
         let captured = self.snapshots.captured(snapshot);
         let captured = captured.ok_or(RestoreError::StaleSnapshot)?;
         let is_placed = match placement {
@@ -376,7 +383,7 @@ impl Story {
     }
 
     /// Puts everything that `snapshot` holds back into the story, which was captured in the program it plays.
-    fn go_back(&mut self, snapshot: SnapshotId) {
+    pub(super) fn go_back(&mut self, snapshot: SnapshotId) {
         self.end_threads();
         let chain = self.snapshots.chain(snapshot);
         let layers = captured_in(&self.snapshots, &chain);
@@ -397,6 +404,7 @@ impl Story {
             previous,
             last_sequence,
             paused,
+            constants,
         } = to.place.clone();
         go_back_with(
             &layers,
@@ -415,6 +423,7 @@ impl Story {
         self.previous = previous;
         self.last_sequence = last_sequence;
         self.paused = paused;
+        self.constants = constants;
         self.untouched = false;
         self.stand_at(snapshot);
     }
@@ -432,6 +441,7 @@ impl Story {
             previous: self.previous,
             last_sequence: self.last_sequence,
             paused: self.paused,
+            constants: Arc::clone(&self.constants),
         }
     }
 
@@ -445,7 +455,7 @@ impl Story {
     }
 
     /// Notes that the story was run, placed or stopped, so that it is at no snapshot.
-    const fn move_on(&mut self) {
+    pub(super) const fn move_on(&mut self) {
         if let Some(base) = &mut self.base {
             base.left = true;
         }
@@ -460,7 +470,7 @@ impl Story {
     }
 
     /// Gives up the versions of tables that the snapshots which were let go held. Where the story is over one of them, it is over the snapshot that one was a delta on from then on, with everything that one held as changed since, so the next delta and the next way back still cost what changed. It is over none where that was a keyframe.
-    fn let_go_of_freed(&mut self) {
+    pub(super) fn let_go_of_freed(&mut self) {
         for freed in self.snapshots.take_freed() {
             let captured = &freed.captured;
             if let Some(base) = self.base.filter(|base| base.snapshot == freed.snapshot) {
@@ -554,7 +564,7 @@ impl Story {
 }
 
 /// What each of `snapshots` captured, in their order.
-fn captured_in<'story>(
+pub(super) fn captured_in<'story>(
     held: &'story Snapshots<Captured>,
     snapshots: &[SnapshotId],
 ) -> Vec<&'story Captured> {
@@ -579,7 +589,7 @@ fn go_back_with(
 }
 
 /// One part of each of `captured`, in their order.
-fn each<'captured, T>(
+pub(super) fn each<'captured, T>(
     captured: &[&'captured Captured],
     part: fn(&'captured Captured) -> &'captured T,
 ) -> Vec<&'captured T> {

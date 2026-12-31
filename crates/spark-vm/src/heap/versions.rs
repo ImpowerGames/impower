@@ -180,6 +180,23 @@ impl Heap {
         self.written_as(table, Changes::touched_table)
     }
 
+    /// Has `table` be what `held` is from now on, frozen or not before, with the fields the host wrote as they are. It is how a table that is being read from a save is given what a later beat says it holds: the next snapshot hears of it, and the write summary and the changed set do not, since the story wrote nothing. `false` when the id names no table the heap holds.
+    pub(crate) fn replace_table(&mut self, table: TableId, held: Table) -> bool {
+        let Some(version) = self.own_version(table) else {
+            return false;
+        };
+        let Some(slot) = self.tables.get_mut(table.0) else {
+            return false;
+        };
+        self.changes.touched_table(table, &mut slot.noted);
+        let grown = held.bytes();
+        if let Some(version) = self.versions.get_mut(version.0) {
+            version.state = held;
+        }
+        self.owe(grown);
+        true
+    }
+
     /// A table to write, whose write `note` tells the lists of.
     fn written_as(
         &mut self,

@@ -31,6 +31,25 @@ impl Random {
         }
     }
 
+    /// The generator of a story that goes on from the draw `previous` under the seed `seed`.
+    pub(crate) const fn after(seed: i64, previous: u32) -> Self {
+        Self {
+            seed,
+            previous,
+            draws: 0,
+        }
+    }
+
+    /// The seed.
+    pub(crate) const fn seeded(&self) -> i64 {
+        self.seed
+    }
+
+    /// The last draw, which is 0 where there was none under the seed.
+    pub(crate) const fn previous(&self) -> u32 {
+        self.previous
+    }
+
     /// The seed of a story that is given none and begins `unix_time` seconds after the Unix epoch: one of a hundred, by the millisecond.
     pub(crate) fn fresh_seed(unix_time: f64) -> i64 {
         let milliseconds = libm::floor(unix_time * 1000.0) as i64;

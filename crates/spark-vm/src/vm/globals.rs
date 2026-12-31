@@ -41,10 +41,13 @@ pub(crate) fn referred_until(heap: &Heap, cell: CellId, ends: impl Fn(CellId) ->
 
 /// One global: its name, what it holds and whether it was ever assigned.
 #[derive(Clone, Copy, Debug)]
-pub(super) struct Global {
-    name: StringId,
-    value: Value,
-    assigned: bool,
+pub(crate) struct Global {
+    /// Its name.
+    pub(crate) name: StringId,
+    /// What it holds, or the reference to its cell where it was captured.
+    pub(crate) value: Value,
+    /// Whether it was ever assigned, except by a closure that captured it.
+    pub(crate) assigned: bool,
     namespace: Option<u8>,
     /// Whether the slot is on the list of those that changed.
     noted: bool,
@@ -52,13 +55,15 @@ pub(super) struct Global {
 
 /// What a script did to the globals as a whole.
 #[derive(Clone, Copy, Debug, Default)]
-struct Access {
+pub(crate) struct Access {
     /// The bit of each namespace whose global was assigned or captured.
     shadowing: u64,
     /// The table a script reads the globals through.
-    table: Option<TableId>,
-    metatable_set: bool,
-    environment_given: bool,
+    pub(crate) table: Option<TableId>,
+    /// Whether a script gave that table a metatable, or took its metatable away.
+    pub(crate) metatable_set: bool,
+    /// Whether a script was given that table as the environment of its functions.
+    pub(crate) environment_given: bool,
 }
 
 /// The globals of one story.
@@ -80,7 +85,33 @@ pub(super) struct KeptGlobals {
     access: Access,
 }
 
+impl Access {
+    /// The globals are read through `table`, where a script asked for one, which a script gave another metatable where `metatable_set` says so and was given as an environment where `environment_given` does.
+    pub(crate) const fn through(
+        table: Option<TableId>,
+        metatable_set: bool,
+        environment_given: bool,
+    ) -> Self {
+        Self {
+            shadowing: 0,
+            table,
+            metatable_set,
+            environment_given,
+        }
+    }
+}
+
 impl KeptGlobals {
+    /// Each global it holds, in the order the story gave them slots.
+    pub(super) fn each(&self) -> impl Iterator<Item = Global> + '_ {
+        self.slots.iter().map(|(_, global)| global)
+    }
+
+    /// What a script did to the globals as a whole.
+    pub(super) const fn access(&self) -> Access {
+        self.access
+    }
+
     /// How many bytes it holds.
     pub(super) const fn bytes(&self) -> usize {
         self.slots.bytes()
@@ -226,6 +257,67 @@ impl Globals {
         }
         self.keep_first(to.count);
         self.access = to.access;
+    }
+
+    /// Holds `held` as the global `name`, where `None` is one that was never assigned, whatever the global was before. A value that refers to a cell is the reference to the global's own.
+    pub(super) fn take(&mut self, name: StringId, held: Option<Value>) {
+        let Some(global) = self.slot_for(name).and_then(|slot| self.changing(slot)) else {
+            return;
+        };
+        global.value = held.unwrap_or(Value::Nil);
+        global.assigned = held.is_some();
+        if let Some(bit) = global.namespace
+            && held.is_some()
+        {
+            self.access.shadowing |= 1 << bit;
+        }
+    }
+
+    /// Has the global `name` hold `held`, where `None` is one that was never assigned, in its cell where it has one. A reference to a variable binds the global to that.
+    pub(super) fn give(&mut self, name: StringId, held: Option<Value>, heap: &mut Heap) {
+        let slot = self
+            .slot_of(name)
+            .and_then(|slot| self.slots.get(slot.index()));
+        let own = slot.map(|global| global.value);
+        let held = match (own, held) {
+            (Some(Value::VarPtr(cell)), held) => {
+                heap.set_cell(cell, held.unwrap_or(Value::Void));
+                Some(Value::VarPtr(cell))
+            }
+            (_, Some(bound @ Value::VarPtr(_))) => Some(Value::VarPtr(heap.new_cell(bound))),
+            (_, held) => held,
+        };
+        self.take(name, held);
+    }
+
+    /// Has the global `name` live in `cell` from now on, with what it holds.
+    pub(super) fn live_in(&mut self, name: StringId, cell: CellId, heap: &mut Heap) {
+        let slot = self
+            .slot_of(name)
+            .and_then(|slot| self.slots.get(slot.index()));
+        let held = match slot.map(|global| (global.value, global.assigned)) {
+            Some((Value::VarPtr(own), _)) if own == cell => return,
+            Some((Value::VarPtr(own), _)) => heap.cell(own).unwrap_or(Value::Void),
+            Some((held, true)) => held,
+            Some((_, false)) | None => Value::Void,
+        };
+        heap.set_cell(cell, held);
+        self.take(name, Some(Value::VarPtr(cell)));
+    }
+
+    /// Takes what a script did to the globals as a whole from `access`, whose namespaces are those of the globals that are assigned.
+    pub(super) fn take_access(&mut self, access: Access) {
+        let assigned = self.slots.iter().filter(|global| global.assigned);
+        let bits = assigned.filter_map(|global| global.namespace);
+        self.access = Access {
+            shadowing: bits.fold(0, |bits, bit| bits | 1 << bit),
+            ..access
+        };
+    }
+
+    /// The name of each global that has a slot.
+    pub(super) fn names(&self) -> Vec<StringId> {
+        self.slots.iter().map(|global| global.name).collect()
     }
 
     /// Drops every slot past the first `count`.

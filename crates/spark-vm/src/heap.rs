@@ -52,7 +52,7 @@ pub(crate) use buffer::{joined, readable, room_for};
 pub use buffer::{Buffer, LONGEST_STRING, NoMemory};
 pub use changes::{Dirty, Tracking, Written};
 pub use collect::{Marker, Trace};
-pub(crate) use kept::Kept;
+pub(crate) use kept::{Held, Kept};
 pub use objects::{Closure, NativeIterator, Userdata};
 pub use table::{GrowError, NextError, SetError, Table};
 pub use versions::{HostFieldError, TableMut, WriteError};
