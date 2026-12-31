@@ -318,18 +318,17 @@ sparkdown [0..231]
  │   │   │   │   │   │       │   │   │       │   └─ DivertMark [153..155]: "->"
  │   │   │   │   │   │       │   │   │       ├─ LuauDivertTargetLiteral_c3 [155..156]
  │   │   │   │   │   │       │   │   │       │   └─ OptionalWhitespace [155..156]: " "
- │   │   │   │   │   │       │   │   │       ├─ LuauDivertTargetLiteral_c4 [156..166]
- │   │   │   │   │   │       │   │   │       │   └─ DivertPath [156..166]
- │   │   │   │   │   │       │   │   │       │       ├─ DivertPath_begin 156
- │   │   │   │   │   │       │   │   │       │       ├─ DivertPath_content [156..166]
- │   │   │   │   │   │       │   │   │       │       │   ├─ DivertPart [156..161]
- │   │   │   │   │   │       │   │   │       │       │   │   └─ DivertPartName [156..161]: "outer"
- │   │   │   │   │   │       │   │   │       │       │   ├─ DivertPart [161..162]
- │   │   │   │   │   │       │   │   │       │       │   │   └─ PunctuationAccessor [161..162]: "."
- │   │   │   │   │   │       │   │   │       │       │   └─ DivertPart [162..166]
- │   │   │   │   │   │       │   │   │       │       │       └─ DivertPartName [162..166]: "last"
- │   │   │   │   │   │       │   │   │       │       └─ DivertPath_end 166
- │   │   │   │   │   │       │   │   │       └─ LuauDivertTargetLiteral_c5 166
+ │   │   │   │   │   │       │   │   │       └─ LuauDivertTargetLiteral_c4 [156..166]
+ │   │   │   │   │   │       │   │   │           └─ DivertPath [156..166]
+ │   │   │   │   │   │       │   │   │               ├─ DivertPath_begin 156
+ │   │   │   │   │   │       │   │   │               ├─ DivertPath_content [156..166]
+ │   │   │   │   │   │       │   │   │               │   ├─ DivertPart [156..161]
+ │   │   │   │   │   │       │   │   │               │   │   └─ DivertPartName [156..161]: "outer"
+ │   │   │   │   │   │       │   │   │               │   ├─ DivertPart [161..162]
+ │   │   │   │   │   │       │   │   │               │   │   └─ PunctuationAccessor [161..162]: "."
+ │   │   │   │   │   │       │   │   │               │   └─ DivertPart [162..166]
+ │   │   │   │   │   │       │   │   │               │       └─ DivertPartName [162..166]: "last"
+ │   │   │   │   │   │       │   │   │               └─ DivertPath_end 166
  │   │   │   │   │   │       │   │   └─ DivertArguments_end [166..167]
  │   │   │   │   │   │       │   │       └─ DivertArguments_end_c1 [166..167]
  │   │   │   │   │   │       │   │           └─ PunctuationParenClose [166..167]: ")"

@@ -124,6 +124,7 @@ export function lowerLuauForLoop(
   ]);
   branch.ownExpression = buildLoopCondition(idxName, stopName, stepName);
   branch.isElse = false;
+  branch.isInline = ctx.inInlineOption === true;
 
   const loopGather = new Gather(new Identifier(loopLabel), 1);
   loopGather.AddContent(new Conditional(null as never, [branch]));
