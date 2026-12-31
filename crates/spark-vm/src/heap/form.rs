@@ -319,6 +319,22 @@ impl Heap {
         (self.defined(table).is_none() && !self.is_list(table)).then_some(table)
     }
 
+    /// The record that `value` is where its fields join those of another. One that holds a `$type` and a `$name` alone names a definition, so it takes the place of what is there.
+    pub(crate) fn as_joined(&self, value: Value) -> Option<TableId> {
+        let record = self.as_record(value)?;
+        let entries = self.own_entries(record);
+        let is_name = entries.iter().all(|(key, _)| self.is_name_field(*key));
+        (entries.is_empty() || !is_name).then_some(record)
+    }
+
+    /// Whether `key` is `$type` or `$name`.
+    fn is_name_field(&self, key: Value) -> bool {
+        let Value::String(key) = key else {
+            return false;
+        };
+        matches!(self.string(key), Some(KIND_FIELD | NAME_FIELD))
+    }
+
     /// The table that `value` is where another can be joined into it: a record, a kind, a definition or a block.
     pub(crate) fn as_mergeable(&self, value: Value) -> Option<TableId> {
         let Value::Table(table) = value else {

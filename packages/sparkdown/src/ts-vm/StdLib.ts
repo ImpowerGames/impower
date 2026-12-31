@@ -25,6 +25,7 @@ import {
   inheritedFrom,
   isBlock,
   isDefineTable,
+  isJoinedTable,
   isMergeable,
   isPlacedAt,
   isPlainTable,
@@ -2576,7 +2577,7 @@ function restateMemberField(
 ): void {
   const held = shadowedField(type, key);
   const merged =
-    isMergeable(held) && isRecordTable(value)
+    isMergeable(held) && isJoinedTable(value)
       ? mergedRecord(held, copyRecords(value) as ObjectValue, written, active, definitions)
       : null;
   if (displacedField(type, key) !== undefined || isUndeclared(type)) {
@@ -2602,7 +2603,7 @@ function newRecord(fields: ObjectValue, stated: ObjectValue, inherited: ObjectVa
   return record;
 }
 
-const isPlainRecord = (value: AbstractValue): value is ObjectValue => isRecordTable(value) && !value.metatable;
+const isPlainRecord = (value: AbstractValue): value is ObjectValue => isJoinedTable(value) && !value.metatable;
 
 const isChangedDefinition = (value: AbstractValue | undefined): boolean =>
   value instanceof ObjectValue && !isDefinition(value) && definitionNamedBy(value) !== null;
@@ -2715,9 +2716,9 @@ function mergeEntries(
     if (into.metatable && isMemberNamed(into, held, key)) {
       const displaced = isUndeclared(into) || displacedField(into, key) !== undefined;
       restateMemberField(into, key, value, written, active, definitions);
-      if (displaced || !isRecordTable(value)) continue;
+      if (displaced || !isJoinedTable(value)) continue;
     }
-    if (!(held instanceof ObjectValue) || held === value || active.has(held) || !isRecordTable(value)) {
+    if (!(held instanceof ObjectValue) || held === value || active.has(held) || !isJoinedTable(value)) {
       map.set(key, given);
     } else if (isMemberNamed(into, held, key)) {
       active.add(held);
@@ -2745,15 +2746,15 @@ function fillMissingEntries(
     if (given === held) continue;
     const value = statedIn(holder, key, held, definitions);
     const own = given && unlinked(given);
+    if (own !== undefined && !isJoinedTable(own)) continue;
     if (own === undefined) {
       written(into);
       map.set(key, value);
-    } else if (isPlainRecord(own) && isMergeable(value) && (holdsDefinition(from, value, key) || isChangedDefinition(value))) {
+    } else if (!own.metatable && isMergeable(value) && (holdsDefinition(from, value, key) || isChangedDefinition(value))) {
       written(into);
       map.set(key, mergedRecord(value, own, written, active, definitions));
     } else if (
-      !active.has(own as ObjectValue) &&
-      isRecordTable(own) &&
+      !active.has(own) &&
       !isChangedDefinition(own) &&
       isMergeable(value)
     ) {

@@ -142,7 +142,7 @@ export const inheritDefaults = (base: any, override: any, styled = false): any =
       spellings.set(spelling, [k]);
     }
     const bv = inherited !== null ? base[inherited] : undefined;
-    if (isStructMap(bv) && isStructMap(v) && !namesDefinition(v)) {
+    if (isStructMap(bv) && isStructMap(v)) {
       delete result[k];
       setStructField(result, k, mergedBlock(bv, v, () => inheritDefaults(bv, v, styled)));
     } else {

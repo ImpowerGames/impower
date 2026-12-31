@@ -22,6 +22,15 @@ const ASSETS = [
 const DECLARED = `define image.framed {
   src = "/framed.png"
 }
+define look {
+  art: any = image.framed
+}
+define look.base {
+  art = image.framed
+}
+override look.base {
+  art = image.ui_box:shape.action
+}
 store sad = false
 store shown = image.ui_box:shape.action
 `;
@@ -98,6 +107,11 @@ describe("a picture given to an inline prop is drawn (I-4767)", () => {
     expect(styleSent(h, "panel", "background_image")).toEqual(['url("/framed.png")']);
     await setAndRefresh(h, "sad", true);
     expect(layersDrawn(styleSent(h, "panel", "background_image").at(-1))).toEqual(["face.sad"]);
+  });
+
+  test("a live value draws the picture an override gave it, not the one it held", async () => {
+    const h = await open("panel #background_image={look.base.art}");
+    expect(styleSent(h, "panel", "background_image").map(layersDrawn)).toEqual([["shape.action"]]);
   });
 
   test("an `image` reference sends the picture's name, with its options", async () => {

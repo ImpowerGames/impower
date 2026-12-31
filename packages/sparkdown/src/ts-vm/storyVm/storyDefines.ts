@@ -11,11 +11,8 @@ const MAX_LEVELS = 64;
 const isDefine = (value: unknown): value is ObjectValue =>
   value instanceof ObjectValue && metaText(value, DEFINE_MARKER) !== null;
 
-const onlyNamesDefine = (table: ObjectValue): boolean =>
-  table.value!.size > 0 && [...table.value!.keys()].every((key) => key === "$type" || key === "$name");
-
 const replaces = (value: unknown, held: unknown): boolean =>
-  value instanceof ObjectValue && held instanceof ObjectValue && value !== held && !isDefine(value) && !onlyNamesDefine(value);
+  value instanceof ObjectValue && held instanceof ObjectValue && value !== held && !isDefine(value);
 
 const replacedWithin = (record: ObjectValue, source: ObjectValue): FieldPath[] =>
   [...fieldChanges(record, source)].flatMap(([key, { value, within }]): FieldPath[] => {

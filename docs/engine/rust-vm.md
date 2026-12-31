@@ -553,7 +553,7 @@ A definition is a table with a metatable whose `__index` leads to the definition
 
 While the declarations run, a definition that is only named is a table that the definition takes for its own once its `define` runs, and a table that was made from a definition is made again when a later declaration writes that. What a table nested more than 64 deep in a definition holds is taken as it is, so that the depth of what a script nests is never the depth of a call stack.
 
-`Vm::defines` and `Vm::define_of` give the definitions as `docs/engine/vm-surface.md` specifies. The wasm layer and the C ABI carry them in I-3053 and I-3054.
+`Vm::defines` and `Vm::define_of` give the definitions as `docs/engine/vm-surface.md` specifies, except that `Vm::define_of` takes only a path: a table's id waits for the operations that hold one. The wasm layer and the C ABI carry them in I-3053 and I-3054.
 
 A key of a table constructor whose code failed in a declaration makes no entry, as a value whose code failed gives nil, so the error is told once and the other fields of the definition stand.
 

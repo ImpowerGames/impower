@@ -319,6 +319,35 @@ mod define {
     }
 
     #[test]
+    fn an_override_with_the_name_of_a_picture_replaces_the_table_or_the_definition_there() {
+        let held = [
+            ("tool", Definition("item", "axe")),
+            ("stats", Table(vec![("luck", Number(5))])),
+        ];
+        let picture = Table(vec![("$type", Text("image")), ("$name", Text("paper"))]);
+        let given = [("tool", picture.clone()), ("stats", picture)];
+        let vm = vm(
+            vec![
+                define("item", "", "", &[]),
+                define("axe", "item", "", &[("edge", Number(3))]),
+                define("hero", "", "", &held),
+                define("bob", "hero", "", &held),
+                amend("hero", "", &given),
+                amend("bob", "hero", &given),
+            ],
+            vec![],
+        );
+
+        let paper = map(&[("$type", text("image")), ("$name", text("paper"))]);
+        let given = map(&[("tool", paper.clone()), ("stats", paper)]);
+        assert_eq!(levels(&vm, "hero")[0], given);
+        assert_eq!(levels(&vm, "bob")[0], given);
+        for path in [&["tool"][..], &["bob", "tool"]] {
+            assert_eq!(vm.define_of("hero", path), Err(DefineError::NotDefined));
+        }
+    }
+
+    #[test]
     fn a_clone_of_a_changed_definition_keeps_the_fields_that_an_override_cleared() {
         let mut declarations = bob_with_a_changed_axe();
         declarations.push(amend(

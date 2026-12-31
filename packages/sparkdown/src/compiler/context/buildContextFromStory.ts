@@ -5,7 +5,7 @@ import { MORPH_OWN_FIELDS } from "../morph/morphSchema";
 import type { SparkProgram } from "../types/programTypes";
 import { applyBuiltinDefaults, inheritDefaults } from "../builtins/builtinStructs";
 import { normalizeKeyframes } from "../syntax/contextEntries";
-import { mergedBlock, namesDefinition } from "../types/mergedBlock";
+import { mergedBlock } from "../types/mergedBlock";
 
 const OWN_FIELDS: Partial<Record<string, ReadonlySet<string>>> = { morph: MORPH_OWN_FIELDS };
 
@@ -35,7 +35,7 @@ export function deepMerge(base: Record<string, unknown>, override: Record<string
   const result: Record<string, unknown> = { ...base };
   for (const [k, v] of Object.entries(override)) {
     const bv = Object.hasOwn(base, k) ? base[k] : undefined;
-    if (isPlainMap(bv) && isPlainMap(v) && !namesDefinition(v)) {
+    if (isPlainMap(bv) && isPlainMap(v)) {
       delete result[k];
       setField(result, k, mergedBlock(bv, v, () => deepMerge(bv, v)));
     } else {

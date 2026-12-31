@@ -39,6 +39,11 @@ export const isDefineTable = (value: unknown): value is ObjectValue =>
 export const isRecordTable = (value: unknown): value is ObjectValue =>
   isPlainTable(value) && metaText(value, DEFINE_MARKER) === null && !isList(value.value!);
 
+const onlyNamesDefine = ({ value }: ObjectValue): boolean =>
+  value!.size > 0 && [...value!.keys()].every((key) => key === "$type" || key === "$name");
+
+export const isJoinedTable = (value: unknown): value is ObjectValue => isRecordTable(value) && !onlyNamesDefine(value);
+
 export const isMergeable = (value: unknown): value is ObjectValue =>
   isRecordTable(value) || isDefineTable(value) || isBlock(value);
 

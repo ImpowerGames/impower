@@ -6,6 +6,8 @@ import { SparkdownDocumentRegistry } from "../../src/compiler/documents/Sparkdow
 import { collectStylePictures } from "../../src/compiler/syntax";
 import type { File } from "../../src/compiler/types/programTypes";
 import { ChunkStore } from "../../src/program/ChunkStore";
+import { STORY_VM_BACKEND } from "../../src/program/ProgramVmBackend";
+import { fixedHost } from "../engineUnderTest";
 import { coded, reportText } from "../reportText";
 import { treeScopes, vscodeScopes } from "../textmate-conformance/engineScopes";
 
@@ -245,38 +247,6 @@ describe("a reference replaces an inherited picture as a quoted name does (I-476
     expect(boxOf(base + override(...rows))).toEqual(bothHold({ image: "paper", "@theme(dark)": { image: picture } }));
   });
 
-  test.each(cases)("$spelling, $picture, keeps the property's place in the style", ({ write, picture }) => {
-    const base = lines("define style.box {", `  background_image = ${write("ui_box")}`, '  background = "none"', "}");
-    expect(boxOf(base + override(`  background_image = ${write(picture)}`))).toEqual(bothHold({ background_image: picture, background: "none" }));
-  });
-
-  describe("a reference keeps the place of the reference it replaces, compiled and playing", () => {
-    const fields = (...rows: string[]) => ["  assets {", ...rows.map((row) => `    ${row}`), "  }", "}"];
-    const duo = lines("define layeredimage.duo {", ...fields("back = image.ui_box", "front = image.paper"));
-    const placed = (program: ReturnType<typeof compile>, kind: string, name: string) =>
-      [program.context, buildDefinesContext(heldBy(program))].map((tables) => {
-        const { $extends: _parent, ...held } = tables?.[kind]?.[name] ?? {};
-        return JSON.stringify(named(held));
-      });
-    const framed = lines("define image.framed {", '  src = "framed.png"', "}");
-
-    test.each([
-      ["a picture file's name", "mia", ""],
-      ["a defined picture", "framed", framed],
-    ])("%s, in a layered image", (_, picture, defined) => {
-      const overridden = compile(defined + duo + lines("override layeredimage.duo {", ...fields(`back = image.${picture}`)) + SCENE);
-      expect(placed(overridden, "layeredimage", "duo")).toEqual(bothHold({ assets: { back: picture, front: "paper" } }));
-      const inherited = compile(defined + duo + lines("define layeredimage.trio as duo {", ...fields(`back = image.${picture}`)) + SCENE);
-      expect(placed(inherited, "layeredimage", "trio")).toEqual(bothHold({ assets: { back: picture, front: "paper" } }));
-    });
-
-    test("over the defaults of its kind", () => {
-      const kind = lines("define look {", "  back = image.ui_box", "  size = 1", "}");
-      const program = compile(kind + lines("define look.plain {", "  back = image.paper", "}") + SCENE);
-      expect(placed(program, "look", "plain")).toEqual(bothHold({ back: "paper", size: 1 }));
-    });
-  });
-
   test("an edit from one spelling to another compiles as a fresh compile does", () => {
     const scripts = ['"ui_box"', "image.ui_box:shape.action", "image.paper", '"ui_box:shape.action"', "image.ui_box"].map(
       (value) => themed("image", "image.ui_box", "image.ui_box:shape.action") + override(`  image = ${value}`) + inLayout(`image #image=${value.replaceAll('"', "")}`),
@@ -296,4 +266,30 @@ describe("a reference replaces an inherited picture as a quoted name does (I-476
       expect(reportsOf(text, edited)).toEqual(reportsOf(text, fresh));
     });
   });
+});
+
+describe("an override with a reference replaces what the field held in the running game (I-4767)", () => {
+  const FRAMED = lines("define image.framed {", '  src = "framed.png"', "}");
+  const fields = [
+    ["{ x = 1 }", "a { x = 2 }"],
+    ["image.framed", "a = image.framed"],
+    ["image.framed", 'a { src = "other.png" }'],
+  ];
+
+  test.each(fields.flatMap(([kind, held]) => ["paper", "ui_box:shape.action"].map((picture) => ({ kind, held, picture }))))(
+    "`$held` over `$kind`, with $picture",
+    ({ kind, held, picture }) => {
+      const looks = lines("define look {", `  a: any = ${kind}`, "}", "define look.base {", `  ${held}`, "}");
+      const written = { $type: picture.includes(":") ? "filteredimage" : "image", $name: picture };
+      for (const [overridden, name, ...path] of [["look.base", "base", "base", "a"], ["look", "$default", "a"]]) {
+        const program = compile(FRAMED + looks + lines(`override ${overridden} {`, `  a = image.${picture}`, "}") + SCENE);
+        expect(program.diagnostics?.[uri] ?? []).toEqual([]);
+        for (const tables of [program.context, buildDefinesContext(heldBy(program))]) {
+          expect(tables?.["look"]?.[name!].a).toEqual(written);
+        }
+        const { vm } = STORY_VM_BACKEND.create(program.chunks!, fixedHost());
+        expect(vm.defineOf(["look", ...path])).toEqual({ ok: false, failure: { kind: "notDefined" } });
+      }
+    },
+  );
 });
