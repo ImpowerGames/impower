@@ -302,6 +302,72 @@ describe("a style written `as` another takes the values that the other reads fro
     }
   });
 
+  test("a built-in style's emptied property is gone from its dark theme too", async () => {
+    const plain = await gameWith(GAP);
+    expect(plain.drawnBuiltin("textstream")["@theme(dark)"]).toHaveProperty("background_color");
+    const style = await gameWith("override style.textstream { ['background-color'] = '' }", "define style.box as textstream { background_color = '', (@theme(dark)) { text_color = 'red' } }");
+    for (const name of ["textstream", "box"]) {
+      expect(style.drawnBuiltin(name)).not.toHaveProperty("background_color");
+      expect(style.drawnBuiltin(name)["@theme(dark)"]).toEqual({ text_color: "slate90", color_scheme: "dark" });
+    }
+  });
+
+  test.each<[string, string[], unknown]>([
+    ["a `define`", ["define style.middle as base { opacity = math.pi }"], 0.25],
+    ["an `override`", ["define style.middle as base { }", "override style.middle { opacity = math.pi }"], 0.25],
+    ["a `replace`", ["define style.middle as base { }", "replace style.middle { opacity = math.pi }"], 0.25],
+  ])("a value read from the story's own `math` in %s keeps the constant above it away", async (_name, lines, opacity) => {
+    const style = await gameWith("store math = { pi = 0.25 }", "define style.base { opacity = 1 }", ...lines, "define style.box as middle { }");
+    expect(style.readIn("box", "opacity")).toBe(opacity);
+    for (const read of [style.looked, style.drawn]) expect(String(read()["opacity"])).toBe(String(opacity));
+  });
+
+  test("a table read from the story's own `math` is given like any other table", async () => {
+    const own = "store math = { pi = { color = 'red' } }";
+    const style = await gameWith(own, HELD, "define style.box as base { (@hovered) = math.pi }", "define style.span as button { (@disabled) = math.pi }");
+    for (const read of [style.looked, style.drawn]) {
+      expect(read()["@hovered"]).toEqual(RED);
+      expect(read("span")["@disabled"]).toEqual(RED);
+    }
+    expect(style.drawnBuiltin("span")).not.toHaveProperty(["@disabled"]);
+    const written = await gameWith(own, HELD, "define style.box as base { (@hovered) = math.pi }", "override style.box { (@hovered) { gap = '2px' } }");
+    for (const read of [written.looked, written.drawn]) expect(read()["@hovered"]).toEqual({ color: "red", gap: "2px" });
+  });
+
+  test.each<[string, string, unknown[]]>([
+    ["from a `store`", "tint", ["red", "mono"]],
+    ["from the story's own `math`", "math.pi", [0.25, "mono"]],
+  ])("a list that holds a value %s is taken whole and keeps the constant above it away", async (_name, item, list) => {
+    const lines = [TINT, "store math = { pi = 0.25 }", "define style.base { text_font = 'serif', (@hovered) { text_font = 'serif' } }"];
+    const fields = `text_font = { ${item}, 'mono' }, (@hovered) { text_font = { ${item}, 'mono' } }`;
+    const inherited = await gameWith(...lines, `define style.middle as base { ${fields} }`, "define style.box as middle { }");
+    const amended = await gameWith(...lines, "define style.box as base { }", `override style.box { ${fields} }`);
+    const below = await gameWith(...lines, `define style.middle as base { ${fields} }`, "define style.box as middle { text_font = 'fantasy' }");
+    for (const read of [inherited.looked, inherited.drawn, amended.looked, amended.drawn]) {
+      expect(read()["text_font"]).toEqual(list);
+      expect(read()["@hovered"]).toEqual({ text_font: list });
+    }
+    for (const read of [below.looked, below.drawn]) expect(read()).toMatchObject({ text_font: "fantasy", "@hovered": { text_font: list } });
+  });
+
+  test.each<[string, string[], Struct]>([
+    ["an `override`", ["override style.button { (@disabled) = mine }"], RED],
+    ["and written into later", ["override style.button { (@disabled) = mine }", "override style.button { (@disabled) { gap = '2px' } }"], { color: "red", gap: "2px" }],
+  ])("a table given to a built-in style's own block by %s keeps the built-in block out of its sheet and out of a style written `as` it", async (_name, lines, block) => {
+    const style = await gameWith(MINE, ...lines, "define style.box as button { }");
+    for (const name of ["button", "box"]) {
+      for (const read of [style.looked, style.drawn]) expect(read(name)["@disabled"]).toEqual(block);
+      expect(style.drawnBuiltin(name)).toHaveProperty("text_weight", "400");
+      expect(style.drawnBuiltin(name)).not.toHaveProperty(["@disabled"]);
+    }
+  });
+
+  test("a table given to a part of a built-in layout keeps the part's built-in style out of the sheet", async () => {
+    const style = await gameWith(MINE, "override style.dialogue { (>> speakerinfo) = mine }");
+    for (const read of [style.looked, style.drawn]) expect(read("dialogue")[">> speakerinfo"]).toEqual(RED);
+    expect(style.drawnBuiltin("dialogue")).not.toHaveProperty([">> speakerinfo"]);
+  });
+
   test("a table given to a block inside a block keeps only that inner block away", async () => {
     const style = await gameWith(
       MINE,

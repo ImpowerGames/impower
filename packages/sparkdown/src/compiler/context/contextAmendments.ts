@@ -57,6 +57,16 @@ export function withoutGivenTables(parent: Struct, variables: Struct = {}): Stru
   return kept;
 }
 
+export function withoutGivenLists(struct: Struct, variables: Struct = {}): Struct {
+  const kept = { ...struct };
+  for (const [key, variable] of Object.entries(variables)) {
+    if (!Object.hasOwn(struct, key)) continue;
+    if (variable === GIVEN_TABLE) delete kept[key];
+    else if (isStructMap(variable) && isStructMap(struct[key])) setStructField(kept, key, withoutGivenLists(struct[key], variable));
+  }
+  return kept;
+}
+
 export const inheritParent = (parent: Struct, own: Struct, unread: Struct | undefined, styled = false): Struct =>
   unread ? withoutMarks(inheritDefaults(withoutGivenTables(parent, unread), withVariables(own, unread), styled)) : inheritDefaults(parent, own, styled);
 

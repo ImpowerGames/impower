@@ -18,7 +18,7 @@ import { profile } from "../diagnostics/profile";
 import { setContextEntry } from "../syntax/contextEntries";
 import type { DefinitionAmendment } from "../types/definitionTypes";
 import type { VariableFields } from "../syntax/contextEntries";
-import { amendedByAll, amendedDefinitions, amendedFile, amendmentsByTarget, inheritParent, unreadFields } from "./contextAmendments";
+import { amendedByAll, amendedDefinitions, amendedFile, amendmentsByTarget, inheritParent, unreadFields, withoutGivenLists } from "./contextAmendments";
 import { inheritDefaults, isStructMap } from "../syntax/inheritDefaults";
 import { replacedComponents, withoutLooksOf } from "./replacedComponents";
 import { parentNameOf, styleOriginsOf } from "./styleOrigins";
@@ -754,9 +754,11 @@ export class IncrementalContextBuilder {
       resolving.add(key);
       const base = effectiveEntry(kind, parent);
       resolving.delete(key);
-      const unreadHere = getContextEntry(unread, kind, name);
+      const [unreadHere, unreadAbove] = [name, parent].map((each) => getContextEntry(unread, kind, each));
       const result = isStructMap(base)
-        ? run.value(`ancestor:${key}`, key, [base, own, JSON.stringify(unreadHere)], () => inheritParent(base, own, unreadHere, kind === "style"))
+        ? run.value(`ancestor:${key}`, key, [base, own, JSON.stringify([unreadHere, unreadAbove])], () =>
+            inheritParent(withoutGivenLists(base, unreadAbove), own, unreadHere, kind === "style"),
+          )
         : own;
       effective.set(key, result);
       return result;

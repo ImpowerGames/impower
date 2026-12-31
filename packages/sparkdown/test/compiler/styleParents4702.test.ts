@@ -79,6 +79,16 @@ describe("a style written `as` another starts from its fields (I-4702)", () => {
     expect(compile(`${parent}define style.box as look {\n  (@hovered) = mine\n}\n${later}`).styleImages).toBeUndefined();
   });
 
+  test("a list of pictures that holds one from the story marks a style written `as` it the same way", () => {
+    const list = 'store picture = "card"\ndefine style.look {\n  image = { picture, "card" }\n}\n';
+    const own = compile(list.replace("style.look", "style.box")).styleImages;
+    expect(own).toHaveProperty("box");
+    expect(compile(`${list}define style.box as look {\n}\n`).styleImages).toEqual(own);
+    expect(compile(`${list}define style.middle as look {\n}\ndefine style.box as middle {\n}\n`).styleImages).toEqual(own);
+    const none = 'image = "none"\n}\n';
+    expect(compile(`${list}define style.box as look {\n  ${none}`).styleImages).toEqual(compile(`define style.box {\n  ${none}`).styleImages);
+  });
+
   test("two styles written `as` each other keep their own fields", () => {
     const { program } = programCompiler(
       { [MAIN_URI]: `define style.box as span {\n  gap = "1px"\n}\ndefine style.span as box {\n  opacity = 1\n}\n${SCENE}` },

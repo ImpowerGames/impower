@@ -57,12 +57,21 @@ export function variableLiteralOf(assignment: VariableAssignment): VariableLiter
   return literalOfExpression(assignment.expression);
 }
 
+const isListed = ({ entries }: ObjectExpression): boolean => entries.length > 0 && entries.every(({ key }) => typeof key === "number");
+
+function storyNameOf(value: Expression): string | undefined {
+  if (value instanceof VariableReference) return value.name;
+  if (value instanceof NumberExpression || value instanceof StringExpression) return namesReadAtRunTime(value)[0];
+  return value instanceof ObjectExpression && isListed(value) && namesReadAtRunTime(value).length > 0 ? GIVEN_TABLE : undefined;
+}
+
 function variableFieldsOf(expression: ObjectExpression): VariableFields {
   const fields: VariableFields = {};
   for (const entry of expression.entries) {
     if (typeof entry.key !== "string") continue;
-    if (entry.value instanceof VariableReference) {
-      setStructField(fields, entry.key, entry.value.name);
+    const name = storyNameOf(entry.value);
+    if (name !== undefined) {
+      setStructField(fields, entry.key, name);
     } else if (entry.value instanceof ObjectExpression) {
       const inner = variableFieldsOf(entry.value);
       if (Object.keys(inner).length > 0) setStructField(fields, entry.key, inner);
@@ -122,8 +131,11 @@ const withGivenTables = (fields: VariableFields, changed: Record<string, unknown
 export function amendStyleVariables(
   styles: Map<string, VariableFields>,
   { mode, name, struct, variables = {} }: DefinitionAmendment,
+  expression: Expression | null,
 ): void {
-  const changed = withVariableFields(writtenKeys(struct), variables);
+  const [body] = expression instanceof FunctionCall ? expression.args : [];
+  const named = body instanceof ObjectExpression ? variableFieldsOf(body) : {};
+  const changed = withVariableFields(writtenKeys(struct), withVariableFields(variables, named));
   const held = mode === "override" ? styles.get(name) : undefined;
   const fields = variableFieldsIn(held ? inheritDefaults(withGivenTables(held, changed), changed, true) : changed);
   if (Object.keys(fields).length > 0) styles.set(name, fields);

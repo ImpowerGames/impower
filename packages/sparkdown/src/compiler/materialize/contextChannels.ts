@@ -8,7 +8,7 @@ import {
   type VariableLiterals,
 } from "../syntax/contextEntries";
 import { getImageThing } from "../syntax/imageResolution";
-import { withoutGivenTables } from "../context/contextAmendments";
+import { withoutGivenLists, withoutGivenTables } from "../context/contextAmendments";
 import { shownStyles } from "../context/shownStyles";
 import { parentNameOf } from "../context/styleOrigins";
 import { without } from "../context/styleFields";
@@ -77,8 +77,10 @@ function resolveStyleVariables(
     const fields = styleVariables.get(name);
     const own = fields ? resolveVariableFields(fields, valueOrRuntimePicture) : null;
     const parent = Object.hasOwn(styles, name) ? parentNameOf(styles[name]) : undefined;
-    const inherited = parent === undefined ? null : resolvedFor(parent);
-    const kept = inherited ? without(withoutGivenTables(inherited, fields), styles[name]) : {};
+    const above = parent !== undefined && Object.hasOwn(styles, parent) ? styles[parent] : {};
+    const lists = without(above, withoutGivenLists(above, parent === undefined ? undefined : styleVariables.get(parent)));
+    const inherited = withResolvedFields(lists, (parent === undefined ? null : resolvedFor(parent)) ?? {});
+    const kept = without(withoutGivenTables(inherited, fields), styles[name]);
     const resolved = Object.keys(kept).length > 0 ? withResolvedFields(kept, own ?? {}) : own;
     found.set(name, resolved);
     return resolved;
