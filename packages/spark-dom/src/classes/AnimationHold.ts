@@ -7,6 +7,12 @@ const FRAME_MS = 1000 / 60;
 
 const RESTART_LIMIT_MS = 100;
 
+const over = (animation: Animation): boolean =>
+  animation.playState === "idle" ||
+  animation.playState === "finished" ||
+  animation.replaceState === "removed" ||
+  !(animation.effect as KeyframeEffect | null)?.target?.isConnected;
+
 interface Pause {
   from: number;
   to?: number;
@@ -72,16 +78,8 @@ export default class AnimationHold {
   }
 
   drawing(): Element[] {
-    const targets: Element[] = [];
-    for (const animation of this._drawn) {
-      const target = (animation.effect as KeyframeEffect | null)?.target;
-      if (animation.playState === "idle" || animation.playState === "finished" || !target?.isConnected) {
-        this._drawn.delete(animation);
-      } else {
-        targets.push(target);
-      }
-    }
-    return targets;
+    this.pruneDrawn();
+    return [...this._drawn].map((animation) => (animation.effect as KeyframeEffect).target!);
   }
 
   waits(animation: Animation): boolean {
@@ -287,14 +285,17 @@ export default class AnimationHold {
 
   protected prune(): void {
     for (const animation of this._animations.keys()) {
-      const target = (animation.effect as KeyframeEffect | null)?.target;
-      if (
-        animation.playState === "idle" ||
-        animation.playState === "finished" ||
-        animation.replaceState === "removed" ||
-        !target?.isConnected
-      ) {
+      if (over(animation)) {
         this._animations.delete(animation);
+      }
+    }
+    this.pruneDrawn();
+  }
+
+  protected pruneDrawn(): void {
+    for (const animation of this._drawn) {
+      if (over(animation)) {
+        this._drawn.delete(animation);
       }
     }
   }

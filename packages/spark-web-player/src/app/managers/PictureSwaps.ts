@@ -46,10 +46,16 @@ const meetsNothing = (animation: Animation, leaves: boolean): boolean => {
   return opacity !== undefined && Number(opacity) === 0;
 };
 
+const shows = (element: Element): boolean =>
+  element.checkVisibility?.({ opacityProperty: true, visibilityProperty: true }) ||
+  (element.ownerDocument.defaultView?.getComputedStyle(element).display === "contents" && Array.from(element.children).some(shows));
+
 export class PictureSwaps {
   protected _waiting = new Map<Element, Set<Animation>>();
 
   protected _changed = new Set<Element>();
+
+  protected _handed = new Set<Element>();
 
   constructor(protected readonly _host: PictureSwapsHost) {}
 
@@ -97,13 +103,16 @@ export class PictureSwaps {
 
   removed(element: Element): void {
     const parent = element.parentElement;
-    if (parent && !this._changed.has(parent) && element.checkVisibility?.({ opacityProperty: true, visibilityProperty: true })) {
+    const handled = this._host.gated() ? this._changed : this._handed;
+    if (parent && !handled.has(parent) && shows(element)) {
       this.swapNow(parent);
+      handled.add(parent);
     }
   }
 
   frame(): void {
-    tickAround(this.changing());
+    this._handed.clear();
+    tickAround(this.changing(), true);
   }
 
   changing(): Element[] {
@@ -118,6 +127,7 @@ export class PictureSwaps {
   }
 
   clear(): void {
+    this._handed.clear();
     this._waiting.clear();
     this._changed.clear();
   }

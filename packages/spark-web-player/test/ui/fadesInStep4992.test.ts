@@ -106,7 +106,7 @@ layout stage {
     image
     bar
     if flag then
-      plain
+      ${lines.some((line) => line.includes("wrap")) ? "wrap { plain }" : "plain"}
     end
   }
   other
@@ -130,9 +130,14 @@ define style.bar {
   ${lines.some((line) => line.includes("animate bar")) ? DARK : ""}
 }
 
+define style.wrap {
+  display = "contents"
+}
+
 define style.plain {
   ${STRIPE}
   ${lines.some((line) => line.includes("flag")) ? DARK : ""}
+  ${lines.some((line) => line.includes("unseen")) ? "opacity = 0" : ""}
 }
 
 define animation.wipe {
@@ -293,6 +298,8 @@ describe("in Chromium, a fade runs with the page only beside a change the page d
     ["a line that wipes an element outside the one it fades", ["[[animate guest with slow]] [[animate other with wipe]] >"], false],
     ["a line that wipes an element inside the one it fades", ["[[animate guest with slow]] [[animate bar with wipe]] >"], true],
     ["a line that removes an element inside the one it fades", ["[[animate guest with slow]]", "& flag = false", "<speed=0>Gone."], true],
+    ["a line that removes a wrapper without a box of its own", ["[[animate guest with slow]]", "& flag = false", "<speed=0>The wrap is gone."], true],
+    ["a line that removes an element nobody could see", ["[[animate guest with slow]]", "& flag = false", "<speed=0>The unseen is gone."], false],
   ])("%s", async (_, lines, ticked) => {
     const fades = await played(PLAIN(lines), async (_page, probe) => {
       await probe("advance", ".guest", ".guest", 300);

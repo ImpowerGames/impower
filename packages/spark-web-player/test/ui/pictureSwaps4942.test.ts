@@ -6,6 +6,7 @@ import { PictureSwaps } from "../../src/app/managers/PictureSwaps";
 class Picture {
   isConnected = true;
   parentElement = null;
+  ownerDocument = {};
   animations: Step[] = [];
   getAnimations = () => this.animations;
 }
@@ -133,7 +134,7 @@ describe("which pictures change in one frame (I-4942)", () => {
     const set: Frames[] = [];
     const defaultView = { CSS: { registerProperty: () => undefined } };
     registerPageTick(defaultView as unknown as Window);
-    Object.assign(layer, { ownerDocument: { defaultView } });
+    Object.assign(layer, { ownerDocument: { defaultView, getAnimations: () => layer.animations } });
     Object.assign(fade.effect, { getKeyframes: () => TO_NOTHING.map((frame) => ({ ...frame, computedOffset: 1 })), setKeyframes: (frames: Frames) => set.push(frames) });
     note([shown]);
     expect(set).toHaveLength(1);

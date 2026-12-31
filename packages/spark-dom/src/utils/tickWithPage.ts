@@ -8,6 +8,8 @@ const TICK_TO = "0";
 
 const ticking = new WeakSet<Animation>();
 
+const looked = new WeakSet<Animation>();
+
 const SURELY_COMPOSITED = ["opacity", "transform", "translate", "rotate", "scale", "filter", "backdropFilter"];
 
 const COMPOSITED = new Set([...SURELY_COMPOSITED, "backgroundColor"]);
@@ -51,15 +53,22 @@ export const tickWithPage = (animation: Animation): void => {
   effect.setKeyframes(keyframes[0]!.computedOffset === 0 ? ticked : [{ offset: 0, [PAGE_TICK_PROPERTY]: TICK_FROM }, ...ticked]);
 };
 
-export const tickAround = (changing: readonly Element[]): void => {
+export const tickAround = (changing: readonly Element[], onlyNew = false): void => {
   const around = new Set<Element>();
   for (const element of changing) {
     for (let at: Element | null = element; at && !around.has(at); at = at.parentElement) {
       around.add(at);
     }
   }
-  for (const element of around) {
-    (element.getAnimations?.() ?? []).filter(finite).forEach(tickWithPage);
+  for (const animation of changing[0]?.ownerDocument.getAnimations?.() ?? []) {
+    const effect = animation.effect as KeyframeEffect | null;
+    if ((onlyNew && looked.has(animation)) || !effect?.target || effect.pseudoElement || !around.has(effect.target)) {
+      continue;
+    }
+    looked.add(animation);
+    if (finite(animation)) {
+      tickWithPage(animation);
+    }
   }
 };
 
