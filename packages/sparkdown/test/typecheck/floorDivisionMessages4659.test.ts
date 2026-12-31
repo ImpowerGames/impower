@@ -2,7 +2,7 @@ import { describe, expect, test, vi } from "vitest";
 import { statementsUnit } from "../../src/compiler/lint/statementsUnit";
 import { LineIndex } from "../../src/compiler/typecheck/bridge/luauLexUtils";
 import { withWrittenDivision } from "../../src/compiler/typecheck/bridge/writtenDivision";
-import { AstExprBinary, AstExprConstantNumber, AstExprConstantString, AstStatExpr, BinaryOp } from "../../src/compiler/typecheck/luau/Ast";
+import { AstExprBinary, AstExprConstantNumber, AstExprConstantString, AstStatExpr, BinaryOp, QuoteStyle } from "../../src/compiler/typecheck/luau/Ast";
 import { Location, Position } from "../../src/compiler/typecheck/luau/Location";
 import { reports, STRICT } from "./typeReports";
 import { compileTyped } from "./compiledTypes";
@@ -59,7 +59,7 @@ describe("in a unit whose lines are counted from its first one, as a definition'
   const span = (line: number, from: number, to: number, toLine = line) => new Location(new Position(line, from), new Position(toLine, to));
 
   const divided = (left: Location, right: Location) =>
-    new AstExprBinary(Location.span(left, right), BinaryOp.FloorDiv, new AstExprConstantString(left, "x"), new AstExprConstantNumber(right, 2));
+    new AstExprBinary(Location.span(left, right), BinaryOp.FloorDiv, new AstExprConstantString(left, "x", QuoteStyle.QuotedSimple), new AstExprConstantNumber(right, 2));
 
   const worded = (text: string, divisions: AstExprBinary[], [startLine, start, endLine, end]: [number, number, number, number]) => {
     const unit = statementsUnit("definitionValue", divisions.map((division) => new AstStatExpr(division.location, division)), []);
