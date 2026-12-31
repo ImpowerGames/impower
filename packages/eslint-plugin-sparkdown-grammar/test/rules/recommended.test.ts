@@ -1,7 +1,9 @@
 import assert from "node:assert/strict";
+import { readFileSync } from "node:fs";
+import { join } from "node:path";
 import { test } from "node:test";
 import type { Linter } from "eslint";
-import plugin from "../../src/index.ts";
+import plugin, { GRAMMAR_SOURCES } from "../../src/index.ts";
 import { lintRules, readGrammarSource } from "../../src/utils/lint-fixture.ts";
 
 const STORY = readGrammarSource("story");
@@ -19,12 +21,11 @@ test("the grammar has no findings beyond the baseline", () => {
 });
 
 test("a new negative lookahead in the grammar is an error", () => {
-  const changed = STORY.replace(
-    /^( {2}CustomComponentName:\n(?: {4}.*\n)*? {4}match: )(.*)$/m,
-    "$1(?!zz)$2",
-  );
-  assert.notEqual(changed, STORY, "fixture rule not found");
-  const messages = lintRules(changed, RECOMMENDED, "story");
+  const file = join(GRAMMAR_SOURCES.topics, "selectors.yaml");
+  const source = readFileSync(file, "utf8");
+  const changed = source.replace(/^( {2}CustomComponentName:\n(?: {4}.*\n)*? {4}match: ')(.*)$/m, "$1(?!zz)$2");
+  assert.notEqual(changed, source, "fixture rule not found");
+  const messages = lintRules(changed, RECOMMENDED, { file });
   assert.deepEqual(
     messages.map((m) => [m.ruleId, m.severity]),
     [["sparkdown-grammar/lookaround-needs-rival-comment", 2]],
@@ -33,13 +34,8 @@ test("a new negative lookahead in the grammar is an error", () => {
 
 test("a rule or variable whose prefix names the other source fails", () => {
   const rule = "sparkdown-grammar/prefix-matches-file";
-  const story = STORY.replace(
-    /^repository:\n/m,
-    "repository:\n  LuauMisplaced:\n    match: x\n",
-  ).replace(/^variables:\n/m, "variables:\n  _LUAU_MISPLACED_: (x)\n");
-  const luau = readGrammarSource("luau")
-    .replace(/^repository:\n/m, "repository:\n  Misplaced:\n    match: x\n")
-    .replace(/^variables:\n/m, "variables:\n  MISPLACED: x\n");
+  const story = `${STORY}variables:\n  _LUAU_MISPLACED_: (x)\nrepository:\n  LuauMisplaced:\n    match: x\n`;
+  const luau = "variables:\n  MISPLACED: x\nrepository:\n  Misplaced:\n    match: x\n";
   const found = (source: string, as: "story" | "luau") =>
     lintRules(source, { [rule]: "error" }, as)
       .filter((m) => m.ruleId === rule)

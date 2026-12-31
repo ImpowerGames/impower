@@ -70,6 +70,7 @@ try {
     ["the filing helper", "node .agents/scripts/filer-worktree.mjs create --owner session --tooling-only"],
     ["the writer allocator", `node .agents/skills/resolve-issue/writer-artifacts.mjs --issue 7 --scratch '${pad}' --writer check --session check`],
     ["the cleanup program after a merge", `node .agents/skills/clean-worktrees/after-merge.mjs start --pr 7 --artifacts '${writer}'`],
+    ["naming a scratch folder for that program", `node .agents/skills/clean-worktrees/after-merge.mjs scratch --pr 7 --artifacts '${writer}' --folder '${pad}/notes'`],
     ["the pickup of what that program left", "node .agents/skills/clean-worktrees/after-merge.mjs resume"],
   ];
   for (const shell of ["bash", "powershell"]) {
