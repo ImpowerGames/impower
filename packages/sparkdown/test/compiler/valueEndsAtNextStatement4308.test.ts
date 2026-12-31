@@ -25,6 +25,12 @@ const CLOSED_VALUES = [
   "...",
   "b :: {}",
   "b :: number?",
+  "b :: Box<number>",
+  "b :: Box<() -> number>",
+  "b :: () -> Box<number>",
+  "b :: number | Box<number>",
+  "b :: Box<Box<Box<Box<number>>>>",
+  "1 + b :: Box<number>",
   "b + (1)",
   "b or g(1)",
   'b .. "x"',
@@ -102,8 +108,9 @@ function returnsAsLuau(bodies: string[], [, write, result]: Place, context: Reco
   expect(output?.trim().split("\n").map((line, i) => `${bodies[i]} | ${line.trim()}`)).toEqual(wanted.map((line, i) => `${bodies[i]} | ${line}`));
 }
 
-const STORES = "store n: any = 0\nstore s: any = 0\nstore b: any = 1\nstore c: any = 1\nstore t: any = { 1, { 1 }, k = 1 }\nfunction g(a: any): any\n  return a\nend\n";
-const STORY_VALUES = ['"x"', "`x`", "[[x]]", "(2)", "{}", "t[1]", "g(1)", "b :: {}", "b :: number?", "b + (1)", "if b then 1 else (2)"];
+const STORES = "type Box<T> = { value: T }\nstore n: any = 0\nstore s: any = 0\nstore b: any = 1\nstore c: any = 1\nstore t: any = { 1, { 1 }, k = 1 }\nfunction g(a: any): any\n  return a\nend\n";
+const STORY_VALUES = ['"x"', "`x`", "[[x]]", "(2)", "{}", "t[1]", "g(1)", "b :: {}", "b :: number?", "b :: Box<number>", "b + (1)", "if b then 1 else (2)"];
+const STORY_OPEN_VALUES = ["2", "b", "if b then 1 else 2", "if b then 1 elseif c then 2 else c"];
 const STORY_STATEMENTS: [string, number][] = [
   ["while n < 2 do n = n + 1 end", 2],
   ["for i = 1, 2 do n = n + 1 end", 2],
@@ -158,8 +165,9 @@ describe("a value ends at the statement written directly after it", () => {
     ["on a story line of statements", "s = "],
     ["on a story line's declaration", "local v = "],
   ])("runs %s", (_, start) => {
-    for (const value of STORY_VALUES) for (const [statement] of STORY_STATEMENTS) for (const space of ["", " "]) {
-      const text = `${STORES}scene start\n  ${start}${value}${space}${statement}\n  Got {n}.\nend\n`;
+    const values = [...STORY_VALUES.flatMap((value) => [value, `${value} `]), ...STORY_OPEN_VALUES.map((value) => `${value} `)];
+    for (const value of values) for (const [statement] of STORY_STATEMENTS) {
+      const text = `${STORES}scene start\n  ${start}${value}${statement}\n  Got {n}.\nend\n`;
       expect(new LuauUnitCompile(text, NOT_SYNTAX_IN_STORY).cold, text).toEqual([]);
     }
   });
@@ -167,7 +175,7 @@ describe("a value ends at the statement written directly after it", () => {
   test("gives story lines the result of the spaced spelling", (context) => {
     const lines = STORY_STATEMENTS.flatMap(([statement, n], i) =>
       ["& s = ", "& local v = ", "s = ", "local v = "].flatMap((start, j) =>
-        ["", " "].map((space) => ({ line: `${start}${STORY_VALUES[(i + j * 3) % STORY_VALUES.length]}${space}${statement}`, n })),
+        [`${STORY_VALUES[(i + j * 3) % STORY_VALUES.length]}`, `${STORY_VALUES[(i + j * 3) % STORY_VALUES.length]} `, `${STORY_OPEN_VALUES[(i + j) % STORY_OPEN_VALUES.length]} `].map((value) => ({ line: `${start}${value}${statement}`, n })),
       ),
     );
     const source = `${STORES}scene start\n  -> run0\nend\n${lines
@@ -182,7 +190,7 @@ describe("a value ends at the statement written directly after it", () => {
     const source = `${STORES}scene start\n  & s = 5 n = 7; b = 9 c += 1\n  & g(1) s = s + 1 n = n + 1\n  Got {s} {n} {b} {c}.\nend\n`;
     expect(play(source, context)).toEqual({ errors: [], output: "Got 6 8 9 2.\n" });
     const twice = new LuauUnitCompile(`${STORES}scene start\n  & s = 5 = 7\nend\n`, NOT_SYNTAX_IN_STORY);
-    expect(twice.cold.map((report) => report.text)).toEqual(["10:10 Expected identifier when parsing expression, got '='"]);
+    expect(twice.cold.map((report) => report.text)).toEqual(["11:10 Expected identifier when parsing expression, got '='"]);
   });
 });
 
@@ -288,7 +296,7 @@ describe("an `else` or `elseif` after an `if` expression's else value", () => {
 
 describe("what stays as it is", () => {
   test("an operator that waits for its operand, and a word that is a name", () => {
-    for (const line of ["local s = b >c", "local s = b <c", "if b >c then n = 1 end", "s = b + c n = 1", "type = 2", "s = type(b)", "s = b type = 2", "s = type b = 1", "s = --[[c]]b", "s = t[1]--[[c]].k", "local s, --[[c]]r = 1, 2"]) {
+    for (const line of ["local s = b >c", "local s = b <c", "if b >c then n = 1 end", "s = b + c n = 1", "s = b < c >n", "s = b :: number > c n = 1", "s = b :: Box<number> >n", "type = 2", "s = type(b)", "s = b type = 2", "s = type b = 1", "s = --[[c]]b", "s = t[1]--[[c]].k", "local s, --[[c]]r = 1, 2"]) {
       expect(extentProblems(line), line).toEqual([]);
     }
   });

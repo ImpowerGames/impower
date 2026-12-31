@@ -139,9 +139,11 @@ function statementParts(
 ): SyntaxNode[][] {
   const lists: SyntaxNode[][] = [[]];
   for (const part of parts) {
-    const text = ctx.read(part.from, part.to);
-    const start = part.from + text.length - text.trimStart().length;
-    if (statementStarts.has(start) && lists.at(-1)!.length > 0) lists.push([]);
+    if (!isInsignificant(part.name)) {
+      const text = ctx.read(part.from, part.to);
+      const start = part.from + text.length - text.trimStart().length;
+      if (statementStarts.has(start) && lists.at(-1)!.length > 0) lists.push([]);
+    }
     lists.at(-1)!.push(part);
   }
   return lists;
