@@ -111,7 +111,7 @@ const yieldSchemeVariants = (
   }
 };
 
-export const inheritDefaults = (base: any, override: any, styled = false): any => {
+export const inheritDefaults = (base: any, override: any, styled = false, ofStyle = styled): any => {
   if (!isStructMap(base) || !isStructMap(override)) {
     return override;
   }
@@ -144,7 +144,7 @@ export const inheritDefaults = (base: any, override: any, styled = false): any =
     const bv = inherited !== null ? base[inherited] : undefined;
     if (isStructMap(bv) && isStructMap(v)) {
       delete result[k];
-      setStructField(result, k, mergedBlock(bv, v, () => inheritDefaults(bv, v, styled)));
+      setStructField(result, k, mergedBlock(bv, v, () => inheritDefaults(bv, v, styled, ofStyle), ofStyle));
     } else {
       setStructField(result, k, v);
     }

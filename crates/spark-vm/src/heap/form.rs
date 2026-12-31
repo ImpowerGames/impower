@@ -381,10 +381,24 @@ impl Heap {
         (!self.only_names_definition(record)).then_some(record)
     }
 
-    /// Whether `table` holds a `$type` and a `$name`, or one of them, and nothing else.
+    /// Whether `table` holds a `$type` and a `$name`, or one of them, and nothing else. A table with a metatable, such as a block, only holds copies of them.
     fn only_names_definition(&self, table: TableId) -> bool {
         let entries = self.own_entries(table);
-        !entries.is_empty() && entries.iter().all(|(key, _)| self.is_name_field(*key))
+        self.table(table).and_then(Table::metatable).is_none()
+            && !entries.is_empty()
+            && entries.iter().all(|(key, _)| self.is_name_field(*key))
+    }
+
+    /// Whether `table` only names a picture with options, such as `mia:face.sad`. That is no definition, so it has no fields to join another table to.
+    fn names_look(&self, table: TableId) -> bool {
+        self.only_names_definition(table)
+            && self.own_entries(table).iter().any(|(key, value)| {
+                let (Value::String(key), Value::String(name)) = (*key, *value) else {
+                    return false;
+                };
+                let name = self.string(name).unwrap_or_default();
+                self.string(key) == Some(NAME_FIELD) && name.contains(&b':')
+            })
     }
 
     /// Whether `key` is `$type` or `$name`.
@@ -395,12 +409,13 @@ impl Heap {
         matches!(self.string(key), Some(KIND_FIELD | NAME_FIELD))
     }
 
-    /// The table that `value` is where another can be joined into it: a record, a kind, a definition or a block.
+    /// The table that `value` is where another can be joined into it: a record, a kind, a definition or a block, but not the name of a picture with options.
     pub(crate) fn as_mergeable(&self, value: Value) -> Option<TableId> {
         let Value::Table(table) = value else {
             return None;
         };
-        let joins = self.defined(table).is_some() || !self.is_list(table) || self.is_block(table);
+        let is_record = !self.is_list(table) && !self.names_look(table);
+        let joins = self.defined(table).is_some() || is_record || self.is_block(table);
         joins.then_some(table)
     }
 

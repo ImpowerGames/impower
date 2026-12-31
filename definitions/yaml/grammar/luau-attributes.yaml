@@ -711,7 +711,7 @@ repository:
   LuauSparklePictureSurplus:
     tag: invalid
     name: invalid.illegal.picture-reference.sd
-    match: \S+
+    match: .+
 
   LuauSparklePropValue:
     patterns: [

@@ -31,13 +31,13 @@ function isPlainMap(value: unknown): value is Record<string, unknown> {
   return value != null && typeof value === "object" && !Array.isArray(value);
 }
 
-export function deepMerge(base: Record<string, unknown>, override: Record<string, unknown>): Record<string, unknown> {
+export function deepMerge(base: Record<string, unknown>, override: Record<string, unknown>, styled = false): Record<string, unknown> {
   const result: Record<string, unknown> = { ...base };
   for (const [k, v] of Object.entries(override)) {
     const bv = Object.hasOwn(base, k) ? base[k] : undefined;
     if (isPlainMap(bv) && isPlainMap(v)) {
       delete result[k];
-      setField(result, k, mergedBlock(bv, v, () => deepMerge(bv, v)));
+      setField(result, k, mergedBlock(bv, v, () => deepMerge(bv, v, styled), styled));
     } else {
       setField(result, k, v);
     }
@@ -76,20 +76,20 @@ export function levelProps(level: ValueMap): Record<string, unknown> {
   return out;
 }
 
-export function convertLevels(levels: Define["levels"], ownFields?: ReadonlySet<string>): Record<string, unknown> {
+export function convertLevels(levels: Define["levels"], ownFields?: ReadonlySet<string>, styled = false): Record<string, unknown> {
   let merged: Record<string, unknown> = {};
   for (let i = levels.length - 1; i >= 0; i -= 1) {
     const props = levelProps(levels[i]!);
     if (i > 0) {
       for (const field of ownFields ?? []) delete props[field];
     }
-    merged = deepMerge(merged, props);
+    merged = deepMerge(merged, props, styled);
   }
   return merged;
 }
 
 export function convertDefine(define: Define, ownFields?: ReadonlySet<string>): Record<string, unknown> {
-  const merged = convertLevels(define.levels, ownFields);
+  const merged = convertLevels(define.levels, ownFields, define.type === "style");
   merged["$type"] = define.type ?? "";
   merged["$name"] = define.name;
   return merged;

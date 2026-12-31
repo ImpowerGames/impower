@@ -42,8 +42,13 @@ export const isRecordTable = (value: unknown): value is ObjectValue =>
 
 export const isJoinedTable = (value: unknown): value is ObjectValue => isRecordTable(value) && !onlyNamesDefinition(value);
 
+const namesLook = (table: ObjectValue): boolean => {
+  const name = table.value!.get("$name");
+  return onlyNamesDefinition(table) && name instanceof StringValue && name.value!.includes(":");
+};
+
 export const isMergeable = (value: unknown): value is ObjectValue =>
-  isRecordTable(value) || isDefineTable(value) || isBlock(value);
+  (isRecordTable(value) && !namesLook(value)) || isDefineTable(value) || isBlock(value);
 
 export interface BlockPlace {
   readonly holder: ObjectValue;

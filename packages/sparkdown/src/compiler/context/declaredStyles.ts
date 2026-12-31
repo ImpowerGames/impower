@@ -45,7 +45,7 @@ export function declaredStylesOf(defines: readonly Define[]): DeclaredStyles | u
     if (isKind && Object.keys(plainFields(fields)).length === 0) continue;
     setStructField(declared, name, {
       own: isKind ? { ...fields, $type: STYLE, $name: KIND_DEFAULTS } : fields,
-      inherited: convertLevels(above),
+      inherited: convertLevels(above, undefined, true),
     });
   }
   return Object.keys(declared).length > 0 ? declared : undefined;
@@ -91,7 +91,7 @@ function laidOver(lower: Struct, upper: Struct): Struct {
   const beneath = Object.entries(withoutSpellingsOf(lower, upper)).filter(([key]) => !Object.hasOwn(upper, key));
   const above = Object.entries(upper).map(([key, field]): [string, unknown] => {
     const [block, under] = [blockIn(upper, key), blockIn(lower, key)];
-    return [key, block && under ? mergedBlock(under, block, () => laidOver(under, block)) : field];
+    return [key, block && under ? mergedBlock(under, block, () => laidOver(under, block), true) : field];
   });
   const laid = [...beneath, ...above];
   const fields: Struct = {};
@@ -115,8 +115,8 @@ export function mergedStyles({ styles, styleOrigins: { builtin, authored } }: Co
   return withDeclared(styles, declared, (name, style) => {
     const fields = blockIn(styles, name) ?? {};
     if (name === KIND_DEFAULTS) return layered(style, fields);
-    const written = deepMerge(blockIn(builtin, name) ?? {}, blockIn(authored, name) ?? {});
-    const inherited = deepMerge(withoutReplacedBlocks(compiledKind, kind, style), style.inherited);
+    const written = deepMerge(blockIn(builtin, name) ?? {}, blockIn(authored, name) ?? {}, true);
+    const inherited = deepMerge(withoutReplacedBlocks(compiledKind, kind, style), style.inherited, true);
     return layered({ ...style, inherited }, without(fields, without(compiledKind, written)));
   });
 }

@@ -4,6 +4,7 @@ import { getContextEntry, ResolvedContextValue, setContextEntry } from "../synta
 import { isConfigDefineKind, isTreeEntry } from "../syntax/defineSyntax";
 import type { ClearedKeys, DefinitionAmendment } from "../types/definitionTypes";
 import { inheritDefaults, isStructMap, withoutCleared } from "../syntax/inheritDefaults";
+import { namesLook } from "../types/mergedBlock";
 
 type Struct = Record<string, unknown>;
 type Definitions = { [type: string]: { [name: string]: any } };
@@ -81,7 +82,7 @@ function withHeldNils(merged: Struct, before: Struct, cleared: ClearedKeys): Str
   for (const [key, inner] of Object.entries(cleared)) {
     const held = Object.hasOwn(before, key) ? before[key] : undefined;
     const value = Object.hasOwn(kept, key) ? kept[key] : undefined;
-    if (inner === true || !isStructMap(held) || !isStructMap(value)) continue;
+    if (inner === true || !isStructMap(held) || namesLook(held) || !isStructMap(value)) continue;
     const name = held["$name"] === undefined ? null : hiddenFields(held);
     setStructField(kept, key, name ? { ...name, ...inheritDefaults(value, nilsIn(inner)) } : withHeldNils(value, held, inner));
   }

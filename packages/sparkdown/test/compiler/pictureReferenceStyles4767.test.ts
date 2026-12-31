@@ -144,6 +144,7 @@ describe("an inline prop takes a picture reference (I-4767)", () => {
     ["image.ui_box:action.", ".", coded("unfinished-picture-option", { mark: "." })],
     ["image.ui_box::shape.action", ":", coded("unfinished-picture-option", { mark: ":" })],
     ["image.ui_box:shape.action-extra", "-extra", coded("unread-picture-text", { text: "-extra" })],
+    ["image.ui_box[[a b]]", "[[a b]]", coded("unread-picture-text", { text: "[[a b]]" })],
   ])("a mistyped `%s` is reported where it goes wrong, on a picture and on a background", (value, written, message) => {
     for (const property of PICTURE_PROPS) {
       const found = reportsOf(inLayout(`badge #${property}=${value} { image }`));
@@ -176,11 +177,13 @@ const named = (value: unknown): unknown => {
 
 const heldBy = (program: ReturnType<typeof compile>) => new ChunkStore().runtimeDefines(program.chunks!);
 
-const boxOf = (text: string) => {
+const boxesIn = (text: string) => {
   const program = compile(text + SCENE);
   const playing = mergedStyles(compiledStylesOf(program), declaredStylesOf(heldBy(program)) ?? {});
-  return [program.context?.["style"]?.["box"], playing["box"]].map((style) => JSON.stringify(named(style)));
+  return [program.context?.["style"]?.["box"], playing["box"]];
 };
+
+const boxOf = (text: string) => boxesIn(text).map((style) => JSON.stringify(named(style)));
 
 const bothHold = (style: object) => [JSON.stringify(style), JSON.stringify(style)];
 
@@ -346,5 +349,58 @@ describe("an override with a reference replaces what the field held in the runni
   test("a table that a scene puts over the picture a block gave stays whole", () => {
     const { held } = played("{ x = 1 }", "a = image.ui_box:shape.action", "{ x = 1 }");
     expect(held[0]).toMatchObject({ slot: { a: { x: 1 } } });
+  });
+});
+
+describe("a table over a picture with options replaces it, as it replaces a text (I-4767)", () => {
+  const LOOK = "image.ui_box:shape.action";
+  const kind = (value: string) => lines("define look {", `  a: any = ${value}`, "}");
+  const base = lines("define look.base {", `  a = ${LOOK}`, "}");
+  const hold = (slot: string) => lines("define hold {", `  store slot: any = ${slot}`, "}");
+  const given = (head: string, ...rows: string[]) => lines(`${head} {`, ...rows, "}");
+  const routes: [string, (table: string) => string, string[]][] = [
+    ["an override of the definition", (table) => kind(LOOK) + base + given("override look.base", `  a = ${table}`), ["look", "base", "a"]],
+    ["an override of the kind", (table) => kind(LOOK) + given("override look", `  a = ${table}`), ["look", "$default", "a"]],
+    ["a definition of the kind", (table) => kind(LOOK) + given("define look.base", `  a = ${table}`), ["look", "base", "a"]],
+    ["a definition that inherits", (table) => kind("7") + base + given("define look.sub as base", `  a = ${table}`), ["look", "sub", "a"]],
+    [
+      "an override of a block",
+      (table) => hold("{ n = 1 }") + given("define hold.it", `  slot { a = ${LOOK} }`) + given("override hold.it", `  slot { a = ${table} }`),
+      ["hold", "it", "slot", "a"],
+    ],
+    [
+      "a definition that holds another",
+      (table) => kind(LOOK) + base + hold("look.base") + given("define hold.it", `  slot { a = ${table} }`),
+      ["hold", "it", "slot", "a"],
+    ],
+  ];
+
+  test.each(routes)("%s", (_, write, path) => {
+    for (const [table, expected] of [["{ y = 2 }", { y: 2 }], ["{}", {}]] as const) {
+      const program = compile(write(table) + SCENE);
+      expect(program.diagnostics?.[uri] ?? []).toEqual([]);
+      for (const tables of [program.context, buildDefinesContext(heldBy(program))]) {
+        expect(path.reduce<any>((held, key) => held[key], tables)).toEqual(expected);
+      }
+    }
+  });
+
+  test("a table that only clears a field leaves nothing of the picture", () => {
+    const program = compile(kind("7") + base + given("override look.base", "  a = { x = nil }") + SCENE);
+    expect(program.diagnostics?.[uri] ?? []).toEqual([]);
+    expect(program.context?.["look"]?.["base"].a).toEqual({});
+  });
+});
+
+describe("a nested block over a style's picture replaces it, as it replaces a quoted name (I-4767)", () => {
+  const FRAMED = lines("define image.framed {", '  src = "framed.png"', "}");
+  const block = lines("define style.box {", "  image {", '    color = "red"', "  }", "}");
+
+  test.each(['"paper"', "image.paper", "image.framed", "image.ui_box:shape.action"])("`%s`", (picture) => {
+    const own = lines("define style.box {", `  image = ${picture}`, "}");
+    const kind = lines("override style {", `  image = ${picture}`, "}");
+    for (const text of [own + block.replace("define", "override"), kind + block]) {
+      expect(boxesIn(FRAMED + text).map((box) => box.image)).toEqual([{ color: "red" }, { color: "red" }]);
+    }
   });
 });

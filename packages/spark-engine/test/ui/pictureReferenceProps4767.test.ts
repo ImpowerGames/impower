@@ -34,6 +34,12 @@ override look.base {
 define look.plain {
   art = image.framed
 }
+define look.bare {
+  art = image.ui_box:shape.action
+}
+override look.bare {
+  art = { width = 2 }
+}
 define card {
   face: any = look.plain
 }
@@ -140,6 +146,11 @@ describe("a picture given to an inline prop is drawn (I-4767)", () => {
   test("a live value draws the picture an override gave it, not the one it held", async () => {
     const h = await open("panel #background_image={look.base.art}");
     expect(styleSent(h, "panel", "background_image").map(layersDrawn)).toEqual([["shape.action"]]);
+  });
+
+  test("a live value draws nothing of a look that a table replaced", async () => {
+    const h = await open("panel #background_image={look.bare.art}");
+    expect(styleSent(h, "panel", "background_image").map(layersDrawn)).toEqual([[]]);
   });
 
   test("a live value draws the picture an override gave a definition that another holds", async () => {

@@ -717,7 +717,7 @@ export class IncrementalContextBuilder {
       for (const [name, struct] of Object.entries(structs)) {
         if (name.startsWith("$") || !isStructMap(struct)) continue;
         structs[name] = run.value(`default:${type}/${name}`, `${type}/${name}`, [defaultStruct, struct], () =>
-          inheritDefaults(defaultStruct, struct),
+          inheritDefaults(defaultStruct, struct, false, type === "style"),
         );
       }
     }

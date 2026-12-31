@@ -362,6 +362,30 @@ mod define {
     }
 
     #[test]
+    fn a_table_replaces_the_name_of_a_picture_with_options_and_changes_a_plain_picture() {
+        let picture = |name| Table(vec![("$type", Text("image")), ("$name", Text(name))]);
+        let held = [("look", picture("mia:sad")), ("face", picture("mia"))];
+        let luck = || Table(vec![("luck", Number(5))]);
+        let vm = vm(
+            vec![
+                define("hero", "", "", &held),
+                define("bob", "hero", "", &held),
+                amend("bob", "hero", &[("look", luck()), ("face", luck())]),
+                define("ann", "hero", "", &[("look", luck()), ("face", luck())]),
+            ],
+            vec![],
+        );
+
+        let (bob, ann) = (levels(&vm, "bob"), levels(&vm, "ann"));
+        let luck = map(&[("luck", number(5))]);
+        assert_eq!(at(&bob[0], &["look"]), luck);
+        assert_eq!(at(&bob[0], &["face", "$name"]), text("mia"));
+        assert_eq!(at(&ann[0], &["look"]), luck);
+        let mia = map(&[("$type", text("image")), ("$name", text("mia"))]);
+        assert_eq!(ann[1], map(&[("face", mia)]));
+    }
+
+    #[test]
     fn an_override_with_the_name_of_a_picture_replaces_a_field_of_a_held_definition() {
         let picture = Table(vec![("$type", Text("image")), ("$name", Text("paper"))]);
         let mut code = read(&["hero", "bob", "tool"]);

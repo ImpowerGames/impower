@@ -97,7 +97,8 @@ export const definitionOf = (table: ObjectValue): ObjectValue | null =>
 
 export type FieldPath = readonly string[];
 
-export const onlyNamesDefinition = ({ value }: ObjectValue): boolean =>
+export const onlyNamesDefinition = ({ value, metatable }: ObjectValue): boolean =>
+  !metatable &&
   value!.size > 0 && [...value!.keys()].every((key) => key === "$type" || key === "$name");
 
 export const changesWithin = (change: AbstractValue | undefined): ObjectValue | null => {

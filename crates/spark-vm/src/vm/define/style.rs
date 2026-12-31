@@ -115,19 +115,13 @@ fn joined(heap: &Heap, base: &Properties, given: &Properties) -> Properties {
     result
 }
 
-/// The block that `own` makes over `above`. One that names a definition replaces what is there.
+/// The block that `own` makes over `above`. One that names a definition is a value, so it replaces what is there, and a block replaces it.
 fn joined_block(heap: &Heap, above: &Properties, own: &Properties) -> Properties {
-    if names_definition(heap, own) {
-        return own.clone();
+    if names_definition(heap, own) || names_definition(heap, above) {
+        own.clone()
+    } else {
+        joined(heap, above, own)
     }
-    let names = above
-        .iter()
-        .filter(|(key, _)| NAMES.contains(&bytes(heap, *key)));
-    let mut block: Properties = names.cloned().collect();
-    for (key, value) in joined(heap, above, own) {
-        place(&mut block, key, value);
-    }
-    block
 }
 
 /// Writes the property that `others` spell another way as `key`, in the place of the first of them.
@@ -487,6 +481,21 @@ mod tests {
         let style = joined(&heap, &base, &given);
 
         let expected = [&b"text-color"[..], b"textColor", b"@theme(dark)", b"gap"];
+        assert_eq!(names(&heap, &style), expected.map(<[u8]>::to_vec));
+    }
+
+    #[test]
+    fn a_block_over_the_name_of_a_picture_replaces_it() {
+        let mut heap = Heap::new();
+        let mut base = valued(&mut heap, &["image"], 0.0);
+        let picture = valued(&mut heap, &["$type", "$name"], 10.0);
+        base[0].1 = Property::Block(picture);
+        let block = valued(&mut heap, &["color"], 20.0);
+        let given = [(base[0].0, Property::Block(block))].to_vec();
+
+        let style = joined(&heap, &base, &given);
+
+        let expected = [&b"image"[..], b"color"];
         assert_eq!(names(&heap, &style), expected.map(<[u8]>::to_vec));
     }
 
