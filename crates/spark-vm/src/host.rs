@@ -16,6 +16,15 @@ pub enum LogLevel {
     Info,
 }
 
+/// What a script asks of the player's console.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Console {
+    /// To open, which `debug.console.open` asks.
+    Open,
+    /// To close, which `debug.console.close` asks.
+    Closed,
+}
+
 /// What a VM asks of, and tells, its environment.
 pub trait Host {
     /// Takes a line the script printed.
@@ -37,6 +46,9 @@ pub trait Host {
 
     /// Seconds east of UTC in effect at `unix_time`, for `os.date` in local time.
     fn local_offset(&mut self, unix_time: f64) -> i32;
+
+    /// Hears that the script asks for the player's console to be as `console` says. The host decides whether to act on it.
+    fn toggle_console(&mut self, console: Console);
 
     /// Hears that the VM is still running.
     ///

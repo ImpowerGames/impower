@@ -1,7 +1,10 @@
+a-function-statement-assigns-the-method-s-local
+a-function-statement-assigns-the-method-s-parameter
 a-local-of-the-same-function-is-assigned-in-place
 a-name-no-enclosing-function-declares-is-reachable-after-its-bl-bad9dfa9
 a-variadic-definition-assigns-the-enclosing-local
 assigns-a-local-defined-two-functions-up
 assigns-a-parameter-of-the-enclosing-function
 assigns-the-enclosing-local
+reads-and-writes-the-method-s-local
 the-defining-function-and-other-closures-see-the-new-value

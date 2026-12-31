@@ -1,5 +1,6 @@
 a-builtin
 after-a-const
+after-a-define
 after-a-function
 after-a-scene
 after-a-store

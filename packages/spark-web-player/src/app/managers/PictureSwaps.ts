@@ -14,6 +14,7 @@ export interface PictureSteps {
 export interface PictureSwapsHost {
   pictures(layer: HTMLElement): readonly Element[];
   bending(): readonly Element[];
+  drawing(): readonly Element[];
   gated(): boolean;
 }
 
@@ -45,10 +46,18 @@ const meetsNothing = (animation: Animation, leaves: boolean): boolean => {
   return opacity !== undefined && Number(opacity) === 0;
 };
 
+const shows = (element: Element): boolean =>
+  element.checkVisibility?.({ opacityProperty: true, visibilityProperty: true }) ||
+  (element.ownerDocument.defaultView?.getComputedStyle(element).display === "contents" && Array.from(element.children).some(shows));
+
 export class PictureSwaps {
   protected _waiting = new Map<Element, Set<Animation>>();
 
   protected _changed = new Set<Element>();
+
+  protected _handed = new Set<Element>();
+
+  protected _placed = new Set<Element>();
 
   constructor(protected readonly _host: PictureSwapsHost) {}
 
@@ -94,20 +103,64 @@ export class PictureSwaps {
     }
   }
 
+  placing(element: Element, parent: Element): void {
+    if (element.parentElement !== parent) {
+      this._placed.add(element);
+    }
+  }
+
+  revealed(elements: Iterable<Element>): void {
+    for (const element of elements) {
+      this._placed.add(element);
+    }
+  }
+
+  removed(element: Element): void {
+    this._placed.delete(element);
+    const parent = element.parentElement;
+    const handled = this._host.gated() ? this._changed : this._handed;
+    if (parent && !handled.has(parent) && shows(element)) {
+      this.swapNow(parent);
+      handled.add(parent);
+    }
+  }
+
+  frame(): void {
+    this._handed.clear();
+    tickAround([...this.changing(), ...this.arrivedIn()], true);
+    if (!this._host.gated()) {
+      this._placed.clear();
+    }
+  }
+
   changing(): Element[] {
     const layers = new Set([...this._changed, ...this._waiting.keys()]);
-    return [...this._host.bending(), ...[...layers].filter((layer) => layer.isConnected).flatMap((layer) => this.around(layer))];
+    return [...this._host.bending(), ...this._host.drawing(), ...[...layers].filter((layer) => layer.isConnected).flatMap((layer) => this.around(layer))];
   }
 
   starting(): Element[] {
-    const changing = this.changing();
+    const changing = [...this.changing(), ...this.arrivedIn()];
     this._changed.clear();
+    this._placed.clear();
     return changing;
   }
 
   clear(): void {
+    this._handed.clear();
+    this._placed.clear();
     this._waiting.clear();
     this._changed.clear();
+  }
+
+  protected arrivedIn(): Element[] {
+    const parents = new Set<Element>();
+    for (const element of this._placed) {
+      const parent = element.parentElement;
+      if (parent?.isConnected && !parents.has(parent) && !this._placed.has(parent) && shows(element)) {
+        parents.add(parent);
+      }
+    }
+    return [...parents];
   }
 
   protected swapNow(layer: Element): void {

@@ -32,14 +32,17 @@ a-comment-over-two-lines-on-a-line-between-two-lines
 a-cue-after-a-comment
 a-cue-after-a-comment-after-an-arm-s
 a-cue-after-the-of-a-match-arm
+a-cue-after-the-of-a-plural-arm
 a-cue-and-its-text-after-a-comment
 a-cue-and-its-text-after-a-comment-after-an-arm-s
 a-cue-and-its-text-after-the-of-a-match-arm
+a-cue-and-its-text-after-the-of-a-plural-arm
 a-cue-with-its-text-on-the-same-line-after-dialogue
 a-cue-without-lines-after-a-comment
 a-cue-without-lines-after-a-comment-after-an-arm-s
 a-cue-without-lines-after-an-arm-s
 a-cue-without-lines-after-the-of-a-match-arm
+a-cue-without-lines-after-the-of-a-plural-arm
 a-cue-without-lines-before-an-if-and-a-cue-with-lines
 a-cue-without-lines-but-a-comment
 a-cue-without-lines-but-a-comment-and-a-comment

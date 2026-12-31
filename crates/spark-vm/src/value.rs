@@ -79,6 +79,15 @@ impl Value {
             self
         }
     }
+
+    /// The table that the value is, or `None` for a value of any other kind.
+    pub(crate) const fn as_table(self) -> Option<TableId> {
+        if let Self::Table(table) = self {
+            Some(table)
+        } else {
+            None
+        }
+    }
 }
 
 /// A symbol of a program, which is what one chunk names something another defines by: a function, a scene, a branch or a label.

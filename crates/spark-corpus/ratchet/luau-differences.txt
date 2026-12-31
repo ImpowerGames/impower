@@ -50,7 +50,14 @@ an-error-in-a-string-gsub-replacement-reaches-pcall-unchanged
 an-error-in-a-table-sort-comparator-reaches-pcall-unchanged
 an-error-the-vm-raises-starts-with-its-position
 an-index-of-a-library-constant-names-the-constant-s-type
+bit-32-lrotate-raises-luau-s-error
+bit-32-rrotate-raises-luau-s-error
 clearing-the-globals-table-clears-each-global
+concat-called-on-a-table-joins-its-strings
+concat-called-on-a-table-with-a-function-element-raises-an-error
+debug-info-gives-the-function-running-at-level-1
+debug-info-gives-the-function-running-at-level-2
+debug-info-raises-luau-s-error
 error-at-level-0-and-level-1-raise-different-messages
 error-at-level-0-raises-a-number-as-a-number
 error-at-level-0-raises-the-bare-message
@@ -100,6 +107,7 @@ table-sort-on-a-number-and-a-string-names-both-types-in-order
 table-sort-on-two-tables-names-the-operator-and-both-types
 table-sort-refuses-a-function-that-gives-the-list-a-new-key
 table-sort-refuses-a-function-that-puts-every-value-before-every-other
+the-count-namespace-read-as-a-value-is-a-table
 the-globals-table-begins-with-a-read-only-metatable-that-leads-1dc707dc
 the-globals-table-equals-itself
 the-globals-table-gives-a-library-and-holds-none-of-it
@@ -108,6 +116,8 @@ the-globals-table-holds-itself-under-its-own-name
 the-globals-table-is-rawequal-to-itself
 the-length-operator-counts-a-string-s-bytes
 tostring-writes-the-exponent-of-a-very-small-number-with-two-digits
+utf-8-char-x-raises-luau-s-error
+utf-8-offset-x-y-raises-luau-s-error
 x-find-nil-raises-luau-s-error
 x-find-raises-luau-s-error
 x-gsub-a-raises-luau-s-error
