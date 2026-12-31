@@ -1,8 +1,10 @@
 import { describe, expect, test } from "vitest";
 import grammar from "../../language/sparkdown.language-grammar.json";
 import { SparkdownCompiler } from "../../src/compiler/SparkdownCompiler";
+import { buildDefinesContext, compiledStylesOf, declaredStylesOf, mergedStyles } from "../../src/compiler/context";
 import { collectStylePictures } from "../../src/compiler/syntax";
 import type { File } from "../../src/compiler/types/programTypes";
+import { ChunkStore } from "../../src/program/ChunkStore";
 import { coded, reportText } from "../reportText";
 import { treeScopes, vscodeScopes } from "../textmate-conformance/engineScopes";
 
@@ -160,5 +162,105 @@ describe("an inline prop takes a picture reference (I-4767)", () => {
   test("a bound `#image` stays refused", () => {
     const text = inLayout("badge #image={image.mia:face.sad} { image }");
     expect(reportsOf(text).map(({ message }) => message)).toEqual([coded("bound-image-prop")]);
+  });
+});
+
+const named = (value: unknown): unknown => {
+  if (value === null || typeof value !== "object") return value;
+  if ("$name" in value && Object.keys(value).length === 2) return value.$name;
+  return Object.fromEntries(Object.entries(value).filter(([key]) => !key.startsWith("$")).map(([key, field]) => [key, named(field)]));
+};
+
+const heldBy = (program: ReturnType<typeof compile>) => new ChunkStore().runtimeDefines(program.chunks!);
+
+const boxOf = (text: string) => {
+  const program = compile(text + SCENE);
+  const playing = mergedStyles(compiledStylesOf(program), declaredStylesOf(heldBy(program)) ?? {});
+  return [program.context?.["style"]?.["box"], playing["box"]].map((style) => JSON.stringify(named(style)));
+};
+
+const bothHold = (style: object) => [JSON.stringify(style), JSON.stringify(style)];
+
+describe("a reference replaces an inherited picture as a quoted name does (I-4767)", () => {
+  const spellings: [string, (name: string) => string][] = [
+    ["a quoted name", (name) => `"${name}"`],
+    ["a reference", (name) => `image.${name}`],
+  ];
+  const pictures = ["paper", "ui_box:shape.dialogue"];
+  const cases = spellings.flatMap(([spelling, write]) => pictures.map((picture) => ({ spelling, write, picture })));
+
+  const themed = (property: string, day: string, night: string) =>
+    lines("define style.box {", `  ${property} = ${day}`, "  (@theme(dark)) {", `    ${property} = ${night}`, "  }", "}");
+
+  const override = (...rows: string[]) => lines("override style.box {", ...rows, "}");
+
+  test.each(cases)("$spelling, $picture, drops the dark picture it overrides", ({ write, picture }) => {
+    for (const property of ["image", "background_image"]) {
+      const base = themed(property, write("ui_box"), write("ui_box:shape.action"));
+      expect(boxOf(base + override(`  ${property} = ${write(picture)}`))).toEqual(bothHold({ [property]: picture }));
+    }
+  });
+
+  test.each(cases)("$spelling, $picture, drops it inside a nested block", ({ write, picture }) => {
+    const base = lines(
+      "define style.box {",
+      "  (>> part) {",
+      `    image = ${write("ui_box")}`,
+      "    (@theme(dark)) {",
+      `      image = ${write("ui_box:shape.action")}`,
+      "    }",
+      "  }",
+      "}",
+    );
+    expect(boxOf(base + override("  (>> part) {", `    image = ${write(picture)}`, "  }"))).toEqual(bothHold({ ">> part": { image: picture } }));
+  });
+
+  test.each(cases)("$spelling, $picture, drops a dark picture a variable gave", ({ write, picture }) => {
+    const base = 'store night = "ui_box:shape.action"\n' + themed("image", write("ui_box"), "night");
+    expect(boxOf(base + override(`  image = ${write(picture)}`))).toEqual(bothHold({ image: picture }));
+  });
+
+  test.each(cases)("$spelling, $picture, keeps the dark picture the override writes", ({ write, picture }) => {
+    const base = themed("image", write("ui_box"), write("ui_box:shape.action"));
+    const rows = [`  image = ${write("paper")}`, "  (@theme(dark)) {", `    image = ${write(picture)}`, "  }"];
+    expect(boxOf(base + override(...rows))).toEqual(bothHold({ image: "paper", "@theme(dark)": { image: picture } }));
+  });
+
+  test.each(cases)("$spelling, $picture, keeps the property's place in the style", ({ write, picture }) => {
+    const base = lines("define style.box {", `  background_image = ${write("ui_box")}`, '  background = "none"', "}");
+    expect(boxOf(base + override(`  background_image = ${write(picture)}`))).toEqual(bothHold({ background_image: picture, background: "none" }));
+  });
+
+  test("an overridden layer keeps its place among the layers", () => {
+    const assets = (...rows: string[]) => ["  assets {", ...rows, "  }", "}"];
+    const text =
+      lines("define layeredimage.duo {", ...assets("    back = image.ui_box", "    front = image.paper")) +
+      lines("override layeredimage.duo {", ...assets("    back = image.mia")) +
+      SCENE;
+    const program = compile(text);
+    const playing = buildDefinesContext(heldBy(program));
+    for (const tables of [program.context, playing]) {
+      expect(JSON.stringify(named(tables?.["layeredimage"]?.["duo"]?.["assets"]))).toBe('{"back":"mia","front":"paper"}');
+    }
+  });
+
+  test("an edit from one spelling to another compiles as a fresh compile does", () => {
+    const scripts = ['"ui_box"', "image.ui_box:shape.action", "image.paper", '"ui_box:shape.action"', "image.ui_box"].map(
+      (value) => themed("image", "image.ui_box", "image.ui_box:shape.action") + override(`  image = ${value}`) + inLayout(`image #image=${value.replaceAll('"', "")}`),
+    );
+    const compiler = new SparkdownCompiler();
+    const script = { uri, type: "script", name: "main", ext: "sd", languageId: "sparkdown" };
+    compiler.configure({ files: [{ ...script, version: 1, text: scripts[0]! }, ...FILES] });
+    compiler.compile({ textDocument: { uri } });
+    scripts.slice(1).forEach((text, i) => {
+      const before = scripts[i]!.split("\n");
+      const range = { start: { line: 0, character: 0 }, end: { line: before.length - 1, character: before.at(-1)!.length } };
+      compiler.updateDocument({ textDocument: { uri, version: i + 2 }, contentChanges: [{ range, text }] });
+      const edited = compiler.compile({ textDocument: { uri } }).program;
+      const fresh = compile(text);
+      expect(edited.context?.["style"]).toEqual(fresh.context?.["style"]);
+      expect(lookNames(edited)).toEqual(lookNames(fresh));
+      expect(reportsOf(text, edited)).toEqual(reportsOf(text, fresh));
+    });
   });
 });
