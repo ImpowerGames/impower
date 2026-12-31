@@ -436,7 +436,7 @@ end
     expect(seen[pictured]!.at - seen[whole]!.at, told).toBeLessThan(200);
   }, 120_000);
 
-  const BOX = ({ box = "", shape = "", words = "", main = "" }) => `define config.ui {
+  const BOX = ({ box = "", shape = "", shapeAtDialogue = "", words = "", main = "" }) => `define config.ui {
   layouts_initial = { }
 }
 
@@ -494,6 +494,7 @@ override style.textbox {
     height = "80px"
     ${shape}
   }
+  (@showing(dialogue)) { (>> shape) { ${shapeAtDialogue} } }
 }
 
 define style.dialogue {
@@ -519,6 +520,8 @@ end
     .map(([name, d]) => `<g data-name="shape.${name}"><path data-name="shape" d="${d}" fill="#204060"/></g>`)
     .join("")}</svg>`;
 
+  const BENDS = { shape: 'image = "ui_box:shape.speech"', shapeAtDialogue: 'image = "ui_box:shape.action"' };
+
   const FADES_IN = 'transition = "opacity 0.5s linear"\n  (@initial) { opacity = 0 }';
 
   const GROWS_IN = 'transition = "width 0.5s linear"\n  (@initial) { width = "60px" }';
@@ -527,17 +530,16 @@ end
 
   const MOVES_LATER = 'transition = "layout 0.2s linear"';
 
-  const SWAPS_LATER = `image = "sam"
-  (@showing(dialogue)) { image = "mia" }`;
+  const SWAPS_LATER = { shape: 'image = "sam"', shapeAtDialogue: 'image = "mia"' };
 
   describe.each([0, 250])("with %i ms of sound delay", (latency) => {
     test.each([
       ["opens its own box", { main: OPENED }, ".box"],
       ["opens its own box, which fades in,", { main: OPENED, box: FADES_IN }, ".box"],
       ["opens its own box, which moves on later lines,", { main: OPENED, box: MOVES_LATER }, ".box"],
-      ["opens its own box, whose picture is another on later lines,", { main: OPENED, box: MOVES_LATER, shape: SWAPS_LATER }, ".box"],
+      ["opens its own box, whose picture is another on later lines,", { main: OPENED, box: MOVES_LATER, ...SWAPS_LATER }, ".box"],
       ["turns the text box's slot", {}, ".dialogue > .content"],
-      ["turns the text box's slot and swaps the box's picture for another", { box: MOVES_LATER, shape: SWAPS_LATER }, ".dialogue > .content"],
+      ["turns the text box's slot and swaps the box's picture for another", { box: MOVES_LATER, ...SWAPS_LATER }, ".dialogue > .content"],
       ["turns the text box's slot to a layout that moves on later lines", { words: MOVES_LATER }, ".dialogue > .content"],
       ["turns the text box's slot to a layout that fades in", { words: FADES_IN }, ".dialogue > .content"],
     ])("a line that %s types from its first frame", async (_, look, places) => {
@@ -588,9 +590,7 @@ end
     [250, 0, 40],
     [250, 70, 130],
   ])("a line that turns the text box's slot and bends the box's picture types once that has its shape (%i ms of sound delay, the page busy for %i ms as it shows the line and %i ms after)", async (latency, before, after) => {
-    const shape = `image = "ui_box:shape.speech"
-  (@showing(dialogue)) { image = "ui_box:shape.action" }`;
-    const { seen, told, typed, appears, heard, at } = read(await follow(BOX({ shape }), latency, undefined, { gap: { before, after } }, ".dialogue > .content", { ui_box: UI_BOX }), latency);
+    const { seen, told, typed, appears, heard, at } = read(await follow(BOX(BENDS), latency, undefined, { gap: { before, after } }, ".dialogue > .content", { ui_box: UI_BOX }), latency);
     expect(appears, told).toBeGreaterThan(0);
     expect(longest(seen, appears, typed), told).toBeGreaterThan(290);
     expect(shortest(seen, appears, typed - 1), told).toBeLessThan(360);
@@ -599,8 +599,7 @@ end
   }, 120_000);
 
   const BENDS_AND_GROWS = {
-    shape: `image = "ui_box:shape.speech"
-  (@showing(dialogue)) { image = "ui_box:shape.action" }`,
+    ...BENDS,
     words: `transition = "width 0.2s linear"
   (@initial) { width = "60px" }`,
   };

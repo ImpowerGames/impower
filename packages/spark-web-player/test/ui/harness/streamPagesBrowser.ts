@@ -29,6 +29,15 @@ mia [in]: <speed=0>three >`;
 const NEXT = `mia [in]: <speed=0>four
 mia [in]: <speed=0>five >`;
 
+export const BUBBLE_LOOK = `position = "static"
+    height = "40px"
+    flex_shrink = 0
+    opacity = 1
+    background = "rgb(0, 0, 200)"
+    transition = "opacity 0.4s linear, layout 0.4s linear"
+    (@initial) { opacity = 0 }
+    (@hide) { opacity = 0 }`;
+
 export const story = ({ stream = "#replace=run", pause = "0.4s", outer = "", hall = "", beside = "", template = "", thread = "", bubble = "", extra = "", first = FIRST, next = NEXT }: Look) => `define character.mia {
   name = "MIA"
 }
@@ -74,14 +83,7 @@ override style.main {
     ${thread}
   }
   (>> bubble) {
-    position = "static"
-    height = "40px"
-    flex_shrink = 0
-    opacity = 1
-    background = "rgb(0, 0, 200)"
-    transition = "opacity 0.4s linear, layout 0.4s linear"
-    (@initial) { opacity = 0 }
-    (@hide) { opacity = 0 }
+    ${BUBBLE_LOOK}
     ${bubble}
   }
 }

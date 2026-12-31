@@ -257,7 +257,7 @@ describe("a style under @showing(action) applies in another layout (#2734)", () 
     await showBeat(h);
     const frame = h.overlay.querySelector(".hud .frame");
     expect(frame).not.toBeNull();
-    expect(stylesheet(h)).toContain(`${ACTION} {`);
+    expect(stylesheet(h)).toContain(`${underMarks(ACTION_MARK, "& .frame")} {`);
     expect(h.overlay.hasAttribute("data-showing")).toBe(false);
     expect(h.overlay.querySelector(FRAME_UNDER_ACTION)).toBeNull();
 

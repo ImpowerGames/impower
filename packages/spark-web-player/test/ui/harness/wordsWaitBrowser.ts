@@ -61,10 +61,13 @@ define image.mia {
 ${typewriter ? `override typewriter.dialogue {\n  ${typewriter}\n}\n` : ""}
 ${layouts}
 
-override style.main {
+define style.page {
   (>> margin) {
     position = "static"
   }
+}
+
+override style.main {
   (>> speakername) {
     position = "static"
     height = "20px"

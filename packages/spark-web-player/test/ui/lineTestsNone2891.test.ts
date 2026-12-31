@@ -80,8 +80,8 @@ const selectorWith = (h: DOMHarness, mark: string): string => {
     .map((text) => text.trim())
     .find((text) => text.includes(mark) && text.endsWith("{"));
   expect(line, mark).toBeDefined();
-  const [, root, target] = /^:where\((.*)\) (\S+)$/.exec(whileStaying(line!.slice(0, -1).trim()))!;
-  return `${root} ${target!.replaceAll("&", ".frame")}`;
+  const [, root, target] = /^:where\((.*)\) (.+)$/.exec(whileStaying(line!.slice(0, -1).trim()))!;
+  return `${root} ${target!.replaceAll("&", ".hud")}`;
 };
 
 async function showBeat(h: DOMHarness) {
@@ -106,9 +106,12 @@ describe("a style under @speaker(none) or @variant(none) follows the newest line
     const { h, holds, speaker, variant } = await opened();
     const probe = h.overlay.ownerDocument.createElement("div");
     probe.className = "frame";
-    h.overlay.append(probe);
+    const hud = h.overlay.ownerDocument.createElement("div");
+    hud.className = "hud";
+    hud.append(probe);
+    h.overlay.append(hud);
     expect({ speaker: probe.matches(speaker), variant: probe.matches(variant) }).toEqual({ speaker: true, variant: true });
-    probe.remove();
+    hud.remove();
     h.jumpTo("start");
     const seen = [];
     for (let i = 0; i < 6; i++) {

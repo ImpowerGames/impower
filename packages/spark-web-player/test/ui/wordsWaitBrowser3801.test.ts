@@ -210,8 +210,6 @@ override style.main {
   (>> ribbon) {
     position = "static"
     width = "40px"
-  }
-  (>> ribbon.instance) {
     height = "60px"
   }
 }`;

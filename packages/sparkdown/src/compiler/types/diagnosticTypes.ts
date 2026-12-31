@@ -121,6 +121,7 @@ const PROJECT_ORIGINS_BEFORE_TYPES = [
   "redefinitions",
   "name-uses",
   "unique-names",
+  "part-styles",
   "morph-clauses",
   "using-lines",
   "clear-animations",

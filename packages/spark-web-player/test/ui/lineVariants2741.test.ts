@@ -84,7 +84,7 @@ const compiledRule = (h: DOMHarness, mark: string) => {
   const at = lines.findIndex((line) => line.includes(mark) && line.trim().endsWith("{"));
   expect(at, mark).toBeGreaterThanOrEqual(0);
   return {
-    selector: whileStaying(lines[at]!.trim().slice(0, -1).trim()).replaceAll("&", ".frame"),
+    selector: whileStaying(lines[at]!.trim().slice(0, -1).trim()).replaceAll("&", ".hud"),
     body: lines[at + 1]!.trim(),
   };
 };

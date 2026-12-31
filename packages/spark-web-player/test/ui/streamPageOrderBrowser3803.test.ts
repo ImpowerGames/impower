@@ -3,6 +3,7 @@ import { describe, expect, test } from "vitest";
 import type { Moment } from "./harness/leavingPage";
 import {
   BUBBLE,
+  BUBBLE_LOOK,
   call,
   goesOnce,
   LONG,
@@ -18,6 +19,8 @@ import {
 } from "./harness/streamPagesBrowser";
 
 const { inPage, styles } = streamPagesBrowser();
+
+const TURNS = '(@hide) { opacity = 0, transition_duration = "0.9s, 0.4s" }';
 
 describe("in Chromium, an entry's own `translate` and the moves of its thread go together (#3803)", () => {
   test("in a long thread, an entry still coming in by a slow `translate` never goes back when later lines move it up", async () => {
@@ -310,8 +313,19 @@ describe("in Chromium, a click, a save, a step back and the preview around a tur
     const look = {
       stream: "#swap=wait",
       beside: "side",
-      extra: "layout side {\n  stream.aside #advance=auto #swap=wait {\n    template.bubble #kind=dialogue #variant=other { text }\n  }\n}",
-      bubble: '(@hide) { opacity = 0, transition_duration = "0.9s, 0.4s" }',
+      extra: `layout side {
+  stream.aside #advance=auto #swap=wait {
+    template.bubble #kind=dialogue #variant=other { text }
+  }
+}
+
+define style.side {
+  (>> bubble) {
+    ${BUBBLE_LOOK}
+    ${TURNS}
+  }
+}`,
+      bubble: TURNS,
       first: "[[open side]]\nmia [other]: <speed=0>two >>\nmia [in]: <speed=0>one >",
       next: "[[clear side]] <speed=0>They look up. >>\n[[clear main]] mia [in]: <speed=0>three >\nmia [in]: <speed=0>four >",
     };
