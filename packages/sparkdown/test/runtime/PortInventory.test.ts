@@ -1,9 +1,7 @@
 import { describe, expect, test } from "vitest";
 import { testCompiler, testStory } from "../engineUnderTest";
 
-const HINT_NOISE = [
-  "Unreachable statement detected",
-];
+const HINT_NOISE = ["unreachable-statement"];
 
 function probe(source: string): {
   errors: string[];
@@ -38,7 +36,7 @@ function probe(source: string): {
         typeof d?.message === "string"
           ? d.message
           : (d?.message?.value ?? JSON.stringify(d));
-      if (HINT_NOISE.some((h) => msg.includes(h))) continue;
+      if (HINT_NOISE.includes(d?.code)) continue;
       if (d?.severity === 1) errors.push(msg);
       else if (d?.severity === 2) warnings.push(msg);
       else if (d?.severity == null) errors.push(msg);

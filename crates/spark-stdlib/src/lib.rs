@@ -5,14 +5,19 @@
 
 extern crate alloc;
 
+mod absent;
 mod arguments;
 mod base;
 mod bit32;
+mod debug;
+mod define;
 #[cfg(test)]
 mod fixture;
 mod library;
 mod math;
+mod methods;
 mod os;
+mod plural;
 mod story;
 mod string;
 mod table;

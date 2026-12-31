@@ -8,6 +8,7 @@ const RUN = 3;
 const OTHER_RUN = 4;
 const SCRIPT_FILE = /\.[cm]?[jt]sx?$/;
 const SNAPSHOT_NAME = /^exports\[`.*?`\] = /;
+const JSON_QUOTE = /(?<=[,:{[]\s?)"|"(?=\s?[,:}\]])/;
 const REGEX_ATOM = /(\\(?:[pP]\{[^}]*\}|[^])|\[(?:\\[^]|[^\]\\])*\]|\.)((?:[*+]|\{\d+(?:,\d*)?\})\??)?/g;
 const VALUE_CLASS = /^\\[wWdDSpP]/;
 const REGEX_ANCHORS = /^\^|(?<!\\)\$$/g;
@@ -27,13 +28,18 @@ const runsOf = (words, length) => Array.from({ length: Math.max(words.length - l
 
 const escaped = (text) => text.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
 
-const anyValues = (text) => text.split(FILLED).map(escaped).join("[^]{0,200}?");
+const filledWith = (text, value) => text.split(FILLED).map(escaped).join(value);
+
+const patternOf = (whole, value, valueInCode) =>
+  whole
+    .split(/(`[^`]*`)/)
+    .map((piece, i) => (i % 2 === 1 && piece.includes(FILLED) ? `(?:${filledWith(piece, valueInCode)}|${FILLED})` : filledWith(piece, value)))
+    .join("");
+
+const longPattern = (whole) => new RegExp((whole.startsWith(FILLED) ? "^" : "") + patternOf(whole, "[^]*", "[^`]*"));
 
 function shortPattern(whole) {
-  const filled = whole
-    .split(/(`[^`\u0000]*\u0000[^`]*`)/)
-    .map((piece, i) => (i % 2 === 1 ? `(?:${anyValues(piece)}|${FILLED})` : anyValues(piece)))
-    .join("");
+  const filled = patternOf(whole, "[^]{0,200}?", "[^]{0,200}?");
   return new RegExp(wordsOf(whole).length > 1 ? filled : `^${filled}$`);
 }
 
@@ -49,6 +55,7 @@ function readText(entry, text) {
     long,
     probes: long.length > 0 ? long.flatMap((piece) => runsOf(wordsOf(piece), RUN)) : longest.length > 0 ? [longest.join(" ")] : [],
     pattern: long.length > 0 ? undefined : shortPattern(whole),
+    wholePattern: long.length > 0 && whole.includes(FILLED) ? longPattern(whole) : undefined,
   };
 }
 
@@ -60,11 +67,14 @@ function quotesPartOf(whole, literal) {
   return false;
 }
 
+function holdsOtherWords(whole, text) {
+  const known = new Set(wordsOf(whole));
+  return text.split(/`[^`]*`|\u0000/).some((words) => runsOf(wordsOf(words).map((word) => (known.has(word) ? "" : word)), OTHER_RUN).some((run) => run.split(" ").every(Boolean)));
+}
+
 function isInOtherMessage(whole, full, at, end) {
   const close = full.indexOf('"', end);
-  const message = full.slice(full.lastIndexOf('"', at) + 1, close < 0 ? undefined : close);
-  const known = new Set(wordsOf(whole));
-  return message.split(/`[^`]*`|\u0000/).some((words) => runsOf(wordsOf(words).map((word) => (known.has(word) ? "" : word)), OTHER_RUN).some((run) => run.split(" ").every(Boolean)));
+  return holdsOtherWords(whole, full.slice(full.lastIndexOf('"', at) + 1, close < 0 ? undefined : close));
 }
 
 function holdsPiece(whole, full, piece) {
@@ -72,10 +82,19 @@ function holdsPiece(whole, full, piece) {
   return false;
 }
 
-const quotes = ({ whole, long, pattern }, { full, parts, isRegex }) =>
-  long.some((piece) => holdsPiece(whole, full, piece)) ||
-  !!pattern?.test(full) ||
-  parts.some((part) => quotesPartOf(whole, part) && (!isRegex || holdsPiece(whole, full, part)));
+function holdsWhole({ whole, long, wholePattern }, full) {
+  if (!wholePattern || !long.every((piece) => full.includes(piece))) return false;
+  return full.split(JSON_QUOTE).some((message) => {
+    const found = wholePattern.exec(message);
+    return !!found && !holdsOtherWords(whole, message.slice(0, found.index)) && !holdsOtherWords(whole, message.slice(found.index + found[0].length));
+  });
+}
+
+const quotes = (text, { full, parts, isRegex }) =>
+  text.long.some((piece) => holdsPiece(text.whole, full, piece)) ||
+  !!text.pattern?.test(full) ||
+  holdsWhole(text, full) ||
+  parts.some((part) => quotesPartOf(text.whole, part) && (!isRegex || holdsPiece(text.whole, full, part)));
 
 const isModulePath = (node) => ts.isImportDeclaration(node.parent) || ts.isExportDeclaration(node.parent);
 

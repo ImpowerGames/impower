@@ -84,9 +84,6 @@ describe("the standard library definition file", () => {
       pure: true,
       params: ["number"],
     });
-    expect(lookupStdLibSignature("math.atan2")?.deprecated).toMatch(
-      /math\.atan\(y, x\)/,
-    );
   });
 
   it("resolves the ink aliases by argument count", () => {

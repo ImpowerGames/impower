@@ -1,4 +1,5 @@
 import { describe, expect, it } from "vitest";
+import { reportText } from "../reportText";
 import { DiagnosticSeverity } from "../../src/compiler/types/diagnosticTypes";
 import { SymbolKind } from "../../src/program/ProgramSymbols";
 import { testCompiler, testStory } from "../engineUnderTest";
@@ -21,7 +22,7 @@ function compile(uri: string, text: string, others: Record<string, string> = {})
   const errors = Object.values(result.program.diagnostics ?? {})
     .flat()
     .filter((d: any) => d.severity === DiagnosticSeverity.Error)
-    .map((d: any) => (typeof d.message === "string" ? d.message : d.message.value));
+    .map((d: any) => reportText(d));
   return { program: result.program, errors };
 }
 
@@ -78,7 +79,7 @@ describe("a program compiled from a .sdm file runs nothing (I-1752)", () => {
   it("reports an unfinished block by its syntax error alone", () => {
     const { errors } = compile("inmemory:///main.sdm", "while true do\n  x()\n");
     expect(errors.some((e: string) => e.includes("Expected 'end'"))).toBe(true);
-    expect(errors.filter((e: string) => e.includes("compile stopped"))).toEqual([]);
+    expect(errors.filter((e: string) => e.startsWith("stopped-compile"))).toEqual([]);
   });
 
   it("runs nothing another script declares, start and a top-level run included", () => {

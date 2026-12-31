@@ -3,7 +3,7 @@ import "../../src/compiler/lower/lower";
 import { getCompiledPrelude } from "../../src/compiler/compiledPrelude";
 import { SparkdownCompiler } from "../../src/compiler/SparkdownCompiler";
 import { defineMemberContent } from "../../src/compiler/syntax/defineSyntax";
-import { coded, reportText } from "../reportText";
+import { coded, isCoded, reportText } from "../reportText";
 
 const loweredDefines = vi.hoisted(() => [] as number[]);
 
@@ -202,7 +202,7 @@ describe("the lowering reports a config define's reading diagnostics where the d
   test("a computed key whose expression holds a malformed alternator reports each diagnostic once", () => {
     const text = ["define style.span {", "  [k] = cycle bad | 1 | 2 end", "}", "", "scene start", "  Hello.", "end", ""].join("\n");
     const messages = reportedBelow(compiled(text), 0).map(([, message]) => String(message));
-    expect(messages.filter((message) => message.includes("takes no value before its first"))).toHaveLength(1);
+    expect(messages.filter((message) => isCoded(message, "value-before-arms"))).toHaveLength(1);
     expect(messages.filter((message) => message === coded("computed-config-key"))).toHaveLength(1);
   });
 });

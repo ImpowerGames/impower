@@ -348,7 +348,7 @@ impl Story {
                 let shown = self.heap.text(text).map(shown_text).transpose()?;
                 shown.map(|shown| shown.len())
             }
-            (Value::Table(table), None) => self.heap.length(table),
+            (Value::Table(table), None) => Some(self.length_of(table)),
             _ => None,
         };
         if let Some(length) = length {

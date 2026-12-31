@@ -1,4 +1,5 @@
 import { DiagnosticSeverity, type DiagnosticLevel, type DiagnosticRelatedInformation, type Location, type MarkupContent, type RelatedPlace, type Reported, type SparkDiagnostic, type UnconvertedText, type Worded } from "../types/diagnosticTypes";
+import type { DiagnosticDetail } from "../types/Error";
 import { mapReportedLines } from "./defineDiagnostics.ts";
 import { withMessageLines } from "./upstreamLines.ts";
 
@@ -16,6 +17,8 @@ export interface Wording {
   severity: DiagnosticSeverity;
   message: string | MarkupContent;
 }
+
+export const detailOfReport = (reported: Reported): DiagnosticDetail => ({ code: reported.code, data: publishedData(undefined, reported) });
 
 export const wordingOfReport = ({ code, severity, message }: Reported): Wording => ({
   code,

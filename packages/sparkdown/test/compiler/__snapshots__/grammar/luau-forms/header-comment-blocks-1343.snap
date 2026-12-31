@@ -107,11 +107,13 @@ sparkdown [0..222]
  │   ├─ LuauLayout_begin [54..74]
  │   │   ├─ LuauLayout_begin_c1 54
  │   │   │   └─ OptionalWhitespace 54
- │   │   ├─ LuauLayout_begin_c2 [54..60]
+ │   │   ├─ LuauLayout_begin_c2 54
+ │   │   ├─ LuauLayout_begin_c3 54
+ │   │   ├─ LuauLayout_begin_c4 [54..60]
  │   │   │   └─ LuauLayoutKeyword [54..60]: "layout"
- │   │   ├─ LuauLayout_begin_c3 [60..61]
+ │   │   ├─ LuauLayout_begin_c5 [60..61]
  │   │   │   └─ OptionalWhitespace [60..61]: " "
- │   │   └─ LuauLayout_begin_c5 [61..74]
+ │   │   └─ LuauLayout_begin_c6 [61..74]
  │   │       └─ LuauBlockComment [61..74]
  │   │           ├─ LuauBlockComment_begin [61..65]
  │   │           │   ├─ LuauBlockComment_begin_c1 61
@@ -181,11 +183,13 @@ sparkdown [0..222]
  │   ├─ LuauComponent_begin [95..118]
  │   │   ├─ LuauComponent_begin_c1 95
  │   │   │   └─ OptionalWhitespace 95
- │   │   ├─ LuauComponent_begin_c2 [95..104]
+ │   │   ├─ LuauComponent_begin_c2 95
+ │   │   ├─ LuauComponent_begin_c3 95
+ │   │   ├─ LuauComponent_begin_c4 [95..104]
  │   │   │   └─ LuauComponentKeyword [95..104]: "component"
- │   │   ├─ LuauComponent_begin_c3 [104..105]
+ │   │   ├─ LuauComponent_begin_c5 [104..105]
  │   │   │   └─ OptionalWhitespace [104..105]: " "
- │   │   └─ LuauComponent_begin_c5 [105..118]
+ │   │   └─ LuauComponent_begin_c6 [105..118]
  │   │       └─ LuauBlockComment [105..118]
  │   │           ├─ LuauBlockComment_begin [105..109]
  │   │           │   ├─ LuauBlockComment_begin_c1 105
@@ -309,10 +313,13 @@ sparkdown [0..222]
  │   ├─ LuauLayout_begin [192..199]
  │   │   ├─ LuauLayout_begin_c1 192
  │   │   │   └─ OptionalWhitespace 192
- │   │   ├─ LuauLayout_begin_c2 [192..198]
+ │   │   ├─ LuauLayout_begin_c2 192
+ │   │   ├─ LuauLayout_begin_c3 192
+ │   │   ├─ LuauLayout_begin_c4 [192..198]
  │   │   │   └─ LuauLayoutKeyword [192..198]: "layout"
- │   │   └─ LuauLayout_begin_c3 [198..199]
- │   │       └─ OptionalWhitespace [198..199]: " "
+ │   │   ├─ LuauLayout_begin_c5 [198..199]
+ │   │   │   └─ OptionalWhitespace [198..199]: " "
+ │   │   └─ LuauLayout_begin_c6 199
  │   ├─ LuauLayout_content [199..221]
  │   │   ├─ LuauLayoutNameHeader [199..206]
  │   │   │   ├─ LuauLayoutNameHeader_begin [199..205]

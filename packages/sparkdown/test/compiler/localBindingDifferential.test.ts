@@ -121,7 +121,7 @@ const CONTAINERS: Record<string, (body: string) => string> = {
 };
 
 const holdsForm = (container: string, form: string): boolean =>
-  !(container === "a scene's explicit lines" || container.startsWith("an arm of ")) || ONE_LINE_STATEMENTS.has(form);
+  !(container === "a scene's explicit lines" || container.startsWith("an arm")) || ONE_LINE_STATEMENTS.has(form);
 
 const ONE_LINE_STATEMENTS = new Set([
   "an initialized local",

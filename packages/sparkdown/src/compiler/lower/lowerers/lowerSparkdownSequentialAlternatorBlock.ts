@@ -2,7 +2,6 @@ import { getDescendents } from "@impower/textmate-grammar-tree/src/tree/utils/ge
 import { ContentList } from "../../../inkjs/compiler/Parser/ParsedHierarchy/ContentList";
 import { Sequence } from "../../../inkjs/compiler/Parser/ParsedHierarchy/Sequence/Sequence";
 import { SequenceType } from "../../../inkjs/compiler/Parser/ParsedHierarchy/Sequence/SequenceType";
-import { ErrorType } from "../../types/Error";
 import { findChildByName } from "../../syntax/cstTraversal";
 import type { CompiledBlock } from "../types";
 import type { SparkdownSyntaxNodeRef } from "../../types/documentTypes";
@@ -18,6 +17,8 @@ import {
 import { recordAlternatorSource } from "../memo/statementShape";
 import { statementSource } from "../weave/debugMetadata";
 import { wrapInWeave } from "../weave/blockWrappers";
+import { report } from "../../diagnostics/defineDiagnostics.ts";
+import diagnostics from "./lowerSparkdownSequentialAlternatorBlock.diagnostics.ts";
 
 const TYPE_BY_KEYWORD: { [k: string]: SequenceType } = {
   queue: SequenceType.Once,
@@ -60,8 +61,7 @@ export function lowerSparkdownSequentialAlternatorBlock(
     block.diagnostics = [
       ...(block.diagnostics ?? []),
       {
-        message: `A \`${keywords.join(" ") || "queue"}\` needs at least one arm, written \`| ...\``,
-        severity: ErrorType.Error,
+        report: report(diagnostics["alternator-without-arms"], { alternator: keywords.join(" ") || "queue" }),
         source: statementSource(at, ctx),
       },
     ];

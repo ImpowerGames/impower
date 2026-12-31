@@ -511,10 +511,13 @@ sparkdown [0..348]
  │   ├─ LuauLayout_begin [260..267]
  │   │   ├─ LuauLayout_begin_c1 260
  │   │   │   └─ OptionalWhitespace 260
- │   │   ├─ LuauLayout_begin_c2 [260..266]
+ │   │   ├─ LuauLayout_begin_c2 260
+ │   │   ├─ LuauLayout_begin_c3 260
+ │   │   ├─ LuauLayout_begin_c4 [260..266]
  │   │   │   └─ LuauLayoutKeyword [260..266]: "layout"
- │   │   └─ LuauLayout_begin_c3 [266..267]
- │   │       └─ OptionalWhitespace [266..267]: " "
+ │   │   ├─ LuauLayout_begin_c5 [266..267]
+ │   │   │   └─ OptionalWhitespace [266..267]: " "
+ │   │   └─ LuauLayout_begin_c6 267
  │   ├─ LuauLayout_content [267..288]
  │   │   ├─ LuauLayoutNameHeader [267..273]
  │   │   │   ├─ LuauLayoutNameHeader_begin [267..272]
@@ -561,10 +564,13 @@ sparkdown [0..348]
  │   ├─ LuauLayout_begin [290..297]
  │   │   ├─ LuauLayout_begin_c1 290
  │   │   │   └─ OptionalWhitespace 290
- │   │   ├─ LuauLayout_begin_c2 [290..296]
+ │   │   ├─ LuauLayout_begin_c2 290
+ │   │   ├─ LuauLayout_begin_c3 290
+ │   │   ├─ LuauLayout_begin_c4 [290..296]
  │   │   │   └─ LuauLayoutKeyword [290..296]: "layout"
- │   │   └─ LuauLayout_begin_c3 [296..297]
- │   │       └─ OptionalWhitespace [296..297]: " "
+ │   │   ├─ LuauLayout_begin_c5 [296..297]
+ │   │   │   └─ OptionalWhitespace [296..297]: " "
+ │   │   └─ LuauLayout_begin_c6 297
  │   ├─ LuauLayout_content [297..317]
  │   │   ├─ LuauLayoutNameHeader [297..302]
  │   │   │   ├─ LuauLayoutNameHeader_begin [297..301]
@@ -611,10 +617,13 @@ sparkdown [0..348]
  │   ├─ LuauLayout_begin [319..326]
  │   │   ├─ LuauLayout_begin_c1 319
  │   │   │   └─ OptionalWhitespace 319
- │   │   ├─ LuauLayout_begin_c2 [319..325]
+ │   │   ├─ LuauLayout_begin_c2 319
+ │   │   ├─ LuauLayout_begin_c3 319
+ │   │   ├─ LuauLayout_begin_c4 [319..325]
  │   │   │   └─ LuauLayoutKeyword [319..325]: "layout"
- │   │   └─ LuauLayout_begin_c3 [325..326]
- │   │       └─ OptionalWhitespace [325..326]: " "
+ │   │   ├─ LuauLayout_begin_c5 [325..326]
+ │   │   │   └─ OptionalWhitespace [325..326]: " "
+ │   │   └─ LuauLayout_begin_c6 326
  │   ├─ LuauLayout_content [326..347]
  │   │   ├─ LuauLayoutNameHeader [326..332]
  │   │   │   ├─ LuauLayoutNameHeader_begin [326..331]

@@ -1,3 +1,4 @@
+as-a-define-s-methods
 as-closures-of-a-scene
 at-the-top-level-of-a-script-a-function-before-a-store-s-function
 at-the-top-level-of-a-script-a-function-starting-on-the-line-an-3d1151fa

@@ -1,10 +1,16 @@
 calls-a-closure-the-local-holds
 calls-a-method-of-a-local-that-takes-a-stdlib-namespace-s-name
+gives-its-methods-the-locals-of-each-call
+has-methods-that-reach-the-function-s-local-through-a-call
+has-methods-that-read-nil-before-the-function-runs
+has-methods-that-read-the-function-s-local
 keeps-its-own-local-of-the-name
+leaves-the-methods-of-another-define-of-its-name-alone
 passes-the-local-to-a-closure-it-makes
 reads-a-const
 reads-a-local-that-takes-a-stdlib-namespace-s-name
 reads-a-plain-local
+reads-a-store-a3e25c35
 reads-a-store-f9de0f27
 reads-an-local
 reads-and-writes-a-global

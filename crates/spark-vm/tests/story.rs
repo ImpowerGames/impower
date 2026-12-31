@@ -9,8 +9,8 @@ mod story {
     use spark_corpus::CorpusHost;
     use spark_program::{Address, ChunkId, Program};
     use spark_vm::{
-        Diagnostic, Ending, Host, LinkError, LogLevel, RunOptions, Severity, Standing, StartTarget,
-        Status, Stop, Vm, VmOptions,
+        Console, Diagnostic, Ending, Host, LinkError, LogLevel, RunOptions, Severity, Standing,
+        StartTarget, Status, Stop, Vm, VmOptions,
     };
 
     /// The two words of the instruction that makes the display table of the story's line, of two pairs.
@@ -43,6 +43,8 @@ mod story {
         fn local_offset(&mut self, _unix_time: f64) -> i32 {
             0
         }
+
+        fn toggle_console(&mut self, _console: Console) {}
 
         fn progress(&mut self, at: Option<Address>) {
             self.heard.push(at);
@@ -219,9 +221,9 @@ mod story {
     fn a_program_with_an_instruction_the_vm_does_not_run_makes_no_vm() {
         let mut program = plain_line();
         let done = [13, 0, 0, 0, 0, 0, 0, 0];
-        let cleared_property = [9, 0, 4, 0, 0, 0, 0, 0];
+        let root_slot = [35, 1, 0, 0, 0, 0, 0, 0];
         let at = program.windows(8).rposition(|words| words == done).unwrap();
-        program[at..at + 8].copy_from_slice(&cleared_property);
+        program[at..at + 8].copy_from_slice(&root_slot);
         let program = Arc::new(Program::from_bytes(&program).unwrap());
         let last = program.chunks().last().unwrap();
         let end = last.address(u32::try_from(last.code().len() - 1).unwrap());

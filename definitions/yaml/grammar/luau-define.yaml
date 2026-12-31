@@ -14,8 +14,6 @@ variables:
   # lookaround: LuauComment reads `--` and LuauSparkleStraySlash a `//`; a header's text must leave the whitespace before either to them.
   STRUCT_BLOCK_WS_IN_TEXT: '{{WS}}(?!{{WS}}*{{STRUCT_BLOCK_TEXT_STOP}})'
 
-  STRUCT_BLOCK_SQUOTED: '''{{LUAU_SINGLE_QUOTED_CHARACTER}}*'''
-
   STRUCT_BLOCK_BRACKET_PART:
     - '{{STRUCT_BLOCK_QUOTED}}'
     - '{{STRUCT_BLOCK_SQUOTED}}'

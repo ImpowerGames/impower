@@ -3462,6 +3462,11 @@ export function unrecognisedDirs(scratch, deps, failed) {
   return found;
 }
 
+export function foldersLeftIn(scratch, deps) {
+  if (scratch === path.dirname(scratch) || isInside(systemTemp(), scratch)) throw new Error("it is not a session's scratch directory");
+  return unrecognisedDirs(scratch, deps, (err) => { throw err; });
+}
+
 const SCRATCH_BY_NAME = "; `--apply --root <main> --remove <path>` removes it by name, unless its session's work is not finished or a repository inside it stops that";
 
 function unrecognisedReason(dir, scan, foreign, ctx, deps, named) {
@@ -3855,7 +3860,7 @@ function scratchKey(scratch, ctx, deps) {
 
 const recordsScratch = (folder, key) => folder.records.some((r) => r.key === key);
 
-function layoutOf(scratch, ctx, deps) {
+export function layoutOf(scratch, ctx, deps) {
   const tmpdir = deps.tmpdir?.();
   if (!tmpdir || behindLink(scratch, ctx, deps)) return null;
   const claude = path.join(tmpdir, "claude");
@@ -3870,7 +3875,7 @@ function layoutOf(scratch, ctx, deps) {
   return kind ? { layout: "desktop", label: kind.label, ...at } : null;
 }
 
-const outsideLayouts = (scratch) => `it is in ${scratch}, which a ticket folder records and which is in no session scratch folder this tool reads, so nothing in it is removed`;
+export const outsideLayouts = (scratch) => `it is in ${scratch}, which a ticket folder records and which is in no session scratch folder this tool reads, so nothing in it is removed`;
 
 const foreignOwner = (item, ctx, deps) => (item.layout === "desktop" ? sessionArtifactDirs(item.scratch, deps).map((d) => readOwner(d, deps)?.worktree).find((w) => typeof w === "string" && !namesCheckout(w, ctx, deps)) ?? null : null);
 

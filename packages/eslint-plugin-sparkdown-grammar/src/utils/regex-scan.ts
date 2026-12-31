@@ -60,25 +60,6 @@ export function* scanRegex(source: string): Generator<RegexToken> {
   }
 }
 
-export function splitTopLevelAlternation(
-  source: string,
-): { text: string; index: number }[] {
-  const slices: { text: string; index: number }[] = [];
-  let start = 0;
-  for (const tok of scanRegex(source)) {
-    if (
-      tok.text === "|" &&
-      !tok.inCharClass &&
-      tok.groupDepth === 0
-    ) {
-      slices.push({ text: source.slice(start, tok.index), index: start });
-      start = tok.index + 1;
-    }
-  }
-  slices.push({ text: source.slice(start), index: start });
-  return slices;
-}
-
 export type GroupKind =
   | "capture"
   | "non-capturing"

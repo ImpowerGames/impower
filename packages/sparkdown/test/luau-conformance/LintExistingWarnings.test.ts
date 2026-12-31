@@ -57,7 +57,7 @@ describe("a deprecated stdlib global (adapted)", () => {
     );
     expect(rest).toEqual([]);
     expect(d!.message).toBe(
-      "The global `unpack` is deprecated in Luau. Use `table.unpack(t)` instead.",
+      coded("deprecated-unpack"),
     );
     expect(d!.severity).toBe(3);
   });
@@ -74,8 +74,8 @@ return function ()
 end
 `);
     expect(messages).toEqual([
-      "`table.getn(t)` is deprecated in Luau. Use the length operator `#t` instead.",
-      "`table.foreach` is deprecated in Luau. Use `for k, v in pairs(t) do … end`.",
+      coded("deprecated-table-getn"),
+      coded("deprecated-table-foreach"),
     ]);
   });
 });

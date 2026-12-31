@@ -454,6 +454,89 @@ ${back}
     });
   }, 60_000);
 
+  describe("a show later in its line leaves a hide that is still fading alone until it starts (#4960)", () => {
+    const LATER_MS = 100;
+    const LONG_MS = 800;
+    const page = (lines: string) => `${PEOPLE}
+layout main {
+  guest { image }
+  content.told #kind=action #clear { text }
+}
+
+${card("guest")}
+${scene(lines)}`;
+    const film = async (source: string) => {
+      let filmed!: { own: (Shown & { at: number })[]; click: number; told: string };
+      await inPage(source, async (page) => {
+        const { shots, turns, told } = await quickly(page, ".guest", { timed: true });
+        filmed = { own: shots.map(({ at, seen }) => ({ ...seen[0]!, at })), click: turns.at(-1)!, told };
+      });
+      return filmed;
+    };
+    const fadesAtItsPace = (own: readonly (Shown & { at: number })[], from: number, told: string) => {
+      own.slice(from).forEach((is, i) => {
+        const was = own[from + i - 1]!;
+        expect(was.shown - is.shown, told).toBeLessThan((is.at - was.at) / LEAVE_MS + 0.05);
+      });
+    };
+    const arrivesWhole = (own: readonly (Shown & { at: number })[], start: number, picture: string, told: string) => {
+      const old = own[start - 1]!;
+      own.slice(start).forEach((is, i) => {
+        const arrived = ((is.at - old.at) / ARRIVE_MS) * (1 - old.shown);
+        expect(is.picture, told).toBe(picture);
+        expect(is.shown, told).toBeGreaterThanOrEqual(own[start + i - 1]!.shown - 0.001);
+        expect(is.shown, told).toBeLessThan(old.shown + arrived + 0.05);
+      });
+      expect(own.at(-1)!.shown, told).toBe(1);
+      expect(own.at(-1)!.presence, told).toBeNull();
+    };
+
+    test.each([
+      ["`[[hide]]`", "[[hide guest]]", "[[show guest mia@angry after 0.1s]]\n<speed=0>Three.", "happy", "angry"],
+      ["`[[hide]]`, by a show after its words", "[[hide guest]]", "<speed=0>Three. [[show guest mia@angry after 0.1s]]", "happy", "angry"],
+      ["`[[hide]]`, by a show that names no picture", "[[hide guest]]", "[[show guest after 0.1s]]\n<speed=0>Three.", "happy", "happy"],
+      ["`[[hide]]`, by a show of the picture the line of its hide gave it", "[[show guest mia@angry]]\n[[hide guest]]", "[[show guest after 0.1s]]\n<speed=0>Three.", undefined, "angry"],
+      ["`[[hide]]`, by a picture that fades in", "[[hide guest]]", "[[show guest mia@angry after 0.1s over 0.2s]]\n<speed=0>Three.", "happy", "angry"],
+      ["`[[hide]]` with `over`", "[[hide guest over 0.6s]]", "[[show guest mia@angry after 0.1s]]\n<speed=0>Three.", "happy", "angry"],
+    ])("when it starts during the fade of a %s, the element turns round from the look it has", async (_, hide, show, hidden, shown) => {
+      const { own, click, told } = await film(page(`[[show guest mia@happy]]\n<speed=0>One.\n${hide}\n<speed=0>Two.\n${show}`));
+      fadesAtItsPace(own, click, told);
+      const start = own.findIndex((is, i) => i >= click && is.shown > own[i - 1]!.shown);
+      expect(start, told).toBeGreaterThan(click);
+      expect(own[start]!.at - own[click - 1]!.at, told).toBeGreaterThan(LATER_MS - FRAME_MS);
+      expect(own[start - 1]!.shown, told).toBeGreaterThan(0.05);
+      if (hidden) {
+        expect(new Set(own.slice(click, start - 1).map(({ picture }) => picture)), told).toEqual(new Set([hidden]));
+      }
+      arrivesWhole(own, start, shown, told);
+    }, 60_000);
+
+    test.each([
+      ["`[[hide]]`", "[[hide guest]]"],
+      ["`[[hide]]` with `over`", "[[hide guest over 0.6s]]"],
+    ])("when the fade of a %s ends first, the element stays unseen until the show, which plays from its `@initial`", async (_, hide) => {
+      const { own, click, told } = await film(page(`[[show guest mia@happy]]\n<speed=0>One.\n${hide}\n<speed=0>Two.\n[[show guest mia@angry after 0.8s]]\n<speed=0>Three.`));
+      fadesAtItsPace(own, click, told);
+      const gone = own.findIndex(({ shown }, i) => i >= click && shown === 0);
+      const start = own.findIndex(({ shown }, i) => i > gone && shown > 0);
+      expect(gone, told).toBeGreaterThan(click);
+      expect(start - gone, told).toBeGreaterThan(5);
+      expect(own[start]!.at - own[click - 1]!.at, told).toBeGreaterThan(LONG_MS - FRAME_MS);
+      expect(own.slice(gone, start).every(({ shown }) => shown === 0), told).toBe(true);
+      arrivesWhole(own, start, "angry", told);
+    }, 60_000);
+
+    test.each([
+      ["hides it", "[[hide guest]]", 0],
+      ["shows it", "[[show guest sam@calm]]", 1],
+    ])("a next line that %s before the show has started takes the show back", async (_, change, end) => {
+      const { own, click, told } = await film(page(`[[show guest mia@happy]]\n<speed=0>One.\n[[hide guest]]\n<speed=0>Two.\n[[show guest mia@angry after 0.8s]] <speed=0>Three. >>\n${change}\n<speed=0>Four.`));
+      fadesAtItsPace(own, click, told);
+      expect(own.slice(click).filter(({ shown, picture }) => shown > 0 && picture === "angry"), told).toEqual([]);
+      expect(own.at(-1)!.shown, told).toBe(end);
+    }, 60_000);
+  });
+
   test("what is still leaving inside an element that a line shows again keeps its own pace (#4947)", async () => {
     const slow = 1500;
     const lines = `[[show guest mia@happy]]

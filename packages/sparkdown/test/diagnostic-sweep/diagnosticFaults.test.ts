@@ -2,6 +2,7 @@ import { describe, expect, test } from "vitest";
 import { faultsIn, generatedNamesIn, SCRIPT_URI, ScriptSweeper, type Diagnostics, type ScriptReports } from "./diagnosticFaults";
 import { SWEEP_SHARD_COUNT, shardScripts, sweepFileIndices } from "./sweepShards";
 import { coded, reportText } from "../reportText";
+import { duplicateIdentifierMessage } from "../../src/inkjs/compiler/Parser/ParsedHierarchy/DuplicateIdentifier";
 
 const lines = (...text: string[]) => `${text.join("\n")}\n`;
 
@@ -87,7 +88,7 @@ describe.each([
     [
       "a scene that holds a loop, repeated",
       lines("scene start", "  for i = 1, 2 do", "    x", "  end", "end", "scene start", "  y", "end"),
-      ["5:6-5:11 Duplicate identifier `start`. A scene named `start` already exists on line 1 of 'main'"],
+      [`5:6-5:11 ${duplicateIdentifierMessage("start", "scene", "line 1 of 'main'")}`],
     ],
     [
       "`...` read where nothing passes it",

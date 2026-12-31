@@ -817,11 +817,12 @@ export default class UIManager extends Manager {
     answer: (request, starts) => this.app.answer(request, Promise.resolve(StartWordsMessage.type.result(starts))),
   });
 
-  protected _presence = new PresencePlayer(this._hold, (element) => this.elementAppeared(element), this._styleBends, () => this._swaps.changing());
+  protected _presence: PresencePlayer = new PresencePlayer(this._hold, (element) => this.elementAppeared(element), this._styleBends, () => this._swaps.changing(), (element) => this._presenceRequests.turnsFrom(element));
 
   protected _swaps = new PictureSwaps({
     pictures: (layer) => this.pictureTargets(layer).flatMap(({ els }) => els.flatMap((contentEl) => Array.from(contentEl.children))),
     bending: () => this.morphs?.bending() ?? [],
+    drawing: () => this._hold.drawing(),
     gated: () => this._hold.gated,
   });
 
@@ -1129,6 +1130,7 @@ export default class UIManager extends Manager {
       endTravelsWithin(el);
       this._presence.endWithin(el);
       this._leaving.drop(el);
+      this._swaps.removed(el);
       el.remove();
     }
     this._staleIds.delete(id);
@@ -1155,6 +1157,7 @@ export default class UIManager extends Manager {
 
   override onUpdate(time: Clock) {
     this._bendClock.update(time.elapsedTime);
+    this._swaps.frame();
     this.settleMovies();
   }
 
@@ -2217,6 +2220,7 @@ export default class UIManager extends Manager {
     for (const el of staged.roots) {
       el.removeAttribute(STAGED_ATTRIBUTE);
     }
+    this._swaps.revealed(staged.roots);
     for (const animation of subtreeAnimations(staged.roots)) {
       const property = (animation as CSSTransition).transitionProperty;
       if (typeof property === "string" && STAGED_PROPERTIES.has(property)) {
@@ -4714,6 +4718,7 @@ export default class UIManager extends Manager {
       }
       const parent = this.getElement(params.parent);
       if (parent) {
+        this._swaps.placing(el, parent);
         if (params.before) {
           const before = this.getElement(params.before);
           if (el.parentElement !== parent || el.nextElementSibling !== before) {
@@ -4756,7 +4761,7 @@ export default class UIManager extends Manager {
       this._staleIds.delete(params.element);
       const element = this.getElement(params.element);
       if (element) {
-        const deferred = this.deferredPresence(element, params.attributes);
+        const deferred = this.deferredPresence(element, params.attributes) || this._presenceRequests.staysLeaving(element, params.attributes);
         if (
           params.attributes &&
           PRESENCE_ATTRIBUTE in params.attributes &&

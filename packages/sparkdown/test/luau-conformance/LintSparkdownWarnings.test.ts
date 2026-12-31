@@ -95,7 +95,7 @@ describe("an empty choice", () => {
       "scene start\n  choose\n    * []\n  end\nend\n",
     );
     expect(messages).toContain(
-      "Blank choice - if you intended a default fallback choice, use the `* ->` syntax",
+      coded("blank-choice"),
     );
   });
 });

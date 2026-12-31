@@ -1,6 +1,7 @@
 import { describe, expect, it, vi } from "vitest";
 import { ProgramStory } from "../../src/ts-vm/ProgramStory";
 import { errorsOf, programCompiler, recordedScript, storyRun, warningsOf, type RecordingContext } from "./programHarness";
+import { isCoded } from "../reportText";
 
 const ROOT = "file://proj/";
 const MAIN = `${ROOT}main.sd`;
@@ -231,7 +232,7 @@ describe("a top-level run", () => {
     );
     expect(program.chunks).toBeDefined();
     expect(errorsOf(program)).toEqual([]);
-    const warnings = warningsOf(program).filter(([, message]) => message.includes("raised a warning when it ran: "));
+    const warnings = warningsOf(program).filter(([, message]) => isCoded(message, "warning-in-statement", "warning-in-starting-value", "warning-on-line"));
     expect(warnings.map(([line]) => line)).toEqual([1, 0]);
     expect(warnings[0]![1]).toContain("does not join it");
   });

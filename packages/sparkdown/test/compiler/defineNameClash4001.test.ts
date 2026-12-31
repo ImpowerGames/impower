@@ -2,6 +2,7 @@ import { describe, expect, test } from "vitest";
 import type { SparkProgram } from "../../src/compiler/types/programTypes";
 import { MAIN_URI, programCompiler, programSession } from "../program/programHarness";
 import { coded, reportText } from "../reportText";
+import { duplicateIdentifierMessage } from "../../src/inkjs/compiler/Parser/ParsedHierarchy/DuplicateIdentifier";
 
 const errors = (program: SparkProgram): string[] =>
   Object.values(program.diagnostics ?? {})
@@ -15,7 +16,7 @@ const errors = (program: SparkProgram): string[] =>
     .sort();
 
 const duplicate = (line: number, column: number, name: string, kind: string, firstLine: number) =>
-  `${line}:${column}-${line}:${column + name.length} Duplicate identifier \`${name}\`. A ${kind} named \`${name}\` already exists on line ${firstLine} of 'main'`;
+  `${line}:${column}-${line}:${column + name.length} ${duplicateIdentifierMessage(name, kind, `line ${firstLine} of 'main'`)}`;
 
 const TYPED = 'define color.x {\n  value = "#aa3322"\n}\n';
 const PLAIN = "define x {\n  prop = 3\n}\n";

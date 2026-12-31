@@ -6,8 +6,7 @@ import { fileURLToPath } from "node:url";
 import { readJson } from "../../scripts/review-job-store.mjs";
 import { mainCheckout } from "../../scripts/review-job-root.mjs";
 import { scratchRecordsIn, ticketOfFolder } from "../../scripts/writer-job-root.mjs";
-import { behindLink, linkGuard, liveDeps, removeJobDir, unrecognisedDirs } from "../clean-worktrees/clean-worktrees.mjs";
-import { systemTemp } from "../drive-web-editor/worktree-temp.mjs";
+import { behindLink, foldersLeftIn, linkGuard, liveDeps, removeJobDir } from "../clean-worktrees/clean-worktrees.mjs";
 import { readRecord, updateRecord, pointerFile, acquire, branchTicket, coordinatorMerges, parseCriteria, acceptanceHash, verificationGaps, closedBeforeRun, finishedContainers, withDeliveries, deliveryText, deliveryIdentities, writerKnownEnded, HISTORY, takeSnapshot, readIssueScope, snapshotScope, githubClient, repositoriesOf, closingIn, prRef, qualifyPrs, completingTickets, filedActions, requestMet, mainVerdict, failedJobsOf, MAIN_BRANCH, observeWriterMachine, readWriterDefaults } from "./issue-run.mjs";
 import { assertLiveWatch, endWatch } from "./watch-liveness.mjs";
 import { cleanRecordFolder, cleanRun, keptReport, sweepLeftovers } from "./run-cleanup.mjs";
@@ -687,10 +686,7 @@ const OPEN_STATES = new Set(["intent", "uncertain"]);
 
 const NEXT_FOR_LEFT = "Remove each folder this run made (a registered worktree through clean-worktrees --remove) or name it in the final report";
 
-function foldersLeftIn(scratch, own, deps) {
-  if (scratch === path.dirname(scratch) || within(systemTemp(), scratch)) throw new Error("it is not a session's scratch directory");
-  return unrecognisedDirs(scratch, deps, (error) => { throw error; }).filter((dir) => !within(own, dir) && !within(dir, own));
-}
+const foldersBeside = (scratch, own, deps) => foldersLeftIn(scratch, deps).filter((dir) => !within(own, dir) && !within(dir, own));
 
 function recordedScratches(file, ticket, at, deps) {
   const root = path.dirname(ticket);
@@ -725,14 +721,14 @@ export function leftInScratch(file, deps = liveDeps) {
       const folders = scratch.flatMap((dir) => {
         const link = behindLink(dir, at, deps);
         if (link) throw new Error(link);
-        return foldersLeftIn(dir, folder, deps);
+        return foldersBeside(dir, folder, deps);
       });
       return { scratch, folders, ...(folders.length && { next: NEXT_FOR_LEFT }) };
     } catch (error) { return { scratch, folders: null, reason: `the scratch directories this run's sessions recorded could not be checked: ${error.message}; list them by hand` }; }
   }
   const scratch = [parent, path.dirname(parent)].find((dir) => path.basename(dir) === "scratchpad") ?? parent;
   try {
-    const folders = foldersLeftIn(scratch, folder, deps);
+    const folders = foldersBeside(scratch, folder, deps);
     return { scratch, folders, ...(folders.length && { next: NEXT_FOR_LEFT }) };
   } catch (error) { return { scratch, folders: null, reason: `the run's scratch directory could not be checked: ${error.message}; list it by hand` }; }
 }
@@ -753,9 +749,7 @@ export function retireBlockers(record, snapshot) {
     const num = Number(n);
     const snap = flakeByNumber.get(num);
     if (!snap) blockers.push(`claimed flake Bug #${num} is missing from the snapshot; snapshot again before retiring`);
-    else if (snap.state !== "closed" || (!snap.delivered && snap.stateReason !== "completed")) {
-      blockers.push(`claimed flake Bug #${num} is ${snap.state}${snap.state === "closed" ? " without a merged fix on origin/main" : ""}; finish and merge its PR (or complete a planned handoff) before retiring`);
-    }
+    else if (snap.state !== "closed") blockers.push(`claimed flake Bug #${num} is ${snap.state}; finish and merge its PR, or close it when it needs no fix of its own (or complete a planned handoff), before retiring`);
   }
   return blockers;
 }

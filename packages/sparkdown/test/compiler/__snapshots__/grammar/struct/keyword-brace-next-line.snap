@@ -3,10 +3,13 @@ sparkdown [0..150]
  │   ├─ LuauLayout_begin [0..7]
  │   │   ├─ LuauLayout_begin_c1 0
  │   │   │   └─ OptionalWhitespace 0
- │   │   ├─ LuauLayout_begin_c2 [0..6]
+ │   │   ├─ LuauLayout_begin_c2 0
+ │   │   ├─ LuauLayout_begin_c3 0
+ │   │   ├─ LuauLayout_begin_c4 [0..6]
  │   │   │   └─ LuauLayoutKeyword [0..6]: "layout"
- │   │   └─ LuauLayout_begin_c3 [6..7]
- │   │       └─ OptionalWhitespace [6..7]: " "
+ │   │   ├─ LuauLayout_begin_c5 [6..7]
+ │   │   │   └─ OptionalWhitespace [6..7]: " "
+ │   │   └─ LuauLayout_begin_c6 7
  │   ├─ LuauLayout_content [7..39]
  │   │   ├─ LuauLayoutNameHeader [7..10]
  │   │   │   ├─ LuauLayoutNameHeader_begin [7..10]
@@ -239,10 +242,13 @@ sparkdown [0..150]
  │   ├─ LuauLayout_begin [121..128]
  │   │   ├─ LuauLayout_begin_c1 121
  │   │   │   └─ OptionalWhitespace 121
- │   │   ├─ LuauLayout_begin_c2 [121..127]
+ │   │   ├─ LuauLayout_begin_c2 121
+ │   │   ├─ LuauLayout_begin_c3 121
+ │   │   ├─ LuauLayout_begin_c4 [121..127]
  │   │   │   └─ LuauLayoutKeyword [121..127]: "layout"
- │   │   └─ LuauLayout_begin_c3 [127..128]
- │   │       └─ OptionalWhitespace [127..128]: " "
+ │   │   ├─ LuauLayout_begin_c5 [127..128]
+ │   │   │   └─ OptionalWhitespace [127..128]: " "
+ │   │   └─ LuauLayout_begin_c6 128
  │   ├─ LuauLayout_content [128..149]
  │   │   ├─ LuauLayoutNameHeader [128..134]
  │   │   │   ├─ LuauLayoutNameHeader_begin [128..133]

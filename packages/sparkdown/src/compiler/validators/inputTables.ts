@@ -172,6 +172,11 @@ export const CONTEXT_TYPE: InputTable<string, boolean> = {
   input: (type, inputs) => own(inputs.context, type) !== undefined,
 };
 
+export const CONTEXT_ENTRY: InputTable<readonly [type: string, name: string], boolean> = {
+  name: "contextEntry",
+  input: ([type, name], inputs) => own(own(inputs.context, type) as object | undefined, name) !== undefined,
+};
+
 export const MORPH_CHANNEL_PRESENT: InputTable<string, boolean> = {
   name: "morphChannelPresent",
   input: (_, inputs) => inputs.morphs !== undefined,
