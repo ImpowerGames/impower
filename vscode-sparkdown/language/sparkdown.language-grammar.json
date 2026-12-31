@@ -94,6 +94,44 @@
     "CHOICE_CUE_VARIANT": "(?:{{WS}}+\\[{{CHOICE_CUE_VARIANT_PART}}\\])",
     "CHOICE_CUE_HEAD": "(?:{{CHOICE_CUE_FIRST_WORD}}{{CHOICE_CUE_NEXT_NAME_WORD}}*{{CHOICE_CUE_VARIANT}}?)",
     "CHOICE_HEADER_LINE_BREAK_TAKEN": "(?:\\G(?![\\s\\S]))",
+    "CHOICE_TEXT_LINE_START": "(?:\\G|^)",
+    "LUAU_STORY_LINE_KEYWORDS": [
+      "scene",
+      "branch",
+      "choose",
+      "then",
+      "if",
+      "elseif",
+      "else",
+      "for",
+      "while",
+      "do",
+      "repeat",
+      "until",
+      "end",
+      "queue",
+      "cycle",
+      "chain",
+      "shuffle",
+      "match",
+      "plural",
+      "label",
+      "done",
+      "fin",
+      "run",
+      "local",
+      "store",
+      "const",
+      "function",
+      "return",
+      "break",
+      "continue"
+    ],
+    "CHOICE_LINE_KEYWORD": "(?:{{LUAU_STORY_LINE_KEYWORDS}}(?![:]))",
+    "CHOICE_OTHER_LINE_START": "(?:[*+]{{EOK}}|[&]{{EOK}}|[|;]|[<][-]|{{CHOICE_LINE_KEYWORD}})",
+    "CHOICE_OTHER_LINE": "(?:(?!\\G)^(?={{WS}}*{{CHOICE_OTHER_LINE_START}}))",
+    "CHOICE_LINE_UNDER_LABEL": "(?:^(?!{{WS}}*{{LINE_COMMENT_MARK}})(?={{WS}}*\\S))",
+    "CHOICE_LABEL_AHEAD": "(?:\\G(?=label{{WS}}+{{IDENTIFIER}}))",
     "CHOICE_ONLY_TEXT_END": "(?:\\]|$|{{WS}}*[-][>])",
     "CHOICE_ONLY_REGION_CHARACTER": "(?:(?!{{CHOICE_ONLY_TEXT_END}})[^\\r\\n])",
     "CHOICE_ONLY_TEXT_TAG": "(?:{{TAG_START}}{{CHOICE_ONLY_REGION_CHARACTER}}*)",
@@ -1899,7 +1937,7 @@
     "Choice": {
       "tag": "meta",
       "name": "entity.choice.sd",
-      "begin": "([^\\S\\n\\r]*)((?:(?:[*](?:$|[^\\S\\n\\r]+|(?=(?:[:]|[#]+(?=(?:$|[^\\S\\n\\r]))|[-][-]))))+|(?:[+](?:$|[^\\S\\n\\r]+|(?=(?:[:]|[#]+(?=(?:$|[^\\S\\n\\r]))|[-][-]))))+))([(][^()\\r\\n]*[)][^\\S\\n\\r]*)?((?:\\r\\n|\\r|\\n))?",
+      "begin": "([^\\S\\n\\r]*)((?:(?:[*](?:$|[^\\S\\n\\r]+|(?=(?:[:]|[#]+(?=(?:$|[^\\S\\n\\r]))|[-][-]))))+|(?:[+](?:$|[^\\S\\n\\r]+|(?=(?:[:]|[#]+(?=(?:$|[^\\S\\n\\r]))|[-][-]))))+))((?:\\r\\n|\\r|\\n))?",
       "beginCaptures": {
         "1": {
           "patterns": [
@@ -1918,19 +1956,15 @@
         "3": {
           "patterns": [
             {
-              "include": "#Label"
-            }
-          ]
-        },
-        "4": {
-          "patterns": [
-            {
               "include": "#Newline"
             }
           ]
         }
       },
       "patterns": [
+        {
+          "include": "#ChoiceLabelLine"
+        },
         {
           "include": "#Annotation"
         },
@@ -1956,10 +1990,68 @@
           "include": "#ExtraWhitespace"
         }
       ],
-      "end": "(?!\\G(?![\\s\\S]))(?=$)"
+      "end": "(?:(?!\\G(?![\\s\\S]))(?=$)|(?=(?!\\G)^(?=[^\\S\\n\\r]*(?:[*+](?:$|[^\\S\\n\\r]+|(?=(?:[:]|[#]+(?=(?:$|[^\\S\\n\\r]))|[-][-])))|[&](?:$|[^\\S\\n\\r]+|(?=(?:[:]|[#]+(?=(?:$|[^\\S\\n\\r]))|[-][-])))|[|;]|[<][-]|(?<!(?:[a-zA-Z0-9_]|[a-zA-Z0-9_]@))(?:scene|branch|choose|then|if|elseif|else|for|while|do|repeat|until|end|queue|cycle|chain|shuffle|match|plural|label|done|fin|run|local|store|const|function|return|break|continue)(?!(?:[a-zA-Z0-9_]|(?:[@][a-zA-Z0-9_])))(?![:])))))"
+    },
+    "ChoiceLabelLine": {
+      "begin": "\\G(?=label[^\\S\\n\\r]+[_\\p{L}][0-9_\\p{L}-]*(?:[@][0-9_\\p{L}][0-9_\\p{L}-]*)*(?<![-]))",
+      "patterns": [
+        {
+          "include": "#ChoiceLabelAnchor"
+        },
+        {
+          "include": "#SparkdownInlineComment"
+        },
+        {
+          "include": "#SparkdownBlockComment"
+        },
+        {
+          "include": "#ExtraWhitespace"
+        },
+        {
+          "include": "#Newline"
+        },
+        {
+          "include": "#Unknown"
+        }
+      ],
+      "end": "(?=^(?![^\\S\\n\\r]*[/]{2}(?=(?:$|[^\\S\\n\\r])))(?=[^\\S\\n\\r]*\\S))"
+    },
+    "ChoiceLabelAnchor": {
+      "node": "LabelAnchor",
+      "match": "\\G(label(?!(?:[a-zA-Z0-9_]|[@][a-zA-Z0-9_])))([^\\S\\n\\r]+)([_\\p{L}][0-9_\\p{L}-]*(?:[@][0-9_\\p{L}][0-9_\\p{L}-]*)*(?<![-]))([^\\S\\n\\r]+)?",
+      "captures": {
+        "1": {
+          "patterns": [
+            {
+              "include": "#LuauLabelKeyword"
+            }
+          ]
+        },
+        "2": {
+          "patterns": [
+            {
+              "include": "#RequiredWhitespace"
+            }
+          ]
+        },
+        "3": {
+          "patterns": [
+            {
+              "include": "#LabelDeclarationName"
+            }
+          ]
+        },
+        "4": {
+          "patterns": [
+            {
+              "include": "#ExtraWhitespace"
+            }
+          ]
+        }
+      }
     },
     "ChoiceSpokenText": {
-      "begin": "\\G((?:[^\\S\\n\\r]*)(?:(?:\\\\.|[/](?!(?:[/](?:$|[^\\S\\n\\r])|[*]))|[^\\s\\[\\]{}<>#:/\\\\(])(?:\\\\.|[/](?!(?:[/](?:$|[^\\S\\n\\r])|[*]))|[^\\s\\[\\]{}<>#:/\\\\])*(?:[^\\S\\n\\r]+(?:\\\\.|[/](?!(?:[/](?:$|[^\\S\\n\\r])|[*]))|[^\\s\\[\\]{}<>#:/\\\\])+)*(?:[^\\S\\n\\r]+\\[(?:[^\\S\\n\\r]*[<>][^\\S\\n\\r]*|(?:[/](?!(?:[/](?:$|[^\\S\\n\\r])|[*]))|[^\\[\\]{}<>#:/\\\\\\r\\n])*)\\])?)(?:[:])(?:[^\\S\\n\\r]+))",
+      "begin": "(?:\\G|^)((?:[^\\S\\n\\r]*)(?:(?:\\\\.|[/](?!(?:[/](?:$|[^\\S\\n\\r])|[*]))|[^\\s\\[\\]{}<>#:/\\\\(])(?:\\\\.|[/](?!(?:[/](?:$|[^\\S\\n\\r])|[*]))|[^\\s\\[\\]{}<>#:/\\\\])*(?:[^\\S\\n\\r]+(?:\\\\.|[/](?!(?:[/](?:$|[^\\S\\n\\r])|[*]))|[^\\s\\[\\]{}<>#:/\\\\])+)*(?:[^\\S\\n\\r]+\\[(?:[^\\S\\n\\r]*[<>][^\\S\\n\\r]*|(?:[/](?!(?:[/](?:$|[^\\S\\n\\r])|[*]))|[^\\[\\]{}<>#:/\\\\\\r\\n])*)\\])?)(?:[:])(?:[^\\S\\n\\r]+))",
       "beginCaptures": {
         "1": {
           "patterns": [
@@ -5463,63 +5555,6 @@
           ]
         }
       }
-    },
-    "Label": {
-      "match": "([(])([^\\S\\n\\r]+)?([_\\p{L}][0-9_\\p{L}-]*(?:[@][0-9_\\p{L}][0-9_\\p{L}-]*)*(?<![-]))([^\\S\\n\\r]+)?([)])([^\\S\\n\\r]*)",
-      "captures": {
-        "1": {
-          "patterns": [
-            {
-              "include": "#LabelBeginMark"
-            }
-          ]
-        },
-        "2": {
-          "patterns": [
-            {
-              "include": "#ExtraWhitespace"
-            }
-          ]
-        },
-        "3": {
-          "patterns": [
-            {
-              "include": "#LabelDeclarationName"
-            }
-          ]
-        },
-        "4": {
-          "patterns": [
-            {
-              "include": "#ExtraWhitespace"
-            }
-          ]
-        },
-        "5": {
-          "patterns": [
-            {
-              "include": "#LabelEndMark"
-            }
-          ]
-        },
-        "6": {
-          "patterns": [
-            {
-              "include": "#OptionalWhitespace"
-            }
-          ]
-        }
-      }
-    },
-    "LabelBeginMark": {
-      "tag": "keyword",
-      "name": "keyword.flow.label.sd",
-      "match": "[(]"
-    },
-    "LabelEndMark": {
-      "tag": "keyword",
-      "name": "keyword.flow.label.sd",
-      "match": "[)]"
     },
     "LabelDeclarationName": {
       "tag": "definition(heading)",
@@ -16330,7 +16365,7 @@
       }
     },
     "LuauSparkdownChooseThenClause": {
-      "begin": "([^\\S\\n\\r]*)(then(?!(?:[a-zA-Z0-9_]|[@][a-zA-Z0-9_])))([^\\S\\n\\r]*)([(][^()\\r\\n]*[)][^\\S\\n\\r]*)?",
+      "begin": "([^\\S\\n\\r]*)(then(?!(?:[a-zA-Z0-9_]|[@][a-zA-Z0-9_])))([^\\S\\n\\r]*)",
       "beginCaptures": {
         "1": {
           "patterns": [
@@ -16350,13 +16385,6 @@
           "patterns": [
             {
               "include": "#OptionalWhitespace"
-            }
-          ]
-        },
-        "4": {
-          "patterns": [
-            {
-              "include": "#Label"
             }
           ]
         }

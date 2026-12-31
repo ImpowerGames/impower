@@ -58,13 +58,16 @@ scene start
 
   choose
     Answer:
-    + (a) A friend
+    + label a
+      A friend
       Welcome, friend.
       -> DONE
-    + (b) A stranger
+    + label b
+      A stranger
       Leave at once.
       -> DONE
-    + (c) Nobody
+    + label c
+      Nobody
       Then nobody may pass.
       -> DONE
   end

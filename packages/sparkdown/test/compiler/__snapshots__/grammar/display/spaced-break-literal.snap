@@ -23,8 +23,7 @@ sparkdown [0..197]
  │   │   │   │   │   └─ OptionalWhitespace [12..14]: "  "
  │   │   │   │   ├─ Choice_begin_c2 [14..16]
  │   │   │   │   │   └─ ChoiceMark [14..16]: "+ "
- │   │   │   │   ├─ Choice_begin_c3 16
- │   │   │   │   └─ Choice_begin_c4 16
+ │   │   │   │   └─ Choice_begin_c3 16
  │   │   │   ├─ Choice_content [16..44]
  │   │   │   │   └─ ChoiceSuppression [16..44]
  │   │   │   │       ├─ ChoiceSuppression_begin [16..17]

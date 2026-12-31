@@ -159,7 +159,7 @@ describe("choose blocks on the program engine", () => {
       "    end",
       "    * Knock",
       "      Nobody answers.",
-      "  then (hallway)",
+      "  then", "    label hallway",
       "    You step back.",
       "  end",
       "  After.",
@@ -357,7 +357,7 @@ describe("choose blocks on the program engine", () => {
       "      choose",
       "        * Inner one",
       "          Inner {inner}.",
-      "      then (inner_then)",
+      "      then", "        label inner_then",
       "        Inner then {inner} {inner_then}.",
       "      end",
       "    end",
@@ -444,7 +444,7 @@ describe("choose blocks on the program engine", () => {
       ["Caption 1.", "Still in the preamble.", "Inner A", "Took inner A.", "Caption 2.", "Still in the preamble.", "Outer", "Took outer.", "Caption 3."],
     ];
     for (const inner of [
-      ["      choose", "        * Inner A", "          Took inner A.", "        * Inner B", "      then (inner_then)", "        Inner then {inner_then}.", "      end"],
+      ["      choose", "        * Inner A", "          Took inner A.", "        * Inner B", "      then", "        label inner_then", "        Inner then {inner_then}.", "      end"],
       ["      choose", "        * Inner A", "          Took inner A.", "      end", "      Still in the preamble."],
     ]) {
       const text = [
@@ -512,7 +512,7 @@ describe("choose blocks on the program engine", () => {
       "        * Inner",
       "          Took inner.",
       "      end",
-      "    then (inner_then)",
+      "    then", "      label inner_then",
       "      Inner then.",
       "      Inner then again.",
       "    end",
@@ -544,7 +544,7 @@ describe("choose blocks on the program engine", () => {
       "      end",
       "      * Direct",
       "        Took direct.",
-      "    then (inner_then)",
+      "    then", "      label inner_then",
       "      Inner then {inner_then}.",
       "    end",
       "    + Outer",
@@ -696,7 +696,7 @@ describe("choose blocks on the program engine", () => {
       "      Stayed.",
       "    * Away",
       "      -> away",
-      "  then (rejoin)",
+      "  then", "    label rejoin",
       "    Rejoined {rejoin}.",
       "  end",
       "  More of the scene.",
@@ -720,7 +720,7 @@ describe("choose blocks on the program engine", () => {
       "  choose",
       "    * Start [only] after # first # second",
       "      Took it {pick}.",
-      "    * (pick) Named [choice]",
+      "    * label pick", "      Named [choice]",
       "      Named {pick}.",
       "    + {top > 2 ? \"Leave\" : \"Wait\"}",
       "      -> out",
@@ -786,7 +786,7 @@ describe("the choose chunk", () => {
     "      You go in.",
     "    * Knock",
     "      Nobody answers.",
-    "  then (hallway)",
+    "  then", "    label hallway",
     "    You step back.",
     "    The hallway is dark.",
     "  end",
@@ -902,7 +902,7 @@ describe("the choose chunk", () => {
         "    end",
         "    + Leave",
         "    * ->",
-        "  then (after)",
+        "  then", "    label after",
         "    Done.",
         "  end",
         "end",
@@ -1328,7 +1328,7 @@ describe("a label in the body of a then clause", () => {
 
   it("keeps both names when the clause names its own label", (context) => {
     const named = reentered
-      .replace("  then\n", "  then (after)\n")
+      .replace("  then\n", "  then\n    label after\n")
       .replace("-> start.inner", "-> start.after");
     expect(diagnostics(silence(() => compileScript(named)).program)).toEqual([]);
     const [run] = runsOf(context, named, [[0]]);

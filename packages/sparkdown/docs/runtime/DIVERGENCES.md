@@ -84,7 +84,8 @@ choose
     then
       He sits down without being asked.
     end
-then (optional_label)           // labeled gather
+then
+  label optional_label           // names the gather
   "Either way, I'm not leaving until I hear it."
 end
 -> DONE
@@ -94,7 +95,8 @@ Translation rules from ink:
 
 - `* * * foo` (depth 3) → single `*` inside three nested `choose` blocks
 - `- - foo` (depth 2 gather) → `then` clause of the innermost `choose`
-- `- (label) foo` → `then (label) foo`
+- `- (label) foo` → `then`, with `label NAME` and `foo` on the lines below
+- `* (label) foo` → `* label NAME`, with `foo` on the next line
 - Multiple weaves at the same scope: each `choose ... then ... end` is self-contained — write `end` then start the next `choose`. (No chaining shortcut: keeping the close-token explicit avoids relying on indentation for block scoping.)
 
 The display lines written in a `choose` block before its first choice are its caption, the line the choices answer. The last of them shows together with the choices: its newline waits, so the step runs on through whatever runs between it and the choices and completes with the caption and the choices at once. That holds on every run where nothing else shows before the choices, whether what runs is an assignment, an external call, a function that shows nothing, or a conditional that shows nothing this time, and a first choice inside a conditional is reached the same way. If something does show first (a `display` call, a line a function or a conditional shows, a tag), the caption's newline is written before it, the caption is a step of its own, and the next step starts with what showed. Earlier caption lines are steps of their own. Write the line the choices answer inside the block, as in the example above, so it stays on screen while the player picks.
@@ -128,8 +130,8 @@ scope frame.
 Cost vs. ink's syntax: roughly 3 more lines per simple weave (the
 `choose` / `then` / `end` keywords). The gain: depth is structural
 not numeric (no counting marks), nesting is visually unambiguous,
-gathers are labeled-or-not symmetrically with `then (label)` /
-`then`, and the syntax matches the rest of the Luau-style block
+gathers and choices are named by the same `label NAME` line as any
+other place, and the syntax matches the rest of the Luau-style block
 constructs.
 
 > **Migration status:** ink's legacy mark-counted weave syntax
@@ -473,7 +475,7 @@ Sparkdown's own statements (`store`, `const`, `define`, `scene`, `branch`,
 wherever Luau allows a name: a `local`, a parameter, a function's name, a
 table key. A scene's, a branch's, a choice's or a gather's name is the
 story's own, diverted to rather than read as Luau, so it may be any word its
-construct's shape allows, Luau's keywords included (`+ (then)`,
+construct's shape allows, Luau's keywords included (`label then`,
 `-> then`). One gap remains: the grammar still reads `define` and `store`
 inside a function as Sparkdown's declarations where a value or a statement
 begins (`local store = 1`, `return define`), and `const` at the start of the

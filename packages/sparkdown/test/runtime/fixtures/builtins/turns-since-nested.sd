@@ -4,7 +4,8 @@ end
 scene empty_world
   {count.turns(-> then)} = \-1
   choose
-    + (then) stuff
+    + label then
+      stuff
   then
     {count.turns(-> then)} = 0
     choose

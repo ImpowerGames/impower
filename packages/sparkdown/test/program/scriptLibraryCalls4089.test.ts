@@ -87,8 +87,8 @@ describe("a call through a library's name that a local takes on some paths", () 
     "end",
   ];
   const inBranch = enteringLate("two.b", "-> b", "branch b", `  ${READ}`, "end");
-  const afterThenLabel = enteringLate("two.late", "choose", "  + [C]", "    C.", "then (late)", `  ${READ}`, "end");
-  const inLabeledChoice = enteringLate("two.late", "choose", "  + (late) [C]", `    ${READ}`, "end");
+  const afterThenLabel = enteringLate("two.late", "choose", "  + [C]", "    C.", "then", "  label late", `  ${READ}`, "end");
+  const inLabeledChoice = enteringLate("two.late", "choose", "  + label late", "    [C]", `    ${READ}`, "end");
 
   shows([
     ["calls the library when the last choice declares the local and another is picked", inLast, [0], ["A.", LIBRARY, "Closure 1.", "After 1."]],

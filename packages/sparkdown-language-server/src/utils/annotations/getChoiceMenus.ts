@@ -28,7 +28,7 @@ const CHOOSE_CONTENT = "LuauSparkdownChooseBlock_content";
 const CHOOSE_KEYWORD = "LuauChooseKeyword";
 const CHOICE_CONTENT = "Choice_content";
 const THEN_CLAUSE = "LuauSparkdownChooseThenClause";
-const COMMENTS = new Set(["SparkdownBlockComment", "SparkdownInlineComment"]);
+const UNSHOWN = new Set(["SparkdownBlockComment", "SparkdownInlineComment", "ChoiceLabelLine"]);
 const CONTAINS_BLOCKS = /(?:Block|Clause|Loop|ArmLines)(?:_content)?$/;
 const FALLBACK_NAME = "choose";
 
@@ -87,11 +87,11 @@ export const getChoiceMenus = (
     return node.to - slice.trimStart().length;
   };
 
-  const textWithoutComments = (node: SyntaxNode) =>
+  const shownText = (node: SyntaxNode) =>
     readSkipping(
       node,
       (from, to) => text.slice(from, to),
-      (child) => COMMENTS.has(child.name),
+      (child) => UNSHOWN.has(child.name),
     );
 
   const source = {
@@ -104,7 +104,7 @@ export const getChoiceMenus = (
     boundary: number,
   ): ChoiceMenuOption | undefined => {
     const content = choice.getChild(CHOICE_CONTENT);
-    const name = content ? oneLine(textWithoutComments(content)) : "";
+    const name = content ? oneLine(shownText(content)) : "";
     if (!name) {
       return undefined;
     }

@@ -1,7 +1,7 @@
-sparkdown [0..424]
- ├─ SceneBlock [0..423]
+sparkdown [0..413]
+ ├─ SceneBlock [0..412]
  │   ├─ SceneBlock_begin 0
- │   ├─ SceneBlock_content [0..420]
+ │   ├─ SceneBlock_content [0..409]
  │   │   ├─ Scene [0..11]
  │   │   │   ├─ Scene_begin [0..6]
  │   │   │   │   ├─ Scene_begin_c1 0
@@ -17,7 +17,7 @@ sparkdown [0..424]
  │   │   │   │       └─ SceneWithoutParametersDeclaration_c2 11
  │   │   │   └─ Scene_end 11
  │   │   ├─ Newline [11..12]: "\n"
- │   │   ├─ LuauSparkdownChooseBlock [12..419]
+ │   │   ├─ LuauSparkdownChooseBlock [12..408]
  │   │   │   ├─ LuauSparkdownChooseBlock_begin [12..20]
  │   │   │   │   ├─ LuauSparkdownChooseBlock_begin_c1 [12..14]
  │   │   │   │   │   └─ OptionalWhitespace [12..14]: "  "
@@ -25,7 +25,7 @@ sparkdown [0..424]
  │   │   │   │   │   └─ LuauChooseKeyword [14..20]: "choose"
  │   │   │   │   └─ LuauSparkdownChooseBlock_begin_c3 20
  │   │   │   │       └─ OptionalWhitespace 20
- │   │   │   ├─ LuauSparkdownChooseBlock_content [20..414]
+ │   │   │   ├─ LuauSparkdownChooseBlock_content [20..403]
  │   │   │   │   ├─ Newline [20..21]: "\n"
  │   │   │   │   ├─ Choice [21..50]
  │   │   │   │   │   ├─ Choice_begin [21..27]
@@ -33,8 +33,7 @@ sparkdown [0..424]
  │   │   │   │   │   │   │   └─ OptionalWhitespace [21..25]: "    "
  │   │   │   │   │   │   ├─ Choice_begin_c2 [25..27]
  │   │   │   │   │   │   │   └─ ChoiceMark [25..27]: "* "
- │   │   │   │   │   │   ├─ Choice_begin_c3 27
- │   │   │   │   │   │   └─ Choice_begin_c4 27
+ │   │   │   │   │   │   └─ Choice_begin_c3 27
  │   │   │   │   │   ├─ Choice_content [27..50]
  │   │   │   │   │   │   └─ ChoiceStartText [27..50]
  │   │   │   │   │   │       ├─ ChoiceStartText_begin 27
@@ -63,8 +62,7 @@ sparkdown [0..424]
  │   │   │   │   │   │   │   └─ OptionalWhitespace [51..55]: "    "
  │   │   │   │   │   │   ├─ Choice_begin_c2 [55..57]
  │   │   │   │   │   │   │   └─ ChoiceMark [55..57]: "* "
- │   │   │   │   │   │   ├─ Choice_begin_c3 57
- │   │   │   │   │   │   └─ Choice_begin_c4 57
+ │   │   │   │   │   │   └─ Choice_begin_c3 57
  │   │   │   │   │   ├─ Choice_content [57..68]
  │   │   │   │   │   │   └─ ChoiceStartText [57..68]
  │   │   │   │   │   │       ├─ ChoiceStartText_begin 57
@@ -85,8 +83,7 @@ sparkdown [0..424]
  │   │   │   │   │   │   │   └─ OptionalWhitespace [69..73]: "    "
  │   │   │   │   │   │   ├─ Choice_begin_c2 [73..75]
  │   │   │   │   │   │   │   └─ ChoiceMark [73..75]: "* "
- │   │   │   │   │   │   ├─ Choice_begin_c3 75
- │   │   │   │   │   │   └─ Choice_begin_c4 75
+ │   │   │   │   │   │   └─ Choice_begin_c3 75
  │   │   │   │   │   ├─ Choice_content [75..107]
  │   │   │   │   │   │   └─ ChoiceSpokenText [75..107]
  │   │   │   │   │   │       ├─ ChoiceSpokenText_begin [75..94]
@@ -137,448 +134,399 @@ sparkdown [0..424]
  │   │   │   │   │   │       └─ ChoiceSpokenText_end 107
  │   │   │   │   │   └─ Choice_end 107
  │   │   │   │   ├─ Newline [107..108]: "\n"
- │   │   │   │   ├─ Choice [108..145]
- │   │   │   │   │   ├─ Choice_begin [108..122]
+ │   │   │   │   ├─ Choice [108..125]
+ │   │   │   │   │   ├─ Choice_begin [108..114]
  │   │   │   │   │   │   ├─ Choice_begin_c1 [108..112]
  │   │   │   │   │   │   │   └─ OptionalWhitespace [108..112]: "    "
  │   │   │   │   │   │   ├─ Choice_begin_c2 [112..114]
- │   │   │   │   │   │   │   └─ ChoiceMark [112..114]: "* "
- │   │   │   │   │   │   ├─ Choice_begin_c3 [114..122]
- │   │   │   │   │   │   │   └─ Label [114..122]
- │   │   │   │   │   │   │       ├─ Label_c1 [114..115]
- │   │   │   │   │   │   │       │   └─ LabelBeginMark [114..115]: "("
- │   │   │   │   │   │   │       ├─ Label_c2 115
- │   │   │   │   │   │   │       ├─ Label_c3 [115..120]
- │   │   │   │   │   │   │       │   └─ LabelDeclarationName [115..120]: "label"
- │   │   │   │   │   │   │       ├─ Label_c4 120
- │   │   │   │   │   │   │       ├─ Label_c5 [120..121]
- │   │   │   │   │   │   │       │   └─ LabelEndMark [120..121]: ")"
- │   │   │   │   │   │   │       └─ Label_c6 [121..122]
- │   │   │   │   │   │   │           └─ OptionalWhitespace [121..122]: " "
- │   │   │   │   │   │   └─ Choice_begin_c4 122
- │   │   │   │   │   ├─ Choice_content [122..145]
- │   │   │   │   │   │   └─ ChoiceStartText [122..145]
- │   │   │   │   │   │       ├─ ChoiceStartText_begin 122
- │   │   │   │   │   │       ├─ ChoiceStartText_content [122..145]
- │   │   │   │   │   │       │   └─ ChoiceStartTextContent [122..145]
- │   │   │   │   │   │       │       └─ ChoiceStartTextContent_c1 [122..145]
- │   │   │   │   │   │       │           ├─ Word [122..124]: "if"
- │   │   │   │   │   │       │           ├─ Space [124..125]: " "
- │   │   │   │   │   │       │           ├─ Word [125..129]: "gold"
- │   │   │   │   │   │       │           ├─ Space [129..130]: " "
- │   │   │   │   │   │       │           ├─ Punctuation [130..131]: ">"
- │   │   │   │   │   │       │           ├─ Space [131..132]: " "
- │   │   │   │   │   │       │           ├─ Word [132..133]: "5"
- │   │   │   │   │   │       │           ├─ Space [133..134]: " "
- │   │   │   │   │   │       │           ├─ Word [134..137]: "Buy"
- │   │   │   │   │   │       │           ├─ Space [137..138]: " "
- │   │   │   │   │   │       │           ├─ Word [138..139]: "a"
- │   │   │   │   │   │       │           ├─ Space [139..140]: " "
- │   │   │   │   │   │       │           └─ Word [140..145]: "horse"
- │   │   │   │   │   │       └─ ChoiceStartText_end 145
- │   │   │   │   │   └─ Choice_end 145
- │   │   │   │   ├─ Newline [145..146]: "\n"
- │   │   │   │   ├─ Choice [146..171]
- │   │   │   │   │   ├─ Choice_begin [146..160]
- │   │   │   │   │   │   ├─ Choice_begin_c1 [146..150]
- │   │   │   │   │   │   │   └─ OptionalWhitespace [146..150]: "    "
- │   │   │   │   │   │   ├─ Choice_begin_c2 [150..152]
- │   │   │   │   │   │   │   └─ ChoiceMark [150..152]: "+ "
- │   │   │   │   │   │   ├─ Choice_begin_c3 [152..160]
- │   │   │   │   │   │   │   └─ Label [152..160]
- │   │   │   │   │   │   │       ├─ Label_c1 [152..153]
- │   │   │   │   │   │   │       │   └─ LabelBeginMark [152..153]: "("
- │   │   │   │   │   │   │       ├─ Label_c2 153
- │   │   │   │   │   │   │       ├─ Label_c3 [153..158]
- │   │   │   │   │   │   │       │   └─ LabelDeclarationName [153..158]: "label"
- │   │   │   │   │   │   │       ├─ Label_c4 158
- │   │   │   │   │   │   │       ├─ Label_c5 [158..159]
- │   │   │   │   │   │   │       │   └─ LabelEndMark [158..159]: ")"
- │   │   │   │   │   │   │       └─ Label_c6 [159..160]
- │   │   │   │   │   │   │           └─ OptionalWhitespace [159..160]: " "
- │   │   │   │   │   │   └─ Choice_begin_c4 160
- │   │   │   │   │   ├─ Choice_content [160..171]
- │   │   │   │   │   │   └─ ChoiceStartText [160..171]
- │   │   │   │   │   │       ├─ ChoiceStartText_begin 160
- │   │   │   │   │   │       ├─ ChoiceStartText_content [160..171]
- │   │   │   │   │   │       │   └─ ChoiceStartTextContent [160..171]
- │   │   │   │   │   │       │       └─ ChoiceStartTextContent_c1 [160..171]
- │   │   │   │   │   │       │           ├─ Word [160..162]: "if"
- │   │   │   │   │   │       │           ├─ Space [162..163]: " "
- │   │   │   │   │   │       │           ├─ Word [163..166]: "you"
- │   │   │   │   │   │       │           ├─ Space [166..167]: " "
- │   │   │   │   │   │       │           └─ Word [167..171]: "dare"
- │   │   │   │   │   │       └─ ChoiceStartText_end 171
- │   │   │   │   │   └─ Choice_end 171
- │   │   │   │   ├─ Newline [171..172]: "\n"
- │   │   │   │   ├─ Choice [172..218]
- │   │   │   │   │   ├─ Choice_begin [172..186]
- │   │   │   │   │   │   ├─ Choice_begin_c1 [172..176]
- │   │   │   │   │   │   │   └─ OptionalWhitespace [172..176]: "    "
- │   │   │   │   │   │   ├─ Choice_begin_c2 [176..178]
- │   │   │   │   │   │   │   └─ ChoiceMark [176..178]: "* "
- │   │   │   │   │   │   ├─ Choice_begin_c3 [178..186]
- │   │   │   │   │   │   │   └─ Label [178..186]
- │   │   │   │   │   │   │       ├─ Label_c1 [178..179]
- │   │   │   │   │   │   │       │   └─ LabelBeginMark [178..179]: "("
- │   │   │   │   │   │   │       ├─ Label_c2 179
- │   │   │   │   │   │   │       ├─ Label_c3 [179..184]
- │   │   │   │   │   │   │       │   └─ LabelDeclarationName [179..184]: "label"
- │   │   │   │   │   │   │       ├─ Label_c4 184
- │   │   │   │   │   │   │       ├─ Label_c5 [184..185]
- │   │   │   │   │   │   │       │   └─ LabelEndMark [184..185]: ")"
- │   │   │   │   │   │   │       └─ Label_c6 [185..186]
- │   │   │   │   │   │   │           └─ OptionalWhitespace [185..186]: " "
- │   │   │   │   │   │   └─ Choice_begin_c4 186
- │   │   │   │   │   ├─ Choice_content [186..218]
- │   │   │   │   │   │   └─ ChoiceSpokenText [186..218]
- │   │   │   │   │   │       ├─ ChoiceSpokenText_begin [186..205]
- │   │   │   │   │   │       │   └─ ChoiceSpokenText_begin_c1 [186..205]
- │   │   │   │   │   │       │       └─ ChoiceCue [186..205]
- │   │   │   │   │   │       │           ├─ ChoiceCue_c1 186
- │   │   │   │   │   │       │           │   └─ OptionalWhitespace 186
- │   │   │   │   │   │       │           ├─ ChoiceCue_c2 [186..203]
- │   │   │   │   │   │       │           │   └─ DialogueCharacter [186..203]
- │   │   │   │   │   │       │           │       ├─ DialogueCharacter_c1 186
- │   │   │   │   │   │       │           │       ├─ DialogueCharacter_c2 186
- │   │   │   │   │   │       │           │       ├─ DialogueCharacter_c3 186
- │   │   │   │   │   │       │           │       ├─ DialogueCharacter_c4 [186..203]
- │   │   │   │   │   │       │           │       │   └─ DialogueCharacterName [186..203]
- │   │   │   │   │   │       │           │       │       └─ DialogueCharacterName_c1 [186..203]
- │   │   │   │   │   │       │           │       │           ├─ Word [186..188]: "if"
- │   │   │   │   │   │       │           │       │           ├─ Space [188..189]: " "
- │   │   │   │   │   │       │           │       │           ├─ Word [189..192]: "has"
- │   │   │   │   │   │       │           │       │           ├─ Punctuation [192..193]: "_"
- │   │   │   │   │   │       │           │       │           ├─ Word [193..197]: "pick"
- │   │   │   │   │   │       │           │       │           ├─ Space [197..198]: " "
- │   │   │   │   │   │       │           │       │           └─ Word [198..203]: "BUNNY"
- │   │   │   │   │   │       │           │       ├─ DialogueCharacter_c5 203
- │   │   │   │   │   │       │           │       ├─ DialogueCharacter_c6 203
- │   │   │   │   │   │       │           │       ├─ DialogueCharacter_c7 203
- │   │   │   │   │   │       │           │       ├─ DialogueCharacter_c8 203
- │   │   │   │   │   │       │           │       ├─ DialogueCharacter_c9 203
- │   │   │   │   │   │       │           │       ├─ DialogueCharacter_c10 203
- │   │   │   │   │   │       │           │       ├─ DialogueCharacter_c11 203
- │   │   │   │   │   │       │           │       ├─ DialogueCharacter_c12 203
- │   │   │   │   │   │       │           │       └─ DialogueCharacter_c13 203
- │   │   │   │   │   │       │           ├─ ChoiceCue_c3 [203..204]
- │   │   │   │   │   │       │           │   └─ ColonSeparator [203..204]: ":"
- │   │   │   │   │   │       │           └─ ChoiceCue_c4 [204..205]
- │   │   │   │   │   │       │               └─ RequiredWhitespace [204..205]: " "
- │   │   │   │   │   │       ├─ ChoiceSpokenText_content [205..218]
- │   │   │   │   │   │       │   └─ ChoiceStartText [205..218]
- │   │   │   │   │   │       │       ├─ ChoiceStartText_begin 205
- │   │   │   │   │   │       │       ├─ ChoiceStartText_content [205..218]
- │   │   │   │   │   │       │       │   └─ ChoiceStartTextContent [205..218]
- │   │   │   │   │   │       │       │       └─ ChoiceStartTextContent_c1 [205..218]
- │   │   │   │   │   │       │       │           ├─ Word [205..209]: "Pick"
- │   │   │   │   │   │       │       │           ├─ Space [209..210]: " "
- │   │   │   │   │   │       │       │           ├─ Word [210..213]: "the"
- │   │   │   │   │   │       │       │           ├─ Space [213..214]: " "
- │   │   │   │   │   │       │       │           └─ Word [214..218]: "lock"
- │   │   │   │   │   │       │       └─ ChoiceStartText_end 218
- │   │   │   │   │   │       └─ ChoiceSpokenText_end 218
- │   │   │   │   │   └─ Choice_end 218
- │   │   │   │   ├─ Newline [218..219]: "\n"
- │   │   │   │   ├─ Choice [219..260]
- │   │   │   │   │   ├─ Choice_begin [219..225]
- │   │   │   │   │   │   ├─ Choice_begin_c1 [219..223]
- │   │   │   │   │   │   │   └─ OptionalWhitespace [219..223]: "    "
- │   │   │   │   │   │   ├─ Choice_begin_c2 [223..225]
- │   │   │   │   │   │   │   └─ ChoiceMark [223..225]: "* "
- │   │   │   │   │   │   ├─ Choice_begin_c3 225
- │   │   │   │   │   │   └─ Choice_begin_c4 225
- │   │   │   │   │   ├─ Choice_content [225..260]
- │   │   │   │   │   │   └─ ChoiceStartText [225..260]
- │   │   │   │   │   │       ├─ ChoiceStartText_begin 225
- │   │   │   │   │   │       ├─ ChoiceStartText_content [225..260]
- │   │   │   │   │   │       │   └─ ChoiceStartTextContent [225..260]
- │   │   │   │   │   │       │       └─ ChoiceStartTextContent_c1 [225..260]
- │   │   │   │   │   │       │           ├─ Word [225..227]: "if"
- │   │   │   │   │   │       │           ├─ Space [227..228]: " "
- │   │   │   │   │   │       │           ├─ Punctuation [228..229]: "("
- │   │   │   │   │   │       │           ├─ Word [229..236]: "allowed"
- │   │   │   │   │   │       │           ├─ Punctuation [236..237]: "("
- │   │   │   │   │   │       │           ├─ Punctuation [237..238]: ")"
- │   │   │   │   │   │       │           ├─ Punctuation [238..239]: ")"
- │   │   │   │   │   │       │           ├─ Space [239..240]: " "
- │   │   │   │   │   │       │           ├─ Word [240..243]: "and"
- │   │   │   │   │   │       │           ├─ Space [243..244]: " "
- │   │   │   │   │   │       │           ├─ Word [244..247]: "not"
- │   │   │   │   │   │       │           ├─ Space [247..248]: " "
- │   │   │   │   │   │       │           ├─ LuauInterpolatedStringExpression [248..254]
- │   │   │   │   │   │       │           │   ├─ LuauInterpolatedStringExpression_begin [248..249]
- │   │   │   │   │   │       │           │   │   └─ LuauInterpolatedStringExpression_begin_c1 [248..249]
- │   │   │   │   │   │       │           │   │       └─ PunctuationBraceOpen [248..249]: "{"
- │   │   │   │   │   │       │           │   ├─ LuauInterpolatedStringExpression_content [249..253]
- │   │   │   │   │   │       │           │   │   └─ LuauAccessPath [249..253]
- │   │   │   │   │   │       │           │   │       ├─ LuauAccessPath_begin 249
- │   │   │   │   │   │       │           │   │       ├─ LuauAccessPath_content [249..253]
- │   │   │   │   │   │       │           │   │       │   └─ LuauAccessPart [249..253]
- │   │   │   │   │   │       │           │   │       │       └─ LuauVariable [249..253]
- │   │   │   │   │   │       │           │   │       │           └─ LuauVariable_c1 [249..253]
- │   │   │   │   │   │       │           │   │       │               └─ LuauVariableName [249..253]: "gold"
- │   │   │   │   │   │       │           │   │       └─ LuauAccessPath_end 253
- │   │   │   │   │   │       │           │   │           └─ LuauAccessPath_end_c1 253
- │   │   │   │   │   │       │           │   └─ LuauInterpolatedStringExpression_end [253..254]
- │   │   │   │   │   │       │           │       └─ LuauInterpolatedStringExpression_end_c1 [253..254]
- │   │   │   │   │   │       │           │           └─ PunctuationBraceClose [253..254]: "}"
- │   │   │   │   │   │       │           ├─ Space [254..255]: " "
- │   │   │   │   │   │       │           └─ Word [255..260]: "First"
- │   │   │   │   │   │       └─ ChoiceStartText_end 260
- │   │   │   │   │   └─ Choice_end 260
- │   │   │   │   ├─ Newline [260..261]: "\n"
- │   │   │   │   ├─ Choice [261..284]
- │   │   │   │   │   ├─ Choice_begin [261..267]
- │   │   │   │   │   │   ├─ Choice_begin_c1 [261..265]
- │   │   │   │   │   │   │   └─ OptionalWhitespace [261..265]: "    "
- │   │   │   │   │   │   ├─ Choice_begin_c2 [265..267]
- │   │   │   │   │   │   │   └─ ChoiceMark [265..267]: "* "
- │   │   │   │   │   │   ├─ Choice_begin_c3 267
- │   │   │   │   │   │   └─ Choice_begin_c4 267
- │   │   │   │   │   ├─ Choice_content [267..284]
- │   │   │   │   │   │   └─ ChoiceStartText [267..284]
- │   │   │   │   │   │       ├─ ChoiceStartText_begin 267
- │   │   │   │   │   │       ├─ ChoiceStartText_content [267..284]
- │   │   │   │   │   │       │   └─ ChoiceStartTextContent [267..284]
- │   │   │   │   │   │       │       └─ ChoiceStartTextContent_c1 [267..284]
- │   │   │   │   │   │       │           ├─ Word [267..269]: "if"
- │   │   │   │   │   │       │           ├─ Space [269..270]: " "
- │   │   │   │   │   │       │           ├─ Word [270..277]: "allowed"
- │   │   │   │   │   │       │           ├─ Punctuation [277..278]: "("
- │   │   │   │   │   │       │           ├─ Space [278..279]: " "
- │   │   │   │   │   │       │           └─ Word [279..284]: "First"
- │   │   │   │   │   │       └─ ChoiceStartText_end 284
- │   │   │   │   │   └─ Choice_end 284
- │   │   │   │   ├─ Newline [284..285]: "\n"
- │   │   │   │   ├─ Choice [285..309]
- │   │   │   │   │   ├─ Choice_begin [285..298]
- │   │   │   │   │   │   ├─ Choice_begin_c1 [285..289]
- │   │   │   │   │   │   │   └─ OptionalWhitespace [285..289]: "    "
- │   │   │   │   │   │   ├─ Choice_begin_c2 [289..291]
- │   │   │   │   │   │   │   └─ ChoiceMark [289..291]: "* "
- │   │   │   │   │   │   ├─ Choice_begin_c3 [291..298]
- │   │   │   │   │   │   │   └─ Label [291..298]
- │   │   │   │   │   │   │       ├─ Label_c1 [291..292]
- │   │   │   │   │   │   │       │   └─ LabelBeginMark [291..292]: "("
- │   │   │   │   │   │   │       ├─ Label_c2 292
- │   │   │   │   │   │   │       ├─ Label_c3 [292..296]
- │   │   │   │   │   │   │       │   └─ LabelDeclarationName [292..296]: "lock"
- │   │   │   │   │   │   │       ├─ Label_c4 296
- │   │   │   │   │   │   │       ├─ Label_c5 [296..297]
- │   │   │   │   │   │   │       │   └─ LabelEndMark [296..297]: ")"
- │   │   │   │   │   │   │       └─ Label_c6 [297..298]
- │   │   │   │   │   │   │           └─ OptionalWhitespace [297..298]: " "
- │   │   │   │   │   │   └─ Choice_begin_c4 298
- │   │   │   │   │   ├─ Choice_content [298..309]
- │   │   │   │   │   │   └─ ChoiceSpokenText [298..309]
- │   │   │   │   │   │       ├─ ChoiceSpokenText_begin [298..305]
- │   │   │   │   │   │       │   └─ ChoiceSpokenText_begin_c1 [298..305]
- │   │   │   │   │   │       │       └─ ChoiceCue [298..305]
- │   │   │   │   │   │       │           ├─ ChoiceCue_c1 298
- │   │   │   │   │   │       │           │   └─ OptionalWhitespace 298
- │   │   │   │   │   │       │           ├─ ChoiceCue_c2 [298..303]
- │   │   │   │   │   │       │           │   └─ DialogueCharacter [298..303]
- │   │   │   │   │   │       │           │       ├─ DialogueCharacter_c1 298
- │   │   │   │   │   │       │           │       ├─ DialogueCharacter_c2 298
- │   │   │   │   │   │       │           │       ├─ DialogueCharacter_c3 298
- │   │   │   │   │   │       │           │       ├─ DialogueCharacter_c4 [298..303]
- │   │   │   │   │   │       │           │       │   └─ DialogueCharacterName [298..303]
- │   │   │   │   │   │       │           │       │       └─ DialogueCharacterName_c1 [298..303]
- │   │   │   │   │   │       │           │       │           └─ Word [298..303]: "BUNNY"
- │   │   │   │   │   │       │           │       ├─ DialogueCharacter_c5 303
- │   │   │   │   │   │       │           │       ├─ DialogueCharacter_c6 303
- │   │   │   │   │   │       │           │       ├─ DialogueCharacter_c7 303
- │   │   │   │   │   │       │           │       ├─ DialogueCharacter_c8 303
- │   │   │   │   │   │       │           │       ├─ DialogueCharacter_c9 303
- │   │   │   │   │   │       │           │       ├─ DialogueCharacter_c10 303
- │   │   │   │   │   │       │           │       ├─ DialogueCharacter_c11 303
- │   │   │   │   │   │       │           │       ├─ DialogueCharacter_c12 303
- │   │   │   │   │   │       │           │       └─ DialogueCharacter_c13 303
- │   │   │   │   │   │       │           ├─ ChoiceCue_c3 [303..304]
- │   │   │   │   │   │       │           │   └─ ColonSeparator [303..304]: ":"
- │   │   │   │   │   │       │           └─ ChoiceCue_c4 [304..305]
- │   │   │   │   │   │       │               └─ RequiredWhitespace [304..305]: " "
- │   │   │   │   │   │       ├─ ChoiceSpokenText_content [305..309]
- │   │   │   │   │   │       │   └─ ChoiceStartText [305..309]
- │   │   │   │   │   │       │       ├─ ChoiceStartText_begin 305
- │   │   │   │   │   │       │       ├─ ChoiceStartText_content [305..309]
- │   │   │   │   │   │       │       │   └─ ChoiceStartTextContent [305..309]
- │   │   │   │   │   │       │       │       └─ ChoiceStartTextContent_c1 [305..309]
- │   │   │   │   │   │       │       │           └─ Word [305..309]: "Text"
- │   │   │   │   │   │       │       └─ ChoiceStartText_end 309
- │   │   │   │   │   │       └─ ChoiceSpokenText_end 309
- │   │   │   │   │   └─ Choice_end 309
- │   │   │   │   ├─ Newline [309..310]: "\n"
- │   │   │   │   ├─ Choice [310..333]
- │   │   │   │   │   ├─ Choice_begin [310..316]
- │   │   │   │   │   │   ├─ Choice_begin_c1 [310..314]
- │   │   │   │   │   │   │   └─ OptionalWhitespace [310..314]: "    "
- │   │   │   │   │   │   ├─ Choice_begin_c2 [314..315]
- │   │   │   │   │   │   │   └─ ChoiceMark [314..315]: "*"
- │   │   │   │   │   │   ├─ Choice_begin_c3 315
- │   │   │   │   │   │   └─ Choice_begin_c4 [315..316]
- │   │   │   │   │   │       └─ Newline [315..316]: "\n"
- │   │   │   │   │   ├─ Choice_content [316..333]
- │   │   │   │   │   │   └─ ChoiceStartText [316..333]
- │   │   │   │   │   │       ├─ ChoiceStartText_begin 316
- │   │   │   │   │   │       ├─ ChoiceStartText_content [316..333]
- │   │   │   │   │   │       │   └─ ChoiceStartTextContent [316..333]
- │   │   │   │   │   │       │       └─ ChoiceStartTextContent_c1 [316..333]
- │   │   │   │   │   │       │           ├─ Space [316..317]: " "
+ │   │   │   │   │   │   │   └─ ChoiceMark [112..114]: "+ "
+ │   │   │   │   │   │   └─ Choice_begin_c3 114
+ │   │   │   │   │   ├─ Choice_content [114..125]
+ │   │   │   │   │   │   └─ ChoiceStartText [114..125]
+ │   │   │   │   │   │       ├─ ChoiceStartText_begin 114
+ │   │   │   │   │   │       ├─ ChoiceStartText_content [114..125]
+ │   │   │   │   │   │       │   └─ ChoiceStartTextContent [114..125]
+ │   │   │   │   │   │       │       └─ ChoiceStartTextContent_c1 [114..125]
+ │   │   │   │   │   │       │           ├─ Word [114..116]: "if"
+ │   │   │   │   │   │       │           ├─ Space [116..117]: " "
+ │   │   │   │   │   │       │           ├─ Word [117..120]: "you"
+ │   │   │   │   │   │       │           ├─ Space [120..121]: " "
+ │   │   │   │   │   │       │           └─ Word [121..125]: "dare"
+ │   │   │   │   │   │       └─ ChoiceStartText_end 125
+ │   │   │   │   │   └─ Choice_end 125
+ │   │   │   │   ├─ Newline [125..126]: "\n"
+ │   │   │   │   ├─ Choice [126..143]
+ │   │   │   │   │   ├─ Choice_begin [126..132]
+ │   │   │   │   │   │   ├─ Choice_begin_c1 [126..130]
+ │   │   │   │   │   │   │   └─ OptionalWhitespace [126..130]: "    "
+ │   │   │   │   │   │   ├─ Choice_begin_c2 [130..132]
+ │   │   │   │   │   │   │   └─ ChoiceMark [130..132]: "* "
+ │   │   │   │   │   │   └─ Choice_begin_c3 132
+ │   │   │   │   │   ├─ Choice_content [132..143]
+ │   │   │   │   │   │   └─ ChoiceLabelLine [132..143]
+ │   │   │   │   │   │       ├─ ChoiceLabelLine_begin 132
+ │   │   │   │   │   │       ├─ ChoiceLabelLine_content [132..143]
+ │   │   │   │   │   │       │   ├─ LabelAnchor [132..142]
+ │   │   │   │   │   │       │   │   ├─ LabelAnchor_c1 [132..137]
+ │   │   │   │   │   │       │   │   │   └─ LuauLabelKeyword [132..137]: "label"
+ │   │   │   │   │   │       │   │   ├─ LabelAnchor_c2 [137..138]
+ │   │   │   │   │   │       │   │   │   └─ RequiredWhitespace [137..138]: " "
+ │   │   │   │   │   │       │   │   ├─ LabelAnchor_c3 [138..142]
+ │   │   │   │   │   │       │   │   │   └─ LabelDeclarationName [138..142]: "pick"
+ │   │   │   │   │   │       │   │   └─ LabelAnchor_c4 142
+ │   │   │   │   │   │       │   └─ Newline [142..143]: "\n"
+ │   │   │   │   │   │       └─ ChoiceLabelLine_end 143
+ │   │   │   │   │   └─ Choice_end 143
+ │   │   │   │   ├─ LuauSparkdownIfBlock [143..197]
+ │   │   │   │   │   ├─ LuauSparkdownIfBlock_begin [143..152]
+ │   │   │   │   │   │   ├─ LuauSparkdownIfBlock_begin_c1 [143..149]
+ │   │   │   │   │   │   │   └─ OptionalWhitespace [143..149]: "      "
+ │   │   │   │   │   │   ├─ LuauSparkdownIfBlock_begin_c2 [149..151]
+ │   │   │   │   │   │   │   └─ LuauIfKeyword [149..151]: "if"
+ │   │   │   │   │   │   └─ LuauSparkdownIfBlock_begin_c3 [151..152]
+ │   │   │   │   │   │       └─ OptionalWhitespace [151..152]: " "
+ │   │   │   │   │   ├─ LuauSparkdownIfBlock_content [152..188]
+ │   │   │   │   │   │   ├─ LuauSparkdownExplicitIfCondition [152..165]
+ │   │   │   │   │   │   │   ├─ LuauSparkdownExplicitIfCondition_begin 152
+ │   │   │   │   │   │   │   ├─ LuauSparkdownExplicitIfCondition_content [152..160]
+ │   │   │   │   │   │   │   │   └─ LuauSparkdownExplicitAccessPath [152..160]
+ │   │   │   │   │   │   │   │       ├─ LuauSparkdownExplicitAccessPath_begin 152
+ │   │   │   │   │   │   │   │       ├─ LuauSparkdownExplicitAccessPath_content [152..160]
+ │   │   │   │   │   │   │   │       │   └─ LuauSparkdownExplicitAccessPart [152..160]
+ │   │   │   │   │   │   │   │       │       └─ LuauVariable [152..160]
+ │   │   │   │   │   │   │   │       │           └─ LuauVariable_c1 [152..160]
+ │   │   │   │   │   │   │   │       │               └─ LuauVariableName [152..160]: "has_pick"
+ │   │   │   │   │   │   │   │       └─ LuauSparkdownExplicitAccessPath_end 160
+ │   │   │   │   │   │   │   │           └─ LuauSparkdownExplicitAccessPath_end_c1 160
+ │   │   │   │   │   │   │   └─ LuauSparkdownExplicitIfCondition_end [160..165]
+ │   │   │   │   │   │   │       ├─ LuauSparkdownExplicitIfCondition_end_c1 [160..161]
+ │   │   │   │   │   │   │       │   └─ OptionalWhitespace [160..161]: " "
+ │   │   │   │   │   │   │       └─ LuauSparkdownExplicitIfCondition_end_c2 [161..165]
+ │   │   │   │   │   │   │           └─ LuauThenKeyword [161..165]: "then"
+ │   │   │   │   │   │   ├─ Newline [165..166]: "\n"
+ │   │   │   │   │   │   ├─ ImplicitAction [166..187]
+ │   │   │   │   │   │   │   ├─ ImplicitAction_begin [166..174]
+ │   │   │   │   │   │   │   │   └─ ImplicitAction_begin_c1 [166..174]
+ │   │   │   │   │   │   │   │       └─ OptionalWhitespace [166..174]: "        "
+ │   │   │   │   │   │   │   ├─ ImplicitAction_content [174..187]
+ │   │   │   │   │   │   │   │   └─ ActionLineEnd [174..187]
+ │   │   │   │   │   │   │   │       ├─ ActionLineEnd_begin 174
+ │   │   │   │   │   │   │   │       │   └─ ActionLineEnd_begin_c1 174
+ │   │   │   │   │   │   │   │       │       └─ OptionalWhitespace 174
+ │   │   │   │   │   │   │   │       ├─ ActionLineEnd_content [174..187]
+ │   │   │   │   │   │   │   │       │   └─ TextChunk [174..187]
+ │   │   │   │   │   │   │   │       │       ├─ TextChunk_begin 174
+ │   │   │   │   │   │   │   │       │       ├─ TextChunk_content [174..187]
+ │   │   │   │   │   │   │   │       │       │   ├─ Word [174..178]: "Pick"
+ │   │   │   │   │   │   │   │       │       │   ├─ Space [178..179]: " "
+ │   │   │   │   │   │   │   │       │       │   ├─ Word [179..182]: "the"
+ │   │   │   │   │   │   │   │       │       │   ├─ Space [182..183]: " "
+ │   │   │   │   │   │   │   │       │       │   └─ Word [183..187]: "lock"
+ │   │   │   │   │   │   │   │       │       └─ TextChunk_end 187
+ │   │   │   │   │   │   │   │       └─ ActionLineEnd_end 187
+ │   │   │   │   │   │   │   └─ ImplicitAction_end 187
+ │   │   │   │   │   │   └─ Newline [187..188]: "\n"
+ │   │   │   │   │   └─ LuauSparkdownIfBlock_end [188..197]
+ │   │   │   │   │       ├─ LuauSparkdownIfBlock_end_c1 [188..194]
+ │   │   │   │   │       │   └─ OptionalWhitespace [188..194]: "      "
+ │   │   │   │   │       ├─ LuauSparkdownIfBlock_end_c2 [194..197]
+ │   │   │   │   │       │   └─ LuauEndKeyword [194..197]: "end"
+ │   │   │   │   │       └─ LuauSparkdownIfBlock_end_c3 197
+ │   │   │   │   ├─ Newline [197..198]: "\n"
+ │   │   │   │   ├─ Choice [198..239]
+ │   │   │   │   │   ├─ Choice_begin [198..204]
+ │   │   │   │   │   │   ├─ Choice_begin_c1 [198..202]
+ │   │   │   │   │   │   │   └─ OptionalWhitespace [198..202]: "    "
+ │   │   │   │   │   │   ├─ Choice_begin_c2 [202..204]
+ │   │   │   │   │   │   │   └─ ChoiceMark [202..204]: "* "
+ │   │   │   │   │   │   └─ Choice_begin_c3 204
+ │   │   │   │   │   ├─ Choice_content [204..239]
+ │   │   │   │   │   │   └─ ChoiceStartText [204..239]
+ │   │   │   │   │   │       ├─ ChoiceStartText_begin 204
+ │   │   │   │   │   │       ├─ ChoiceStartText_content [204..239]
+ │   │   │   │   │   │       │   └─ ChoiceStartTextContent [204..239]
+ │   │   │   │   │   │       │       └─ ChoiceStartTextContent_c1 [204..239]
+ │   │   │   │   │   │       │           ├─ Word [204..206]: "if"
+ │   │   │   │   │   │       │           ├─ Space [206..207]: " "
+ │   │   │   │   │   │       │           ├─ Punctuation [207..208]: "("
+ │   │   │   │   │   │       │           ├─ Word [208..215]: "allowed"
+ │   │   │   │   │   │       │           ├─ Punctuation [215..216]: "("
+ │   │   │   │   │   │       │           ├─ Punctuation [216..217]: ")"
+ │   │   │   │   │   │       │           ├─ Punctuation [217..218]: ")"
+ │   │   │   │   │   │       │           ├─ Space [218..219]: " "
+ │   │   │   │   │   │       │           ├─ Word [219..222]: "and"
+ │   │   │   │   │   │       │           ├─ Space [222..223]: " "
+ │   │   │   │   │   │       │           ├─ Word [223..226]: "not"
+ │   │   │   │   │   │       │           ├─ Space [226..227]: " "
+ │   │   │   │   │   │       │           ├─ LuauInterpolatedStringExpression [227..233]
+ │   │   │   │   │   │       │           │   ├─ LuauInterpolatedStringExpression_begin [227..228]
+ │   │   │   │   │   │       │           │   │   └─ LuauInterpolatedStringExpression_begin_c1 [227..228]
+ │   │   │   │   │   │       │           │   │       └─ PunctuationBraceOpen [227..228]: "{"
+ │   │   │   │   │   │       │           │   ├─ LuauInterpolatedStringExpression_content [228..232]
+ │   │   │   │   │   │       │           │   │   └─ LuauAccessPath [228..232]
+ │   │   │   │   │   │       │           │   │       ├─ LuauAccessPath_begin 228
+ │   │   │   │   │   │       │           │   │       ├─ LuauAccessPath_content [228..232]
+ │   │   │   │   │   │       │           │   │       │   └─ LuauAccessPart [228..232]
+ │   │   │   │   │   │       │           │   │       │       └─ LuauVariable [228..232]
+ │   │   │   │   │   │       │           │   │       │           └─ LuauVariable_c1 [228..232]
+ │   │   │   │   │   │       │           │   │       │               └─ LuauVariableName [228..232]: "gold"
+ │   │   │   │   │   │       │           │   │       └─ LuauAccessPath_end 232
+ │   │   │   │   │   │       │           │   │           └─ LuauAccessPath_end_c1 232
+ │   │   │   │   │   │       │           │   └─ LuauInterpolatedStringExpression_end [232..233]
+ │   │   │   │   │   │       │           │       └─ LuauInterpolatedStringExpression_end_c1 [232..233]
+ │   │   │   │   │   │       │           │           └─ PunctuationBraceClose [232..233]: "}"
+ │   │   │   │   │   │       │           ├─ Space [233..234]: " "
+ │   │   │   │   │   │       │           └─ Word [234..239]: "First"
+ │   │   │   │   │   │       └─ ChoiceStartText_end 239
+ │   │   │   │   │   └─ Choice_end 239
+ │   │   │   │   ├─ Newline [239..240]: "\n"
+ │   │   │   │   ├─ Choice [240..263]
+ │   │   │   │   │   ├─ Choice_begin [240..246]
+ │   │   │   │   │   │   ├─ Choice_begin_c1 [240..244]
+ │   │   │   │   │   │   │   └─ OptionalWhitespace [240..244]: "    "
+ │   │   │   │   │   │   ├─ Choice_begin_c2 [244..246]
+ │   │   │   │   │   │   │   └─ ChoiceMark [244..246]: "* "
+ │   │   │   │   │   │   └─ Choice_begin_c3 246
+ │   │   │   │   │   ├─ Choice_content [246..263]
+ │   │   │   │   │   │   └─ ChoiceStartText [246..263]
+ │   │   │   │   │   │       ├─ ChoiceStartText_begin 246
+ │   │   │   │   │   │       ├─ ChoiceStartText_content [246..263]
+ │   │   │   │   │   │       │   └─ ChoiceStartTextContent [246..263]
+ │   │   │   │   │   │       │       └─ ChoiceStartTextContent_c1 [246..263]
+ │   │   │   │   │   │       │           ├─ Word [246..248]: "if"
+ │   │   │   │   │   │       │           ├─ Space [248..249]: " "
+ │   │   │   │   │   │       │           ├─ Word [249..256]: "allowed"
+ │   │   │   │   │   │       │           ├─ Punctuation [256..257]: "("
+ │   │   │   │   │   │       │           ├─ Space [257..258]: " "
+ │   │   │   │   │   │       │           └─ Word [258..263]: "First"
+ │   │   │   │   │   │       └─ ChoiceStartText_end 263
+ │   │   │   │   │   └─ Choice_end 263
+ │   │   │   │   ├─ Newline [263..264]: "\n"
+ │   │   │   │   ├─ Choice [264..298]
+ │   │   │   │   │   ├─ Choice_begin [264..270]
+ │   │   │   │   │   │   ├─ Choice_begin_c1 [264..268]
+ │   │   │   │   │   │   │   └─ OptionalWhitespace [264..268]: "    "
+ │   │   │   │   │   │   ├─ Choice_begin_c2 [268..270]
+ │   │   │   │   │   │   │   └─ ChoiceMark [268..270]: "* "
+ │   │   │   │   │   │   └─ Choice_begin_c3 270
+ │   │   │   │   │   ├─ Choice_content [270..298]
+ │   │   │   │   │   │   ├─ ChoiceLabelLine [270..281]
+ │   │   │   │   │   │   │   ├─ ChoiceLabelLine_begin 270
+ │   │   │   │   │   │   │   ├─ ChoiceLabelLine_content [270..281]
+ │   │   │   │   │   │   │   │   ├─ LabelAnchor [270..280]
+ │   │   │   │   │   │   │   │   │   ├─ LabelAnchor_c1 [270..275]
+ │   │   │   │   │   │   │   │   │   │   └─ LuauLabelKeyword [270..275]: "label"
+ │   │   │   │   │   │   │   │   │   ├─ LabelAnchor_c2 [275..276]
+ │   │   │   │   │   │   │   │   │   │   └─ RequiredWhitespace [275..276]: " "
+ │   │   │   │   │   │   │   │   │   ├─ LabelAnchor_c3 [276..280]
+ │   │   │   │   │   │   │   │   │   │   └─ LabelDeclarationName [276..280]: "lock"
+ │   │   │   │   │   │   │   │   │   └─ LabelAnchor_c4 280
+ │   │   │   │   │   │   │   │   └─ Newline [280..281]: "\n"
+ │   │   │   │   │   │   │   └─ ChoiceLabelLine_end 281
+ │   │   │   │   │   │   └─ ChoiceSpokenText [281..298]
+ │   │   │   │   │   │       ├─ ChoiceSpokenText_begin [281..294]
+ │   │   │   │   │   │       │   └─ ChoiceSpokenText_begin_c1 [281..294]
+ │   │   │   │   │   │       │       └─ ChoiceCue [281..294]
+ │   │   │   │   │   │       │           ├─ ChoiceCue_c1 [281..287]
+ │   │   │   │   │   │       │           │   └─ OptionalWhitespace [281..287]: "      "
+ │   │   │   │   │   │       │           ├─ ChoiceCue_c2 [287..292]
+ │   │   │   │   │   │       │           │   └─ DialogueCharacter [287..292]
+ │   │   │   │   │   │       │           │       ├─ DialogueCharacter_c1 287
+ │   │   │   │   │   │       │           │       ├─ DialogueCharacter_c2 287
+ │   │   │   │   │   │       │           │       ├─ DialogueCharacter_c3 287
+ │   │   │   │   │   │       │           │       ├─ DialogueCharacter_c4 [287..292]
+ │   │   │   │   │   │       │           │       │   └─ DialogueCharacterName [287..292]
+ │   │   │   │   │   │       │           │       │       └─ DialogueCharacterName_c1 [287..292]
+ │   │   │   │   │   │       │           │       │           └─ Word [287..292]: "BUNNY"
+ │   │   │   │   │   │       │           │       ├─ DialogueCharacter_c5 292
+ │   │   │   │   │   │       │           │       ├─ DialogueCharacter_c6 292
+ │   │   │   │   │   │       │           │       ├─ DialogueCharacter_c7 292
+ │   │   │   │   │   │       │           │       ├─ DialogueCharacter_c8 292
+ │   │   │   │   │   │       │           │       ├─ DialogueCharacter_c9 292
+ │   │   │   │   │   │       │           │       ├─ DialogueCharacter_c10 292
+ │   │   │   │   │   │       │           │       ├─ DialogueCharacter_c11 292
+ │   │   │   │   │   │       │           │       ├─ DialogueCharacter_c12 292
+ │   │   │   │   │   │       │           │       └─ DialogueCharacter_c13 292
+ │   │   │   │   │   │       │           ├─ ChoiceCue_c3 [292..293]
+ │   │   │   │   │   │       │           │   └─ ColonSeparator [292..293]: ":"
+ │   │   │   │   │   │       │           └─ ChoiceCue_c4 [293..294]
+ │   │   │   │   │   │       │               └─ RequiredWhitespace [293..294]: " "
+ │   │   │   │   │   │       ├─ ChoiceSpokenText_content [294..298]
+ │   │   │   │   │   │       │   └─ ChoiceStartText [294..298]
+ │   │   │   │   │   │       │       ├─ ChoiceStartText_begin 294
+ │   │   │   │   │   │       │       ├─ ChoiceStartText_content [294..298]
+ │   │   │   │   │   │       │       │   └─ ChoiceStartTextContent [294..298]
+ │   │   │   │   │   │       │       │       └─ ChoiceStartTextContent_c1 [294..298]
+ │   │   │   │   │   │       │       │           └─ Word [294..298]: "Text"
+ │   │   │   │   │   │       │       └─ ChoiceStartText_end 298
+ │   │   │   │   │   │       └─ ChoiceSpokenText_end 298
+ │   │   │   │   │   └─ Choice_end 298
+ │   │   │   │   ├─ Newline [298..299]: "\n"
+ │   │   │   │   ├─ Choice [299..322]
+ │   │   │   │   │   ├─ Choice_begin [299..305]
+ │   │   │   │   │   │   ├─ Choice_begin_c1 [299..303]
+ │   │   │   │   │   │   │   └─ OptionalWhitespace [299..303]: "    "
+ │   │   │   │   │   │   ├─ Choice_begin_c2 [303..304]
+ │   │   │   │   │   │   │   └─ ChoiceMark [303..304]: "*"
+ │   │   │   │   │   │   └─ Choice_begin_c3 [304..305]
+ │   │   │   │   │   │       └─ Newline [304..305]: "\n"
+ │   │   │   │   │   ├─ Choice_content [305..322]
+ │   │   │   │   │   │   └─ ChoiceStartText [305..322]
+ │   │   │   │   │   │       ├─ ChoiceStartText_begin 305
+ │   │   │   │   │   │       ├─ ChoiceStartText_content [305..322]
+ │   │   │   │   │   │       │   └─ ChoiceStartTextContent [305..322]
+ │   │   │   │   │   │       │       └─ ChoiceStartTextContent_c1 [305..322]
+ │   │   │   │   │   │       │           ├─ Space [305..306]: " "
+ │   │   │   │   │   │       │           ├─ Space [306..307]: " "
+ │   │   │   │   │   │       │           ├─ Space [307..308]: " "
+ │   │   │   │   │   │       │           ├─ Space [308..309]: " "
+ │   │   │   │   │   │       │           ├─ Space [309..310]: " "
+ │   │   │   │   │   │       │           ├─ Space [310..311]: " "
+ │   │   │   │   │   │       │           ├─ Word [311..313]: "if"
+ │   │   │   │   │   │       │           ├─ Space [313..314]: " "
+ │   │   │   │   │   │       │           ├─ Word [314..317]: "you"
  │   │   │   │   │   │       │           ├─ Space [317..318]: " "
- │   │   │   │   │   │       │           ├─ Space [318..319]: " "
- │   │   │   │   │   │       │           ├─ Space [319..320]: " "
- │   │   │   │   │   │       │           ├─ Space [320..321]: " "
- │   │   │   │   │   │       │           ├─ Space [321..322]: " "
- │   │   │   │   │   │       │           ├─ Word [322..324]: "if"
- │   │   │   │   │   │       │           ├─ Space [324..325]: " "
- │   │   │   │   │   │       │           ├─ Word [325..328]: "you"
- │   │   │   │   │   │       │           ├─ Space [328..329]: " "
- │   │   │   │   │   │       │           └─ Word [329..333]: "dare"
- │   │   │   │   │   │       └─ ChoiceStartText_end 333
- │   │   │   │   │   └─ Choice_end 333
- │   │   │   │   ├─ Newline [333..334]: "\n"
- │   │   │   │   ├─ Choice [334..352]
- │   │   │   │   │   ├─ Choice_begin [334..340]
- │   │   │   │   │   │   ├─ Choice_begin_c1 [334..338]
- │   │   │   │   │   │   │   └─ OptionalWhitespace [334..338]: "    "
- │   │   │   │   │   │   ├─ Choice_begin_c2 [338..339]
- │   │   │   │   │   │   │   └─ ChoiceMark [338..339]: "*"
- │   │   │   │   │   │   ├─ Choice_begin_c3 339
- │   │   │   │   │   │   └─ Choice_begin_c4 [339..340]
- │   │   │   │   │   │       └─ Newline [339..340]: "\n"
- │   │   │   │   │   ├─ Choice_content [340..352]
- │   │   │   │   │   │   └─ ChoiceStartText [340..352]
- │   │   │   │   │   │       ├─ ChoiceStartText_begin 340
- │   │   │   │   │   │       ├─ ChoiceStartText_content [340..352]
- │   │   │   │   │   │       │   └─ ChoiceStartTextContent [340..352]
- │   │   │   │   │   │       │       └─ ChoiceStartTextContent_c1 [340..352]
- │   │   │   │   │   │       │           ├─ Space [340..341]: " "
- │   │   │   │   │   │       │           ├─ Space [341..342]: " "
- │   │   │   │   │   │       │           ├─ Space [342..343]: " "
- │   │   │   │   │   │       │           ├─ Space [343..344]: " "
- │   │   │   │   │   │       │           ├─ Space [344..345]: " "
- │   │   │   │   │   │       │           ├─ Space [345..346]: " "
- │   │   │   │   │   │       │           └─ LuauInterpolatedStringExpression [346..352]
- │   │   │   │   │   │       │               ├─ LuauInterpolatedStringExpression_begin [346..347]
- │   │   │   │   │   │       │               │   └─ LuauInterpolatedStringExpression_begin_c1 [346..347]
- │   │   │   │   │   │       │               │       └─ PunctuationBraceOpen [346..347]: "{"
- │   │   │   │   │   │       │               ├─ LuauInterpolatedStringExpression_content [347..351]
- │   │   │   │   │   │       │               │   └─ LuauAccessPath [347..351]
- │   │   │   │   │   │       │               │       ├─ LuauAccessPath_begin 347
- │   │   │   │   │   │       │               │       ├─ LuauAccessPath_content [347..351]
- │   │   │   │   │   │       │               │       │   └─ LuauAccessPart [347..351]
- │   │   │   │   │   │       │               │       │       └─ LuauVariable [347..351]
- │   │   │   │   │   │       │               │       │           └─ LuauVariable_c1 [347..351]
- │   │   │   │   │   │       │               │       │               └─ LuauVariableName [347..351]: "gold"
- │   │   │   │   │   │       │               │       └─ LuauAccessPath_end 351
- │   │   │   │   │   │       │               │           └─ LuauAccessPath_end_c1 351
- │   │   │   │   │   │       │               └─ LuauInterpolatedStringExpression_end [351..352]
- │   │   │   │   │   │       │                   └─ LuauInterpolatedStringExpression_end_c1 [351..352]
- │   │   │   │   │   │       │                       └─ PunctuationBraceClose [351..352]: "}"
- │   │   │   │   │   │       └─ ChoiceStartText_end 352
- │   │   │   │   │   └─ Choice_end 352
- │   │   │   │   ├─ Newline [352..353]: "\n"
- │   │   │   │   ├─ LuauSparkdownIfBlock [353..401]
- │   │   │   │   │   ├─ LuauSparkdownIfBlock_begin [353..360]
- │   │   │   │   │   │   ├─ LuauSparkdownIfBlock_begin_c1 [353..357]
- │   │   │   │   │   │   │   └─ OptionalWhitespace [353..357]: "    "
- │   │   │   │   │   │   ├─ LuauSparkdownIfBlock_begin_c2 [357..359]
- │   │   │   │   │   │   │   └─ LuauIfKeyword [357..359]: "if"
- │   │   │   │   │   │   └─ LuauSparkdownIfBlock_begin_c3 [359..360]
- │   │   │   │   │   │       └─ OptionalWhitespace [359..360]: " "
- │   │   │   │   │   ├─ LuauSparkdownIfBlock_content [360..394]
- │   │   │   │   │   │   ├─ LuauSparkdownExplicitIfCondition [360..373]
- │   │   │   │   │   │   │   ├─ LuauSparkdownExplicitIfCondition_begin 360
- │   │   │   │   │   │   │   ├─ LuauSparkdownExplicitIfCondition_content [360..368]
- │   │   │   │   │   │   │   │   ├─ LuauSparkdownExplicitAccessPath [360..365]
- │   │   │   │   │   │   │   │   │   ├─ LuauSparkdownExplicitAccessPath_begin 360
- │   │   │   │   │   │   │   │   │   ├─ LuauSparkdownExplicitAccessPath_content [360..364]
- │   │   │   │   │   │   │   │   │   │   └─ LuauSparkdownExplicitAccessPart [360..364]
- │   │   │   │   │   │   │   │   │   │       └─ LuauVariable [360..364]
- │   │   │   │   │   │   │   │   │   │           └─ LuauVariable_c1 [360..364]
- │   │   │   │   │   │   │   │   │   │               └─ LuauVariableName [360..364]: "gold"
- │   │   │   │   │   │   │   │   │   └─ LuauSparkdownExplicitAccessPath_end [364..365]
- │   │   │   │   │   │   │   │   │       └─ LuauSparkdownExplicitAccessPath_end_c1 [364..365]
- │   │   │   │   │   │   │   │   │           └─ OptionalWhitespace [364..365]: " "
- │   │   │   │   │   │   │   │   └─ LuauSparkdownExplicitCompareOperation [365..368]
- │   │   │   │   │   │   │   │       ├─ LuauSparkdownExplicitCompareOperation_begin 365
- │   │   │   │   │   │   │   │       │   └─ LuauSparkdownExplicitCompareOperation_begin_c1 365
- │   │   │   │   │   │   │   │       ├─ LuauSparkdownExplicitCompareOperation_content [365..368]
- │   │   │   │   │   │   │   │       │   ├─ LuauSparkdownExplicitCompareOperator [365..367]
- │   │   │   │   │   │   │   │       │   │   ├─ LuauSparkdownExplicitCompareOperator_begin [365..367]
- │   │   │   │   │   │   │   │       │   │   │   ├─ LuauSparkdownExplicitCompareOperator_begin_c1 365
- │   │   │   │   │   │   │   │       │   │   │   │   └─ OptionalWhitespace 365
- │   │   │   │   │   │   │   │       │   │   │   ├─ LuauSparkdownExplicitCompareOperator_begin_c2 [365..366]: ">"
- │   │   │   │   │   │   │   │       │   │   │   └─ LuauSparkdownExplicitCompareOperator_begin_c3 [366..367]
- │   │   │   │   │   │   │   │       │   │   │       └─ OptionalWhitespace [366..367]: " "
- │   │   │   │   │   │   │   │       │   │   └─ LuauSparkdownExplicitCompareOperator_end 367
- │   │   │   │   │   │   │   │       │   └─ LuauNumericDecimal [367..368]
- │   │   │   │   │   │   │   │       │       ├─ LuauNumericDecimal_c1 [367..368]: "5"
- │   │   │   │   │   │   │   │       │       └─ LuauNumericDecimal_c2 368
- │   │   │   │   │   │   │   │       └─ LuauSparkdownExplicitCompareOperation_end 368
- │   │   │   │   │   │   │   └─ LuauSparkdownExplicitIfCondition_end [368..373]
- │   │   │   │   │   │   │       ├─ LuauSparkdownExplicitIfCondition_end_c1 [368..369]
- │   │   │   │   │   │   │       │   └─ OptionalWhitespace [368..369]: " "
- │   │   │   │   │   │   │       └─ LuauSparkdownExplicitIfCondition_end_c2 [369..373]
- │   │   │   │   │   │   │           └─ LuauThenKeyword [369..373]: "then"
- │   │   │   │   │   │   ├─ Newline [373..374]: "\n"
- │   │   │   │   │   │   ├─ Choice [374..393]
- │   │   │   │   │   │   │   ├─ Choice_begin [374..382]
- │   │   │   │   │   │   │   │   ├─ Choice_begin_c1 [374..380]
- │   │   │   │   │   │   │   │   │   └─ OptionalWhitespace [374..380]: "      "
- │   │   │   │   │   │   │   │   ├─ Choice_begin_c2 [380..382]
- │   │   │   │   │   │   │   │   │   └─ ChoiceMark [380..382]: "* "
- │   │   │   │   │   │   │   │   ├─ Choice_begin_c3 382
- │   │   │   │   │   │   │   │   └─ Choice_begin_c4 382
- │   │   │   │   │   │   │   ├─ Choice_content [382..393]
- │   │   │   │   │   │   │   │   └─ ChoiceStartText [382..393]
- │   │   │   │   │   │   │   │       ├─ ChoiceStartText_begin 382
- │   │   │   │   │   │   │   │       ├─ ChoiceStartText_content [382..393]
- │   │   │   │   │   │   │   │       │   └─ ChoiceStartTextContent [382..393]
- │   │   │   │   │   │   │   │       │       └─ ChoiceStartTextContent_c1 [382..393]
- │   │   │   │   │   │   │   │       │           ├─ Word [382..385]: "Buy"
- │   │   │   │   │   │   │   │       │           ├─ Space [385..386]: " "
- │   │   │   │   │   │   │   │       │           ├─ Word [386..387]: "a"
- │   │   │   │   │   │   │   │       │           ├─ Space [387..388]: " "
- │   │   │   │   │   │   │   │       │           └─ Word [388..393]: "horse"
- │   │   │   │   │   │   │   │       └─ ChoiceStartText_end 393
- │   │   │   │   │   │   │   └─ Choice_end 393
- │   │   │   │   │   │   └─ Newline [393..394]: "\n"
- │   │   │   │   │   └─ LuauSparkdownIfBlock_end [394..401]
- │   │   │   │   │       ├─ LuauSparkdownIfBlock_end_c1 [394..398]
- │   │   │   │   │       │   └─ OptionalWhitespace [394..398]: "    "
- │   │   │   │   │       ├─ LuauSparkdownIfBlock_end_c2 [398..401]
- │   │   │   │   │       │   └─ LuauEndKeyword [398..401]: "end"
- │   │   │   │   │       └─ LuauSparkdownIfBlock_end_c3 401
- │   │   │   │   ├─ Newline [401..402]: "\n"
- │   │   │   │   ├─ Choice [402..413]
- │   │   │   │   │   ├─ Choice_begin [402..408]
- │   │   │   │   │   │   ├─ Choice_begin_c1 [402..406]
- │   │   │   │   │   │   │   └─ OptionalWhitespace [402..406]: "    "
- │   │   │   │   │   │   ├─ Choice_begin_c2 [406..408]
- │   │   │   │   │   │   │   └─ ChoiceMark [406..408]: "* "
- │   │   │   │   │   │   ├─ Choice_begin_c3 408
- │   │   │   │   │   │   └─ Choice_begin_c4 408
- │   │   │   │   │   ├─ Choice_content [408..413]
- │   │   │   │   │   │   └─ ChoiceStartText [408..413]
- │   │   │   │   │   │       ├─ ChoiceStartText_begin 408
- │   │   │   │   │   │       ├─ ChoiceStartText_content [408..413]
- │   │   │   │   │   │       │   └─ ChoiceStartTextContent [408..413]
- │   │   │   │   │   │       │       └─ ChoiceStartTextContent_c1 [408..413]
- │   │   │   │   │   │       │           └─ Word [408..413]: "Leave"
- │   │   │   │   │   │       └─ ChoiceStartText_end 413
- │   │   │   │   │   └─ Choice_end 413
- │   │   │   │   └─ Newline [413..414]: "\n"
- │   │   │   └─ LuauSparkdownChooseBlock_end [414..419]
- │   │   │       ├─ LuauSparkdownChooseBlock_end_c1 [414..416]
- │   │   │       │   └─ OptionalWhitespace [414..416]: "  "
- │   │   │       ├─ LuauSparkdownChooseBlock_end_c2 [416..419]
- │   │   │       │   └─ LuauEndKeyword [416..419]: "end"
- │   │   │       └─ LuauSparkdownChooseBlock_end_c3 419
- │   │   └─ Newline [419..420]: "\n"
- │   └─ SceneBlock_end [420..423]
- │       └─ SceneBlock_end_c1 [420..423]
- │           └─ LuauEndKeyword [420..423]: "end"
- └─ Newline [423..424]: "\n"
+ │   │   │   │   │   │       │           └─ Word [318..322]: "dare"
+ │   │   │   │   │   │       └─ ChoiceStartText_end 322
+ │   │   │   │   │   └─ Choice_end 322
+ │   │   │   │   ├─ Newline [322..323]: "\n"
+ │   │   │   │   ├─ Choice [323..341]
+ │   │   │   │   │   ├─ Choice_begin [323..329]
+ │   │   │   │   │   │   ├─ Choice_begin_c1 [323..327]
+ │   │   │   │   │   │   │   └─ OptionalWhitespace [323..327]: "    "
+ │   │   │   │   │   │   ├─ Choice_begin_c2 [327..328]
+ │   │   │   │   │   │   │   └─ ChoiceMark [327..328]: "*"
+ │   │   │   │   │   │   └─ Choice_begin_c3 [328..329]
+ │   │   │   │   │   │       └─ Newline [328..329]: "\n"
+ │   │   │   │   │   ├─ Choice_content [329..341]
+ │   │   │   │   │   │   └─ ChoiceStartText [329..341]
+ │   │   │   │   │   │       ├─ ChoiceStartText_begin 329
+ │   │   │   │   │   │       ├─ ChoiceStartText_content [329..341]
+ │   │   │   │   │   │       │   └─ ChoiceStartTextContent [329..341]
+ │   │   │   │   │   │       │       └─ ChoiceStartTextContent_c1 [329..341]
+ │   │   │   │   │   │       │           ├─ Space [329..330]: " "
+ │   │   │   │   │   │       │           ├─ Space [330..331]: " "
+ │   │   │   │   │   │       │           ├─ Space [331..332]: " "
+ │   │   │   │   │   │       │           ├─ Space [332..333]: " "
+ │   │   │   │   │   │       │           ├─ Space [333..334]: " "
+ │   │   │   │   │   │       │           ├─ Space [334..335]: " "
+ │   │   │   │   │   │       │           └─ LuauInterpolatedStringExpression [335..341]
+ │   │   │   │   │   │       │               ├─ LuauInterpolatedStringExpression_begin [335..336]
+ │   │   │   │   │   │       │               │   └─ LuauInterpolatedStringExpression_begin_c1 [335..336]
+ │   │   │   │   │   │       │               │       └─ PunctuationBraceOpen [335..336]: "{"
+ │   │   │   │   │   │       │               ├─ LuauInterpolatedStringExpression_content [336..340]
+ │   │   │   │   │   │       │               │   └─ LuauAccessPath [336..340]
+ │   │   │   │   │   │       │               │       ├─ LuauAccessPath_begin 336
+ │   │   │   │   │   │       │               │       ├─ LuauAccessPath_content [336..340]
+ │   │   │   │   │   │       │               │       │   └─ LuauAccessPart [336..340]
+ │   │   │   │   │   │       │               │       │       └─ LuauVariable [336..340]
+ │   │   │   │   │   │       │               │       │           └─ LuauVariable_c1 [336..340]
+ │   │   │   │   │   │       │               │       │               └─ LuauVariableName [336..340]: "gold"
+ │   │   │   │   │   │       │               │       └─ LuauAccessPath_end 340
+ │   │   │   │   │   │       │               │           └─ LuauAccessPath_end_c1 340
+ │   │   │   │   │   │       │               └─ LuauInterpolatedStringExpression_end [340..341]
+ │   │   │   │   │   │       │                   └─ LuauInterpolatedStringExpression_end_c1 [340..341]
+ │   │   │   │   │   │       │                       └─ PunctuationBraceClose [340..341]: "}"
+ │   │   │   │   │   │       └─ ChoiceStartText_end 341
+ │   │   │   │   │   └─ Choice_end 341
+ │   │   │   │   ├─ Newline [341..342]: "\n"
+ │   │   │   │   ├─ LuauSparkdownIfBlock [342..390]
+ │   │   │   │   │   ├─ LuauSparkdownIfBlock_begin [342..349]
+ │   │   │   │   │   │   ├─ LuauSparkdownIfBlock_begin_c1 [342..346]
+ │   │   │   │   │   │   │   └─ OptionalWhitespace [342..346]: "    "
+ │   │   │   │   │   │   ├─ LuauSparkdownIfBlock_begin_c2 [346..348]
+ │   │   │   │   │   │   │   └─ LuauIfKeyword [346..348]: "if"
+ │   │   │   │   │   │   └─ LuauSparkdownIfBlock_begin_c3 [348..349]
+ │   │   │   │   │   │       └─ OptionalWhitespace [348..349]: " "
+ │   │   │   │   │   ├─ LuauSparkdownIfBlock_content [349..383]
+ │   │   │   │   │   │   ├─ LuauSparkdownExplicitIfCondition [349..362]
+ │   │   │   │   │   │   │   ├─ LuauSparkdownExplicitIfCondition_begin 349
+ │   │   │   │   │   │   │   ├─ LuauSparkdownExplicitIfCondition_content [349..357]
+ │   │   │   │   │   │   │   │   ├─ LuauSparkdownExplicitAccessPath [349..354]
+ │   │   │   │   │   │   │   │   │   ├─ LuauSparkdownExplicitAccessPath_begin 349
+ │   │   │   │   │   │   │   │   │   ├─ LuauSparkdownExplicitAccessPath_content [349..353]
+ │   │   │   │   │   │   │   │   │   │   └─ LuauSparkdownExplicitAccessPart [349..353]
+ │   │   │   │   │   │   │   │   │   │       └─ LuauVariable [349..353]
+ │   │   │   │   │   │   │   │   │   │           └─ LuauVariable_c1 [349..353]
+ │   │   │   │   │   │   │   │   │   │               └─ LuauVariableName [349..353]: "gold"
+ │   │   │   │   │   │   │   │   │   └─ LuauSparkdownExplicitAccessPath_end [353..354]
+ │   │   │   │   │   │   │   │   │       └─ LuauSparkdownExplicitAccessPath_end_c1 [353..354]
+ │   │   │   │   │   │   │   │   │           └─ OptionalWhitespace [353..354]: " "
+ │   │   │   │   │   │   │   │   └─ LuauSparkdownExplicitCompareOperation [354..357]
+ │   │   │   │   │   │   │   │       ├─ LuauSparkdownExplicitCompareOperation_begin 354
+ │   │   │   │   │   │   │   │       │   └─ LuauSparkdownExplicitCompareOperation_begin_c1 354
+ │   │   │   │   │   │   │   │       ├─ LuauSparkdownExplicitCompareOperation_content [354..357]
+ │   │   │   │   │   │   │   │       │   ├─ LuauSparkdownExplicitCompareOperator [354..356]
+ │   │   │   │   │   │   │   │       │   │   ├─ LuauSparkdownExplicitCompareOperator_begin [354..356]
+ │   │   │   │   │   │   │   │       │   │   │   ├─ LuauSparkdownExplicitCompareOperator_begin_c1 354
+ │   │   │   │   │   │   │   │       │   │   │   │   └─ OptionalWhitespace 354
+ │   │   │   │   │   │   │   │       │   │   │   ├─ LuauSparkdownExplicitCompareOperator_begin_c2 [354..355]: ">"
+ │   │   │   │   │   │   │   │       │   │   │   └─ LuauSparkdownExplicitCompareOperator_begin_c3 [355..356]
+ │   │   │   │   │   │   │   │       │   │   │       └─ OptionalWhitespace [355..356]: " "
+ │   │   │   │   │   │   │   │       │   │   └─ LuauSparkdownExplicitCompareOperator_end 356
+ │   │   │   │   │   │   │   │       │   └─ LuauNumericDecimal [356..357]
+ │   │   │   │   │   │   │   │       │       ├─ LuauNumericDecimal_c1 [356..357]: "5"
+ │   │   │   │   │   │   │   │       │       └─ LuauNumericDecimal_c2 357
+ │   │   │   │   │   │   │   │       └─ LuauSparkdownExplicitCompareOperation_end 357
+ │   │   │   │   │   │   │   └─ LuauSparkdownExplicitIfCondition_end [357..362]
+ │   │   │   │   │   │   │       ├─ LuauSparkdownExplicitIfCondition_end_c1 [357..358]
+ │   │   │   │   │   │   │       │   └─ OptionalWhitespace [357..358]: " "
+ │   │   │   │   │   │   │       └─ LuauSparkdownExplicitIfCondition_end_c2 [358..362]
+ │   │   │   │   │   │   │           └─ LuauThenKeyword [358..362]: "then"
+ │   │   │   │   │   │   ├─ Newline [362..363]: "\n"
+ │   │   │   │   │   │   ├─ Choice [363..382]
+ │   │   │   │   │   │   │   ├─ Choice_begin [363..371]
+ │   │   │   │   │   │   │   │   ├─ Choice_begin_c1 [363..369]
+ │   │   │   │   │   │   │   │   │   └─ OptionalWhitespace [363..369]: "      "
+ │   │   │   │   │   │   │   │   ├─ Choice_begin_c2 [369..371]
+ │   │   │   │   │   │   │   │   │   └─ ChoiceMark [369..371]: "* "
+ │   │   │   │   │   │   │   │   └─ Choice_begin_c3 371
+ │   │   │   │   │   │   │   ├─ Choice_content [371..382]
+ │   │   │   │   │   │   │   │   └─ ChoiceStartText [371..382]
+ │   │   │   │   │   │   │   │       ├─ ChoiceStartText_begin 371
+ │   │   │   │   │   │   │   │       ├─ ChoiceStartText_content [371..382]
+ │   │   │   │   │   │   │   │       │   └─ ChoiceStartTextContent [371..382]
+ │   │   │   │   │   │   │   │       │       └─ ChoiceStartTextContent_c1 [371..382]
+ │   │   │   │   │   │   │   │       │           ├─ Word [371..374]: "Buy"
+ │   │   │   │   │   │   │   │       │           ├─ Space [374..375]: " "
+ │   │   │   │   │   │   │   │       │           ├─ Word [375..376]: "a"
+ │   │   │   │   │   │   │   │       │           ├─ Space [376..377]: " "
+ │   │   │   │   │   │   │   │       │           └─ Word [377..382]: "horse"
+ │   │   │   │   │   │   │   │       └─ ChoiceStartText_end 382
+ │   │   │   │   │   │   │   └─ Choice_end 382
+ │   │   │   │   │   │   └─ Newline [382..383]: "\n"
+ │   │   │   │   │   └─ LuauSparkdownIfBlock_end [383..390]
+ │   │   │   │   │       ├─ LuauSparkdownIfBlock_end_c1 [383..387]
+ │   │   │   │   │       │   └─ OptionalWhitespace [383..387]: "    "
+ │   │   │   │   │       ├─ LuauSparkdownIfBlock_end_c2 [387..390]
+ │   │   │   │   │       │   └─ LuauEndKeyword [387..390]: "end"
+ │   │   │   │   │       └─ LuauSparkdownIfBlock_end_c3 390
+ │   │   │   │   ├─ Newline [390..391]: "\n"
+ │   │   │   │   ├─ Choice [391..402]
+ │   │   │   │   │   ├─ Choice_begin [391..397]
+ │   │   │   │   │   │   ├─ Choice_begin_c1 [391..395]
+ │   │   │   │   │   │   │   └─ OptionalWhitespace [391..395]: "    "
+ │   │   │   │   │   │   ├─ Choice_begin_c2 [395..397]
+ │   │   │   │   │   │   │   └─ ChoiceMark [395..397]: "* "
+ │   │   │   │   │   │   └─ Choice_begin_c3 397
+ │   │   │   │   │   ├─ Choice_content [397..402]
+ │   │   │   │   │   │   └─ ChoiceStartText [397..402]
+ │   │   │   │   │   │       ├─ ChoiceStartText_begin 397
+ │   │   │   │   │   │       ├─ ChoiceStartText_content [397..402]
+ │   │   │   │   │   │       │   └─ ChoiceStartTextContent [397..402]
+ │   │   │   │   │   │       │       └─ ChoiceStartTextContent_c1 [397..402]
+ │   │   │   │   │   │       │           └─ Word [397..402]: "Leave"
+ │   │   │   │   │   │       └─ ChoiceStartText_end 402
+ │   │   │   │   │   └─ Choice_end 402
+ │   │   │   │   └─ Newline [402..403]: "\n"
+ │   │   │   └─ LuauSparkdownChooseBlock_end [403..408]
+ │   │   │       ├─ LuauSparkdownChooseBlock_end_c1 [403..405]
+ │   │   │       │   └─ OptionalWhitespace [403..405]: "  "
+ │   │   │       ├─ LuauSparkdownChooseBlock_end_c2 [405..408]
+ │   │   │       │   └─ LuauEndKeyword [405..408]: "end"
+ │   │   │       └─ LuauSparkdownChooseBlock_end_c3 408
+ │   │   └─ Newline [408..409]: "\n"
+ │   └─ SceneBlock_end [409..412]
+ │       └─ SceneBlock_end_c1 [409..412]
+ │           └─ LuauEndKeyword [409..412]: "end"
+ └─ Newline [412..413]: "\n"

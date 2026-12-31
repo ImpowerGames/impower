@@ -1401,7 +1401,7 @@ repository:
       - '{{WS}}*{{LUAU_UNTIL}}'
 
   LuauSparkdownChooseThenClause:
-    begin: '{{#OptionalWhitespace}}{{#LuauThenKeyword}}{{#OptionalWhitespace}}(?<#Label>[(][^()\r\n]*[)]{{WS}}*)?'
+    begin: '{{#OptionalWhitespace}}{{#LuauThenKeyword}}{{#OptionalWhitespace}}'
     patterns: [
       Run, LuauSparkdownExplicitStatement, LuauFunctionAttributes, LuauFunctionDefinition,
       LuauSparkdownVariableDefinition, LuauDeclarations, LuauSparkdownControlBlock, LuauSparkdownStatementSeparator,

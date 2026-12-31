@@ -33,8 +33,7 @@ sparkdown [0..222]
  │   │   │   │   │   │   │   └─ OptionalWhitespace [21..25]: "    "
  │   │   │   │   │   │   ├─ Choice_begin_c2 [25..27]
  │   │   │   │   │   │   │   └─ ChoiceMark [25..27]: "+ "
- │   │   │   │   │   │   ├─ Choice_begin_c3 27
- │   │   │   │   │   │   └─ Choice_begin_c4 27
+ │   │   │   │   │   │   └─ Choice_begin_c3 27
  │   │   │   │   │   ├─ Choice_content [27..72]
  │   │   │   │   │   │   └─ ChoiceStartText [27..72]
  │   │   │   │   │   │       ├─ ChoiceStartText_begin 27
@@ -156,8 +155,7 @@ sparkdown [0..222]
  │   │   │   │   │   │   │   └─ OptionalWhitespace [84..88]: "    "
  │   │   │   │   │   │   ├─ Choice_begin_c2 [88..90]
  │   │   │   │   │   │   │   └─ ChoiceMark [88..90]: "+ "
- │   │   │   │   │   │   ├─ Choice_begin_c3 90
- │   │   │   │   │   │   └─ Choice_begin_c4 90
+ │   │   │   │   │   │   └─ Choice_begin_c3 90
  │   │   │   │   │   ├─ Choice_content [90..105]
  │   │   │   │   │   │   └─ ChoiceStartText [90..105]
  │   │   │   │   │   │       ├─ ChoiceStartText_begin 90
@@ -212,8 +210,7 @@ sparkdown [0..222]
  │   │   │   │   │   │   │   └─ OptionalWhitespace [117..121]: "    "
  │   │   │   │   │   │   ├─ Choice_begin_c2 [121..123]
  │   │   │   │   │   │   │   └─ ChoiceMark [121..123]: "+ "
- │   │   │   │   │   │   ├─ Choice_begin_c3 123
- │   │   │   │   │   │   └─ Choice_begin_c4 123
+ │   │   │   │   │   │   └─ Choice_begin_c3 123
  │   │   │   │   │   ├─ Choice_content [123..140]
  │   │   │   │   │   │   └─ ChoiceStartText [123..140]
  │   │   │   │   │   │       ├─ ChoiceStartText_begin 123
@@ -273,8 +270,7 @@ sparkdown [0..222]
  │   │   │   │   │   │   │   └─ OptionalWhitespace [152..156]: "    "
  │   │   │   │   │   │   ├─ Choice_begin_c2 [156..158]
  │   │   │   │   │   │   │   └─ ChoiceMark [156..158]: "+ "
- │   │   │   │   │   │   ├─ Choice_begin_c3 158
- │   │   │   │   │   │   └─ Choice_begin_c4 158
+ │   │   │   │   │   │   └─ Choice_begin_c3 158
  │   │   │   │   │   ├─ Choice_content [158..200]
  │   │   │   │   │   │   └─ ChoiceStartText [158..200]
  │   │   │   │   │   │       ├─ ChoiceStartText_begin 158

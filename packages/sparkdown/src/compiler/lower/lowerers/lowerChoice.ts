@@ -1,5 +1,6 @@
 import { identifierAt, statementSource } from "../weave/debugMetadata";
 import { nodeAfter } from "../../syntax/cstTraversal";
+import { holdsLineUnderLabel, optionLabelLine } from "../../syntax/optionLabel";
 import { nodeNameSet } from "../../syntax/ruleNames";
 import {
   BETWEEN_STATEMENTS,
@@ -128,7 +129,9 @@ function collectChoiceDiagnostics(
     startContent.content.length === 0 && choiceOnlyContent.content.length === 0;
   const allContentEmpty =
     headerEmpty && (innerContent.content.length === 0 || onlyHasAutoNewline);
-  if (allContentEmpty && !divertNode) {
+  const labelLine = optionLabelLine(node);
+  const hasNoTextLine = labelLine !== null && !holdsLineUnderLabel(labelLine);
+  if (allContentEmpty && !divertNode && !hasNoTextLine) {
     diagnostics.push({
       report: report(messages["empty-choice"]),
       source: statementSource(node, ctx),
@@ -194,7 +197,8 @@ export function lowerChoice(
   const onceOnly = markText.includes("*");
   // value-level: count nesting marks in the isolated ChoiceMark token.
   const depth = (markText.match(/[*+]/g) ?? []).length || 1;
-  const labelName = getDescendent("LabelDeclarationName", nodeRef.node);
+  const labelLine = optionLabelLine(nodeRef.node);
+  const labelName = labelLine && getDescendent("LabelDeclarationName", labelLine);
   const identifier = labelName ? identifierAt(labelName, ctx) : null;
 
   const text = readChoiceText(nodeRef.node);

@@ -294,7 +294,8 @@ choose
   end
   * Knock
     Nobody answers.
-then (hallway)
+then
+  label hallway
   You step back.
 end
 ```

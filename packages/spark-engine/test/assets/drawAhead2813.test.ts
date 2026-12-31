@@ -93,11 +93,13 @@ describe("drawing the next beats' pictures, sized from the beats ahead (#2813)",
     const CHOICE = `scene start
   Pick a door:
   choose
-    + (a) Left
+    + label a
+      Left
       [[show sigil dusk]]
       The left door opens.
       -> DONE
-    + (b) Right
+    + label b
+      Right
       [[show portrait nova]]
       The right door opens.
       -> DONE
@@ -166,10 +168,12 @@ describe("what the beats ahead are walked through (#2813, round 1)", () => {
 scene start
   Choose.
   choose
-    + (a) Left
+    + label a
+      Left
       [[show backdrop hall]]
       Left.
-    + (b) Right
+    + label b
+      Right
       [[show backdrop dusk]]
       Right.
   end
@@ -510,9 +514,11 @@ describe("the loaded scenes ahead, route by route (#2813, round 4)", () => {
 scene start
   Holding.
   choose
-    + (a) First
+    + label a
+      First
       -> ${shortFirst ? "Short" : "Long"}
-    + (b) Second
+    + label b
+      Second
       -> ${shortFirst ? "Long" : "Short"}
   end
 end
@@ -556,9 +562,11 @@ define framing.close {
 scene start
   Holding.
   choose
-    + (a) Left
+    + label a
+      Left
       -> Left
-    + (b) Right
+    + label b
+      Right
       -> Right
   end
 end

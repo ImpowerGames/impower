@@ -52,7 +52,8 @@ layout hud {
   branch after
     choose
       * Hi
-    then (gathered)
+    then
+      label gathered
       done
     end
   end

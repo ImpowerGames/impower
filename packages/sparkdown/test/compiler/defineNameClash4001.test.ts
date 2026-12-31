@@ -27,7 +27,7 @@ const FUNCTION = "function x()\n  return 1\nend\n";
 const START = "scene start\n  Hi.\nend\n";
 const BRANCH = "scene start\n  -> x\n  branch x\n    Hi.\n  end\nend\n";
 const LABEL = "scene start\n  label x\n  Hi.\nend\n";
-const CHOICE = "scene start\n  choose\n    + (x) Pick\n      Hi.\n  end\nend\n";
+const CHOICE = "scene start\n  choose\n    + label x\n      Pick\n      Hi.\n  end\nend\n";
 const LOCAL = "scene start\n  & local x = 4\n  Hi {x}.\nend\n";
 const PARAMETER = `function f(x)\n  return x\nend\n${START}`;
 
@@ -75,7 +75,7 @@ describe.each([
   test.each([
     ["branch", BRANCH, 2, 9],
     ["label", LABEL, 1, 8],
-    ["choice", CHOICE, 2, 7],
+    ["choice", CHOICE, 2, 12],
   ])("a plain define and a %s of its name report once, on the second", (kind, text, line, column) => {
     expectReports(PLAIN, text, [duplicate(line + 3, column, "x", "define", 1)]);
     expectReports(text, PLAIN, [

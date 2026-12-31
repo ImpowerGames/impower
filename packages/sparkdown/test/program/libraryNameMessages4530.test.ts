@@ -40,7 +40,7 @@ const TOP: Record<string, (name: string) => string> = {
 };
 const INNER: Record<string, (name: string) => string> = {
   label: (name) => `scene host\n  Hi.\n  label ${name}\n  L.\nend\n`,
-  choice: (name) => `scene host\n  choose\n    * (${name}) [Pick]\n      P.\n  end\nend\n`,
+  choice: (name) => `scene host\n  choose\n    * label ${name}\n      [Pick]\n      P.\n  end\nend\n`,
 };
 const REFUSED = { ...TOP, ...INNER };
 const KINDS = Object.keys(REFUSED);
@@ -108,7 +108,7 @@ describe("two declarations of a library function's name are one error each (#453
 
   test.each([
     ["label", "  label print\n  L.\n"],
-    ["choice", "  choose\n    * (print) [Pick]\n      P.\n  end\n"],
+    ["choice", "  choose\n    * label print\n      [Pick]\n      P.\n  end\n"],
   ])("two of kind %s in one scene", (kind, point) => {
     expect(reported(`scene host\n${point}${point}end\n${START}`)).toEqual([
       [nameIn(point, "print", 1), libraryFunction("print", kind)],

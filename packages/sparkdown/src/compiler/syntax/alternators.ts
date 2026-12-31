@@ -272,12 +272,9 @@ export const holdsOption = (
   return first !== undefined && first.to <= node.to;
 };
 
-export const labelsBeforeNextBlockOption = (
+export const labelsBeforeNextOption = (
   option: SyntaxNode,
 ): { labels: SyntaxNode[]; next: SyntaxNode } | null => {
-  if (option.parent?.name === CHOOSE_CONTENT) {
-    return null;
-  }
   const labels: SyntaxNode[] = [];
   for (let next = option.nextSibling; next; next = next.nextSibling) {
     if (endsOptionBody(next)) {

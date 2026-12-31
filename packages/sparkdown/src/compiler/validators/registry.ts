@@ -54,6 +54,7 @@ import { DIRECTIVE_ILLEGAL_CHAR, DIRECTIVE_SYNTAX, UNCLOSED_DIRECTIVE } from "./
 import { HYPHENATED_NAMES } from "./syntax/hyphenatedNames";
 import { IGNORED_ANNOTATIONS } from "./syntax/ignoredAnnotations";
 import { MORPH_CLAUSE_FORM } from "./syntax/morphClauseForm";
+import { NAMED_OPTION_TEXT } from "./syntax/namedOptionText";
 import { SELECTOR_SYNTAX } from "./syntax/selectorSyntax";
 import { SHOWING_POSITION } from "./syntax/showingPosition";
 import { SPARKLE_PROP_SYNTAX, SPARKLE_TREE_SYNTAX } from "./syntax/sparkleSyntax";
@@ -93,6 +94,7 @@ export const LOCAL_SYNTAX_RULES: readonly LocalSyntaxRule[] = [
   HYPHENATED_NAMES,
   IGNORED_ANNOTATIONS,
   MORPH_CLAUSE_FORM,
+  NAMED_OPTION_TEXT,
   SELECTOR_SYNTAX,
   SHOWING_POSITION,
   SPARKLE_PROP_SYNTAX,

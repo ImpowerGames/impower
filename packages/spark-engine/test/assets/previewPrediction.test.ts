@@ -528,10 +528,12 @@ end
   [[show backdrop room]]
   Pick a fruit:
   choose
-    + (a) Apple
+    + label a
+      Apple
       You chose apple.
       -> DONE
-    + (b) Banana
+    + label b
+      Banana
       You chose banana.
       -> DONE
   end
@@ -545,9 +547,11 @@ end
   [[show backdrop room]]
   Pick a fruit:
   choose
-    + (a) Apple
+    + label a
+      Apple
       -> B
-    + (b) Banana
+    + label b
+      Banana
       -> B
   end
 end
@@ -563,9 +567,11 @@ end
   [[show backdrop room]]
   Pick a fruit:
   choose
-    + (a) Apple
+    + label a
+      Apple
       You chose apple.
-    + (b) Banana
+    + label b
+      Banana
       You chose banana.
   end
   [[show portrait bunny]]
