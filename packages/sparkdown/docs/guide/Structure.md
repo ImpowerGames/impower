@@ -127,7 +127,7 @@ function open_map() end
 function open_bag() end
 ```
 
-Here `panel` and `toolbar` are plain containers. A name is also a class, so a rule in the layout's style reaches the toolbar by it: `override style.main { (>> toolbar) { … } }` (see [Styling](./StyleProps.md)). To give an element more classes, add each with a dot: `button.primary`, `row.hud` (see [Classes](#24-classes)).
+Here `panel` and `toolbar` are plain containers. A name is also a class, so a rule in the layout's style reaches the toolbar by it: `define style.hud { (>> toolbar) { … } }` (see [Styling](./StyleProps.md)). To give an element more classes, add each with a dot: `button.primary`, `row.hud` (see [Classes](#24-classes)).
 
 Five containers are built in, for the arrangements every screen needs:
 
