@@ -1,4 +1,6 @@
 import { DebugMetadata } from "../../../../../compiler/diagnostics/DebugMetadata";
+import { report } from "../../../../../compiler/diagnostics/defineDiagnostics.ts";
+import labelDiagnostics from "./labelArguments.diagnostics.ts";
 import { detailOfReport } from "../../../../../compiler/diagnostics/wordedDiagnostics";
 import { argumentCount, type Reported } from "../../../../../compiler/types/diagnosticTypes";
 import type { DiagnosticDetail } from "../../../../../compiler/types/Error";
@@ -953,10 +955,7 @@ export class Divert extends ParsedObject {
     if (numArgs === 0 && (targetFlow === null || !targetFlow.hasParameters)) {
       return;
     } else if (targetFlow === null && numArgs > 0) {
-      super.Error(
-        `\`${this.writtenTargetName}\` is a label, which takes no arguments: go to it with \`-> ${this.writtenTargetName}\`.`,
-        this.writtenAt,
-      );
+      this.Report(report(labelDiagnostics["label-with-arguments"], { label: this.writtenTargetName }), this.writtenAt);
       return;
     } else if (
       targetFlow !== null &&

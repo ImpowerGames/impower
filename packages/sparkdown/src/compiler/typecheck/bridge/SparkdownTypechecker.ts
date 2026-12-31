@@ -9,7 +9,7 @@ import { checkingUnits, type LuauUnit } from "./LuauDocumentChecker";
 import type { LuauDocumentCache } from "./luauDocumentCache";
 import { readSparkdownStatements } from "./SparkdownReading";
 import { assignedGlobals } from "./storeDeclarations";
-import { DocumentDiagnostics, type TypecheckDiagnostic } from "./unitDiagnostics";
+import { DocumentDiagnostics, type TypecheckDiagnostic, typeErrorReport } from "./unitDiagnostics";
 import { Mode, parseMode, type Module, type SourceModule } from "../luau/Module";
 import { Scope } from "../luau/Scope";
 import { follow, persist, persistPack, TypeArena, TypeFun } from "../luau/Type";
@@ -110,7 +110,7 @@ export class SparkdownTypechecker {
     const published = new DocumentDiagnostics();
     const checks: LuauUnitCheck[] = [];
     this.documentChecks.set(uri, checks);
-    const report = (entry: CachedUnit, unit: LuauUnit) => {
+    const publish = (entry: CachedUnit, unit: LuauUnit) => {
       checks.push(entry.check);
       const parseErrors = new Set(entry.check.sourceModule.parseErrors);
       for (const error of entry.check.errors) {
@@ -119,8 +119,7 @@ export class SparkdownTypechecker {
         const unknownGlobal = data.kind === "UnknownSymbol" && data.context === UnknownSymbolContext.Binding ? data.name : undefined;
         published.add(unit, {
           ...error.location,
-          code: data.kind,
-          message: errorToString(error),
+          report: typeErrorReport(data.kind, errorToString(error)),
           ...(unknownGlobal === undefined ? {} : { unknownGlobal }),
         });
       }
@@ -129,25 +128,25 @@ export class SparkdownTypechecker {
     const units = checkingUnits(uri, text, tree, cache);
     if ("file" in units) {
       const entry = this.checkUnit(uri, units.file, mode, program.scope, program.key, false);
-      report(entry, units.file);
+      publish(entry, units.file);
       published.addCommentDirectives(units.file, entry.check.sourceModule.hotcomments);
       return published.diagnostics;
     }
 
     const prelude = this.checkUnit(uri, units.prelude, mode, program.scope, program.key, true);
-    report(prelude, units.prelude);
+    publish(prelude, units.prelude);
     const exports = prelude.exports!;
     for (const plain of units.flows) {
       const flow = plain.withArms ?? plain;
-      report(this.checkUnit(uri, flow, mode, exports.scope, `prelude ${exports.id}`, false), flow);
+      publish(this.checkUnit(uri, flow, mode, exports.scope, `prelude ${exports.id}`, false), flow);
     }
     for (const body of units.definitionFunctions) {
-      report(this.checkUnit(uri, body, mode, exports.scope, `prelude ${exports.id}`, false), body);
+      publish(this.checkUnit(uri, body, mode, exports.scope, `prelude ${exports.id}`, false), body);
     }
     const definitionMode = mode === Mode.NoCheck ? mode : Mode.Strict;
     for (const plain of units.definitions) {
       const definition = plain.withArms ?? plain;
-      report(this.checkUnit(uri, definition, definitionMode, exports.scope, `prelude ${exports.id}`, false), definition);
+      publish(this.checkUnit(uri, definition, definitionMode, exports.scope, `prelude ${exports.id}`, false), definition);
     }
     return published.diagnostics;
   }

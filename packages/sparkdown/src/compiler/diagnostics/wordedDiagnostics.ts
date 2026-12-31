@@ -18,12 +18,12 @@ export interface Wording {
   message: string | MarkupContent;
 }
 
-export const detailOfReport = (reported: Reported): DiagnosticDetail => ({ code: reported.code, data: publishedData(undefined, reported) });
+export const detailOfReport = (reported: Reported): DiagnosticDetail => ({ code: reported.code, data: publishedData(undefined, reported), report: reported });
 
-export const wordingOfReport = ({ code, severity, message }: Reported): Wording => ({
+export const wordingOfReport = ({ code, severity, message, plain }: Reported): Wording => ({
   code,
   severity: severityOfLevel(severity),
-  message: { ...message },
+  message: plain ? message.value : { ...message },
 });
 
 export const wordingOf = (diagnostic: Worded<Wording>): Wording =>
@@ -46,9 +46,10 @@ export function withWordedLines<Diagnostic extends Worded<{ message: Unconverted
     const report = mapReportedLines(diagnostic.report, line);
     return report === diagnostic.report ? diagnostic : { ...diagnostic, report };
   }
-  if (typeof diagnostic.message !== "string") return diagnostic;
-  const message = withMessageLines(diagnostic.message, line);
-  return message === diagnostic.message ? diagnostic : { ...diagnostic, message };
+  const { message } = diagnostic as { message?: unknown };
+  if (typeof message !== "string") return diagnostic;
+  const moved = withMessageLines(message, line);
+  return moved === message ? diagnostic : { ...diagnostic, message: moved };
 }
 
 export function publishedData(data: object | undefined, report?: Reported): object | undefined {

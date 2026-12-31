@@ -49,7 +49,9 @@ const BLANK = /\{\{(\w+)\}\}/g;
 
 const SOURCE = Symbol("diagnostic source");
 
-type ReportSource = { readonly entry: Diagnostic; readonly given: Readonly<Record<string, BlankInput>> } | { readonly upstream: string };
+export type UpstreamForm = "plain";
+
+type ReportSource = { readonly entry: Diagnostic; readonly given: Readonly<Record<string, BlankInput>> } | { readonly upstream: string; readonly form: UpstreamForm | undefined };
 
 type Sourced = Reported & { readonly [SOURCE]?: ReportSource };
 
@@ -90,8 +92,15 @@ export function report<Entry extends Diagnostic>(diagnostic: Entry, ...values: B
   return reportOf(diagnostic, values[0] ?? {});
 }
 
-export function reportUpstream(code: string, severity: DiagnosticLevel, text: string): Reported {
-  return { code, severity, message: diagnosticMarkup(text), values: {}, [SOURCE]: { upstream: text } } as unknown as Sourced;
+export function reportUpstream(code: string | undefined, severity: DiagnosticLevel, text: string, form?: UpstreamForm): Reported {
+  return {
+    code: code ?? "",
+    severity,
+    message: form === "plain" ? { kind: "plaintext", value: text } : diagnosticMarkup(text),
+    values: {},
+    ...(form === "plain" ? { plain: true } : {}),
+    [SOURCE]: { upstream: text, form },
+  } as unknown as Sourced;
 }
 
 const upstreamOf = (reported: Reported): string | undefined => {
@@ -107,7 +116,7 @@ export function mapReportedLines(reported: Reported, line: (n: number) => number
   if (!source) return reported;
   if ("upstream" in source) {
     const text = withMessageLines(source.upstream, line);
-    return text === source.upstream ? reported : reportUpstream(reported.code, reported.severity, text);
+    return text === source.upstream ? reported : reportUpstream(reported.code, reported.severity, text, source.form);
   }
   const blanks = Object.entries(source.given);
   if (!blanks.some(([, value]) => value instanceof LineNumber)) return reported;

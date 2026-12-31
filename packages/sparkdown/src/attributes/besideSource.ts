@@ -1,10 +1,13 @@
 import type { File } from "../compiler/types/programTypes";
 import { fileNameOfUri } from "./filePath";
 import { imageThingsOf, type ImagePicture } from "./imageFileName";
+import type { Reported } from "../compiler/types/diagnosticTypes";
+import entries from "./besideSource.diagnostics.ts";
 import type { AttributeDiagnostic } from "./types";
 import { ATTRIBUTE_ROOT, buildAttributeVocabulary } from "./vocabulary";
+import { report } from "../compiler/diagnostics/defineDiagnostics.ts";
 import { wordedCode } from "../compiler/diagnostics/wordedDiagnostics";
-import { CONFLICTING_DEFAULTS_CODE } from "./types";
+import vocabularyEntries from "./vocabulary.diagnostics.ts";
 
 const hiddenNameOf = (uri: string) => `$raster:${uri}`;
 
@@ -17,12 +20,10 @@ const conflictingDefaults = (
   const marked = layers.filter((layer) => layer.default && layer.groups.includes(diagnostic.group!));
   const files = marked.map((layer) => keys.get(layer.key)!);
   return marked.map((layer) => ({
-    code: CONFLICTING_DEFAULTS_CODE,
-    severity: "warning",
     group: diagnostic.group,
     folder: diagnostic.folder,
     path: layer.key,
-    message: `Picture "${picture.name}" marks more than one default for ${diagnostic.group}: ${files.join(", ")}. Keep default on one of them.`,
+    report: report(entries["conflicting-picture-defaults"], { picture: picture.name, group: diagnostic.group!, files: files.join(", ") }),
   }));
 };
 
@@ -34,7 +35,7 @@ export const createBesideImageDefinitions = (
   for (const file of files) if (file.type === "image") byUri.set(file.uri, file);
   const images: Record<string, any> = Object.create(null);
   const layeredImages: Record<string, any> = Object.create(null);
-  const diagnostics: { uri: string; message: string }[] = [];
+  const diagnostics: { uri: string; report: Reported }[] = [];
   const layered: string[] = [];
   for (const thing of imageThingsOf(byUri.keys())) {
     for (const picture of thing.pictures) {
@@ -59,11 +60,9 @@ export const createBesideImageDefinitions = (
         inputs.push({ key, name: member.layer });
         if (!member.base && !member.layer) {
           unnamed.push({
-            code: "invalid-layer-name",
-            severity: "warning",
             path: key,
             layer: "",
-            message: `Layer file "${leaf}" has no name after its stacking number. Name the layer, as in ${picture.name} blush.png or ${picture.name} face.happy.png.`,
+            report: report(entries["unnamed-layer-file"], { file: leaf, picture: picture.name }),
           });
         }
       }
@@ -75,7 +74,7 @@ export const createBesideImageDefinitions = (
         groups: layer.parsed.conditions.map((condition) => condition.group),
       }));
       vocabulary.diagnostics = vocabulary.diagnostics.flatMap((diagnostic) =>
-        wordedCode(diagnostic) === CONFLICTING_DEFAULTS_CODE && diagnostic.path === ATTRIBUTE_ROOT
+        wordedCode(diagnostic) === vocabularyEntries["conflicting-folder-defaults"].code && diagnostic.path === ATTRIBUTE_ROOT
           ? conflictingDefaults(picture, keys, diagnostic, layers)
           : [diagnostic],
       );
@@ -88,13 +87,12 @@ export const createBesideImageDefinitions = (
       };
       if (picture.unnumbered.length) {
         const unnumbered = picture.unnumbered.map(fileNameOfUri);
-        const example = unnumbered[0]!.replace(" ", " 10 ");
-        for (const uri of picture.unnumbered) {
-          diagnostics.push({
-            uri,
-            message: `Picture "${picture.name}" mixes numbered and unnumbered layers. ${unnumbered.join(", ")} ${unnumbered.length === 1 ? "has" : "have"} no stacking number, so ${unnumbered.length === 1 ? "it stacks" : "they stack"} below the numbered layers. Number every layer, as in ${example}, or none.`,
-          });
-        }
+        const written = { picture: picture.name, file_numbered: unnumbered[0]!.replace(" ", " 10 ") };
+        const mixed =
+          unnumbered.length === 1
+            ? report(entries["unnumbered-layer"], { ...written, file: unnumbered[0]! })
+            : report(entries["unnumbered-layers"], { ...written, files: unnumbered.join(", ") });
+        for (const uri of picture.unnumbered) diagnostics.push({ uri, report: mixed });
       }
     }
   }

@@ -13,10 +13,12 @@ import {
 } from "../luau/Ast";
 import { Position, type Location } from "../luau/Location";
 import type { HotComment } from "../luau/Module";
+import type { Reported } from "../../types/diagnosticTypes";
 
 export interface LuauSyntaxError {
   location: Location;
   message: string;
+  report?: Reported;
   sparkdown?: true;
   missingDo?: { loop: number; from: number; to: number };
   missingAttributedFunction?: true;
@@ -518,7 +520,6 @@ export const ERROR_NAME = "%error-id%";
 export const RECURSION_LIMIT = 1000;
 export const TYPE_LENGTH_LIMIT = 1000;
 export const ERROR_LIMIT = 100;
-export const AT_NAME_RULE = "a name may hold an '@' only between two letters, digits or '_'";
 export const NAME_RUN_KINDS = new Set<TokenKind>(["attribute", "name", "keyword", "number"]);
 
 export const ATTRIBUTES = new Map<string, AstAttrType>([

@@ -1,15 +1,12 @@
-import { withMessageLines } from "../../diagnostics/compilerDiagnostics";
-import { mapReportedLines } from "../../diagnostics/defineDiagnostics.ts";
-import { wordedCode, wordedText } from "../../diagnostics/wordedDiagnostics";
-import type { PlainText, Reported, Worded } from "../../types/diagnosticTypes";
+import { mapReportedLines, report, reportUpstream } from "../../diagnostics/defineDiagnostics.ts";
+import type { Reported } from "../../types/diagnosticTypes";
 import { lintComments } from "../luau/Linter";
 import { Location, Position } from "../luau/Location";
 import type { HotComment } from "../luau/Module";
 import { documentLine, documentPosition, isHiddenLine, isStoryLine, type LuauUnit, type TableGiven } from "./LuauDocumentChecker";
 import { doubledColonReport } from "./doubledPictureColon";
 import { trimmedRange, type LineIndex } from "./luauLexUtils";
-
-export const TYPECHECK_UNAVAILABLE_CODE = "TypecheckUnavailable";
+import diagnostics from "./unitDiagnostics.diagnostics.ts";
 
 export interface UndeclaredProperty {
   type: string;
@@ -38,7 +35,8 @@ export type TypecheckDiagnostic = {
   definitionValue?: true;
   undeclared?: UndeclaredProperty;
   missed?: MissedField;
-} & Worded<{ code: string; message: PlainText }>;
+  report: Reported;
+};
 
 export type UnitDiagnostic = {
   begin: Pick<Position, "line" | "column">;
@@ -46,37 +44,34 @@ export type UnitDiagnostic = {
   unknownGlobal?: string;
   undeclared?: UndeclaredProperty;
   missed?: MissedField;
-} & Worded<{ code: string; message: PlainText }>;
+  report: Reported;
+};
 
-export function inDocumentLines(unit: LuauUnit, message: string): string {
-  return withMessageLines(message, (line) => documentLine(unit, line - 1) + 1);
-}
+export const inDocumentLines = (unit: LuauUnit, reported: Reported): Reported => mapReportedLines(reported, (line) => documentLine(unit, line - 1) + 1);
 
-function wordedIn(unit: LuauUnit, found: UnitDiagnostic, authored: Reported | PlainText | undefined): Worded<{ code: string; message: PlainText }> {
-  if (authored !== undefined) return typeof authored === "string" ? { code: wordedCode(found), message: authored } : { report: authored };
-  return found.report
-    ? { report: mapReportedLines(found.report, (line) => documentLine(unit, line - 1) + 1) }
-    : { code: found.code, message: inDocumentLines(unit, found.message) };
-}
+export const typeErrorReport = (kind: string, text: string): Reported => reportUpstream(kind, "warning", text, "plain");
 
-function failureMessage({ kind, header, reportedIn, failureSubject }: LuauUnit, failure: string): string {
-  const unchecked = (what: string, where = "") => `${what} could not be checked, because the type checker failed${where}: ${failure}`;
-  switch (kind) {
-    case "flow":
-      return unchecked(`The types in this ${header?.name === "Branch" ? "branch" : "scene"}`);
-    case "prelude":
-      return unchecked("The types in this file", " on its functions and its code outside scenes and branches");
-    case "file":
-      return unchecked("The types in this file");
-    case "definition":
-      return unchecked(`The types in ${reportedIn && reportedIn.length > 1 ? "these definitions" : "this definition"}`);
-    case "definitionFunction":
-      return unchecked(`The types in ${reportedIn && reportedIn.length > 1 ? "these functions" : "this function"}`);
-    case "definitionRead":
-      return unchecked("The properties read here");
-    case "definitionValue":
-      return unchecked(failureSubject ?? "The values in this definition");
-  }
+function failureReport({ kind, header, reportedIn, isGivenToNew }: LuauUnit, failure: string): Reported {
+  const isGroup = reportedIn !== undefined && reportedIn.length > 1;
+  const entryOf = () => {
+    switch (kind) {
+      case "flow":
+        return diagnostics[header?.name === "Branch" ? "unchecked-branch" : "unchecked-scene"];
+      case "prelude":
+        return diagnostics["unchecked-functions-and-top-level"];
+      case "file":
+        return diagnostics["unchecked-file"];
+      case "definition":
+        return diagnostics[isGroup ? "unchecked-definitions" : "unchecked-definition"];
+      case "definitionFunction":
+        return diagnostics[isGroup ? "unchecked-function-group" : "unchecked-function"];
+      case "definitionRead":
+        return diagnostics["unchecked-property-reads"];
+      case "definitionValue":
+        return diagnostics[isGivenToNew ? "unchecked-new-values" : "unchecked-definition-values"];
+    }
+  };
+  return report(entryOf(), { failure });
 }
 
 export function reportsAt({ reportedIn }: Pick<LuauUnit, "reportedIn">, { line, column }: Pick<Position, "line" | "column">): boolean {
@@ -154,6 +149,11 @@ const MISMATCH_CODE = "TypeMismatch";
 const UNKNOWN_NAME_CODE = "UnknownSymbol";
 export const UNEXPECTED_ITEM_CODE = "UnexpectedArrayLikeTableItem";
 
+function authoredReport(unit: LuauUnit, { begin, unknownGlobal, report: { code } }: UnitDiagnostic): Reported | undefined {
+  const authored = unit.messages?.get(messagePlace(begin));
+  return authored ?? (code === UNKNOWN_NAME_CODE && unknownGlobal === undefined ? doubledColonReport(unit, begin) : undefined);
+}
+
 const isAtReturn = ({ story }: LuauUnit, { line, column }: Pick<Position, "line" | "column">): boolean =>
   story !== undefined && story.returns.some((at) => at.line === line && at.column === column);
 
@@ -167,7 +167,7 @@ export class DocumentDiagnostics {
 
   add(unit: LuauUnit, found: UnitDiagnostic): void {
     const { begin, end, unknownGlobal, undeclared, missed } = found;
-    const code = wordedCode(found);
+    const code = found.report.code;
     if (isHiddenLine(begin.line) || !reportsAt(unit, begin) || isWithin(unit.unreadTypes ?? [], begin.line, begin.column) || beginsInside(unit.functionBodies ?? [], begin)) return;
     if (code === UNPLACED_RETURN_CODE && isAtReturn(unit, begin)) return;
     if (code === MISMATCH_CODE && this.isInRefusedTable(unit, found)) return;
@@ -175,13 +175,13 @@ export class DocumentDiagnostics {
     const diagnostic: TypecheckDiagnostic = {
       start: documentPosition(unit, begin),
       end: documentPosition(unit, end),
-      ...wordedIn(unit, found, unit.messages?.get(messagePlace(begin)) ?? (code === UNKNOWN_NAME_CODE && unknownGlobal === undefined ? doubledColonReport(unit, begin) : undefined)),
+      report: authoredReport(unit, found) ?? inDocumentLines(unit, found.report),
       ...(unknownGlobal === undefined ? {} : { unknownGlobal, ...(isStoryLine(begin.line) ? { displayed: true } : {}) }),
       ...(undeclared === undefined ? {} : { undeclared }),
       ...(missed === undefined ? {} : { missed }),
     };
     const { start, end: last } = diagnostic;
-    const key = `${start.line}:${start.character}-${last.line}:${last.character} ${wordedText(diagnostic)}`;
+    const key = `${start.line}:${start.character}-${last.line}:${last.character} ${diagnostic.report.message.value}`;
     const reported = this.reported.get(key) ?? diagnostic;
     if (unit.kind === "definitionValue") reported.definitionValue = true;
     if (reported !== diagnostic) return;
@@ -200,7 +200,7 @@ export class DocumentDiagnostics {
     if (code !== MISMATCH_CODE && code !== UNEXPECTED_ITEM_CODE) return false;
     const at = spanOf(found);
     const refused = this.refusedValues.get(unit) ?? [];
-    const isRepeated = refused.some((other) => wordedCode(other) !== code && (isPlacedAt(at, other) || (unit.kind === "definitionValue" && code === UNEXPECTED_ITEM_CODE && spanOf(other).encloses(at))));
+    const isRepeated = refused.some((other) => other.report.code !== code && (isPlacedAt(at, other) || (unit.kind === "definitionValue" && code === UNEXPECTED_ITEM_CODE && spanOf(other).encloses(at))));
     if (!isRepeated) this.refusedValues.set(unit, [...refused, found]);
     return isRepeated;
   }
@@ -211,7 +211,7 @@ export class DocumentDiagnostics {
       const { line, column } = index.position(offset);
       return { line, character: column };
     }) as [TypecheckDiagnostic["start"], TypecheckDiagnostic["end"]];
-    this.diagnostics.push({ start, end, code: TYPECHECK_UNAVAILABLE_CODE, message: failureMessage(unit, failure) });
+    this.diagnostics.push({ start, end, report: failureReport(unit, failure) });
   }
 
   addCommentDirectives(unit: LuauUnit, hotcomments: readonly HotComment[]): void {
@@ -219,8 +219,7 @@ export class DocumentDiagnostics {
       this.diagnostics.push({
         start: documentPosition(unit, warning.location.begin),
         end: documentPosition(unit, warning.location.end),
-        code: "CommentDirective",
-        message: warning.text,
+        report: reportUpstream("CommentDirective", "warning", warning.text, "plain"),
       });
     }
   }
