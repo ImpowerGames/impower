@@ -2,8 +2,8 @@ import { describe, expect, test } from "vitest";
 import { SparkdownCompiler } from "../../src/compiler/SparkdownCompiler";
 import { coded, reportText } from "../reportText";
 
-const CHOICE_MARK = "must appear inside a `choose ... end` block";
-const EMPTY_DIVERT = "Empty diverts (->) are only valid on choices";
+const CHOICE_MARK = coded("choice-outside-choose");
+const EMPTY_DIVERT = coded("empty-divert");
 const UNKNOWN_NAME = coded("unresolved-variable", { name: "qqq" });
 
 const scene = (body: string) =>

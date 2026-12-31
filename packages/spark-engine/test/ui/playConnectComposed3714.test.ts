@@ -64,7 +64,7 @@ replace layout stage {
 }
 
 replace layout textbox {
-  textbox {
+  talkbox {
     slot { dialogue | action | title | heading | transitional | exchange | hud }
   }
 }

@@ -31,18 +31,18 @@ layout controls {
 }
 
 layout desk {
-  slot { card }
+  slot { tile }
 }
 
 layout tablet {
-  slot { notes | card }
+  slot { notes | tile }
 }
 
 layout notes {
   text "Notes"
 }
 
-layout card {
+layout tile {
   stream {
     template.bubble #kind=dialogue { text }
   }
@@ -171,9 +171,9 @@ describe("a menu written with `slot { a | b }` (I-3865)", { timeout: 300_000 }, 
 
 const CARDS = story(
   "[[open desk]] MIA: One.",
-  "[[open tablet to card]] MIA: Two.",
+  "[[open tablet to tile]] MIA: Two.",
   "[[open tablet to notes]] MIA: Three.",
-  "[[open tablet to card]] MIA: Four.",
+  "[[open tablet to tile]] MIA: Four.",
 );
 
 const UP_TO_TWO = ["One.", "One again.", "Two.", "Two again."];
@@ -181,17 +181,17 @@ const UP_TO_THREE = [...UP_TO_TWO, "Three.", "Three again."];
 
 describe("one layout in the lists of two layouts (I-3865)", { timeout: 300_000 }, () => {
   test.each([
-    ["One again.", ["desk", "desk/card"], { "desk/card/0": ["One.", "One again."] }],
+    ["One again.", ["desk", "desk/tile"], { "desk/tile/0": ["One.", "One again."] }],
     [
       "Two again.",
-      ["desk", "desk/card", "tablet", "tablet/card"],
-      { "desk/card/0": UP_TO_TWO, "tablet/card/0": ["Two.", "Two again."] },
+      ["desk", "desk/tile", "tablet", "tablet/tile"],
+      { "desk/tile/0": UP_TO_TWO, "tablet/tile/0": ["Two.", "Two again."] },
     ],
-    ["Three again.", ["desk", "desk/card", "tablet", "tablet/notes"], { "desk/card/0": UP_TO_THREE }],
+    ["Three again.", ["desk", "desk/tile", "tablet", "tablet/notes"], { "desk/tile/0": UP_TO_THREE }],
     [
       "Four again.",
-      ["desk", "desk/card", "tablet", "tablet/card"],
-      { "desk/card/0": [...UP_TO_THREE, "Four.", "Four again."], "tablet/card/0": ["Four.", "Four again."] },
+      ["desk", "desk/tile", "tablet", "tablet/tile"],
+      { "desk/tile/0": [...UP_TO_THREE, "Four.", "Four again."], "tablet/tile/0": ["Four.", "Four again."] },
     ],
   ])("on `%s` it shows in each with its own lines, played, loaded, restored and previewed", async (text, open, lines) => {
     await everyWay(CARDS, text, { open, streams: lines as Record<string, string[]> });

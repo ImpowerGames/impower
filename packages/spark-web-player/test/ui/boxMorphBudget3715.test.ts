@@ -24,7 +24,7 @@ const FILES = [
 ];
 
 const SOURCE = `layout main {
-  textbox {
+  talkbox {
     ear {
       image
     }

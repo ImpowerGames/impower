@@ -139,7 +139,7 @@ function rename()
   hero.name = "Bea"
 end
 
-layout form {
+layout sheet {
   select #value={choice} {
     option "Hero: {hero}"
   }
@@ -207,7 +207,7 @@ layout main {
     const h = createHarness(
       `store choice = ""
 
-layout form {
+layout sheet {
   select #value={choice} {
     option "{1 / 0}"
     option "{-0}"

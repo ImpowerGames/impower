@@ -164,11 +164,22 @@ export class CasePlayer {
       case "captureBeat":
         this.proposeSnapshots(step.as);
         return { op: "captureBeat", snapshot: this.named(this.vm.captureBeat(step.kind), step.as) };
+      case "canRestore":
+        return { op: "canRestore", restorable: this.vm.canRestore(this.snapshotNamed(step.snapshot), step.placement) };
       case "restore":
         return this.restore(step);
+      case "loadSnapshot":
+        return this.loadSnapshot(step);
       case "releaseSnapshot":
         this.vm.releaseSnapshot(this.snapshotNamed(step.snapshot));
         return { op: "releaseSnapshot" };
+      case "snapshotNeeds":
+        return this.snapshotNeeds(step);
+      case "snapshotsSize":
+        return {
+          op: "snapshotsSize",
+          measured: this.vm.snapshotsSize(step.snapshots.map((name) => this.snapshotNamed(name))) !== null,
+        };
       case "history":
         this.proposeSnapshots(step.as);
         return this.history(step);
@@ -504,6 +515,19 @@ export class CasePlayer {
       : { op: "restore", ok: false, failure: restored.failure };
   }
 
+  protected loadSnapshot(step: StepOf<"loadSnapshot">): RecordOf<"loadSnapshot"> {
+    const loaded = this.vm.loadSnapshot(this.snapshotNamed(step.snapshot));
+    return loaded.ok
+      ? { op: "loadSnapshot", ok: true }
+      : { op: "loadSnapshot", ok: false, failure: loaded.failure };
+  }
+
+  protected snapshotNeeds(step: StepOf<"snapshotNeeds">): RecordOf<"snapshotNeeds"> {
+    const needs = this.vm.snapshotNeeds(this.snapshotNamed(step.snapshot));
+    const named = needs?.flatMap((need) => this._snapshotNames.get(need) ?? []);
+    return { op: "snapshotNeeds", needs: named?.sort(compareText) ?? null };
+  }
+
   protected history(step: StepOf<"history">): RecordOf<"history"> {
     return {
       op: "history",
@@ -617,6 +641,7 @@ export class CasePlayer {
     }
     const host: Host = {
       ...CORPUS_HOST,
+      localOffset: () => step.localOffset ?? 0,
       log: (_level, text, at) => this._logged.push({ text, address: this.placed(at) }),
     };
     const created = this._createVm(this._program.packed, host, step.options);

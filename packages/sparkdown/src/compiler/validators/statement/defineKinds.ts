@@ -1,5 +1,4 @@
 import { getDescendent } from "@impower/textmate-grammar-tree/src/tree/utils/getDescendent";
-import GRAMMAR from "../../../../language/sparkdown.language-grammar.json";
 import { report } from "../../diagnostics/defineDiagnostics.ts";
 import { amendKeywordNode } from "../../syntax/amendSyntax";
 import { skippedHeaderToken } from "../../syntax/braceBlocks";
@@ -7,6 +6,7 @@ import { findChildByName } from "../../syntax/cstTraversal";
 import { defineHeader, defineParentNode, defineWrittenKindNode, isConfigDefineKind, OWN_KEYWORD_KINDS, ownKeywordNode } from "../../syntax/defineSyntax";
 import { DECLARATION_PLACEMENT_CODES } from "../../syntax/declarationPlacement";
 import { headerParentNode } from "../../syntax/parentClause";
+import { isBuiltinElement } from "../../syntax/uniqueNames";
 import type { NodeView, Outcome, ProjectReadView, StatementValidator } from "../contracts";
 import { BUILTIN_ENTRY } from "../inputTables";
 import { validationDiagnostic } from "../syntax/validationOutcome";
@@ -19,11 +19,9 @@ const hasParentOfKind = (read: ProjectReadView, kind: string, parent: string, ow
     .get(TYPES_OF_NAME, parent)
     .some((type) => (type === kind ? own : read.get(KIND_REACHED, [type, kind]) === true));
 
-const BUILTIN_ELEMENT = new RegExp(`^(?:${GRAMMAR.repository.BuiltinComponentName.match})$`, "u");
-
 const isBuiltinParent = (read: ProjectReadView, keyword: string, parent: string): boolean =>
   parent === keyword ||
-  (keyword === "component" && BUILTIN_ELEMENT.test(parent)) ||
+  (keyword === "component" && isBuiltinElement(parent)) ||
   read.get(BUILTIN_ENTRY, [keyword, parent]);
 
 function keywordParentProblems(node: NodeView, keyword: string, read: ProjectReadView): Outcome[] {

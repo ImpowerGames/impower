@@ -148,7 +148,7 @@ ${QUESTION}`);
 
   test("a captioned menu shows its options in an author's own choices layout", async () => {
     const h = await play(`layout choices {
-  choices {
+  choices_part {
     choice.0 #clear { text }
     choice.1 #clear { text }
     choice.2 #clear { text }
@@ -172,7 +172,7 @@ ${CAPTIONED}`);
     const h = createHarness(
       `${DEFS}
 layout choices {
-  choices {
+  choices_part {
     choice.0 #clear { text }
     choice.1 #clear { text }
   }

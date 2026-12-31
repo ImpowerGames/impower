@@ -728,16 +728,8 @@ describe("the debugger on the program engine", () => {
     const errors = Object.values(program.diagnostics ?? {})
       .flat()
       .filter((d) => d.severity === 1)
-      .map((d) => [
-        d.range.start.line,
-        typeof d.message === "string" ? d.message : d.message.value,
-      ]);
-    expect(errors.filter(([line]) => line === 26)).toEqual([
-      [
-        26,
-        "A function can't be diverted to: call `add` instead, as `& add()` on a line of its own or `{add()}` in a line.",
-      ],
-    ]);
+      .map((d) => [d.range.start.line, d.code, d.data?.values]);
+    expect(errors.filter(([line]) => line === 26)).toEqual([[26, "divert-to-function", { name: "add" }]]);
     expect(program.chunks).toBeUndefined();
   });
 

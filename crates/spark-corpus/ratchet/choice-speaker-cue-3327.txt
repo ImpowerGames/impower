@@ -4,6 +4,8 @@ a-colon-inside-a-suppression-bracket-reads-no-cue
 a-colon-inside-a-tag-reads-no-cue
 a-colon-inside-a-text-command-reads-no-cue
 a-colon-with-no-space-after-it-reads-no-cue
+a-cue-missing-its-colon-or-the-space-after-it-reads-as-option-t-84ba37a8
+a-cue-missing-its-colon-or-the-space-after-it-reads-as-option-t-84ba37a8-2
 a-cue-s-parenthetical-is-part-of-the-speaker-as-on-a-dialogue-line
 a-cue-s-parenthetical-is-part-of-the-speaker-as-on-a-dialogue-line-2
 a-cue-without-a-variant-names-the-speaker-alone

@@ -1,4 +1,39 @@
 variables:
+  STORY_NAME_GOES_ON:
+    - '[0-9_\p{L}]'
+    - '{{IDENTIFIER_AT_PART_START}}'
+
+  # lookaround: a letter, digit or `_`, or an `@` before one, after a word
+  # of one of the story's keyword lists makes it part of a longer name
+  # (`show@é`, `play_x`), which `IDENTIFIER` reads whole. The generator
+  # ends every such list here, and a `-` still ends the word.
+  # referenced-from: definitions/src/language.ts
+  STORY_NAME_END: (?!{{STORY_NAME_GOES_ON}})
+
+  # lookaround: as for `STORY_NAME_END`, before the word (`x@show`), which
+  # `IDENTIFIER` reads whole. The generator starts every such list here.
+  # referenced-from: definitions/src/language.ts
+  STORY_NAME_START: (?<!{{STORY_NAME_BEHIND}})
+
+  STORY_NAME_BEHIND:
+    - '[0-9_\p{L}]'
+    - '[0-9_\p{L}][@]'
+
+  SPARKLE_NAME_PART: '[0-9_\p{L}]*'
+
+  SPARKLE_NAME_AT_PART: '{{IDENTIFIER_AT_PART_START}}{{SPARKLE_NAME_PART}}'
+
+  SPARKLE_NAME: '{{IDENTIFIER_START}}{{SPARKLE_NAME_PART}}{{SPARKLE_NAME_AT_PART}}*'
+
+  SPARKLE_HYPHEN_JOINED_PART: '[-0-9_\p{L}]*'
+
+  SPARKLE_HYPHEN_JOINED: '{{SPARKLE_NAME_PART}}{{SPARKLE_NAME_AT_PART}}*[-]{{SPARKLE_HYPHEN_JOINED_PART}}({{SPARKLE_NAME_AT_PART}}{{SPARKLE_HYPHEN_JOINED_PART}})*'
+
+  # lookaround: LuauComment reads the `--` that a lone hyphen's next hyphen would start. The hyphen stands inside one match, so no rule order or parent end can stop the match before a `--`.
+  SPARKLE_LONE_HYPHEN: '[-](?![-])'
+
+  SPARKLE_HYPHEN_JOINED_ELEMENT_NAME: '{{SPARKLE_NAME}}({{SPARKLE_LONE_HYPHEN}}{{SPARKLE_NAME_PART}}{{SPARKLE_NAME_AT_PART}}*)+'
+
   SPARKLE_ANY_NAME:
     - '{{SPARKLE_HYPHEN_JOINED}}'
     - '{{SPARKLE_NAME}}'
@@ -1785,14 +1820,6 @@ variables:
   LUAU_AMEND_KEYWORDS:
     words: [override, replace]
 
-  LUAU_UNTIL_CONDITION_END_KEYWORDS:
-    words: [until, if, while, for, repeat, do, function, end, return, local, break, continue, elseif, else, then]
-
-  LUAU_STATEMENT_AFTER_VALUE:
-    - '{{LUAU_UNTIL_CONDITION_END_KEYWORDS}}'
-    - '{{LUAU_REASSIGNMENT_START}}'
-    - '{{LUAU_UNRESERVED_IDENTIFIER}}{{LUAU_SHARED_UNTIL_ACCESS_SUFFIX}}*{{WS}}*[(]'
-
   LUAU_EXPRESSION_FIRST_TEXT:
     - '[a-zA-Z0-9_"''`({#@-]'
     - \[=*\[
@@ -1802,56 +1829,6 @@ variables:
   # `LuauConditionalAlternatorCondition`) must refuse what `LuauExpression` can't read, or it opens
   # again, empty, at the same position until the parser's empty-match limit stops it.
   LUAU_EXPRESSION_START: (?={{LUAU_EXPRESSION_FIRST_TEXT}})(?!{{LUAU_NON_EXPRESSION_KEYWORDS}})
-
-  LUAU_RETURN_END_KEYWORDS:
-    words: [end, else, elseif, until, local, return, break, do, while, repeat, for]
-
-  LUAU_STORY_HEADER_KEYWORDS:
-    words: [define, layout, component]
-
-  LUAU_LIST_LINE_START_STATEMENT:
-    - '{{LUAU_DECLARATION_STOP}}'
-    - '{{LUAU_STATEMENT_LINE_START}}'
-    - then{{LUAU_NAME_END}}
-    - '[:][:]'
-    - '{{LUAU_STORY_HEADER_KEYWORDS}}{{WS}}+{{LUAU_IDENTIFIER}}'
-    - '{{LUAU_AMEND_HEADER_START}}'
-
-  LUAU_LINE_OF_ANOTHER_RULE:
-    - '{{LUAU_IF_BLOCK_KEYWORDS}}'
-    - '{{LUAU_EXPRESSION_LINE_CONTINUATION}}'
-    - '{{LUAU_COMMENT_START}}'
-    - '[)}\],;]'
-
-  # lookaround: the `(?!…)` leaves the line to the rules that read on to
-  # it: `LuauThenExpression` and `LuauTernaryExpression` read a line that
-  # begins with `then`, `else` or `elseif`, `LuauLineContinuation` a
-  # continued value, `LuauComment` a comment, and the enclosing bracket
-  # rule or separator its closer. Every other line belongs to the body
-  # around the reassignment, whose dispatcher reads it as the next
-  # statement or story line. The structural alternatives do not reach it:
-  # an end is tried before the reassignment's patterns, so no ordering of
-  # them lets the clause, continuation or comment rules claim the line
-  # first; splitting the reassignment would not change which rule stands at
-  # the line start; the body's own end cannot run while the reassignment is
-  # open; and the excluded starts cannot be folded into a tighter positive
-  # variable, since a positive alternative cannot name "any other line".
-  LUAU_COLUMN_0_LINE_START: ^(?=\S)(?!{{LUAU_LINE_OF_ANOTHER_RULE}})
-
-  # lookaround: `LuauSemicolonSeparator` reads the `;`, the bracket around the reassignment its
-  # closer, and the body around it (`LuauBlockBody`) the statement that follows on the line. An end
-  # is tried before the reassignment's patterns, so no order of them can leave that text to those
-  # rules, and the body's own end can't run while the reassignment is open.
-  LUAU_REASSIGNMENT_END:
-    - (?={{BEAT}})
-    - '{{LUAU_COMMENTS_THEN_STATEMENT_LINE}}'
-    - '{{LUAU_VALUE_COMMENT_BEFORE_STATEMENT}}'
-    - (?=\]=*\]{{LUAU_CODE_AFTER_UNCALLABLE_VALUE}})
-    - (?={{WS}}*;)
-    - (?={{WS}}*[)\]}])
-    - (?={{WS}}+{{LUAU_STATEMENT_AFTER_VALUE}})
-    - $
-    - '{{LUAU_COLUMN_0_LINE_START}}'
 
   LUAU_REASSIGNMENT_START: '{{LUAU_REASSIGNMENT_TARGETS}}{{WS}}*{{LUAU_ASSIGNMENT_OPERATORS}}'
 
@@ -2099,7 +2076,54 @@ variables:
   # lookaround: as LUAU_COMMENTS_THEN_STATEMENT_LINE; LuauArithmeticOperation or another operation reads the operator.
   LUAU_STATEMENT_PAST_TYPE_AHEAD: (?!{{LUAU_VALUE_OPERATOR_AFTER_TYPE}}){{LUAU_TYPE_CODE_AHEAD}}
 
+  STRUCT_BLOCK_QUOTED_PART:
+    - \\.
+    - '[^"\\\n]'
+
+  STRUCT_BLOCK_QUOTED_END:
+    - '"'
+    - $
+
+  STRUCT_BLOCK_QUOTED: '"{{STRUCT_BLOCK_QUOTED_PART}}*{{STRUCT_BLOCK_QUOTED_END}}'
+
+  STRUCT_BLOCK_SQUOTED: '''{{LUAU_SINGLE_QUOTED_CHARACTER}}*'''
+
+  HEADER_BODY_LINE:
+    - '[{]'
+    - $
+    - '{{LUAU_COMMENT_START}}'
+
+  # lookaround: a define, layout or component whose header opens no `{` ends at the first later line that is not blank, a comment or a `{`; the rival is the body rule (LuauDefineBody, LuauSparkleBraceBody) or the table that takes a `{` opening a later line, so the end reads the line without consuming it.
+  HEADER_WITHOUT_BODY_LINE: ^(?!{{WS}}*{{HEADER_BODY_LINE}})
+
+  LUAU_DEFINE_KEY_GAP: '{{LUAU_LINE_TRIVIA_AHEAD}}'
+
+  LUAU_NAME_OR_LINE_END:
+    - $
+    - '{{LUAU_IDENTIFIER}}'
+
+  LUAU_INHERITANCE_AHEAD: as{{LUAU_NAME_END}}{{WS}}*{{LUAU_NAME_OR_LINE_END}}
+
+  # lookaround: the begins of `LuauForLoop`, `LuauWhileLoop`, `LuauMethodDefinition` and
+  # `LuauDefineBody` label the indentation of their line, which their ends look for again. Other text may stand before the begin on
+  # its line, so only a look back finds it. The optional part and the lazy one make the label the
+  # line's whole indentation in both engines, since JavaScript matches a lookbehind from its right
+  # end.
+  LUAU_LINE_INDENTATION_BEHIND: (?<=^(?<indentation>{{WS}}?{{WS}}*?)(\S.*)?)
+
+  LUAU_SPACE_DASHES_OR_LINE_END:
+    - $
+    - '{{WS}}'
+    - --
+
+  LUAU_ARGUMENT_OPENER:
+    - '[{"'']'
+    - \[=*\[
+
 repository:
+  SparkdownStatement:
+    patterns: [Choice, FlowStatements, DisplayStatements]
+
   Newline:
     tag: content
     name: punctuation.whitespace.newline.sd
@@ -2316,6 +2340,16 @@ repository:
     tag: content
     name: markup.raw.whitespace.sd
     match: .
+
+  ParameterStringIdentifier:
+    tag: string
+    name: string.unquoted.identifier.sd
+    match: '{{IDENTIFIER}}'
+
+  PunctuationComma:
+    tag: operator
+    name: keyword.operator.comma.sd
+    match: ','
 
   UnquotedString:
     tag: string

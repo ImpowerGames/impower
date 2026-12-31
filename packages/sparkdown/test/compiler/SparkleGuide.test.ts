@@ -256,7 +256,7 @@ describe("the guide's form check", () => {
     ["an element beside the layouts", style(":has(> * > &) > cutscene")],
     [
       "dotted classes in a layout",
-      layout(`row.hud { text.title "a"; text.заголовок "b" }`),
+      layout(`row.hud { text.heading_text "a"; text.заголовок "b" }`),
     ],
     [
       "a slot name and a fill",

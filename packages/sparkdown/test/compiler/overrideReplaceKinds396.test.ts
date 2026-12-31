@@ -608,8 +608,8 @@ end
       ["replace ware lamp {\n  price = 9\n}", readPast("replace ware", "replace ware.lamp")],
       ['override style button {\n  color = "red"\n}', readPast("override style", "override style.button")],
       ["override ware.lamp big {\n  price = 9\n}", readPast("override ware.lamp", "override ware.lamp")],
-      ["replace layout main big {\n  stage\n}", readPast("replace layout main", "replace layout main")],
-      ["replace layout mian big {\n  stage\n}", readPast("replace layout mian", "replace layout mian")],
+      ["replace layout main big {\n  playfield\n}", readPast("replace layout main", "replace layout main")],
+      ["replace layout mian big {\n  playfield\n}", readPast("replace layout mian", "replace layout mian")],
       ["replace ware { prise = 9 }", coded("amend-header", { kind: "ware" })],
       ["replace animation { target = 9 }", coded("amend-header", { kind: "animation" })],
       ["replace waer {\n  price = 9\n}", coded("unknown-replace-kind-with-match", { kind: "waer", match: "ware" })],
@@ -754,7 +754,7 @@ end
       "replace the http://{care}",
       "replace the lamp {care} // now",
       "override ware.lamp {}",
-      "replace layout main { stage }",
+      "replace layout main { playfield }",
     ])("is one misplaced declaration when a brace does: %s", (line) => {
       const [word] = line.split(" ") as [string];
       const reports = reportsOf(line);

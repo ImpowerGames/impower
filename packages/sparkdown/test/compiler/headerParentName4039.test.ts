@@ -94,14 +94,14 @@ describe("the parent of a component (I-4039, I-3841)", () => {
   });
 
   test("may be any builtin element, for a component", () => {
-    const names = /\(([a-z0-9_|]+)\)/.exec(GRAMMAR.repository.BuiltinComponentName.match)![1]!.split("|");
+    const names = /\(\?:([a-z0-9_]+(?:\|[a-z0-9_]+)+)\)/.exec(GRAMMAR.repository.BuiltinComponentName.match)![1]!.split("|");
     expect(names).toContain("button");
     expect(reports(names.map((name) => `component my_${name} as ${name} {\n}`).join("\n\n"))).toEqual([]);
   });
 
   test.each([false, true])("is never the declaration itself, unless that name is built in (builtins seeded: %s)", (seeded) => {
     expect(reports("component chip as chip {\n}", seeded)).toEqual([`1 0:18-0:22 ${self("chip")}`]);
-    expect(reports("component button as button {\n}", seeded)).toEqual([]);
+    expect(reports("component button as button {\n}", seeded)).toEqual([`1 0:10-0:16 declared-builtin-element {"name":"button"}`]);
   });
 
   test("a header that cannot be read past its parent reports only that", () => {

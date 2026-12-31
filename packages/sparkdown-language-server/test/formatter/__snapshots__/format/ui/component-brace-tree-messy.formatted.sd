@@ -1,6 +1,6 @@
 component card(title) {
-  column.card {
-    text.title "{title}"
+  column.tile {
+    text.brand "{title}"
     row.body { slot }
     fill footer {
       text "footer"

@@ -191,7 +191,7 @@ describe("which card a character gets", () => {
 
   test("a template that names a parameter is chosen by what the drawn cast holds for it", () => {
     const t = recorderOf(
-      sparkleOf(`component stage(who) {
+      sparkleOf(`component playfield(who) {
   cast {
     template.actor { portrait { image } }
     template.actor.tall #speaker={who} { portrait { image } }
@@ -199,7 +199,7 @@ describe("which card a character gets", () => {
 }
 
 layout main {
-  stage("mia")
+  playfield("mia")
 }
 `),
     );

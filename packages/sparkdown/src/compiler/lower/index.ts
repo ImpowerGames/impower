@@ -25,6 +25,7 @@ export {
 } from "./display/displaySpans";
 export { storyTextRun } from "./expression/lowerStoryText";
 export { INCLUDE_LINE_MESSAGE } from "./lowerers/lowerInclude";
+export { libraryDeprecation } from "./luau/libraryDeprecations";
 export { isStatementNodeName } from "./luau/lineContinuation";
 export {
   sparkleElementParts,

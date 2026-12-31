@@ -271,7 +271,7 @@ describe("a value that never changes gives what the written mark gives (I-3762)"
 
   const MIXED = (clear: string) => `layout stage_ui {
   photo ${clear} { image }
-  textbox {
+  talkbox {
     speakername ${clear} { text }
     content #kind=action ${clear} { text }
     content #kind=dialogue ${clear} { text }
@@ -417,7 +417,7 @@ describe("a stream with `#clear={…}` (I-3762)", () => {
 
 describe("a picture in a cast's template with `#clear={…}` (I-3762)", () => {
   const LAYOUTS = `layout stage_ui {
-  stage {
+  playfield {
     cast {
       template.actor {
         portrait #clear={flag} { image }
@@ -947,7 +947,7 @@ describe("a `for` loop with nothing to repeat empties nothing (I-3762)", () => {
     const source = story(
       `layout stage_ui {
   for n in list do
-    content.item #kind=action #clear={flag == (n == 2)} { text }
+    content.pack #kind=action #clear={flag == (n == 2)} { text }
   end
   content.other #kind=action #clear { text }
   content #kind=dialogue #clear { text }

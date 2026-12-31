@@ -12,7 +12,7 @@ import {
   type RustVmOptions,
 } from "../../src/rust-vm/RustVm";
 import { decodeCalled, decodeRun, encodeValues } from "../../src/rust-vm/wire";
-import type { CreateVm, Failed, Host, ProgramFailure, RunResult, Standing, Vm } from "../../src/vm";
+import type { CreateVm, Failed, Host, ProgramFailure, RunResult, Standing, Vm, VmSnapshots } from "../../src/vm";
 import { BuiltProgram } from "../corpus/BuiltProgram";
 import { MAIN_FILE } from "../corpus/caseFormat";
 import { readCase, type CaseRef } from "../corpus/caseFiles";
@@ -35,7 +35,7 @@ const LISTED: ReadonlyMap<string, readonly string[]> = new Map(
   ]),
 );
 
-const CALLS_AHEAD = 'store letter = utf8.char(65)\n';
+const CALLS_UTF8 = 'store letter = utf8.char(65)\n';
 
 const PLAYS_TO_A_PROGRESS_CALL = 128;
 
@@ -53,6 +53,13 @@ const DECLARES = [
   "store missing = nothing.field",
   "",
 ].join("\n");
+
+const CONSOLE = `scene start
+  & debug.console.open()
+  & debug.console.close()
+  Done.
+end
+`;
 
 const PRINTS = [
   "function announce()",
@@ -100,7 +107,7 @@ const only = <T extends object>(options: T, taken: readonly (keyof T)[]): void =
   }
 };
 
-const VM_OPTIONS: readonly (keyof RustVmOptions)[] = ["processEscapes", "collapseWhitespace"];
+const VM_OPTIONS: readonly (keyof RustVmOptions)[] = ["processEscapes", "collapseWhitespace", "rewindBeats", "saveHistory"];
 
 const RUN_OPTIONS: readonly (keyof RustRunOptions)[] = [
   "steps",
@@ -108,6 +115,7 @@ const RUN_OPTIONS: readonly (keyof RustRunOptions)[] = [
   "callDepth",
   "recordBeatAddresses",
   "tunnelAtBase",
+  "history",
 ];
 
 const surfaceOf =
@@ -118,7 +126,9 @@ const surfaceOf =
     if (!created.ok) {
       return created;
     }
+    const snapshots: VmSnapshots = created.vm;
     const vm: Pick<Vm, "standing" | "stack" | "run" | "start" | "choose" | "end" | "reset" | "call" | "global"> = {
+      ...snapshots,
       standing: () => created.vm.standing(),
       stack: () => created.vm.stack(),
       choose: (index) => created.vm.choose(index),
@@ -299,15 +309,16 @@ describe.skipIf(!WASM_DIR)(
     });
 
     test("answers a program that calls a library function it lacks with the function's name", () => {
-      const program = new CaseProgram(new Map([[MAIN_FILE, CALLS_AHEAD]])).whole;
+      const program = Buffer.from(new CaseProgram(new Map([[MAIN_FILE, CALLS_UTF8]])).whole);
+      program.write("utf8.lack", program.indexOf("utf8.char"), "latin1");
       const created = createRustVm(program, CORPUS_HOST);
 
       expect(created).toEqual({
         ok: false,
         failure: {
           kind: "unknownFunction",
-          name: "utf8.char",
-          message: "The program calls the library function `utf8.char`, which this VM does not have.",
+          name: "utf8.lack",
+          message: "The program calls the library function `utf8.lack`, which this VM does not have.",
         },
       });
     });
@@ -350,6 +361,22 @@ describe.skipIf(!WASM_DIR)(
         ["info", "", expect.any(Number), []],
       ]);
       expect(onTheRustVm).toEqual(printedOn(createVmUnderTest));
+    });
+
+    test("tells its host of each time the script asks for the console, as the TypeScript VM does", () => {
+      const program = new CaseProgram(new Map([[MAIN_FILE, CONSOLE]])).whole;
+      const askedOn = (create: CreateVm | CreateRustVm) => {
+        const asked: boolean[] = [];
+        const created = create(program, { ...CORPUS_HOST, toggleConsole: (open) => asked.push(open) });
+        if (!created.ok) {
+          throw new Error(created.failure.message);
+        }
+        created.vm.run();
+        return asked;
+      };
+
+      expect(askedOn(createRustVm)).toEqual([true, false]);
+      expect(askedOn(createVmUnderTest)).toEqual([true, false]);
     });
 
     test("throws at a host function that calls the VM that is calling it, as the TypeScript VM does, and plays on", () => {

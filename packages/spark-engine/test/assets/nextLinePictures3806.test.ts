@@ -375,7 +375,7 @@ ${start}  Line zero.
 end
 `;
   const textbox = (boxes: string) => `replace layout textbox {
-  textbox {
+  talkbox {
 ${boxes}    slot { dialogue | action | title | heading | transitional | exchange }
   }
 }`;
@@ -722,7 +722,7 @@ end
 }
 
 layout side {
-  stage {
+  playfield {
     cast { template.right #speaker=toby { portrait { image } } }
   }
 }`,

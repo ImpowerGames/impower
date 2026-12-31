@@ -1,17 +1,23 @@
-//! The host a C caller gives a VM: five functions and the pointer each is called with.
+//! The host a C caller gives a VM: six functions and the pointer each is called with.
 //!
 //! A [`SparkHost`] is plain C data, and its functions may be null there. A VM takes a host only whole, as [`Callbacks`], so no call of the VM meets a function that is not there.
 
 use core::ffi::c_void;
 
 use spark_program::Address;
-use spark_vm::{Diagnostic, Host, LogLevel};
+use spark_vm::{Console, Diagnostic, Host, LogLevel};
 use spark_wire::result;
 
 use crate::bytes::SparkBytes;
 
 /// The level of a line that `print` wrote, as `log` is given it.
 pub const SPARK_LOG_INFO: u32 = 0;
+
+/// What `toggle_console` is given where the script asks for the console to close.
+pub const SPARK_CONSOLE_CLOSED: u32 = 0;
+
+/// What `toggle_console` is given where the script asks for the console to open.
+pub const SPARK_CONSOLE_OPEN: u32 = 1;
 
 /// The functions a VM asks of, and tells, its environment, and the pointer it passes each of them.
 ///
@@ -37,6 +43,8 @@ pub struct SparkHost {
     pub clock: Option<unsafe extern "C" fn(user_data: *mut c_void) -> f64>,
     /// Seconds east of UTC in effect at `unix_time`.
     pub local_offset: Option<unsafe extern "C" fn(user_data: *mut c_void, unix_time: f64) -> i32>,
+    /// Hears that the script asks for the player's console to be as `console` says, which is [`SPARK_CONSOLE_OPEN`] or [`SPARK_CONSOLE_CLOSED`]. The host decides whether to act on it.
+    pub toggle_console: Option<unsafe extern "C" fn(user_data: *mut c_void, console: u32)>,
     /// Hears that the VM is still running, once in every 1,024 instructions: `at` points to the address of the instruction the VM is at, for the call, or is null when there is none.
     pub progress: Option<unsafe extern "C" fn(user_data: *mut c_void, at: *const i64)>,
 }
@@ -49,6 +57,7 @@ pub(crate) struct Callbacks {
     unix_time: unsafe extern "C" fn(*mut c_void) -> f64,
     clock: unsafe extern "C" fn(*mut c_void) -> f64,
     local_offset: unsafe extern "C" fn(*mut c_void, f64) -> i32,
+    toggle_console: unsafe extern "C" fn(*mut c_void, u32),
     progress: unsafe extern "C" fn(*mut c_void, *const i64),
 }
 
@@ -65,6 +74,7 @@ impl Callbacks {
             unix_time: host.unix_time?,
             clock: host.clock?,
             local_offset: host.local_offset?,
+            toggle_console: host.toggle_console?,
             progress: host.progress?,
         })
     }
@@ -109,6 +119,15 @@ impl Host for Callbacks {
         unsafe { (self.local_offset)(self.user_data, unix_time) }
     }
 
+    fn toggle_console(&mut self, console: Console) {
+        let console = match console {
+            Console::Open => SPARK_CONSOLE_OPEN,
+            Console::Closed => SPARK_CONSOLE_CLOSED,
+        };
+        // SAFETY: whoever made these callbacks promised that each may be called with `user_data`.
+        unsafe { (self.toggle_console)(self.user_data, console) }
+    }
+
     fn progress(&mut self, at: Option<Address>) {
         let at = at.map(Address::to_number);
         let at = at.as_ref().map_or(core::ptr::null(), core::ptr::from_ref);
@@ -123,10 +142,10 @@ mod tests {
     use core::ptr;
 
     use spark_program::{Address, ChunkId};
-    use spark_vm::{Diagnostic, Host, LogLevel, Severity};
+    use spark_vm::{Console, Diagnostic, Host, LogLevel, Severity};
     use spark_wire::result;
 
-    use super::{Callbacks, SPARK_LOG_INFO, SparkHost};
+    use super::{Callbacks, SPARK_CONSOLE_CLOSED, SPARK_CONSOLE_OPEN, SPARK_LOG_INFO, SparkHost};
     use crate::bytes::SparkBytes;
     use crate::fixture::{Heard, host, is_empty};
 
@@ -148,6 +167,8 @@ mod tests {
             callbacks.clock(),
             callbacks.local_offset(86_400.0),
         );
+        callbacks.toggle_console(Console::Open);
+        callbacks.toggle_console(Console::Closed);
         callbacks.progress(Some(Address::new(ChunkId::new(2), 0)));
         callbacks.progress(None);
 
@@ -157,6 +178,7 @@ mod tests {
         let line = (SPARK_LOG_INFO, "a line".to_owned(), Some(2_097_156), warned);
         assert_eq!(heard.logged, [line]);
         assert_eq!(heard.offsets_asked, [86_400.0]);
+        assert_eq!(heard.consoles, [SPARK_CONSOLE_OPEN, SPARK_CONSOLE_CLOSED]);
         assert_eq!(heard.progress, [Some(2 * 2_097_152), None]);
     }
 
@@ -203,6 +225,10 @@ mod tests {
             },
             SparkHost {
                 local_offset: None,
+                ..whole
+            },
+            SparkHost {
+                toggle_console: None,
                 ..whole
             },
             SparkHost {

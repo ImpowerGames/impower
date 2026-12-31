@@ -12,14 +12,14 @@
 //!
 //! Which table a table is and what it holds are two things. A [`TableId`] is the first, and a table keeps it for as long as it lives. What the table holds is a version in the pool, named by a [`TableVersionId`], and a version counts its holders: the table whose state it is now, and each [`Heap::retain_version`], which is how a snapshot keeps what a table held.
 //!
-//! - A write of the story's never changes a version that anyone retained. [`Heap::table_mut`] first gives the table a copy of its own, so whoever retained the version goes on reading what it held, and the table is still the same table.
+//! - A write of the story's never changes a version that anyone retained. [`Heap::table_mut`] first gives the table a copy of its own, so whoever retained the version goes on reading what it held, and the table is still the same table. [`Heap::return_to`] gives it the version back.
 //! - A field of the host's is the same in every version of its table. [`Heap::set_host_field`] writes them all, so giving a table an earlier version back undoes nothing the host wrote.
-//! - A version is freed when its last holder lets go of it, and not before.
+//! - A version is freed when its last holder lets go of it or with its table, and not before.
 //! - [`Heap::take_dirty`] lists every table and cell that was made or written since it last listed them, so a snapshot that holds those holds everything that differs from the snapshot before it.
 //!
 //! # What the root set keeps
 //!
-//! [`Heap::collect`] frees the objects that no root reaches, and no other. The roots are what the caller's [`Trace`] marks, and two kinds the heap holds itself. A VM marks its stacks, its globals, the values its library functions hold, and its [`Refs`](crate::refs::Refs), which are the tables and functions that code outside the VM holds or was just handed. The heap's own are every version that [`Heap::retain_version`] holds, and every table that the write summary or the changed set is still to list. A table that is reached is traced through the version it holds now, and a retained version keeps what it holds, and its table, whether or not the table still holds that version, so no version outlives its table or anything it refers to. A heap collects only when it is told to, which a VM does between two instructions and before a run returns, so nothing is freed while an operation is using it; [`Heap::wants_collection`] says when it has allocated enough to be worth it.
+//! [`Heap::collect`] frees the objects that no root reaches, and no other. The roots are what the caller's [`Trace`] marks, and one kind the heap holds itself. A VM marks its stacks, its globals, the values its library functions hold, what its snapshots stand on, and its [`Refs`](crate::refs::Refs), which are the tables and functions that code outside the VM holds or was just handed. The heap's own is every table that the write summary or the changed set is still to list. A table that is reached is traced through every version it has, the one it holds now and each that is retained, so whichever it is given back is whole, and no version outlives its table or anything it refers to. A retained version is no root by itself, and neither is what a snapshot keeps for a captured variable: a snapshot can then keep every table there is without keeping one alive that nothing could reach again. A heap collects only when it is told to, which a VM does between two instructions and before a run returns, so nothing is freed while an operation is using it; [`Heap::wants_collection`] says when it has allocated enough to be worth it.
 //!
 //! Nothing a script or a caller can tell depends on when a collection ran. A table keeps the string of a cleared key for as long as the key keeps its place, so the same bytes spelled again are the same key. A table that the write summary or the changed set is still to list is kept until the list is taken. And a table keeps the keys of the fields the host wrote in it.
 
@@ -28,7 +28,10 @@ mod buffer;
 mod changes;
 mod collect;
 mod copy;
+mod form;
 mod index;
+mod kept;
+mod measure;
 mod objects;
 mod strings;
 mod table;
@@ -36,6 +39,8 @@ mod versions;
 
 use alloc::boxed::Box;
 use alloc::vec::Vec;
+
+pub(crate) use form::{BlockPlace, Compared, Defined, MOST_LEVELS, Notes, Role, found_in, put_in};
 
 use changes::{Changes, Noted};
 use strings::Strings;
@@ -50,6 +55,7 @@ pub(crate) use buffer::{joined, readable, room_for};
 pub use buffer::{Buffer, LONGEST_STRING, NoMemory};
 pub use changes::{Dirty, Tracking, Written};
 pub use collect::{Marker, Trace};
+pub(crate) use kept::Kept;
 pub use objects::{Closure, NativeIterator, Userdata};
 pub use table::{GrowError, NextError, SetError, Table};
 pub use versions::{HostFieldError, TableMut, WriteError};
@@ -346,6 +352,14 @@ impl Heap {
         true
     }
 
+    /// Writes `value` to a cell as [`Heap::set_cell`] does, where the story is about to go back to a snapshot: the next snapshot hears of it, and the write summary does not.
+    pub(crate) fn give_cell_back(&mut self, cell: CellId, value: Value) {
+        if let Some(held) = self.cells.get_mut(cell.0) {
+            held.value = value;
+            self.changes.made_cell(cell, &mut held.noted);
+        }
+    }
+
     /// How many objects of each kind the heap holds.
     #[must_use]
     pub const fn counts(&self) -> Counts {
@@ -370,6 +384,11 @@ impl Heap {
 
 /// How many bytes story text of `parts` holds.
 fn text_bytes(parts: &[StoryPart]) -> usize {
+    parts_bytes(parts).saturating_add(SLOT_BYTES)
+}
+
+/// How many bytes `parts` hold.
+pub(crate) fn parts_bytes(parts: &[StoryPart]) -> usize {
     let held = parts.iter().map(|part| {
         let text = match part {
             StoryPart::Text { text } | StoryPart::Raw { text } => text.len(),
@@ -377,7 +396,7 @@ fn text_bytes(parts: &[StoryPart]) -> usize {
         };
         size_of::<StoryPart>().saturating_add(text)
     });
-    held.fold(SLOT_BYTES, usize::saturating_add)
+    held.fold(0, usize::saturating_add)
 }
 
 /// How many bytes a closure holds.

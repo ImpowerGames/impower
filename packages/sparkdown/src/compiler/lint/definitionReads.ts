@@ -8,7 +8,8 @@ import type { UnreadLinesReader } from "./unreadLines";
 import { getDocumentLintFacts } from "./luauLintFacts";
 import { Offsets } from "./luauLintSupport";
 import { statementsUnit } from "./statementsUnit";
-import { isWithin, placeStory, unitStory, type PlacedStatement } from "./storyStatements";
+import { isReadWithShown } from "./shownAlternators";
+import { placeStory, unitStory, type PlacedStatement } from "./storyStatements";
 
 const placedStory = new WeakMap<Tree, ReadonlyMap<LuauAstUnit, readonly PlacedStatement[]>>();
 
@@ -28,14 +29,10 @@ export function readDefinitionReads(
   if (!placed) placedStory.set(tree, (placed = placeStory(read, facts, starts)));
   const story = new Map<AstStat, UnitStory>();
   const inFlows = new Set<AstExpr>();
-  const readsType = (node: AstNode) => [...globalsIn(node), ...pictureKindsIn(node)].some(({ name }) => isType(name));
   for (const [{ root }, statements] of placed) {
-    const shown = statements.filter((statement) => "expr" in statement && statement.displayed);
-    const readsAll = readsType(root) || shown.some((statement) => "expr" in statement && readsType(statement.expr));
-    const read = readsAll ? statements : statements.filter((statement) => "unfinished" in statement || shown.includes(statement));
-    if (read.length === 0) continue;
-    story.set(root.body.at(-1)!, unitStory(read, text, offsets));
-    for (const statement of read) if ("expr" in statement) inFlows.add(statement.expr);
+    if (statements.length === 0) continue;
+    story.set(root.body.at(-1)!, unitStory(statements, text, offsets));
+    for (const statement of statements) if ("expr" in statement) inFlows.add(statement.expr);
   }
   const shownInFlows = facts.displayed.filter(({ expr }) => inFlows.has(expr));
   const isOnErrorLine = (at: number) => facts.errorLines.some(({ from, to }) => from <= at && at < to);
@@ -57,8 +54,8 @@ export function readDefinitionReads(
   });
   const alone = facts.outside.flatMap(({ expr, ignored }): LuauUnit[] => {
     if (ignored || inFlows.has(expr) || !readsCertainType(expr, offsets)) return [];
+    if (isReadWithShown(shownInFlows, expr, offsets)) return [];
     const { from, to } = offsets.range(expr.location);
-    if (isWithin(shownInFlows, { from, to })) return [];
     return [statementsUnit("definitionRead", [new AstStatExpr(expr.location, expr)], [`${expr.location.begin.column}`, text.slice(from, to)])];
   });
   return { units: [...inArms, ...alone], story };

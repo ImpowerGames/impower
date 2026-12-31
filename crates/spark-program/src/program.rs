@@ -235,6 +235,13 @@ impl Program {
         Some(wrapped.unwrap_or(label))
     }
 
+    /// The last part of a symbol's label, which is the name a script wrote for what the symbol is. `None` when the program holds no such symbol, and for one that the script gave no name.
+    #[must_use]
+    pub fn written_name(&self, symbol: SymbolId) -> Option<&[u8]> {
+        let name = self.symbol_label(symbol)?.rsplit(|byte| *byte == b'.');
+        name.take(1).find(|name| !is_generated(name))
+    }
+
     /// The flow whose body a symbol is defined in, or `None` for one the program defines in none.
     fn flow_around(&self, symbol: SymbolId) -> Option<SymbolId> {
         let entry = self.definition(symbol)?.entry?;

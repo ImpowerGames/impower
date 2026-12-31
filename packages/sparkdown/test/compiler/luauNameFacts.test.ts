@@ -186,7 +186,7 @@ describe("shared AST name facts", () => {
   });
 
   test("a Sparkle handler's const is a local declaration, not a global", () => {
-    const source = "store g = 0\nlayout form {\n  button \"Go\" @click={ const a = 1 g = a }\n}\nValue {g}.\n";
+    const source = "store g = 0\nlayout sheet {\n  button \"Go\" @click={ const a = 1 g = a }\n}\nValue {g}.\n";
     const facts = names(script(source));
     expect(facts.globals.filter((d: any) => d.name === "a")).toEqual([]); // not a node name
     const constant = facts.declarations.find((d: any) => d.name === "a"); // not a node name
@@ -196,7 +196,7 @@ describe("shared AST name facts", () => {
   });
 
   test("a Sparkle handler's const function keeps its local in the function facts", () => {
-    const source = "layout form {\n  button \"Go\" @click={ const function x() return 1 end local y = x() }\n}\nGo.\n";
+    const source = "layout sheet {\n  button \"Go\" @click={ const function x() return 1 end local y = x() }\n}\nGo.\n";
     const facts = names(script(source));
     const declared = facts.declarations.find((d: any) => d.name === "x"); // not a node name
     const fn = facts.functions.find((f: any) => f.name === "x"); // not a node name

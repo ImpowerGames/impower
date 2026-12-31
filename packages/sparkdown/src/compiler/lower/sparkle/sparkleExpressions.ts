@@ -4,7 +4,6 @@ import { Argument } from "../../../inkjs/compiler/Parser/ParsedHierarchy/Argumen
 import { Function } from "../../../inkjs/compiler/Parser/ParsedHierarchy/Flow/Function";
 import { Identifier } from "../../../inkjs/compiler/Parser/ParsedHierarchy/Identifier";
 import { ReturnType } from "../../../inkjs/compiler/Parser/ParsedHierarchy/ReturnType";
-import { ErrorType } from "../../types/Error";
 import { firstDescendant } from "../../syntax/cstTraversal";
 import { documentTag } from "../../syntax/parser";
 import { isExplicitRuleName, nodeNameSet, propClosureHoldsExpression } from "../../syntax/ruleNames";
@@ -45,12 +44,10 @@ import {
   openEvaluatorBody,
 } from "../memo/statementShape";
 import { stampDebugMetadata } from "../weave/debugMetadata";
+import { report } from "../../diagnostics/defineDiagnostics.ts";
+import diagnostics from "./sparkleExpressions.diagnostics.ts";
 
 export const BINDING_ID_PREFIX = "__binding$";
-
-const UNCLOSED_HANDLER_CLOSURE =
-  "This handler is missing its closing `}`. Without it, the handler runs to the next line that starts with `end`, `else`, `elseif` or `case`, the next `scene` or `branch`, or the end of the file.";
-
 
 const FIELD_VALUE_NAMES = nodeNameSet([
   "LuauElementContentStringInterpolated",
@@ -315,10 +312,7 @@ function lowerHandlerClosure(
   if ((!closeBrace || closeBrace.to === closeBrace.from) && ctx.diagnostics) {
     const open = closureNode.from;
     ctx.diagnostics.push({
-      message: closeBrace
-        ? UNCLOSED_HANDLER_CLOSURE
-        : "This handler is missing its closing `}`.",
-      severity: ErrorType.Error,
+      report: report(diagnostics[closeBrace ? "unclosed-handler-block" : "unclosed-handler"]),
       source: makeSource(open, open + 1, ctx),
     });
   }

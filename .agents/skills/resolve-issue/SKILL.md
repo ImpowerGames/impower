@@ -11,7 +11,7 @@ Run these steps in order in a dedicated worktree. Commands run from the reposito
 
 Run `node .agents/skills/drive-web-editor/driver.mjs preflight`. All checks must pass. Tooling/docs-only work without an install uses `preflight --tooling-only`.
 
-Then run the [clean-worktrees](../clean-worktrees/SKILL.md) dry run with `--worktrees` from the main checkout; past the disk check it is advisory. A stand-alone session [removes each removable worktree](references/worktree.md#remove-finished-worktrees) it lists by name; a coordinated writer removes nothing. Never run the broad apply. Blocked disk headroom requires explicitly authorized bounded recovery; preserve active agents. Refusals and failures remain blockers. Before creating or repairing a worktree, read [worktree setup](references/worktree.md).
+Then run the [clean-worktrees](../clean-worktrees/SKILL.md) dry run with `--worktrees` from the main checkout; past the disk check it is advisory. A stand-alone session [runs `--leftovers` and removes each removable worktree](references/worktree.md#remove-finished-worktrees) by name; a coordinated writer removes nothing. Never run the broad apply. Blocked disk headroom requires explicitly authorized bounded recovery; preserve active agents. Refusals and failures remain blockers. Before creating or repairing a worktree, read [worktree setup](references/worktree.md).
 
 Before artifacts, run `writer-artifacts.mjs` via [private allocation](references/publishing.md#private-writer-allocation), naming your runner's scratch directory; scratch goes there.
 
@@ -68,10 +68,12 @@ A stand-alone session that would stop for the maintainer's decision or action fi
 
 Implementation is ready for human review only when a behavior test is red on the base and green on the fix (or the relevant tooling check proves the change); live or measured evidence is inspected and limitations disclosed; the PR carries its closing reference and verification; and review has approved its final head.
 
-Report the last independently reviewed commit, rounds used, outstanding findings or verification gaps (or None), changes after that commit, and whether each CI check on the final head passed, failed or was pending. Where the runner wakes the session on check failures, fix a later failure as a correction under the later-round rules; otherwise the pending state in the handoff is the notice. If a gate remains unfinished, leave the PR unapproved and describe the remaining work and next action. Disclosing blockers completes neither the implementation nor the ticket.
+Report the last independently reviewed commit, rounds used, outstanding findings or verification gaps (or None), changes after that commit, and each final-head CI check as passed, failed or pending. Where the runner wakes the session on check failures, fix a later failure as a correction under the later-round rules; otherwise the pending state in the handoff is the notice. If a gate remains unfinished, leave the PR unapproved and describe the remaining work and next action. Disclosing blockers completes neither the implementation nor the ticket.
 
 After review's last correction is adjudicated, just before approving the PR or asking the user to authorize more rounds, read [outstanding work](references/follow-ups.md) once: fix what this PR can carry and ticket only the rest.
 
-Before a completion or incomplete handoff, read [feedback reporting](../references/feedback-reporting.md) and post to the inbox any friction from this session that meets its bar.
+A stand-alone session then [names its leftover scratch folders](../clean-worktrees/references/after-merge.md#name-the-folders-you-made-in-your-scratch-directory), reporting what stays and why.
 
-At completion, or when yielding for input or help, give the chat handoff and invoke [notify-user](../notify-user/SKILL.md) for an optional companion alert identifying the work and next action. Use `done` when no action is needed, `user_input_needed` for a question or review/merge request, or `blocked` when progress requires help. Preserve this workflow's gates; put evidence, links and missing information in chat.
+Before any handoff, read [feedback reporting](../references/feedback-reporting.md) and post any friction from this session that meets its bar.
+
+At completion, or when yielding for input or help, give the chat handoff and invoke [notify-user](../notify-user/SKILL.md) for an optional alert naming the work and next action. Use `done` when no action is needed, `user_input_needed` for a question or review/merge request, or `blocked` when progress requires help. Put evidence, links and missing information in chat.

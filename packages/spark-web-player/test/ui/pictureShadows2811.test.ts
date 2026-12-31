@@ -21,7 +21,7 @@ ${Array.from({ length: SHADOWS }, (_, i) => `      mask.shadow_${i + 1}`).join("
   }
 }
 layout main {
-  textbox {
+  talkbox {
     content #kind=dialogue #clear {
       text
     }

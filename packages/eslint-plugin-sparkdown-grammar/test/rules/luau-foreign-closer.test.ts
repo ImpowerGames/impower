@@ -105,7 +105,7 @@ Parenthetical:
   assert.match(exemption("LuauFunctionDefinition")!, /outermost body/);
   assert.match(exemption("LuauSparkdownExplicitDoBlock")!, /story scope/);
   assert.match(exemption("LuauMethodDefinitionOverLines")!, /outermost body/);
-  for (const name of ["LuauDefineBody", "LuauDefineBlock", "LuauDefineTable", "LuauConfigTable"]) {
+  for (const name of ["LuauDefineBody", "LuauDefineBlock", "LuauDefineTable", "LuauConfigDefineBody", "LuauConfigDefineBlock", "LuauConfigTable"]) {
     assert.match(exemption(name)!, /brace define/);
   }
   assert.equal(exemption("LuauTable"), undefined);

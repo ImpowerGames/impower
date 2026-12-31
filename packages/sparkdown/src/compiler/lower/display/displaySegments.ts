@@ -1,7 +1,6 @@
 import { pastCommentLine } from "./commentLines";
 import { getDescendent } from "@impower/textmate-grammar-tree/src/tree/utils/getDescendent";
 import { type SyntaxNode } from "@lezer/common";
-import { ErrorType } from "../../../inkjs/compiler/Parser/ErrorType";
 import { Conditional } from "../../../inkjs/compiler/Parser/ParsedHierarchy/Conditional/Conditional";
 import { ConditionalSingleBranch } from "../../../inkjs/compiler/Parser/ParsedHierarchy/Conditional/ConditionalSingleBranch";
 import { Expression } from "../../../inkjs/compiler/Parser/ParsedHierarchy/Expression/Expression";
@@ -679,8 +678,7 @@ function appendDivertSegment(
   const loadProblem = divertLoadShapeProblem(node);
   if (loadProblem && ctx.diagnostics) {
     ctx.diagnostics.push({
-      message: loadProblem,
-      severity: ErrorType.Warning,
+      report: loadProblem,
       source: makeSource(node.from, node.to, ctx),
     });
   }

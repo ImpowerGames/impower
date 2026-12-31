@@ -32,12 +32,14 @@ const hoverAt = async (text: string, needle: string, from = 0) => {
   };
 };
 
+const OPENS_BY_ITSELF = /so it opens by itself|opens by itself(?: for|, inside)/;
+
 describe("hover on a layout named after a kind of text (I-2740)", () => {
   it("says a built-in kind's layout opens by itself and what closes it", async () => {
     const text = "replace layout textbox {\n  slot { action }\n}\n\nlayout dialogue {\n  content { text }\n}\n";
     const hover = await hoverAt(text, "dialogue", text.indexOf("layout dialogue"));
     expect(hover?.marked).toBe("dialogue");
-    expect(hover?.value).toContain("opens by itself");
+    expect(hover?.value).toContain("so it opens by itself. ");
     expect(hover?.value).toContain("A dialogue line goes to every open layout that holds a `content` for it, or lists `dialogue` in its `slot`, and the `slot` turns to `dialogue`. When no open layout does, the line opens `dialogue`.");
     expect(hover?.value).toContain("It then closes when the next line goes to a different layout, or at a beat that shows no text. `[[open dialogue]]` keeps it open until `[[close dialogue]]`, and the next line opens it again after that.");
   });
@@ -69,7 +71,7 @@ describe("hover on a layout named after a kind of text (I-2740)", () => {
     for (const [text, needle] of [["replace layout dialogue {\n  content { text }\n}\n", "replace"], [own, "hud {\n  meter { text \"MP\""]] as const) {
       const hover = await hoverAt(text, needle);
       expect(hover?.value).toContain("Puts this layout in the place of");
-      expect(hover?.value).not.toContain("opens by itself");
+      expect(hover?.value).not.toMatch(OPENS_BY_ITSELF);
     }
   });
 
@@ -93,22 +95,22 @@ describe("hover on a layout named after a kind of text (I-2740)", () => {
   });
 
   it("names the @name: line for an author's own kind", async () => {
-    const text = "layout note {\n  paper {\n    note { text }\n  }\n}\n";
+    const text = "layout note {\n  paper {\n    content { text }\n  }\n}\n";
     const hover = await hoverAt(text, "note {");
     expect(hover?.marked).toBe("note");
-    expect(hover?.value).toContain("A line written with `@note:` goes to every open layout that holds a `content` for it or an element named `note`");
+    expect(hover?.value).toContain("A line written with `@note:` goes to every open layout that holds a `content` for it");
   });
 
   it("finds the element of the kind's name inside a component the layout calls", async () => {
     const text =
-      "component paper_note {\n  paper {\n    note { text }\n  }\n}\n\nlayout note {\n  paper_note\n}\n\nscene start\n  @note: Buy milk\nend\n";
+      "component paper_note {\n  paper {\n    content { text }\n  }\n}\n\nlayout note {\n  paper_note\n}\n\nscene start\n  @note: Buy milk\nend\n";
     const hover = await hoverAt(text, "note {", text.indexOf("layout note"));
     expect(hover?.marked).toBe("note");
-    expect(hover?.value).toContain("A line written with `@note:` goes to every open layout that holds a `content` for it or an element named `note`");
+    expect(hover?.value).toContain("A line written with `@note:` goes to every open layout that holds a `content` for it");
   });
 
   it("says choices opens with a menu and closes on a pick (I-2742)", async () => {
-    const text = "layout choices {\n  choices {\n    choice.0 { text }\n  }\n}\n";
+    const text = "layout choices {\n  options {\n    choice.0 { text }\n  }\n}\n";
     const hover = await hoverAt(text, "choices {");
     expect(hover?.marked).toBe("choices");
     expect(hover?.value).toContain("opens by itself when a menu comes up");
@@ -117,26 +119,26 @@ describe("hover on a layout named after a kind of text (I-2740)", () => {
   });
 
   it.each([
-    ["textbox", "replace layout textbox {\n  textbox {\n    slot { dialogue | action }\n  }\n}\n"],
+    ["textbox", "replace layout textbox {\n  talkbox {\n    slot { dialogue | action }\n  }\n}\n"],
     ["textstream", "replace layout textstream {\n  page\n}\n"],
-    ["letter", "layout letter {\n  letter {\n    slot { dialogue | action }\n  }\n}\n"],
-    ["hud", "layout hud {\n  hud {\n    meter { text \"HP\" }\n  }\n}\n"],
+    ["letter", "layout letter {\n  letter_part {\n    slot { dialogue | action }\n  }\n}\n"],
+    ["hud", "layout hud {\n  readout {\n    meter { text \"HP\" }\n  }\n}\n"],
   ])("says nothing of a kind on `%s`, whose element of that name takes no text (I-3866)", async (name, text) => {
     const hover = await hoverAt(text, name);
-    expect(hover?.value ?? "").not.toContain("opens by itself");
+    expect(hover?.value ?? "").not.toMatch(OPENS_BY_ITSELF);
     expect(hover?.value ?? "").not.toContain("named after a kind");
   });
 
   it.each(["main", "stage", "curtain", "textstream"])("says nothing of a kind on `%s`, which no line opens, though its element of that name takes text (I-3866)", async (name) => {
     const hover = await hoverAt(`replace layout ${name} {\n  ${name}\n}\n`, name);
-    expect(hover?.value ?? "").not.toContain("opens by itself");
+    expect(hover?.value ?? "").not.toMatch(OPENS_BY_ITSELF);
     expect(hover?.value ?? "").not.toContain(`@${name}:`);
   });
 
   it.each([
-    ["in an `if`", "layout note {\n  note {\n    if true then\n      text\n    end\n  }\n}\n"],
-    ["from a component", "component words {\n  text\n}\n\nlayout note {\n  note { words }\n}\n"],
-    ["with no body", "layout note {\n  note\n}\n"],
+    ["in an `if`", "layout note {\n  content {\n    if true then\n      text\n    end\n  }\n}\n"],
+    ["from a component", "component words {\n  text\n}\n\nlayout note {\n  content { words }\n}\n"],
+    ["with no body", "layout note {\n  content\n}\n"],
   ])("finds the text of the kind's element %s (I-3866)", async (_, text) => {
     const hover = await hoverAt(text, "note", text.indexOf("layout note"));
     expect(hover?.value).toContain("A line written with `@note:`");
@@ -145,6 +147,6 @@ describe("hover on a layout named after a kind of text (I-2740)", () => {
   it("says nothing on a layout that holds no element of its own name", async () => {
     const text = "layout hud {\n  meter { text \"HP\" }\n}\n";
     const hover = await hoverAt(text, "hud");
-    expect(hover?.value ?? "").not.toContain("opens by itself");
+    expect(hover?.value ?? "").not.toMatch(OPENS_BY_ITSELF);
   });
 });

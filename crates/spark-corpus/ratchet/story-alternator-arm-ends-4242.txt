@@ -22,6 +22,14 @@ below-a-match-in-a-repeat
 below-a-match-in-a-scene
 below-a-match-in-an-if
 below-a-match-in-another-alternator-s-arm
+below-a-plural-in-a-branch
+below-a-plural-in-a-choice
+below-a-plural-in-a-do-block
+below-a-plural-in-a-for
+below-a-plural-in-a-repeat
+below-a-plural-in-a-scene
+below-a-plural-in-an-if
+below-a-plural-in-another-alternator-s-arm
 below-a-queue-in-a-branch
 below-a-queue-in-a-choice
 below-a-queue-in-a-do-block
@@ -71,6 +79,7 @@ in-an-option-of-the-arm-the-option-after-the-alternator
 in-the-condition-of-a-repeat-around-a-chain
 in-the-condition-of-a-repeat-around-a-cycle
 in-the-condition-of-a-repeat-around-a-match
+in-the-condition-of-a-repeat-around-a-plural
 in-the-condition-of-a-repeat-around-a-shuffle
 in-the-condition-of-a-repeat-around-a-shuffle-chain
 in-the-condition-of-a-repeat-around-an-arm-whose-local-is-on-an-line

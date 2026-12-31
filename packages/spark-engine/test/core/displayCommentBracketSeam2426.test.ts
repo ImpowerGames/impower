@@ -22,7 +22,7 @@ async function chunksOf(line: string): Promise<{ audio: string[]; image: string[
 }
 
 const LAYOUT = `layout main {
-  textbox {
+  talkbox {
     content #kind=dialogue #clear {
       text
     }

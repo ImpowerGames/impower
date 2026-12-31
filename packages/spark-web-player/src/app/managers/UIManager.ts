@@ -817,7 +817,7 @@ export default class UIManager extends Manager {
     answer: (request, starts) => this.app.answer(request, Promise.resolve(StartWordsMessage.type.result(starts))),
   });
 
-  protected _presence = new PresencePlayer(this._hold, (element) => this.elementAppeared(element), this._styleBends, () => this._swaps.changing());
+  protected _presence: PresencePlayer = new PresencePlayer(this._hold, (element) => this.elementAppeared(element), this._styleBends, () => this._swaps.changing(), (element) => this._presenceRequests.turnsFrom(element));
 
   protected _swaps = new PictureSwaps({
     pictures: (layer) => this.pictureTargets(layer).flatMap(({ els }) => els.flatMap((contentEl) => Array.from(contentEl.children))),
@@ -4761,7 +4761,7 @@ export default class UIManager extends Manager {
       this._staleIds.delete(params.element);
       const element = this.getElement(params.element);
       if (element) {
-        const deferred = this.deferredPresence(element, params.attributes);
+        const deferred = this.deferredPresence(element, params.attributes) || this._presenceRequests.staysLeaving(element, params.attributes);
         if (
           params.attributes &&
           PRESENCE_ATTRIBUTE in params.attributes &&

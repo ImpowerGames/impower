@@ -592,7 +592,9 @@ mod tests {
     use super::{
         Argument, EntryKey, FunctionId, Refs, Scalar, SetEntryError, TableRefId, ValueRef,
     };
-    use crate::heap::{Closure, Heap, NativeIterator, Table, TableId, Tracking, Userdata};
+    use crate::heap::{
+        Closure, Heap, Marker, NativeIterator, Table, TableId, Trace, Tracking, Userdata,
+    };
     use crate::literal::{Literal, LiteralEntry, LiteralTable};
     use crate::native::BuiltinId;
     use crate::story_part::StoryPart;
@@ -1000,20 +1002,28 @@ mod tests {
         assert_eq!(heap.collect(&refs), 3);
     }
 
+    /// The references a caller holds, and a table that a snapshot of the story before holds.
+    struct Snapshot<'refs>(&'refs Refs, TableId);
+
+    impl Trace for Snapshot<'_> {
+        fn trace(&self, marker: &mut Marker<'_>) {
+            self.0.trace(marker);
+            marker.table(self.1);
+        }
+    }
+
     #[test]
     fn a_table_of_the_story_before_is_stale_though_a_snapshot_still_keeps_it() {
         let mut heap = Heap::new();
         let mut refs = Refs::new();
         let before = table(&mut heap);
-        let captured = heap.version_of(before).unwrap();
-        heap.retain_version(captured);
         let id = given(&mut refs, &heap, before);
         let handed = ValueRef::Table(id);
         assert!(refs.hold(&heap, &handed));
         let one = EntryKey::Number(1.0);
 
         refs.begin_story();
-        heap.collect(&refs);
+        heap.collect(&Snapshot(&refs, before));
 
         assert!(heap.table(before).is_some());
         assert_eq!(refs.table(&heap, id), None);
@@ -1071,13 +1081,11 @@ mod tests {
         let Value::Table(outer) = heap.table_of(held) else {
             panic!("a table was made")
         };
-        let captured = heap.version_of(outer).unwrap();
-        heap.retain_version(captured);
         let before = given(&mut refs, &heap, outer);
         let listed_before = refs.entries(&heap, before).unwrap();
 
         refs.begin_story();
-        heap.collect(&refs);
+        heap.collect(&Snapshot(&refs, outer));
         assert_eq!(refs.entries(&heap, before), None);
         let after = given(&mut refs, &heap, outer);
         let listed = refs.entries(&heap, after).unwrap();

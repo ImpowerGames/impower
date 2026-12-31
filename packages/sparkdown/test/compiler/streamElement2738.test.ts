@@ -105,9 +105,9 @@ describe("a stream says what it ignores (#2738)", () => {
 }
 `;
     expect(diagnosticsFor(source).filter((m) => m.includes("stream"))).toEqual([
-      "A stream shows the lines that go to it, so text written on the stream itself is ignored.",
-      "A stream makes its entries from the `template` elements written directly inside it, so this `for` is ignored.",
-      "A stream makes its entries from the `template` elements written directly inside it, so this `stream` is ignored.",
+      coded("ignored-stream-text"),
+      coded("ignored-entry", { element: "stream", word: "for" }),
+      coded("ignored-entry", { element: "stream", word: "stream" }),
     ]);
     const stream = layoutAst(source).phone.children[0];
     expect(stream.templates.map((child: any) => [child.tag, child.classes])).toEqual([["template", []]]);
@@ -121,7 +121,7 @@ describe("clear names a layout with a stream (#2738)", () => {
   }
 }
 
-layout card {
+layout tile {
   content #kind=dialogue { text }
 }
 `;
@@ -133,8 +133,8 @@ layout card {
   });
 
   test("clearing a layout with no stream warns that it has none", () => {
-    expect(diagnosticsFor(inStart("[[clear card]]"))).toEqual([
-      coded("clear-target", { layout: "card" }),
+    expect(diagnosticsFor(inStart("[[clear tile]]"))).toEqual([
+      coded("clear-target", { layout: "tile" }),
     ]);
     expect(diagnosticsFor(inStart("[[clear textbox]]"))).toEqual([
       coded("clear-target", { layout: "textbox" }),

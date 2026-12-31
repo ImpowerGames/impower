@@ -33,7 +33,7 @@ define config.ui {
 }
 
 replace layout textbox {
-  textbox {
+  talkbox {
     box {
       image
       ${trim === "inside" ? "trim { image }" : ""}

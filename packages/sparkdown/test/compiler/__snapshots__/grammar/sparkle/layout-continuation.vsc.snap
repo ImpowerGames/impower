@@ -108,7 +108,7 @@ text.source.sparkdown [0..854]
  │   └─ meta.embedded.block.luau [164..176]
  │       ├─ punctuation.whitespace.optional.sd [164..170]: "      "
  │       ├─ punctuation.definition.class.sd [170..171]: "."
- │       └─ entity.name.type.class.view.sd [171..176]: "title"
+ │       └─ entity.name.type.class.view.sd [171..176]: "brand"
  ├─ Newline [176..177]: "\n"
  ├─ meta.layout.luau [177..209]
  │   └─ meta.embedded.block.luau [177..209]
@@ -358,7 +358,7 @@ text.source.sparkdown [0..854]
  ├─ meta.layout.luau [594..603]
  │   └─ meta.embedded.block.luau [594..603]
  │       ├─ punctuation.whitespace.sd [594..596]: "  "
- │       ├─ entity.name.type.class.view.sd [596..601]: "stage"
+ │       ├─ entity.name.type.class.view.sd [596..601]: "board"
  │       ├─ punctuation.whitespace.sd [601..602]: " "
  │       └─ punctuation.definition.template-expression.begin.sd [602..603]: "{"
  ├─ Newline [603..604]: "\n"
@@ -487,7 +487,7 @@ text.source.sparkdown [0..854]
  │   └─ meta.embedded.block.luau [794..805]
  │       ├─ punctuation.whitespace.optional.sd [794..800]: "      "
  │       ├─ punctuation.definition.class.sd [800..801]: "."
- │       └─ entity.name.type.class.view.sd [801..805]: "item"
+ │       └─ entity.name.type.class.view.sd [801..805]: "pack"
  ├─ Newline [805..806]: "\n"
  ├─ meta.component.luau [806..820]
  │   └─ meta.embedded.block.luau [806..820]

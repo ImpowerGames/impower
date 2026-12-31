@@ -3,7 +3,7 @@ import { createHarness, flushMicrotasks } from "./harness/uiTestHarness";
 import { wire } from "./harness/wireMessages";
 
 const MAIN = `layout main {
-  textbox {
+  talkbox {
     content #kind=dialogue #clear {
       text
     }
@@ -309,7 +309,7 @@ end
     "`%s … using screenfade over 2s` plays its half and its `screen` pulse, each stretched as on a picture line",
     async (verb, line, half) => {
       const { h } = await start(`layout main {
-  textbox {
+  talkbox {
     content #kind=dialogue #clear {
       text
     }
@@ -417,7 +417,7 @@ end
   });
 
   const SCREEN_MAIN = `layout main {
-  textbox {
+  talkbox {
     content #kind=dialogue #clear {
       text
     }
@@ -525,7 +525,7 @@ layout inventory {
 
 
   const TWO_LAYERS = `layout main {
-  textbox {
+  talkbox {
     content #kind=dialogue #clear {
       text
     }
@@ -737,7 +737,7 @@ layout settings {
 
   describe("an outer layout being taken away gets no part", () => {
     const STYLED_MENU = `layout main {
-  textbox {
+  talkbox {
     content #kind=dialogue #clear {
       text
     }

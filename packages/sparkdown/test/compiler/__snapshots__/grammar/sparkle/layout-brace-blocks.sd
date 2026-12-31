@@ -1,6 +1,6 @@
 component card(title) {
-  column.card {
-    text.title "{title}"
+  column.tile {
+    text.brand "{title}"
     slot
     slot footer
   }
@@ -8,8 +8,8 @@ component card(title) {
 
 layout inventory {
   column.panel #child_gap=8 {
-    text.title "Inventory" -- the heading
-    row.item.wide #gap={gap} @click=pick(item) {
+    text.brand "Inventory" -- the heading
+    row.pack.wide #gap={gap} @click=pick(item) {
       image #src={item.icon} #alt="An {item.name}"
       text "{item.name}"
       button "Use" @click={ used = true; count = count + 1 }
@@ -38,7 +38,7 @@ layout inventory {
     button @click={ print([====[a}b]====]) } "Long" ; card(f(f(f(f(f(1)))))) { text "deep" }
     row,
   }
-  stage {
+  board {
     portrait {
       image
     }

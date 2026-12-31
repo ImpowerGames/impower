@@ -30,7 +30,7 @@ replace layout stage {
   backdrop { image }
 }
 layout main {
-  textbox { content #kind=dialogue #clear { text } }
+  talkbox { content #kind=dialogue #clear { text } }
 }
 layout menu {
   slot { inventory | other }

@@ -37,7 +37,7 @@ describe("a global declaration with no value", () => {
     const [line, message] = errors[0]!;
     expect(line).toBe(2);
     expect(message).toContain("`orphan`");
-    expect(message).not.toContain("The compile stopped");
+    expect(message).not.toContain("stopped-compile");
 
     const story = new ProgramStory(program.chunks!);
     const runtimeErrors: string[] = [];

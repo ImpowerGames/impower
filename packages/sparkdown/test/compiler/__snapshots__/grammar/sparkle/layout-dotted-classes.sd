@@ -1,12 +1,12 @@
 layout main {
-  stage {
+  board {
     mask.shadow_1
     choice.0 {
       text
     }
     button.primary.large "Save" @click=save
     row.hud #gap=12 {
-      text.title "Hi"
+      text.brand "Hi"
     }
   }
 }

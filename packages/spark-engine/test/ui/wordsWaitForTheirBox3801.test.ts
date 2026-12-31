@@ -726,7 +726,7 @@ end
       .replace("[[open phone]]", "[[open phone]]\n  [[open log]]")
       .replace("layout phone {", `layout log {
   stream.history {
-    template.card.said #kind=dialogue { text }
+    template.tile.said #kind=dialogue { text }
   }
 }
 

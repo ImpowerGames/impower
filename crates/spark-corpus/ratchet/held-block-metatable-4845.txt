@@ -1,0 +1,16 @@
+a-held-definition-that-no-block-is-written-over-loses-what-its-9bfcc68c
+and-a-field-that-the-override-cleared-stays-cleared
+and-giving-it-the-metatable-that-it-has-changes-nothing
+and-they-follow-what-the-scene-later-writes-to-the-held-definit-eda5ea5a
+setmetatable-on-an-instance-leaves-the-blocks-that-new-gave-it-1b18e00a
+when-a-function-that-gives-a-variable-its-first-value-calls-it
+when-a-stored-property-holds-the-definition
+when-an-override-writes-a-block-of-the-block
+when-an-override-writes-both
+when-an-override-writes-the-block
+when-the-definition-s-parent-holds-the-definition
+when-the-definition-writes-the-block
+when-the-held-definition-has-a-parent
+when-the-held-definition-writes-the-block-itself
+when-the-property-holds-the-kind
+while-the-definition-itself-loses-what-its-metatable-gave-and-h-9b62c65f

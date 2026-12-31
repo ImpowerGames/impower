@@ -303,7 +303,7 @@ end
 ```
 component stat_row(label, value) {
   row.stat {
-    text.label "{label}"
+    text.stat_name "{label}"
     text.value "{value}"
   }
 }
@@ -741,7 +741,7 @@ The lowerer (rewritten from scratch, L5) must:
 **HUD (interpolation):**
 ```
 layout hud {
-  row.hud #gap=12 {
+  row.stats #gap=12 {
     text "❤ {player.hp}/{player.max_hp}"
     text "⛀ {player.gold}"
   }
@@ -769,7 +769,7 @@ layout inventory {
   column.panel #gap=8 {
     text.headline "Inventory"
     for item in player.bag do
-      row.item #clear {
+      row.bag_item #clear {
         image #src={item.icon} #width=32 #height=32
         text "{item.name}"
         if item.equipped then

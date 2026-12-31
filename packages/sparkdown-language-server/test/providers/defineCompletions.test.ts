@@ -18,7 +18,7 @@ describe("provider · define completions (D2)", () => {
 
   test("does not throw inside a structural struct body", () => {
     const source = `layout s {
-  stage {
+  playfield {
     backdrop {
       @0
     }

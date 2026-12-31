@@ -26,8 +26,9 @@ use spark_program::{
 use spark_vm::native::{Builtin, Library, NativeContext, NativeFault, Protected, ScriptError};
 use spark_vm::value::{SurfaceValue, Value};
 use spark_vm::{
-    CallError, ChooseError, Diagnostic, Host, LineEnd, Literal, LogLevel, RunOptions, StartTarget,
-    Status, Stop, TunnelAtBase, Vm, VmOptions,
+    CallError, ChooseError, Console, Diagnostic, Host, LineEnd, Literal, LogLevel, Placement,
+    RunOptions, SnapshotId, SnapshotKind, Standing, StartTarget, Status, Stop, TunnelAtBase, Vm,
+    VmOptions,
 };
 
 /// How many progress calls a host hears before it gives up, each one 1,024 instructions.
@@ -77,6 +78,8 @@ impl Host for Impatient {
     fn local_offset(&mut self, _unix_time: f64) -> i32 {
         0
     }
+
+    fn toggle_console(&mut self, _console: Console) {}
 
     fn progress(&mut self, _at: Option<Address>) {
         match self.left.checked_sub(1) {
@@ -331,10 +334,13 @@ fn call_and_choose(vm: &mut Vm<Impatient>, index: usize) {
     }
 }
 
-/// Runs `vm` until its story ends or it has had its runs, within the limits, taking a choice of each menu it shows, and checks what each run says of itself. The answer is how many menus it showed.
+/// Runs `vm` until its story ends or it has had its runs, within the limits, taking a choice of each menu it shows, and checks what each run says of itself. It then goes back to where each run began. The answer is how many menus it showed.
 fn run_out(vm: &mut Vm<Impatient>) -> u32 {
     let mut menus = 0;
+    let mut taken = Vec::new();
     for run in 0..RUNS {
+        let kind = [SnapshotKind::Keyframe, SnapshotKind::Delta][run.min(1)];
+        taken.push((vm.capture(kind), vm.standing()));
         let ran = vm.run(&limits());
         assert!(ran.steps <= STEPS * 2 + 1, "{} steps", ran.steps);
         assert_placed(&ran.diagnostics);
@@ -361,7 +367,33 @@ fn run_out(vm: &mut Vm<Impatient>) -> u32 {
             Stop::Beat { .. } | Stop::StepLimit | Stop::DepthLimit => {}
         }
     }
+    go_back(vm, &taken);
     menus
+}
+
+/// Takes the story back to each of `taken`, the last first, where it has to stand as it stood when that one was taken, and runs it on from there. It then goes back to each record of its history, and releases what it took.
+fn go_back(vm: &mut Vm<Impatient>, taken: &[(SnapshotId, Standing)]) {
+    for (snapshot, stood) in taken.iter().rev() {
+        assert_eq!(vm.restore(*snapshot, Placement::Exact), Ok(()));
+        let untouched = false;
+        assert_eq!(
+            vm.standing(),
+            Standing {
+                untouched,
+                ..*stood
+            }
+        );
+        vm.run(&limits());
+        let beat = vm.capture_beat(SnapshotKind::Keyframe);
+        assert!(vm.snapshots_size(&[beat, *snapshot]).is_some());
+        vm.release_snapshot(beat);
+    }
+    for record in vm.history().iter().rev() {
+        assert_eq!(vm.restore(record.snapshot, Placement::Translated), Ok(()));
+    }
+    for (snapshot, _) in taken {
+        vm.release_snapshot(*snapshot);
+    }
 }
 
 /// Numbers that look arbitrary and are the same in every run.
@@ -841,12 +873,15 @@ fn offer(name: &str) -> Statement {
     Statement::new(&[raise, Code::Jump { to: 3 }, Code::jump_sym(name)])
 }
 
+/// The program of what was drawn. A quarter of the programs begin with a scene that offers a choice and holds nothing else, so that enough of them show a menu whatever is drawn.
 fn packed((scene, flows, functions, declarations): &DrawnProgram) -> Packed {
     let statements = |drawn: &[Drawn]| drawn.iter().map(Drawn::statement).collect::<Vec<_>>();
     let mut packed = Packed::new();
-    let mut body = statements(scene);
-    body.insert(1, Statement::label("start.mark"));
-    if let Some((number, true, _)) = flows.first() {
+    let offered = flows.first().filter(|(_, is_offered, _)| *is_offered);
+    let is_bare = offered.is_some_and(|(number, ..)| number.is_multiple_of(2));
+    let mut body = statements(if is_bare { &[] } else { scene });
+    body.insert(body.len().min(1), Statement::label("start.mark"));
+    if let Some((number, ..)) = offered {
         body.insert(0, offer(pick(&SYMBOLS, u32::from(*number))));
     }
     packed.scene(&body);
@@ -999,5 +1034,5 @@ fn no_program_packed_from_arbitrary_instructions_makes_the_vm_panic() {
         "only {finished} programs were played to the end"
     );
     let menus = menus.get();
-    assert!(menus > 100, "the programs showed only {menus} menus");
+    assert!(menus > 500, "the programs showed only {menus} menus");
 }

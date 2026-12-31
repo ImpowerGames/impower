@@ -6,14 +6,14 @@ import { compileProject } from "./completionHarness";
 const URI = "file:///proj/main.sd";
 
 const NOTE_CASES: [string, string, boolean][] = [
-  ["an element in the layout", "layout note {\n  note { text }\n}", true],
-  ["an element in a component", "component memo {\n  note { text }\n}\n\nlayout note {\n  memo\n}", true],
-  ["a stream template in the layout", "layout note {\n  stream {\n    template.note { text }\n  }\n}", true],
-  ["an element nested inside a stream template", "layout note {\n  stream {\n    template.memo {\n      note { text }\n    }\n  }\n}", true],
-  ["a cast template in the layout", "layout note {\n  cast {\n    template.actor {\n      note { text }\n    }\n  }\n}", true],
-  ["an element matched by its class, not its tag", "layout note {\n  memo.note { text }\n}", true],
-  ["an element given to a component with no slot", "component memo {\n  margin\n}\n\nlayout note {\n  memo {\n    note { text }\n  }\n}", false],
-  ["an element placed by a component's slot", "component memo {\n  margin { slot }\n}\n\nlayout note {\n  memo {\n    note { text }\n  }\n}", true],
+  ["an element in the layout", "layout note {\n  content { text }\n}", true],
+  ["an element in a component", "component memo {\n  content { text }\n}\n\nlayout note {\n  memo\n}", true],
+  ["a stream template in the layout", "layout note {\n  stream {\n    template #kind=note { text }\n  }\n}", true],
+  ["an element nested inside a stream template", "layout note {\n  stream {\n    template.memo {\n      content { text }\n    }\n  }\n}", true],
+  ["a cast template in the layout", "layout note {\n  cast {\n    template.actor {\n      content { text }\n    }\n  }\n}", true],
+  ["a content with a class", "layout note {\n  content.memo { text }\n}", true],
+  ["an element given to a component with no slot", "component memo {\n  margin\n}\n\nlayout note {\n  memo {\n    content { text }\n  }\n}", false],
+  ["an element placed by a component's slot", "component memo {\n  margin { slot }\n}\n\nlayout note {\n  memo {\n    content { text }\n  }\n}", true],
 ];
 
 describe("the hover for a layout named after a kind holds what the engine holds (I-2744)", { timeout: 60000 }, () => {

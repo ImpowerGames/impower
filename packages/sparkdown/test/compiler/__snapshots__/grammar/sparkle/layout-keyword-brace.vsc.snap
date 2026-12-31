@@ -116,7 +116,7 @@ text.source.sparkdown [0..259]
  │       ├─ punctuation.whitespace.sd [184..186]: "  "
  │       ├─ keyword.other.component.builtin.name.sd [186..189]: "row"
  │       ├─ punctuation.definition.class.sd [189..190]: "."
- │       ├─ entity.name.type.class.view.sd [190..196]: "footer"
+ │       ├─ entity.name.type.class.view.sd [190..196]: "bottom"
  │       ├─ punctuation.whitespace.sd [196..197]: " "
  │       ├─ punctuation.definition.template-expression.begin.sd [197..198]: "{"
  │       ├─ punctuation.whitespace.sd [198..199]: " "
@@ -139,7 +139,7 @@ text.source.sparkdown [0..259]
  │   ├─ keyword.control.layout.luau [214..220]: "layout"
  │   ├─ punctuation.whitespace.optional.sd [220..221]: " "
  │   └─ meta.embedded.block.luau [221..241]
- │       ├─ entity.name.type.define.luau [221..226]: "badge"
+ │       ├─ entity.name.type.define.luau [221..226]: "medal"
  │       ├─ punctuation.whitespace.sd [226..227]: " "
  │       ├─ punctuation.definition.template-expression.begin.sd [227..228]: "{"
  │       ├─ punctuation.whitespace.sd [228..229]: " "

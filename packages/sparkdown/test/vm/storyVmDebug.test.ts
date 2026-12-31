@@ -211,7 +211,7 @@ describe("the story VM's debug operations over ProgramStory", () => {
     );
     const globals = new Map(vm.variables({ kind: "globals" })!.map((variable) => [variable.name, variable.value]));
     const nameOf = (ref: ValueRef | undefined): string | null => {
-      if (ref?.kind !== "function") throw new Error(`not a function: ${JSON.stringify(ref)}`);
+      if (ref?.kind !== "function") throw new Error(`expected a function, got ${JSON.stringify(ref)}`);
       return vm.functionName(ref.function);
     };
     const returned = (name: string, args: Argument[] = []): string | null => {
@@ -254,7 +254,7 @@ describe("the story VM's debug operations over ProgramStory", () => {
     expect(list?.kind === "table" ? vm.functionName(list.table) : "no table").toBeNull();
     const helped = globals.get("helped")!;
     vm.reset(1);
-    expect(helped.kind === "function" ? vm.functionName(helped.function) : "not a function").toBeNull();
+    expect(helped.kind === "function" ? vm.functionName(helped.function) : "another kind").toBeNull();
   });
 
   test("names a function a run file declares after the file", () => {

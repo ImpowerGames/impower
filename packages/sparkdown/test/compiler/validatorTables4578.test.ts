@@ -121,9 +121,10 @@ describe("a write to a built-in kind of line that no layout holds names the `con
 
   test.each(["dialogue", "action", "title", "heading", "transitional"])("`%s`", (target) => {
     const element = `text.${target}`;
+    const clash = [DiagnosticSeverity.Error, coded("class-name-of-builtin", { kind_taken: "layout", name: target })];
     expect(wrote("clock { text }", `(write ${target} Hi.)`)).toEqual([[DiagnosticSeverity.Warning, coded("kind-as-write-target", { target })]]);
-    expect(wrote(element, `(write ${target} Hi.)`)).toEqual([[DiagnosticSeverity.Warning, coded("kind-class-as-write-target", { target, element })]]);
-    expect(wrote(element, `@${target}: Hi.`)).toEqual([[DiagnosticSeverity.Warning, coded("kind-class-as-line-target", { target, element })]]);
+    expect(wrote(element, `(write ${target} Hi.)`)).toEqual([[DiagnosticSeverity.Warning, coded("kind-class-as-write-target", { target, element })], clash]);
+    expect(wrote(element, `@${target}: Hi.`)).toEqual([[DiagnosticSeverity.Warning, coded("kind-class-as-line-target", { target, element })], clash]);
   });
 
   test("another name keeps the element to name after it", () => {

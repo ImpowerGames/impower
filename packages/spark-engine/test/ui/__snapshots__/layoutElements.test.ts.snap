@@ -4595,7 +4595,7 @@ exports[`layout elements > layout tree construction (full ui/create stream at co
             },
             "content": undefined,
             "element": "e-27",
-            "name": "textbox",
+            "name": "talkbox",
             "parent": "e-26",
             "style": undefined,
             "type": "div",

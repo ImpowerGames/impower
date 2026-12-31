@@ -8,7 +8,7 @@ import { resolveFunctionBinding, type FunctionBinding } from "../luau/functionBi
 import { bodyBindingPaths, bodyLocalAnswer, mayAnswerDeclaration } from "../luau/bodyLocalReads";
 import type { BindingPaths } from "../../typecheck/bridge/readLuauAst";
 import { currentStatement } from "../memo/statementShape";
-import { validateStdLibDeprecation } from "../luau/luauAst";
+import { validateStdLibDeprecation } from "../luau/libraryDeprecations";
 
 export function makeGlobalFunctionCall(
   name: Identifier,

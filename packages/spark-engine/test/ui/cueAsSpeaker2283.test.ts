@@ -22,7 +22,7 @@ define synth.raffles {
 }
 
 layout main {
-  textbox {
+  talkbox {
     speakerinfo {
       speakername #clear {
         text

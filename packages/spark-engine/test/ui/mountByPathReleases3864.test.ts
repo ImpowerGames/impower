@@ -345,23 +345,23 @@ describe("a layout opens where the script has it when its fonts are ready", () =
   });
 
   test("an edit moves a layout that a step back brings back after another", async () => {
-    const card = `layout card {
+    const card = `layout tile {
   text "Card"
 }
 `;
-    const story = scene("One.", "[[open card]] [[open menu to pause]] Two.", "Three.", "[[close menu]] [[close card]] Four.");
+    const story = scene("One.", "[[open tile]] [[open menu to pause]] Two.", "Three.", "[[close menu]] [[close tile]] Four.");
     const h = await start(MENU + card + story);
     for (let line = 0; line < 3; line += 1) {
       await next(h);
     }
-    const { ready, pins } = pinned(h, "card");
+    const { ready, pins } = pinned(h, "tile");
     const back = h.game.rollBack("beat");
     await flushMicrotasks(20);
-    expect(pins()).toContain("card");
+    expect(pins()).toContain("tile");
     edited(h, FEED + SETTINGS + card + PAUSE + outOfMenu(story));
-    await ready("card");
+    await ready("tile");
     await back;
-    expect(keys(h)).toEqual(["card", "pause"]);
+    expect(keys(h)).toEqual(["pause", "tile"]);
   });
 
   test("an edit takes a layout out of the slot a step back is filling", async () => {
