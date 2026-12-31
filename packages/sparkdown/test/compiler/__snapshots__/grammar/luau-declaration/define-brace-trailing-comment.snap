@@ -5,8 +5,10 @@ sparkdown [0..79]
  │   │   │   └─ OptionalWhitespace 0
  │   │   ├─ LuauDefine_begin_c2 [0..6]
  │   │   │   └─ LuauDefineKeyword [0..6]: "define"
- │   │   ├─ LuauDefine_begin_c3 [6..7]
+ │   │   ├─ LuauDefine_begin_c3 6
+ │   │   ├─ LuauDefine_begin_c4 [6..7]
  │   │   │   └─ OptionalWhitespace [6..7]: " "
+ │   │   ├─ LuauDefine_begin_c5 7
  │   │   ├─ LuauDefine_begin_c7 [7..19]
  │   │   │   └─ LuauDefineNameAndInheritance [7..19]
  │   │   │       ├─ LuauDefineNameAndInheritance_begin [7..18]
@@ -48,8 +50,10 @@ sparkdown [0..79]
  │   │   │   └─ OptionalWhitespace 30
  │   │   ├─ LuauDefine_begin_c2 [30..36]
  │   │   │   └─ LuauDefineKeyword [30..36]: "define"
- │   │   ├─ LuauDefine_begin_c3 [36..37]
+ │   │   ├─ LuauDefine_begin_c3 36
+ │   │   ├─ LuauDefine_begin_c4 [36..37]
  │   │   │   └─ OptionalWhitespace [36..37]: " "
+ │   │   ├─ LuauDefine_begin_c5 37
  │   │   ├─ LuauDefine_begin_c7 [37..49]
  │   │   │   └─ LuauDefineNameAndInheritance [37..49]
  │   │   │       ├─ LuauDefineNameAndInheritance_begin [37..48]
@@ -74,8 +78,13 @@ sparkdown [0..79]
  │   │       │   ├─ Newline [50..51]: "\n"
  │   │       │   ├─ LuauPropertyDefinition [51..61]
  │   │       │   │   ├─ LuauPropertyDefinition_begin [51..53]
- │   │       │   │   │   └─ LuauPropertyDefinition_begin_c1 [51..53]
- │   │       │   │   │       └─ OptionalWhitespace [51..53]: "  "
+ │   │       │   │   │   ├─ LuauPropertyDefinition_begin_c1 [51..53]
+ │   │       │   │   │   │   └─ OptionalWhitespace [51..53]: "  "
+ │   │       │   │   │   ├─ LuauPropertyDefinition_begin_c2 53
+ │   │       │   │   │   ├─ LuauPropertyDefinition_begin_c3 53
+ │   │       │   │   │   ├─ LuauPropertyDefinition_begin_c4 53
+ │   │       │   │   │   ├─ LuauPropertyDefinition_begin_c5 53
+ │   │       │   │   │   └─ LuauPropertyDefinition_begin_c6 53
  │   │       │   │   ├─ LuauPropertyDefinition_content [53..61]
  │   │       │   │   │   └─ LuauVariableAssignment [53..61]
  │   │       │   │   │       ├─ LuauVariableAssignment_begin [53..58]

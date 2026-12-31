@@ -5,6 +5,7 @@
 use alloc::boxed::Box;
 
 use super::arena::{Arena, Key};
+use super::buffer::{NoMemory, joined};
 use super::index::{Index, mix};
 
 /// How many strings a heap with no string has room to index.
@@ -40,23 +41,32 @@ impl Strings {
     /// The key of the string with the bytes `bytes`, which the heap holds from now on.
     pub(super) fn intern(&mut self, bytes: &[u8]) -> Interned {
         let hash = hash_of(bytes);
-        if let Some(key) = self.search(hash, bytes) {
-            return Interned { key, grown: 0 };
+        match self.search(hash, bytes) {
+            Some(key) => Interned { key, grown: 0 },
+            None => self.hold(bytes.into(), hash),
         }
+    }
+
+    /// The key that [`Strings::intern`] gives, or [`NoMemory`] where there is none for a string that is new.
+    pub(super) fn try_intern(&mut self, bytes: &[u8]) -> Result<Interned, NoMemory> {
+        let hash = hash_of(bytes);
+        match self.search(hash, bytes) {
+            Some(key) => Ok(Interned { key, grown: 0 }),
+            None => Ok(self.hold(joined(&[bytes])?, hash)),
+        }
+    }
+
+    /// Holds a string that is new, whose bytes hash to `hash`.
+    fn hold(&mut self, bytes: Box<[u8]>, hash: u64) -> Interned {
         if self.arena.len() >= self.index.room() {
             self.index_again(self.index.room().saturating_mul(2).max(FIRST_ROOM));
         }
-        let key = self.arena.insert(Entry {
-            bytes: bytes.into(),
-            hash,
-        });
+        let grown = bytes.len().saturating_add(ENTRY_BYTES);
+        let key = self.arena.insert(Entry { bytes, hash });
         if let Some(slot) = self.arena.slot_of(key) {
             self.index.insert(hash, slot);
         }
-        Interned {
-            key,
-            grown: bytes.len().saturating_add(ENTRY_BYTES),
-        }
+        Interned { key, grown }
     }
 
     /// The key of the string with the bytes `bytes`, or `None` when the heap holds no such string.

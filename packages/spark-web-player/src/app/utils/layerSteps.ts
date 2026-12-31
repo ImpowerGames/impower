@@ -82,6 +82,11 @@ const opacityUnder = (animation: globalThis.Animation): string => {
 const keyframesOf = (animation: globalThis.Animation): ComputedKeyframe[] =>
   (animation.effect as KeyframeEffect | null)?.getKeyframes?.() ?? [];
 
+export const writtenKeyframes = (animation: globalThis.Animation): readonly Keyframe[] =>
+  withheld.get(animation) ?? (keyframesOf(animation) as Keyframe[]);
+
+export const isLayerTimer = (animation: globalThis.Animation): boolean => timers.has(animation);
+
 const setsOpacity = (animation: globalThis.Animation): boolean =>
   keyframesOf(animation).some((keyframe) => "opacity" in keyframe);
 

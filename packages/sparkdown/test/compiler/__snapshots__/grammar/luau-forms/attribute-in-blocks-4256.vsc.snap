@@ -1,0 +1,450 @@
+text.source.sparkdown [0..828]
+ ├─ keyword.control.scene.sd [0..5]: "scene"
+ ├─ punctuation.whitespace.required.sd [5..6]: " "
+ ├─ keyword.control.section.sd [6..11]: "start"
+ ├─ Newline [11..12]: "\n"
+ ├─ punctuation.whitespace.optional.sd [12..14]: "  "
+ ├─ keyword.control.do.luau [14..16]: "do"
+ ├─ Newline [16..17]: "\n"
+ ├─ punctuation.whitespace.extra.sd [17..21]: "    "
+ ├─ keyword.operator.attribute.luau [21..22]: "@"
+ ├─ storage.type.attribute.luau [22..28]: "native"
+ ├─ punctuation.whitespace.required.sd [28..29]: " "
+ ├─ meta.function.luau [29..60]
+ │   ├─ storage.modifier.scope.luau [29..34]: "local"
+ │   ├─ punctuation.whitespace.optional.sd [34..35]: " "
+ │   ├─ keyword.control.luau [35..43]: "function"
+ │   ├─ punctuation.whitespace.optional.sd [43..44]: " "
+ │   ├─ entity.name.function.luau [44..45]: "f"
+ │   ├─ meta.parameter.luau [45..47]
+ │   │   ├─ punctuation.definition.template-expression.begin.sd [45..46]: "("
+ │   │   └─ punctuation.definition.template-expression.end.sd [46..47]: ")"
+ │   ├─ meta.function.body.luau [47..56]
+ │   │   └─ meta.embedded.block.luau [47..56]
+ │   │       └─ meta.function.luau [47..56]
+ │   │           ├─ punctuation.whitespace.optional.sd [47..48]: " "
+ │   │           ├─ keyword.control.luau [48..54]: "return"
+ │   │           ├─ punctuation.whitespace.optional.sd [54..55]: " "
+ │   │           └─ constant.numeric.decimal.luau [55..56]: "7"
+ │   └─ meta.embedded.block.luau [56..60]
+ │       ├─ punctuation.whitespace.optional.sd [56..57]: " "
+ │       └─ keyword.control.end.luau [57..60]: "end"
+ ├─ Newline [60..61]: "\n"
+ ├─ punctuation.whitespace.extra.sd [61..65]: "    "
+ ├─ keyword.operator.attribute.luau [65..66]: "@"
+ ├─ storage.type.attribute.luau [66..73]: "checked"
+ ├─ Newline [73..74]: "\n"
+ ├─ punctuation.whitespace.extra.sd [74..78]: "    "
+ ├─ meta.function.luau [78..96]
+ │   ├─ storage.modifier.scope.luau [78..83]: "local"
+ │   ├─ punctuation.whitespace.optional.sd [83..84]: " "
+ │   ├─ keyword.control.luau [84..92]: "function"
+ │   ├─ punctuation.whitespace.optional.sd [92..93]: " "
+ │   ├─ entity.name.function.luau [93..94]: "g"
+ │   └─ meta.parameter.luau [94..96]
+ │       ├─ punctuation.definition.template-expression.begin.sd [94..95]: "("
+ │       └─ punctuation.definition.template-expression.end.sd [95..96]: ")"
+ ├─ Newline [96..97]: "\n"
+ ├─ meta.function.luau [97..114]
+ │   └─ meta.function.body.luau [97..114]
+ │       └─ meta.embedded.block.luau [97..114]
+ │           ├─ punctuation.whitespace.optional.sd [97..103]: "      "
+ │           ├─ keyword.control.if.luau [103..105]: "if"
+ │           ├─ punctuation.whitespace.optional.sd [105..106]: " "
+ │           ├─ entity.name.function.luau [106..107]: "f"
+ │           ├─ meta.parameter.luau [107..109]
+ │           │   ├─ punctuation.definition.template-expression.begin.sd [107..108]: "("
+ │           │   └─ punctuation.definition.template-expression.end.sd [108..109]: ")"
+ │           ├─ punctuation.whitespace.optional.sd [109..110]: " "
+ │           └─ keyword.control.then.luau [110..114]: "then"
+ ├─ Newline [114..115]: "\n"
+ ├─ meta.function.luau [115..131]
+ │   └─ meta.function.body.luau [115..131]
+ │       └─ meta.embedded.block.luau [115..131]
+ │           └─ meta.function.luau [115..131]
+ │               ├─ punctuation.whitespace.optional.sd [115..123]: "        "
+ │               ├─ keyword.control.luau [123..129]: "return"
+ │               ├─ punctuation.whitespace.optional.sd [129..130]: " "
+ │               └─ constant.numeric.decimal.luau [130..131]: "1"
+ ├─ Newline [131..132]: "\n"
+ ├─ meta.function.luau [132..141]
+ │   └─ meta.function.body.luau [132..141]
+ │       └─ meta.embedded.block.luau [132..141]
+ │           ├─ punctuation.whitespace.optional.sd [132..138]: "      "
+ │           └─ keyword.control.end.luau [138..141]: "end"
+ ├─ Newline [141..142]: "\n"
+ ├─ meta.function.luau [142..149]
+ │   └─ meta.embedded.block.luau [142..149]
+ │       ├─ punctuation.whitespace.optional.sd [142..146]: "    "
+ │       └─ keyword.control.end.luau [146..149]: "end"
+ ├─ Newline [149..150]: "\n"
+ ├─ punctuation.whitespace.optional.sd [150..152]: "  "
+ ├─ keyword.control.end.luau [152..155]: "end"
+ ├─ Newline [155..156]: "\n"
+ ├─ punctuation.whitespace.optional.sd [156..158]: "  "
+ ├─ keyword.control.if.luau [158..160]: "if"
+ ├─ punctuation.whitespace.optional.sd [160..161]: " "
+ ├─ meta.embedded.line.luau [161..165]
+ │   └─ constant.language.boolean.luau [161..165]: "true"
+ ├─ punctuation.whitespace.optional.sd [165..166]: " "
+ ├─ keyword.control.then.luau [166..170]: "then"
+ ├─ Newline [170..171]: "\n"
+ ├─ punctuation.whitespace.extra.sd [171..175]: "    "
+ ├─ keyword.operator.attribute.luau [175..176]: "@"
+ ├─ punctuation.definition.template-expression.begin.sd [176..177]: "["
+ ├─ storage.type.attribute.luau [177..183]: "native"
+ ├─ punctuation.definition.template-expression.end.sd [183..184]: "]"
+ ├─ punctuation.whitespace.required.sd [184..185]: " "
+ ├─ meta.function.luau [185..216]
+ │   ├─ storage.modifier.scope.luau [185..190]: "local"
+ │   ├─ punctuation.whitespace.optional.sd [190..191]: " "
+ │   ├─ keyword.control.luau [191..199]: "function"
+ │   ├─ punctuation.whitespace.optional.sd [199..200]: " "
+ │   ├─ entity.name.function.luau [200..201]: "f"
+ │   ├─ meta.parameter.luau [201..203]
+ │   │   ├─ punctuation.definition.template-expression.begin.sd [201..202]: "("
+ │   │   └─ punctuation.definition.template-expression.end.sd [202..203]: ")"
+ │   ├─ meta.function.body.luau [203..212]
+ │   │   └─ meta.embedded.block.luau [203..212]
+ │   │       └─ meta.function.luau [203..212]
+ │   │           ├─ punctuation.whitespace.optional.sd [203..204]: " "
+ │   │           ├─ keyword.control.luau [204..210]: "return"
+ │   │           ├─ punctuation.whitespace.optional.sd [210..211]: " "
+ │   │           └─ constant.numeric.decimal.luau [211..212]: "7"
+ │   └─ meta.embedded.block.luau [212..216]
+ │       ├─ punctuation.whitespace.optional.sd [212..213]: " "
+ │       └─ keyword.control.end.luau [213..216]: "end"
+ ├─ Newline [216..217]: "\n"
+ ├─ punctuation.whitespace.optional.sd [217..219]: "  "
+ ├─ keyword.control.elseif.luau [219..225]: "elseif"
+ ├─ punctuation.whitespace.optional.sd [225..226]: " "
+ ├─ meta.embedded.line.luau [226..230]
+ │   └─ constant.language.boolean.luau [226..230]: "true"
+ ├─ punctuation.whitespace.optional.sd [230..231]: " "
+ ├─ keyword.control.then.luau [231..235]: "then"
+ ├─ Newline [235..236]: "\n"
+ ├─ punctuation.whitespace.extra.sd [236..240]: "    "
+ ├─ keyword.operator.attribute.luau [240..241]: "@"
+ ├─ storage.type.attribute.luau [241..247]: "native"
+ ├─ comment.block.luau [247..256]
+ │   ├─ punctuation.whitespace.sd [247..248]: " "
+ │   ├─ comment.luau [248..251]: "--["
+ │   ├─ comment.luau [251..252]: "["
+ │   ├─ punctuation.definition.comment.content.sd [252..253]: "c"
+ │   ├─ comment.luau [253..254]: "]"
+ │   ├─ comment.luau [254..255]: "]"
+ │   └─ punctuation.whitespace.optional.sd [255..256]: " "
+ ├─ meta.function.luau [256..287]
+ │   ├─ storage.modifier.scope.luau [256..261]: "local"
+ │   ├─ punctuation.whitespace.optional.sd [261..262]: " "
+ │   ├─ keyword.control.luau [262..270]: "function"
+ │   ├─ punctuation.whitespace.optional.sd [270..271]: " "
+ │   ├─ entity.name.function.luau [271..272]: "f"
+ │   ├─ meta.parameter.luau [272..274]
+ │   │   ├─ punctuation.definition.template-expression.begin.sd [272..273]: "("
+ │   │   └─ punctuation.definition.template-expression.end.sd [273..274]: ")"
+ │   ├─ meta.function.body.luau [274..283]
+ │   │   └─ meta.embedded.block.luau [274..283]
+ │   │       └─ meta.function.luau [274..283]
+ │   │           ├─ punctuation.whitespace.optional.sd [274..275]: " "
+ │   │           ├─ keyword.control.luau [275..281]: "return"
+ │   │           ├─ punctuation.whitespace.optional.sd [281..282]: " "
+ │   │           └─ constant.numeric.decimal.luau [282..283]: "7"
+ │   └─ meta.embedded.block.luau [283..287]
+ │       ├─ punctuation.whitespace.optional.sd [283..284]: " "
+ │       └─ keyword.control.end.luau [284..287]: "end"
+ ├─ Newline [287..288]: "\n"
+ ├─ punctuation.whitespace.optional.sd [288..290]: "  "
+ ├─ keyword.control.else.luau [290..294]: "else"
+ ├─ Newline [294..295]: "\n"
+ ├─ punctuation.whitespace.extra.sd [295..299]: "    "
+ ├─ keyword.operator.attribute.luau [299..300]: "@"
+ ├─ storage.type.attribute.luau [300..306]: "native"
+ ├─ punctuation.whitespace.required.sd [306..307]: " "
+ ├─ meta.function.luau [307..338]
+ │   ├─ storage.modifier.scope.luau [307..312]: "local"
+ │   ├─ punctuation.whitespace.optional.sd [312..313]: " "
+ │   ├─ keyword.control.luau [313..321]: "function"
+ │   ├─ punctuation.whitespace.optional.sd [321..322]: " "
+ │   ├─ entity.name.function.luau [322..323]: "f"
+ │   ├─ meta.parameter.luau [323..325]
+ │   │   ├─ punctuation.definition.template-expression.begin.sd [323..324]: "("
+ │   │   └─ punctuation.definition.template-expression.end.sd [324..325]: ")"
+ │   ├─ meta.function.body.luau [325..334]
+ │   │   └─ meta.embedded.block.luau [325..334]
+ │   │       └─ meta.function.luau [325..334]
+ │   │           ├─ punctuation.whitespace.optional.sd [325..326]: " "
+ │   │           ├─ keyword.control.luau [326..332]: "return"
+ │   │           ├─ punctuation.whitespace.optional.sd [332..333]: " "
+ │   │           └─ constant.numeric.decimal.luau [333..334]: "7"
+ │   └─ meta.embedded.block.luau [334..338]
+ │       ├─ punctuation.whitespace.optional.sd [334..335]: " "
+ │       └─ keyword.control.end.luau [335..338]: "end"
+ ├─ Newline [338..339]: "\n"
+ ├─ punctuation.whitespace.optional.sd [339..341]: "  "
+ ├─ keyword.control.end.luau [341..344]: "end"
+ ├─ Newline [344..345]: "\n"
+ ├─ punctuation.whitespace.optional.sd [345..347]: "  "
+ ├─ keyword.control.repeat.luau [347..353]: "repeat"
+ ├─ Newline [353..354]: "\n"
+ ├─ punctuation.whitespace.extra.sd [354..358]: "    "
+ ├─ keyword.operator.attribute.luau [358..359]: "@"
+ ├─ storage.type.attribute.luau [359..365]: "native"
+ ├─ punctuation.whitespace.required.sd [365..366]: " "
+ ├─ meta.function.luau [366..397]
+ │   ├─ storage.modifier.scope.luau [366..371]: "local"
+ │   ├─ punctuation.whitespace.optional.sd [371..372]: " "
+ │   ├─ keyword.control.luau [372..380]: "function"
+ │   ├─ punctuation.whitespace.optional.sd [380..381]: " "
+ │   ├─ entity.name.function.luau [381..382]: "f"
+ │   ├─ meta.parameter.luau [382..384]
+ │   │   ├─ punctuation.definition.template-expression.begin.sd [382..383]: "("
+ │   │   └─ punctuation.definition.template-expression.end.sd [383..384]: ")"
+ │   ├─ meta.function.body.luau [384..393]
+ │   │   └─ meta.embedded.block.luau [384..393]
+ │   │       └─ meta.function.luau [384..393]
+ │   │           ├─ punctuation.whitespace.optional.sd [384..385]: " "
+ │   │           ├─ keyword.control.luau [385..391]: "return"
+ │   │           ├─ punctuation.whitespace.optional.sd [391..392]: " "
+ │   │           └─ constant.numeric.decimal.luau [392..393]: "7"
+ │   └─ meta.embedded.block.luau [393..397]
+ │       ├─ punctuation.whitespace.optional.sd [393..394]: " "
+ │       └─ keyword.control.end.luau [394..397]: "end"
+ ├─ Newline [397..398]: "\n"
+ ├─ punctuation.whitespace.optional.sd [398..400]: "  "
+ ├─ keyword.control.until.luau [400..405]: "until"
+ ├─ punctuation.whitespace.optional.sd [405..406]: " "
+ ├─ meta.embedded.line.luau [406..410]
+ │   └─ constant.language.boolean.luau [406..410]: "true"
+ ├─ Newline [410..411]: "\n"
+ ├─ punctuation.whitespace.optional.sd [411..413]: "  "
+ ├─ keyword.control.choose.luau [413..419]: "choose"
+ ├─ Newline [419..420]: "\n"
+ ├─ punctuation.whitespace.extra.sd [420..424]: "    "
+ ├─ keyword.operator.attribute.luau [424..425]: "@"
+ ├─ storage.type.attribute.luau [425..431]: "native"
+ ├─ punctuation.whitespace.required.sd [431..432]: " "
+ ├─ meta.function.luau [432..463]
+ │   ├─ storage.modifier.scope.luau [432..437]: "local"
+ │   ├─ punctuation.whitespace.optional.sd [437..438]: " "
+ │   ├─ keyword.control.luau [438..446]: "function"
+ │   ├─ punctuation.whitespace.optional.sd [446..447]: " "
+ │   ├─ entity.name.function.luau [447..448]: "f"
+ │   ├─ meta.parameter.luau [448..450]
+ │   │   ├─ punctuation.definition.template-expression.begin.sd [448..449]: "("
+ │   │   └─ punctuation.definition.template-expression.end.sd [449..450]: ")"
+ │   ├─ meta.function.body.luau [450..459]
+ │   │   └─ meta.embedded.block.luau [450..459]
+ │   │       └─ meta.function.luau [450..459]
+ │   │           ├─ punctuation.whitespace.optional.sd [450..451]: " "
+ │   │           ├─ keyword.control.luau [451..457]: "return"
+ │   │           ├─ punctuation.whitespace.optional.sd [457..458]: " "
+ │   │           └─ constant.numeric.decimal.luau [458..459]: "7"
+ │   └─ meta.embedded.block.luau [459..463]
+ │       ├─ punctuation.whitespace.optional.sd [459..460]: " "
+ │       └─ keyword.control.end.luau [460..463]: "end"
+ ├─ Newline [463..464]: "\n"
+ ├─ entity.choice.sd [464..474]
+ │   ├─ punctuation.whitespace.optional.sd [464..468]: "    "
+ │   ├─ keyword.operator.expression.list.sd [468..470]: "+ "
+ │   ├─ punctuation.definition.template-expression.begin.choice.suppression.sd [470..471]: "["
+ │   ├─ string.choice.sd [471..473]
+ │   │   └─ markup.raw.text.sd [471..473]: "Go"
+ │   └─ punctuation.definition.template-expression.end.choice.suppression.sd [473..474]: "]"
+ ├─ Newline [474..475]: "\n"
+ ├─ punctuation.whitespace.extra.sd [475..481]: "      "
+ ├─ keyword.operator.attribute.luau [481..482]: "@"
+ ├─ storage.type.attribute.luau [482..488]: "native"
+ ├─ punctuation.whitespace.required.sd [488..489]: " "
+ ├─ meta.function.luau [489..520]
+ │   ├─ storage.modifier.scope.luau [489..494]: "local"
+ │   ├─ punctuation.whitespace.optional.sd [494..495]: " "
+ │   ├─ keyword.control.luau [495..503]: "function"
+ │   ├─ punctuation.whitespace.optional.sd [503..504]: " "
+ │   ├─ entity.name.function.luau [504..505]: "f"
+ │   ├─ meta.parameter.luau [505..507]
+ │   │   ├─ punctuation.definition.template-expression.begin.sd [505..506]: "("
+ │   │   └─ punctuation.definition.template-expression.end.sd [506..507]: ")"
+ │   ├─ meta.function.body.luau [507..516]
+ │   │   └─ meta.embedded.block.luau [507..516]
+ │   │       └─ meta.function.luau [507..516]
+ │   │           ├─ punctuation.whitespace.optional.sd [507..508]: " "
+ │   │           ├─ keyword.control.luau [508..514]: "return"
+ │   │           ├─ punctuation.whitespace.optional.sd [514..515]: " "
+ │   │           └─ constant.numeric.decimal.luau [515..516]: "7"
+ │   └─ meta.embedded.block.luau [516..520]
+ │       ├─ punctuation.whitespace.optional.sd [516..517]: " "
+ │       └─ keyword.control.end.luau [517..520]: "end"
+ ├─ Newline [520..521]: "\n"
+ ├─ entity.choice.sd [521..531]
+ │   ├─ punctuation.whitespace.optional.sd [521..525]: "    "
+ │   ├─ keyword.operator.expression.list.sd [525..527]: "* "
+ │   ├─ punctuation.definition.template-expression.begin.choice.suppression.sd [527..528]: "["
+ │   ├─ string.choice.sd [528..530]
+ │   │   └─ markup.raw.text.sd [528..530]: "No"
+ │   └─ punctuation.definition.template-expression.end.choice.suppression.sd [530..531]: "]"
+ ├─ Newline [531..532]: "\n"
+ ├─ punctuation.whitespace.optional.sd [532..538]: "      "
+ ├─ string.display.text.chunk.sd [538..541]
+ │   ├─ markup.raw.text.sd [538..540]: "No"
+ │   └─ markup.raw.punctuation.sd [540..541]: "."
+ ├─ Newline [541..542]: "\n"
+ ├─ punctuation.whitespace.optional.sd [542..544]: "  "
+ ├─ keyword.control.then.luau [544..548]: "then"
+ ├─ Newline [548..549]: "\n"
+ ├─ punctuation.whitespace.extra.sd [549..553]: "    "
+ ├─ keyword.operator.attribute.luau [553..554]: "@"
+ ├─ storage.type.attribute.luau [554..560]: "native"
+ ├─ punctuation.whitespace.required.sd [560..561]: " "
+ ├─ meta.function.luau [561..592]
+ │   ├─ storage.modifier.scope.luau [561..566]: "local"
+ │   ├─ punctuation.whitespace.optional.sd [566..567]: " "
+ │   ├─ keyword.control.luau [567..575]: "function"
+ │   ├─ punctuation.whitespace.optional.sd [575..576]: " "
+ │   ├─ entity.name.function.luau [576..577]: "f"
+ │   ├─ meta.parameter.luau [577..579]
+ │   │   ├─ punctuation.definition.template-expression.begin.sd [577..578]: "("
+ │   │   └─ punctuation.definition.template-expression.end.sd [578..579]: ")"
+ │   ├─ meta.function.body.luau [579..588]
+ │   │   └─ meta.embedded.block.luau [579..588]
+ │   │       └─ meta.function.luau [579..588]
+ │   │           ├─ punctuation.whitespace.optional.sd [579..580]: " "
+ │   │           ├─ keyword.control.luau [580..586]: "return"
+ │   │           ├─ punctuation.whitespace.optional.sd [586..587]: " "
+ │   │           └─ constant.numeric.decimal.luau [587..588]: "7"
+ │   └─ meta.embedded.block.luau [588..592]
+ │       ├─ punctuation.whitespace.optional.sd [588..589]: " "
+ │       └─ keyword.control.end.luau [589..592]: "end"
+ ├─ Newline [592..593]: "\n"
+ ├─ punctuation.whitespace.optional.sd [593..595]: "  "
+ ├─ keyword.control.end.luau [595..598]: "end"
+ ├─ Newline [598..599]: "\n"
+ ├─ punctuation.whitespace.optional.sd [599..601]: "  "
+ ├─ keyword.control.luau [601..606]: "queue"
+ ├─ Newline [606..607]: "\n"
+ ├─ punctuation.whitespace.extra.sd [607..611]: "    "
+ ├─ keyword.operator.alternator.luau [611..612]: "|"
+ ├─ punctuation.whitespace.optional.sd [612..613]: " "
+ ├─ keyword.operator.attribute.luau [613..614]: "@"
+ ├─ storage.type.attribute.luau [614..620]: "native"
+ ├─ punctuation.whitespace.required.sd [620..621]: " "
+ ├─ meta.function.luau [621..652]
+ │   ├─ storage.modifier.scope.luau [621..626]: "local"
+ │   ├─ punctuation.whitespace.optional.sd [626..627]: " "
+ │   ├─ keyword.control.luau [627..635]: "function"
+ │   ├─ punctuation.whitespace.optional.sd [635..636]: " "
+ │   ├─ entity.name.function.luau [636..637]: "f"
+ │   ├─ meta.parameter.luau [637..639]
+ │   │   ├─ punctuation.definition.template-expression.begin.sd [637..638]: "("
+ │   │   └─ punctuation.definition.template-expression.end.sd [638..639]: ")"
+ │   ├─ meta.function.body.luau [639..648]
+ │   │   └─ meta.embedded.block.luau [639..648]
+ │   │       └─ meta.function.luau [639..648]
+ │   │           ├─ punctuation.whitespace.optional.sd [639..640]: " "
+ │   │           ├─ keyword.control.luau [640..646]: "return"
+ │   │           ├─ punctuation.whitespace.optional.sd [646..647]: " "
+ │   │           └─ constant.numeric.decimal.luau [647..648]: "7"
+ │   └─ meta.embedded.block.luau [648..652]
+ │       ├─ punctuation.whitespace.optional.sd [648..649]: " "
+ │       └─ keyword.control.end.luau [649..652]: "end"
+ ├─ Newline [652..653]: "\n"
+ ├─ punctuation.whitespace.optional.sd [653..659]: "      "
+ ├─ string.display.text.chunk.sd [659..671]
+ │   ├─ markup.raw.text.sd [659..664]: "Value"
+ │   ├─ markup.raw.space.sd [664..665]: " "
+ │   ├─ meta.template.expression.luau [665..670]
+ │   │   ├─ punctuation.definition.template-expression.begin.sd [665..666]: "{"
+ │   │   ├─ meta.embedded.line.luau [666..669]
+ │   │   │   ├─ entity.name.function.luau [666..667]: "f"
+ │   │   │   └─ meta.parameter.luau [667..669]
+ │   │   │       ├─ punctuation.definition.template-expression.begin.sd [667..668]: "("
+ │   │   │       └─ punctuation.definition.template-expression.end.sd [668..669]: ")"
+ │   │   └─ punctuation.definition.template-expression.end.sd [669..670]: "}"
+ │   └─ markup.raw.punctuation.sd [670..671]: "."
+ ├─ Newline [671..672]: "\n"
+ ├─ punctuation.whitespace.extra.sd [672..676]: "    "
+ ├─ keyword.operator.alternator.luau [676..677]: "|"
+ ├─ punctuation.whitespace.optional.sd [677..678]: " "
+ ├─ string.display.text.chunk.sd [678..682]
+ │   ├─ markup.raw.text.sd [678..681]: "One"
+ │   └─ markup.raw.punctuation.sd [681..682]: "."
+ ├─ Newline [682..683]: "\n"
+ ├─ punctuation.whitespace.extra.sd [683..689]: "      "
+ ├─ keyword.operator.attribute.luau [689..690]: "@"
+ ├─ storage.type.attribute.luau [690..696]: "native"
+ ├─ punctuation.whitespace.required.sd [696..697]: " "
+ ├─ meta.function.luau [697..728]
+ │   ├─ storage.modifier.scope.luau [697..702]: "local"
+ │   ├─ punctuation.whitespace.optional.sd [702..703]: " "
+ │   ├─ keyword.control.luau [703..711]: "function"
+ │   ├─ punctuation.whitespace.optional.sd [711..712]: " "
+ │   ├─ entity.name.function.luau [712..713]: "f"
+ │   ├─ meta.parameter.luau [713..715]
+ │   │   ├─ punctuation.definition.template-expression.begin.sd [713..714]: "("
+ │   │   └─ punctuation.definition.template-expression.end.sd [714..715]: ")"
+ │   ├─ meta.function.body.luau [715..724]
+ │   │   └─ meta.embedded.block.luau [715..724]
+ │   │       └─ meta.function.luau [715..724]
+ │   │           ├─ punctuation.whitespace.optional.sd [715..716]: " "
+ │   │           ├─ keyword.control.luau [716..722]: "return"
+ │   │           ├─ punctuation.whitespace.optional.sd [722..723]: " "
+ │   │           └─ constant.numeric.decimal.luau [723..724]: "7"
+ │   └─ meta.embedded.block.luau [724..728]
+ │       ├─ punctuation.whitespace.optional.sd [724..725]: " "
+ │       └─ keyword.control.end.luau [725..728]: "end"
+ ├─ Newline [728..729]: "\n"
+ ├─ punctuation.whitespace.optional.sd [729..731]: "  "
+ ├─ keyword.control.end.luau [731..734]: "end"
+ ├─ Newline [734..735]: "\n"
+ ├─ punctuation.whitespace.optional.sd [735..737]: "  "
+ ├─ keyword.control.luau [737..742]: "match"
+ ├─ punctuation.whitespace.optional.sd [742..743]: " "
+ ├─ constant.numeric.decimal.luau [743..744]: "1"
+ ├─ Newline [744..745]: "\n"
+ ├─ punctuation.whitespace.extra.sd [745..749]: "    "
+ ├─ keyword.operator.alternator.luau [749..750]: "|"
+ ├─ punctuation.whitespace.optional.sd [750..751]: " "
+ ├─ constant.numeric.decimal.luau [751..752]: "1"
+ ├─ punctuation.whitespace.optional.sd [752..753]: " "
+ ├─ keyword.operator.equal.luau [753..755]: "=>"
+ ├─ Newline [755..756]: "\n"
+ ├─ punctuation.whitespace.extra.sd [756..762]: "      "
+ ├─ keyword.operator.attribute.luau [762..763]: "@"
+ ├─ storage.type.attribute.luau [763..769]: "native"
+ ├─ punctuation.whitespace.required.sd [769..770]: " "
+ ├─ meta.function.luau [770..801]
+ │   ├─ storage.modifier.scope.luau [770..775]: "local"
+ │   ├─ punctuation.whitespace.optional.sd [775..776]: " "
+ │   ├─ keyword.control.luau [776..784]: "function"
+ │   ├─ punctuation.whitespace.optional.sd [784..785]: " "
+ │   ├─ entity.name.function.luau [785..786]: "f"
+ │   ├─ meta.parameter.luau [786..788]
+ │   │   ├─ punctuation.definition.template-expression.begin.sd [786..787]: "("
+ │   │   └─ punctuation.definition.template-expression.end.sd [787..788]: ")"
+ │   ├─ meta.function.body.luau [788..797]
+ │   │   └─ meta.embedded.block.luau [788..797]
+ │   │       └─ meta.function.luau [788..797]
+ │   │           ├─ punctuation.whitespace.optional.sd [788..789]: " "
+ │   │           ├─ keyword.control.luau [789..795]: "return"
+ │   │           ├─ punctuation.whitespace.optional.sd [795..796]: " "
+ │   │           └─ constant.numeric.decimal.luau [796..797]: "7"
+ │   └─ meta.embedded.block.luau [797..801]
+ │       ├─ punctuation.whitespace.optional.sd [797..798]: " "
+ │       └─ keyword.control.end.luau [798..801]: "end"
+ ├─ Newline [801..802]: "\n"
+ ├─ punctuation.whitespace.extra.sd [802..806]: "    "
+ ├─ keyword.operator.alternator.luau [806..807]: "|"
+ ├─ punctuation.whitespace.optional.sd [807..808]: " "
+ ├─ constant.numeric.decimal.luau [808..809]: "2"
+ ├─ punctuation.whitespace.optional.sd [809..810]: " "
+ ├─ keyword.operator.equal.luau [810..812]: "=>"
+ ├─ punctuation.whitespace.optional.sd [812..813]: " "
+ ├─ string.display.text.chunk.sd [813..817]
+ │   ├─ markup.raw.text.sd [813..816]: "Two"
+ │   └─ markup.raw.punctuation.sd [816..817]: "."
+ ├─ Newline [817..818]: "\n"
+ ├─ punctuation.whitespace.optional.sd [818..820]: "  "
+ ├─ keyword.control.end.luau [820..823]: "end"
+ ├─ Newline [823..824]: "\n"
+ ├─ keyword.control.end.luau [824..827]: "end"
+ └─ Newline [827..828]: "\n"

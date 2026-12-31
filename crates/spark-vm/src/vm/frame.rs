@@ -169,6 +169,19 @@ impl Frames {
         }
     }
 
+    /// Where each function that has shown nothing yet began to write, from the running one down to the first that has, for [`Frames::unshow`].
+    pub(crate) fn output_starts(&self) -> Vec<usize> {
+        let starts = self.frames.iter().rev().map(|frame| frame.output);
+        starts.map_while(|start| start).collect()
+    }
+
+    /// Has each of the functions that `starts` was taken of show nothing yet, as [`Frames::output_starts`] found them.
+    pub(crate) fn unshow(&mut self, starts: Vec<usize>) {
+        for (frame, start) in self.frames.iter_mut().rev().zip(starts) {
+            frame.output = Some(start);
+        }
+    }
+
     /// Notes that the first `cut` pieces of the line are the line's before, so that a function which began to write after them did so that much nearer to the start of the line.
     pub(crate) fn move_output(&mut self, cut: usize) {
         for frame in &mut self.frames {

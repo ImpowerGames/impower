@@ -13,6 +13,7 @@ const TOLD_FRAME_SLACK_MS = 1;
 export interface PreparedStartHost<Batch> {
   hold: AnimationHold;
   morphs(): MorphPlayback | undefined;
+  changing(): readonly Element[];
   view(): Window | null | undefined;
   now(): number;
   preciseNow(now: number): number;
@@ -52,7 +53,7 @@ export class PreparedStart<Batch> {
     const host = this._host;
     host.fired(armed.batch);
     const at = this.startOf(armed);
-    tickAround(host.morphs()?.bending() ?? []);
+    tickAround(host.changing());
     host.hold.open(at === undefined ? undefined : at + host.lag(), armed.at !== undefined);
     host.morphs()?.open(host.framed(), at === undefined ? undefined : this.latenessOf(at));
   }

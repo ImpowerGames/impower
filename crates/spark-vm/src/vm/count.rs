@@ -210,7 +210,7 @@ impl Story {
         let Value::Symbol(reference) = target else {
             return Err(Raised::CountTarget {
                 call: call_of(form),
-                shown: self.shown(target),
+                shown: self.shown(target)?,
             }
             .into());
         };
@@ -222,10 +222,11 @@ impl Story {
         let id = defined.and_then(|symbol| self.program.count_id(symbol));
         if defined.is_none() {
             let label = self.symbol_label(reference);
-            self.warn(alloc::format!(
+            let warning = alloc::format!(
                 "'{}' cannot find a scene, branch or label at '{label}'.",
                 call_of(form)
-            ));
+            );
+            self.warn(warning.as_bytes())?;
         }
         let count = match form {
             CountForm::Visits | CountForm::Visited => {

@@ -158,18 +158,15 @@ impl Story {
 
     /// What the library holds under `name`, whose parts after a dot are each read from the table of the part before it, or nil where it holds nothing.
     pub(super) fn library_value(&mut self, name: StringId) -> Value {
-        let name = self.heap.string(name).unwrap_or_default();
-        let parts: Vec<Vec<u8>> = name.split(|byte| *byte == b'.').map(Vec::from).collect();
         let mut value = Value::Table(self.library_table());
-        for part in parts {
+        let name = self.heap.string(name).unwrap_or_default();
+        for part in name.split(|byte| *byte == b'.') {
             let Value::Table(table) = value else {
                 return Value::Nil;
             };
-            let key = Value::String(self.heap.intern(&part));
-            value = self
-                .heap
-                .table(table)
-                .map_or(Value::Nil, |held| held.get(key));
+            let key = self.heap.find(part).map(Value::String);
+            let held = key.and_then(|key| Some(self.heap.table(table)?.get(key)));
+            value = held.unwrap_or(Value::Nil);
         }
         value
     }
@@ -313,7 +310,7 @@ mod tests {
             visited.push(name);
             key = next;
         }
-        let visited = context.string(&visited.join(&b' '));
+        let visited = context.string(&visited.join(&b' '))?;
         context.push(visited);
         Ok(1)
     }
