@@ -1,9 +1,0 @@
-{
-  "lookaround-needs-rival-comment": {},
-  "name-long-pattern-parts": {},
-  "no-repeated-fragment": {},
-  "no-unreferenced-rule": {},
-  "no-unreferenced-variable": {},
-  "scoped-end-has-bailout": {},
-  "tag-name-symmetry": {}
-}

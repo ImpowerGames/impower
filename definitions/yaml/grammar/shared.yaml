@@ -7,12 +7,12 @@ variables:
   # of one of the story's keyword lists makes it part of a longer name
   # (`show@é`, `play_x`), which `IDENTIFIER` reads whole. The generator
   # ends every such list here, and a `-` still ends the word.
-  # referenced-from: definitions/src/language.ts
+  # referenced-from: definitions/src/grammarExpansion.ts
   STORY_NAME_END: (?!{{STORY_NAME_GOES_ON}})
 
   # lookaround: as for `STORY_NAME_END`, before the word (`x@show`), which
   # `IDENTIFIER` reads whole. The generator starts every such list here.
-  # referenced-from: definitions/src/language.ts
+  # referenced-from: definitions/src/grammarExpansion.ts
   STORY_NAME_START: (?<!{{STORY_NAME_BEHIND}})
 
   STORY_NAME_BEHIND:

@@ -7,12 +7,6 @@ import { readBaseline, sizeLimitConfigs } from "./scripts/size-limits.mjs";
 
 const SCRIPT_FILES = ["**/*.{ts,tsx,mts,cts,js,jsx,mjs,cjs}"];
 
-const GRAMMAR_SOURCES = {
-  story: "definitions/yaml/sparkdown.language-grammar.yaml",
-  luau: "definitions/yaml/sparkdown-luau.language-grammar.yaml",
-  topics: "definitions/yaml/grammar",
-};
-
 const importFormSyntax = (source, message) =>
   [
     `ImportDeclaration[source.value=${source}]`,
@@ -834,11 +828,10 @@ export default withStatementListRules(withVitestRetryRules([
   },
   ...yml.configs["flat/base"],
   {
-    files: [GRAMMAR_SOURCES.story, GRAMMAR_SOURCES.luau, `${GRAMMAR_SOURCES.topics}/*.yaml`],
+    files: ["definitions/yaml/grammar/*.yaml"],
     plugins: {
       "sparkdown-grammar": sparkdownGrammar,
     },
-    settings: { "sparkdown-grammar": GRAMMAR_SOURCES },
     rules: { ...sparkdownGrammar.configs.recommended.rules },
   },
   {
