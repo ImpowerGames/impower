@@ -11,7 +11,8 @@ import { readJournals, reviewAccounting } from "../../scripts/agent-handoff.mjs"
 import { readRepos } from "../../repos.mjs";
 import { CHECKPOINT_BLOCK as BLOCK, CHECKPOINT_MARK as MARK, unfenced } from "../../scripts/checkpoint-blocks.mjs";
 import { requestFacts } from "../ask-maintainer/maintainer-request.mjs";
-import { DETACHED_ROUTES, branchTicket, heldRequest, releaseRaised, launchDirOf, MAIN_BRANCH, readRecord, repositoriesOf, requestsTracker, startRepositories, streamInitSession, updateRecord } from "./issue-run.mjs";
+import { DETACHED_ROUTES, branchTicket, heldRequest, releaseRaised, launchDirOf, MAIN_BRANCH, readRecord, repositoriesOf, requestsTracker, startRepositories, updateRecord } from "./issue-run.mjs";
+import { streamInitSession } from "../clean-worktrees/run-identity.mjs";
 
 export const MAX_REVIEW_ROUNDS = 10;
 export const KINDS = ["finish", "repair", "extend", "accept-unreviewed", "maintainer"];
