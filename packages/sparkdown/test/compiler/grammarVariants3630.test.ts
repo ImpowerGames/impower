@@ -70,7 +70,7 @@ describe("a grammar variant is its original with the includes it replaces swappe
   test("every generated variant equals its generated original apart from its replacements and overrides, in both copies", () => {
     const source = readGrammarSource().repository as Record<string, any>;
     const variants = Object.entries(source).filter(([, rule]) => rule && "variantOf" in rule);
-    expect(variants.map(([name]) => name)).toContain("LuauConfigDefineBody");
+    expect(variants.map(([name]) => name)).toContain("LuauSparkleSlotElement");
     for (const rel of [
       join("packages", "sparkdown", "language", "sparkdown.language-grammar.json"),
       join("vscode-sparkdown", "language", "sparkdown.language-grammar.json"),

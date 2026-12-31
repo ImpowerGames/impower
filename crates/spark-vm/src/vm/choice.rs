@@ -21,10 +21,10 @@ use super::land::flow_symbol;
 use super::output::Beat;
 use super::{Story, Vm};
 use crate::error::{Fault, Raised};
-use crate::heap::{CellId, Marker, Trace};
+use crate::heap::{CellId, Marker, NoMemory, Trace, joined};
 use crate::host::Host;
 use crate::native::VmAbort;
-use crate::story_part::{StoryPart, append_part};
+use crate::story_part::{StoryPart, append_part, append_text, copied};
 use crate::value::Value;
 
 /// One choice of a menu.
@@ -243,7 +243,7 @@ impl Story {
     ///
     /// # Errors
     ///
-    /// A stack overflow when the choices raised would hold more frames or scopes together than one call stack can.
+    /// A stack overflow when the choices raised would hold more frames or scopes together than one call stack can, and Luau's memory error where there is no memory for its text.
     pub(super) fn raise_choice(&mut self, to: u32, form: ChoiceForm) -> Result<(), Fault> {
         let at = self.executing.ok_or(VmAbort::Unlinked)?;
         let mut tags = Vec::new();
@@ -264,8 +264,9 @@ impl Story {
             return Err(Raised::StackOverflow.into());
         }
         for part in &only {
-            append_part(&mut parts, part);
+            append_part(&mut parts, part)?;
         }
+        let parts = self.reading.clean(parts)?;
         let floor = self.thread_floor();
         let mut frames = self.frames.clone();
         let (mut kept, mut copies) = (Vec::new(), Vec::new());
@@ -280,7 +281,7 @@ impl Story {
         let offer = Offer {
             choice: Choice {
                 address: self.running.ok_or(VmAbort::Unlinked)?,
-                parts: self.reading.clean(parts),
+                parts,
                 tags,
             },
             fallback: form.is_invisible_default(),
@@ -306,13 +307,12 @@ impl Story {
         let text = self.pop_one()?;
         while let Some(Value::Tag(tag)) = self.own().last().copied() {
             self.stack.pop();
-            tags.push(self.heap.string(tag).unwrap_or_default().into());
+            tags.push(joined(&[self.heap.string(tag).unwrap_or_default()])?);
         }
         match text {
-            Value::Text(text) => parts = self.heap.text(text).unwrap_or_default().to_vec(),
+            Value::Text(text) => parts = copied(self.heap.text(text).unwrap_or_default())?,
             Value::String(text) => {
-                let text = self.heap.string(text).unwrap_or_default().into();
-                append_part(&mut parts, &StoryPart::Text { text });
+                append_text(&mut parts, self.heap.string(text).unwrap_or_default())?;
             }
             Value::Nil
             | Value::Void
@@ -366,14 +366,18 @@ impl Story {
     }
 
     /// The menu the story shows, as plain data.
-    pub(super) fn menu(&self) -> Menu {
-        let caption = self.line.beat(&self.heap, self.reading);
+    ///
+    /// # Errors
+    ///
+    /// [`NoMemory`] where there is none for the text of the caption.
+    pub(super) fn menu(&self) -> Result<Menu, NoMemory> {
+        let caption = self.line.beat(&self.heap, self.reading)?;
         let choices = self.choices.shown();
-        Menu {
+        Ok(Menu {
             site: self.previous,
             caption: caption.shows().then_some(caption),
             choices: choices.map(|offer| offer.choice.clone()).collect(),
-        }
+        })
     }
 
     /// Puts the story where `offer` goes on, in the flow that raised it as it stood then, and drops every choice of the flow that ended.
@@ -679,8 +683,8 @@ mod tests {
 
     /// Writes a line that the next one may join.
     fn extended(context: &mut NativeContext<'_>) -> Result<usize, NativeFault> {
-        let text = context.string(b"a");
-        context.show_tag(text);
+        let text = context.string(b"a")?;
+        context.show_tag(text)?;
         context.end_line(LineEnd::Extended);
         Ok(0)
     }
@@ -998,7 +1002,7 @@ mod tests {
     /// Shows the table it is given with the line.
     fn shows(context: &mut NativeContext<'_>) -> Result<usize, NativeFault> {
         if let Some(table) = context.table(0) {
-            context.show(table);
+            context.show(table)?;
         }
         Ok(0)
     }

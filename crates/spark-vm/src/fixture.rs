@@ -145,7 +145,7 @@ pub(crate) fn newproxy(context: &mut NativeContext<'_>) -> Result<usize, NativeF
 /// `type(value)`: returns what Luau calls the value's type.
 pub(crate) fn type_of(context: &mut NativeContext<'_>) -> Result<usize, NativeFault> {
     let name = context.type_name(context.value(0));
-    let name = context.string(name.as_bytes());
+    let name = context.string(name.as_bytes())?;
     context.push(name);
     Ok(1)
 }

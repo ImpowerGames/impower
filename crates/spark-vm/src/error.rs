@@ -2,13 +2,13 @@
 //!
 //! An operation that can decline returns its own error enum, such as [`LinkError`] or [`CallError`], and changes nothing when it does unless its documentation says otherwise. What goes wrong while the script runs is never returned as an error: it is a [`Diagnostic`] in the result of the operation that ran the script, and an error among them ends the story. Inside the VM, an instruction that does not finish returns a [`Fault`]. A [`Raised`] is each error the VM itself raises for a script, worded as Luau words it, and it becomes a fault that a protected call catches.
 
-use alloc::string::{String, ToString};
+use alloc::string::String;
 use alloc::vec::Vec;
 use core::fmt;
 
 use spark_program::Address;
 
-use crate::heap::{GrowError, SetError, WriteError};
+use crate::heap::{GrowError, NoMemory, SetError, WriteError};
 use crate::native::ScriptError;
 use crate::vm::ConditionTaken;
 
@@ -391,7 +391,10 @@ impl core::error::Error for Raised {}
 
 impl From<Raised> for Fault {
     fn from(raised: Raised) -> Self {
-        Self::ScriptError(ScriptError::message(raised.to_string()))
+        if raised == Raised::Table(SetError::OutOfMemory) {
+            return NoMemory.into();
+        }
+        Self::ScriptError(ScriptError::saying(raised))
     }
 }
 

@@ -562,8 +562,10 @@ sparkdown [0..325]
  │   │   │   │       │       │   │   └─ OptionalWhitespace [247..248]: " "
  │   │   │   │       │       │   ├─ LuauDefine_begin_c2 [248..254]
  │   │   │   │       │       │   │   └─ LuauDefineKeyword [248..254]: "define"
- │   │   │   │       │       │   ├─ LuauDefine_begin_c3 [254..255]
+ │   │   │   │       │       │   ├─ LuauDefine_begin_c3 254
+ │   │   │   │       │       │   ├─ LuauDefine_begin_c4 [254..255]
  │   │   │   │       │       │   │   └─ OptionalWhitespace [254..255]: " "
+ │   │   │   │       │       │   ├─ LuauDefine_begin_c5 255
  │   │   │   │       │       │   ├─ LuauDefine_begin_c7 [255..266]
  │   │   │   │       │       │   │   └─ LuauDefineNameAndInheritance [255..266]
  │   │   │   │       │       │   │       ├─ LuauDefineNameAndInheritance_begin [255..265]
