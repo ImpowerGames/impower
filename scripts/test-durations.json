@@ -670,7 +670,7 @@
     "test/ui/layoutStacking.test.ts": 7.7,
     "test/ui/layoutTransition2735.test.ts": 36.8,
     "test/ui/lineMotionBesideWith2884.test.ts": 20.5,
-    "test/ui/lineStartsInOneFrame4950.test.ts": 55,
+    "test/ui/lineStartsInOneFrame4950.test.ts": 121,
     "test/ui/lineVariants2741.test.ts": 6.2,
     "test/ui/loadingLayout.test.ts": 10.8,
     "test/ui/measureFrameWorker3006.test.ts": 3,

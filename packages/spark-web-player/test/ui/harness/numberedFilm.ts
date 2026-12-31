@@ -3,6 +3,7 @@ import type { Page } from "playwright";
 export interface NumberedSample {
   opacity: number;
   wide: number;
+  line?: { name: string; colour: string; height: number };
 }
 
 export interface FilmedFrame {

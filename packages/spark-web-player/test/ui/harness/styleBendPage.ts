@@ -238,7 +238,17 @@ const widest = (holder: Element): number =>
 
 let numbered: NumberedSample[] = [];
 
-function numberFrames(box: string, sized: string, busy = 0) {
+const lineIn = (framed: string): NumberedSample["line"] => {
+  const frame = all(framed)[0]!;
+  const names = all(".speakername").filter((el) => !el.closest("[data-leaving]"));
+  return {
+    name: names.map((el) => el.textContent!.trim()).join(""),
+    colour: getComputedStyle(frame).color,
+    height: Math.round(frame.getBoundingClientRect().height * 100) / 100,
+  };
+};
+
+function numberFrames(box: string, sized: string, busy = 0, framed?: string) {
   const marks = document.body.appendChild(document.createElement("div"));
   marks.style.cssText = `position: fixed; left: 0; top: ${NUMBER_TOP}px; display: flex; z-index: 9999`;
   const cells = Array.from({ length: NUMBER_BITS }, () => marks.appendChild(document.createElement("i")));
@@ -250,7 +260,11 @@ function numberFrames(box: string, sized: string, busy = 0) {
     const holder = all(box).at(-1);
     const el = holder?.closest<HTMLElement>(sized);
     if (holder && el && number > 0) {
-      numbered[number] = { opacity: Number(getComputedStyle(el).opacity), wide: holder.checkVisibility({ opacityProperty: true, visibilityProperty: true }) ? widest(holder) : 0 };
+      numbered[number] = {
+        opacity: Number(getComputedStyle(el).opacity),
+        wide: holder.checkVisibility({ opacityProperty: true, visibilityProperty: true }) ? widest(holder) : 0,
+        ...(framed ? { line: lineIn(framed) } : {}),
+      };
     }
   }).observe(pulse);
   const { port1, port2 } = new MessageChannel();

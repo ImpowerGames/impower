@@ -6,8 +6,13 @@ import { join, resolve } from "node:path";
 import { pathToFileURL } from "node:url";
 import { chromium, type Browser, type Page } from "playwright";
 import { afterAll, beforeAll, describe, expect, test } from "vitest";
+import { filmNumbered, type FilmedFrame } from "./harness/numberedFilm";
 import type { BendSample, PictureFile } from "./harness/styleBendPage";
 import { VM_IN_PAGE } from "./harness/vmInPage";
+
+const FULL = 40;
+
+const SMALL = 10;
 
 const drawing = (inside: string) => `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 100 100" width="100" height="100">${inside}</svg>`;
 
@@ -16,6 +21,8 @@ const shape = (name: string, wide: number) =>
 
 const PICTURES: PictureFile[] = [
   { name: "ui_box", data: drawing(shape("speech default", 100) + shape("tall", 40)) },
+  { name: "plate", data: drawing(shape("full default", FULL) + shape("small", SMALL)) },
+  { name: "bunny", data: drawing(`<rect width="100" height="100" fill="#fff"/>`) },
   { name: "iris", data: drawing(`<rect width="100" height="100" fill="#a03050"/>`) },
   { name: "toby", data: drawing(`<rect width="100" height="100" fill="#3050a0"/>`) },
 ];
@@ -122,6 +129,47 @@ scene start
     <speed=0>Over the wall.
 end
 `;
+
+const SWAPPED = (sizes: string, pictures: string, plate = "") => {
+  const story = STORY("0.3", sizes);
+  const defined = story.slice(0, story.indexOf("define morph.box_shape")).replace("  cast {", "  guest {\n    image\n    plate { image }\n  }\n  cast {");
+  return `${defined}define style.guest {
+  position = "absolute"
+  left = 0
+  top = 0
+  width = "100px"
+  height = "100px"
+  background_color = "#ffffff"
+  opacity = 1
+}
+
+define style.plate {
+  position = "absolute"
+  left = 0
+  top = 0
+  width = "100px"
+  height = "100px"
+  image = "plate:shape.full"
+  ${plate}
+}
+
+define animation.gone {
+  keyframes = { { opacity = 0 } }
+  timing {
+    duration = 0.3
+    easing = "linear"
+  }
+}
+
+scene start
+  IRIS:
+    [[show guest bunny]]
+    <speed=0>Follow me.
+  TOBY:
+    ${pictures} Where are you going to now?
+end
+`;
+};
 
 interface Painted {
   name: string;
@@ -334,4 +382,77 @@ describe("in Chromium, a line that still stands at its first step (I-4950)", () 
       expect(frames.at(-1), told(frames)).toMatchObject({ ...IRIS, words: 10 });
     });
   }, 60_000);
+});
+
+const filmedSwap = async (source: string, busy: number, clicks: boolean): Promise<FilmedFrame[]> => {
+  let film: FilmedFrame[] = [];
+  await played(source, async (page) => {
+    const probe = (name: string, ...args: unknown[]): Promise<any> =>
+      page.evaluate(
+        ([name, args]) => (window as unknown as { styleBendProbe: Record<string, (...args: unknown[]) => unknown> }).styleBendProbe[name as string]!(...(args as unknown[])),
+        [name, args] as const,
+      );
+    await page.evaluate((clicks) => {
+      document.body.style.background = "#000";
+      const click = () => (window as unknown as { styleBendProbe: Probe }).styleBendProbe.click();
+      const look = () => {
+        if (document.querySelector("#game-ui .speakername")?.textContent?.includes("TOBY")) {
+          click();
+        } else {
+          requestAnimationFrame(look);
+        }
+      };
+      if (clicks) {
+        requestAnimationFrame(look);
+      }
+    }, clicks);
+    await probe("rest");
+    await probe("numberFrames", ".plate", ".guest", busy, ".frame");
+    film = await filmNumbered(page, await probe("areaOf", 100), () => probe("advance", ".plate", ".guest", 700), () => probe("numbered"));
+  });
+  return film;
+};
+
+const FADE_STEPS = 18;
+
+describe("in Chromium, on screen, a picture changed in one frame inside a fade changes with the rest of its line (I-4942, I-4950)", () => {
+  describe.each([
+    ["on a page that keeps up", 0],
+    ["on a page 25 ms busy after every frame", 25],
+  ])("%s", (_, busy) => {
+    describe.each([
+      ["resizes its box", TALL, 133.33],
+      ["keeps its box's size", "", 44.44],
+    ])("where a line %s", (_, sizes, height) => {
+      test.each([
+        ["and swaps the picture", "[[hide guest with gone]] [[show plate plate:shape.small]]", "", SMALL, false],
+        ["and hides the picture", "[[hide guest with gone]] [[hide plate]]", "", 0, false],
+        ["and its style swaps the picture", "[[hide guest with gone]]", `(@speaker(toby)) { image = "plate:shape.small" }`, SMALL, false],
+        ["and swaps the picture, with one click a frame after it first shows", "[[hide guest with gone]] [[show plate plate:shape.small]]", "", SMALL, true],
+      ])("%s", async (_, pictures, plate, becomes, clicks) => {
+        const film = await filmedSwap(SWAPPED(sizes, pictures, plate), busy, clicks);
+        const seen = film.map(({ page, shown }, i) => `${i}: ${JSON.stringify({ page, shown })}`).join("\n");
+        const [before] = film;
+        const starts = film.findIndex(({ page }) => page.line!.name === "TOBY");
+        expect(starts, seen).toBeGreaterThan(0);
+        expect(film.findIndex(({ page }) => page.line!.colour !== before!.page.line!.colour), seen).toBe(starts);
+        expect(film.findIndex(({ shown }) => Math.abs(shown.wide - before!.shown.wide) > 1), seen).toBe(starts);
+        expect(film.findIndex(({ shown }) => Math.abs(shown.opacity - before!.shown.opacity) > 0.02), seen).toBe(starts);
+        if (sizes) {
+          expect(film.findIndex(({ page }) => page.line!.height !== before!.page.line!.height), seen).toBe(starts);
+        }
+        expect(Math.abs(film[starts]!.shown.wide - becomes), seen).toBeLessThan(1);
+        for (const { shown, page } of film.filter(({ shown }) => shown.opacity > 0.1)) {
+          expect(Math.abs(shown.opacity - page.opacity), seen).toBeLessThan(0.5 / FADE_STEPS);
+          expect(Math.abs(shown.wide - page.wide), seen).toBeLessThan(1);
+        }
+        expect(film.at(-1)!.page, seen).toMatchObject({ opacity: 0, line: { name: "TOBY", height } });
+        if (clicks) {
+          const ends = film.findIndex(({ page }) => page.opacity === 0);
+          expect(ends - starts, seen).toBeLessThan(FADE_STEPS / 3);
+          expect(film.findIndex(({ page }, i) => i >= starts && page.line!.height === height), seen).toBe(sizes ? ends : starts);
+        }
+      }, 60_000);
+    });
+  });
 });
