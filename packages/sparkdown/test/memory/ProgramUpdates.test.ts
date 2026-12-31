@@ -172,6 +172,9 @@ const lanternsWith = (...replacements: readonly Replacement[]): Files =>
     }, LANTERNS),
   );
 
+const nested = (outer: string, inner: string): string =>
+  lines("store dark = true", "scene start", `  ${outer}`, `    ${inner}`, "      Lantern {number}.", "      Lit {number}.", "    end", "  end", "  Done.", "end");
+
 const holdAfter = (story: CorpusStory, line: string): void => {
   for (let runs = 0; runs < 20; runs += 1) {
     if (runText(story) === line) {
@@ -204,8 +207,6 @@ describe("a checkpoint from before a program update", () => {
   });
 
   test("in an edited loop that changed places with the condition inside it goes on with the pass it was in", (context) => {
-    const nested = (outer: string, inner: string) =>
-      lines("store dark = true", "scene start", `  ${outer}`, `    ${inner}`, "      Lantern {number}.", "      Lit {number}.", "    end", "  end", "  Done.", "end");
     const story = memoryStory(nested("for number = 1, 3 do", "if dark then"), context);
     holdAfter(story, "Lantern 2.");
     story.edit(mainFile(nested("if dark then", "for number = 1, 4 do")));
@@ -214,13 +215,19 @@ describe("a checkpoint from before a program update", () => {
   });
 
   test("in an edited loop whose outer loop became a condition goes on with the pass it was in", (context) => {
-    const nested = (outer: string, inner: string) =>
-      lines("store dark = true", "scene start", `  ${outer}`, `    ${inner}`, "      Lantern {number}.", "      Lit {number}.", "    end", "  end", "  Done.", "end");
     const story = memoryStory(nested("for round = 1, 2 do", "for number = 1, 3 do"), context);
     holdAfter(story, "Lantern 2.");
     story.edit(mainFile(nested("if dark then", "for number = 1, 4 do")));
     goBack(story);
     expect(playOn(story).beats).toEqual(["Lit 2.", "Lantern 3.", "Lit 3.", "Done."]);
+  });
+
+  test("in the inner one of two loops that read the same goes on with the pass it was in where the outer one was edited", (context) => {
+    const story = memoryStory(nested("for number = 1, 2 do", "for number = 1, 2 do"), context);
+    holdAfter(story, "Lantern 2.");
+    story.edit(mainFile(nested("for number = 1, 3 do", "for number = 1, 2 do")));
+    goBack(story);
+    expect(runText(story)).toBe("Lit 2.");
   });
 
   test("in a scene whose parameters are other ones begins the scene again, with each parameter bound by its name", (context) => {

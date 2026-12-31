@@ -15,7 +15,7 @@ use alloc::vec::Vec;
 
 use spark_program::{Chunk, ChunkId, ChunkPart, ChunkParts, Instruction, LineStart, Mark, Program};
 
-pub(super) use align::{Print, pairs};
+pub(super) use align::Print;
 
 pub(super) use find::{Arrival, Placed, Placer, raising};
 pub(super) use form::Forms;

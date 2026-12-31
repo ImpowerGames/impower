@@ -413,6 +413,18 @@ mod tests {
         }
     }
 
+    #[test]
+    fn a_long_number_is_read_as_the_double_nearest_to_it() {
+        let numbers = [
+            "134652177032337711395982011889559911",
+            "141818424298712893562787997864719411",
+        ];
+        for number in numbers {
+            let read: Value = serde_json::from_str(number).unwrap();
+            assert_eq!(read.as_f64(), number.parse().ok(), "{number}");
+        }
+    }
+
     fn made() -> (Value, Value) {
         (
             json!({ "op": "createVm" }),

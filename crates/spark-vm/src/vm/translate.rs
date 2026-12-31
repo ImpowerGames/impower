@@ -30,7 +30,7 @@ use super::frame::{Answer, BlockEntry, FrameParts, Frames, LocalSlot};
 use super::land::{blocks_around, depth_at, flow_symbol, row_of, scopes_in, scopes_of_flows};
 use super::output::Left;
 use super::place;
-use super::placement::{Arrival, Form, Forms, Placed, Placer, Print, pairs, raising, same_place};
+use super::placement::{Arrival, Form, Forms, Placed, Placer, Print, raising, same_place};
 use super::thread::Threads;
 use crate::heap::{CellId, Heap, StringId};
 use crate::snapshot::Placement;
@@ -192,39 +192,36 @@ impl<'program> Crossing<'program> {
 
     /// For each of `blocks`, the place in `blocks_were` of the block it was, or `None` for one that is new. A loop was a loop, and any other block was none.
     ///
-    /// A block whose statement reads the same is found by that. An edited one is the block that was as far out, where as many are around as were. Those that are left are paired in their order, loops only where as many loops are around as were: where an edit also put a loop around the others or took one away, nothing says which of them an edited loop was, and it counts as new.
+    /// A block is one that reads the same: the one that was as far out where as many blocks are around as were, else the one with the same number among the loops, or among the others, where as many of those are, and else the outermost. An edited one is the block that was as far out, where as many are around as were. Those that are left are paired in their order, loops only where as many loops are around as were: where an edit also put a loop around the others or took one away, nothing says which of them an edited loop was, and it counts as new.
     fn same_blocks(&self, blocks: &[BlockEntry], blocks_were: &[BlockEntry]) -> Vec<Option<usize>> {
         let mut same = vec![None; blocks.len()];
+        let is_as_deep = blocks.len() == blocks_were.len();
         for loops in [true, false] {
-            let now = places_of(self.to, blocks, loops);
-            let were = places_of(self.from, blocks_were, loops);
-            let [sources, sources_were] = [&now, &were].map(|places| {
-                let sources = places.iter().map(|(_, source)| *source);
-                sources.collect::<Vec<Print>>()
-            });
-            let mut left: Vec<Option<usize>> = were.iter().map(|(place, _)| Some(*place)).collect();
-            let paired = pairs(&sources, &sources_were).into_iter();
-            for ((place, source), was) in now.iter().zip(paired) {
-                let was = was.filter(|was| sources_were.get(*was) == Some(source));
-                let was = was.and_then(|was| left.get_mut(was)).and_then(Option::take);
-                set(&mut same, *place, was);
-            }
-            if blocks.len() == blocks_were.len() {
-                for (place, _) in &now {
-                    let mut left = left.iter_mut();
-                    let as_far_out = left.find(|was| **was == Some(*place));
-                    if same.get(*place) == Some(&None) {
-                        set(&mut same, *place, as_far_out.and_then(Option::take));
+            let mut now = places_of(self.to, blocks, loops);
+            let mut were = places_of(self.from, blocks_were, loops);
+            let is_whole = now.len() == were.len();
+            let mut pair = |is_it: fn(Around, Around) -> bool| {
+                now.retain(|block| {
+                    let found = were.iter().position(|was| is_it(*block, *was));
+                    let was = found.map(|found| were.remove(found).place);
+                    if let Some(same) = same.get_mut(block.place).filter(|_| was.is_some()) {
+                        *same = was;
                     }
-                }
+                    was.is_none()
+                });
+            };
+            if is_as_deep {
+                pair(|block, was| block.source == was.source && block.place == was.place);
             }
-            if !loops || now.len() == were.len() {
-                let mut left = left.into_iter().flatten();
-                for (place, _) in &now {
-                    if same.get(*place) == Some(&None) {
-                        set(&mut same, *place, left.next());
-                    }
-                }
+            if is_whole {
+                pair(|block, was| block.source == was.source && block.number == was.number);
+            }
+            pair(|block, was| block.source == was.source);
+            if is_as_deep {
+                pair(|block, was| block.place == was.place);
+            }
+            if !loops || is_whole {
+                pair(|_, _| true);
             }
         }
         same
@@ -902,25 +899,34 @@ impl Crossing<'_> {
     }
 }
 
-/// Puts `value` at `place` of `list`, where it has that place.
-fn set<T>(list: &mut [T], place: usize, value: T) {
-    if let Some(held) = list.get_mut(place) {
-        *held = value;
-    }
+/// One of the blocks around a place.
+#[derive(Clone, Copy, Debug)]
+struct Around {
+    /// Its place among them, from the outermost.
+    place: usize,
+    /// Its place among those of them that are loops, or among those that are none.
+    number: usize,
+    /// The source of its statement, by which it is found again among those around another place.
+    source: Print,
 }
 
-/// The place and the source of the statement of each of `blocks` that is a loop, or of each that is none, by which it is found again among those around another place.
-fn places_of(program: &Program, blocks: &[BlockEntry], loops: bool) -> Vec<(usize, Print)> {
+/// Each of `blocks` that is a loop, or each that is none.
+fn places_of(program: &Program, blocks: &[BlockEntry], loops: bool) -> Vec<Around> {
     let blocks = blocks.iter().enumerate().filter(|(_, entered)| {
         let row = row_of(program, **entered);
         row.is_some_and(|row| row.form.is_loop()) == loops
     });
-    let sources = blocks.map(|(place, entered)| {
+    let around = blocks.enumerate().map(|(number, (place, entered))| {
         let chunks = program.sequence(entered.sequence).map(Sequence::chunks);
         let chunk = chunks.and_then(|chunks| chunks.get(entered.entry));
-        (place, chunk.map_or([0; 2], |chunk| chunk.fingerprint()))
+        let source = chunk.map_or([0; 2], |chunk| chunk.fingerprint());
+        Around {
+            place,
+            number,
+            source,
+        }
     });
-    sources.collect()
+    around.collect()
 }
 
 /// The scene and the branch that give a frame which stands in the body `sequence` a scope each, the scene first.
@@ -988,7 +994,7 @@ mod tests {
     use spark_corpus::{
         Body, BodyKind, ChoiceMark, Code, Function, Packed, Scene, Statement, Write,
     };
-    use spark_program::{CaptureForm, LeaveTo};
+    use spark_program::{CaptureForm, IntrinsicOp, LeaveTo};
 
     use crate::fixture::{Silent, run, vm};
     use crate::snapshot::{Placement, RestoreError, SnapshotKind};
@@ -1060,18 +1066,27 @@ mod tests {
         }
     }
 
-    /// A story of blocks inside one another, the outermost first, whose innermost body shows a line and then the variable `a`, and a line after them. Each block is a loop of the name of a variable that it gives the number, or a condition where the name is empty.
+    /// A story of blocks inside one another, the outermost first, whose innermost body shows a line and then the variable `a`, and a line after them. Each block is a loop of the name of a variable and a number, or a condition where the name is empty. A loop adds its number to `n` and gives the variable what that comes to.
     fn nested(blocks: &[(&str, i32)]) -> Packed {
-        let names = ["__forIdx$", "a", "b"].map(|name| [Code::str(name), Code::Pop]);
+        let names = ["__forIdx$", "a", "b", "n"].map(|name| [Code::str(name), Code::Pop]);
         let names = Statement::new(names.as_flattened());
         let show = [Code::get("a"), Code::Out, Code::Newline];
         let mut inside = vec![line("One."), Statement::new(&show)];
-        for (name, value) in blocks.iter().rev() {
-            let give = |name: &str| [Code::Int(*value), Code::local(name)];
+        for (name, number) in blocks.iter().rev() {
             let (kind, begin) = if name.is_empty() {
-                (BodyKind::Plain, vec![Code::Int(*value), Code::Pop])
+                (BodyKind::Plain, vec![Code::Int(*number), Code::Pop])
             } else {
-                (BodyKind::Loop, [give("__forIdx$"), give(name)].concat())
+                let begin = [
+                    Code::get("n"),
+                    Code::Int(*number),
+                    Code::Intrinsic(IntrinsicOp::Add),
+                    Code::global("n"),
+                    Code::get("n"),
+                    Code::local("__forIdx$"),
+                    Code::get("n"),
+                    Code::local(name),
+                ];
+                (BodyKind::Loop, begin.to_vec())
             };
             let resume = u32::try_from(begin.len()).unwrap() + 2;
             let around = [Code::EnterBlock(0), Code::EndScope];
@@ -1082,6 +1097,7 @@ mod tests {
         }
         let mut story = Packed::new();
         story.scene(&[vec![names], inside, vec![line("After.")]].concat());
+        story.declare(Statement::new(&[Code::Int(0), Code::global("n")]));
         story
     }
 
@@ -1093,9 +1109,13 @@ mod tests {
         let cases = [
             (vec![one, condition], vec![condition, two], "1"),
             (vec![condition, one], vec![two, condition], "1"),
-            (vec![other, one], vec![condition, two], "1"),
+            (vec![other, one], vec![condition, two], "8"),
             (vec![one, other], vec![other, two], "1"),
             (vec![one, other], vec![condition, one], "1"),
+            (vec![one, one], vec![two, one], "2"),
+            (vec![one, one], vec![one, two], "2"),
+            (vec![one, one, condition], vec![two, condition, one], "2"),
+            (vec![one, one], vec![condition, one], "2"),
             (vec![condition, one], vec![other, two], "After."),
             (
                 vec![other, one, condition],
@@ -1114,7 +1134,7 @@ mod tests {
             let exact = vm.restore(snapshot, Placement::Exact);
             vm.restore(snapshot, Placement::Translated).unwrap();
 
-            assert_eq!(exact.is_ok(), goes_on_with == "1", "{was:?} {now:?}");
+            assert_eq!(exact.is_ok(), goes_on_with != "After.", "{was:?} {now:?}");
             assert_eq!(shown(&mut vm), text(goes_on_with), "{was:?} {now:?}");
         }
     }
