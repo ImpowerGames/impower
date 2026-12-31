@@ -514,6 +514,48 @@ describe("in Chromium, on screen, an element still fading away that a line that 
   }, 60_000);
 });
 
+describe("in Chromium, on screen, an element shown again with `over` while it is still fading away rises from the opacity it has and stays there (I-5021)", () => {
+  describe.each([
+    ["on a page that keeps up", 0],
+    ["on a page 25 ms busy after every frame", 25],
+  ])("%s", (_, busy) => {
+    test.each([
+      ["after a plain hide, by a show at once (I-5015)", "[[hide guest]]", "[[show guest over 0.3s]]"],
+      ["after a plain hide, by a show 8 ms later (I-5015)", "[[hide guest]]", "[[show guest after 0.008s over 0.3s]]"],
+      ["after a hide with `over`, by a show 8 ms later (I-5017)", "[[hide guest over 1.2s]]", "[[show guest after 0.008s over 0.3s]]"],
+      ["after a plain hide, by a show 100 ms later (I-5018)", "[[hide guest]]", "[[show guest after 0.1s over 0.3s]]"],
+      ["after a hide with `over`, by a show 100 ms later (I-5017)", "[[hide guest over 1.2s]]", "[[show guest after 0.1s over 0.3s]]"],
+    ])("%s", async (_, hide, show) => {
+      const film = await filmedSwap(SWAPPED(TALL, show, "", `IRIS:\n    ${hide}\n    <speed=0>Over there.`, FADING_LOOK.replace("600ms", "1200ms")), busy, false, 150);
+      const seen = film.map(({ number, page, shown }, i) => `${i} (${number}): ${JSON.stringify({ page, shown })}`).join("\n");
+      const starts = film.findIndex(({ page }) => page.line!.name === "TOBY");
+      expect(starts, seen).toBeGreaterThan(0);
+      const line = film.slice(starts);
+      const lowest = Math.min(...line.map(({ page }) => page.opacity));
+      const turn = line.findIndex(({ page }) => page.opacity === lowest);
+      const fading = line.slice(0, turn);
+      const rising = line.slice(turn);
+      fading.forEach(({ shown, page }, i) => {
+        expect(shown.opacity, seen).toBeGreaterThan(0.2);
+        expect(shown.opacity, seen).toBeLessThanOrEqual((fading[i - 1] ?? film[starts - 1]!).shown.opacity + 0.005);
+        expect(page.opacity, seen).toBeLessThanOrEqual((fading[i - 1] ?? film[starts - 1]!).page.opacity);
+      });
+      expect(lowest, seen).toBeGreaterThan(0.2);
+      expect(lowest, seen).toBeLessThan(0.95);
+      rising.forEach(({ shown, page }, i) => {
+        const before = rising[Math.max(0, i - 1)]!.shown.opacity;
+        expect(shown.opacity, seen).toBeGreaterThanOrEqual(before - 0.005);
+        expect(shown.opacity - before, seen).toBeLessThan(0.3);
+        if (i > 0) {
+          expect(Math.abs(shown.opacity - page.opacity), seen).toBeLessThan(0.5 / FADE_STEPS);
+        }
+      });
+      expect(rising.filter(({ shown }) => shown.opacity === 1).length, seen).toBeGreaterThan(3);
+      expect(rising.at(-1)!.shown.opacity, seen).toBe(1);
+    }, 60_000);
+  });
+});
+
 describe("in Chromium, on screen, a picture changed inside an element still fading away that its line shows again later is the new one from the frame the element turns round (I-5016)", () => {
   test.each([
     ["on a page that keeps up, 8 ms later", 0, 0.008],

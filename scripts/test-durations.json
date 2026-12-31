@@ -713,6 +713,7 @@
     "test/ui/pictureLoaderDecode2631.test.ts": 1.6,
     "test/ui/pictureShadows2811.test.ts": 28,
     "test/ui/playedBeatReveal2257.test.ts": 1.7,
+    "test/ui/pointerChangesInStep5000.test.ts": 62,
     "test/ui/poolHolders2813.test.ts": 1.9,
     "test/ui/presencePlayer2733.test.ts": 25.1,
     "test/ui/presenceStyles2733.test.ts": 7.2,
