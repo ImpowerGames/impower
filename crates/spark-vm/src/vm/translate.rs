@@ -173,11 +173,61 @@ impl<'program> Crossing<'program> {
         self.keeps_loops(position, now).then_some(now)
     }
 
-    /// Whether every loop around `now` goes on with what a frame holds that stood at `was`: with the variables of the loop around that place which is as far out.
+    /// Whether every loop around `now` goes on with what a frame holds that stood at `was`: with the variables of the loop that it was, which are in the scopes that [`Crossing::rearrange`] gives it. A loop that reads none needs none.
     fn keeps_loops(&self, was: Position, now: Position) -> bool {
-        let mut made = loops_around(self.from, was.sequence()).into_iter();
-        let mut loops = loops_around(self.to, now.sequence()).into_iter();
-        loops.all(|reads| reads.is_subset(&made.next().unwrap_or_default()))
+        let blocks = blocks_around(self.to, now.sequence());
+        let blocks_were = blocks_around(self.from, was.sequence());
+        let same = self.same_blocks(&blocks, &blocks_were);
+        let mut around = blocks.iter().zip(same);
+        around.all(|(entered, was)| {
+            let reads = loop_variables(self.to, entered.sequence, entered.entry);
+            let was = was.and_then(|was| blocks_were.get(was));
+            let goes_on = was.is_some_and(|was| {
+                reads.is_subset(&loop_variables(self.from, was.sequence, was.entry))
+                    && scopes_in(self.to, *entered) == scopes_in(self.from, *was)
+            });
+            reads.is_empty() || goes_on
+        })
+    }
+
+    /// For each of `blocks`, the place in `blocks_were` of the block it was, or `None` for one that is new. A loop was a loop, and any other block was none.
+    ///
+    /// A block whose statement reads the same is found by that. An edited one is the block that was as far out, where as many are around as were. Those that are left are paired in their order, loops only where as many loops are around as were: where an edit also put a loop around the others or took one away, nothing says which of them an edited loop was, and it counts as new.
+    fn same_blocks(&self, blocks: &[BlockEntry], blocks_were: &[BlockEntry]) -> Vec<Option<usize>> {
+        let mut same = vec![None; blocks.len()];
+        for loops in [true, false] {
+            let now = places_of(self.to, blocks, loops);
+            let were = places_of(self.from, blocks_were, loops);
+            let [sources, sources_were] = [&now, &were].map(|places| {
+                let sources = places.iter().map(|(_, source)| *source);
+                sources.collect::<Vec<Print>>()
+            });
+            let mut left: Vec<Option<usize>> = were.iter().map(|(place, _)| Some(*place)).collect();
+            let paired = pairs(&sources, &sources_were).into_iter();
+            for ((place, source), was) in now.iter().zip(paired) {
+                let was = was.filter(|was| sources_were.get(*was) == Some(source));
+                let was = was.and_then(|was| left.get_mut(was)).and_then(Option::take);
+                set(&mut same, *place, was);
+            }
+            if blocks.len() == blocks_were.len() {
+                for (place, _) in &now {
+                    let mut left = left.iter_mut();
+                    let as_far_out = left.find(|was| **was == Some(*place));
+                    if same.get(*place) == Some(&None) {
+                        set(&mut same, *place, as_far_out.and_then(Option::take));
+                    }
+                }
+            }
+            if !loops || now.len() == were.len() {
+                let mut left = left.into_iter().flatten();
+                for (place, _) in &now {
+                    if same.get(*place) == Some(&None) {
+                        set(&mut same, *place, left.next());
+                    }
+                }
+            }
+        }
+        same
     }
 
     /// Whether the statement at `now` goes on with what a frame holds that was inside the statement at `was`. A loop does not whose variables the frame has not got, unless the frame is at the statement's start or its end.
@@ -243,16 +293,6 @@ impl<'program> Crossing<'program> {
 
 /// What the compiler begins the name of a variable with that a `for` loop declares once, where it begins, and reads at each pass.
 const LOOP_VARIABLE: &[u8] = b"__for";
-
-/// The loops that a frame which stands in the body `sequence` is inside, the outermost first, each as the names of the variables that the compiler made up to run it.
-fn loops_around(program: &Program, sequence: SequenceId) -> Vec<BTreeSet<&[u8]>> {
-    let blocks = blocks_around(program, sequence).into_iter();
-    let loops = blocks.filter_map(|entered| {
-        row_of(program, entered).filter(|row| row.form.is_loop())?;
-        Some(loop_variables(program, entered.sequence, entered.entry))
-    });
-    loops.collect()
-}
 
 /// The names of the variables that the compiler made up for the statement at `entry` of the body `sequence` to run as a loop by, which is none for any other statement.
 fn loop_variables(program: &Program, sequence: SequenceId, entry: usize) -> BTreeSet<&[u8]> {
@@ -849,10 +889,7 @@ impl Crossing<'_> {
             held.by_ref().take(count).collect()
         });
         let mut of_blocks: Vec<Vec<Vec<LocalSlot>>> = of_blocks.collect();
-        let same = pairs(
-            &sources_of(self.to, blocks),
-            &sources_of(self.from, &blocks_were),
-        );
+        let same = self.same_blocks(blocks, &blocks_were);
         for (entered, was) in blocks.iter().zip(same) {
             let own = was.and_then(|was| of_blocks.get_mut(was)).map(mem::take);
             let mut own = own.unwrap_or_default();
@@ -865,14 +902,25 @@ impl Crossing<'_> {
     }
 }
 
-/// The source of the statement of each of `blocks`, by which it is found again among those around another place.
-fn sources_of(program: &Program, blocks: &[BlockEntry]) -> Vec<Print> {
-    let source = |entered: &BlockEntry| {
+/// Puts `value` at `place` of `list`, where it has that place.
+fn set<T>(list: &mut [T], place: usize, value: T) {
+    if let Some(held) = list.get_mut(place) {
+        *held = value;
+    }
+}
+
+/// The place and the source of the statement of each of `blocks` that is a loop, or of each that is none, by which it is found again among those around another place.
+fn places_of(program: &Program, blocks: &[BlockEntry], loops: bool) -> Vec<(usize, Print)> {
+    let blocks = blocks.iter().enumerate().filter(|(_, entered)| {
+        let row = row_of(program, **entered);
+        row.is_some_and(|row| row.form.is_loop()) == loops
+    });
+    let sources = blocks.map(|(place, entered)| {
         let chunks = program.sequence(entered.sequence).map(Sequence::chunks);
         let chunk = chunks.and_then(|chunks| chunks.get(entered.entry));
-        chunk.map_or([0; 2], |chunk| chunk.fingerprint())
-    };
-    blocks.iter().map(source).collect()
+        (place, chunk.map_or([0; 2], |chunk| chunk.fingerprint()))
+    });
+    sources.collect()
 }
 
 /// The scene and the branch that give a frame which stands in the body `sequence` a scope each, the scene first.
@@ -1009,6 +1057,65 @@ mod tests {
             let is_kept = goes_on_with == "Two.";
             assert_eq!(exact, if is_kept { Ok(()) } else { refused });
             assert_eq!(shown(&mut vm), text(goes_on_with));
+        }
+    }
+
+    /// A story of blocks inside one another, the outermost first, whose innermost body shows a line and then the variable `a`, and a line after them. Each block is a loop of the name of a variable that it gives the number, or a condition where the name is empty.
+    fn nested(blocks: &[(&str, i32)]) -> Packed {
+        let names = ["__forIdx$", "a", "b"].map(|name| [Code::str(name), Code::Pop]);
+        let names = Statement::new(names.as_flattened());
+        let show = [Code::get("a"), Code::Out, Code::Newline];
+        let mut inside = vec![line("One."), Statement::new(&show)];
+        for (name, value) in blocks.iter().rev() {
+            let give = |name: &str| [Code::Int(*value), Code::local(name)];
+            let (kind, begin) = if name.is_empty() {
+                (BodyKind::Plain, vec![Code::Int(*value), Code::Pop])
+            } else {
+                (BodyKind::Loop, [give("__forIdx$"), give(name)].concat())
+            };
+            let resume = u32::try_from(begin.len()).unwrap() + 2;
+            let around = [Code::EnterBlock(0), Code::EndScope];
+            let code = [vec![Code::BeginScope], begin, around.to_vec()].concat();
+            let mut body = Body::new(kind, &[], resume).of(&inside);
+            body.scopes = 1;
+            inside = vec![Statement::new(&code).block(body)];
+        }
+        let mut story = Packed::new();
+        story.scene(&[vec![names], inside, vec![line("After.")]].concat());
+        story
+    }
+
+    #[test]
+    fn an_edited_loop_goes_on_with_the_variables_of_the_loop_it_was_and_not_where_that_is_unknown()
+    {
+        let [condition, one, two] = [("", 0), ("a", 1), ("a", 2)];
+        let other = ("b", 7);
+        let cases = [
+            (vec![one, condition], vec![condition, two], "1"),
+            (vec![condition, one], vec![two, condition], "1"),
+            (vec![other, one], vec![condition, two], "1"),
+            (vec![one, other], vec![other, two], "1"),
+            (vec![one, other], vec![condition, one], "1"),
+            (vec![condition, one], vec![other, two], "After."),
+            (
+                vec![other, one, condition],
+                vec![condition, condition, two],
+                "After.",
+            ),
+        ];
+        for (was, now, goes_on_with) in cases {
+            let mut vm = vm(&nested(&was));
+            assert_eq!(shown(&mut vm), text("One."));
+            let snapshot = vm.capture(SnapshotKind::Keyframe);
+
+            let before = Arc::clone(vm.program());
+            vm.set_program(&nested(&now).pack()).unwrap();
+            assert!(vm.program().continues(&before));
+            let exact = vm.restore(snapshot, Placement::Exact);
+            vm.restore(snapshot, Placement::Translated).unwrap();
+
+            assert_eq!(exact.is_ok(), goes_on_with == "1", "{was:?} {now:?}");
+            assert_eq!(shown(&mut vm), text(goes_on_with), "{was:?} {now:?}");
         }
     }
 

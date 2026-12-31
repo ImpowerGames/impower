@@ -7,6 +7,8 @@ in-a-scene-that-one-edit-deletes-and-the-next-gives-back-has-it-b9248787
 in-a-scene-that-was-renamed-goes-on-in-the-scene-that-has-its-lines-now
 in-a-scene-whose-parameters-are-other-ones-begins-the-scene-aga-674ea087
 in-a-tunnel-whose-parameters-are-other-ones-goes-on-after-the-s-fcb844f4
+in-an-edited-loop-that-changed-places-with-the-condition-inside-03dbadc2
+in-an-edited-loop-whose-outer-loop-became-a-condition-goes-on-w-b56c8ff0
 keeps-the-history-and-a-checkpoint-taken-before-it-restores-exa-a73ef5f8
 leaves-a-checkpoint-in-a-flow-it-deleted-unplaced-naming-the-flow
 leaves-a-checkpoint-whose-statement-was-emitted-again-to-be-tra-8329fce4

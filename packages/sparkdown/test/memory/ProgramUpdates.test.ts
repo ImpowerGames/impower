@@ -203,6 +203,26 @@ describe("a checkpoint from before a program update", () => {
     expect([runText(story), runText(story)]).toEqual(["A lantern.", "Lit 3."]);
   });
 
+  test("in an edited loop that changed places with the condition inside it goes on with the pass it was in", (context) => {
+    const nested = (outer: string, inner: string) =>
+      lines("store dark = true", "scene start", `  ${outer}`, `    ${inner}`, "      Lantern {number}.", "      Lit {number}.", "    end", "  end", "  Done.", "end");
+    const story = memoryStory(nested("for number = 1, 3 do", "if dark then"), context);
+    holdAfter(story, "Lantern 2.");
+    story.edit(mainFile(nested("if dark then", "for number = 1, 4 do")));
+    goBack(story);
+    expect(playOn(story).beats).toEqual(["Lit 2.", "Lantern 3.", "Lit 3.", "Done."]);
+  });
+
+  test("in an edited loop whose outer loop became a condition goes on with the pass it was in", (context) => {
+    const nested = (outer: string, inner: string) =>
+      lines("store dark = true", "scene start", `  ${outer}`, `    ${inner}`, "      Lantern {number}.", "      Lit {number}.", "    end", "  end", "  Done.", "end");
+    const story = memoryStory(nested("for round = 1, 2 do", "for number = 1, 3 do"), context);
+    holdAfter(story, "Lantern 2.");
+    story.edit(mainFile(nested("if dark then", "for number = 1, 4 do")));
+    goBack(story);
+    expect(playOn(story).beats).toEqual(["Lit 2.", "Lantern 3.", "Lit 3.", "Done."]);
+  });
+
   test("in a scene whose parameters are other ones begins the scene again, with each parameter bound by its name", (context) => {
     const story = memoryStory(LANTERNS, context);
     holdAfter(story, "The hall is cold.");
