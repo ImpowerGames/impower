@@ -19,7 +19,7 @@ describe("reactive components (C1)", () => {
       `component greeting(who) {
   text "Hi {who}"
 }
-layout main {
+replace layout main {
   greeting("World")
 }
 `,
@@ -35,7 +35,7 @@ layout main {
       `component stat_row(label, value) {
   text "{label}: {value}"
 }
-layout main {
+replace layout main {
   stat_row("HP", 100)
 }
 `,
@@ -48,13 +48,13 @@ layout main {
 
   test("default slot projects the caller's children", async () => {
     const h = createHarness(
-      `component card(title) {
+      `replace component card(title) {
   box {
     text "{title}"
     slot
   }
 }
-layout main {
+replace layout main {
   card("Inventory") {
     text "body content"
   }
@@ -78,7 +78,7 @@ layout main {
     slot footer
   }
 }
-layout main {
+replace layout main {
   panel {
     text "main body"
     fill footer {
@@ -103,10 +103,10 @@ layout main {
 function inc()
   score = score + 1
 end
-component badge(n) {
+replace component badge(n) {
   text "score: {n}"
 }
-layout main {
+replace layout main {
   badge(score)
 }
 `,
@@ -131,7 +131,7 @@ layout main {
 component row_item(x) {
   text "item: {x}"
 }
-layout main {
+replace layout main {
   for it in items do
     row_item(it)
   end
@@ -151,10 +151,10 @@ layout main {
 function inc()
   score = score + 1
 end
-component card(title) {
+replace component card(title) {
   text "{title}"
 }
-layout main {
+replace layout main {
   card("Score is {score}")
 }
 `,

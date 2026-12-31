@@ -45,7 +45,7 @@ define character.echo_child {
 define synth.calculated {
   pitch = { frequency = 440 * 2 }
 }
-define synth {
+override synth {
   volume = 0.42
 }
 `;
@@ -119,7 +119,7 @@ it("keeps a nested synth in the program that owns the held dialogue", async () =
   const held = { file: story, line: 1 };
   const player = await createPlayerHarness({
     files: [
-      { uri: story, text: "scene harbor\n  The harbor is quiet.\nend\ndefine synth {\n  pitch = { frequency = 777 }\n}\n" },
+      { uri: story, text: "scene harbor\n  The harbor is quiet.\nend\noverride synth {\n  pitch = { frequency = 777 }\n}\n" },
       { uri: nested, text: "define synth.bell {\n  volume = 0.7\n}\nscene start\n  The bell rings.\nend\n" },
     ],
     startFrom: held,
@@ -322,7 +322,7 @@ it("withholds the fallback of a direct synth whose authored default is malformed
   const script = `scene start
   The bell sounds.
 end
-define synth {
+override synth {
   pitch = { frequency : 660 }
 }
 define synth.bell {

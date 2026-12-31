@@ -81,7 +81,7 @@ describe("needsInput (I-3591)", () => {
 
   test("no sparkdown rule judged to need a character matches at the end of a line", () => {
     const parser = createSparkdownParser();
-    const lines = ["\n", "  x = 1\n", "}\n", "define style.card {\n", "  -- note\n", "Hello there.\n", "@ MIA\n", "scene start\n"];
+    const lines = ["\n", "  x = 1\n", "}\n", "override style.card {\n", "  -- note\n", "Hello there.\n", "@ MIA\n", "scene start\n"];
     const matchers = new Set<RegExpMatcher>();
     const grammar = parser.grammar as unknown as { repositories: Map<unknown, { map: Map<string, unknown> }> };
     for (const repository of grammar.repositories.values()) {

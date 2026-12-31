@@ -4,6 +4,7 @@ import { parseMorphRecipe } from "../../src/morph/recipe";
 import { createMorphHost, inlineMorphSource } from "../../src/morph/hosts";
 import { MorphBakeService } from "../../src/morph/service";
 import { blinkScript, portrait } from "./fixtures";
+import { bakedDiagnostics } from "./bakedDiagnostics";
 
 const URI = "file:///main.sd";
 
@@ -113,8 +114,8 @@ describe("morph channel", () => {
     const handle = await host.resolve(ref);
     expect(handle.artifact.key).toBe(ref.key);
     expect(handle.artifact.status).toBe("live");
-    expect(handle.artifact.diagnostics.filter((d) => d.severity === "error")).toEqual([]);
-    expect(handle.artifact.diagnostics.every((d) => d.uri === "file:///bunny.svg")).toBe(true);
+    expect(bakedDiagnostics(handle.artifact).filter((d) => d.severity === "error")).toEqual([]);
+    expect(bakedDiagnostics(handle.artifact).every((d) => d.uri === "file:///bunny.svg")).toBe(true);
     handle.release();
   });
 });

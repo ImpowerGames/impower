@@ -1,4 +1,4 @@
-define animation.pulse {
+override animation.pulse {
   target = layer.self
   keyframes {
     (from) { opacity = "0.4" }

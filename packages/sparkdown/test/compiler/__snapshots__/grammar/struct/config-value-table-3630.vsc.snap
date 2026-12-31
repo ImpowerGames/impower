@@ -1,4 +1,4 @@
-text.source.sparkdown [0..265]
+text.source.sparkdown [0..267]
  ├─ meta.function.luau [0..29]
  │   ├─ keyword.control.define.luau [0..6]: "define"
  │   ├─ punctuation.whitespace.optional.sd [6..7]: " "
@@ -94,75 +94,75 @@ text.source.sparkdown [0..265]
  │   └─ meta.embedded.block.luau [159..160]
  │       └─ punctuation.definition.template-expression.end.sd [159..160]: "}"
  ├─ Newline [160..161]: "\n"
- ├─ meta.function.luau [161..180]
- │   ├─ keyword.control.define.luau [161..167]: "define"
- │   ├─ punctuation.whitespace.optional.sd [167..168]: " "
- │   ├─ entity.name.type.define.kind.luau [168..173]: "style"
- │   ├─ meta.template.expression.accessor.sd [173..174]: "."
- │   ├─ entity.name.type.define.luau [174..178]: "list"
- │   ├─ punctuation.whitespace.extra.sd [178..179]: " "
- │   └─ meta.embedded.block.luau [179..180]
- │       └─ punctuation.definition.template-expression.begin.sd [179..180]: "{"
- ├─ Newline [180..181]: "\n"
- ├─ meta.function.luau [181..207]
- │   └─ meta.embedded.block.luau [181..207]
- │       ├─ punctuation.whitespace.optional.sd [181..183]: "  "
- │       ├─ variable.other.readwrite.luau [183..190]: "margins"
- │       ├─ punctuation.whitespace.optional.sd [190..191]: " "
- │       ├─ punctuation.definition.template-expression.begin.sd [191..192]: "{"
- │       ├─ punctuation.whitespace.extra.sd [192..193]: " "
- │       ├─ string.quoted.double.luau [193..198]
- │       │   ├─ punctuation.definition.string.double.begin.sd [193..194]: "\""
- │       │   ├─ constant.numeric.amount.sd [194..195]: "4"
- │       │   ├─ constant.numeric.unit.sd [195..197]: "px"
- │       │   └─ punctuation.definition.string.double.end.sd [197..198]: "\""
- │       ├─ keyword.operator.comma.luau [198..199]: ","
- │       ├─ punctuation.whitespace.optional.sd [199..200]: " "
- │       ├─ string.quoted.double.luau [200..205]
- │       │   ├─ punctuation.definition.string.double.begin.sd [200..201]: "\""
- │       │   ├─ constant.numeric.amount.sd [201..202]: "8"
- │       │   ├─ constant.numeric.unit.sd [202..204]: "px"
- │       │   └─ punctuation.definition.string.double.end.sd [204..205]: "\""
- │       ├─ punctuation.whitespace.extra.sd [205..206]: " "
- │       └─ punctuation.definition.template-expression.end.sd [206..207]: "}"
- ├─ Newline [207..208]: "\n"
- ├─ meta.function.luau [208..209]
- │   └─ meta.embedded.block.luau [208..209]
+ ├─ meta.function.luau [161..182]
+ │   ├─ keyword.control.amend.luau [161..169]: "override"
+ │   ├─ punctuation.whitespace.optional.sd [169..170]: " "
+ │   ├─ entity.name.type.define.kind.luau [170..175]: "style"
+ │   ├─ meta.template.expression.accessor.sd [175..176]: "."
+ │   ├─ entity.name.type.define.luau [176..180]: "list"
+ │   ├─ punctuation.whitespace.extra.sd [180..181]: " "
+ │   └─ meta.embedded.block.luau [181..182]
+ │       └─ punctuation.definition.template-expression.begin.sd [181..182]: "{"
+ ├─ Newline [182..183]: "\n"
+ ├─ meta.function.luau [183..209]
+ │   └─ meta.embedded.block.luau [183..209]
+ │       ├─ punctuation.whitespace.optional.sd [183..185]: "  "
+ │       ├─ variable.other.readwrite.luau [185..192]: "margins"
+ │       ├─ punctuation.whitespace.optional.sd [192..193]: " "
+ │       ├─ punctuation.definition.template-expression.begin.sd [193..194]: "{"
+ │       ├─ punctuation.whitespace.extra.sd [194..195]: " "
+ │       ├─ string.quoted.double.luau [195..200]
+ │       │   ├─ punctuation.definition.string.double.begin.sd [195..196]: "\""
+ │       │   ├─ constant.numeric.amount.sd [196..197]: "4"
+ │       │   ├─ constant.numeric.unit.sd [197..199]: "px"
+ │       │   └─ punctuation.definition.string.double.end.sd [199..200]: "\""
+ │       ├─ keyword.operator.comma.luau [200..201]: ","
+ │       ├─ punctuation.whitespace.optional.sd [201..202]: " "
+ │       ├─ string.quoted.double.luau [202..207]
+ │       │   ├─ punctuation.definition.string.double.begin.sd [202..203]: "\""
+ │       │   ├─ constant.numeric.amount.sd [203..204]: "8"
+ │       │   ├─ constant.numeric.unit.sd [204..206]: "px"
+ │       │   └─ punctuation.definition.string.double.end.sd [206..207]: "\""
+ │       ├─ punctuation.whitespace.extra.sd [207..208]: " "
  │       └─ punctuation.definition.template-expression.end.sd [208..209]: "}"
  ├─ Newline [209..210]: "\n"
- ├─ meta.function.luau [210..233]
- │   ├─ keyword.control.define.luau [210..216]: "define"
- │   ├─ punctuation.whitespace.optional.sd [216..217]: " "
- │   ├─ entity.name.type.define.kind.luau [217..226]: "character"
- │   ├─ meta.template.expression.accessor.sd [226..227]: "."
- │   ├─ entity.name.type.define.luau [227..231]: "hero"
- │   ├─ punctuation.whitespace.extra.sd [231..232]: " "
- │   └─ meta.embedded.block.luau [232..233]
- │       └─ punctuation.definition.template-expression.begin.sd [232..233]: "{"
- ├─ Newline [233..234]: "\n"
- ├─ meta.function.luau [234..262]
- │   └─ meta.embedded.block.luau [234..262]
- │       ├─ punctuation.whitespace.optional.sd [234..236]: "  "
- │       ├─ variable.other.readwrite.luau [236..241]: "stats"
- │       ├─ punctuation.whitespace.optional.sd [241..242]: " "
- │       ├─ keyword.operator.assignment.luau [242..243]: "="
+ ├─ meta.function.luau [210..211]
+ │   └─ meta.embedded.block.luau [210..211]
+ │       └─ punctuation.definition.template-expression.end.sd [210..211]: "}"
+ ├─ Newline [211..212]: "\n"
+ ├─ meta.function.luau [212..235]
+ │   ├─ keyword.control.define.luau [212..218]: "define"
+ │   ├─ punctuation.whitespace.optional.sd [218..219]: " "
+ │   ├─ entity.name.type.define.kind.luau [219..228]: "character"
+ │   ├─ meta.template.expression.accessor.sd [228..229]: "."
+ │   ├─ entity.name.type.define.luau [229..233]: "hero"
+ │   ├─ punctuation.whitespace.extra.sd [233..234]: " "
+ │   └─ meta.embedded.block.luau [234..235]
+ │       └─ punctuation.definition.template-expression.begin.sd [234..235]: "{"
+ ├─ Newline [235..236]: "\n"
+ ├─ meta.function.luau [236..264]
+ │   └─ meta.embedded.block.luau [236..264]
+ │       ├─ punctuation.whitespace.optional.sd [236..238]: "  "
+ │       ├─ variable.other.readwrite.luau [238..243]: "stats"
  │       ├─ punctuation.whitespace.optional.sd [243..244]: " "
- │       ├─ punctuation.definition.template-expression.begin.sd [244..245]: "{"
- │       ├─ punctuation.whitespace.extra.sd [245..246]: " "
- │       ├─ variable.other.readwrite.luau [246..251]: "speed"
- │       ├─ punctuation.whitespace.optional.sd [251..252]: " "
- │       ├─ keyword.operator.assignment.luau [252..253]: "="
+ │       ├─ keyword.operator.assignment.luau [244..245]: "="
+ │       ├─ punctuation.whitespace.optional.sd [245..246]: " "
+ │       ├─ punctuation.definition.template-expression.begin.sd [246..247]: "{"
+ │       ├─ punctuation.whitespace.extra.sd [247..248]: " "
+ │       ├─ variable.other.readwrite.luau [248..253]: "speed"
  │       ├─ punctuation.whitespace.optional.sd [253..254]: " "
- │       ├─ string.quoted.double.luau [254..260]
- │       │   ├─ punctuation.definition.string.double.begin.sd [254..255]: "\""
- │       │   ├─ markup.raw.text.sd [255..256]: "0"
- │       │   ├─ markup.raw.punctuation.sd [256..257]: "."
- │       │   ├─ markup.raw.text.sd [257..259]: "3s"
- │       │   └─ punctuation.definition.string.double.end.sd [259..260]: "\""
- │       ├─ punctuation.whitespace.extra.sd [260..261]: " "
- │       └─ punctuation.definition.template-expression.end.sd [261..262]: "}"
- ├─ Newline [262..263]: "\n"
- ├─ meta.function.luau [263..264]
- │   └─ meta.embedded.block.luau [263..264]
+ │       ├─ keyword.operator.assignment.luau [254..255]: "="
+ │       ├─ punctuation.whitespace.optional.sd [255..256]: " "
+ │       ├─ string.quoted.double.luau [256..262]
+ │       │   ├─ punctuation.definition.string.double.begin.sd [256..257]: "\""
+ │       │   ├─ markup.raw.text.sd [257..258]: "0"
+ │       │   ├─ markup.raw.punctuation.sd [258..259]: "."
+ │       │   ├─ markup.raw.text.sd [259..261]: "3s"
+ │       │   └─ punctuation.definition.string.double.end.sd [261..262]: "\""
+ │       ├─ punctuation.whitespace.extra.sd [262..263]: " "
  │       └─ punctuation.definition.template-expression.end.sd [263..264]: "}"
- └─ Newline [264..265]: "\n"
+ ├─ Newline [264..265]: "\n"
+ ├─ meta.function.luau [265..266]
+ │   └─ meta.embedded.block.luau [265..266]
+ │       └─ punctuation.definition.template-expression.end.sd [265..266]: "}"
+ └─ Newline [266..267]: "\n"

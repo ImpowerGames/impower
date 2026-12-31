@@ -122,7 +122,7 @@ describe("statement layout diagnostics", () => {
 
   test.each([
     "& do print(1) print(2) end\n",
-    "layout main {\n button @click={ print(1) print(2) }\n}\n",
+    "replace layout main {\n button @click={ print(1) print(2) }\n}\n",
   ])("checks statements in bounded islands and cached handler roots: %s", (source) => {
     expect(layout(source).map((d) => d.code)).toEqual(["SameLineStatement"]);
   });
@@ -135,7 +135,7 @@ describe("statement layout diagnostics", () => {
   });
 
   test("leaves a malformed handler's converter error boundary alone", () => {
-    const source = "layout main {\n button @click={ print(1) print( }\n}\n";
+    const source = "replace layout main {\n button @click={ print(1) print( }\n}\n";
     const tree = getParser().parse(source);
     let errors = 0;
     tree.iterate({ enter(node) {

@@ -2396,7 +2396,9 @@ const buildSessions = async ({ temp, mine, second, trees, git, cleanupIn }) => {
   serve(inScratch(43, "repo"), far);
   const whole = inScratch(44, "repo");
   serve(whole, path.join(path.dirname(whole), "linked"));
-  git(temp, "init", "-q", "--bare", inScratch(46, "bare.git"));
+  const bare = inScratch(46, "bare.git");
+  git(temp, "init", "-q", "--bare", bare);
+  git(bare, "fetch", "-q", path.join(second, "..", "origin.git"), "main:seed");
   const copy = inScratch(52, "copy");
   fs.cpSync(compare, copy, { recursive: true });
   const moved = inScratch(45, "moved");
@@ -2795,7 +2797,7 @@ try {
     ["a logged path counts whoever uses it now", [["return samePath(at, ctx.mainRoot) || gitLinkOf(at, ctx, deps).ours;", "return true;"]], "writer-34-x, whose worktree is not this repository's, was listed"],
     ["a worktree git lists goes with the finished session's folder it is in", [["itselfReason(dir, ctx, deps, fresh, nesting) ?? heldReason(nesting);", "itselfReason(dir, ctx, deps, fresh, nesting);"]], "writer-42-x, which holds what something else needs"],
     ["a repository goes with the finished session's folder though a worktree outside needs it", [["judged.set(dir, ownWorkReason(dir, inside, ctx, deps))", "judged.set(dir, null)"]], "writer-43-x, which holds what something else needs"],
-    ["a bare repository goes with the finished session's folder it is in", [["stores: scan.stores.filter(stays) }", "stores: [] }"]], "writer-46-x, which holds what something else needs"],
+    ["a bare repository goes with the finished session's folder it is in", [["stores: scan.stores.filter(stays),", "stores: [],"]], "writer-46-x, which holds what something else needs"],
     ["a folder whose name starts with two dots counts as outside", [["filter((p) => isInside(worktree, p));", "filter((p) => !path.relative(p, worktree).startsWith(\"..\"));"]], "writer-57-x, whose worktree"],
     ["a session's loose files go though its scratchpad is a worktree", [["unless(classifySessionFiles(item.scratch, found, deps, now, layout, waiting), () => itselfReason(item.scratch, now, deps, fresh))", "classifySessionFiles(item.scratch, found, deps, now, layout, waiting)"]], `${path.join("session-55", "scratchpad", "(2")}, which holds what something else needs`],
     ["a session's loose files go though its scratchpad is a bare repository", [[" || [\"HEAD\", \"objects\", \"refs\"].every(has)", ""]], `${path.join("session-56", "scratchpad", "(")}`],
@@ -4196,7 +4198,33 @@ await check("a merged review job whose recorded pid was recycled is removed; one
   const outsideTree = path.join(scratch, "outside-tree");
   put(path.join(outsideTree, ".git"), `gitdir: ${path.join(temp, "impower-check-9204-Ab12Cd", "repo", ".git", "worktrees", "w")}`, 0);
   const checkFolders = { killed: checkFolder(9201, past, inside), reused: checkFolder(REUSED, past), fresh: checkFolder(9202, HOUR), running: checkFolder(LIVE, past), named: checkFolder(9203, past), linked: checkFolder(9204, past, outsideTree) };
+  const BROWSER = 4747;
+  const browserStarted = NOW_MS - past - 10 * HOUR;
+  const browserFolder = (name, ageMs, madeMs = NOW_MS - ageMs, text) => {
+    const dir = path.join(temp, name);
+    fs.mkdirSync(dir, { recursive: true });
+    if (text) put(path.join(dir, "Default", "Preferences"), text, ageMs);
+    fs.utimesSync(dir, new Date(NOW_MS - ageMs), new Date(NOW_MS - ageMs));
+    made.set(dir, madeMs);
+    return dir;
+  };
+  const linkTarget = path.dirname(put(path.join(scratch, "link-target", "kept.txt"), "kept", past));
+  const browserFolders = {
+    artifacts: browserFolder("playwright-artifacts-Ab12Cd", past),
+    profile: browserFolder("playwright_chromiumdev_profile-Ab12Cd", past, undefined, "{}"),
+    firefox: browserFolder("playwright_firefoxdev_profile-Ab12Cd", past),
+    young: browserFolder("playwright-artifacts-Young1", HOUR),
+    youngProfile: browserFolder("playwright_chromiumdev_profile-Young1", HOUR, undefined, "{}"),
+    live: browserFolder("playwright_chromiumdev_profile-Live12", past, browserStarted, "{}"),
+    liveArtifacts: browserFolder("playwright-artifacts-Live12", past, browserStarted - 1000),
+    undated: browserFolder("playwright-artifacts-NoDate", past, 0),
+  };
+  fs.symlinkSync(linkTarget, path.join(browserFolders.profile, "linked"), "junction");
+  fs.utimesSync(browserFolders.profile, new Date(NOW_MS - past), new Date(NOW_MS - past));
   const expired = [
+    browserFolders.artifacts,
+    browserFolders.profile,
+    browserFolders.firefox,
     checkFolders.killed,
     checkFolders.reused,
     path.dirname(put(path.join(temp, "impower-measure-Ab12Cd", "main.sd"), "x", past)),
@@ -4211,6 +4239,8 @@ await check("a merged review job whose recorded pid was recycled is removed; one
     put(path.join(suite, "recovered-guard-20261201-ab.json"), "cut", recoveredAgeMs + HOUR),
   ];
   const fresh = [
+    browserFolders.young,
+    browserFolders.youngProfile,
     checkFolders.fresh,
     path.dirname(put(path.join(temp, "impower-pacing-Ab12Cd", "report.json"), "{}", HOUR)),
     path.dirname(put(path.join(data, "projects", "34002", "main.sd"), "x", HOUR)),
@@ -4226,12 +4256,15 @@ await check("a merged review job whose recorded pid was recycled is removed; one
     checkFolders.running,
     checkFolders.named,
     checkFolders.linked,
+    browserFolders.live,
+    browserFolders.liveArtifacts,
+    browserFolders.undated,
     put(path.join(suite, "recovered-live.json"), JSON.stringify({ owner: { pid: 9103, start: "1" }, child: { pid: LIVE, start: "7" } }), recoveredAgeMs + HOUR),
   ];
   const unruled = [
     path.dirname(put(path.join(temp, "someone-elses", "a.txt"), "x", 900 * HOUR)),
     ...["integration-Ab12Cd", "checkpoint-Ab12Cd", "impower-check-discovery-Ab12Cd"].map((name) => path.dirname(put(path.join(temp, name, "a.txt"), "x", 900 * HOUR))),
-    path.dirname(put(path.join(temp, "impower-measure-notes", "a.txt"), "x", 900 * HOUR)),
+    ...["impower-measure-notes", "playwright-artifacts-notes", "playwright-report", "playwright_chromiumdev_profile"].map((name) => path.dirname(put(path.join(temp, name, "a.txt"), "x", 900 * HOUR))),
     put(path.join(suite, "reservation.json"), owned(9104, "1"), 900 * HOUR),
     put(path.join(suite, "waiting-old.json"), owned(9105, "1"), 900 * HOUR),
     put(path.join(cache, "notes.json"), "{}", 900 * HOUR),
@@ -4242,6 +4275,7 @@ await check("a merged review job whose recorded pid was recycled is removed; one
     list: [
       { pid: LIVE, age: past + HOUR, name: "node.exe", start: "7", cmd: `node index.js --port 34003 --testRunnerDataDir "${path.join(data, "builds", "stable")}" "${live[1]}"` },
       { pid: REUSED, age: HOUR, name: "other.exe", start: "new", cmd: "other" },
+      { pid: BROWSER, age: NOW_MS - browserStarted, name: "chrome-headless-shell.exe", start: "5", cmd: `chrome-headless-shell --headless --user-data-dir=${browserFolders.live} --remote-debugging-pipe --no-startup-window` },
       { pid: 4646, name: "git.exe", start: "9", cmd: `git -C ${checkFolders.named} status` },
       { pid: 4545, name: "chrome.exe", start: "8", cmd: `chrome --user-data-dir=${live[0]} --type=gpu` },
     ],
@@ -4282,7 +4316,12 @@ await check("a merged review job whose recorded pid was recycled is removed; one
       assert.match(rowOf(path.basename(checkFolders.running)), /^keep\s.*\s20 B\s+the check that made it \(pid 4343\) is still running/);
       assert.match(rowOf(path.basename(checkFolders.named)), /^keep\s.*\s20 B\s+its path is on the command line of pid 4646 \(git\.exe\)/);
       assert.match(rowOf(path.basename(checkFolders.linked)), /^keep\s.*B\s+it holds the repository .*outside-tree/);
-      for (const name of ["integration-", "checkpoint-", "impower-check-discovery", "someone-elses", "impower-measure-notes", "reservation", "waiting-old", "notes"]) assert.ok(!lines.some((l) => l.includes(name)), `${name} was listed`);
+      for (const name of ["playwright-artifacts-Ab12Cd", "playwright_chromiumdev_profile-Ab12Cd", "playwright_firefoxdev_profile-Ab12Cd"]) assert.match(rowOf(name), /^remove\s.*\d B\s+left by a killed Playwright browser, last written 25\.0 h ago, past the 24\.0 h limit/, name);
+      for (const name of ["playwright-artifacts-Young1", "playwright_chromiumdev_profile-Young1"]) assert.match(rowOf(name), /^keep\s.*\d B\s+last written 1\.0 h ago, under the 24\.0 h limit/, name);
+      assert.match(rowOf("playwright_chromiumdev_profile-Live12"), /^keep\s.*command line of pid 4747 \(chrome-headless-shell\.exe\)/);
+      assert.match(rowOf("playwright-artifacts-Live12"), /^keep\s.*pid 4747 \(chrome-headless-shell\.exe\) is a browser that Playwright started when this folder was made/);
+      assert.match(rowOf("playwright-artifacts-NoDate"), /^keep\s.*whether the running browser pid 4747 \(chrome-headless-shell\.exe\) uses it is unknown/);
+      for (const name of ["integration-", "checkpoint-", "impower-check-discovery", "someone-elses", "impower-measure-notes", "playwright-artifacts-notes", "playwright-report", "reservation", "waiting-old", "notes"]) assert.ok(!lines.some((l) => l.includes(name)), `${name} was listed`);
       for (const p of everything) assert.ok(fs.existsSync(p), `the dry run removed ${p}`);
       assert.equal(recorded.length, 0, "the dry run recorded a row");
     });
@@ -4307,6 +4346,7 @@ await check("a merged review job whose recorded pid was recycled is removed; one
       assert.equal(result.failed, 0, lines.join("\n"));
       for (const p of expired) assert.ok(!fs.existsSync(p), `the expired ${p} is still there`);
       for (const p of [...fresh, ...live, ...unruled]) assert.ok(fs.existsSync(p), `the apply run removed the retained ${p}`);
+      assert.equal(fs.readFileSync(path.join(linkTarget, "kept.txt"), "utf8"), "kept", "the removal followed a link out of a browser's folder");
       assert.deepEqual(recorded.filter((r) => r.decision === "removed").map((r) => r.path).sort(), [...expired].sort());
     });
   } finally {

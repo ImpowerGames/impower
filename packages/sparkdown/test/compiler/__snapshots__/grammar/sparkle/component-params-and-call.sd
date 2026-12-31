@@ -5,7 +5,7 @@ component stat_row(label, value) {
   }
 }
 
-component card(title) {
+replace component card(title) {
   box {
     text "{title}"
     slot

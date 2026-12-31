@@ -18,7 +18,7 @@ const ARRIVES = `define style.told {
 }
 `;
 
-const SOURCE = (body: string, arrives: boolean, defines: string, notes: boolean) => `${defines}define config.ui {
+const SOURCE = (body: string, arrives: boolean, defines: string, notes: boolean) => `${defines}override config.ui {
   layouts_initial = { }
 }
 define image.dusk {
@@ -51,7 +51,7 @@ ${arrives ? ARRIVES : ""}replace layout stage {
     image
   }
 }
-layout main {
+replace layout main {
   speakername #clear {
     text
   }
@@ -94,7 +94,7 @@ const BEFORE = "  [[show backdrop mia]] [[show portrait dusk]]\n  MIA: Before.\n
 
 const BEFORE_IN_THE_SAME_BOX = "  [[show backdrop mia]] [[show portrait dusk]]\n  Before.\n\n";
 
-const TYPED_NAME = "define typewriter.speakername {\n  letter_pause = 0.05\n}\n";
+const TYPED_NAME = "override typewriter.speakername {\n  letter_pause = 0.05\n}\n";
 
 const THREAD = `store expanded = true
 
@@ -256,7 +256,7 @@ describe("a picture written before a line's first word and first pause starts wi
 
   test.each([
     ["on a cue", "  MIA [[show portrait mia over 1s wait]]: Hello."],
-    ["after the text a typewriter puts before every line", "  MIA: [[show portrait mia over 1s wait]] Hello.", 'define typewriter.dialogue {\n  prefix = "“"\n}\n'],
+    ["after the text a typewriter puts before every line", "  MIA: [[show portrait mia over 1s wait]] Hello.", 'override typewriter.dialogue {\n  prefix = "“"\n}\n'],
   ])("a picture %s is before the line's first word", async (_, line, defines = "") => {
     const { play } = await story(line, { defines });
     const { beat } = await play();
@@ -278,7 +278,7 @@ describe("a picture written before a line's first word and first pause starts wi
   ])("with a box that takes %i ms to settle, a name that changes in place starts with the line, and the words %i ms after it", async (arrival, start) => {
     const { h, play, settle } = await story("  MIA: [[open panel]] [[show backdrop dawn over 2s wait]] Hello.", {
       before: "  [[show backdrop mia]]\n  SAM: Before.\n\n",
-      defines: `${PANEL_ARRIVES}define typewriter.speakername {\n  letter_pause = 0\n  fade_duration = 0.5\n}\n`,
+      defines: `${PANEL_ARRIVES}override typewriter.speakername {\n  letter_pause = 0\n  fade_duration = 0.5\n}\n`,
     });
     const { at } = await play();
     expect(h.heldPresence().length).toBeGreaterThan(0);

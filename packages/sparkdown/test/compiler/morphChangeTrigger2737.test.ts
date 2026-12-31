@@ -3,6 +3,7 @@ import { dirname, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 import { describe, expect, test } from "vitest";
 import { SparkdownCompiler } from "../../src/compiler/SparkdownCompiler";
+import { coded, reportText, reported } from "../reportText";
 
 const URI = "file:///main.sd";
 
@@ -35,7 +36,7 @@ function diagnosticsOf(text: string) {
     diagnostics: (program.diagnostics?.[URI] ?? []).map((d) => {
       const { start, end } = d.range;
       return {
-        message: typeof d.message === "string" ? d.message : d.message.value,
+        message: reportText(d),
         severity: d.severity,
         text: start.line === end.line ? lines[start.line]!.slice(start.character, end.character) : lines[start.line]!.slice(start.character),
       };
@@ -74,8 +75,8 @@ describe("a morph with `trigger = change`", () => {
   test("refuses the timing fields that only a morph with its own plays takes", () => {
     const { diagnostics } = diagnosticsOf(bend("", '    iterations = 2\n    direction = "reverse"\n'));
     expect(diagnostics.filter((d) => d.severity === 1).map((d) => [d.text, d.message])).toEqual([
-      ["iterations", "`iterations` does not apply to a change morph: it plays once each time the options change. Remove it, or use `trigger = \"appear\"`."],
-      ["direction", "`direction` does not apply to a change morph: it always plays from the old drawing to the new one. Remove it, or use `trigger = \"appear\"`."],
+      ["iterations", reported("repeat-in-change-morph", { field: "iterations" })],
+      ["direction", reported("direction-in-change-morph", { field: "direction" })],
     ]);
   });
 
@@ -102,12 +103,12 @@ describe("a morph with `trigger = change`", () => {
   test("refuses `replay`", () => {
     const { diagnostics } = diagnosticsOf(bend('  replay {\n    chance = "50%"\n  }\n'));
     expect(diagnostics.filter((d) => d.severity === 1).map((d) => d.message)).toEqual([
-      "`replay` does not apply to a change morph: it plays once, from the old drawing to the new one. Remove it, or use `trigger = \"appear\"`.",
+      reported("replay-in-change-morph"),
     ]);
   });
 
   test("names `change` among the triggers when the value is unknown", () => {
     const { diagnostics } = diagnosticsOf(bend().replace('trigger = "change"', 'trigger = "swap"'));
-    expect(diagnostics.map((d) => d.message)).toContain("`\"swap\"` is not a `trigger`. Use `\"appear\"`, `\"speech\"` or `\"change\"`.");
+    expect(diagnostics.map((d) => d.message)).toContain(coded("unknown-morph-value", { value: '"swap"', field: "trigger", choices: '`"appear"`, `"speech"` or `"change"`' }));
   });
 });

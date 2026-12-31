@@ -191,7 +191,7 @@ describe("a layout event's handler name offers the functions and scenes the comp
   });
 
   test("a component's element offers them too", () => {
-    const labels = labelsAt(`${STORY}\ncomponent card() {\n  button "a" @click=@1\n}\n`);
+    const labels = labelsAt(`${STORY}\nreplace component card() {\n  button "a" @click=@1\n}\n`);
     expect(labels).toEqual(expect.arrayContaining(["save", "start", "go"]));
     expect(labels).not.toContain("gold");
   });

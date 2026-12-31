@@ -48,7 +48,7 @@ describe("bare (text) directive engine, portrait morph & screenplay behavior (#3
   name = "MC"
 }
 
-define typewriter.dialogue {
+override typewriter.dialogue {
   prefix = "“"
   suffix = "”"
 }
@@ -75,11 +75,11 @@ end
   name = "MC"
 }
 
-define typewriter.dialogue {
+override typewriter.dialogue {
   letter_pause = 0.02
 }
 
-define typewriter.parenthetical {
+override typewriter.parenthetical {
   letter_pause = 0.1
   prefix = "("
   suffix = ")"
@@ -112,11 +112,11 @@ end
   name = "MC"
 }
 
-define typewriter.dialogue {
+override typewriter.dialogue {
   letter_pause = 0.02
 }
 
-define typewriter.parenthetical {
+override typewriter.parenthetical {
   letter_pause = 0
   prefix = "("
   suffix = ")"
@@ -146,7 +146,7 @@ end
   name = "MC"
 }
 
-define typewriter.parenthetical {
+override typewriter.parenthetical {
   prefix = "<color=blue><i>("
   suffix = ")</i></color>"
 }
@@ -187,7 +187,7 @@ end
   name = "MC"
 }
 
-define typewriter.dialogue {
+override typewriter.dialogue {
   prefix = "“"
   suffix = "”"
 }
@@ -228,7 +228,7 @@ end
   name = "MC"
 }
 
-define typewriter.dialogue {
+override typewriter.dialogue {
   prefix = "“"
   suffix = "”"
 }
@@ -258,11 +258,11 @@ end
   name = "MC"
 }
 
-define config.interpreter {
+override config.interpreter {
   fallbacks = { layer = "portrait", channel = "sound", text = "speakerparen" }
 }
 
-define typewriter.speakerparen {
+override typewriter.speakerparen {
   prefix = "("
   suffix = ")"
 }
@@ -302,7 +302,7 @@ end
   name = "MC"
 }
 
-define typewriter.parenthetical {
+override typewriter.parenthetical {
   letter_pause = 0
   prefix = "<align=center>("
   suffix = ")</align>"
@@ -367,7 +367,7 @@ end
   name = "MC"
 }
 
-define typewriter.dialogue {
+override typewriter.dialogue {
   letter_pause = 0.02
   word_pause = 0.25
 }
@@ -397,11 +397,11 @@ end
   voice = "default"
 }
 
-define typewriter.dialogue {
+override typewriter.dialogue {
   letter_pause = 0.02
 }
 
-define typewriter.parenthetical {
+override typewriter.parenthetical {
   letter_pause = 0.05
   prefix = "("
   suffix = ")"
@@ -443,7 +443,7 @@ end
   test("{value} holding (age 18) and choice labelled Go (quietly) upstairs. stay literal text", async () => {
     const source = `store desc = "(age 18)"
 
-define typewriter.parenthetical {
+override typewriter.parenthetical {
   prefix = "<color=blue>["
   suffix = "]</color>"
 }
@@ -480,7 +480,7 @@ end
   });
 
   test("screenplay prints body parenthetical, <!>(beat), thought in sentence and parenthesised scene heading as written with no typewriter pair", () => {
-    const source = `define typewriter.parenthetical {
+    const source = `override typewriter.parenthetical {
   prefix = "[["
   suffix = "]]"
 }

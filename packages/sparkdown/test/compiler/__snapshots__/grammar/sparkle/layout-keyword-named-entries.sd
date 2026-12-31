@@ -1,4 +1,4 @@
-layout main {
+replace layout main {
 theme --[[ note ]]
 theme --[====[ note ] extra ]====]
 board label

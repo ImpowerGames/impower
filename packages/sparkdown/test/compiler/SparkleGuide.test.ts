@@ -180,7 +180,7 @@ describe("the Sparkle guide's examples", () => {
 });
 
 const style = (rule: string) =>
-  `define style.dialogue {\n  (${rule}) { color = "red" }\n}\n`;
+  `override style.dialogue {\n  (${rule}) { color = "red" }\n}\n`;
 const layout = (body: string) => `layout hud {\n  ${body}\n}\n`;
 
 describe("the guide's form check", () => {

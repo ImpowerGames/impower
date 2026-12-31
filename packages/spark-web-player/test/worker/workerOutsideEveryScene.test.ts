@@ -108,7 +108,7 @@ describe("lines inside a scene", () => {
 
 const WITH_UI = `define color.accent { value = "#13171f" }
 
-define style.card {
+override style.card {
   background_color = "black"
 }
 
@@ -181,7 +181,7 @@ describe("a line inside a top-level UI declaration", () => {
   ] as const)(
     "keeps the same beat after %s inside the UI declaration above the scene",
     async (_name, range, text, cursor, kept, shown, other) => {
-      const source = `define style.card {
+      const source = `override style.card {
   background_color = "black"
   color = "white"
 }
@@ -222,7 +222,7 @@ end
   );
 
   it("falls back to the start scene's first beat when the kept scene is renamed", async () => {
-    const source = `define style.card {
+    const source = `override style.card {
   background_color = "black"
 }
 
@@ -260,7 +260,7 @@ end
   }, 120_000);
 
   it("falls back to the start scene, not the next scene, when the kept scene shrinks past its point", async () => {
-    const source = `define style.card {
+    const source = `override style.card {
   background_color = "black"
 }
 

@@ -1,7 +1,7 @@
 import { afterEach, describe, expect, it } from "vitest";
 import { atRest, createPlayerHarness, MAIN_URI, settle } from "./playerHarness";
 
-const worded = (action: string) => `layout main {
+const worded = (action: string) => `replace layout main {
   talkbox {
     speakername { text }
     content #kind=dialogue { text }
@@ -17,7 +17,7 @@ scene start
 end
 `;
 
-const menu = (second: string) => `layout main {
+const menu = (second: string) => `replace layout main {
   talkbox {
     content #kind=dialogue { text }
     content.narrated #kind=action { text }
@@ -53,7 +53,7 @@ store flag = true
 replace layout stage {
   illustration { image "BOX" }
 }
-layout main {
+replace layout main {
   talkbox {
     content.narrated #kind=action { text }
   }

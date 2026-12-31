@@ -14,6 +14,7 @@ import {
   SHAPES,
   expectBendsWithSize,
   expectEnds,
+  expectStartsToBend,
   firstWhere,
   picture,
   reads,
@@ -35,11 +36,11 @@ const lineOf = (source: string, text: string) => source.split("\n").findIndex((l
 
 const HIDES = `(@hide) { image = "${picture("small")}" }`;
 
-const PAGES = (box: string) => `define config.ui {
+const PAGES = (box: string) => `override config.ui {
   layouts_initial = { "main" }
 }
 
-layout main {
+replace layout main {
   content #kind=dialogue #clear { text }
 }
 
@@ -99,7 +100,7 @@ const bendsNoFurtherThanItsFade = ({ wide, opacity }: BendSample, from: Shape, t
   return wide > SHAPES[from] - 1 && wide < faded + 1;
 };
 
-const atItsFirstStep = ({ wide }: BendSample, from: Shape, to: Shape) => wide > SHAPES[from] - 1 && wide < SHAPES[from] + (SHAPES[to] - SHAPES[from]) / 12 + 1;
+const arrives = ({ presence, leaving }: BendSample) => presence === "show" && !leaving;
 
 const copies = (frames: BendSample[][], leaving: boolean) => frames.flatMap((boxes) => boxes.filter((sample) => sample.leaving === leaving));
 
@@ -216,7 +217,7 @@ describe("in Chromium, a picture under `@initial` or `@hide` bends from the firs
       await probe("click");
       const again: BendSample[][] = await probe("watch", ".box", ".guest", 900);
       const shown = again.map(([sample]) => sample!).filter((s) => s.presence === "show");
-      expect(atItsFirstStep(shown[0]!, "small", "action"), told(again)).toBe(true);
+      expectStartsToBend([hidden.at(-1)!, ...again], arrives, ["small", "action"], 300);
       expect(shown.at(-1)!.wide, told(again)).toBeGreaterThan(SHAPES.small + 5);
       await expectEnds(probe, again, "action");
     });
@@ -237,14 +238,18 @@ describe("in Chromium, two copies of a box choose apart (I-3800)", () => {
     });
   }, 60_000);
 
-  test("the one that leaves bends to its `@hide` picture while the one that arrives bends from its `@initial` one", async () => {
+  test.each([
+    ["", 0],
+    [", when the first frames of both bends go by unsampled (I-5013)", 2],
+  ])("the one that leaves bends to its `@hide` picture while the one that arrives bends from its `@initial` one%s", async (_, missed) => {
     await played(PAGES(FOLDS), async (probe) => {
+      await probe("makeSamplesMiss", missed);
       const frames: BendSample[][] = await probe("advance", ".box", ".page", 700);
       const gone = copies(frames, true);
-      expect(gone[0]!.wide, told(frames)).toBeGreaterThan(80);
+      expect(await probe("missedFrames")).toBeGreaterThanOrEqual(missed);
+      expectStartsToBend(frames, ({ leaving }) => leaving, ["speech", "small"], 200);
       expect(reads(gone.at(-1), "small"), told(frames)).toBe(true);
-      const come = copies(frames, false).filter((s) => s.presence === "show");
-      expect(atItsFirstStep(come[0]!, "small", "action"), told(frames)).toBe(true);
+      expectStartsToBend(frames, arrives, ["small", "action"], 200);
       await expectEnds(probe, frames, "action");
       expect(await probe("sent")).not.toContain("ui/style-images");
     });
@@ -321,11 +326,11 @@ describe("in Chromium, a style that depends on what only the page knows ends on 
   }, 60_000);
 
   test("a text whose own element comes back from its `@initial` picture types once the picture has bent (I-3801)", async () => {
-    const source = `define config.ui {
+    const source = `override config.ui {
   layouts_initial = { "main" }
 }
 
-layout main {
+replace layout main {
   content #kind=dialogue #clear { text }
   content.told #kind=action #clear {
     box { image }

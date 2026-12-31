@@ -157,7 +157,7 @@ describe("messages about a piece of interface call it a layout (I-3860)", () => 
     ],
     [
       "that lacks the element of a bare parenthetical",
-      'define config.interpreter {\n  fallbacks = { layer = "portrait", channel = "sound", text = "speakerparen" }\n}\n\nscene start\n  A young man (age 18) looks up.\nend\n',
+      'override config.interpreter {\n  fallbacks = { layer = "portrait", channel = "sound", text = "speakerparen" }\n}\n\nscene start\n  A young man (age 18) looks up.\nend\n',
       coded("write-outside-layout", { target: "speakerparen", layout: "action" }),
     ],
   ])("one %s", (_label, source, message) => {

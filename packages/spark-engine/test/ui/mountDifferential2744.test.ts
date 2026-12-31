@@ -840,7 +840,7 @@ function getCalls()
   return calls
 end
 
-layout main {
+replace layout main {
   if bump() then
     content #kind=dialogue { text }
   end

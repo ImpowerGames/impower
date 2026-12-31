@@ -5,7 +5,7 @@ const PROJECT = `layout home {
   home_page { text "Home" }
 }
 
-component card {
+replace component card {
   body { caption }
 }
 

@@ -9,7 +9,7 @@ define style.tile as base {
 ${keys}  color = "red"
 }
 
-layout main {
+replace layout main {
   content.tile #kind=action {
     text
   }

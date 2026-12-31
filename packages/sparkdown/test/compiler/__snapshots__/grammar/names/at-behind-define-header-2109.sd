@@ -2,7 +2,7 @@ define d {
   x@define e with greet()
 }
 
-define d {
+define f {
   value = 1
   x@define e with greet() }
 end

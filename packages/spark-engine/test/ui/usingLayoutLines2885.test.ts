@@ -2,7 +2,7 @@ import { describe, expect, test, vi } from "vitest";
 import { createHarness, flushMicrotasks } from "./harness/uiTestHarness";
 import { wire } from "./harness/wireMessages";
 
-const MAIN = `layout main {
+const MAIN = `replace layout main {
   talkbox {
     content #kind=dialogue #clear {
       text
@@ -308,7 +308,7 @@ end
   ])(
     "`%s … using screenfade over 2s` plays its half and its `screen` pulse, each stretched as on a picture line",
     async (verb, line, half) => {
-      const { h } = await start(`layout main {
+      const { h } = await start(`replace layout main {
   talkbox {
     content #kind=dialogue #clear {
       text
@@ -416,7 +416,7 @@ end
     expect(sent(h, "ui/destroy").filter((m: any) => m.params?.element === root)).toHaveLength(1);
   });
 
-  const SCREEN_MAIN = `layout main {
+  const SCREEN_MAIN = `replace layout main {
   talkbox {
     content #kind=dialogue #clear {
       text
@@ -524,7 +524,7 @@ layout inventory {
   });
 
 
-  const TWO_LAYERS = `layout main {
+  const TWO_LAYERS = `replace layout main {
   talkbox {
     content #kind=dialogue #clear {
       text
@@ -736,7 +736,7 @@ layout settings {
   });
 
   describe("an outer layout being taken away gets no part", () => {
-    const STYLED_MENU = `layout main {
+    const STYLED_MENU = `replace layout main {
   talkbox {
     content #kind=dialogue #clear {
       text
@@ -810,7 +810,7 @@ layout inventory {
     });
   });
 
-  const SWAP = (pauseScreen: boolean) => `${pauseScreen ? NO_CURTAIN : ""}layout main {
+  const SWAP = (pauseScreen: boolean) => `${pauseScreen ? NO_CURTAIN : ""}replace layout main {
   textbox {
     content #kind=dialogue #clear {
       text

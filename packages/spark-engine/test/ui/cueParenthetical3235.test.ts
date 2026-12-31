@@ -54,7 +54,7 @@ end
   name = "BUNNY"
 }
 
-define typewriter.speakerparen {
+override typewriter.speakerparen {
   prefix = "["
   suffix = "]"
 }
@@ -90,7 +90,7 @@ end
   name = "BUNNY"
 }
 
-define config.interpreter {
+override config.interpreter {
   fallbacks = { layer = "portrait", channel = "sound", text = "parenthetical", text_cue = "aside" }
 }
 
@@ -119,11 +119,11 @@ end
   name = "BUNNY"
 }
 
-define config.interpreter {
+override config.interpreter {
   fallbacks = { layer = "portrait", channel = "sound", text = "parenthetical", text_cue = "unlisted" }
 }
 
-define typewriter.dialogue {
+override typewriter.dialogue {
   prefix = "“"
   suffix = "”"
 }
@@ -147,7 +147,7 @@ end
   name = "BUNNY"
 }
 
-define config.interpreter {
+override config.interpreter {
   fallbacks = { layer = "portrait", channel = "sound", text = "speakerparen", text_cue = "speakerparen" }
 }
 
@@ -222,11 +222,11 @@ end
   name = "BUNNY"
 }
 
-define config.interpreter {
+override config.interpreter {
   fallbacks = { layer = "portrait", channel = "sound", text = "parenthetical", text_cue = "unlisted" }
 }
 
-define typewriter.dialogue {
+override typewriter.dialogue {
   prefix = "“"
   suffix = "”"
 }
@@ -257,7 +257,7 @@ end
   name = "BUNNY"
 }
 
-define config.interpreter {
+override config.interpreter {
   fallbacks = { layer = "portrait", channel = "sound", text = "speakerparen", text_cue = "speakerparen" }
 }
 
@@ -289,7 +289,7 @@ end
   });
 
   test("screenplay prints cue parenthetical as before with no pair from typewriter", () => {
-    const source = `define typewriter.speakerparen {
+    const source = `override typewriter.speakerparen {
   prefix = "["
   suffix = "]"
 }

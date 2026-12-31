@@ -1,4 +1,4 @@
-define style.card {
+override style.card {
   (@media (min-width: 1px) @hovered) {
     color = "red"
   }

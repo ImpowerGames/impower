@@ -77,12 +77,6 @@ export const UPSTREAM_PATCHES: Record<string, UpstreamPatch[]> = {
         "Sparkdown has no script file of another language, so the case holds the file in main.sd, whose functions have the source main",
     },
     {
-      find: `assert(baz(t.foo, "n") == "foo")`,
-      replace: `--[==[ assert(baz(t.foo, "n") == "foo") ]==]`,
-      reason:
-        "Sparkdown has no name for a function that is written as the value of a table's field, which Luau's compiler takes from the field's key",
-    },
-    {
       find: `function bar()
 	coroutine.yield()
 end`,

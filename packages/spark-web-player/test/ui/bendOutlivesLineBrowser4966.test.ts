@@ -1,7 +1,7 @@
 // @vitest-environment node
 import { afterAll, beforeAll, describe, expect, test } from "vitest";
 import type { BendSample } from "./harness/styleBendPage";
-import { BendStage, CHOICE, FRAME, GUEST, PICTURES, SHAPES, expectBendsWithSize, expectEnds, firstWhere, picture, reads, told, type Probe, type Shape } from "./harness/styleBendStage";
+import { BendStage, CHOICE, FRAME, GUEST, PICTURES, SHAPES, expectBendsWithSize, expectEnds, expectStartsToBend, firstWhere, picture, reads, told, type Probe, type Shape } from "./harness/styleBendStage";
 
 const BEND_MS = 600;
 
@@ -18,7 +18,7 @@ const OPENS = "[[open textbox to action]]";
 const LONG = "They leave by the door at the back of the hall.";
 
 const SHOWS = `
-layout main {
+replace layout main {
   ribbon { image }
   if armed then
     alarm { text "Armed" }
@@ -31,6 +31,11 @@ const showing = (name: string) => `image = "${picture("speech")}"
   (@showing(${name})) { image = "${picture("action")}" }`;
 
 const ANSWERS_AFTER_MS = 30;
+
+const SAMPLED = [
+  ["", 0],
+  [", when the first frames of the bend go by unsampled (I-5013)", 2],
+] as const;
 
 let stage: BendStage;
 
@@ -57,9 +62,10 @@ const firstTyped = (frames: BendSample[][]) => {
   return frames.findIndex(([sample], i) => i > cleared && sample!.letters > 0);
 };
 
+const expectAtRest = (frames: BendSample[][], shape: Shape) => expect(Math.abs(frames[0]![0]!.wide - SHAPES[shape]), told(frames)).toBeLessThan(1);
+
 function expectBends(frames: BendSample[][], from: Shape, to: Shape) {
   const [start, end] = [SHAPES[from], SHAPES[to]];
-  expect(Math.abs(frames[0]![0]!.wide - start), told(frames)).toBeLessThan(1);
   const [low, high] = [Math.min(start, end) + 2, Math.max(start, end) - 2];
   const between = frames.map(([sample]) => sample!).filter(({ wide }) => wide > low && wide < high);
   expect(new Set(between.map(({ wide }) => wide)).size, told(frames)).toBeGreaterThan(8);
@@ -89,6 +95,7 @@ describe("in Chromium, a box's picture bends on beside the line that follows the
   ])("%s opens the layout: picture and size start together, and the words wait for both", async (_, lines) => {
     await played(story(CHOICE, lines, SHOWS), async (probe) => {
       const frames: BendSample[][] = await probe("advance", ".box", ".frame", 1300);
+      expectAtRest(frames, "speech");
       expectBends(frames, "speech", "action");
       expectBendsWithSize(frames);
       expectNoJump(frames, 0.1);
@@ -105,6 +112,7 @@ describe("in Chromium, a box's picture bends on beside the line that follows the
     const source = story(showing(name), [...lines, `SAM: ${LONG}`], layouts).replace("layouts_initial = { }", `layouts_initial = { "main" }`);
     await played(source, async (probe) => {
       const frames: BendSample[][] = await probe("advance", ".box", ".frame", 1300);
+      expectAtRest(frames, "speech");
       expectBends(frames, "speech", "action");
       expectNoJump(frames, 0.1);
       expectWordsWait(frames, "action");
@@ -126,11 +134,15 @@ describe("in Chromium, a box's picture bends on beside the line that follows the
     });
   }, 60_000);
 
-  test("the next line changes the picture to a third one: it bends there from the one the first bend ends on, and its words wait", async () => {
+  test.each(SAMPLED)("the next line changes the picture to a third one: it bends there from the one the first bend ends on, and its words wait%s", async (_, missed) => {
     const box = `${CHOICE}\n  (@speaker(mia)) { image = "${picture("small")}" }`;
     await played(story(box, [OPENS, `MIA: ${LONG}`], `define character.mia {\n  name = "MIA"\n}\n`), async (probe) => {
+      await probe("makeSamplesMiss", missed);
       const frames: BendSample[][] = await probe("advance", ".box", ".frame", 1500);
-      const third = frames.slice(firstWhere(frames, ({ shown }) => shown === picture("small")));
+      expect(await probe("missedFrames")).toBeGreaterThanOrEqual(missed);
+      const turnsSmall = ({ shown }: BendSample) => shown === picture("small");
+      expectStartsToBend(frames, turnsSmall, ["action", "small"], BEND_MS);
+      const third = frames.slice(firstWhere(frames, turnsSmall));
       expectBends(third, "action", "small");
       expectNoJump(third, 0.05);
       expectWordsWait(frames, "small");
@@ -138,10 +150,14 @@ describe("in Chromium, a box's picture bends on beside the line that follows the
     });
   }, 60_000);
 
-  test("an element shown on a row of its own bends from its `@initial` picture beside the next line", async () => {
+  test.each(SAMPLED)("an element shown on a row of its own bends from its `@initial` picture beside the next line%s", async (_, missed) => {
     await played(GUEST("[[show guest bunny]]", "Quietly.").replace("duration = 0.3", `duration = ${BEND_MS / 1000}`), async (probe) => {
+      await probe("makeSamplesMiss", missed);
       const frames: BendSample[][] = await probe("advance", ".box", ".guest", 1300);
-      const seen = frames.slice(firstWhere(frames, ({ presence, opacity }) => presence === "show" && opacity > 0));
+      expect(await probe("missedFrames")).toBeGreaterThanOrEqual(missed);
+      const arrives = ({ presence, opacity }: BendSample) => presence === "show" && opacity > 0;
+      expectStartsToBend(frames, arrives, ["small", "action"], BEND_MS);
+      const seen = frames.slice(firstWhere(frames, arrives));
       expectBends(seen, "small", "action");
       expectNoJump(seen, 0.05);
       await expectEnds(probe, frames, "action");

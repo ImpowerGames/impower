@@ -11,6 +11,8 @@ import {
   lastLineEnd,
   unclosedIslandEnd,
 } from "../../syntax/storyBlocks";
+import { unfinishedPictureColon } from "../../syntax/luauTreeHelpers";
+import { misspeltPicture } from "../../syntax/misspeltPicture";
 import { Location, type Position } from "../luau/Location";
 import type { HotComment } from "../luau/Module";
 import {
@@ -431,11 +433,36 @@ export class LuauTokenizer {
       this.readHeaderOnlyLoop(node);
       return true;
     }
+    if (unfinishedPictureColon(node, (start, end) => this.text.slice(start, end))) {
+      this.readCommentsOf(node);
+      return true;
+    }
     if (METHOD_COLON_RULES.has(name)) {
       this.readMethodColon(node);
       return true;
     }
+    const picture = misspeltPicture(node, this.text);
+    if (picture !== undefined && node.from >= this.lexedTo) {
+      this.readMisspeltPicture(node.from, picture);
+      if (node.to > this.lexedTo) this.readChildren(node);
+      return true;
+    }
     return false;
+  }
+
+  private readMisspeltPicture(from: number, picture: string): void {
+    for (const { 0: part, index } of picture.matchAll(/[:.@]|[^:.@]+/g)) {
+      const isMark = part.length === 1 && ":.@".includes(part);
+      this.push(isMark ? "symbol" : "name", from + index, from + index + part.length);
+    }
+    this.lexedTo = from + picture.length;
+  }
+
+  private readCommentsOf(node: SyntaxNodeLike): void {
+    for (let child = node.firstChild; child; child = child.nextSibling) {
+      if (isComment(child)) this.comment(child);
+      else this.readCommentsOf(child);
+    }
   }
 
   private readMethodColon(node: SyntaxNodeLike): void {

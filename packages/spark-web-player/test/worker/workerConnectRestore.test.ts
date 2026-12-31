@@ -39,7 +39,7 @@ const script = (box: string, cue: string) =>
     "replace layout stage {",
     "  backdrop { image }",
     "}",
-    "layout main {",
+    "replace layout main {",
     "  talkbox {",
     `    ${box} {`,
     `      text "Says:"`,

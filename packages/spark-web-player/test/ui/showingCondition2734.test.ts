@@ -209,7 +209,7 @@ const SOURCE = `define character.HERO {
   name = "HERO"
 }
 
-define config.ui {
+override config.ui {
   layouts_initial = { "hud" }
 }
 
@@ -273,7 +273,7 @@ describe("a style under @showing(action) applies in another layout (#2734)", () 
   });
 });
 
-const STYLED = (inline: string, styles: string) => `define config.ui {
+const STYLED = (inline: string, styles: string) => `override config.ui {
   layouts_initial = { "cover", "hud" }
 }
 
@@ -302,7 +302,7 @@ end
 
 describe("a layout and an element named with @ alternates (#2734)", () => {
   test("are marked under their full names", async () => {
-    const source = `define config.ui {
+    const source = `override config.ui {
   layouts_initial = { "menu@pause" }
 }
 
@@ -357,7 +357,7 @@ const RETIRING = `define character.HERO {
   name = "HERO"
 }
 
-define config.ui {
+override config.ui {
   layouts_initial = { "panel", "notice" }
 }
 

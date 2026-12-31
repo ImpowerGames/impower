@@ -11,7 +11,7 @@ define character.VILLAIN {
   name = "VILLAIN"
 }
 
-layout main {
+replace layout main {
   talkbox {
     speakerinfo {
       speakername #clear {

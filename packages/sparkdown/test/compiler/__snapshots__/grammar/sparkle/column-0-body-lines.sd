@@ -1,4 +1,4 @@
-layout main {
+replace layout main {
 if busy then
   text "busy"
 end
@@ -11,7 +11,7 @@ match mode do
 end
 row.top { text "top" }
 }
-component card(title) {
+replace component card(title) {
 if title then
   text "{title}"
 end

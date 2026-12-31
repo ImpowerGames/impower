@@ -59,7 +59,7 @@ const LINES = [
 
 const TREES = [
   { kind: "layout", header: "layout hud", channel: "layouts", name: "hud" },
-  { kind: "component", header: "component card", channel: "components", name: "card" },
+  { kind: "component", header: "component tile", channel: "components", name: "tile" },
 ] as const;
 
 describe("a tree body reads no `name = value` or `name = { … }` line (I-3310)", () => {

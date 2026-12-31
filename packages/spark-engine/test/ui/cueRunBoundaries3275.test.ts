@@ -16,7 +16,7 @@ define image.picture {
 
 store mood = "softly"
 
-layout main {
+replace layout main {
   illustration { image }
   speakername #clear { text }
   speakerparen #clear { text }
@@ -383,7 +383,7 @@ describe("a cue's directive runs at its boundaries (I-3275)", () => {
   });
 
   test("a directive inside a typed name plays where it is typed, on the first beat only", async () => {
-    const typed = `${DEFINITIONS}\n\ndefine typewriter.speakername {\n  letter_pause = 0.1\n}\n`;
+    const typed = `${DEFINITIONS}\n\noverride typewriter.speakername {\n  letter_pause = 0.1\n}\n`;
     const beats = await play(`scene start\n  ADA [[show illustration picture]] SMITH: First. > Second. >\nend\n`, 2, typed);
     const letters = (beat: Instructions | undefined) =>
       (beat?.text?.["speakername"] ?? []).map((event) => [event.text, event.after ?? 0]);

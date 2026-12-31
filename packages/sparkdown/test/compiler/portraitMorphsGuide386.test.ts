@@ -10,7 +10,8 @@ import { buildMorphRecipe } from "../../src/morph/recipe";
 import { MorphTimeline, morphRandom } from "../../src/morph/timeline";
 import type { MorphArtifact, MorphTiming } from "../../src/morph/types";
 import { blink, CLOSED, EYEBALL, LOWER_OPEN, maskedBlink, maskedPortrait, MASKED_VARIANTS, partnerPortrait, portrait, spreadBlink, spreadPortrait, UPPER_OPEN } from "../morph/fixtures";
-import { coded, reportText } from "../reportText";
+import { coded, isReport, reportText, reported } from "../reportText";
+import { bakedDiagnostics } from "../morph/bakedDiagnostics";
 
 const GUIDE = resolve(dirname(fileURLToPath(import.meta.url)), "../../docs/guide");
 const CHAPTER = resolve(GUIDE, "PortraitMorphs.md");
@@ -134,16 +135,16 @@ describe("the talking section of the portrait morphs guide chapter", () => {
     const text = script();
     const messages = (source: string) => talkingDiagnostics(source).map((d) => d.message);
     expect(messages(text.replace("    duration = 0.16\n    iteration_delay_min = 0", "    delay = 1\n    duration = 0.16\n    iteration_delay_min = 0"))).toEqual([
-      expect.stringContaining("`delay` does not apply to a speech morph"),
-      expect.stringContaining("`delay`, inherited, does not apply to a speech morph"),
+      reported("delay-in-speech-morph", { field: "delay" }),
+      reported("delay-in-speech-morph-inherited", { field: "delay" }),
     ]);
     expect(messages(text.replace('  blend = "cut"\n  default = true', '  blend = "cut"').replace("define morph.blink {\n", "define morph.blink {\n  default = true\n"))).toContainEqual(
-      expect.stringContaining("this morph is not a speech morph"),
+      reported("default-outside-speech-morph"),
     );
     expect(messages(text.replace("morph talk_gritted]]", "morph blink]]"))).toEqual([coded("morph-clause-not-speech", { name: "blink" })]);
     expect(messages(text.replace("morph talk_gritted]]", "morph talk_grin]]"))).toEqual([coded("morph-clause-unknown", { name: "talk_grin" })]);
     expect(messages(text.replace("morph talk_gritted]]", "morph talk_smile]]"))).toEqual([coded("morph-clause-unplayed", { name: "talk_smile" })]);
-    expect(messages(text.replace("  default = true\n", ""))).toContainEqual(expect.stringContaining("none is marked `default = true`"));
+    expect(messages(text.replace("  default = true\n", ""))).toContainEqual(reported("competing-speech-morphs-on-images"));
   });
 
   test("the beep-synced example compiles, and the rules it states are the rules the compiler reports", () => {
@@ -153,10 +154,10 @@ describe("the talking section of the portrait morphs guide chapter", () => {
     expect(diagnosticsOf(beep)).toEqual([]);
     const messages = (source: string) => diagnosticsOf(source).filter((d) => d.severity === 1).map((d) => d.message);
     expect(messages(beep.replace("    duration = 0.12", "    duration = 0.12\n    iteration_delay_min = 0\n    iteration_delay_max = 0.08"))).toEqual([
-      expect.stringContaining("`iteration_delay_min` does not apply to a morph with `sync = \"beep\"`"),
-      expect.stringContaining("`iteration_delay_max` does not apply to a morph with `sync = \"beep\"`"),
+      reported("iteration-delay-in-beep-morph", { field: "iteration_delay_min" }),
+      reported("iteration-delay-in-beep-morph", { field: "iteration_delay_max" }),
     ]);
-    expect(messages(beep.replace('    trigger = "speech"\n', ""))).toEqual([expect.stringContaining("`sync` applies only to a speech morph")]);
+    expect(messages(beep.replace('    trigger = "speech"\n', ""))).toEqual([reported("sync-outside-speech-morph")]);
   });
 });
 
@@ -183,7 +184,7 @@ describe("the portrait morphs guide chapter", () => {
   test("a skipped label edit is reported where the morph names the label", () => {
     const clip = examples().find((text) => text.includes("clips {"))!;
     const found = diagnosticsOf(clip, [PORTRAIT, SPLIT_LASHES].map((svg) => svg.replaceAll("eyelash_left ", "lash_left ")));
-    expect(found.map((d) => d.message)).toContain("No image the morph applies to has a layer labelled `eyelash_left`.");
+    expect(found.map((d) => d.message)).toContain(coded("layer-in-no-image", { label: "eyelash_left" }));
   });
 
   test("the first blink's `unless` keeps a closed look silent; without it the closed choice warns, and a folder lacking a state warns on the morph", () => {
@@ -199,7 +200,7 @@ describe("the portrait morphs guide chapter", () => {
 <g data-name="right" id="r"><g data-name="lid eyes.open default" id="ro"/></g>
 </svg>`;
     const found = diagnosticsOf(first, [lacking, SPLIT_LASHES]);
-    expect(found.some((d) => d.message.includes('folder "right" draws no `eyes.closed`'))).toBe(true);
+    expect(found.some((d) => isReport(d.message, "look-without-morph-state", { folder: "right", states: "`eyes.closed`" }))).toBe(true);
   });
 
   test("the chapter's `rest` example rests on a state its keyframes never show, on looks its `when` admits", () => {
@@ -286,7 +287,7 @@ describe("the portrait morphs guide chapter", () => {
     expect(diagnosticsOf(second)).toEqual([]);
     const late = second.replace('      brows { state = "up" }\n    }\n    (50%)', "    }\n    (50%)");
     expect(late).not.toBe(second);
-    expect(diagnosticsOf(late).map((d) => d.message)).toContainEqual(expect.stringContaining("`brows` takes a `state` in a later keyframe but not in the first one"));
+    expect(diagnosticsOf(late).map((d) => d.message)).toContainEqual(reported("missing-first-state", { group: "brows", container: "brows" }));
     const rest = buildMorphMotion([{ eyes: { state: "open" } }, { eyes: { state: "closed" }, nose: { translate: "0 1px", rotate: "1deg", scale: "2", transform: "skewX(1deg)", transform_origin: "left top", opacity: 0.5 } }])!;
     expect(rest["nose"]![0]!.values).toEqual(MORPH_MOTION_REST);
     for (const row of ["| `translate` |", "| `rotate` |", "| `scale` |", "| `transform` |", "| `transform_origin` |", "| `opacity` |"]) expect(text).toContain(row);
@@ -353,7 +354,7 @@ describe("the portrait morphs guide chapter", () => {
 const bakeGuide = (source: string, recipe: ReturnType<typeof buildMorphRecipe>, selection: Record<string, string> = {}) =>
   bakeMorphArtifact({ source, selection, recipes: [recipe], key: "guide", variant: "guide", uri: "file:///guide.svg" });
 
-const codesOf = (artifact: MorphArtifact) => artifact.diagnostics.map((d) => [d.code, d.severity]);
+const codesOf = (artifact: MorphArtifact) => bakedDiagnostics(artifact).map((d) => [d.code, d.severity]);
 
 const shadowBlink = (partner: string[]) =>
   buildMorphRecipe("blink", {
@@ -383,8 +384,8 @@ describe("the art and warnings the portrait morphs guide teaches", () => {
     ]) {
       const artifact = bakeGuide(svg, blink());
       expect(artifact.status, svg).not.toBe("live");
-      expect(artifact.diagnostics, svg).toEqual([expect.objectContaining({ severity: "error" })]);
-      expect(artifact.diagnostics[0]!.message, svg).toContain("shows without the morph");
+      expect(bakedDiagnostics(artifact), svg).toEqual([expect.objectContaining({ severity: "error" })]);
+      expect(["artwork-with-style-sheet", "unreadable-layer-style", "unreadable-layer-transform"], svg).toContain(bakedDiagnostics(artifact)[0]!.code);
     }
     const text = chapter();
     expect(text).toContain("### Art the morph can read");
@@ -406,7 +407,7 @@ describe("the art and warnings the portrait morphs guide teaches", () => {
     expect(clipped(art(eyeball + lashes, edge(CLOSED))).status).toBe("live");
     for (const [name, artifact, code] of [
       ["a lone edge", clipped(art(eyeball + edge(UPPER_OPEN), edge(CLOSED))), "aperture-unpaired"],
-      ["an edge that never moves", clipped(art(eyeball, "", lashes)), "edge-missing"],
+      ["an edge that never moves", clipped(art(eyeball, "", lashes)), "unmoved-clip-edges"],
       ["three edges sharing their tips", clipped(art(eyeball + lashes + edge("M0,50 C30,40 70,40 100,50 C70,45 30,45 0,50Z"), edge(CLOSED))), "aperture-ambiguous"],
       ["an edge inside its own target", clipped(art(`<g data-name="eye">${eyeball}${lashes}</g>`, `<g data-name="eye">${edge(CLOSED)}</g>`), "eye"), "clip-self-dependent"],
     ] as const) {
@@ -425,38 +426,37 @@ describe("the art and warnings the portrait morphs guide teaches", () => {
 
   test("a shape with geometry or a transform the bake cannot follow fades while the rest moves", () => {
     for (const [attrs, code] of [
-      [' r="1em"', "unsupported-element"],
-      [' r="4" style="r:8"', "unsupported-element"],
-      [' r="4" style="transform:translate(5px,0)"', "unsupported-transform"],
-      [' r="4" transform="rotate(10)" transform-origin="50 50"', "unsupported-transform"],
+      [' r="1em"', "inexact-geometry-attribute"],
+      [' r="4" style="r:8"', "inexact-geometry-style"],
+      [' r="4" style="transform:translate(5px,0)"', "unfollowed-layer-transform"],
+      [' r="4" transform="rotate(10)" transform-origin="50 50"', "unfollowed-layer-transform"],
     ] as const) {
       const svg = portrait().replace('<g data-name="eyes.open default">', `<g data-name="eyes.open default">\n<circle data-name="glint" cx="50" cy="40"${attrs} fill="blue"/>`);
       const artifact = bakeGuide(svg, blink({ layers: { glint: { fallback: "scale" } } }));
       expect(artifact.status, attrs).toBe("live");
       expect(codesOf(artifact), attrs).toContainEqual([code, "warning"]);
-      expect(artifact.diagnostics.find((d) => d.code === code)!.message, attrs).toContain("fades instead of moving");
     }
     expect(chapter()).toContain("A single shape the morph cannot follow fades instead of moving, with a warning naming its layer, while the rest of the portrait still moves");
   });
 
   test("`spread` grows and shrinks fills only, and shrinks a single contour that does not overlap itself and has no mask of its own", () => {
     const why = (label: string, spread: string) =>
-      bakeGuide(spreadPortrait(), spreadBlink({ [label]: { spread } })).diagnostics.filter((d) => d.code === "spread-ignored").map((d) => d.message);
+      bakedDiagnostics(bakeGuide(spreadPortrait(), spreadBlink({ [label]: { spread } }))).map((d) => d.code);
     expect(why("flat", "-1px")).toEqual([]);
     expect(why("flat", "1px")).toEqual([]);
-    expect(why("stroked", "1px")).toEqual([expect.stringContaining("grows or shrinks fills only")]);
-    expect(why("patterned", "1px")).toEqual([expect.stringContaining("a pattern")]);
-    expect(why("mottled", "1px")).toEqual([expect.stringContaining("a gradient whose stops differ in opacity")]);
-    expect(why("polylined", "1px")).toEqual([expect.stringContaining("`polyline`")]);
-    expect(why("doubled", "-1px")).toEqual([expect.stringContaining("more than one contour")]);
-    expect(why("looped", "-1px")).toEqual([expect.stringContaining("overlaps itself")]);
-    expect(why("masked", "-1px")).toEqual([expect.stringContaining("its own `mask`")]);
-    expect(why("still", "-1px")).toEqual([expect.stringContaining("none of its drawings is drawn between poses")]);
+    expect(why("stroked", "1px")).toEqual(["spread-of-stroke"]);
+    expect(why("patterned", "1px")).toEqual(["spread-of-fixed-fill"]);
+    expect(why("mottled", "1px")).toEqual(["spread-of-fixed-fill"]);
+    expect(why("polylined", "1px")).toEqual(["spread-of-polyline"]);
+    expect(why("doubled", "-1px")).toEqual(["spread-of-several-contours"]);
+    expect(why("looped", "-1px")).toEqual(["spread-of-overlapping-contour"]);
+    expect(why("masked", "-1px")).toEqual(["spread-of-masked-drawing"]);
+    expect(why("still", "-1px")).toEqual(["unmoved-spread"]);
     const text = chapter();
     expect(text).toContain("`spread` grows or shrinks fills only: a drawing that paints a stroke, its own or a `paints` entry's, keeps its own size");
     expect(text).toContain("Growing also skips a fill that is a pattern or a gradient whose stops differ in opacity, and a `polyline`");
     expect(text).toContain("A drawing shrinks only when it is a single contour that does not overlap itself and has no `mask` of its own");
-    expect(text).toContain("- A `spread-ignored` warning:");
+    expect(text).toContain("- A warning that `spread` does not apply or changes nothing:");
   });
 
   test("a `partner` list is read in priority order, the first listed label the pose draws deciding", () => {
@@ -480,7 +480,7 @@ describe("the art and warnings the portrait morphs guide teaches", () => {
     const missing = bakeGuide(partnerPortrait(), shadowBlink(["eyelash_top_left"]));
     expect(codesOf(missing)).toEqual([["partner-missing", "warning"]]);
     const depth = bakeGuide(portrait(), blink({ layers: { "eyelash_left": { depth: "mouth.open" } } }));
-    expect(codesOf(depth)).toContainEqual(["depth-ignored", "warning"]);
+    expect(codesOf(depth)).toContainEqual(["depth-of-other-group", "warning"]);
     const paints = bakeGuide(
       maskedPortrait(),
       maskedBlink([{ targets: ["eyelash_right"], state: "eyes.closed", when: "mask.on", fill: "#ccc" }]),
@@ -489,9 +489,14 @@ describe("the art and warnings the portrait morphs guide teaches", () => {
     expect(codesOf(paints)).toEqual([["paint-target-missing", "warning"]]);
     const text = chapter();
     const troubleshooting = text.slice(text.indexOf("## When something looks wrong"), text.indexOf("## The reference project"));
-    for (const code of ["spread-ignored", "depth-ignored", "partner-missing", "paint-target-missing"]) {
-      expect(troubleshooting).toContain(`- A \`${code}\` warning:`);
+    for (const warning of [
+      "that `spread` does not apply or changes nothing",
+      "that a layer keeps its place in the rest pose",
+      "that a pose draws none of the labels a drawing takes its shape from",
+    ]) {
+      expect(troubleshooting).toContain(`- A warning ${warning}:`);
     }
+    expect(troubleshooting).toContain("- A `paint-target-missing` warning:");
     expect(troubleshooting).toContain("- A portrait that shows still with an error on the artwork:");
     expect(troubleshooting).toContain("- A single shape that fades instead of moving:");
   });

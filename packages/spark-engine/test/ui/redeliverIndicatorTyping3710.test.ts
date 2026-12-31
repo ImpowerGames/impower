@@ -2,7 +2,7 @@ import { describe, expect, test } from "vitest";
 import { VisualNovelPresenter } from "../../src/game/core/classes/presenters/VisualNovelPresenter";
 import { createHarness, flushMicrotasks, type UIHarness } from "./harness/uiTestHarness";
 
-const SOURCE = `define config.ui {
+const SOURCE = `override config.ui {
   layouts_initial = { }
 }
 
@@ -10,7 +10,7 @@ define font.fancy {
   src = "https://example.com/fancy.woff2"
 }
 
-define style.action {
+override style.action {
   (> content) {
     font_family = "fancy"
   }
