@@ -20,6 +20,7 @@ import { Mode, parseMode } from "../luau/Module";
 import {
   checkingUnits,
   documentLine,
+  readDocumentUnits,
   type DefinitionReads,
   type LuauUnit,
 } from "./LuauDocumentChecker";
@@ -101,14 +102,14 @@ const TYPE_FUNCTION_LINE = /(\[string "([^"\n]*)"\]:)(\d+)(?=:)/;
 export function unitsToCheck({ uri, text, tree, cache, definitionReads, declares }: AnalysisDocumentInput): Pick<ReadDocument, "units" | "isFile"> {
   if (declares) return { units: [declares], isFile: false };
   const read = checkingUnits(uri, text, tree, cache);
-  if ("file" in read) return { units: [read.file, ...(definitionReads?.units ?? [])], isFile: true };
-  const storyOf = (unit: LuauUnit) => definitionReads?.story.get(unit.root.body.at(-1)!);
-  const withStory = (unit: LuauUnit): LuauUnit => {
-    const story = storyOf(unit);
+  const storyOf = ({ root }: Pick<LuauUnit, "root">) => definitionReads?.story.get(root);
+  const withStory = (unit: LuauUnit, story = storyOf(unit)): LuauUnit => {
     return story ? { ...unit, story, key: `${unit.key}\n${story.key}` } : unit;
   };
+  if ("file" in read) return { units: [withStory(read.file), ...(definitionReads?.units ?? [])], isFile: true };
+  const prelude = withStory(read.prelude, storyOf(readDocumentUnits(tree, text, false, cache).prelude));
   const flows = [...read.flows, ...read.emptyFlows.filter(storyOf).map((unit) => ({ ...unit, forLists: storyOf(unit)!.forLists }))];
-  return { units: [read.prelude, ...[...flows, ...read.definitions].map((unit) => withStory(unit.withArms ?? unit)), ...read.definitionFunctions, ...(definitionReads?.units ?? [])], isFile: false };
+  return { units: [prelude, ...[...flows, ...read.definitions, ...read.definitionFunctions].map((unit) => withStory(unit.withArms ?? unit)), ...(definitionReads?.units ?? [])], isFile: false };
 }
 
 export function unitMode(unit: LuauUnit, documentMode: TypecheckModeName): TypecheckModeName {

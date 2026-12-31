@@ -7,7 +7,7 @@ import { constantNumber } from "../../lower/define/configDefineEval";
 import { defineReader } from "../../lower/define/defineReader";
 import { unreadDefineLines } from "../../lower/define/unreadDefineLines";
 import { isBlankOrComment } from "../../syntax/codeComments";
-import { isLuauFile, sharedSparkdownParser } from "../../syntax/parser";
+import { sharedSparkdownParser } from "../../syntax/parser";
 import { RESERVED } from "../../syntax/ruleNames";
 import { LuauDocumentCache } from "../../typecheck/bridge/luauDocumentCache";
 import { luauOffsetPosition, luauPositionOffset, readLuauExpression, readLuauTrivia } from "../../typecheck/bridge/readLuauAst";
@@ -250,7 +250,7 @@ export function kindSetByNew(
   };
   const { tree, text, cache } = script;
   const { line, column } = luauOffsetPosition(newFrom, text, cache);
-  const definitionReads = readDefinitionReads(tree, text, isLuauFile(uri), isType, unreadDefineLines, cache);
+  const definitionReads = readDefinitionReads(tree, text, uri, isType, unreadDefineLines, cache);
   return kindGivenProperties(
     { uri, version: 0, text, tree, mode: "nonstrict", cache, definitionReads },
     { view, isType },
