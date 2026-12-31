@@ -5,7 +5,7 @@ import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
-import { CHECKOUT_OWNER_FILE, PROFILE_CLAIM_FILE, PROFILE_CLAIM_MS, PROFILE_LOCK_STALE_MS, checkoutDir, checkoutStateFiles, driverHome } from "../drive-web-editor/session-dir.mjs";
+import { CHECKOUT_OWNER_FILE, PROFILE_CLAIM_FILE, PROFILE_CLAIM_MS, PROFILE_LOCK_STALE_MS, checkoutDir, checkoutStateFiles, driverHome, driverSession } from "../drive-web-editor/session-dir.mjs";
 import { CHECKOUT_SCRATCH_NAME, CHECK_SCRATCH_NAME, GITHUB_CACHE_AGE_MS, GITHUB_CACHE_NAME, SCRATCH_AGE_MS, SCRATCH_NAME, VSCODE_BUILD_AGE_MS, VSCODE_LOG_AGE_MS, VSCODE_LOG_NAME, VSCODE_PROJECT_AGE_MS, checkScratchPid, githubCacheDir, vscodeDataDir, vscodeLayout } from "../drive-web-editor/scratch-locations.mjs";
 import { systemTemp } from "../drive-web-editor/worktree-temp.mjs";
 import { readRepos, ticketsRepo } from "../../repos.mjs";
@@ -15,6 +15,7 @@ import { machineSlotRoot, processIdentity } from "../../../scripts/reviewer-slot
 import { machineRoot, recoveredAgeMs, recoveredName } from "../../../scripts/test-suite-process.mjs";
 import { removeTreeEntries } from "../../scripts/link-safe-removal.mjs";
 import { RECORD_VERSION, acquire, emptyRecordFolder, launchDirOf, lockState, pointerName, recordFolderProblem } from "./record-folder.mjs";
+import { pullsOf, sessionsOf } from "./run-identity.mjs";
 import { cleanLauncherLeftovers } from "./launcher-leftovers.mjs";
 import { showRecords } from "./after-merge-records.mjs";
 import { lockApply, runningApply } from "./apply-lock.mjs";
@@ -308,6 +309,7 @@ export const liveDeps = {
   lockApply,
   runningApply,
   driverHome: () => driverHome(),
+  driverSession: () => driverSession(),
   tmpdir: () => systemTemp(),
   reviewerSlotRoot: () => machineSlotRoot,
   readEntries: (p) => fs.readdirSync(p, { withFileTypes: true }),
@@ -2115,7 +2117,7 @@ function unless(verdict, reasonOf) {
   return reason ? { remove: false, reason } : verdict;
 }
 
-export function driverDirKeeps(dir, deps, nowMs, processes) {
+export function driverDirKeeps(dir, deps, nowMs, processes, ownSession = null) {
   const keep = [];
   const why = (err) => String(err?.code ?? err?.message ?? err).split("\n")[0];
   const inspect = (file, label) => {
@@ -2172,7 +2174,7 @@ export function driverDirKeeps(dir, deps, nowMs, processes) {
     else if (claimAt.st) {
       const r = readJson(claim);
       if (r.err || typeof r.value?.at !== "number") keep.push(`session ${name}: its profile claim could not be read${r.err ? ` (${r.err})` : ""}`);
-      else if (nowMs - r.value.at < PROFILE_CLAIM_MS) keep.push(`session ${name}: its profile was claimed ${Math.max(0, Math.round((nowMs - r.value.at) / 60_000))} min ago, under the driver's ${PROFILE_CLAIM_MS / 60_000} min`);
+      else if (nowMs - r.value.at < PROFILE_CLAIM_MS && !(ownSession && r.value.session === ownSession)) keep.push(`session ${name}: its profile was claimed ${Math.max(0, Math.round((nowMs - r.value.at) / 60_000))} min ago, under the driver's ${PROFILE_CLAIM_MS / 60_000} min`);
     }
   }
   if (!processes.ok) keep.push("the processes on this machine could not be listed, so whether one is using it is unknown");
@@ -2224,6 +2226,7 @@ export async function cleanDriverDirs(ctx, deps, apply, record, rows, only = nul
   for (const r of worktrees.filter(goes)) for (const h of hashes(r.entry.path)) if (!owner.has(h)) owner.set(h, r.entry.path);
   const rel = (p) => path.relative(path.dirname(ctx.mainRoot), path.resolve(p));
   const nowMs = Date.parse(deps.now());
+  const ownSession = only ? deps.driverSession?.() ?? null : null;
   const out = [];
   let failed = 0;
   for (const name of names) {
@@ -2240,8 +2243,8 @@ export async function cleanDriverDirs(ctx, deps, apply, record, rows, only = nul
       decision = apply ? "kept" : "keep";
       why = recorded.keep;
     } else {
-      const keep = driverDirKeeps(dir, deps, nowMs, ctx.processes);
-      const holds = keep.length ? null : holdingReason(dir, scan, ctx, deps, apply);
+      const keep = driverDirKeeps(dir, deps, nowMs, ctx.processes, ownSession);
+      const holds = keep.length ? null : sparedReason(dir, ctx) ?? holdingReason(dir, scan, ctx, deps, apply);
       if (holds) keep.push(holds);
       if (keep.length) {
         decision = apply ? "kept" : "keep";
@@ -2464,6 +2467,12 @@ function jobProtection(dir, deps, ctx, { judgeClones = false, fresh = false } = 
   return reasons.join("; ");
 }
 
+function journalThreads(text) {
+  return text.split("\n").flatMap((line) => {
+    try { return [JSON.parse(line).thread?.number].filter(Number.isSafeInteger); } catch { return []; }
+  });
+}
+
 function finishClassifyJob(m, test, github, dir, deps, ctx) {
   const keep = [];
   if (m) {
@@ -2476,12 +2485,15 @@ function finishClassifyJob(m, test, github, dir, deps, ctx) {
   const { journals, unreadable } = jobJournals(dir);
   if (unreadable.length) keep.push(`${n(unreadable.length, "directory", "directories")} inside it could not be read (${listSome(unreadable, 2)})`);
   const live = new Set();
+  const threads = new Set();
   const unreadableStart = new Set();
   const processStarts = ctx.processStarts ?? processStartsOf(ctx.processes);
   for (const journal of journals) {
     let procs;
     try {
-      procs = journalProcesses(fs.readFileSync(journal, "utf8"));
+      const text = fs.readFileSync(journal, "utf8");
+      procs = journalProcesses(text);
+      if (ctx.sparesRuns) for (const number of journalThreads(text)) threads.add(number);
     } catch (err) {
       procs = null;
     }
@@ -2497,7 +2509,9 @@ function finishClassifyJob(m, test, github, dir, deps, ctx) {
   }
   if (unreadableStart.size) keep.push(`its journal records ${n(unreadableStart.size, "process", "processes")} whose pid is now held by a process whose start time cannot be read, so whether it is the recorded one is unknown (pid ${[...unreadableStart].join(", ")})`);
   if (live.size) keep.push(`its journal records ${n(live.size, "process", "processes")} still running (pid ${[...live].join(", ")})`);
-  const using = commandLineReason(dir, deps, ctx);
+  const held = m ? runHold({ tickets: [...threads], pull: Number(m[1]) }, ctx, deps) : null;
+  if (held) keep.push(held);
+  const using = useReason(dir, deps, ctx);
   if (using) keep.push(using);
   if (test && !journals.length) keep.push(`a test directory with no journal naming its process${keep.length ? "" : BY_NAME}`);
   if (keep.length) return { remove: false, reason: keep.join("; ") };
@@ -2670,7 +2684,9 @@ export function classifyFilerJob(dir, deps, ctx) {
   else if (ctx.worktrees.entries.some((entry) => samePath(entry.path, record.tree))) keep.push(`its tree ${record.tree} is still a registered worktree`);
   else if (deps.exists(record.tree)) keep.push(`its tree ${record.tree} is still there`);
   else finished = `its tree ${record.tree} is gone and registered nowhere`;
-  const using = commandLineReason(dir, deps, ctx);
+  const held = runHold({ session: record?.owner }, ctx, deps);
+  if (held) keep.push(held);
+  const using = useReason(dir, deps, ctx);
   if (using) keep.push(using);
   if (keep.length) return { remove: false, reason: keep.join("; ") };
   return { remove: true, reason: `a finished filing run: ${finished}` };
@@ -2728,7 +2744,14 @@ export async function cleanFilerJobs(ctx, deps, apply, record, only = null) {
 
 const REDGREEN_AGE_MS = 24 * 60 * 60 * 1000;
 
-function commandLineReason(dir, deps, ctx) {
+function sparedReason(dir, ctx) {
+  const spared = ctx.spared?.find((p) => isInside(p, dir) || isInside(dir, p));
+  return spared ? `the retirement that runs this cleanup accepted that ${spared} stays` : null;
+}
+
+function useReason(dir, deps, ctx) {
+  const spared = sparedReason(dir, ctx);
+  if (spared) return spared;
   if (!ctx.processes.ok) return "the processes on this machine could not be listed, so whether one is using it is unknown";
   const users = usersOf(dir, ctx.processes.list, deps.pid());
   return users.length ? `its path is on the command line of ${listSome(users.map((p) => `pid ${p.pid} (${p.name})`), 2)}` : null;
@@ -2754,7 +2777,7 @@ export function classifyRedgreen(dir, deps, ctx) {
     if (alive === true) keep.push(`its owner.json names pid ${ownerPid}, which is running; a red/green run may still be restoring from it`);
     else if (alive === "unreadable") keep.push(`its owner.json names pid ${ownerPid}, whose start time cannot be read, so whether it is the recorded one is unknown; a red/green run may still be restoring from it`);
   }
-  const using = commandLineReason(dir, deps, ctx);
+  const using = useReason(dir, deps, ctx);
   if (using) keep.push(using);
   if (keep.length) return { remove: false, reason: keep.join("; ") };
   return { remove: true, reason: `a redgreen snapshot last written ${hours(age)} ago` };
@@ -2766,7 +2789,7 @@ export function classifyAged(dir, deps, ctx, scan, what, limitMs) {
   const age = own == null || !scan ? null : Date.parse(deps.now()) - Math.max(own, scan.newestMs ?? own);
   if (age == null) keep.push("when anything in it was last written could not be read");
   else if (age < limitMs) keep.push(`last written ${hours(age)} ago, under the ${hours(limitMs)} limit`);
-  const using = commandLineReason(dir, deps, ctx);
+  const using = useReason(dir, deps, ctx);
   if (using) keep.push(using);
   if (keep.length) return { remove: false, reason: keep.join("; ") };
   return { remove: true, reason: `${what}, last written ${hours(age)} ago, past the ${hours(limitMs)} limit` };
@@ -2827,7 +2850,7 @@ export function classifyTestRun(dir, deps, ctx, scan = null) {
   }
   if (children.length) keep.push(`an unfinished attempt's child is still running (pid ${children.join(", ")})`);
   if (unreadableChildren.length) keep.push(`an unfinished attempt's child pid's start time cannot be read, so whether it is the recorded one is unknown (pid ${unreadableChildren.join(", ")})`);
-  const using = commandLineReason(dir, deps, ctx);
+  const using = useReason(dir, deps, ctx);
   if (using) keep.push(using);
   if (keep.length) return { remove: false, reason: keep.join("; ") };
   return { remove: true, reason: run.active === false ? "a finished test-suite run" : `a test-suite run whose coordinator pid ${ownerPid} is dead` };
@@ -2880,18 +2903,18 @@ async function listOtherScratch(tmp, covered, deps, apply, record) {
   return rows;
 }
 
-export async function cleanScratch(ctx, deps, apply, record) {
+export async function cleanScratch(ctx, deps, apply, record, { others = true, suiteRun = classifyTestRun } = {}) {
   const tmp = path.join(ctx.mainRoot, ".tmp");
   const suites = path.join(ctx.mainRoot, ".git", "test-suites");
   const groups = [
     { label: `redgreen snapshots under ${tmp}`, root: tmp, names: deps.listDirs(tmp).filter((d) => /^redgreen-/.test(d)), classify: classifyRedgreen },
     { label: `test-suite runs under ${tmp}`, root: tmp, names: deps.listDirs(tmp).filter((d) => /^impower-suite-direct-/.test(d)), classify: classifyDirectRun },
-    { label: `test-suite runs under ${suites}`, root: suites, names: deps.listDirs(suites), classify: classifyTestRun },
+    { label: `test-suite runs under ${suites}`, root: suites, names: deps.listDirs(suites), classify: suiteRun },
     { label: `driver scratch and caches under ${tmp}`, root: tmp, names: deps.listDirs(tmp).filter((d) => CHECKOUT_SCRATCH_NAME.test(d)), classify: aged("driver scratch or a cache", SCRATCH_AGE_MS) },
   ];
   const { failed, rows } = await cleanGroups(groups, ctx, deps, apply, record);
   const covered = new Set(groups.filter((g) => g.root === tmp).flatMap((g) => g.names));
-  rows.push(...await listOtherScratch(tmp, covered, deps, apply, record));
+  if (others) rows.push(...await listOtherScratch(tmp, covered, deps, apply, record));
   return { failed, rows };
 }
 
@@ -2995,7 +3018,7 @@ function cleanAgedFiles({ label, root, match, limitMs, usedBy = () => null }, ct
         young++;
         continue;
       }
-      why = commandLineReason(file, deps, ctx) ?? usedBy(file);
+      why = useReason(file, deps, ctx) ?? usedBy(file);
     } catch (err) {
       why = `its age could not be read (${err.code ?? err.message})`;
     }
@@ -3253,14 +3276,14 @@ export function classifyRootFile(file, deps, ctx, where = "under the worktrees r
   const age = mtime == null ? null : Date.parse(deps.now()) - mtime;
   if (age == null) keep.push("its age could not be read");
   else if (age < ROOT_FILE_AGE_MS) keep.push(`written ${hours(age)} ago, under the ${hours(ROOT_FILE_AGE_MS)} threshold; a session may still be writing it`);
-  const using = commandLineReason(file, deps, ctx);
+  const using = useReason(file, deps, ctx);
   if (using) keep.push(using);
   if (keep.length) return { remove: false, reason: keep.join("; ") };
   return { remove: true, reason: `a file ${where}, last written ${hours(age)} ago` };
 }
 
 function classifyEmptiedFolder(dir, deps, ctx) {
-  const using = commandLineReason(dir, deps, ctx);
+  const using = useReason(dir, deps, ctx);
   return using ? { remove: false, reason: using } : { remove: true, reason: "an empty type folder whose worktrees are gone" };
 }
 
@@ -3446,7 +3469,7 @@ function unrecognisedReason(dir, scan, foreign, ctx, deps, named) {
   if (foreign) reasons.push(`its session also holds an owner.json naming ${foreign}, outside this checkout`);
   const holding = holdingReason(dir, scan, ctx, deps, false);
   if (holding) reasons.push(holding);
-  const using = commandLineReason(dir, deps, ctx);
+  const using = useReason(dir, deps, ctx);
   if (using) reasons.push(using);
   return reasons.join("; ");
 }
@@ -3495,6 +3518,26 @@ export function runPointers(ctx, deps) {
     }
   }
   return { records, unreadable };
+}
+
+function runHold({ tickets = [], pull = null, session = null }, ctx, deps) {
+  if (!ctx.sparesRuns) return null;
+  const { records, unreadable } = runPointers(ctx, deps);
+  if (unreadable.length) return `the coordinator pointer ${unreadable[0].pointer} could not be read (${unreadable[0].why}), so whether its run still needs this cannot be told`;
+  for (const named of records) {
+    let run;
+    try {
+      run = JSON.parse(deps.readFile(named.record));
+      if (!run || typeof run !== "object") throw new Error("it is not a run record");
+    } catch (err) {
+      if (err?.code === "ENOENT") continue;
+      return `the run record ${named.record} could not be read (${errorText(err)}), so whether its run still needs this cannot be told`;
+    }
+    const ticket = tickets.find((number) => number === run.issue || run.tickets?.[number]) ?? Object.keys(run.tickets ?? {}).find((number) => pullsOf(run, Number(number)).includes(pull));
+    if (ticket) return `#${ticket} belongs to the active run of #${run.issue}, which cleans up after itself`;
+    if (session && sessionsOf(run).add(named.coordinator).has(session)) return `its session ${session} works for the active run of #${run.issue}, which cleans up after itself`;
+  }
+  return null;
 }
 
 function pointerReason(dir, pointers) {
@@ -3555,7 +3598,7 @@ function recordedWriters(record, ctx, deps) {
     if (pending && here(pending.host) && typeof pending.artifactParent === "string" && pending.launchId) dirs.push(launchDirOf(pending, number));
     for (const dir of dirs.filter((d) => typeof d === "string" && path.isAbsolute(d))) {
       if (running.length > before) break;
-      const using = commandLineReason(dir, deps, ctx);
+      const using = useReason(dir, deps, ctx);
       if (using) running.push(`its writer of #${number} may still run: for its launch directory ${dir}, ${using}`);
     }
   }
@@ -3598,7 +3641,7 @@ function classifyRunPointer(named, parent, scan, deps, ctx, fresh = false) {
   const { around } = nestingIn(dir, ctx, deps, fresh);
   if (around) keep.push(`it is inside the worktree ${around}`);
   keep.push(...recordedWriters(record, ctx, deps));
-  const using = commandLineReason(dir, deps, ctx);
+  const using = useReason(dir, deps, ctx);
   if (using) keep.push(using);
   if (!keep.length) {
     const holding = holdingReason(dir, scan, ctx, deps, fresh);
@@ -3742,7 +3785,9 @@ export function classifyWriterArtifacts(dir, deps, ctx, layout = "cli", foreign 
   }
   const pointed = pointerReason(dir, ctx.pointers);
   if (pointed) keep.push(pointed);
-  const using = commandLineReason(dir, deps, ctx);
+  const held = runHold({ tickets: [issue] }, ctx, deps);
+  if (held) keep.push(held);
+  const using = useReason(dir, deps, ctx);
   if (using) keep.push(using);
   if (keep.length) return { remove: false, reason: keep.join("; ") };
   const what = kind === "writer" ? "a writer's private artifacts" : kind === "launch" ? "a writer launch's streams" : "a writer resume's streams";
@@ -3761,7 +3806,7 @@ export function classifySessionFiles(scratch, verdicts, deps, ctx, layout = "cli
   else if (verdicts.some((v) => !v.remove)) keep.push("a directory in it is kept, so its session's work is not finished");
   const pointed = pointerReason(scratch, ctx.pointers);
   if (pointed) keep.push(pointed);
-  const using = commandLineReason(scratch, deps, ctx);
+  const using = useReason(scratch, deps, ctx);
   if (using) keep.push(using);
   if (keep.length) return { remove: false, reason: keep.join("; ") };
   return { remove: true, reason: recorded ? "files left at the top of a session's scratch directory, whose every ticket folder that records it is finished" : "files left at the top of a finished session's scratchpad, whose every writer directory goes" };
@@ -3866,6 +3911,8 @@ function folderWaits(folder, ctx, deps, gone = (dir) => isGone(dir, deps)) {
   const ticket = ticketState(folder.issue, ctx, deps);
   if (ticket.state === "open") return `its issue ${ticket.repo}#${folder.issue} is open`;
   if (ticket.state !== "closed") return `the state of its issue #${folder.issue} could not be read (${ticket.err})`;
+  const held = runHold({ tickets: [folder.issue] }, ctx, deps);
+  if (held) return held;
   const left = folder.artifacts.filter((dir) => !gone(dir));
   return left.length ? `${listSome(left.map((dir) => path.basename(dir)), 2)} in it ${left.length === 1 ? "stays" : "stay"}` : null;
 }
@@ -4025,7 +4072,7 @@ export async function cleanWriterArtifacts(ctx, deps, apply, record, only = null
   for (const { dir } of chosen) {
     const folder = readTicketFolder(dir, ctx, deps);
     const scan = folder.unread ? null : await scanOf(dir);
-    const waitsFor = (now, fresh, judged, left) => folderWaits(left, now, deps, fresh ? undefined : gone) ?? pointerReason(dir, now.pointers) ?? commandLineReason(dir, deps, now) ?? holdingReason(dir, scan, now, deps, fresh, { judged });
+    const waitsFor = (now, fresh, judged, left) => folderWaits(left, now, deps, fresh ? undefined : gone) ?? pointerReason(dir, now.pointers) ?? useReason(dir, deps, now) ?? holdingReason(dir, scan, now, deps, fresh, { judged });
     const waiting = waitsFor(ctx, false, new Map(), folder);
     const verdict = (what) => (waiting ? { remove: false, reason: `its ticket folder is not finished: ${waiting}` } : { remove: true, reason: `${what} of a ticket whose issue is closed and whose writer directories are gone` });
     const fresh = waiting || !apply ? null : freshNow();
@@ -4100,11 +4147,12 @@ function rowPrinter(rows, ctx, log) {
 }
 
 export function parseArgs(argv) {
-  const opts = { apply: false, root: null, remove: null, worktrees: false };
+  const opts = { apply: false, root: null, remove: null, worktrees: false, leftovers: false };
   for (let i = 0; i < argv.length; i++) {
     const a = argv[i];
     if (a === "--apply") opts.apply = true;
     else if (a === "--worktrees") opts.worktrees = true;
+    else if (a === "--leftovers") opts.leftovers = true;
     else if (a === "--root" || a.startsWith("--root=")) {
       opts.root = a === "--root" ? argv[++i] : a.slice("--root=".length);
       if (!opts.root) die("--root needs the path of the main checkout after it");
@@ -4113,16 +4161,17 @@ export function parseArgs(argv) {
       opts.remove = a === "--remove" ? argv[++i] : a.slice("--remove=".length);
       if (!opts.remove) die("--remove needs the path of the directory to remove after it");
       if (!path.isAbsolute(opts.remove)) die(`--remove ${opts.remove} is not an absolute path; --remove names the directory in full, so that a relative path resolved against whatever directory the shell is in never names the wrong one`);
-    } else die(`unknown option ${a}; the options are --worktrees, --apply, --root <path> and --remove <path>`);
+    } else die(`unknown option ${a}; the options are --worktrees, --leftovers, --apply, --root <path> and --remove <path>`);
   }
   if (opts.worktrees && (opts.apply || opts.remove)) die("--worktrees is a dry run that lists worktrees only; it takes neither --apply nor --remove");
+  if (opts.leftovers && (opts.worktrees || opts.remove)) die("--leftovers judges only what finished sessions left in the agents' scratch folders, never a worktree; it takes neither --worktrees nor --remove");
   if (opts.apply && !opts.root) die("--apply needs --root <path>, the main checkout it is to act on, so the repository comes from the command line and never from the current directory alone; the dry run needs no --root");
   if (opts.remove && !opts.apply) die("--remove <path> needs --apply --root <path>: it removes the one directory it names and has no dry run");
   return opts;
 }
 
 export async function main(argv, given = liveDeps) {
-  const { apply, root: namedRoot, remove, worktrees } = parseArgs(argv);
+  const { apply, root: namedRoot, remove, worktrees, leftovers } = parseArgs(argv);
   const { deps, limit } = worktrees ? limitRun(given, runExec) : { deps: given, limit: null };
   const log = deps.log;
 
@@ -4151,12 +4200,13 @@ export async function main(argv, given = liveDeps) {
   if (!apply) {
     ctx.running = deps.runningApply(mainRoot);
     if (ctx.running) log(`the --apply run of pid ${ctx.running.pid}, started ${ctx.running.at}, is removing things now, so rows may be out of date; run this again once it ends`);
-    return cleanAll(argv, { apply, remove }, ctx, deps, entries, cwd);
+    return leftovers ? cleanFinishedLeftovers(argv, apply, ctx, deps, entries) : cleanAll(argv, { apply, remove }, ctx, deps, entries, cwd);
   }
   const lock = await deps.lockApply(mainRoot, argv.join(" "), log, lockOptions(deps));
   if (lock.refused) die(lock.refused);
   try {
-    return await cleanAll(argv, { apply, remove }, ctx, deps, parseWorktreeList(gitOrDie(deps, ["worktree", "list", "--porcelain"], cwd)), cwd);
+    const current = parseWorktreeList(gitOrDie(deps, ["worktree", "list", "--porcelain"], cwd));
+    return await (leftovers ? cleanFinishedLeftovers(argv, apply, ctx, deps, current) : cleanAll(argv, { apply, remove }, ctx, deps, current, cwd));
   } finally {
     lock.release();
   }
@@ -4197,6 +4247,47 @@ export async function cleanTicketLeftovers({ mainRoot, worktree = null, branch =
   } finally {
     lock.release();
   }
+}
+
+async function cleanFinishedLeftovers(argv, apply, ctx, deps, entries) {
+  const { log } = deps;
+  const { mainRoot } = ctx;
+  const logPath = path.join(mainRoot, ".git", LOG_NAME);
+  const record = apply ? recorder(logPath, ctx, deps) : () => {};
+  ctx.sparesRuns = true;
+  ctx.spared = deps.spared ?? [];
+  log("fetching origin with --prune ...");
+  const fetched = deps.exec("git", ["fetch", "--prune", "origin"], mainRoot, FETCH_TIMEOUT_MS);
+  if (fetched.status !== 0) {
+    const why = `git fetch --prune origin failed in ${mainRoot}: ${fetched.err || fetched.out || "no output"}`;
+    if (apply) die(`${why}; nothing was removed`);
+    log(`${why}; the rows below are judged against the origin refs as of the last successful fetch`);
+  }
+  ctx.processes = deps.processes();
+  ctx.processStarts = processStartsOf(ctx.processes);
+  record({ run: argv.join(" "), main: mainRoot });
+  ctx.ownWorktrees = ownWorktreesOf(entries, parseLog(deps.readLog(logPath)));
+  ctx.worktreeInventory = worktreeInventory(ctx, deps);
+  ctx.nestingInventory = ctx.worktreeInventory;
+  const results = [
+    await cleanDriverDirs(ctx, deps, apply, record, entries.map((entry) => ({ entry, decision: apply ? "kept" : "keep" }))),
+    await cleanJobsAsync(ctx, deps, apply, record),
+    await cleanFilerJobs(ctx, deps, apply, record),
+    cleanJobFiles(ctx, deps, apply, record),
+    await cleanScratch(ctx, deps, apply, record, { others: false, suiteRun: classifyDirectRun }),
+    await cleanMachineScratch(ctx, { ...deps, suiteRoot: null }, apply, record),
+    await cleanWriterArtifacts(ctx, deps, apply, record),
+  ];
+  const rows = results.flatMap((r) => r.rows);
+  const going = rows.filter((r) => r.decision === (apply ? "removed" : "remove"));
+  const failed = results.reduce((sum, r) => sum + r.failed, 0);
+  const count = n(going.length, "leftover");
+  const kept = rows.length - going.length - failed;
+  const summary = `${apply ? `Removed ${count}` : `Dry run; nothing was removed. ${count} to remove`} of finished sessions, ${kept} kept${failed ? `, ${failed} failed` : ""}. No worktree, branch, coordinator pointer or reviewer slot was judged.`;
+  log("");
+  log(summary);
+  record({ summary });
+  return failed ? 1 : 0;
 }
 
 async function cleanAll(argv, { apply, remove }, ctx, deps, entries, cwd) {
