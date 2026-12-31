@@ -1,8 +1,8 @@
 import { describe, expect, it, vi } from "vitest";
-import { unsupportedConstructMessage } from "../../src/compiler/story/unsupportedConstructMessage";
+import { unsupportedConstruct } from "../../src/compiler/story/unsupportedConstructMessage";
 import type { SparkProgram } from "../../src/compiler/types/programTypes";
 import { compileScript, programSession, recordedScript, storyBeats } from "./programHarness";
-import { reportText } from "../reportText";
+import { coded, reportText } from "../reportText";
 
 const OTHER = ["scene other", "  Hello.", "end", ""];
 const START = ["scene start", "  A.", "end", ""];
@@ -26,12 +26,12 @@ const on = (lines: readonly string[], marked: string, name: string, message: str
   return `${line}:${at}-${line}:${at + name.length} ${message}`;
 };
 
-const GO_TO_OTHER = "`other` is a scene, not a function: go to it with `-> other` on a line of its own.";
-const NO_TEXT = "`other` is a scene, not a function, so it gives back no value to show in a line. Go to it with `-> other` on a line of its own.";
-const NO_VALUE = "`other` is a scene, not a function: it can't be called and gives back no value.";
-const NO_HANDLER = "`other` is a scene, not a function, so a handler can't call it.";
+const GO_TO_OTHER = coded("flow-called-as-statement", { name: "other", kind: "scene", divert: "-> other" });
+const NO_TEXT = coded("flow-called-in-line", { name: "other", kind: "scene", divert: "-> other" });
+const NO_VALUE = coded("flow-called-as-value", { name: "other", kind: "scene" });
+const NO_HANDLER = coded("flow-called-in-handler", { name: "other", kind: "scene" });
 const callInstead = (name: string) =>
-  `A function can't be diverted to: call \`${name}\` instead, as \`& ${name}()\` on a line of its own or \`{${name}()}\` in a line.`;
+  coded("divert-to-function", { name });
 
 const CALLS: [string, string[], string, string][] = [
   ["a statement", inStart("& other()"), "other()", GO_TO_OTHER],
@@ -99,14 +99,14 @@ describe("a call of a scene, a branch or a label (impower-internal#4364)", () =>
   it("names a branch", () => {
     const lines = ["scene start", "  & spot()", "  branch spot", "    Hi.", "  end", "end", ""];
     expect(errorsIn(compiled(lines))).toEqual([
-      on(lines, "spot()", "spot", "`spot` is a branch, not a function: go to it with `-> spot` on a line of its own."),
+      on(lines, "spot()", "spot", coded("flow-called-as-statement", { name: "spot", kind: "branch", divert: "-> spot" })),
     ]);
   });
 
   it("names a label, and a label a divert passes arguments", () => {
     const lines = ["scene start", "  label again", "  A.", "  & again()", "  -> again(1)", "end", ""];
     expect(errorsIn(compiled(lines)).sort()).toEqual([
-      on(lines, "again()", "again", "`again` is a label, not a function: go to it with `-> again` on a line of its own."),
+      on(lines, "again()", "again", coded("flow-called-as-statement", { name: "again", kind: "label", divert: "-> again" })),
       on(lines, "-> again(1)", "-> again(1)", "`again` is a label, which takes no arguments: go to it with `-> again`."),
     ]);
   });
@@ -115,7 +115,7 @@ describe("a call of a scene, a branch or a label (impower-internal#4364)", () =>
     for (const call of ["shop()", "shop(1)"]) {
       const lines = ["scene shop(a)", "  {a}", "end", "", "scene start", `  & ${call}`, "end", ""];
       expect(errorsIn(compiled(lines))).toEqual([
-        on(lines, `& ${call}`, "shop", "`shop` is a scene, not a function: go to it with `-> shop(…)` on a line of its own."),
+        on(lines, `& ${call}`, "shop", coded("flow-called-as-statement", { name: "shop", kind: "scene", divert: "-> shop(…)" })),
       ]);
     }
   });
@@ -208,7 +208,7 @@ describe("a construct the program cannot build (impower-internal#4364)", () => {
   it.each(["Divert", "DivertTarget", "Expression", "Function", "Knot", "ParsedObject", "an operand of CallStd"])(
     "keeps the name %s out of its message",
     (construct) => {
-      expect(unsupportedConstructMessage(construct)).toBe("This statement cannot be compiled as it is written.");
+      expect(unsupportedConstruct(construct).code).toBe("unsupported-statement");
     },
   );
 

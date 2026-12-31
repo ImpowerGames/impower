@@ -1,7 +1,9 @@
 import { describe, expect, test } from "vitest";
 import { recordedStory, type RecordingContext } from "../corpus/recordedStory";
+import type { SparkDiagnostic } from "../../src/compiler/types/diagnosticTypes";
 import { testCompiler } from "../engineUnderTest";
 import { runConformanceSource } from "./conformanceTestHarness";
+import { coded, reportText } from "../reportText";
 
 const MAIN = "inmemory:///main.sd";
 
@@ -22,10 +24,10 @@ function compileProject(files: Record<string, string>) {
     }) as never,
   });
   const { program } = compiler.compile({ textDocument: { uri: MAIN } });
-  const shown = (list: { message: string | { value: string }; severity?: number; data?: any }[] = []) =>
+  const shown = (list: readonly SparkDiagnostic[] = []) =>
     list
       .filter((d) => d.severity! <= 2)
-      .map((d) => ({ message: typeof d.message === "string" ? d.message : d.message.value, data: d.data }));
+      .map((d) => ({ message: reportText(d), data: d.data }));
   const messages = shown(Object.values(program.diagnostics ?? {}).flat()).map(({ message }) => message);
   return { program, messages, inMain: shown(program.diagnostics?.[MAIN]) };
 }
@@ -83,8 +85,8 @@ describe("helpers.sdm and helpers.luau in one folder", () => {
   });
 
   test.each([
-    ["helpers.luau", "Could not find a module file named 'helpers.luau' in the project. Did you mean 'helpers'?", "helpers"],
-    ['"lib/helpers.luau"', "Could not find 'lib/helpers.luau' for 'run' statement. Did you mean 'lib/helpers.sdm'?", '"lib/helpers.sdm"'],
+    ["helpers.luau", coded("unknown-run-name-with-matches", { name: "helpers.luau", matches: "'helpers'" }), "helpers"],
+    ['"lib/helpers.luau"', coded("unknown-run-path-with-matches", { path: "lib/helpers.luau", matches: "'lib/helpers.sdm'" }), '"lib/helpers.sdm"'],
   ])("offer the .sdm file where the script names the .luau one: run %s", (operand, message, fixed) => {
     const { inMain } = compileProject({ "main.sd": mainRunning(operand), ...BOTH });
     expect(inMain.map((d) => [d.message, d.data.runFixes[0].newText])).toEqual([[message, fixed]]);
@@ -135,7 +137,7 @@ describe("a project whose helpers file is a .luau file", () => {
       "other/main.sd": "scene start\n  done\nend\n",
       "other/helpers.luau": BROKEN,
     });
-    expect(inMain.map(({ message }) => message)).toEqual(["Could not find a module file named 'helpers' in the project."]);
+    expect(inMain.map(({ message }) => message)).toEqual([coded("unknown-run-name", { name: "helpers" })]);
   });
 
   test("follows the file as it is added and renamed", () => {
@@ -170,7 +172,7 @@ describe("a module name the project cannot settle", () => {
       "a/helpers.sdm": "harness_record(1)\n",
       "b/helpers.sdm": "harness_record(2)\n",
     });
-    expect(inMain.map((d) => d.data)).toEqual([
+    expect(inMain.map((d) => d.data)).toMatchObject([
       {
         runFixes: [
           { title: 'Use "a/helpers.sdm"', newText: '"a/helpers.sdm"' },
@@ -181,12 +183,12 @@ describe("a module name the project cannot settle", () => {
   });
 
   test.for([
-    ['"Helpers"', "Could not find 'Helpers.sdm' for 'run' statement. Did you mean 'helpers.sdm'?", '"helpers"'],
-    ['"helpers.SDM"', "Could not find 'helpers.SDM' for 'run' statement. Did you mean 'helpers.sdm'?", '"helpers.sdm"'],
-    ['"helpers.luau"', "Could not find 'helpers.luau' for 'run' statement. Did you mean 'helpers.sdm'?", '"helpers.sdm"'],
-    ["Helpers", "Could not find a module file named 'Helpers' in the project. Did you mean 'helpers'?", "helpers"],
-    ["helpers.SDM", "Could not find a module file named 'helpers.SDM' in the project. Did you mean 'helpers'?", "helpers"],
-    ["helpers.luau", "Could not find a module file named 'helpers.luau' in the project. Did you mean 'helpers'?", "helpers"],
+    ['"Helpers"', coded("unknown-run-path-with-matches", { path: "Helpers.sdm", matches: "'helpers.sdm'" }), '"helpers"'],
+    ['"helpers.SDM"', coded("unknown-run-path-with-matches", { path: "helpers.SDM", matches: "'helpers.sdm'" }), '"helpers.sdm"'],
+    ['"helpers.luau"', coded("unknown-run-path-with-matches", { path: "helpers.luau", matches: "'helpers.sdm'" }), '"helpers.sdm"'],
+    ["Helpers", coded("unknown-run-name-with-matches", { name: "Helpers", matches: "'helpers'" }), "helpers"],
+    ["helpers.SDM", coded("unknown-run-name-with-matches", { name: "helpers.SDM", matches: "'helpers'" }), "helpers"],
+    ["helpers.luau", coded("unknown-run-name-with-matches", { name: "helpers.luau", matches: "'helpers'" }), "helpers"],
   ])("offers the file that is there: run %s", ([operand, message, fixed], context) => {
     const { inMain } = compileProject({ "main.sd": mainRunning(operand!), "helpers.sdm": "harness_record(1)\n" });
     expect(inMain.map((d) => [d.message, d.data.runFixes[0].newText])).toEqual([[message, fixed]]);

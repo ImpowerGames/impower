@@ -1,6 +1,7 @@
 import { describe, expect, test, vi } from "vitest";
 import type { SparkProgram } from "../../src/compiler/types/programTypes";
 import { compileScript, programSession } from "./programHarness";
+import { coded } from "../reportText";
 
 const DECLARATIONS = [
   "function own()",
@@ -90,7 +91,7 @@ describe.each(PLACES)("a wrong call in %s is reported on the name that is wrong 
 
   test("a LIST call, whatever its number of arguments, is told that the type is not supported", () => {
     const { reports, hidden } = reported([...DECLARATIONS, ...script("LIST_RANGE(1)"), ...START]);
-    expect(reports.map((report) => report.replace(/^\S+ /, ""))).toEqual(["The `LIST` type is not supported: use a table."]);
+    expect(reports.map((report) => report.replace(/^\S+ /, ""))).toEqual([coded("unsupported-list-type")]);
     expect(hidden).toEqual([]);
   });
 });

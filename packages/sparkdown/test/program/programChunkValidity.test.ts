@@ -1,5 +1,3 @@
-import { labelBetweenOptionsMessage } from "../../src/compiler/diagnostics/compilerDiagnostics";
-import { LABEL_CLASH, unsupportedConstructMessage } from "../../src/compiler/story/unsupportedConstructMessage";
 import { describe, expect, it } from "vitest";
 import { DiagnosticSeverity } from "../../src/compiler/types/diagnosticTypes";
 import type { SparkProgram } from "../../src/compiler/types/programTypes";
@@ -16,6 +14,7 @@ import {
   uniqueKeys,
   untouchedChunks,
 } from "./programStatements";
+import { coded } from "../reportText";
 
 function quiet<T>(fn: () => T): T {
   const { warn, error } = console;
@@ -123,7 +122,7 @@ describe("a label inserted between choices an `if` gates (#1632)", () => {
   ].join("\n");
 
   const expectReported = ({ diagnostics }: { diagnostics: string[] }) =>
-    expect(diagnostics.filter((line) => line.endsWith(labelBetweenOptionsMessage("dup")))).toHaveLength(1);
+    expect(diagnostics.filter((line) => line.endsWith(coded("label-between-options", { name: "dup" })))).toHaveLength(1);
 
   it("is reported as a cold compile reports it, with choices that have bodies", () => {
     const { incremental, cold } = editOnce(
@@ -568,7 +567,7 @@ describe("a block inserted beside one whose function has the same name (I-1760)"
 });
 
 describe("a name two definitions share (#1934)", () => {
-  const CLASH = unsupportedConstructMessage(LABEL_CLASH);
+  const CLASH = coded("clashing-label");
   const after = (text: string, line: string) => text.indexOf(line) + line.length;
   const expectSameClash = ({ incremental, cold }: ReturnType<typeof editOnce>) => {
     expect(cold.diagnostics.some((d) => d.includes(CLASH))).toBe(true);

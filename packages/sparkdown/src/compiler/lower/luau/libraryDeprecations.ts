@@ -16,12 +16,14 @@ const DEPRECATED_FUNCTIONS: ReadonlyMap<string, Deprecation> = new Map<string, D
   ["unpack", diagnostics["deprecated-unpack"]],
 ]);
 
+export const libraryDeprecation = (name: string): Deprecation | undefined => DEPRECATED_FUNCTIONS.get(name);
+
 export function validateStdLibDeprecation(
   resolvedName: string,
   range: { from: number; to: number },
   ctx: LowerContext,
 ): void {
-  const deprecated = DEPRECATED_FUNCTIONS.get(resolvedName);
+  const deprecated = libraryDeprecation(resolvedName);
   if (!deprecated) return;
   ctx.diagnostics?.push({
     report: report(deprecated),

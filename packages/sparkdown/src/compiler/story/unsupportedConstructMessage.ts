@@ -64,5 +64,3 @@ export const unsupportedConstruct = (construct: string): Reported => {
       return report(diagnostics["unsupported-statement"]);
   }
 };
-
-export const unsupportedConstructMessage = (construct: string): string => unsupportedConstruct(construct).message.value;

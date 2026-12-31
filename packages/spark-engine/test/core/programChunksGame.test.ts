@@ -2,11 +2,11 @@ import { describe, expect, it } from "vitest";
 import { buildBeatsFixture } from "../../../../scripts/bench/preview-fixture.mjs";
 import { SparkdownCompiler } from "@impower/sparkdown/src/compiler";
 import type { SparkProgram } from "@impower/sparkdown/src/compiler/types";
-import { unsupportedConstructMessage } from "@impower/sparkdown/src/compiler/story";
 import type { Game } from "../../src/game/core/classes/Game";
 import { GameEncounteredRuntimeErrorMessage } from "../../src/game/core/classes/messages/GameEncounteredRuntimeError";
 import { gameUnderTest } from "../harness/gameUnderTest";
 import { canRun, madeByTheFactory, runLine } from "@impower/sparkdown/test/vmReads";
+import { coded } from "@impower/sparkdown/test/reportText";
 
 const MAIN = "file:///local/main.sd";
 
@@ -389,7 +389,7 @@ describe("a compile that holds a construct the program cannot compile", () => {
         d.range.start.line,
         typeof d.message === "string" ? d.message : d.message.value,
       ]);
-    expect(errors).toEqual([[4, unsupportedConstructMessage("external")]]);
+    expect(errors).toEqual([[4, coded("unsupported-external")]]);
     expect(program.chunks).toBeUndefined();
     const game = createGame(compile({ [MAIN]: "scene start\n  One.\n  Two.\nend\n" }).program, {
       file: MAIN,

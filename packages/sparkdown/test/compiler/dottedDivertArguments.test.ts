@@ -2,6 +2,7 @@ import { describe, expect, test } from "vitest";
 import { SparkdownCompiler } from "../../src/compiler/SparkdownCompiler";
 import { parseSource } from "./grammarSnapshot";
 import { compareEnginesFull, formatDivergences } from "./scopeEquality";
+import { coded, reportText } from "../reportText";
 
 const LINES = [
   "-> a.b(x + 1, \"s\")",
@@ -116,7 +117,7 @@ const errorsOf = (text: string) => {
     .map((d) => {
       const { start, end } = d.range;
       return {
-        message: typeof d.message === "string" ? d.message : d.message.value,
+        message: reportText(d),
         line: start.line,
         text: lines[start.line]!.slice(start.character, end.character),
       };
@@ -155,7 +156,7 @@ describe("text after a divert's one argument list is reported", () => {
   ])("%j reports %j as not passed", (line, extra) => {
     expect(errorsOf(script(line))).toEqual([
       {
-        message: `A divert passes one argument list; \`${extra}\` is not passed.`,
+        message: coded("second-divert-arguments", { text: extra }),
         line: 2,
         text: extra,
       },
@@ -168,7 +169,7 @@ describe("text after a divert's one argument list is reported", () => {
   ])("%j reports %j as unexpected", (line, extra) => {
     expect(errorsOf(script(line))).toEqual([
       {
-        message: `Unexpected \`${extra}\` after this divert's target.`,
+        message: coded("text-after-divert-target", { text: extra }),
         line: 2,
         text: extra,
       },
@@ -184,7 +185,7 @@ describe("text after a divert's one argument list is reported", () => {
         text: "-> second",
       },
       {
-        message: "Unexpected `\"x\"` after this divert's target.",
+        message: coded("text-after-divert-target", { text: "\"x\"" }),
         line: 2,
         text: "\"x\"",
       },
@@ -263,7 +264,7 @@ describe("a bracketed argument list spans lines in every spelling (#1655)", () =
   ])("%j reports %j inside the list and closes it", (line, stray) => {
     expect(errorsOf(script(line))).toEqual([
       {
-        message: `Unexpected \`${stray}\` in this divert's arguments.`,
+        message: coded("unread-divert-argument", { text: stray }),
         line: 2,
         text: stray,
       },

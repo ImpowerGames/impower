@@ -3,11 +3,12 @@ import { SparkdownCompiler } from "../../src/compiler/SparkdownCompiler";
 import { DiagnosticSeverity, type SparkDiagnostic } from "../../src/compiler/types/diagnosticTypes";
 import type { RecordingContext } from "../corpus/recordedTests";
 import { makeRuntimeStoryFromSource } from "../runtime/runtimeRecordingHarness";
+import { coded, reportText } from "../reportText";
 
 const URI = "inmemory:///main.sd";
 
 function messageOf(d: SparkDiagnostic): string {
-  return typeof d.message === "string" ? d.message : (d.message as { value: string }).value;
+  return reportText(d);
 }
 
 function errorsOf(diagnostics: readonly SparkDiagnostic[]): string[] {
@@ -59,7 +60,7 @@ function output(text: string, context: RecordingContext): string {
 
 function headError(text: string, head: string, keywords = "cycle"): string {
   const at = positionAt(text, text.indexOf(head));
-  return `${at.line}:${at.character}-${at.line}:${at.character + head.length} A \`${keywords}\` takes no value before its first \`|\`; write its arms as \`| ...\``;
+  return `${at.line}:${at.character}-${at.line}:${at.character + head.length} ${coded("value-before-arms", { alternator: keywords })}`;
 }
 
 const FORMS: [string, string, string, string, string][] = [

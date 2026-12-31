@@ -1,5 +1,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 vi.mock("@impower/sparkdown/src/worker/sparkdown.worker", () => ({ default: "" }));
+import type { SparkDiagnostic } from "@impower/sparkdown/src/compiler/types/diagnosticTypes";
+import { coded, reportText } from "@impower/sparkdown/test/reportText";
 import { quietly, silentConnection, TestWorkspace } from "./languageServerWorker";
 
 const MAIN = "file:///project/main.sd";
@@ -11,7 +13,7 @@ const RUN_LINE = 'run "tools"\n';
 const REST = "scene start\n  Hello.\nend\n";
 const BOOM = {
   range: { start: { line: 0, character: 0 }, end: { line: 0, character: 13 } },
-  message: "This line raised an error when it ran: boom",
+  message: coded("error-on-line", { raised: "boom" }),
 };
 const BUDGET = 300_000;
 
@@ -39,7 +41,7 @@ async function project(runner: string, runLine = RUN_LINE) {
   const shown = () =>
     sent.mock.calls
       .filter(([method, params]) => method === "textDocument/publishDiagnostics" && (params as { uri: string }).uri === TOOLS)
-      .map(([, params]) => (params as { diagnostics: (typeof BOOM)[] }).diagnostics.map(({ range, message }) => ({ range, message })))
+      .map(([, params]) => (params as { diagnostics: SparkDiagnostic[] }).diagnostics.map((d) => ({ range: d.range, message: reportText(d) })))
       .at(-1);
 
   await quietly(() => workspace.openTextDocument({ textDocument: { uri: TOOLS, languageId: "sparkdown-luau", version: 1, text: TOOLS_TEXT } }));

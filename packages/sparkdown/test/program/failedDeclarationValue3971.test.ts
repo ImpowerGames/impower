@@ -15,7 +15,7 @@ import {
 import { coded, reportText } from "../reportText";
 
 const OTHER_URI = "inmemory:///other.sd";
-const RAN = "This starting value raised an error when it ran: ";
+const RAN = coded("error-in-starting-value", { raised: "" });
 
 let logged: unknown[][];
 
@@ -352,7 +352,7 @@ describe("a statement that is no declaration's value and fails when the program 
       "inmemory:///broken.sdm": 'local a = 1\nerror("bad")\n',
     };
     const { program } = programCompiler(texts).compile();
-    expect(errorsIn(program)).toEqual([["1:0-1:12", "This statement raised an error when it ran: bad"]]);
+    expect(errorsIn(program)).toEqual([["1:0-1:12", coded("error-in-statement", { raised: "bad" })]]);
     expect(recorded(texts, context)).toEqual({ lines: ["1 2\n"], raised: ["1: bad"] });
   });
 });

@@ -1,6 +1,7 @@
 import { describe, expect, test } from "vitest";
 import type { SparkProgram } from "../../src/compiler/types/programTypes";
 import { compileScript, programSession, recordedScript, storyBeats } from "./programHarness";
+import { coded } from "../reportText";
 
 const messagesIn = (program: SparkProgram, pattern: RegExp): string[] =>
   Object.values(program.diagnostics ?? {})
@@ -101,7 +102,7 @@ describe("a function whose parameters repeat a name holds the last argument of t
 
 const SCENE = ["scene start", "  A.", "end", ""];
 const repeated = (line: number, from: number, name: string) =>
-  `1 ${line}:${from}-${line}:${from + name.length} Multiple arguments with the same name: \`${name}\``;
+  `1 ${line}:${from}-${line}:${from + name.length} ${coded("repeated-parameter", { name })}`;
 
 describe("a parameter that repeats a name is an error on the repeated name outside a function (I-4369)", () => {
   test.each<[string, string[], string[]]>([

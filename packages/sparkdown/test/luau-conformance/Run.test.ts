@@ -5,6 +5,7 @@ import {
   withTestExternals,
 } from "../engineUnderTest";
 import { recordedStory, type RecordingContext } from "../corpus/recordedStory";
+import { coded } from "../reportText";
 
 function compileWithFiles(files: Array<{ uri: string; text: string }>) {
   const compiler = testCompiler();
@@ -99,7 +100,7 @@ end
       const { errs } = compileWithFiles([
         { uri: "inmemory:///main.sd", text: `${runLine}\nscene start\n  done\nend\n` },
       ]);
-      expect(errs).toEqual(["Expected a file path after 'run'."]);
+      expect(errs).toEqual([coded("empty-run")]);
     },
   );
 

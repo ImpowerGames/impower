@@ -57,9 +57,9 @@ function collisionsOf(program: { diagnostics?: Record<string, any[]> }) {
 const SCENE_MESSAGE = (name: string) =>
   coded("builtin-global-name", { name });
 const DIVERT_MESSAGE = (name: string) =>
-  `\`${name}\` is a builtin global, so this divert binds to it and cannot reach a scene, branch, or label named \`${name}\``;
+  coded("divert-to-builtin-global", { name });
 const DIVERT_WARNING = (name: string) =>
-  `\`${name}\` is a builtin global; unless the \`${name}\` this divert reads holds a divert target when it runs, the divert binds to the builtin and cannot reach a scene, branch, or label named \`${name}\``;
+  coded("divert-by-builtin-global", { name });
 
 describe("targets named after prelude entries that are not runtime globals", () => {
   test.for(["main", "loading", "red", "title", "text", "assets"])(

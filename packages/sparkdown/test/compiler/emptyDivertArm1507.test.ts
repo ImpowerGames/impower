@@ -2,9 +2,10 @@ import { describe, expect, test } from "vitest";
 import { SparkdownCompiler } from "../../src/compiler/SparkdownCompiler";
 import { getParser } from "./grammarSnapshot";
 import { compareEnginesFull, formatDivergences } from "./scopeEquality";
+import { coded } from "../reportText";
 
 const URI = "inmemory:///main.sd";
-const EMPTY_DIVERT = "Empty diverts (->) are only valid on choices (e.g. `* ->`).";
+const EMPTY_DIVERT = coded("empty-divert");
 
 const inBraces = (set: string) => `scene start\n  Value {${set}}.\n  After.\nend\n`;
 

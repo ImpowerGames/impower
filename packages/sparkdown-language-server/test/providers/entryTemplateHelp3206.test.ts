@@ -135,7 +135,7 @@ describe("editor help for the template element (#3206)", { timeout: 60000 }, () 
         coded("component-without-template", { owner: "stream", head: "content.bubble" }),
         coded("template-kind"),
         coded("limit-inside-template", { prop: "variant" }),
-        "A `template` makes entries only when it is written directly inside a `stream` or a `cast`, so this one is ignored.",
+        coded("template-outside-stream"),
         coded("prop-outside-stream-template", { prop: "add" }),
       ]),
     );

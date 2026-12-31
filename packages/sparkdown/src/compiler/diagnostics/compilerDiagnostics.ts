@@ -2,7 +2,6 @@ import type { SourceMetadata } from "../types/Error";
 import type { AssetCollision, DiagnosticOrigin, DiagnosticSeverity, Range, RelatedPlace, Reported, SparkDiagnostic } from "../types/diagnosticTypes";
 import { LANGUAGE_NAME, type DiagnosticDocument } from "../types/documentTypes";
 import type { SparkProgram } from "../types/programTypes";
-import chooseDiagnostics from "../lower/lowerers/lowerSparkdownChooseBlock.diagnostics.ts";
 import runDiagnostics from "../lower/lowerers/lowerRun.diagnostics.ts";
 import assetDiagnostics from "./assetCollisions.diagnostics.ts";
 import { diagnosticMarkup, report } from "./defineDiagnostics.ts";
@@ -10,8 +9,6 @@ import { publishedDataField, publishedPlaces, wordingOfReport } from "./wordedDi
 
 export { diagnosticMarkup } from "./defineDiagnostics.ts";
 export { withMessageLines } from "./upstreamLines.ts";
-
-export const labelBetweenOptionsMessage = (name: string): string => report(chooseDiagnostics["label-between-options"], { name }).message.value;
 
 export const quotePathMessage = (operand: string): string =>
   report(runDiagnostics["unquoted-run-path"], { path: operand }).message.value;

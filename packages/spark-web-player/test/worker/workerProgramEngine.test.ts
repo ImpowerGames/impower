@@ -1,8 +1,8 @@
-import { unsupportedConstructMessage } from "@impower/sparkdown/src/compiler/story";
 import { describe, expect, it } from "vitest";
 import { createPlayerHarness, MAIN_URI, settle } from "./playerHarness";
 import { madeByTheFactory } from "@impower/sparkdown/test/vmReads";
 import { type Game } from "@impower/spark-engine/src/game/core/classes/Game";
+import { coded } from "@impower/sparkdown/test/reportText";
 
 const SOURCE = `scene start
   HERO:
@@ -194,7 +194,7 @@ describe("the player's worker", () => {
       const made = compiled.at(-1)!;
       expect(made.produced).toBe(false);
       expect(made.program.chunks).toBeUndefined();
-      expect(errorsOf(made.program)).toEqual([[END, unsupportedConstructMessage("external")]]);
+      expect(errorsOf(made.program)).toEqual([[END, coded("unsupported-external")]]);
       await h.select(SECOND);
       expect(h.workerState.gameState.game === game).toBe(true);
       expect(h.workerState.gameState.game?.program === program).toBe(true);

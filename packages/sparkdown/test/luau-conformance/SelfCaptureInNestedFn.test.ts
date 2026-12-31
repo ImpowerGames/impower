@@ -1,5 +1,6 @@
 import { describe, expect, test } from "vitest";
 import { runConformanceSource } from "./conformanceTestHarness";
+import { isCoded } from "../reportText";
 
 describe("self capture in nested anonymous functions", () => {
   test("colon-method body: nested IIFE captures self", (context) => {
@@ -42,7 +43,7 @@ function t.get(self) return self.f end
 assert(t.get(t) == 5)`, context);
     const allDiagnostics = [...r.errorMessages, ...r.warningMessages];
     expect(
-      allDiagnostics.filter((d) => d.includes("Multiple arguments with the same name")),
+      allDiagnostics.filter((d) => isCoded(d, "repeated-parameter")),
     ).toEqual([]);
   });
 });

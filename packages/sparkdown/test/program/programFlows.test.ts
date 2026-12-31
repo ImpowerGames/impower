@@ -1,4 +1,3 @@
-import { LABEL_CLASH, unsupportedConstructMessage } from "../../src/compiler/story/unsupportedConstructMessage";
 import { afterEach, describe, expect, it } from "vitest";
 import { shuffleDraws } from "../../src/ts-vm/evaluation";
 import { BinaryProgramReader } from "../../src/program/BinaryProgramReader";
@@ -27,6 +26,7 @@ import {
   storyBeats,
   type RecordingContext,
 } from "./programHarness";
+import { coded } from "../reportText";
 
 const injectDraws = () => {
   let s = 0x696;
@@ -1166,7 +1166,7 @@ describe("symbols", () => {
       .filter((d) => d.severity === 1)
       .map((d) => [d.range.start.line, typeof d.message === "string" ? d.message : d.message.value]);
     expect(errors).toEqual([
-      [1, unsupportedConstructMessage(LABEL_CLASH)],
+      [1, coded("clashing-label")],
     ]);
   });
 });

@@ -9,7 +9,7 @@ import { coded, reportText } from "../reportText";
 const MAIN = "inmemory:///main.sd";
 const TYPE = "scene start\n  A coin.\nend\n\ndefine gadget {\n  ring = 0\n  hover {\n    size = 0\n  }\n}\n\n";
 const NOT_A_FIELD = expect.stringMatching(/^(?:unread-define-line|ignored-statement)$/);
-const RAISED_WHEN_RUN = "This starting value raised an error when it ran: ";
+const RAISED_WHEN_RUN = coded("error-in-starting-value", { raised: "" });
 const DOTTED = coded("ignored-dotted-field", { field: "a { b = … }" });
 
 const configured = (text: string) => {

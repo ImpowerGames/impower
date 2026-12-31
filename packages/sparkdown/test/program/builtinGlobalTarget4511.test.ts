@@ -45,7 +45,7 @@ const headerIn = (text: string, header: string): [string, string] => {
 const variable = (name: string) =>
   `Since \`${name}\` is a variable, it shouldn't be preceded by '->' here.`;
 const captured = (name: string) =>
-  `\`${name}\` is a builtin global, so this divert binds to it and cannot reach a scene, branch, or label named \`${name}\``;
+  coded("divert-to-builtin-global", { name });
 
 const GAME_SCENE = "scene game\n  Game.\nend\n";
 const GAME_FUNCTION = "function game()\n  return 1\nend\n";

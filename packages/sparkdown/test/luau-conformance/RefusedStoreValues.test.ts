@@ -9,6 +9,8 @@ import {
   warningsOf,
   type RecordingContext,
 } from "../program/programHarness";
+import { isCoded } from "../reportText";
+import { duplicateIdentifierMessage } from "../../src/inkjs/compiler/Parser/ParsedHierarchy/DuplicateIdentifier";
 
 const BUMP = "store z = 0\nfunction bump()\n  z = z + 1\n  return 6\nend\n";
 const PAIR = "function pair()\n  z = z + 1\n  return 3, 4\nend\n";
@@ -109,7 +111,7 @@ describe("an issue a refused store's value raises", () => {
     expect(program.chunks).toBeDefined();
     expect(
       warningsOf(program)
-        .filter(([, message]) => message.startsWith("This starting value raised a warning"))
+        .filter(([, message]) => isCoded(message, "warning-in-starting-value"))
         .map(([line]) => line),
     ).toEqual([5]);
   });
@@ -158,12 +160,12 @@ describe("a store that shares a name with another declaration", () => {
     expect(errorsOf(program)).toEqual([
       [
         second,
-        `Duplicate identifier \`K\`. A ${kind} named \`K\` already exists on line ${FIRST + 1} of 'main'`,
+        duplicateIdentifierMessage("K", kind, `line ${FIRST + 1} of 'main'`),
       ],
     ]);
     expect(
       warningsOf(program)
-        .filter(([, message]) => message.startsWith("This starting value raised a warning"))
+        .filter(([, message]) => isCoded(message, "warning-in-starting-value"))
         .map(([line]) => line),
     ).toEqual([store]);
     expect(play(text, context)).toEqual(["Value 1 5.\n"]);

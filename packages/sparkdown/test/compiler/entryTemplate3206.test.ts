@@ -48,7 +48,7 @@ const NOT_TEMPLATE = (tag: string, head: string) =>
   coded("element-without-template", { owner: tag, head, template: `template.${head}` });
 
 const OUTSIDE =
-  "A `template` makes entries only when it is written directly inside a `stream` or a `cast`, so this one is ignored.";
+  coded("template-outside-stream");
 
 const NO_KIND =
   coded("template-kind");
@@ -99,10 +99,10 @@ layout phone {
 `;
     const { program } = compile(source);
     expect(Object.keys(program.sparkle?.components ?? {})).toEqual([]);
-    expect(warnings(source).filter((w) => w.includes("this component is ignored"))).toEqual([
-      "1: `template` is a built-in element of streams and casts, so a component cannot be named `template`; this component is ignored.",
-      "5: `cast` is a built-in element of streams and casts, so a component cannot be named `cast`; this component is ignored.",
-      "9: `stream` is a built-in element of streams and casts, so a component cannot be named `stream`; this component is ignored.",
+    expect(warnings(source).filter((w) => w.includes("built-in-component-name"))).toEqual([
+      `1: ${coded("built-in-component-name", { name: "template" })}`,
+      `5: ${coded("built-in-component-name", { name: "cast" })}`,
+      `9: ${coded("built-in-component-name", { name: "stream" })}`,
     ]);
   });
 

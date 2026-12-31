@@ -8,7 +8,7 @@ import { compileScript, errorsOf, MAIN_URI, programSession } from "./programHarn
 
 const SCENE = "scene start\n  hello\nend\n";
 const RED = "rgb(220,38,38)";
-const RAISED = "This starting value raised an error when it ran:";
+const RAISED = "error-in-starting-value";
 
 const reportsOf = (program: SparkProgram) =>
   Object.values(program.diagnostics ?? {})

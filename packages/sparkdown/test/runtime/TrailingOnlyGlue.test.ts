@@ -9,6 +9,7 @@ import {
 import * as internal from "./runtimeTestHarness";
 import { programListing, stringCount } from "../programListing";
 import { writtenParts, type StoryPart } from "../../src/display/storyParts";
+import { coded } from "../reportText";
 
 type Routing = { target?: string; character?: string };
 
@@ -431,7 +432,7 @@ describe("a `load` line that ends with `..`", () => {
     expect(errorsOf(source)).toEqual([
       {
         message:
-          "A `load` line cannot end with `..`. Name every asset it loads on the line.",
+          coded("glue-after-load"),
         start: { line: 1, character: 17 },
         end: { line: 1, character: 19 },
       },

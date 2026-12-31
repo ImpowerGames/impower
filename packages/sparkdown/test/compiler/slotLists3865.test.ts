@@ -73,7 +73,6 @@ describe("a layout's `slot` lists the layouts that show in it (I-3865)", () => {
 });
 
 describe("what a list reports (I-3865)", () => {
-  const EXAMPLE = "as `slot { home | settings }`";
   const component = (body: string) => story("  slot { home }", `component card {\n${body}\n}\n`);
 
   test.each([
@@ -111,31 +110,31 @@ describe("what a list reports (I-3865)", () => {
     [
       "a second `slot`",
       story('  slot { home }\n  panel {\n    slot { settings }\n  }'),
-      ["warning slot: A layout has one `slot`: list every layout that shows in it there"],
+      [`warning slot: ${coded("second-slot")}`],
       story('  slot { home | settings }\n  panel {\n    text "x"\n  }'),
     ],
     [
       "a `slot` with no list",
       story("  slot"),
-      [`warning slot: A \`slot\` in a layout lists the layouts that show in it, ${EXAMPLE}`],
+      [`warning slot: ${coded("unlisted-slot")}`],
       story("  slot { home }"),
     ],
     [
       "a named `slot` with no list",
       story("  slot footer"),
-      [`warning slot: A \`slot\` in a layout lists the layouts that show in it, ${EXAMPLE}`],
+      [`warning slot: ${coded("unlisted-slot")}`],
       component("  slot footer"),
     ],
     [
       "an empty list",
       story("  slot { }"),
-      [`warning slot: A \`slot\` in a layout lists the layouts that show in it, ${EXAMPLE}`],
+      [`warning slot: ${coded("unlisted-slot")}`],
       story("  slot {\n    home\n  }"),
     ],
     [
       "a list in a component",
       component("  slot { home }"),
-      ["warning { home }: A `slot` in a component takes no list: it is filled where the component is used"],
+      [`warning { home }: ${coded("slot-list-in-component")}`],
       component("  slot"),
     ],
     ...["stage", "main", "curtain", "loading", "ending"].map(
@@ -143,7 +142,7 @@ describe("what a list reports (I-3865)", () => {
         [
           `\`${name}\` in a list`,
           story(`  slot { home | ${name} }`),
-          [`warning ${name}: \`${name}\` opens by itself and cannot be listed in a slot`],
+          [`warning ${name}: ${coded("managed-layout-in-slot", { layout: name })}`],
           story("  slot { home | textbox_page }", 'layout textbox_page {\n  text "x"\n}\n'),
         ] as [string, string, string[], string],
     ),
@@ -152,26 +151,26 @@ describe("what a list reports (I-3865)", () => {
         [
           `a list in \`${name}\``,
           story("  slot { home }", `replace layout ${name} {\n  slot { audio }\n}\n`),
-          [`warning slot: \`${name}\` opens by itself and takes no \`slot\``],
+          [`warning slot: ${coded("slot-in-managed-layout", { layout: name })}`],
           story("  slot { home }", `replace layout ${name} {\n  text "x"\n}\n`),
         ] as [string, string, string[], string],
     ),
     [
       "a name before the list",
       story("  slot footer { home }"),
-      [`warning footer: A \`slot\` in a layout takes no name: remove \`footer\` and keep the list, ${EXAMPLE}`],
+      [`warning footer: ${coded("named-slot-list", { name: "footer" })}`],
       story("  slot { home }"),
     ],
     [
       "a comma in place of a bar",
       story("  slot { home, settings }"),
-      [`warning ,: Put a \`|\` between the layouts in a \`slot\`, ${EXAMPLE}`],
+      [`warning ,: ${coded("unseparated-slot-layouts")}`],
       story("  slot { home | settings }"),
     ],
     [
       "a semicolon in place of a bar",
       story("  slot { home; settings }"),
-      [`warning ;: Put a \`|\` between the layouts in a \`slot\`, ${EXAMPLE}`],
+      [`warning ;: ${coded("unseparated-slot-layouts")}`],
       story("  slot { home | settings }"),
     ],
     [
@@ -183,25 +182,25 @@ describe("what a list reports (I-3865)", () => {
     [
       "two bars in a row",
       story("  slot { home || settings }"),
-      ["warning |: This `|` has no layout after it: write a layout's name there, or remove the `|`"],
+      [`warning |: ${coded("empty-slot-entry")}`],
       story("  slot { home | settings }"),
     ],
     [
       "names with nothing between them",
       story("  slot {\n    home\n    settings\n  }"),
-      [`warning settings: Put a \`|\` between the layouts in a \`slot\`, ${EXAMPLE}`],
+      [`warning settings: ${coded("unseparated-slot-layouts")}`],
       story("  slot {\n    home\n    | settings\n  }"),
     ],
     [
       "a bar with no layout after it",
       story("  slot { home | }"),
-      ["warning |: This `|` has no layout after it: write a layout's name there, or remove the `|`"],
+      [`warning |: ${coded("empty-slot-entry")}`],
       story("  slot { | home }"),
     ],
     [
       "a class on the slot",
       story("  slot.big { home }"),
-      ["warning .big: A `slot` in a layout takes its list and nothing else, as in `slot { home | settings }`, so this class is ignored."],
+      [`warning .big: ${coded("ignored-layout-slot-class")}`],
       story("  panel.big {\n    slot { home }\n  }"),
     ],
   ] as [string, string, string[], string][])("%s", (_, written, expected, neighbour) => {
@@ -225,11 +224,11 @@ describe("what a list reports (I-3865)", () => {
   });
 
   test.each([
-    ["component", component('  slot\n  { text "x" }'), "A `slot` takes a name and nothing else, as in `slot footer`"],
-    ["component, after a line of parts", component('  slot\n  .big { text "x" }'), "A `slot` takes a name and nothing else, as in `slot footer`"],
-    ["layout", story('  slot\n  { text "x" }'), `A \`slot\` in a layout takes its list and nothing else, ${EXAMPLE.replace("as", "as in")}`],
-  ])("a block on the line after a `slot` is reported as ignored in a %s", (_, text, takes) => {
-    expect(reports(text)).toContain(`warning { text "x" }: ${takes}, so this block is ignored.`);
+    ["component", component('  slot\n  { text "x" }'), "ignored-slot-block"],
+    ["component, after a line of parts", component('  slot\n  .big { text "x" }'), "ignored-slot-block"],
+    ["layout", story('  slot\n  { text "x" }'), "ignored-layout-slot-block"],
+  ])("a block on the line after a `slot` is reported as ignored in a %s", (_, text, code) => {
+    expect(reports(text)).toContain(`warning { text "x" }: ${coded(code)}`);
   });
 });
 

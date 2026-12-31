@@ -2,6 +2,7 @@ import { expect, test } from "vitest";
 import { makeRuntimeStoryFromSource } from "../runtime/runtimeRecordingHarness";
 import { checkLuau } from "./typecheckTestHarness";
 import { SparkdownCompiler } from "../../src/compiler/SparkdownCompiler";
+import { coded } from "../reportText";
 
 const inFunction = (body: string) =>
   `scene start\n  Value {f()}.\nend\nfunction f()\n${body
@@ -250,7 +251,7 @@ test("a type cast line after `end` reports its qualified type continuation", (co
     source, context,
   );
   expect(ctx.errorMessages).toEqual([
-    "`:: number\n    .a` continues the line before it, which does not end in a value it can continue. Join it to the value it continues.",
+    coded("stray-continuation", { text: ":: number\n    .a" }),
   ]);
   expect(ctx.story.ContinueMaximally()).toBe("Value 1.\n");
   const uri = "inmemory:///main.sd";
@@ -267,7 +268,7 @@ test("a continuation after a cast to a table type is reported with advice to par
     inFunction("local t = { a = 4 }\nlocal y = t :: { x: number }\n  .a\nreturn 1"), context,
   );
   expect(ctx.errorMessages).toEqual([
-    expect.stringContaining("put the cast in parentheses"),
+    coded("stray-continuation-of-cast", { text: ".a" }),
   ]);
 });
 
@@ -280,7 +281,7 @@ test.for<[string, string]>([
 ])("a continued %s with a second module prefix is reported", ([_name, body], context) => {
   const ctx = makeRuntimeStoryFromSource(inFunction(body), context);
   expect(ctx.errorMessages).toEqual([
-    expect.stringContaining("takes at most one module prefix"),
+    coded("extra-type-qualifier"),
   ]);
 });
 
@@ -330,7 +331,7 @@ test.for<[string, string]>([
 ])("a minus line %s is reported", ([_name, body], context) => {
   const ctx = makeRuntimeStoryFromSource(inFunction(body), context);
   expect(ctx.errorMessages).toEqual([
-    expect.stringContaining("continues the line before it"),
+    expect.stringMatching(/^stray-continuation \{/),
   ]);
 });
 

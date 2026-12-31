@@ -6,11 +6,11 @@ import { coded } from "../reportText";
 
 const URI = "inmemory:///main.sd";
 const STORE_VARARGS =
-  "A `store` is set when the story starts, outside any function, where `...` has no values: give each name its own value, or call a function that returns them";
+  coded("store-varargs");
 const DEFINE_VARARGS =
-  "A `define` is set when the story starts, outside any function, where `...` has no values: give the property its own value";
+  coded("define-varargs", { keyword: "define" });
 const LUAU_VARARGS = "Cannot use '...' outside of a vararg function";
-const COMPILE_STOPPED = "The compile stopped at this statement";
+const COMPILE_STOPPED = "stopped-compile-at-statement";
 const UNKNOWN = coded("unresolved-variable", { name: "foo" });
 const UNKNOWN_CLASS = coded("unresolved-variable", { name: "Penguin" });
 const WARNING = 2;
@@ -25,7 +25,7 @@ const reportsOf = (program: { diagnostics?: Record<string, any[]> }): Reported[]
         !["no-start-scene", "start-scene-parameters"].includes(String(d.code)) &&
         d.severity <= WARNING &&
         !["LocalUnused", "FunctionUnused"].includes(String(d.code)) &&
-        !diagnosticMessage(d).startsWith(COMPILE_STOPPED),
+        d.code !== COMPILE_STOPPED,
     )
     .map((d) => [
       `${d.range.start.line}:${d.range.start.character}-${d.range.end.line}:${d.range.end.character}`,
