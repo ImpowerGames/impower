@@ -4,7 +4,7 @@ scene start
     + Other
     if a then
       +
-    elseif b then // note
+    elseif b then
       *
     else
       *
@@ -17,7 +17,7 @@ scene start
         end of the road
     end
     *
-    then // note
+    then
       Joined.
   end
   choose
