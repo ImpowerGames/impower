@@ -30,10 +30,17 @@ import type { Instructions } from "../types/Instructions";
 import type { SaveData } from "../types/SaveData";
 import type { SceneArrival } from "../types/SceneArrival";
 import { listedSaveValues } from "../utils/listedSaveValues";
+import {
+  checkpointBody,
+  readCheckpointBody,
+  type CheckpointBody,
+  type HeldState,
+} from "./checkpointBody";
 import { saveRefusal } from "./saveRefusal";
 
 export interface SavedModule {
   readonly state: unknown;
+  heldState(): HeldState;
   load(state: unknown): unknown;
 }
 
@@ -312,26 +319,64 @@ export class GameSaveStore {
     return saved.ok ? saved.save : null;
   }
 
-  buildSave(omitDeltaState: boolean, withStory = true): string {
+  buildSave(): string {
     const host = this._host;
     let story = "";
     let watchedCells: SaveData["watchedCells"] = [];
-    if (withStory) {
-      const saved = this._vm.toSave(this._version);
-      if (saved.ok) {
-        story = saved.save;
-        watchedCells = this._breakpoints.watchedCells(saved.watched);
-      } else {
-        host.reportUnsavable(
-          "The story stands inside a line whose start it did not keep, so it cannot be saved there.",
-        );
-      }
+    const saved = this._vm.toSave(this._version);
+    if (saved.ok) {
+      story = saved.save;
+      watchedCells = this._breakpoints.watchedCells(saved.watched);
+    } else {
+      host.reportUnsavable(
+        "The story stands inside a line whose start it did not keep, so it cannot be saved there.",
+      );
     }
-    const runtime = omitDeltaState
-      ? host.runtimeState.toJSONWithoutCollections()
-      : host.runtimeState.toJSON((executed) => this.durableExecuted(executed));
-    const saveData: SaveData = {
-      modules: {},
+    const runtime = host.runtimeState.toJSON((executed) =>
+      this.durableExecuted(executed),
+    );
+    const beatStart = this.beatStartInterpreter();
+    const modules: SaveData["modules"] = {};
+    for (const [name, module] of host.modules()) {
+      modules[name] =
+        beatStart !== null && name === "interpreter" ? beatStart : module.state;
+    }
+    return JSON.stringify({
+      modules,
+      ...this.saveRecord(story, runtime, watchedCells),
+    });
+  }
+
+  buildCheckpoint(): CheckpointBody {
+    const host = this._host;
+    const beatStart = this.beatStartInterpreter();
+    return checkpointBody(
+      this.saveRecord("", host.runtimeState.toJSONWithoutCollections()),
+      host
+        .modules()
+        .map(([name, module]) => [
+          name,
+          beatStart !== null && name === "interpreter"
+            ? { state: beatStart, parts: [] }
+            : module.heldState(),
+        ]),
+    );
+  }
+
+  protected beatStartInterpreter(): unknown {
+    const status = this._vm.standing().status;
+    return status === "paused" || status === "choosing"
+      ? this._host.beatStartInterpreter
+      : null;
+  }
+
+  protected saveRecord(
+    story: string,
+    runtime: string,
+    watchedCells: SaveData["watchedCells"] = [],
+  ): Omit<SaveData, "modules"> {
+    const host = this._host;
+    const saveData: Omit<SaveData, "modules"> = {
       context: {},
       story,
       runtime,
@@ -350,16 +395,7 @@ export class GameSaveStore {
     if (endingError) {
       saveData.endingError = endingError;
     }
-    const status = this._vm.standing().status;
-    const beatStart =
-      status === "paused" || status === "choosing"
-        ? host.beatStartInterpreter
-        : null;
-    for (const [name, module] of host.modules()) {
-      saveData.modules[name] =
-        beatStart !== null && name === "interpreter" ? beatStart : module.state;
-    }
-    return JSON.stringify(saveData);
+    return saveData;
   }
 
   saveHere(entry?: SaveValues): GameSave | null {
@@ -369,7 +405,7 @@ export class GameSaveStore {
     if (!scene || !location) {
       return null;
     }
-    const saveData = JSON.parse(this.buildSave(false)) as SaveData;
+    const saveData = JSON.parse(this.buildSave()) as SaveData;
     if (!saveData.story) {
       return null;
     }
@@ -431,7 +467,7 @@ export class GameSaveStore {
       if (!this._vm.canSaveAt(checkpoint.snapshot)) {
         throw new Error("The save holds no story to load");
       }
-      const saveData: SaveData = JSON.parse(checkpoint.body);
+      const saveData = readCheckpointBody(checkpoint.body);
       this.checkSaveModules(saveData);
       const rt = checkpoint.runtime;
       const runtime = RuntimeState.of({
@@ -494,7 +530,7 @@ export class GameSaveStore {
     if (!this._vm.restore(entry.snapshot).ok) {
       return false;
     }
-    const saveData = JSON.parse(entry.body) as SaveData;
+    const saveData = readCheckpointBody(entry.body);
     for (const [name, module] of this._host.modules()) {
       module.load(saveData.modules[name]);
     }

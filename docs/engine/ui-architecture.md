@@ -137,7 +137,7 @@ A collaborator is handed the ones built before it. What it needs of a later one 
 
 | File | Owned state and responsibilities |
 | --- | --- |
-| `packages/spark-engine/src/game/modules/ui/state/UIStateStore.ts` | `state`, `_passing`, `_imageRecordsBeforeWrite`. The `UIState` that saves and checkpoints hold, and the records of passing style pictures, which they leave out. |
+| `packages/spark-engine/src/game/modules/ui/state/UIStateStore.ts` | `state`, `_passing`, `_imageRecordsBeforeWrite`. The `UIState` that saves and checkpoints hold, and the records of passing style pictures, which they leave out. `held` names the parts that grow with the scene (the entries of the page and of each stream, and the styles and attributes saved for each entry), so that a checkpoint shares them instead of writing them out at each beat; an entry, or the values saved for one, is replaced and never edited. |
 | `packages/spark-engine/src/game/modules/ui/inspect/LayoutCatalog.ts` | `_contentSlots`, `_clearOnContinue`, `_mayClear`, `_slotPaths`, `_ownPaths`, `_clearPaths`, `_unmarkedKeys`, `_nodePaths`, `_roots`, `_placements`, `_showingStyles`, `_showingWatched`, `_lineWatched`, `_markedPathsOf`, `_fullyMarkedOf`, `_allMarkedPaths`, `_clearKeysByWord`, `_unmarkedKeysByWord`, `_placeTrees`, `_placesOf`, `tree`. What the compiled layouts say before anything is mounted: their tree, where a target is drawn, which targets a line clears, which fonts a layout uses. |
 | `packages/spark-engine/src/game/modules/ui/inspect/UndeclaredTargets.ts` | `_warned`. Warns once for a write to a target that no layout declares. |
 
