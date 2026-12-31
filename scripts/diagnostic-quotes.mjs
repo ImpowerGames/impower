@@ -8,6 +8,7 @@ const RUN = 3;
 const OTHER_RUN = 4;
 const SCRIPT_FILE = /\.[cm]?[jt]sx?$/;
 const SNAPSHOT_NAME = /^exports\[`.*?`\] = /;
+const JSON_QUOTE = /(?<=[,:{[]\s?)"|"(?=\s?[,:}\]])/;
 const REGEX_ATOM = /(\\(?:[pP]\{[^}]*\}|[^])|\[(?:\\[^]|[^\]\\])*\]|\.)((?:[*+]|\{\d+(?:,\d*)?\})\??)?/g;
 const VALUE_CLASS = /^\\[wWdDSpP]/;
 const REGEX_ANCHORS = /^\^|(?<!\\)\$$/g;
@@ -83,7 +84,7 @@ function holdsPiece(whole, full, piece) {
 
 function holdsWhole({ whole, long, wholePattern }, full) {
   if (!wholePattern || !long.every((piece) => full.includes(piece))) return false;
-  return (whole.includes('"') ? [full] : full.split('"')).some((message) => {
+  return full.split(JSON_QUOTE).some((message) => {
     const found = wholePattern.exec(message);
     return !!found && !holdsOtherWords(whole, message.slice(0, found.index)) && !holdsOtherWords(whole, message.slice(found.index + found[0].length));
   });

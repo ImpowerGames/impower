@@ -145,6 +145,7 @@ test("a whole text is a quote whatever the length of the value in its blank", as
     ["This shop raised an alarm: attempt to index nil with 'price'", "failed-start"],
     ["3: This shop raised an alarm: attempt to index nil with 'price'", "failed-start"],
     ["Nobody can deliver one very heavy wooden box. It broke. to the blue door.", "lost-parcel"],
+    ['Nobody can deliver one very heavy old "oak" box from far away to the blue door.', "lost-parcel"],
     ["Anna, Bert, Carla, Dora and Emil are missing from the list.", "long-list"],
   ]) {
     const refusal = [new RegExp(`quotes the text of \`${code}\``)];
