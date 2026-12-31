@@ -21,13 +21,17 @@ function compile(main: string, other?: string): SparkProgram {
   return programCompiler(texts, { seedBuiltinsIntoStory: true }).compile().program;
 }
 
-function tablesOf(program: SparkProgram): { compiled: Tables; live: Tables } {
-  expect(errorsOf(program)).toEqual([]);
+function publishedTables(program: SparkProgram): { compiled: Tables; live: Tables } {
   const compiled = (program.context ?? {}) as Tables;
   const defines = new ChunkStore().runtimeDefines(program.chunks!);
   const live = buildDefinesContext(defines) as Tables;
   live["style"] = mergedStyles(compiledStylesOf(program), declaredStylesOf(defines) ?? {});
   return { compiled, live };
+}
+
+function tablesOf(program: SparkProgram): { compiled: Tables; live: Tables } {
+  expect(errorsOf(program)).toEqual([]);
+  return publishedTables(program);
 }
 
 function bothTables(main: string, other?: string): Tables[] {
@@ -387,7 +391,7 @@ describe("without the word", () => {
       [0, coded("redefined-builtin", { definition: "config `ui`", form: "override config.ui { … }" })],
     ]);
     const untouched = tablesOf(compile(""));
-    for (const [from, tables] of Object.entries(tablesOf(program))) {
+    for (const [from, tables] of Object.entries(publishedTables(program))) {
       expect(tables["config"]!["ui"], from).toEqual(untouched[from as keyof typeof untouched]["config"]!["ui"]);
     }
   });
