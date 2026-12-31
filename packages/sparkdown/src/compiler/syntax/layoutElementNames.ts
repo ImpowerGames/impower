@@ -254,6 +254,18 @@ const slotFills = (children: readonly BodyNode[] | undefined): Map<string, BodyN
   return fills;
 };
 
+const layoutPlace = (layout: string, branch: boolean, parent?: ImageHolderEntry): ImageHolderEntry => ({
+  words: [layout],
+  ...(parent ? { parent } : {}),
+  siblings: [],
+  index: 0,
+  holds: false,
+  root: `layouts:${layout}`,
+  branch,
+  written: false,
+  waits: false,
+});
+
 export const imageHoldersIn = (
   kind: "layouts" | "components",
   name: string,
@@ -262,17 +274,6 @@ export const imageHoldersIn = (
   layoutNamed: (name: string) => unknown,
 ): ImageHolderEntry[] => {
   const holders: ImageHolderEntry[] = [];
-  const layoutPlace = (layout: string, branch: boolean, parent?: ImageHolderEntry): ImageHolderEntry => ({
-    words: [layout],
-    ...(parent ? { parent } : {}),
-    siblings: [],
-    index: 0,
-    holds: false,
-    root: `layouts:${layout}`,
-    branch,
-    written: false,
-    waits: false,
-  });
   const bodyOf = (node: ElementNode, seen: ReadonlySet<string>): BodyNode[] | undefined => {
     const component = seen.has(node.tag) ? undefined : ownEntry(components, node.tag);
     return component && typeof component === "object" ? componentBody(component as ComponentNode, node) : undefined;
