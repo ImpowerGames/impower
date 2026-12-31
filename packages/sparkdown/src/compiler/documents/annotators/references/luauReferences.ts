@@ -319,6 +319,14 @@ function collectNewExpressionReference(nodeRef: SparkdownSyntaxNodeRef, read: Re
 
 const PICTURE_TYPES = ["filteredimage", "layeredimage", "image"];
 
+export const pictureLookReference = (look: string) =>
+  SparkdownAnnotation.mark<Reference>({
+    selectors: [{ types: PICTURE_TYPES, name: look, displayType: "image" }],
+    symbolIds: PICTURE_TYPES.map((type) => `${type}.${look}`),
+    kind: "read",
+    linkable: true,
+  });
+
 function collectPictureReferences(nodeRef: SparkdownSyntaxNodeRef, read: ReadText): RefRange[] | undefined {
   const picture = pictureReferenceParts(pictureReferenceAround(nodeRef.node));
   if (!picture) return undefined;
@@ -327,12 +335,7 @@ function collectPictureReferences(nodeRef: SparkdownSyntaxNodeRef, read: ReadTex
   const look = read(from, to);
   const name = read(from, picture.name.to);
   return [
-    SparkdownAnnotation.mark<Reference>({
-      selectors: [{ types: PICTURE_TYPES, name: look, displayType: "image" }],
-      symbolIds: PICTURE_TYPES.map((type) => `${type}.${look}`),
-      kind: "read",
-      linkable: true,
-    }).range(from, to),
+    pictureLookReference(look).range(from, to),
     SparkdownAnnotation.mark<Reference>({
       symbolIds: [`image.${name}`],
       kind: "read",

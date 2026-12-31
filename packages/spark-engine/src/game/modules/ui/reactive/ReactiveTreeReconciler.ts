@@ -429,11 +429,10 @@ export class ReactiveTreeReconciler {
     }
     for (const entry of scope.styles) {
       if (envScope || this.depsChanged(entry.deps, changes)) {
-        const { value: resolved, deps } = this._bindings.tracked(() =>
-          this._props.resolveShown(entry.propValue, scope.env),
+        const { value: next, deps } = this._bindings.tracked(() =>
+          this._props.resolveStyle(entry.prop, entry.propValue, scope.env),
         );
         entry.deps = deps;
-        const next = resolved == null ? null : String(resolved);
         if (this._refreshAll || next !== entry.last) {
           entry.last = next;
           this._port.updateElement(entry.element, {

@@ -69,6 +69,18 @@ describe("ReferenceAnnotator · asset paths in brace-form blocks", () => {
     expect(valueReads(source, value)).toEqual(topLevel(property, value));
   });
 
+  test("an inline picture reference records what a style's records, with and without options (I-4767)", () => {
+    const inline = (property: string, value: string) => valueReads(lines("layout hud {", `  panel #${property}=${value} { image }`, "}"), value);
+    for (const property of ["image", "background_image"]) {
+      for (const value of [IMAGE, `${IMAGE}:shape.action`]) {
+        const pictureReads = (reads: Read[]) => reads.filter(({ text }) => text !== "image");
+        expect(pictureReads(inline(property, value)), value).toHaveLength(value === IMAGE ? 1 : 2);
+        expect(pictureReads(inline(property, value)), value).toEqual(pictureReads(topLevel(property, value)));
+      }
+    }
+    expect(inline("color", `${IMAGE}:shape.action`)).toEqual([]);
+  });
+
   test("every further segment of a brace-body path is recorded with the path up to it and its root", () => {
     const value = "font.review_font.bold";
     expect(valueReads(lines("define style.card {", `  font_family = ${value}`, "}"), value)).toEqual([

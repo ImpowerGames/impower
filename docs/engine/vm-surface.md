@@ -356,12 +356,12 @@ The current VM differs. It copies a table into a snapshot or a save whole, so a 
 
 Every define a global holds or lists, as plain data. A define has `type`, the name of the type it is an instance of, or `null` for a type's own table; `name`; `within`, the names of the defines whose tables list it, a set, which holds its type, unless the script set the type's entry for the define to something else, and never a define that only holds it in a field; and `levels`, its own fields first and then the fields of each table it inherits from, nearest first. When its parents lead to another type than its own, its own type's levels come last. A level is a copy of that table's fields, leaving out a type's entries for its own defines, and each table, in a block too, where a nearer level has a list or a table that is not a block under the same name, since that one takes its place. A block that a define writes in part is in its level with the fields that it writes. So is a block for a define that a farther level holds, whose `$type` and `$name` the reader keeps; where the property keeps the define it started with, the block's level names that define itself. A field that holds a define is in the copy, by the define's `$type` and `$name`. The engine lists a define under each name in `within` and merges the levels, because how they merge depends on the engine's schema.
 
-#### `defineOf(path)`
+#### `defineOf(table)`
 
-Names the define a table belongs to: the define the table is, when the table is one, or else the nearest define the table inherits its fields from, as an instance made with `new` inherits from the define it was made from. The walk through `__index` goes no further than a script's field read does, so a define the script cannot reach is not named. `path`, a `GlobalPath`, is a global's name followed by any number of field names, each read as a table's own field, and the table is the value it reaches.
+Names the define a table belongs to: the define the table is, when the table is one, or else the nearest define the table inherits its fields from, as an instance made with `new` inherits from the define it was made from. The walk through `__index` goes no further than a script's field read does, so a define the script cannot reach is not named. `table` is a table's id, as a `ValueRef` holds it, or a path to the table. A path, a `GlobalPath`, is a global's name followed by any number of field names, each read as a table's own field, and the table is the value it reaches.
 
 - **Returns:** `type` and `name`, as `defines()` gives them for that define.
-- **Fails:** `unknownGlobal`; `notTable`, with `depth`, how many names of the path led to a table before one did not; `notDefined`, when the value the path reaches is not a table or inherits from no define.
+- **Fails:** `unknownGlobal`; `notTable`, with `depth`, how many names of the path led to a table before one did not; `staleTable`, for a stale id; `notDefined`, when the value the path reaches is not a table, or the table inherits from no define.
 
 #### `entries(table)`
 
@@ -930,7 +930,7 @@ A snapshot captured while the story is `paused` restores into the same line, so 
 
 ### An instance names its define
 
-**Decision:** `defineOf` names the define a table belongs to, and the engine lists an instance's store fields in the order the define that `defineOf` names gives them in `defines()`. Checkpoint decision 9a013628 on I-3017 adds the operation, following the fallback of maintainer request I-3189.
+**Decision:** `defineOf` names the define a table belongs to, and the engine lists an instance's store fields in the order the define that `defineOf` names gives them in `defines()`. Checkpoint decision 9a013628 on I-3017 adds the operation, following the fallback of maintainer request I-3189. It also takes a table's id, with which the engine tells that a live layout value is a picture a define declares (I-4767).
 
 **Reason:** which define an instance was made from is the VM's knowledge. Worked out outside the VM, from the field names a VM accepts and the globals a declaration reads, it comes out wrong whenever two defines declare the same fields in different orders and the instance comes from a function call or a conditional.
 

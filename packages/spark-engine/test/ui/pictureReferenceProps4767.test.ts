@@ -1,0 +1,113 @@
+import type { File } from "@impower/sparkdown/src/compiler/types";
+import { setGlobal } from "@impower/sparkdown/test/vmReads";
+import { describe, expect, test } from "vitest";
+import { createHarness, flushMicrotasks, type UIHarness } from "./harness/uiTestHarness";
+
+const svg = (name: string, ...layers: string[]): File =>
+  ({
+    uri: `inmemory:///${name}.svg`,
+    type: "image",
+    name,
+    ext: "svg",
+    src: `/file:/proj/${name}.svg?v=1`,
+    data: `<svg xmlns="http://www.w3.org/2000/svg">${layers.map((layer) => `<g data-name="${layer}"/>`).join("")}</svg>`,
+  }) as File;
+
+const ASSETS = [
+  svg("ui_box", "shape.dialogue default", "shape.action"),
+  svg("mia", "face.happy default", "face.sad"),
+  svg("paper", "sheet"),
+];
+
+const DECLARED = `define image.framed {
+  src = "/framed.png"
+}
+store sad = false
+store shown = image.ui_box:shape.action
+`;
+
+const wire = (messages: any[]): any[] =>
+  messages.flatMap((m: any) =>
+    m?.method === "ui/batch" && Array.isArray(m.params?.messages) ? wire(m.params.messages) : [m],
+  );
+
+const styleSent = (h: UIHarness, name: string, prop: string): unknown[] => {
+  const ids = new Set(
+    wire(h.messages)
+      .filter((m) => m?.method === "ui/create" && m.params.name?.split(" ").includes(name))
+      .map((m) => m.params.element),
+  );
+  return wire(h.messages)
+    .filter((m) => ["ui/create", "ui/update"].includes(m?.method) && ids.has(m.params.element) && prop in (m.params.style ?? {}))
+    .map((m) => m.params.style[prop]);
+};
+
+const open = async (layout: string) => {
+  const h = createHarness(
+    `${DECLARED}
+replace layout main {
+  ${layout}
+}
+
+scene start
+  Hello.
+end
+`,
+    0,
+    { reactive: true, assets: ASSETS },
+  );
+  await h.ready;
+  await flushMicrotasks(10);
+  return h;
+};
+
+const setAndRefresh = async (h: UIHarness, name: string, value: boolean | string) => {
+  setGlobal(h.game.vm, name, value);
+  h.game.module.ui.refreshLayouts();
+  await flushMicrotasks(20);
+};
+
+const layersDrawn = (value: unknown): string[] =>
+  [...decodeURIComponent(String(value)).matchAll(/data-name='([^']+)'/g)].map((match) => match[1]!);
+
+describe("a picture given to an inline prop is drawn (I-4767)", () => {
+  test("a written reference draws the picture's file as a background", async () => {
+    const h = await open("panel #background_image=image.paper");
+    expect(styleSent(h, "panel", "background_image").map(layersDrawn)).toEqual([["sheet"]]);
+  });
+
+  test("a written look draws its chosen layers as a background", async () => {
+    const h = await open("panel #background_image=image.ui_box:shape.action");
+    expect(styleSent(h, "panel", "background_image").map(layersDrawn)).toEqual([["shape.action"]]);
+  });
+
+  test("a reference to no picture draws nothing", async () => {
+    const h = await open("panel #background_image=image.nowhere");
+    expect(styleSent(h, "panel", "background_image")).toEqual(["none"]);
+  });
+
+  test("a live value holding a look draws it, and then the CSS the value turns to", async () => {
+    const h = await open("panel #background_image={shown}");
+    expect(styleSent(h, "panel", "background_image").map(layersDrawn)).toEqual([["shape.action"]]);
+    await setAndRefresh(h, "shown", "linear-gradient(red, blue)");
+    expect(styleSent(h, "panel", "background_image").at(-1)).toBe("linear-gradient(red, blue)");
+  });
+
+  test("a live value that turns from a defined picture to a look draws each", async () => {
+    const h = await open("panel #background_image={if sad then image.mia:face.sad else image.framed}");
+    expect(styleSent(h, "panel", "background_image")).toEqual(['url("/framed.png")']);
+    await setAndRefresh(h, "sad", true);
+    expect(layersDrawn(styleSent(h, "panel", "background_image").at(-1))).toEqual(["face.sad"]);
+  });
+
+  test("an `image` reference sends the picture's name, with its options", async () => {
+    const h = await open("badge #image=image.ui_box:shape.action { image }");
+    expect(styleSent(h, "badge", "image")).toEqual(["ui_box:shape.action"]);
+  });
+
+  test("a bare name keeps its text, and so does a property that takes no picture", async () => {
+    const h = await open("panel #image=ui_box:shape.action #color=image.paper");
+    expect(styleSent(h, "panel", "image")).toEqual(["ui_box:shape.action"]);
+    expect(styleSent(h, "panel", "color")).toEqual(["image.paper"]);
+  });
+});

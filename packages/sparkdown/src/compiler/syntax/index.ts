@@ -32,6 +32,7 @@ export * from "./luauTreeHelpers";
 export * from "./outerElements";
 export * from "./parentClause";
 export * from "./parser";
+export * from "./pictureReference";
 export * from "./propertyPath";
 export * from "./ruleNames";
 export * from "./scanAssetDirectives";

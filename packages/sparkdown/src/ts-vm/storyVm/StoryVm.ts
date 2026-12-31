@@ -622,8 +622,12 @@ export class StoryVm implements Vm {
     return this.operate(() => definesOf(this._story));
   }
 
-  defineOf(path: GlobalPath): DefineOfRead | Failed<DefineOfFailure> {
+  defineOf(table: GlobalPath | number): DefineOfRead | Failed<DefineOfFailure> {
     return this.operate(() => {
+      if (typeof table === "number") {
+        return this._refs.map(table) ? this.definedBy(this.tableOf(table)) : fail({ kind: "staleTable" });
+      }
+      const path = table;
       const variables = this._story.state.variablesState;
       if (!variables.GlobalVariableExistsWithName(path[0])) {
         return fail({ kind: "unknownGlobal" });
@@ -635,9 +639,13 @@ export class StoryVm implements Vm {
         }
         value = heldIn(value, path[depth]!);
       }
-      const define = defineOfValue(value);
-      return define ? { ok: true, ...define } : fail({ kind: "notDefined" });
+      return this.definedBy(value);
     });
+  }
+
+  protected definedBy(value: unknown): DefineOfRead | Failed<DefineOfFailure> {
+    const define = defineOfValue(value);
+    return define ? { ok: true, ...define } : fail({ kind: "notDefined" });
   }
 
   entries(table: number): readonly TableEntry[] | null {

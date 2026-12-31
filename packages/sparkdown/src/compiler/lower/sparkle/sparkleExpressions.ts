@@ -7,6 +7,7 @@ import { ReturnType } from "../../../inkjs/compiler/Parser/ParsedHierarchy/Retur
 import { ErrorType } from "../../types/Error";
 import { firstDescendant } from "../../syntax/cstTraversal";
 import { documentTag } from "../../syntax/parser";
+import { pictureValue, readPictureWord, stylePictureName } from "../../syntax/pictureReference";
 import { isExplicitRuleName, nodeNameSet, propClosureHoldsExpression } from "../../syntax/ruleNames";
 import { sparkleAttributeName, sparkleClosureAttributeEnd } from "../../syntax/braceBlocks";
 import { VALUE_CHECKED_PROPS } from "../../syntax/swapProp";
@@ -409,7 +410,7 @@ function readProps(lineNode: SyntaxNode, ctx: LowerContext): Record<string, Prop
     const nameNode = sparkleAttributeName(attr);
     const name = nameNode ? ctx.read(nameNode.from, nameNode.to).trim() : "";
     if (!name) continue;
-    const value = readProp(attr, ctx) ?? (VALUE_CHECKED_PROPS.has(name) ? emptyValue(attr) : undefined);
+    const value = readProp(attr, name, ctx) ?? (VALUE_CHECKED_PROPS.has(name) ? emptyValue(attr) : undefined);
     if (value) {
       setStructField(props, name, locateProp(value, bindingSpan(attr.from, sparkleClosureAttributeEnd(attr), ctx)));
     }
@@ -421,7 +422,12 @@ function emptyValue(attr: SyntaxNode): PropValue | undefined {
   return attr.name === "LuauSparklePropParenAttribute" ? undefined : { kind: "literal", value: "" };
 }
 
-function readProp(attr: SyntaxNode, ctx: LowerContext): PropValue | undefined {
+function readPropWord(name: string, word: string): Extract<PropValue, { kind: "literal" }>["value"] {
+  const picture = stylePictureName(name) ? readPictureWord(word) : undefined;
+  return picture ? pictureValue(picture.look) : word;
+}
+
+function readProp(attr: SyntaxNode, name: string, ctx: LowerContext): PropValue | undefined {
   const closure = firstDescendant(attr, PROP_CLOSURE);
   if (closure) {
     if (!propClosureHoldsExpression(closure)) return undefined;
@@ -455,7 +461,7 @@ function readProp(attr: SyntaxNode, ctx: LowerContext): PropValue | undefined {
           ? Number(ctx.read(literal.from, to))
           : literal.name === "InlinePropBooleanValue"
             ? ctx.read(literal.from, to) === "true"
-            : ctx.read(literal.from, to),
+            : readPropWord(name, ctx.read(literal.from, to)),
     };
   }
   if (attr.name === "LuauSparklePropAttribute" && !firstDescendant(attr, PROP_ASSIGN)) {

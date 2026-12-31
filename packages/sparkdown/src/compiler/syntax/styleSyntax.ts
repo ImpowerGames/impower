@@ -150,7 +150,7 @@ const walkStyleImage = (name: string, style: unknown, onImage: (path: SubjectPat
   const visit = (block: Record<string, unknown>, readings: SparkleSelectorReading[]) => {
     for (const [key, value] of Object.entries(block)) {
       if (key.startsWith("$")) continue;
-      if (value && typeof value === "object" && !Array.isArray(value)) {
+      if (value && typeof value === "object" && !Array.isArray(value) && !("$name" in value)) {
         const reading = readSparkleSelector(key, readings.at(-1)?.afterCombinator ?? false);
         if (!reading.refused) {
           visit(value as Record<string, unknown>, [...readings, reading]);
@@ -203,7 +203,7 @@ export const styleImageSightings = (name: string, style: unknown): StyleImageSig
   walkStyleImage(name, style, (path, value) => {
     sightings.push({
       subject: formatStyleSubject(path.subject),
-      always: String(value).trim() !== "none" && !path.conditional,
+      always: getPictureName(value) !== "none" && !path.conditional,
       tested: path.tested,
       presence: path.presence,
     });

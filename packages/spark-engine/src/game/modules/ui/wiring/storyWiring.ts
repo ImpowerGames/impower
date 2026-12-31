@@ -52,7 +52,7 @@ export const wireVmReads = ({ game, context }: UIHost, ui: UICollaborators): voi
     program: () => game().program,
     declarations: () => game().declarationsRun,
   });
-  ui.props = new PropResolver(ui.bindings);
+  ui.props = new PropResolver(ui.bindings, (name) => ui.pictures.getBackgroundImageFromPicture(name));
   ui.flow = new ControlFlow(ui.bindings, ui.props);
 };
 

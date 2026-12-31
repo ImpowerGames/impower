@@ -20,9 +20,14 @@ import {
   AstExprConstantNil,
   AstExprConstantNumber,
   AstExprConstantString,
+  AstExprGlobal,
+  AstExprIndexName,
+  AstExprSparkdownPicture,
   AstExprUnary,
   UnaryOp,
+  type AstExpr,
 } from "../typecheck/luau/Ast";
+import { PICTURE_KIND, readPictureWord, stylePictureName, type StylePictureName } from "../syntax/pictureReference";
 import { readSelectorPath, subjectsAlong } from "../syntax/styleSyntax";
 
 export const STYLE_PICTURE_HOSTS: ReadonlySet<string> = new Set([
@@ -38,18 +43,14 @@ export const STYLE_IMAGE_SLICE_HOSTS: ReadonlySet<string> = new Set([
   "LuauDefine",
 ]);
 
-export type StylePictureName = "image" | "background-image";
-
 export interface StylePictureProp {
   property: StylePictureName;
   key: { from: number; to: number };
-  value?: { text: string; from: number; to: number };
+  value?: { text: string; from: number; to: number; reference?: true };
   bound?: { from: number; to: number };
   inline: boolean;
   targets?: string[];
 }
-
-const PICTURE_PROPS = new Set<string>(["image", "background-image"]);
 
 const PICTURE_WORD = /image|\\/i;
 
@@ -71,7 +72,7 @@ const firstDescendantIn = (node: SyntaxNodeLike, names: ReadonlySet<string>): Sy
   return null;
 };
 
-const pictureValue = (read: (from: number, to: number) => string, from: number, to: number) => {
+const quotedPicture = (read: (from: number, to: number) => string, from: number, to: number) => {
   const raw = read(from, to);
   const start = raw.length - raw.trimStart().length;
   const end = raw.trimEnd().length;
@@ -83,6 +84,35 @@ const pictureValue = (read: (from: number, to: number) => string, from: number, 
     valueTo -= 1;
   }
   return { text: getPictureName(trimmed), from: valueFrom, to: valueTo };
+};
+
+const referenceTo = (look: string, from: number): StylePictureProp["value"] => ({
+  text: look,
+  from,
+  to: from + look.length,
+  reference: true,
+});
+
+const inlinePicture = (read: (from: number, to: number) => string, from: number, to: number): StylePictureProp["value"] => {
+  const picture = readPictureWord(read(from, to));
+  return picture ? referenceTo(picture.look, from + picture.nameFrom) : quotedPicture(read, from, to);
+};
+
+const referencedLook = (expr: AstExpr): string | undefined => {
+  if (expr instanceof AstExprSparkdownPicture) return expr.look;
+  return expr instanceof AstExprIndexName && expr.expr instanceof AstExprGlobal && expr.expr.name === PICTURE_KIND
+    ? expr.index
+    : undefined;
+};
+
+const definedPicture = (
+  read: (from: number, to: number) => string,
+  expr: AstExpr,
+  { from, to }: { from: number; to: number },
+): StylePictureProp["value"] => {
+  if (expr instanceof AstExprConstantString) return quotedPicture(read, from, to);
+  const look = referencedLook(expr);
+  return look === undefined ? undefined : referenceTo(look, from + read(from, to).lastIndexOf(look));
 };
 
 export const readStylePictureProps = (
@@ -133,17 +163,13 @@ const readDefinePictureProps = (node: SyntaxNodeLike, read: (from: number, to: n
   const header = defineHeader(node);
   const nameNode = header && defineWrittenKindNode(node) ? getDescendent("LuauDefineName", header) : null;
   const styleName = nameNode ? read(nameNode.from, nameNode.to).trim() : "";
-  return configDefineFields(reading.fields, (key) => PICTURE_PROPS.has(getSparklePropertyName(key))).map(({ path, field }) => {
-    const expr = field.value.kind === "scalar" ? field.value.expr : null;
-    const value =
-      field.value.kind === "scalar" && expr instanceof AstExprConstantString
-        ? field.value.span
-        : null;
+  return configDefineFields(reading.fields, (key) => stylePictureName(key) !== undefined).map(({ path, field }) => {
+    const value = field.value.kind === "scalar" ? definedPicture(read, field.value.expr, field.value.span) : undefined;
     const readings = readSelectorPath(path);
     return {
-      property: getSparklePropertyName(field.key) as StylePictureName,
+      property: stylePictureName(field.key)!,
       key: field.keySpan,
-      ...(value ? { value: pictureValue(read, value.from, value.to) } : {}),
+      ...(value ? { value } : {}),
       inline: false,
       targets: readings && styleName ? subjectsAlong(readings, styleName) : [],
     };
@@ -157,16 +183,16 @@ export const readStylePictureProp = (
   if (node.name === "LuauSparklePropAttribute" || node.name === "LuauSparklePropClosureAttribute") {
     const keyNode = sparkleAttributeName(node);
     if (!keyNode) return undefined;
-    const name = getSparklePropertyName(read(keyNode.from, keyNode.to).trim().replace(/^#/, ""));
-    if (!PICTURE_PROPS.has(name)) return undefined;
+    const property = stylePictureName(read(keyNode.from, keyNode.to).trim().replace(/^#/, ""));
+    if (!property) return undefined;
     const bound = firstDescendantIn(node, BOUND_VALUES);
     if (bound && read(bound.from, bound.to).includes("\n")) return undefined;
     const literal = firstDescendantIn(node, new Set(["InlinePropLiteralValue"]));
     return {
-      property: name as StylePictureName,
+      property,
       key: { from: keyNode.from, to: keyNode.to },
       ...(bound ? { bound: { from: bound.from, to: bound.to } } : {}),
-      ...(!bound && literal ? { value: pictureValue(read, literal.from, literal.to) } : {}),
+      ...(!bound && literal ? { value: inlinePicture(read, literal.from, literal.to) } : {}),
       inline: true,
     };
   }
@@ -191,7 +217,7 @@ export const readImageElementContent = (
   if (!element) return undefined;
   const { name } = sparkleElementKeyParts(element);
   if (!name || read(name.from, name.to).trim() !== "image") return undefined;
-  return pictureValue(read, node.from, node.to);
+  return quotedPicture(read, node.from, node.to);
 };
 
 const SPARKLE_HOSTS = new Set(["LuauLayout", "LuauComponent"]);
@@ -285,11 +311,12 @@ export const changedContinuationsEnd = (before: TreeAndText, after: TreeAndText,
   return Math.min(Math.max(now?.to ?? to, was ? was.to + shift : to), after.text.length);
 };
 
-const PICTURE_BASE = /^[\p{L}_][\p{L}\p{N}_~-]*$/u;
+const PICTURE_BASE = /^[\p{L}_][\p{L}\p{N}_~@-]*$/u;
 
 const PICTURE_OPTION = /^[\p{L}\p{N}_-]+(?:\.[\p{L}\p{N}_-]+)?$/u;
 
-export const isPictureWithOptions = (text: string): boolean => {
+export const isPictureWithOptions = ({ text, reference }: NonNullable<StylePictureProp["value"]>): boolean => {
+  if (reference) return text.includes(":");
   const { base, options } = pictureNameParts(text);
   return text.includes(":") && PICTURE_BASE.test(base) && options.length > 0 && options.every((option) => PICTURE_OPTION.test(option));
 };

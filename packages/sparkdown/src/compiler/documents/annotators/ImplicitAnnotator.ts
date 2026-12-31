@@ -27,7 +27,8 @@ export class ImplicitAnnotator extends SparkdownAnnotator<
     }
     if (STYLE_PICTURE_HOSTS.has(nodeRef.name)) {
       for (const prop of readStylePictureProps(nodeRef.node, (from, to) => this.read(from, to))) {
-        if (prop.property === "image" && prop.value?.text.includes(":")) {
+        const declares = prop.value?.reference ? prop.inline : prop.property === "image";
+        if (declares && prop.value?.text.includes(":")) {
           annotations.push(SparkdownAnnotation.mark("filteredimage").range(prop.value.from, prop.value.to));
         }
       }
