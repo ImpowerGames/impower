@@ -190,7 +190,7 @@ export const expectShownByClick = (played: Played) => {
 export const resizedAt = ({ seen }: Played) => seen.findLastIndex((s, i) => i > 0 && Math.abs(s.height - seen[i - 1]!.height) > 0.05);
 
 export const fadedAt = ({ seen }: Played) => {
-  const last = seen.findLastIndex(({ portraits }) => portraits.some(({ picture, shown }) => picture === "sam" && shown > 0) || portraits.some(({ picture, shown }) => picture === "mia" && shown < 1));
+  const last = seen.findLastIndex(({ portraits }) => portraits.some(({ picture, shown }) => picture === "sam" && shown > 0.001) || portraits.some(({ picture, shown }) => picture === "mia" && shown < 0.999));
   return last + 1;
 };
 

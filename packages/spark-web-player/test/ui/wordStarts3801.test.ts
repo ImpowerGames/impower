@@ -17,7 +17,7 @@ const pictureIn = (attribute?: string) => {
   return { side, span };
 };
 
-const startsBeside = async (attribute: string | undefined, waits: "resize" | "motion", behind = 0, drawn = false) => {
+const startsBeside = async (attribute: string | undefined, waits: "resize" | "motion", behind = 0, drawn = false, fired = true) => {
   const screen = document.createElement("div");
   const text = document.createElement("div");
   const { side, span } = pictureIn(attribute);
@@ -44,7 +44,7 @@ const startsBeside = async (attribute: string | undefined, waits: "resize" | "mo
     answer: () => {},
   });
   const answered = starts.ask({ texts: [{ elements: ["text"], waits, until: ["screen"] }], line: 1000 });
-  starts.start({ time: 1000 }, true);
+  starts.start({ time: 1000 }, fired);
   const { line, ...waited } = await answered;
   expect(revealed).toEqual([waited[waits]]);
   return waited[waits]! - line;
@@ -107,6 +107,14 @@ describe("a style's picture that changes beside a text (I-3801)", () => {
     [1200, 1800],
   ])("a bend that starts with a line shown %i ms after the last painted frame", async (behind, waited) => {
     expect(await startsBeside(undefined, "resize", behind)).toBeCloseTo(waited);
+  });
+
+  test.each([
+    [8, 600],
+    [16, 600],
+    [400, 600 + 400 - 1000 / 60],
+  ])("a bend that stands at its first step until its line starts, %i ms after the last painted frame", async (behind, waited) => {
+    expect(await startsBeside(undefined, "resize", behind, false, false)).toBeCloseTo(waited);
   });
 
   test.each([8, 16, 400])("a bend the last painted frame already draws, %i ms after that frame", async (behind) => {
