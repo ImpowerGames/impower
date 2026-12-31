@@ -1,0 +1,21 @@
+define character.MIA {
+  avatar = image.mia:
+  name = "Mia"
+}
+
+define character.SAM {
+  avatar = image.sam: -- next
+  ["name"] = "Sam"
+  looks = {
+    a = image.sam:
+    b = 2
+  }
+}
+
+function pick()
+  local pic = image.mia:
+  other = 1
+  local called = image.mia:
+    upper()
+  return pic
+end
