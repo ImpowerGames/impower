@@ -204,6 +204,8 @@ export class CasePlayer {
         return this.variables(step);
       case "setVariable":
         return this.setVariable(step);
+      case "setEntry":
+        return this.setEntry(step);
       case "setDecisions":
         this.vm.setDecisions(step.verdicts.map(this.verdict));
         return { op: "setDecisions" };
@@ -275,6 +277,15 @@ export class CasePlayer {
   protected setVariable(step: StepOf<"setVariable">): RecordOf<"setVariable"> {
     const set = this.vm.setVariable(this.scopeOf(step.scope), step.name, fromPlainLiteral(step.value));
     return set.ok ? { op: "setVariable", ok: true } : { op: "setVariable", ok: false, failure: set.failure };
+  }
+
+  protected setEntry(step: StepOf<"setEntry">): RecordOf<"setEntry"> {
+    const key = fromPlain(step.key);
+    if (typeof key !== "string" && typeof key !== "number") {
+      throw new Error("A setEntry step names an entry by a key that is neither a number nor a string.");
+    }
+    const set = this.vm.setEntry(this.refNamed("table", step.table), key, fromPlainLiteral(step.value));
+    return set.ok ? { op: "setEntry", ok: true } : { op: "setEntry", ok: false, failure: set.failure };
   }
 
   protected readonly verdict = (verdict: VerdictStep): Verdict =>
@@ -393,6 +404,13 @@ export class CasePlayer {
     }
     const changes = this.vm.takeChanges();
     this._changes.set(step.as, changes);
+    if (step.table !== undefined) {
+      const unnamed = changes.tables.filter((table) => !this._refNames.has(`table ${table}`));
+      if (unnamed.length !== 1) {
+        throw new Error(`The set ${step.as} holds ${unnamed.length} tables that no record named, and ${step.table} names one.`);
+      }
+      this.nameRef(step.table, "table", unnamed[0]!);
+    }
     return { op: "takeChanges", ...this.deps(changes) };
   }
 
@@ -430,11 +448,7 @@ export class CasePlayer {
       }
       count += 1;
       const name = `${stem}-${count}`;
-      if (this._refs.has(name)) {
-        throw new Error(`Two tables or functions of the case take the name ${name}.`);
-      }
-      this._refNames.set(key, name);
-      this._refs.set(name, { kind, id });
+      this.nameRef(name, kind, id);
       return name;
     };
     return (ref) =>
@@ -447,6 +461,22 @@ export class CasePlayer {
           : { kind: "function", function: nameOf("function", ref.function) };
   }
 
+  protected nameRef(name: string, kind: "table" | "function", id: number): void {
+    if (this._refs.has(name)) {
+      throw new Error(`Two tables or functions of the case take the name ${name}.`);
+    }
+    this._refNames.set(`${kind} ${id}`, name);
+    this._refs.set(name, { kind, id });
+  }
+
+  protected refNamed(kind: "table" | "function", name: string): number {
+    const ref = this._refs.get(name);
+    if (ref === undefined || ref.kind !== kind) {
+      throw new Error(`A step names the ${kind} ${name}, and no earlier record gave a ${kind} that name.`);
+    }
+    return ref.id;
+  }
+
   protected readonly argument = (argument: ArgumentStep): Argument => {
     if (argument.kind === "value") {
       return { kind: "value", value: fromPlain(argument.value) };
@@ -456,12 +486,9 @@ export class CasePlayer {
       if (!text) throw new Error("A text argument of the case holds something other than story parts.");
       return { kind: "text", text };
     }
-    const name = argument.kind === "table" ? argument.table : argument.function;
-    const ref = this._refs.get(name);
-    if (ref === undefined || ref.kind !== argument.kind) {
-      throw new Error(`An argument names the ${argument.kind} ${name}, and no earlier record gave a ${argument.kind} that name.`);
-    }
-    return ref.kind === "table" ? { kind: "table", table: ref.id } : { kind: "function", function: ref.id };
+    return argument.kind === "table"
+      ? { kind: "table", table: this.refNamed("table", argument.table) }
+      : { kind: "function", function: this.refNamed("function", argument.function) };
   };
 
   saveNamed(name: string): string {

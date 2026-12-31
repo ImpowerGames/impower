@@ -725,6 +725,7 @@ impl Story {
     ///
     /// [`NoMemory`] where there is none for that story text. Nothing is then written.
     pub(crate) fn show(&mut self, table: TableId) -> Result<(), NoMemory> {
+        self.note_fields(table);
         let key = self.heap.find(TEXT).map(Value::String);
         let held = key.and_then(|key| Some((key, self.heap.table(table)?.get(key))));
         let mut shown = table;

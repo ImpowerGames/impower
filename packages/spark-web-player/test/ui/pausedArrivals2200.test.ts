@@ -236,7 +236,8 @@ describe("a page paused while a beat waits (#2200)", () => {
     const page = await makePage();
     vi.spyOn((page.ui as any)._layoutMotion, "play").mockReturnValueOnce(true);
     page.ui.onReceiveNotification({ ...beat(NEXT, 1100), epoch: 1 } as any);
-    await page.runTo(1100);
+    await page.runTo(1090);
+    await advanceTo(1100);
     page.ui.onPause();
     expect(page.text()).toBe(NEXT);
     expect((page.ui as any)._unfired.pending).toBe(true);
@@ -383,7 +384,7 @@ describe("a page paused while a beat waits (#2200)", () => {
     page.ui.onReceiveNotification(beat(NEXT, undefined, { waitsForSwap: true }));
     await page.runTo(1060);
     page.ui.onReceiveNotification(beat(LATER, undefined, { swap: true }));
-    await page.runTo(1080);
+    await page.runTo(1070);
     expect((page.ui as any)._unfired.pending).toBe(false);
     page.ui.onPause();
     page.ui.onReceiveNotification(beat(SHOWN, 1090));

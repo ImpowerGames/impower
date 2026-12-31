@@ -1,10 +1,11 @@
 import type AnimationHold from "../../../../spark-dom/src/classes/AnimationHold";
 import { tickAround } from "../../../../spark-dom/src/utils/tickWithPage";
 import type { MorphPlayback } from "../morph/MorphPlayback";
+import type { PictureSwaps } from "./PictureSwaps";
 
 export const PREPARED_FRAME_MS = 1000 / 60;
 
-export const nextFire = (now: number, precise: number): number => now + PREPARED_FRAME_MS * Math.ceil((precise - now) / PREPARED_FRAME_MS + 1);
+export const nextFire = (now: number, precise: number): number => now + PREPARED_FRAME_MS * Math.max(1, Math.ceil((precise - now) / PREPARED_FRAME_MS));
 
 const PREPARED_FIRE_LIMIT_MS = 100;
 
@@ -13,16 +14,16 @@ const TOLD_FRAME_SLACK_MS = 1;
 export interface PreparedStartHost<Batch> {
   hold: AnimationHold;
   morphs(): MorphPlayback | undefined;
-  changing(): readonly Element[];
-  view(): Window | null | undefined;
+  swaps: Pick<PictureSwaps, "changing" | "starting">;
+  root(): Element | undefined;
   now(): number;
   preciseNow(now: number): number;
   lag(now?: number): number;
   paused(): boolean;
   framed(): boolean;
   inFrame(run: () => void): void;
-  fired(batch: Batch): void;
-  dropped(batch: Batch): void;
+  posed(): void;
+  marks: { fired(batch: Batch): void; dropped(batch: Batch): void };
   drain(): void;
 }
 
@@ -51,17 +52,18 @@ export class PreparedStart<Batch> {
       return;
     }
     const host = this._host;
-    host.fired(armed.batch);
+    host.marks.fired(armed.batch);
+    const told = armed.at !== undefined;
     const at = this.startOf(armed);
-    tickAround(host.changing());
-    host.hold.open(at === undefined ? undefined : at + host.lag(), armed.at !== undefined);
+    tickAround(host.swaps.starting());
+    host.hold.open(at === undefined ? undefined : at + (told ? PREPARED_FRAME_MS : 0) + host.lag(), told);
     host.morphs()?.open(host.framed(), at === undefined ? undefined : this.latenessOf(at));
   }
 
   drop(): void {
     const armed = this.disarm();
     if (armed) {
-      this._host.dropped(armed.batch);
+      this._host.marks.dropped(armed.batch);
     }
   }
 
@@ -95,13 +97,20 @@ export class PreparedStart<Batch> {
     const painted = this._host.now();
     const precise = this._host.preciseNow(painted);
     const lag = this._host.lag(precise);
-    const armed: Armed<Batch> = { batch, due: precise + PREPARED_FRAME_MS - lag, begins: nextFire(painted, precise) - lag };
+    const armed: Armed<Batch> = { batch, due: precise - lag, begins: nextFire(painted, precise) - lag };
     this._armed = armed;
-    const view = this._host.view();
+    const root = this._host.root();
+    const view = root?.ownerDocument.defaultView;
+    this._host.hold.pose(root);
+    this._host.posed();
+    if (!now || !this._host.framed() || this._host.paused()) {
+      this._host.morphs()?.pose();
+    }
     if (now || !view?.requestAnimationFrame) {
       this.fire();
       return;
     }
+    tickAround(this._host.swaps.changing());
     const fireThenDrain = () => {
       if (this._armed === armed && !this._host.paused()) {
         this.fire();
@@ -133,7 +142,7 @@ export class PreparedStart<Batch> {
     const painted = this._host.now();
     const now = painted - this._host.lag();
     if (at !== undefined) {
-      return Math.abs(now - at) <= TOLD_FRAME_SLACK_MS ? now : at;
+      return (Math.abs(now - at) <= TOLD_FRAME_SLACK_MS ? now : at) - PREPARED_FRAME_MS;
     }
     if (this._host.framed()) {
       return undefined;
@@ -155,7 +164,7 @@ export class PreparedStart<Batch> {
   protected stopWaiting(armed: Armed<Batch>): void {
     clearTimeout(armed.timer);
     if (armed.frame !== undefined) {
-      this._host.view()?.cancelAnimationFrame?.(armed.frame);
+      this._host.root()?.ownerDocument.defaultView?.cancelAnimationFrame?.(armed.frame);
       armed.frame = undefined;
     }
   }
