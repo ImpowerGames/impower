@@ -1,7 +1,8 @@
 import { globalsIn } from "../typecheck/bridge/definitionShapes";
 import type { ShownParts } from "../typecheck/bridge/luauDocumentCache";
 import { armsBeside, isAlternatorExpr } from "../typecheck/bridge/readLuauAst";
-import { AstExprFunction, AstExprGlobal, AstExprLocal, AstStatAssign, AstStatCompoundAssign, AstStatFunction, visitAst, type AstExpr, type AstNode, type AstVisitor } from "../typecheck/luau/Ast";
+import { AstExprFunction, AstExprGlobal, AstExprLocal, AstStatAssign, AstStatCompoundAssign, AstStatExpr, AstStatFunction, visitAst, type AstExpr, type AstNode, type AstVisitor } from "../typecheck/luau/Ast";
+import { armFlowOf } from "../typecheck/luau/DataFlowGraph";
 import type { Location, Position } from "../typecheck/luau/Location";
 import type { NameRange } from "./luauNames";
 import { lastFrom, type Offsets } from "./luauLintSupport";
@@ -13,16 +14,19 @@ export interface ShownRange extends NameRange {
 }
 
 function ownNamesIn(expr: AstExpr): Pick<ShownParts, "ownUses" | "assigned"> {
-  const locals: Position[] = [];
-  const globals: AstExprGlobal[] = [];
+  const own: Position[] = [];
+  const around: { name: string; at: Position }[] = [];
   const assigned = new Set<string>();
+  const isOwn = ({ local }: AstExprLocal) => expr.location.contains(local.location.begin);
   const assign = (target: AstExpr) => {
     if (target instanceof AstExprGlobal) assigned.add(target.name);
+    else if (target instanceof AstExprLocal && !isOwn(target)) assigned.add(target.local.name);
   };
   const visitor: AstVisitor = {
     visit(node: AstNode) {
-      if (node instanceof AstExprLocal) locals.push(node.location.begin);
-      else if (node instanceof AstExprGlobal) globals.push(node);
+      if (node instanceof AstExprLocal && isOwn(node)) own.push(node.location.begin);
+      else if (node instanceof AstExprLocal) around.push({ name: node.local.name, at: node.location.begin });
+      else if (node instanceof AstExprGlobal) around.push({ name: node.name, at: node.location.begin });
       else if (node instanceof AstStatAssign) node.vars.forEach(assign);
       else if (node instanceof AstStatCompoundAssign) assign(node.variable);
       else if (node instanceof AstStatFunction) assign(node.name);
@@ -35,8 +39,28 @@ function ownNamesIn(expr: AstExpr): Pick<ShownParts, "ownUses" | "assigned"> {
     },
   };
   visitAst(expr, visitor);
-  const ofAssigned = globals.filter(({ name }) => assigned.has(name)).map(({ location }) => location.begin);
-  return { ownUses: [...locals, ...ofAssigned], assigned: [...assigned] };
+  const ofAssigned = around.filter(({ name }) => assigned.has(name)).map(({ at }) => at);
+  return { ownUses: [...own, ...ofAssigned], assigned: [...assigned] };
+}
+
+export function alternatorsInCode(root: AstNode, offsets: Offsets): ShownRange[] {
+  const found: ShownRange[] = [];
+  const add = (expr: AstExpr) => found.push(shownRange(expr, { alternators: [expr.location], ...ownNamesIn(expr) }, offsets));
+  const visitor: AstVisitor = {
+    visit(node: AstNode) {
+      if (node instanceof AstStatExpr && isAlternatorExpr(node.expr) && armFlowOf(node)) {
+        const { condition, arms = [] } = armsBeside(node.expr) ?? {};
+        if (condition) add(condition.expr);
+        for (const { block } of arms) visitAst(block, visitor);
+        return false;
+      }
+      if (!isAlternatorExpr(node)) return true;
+      add(node);
+      return false;
+    },
+  };
+  visitAst(root, visitor);
+  return found;
 }
 
 export function readShownParts(expr: AstExpr, readWithArms: () => AstExpr): ShownParts | undefined {
