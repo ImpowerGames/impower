@@ -4,7 +4,9 @@ import { getDescendent } from "@impower/textmate-grammar-tree/src/tree/utils/get
 import type { LowerContext } from "../lower/context";
 import { evaluateConfigDefine } from "../lower/define/configDefineEval";
 import { readConfigDefine } from "../lower/define/configDefineReading";
+import { report } from "../diagnostics/defineDiagnostics.ts";
 import type { SourceSpan, StructSource } from "../lower/define/structSource";
+import diagnostics from "./morphInheritance.diagnostics.ts";
 import { getContextEntry, type VariableLookup } from "../syntax/contextEntries";
 import { appliedConfigKind } from "../syntax/amendHeaders";
 import { amendModeOf, configDefinitionName } from "../syntax/amendSyntax";
@@ -13,14 +15,15 @@ import type { AmendMode } from "../types/definitionTypes";
 import { findKeywordNodes } from "../syntax/findKeywordNodes";
 import { withoutMorphOwnFields } from "./morphSchema";
 import { isRecord } from "./morphValidationRules";
-import { plainPoseStates, poseStateProblems, type MorphBody, type MorphIssue } from "./readMorphBody";
+import { plainPoseStates, inheritedPoseStateProblems, type MorphBody, type MorphIssue } from "./readMorphBody";
 import { unreadFields, type UnreadPath } from "./unreadFields";
 import { validateMorphDeclaration, type MorphDeclaration } from "./validateMorph";
-import type { PlainText } from "../types/diagnosticTypes";
 
 export type MorphContext = { [type: string]: { [name: string]: any } };
 
-export type LocatedMorphIssue = MorphIssue & { related?: { uri: string; message?: PlainText } };
+export interface LocatedMorphIssue extends MorphIssue {
+  related?: { uri: string };
+}
 
 export interface MorphScript {
   read: (from: number, to: number) => string;
@@ -187,15 +190,8 @@ function unreadVariables(
     if (!source || !span || name === undefined || Object.hasOwn(holder, key)) continue;
     (source.unread ??= []).push({ key, span });
     if (lookup(name) !== null) continue;
-    const advice = name.includes(".")
-      ? `Write the value here, or write the name of a variable whose initial value is a string, number or boolean.`
-      : `Give \`${name}\` a string, number or boolean as its initial value, or write the value here.`;
-    issues.push({
-      from: span.from,
-      to: span.to,
-      severity: "error",
-      message: `A morph needs \`${key}\` before the game starts, and \`${name}\` has no value until then. ${advice}`,
-    });
+    const code = name.includes(".") ? "morph-expression-unset-at-start" : "morph-value-unset-at-start";
+    issues.push({ from: span.from, to: span.to, report: report(diagnostics[code], { field: key, name }) });
   }
   return issues;
 }
@@ -345,10 +341,6 @@ export function validateWithUnwrittenParents(
     own: { ...decl.own, struct, sources },
     ...(Object.hasOwn(inherited, "keyframes") ? { keyframesFromUnwrittenParent: true as const } : {}),
   });
-  for (const { group, keyframe, report } of poseStateProblems(inherited)) {
-    const label = keyframe === undefined ? `\`rest.${group}.state\`` : `\`keyframes\` (keyframe ${keyframe + 1})`;
-    const field = keyframe === undefined ? "rest" : "keyframes";
-    issues.push({ from: span.from, to: span.to, severity: "error", message: `${label}, inherited from \`${supplier(field)}\`: ${report.message.value}` });
-  }
+  for (const problem of inheritedPoseStateProblems(inherited, supplier)) issues.push({ from: span.from, to: span.to, report: problem });
   return issues;
 }

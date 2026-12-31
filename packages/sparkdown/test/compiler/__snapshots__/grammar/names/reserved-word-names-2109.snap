@@ -585,7 +585,7 @@ sparkdown [0..877]
                  │   │       │       │       │   │       ├─ LuauTernaryExpressionCondition_end_c1 [306..307]
                  │   │       │       │       │   │       │   └─ OptionalWhitespace [306..307]: " "
                  │   │       │       │       │   │       └─ LuauTernaryExpressionCondition_end_c2 307
-                 │   │       │       │       │   ├─ LuauThenExpression [307..322]
+                 │   │       │       │       │   ├─ LuauThenExpression [307..323]
                  │   │       │       │       │   │   ├─ LuauThenExpression_begin 307
                  │   │       │       │       │   │   ├─ LuauThenExpression_content [307..322]
                  │   │       │       │       │   │   │   ├─ LuauThenOperator [307..312]
@@ -605,8 +605,10 @@ sparkdown [0..877]
                  │   │       │       │       │   │   │       │               └─ LuauVariableName [312..322]: "mia@elseif"
                  │   │       │       │       │   │   │       └─ LuauAccessPath_end 322
                  │   │       │       │       │   │   │           └─ LuauAccessPath_end_c1 322
-                 │   │       │       │       │   │   └─ LuauThenExpression_end 322
-                 │   │       │       │       │   ├─ RequiredWhitespace [322..323]: " "
+                 │   │       │       │       │   │   └─ LuauThenExpression_end [322..323]
+                 │   │       │       │       │   │       ├─ LuauThenExpression_end_c1 [322..323]
+                 │   │       │       │       │   │       │   └─ RequiredWhitespace [322..323]: " "
+                 │   │       │       │       │   │       └─ LuauThenExpression_end_c2 323
                  │   │       │       │       │   └─ LuauElseExpression [323..329]
                  │   │       │       │       │       ├─ LuauElseExpression_begin 323
                  │   │       │       │       │       ├─ LuauElseExpression_content [323..329]
@@ -614,8 +616,9 @@ sparkdown [0..877]
                  │   │       │       │       │       │   │   ├─ LuauElseOperator_begin [323..328]
                  │   │       │       │       │       │   │   │   ├─ LuauElseOperator_begin_c1 [323..327]
                  │   │       │       │       │       │   │   │   │   └─ LuauElseKeyword [323..327]: "else"
-                 │   │       │       │       │       │   │   │   └─ LuauElseOperator_begin_c2 [327..328]
-                 │   │       │       │       │       │   │   │       └─ OptionalWhitespace [327..328]: " "
+                 │   │       │       │       │       │   │   │   ├─ LuauElseOperator_begin_c2 [327..328]
+                 │   │       │       │       │       │   │   │   │   └─ OptionalWhitespace [327..328]: " "
+                 │   │       │       │       │       │   │   │   └─ LuauElseOperator_begin_c3 328
                  │   │       │       │       │       │   │   └─ LuauElseOperator_end 328
                  │   │       │       │       │       │   └─ LuauAccessPath [328..329]
                  │   │       │       │       │       │       ├─ LuauAccessPath_begin 328

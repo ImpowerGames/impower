@@ -37,7 +37,7 @@ import {
 
 export { LineIndex, UnitLineIndex };
 
-const IF_EXPRESSION_RULES = ["LuauTernaryExpression", "LuauTernaryElseifClause", "LuauElseOperator"];
+const IF_EXPRESSION_RULES = ["LuauTernaryExpression", "LuauTernaryElseifClause", "LuauThenExpression", "LuauElseOperator"];
 
 export function isIfExpressionKeyword(node: SyntaxNodeLike | undefined): boolean {
   let rule = node?.parent;

@@ -1244,10 +1244,12 @@ variables:
     - repeat
     - for
 
+  LUAU_TYPE_STATEMENT_WORDS: (export{{WS}}+)?type{{WS}}+
+
   LUAU_DECLARATION_STOP:
     - '{{LUAU_DECLARATION_STOP_WORD}}{{LUAU_NAME_END}}'
     - '{{LUAU_NAMED_DECLARATION_WORD}}'
-    - (export{{WS}}+)?type{{WS}}+{{LUAU_IDENTIFIER}}
+    - '{{LUAU_TYPE_STATEMENT_WORDS}}{{LUAU_IDENTIFIER}}'
 
   LUAU_TYPE_LINE_BREAK: ^{{WS}}*[^|\s]
 
@@ -1322,6 +1324,98 @@ variables:
   # lookaround: `LuauReassignment` and the other statement rules own a word that directly follows a complete type (`local v: {}a = 9`), and `LuauNamedTypeReference` and `LuauTypeName` read a name wherever it stands in a type, so only the ends of the type rules, and those of the declaration around them, can hand it back. A closing character completes a type, and so does a `?` that a type precedes; the `>` of `->` and the `]` of a comment do not, nor does a backtick, since no Luau type is an interpolated string.
   LUAU_STATEMENT_AFTER_TYPE: (?<={{LUAU_CLOSED_TYPE_BEHIND}}){{LUAU_STATEMENT_CODE_AHEAD}}
 
+  LUAU_TYPE_STRING_BEHIND:
+    - '"[^"\r\n]*"'
+    - '''[^''\r\n]*'''
+
+  LUAU_TYPE_TEXT_BEHIND:
+    - '[^<>=;"''\r\n]'
+    - ->
+    - '{{LUAU_TYPE_STRING_BEHIND}}'
+
+  LUAU_TYPE_TEXT_END_BEHIND:
+    - '[^<>=;"''\r\n-]'
+    - '{{LUAU_TYPE_STRING_BEHIND}}'
+
+  LUAU_TYPE_ARGUMENTS_LEVEL_1_BEHIND: <({{LUAU_TYPE_TEXT_BEHIND}}*{{LUAU_TYPE_TEXT_END_BEHIND}})?>
+
+  LUAU_TYPE_ARGUMENT_LEVEL_2_BEHIND:
+    - '{{LUAU_TYPE_TEXT_BEHIND}}'
+    - '{{LUAU_TYPE_ARGUMENTS_LEVEL_1_BEHIND}}'
+
+  LUAU_TYPE_ARGUMENT_LEVEL_2_END_BEHIND:
+    - '{{LUAU_TYPE_TEXT_END_BEHIND}}'
+    - '{{LUAU_TYPE_ARGUMENTS_LEVEL_1_BEHIND}}'
+
+  LUAU_TYPE_ARGUMENTS_LEVEL_2_BEHIND: <({{LUAU_TYPE_ARGUMENT_LEVEL_2_BEHIND}}*{{LUAU_TYPE_ARGUMENT_LEVEL_2_END_BEHIND}})?>
+
+  LUAU_TYPE_ARGUMENT_LEVEL_3_BEHIND:
+    - '{{LUAU_TYPE_TEXT_BEHIND}}'
+    - '{{LUAU_TYPE_ARGUMENTS_LEVEL_2_BEHIND}}'
+
+  LUAU_TYPE_ARGUMENT_LEVEL_3_END_BEHIND:
+    - '{{LUAU_TYPE_TEXT_END_BEHIND}}'
+    - '{{LUAU_TYPE_ARGUMENTS_LEVEL_2_BEHIND}}'
+
+  LUAU_TYPE_ARGUMENTS_LEVEL_3_BEHIND: <({{LUAU_TYPE_ARGUMENT_LEVEL_3_BEHIND}}*{{LUAU_TYPE_ARGUMENT_LEVEL_3_END_BEHIND}})?>
+
+  LUAU_TYPE_ARGUMENT_LEVEL_4_BEHIND:
+    - '{{LUAU_TYPE_TEXT_BEHIND}}'
+    - '{{LUAU_TYPE_ARGUMENTS_LEVEL_3_BEHIND}}'
+
+  LUAU_TYPE_ARGUMENT_LEVEL_4_END_BEHIND:
+    - '{{LUAU_TYPE_TEXT_END_BEHIND}}'
+    - '{{LUAU_TYPE_ARGUMENTS_LEVEL_3_BEHIND}}'
+
+  # lookaround: read only in lookbehinds, with no lookaround of its own. No arguments end in a `-`, so the `>` of an arrow closes none. Without that, each arrow of a long function type would begin a search for a `<` at every level.
+  LUAU_TYPE_ARGUMENTS_BEHIND: <({{LUAU_TYPE_ARGUMENT_LEVEL_4_BEHIND}}*{{LUAU_TYPE_ARGUMENT_LEVEL_4_END_BEHIND}})?>
+
+  LUAU_TYPE_PATH_BEHIND: '[a-zA-Z_]\w*([.][a-zA-Z_]\w*)?'
+
+  LUAU_TYPE_PARENTHESES_PART_BEHIND:
+    - '[^()\r\n]'
+    - \([^()\r\n]*\)
+
+  LUAU_TYPE_PARENTHESES_BEHIND: \({{LUAU_TYPE_PARENTHESES_PART_BEHIND}}*\)
+
+  LUAU_TYPE_BRACES_PART_BEHIND:
+    - '[^{}\r\n]'
+    - \{[^{}\r\n]*\}
+
+  LUAU_BEFORE_TYPE_PARENTHESES_BEHIND:
+    - '{{LUAU_TYPE_PATH_BEHIND}}'
+    - '{{LUAU_TYPE_ARGUMENTS_BEHIND}}'
+
+  LUAU_TYPE_OPERAND_BEHIND:
+    - '{{LUAU_TYPE_PATH_BEHIND}}({{WS}}*{{LUAU_TYPE_ARGUMENTS_BEHIND}})?'
+    - ({{LUAU_BEFORE_TYPE_PARENTHESES_BEHIND}}{{WS}}*)?{{LUAU_TYPE_PARENTHESES_BEHIND}}
+    - \{{{LUAU_TYPE_BRACES_PART_BEHIND}}*\}
+    - '{{LUAU_TYPE_STRING_BEHIND}}'
+
+  LUAU_TYPE_JOINER_BEHIND:
+    - '[|&]'
+    - ->
+
+  LUAU_JOINED_TYPE_OPERAND_BEHIND: '{{LUAU_TYPE_OPERAND_BEHIND}}({{WS}}*[?])*{{WS}}*{{LUAU_TYPE_JOINER_BEHIND}}{{WS}}*'
+
+  # lookaround: read only in lookbehinds, with no lookaround of its own. A name right after a `>` is the operand of a comparison, which `LuauCompareOperation` reads, unless the `>` closes the type arguments that a cast's type ends in. So the text from the `::` to the `>` has to be one type: names, brackets and strings joined by `|`, `&` and `->`. The levels of the arguments are written out to four, since a lookbehind cannot count brackets.
+  LUAU_CAST_WITH_ARGUMENTS_BEHIND: '{{LUAU_TYPECAST_OPERATOR}}{{WS}}*([|&]{{WS}}*)?{{LUAU_JOINED_TYPE_OPERAND_BEHIND}}*{{LUAU_TYPE_PATH_BEHIND}}{{WS}}*{{LUAU_TYPE_ARGUMENTS_BEHIND}}'
+
+  LUAU_VALUE_CLOSER_BEHIND:
+    - '[)}\]"''`]'
+    - \.\.\.
+    - '{{LUAU_TYPE_END}}{{WS}}*[?]'
+    - '{{LUAU_CAST_WITH_ARGUMENTS_BEHIND}}'
+
+  LUAU_VALUE_LAST_CHARACTER: '[)}\]"''`.?>]'
+
+  LUAU_COMMENT_CLOSE_BEHIND:
+    - '{{LUAU_PLAIN_BLOCK_COMMENT}}'
+    - ^{{LUAU_EARLIER_LINE_COMMENT_END_BEHIND}}
+
+  # lookaround: as `LUAU_STATEMENT_AFTER_TYPE`, after a value. `LuauAccessPath` reads a name wherever a value may stand, so only the ends of the rules around a complete value can leave the word to the statement it begins. An operator that waits for its operand ends in none of these characters (`a >b`), and neither does a name or a number, which goes on with the word. A comment's `]` completes no value. The single character is looked for first, since the lookbehinds after it read back along the line in Oniguruma.
+  LUAU_STATEMENT_GLUED_TO_VALUE: '(?<={{LUAU_VALUE_LAST_CHARACTER}}){{LUAU_STATEMENT_CODE_AHEAD}}(?<={{LUAU_VALUE_CLOSER_BEHIND}})(?<!{{LUAU_COMMENT_CLOSE_BEHIND}})'
+
   # lookaround: LuauCompareOperator reads `==`.
   LUAU_TYPE_ANNOTATION_END_TOKEN:
     - '[;,)\]}>]'
@@ -1364,9 +1458,6 @@ variables:
 
   # lookaround: LuauIfBlock owns statement clauses on the next line; LuauTernaryExpression must yield to them.
   LUAU_SHARED_TERNARY_NEXT_LINE_GUARD: (?!{{WS}}*{{LUAU_IF_BLOCK_KEYWORDS}})
-
-  # lookaround: LuauElseifBlock owns elseif; LuauTernaryExpression must not treat its suffix as a separate if.
-  LUAU_SHARED_NOT_ELSEIF: (?<!{{LUAU_NAME_START_BEHIND}}elseif)
 
   LUAU_SHARED_WRITTEN_BLOCK_CLOSER_KEYWORDS:
     - end
@@ -1450,8 +1541,7 @@ variables:
     words: [define, override, replace]
 
   LUAU_GLUEABLE_OPERAND_END:
-    - '[)\]}"''`]'
-    - \.\.\.
+    - '{{LUAU_VALUE_CLOSER_BEHIND}}'
     - /[dgimsuvy]{0,8}
 
   LUAU_THEN_BEHIND:
@@ -1763,8 +1853,8 @@ variables:
     - '{{LUAU_VALUE_BINARY_OPERATORS}}'
     - '{{LUAU_ALTERNATOR_OPERATOR}}'
 
-  # lookaround: LuauVariableName reads a longer name that ends in a keyword's letters, so a keyword is glued only to an operand that ends in none.
-  AFTER_LUAU_GLUEABLE_OPERAND: (?<={{LUAU_GLUEABLE_OPERAND_END}})
+  # lookaround: LuauVariableName reads a longer name that ends in a keyword's letters, so a keyword is glued only to an operand that ends in none. The first letter of `then`, `do`, `else` and `elseif`, which every use reads next, is looked for before the text behind it.
+  AFTER_LUAU_GLUEABLE_OPERAND: (?=[tde])(?<={{LUAU_GLUEABLE_OPERAND_END}})
 
   # lookaround: `LuauComment` reads a comment to its line's end, where the text behind may end in the word `then` too, so the second lookbehind tells the keyword from a comment's last word. The condition has taken the keyword, so no order of the arm's rules can.
   AFTER_LUAU_THEN: (?<={{LUAU_THEN_BEHIND}})(?<!{{LUAU_LINE_COMMENT_BEHIND}})
@@ -2032,6 +2122,7 @@ variables:
     - '{{WS}}'
     - '[,;)\]}|]'
     - '{{LUAU_GLUED_KEYWORD}}'
+    - '{{LUAU_STATEMENT_GLUED_TO_VALUE}}'
     - '{{LUAU_COLON_BEFORE_HEADER_END}}'
     - '{{LUAU_COLON_BEFORE_LONG_COMMENT}}'
 

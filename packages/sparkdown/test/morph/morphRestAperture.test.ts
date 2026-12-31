@@ -7,6 +7,7 @@ import { bakeMorphArtifact } from "../../src/morph/bake";
 import { renderMorphAt } from "../../src/morph/render";
 import { parse } from "../../src/txml/txml";
 import { blink, portrait } from "./fixtures";
+import { bakedDiagnostics } from "./bakedDiagnostics";
 
 const UPPER = "M20,50 C40,15 95,0 120,45 C110,40 100,24 85,26 C70,28 60,36 45,34 C35,33 28,44 20,50Z";
 const LOWER = "M20,50 C30,52 45,60 60,58 C80,56 100,62 120,45 C95,72 50,75 20,50Z";
@@ -194,7 +195,7 @@ describe("a live morph's rest render", () => {
     ],
   ])("looks the same as the variant's static image away from the drawn outlines: %s", (_name, SVG) => {
     const artifact = bakeMorphArtifact({ source: SVG, selection: {}, recipes: [blink()], key: "k", variant: "bunny" });
-    expect(artifact.diagnostics.filter((d) => d.severity === "error")).toEqual([]);
+    expect(bakedDiagnostics(artifact).filter((d) => d.severity === "error")).toEqual([]);
     expect(artifact.status).toBe("live");
     const rest = paintList(artifact.rest);
     const still = paintList(filterSVGAttributes(SVG, {}));
@@ -291,7 +292,7 @@ describe("a live morph's aperture masks", () => {
 
   test.each(FIXTURES)("reach half a screen pixel past the aperture's outline under the edges: %s", (_name, source, unit) => {
     const baked = bakeMorphArtifact({ source, selection: {}, recipes: [blink()], key: "k", variant: "bunny" });
-    expect(baked.diagnostics.filter((d) => d.severity === "error")).toEqual([]);
+    expect(bakedDiagnostics(baked).filter((d) => d.severity === "error")).toEqual([]);
     expect(baked.status).toBe("live");
     for (const svg of [baked.rest, renderMorphAt(baked, 0)]) {
       for (const scale of [4 * unit, 20 * unit]) {
@@ -431,7 +432,7 @@ describe("a live morph's aperture masks", () => {
       clips: [{ between: ["eyelash_left", "eyelash_right"], targets: ["eyeball_white_left", "pupil_left", "eyeball_white_right", "pupil_right"] }],
     });
     const baked = bakeMorphArtifact({ source: portrait({ right: true }), selection: {}, recipes: [recipe], key: "k", variant: "bunny" });
-    expect(baked.diagnostics.filter((d) => d.severity === "error")).toEqual([]);
+    expect(bakedDiagnostics(baked).filter((d) => d.severity === "error")).toEqual([]);
     expect(baked.status).toBe("live");
     const svg = renderMorphAt(baked, offset);
     const outline = apertureOutline(svg);
@@ -487,7 +488,7 @@ describe("a live morph's aperture masks", () => {
       .replace(whites[1]![0], "");
     const recipe = blink({ clips: [{ between: ["eyelash_left", "eyelash_right"], targets: ["eyeball_whites", "pupil_left", "pupil_right"] }] });
     const baked = bakeMorphArtifact({ source, selection: {}, recipes: [recipe], key: "k", variant: "bunny" });
-    expect(baked.diagnostics.filter((d) => d.severity === "error")).toEqual([]);
+    expect(bakedDiagnostics(baked).filter((d) => d.severity === "error")).toEqual([]);
     expect(baked.status).toBe("live");
     const svg = when === "rest" ? baked.rest : renderMorphAt(baked, when);
     expect(wrapperOf(svg, "eyeball_whites")).toBeDefined();
@@ -518,7 +519,7 @@ describe("a live morph's aperture masks", () => {
       .replace("<defs>", '<defs><mask id="shade"><path d="M0,0H260V58H0Z" fill="#fff"/></mask>')
       .replace(/(<path data-name="eyeball_white_left" d="[^"]+" fill="#fff")\/>/, `$1 ${ownMask}/>`);
     const baked = bakeMorphArtifact({ source, selection: {}, recipes: [blink()], key: "k", variant: "bunny" });
-    expect(baked.diagnostics.filter((d) => d.severity === "error")).toEqual([]);
+    expect(bakedDiagnostics(baked).filter((d) => d.severity === "error")).toEqual([]);
     expect(baked.status).toBe("live");
     for (const svg of [baked.rest, renderMorphAt(baked, 0.1), renderMorphAt(baked, 0.2)]) {
       expect(wrapperOf(svg, "eyeball_white_left")).toBeDefined();
@@ -589,7 +590,7 @@ describe("a live morph's aperture masks", () => {
   ] as [string, Affine][])("clip a target under %s in its own space, with no reach", (_name, parent) => {
     const source = underParent(`matrix(${parent.join(" ")})`, `matrix(${invert(parent)!.join(" ")})`);
     const baked = bakeMorphArtifact({ source, selection: {}, recipes: [blink()], key: "k", variant: "bunny" });
-    expect(baked.diagnostics.filter((d) => d.severity === "error")).toEqual([]);
+    expect(bakedDiagnostics(baked).filter((d) => d.severity === "error")).toEqual([]);
     expect(baked.status).toBe("live");
     for (const svg of [baked.rest, renderMorphAt(baked, 0)]) {
       const masks = masksOf(svg);
@@ -632,7 +633,7 @@ describe("a live morph's aperture masks", () => {
 </svg>`;
     const recipe = blink({ clips: [{ between: ["eyelash_left", "eyelash_right"], targets: ["eyeball_white_left", "eyeball_white_right"] }] });
     const baked = bakeMorphArtifact({ source: wink, selection: {}, recipes: [recipe], key: "k", variant: "bunny" });
-    expect(baked.diagnostics.filter((d) => d.severity === "error")).toEqual([]);
+    expect(bakedDiagnostics(baked).filter((d) => d.severity === "error")).toEqual([]);
     expect(baked.status).toBe("live");
     for (const svg of [baked.rest, renderMorphAt(baked, 0)]) {
       const outline = apertureOutline(svg);
@@ -653,7 +654,7 @@ describe("a live morph's aperture masks", () => {
   test("keep the reach for an open eye drawn in tiny root units", () => {
     const tiny = SVG.replace('viewBox="0 0 140 100" width="140" height="100">', 'viewBox="0 0 0.007 0.005" width="140" height="100"><g transform="scale(0.00005)">').replace("</svg>", "</g></svg>");
     const baked = bakeMorphArtifact({ source: tiny, selection: {}, recipes: [blink()], key: "k", variant: "bunny" });
-    expect(baked.diagnostics.filter((d) => d.severity === "error")).toEqual([]);
+    expect(bakedDiagnostics(baked).filter((d) => d.severity === "error")).toEqual([]);
     expect(baked.status).toBe("live");
     const masks = masksOf(baked.rest);
     expect(masks.length).toBeGreaterThan(0);
@@ -680,7 +681,7 @@ describe("a live morph's aperture masks", () => {
       ],
     });
     const baked = bakeMorphArtifact({ source: closedFirst, selection: {}, recipes: [recipe], key: "k", variant: "bunny" });
-    expect(baked.diagnostics.filter((d) => d.severity === "error")).toEqual([]);
+    expect(bakedDiagnostics(baked).filter((d) => d.severity === "error")).toEqual([]);
     expect(baked.status).toBe("live");
     for (const svg of [baked.rest, renderMorphAt(baked, 0), renderMorphAt(baked, 1)]) {
       const outline = apertureOutline(svg);
@@ -790,11 +791,11 @@ describe("a live morph's aperture masks", () => {
     const parent: Affine = [1, 1, 1, 1.000001, 0, 0];
     const source = underParent(`matrix(${parent.join(" ")})`, `matrix(${invert(parent)!.join(" ")})`);
     const bake = (spread?: number) => bakeMorphArtifact({ source, selection: {}, recipes: [spreadClip(spread)], key: "k", variant: "bunny" });
-    expect(bake().diagnostics.filter((d) => d.code === "spread-ignored")).toEqual([]);
-    const ignored = bake(2).diagnostics.filter((d) => d.code === "spread-ignored");
+    expect(bakedDiagnostics(bake()).filter((d) => d.code.includes("spread"))).toEqual([]);
+    const ignored = bakedDiagnostics(bake(2)).filter((d) => d.code.includes("spread"));
     expect(ignored).toHaveLength(1);
     expect(ignored[0]!.severity).toBe("warning");
-    expect(ignored[0]!.message).toMatch(/Clip 1/);
+    expect(ignored[0]).toMatchObject({ code: "unfollowed-clip-spread", values: { clip: 1 } });
   });
 });
 
@@ -805,7 +806,7 @@ describe("a live morph's baked apertures", () => {
     const closed = "M20,50 C50,44 90,44 120,50 C90,50 50,50 20,50Z";
     const white = "M20,50 C50,5 90,5 120,50 C92,88 60,60 45,40 L20,50Z";
     const artifact = bakeMorphArtifact({ source: eye(white, lower, upper, closed), selection: {}, recipes: [blink()], key: "k", variant: "bunny" });
-    expect(artifact.diagnostics.filter((d) => d.severity === "error")).toEqual([]);
+    expect(bakedDiagnostics(artifact).filter((d) => d.severity === "error")).toEqual([]);
     expect(artifact.status).toBe("live");
     expect(artifact.apertures.length).toBeGreaterThan(0);
     const crossed: string[] = [];

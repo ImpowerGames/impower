@@ -164,6 +164,6 @@ describe("a morph's keyframes", () => {
     const found = compile(morph(keyframes, "change")).diagnostics.filter((d) =>
       d.line.startsWith("easing"),
     );
-    expect(found.map((d) => [d.code, d.severity])).toEqual([["morph", 1]]);
+    expect(found.map((d) => [d.code, d.severity])).toEqual([["pose-outside-keyframe", 1]]);
   });
 });

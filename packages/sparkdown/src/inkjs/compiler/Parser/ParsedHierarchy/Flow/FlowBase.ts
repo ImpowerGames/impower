@@ -331,6 +331,7 @@ export abstract class FlowBase extends ParsedObject implements INamedContent {
   // function it builds under a generated name: what its frames and its
   // value are labelled by (`functionLabel`), as Luau names it.
   public _authoredName: string | null = null;
+  public _fieldName: string | null = null;
   public variableDeclarations: Map<string, VariableAssignment> =
     FlowBase.declarationTable();
   protected _firstDeclarations = new Map<string, NamedDeclaration>();

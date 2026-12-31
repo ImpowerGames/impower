@@ -2,7 +2,7 @@ import { describe, expect, test } from "vitest";
 import { SparkdownCompiler } from "../../src/compiler/SparkdownCompiler";
 import { bindMorph, morphImages, morphLooks } from "../../src/compiler/morph/bindMorph";
 import { parseMorphRecipe } from "../../src/morph/recipe";
-import { coded, isCoded, reportText } from "../reportText";
+import { coded, isCoded, isReport, reportText, reported } from "../reportText";
 import { isMorphReport } from "./morphReports";
 
 const URI = "file:///main.sd";
@@ -173,14 +173,14 @@ ${talkSmile('  when {\n    "mouth.teeth"\n    "eyes.open"\n  }\n')}`;
     const text = talkSmile('  rest {\n    mouth {\n      state = "teeth"\n      translate = "0 2px"\n    }\n  }\n');
     const found = diagnosticsOf(text).find((d) => d.text === "translate");
     expect(found).toMatchObject({ severity: 1 });
-    expect(found!.message).toContain("`rest`");
+    expect(found!.message).toEqual(reported("movement-in-rest"));
   });
 
   test("`rest` written as a value is an error on the value that shows the block form", () => {
     const text = talkSmile('  rest = "mouth.teeth"\n');
     const found = diagnosticsOf(text).filter((d) => d.severity === 1);
     expect(found).toEqual([
-      expect.objectContaining({ line: 2, text: '"mouth.teeth"', message: "`rest` is a block, not a value: write `rest { mouth { state = \"teeth\" } }`." }),
+      expect.objectContaining({ line: 2, text: '"mouth.teeth"', message: reported("bare-state-in-rest", { rest: 'rest { mouth { state = "teeth" } }' }) }),
     ]);
   });
 
@@ -188,7 +188,7 @@ ${talkSmile('  when {\n    "mouth.teeth"\n    "eyes.open"\n  }\n')}`;
     for (const value of ["mouth.teeth", "teeth"]) {
       const found = diagnosticsOf(talkSmile(`  rest {\n    mouth = "${value}"\n  }\n`)).filter((d) => d.severity === 1);
       expect(found).toEqual([
-        expect.objectContaining({ line: 3, text: `mouth = "${value}"`, message: "`mouth = …` is not a pose. Write `rest { mouth { state = \"teeth\" } }`." }),
+        expect.objectContaining({ line: 3, text: `mouth = "${value}"`, message: reported("bare-group-state-in-rest", { container: "mouth", rest: 'rest { mouth { state = "teeth" } }' }) }),
       ]);
     }
   });
@@ -196,14 +196,14 @@ ${talkSmile('  when {\n    "mouth.teeth"\n    "eyes.open"\n  }\n')}`;
   test("a keyframe group written as a qualified value is reported on its line, not as internal fields at the name", () => {
     const text = talkSmile("").replace('    (from) {\n      mouth {\n        state = "closed"\n      }\n    }', "    (from) {\n      mouth = mouth.closed\n    }");
     const found = diagnosticsOf(text).filter((d) => d.severity === 1);
-    expect(found.find((d) => d.text === "mouth = mouth.closed")?.message).toContain("`mouth = …` is not a pose");
+    expect(found.find((d) => d.text === "mouth = mouth.closed")?.message).toEqual(reported("bare-value-in-keyframe"));
     expect(found.filter((d) => d.message.includes("$type") || d.message.includes("$name"))).toEqual([]);
   });
 
   test("a condition that is not a state with its group is an error", () => {
     const found = diagnosticsOf(blink('  unless = "closed"\n')).find((d) => d.text === '"closed"' && d.line === 2);
     expect(found).toMatchObject({ severity: 1 });
-    expect(found!.message).toContain("`unless = \"eyes.closed\"`");
+    expect(found!.message).toEqual(reported("condition-without-group", { conditions: '`unless = "eyes.closed"`' }));
   });
 
   test("a state no candidate portrait draws is reported where it is written", () => {
@@ -304,7 +304,7 @@ end
     for (const condition of ['  unless = "eyes.closed"\n', '  when = "eyes.open"\n']) {
       expect(diagnosticsOf(blink(condition), images).filter((d) => isMorphReport(d)).map((d) => d.message)).toEqual([]);
     }
-    expect(diagnosticsOf(blink(), images).filter((d) => d.message.includes("does not apply to image `asleep`"))).toHaveLength(1);
+    expect(diagnosticsOf(blink(), images).filter((d) => isReport(d.message, "image-without-morph-state", { image: "asleep" }))).toHaveLength(1);
   });
 
   test("an inherited `rest` naming a group the child's keyframes no longer drive is reported on the `as`", () => {
@@ -320,7 +320,7 @@ end
 }
 
 ${talkSmile("").replace("define morph.talk_smile {", "define morph.talk_smile as base {")}`;
-    const found = diagnosticsOf(text).filter((d) => d.message.includes("`rest.eyes`, inherited"));
+    const found = diagnosticsOf(text).filter((d) => isReport(d.message, "rest-of-undriven-group-inherited"));
     expect(found).toEqual([expect.objectContaining({ line: 11, text: "base", severity: 1 })]);
     expect(diagnosticsOf(text).filter((d) => isMorphReport(d) && d.line < 10 && d.severity === 1)).toEqual([]);
   });
@@ -332,9 +332,9 @@ ${talkSmile("").replace("define morph.talk_smile {", "define morph.talk_smile as
         .filter((d) => d.severity === 1 && d.text === "base")
         .map((d) => d.message);
     expect(errorsOnAs({ mouth: { state: "teeth", translate: "0 2px" } })).toEqual([
-      expect.stringMatching(/^`translate` does not belong in `rest`/),
+      reported("movement-in-rest", { property: "translate" }),
     ]);
-    expect(errorsOnAs({ mouth: { state: "" } })).toEqual(["`state` names an attribute state, such as `\"closed\"` or `\"eyes.closed\"`."]);
+    expect(errorsOnAs({ mouth: { state: "" } })).toEqual([reported("invalid-pose-state")]);
     expect(errorsOnAs({ mouth: { state: "teeth" } })).toEqual([]);
   });
 
@@ -361,15 +361,15 @@ ${talkSmile("").replace("define morph.talk_smile {", "define morph.talk_smile as
         .filter((d) => d.severity === 1 && d.text === "base")
         .map((d) => d.message);
     expect(errorsOnAs({ mouth: { state: "eyes.closed" } })).toEqual([
-      expect.stringMatching(/^`rest\.mouth\.state`, inherited from `base`: `eyes\.closed` /),
+      reported("pose-state-of-other-group-in-inherited-rest", { parent: "base" }),
     ]);
     expect(diagnosticsOf(child, undefined, { rest: { $type: "mouth", $name: "teeth" } }).filter((d) => d.severity === 1).map((d) => [d.text, d.message])).toEqual([
-      ["base", "`rest` is a block, not a value: write `rest { mouth { state = \"teeth\" } }`."],
+      ["base", reported("bare-state-in-rest", { rest: 'rest { mouth { state = "teeth" } }' })],
     ]);
   });
 
   test("an inherited state that is only its group's prefix is empty, and is an error on the `as` like a written one", () => {
-    const empty = "`state` names an attribute state, such as `\"closed\"` or `\"eyes.closed\"`.";
+    const empty = reported("invalid-pose-state");
     const child = talkSmile("").replace("define morph.talk_smile {", "define morph.talk_smile as base {");
     const errorsOnAs = (text: string, unwritten: Record<string, unknown>) =>
       diagnosticsOf(text, undefined, unwritten)
@@ -380,9 +380,9 @@ ${talkSmile("").replace("define morph.talk_smile {", "define morph.talk_smile as
       { offset: 0, mouth: { state: "mouth." } },
       { offset: 1, mouth: { state: "open" } },
     ];
-    expect(errorsOnAs("define morph.talk as base {\n  blend = \"cut\"\n}\n", { keyframes })).toContain(empty);
+    expect(errorsOnAs("define morph.talk as base {\n  blend = \"cut\"\n}\n", { keyframes })).toContainEqual(empty);
     const written = diagnosticsOf(talkSmile('  rest {\n    mouth {\n      state = "mouth."\n    }\n  }\n')).filter((d) => d.severity === 1);
-    expect(written.map((d) => d.message)).toContain(empty);
+    expect(written.map((d) => d.message)).toContainEqual(empty);
   });
 
   test("inherited keyframe offsets from a parent the scripts do not write are checked, on the `as`", () => {
@@ -400,7 +400,7 @@ ${talkSmile("").replace("define morph.talk_smile {", "define morph.talk_smile as
     const child = blink("").replace("define morph.blink {", "define morph.blink as base {");
     for (const field of ["when", "unless"]) {
       const found = diagnosticsOf(child, undefined, { [field]: "eyes.shut" }).filter((d) => d.severity === 2 && d.text === "base");
-      expect(found.map((d) => d.message)).toEqual([`\`${field}\`, inherited from \`base\`: No image's \`eyes\` group has a \`shut\` state.`]);
+      expect(found.map((d) => d.message)).toEqual([coded("state-in-no-image-inherited-from-morph", { field, parent: "base", group: "eyes", state: "shut" })]);
     }
   });
 
@@ -416,12 +416,12 @@ ${talkSmile("").replace("define morph.talk_smile {", "define morph.talk_smile as
       expect(found).toEqual([
         expect.objectContaining({
           text: "base",
-          message: `\`${field}\`, inherited from \`base\`: No image \`talk_smile\` could play on has a \`eyes\` attribute group.`,
+          message: coded("condition-in-no-image-inherited-from-morph", { field, parent: "base", morph: "talk_smile", group: "eyes" }),
         }),
       ]);
     }
     const shut = diagnosticsOf(`${base('  unless = "eyes.shut"\n')}\n${blink("").replace("define morph.blink {", "define morph.blink_child as base {")}`, images)
-      .filter((d) => d.message.includes("`shut` state"));
+      .filter((d) => isReport(d.message, "state-in-no-image", { state: "shut" }));
     expect(shut).toEqual([expect.objectContaining({ text: '"eyes.shut"' })]);
   });
 
@@ -442,9 +442,9 @@ end
     ];
     const program = compile(text, images);
     expect(Object.keys(program.morphs!.variants)).toEqual(["bunny"]);
-    const found = diagnosticsOf(text, images).filter((d) => d.message.includes("does not apply"));
+    const found = diagnosticsOf(text, images).filter((d) => isReport(d.message, "image-without-morph-state"));
     expect(found).toHaveLength(1);
-    expect(found[0]!.message).toContain("image `plain`: its `mouth` group has no `teeth` state");
+    expect(found[0]!.message).toEqual(reported("image-without-morph-state", { image: "plain", group: "mouth", state: "teeth" }));
   });
 });
 
@@ -482,12 +482,12 @@ define morph.child as base {
         { name: "face", svg: labelled(label) },
         { name: "sleepy", svg: SLEEPY },
       ];
-      const found = diagnosticsOf(text(label), images).filter((d) => d.message.includes(`labelled \`${label}\``));
+      const found = diagnosticsOf(text(label), images).filter((d) => d.message.startsWith("layer-in-no-image"));
       expect(found, label).toEqual([
         expect.objectContaining({
           text: "base",
           severity: 2,
-          message: `\`layers.${label}\`, inherited from \`base\`: No image the morph applies to has a layer labelled \`${label}\`.`,
+          message: coded("layer-in-no-image-inherited-from-morph", { field: `layers.${label}`, parent: "base", label }),
         }),
       ]);
     }

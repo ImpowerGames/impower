@@ -1,5 +1,6 @@
 import { SparkdownCompiler } from "@impower/sparkdown/src/compiler";
 import { SparkdownDocumentRegistry } from "@impower/sparkdown/src/compiler/documents";
+import bakeDiagnostics from "@impower/sparkdown/src/morph/bake.diagnostics";
 import * as morphDiagnostics from "@impower/sparkdown/src/morph/diagnostics";
 import { afterEach, describe, expect, it, vi } from "vitest";
 vi.mock("@impower/sparkdown/src/worker/sparkdown.worker", () => ({ default: "" }));
@@ -68,7 +69,7 @@ function setup() {
       .map(([, params]) => params as any)
       .filter((p) => p.uri === uri)
       .map((p) => p.diagnostics);
-  const morphOn = (uri: string) => (published(uri).at(-1) ?? []).filter((d: any) => String(d.code).startsWith("morph-"));
+  const morphOn = (uri: string) => (published(uri).at(-1) ?? []).filter((d: any) => Object.hasOwn(bakeDiagnostics, String(d.code)));
   return { workspace, compiled, published, morphOn };
 }
 
@@ -94,6 +95,6 @@ describe("publishing one compile's diagnostics", () => {
     compiled(compile());
     expect(morphOn(asset)).toEqual([]);
     await settleBakes();
-    expect(morphOn(asset)).toEqual([expect.objectContaining({ code: "morph-pairing-count" })]);
+    expect(morphOn(asset)).toEqual([expect.objectContaining({ code: "pairing-count" })]);
   }, 60_000);
 });

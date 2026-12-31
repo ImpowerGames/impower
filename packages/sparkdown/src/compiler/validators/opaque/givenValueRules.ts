@@ -24,7 +24,7 @@ import {
   type AstExpr,
 } from "../../typecheck/luau/Ast";
 import { Location, Position } from "../../typecheck/luau/Location";
-import { publishedReport, severityOfLevel } from "../../diagnostics/wordedDiagnostics";
+import { publishedReport } from "../../diagnostics/wordedDiagnostics";
 import type { Range, SparkDiagnostic } from "../../types/diagnosticTypes";
 import { wrongPropertyType } from "../referenceValidator";
 import { refusedEffectName } from "../statement/typewriterEffects";
@@ -118,10 +118,7 @@ const ANY = valueOfType(HIDDEN, typeNamed("any"));
 
 const unknownItem = (line: SourceSpan): ConfigField => ({ kind: "item", line, misread: true, value: { kind: "scalar", expr: NIL, span: line, reported: true } });
 
-const morphIssue = ({ from, to, report, message, severity }: MorphIssue): RefusedValue => ({
-  span: { from, to },
-  told: (at) => (report ? publishedReport(report, at) : { code: MORPH, severity: severityOfLevel(severity), message: { kind: "markdown", value: message } }),
-});
+const morphIssue = ({ from, to, report }: MorphIssue): RefusedValue => ({ span: { from, to }, told: (at) => publishedReport(report, at) });
 
 const recordsIn = (value: unknown): Record<string, unknown>[] => (value && typeof value === "object" ? Object.values(value) : []).filter((held) => isRecord(held) && !isReference(held));
 

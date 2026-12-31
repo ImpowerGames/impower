@@ -35,6 +35,7 @@
 //!
 //! The rest of a chunk and of a sequence's row is taken as written: a fingerprint, a layout hash, lines and columns, a block's scope count, flags and lines, and a reference's hash.
 
+use alloc::borrow::Cow;
 use alloc::sync::Arc;
 use alloc::vec::Vec;
 
@@ -63,6 +64,19 @@ fn is_generated(part: &[u8]) -> bool {
     let is_word = |byte: &&u8| byte.is_ascii_alphanumeric() || **byte == b'_';
     let after = rest.iter().find(|byte| !is_word(byte));
     first.is_ascii_alphabetic() && after == Some(&b'$')
+}
+
+/// A part of a label that the compiler made up for a function written as a table's field, split into the made-up name and the field's name, which stands after its `=`. `None` for any other part.
+fn field_named(part: &[u8]) -> Option<(&[u8], &[u8])> {
+    let is_word = |byte: &u8| byte.is_ascii_alphanumeric() || *byte == b'_';
+    let at = part.iter().position(|byte| *byte == b'=')?;
+    let (made_up, rest) = part.split_at_checked(at)?;
+    let field = rest.strip_prefix(b"=")?;
+    let named = is_generated(made_up)
+        && made_up.iter().all(|byte| is_word(byte) || *byte == b'$')
+        && !field.is_empty()
+        && field.iter().all(is_word);
+    named.then_some((made_up, field))
 }
 
 /// A compiled story, as [`Program::from_bytes`] and [`Program::with_update`] read it.
@@ -207,23 +221,38 @@ impl Program {
         self.contents.symbols.name(symbol)
     }
 
-    /// The label of a symbol, which is its qualified name where the compiler gave it no other, or `None` when the program holds no such symbol. [`Program::shown_label`] is the one a reader is shown.
+    /// The label a symbol is identified by, which is its qualified name where the compiler gave it no other, or `None` when the program holds no such symbol. It leaves out the name of the field that a function is written as, so renaming the field keeps it. [`Program::shown_label`] is the one a reader is shown.
     #[must_use]
-    pub fn symbol_label(&self, symbol: SymbolId) -> Option<&[u8]> {
+    pub fn symbol_label(&self, symbol: SymbolId) -> Option<Cow<'_, [u8]>> {
+        let label = self.recorded_label(symbol)?;
+        if !label.contains(&b'=') {
+            return Some(Cow::Borrowed(label));
+        }
+        let parts = label.split(|byte| *byte == b'.');
+        let parts = parts.map(|part| field_named(part).map_or(part, |(made_up, _)| made_up));
+        Some(Cow::Owned(parts.collect::<Vec<_>>().join(&b'.')))
+    }
+
+    /// The label of a symbol as the program holds it, with the names of the fields that functions are written as.
+    fn recorded_label(&self, symbol: SymbolId) -> Option<&[u8]> {
         let label = self.contents.labels.get(symbol.get());
         label
             .map(AsRef::as_ref)
             .or_else(|| self.symbol_name(symbol))
     }
 
-    /// The name that a symbol is shown by, or `None` when the program holds no such symbol: its label, in which each part that the compiler made up reads `<anonymous>`. The wrapper of a `run` statement is shown by the name of the file it runs, and so is the part of a label that names such a wrapper.
+    /// The name that a symbol is shown by, or `None` when the program holds no such symbol: its label, in which each part that the compiler made up reads `<anonymous>`, or the name of the field where it stands for a function written as one. The wrapper of a `run` statement is shown by the name of the file it runs, and so is the part of a label that names such a wrapper.
     #[must_use]
     pub fn shown_label(&self, symbol: SymbolId) -> Option<Vec<u8>> {
         if let Some(file) = self.run_file(symbol) {
             return Some(file.label().to_vec());
         }
-        let parts = self.symbol_label(symbol)?.split(|byte| *byte == b'.');
-        let parts = parts.map(|part| if is_generated(part) { ANONYMOUS } else { part });
+        let parts = self.recorded_label(symbol)?.split(|byte| *byte == b'.');
+        let parts = parts.map(|part| match field_named(part) {
+            Some((_, field)) => field,
+            None if is_generated(part) => ANONYMOUS,
+            None => part,
+        });
         let label = parts.collect::<Vec<_>>().join(&b'.');
         let wrapped = self.flow_around(symbol).and_then(|flow| {
             let file = self.run_file(flow)?;
@@ -238,8 +267,11 @@ impl Program {
     /// The last part of a symbol's label, which is the name a script wrote for what the symbol is. `None` when the program holds no such symbol, and for one that the script gave no name.
     #[must_use]
     pub fn written_name(&self, symbol: SymbolId) -> Option<&[u8]> {
-        let name = self.symbol_label(symbol)?.rsplit(|byte| *byte == b'.');
-        name.take(1).find(|name| !is_generated(name))
+        let name = self.recorded_label(symbol)?.rsplit(|byte| *byte == b'.');
+        let name = name
+            .take(1)
+            .map(|name| field_named(name).map_or(name, |(_, field)| field));
+        name.into_iter().find(|name| !is_generated(name))
     }
 
     /// The flow whose body a symbol is defined in, or `None` for one the program defines in none.
@@ -471,8 +503,8 @@ mod tests {
         assert_eq!(program.symbol_name(symbol(1)), Some(&b"start.inner"[..]));
         assert_eq!(program.count_id(symbol(3)), Some(2));
         assert_eq!(program.count_id(symbol(2)), None);
-        assert_eq!(program.symbol_label(symbol(2)), Some(&b"shown"[..]));
-        assert_eq!(program.symbol_label(symbol(0)), Some(&b"start"[..]));
+        assert_eq!(program.symbol_label(symbol(2)).unwrap(), &b"shown"[..]);
+        assert_eq!(program.symbol_label(symbol(0)).unwrap(), &b"start"[..]);
         assert_eq!(program.remapped(0, symbol(0)), Some(symbol(0)));
         assert_eq!(program.remapped(0, symbol(1)), None);
         assert_eq!(program.remapped(1, symbol(0)), None);
@@ -499,6 +531,49 @@ mod tests {
         assert_eq!(shown(&program, 1), "start.inner");
         assert_eq!(shown(&program, 3), "main.knock");
         assert_eq!(shown(&program, 2), "f.<anonymous>.__$.__a.<anonymous>");
+    }
+
+    #[test]
+    fn a_function_written_as_a_field_is_shown_by_the_field_and_identified_without_it() {
+        let labelled = |label: &[u8]| {
+            let mut file = File::whole();
+            file.run_files = keyed(&[]);
+            file.labels = keyed(&[(2, text(label))]);
+            let program = read(&file).unwrap();
+            let read = |bytes: &[u8]| String::from_utf8(bytes.to_vec()).unwrap();
+            (
+                read(&program.shown_label(symbol(2)).unwrap()),
+                read(&program.symbol_label(symbol(2)).unwrap()),
+                program.written_name(symbol(2)).map(read),
+            )
+        };
+        let named =
+            |shown: &str, label: &str, name: &str| (shown.into(), label.into(), Some(name.into()));
+
+        assert_eq!(
+            labelled(b"f.__synth$f$0=foo"),
+            named("f.foo", "f.__synth$f$0", "foo")
+        );
+        assert_eq!(
+            labelled(b"f.__synth$f$0=foo.__synth$f$1=bar"),
+            named("f.foo.bar", "f.__synth$f$0.__synth$f$1", "bar")
+        );
+        assert_eq!(
+            labelled(b"f.__synth$f$0=foo.named"),
+            named("f.foo.named", "f.__synth$f$0.named", "named")
+        );
+        assert_eq!(
+            labelled(b"f.__synth$f$0=foo.__synth$f$1"),
+            (
+                "f.foo.<anonymous>".into(),
+                "f.__synth$f$0.__synth$f$1".into(),
+                None
+            )
+        );
+        assert_eq!(
+            labelled(b"f:cycle|n = 1"),
+            named("f:cycle|n = 1", "f:cycle|n = 1", "f:cycle|n = 1")
+        );
     }
 
     #[test]
@@ -1055,6 +1130,37 @@ mod tests {
             &before.contents.struct_definitions,
             &after.contents.struct_definitions
         ));
+    }
+
+    #[test]
+    fn an_update_renames_the_field_a_function_is_shown_by() {
+        let labelled = |field: &[u8]| {
+            let label = [b"f.__synth$f$0=", field].concat();
+            keyed(&[(2, text(&label))])
+        };
+        let mut before = File::whole();
+        before.run_files = keyed(&[]);
+        before.labels = labelled(b"foo");
+        let mut fresh = File::whole();
+        fresh.id = 1;
+        fresh.since = 0;
+        fresh.run_files = keyed(&[]);
+        fresh.labels = labelled(b"renamed");
+        let update = File {
+            labels: labelled(b"renamed"),
+            ..File::update()
+        };
+        let before = read(&before).unwrap();
+
+        let after = before.with_update(&update.bytes()).unwrap();
+
+        assert_eq!(after, read(&fresh).unwrap());
+        assert_eq!(before.written_name(symbol(2)), Some(&b"foo"[..]));
+        assert_eq!(after.written_name(symbol(2)), Some(&b"renamed"[..]));
+        assert_eq!(
+            after.symbol_label(symbol(2)),
+            before.symbol_label(symbol(2))
+        );
     }
 
     #[test]

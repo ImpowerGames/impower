@@ -1,6 +1,7 @@
 import { describe, expect, test } from "vitest";
 import { SparkdownCompiler } from "../../src/compiler/SparkdownCompiler";
 import { isMorphReport } from "./morphReports";
+import { coded, isCoded, reportText, reported } from "../reportText";
 
 const URI = "file:///main.sd";
 
@@ -14,7 +15,7 @@ function morphMessages(text: string): string[] {
   const program = compiler.compile({ textDocument: { uri: URI } }).program;
   return (program.diagnostics?.[URI] ?? [])
     .filter((d) => isMorphReport(d))
-    .map((d) => (typeof d.message === "string" ? d.message : d.message.value))
+    .map((d) => reportText(d))
     .sort();
 }
 
@@ -82,7 +83,7 @@ define morph.blink {
     to = ${to}
   }
 }`;
-  const turnsBack = (text: string) => morphMessages(text).filter((message) => message.includes("turns back"));
+  const turnsBack = (text: string) => morphMessages(text).filter((message) => isCoded(message, "replay-from-end", "replay-to-start", "reversed-replay"));
 
   test.each([
     ["0.9", "t"],
@@ -94,28 +95,28 @@ define morph.blink {
 
   test("a replay `from` at the end of the play is reported though `to` is a variable", () => {
     expect(turnsBack(span("1", "t"))).toEqual([
-      "`replay` turns back at `to` and resumes from `from`, so `from` must be below `to`, and `from` is `1`, the end of the play.",
+      reported("replay-from-end", { from: "1" }),
     ]);
   });
 
   test("a replay `to` at the start of the play is reported though `from` is a variable", () => {
     expect(turnsBack(span("t", "0"))).toEqual([
-      "`replay` turns back at `to` and resumes from `from`, so `from` must be below `to`, and `to` is `0`, the start of the play.",
+      reported("replay-to-start", { to: "0" }),
     ]);
   });
 
   test("a replay `delay_min` with no `delay_max` is still reported, written as a variable or a literal", () => {
     expect(morphMessages(replay("0.5").replace("    chance = 0.5\n", "    chance = 0.5\n    delay_min = c\n"))).toContain(
-      "`delay_min` needs `delay_max`: the pause before a replay is drawn between the two.",
+      coded("unpaired-replay-delay", { field: "delay_min", field_missing: "delay_max" }),
     );
     expect(morphMessages(replay("0.5").replace("    chance = 0.5\n", "    chance = 0.5\n    delay_min = 1\n"))).toContain(
-      "`delay_min` needs `delay_max`: the pause before a replay is drawn between the two.",
+      coded("unpaired-replay-delay", { field: "delay_min", field_missing: "delay_max" }),
     );
   });
 
   test("a replay block with no `chance` is still reported", () => {
     expect(morphMessages(replay("c").replace("    chance = c\n", "    to = 50%\n"))).toContain(
-      "This `replay` block needs a `chance`: how likely each replay is, such as `chance = \"50%\"`.",
+      coded("replay-block-without-chance"),
     );
   });
 });

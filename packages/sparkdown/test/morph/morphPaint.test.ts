@@ -6,6 +6,7 @@ import { readArtDocument } from "../../src/morph/svgDocument";
 import type { MorphArtifact, MorphTransition } from "../../src/morph/types";
 import { parse } from "../../src/txml/txml";
 import { paintBlink, paintedPortrait } from "./fixtures";
+import { bakedDiagnostics } from "./bakedDiagnostics";
 
 type Element = { tagName: string; attributes: Record<string, string>; children: unknown[] };
 const elements = (svg: string): Element[] => {
@@ -108,7 +109,7 @@ describe("a morphing shape's paint follows it between its two drawings", () => {
     test.each(refused)("%s", (_, open) => {
       const artifact = pair(open);
       expect(artifact.status).toBe("static");
-      expect(artifact.diagnostics.map((d) => d.code)).toEqual(["unsupported-element"]);
+      expect(bakedDiagnostics(artifact).map((d) => d.code)).toEqual(["unreadable-layer-style"]);
       const doc = readArtDocument(source(open))!;
       const lash = [...doc.info.keys()].find((e) => e.attributes["data-name"] === "lash")!;
       expect(effectivePaint(doc, lash).fill).toBeUndefined();

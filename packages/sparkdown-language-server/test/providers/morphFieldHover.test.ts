@@ -65,7 +65,7 @@ describe("morph field hover", () => {
     const fields: [string, string, string][] = [
       ["targets {", "targets", "whose drawings this entry paints"],
       ['state = "eyes.closed"', "state", "The pose the colour belongs to"],
-      ["when =", "when", "does not drive"],
+      ["when =", "when", "Applies the entry only in variants"],
       ['fill = "#', "fill", "fill colour"],
       ["stroke =", "stroke", "stroke colour"],
       ["opacity = 0", "opacity", "The opacity the drawings take at the pose"],

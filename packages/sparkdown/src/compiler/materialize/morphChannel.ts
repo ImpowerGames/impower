@@ -334,14 +334,14 @@ export class MorphChannelMaterializer {
       if (imageSizeRequests.length > 0) {
         program.imageSizeRequests = imageSizeRequests;
       }
-      for (const { uri: file, report, severity, message } of sizeReports) {
+      for (const { uri: file, report } of sizeReports) {
         const range = {
           start: { line: 0, character: 0 },
           end: { line: 0, character: 0 },
         };
         ((program.diagnostics ??= {})[file] ??= []).push({
           range,
-          ...(report ? publishedReport(report, { uri: file, range }) : { severity, message }),
+          ...publishedReport(report, { uri: file, range }),
           source: LANGUAGE_NAME,
         });
       }

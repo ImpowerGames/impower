@@ -224,7 +224,7 @@ Each field is taken from the nearest setting: the label's own, else the morph's.
 
 Two more settings help art whose drawings overlap. `depth` chooses which pose's layer order a moving drawing keeps between poses: `rest`, the default, keeps the order the still portrait shows, and a state such as `depth = "eyes.closed"` keeps that pose's order. `spread` grows (positive) or shrinks (negative) a drawing's outline by a number of screen pixels while it is between poses, such as `spread = "-1px"`, so an edge that lands on another drawing's outline hides under it.
 
-`spread` grows or shrinks fills only: a drawing that paints a stroke, its own or a `paints` entry's, keeps its own size. Growing also skips a fill that is a pattern or a gradient whose stops differ in opacity, and a `polyline`. A drawing shrinks only when it is a single contour that does not overlap itself and has no `mask` of its own; split a drawing of several contours into one layer per contour. A drawing `spread` skips keeps its own size between poses, with a `spread-ignored` warning on the artwork.
+`spread` grows or shrinks fills only: a drawing that paints a stroke, its own or a `paints` entry's, keeps its own size. Growing also skips a fill that is a pattern or a gradient whose stops differ in opacity, and a `polyline`. A drawing shrinks only when it is a single contour that does not overlap itself and has no `mask` of its own; split a drawing of several contours into one layer per contour. A drawing `spread` skips keeps its own size between poses, with a warning on the artwork.
 
 `partner` names the labels whose drawing a label's drawings take in a pose that draws none of its own. In the reference project the open eyeball shadow has no closed drawing, so it takes the shape of the nearest closed lash and stays there while the eye is closed:
 
@@ -275,7 +275,7 @@ define morph.blink {
 }
 ```
 
-A pose that draws neither the label nor any label its `partner` lists leaves the drawing no shape to take: there it uses its fallback, or holds while the opening moves if a clip targets it, with a `partner-missing` warning on the artwork.
+A pose that draws neither the label nor any label its `partner` lists leaves the drawing no shape to take: there it uses its fallback, or holds while the opening moves if a clip targets it, with a warning on the artwork.
 
 ### Clips
 
@@ -398,7 +398,7 @@ define morph.blink {
 - Every group a morph drives has its `state` in the first pose. A group whose first `state` comes in a later pose is an error on that `state`, and the morph plays on no portrait until it is fixed.
 - Each group moves between the nearest poses that set it, on the same timing as the others, and rests in its own rest: here the eyes rest `open` and the brows `up`.
 - A morph plays all of its groups or none. A look one of whose folders cannot show a state the morph names in any group stays as drawn, with a warning, and a `when` or `unless` keeps the whole morph off a look: a morph never moves half a face.
-- A drawing belongs to at most one group the morph drives. A layer whose showing depends on two or more of them together, such as a crease drawn only while the eyes are closed and the brows are down, keeps the portrait still with a `mixed-groups` error on the artwork. Draw it under one group.
+- A drawing belongs to at most one group the morph drives. A layer whose showing depends on two or more of them together, such as a crease drawn only while the eyes are closed and the brows are down, keeps the portrait still with an error on the artwork. Draw it under one group.
 
 ### Moving layers
 
@@ -446,7 +446,7 @@ Each property moves between the nearest poses that set it. A first or last pose 
 
 - Every drawing with the label moves, with everything inside it. A label that also appears inside itself moves once, from the outermost.
 - A container whose name is both a group and a label can set the group's `state` and move the layers with that label in one place.
-- The edges and targets of a clip cannot move: their opening is cut where the artwork draws the edges. A moved layer that draws part of one holds still, with a `motion-ignored` warning on the artwork. So does a moved layer that a `<use>` or a clip path outside it draws again, since that copy would stay behind.
+- The edges and targets of a clip cannot move: their opening is cut where the artwork draws the edges. A moved layer that draws part of one holds still, with a warning on the artwork. So does a moved layer that a `<use>` or a clip path outside it draws again, since that copy would stay behind.
 - 3D is refused where it is written: `rotateX()`, `translate3d()`, `perspective()` and the other 3D functions, a third value of `translate`, `scale` or `transform_origin`, and a rotation axis such as `rotate = "x 30deg"`. Any other field in a container is an unknown field.
 - A label no portrait draws is reported on its container. A label only some portraits draw is fine: the others play without moving it, so one morph can move a nose drawn on a mask that only some looks wear.
 - Changing a distance or angle prepares nothing again; only which labels move is part of the prepared portrait.
@@ -1229,9 +1229,9 @@ When only part of a portrait moves, read the artwork's warnings and errors first
 - A morph that plays nowhere you expect: check its `when` and `unless`, which are judged on the look before the rest applies.
 - A portrait that shows still with an error on the artwork: it carries a style sheet, an inline style or a `transform` attribute the morph cannot read safely ([Art the morph can read](#art-the-morph-can-read)), or a clip's edges cannot form an opening ([Clips](#clips)).
 - A single shape that fades instead of moving: its geometry or transform is one the morph cannot follow, and the warning names its layer.
-- A `spread-ignored` warning: the drawing paints a stroke, has a fill or shape `spread` cannot grow, or is not a single contour without overlaps or its own mask, so it keeps its own size; or none of its drawings moves between poses, so the `spread` changes nothing; or a clip's `spread` cannot apply to an opening cut in a target's own coordinates.
-- A `depth-ignored` warning: the `depth` names a state of a group the label does not change with, or a pose that draws none of the label's moving shapes, so they keep their place in the rest pose.
-- A `partner-missing` warning: a pose the label moves to or from draws neither it nor any label its `partner` lists. Add a drawing there, or list a label that pose draws.
+- A warning that `spread` does not apply or changes nothing: the drawing paints a stroke, has a fill or shape `spread` cannot grow, or is not a single contour without overlaps or its own mask, so it keeps its own size; or none of its drawings moves between poses, so the `spread` changes nothing; or a clip's `spread` cannot apply to an opening cut in a target's own coordinates.
+- A warning that a layer keeps its place in the rest pose: the `depth` names a state of a group the label does not change with, or a pose that draws none of the label's moving shapes, so they keep their place in the rest pose.
+- A warning that a pose draws none of the labels a drawing takes its shape from: a pose the label moves to or from draws neither it nor any label its `partner` lists. Add a drawing there, or list a label that pose draws.
 - A `paint-target-missing` warning: a `paints` entry names a label its pose does not draw, so nothing takes that paint. Check the label's spelling, or the entry's `state`.
 - A clip that cuts nothing on one portrait while the rest of the morph plays: that portrait draws none of the entry's `targets` in any pose the morph drives, so the entry is skipped there ([Clips](#clips)). Check the targets' labels in its artwork. A label no portrait the morph plays on draws is reported where the morph writes it.
 - A look that is skipped for a folder that draws no `off`: the group has a state other than `on` and `off`, so it is not a switch and each state the morph names needs a layer.
