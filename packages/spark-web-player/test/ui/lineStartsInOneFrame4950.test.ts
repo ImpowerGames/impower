@@ -555,3 +555,26 @@ describe("in Chromium, on screen, an element shown again with `over` while it is
     }, 60_000);
   });
 });
+
+describe("in Chromium, on screen, a picture changed inside an element still fading away that its line shows again later is the new one from the frame the element turns round (I-5016)", () => {
+  test.each([
+    ["on a page that keeps up, 8 ms later", 0, 0.008],
+    ["on a page that keeps up, 100 ms later", 0, 0.1],
+    ["on a page 25 ms busy after every frame, 8 ms later", 25, 0.008],
+    ["on a page 25 ms busy after every frame, 100 ms later", 25, 0.1],
+  ])("%s", async (_, busy, after) => {
+    const film = await filmedSwap(SWAPPED(TALL, `[[show guest after ${after}s]] [[show plate plate:shape.small]]`, "", "IRIS:\n    [[hide guest]]\n    <speed=0>Over there.", FADING_LOOK), busy, false, 150);
+    const seen = film.map(({ page, shown }, i) => `${i}: ${JSON.stringify({ page, shown })}`).join("\n");
+    const starts = film.findIndex(({ page }) => page.line!.name === "TOBY");
+    const turns = film.findIndex(({ shown }) => Math.abs(shown.wide - FULL) > 2);
+    expect(starts, seen).toBeGreaterThan(0);
+    expect(turns, seen).toBeGreaterThanOrEqual(starts);
+    expect(film[turns]!.shown.opacity, seen).toBeGreaterThan(0.2);
+    const lowest = Math.min(...film.slice(starts).map(({ page }) => page.opacity));
+    expect(film[turns]!.page.opacity, seen).toBeCloseTo(lowest, 5);
+    for (const { shown } of film.slice(turns)) {
+      expect(Math.abs(shown.wide - SMALL), seen).toBeLessThan(1);
+    }
+    expect(film.at(-1)!.shown.opacity, seen).toBe(1);
+  }, 60_000);
+});
