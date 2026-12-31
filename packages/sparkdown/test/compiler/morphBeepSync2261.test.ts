@@ -1,5 +1,6 @@
 import { describe, expect, test } from "vitest";
 import { SparkdownCompiler } from "../../src/compiler/SparkdownCompiler";
+import { reportText, reported } from "../reportText";
 
 const URI = "file:///main.sd";
 
@@ -52,7 +53,7 @@ function diagnosticsOf(text: string) {
   return (program.diagnostics?.[URI] ?? []).map((d) => {
     const { start, end } = d.range;
     return {
-      message: typeof d.message === "string" ? d.message : d.message.value,
+      message: reportText(d),
       severity: d.severity,
       line: start.line,
       text:
@@ -81,7 +82,7 @@ describe("`sync` in a speech morph's `timing` (#2261)", () => {
       expect.objectContaining({
         line: lineOf(text, "sync"),
         text: "\"typing\"",
-        message: expect.stringMatching(/`sync`.*`"none"`.*`"beep"`/),
+        message: reported("unknown-morph-value", { field: "sync" }),
       }),
     ]);
   });
@@ -92,7 +93,7 @@ describe("`sync` in a speech morph's `timing` (#2261)", () => {
   ])("`sync` on a morph with %s is reported on the field", (_, timing) => {
     const text = talk(timing);
     expect(errorsOf(text)).toEqual([
-      expect.objectContaining({ line: lineOf(text, "sync"), text: "sync", message: expect.stringContaining("speech morph") }),
+      expect.objectContaining({ line: lineOf(text, "sync"), text: "sync", message: reported("sync-outside-speech-morph") }),
     ]);
   });
 
@@ -100,15 +101,15 @@ describe("`sync` in a speech morph's `timing` (#2261)", () => {
     const text = `${talk("    trigger = \"speech\"\n    sync = \"beep\"", "base")}
 ${talk("    trigger = \"appear\"", "child", "define morph.child as base {")}`;
     expect(errorsOf(text)).toEqual([
-      expect.objectContaining({ line: lineOf(text, "morph.child as base"), text: "base", message: expect.stringContaining("`sync`, inherited,") }),
+      expect.objectContaining({ line: lineOf(text, "morph.child as base"), text: "base", message: reported("sync-outside-speech-morph-inherited") }),
     ]);
   });
 
   test("`iteration_delay_min` and `iteration_delay_max` are errors on the fields of a beep-synced morph", () => {
     const text = talk("    trigger = \"speech\"\n    sync = \"beep\"\n    iteration_delay_min = 0\n    iteration_delay_max = 0.08");
     expect(errorsOf(text)).toEqual([
-      expect.objectContaining({ line: lineOf(text, "iteration_delay_min"), text: "iteration_delay_min", message: expect.stringContaining("beep") }),
-      expect.objectContaining({ line: lineOf(text, "iteration_delay_max"), text: "iteration_delay_max", message: expect.stringContaining("beep") }),
+      expect.objectContaining({ line: lineOf(text, "iteration_delay_min"), text: "iteration_delay_min", message: reported("iteration-delay-in-beep-morph") }),
+      expect.objectContaining({ line: lineOf(text, "iteration_delay_max"), text: "iteration_delay_max", message: reported("iteration-delay-in-beep-morph") }),
     ]);
   });
 
@@ -127,8 +128,8 @@ define morph.child as base {
 `;
     const asLine = lineOf(text, "morph.child as base");
     expect(errorsOf(text)).toEqual([
-      expect.objectContaining({ line: asLine, text: "base", message: expect.stringContaining("`iteration_delay_min`, inherited,") }),
-      expect.objectContaining({ line: asLine, text: "base", message: expect.stringContaining("`iteration_delay_max`, inherited,") }),
+      expect.objectContaining({ line: asLine, text: "base", message: reported("iteration-delay-in-beep-morph-inherited", { field: "iteration_delay_min" }) }),
+      expect.objectContaining({ line: asLine, text: "base", message: reported("iteration-delay-in-beep-morph-inherited", { field: "iteration_delay_max" }) }),
     ]);
   });
 

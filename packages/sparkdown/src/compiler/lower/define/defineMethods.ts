@@ -98,7 +98,7 @@ function registerHoistedMethod(fn: Function, ctx: LowerContext): boolean {
 }
 
 export function lowerDefineMethod(
-  _methodName: string,
+  methodName: string,
   node: SyntaxNode,
   ctx: LowerContext,
   headerIsRead: boolean,
@@ -151,6 +151,7 @@ export function lowerDefineMethod(
 
   const fn = new Function(new Identifier(synthName), [...hoistedDecls, ...body, ...nested], finalArgs);
   closeFunctionBody(ctx, shape, fn, node, hoistedDecls);
+  fn._fieldName = methodName;
   recordFunctionReads(fn, functionBodyReads(node, bodyAst, { parameterNames: ["self", ...params] }));
   stampDebugMetadata([fn], node.from, node.to, ctx);
   if (!registerHoistedMethod(fn, ctx)) return null;

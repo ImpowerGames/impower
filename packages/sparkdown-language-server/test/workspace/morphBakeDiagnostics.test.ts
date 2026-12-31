@@ -9,6 +9,7 @@ import { SparkdownLanguageServerWorkspace } from "../../src/classes/SparkdownLan
 import { getHover } from "../../src/utils/providers/getHover";
 import { createImageCompositeOptions } from "../../src/utils/providers/imagePreviewOptions";
 import { resolveCompletion } from "../../src/utils/providers/resolveCompletion";
+import bakeDiagnostics from "@impower/sparkdown/src/morph/bake.diagnostics";
 import { isMorphReport } from "@impower/sparkdown/test/compiler/morphReports";
 
 const main = "file:///project/main.sd";
@@ -131,11 +132,11 @@ describe("morph bake diagnostics", () => {
     expect(published[0].diagnostics).toEqual([
       expect.objectContaining({
         severity: 2,
-        code: "morph-resource-missing",
+        code: "resource-missing",
         message: expect.stringContaining("Morph `blink` on `bunny`"),
       }),
     ]);
-    expect(publishes().filter((p) => p.uri === main).flatMap((p) => p.diagnostics).filter((d: any) => String(d.code).startsWith("morph-"))).toEqual([]);
+    expect(publishes().filter((p) => p.uri === main).flatMap((p) => p.diagnostics).filter((d: any) => Object.hasOwn(bakeDiagnostics, String(d.code)))).toEqual([]);
   }, 60_000);
 
   it("one problem in the art shows once, naming every variant it affects", async () => {
@@ -158,11 +159,10 @@ describe("morph bake diagnostics", () => {
     workspace.onCompiledTextDocument({ textDocument: { uri: main }, program });
     await until(() => publishes().some((p) => p.uri === asset));
     const diagnostics = publishes().filter((p) => p.uri === asset).at(-1).diagnostics;
-    const missing = diagnostics.filter((d: any) => d.code === "morph-paint-target-missing");
+    const missing = diagnostics.filter((d: any) => d.code === "paint-target-missing");
     expect(missing).toEqual([expect.objectContaining({ severity: 2 })]);
     expect(missing[0].message).toContain("Morph `blink` on `bunny`, `bunny:eyes.open`");
-    expect(missing[0].message).toContain('"eyelash_right"');
-    expect(missing[0].message).not.toContain('"eyelash_left"');
+    expect(missing[0].data.values.label).toBe("eyelash_right");
   });
 
   it("a recompile with the same keys republishes the bake's diagnostics at once", async () => {

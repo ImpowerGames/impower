@@ -57,7 +57,7 @@ const MAIN = "file://proj/main.sd";
 const ARTWORK = "file://proj/styled.svg";
 const bakeError = {
   severity: 1,
-  code: "morph-unsupported-element",
+  code: "artwork-with-style-sheet",
   message: "Morph `blink` on styled.svg: unsupported element <style>",
   range: { start: { line: 0, character: 0 }, end: { line: 0, character: 0 } },
 };

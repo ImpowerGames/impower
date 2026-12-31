@@ -93,8 +93,14 @@ export function morphRequirements(morph: Record<string, unknown>): MorphRequirem
 
 export interface MorphVariantProblem {
   group: string;
-  message: string;
+  folder: string;
+  states: string[];
 }
+
+export const undrawnStates = ({ states }: MorphVariantProblem): string => states.map((state) => `\`${state}\``).join(" or ");
+
+export const undrawnFolders = (problems: readonly MorphVariantProblem[]): string =>
+  problems.map((problem) => `folder "${problem.folder}" draws no ${undrawnStates(problem)}`).join("; ");
 
 export interface MorphVariantBinding {
   name: string;
@@ -276,7 +282,8 @@ export function bindVariant(
       if (missing.length > 0) {
         problems.push({
           group,
-          message: `folder "${folder.name}" draws no ${missing.map((state) => `\`${group}.${state}\``).join(" or ")}`,
+          folder: folder.name,
+          states: missing.map((state) => `${group}.${state}`),
         });
       }
     }

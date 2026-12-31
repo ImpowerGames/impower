@@ -15,3 +15,15 @@ export const wordedReportText = ({ report, message }: { report?: Reported; messa
   report ? reportText({ code: report.code, message: report.message, data: { values: report.values } }) : (message ?? "");
 
 export const isCoded = (text: string, ...codes: string[]): boolean => codes.some((code) => text === code || text.startsWith(`${code} {`));
+
+export const isReport = (text: string, code: string, values: BlankValues = {}): boolean => {
+  if (!isCoded(text, code)) return false;
+  const found: BlankValues = text === code ? {} : JSON.parse(text.slice(code.length));
+  return Object.entries(values).every(([name, value]) => JSON.stringify(found[name]) === JSON.stringify(value));
+};
+
+export const reported = (code: string, values: BlankValues = {}) => ({
+  asymmetricMatch: (text: unknown): boolean => typeof text === "string" && isReport(text, code, values),
+  toString: () => coded(code, values),
+  toAsymmetricMatcher: () => coded(code, values),
+});
