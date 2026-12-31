@@ -15,7 +15,7 @@ define image.ui_action {
 `;
 
 const HIDDEN_PICTURE = `${PICTURES}
-layout card {
+layout tile {
   box {
     image
   }
@@ -26,7 +26,7 @@ define style.box {
 }
 
 scene start
-  [[open card]]
+  [[open tile]]
   HERO:
     Line one.
 

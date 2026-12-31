@@ -12,10 +12,13 @@ use core::cell::Cell;
 use core::ptr;
 use std::alloc::System;
 
-use spark_corpus::{Code, CorpusHost, Function, Packed, Statement};
+use spark_corpus::{ChoiceMark, Code, CorpusHost, Function, Packed, Statement};
 use spark_program::{CaptureForm, IntrinsicOp, Program};
 use spark_vm::value::SurfaceValue;
-use spark_vm::{Ending, RunOptions, Stop, StoryPart, Vm, VmOptions};
+use spark_vm::{
+    Ending, History, Placement, RunOptions, SnapshotId, SnapshotKind, Status, Stop, StoryPart, Vm,
+    VmOptions,
+};
 
 /// The most bytes one allocation has while a story runs.
 const MOST: usize = 1 << 20;
@@ -264,4 +267,118 @@ fn a_line_that_shows_more_than_the_machine_holds_ends_the_story_with_the_error()
         vm.run(&RunOptions::default()).stop,
         Stop::Ended { ending: None, .. }
     ));
+}
+
+/// A story that writes a line and shows two menus, one after the other, whose captions a machine that is short of memory cannot show.
+fn story_of_menus() -> Packed {
+    let mut menu = Vec::new();
+    for _ in 0..3 {
+        menu.extend([s(), Code::Out]);
+    }
+    menu.extend([
+        Code::BeginString,
+        Code::text("Only"),
+        Code::EndString(CaptureForm::StoryText),
+        Code::Choice {
+            to: 11,
+            form: vec![ChoiceMark::Start],
+        },
+        Code::Done,
+        Code::text("Taken."),
+        Code::Newline,
+    ]);
+    let line = [Code::text("Before."), Code::Newline];
+    let begins = [&repeated(b'x', MOST / 2)[..], &line].concat();
+    let mut story = Packed::new();
+    story.scene(&[
+        Statement::new(&begins),
+        Statement::new(&menu),
+        Statement::new(&menu),
+    ]);
+    story
+}
+
+fn options(history: History) -> RunOptions {
+    let mut options = RunOptions::default();
+    options.history = history;
+    options
+}
+
+/// Runs the story over one line and to the menu after it.
+fn to_a_menu(vm: &mut Vm<CorpusHost>, history: History) -> SnapshotId {
+    vm.run(&options(history));
+    let ran = vm.run(&options(history));
+    assert!(matches!(ran.stop, Stop::Choices { .. }));
+    vm.capture(SnapshotKind::Delta)
+}
+
+fn reached(vm: &mut Vm<CorpusHost>) {
+    to_a_menu(vm, History::Record);
+}
+
+fn gone_back_to(vm: &mut Vm<CorpusHost>) {
+    let menu = to_a_menu(vm, History::Record);
+    vm.restore(menu, Placement::Translated).unwrap();
+}
+
+fn loaded(vm: &mut Vm<CorpusHost>) {
+    let menu = to_a_menu(vm, History::Record);
+    vm.load_snapshot(menu).unwrap();
+}
+
+fn loaded_and_gone_back_to(vm: &mut Vm<CorpusHost>) {
+    loaded(vm);
+    let loaded = vm.history()[0].snapshot;
+    vm.restore(loaded, Placement::Translated).unwrap();
+}
+
+fn reached_without_a_record(vm: &mut Vm<CorpusHost>) {
+    vm.run(&options(History::Record));
+    let ran = vm.run(&options(History::Skip));
+    assert!(matches!(ran.stop, Stop::Choices { .. }));
+}
+
+fn reached_without_a_record_after_a_choice(vm: &mut Vm<CorpusHost>) {
+    to_a_menu(vm, History::Record);
+    vm.choose(0).unwrap();
+    to_a_menu(vm, History::Skip);
+}
+
+#[test]
+fn a_menu_that_cannot_be_shown_again_stops_the_story_and_leaves_its_history_as_it_was() {
+    let ways = [
+        reached,
+        gone_back_to,
+        loaded,
+        loaded_and_gone_back_to,
+        reached_without_a_record,
+        reached_without_a_record_after_a_choice,
+    ];
+
+    for (way, stand_at_a_menu) in ways.into_iter().enumerate() {
+        for history in [History::Record, History::Skip] {
+            let mut vm = vm(&story_of_menus());
+            stand_at_a_menu(&mut vm);
+            let menu = vm.capture(SnapshotKind::Delta);
+            let records = vm.history();
+
+            let ran = while_scarce(|| vm.run(&options(history)));
+
+            assert!(matches!(
+                ran.stop,
+                Stop::Ended {
+                    ending: Some(Ending::Error),
+                    ..
+                }
+            ));
+            let stopped = vm.capture_beat(SnapshotKind::Delta);
+            assert_eq!(vm.history(), records, "{way}, {history:?}");
+            let is_new = stopped != menu && records.iter().all(|each| each.snapshot != stopped);
+            assert!(is_new, "{way}, {history:?}");
+            vm.restore(menu, Placement::Translated).unwrap();
+            assert_eq!(vm.standing().status, Status::Choosing);
+            assert_eq!(vm.load_snapshot(stopped), Ok(()), "{way}, {history:?}");
+            assert_eq!(vm.standing().status, Status::Stopped);
+        }
+    }
 }

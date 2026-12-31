@@ -56,9 +56,9 @@ describe("LayoutCatalog", () => {
     expect(catalog.indexedPlace("caption#2", [{ path: ["room"] }])).toBeNull();
   });
 
-  test("the root of a layout whose element shares its name takes no line", () => {
+  test("the root of a layout that holds a `content` takes no line", () => {
     const { catalog } = catalogOf(`layout menu {
-  menu { text "a" }
+  content { text "a" }
 }
 layout plain {
   text "b"

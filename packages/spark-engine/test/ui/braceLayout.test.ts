@@ -8,9 +8,9 @@ store busy = true
 const BRACED = `${STATE}
 layout hud {
   column.panel #child_gap=8 {
-    text.title "Inventory"
-    for item in items do
-      row.item { text "{item}"; button.primary "Use" }
+    text.heading_text "Inventory"
+    for entry in items do
+      row.entry { text "{entry}"; button.primary "Use" }
     end
     if busy then
       text.busy "Busy"
@@ -18,7 +18,7 @@ layout hud {
     choice.0 #clear { text }
     content #kind=title #clear { stroke; text }
   }
-  stage #clear {
+  playfield #clear {
     mask.shadow_1
   }
 }
@@ -83,8 +83,8 @@ describe("a brace-form layout mounts with its declared tree", () => {
     for (const name of [
       "hud",
       "column panel",
-      "text title",
-      "row item",
+      "text heading_text",
+      "row entry",
       "button primary",
       "text busy",
       "choice 0",
@@ -94,7 +94,7 @@ describe("a brace-form layout mounts with its declared tree", () => {
     ]) {
       expect(names).toContain(name);
     }
-    expect(names.filter((n: string) => n === "row item")).toHaveLength(2);
+    expect(names.filter((n: string) => n === "row entry")).toHaveLength(2);
 
   });
 });

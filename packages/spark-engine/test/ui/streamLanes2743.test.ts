@@ -121,7 +121,7 @@ end
   });
 
   test("an auto-opened lane holds no room for lines a manual layout takes, and leaves at the first of them", async () => {
-    const source = `${actor}${layout("note", "", "template.note { text }; template #kind=dialogue { text }")}${layout("phone", AUTO)}
+    const source = `${actor}${layout("note", "", "template #kind=note { text }; template #kind=dialogue { text }")}${layout("phone", AUTO)}
 scene start
   [[open phone]]
   @note: one
@@ -142,7 +142,7 @@ end
   });
 
   test("a second lane does not reset its count where the first one's run ends", async () => {
-    const source = `${actor}${layout("note", AUTO, "template.note { text }; template #kind=dialogue { text }")}${layout("phone", AUTO)}
+    const source = `${actor}${layout("note", AUTO, "template #kind=note { text }; template #kind=dialogue { text }")}${layout("phone", AUTO)}
 scene start
   [[open phone]]
   [[open note]]

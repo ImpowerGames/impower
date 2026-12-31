@@ -21,7 +21,7 @@ replace layout stage {
 }
 
 replace layout textbox {
-  textbox {
+  talkbox {
     slot { dialogue | action | title | heading | transitional | exchange }
   }
 }
@@ -101,7 +101,7 @@ define character.raffles {
 }
 
 replace layout textbox {
-  textbox {
+  talkbox {
     slot { dialogue | action | title | heading | transitional | exchange }
   }
 }

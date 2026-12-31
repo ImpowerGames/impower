@@ -283,7 +283,7 @@ sparkdown [0..302]
  │   │   ├─ LuauLayoutNameHeader [141..146]
  │   │   │   ├─ LuauLayoutNameHeader_begin [141..145]
  │   │   │   │   └─ LuauLayoutNameHeader_begin_c1 [141..145]
- │   │   │   │       └─ LuauDefineName [141..145]: "list"
+ │   │   │   │       └─ LuauDefineName [141..145]: "rows"
  │   │   │   └─ LuauLayoutNameHeader_end [145..146]
  │   │   │       └─ LuauLayoutNameHeader_end_c1 [145..146]
  │   │   │           └─ Whitespace [145..146]: " "

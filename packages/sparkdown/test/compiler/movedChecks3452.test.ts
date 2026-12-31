@@ -3,6 +3,7 @@ import { describe, expect, test, vi } from "vitest";
 import { FAST_TIER_ORIGIN } from "../../src/compiler/types/diagnosticTypes";
 import { DiagnosticSeverity } from "../../src/compiler/types/diagnosticTypes";
 import type { SparkProgram } from "../../src/compiler/types/programTypes";
+import { NAME_USES } from "../../src/compiler/validators/statement/uniqueNames";
 import { CompilationAnnotator } from "../../src/compiler/documents/annotators/CompilationAnnotator";
 import { LoweredScript } from "../../src/compiler/documents/LoweredScript";
 import { SparkdownCompiler } from "../../src/compiler/SparkdownCompiler";
@@ -275,7 +276,7 @@ describe("the statements a change to the layouts evaluates (#3452)", () => {
     expect([before, after]).toEqual([["10:3"], ["6:3"]]);
     const evaluated = new Set(
       compiler.validationRunner.evaluations.flatMap((evaluation) => {
-        if (evaluation.kind !== "validator") return [];
+        if (evaluation.kind !== "validator" || evaluation.validator === NAME_USES) return [];
         const text = (evaluation.item as { text?: () => string }).text?.();
         return text === undefined ? [] : [text.trim()];
       }),

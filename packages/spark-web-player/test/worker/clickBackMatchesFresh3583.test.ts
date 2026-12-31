@@ -13,7 +13,7 @@ replace layout stage {
   backdrop { image "BG" }
 }
 layout main {
-  textbox { content #kind=dialogue { text } }
+  talkbox { content #kind=dialogue { text } }
 }
 
 `;
@@ -120,7 +120,7 @@ replace layout stage {
   }
 }
 layout main {
-  textbox {
+  talkbox {
     content #kind=dialogue #clear {
       dialogue_box {
         speakername #clear {
@@ -135,7 +135,7 @@ layout main {
       }
     }
   }
-  textbox {
+  talkbox {
     content #kind=dialogue #clear {
       text
     }

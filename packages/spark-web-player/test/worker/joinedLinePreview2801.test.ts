@@ -7,7 +7,7 @@ import {
 } from "./playerHarness";
 
 const OWN_LAYOUT = `layout main {
-  textbox {
+  talkbox {
     content #kind=dialogue {
       text "Says:"
     }

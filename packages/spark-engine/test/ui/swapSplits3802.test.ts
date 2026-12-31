@@ -40,7 +40,7 @@ describe("a leaving motion written across an element's styles (#3802)", () => {
     const h = await begin(`${NO_BOX}
 store shown = false
 
-define style.card {
+define style.tile {
   opacity = 1
   transition = "opacity 0.4s"
 }
@@ -51,7 +51,7 @@ define style.fading {
 }
 
 layout main {
-  spot #swap=wait {${ONE("plate.card.fading", "badge.card.fading")}
+  spot #swap=wait {${ONE("plate.tile.fading", "badge.tile.fading")}
   }
   caption #clear { text }
 }

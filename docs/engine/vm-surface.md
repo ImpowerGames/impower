@@ -385,7 +385,7 @@ Declared in `VmSnapshots.ts`.
 
 #### `capture(kind)`
 
-Captures the story as it stands, in any status, and returns the snapshot's id. A `keyframe` holds the whole story. A `delta` holds what changed since the snapshot the story was last captured as or restored to, and needs that snapshot. When there is no such snapshot, or the chain of deltas behind it has reached the VM's limit, a request for a delta captures a keyframe. `snapshotNeeds` tells which was captured: a keyframe needs nothing.
+Captures the story as it stands, in any status, and returns the snapshot's id. A `keyframe` holds the whole story. A `delta` holds what changed since the snapshot the story was last captured as or restored to, and needs that snapshot. Once that snapshot is let go, a delta holds what changed since the newest one behind it that is still kept, and needs that one. When there is none, or the chain of deltas behind it has reached the VM's limit, a request for a delta captures a keyframe. `snapshotNeeds` tells which was captured: a keyframe needs nothing.
 
 #### `captureBeat(kind)`
 

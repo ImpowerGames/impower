@@ -120,7 +120,7 @@ end
   test("@note: opens layout note, and the next dialogue line closes it", async () => {
     const h = await play(`layout note {
   paper {
-    note #clear { text }
+    content #clear { text }
   }
 }
 
@@ -132,7 +132,7 @@ end
     expect(Object.keys(beat(h).text)).toEqual(["note"]);
     expect(mounted(h)).toEqual(["note"]);
     expect(findAll(h, "textbox")).toEqual([]);
-    expect(findAll(h, "note").map(({ parent }) => parent?.name)).toEqual(["layouts", "paper"]);
+    expect(findAll(h, "content").map(({ parent }) => parent?.name)).toEqual(["paper"]);
 
     await clickToContinue(h);
     expect(beat(h).kind).toBe("dialogue");
@@ -214,13 +214,13 @@ ${MENU}`);
 
   test("a project whose own main holds dialogue keeps its own textbox layout closed at the start, so a line shows once", async () => {
     const h = await play(`replace layout main {
-  textbox {
+  talkbox {
     content #kind=dialogue #clear { text }
   }
 }
 
 replace layout textbox {
-  textbox {
+  talkbox {
     content #kind=dialogue #clear { text }
   }
 }

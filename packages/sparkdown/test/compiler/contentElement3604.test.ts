@@ -136,7 +136,8 @@ describe("the guide's examples of content (I-3604)", () => {
       .filter((name) => !code.includes(`define character.${name}`))
       .map((name) => `define character.${name} {\n  name = "${name}"\n}\n\n`)
       .join("");
-    expect(found(`${people}${code}${/^scene /m.test(code) ? "" : START}`)).toEqual([]);
+    const pictures = code.includes('"ui_box') ? 'define image.ui_box { src = "https://example.com/ui_box.svg" }\n\n' : "";
+    expect(found(`${people}${pictures}${code}${/^scene /m.test(code) ? "" : START}`)).toEqual([]);
   });
 });
 
@@ -257,7 +258,7 @@ ${START}`;
 
   test("a component named content", () => {
     const source = `component content {\n  box { text }\n}\n\nlayout note {\n  content { text }\n}\n${START}`;
-    expect(found(source)).toEqual([{ code: "content-component-name", at: "1 content", values: undefined }]);
+    expect(found(source)).toEqual([{ code: "declared-name-of-keyword", at: "1 content", values: { kind: "component", name: "content" } }]);
     expect(taken(source, "note")).toEqual(["note"]);
   });
 
@@ -350,14 +351,14 @@ layout duel {
       ["unresolved-variable", "unknown-write-target", "kind-prop-place", "kind-prop-value"],
       [
         "unresolved-variable",
-        "content-component-name",
         "undeclared-line-target",
         "unknown-write-target",
         "kind-prop-place",
         "kind-prop-place",
         "kind-prop-value",
+        "declared-name-of-keyword",
       ],
-      ["unresolved-variable", "content-component-name", "unknown-write-target", "kind-prop-place", "kind-prop-place", "kind-prop-value"],
+      ["unresolved-variable", "unknown-write-target", "kind-prop-place", "kind-prop-place", "kind-prop-value", "declared-name-of-keyword"],
     ]);
   });
 });

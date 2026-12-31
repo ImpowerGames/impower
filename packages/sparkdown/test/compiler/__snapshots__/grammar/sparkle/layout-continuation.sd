@@ -11,7 +11,7 @@ layout wrapped {
   }
   column.panel {
     text
-      .title
+      .brand
       -- a comment between parts
       -- and another
       "Inventory"
@@ -41,7 +41,7 @@ layout wrapped {
     }
     text "x"
       .y }
-  stage {
+  board {
     mask.shadow_1
   }
   text
@@ -56,7 +56,7 @@ layout wrapped {
 component tile(label) {
   for item in items do
     text
-      .item
+      .pack
       "{item}"
   end
   text "{label}"

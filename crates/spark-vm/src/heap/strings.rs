@@ -94,6 +94,12 @@ impl Strings {
         self.arena.slots()
     }
 
+    /// How many bytes the strings whose slots `marked` marks hold.
+    pub(super) fn bytes_of(&self, marked: &[bool]) -> usize {
+        let bytes = |entry: &Entry| entry.bytes.len().saturating_add(ENTRY_BYTES);
+        self.arena.bytes_of(marked, bytes)
+    }
+
     /// Frees every string whose slot `kept` does not mark, and says how many bytes the strings left hold. The index is then sized for the strings that are left, so a heap that held many strings once does not go on paying for them.
     pub(super) fn sweep(&mut self, kept: &[bool]) -> usize {
         let before = self.arena.len();

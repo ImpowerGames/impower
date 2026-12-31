@@ -22,7 +22,7 @@ const SOURCE = `replace layout stage {
   }
 }
 layout main {
-  textbox {
+  talkbox {
     content #kind=dialogue {
       text
     }

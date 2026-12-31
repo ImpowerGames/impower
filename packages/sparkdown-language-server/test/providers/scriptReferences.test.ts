@@ -245,7 +245,7 @@ describe("provider · script references read access paths and bindings from the 
     ["a story loop's variable", "scene start\n  for settings = 1, 3 do\n    {settings}\n  end\nend\n"],
     ["a story repeat body's local", "scene start\n  repeat\n    local settings = 1\n  until settings > 0\nend\n"],
     ["a bare local", "function f()\n  local settings return settings\nend\n"],
-    ["an event handler's const", 'layout form {\n  button "Go" @click={ const settings = 1 print(settings) }\n}\n'],
+    ["an event handler's const", 'layout sheet {\n  button "Go" @click={ const settings = 1 print(settings) }\n}\n'],
     ["an explicit local", "scene s\n  & local settings = {score = 2}\n  {settings.score}\nend\n"],
     ["a component's parameter", 'component Card(settings) {\n  text "{settings.score}"\n}\n'],
     ["a typed for loop's variable", "function f()\n  for settings: number = 1, 3 do\n    x = settings\n  end\nend\n"],

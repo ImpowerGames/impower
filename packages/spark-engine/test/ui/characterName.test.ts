@@ -6,7 +6,7 @@ import {
 } from "./harness/uiTestHarness";
 
 const LAYOUT = `layout main {
-  textbox {
+  talkbox {
     speakerinfo {
       speakername #clear {
         text

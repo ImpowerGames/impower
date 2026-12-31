@@ -1,5 +1,5 @@
 layout main {
-  stage {
+  board {
     backdrop { image }
     portrait #clear { image }
     caption #clear #gap=4 {
