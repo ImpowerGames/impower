@@ -109,7 +109,7 @@ scene start
 end
 `;
 
-describe("a top-level style that names a part (#4651)", () => {
+describe("a top-level style that names a part (I-4651)", () => {
   const RED = `background_color = "${AUTHORED}"`;
   const grounds = async (style: string): Promise<string[]> => {
     const seen: string[] = [];
