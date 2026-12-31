@@ -911,8 +911,8 @@ repository:
       - { include: "#LuauDefineUnfinishedType" }
       - { include: "#LuauPropertyColonOperation" }
       - { include: "#LuauDefineTypeAnnotationOperation" }
-    # lookaround: `LuauComment` reads a comment that follows the value, and `LuauAssignmentOperation` and `LuauPropertyColonOperation` the operator after a key, so the field stays open for them. `\G` holds only where the begin stopped, at the key the patterns read; any later key starts the next field.
-    end: (?={{BEAT}})|(?!\G)(?!{{WS}}*(?:{{LUAU_COMMENT_START}}|{{LUAU_ASSIGNMENT_OPERATORS}}|[:]))
+    # lookaround: `LuauComment` reads a comment that follows the value, and `LuauAssignmentOperation` and `LuauPropertyColonOperation` the operator after a key, so the field stays open for them. `\G` holds only where the begin stopped, at the key the patterns read; any later key starts the next field, and so does a key past a comment that begins a later line.
+    end: (?={{BEAT}})|(?!\G)(?<=^{{WS}}*)(?={{LUAU_METHOD_TRIVIA}}{{LUAU_DEFINE_FIELD_START}})|(?!\G)(?!{{WS}}*(?:{{LUAU_COMMENT_START}}|{{LUAU_ASSIGNMENT_OPERATORS}}|[:]))
 
   # lookaround: `LuauDefineVariableAssignment`, tried first in `LuauPropertyDefinition`, takes every name before a lone `=`, so only a compound operator is left here. It sets nothing in a define, and reading it with its key and value lets the lowering report it; it stays unconsumed for `LuauAssignmentOperation`, which reads it with its own captures.
   LuauPropertyCompoundAssignment:

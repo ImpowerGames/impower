@@ -103,6 +103,11 @@ variables:
     - '{{LUAU_FUNCTION_CALL_START}}'
     - (?!{{LUAU_EXACT_LEVEL_BLOCK_COMMENT}}){{LUAU_LINE_END_OR_COMMENT}}
 
+  # lookaround: only the text after a name tells a field from the method a `:` above it calls, which LuauNextLineMethodAccessor reads.
+  LUAU_LINE_START_FIELD:
+    - '\['
+    - '{{LUAU_UNRESERVED_IDENTIFIER}}(?!{{LUAU_METHOD_TRIVIA}}{{LUAU_METHOD_CALL_AHEAD}})'
+
   LUAU_NEXT_LINE_METHOD_REST:
     - '{{WS}}'
     - $
@@ -515,14 +520,14 @@ repository:
     name: invalid.illegal.luau
     match: '[:.]'
 
-  # lookaround: LuauKeyword reads a word that ends a value, and a header's word is the story's.
+  # lookaround: LuauKeyword reads a word that ends a value, and a header's word is the story's. A path that begins its line has its own first name there.
   LuauAccessPath:
     begin: (?!{{BEAT}})(?={{LUAU_SHARED_PATH_KEYWORD_GUARD}}{{LUAU_IDENTIFIER}})
     patterns: [LuauComment, LuauAccessPart]
     end: (?={{LUAU_PATH_END}}){{LUAU_VALUE_OPERATOR_AHEAD}}
     stopBefore:
       - '{{BEAT}}'
-      - ^{{WS}}*\[
+      - (?!\G)^{{LUAU_METHOD_TRIVIA}}{{LUAU_LINE_START_FIELD}}
 
   LuauAccessPart:
     emit: true
@@ -563,6 +568,7 @@ repository:
       - '{{BEAT}}'
       - '{{WS}}*{{LUAU_UNRESERVED_IDENTIFIER}}'
       - '{{WS}}*\['
+      - ^{{LUAU_METHOD_TRIVIA}}{{LUAU_LINE_START_FIELD}}
 
   # lookaround: the begin's lookahead is what tells this `:` from the rivals
   # that begin at the same character (`LuauTypeAnnotationOperation`,

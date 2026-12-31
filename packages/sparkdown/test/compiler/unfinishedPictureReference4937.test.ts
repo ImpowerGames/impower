@@ -51,6 +51,10 @@ describe("a picture reference with nothing after its colon (I-4937)", () => {
     ["image.mia:", 'name: string = "Mia"'],
     ["image.mia:", 'name --[[ hers ]] = "Mia"'],
     ["image.mia:", '["name"] = "Mia"'],
+    ["image.mia:", '--[[ hers ]] ["name"] = "Mia"'],
+    ["image.mia:", '--[[ hers ]] --[=[ too ]=] ["name"] = "Mia"'],
+    ["image.mia:", '--[[ hers ]] name = "Mia"'],
+    ["image.mia: --[[ next ]]", '["name"] = "Mia"'],
     ["image.mia:,", 'name = "Mia"'],
   ])("%s above %s is one error on the colon, and both fields are kept", (avatar, field) => {
     const text = define(`avatar = ${avatar}`, field);
