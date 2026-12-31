@@ -1,4 +1,4 @@
-layout main {
+replace layout main {
   board {
     mask.shadow_1
     choice.0 {
@@ -11,7 +11,7 @@ layout main {
   }
 }
 
-define style.card {
+override style.card {
   (&.secondary) {
     color = "blue"
   }

@@ -92,7 +92,7 @@ describe("a known look tag styles the text it encloses (#2145, #1491)", () => {
 
 describe("a tag before a continuation's parenthetical (#2145)", () => {
   test("the parenthetical keeps its tag and routes to speakerparen when configured", async () => {
-    const fallback = `define config.interpreter {\n  fallbacks = { layer = "portrait", channel = "sound", text = "speakerparen" }\n}\ndefine typewriter.speakerparen {\n  prefix = "("\n  suffix = ")"\n}\n`;
+    const fallback = `override config.interpreter {\n  fallbacks = { layer = "portrait", channel = "sound", text = "speakerparen" }\n}\noverride typewriter.speakerparen {\n  prefix = "("\n  suffix = ")"\n}\n`;
     const [, second] = await renderedBeats(
       script("HERO:\n    Quiet .. >\n    .. <p=2>(louder)\n    now!", fallback),
       2,
@@ -162,7 +162,7 @@ describe("a tag's style split inside zero-delay text adds no pause, tone or beep
   });
 
   test("a look tag on a narration line with no letter pause", async () => {
-    const zero = "define typewriter.action {\n  letter_pause = 0\n}\n";
+    const zero = "override typewriter.action {\n  letter_pause = 0\n}\n";
     const beatOf = async (body: string) =>
       (await renderedBeat(script(body, `${zero}store x = "plain"\n`))).beat;
     const tagged = await beatOf("Hello <b>there</b> my <i>good</i> friend");

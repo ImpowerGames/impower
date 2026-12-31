@@ -357,19 +357,19 @@ describe("declaration order", () => {
   it("reports a component declared in two scripts, and keeps the first in both its definitions", () => {
     const UI = `${ROOT}scripts/ui.sd`;
     const program = compileProject({
-      [MAIN]: lines("component badge {", '  text "Main"', "}", "scene start", "  Main.", "end"),
-      [UI]: lines("component badge {", '  text "UI"', "}"),
+      [MAIN]: lines("component emblem {", '  text "Main"', "}", "scene start", "  Main.", "end"),
+      [UI]: lines("component emblem {", '  text "UI"', "}"),
     });
-    expect(reported(program, coded("redefined-element-of-other-file", { definition: "component `badge`", line: 1, path: "main.sd", form: "replace component badge { … }" }))).toEqual([
+    expect(reported(program, coded("redefined-element-of-other-file", { definition: "component `emblem`", line: 1, path: "main.sd", form: "replace component emblem { … }" }))).toEqual([
       [UI, 0],
     ]);
-    expect(JSON.stringify(program.sparkle?.components?.["badge"])).toContain("Main");
-    expect(JSON.stringify(program.sparkle?.components?.["badge"])).not.toContain("UI");
-    expect(JSON.stringify(program.context?.["component"]?.["badge"])).toContain("Main");
-    expect(JSON.stringify(program.context?.["component"]?.["badge"])).not.toContain("UI");
+    expect(JSON.stringify(program.sparkle?.components?.["emblem"])).toContain("Main");
+    expect(JSON.stringify(program.sparkle?.components?.["emblem"])).not.toContain("UI");
+    expect(JSON.stringify(program.context?.["component"]?.["emblem"])).toContain("Main");
+    expect(JSON.stringify(program.context?.["component"]?.["emblem"])).not.toContain("UI");
   });
 
-  it("keeps a layout declared twice in one script as the later declaration, with no report", () => {
+  it("keeps a layout declared twice in one script as the later declaration, with a warning and no error", () => {
     const program = compileProject({
       [MAIN]: lines(
         "layout hud {",
@@ -384,6 +384,7 @@ describe("declaration order", () => {
       ),
     });
     expect(errorsOf(program)).toEqual([]);
+    expect(Object.values(program.diagnostics ?? {}).flat().map(({ code }) => code)).toEqual(["redefined-element"]);
   });
 
   it("initializes main's globals before another script's, so a store there can read one of main's", () => {

@@ -29,7 +29,7 @@ describe("quoted text on a component's use is its first argument (I-3608)", () =
 store first = "Mi"
 store last = "a"
 ${TAG}
-layout main {
+replace layout main {
   ${use}
 }
 `);
@@ -45,7 +45,7 @@ component holder(name) {
   tag "{name} inside"
 }
 
-layout main {
+replace layout main {
   tag "{name}"
   holder "Outer"
   for one in others do
@@ -59,7 +59,7 @@ layout main {
   test("it follows the values it reads", async () => {
     const h = await shown(`store count = 1
 ${TAG}
-layout main {
+replace layout main {
   tag "{count} left"
   button "Add" @click={ count = count + 1 }
 }
@@ -74,7 +74,7 @@ layout main {
 
   test("an argument in parentheses wins over it", async () => {
     const h = await shown(`${TAG}
-layout main {
+replace layout main {
   tag("Given") "Written"
 }
 `);
@@ -94,7 +94,7 @@ describe("a parameter the use gives nothing for (I-3608)", () => {
   end
 }
 
-layout main {
+replace layout main {
   tag
   tag "a"
   tag(nil, "b")
@@ -109,7 +109,7 @@ layout main {
   text "name: {name}"
 }
 
-layout main {
+replace layout main {
   tag
 }
 `);

@@ -12,7 +12,7 @@ define image.DUSK {
 replace layout stage {
   backdrop { image "BG" }
 }
-layout main {
+replace layout main {
   talkbox { content #kind=dialogue { text } }
 }
 
@@ -119,7 +119,7 @@ replace layout stage {
     image
   }
 }
-layout main {
+replace layout main {
   talkbox {
     content #kind=dialogue #clear {
       dialogue_box {

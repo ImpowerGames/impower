@@ -36,7 +36,7 @@ const OPENS_BY_ITSELF = /so it opens by itself|opens by itself(?: for|, inside)/
 
 describe("hover on a layout named after a kind of text (I-2740)", () => {
   it("says a built-in kind's layout opens by itself and what closes it", async () => {
-    const text = "replace layout textbox {\n  slot { action }\n}\n\nlayout dialogue {\n  content { text }\n}\n";
+    const text = "replace layout textbox {\n  slot { action }\n}\n\nreplace layout dialogue {\n  content { text }\n}\n";
     const hover = await hoverAt(text, "dialogue", text.indexOf("layout dialogue"));
     expect(hover?.marked).toBe("dialogue");
     expect(hover?.value).toContain("so it opens by itself. ");
@@ -45,7 +45,7 @@ describe("hover on a layout named after a kind of text (I-2740)", () => {
   });
 
   it("says a kind's layout listed in the text box opens the text box, and that the story can hold it (I-3866)", async () => {
-    const text = "layout dialogue {\n  content { text }\n}\n";
+    const text = "replace layout dialogue {\n  content { text }\n}\n";
     const hover = await hoverAt(text, "dialogue", text.indexOf("layout dialogue"));
     expect(hover?.marked).toBe("dialogue");
     expect(hover?.value).toContain("When no open layout does, the line opens `textbox` with `dialogue` in it.");
@@ -110,7 +110,7 @@ describe("hover on a layout named after a kind of text (I-2740)", () => {
   });
 
   it("says choices opens with a menu and closes on a pick (I-2742)", async () => {
-    const text = "layout choices {\n  options {\n    choice.0 { text }\n  }\n}\n";
+    const text = "replace layout choices {\n  options {\n    choice.0 { text }\n  }\n}\n";
     const hover = await hoverAt(text, "choices {");
     expect(hover?.marked).toBe("choices");
     expect(hover?.value).toContain("opens by itself when a menu comes up");

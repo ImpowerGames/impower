@@ -30,7 +30,7 @@ const SOURCE = `define style.box {
   flex_direction = "column"
 }
 
-define config.ui {
+override config.ui {
   layouts_initial = { "textbox" }
 }
 

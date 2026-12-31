@@ -1,6 +1,6 @@
 define style.base {}
 
-define style.button as base {
+define style.chip as base {
   cursor = "pointer"
   (&.secondary) { background_color = "slate50" }
   (> text.label) = { text_weight = 600, color = "white" }

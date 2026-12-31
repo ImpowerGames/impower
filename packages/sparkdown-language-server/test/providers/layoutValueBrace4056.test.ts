@@ -15,7 +15,7 @@ define image.hero {
   src = "x"
 }
 
-define style.card {
+override style.card {
   __accent = "red"
 }
 

@@ -4,11 +4,11 @@ import { destroyed, wire } from "./harness/swapStage";
 
 const LONG = "These words are long enough to go on typing for a while.";
 
-const source = (lines: string, swap: string) => `define config.ui {
+const source = (lines: string, swap: string) => `override config.ui {
   layouts_initial = { "main" }
 }
 
-layout main {
+replace layout main {
   content #kind=action #clear { text }
 }
 

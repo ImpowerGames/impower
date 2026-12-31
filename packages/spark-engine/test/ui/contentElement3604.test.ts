@@ -358,7 +358,7 @@ ${troupe("template { slot }")}layout phone {
   });
 
   test("a component drawn in a cast and outside it is a place of the layout only where it is outside", async () => {
-    const defs = `component badge {\n  content { text }\n}\n\n${troupe("template #kind=dialogue { slot }")}layout note {\n  troupe { badge }\n  badge\n}\n`;
+    const defs = `replace component badge {\n  content { text }\n}\n\n${troupe("template #kind=dialogue { slot }")}layout note {\n  troupe { badge }\n  badge\n}\n`;
     const h = await started(story(defs, "MARA: One."));
     const places = h.game.module.ui.catalog.contentPlaces("note", "line").get("layout:note") ?? [];
     expect(places).toHaveLength(1);
@@ -730,7 +730,7 @@ store shown = false
 
 ${fades("badge", "plate")}
 
-layout main {
+replace layout main {
   spot #swap=wait {
     if shown then
       badge { ${element} #clear { text } }

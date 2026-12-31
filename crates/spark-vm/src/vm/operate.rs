@@ -79,8 +79,8 @@ impl Story {
             self.stack.push(Value::Number(compute(event, a, b)));
             return Ok(());
         }
-        let handler = self.metamethod(left, event);
-        let handler = handler.or_else(|| self.metamethod(right, event));
+        let handler = self.asked_metamethod(left, event);
+        let handler = handler.or_else(|| self.asked_metamethod(right, event));
         let Some(handler) = handler else {
             return Err(Raised::Arithmetic {
                 operator: event.name(),
@@ -109,7 +109,7 @@ impl Story {
             self.stack.push(Value::Number(-number));
             return Ok(());
         }
-        let Some(handler) = self.metamethod(operand, Event::Negate) else {
+        let Some(handler) = self.asked_metamethod(operand, Event::Negate) else {
             let of = self.type_name(operand);
             return Err(Raised::Arithmetic {
                 operator: Event::Negate.name(),
@@ -164,13 +164,14 @@ impl Story {
     }
 
     /// The metamethod for `event` that `left` and `right` share: the one of `left` where both have the same metatable or the same metamethod, and `None` otherwise.
-    fn shared_metamethod(&self, left: Value, right: Value, event: Event) -> Option<Value> {
-        let handler = self.metamethod(left, event)?;
+    fn shared_metamethod(&mut self, left: Value, right: Value, event: Event) -> Option<Value> {
+        let handler = self.asked_metamethod(left, event);
+        let other = self.asked_metamethod(right, event);
+        let handler = handler?;
         if self.metatable(left) == self.metatable(right) {
             return Some(handler);
         }
-        let other = self.metamethod(right, event)?;
-        (handler == other).then_some(handler)
+        (other == Some(handler)).then_some(handler)
     }
 
     /// `<`, `<=`, `>` and `>=`: two numbers by their values, two strings by their bytes, and two other values of one type by the metamethod they share. `>` and `>=` are `<` and `<=` with the operands swapped.
@@ -248,9 +249,10 @@ impl Story {
     }
 
     /// The metamethod for `event` that orders `left` and `right`: the one of `left`, where `right` has the same one.
-    fn order_metamethod(&self, left: Value, right: Value, event: Event) -> Option<Value> {
-        let handler = self.metamethod(left, event)?;
-        (self.metamethod(right, event) == Some(handler)).then_some(handler)
+    fn order_metamethod(&mut self, left: Value, right: Value, event: Event) -> Option<Value> {
+        let handler = self.asked_metamethod(left, event);
+        let other = self.asked_metamethod(right, event);
+        handler.filter(|_| handler == other)
     }
 
     /// The story text that `..` makes of two operands, one of them story text and the other story text, a string or a number: the parts of both, in which a string or a number is one part that shows it as written. `None` for any other pair of operands.
@@ -306,8 +308,8 @@ impl Story {
             self.stack.push(Value::String(joined));
             return Ok(());
         }
-        let handler = self.metamethod(left, Event::Concat);
-        let handler = handler.or_else(|| self.metamethod(right, Event::Concat));
+        let handler = self.asked_metamethod(left, Event::Concat);
+        let handler = handler.or_else(|| self.asked_metamethod(right, Event::Concat));
         let Some(handler) = handler else {
             return Err(Raised::Concatenate {
                 left: self.type_name(left),
@@ -341,14 +343,17 @@ impl Story {
     fn length(&mut self, host: &mut dyn Host) -> Result<(), Fault> {
         let operand = self.pop_one()?;
         let operand = self.heap.single(operand);
-        let handler = self.metamethod(operand, Event::Length);
+        let handler = self.asked_metamethod(operand, Event::Length);
         let length = match (operand, handler) {
             (Value::String(string), _) => self.heap.string(string).map(<[u8]>::len),
             (Value::Text(text), _) => {
                 let shown = self.heap.text(text).map(shown_text).transpose()?;
                 shown.map(|shown| shown.len())
             }
-            (Value::Table(table), None) => Some(self.length_of(table)),
+            (Value::Table(table), None) => {
+                self.note_fields(table);
+                Some(self.length_of(table))
+            }
             _ => None,
         };
         if let Some(length) = length {

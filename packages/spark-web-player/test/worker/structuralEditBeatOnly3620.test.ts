@@ -39,7 +39,7 @@ const OWN_LAYOUT = `replace layout stage {
     image
   }
 }
-layout main {
+replace layout main {
   talkbox {
     speakername #clear {
       text
@@ -76,7 +76,7 @@ function pay()
   return ""
 end
 
-layout main {
+replace layout main {
   talkbox {
     badge {
       text "Gold {gold}"
@@ -98,7 +98,7 @@ const VISITED = `function f()
   return ""
 end
 
-layout main {
+replace layout main {
   badge {
     text "{count.visits(-> f)}"
   }
@@ -145,7 +145,7 @@ replace layout stage {
     image
   }
 }
-layout main {
+replace layout main {
   talkbox {
     content #kind=title #clear {
       text

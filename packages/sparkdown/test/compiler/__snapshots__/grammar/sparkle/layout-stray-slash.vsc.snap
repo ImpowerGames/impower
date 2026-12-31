@@ -1,343 +1,345 @@
-text.source.sparkdown [0..566]
- ├─ meta.layout.luau [0..13]
- │   ├─ keyword.control.layout.luau [0..6]: "layout"
- │   ├─ punctuation.whitespace.optional.sd [6..7]: " "
- │   └─ meta.embedded.block.luau [7..13]
- │       ├─ entity.name.type.define.luau [7..11]: "main"
- │       ├─ punctuation.whitespace.sd [11..12]: " "
- │       └─ punctuation.definition.template-expression.begin.sd [12..13]: "{"
- ├─ Newline [13..14]: "\n"
- ├─ meta.layout.luau [14..27]
- │   └─ meta.embedded.block.luau [14..27]
- │       ├─ punctuation.whitespace.sd [14..16]: "  "
- │       └─ invalid.illegal.sparkle-stray-slash.sd [16..27]: "// own line"
- ├─ Newline [27..28]: "\n"
- ├─ meta.layout.luau [28..49]
- │   └─ meta.embedded.block.luau [28..49]
- │       ├─ punctuation.whitespace.sd [28..30]: "  "
- │       └─ invalid.illegal.sparkle-stray-slash.sd [30..49]: "//glued {name} text"
- ├─ Newline [49..50]: "\n"
- ├─ meta.layout.luau [50..69]
- │   └─ meta.embedded.block.luau [50..69]
- │       ├─ punctuation.whitespace.sd [50..52]: "  "
- │       ├─ keyword.other.component.builtin.name.sd [52..56]: "text"
- │       ├─ punctuation.whitespace.required.sd [56..57]: " "
- │       ├─ string.quoted.double.sd [57..61]
- │       │   ├─ punctuation.definition.string.begin.sd [57..58]: "\""
- │       │   ├─ markup.raw.whitespace.sd [58..59]: "H"
- │       │   ├─ markup.raw.whitespace.sd [59..60]: "i"
- │       │   └─ punctuation.definition.string.end.sd [60..61]: "\""
- │       ├─ punctuation.whitespace.required.sd [61..62]: " "
- │       └─ invalid.illegal.sparkle-stray-slash.sd [62..69]: "// tail"
- ├─ Newline [69..70]: "\n"
- ├─ meta.layout.luau [70..89]
- │   └─ meta.embedded.block.luau [70..89]
- │       ├─ punctuation.whitespace.sd [70..72]: "  "
- │       ├─ keyword.other.component.builtin.name.sd [72..76]: "text"
- │       ├─ punctuation.whitespace.required.sd [76..77]: " "
- │       ├─ string.quoted.double.sd [77..81]
- │       │   ├─ punctuation.definition.string.begin.sd [77..78]: "\""
- │       │   ├─ markup.raw.whitespace.sd [78..79]: "H"
- │       │   ├─ markup.raw.whitespace.sd [79..80]: "i"
- │       │   └─ punctuation.definition.string.end.sd [80..81]: "\""
- │       ├─ punctuation.whitespace.required.sd [81..82]: " "
- │       └─ invalid.illegal.sparkle-stray-slash.sd [82..89]: "// see:"
- ├─ Newline [89..90]: "\n"
- ├─ meta.layout.luau [90..110]
- │   └─ meta.embedded.block.luau [90..110]
- │       ├─ punctuation.whitespace.sd [90..92]: "  "
- │       ├─ keyword.other.component.builtin.name.sd [92..96]: "text"
- │       ├─ punctuation.whitespace.required.sd [96..97]: " "
- │       ├─ string.quoted.double.sd [97..102]
- │       │   ├─ punctuation.definition.string.begin.sd [97..98]: "\""
- │       │   ├─ markup.raw.whitespace.sd [98..99]: "B"
- │       │   ├─ markup.raw.whitespace.sd [99..100]: "y"
- │       │   ├─ markup.raw.whitespace.sd [100..101]: "e"
- │       │   └─ punctuation.definition.string.end.sd [101..102]: "\""
- │       ├─ punctuation.whitespace.required.sd [102..103]: " "
- │       └─ invalid.illegal.sparkle-stray-slash.sd [103..110]: "//glued"
- ├─ Newline [110..111]: "\n"
- ├─ meta.layout.luau [111..137]
- │   └─ meta.embedded.block.luau [111..137]
- │       ├─ punctuation.whitespace.sd [111..113]: "  "
- │       ├─ keyword.other.component.builtin.name.sd [113..116]: "row"
- │       ├─ punctuation.whitespace.required.sd [116..117]: " "
- │       ├─ variable.other.constant.attribute.style.sd [117..118]: "#"
- │       ├─ variable.other.constant.attribute.style.sd [118..127]: "child_gap"
- │       ├─ keyword.operator.assignment.sd [127..128]: "="
- │       ├─ constant.numeric.sd [128..130]: "16"
- │       ├─ punctuation.whitespace.required.sd [130..131]: " "
- │       ├─ invalid.illegal.sparkle-stray-slash.sd [131..135]: "// 2"
- │       ├─ punctuation.whitespace.sd [135..136]: " "
- │       └─ punctuation.definition.template-expression.begin.sd [136..137]: "{"
- ├─ Newline [137..138]: "\n"
- ├─ meta.layout.luau [138..151]
- │   └─ meta.embedded.block.luau [138..151]
- │       ├─ punctuation.whitespace.sd [138..142]: "    "
- │       ├─ keyword.other.component.builtin.name.sd [142..146]: "text"
- │       ├─ punctuation.whitespace.required.sd [146..147]: " "
- │       └─ string.quoted.double.sd [147..151]
- │           ├─ punctuation.definition.string.begin.sd [147..148]: "\""
- │           ├─ markup.raw.whitespace.sd [148..149]: "I"
- │           ├─ markup.raw.whitespace.sd [149..150]: "n"
- │           └─ punctuation.definition.string.end.sd [150..151]: "\""
- ├─ Newline [151..152]: "\n"
- ├─ meta.layout.luau [152..155]
- │   └─ meta.embedded.block.luau [152..155]
- │       ├─ punctuation.whitespace.sd [152..154]: "  "
- │       └─ punctuation.definition.template-expression.end.sd [154..155]: "}"
- ├─ Newline [155..156]: "\n"
- ├─ meta.layout.luau [156..170]
- │   └─ meta.embedded.block.luau [156..170]
- │       ├─ punctuation.whitespace.sd [156..158]: "  "
- │       ├─ keyword.other.component.builtin.name.sd [158..161]: "row"
- │       ├─ punctuation.whitespace.required.sd [161..162]: " "
- │       ├─ invalid.illegal.sparkle-stray-slash.sd [162..168]: "// {n}"
- │       ├─ punctuation.whitespace.sd [168..169]: " "
- │       └─ punctuation.definition.template-expression.begin.sd [169..170]: "{"
- ├─ Newline [170..171]: "\n"
- ├─ meta.layout.luau [171..184]
- │   └─ meta.embedded.block.luau [171..184]
- │       ├─ punctuation.whitespace.sd [171..175]: "    "
- │       ├─ keyword.other.component.builtin.name.sd [175..179]: "text"
- │       ├─ punctuation.whitespace.required.sd [179..180]: " "
- │       └─ string.quoted.double.sd [180..184]
- │           ├─ punctuation.definition.string.begin.sd [180..181]: "\""
- │           ├─ markup.raw.whitespace.sd [181..182]: "I"
- │           ├─ markup.raw.whitespace.sd [182..183]: "n"
- │           └─ punctuation.definition.string.end.sd [183..184]: "\""
- ├─ Newline [184..185]: "\n"
- ├─ meta.layout.luau [185..188]
- │   └─ meta.embedded.block.luau [185..188]
- │       ├─ punctuation.whitespace.sd [185..187]: "  "
- │       └─ punctuation.definition.template-expression.end.sd [187..188]: "}"
- ├─ Newline [188..189]: "\n"
- ├─ meta.layout.luau [189..213]
- │   └─ meta.embedded.block.luau [189..213]
- │       ├─ punctuation.whitespace.sd [189..191]: "  "
- │       ├─ keyword.other.component.builtin.name.sd [191..194]: "row"
- │       ├─ punctuation.whitespace.required.sd [194..195]: " "
- │       ├─ invalid.illegal.sparkle-stray-slash.sd [195..199]: "// 2"
- │       ├─ punctuation.whitespace.sd [199..200]: " "
- │       ├─ punctuation.definition.template-expression.begin.sd [200..201]: "{"
- │       ├─ punctuation.whitespace.sd [201..202]: " "
- │       ├─ keyword.other.component.builtin.name.sd [202..206]: "text"
- │       ├─ punctuation.whitespace.required.sd [206..207]: " "
- │       ├─ string.quoted.double.sd [207..211]
- │       │   ├─ punctuation.definition.string.begin.sd [207..208]: "\""
- │       │   ├─ markup.raw.whitespace.sd [208..209]: "I"
- │       │   ├─ markup.raw.whitespace.sd [209..210]: "n"
- │       │   └─ punctuation.definition.string.end.sd [210..211]: "\""
- │       ├─ punctuation.whitespace.sd [211..212]: " "
- │       └─ punctuation.definition.template-expression.end.sd [212..213]: "}"
- ├─ Newline [213..214]: "\n"
- ├─ meta.layout.luau [214..236]
- │   └─ meta.embedded.block.luau [214..236]
- │       ├─ punctuation.whitespace.sd [214..216]: "  "
- │       ├─ keyword.other.component.builtin.name.sd [216..219]: "row"
- │       ├─ punctuation.whitespace.required.sd [219..220]: " "
- │       ├─ invalid.illegal.sparkle-stray-slash.sd [220..226]: "// a-b"
- │       ├─ punctuation.whitespace.required.sd [226..227]: " "
- │       └─ comment.line.double-dash.luau [227..236]
- │           ├─ comment.luau [227..229]: "--"
- │           └─ punctuation.definition.comment.content.sd [229..236]: " note {"
- ├─ Newline [236..237]: "\n"
- ├─ meta.layout.luau [237..265]
- │   └─ meta.embedded.block.luau [237..265]
- │       ├─ punctuation.whitespace.sd [237..239]: "  "
- │       ├─ keyword.control.if.luau [239..241]: "if"
- │       ├─ punctuation.whitespace.optional.sd [241..242]: " "
- │       ├─ variable.other.readwrite.luau [242..243]: "n"
- │       ├─ punctuation.whitespace.optional.sd [243..244]: " "
- │       ├─ keyword.operator.arithmetic.luau [244..246]: "//"
- │       ├─ punctuation.whitespace.optional.sd [246..247]: " "
- │       ├─ constant.numeric.decimal.luau [247..248]: "2"
- │       ├─ punctuation.whitespace.optional.sd [248..249]: " "
- │       ├─ keyword.operator.comparison.luau [249..250]: ">"
- │       ├─ punctuation.whitespace.optional.sd [250..251]: " "
- │       ├─ constant.numeric.decimal.luau [251..252]: "1"
- │       ├─ punctuation.whitespace.optional.sd [252..253]: " "
- │       ├─ keyword.control.then.luau [253..257]: "then"
- │       ├─ punctuation.whitespace.sd [257..258]: " "
- │       └─ invalid.illegal.sparkle-stray-slash.sd [258..265]: "// note"
- ├─ Newline [265..266]: "\n"
- ├─ meta.layout.luau [266..300]
- │   └─ meta.embedded.block.luau [266..300]
- │       ├─ punctuation.whitespace.sd [266..270]: "    "
- │       ├─ keyword.other.component.builtin.name.sd [270..276]: "button"
- │       ├─ punctuation.whitespace.required.sd [276..277]: " "
- │       ├─ string.quoted.double.sd [277..281]
- │       │   ├─ punctuation.definition.string.begin.sd [277..278]: "\""
- │       │   ├─ markup.raw.whitespace.sd [278..279]: "G"
- │       │   ├─ markup.raw.whitespace.sd [279..280]: "o"
- │       │   └─ punctuation.definition.string.end.sd [280..281]: "\""
- │       ├─ punctuation.whitespace.required.sd [281..282]: " "
- │       ├─ entity.name.function.attribute.name.view.sd [282..283]: "@"
- │       ├─ entity.name.function.attribute.name.view.sd [283..288]: "click"
- │       ├─ keyword.operator.assignment.sd [288..289]: "="
- │       ├─ keyword.control.divert.path.sd [289..292]: "use"
- │       ├─ punctuation.whitespace.required.sd [292..293]: " "
- │       └─ invalid.illegal.sparkle-stray-slash.sd [293..300]: "// note"
- ├─ Newline [300..301]: "\n"
- ├─ meta.layout.luau [301..353]
- │   └─ meta.embedded.block.luau [301..353]
- │       ├─ punctuation.whitespace.sd [301..305]: "    "
- │       ├─ keyword.other.component.builtin.name.sd [305..308]: "row"
- │       ├─ punctuation.whitespace.required.sd [308..309]: " "
- │       ├─ variable.other.constant.attribute.style.sd [309..310]: "#"
- │       ├─ variable.other.constant.attribute.style.sd [310..319]: "child_gap"
- │       ├─ keyword.operator.assignment.sd [319..320]: "="
- │       ├─ meta.template.expression.luau [320..328]
- │       │   ├─ punctuation.definition.template-expression.begin.sd [320..321]: "{"
- │       │   ├─ meta.embedded.line.luau [321..327]
- │       │   │   ├─ variable.other.readwrite.luau [321..322]: "n"
- │       │   │   ├─ punctuation.whitespace.optional.sd [322..323]: " "
- │       │   │   ├─ keyword.operator.arithmetic.luau [323..325]: "//"
- │       │   │   ├─ punctuation.whitespace.optional.sd [325..326]: " "
- │       │   │   └─ constant.numeric.decimal.luau [326..327]: "2"
- │       │   └─ punctuation.definition.template-expression.end.sd [327..328]: "}"
- │       ├─ punctuation.whitespace.sd [328..329]: " "
- │       ├─ punctuation.definition.template-expression.begin.sd [329..330]: "{"
- │       ├─ punctuation.whitespace.sd [330..331]: " "
- │       ├─ keyword.other.component.builtin.name.sd [331..335]: "text"
- │       ├─ punctuation.whitespace.required.sd [335..336]: " "
- │       ├─ string.quoted.double.sd [336..351]
- │       │   ├─ punctuation.definition.string.begin.sd [336..337]: "\""
- │       │   ├─ markup.raw.whitespace.sd [337..338]: "H"
- │       │   ├─ markup.raw.whitespace.sd [338..339]: "a"
- │       │   ├─ markup.raw.whitespace.sd [339..340]: "l"
- │       │   ├─ markup.raw.whitespace.sd [340..341]: "f"
- │       │   ├─ markup.raw.whitespace.sd [341..342]: " "
- │       │   ├─ meta.template.expression.luau [342..350]
- │       │   │   ├─ punctuation.definition.template-expression.begin.sd [342..343]: "{"
- │       │   │   ├─ meta.embedded.line.luau [343..349]
- │       │   │   │   ├─ variable.other.readwrite.luau [343..344]: "n"
- │       │   │   │   ├─ punctuation.whitespace.optional.sd [344..345]: " "
- │       │   │   │   ├─ keyword.operator.arithmetic.luau [345..347]: "//"
- │       │   │   │   ├─ punctuation.whitespace.optional.sd [347..348]: " "
- │       │   │   │   └─ constant.numeric.decimal.luau [348..349]: "2"
- │       │   │   └─ punctuation.definition.template-expression.end.sd [349..350]: "}"
- │       │   └─ punctuation.definition.string.end.sd [350..351]: "\""
- │       ├─ punctuation.whitespace.sd [351..352]: " "
- │       └─ punctuation.definition.template-expression.end.sd [352..353]: "}"
- ├─ Newline [353..354]: "\n"
- ├─ meta.layout.luau [354..368]
- │   └─ meta.embedded.block.luau [354..368]
- │       ├─ punctuation.whitespace.sd [354..356]: "  "
- │       ├─ keyword.control.else.luau [356..360]: "else"
- │       ├─ punctuation.whitespace.optional.sd [360..361]: " "
- │       └─ invalid.illegal.sparkle-stray-slash.sd [361..368]: "// note"
- ├─ Newline [368..369]: "\n"
- ├─ meta.layout.luau [369..396]
- │   └─ meta.embedded.block.luau [369..396]
- │       ├─ punctuation.whitespace.sd [369..373]: "    "
- │       ├─ keyword.other.component.builtin.name.sd [373..377]: "text"
- │       ├─ punctuation.whitespace.required.sd [377..378]: " "
- │       ├─ string.quoted.double.sd [378..382]
- │       │   ├─ punctuation.definition.string.begin.sd [378..379]: "\""
- │       │   ├─ markup.raw.whitespace.sd [379..380]: "N"
- │       │   ├─ markup.raw.whitespace.sd [380..381]: "o"
- │       │   └─ punctuation.definition.string.end.sd [381..382]: "\""
- │       ├─ punctuation.whitespace.required.sd [382..383]: " "
- │       ├─ punctuation.definition.class.sd [383..384]: "."
- │       ├─ entity.name.type.class.view.sd [384..388]: "wide"
- │       ├─ punctuation.whitespace.required.sd [388..389]: " "
- │       └─ invalid.illegal.sparkle-stray-slash.sd [389..396]: "// note"
- ├─ Newline [396..397]: "\n"
- ├─ meta.layout.luau [397..402]
- │   └─ meta.embedded.block.luau [397..402]
- │       ├─ punctuation.whitespace.sd [397..399]: "  "
- │       └─ keyword.control.end.luau [399..402]: "end"
- ├─ Newline [402..403]: "\n"
- ├─ meta.layout.luau [403..433]
- │   └─ meta.embedded.block.luau [403..433]
- │       ├─ punctuation.whitespace.sd [403..405]: "  "
- │       ├─ keyword.control.for.luau [405..408]: "for"
- │       ├─ punctuation.whitespace.optional.sd [408..409]: " "
- │       ├─ variable.other.readwrite.luau [409..410]: "i"
- │       ├─ punctuation.whitespace.optional.sd [410..411]: " "
- │       ├─ keyword.operator.assignment.luau [411..412]: "="
- │       ├─ punctuation.whitespace.optional.sd [412..413]: " "
- │       ├─ constant.numeric.decimal.luau [413..414]: "1"
- │       ├─ keyword.operator.comma.luau [414..415]: ","
- │       ├─ punctuation.whitespace.optional.sd [415..416]: " "
- │       ├─ variable.other.readwrite.luau [416..417]: "n"
- │       ├─ punctuation.whitespace.optional.sd [417..418]: " "
- │       ├─ keyword.operator.arithmetic.luau [418..420]: "//"
+text.source.sparkdown [0..574]
+ ├─ meta.layout.luau [0..21]
+ │   ├─ keyword.control.amend.luau [0..7]: "replace"
+ │   ├─ punctuation.whitespace.optional.sd [7..8]: " "
+ │   ├─ keyword.control.layout.luau [8..14]: "layout"
+ │   ├─ punctuation.whitespace.optional.sd [14..15]: " "
+ │   └─ meta.embedded.block.luau [15..21]
+ │       ├─ entity.name.type.define.luau [15..19]: "main"
+ │       ├─ punctuation.whitespace.sd [19..20]: " "
+ │       └─ punctuation.definition.template-expression.begin.sd [20..21]: "{"
+ ├─ Newline [21..22]: "\n"
+ ├─ meta.layout.luau [22..35]
+ │   └─ meta.embedded.block.luau [22..35]
+ │       ├─ punctuation.whitespace.sd [22..24]: "  "
+ │       └─ invalid.illegal.sparkle-stray-slash.sd [24..35]: "// own line"
+ ├─ Newline [35..36]: "\n"
+ ├─ meta.layout.luau [36..57]
+ │   └─ meta.embedded.block.luau [36..57]
+ │       ├─ punctuation.whitespace.sd [36..38]: "  "
+ │       └─ invalid.illegal.sparkle-stray-slash.sd [38..57]: "//glued {name} text"
+ ├─ Newline [57..58]: "\n"
+ ├─ meta.layout.luau [58..77]
+ │   └─ meta.embedded.block.luau [58..77]
+ │       ├─ punctuation.whitespace.sd [58..60]: "  "
+ │       ├─ keyword.other.component.builtin.name.sd [60..64]: "text"
+ │       ├─ punctuation.whitespace.required.sd [64..65]: " "
+ │       ├─ string.quoted.double.sd [65..69]
+ │       │   ├─ punctuation.definition.string.begin.sd [65..66]: "\""
+ │       │   ├─ markup.raw.whitespace.sd [66..67]: "H"
+ │       │   ├─ markup.raw.whitespace.sd [67..68]: "i"
+ │       │   └─ punctuation.definition.string.end.sd [68..69]: "\""
+ │       ├─ punctuation.whitespace.required.sd [69..70]: " "
+ │       └─ invalid.illegal.sparkle-stray-slash.sd [70..77]: "// tail"
+ ├─ Newline [77..78]: "\n"
+ ├─ meta.layout.luau [78..97]
+ │   └─ meta.embedded.block.luau [78..97]
+ │       ├─ punctuation.whitespace.sd [78..80]: "  "
+ │       ├─ keyword.other.component.builtin.name.sd [80..84]: "text"
+ │       ├─ punctuation.whitespace.required.sd [84..85]: " "
+ │       ├─ string.quoted.double.sd [85..89]
+ │       │   ├─ punctuation.definition.string.begin.sd [85..86]: "\""
+ │       │   ├─ markup.raw.whitespace.sd [86..87]: "H"
+ │       │   ├─ markup.raw.whitespace.sd [87..88]: "i"
+ │       │   └─ punctuation.definition.string.end.sd [88..89]: "\""
+ │       ├─ punctuation.whitespace.required.sd [89..90]: " "
+ │       └─ invalid.illegal.sparkle-stray-slash.sd [90..97]: "// see:"
+ ├─ Newline [97..98]: "\n"
+ ├─ meta.layout.luau [98..118]
+ │   └─ meta.embedded.block.luau [98..118]
+ │       ├─ punctuation.whitespace.sd [98..100]: "  "
+ │       ├─ keyword.other.component.builtin.name.sd [100..104]: "text"
+ │       ├─ punctuation.whitespace.required.sd [104..105]: " "
+ │       ├─ string.quoted.double.sd [105..110]
+ │       │   ├─ punctuation.definition.string.begin.sd [105..106]: "\""
+ │       │   ├─ markup.raw.whitespace.sd [106..107]: "B"
+ │       │   ├─ markup.raw.whitespace.sd [107..108]: "y"
+ │       │   ├─ markup.raw.whitespace.sd [108..109]: "e"
+ │       │   └─ punctuation.definition.string.end.sd [109..110]: "\""
+ │       ├─ punctuation.whitespace.required.sd [110..111]: " "
+ │       └─ invalid.illegal.sparkle-stray-slash.sd [111..118]: "//glued"
+ ├─ Newline [118..119]: "\n"
+ ├─ meta.layout.luau [119..145]
+ │   └─ meta.embedded.block.luau [119..145]
+ │       ├─ punctuation.whitespace.sd [119..121]: "  "
+ │       ├─ keyword.other.component.builtin.name.sd [121..124]: "row"
+ │       ├─ punctuation.whitespace.required.sd [124..125]: " "
+ │       ├─ variable.other.constant.attribute.style.sd [125..126]: "#"
+ │       ├─ variable.other.constant.attribute.style.sd [126..135]: "child_gap"
+ │       ├─ keyword.operator.assignment.sd [135..136]: "="
+ │       ├─ constant.numeric.sd [136..138]: "16"
+ │       ├─ punctuation.whitespace.required.sd [138..139]: " "
+ │       ├─ invalid.illegal.sparkle-stray-slash.sd [139..143]: "// 2"
+ │       ├─ punctuation.whitespace.sd [143..144]: " "
+ │       └─ punctuation.definition.template-expression.begin.sd [144..145]: "{"
+ ├─ Newline [145..146]: "\n"
+ ├─ meta.layout.luau [146..159]
+ │   └─ meta.embedded.block.luau [146..159]
+ │       ├─ punctuation.whitespace.sd [146..150]: "    "
+ │       ├─ keyword.other.component.builtin.name.sd [150..154]: "text"
+ │       ├─ punctuation.whitespace.required.sd [154..155]: " "
+ │       └─ string.quoted.double.sd [155..159]
+ │           ├─ punctuation.definition.string.begin.sd [155..156]: "\""
+ │           ├─ markup.raw.whitespace.sd [156..157]: "I"
+ │           ├─ markup.raw.whitespace.sd [157..158]: "n"
+ │           └─ punctuation.definition.string.end.sd [158..159]: "\""
+ ├─ Newline [159..160]: "\n"
+ ├─ meta.layout.luau [160..163]
+ │   └─ meta.embedded.block.luau [160..163]
+ │       ├─ punctuation.whitespace.sd [160..162]: "  "
+ │       └─ punctuation.definition.template-expression.end.sd [162..163]: "}"
+ ├─ Newline [163..164]: "\n"
+ ├─ meta.layout.luau [164..178]
+ │   └─ meta.embedded.block.luau [164..178]
+ │       ├─ punctuation.whitespace.sd [164..166]: "  "
+ │       ├─ keyword.other.component.builtin.name.sd [166..169]: "row"
+ │       ├─ punctuation.whitespace.required.sd [169..170]: " "
+ │       ├─ invalid.illegal.sparkle-stray-slash.sd [170..176]: "// {n}"
+ │       ├─ punctuation.whitespace.sd [176..177]: " "
+ │       └─ punctuation.definition.template-expression.begin.sd [177..178]: "{"
+ ├─ Newline [178..179]: "\n"
+ ├─ meta.layout.luau [179..192]
+ │   └─ meta.embedded.block.luau [179..192]
+ │       ├─ punctuation.whitespace.sd [179..183]: "    "
+ │       ├─ keyword.other.component.builtin.name.sd [183..187]: "text"
+ │       ├─ punctuation.whitespace.required.sd [187..188]: " "
+ │       └─ string.quoted.double.sd [188..192]
+ │           ├─ punctuation.definition.string.begin.sd [188..189]: "\""
+ │           ├─ markup.raw.whitespace.sd [189..190]: "I"
+ │           ├─ markup.raw.whitespace.sd [190..191]: "n"
+ │           └─ punctuation.definition.string.end.sd [191..192]: "\""
+ ├─ Newline [192..193]: "\n"
+ ├─ meta.layout.luau [193..196]
+ │   └─ meta.embedded.block.luau [193..196]
+ │       ├─ punctuation.whitespace.sd [193..195]: "  "
+ │       └─ punctuation.definition.template-expression.end.sd [195..196]: "}"
+ ├─ Newline [196..197]: "\n"
+ ├─ meta.layout.luau [197..221]
+ │   └─ meta.embedded.block.luau [197..221]
+ │       ├─ punctuation.whitespace.sd [197..199]: "  "
+ │       ├─ keyword.other.component.builtin.name.sd [199..202]: "row"
+ │       ├─ punctuation.whitespace.required.sd [202..203]: " "
+ │       ├─ invalid.illegal.sparkle-stray-slash.sd [203..207]: "// 2"
+ │       ├─ punctuation.whitespace.sd [207..208]: " "
+ │       ├─ punctuation.definition.template-expression.begin.sd [208..209]: "{"
+ │       ├─ punctuation.whitespace.sd [209..210]: " "
+ │       ├─ keyword.other.component.builtin.name.sd [210..214]: "text"
+ │       ├─ punctuation.whitespace.required.sd [214..215]: " "
+ │       ├─ string.quoted.double.sd [215..219]
+ │       │   ├─ punctuation.definition.string.begin.sd [215..216]: "\""
+ │       │   ├─ markup.raw.whitespace.sd [216..217]: "I"
+ │       │   ├─ markup.raw.whitespace.sd [217..218]: "n"
+ │       │   └─ punctuation.definition.string.end.sd [218..219]: "\""
+ │       ├─ punctuation.whitespace.sd [219..220]: " "
+ │       └─ punctuation.definition.template-expression.end.sd [220..221]: "}"
+ ├─ Newline [221..222]: "\n"
+ ├─ meta.layout.luau [222..244]
+ │   └─ meta.embedded.block.luau [222..244]
+ │       ├─ punctuation.whitespace.sd [222..224]: "  "
+ │       ├─ keyword.other.component.builtin.name.sd [224..227]: "row"
+ │       ├─ punctuation.whitespace.required.sd [227..228]: " "
+ │       ├─ invalid.illegal.sparkle-stray-slash.sd [228..234]: "// a-b"
+ │       ├─ punctuation.whitespace.required.sd [234..235]: " "
+ │       └─ comment.line.double-dash.luau [235..244]
+ │           ├─ comment.luau [235..237]: "--"
+ │           └─ punctuation.definition.comment.content.sd [237..244]: " note {"
+ ├─ Newline [244..245]: "\n"
+ ├─ meta.layout.luau [245..273]
+ │   └─ meta.embedded.block.luau [245..273]
+ │       ├─ punctuation.whitespace.sd [245..247]: "  "
+ │       ├─ keyword.control.if.luau [247..249]: "if"
+ │       ├─ punctuation.whitespace.optional.sd [249..250]: " "
+ │       ├─ variable.other.readwrite.luau [250..251]: "n"
+ │       ├─ punctuation.whitespace.optional.sd [251..252]: " "
+ │       ├─ keyword.operator.arithmetic.luau [252..254]: "//"
+ │       ├─ punctuation.whitespace.optional.sd [254..255]: " "
+ │       ├─ constant.numeric.decimal.luau [255..256]: "2"
+ │       ├─ punctuation.whitespace.optional.sd [256..257]: " "
+ │       ├─ keyword.operator.comparison.luau [257..258]: ">"
+ │       ├─ punctuation.whitespace.optional.sd [258..259]: " "
+ │       ├─ constant.numeric.decimal.luau [259..260]: "1"
+ │       ├─ punctuation.whitespace.optional.sd [260..261]: " "
+ │       ├─ keyword.control.then.luau [261..265]: "then"
+ │       ├─ punctuation.whitespace.sd [265..266]: " "
+ │       └─ invalid.illegal.sparkle-stray-slash.sd [266..273]: "// note"
+ ├─ Newline [273..274]: "\n"
+ ├─ meta.layout.luau [274..308]
+ │   └─ meta.embedded.block.luau [274..308]
+ │       ├─ punctuation.whitespace.sd [274..278]: "    "
+ │       ├─ keyword.other.component.builtin.name.sd [278..284]: "button"
+ │       ├─ punctuation.whitespace.required.sd [284..285]: " "
+ │       ├─ string.quoted.double.sd [285..289]
+ │       │   ├─ punctuation.definition.string.begin.sd [285..286]: "\""
+ │       │   ├─ markup.raw.whitespace.sd [286..287]: "G"
+ │       │   ├─ markup.raw.whitespace.sd [287..288]: "o"
+ │       │   └─ punctuation.definition.string.end.sd [288..289]: "\""
+ │       ├─ punctuation.whitespace.required.sd [289..290]: " "
+ │       ├─ entity.name.function.attribute.name.view.sd [290..291]: "@"
+ │       ├─ entity.name.function.attribute.name.view.sd [291..296]: "click"
+ │       ├─ keyword.operator.assignment.sd [296..297]: "="
+ │       ├─ keyword.control.divert.path.sd [297..300]: "use"
+ │       ├─ punctuation.whitespace.required.sd [300..301]: " "
+ │       └─ invalid.illegal.sparkle-stray-slash.sd [301..308]: "// note"
+ ├─ Newline [308..309]: "\n"
+ ├─ meta.layout.luau [309..361]
+ │   └─ meta.embedded.block.luau [309..361]
+ │       ├─ punctuation.whitespace.sd [309..313]: "    "
+ │       ├─ keyword.other.component.builtin.name.sd [313..316]: "row"
+ │       ├─ punctuation.whitespace.required.sd [316..317]: " "
+ │       ├─ variable.other.constant.attribute.style.sd [317..318]: "#"
+ │       ├─ variable.other.constant.attribute.style.sd [318..327]: "child_gap"
+ │       ├─ keyword.operator.assignment.sd [327..328]: "="
+ │       ├─ meta.template.expression.luau [328..336]
+ │       │   ├─ punctuation.definition.template-expression.begin.sd [328..329]: "{"
+ │       │   ├─ meta.embedded.line.luau [329..335]
+ │       │   │   ├─ variable.other.readwrite.luau [329..330]: "n"
+ │       │   │   ├─ punctuation.whitespace.optional.sd [330..331]: " "
+ │       │   │   ├─ keyword.operator.arithmetic.luau [331..333]: "//"
+ │       │   │   ├─ punctuation.whitespace.optional.sd [333..334]: " "
+ │       │   │   └─ constant.numeric.decimal.luau [334..335]: "2"
+ │       │   └─ punctuation.definition.template-expression.end.sd [335..336]: "}"
+ │       ├─ punctuation.whitespace.sd [336..337]: " "
+ │       ├─ punctuation.definition.template-expression.begin.sd [337..338]: "{"
+ │       ├─ punctuation.whitespace.sd [338..339]: " "
+ │       ├─ keyword.other.component.builtin.name.sd [339..343]: "text"
+ │       ├─ punctuation.whitespace.required.sd [343..344]: " "
+ │       ├─ string.quoted.double.sd [344..359]
+ │       │   ├─ punctuation.definition.string.begin.sd [344..345]: "\""
+ │       │   ├─ markup.raw.whitespace.sd [345..346]: "H"
+ │       │   ├─ markup.raw.whitespace.sd [346..347]: "a"
+ │       │   ├─ markup.raw.whitespace.sd [347..348]: "l"
+ │       │   ├─ markup.raw.whitespace.sd [348..349]: "f"
+ │       │   ├─ markup.raw.whitespace.sd [349..350]: " "
+ │       │   ├─ meta.template.expression.luau [350..358]
+ │       │   │   ├─ punctuation.definition.template-expression.begin.sd [350..351]: "{"
+ │       │   │   ├─ meta.embedded.line.luau [351..357]
+ │       │   │   │   ├─ variable.other.readwrite.luau [351..352]: "n"
+ │       │   │   │   ├─ punctuation.whitespace.optional.sd [352..353]: " "
+ │       │   │   │   ├─ keyword.operator.arithmetic.luau [353..355]: "//"
+ │       │   │   │   ├─ punctuation.whitespace.optional.sd [355..356]: " "
+ │       │   │   │   └─ constant.numeric.decimal.luau [356..357]: "2"
+ │       │   │   └─ punctuation.definition.template-expression.end.sd [357..358]: "}"
+ │       │   └─ punctuation.definition.string.end.sd [358..359]: "\""
+ │       ├─ punctuation.whitespace.sd [359..360]: " "
+ │       └─ punctuation.definition.template-expression.end.sd [360..361]: "}"
+ ├─ Newline [361..362]: "\n"
+ ├─ meta.layout.luau [362..376]
+ │   └─ meta.embedded.block.luau [362..376]
+ │       ├─ punctuation.whitespace.sd [362..364]: "  "
+ │       ├─ keyword.control.else.luau [364..368]: "else"
+ │       ├─ punctuation.whitespace.optional.sd [368..369]: " "
+ │       └─ invalid.illegal.sparkle-stray-slash.sd [369..376]: "// note"
+ ├─ Newline [376..377]: "\n"
+ ├─ meta.layout.luau [377..404]
+ │   └─ meta.embedded.block.luau [377..404]
+ │       ├─ punctuation.whitespace.sd [377..381]: "    "
+ │       ├─ keyword.other.component.builtin.name.sd [381..385]: "text"
+ │       ├─ punctuation.whitespace.required.sd [385..386]: " "
+ │       ├─ string.quoted.double.sd [386..390]
+ │       │   ├─ punctuation.definition.string.begin.sd [386..387]: "\""
+ │       │   ├─ markup.raw.whitespace.sd [387..388]: "N"
+ │       │   ├─ markup.raw.whitespace.sd [388..389]: "o"
+ │       │   └─ punctuation.definition.string.end.sd [389..390]: "\""
+ │       ├─ punctuation.whitespace.required.sd [390..391]: " "
+ │       ├─ punctuation.definition.class.sd [391..392]: "."
+ │       ├─ entity.name.type.class.view.sd [392..396]: "wide"
+ │       ├─ punctuation.whitespace.required.sd [396..397]: " "
+ │       └─ invalid.illegal.sparkle-stray-slash.sd [397..404]: "// note"
+ ├─ Newline [404..405]: "\n"
+ ├─ meta.layout.luau [405..410]
+ │   └─ meta.embedded.block.luau [405..410]
+ │       ├─ punctuation.whitespace.sd [405..407]: "  "
+ │       └─ keyword.control.end.luau [407..410]: "end"
+ ├─ Newline [410..411]: "\n"
+ ├─ meta.layout.luau [411..441]
+ │   └─ meta.embedded.block.luau [411..441]
+ │       ├─ punctuation.whitespace.sd [411..413]: "  "
+ │       ├─ keyword.control.for.luau [413..416]: "for"
+ │       ├─ punctuation.whitespace.optional.sd [416..417]: " "
+ │       ├─ variable.other.readwrite.luau [417..418]: "i"
+ │       ├─ punctuation.whitespace.optional.sd [418..419]: " "
+ │       ├─ keyword.operator.assignment.luau [419..420]: "="
  │       ├─ punctuation.whitespace.optional.sd [420..421]: " "
- │       ├─ constant.numeric.decimal.luau [421..422]: "2"
- │       ├─ punctuation.whitespace.optional.sd [422..423]: " "
- │       ├─ keyword.control.do.luau [423..425]: "do"
+ │       ├─ constant.numeric.decimal.luau [421..422]: "1"
+ │       ├─ keyword.operator.comma.luau [422..423]: ","
+ │       ├─ punctuation.whitespace.optional.sd [423..424]: " "
+ │       ├─ variable.other.readwrite.luau [424..425]: "n"
  │       ├─ punctuation.whitespace.optional.sd [425..426]: " "
- │       └─ invalid.illegal.sparkle-stray-slash.sd [426..433]: "// note"
- ├─ Newline [433..434]: "\n"
- ├─ meta.layout.luau [434..442]
- │   └─ meta.embedded.block.luau [434..442]
- │       ├─ punctuation.whitespace.sd [434..438]: "    "
- │       └─ keyword.other.component.builtin.name.sd [438..442]: "text"
- ├─ Newline [442..443]: "\n"
- ├─ meta.layout.luau [443..465]
- │   └─ meta.embedded.block.luau [443..465]
- │       ├─ punctuation.whitespace.sd [443..449]: "      "
- │       └─ invalid.illegal.sparkle-stray-slash.sd [449..465]: "// between parts"
- ├─ Newline [465..466]: "\n"
- ├─ meta.layout.luau [466..476]
- │   └─ meta.embedded.block.luau [466..476]
- │       ├─ punctuation.whitespace.optional.sd [466..472]: "      "
- │       └─ string.quoted.double.sd [472..476]
- │           ├─ punctuation.definition.string.begin.sd [472..473]: "\""
- │           ├─ markup.raw.whitespace.sd [473..474]: "H"
- │           ├─ markup.raw.whitespace.sd [474..475]: "i"
- │           └─ punctuation.definition.string.end.sd [475..476]: "\""
- ├─ Newline [476..477]: "\n"
- ├─ meta.layout.luau [477..482]
- │   └─ meta.embedded.block.luau [477..482]
- │       ├─ punctuation.whitespace.sd [477..479]: "  "
- │       └─ keyword.control.end.luau [479..482]: "end"
- ├─ Newline [482..483]: "\n"
- ├─ meta.layout.luau [483..497]
- │   ├─ meta.embedded.block.luau [483..491]
- │   │   ├─ punctuation.whitespace.optional.sd [483..485]: "  "
- │   │   ├─ invalid.illegal.sparkle-block-assign.sd [485..488]: "gap"
- │   │   ├─ punctuation.whitespace.sd [488..489]: " "
- │   │   ├─ invalid.illegal.sparkle-block-assign.sd [489..490]: "="
- │   │   └─ punctuation.whitespace.sd [490..491]: " "
- │   ├─ meta.embedded.block.luau [491..492]: "8"
- │   ├─ meta.embedded.block.luau [492..493]
- │   │   └─ punctuation.whitespace.sd [492..493]: " "
- │   ├─ meta.embedded.block.luau [493..494]: "/"
- │   ├─ meta.embedded.block.luau [494..495]: "/"
- │   ├─ meta.embedded.block.luau [495..496]
- │   │   └─ punctuation.whitespace.sd [495..496]: " "
- │   └─ meta.embedded.block.luau [496..497]: "2"
- ├─ Newline [497..498]: "\n"
- ├─ meta.layout.luau [498..542]
- │   └─ meta.embedded.block.luau [498..542]
- │       ├─ punctuation.whitespace.sd [498..500]: "  "
- │       ├─ keyword.other.component.builtin.name.sd [500..505]: "image"
- │       ├─ punctuation.whitespace.required.sd [505..506]: " "
- │       ├─ variable.other.constant.attribute.style.sd [506..507]: "#"
- │       ├─ variable.other.constant.attribute.style.sd [507..510]: "src"
- │       ├─ keyword.operator.assignment.sd [510..511]: "="
- │       ├─ string.unquoted.sd [511..536]: "https://example.com/a.png"
- │       ├─ punctuation.whitespace.required.sd [536..537]: " "
- │       ├─ punctuation.definition.class.sd [537..538]: "."
- │       └─ entity.name.type.class.view.sd [538..542]: "wide"
- ├─ Newline [542..543]: "\n"
- ├─ meta.layout.luau [543..565]
- │   └─ meta.embedded.block.luau [543..565]
- │       ├─ punctuation.whitespace.sd [543..545]: "  "
- │       ├─ keyword.other.component.builtin.name.sd [545..549]: "text"
- │       ├─ punctuation.whitespace.required.sd [549..550]: " "
- │       ├─ string.quoted.double.sd [550..556]
- │       │   ├─ punctuation.definition.string.begin.sd [550..551]: "\""
- │       │   ├─ markup.raw.whitespace.sd [551..552]: "L"
- │       │   ├─ markup.raw.whitespace.sd [552..553]: "a"
- │       │   ├─ markup.raw.whitespace.sd [553..554]: "s"
- │       │   ├─ markup.raw.whitespace.sd [554..555]: "t"
- │       │   └─ punctuation.definition.string.end.sd [555..556]: "\""
- │       ├─ punctuation.whitespace.required.sd [556..557]: " "
- │       ├─ invalid.illegal.sparkle-stray-slash.sd [557..563]: "// end"
- │       ├─ punctuation.whitespace.sd [563..564]: " "
- │       └─ punctuation.definition.template-expression.end.sd [564..565]: "}"
- └─ Newline [565..566]: "\n"
+ │       ├─ keyword.operator.arithmetic.luau [426..428]: "//"
+ │       ├─ punctuation.whitespace.optional.sd [428..429]: " "
+ │       ├─ constant.numeric.decimal.luau [429..430]: "2"
+ │       ├─ punctuation.whitespace.optional.sd [430..431]: " "
+ │       ├─ keyword.control.do.luau [431..433]: "do"
+ │       ├─ punctuation.whitespace.optional.sd [433..434]: " "
+ │       └─ invalid.illegal.sparkle-stray-slash.sd [434..441]: "// note"
+ ├─ Newline [441..442]: "\n"
+ ├─ meta.layout.luau [442..450]
+ │   └─ meta.embedded.block.luau [442..450]
+ │       ├─ punctuation.whitespace.sd [442..446]: "    "
+ │       └─ keyword.other.component.builtin.name.sd [446..450]: "text"
+ ├─ Newline [450..451]: "\n"
+ ├─ meta.layout.luau [451..473]
+ │   └─ meta.embedded.block.luau [451..473]
+ │       ├─ punctuation.whitespace.sd [451..457]: "      "
+ │       └─ invalid.illegal.sparkle-stray-slash.sd [457..473]: "// between parts"
+ ├─ Newline [473..474]: "\n"
+ ├─ meta.layout.luau [474..484]
+ │   └─ meta.embedded.block.luau [474..484]
+ │       ├─ punctuation.whitespace.optional.sd [474..480]: "      "
+ │       └─ string.quoted.double.sd [480..484]
+ │           ├─ punctuation.definition.string.begin.sd [480..481]: "\""
+ │           ├─ markup.raw.whitespace.sd [481..482]: "H"
+ │           ├─ markup.raw.whitespace.sd [482..483]: "i"
+ │           └─ punctuation.definition.string.end.sd [483..484]: "\""
+ ├─ Newline [484..485]: "\n"
+ ├─ meta.layout.luau [485..490]
+ │   └─ meta.embedded.block.luau [485..490]
+ │       ├─ punctuation.whitespace.sd [485..487]: "  "
+ │       └─ keyword.control.end.luau [487..490]: "end"
+ ├─ Newline [490..491]: "\n"
+ ├─ meta.layout.luau [491..505]
+ │   ├─ meta.embedded.block.luau [491..499]
+ │   │   ├─ punctuation.whitespace.optional.sd [491..493]: "  "
+ │   │   ├─ invalid.illegal.sparkle-block-assign.sd [493..496]: "gap"
+ │   │   ├─ punctuation.whitespace.sd [496..497]: " "
+ │   │   ├─ invalid.illegal.sparkle-block-assign.sd [497..498]: "="
+ │   │   └─ punctuation.whitespace.sd [498..499]: " "
+ │   ├─ meta.embedded.block.luau [499..500]: "8"
+ │   ├─ meta.embedded.block.luau [500..501]
+ │   │   └─ punctuation.whitespace.sd [500..501]: " "
+ │   ├─ meta.embedded.block.luau [501..502]: "/"
+ │   ├─ meta.embedded.block.luau [502..503]: "/"
+ │   ├─ meta.embedded.block.luau [503..504]
+ │   │   └─ punctuation.whitespace.sd [503..504]: " "
+ │   └─ meta.embedded.block.luau [504..505]: "2"
+ ├─ Newline [505..506]: "\n"
+ ├─ meta.layout.luau [506..550]
+ │   └─ meta.embedded.block.luau [506..550]
+ │       ├─ punctuation.whitespace.sd [506..508]: "  "
+ │       ├─ keyword.other.component.builtin.name.sd [508..513]: "image"
+ │       ├─ punctuation.whitespace.required.sd [513..514]: " "
+ │       ├─ variable.other.constant.attribute.style.sd [514..515]: "#"
+ │       ├─ variable.other.constant.attribute.style.sd [515..518]: "src"
+ │       ├─ keyword.operator.assignment.sd [518..519]: "="
+ │       ├─ string.unquoted.sd [519..544]: "https://example.com/a.png"
+ │       ├─ punctuation.whitespace.required.sd [544..545]: " "
+ │       ├─ punctuation.definition.class.sd [545..546]: "."
+ │       └─ entity.name.type.class.view.sd [546..550]: "wide"
+ ├─ Newline [550..551]: "\n"
+ ├─ meta.layout.luau [551..573]
+ │   └─ meta.embedded.block.luau [551..573]
+ │       ├─ punctuation.whitespace.sd [551..553]: "  "
+ │       ├─ keyword.other.component.builtin.name.sd [553..557]: "text"
+ │       ├─ punctuation.whitespace.required.sd [557..558]: " "
+ │       ├─ string.quoted.double.sd [558..564]
+ │       │   ├─ punctuation.definition.string.begin.sd [558..559]: "\""
+ │       │   ├─ markup.raw.whitespace.sd [559..560]: "L"
+ │       │   ├─ markup.raw.whitespace.sd [560..561]: "a"
+ │       │   ├─ markup.raw.whitespace.sd [561..562]: "s"
+ │       │   ├─ markup.raw.whitespace.sd [562..563]: "t"
+ │       │   └─ punctuation.definition.string.end.sd [563..564]: "\""
+ │       ├─ punctuation.whitespace.required.sd [564..565]: " "
+ │       ├─ invalid.illegal.sparkle-stray-slash.sd [565..571]: "// end"
+ │       ├─ punctuation.whitespace.sd [571..572]: " "
+ │       └─ punctuation.definition.template-expression.end.sd [572..573]: "}"
+ └─ Newline [573..574]: "\n"

@@ -102,6 +102,12 @@ function diagnostics(program: any): string[] {
   );
 }
 
+const redefinitions = (program: any): string[] =>
+  Object.values(program.diagnostics ?? {})
+    .flat()
+    .map((d: any) => String(d.code))
+    .filter((code) => /redefin/.test(code));
+
 function firstBindingValue(program: any, layout: string): unknown {
   const id = JSON.stringify(program.sparkle?.layouts?.[layout]).match(/__binding\$\w+/)?.[0];
   expect(id).toBeDefined();
@@ -270,12 +276,14 @@ describe("binding evaluator names", () => {
     const copy = ["layout la {", '  text "{a}"', "}", ""];
     const identical = compileOnce(["store a = 1", "", ...copy, ...copy].join("\n"));
     expect(diagnostics(identical).filter((m) => m.includes("Duplicate identifier"))).toEqual([]);
+    expect(redefinitions(identical)).toEqual(["redefined-element"]);
     expect(firstBindingValue(identical, "la")).toBe(1);
 
     const adapted = compileOnce(
       ["store a = 1", "store b = 2", "", ...copy, "layout la {", '  text "{b}"', "}", ""].join("\n"),
     );
     expect(diagnostics(adapted).filter((m) => m.includes("Duplicate identifier"))).toEqual([]);
+    expect(redefinitions(adapted)).toEqual(["redefined-element"]);
     expect(firstBindingValue(adapted, "la")).toBe(2);
   });
 

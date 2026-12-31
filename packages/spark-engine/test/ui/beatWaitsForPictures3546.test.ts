@@ -4,7 +4,7 @@ import type { Game } from "../../src/game/core/classes/Game";
 import { styleBendRequests, styleBendsOf, StylePicturePage, styleQuestions } from "./harness/stylePicturePage";
 import { createHarness, flushMicrotasks, type UIHarness } from "./harness/uiTestHarness";
 
-const SOURCE = `define config.ui {
+const SOURCE = `override config.ui {
   layouts_initial = { }
 }
 
@@ -33,7 +33,7 @@ replace layout stage {
     image
   }
 }
-layout main {
+replace layout main {
   content.said #kind=dialogue #clear {
     text
   }
@@ -48,7 +48,7 @@ end
 `;
 
 const RESIZES = `${SOURCE}
-define style.main {
+override style.main {
   transition = "layout 0.2s"
 }
 `;
@@ -480,7 +480,7 @@ define style.box {
   }
 }
 
-define style.dialogue {
+override style.dialogue {
   (> content) {
     opacity = 1
     (@initial) { opacity = 0 }
@@ -488,7 +488,7 @@ define style.dialogue {
   }
 }
 
-define style.action {
+override style.action {
   (> content) {
     opacity = 1
     (@initial) { opacity = 0 }
@@ -631,7 +631,7 @@ define style.box {
   }
 }
 
-define style.dialogue {
+override style.dialogue {
   (> content) {
     opacity = 1
     (@initial) { opacity = 0 }
@@ -648,7 +648,7 @@ const LEAVING_NAMEPLATE = `define character.hero {
   name = "HERO"
 }
 
-layout main {
+replace layout main {
   box { image }
   speakername #clear { text }
   content #kind=dialogue #clear { text }
@@ -678,7 +678,7 @@ const LEAVING_NAMEPLATE_WITH_ART = `define character.hero {
   name = "HERO"
 }
 
-layout main {
+replace layout main {
   box { image }
   speakername #clear {
     nameplate_art { image }
@@ -756,7 +756,7 @@ define style.box {
   }
 }
 
-define style.dialogue {
+override style.dialogue {
   (> content) {
     opacity = 1
     (@initial) { opacity = 0 }
@@ -764,7 +764,7 @@ define style.dialogue {
   }
 }
 
-define style.action {
+override style.action {
   (> content) {
     opacity = 1
     (@initial) { opacity = 0 }

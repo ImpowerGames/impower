@@ -7,7 +7,7 @@ const LAYOUT = `define character.HERO {
   name = "HERO"
 }
 
-layout main {
+replace layout main {
   content #kind=title #clear {
     text
   }
@@ -47,7 +47,7 @@ replace layout stage {
     image
   }
 }
-layout main {
+replace layout main {
   content #kind=action #clear {
     text
   }

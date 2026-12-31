@@ -220,7 +220,7 @@ describe("a captured name that something declares", { timeout: LIMIT }, () => {
         '    button "x" @click={ local h = function() return item, i, event end }',
         "  end",
         "}",
-        "component card(g) {",
+        "replace component card(g) {",
         '  text "{(function() return g end)()}"',
         "}",
         "function o()",

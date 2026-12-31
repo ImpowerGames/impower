@@ -490,9 +490,9 @@ end
   test.each([
     ["a story line", "scene start\n  Hello @1\nend\n"],
     ["a define's body", "define Point2d {\n  x = @1\n}\n"],
-    ["a layout", "layout main {\n  text @1\n}\n"],
-    ["a component", "component card {\n  text @1\n}\n"],
-    ["a condition in a component", "component card {\n  if @1 then\n  end\n}\n"],
+    ["a layout", "replace layout main {\n  text @1\n}\n"],
+    ["a component", "replace component card {\n  text @1\n}\n"],
+    ["a condition in a component", "replace component card {\n  if @1 then\n  end\n}\n"],
   ])("%s is not asked about", async (_place, marked) => {
     const list = await listAt(marked);
     expect(list.asked).toBe(false);

@@ -9,7 +9,7 @@ const source = `define image.P {
 replace layout stage {
   portrait { image }
 }
-layout main {
+replace layout main {
 }
 scene start
   [[show portrait P]]

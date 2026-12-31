@@ -105,7 +105,7 @@ const ROOT: Record<string, Body> = {
   "a handler that is a call": (_, value, n) => layout(n, [`button "Go" @click=print(${value})`]),
   "a function in a handler": (run, _, n) => layout(n, [button(`local f = function() ${run} end`)]),
   "an arm in a handler": (run, _, n) => layout(n, ['button "Go" @click={', ...indented(queue([run], ["print(1)"])), "}"]),
-  "a handler in a component": (run, _, n) => block(`component card${n}(title) {`, [button(run)], "}"),
+  "a handler in a component": (run, _, n) => block(`replace component card${n}(title) {`, [button(run)], "}"),
   "handlers under an `if`, a `for` and a match of a layout": (run, _, n) =>
     layout(n, [...block("if true then", [button("print(1)")], "else"), `  ${button("print(1)")}`, "end", ...block("for _, i in { 1 } do", [button("print(1)")]), "match 1 do", "case 1", `  ${button("print(1)")}`, "else", `  ${button(run)}`, "end"]),
   "the conditions of a layout": (_, value, n) => layout(n, [...block(`if ${value} then`, ['text "a"']), ...block(`for _, i in { ${value} } do`, ['text "a"']), `match ${value} do`, "case 1", '  text "a"', "end"]),

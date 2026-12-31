@@ -12,6 +12,7 @@ mod pack;
 mod play;
 mod ratchet;
 mod record;
+mod track;
 
 pub use case::{Area, Case, PackedUpdate, Step, areas, program, updates};
 pub use compare::{Difference, Tolerance};

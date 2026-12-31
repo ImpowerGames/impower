@@ -39,7 +39,7 @@ describe("an element or a template named after a kind of line (I-3605)", () => {
   test("so does one in the layout named after that kind, in a component, in a branch and with classes", () => {
     const source = `store wide = true
 
-layout dialogue {
+replace layout dialogue {
   dialogue { text }
 }
 
@@ -163,7 +163,7 @@ ${SCENE}`;
   frame { text "Chapter" }
 }
 
-layout dialogue {
+replace layout dialogue {
   content { text }
 }
 

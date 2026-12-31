@@ -68,7 +68,7 @@ const hoverAt = async (text: string, line: number, character: number) => {
   return (hover?.contents as { value: string } | undefined)?.value ?? "";
 };
 
-const HEAD = `${LOOK}\nlayout main {\n  box { image }\n}\n\n`;
+const HEAD = `${LOOK}\nreplace layout main {\n  box { image }\n}\n\n`;
 
 describe("editor help for a style's `image` (#3062)", () => {
   test("offers `image` among a style's properties", () => {
@@ -76,7 +76,7 @@ describe("editor help for a style's `image` (#3062)", () => {
   });
 
   test("offers `image` among an element's inline props in a layout", () => {
-    expect(labels(`layout main {\n  box #ima@0 { image }\n}\n`, "#")).toEqual(["image", "image_slice"]);
+    expect(labels(`replace layout main {\n  box #ima@0 { image }\n}\n`, "#")).toEqual(["image", "image_slice"]);
   });
 
   test("after `image =`, offers the project's pictures, named looks and `none`", () => {
@@ -88,14 +88,14 @@ describe("editor help for a style's `image` (#3062)", () => {
         ["none", "no picture"],
       ]),
     );
-    expect(labels(`layout main {\n  box #image=@0 { image }\n}\n`, "=")).toEqual(expect.arrayContaining(["ui_box", "none"]));
+    expect(labels(`replace layout main {\n  box #image=@0 { image }\n}\n`, "=")).toEqual(expect.arrayContaining(["ui_box", "none"]));
   });
 
   test("after a colon, offers only that picture's options", () => {
     expect(labels(`${HEAD}define style.box {\n  image = "ui_box:@0"\n}\n`, ":").sort()).toEqual(["action", "dialogue", "header", "shape"]);
     expect(labels(`${HEAD}define style.box {\n  image = "ui_box:shape.@0"\n}\n`, ".").sort()).toEqual(["action", "dialogue"]);
     expect(labels(`${HEAD}define style.box {\n  (@showing(action)) { image = "ui_box:shape.action:@0" }\n}\n`, ":").sort()).toEqual(["header"]);
-    expect(labels(`layout main {\n  box #image=ui_box:@0 { image }\n}\n`, ":").sort()).toEqual(["action", "dialogue", "header", "shape"]);
+    expect(labels(`replace layout main {\n  box #image=ui_box:@0 { image }\n}\n`, ":").sort()).toEqual(["action", "dialogue", "header", "shape"]);
     expect(labels(`${HEAD}define style.box {\n  image = "ui_box : shape.@0"\n}\n`, ".").sort()).toEqual(["action", "dialogue"]);
     expect(labels(`${HEAD}define style.box {\n  image = "ui_box : shape.action : @0"\n}\n`, ":").sort()).toEqual(["header"]);
   });
@@ -108,7 +108,7 @@ describe("editor help for a style's `image` (#3062)", () => {
     expect(value).toContain('alt="ui_box:shape.action"');
     expect(decodeURIComponent(value)).toContain("data-name='shape.action'");
     expect(decodeURIComponent(value)).not.toContain("data-name='shape.dialogue");
-    const inline = `layout main {\n  box #image=ui_box { image }\n}\n`;
+    const inline = `replace layout main {\n  box #image=ui_box { image }\n}\n`;
     expect(await hoverAt(inline, 1, 8)).toContain("`image` sets the picture");
   });
 });

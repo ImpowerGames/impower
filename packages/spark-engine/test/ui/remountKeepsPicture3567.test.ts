@@ -8,7 +8,7 @@ import {
 } from "./harness/uiTestHarness";
 import { setGlobal } from "@impower/sparkdown/test/vmReads";
 
-const SOURCE = `define config.ui {
+const SOURCE = `override config.ui {
   layouts_initial = { main }
 }
 
@@ -18,7 +18,7 @@ define image.SEAL {
 
 store flag = true
 
-layout main {
+replace layout main {
   if flag then
     ribbon {
       image

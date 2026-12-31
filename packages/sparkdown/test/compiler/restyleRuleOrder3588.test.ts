@@ -25,7 +25,7 @@ const compileContext = (text: string): Record<string, any> => {
 
 describe("restyling a builtin style keeps the author's rule order", () => {
   it("places the author's nested rule after the author's base declarations", () => {
-    const style = compileContext(`define style.dialogue {
+    const style = compileContext(`override style.dialogue {
   (>> speakerinfo) {
     top = "22%"
     margin_left = "11%"

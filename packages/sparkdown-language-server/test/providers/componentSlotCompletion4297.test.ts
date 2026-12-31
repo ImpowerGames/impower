@@ -2,7 +2,7 @@ import { describe, expect, test } from "vitest";
 import { type MarkupContent } from "vscode-languageserver";
 import { compileProject, complete } from "./completionHarness";
 
-const PROJECT = `component card(title) {
+const PROJECT = `replace component card(title) {
   box {
     text "{title}"
     slot

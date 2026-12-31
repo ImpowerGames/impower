@@ -47,7 +47,7 @@ end
 type Kind = (typeof KINDS)[keyof typeof KINDS];
 
 const layout = (name: string, children: string) => `
-define config.ui {
+override config.ui {
   layouts_initial = { "${name}" }
 }
 
@@ -208,7 +208,7 @@ describe("an edit between a written mark and a live one (I-3762)", () => {
 
 describe("two element structures whose fingerprints agree in their first 32 bits (I-2732)", () => {
   const pair = (classes: string, children: string) => `
-define config.ui {
+override config.ui {
   layouts_initial = { "textbox" }
 }
 

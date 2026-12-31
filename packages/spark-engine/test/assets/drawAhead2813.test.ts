@@ -402,7 +402,7 @@ end
   });
 
   it("counts the beats that show text against predict_distance in the stopped preview", async () => {
-    const story = (distance: number) => `define config.assets {
+    const story = (distance: number) => `override config.assets {
   predict_distance = ${distance}
 }
 
@@ -429,7 +429,7 @@ end
 
 describe("how far the beats ahead reach (#2813, round 3)", () => {
   it("counts only the beats the current line can reach against predict_distance", async () => {
-    const story = `define config.assets {
+    const story = `override config.assets {
   predict_distance = 1
 }
 
@@ -455,7 +455,7 @@ end
   });
 
   it("draws the next scene's pictures that a load has brought in, and not those of a scene no load covers", async () => {
-    const story = `define config.assets {
+    const story = `override config.assets {
   predict_distance = 2
   load_distance = 1
   loading_min = 0
@@ -496,7 +496,7 @@ const loadedRoutes = async (story: string, loads: string[]) => {
   return settle(h);
 };
 
-const routeConfig = (distance: number) => `define config.assets {
+const routeConfig = (distance: number) => `override config.assets {
   predict_distance = ${distance}
   load_distance = 0
   loading_min = 0
@@ -602,7 +602,7 @@ end
 });
 
 describe("the stopped preview loads what PLAY loads at the same line (#3528)", () => {
-  const PREVIEWED = `define config.assets {
+  const PREVIEWED = `override config.assets {
   predict_distance = 2
 }
 

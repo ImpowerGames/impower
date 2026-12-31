@@ -19,7 +19,7 @@ define mixer.film {
   gain = 0.25
 }
 
-define channel.movie {
+override channel.movie {
   mixer = "film"
 }
 

@@ -76,7 +76,7 @@ describe("a field written beside the items of a list block", () => {
   });
 
   test("a list with no name of its own warns without one", () => {
-    const { ignored } = compile(`define style.card {\n  filters {\n    { "a", blur = 1 }\n  }\n}`);
+    const { ignored } = compile(`override style.card {\n  filters {\n    { "a", blur = 1 }\n  }\n}`);
     expect(ignored).toEqual([
       [2, `{ "a", blur = 1 }`, "blur", coded("ignored-field-in-unnamed-list", { field: "blur" })],
     ]);

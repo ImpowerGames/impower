@@ -171,7 +171,7 @@ const SEQUENCES: Record<string, Step[]> = {
     {
       compile: [
         { uri: DEFINITIONS, find: 'define morph.wince as blink {\n  unless = "mouth.teeth"\n}\n', by: "" },
-        { uri: DEFINITIONS, find: "define config.ui {", by: 'define style.extra {\n  height = "10%"\n}\n\ndefine config.ui {' },
+        { uri: DEFINITIONS, find: "override config.ui {", by: 'define style.extra {\n  height = "10%"\n}\n\noverride config.ui {' },
       ],
     },
   ],
@@ -180,7 +180,7 @@ const SEQUENCES: Record<string, Step[]> = {
     { preview: { uri: DEFINITIONS, find: 'height = "90%"', by: 'height = "80%"' } },
   ],
   "lines inserted above every UI and morph definition": [
-    { compile: [{ uri: DEFINITIONS, find: "define config.ui {", by: 'define style.extra {\n  height = "10%"\n}\n\ndefine config.ui {' }] },
+    { compile: [{ uri: DEFINITIONS, find: "override config.ui {", by: 'define style.extra {\n  height = "10%"\n}\n\noverride config.ui {' }] },
     { compile: [{ uri: DEFINITIONS, find: "define morph.wince", by: "\n\n\ndefine morph.wince" }] },
   ],
   "a morph definition added, renamed to another kind and removed": [
@@ -224,7 +224,7 @@ describe("the fill passes redo only the changed block and match a fresh compile 
       expect(reading[pass]!.reused, pass).toBeGreaterThan(800);
     }
     expect(reading["populateImplicitDefs"]).toMatchObject({ evaluated: 1, evaluatedIn: { [MAIN]: 1 } });
-    run.run({ compile: [{ uri: DEFINITIONS, find: "define config.ui {", by: 'define style.extra {\n  height = "10%"\n}\n\ndefine config.ui {' }] });
+    run.run({ compile: [{ uri: DEFINITIONS, find: "override config.ui {", by: 'define style.extra {\n  height = "10%"\n}\n\noverride config.ui {' }] });
     const inserted = run.compiler.validationWorkStats;
     for (const pass of ["uiSpans", "morphSources"]) {
       expect(inserted[pass]!.evaluated, pass).toBeLessThanOrEqual(4);

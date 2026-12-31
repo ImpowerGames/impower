@@ -8,7 +8,7 @@ import {
 } from "../../src/game/modules/interpreter/parse/storyLineTokens";
 import { createHarness, flushMicrotasks } from "./harness/uiTestHarness";
 
-const LAYOUT = `layout main {
+const LAYOUT = `replace layout main {
   content #kind=action #clear {
     text
   }
@@ -174,7 +174,7 @@ end
 
   test("tag-only custom effect suffix emits no extra closing beat on untaken extension", async () => {
     const harness = createHarness(`${LAYOUT}
-define typewriter.action {
+override typewriter.action {
   prefix = "<wobble>"
   suffix = "</wobble>"
 }

@@ -10,7 +10,7 @@ vi.mock("../../src/compiler/lower/define/configDefineBody", async (importOrigina
 const MAIN = "file:///proj/main.sd";
 
 const SCRIPT = [
-  "define style.card {",
+  "define style.chip {",
   '  image = "hero"',
   '  background_color = "red"',
   "  (@hover) {",
@@ -26,7 +26,7 @@ const SCRIPT = [
   '  name = "Mia"',
   "}",
   "",
-  "define animation.pulse {",
+  "define animation.throb {",
   "  keyframes {",
   "    (from) {",
   "      opacity = 0",
@@ -83,7 +83,7 @@ describe("one compile reads each config define's body once (#3505)", () => {
     for (const [define] of reads.mock.calls) perDefine.set(define.from, (perDefine.get(define.from) ?? 0) + 1);
     const starts = [...SCRIPT.matchAll(/^define /gm)].map((match) => match.index!);
     expect({
-      style: perDefine.get(SCRIPT.indexOf("define style.card")),
+      style: perDefine.get(SCRIPT.indexOf("define style.chip")),
       plain: perDefine.get(SCRIPT.indexOf("define style.plain")),
       morph: perDefine.get(SCRIPT.indexOf("define morph.blink")),
     }).toEqual({ style: 1, plain: 1, morph: 1 });

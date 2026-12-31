@@ -87,7 +87,7 @@ describe("AssetModule", () => {
     });
 
     const small = createHarness(
-      `define config.assets {\n  predict_cache_size = 1\n  load_cache_size = 2\n  trim_layers = false\n}\n\n${STORY}`,
+      `override config.assets {\n  predict_cache_size = 1\n  load_cache_size = 2\n  trim_layers = false\n}\n\n${STORY}`,
       0,
       { assets: ASSETS },
     );
@@ -120,7 +120,7 @@ describe("AssetModule", () => {
 
   it("predicts a bounded window of beats that show text ahead in play, spilling into the next scene", async () => {
     const h = createHarness(
-      `define config.assets {\n  predict_distance = 3\n}\n\n${STORY}`,
+      `override config.assets {\n  predict_distance = 3\n}\n\n${STORY}`,
       0,
       { assets: ASSETS, beforeConnect: playing },
     );
@@ -453,7 +453,7 @@ end
   });
 
   it("collects a font styled on a layout that holds an element of its own name", async () => {
-    const source = `define style.title {
+    const source = `override style.title {
   font_family = "Fancy"
 }
 
@@ -488,7 +488,7 @@ end
   });
 
   it("collects a font styled on the box that holds every layout", async () => {
-    const source = `define style.layouts {
+    const source = `override style.layouts {
   font_family = "Fancy"
 }
 

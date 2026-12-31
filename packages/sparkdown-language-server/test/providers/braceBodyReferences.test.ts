@@ -127,7 +127,7 @@ describe("provider · references to a nested key in a brace body", () => {
     ]);
   });
 
-  const style = `define style.card {
+  const style = `override style.card {
   (> text) {
     text_color = "white"
   }
@@ -257,7 +257,7 @@ define style.panel {
   });
 
   test("a dotted class on a component call links to its style too", () => {
-    const called = `component card(n) {
+    const called = `replace component card(n) {
   text "{n}"
 }
 layout hud {

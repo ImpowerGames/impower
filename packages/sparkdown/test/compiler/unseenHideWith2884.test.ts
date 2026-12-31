@@ -30,7 +30,7 @@ function warningsOn(line: string, prelude = ""): string[] {
 
 const unseen = (line: string, prelude?: string) => warningsOn(line, prelude).filter((warning) => warning.includes("unseen-hide"));
 
-const TIMED_HIDE = `define animation.hide {
+const TIMED_HIDE = `override animation.hide {
   target = layer.self
   keyframes {
     {
@@ -102,7 +102,7 @@ describe("a `with` on a `hide` line that cannot be seen is warned about (I-2884)
 
   test("on a spoken line the speaker's variant typewriter decides whether the hide is instant, as it does in playback", () => {
     const typewriters = (portrait: number, soft: number) =>
-      `define typewriter.portrait {\n  fade_duration = ${portrait}\n}\n\ndefine typewriter.soft {\n  fade_duration = ${soft}\n}\n\n`;
+      `override typewriter.portrait {\n  fade_duration = ${portrait}\n}\n\ndefine typewriter.soft {\n  fade_duration = ${soft}\n}\n\n`;
     const spoken = "BUNNY [soft]:\n    [[hide portrait with spin over 1s once]] Hello.";
     expect(unseen(spoken, typewriters(0, 1))).toEqual([]);
     expect(unseen(spoken, typewriters(1, 0))).toEqual([`with spin: ${UNSEEN}`]);
