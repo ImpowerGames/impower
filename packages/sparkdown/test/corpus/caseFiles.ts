@@ -395,6 +395,18 @@ const checkRefs = (id: string, steps: readonly Step[], expected: readonly StepRe
         throw new Error(`Step ${index + 1} of ${id} passes the ${argument.kind} ${name}, and no earlier record gave a ${argument.kind} that name.`);
       }
     }
+    if (step.op === "setEntry" && named.get(step.table) !== "table") {
+      throw new Error(`Step ${index + 1} of ${id} writes the table ${step.table}, and no earlier record gave a table that name.`);
+    }
+    if (step.op === "takeChanges" && step.table !== undefined && record.op === "takeChanges") {
+      if (named.has(step.table)) {
+        throw new Error(`Step ${index + 1} of ${id} names a table ${step.table}, and an earlier record gave that name.`);
+      }
+      if (!record.tables.includes(step.table)) {
+        throw new Error(`Step ${index + 1} of ${id} names a table ${step.table}, and its record does not list it.`);
+      }
+      named.set(step.table, "table");
+    }
     for (const set of readSetsOf(record)) {
       for (const table of set?.tables ?? []) {
         if (named.get(table) !== "table") {

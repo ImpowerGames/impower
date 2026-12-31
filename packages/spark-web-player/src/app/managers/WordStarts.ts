@@ -117,9 +117,10 @@ export class WordStarts {
     const now = this._host.now();
     const precise = this._host.preciseNow(now);
     const fires = fired ? now + FRAME_MS * Math.floor((precise - now) / FRAME_MS) : (firesAt ?? nextFire(now, precise));
+    const bends = fired ? fires : fires - FRAME_MS;
     for (const { params, lag, answer } of this._asked.splice(0)) {
       const { texts, line } = params;
-      answer(this.startAll({ texts, ...(line === undefined ? {} : { line: line + this._host.lag() - lag }) }, now, fires));
+      answer(this.startAll({ texts, ...(line === undefined ? {} : { line: line + this._host.lag() - lag }) }, now, fires, bends));
     }
     return fires;
   }
@@ -131,13 +132,13 @@ export class WordStarts {
     });
   }
 
-  protected startAll({ texts, line }: StartWordsParams, now: number, fires: number): Starts {
+  protected startAll({ texts, line }: StartWordsParams, now: number, fires: number, bends: number): Starts {
     const shown = (line === undefined ? undefined : this._host.displayTime(line)) ?? fires;
     const starts: Starts = { line: line ?? this._host.clockTime(fires) };
     const soonest = this.soonest();
     const own: Record<string, number> = {};
     for (const text of texts) {
-      const start = Math.max(fires, soonest, this.endOf(text, now, fires));
+      const start = Math.max(fires, soonest, this.endOf(text, now, fires, bends));
       if (!text.told) {
         this.reveal(text, Math.max(start, shown + (text.hold ?? 0)));
       }
@@ -175,7 +176,7 @@ export class WordStarts {
     });
   }
 
-  protected endOf({ elements, waits, until }: WaitingText, now: number, fires: number): number {
+  protected endOf({ elements, waits, until }: WaitingText, now: number, fires: number, bends: number): number {
     return Math.max(
       0,
       ...this.held(elements, until).flatMap(({ el, end }) => [
@@ -183,7 +184,7 @@ export class WordStarts {
         ...this._host
           .layersIn(end)
           .filter(({ span }) => waits === "motion" || (span.closest(`[${STYLE_IMAGE_ATTRIBUTE}]`) !== null && span.closest(`[${LEAVING_ATTRIBUTE}]`) === null))
-          .map((layer) => ({ from: layer.holdsChange() ? fires : Math.max(now, this._host.bendsFrom() ?? now), left: layer.changeLeft() }))
+          .map((layer) => ({ from: layer.holdsChange() ? bends : Math.max(now, this._host.bendsFrom() ?? now), left: layer.changeLeft() }))
           .map(({ from, left }) => (left > 0 ? from + left : 0)),
       ]),
     );

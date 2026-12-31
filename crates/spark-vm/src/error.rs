@@ -10,6 +10,7 @@ use spark_program::Address;
 
 use crate::heap::{GrowError, NoMemory, SetError, WriteError};
 use crate::native::ScriptError;
+use crate::reactive::Deps;
 use crate::vm::ConditionTaken;
 
 pub(crate) use crate::native::NativeFault as Fault;
@@ -134,6 +135,142 @@ impl fmt::Display for GlobalError {
 }
 
 impl core::error::Error for GlobalError {}
+
+/// Why [`Vm::set_global`](crate::Vm::set_global) assigns nothing.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum SetGlobalError {
+    /// The story holds no global of that name.
+    UnknownGlobal,
+    /// The global is a constant of the program.
+    Constant,
+}
+
+impl fmt::Display for SetGlobalError {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        f.write_str(match self {
+            Self::UnknownGlobal => "The story holds no global of that name.",
+            Self::Constant => "The global is a constant, which takes no other value.",
+        })
+    }
+}
+
+impl core::error::Error for SetGlobalError {}
+
+/// Why [`Vm::set_host_field`](crate::Vm::set_host_field) writes no field.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum HostWriteError {
+    /// The story holds no global of that name.
+    UnknownGlobal,
+    /// A name of the path leads to something that is no table.
+    NotTable {
+        /// How many names of the path led to a table before one did not.
+        depth: usize,
+    },
+    /// The table would need a part larger than a table can have.
+    TooLarge,
+    /// The machine has no memory for the part the table would need.
+    OutOfMemory,
+}
+
+impl fmt::Display for HostWriteError {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        match self {
+            Self::UnknownGlobal => f.write_str("The story holds no global of that name."),
+            Self::NotTable { depth } => write!(
+                f,
+                "The path leads to a table {depth} names long, and to none after the next name."
+            ),
+            Self::TooLarge => f.write_str("The table would be larger than a table can be."),
+            Self::OutOfMemory => f.write_str("There is no memory for the field."),
+        }
+    }
+}
+
+impl core::error::Error for HostWriteError {}
+
+/// Why [`Vm::call_tracked`](crate::Vm::call_tracked) returned nothing.
+#[derive(Clone, Debug, PartialEq)]
+pub enum TrackedCallError {
+    /// The program defines no function of that name, or a scene, which no trapped call runs.
+    UnknownFunction,
+    /// The story stands inside a line, where a limit stopped a run, and a call runs between lines.
+    Paused,
+    /// An argument names a table or a function by an id that is stale. Nothing has run.
+    StaleArgument {
+        /// The place of the first such argument, counted from 0.
+        index: usize,
+    },
+    /// The function raised an error, which stopped the story unless the call was trapped.
+    Raised(TrackedError),
+}
+
+impl fmt::Display for TrackedCallError {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        match self {
+            Self::UnknownFunction => CallError::UnknownFunction.fmt(f),
+            Self::Paused => CallError::Paused.fmt(f),
+            Self::StaleArgument { index } => write!(
+                f,
+                "The argument at the place {index} names no table or function of this story."
+            ),
+            Self::Raised(raised) => raised.fmt(f),
+        }
+    }
+}
+
+impl core::error::Error for TrackedCallError {}
+
+/// Why [`Vm::text_tracked`](crate::Vm::text_tracked) gave no text.
+#[derive(Clone, Debug, PartialEq)]
+pub enum TrackedTextError {
+    /// The story stands inside a line, where a limit stopped a run, and the text of a table or a function is written between lines.
+    Paused,
+    /// The value is a table or a function named by an id that is stale. Nothing has run.
+    StaleArgument,
+    /// The value's `__tostring` raised an error, or returned neither a string nor a number, which has stopped the story.
+    Raised(TrackedError),
+}
+
+impl fmt::Display for TrackedTextError {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        match self {
+            Self::Paused => CallError::Paused.fmt(f),
+            Self::StaleArgument => {
+                f.write_str("The value names no table or function of this story.")
+            }
+            Self::Raised(raised) => raised.fmt(f),
+        }
+    }
+}
+
+impl core::error::Error for TrackedTextError {}
+
+/// An error that something a caller tracks raised, with what was read before it, so that the caller asks again once one of those changes.
+#[derive(Clone, Debug, PartialEq)]
+pub struct TrackedError {
+    /// What was read before the error.
+    pub reads: Deps,
+    /// The warnings that were raised, and the error last, except where the call was trapped.
+    pub diagnostics: Vec<Diagnostic>,
+    /// Each decision condition that was evaluated before the error, in order.
+    pub conditions: Vec<ConditionTaken>,
+    /// How many times the script drew from the story's random generator.
+    pub draws: u32,
+    /// How many times the script read something the story does not hold.
+    pub ambient_reads: u32,
+}
+
+impl fmt::Display for TrackedError {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        let last = self.diagnostics.last();
+        match last.filter(|last| last.severity == Severity::Error) {
+            Some(raised) => write!(f, "The function raised an error: {}", raised.message),
+            None => f.write_str("The function raised an error."),
+        }
+    }
+}
+
+impl core::error::Error for TrackedError {}
 
 /// The key an index names, as an error says it.
 #[derive(Clone, Debug, PartialEq, Eq)]

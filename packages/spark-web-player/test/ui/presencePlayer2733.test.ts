@@ -127,7 +127,7 @@ describe("the player plays an element's @initial, @show and @hide (#2733)", () =
     const box = h.overlay.querySelector(".content[data-kind=dialogue]") as HTMLElement;
     await play(h, { text: { dialogue: [{ text: "Hi." }] } });
     const arrival = motionOf(box, "show")!;
-    expect(arrival.playState).toBe("running");
+    await expect.poll(() => arrival.playState).toBe("running");
     (h.ui as any).onPause();
     expect(arrival.playState).toBe("paused");
     await flushMicrotasks(20);

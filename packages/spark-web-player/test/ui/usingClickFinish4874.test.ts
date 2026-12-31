@@ -1,6 +1,6 @@
 import { Coordinator } from "@impower/spark-engine/src/game/core/classes/Coordinator";
 import { EndLeaveMessage } from "@impower/spark-engine/src/game/modules/ui/classes/messages/EndLeaveMessage";
-import { afterEach, beforeEach, describe, expect, test } from "vitest";
+import { afterEach, beforeEach, describe, expect, test, vi } from "vitest";
 import { createDOMHarness, flushMicrotasks } from "./domTestHarness";
 import { animations, TimedAnimation, TimedEffect, timeline } from "./timedAnimation";
 
@@ -28,6 +28,8 @@ layout notes {
   text "Notes"
 }
 `;
+
+const FRAME = 20;
 
 const typed = [..."A typed line."].map((text, i) => ({ text, after: i * 0.05 }));
 
@@ -106,6 +108,11 @@ const play = async (h: Awaited<ReturnType<typeof setup>>, layout: object[], imag
   return c;
 };
 
+const begun = async (h: Awaited<ReturnType<typeof setup>>, count: number) => {
+  at(FRAME);
+  await vi.waitFor(() => expect(states(h)).toEqual(Array(count).fill("running")));
+};
+
 const using = { using: "screenfade", over: 2 };
 
 describe("one click while a line types ends what its `using` plays on an element that stays (#4874)", () => {
@@ -124,7 +131,7 @@ describe("one click while a line types ends what its `using` plays on an element
   ])("%s", async (_, open, layout) => {
     const h = await setup(open);
     const c = await play(h, layout);
-    expect(states(h)).toEqual(layout.map(() => "running"));
+    await begun(h, layout.length);
     at(250);
     click(c);
     await pump(h);
@@ -132,6 +139,22 @@ describe("one click while a line types ends what its `using` plays on an element
     expect(letters.length).toBe(typed.length);
     expect(pulses(h)).toHaveLength(layout.length);
     expect(states(h)).not.toContain("running");
+  });
+
+  test.each([
+    ["a click", (_h: Awaited<ReturnType<typeof setup>>, c: Coordinator<any>) => click(c)],
+    ["a cut-short leave", (h: Awaited<ReturnType<typeof setup>>) => h.ui.onReceiveNotification(EndLeaveMessage.type.notification({}) as never)],
+  ])("%s before the first frame of the effect has been drawn ends it for good", async (_, end) => {
+    const h = await setup(["notes"]);
+    const c = await play(h, [{ control: "close", name: "notes", ...using }]);
+    const [effect] = pulses(h);
+    expect(effect!.playState).toBe("paused");
+    end(h, c);
+    await pump(h);
+    expect(effect!.playState).not.toMatch(/running|paused/);
+    at(FRAME);
+    await new Promise((resolve) => setTimeout(resolve, 150));
+    expect(effect!.playState).not.toMatch(/running|paused/);
   });
 
   test.each([
@@ -145,6 +168,7 @@ describe("one click while a line types ends what its `using` plays on an element
     ]);
     const both = pulses(h);
     expect(both).toHaveLength(2);
+    await begun(h, 2);
     at(time);
     await pump(h);
     expect(both.map(({ playState }) => playState).filter((state) => state === "running")).toEqual(before);

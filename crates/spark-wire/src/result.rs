@@ -22,6 +22,12 @@
 //! | called | a flag: 1 and then the list of values, list of diagnostics, list of conditions, draws and ambient reads as `u32`s, or 0 and then the call's failure |
 //! | call's failure | kind 0 for an unknown function and 1 for a paused story, each with nothing after; or kind 2 for an error the function raised, then list of diagnostics, list of conditions, draws and ambient reads as `u32`s |
 //! | global | an optional value, which is none for a global the story does not hold |
+//! | tracked call | a flag: 1 and then the list of values as value references, the reads, list of diagnostics, list of conditions, draws and ambient reads as `u32`s, or 0 and then the tracked failure |
+//! | tracked text | a flag: 1 and then the text as bytes and what a tracked call has after its values, or 0 and then the tracked failure |
+//! | tracked failure | kind 0 for an unknown function and 1 for a paused story, each with nothing after; kind 2 for an error the script raised, then the reads and what a call's failure has after its kind; or kind 3 for an argument whose id is stale, then its place as a `u32`, which is 0 for a text |
+//! | reads and changes | a list of the globals' names as bytes, and a list of the tables, each the number of its id as a `u64` |
+//! | assigned global | a flag: 1 with nothing after, or 0 and then kind 0 for an unknown global or 1 for a constant |
+//! | written entry | a flag: 1 with nothing after, or 0 and then kind 0 for a stale table, 1 for a frozen one, 2 for a key that is NaN, 3 for a table that would be too large and 4 where there is no memory for the entry |
 //! | variables | a list of variables, each its name as bytes and its value as a value reference |
 //! | value reference | kind 0 for nil, a boolean, a number or a string, then the value; kind 1 for story text, then its list of parts; kind 2 for a table and 3 for a function, then the number of its id as a `u64` |
 //! | started | a flag: 1 with nothing after, or 0 and then why the story was not placed: kind 0 for an unknown flow, then its name as bytes, or kind 1 for an unknown address, then the address |
@@ -49,12 +55,13 @@
 use alloc::vec::Vec;
 
 use spark_program::Address;
-use spark_vm::refs::{Scalar, ValueRef};
+use spark_vm::refs::{Scalar, SetEntryError, ValueRef};
 use spark_vm::{
     Beat, BeatRecord, CallError, Called, Choice, ConditionTaken, DecisionCursors,
-    DeclarationDiagnostic, Declared, Diagnostic, Ending, GlobalError, LoadSnapshotError, Menu,
-    RestoreError, RunResult, Severity, SnapshotId, Standing, StartError, Status, Stop, StoryPart,
-    SurfaceValue, Variable, WriteSummary,
+    DeclarationDiagnostic, Declared, Deps, Diagnostic, Ending, GlobalError, LoadSnapshotError,
+    Menu, RestoreError, RunResult, SetGlobalError, Severity, SnapshotId, Standing, StartError,
+    Status, Stop, StoryPart, SurfaceValue, TrackedCall, TrackedCallError, TrackedError,
+    TrackedText, TrackedTextError, Variable, WriteSummary,
 };
 
 use crate::failure::ProgramFailure;
@@ -224,6 +231,107 @@ pub fn called(called: &Result<Called, CallError>) -> Vec<u8> {
             let counts = [*draws, *ambient_reads];
             write_record(&mut writer, diagnostics, conditions, counts);
         }
+    }
+    writer.finish()
+}
+
+/// The wire form of what a tracked call returned and read, or of why it returned nothing.
+#[must_use]
+pub fn tracked_call(called: &Result<TrackedCall, TrackedCallError>) -> Vec<u8> {
+    let mut writer = Writer::default();
+    writer.flag(called.is_ok());
+    match called {
+        Ok(called) => {
+            writer.list(&called.values, write_reference);
+            write_deps(&mut writer, &called.reads);
+            let counts = [called.draws, called.ambient_reads];
+            write_record(&mut writer, &called.diagnostics, &called.conditions, counts);
+        }
+        Err(TrackedCallError::UnknownFunction) => writer.u8(0),
+        Err(TrackedCallError::Paused) => writer.u8(1),
+        Err(TrackedCallError::Raised(raised)) => write_raised(&mut writer, raised),
+        Err(TrackedCallError::StaleArgument { index }) => {
+            writer.u8(3);
+            writer.u32(u32::try_from(*index).unwrap_or(u32::MAX));
+        }
+    }
+    writer.finish()
+}
+
+/// The wire form of a value as text with what writing it read, or of why there is no text.
+#[must_use]
+pub fn tracked_text(written: &Result<TrackedText, TrackedTextError>) -> Vec<u8> {
+    let mut writer = Writer::default();
+    writer.flag(written.is_ok());
+    match written {
+        Ok(written) => {
+            writer.bytes(&written.text);
+            write_deps(&mut writer, &written.reads);
+            let counts = [written.draws, written.ambient_reads];
+            write_record(
+                &mut writer,
+                &written.diagnostics,
+                &written.conditions,
+                counts,
+            );
+        }
+        Err(TrackedTextError::Paused) => writer.u8(1),
+        Err(TrackedTextError::Raised(raised)) => write_raised(&mut writer, raised),
+        Err(TrackedTextError::StaleArgument) => {
+            writer.u8(3);
+            writer.u32(0);
+        }
+    }
+    writer.finish()
+}
+
+fn write_raised(writer: &mut Writer, raised: &TrackedError) {
+    writer.u8(2);
+    write_deps(writer, &raised.reads);
+    let counts = [raised.draws, raised.ambient_reads];
+    write_record(writer, &raised.diagnostics, &raised.conditions, counts);
+}
+
+/// The wire form of the changed set.
+#[must_use]
+pub fn changes(changes: &Deps) -> Vec<u8> {
+    let mut writer = Writer::default();
+    write_deps(&mut writer, changes);
+    writer.finish()
+}
+
+fn write_deps(writer: &mut Writer, deps: &Deps) {
+    writer.list(&deps.globals, |writer, name| writer.bytes(name));
+    writer.list(&deps.tables, |writer, table| writer.u64(table.to_bits()));
+}
+
+/// The wire form of what assigning a global returned: that it was assigned, or why it was not.
+#[must_use]
+pub fn assigned_global(assigned: Result<(), SetGlobalError>) -> Vec<u8> {
+    done(assigned.map_err(|error| match error {
+        SetGlobalError::UnknownGlobal => 0,
+        SetGlobalError::Constant => 1,
+    }))
+}
+
+/// The wire form of what writing an entry of a table returned: that it was written, or why it was not.
+#[must_use]
+pub fn written_entry(written: Result<(), SetEntryError>) -> Vec<u8> {
+    done(written.map_err(|error| match error {
+        SetEntryError::StaleTable => 0,
+        SetEntryError::Frozen => 1,
+        SetEntryError::NanKey => 2,
+        SetEntryError::TooLarge => 3,
+        SetEntryError::OutOfMemory => 4,
+    }))
+}
+
+/// The wire form of an operation that answers whether it was done, and otherwise with a kind that has no fields.
+fn done(done: Result<(), u8>) -> Vec<u8> {
+    let mut writer = Writer::default();
+    writer.flag(done.is_ok());
+    if let Err(kind) = done {
+        writer.u8(kind);
     }
     writer.finish()
 }
@@ -499,17 +607,22 @@ mod tests {
     use alloc::vec::Vec;
 
     use spark_program::{Address, ChunkId};
-    use spark_vm::refs::{FunctionId, Scalar, TableRefId, ValueRef};
+    use spark_vm::refs::{FunctionId, Scalar, SetEntryError, TableRefId, ValueRef};
     use spark_vm::{
         Beat, BeatRecord, CallError, Called, Choice, CompiledTag, ConditionTaken, DecisionCursors,
         DeclarationDiagnostic, Declared, Diagnostic, Ending, GlobalError, LoadSnapshotError, Menu,
         RestoreError, RunResult, Severity, SiteCursor, SnapshotId, Standing, StartError, Status,
         Stop, StoryPart, SurfaceValue, Variable, WriteSummary,
     };
+    use spark_vm::{
+        Deps, SetGlobalError, TrackedCall, TrackedCallError, TrackedError, TrackedText,
+        TrackedTextError,
+    };
 
     use super::{
-        called, cursors, declared, diagnostics, global, history, loaded_snapshot, made, needs,
-        restored, run, stack, standing, started, variables, write_summary,
+        assigned_global, called, changes, cursors, declared, diagnostics, global, history,
+        loaded_snapshot, made, needs, restored, run, stack, standing, started, tracked_call,
+        tracked_text, variables, write_summary, written_entry,
     };
     use crate::failure::ProgramFailure;
 
@@ -938,6 +1051,88 @@ mod tests {
         assert_eq!(called(&Err(failed)), [&[0, 2][..], &record(0)].concat());
         assert_eq!(called(&Err(CallError::UnknownFunction)), [0, 0]);
         assert_eq!(called(&Err(CallError::Paused)), [0, 1]);
+    }
+
+    #[test]
+    fn a_tracked_call_is_a_call_s_answer_with_references_and_what_it_read() {
+        let table = TableRefId::from_bits(7).unwrap();
+        let reads = Deps {
+            globals: vec![b"hp"[..].into()],
+            tables: vec![table],
+        };
+        let raised = TrackedError {
+            reads: reads.clone(),
+            diagnostics: Vec::new(),
+            conditions: Vec::new(),
+            draws: 1,
+            ambient_reads: 2,
+        };
+        let returned = TrackedCall {
+            values: vec![ValueRef::Table(table)],
+            reads: reads.clone(),
+            diagnostics: Vec::new(),
+            conditions: Vec::new(),
+            draws: 1,
+            ambient_reads: 2,
+        };
+        let written = TrackedText {
+            text: b"hi"[..].into(),
+            reads: reads.clone(),
+            draws: 1,
+            ambient_reads: 2,
+            ..TrackedText::default()
+        };
+        let id = [7, 0, 0, 0, 0, 0, 0, 0];
+        let read = [&[1, 0, 0, 0, 2, 0, 0, 0, b'h', b'p', 1, 0, 0, 0][..], &id].concat();
+        let rest = [&read[..], &[0; 8], &[1, 0, 0, 0, 2, 0, 0, 0]].concat();
+
+        assert_eq!(changes(&reads), read);
+        assert_eq!(
+            tracked_call(&Ok(returned)),
+            [&[1, 1, 0, 0, 0, 2][..], &id, &rest].concat()
+        );
+        assert_eq!(
+            tracked_text(&Ok(written)),
+            [&[1, 2, 0, 0, 0, b'h', b'i'][..], &rest].concat()
+        );
+        let failed = [&[0, 2][..], &rest].concat();
+        assert_eq!(
+            tracked_call(&Err(TrackedCallError::Raised(raised.clone()))),
+            failed
+        );
+        assert_eq!(tracked_text(&Err(TrackedTextError::Raised(raised))), failed);
+        assert_eq!(
+            tracked_call(&Err(TrackedCallError::UnknownFunction)),
+            [0, 0]
+        );
+        assert_eq!(tracked_call(&Err(TrackedCallError::Paused)), [0, 1]);
+        assert_eq!(tracked_text(&Err(TrackedTextError::Paused)), [0, 1]);
+        assert_eq!(
+            tracked_call(&Err(TrackedCallError::StaleArgument { index: 2 })),
+            [0, 3, 2, 0, 0, 0]
+        );
+        assert_eq!(
+            tracked_text(&Err(TrackedTextError::StaleArgument)),
+            [0, 3, 0, 0, 0, 0]
+        );
+    }
+
+    #[test]
+    fn a_write_from_outside_is_done_or_the_kind_of_what_refused_it() {
+        assert_eq!(assigned_global(Ok(())), [1]);
+        assert_eq!(assigned_global(Err(SetGlobalError::UnknownGlobal)), [0, 0]);
+        assert_eq!(assigned_global(Err(SetGlobalError::Constant)), [0, 1]);
+        assert_eq!(written_entry(Ok(())), [1]);
+        let refused = [
+            SetEntryError::StaleTable,
+            SetEntryError::Frozen,
+            SetEntryError::NanKey,
+            SetEntryError::TooLarge,
+            SetEntryError::OutOfMemory,
+        ];
+        for (error, kind) in refused.into_iter().zip(0..) {
+            assert_eq!(written_entry(Err(error)), [0, kind]);
+        }
     }
 
     #[test]

@@ -1,0 +1,11 @@
+answers-as-the-call-without-the-option-does-a-run-of-more-than-3ea57bdd
+answers-as-the-call-without-the-option-does-no-value
+answers-as-the-call-without-the-option-does-two-values
+answers-for-a-scene-as-for-a-name-nothing-has-while-the-story-i-b10e06d8
+answers-raised-with-no-diagnostic-and-the-story-goes-on-a-field-83cacf23
+answers-raised-with-no-diagnostic-and-the-story-goes-on-an-erro-3a55b058
+answers-raised-with-no-diagnostic-and-the-story-goes-on-an-erro-4b3771f1
+ends-the-story-without-the-option-and-reports-the-error
+keeps-what-it-wrote-before-the-error-in-the-story-and-in-the-changed-set
+leaves-a-story-that-has-ended-with-the-ending-it-had
+takes-a-function-and-no-scene
