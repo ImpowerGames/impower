@@ -23,6 +23,7 @@ describe("completions after a floor division are those after `//` (I-4659)", () 
     ["after `\\` in a function", inFunction("return coins \\ @0")],
     ["after `\\` in a line of text", inScene("You have {coins \\ @0} left.")],
     ["after `\\` in a condition", inScene("if coins \\ @0 > 1 then", "  Many.", "end")],
+    ["after a loop's bound where `\\=` stands for its `=`", inFunction("for i \\= 1, @0 do", "end")],
     ["after `\\` at the end of the line above", inFunction("return coins \\", "  @0")],
   ])("%s", (_, source) => {
     const labels = labelsIn(source);

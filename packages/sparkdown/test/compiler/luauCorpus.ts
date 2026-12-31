@@ -96,17 +96,9 @@ const FLOW_END_REASON = "the line's last `end` closes the scene or branch around
 const FLOOR_DIVISION_REASON = "`\\` is Sparkdown's own sign for floor division, which Luau writes `//`";
 
 export const UNREPRESENTED_UNITS: UnrepresentedUnit[] = [
-  {
-    input: "sd/compiler/__snapshots__/grammar/display/story-line-look-alikes-1641.sd:35",
-    reason: "the text after the loop's `until` condition is a line of story, which the unit's lines hold as written",
-  },
   { input: "sd/compiler/__snapshots__/grammar/luau-reassignment/story-line-endings-1641.sd:5", reason: DIVERT_REASON },
   { input: "sd/compiler/__snapshots__/grammar/luau-reassignment/story-line-endings-1641.sd:6", reason: DIVERT_REASON },
   { input: "sd/compiler/__snapshots__/grammar/luau-reassignment/story-line-endings-1641.sd:7", reason: DIVERT_REASON },
-  {
-    input: "sd/compiler/__snapshots__/grammar/boundary/inline-content-after-end.sd:3",
-    reason: "the text after the loop's `end` is a line of story, which the unit's lines hold as written",
-  },
   { input: "sd/compiler/__snapshots__/grammar/flow/scene-end-after-code-on-its-line.sd:2", reason: FLOW_END_REASON },
   { input: "sd/compiler/__snapshots__/grammar/flow/scene-end-after-code-on-its-line.sd:5", reason: FLOW_END_REASON },
   {
