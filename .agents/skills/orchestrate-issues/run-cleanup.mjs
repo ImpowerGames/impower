@@ -5,8 +5,9 @@ import { ticketOfFolder, writerJobRootOf } from "../../scripts/writer-job-root.m
 import { remove as removeFilerTree } from "../../scripts/filer-worktree.mjs";
 import { behindLink, checkoutSpellings, cleanTicketLeftovers, filerJobRootOf, formatBytes, jobRootOf, linkGuard, liveDeps, lockOptions, main as cleanWorktrees, parseWorktreeList, removeJobDir, runPointers, usersOf } from "../clean-worktrees/clean-worktrees.mjs";
 import { emptyRecordFolder, within } from "../clean-worktrees/record-folder.mjs";
+import { pullsOf, sessionsOf } from "../clean-worktrees/run-identity.mjs";
 import { checkoutDir } from "../drive-web-editor/session-dir.mjs";
-import { artifactParentsOf, cleanArtifacts, readRecord, sessionOf, unreportedOutcome, updateRecord } from "./issue-run.mjs";
+import { artifactParentsOf, cleanArtifacts, readRecord, unreportedOutcome, updateRecord } from "./issue-run.mjs";
 import { samePath } from "./watch-liveness.mjs";
 
 const THIS_COMMAND = /integration\.mjs["']?\s+["']?(?:retire|close-issue)\b/;
@@ -54,11 +55,6 @@ function holdersOf(ticket, host) {
   return [...seen.values()];
 }
 
-function sessionsOf(record) {
-  const owners = Object.values(record.tickets ?? {}).flatMap((t) => [t.owner, ...(t.history ?? []).map((h) => h.owner)]);
-  return new Set([record.coordinator?.session, ...(record.previousCoordinators ?? []).map((c) => c?.session), ...owners.map((o) => sessionOf(o)), ...owners.map((o) => (["session", "task"].includes(o?.handle?.kind) ? o.handle.id : null))].filter((s) => typeof s === "string" && s));
-}
-
 const numbersOf = (record, snapshot) => new Set([record.issue, ...Object.keys(record.tickets ?? {}), ...Object.keys(record.filed ?? {}), ...(snapshot.tickets ?? []).map((t) => t.number)].map(Number));
 
 export function runLeftovers({ file, record, snapshot, mainRoot, deps, sessions = sessionsOf(record), host = os.hostname() }) {
@@ -99,7 +95,7 @@ export function runLeftovers({ file, record, snapshot, mainRoot, deps, sessions 
       if (!samePath(w.path, mainRoot) && !trees.some((t) => samePath(t.worktree, w.path)) && there(w.path, deps)) add({ ticket: number, kind: "worktree", path: path.resolve(w.path), foreign: true, reason: "the run's record does not name it, so another session may have made it" });
     }
     const headOf = (pr) => seen?.prs?.find((p) => p.number === pr)?.branch;
-    const pulls = new Set([...(seen?.prs ?? []).map((p) => p.number), ...(ticket.results ?? []).map((r) => Number(r.report?.pr)), ...(record.operations ?? []).filter((o) => o.kind === "merge" && o.ticket === number).map((o) => o.pr)].filter((pr) => Number.isSafeInteger(pr) && pr > 0));
+    const pulls = new Set([...(seen?.prs ?? []).map((p) => p.number), ...pullsOf(record, number)].filter((pr) => Number.isSafeInteger(pr) && pr > 0));
     for (const pr of pulls) {
       const dir = path.join(jobRootOf(mainRoot), `pr-${pr}`);
       const tree = headOf(pr) ? local.find((t) => t.branch === headOf(pr)) : local[0];

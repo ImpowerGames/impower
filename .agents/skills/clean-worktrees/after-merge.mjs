@@ -311,10 +311,18 @@ async function runAttempt(record, dir, script) {
   return result;
 }
 
-async function sweepLeftovers({ mainRoot }, dir, script) {
+async function sweepLeftovers({ mainRoot }, script) {
   const { status, out, err } = await runScript([path.join(path.dirname(script), "clean-worktrees.mjs"), "--apply", "--root", mainRoot, "--leftovers"], mainRoot);
-  for (const line of out.split(/\r?\n/).filter(Boolean)) logLine(dir, line);
-  if (status !== 0) logLine(dir, `what finished sessions left was not all removed (exit ${status}): ${errorLine(err)}`);
+  if (status !== 0) throw new Error(`exit ${status}: ${err.trim() ? errorLine(err) : out.trim().split(/\r?\n/).at(-1)}`);
+}
+
+function logSweepFailure({ mainRoot, pr }, dir, why) {
+  const failed = `what finished sessions left was not all removed after pull request #${pr} merged (${why})`;
+  try {
+    fs.appendFileSync(path.join(mainRoot, ".git", LOG_NAME), `${JSON.stringify({ at: new Date().toISOString(), failed })}\n`);
+  } catch {
+    logLine(dir, failed);
+  }
 }
 
 export async function watch(dir, lock, { script = SELF, pull = readPull, tryCleanup = runAttempt, sweep = sweepLeftovers, now = Date.now } = {}) {
@@ -336,9 +344,9 @@ export async function watch(dir, lock, { script = SELF, pull = readPull, tryClea
       const { reason } = await tryCleanup(record, dir, script);
       if (!reason) {
         try {
-          await sweep(record, dir, script);
+          await sweep(record, script);
         } catch (err) {
-          logLine(dir, `what finished sessions left could not be removed (${firstLine(err.message)})`);
+          logSweepFailure(record, dir, firstLine(err.message));
         }
         removeRecordDir(mainRoot, dir);
         return "done";

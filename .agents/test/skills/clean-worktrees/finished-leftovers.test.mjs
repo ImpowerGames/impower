@@ -52,7 +52,7 @@ const holding = (dir, days, content) => {
   return dir;
 };
 
-const closed = new Set([7, 12, 50, 101, 103]);
+const closed = new Set([7, 12, 50, 101, 103, 104, 105]);
 const gh = (args) => {
   const number = Number(/\/issues\/(\d+)$/.exec(args[1])?.[1]);
   if (!number) return { status: 0, out: "", err: "" };
@@ -138,16 +138,20 @@ try {
     "unrecognised folder": holding(path.join(scratch, "compare-main"), 3),
     "entry of .tmp no rule covers": holding(path.join(repo, ".tmp", "somebody"), 3),
   };
-  const runRecord = write(path.join(base, "run-50", "run.json"), { version: 2, issue: 50, coordinator: { session: "local_run" }, tickets: { 12: { owner: null, pending: null, history: [{ owner: { sessionId: "run-writer" } }] } } });
+  const runRecord = write(path.join(base, "run-50", "run.json"), { version: 2, issue: 50, coordinator: { session: "local_run" }, tickets: { 12: { owner: { handle: { kind: "process", pid: null, launchDir: path.join(ticket(12), "launch-12-abcdef") } }, pending: null, history: [{ owner: { sessionId: "run-writer" } }], results: [{ report: { pr: 104 } }] } }, operations: [{ kind: "merge", ticket: 12, pr: 105 }] });
   write(path.join(repo, ".git", "orchestrate-issues", pointerName("acme/widget", 50)), { record: runRecord, coordinator: "local_run" });
   const runWriter = writerIn(ticket(12), 12);
-  const runLaunch = holding(path.join(ticket(12), "launch-12-abcdef"));
+  const streamed = "77777777-7777-4777-8777-777777777777";
+  const runLaunch = path.dirname(write(path.join(ticket(12), "launch-12-abcdef", "out.jsonl"), `${JSON.stringify({ type: "system", subtype: "init", session_id: streamed })}\n`));
   const runNotes = write(path.join(ticket(12), "filer-12-body.md"));
   const needed = [
     [runWriter, `#12 belongs to the active run of #50`],
     [runLaunch, `#12 belongs to the active run of #50`],
     [ticket(12), `#12 belongs to the active run of #50`],
     [reviewJob("pr-103", 1, 12), `#12 belongs to the active run of #50`],
+    [holding(path.join(jobRootOf(repo), "pr-104")), "#12 belongs to the active run of #50"],
+    [reviewJob("pr-105", 1, 105), "#12 belongs to the active run of #50"],
+    [filerJob("88888888-8888-4888-8888-888888888888", { owner: streamed, state: "removed" }), `its session ${streamed} works for the active run of #50`],
     [filerJob("55555555-5555-4555-8555-555555555555", { owner: "local_run", state: "removed" }), "its session local_run works for the active run of #50"],
     [filerJob("66666666-6666-4666-8666-666666666666", { owner: "run-writer", state: "removed" }), "its session run-writer works for the active run of #50"],
     [driverOf(tree("repro/filer-running"), { pid: RUNNING }), `names pid ${RUNNING}, still running`],

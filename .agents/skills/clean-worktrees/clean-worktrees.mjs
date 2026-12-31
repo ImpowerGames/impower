@@ -15,6 +15,7 @@ import { machineSlotRoot, processIdentity } from "../../../scripts/reviewer-slot
 import { machineRoot, recoveredAgeMs, recoveredName } from "../../../scripts/test-suite-process.mjs";
 import { removeTreeEntries } from "../../scripts/link-safe-removal.mjs";
 import { RECORD_VERSION, acquire, emptyRecordFolder, launchDirOf, lockState, pointerName, recordFolderProblem } from "./record-folder.mjs";
+import { pullsOf, sessionsOf } from "./run-identity.mjs";
 import { cleanLauncherLeftovers } from "./launcher-leftovers.mjs";
 import { showRecords } from "./after-merge-records.mjs";
 import { lockApply, runningApply } from "./apply-lock.mjs";
@@ -2508,7 +2509,7 @@ function finishClassifyJob(m, test, github, dir, deps, ctx) {
   }
   if (unreadableStart.size) keep.push(`its journal records ${n(unreadableStart.size, "process", "processes")} whose pid is now held by a process whose start time cannot be read, so whether it is the recorded one is unknown (pid ${[...unreadableStart].join(", ")})`);
   if (live.size) keep.push(`its journal records ${n(live.size, "process", "processes")} still running (pid ${[...live].join(", ")})`);
-  const held = m ? runHold({ tickets: [...threads] }, ctx, deps) : null;
+  const held = m ? runHold({ tickets: [...threads], pull: Number(m[1]) }, ctx, deps) : null;
   if (held) keep.push(held);
   const using = useReason(dir, deps, ctx);
   if (using) keep.push(using);
@@ -3519,12 +3520,7 @@ export function runPointers(ctx, deps) {
   return { records, unreadable };
 }
 
-function runSessions(run, named) {
-  const owners = Object.values(run.tickets ?? {}).flatMap((t) => [t?.owner, ...(t?.history ?? []).map((h) => h.owner)]);
-  return new Set([named.coordinator, run.coordinator?.session, ...(run.previousCoordinators ?? []).map((c) => c?.session), ...owners.flatMap((o) => [o?.sessionId, o?.handle?.id])]);
-}
-
-function runHold({ tickets = [], session = null }, ctx, deps) {
+function runHold({ tickets = [], pull = null, session = null }, ctx, deps) {
   if (!ctx.sparesRuns) return null;
   const { records, unreadable } = runPointers(ctx, deps);
   if (unreadable.length) return `the coordinator pointer ${unreadable[0].pointer} could not be read (${unreadable[0].why}), so whether its run still needs this cannot be told`;
@@ -3537,9 +3533,9 @@ function runHold({ tickets = [], session = null }, ctx, deps) {
       if (err?.code === "ENOENT") continue;
       return `the run record ${named.record} could not be read (${errorText(err)}), so whether its run still needs this cannot be told`;
     }
-    const ticket = tickets.find((number) => number === run.issue || run.tickets?.[number]);
+    const ticket = tickets.find((number) => number === run.issue || run.tickets?.[number]) ?? Object.keys(run.tickets ?? {}).find((number) => pullsOf(run, Number(number)).includes(pull));
     if (ticket) return `#${ticket} belongs to the active run of #${run.issue}, which cleans up after itself`;
-    if (session && runSessions(run, named).has(session)) return `its session ${session} works for the active run of #${run.issue}, which cleans up after itself`;
+    if (session && sessionsOf(run).add(named.coordinator).has(session)) return `its session ${session} works for the active run of #${run.issue}, which cleans up after itself`;
   }
   return null;
 }

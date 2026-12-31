@@ -2303,6 +2303,7 @@ const brokenCopy = async (label, cuts) => {
   text = text.replace('"../../scripts/link-safe-removal.mjs"', () => JSON.stringify(pathToFileURL(path.join(here, "..", "..", "scripts", "link-safe-removal.mjs")).href));
   text = text.replace('"./launcher-leftovers.mjs"', () => JSON.stringify(pathToFileURL(path.join(here, "launcher-leftovers.mjs")).href));
   text = text.replace('"./record-folder.mjs"', () => JSON.stringify(pathToFileURL(path.join(here, "record-folder.mjs")).href));
+  text = text.replace('"./run-identity.mjs"', () => JSON.stringify(pathToFileURL(path.join(here, "run-identity.mjs")).href));
   text = text.replace('"./run-limit.mjs"', () => JSON.stringify(pathToFileURL(path.join(here, "run-limit.mjs")).href));
   text = text.replace('"./killed-removal.mjs"', () => JSON.stringify(pathToFileURL(path.join(here, "killed-removal.mjs")).href));
   for (const [needle, replacement] of cuts) {

@@ -34,7 +34,7 @@ Object.assign(process.env, fakeGithub(github));
 
 const { attempt, LIMITS, resume, start, watch } = await import("../../../skills/clean-worktrees/after-merge.mjs");
 const { dropDead, holderOf, identityOf, lockRow, readRecord, recordDir, recordsRoot, removeRecordDir, takeLock, takeOver, writeRecord } = await import("../../../skills/clean-worktrees/after-merge-records.mjs");
-const { jobRootOf, liveDeps, main } = await import("../../../skills/clean-worktrees/clean-worktrees.mjs");
+const { LOG_NAME, jobRootOf, liveDeps, main } = await import("../../../skills/clean-worktrees/clean-worktrees.mjs");
 const { isOnlyOwner, parseConnections, stopSessionServers } = await import("../../../skills/clean-worktrees/session-servers.mjs");
 const { checkoutDir, recordCheckoutOwner, sessionDir } = await import("../../../skills/drive-web-editor/session-dir.mjs");
 const { processStartedMs } = await import("../../../../scripts/process-table.mjs");
@@ -243,12 +243,14 @@ try {
     const lock = takeLock(dir, "wait");
     writeRecord(dir, { pr: 32, mainRoot: scratch, startedAt: new Date().toISOString(), limits: LIMITS, note: null, ended: null });
     let swept = 0;
+    fs.mkdirSync(path.join(scratch, ".git"), { recursive: true });
     try {
       assert.equal(await watch(dir, lock, { pull: () => ({ state: "merged" }), tryCleanup: async () => ({ reason: null }), sweep: async () => { swept++; throw new Error("held"); } }), "done");
     } finally {
       lock.release();
     }
     assert.deepEqual([swept, fs.existsSync(path.join(dir, "record.json"))], [1, false]);
+    assert.match(JSON.parse(fs.readFileSync(path.join(scratch, ".git", LOG_NAME), "utf8").trim().split("\n").at(-1)).failed, /after pull request #32 merged \(held\)/);
   });
 
   check("a pull request closed without merging keeps everything, and its record says why until the files are gone", async () => {

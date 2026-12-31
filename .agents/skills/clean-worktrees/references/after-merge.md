@@ -23,7 +23,7 @@ The program looks at the pull request every 5 minutes. What it finds decides wha
 
 Before the removal it stops, through the driver's `down`, a server the worktree's own driver state records, when the record's `owners` name only the session that started the program and no browser or other program is connected. A server that names a person, another session, an owner that cannot be checked or no port keeps the worktree, with that reason.
 
-Once nothing of the ticket stays, and before its record goes, the program runs [`--apply --leftovers`](classification.md#what-finished-sessions-left) once, which removes what finished sessions left, such as the job directories of the session's filing runs. A refusal or failure there ends in the log and holds nothing up.
+Once nothing of the ticket stays, and before its record goes, the program runs [`--apply --leftovers`](classification.md#what-finished-sessions-left) once, which removes what finished sessions left, such as the job directories of the session's filing runs. A refusal or failure there is written to the main checkout's `.git/clean-worktrees.log` and holds nothing up.
 
 After a merge it also checks once for what [killed review launchers](locations.md#killed-review-launchers) left, whether or not the worktree could go.
 
