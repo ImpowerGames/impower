@@ -28,7 +28,7 @@ afterEach(() => {
 const messagesIn = (message: any): any[] =>
   message?.method === "ui/batch" ? message.params.messages.flatMap(messagesIn) : [message];
 
-async function replay(text: string, at: string) {
+async function replay(text: string, at: string, presses = 1) {
   const line = text.split("\n").findIndex((l) => l.trim().startsWith(at));
   const h = await createPlayerHarness({
     files: [{ uri: MAIN_URI, text }],
@@ -39,9 +39,12 @@ async function replay(text: string, at: string) {
   await h.compile();
   await h.select(line);
   await settle(40);
-  const heard = h.toPage.length;
-  expect(await h.controller.playBeat()).toBe(true);
-  await settle(40);
+  let heard = 0;
+  for (let press = 0; press < presses; press++) {
+    heard = h.toPage.length;
+    expect(await h.controller.playBeat()).toBe(true);
+    await settle(40);
+  }
   return h.toPage
     .slice(heard)
     .flatMap(messagesIn)
@@ -64,6 +67,16 @@ describe("Replay beat of the line on screen starts from the pictures the beat be
     expect(await replay(HIDE, at)).toEqual([
       { instant: true, writes: ["show hero"] },
       { instant: false, writes: ["hide"] },
+    ]);
+  });
+
+  it.each([
+    ["show", SHOW, "[[show portrait hero", "show villain", "show hero"],
+    ["hide", HIDE, "[[hide portrait", "show hero", "hide"],
+  ])("a %s replayed again while it plays starts from them again", async (_, text, at, before, played) => {
+    expect((await replay(text, at, 2)).slice(-2)).toEqual([
+      { instant: true, writes: [before] },
+      { instant: false, writes: [played] },
     ]);
   });
 });
