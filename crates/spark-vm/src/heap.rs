@@ -24,6 +24,7 @@
 //! Nothing a script or a caller can tell depends on when a collection ran. A table keeps the string of a cleared key for as long as the key keeps its place, so the same bytes spelled again are the same key. A table that the write summary or the changed set is still to list is kept until the list is taken. And a table keeps the keys of the fields the host wrote in it.
 
 mod arena;
+mod buffer;
 mod changes;
 mod collect;
 mod copy;
@@ -44,7 +45,9 @@ use crate::story_part::StoryPart;
 use crate::value::Value;
 
 pub(crate) use arena::{Arena, Key};
+pub(crate) use buffer::{joined, readable, room_for};
 
+pub use buffer::{Buffer, LONGEST_STRING, NoMemory};
 pub use changes::{Dirty, Tracking, Written};
 pub use collect::{Marker, Trace};
 pub use objects::{Closure, NativeIterator, Userdata};
@@ -187,11 +190,22 @@ impl Heap {
         Self::default()
     }
 
-    /// The id of the string with the bytes `bytes`, which the heap holds from now on.
+    /// The id of the string with the bytes `bytes`, which the heap holds from now on. It is for the names and the texts of a program and of a library, whose length no script decides: a machine with no memory for one ends the process. [`Heap::try_intern`] takes a string a script made.
     pub fn intern(&mut self, bytes: &[u8]) -> StringId {
         let interned = self.strings.intern(bytes);
         self.owe(interned.grown);
         StringId(interned.key)
+    }
+
+    /// The id of the string with the bytes `bytes`, which the heap holds from now on, however long a script made it.
+    ///
+    /// # Errors
+    ///
+    /// [`NoMemory`] when the string is longer than [`LONGEST_STRING`], or the machine has no memory for it. The heap is then as it was.
+    pub fn try_intern(&mut self, bytes: &[u8]) -> Result<StringId, NoMemory> {
+        let interned = self.strings.try_intern(bytes)?;
+        self.owe(interned.grown);
+        Ok(StringId(interned.key))
     }
 
     /// The id of the string with the bytes `bytes`, or `None` when the heap holds no such string.
@@ -204,6 +218,18 @@ impl Heap {
     #[must_use]
     pub fn string(&self, string: StringId) -> Option<&[u8]> {
         self.strings.get(string.0)
+    }
+
+    /// Makes story text of `parts`, which a script put together.
+    ///
+    /// # Errors
+    ///
+    /// [`NoMemory`] when the parts hold more than [`LONGEST_STRING`] bytes together.
+    pub(crate) fn try_new_text(&mut self, parts: Vec<StoryPart>) -> Result<TextId, NoMemory> {
+        if text_bytes(&parts) > LONGEST_STRING {
+            return Err(NoMemory);
+        }
+        Ok(self.new_text(parts))
     }
 
     /// Makes story text of `parts`.
@@ -349,9 +375,9 @@ fn text_bytes(parts: &[StoryPart]) -> usize {
             StoryPart::Text { text } | StoryPart::Raw { text } => text.len(),
             StoryPart::Tag { .. } | StoryPart::Directive { .. } => 0,
         };
-        size_of::<StoryPart>() + text
+        size_of::<StoryPart>().saturating_add(text)
     });
-    SLOT_BYTES + held.sum::<usize>()
+    held.fold(SLOT_BYTES, usize::saturating_add)
 }
 
 /// How many bytes a closure holds.

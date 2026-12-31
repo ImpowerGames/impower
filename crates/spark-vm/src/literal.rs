@@ -91,7 +91,7 @@ impl Heap {
 
     /// Builds the value that `literal` writes, and gives it.
     ///
-    /// Nil, a boolean, a number and a string become themselves. A table becomes a new table with its entries written in order, where an entry without a key takes the next whole-number key from 1 and a later entry replaces what an earlier one put under its key. An entry whose value is nil clears what an earlier entry put under its key, as it does in a table constructor of Luau's, and otherwise makes no entry. Neither does one whose key is nil or NaN, since no table holds such a key. A table with the one key `$parts` that holds the parts of story text becomes that story text. A table nested deeper than 64 tables makes no entry, and is nil on its own.
+    /// Nil, a boolean, a number and a string become themselves. A table becomes a new table with its entries written in order, where an entry without a key takes the next whole-number key from 1 and a later entry replaces what an earlier one put under its key. An entry whose value is nil clears what an earlier entry put under its key, as it does in a table constructor of Luau's, and otherwise makes no entry. Neither does one whose key is nil or NaN, since no table holds such a key. A table with the one key `$parts` that holds the parts of story text becomes that story text. A table nested deeper than 64 tables makes no entry, and is nil on its own, and neither does a string there is no memory for.
     ///
     /// ```
     /// use spark_vm::heap::Heap;
@@ -198,13 +198,13 @@ impl Heap {
         read
     }
 
-    /// The value `literal` writes, where `depth` more tables may nest, or `None` for a table nested deeper.
+    /// The value `literal` writes, where `depth` more tables may nest, or `None` for a table nested deeper and for a string there is no memory for.
     fn write(&mut self, literal: &Literal, depth: usize) -> Option<Value> {
         let table = match literal {
             Literal::Nil => return Some(Value::Nil),
             Literal::Bool(boolean) => return Some(Value::Bool(*boolean)),
             Literal::Number(number) => return Some(Value::Number(*number)),
-            Literal::String(bytes) => return Some(Value::String(self.intern(bytes))),
+            Literal::String(bytes) => return self.try_intern(bytes).ok().map(Value::String),
             Literal::Table(table) => table,
         };
         if let Some(parts) = parts_of(table) {
@@ -321,7 +321,7 @@ fn parts_of(table: &LiteralTable) -> Option<Vec<StoryPart>> {
     let mut parts = Vec::with_capacity(written.entries.len());
     for entry in &written.entries {
         let plain = plain_of_literal(&entry.value, PART_DEPTH).filter(|_| entry.key.is_none());
-        append_part(&mut parts, &StoryPart::read(&plain?)?);
+        append_part(&mut parts, &StoryPart::read(&plain?)?).ok()?;
     }
     Some(parts)
 }
