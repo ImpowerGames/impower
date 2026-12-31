@@ -263,6 +263,14 @@ export class PresenceTimeline {
     return this._presence.waits(element);
   }
 
+  fadesFirst(element: Element): boolean {
+    return this._presence.waits(element) && Boolean(this._presence.get(element)?.leave);
+  }
+
+  leavesUndrawn(element: Element): boolean {
+    return Boolean(this._presence.get(element)?.leave?.draws);
+  }
+
   aboutToLeave(element: Element): boolean {
     return this._leaving.has(element);
   }
@@ -345,6 +353,9 @@ export class PresenceTimeline {
     this._leaving.delete(element);
     this._styleBends.askSoon();
     const outgoing = pending ?? this._presence.get(element)?.leave;
+    if (outgoing) {
+      this.leavesForGood(outgoing);
+    }
     if (outgoing && (outgoing.kind !== kind || (pending && kind === "text"))) {
       outgoing.hide(true);
     }
@@ -359,11 +370,16 @@ export class PresenceTimeline {
     return !shown && moving && (Boolean(outgoing) || this.styled("show", [element]) || (turns && this.styled("hide", [element])));
   }
 
-  leaves(element: Element, kind: ContentKind, hide: LeaveHide): boolean {
+  leaves(element: Element, kind: ContentKind, hide: LeaveHide, draws = false): boolean {
     this._exits.settle(element);
     const departing =
       this._leaving.get(element) ?? this._presence.get(element)?.leave;
     if (this.moving() && departing) {
+      if (departing.shownLater) {
+        this.leavesForGood(departing);
+        this._presence.dropLater(element);
+        this._port.updateElement(element, { attributes: { [PRESENCE_ATTRIBUTE]: "hide" } });
+      }
       if (this.contentsOf(element).delete(kind) && departing.kind !== kind) {
         const first = departing.hide;
         departing.hide = (keepShown) => {
@@ -382,7 +398,7 @@ export class PresenceTimeline {
       return false;
     }
     const turn = moves ? this._swaps.leave(element, true) : undefined;
-    this._leaving.set(element, { kind, hide, moves, ...(turn ? { turn, stays: true } : {}) });
+    this._leaving.set(element, { kind, hide, moves, ...(draws ? { draws } : {}), ...(turn ? { turn, stays: true } : {}) });
     if (!this._leavingScheduled) {
       this._leavingScheduled = true;
       queueMicrotask(() => this.startLeaving());
@@ -413,6 +429,9 @@ export class PresenceTimeline {
     turns = false,
   ): Record<string, string | null> {
     this._leaving.delete(element);
+    if (later === "wait" && this.waitsBehindLeave(element)) {
+      return {};
+    }
     this._exits.settle(element);
     this._styleBends.askSoon();
     if (arrives) {
@@ -420,6 +439,7 @@ export class PresenceTimeline {
       this._presence.delete(element);
       if (leave) {
         this._returning.add(element);
+        this.leavesForGood(leave);
         leave.hide(true);
         this.catchUpWithin(element);
         return {};
@@ -434,11 +454,38 @@ export class PresenceTimeline {
       this.arrivesInGroup([element]);
       return this._presence.wait(element);
     }
+    if (!later && this.fadesFirst(element)) {
+      return {};
+    }
     if (this._presence.get(element)?.presence === "hide" || (later && this._presence.hasLater(element))) {
       this._presence.delete(element);
       return { [PRESENCE_ATTRIBUTE]: null };
     }
     return {};
+  }
+
+  protected waitsBehindLeave(element: Element): boolean {
+    const leave = this._presence.get(element)?.leave;
+    if (!leave && !this._exits.fades(element)) {
+      return false;
+    }
+    if (leave && !leave.shownLater) {
+      const { kind, hide } = leave;
+      leave.shownLater = hide;
+      leave.hide = () => {
+        if (kind === "text") {
+          hide(true);
+        }
+      };
+    }
+    this._styleBends.askSoon();
+    this._presence.waitBehind(element);
+    return true;
+  }
+
+  protected leavesForGood(leave: Leave): void {
+    leave.hide = leave.shownLater ?? leave.hide;
+    delete leave.shownLater;
   }
 
   settleMark(element: Element, fading = false): Record<string, string | null> {

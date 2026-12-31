@@ -29,7 +29,7 @@ export interface SentPicturesPort {
   wordsTime(time: number | undefined): number | undefined;
   record(target: string): readonly ImageState[];
   dropLeft(target: string, from: number): (string | number)[];
-  redraw(target: string, sequence: ImageInstruction[] | null, kept: Keeps): void;
+  redraw(target: string, sequence: ImageInstruction[] | null, kept: Keeps, last: ImageInstruction | undefined): void;
 }
 
 const dueAt = ({ event, written, params }: SentEvent): number => (params.time ?? written) + (event.after ?? 0) * 1000;
@@ -91,8 +91,13 @@ export class SentPictures {
       return left.length > 0;
     }
     const visible = this.visibleAt(target, from);
-    this._port.redraw(target, visible ? [this.standing(visible)] : null, kept);
+    const last = lastPicture(this.recordedAt(target, from));
+    this._port.redraw(target, visible ? [this.standing(visible)] : null, kept, last && this.standing(last));
     return true;
+  }
+
+  noteUndrawn(target: string): void {
+    this._undrawn.add(target);
   }
 
   withUndrawn(target: string, sequence: ImageInstruction[], time: number | undefined, kept: Keeps): ImageInstruction[] {
@@ -126,13 +131,15 @@ export class SentPictures {
     return [...sequence.slice(0, at), drawn, ...sequence.slice(at)];
   }
 
-  protected visibleAt(target: string, from: number): ImageState | undefined {
+  protected recordedAt(target: string, from: number): readonly ImageState[] {
     const sent = this._sent.get(target);
-    return shownPicture(
-      sent
-        ? recordPictures(structuredClone(sent.before), sent.events.filter((e) => dueAt(e) <= from).map(({ event }) => event))
-        : this._port.record(target),
-    );
+    return sent
+      ? recordPictures(structuredClone(sent.before), sent.events.filter((e) => dueAt(e) <= from).map(({ event }) => event))
+      : this._port.record(target);
+  }
+
+  protected visibleAt(target: string, from: number): ImageState | undefined {
+    return shownPicture(this.recordedAt(target, from));
   }
 
   protected standing({ with: played, ...picture }: ImageState): ImageState {

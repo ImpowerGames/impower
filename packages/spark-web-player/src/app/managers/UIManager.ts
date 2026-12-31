@@ -844,7 +844,7 @@ export default class UIManager extends Manager {
     answer: (request, starts) => this.app.answer(request, Promise.resolve(StartWordsMessage.type.result(starts))),
   });
 
-  protected _presence = new PresencePlayer(this._hold, (element) => this.elementAppeared(element), this._styleBends, () => this.morphs?.bending() ?? []);
+  protected _presence: PresencePlayer = new PresencePlayer(this._hold, (element) => this.elementAppeared(element), this._styleBends, () => this.morphs?.bending() ?? [], (element) => this._presenceRequests.turnsFrom(element));
 
   protected _heldAt?: number;
 
@@ -4773,7 +4773,7 @@ export default class UIManager extends Manager {
       this._staleIds.delete(params.element);
       const element = this.getElement(params.element);
       if (element) {
-        const deferred = this.deferredPresence(element, params.attributes);
+        const deferred = this.deferredPresence(element, params.attributes) || this._presenceRequests.staysLeaving(element, params.attributes);
         if (
           params.attributes &&
           PRESENCE_ATTRIBUTE in params.attributes &&

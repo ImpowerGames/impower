@@ -104,6 +104,7 @@ export default class PresencePlayer {
     protected appeared: (element: HTMLElement) => void = () => {},
     protected turns?: PresenceTurns,
     protected bending: () => readonly Element[] = () => [],
+    protected turnsFrom: (element: HTMLElement) => LeavingLook | undefined = () => undefined,
   ) {}
 
   protected animations(element: Element): Animation[] {
@@ -138,6 +139,11 @@ export default class PresencePlayer {
     }
     const mark = element.getAttribute(PRESENCE_ATTRIBUTE);
     const faded = returns ? this.fadedTo(element) : undefined;
+    if (returns && mark === PRESENCE_WAITING) {
+      this.dropArrivals(element);
+      this.markInitial(element);
+      return this.play(element, presence);
+    }
     if (presence === "show" && mark !== "initial" && !(returns && (mark === "hide" || faded !== undefined))) {
       return;
     }
@@ -250,7 +256,24 @@ export default class PresencePlayer {
     }
   }
 
-  arrival(element: HTMLElement, id: number | undefined, hidden: boolean): (() => Promise<void>) | undefined {
+  awaits(element: Element): boolean {
+    return this._arrivals.has(element);
+  }
+
+  waitUnseen(element: Element): void {
+    const settle = this.enterInitial([element]);
+    element.setAttribute(PRESENCE_ATTRIBUTE, PRESENCE_WAITING);
+    settle();
+    this._before.delete(element);
+  }
+
+  protected markInitial(element: Element): void {
+    const settle = this.enterInitial([element]);
+    element.setAttribute(PRESENCE_ATTRIBUTE, "initial");
+    settle();
+  }
+
+  arrival(element: HTMLElement, id: number | undefined, hidden: boolean): ((faded?: string) => Promise<void>) | undefined {
     const arrivals = this._arrivals.get(element);
     const arrival = id == null ? undefined : arrivals?.get(id);
     if (!arrival) {
@@ -260,15 +283,21 @@ export default class PresencePlayer {
     if (arrivals!.size === 0) {
       this._arrivals.delete(element);
     }
-    if (!hidden && element.getAttribute(PRESENCE_ATTRIBUTE) !== PRESENCE_WAITING) {
+    const mark = element.getAttribute(PRESENCE_ATTRIBUTE);
+    if (!hidden && mark !== PRESENCE_WAITING && mark !== "hide") {
       arrival.start(false);
       return undefined;
     }
-    return () => {
-      const settle = this.enterInitial([element]);
-      element.setAttribute(PRESENCE_ATTRIBUTE, "initial");
-      settle();
-      const played: Promise<void> = this.play(element, "show", false, id).then(() => void this._arriving.delete(played));
+    return (faded) => {
+      const turns = mark === "hide" || faded !== undefined;
+      const from = turns ? this.turnsFrom(element) : undefined;
+      if (faded !== undefined) {
+        this.noteFaded(element, faded);
+      }
+      if (!turns) {
+        this.markInitial(element);
+      }
+      const played: Promise<void> = this.play(element, "show", turns, id, from).then(() => void this._arriving.delete(played));
       this._arriving.add(played);
       this._begun.set(element, (this._begun.get(element) ?? new Map<number, Promise<void>>()).set(id!, played));
       arrival.start(true);

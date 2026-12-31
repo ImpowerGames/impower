@@ -18,7 +18,7 @@ import type { ElementTree } from "../tree/ElementTree";
 import type { ImageState } from "../types/ImageState";
 import { EmptiedPictures } from "../utils/EmptiedPictures";
 import { keyframeScale } from "../utils/keyframeScale";
-import { LaterArrivals } from "../utils/laterArrivals";
+import { LaterArrivals, showsLater } from "../utils/laterArrivals";
 import { pictureLineAnimations, pictureWriteLength, type AnimationContext } from "../utils/lineAnimations";
 import type { LiveClears } from "../utils/liveClears";
 import { recordPictures, shownPicture } from "../utils/pictureRecords";
@@ -54,7 +54,9 @@ export interface ImageParts {
     | "dropExits"
     | "endExit"
     | "exiting"
+    | "fadesFirst"
     | "fadesOut"
+    | "leavesUndrawn"
     | "leaves"
     | "moving"
     | "presenceMark"
@@ -129,11 +131,15 @@ export class ImageChannel {
     wordsTime: (time) => this._parts.motions.wordsTime(time),
     record: (target) => ownEntry(this._state.image, target) ?? [],
     dropLeft: (target, from) => this._parts.composer.dropLeftPictures(target, from),
-    redraw: (target, sequence, kept) =>
+    redraw: (target, sequence, kept, last) => {
+      const elements = this.pictureElements(target).filter((el) => !kept(el));
+      const fading = last ? elements.filter((el) => this._parts.timeline.fadesFirst(el)) : [];
+      fading.forEach((el) => this.redrawFading(target, el, last!));
       void this.applyChanges(target, sequence, true, {
-        elements: this.pictureElements(target).filter((el) => !kept(el)),
+        elements: elements.filter((el) => !fading.includes(el)),
         revealLayer: false,
-      }),
+      });
+    },
   });
 
   protected _clearedPictures?: Record<string, ImageState[]>;
@@ -601,6 +607,7 @@ export class ImageChannel {
         (!sequence || hides === "plain") &&
         this._parts.timeline.leaves(targetEl, "image", (keepShown) =>
           this.hide(target, targetEl, keepShown, sequence, view),
+          sequence?.some((e) => e.control === "show" && e.assets?.length),
         ),
     );
     for (const targetEl of leaving) {
@@ -637,7 +644,10 @@ export class ImageChannel {
           this._port.noteHidden(targetEl, false);
         }
         const turns = revealLayer && !waits && this._parts.timeline.fadesOut(targetEl);
-        const arrives = this.arrives(targetEl, write, turns) && !waits;
+        const arrives = !waits && this.arrives(targetEl, write, turns);
+        if (waits) {
+          contents.add("image");
+        }
         if (arrives) {
           arriving.push(targetEl);
         }
@@ -788,6 +798,29 @@ export class ImageChannel {
     );
   }
 
+  protected redrawFading(target: string, element: Element, picture: ImageInstruction): void {
+    this._parts.composer.flush();
+    void this._port.emitSettled(
+      WriteImageMessage.type.request({
+        target,
+        instructions: this.resolve([picture], true, undefined, element.name, false),
+        instant: true,
+        elements: [element.id],
+      }),
+    );
+  }
+
+  protected noteUndrawn(target: string, sequence: readonly ImageInstruction[], timed: boolean): void {
+    const show = sequence.find((event) => event.control === "show");
+    if (
+      show &&
+      showsLater(show, timed, this._port.context() as AnimationContext) &&
+      this.pictureElements(target).some((element) => this._parts.timeline.leavesUndrawn(element))
+    ) {
+      this._sent.noteUndrawn(target);
+    }
+  }
+
   async clear(target: string) {
     this._sent.forget(target);
     this.saveState(target, null);
@@ -843,6 +876,9 @@ export class ImageChannel {
       pictureShown(ownEntry(this._state.image, target)) ||
       this._parts.timeline.exiting(target) ||
       sequence.some((e) => e.control === "show" && e.assets?.length);
+    if (!instant && !this.simulating()) {
+      this.noteUndrawn(target, sequence, time != null);
+    }
     const drawn = this._sent.withUndrawn(target, sequence, time, (el) => pinnedViews.has(el));
     const sent = this.track(target, drawn, instant, time);
     this.saveState(target, sequence);
