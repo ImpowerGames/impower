@@ -1,4 +1,4 @@
-layout title {
+replace layout title {
   column #child_gap=16 {
     text "My Game"
     button "Play" @click=start

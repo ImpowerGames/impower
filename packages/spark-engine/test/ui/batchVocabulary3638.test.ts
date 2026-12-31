@@ -12,7 +12,7 @@ define audio.beep {
   src = "https://example.com/beep.wav"
 }
 
-layout main {
+replace layout main {
   talkbox {
     speakerinfo {
       speakername #clear {

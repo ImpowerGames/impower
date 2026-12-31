@@ -20,7 +20,7 @@ ${Array.from({ length: SHADOWS }, (_, i) => `      mask.shadow_${i + 1}`).join("
     image
   }
 }
-layout main {
+replace layout main {
   talkbox {
     content #kind=dialogue #clear {
       text

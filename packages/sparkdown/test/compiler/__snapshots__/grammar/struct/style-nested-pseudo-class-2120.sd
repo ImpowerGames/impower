@@ -1,4 +1,4 @@
-define style.layouts {
+override style.layouts {
   (& >> :where(#data_ui_handler)) {
     (&:where(:not(#data_widget_control))) {
       pointer_events = "auto"
@@ -8,7 +8,7 @@ define style.layouts {
     pointer_events = "none"
   }
 }
-define style.checkbox {
+override style.checkbox {
   (&:where(label)) {
     cursor = "pointer"
   }

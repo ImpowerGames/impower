@@ -26,7 +26,7 @@ const EXPECTED_RULES: Record<TextReason, Rule> = {
 };
 
 const REASON_SOURCE = `
-define config.ui {
+override config.ui {
   layouts_initial = { "textbox" }
 }
 
@@ -177,21 +177,21 @@ const KINDS: Kind[] = [
   {
     kind: "a line's kind",
     element: "content #kind=action",
-    layout: (c) => `define config.ui {\n  layouts_initial = { "textbox" }\n}\n\nreplace layout textbox {\n  talkbox { content #kind=action${c} { text } }\n}\n`,
+    layout: (c) => `override config.ui {\n  layouts_initial = { "textbox" }\n}\n\nreplace layout textbox {\n  talkbox { content #kind=action${c} { text } }\n}\n`,
     names: ["action"],
     slot: "action",
   },
   {
     kind: "an alias",
     element: "note.marked",
-    layout: (c) => `define config.ui {\n  layouts_initial = { "textbox" }\n}\n\nreplace layout textbox {\n  talkbox { note.marked${c} { text } }\n}\n`,
+    layout: (c) => `override config.ui {\n  layouts_initial = { "textbox" }\n}\n\nreplace layout textbox {\n  talkbox { note.marked${c} { text } }\n}\n`,
     names: ["marked", "note"],
     slot: "note marked",
   },
   {
     kind: "a multi-name slot",
     element: "headline.marked",
-    layout: (c) => `define config.ui {\n  layouts_initial = { "textbox" }\n}\n\nreplace layout textbox {\n  talkbox { headline.marked${c} { text } }\n}\n`,
+    layout: (c) => `override config.ui {\n  layouts_initial = { "textbox" }\n}\n\nreplace layout textbox {\n  talkbox { headline.marked${c} { text } }\n}\n`,
     names: ["headline marked", "marked"],
     slot: "headline marked",
   },
@@ -199,7 +199,7 @@ const KINDS: Kind[] = [
     kind: "an element inside a stream",
     element: "content #kind=dialogue",
     layout: (c) =>
-      `define config.ui {\n  layouts_initial = { "textbox" }\n}\n\nreplace layout textbox {\n  talkbox { content #kind=dialogue${c} { text } }\n}\n\nlayout log {\n  stream { template.bubble #kind=dialogue${c} { text } }\n}\n`,
+      `override config.ui {\n  layouts_initial = { "textbox" }\n}\n\nreplace layout textbox {\n  talkbox { content #kind=dialogue${c} { text } }\n}\n\nlayout log {\n  stream { template.bubble #kind=dialogue${c} { text } }\n}\n`,
     names: ["dialogue"],
     slot: "dialogue",
     stream: true,

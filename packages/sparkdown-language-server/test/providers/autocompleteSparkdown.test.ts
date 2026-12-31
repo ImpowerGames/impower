@@ -117,7 +117,7 @@ describe("autocomplete · sparkdown surfaces", () => {
 
     test("identifier completion works in a script that declares a layout", () => {
       const source =
-        'layout main {\n  column {\n    text "hi"\n  }\n}\n\nstore hp = 100\nfunction main()\n  return h@1\nend\n';
+        'replace layout main {\n  column {\n    text "hi"\n  }\n}\n\nstore hp = 100\nfunction main()\n  return h@1\nend\n';
       expect(labelsAt(source, { program })).toContain("hp");
     });
   });

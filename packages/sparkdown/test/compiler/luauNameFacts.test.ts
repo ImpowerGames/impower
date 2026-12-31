@@ -339,8 +339,8 @@ describe("shared AST name facts", () => {
     ["interpolation", "Hi {target()}.\n"],
     ["bare interpolation", "Hi {target}.\n"],
     ["call shorthand", "Hi {{target()}}.\n"],
-    ["Sparkle handler", "layout main {\n button @click=target()\n}\n"],
-    ["Sparkle closure", "layout main {\n button @click={ target() }\n}\n"],
+    ["Sparkle handler", "replace layout main {\n button @click=target()\n}\n"],
+    ["Sparkle closure", "replace layout main {\n button @click={ target() }\n}\n"],
   ])("indexes uses from %s across scripts", (_label, source) => {
     const definition = names(script("function target() end\n"));
     const use = names(script(source));
@@ -378,7 +378,7 @@ describe("shared AST name facts", () => {
   });
 
   test("handler uses stay outside authored functions while nested function values retain their enclosure", () => {
-    const facts = names(script("layout main {\n button @click={ print(outside); local callback = function() print(inside) end }\n}\n"));
+    const facts = names(script("replace layout main {\n button @click={ print(outside); local callback = function() print(inside) end }\n}\n"));
     expect(facts.references.find((r: any) => r.name === "outside").enclosingFunction).toBeUndefined(); // not a node name
     expect(facts.references.find((r: any) => r.name === "inside").enclosingFunction).toBeDefined(); // not a node name
   });

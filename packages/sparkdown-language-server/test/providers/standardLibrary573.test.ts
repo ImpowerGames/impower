@@ -227,9 +227,9 @@ describe("a value of a style, animation or morph (I-573)", () => {
   const offered = (source: string) => labelsAt(source, { config, program });
 
   test.each([
-    ["an animation", (value: string) => `define animation.spin {\n  timing {\n    duration = ${value}\n  }\n}\n`],
+    ["an animation", (value: string) => `override animation.spin {\n  timing {\n    duration = ${value}\n  }\n}\n`],
     ["a morph", (value: string) => `define morph.blink {\n  duration = ${value}\n}\n`],
-    ["a style", (value: string) => `define style.card {\n  width = ${value}\n}\n`],
+    ["a style", (value: string) => `override style.card {\n  width = ${value}\n}\n`],
   ])("offers no library function in %s, and each constant at most once", (_name, define) => {
     for (const value of ["@1", "ma@1", "math.@1", "math.p@1", "1 + math.@1", "string.@1", "f(ma@1)"]) {
       const labels = offered(define(value));
@@ -239,6 +239,6 @@ describe("a value of a style, animation or morph (I-573)", () => {
   });
 
   test("still offers the number constants after math", () => {
-    expect(offered("define animation.spin {\n  timing {\n    duration = math.@1\n  }\n}\n")).toContain("pi");
+    expect(offered("override animation.spin {\n  timing {\n    duration = math.@1\n  }\n}\n")).toContain("pi");
   });
 });

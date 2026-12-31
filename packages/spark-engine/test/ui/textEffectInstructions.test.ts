@@ -2,7 +2,7 @@ import { describe, expect, test } from "vitest";
 import { WriteTextMessage } from "../../src/game/modules/ui/classes/messages/WriteTextMessage";
 import { createHarness, flushMicrotasks } from "./harness/uiTestHarness";
 
-const LAYOUT = `layout main {
+const LAYOUT = `replace layout main {
   content #kind=action #clear {
     text
   }
@@ -74,7 +74,7 @@ end
 
   test("author-defined texteffect wavy with a rotate keyframe replaces the built-in wavy for ~~", async () => {
     const { writeText } = await runFirstBeat(`${LAYOUT}
-define texteffect.wavy {
+override texteffect.wavy {
   keyframes {
     { rotate = "-12deg" }
     { rotate = "12deg" }

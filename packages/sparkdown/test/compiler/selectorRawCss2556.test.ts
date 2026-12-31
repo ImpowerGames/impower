@@ -31,7 +31,7 @@ function diagnose(source: string): string[] {
   return out;
 }
 
-const PREFIX = "define style.card {\n  (";
+const PREFIX = "override style.card {\n  (";
 
 const style = (key: string) => `${PREFIX}${key}) {\n    color = "red"\n  }\n}\n`;
 

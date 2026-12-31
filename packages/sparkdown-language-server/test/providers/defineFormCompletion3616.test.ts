@@ -54,11 +54,11 @@ describe("image. in a define body offers picture names (I-3616)", () => {
     ["background_image = image.mia@@1", "background_image = image.mia@night"],
     ["background_image = image.mia@ni@1", "background_image = image.mia@night"],
   ])("offers the @ image after image. and replaces the whole typed name: %s", (line, text) => {
-    expect(accepted(`define style.card {\n  ${line}\n}\n`, "mia@night")).toBe(`define style.card {\n  ${text}\n}\n`);
+    expect(accepted(`override style.card {\n  ${line}\n}\n`, "mia@night")).toBe(`override style.card {\n  ${text}\n}\n`);
   });
 
   test("offers the picture names inside a rule of a style define", () => {
-    const labels = complete("define style.card {\n  (> text) {\n    background_image = image.mi@1\n  }\n}\n", {
+    const labels = complete("override style.card {\n  (> text) {\n    background_image = image.mi@1\n  }\n}\n", {
       program: atSignProgram,
     }).labels;
     expect(labels).toEqual(expect.arrayContaining(["mia", "mia@night"]));
@@ -87,7 +87,7 @@ describe("image. in a define body offers picture names (I-3616)", () => {
       ] as never,
     });
     const program = compiler.compile({ textDocument: { uri: `${ROOT}/main.sd` } }).program!;
-    const labels = complete("define style.card {\n  background_image = image.@1\n}\n", { program, trigger: "." }).labels;
+    const labels = complete("override style.card {\n  background_image = image.@1\n}\n", { program, trigger: "." }).labels;
     expect(labels).toEqual(expect.arrayContaining(["ava", "ava@night", "mia", "office"]));
   });
 });
@@ -106,24 +106,24 @@ describe("style value lists and = spacing in a define body (I-3616)", () => {
     },
   } as any;
 
-  const labelsAt = (line: string) => complete(`define style.card {\n  ${line}\n}\n`, { program }).labels;
+  const labelsAt = (line: string) => complete(`override style.card {\n  ${line}\n}\n`, { program }).labels;
 
   test("after a comma the values not yet listed are offered, and accepting one keeps the entries written", () => {
     expect(labelsAt('transition_property = "opacity, @1"')).toEqual(["layout"]);
     expect(labelsAt('transition_property = "opacity, la@1"')).toEqual(["layout"]);
     for (const typed of ["", "la"]) {
-      const source = `define style.card {\n  transition_property = "opacity, ${typed}@1"\n}\n`;
+      const source = `override style.card {\n  transition_property = "opacity, ${typed}@1"\n}\n`;
       const layout = complete(source, { program }).items.find((item) => item.label === "layout")!;
-      expect(acceptAtMarker(source, layout)).toBe('define style.card {\n  transition_property = "opacity, layout"\n}\n');
+      expect(acceptAtMarker(source, layout)).toBe('override style.card {\n  transition_property = "opacity, layout"\n}\n');
     }
   });
 
   test("a completion triggered by the equals sign inserts a space before the quoted value", () => {
-    const source = "define style.card {\n  transition_easing =@1\n}\n";
+    const source = "override style.card {\n  transition_easing =@1\n}\n";
     const { items } = complete(source, { program, trigger: "=" });
     expect(items.map((item) => item.label)).toEqual(expect.arrayContaining(["ease", "linear"]));
     const ease = items.find((item) => item.label === "ease")!;
-    expect(acceptAtMarker(source, ease)).toBe('define style.card {\n  transition_easing = "ease"\n}\n');
+    expect(acceptAtMarker(source, ease)).toBe('override style.card {\n  transition_easing = "ease"\n}\n');
   });
 });
 
@@ -131,21 +131,21 @@ describe("other values completed straight after `=` in a define body (I-3616)", 
   const editOf = (item: CompletionItem | undefined) => (item?.textEdit as Edit | undefined)?.newText;
 
   test("a style `image` value gets a space before its quoted picture name", () => {
-    const program = compileProject("define style.card {\n}\n", [{ name: "mia", ext: "svg", type: "image" as const }]);
-    const { items } = complete("define style.card {\n  image =@1\n}\n", { program, trigger: "=" });
+    const program = compileProject("override style.card {\n}\n", [{ name: "mia", ext: "svg", type: "image" as const }]);
+    const { items } = complete("override style.card {\n  image =@1\n}\n", { program, trigger: "=" });
     expect(editOf(items.find((item) => item.label === "mia"))).toBe(' "mia"');
     expect(editOf(items.find((item) => item.label === "none"))).toBe(' "none"');
   });
 
   test("a variable named as the value gets a space before it", () => {
-    const source = 'const radius = "0px"\n\ndefine style.card {\n  corner =@1\n}\n';
+    const source = 'const radius = "0px"\n\noverride style.card {\n  corner =@1\n}\n';
     const program = compileProject(source.replace("@1", ""));
     const { items } = complete(source, { program, trigger: "=" });
     expect(editOf(items.find((item) => item.label === "radius"))).toBe(" radius");
   });
 
   test("a variable later in a value written straight after `=` gets no space", () => {
-    const source = 'const radius = "0px"\n\ndefine style.card {\n  corner =1 + ra@1\n}\n';
+    const source = 'const radius = "0px"\n\noverride style.card {\n  corner =1 + ra@1\n}\n';
     const program = compileProject(source.replace("@1", ""));
     const { items } = complete(source, { program });
     expect(editOf(items.find((item) => item.label === "radius"))).toBe("radius");
@@ -235,8 +235,8 @@ describe("the image key's documentation in a style define (I-3616)", () => {
   const config = { definitions: { optionals: DEFAULT_OPTIONAL_DEFINITIONS, schemas: DEFAULT_SCHEMA_DEFINITIONS } } as any;
 
   test("completing `image` shows the quoted-value documentation", () => {
-    const program = compileProject("define style.card {\n}\n");
-    const item = complete("define style.card {\n  im@0\n}\n", { program, config }).items.find(
+    const program = compileProject("override style.card {\n}\n");
+    const item = complete("override style.card {\n  im@0\n}\n", { program, config }).items.find(
       (candidate) => String(candidate.label) === "image",
     );
     expect(item).toBeDefined();

@@ -4,7 +4,7 @@ import { createDOMHarness, flushMicrotasks } from "./domTestHarness";
 const SOURCE = `define character.MARA {
   name = "MARA"
 }
-define style.choices {
+override style.choices {
   transition = "opacity 4s"
   (@hide) { opacity = 0 }
 }
@@ -111,7 +111,7 @@ test("a pick that ends the story keeps its options, unpressable, until choices f
 });
 
 test("an author's own option buttons hide at the pick, as before", async () => {
-  const source = `layout main {
+  const source = `replace layout main {
   content #kind=dialogue #clear { text }
   choice.0 #clear { text }
   choice.1 #clear { text }

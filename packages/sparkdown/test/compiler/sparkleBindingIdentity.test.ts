@@ -61,7 +61,7 @@ describe("a shadowed loop variable is not a compile error", () => {
     const { diagnostics } = compileFiles({
       main: `store rows = { 1 }
 store cols = { 2 }
-layout main {
+replace layout main {
   for i in rows do
     for i in cols do
       text "{i}"
@@ -78,12 +78,12 @@ layout main {
   test("a loop re-binding a component param compiles clean", () => {
     const { diagnostics } = compileFiles({
       main: `store items = { 1 }
-component card(item) {
+replace component card(item) {
   for item in items do
     text "{item}"
   end
 }
-layout main {
+replace layout main {
   card(1)
 }
 `,

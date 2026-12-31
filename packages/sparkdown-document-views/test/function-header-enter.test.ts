@@ -70,7 +70,7 @@ describe.each([
   });
 
   it.each([
-    ["define style.card {\n  function m()", "\n}\n", 3],
+    ["override style.card {\n  function m()", "\n}\n", 3],
     ["function outer()\n  local function m()", "\nend\n", 3],
   ])("%j before %j indents one level", (header, after, line) => {
     expect(pressEnter(header + whitespace, after)).toMatchObject({ line, column: 4 });

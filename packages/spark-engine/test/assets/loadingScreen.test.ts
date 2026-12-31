@@ -113,7 +113,7 @@ describe("the loading layout", () => {
 
   it("publishes its progress through game.loading, which a replaced layout can bind", async () => {
     const h = createHarness(
-      `layout loading {
+      `replace layout loading {
   text "Loading {game.loading.percent}%"
 }
 

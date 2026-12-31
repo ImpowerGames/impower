@@ -110,9 +110,9 @@ describe("a define property whose value fails when the program is built", () => 
   it("reads as if its line were not written, and the other properties keep their values", (context) => {
     const script = (failing: readonly string[]) =>
       [
-        "define character {",
+        "override character {",
         '  name = "none"',
-        "  mood = 7",
+        "  declare mood = 7",
         "}",
         "define character.guard {",
         "  bag { coins = 1, keys = 2 }",

@@ -59,7 +59,7 @@ define style.speakername {
   (@hide) { opacity = 0 }
 }
 
-define style.dialogue {
+override style.dialogue {
   (> content) {
     opacity = 1
     transition = "opacity 0.2s"
@@ -68,7 +68,7 @@ define style.dialogue {
   }
 }
 
-define style.action {
+override style.action {
   (> content) {
     opacity = 1
     transition = "opacity 0.2s"
@@ -123,7 +123,7 @@ define style.speakername {
   (@hide) { opacity = 0 }
 }
 
-define style.dialogue {
+override style.dialogue {
   (> content) {
     opacity = 1
     transition = "opacity 0.2s"

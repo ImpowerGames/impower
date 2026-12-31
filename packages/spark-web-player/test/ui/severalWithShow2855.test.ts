@@ -34,7 +34,7 @@ define transition.uneven {
 replace layout stage {
   portrait { image }
 }
-layout main {
+replace layout main {
 }
 scene start
   [[show portrait P]]

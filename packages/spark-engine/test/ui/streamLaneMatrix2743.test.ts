@@ -2,6 +2,7 @@ import { describe, expect, test } from "vitest";
 import { SPEAKER_TARGETS } from "../../src/game/core/classes/presenters/InteractiveFictionPresenter";
 import { createHarness, flushMicrotasks, MAIN_URI } from "./harness/uiTestHarness";
 import { coordinator, press, tick } from "./harness/reactiveDrivers";
+import { layoutHeader } from "@impower/sparkdown/test/amendedHeaders";
 
 type Harness = ReturnType<typeof createHarness>;
 type Step = { line: string; waits: boolean; pause?: number; layouts: Record<string, [number, number]> };
@@ -59,7 +60,7 @@ const actor = `define character.RAFFLES {
 `;
 const auto = (pause: string) => `#advance=auto #pause=${pause}`;
 const AUTO = auto("0.6s");
-const layout = (name: string, props = "", templates = "template #kind=dialogue { text }") => `layout ${name} {
+const layout = (name: string, props = "", templates = "template #kind=dialogue { text }") => `${layoutHeader(name)} {
   thread { stream ${props} { ${templates} } }
 }
 `;

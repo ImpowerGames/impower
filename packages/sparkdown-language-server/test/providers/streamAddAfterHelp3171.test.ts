@@ -55,8 +55,8 @@ describe("`#add` in the editor (I-3171)", () => {
   test.each([
     ["an element in a layout", "layout phone {\n  strip #|\n}\n"],
     ["an element inside a stream template", inStream("template.bubble { content #kind=dialogue #| { text } }")],
-    ["a template inside a cast", "layout main {\n  cast {\n    template.actor #| { portrait { image } }\n  }\n}\n"],
-    ["a template outside a stream", "layout main {\n  template.bubble #|\n}\n"],
+    ["a template inside a cast", "replace layout main {\n  cast {\n    template.actor #| { portrait { image } }\n  }\n}\n"],
+    ["a template outside a stream", "replace layout main {\n  template.bubble #|\n}\n"],
   ])("`add` is not offered on %s", (_, source) => {
     const found = labels(source, "#");
     expect(found).not.toContain("add");
@@ -124,7 +124,7 @@ describe("`#add` in the editor (I-3171)", () => {
 
   test("hover over `#add` on a cast template says where it applies", async () => {
     const hover = await hoverAt(
-      "layout main {\n  cast {\n    template.actor #add=after { portrait { image } }\n  }\n}\n",
+      "replace layout main {\n  cast {\n    template.actor #add=after { portrait { image } }\n  }\n}\n",
       "add=",
     );
     expect(hover?.value).toBe(

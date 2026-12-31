@@ -16,7 +16,7 @@ const program = {
 } as any;
 
 const labelsAt = (line: string) =>
-  complete(`define style.card {\n  ${line}\n}\n`, { program }).labels;
+  complete(`override style.card {\n  ${line}\n}\n`, { program }).labels;
 
 describe("style value completion (I-2793)", () => {
   test("an empty value offers the whole list with bare labels", () => {
@@ -35,7 +35,7 @@ describe("style value completion (I-2793)", () => {
   });
 
   test("labels carry no leading space when completion is triggered by the equals sign", () => {
-    const { items } = complete("define style.card {\n  transition_easing =@1\n}\n", { program, trigger: "=" });
+    const { items } = complete("override style.card {\n  transition_easing =@1\n}\n", { program, trigger: "=" });
     expect(items.map((item) => item.label)).toEqual(expect.arrayContaining(["ease", "linear"]));
     expect((items.find((item) => item.label === "ease")?.textEdit as any)?.newText).toBe(' "ease"');
   });

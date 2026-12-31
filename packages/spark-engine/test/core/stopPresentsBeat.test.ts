@@ -528,7 +528,7 @@ describe("a debugger stop leaves a beat the settled drawing cannot finish to run
 
 describe("a beat a Step presents joins the page as a new beat", () => {
   const TEXTSTREAM = [
-    "define config.ui {",
+    "override config.ui {",
     '  layouts_initial = { "textstream" }',
     "}",
     "scene start",

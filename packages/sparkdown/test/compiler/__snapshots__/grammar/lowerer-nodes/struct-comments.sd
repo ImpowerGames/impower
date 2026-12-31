@@ -1,4 +1,4 @@
-define style.card {
+override style.card {
   -- Whole-line comment
   gap = 16
   (panel) {

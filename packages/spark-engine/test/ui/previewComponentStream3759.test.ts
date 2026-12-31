@@ -3,6 +3,7 @@ import type { CastEntry } from "../../src/game/modules/ui/types/CastState";
 import type { StreamEntry } from "../../src/game/modules/ui/types/StreamState";
 import { coordinator, finishThenPress, tick } from "./harness/reactiveDrivers";
 import { createHarness, flushMicrotasks, MAIN_URI } from "./harness/uiTestHarness";
+import { layoutHeader } from "@impower/sparkdown/test/amendedHeaders";
 
 type Harness = ReturnType<typeof createHarness>;
 
@@ -61,7 +62,7 @@ ${`${opening}${lines.trim()}`
 end
 `;
 
-const layout = (body: string, name = "phone") => `layout ${name} {
+const layout = (body: string, name = "phone") => `${layoutHeader(name)} {
   ${body}
 }`;
 

@@ -129,7 +129,7 @@ describe("the built-in chat layout (I-3293)", () => {
   test("a story's own `layout chat` sets the thread's pacing", async () => {
     const { h } = await play(
       3,
-      `layout chat {
+      `replace layout chat {
   stream.thread #advance=auto #pause=0.2s #stack=bottom {
     template.message #kind=dialogue { text }
     template.note #kind=action { text }

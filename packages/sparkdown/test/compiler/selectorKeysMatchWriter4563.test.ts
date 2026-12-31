@@ -166,7 +166,7 @@ function writerReading(key: string): KeyReading {
 }
 
 const script = (keys: readonly string[]) =>
-  `define style.card {\n${keys.map((key) => `  (${key}) { color = "red" }\n`).join("")}}\n`;
+  `override style.card {\n${keys.map((key) => `  (${key}) { color = "red" }\n`).join("")}}\n`;
 
 async function engineReadings(keys: readonly string[]): Promise<EngineReadings> {
   const source = script(keys);

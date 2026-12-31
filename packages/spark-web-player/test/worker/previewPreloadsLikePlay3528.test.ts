@@ -21,7 +21,7 @@ ${SOUNDS.map(
 }
 `,
 ).join("\n")}
-define config.assets {
+override config.assets {
   predict_distance = 3
 }
 

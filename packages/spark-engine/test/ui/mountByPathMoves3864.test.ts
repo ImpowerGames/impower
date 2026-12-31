@@ -9,7 +9,7 @@ type Harness = ReturnType<typeof createHarness>;
 
 const ui = (h: Harness): any => h.game.module.ui;
 
-const INTERFACE = `define config.ui {
+const INTERFACE = `override config.ui {
   layouts_initial = { }
 }
 
@@ -30,7 +30,7 @@ layout desk {
   drawer { slot { chat } }
 }
 
-layout chat {
+replace layout chat {
   content.headed #kind=heading { text "Chat" }
   body { slot { room } }
 }

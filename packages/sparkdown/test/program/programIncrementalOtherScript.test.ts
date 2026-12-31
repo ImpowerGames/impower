@@ -35,7 +35,7 @@ const defsScript = () =>
     '  name = "Hero"',
     "}",
     "",
-    "define style.title {",
+    "override style.title {",
     '  height = "100%"',
     "}",
     "",

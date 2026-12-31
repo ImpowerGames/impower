@@ -135,8 +135,8 @@ const written = (selector: string) => writeSparkleSelector(selector, { breakpoin
 
 describe("a Unicode 15 letter or digit is no name in the tree, VS Code or the selector writer (I-2659)", () => {
   test.each([
-    `define style.card {\n  (x${NEW_LETTER}y @hovered) { color = "red" }\n}\n`,
-    `define style.card {\n  (@supports ${NEW_DIGIT}selector(card)) { color = "red" }\n}\n`,
+    `override style.card {\n  (x${NEW_LETTER}y @hovered) { color = "red" }\n}\n`,
+    `override style.card {\n  (@supports ${NEW_DIGIT}selector(card)) { color = "red" }\n}\n`,
     `scene ${NEW_LETTER}a\n  Hello.\nend\nfunction f()\n  local x${NEW_LETTER} = 1\nend\n`,
   ])("%j", async (source) => {
     const { divergences } = await compareEnginesFull(source);
@@ -145,7 +145,7 @@ describe("a Unicode 15 letter or digit is no name in the tree, VS Code or the se
 
   test("the writer names the components VS Code colours", async () => {
     const supports = (word: string) => `@supports ${word}selector(card)`;
-    const source = (selector: string) => `define style.card {\n  (${selector}) { color = "red" }\n}\n`;
+    const source = (selector: string) => `override style.card {\n  (${selector}) { color = "red" }\n}\n`;
     expect(await componentsIn(source(supports("a")))).toBe("");
     expect(written(supports("a"))).not.toContain(".card");
     expect(await componentsIn(source(supports(NEW_DIGIT)))).toBe("card");

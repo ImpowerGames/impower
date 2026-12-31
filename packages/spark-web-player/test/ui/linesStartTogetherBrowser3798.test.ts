@@ -52,7 +52,7 @@ replace layout dialogue {
   content.said #clear { text }
 }
 
-define style.cast {
+override style.cast {
   display = "flex"
   position = "absolute"
   inset = "0"
@@ -82,7 +82,7 @@ end
 `;
 
 const SHARED = (rest: string) => `${PEOPLE}
-layout main {
+replace layout main {
   frame {
     speakername #clear { text }
     content.said #kind=dialogue #clear { text }
@@ -180,7 +180,7 @@ end
 const CARDS = `${PEOPLE}
 store flipped = false
 
-layout main {
+replace layout main {
   holder {
     if flipped then
       card.second { text "Second" }
@@ -197,7 +197,7 @@ define style.holder {
   padding = "20px"
 }
 
-define style.card {
+override style.card {
   position = "static"
   width = "160px"
   height = "120px"
@@ -243,7 +243,7 @@ const BEFORE = ({
   arriving = "",
   around = "",
 }: Siblings) => `${PEOPLE}
-layout main {
+replace layout main {
   frame {
     backing { text "." }
     ${order.map((name) => `${name} { text ${name === "badge" ? '"."' : ""} }`).join("\n    ")}
@@ -274,7 +274,7 @@ define style.backing {
   ${back}
 }
 
-define style.badge {
+override style.badge {
   ${badge}
   width = "40px"
   height = "40px"
@@ -331,7 +331,7 @@ const RESET = `
 `;
 
 const NEWER = `${PEOPLE}
-layout main {
+replace layout main {
   frame {
     third #clear { text }
     second #clear { text }
@@ -374,7 +374,7 @@ end
 `;
 
 const TRACKS = `${PEOPLE}
-layout main {
+replace layout main {
   frame {
     column {
       content.said #kind=dialogue #clear { text }
@@ -391,7 +391,7 @@ define style.frame {
   width = "400px"
 }
 
-define style.column {
+override style.column {
   position = "static"
   grid_column = "1"
   grid_row = "1"
@@ -425,7 +425,7 @@ end
 const TRAVELS = `${PEOPLE}
 store composing = true
 
-layout main {
+replace layout main {
   handset {
     stream.thread #advance=auto #pause=0.2s #replace=run #stack=bottom {
       template.bubble.said #kind=dialogue #from=draft { text }
@@ -482,7 +482,7 @@ replace layout stage {
   }
 }
 
-define style.stage {
+override style.stage {
   display = "flex"
   flex_direction = "column"
   align_items = "flex-start"
@@ -527,7 +527,7 @@ end
 const LATER_UNDERLAY = `${PEOPLE}
 store lit = false
 
-layout main {
+replace layout main {
   frame {
     if lit then
       underlay { text "." }
@@ -580,7 +580,7 @@ end
 `;
 
 const SCROLLED = (position: string) => `${PEOPLE}
-layout main {
+replace layout main {
   scroller {
     top_pad { text "Top" }
     speakername #clear { text }
@@ -589,7 +589,7 @@ layout main {
   }
 }
 
-define style.scroller {
+override style.scroller {
   display = "block"
   position = "${position}"
   overflow_y = "auto"
@@ -609,11 +609,11 @@ end
 `;
 
 const CLOSES = `${PEOPLE}
-define config.ui {
+override config.ui {
   layouts_initial = { "main", "panel" }
 }
 
-layout main {
+replace layout main {
   content.told #kind=action #clear { text }
 }
 
@@ -914,7 +914,7 @@ describe("in Chromium, a line starts what it removes and what it adds together (
     ["the box's own background", { ...STATIC, frame: 'display = "block" background = "rgb(120, 130, 140)"' }, [120, 130, 140]],
     [
       "the background of a box further out",
-      { ...STATIC, frame: 'display = "block"', around: 'define style.main { background = "rgb(120, 130, 140)" }' },
+      { ...STATIC, frame: 'display = "block"', around: 'override style.main { background = "rgb(120, 130, 140)" }' },
       [120, 130, 140],
     ],
     [

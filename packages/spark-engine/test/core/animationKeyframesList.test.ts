@@ -95,7 +95,7 @@ describe("map-valued animation keyframes lower to a one-element list", () => {
     const animation = (
       await runtimeContext(`store frame = { opacity = "0.5" }
 
-define animation {
+override animation {
   keyframes = frame
 }
 

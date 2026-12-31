@@ -4,7 +4,7 @@ import { parseSource } from "@impower/sparkdown/test/compiler/grammarSnapshot";
 import { tokenize } from "@impower/sparkdown/test/compiler/vscodeGrammarSnapshot";
 import { formatSource } from "./formatSource";
 
-const PREFIX = "component card(t) {\n  slot\n}\nfunction f(x)\n  return x\nend\n";
+const PREFIX = "replace component card(t) {\n  slot\n}\nfunction f(x)\n  return x\nend\n";
 const ROW_LINE = 7;
 
 const wrap = (d: number, inner: string) => "f(".repeat(d) + inner + ")".repeat(d);

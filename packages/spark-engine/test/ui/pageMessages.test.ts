@@ -28,7 +28,7 @@ replace layout stage {
     image
   }
 }
-layout main {
+replace layout main {
   talkbox {
     speakerinfo {
       speakername #clear {
@@ -90,7 +90,7 @@ describe("page messages", () => {
       } as File,
     ];
     const harness = createHarness(
-      `define style.main {\n  font_family = "Fancy"\n}\n\n${story("  Hi.")}`,
+      `override style.main {\n  font_family = "Fancy"\n}\n\n${story("  Hi.")}`,
       0,
       { assets: fonts, holdAssets: true },
     );

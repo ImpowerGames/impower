@@ -268,7 +268,7 @@ describe("a composed beat on the page (#1820)", () => {
   });
 });
 
-const LAYOUT = (dialogue: string, leaf: string) => `layout main {
+const LAYOUT = (dialogue: string, leaf: string) => `replace layout main {
   talkbox {
     ${dialogue} {
       ${leaf}
@@ -403,7 +403,7 @@ async function nestedShowing() {
   return { h, outer, inner, writes };
 }
 
-const NESTED = `layout main {
+const NESTED = `replace layout main {
   talkbox {
     content.outer #kind=dialogue {
       line {
@@ -468,7 +468,7 @@ describe("a composed beat on the page, round 1 of PR #1865", () => {
   });
 });
 
-const HUD = `layout main {
+const HUD = `replace layout main {
   talkbox {
     speakerinfo {
       speakername #clear {
@@ -558,7 +558,7 @@ describe("a composed beat applies its ops in order, round 2 of PR #1865", () => 
   test("a write keeps its place before the structure that follows it", async () => {
     const h = await playing(`store alternate = false
 
-layout main {
+replace layout main {
   talkbox {
     speakerinfo {
       speakername #clear {
@@ -599,7 +599,7 @@ end
   });
 
   test("a write to an indexed target reaches the element it named, though the beat moves it after", async () => {
-    const h = await playing(`layout main {
+    const h = await playing(`replace layout main {
   talkbox {
     content #kind=dialogue #clear {
       text
@@ -644,7 +644,7 @@ end
   });
 });
 
-const TRANSITIONS = `layout main {
+const TRANSITIONS = `replace layout main {
   talkbox {
     speakerinfo {
       speakername #clear {
@@ -1145,7 +1145,7 @@ describe("round 5 of PR #1865", () => {
   });
 });
 
-const NAMED = `layout main {
+const NAMED = `replace layout main {
   talkbox {
     speakername {
       text "Name:"

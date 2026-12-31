@@ -41,7 +41,7 @@ describe("a bare word in a define value beside a picture with that name (I-4074)
     ["a character's avatar (I-3351)", (value: string) => `define character.mia {\n  avatar = ${value}\n}\n`],
     ["a filteredimage's image", (value: string) => `define filteredimage.warm {\n  image = ${value}\n}\n`],
     ["a layeredimage's list", (value: string) => `define layeredimage.stack {\n  assets = { ${value} }\n}\n`],
-    ["a style's image", (value: string) => `define style.card {\n  background_image = ${value}\n}\n`],
+    ["a style's image", (value: string) => `override style.card {\n  background_image = ${value}\n}\n`],
   ])("shows no picture on hover in %s, and the typed name shows it", async (_place, source) => {
     expect(await hoverOnFace(source("mia_face"))).not.toMatch(/svg|<img|!\[/);
     expect(await hoverOnFace(source("image.mia_face"))).toMatch(/svg/);
