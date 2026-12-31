@@ -398,7 +398,7 @@ define morph.blink {
 - Every group a morph drives has its `state` in the first pose. A group whose first `state` comes in a later pose is an error on that `state`, and the morph plays on no portrait until it is fixed.
 - Each group moves between the nearest poses that set it, on the same timing as the others, and rests in its own rest: here the eyes rest `open` and the brows `up`.
 - A morph plays all of its groups or none. A look one of whose folders cannot show a state the morph names in any group stays as drawn, with a warning, and a `when` or `unless` keeps the whole morph off a look: a morph never moves half a face.
-- A drawing belongs to at most one group the morph drives. A layer whose showing depends on two or more of them together, such as a crease drawn only while the eyes are closed and the brows are down, keeps the portrait still with a `mixed-groups` error on the artwork. Draw it under one group.
+- A drawing belongs to at most one group the morph drives. A layer whose showing depends on two or more of them together, such as a crease drawn only while the eyes are closed and the brows are down, keeps the portrait still with an error on the artwork. Draw it under one group.
 
 ### Moving layers
 

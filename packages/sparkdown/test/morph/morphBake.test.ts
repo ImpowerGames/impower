@@ -306,7 +306,7 @@ describe("a drawing's `spread` in the bake", () => {
     for (const node of [fade.from!, fade.to!]) expect(state.paint.get(node)?.["mask"], node).toBe(`url(#${artifact.spreads![node]!.mask})`);
   });
 
-  test("a single contour that folds over itself only between stored frames shrinks, with no `spread-ignored`", () => {
+  test("a single contour that folds over itself only between stored frames shrinks, with no warning", () => {
     const artifact = spreadBake({ folding: { spread: "-1px" } });
     expect(ignored(artifact)).toEqual([]);
     expect(transitionOf(artifact, "folding")).toMatchObject({ kind: "morph", spread: -1 });
