@@ -149,7 +149,7 @@ pub(super) struct Limits {
 impl<H: Host> Vm<H> {
     /// Runs the story until it finishes a line, shows a menu, reaches a limit of `options` or stops, and says which.
     ///
-    /// A run on a stopped story executes nothing and returns [`Stop::Ended`] with no ending, and one on a story that shows a menu executes nothing and returns the menu again. After any run the story is no longer untouched.
+    /// A run on a stopped story executes nothing and returns [`Stop::Ended`] with no ending, and one on a story that shows a menu executes nothing and returns the menu again, or stops the story with an error where there is no memory for the menu's caption. After any run the story is no longer untouched.
     ///
     /// Every run lets the heap collect before it returns, whatever stopped it, so a story whose runs are each one instruction long, or one that has stopped, frees what it no longer reaches as any other does.
     pub fn run(&mut self, options: &RunOptions) -> RunResult {
@@ -161,7 +161,9 @@ impl<H: Host> Vm<H> {
         story.tunnel_at_base = options.tunnel_at_base;
         let stop = if story.choices.is_menu() {
             let stop = story.show_menu(&mut errors);
-            story.rest_at_menu(options.history, &stop);
+            if matches!(stop, Stop::Ended { .. }) {
+                story.leave_beat();
+            }
             stop
         } else if story.has_stopped() {
             Stop::Ended {

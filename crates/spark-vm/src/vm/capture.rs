@@ -277,7 +277,7 @@ impl<H: Host> Vm<H> {
         Some(own + self.story.heap.measure(&objects, &Stood(captured)))
     }
 
-    /// The beat history, the oldest first: the points a rewind can go back to. A run that records adds the point it begins the story's first beat from, the point each line ends at and the point right after each choice. A line that ends in a menu adds none, since the start of its beat stands for the menu, and the record of that start lists the choice that was taken. [`VmOptions::rewind_beats`](super::VmOptions::rewind_beats) says how many it keeps.
+    /// The beat history, the oldest first: the points a rewind can go back to. A run that records adds the point it begins the story's first beat from, the point each line ends at and the point right after each choice. A line that ends in a menu adds none, since the start of its beat stands for the menu, and the record of that start lists the choice that was taken. Neither does a run on a story that shows a menu, which executes nothing. [`VmOptions::rewind_beats`](super::VmOptions::rewind_beats) says how many it keeps.
     #[must_use]
     pub fn history(&self) -> Vec<BeatRecord> {
         self.story.history.records(&self.story.snapshots)
@@ -518,14 +518,6 @@ impl Story {
         self.let_go_of_freed();
     }
 
-    /// Notes that a run on a story that shows a menu stopped for `stop`. Where there was no memory to show the menu again, that stopped the story, and its beat ends as it does for any other error of a run.
-    pub(super) fn rest_at_menu(&mut self, history: History, stop: &Stop) {
-        if matches!(stop, Stop::Ended { .. }) {
-            self.move_on();
-            self.rest(history, stop);
-        }
-    }
-
     /// Notes that the choice which the instruction at `choice` raised is taken from the menu that shows.
     pub(super) fn leave_beat_by(&mut self, choice: Address) {
         self.history.choose(&mut self.snapshots, choice);
@@ -533,7 +525,7 @@ impl Story {
         self.let_go_of_freed();
     }
 
-    /// Notes that the story was placed or stopped by its caller, so that it is in no beat.
+    /// Notes that the story was placed or stopped by something that is no part of a beat, so that it is in none: by its caller, or for want of memory to show again the menu it stood at.
     pub(super) fn leave_beat(&mut self) {
         self.history.start_over(&mut self.snapshots);
         self.move_on();
