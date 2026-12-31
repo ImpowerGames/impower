@@ -9,6 +9,7 @@ import { resolveImageLayers } from "../../src/compiler/syntax/imageResolution";
 import { resolveImageReference } from "../../src/compiler/syntax/imageResolution";
 import { sortFilteredName } from "../../src/compiler/syntax/imageResolution";
 import { SparkdownWorkspace } from "../../src/workspace/classes/SparkdownWorkspace";
+import { wordedCode, wordedText } from "../../src/compiler/diagnostics/wordedDiagnostics";
 
 const workspace = Object.create(SparkdownWorkspace.prototype) as SparkdownWorkspace;
 workspace.loadConfiguration({ imageFiles: "**/*.{png,webp,svg}", audioFiles: "**/*.{wav,mp3}" });
@@ -56,7 +57,7 @@ const warnings = (program: SparkProgram) =>
 
 const parsed = (name: string) => {
   const { label, conditions, default: isDefault, diagnostics } = parseLayerName(name);
-  return { label, conditions, default: isDefault, codes: diagnostics.map((d) => d.code) };
+  return { label, conditions, default: isDefault, codes: diagnostics.map((d) => wordedCode(d)) };
 };
 
 describe("a layer name is words separated by spaces (#2572)", () => {
@@ -89,8 +90,8 @@ describe("a layer name is words separated by spaces (#2572)", () => {
     for (const space of [" ", " ", "　", "​"]) {
       const result = parseLayerName(`hair_top${space}hat.off`);
       expect(result.conditions).toEqual([]);
-      expect(result.diagnostics.map((d) => d.code)).toEqual(["invalid-layer-name"]);
-      expect(result.diagnostics[0]!.message).toContain("a space character that is not an ordinary space");
+      expect(result.diagnostics.map((d) => wordedCode(d))).toEqual(["invalid-layer-name"]);
+      expect(wordedText(result.diagnostics[0]!)).toContain("a space character that is not an ordinary space");
     }
   });
 
@@ -99,7 +100,7 @@ describe("a layer name is words separated by spaces (#2572)", () => {
       const result = parseLayerName(name);
       expect(result.conditions).toEqual([]);
       expect(result.default).toBe(false);
-      expect(result.diagnostics.map((d) => d.code)).toEqual(["invalid-layer-name"]);
+      expect(result.diagnostics.map((d) => wordedCode(d))).toEqual(["invalid-layer-name"]);
     }
   });
 

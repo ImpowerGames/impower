@@ -6,6 +6,7 @@ import { imageFileNameOf, imageThingsOf } from "../../src/attributes/imageFileNa
 import { SparkdownWorkspace } from "../../src/workspace/classes/SparkdownWorkspace";
 import type { AttributeVocabulary } from "../../src/attributes/types";
 import { reportText } from "../reportText";
+import { wordedCode } from "../../src/compiler/diagnostics/wordedDiagnostics";
 
 const uri = "file:///proj/main.sd";
 const asset = (path: string, type = "image"): File => ({
@@ -94,7 +95,7 @@ describe("layer folders inside a portrait folder (#2633)", () => {
       "mia/60 face.neutral default/40 lids eyes.closed default.png",
     ]);
     const vocabulary = apart.context!["layeredimage"]!["mia"].attribute_vocabulary as AttributeVocabulary;
-    expect(vocabulary.diagnostics.filter((d) => d.code === "conflicting-defaults")).toEqual([]);
+    expect(vocabulary.diagnostics.filter((d) => wordedCode(d) === "conflicting-defaults")).toEqual([]);
     expect(drawn(apart.context, "mia", [])).toEqual([
       "mia/90 body.png",
       "mia/60 face.neutral default/40 lids eyes.closed default.png",

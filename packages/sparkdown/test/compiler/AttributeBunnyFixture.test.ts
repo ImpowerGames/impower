@@ -6,6 +6,7 @@ import {
   resolveAttributes,
   type AttributeLayerInput,
 } from "../../src/attributes";
+import { wordedCode } from "../../src/compiler/diagnostics/wordedDiagnostics";
 
 const fixture = JSON.parse(
   readFileSync(
@@ -62,7 +63,7 @@ describe("bunny_realization.svg vocabulary fixture", () => {
     expect(vocabulary.folders[realization.parent]?.defaults["face"]).toContain(
       "realization",
     );
-    expect(vocabulary.diagnostics).toContainEqual(
+    expect(vocabulary.diagnostics.map((d) => ({ ...d, code: wordedCode(d) }))).toContainEqual(
       expect.objectContaining({ code: "conflicting-defaults", group: "face" }),
     );
     expect(

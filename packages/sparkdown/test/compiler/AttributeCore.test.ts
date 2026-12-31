@@ -10,6 +10,7 @@ import {
   parseLayerName,
   resolveAttributes,
 } from "../../src/attributes";
+import { wordedCode, wordedText } from "../../src/compiler/diagnostics/wordedDiagnostics";
 import { filterSVG } from "../../src/compiler/syntax/imageResolution";
 
 const portrait = `<svg xmlns="http://www.w3.org/2000/svg">
@@ -116,11 +117,11 @@ describe("portrait layer naming", () => {
   ])("diagnoses malformed name %s", (name) => {
     const parsed = parseLayerName(name);
     expect(parsed.conditions).toEqual([]);
-    expect(parsed.diagnostics.map((d) => d.code)).toEqual(["invalid-layer-name"]);
+    expect(parsed.diagnostics.map((d) => wordedCode(d))).toEqual(["invalid-layer-name"]);
   });
 
   it("tells an invalid label to use underscores inside words", () => {
-    expect(parseLayerName("hand~right").diagnostics[0]?.message).toBe(
+    expect(parseLayerName("hand~right").diagnostics.map((d) => wordedText(d))[0]).toBe(
       'Layer "hand~right" needs a plain name or group.option condition; use underscores inside words.',
     );
   });
@@ -355,7 +356,7 @@ describe("portrait attributes", () => {
       { key: "up", name: "look.up default" },
       { key: "down", name: "look.down default" },
     ]);
-    expect(vocabulary.diagnostics).toContainEqual(
+    expect(vocabulary.diagnostics.map((d) => ({ ...d, code: wordedCode(d) }))).toContainEqual(
       expect.objectContaining({ code: "conflicting-defaults", group: "look" }),
     );
     expect(evaluateAttributeVisibility(vocabulary, {}).visible).toEqual({
@@ -380,7 +381,7 @@ describe("portrait attributes", () => {
       evaluateAttributeVisibility(vocabulary, { arms: "phone_left" }).visible,
     ).toEqual({ hand: true, phone: true });
     expect(
-      vocabulary.diagnostics.some((d) => d.code === "conflicting-defaults"),
+      vocabulary.diagnostics.some((d) => wordedCode(d) === "conflicting-defaults"),
     ).toBe(false);
   });
 
@@ -402,7 +403,7 @@ describe("portrait attributes", () => {
       evaluateAttributeVisibility(vocabulary, {
         look: "down",
         eyes: "open",
-      }).diagnostics.some((d) => d.code === "look-with-closed-eyes"),
+      }).diagnostics.some((d) => wordedCode(d) === "look-with-closed-eyes"),
     ).toBe(false);
   });
 
@@ -479,7 +480,7 @@ describe("portrait attributes", () => {
     const second = buildAttributeVocabulary([
       { key: "1", name: "eyebrows.angry" },
     ]);
-    expect(diagnoseRareAttributeOptions([first, second])).toEqual([
+    expect(diagnoseRareAttributeOptions([first, second]).map((d) => ({ ...d, code: wordedCode(d) }))).toEqual([
       expect.objectContaining({ code: "rare-attribute-option", group: "eybrows", layer: "eybrows.angry" }),
     ]);
     expect(diagnoseRareAttributeOptions([first])).toEqual([]);

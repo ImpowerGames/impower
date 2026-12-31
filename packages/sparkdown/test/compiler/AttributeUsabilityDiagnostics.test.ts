@@ -1,6 +1,7 @@
 import { expect, it } from "vitest";
 import { buildAttributeVocabulary, diagnoseRareAttributeOptions, evaluateAttributeVisibility } from "../../src/attributes";
 import { createRasterImageDefinitions } from "../../src/attributes/rasterSource";
+import { wordedText } from "../../src/compiler/diagnostics/wordedDiagnostics";
 import { SparkdownCompiler } from "../../src/compiler/SparkdownCompiler";
 
 it("hides a group with no resting choice and shows it once selected, with no diagnostic", () => {
@@ -16,12 +17,12 @@ it("warns about corroborated close spellings rather than every one-off option",(
  const v=buildAttributeVocabulary([{key:"a",name:"face.angry"},{key:"b",name:"face.angry"},{key:"c",name:"face.angyr"},{key:"d",name:"face.surprised"},{key:"e",name:"hat.on"}]);
  const diagnostics=diagnoseRareAttributeOptions([v]);
  expect(diagnostics).toEqual([expect.objectContaining({group:"face",layer:"face.angyr",path:"c"})]);
- expect(diagnostics[0]!.message).toContain("face.angry");
+ expect(wordedText(diagnostics[0]!)).toContain("face.angry");
 });
 const raster=(name:string)=>({uri:"file:///project/assets/mia/"+name,type:"image" as const,name,ext:"png",src:"/"+name});
 it("reports unnumbered siblings only in recognized raster folders",()=>{
  expect(createRasterImageDefinitions([raster("body.png")]).diagnostics).toEqual([]);
- expect(createRasterImageDefinitions([raster("90 body.png"),raster("face.png")]).diagnostics).toEqual([expect.objectContaining({uri:raster("face.png").uri,folder:"mia",message:expect.stringContaining('"NN face.png"')})]);
+ expect(createRasterImageDefinitions([raster("90 body.png"),raster("face.png")]).diagnostics.map(d=>({...d,message:wordedText(d)}))).toEqual([expect.objectContaining({uri:raster("face.png").uri,folder:"mia",message:expect.stringContaining('"NN face.png"')})]);
 });
 const compile=(text:string,files:any[])=>{const uri="file:///project/main.sd";const c=new SparkdownCompiler();c.configure({files:[{uri,type:"script",name:"main",ext:"sd",version:1,languageId:"sparkdown",text},...files]});return c.compile({textDocument:{uri}}).program;};
 const message=(d:any)=>typeof d.message==="string"?d.message:d.message.value;
