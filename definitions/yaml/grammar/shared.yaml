@@ -1324,30 +1324,82 @@ variables:
   # lookaround: `LuauReassignment` and the other statement rules own a word that directly follows a complete type (`local v: {}a = 9`), and `LuauNamedTypeReference` and `LuauTypeName` read a name wherever it stands in a type, so only the ends of the type rules, and those of the declaration around them, can hand it back. A closing character completes a type, and so does a `?` that a type precedes; the `>` of `->` and the `]` of a comment do not, nor does a backtick, since no Luau type is an interpolated string.
   LUAU_STATEMENT_AFTER_TYPE: (?<={{LUAU_CLOSED_TYPE_BEHIND}}){{LUAU_STATEMENT_CODE_AHEAD}}
 
-  LUAU_TYPE_TEXT_BEHIND:
-    - '[^<>\r\n]'
-    - ->
+  LUAU_TYPE_STRING_BEHIND:
+    - '"[^"\r\n]*"'
+    - '''[^''\r\n]*'''
 
-  LUAU_TYPE_ARGUMENTS_LEVEL_1_BEHIND: <{{LUAU_TYPE_TEXT_BEHIND}}*>
+  LUAU_TYPE_TEXT_BEHIND:
+    - '[^<>=;"''\r\n]'
+    - ->
+    - '{{LUAU_TYPE_STRING_BEHIND}}'
+
+  LUAU_TYPE_TEXT_END_BEHIND:
+    - '[^<>=;"''\r\n-]'
+    - '{{LUAU_TYPE_STRING_BEHIND}}'
+
+  LUAU_TYPE_ARGUMENTS_LEVEL_1_BEHIND: <{{LUAU_TYPE_TEXT_BEHIND}}*{{LUAU_TYPE_TEXT_END_BEHIND}}>
 
   LUAU_TYPE_ARGUMENT_LEVEL_2_BEHIND:
     - '{{LUAU_TYPE_TEXT_BEHIND}}'
     - '{{LUAU_TYPE_ARGUMENTS_LEVEL_1_BEHIND}}'
 
-  LUAU_TYPE_ARGUMENTS_LEVEL_2_BEHIND: <{{LUAU_TYPE_ARGUMENT_LEVEL_2_BEHIND}}*>
+  LUAU_TYPE_ARGUMENT_LEVEL_2_END_BEHIND:
+    - '{{LUAU_TYPE_TEXT_END_BEHIND}}'
+    - '{{LUAU_TYPE_ARGUMENTS_LEVEL_1_BEHIND}}'
+
+  LUAU_TYPE_ARGUMENTS_LEVEL_2_BEHIND: <{{LUAU_TYPE_ARGUMENT_LEVEL_2_BEHIND}}*{{LUAU_TYPE_ARGUMENT_LEVEL_2_END_BEHIND}}>
 
   LUAU_TYPE_ARGUMENT_LEVEL_3_BEHIND:
     - '{{LUAU_TYPE_TEXT_BEHIND}}'
     - '{{LUAU_TYPE_ARGUMENTS_LEVEL_2_BEHIND}}'
 
-  LUAU_TYPE_ARGUMENTS_LEVEL_3_BEHIND: <{{LUAU_TYPE_ARGUMENT_LEVEL_3_BEHIND}}*>
+  LUAU_TYPE_ARGUMENT_LEVEL_3_END_BEHIND:
+    - '{{LUAU_TYPE_TEXT_END_BEHIND}}'
+    - '{{LUAU_TYPE_ARGUMENTS_LEVEL_2_BEHIND}}'
+
+  LUAU_TYPE_ARGUMENTS_LEVEL_3_BEHIND: <{{LUAU_TYPE_ARGUMENT_LEVEL_3_BEHIND}}*{{LUAU_TYPE_ARGUMENT_LEVEL_3_END_BEHIND}}>
 
   LUAU_TYPE_ARGUMENT_LEVEL_4_BEHIND:
     - '{{LUAU_TYPE_TEXT_BEHIND}}'
     - '{{LUAU_TYPE_ARGUMENTS_LEVEL_3_BEHIND}}'
 
-  # lookaround: read only in lookbehinds, with no lookaround of its own. A name right after a `>` is the operand of a comparison, which `LuauCompareOperation` reads, unless the `>` closes the type arguments of a cast on the line. The levels are written out to four, since a lookbehind cannot count brackets.
-  LUAU_CAST_WITH_ARGUMENTS_BEHIND: '{{LUAU_TYPECAST_OPERATOR}}[^\r\n]*<{{LUAU_TYPE_ARGUMENT_LEVEL_4_BEHIND}}*>'
+  LUAU_TYPE_ARGUMENT_LEVEL_4_END_BEHIND:
+    - '{{LUAU_TYPE_TEXT_END_BEHIND}}'
+    - '{{LUAU_TYPE_ARGUMENTS_LEVEL_3_BEHIND}}'
+
+  # lookaround: read only in lookbehinds, with no lookaround of its own. No arguments end in a `-`, so the `>` of an arrow closes none. Without that, each arrow of a long function type would begin a search for a `<` at every level.
+  LUAU_TYPE_ARGUMENTS_BEHIND: <{{LUAU_TYPE_ARGUMENT_LEVEL_4_BEHIND}}*{{LUAU_TYPE_ARGUMENT_LEVEL_4_END_BEHIND}}>
+
+  LUAU_TYPE_PATH_BEHIND: '[a-zA-Z_]\w*([.][a-zA-Z_]\w*)?'
+
+  LUAU_TYPE_PARENTHESES_PART_BEHIND:
+    - '[^()\r\n]'
+    - \([^()\r\n]*\)
+
+  LUAU_TYPE_PARENTHESES_BEHIND: \({{LUAU_TYPE_PARENTHESES_PART_BEHIND}}*\)
+
+  LUAU_TYPE_BRACES_PART_BEHIND:
+    - '[^{}\r\n]'
+    - \{[^{}\r\n]*\}
+
+  LUAU_BEFORE_TYPE_PARENTHESES_BEHIND:
+    - '{{LUAU_TYPE_PATH_BEHIND}}'
+    - '{{LUAU_TYPE_ARGUMENTS_BEHIND}}'
+
+  LUAU_TYPE_OPERAND_BEHIND:
+    - '{{LUAU_TYPE_PATH_BEHIND}}({{WS}}*{{LUAU_TYPE_ARGUMENTS_BEHIND}})?'
+    - ({{LUAU_BEFORE_TYPE_PARENTHESES_BEHIND}}{{WS}}*)?{{LUAU_TYPE_PARENTHESES_BEHIND}}
+    - \{{{LUAU_TYPE_BRACES_PART_BEHIND}}*\}
+    - '{{LUAU_TYPE_STRING_BEHIND}}'
+
+  LUAU_TYPE_JOINER_BEHIND:
+    - '[|&]'
+    - ->
+
+  LUAU_JOINED_TYPE_OPERAND_BEHIND: '{{LUAU_TYPE_OPERAND_BEHIND}}({{WS}}*[?])*{{WS}}*{{LUAU_TYPE_JOINER_BEHIND}}{{WS}}*'
+
+  # lookaround: read only in lookbehinds, with no lookaround of its own. A name right after a `>` is the operand of a comparison, which `LuauCompareOperation` reads, unless the `>` closes the type arguments that a cast's type ends in. So the text from the `::` to the `>` has to be one type: names, brackets and strings joined by `|`, `&` and `->`. The levels of the arguments are written out to four, since a lookbehind cannot count brackets.
+  LUAU_CAST_WITH_ARGUMENTS_BEHIND: '{{LUAU_TYPECAST_OPERATOR}}{{WS}}*([|&]{{WS}}*)?{{LUAU_JOINED_TYPE_OPERAND_BEHIND}}*{{LUAU_TYPE_PATH_BEHIND}}{{WS}}*{{LUAU_TYPE_ARGUMENTS_BEHIND}}'
 
   LUAU_VALUE_CLOSER_BEHIND:
     - '[)}\]"''`]'

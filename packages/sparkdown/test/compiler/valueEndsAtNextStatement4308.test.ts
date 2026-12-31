@@ -30,6 +30,7 @@ const CLOSED_VALUES = [
   "b :: () -> Box<number>",
   "b :: number | Box<number>",
   "b :: Box<Box<Box<Box<number>>>>",
+  "b :: (number?) -> { Box<number> } | 'x' | Box<'x' | number>",
   "1 + b :: Box<number>",
   "b + (1)",
   "b or g(1)",
@@ -301,6 +302,27 @@ describe("what stays as it is", () => {
     }
   });
 
+  test.each([
+    "local s = (b :: number) < c >if true then 1 else 2",
+    "local s = b :: number; local r = b < c >if true then 1 else 2",
+    'local s = "::" local r = b < c >if true then 1 else 2',
+    'local s = ":: Box<" .. b >c',
+    "local s = b :: number and b < c >n",
+    "local s = b :: number + b < c >n",
+    "local s = (b :: number) < c >n",
+    "s = g(b :: number, b < c >n)",
+    "s = b :: number == b < c >n",
+  ])("a comparison after a cast or a string keeps its operand: %s", (line) => {
+    expect(extentProblems(line)).toEqual([]);
+    const text = `${STORES}scene start\n  & ${line}\n  ${line}\nend\n`;
+    const story = parseSource(text);
+    for (const written of ["& ", "  "]) {
+      const from = text.indexOf(`${written}${line}\n`) + written.length;
+      const last = story.resolveInner(from + line.length, -1);
+      expect(last.name, `${written}${line}`).not.toMatch(/^(?:Word|TextChunk|Punctuation)$/);
+    }
+  });
+
   test("a number directly before a word is a malformed number", () => {
     const text = `${inFunction("local n = 0 local s = 1while n < 2 do n = n + 1 end")}\nscene start\nend\n`;
     expect(officialSyntaxErrors(inFunction("local s = 1while n < 2 do n = n + 1 end")).length).toBeGreaterThan(0);
@@ -308,7 +330,7 @@ describe("what stays as it is", () => {
   });
 
   test("both engines give every character the same scopes", async () => {
-    const lines = [...CLOSED_VALUES.flatMap((value, i) => [`local s = ${value}${STATEMENTS[i % STATEMENTS.length]}`, `s = ${value}${STATEMENTS[(i + 7) % STATEMENTS.length]}`]), "local a = ... + 1", "if c then s = if d then(1)else(2)else s = 3 end"];
+    const lines = [...CLOSED_VALUES.flatMap((value, i) => [`local s = ${value}${STATEMENTS[i % STATEMENTS.length]}`, `s = ${value}${STATEMENTS[(i + 7) % STATEMENTS.length]}`]), "local a = ... + 1", "if c then s = if d then(1)else(2)else s = 3 end", `local s = b :: ${"(A) -> ".repeat(80)}Box<number>n = 1`];
     const text = `${lines.map((line, i) => `function f${i}(...)\n  ${line}\nend\n`).join("")}scene start\n${STORY_VALUES.map((value, i) => `  & s = ${value}${STORY_STATEMENTS[i % STORY_STATEMENTS.length]![0]}\n  s = ${value}${STORY_STATEMENTS[(i + 4) % STORY_STATEMENTS.length]![0]}`).join("\n")}\nend\n`;
     const { divergences } = await compareEnginesFull(text);
     expect(divergences.length, formatDivergences(text, divergences)).toBe(0);
