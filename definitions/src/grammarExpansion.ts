@@ -169,7 +169,12 @@ export class GrammarExpansion {
   private edgeText(name: string): string {
     const value = this.variables.get(name);
     if (value === undefined) throw this.missingVariable(name);
-    if (isWordList(value)) throw new PatternError(`needs \`{{${name}}}\` for the edges of a word list, so \`${name}\` cannot be a word list itself`);
+    const refuse = (problem: string) => {
+      throw new PatternError(`needs \`{{${name}}}\` for the edges of a word list, so \`${name}\` cannot ${problem}`);
+    };
+    if (isWordList(value)) refuse("be a word list itself");
+    if (this.cuts().has(name)) refuse("include itself");
+    if (this.holdsGroups(name)) refuse("hold a label or let a rule read text");
     return replaceVariables(this.variableText(name), (used) => this.edgeText(used));
   }
 

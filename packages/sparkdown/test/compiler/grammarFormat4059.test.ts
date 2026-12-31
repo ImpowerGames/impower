@@ -741,6 +741,20 @@ describe("the build refuses what the format does not allow and says what to writ
     }
   });
 
+  test.each([
+    ["is a word list", { STORY_NAME_END: { words: ["a"] } }, "`STORY_NAME_END` cannot be a word list itself"],
+    ["uses a label", { EDGE: "(?<same>a)\\k<same>" }, "`STORY_NAME_END` cannot hold a label or let a rule read text"],
+    ["lets a rule read text", { EDGE: "(?<#Mark>a)" }, "`STORY_NAME_END` cannot hold a label or let a rule read text"],
+    ["inserts a rule", { EDGE: "{{#Mark}}" }, "`STORY_NAME_END` cannot hold a label or let a rule read text"],
+    ["uses a variable that includes itself", { EDGE: "[(]{{EDGE}}?[)]" }, "`EDGE` cannot include itself"],
+  ])("an edge of a word list that %s (I-4072)", (_, changed, problem) => {
+    const variables = { ...NAME_EDGES, STORY_NAME_END: "(?!{{EDGE}})", EDGE: "b", VERBS: { words: ["show"] }, ...changed };
+    const repository = { Root: { match: "{{VERBS}}{{#Mark}}" }, Mark: { match: "x" } };
+    expect(() => buildGrammarTopics([{ file: "a.yaml", source: { variables, repository } }])).toThrow(
+      `for the edges of a word list, so ${problem}`,
+    );
+  });
+
   test("every problem is reported at once", () => {
     expect(() => build("repository: { A: { match: a|b }, B: { match: '(?:a)' } }")).toThrow(
       /2 problem\(s\) in the topic files:\n {2}- a\.yaml: rule `A` .*\n {2}- a\.yaml: rule `B` /,
