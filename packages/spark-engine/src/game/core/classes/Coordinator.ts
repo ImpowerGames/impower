@@ -544,6 +544,7 @@ export class Coordinator<G extends Game> {
 
   protected showWhole(): void {
     this._shownWhole = true;
+    this._wordsPaint = undefined;
     this._startBeat?.();
     this.display({ instant: true, textOnly: true });
     this.finishExecution();

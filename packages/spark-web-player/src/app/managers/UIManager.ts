@@ -821,7 +821,7 @@ export default class UIManager extends Manager {
   });
 
   protected _wordsPainted = new WordsPainted({
-    overlay: () => this.app.overlay ?? undefined,
+    overlay: () => (this._disposed ? undefined : (this.app.overlay ?? undefined)),
     waiting: () => this._heldAt != null || this.busy(),
     holds: (animation) => this._hold.held || this._hold.waits(animation) || this._hold.restartsAt(animation) !== undefined,
   });

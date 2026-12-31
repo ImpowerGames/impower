@@ -104,6 +104,14 @@ describe("a line is over once the page has painted its words (I-4961)", () => {
     expect([page.line, asked(page)]).toEqual(["Two.", 1]);
   });
 
+  test("a line that types and is shown whole by a click is not asked about", async () => {
+    const page = await opened(source("  A line that takes a second or more to type out in full, letter by letter."));
+    await page.click();
+    expect(page.finished).toBe(true);
+    await page.run(3000);
+    expect(asked(page)).toBe(0);
+  });
+
   test("a line that types is asked about just before its last letter", async () => {
     const page = await opened(source("  A line that takes a second or more to type out in full, letter by letter."));
     expect(asked(page)).toBe(0);

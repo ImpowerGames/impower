@@ -21,7 +21,7 @@ type Seen = Map<Element, number>;
 const shows = (animation: globalThis.Animation): boolean =>
   ((animation.effect as KeyframeEffect | null)?.getKeyframes?.() ?? []).some((frame) => SHOWING_STYLES.some((style) => style in frame));
 
-const entersLater = (element: Element): boolean => ["initial", PRESENCE_WAITING].includes(element.getAttribute(PRESENCE_ATTRIBUTE) ?? "");
+const ENTERS_LATER = ["initial", PRESENCE_WAITING].map((state) => `[${PRESENCE_ATTRIBUTE}="${state}"]`).join(", ");
 
 const innermost = (element: Element): Element => {
   let inner = element;
@@ -38,13 +38,14 @@ const drawnFrame = (page: Document): Promise<boolean> =>
     const tick = () => {
       timers += 1;
       if (timers === UNDRAWN_TIMERS) {
+        cancel();
         resolve(false);
       } else {
         timer = setTimeout(tick, UNDRAWN_TIMER_MS);
       }
     };
     timer = setTimeout(tick, UNDRAWN_TIMER_MS);
-    onPageFrame(page, (framed) => {
+    const cancel = onPageFrame(page, (framed) => {
       clearTimeout(timer);
       resolve(framed);
     });
@@ -116,7 +117,7 @@ export class WordsPainted {
     }
     const inner = innermost(letter);
     const ink = getComputedStyle(inner).visibility === "hidden" ? 0 : this.inkOf(inner, seen);
-    return ink < LEAST_INK && this.changes(inner);
+    return ink < LEAST_INK && this.changes(inner) && !this.staysHidden(inner);
   }
 
   protected inkOf(element: Element | null, seen: Seen): number {
@@ -136,7 +137,20 @@ export class WordsPainted {
     if (!element || element === this._host.overlay()) {
       return false;
     }
-    return entersLater(element) || element.getAnimations().some((animation) => this.runs(animation)) || this.changes(element.parentElement);
+    return this.changesItself(element) || this.changes(element.parentElement);
+  }
+
+  protected staysHidden(element: Element | null): boolean {
+    if (!element || element === this._host.overlay()) {
+      return false;
+    }
+    const { display, opacity } = getComputedStyle(element);
+    const hidden = display === "none" || Number(opacity) < LEAST_INK;
+    return (hidden && !this.changesItself(element)) || this.staysHidden(element.parentElement);
+  }
+
+  protected changesItself(element: Element): boolean {
+    return element.closest(ENTERS_LATER) !== null || element.getAnimations().some((animation) => this.runs(animation));
   }
 
   protected runs(animation: globalThis.Animation): boolean {

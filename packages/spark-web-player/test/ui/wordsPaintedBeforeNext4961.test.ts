@@ -160,8 +160,11 @@ describe("in Chromium, a line is over only once its words have been painted (I-4
     expect(paintedAt(tried, NEXT), tell(tried)).toBeGreaterThan(0);
   }, 120_000);
 
-  test("a line whose words its style never shows is over all the same", async () => {
-    const source = line("letter_pause = 0", SHORT).replace('font_size = "16px"', 'font_size = "16px"\n  opacity = 0');
+  test.each([
+    ["show at once", "letter_pause = 0"],
+    ["fade in", "letter_pause = 0 fade_duration = 3"],
+  ])("a line whose words %s in a box its style never shows is over all the same", async (_, typewriter) => {
+    const source = line(typewriter, SHORT).replace('font_size = "16px"', 'font_size = "16px"\n  opacity = 0');
     const tried = await tryClicks(source, [], 30);
     expect(tried.seen.some(({ whole }) => whole), tell(tried)).toBe(false);
     expect(tried.asked).toBe(1);
