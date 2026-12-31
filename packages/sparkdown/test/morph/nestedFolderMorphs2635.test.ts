@@ -7,7 +7,7 @@ import { layeredMorphArtwork, layeredMorphDrawn, layeredMorphModel, type Layered
 import { buildMorphRecipe } from "../../src/morph/recipe";
 import { morphFrameState, morphPosesAt } from "../../src/morph/render";
 import type { MorphArtifact } from "../../src/morph/types";
-import { isReport, reported } from "../reportText";
+import { isReport, reportText, reported } from "../reportText";
 
 const MAIN = "file:///proj/main.sd";
 const asset = (path: string): File => ({
@@ -162,7 +162,7 @@ const TALK = `define morph.talk {
 describe("the fit rule reads a portrait's layer folders (#2635)", () => {
   const SHUT = MIA.filter((path) => path !== "mia/70 head/60 face.happy/30 mouth.open.png");
   const program = compile(SHUT, `${TALK}\nscene start\n  [[mia]]\n  [[mia:happy]]\nend\n`);
-  const messages = (program.diagnostics?.[MAIN] ?? []).map((d: any) => String(d.message?.value ?? d.message));
+  const messages = (program.diagnostics?.[MAIN] ?? []).map(reportText);
 
   test("a face folder missing a state the morph names keeps the morph off the looks that show it, naming the folder", () => {
     const warning = messages.find((message) => isReport(message, "look-without-morph-state"));

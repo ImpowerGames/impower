@@ -492,10 +492,11 @@ describe("the art and warnings the portrait morphs guide teaches", () => {
     for (const warning of [
       "that `spread` does not apply or changes nothing",
       "that a layer keeps its place in the rest pose",
+      "that a pose draws none of the labels a drawing takes its shape from",
     ]) {
       expect(troubleshooting).toContain(`- A warning ${warning}:`);
     }
-    for (const code of ["partner-missing", "paint-target-missing"]) expect(troubleshooting).toContain(`- A \`${code}\` warning:`);
+    expect(troubleshooting).toContain("- A `paint-target-missing` warning:");
     expect(troubleshooting).toContain("- A portrait that shows still with an error on the artwork:");
     expect(troubleshooting).toContain("- A single shape that fades instead of moving:");
   });

@@ -275,7 +275,7 @@ define morph.blink {
 }
 ```
 
-A pose that draws neither the label nor any label its `partner` lists leaves the drawing no shape to take: there it uses its fallback, or holds while the opening moves if a clip targets it, with a `partner-missing` warning on the artwork.
+A pose that draws neither the label nor any label its `partner` lists leaves the drawing no shape to take: there it uses its fallback, or holds while the opening moves if a clip targets it, with a warning on the artwork.
 
 ### Clips
 
@@ -1231,7 +1231,7 @@ When only part of a portrait moves, read the artwork's warnings and errors first
 - A single shape that fades instead of moving: its geometry or transform is one the morph cannot follow, and the warning names its layer.
 - A warning that `spread` does not apply or changes nothing: the drawing paints a stroke, has a fill or shape `spread` cannot grow, or is not a single contour without overlaps or its own mask, so it keeps its own size; or none of its drawings moves between poses, so the `spread` changes nothing; or a clip's `spread` cannot apply to an opening cut in a target's own coordinates.
 - A warning that a layer keeps its place in the rest pose: the `depth` names a state of a group the label does not change with, or a pose that draws none of the label's moving shapes, so they keep their place in the rest pose.
-- A `partner-missing` warning: a pose the label moves to or from draws neither it nor any label its `partner` lists. Add a drawing there, or list a label that pose draws.
+- A warning that a pose draws none of the labels a drawing takes its shape from: a pose the label moves to or from draws neither it nor any label its `partner` lists. Add a drawing there, or list a label that pose draws.
 - A `paint-target-missing` warning: a `paints` entry names a label its pose does not draw, so nothing takes that paint. Check the label's spelling, or the entry's `state`.
 - A clip that cuts nothing on one portrait while the rest of the morph plays: that portrait draws none of the entry's `targets` in any pose the morph drives, so the entry is skipped there ([Clips](#clips)). Check the targets' labels in its artwork. A label no portrait the morph plays on draws is reported where the morph writes it.
 - A look that is skipped for a folder that draws no `off`: the group has a state other than `on` and `off`, so it is not a switch and each state the morph names needs a layer.

@@ -1,7 +1,8 @@
 import { describe, expect, test } from "vitest";
 import { buildPreviewFixture } from "../../../../scripts/bench/preview-fixture.mjs";
 import { SparkdownCompiler } from "../../src/compiler/SparkdownCompiler";
-import { isReport } from "../reportText";
+import type { SparkProgram } from "../../src/compiler/types/programTypes";
+import { isReport, reportText } from "../reportText";
 
 const ROOT = "file:///proj/";
 const MAIN = `${ROOT}main.sd`;
@@ -216,10 +217,7 @@ describe("a morph written twice (#3393)", () => {
   });
 });
 
-const messagesOf = (program: { diagnostics?: Record<string, { message: unknown }[]> }) =>
-  (program.diagnostics?.[DEFINITIONS] ?? []).map(({ message }) =>
-    typeof message === "string" ? message : (message as { value: string }).value,
-  );
+const messagesOf = (program: Pick<SparkProgram, "diagnostics">) => (program.diagnostics?.[DEFINITIONS] ?? []).map(reportText);
 
 describe("a morph's parent named by two types (#3393)", () => {
   const SHARED = [

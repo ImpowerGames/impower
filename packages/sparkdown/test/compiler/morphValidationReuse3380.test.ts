@@ -166,6 +166,9 @@ const diagnosticsOf = (program: SparkProgram) =>
     )
     .sort();
 
+const namesIn = (program: SparkProgram, uri: string): unknown[] =>
+  (program.diagnostics?.[uri] ?? []).flatMap(({ data }) => Object.values(data?.values ?? {}));
+
 const positionOf = (text: string, offset: number) => {
   const before = text.slice(0, offset).split("\n");
   return { line: before.length - 1, character: before.at(-1)!.length };
@@ -248,9 +251,7 @@ describe("morph checks reuse their results when an edit changes nothing they rea
 
   test("both morphs of the shifted script are reported, and the mixed-forms error of its change morph is withdrawn", () => {
     const { program } = session(SHIFTED);
-    const reported = diagnosticsOf(program).join("\n");
-    expect(reported).toContain("`missing`");
-    expect(reported).toContain("`lost`");
+    expect(namesIn(program, MAIN)).toEqual(expect.arrayContaining(["missing", "lost"]));
     expect(program.diagnostics?.[MAIN]?.some((d) => d.code === "keyframes-mixed")).toBe(false);
   });
 
@@ -291,7 +292,7 @@ describe("morph checks reuse their results when an edit changes nothing they rea
   ])("with morphs in two scripts, lines added above the morphs of the %s move the diagnostics of that script alone", (_which, uri, find, by) => {
     const edit = session(SHIFTED, NOTES_MORPH + NOTES_TEXT);
     const reported = (program: SparkProgram, script: string) => diagnosticsOf(program).filter((d) => JSON.parse(d)[0] === script);
-    expect(reported(edit.program, NOTES).join("\n")).toContain("`faded`");
+    expect(namesIn(edit.program, NOTES)).toContain("faded");
     const before = { ...edit.compiler.morphWorkStats };
     const program = edit.replace(find, by, uri);
     const still = uri === MAIN ? NOTES : MAIN;

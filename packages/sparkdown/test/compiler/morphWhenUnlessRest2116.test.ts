@@ -380,9 +380,9 @@ ${talkSmile("").replace("define morph.talk_smile {", "define morph.talk_smile as
       { offset: 0, mouth: { state: "mouth." } },
       { offset: 1, mouth: { state: "open" } },
     ];
-    expect(errorsOnAs("define morph.talk as base {\n  blend = \"cut\"\n}\n", { keyframes })).toContain(empty);
+    expect(errorsOnAs("define morph.talk as base {\n  blend = \"cut\"\n}\n", { keyframes })).toContainEqual(empty);
     const written = diagnosticsOf(talkSmile('  rest {\n    mouth {\n      state = "mouth."\n    }\n  }\n')).filter((d) => d.severity === 1);
-    expect(written.map((d) => d.message)).toContain(empty);
+    expect(written.map((d) => d.message)).toContainEqual(empty);
   });
 
   test("inherited keyframe offsets from a parent the scripts do not write are checked, on the `as`", () => {

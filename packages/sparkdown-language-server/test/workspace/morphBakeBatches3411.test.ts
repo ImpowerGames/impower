@@ -379,7 +379,7 @@ describe("the language server's morph bakes while a project loads and changes (I
       await until(() => recorded(key) !== undefined);
       await settle();
       expect(codes(recorded(key))).not.toContain("source-unreadable");
-      expect(codes(publishes(BUNNY).at(-1))).not.toContain("morph-source-unreadable");
+      expect(codes(publishes(BUNNY).at(-1)).filter((code) => code.includes("source-unreadable"))).toEqual([]);
     }, 60_000);
   }
 
@@ -411,7 +411,7 @@ describe("the language server's morph bakes while a project loads and changes (I
     await until(() => recorded(key) !== undefined);
     await settle();
     expect(codes(recorded(key))).not.toContain("source-unreadable");
-    expect(codes(publishes(RABBIT).at(-1))).not.toContain("morph-source-unreadable");
+    expect(codes(publishes(RABBIT).at(-1)).filter((code) => code.includes("source-unreadable"))).toEqual([]);
   }, 60_000);
 
   it("bakes a layered picture whose twin is removed before the bake's turn", async () => {
@@ -448,7 +448,7 @@ describe("the language server's morph bakes while a project loads and changes (I
     await until(() => recorded(key) !== undefined);
     await settle();
     expect(codes(recorded(key))).not.toContain("source-unreadable");
-    expect(codes(publishes(KIT).at(-1))).not.toContain("morph-source-unreadable");
+    expect(codes(publishes(KIT).at(-1)).filter((code) => code.includes("source-unreadable"))).toEqual([]);
   }, 60_000);
 
   it("cancels the bakes of a deleted story, recording nothing for them", async () => {
@@ -536,7 +536,7 @@ describe("a picture's problems while the project's morphs are baking (I-3517)", 
     compile("[[bunny]]", "[[blocker]]", "[[rabbit]]");
     open();
     await idle();
-    expect(codes(publishes(BUNNY).at(-1))).toEqual(["morph-resource-missing"]);
+    expect(codes(publishes(BUNNY).at(-1))).toEqual(["resource-missing"]);
     expect(shown()).toEqual(await coldLoad("[[bunny]]", "[[blocker]]", "[[rabbit]]"));
   }, 60_000);
 
@@ -546,7 +546,7 @@ describe("a picture's problems while the project's morphs are baking (I-3517)", 
     await until(() => state.blockerStarted);
     await baked(1);
     compile("[[bunny]]");
-    expect(codes(publishes(BUNNY).at(-1))).toEqual(["morph-resource-missing"]);
+    expect(codes(publishes(BUNNY).at(-1))).toEqual(["resource-missing"]);
     expect(shown()).toEqual(await coldLoad("[[bunny]]"));
   }, 60_000);
 
@@ -582,7 +582,7 @@ describe("a picture's problems while the project's morphs are baking (I-3517)", 
     open();
     await idle();
     expect(codes(publishes(RABBIT).at(-1))).toEqual(["morph-source-unreadable"]);
-    expect(codes(publishes(BUNNY).at(-1))).toEqual(["morph-resource-missing"]);
+    expect(codes(publishes(BUNNY).at(-1))).toEqual(["resource-missing"]);
   }, 60_000);
 
   it("shows everything when the script is closed while the batch runs", async () => {

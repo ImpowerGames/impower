@@ -84,7 +84,7 @@ describe("a layer file its host could not size because it carries Exif data (#27
 
   test("does not hide the warning on another layer file of another size", () => {
     const program = compile(BLINK, { [BASE]: DOC, [MOUTH]: EXIF, [LIDS]: SMALL });
-    expect(layerReports(program).sort((a, b) => a.severity! - b.severity!)).toEqual([{ uri: LIDS, severity: 2 }, unchecked(MOUTH)]);
+    expect(layerReports(program).sort((a, b) => a.severity! - b.severity!)).toEqual([{ uri: LIDS, severity: 2, code: "mismatched-layer-size", values: expect.objectContaining({ picture: "ava" }) }, unchecked(MOUTH)]);
     expect(program.morphs?.variants["ava"]).toBeUndefined();
   });
 

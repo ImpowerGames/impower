@@ -155,7 +155,7 @@ describe("morphs that drive different groups play together", () => {
     });
     const artifact = bakeSet(svg);
     expect(artifact.status).toBe("static");
-    const mixed = bakedDiagnostics(artifact).filter((d) => d.code === "layer-shown-by-joint-states-of-morphs");
+    const mixed = bakedDiagnostics(artifact).filter((d) => d.code === "layer-in-groups-of-morphs");
     expect(mixed).toHaveLength(1);
     expect(mixed[0]).toMatchObject({ severity: "error", morphs: ["blink", "talk"] });
   });

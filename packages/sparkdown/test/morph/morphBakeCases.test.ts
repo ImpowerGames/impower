@@ -356,7 +356,7 @@ describe("morph bake: compositing and authored style", () => {
 </svg>`;
     expect(bake(dim, recipe()).parts.map((p) => p.kind)).toEqual(["live"]);
     const moved = bake(art(lash(UPPER_OPEN, "eyelash_left", ' style="fill:#111;\n\trotate : 10deg"') + lash(LOWER_OPEN), LASH_CLOSED), recipe());
-    expect(codes(moved)).toContain("unsupported-transform");
+    expect(codes(moved)).toContain("unfollowed-layer-transform");
   });
 
   test("a display attribute is hidden only by `none` between CSS whitespace", () => {
@@ -690,7 +690,7 @@ describe("morph bake: apertures that cannot be built", () => {
       lash(UPPER_OPEN, "eyelash_left", ` style="fill:#111 /* url(#gone) */;--text:'url(#gone)'"`) + lash(LOWER_OPEN),
       LASH_CLOSED,
     );
-    expect(codes(bake(commented, recipe()))).toEqual(["unreadable-artwork-style"]);
+    expect(codes(bake(commented, recipe()))).toEqual(["unreadable-layer-style"]);
   });
 
   test("a missing referenced resource is reported on the artwork", () => {

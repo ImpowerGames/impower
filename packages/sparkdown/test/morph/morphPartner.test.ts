@@ -258,11 +258,11 @@ describe("a label's `partner` lends it another label's drawing where its own pos
     expect(deep.diagnostics).toEqual(plain.diagnostics);
   });
 
-  test("`partner-missing` is reported once per bake with a message every variant shares", () => {
+  test("a missing partner is reported once per bake with a message every variant shares", () => {
     const recipe = partnerBlink(["eyelash_middle"]);
     const messages = ["one", "two"].map((variant) => {
       const artifact = bakeMorphArtifact({ source: partnerPortrait(), selection: {}, recipes: [recipe], key: variant, variant, uri: "file:///partner.svg" });
-      const missing = bakedDiagnostics(artifact).filter((d) => d.code === "partner-missing");
+      const missing = bakedDiagnostics(artifact).filter((d) => d.code === "partner-missing-in-aperture");
       expect(missing, variant).toHaveLength(1);
       expect(missing[0]).toMatchObject({ severity: "warning", layer: "eyeball_shadow_left", variant });
       return missing[0]!.message;
