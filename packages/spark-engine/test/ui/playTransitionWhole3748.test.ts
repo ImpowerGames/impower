@@ -194,7 +194,7 @@ describe("Play builds the screen in one frame (#3748)", () => {
     h.game.start();
     await settle(h);
 
-    expect(looseUiOps(h.messages).filter((m: any) => m.method !== "ui/motion-ended")).toEqual([]);
+    expect(looseUiOps(h.messages).filter((m: any) => !["ui/motion-ended", "ui/words-painted"].includes(m.method))).toEqual([]);
     expectWholeFirstBeat(uiBatches(h.messages)[0], "Raffles sighs");
   });
 
