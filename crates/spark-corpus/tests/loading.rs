@@ -191,8 +191,11 @@ fn displace(save: &mut String, beat: usize) {
     const FLOW: &str = r#""flow":""#;
     let mut beats = save.match_indices(r#"{"flags":"#);
     let (at, _) = beats.nth(beat).unwrap();
-    let place = at + save[at..].find(r#""position":"#).unwrap();
-    let name = place + save[place..].find(FLOW).unwrap() + FLOW.len();
+    let after = |from: usize, words: &str| {
+        let mut found = save.match_indices(words).map(|(at, _)| at + words.len());
+        found.find(|at| *at > from).unwrap()
+    };
+    let name = after(after(at, r#""position":"#), FLOW);
     save.insert_str(name, "no ");
 }
 

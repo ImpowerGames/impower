@@ -223,8 +223,10 @@ describe("a save that names a library there is none of", () => {
         expect(vm.loadSave(held).ok).toBe(true);
         continue;
       }
-      expect(() => vm.loadSave(held)).toThrow("A save names a library that there is none of.");
-      expect(() => vm.loadSave(held)).toThrow("A save names a library that there is none of.");
+      const refused = { ok: false, failure: { kind: "unreadable", message: "The save names a library that this engine does not have." } };
+      expect(vm.checkSave(held)).toEqual(refused);
+      expect(vm.loadSave(held)).toEqual(refused);
+      expect(vm.loadSave(held)).toEqual(refused);
       expect(vm.standing()).toEqual(standing);
     }
   });
