@@ -16530,21 +16530,15 @@
   {
    "id": "plain-header-break-13",
    "source": "store t = {\"a\", \"b\"}\nstore x = true\nscene start\n  choose\n    if x then\n      + \n        | [ -> )\n        Body.\n        done\n    end\n  end\nend\nscene next\n  Next.\n  done\nend\n",
-   "first": "",
-   "choices": [
-    "| ["
-   ],
-   "runs": [
-    {
-     "out": "| [\nBody.\n",
-     "errs": []
-    }
-   ],
+   "first": "| [\n|BEAT|Body.\n|BEAT|",
+   "choices": [],
+   "runs": [],
    "rt": [],
    "diags": [
-    "1@6:15-6:16 text-after-divert-arrow {\"text\":\")\"}"
+    "1@6:15-6:16 text-after-divert-arrow {\"text\":\")\"}",
+    "2@5:6-6:0 empty-choice"
    ],
-   "scopes": "d80b2ad5"
+   "scopes": "d399ba55"
   },
   {
    "id": "plain-header-break-14",
@@ -16567,25 +16561,19 @@
    "id": "plain-header-break-15",
    "source": "store t = {\"a\", \"b\"}\nstore x = true\nscene start\n  choose\n    if x then\n      + \n        | -> next -> next (\n        Body.\n        done\n    end\n  end\nend\nscene next\n  Next.\n  done\nend\n",
    "class": "C",
-   "first": "",
-   "choices": [
-    "|"
-   ],
-   "runs": [
-    {
-     "out": "| Next.\n",
-     "errs": []
-    }
-   ],
+   "first": "| Next.\n|BEAT|",
+   "choices": [],
+   "runs": [],
    "rt": [],
    "diags": [
     "1@2:0-2:11 unclosed-scene",
     "1@6:18-8:12 {\"kind\":\"markdown\",\"value\":\"Divert to `next` requires 0 arguments, but got 1\"}",
     "1@7:12-7:13 {\"kind\":\"markdown\",\"value\":\"Expected identifier after '.' on the same line\\n> e.g. `t.a.b`, not `t.a.` with `b` on the next line\"}",
     "1@9:4-9:7 text-after-divert-target {\"text\":\"end\"}",
+    "2@5:6-6:0 empty-choice",
     "2@7:8-8:12 unresolved-path {\"path\":\"Body.done\"}"
    ],
-   "scopes": "790b3cf4"
+   "scopes": "68a32583"
   },
   {
    "id": "plain-header-break-16",
