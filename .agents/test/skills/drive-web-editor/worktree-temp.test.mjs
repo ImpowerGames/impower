@@ -164,6 +164,31 @@ try {
     });
   }
 
+  const importer = path.join(scratch, "importing-script.mjs");
+  fs.writeFileSync(importer, [
+    'import os from "node:os";',
+    "const skills = process.argv[2];",
+    "const seen = () => { console.log(os.tmpdir()); process.exit(0); };",
+    'const state = () => ({ url: "http://127.0.0.1:1" });',
+    "const playwright = async () => ({ chromium: { executablePath: () => process.execPath, launchPersistentContext: seen, launch: seen } });",
+    "const runs = {",
+    '  withEditor: async () => (await import(skills + "/drive-web-editor/driver.mjs")).withEditor(() => {}, { device: null, state, launch: seen }),',
+    '  launchEditorBrowser: async () => (await import(skills + "/drive-web-editor/driver.mjs")).launchEditorBrowser({ headless: true, dir: process.argv[4], playwright }),',
+    '  withWorkbench: async () => (await import(skills + "/drive-vscode-web/driver.mjs")).withWorkbench("http://127.0.0.1:1", { launch: seen }, () => {}),',
+    "};",
+    "await runs[process.argv[3]]();",
+    "",
+  ].join("\n"));
+  for (const entry of ["withEditor", "launchEditorBrowser", "withWorkbench"]) {
+    check(`a script that imports the driver and calls ${entry} starts its browser with the checkout's .tmp as the temp folder`, () => {
+      const profile = fs.mkdtempSync(path.join(scratch, "p-"));
+      const r = node([importer, pathToFileURL(path.join(checkoutRoot, ".agents", "skills")).href, entry, profile], { cwd: checkoutRoot, env: baseEnv });
+      assert.equal(r.status, 0, r.stderr);
+      const seen = r.stdout.trim().split(/\r?\n/).at(-1);
+      assert.ok(sameDir(seen, expected), `the browser would start with ${seen}`);
+    });
+  }
+
   check("no driver or coordinator module takes a scratch folder from os.tmpdir()", () => {
     const skills = path.join(checkoutRoot, ".agents", "skills");
     const files = ["drive-web-editor", "drive-vscode-web"].flatMap((skill) => fs.readdirSync(path.join(skills, skill)).filter((f) => f.endsWith(".mjs") && f !== "worktree-temp.mjs").map((f) => path.join(skills, skill, f)));

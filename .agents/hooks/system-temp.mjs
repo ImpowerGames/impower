@@ -2,7 +2,7 @@ import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
-import { CHECK_SCRATCH_NAME, SCRATCH_NAME, githubCacheDir, vscodeDataDir } from "../skills/drive-web-editor/scratch-locations.mjs";
+import { CHECK_SCRATCH_NAME, PLAYWRIGHT_SCRATCH_NAME, SCRATCH_NAME, githubCacheDir, vscodeDataDir } from "../skills/drive-web-editor/scratch-locations.mjs";
 import { systemTemp } from "../skills/drive-web-editor/worktree-temp.mjs";
 import { CMDLET_PARAMETERS, COMMON_PARAMETERS } from "./powershell-parameters.mjs";
 import { copyOperation } from "./repository-copies.mjs";
@@ -119,7 +119,7 @@ function tempRoots() {
 function covered(parts, root) {
   const [name] = parts;
   if (RUNNER_SCRATCH.test(name)) return parts.length >= RUNNER_SCRATCH_DEPTH;
-  if (SCRATCH_NAME.test(name) || CHECK_SCRATCH_NAME.test(name) || CODEX_HOME_NAME.test(name) || SHARED_NAMES.has(name)) return true;
+  if (SCRATCH_NAME.test(name) || CHECK_SCRATCH_NAME.test(name) || PLAYWRIGHT_SCRATCH_NAME.test(name) || CODEX_HOME_NAME.test(name) || SHARED_NAMES.has(name)) return true;
   const checkout = inside(root, sourceCheckout);
   return Boolean(checkout) && inside(path.join(root, checkout.split(path.sep)[0]), path.join(root, name)) === "";
 }

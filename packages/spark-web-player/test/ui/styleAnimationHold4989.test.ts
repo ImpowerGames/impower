@@ -197,14 +197,14 @@ describe("in Chromium, an animation a style starts while a line is held (I-4989)
         let ended = false;
         void hold.add(slide()).then(() => (ended = true));
         const taken = [Number(slide().currentTime), slide().playbackRate, slide().playState];
-        slide().finish();
+        hold.finish(slide());
         hold.open(now(), true);
         await frames(2);
         return { taken, ended, shown: getComputedStyle(two).translate };
       }),
     );
     expect(seen.taken[0]).toBeCloseTo(STEP_MS, 1);
-    expect(seen.taken.slice(1)).toEqual([1, "paused"]);
+    expect(seen.taken.slice(1)).toEqual([0, "running"]);
     expect(seen).toMatchObject({ ended: true, shown: "180px" });
   }, 60_000);
 });
