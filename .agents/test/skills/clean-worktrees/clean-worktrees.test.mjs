@@ -2396,7 +2396,9 @@ const buildSessions = async ({ temp, mine, second, trees, git, cleanupIn }) => {
   serve(inScratch(43, "repo"), far);
   const whole = inScratch(44, "repo");
   serve(whole, path.join(path.dirname(whole), "linked"));
-  git(temp, "init", "-q", "--bare", inScratch(46, "bare.git"));
+  const bare = inScratch(46, "bare.git");
+  git(temp, "init", "-q", "--bare", bare);
+  git(bare, "fetch", "-q", path.join(second, "..", "origin.git"), "main:seed");
   const copy = inScratch(52, "copy");
   fs.cpSync(compare, copy, { recursive: true });
   const moved = inScratch(45, "moved");
@@ -2795,7 +2797,7 @@ try {
     ["a logged path counts whoever uses it now", [["return samePath(at, ctx.mainRoot) || gitLinkOf(at, ctx, deps).ours;", "return true;"]], "writer-34-x, whose worktree is not this repository's, was listed"],
     ["a worktree git lists goes with the finished session's folder it is in", [["itselfReason(dir, ctx, deps, fresh, nesting) ?? heldReason(nesting);", "itselfReason(dir, ctx, deps, fresh, nesting);"]], "writer-42-x, which holds what something else needs"],
     ["a repository goes with the finished session's folder though a worktree outside needs it", [["judged.set(dir, ownWorkReason(dir, inside, ctx, deps))", "judged.set(dir, null)"]], "writer-43-x, which holds what something else needs"],
-    ["a bare repository goes with the finished session's folder it is in", [["stores: scan.stores.filter(stays) }", "stores: [] }"]], "writer-46-x, which holds what something else needs"],
+    ["a bare repository goes with the finished session's folder it is in", [["stores: scan.stores.filter(stays),", "stores: [],"]], "writer-46-x, which holds what something else needs"],
     ["a folder whose name starts with two dots counts as outside", [["filter((p) => isInside(worktree, p));", "filter((p) => !path.relative(p, worktree).startsWith(\"..\"));"]], "writer-57-x, whose worktree"],
     ["a session's loose files go though its scratchpad is a worktree", [["unless(classifySessionFiles(item.scratch, found, deps, now, layout, waiting), () => itselfReason(item.scratch, now, deps, fresh))", "classifySessionFiles(item.scratch, found, deps, now, layout, waiting)"]], `${path.join("session-55", "scratchpad", "(2")}, which holds what something else needs`],
     ["a session's loose files go though its scratchpad is a bare repository", [[" || [\"HEAD\", \"objects\", \"refs\"].every(has)", ""]], `${path.join("session-56", "scratchpad", "(")}`],

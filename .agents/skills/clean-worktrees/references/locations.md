@@ -4,7 +4,7 @@ What clean-worktrees lists after the worktrees, and when each goes.
 
 ## A worktree inside one of these
 
-A driver directory, a redgreen snapshot, a test-suite run, a ticket folder or a session directory that everything below lets go still stays with a part that cannot be read, and while it is or holds a worktree git lists (unless the same run removes that worktree first) or anything else with a `.git`, or a bare repository, whose work the run cannot judge: check it by hand, then delete it by hand. A [clone in a session directory](#a-clone-in-a-session-directory) that holds nothing of its own is the one exception. The loose files of a session's private scratch directory and of the worktrees root stay while that directory is itself a worktree or a repository. The review and filer job directories have their own [ownership protection](classification.md#review-job-ownership).
+A driver directory, a redgreen snapshot, a test-suite run, a ticket folder or a session directory that everything below lets go still stays with a part that cannot be read, and while it is or holds a worktree git lists (unless the same run removes that worktree first) or anything else with a `.git`, or a bare repository, whose work the run cannot judge: check it by hand, then delete it by hand. The exceptions are a [clone in a session directory](#a-clone-in-a-session-directory) that holds nothing of its own and a [test repository](#a-test-repository-in-a-session-directory) the session made there. The loose files of a session's private scratch directory and of the worktrees root stay while that directory is itself a worktree or a repository. The review and filer job directories have their own [ownership protection](classification.md#review-job-ownership).
 
 ## A clone in a session directory
 
@@ -15,7 +15,19 @@ A repository inside a `writer-<N>-*`, `launch-<N>-*` or `resume-<N>-*` directory
 - Every commit on its branches, tags, HEAD, stash and reflog is also somewhere that stays. For a clone of this repository that is `origin` as the main checkout last fetched it, since the clone's own remote-tracking refs can name branches GitHub has deleted. For any other repository it is the clone's remote-tracking branches of a remote with a network address; a remote that is a path on this machine does not count.
 - Its configuration names no program or other file that reading it could run or follow.
 
-A repository with no remote, a linked worktree, a submodule, a bare repository, and one where any of this cannot be read or times out keep the directory, and the row says why. No other location has this exception.
+Any other repository there keeps the directory, and the row says why, unless it is a test repository by the next section. So does one where any of this cannot be read or times out. No other location has these two exceptions.
+
+## A test repository in a session directory
+
+A session that works on Git tooling makes throwaway repositories. In the same directories, one does not keep the directory, whatever commits, uncommitted files, linked worktrees or bare or separate Git directory it has, when all of this holds:
+
+- **It is all inside the directory**, links followed: its Git directory, its checkout, every linked worktree on its record, present or gone, and any repository it borrows objects from. The main checkout borrows no objects from the directory.
+- **It has no address outside it:** no remote, push address or branch setting names a network address or a path outside the directory.
+- **It is unrelated to this project:** the main checkout's repository has none of its commits, and none of their parents. Every commit in its object store counts, so also those only a reflog, the stash or nothing at all names. A history that is cut off, as in a shallow clone, cannot show this and keeps the directory, and so does a main checkout that is itself shallow.
+
+A checkout whose `.git` is a file or a link goes by the repository it leads to. The check reads objects, refs, reflogs and the configuration, and runs no filter or hook of the repository. A repository whose configuration includes another file or turns on per-worktree configuration keeps the directory, and so does one where any of this cannot be read or times out.
+
+This is safe because nothing outside the directory can need such a repository and it holds no work on this project's history. What goes with it is what goes with the loose files beside it, which the run removes anyway. As with a clone, a repository elsewhere that borrows objects from it (`--shared` or `--reference`) is not looked for. Files of this project copied into a new repository without its history count as loose files too.
 
 ## Other folders in a session's scratch
 
