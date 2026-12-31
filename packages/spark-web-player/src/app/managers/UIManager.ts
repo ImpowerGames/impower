@@ -1794,6 +1794,8 @@ export default class UIManager extends Manager {
 
   protected _runningDirect = false;
 
+  protected _applyingReceived = false;
+
   protected _draining = false;
 
   protected _applying = 0;
@@ -3914,18 +3916,24 @@ export default class UIManager extends Manager {
   }
 
   protected applyBatchMessage(message: IMessage, decision?: WriteDecision) {
-    if ("id" in message) {
-      const request = message as RequestMessage;
-      this._decision = decision;
-      let done: Promise<unknown>;
-      try {
-        done = this.onReceiveRequest(request);
-      } finally {
-        this._decision = undefined;
+    const outer = this._applyingReceived;
+    this._applyingReceived = true;
+    try {
+      if ("id" in message) {
+        const request = message as RequestMessage;
+        this._decision = decision;
+        let done: Promise<unknown>;
+        try {
+          done = this.onReceiveRequest(request);
+        } finally {
+          this._decision = undefined;
+        }
+        this.settleRequest(request, done);
+      } else {
+        this.onReceiveNotification(message as NotificationMessage);
       }
-      this.settleRequest(request, done);
-    } else {
-      this.onReceiveNotification(message as NotificationMessage);
+    } finally {
+      this._applyingReceived = outer;
     }
   }
 
@@ -4603,15 +4611,11 @@ export default class UIManager extends Manager {
       await this._wordsPainted.painted();
       return WordsPaintedMessage.type.result(null);
     }
+    this.stopDrawingAhead(msg);
     if (msg.method.startsWith("ui/") && !retiredOnly(msg) && this.holdsDirect(msg)) {
       return new Promise<Answer>((resolve, reject) => {
         this._queue.pushDirect({ msg, settle: { resolve, reject } });
       });
-    }
-    if (HALTS_DRAWING_AHEAD.has(msg.method)) {
-      this._drawAhead.halt();
-    } else if (INTERRUPTS_DRAWING_AHEAD.has(msg.method)) {
-      this._drawAhead.interrupt();
     }
     const decision = this._decision;
     this.endPreviewCutscene(msg);
@@ -4938,6 +4942,22 @@ export default class UIManager extends Manager {
     return undefined;
   }
 
+  protected stopDrawingAhead(msg: RequestMessage | NotificationMessage): void {
+    const halts = HALTS_DRAWING_AHEAD.has(msg.method);
+    if (!halts && !INTERRUPTS_DRAWING_AHEAD.has(msg.method)) {
+      return;
+    }
+    const received = this._applyingReceived || this._runningDirect;
+    const batch = BatchElementsMessage.type.isNotification(msg);
+    const startsLine = batch && !isPlainBatch(msg.params);
+    const sameLine = this._drawAhead.previewing ? this._drawAhead.listedIn((msg as StreamMessage).epoch) : batch;
+    if (halts && !received && (startsLine || !sameLine)) {
+      this._drawAhead.halt();
+    } else {
+      this._drawAhead.interrupt();
+    }
+  }
+
   protected motionEnded(): Promise<void> {
     const motion = this._motion;
     const view = this.app.overlay?.ownerDocument.defaultView ?? globalThis;
@@ -4954,14 +4974,9 @@ export default class UIManager extends Manager {
       this._motion = { before: new WeakSet(playedAnimations(this.app.overlay)) };
       return;
     }
-    const pauses = BatchElementsMessage.type.isNotification(msg) && isPlainBatch(msg.params) && !this._drawAhead.previewing;
-    if (HALTS_DRAWING_AHEAD.has(msg.method) && !pauses) {
-      this._drawAhead.halt();
-    } else if (pauses || INTERRUPTS_DRAWING_AHEAD.has(msg.method)) {
-      this._drawAhead.interrupt();
-    }
+    this.stopDrawingAhead(msg);
     if (DrawAheadMessage.type.isNotification(msg)) {
-      this._drawAhead.receive(msg.params.pictures, msg.params.previewing, msg.params.linesShown);
+      this._drawAhead.receive(msg.params.pictures, msg.params.previewing, msg.params.linesShown, (msg as StreamMessage).epoch);
       return;
     }
     this.endPreviewCutscene(msg);

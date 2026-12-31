@@ -59,12 +59,14 @@ export class DrawAhead {
   protected holds = 0;
   protected held?: DrawAheadPicture[];
   protected listedAfter = 0;
+  protected epoch?: number;
   previewing = false;
 
   constructor(protected host: DrawAheadHost) {}
 
-  receive(received: DrawAheadPicture[], previewing = false, linesShown = 0) {
+  receive(received: DrawAheadPicture[], previewing = false, linesShown = 0, epoch?: number) {
     this.halt();
+    this.epoch = epoch;
     this.listedAfter = linesShown;
     this.previewing = previewing;
     this.reaches = new Map();
@@ -91,6 +93,10 @@ export class DrawAhead {
       return;
     }
     this.start(queue);
+  }
+
+  listedIn(epoch: number | undefined): boolean {
+    return epoch !== undefined && epoch === this.epoch;
   }
 
   hold() {
