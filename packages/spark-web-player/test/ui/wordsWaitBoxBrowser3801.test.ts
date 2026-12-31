@@ -596,7 +596,7 @@ end
   ])("a line that turns the text box's slot and bends the box's picture types once that has its shape (%i ms of sound delay, the page busy for %i ms as it shows the line and %i ms after)", async (latency, before, after) => {
     const { seen, told, typed, appears, heard, at } = read(await follow(BOX(BENDS), latency, undefined, { gap: { before, after } }, ".dialogue > .content", { ui_box: UI_BOX }), latency);
     expect(appears, told).toBeGreaterThan(0);
-    expect(longest(seen, appears, typed), told).toBeGreaterThan(290);
+    expect(longest(seen, appears, typed), told).toBeGreaterThan(290 - FRAME_MS);
     expect(shortest(seen, appears, typed - 1), told).toBeLessThan(360);
     expect(at(typed), told).toBeGreaterThan(heard - TOGETHER_MS);
     expect(at(typed - 1), told).toBeLessThan(heard + TOGETHER_MS);

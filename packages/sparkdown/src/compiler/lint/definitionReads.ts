@@ -2,16 +2,15 @@ import type { Tree } from "@lezer/common";
 import { globalsIn, pictureKindsIn } from "../typecheck/bridge/definitionShapes";
 import { readDocumentUnits, type DefinitionReads, type LuauUnit, type UnitStory } from "../typecheck/bridge/LuauDocumentChecker";
 import { LuauDocumentCache } from "../typecheck/bridge/luauDocumentCache";
-import type { LuauAstUnit } from "../typecheck/bridge/readLuauAst";
 import { AstStatExpr, type AstExpr, type AstNode, type AstStat } from "../typecheck/luau/Ast";
 import type { UnreadLinesReader } from "./unreadLines";
 import { getDocumentLintFacts } from "./luauLintFacts";
 import { Offsets } from "./luauLintSupport";
 import { statementsUnit } from "./statementsUnit";
 import { isReadWithShown } from "./shownAlternators";
-import { placeStory, unitStory, type PlacedStatement } from "./storyStatements";
+import { placeStory, unitStory, type PlacedStory } from "./storyStatements";
 
-const placedStory = new WeakMap<Tree, ReadonlyMap<LuauAstUnit, readonly PlacedStatement[]>>();
+const placedStory = new WeakMap<Tree, PlacedStory>();
 
 export function readDefinitionReads(
   tree: Tree,
@@ -25,8 +24,9 @@ export function readDefinitionReads(
   const read = readDocumentUnits(tree, text, luauFile, cache);
   const facts = getDocumentLintFacts(tree, text, starts, read, cache, unreadLines);
   const offsets = new Offsets(starts, undefined);
-  let placed = placedStory.get(tree);
-  if (!placed) placedStory.set(tree, (placed = placeStory(read, facts, starts)));
+  let placement = placedStory.get(tree);
+  if (!placement) placedStory.set(tree, (placement = placeStory(read, facts, starts)));
+  const { placed, inCode } = placement;
   const story = new Map<AstStat, UnitStory>();
   const inFlows = new Set<AstExpr>();
   for (const [{ root }, statements] of placed) {
@@ -54,7 +54,7 @@ export function readDefinitionReads(
   });
   const alone = facts.outside.flatMap(({ expr, ignored }): LuauUnit[] => {
     if (ignored || inFlows.has(expr) || !readsCertainType(expr, offsets)) return [];
-    if (isReadWithShown(shownInFlows, expr, offsets)) return [];
+    if (isReadWithShown(shownInFlows, expr, offsets) || isReadWithShown(inCode, expr, offsets)) return [];
     const { from, to } = offsets.range(expr.location);
     return [statementsUnit("definitionRead", [new AstStatExpr(expr.location, expr)], [`${expr.location.begin.column}`, text.slice(from, to)])];
   });
