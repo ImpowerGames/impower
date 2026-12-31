@@ -220,11 +220,14 @@ describe("a style written `as` another takes the values that the other reads fro
     for (const read of [style.looked, style.drawn]) expect(fieldsOf(read())).toEqual(expected);
   });
 
-  test("with the kind's values beneath, which the drawn rule leaves out", async () => {
-    const style = await gameWith(...PARENT, "override style { color = 'blue', border = '2px' }", "define style.box as base { }");
-    const taken = { color: "red", gap: "1px", "@hovered": HOVERED };
-    expect(fieldsOf(style.looked())).toEqual({ ...taken, border: "2px" });
-    expect(fieldsOf(style.drawn())).toEqual(taken);
+  test.each<[string, string[]]>([
+    ["fixed", ["define style { color = 'blue', border = '2px' }"]],
+    ["from the story", ["store cold = 'blue'", "store wide = '2px'", "override style { color = cold, border = wide }"]],
+  ])("with the kind's values beneath, %s", async (_name, kind) => {
+    const style = await gameWith(...PARENT, ...kind, "define style.box as base { }");
+    for (const read of [style.looked, style.drawn]) {
+      expect(fieldsOf(read())).toEqual({ color: "red", gap: "1px", border: "2px", "@hovered": HOVERED });
+    }
   });
 
   const HELD = "define style.base { (@hovered) { color = 'blue', opacity = 1 } }";
@@ -241,6 +244,32 @@ describe("a style written `as` another takes the values that the other reads fro
   ])("nearer styles that take %s", async (_name, lines, expected) => {
     const style = await gameWith(TINT, ...lines);
     for (const read of [style.looked, style.drawn]) expect(fieldsOf(read())).toEqual(expected);
+  });
+
+  const GIVEN = "define style.box as base { (@hovered) = mine }";
+
+  test.each<[string, string[], Struct]>([
+    ["a constant", [GIVEN, "override style.box { (@hovered) { gap = '2px' } }"], { color: "red", gap: "2px" }],
+    ["a constant over a value of the table", [GIVEN, "override style.box { (@hovered) { color = 'green' } }"], { color: "green" }],
+    ["a value from the story", [GIVEN, "override style.box { (@hovered) { gap = tint } }"], { color: "red", gap: "red" }],
+    ["a constant, in two `override`s after an `override` that gives the table", ["define style.box as base { gap = '1px' }", "override style.box { (@hovered) = mine }", "override style.box { (@hovered) { gap = '2px' } }", "override style.box { (@hovered) { border = '3px' } }"], { color: "red", gap: "2px", border: "3px" }],
+  ])("a table given to a block, and then %s in that block, keeps the block of the style above away", async (_name, lines, block) => {
+    const nearer = lines.map((line) => line.replace("style.box", "style.middle"));
+    for (const styles of [lines, [...nearer, "define style.box as middle { }"]]) {
+      const style = await gameWith(TINT, MINE, HELD, ...styles);
+      expect(comparable(style.readIn("box", "@hovered", "opacity"))).toBeUndefined();
+      for (const read of [style.looked, style.drawn]) expect(read()["@hovered"]).toEqual(block);
+    }
+  });
+
+  test("a table given to a block inside a block keeps only that inner block away", async () => {
+    const style = await gameWith(
+      MINE,
+      "define style.base { (@hovered) { opacity = 1, (@focused) { color = 'blue', opacity = 1 } } }",
+      "define style.box as base { (@hovered) { (@focused) = mine } }",
+      "override style.box { (@hovered) { (@focused) { gap = '2px' } } }",
+    );
+    for (const read of [style.looked, style.drawn]) expect(read()["@hovered"]).toEqual({ opacity: "1", "@focused": { color: "red", gap: "2px" } });
   });
 
   test("the story reads them there too", async () => {

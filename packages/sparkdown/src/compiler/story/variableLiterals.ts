@@ -11,6 +11,7 @@ import { VariableReference } from "../../inkjs/compiler/Parser/ParsedHierarchy/V
 import { setStructField } from "../../program/StructDefinition";
 import { inheritDefaults, isStructMap, writtenKeys } from "../syntax/inheritDefaults";
 import {
+  GIVEN_TABLE,
   holdsVariableReads,
   recordVariableReads,
   resolveVariableFields,
@@ -108,13 +109,23 @@ const variableFieldsIn = (fields: Record<string, unknown>): VariableFields => {
   return named;
 };
 
+const withGivenTables = (fields: VariableFields, changed: Record<string, unknown>): VariableFields => {
+  const kept: VariableFields = { ...fields };
+  for (const [key, change] of Object.entries(changed)) {
+    const field = ownEntry(fields, key);
+    if (field === undefined || !isStructMap(change)) continue;
+    setStructField(kept, key, typeof field === "string" ? { [GIVEN_TABLE]: field } : withGivenTables(field, change));
+  }
+  return kept;
+};
+
 export function amendStyleVariables(
   styles: Map<string, VariableFields>,
   { mode, name, struct, variables = {} }: DefinitionAmendment,
 ): void {
   const changed = withVariableFields(writtenKeys(struct), variables);
   const held = mode === "override" ? styles.get(name) : undefined;
-  const fields = variableFieldsIn(held ? inheritDefaults(held, changed, true) : changed);
+  const fields = variableFieldsIn(held ? inheritDefaults(withGivenTables(held, changed), changed, true) : changed);
   if (Object.keys(fields).length > 0) styles.set(name, fields);
   else styles.delete(name);
 }
