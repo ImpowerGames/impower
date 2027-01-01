@@ -1167,6 +1167,8 @@ LuauIfBlockCondition:
     - '{{BEAT}}'
     - '{{END}}'
     - '[)\]}]'
+    # The close of a comment that an earlier line opened, with code after it.
+    - '{{LUAU_SLASH_CLOSE_BEFORE_CODE}}'
     # A line that neither goes on with the condition nor holds only a comment.
     - ^(?!{{LUAU_CONDITION_LINE_GOES_ON}})
 ```
@@ -1614,8 +1616,7 @@ Scene:
   # comment or annotation, then `Unknown` for anything else), so stray text is
   # read as `Unknown` instead of passed over unread — see §17.2.
   patterns: [
-    SceneWithParametersDeclaration, SceneWithoutParametersDeclaration, SparkdownLineComment, Annotation,
-    LuauLineComment, Unknown
+    SceneWithParametersDeclaration, SceneWithoutParametersDeclaration, Annotation, LuauComment, Unknown
   ]
   stopBefore: $ # closes at end-of-line
 ```

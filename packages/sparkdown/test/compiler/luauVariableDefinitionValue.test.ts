@@ -48,7 +48,7 @@ describe("the two declaration rules", () => {
     const narrativeEnds = patternEnds(narrative.end!);
     const luauOwn = endsWritten("(?=$)", "(?=[;)\\]}])", "(?={{LUAU_DECLARATION_STOP}})", "(?={{WS}}*[|])");
     const narrativeOwn = endsWritten(
-      "(?={{WS}}*(?:$|[&;)\\]}]))", "(?={{WS}}+{{LUAU_STORY_STATEMENT_START}})", "(?={{WS}}*{{LUAU_DECLARATION_STOP}})",
+      "(?={{WS}}*(?:$|[&;)\\]}]|{{LUAU_SLASH_CLOSE_BEFORE_CODE}}))", "(?={{WS}}+{{LUAU_STORY_STATEMENT_START}})", "(?={{WS}}*{{LUAU_DECLARATION_STOP}})",
       "{{LUAU_STORY_STATEMENT_AFTER_TYPE}}",
     );
     expect(luauEnds).toEqual(expect.arrayContaining([...luauOwn, ...endsWritten("(?=^)")]));

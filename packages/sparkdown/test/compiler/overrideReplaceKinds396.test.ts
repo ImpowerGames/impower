@@ -749,7 +749,6 @@ end
       "override the {care} now",
       "override the item {care}",
       "replace the and/or {care}",
-      "replace the http:\\//{care}",
       "replace the lamp {care} // now",
       "override ware.lamp {}",
       "replace layout main { playfield }",

@@ -8,7 +8,7 @@ import { tokenize } from "./vscodeGrammarSnapshot";
 
 export const LINE_COMMENT_MARKERS: Readonly<Record<string, string>> = {
   sparkdown: "//",
-  "sparkdown-luau": "--",
+  "sparkdown-luau": "//",
 };
 
 export type SkipReason =
@@ -53,7 +53,7 @@ function skipReasonAt(
   if (
     lineStart > 0 &&
     characterLanguages[lineStart - 1] !== characterLanguages[lineStart] &&
-    LINE_COMMENT_MARKERS[characterLanguages[lineStart]!] === "//"
+    characterLanguages[lineStart] === "sparkdown"
   ) {
     return "closes an open Luau body";
   }
