@@ -146,21 +146,28 @@ describe("a number in a definition's own body (I-4856)", () => {
   });
 });
 
-describe("the items of a definition after an edit (I-5101)", () => {
-  it("are checked as a new checker checks them", async () => {
-    const kind = block("tool", "b", ["a = 1", "{ c = 1 }"]) + body("weapon", "[1] = 10");
-    const session = livingSession({ [MAIN]: block("tool.probe", "b", ["a = 1", "{ c = 2 }"]) + body("weapon.axe", "[1] = 11") + SCENE, [OTHER]: kind });
+describe("the items of a definition after an edit are checked as a new checker checks them (I-5101)", () => {
+  const sessionOf = (kind: string, own: string) => livingSession({ [MAIN]: own + SCENE, [OTHER]: kind });
+
+  it.each<[string, string, string, [string, string, string, string[]][]]>([
+    ["of an item beside a name", block("tool", "b", ["a = 1", "{ c = 1 }"]), block("tool.probe", "b", ["a = 1", "{ c = 2 }"]), [
+      [MAIN, "{ c = 2 }", '{ c = "x" }', [NUMBER]],
+      [OTHER, "{ c = 1 }", '{ c = "t" }', []],
+    ]],
+    ["of a number in the body", body("weapon", "[1] = 10"), body("weapon.axe", "[1] = 11"), [
+      [MAIN, "[1] = 11", '[1] = "x"', [NUMBER]],
+      [OTHER, "[1] = 10", "[2] = 10", []],
+    ]],
+    ["of the kind's items to plain values", block("tool", "b", ["a = 1", "{ c = 1 }"]), block("tool.probe", "b", ["a = 1", "{ c = 2 }"]), [
+      [OTHER, "{ c = 1 }", "5", [wrong("{ c = 2 }", "number", "{ c: number }")]],
+    ]],
+  ])("%s", async (_, kind, own, edits) => {
+    const session = sessionOf(kind, own);
     expect((await session.step()).found).toEqual([]);
-    session.edit(MAIN, "{ c = 2 }", '{ c = "x" }');
-    expect((await session.step()).found).toEqual([NUMBER]);
-    session.edit(OTHER, "{ c = 1 }", '{ c = "t" }');
-    expect((await session.step()).found).toEqual([]);
-    session.edit(MAIN, "[1] = 11", '[1] = "x"');
-    expect((await session.step()).found).toEqual([NUMBER]);
-    session.edit(OTHER, "[1] = 10", "[2] = 10");
-    expect((await session.step()).found).toEqual([]);
-    session.edit(OTHER, '{ c = "t" }', "5");
-    expect((await session.step()).found).toEqual([wrong('{ c = "x" }', "number", "{ c: string }")]);
+    for (const [uri, before, after, found] of edits) {
+      session.edit(uri, before, after);
+      expect((await session.step()).found).toEqual(found);
+    }
   });
 });
 
