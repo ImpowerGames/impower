@@ -9,6 +9,7 @@ import {
   AstType,
   AstTypeError,
 } from "../luau/Ast";
+import { ALTERNATOR_CANDIDATES } from "../../syntax/alternators";
 import { isBlankOrComment } from "../../syntax/codeComments";
 import { Location, Position } from "../luau/Location";
 import {
@@ -432,9 +433,10 @@ export class LuauParserState {
     const reported = this.errors.length;
     this.report(this.unexpectedLocation(), message, malformed);
     const error = this.errors[reported];
-    if (error && this.current().kind === "sparkdown") {
+    const { kind, node } = this.current();
+    if (error && kind === "sparkdown" && node && ALTERNATOR_CANDIDATES.has(node.name)) {
       delete error.sparkdown;
-      error.atExpression = true;
+      error.atAlternator = true;
     }
     return error;
   }
