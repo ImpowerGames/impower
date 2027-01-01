@@ -61,8 +61,10 @@ variables:
     - /=
     - '%='
     - \^=
+    - \\=
     - ->
     - //
+    - \\
     - '&&'
     - \|\|
     - '!='
@@ -73,7 +75,7 @@ variables:
 
   # lookaround: LuauAttribute and LuauAttributeList own an `@` before an identifier or `[`; LuauUnreadableCharacter, last in its rules' patterns, must leave that `@` to them, and no order of patterns can, since it is the catch-all for what they decline. An `@` before a keyword opens neither.
   LUAU_UNREADABLE_CHARACTER:
-    - '[$!?%^|~\[\\]'
+    - '[$!?%^|~\[]'
     - '@(?!{{LUAU_NAME_OR_SQUARE_BRACKET}})'
     - '[^\x00-\x7F]'
 
@@ -204,8 +206,8 @@ variables:
   LUAU_LINE_ALTERNATOR_END_BEHIND: '{{LUAU_ALTERNATOR_WORDS_BEHIND}}{{LUAU_NOT_ASSIGNED_BEHIND}}[^\n]*{{LUAU_NAME_START_BEHIND}}end{{WS}}*'
 
   LUAU_NOT_ASSIGNED_BEHIND:
-    - '{{WS}}+[^\s.,:=\[+*/%^]'
-    - '[^a-zA-Z0-9_\s.,:=\[+*/%^]'
+    - '{{WS}}+[^\s.,:=\[+*/\\%^]'
+    - '[^a-zA-Z0-9_\s.,:=\[+*/\\%^]'
 
   LUAU_STORY_ASSIGNMENT_PLACE_BEHIND:
     - '{{LUAU_STORY_ASSIGNMENT_LINE_BEHIND}}'
@@ -253,7 +255,7 @@ variables:
 
   LUAU_CLOSED_ASSIGNMENT_HEAD_BEHIND:
     - '{{LUAU_CLOSED_DECLARATION_BEHIND}}'
-    - '{{LUAU_STORY_TARGETS_BEHIND}}{{WS}}*[-+*/%^.]*{{LUAU_CLOSED_VALUE_BEHIND}}'
+    - '{{LUAU_STORY_TARGETS_BEHIND}}{{WS}}*[-+*/\\%^.]*{{LUAU_CLOSED_VALUE_BEHIND}}'
 
   LUAU_CLOSED_DECLARATION_REST_BEHIND:
     - '[,:]{{LUAU_AFTER_UNTIL_PIECE_BEHIND}}*'
@@ -318,7 +320,7 @@ variables:
 
   LUAU_STORY_ASSIGNMENT_HEAD_BEHIND:
     - '{{LUAU_STORY_DECLARED_NAME_BEHIND}}'
-    - '{{LUAU_STORY_TARGETS_BEHIND}}{{WS}}*[-+*/%^.]*=[^=>\n][^\n]*'
+    - '{{LUAU_STORY_TARGETS_BEHIND}}{{WS}}*[-+*/\\%^.]*=[^=>\n][^\n]*'
 
   LUAU_STORY_DECLARED_NAME_REST_BEHIND:
     - '{{WS}}*[,:=][^\n]*'
@@ -1115,7 +1117,7 @@ repository:
   LuauInvalidStatementOperator:
     tag: operator
     name: keyword.operator.luau
-    match: '[-+*/%^#=<>~(){}\[\]:;]'
+    match: '[-+*/\\%^#=<>~(){}\[\]:;]'
 
   LuauInvalidStatementCharacter:
     tag: invalid
@@ -1598,7 +1600,7 @@ repository:
       - '{{BEAT}}'
       - '{{WS}}'
       - '[;|]'
-      - '[}$@!?\\]'
+      - '[}$@!?]'
       - '[^\x00-\x7F]'
       - '{{LUAU_RETURN_END_KEYWORDS}}'
       - ^{{LUAU_LINE_CONTINUATION}}

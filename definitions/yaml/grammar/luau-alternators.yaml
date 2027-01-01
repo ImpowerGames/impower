@@ -380,10 +380,8 @@ variables:
     - '{{LUAU_COMPARISON_WITH_EQUALS}}'
     - '[<](?![<])'
     - '[>]'
-    - '{{LUAU_ARITHMETIC_MINUS}}(?!=)'
-    - '[+*%^](?!=)'
-    - //?(?![/=])
-    - '[.][.](?!=)'
+    - (?!{{LUAU_ASSIGNMENT_OPERATORS}}){{LUAU_ARITHMETIC_OPERATORS}}
+    - '{{LUAU_CONCAT_OPERATOR}}(?!=)'
     - '{{LUAU_TYPECAST_OPERATOR}}'
 
   LUAU_ARM_IF_NAME: '{{LUAU_UNRESERVED_IDENTIFIER}}{{LUAU_SHARED_UNTIL_ACCESS_SUFFIX}}*'

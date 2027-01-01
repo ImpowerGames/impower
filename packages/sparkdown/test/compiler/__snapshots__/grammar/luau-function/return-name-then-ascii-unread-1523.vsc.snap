@@ -1,4 +1,4 @@
-text.source.sparkdown [0..215]
+text.source.sparkdown [0..172]
  ├─ meta.function.luau [0..12]
  │   ├─ keyword.control.luau [0..8]: "function"
  │   ├─ punctuation.whitespace.optional.sd [8..9]: " "
@@ -138,39 +138,4 @@ text.source.sparkdown [0..215]
  ├─ meta.function.luau [168..171]
  │   └─ meta.embedded.block.luau [168..171]
  │       └─ keyword.control.end.luau [168..171]: "end"
- ├─ Newline [171..172]: "\n"
- ├─ meta.function.luau [172..184]
- │   ├─ keyword.control.luau [172..180]: "function"
- │   ├─ punctuation.whitespace.optional.sd [180..181]: " "
- │   ├─ entity.name.function.luau [181..182]: "e"
- │   └─ meta.parameter.luau [182..184]
- │       ├─ punctuation.definition.template-expression.begin.sd [182..183]: "("
- │       └─ punctuation.definition.template-expression.end.sd [183..184]: ")"
- ├─ Newline [184..185]: "\n"
- ├─ meta.function.luau [185..198]
- │   └─ meta.function.body.luau [185..198]
- │       └─ meta.embedded.block.luau [185..198]
- │           ├─ punctuation.whitespace.optional.sd [185..187]: "  "
- │           ├─ storage.modifier.scope.luau [187..192]: "local"
- │           ├─ punctuation.whitespace.optional.sd [192..193]: " "
- │           └─ meta.embedded.line.luau [193..198]
- │               ├─ variable.other.readwrite.luau [193..194]: "x"
- │               ├─ punctuation.whitespace.optional.sd [194..195]: " "
- │               ├─ keyword.operator.assignment.luau [195..196]: "="
- │               ├─ punctuation.whitespace.optional.sd [196..197]: " "
- │               └─ constant.numeric.decimal.luau [197..198]: "1"
- ├─ Newline [198..199]: "\n"
- ├─ meta.function.luau [199..210]
- │   └─ meta.function.body.luau [199..210]
- │       ├─ meta.embedded.block.luau [199..209]
- │       │   └─ meta.function.luau [199..209]
- │       │       ├─ punctuation.whitespace.optional.sd [199..201]: "  "
- │       │       ├─ keyword.control.luau [201..207]: "return"
- │       │       ├─ punctuation.whitespace.optional.sd [207..208]: " "
- │       │       └─ variable.other.readwrite.luau [208..209]: "x"
- │       └─ meta.embedded.block.luau [209..210]: "\\"
- ├─ Newline [210..211]: "\n"
- ├─ meta.function.luau [211..214]
- │   └─ meta.embedded.block.luau [211..214]
- │       └─ keyword.control.end.luau [211..214]: "end"
- └─ Newline [214..215]: "\n"
+ └─ Newline [171..172]: "\n"
