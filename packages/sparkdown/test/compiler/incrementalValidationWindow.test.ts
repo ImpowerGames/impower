@@ -467,7 +467,7 @@ describe("a check that reads past the window of an edit reports what a fresh one
     [
       "a number in a function whose braces above gain a character no reading knows",
       "{<HERE>\"\nfunction({;\nx\n0w)\n",
-      "\\",
+      "$",
       "Malformed number",
       { before: true, after: false },
     ],

@@ -38,7 +38,7 @@ export const MISSING_TYPE = "Expected type";
 const LUAU_WHITESPACE_RUN = /^[ \t\r\n\v\f]+$/;
 const LUAU_NAME_START = /[A-Za-z_]/;
 const LUAU_TOKEN = new RegExp(
-  String.raw`${LUAU_NAME_SOURCE}|(?:\d|\.\d)[\d._]*(?:[eE][+-]?)?\w*|\.\.\.|\.\.=?|\/\/=?|[=~<>]=|::|->|[+\-*/%^]=|\S`,
+  String.raw`${LUAU_NAME_SOURCE}|(?:\d|\.\d)[\d._]*(?:[eE][+-]?)?\w*|\.\.\.|\.\.=?|\/\/=?|[=~<>]=|::|->|[+\-*/\\%^]=|\S`,
   "y",
 );
 const RUN_WRAPPER_END = RUN_WRAPPER_SUFFIX.slice("\n".length);

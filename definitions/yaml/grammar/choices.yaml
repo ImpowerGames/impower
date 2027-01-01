@@ -72,10 +72,9 @@ variables:
     - '{{WS}}*[-][>]'
     - '{{STORY_COMMENT_START}}'
     - '{{TAG_START}}'
-    - '[\\]'
 
   CHOICE_SUPPRESSION_SCAN_END:
-    - '[{`]'
+    - '[{`\\]'
     - '{{CHOICE_SUPPRESSION_SCAN_PAST_BRACE_END}}'
 
   # lookaround: ChoiceOnlyText reads a suppression's text up to a `]`, an arrow
@@ -102,11 +101,11 @@ variables:
   # lookaround: the same ends as CHOICE_SUPPRESSION_SCAN_CHARACTER, past an unclosed brace
   # (CHOICE_OPEN_BRACE), where no brace is a unit and none needs asking about. A backtick
   # there is text, as CHOICE_START_PAST_OPEN_BRACE reads it: the open interpolation claims
-  # the rest of the suppression's text, so no code span starts inside it.
+  # the rest of the suppression's text, so no code span starts inside it and a backslash
+  # is code, which escapes nothing.
   CHOICE_SUPPRESSION_SCAN_PAST_BRACE:
     - '{{CHOICE_SUPPRESSION_TAG}}'
     - '{{BLOCK_COMMENT_ON_LINE}}'
-    - '{{CHOICE_SUPPRESSION_ESCAPE}}'
     - (?!{{CHOICE_SUPPRESSION_SCAN_PAST_BRACE_END}})[^\r\n]
 
   CHOICE_SUPPRESSION_PAST_BRACE: '{{CHOICE_OPEN_BRACE}}{{CHOICE_SUPPRESSION_SCAN_PAST_BRACE}}*'
@@ -413,18 +412,14 @@ variables:
   CHOICE_START_PAST_OPEN_BRACE_PART:
     - '{{CHOICE_START_TEXT_END}}'
     - '{{STORY_COMMENT_START}}'
-    - '[\\]'
 
   # lookaround: ChoiceStartText's end, CHOICE_START_TEXT_END, and the comment rules of
   # ChoiceTextUnit (SparkdownBlockComment, SparkdownInlineComment). Past an
   # unclosed brace no interpolation is a unit (CHOICE_OPEN_BRACE), so only they
-  # stop the run, and a run started earlier cannot be interrupted by order. A
-  # backslash takes the character after it, as Escape reads it, so an escaped
-  # comment opener stops nothing.
-  CHOICE_START_PAST_OPEN_BRACE:
-    - '{{CHOICE_START_TEXT_ESCAPE}}'
-    - '[\\](?={{CHOICE_START_TEXT_END}})'
-    - (?!{{CHOICE_START_PAST_OPEN_BRACE_PART}})[^\r\n]
+  # stop the run, and a run started earlier cannot be interrupted by order. The
+  # open interpolation claims the text, so a backslash there is code, which
+  # escapes nothing.
+  CHOICE_START_PAST_OPEN_BRACE: (?!{{CHOICE_START_PAST_OPEN_BRACE_PART}})[^\r\n]
 
   CHOICE_START_OPEN_INTERPOLATION: '{{CHOICE_OPEN_BRACE}}{{CHOICE_START_PAST_OPEN_BRACE}}*'
 

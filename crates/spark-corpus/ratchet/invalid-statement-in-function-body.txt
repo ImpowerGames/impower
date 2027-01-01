@@ -23,7 +23,6 @@ reports-a-line-that-begins-with-a-character-no-luau-statement-b-877c61d6-2
 reports-a-line-that-begins-with-a-character-no-luau-statement-b-877c61d6-3
 reports-a-line-that-begins-with-a-character-no-luau-statement-b-877c61d6-4
 reports-a-line-that-begins-with-a-character-no-luau-statement-b-877c61d6-5
-reports-a-line-that-begins-with-a-character-no-luau-statement-b-877c61d6-6
 reports-a-line-that-is-not-a-statement-once-when-a-long-string-ce14db42
 reports-a-that-no-name-follows-once-when-the-next-line-is-a-comma-list
 reports-the-lines-of-a-type-function-s-body-that-are-not-statements

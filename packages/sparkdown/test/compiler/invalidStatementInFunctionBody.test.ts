@@ -344,7 +344,7 @@ describe("a line in a function body that is not a Luau statement (#1158)", () =>
   });
 
   it("reports a line that begins with a character no Luau statement begins with and closes the function at its own `end`", (context) => {
-    for (const line of ["!Hello", "?Who", "$5 a day", "&Hello", "\\Hello", "~Hello"]) {
+    for (const line of ["!Hello", "?Who", "$5 a day", "&Hello", "~Hello"]) {
       const luau = `function f()\n  ${line}\nend\n`;
       const source = `${luau}scene start\n  After it.\nend\n`;
       expect(errorsOf(source), line).toEqual(
