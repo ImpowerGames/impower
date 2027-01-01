@@ -36,7 +36,10 @@ import {
   TOP_LEVEL_START,
   type ProgramAddress,
 } from "@impower/sparkdown/src/compiler/types";
-import type { SimulationError } from "@impower/sparkdown/src/route";
+import {
+  DEFAULT_SEARCH_TIMEOUT,
+  type SimulationError,
+} from "@impower/sparkdown/src/route";
 import type { SparkProgram } from "@impower/sparkdown/src/compiler/types";
 import type { ProgramVmBackend } from "@impower/sparkdown/src/program/ProgramVmBackend";
 import { installSparkdownWorker } from "@impower/sparkdown/src/worker/installSparkdownWorker";
@@ -651,7 +654,12 @@ export function installPlayerWorker(connection: MessageConnection, vmBackend?: P
       return keep(undefined, false);
     }
     const tried = new Set<ProgramAddress>([to]);
-    for (let line = at.startLine - 1; line >= 0; line -= 1) {
+    const deadline = performance.now() + DEFAULT_SEARCH_TIMEOUT;
+    for (
+      let line = at.startLine - 1;
+      line >= 0 && performance.now() < deadline;
+      line -= 1
+    ) {
       const address = locator.addressAt(at.uri, line, { beat: "last" });
       if (address == null || tried.has(address)) {
         continue;

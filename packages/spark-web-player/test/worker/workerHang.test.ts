@@ -1,6 +1,7 @@
 import { GameExecutedMessage } from "@impower/spark-engine/src/game/core/classes/messages/GameExecutedMessage";
 import { GameExitedMessage } from "@impower/spark-engine/src/game/core/classes/messages/GameExitedMessage";
 import { GameWorkerRestartedMessage } from "@impower/spark-engine/src/game/core/classes/messages/GameWorkerRestartedMessage";
+import { DEFAULT_SEARCH_TIMEOUT } from "@impower/sparkdown/src/route";
 import { describe, expect, it, vi } from "vitest";
 import { DisplayPreviewMessage } from "../../src/main/workers/messages/DisplayPreviewMessage";
 import { WorkerBusyMessage } from "../../src/main/workers/messages/WorkerBusyMessage";
@@ -244,20 +245,42 @@ describe("a route that takes long to search or replay", () => {
     expect(longest).toBeLessThan(WORKER_HANG_AFTER_MS);
   }, 60_000);
 
-  it("is not reported stuck while it searches past and replays a long loop", async () => {
-    const { searching, replaying, longest, shown, failure } = await longestBusy(
+  const BUILD = [
+    "  The way in.",
+    "",
+    "  & total = build()",
+    "  The list holds {total} items.",
+    "end",
+    "",
+    "function build()",
+    "  local t = {}",
+    "  for i = 1, 8000 do t[i] = i end",
+    "  return #t",
+  ];
+
+  it("is not reported stuck while it looks above an unreachable line, past long loops, for one that shows", async () => {
+    const { searching, longest, shown } = await longestBusy(
       [
         "  The way in.",
         "",
-        "  & total = build()",
-        "  The list holds {total} items.",
-        "end",
-        "",
-        "function build()",
-        "  local t = {}",
-        "  for i = 1, 8000 do t[i] = i end",
-        "  return #t",
+        "  -> DONE",
+        "  & first = build()",
+        "  & second = build()",
+        "  & third = 1",
+        ...BUILD.slice(4),
       ],
+      "& third = 1",
+      10,
+      10,
+    );
+    expect(searching).toBeGreaterThan(WORKER_HANG_AFTER_MS);
+    expect(longest).toBeLessThan(WORKER_HANG_AFTER_MS);
+    expect(shown).toContain("The way in.");
+  }, 60_000);
+
+  it("is not reported stuck while it searches past and replays a long loop", async () => {
+    const { searching, replaying, longest, shown, failure } = await longestBusy(
+      BUILD,
       "The list holds",
       20,
       100,
@@ -288,6 +311,25 @@ describe("a route that takes long to search or replay", () => {
     expect(longest).toBeLessThan(WORKER_HANG_AFTER_MS);
     expect(failure).toBe("timeout");
     expect(shown).toContain("The way out.");
+  }, 60_000);
+
+  it("stops looking above an unreachable line at a limit when the lines there loop without end", async () => {
+    const { searching, longest } = await longestBusy(
+      [
+        "  The way in.",
+        "",
+        "  -> DONE",
+        ...Array.from({ length: 6 }, () => "  & total = spin(1)"),
+        "  & third = 1",
+        ...SPIN,
+      ],
+      "& third = 1",
+      10,
+      10,
+    );
+    expect(searching).toBeGreaterThan(DEFAULT_SEARCH_TIMEOUT);
+    expect(searching).toBeLessThan(2 * DEFAULT_SEARCH_TIMEOUT);
+    expect(longest).toBeLessThan(WORKER_HANG_AFTER_MS);
   }, 60_000);
 
   it("is still reported stuck when the line itself loops without end", async () => {

@@ -201,7 +201,7 @@ export class RoutePlanner {
 
   protected _plannedRouteStepCursor = 0;
 
-  protected _searching = false;
+  protected _exploring = false;
 
   protected _routeHeadway = 0;
   get routeHeadway(): number {
@@ -381,19 +381,25 @@ export class RoutePlanner {
     to: ProgramAddress,
     budget?: RouteBudget,
   ): RoutePlan | null {
-    this._searching = true;
-    try {
-      return RoutePlanner.planRoute(this._vm, this._view.root, from, to, {
+    return this.explore(() =>
+      RoutePlanner.planRoute(this._vm, this._view.root, from, to, {
         callDepthLimit: this._runner.callDepthLimit,
         ...budget,
-      });
+      }),
+    );
+  }
+
+  protected explore<R>(boundedRun: () => R): R {
+    this._exploring = true;
+    try {
+      return boundedRun();
     } finally {
-      this._searching = false;
+      this._exploring = false;
     }
   }
 
   noteProgress(): void {
-    if (this._searching) {
+    if (this._exploring) {
       this._routeHeadway++;
     }
   }
@@ -862,17 +868,21 @@ export class RoutePlanner {
     }
     return ending
       ? { kind: ending, at: this._runner.storyEndedAt }
-      : runAhead(this._vm, {
-          tunnelAtBase: this._runner.tunnelAtBase,
-          callDepthLimit: this._runner.callDepthLimit,
-        });
+      : this.explore(() =>
+          runAhead(this._vm, {
+            tunnelAtBase: this._runner.tunnelAtBase,
+            callDepthLimit: this._runner.callDepthLimit,
+          }),
+        );
   }
 
   jumpShowsBeat(address: ProgramAddress): boolean {
     this._runner.jumpTo(address, true);
-    return showsBeatAhead(this._vm, {
-      tunnelAtBase: this._runner.tunnelAtBase,
-    });
+    return this.explore(() =>
+      showsBeatAhead(this._vm, {
+        tunnelAtBase: this._runner.tunnelAtBase,
+      }),
+    );
   }
 
   protected plannedRouteStartsAs(from: string): boolean {
