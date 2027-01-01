@@ -31,6 +31,7 @@ import type { PresenceTimeline } from "../compose/PresenceTimeline";
 import type { RedrawSweep } from "../compose/RedrawSweep";
 import type { ScreenStanding } from "../compose/ScreenStanding";
 import type { SettledPictures } from "../compose/SettledPictures";
+import type { StandingElements } from "../compose/StandingElements";
 import type { SwapGroups } from "../compose/SwapGroups";
 import type { ShowingClaims } from "../compose/ShowingClaims";
 import type { LayoutCatalog } from "../inspect/LayoutCatalog";
@@ -122,6 +123,7 @@ export interface UICollaborators {
   cutscenes: Cutscenes;
   text: TextChannel;
   page: PageChannel;
+  standing: StandingElements;
   image: ImageChannel;
   streamRecorder: StreamRecorder;
   heldRooms: HeldRooms;

@@ -114,6 +114,7 @@ function channelOf(places: Record<string, string[]>) {
         },
         waitsToArrive: (el: Element) => now.waiting.has(el.id),
       } as never,
+      standing: { fill: () => {} },
       motions: {
         get collectingPictures() {
           return now.collecting;
@@ -155,6 +156,7 @@ function channelOf(places: Record<string, string[]>) {
       holdsRoom: (el) => now.room.has(el.id),
       keptHidden: () => false,
       noteHidden: (el, hidden) => log.push(`${hidden ? "hidden" : "seen"} ${el.id}`),
+      noteTaken: () => {},
       updateElementUncounted: (el, state) => log.push(`update ${el.id} ${JSON.stringify(state)}`),
       namesWriteElements: () => now.names,
       emitSettled: async (request) => {
