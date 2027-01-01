@@ -1,6 +1,5 @@
 import type { SyntaxNode, Tree } from "@lezer/common";
 import type { LuauSyntaxDiagnostic } from "../../types/diagnosticTypes";
-import { opensSlashBlockComment } from "../../syntax/codeComments";
 import { statementHolding } from "../../syntax/cstTraversal";
 import { cutIslands } from "../../syntax/storyBlocks";
 import { isExplicitRuleName } from "../../syntax/ruleNames";
@@ -15,8 +14,6 @@ import { inDocumentLines, reportsAt } from "./unitDiagnostics";
 export type { LuauSyntaxDiagnostic };
 
 const SPARKDOWN_SYNTAX = new Set(["LuauLabel", "LuauGotoStatement"]);
-
-const STOPS_AT_UNCLOSED_COMMENT = /, got unfinished comment$/;
 
 const MISSING_BLOCK_CLOSER = /^Expected '(?:end|until)' \(to close '(?:then|do|repeat|function|else|elseif)' at [^)]*\), got /;
 
@@ -91,7 +88,6 @@ export function luauSyntaxDiagnostics(
       const { missingDo } = syntaxError;
       const storeIndependent = isStoreIndependent(syntaxError);
       const { start, written } = writtenAt(unit, syntaxError);
-      if (STOPS_AT_UNCLOSED_COMMENT.test(message) && opensSlashBlockComment(text.slice(offsetOf(start)))) continue;
       const end = syntaxErrorEnd(start, written, message, () => lineStartsOf().length);
       if (missingDo ? !pureLuau && inStoryStore(placeOf(missingDo.loop)) : isSparkdownSyntax(end)) continue;
       const inPureLuau = pureLuau || inFunction(start) || (inCutIsland(start) && !inStoryStore(start));

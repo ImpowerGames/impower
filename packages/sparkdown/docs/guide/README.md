@@ -30,7 +30,7 @@ Read in order:
 24. **[Choices](./Choices.md)** — a `choose` block's options, what the menu shows and what a picked option echoes, options in an `if` or another block, square brackets, and a speaker cue that makes the echo a character's dialogue line.
 25. **[Writing Text to the Screen](./WritingText.md)** — `(write TARGET text)` and `(erase TARGET)` to write or clear a named element without a click, `#clear`, writing before a layout opens, and when to bind an element to a variable instead.
 26. **[Text Effects](./TextEffects.md)** — letter-by-letter effects on story text with `~~`, `::` and `<name>text</name>`, defining custom `texteffect` blocks with `keyframes`, `timing`, `stagger_delay` and `as`, looping vs. one-time effects, combining nested effects, `tilde_effect` and `colon_effect` on typewriters, and the built-in `wavy`, `shaky`, `rainbow` and `pop` effects.
-27. **[Comments](./Comments.md)** — which marker comments out which line: `//` and `/* */` in story text, `--` and `--[[ ]]` in Luau code and interface bodies, why `--` in the story is a dash, and the quick fix for a `//` written in Luau code.
+27. **[Comments](./Comments.md)** — `//` and `/* */` on every line of a script, how to show two slashes, and `\` to divide and round down.
 28. **[Lists, Tables and Page Elements](./Elements.md)** — the built-in elements for lists, tables, headings, quotations and foldouts, the `foldoutlabel` a `foldout` makes from its quoted text, wide tables, choosing a file and progress bars.
 29. **[Keywords in a Scene](./Keywords.md)** — which words start a statement in a scene, why such a line ends after them, and the `\` that shows a line of text starting with one.
 

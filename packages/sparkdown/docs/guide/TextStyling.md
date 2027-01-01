@@ -15,7 +15,7 @@ Story text takes its look from marks written around words and from tags written 
 | `::word::` | shaky | `<shaky=1>word</shaky>` |
 | `` `word` `` | exactly as written, with no marks, tags or `{ }` read inside | |
 
-Write more marks for more strength: `**word**` is `<b=2>`, `///word///` is `<i=3>`, `--word--` is `<s=2>` and `~~~word~~~` is `<wavy=2>`. A speaking character stresses bold, italic, underlined and struck-through words, and each extra mark stresses the word more. Wavy and shaky words type more slowly as their strength grows: `<wavy=2>` types at half the speed of `<wavy=1>`. Strikethrough takes one or two dashes. For custom letter-by-letter effects, `<name>text</name>` tags, and changing what `~~` and `::` play on a typewriter, see [Text Effects](./TextEffects.md).
+Write more marks for more strength: `**word**` is `<b=2>`, `___word___` is `<u=3>`, `--word--` is `<s=2>` and `~~~word~~~` is `<wavy=2>`. A speaking character stresses bold, italic, underlined and struck-through words, and each extra mark stresses the word more. Wavy and shaky words type more slowly as their strength grows: `<wavy=2>` types at half the speed of `<wavy=1>`. Strikethrough takes one or two dashes. Italics take one slash, since `//` starts a comment; write `<i=2>word</i>` for more. For custom letter-by-letter effects, `<name>text</name>` tags, and changing what `~~` and `::` play on a typewriter, see [Text Effects](./TextEffects.md).
 
 Marks of different kinds nest two deep: `*/word/*` is bold and italic (23.2 says what happens with a third). Write the star outside, since `/*` starts a comment.
 
@@ -30,12 +30,12 @@ end
 
 A mark opens a span where no letter or digit stands right before it, the next character is neither a space nor another of the same mark, and its closing marks follow later in the same line's text. It closes at the same number of marks with no space before them and no letter or digit after them. Punctuation on either side is fine, inside the marks or outside them: `"*qualms*"`, `*"No money"*`, `/(softly)/`, `/Moonlight/.` and `_BANG_!` are all styled.
 
-A mark that no closing mark follows is plain text, and shows as written: `Go *far away` shows its star. Slashes right after a letter's colon and a dash before a number never open a span, so `Visit http://example.com today.` keeps its slashes and `It is -5 degrees` keeps its minus sign, inside a span too: `//Visit http://example.com today//` is italic and `-It is -5 degrees-` is struck through.
+A mark that no closing mark follows is plain text, and shows as written: `Go *far away` shows its star. A dash before a number never opens a span, so `It is -5 degrees` keeps its minus sign, inside a span too: `-It is -5 degrees-` is struck through.
 
 These stay as plain text too:
 
 - A mark inside a word or a number: `foo_bar`, `Strong-willed`, `50/50`, `5*6`, `word--word`.
-- Slashes right after a colon that follows a letter or digit, and a dash before a number: `http://`, `-5`, `-.5`. Slashes after a run of colons do open, so `::/word/::` is shaky and italic. To strike a number through, write the tag: `<s>5</s>`.
+- A slash right after a colon that follows a letter or digit, and a dash before a number: `file:/home/`, `-5`, `-.5`. A slash after a run of colons does open, so `::/word/::` is shaky and italic. To strike a number through, write the tag: `<s>5</s>`.
 - A mark with a space after it: `2 * 3`, `a - b`, `a -- b`.
 - A run of marks with nothing after it: `***`, `Sign here: _____`.
 - Three or more dashes: `---`. `->` is an arrow.

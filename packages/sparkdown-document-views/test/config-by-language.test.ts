@@ -306,6 +306,11 @@ describe("a .sdm document", () => {
     expect(pressEnter(editor)).toBe("local f = function()\n  |\n");
   });
 
+  it("closes `/*` with `*/`", () => {
+    const editor = parsedView("/|\n", LUAU_URI);
+    expect(type(editor, "*")).toBe("/*|*/\n");
+  });
+
   it("closes `--[[` with `]]`", () => {
     const editor = parsedView("--[|\n", LUAU_URI);
     expect(type(editor, "[")).toBe("--[[|]]\n");

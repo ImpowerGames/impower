@@ -1,0 +1,359 @@
+import { describe, expect, test } from "vitest";
+import ScreenplayParser from "../../../sparkdown-screenplay/src/classes/ScreenplayParser";
+import { createSparkdownParser } from "../../src/compiler/syntax/parser";
+import { markTags, tagMarks } from "../../src/display/shorthandTags";
+import { testCompiler, testStory } from "../engineUnderTest";
+import { reportText } from "../reportText";
+
+const MAIN = "file:///project/main.sd";
+const MODULE = "file:///project/helper.sdm";
+
+function compile(text: string, uri = MAIN, others: Record<string, string> = {}) {
+  const compiler = testCompiler();
+  const files = Object.entries({ ...others, [uri]: text }).map(([file, source]) => {
+    const [, name, ext] = /([^/]+)\.(\w+)$/.exec(file)!;
+    return { uri: file, type: "script", name, ext, version: 1, languageId: "sparkdown", text: source };
+  });
+  compiler.configure({ files } as never);
+  const { program } = compiler.compile({ textDocument: { uri } });
+  const diagnostics = Object.values(program.diagnostics ?? {})
+    .flat()
+    .map((d) => `${d.range.start.line + 1}:${d.range.start.character} ${reportText(d)}`);
+  return { program, diagnostics };
+}
+
+function play(text: string, others?: Record<string, string>) {
+  const { program, diagnostics } = compile(text, MAIN, others);
+  expect(diagnostics).toEqual([]);
+  const story = testStory(program.chunks!);
+  const shown: string[] = [];
+  const tags: string[] = [];
+  while (story.canContinue) {
+    const line = (story.Continue() ?? "").replace(/\n$/, "");
+    if (line.trim() !== "") shown.push(line);
+    tags.push(...(story.currentTags ?? []));
+  }
+  return { shown, tags, choices: story.currentChoices.map((choice) => choice.text), program };
+}
+
+const scene = (...lines: string[]) => ["scene start", ...lines.map((line) => `  ${line}`), "end", ""].join("\n");
+
+const valueOf = (...body: string[]) =>
+  play(["function value(n)", ...body.map((line) => `  ${line}`), "end", "", scene("{value(9)}")].join("\n")).shown;
+
+const EVERY_PLACE = `---
+title: The Fare // jotting
+/* jotting
+   jotting */
+author: Ann /* jotting */ Lee
+---
+
+// jotting
+store coins = 9 // jotting
+store fare /* jotting */ = 2
+
+define character.RAFFLES { // jotting
+  name = "Raffles" // jotting
+  /* jotting
+     jotting */
+}
+
+function half(whole) // jotting
+  /* jotting
+     jotting */
+  local a = whole /* jotting */ \\ 2//jotting
+  return a // jotting
+end
+
+define style.hud {
+  color = "red" // jotting
+  /* jotting */
+}
+
+layout hud { /* jotting */
+  // jotting
+  text "Coins: {coins /* jotting */}" // jotting
+  row /* jotting
+    jotting */ #color=red {
+    text "Fare" /* jotting */
+  }
+}
+
+component fare_badge(n) { // jotting
+  /* jotting */
+  text "{n}" // jotting
+}
+
+run helper
+
+scene start // jotting
+  The stairs creak. // jotting
+  The rail creaks.//jotting
+  The door /* jotting */ is locked. # creak // jotting
+  & coins \\= 2 // jotting
+  & coins = coins /* jotting */ + 1
+  if coins \\ 2 > 1 then // jotting
+    You have {half(coins) /* jotting */} tickets.
+  end//jotting
+  RAFFLES: /* jotting */ Mind your head. // jotting
+  /* jotting
+  jotting */
+  -> next // jotting
+end
+
+scene next /* jotting */
+  The end.
+  done /* jotting */
+end
+`;
+
+const HELPER = `// jotting
+local fare = 3 // jotting
+/* jotting
+   jotting */
+local price = fare /* jotting */ \\ 2
+assert(price == 1)//jotting
+`;
+
+test("both comment forms are read in every place, and none reaches the player", () => {
+  const { shown, tags, program } = play(EVERY_PLACE, { [MODULE]: HELPER });
+  expect(shown).toEqual(["The stairs creak.", "The rail creaks.", "The door is locked.", "You have 2 tickets.", "Mind your head.", "The end."]);
+  expect(tags).toEqual(["creak"]);
+  expect(program.frontMatter).toEqual({ title: ["The Fare"], author: ["Ann Lee"] });
+  expect(JSON.stringify([program.context, program.sparkle, program.styles]).replaceAll("{coins /* jotting */}", "{coins}")).not.toContain("jotting");
+});
+
+describe("`//` is no division", () => {
+  test.each([
+    ["local half = n // 2", "9"],
+    ["local half = n//2", "9"],
+    ["local half = n \\ 2", "4"],
+  ])("`%s` gives %s", (line, value) => {
+    expect(valueOf(line, "return half")).toEqual([value]);
+  });
+
+  test("`//=` leaves a line that assigns nothing", () => {
+    const { diagnostics } = compile(`function value(n)\n  n //= 2\n  return n\nend\n${scene("{value(9)}")}`);
+    expect(diagnostics).toEqual(["2:2 Incomplete statement: expected assignment or a function call"]);
+  });
+
+  test("`f(a // b)` reports Luau's own error and nothing about the comment", () => {
+    const { diagnostics } = compile(`function value(a, b)\n  return tostring(a // b)\nend\n${scene("{value(9, 2)}")}`);
+    expect(diagnostics).toContain("3:0 Expected ')' (to close '(' at line 2), got 'end'");
+    expect(diagnostics.join("\n")).not.toMatch(/comment|\/\//);
+  });
+
+  test("`gold//2` ends the value of `until`, `match` and `plural` at `gold`", () => {
+    const text = `store gold = 2\n${scene(
+      "repeat", "  Once.", "until gold//2",
+      "match gold//2", "  | 2 => Two.", "  | other => Another.", "end",
+      "plural gold // 2", "  | one => One coin.", "  | other => Some coins.", "end",
+    )}`;
+    expect(play(text).shown).toEqual(["Once.", "Two.", "Some coins."]);
+  });
+});
+
+describe("two slashes in story text", () => {
+  test.each([
+    ["Visit http://example.com today.", "Visit http:"],
+    ["Visit `http://example.com` today.", "Visit http://example.com today."],
+    ["Visit http:\\//example.com today.", "Visit http://example.com today."],
+    ["Left \\/* and right.", "Left /* and right."],
+  ])("`%s` shows `%s`", (line, shown) => {
+    expect(play(scene(line)).shown).toEqual([shown]);
+  });
+
+  test("`//word//` and `///word///` are comments, and `/word/` is italics", () => {
+    expect(play(scene("One //word//", "Two ///word///", "//word//", "Three /word/")).shown).toEqual(["One", "Two", "Three word"]);
+  });
+
+  test("a tag of italics is written back as a mark only at strength 1", () => {
+    expect(tagMarks("i=1")).toEqual({ tag: "i", marks: "/" });
+    expect(tagMarks("i=2")).toBeUndefined();
+    expect(markTags("//")).toBeUndefined();
+    expect(tagMarks("b=2")).toEqual({ tag: "b", marks: "**" });
+  });
+
+  test("a `//` takes the closing brace of a value with it, and a `/* } */` does not", () => {
+    expect(compile(`store coins = 2\n${scene("You have {coins // note}.")}`).diagnostics).not.toEqual([]);
+    expect(play(`store coins = 2\n${scene("You have {coins /* } */}.")}`).shown).toEqual(["You have 2."]);
+  });
+
+  test("an arm between two glue marks leaves its comments out", () => {
+    expect(play(scene("A .. queue | red /* note */ one | blue .. door.", "A .. queue | red // note | blue .. door.")).shown).toEqual(["A red one door.", "A red door."]);
+  });
+
+  test("options leave their comments out", () => {
+    expect(play(scene("choose", "  * One//note", "    A.", "  * Two /* note */ doors // note", "    B.", "end")).choices).toEqual(["One", "Two doors"]);
+  });
+});
+
+describe("a comment after a tag", () => {
+  test.each([
+    ["Hello. # pause // note", ["pause"]],
+    ["Hello. # pause//note", ["pause"]],
+    ["Hello. # pause /* note */", ["pause"]],
+    ["Hello. # long /* note */ pause", ["long pause"]],
+    ["Hello. # a # b // note", ["a", "b"]],
+    ["Hello. # see http://example.com", ["see http:"]],
+    ["Hello. # see http:\\//example.com // note", ["see http://example.com"]],
+    ["Hello. # see `http://example.com` now", ["see `http://example.com` now"]],
+    ["Hello. # see `http://example.com", ["see `http:"]],
+    ["Hello. # {coins} http:\\//example.com", ["2 http://example.com"]],
+    ["Hello. # a \\\\// note", ["a \\"]],
+  ])("`%s` has the tags %j", (line, tags) => {
+    const played = play(`store coins = 2\n${scene(line)}`);
+    expect(played.tags).toEqual(tags);
+    expect(played.shown).toEqual(["Hello."]);
+  });
+
+  test("a comment that runs on past a tag's line ends the tag", () => {
+    expect(play(scene("Hello. # pause /* note", "note */", "Next.")).tags).toEqual(["pause"]);
+  });
+
+  test("an arm's tag ends at its comment", () => {
+    expect(play(scene("A .. queue | red # lamp // note | blue .. door.")).tags).toEqual(["lamp"]);
+  });
+});
+
+describe("the title page", () => {
+  const PAGE = (title: string) => `---\ntitle: ${title}\n---\n${scene("Hi.")}`;
+  const printed = (title: string) =>
+    new ScreenplayParser().parse(PAGE(title)).find(({ tag }) => tag === "meta:title")!.text!.trim();
+
+  test.each([
+    ["The Fare // working title", "The Fare", "The Fare"],
+    ["The Fare/* working title */", "The Fare", "The Fare"],
+    ["See http://example.com", "See http:", "See http:"],
+    ["See `http://example.com`", "See `http://example.com`", "See `http://example.com`"],
+    ["See http:\\//example.com", "See http:\\//example.com", "See http:\\//example.com"],
+    ["The Fare -- working title", "The Fare", "The Fare"],
+  ])("`%s` is the title `%s`", (title, value, text) => {
+    const { program, diagnostics } = compile(PAGE(title));
+    expect(diagnostics).toEqual([]);
+    expect(program.frontMatter).toEqual({ title: [value] });
+    expect(printed(title)).toBe(text);
+  });
+
+  test("a comment over several lines holds no field", () => {
+    const { program } = compile(`---\ntitle: The Fare /* note\nauthor: Ann */\ndraft: 2\n---\n${scene("Hi.")}`);
+    expect(program.frontMatter).toEqual({ title: ["The Fare"], draft: ["2"] });
+  });
+
+  test("a type-checking mode may have a comment after it", () => {
+    expect(compile(`---\ntypecheck: strict // note\n---\n${scene("Hi.")}`).diagnostics).toEqual([]);
+  });
+});
+
+describe("a layout attribute's value", () => {
+  const sourceOf = (line: string) => {
+    const { program } = play(`layout hud {\n  ${line}\n}\n${scene("Hi.")}`);
+    return (program as any).sparkle.layouts.hud.children[0].props.src?.value;
+  };
+
+  test.each([
+    ["image #src=https://example.com/a.png", "https:"],
+    ['image #src="https://example.com/a.png"', "https://example.com/a.png"],
+    ["image #src=art/a.png // note", "art/a.png"],
+    ["image #src=art/a.png/* note */", "art/a.png"],
+  ])("`%s` holds `%s`", (line, value) => {
+    expect(sourceOf(line)).toBe(value);
+  });
+});
+
+describe("a comment sign that is text in code", () => {
+  test.each([
+    ['"a // b /* c"', "a // b /* c"],
+    ["'a // b /* c'", "a // b /* c"],
+    ["[[a // b /* c]]", "a // b /* c"],
+    ["[=[a // ]] /* c]=]", "a // ]] /* c"],
+    ["`a // {n /* note */} /* c`", "a // 9 /* c"],
+  ])("`%s` is the string `%s`", (string, value) => {
+    expect(valueOf(`local s = ${string} // note`, "return s")).toEqual([value.replace(/^`|`$/g, "")]);
+  });
+
+  test("a regex literal that ends in an escaped slash is whole", () => {
+    const text = "local pattern = @/a\\// // note";
+    const found: string[] = [];
+    createSparkdownParser(MODULE).parse(text).iterate({
+      enter: ({ name, from, to }) => {
+        if (name === "LuauRegexLiteral" || name === "LuauLineComment") found.push(text.slice(from, to).trim());
+      },
+    });
+    expect(found).toEqual(["@/a\\//", "// note"]);
+  });
+});
+
+describe("a `/*` that is never closed", () => {
+  const OPENER = "unclosed-block-comment";
+
+  test.each([
+    ["a function body", "function f()\n  local a = 1 /* open\n  return a\nend\n"],
+    ["a function body, on a line of its own", "function f()\n  /* open\n  return 1\nend\n"],
+    ["a function body, after an operator", "function f()\n  local a = 1 + /* open\n  return a\nend\n"],
+    ["a type", "function f()\n  local a: number /* open\n  return a\nend\n"],
+    ["a define body", 'define character.X {\n  name = "X" /* open\n}\n'],
+    ["a layout body", 'layout hud {\n  text "Hi" /* open\n}\n'],
+    ["a story line", "scene start\n  Hi. /* open\nend\n"],
+    ["an `&` line", "store a = 1\nscene start\n  & a = 2 /* open\nend\n"],
+  ])("is reported at its opener in %s", (_place, text) => {
+    const { diagnostics } = compile(text);
+    const line = text.split("\n").findIndex((l) => l.includes("/*"));
+    expect(diagnostics.filter((d) => d.includes(OPENER))).toEqual([expect.stringMatching(new RegExp(`^${line + 1}:${text.split("\n")[line]!.indexOf("/*")} `))]);
+    expect(diagnostics.join("\n")).not.toContain("unfinished comment");
+  });
+
+  test("a `--[[` in code keeps Luau's error", () => {
+    expect(compile("function f()\n  local a = 1 --[[ open\n  return a\nend\n").diagnostics.join("\n")).toContain("got unfinished comment");
+  });
+});
+
+describe("`--` comments in code", () => {
+  test.each([
+    "return n -- note",
+    "return n --- note",
+    "return n --[[ note ]]",
+    "return n --[==[ note // ]==]",
+  ])("`%s` is read and not reported", (line) => {
+    expect(valueOf(line)).toEqual(["9"]);
+  });
+
+  test("they are read beside the slash signs", () => {
+    expect(valueOf("local a = n --[[ // ]] \\ 2 // -- note", "return a /* -- */ -- // note")).toEqual(["4"]);
+  });
+
+  test("`--` in story text is a dash", () => {
+    expect(play(scene("She stopped -- and turned.")).shown).toEqual(["She stopped -- and turned."]);
+  });
+});
+
+describe("a comment over lines beside code", () => {
+  test.each([
+    ["between two statements", ["local a = n /* note", "  note */ local b = a + 1", "return b"], "10"],
+    ["after an operator", ["return n + /* note", "  note */ 1"], "10"],
+    ["before an operator", ["return n /* note", "  note */ + 1"], "10"],
+    ["between an `if` and its `then`", ["if n > 1 /* note", "  note */ then return 1 end", "return 2"], "1"],
+    ["inside a call", ["return math.max(n, /* note", "  note */ 12)"], "12"],
+    ["after a type", ["local a: number /* note", "  note */ = n", "return a"], "9"],
+    ["between an assignment and its value", ["local a = /* note", "  note */ n", "return a"], "9"],
+  ])("%s", (_place, body, value) => {
+    expect(valueOf(...body)).toEqual([value]);
+  });
+});
+
+test("a module's tree has the same nodes for both signs", () => {
+  const parser = createSparkdownParser(MODULE);
+  const names = (text: string) => {
+    const found: string[] = [];
+    parser.parse(text).iterate({
+      enter: ({ name, from, to }) => {
+        found.push(`${from}-${to} ${name}`);
+        return !/Comment$/.test(name);
+      },
+    });
+    return found;
+  };
+  const dashed = 'local a = 1 -- note\n--[[ note ]] local b: T --[[ n\n ]] = f(a --[[ n ]], 2) --[[ n\n ]] g()\nreturn { a, --[[ n ]] b } -- note\n';
+  const slashed = dashed.replaceAll("--[[", "/*  ").replaceAll("]]", "*/").replaceAll("--", "//");
+  expect(names(slashed)).toEqual(names(dashed));
+});

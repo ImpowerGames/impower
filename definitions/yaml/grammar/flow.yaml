@@ -42,7 +42,7 @@ variables:
 
   FRONT_MATTER_KEY: '[^{}:\r\n]+'
 
-  # lookaround: LuauComment reads a comment, and its multi-line form goes on over
+  # lookaround: SparkdownBlockComment reads a block comment, which goes on over
   # the lines below, which no rule inside one line's text can read. So a line's
   # text stops before a block comment that runs on past the line. A `/*` in a code
   # span (Raw), after a backslash (Escape) or in another comment opens none.
@@ -482,7 +482,7 @@ repository:
     tag: meta
     name: meta.front-matter.sd
     begin: ^{{#FrontMatterOpen}}{{#ExtraWhitespace}}?$
-    patterns: [LuauComment, FrontMatterField, Newline, Unknown]
+    patterns: [SparkdownBlockComment, SparkdownInlineComment, LuauComment, FrontMatterField, Newline, Unknown]
     # eslint-disable-next-line sparkdown-grammar/scoped-end-has-bailout
     end: ^{{#FrontMatterClose}}(?<#ExtraWhitespace>{{WS}}*$)?
 
@@ -500,7 +500,7 @@ repository:
     tag: meta
     name: meta.front-matter.field.sd
     begin: '{{FRONT_MATTER_KEY_AT_LINE_START}}{{#FrontMatterFieldKeyword}}{{#ExtraWhitespace}}?(?<#ColonOperator>{{FRONT_MATTER_KEY_END}})(?<#FrontMatterStringInline>{{FRONT_MATTER_LINE_REST}})'
-    patterns: [LuauComment, FrontMatterStringBlock, Newline, Unknown]
+    patterns: [SparkdownBlockComment, SparkdownInlineComment, LuauComment, FrontMatterStringBlock, Newline, Unknown]
     stopBefore:
       - '{{FRONT_MATTER_KEY_AT_LINE_START}}{{FRONT_MATTER_KEY}}{{WS}}*{{FRONT_MATTER_KEY_END}}'
       - '[-]{3,}'
@@ -516,14 +516,14 @@ repository:
   FrontMatterStringBlock:
     match: ^(?<#OptionalWhitespace>{{WS}}+)(?<#FrontMatterString>{{FRONT_MATTER_TEXT_UNIT}}*{{FRONT_MATTER_TEXT_END}})
 
-  # lookaround: LuauComment and InlineText read the text from its first
+  # lookaround: the comment rules and InlineText read the text from its first
   # character, so the begin takes none. It holds at every position, as the text
   # is all this rule is given to read.
   FrontMatterString:
     tag: string
     name: string.front-matter.string.sd
     begin: (?=.*$)
-    patterns: [LuauComment, InlineText]
+    patterns: [SparkdownBlockComment, SparkdownInlineComment, LuauComment, InlineText]
     end: (?<#Newline>${{NL}}?)
 
   # lookaround: TextCommand, ImageCommand and AudioCommand open where their

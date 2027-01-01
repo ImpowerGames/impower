@@ -731,8 +731,8 @@ The lowerer (rewritten from scratch, L5) must:
    `lowerExpressionFromContainer` / `LuauInterpolatedStringExpression`, which UI bodies
    currently bypass), yielding `Binding` handles.
 4. De-alias inline `#prop` names to canonical sparkle names (D7).
-5. Keep comment semantics correct in UI bodies (`--` is the comment; `//` is floor-division —
-   inverse of display context).
+5. Keep comment semantics correct in UI bodies (`//` and `/* */` are the comments, and `\` is
+   floor division).
 
 ---
 

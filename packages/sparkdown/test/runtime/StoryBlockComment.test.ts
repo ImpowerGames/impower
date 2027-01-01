@@ -347,11 +347,13 @@ end
       expect(story(context, "scene start\n  One // note \\\n  two\n  done\nend\n")).toEqual(
         story(context, "scene start\n  One\n  two\n  done\nend\n"),
       );
+      expect(story(context, "scene start\n  One # tag // note \\\n  two\n  done\nend\n")).toEqual(
+        story(context, "scene start\n  One # tag\n  two\n  done\nend\n"),
+      );
     });
 
     test.for([
       ["a block comment opener inside a tag", "  One # tag /* c */ \\\n  two\n"],
-      ["a line comment opener inside a tag", "  One # tag // c \\\n  two\n"],
       ["a comment before a tag", "  One /* c */ # tag \\\n  two\n"],
       ["a dialogue line's tag", "  BOB: One # tag /* c */ \\\n  two\n"],
     ])("a chain mark after %s chains the line into one beat, as on main", ([_where, lines], context) => {
@@ -489,7 +491,7 @@ end
     });
 
     test("a lone `*/` before a comment stays text and the comment is not shown", (context) => {
-      expect(run(context, "scene start\n  Go \\*//*note*/ home\n  done\nend\n")).toBe("Go */ home\n");
+      expect(run(context, "scene start\n  Go \\*/ /*note*/ home\n  done\nend\n")).toBe("Go */ home\n");
     });
 
     test("a bold span followed by a comment, and a closing `*` before a `/` with no comment, read as they do without the rule", (context) => {
@@ -511,8 +513,8 @@ end
       expect(run(context, "scene start\n  Go *far // note* home\n  done\nend\n")).toBe("Go *far\n");
     });
 
-    test("a `//` glued to a word inside a span is the span's text", (context) => {
-      expect(run(context, "scene start\n  Go *far a//b home*\n  done\nend\n")).toBe("Go <b=1>far a//b home</b>\n");
+    test("a `//` glued to a word starts a comment, so the mark before it stays text", (context) => {
+      expect(run(context, "scene start\n  Go *far a//b home*\n  done\nend\n")).toBe("Go *far a\n");
     });
   });
 

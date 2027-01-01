@@ -53,6 +53,7 @@ variables:
   # lookaround: as TAG_TEXT_UNIT, in ChoiceOnlyText, whose end a tag's text never
   # passes outside a comment.
   CHOICE_ONLY_TAG_UNIT:
+    - '[\\]{2}'
     - '{{TAG_ESCAPED_SLASHES}}'
     - '[`]+{{CHOICE_ONLY_TAG_SPAN_CHARACTER}}+[`]+'
     - '{{BLOCK_COMMENT_CLOSED}}'
@@ -450,6 +451,7 @@ variables:
 
   # lookaround: as CHOICE_ONLY_TAG_UNIT, in ChoiceStartText.
   CHOICE_START_TAG_UNIT:
+    - '[\\]{2}'
     - '{{TAG_ESCAPED_SLASHES}}'
     - '[`]+{{CHOICE_START_TAG_SPAN_CHARACTER}}+[`]+'
     - '{{BLOCK_COMMENT_CLOSED}}'

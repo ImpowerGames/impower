@@ -42,7 +42,7 @@ end
 
 Anything else on the line is an error, and the message says where it goes. A menu's caption, such as "Where to?" above, stands under `choose`. A block that would fit on one line, such as `if gold > 5 then gold = 0 end`, takes a line for each part.
 
-Only a `//` comment may follow a keyword, and a `--` comment the value of an `until`, a `match` or a `plural` (see [Comments](./Comments.md)).
+Only a comment may follow a keyword and what belongs to it (see [Comments](./Comments.md)).
 
 Three places keep their text or their short form:
 

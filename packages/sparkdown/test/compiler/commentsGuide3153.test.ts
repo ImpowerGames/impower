@@ -45,36 +45,10 @@ function shownLines(program: ReturnType<typeof compile>["program"]): string[] {
 
 const EXAMPLES: { teaches: string; holds: string; shown: string[]; declared?: Record<string, unknown> }[] = [
   {
-    teaches: "`//` and `/* */` in the story",
-    holds: "define character.RAFFLES {\n  name",
-    shown: ["The stairs creak.", "Mind your head.", "The door is locked.", "I have the key."],
-  },
-  {
-    teaches: "`--` in the story is a dash",
-    holds: "scene start",
-    shown: ["-- I never said that.", "She stopped -- and turned."],
-  },
-  {
-    teaches: "statements on a story line",
-    holds: "store coins = 1 ",
-    shown: ["You have 3 coins."],
-  },
-  {
-    teaches: "lines that open and close a block",
-    holds: "store coins = 5\n",
-    shown: ["You board the train.", "The whistle blows."],
-  },
-  {
-    teaches: "first lines of scenes, functions and defines",
-    holds: "define character.raffles { --",
-    shown: ["The fare is 3 coins."],
-    declared: { character: { raffles: { name: "Raffles" } } },
-  },
-  {
-    teaches: "Luau code",
-    holds: "define character.bunny",
-    shown: ["Both tickets cost 6 coins."],
-    declared: { character: { bunny: { name: "Bunny" } } },
+    teaches: "a comment in each place",
+    holds: "title: The Fare //",
+    shown: ["You have 2 tickets.", "The door is locked.", "I have the key."],
+    declared: { character: { RAFFLES: { name: "Raffles" } } },
   },
   {
     teaches: "interface bodies",
@@ -85,9 +59,14 @@ const EXAMPLES: { teaches: string; holds: string; shown: string[]; declared?: Re
       component: { coin_badge: { text: "1" } },
     },
   },
+  {
+    teaches: "slashes that are shown",
+    holds: "Or open",
+    shown: ["Read http://example.com/fares first.", "Or open http://example.com/fares.", "She stopped -- and turned."],
+  },
 ];
 
-describe("the Comments guide chapter (#3153)", { timeout: 600000 }, () => {
+describe("the Comments guide chapter (#3153, I-4662)", { timeout: 600000 }, () => {
   const chapter = readFileSync(join(GUIDE_DIR, CHAPTER), "utf8").replaceAll("\r\n", "\n");
   const examples = guideExamples(CHAPTER);
 
@@ -115,29 +94,8 @@ describe("the Comments guide chapter (#3153)", { timeout: 600000 }, () => {
 
   test("the `.sdm` example reports nothing", () => {
     const [, code] = /```luau\n([\s\S]*?)```/.exec(chapter)!;
-    expect(code).toContain("--[[ note");
+    expect(code).toContain("/* note");
     expect(compile(code!, UTIL).diagnostics).toEqual([]);
-  });
-
-  const inLayout = (...body: string[]) =>
-    ["store coins = 4", "layout hud {", ...body.map((line) => `  ${line}`), "}", "scene start", "  {coins}", "end", ""].join("\n");
-
-  test.each([
-    ["a division in a condition", ["if coins // 2 > 1 then", '  text "Hi"', "end"]],
-    ["a division in a prop's braces", ["row #child_gap={coins // 2} {", '  text "Hi"', "}"]],
-    ["a link in a value", ["image #src=https://example.com/a.png"]],
-    ["`--[[ ]]` before a block's `{`", ["row #child_gap=16 --[[ note ]] {", '  text "Hi"', "}"]],
-  ])("in an interface body, %s reports nothing", (_, body) => {
-    expect(compile(inLayout(...body)).diagnostics).toEqual([]);
-  });
-
-  test.each([
-    ["`//` on a line of its own", ["// note", 'text "Hi"'], 3],
-    ["`//` after an entry", ['text "Hi" // note'], 3],
-    ["`//` before a block's `{`", ["row #child_gap=16 // 2 {", '  text "Hi"', "}"], 3],
-  ])("in an interface body, %s is reported", (_, body, line) => {
-    const { diagnostics } = compile(inLayout(...body));
-    expect(diagnostics).toEqual([`${line}: [1] stray-slashes`]);
   });
 
   const inScene = (...body: string[]) =>
@@ -145,25 +103,16 @@ describe("the Comments guide chapter (#3153)", { timeout: 600000 }, () => {
 
   test.each([
     ["`//` after `then`, `else` and `end`", ["if x > 5 then // note", "  One.", "else // note", "  Two.", "end // note"], ["Two."]],
+    ["`/* */` after `then` and `end`", ["if x > 1 then /* note */", "  One.", "end /* note */"], ["One."]],
     ["`//` after `choose`", ["One.", "choose // note", "  * Two // note", "    Three.", "end"], ["One."]],
     ["a block commented out line by line", ["// if x > 5 then", "One.", "// end", "Two."], ["One.", "Two."]],
     ["`//` after `do`", ["for i = 1, 2 do // note", "  Line {i}.", "end"], ["Line 1.", "Line 2."]],
-    ["`//` without a space", ["One. //note"], ["One. //note"]],
-    ["a link", ["See http://example.com now."], ["See http://example.com now."]],
-    ["`--[[ ]]` in an interpolation", ["Half is {x --[[ note ]]}."], ["Half is 2."]],
+    ["`//` without a space", ["One. //note"], ["One."]],
+    ["a link", ["See http://example.com now."], ["See http:"]],
+    ["`/* */` in an interpolation", ["Half is {x \\ 2 /* note */}."], ["Half is 1."]],
   ])("%s shows what the chapter says", (_, body, shown) => {
     const { program, diagnostics } = compile(inScene(...body));
     expect(diagnostics).toEqual([]);
     expect(shownLines(program)).toEqual(shown);
-  });
-
-  test.each([
-    ["`--` after `then`", ["if x > 1 then -- note", "  One.", "end"], "3:"],
-    ["`/* */` after `end`", ["if x > 1 then", "  One.", "end /* note */"], "5:"],
-  ])("%s is an error, as the chapter says", (_, body, line) => {
-    const { diagnostics } = compile(inScene(...body));
-    expect(diagnostics).toHaveLength(1);
-    expect(diagnostics[0]).toContain(line);
-    expect(diagnostics[0]).toMatch(/\] comment-after-keyword.*"comment":"`\/\/ note`"/);
   });
 });

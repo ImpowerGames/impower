@@ -188,9 +188,9 @@ describe("the division of entries between the two files", () => {
 
   it("gives the Luau file the Luau comment pairs and no story pairs", () => {
     expect(opens(LUAU)).toEqual(
-      expect.arrayContaining(["{", "[", "(", '"', "`", "--[[", "--[=[", "--[==["]),
+      expect.arrayContaining(["{", "[", "(", '"', "`", "/*", "--[[", "--[=[", "--[==["]),
     );
-    for (const open of ["~~", "::", "/*"]) {
+    for (const open of ["~~", "::"]) {
       expect(opens(LUAU), open).not.toContain(open);
     }
     expect(LUAU.surroundingPairs).toContainEqual(["--[[", "]]"]);
@@ -204,7 +204,7 @@ describe("the division of entries between the two files", () => {
   });
 
   it("keeps the Luau Enter rules out of the story file", () => {
-    for (const before of ["  --[[ note", "  --- doc", "  if a then", "  for i = 1, 3 do", "  else", "  repeat"]) {
+    for (const before of ["  /* note", "  --[[ note", "  --- doc", "  if a then", "  for i = 1, 3 do", "  else", "  repeat"]) {
       expect(enterRuleMatching(LUAU, before), before).toBeDefined();
       expect(enterRuleMatching(STORY, before), before).toBeUndefined();
     }

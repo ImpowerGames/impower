@@ -177,7 +177,7 @@ const collect = (node: SyntaxNode, names: ReadonlySet<string>, found: SyntaxNode
 const FIELD = new Set(["FrontMatterField"]);
 const PARTS = new Set(["FrontMatterFieldKeyword", "FrontMatterString"]);
 
-const COMMENTS = nodeNameSet(["LuauBlockComment", "LuauLineComment", "LuauDocLineComment"]);
+const COMMENTS = nodeNameSet(["SparkdownBlockComment", "SparkdownInlineComment", "LuauBlockComment", "LuauLineComment", "LuauDocLineComment"]);
 
 const textWithoutComments = (node: SyntaxNode, read: Read): string => {
   let text = "";

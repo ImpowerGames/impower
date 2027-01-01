@@ -84,6 +84,7 @@ variables:
   # it included, and before a backslash that keeps slashes (TagEscape). A run
   # that began earlier cannot be interrupted by order.
   TAG_PLAIN_TEXT:
+    - '[\\]{2}'
     - '[`]+[^`{\r\n]+[`]+'
     - (?!{{TAG_PLAIN_TEXT_END}})[^\n{]
 
@@ -99,6 +100,7 @@ variables:
   TAG_SPAN: '[`]+{{TAG_SPAN_CHARACTER}}+[`]+'
 
   TAG_TEXT_PIECE:
+    - '[\\]{2}'
     - '{{TAG_ESCAPED_SLASHES}}'
     - '{{TAG_SPAN}}'
     - '{{BLOCK_COMMENT_CLOSED}}'

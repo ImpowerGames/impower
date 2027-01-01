@@ -11,7 +11,7 @@ import {
 } from "../luau/Ast";
 import { report } from "../../diagnostics/defineDiagnostics.ts";
 import type { Reported } from "../../types/diagnosticTypes";
-import { isBlankOrComment } from "../../syntax/codeComments";
+import { isBlankOrComment, opensSlashBlockComment } from "../../syntax/codeComments";
 import { Location, Position } from "../luau/Location";
 import {
   deprecatedArgsErrors,
@@ -277,11 +277,17 @@ export class LuauParserState {
     }
     const last = this.errors[this.errors.length - 1];
     if (last && last.location.equals(location)) return;
+    if (this.stopsAtSlashComment()) return;
     const error: LuauSyntaxError = typeof worded === "string" ? { location, message: worded } : { location, message: worded.message.value, report: worded };
     this.annotateReportedError(error, location, errorPos, aboutRead, malformed);
     if (this.tokens[errorPos]?.unread) this.errorsAtUnread.add(this.errors.length);
     this.errors.push(error);
     if (this.errors.length >= ERROR_LIMIT) throw new FatalReadError(location, `Reached error limit (${ERROR_LIMIT})`);
+  }
+
+  private stopsAtSlashComment(): boolean {
+    const { kind, text } = this.current();
+    return kind === "unfinishedComment" && opensSlashBlockComment(text);
   }
 
   atAbandonedCloser(): boolean {

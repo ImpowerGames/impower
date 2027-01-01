@@ -11,31 +11,20 @@ text.source.sparkdown [0..1067]
  │           ├─ markup.raw.text.sd [11..14]: "The"
  │           ├─ markup.raw.space.sd [14..15]: " "
  │           ├─ markup.raw.text.sd [15..19]: "Fare"
- │           └─ comment.line.double-dash.luau [19..27]
- │               ├─ punctuation.whitespace.sd [19..20]: " "
- │               ├─ comment.luau [20..22]: "//"
- │               └─ punctuation.definition.comment.content.sd [22..27]: " note"
+ │           └─ comment.line.double-slash.sd [19..27]
+ │               ├─ punctuation.whitespace.optional.sd [19..20]: " "
+ │               ├─ punctuation.definition.comment.sd [20..22]: "//"
+ │               └─ comment.line.double-slash.content.sd [22..27]: " note"
  ├─ Newline [27..28]: "\n"
  ├─ meta.front-matter.sd [28..35]
- │   └─ comment.block.luau [28..35]
- │       ├─ comment.luau [28..30]: "/*"
- │       ├─ punctuation.definition.comment.content.sd [30..31]: " "
- │       ├─ punctuation.definition.comment.content.sd [31..32]: "n"
- │       ├─ punctuation.definition.comment.content.sd [32..33]: "o"
- │       ├─ punctuation.definition.comment.content.sd [33..34]: "t"
- │       └─ punctuation.definition.comment.content.sd [34..35]: "e"
+ │   └─ comment.block.sd [28..35]
+ │       ├─ punctuation.definition.comment.begin.sd [28..30]: "/*"
+ │       └─ comment.block.content.sd [30..35]: " note"
  ├─ Newline [35..36]: "\n"
  ├─ meta.front-matter.sd [36..46]
- │   └─ comment.block.luau [36..46]
- │       ├─ punctuation.definition.comment.content.sd [36..37]: " "
- │       ├─ punctuation.definition.comment.content.sd [37..38]: " "
- │       ├─ punctuation.definition.comment.content.sd [38..39]: " "
- │       ├─ punctuation.definition.comment.content.sd [39..40]: "n"
- │       ├─ punctuation.definition.comment.content.sd [40..41]: "o"
- │       ├─ punctuation.definition.comment.content.sd [41..42]: "t"
- │       ├─ punctuation.definition.comment.content.sd [42..43]: "e"
- │       ├─ punctuation.definition.comment.content.sd [43..44]: " "
- │       └─ comment.luau [44..46]: "*/"
+ │   └─ comment.block.sd [36..46]
+ │       ├─ comment.block.content.sd [36..44]: "   note "
+ │       └─ punctuation.definition.comment.end.sd [44..46]: "*/"
  ├─ Newline [46..47]: "\n"
  ├─ meta.front-matter.sd [47..73]
  │   └─ meta.front-matter.field.sd [47..73]
@@ -44,17 +33,12 @@ text.source.sparkdown [0..1067]
  │       ├─ punctuation.whitespace.required.sd [54..55]: " "
  │       └─ string.front-matter.string.sd [55..73]
  │           ├─ markup.raw.text.sd [55..58]: "Ann"
- │           ├─ comment.block.luau [58..70]
- │           │   ├─ punctuation.whitespace.sd [58..59]: " "
- │           │   ├─ comment.luau [59..61]: "/*"
- │           │   ├─ punctuation.definition.comment.content.sd [61..62]: " "
- │           │   ├─ punctuation.definition.comment.content.sd [62..63]: "n"
- │           │   ├─ punctuation.definition.comment.content.sd [63..64]: "o"
- │           │   ├─ punctuation.definition.comment.content.sd [64..65]: "t"
- │           │   ├─ punctuation.definition.comment.content.sd [65..66]: "e"
- │           │   ├─ punctuation.definition.comment.content.sd [66..67]: " "
- │           │   ├─ comment.luau [67..69]: "*/"
- │           │   └─ punctuation.whitespace.optional.sd [69..70]: " "
+ │           ├─ comment.block.sd [58..69]
+ │           │   ├─ punctuation.whitespace.optional.sd [58..59]: " "
+ │           │   ├─ punctuation.definition.comment.begin.sd [59..61]: "/*"
+ │           │   ├─ comment.block.content.sd [61..67]: " note "
+ │           │   └─ punctuation.definition.comment.end.sd [67..69]: "*/"
+ │           ├─ markup.raw.space.sd [69..70]: " "
  │           └─ markup.raw.text.sd [70..73]: "Lee"
  ├─ Newline [73..74]: "\n"
  ├─ meta.front-matter.sd [74..111]

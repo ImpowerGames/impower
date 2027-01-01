@@ -24,44 +24,30 @@ sparkdown [0..1067]
  │   │   │   │                   │   ├─ Word [11..14]: "The"
  │   │   │   │                   │   ├─ Space [14..15]: " "
  │   │   │   │                   │   ├─ Word [15..19]: "Fare"
- │   │   │   │                   │   └─ LuauLineComment [19..27]
- │   │   │   │                   │       ├─ LuauLineComment_begin [19..22]
- │   │   │   │                   │       │   ├─ LuauLineComment_begin_c1 [19..20]
- │   │   │   │                   │       │   │   └─ Whitespace [19..20]: " "
- │   │   │   │                   │       │   └─ LuauLineComment_begin_c2 [20..22]
- │   │   │   │                   │       │       └─ LuauCommentMark [20..22]: "//"
- │   │   │   │                   │       ├─ LuauLineComment_content [22..27]
- │   │   │   │                   │       │   └─ LuauLineCommentContent [22..27]: " note"
- │   │   │   │                   │       └─ LuauLineComment_end 27
+ │   │   │   │                   │   └─ SparkdownInlineComment [19..27]
+ │   │   │   │                   │       ├─ SparkdownInlineComment_c1 [19..20]
+ │   │   │   │                   │       │   └─ OptionalWhitespace [19..20]: " "
+ │   │   │   │                   │       ├─ SparkdownInlineComment_c2 [20..22]
+ │   │   │   │                   │       │   └─ LineCommentMark [20..22]: "//"
+ │   │   │   │                   │       └─ SparkdownInlineComment_c3 [22..27]
+ │   │   │   │                   │           └─ LineCommentText [22..27]: " note"
  │   │   │   │                   └─ FrontMatterString_end [27..28]
  │   │   │   │                       └─ FrontMatterString_end_c1 [27..28]
  │   │   │   │                           └─ Newline [27..28]: "\n"
  │   │   │   └─ FrontMatterField_end 28
- │   │   ├─ LuauBlockComment [28..46]
- │   │   │   ├─ LuauBlockComment_begin [28..30]
- │   │   │   │   ├─ LuauBlockComment_begin_c1 28
- │   │   │   │   └─ LuauBlockComment_begin_c2 [28..30]
- │   │   │   │       └─ LuauCommentMark [28..30]: "/*"
- │   │   │   ├─ LuauBlockComment_content [30..44]
- │   │   │   │   ├─ LuauBlockCommentContent [30..31]: " "
- │   │   │   │   ├─ LuauBlockCommentContent [31..32]: "n"
- │   │   │   │   ├─ LuauBlockCommentContent [32..33]: "o"
- │   │   │   │   ├─ LuauBlockCommentContent [33..34]: "t"
- │   │   │   │   ├─ LuauBlockCommentContent [34..35]: "e"
+ │   │   ├─ SparkdownBlockComment [28..46]
+ │   │   │   ├─ SparkdownBlockComment_begin [28..30]
+ │   │   │   │   ├─ SparkdownBlockComment_begin_c1 28
+ │   │   │   │   │   └─ OptionalWhitespace 28
+ │   │   │   │   └─ SparkdownBlockComment_begin_c2 [28..30]
+ │   │   │   │       └─ BlockCommentOpen [28..30]: "/*"
+ │   │   │   ├─ SparkdownBlockComment_content [30..44]
+ │   │   │   │   ├─ SparkdownBlockCommentContent [30..35]: " note"
  │   │   │   │   ├─ Newline [35..36]: "\n"
- │   │   │   │   ├─ LuauBlockCommentContent [36..37]: " "
- │   │   │   │   ├─ LuauBlockCommentContent [37..38]: " "
- │   │   │   │   ├─ LuauBlockCommentContent [38..39]: " "
- │   │   │   │   ├─ LuauBlockCommentContent [39..40]: "n"
- │   │   │   │   ├─ LuauBlockCommentContent [40..41]: "o"
- │   │   │   │   ├─ LuauBlockCommentContent [41..42]: "t"
- │   │   │   │   ├─ LuauBlockCommentContent [42..43]: "e"
- │   │   │   │   └─ LuauBlockCommentContent [43..44]: " "
- │   │   │   └─ LuauBlockComment_end [44..46]
- │   │   │       ├─ LuauBlockComment_end_c1 [44..46]
- │   │   │       │   └─ LuauCommentMark [44..46]: "*/"
- │   │   │       └─ LuauBlockComment_end_c2 46
- │   │   │           └─ OptionalWhitespace 46
+ │   │   │   │   └─ SparkdownBlockCommentContent [36..44]: "   note "
+ │   │   │   └─ SparkdownBlockComment_end [44..46]
+ │   │   │       └─ SparkdownBlockComment_end_c1 [44..46]
+ │   │   │           └─ BlockCommentClose [44..46]: "*/"
  │   │   ├─ Newline [46..47]: "\n"
  │   │   ├─ FrontMatterField [47..74]
  │   │   │   ├─ FrontMatterField_begin [47..74]
@@ -79,24 +65,18 @@ sparkdown [0..1067]
  │   │   │   │                   ├─ FrontMatterString_begin 55
  │   │   │   │                   ├─ FrontMatterString_content [55..73]
  │   │   │   │                   │   ├─ Word [55..58]: "Ann"
- │   │   │   │                   │   ├─ LuauBlockComment [58..70]
- │   │   │   │                   │   │   ├─ LuauBlockComment_begin [58..61]
- │   │   │   │                   │   │   │   ├─ LuauBlockComment_begin_c1 [58..59]
- │   │   │   │                   │   │   │   │   └─ Whitespace [58..59]: " "
- │   │   │   │                   │   │   │   └─ LuauBlockComment_begin_c2 [59..61]
- │   │   │   │                   │   │   │       └─ LuauCommentMark [59..61]: "/*"
- │   │   │   │                   │   │   ├─ LuauBlockComment_content [61..67]
- │   │   │   │                   │   │   │   ├─ LuauBlockCommentContent [61..62]: " "
- │   │   │   │                   │   │   │   ├─ LuauBlockCommentContent [62..63]: "n"
- │   │   │   │                   │   │   │   ├─ LuauBlockCommentContent [63..64]: "o"
- │   │   │   │                   │   │   │   ├─ LuauBlockCommentContent [64..65]: "t"
- │   │   │   │                   │   │   │   ├─ LuauBlockCommentContent [65..66]: "e"
- │   │   │   │                   │   │   │   └─ LuauBlockCommentContent [66..67]: " "
- │   │   │   │                   │   │   └─ LuauBlockComment_end [67..70]
- │   │   │   │                   │   │       ├─ LuauBlockComment_end_c1 [67..69]
- │   │   │   │                   │   │       │   └─ LuauCommentMark [67..69]: "*/"
- │   │   │   │                   │   │       └─ LuauBlockComment_end_c2 [69..70]
- │   │   │   │                   │   │           └─ OptionalWhitespace [69..70]: " "
+ │   │   │   │                   │   ├─ SparkdownBlockComment [58..69]
+ │   │   │   │                   │   │   ├─ SparkdownBlockComment_begin [58..61]
+ │   │   │   │                   │   │   │   ├─ SparkdownBlockComment_begin_c1 [58..59]
+ │   │   │   │                   │   │   │   │   └─ OptionalWhitespace [58..59]: " "
+ │   │   │   │                   │   │   │   └─ SparkdownBlockComment_begin_c2 [59..61]
+ │   │   │   │                   │   │   │       └─ BlockCommentOpen [59..61]: "/*"
+ │   │   │   │                   │   │   ├─ SparkdownBlockComment_content [61..67]
+ │   │   │   │                   │   │   │   └─ SparkdownBlockCommentContent [61..67]: " note "
+ │   │   │   │                   │   │   └─ SparkdownBlockComment_end [67..69]
+ │   │   │   │                   │   │       └─ SparkdownBlockComment_end_c1 [67..69]
+ │   │   │   │                   │   │           └─ BlockCommentClose [67..69]: "*/"
+ │   │   │   │                   │   ├─ Space [69..70]: " "
  │   │   │   │                   │   └─ Word [70..73]: "Lee"
  │   │   │   │                   └─ FrontMatterString_end [73..74]
  │   │   │   │                       └─ FrontMatterString_end_c1 [73..74]

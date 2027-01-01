@@ -415,9 +415,13 @@ The grammar's `Glue` rule matches only a `..` that ends a line of display text o
 
 ### `\` is floor division
 
-Sparkdown writes floor division `a \ b`, and its compound form `a \= b`. Luau's `//` and `//=` divide too, and each pair has the same precedence, the same operands and the same metamethod, `__idiv`: `7 \ 2` is `3` and `-7 \ 2` is `-4`. `\` divides only where code is read: in a function, on an `&` line, in a line that assigns to a name (`coins \= 2`), in the value after a keyword, inside `{...}`, and in a `define`, a layout or a style. In code a `\` at the end of a line carries the expression on to the next line, as any other operator does.
+Sparkdown writes floor division `a \ b`, and its compound form `a \= b`. They have the precedence, the operands and the metamethod, `__idiv`, of Luau's `//` and `//=`: `7 \ 2` is `3` and `-7 \ 2` is `-4`. `\` divides only where code is read: in a function, on an `&` line, in a line that assigns to a name (`coins \= 2`), in the value after a keyword, inside `{...}`, and in a `define`, a layout or a style. In code a `\` at the end of a line carries the expression on to the next line, as any other operator does.
 
 In story text a `\` escapes the character after it, and at the end of a line it joins the next line. A story line that begins `card \= x` or `card\= x` assigns to `card`, as `card += x` does; to show such a line, write the `\` before the name, `\card = x`. A `\=` later in a line of text shows `=`. In a quoted string it is the string's escape character, as in Luau.
+
+### `//` and `/* */` are comments
+
+Sparkdown comments code with `//`, to the end of the line, and `/* */`, inside a line or over several, as it comments story text. A `/* */` comment ends at the first `*/`. So Luau code that divides with `//` changes meaning when it is pasted: `n // 2` is `n` and a comment, and nothing reports it. `//!strict`, `//!nonstrict` and `//!nocheck` on a module's first line set its type-checking mode. Luau's `--`, `---` and `--[[ ]]` are read as comments in code too.
 
 ### `&` prefix for statements in a scene
 

@@ -53,6 +53,7 @@ variables:
 
   # lookaround: as TAG_TEXT_UNIT, in an arm, whose end stands before its bar, its `end` or its glue.
   ARM_TAG_UNIT:
+    - '[\\]{2}'
     - '{{TAG_ESCAPED_SLASHES}}'
     - '[`]+[^`|\r\n]+[`]+'
     - '{{BLOCK_COMMENT_CLOSED}}'
@@ -60,6 +61,7 @@ variables:
 
   # lookaround: as TAG_PLAIN_TEXT, where no brace is read.
   ARM_TAG_PLAIN_TEXT:
+    - '[\\]{2}'
     - '[`]+[^`\r\n]+[`]+'
     - (?!{{TAG_PLAIN_TEXT_END}})[^\n]
 
