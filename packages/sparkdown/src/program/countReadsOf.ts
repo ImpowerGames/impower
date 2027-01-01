@@ -69,6 +69,19 @@ const targetsOf = (
   }
 };
 
+const jumpsToValue = (op: number, flags: number, before: number): boolean => {
+  switch (op) {
+    case Op.JumpVar:
+      return true;
+    case Op.CallVar:
+      return (flags & CALL_TUNNEL) !== 0;
+    case Op.TunnelReturn:
+      return before !== Op.Sym && before !== Op.Const;
+    default:
+      return false;
+  }
+};
+
 const known = new WeakMap<ProgramChunk, CountReads>();
 
 const countReadsIn = (chunk: ProgramChunk): CountReads => {
@@ -115,24 +128,14 @@ const countReadsIn = (chunk: ProgramChunk): CountReads => {
           jumps.push({ offset, symbol, returns: true });
         }
         break;
-      case Op.CallVar:
-        if (flags & CALL_TUNNEL) {
-          unknown.push(offset);
-        }
-        break;
-      case Op.JumpVar:
-        unknown.push(offset);
-        break;
-      case Op.TunnelReturn:
-        if ((before !== Op.Sym && before !== Op.Const) || landings.has(offset)) {
-          unknown.push(offset);
-        }
-        break;
       case Op.EnterBlock:
         if (symbol < blockCount(chunk) && !enters.has(symbol)) {
           enters.set(symbol, offset);
         }
         break;
+    }
+    if (jumpsToValue(op, flags, landings.has(offset) ? -1 : before)) {
+      unknown.push(offset);
     }
     for (const to of targetsOf(chunk, offset, op)) {
       landings.add(to);
