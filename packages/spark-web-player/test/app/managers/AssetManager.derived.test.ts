@@ -1,7 +1,7 @@
 import { LoadAssetsMessage } from "@impower/spark-engine/src/game/modules/assets/classes/messages/LoadAssetsMessage";
 import { assetItemKey } from "@impower/spark-engine/src/game/modules/assets/types/AssetItem";
 import { WriteImageMessage } from "@impower/spark-engine/src/game/modules/ui/classes/messages/WriteImageMessage";
-import { afterAll, beforeAll, describe, expect, it } from "vitest";
+import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
 import { AssetCache } from "../../../src/app/assets/AssetCache";
 import AssetManager from "../../../src/app/managers/AssetManager";
 import UIManager from "../../../src/app/managers/UIManager";
@@ -375,6 +375,48 @@ describe("AssetManager derived pins", () => {
       expect(cache.isResident(key)).toBe(false);
       expect([...loadedFaces].map((f) => f.family)).not.toContain("chelsea_market");
     } finally {
+      overlay.remove();
+    }
+  });
+
+  it("reads the fonts on screen only when a font is among the files in question (#5161)", async () => {
+    const overlay = document.createElement("div");
+    document.body.appendChild(overlay);
+    const cache = new AssetCache({
+      createImage: () => new FakeImage(),
+      fetchBytes: async () => ({ bytes: new ArrayBuffer(100), type: "font/ttf" }),
+      createFontFace: (family) => ({ family, load: async () => undefined }),
+      fonts: new Set<any>(),
+    });
+    const manager = new AssetManager({
+      overlay,
+      audio: { playingKeys: () => [], decodeAudioBuffer: async () => null },
+      assetCache: cache,
+      emit: () => {},
+    } as any);
+    await manager.onInit();
+    const font = { kind: "font" as const, src: "/file:/chelsea.ttf?v=1", family: "chelsea_market" };
+    const unused = { kind: "font" as const, src: "/file:/other.ttf?v=1", family: "other" };
+    await cache.request([font, unused], 1, "layout:dialogue");
+    for (const family of ["serif", "chelsea_market", "serif", "serif"]) {
+      const line = document.createElement("div");
+      line.style.fontFamily = family;
+      overlay.appendChild(line);
+    }
+    const read = vi.spyOn(window, "getComputedStyle");
+    try {
+      expect([...manager.derivedPins(new Set(["/file:/hero.png?v=1"]))]).toEqual([]);
+      expect(read).not.toHaveBeenCalled();
+
+      expect([...manager.derivedPins(new Set([assetItemKey(font)]))]).toEqual([assetItemKey(font)]);
+      expect(read).toHaveBeenCalledTimes(3);
+
+      read.mockClear();
+      cache.drawingRoom(Number.MAX_SAFE_INTEGER);
+      expect(read).not.toHaveBeenCalled();
+    } finally {
+      read.mockRestore();
+      manager.onDispose();
       overlay.remove();
     }
   });
