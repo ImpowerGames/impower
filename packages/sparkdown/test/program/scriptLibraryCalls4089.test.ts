@@ -9,6 +9,7 @@ import {
   warningsOf,
   type RecordingContext,
 } from "./programHarness";
+import { coded } from "../reportText";
 
 const script = (lines: readonly string[]) => [...lines, ""].join("\n");
 
@@ -223,7 +224,7 @@ describe("a `count` call with a divert target when the script has a `count` of i
   test("reports arguments the builtin does not take only when the script has no `count`", () => {
     const calling = ["scene start", "Got {count.visits(1, 2)}.", "end"];
     expect(errorsOf(compileScript(script(calling)).program)).toEqual([
-      [1, "`count.visits` takes the scene, branch or label to check, written with `->` before its name, as in `count.visits(-> my_scene)`."],
+      [1, coded("missing-count-target", { call: "count.visits" })],
     ]);
     expect(errorsOf(compileScript(script([`store count = ${COUNT}`, ...calling])).program)).toEqual([]);
   });

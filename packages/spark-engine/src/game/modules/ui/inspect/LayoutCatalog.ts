@@ -2,8 +2,10 @@ import { ownEntry } from "../../../core/utils/ownEntry";
 import { hashText } from "@impower/sparkdown/src/morph/hash";
 import {
   callsAlong,
+  CONTENT_TAGS,
   holdsElement,
   isContent,
+  isEmptyContent,
   isTemplated,
   limitsLine,
   clearMarkOf,
@@ -15,6 +17,7 @@ import {
   writtenKind,
 } from "@impower/sparkdown/src/compiler/syntax";
 import type { BodyNode, ComponentNode, ElementNode, SlotNode, SparkProgram } from "@impower/sparkdown/src/compiler/types";
+import { readSparkleSelector, SHOWING_STATE } from "../../../../../../sparkle-style-transformer/src/utils/sparkleSelector";
 import { pathKey } from "../navigation/layoutPaths";
 import { ALWAYS_OPEN_LAYOUTS, layoutTreeOf, MANAGED_LAYOUTS } from "../navigation/layoutTree";
 import type { OpenLayout } from "../state/UIStateStore";
@@ -79,16 +82,6 @@ export type PlacesIn = (
   root: string | undefined,
   layout: string,
 ) => ElementPlace[];
-
-export const CONTENT_TAGS: ReadonlySet<string> = new Set(["text", "stroke", "image", "mask"]);
-
-const isEmptyContent = (node: BodyNode): boolean =>
-  node.kind === "element" &&
-  CONTENT_TAGS.has(node.tag) &&
-  !node.content?.length &&
-  !node.params?.length &&
-  !node.children.length &&
-  Object.keys(node.props).length === 0;
 
 const CONTENT_OF: Record<ContentKind, readonly string[]> = { text: ["text", "stroke"], image: ["image", "mask"] };
 
@@ -184,10 +177,44 @@ const keysCovering = (index: ReadonlyMap<string, readonly string[]>, target: str
   );
 };
 
-const SHOWING_CONDITION =
-  /@showing\(\s*([_\p{L}][\p{L}\p{N}_-]*(?:@[\p{L}\p{N}_][\p{L}\p{N}_-]*)*)\s*\)/gu;
+interface WatchedConditions {
+  showing: ReadonlySet<string>;
+  line: ReadonlySet<string>;
+}
 
-const LINE_CONDITION = /@(variant|speaker)\(/gu;
+const watchedConditions = (styles: Record<string, unknown> | undefined): WatchedConditions => {
+  const showing = new Set<string>();
+  const line = new Set<string>();
+  const read = (key: string, afterCombinator: boolean) => {
+    const reading = readSparkleSelector(key, afterCombinator);
+    for (const { state, name } of reading.gameWideStates) {
+      if (state === SHOWING_STATE) {
+        showing.add(name);
+      } else {
+        line.add(state);
+      }
+    }
+    return reading;
+  };
+  const scan = (block: Record<string, unknown>, afterCombinator: boolean) => {
+    for (const [key, inner] of Object.entries(block)) {
+      if (key.startsWith("$") || !isStruct(inner) || "$name" in inner) {
+        continue;
+      }
+      const reading = read(key, afterCombinator);
+      if (!reading.refused) {
+        scan(inner, reading.afterCombinator);
+      }
+    }
+  };
+  for (const [name, style] of Object.entries(styles ?? {})) {
+    read(name, false);
+    if (isStruct(style)) {
+      scan(style, false);
+    }
+  }
+  return { showing, line };
+};
 
 export class LayoutCatalog {
   protected _contentSlots = new Set<string>();
@@ -491,25 +518,9 @@ export class LayoutCatalog {
     const styles = this.context?.style;
     if (styles !== this._showingStyles) {
       this._showingStyles = styles;
-      const watched = new Set<string>();
-      const lineWatched = new Set<string>();
-      const scan = (value: unknown) => {
-        if (!value || typeof value !== "object") {
-          return;
-        }
-        for (const [key, inner] of Object.entries(value)) {
-          for (const match of key.matchAll(SHOWING_CONDITION)) {
-            watched.add(match[1]!);
-          }
-          for (const match of key.matchAll(LINE_CONDITION)) {
-            lineWatched.add(match[1]!);
-          }
-          scan(inner);
-        }
-      };
-      scan(styles);
-      this._showingWatched = watched;
-      this._lineWatched = lineWatched;
+      const { showing, line } = watchedConditions(styles);
+      this._showingWatched = showing;
+      this._lineWatched = line;
     }
     return this._showingWatched;
   }

@@ -7,9 +7,9 @@ import { SparkdownAnnotation } from "../../src/compiler/documents/SparkdownAnnot
 import { SparkdownAnnotator } from "../../src/compiler/documents/SparkdownAnnotator";
 import type { SparkdownAnnotators } from "../../src/compiler/documents/SparkdownCombinedAnnotator";
 import { SparkdownDocumentRegistry } from "../../src/compiler/documents/SparkdownDocumentRegistry";
-import { DiagnosticSeverity } from "../../src/compiler/types/diagnosticTypes";
 import type { LocalSyntaxRule } from "../../src/compiler/validators/contracts";
 import { expectEditCompilesAsCold } from "../program/coldParity";
+import { reportUpstream } from "../../src/compiler/diagnostics/defineDiagnostics";
 
 const URI = "inmemory:///main.sd";
 
@@ -216,9 +216,7 @@ function anchoredRule(
         kind: "diagnostic",
         from,
         to,
-        code: "SIBLING_ANCHOR_PROBE",
-        severity: DiagnosticSeverity.Warning,
-        message,
+        report: reportUpstream("SIBLING_ANCHOR_PROBE", "warning", message),
       }));
     },
   };
@@ -508,7 +506,7 @@ describe("an annotation placed away from the node that emitted it (I-1814)", () 
         const report = reports[node.text()];
         if (!report || (report[0] === "mid" && !order.includes("mid"))) return [];
         const [message, from, to] = report;
-        return [{ kind: "diagnostic", from, to, code: "DELETION_ORDER_PROBE", severity: DiagnosticSeverity.Warning, message }];
+        return [{ kind: "diagnostic", from, to, report: reportUpstream("DELETION_ORDER_PROBE", "warning", message) }];
       },
     };
     const config = { validations: { rules: [rule] } };
@@ -516,7 +514,7 @@ describe("an annotation placed away from the node that emitted it (I-1814)", () 
     cutTo = cutFrom;
     const text = replace(incremental, script, cut, "");
     const found = snapshot(incremental, ["validations"]);
-    expect(found.map((entry) => /"message":"(\w+)"/.exec(entry)?.[1])).toEqual(["cover", ...order]);
+    expect(found.map((entry) => /"value":"(\w+)"/.exec(entry)?.[1])).toEqual(["cover", ...order]);
     expect(found).toEqual(snapshot(open(text, ["validations"], config), ["validations"]));
   });
 

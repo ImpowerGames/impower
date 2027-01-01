@@ -7,8 +7,9 @@ import {
   type AnalysisStats,
   type SparkdownAnalysisResult,
 } from "../compiler/typecheck/bridge/SparkdownAnalysis";
-import { TYPECHECK_UNAVAILABLE_CODE } from "../compiler/typecheck/bridge/unitDiagnostics";
-import { DiagnosticSeverity, type SparkDiagnostic } from "../compiler/types/diagnosticTypes";
+import { inPlainText, report } from "../compiler/diagnostics/defineDiagnostics.ts";
+import { publishedReport } from "../compiler/diagnostics/wordedDiagnostics";
+import type { Range, Reported, SparkDiagnostic } from "../compiler/types/diagnosticTypes";
 import { LANGUAGE_NAME } from "../compiler/types/documentTypes";
 import { placeTypeDiagnostics, type TypeCheckRequest } from "../compiler/validators/opaque/typeCheck";
 import {
@@ -24,6 +25,7 @@ import {
   type TypeQueryResult,
   type TypeQueryTarget,
 } from "./typeQueries";
+import diagnostics from "./ProgramTypeChecks.diagnostics.ts";
 import { waitingMessages } from "./waitingMessages";
 import { withinLimit } from "./withinLimit";
 
@@ -88,23 +90,13 @@ function inputsOf({ documents, globalNames, definitionNames, shapes: definitions
   ]);
 }
 
-function unavailable(program: string, reason: string, stats?: TypeCheckStats): TypeCheckOutcome {
-  const message = `Types could not be checked, because ${reason}`;
-  const start = { line: 0, character: 0 };
+function unavailable(program: string, reported: Reported, stats?: TypeCheckStats): TypeCheckOutcome {
+  const range: Range = { start: { line: 0, character: 0 }, end: { line: 0, character: 0 } };
   return {
     status: "unavailable",
-    message,
+    message: reported.message.value,
     diagnostics: {
-      [program]: [
-        {
-          range: { start, end: start },
-          code: TYPECHECK_UNAVAILABLE_CODE,
-          severity: DiagnosticSeverity.Warning,
-          message,
-          source: LANGUAGE_NAME,
-          origin: "types",
-        },
-      ],
+      [program]: [{ range, ...publishedReport(inPlainText(reported), { uri: program, range }), source: LANGUAGE_NAME, origin: "types" }],
     },
     ...(stats ? { stats } : {}),
   };
@@ -191,7 +183,7 @@ export class ProgramTypeChecks {
     try {
       analysis = await this.opened(session, overtaken);
     } catch (error) {
-      return overtaken() ? SUPERSEDED : unavailable(session.program, `the type checker did not load: ${messageOf(error)}`);
+      return overtaken() ? SUPERSEDED : unavailable(session.program, report(diagnostics["unloaded-type-checker"], { failure: messageOf(error) }));
     }
     if (!analysis || overtaken()) return SUPERSEDED;
     const openMs = performance.now() - opening;
@@ -207,7 +199,7 @@ export class ProgramTypeChecks {
       return overtaken() ? SUPERSEDED : this.outcomeOf(session, request, result, { waitMs, inputsMs, openMs });
     } catch (error) {
       if (overtaken()) return SUPERSEDED;
-      return unavailable(session.program, `the type checker failed: ${messageOf(error)}`);
+      return unavailable(session.program, report(diagnostics["failed-type-checker"], { failure: messageOf(error) }));
     }
   }
 
@@ -237,10 +229,10 @@ export class ProgramTypeChecks {
     return opening;
   }
 
-  private reasonFor(status: AnalysisStatus | "superseded", message: string | undefined): string {
-    if (status === "deadline") return `the check took longer than ${this.checkDeadlineMs / 1000} seconds`;
-    if (status === "memory-limit") return "the type checker ran out of memory";
-    return `the type checker failed${message ? `: ${message}` : ""}`;
+  private reasonFor(status: AnalysisStatus | "superseded", message: string | undefined): Reported {
+    if (status === "deadline") return report(diagnostics["slow-type-check"], { seconds: this.checkDeadlineMs / 1000 });
+    if (status === "memory-limit") return report(diagnostics["type-checker-out-of-memory"]);
+    return message ? report(diagnostics["failed-type-checker"], { failure: message }) : report(diagnostics["failed-type-checker-without-message"]);
   }
 
   private outcomeOf(session: ProgramSession, request: TypeCheckRequest, result: SparkdownAnalysisResult, host: HostTiming): TypeCheckOutcome {
