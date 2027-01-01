@@ -785,7 +785,7 @@ export default class UIManager extends Manager {
     applying: () => this._applying > 0,
     drawn: (instructions) => !this.morphs || !this.stageSlot() || instructions.every((each) => !drawsPicture(each) || this._prepared.has(each)),
     discard: (instructions) => this.discardPrepared(instructions),
-    write: (target, instructions, elements) => this.writeImage(target, instructions, undefined, elements, undefined, false, true),
+    write: (target, instructions, elements) => this.writeImage(target, instructions, undefined, elements, undefined, { bends: true }),
     show: (holder) => this.showHolder(holder),
     refit: () => this.refitAdopted(),
     report: (params) => this.app.emit(StyleImageMessage.type.notification(params)),
@@ -4860,11 +4860,7 @@ export default class UIManager extends Manager {
         this.getDisplayTime(params.time),
         params.elements,
         decision,
-        params.reportsExit,
-        params.bends,
-        params.settles,
-        params.returns,
-        params.travels,
+        params,
       );
       return WriteImageMessage.type.result(params.target);
     }
@@ -6051,11 +6047,7 @@ export default class UIManager extends Manager {
     startTime?: number,
     elements?: string[],
     decision?: WriteDecision,
-    reportsExit?: boolean,
-    bends?: boolean,
-    settles?: boolean,
-    returns?: readonly string[],
-    travels: readonly PictureTravel[] = [],
+    { reportsExit, bends, settles, returns, travels = [] }: Pick<WriteImageParams, "reportsExit" | "bends" | "settles" | "returns" | "travels"> = {},
   ) {
     const targetEls = this.writeTargets(target, elements);
     if (settles) {
