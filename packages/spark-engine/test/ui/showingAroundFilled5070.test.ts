@@ -153,6 +153,35 @@ describe("`@showing` of an element around one that a line fills answers while a 
     expect(own(await read(same("text"), [OPEN, "@box: Two.", "Three."]))).toEqual([[], ["frame", "box"], ["frame", "box"]]);
   });
 
+  test("an element around a slot that holds another layout whose picture shows (I-5113)", async () => {
+    const h = await start(`define image.DAY {
+  src = "https://example.com/day.png"
+}
+define image.NIGHT {
+  src = "https://example.com/night.png"
+}
+layout a {
+  outer {
+    slot {
+      inner
+    }
+  }
+}
+layout inner {
+  emblem { image "DAY" }
+}
+override style.stage {
+  (@showing(emblem)) { image = "NIGHT" }
+  (@showing(outer)) { image = "NIGHT" }
+}
+${scene("[[open a to inner]] One.")}`);
+    const play = showing(h);
+    h.game.context.system.simulating = "start";
+    const search = showing(h);
+    h.game.context.system.simulating = undefined;
+    expect({ play, search }).toEqual({ play: ["emblem", "outer"], search: ["emblem", "outer"] });
+  });
+
   test("a number counts only the elements that are drawn", async () => {
     const boxes = (on: boolean) => `store on = ${on}\n${hud("if on then left { box { image } } end\n  right { box { image } }")}`;
     expect(own(await read(boxes(false), [OPEN, "[[show box#0 NIGHT]] Two."]))).toEqual([[], ["right", "box"]]);
