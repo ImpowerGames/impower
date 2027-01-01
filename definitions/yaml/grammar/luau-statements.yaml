@@ -463,16 +463,18 @@ variables:
     - '{{LUAU_CARRIER_LINE_END}}'
     - (?<=[)\]]{{WS}}*)(?={{LUAU_PLAIN_BLOCK_COMMENTS}}?{{WS}}*{{LUAU_UNCLOSED_BLOCK_COMMENT_START}})
 
-  # lookaround: past a comment that closed on this line, `LuauFunctionHeaderLineBreak` and
-  # `LuauTargetLineBreak` end before code, which the rules around them read.
-  # `LuauCarriedBlockComment` ends before its closing brackets when code directly follows them.
   LUAU_BLOCK_COMMENT_CLOSE_CHARACTER:
     - \]
     - '[*][/]'
 
+  # lookaround: past a comment that closed on this line, `LuauFunctionHeaderLineBreak` and
+  # `LuauTargetLineBreak` end before code, which the rules around them read.
+  # `LuauCarriedBlockComment` ends before its closing brackets when code directly follows them.
   LUAU_PAST_CARRIED_COMMENT:
     - (?={{LUAU_BLOCK_COMMENT_CLOSE_CHARACTER}})
     - (?<={{LUAU_BLOCK_COMMENT_CLOSE}}{{WS}}*)(?!{{LUAU_COMMENTS_TO_LINE_END}})
+
+  LUAU_LINE_END_PAST_COMMENT: ({{LUAU_COMMENT_START}}.*)?$
 
   LUAU_TYPE_OR_ASSIGNMENT_START:
     - '{{LUAU_SINGLE_COLON}}'
@@ -1505,8 +1507,8 @@ repository:
   # before.
   LuauThenNextLineArm:
     begin:
-      - (?=then{{LUAU_NAME_END}}{{WS}}*({{LUAU_COMMENT_START}}.*)?$)
-      - \G{{AFTER_LUAU_GLUED_THEN}}(?={{WS}}*({{LUAU_COMMENT_START}}.*)?$)
+      - (?=then{{LUAU_NAME_END}}{{WS}}*{{LUAU_LINE_END_PAST_COMMENT}})
+      - \G{{AFTER_LUAU_GLUED_THEN}}(?={{WS}}*{{LUAU_LINE_END_PAST_COMMENT}})
     patterns: [
       LuauThenOperator, LuauCommentedPropertyAccess, LuauComment, LuauLineContinuation, LuauIndexerLineContinuation,
       LuauExpression, ExtraWhitespace

@@ -2,6 +2,6 @@ is-dropped-after-suppressed-text
 is-dropped-before-a-divert-free-end-with-no-space-after-the-marks
 is-dropped-from-the-choice-text
 is-dropped-from-the-output-after-picking-a-suppressed-text-choice
+is-dropped-with-no-surrounding-space
 leaves-floor-division-inside-an-interpolation-as-code
 leaves-inside-an-interpolated-string-as-text
-leaves-with-no-surrounding-space-as-text

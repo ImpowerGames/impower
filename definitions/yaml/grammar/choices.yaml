@@ -48,6 +48,7 @@ variables:
   # lookaround: as CHOICE_START_REGION_CHARACTER, in ChoiceOnlyText.
   CHOICE_ONLY_REGION_CHARACTER: (?!{{CHOICE_ONLY_TEXT_END}})[^\r\n]
 
+  # lookaround: the closing backtick of a code span in a tag is read by CHOICE_ONLY_TAG_UNIT.
   CHOICE_ONLY_TAG_SPAN_CHARACTER: (?![`]){{CHOICE_ONLY_REGION_CHARACTER}}
 
   # lookaround: as TAG_TEXT_UNIT, in ChoiceOnlyText, whose end a tag's text never
@@ -447,6 +448,7 @@ variables:
     - '{{CHOICE_START_OPEN_INTERPOLATION}}'
     - '{{CHOICE_START_TEXT_FREE}}'
 
+  # lookaround: the closing backtick of a code span in a tag is read by CHOICE_START_TAG_UNIT.
   CHOICE_START_TAG_SPAN_CHARACTER: (?![`]){{CHOICE_START_REGION_CHARACTER}}
 
   # lookaround: as CHOICE_ONLY_TAG_UNIT, in ChoiceStartText.

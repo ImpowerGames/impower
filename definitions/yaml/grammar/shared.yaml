@@ -2086,6 +2086,7 @@ variables:
 
   LUAU_CALL_START: '{{LUAU_UNRESERVED_IDENTIFIER}}{{LUAU_SHARED_UNTIL_ACCESS_SUFFIX}}*{{WS}}*{{LUAU_CALL_OPENER}}'
 
+  # lookaround: `LuauComment` reads `//` and `/*`, so only a lone `/` is the operator.
   LUAU_EXPRESSION_GOES_ON:
     - '[)\]},;:=.+\\%^<>~#]'
     - '{{LUAU_MULTIPLY}}'
@@ -2441,10 +2442,9 @@ repository:
   TagContent:
     tag: definition(docComment)
     name: punctuation.definition.comment.content.sd
-    # lookaround: the rules below read the text from its first character, so
-    # the begin takes none. In an
-    # empty tag it refuses, or it would open and close at one position (GRAMMAR.md
-    # §17.1).
+    # lookaround: TagText and the rules before it read the text from its first
+    # character, so the begin takes none. In an empty tag it refuses, or it would
+    # open and close at one position (GRAMMAR.md §17.1).
     begin: (?=.)
     patterns: [LuauFunctionCallShorthand, LuauInterpolatedStringExpression, SparkdownBlockComment, TagEscape, TagText]
     stopBefore:
