@@ -34,7 +34,7 @@ beforeAll(() => {
 }, 60_000);
 
 const styled = (name: string) => `${LAYOUTS}
-define style.frame {
+define style.box {
   (@showing(${name})) {
     opacity = 1
   }
@@ -71,7 +71,7 @@ describe("@showing(name) is refused where it cannot be lifted to the game's root
   const inPrelude = (rule: string) => coded("showing-state-in-prelude", { at_rule: rule });
   const positionWarnings = (selector: string) =>
     (compile(`${LAYOUTS}
-define style.frame {
+define style.box {
   (${selector}) {
     opacity = 1
   }
@@ -118,7 +118,7 @@ define style.frame {
 
   const nestedWarnings = (outer: string, inner: string) =>
     (compile(`${LAYOUTS}
-define style.frame {
+define style.box {
   (icon > badge) {
     opacity = 1
   }
@@ -170,7 +170,7 @@ describe("@showing(name) takes a name with @ alternates (#2734)", () => {
   }
 }
 
-define style.frame {
+define style.box {
   (@showing(menu@pause)) {
     opacity = 1
   }
@@ -186,7 +186,7 @@ define style.frame {
 describe("editor help for @showing (#2734)", () => {
   it("completes the project's layout and element names inside the parentheses", () => {
     const source = `${LAYOUTS}
-define style.frame {
+define style.box {
   (@showing(@1)) {
     opacity = 1
   }

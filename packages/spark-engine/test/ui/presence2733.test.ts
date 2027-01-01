@@ -30,11 +30,13 @@ replace layout main {
 }
 `;
 
-const FADING = `define style.said {
-  opacity = 1
-  (@initial) { opacity = 0 }
-  (@show) { transition_duration = "280ms" }
-  (@hide) { opacity = 0 }
+const FADING = `override style.main {
+  (>> said) {
+    opacity = 1
+    (@initial) { opacity = 0 }
+    (@show) { transition_duration = "280ms" }
+    (@hide) { opacity = 0 }
+  }
 }`;
 
 const playing = (game: Game) => {
@@ -134,8 +136,10 @@ describe("an element that gains its content (#2733)", () => {
   });
 
   test("is asked to play its arrival when a style of its layout holds an @initial", async () => {
-    const h = harness(lines(`define style.told {
-  (@initial) { opacity = 0 }
+    const h = harness(lines(`override style.main {
+  (>> told) {
+    (@initial) { opacity = 0 }
+  }
 }`));
     await h.ready;
     const [dialogue] = h.game.module.ui.findIds("dialogue");
@@ -146,8 +150,10 @@ describe("an element that gains its content (#2733)", () => {
   });
 
   test("plays no arrival when only a style no element of its layout is named for holds an @initial", async () => {
-    const h = harness(lines(`define style.portrait {
-  (@initial) { opacity = 0 }
+    const h = harness(lines(`override style.stage {
+  (>> portrait) {
+    (@initial) { opacity = 0 }
+  }
 }`));
     await h.ready;
     const [dialogue] = h.game.module.ui.findIds("dialogue");
@@ -158,8 +164,10 @@ describe("an element that gains its content (#2733)", () => {
   });
 
   test("plays no arrival when no style has an @initial or @show", async () => {
-    const h = harness(lines(`define style.said {
-  (@hide) { opacity = 0 }
+    const h = harness(lines(`override style.main {
+  (>> said) {
+    (@hide) { opacity = 0 }
+  }
 }`));
     await h.ready;
     const [dialogue] = h.game.module.ui.findIds("dialogue");
@@ -193,8 +201,10 @@ describe("an element that loses its content (#2733)", () => {
   });
 
   test("is removed at once when only a style no element of its layout is named for holds an @hide", async () => {
-    const h = harness(lines(`define style.portrait {
-  (@hide) { opacity = 0 }
+    const h = harness(lines(`override style.stage {
+  (>> portrait) {
+    (@hide) { opacity = 0 }
+  }
 }`));
     await h.ready;
     const [dialogue] = h.game.module.ui.findIds("dialogue");
@@ -207,8 +217,10 @@ describe("an element that loses its content (#2733)", () => {
   });
 
   test("is asked to play its departure when a style of its layout holds an @hide", async () => {
-    const h = harness(lines(`define style.told {
-  (@hide) { opacity = 0 }
+    const h = harness(lines(`override style.main {
+  (>> told) {
+    (@hide) { opacity = 0 }
+  }
 }`));
     await h.ready;
     const [dialogue] = h.game.module.ui.findIds("dialogue");
@@ -223,8 +235,10 @@ describe("an element that loses its content (#2733)", () => {
   });
 
   test("is removed at once when no style has an @hide", async () => {
-    const h = harness(lines(`define style.said {
-  (@initial) { opacity = 0 }
+    const h = harness(lines(`override style.main {
+  (>> said) {
+    (@initial) { opacity = 0 }
+  }
 }`));
     await h.ready;
     const [dialogue] = h.game.module.ui.findIds("dialogue");
@@ -237,9 +251,11 @@ describe("an element that loses its content (#2733)", () => {
   });
 
   test("keeps its place when the next line writes to it, even when its style has no @hide", async () => {
-    const h = harness(lines(`define style.said {
-  (@initial) { opacity = 0 }
-  (@show) { transition_duration = "280ms" }
+    const h = harness(lines(`override style.main {
+  (>> said) {
+    (@initial) { opacity = 0 }
+    (@show) { transition_duration = "280ms" }
+  }
 }`));
     await h.ready;
     const [dialogue] = h.game.module.ui.findIds("dialogue");
@@ -273,9 +289,11 @@ define image.SPRITE {
   src = "https://example.com/hero.png"
 }
 
-define style.portrait {
-  (@initial) { opacity = 0 }
-  (@hide) { opacity = 0 }
+override style.stage {
+  (>> portrait) {
+    (@initial) { opacity = 0 }
+    (@hide) { opacity = 0 }
+  }
 }
 
 replace layout stage {
@@ -325,9 +343,11 @@ define image.OTHER {
   src = "https://example.com/other.png"
 }
 
-define style.portrait {
-  (@initial) { opacity = 0 }
-  (@hide) { opacity = 0 }
+override style.stage {
+  (>> portrait) {
+    (@initial) { opacity = 0 }
+    (@hide) { opacity = 0 }
+  }
 }
 
 replace layout stage {
@@ -630,9 +650,11 @@ describe("an if branch that is added or removed (#2733)", () => {
   const BRANCH = `${NO_BOX}
 store shown = false
 
-define style.ribbon {
-  (@initial) { opacity = 0 }
-  (@hide) { opacity = 0 }
+override style.main {
+  (>> ribbon) {
+    (@initial) { opacity = 0 }
+    (@hide) { opacity = 0 }
+  }
 }
 
 replace layout main {
@@ -782,9 +804,11 @@ replace layout main {
 
 describe("a layout that opens or closes (#2733)", () => {
   const MENU = `${NO_BOX}
-define style.panel {
-  (@initial) { opacity = 0 }
-  (@hide) { opacity = 0 }
+define style.menu {
+  (>> panel) {
+    (@initial) { opacity = 0 }
+    (@hide) { opacity = 0 }
+  }
 }
 
 layout menu {
@@ -863,9 +887,11 @@ layout menu {
 
   describe("in an outer layout with elements of its own", () => {
     const OUTER = `${NO_BOX}
-define style.banner {
-  (@initial) { opacity = 0 }
-  (@hide) { opacity = 0 }
+define style.menu {
+  (>> banner) {
+    (@initial) { opacity = 0 }
+    (@hide) { opacity = 0 }
+  }
 }
 
 layout menu {
@@ -906,14 +932,18 @@ layout options {
 
     test("an open inside it that swaps its layouts moves only the layouts at its slot", async () => {
       const h = harness(`${OUTER}
-define style.home_page {
-  (@initial) { opacity = 0 }
-  (@hide) { opacity = 0 }
+define style.home {
+  (>> home_page) {
+    (@initial) { opacity = 0 }
+    (@hide) { opacity = 0 }
+  }
 }
 
-define style.options_page {
-  (@initial) { opacity = 0 }
-  (@hide) { opacity = 0 }
+define style.options {
+  (>> options_page) {
+    (@initial) { opacity = 0 }
+    (@hide) { opacity = 0 }
+  }
 }
 `);
       await h.ready;
@@ -943,7 +973,7 @@ define style.options_page {
 
     test("a text target in its body arrives with its line and leaves when the line moves on", async () => {
       const h = harness(`${NO_BOX}
-${FADING}
+${FADING.replace("style.main", "style.stage")}
 
 replace layout stage {
   content.said #kind=dialogue #clear { text }

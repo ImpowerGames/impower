@@ -19,15 +19,16 @@ define image.CARD {
   src = "https://example.com/card.png"
 }
 
-define style.guest {
-  opacity = 1
-  (@initial) { opacity = 0 }
-  (@hide) { opacity = 0 }
-}
-
-define style.plate {
-  opacity = 1
-  ${look}
+override style.stage {
+  (>> guest) {
+    opacity = 1
+    (@initial) { opacity = 0 }
+    (@hide) { opacity = 0 }
+  }
+  (>> plate) {
+    opacity = 1
+    ${look}
+  }
 }
 
 replace layout stage {

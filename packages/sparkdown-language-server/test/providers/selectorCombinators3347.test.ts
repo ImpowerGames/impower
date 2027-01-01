@@ -12,7 +12,7 @@ const GUIDE =
 
 const COMBINATORS = [">", ">>", "+"];
 
-const styled = (body: string) => `define style.incoming {
+const styled = (body: string) => `define style.box {
   color = "white"
 ${body}
 }

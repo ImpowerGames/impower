@@ -109,7 +109,7 @@ text_color = "white"
 
 describe("provider · folding struct keyword brace bodies", () => {
   test("each keyword's brace body folds from its header to its `}`", () => {
-    const folds = foldsOf(`define style.chip as base {
+    const folds = foldsOf(`define style.span as base {
   (> text) {
     text_color = "white"
   }
@@ -153,7 +153,7 @@ define morph.blink {
   });
 
   test("a body on one line does not fold", () => {
-    const folds = foldsOf(`define style.blue { text_color = "white" }
+    const folds = foldsOf(`define style.box { text_color = "white" }
 layout menu {}
 `);
     expect(folds).toEqual([]);

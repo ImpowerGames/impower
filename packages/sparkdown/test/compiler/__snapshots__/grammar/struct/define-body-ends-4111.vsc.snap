@@ -315,7 +315,7 @@ text.source.sparkdown [0..711]
  │   ├─ punctuation.whitespace.optional.sd [437..438]: " "
  │   ├─ entity.name.type.define.kind.luau [438..443]: "style"
  │   ├─ meta.template.expression.accessor.sd [443..444]: "."
- │   ├─ entity.name.type.define.luau [444..448]: "mine"
+ │   ├─ entity.name.type.define.luau [444..448]: "span"
  │   ├─ punctuation.whitespace.extra.sd [448..449]: " "
  │   └─ meta.embedded.block.luau [449..450]
  │       └─ punctuation.definition.template-expression.begin.sd [449..450]: "{"

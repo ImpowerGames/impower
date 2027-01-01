@@ -84,8 +84,8 @@ describe("a second definition of the project's own", () => {
   test.each([
     ["define item {\n}\n", 7, "`item`", "item", "override item { … }", "change", "error", "error"],
     ["define character.mia {\n}\n", 7, "character `mia`", "character.mia", "override character.mia { … }", "change", "error", "error"],
-    ["define style.gadget {\n  opacity = 1\n}\n", 7, "style `gadget`", "style.gadget", "override style.gadget { … }", "change", "warning", "warning"],
-    ["define style.gadget {\n  opacity = seen\n}\n", 7, "style `gadget`", "style.gadget", "override style.gadget { … }", "change", "error", "error"],
+    ["define style.box {\n  opacity = 1\n}\n", 7, "style `box`", "style.box", "override style.box { … }", "change", "warning", "warning"],
+    ["define style.box {\n  opacity = seen\n}\n", 7, "style `box`", "style.box", "override style.box { … }", "change", "error", "error"],
     ["define style {\n  opacity = 1\n}\n", 7, "`style`", "style", "override style { … }", "change", "error", "error"],
     ["define animation.sway {\n}\n", 7, "animation `sway`", "animation.sway", "override animation.sway { … }", "change", "error", "error"],
     ['layout menu {\n  text "x"\n}\n', 0, "layout `menu`", "layout menu", "replace layout menu { … }", "replace", "warning", "error"],
@@ -129,11 +129,11 @@ describe("a second definition of the project's own", () => {
   });
 
   test("a style that repeats is an error only when an earlier one reads the script too", () => {
-    const written = (value: string) => `define style.gadget {\n  opacity = ${value}\n}\n`;
+    const written = (value: string) => `define style.box {\n  opacity = ${value}\n}\n`;
     const program = compile(`store seen = 1\n${written("seen")}${written("1")}${written("seen")}`);
     expect(redefinitions(program).map((line) => line.split(" ").slice(1, 3))).toEqual([
-      ["4:7-4:19", "warning"],
-      ["7:7-7:19", "error"],
+      ["4:7-4:16", "warning"],
+      ["7:7-7:16", "error"],
     ]);
   });
 
@@ -236,11 +236,11 @@ describe("a declaration that warns compiles as it did", () => {
 });
 
 describe("a definition the program drops for its place", () => {
-  const STYLE = "define style.x {\n  opacity = 0.5\n}\n";
+  const STYLE = "define style.box {\n  opacity = 0.5\n}\n";
   const LAYOUT = 'layout hud {\n  text "x"\n}\n';
   const BUILTIN = "define style.dialogue {\n  opacity = 0.5\n}\n";
-  const inDefine = (text: string) => `define style.y {\n${text}}\n`;
-  const inBlock = (text: string) => `define style.y {\n  (> text) {\n${text}}\n}\n`;
+  const inDefine = (text: string) => `define style.span {\n${text}}\n`;
+  const inBlock = (text: string) => `define style.span {\n  (> text) {\n${text}}\n}\n`;
   const FIELD = coded("unread-define-line");
 
   test.each([
@@ -263,13 +263,13 @@ describe("a definition the program drops for its place", () => {
     ["an `if` of a scene", `scene other\n  if true then\n${STYLE}  end\nend\n`],
     ["a loop of a scene", `scene other\n  while false do\n${STYLE}  end\nend\n`],
   ])("one in %s is not an earlier definition", (_place, dropped) => {
-    expect(compile(dropped).context?.["style"]?.["x"]).toBeUndefined();
+    expect(compile(dropped).context?.["style"]?.["box"]).toBeUndefined();
     expect(redefinitions(compile(dropped + STYLE))).toEqual([]);
   });
 
   test("one written straight in a scene still defines, so a later one is a redefinition", () => {
     const placed = `scene other\n${STYLE}end\n`;
-    expect(compile(placed).context?.["style"]?.["x"]).toMatchObject({ opacity: "0.5" });
+    expect(compile(placed).context?.["style"]?.["box"]).toMatchObject({ opacity: "0.5" });
     expect(redefinitions(compile(placed + STYLE))).toHaveLength(1);
   });
 });
@@ -327,9 +327,9 @@ describe("the reports follow an edit as a cold compile gives them", () => {
   });
 
   test("moving a definition into another's block and out again", () => {
-    const { edit } = session({ [MAIN_URI]: `define style.y {\n}\ndefine style.x {\n}\n${SCENE}`, [OTHER_URI]: "define style.x {\n}\n" });
-    expect(edit(MAIN_URI, "define style.y {\n}\ndefine style.x {\n}\n", "define style.y {\ndefine style.x {\n}\n}\n")).toEqual([]);
-    expect(edit(MAIN_URI, "define style.y {\ndefine style.x {\n}\n}\n", "define style.y {\n}\ndefine style.x {\n}\n")).toHaveLength(1);
+    const { edit } = session({ [MAIN_URI]: `define style.span {\n}\ndefine style.box {\n}\n${SCENE}`, [OTHER_URI]: "define style.box {\n}\n" });
+    expect(edit(MAIN_URI, "define style.span {\n}\ndefine style.box {\n}\n", "define style.span {\ndefine style.box {\n}\n}\n")).toEqual([]);
+    expect(edit(MAIN_URI, "define style.span {\ndefine style.box {\n}\n}\n", "define style.span {\n}\ndefine style.box {\n}\n")).toHaveLength(1);
   });
 
   test("an edit that touches no declaration compares no definition again", () => {
