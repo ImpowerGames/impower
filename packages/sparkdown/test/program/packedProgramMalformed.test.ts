@@ -1009,9 +1009,11 @@ describe("a program whose stored orders and kinds do not fit its rows is refused
 
   const TWICE_LABELLED = `scene start
   choose
-    * (same) Hi
+    * label same
+      Hi
       You said hi.
-    * (same) Again
+    * label same
+      Again
       You said it again.
   end
 end

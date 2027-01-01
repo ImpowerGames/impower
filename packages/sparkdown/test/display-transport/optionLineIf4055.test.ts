@@ -56,7 +56,7 @@ const ROWS: { text: string; words: string; character?: string }[] = [
 ];
 
 describe("an `if` at the start of an option is text", () => {
-  for (const mark of ["* ", "+ ", "* (label) "]) {
+  for (const mark of ["* ", "+ "]) {
     for (const { text, words, character } of ROWS) {
       test(`${mark}${text}`, (context) => {
         const { menu, lines } = play(context, script(`${mark}${text}`));
@@ -67,7 +67,7 @@ describe("an `if` at the start of an option is text", () => {
   }
 });
 
-test.each(["* if gold > 5 Buy a horse", "* (label) if you dare", "* if has_pick BUNNY: Pick the lock"])(
+test.each(["* if gold > 5 Buy a horse", "* if has_pick BUNNY: Pick the lock"])(
   "both engines read no code in %s",
   async (option) => {
     const source = script(option);
@@ -95,7 +95,7 @@ test("a line of only `{…}` under an empty mark is the option's text", (context
 
 test("an option whose text stands on the next line still reads it, and a label before a cue still reads the cue", (context) => {
   expect(play(context, script("*\n      if you dare"))).toEqual({ menu: ["if you dare", "Leave"], lines: [{ text: "if you dare" }] });
-  expect(play(context, script("* (label) BUNNY: Text"))).toEqual({
+  expect(play(context, script("* label spot\n      BUNNY: Text"))).toEqual({
     menu: ["Text", "Leave"],
     lines: [{ text: "Text", character: "BUNNY" }],
   });

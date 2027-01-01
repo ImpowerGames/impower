@@ -67,7 +67,8 @@ const show = (target: string, name: string, src: string): WriteImageParams => ({
 const zoomTo = (target: string, zoom: number): WriteImageParams => ({
   target,
   instant: false,
-  instructions: [{ control: "animate", travel: { framing: { x: 0.5, y: 0.5, zoom }, timing: { delay: "0s", duration: "1s", easing: "linear" } } }],
+  instructions: [{ control: "animate" }],
+  travels: [{ instruction: 0, framing: { x: 0.5, y: 0.5, zoom }, timing: { delay: "0s", duration: "1s", easing: "linear" } }],
 });
 
 const ahead = (target: string, name: string, src: string, distance: number, zoom = 1, scale = 1): DrawAheadPicture => ({
