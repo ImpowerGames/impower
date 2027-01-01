@@ -5,6 +5,8 @@ interface Reach {
   drawn: number;
 }
 
+const NOWHERE: Reach = { laid: -Infinity, drawn: -Infinity };
+
 const laidTop = (node: HTMLElement, within: HTMLElement): number => {
   let top = node.offsetTop;
   let at = node.offsetParent as HTMLElement | null;
@@ -33,9 +35,14 @@ export const scrollEnd = (el: HTMLElement, entries: readonly HTMLElement[], pass
       .filter(scrolls)
       .flatMap((child) => (view.getComputedStyle(child).display === "contents" ? boxesIn(child) : [child]));
   const inLine = (node: HTMLElement) => view.getComputedStyle(node).display === "inline";
-  const holdsWords = (node: HTMLElement): boolean =>
-    Array.from(node.childNodes).some((child) => child.nodeType === child.TEXT_NODE && Boolean(child.nodeValue?.trim())) ||
-    childrenOf(node).some((child) => inLine(child) && holdsWords(child));
+  const wordsIn = (node: HTMLElement): Node[] =>
+    Array.from(node.childNodes).flatMap((child) => {
+      if (child.nodeType === child.TEXT_NODE) {
+        return child.nodeValue?.trim() ? [child] : [];
+      }
+      return child.nodeType === child.ELEMENT_NODE && hasOffsets(child) && !passes(child) && view.getComputedStyle(child).display === "contents" ? wordsIn(child) : [];
+    });
+  const holdsLines = (node: HTMLElement) => wordsIn(node).length > 0 || boxesIn(node).some((child) => view.getComputedStyle(child).display.startsWith("inline"));
   const padding = Number.parseFloat(view.getComputedStyle(el).paddingBottom) || 0;
   const laid = (node: HTMLElement) => laidTop(node, el) + node.offsetHeight;
   const laidWithRoom = (node: HTMLElement) => laid(node) + (Number.parseFloat(view.getComputedStyle(node).marginBottom) || 0) + padding;
@@ -45,27 +52,44 @@ export const scrollEnd = (el: HTMLElement, entries: readonly HTMLElement[], pass
   }
   const frame = el.getBoundingClientRect();
   const scale = el.offsetHeight > 0 && frame.height > 0 ? frame.height / el.offsetHeight : 1;
+  const placeOf = (bottom: number) => (bottom - frame.top) / scale - el.clientTop + el.scrollTop;
+  const endOfWords = (words: Node): number => {
+    const range = el.ownerDocument.createRange();
+    range.selectNodeContents(words);
+    const last = Array.from(range.getClientRects()).reduce<DOMRect | undefined>((low, rect) => (low && low.bottom >= rect.bottom ? low : rect), undefined);
+    if (!last) {
+      return -Infinity;
+    }
+    const lineHeight = Number.parseFloat(view.getComputedStyle(words.parentElement!).lineHeight);
+    const room = Number.isFinite(lineHeight) ? (lineHeight - last.height / scale) / 2 : 0;
+    return placeOf(last.bottom) + room;
+  };
+  const reachOfWords = (node: HTMLElement, moved: number): Reach[] =>
+    wordsIn(node)
+      .map(endOfWords)
+      .map((drawn) => ({ laid: Math.round(drawn - moved), drawn }));
   const reachOf = (node: HTMLElement): Reach => {
     const own = {
       laid: laid(node),
-      drawn: (node.getBoundingClientRect().bottom - frame.top) / scale - el.clientTop + el.scrollTop,
+      drawn: placeOf(node.getBoundingClientRect().bottom),
     };
     const flows = inLine(node);
     if (!flows && (node.scrollHeight <= node.clientHeight || view.getComputedStyle(node).overflowY !== "visible")) {
-      return own;
+      return node.offsetHeight > 0 ? own : NOWHERE;
     }
-    const reaches = [own, ...boxesIn(node).map(reachOf)];
+    const reaches = [node.offsetHeight > 0 ? own : NOWHERE, ...boxesIn(node).map(reachOf), ...reachOfWords(node, own.drawn - own.laid)];
     const spilled = node.clientTop + node.scrollHeight - node.offsetHeight;
-    if (!flows && holdsWords(node) && !reaches.some(({ drawn }) => drawn >= own.drawn + spilled - 1)) {
+    if (!flows && holdsLines(node) && !reaches.some(({ drawn }) => drawn >= own.drawn + spilled - 1)) {
       reaches.push({ laid: own.laid + spilled, drawn: own.drawn + spilled });
     }
     return { laid: Math.max(...reaches.map((reach) => reach.laid)), drawn: Math.max(...reaches.map((reach) => reach.drawn)) };
   };
   const boxes = boxesIn(el);
-  const reaches = boxes.map(reachOf);
+  const words = reachOfWords(el, 0);
+  const reaches = [...boxes.map(reachOf), ...words];
   if (!reaches.some(({ drawn }) => drawn >= el.scrollHeight - 1)) {
     return end;
   }
-  const lowest = Math.max(...reaches.map((reach) => reach.laid), ...boxes.map(laidWithRoom));
+  const lowest = Math.max(...reaches.map((reach) => reach.laid), ...boxes.map(laidWithRoom), ...words.map((reach) => reach.laid + padding));
   return Math.max(0, Math.min(end, lowest - el.clientHeight));
 };

@@ -97,6 +97,41 @@ describe("in Chromium, the end of a scroller whose last entry sits 40px below it
       SETTLED_ROWS + 80,
     ],
     [
+      "whose first word rises beside words that reach below their box",
+      scroller(`${ROWS}<div style="height:20px;flex:none"><span style="display:inline-block;translate:0 60px">one</span><br>two<br>three</div>`),
+      SETTLED_ROWS + 60,
+    ],
+    [
+      "whose first word rises inside widely spaced words that reach below their box",
+      scroller(`${ROWS}<div style="height:20px;flex:none;line-height:40px"><span><span style="display:inline-block;translate:0 80px">one</span><br>two</span></div>`),
+      SETTLED_ROWS + 80,
+    ],
+    [
+      "whose words reach below their box inside an element that has no box",
+      scroller(`${ROWS}<div style="height:20px;flex:none;${RISE}"><span style="display:contents">one<br>two<br>three</span></div>`),
+      SETTLED_ROWS + 60,
+    ],
+    [
+      "whose small words reach below their box",
+      scroller(`${ROWS}<div style="height:20px;flex:none;line-height:1.5;${RISE}"><span style="font-size:8px">one<br>two<br>three</span></div>`),
+      SETTLED_ROWS + 72,
+    ],
+    [
+      "whose lowest line holds only small pieces in a taller line",
+      scroller(`${ROWS}<div style="height:20px;flex:none;line-height:60px;${RISE}"><span style="font-size:8px;line-height:20px"><span style="display:inline-block">one</span></span></div>`),
+      SETTLED_ROWS + 60,
+    ],
+    [
+      "that is words of its own after a part that rises",
+      scroller(`${ROWS}<div style="display:contents"><span style="flex:none;height:20px;translate:0 60px">one</span>two</div>`),
+      SETTLED_ROWS + 40,
+    ],
+    [
+      "with an empty element below what rises",
+      scroller(`${ROWS}<div style="height:0;flex:none"><div style="height:50px;margin-bottom:10px;${RISE}"></div><div></div></div>`),
+      SETTLED_ROWS + 50,
+    ],
+    [
       "with room below its content",
       scroller(`${ROWS.slice(ROW.length)}<div style="height:60px;flex:none;margin-bottom:10px;${RISE}"></div>`, "position:relative;padding-bottom:10px;"),
       SETTLED_ROWS + 10,
