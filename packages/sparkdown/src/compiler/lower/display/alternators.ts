@@ -871,7 +871,8 @@ function lowerArmContent(
       flushText(true);
       pushTag(child);
     } else if (child.name === "ArmDivert") {
-      appendPiece(textBuf, /^[ \t]*/.exec(ctx.read(child.from, child.to))![0]);
+      const mark = getDescendent(["DivertMark", "TunnelMark"], child);
+      if (mark) appendPiece(textBuf, ctx.read(child.from, mark.from));
       flushText(line.length === 0 && isBlankPieces(textBuf));
       getDescendents("ArmTag", child).forEach(pushTag);
       const block = lower(child as unknown as SparkdownSyntaxNodeRef, ctx);
