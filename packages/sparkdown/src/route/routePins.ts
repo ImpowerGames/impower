@@ -257,6 +257,14 @@ export const pinsTakenOn = (
   return taken;
 };
 
+export const offersKey = (
+  pinned: PinnedOptions,
+  menus: readonly RouteChoice[],
+): string =>
+  pinned.offers.size > 0
+    ? [heldOffersKey(pinned, menus), ...pinsTakenOn(menus, pinned)].join(",")
+    : "";
+
 export const takesEveryPin = (
   menus: readonly RouteChoice[],
   pinned: PinnedOptions,

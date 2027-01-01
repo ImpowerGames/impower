@@ -234,7 +234,7 @@ return -t`, "repro.sdm:3: attempt to perform arithmetic (unm) on table");
 
   test("floor division and power on nil name Luau's operators", () => {
     trapped(`local x = nil
-return 1 // x`, "repro.sdm:3: attempt to perform arithmetic (idiv) on number and nil");
+return 1 \\ x`, "repro.sdm:3: attempt to perform arithmetic (idiv) on number and nil");
     trapped(`local x = nil
 return 2 ^ x`, "repro.sdm:3: attempt to perform arithmetic (pow) on number and nil");
   });

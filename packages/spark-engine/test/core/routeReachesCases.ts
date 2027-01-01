@@ -558,14 +558,14 @@ export const CASES: [string, string[], string, string, number | "main"][] = [
     menuLoop(20),
     "Target",
     "total",
-    "main",
+    20,
   ],
   [
     "a loop of 40 menus before a skipped branch",
     menuLoop(40),
     "Target",
     "total",
-    "main",
+    40,
   ],
   [
     "a choice with a condition before twelve menus",
