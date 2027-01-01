@@ -62,6 +62,29 @@ function frameOffsets(grid: number, eased: number[], { turnsBack, marks, stops }
   const played = (values: readonly number[]) => (turned ? reflected(values) : values);
   if (turnBacks) add(played(marks), SAME_VALUE);
   add(played(eased), Math.min(FINEST_STEP, evenStep / 2));
-  if (turnBacks) add([...played(stops), ...(turnsBack ? reflected(played(eased)) : [])], evenStep / 2);
+  if (!turnBacks) return turnsBack ? closeGaps(offsets, grid) : offsets;
+  add([...played(stops), ...(turnsBack ? reflected(played(eased)) : [])], evenStep / 2);
   return offsets;
+}
+
+function closeGaps(offsets: readonly number[], grid: number): number[] {
+  const poses = [...offsets].sort((a, b) => a - b);
+  for (;;) {
+    let widest = 1;
+    let closest = 1;
+    for (let i = 1; i < poses.length; i++) {
+      if (poses[i]! - poses[i - 1]! > poses[widest]! - poses[widest - 1]!) widest = i;
+      if (i < poses.length - 1 && poses[i + 1]! - poses[i - 1]! < poses[closest + 1]! - poses[closest - 1]!) closest = i;
+    }
+    const gap = poses[widest]! - poses[widest - 1]!;
+    if (gap <= 1 / grid) return poses;
+    const middle = poses[widest - 1]! + gap / 2;
+    if (poses.length > grid) {
+      const span = closest < poses.length - 1 ? poses[closest + 1]! - poses[closest - 1]! : 1;
+      if (span > FINEST_STEP || span > gap / 2) return poses;
+      poses.splice(closest, 1);
+    }
+    poses.push(middle);
+    poses.sort((a, b) => a - b);
+  }
 }

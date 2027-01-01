@@ -88,6 +88,21 @@ describe("the poses of a bend stand where its easing puts each frame (#5111)", (
     expect(furthest(back.offsets("arm"), eased(easing).map((value) => 1 - value))).toBeLessThanOrEqual(CLOSE);
   });
 
+  test.each([
+    [SETTLES, FRAMES, 0.11],
+    [LEAVES, FRAMES, 0.11],
+    ["linear(0.2, 1)", 250, 0.01],
+  ])("%s keeps a pose near every offset a change can turn back from when poses are short", (easing, grid, near) => {
+    const drawn = posePlan({ duration: 1, trigger: "change", easing } as unknown as MorphTiming, false)!;
+    for (const turned of [false, true]) {
+      const offsets = planOffsets(grid, drawn, { stops: true, turnBacks: false, turned });
+      expect(offsets.length).toBeLessThanOrEqual(grid + 2);
+      expect(furthest(offsets, Array.from({ length: 101 }, (_, k) => k / 100))).toBeLessThanOrEqual(near);
+      const own = eased(easing, grid).map((value) => (turned ? 1 - value : value));
+      expect(furthest(offsets, own)).toBeLessThanOrEqual(CLOSE);
+    }
+  });
+
   test("a hold of a replay is planned where the turned play shows it", () => {
     const ease = parseMorphEasing(SETTLES)!;
     const timing = { duration: 0.15, trigger: "change" as const, easing: SETTLES, replay: [{ to: 0.3 }] } as unknown as MorphTiming;
