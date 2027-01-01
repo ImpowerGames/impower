@@ -37,7 +37,7 @@ export interface PageRecord {
 }
 
 export interface PageState {
-  entries: PageEntry[];
+  entries: readonly PageEntry[];
   current: number;
   key?: string;
   absorbed?: PageEntry[];

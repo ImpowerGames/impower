@@ -18,10 +18,11 @@ import type { PassWork } from "../types/diagnosticTypes";
 import { profile } from "../diagnostics/profile";
 import { setContextEntry } from "../syntax/contextEntries";
 import type { DefinitionAmendment } from "../types/definitionTypes";
-import { amendedByAll, amendedDefinitions, amendedFile, amendmentsByTarget, inheritParent, unreadFields } from "./contextAmendments";
+import type { VariableFields } from "../syntax/contextEntries";
+import { amendedByAll, amendedDefinitions, amendedFile, amendmentsByTarget, inheritParent, unreadFields, withoutGivenLists } from "./contextAmendments";
 import { inheritDefaults, isStructMap } from "../syntax/inheritDefaults";
 import { replacedComponents, withoutLooksOf } from "./replacedComponents";
-import { styleOriginsOf } from "./styleOrigins";
+import { parentNameOf, styleOriginsOf } from "./styleOrigins";
 import { publishedReport, wordedCode } from "../diagnostics/wordedDiagnostics";
 
 export type Context = { [type: string]: { [name: string]: any } };
@@ -123,6 +124,7 @@ interface Memory {
 }
 
 const REPLACE_TYPES = new Set(["layout", "component"]);
+const UNBOUND_KINDS = ["texteffect", "style"] as const;
 const STEM = "\u0000";
 
 const CONTEXT_REVISION_ORDINAL = Symbol.for("@impower/sparkdown/contextRevisionOrdinal");
@@ -233,10 +235,13 @@ export class IncrementalContextBuilder {
 
   protected _unread: Context[] = [];
 
-  begin(amendments: readonly DefinitionAmendment[] = []): void {
+  protected _styleVariables: Context[string] = {};
+
+  begin(amendments: readonly DefinitionAmendment[] = [], styleVariables: ReadonlyMap<string, VariableFields> = new Map()): void {
     this._pending = [];
     this._unread = [];
     this._amendments = amendments;
+    this._styleVariables = Object.fromEntries(styleVariables);
   }
 
   contribute(contribution: Context, unread?: Context): void {
@@ -311,6 +316,7 @@ export class IncrementalContextBuilder {
         contributed: contributions.map((contribution) => ownTable(contribution, "style")),
         merged,
         amendmentsOf: (name) => targets.get(`style/${name}`),
+        unread: ownTable(unread, "style") ?? {},
       });
     const beside = this.assets(run, draft, sources, memory);
     this.implicitImages(run, draft);
@@ -358,7 +364,7 @@ export class IncrementalContextBuilder {
     const memory = this.reuses() ? this._memory : undefined;
     const contributions = this._pending;
     const bindings = bindingsSignature(sources.bindings);
-    const unread = unreadFields(this._unread, amendments);
+    const unread = { ...unreadFields(this._unread, amendments), style: this._styleVariables };
     let next: Memory;
     if (this.canReuseMemory(memory, sources, contributions, amendments, bindings, JSON.stringify(unread))) {
       next = { ...memory, contributions, amendments };
@@ -723,15 +729,10 @@ export class IncrementalContextBuilder {
     for (const { kind, name, parent } of bindings?.values() ?? []) {
       if (parent && Object.hasOwn(draft[kind] ?? {}, name)) parentOf.set(`${kind}/${name}`, parent);
     }
-    for (const [name, struct] of Object.entries(draft["texteffect"] ?? {})) {
-      if (
-        !name.startsWith("$") &&
-        isStructMap(struct) &&
-        typeof struct["$extends"] === "string" &&
-        struct["$extends"] &&
-        !parentOf.has(`texteffect/${name}`)
-      ) {
-        parentOf.set(`texteffect/${name}`, struct["$extends"]);
+    for (const kind of UNBOUND_KINDS) {
+      for (const [name, struct] of Object.entries(ownTable(draft, kind) ?? {})) {
+        const parent = name.startsWith("$") ? undefined : parentNameOf(struct);
+        if (parent && !parentOf.has(`${kind}/${name}`)) parentOf.set(`${kind}/${name}`, parent);
       }
     }
     if (parentOf.size === 0) return;
@@ -748,9 +749,11 @@ export class IncrementalContextBuilder {
       resolving.add(key);
       const base = effectiveEntry(kind, parent);
       resolving.delete(key);
-      const unreadHere = getContextEntry(unread, kind, name);
+      const [unreadHere, unreadAbove] = [name, parent].map((each) => getContextEntry(unread, kind, each));
       const result = isStructMap(base)
-        ? run.value(`ancestor:${key}`, key, [base, own, JSON.stringify(unreadHere)], () => inheritParent(base, own, unreadHere))
+        ? run.value(`ancestor:${key}`, key, [base, own, JSON.stringify([unreadHere, unreadAbove])], () =>
+            inheritParent(withoutGivenLists(base, unreadAbove), own, unreadHere, kind === "style"),
+          )
         : own;
       effective.set(key, result);
       return result;

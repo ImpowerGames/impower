@@ -15,14 +15,16 @@ async function css(src: string): Promise<string> {
 
 describe("style emission", () => {
   test("`content` is emitted, and quoted", async () => {
-    const out = await css(`define style.thumbed {
-  position = "relative"
-  (@before) {
-    content = ""
-    position = "absolute"
-  }
-  (@after) {
-    content = "New"
+    const out = await css(`override style.main {
+  (>> thumbed) {
+    position = "relative"
+    (@before) {
+      content = ""
+      position = "absolute"
+    }
+    (@after) {
+      content = "New"
+    }
   }
 }
 replace layout main {
@@ -37,12 +39,14 @@ replace layout main {
   });
 
   test("`content` keywords and functions stay unquoted", async () => {
-    const out = await css(`define style.k {
-  (@before) {
-    content = "none"
-  }
-  (@after) {
-    content = "attr(data-label)"
+    const out = await css(`override style.main {
+  (>> k) {
+    (@before) {
+      content = "none"
+    }
+    (@after) {
+      content = "attr(data-label)"
+    }
   }
 }
 replace layout main {
@@ -54,9 +58,11 @@ replace layout main {
   });
 
   test("accent-color / caret-color resolve theme colors", async () => {
-    const out = await css(`define style.tinted {
-  accent_color = "sky60"
-  caret_color = "amber60"
+    const out = await css(`override style.main {
+  (>> tinted) {
+    accent_color = "sky60"
+    caret_color = "amber60"
+  }
 }
 replace layout main {
   box.tinted
@@ -192,9 +198,11 @@ replace layout main {
   });
 
   test("a leading `>>` is a descendant, not a compound", async () => {
-    const out = await css(`define style.probe {
-  (>> text) {
-    letter_spacing = "0.123rem"
+    const out = await css(`override style.main {
+  (>> probe) {
+    (>> text) {
+      letter_spacing = "0.123rem"
+    }
   }
 }
 replace layout main {
@@ -340,10 +348,12 @@ replace layout main {
   });
 
   test("a colour prop takes a CSS function instead of mangling it into a token", async () => {
-    const out = await css(`define style.linky {
-  text_decoration_color = "color-mix(in srgb, currentColor 50%, transparent)"
-  border_color = "oklch(70% 0.1 200)"
-  background_color = "slate30"
+    const out = await css(`override style.main {
+  (>> linky) {
+    text_decoration_color = "color-mix(in srgb, currentColor 50%, transparent)"
+    border_color = "oklch(70% 0.1 200)"
+    background_color = "slate30"
+  }
 }
 replace layout main {
   box.linky
@@ -376,11 +386,13 @@ replace layout main {
   });
 
   test("clip-path, fill, stroke and stroke-width emit the authored value", async () => {
-    const out = await css(`define style.shaped {
-  clip_path = "circle(50%)"
-  fill = "sky60"
-  stroke = "#ff0000"
-  stroke_width = 2
+    const out = await css(`override style.main {
+  (>> shaped) {
+    clip_path = "circle(50%)"
+    fill = "sky60"
+    stroke = "#ff0000"
+    stroke_width = 2
+  }
 }
 replace layout main {
   box.shaped
@@ -394,9 +406,11 @@ replace layout main {
   });
 
   test("numbers inside a CSS function in a size prop keep their unit", async () => {
-    const out = await css(`define style.shaped {
-  stroke_width = "calc(1px * 2 * 3)"
-  margin = "calc(1px * 2) 4"
+    const out = await css(`override style.main {
+  (>> shaped) {
+    stroke_width = "calc(1px * 2 * 3)"
+    margin = "calc(1px * 2) 4"
+  }
 }
 replace layout main {
   box.shaped

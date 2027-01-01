@@ -44,8 +44,10 @@ layout handset {
   }
 }
 
-define style.panel {
-  min_height = "160px"
+override style.textbox {
+  (>> panel) {
+    min_height = "160px"
+  }
 }
 `;
 
@@ -112,9 +114,11 @@ describe("one click that finishes a gathered stream run leaves its pictures as t
   test("a picture a style chose after the line's script picture", async () => {
     const h = await startHeld(
       `${PICTURES}${TEXTBOX}
-define style.illustration {
-  image = "painting"
-  (@hovered) { image = "hover_picture" }
+override style.textbox {
+  (>> illustration) {
+    image = "painting"
+    (@hovered) { image = "hover_picture" }
+  }
 }
 ${story("[[show illustration script_picture]]")}`,
     );
@@ -140,9 +144,11 @@ replace layout stage {
   }
 }
 
-define style.portrait {
-  image = "painting"
-  (@hovered) { image = "hover_picture" }
+override style.stage {
+  (>> portrait) {
+    image = "painting"
+    (@hovered) { image = "hover_picture" }
+  }
 }
 ${story("[[show portrait script_picture]]")}`,
     );

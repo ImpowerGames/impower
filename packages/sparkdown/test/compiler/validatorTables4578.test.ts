@@ -75,14 +75,14 @@ describe("a second definition is reported by the code of its severity (I-4578)",
   const twice = (body: string) => leveled(reportsOf(`${body}${body}store seen = 1\n${SCENE}`));
 
   test("two styles that merge are a warning", () => {
-    expect(twice("define style.gadget {\n  opacity = 1\n}\n")).toEqual([
-      [DiagnosticSeverity.Warning, coded("merged-redefinition", { definition: "style `gadget`", form: "override style.gadget { … }", line: 1 })],
+    expect(twice("define style.box {\n  opacity = 1\n}\n")).toEqual([
+      [DiagnosticSeverity.Warning, coded("merged-redefinition", { definition: "style `box`", form: "override style.box { … }", line: 1 })],
     ]);
   });
 
   test("two styles that read the script are an error", () => {
-    expect(twice("define style.gadget {\n  opacity = seen\n}\n")).toEqual([
-      [DiagnosticSeverity.Error, coded("redefinition", { definition: "style `gadget`", form: "override style.gadget { … }", line: 1 })],
+    expect(twice("define style.box {\n  opacity = seen\n}\n")).toEqual([
+      [DiagnosticSeverity.Error, coded("redefinition", { definition: "style `box`", form: "override style.box { … }", line: 1 })],
     ]);
   });
 });

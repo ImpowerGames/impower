@@ -89,7 +89,7 @@ end
   });
 
   test("a word after a comment in a block body declares nothing", () => {
-    const decls = collectDeclarations(`define style.banner {
+    const decls = collectDeclarations(`define style.box {
 --[[ note ]] "accidental"
 }
 layout hud {
@@ -108,7 +108,7 @@ define animation.fade {
 external message(text) --[[ note ]] more
 `);
     const defines = decls.filter((d) => d.type === "define").map((d) => d.text);
-    expect(defines).toEqual(["banner", "hud", "card", "menu", "fade"]);
+    expect(defines).toEqual(["box", "hud", "card", "menu", "fade"]);
     const functions = decls.filter((d) => d.type === "function").map((d) => d.text);
     expect(functions).toEqual(["message"]);
   });

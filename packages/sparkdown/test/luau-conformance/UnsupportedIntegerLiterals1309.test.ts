@@ -111,7 +111,7 @@ describe("unsupported Luau integer literals (#1309)", () => {
 
   test.each([
     "The code example uses 123i.\n",
-    "define style.my_style {\n  padding = \"8i\"\n}\n",
+    "define style.box {\n  padding = \"8i\"\n}\n",
     "define theme.my_theme {\n  gap = \"1i\"\n}\n",
     "Hello <1i:there> friend.\n",
     "function f()\n  return '123i'\nend\n",

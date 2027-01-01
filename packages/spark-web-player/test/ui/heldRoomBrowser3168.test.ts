@@ -51,17 +51,17 @@ const EXAMPLE = `layout phone {
   }
 }
 
-define style.handset { width = "220px" }
-
-define style.rule { height = "2px", background_color = "#888888", visibility = "visible" }
-
-define style.draft {
-  transition = "opacity 0.2s"
-  (@initial) { opacity = 0 }
-  (@hide) { opacity = 0 }
-  (@before) {
-    content = "Draft"
-    visibility = "visible"
+define style.phone {
+  (>> handset) { width = "220px" }
+  (>> rule) { height = "2px", background_color = "#888888", visibility = "visible" }
+  (>> draft) {
+    transition = "opacity 0.2s"
+    (@initial) { opacity = 0 }
+    (@hide) { opacity = 0 }
+    (@before) {
+      content = "Draft"
+      visibility = "visible"
+    }
   }
 }
 

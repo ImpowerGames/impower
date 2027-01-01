@@ -39,12 +39,14 @@ replace layout action {
   content #clear { text }
 }
 
-define style.frame {
-  position = "absolute"
-  left = 0
-  top = 0
-  width = "40em"
-  height = "100px"
+override style.textbox {
+  (>> frame) {
+    position = "absolute"
+    left = 0
+    top = 0
+    width = "40em"
+    height = "100px"
+  }
 }
 
 define style.box {

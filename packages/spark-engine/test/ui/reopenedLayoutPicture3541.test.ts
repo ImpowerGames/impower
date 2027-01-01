@@ -23,7 +23,7 @@ const HOLDER = `layout holder {
   note { text }
 }
 
-define style.emblem { image = "PLAIN" }
+define style.holder { (>> emblem) { image = "PLAIN" } }
 `;
 
 const wire = (messages: any[]): any[] =>

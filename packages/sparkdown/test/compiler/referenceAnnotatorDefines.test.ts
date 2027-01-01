@@ -93,25 +93,25 @@ hero: Hi.
   });
 
   test("style: name, property, interdependent layer ids", () => {
-    const refs = collectReferences(`define style.my_button {
+    const refs = collectReferences(`define style.box {
   background_color = "blue"
   (hovered) {
     color = "red"
   }
 }
 `);
-    const name = find(refs, "my_button", "define_variable_name");
-    expect(name?.symbolIds).toContain("style.my_button");
+    const name = find(refs, "box", "define_variable_name");
+    expect(name?.symbolIds).toContain("style.box");
 
     const bg = find(refs, "background_color", "property");
-    expect(bg?.symbolIds).toContain("style.my_button.background_color");
+    expect(bg?.symbolIds).toContain("style.box.background_color");
     expect(bg?.interdependentIds).toContain("layer.background_color");
 
     const hovered = find(refs, "hovered", "property");
-    expect(hovered?.symbolIds).toContain("style.my_button.hovered");
+    expect(hovered?.symbolIds).toContain("style.box.hovered");
 
     const nested = find(refs, "color", "property");
-    expect(nested?.symbolIds).toContain("style.my_button.hovered.color");
+    expect(nested?.symbolIds).toContain("style.box.hovered.color");
   });
 
   test("layout: layer names emit layer ids + interdependent style ids", () => {
@@ -140,14 +140,16 @@ hero: Hi.
     image = "bg"
   }
 }
-define style.backdrop {
-  background_color = "black"
+define style.s {
+  (>> backdrop) {
+    background_color = "black"
+  }
 }
 `);
     const layer = find(refs, "backdrop", "property");
     expect(layer?.interdependentIds).toContain("style.backdrop");
-    const styleName = find(refs, "backdrop", "define_variable_name");
-    expect(styleName?.symbolIds).toContain("style.backdrop");
+    const rule = refs.filter(({ text }) => text === "backdrop").at(-1);
+    expect(rule?.symbolIds).toContain("style.backdrop");
   });
 
   test.each(["layout", "component"])("replace %s: a block inside it is a property of the named target", (kind) => {
