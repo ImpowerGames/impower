@@ -81,6 +81,47 @@ describe("CompilerWorkspace", () => {
   });
 });
 
+describe("the loops of a script's structure", () => {
+  it.each([
+    ["conditional", "  while x do", "  end"],
+    ["conditional", "  for i = 1, 2 do", "  end"],
+    ["forIn", "  for _, v in {1, 2} do", "  end"],
+    ["repeat", "  repeat", "  until x"],
+  ])("reads a %s loop from `%s`", (kind, header, close) => {
+    const workspace = new CompilerWorkspace(PRELUDE_PROVIDER, new PassWorkCounter());
+    const text = ["store x = true", "scene start", header, "    & x = true", close, "end", ""].join("\n");
+    workspace.configure({
+      files: [{ uri: MAIN, type: "script", name: "main", ext: "sd", text, version: 1, languageId: "sparkdown" }],
+    } as never);
+    expect(workspace.structureOf(MAIN).loops).toEqual([{ header: 2, end: 4, kind }]);
+  });
+
+  it.each([
+    ["conditional", "  & while x do x = false end"],
+    ["conditional", "  & for i = 1, 2 do x = false end"],
+    ["forIn", "  & for _, v in {1, 2} do x = false end"],
+  ])("reads a %s loop from the code line `%s`", (kind, line) => {
+    const workspace = new CompilerWorkspace(PRELUDE_PROVIDER, new PassWorkCounter());
+    const text = ["store x = true", "scene start", line, "end", ""].join("\n");
+    workspace.configure({
+      files: [{ uri: MAIN, type: "script", name: "main", ext: "sd", text, version: 1, languageId: "sparkdown" }],
+    } as never);
+    expect(workspace.structureOf(MAIN).loops).toEqual([{ header: 2, end: 2, kind }]);
+  });
+
+  it("keeps the kind of each nested loop", () => {
+    const workspace = new CompilerWorkspace(PRELUDE_PROVIDER, new PassWorkCounter());
+    const text = ["scene start", "  for _, v in {1, 2} do", "    for i = 1, 2 do", "      Hi.", "    end", "  end", "end", ""].join("\n");
+    workspace.configure({
+      files: [{ uri: MAIN, type: "script", name: "main", ext: "sd", text, version: 1, languageId: "sparkdown" }],
+    } as never);
+    expect(workspace.structureOf(MAIN).loops.map(({ header, kind }) => [header, kind])).toEqual([
+      [1, "forIn"],
+      [2, "conditional"],
+    ]);
+  });
+});
+
 describe("StoryAssembler", () => {
   it("runs transactional { commit: false } assembly without mutating canonical chunk store or flow runs", () => {
     const passWork = new PassWorkCounter();

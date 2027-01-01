@@ -1264,7 +1264,7 @@
    "choices": [],
    "runs": [],
    "rt": [
-    "RUNTIME ERROR: 'main' line 4: Found tunnel onwards statement (->->), when expected end of flow (-> END or choice)"
+    "RUNTIME ERROR: 'main' line 5: Found tunnel onwards statement (->->), when expected end of flow (-> END or choice)"
    ],
    "diags": [
     "1@4:11-4:17 text-after-divert-arrow {\"text\":\"= .. [\"}",
@@ -4363,7 +4363,7 @@
    "choices": [],
    "runs": [],
    "rt": [
-    "RUNTIME ERROR: 'main' line 4: Found tunnel onwards statement (->->), when expected end of flow (-> END or choice)"
+    "RUNTIME ERROR: 'main' line 5: Found tunnel onwards statement (->->), when expected end of flow (-> END or choice)"
    ],
    "diags": [
     "1@4:14-4:16 {\"kind\":\"markdown\",\"value\":\"target not found: `-> Go`\"}",
@@ -4589,7 +4589,7 @@
    "choices": [],
    "runs": [],
    "rt": [
-    "RUNTIME ERROR: 'main' line 4: Found tunnel onwards statement (->->), when expected end of flow (-> END or choice)"
+    "RUNTIME ERROR: 'main' line 5: Found tunnel onwards statement (->->), when expected end of flow (-> END or choice)"
    ],
    "diags": [
     "1@4:10-4:24 text-after-divert-arrow {\"text\":\"\\\\]{\\\"->\\\"} [[x]]\"}",
@@ -4796,7 +4796,7 @@
    "choices": [],
    "runs": [],
    "rt": [
-    "RUNTIME ERROR: 'main' line 4: Found tunnel onwards statement (->->), when expected end of flow (-> END or choice)"
+    "RUNTIME ERROR: 'main' line 5: Found tunnel onwards statement (->->), when expected end of flow (-> END or choice)"
    ],
    "diags": [
     "4@5:0-6:10 unreachable-statement"
@@ -4917,7 +4917,7 @@
    "choices": [],
    "runs": [],
    "rt": [
-    "RUNTIME ERROR: 'main' line 4: Found tunnel onwards statement (->->), when expected end of flow (-> END or choice)"
+    "RUNTIME ERROR: 'main' line 5: Found tunnel onwards statement (->->), when expected end of flow (-> END or choice)"
    ],
    "diags": [
     "4@5:0-6:10 unreachable-statement"
@@ -8026,7 +8026,7 @@
    "choices": [],
    "runs": [],
    "rt": [
-    "RUNTIME ERROR: 'main' line 4: Found tunnel onwards statement (->->), when expected end of flow (-> END or choice)"
+    "RUNTIME ERROR: 'main' line 5: Found tunnel onwards statement (->->), when expected end of flow (-> END or choice)"
    ],
    "diags": [
     "4@5:0-6:10 unreachable-statement"
@@ -9914,7 +9914,7 @@
    "choices": [],
    "runs": [],
    "rt": [
-    "RUNTIME ERROR: 'main' line 4: Found tunnel onwards statement (->->), when expected end of flow (-> END or choice)"
+    "RUNTIME ERROR: 'main' line 5: Found tunnel onwards statement (->->), when expected end of flow (-> END or choice)"
    ],
    "diags": [
     "1@4:10-4:12 text-after-divert-arrow {\"text\":\"[]\"}",

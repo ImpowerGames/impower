@@ -415,6 +415,7 @@ describe("the route the preview reports", () => {
   test.each([
     ["while no do", "no", ["        You ride.", "        & no = false"]],
     ["for i = 1, 0 do", "for i = 1, 0", ["        You ride."]],
+    ["for _, v in {} do", "for _, v in {}", ["        You ride."]],
   ])("a forced `%s` standing in a choose is named by its own line", (header, text, body) => {
     const { route } = preview(loopInChoose(header, body), 8);
     expect(textsAndLines(route)).toEqual([
@@ -423,12 +424,67 @@ describe("the route the preview reports", () => {
     ]);
   }, 120_000);
 
-  test("a `for … in` standing in a choose is named by its own line", () => {
-    const { route } = preview(loopInChoose("for _, v in {} do", ["        You ride."]), 8);
-    expect(textsAndLines(route).map(([, ...at]) => at)).toEqual([
-      ["for _, v in {}", 6],
-      ["Horse.", 7],
+  const forInScene = (items: string, ...body: string[]) => [
+    "store k = 0",
+    "store no = false",
+    "scene start",
+    `  for _, v in ${items} do`,
+    ...body,
+    "  end",
+    "  After.",
+    "end",
+    "",
+  ];
+
+  test.each([
+    ["with nothing to loop over", forInScene("{}", "    You ride."), 5],
+    [
+      "after the passes it ran by itself",
+      forInScene("{1, 2}", "    & k += 1", "    if k == 3 then", "      Third.", "    end"),
+      7,
+    ],
+  ])("a `for … in` forced into a pass %s is a forced condition", (_, lines, line) => {
+    const { route } = preview(lines, line);
+    expect(route.decisions.map((d) => [d.kind, d.location.range.start.line + 1, d.verdict, d.passes])).toEqual([
+      ["forced", 4, true, undefined],
     ]);
+  }, 120_000);
+
+  test.each([
+    ["before any pass", forInScene("{1, 2}", "    Loop.", "    done"), 0],
+    [
+      "in its first pass",
+      forInScene("{1, 2}", "    if no then", "      break", "    end", "    Loop.", "    done"),
+      1,
+    ],
+    [
+      "in its first pass, after a nested `for … in` ended by itself",
+      forInScene(
+        "{1, 2}",
+        "    for _, w in {1, 2} do",
+        "      & k += 1",
+        "    end",
+        "    if no then",
+        "      break",
+        "    end",
+        "    Loop.",
+        "    done",
+      ),
+      1,
+    ],
+  ])("a `for … in` the preview stops %s is clipped with the passes it ran", (_, lines, passes) => {
+    const { route } = preview(lines, lines.indexOf("  After.") + 1);
+    expect(route.decisions.map((d) => [d.kind, d.location.range.start.line + 1, d.passes])).toEqual([
+      ["clipped", 4, passes],
+    ]);
+  }, 120_000);
+
+  test("a `for … in` that never ends by itself is clipped with every pass it ran", () => {
+    const lines = forInScene("function() return 1 end", "    & k += 1");
+    const { route, count } = preview(lines, lines.indexOf("  After.") + 1, "k");
+    expect(route.decisions.map((d) => [d.kind, d.location.range.start.line + 1])).toEqual([["clipped", 4]]);
+    expect(route.decisions[0]?.passes).toBeGreaterThan(1);
+    expect(route.decisions[0]?.passes).toBe(count);
   }, 120_000);
 
   const doInChoose = [
@@ -506,6 +562,7 @@ describe("the route the preview reports", () => {
   test.each([
     ["while not no do", "not no"],
     ["for i = 1, 3 do", "for i = 1, 3"],
+    ["for _, v in {1, 2} do", "for _, v in {1, 2}"],
   ])("a `%s` standing in a choose and skipped by the preview is clipped at its own line", (header, text) => {
     const { route } = preview(skippedLoop(header), 9);
     expect(textsAndLines(route)).toEqual([["clipped", text, 4]]);
