@@ -110,3 +110,15 @@ describe("a space that parts no values of an arm goes", { timeout: 60_000 }, () 
     expectFormat(compact(arm!), compact(formatted!));
   });
 });
+
+describe("an option with an assignment that has no value yet still formats", { timeout: 60_000 }, () => {
+  test.for(["1 =", "1 +=", "repeat x=1 until 1 =", 'same(6) "A" ='])("%s", (arm) => {
+    for (const place of [PLACES["a returned set"], PLACES["story braces"]]) {
+      const source = place(`${arm} `);
+      expect(() => formatSource(source)).not.toThrow();
+      const once = formatSource(source);
+      expect(tokenChange(source, once)).toBeUndefined();
+      expect(formatSource(once)).toBe(once);
+    }
+  });
+});

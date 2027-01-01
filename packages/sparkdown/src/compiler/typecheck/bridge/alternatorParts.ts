@@ -214,7 +214,7 @@ export function startsNextArmPart(token: SyntaxNode): boolean {
   while (node.parent?.from === token.from) node = node.parent;
   return partsAround(node)
     .slice(1)
-    .some(({ nodes }) => nodes[0]!.from === token.from);
+    .some(({ nodes }) => nodes[0]?.from === token.from);
 }
 
 export interface ArmNodes {
