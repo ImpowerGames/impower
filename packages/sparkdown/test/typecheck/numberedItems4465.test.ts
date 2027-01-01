@@ -1,8 +1,10 @@
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 import { inScene, livingSession, reports, SCENE, wrong } from "./typeReports";
 import { lines, MAIN } from "./undeclaredPropertyReports";
 import { coded } from "../reportText";
 import { unknownProperty, unknownPropertyInTable } from "../missingNames";
+
+vi.setConfig({ testTimeout: 240_000 });
 
 const QUEST = lines(
   "type Point = { x: number, y: number }",

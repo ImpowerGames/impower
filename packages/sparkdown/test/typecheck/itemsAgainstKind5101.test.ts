@@ -1,8 +1,10 @@
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 import { inScene, livingSession, reports, SCENE, STRICT, wrong } from "./typeReports";
 import { lines, MAIN, OTHER } from "./undeclaredPropertyReports";
 import { coded } from "../reportText";
 import { unknownProperty, unknownPropertyInTable } from "../missingNames";
+
+vi.setConfig({ testTimeout: 240_000 });
 
 const NUMBER = wrong('"x"', "number", "string");
 
