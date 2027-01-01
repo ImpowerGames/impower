@@ -32,6 +32,10 @@ export const wireStyleImages = (host: UIHost, ui: UICollaborators): void => {
     moves: (element, presence) => ui.timeline.moves(element, presence),
     ownsPresence: (bend, element) => ui.timeline.ownsPresence(bend, element),
     pictureEmptied: (element, emptied) => ui.savedContent.pictureEmptied(element, emptied),
+    holderPaths: {
+      pathAt: (place, { node, calls }) => node && ui.catalog.pathAt(place, node, calls),
+      reached: (target) => ui.clears.drawnPaths(target, ui.stateStore.state.pictureCleared),
+    },
     showingClaims: (settled) => ui.showing.showingClaims(settled),
     own: (beat, motion) => ui.motions.own(beat, motion),
     noteBending: (elements) => ui.composer.noteBending(elements),
