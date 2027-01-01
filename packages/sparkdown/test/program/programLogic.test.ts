@@ -1001,13 +1001,13 @@ const SCRIPTS: Record<string, string> = {
     "",
   ].join("\n")),
   "interpolation of every value type": start([
-    'Values {5} {2.5} {3.0} {"s"} {true} {false} {nil} {t.x} {1 / 0} {-0.5} {10 // 3} {2 ^ 10} {"a" .. "b"}.',
+    'Values {5} {2.5} {3.0} {"s"} {true} {false} {nil} {t.x} {1 / 0} {-0.5} {10 \\ 3} {2 ^ 10} {"a" .. "b"}.',
     "",
   ].join("\n"), "store t = { x = 1 }\n"),
   "operators and coercion": start([
     "local a = 7",
     "local b = 2",
-    "Math {a + b} {a - b} {a * b} {a / b} {a % b} {a // b} {-a} {a ^ b}.",
+    "Math {a + b} {a - b} {a * b} {a / b} {a % b} {a \\ b} {-a} {a ^ b}.",
     'Compare {a == b} {a ~= b} {a < b} {a <= b} {a > b} {a >= b} {"a" < "b"}.',
     'Logic {a and b} {nil or b} {not a} {false and a} {nil and a or "d"}.',
     'Strings {"n" .. a} {#"four"} {a .. b}.',

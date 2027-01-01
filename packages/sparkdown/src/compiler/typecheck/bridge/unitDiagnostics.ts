@@ -6,6 +6,7 @@ import type { HotComment } from "../luau/Module";
 import { documentLine, documentPosition, isHiddenLine, isStoryLine, type LuauUnit, type TableGiven } from "./LuauDocumentChecker";
 import { doubledColonReport } from "./doubledPictureColon";
 import { trimmedRange, type LineIndex } from "./luauLexUtils";
+import { ERROR_NAME } from "./luauReadTypes";
 import diagnostics from "./unitDiagnostics.diagnostics.ts";
 
 export interface UndeclaredProperty {
@@ -31,6 +32,7 @@ export type TypecheckDiagnostic = {
   start: { line: number; character: number };
   end: { line: number; character: number };
   unknownGlobal?: string;
+  unknownType?: string;
   displayed?: true;
   definitionValue?: true;
   undeclared?: UndeclaredProperty;
@@ -42,6 +44,7 @@ export type UnitDiagnostic = {
   begin: Pick<Position, "line" | "column">;
   end: Pick<Position, "line" | "column">;
   unknownGlobal?: string;
+  unknownType?: string;
   undeclared?: UndeclaredProperty;
   missed?: MissedField;
   report: Reported;
@@ -75,7 +78,7 @@ function failureReport({ kind, header, reportedIn, isGivenToNew }: LuauUnit, fai
 }
 
 export function reportsAt({ reportedIn }: Pick<LuauUnit, "reportedIn">, { line, column }: Pick<Position, "line" | "column">): boolean {
-  return !reportedIn || isWithin(reportedIn, line, column);
+  return !reportedIn || isStoryLine(line) || isWithin(reportedIn, line, column);
 }
 
 function isWithin(spans: readonly Location[], line: number, column: number): boolean {
@@ -146,7 +149,7 @@ const spanOf = ({ begin, end }: UnitDiagnostic): Location => new Location(new Po
 
 const UNPLACED_RETURN_CODE = "TypePackMismatch";
 const MISMATCH_CODE = "TypeMismatch";
-const UNKNOWN_NAME_CODE = "UnknownSymbol";
+export const UNKNOWN_NAME_CODE = "UnknownSymbol";
 export const UNEXPECTED_ITEM_CODE = "UnexpectedArrayLikeTableItem";
 
 function authoredReport(unit: LuauUnit, { begin, unknownGlobal, report: { code } }: UnitDiagnostic): Reported | undefined {
@@ -166,8 +169,9 @@ export class DocumentDiagnostics {
   private readonly refusedValues = new Map<LuauUnit, UnitDiagnostic[]>();
 
   add(unit: LuauUnit, found: UnitDiagnostic): void {
-    const { begin, end, unknownGlobal, undeclared, missed } = found;
+    const { begin, end, unknownGlobal, unknownType, undeclared, missed } = found;
     const code = found.report.code;
+    if (unknownType?.includes(ERROR_NAME)) return;
     if (isHiddenLine(begin.line) || !reportsAt(unit, begin) || isWithin(unit.unreadTypes ?? [], begin.line, begin.column) || beginsInside(unit.functionBodies ?? [], begin)) return;
     if (code === UNPLACED_RETURN_CODE && isAtReturn(unit, begin)) return;
     if (code === MISMATCH_CODE && this.isInRefusedTable(unit, found)) return;
@@ -177,6 +181,7 @@ export class DocumentDiagnostics {
       end: documentPosition(unit, end),
       report: authoredReport(unit, found) ?? inDocumentLines(unit, found.report),
       ...(unknownGlobal === undefined ? {} : { unknownGlobal, ...(isStoryLine(begin.line) ? { displayed: true } : {}) }),
+      ...(unknownType === undefined ? {} : { unknownType }),
       ...(undeclared === undefined ? {} : { undeclared }),
       ...(missed === undefined ? {} : { missed }),
     };

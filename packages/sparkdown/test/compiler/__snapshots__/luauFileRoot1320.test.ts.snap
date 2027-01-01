@@ -348,14 +348,13 @@ exports[`the .sdm root's tree and scopes > the tree 1`] = `
  │   │           │       │   │   │   └─ DivertMark [138..140]: "->"
  │   │           │       │   │   ├─ LuauDivertTargetLiteral_c3 [140..141]
  │   │           │       │   │   │   └─ OptionalWhitespace [140..141]: " "
- │   │           │       │   │   ├─ LuauDivertTargetLiteral_c4 [141..146]
- │   │           │       │   │   │   └─ DivertPath [141..146]
- │   │           │       │   │   │       ├─ DivertPath_begin 141
- │   │           │       │   │   │       ├─ DivertPath_content [141..146]
- │   │           │       │   │   │       │   └─ DivertPart [141..146]
- │   │           │       │   │   │       │       └─ DivertPartName [141..146]: "start"
- │   │           │       │   │   │       └─ DivertPath_end 146
- │   │           │       │   │   └─ LuauDivertTargetLiteral_c5 146
+ │   │           │       │   │   └─ LuauDivertTargetLiteral_c4 [141..146]
+ │   │           │       │   │       └─ DivertPath [141..146]
+ │   │           │       │   │           ├─ DivertPath_begin 141
+ │   │           │       │   │           ├─ DivertPath_content [141..146]
+ │   │           │       │   │           │   └─ DivertPart [141..146]
+ │   │           │       │   │           │       └─ DivertPartName [141..146]: "start"
+ │   │           │       │   │           └─ DivertPath_end 146
  │   │           │       │   └─ Newline [146..147]: "\\n"
  │   │           │       └─ LuauTable_end [147..148]
  │   │           │           ├─ LuauTable_end_c1 [147..148]

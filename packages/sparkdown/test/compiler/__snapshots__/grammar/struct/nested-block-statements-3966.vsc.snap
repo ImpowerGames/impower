@@ -248,7 +248,7 @@ text.source.sparkdown [0..503]
  │   ├─ punctuation.whitespace.optional.sd [383..384]: " "
  │   ├─ entity.name.type.define.kind.luau [384..389]: "style"
  │   ├─ meta.template.expression.accessor.sd [389..390]: "."
- │   ├─ entity.name.type.define.luau [390..394]: "mine"
+ │   ├─ entity.name.type.define.luau [390..394]: "span"
  │   ├─ punctuation.whitespace.extra.sd [394..395]: " "
  │   └─ meta.embedded.block.luau [395..396]
  │       └─ punctuation.definition.template-expression.begin.sd [395..396]: "{"

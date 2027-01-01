@@ -95,7 +95,7 @@ describe("a game that sets the page's own colours keeps them in both schemes (#2
   });
 
   test("a game's own style opts into the dark scheme with @theme(dark)", () => {
-    const { styles } = compile("define style.note {\n  text_color = \"slate20\"\n  (@theme(dark)) {\n    text_color = \"slate90\"\n  }\n}\n\n");
-    expect(prop(styles.note[DARK], "text-color")).toBe("slate90");
+    const { styles } = compile("define style.box {\n  text_color = \"slate20\"\n  (@theme(dark)) {\n    text_color = \"slate90\"\n  }\n}\n\n");
+    expect(prop(styles.box[DARK], "text-color")).toBe("slate90");
   });
 });

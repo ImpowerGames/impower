@@ -55,18 +55,18 @@ describe("a config define's line without its `=` is reported on its own line (I-
   ];
 
   test.each(LINES)("%s at the root", (line, at, message) => {
-    const { context, reports } = compile(`define style.mine {\n  before = 1\n  ${line}\n  after = 2\n}\n`);
+    const { context, reports } = compile(`define style.box {\n  before = 1\n  ${line}\n  after = 2\n}\n`);
     expect(reports).toEqual([[2, "error", at, message]]);
-    expect(written(context["style"]?.["mine"])).toEqual({ before: "1", after: "2" });
+    expect(written(context["style"]?.["box"])).toEqual({ before: "1", after: "2" });
   });
 
   test("two of them on one line are each reported", () => {
-    const { context, reports } = compile('define style.mine { color "red", opacity = 1; blend: fade }\n');
+    const { context, reports } = compile('define style.box { color "red", opacity = 1; blend: fade }\n');
     expect(reports).toEqual([
       [0, "error", 'color "red"', missing("color")],
       [0, "error", ":", COLON],
     ]);
-    expect(written(context["style"]?.["mine"])).toEqual({ opacity: "1" });
+    expect(written(context["style"]?.["box"])).toEqual({ opacity: "1" });
   });
 
   test.each(["animation", "texteffect"])("a %s whose keyframes open on the next line has no other report", (kind) => {
@@ -77,7 +77,7 @@ describe("a config define's line without its `=` is reported on its own line (I-
   });
 
   test("adding and removing one matches a cold compile", () => {
-    expectIncrementalEqualsCold(`define style.mine {\n  before = 1\n  blend fade\n  (> text) { color: red }\n}\n${STORY}`);
+    expectIncrementalEqualsCold(`define style.box {\n  before = 1\n  blend fade\n  (> text) { color: red }\n}\n${STORY}`);
   });
 });
 
@@ -94,9 +94,9 @@ describe("a line without its `=` in a block of a config define keeps the block's
     ["hover\n    { lit = 1 }", "hover", split("hover", "{")],
     ["(> icon)\n    { lit = 1 }", "(> icon)", split("(> icon)", "{")],
   ])("%j", (line, at, message) => {
-    const { context, reports } = compile(`define style.mine {\n  (> text) {\n    before = 1\n    ${line}\n    after = 2\n  }\n}\n`);
+    const { context, reports } = compile(`define style.box {\n  (> text) {\n    before = 1\n    ${line}\n    after = 2\n  }\n}\n`);
     expect(reports).toEqual([[3, "error", at, message]]);
-    expect(context["style"]?.["mine"]?.["> text"]).toEqual({ before: "1", after: "2" });
+    expect(context["style"]?.["box"]?.["> text"]).toEqual({ before: "1", after: "2" });
   });
 
   test.each([
@@ -108,17 +108,17 @@ describe("a line without its `=` in a block of a config define keeps the block's
     "color(1)",
     "color.x = 1",
   ])("a line read as something else is reported and leaves the other fields alone: %s", (line) => {
-    const { context, reports } = compile(`define style.mine {\n  (> text) {\n    before = 1\n    ${line}\n    after = 2\n  }\n}\n`);
+    const { context, reports } = compile(`define style.box {\n  (> text) {\n    before = 1\n    ${line}\n    after = 2\n  }\n}\n`);
     expect(reports.length).toBeGreaterThan(0);
     expect(reports.filter(([at]) => at === 3).length).toBeGreaterThan(0);
     expect(reports.filter(([, , , message]) => /^ignored-(?:list-field|field-)/.test(String(message)))).toEqual([]);
-    expect(context["style"]?.["mine"]?.["> text"]).toEqual({ before: "1", after: "2" });
+    expect(context["style"]?.["box"]?.["> text"]).toEqual({ before: "1", after: "2" });
   });
 
   test("a comment that spans lines ends the line, as a line break does", () => {
     const list = compile('define morph.blink {\n  method = "bend"\n  when {\n    "a.b" --[[ c\n    ]] "c.d"\n  }\n}\n');
     expect(list.context["morph"]?.["blink"]?.["when"]).toEqual(["a.b", "c.d"]);
-    const names = compile("define style.mine {\n  names {\n    upper --[[ c\n    ]] lower\n  }\n}\n");
+    const names = compile("define style.box {\n  names {\n    upper --[[ c\n    ]] lower\n  }\n}\n");
     expect(names.reports.map(([, , at, message]) => [at, message])).toEqual(
       expect.arrayContaining([
         ["upper", coded("unresolved-variable", { name: "upper" })],
@@ -126,7 +126,7 @@ describe("a line without its `=` in a block of a config define keeps the block's
       ]),
     );
     expect(names.reports.map(([, , , message]) => message)).not.toContain(missingInBlock("upper"));
-    const { reports } = compile("define style.mine {\n  blend fade --[[ c\n  ]] opacity 0.5\n  size: 1em --[[ c\n  ]] color: red\n}\n");
+    const { reports } = compile("define style.box {\n  blend fade --[[ c\n  ]] opacity 0.5\n  size: 1em --[[ c\n  ]] color: red\n}\n");
     expect(reports.filter(([, , , message]) => message !== "Malformed number")).toEqual([
       [1, "error", "blend fade", missing("blend")],
       [2, "error", "opacity 0.5", missing("opacity")],
@@ -136,8 +136,8 @@ describe("a line without its `=` in a block of a config define keeps the block's
   });
 
   test("a list keeps its other entries beside one that cannot be read", () => {
-    const { context } = compile('define style.mine {\n  names { "a", f(1), "b" }\n}\n');
-    expect(context["style"]?.["mine"]?.["names"]).toEqual(["a", "b"]);
+    const { context } = compile('define style.box {\n  names { "a", f(1), "b" }\n}\n');
+    expect(context["style"]?.["box"]?.["names"]).toEqual(["a", "b"]);
   });
 
   test("the ticket's one-line block", () => {
@@ -300,9 +300,9 @@ describe("a define member whose `{` or `=` is on a later line is reported on its
   });
 
   test.each(FORMS)("config define: %j", (member, at, opener) => {
-    const { context, reports } = compile(`define style.lamp {\n  before = 1\n  ${member}\n  after = 2\n}\n`);
+    const { context, reports } = compile(`define style.span {\n  before = 1\n  ${member}\n  after = 2\n}\n`);
     expect(reports).toEqual([[2, "error", at, split(at, opener)]]);
-    expect(written(context["style"]?.["lamp"])).toEqual({ before: "1", after: "2" });
+    expect(written(context["style"]?.["span"])).toEqual({ before: "1", after: "2" });
   });
 
   test("a stored field of a plain define", () => {

@@ -182,6 +182,7 @@ describe("Sequences — shuffle variants", () => {
     const counts: Record<string, number> = { A: 0, B: 0, C: 0 };
     for (const line of lines) counts[line] = (counts[line] ?? 0) + 1;
     expect(counts).toEqual({ A: 2, B: 2, C: 2 });
+    expect(lines.slice(3)).not.toEqual(lines.slice(0, 3));
   });
 
   test("shuffle chain plays each arm once in some order, then sticks on last", (context) => {

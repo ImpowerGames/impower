@@ -413,6 +413,18 @@ export class TemplatedScopes {
     return this.firstFrame(path, "showing") !== undefined;
   }
 
+  drawsWithin(path: LayoutTreePath, owner: number): boolean {
+    return this._reads.trapped(() => {
+      const outer = path.slice(0, owner);
+      for (const frame of this.frames(outer, 0, undefined, this.showsAt(outer) ? "showing" : "every")) {
+        for (const _drawn of this.frames(path, owner, frame)) {
+          return true;
+        }
+      }
+      return false;
+    }).value;
+  }
+
   protected firstFrame(path: LayoutTreePath, choice: PathChoice): Frame | undefined {
     for (const frame of this.frames(path, 0, undefined, choice)) {
       return frame;

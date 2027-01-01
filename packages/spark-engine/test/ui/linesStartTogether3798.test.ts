@@ -1,10 +1,10 @@
 import { describe, expect, test } from "vitest";
 import { Coordinator } from "../../src/game/core/classes/Coordinator";
 import type { Game } from "../../src/game/core/classes/Game";
+import { fades, fadesIn } from "./harness/swapStage";
 import { createHarness, flushMicrotasks, type UIHarness } from "./harness/uiTestHarness";
 import { setGlobal } from "@impower/sparkdown/test/vmReads";
 import { callInStory } from "../harness/gameUnderTest";
-import { defineHeader } from "@impower/sparkdown/test/amendedHeaders";
 
 const PICTURES = ["mia@happy", "sam@calm"].map((name) => ({
   uri: `file:///${name}.png`,
@@ -13,19 +13,6 @@ const PICTURES = ["mia@happy", "sam@calm"].map((name) => ({
   ext: "png",
   src: `https://example.com/${name}.png`,
 }));
-
-const fades = (...names: string[]) =>
-  names
-    .map(
-      (name) => `${defineHeader(`style.${name}`)} {
-  opacity = 1
-  transition = "opacity 0.3s"
-  (@initial) { opacity = 0 }
-  (@hide) { opacity = 0 }
-}
-`,
-    )
-    .join("\n");
 
 const NO_BOX = `override config.ui {
   layouts_initial = { }
@@ -40,7 +27,7 @@ define character.sam {
   name = "SAM"
 }
 
-${fades("actor")}
+${fadesIn("override style.stage", "actor")}
 
 replace layout stage {
   cast {
@@ -71,7 +58,7 @@ layout notes {
 `;
 
 const PAIR = `${NO_BOX}
-${fades("thought", "aside")}
+${fadesIn("override style.main", "thought", "aside")}
 
 replace layout main {
   thought #clear { text }
@@ -83,7 +70,7 @@ replace layout main {
 const BRANCH = `${NO_BOX}
 store shown = false
 
-${fades("badge", "plate")}
+${fadesIn("override style.main", "badge", "plate")}
 
 replace layout main {
   if shown then
@@ -98,7 +85,7 @@ replace layout main {
 const MATCH = `${NO_BOX}
 store place = "inside"
 
-${fades("lamp", "moon")}
+${fadesIn("override style.main", "lamp", "moon")}
 
 replace layout main {
   match place do
@@ -118,7 +105,7 @@ function swap()
   items = {4}
 end
 
-${fades("item")}
+${fadesIn("override style.main", "item")}
 
 replace layout main {
   for n in items do
@@ -132,7 +119,8 @@ const PANEL = `override config.ui {
   layouts_initial = { "main", "panel" }
 }
 
-${fades("panel", "note")}
+${fades("panel")}
+${fadesIn("override style.panel", "note")}
 
 replace layout main {
   caption #clear { text }

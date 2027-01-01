@@ -71,7 +71,7 @@ describe("the hover on an `override` header prints a nested rule of a style as a
     "(> image) {}",
     'a { (@hovered) { color = "red" } }',
   ])("for `%s`", async (rule) => {
-    expect(await printed("style.mine", lines('height = "10px"', rule))).toBe(`style.mine {\n  height = "10px"\n  ${rule}\n}`);
+    expect(await printed("style.box", lines('height = "10px"', rule))).toBe(`style.box {\n  height = "10px"\n  ${rule}\n}`);
   });
 
   it("over several lines when the rule is long", async () => {
@@ -88,13 +88,13 @@ describe("the hover on an `override` header prints a nested rule of a style as a
       "  }",
       "}",
     );
-    expect(await printed("style.mine", rule)).toBe(`style.mine {\n  ${rule}\n}`);
+    expect(await printed("style.box", rule)).toBe(`style.box {\n  ${rule}\n}`);
   });
 
   it.each([
-    ["style.mine", '["a"] = { color = "red" }', 'a = { color = "red" }'],
-    ["style.mine", 'stops = { 1, { ["> x"] = { color = "red" } } }', 'stops = { "1", { ["> x"] = { color = "red" } } }'],
-    ["style.mine", '["> x"] = "red"', '["> x"] = "red"'],
+    ["style.box", '["a"] = { color = "red" }', 'a = { color = "red" }'],
+    ["style.box", 'stops = { 1, { ["> x"] = { color = "red" } } }', 'stops = { "1", { ["> x"] = { color = "red" } } }'],
+    ["style.box", '["> x"] = "red"', '["> x"] = "red"'],
     ["ware.mine", 'declare ["> x"] = { price = 1 }', '["> x"] = { price = 1 }'],
     ["ware.mine", 'declare ["@name"] = { ["#kind=a"] = { price = 1 } }', '["@name"] = { ["#kind=a"] = { price = 1 } }'],
   ])("and keeps the table form in `%s` for `%s`", async (target, body, line) => {
@@ -110,12 +110,12 @@ describe("the hover on an `override` header prints a nested rule of a style as a
     ["a key with a space at its end", '["> x "] = { color = "red" }'],
     ["a key with a line break", '["> x\\ny"] = { color = "red" }'],
   ])("and keeps the bracket form for %s", async (_, line) => {
-    expect(await printed("style.mine", line)).toContain(`\n  ${line}\n`);
+    expect(await printed("style.box", line)).toContain(`\n  ${line}\n`);
   });
 
   it("and keeps the bracket form of a state that its place refuses", async () => {
     const rule = '(> x) { ["@showing(a)"] = { color = "red" } }';
-    expect(await printed("style.mine", rule)).toContain(`\n  ${rule}\n`);
+    expect(await printed("style.box", rule)).toContain(`\n  ${rule}\n`);
   });
 
   it("in the built-in button", async () => {

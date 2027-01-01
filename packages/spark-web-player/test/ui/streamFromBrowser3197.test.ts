@@ -73,29 +73,28 @@ layout phone {
   }
 }
 
-define style.thread {
-  gap = "6px"
+define style.phone {
+  (>> thread) {
+    gap = "6px"
+  }
+  (>> bubble) {
+    transition_property = "${options.transition ?? "opacity, translate, layout"}"
+    transition_duration = "0.38s"
+    transition_timing_function = "linear"
+    (@initial) { opacity = 0, translate = "0 12px" }
+    (@hide) { opacity = 0, transition_duration = "0.22s" }
+  }
+  (>> draft) {
+    transition = "opacity 0.2s"
+    (@initial) { opacity = 0 }
+    (@hide) { opacity = 0 }
+  }
+  (>> spot) {
+    height = "24px"
+  }
 }
 
-define style.bubble {
-  transition_property = "${options.transition ?? "opacity, translate, layout"}"
-  transition_duration = "0.38s"
-  transition_timing_function = "linear"
-  (@initial) { opacity = 0, translate = "0 12px" }
-  (@hide) { opacity = 0, transition_duration = "0.22s" }
-}
-
-${options.settledOutgoing === false ? "" : "define style.outgoing {\n  (@initial) { opacity = 1, translate = \"0 0\" }\n}"}
-
-define style.draft {
-  transition = "opacity 0.2s"
-  (@initial) { opacity = 0 }
-  (@hide) { opacity = 0 }
-}
-
-define style.spot {
-  height = "24px"
-}
+${options.settledOutgoing === false ? "" : "override style.phone {\n  (>> outgoing) {\n    (@initial) { opacity = 1, translate = \"0 0\" }\n  }\n}"}
 
 ${options.styles ?? ""}
 
@@ -234,7 +233,7 @@ describe("in Chromium, `#from` naming an element inside a scaled strip (I-3197)"
     page = await open(
       phone({
         script: EXAMPLE_SCRIPT,
-        styles: "define style.compose {\n  scale = 0.5\n  transform_origin = \"top left\"\n}",
+        styles: "override style.phone {\n  (>> compose) {\n    scale = 0.5\n    transform_origin = \"top left\"\n  }\n}",
       }),
     );
     await call<Sample>(page, "until", REPLY);
@@ -294,7 +293,7 @@ describe("in Chromium, `#from` naming an element that is not on screen (I-3197)"
       phone({
         outgoing: "#add=after #from=ghost",
         below: "ghost { }",
-        styles: "define style.ghost {\n  display = \"none\"\n}",
+        styles: "override style.phone {\n  (>> ghost) {\n    display = \"none\"\n  }\n}",
         script: EXAMPLE_SCRIPT,
       }),
     );

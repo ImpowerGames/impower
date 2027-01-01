@@ -48,14 +48,14 @@ fn owner_of(program: &Program, sequence: &Sequence) -> Option<BlockEntry> {
 }
 
 /// The row of `entered` in the statement that holds the block.
-fn row_of(program: &Program, entered: BlockEntry) -> Option<&spark_program::Block> {
+pub(super) fn row_of(program: &Program, entered: BlockEntry) -> Option<&spark_program::Block> {
     let chunks = program.sequence(entered.sequence)?.chunks();
     let chunk = chunks.get(entered.entry)?;
     chunk.blocks().get(entered.block as usize)
 }
 
 /// The blocks that a frame which stands in the body `sequence` is inside, the outermost first. They end at the body of a function that is written inside a statement, whose own block is among them.
-fn blocks_around(program: &Program, sequence: SequenceId) -> Vec<BlockEntry> {
+pub(super) fn blocks_around(program: &Program, sequence: SequenceId) -> Vec<BlockEntry> {
     let mut blocks = Vec::new();
     let mut body = program.sequence(sequence);
     while let Some(entered) = body.and_then(|body| owner_of(program, body)) {
@@ -79,6 +79,24 @@ fn flow_around(program: &Program, sequence: SequenceId) -> Option<&Sequence> {
         body = program.sequence(entered.sequence)?;
     }
     Some(body)
+}
+
+/// Whether the body `sequence` is a function's own, or that of a block of one.
+pub(super) fn in_function(program: &Program, sequence: SequenceId) -> bool {
+    let mut body = program.sequence(sequence);
+    while let Some(held) = body {
+        if let Place::Flow { kind, .. } = held.place() {
+            return kind == SymbolKind::Function;
+        }
+        let Some(entered) = owner_of(program, held) else {
+            return false;
+        };
+        if row_of(program, entered).is_some_and(|row| row.form.is_function()) {
+            return true;
+        }
+        body = program.sequence(entered.sequence);
+    }
+    false
 }
 
 /// The scene and the branch that the body `sequence` is in, each of which gives a frame that stands there a scope, the scene's first. A branch of no scene stands alone, and a body in neither has none.
@@ -125,6 +143,26 @@ fn opened_before(chunk: &Chunk, instruction: u32) -> usize {
     count(Instruction::BeginScope).saturating_sub(count(Instruction::EndScope))
 }
 
+/// How many scopes a frame has open that stands at `position` inside `blocks`, the blocks around that place, whose flow gives it `of_flows`: its own, those, those that the statement of each block opens around the block's body, and those that the statement it stands in opened before the position.
+pub(super) fn depth_at(
+    program: &Program,
+    position: Position,
+    blocks: &[BlockEntry],
+    of_flows: usize,
+) -> usize {
+    let chunks = program.sequence(position.sequence()).map(Sequence::chunks);
+    let chunk = chunks.and_then(|chunks| chunks.get(position.entry()));
+    let opened = chunk.map_or(0, |chunk| opened_before(chunk, position.instruction()));
+    let around = blocks.iter().map(|entered| scopes_in(program, *entered));
+    let around = around.fold(of_flows.saturating_add(1), usize::saturating_add);
+    around.saturating_add(opened)
+}
+
+/// How many scopes the statement that entered a block has open around the block's body.
+pub(super) fn scopes_in(program: &Program, entered: BlockEntry) -> usize {
+    row_of(program, entered).map_or(0, |row| row.scopes as usize)
+}
+
 impl Story {
     /// Moves the newest frame to `position`, and makes its blocks and its scopes what the position says. Of the scopes it has open, its own stays, and so do the first `flows` of those for the scene and the branch. Where those are all that the position's flow has, the scopes of the blocks that stand around both places stay as well.
     ///
@@ -138,20 +176,16 @@ impl Story {
             return Err(VmAbort::Unlinked.into());
         }
         let blocks = blocks_around(program, sequence);
-        let scopes =
-            |entered: &BlockEntry| row_of(program, *entered).map_or(0, |row| row.scopes as usize);
         let of_flows = scopes_of_flows(program, sequence).iter().flatten().count();
         let mut kept = flows.saturating_add(1);
         if flows == of_flows {
             let held = self.frames.blocks().iter();
             let shared = blocks.iter().zip(held).take_while(|(to, from)| to == from);
-            kept = shared.fold(kept, |kept, (block, _)| kept.saturating_add(scopes(block)));
+            kept = shared.fold(kept, |kept, (block, _)| {
+                kept.saturating_add(scopes_in(program, *block))
+            });
         }
-        let chunk = self.chunk(sequence, position.entry());
-        let opened = chunk.map_or(0, |chunk| opened_before(chunk, position.instruction()));
-        let around = blocks.iter().map(scopes);
-        let around = around.fold(of_flows.saturating_add(1), usize::saturating_add);
-        let depth = around.saturating_add(opened);
+        let depth = depth_at(program, position, &blocks, of_flows);
         self.frames.keep_scopes(kept);
         while self.frames.open_scopes() < depth {
             if !self.frames.begin_scope(self.most(MOST_SCOPES)) {

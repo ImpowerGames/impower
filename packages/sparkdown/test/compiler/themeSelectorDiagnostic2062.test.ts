@@ -34,7 +34,7 @@ function diagnose(source: string): string[] {
 }
 
 const style = (selector: string) =>
-  `define style.ink {\n  text_color = "slate20"\n  (${selector}) {\n    text_color = "slate90"\n  }\n}\n`;
+  `define style.box {\n  text_color = "slate20"\n  (${selector}) {\n    text_color = "slate90"\n  }\n}\n`;
 
 const themeDiagnostics = (selector: string) =>
   diagnose(style(selector)).filter((d) => / (?:missing|unknown)-theme-scheme(?:-in-alternative)?\b/.test(d));
