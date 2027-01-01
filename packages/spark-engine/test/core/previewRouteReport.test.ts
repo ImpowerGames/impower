@@ -415,13 +415,51 @@ describe("the route the preview reports", () => {
   test.each([
     ["while no do", "no", ["        You ride.", "        & no = false"]],
     ["for i = 1, 0 do", "for i = 1, 0", ["        You ride."]],
-    ["for _, v in {} do", "for _, v in {}", ["        You ride."]],
   ])("a forced `%s` standing in a choose is named by its own line", (header, text, body) => {
     const { route } = preview(loopInChoose(header, body), 8);
+    expect(textsAndLines(route)).toEqual([
+      ["forced", text, 6],
+      ["auto", "Horse.", 7],
+    ]);
+  }, 120_000);
+
+  test("a `for … in` standing in a choose is named by its own line", () => {
+    const { route } = preview(loopInChoose("for _, v in {} do", ["        You ride."]), 8);
     expect(textsAndLines(route).map(([, ...at]) => at)).toEqual([
-      [text, 6],
+      ["for _, v in {}", 6],
       ["Horse.", 7],
     ]);
+  }, 120_000);
+
+  const doInChoose = [
+    "store no = false",
+    "scene start",
+    "  choose",
+    "    + [Boat.]",
+    "      You sail.",
+    "    do",
+    "      if no then",
+    "        & no = true",
+    "        + [Horse.]",
+    "          You ride.",
+    "      end",
+    "    end",
+    "  end",
+    "end",
+    "",
+  ];
+
+  test("the executed lines hold the header of a `do` standing in a choose, and no statement a branch in it skipped", () => {
+    const reached = executedLinesAt(doInChoose, 5);
+    expect(reached).toEqual(expect.arrayContaining([3, 4, 5, 6, 7]));
+    expect(reached).not.toContain(8);
+    expect(reached).not.toContain(9);
+  }, 120_000);
+
+  test("a branch forced in a `do` standing in a choose forces every line it ran", () => {
+    const { route } = preview(doInChoose, 10);
+    const ranges = Object.values(route.forcedLines ?? {}).flat();
+    expect(expandLineRanges(ranges).map((l) => l + 1)).toEqual([8, 9, 10]);
   }, 120_000);
 
   test("a forced loop in an `if` standing in a choose is named by the loop's line", () => {

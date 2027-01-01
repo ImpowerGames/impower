@@ -320,16 +320,18 @@ const recordLoopInlineExits = (loop: LoopShape, obj: ParsedObject): void => {
   walk(obj);
 };
 
-const placeAtHeaderLine = (loop: LoopShape, ctx: LowerContext): void => {
+const placeAtHeaderLine = (
+  body: BodyShape,
+  parts: readonly (ParsedObject | undefined)[],
+  ctx: LowerContext,
+): void => {
   const base = ctx.chunkFrom ?? 0;
-  const header = headerLineRange(
-    base + loop.body.headStart,
-    base + loop.body.headEnd,
-    ctx,
-  );
+  const header = headerLineRange(base + body.headStart, base + body.headEnd, ctx);
   const range = buildDebugMetadata(header.from, header.to, ctx);
-  for (const part of loop.objects) {
-    part.debugMetadata = range;
+  for (const part of parts) {
+    if (part) {
+      part.debugMetadata = range;
+    }
   }
 };
 
@@ -347,7 +349,11 @@ export const inlineChoiceBranches = (
     holdsOption({ from: body.headStart, to: body.nextStart }) ||
     held.some(holdsInlineExit);
   const branchesSeen = new WeakSet<ParsedObject>();
-  const visit = (obj: ParsedObject) => {
+  const visit = (
+    obj: ParsedObject,
+    at: number,
+    siblings: readonly ParsedObject[],
+  ) => {
     const branches = (obj as { branches?: ParsedObject[] }).branches;
     for (const branch of branches ?? []) {
       branchesSeen.add(branch);
@@ -366,16 +372,19 @@ export const inlineChoiceBranches = (
       owner.bodies.some((shape) => shape === body) &&
       inlines(body, bodyObjects(body))
     ) {
+      const held = bodyObjects(body);
       if (loop) {
-        bodyObjects(body).forEach((part) => recordLoopInlineExits(loop, part));
-        placeAtHeaderLine(loop, ctx);
+        held.forEach((part) => recordLoopInlineExits(loop, part));
       }
+      placeAtHeaderLine(
+        body,
+        loop?.objects ?? [obj, siblings[at + held.length + 1]],
+        ctx,
+      );
       inlinedBodies.add(body);
       hoistChoiceBody(owner, body, isChoice, holdsOption);
     }
-    for (const child of obj.content ?? []) {
-      visit(child);
-    }
+    (obj.content ?? []).forEach(visit);
   };
   objects.forEach(visit);
 };
