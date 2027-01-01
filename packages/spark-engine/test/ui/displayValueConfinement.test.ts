@@ -76,6 +76,14 @@ const KNOWN_PRODUCER_SITES: Record<string, { sites: number; carries: string[] }>
     sites: 1,
     carries: [`${NO_VALUE}a load arrow's directive`],
   },
+  "inkjs/compiler/Parser/ParsedHierarchy/ChoiceStartValue.ts": {
+    sites: 1,
+    carries: [
+      "a value in a choice's start text, in the menu",
+      "a value in a choice's start text, in the output",
+      "a value in the output of a tagged choice",
+    ],
+  },
   "inkjs/compiler/Parser/ParsedHierarchy/Expression/Expression.ts": {
     sites: 1,
     carries: [`${NO_VALUE}the runtime's route, Op.Out, which confines a value written outside a capture`],

@@ -40,10 +40,22 @@ export function lastLineEnd(text: string, to: number): number {
   return end;
 }
 
-export const isMarkedStatement = (node: SyntaxNodeLike): boolean => {
-  const begin = node.name === "LuauSparkdownExplicitStatement" && findChildByName(node, `${node.name}_begin`);
+function beginsWithMark(node: SyntaxNodeLike): boolean {
+  const begin = findChildByName(node, `${node.name}_begin`);
   return !!begin && !!getDescendent("LuauExplicitStatementMark", begin);
-};
+}
+
+export const isMarkedStatement = (node: SyntaxNodeLike): boolean =>
+  node.name === "LuauSparkdownExplicitStatement" && beginsWithMark(node);
+
+const LINE_STATEMENTS = nodeNameSet(["LuauSparkdownExplicitStatement", "LuauSparkdownExplicitBlockStatement"]);
+
+function isInMarkedStatement(node: SyntaxNodeLike): boolean {
+  for (let n = node.parent; n; n = n.parent) {
+    if (LINE_STATEMENTS.has(n.name) && beginsWithMark(n)) return true;
+  }
+  return false;
+}
 
 const isUnmarkedStatement = (node: SyntaxNodeLike): boolean =>
   STORY_STATEMENTS.has(node.name) && !isMarkedStatement(node);
@@ -198,6 +210,7 @@ const IF_BLOCK: BlockKind = { form: "block", keyword: "if" };
 const DO_BLOCK: BlockKind = { form: "block", keyword: "do" };
 const WHILE_LOOP: BlockKind = { form: "loop", keyword: "while" };
 const FOR_LOOP: BlockKind = { form: "loop", keyword: "for" };
+const REPEAT_LOOP: BlockKind = { form: "loop", keyword: "repeat" };
 
 export const END_BLOCKS: Readonly<Record<string, BlockKind>> = {
   LuauFunctionDefinition: { form: "function", keyword: "function" },
@@ -245,8 +258,23 @@ const UNCLOSED_FORMS = {
 export const unclosedBlockReport = ({ kind: { form, keyword }, closer }: Pick<OpenBlock, "kind" | "closer">): Reported =>
   closer === "until" ? report(diagnostics["unclosed-repeat-loop"]) : report(UNCLOSED_FORMS[form], { keyword });
 
-export const unclosedOnLineReport = ({ form, keyword }: BlockKind): Reported =>
-  report(diagnostics[form === "loop" ? "unclosed-loop-on-line" : "unclosed-block-on-line"], { keyword });
+const UNCLOSED_ON_MARKED_LINE = {
+  block: diagnostics["unclosed-block-on-line"],
+  loop: diagnostics["unclosed-loop-on-line"],
+  repeat: diagnostics["unclosed-repeat-loop-on-line"],
+} as const;
+
+const UNCLOSED_ON_STORY_LINE = {
+  block: diagnostics["unclosed-block-on-story-line"],
+  loop: diagnostics["unclosed-loop-on-story-line"],
+  repeat: diagnostics["unclosed-repeat-loop-on-story-line"],
+} as const;
+
+export function unclosedOnLineReport({ header, kind, closer }: OpenBlock): Reported {
+  const forms = isInMarkedStatement(header) ? UNCLOSED_ON_MARKED_LINE : UNCLOSED_ON_STORY_LINE;
+  if (closer === "until") return report(forms.repeat);
+  return report(kind.form === "loop" ? forms.loop : forms.block, { keyword: kind.keyword });
+}
 
 export function asBlock(node: SyntaxNodeLike): OpenBlock | null {
   const kind = END_BLOCKS[node.name];
@@ -265,6 +293,13 @@ export function asBlock(node: SyntaxNodeLike): OpenBlock | null {
   return { header: node, kind, closer: "end", bounded: BOUNDED_BLOCKS.has(node.name) };
 }
 
+export const asRepeat = (node: SyntaxNodeLike): OpenBlock => ({
+  header: node,
+  kind: REPEAT_LOOP,
+  closer: "until",
+  bounded: BOUNDED_BLOCKS.has(node.name),
+});
+
 export const skippable = (node: SyntaxNodeLike): boolean =>
   node.from === node.to || isTrivia(node) || node.name === "ERROR_INCOMPLETE";
 
@@ -276,7 +311,7 @@ export function openChain(root: SyntaxNodeLike): OpenBlock[] {
       if (findChildByName(node, `${node.name}_end`)) break;
       chain.push(asBlock(node)!);
     } else if (REPEAT_LOOPS.has(node.name) && !BOUNDED_BLOCKS.has(node.name) && !untilKeywordOf(node)) {
-      chain.push({ header: node, kind: { form: "loop", keyword: "repeat" }, closer: "until" });
+      chain.push(asRepeat(node));
     }
     let child: SyntaxNodeLike | null = node.lastChild;
     while (child && skippable(child)) child = child.prevSibling;
