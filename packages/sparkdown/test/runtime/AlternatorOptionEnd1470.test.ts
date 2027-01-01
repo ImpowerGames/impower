@@ -90,7 +90,7 @@ describe("an `if` with its own `end` stays a statement of the option (I-1465)", 
     ["| if n == 1 then cycle | n = 2 | n = 3 end end | n = 9", "2", "9"],
     ["| if n == 1 then n = if n == 2 then 1 else 8 end | n = 9", "8", "9"],
     ["| if n == 1 then add() else add() --[[ | ]] end | n = 9", "2", "9"],
-    ["| n = 7 | if n == 1 then n \\= 2 elseif n == 2 then n //= 2 else n -= 1 end", "7", "0"],
+    ["| n = 7 | if n == 1 then n \\= 2 elseif n == 2 then n %= 2 else n -= 1 end", "7", "0"],
   ])("%s", ([options, first, second], context) => {
     expect(run(counted(options), context)).toEqual(shows(`Value ${first} ${second}.\n`));
   });
