@@ -1,4 +1,4 @@
-text.source.sparkdown [0..129]
+text.source.sparkdown [0..110]
  ├─ storage.modifier.scope.luau [0..5]: "store"
  ├─ punctuation.whitespace.optional.sd [5..6]: " "
  ├─ meta.embedded.line.luau [6..11]
@@ -88,21 +88,5 @@ text.source.sparkdown [0..129]
  │   ├─ punctuation.whitespace.optional.sd [103..104]: " "
  │   └─ constant.numeric.decimal.luau [104..105]: "2"
  ├─ Newline [105..106]: "\n"
- ├─ punctuation.whitespace.optional.sd [106..108]: "  "
- ├─ keyword.other.statement.explicit.luau.mark.sd [108..109]: "&"
- ├─ punctuation.whitespace.required.sd [109..110]: " "
- ├─ meta.embedded.line.luau [110..116]
- │   ├─ variable.other.readwrite.luau [110..111]: "s"
- │   ├─ punctuation.whitespace.optional.sd [111..112]: " "
- │   ├─ keyword.operator.assignment.luau [112..113]: "="
- │   ├─ punctuation.whitespace.optional.sd [113..114]: " "
- │   ├─ constant.numeric.decimal.luau [114..115]: "3"
- │   └─ punctuation.whitespace.optional.sd [115..116]: " "
- ├─ keyword.control.divert.mark.sd [116..118]: "->"
- ├─ keyword.control.divert.path.sd [118..124]
- │   ├─ punctuation.whitespace.optional.sd [118..119]: " "
- │   └─ keyword.control.divert.path.sd [119..124]
- │       └─ keyword.control.divert.path.sd [119..124]: "start"
- ├─ Newline [124..125]: "\n"
- ├─ keyword.control.end.luau [125..128]: "end"
- └─ Newline [128..129]: "\n"
+ ├─ keyword.control.end.luau [106..109]: "end"
+ └─ Newline [109..110]: "\n"

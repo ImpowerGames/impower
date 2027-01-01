@@ -1,4 +1,4 @@
-sparkdown [0..129]
+sparkdown [0..110]
  ├─ LuauSparkdownVariableDefinition [0..11]
  │   ├─ LuauSparkdownVariableDefinition_begin [0..6]
  │   │   ├─ LuauSparkdownVariableDefinition_begin_c1 0
@@ -123,9 +123,9 @@ sparkdown [0..129]
  │   └─ LuauSparkdownVariableDefinition_end 42
  │       └─ LuauSparkdownVariableDefinition_end_c1 42
  ├─ Newline [42..43]: "\n"
- ├─ SceneBlock [43..128]
+ ├─ SceneBlock [43..109]
  │   ├─ SceneBlock_begin 43
- │   ├─ SceneBlock_content [43..125]
+ │   ├─ SceneBlock_content [43..106]
  │   │   ├─ Scene [43..54]
  │   │   │   ├─ Scene_begin [43..49]
  │   │   │   │   ├─ Scene_begin_c1 43
@@ -380,71 +380,8 @@ sparkdown [0..129]
  │   │   │   │       │       └─ LuauSparkdownExplicitAssignmentOperation_end 105
  │   │   │   │       └─ LuauSparkdownExplicitReassignment_end 105
  │   │   │   └─ LuauSparkdownExplicitStatement_end 105
- │   │   ├─ Newline [105..106]: "\n"
- │   │   ├─ LuauSparkdownExplicitStatement [106..116]
- │   │   │   ├─ LuauSparkdownExplicitStatement_begin [106..110]
- │   │   │   │   ├─ LuauSparkdownExplicitStatement_begin_c1 [106..108]
- │   │   │   │   │   └─ OptionalWhitespace [106..108]: "  "
- │   │   │   │   ├─ LuauSparkdownExplicitStatement_begin_c2 [108..109]
- │   │   │   │   │   └─ LuauExplicitStatementMark [108..109]: "&"
- │   │   │   │   └─ LuauSparkdownExplicitStatement_begin_c3 [109..110]
- │   │   │   │       └─ RequiredWhitespace [109..110]: " "
- │   │   │   ├─ LuauSparkdownExplicitStatement_content [110..116]
- │   │   │   │   └─ LuauSparkdownExplicitReassignment [110..116]
- │   │   │   │       ├─ LuauSparkdownExplicitReassignment_begin [110..111]
- │   │   │   │       │   ├─ LuauSparkdownExplicitReassignment_begin_c1 110
- │   │   │   │       │   │   └─ OptionalWhitespace 110
- │   │   │   │       │   └─ LuauSparkdownExplicitReassignment_begin_c2 [110..111]
- │   │   │   │       │       └─ LuauSparkdownExplicitAccessPath [110..111]
- │   │   │   │       │           ├─ LuauSparkdownExplicitAccessPath_begin 110
- │   │   │   │       │           ├─ LuauSparkdownExplicitAccessPath_content [110..111]
- │   │   │   │       │           │   └─ LuauSparkdownExplicitAccessPart [110..111]
- │   │   │   │       │           │       └─ LuauVariable [110..111]
- │   │   │   │       │           │           └─ LuauVariable_c1 [110..111]
- │   │   │   │       │           │               └─ LuauVariableName [110..111]: "s"
- │   │   │   │       │           └─ LuauSparkdownExplicitAccessPath_end 111
- │   │   │   │       │               └─ LuauSparkdownExplicitAccessPath_end_c1 111
- │   │   │   │       ├─ LuauSparkdownExplicitReassignment_content [111..116]
- │   │   │   │       │   └─ LuauSparkdownExplicitAssignmentOperation [111..116]
- │   │   │   │       │       ├─ LuauSparkdownExplicitAssignmentOperation_begin [111..112]
- │   │   │   │       │       │   └─ LuauSparkdownExplicitAssignmentOperation_begin_c1 [111..112]
- │   │   │   │       │       │       └─ OptionalWhitespace [111..112]: " "
- │   │   │   │       │       ├─ LuauSparkdownExplicitAssignmentOperation_content [112..116]
- │   │   │   │       │       │   ├─ LuauAssignmentOperator [112..114]
- │   │   │   │       │       │   │   ├─ LuauAssignmentOperator_begin [112..114]
- │   │   │   │       │       │   │   │   ├─ LuauAssignmentOperator_begin_c1 [112..113]: "="
- │   │   │   │       │       │   │   │   └─ LuauAssignmentOperator_begin_c2 [113..114]
- │   │   │   │       │       │   │   │       └─ OptionalWhitespace [113..114]: " "
- │   │   │   │       │       │   │   └─ LuauAssignmentOperator_end 114
- │   │   │   │       │       │   └─ LuauNumericDecimal [114..116]
- │   │   │   │       │       │       ├─ LuauNumericDecimal_c1 [114..115]: "3"
- │   │   │   │       │       │       └─ LuauNumericDecimal_c2 [115..116]
- │   │   │   │       │       │           └─ OptionalWhitespace [115..116]: " "
- │   │   │   │       │       └─ LuauSparkdownExplicitAssignmentOperation_end 116
- │   │   │   │       └─ LuauSparkdownExplicitReassignment_end 116
- │   │   │   └─ LuauSparkdownExplicitStatement_end 116
- │   │   ├─ Divert [116..124]
- │   │   │   ├─ Divert_begin [116..118]
- │   │   │   │   ├─ Divert_begin_c1 116
- │   │   │   │   │   └─ OptionalWhitespace 116
- │   │   │   │   └─ Divert_begin_c2 [116..118]
- │   │   │   │       └─ DivertMark [116..118]: "->"
- │   │   │   ├─ Divert_content [118..124]
- │   │   │   │   └─ DivertTarget [118..124]
- │   │   │   │       ├─ DivertTarget_begin [118..119]
- │   │   │   │       │   └─ DivertTarget_begin_c1 [118..119]
- │   │   │   │       │       └─ OptionalWhitespace [118..119]: " "
- │   │   │   │       ├─ DivertTarget_content [119..124]
- │   │   │   │       │   └─ DivertPath [119..124]
- │   │   │   │       │       ├─ DivertPath_begin 119
- │   │   │   │       │       ├─ DivertPath_content [119..124]
- │   │   │   │       │       │   └─ DivertPart [119..124]
- │   │   │   │       │       │       └─ DivertPartName [119..124]: "start"
- │   │   │   │       │       └─ DivertPath_end 124
- │   │   │   │       └─ DivertTarget_end 124
- │   │   │   └─ Divert_end 124
- │   │   └─ Newline [124..125]: "\n"
- │   └─ SceneBlock_end [125..128]
- │       └─ SceneBlock_end_c1 [125..128]
- │           └─ LuauEndKeyword [125..128]: "end"
- └─ Newline [128..129]: "\n"
+ │   │   └─ Newline [105..106]: "\n"
+ │   └─ SceneBlock_end [106..109]
+ │       └─ SceneBlock_end_c1 [106..109]
+ │           └─ LuauEndKeyword [106..109]: "end"
+ └─ Newline [109..110]: "\n"
