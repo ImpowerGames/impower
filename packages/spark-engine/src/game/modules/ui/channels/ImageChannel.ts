@@ -9,6 +9,7 @@ import type { BeatMotions } from "../compose/BeatMotions";
 import type { BeatWait } from "../compose/Composition";
 import type { PictureExit } from "../compose/Presence";
 import type { PresenceTimeline } from "../compose/PresenceTimeline";
+import type { StandingElements } from "../compose/StandingElements";
 import type { LayoutCatalog } from "../inspect/LayoutCatalog";
 import type { MorphCoordinator } from "../media/MorphCoordinator";
 import type { ImagePick, PictureResolver, ShownPicture } from "../media/PictureResolver";
@@ -64,6 +65,7 @@ export interface ImageParts {
     | "settleMark"
     | "waitsToArrive"
   >;
+  readonly standing: Pick<StandingElements, "fill">;
   readonly motions: Pick<BeatMotions, "accompany" | "collectingPictures" | "notePicture" | "supersedeBeatPictures" | "wordsTime">;
   readonly composer: Pick<
     BeatComposer,
@@ -549,6 +551,9 @@ export class ImageChannel {
     const writing = targetEls.filter((el) => !leaving.includes(el));
     const later = new LaterArrivals<Element>(moving && revealLayer && !animateOnly ? (sequence ?? []) : [], time != null, this._port.context() as AnimationContext);
     const { arriving, returning } = this.reveal(departing ? [] : writing, { sequence, animateOnly, revealLayer, keepsHidden, moving, hides, later });
+    if (hides) {
+      this._port.noteTaken(targetEls);
+    }
     if (!departing && !animateOnly) {
       this._parts.composer.noteContent("image", writing, !sequence);
     }
@@ -602,6 +607,9 @@ export class ImageChannel {
   }
 
   protected leave({ target, sequence, view, departing }: PictureWrite, targetEls: Element[], hides: PictureReveal["hides"]): Element[] {
+    if (!departing && hides === "plain") {
+      this._parts.standing.fill(targetEls);
+    }
     const leaving = targetEls.filter(
       (targetEl) =>
         !departing &&

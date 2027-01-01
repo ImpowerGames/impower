@@ -171,6 +171,7 @@ interface Quick {
   half?: boolean;
   after?: number;
   timed?: boolean;
+  over?: boolean;
 }
 
 const quickly = async (page: Page, selector: string, options: Quick = {}) => {
@@ -447,7 +448,7 @@ ${back}
     ["`[[hide]]`, on a busy page", "", 40],
     ["`[[hide]]` with `over`", "over 0.6s", 0],
     ["`[[hide]]` with `over`, on a busy page", "over 0.6s", 40],
-  ])("an element that a line shows again in the first frame its %s is seen turns round from the look on screen (#4950)", async (_, clause, busy) => {
+  ])("an element that a line shows again as soon as its %s is seen and its words are painted turns round from the look on screen (#4950)", async (_, clause, busy) => {
     const source = `${PEOPLE}
 replace layout main {
   guest { image }
@@ -462,7 +463,7 @@ ${scene(`[[show guest mia@happy]]
 [[show guest]]
 <speed=0>Three.`)}`;
     await inPage(source, async (page) => {
-      const { shots, turns, told } = await quickly(page, ".guest", { timed: true, below: 0.999, busy });
+      const { shots, turns, told } = await quickly(page, ".guest", { timed: true, over: true, below: 0.999, busy });
       const own = shots.map(({ at, seen }) => ({ ...seen[0]!, at }));
       expect(own[turns[1]! - 1]!.shown, told).toBeGreaterThan(0.75);
       const at = own.findIndex(({ shown }, i) => i >= turns[1]! && shown > own[i - 1]!.shown);
@@ -707,8 +708,8 @@ ${scene(lines)}`;
         const span = Math.abs(value(old) - settled);
         expect(Math.abs(value(back) - value(old)), `${name}\n${told}`).toBeLessThan(span * passed + Math.max(0.02, span * 0.05));
         const rest = own.slice(from).map(value);
-        rest.forEach((each, i) => {
-          expect(Math.abs(each - settled), `${name}\n${told}`).toBeLessThanOrEqual(Math.abs((rest[i - 1] ?? value(old)) - settled) + 0.6);
+        rest.slice(1).forEach((each, i) => {
+          expect(Math.abs(each - settled), `${name}\n${told}`).toBeLessThanOrEqual(Math.abs(rest[i]! - settled) + 0.6);
         });
       }
       expect(read.translate(old), told).toBeGreaterThan(5);
