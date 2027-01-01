@@ -1,6 +1,6 @@
 import { describe, expect, test } from "vitest";
 import { dumpTree, stripAnsi } from "../compiler/grammarSnapshot";
-import { coded } from "../reportText";
+import { coded, isCoded } from "../reportText";
 import { collectDiagnostics, makeRuntimeStoryFromSource, type RecordingContext } from "./runtimeRecordingHarness";
 import { duplicateIdentifierMessage } from "../../src/inkjs/compiler/Parser/ParsedHierarchy/DuplicateIdentifier";
 
@@ -694,7 +694,7 @@ describe("a function's `const` reassigned from a body read on its own", () => {
     ["the block that declared it closed", "  do\n    const a = 1\n  end\n  define box {\n    sum = function() a = 2; return a end\n  }\n  return 1"],
   ] as const)("with %s, is no error", ([_label, body], context) => {
     const ctx = makeRuntimeStoryFromSource(fn(body), context);
-    expect([...ctx.errorMessages].filter((m) => m.includes("constant") || m.includes("const `"))).toEqual([]);
+    expect([...ctx.errorMessages].filter((m) => m.includes("constant") || isCoded(m, "reassigned-const"))).toEqual([]);
   });
 
   test.for([
@@ -702,7 +702,7 @@ describe("a function's `const` reassigned from a body read on its own", () => {
     ["a define's property in a function", "const a = 1\nfunction f()\n  define box {\n    sum = function() a = 2; return a end\n  }\n  return 1\nend\nscene start\n  Go {f()}.\nend\n"],
   ] as const)("a published const reassigned from %s keeps the compiler's error", ([_label, source], context) => {
     const ctx = makeRuntimeStoryFromSource(source, context);
-    expect([...ctx.errorMessages]).toEqual(["Cannot re-assign the const `a`."]);
+    expect([...ctx.errorMessages]).toEqual([coded("reassigned-const", { name: "a" })]);
   });
 });
 
@@ -793,14 +793,14 @@ describe("a top-level `const` is still the story's published constant", () => {
     const { errors } = run(context,
       "store s = 1\nconst X = s\nscene start\n  Go {X}.\nend\n",
     );
-    expect(errors.some((m) => m.includes("must be initialized to a constant expression"))).toBe(true);
+    expect(errors).toContain(coded("const-from-other-value", { name: "s" }));
   });
 
   test("a reassignment inside a function reports the compiler's error", (context) => {
     const { errors } = run(context,
       "const X = 5\nfunction run()\n  X = 6\n  return X\nend\nscene start\n  Go {run()}.\nend\n",
     );
-    expect(errors).toEqual(["Cannot re-assign the const `X`."]);
+    expect(errors).toEqual([coded("reassigned-const", { name: "X" })]);
   });
 
   test("a second const of one name with another value is reported", (context) => {

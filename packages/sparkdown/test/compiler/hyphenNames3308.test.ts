@@ -42,17 +42,17 @@ const column = (program: ReturnType<typeof compile>["program"]) =>
 
 describe("an authored name holds no hyphen (I-3308)", () => {
   test("`text-color = \"white\"` in a define body is not read as a property", () => {
-    const { program, errors } = compile('define style.plaque {\n  text-color = "white"\n}\n');
-    const plaque = (program.context as any)?.style?.["plaque"] ?? {};
-    expect(Object.keys(plaque).filter((key) => /text|color/.test(key))).toEqual([]);
+    const { program, errors } = compile('define style.box {\n  text-color = "white"\n}\n');
+    const box = (program.context as any)?.style?.["box"] ?? {};
+    expect(Object.keys(box).filter((key) => /text|color/.test(key))).toEqual([]);
     expect(errors).toEqual([{ line: 1, text: "text-color" }]);
   });
 
   for (const [label, text, line] of [
-    ["in a selector block", 'define style.plaque {\n  (@hovered) {\n    text-color = "white"\n  }\n}\n', 2],
-    ["in a one-line selector block", 'define style.plaque {\n  (@hovered) { text-color = "white" }\n}\n', 1],
-    ["with an unfinished value", "define style.plaque {\n  text-color = 1 +\n}\n", 1],
-    ["in a selector key's table", 'define style.plaque {\n  (@hovered) = {\n    text-color = "white"\n  }\n}\n', 2],
+    ["in a selector block", 'define style.box {\n  (@hovered) {\n    text-color = "white"\n  }\n}\n', 2],
+    ["in a one-line selector block", 'define style.box {\n  (@hovered) { text-color = "white" }\n}\n', 1],
+    ["with an unfinished value", "define style.box {\n  text-color = 1 +\n}\n", 1],
+    ["in a selector key's table", 'define style.box {\n  (@hovered) = {\n    text-color = "white"\n  }\n}\n', 2],
   ] as [string, string, number][]) {
     test(`a hyphen-joined key ${label} is one error on the name`, () => {
       expect(compile(text).errors).toEqual([{ line, text: "text-color" }]);
@@ -104,8 +104,8 @@ describe("an authored name holds no hyphen (I-3308)", () => {
     ['#my-prop="a"', "my-prop"],
   ] as [string, string][]) {
     test(`\`(${key})\` in a style's selector key is one error on the whole name`, () => {
-      const { program } = compile(`define style.plaque {\n  (${key}) {\n    opacity = 0.5\n  }\n}\n`);
-      const lines = `define style.plaque {\n  (${key}) {`.split("\n");
+      const { program } = compile(`define style.box {\n  (${key}) {\n    opacity = 0.5\n  }\n}\n`);
+      const lines = `define style.box {\n  (${key}) {`.split("\n");
       const found = (program.diagnostics?.[URI] ?? []).map((d) => ({
         severity: d.severity,
         text: lines[d.range.start.line]?.slice(d.range.start.character, d.range.end.character),
@@ -133,8 +133,8 @@ describe("an authored name holds no hyphen (I-3308)", () => {
   });
 
   for (const [label, text, line] of [
-    ["the body", 'define style.plaque {\n  my-block = { text-color = "white" }\n}\n', 1],
-    ["a selector key's table", 'define style.plaque {\n  (@hovered) = {\n    sub-block = { text-color = "white" }\n  }\n}\n', 2],
+    ["the body", 'define style.box {\n  my-block = { text-color = "white" }\n}\n', 1],
+    ["a selector key's table", 'define style.box {\n  (@hovered) = {\n    sub-block = { text-color = "white" }\n  }\n}\n', 2],
   ] as [string, string, number][]) {
     test(`a hyphen-joined key holding a table in ${label} is an error, and so is a hyphen-joined key inside it`, () => {
       expect(compile(text).errors).toEqual([
@@ -145,21 +145,21 @@ describe("an authored name holds no hyphen (I-3308)", () => {
   }
 
   for (const [label, text, names] of [
-    ["a style's body", 'define style.plaque {\n  my-block {\n    text-color = "white"\n  }\n  ok = 2\n}\n', ["my-block", "text-color"]],
+    ["a style's body", 'define style.box {\n  my-block {\n    text-color = "white"\n  }\n  ok = 2\n}\n', ["my-block", "text-color"]],
     ["a character's body", 'define character.hero {\n  my-block {\n    hp = 1\n  }\n  name = "H"\n}\n', ["my-block"]],
-    ["a style's selector block", "define style.plaque {\n  (@hovered) {\n    my-inner {\n      opacity = 1\n    }\n  }\n}\n", ["my-inner"]],
+    ["a style's selector block", "define style.box {\n  (@hovered) {\n    my-inner {\n      opacity = 1\n    }\n  }\n}\n", ["my-inner"]],
   ] as [string, string, string[]][]) {
     test(`a hyphen-joined block key in ${label} is a name error`, () => {
       const { program, errors } = compile(text);
       expect(errors.map((error) => error.text)).toEqual(names);
       if (label === "a style's body") {
-        expect(Object.keys((program.context as any)?.style?.["plaque"] ?? {}).filter((key) => !key.startsWith("$"))).toEqual(["ok"]);
+        expect(Object.keys((program.context as any)?.style?.["box"] ?? {}).filter((key) => !key.startsWith("$"))).toEqual(["ok"]);
       }
     });
   }
 
   test("an underscore selector name in `@nth_child`'s list and an `-n` formula are error-free", () => {
-    const { program } = compile("define style.plaque {\n  (@nth_child(-n+3 of my)) { opacity = 0.5 }\n  (@nth_child(2 of text)) { opacity = 0.5 }\n  (text) { opacity = 0.5 }\n}\n");
+    const { program } = compile("define style.box {\n  (@nth_child(-n+3 of my)) { opacity = 0.5 }\n  (@nth_child(2 of text)) { opacity = 0.5 }\n  (text) { opacity = 0.5 }\n}\n");
     expect(program.diagnostics?.[URI] ?? []).toEqual([]);
   });
 
@@ -179,14 +179,14 @@ describe("an authored name holds no hyphen (I-3308)", () => {
   });
 
   test("an unclosed block in a define body names no define `end`", () => {
-    const messages = messagesOf(compile("define style.plaque {\n  (@hovered) {\n    opacity = 1\n").program);
+    const messages = messagesOf(compile("define style.box {\n  (@hovered) {\n    opacity = 1\n").program);
     const missing = [coded("unclosed-field-block"), coded("unclosed-define")];
     expect(messages).toContain(missing[0]);
     expect(messages.filter((message) => /^unclosed-|`end`/.test(message) && !missing.includes(message))).toEqual([]);
   });
 
   test("a selector parameter list a stray quote leaves open is reported", () => {
-    const messages = messagesOf(compile('define style.t {\n  (@theme(dark ")) {\n    opacity = 1\n  }\n}\n').program);
+    const messages = messagesOf(compile('define style.box {\n  (@theme(dark ")) {\n    opacity = 1\n  }\n}\n').program);
     expect(messages).toContain(coded("unclosed-selector-parameters"));
   });
 
@@ -280,7 +280,7 @@ describe("an authored name holds no hyphen (I-3308)", () => {
   }
 
   test("a define key ending in a hyphen is one error on the name", () => {
-    expect(compile("define style.plaque {\n  text- = 1\n}\n").errors).toEqual([{ line: 1, text: "text-" }]);
+    expect(compile("define style.box {\n  text- = 1\n}\n").errors).toEqual([{ line: 1, text: "text-" }]);
   });
 
   test("a hyphen-joined class is one error and adds no class", () => {
@@ -291,7 +291,7 @@ describe("an authored name holds no hyphen (I-3308)", () => {
 
   test("a hyphen-joined element or class in a style's selector key is an error, and CSS after a colon is not", () => {
     const { errors } = compile(
-      'define style.plaque {\n  (my-el) {\n    text_color = "white"\n  }\n  (.my-class) {\n    text_color = "white"\n  }\n  (:last-child) {\n    text_color = "white"\n  }\n  (:nth-child(-n+3)) {\n    text_color = "white"\n  }\n}\n',
+      'define style.box {\n  (my-el) {\n    text_color = "white"\n  }\n  (.my-class) {\n    text_color = "white"\n  }\n  (:last-child) {\n    text_color = "white"\n  }\n  (:nth-child(-n+3)) {\n    text_color = "white"\n  }\n}\n',
     );
     expect(errors).toEqual([
       { line: 1, text: "my-el" },
@@ -301,7 +301,7 @@ describe("an authored name holds no hyphen (I-3308)", () => {
 
   test("underscore names in a style's selector keys and CSS in its functions are error-free", () => {
     const { errors } = compile(
-      'define style.plaque {\n  (@not(my_el)) {\n    opacity = 0.5\n  }\n  (@nth_child(2 of my_el)) {\n    opacity = 0.5\n  }\n  (@nth_child(-n+3)) {\n    opacity = 0.5\n  }\n  (#text_color=white) {\n    opacity = 0.5\n  }\n  (@media (min-width: 400px)) {\n    opacity = 0.5\n  }\n}\n',
+      'define style.box {\n  (@not(my_el)) {\n    opacity = 0.5\n  }\n  (@nth_child(2 of my_el)) {\n    opacity = 0.5\n  }\n  (@nth_child(-n+3)) {\n    opacity = 0.5\n  }\n  (#text_color=white) {\n    opacity = 0.5\n  }\n  (@media (min-width: 400px)) {\n    opacity = 0.5\n  }\n}\n',
     );
     expect(errors).toEqual([]);
   });

@@ -256,7 +256,7 @@ describe("a stream's props in the editor (I-3757)", () => {
   });
 
   test("the hover on `@carried` names `#carry`", async () => {
-    expect(await hoverAt("define style.bubble {\n  (@carried) { opacity = 0.6 }\n}\n", "@carried")).toEqual({
+    expect(await hoverAt("override style.chat {\n  (>> bubble) {\n    (@carried) { opacity = 0.6 }\n  }\n}\n", "@carried")).toEqual({
       value:
         "`@carried` is true on a stream entry that was kept through a replace or `[[clear NAME]]`, by the stream's `#carry`. It is no longer `@latest` once a newer entry arrives.",
       marked: "@carried",

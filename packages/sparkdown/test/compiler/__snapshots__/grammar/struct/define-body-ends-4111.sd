@@ -27,7 +27,7 @@ define gadget.mine {
     color = new ring{ size = 1 }
   }
 }
-define style.mine {
+define style.span {
   hover {
     end
     return

@@ -560,6 +560,7 @@ await asyncCheck("protocol selection converts columns, verifies the result, and 
   assert.equal((await placeCaret(page, { line: 2, col: 7 }, actions)).placed, true);
   const selections = () => globals.protocolState.messages.filter((m) => m.method === "editor/select");
   assert.deepEqual(JSON.parse(JSON.stringify(selections()[0].params.range.start)), { line: 1, character: 6 });
+  assert.equal(selections()[0].params.userEvent, true);
   assert.equal((await placeCaret(page, { line: 2, col: 14 }, actions)).placed, false);
   assert.equal(selections().length, 1);
   assert.equal((await placeCaret(page, { line: 2, col: 7 }, { present: async () => ({ present: false, reason: "editor absent" }) })).reason, "editor absent");

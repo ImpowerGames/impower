@@ -37,4 +37,16 @@ export default defineDiagnostics({
     severity: "error",
     text: "This `repeat` loop is missing its closing `until` keyword on this `&` line. The following line remains story text.",
   },
+  "unclosed-block-on-story-line": {
+    severity: "error",
+    text: "This `{{keyword}}` block is missing its closing `end` keyword on this line. The following line is not read as part of this `{{keyword}}` block.",
+  },
+  "unclosed-loop-on-story-line": {
+    severity: "error",
+    text: "This `{{keyword}}` loop is missing its closing `end` keyword on this line. The following line is not read as part of this `{{keyword}}` loop.",
+  },
+  "unclosed-repeat-loop-on-story-line": {
+    severity: "error",
+    text: "This `repeat` loop is missing its closing `until` keyword on this line. The following line is not read as part of this loop.",
+  },
 });

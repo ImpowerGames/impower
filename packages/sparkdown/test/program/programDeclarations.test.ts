@@ -323,7 +323,7 @@ describe("a bad initializer", () => {
     const text = "store y = 2\nconst C = y + 1\nscene start\n  Hello.\nend\n";
     const reported = diagnostics(text);
     expect(reported).toEqual([
-      { line: 1, message: "A const must be initialized to a constant expression; `y` is not a const." },
+      { line: 1, message: coded("const-from-other-value", { name: "y" }) },
     ]);
   });
 

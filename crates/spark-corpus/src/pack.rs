@@ -5,6 +5,8 @@
 //! The packer writes what it is given. It checks nothing a reader checks, so a test of what a VM does with a program no compiler writes can pack that program too, and [`Code::Raw`] writes any two words.
 
 use alloc::collections::BTreeMap;
+use core::hash::{Hash as _, Hasher as _};
+use std::hash::DefaultHasher;
 
 use spark_program::{
     CallResult, CalleePlace, CaptureForm, CountForm, Decision, DivertArguments, IntrinsicOp, Keep,
@@ -689,6 +691,7 @@ pub struct Packed {
     scenes: Vec<Scene>,
     functions: Vec<Function>,
     declarations: Vec<Statement>,
+    later: Vec<Scene>,
 }
 
 impl Packed {
@@ -717,6 +720,12 @@ impl Packed {
         self
     }
 
+    /// Adds a scene or a branch that is written after everything else, so every id that the program without it has means the same with it, as it does in a compiler's next version of a program.
+    pub fn add_later(&mut self, scene: Scene) -> &mut Self {
+        self.later.push(scene);
+        self
+    }
+
     /// Adds a function to the program.
     pub fn function(&mut self, function: Function) -> &mut Self {
         self.functions.push(function);
@@ -732,11 +741,20 @@ impl Packed {
     /// The bytes of the packed program.
     #[must_use]
     pub fn pack(&self) -> Vec<u8> {
+        self.written().finish(None)
+    }
+
+    /// The bytes of the packed program as the next version of `was`, for which the compiler gave out the ids of its tables anew: a program of the generation after that of [`Packed::pack`], which says what became of each symbol of `was` by its name. The statements and the bodies keep the ids that `pack` gives them.
+    #[must_use]
+    pub fn pack_anew(&self, was: &Self) -> Vec<u8> {
+        self.written().finish(Some(&was.written()))
+    }
+
+    /// The tables and sections of the program.
+    fn written(&self) -> Writer {
         let mut writer = Writer::default();
         for scene in &self.scenes {
-            let symbol = writer.symbol(&scene.name);
-            let kind = if scene.name.contains('.') { 2 } else { 1 };
-            writer.sequence(Owner::Flow { symbol, kind }, &scene.body());
+            writer.scene(scene);
         }
         for function in &self.functions {
             let symbol = writer.symbol(&function.name);
@@ -747,7 +765,10 @@ impl Packed {
             let declared = writer.sequences.get(sequence);
             writer.initialization = declared.map(|row| row.chunks.clone()).unwrap_or_default();
         }
-        writer.finish()
+        for scene in &self.later {
+            writer.scene(scene);
+        }
+        writer
     }
 }
 
@@ -777,6 +798,8 @@ struct Writer {
     exported: BTreeMap<u32, i32>,
     sequences: Vec<Row>,
     chunks: Vec<Vec<i32>>,
+    /// How many choices each of the chunks raises.
+    choices: Vec<usize>,
     initialization: Vec<u32>,
 }
 
@@ -832,6 +855,13 @@ impl Writer {
         u32::try_from(index).unwrap_or(u32::MAX)
     }
 
+    /// Writes the scene or the branch `scene`.
+    fn scene(&mut self, scene: &Scene) {
+        let symbol = self.symbol(&scene.name);
+        let kind = if scene.name.contains('.') { 2 } else { 1 };
+        self.sequence(Owner::Flow { symbol, kind }, &scene.body());
+    }
+
     /// Writes a sequence of `statements` and the bodies of their blocks, and gives its id.
     fn sequence(&mut self, owner: Owner, statements: &[Statement]) -> usize {
         let id = self.sequences.len();
@@ -842,6 +872,9 @@ impl Writer {
         for statement in statements {
             let chunk = self.chunks.len();
             self.chunks.push(Vec::new());
+            let raised = statement.code.iter();
+            let raised = raised.filter(|code| matches!(code, Code::Choice { .. }));
+            self.choices.push(raised.count());
             let chunk_id = u32::try_from(chunk + 1).unwrap_or(u32::MAX);
             if let Some(row) = self.sequences.get_mut(id) {
                 row.chunks.push(chunk_id);
@@ -908,11 +941,9 @@ impl Writer {
             count(blocks.len(), 5),
             0,
             i32::try_from(id).unwrap_or(i32::MAX),
-            0,
-            0,
-            0,
-            0,
         ];
+        let print = print_of(&statement.code);
+        chunk.extend([print, print].as_flattened());
         chunk.extend(code.as_flattened());
         chunk.extend(exports);
         chunk.extend(blocks);
@@ -1090,8 +1121,17 @@ impl Writer {
         [i32::from_le_bytes([opcode, flags, low, high]), arg]
     }
 
-    /// The bytes of the program the writer holds.
-    fn finish(self) -> Vec<u8> {
+    /// The bytes of the program the writer holds, of the generation after that of `was` where there is one.
+    fn finish(self, was: Option<&Self>) -> Vec<u8> {
+        let place = |name: &String| {
+            let place = self.symbols.iter().position(|held| held == name);
+            place.map_or(-1, |id| i32::try_from(id).unwrap_or(i32::MAX))
+        };
+        let remap = |was: &Self| ids(&was.symbols.iter().map(place).collect::<Vec<_>>());
+        let remaps = was.map(remap).into_iter();
+        let generation = u32::from(was.is_some());
+        let mut symbol_remaps = words(&[i32::from(was.is_some())]);
+        symbol_remaps.extend(remaps.flatten());
         let symbols = self.symbols.len();
         let flows: Vec<i32> = self
             .sequences
@@ -1126,6 +1166,13 @@ impl Writer {
             .zip(1_u32..)
             .map(|(chunk, id)| (id, words(chunk)))
             .collect();
+        let parts: Vec<(u32, Vec<u8>)> = self
+            .chunks
+            .iter()
+            .zip(&self.choices)
+            .zip(1_u32..)
+            .filter_map(|((chunk, choices), id)| Some((id, parts_of(*choices, *chunk.get(3)?)?)))
+            .collect();
         let count_ids: Vec<Vec<u8>> = (0..symbols)
             .map(|id| words(&[i32::try_from(id).unwrap_or(i32::MAX)]))
             .collect();
@@ -1154,7 +1201,7 @@ impl Writer {
             entries(&numbers),
             entries(&names),
             entries(&count_ids),
-            ids(&[]),
+            symbol_remaps,
             keyed(&kinds),
             keyed(&[]),
             keyed(&[]),
@@ -1164,12 +1211,40 @@ impl Writer {
             ids(&initialization),
             ids(&[]),
             ids(&[]),
-            keyed(&[]),
+            keyed(&parts),
             pool(&self.tags),
             pool(&self.directives),
         ];
-        file(u32::try_from(symbols).unwrap_or(u32::MAX), &sections)
+        let counted = u32::try_from(symbols).unwrap_or(u32::MAX);
+        file(generation, counted, &sections)
     }
+}
+
+/// The parts of a statement that raises `choices` choices and has `blocks` blocks, each headed by a part of its own, or `None` for one with neither.
+fn parts_of(choices: usize, blocks: i32) -> Option<Vec<u8>> {
+    if choices == 0 && blocks == 0 {
+        return None;
+    }
+    let choices = i32::try_from(choices).unwrap_or(i32::MAX);
+    let mut parts = words(&[0, 0, choices]);
+    for choice in 0..choices {
+        parts.extend(text(format!("{choice:x}").as_bytes()));
+        parts.extend(words(&[-1, -1]));
+    }
+    parts.extend(words(&[blocks]));
+    for block in 0..blocks {
+        parts.extend(text(format!("{block:x}").as_bytes()));
+        parts.extend(words(&[-1, block]));
+    }
+    Some(parts)
+}
+
+/// The two words that stand for `code` as the fingerprint of a statement and as the layout of its code, which a compiler takes from the statement's source: the same for the same code, and others for other code.
+fn print_of(code: &[Code]) -> [i32; 2] {
+    let mut hasher = DefaultHasher::new();
+    format!("{code:?}").hash(&mut hasher);
+    let [a, b, c, d, e, f, g, h] = hasher.finish().to_le_bytes();
+    [[a, b, c, d], [e, f, g, h]].map(i32::from_le_bytes)
 }
 
 /// The name a program calls `operator` by.
@@ -1292,12 +1367,12 @@ fn ids(ids: &[i32]) -> Vec<u8> {
     bytes
 }
 
-/// A file of `sections`, in the order of the directory, for a first root whose tables count `counted` symbols.
-fn file(counted: u32, sections: &[Vec<u8>]) -> Vec<u8> {
+/// A file of `sections`, in the order of the directory, for a first root of the generation `generation` whose tables count `counted` symbols.
+fn file(generation: u32, counted: u32, sections: &[Vec<u8>]) -> Vec<u8> {
     const DIRECTORY: usize = 36;
     let mut bytes = b"SPARKPGM".to_vec();
     bytes.extend(VERSION.to_le_bytes());
-    bytes.extend(0_u32.to_le_bytes());
+    bytes.extend(generation.to_le_bytes());
     bytes.extend(0_u32.to_le_bytes());
     bytes.extend(words(&[-1, -1]));
     bytes.extend(counted.to_le_bytes());

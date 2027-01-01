@@ -44,12 +44,12 @@ interface Pair {
 const PAIRS: Pair[] = [
   {
     kind: "style",
-    name: "chip",
+    name: "span",
     define: [
-      "define style.panel {",
+      "define style.box {",
       "  opacity = 1",
       "}",
-      "define style.chip as panel {",
+      "define style.span as box {",
       '  text_color = "white"',
       '  corner = "8px"',
       "  text_weight = 400",
@@ -61,8 +61,8 @@ const PAIRS: Pair[] = [
     ],
     lowered: {
       $type: "style",
-      $name: "chip",
-      $extends: "panel",
+      $name: "span",
+      $extends: "box",
       text_color: "white",
       corner: "8px",
       text_weight: "400",
@@ -146,7 +146,7 @@ describe("define KIND.NAME { … } declares each of the config kinds", () => {
       expect(define.program.context?.[pair.kind]?.[pair.name]).toMatchObject(pair.lowered);
       if (pair.kind === "style") {
         expect(define.program.styles?.[pair.name]).toMatchObject(pair.lowered);
-        expect(define.program.styles?.["panel"]).toEqual({ $type: "style", $name: "panel", opacity: "1" });
+        expect(define.program.styles?.["box"]).toEqual({ $type: "style", $name: "box", opacity: "1" });
       }
     });
   }
@@ -264,7 +264,7 @@ describe("semantic tokens in define bodies", () => {
   });
 
   it("an edit that turns a define into other code leaves its old tokens behind, as a fresh read does", () => {
-    const before = 'store color = 1\ndefine style.chip {\n  color = "white"\n}\n';
+    const before = 'store color = 1\ndefine style.span {\n  color = "white"\n}\n';
     const after = 'store color = 1\nfunction run()     \n  color = "white"\nend\n';
     const registry = new SparkdownDocumentRegistry(["semantics"]);
     const uri = "file:///semantics.sd";
@@ -316,12 +316,12 @@ describe("the editor's readers of a define of the six kinds", () => {
   it("references name the kind's declarations, the `as` parent and the fields", () => {
     const pick = (source: string) =>
       referencesOf(source)
-        .filter((r) => ["panel", "chip", "text_color"].includes(r.text))
+        .filter((r) => ["box", "span", "text_color"].includes(r.text))
         .map(({ text, kind, symbolIds }) => ({ text, kind, symbolIds }));
-    const define = pick('define style.panel { opacity = 1 }\ndefine style.chip as panel { text_color = "white" }\n');
-    expect(define).toContainEqual({ text: "panel", kind: "read", symbolIds: ["style.panel"] });
-    expect(define).toContainEqual({ text: "chip", kind: "write", symbolIds: ["style.chip"] });
-    expect(define).toContainEqual({ text: "text_color", kind: "write", symbolIds: ["style.chip.text_color"] });
+    const define = pick('define style.box { opacity = 1 }\ndefine style.span as box { text_color = "white" }\n');
+    expect(define).toContainEqual({ text: "box", kind: "read", symbolIds: ["style.box"] });
+    expect(define).toContainEqual({ text: "span", kind: "write", symbolIds: ["style.span"] });
+    expect(define).toContainEqual({ text: "text_color", kind: "write", symbolIds: ["style.span.text_color"] });
   });
 
   it("selector warnings in a parenthesised key name the at-rule list and the misplaced `@showing`", () => {
@@ -369,7 +369,7 @@ describe("the editor's readers of a define of the six kinds", () => {
 
   it("an edit far into a long define's body keeps the define's name in its fields' references, as a fresh read does", () => {
     const padding = Array.from({ length: 40 }, (_, i) => `  __pad_${i} = "${i}"`).join("\n");
-    const before = `define style.panel {\n  opacity = "1"\n}\n\noverride style.card {\n${padding}\n  text_color = "white"\n}\n`;
+    const before = `define style.box {\n  opacity = "1"\n}\n\noverride style.card {\n${padding}\n  text_color = "white"\n}\n`;
     const after = before.replace('text_color = "white"', 'text_align = "center"');
     const registry = new SparkdownDocumentRegistry(["references"]);
     registry.set({ textDocument: { uri: MAIN_URI, text: before, version: 1, languageId: "sparkdown" } });

@@ -56,6 +56,7 @@ export interface CastMarks {
   written: boolean;
   unmarked: boolean;
   live: readonly ClearPlace[];
+  drawn: readonly ClearPlace[];
 }
 
 export const refillCast = (entry: CastEntry, written: string): void => {
@@ -353,7 +354,7 @@ export class LiveClears {
     }
     const before = entry.places?.[written] ?? [];
     const gone = [...new Set([...before, ...marks.live.flatMap((place) => this.onKeys(place))])];
-    if (!marks.unmarked && marks.live.every((place) => this.allGone(place, gone))) {
+    if (!marks.unmarked && marks.drawn.every((place) => this.allGone(place, gone))) {
       refillCast(entry, written);
       return "all";
     }

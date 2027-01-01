@@ -3,10 +3,12 @@ import { isBlankOrComment } from "../../syntax/codeComments";
 import { findChildByName, nodeAfter, nodeAt } from "../../syntax/cstTraversal";
 import { unclosedIslandEnd } from "../../syntax/storyBlocks";
 import { VARIABLE_DEFINITION_NAMES } from "../../syntax/declarations";
+import type { Reported } from "../../types/diagnosticTypes";
 import { inLuauFunction, luauReadingReportsAllAt, SPARKDOWN_EXPRESSIONS, SPARKDOWN_ONLY, storyStoreOf } from "./LuauUnitNodes";
 import { LuauDocumentCache } from "./luauDocumentCache";
 import { storyRunOnStart } from "./luauStatementError";
 import { luauPositionOffset, readLuauBlock, readLuauStatementCandidate, type LuauSyntaxError } from "./readLuauAst";
+import { syntaxErrorReport } from "./syntaxErrorReport";
 import { syntaxErrorEnd } from "./syntaxErrorRange";
 
 type ReadText = (from: number, to: number) => string;
@@ -17,7 +19,7 @@ export interface TextSpan {
 }
 
 export interface DeclarationSyntaxError extends TextSpan {
-  message: string;
+  report: Reported;
   ofString: boolean;
   about: TextSpan[];
   sameFault: TextSpan[];
@@ -151,7 +153,7 @@ export function storyDeclarationErrors(
       const blank = /^[^\S\n]*/.exec(documentText.slice(from))![0].length;
       sameFault.push({ from: luauPositionOffset(error.awaiting.begin, documentText, docCache), to: Math.max(span.to, from + blank) });
     }
-    return { ...span, message: error.message, ofString: !!error.ofString, about, sameFault };
+    return { ...span, report: syntaxErrorReport(error), ofString: !!error.ofString, about, sameFault };
   });
   return { read: readSpan(node, reading.readTo, documentText), errors };
 }

@@ -111,7 +111,7 @@ test("a closer that ends the definition on the property's line still ends it (I-
 });
 
 test.each([
-  ["a style's property", "define style.mine {", 'color: number) = "red"', "1:15-16"],
+  ["a style's property", "define style.box {", 'color: number) = "red"', "1:15-16"],
   ["a style's property in an `override`", "override style {", 'color: number) = "red"', "1:15-16"],
   ["a block of an animation", "define animation.mine {", "timing: number) = 1", "1:16-17"],
 ])("a stray closer before the `=` of %s is the one report (I-411)", async (_name, header, line, at) => {

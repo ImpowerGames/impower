@@ -53,36 +53,36 @@ replace layout stage {
   other
 }
 
-define style.guest {
-  position = "absolute"
-  left = 0
-  top = 0
-  width = "100px"
-  height = "100px"
-  background_color = "#ffffff"
-  opacity = 1
-}
-
-define style.bar {
-  position = "absolute"
-  left = "30px"
-  top = 0
-  width = "${FULL}px"
-  height = "100px"
-  background_color = "#204060"
-  pointer_events = "auto"
-  ${hovered.bar ?? ""}
-}
-
-define style.other {
-  position = "absolute"
-  left = "200px"
-  top = 0
-  width = "100px"
-  height = "100px"
-  background_color = "#204060"
-  pointer_events = "auto"
-  ${hovered.other ?? ""}
+override style.stage {
+  (>> guest) {
+    position = "absolute"
+    left = 0
+    top = 0
+    width = "100px"
+    height = "100px"
+    background_color = "#ffffff"
+    opacity = 1
+  }
+  (>> bar) {
+    position = "absolute"
+    left = "30px"
+    top = 0
+    width = "${FULL}px"
+    height = "100px"
+    background_color = "#204060"
+    pointer_events = "auto"
+    ${hovered.bar ?? ""}
+  }
+  (>> other) {
+    position = "absolute"
+    left = "200px"
+    top = 0
+    width = "100px"
+    height = "100px"
+    background_color = "#204060"
+    pointer_events = "auto"
+    ${hovered.other ?? ""}
+  }
 }
 
 define animation.narrow {

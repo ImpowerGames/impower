@@ -2,6 +2,7 @@ import type { IMessage } from "@impower/jsonrpc/src/common/types/IMessage";
 import type { NotificationMessage } from "@impower/jsonrpc/src/common/types/NotificationMessage";
 import type { RequestMessage } from "@impower/jsonrpc/src/common/types/RequestMessage";
 import type { ResponseError } from "@impower/jsonrpc/src/common/types/ResponseError";
+import type { HeldState } from "../saves/checkpointBody";
 import type { GameContext } from "../types/GameContext";
 import type { RecursiveReadonly } from "../types/RecursiveReadonly";
 import { Clock } from "./Clock";
@@ -34,6 +35,10 @@ export abstract class Module<
 
   public get state() {
     return this._state as RecursiveReadonly<S>;
+  }
+
+  heldState(): HeldState {
+    return { state: this.state, parts: [] };
   }
 
   protected _triggerReady: Map<number, boolean | ((time?: number) => void)> =

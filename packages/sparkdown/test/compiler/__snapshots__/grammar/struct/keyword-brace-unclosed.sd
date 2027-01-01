@@ -1,7 +1,7 @@
-define style.broken {
+define style.box {
   text_color = "white"
 
-define style.after {
+define style.span {
   corner = "8px"
 }
 store trust: number = 5

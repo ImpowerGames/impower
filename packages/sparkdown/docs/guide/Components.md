@@ -180,6 +180,32 @@ in the `panel` above. It carries the component's name as a class, so
 `style.panel` styles every panel and the body doesn't repeat the name. The name
 doesn't change which lines the element takes.
 
+The elements inside the body are parts of the component. Style each by a rule in
+the component's style:
+
+```sparkdown
+component stat(label, value) {
+  row #child_gap=8 {
+    text.stat_label "{label}"
+    text.stat_value "{value}"
+  }
+}
+
+define style.stat {
+  padding = "4px 8px" -- the row
+  (>> stat_label) { text_color = "neutral60" }
+  (>> stat_value) { text_weight = "bold" }
+}
+
+layout sheet {
+  stat("Courage", 7)
+  stat("Luck", 3)
+}
+```
+
+A `define style.stat_label { … }` of its own would style nothing, and the editor
+warns there and shows the rule to write.
+
 Classes, `#props` and `@events` written where you use a component go to its
 outer element, so you can place, size or restyle one use without adding a
 parameter for it:

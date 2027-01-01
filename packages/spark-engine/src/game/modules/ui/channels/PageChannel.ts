@@ -144,12 +144,13 @@ export class PageChannel {
     if (!option) {
       return;
     }
-    page.entries[at] = {
-      ...page.entries[at],
+    const { options: _options, ...asked } = page.entries[at]!;
+    const chosen: PageEntry = {
+      ...asked,
       kind: "chosen",
       text: option.map(({ after, over, wordsAfter, afterWait, start_after, ...event }) => event),
     };
-    delete page.entries[at]!.options;
+    page.entries = page.entries.with(at, chosen);
     this.show(true);
   }
 

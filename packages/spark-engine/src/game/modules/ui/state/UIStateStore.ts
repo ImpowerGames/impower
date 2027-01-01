@@ -1,3 +1,4 @@
+import type { HeldPart, HeldState } from "../../../core/saves/checkpointBody";
 import type { StartingDisplayMode } from "../../../core/types/StartingDisplayMode";
 import { ownEntry, setOwnEntry } from "../../../core/utils/ownEntry";
 import type { CastState } from "../types/CastState";
@@ -210,6 +211,31 @@ export class UIStateStore {
     const styleImage = { ...records };
     this.putBack(styleImage);
     return { ...this.state, styleImage };
+  }
+
+  held(): HeldState {
+    const state = { ...this.saved() };
+    const parts: HeldPart[] = [];
+    if (state.page) {
+      parts.push({ path: ["page", "entries"], items: state.page.entries });
+      state.page = { ...state.page, entries: [] };
+    }
+    if (state.streams) {
+      const streams = { ...state.streams };
+      for (const [key, stream] of Object.entries(streams)) {
+        const rest = { ...stream, entries: [] };
+        parts.push({ path: ["streams", key, "entries"], items: stream.entries });
+        for (const field of ["styles", "attributes"] as const) {
+          if (stream[field]) {
+            parts.push({ path: ["streams", key, field], items: { ...stream[field] } });
+            rest[field] = {};
+          }
+        }
+        streams[key] = rest;
+      }
+      state.streams = streams;
+    }
+    return { state, parts };
   }
 
   saveTargetState(

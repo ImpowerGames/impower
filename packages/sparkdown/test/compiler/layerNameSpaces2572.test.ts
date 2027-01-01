@@ -9,6 +9,8 @@ import { resolveImageLayers } from "../../src/compiler/syntax/imageResolution";
 import { resolveImageReference } from "../../src/compiler/syntax/imageResolution";
 import { sortFilteredName } from "../../src/compiler/syntax/imageResolution";
 import { SparkdownWorkspace } from "../../src/workspace/classes/SparkdownWorkspace";
+import { wordedCode } from "../../src/compiler/diagnostics/wordedDiagnostics";
+import { coded, isCoded, reportText } from "../reportText";
 
 const workspace = Object.create(SparkdownWorkspace.prototype) as SparkdownWorkspace;
 workspace.loadConfiguration({ imageFiles: "**/*.{png,webp,svg}", audioFiles: "**/*.{wav,mp3}" });
@@ -49,14 +51,14 @@ const warnings = (program: SparkProgram) =>
     .flatMap(([uri, diagnostics]) =>
       diagnostics.map((d) => ({
         file: leaf(uri),
-        message: typeof d.message === "string" ? d.message : d.message.value,
+        message: reportText(d),
       })),
     )
     .filter(({ message }) => !message.startsWith("Unused"));
 
 const parsed = (name: string) => {
   const { label, conditions, default: isDefault, diagnostics } = parseLayerName(name);
-  return { label, conditions, default: isDefault, codes: diagnostics.map((d) => d.code) };
+  return { label, conditions, default: isDefault, codes: diagnostics.map((d) => wordedCode(d)) };
 };
 
 describe("a layer name is words separated by spaces (#2572)", () => {
@@ -89,8 +91,7 @@ describe("a layer name is words separated by spaces (#2572)", () => {
     for (const space of [" ", " ", "　", "​"]) {
       const result = parseLayerName(`hair_top${space}hat.off`);
       expect(result.conditions).toEqual([]);
-      expect(result.diagnostics.map((d) => d.code)).toEqual(["invalid-layer-name"]);
-      expect(result.diagnostics[0]!.message).toContain("a space character that is not an ordinary space");
+      expect(result.diagnostics.map((d) => wordedCode(d))).toEqual(["odd-space-in-layer-name"]);
     }
   });
 
@@ -99,7 +100,7 @@ describe("a layer name is words separated by spaces (#2572)", () => {
       const result = parseLayerName(name);
       expect(result.conditions).toEqual([]);
       expect(result.default).toBe(false);
-      expect(result.diagnostics.map((d) => d.code)).toEqual(["invalid-layer-name"]);
+      expect(result.diagnostics.map((d) => wordedCode(d))).toEqual([name.includes(".") ? "invalid-layer-condition" : "invalid-layer-label"]);
     }
   });
 
@@ -145,7 +146,7 @@ describe("a layer file in a portrait folder starts with digits and a space (#257
     const files = [`${P}/mia/90 body.png`, `${P}/mia/90_body.png`, `${P}/mia/face.png`];
     const program = compile(files, scene());
     expect(Object.keys(program.context?.["image"] ?? {})).toContain("90_body");
-    const omitted = warnings(program).filter(({ message }) => message.includes("is omitted from automatic portrait"));
+    const omitted = warnings(program).filter(({ message }) => isCoded(message, "unnumbered-raster-file"));
     expect(omitted.map(({ file }) => file).sort()).toEqual(["90_body.png", "face.png"]);
     expect(omitted.find(({ file }) => file === "90_body.png")!.message).toBe(
       omitted.find(({ file }) => file === "face.png")!.message.replaceAll("face.png", "90_body.png"),
@@ -222,7 +223,7 @@ describe("a layer file beside a picture puts a space after the picture's name (#
     const spaceWarnings = (files: string[]) =>
       warnings(compile(files, scene("[[ava]]", "[[mia]]")))
         .map(({ message }) => message)
-        .filter((message) => message.includes("a space character that is not an ordinary space"));
+        .filter((message) => isCoded(message, "odd-space-in-layer-name"));
     const literal = [`${P}/ava.png`, `${P}/ava face.neutral default.png`, `${P}/mia/90 body.png`, `${P}/mia/60 face.neutral default.png`];
     const encoded = literal.map((uri) => uri.replaceAll(" ", "%20").replaceAll(" ", "%C2%A0"));
     expect(spaceWarnings(literal)).toHaveLength(2);
@@ -240,7 +241,7 @@ describe("a layer file beside a picture puts a space after the picture's name (#
     expect(imageFileNameOf(`${P}/ava 2.png`)).toEqual({ name: "ava", picture: "ava", alternate: null, layer: "", order: 2 });
     const program = compile([`${P}/ava.png`, `${P}/ava 2.png`], scene("[[ava]]"));
     expect(warnings(program).map(({ message }) => message)).toEqual([
-      'Layer file "ava 2.png" has no name after its stacking number. Name the layer, as in ava blush.png or ava face.happy.png.',
+      coded("unnamed-layer-file", { file: "ava 2.png", file_plain: "ava blush.png", file_option: "ava face.happy.png" }),
     ]);
   });
 
@@ -254,13 +255,13 @@ describe("a layer file beside a picture puts a space after the picture's name (#
   it("spells the space form in its messages", () => {
     const defaults = compile([`${P}/bo.png`, `${P}/bo face.happy default.png`, `${P}/bo face.sad default.png`], scene("[[bo]]"));
     expect(warnings(defaults).map(({ message }) => message)).toContain(
-      'Picture "bo" marks more than one default for face: bo face.happy default.png, bo face.sad default.png. Keep default on one of them.',
+      coded("conflicting-picture-defaults", { picture: "bo", group: "face", files: "bo face.happy default.png, bo face.sad default.png" }),
     );
     const mixed = compile([`${P}/bo.png`, `${P}/bo 10 hat.on.png`, `${P}/bo blush.png`], scene("[[bo]]"));
     expect(warnings(mixed).map(({ message }) => message)).toContain(
-      'Picture "bo" mixes numbered and unnumbered layers. bo blush.png has no stacking number, so it stacks below the numbered layers. Number every layer, as in bo 10 blush.png, or none.',
+      coded("unnumbered-layer", { picture: "bo", file: "bo blush.png", file_numbered: "bo 10 blush.png" }),
     );
     const omitted = compile([`${P}/mia/90 body.png`, `${P}/mia/blush.png`], scene("[[mia]]"));
-    expect(warnings(omitted).map(({ message }) => message)).toContainEqual(expect.stringContaining('Rename it to "NN blush.png"'));
+    expect(warnings(omitted).map(({ message }) => message)).toContain(coded("unnumbered-raster-file", { file: "blush.png", portrait: "mia" }));
   });
 });

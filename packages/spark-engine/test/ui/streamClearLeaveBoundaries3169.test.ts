@@ -27,7 +27,7 @@ layout phone {
   stream #advance=auto #pause=0.2s #stack=bottom #carry=${carry} #swap=wait { template #kind=dialogue { incoming } }
 }
 
-define style.bubble {
+define style.incoming {
   transition = "layout 0.38s"
   ${hide ? '(@hide) { opacity = 0, transition_duration = "0.22s" }' : ""}
 }

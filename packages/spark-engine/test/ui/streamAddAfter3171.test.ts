@@ -6,7 +6,7 @@ import { idsWithClass } from "./harness/idsWithClass";
 import { createHarness, flushMicrotasks, MAIN_URI } from "./harness/uiTestHarness";
 import { coordinator, finishThenPress, press, tick, typed } from "./harness/reactiveDrivers";
 
-const DRAFT_HIDE = "define style.draft {\n  (@hide) { opacity = 0 }\n}";
+const DRAFT_HIDE = "define style.phone {\n  (>> draft) {\n    (@hide) { opacity = 0 }\n  }\n}";
 
 const DEFS = (props: string, bubble = "", draftStyle = DRAFT_HIDE) => `define character.MIA {
   name = "MIA"
@@ -504,11 +504,13 @@ describe("a checkpoint, a step back and the preview with `#add=after` entries (I
   });
 });
 
-const MOVING = `define style.bubble {
-  transition_property = "opacity, translate, layout"
-  transition_duration = "0.38s"
-  (@initial) { opacity = 0, translate = "0 12px" }
-  (@hide) { opacity = 0, transition_duration = "0.22s" }
+const MOVING = `define style.phone {
+  (>> bubble) {
+    transition_property = "opacity, translate, layout"
+    transition_duration = "0.38s"
+    (@initial) { opacity = 0, translate = "0 12px" }
+    (@hide) { opacity = 0, transition_duration = "0.22s" }
+  }
 }
 `;
 
@@ -672,10 +674,12 @@ MIA [receive]: next >
   });
 });
 
-const MOVING_NO_LAYOUT = `define style.bubble {
-  transition_property = "opacity, translate"
-  transition_duration = "0.38s"
-  (@initial) { opacity = 0, translate = "0 12px" }
+const MOVING_NO_LAYOUT = `define style.phone {
+  (>> bubble) {
+    transition_property = "opacity, translate"
+    transition_duration = "0.38s"
+    (@initial) { opacity = 0, translate = "0 12px" }
+  }
 }
 `;
 
@@ -1655,9 +1659,11 @@ layout speech {
   content #kind=dialogue { text }
 }
 
-define style.draft {
-  (@initial) { opacity = 0 }
-  (@hide) { opacity = 0 }
+define style.phone {
+  (>> draft) {
+    (@initial) { opacity = 0 }
+    (@hide) { opacity = 0 }
+  }
 }
 ${PHONE_HIDE}
 scene start

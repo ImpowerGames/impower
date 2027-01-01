@@ -4,27 +4,27 @@ exports[`style > authored style block content payload 1`] = `
 {
   "authored": true,
   "styles": {
-    "dialogue_background": {
-      "$name": "dialogue_background",
+    "main": {
+      "$name": "main",
       "$type": "style",
-      "aspect_ratio": "1341/381",
-      "background_image": {
-        "$name": "ui_dialogue_box",
-        "$type": "image",
+      ">> dialogue_background": {
+        "aspect_ratio": "1341/381",
+        "background_image": {
+          "$name": "ui_dialogue_box",
+          "$type": "image",
+        },
+        "position": "absolute",
       },
-      "position": "absolute",
-    },
-    "said": {
-      "$name": "said",
-      "$type": "style",
-      "> text": {
-        "color": "black",
-        "font_size": "3cqh",
+      ">> said": {
+        "> text": {
+          "color": "black",
+          "font_size": "3cqh",
+        },
+        "@screen_size(sm)": {
+          "width": "100%",
+        },
+        "height": "100%",
       },
-      "@screen_size(sm)": {
-        "width": "100%",
-      },
-      "height": "100%",
     },
   },
 }
@@ -3699,27 +3699,27 @@ exports[`style > style + variables construction stream 1`] = `
       "content": {
         "authored": true,
         "styles": {
-          "dialogue_background": {
-            "$name": "dialogue_background",
+          "main": {
+            "$name": "main",
             "$type": "style",
-            "aspect_ratio": "1341/381",
-            "background_image": {
-              "$name": "ui_dialogue_box",
-              "$type": "image",
+            ">> dialogue_background": {
+              "aspect_ratio": "1341/381",
+              "background_image": {
+                "$name": "ui_dialogue_box",
+                "$type": "image",
+              },
+              "position": "absolute",
             },
-            "position": "absolute",
-          },
-          "said": {
-            "$name": "said",
-            "$type": "style",
-            "> text": {
-              "color": "black",
-              "font_size": "3cqh",
+            ">> said": {
+              "> text": {
+                "color": "black",
+                "font_size": "3cqh",
+              },
+              "@screen_size(sm)": {
+                "width": "100%",
+              },
+              "height": "100%",
             },
-            "@screen_size(sm)": {
-              "width": "100%",
-            },
-            "height": "100%",
           },
         },
       },

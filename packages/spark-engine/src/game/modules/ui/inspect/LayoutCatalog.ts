@@ -189,7 +189,7 @@ const watchedConditions = (styles: Record<string, unknown> | undefined): Watched
   const showing = new Set<string>();
   const line = new Set<string>();
   const read = (key: string, afterCombinator: boolean) => {
-    const reading = readSparkleSelector(key, afterCombinator);
+    const reading = readSparkleSelector(key, { afterCombinator });
     for (const { state, name } of reading.gameWideStates) {
       if (state === SHOWING_STATE) {
         showing.add(name);

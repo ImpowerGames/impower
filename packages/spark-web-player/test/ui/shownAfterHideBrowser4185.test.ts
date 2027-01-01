@@ -9,11 +9,13 @@ import { afterAll, beforeAll, describe, expect, test } from "vitest";
 import type { Frame, Look } from "./harness/pictureOpacityPage";
 import { VM_IN_PAGE } from "./harness/vmInPage";
 
-const slides = (target: string) => `define style.${target} {
-  opacity = 1
-  (@initial) { opacity = 0, translate = "0 60px" }
-  (@hide) { opacity = 0, translate = "0 60px" }
-  transition = "opacity 0.3s linear, translate 0.3s linear"
+const slides = (target: string) => `override style.main {
+  (>> ${target}) {
+    opacity = 1
+    (@initial) { opacity = 0, translate = "0 60px" }
+    (@hide) { opacity = 0, translate = "0 60px" }
+    transition = "opacity 0.3s linear, translate 0.3s linear"
+  }
 }`;
 
 const story = (target: string, styles: string, lines: string[]) => `override config.ui {
