@@ -253,9 +253,12 @@ export const routeDecisions = (
     const visit =
       alternatorOf && forcedArmVisit(route.decisions, index, alternatorOf);
     reported = visit?.last ?? index;
-    const clipped = structureOf
-      ? clippedLoop(route, reported, lineOf, structureOf)
+    const around = structureOf
+      ? loopAround(route.decisions[reported]!.site, lineOf, structureOf)
       : undefined;
+    const clipped = around && clippedLoop(route, reported, around, lineOf);
+    const entersForIn =
+      around?.loop.kind === "forIn" && around.isTest(decision.site);
     decisions.push(
       clipped === undefined
         ? {
@@ -264,7 +267,7 @@ export const routeDecisions = (
             override: index,
             ...(visit
               ? { forcedArm: visit.arm }
-              : { verdict: decision.value }),
+              : { verdict: entersForIn ? !decision.value : decision.value }),
           }
         : {
             kind: "clipped",
@@ -278,14 +281,19 @@ export const routeDecisions = (
   return decisions;
 };
 
-const clippedLoop = (
-  route: RoutePlan,
-  index: number,
+interface LoopAround {
+  at: { script: number; line: number };
+  loop: ScriptLoop;
+  bodies: readonly ScriptBody[];
+  isTest: (site: ProgramAddress) => boolean;
+}
+
+const loopAround = (
+  site: ProgramAddress,
   lineOf: LineOf,
   structureOf: StructureOf,
-): { passes: number; loop: { script: number; line: number } } | undefined => {
-  const forced = route.decisions[index] as ConditionOverride;
-  const at = lineOf(forced.site);
+): LoopAround | undefined => {
+  const at = lineOf(site);
   if (!at) {
     return undefined;
   }
@@ -303,23 +311,39 @@ const clippedLoop = (
   if (!loop) {
     return undefined;
   }
-  const isTest = (site: ProgramAddress) => {
-    const line = lineOf(site);
-    return line?.script === at.script && line.line === loop!.header;
+  const { header } = loop;
+  return {
+    at,
+    loop,
+    bodies: structure.bodies,
+    isTest: (tested) => {
+      const line = lineOf(tested);
+      return line?.script === at.script && line.line === header;
+    },
   };
+};
+
+const clippedLoop = (
+  route: RoutePlan,
+  index: number,
+  { at, loop, bodies, isTest }: LoopAround,
+  lineOf: LineOf,
+): { passes: number; loop: { script: number; line: number } } | undefined => {
+  const forced = route.decisions[index] as ConditionOverride;
+  const leavesOn = loop.kind === "forIn";
   const leaves =
-    (isTest(forced.site) && !forced.value) ||
-    leftLoop(route, index, at, loop, structure.bodies, lineOf);
+    (isTest(forced.site) && forced.value === leavesOn) ||
+    leftLoop(route, index, at, loop, bodies, lineOf);
   if (!leaves) {
     return undefined;
   }
-  let passes = loop.repeat ? 1 : 0;
+  let passes = loop.kind === "repeat" ? 1 : 0;
   for (let i = index - 1; i >= 0; i -= 1) {
     const earlier = route.decisions[i]!;
     if (earlier.kind !== "condition" || !isTest(earlier.site)) {
       continue;
     }
-    if (!earlier.value) {
+    if (earlier.value === leavesOn) {
       break;
     }
     passes += 1;
