@@ -96,7 +96,7 @@ const FLOW_BLOCK = /^(?:Scene|Branch)Block$/;
 
 const DELIMITER = /_(?:begin|end)(?:_c\d+)*$/;
 
-const SLASHES = /\/\//g;
+const COMMENT_TO_LINE_END = /\/\/|\/\*(?!.*\*\/)/g;
 const COMMENTS_BEFORE_TEXT = /^(?:\s*(?:\/\*.*?\*\/|--\[(=*)\[.*?\]\1\])(?=\s*\S))+/;
 const COMMENTS_AFTER_TEXT = /(?<=\S)(?:\s*\/\*(?:(?!\*\/).)*\*\/)+$/;
 const SENTENCE_END = /(?:[!?…]|(?<!\.)\.)["'”’)\]]*$/u;
@@ -203,7 +203,7 @@ function withoutCommentsAfter(text: string): string {
 function withoutComment(from: number, node: SyntaxNodeLike, read: ReadText): string {
   const text = read(from, lineEndOf(from, read));
   if (withoutClosedComments(text).trimStart().startsWith("--")) return text.trimEnd();
-  for (const { index } of text.matchAll(SLASHES)) {
+  for (const { index } of text.matchAll(COMMENT_TO_LINE_END)) {
     const holder = enclosing(treeOf(node as SyntaxNode).resolveInner(from + index, 1), (name) => HOLDS_SLASHES.test(name));
     if (!holder || read(holder.from, from + index).trim() === "") return withoutCommentsAfter(text.slice(0, index));
   }
@@ -295,20 +295,23 @@ function readValue(from: number, limit: number, read: ReadText): Value {
 const isBlank = (from: number, to: number, read: ReadText): boolean => isBlankOrComment(read(from, Math.max(from, to)));
 
 function withoutSlashComment(written: string): string {
-  for (const { 0: piece, groups, index } of written.matchAll(PIECES)) if (groups!["slashes"] && index + piece.length === written.length) return written.slice(0, index);
+  for (const { 0: piece, groups, index } of written.matchAll(PIECES)) {
+    if (piece === "/*" || (groups!["slashes"] && index + piece.length === written.length)) return written.slice(0, index);
+  }
   return written;
 }
 
 function valueLineEnd(from: number, read: ReadText): number {
   const first = lineEndOf(from, read);
-  if (!isUnbalanced(read(from, first))) return first;
+  const goesOn = (to: number): boolean => isUnbalanced(withoutSlashComment(read(from, to)));
+  if (!goesOn(first)) return first;
   let end = first;
-  for (let lines = 1; lines < MOST_VALUE_LINES && isUnbalanced(read(from, end)); lines++) {
+  for (let lines = 1; lines < MOST_VALUE_LINES && goesOn(end); lines++) {
     const next = lineEndOf(end + 1, read);
     if (next <= end) break;
     end = next;
   }
-  return isUnbalanced(read(from, end)) ? first : end;
+  return goesOn(end) ? first : end;
 }
 
 function readHeldValue(node: SyntaxNodeLike, from: number, read: ReadText): Header | null {

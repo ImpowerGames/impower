@@ -240,10 +240,15 @@ variables:
     - ^
     - '{{WS}}'
 
+  ALTERNATOR_GLUE_END:
+    - '{{SPACE_OR_LINE_END}}'
+    - '{{LINE_COMMENT_MARK}}'
+    - '{{SPARKDOWN_BLOCK_COMMENT_START}}'
+
   # lookaround: the glued alternators' `..` stands alone, between whitespace or
-  # at an edge of the line. Rivals: LeadingGlue and Glue, which also read a `..`
+  # at an edge of the line, and a comment may touch it. Rivals: LeadingGlue and Glue, which also read a `..`
   # that touches a word, and Punctuation, which reads `a..b` and `...` as text.
-  ALTERNATOR_GLUE: (?<={{ALTERNATOR_GLUE_PART}})[.][.](?={{SPACE_OR_LINE_END}})
+  ALTERNATOR_GLUE: (?<={{ALTERNATOR_GLUE_PART}})[.][.](?={{ALTERNATOR_GLUE_END}})
 
   LUAU_SEQUENTIAL_MODIFIER_KEYWORDS:
     words: [shuffle]

@@ -48,34 +48,6 @@ variables:
   # lookaround: as CHOICE_START_REGION_CHARACTER, in ChoiceOnlyText.
   CHOICE_ONLY_REGION_CHARACTER: (?!{{CHOICE_ONLY_TEXT_END}})[^\r\n]
 
-  # lookaround: CHOICE_ONLY_TAG_STRING reads the closing quote, and a backslash with the
-  # character after it. Each character stands before ChoiceOnlyText's end, which a tag never passes.
-  CHOICE_ONLY_TAG_DOUBLE_QUOTED_PART:
-    - '[\\]{{CHOICE_ONLY_REGION_CHARACTER}}'
-    - (?!["\\]){{CHOICE_ONLY_REGION_CHARACTER}}
-
-  # lookaround: as CHOICE_ONLY_TAG_DOUBLE_QUOTED_PART.
-  CHOICE_ONLY_TAG_SINGLE_QUOTED_PART:
-    - '[\\]{{CHOICE_ONLY_REGION_CHARACTER}}'
-    - (?!['\\]){{CHOICE_ONLY_REGION_CHARACTER}}
-
-  CHOICE_ONLY_TAG_STRING:
-    - '"{{CHOICE_ONLY_TAG_DOUBLE_QUOTED_PART}}*"'
-    - '''{{CHOICE_ONLY_TAG_SINGLE_QUOTED_PART}}*'''
-
-  CHOICE_ONLY_TAG_VALUE_END:
-    - '[{}"''`]'
-    - '{{STORY_COMMENT_START}}'
-
-  # lookaround: CHOICE_ONLY_TAG_STRING reads a quote, and SparkdownInlineComment a `//` outside one.
-  CHOICE_ONLY_TAG_VALUE_PART:
-    - '{{CHOICE_ONLY_TAG_STRING}}'
-    - '{{SCAN_LONG_BRACKETS}}'
-    - '{{BLOCK_COMMENT_CLOSED}}'
-    - (?!{{CHOICE_ONLY_TAG_VALUE_END}}){{CHOICE_ONLY_REGION_CHARACTER}}
-
-  CHOICE_ONLY_TAG_VALUE: '[{]{{CHOICE_ONLY_TAG_VALUE_PART}}*[}]'
-
   # lookaround: the closing backtick of a code span in a tag is read by CHOICE_ONLY_TAG_SPAN.
   CHOICE_ONLY_TAG_SPAN_CHARACTER: (?![`]){{CHOICE_ONLY_REGION_CHARACTER}}
 
@@ -86,12 +58,12 @@ variables:
     - '{{TAG_RUN_4}}{{CHOICE_ONLY_TAG_SPAN_CHARACTER}}+({{TAG_OTHER_RUN_4}}{{CHOICE_ONLY_TAG_SPAN_CHARACTER}}+)*{{TAG_RUN_4}}'
 
   # lookaround: as TAG_TEXT_UNIT, in ChoiceOnlyText, whose end a tag's text never
-  # passes outside a comment.
+  # passes outside a comment or a value in braces.
   CHOICE_ONLY_TAG_UNIT:
     - '[\\]{2}'
     - '{{TAG_ESCAPED_SLASHES}}'
     - '{{CHOICE_ONLY_TAG_SPAN}}'
-    - '{{CHOICE_ONLY_TAG_VALUE}}'
+    - '{{SCAN_INTERPOLATION}}'
     - '{{BLOCK_COMMENT_CLOSED}}'
     - (?!{{CHOICE_TAG_UNIT_END}}){{CHOICE_ONLY_REGION_CHARACTER}}
 
@@ -462,7 +434,7 @@ variables:
   # lookaround: the end of LuauSparkdownInlineGluedSequentialAlternatorBlock and
   # LuauSparkdownInlineGluedConditionalAlternatorBlock; their arms read span
   # marks and block comments, so ChoiceStartTextContent takes the block whole.
-  CHOICE_START_GLUED_ALTERNATOR: '{{INLINE_GLUED_ALTERNATOR_START}}((?!{{WS}}+{{ALTERNATOR_GLUE}}){{CHOICE_START_GLUED_ARMS_PART}})*'
+  CHOICE_START_GLUED_ALTERNATOR: '{{INLINE_GLUED_ALTERNATOR_START}}((?!{{WS}}+{{ALTERNATOR_GLUE}}){{CHOICE_START_GLUED_ARMS_PART}})*({{WS}}+{{ALTERNATOR_GLUE}})?'
 
   CHOICE_START_PAST_OPEN_BRACE_PART:
     - '{{CHOICE_START_TEXT_END}}'
@@ -487,34 +459,6 @@ variables:
     - '{{CHOICE_START_OPEN_INTERPOLATION}}'
     - '{{CHOICE_START_TEXT_FREE}}'
 
-  # lookaround: CHOICE_START_TAG_STRING reads the closing quote, and a backslash with the
-  # character after it. Each character stands before ChoiceStartText's end, which a tag never passes.
-  CHOICE_START_TAG_DOUBLE_QUOTED_PART:
-    - '[\\]{{CHOICE_START_REGION_CHARACTER}}'
-    - (?!["\\]){{CHOICE_START_REGION_CHARACTER}}
-
-  # lookaround: as CHOICE_START_TAG_DOUBLE_QUOTED_PART.
-  CHOICE_START_TAG_SINGLE_QUOTED_PART:
-    - '[\\]{{CHOICE_START_REGION_CHARACTER}}'
-    - (?!['\\]){{CHOICE_START_REGION_CHARACTER}}
-
-  CHOICE_START_TAG_STRING:
-    - '"{{CHOICE_START_TAG_DOUBLE_QUOTED_PART}}*"'
-    - '''{{CHOICE_START_TAG_SINGLE_QUOTED_PART}}*'''
-
-  CHOICE_START_TAG_VALUE_END:
-    - '[{}"''`]'
-    - '{{STORY_COMMENT_START}}'
-
-  # lookaround: CHOICE_START_TAG_STRING reads a quote, and SparkdownInlineComment a `//` outside one.
-  CHOICE_START_TAG_VALUE_PART:
-    - '{{CHOICE_START_TAG_STRING}}'
-    - '{{SCAN_LONG_BRACKETS}}'
-    - '{{BLOCK_COMMENT_CLOSED}}'
-    - (?!{{CHOICE_START_TAG_VALUE_END}}){{CHOICE_START_REGION_CHARACTER}}
-
-  CHOICE_START_TAG_VALUE: '[{]{{CHOICE_START_TAG_VALUE_PART}}*[}]'
-
   # lookaround: the closing backtick of a code span in a tag is read by CHOICE_START_TAG_SPAN.
   CHOICE_START_TAG_SPAN_CHARACTER: (?![`]){{CHOICE_START_REGION_CHARACTER}}
 
@@ -529,7 +473,7 @@ variables:
     - '[\\]{2}'
     - '{{TAG_ESCAPED_SLASHES}}'
     - '{{CHOICE_START_TAG_SPAN}}'
-    - '{{CHOICE_START_TAG_VALUE}}'
+    - '{{SCAN_INTERPOLATION}}'
     - '{{BLOCK_COMMENT_CLOSED}}'
     - (?!{{CHOICE_TAG_UNIT_END}}){{CHOICE_START_REGION_CHARACTER}}
 

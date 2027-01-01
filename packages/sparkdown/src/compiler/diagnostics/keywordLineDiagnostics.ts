@@ -3,6 +3,7 @@ import defineProperties from "../lower/define/defineProperties.diagnostics.ts";
 import expressions from "../lower/expression/lowerExpression.diagnostics.ts";
 import runs from "../lower/lowerers/lowerRun.diagnostics.ts";
 import wrappers from "../lower/weave/blockWrappers.diagnostics.ts";
+import { commentAt } from "../syntax/codeComments";
 import { flowBlocksAt } from "../syntax/cstTraversal";
 import luauSyntax from "../syntax/luauSyntax.diagnostics.ts";
 import { UNCLOSED_BLOCK_CODES } from "../syntax/storyBlocks";
@@ -13,7 +14,6 @@ import {
   SYNTAX_ERROR_CODE,
   VALIDATION_CODE,
   type KeywordLineData,
-  type Position,
   type SparkDiagnostic,
 } from "../types/diagnosticTypes";
 import type { DiagnosticDocument } from "../types/documentTypes";
@@ -61,17 +61,17 @@ export function isLineInFlow(offset: number, document: DiagnosticDocument, tree:
   return flowBlocksAt(tree, document.offsetAt({ line, character })).length > 0;
 }
 
-function firstTokenAfter(line: number, document: DiagnosticDocument): Position | undefined {
-  for (let next = line + 1; next < document.lineCount; next++) {
-    const character = document.getLineText(next).search(/\S/);
-    if (character >= 0) return { line: next, character };
-  }
-  return undefined;
-}
-
 interface Scene {
   from: number;
   to: number;
+}
+
+function gapAfter(from: number, text: string): Scene {
+  for (let at = from; ; ) {
+    while (/\s/.test(text.charAt(at))) at += 1;
+    if (!text.startsWith("//", at) && !text.startsWith("/*", at)) return { from, to: at };
+    at = commentAt(text, at)!.to;
+  }
 }
 
 const GOES_ON_FROM_ABOVE = /^Expected (?!<eof>)/;
@@ -96,17 +96,17 @@ export function oneReportPerKeywordLine(
 ): SparkDiagnostic[] {
   const lines = keywordLinesIn(diagnostics);
   if (lines.size === 0 || !document) return diagnostics;
-  const tokensAfter = new Map([...lines.keys()].flatMap((line) => firstTokenAfter(line, document) ?? []).map(({ line, character }) => [line, character]));
+  const text = document.getText();
+  const gaps = diagnostics.filter(({ code }) => KEYWORD_LINE_CODES.has(code)).map(({ range }) => gapAfter(document.offsetAt(range.end), text));
   const scenes = tree ? scenesWithOpenedBlock(diagnostics, document, tree) : [];
   return diagnostics.filter((diagnostic) => {
     const { code, severity, range } = diagnostic;
-    const { line, character } = range.start;
     if (KEYWORD_LINE_CODES.has(code)) return true;
-    if (lines.has(line)) return !isOnKeywordLine(diagnostic, lines);
+    if (lines.has(range.start.line)) return !isOnKeywordLine(diagnostic, lines);
     if (severity !== DiagnosticSeverity.Error) return true;
-    if (tokensAfter.get(line) === character && goesOnFromAbove(diagnostic)) return false;
-    if (!UNCLOSED_CODES.has(code)) return true;
     const at = document.offsetAt(range.start);
+    if (goesOnFromAbove(diagnostic) && gaps.some(({ from, to }) => at >= from && at <= to)) return false;
+    if (!UNCLOSED_CODES.has(code)) return true;
     return !scenes.some(({ from, to }) => at >= from && at < to);
   });
 }

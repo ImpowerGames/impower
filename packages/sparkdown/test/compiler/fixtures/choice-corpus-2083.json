@@ -17983,12 +17983,9 @@
    ],
    "rt": [],
    "diags": [
-    "1@4:35-4:37 {\"kind\":\"markdown\",\"value\":\"Malformed interpolated string; did you forget to add a `}`?\"}",
-    "1@4:36-4:37 {\"kind\":\"markdown\",\"value\":\"Malformed string; did you forget to finish it?\"}",
-    "1@4:39-4:53 text-after-divert-arrow {\"text\":\"\\\"} away* {`a`}\"}",
     "2@4:12-4:13 unresolved-variable {\"name\":\"b\"}"
    ],
-   "scopes": "56deae3c"
+   "scopes": "ce9577e9"
   },
   {
    "id": "plain-styled-44",
@@ -20879,19 +20876,17 @@
    "source": "store t = {\"a\", \"b\"}\nstore x = true\nscene start\n  choose\n    if x then\n      + (lbl) {'q'} [ # tag {x} *far {t[1]} away*  \n        Body.\n        done\n    end\n  end\nend\nscene next\n  Next.\n  done\nend\n",
    "first": "",
    "choices": [
-    "q"
+    "q ["
    ],
    "runs": [
     {
-     "out": "q } away*\nBody.\n",
+     "out": "q [\nBody.\n",
      "errs": []
     }
    ],
    "rt": [],
-   "diags": [
-    "1@5:37-5:41 {\"kind\":\"markdown\",\"value\":\"Malformed interpolated string; did you forget to add a `}`?\"}"
-   ],
-   "scopes": "ce6af59a"
+   "diags": [],
+   "scopes": "178bfc8d"
   },
   {
    "id": "plain-styled-225",
@@ -21606,12 +21601,8 @@
     }
    ],
    "rt": [],
-   "diags": [
-    "1@5:44-5:46 {\"kind\":\"markdown\",\"value\":\"Malformed interpolated string; did you forget to add a `}`?\"}",
-    "1@5:45-5:46 {\"kind\":\"markdown\",\"value\":\"Malformed string; did you forget to finish it?\"}",
-    "1@5:48-5:61 text-after-divert-arrow {\"text\":\"\\\"} away* {x}*\"}"
-   ],
-   "scopes": "fea25ac1"
+   "diags": [],
+   "scopes": "c734e798"
   },
   {
    "id": "plain-styled-318",

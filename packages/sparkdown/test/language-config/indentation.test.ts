@@ -156,7 +156,7 @@ describe.each([
 interface LanguageConfig {
   autoClosingPairs: { open: string; close: string }[];
   surroundingPairs: string[][];
-  indentationRules: { increaseIndentPattern: string };
+  indentationRules: { increaseIndentPattern: string; indentNextLinePattern?: string };
   onEnterRules: {
     beforeText: string;
     afterText?: string;

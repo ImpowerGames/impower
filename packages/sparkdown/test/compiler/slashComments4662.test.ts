@@ -218,6 +218,25 @@ describe("a comment in an alternator's arm", () => {
   });
 });
 
+describe("a comment inside or beside an arm's styled text", () => {
+  test.each([
+    ["A .. queue | *red /* note */ one* | blue .. door.", "A red one door."],
+    ["A .. queue | _red *two /* a | b */ one*_ | blue .. door.", "A red two one door."],
+    ["A .. queue | red | blue ../* note */ door.", "A red door."],
+    ["A .. queue | red | blue ..//note", "A red"],
+  ])("`%s` shows `%s`", (line, shown) => {
+    expect(play(scene(line)).shown).toEqual([shown]);
+  });
+
+  test("a block alternator's arm leaves the comment out", () => {
+    expect(play(scene("queue", "  | *Red /* note */ one*. // note", "  | Blue.", "end")).shown).toEqual(["Red one."]);
+  });
+
+  test.each(["../* note */ now", ".. /* note */ now"])("an option's alternator ends at its `%s`", (close) => {
+    expect(play(scene("choose", `  * Take .. cycle |a|b ${close}`, "    Gone.", "end")).choices).toEqual(["Take a now"]);
+  });
+});
+
 describe("a comment after a tag", () => {
   test.each([
     ["Hello. # pause // note", ["pause"]],
@@ -251,6 +270,10 @@ describe("a comment after a tag", () => {
     ["Go # see {[=[a // ]] /* b]=]} // note", "Go"],
     ["Go [only # see {[[http://example.com]]}] gone", "Go only"],
     ["Go # see ``a`b // c`` // note", "Go"],
+    [`Go # see { "a // b" .. tostring({ x = 1 }) } // note`, "Go"],
+    [`Go [only # see { "a // b" .. tostring({ x = 1 }) }] gone`, "Go only"],
+    [`Go # see { "a" .. { "b // c" }[1] } // note`, "Go"],
+    ["Go [only # see { `a]b // c` }] gone", "Go only"],
     ["Go [only # see ``a`b // c``] gone", "Go only"],
   ])("an option's tag reads a value in braces whole: `%s`", (option, label) => {
     expect(play(scene("choose", `  * ${option}`, "    Gone.", "end")).choices).toEqual([label]);
@@ -390,6 +413,18 @@ describe("a layout attribute's value", () => {
       return JSON.stringify(binding, (key, value) => (/range|span|location|from|to$/i.test(key) ? undefined : value));
     };
     expect(valueWith("")).toBe(valueWith(" "));
+  });
+
+  test.each(["row { box {}}", 'row { text "a" }'])("nothing joins `%s` past a comment over lines", (row) => {
+    for (const gap of ["", " "]) {
+      const { diagnostics } = compile(`layout hud {\n  ${row}${gap}/* note\n  */ #color=red\n}\n${scene("Hi.")}`);
+      expect(diagnostics, gap).toContainEqual(expect.stringContaining("invalid-syntax"));
+    }
+  });
+
+  test.each(["//note", "/* note */ #gap=2"])("an event's handler ends at `%s`", (comment) => {
+    const { program } = play(`store a = { b = nil }\nlayout hud {\n  row @click=a.b${comment}\n}\n${scene("Hi.")}`);
+    expect((program as any).sparkle.layouts.hud.children[0].events[0].handler.binding.source).toBe("a.b");
   });
 
   test.each([

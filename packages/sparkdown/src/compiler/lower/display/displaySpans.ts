@@ -39,6 +39,8 @@ const SPAN_NODES: ReadonlySet<string> = nodeNameSet(
   ) as SparkdownNodeName[],
 );
 
+const STORY_COMMENTS: ReadonlySet<string> = nodeNameSet(["SparkdownBlockComment", "SparkdownInlineComment"]);
+
 const RAW_SPANS: ReadonlySet<string> = nodeNameSet([
   "Raw",
   "ChoiceStartRaw",
@@ -254,6 +256,10 @@ export function collectStoryParts(
   const visit = (node: SyntaxNode, depth: number): void => {
     if (node.to <= from || node.from >= to) return;
     if (node !== root && isOpaque(node)) return;
+    if (STORY_COMMENTS.has(node.name)) {
+      hide(node.from, node.to);
+      return;
+    }
     if (node.name === "TextDirective" && node.from >= from && node.to <= to) {
       const resolved = textDirectivePart(node, ctx);
       if (resolved.hide) {
