@@ -300,16 +300,17 @@ end
 describe("a cast's entries arrive and leave (#2746)", () => {
   const SOURCE = `${CHARACTERS}
 ${castLayout("portrait #clear")}
-define style.actor {
-  transition_property = "translate"
-  transition_duration = "0.18s"
-  (@initial) { translate = "64px 0" }
-}
-
-define style.portrait {
-  transition = "opacity 0.26s"
-  (@initial) { opacity = 0 }
-  (@hide) { opacity = 0 }
+override style.stage {
+  (>> actor) {
+    transition_property = "translate"
+    transition_duration = "0.18s"
+    (@initial) { translate = "64px 0" }
+  }
+  (>> portrait) {
+    transition = "opacity 0.26s"
+    (@initial) { opacity = 0 }
+    (@hide) { opacity = 0 }
+  }
 }
 
 scene start

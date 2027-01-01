@@ -118,7 +118,7 @@ describe.each([false, true])("what the program publishes of a held definition, w
       "define image.sky {",
       '  src = "https://example.com/a.svg"',
       "}",
-      "define style.panel {",
+      "define style.box {",
       "  opacity = 1",
       "  background_image = image.sky",
       "  (@screen_size(sm)) {",
@@ -126,11 +126,11 @@ describe.each([false, true])("what the program publishes of a held definition, w
       "  }",
       "}",
     );
-    expect(program.context!["style"]!["panel"]).toMatchObject({
+    expect(program.context!["style"]!["box"]).toMatchObject({
       background_image: named("image", "sky"),
       "@screen_size(sm)": { background_image: named("image", "sky") },
     });
-    expect(startingContext(program.chunks!)["style"]?.["panel"]).toBeUndefined();
+    expect(startingContext(program.chunks!)["style"]?.["box"]).toBeUndefined();
   });
 
   test("is no member of the kind that holds it", () => {

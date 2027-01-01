@@ -7,6 +7,7 @@ import { checkingUnits, documentPosition, type LuauUnit } from "./LuauDocumentCh
 import { LuauDocumentCache } from "./luauDocumentCache";
 import { luauOffsetPosition, luauPositionOffset, type LuauSyntaxError } from "./readLuauAst";
 import { isCheckedLuau, luauReadingReportsAllAt, storyStoreOf } from "./LuauUnitNodes";
+import { syntaxErrorReport } from "./syntaxErrorReport";
 import { syntaxErrorEnd } from "./syntaxErrorRange";
 import { inDocumentLines, reportsAt } from "./unitDiagnostics";
 
@@ -15,6 +16,10 @@ export type { LuauSyntaxDiagnostic };
 const SPARKDOWN_SYNTAX = new Set(["LuauLabel", "LuauGotoStatement"]);
 
 const MISSING_BLOCK_CLOSER = /^Expected '(?:end|until)' \(to close '(?:then|do|repeat|function|else|elseif)' at [^)]*\), got /;
+
+const isHiddenBlockCloser = ({ malformed, atAlternator, message }: LuauSyntaxError) => !malformed && !atAlternator && MISSING_BLOCK_CLOSER.test(message);
+
+const isReportedAnywhere = ({ atAlternator, malformed, unread, ofString }: LuauSyntaxError) => !!(atAlternator || malformed || unread || ofString);
 
 function inReportOrder(unit: LuauUnit) {
   return unit.errors
@@ -80,7 +85,7 @@ export function luauSyntaxDiagnostics(
       : { start: documentPosition(unit, location.begin), written: documentPosition(unit, location.end) };
   const isStoreIndependent = (error: LuauSyntaxError) => !!(error.missingDo || error.missingAttributedFunction);
   const reported = new Set<string>();
-  const report = (unit: LuauUnit, pureLuau: boolean) => {
+  const readErrors = (unit: LuauUnit, pureLuau: boolean) => {
     for (const syntaxError of inReportOrder(unit)) {
       if (syntaxError.sparkdown) continue;
       const message = syntaxError.message;
@@ -94,24 +99,24 @@ export function luauSyntaxDiagnostics(
       if (stoppedAt && (pureLuau || topLevelAt(start) === topLevelAt(documentPosition(unit, stoppedAt.begin)))) continue;
       if (!inPureLuau) {
         if (!storeIndependent && inStoryStore(start)) continue;
-        if (!syntaxError.malformed && MISSING_BLOCK_CLOSER.test(message)) continue;
-        const owned = storeIndependent || syntaxError.malformed || syntaxError.unread || syntaxError.ofString || inBacktickString(start);
+        if (isHiddenBlockCloser(syntaxError)) continue;
+        const owned = storeIndependent || isReportedAnywhere(syntaxError) || inBacktickString(start);
         if (!owned && !isCheckedLuau(tree.resolveInner(offsetOf(start), 1), read)) continue;
       }
       const key = `${start.line}:${start.character}-${end.line}:${end.character} ${message}`;
       if (reported.has(key)) continue;
       reported.add(key);
-      diagnostics.push({ start, end, message: inDocumentLines(unit, message), ...(syntaxError.ofString ? { ofString: true as const } : {}) });
+      diagnostics.push({ start, end, report: inDocumentLines(unit, syntaxErrorReport(syntaxError)), ...(syntaxError.ofString ? { ofString: true as const } : {}) });
     }
   };
 
   const units = checkingUnits(uri, text, tree, docCache);
   if ("file" in units) {
-    report(units.file, true);
+    readErrors(units.file, true);
     return diagnostics;
   }
-  report(units.prelude, false);
-  for (const flow of units.flows) report(flow, false);
-  for (const definition of units.definitions) report(definition, true);
+  readErrors(units.prelude, false);
+  for (const flow of units.flows) readErrors(flow, false);
+  for (const definition of units.definitions) readErrors(definition, true);
   return diagnostics;
 }

@@ -140,6 +140,7 @@ export function lowerLuauGenericForLoop(
     "==",
   );
   breakBranch.isElse = false;
+  breakBranch.isInline = ctx.inInlineOption === true;
 
   const ctrlUpdate = new VariableAssignment({
     variableIdentifier: new Identifier(ctrlName),

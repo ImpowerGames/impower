@@ -7,7 +7,7 @@ import { constantNumber } from "../../lower/define/configDefineEval";
 import { defineReader } from "../../lower/define/defineReader";
 import { unreadDefineLines } from "../../lower/define/unreadDefineLines";
 import { isBlankOrComment } from "../../syntax/codeComments";
-import { isLuauFile, sharedSparkdownParser } from "../../syntax/parser";
+import { sharedSparkdownParser } from "../../syntax/parser";
 import { RESERVED } from "../../syntax/ruleNames";
 import { LuauDocumentCache } from "../../typecheck/bridge/luauDocumentCache";
 import { luauOffsetPosition, luauPositionOffset, readLuauExpression, readLuauTrivia } from "../../typecheck/bridge/readLuauAst";
@@ -223,7 +223,7 @@ export function newPropertyKeyAt(tree: Tree, offset: number, text: string): NewP
 }
 
 function assignsGlobal({ uri, tree, read, cache, text }: Required<ProgramScript> & { text: string }, name: string): boolean {
-  const mayAssign = new RegExp(`(?:store|function)\\s+${name}|${name}\\s*(?:[-=,(:+*/%^]|\\.\\.)`, "u").test(text);
+  const mayAssign = new RegExp(`(?:store|function)\\s+${name}|${name}\\s*(?:[-=,(:+*/\\\\%^]|\\.\\.)`, "u").test(text);
   return mayAssign && scriptLints(uri, { read }, tree, defineReader, undefined, cache).names.globals.some((global) => global.name === name);
 }
 
@@ -250,7 +250,7 @@ export function kindSetByNew(
   };
   const { tree, text, cache } = script;
   const { line, column } = luauOffsetPosition(newFrom, text, cache);
-  const definitionReads = readDefinitionReads(tree, text, isLuauFile(uri), isType, unreadDefineLines, cache);
+  const definitionReads = readDefinitionReads(tree, text, uri, isType, unreadDefineLines, cache);
   return kindGivenProperties(
     { uri, version: 0, text, tree, mode: "nonstrict", cache, definitionReads },
     { view, isType },

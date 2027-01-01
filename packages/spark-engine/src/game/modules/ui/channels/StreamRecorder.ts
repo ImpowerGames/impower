@@ -632,15 +632,17 @@ export class StreamRecorder {
             .filter((id) => ownEntry(stream[field]?.[id], target));
       for (const id of ids) {
         const map = (stream[field] ??= {});
-        const entries = (map[id] ??= {});
-        if (!values) {
+        const entries: Record<string, Readonly<Record<string, string>>> = { ...map[id] };
+        if (values) {
+          const state = { ...ownEntry(entries, target) };
+          for (const [k, v] of Object.entries(values)) {
+            setOwnEntry(state, k, v ?? "");
+          }
+          setOwnEntry(entries, target, state);
+        } else {
           delete entries[target];
-          continue;
         }
-        const state = ownEntry(entries, target) ?? setOwnEntry(entries, target, {});
-        for (const [k, v] of Object.entries(values)) {
-          setOwnEntry(state, k, v ?? "");
-        }
+        map[id] = entries;
       }
     }
   }

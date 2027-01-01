@@ -500,10 +500,10 @@ describe("a type the checker cannot finish (I-412)", { timeout: LIMIT }, () => {
     const deep = "{ a: ".repeat(150) + "number" + " }".repeat(150);
     const text = STRICT + ITEM + lines("define item.deep {", `  sharpness: ${deep} = 1`, "}", "define item.wrong {", '  sharpness = "x"', "}") + inFunction("local text: string = 5", "print(text)") + SCENE;
     const found = await reports(text);
-    expect(found).toContainEqual(expect.stringContaining("define item.deep {: The types in this definition could not be checked, because the type checker failed"));
+    expect(found).toContainEqual(expect.stringContaining("define item.deep {: unchecked-definition "));
     expect(found).toContain(wrong('"x"', "number", "string"));
     expect(found).toContain(wrong("5", "string", "number"));
-    expect(found.filter((report) => report.includes("could not be checked"))).toHaveLength(1);
+    expect(found.filter((report) => report.includes(": unchecked-"))).toHaveLength(1);
   });
 });
 

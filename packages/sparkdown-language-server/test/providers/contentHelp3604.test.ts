@@ -75,7 +75,7 @@ describe("completion for `content` and `#kind` (I-3604)", { timeout: 60_000 }, (
     ["on a cast's template", "layout log {\n  cast {\n    template.actor #kind=@0 { content { text } }\n  }\n}\n", []],
     ["on a component made of a content", "layout log {\n  said #kind=@0\n}\n", ["log"]],
     ["in a component", "component shown {\n  content #kind=@0\n}\n", []],
-    ["in a style's selector", "define style.log {\n  (>> content) {\n    (#kind=@0) { opacity = 1 }\n  }\n}\n", []],
+    ["in a style's selector", "define style.box {\n  (>> content) {\n    (#kind=@0) { opacity = 1 }\n  }\n}\n", []],
   ])("offers the kinds after `#kind=` %s", (_place, source, ownLayout, trigger?: string) => {
     const { labels } = completing(source, trigger ? { trigger } : {});
     expect([...labels].sort()).toEqual([...BUILT_IN, "memo", "note", ...ownLayout].sort());
@@ -112,7 +112,7 @@ describe("completion for `content` and `#kind` (I-3604)", { timeout: 60_000 }, (
   });
 
   test("offers the kinds that content takes in `@showing`, also where a component's use names one", () => {
-    const { labels } = completing("layout shelf {\n  said #kind=parcel\n}\n\ndefine style.log {\n  (@showing(@0)) { opacity = 1 }\n}\n");
+    const { labels } = completing("layout shelf {\n  said #kind=parcel\n}\n\ndefine style.box {\n  (@showing(@0)) { opacity = 1 }\n}\n");
     expect(labels).toEqual(expect.arrayContaining(["note", "memo", "parcel"]));
   });
 

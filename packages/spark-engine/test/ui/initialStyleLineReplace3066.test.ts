@@ -83,7 +83,7 @@ describe("consecutive lines in PLAY replace the line before (I-3066)", () => {
 
   test("when a style that styles no element holds an `@initial` block", async () => {
     expect(
-      await playThree("define style.nothing_here {\n  (@initial) { opacity = 0 }\n}"),
+      await playThree("override style.main {\n  (>> nothing_here) {\n    (@initial) { opacity = 0 }\n  }\n}"),
     ).toEqual(["First line.", "Second line.", "Third line."]);
   });
 

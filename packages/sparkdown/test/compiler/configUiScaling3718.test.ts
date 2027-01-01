@@ -299,7 +299,7 @@ describe("static config.ui scaling validation (#3718)", () => {
           `  screen_match_mode = "${mode}"`,
           `  match = ${match}`,
           "}",
-          "define style.custom_box {",
+          "define style.box {",
           '  font_size = "2.5cqh"',
           '  padding = "1rem"',
           "}",
@@ -359,7 +359,7 @@ describe("static config.ui scaling validation (#3718)", () => {
     for (const prefix of [
       "---\ntypecheck: strict\n---\n",
       "-- leading comment\n\n",
-      "define style.intro {\n  padding = \"1rem\"\n}\n",
+      "define style.span {\n  padding = \"1rem\"\n}\n",
     ]) {
       const source = prefix + invalidBlock;
       const warnings = diagnosticsOf(source).filter((d) => UI_SCALING_CODES.has(String(d.code)));

@@ -31,7 +31,7 @@ const SIDEKICK_REPARENTED: Edit = { uri: CHARACTERS, find: "define character.sid
 const CHAIN = '\ndefine character.sidekick as hero {\n  color = "green"\n}\n\ndefine character.intern as sidekick {\n  badge = "paper"\n}\n';
 const SIDEKICK_COLOR: Edit = { uri: CHARACTERS, find: '  color = "green"', by: '  color = "teal"' };
 const INTERN_BADGE: Edit = { uri: CHARACTERS, find: '  badge = "paper"', by: '  badge = "gold"' };
-const TYPE_READER = { [DEFINITIONS]: "\ndefine style.odd_panel as hero_calm {\n}\n" };
+const TYPE_READER = { [DEFINITIONS]: "\ndefine style.box as hero_calm {\n}\n" };
 const CHARACTER_DEFAULT = '\ndefine character.$default {\n  color = "red"\n}\n';
 const CHARACTER_DEFAULT_CHANGED: Edit = { uri: CHARACTERS, find: '  color = "red"', by: '  color = "blue"' };
 const WRAPPED = {
@@ -183,14 +183,14 @@ describe("a definition edit rebuilds only the definitions it changed (#3388)", (
     const memory = builderMemory(run.compiler);
 
     const previewed = run.preview(UNREAD_DEFINITION);
-    expect(changedDefinitions(definitions, definitionsOf(previewed))).toEqual(["style.unread_panel"]);
+    expect(changedDefinitions(definitions, definitionsOf(previewed))).toEqual(["style.span"]);
     expect(builderMemory(run.compiler)).toBe(memory);
     const story = run.apply(STORY_WORD);
     expect(story.contextRevision).toBe(first.contextRevision);
     expect(changedDefinitions(definitions, definitionsOf(story))).toEqual([]);
 
     const edited = run.apply(UNREAD_DEFINITION);
-    expect(changedDefinitions(definitions, definitionsOf(edited))).toEqual(["style.unread_panel"]);
+    expect(changedDefinitions(definitions, definitionsOf(edited))).toEqual(["style.span"]);
     for (const [type, table] of Object.entries(edited.context ?? {})) {
       if (type !== "style") expect(table, type).toBe(first.context![type]);
     }
@@ -202,7 +202,7 @@ describe("a definition edit rebuilds only the definitions it changed (#3388)", (
     run.preview(TALK_RENAMED);
     run.preview(NEW_TYPE);
     const again = run.apply(UNREAD_DEFINITION_AGAIN);
-    expect(changedDefinitions(editedDefinitions, definitionsOf(again))).toEqual(["style.unread_panel"]);
+    expect(changedDefinitions(editedDefinitions, definitionsOf(again))).toEqual(["style.span"]);
     const afterPreviews = runnerArrays(run.compiler);
     expect(afterPreviews.types).toBe(arrays.types);
     for (const [type, array] of arrays.names) expect(afterPreviews.names.get(type), type).toBe(array);

@@ -1,5 +1,5 @@
 import { LINES, SwapOrder } from "./swapOrders";
-import { fades, ids } from "./swapStage";
+import { fades, fadesIn, ids } from "./swapStage";
 
 export const RETURN_EVENTS = [
   "a line",
@@ -69,7 +69,9 @@ store shown = false
 store place = "inside"
 store items = {1, 2}
 
-${fades("said", "told", "actor", "player", "badge", "plate", "lamp", "moon", "flag", "bare", "item", "piece", "home", "settings", "tile")}
+${fadesIn("override style.main", "said", "told", "badge", "plate", "lamp", "moon", "flag", "bare", "item", "piece")}
+${fadesIn("override style.stage", "actor", "player")}
+${fades("home", "settings", "tile")}
 
 replace layout stage {
   cast {

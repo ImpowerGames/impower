@@ -15,11 +15,13 @@ const NO_CURTAIN = `replace layout curtain {
 }
 `;
 
-const STYLED = `define style.bag {
-  opacity = 1
-  (@initial) { opacity = 0 }
-  (@show) { transition_duration = "280ms" }
-  (@hide) { opacity = 0 }
+const STYLED = `define style.panel {
+  (>> bag) {
+    opacity = 1
+    (@initial) { opacity = 0 }
+    (@show) { transition_duration = "280ms" }
+    (@hide) { opacity = 0 }
+  }
 }
 `;
 
@@ -743,9 +745,11 @@ layout settings {
     }
   }
 }
-define style.panel {
-  transition_duration = "1s"
-  (@hide) { opacity = 0 }
+define style.pause {
+  (>> panel) {
+    transition_duration = "1s"
+    (@hide) { opacity = 0 }
+  }
 }
 layout menu {
   screen {

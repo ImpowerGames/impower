@@ -23,7 +23,7 @@ interface Found {
   message: string;
 }
 
-const NAME_ON_LATER_LINE = /^Expected identifier after '\.' /;
+const NAME_ON_LATER_LINE = /^member-name-on-later-line$/;
 
 function errors(program: any): Found[] {
   const found: Found[] = [];

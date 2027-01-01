@@ -29,20 +29,20 @@ replace layout dialogue {
   content #clear { text }
 }
 
-define style.plain {
-  width = "400px"
-  height = "100px"
-  image = "card"
-}
-
-define style.stated {
-  width = "400px"
-  height = "200px"
-  image = "card:header.on"
-}
-
-define style.filled {
-  background_fit = "fill"
+override style.textbox {
+  (>> plain) {
+    width = "400px"
+    height = "100px"
+    image = "card"
+  }
+  (>> stated) {
+    width = "400px"
+    height = "200px"
+    image = "card:header.on"
+  }
+  (>> filled) {
+    background_fit = "fill"
+  }
 }
 
 scene start

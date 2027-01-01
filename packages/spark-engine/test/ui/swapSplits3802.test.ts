@@ -2,7 +2,7 @@ import { describe, expect, test } from "vitest";
 import { setGlobal } from "@impower/sparkdown/test/vmReads";
 import { hasFiniteHideMotion } from "../../src/game/core/utils/presenceStyleBlocks";
 import { WriteImageMessage } from "../../src/game/modules/ui/classes/messages/WriteImageMessage";
-import { atRest, branchSource, destroyed, fades, finish, ids, letters, lineBatches, looks, marked, NO_BOX, openStage, play, settle, wire, written } from "./harness/swapStage";
+import { atRest, branchSource, destroyed, fadesIn, finish, ids, letters, lineBatches, looks, marked, NO_BOX, openStage, play, settle, wire, written } from "./harness/swapStage";
 import { createHarness, flushMicrotasks, type UIHarness } from "./harness/uiTestHarness";
 
 const caption = { text: { caption: letters("Out.") } };
@@ -40,14 +40,15 @@ describe("a leaving motion written across an element's styles (#3802)", () => {
     const h = await begin(`${NO_BOX}
 store shown = false
 
-define style.tile {
-  opacity = 1
-  transition = "opacity 0.4s"
-}
-
-define style.fading {
-  (@initial) { opacity = 0 }
-  (@hide) { opacity = 0 }
+override style.main {
+  (>> tile) {
+    opacity = 1
+    transition = "opacity 0.4s"
+  }
+  (>> fading) {
+    (@initial) { opacity = 0 }
+    (@hide) { opacity = 0 }
+  }
 }
 
 replace layout main {
@@ -90,7 +91,7 @@ describe("one request for elements of more than one waiting group (#3802)", () =
     const h = await begin(
       `${NO_BOX}
 store shown = false
-${fades("badge", "moon", "plate", "lamp")}
+${fadesIn("override style.main", "badge", "moon", "plate", "lamp")}
 
 replace layout main {
   spot #swap=wait {${ONE("plate", "badge.lit")}
@@ -127,15 +128,17 @@ replace layout main {
 </svg>`;
 
   test("a picture its style changes with the line bends once its group is in, and one outside with the line", async () => {
-    const look = (name: string) => `define style.${name} {
-  image = "ui_box:shape.round"
-  (@showing(note)) { image = "ui_box:shape.flat" }
+    const look = (name: string) => `override style.main {
+  (>> ${name}) { image = "ui_box:shape.round" }
+  (@showing(note)) {
+    (>> ${name}) { image = "ui_box:shape.flat" }
+  }
 }
 `;
     const h = createHarness(
       `${NO_BOX}
 store shown = false
-${fades("badge", "plate")}
+${fadesIn("override style.main", "badge", "plate")}
 ${look("inner")}
 ${look("outer")}
 replace layout main {
@@ -187,7 +190,7 @@ describe("one write for an element in each of two waiting groups (#3802)", () =>
   const twice = `${NO_BOX}replace layout stage {
 }
 store shown = false
-${fades("badge", "moon", "plate", "lamp")}
+${fadesIn("override style.main", "badge", "moon", "plate", "lamp")}
 
 replace layout main {
   spot #swap=wait {${ONE("plate", "badge").replace('{ text "Next" }', FILLED)}

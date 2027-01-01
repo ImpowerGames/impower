@@ -17,7 +17,7 @@ use super::frame::{Frames, MOST_FRAMES, MOST_SCOPES};
 use crate::error::{Fault, Raised};
 use crate::heap::{CellId, Digest, Digester, Marker, Trace};
 use crate::native::VmAbort;
-use crate::value::Value;
+use crate::value::{SymbolRef, Value};
 
 /// A captured variable of a thread that waits, and the variable the fork has in its place.
 #[derive(Clone, Copy, Debug)]
@@ -124,6 +124,71 @@ impl Threads {
         self.frames = self.frames.saturating_sub(thread.frames.depth());
         self.scopes = self.scopes.saturating_sub(thread.frames.scopes());
         Some(thread)
+    }
+
+    /// Gives each symbol that a variable of the threads that wait names the number that `renumber` gives for it.
+    pub(crate) fn renumber(&mut self, renumber: &mut dyn FnMut(SymbolRef) -> SymbolRef) {
+        for thread in &mut self.waiting {
+            thread.frames.renumber(renumber);
+            for link in &mut thread.links {
+                link.kept = link.kept.renumbered(renumber);
+            }
+        }
+    }
+
+    /// Gives the threads that wait the call stacks and the positions that `moved` makes of theirs, the oldest first, for as long as it makes any. `moved` is given what each captured variable of the thread holds that the fork's stands in the place of.
+    pub(crate) fn moved(
+        self,
+        mut moved: impl FnMut(Frames, &dyn Fn(CellId) -> Option<Value>) -> Option<(Frames, Position)>,
+    ) -> Self {
+        let mut threads = Self::default();
+        for thread in self.waiting {
+            let links = thread.links;
+            let kept = |cell: CellId| {
+                let mut links = links.iter();
+                let link = links.find(|link| link.original == cell);
+                link.map(|link| link.kept)
+            };
+            let Some((frames, resume)) = moved(thread.frames, &kept) else {
+                break;
+            };
+            threads.push(Waiting {
+                frames,
+                resume,
+                links,
+            });
+        }
+        threads
+    }
+
+    /// Finds the variables that forks have in the place of those of the threads that wait, among the locals of call stacks that were changed, where `running` is that of the thread that runs. The answer is each variable that its fork no longer has, with what it holds, for its cell to be given back.
+    pub(crate) fn find_links(&mut self, running: &Frames) -> Vec<(CellId, Value)> {
+        let mut forks: Vec<Vec<(usize, CellId)>> = Vec::new();
+        let waiting = self.waiting.iter().skip(1).map(|thread| &thread.frames);
+        for frames in waiting.chain([running]) {
+            forks.push(frames.captures().collect());
+        }
+        let mut dropped = Vec::new();
+        for (thread, fork) in self.waiting.iter_mut().zip(forks) {
+            thread.links.retain_mut(|link| {
+                let held = fork.iter().find(|(_, cell)| *cell == link.copy);
+                if let Some((place, _)) = held {
+                    link.place = *place;
+                } else {
+                    dropped.push((link.original, link.kept));
+                }
+                held.is_some()
+            });
+            thread.links.sort_unstable_by_key(|link| link.place);
+        }
+        dropped
+    }
+
+    /// Notes that `count` pieces were taken off the line from the place `from` on, for the functions of the threads that wait, as [`Frames::drop_output`] does.
+    pub(crate) fn drop_output(&mut self, from: usize, count: usize) {
+        for thread in &mut self.waiting {
+            thread.frames.drop_output(from, count);
+        }
     }
 
     /// The call stack of each thread that waits and the position it goes on at, the oldest first.

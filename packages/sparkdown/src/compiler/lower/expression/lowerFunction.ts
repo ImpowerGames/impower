@@ -187,7 +187,7 @@ export function reportSyntaxErrors(
     if (reported.has(key)) continue;
     reported.add(key);
     diagnostics.push({
-      report: reportUpstream(LOWERING_CODE, "error", message),
+      report: error.report ?? reportUpstream(LOWERING_CODE, "error", message),
       source,
       ...(namesLine ? { messageLinesInChunk: true as const } : {}),
     });

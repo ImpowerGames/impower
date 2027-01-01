@@ -124,10 +124,10 @@ portUpstreamFile("TypeInfer.operators.test.cpp", [
     name: "floor_division_binary_op",
     fixture: "Fixture",
     source: `
-        local a = 4 // 8
-        local b = -4 // 9
+        local a = 4 \\ 8
+        local b = -4 \\ 9
         local c = 9
-        c //= -6.5
+        c \\= -6.5
     `,
     expect: [
       { errors: 0 },
@@ -861,7 +861,7 @@ local b: number = 1 or a
     ignoreMissingAnnotations: true,
     source: `
         local function f(x, y)
-            return x // y
+            return x \\ y
         end
     `,
     expect: [{ errors: 0 }, { type: "f", equals: "<T, U>(T, U) -> idiv<T, U>" }],

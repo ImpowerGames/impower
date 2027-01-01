@@ -1,3 +1,7 @@
+import type { NotificationMessage } from "@impower/jsonrpc/src/common/types/NotificationMessage";
+import type { RequestMessage } from "@impower/jsonrpc/src/common/types/RequestMessage";
+import type { StreamMessage } from "../../../../spark-engine/src/game/core/classes/Connection";
+import { BatchElementsMessage, isPlainBatch } from "../../../../spark-engine/src/game/modules/ui/classes/messages/BatchElementsMessage";
 import type { DrawAheadPicture } from "@impower/spark-engine/src/game/modules/assets/classes/messages/DrawAheadMessage";
 import { morphPlaysKey } from "../../../../spark-engine/src/game/modules/assets/utils/morphPlaysKey";
 import type { MorphArtifact } from "../../../../sparkdown/src/morph/types";
@@ -29,6 +33,20 @@ interface DrawAheadWork {
 
 const BUSY_RETRY_MS = 100;
 
+const HALTS_DRAWING_AHEAD = new Set([
+  "ui/batch",
+  "ui/reconcile-begin",
+  "ui/reconcile-sweep",
+  "ui/create",
+  "ui/destroy",
+  "ui/move",
+  "ui/layout",
+  "ui/theme",
+  "ui/write-image",
+]);
+
+const INTERRUPTS_DRAWING_AHEAD = new Set(["ui/update", "ui/animate", "ui/presence", "ui/write-text"]);
+
 const reachKey = (target: string, background: string) => `${target}\n${background}`;
 
 const drawnKey = (picture: DrawAheadPicture) => `${reachKey(picture.target, picture.content.background)}\n${morphPlaysKey(picture.content)}\n${picture.zoom}\n${picture.scale}`;
@@ -59,12 +77,14 @@ export class DrawAhead {
   protected holds = 0;
   protected held?: DrawAheadPicture[];
   protected listedAfter = 0;
+  protected epoch?: number;
   previewing = false;
 
   constructor(protected host: DrawAheadHost) {}
 
-  receive(received: DrawAheadPicture[], previewing = false, linesShown = 0) {
+  receive(received: DrawAheadPicture[], previewing = false, linesShown = 0, epoch?: number) {
     this.halt();
+    this.epoch = epoch;
     this.listedAfter = linesShown;
     this.previewing = previewing;
     this.reaches = new Map();
@@ -91,6 +111,17 @@ export class DrawAhead {
       return;
     }
     this.start(queue);
+  }
+
+  arrives(msg: RequestMessage | NotificationMessage, received: boolean) {
+    const halts = HALTS_DRAWING_AHEAD.has(msg.method);
+    if (!halts && !INTERRUPTS_DRAWING_AHEAD.has(msg.method)) return;
+    const batch = BatchElementsMessage.type.isNotification(msg);
+    const startsLine = batch && !isPlainBatch(msg.params);
+    const { epoch } = msg as StreamMessage;
+    const sameLine = this.previewing ? epoch !== undefined && epoch === this.epoch : batch;
+    if (halts && !received && (startsLine || !sameLine)) this.halt();
+    else this.interrupt();
   }
 
   hold() {

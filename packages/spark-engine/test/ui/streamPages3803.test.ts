@@ -591,7 +591,7 @@ describe("two streams in one layout (#3803)", () => {
     }`;
 
   test("only the one with `#swap=wait` waits", async () => {
-    const h = await playUntil(phone({ beside, extra: "define style.note {\n  transition = \"opacity 0.2s\"\n  (@initial) { opacity = 0 }\n  (@hide) { opacity = 0 }\n}" }, TURN), "two");
+    const h = await playUntil(phone({ beside, extra: "define style.phone {\n  (>> note) {\n    transition = \"opacity 0.2s\"\n    (@initial) { opacity = 0 }\n    (@hide) { opacity = 0 }\n  }\n}" }, TURN), "two");
     await clickOn(h);
     const [line, page] = beatBatches(h);
     expect(playing([line], "show")).toContain(entryIds(h, "three", 0)[0]);
@@ -747,7 +747,9 @@ test("a waiting stream inside an element that waits as well turns its page and l
     }`;
   const h = await playUntil(
     phone(
-      { beside, extra: `store open = true\n\ndefine style.note {\n  transition = "opacity 0.2s"\n  (@initial) { opacity = 0 }\n  (@hide) { opacity = 0 }\n}` },
+      { beside, extra: `store open = true\n\ndefine style.phone {
+  (>> note) {\n  transition = "opacity 0.2s"\n  (@initial) { opacity = 0 }\n  (@hide) { opacity = 0 }\n}
+}` },
       "MIA [aside]: one >\nMIA [aside]: two >\n& open = false\nMIA [receive]: three >\n& open = true\nMIA [aside]: four >",
     ),
     "one",

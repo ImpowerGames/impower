@@ -3,7 +3,7 @@ import { Text } from "@codemirror/state";
 import { SparkdownDocumentRegistry } from "../../src/compiler/documents/SparkdownDocumentRegistry";
 import { lexAheadOnce } from "../../src/compiler/typecheck/bridge/luauDocumentCache";
 import { lexLuauDocumentForTesting, LuauDocumentCache, nextLuauToken, readLuauExpressionAfter } from "../../src/compiler/typecheck/bridge/readLuauAst";
-import { wordedText } from "../../src/compiler/diagnostics/wordedDiagnostics";
+import { coded, wordedReportText } from "../reportText";
 
 test.each([
   ["a comment", "local x =\n  -- note\n  --[[ a long\n  comment ]]\n  value\n", "value"],
@@ -142,7 +142,7 @@ function validations(registry: SparkdownDocumentRegistry, uri: string) {
   const found: { from: number; to: number; message: string }[] = [];
   const iter = registry.annotations(uri)!.validations.iter(0);
   while (iter.value) {
-    found.push({ from: iter.from, to: iter.to, message: wordedText(iter.value.type) ?? "" });
+    found.push({ from: iter.from, to: iter.to, message: wordedReportText(iter.value.type) });
     iter.next();
   }
   return found;
@@ -175,7 +175,7 @@ function lexedOnEdit(count: number, before = "The hero stops.", after = "The her
   }
   const dot = edited.lastIndexOf("t.") + 1;
   expect(validations(registry, uri)).toContainEqual({
-    from: dot, to: dot + 1, message: expect.stringMatching(/^Expected identifier after '\.' on the same line/),
+    from: dot, to: dot + 1, message: coded("member-name-on-later-line"),
   });
   return { count, sourceUnits: edited.length, tokens };
 }

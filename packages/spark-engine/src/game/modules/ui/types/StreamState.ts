@@ -17,8 +17,10 @@ export interface StreamRestart {
   closed?: true;
 }
 
+export type SavedEntryValues = Readonly<Record<string, Readonly<Record<string, string>>>>;
+
 export interface StreamState {
-  entries: StreamEntry[];
+  entries: readonly StreamEntry[];
   current: number;
   next?: number;
   reserved?: number;
@@ -31,8 +33,8 @@ export interface StreamState {
   joined?: StreamEntry;
   ended?: true;
   stack?: "top" | "bottom";
-  styles?: Record<number, Record<string, Record<string, string>>>;
-  attributes?: Record<number, Record<string, Record<string, string>>>;
+  styles?: Record<number, SavedEntryValues>;
+  attributes?: Record<number, SavedEntryValues>;
 }
 
 export interface StreamAheadLine {

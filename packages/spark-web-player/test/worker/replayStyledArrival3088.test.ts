@@ -3,11 +3,22 @@ import { StartGameMessage } from "@impower/spark-engine/src/game/core/classes/me
 import { afterEach, describe, expect, it } from "vitest";
 import { createPlayerHarness, MAIN_URI, settle } from "./playerHarness";
 
-const LAYOUTS = `define style.panel {
-  opacity = 1
-  (@initial) { opacity = 0 }
-  (@show) { transition_duration = "1500ms" }
-  (@hide) { opacity = 0, transition_duration = "1500ms" }
+const LAYOUTS = `define style.styled {
+  (>> panel) {
+    opacity = 1
+    (@initial) { opacity = 0 }
+    (@show) { transition_duration = "1500ms" }
+    (@hide) { opacity = 0, transition_duration = "1500ms" }
+  }
+}
+
+define style.outgoing {
+  (>> panel) {
+    opacity = 1
+    (@initial) { opacity = 0 }
+    (@show) { transition_duration = "1500ms" }
+    (@hide) { opacity = 0, transition_duration = "1500ms" }
+  }
 }
 
 layout styled {
@@ -83,9 +94,10 @@ const declarations = (text: string): Record<string, string> =>
       }),
   );
 
-const classRule = (css: string, name: string): ClassRule | null => {
-  const start = css.indexOf(`#game .${name} {`);
-  if (start < 0) {
+const classRule = (css: string, owner: string, part: string): ClassRule | null => {
+  const owned = css.indexOf(`#game .${owner} {`);
+  const start = css.indexOf(`.${part} {`, owned);
+  if (owned < 0 || start < 0) {
     return null;
   }
   const states: Record<string, Record<string, string>> = {};
@@ -125,9 +137,10 @@ const classRule = (css: string, name: string): ClassRule | null => {
 
 const authoredTransition = (element: Element, presence: string): number | null => {
   const css = [...element.ownerDocument.querySelectorAll("style")].map((style) => style.textContent ?? "").join("\n");
+  const owner = element.closest(".styled") ? "styled" : "outgoing";
   const classes = new Set([element, ...element.querySelectorAll("*")].flatMap((e) => [...e.classList]));
   for (const name of classes) {
-    const rule = classRule(css, name);
+    const rule = classRule(css, owner, name);
     const moving = rule?.states[presence];
     const duration = /^([\d.]+)(ms|s)$/.exec(moving?.["transition-duration"] ?? "");
     if (!rule || !moving || !duration) {

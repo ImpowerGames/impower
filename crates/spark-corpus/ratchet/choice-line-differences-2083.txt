@@ -8,11 +8,11 @@ a-backslash-before-a-comment-opener-in-a-suppression-before-a-b-d1a6bcd5
 a-backslash-before-a-comment-opener-in-a-suppression-escapes-it-14e7b488
 a-backslash-before-a-comment-opener-in-a-text-command-before-an-940bab5b
 a-backslash-before-a-comment-opener-in-an-audio-command-before-9bd2645a
-a-backslash-before-a-comment-opener-in-an-interpolation-left-un-37cb3fd0
-a-backslash-before-a-comment-opener-in-an-interpolation-left-un-f37eabb1
 a-backslash-before-a-comment-opener-in-choice-start-text-before-6afc992a
 a-backslash-before-a-comment-opener-in-choice-start-text-escape-45965d9e
 a-backslash-before-a-comment-opener-in-inner-text-escapes-it-so-033a8407
+a-backslash-in-an-interpolation-left-unclosed-is-code-and-escap-2e7b7d23
+a-backslash-in-an-interpolation-left-unclosed-is-code-and-escap-9b7acfc8
 a-block-comment-inside-a-bold-italic-span-but-outside-its-itali-a664bd94
 a-comment-inside-a-text-command-in-choice-text-is-the-command-s-3ac37619
 a-comment-inside-an-audio-command-in-choice-text-is-the-command-37e3e89c

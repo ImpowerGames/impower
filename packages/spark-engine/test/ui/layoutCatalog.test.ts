@@ -92,6 +92,35 @@ layout plain {
     expect([...catalog.lineWatched()]).toEqual(["variant"]);
   });
 
+  test.each([
+    ["nested after a combinator", { "> badge": { "@showing(hud)": {}, "@variant(sad)": {}, "@speaker(MIA)": {} } }],
+    ["nested deeper after a combinator", { "> badge": { "@hovered": { "@showing(hud)": {}, "@speaker(MIA)": {} } } }],
+    ["after a combinator in one key", { "icon > @showing(hud)": {}, "icon + @variant(sad)": {} }],
+    ["inside another state", { "@not(@showing(hud))": {}, "@not(@speaker(MIA))": {} }],
+    ["nested in a refused key", { "@not(@showing(hud))": { "@showing(portrait)": {}, "@variant(sad)": {} } }],
+    ["with an argument that is not a name", { "@showing(a b)": {}, "@variant()": {} }],
+  ])("watches nothing for conditions the stylesheet writer writes no test for: %s", (_, frame) => {
+    const catalog = new LayoutCatalog({ sparkle: () => undefined, context: () => ({ style: { frame } }) });
+    expect([...catalog.showingWatched()]).toEqual([]);
+    expect([...catalog.lineWatched()]).toEqual([]);
+  });
+
+  test("watches every condition the stylesheet writer accepts", () => {
+    const style = {
+      frame: {
+        "@showing(hud)": { "> badge": { opacity: 0 } },
+        "@hovered": { "@showing( portrait@happy )": {} },
+        badge: { "@showing(action) @variant(sad), @showing(dialogue)": {} },
+        "> badge": { "@showing(refused)": {} },
+        "@speaker(MIA)": {},
+      },
+      box: { "@showing(menu)": {} },
+    };
+    const catalog = new LayoutCatalog({ sparkle: () => undefined, context: () => ({ style }) });
+    expect([...catalog.showingWatched()].sort()).toEqual(["action", "dialogue", "hud", "menu", "portrait@happy"]);
+    expect([...catalog.lineWatched()].sort()).toEqual(["speaker", "variant"]);
+  });
+
   test("names the fonts of a layout's own elements and their components, and not those of the layout around it", () => {
     const context: LayoutCatalogContext = {
       font: {

@@ -5,6 +5,8 @@ import {
 import { pinnedOfferKey, type PinnedOptions } from "./routePins";
 import { flattenTrail, trailLength } from "./routeTrail";
 import type {
+  ForkArrival,
+  ForkArrivals,
   LevelZeroTrace,
   RouteChoice,
   RouteOverride,
@@ -29,7 +31,7 @@ export interface FaithfulBudget {
   maxNodes: number;
   deadlineTime: number;
   cut: SearchCutReason | null;
-  visited: Set<string>;
+  arrivals: ForkArrivals;
   decided: number;
   maxDecided: number;
   trace?: LevelZeroTrace;
@@ -107,20 +109,6 @@ export const spentSteps = (budget: FaithfulBudget): number =>
 
 export const spentNodes = (budget: FaithfulBudget): number =>
   budget.maxNodes - budget.nodesRemaining;
-
-export const claimForkSite = (
-  budget: FaithfulBudget,
-  site: ProgramAddress,
-  stateKey: string,
-): boolean => {
-  const key = `${site}|${stateKey}`;
-  if (budget.visited.has(key)) {
-    lastSearchStats.forkSitesSkipped += 1;
-    return false;
-  }
-  budget.visited.add(key);
-  return true;
-};
 
 export const levelZeroKey = (
   from: string,
@@ -223,29 +211,39 @@ const comparePaths = (
     flattenTrail(b.choices),
   );
 
-export interface ForkArrival {
-  readonly forced: number;
-  readonly left: number;
-  readonly playedLeft: number;
-  readonly metPins: readonly string[];
-  readonly choices: Trail<RouteChoice> | null;
-  readonly decisions: Trail<RouteOverride> | null;
-}
-
 export const servesAsWellAs = (
   earlier: ForkArrival,
   later: ForkArrival,
-  requiredPins: ReadonlySet<string>,
+  isRequired: (pin: string) => boolean,
 ): boolean =>
   earlier.forced <= later.forced &&
   earlier.left <= later.left &&
   earlier.playedLeft <= later.playedLeft &&
   later.metPins.every(
-    (key) => !requiredPins.has(key) || earlier.metPins.includes(key),
+    (key) => !isRequired(key) || earlier.metPins.includes(key),
   ) &&
   (earlier.forced < later.forced ||
     earlier.playedLeft < later.playedLeft ||
     comparePaths(earlier, later) <= 0);
+
+export const claimFork = (
+  arrivals: ForkArrivals,
+  key: string,
+  arrival: ForkArrival,
+  isRequired: (pin: string) => boolean = () => true,
+): boolean => {
+  const earlier = arrivals.get(key);
+  if (!earlier) {
+    arrivals.set(key, [arrival]);
+    return true;
+  }
+  if (earlier.some((other) => servesAsWellAs(other, arrival, isRequired))) {
+    lastSearchStats.forkSitesSkipped += 1;
+    return false;
+  }
+  arrivals.set(key, [...earlier, arrival]);
+  return true;
+};
 
 export const beatenBy = (node: SearchNode, best: RoutePlan): boolean => {
   const menus = trailLength(node.choices);

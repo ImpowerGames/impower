@@ -134,7 +134,7 @@ const TAKES_A_TARGET: [string, string][] = [
 const REFUSED_VALUES: [string, string][] = [
   ["a define", define("character.bob", `declare goes = -> ${X}`)],
   ["a kind's defaults", define("bob", `goes = -> ${X}`)],
-  ["a style", define("style.bob", `goes = -> ${X}`)],
+  ["a style", define("style.box", `goes = -> ${X}`)],
   [
     "an override",
     `${define("character.bob", "declare goes = 1")}${block("override character.bob {", `goes = -> ${X}`)}}\n`,
@@ -197,8 +197,7 @@ describe("a divert target as a definition's value is one error, from its arrow (
 });
 
 describe("an arrow before a variable, which the program cannot hold, always has its error on the name (#4526)", () => {
-  const countOf = (name: string) =>
-    `\`${name}\` is a variable, so remove the \`->\` before it: \`count.visits(${name})\`.`;
+  const countOf = (name: string) => coded("arrow-before-count-variable", { variable: name, call: "count.visits" });
   const uncalled = (...body: string[]) => `${scene("Hi.")}${block("function _idle()", ...body)}end\n`;
   const table = ["return {", `  a = -> ${X},`, "}"];
   const count = ["return {", `  a = count.visits(-> ${X}),`, "}"];

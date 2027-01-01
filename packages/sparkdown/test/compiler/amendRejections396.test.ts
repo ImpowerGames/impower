@@ -28,7 +28,7 @@ define morph.lamp {
   }
 }
 
-define style.lamp {
+define style.box {
   color = "red"
 }
 
@@ -85,7 +85,7 @@ const BODIES: Record<string, { name: string; reads: string; fails?: string }> = 
   typewriter: { name: "title", reads: "letter_pause = 9", fails: "leter_pause = 9" },
   synth: { name: "$default", reads: "pitch { frequency = 9 }", fails: "pich { frequency = 9 }" },
   animation: { name: "lamp", reads: "timing { duration = 2 }", fails: 'speed = 3\n  timing { duration = "long" }' },
-  style: { name: "lamp", reads: 'color = "blue"', fails: 'image_slice = "-5"\n  image = "nowhere"' },
+  style: { name: "box", reads: 'color = "blue"', fails: 'image_slice = "-5"\n  image = "nowhere"' },
   theme: { name: "lamp", reads: "breakpoints { sm = 100 }", fails: "store note = 1" },
   framing: { name: "lamp", reads: "zoom = 2", fails: "zoom = -2" },
   morph: { name: "lamp", reads: 'blend = "fade"', fails: 'method = "nope"\n  speed = 2' },
