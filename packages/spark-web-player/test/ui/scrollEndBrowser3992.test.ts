@@ -82,9 +82,19 @@ describe("in Chromium, the end of a scroller whose last entry sits 40px below it
       SETTLED_ROWS + 60,
     ],
     [
-      "whose picture reaches below its box",
-      scroller(`${ROWS}<div style="height:20px;flex:none;${RISE}"><svg style="display:block" width="50" height="60"></svg></div>`),
+      "whose rising part is inside words that run in a line",
+      scroller(`${ROWS.slice(ROW.length)}<div style="height:60px;flex:none"><span><span style="display:inline-block;vertical-align:top;height:60px;${RISE}">one</span></span></div>`),
+      SETTLED_ROWS,
+    ],
+    [
+      "whose last word rises inside words that reach below their box",
+      scroller(`${ROWS}<div style="height:20px;flex:none"><span>one<br>two<br><span style="display:inline-block;${RISE}">three</span></span></div>`),
       SETTLED_ROWS + 60,
+    ],
+    [
+      "whose widely spaced words reach below their box inside an element that runs in a line",
+      scroller(`${ROWS}<div style="height:20px;flex:none;line-height:40px;${RISE}"><span>one<br>two</span></div>`),
+      SETTLED_ROWS + 80,
     ],
     [
       "with room below its content",

@@ -17,11 +17,6 @@ const laidTop = (node: HTMLElement, within: HTMLElement): number => {
 
 const hasOffsets = (node: Node): node is HTMLElement => "offsetTop" in node;
 
-const holdsOwnContent = (node: HTMLElement): boolean =>
-  Array.from(node.childNodes).some((child) =>
-    child.nodeType === child.TEXT_NODE ? Boolean(child.nodeValue?.trim()) : child.nodeType === child.ELEMENT_NODE && !hasOffsets(child),
-  );
-
 export const scrollEnd = (el: HTMLElement, entries: readonly HTMLElement[], passes: (child: Element) => boolean): number => {
   const end = el.scrollHeight - el.clientHeight;
   const view = el.ownerDocument.defaultView;
@@ -37,6 +32,10 @@ export const scrollEnd = (el: HTMLElement, entries: readonly HTMLElement[], pass
     childrenOf(node)
       .filter(scrolls)
       .flatMap((child) => (view.getComputedStyle(child).display === "contents" ? boxesIn(child) : [child]));
+  const inLine = (node: HTMLElement) => view.getComputedStyle(node).display === "inline";
+  const holdsWords = (node: HTMLElement): boolean =>
+    Array.from(node.childNodes).some((child) => child.nodeType === child.TEXT_NODE && Boolean(child.nodeValue?.trim())) ||
+    childrenOf(node).some((child) => inLine(child) && holdsWords(child));
   const padding = Number.parseFloat(view.getComputedStyle(el).paddingBottom) || 0;
   const laid = (node: HTMLElement) => laidTop(node, el) + node.offsetHeight;
   const laidWithRoom = (node: HTMLElement) => laid(node) + (Number.parseFloat(view.getComputedStyle(node).marginBottom) || 0) + padding;
@@ -51,12 +50,13 @@ export const scrollEnd = (el: HTMLElement, entries: readonly HTMLElement[], pass
       laid: laid(node),
       drawn: (node.getBoundingClientRect().bottom - frame.top) / scale - el.clientTop + el.scrollTop,
     };
-    if (node.scrollHeight <= node.clientHeight || view.getComputedStyle(node).overflowY !== "visible") {
+    const flows = inLine(node);
+    if (!flows && (node.scrollHeight <= node.clientHeight || view.getComputedStyle(node).overflowY !== "visible")) {
       return own;
     }
     const reaches = [own, ...boxesIn(node).map(reachOf)];
     const spilled = node.clientTop + node.scrollHeight - node.offsetHeight;
-    if (holdsOwnContent(node) && !reaches.some(({ drawn }) => drawn >= own.drawn + spilled - 1)) {
+    if (!flows && holdsWords(node) && !reaches.some(({ drawn }) => drawn >= own.drawn + spilled - 1)) {
       reaches.push({ laid: own.laid + spilled, drawn: own.drawn + spilled });
     }
     return { laid: Math.max(...reaches.map((reach) => reach.laid)), drawn: Math.max(...reaches.map((reach) => reach.drawn)) };
