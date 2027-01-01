@@ -58,8 +58,7 @@ const at = (lines: readonly string[], call: string, name: string, message: strin
   return `${line}:${start}-${line}:${start + name.length} ${message}`;
 };
 
-const target = (call: string) =>
-  `\`${call}\` takes the scene, branch or label to check, written with \`->\` before its name, as in \`${call}(-> my_scene)\`.`;
+const target = (call: string) => coded("missing-count-target", { call });
 
 const WRONG_CALLS: [call: string, name: string, message: string][] = [
   ["own(1)", "own", "Function call to `own` requires 0 arguments, but got 1"],
@@ -77,8 +76,8 @@ describe.each(PLACES)("a wrong call in %s is reported on the name that is wrong 
   });
 
   test.each([
-    ["count.visits(-> nowhere)", "nowhere", "`count.visits` cannot find a scene, branch or label at `-> nowhere`."],
-    ["count.visits(-> dest)", "dest", "`dest` is a variable, so remove the `->` before it: `count.visits(dest)`."],
+    ["count.visits(-> nowhere)", "nowhere", coded("unknown-count-target", { call: "count.visits", target: "-> nowhere" })],
+    ["count.visits(-> dest)", "dest", coded("arrow-before-count-variable", { variable: "dest", call: "count.visits" })],
   ])("%s", (call, name, message) => {
     const lines = [...DECLARATIONS, ...script(call), ...START];
     const { reports, hidden } = reported(lines);
@@ -98,7 +97,7 @@ test.each(PLACES.filter(([place]) => place !== "a definition's method"))(
   (_place, script) => {
     const call = "count.visits(start)";
     const lines = [...DECLARATIONS, ...script(call), ...START];
-    const message = "Should be `count.visits(-> start)`. Only a variable that holds a scene, branch or label is written without `->`.";
+    const message = coded("count-target-without-arrow", { call: "count.visits", target: "start" });
     expect(reported(lines)).toEqual({ reports: [at(lines, call, "start", message)], hidden: [] });
   },
 );

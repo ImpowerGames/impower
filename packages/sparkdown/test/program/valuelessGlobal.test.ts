@@ -4,6 +4,7 @@ import { Story } from "../../src/inkjs/compiler/Parser/ParsedHierarchy/Story";
 import { VariableAssignment } from "../../src/inkjs/compiler/Parser/ParsedHierarchy/Variable/VariableAssignment";
 import { ProgramStory } from "../../src/ts-vm/ProgramStory";
 import { compileScript, errorsOf } from "./programHarness";
+import { coded } from "../reportText";
 
 afterEach(() => {
   vi.restoreAllMocks();
@@ -34,10 +35,7 @@ describe("a global declaration with no value", () => {
     expect(program.chunks).toBeTruthy();
     const errors = errorsOf(program);
     expect(errors).toHaveLength(1);
-    const [line, message] = errors[0]!;
-    expect(line).toBe(2);
-    expect(message).toContain("`orphan`");
-    expect(message).not.toContain("stopped-compile");
+    expect(errors[0]).toEqual([2, coded("global-without-value", { name: "orphan" })]);
 
     const story = new ProgramStory(program.chunks!);
     const runtimeErrors: string[] = [];

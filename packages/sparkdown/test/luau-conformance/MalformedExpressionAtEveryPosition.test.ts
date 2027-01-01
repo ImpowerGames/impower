@@ -14,7 +14,7 @@ function luauFirstError(source: string): string[] {
   return [`${begin.line}:${begin.column}-${end.line}:${end.column} ${error.message}`];
 }
 
-const SPARKDOWN_ONLY = /\n> |^starting-value-/;
+const SPARKDOWN_ONLY = /^member-name-on-later-line$|^starting-value-/;
 
 function expectLuauReports(source: string, messages: readonly string[]) {
   const luau = officialSyntaxErrors(source.replace(/\bstore /g, "local ")).map(
@@ -213,7 +213,7 @@ describe("the reported layouts", () => {
       "1:30-1:31 Expected identifier when parsing expression, got ';'",
     ]],
     ["function f(t)\n  local a = t.\n  b; local z = 1 +;\nend", [
-      "1:13-1:14 Expected identifier after '.' on the same line\n> e.g. `t.a.b`, not `t.a.` with `b` on the next line",
+      `1:13-1:14 ${coded("member-name-on-later-line")}`,
       "2:18-2:19 Expected identifier when parsing expression, got ';'",
     ]],
     ["function f()\n  local a = if then 1 else 2\nend", ["1:15-1:19 Expected identifier when parsing expression, got 'then'"]],
@@ -239,11 +239,11 @@ describe("the reported layouts", () => {
     ["function f()\n  local x: {\n    bar\n    baz\n  } = {}\n  2\nend", ["3:4-3:7 Expected '}' (to close '{' at line 2), got 'baz'", "5:2-5:3 Expected identifier when parsing expression, got '2'"]],
     ["function f()\n  local x: {\n    bar\n    baz\n    qux\n  } = {}\n  2\nend", ["3:4-3:7 Expected '}' (to close '{' at line 2), got 'baz'", "6:2-6:3 Expected identifier when parsing expression, got '2'"]],
     ["function f(t)\n  local a = t.\n  b local z = 1 +;\nend", [
-      "1:13-1:14 Expected identifier after '.' on the same line\n> e.g. `t.a.b`, not `t.a.` with `b` on the next line",
+      `1:13-1:14 ${coded("member-name-on-later-line")}`,
       "2:17-2:18 Expected identifier when parsing expression, got ';'",
     ]],
     ["function f(t)\n  local a = t.\n  b z = 1 +;\nend", [
-      "1:13-1:14 Expected identifier after '.' on the same line\n> e.g. `t.a.b`, not `t.a.` with `b` on the next line",
+      `1:13-1:14 ${coded("member-name-on-later-line")}`,
       "2:11-2:12 Expected identifier when parsing expression, got ';'",
     ]],
     ["function f(t)\n  print(1 + local y = 2)\nend", ["1:12-1:17 Expected identifier when parsing expression, got 'local'"]],
