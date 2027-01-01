@@ -1384,12 +1384,13 @@ void DefinitionTypes::dropPropertyErrors(Module& module, const SourceModule& sou
         auto site = indexed->sites.find(IndexedKeys::placeOf(error.location));
         return site != indexed->sites.end() && site->second.called;
     };
-    auto isKeyOfSome = [&](const MissedKey& missed) {
+    auto isKeyOfSome = [&](const TypeError& error, const MissedKey& missed) {
+        auto lacking = get<MissingUnionProperty>(error);
         bool isDeclared = false;
-        bool isKnown = false;
+        bool isKnown = lacking != nullptr;
         bool isFromFile = false;
         bool isMissing = false;
-        for (TypeId holder : optionsOf(missed.table)) {
+        for (TypeId holder : lacking ? lacking->missing : optionsOf(missed.table)) {
             holder = follow(holder);
             auto table = get<TableType>(holder);
             auto primitive = get<PrimitiveType>(holder);
@@ -1415,7 +1416,7 @@ void DefinitionTypes::dropPropertyErrors(Module& module, const SourceModule& sou
                    std::any_of(options.begin(), options.end(), [&](TypeId option) { return isDefinitionFunction(option); });
         }
         auto missed = missedKey(error);
-        return missed && (missed->key == kMakeName || missed->key == kValueName || missed->key == kNewName || levelOf(missed->table, true) || isTableMethod(error, *missed) || isKeyOfSome(*missed));
+        return missed && (missed->key == kMakeName || missed->key == kValueName || missed->key == kNewName || levelOf(missed->table, true) || isTableMethod(error, *missed) || isKeyOfSome(error, *missed));
     };
     module.errors.erase(std::remove_if(module.errors.begin(), module.errors.end(), isReportedApart), module.errors.end());
 }

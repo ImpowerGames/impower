@@ -70,11 +70,24 @@ describe("a property that every file gives, on a value of several kinds of files
     });
 
     test.each([
+      ["a map of texts", "video | { [string]: string }", '{ ext = "a" }'],
+      ["a table whose metatable takes any name", "video | typeof(setmetatable({}, { __index = function(held, key: string) return key end }))", "audio.none :: any"],
+      ["a kind of files joined with a table that has it", "video | (audio & { ext: string })", "audio.none :: any"],
+    ])("is known beside %s", async (_member, types, value) => {
+      expect(await strictly(readOf(types, value, "Got {either.ext}."))).toEqual([]);
+    });
+
+    test("can be written beside a map of texts", async () => {
+      expect(await strictly(readOf("video | { [string]: string }", '{ ext = "a" }', '& either.ext = "b"'))).toEqual([]);
+    });
+
+    test.each([
       ["a definition's kind", lines("define cue {", "  level = 1", "}", "define cue.one {}"), "cue | video", "cue.one"],
       ["a kind of sound that no file makes", "", "audio | synth", "audio.none"],
       ["a text", "", "string | video", '"a"'],
       ["a number", "", "number | video", "1"],
       ["a table", "", "video | { b: string }", '{ b = "a" }'],
+      ["a list", "", "video | {string}", '{ "a" }'],
     ])("is still reported beside %s that lacks it", async (_member, before, types, value) => {
       expect(await strictly(before + readOf(types, value, "Got {either.ext}."))).toEqual([lacking("either.ext", types, "ext")]);
       expect(await reports(before + readOf(types, value, "Got {either.ext}."), files)).toEqual([]);
@@ -111,6 +124,17 @@ describe("a property that only some files give, on a value of several kinds of f
       expect(await reports(written)).toEqual([]);
       expect(await withoutPicture(written)).toEqual([]);
     }
+  });
+
+  test.each([
+    ["a kind of sounds joined with a table that has it", "(audio & { width: number })"],
+    ["a map of numbers", "{ [string]: number }"],
+    ["a table with a metatable that has it", "typeof(setmetatable({ width = 1 }, {}))"],
+  ])("is known on a picture beside %s", async (_member, other) => {
+    const either = (kind: string) => STRICT + readOf(`${kind} | ${other}`, "audio.none :: any", "Got {either.width}.");
+    expect(await reports(either("image"))).toEqual([]);
+    expect(await withoutPicture(either("image"))).toEqual([]);
+    expect((await reports(either("video"))).map((report) => report.split(" in the type ")[0])).toEqual(["either.width: Key 'width' is missing from 'video'"]);
   });
 
   test("is reported where one definition has it and the other kind lacks it", async () => {
