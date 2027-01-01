@@ -1,26 +1,24 @@
 import {
   ALWAYS_OPEN_LAYOUTS,
-  CONTENT_TAG,
+  clearMarkOf,
   CONTENT_TAGS,
+  kindOf,
   matchesSelector,
-  TEMPLATED_TAGS,
   type ImageHolderEntry,
 } from "@impower/sparkdown/src/compiler/syntax";
+import type { ElementNode } from "@impower/sparkdown/src/compiler/types";
 import { ownEntry } from "../../../core/utils/ownEntry";
-import type { ContentKind } from "../inspect/LayoutCatalog";
-import { pathKey, topOf } from "../navigation/layoutPaths";
-import { sameLabels, type LineLabels, type UIState } from "../state/UIStateStore";
+import type { ContentKind, ElementPlace } from "../inspect/LayoutCatalog";
+import { pathKey } from "../navigation/layoutPaths";
+import { sameLabels, type LineText, type UIState } from "../state/UIStateStore";
 import { isPagePlace } from "../types/PageState";
 import type { LiveClears } from "./liveClears";
 import { pictureShown } from "./pictureSequence";
 
-export interface PlacedEntry {
-  entry: ImageHolderEntry;
-  name: string;
-  layout: string;
-  layoutRoot: boolean;
-  takesLines: boolean;
-  content: ImageHolderEntry[];
+interface DrawnPlace {
+  place: ElementPlace;
+  around?: DrawnPlace;
+  layouts: readonly string[];
 }
 
 const LEAVES: Record<ContentKind, readonly string[]> = { text: ["text", "stroke"], image: ["image", "mask"] };
@@ -30,164 +28,120 @@ export const withParents = (entry: ImageHolderEntry): ImageHolderEntry[] => [
   ...(entry.parent ? withParents(entry.parent) : []),
 ];
 
-const layoutPathOf = (around: readonly ImageHolderEntry[]): string[] =>
-  [...new Set(around.map(({ root }) => root))].reverse().map((root) => root.replace(/^layouts:/, ""));
+const layoutKeys = new WeakMap<readonly ImageHolderEntry[], readonly string[]>();
 
-const placedByTop = new WeakMap<readonly ImageHolderEntry[], ReadonlyMap<string, readonly PlacedEntry[]>>();
+const layoutKeyOf = (entry: ImageHolderEntry): string =>
+  pathKey([...new Set(withParents(entry).map(({ root }) => root.replace(/^layouts:/, "")))].reverse());
 
-const placedIn = (holders: readonly ImageHolderEntry[]): ReadonlyMap<string, readonly PlacedEntry[]> => {
-  const known = placedByTop.get(holders);
-  if (known) {
-    return known;
-  }
-  const elements = new Set(holders);
-  const placed = new Map<ImageHolderEntry, PlacedEntry>();
-  const tops = new Map<string, PlacedEntry[]>();
-  const place = (entry: ImageHolderEntry): PlacedEntry => {
-    const found = placed.get(entry);
-    if (found) {
-      return found;
-    }
-    if (entry.parent) {
-      place(entry.parent).content.push(entry);
-    }
-    const around = withParents(entry);
-    const path = layoutPathOf(around);
-    const name = entry.words.join(" ");
-    const layoutRoot = !elements.has(entry);
-    const added: PlacedEntry = {
-      entry,
-      name,
-      layout: pathKey(path),
-      layoutRoot,
-      takesLines:
-        !around.some(({ words: [tag] }) => tag !== undefined && TEMPLATED_TAGS.has(tag)) &&
-        (layoutRoot || !isPagePlace(path.at(-1)!, name)),
-      content: [],
-    };
-    placed.set(entry, added);
-    const top = topOf(path);
-    tops.set(top, [...(tops.get(top) ?? []), added]);
-    return added;
-  };
-  holders.forEach(place);
-  placedByTop.set(holders, tops);
-  return tops;
-};
-
-export const openEntries = (state: UIState, holders: readonly ImageHolderEntry[]): PlacedEntry[] => {
+export const mountedEntries = (state: UIState, holders: readonly ImageHolderEntry[]): ImageHolderEntry[] => {
+  const keys = layoutKeys.get(holders) ?? holders.map(layoutKeyOf);
+  layoutKeys.set(holders, keys);
   const paths = [...ALWAYS_OPEN_LAYOUTS.map((name) => [name]), ...(state.layout ?? []).map(({ path }) => path)];
   const open = new Set(paths.flatMap((path) => path.map((_, index) => pathKey(path.slice(0, index + 1)))));
-  const tops = placedIn(holders);
-  return [...new Set(paths.map(topOf))].flatMap((top) => (tops.get(top) ?? []).filter(({ layout }) => open.has(layout)));
+  return holders.filter((entry, index) => !entry.branch && open.has(keys[index]!));
 };
 
-const isNamed = ({ name, entry }: PlacedEntry, target: string): boolean => name === target || entry.line === target;
+const withChildren = (
+  places: readonly ElementPlace[],
+  around?: DrawnPlace,
+  layouts: readonly string[] = [],
+): DrawnPlace[] =>
+  places.flatMap((place) => {
+    const drawn = { place, around, layouts: place.layout === undefined ? layouts : [...layouts, place.layout] };
+    return [drawn, ...withChildren(place.children, drawn, drawn.layouts)];
+  });
 
-const answers = ({ name, entry, layoutRoot }: PlacedEntry, target: string, kind: ContentKind): boolean =>
-  matchesSelector(entry.line, target) ||
-  (kind === "image" && !layoutRoot && entry.words[0] !== CONTENT_TAG && matchesSelector(name, target));
+const limitOf = ({ place: { node } }: DrawnPlace, key: "variant" | "speaker"): string | undefined => {
+  const prop = node && ownEntry(node.props, key);
+  return prop?.kind === "literal" && prop.value !== "" ? String(prop.value) : undefined;
+};
 
-type Places = Pick<LiveClears, "drawnPaths" | "elementPaths">;
+const isLimited = (drawn: DrawnPlace): boolean => Boolean(limitOf(drawn, "variant") ?? limitOf(drawn, "speaker"));
 
-interface ReachedEntry {
-  placed: PlacedEntry;
-  nth: number;
-}
+const fits = (drawn: DrawnPlace, line: LineText): boolean =>
+  (["variant", "speaker"] as const).every((key) => {
+    const limit = limitOf(drawn, key);
+    return limit === undefined || limit === line[key];
+  });
 
-const reachedBy = (target: string, kind: ContentKind, open: readonly PlacedEntry[]): ReachedEntry[] => {
+const isNamed = ({ place: { name, written = name } }: DrawnPlace, target: string): boolean =>
+  name === target || written === target;
+
+const holdsContent = ({ place: { name } }: DrawnPlace): boolean =>
+  Boolean(name?.split(" ").some((word) => CONTENT_TAGS.has(word)));
+
+const answers = ({ place: { name, written = name }, layouts }: DrawnPlace, target: string, kind: ContentKind): boolean =>
+  !isPagePlace(layouts.at(-1) ?? "", name ?? "") &&
+  [written, ...(kind === "image" ? [name] : [])].some((words) => words !== undefined && matchesSelector(words, target));
+
+const namedFirst = (candidates: readonly DrawnPlace[], target: string): DrawnPlace[] => {
+  const named = candidates.filter((drawn) => isNamed(drawn, target));
+  return named.length > 0 ? named : candidates.filter((drawn) => !holdsContent(drawn));
+};
+
+const reachedBy = (target: string, kind: ContentKind, drawn: readonly DrawnPlace[], line?: LineText): DrawnPlace[] => {
   const [name = target, index] = target.split("#");
-  const matches = open.filter((placed) => placed.takesLines && answers(placed, name, kind));
-  const candidates = matches.filter(
-    ({ layoutRoot, layout }) => !layoutRoot || !matches.some((other) => !other.layoutRoot && other.layout === layout),
-  );
-  const named = candidates.filter((placed) => isNamed(placed, name));
-  const settled = index === undefined ? named.some(({ entry }) => !entry.limits) : named.length > 0;
-  const others = candidates.filter(
-    (placed) => !named.includes(placed) && !placed.entry.words.some((word) => CONTENT_TAGS.has(word)),
-  );
-  return (settled ? named : [...named, ...others]).map((placed, nth) => ({ placed, nth }));
-};
-
-const drawnBy = (target: string, kind: ContentKind, open: readonly PlacedEntry[], clears: Places): ReachedEntry[] => {
-  const reached = reachedBy(target, kind, open);
-  const index = target.includes("#") ? Number(target.split("#")[1]) : undefined;
-  const drawn = reached.some(({ placed }) => placed.entry.branch) ? clears.drawnPaths(kind, target) : undefined;
-  if (!drawn) {
-    return index === undefined ? reached : reached.slice(index, index + 1);
+  const candidates = drawn.filter((one) => answers(one, name, kind));
+  if (index !== undefined) {
+    return namedFirst(candidates, name).slice(Number(index), Number(index) + 1).filter((one) => !line || fits(one, line));
   }
-  const paths = clears.elementPaths(kind, target);
-  const shown = new Set(index === undefined ? drawn : [drawn[index]]);
-  return reached.filter(({ nth }) => (paths[nth] === undefined ? index === undefined : shown.has(paths[nth])));
+  if (line) {
+    return namedFirst(candidates.filter((one) => fits(one, line)), name);
+  }
+  const settled = candidates.some((one) => isNamed(one, name) && !isLimited(one));
+  return candidates.filter((one) => isNamed(one, name) || (!settled && !holdsContent(one)));
 };
 
-const elementPath = (key: string): string => key.split("|")[0] ?? key;
-
-const fits = (limits: LineLabels, line: LineLabels): boolean =>
-  (!limits.variant || limits.variant === line.variant) && (!limits.speaker || limits.speaker === line.speaker);
-
-const emptiedAt = (paths: readonly (string | undefined)[], nth: number, emptied: ReadonlySet<string>): boolean => {
-  const path = paths[nth];
-  return path === undefined ? paths.some((other) => other !== undefined && emptied.has(other)) : emptied.has(path);
+const namesOf = ({ place: { node }, around, layouts }: DrawnPlace): string[] => {
+  const kind = node && kindOf(node, layouts.at(-1));
+  return [...(node ? [node.tag] : []), ...(kind ? [kind] : []), ...(around ? namesOf(around) : [])];
 };
 
-const holdsText = (state: UIState, target: string, { placed: { entry, layout }, nth }: ReachedEntry, clears: Pick<LiveClears, "elementPaths">): boolean => {
-  const { limits, clears: mark } = entry;
-  if (limits) {
-    return (ownEntry(state.lineText, target) ?? []).some(
+const holds = (node: ElementNode | undefined, kind: ContentKind): boolean => Boolean(node && LEAVES[kind].includes(node.tag));
+
+const clearedSince = (state: UIState, target: string): Set<string> => {
+  const written = ownEntry(state.textWritten, target) ?? 0;
+  return new Set(Object.entries(state.textCleared ?? {}).flatMap(([key, at]) => (at > written ? [key] : [])));
+};
+
+export const filledNames = (state: UIState, clears: Pick<LiveClears, "drawnTree" | "placeKeys">): string[] => {
+  const texts = Object.entries(state.text ?? {}).filter(([, written]) => written?.some(({ text }) => text));
+  const pictures = Object.entries(state.image ?? {}).filter(([, events]) => pictureShown(events));
+  if (texts.length === 0 && pictures.length === 0) {
+    return [];
+  }
+  const drawn = withChildren(clears.drawnTree(state.layout ?? []));
+  const keys = clears.placeKeys(drawn.map(({ place }) => place));
+  const isIn = ({ place }: DrawnPlace, cleared: ReadonlySet<string>): boolean =>
+    cleared.size > 0 && Boolean(keys.get(place)?.some((key) => cleared.has(key)));
+  const showsLine = (one: DrawnPlace, target: string): boolean =>
+    (ownEntry(state.lineText, target) ?? []).some(
       (line) =>
         line.text.some(({ text }) => text) &&
-        fits(limits, line) &&
-        (mark !== true || sameLabels(line, state.line)) &&
-        !(mark === "live" && line.emptied?.length && emptiedAt(clears.elementPaths("text", target), nth, new Set(line.emptied.map(elementPath)))),
+        reachedBy(target, "text", drawn, line).includes(one) &&
+        (!one.place.node || clearMarkOf(one.place.node) !== true || sameLabels(line, state.line)) &&
+        !isIn(one, new Set(line.emptied)),
     );
-  }
-  return target.split(" ")[0] === "choice" || !ownEntry(state.textPassed, target)?.includes(layout);
-};
-
-const emptiedPictures = (state: UIState): Set<string> => new Set(state.pictureCleared?.map(elementPath));
-
-const emptiedTexts = (state: UIState, target: string): Set<string> => {
-  const written = ownEntry(state.textWritten, target) ?? 0;
-  return new Set(Object.entries(state.textCleared ?? {}).flatMap(([key, at]) => (at > written ? [elementPath(key)] : [])));
-};
-
-const withoutEmptied = (
-  reached: readonly ReachedEntry[],
-  emptied: ReadonlySet<string>,
-  pathsOf: () => readonly (string | undefined)[],
-): readonly ReachedEntry[] => {
-  if (emptied.size === 0 || !reached.some(({ placed }) => placed.entry.clears)) {
-    return reached;
-  }
-  const paths = pathsOf();
-  return reached.filter(({ placed, nth }) => !placed.entry.clears || !emptiedAt(paths, nth, emptied));
-};
-
-export const filledEntries = (
-  state: UIState,
-  open: readonly PlacedEntry[],
-  clears: Places,
-): ImageHolderEntry[] => {
-  const withContent = (kind: ContentKind, { entry, content }: PlacedEntry): ImageHolderEntry[] => [
-    entry,
-    ...content.filter(({ words }) => words.some((word) => LEAVES[kind].includes(word))),
+  const showsText = (one: DrawnPlace, target: string): boolean =>
+    isLimited(one)
+      ? showsLine(one, target)
+      : target.split(" ")[0] === "choice" || !ownEntry(state.textPassed, target)?.includes(pathKey(one.layouts));
+  const withContent = (kind: ContentKind, one: DrawnPlace): string[] => [
+    ...namesOf(one),
+    ...one.place.children.flatMap(({ node }) => (node && holds(node, kind) ? [node.tag] : [])),
   ];
-  const texts = Object.entries(state.text ?? {}).flatMap(([target, written]) => {
-    if (!written?.some(({ text }) => text)) {
-      return [];
-    }
-    return withoutEmptied(drawnBy(target, "text", open, clears), emptiedTexts(state, target), () =>
-      clears.elementPaths("text", target),
-    ).filter((reached) => holdsText(state, target, reached, clears));
-  });
-  const pictures = Object.entries(state.image ?? {}).flatMap(([target, events]) => {
-    if (!pictureShown(events)) {
-      return [];
-    }
-    return withoutEmptied(drawnBy(target, "image", open, clears), emptiedPictures(state), () =>
-      clears.elementPaths("image", target),
-    );
-  });
-  return [...texts.flatMap(({ placed }) => withContent("text", placed)), ...pictures.flatMap(({ placed }) => withContent("image", placed))];
+  const emptied = new Set(state.pictureCleared);
+  return [
+    ...texts.flatMap(([target]) => {
+      const cleared = clearedSince(state, target);
+      return reachedBy(target, "text", drawn)
+        .filter((one) => !isIn(one, cleared) && showsText(one, target))
+        .flatMap((one) => withContent("text", one));
+    }),
+    ...pictures.flatMap(([target]) =>
+      reachedBy(target, "image", drawn)
+        .filter((one) => !isIn(one, emptied))
+        .flatMap((one) => withContent("image", one)),
+    ),
+  ];
 };

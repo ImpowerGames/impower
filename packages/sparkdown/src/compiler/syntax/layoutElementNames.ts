@@ -3,9 +3,9 @@ import type { SparkProgram } from "../types/programTypes";
 import type { BodyNode, ComponentNode, ElementNode } from "../types/sparkleTypes";
 import { CONTENT_TAG, kindOf, TEMPLATE_TAG, takesKindProp, writtenKind } from "./contentKinds";
 import { controlFlowBodies } from "./layoutTree";
-import { componentBody, lineName } from "./outerElements";
+import { componentBody } from "./outerElements";
 import { MANAGED_LAYOUTS } from "./slotLists";
-import { clearMarkOf, type ClearMark } from "./streamProps";
+import { clearMarkOf } from "./streamProps";
 import { layoutKinds } from "./variantLayouts";
 import { isUniversalSubject, matchesStyleSubject, parseStyleSubject, subjectAnchor, type StyleSubjectTree } from "./styleSyntax";
 
@@ -181,20 +181,6 @@ const writesContent = ({ tag, content }: ElementNode): boolean =>
 const waitsForContent = (node: ElementNode): boolean =>
   clearMarkOf(node) !== false || node.children.some(isEmptyContent);
 
-export interface LineLimits {
-  variant?: string;
-  speaker?: string;
-}
-
-const lineLimits = ({ props }: ElementNode): LineLimits | undefined => {
-  const limits: LineLimits = {};
-  for (const key of ["variant", "speaker"] as const) {
-    const prop = ownEntry(props, key);
-    if (prop?.kind === "literal" && prop.value !== "") limits[key] = String(prop.value);
-  }
-  return limits.variant || limits.speaker ? limits : undefined;
-};
-
 export interface ImageHolderEntry {
   words: string[];
   parent?: ImageHolderEntry;
@@ -207,9 +193,6 @@ export interface ImageHolderEntry {
   kind?: string;
   written: boolean;
   waits: boolean;
-  line: string;
-  clears: ClearMark;
-  limits?: LineLimits;
 }
 
 export const IMAGE_HOLDER_TREE: StyleSubjectTree<ImageHolderEntry> = {
@@ -281,8 +264,6 @@ const layoutPlace = (layout: string, branch: boolean, parent?: ImageHolderEntry)
   branch,
   written: false,
   waits: false,
-  line: layout,
-  clears: false,
 });
 
 export const imageHoldersIn = (
@@ -335,7 +316,6 @@ export const imageHoldersIn = (
           }
           const inline = inlineImage(node);
           const kind = kindOf(node, at.layouts.at(-1));
-          const limits = lineLimits(node);
           const entry: ImageHolderEntry = {
             words: elementWords(node as unknown as Record<string, unknown>),
             ...(parent ? { parent } : {}),
@@ -348,9 +328,6 @@ export const imageHoldersIn = (
             ...(kind ? { kind } : {}),
             written: writesContent(node),
             waits: waitsForContent(node),
-            line: lineName(node, at.layouts.at(-1)),
-            clears: clearMarkOf(node),
-            ...(limits ? { limits } : {}),
           };
           holders.push(entry);
           siblings.push(entry);

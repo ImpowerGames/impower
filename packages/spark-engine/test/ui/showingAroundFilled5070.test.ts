@@ -82,6 +82,36 @@ describe("`@showing` of an element around one that a line fills answers while a 
     expect(own(await read(branches(true, loop("none")), fills))).toEqual([[], []]);
   });
 
+  test("an element in a component's slot and one that the component writes after it", async () => {
+    const panel = (on: boolean, slot: string, mark: string, given: string) =>
+      `store on = ${on}\nstore off = false\ncomponent panel() {\n  ${slot}\n  right { box ${mark} { image } }\n}\n${hud(`panel { left { box ${given} { image } } }`)}`;
+    const inIf = "if on then inner { slot } end";
+    expect(own(await read(panel(true, "inner { slot }", "#clear", "#clear={off}"), [OPEN, "[[show box NIGHT]] Two.", "Three."]))).toEqual([
+      [],
+      ["left", "right", "box", "inner"],
+      ["left", "box", "inner"],
+    ]);
+    expect(own(await read(panel(false, inIf, "", ""), [OPEN, "[[show box NIGHT]] Two."]))).toEqual([[], ["right", "box"]]);
+    expect(own(await read(panel(true, inIf, "", ""), [OPEN, "[[show box#0 NIGHT]] Two."]))).toEqual([[], ["left", "box", "inner"]]);
+  });
+
+  test("an element with a class beside one that `#speaker` limits", async () => {
+    const cleared = `store off = false\n${hud("left { box.extra #clear={off} { image } }\n  right { box #speaker=KIM #clear { image } }")}`;
+    expect(own(await read(cleared, [OPEN, "[[show box NIGHT]] Two.", "Three."]))).toEqual([[], ["left", "right", "box"], ["left", "box"]]);
+    const undrawn = `store on = false\n${hud("if on then left { box.extra { image } } end\n  right { box #speaker=KIM { image } }")}`;
+    expect(own(await read(undrawn, [OPEN, "[[show box NIGHT]] Two."]))).toEqual([[], ["right", "box"]]);
+  });
+
+  test("the passes of a `for` whose `#clear` differs", async () => {
+    const loop = (last: number) => hud(`for n in {1, 2} do\n    if n == 1 then left { box #clear={n == 1} { image } } else right { box #clear={n == ${last}} { image } } end\n  end`);
+    const fills = [OPEN, "[[show box NIGHT]] Two.", "Three."];
+    expect(own(await read(loop(3), fills))).toEqual([[], ["left", "right", "box"], ["right", "box"]]);
+    expect(own(await read(loop(2), fills))).toEqual([[], ["left", "right", "box"], []]);
+    const same = (leaf: string) => hud(`for n in {1, 2} do\n    frame { box #clear={n == 1} { ${leaf} } }\n  end`);
+    expect(own(await read(same("image"), fills))).toEqual([[], ["frame", "box"], ["frame", "box"]]);
+    expect(own(await read(same("text"), [OPEN, "@box: Two.", "Three."]))).toEqual([[], ["frame", "box"], ["frame", "box"]]);
+  });
+
   test("a number counts only the elements that are drawn", async () => {
     const boxes = (on: boolean) => `store on = ${on}\n${hud("if on then left { box { image } } end\n  right { box { image } }")}`;
     expect(own(await read(boxes(false), [OPEN, "[[show box#0 NIGHT]] Two."]))).toEqual([[], ["right", "box"]]);

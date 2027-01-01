@@ -11,7 +11,7 @@ import {
 import type { Element } from "../classes/helpers/Element";
 import type { LineLabels, UIState } from "../state/UIStateStore";
 import type { LiveClears } from "./liveClears";
-import { filledEntries, openEntries, withParents } from "./placedEntries";
+import { filledNames, mountedEntries, withParents } from "./placedEntries";
 
 export interface StyleImageSubject {
   subject: StyleSubject;
@@ -83,11 +83,10 @@ export const savedShowingNames = (
   state: UIState,
   subjects: readonly StyleImageSubject[],
   holders: readonly ImageHolderEntry[],
-  clears: Pick<LiveClears, "drawnPaths" | "elementPaths">,
+  clears: Pick<LiveClears, "drawnTree" | "placeKeys">,
 ): Set<string> => {
   const layouts = [...ALWAYS_OPEN_LAYOUTS, ...(state.layout ?? []).flatMap(({ path }) => path)];
-  const open = openEntries(state, holders);
-  const names = new Set<string>([...layouts, ...elementNames(filledEntries(state, open, clears))]);
+  const names = new Set<string>([...layouts, ...filledNames(state, clears)]);
   const filled = new Set<string>();
   for (const [target, written] of Object.entries(state.text ?? {})) {
     if (written?.some((text) => text.text)) {
@@ -99,7 +98,7 @@ export const savedShowingNames = (
       filled.add(targetElementName(target));
     }
   }
-  const mounted = open.flatMap(({ entry, layoutRoot }) => (layoutRoot || entry.branch ? [] : [entry]));
+  const mounted = mountedEntries(state, holders);
   const always = subjects.filter(({ conditions }) => conditions.always);
   for (const name of elementNames(mounted.filter((entry) => showsStylePicture(entry, always)))) {
     names.add(name);

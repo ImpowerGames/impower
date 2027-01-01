@@ -47,6 +47,8 @@ export interface ElementPlace {
   written?: string;
   path?: string;
   pass?: string;
+  node?: ElementNode;
+  layout?: string;
   certain: boolean;
   lists?: true;
   children: ElementPlace[];
@@ -554,7 +556,7 @@ export class LayoutCatalog {
       const name = this.layoutRootLineName(layout);
       for (const root of roots) {
         if (!wanted || wanted.has(root)) {
-          trees.set(root, [{ name, certain: true, children: placesIn(nodes, this._roots.get(root), layout) }]);
+          trees.set(root, [{ name, layout, certain: true, children: placesIn(nodes, this._roots.get(root), layout) }]);
         }
       }
     };
@@ -654,14 +656,13 @@ export class LayoutCatalog {
     return place ? place.path : null;
   }
 
-  openPaths(name: string, layouts: readonly OpenLayout[], names: NamesRead): (string | undefined)[] {
-    return this.numberedPlaces(name, this.openPlaces(layouts, this.placeTrees()), names).places.map(({ path }) => path);
+  drawnTree(layouts: readonly OpenLayout[], placesIn: PlacesIn): ElementPlace[] {
+    const open = layouts.flatMap(({ path }) => this.tree.showings(path).map(({ root }) => root));
+    return this.openPlaces(layouts, this.treesOf(placesIn, new Set([...ALWAYS_OPEN_ROOTS, ...open])));
   }
 
-  drawnPlaces(target: string, layouts: readonly OpenLayout[], placesIn: PlacesIn, names: NamesRead = "all"): ElementPlace[] {
-    const open = layouts.flatMap(({ path }) => this.tree.showings(path).map(({ root }) => root));
-    const trees = this.treesOf(placesIn, new Set([...ALWAYS_OPEN_ROOTS, ...open]));
-    return this.numberedPlaces(target, this.openPlaces(layouts, trees), names).places;
+  drawnPlaces(target: string, layouts: readonly OpenLayout[], placesIn: PlacesIn): ElementPlace[] {
+    return this.numberedPlaces(target, this.drawnTree(layouts, placesIn), "all").places;
   }
 
   protected numberedPlaces(

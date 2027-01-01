@@ -12,7 +12,7 @@ import { initialLayouts, layoutEvents, routeLine } from "../../../core/classes/p
 import type { LayoutInstruction } from "../../../core/types/Instruction";
 import type { ClearReading, Instructions } from "../../../core/types/Instructions";
 import type { Element } from "../classes/helpers/Element";
-import type { ContentKind, ElementPlace, LayoutCatalog, NamesRead, PlacesIn } from "../inspect/LayoutCatalog";
+import type { ContentKind, ElementPlace, LayoutCatalog, PlacesIn } from "../inspect/LayoutCatalog";
 import type { LineText, OpenLayout, UIState } from "../state/UIStateStore";
 import type { CastEntry } from "../types/CastState";
 import { isStoryRef } from "../reactive/storyValues";
@@ -230,15 +230,29 @@ export class LiveClears {
     return new Map(elements.map((other, index) => [other, drawn[index]!]));
   }
 
-  protected drawnPlaces(target: string, names: NamesRead): ElementPlace[] {
-    const scopes = this._reads.scopes();
-    const placesIn: PlacesIn = (nodes, root, layout) => scopes.drawnPlaces(nodes, root, layout);
-    return this._reads.catalog().drawnPlaces(target, this._reads.layouts(), placesIn, names);
+  drawnTree(layouts: readonly OpenLayout[]): ElementPlace[] {
+    const placesIn: PlacesIn = (nodes, root, layout) => {
+      const { value, failed } = this.trapped(() => this._reads.scopes().drawnPlaces(nodes, root, layout));
+      return failed ? [] : value;
+    };
+    return this._reads.catalog().drawnTree(layouts, placesIn);
+  }
+
+  placeKeys(places: readonly ElementPlace[]): ReadonlyMap<ElementPlace, readonly string[]> {
+    const placed = places.filter(({ path }) => path !== undefined);
+    const drawn = this.drawnElements(placed);
+    return new Map(placed.map((place, index) => [place, entriesOf(drawn[index]!)]));
+  }
+
+  protected drawnElements(places: readonly ElementPlace[]): DrawnElement[] {
+    return numbered(places.map(({ path = "", pass = "" }) => ({ key: path, pass: this.places.get(path) ? pass : "" })));
   }
 
   protected drawnInReplay(target: string): DrawnElement[] {
-    const drawn = this.trapped(() => this.drawnPlaces(target, "all")).value;
-    return numbered(drawn.map(({ path = "", pass = "" }) => ({ key: path, pass: this.places.get(path) ? pass : "" })));
+    const scopes = this._reads.scopes();
+    const placesIn: PlacesIn = (nodes, root, layout) => scopes.drawnPlaces(nodes, root, layout);
+    const drawn = this.trapped(() => this._reads.catalog().drawnPlaces(target, this._reads.layouts(), placesIn)).value;
+    return this.drawnElements(drawn);
   }
 
   live(el: Element): boolean {
@@ -279,15 +293,6 @@ export class LiveClears {
     const live = this.livePaths(kind, target);
     const written = this._reads.catalog().markedPaths(target);
     return live.length > 0 ? [...written, ...live] : written;
-  }
-
-  elementPaths(kind: ContentKind, target: string): (string | undefined)[] {
-    return this._reads.catalog().openPaths(target, this._reads.layouts(), kind === "image" ? "all" : "line");
-  }
-
-  drawnPaths(kind: ContentKind, target: string): (string | undefined)[] | undefined {
-    const { value, failed } = this.trapped(() => this.drawnPlaces(target, kind === "image" ? "all" : "line"));
-    return failed ? undefined : value.map(({ path }) => path);
   }
 
   livePaths(kind: ContentKind, target: string): string[] {

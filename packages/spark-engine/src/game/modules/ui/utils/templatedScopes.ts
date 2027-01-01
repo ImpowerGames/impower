@@ -746,6 +746,7 @@ export class TemplatedScopes {
           written: lineName(node, from.layout),
           ...(from.base === undefined || own === undefined ? {} : { path: `${from.base}${own}` }),
           pass: from.pass,
+          node,
           certain: true,
           children: this.drawnFrom(node.children, from),
         },
