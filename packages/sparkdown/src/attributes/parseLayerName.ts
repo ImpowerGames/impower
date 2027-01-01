@@ -1,3 +1,6 @@
+import { report } from "../compiler/diagnostics/defineDiagnostics.ts";
+import type { Reported } from "../compiler/types/diagnosticTypes";
+import diagnostics from "./parseLayerName.diagnostics.ts";
 import type { ParsedLayerName } from "./types";
 
 export const ATTRIBUTE_WORD = /^[A-Za-z0-9]+(?:[-_][A-Za-z0-9]+)*$/;
@@ -6,26 +9,19 @@ const LOOK_ALIKE_SPACE = /[^\S \t]|[᠎​⁠]/u;
 
 const trimSpaces = (text: string) => text.replace(/^ +| +$/g, "");
 
-export const parseLayerName = (source: string): ParsedLayerName => {
+export const parseLayerName = (source: string, path?: string): ParsedLayerName => {
   const result: ParsedLayerName = {
     label: "",
     conditions: [],
     default: false,
     diagnostics: [],
   };
-  const invalid = (message: string) => {
-    result.diagnostics.push({
-      code: "invalid-layer-name",
-      message,
-      severity: "warning",
-      layer: source,
-    });
+  const invalid = (report: Reported, inArtwork: (path: string) => Reported) => {
+    result.diagnostics.push({ report, layer: source, ...(path ? { artworkReport: inArtwork(path) } : {}) });
     return result;
   };
   if (LOOK_ALIKE_SPACE.test(source)) {
-    return invalid(
-      `Layer "${source}" holds a space character that is not an ordinary space. Separate its words with ordinary spaces.`,
-    );
+    return invalid(report(diagnostics["odd-space-in-layer-name"], { layer: source }), (path) => report(diagnostics["odd-space-in-artwork-layer-name"], { layer: source, path }));
   }
   const name = trimSpaces(source.replaceAll("\t", " "));
   const parts = name.split(/ +/);
@@ -36,9 +32,7 @@ export const parseLayerName = (source: string): ParsedLayerName => {
   if (!parts[0]?.includes(".")) {
     result.label = parts.shift() ?? "";
     if (!ATTRIBUTE_WORD.test(result.label)) {
-      return invalid(
-        `Layer "${source}" needs a plain name or group.option condition; use underscores inside words.`,
-      );
+      return invalid(report(diagnostics["invalid-layer-label"], { layer: source }), (path) => report(diagnostics["invalid-artwork-layer-label"], { layer: source, path }));
     }
   }
   for (const part of parts) {
@@ -50,9 +44,8 @@ export const parseLayerName = (source: string): ParsedLayerName => {
       options.some((option) => !ATTRIBUTE_WORD.test(option))
     ) {
       result.conditions = [];
-      return invalid(
-        `Layer "${source}" has invalid condition "${part}"; write group.option and put default last.`,
-      );
+      const written = { layer: source, condition: part };
+      return invalid(report(diagnostics["invalid-layer-condition"], written), (path) => report(diagnostics["invalid-artwork-layer-condition"], { ...written, path }));
     }
     result.conditions.push({ group, options: [...new Set(options)] });
   }

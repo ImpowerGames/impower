@@ -24,6 +24,6 @@ export const isRuleKey = (key: string, headersAround: readonly string[]): boolea
     read(keyNode.from, keyNode.to) === key &&
     key.trim() === key &&
     documents.annotations(SCRATCH_URI).validations.size === 0 &&
-    COLOR_SCHEMES.every((scheme) => selectorKeyRefusals(keyNode, read, scheme).length === 0)
+    COLOR_SCHEMES.every((colorScheme) => selectorKeyRefusals(keyNode, read, { colorScheme }).length === 0)
   );
 };

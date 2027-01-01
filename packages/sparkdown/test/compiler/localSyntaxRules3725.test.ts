@@ -12,6 +12,7 @@ import { SPARKLE_PROP_SYNTAX, SPARKLE_TREE_SYNTAX } from "../../src/compiler/val
 import { HEADER_TRAILING_TEXT, STORY_TAG_SYNTAX, UNCLOSED_BLOCK_COMMENT } from "../../src/compiler/validators/syntax/storyTextSyntax";
 import { wordingOf } from "../../src/compiler/diagnostics/wordedDiagnostics";
 import { coded, messageText } from "../reportText";
+import { reportUpstream } from "../../src/compiler/diagnostics/defineDiagnostics";
 
 const FACTS: ScriptFacts = {
   uri: "file:///test.sd",
@@ -317,9 +318,7 @@ describe("migrated LocalSyntaxRule plugins (#3725)", () => {
             kind: "diagnostic",
             from: node.from - 1,
             to: node.to,
-            code: "stale-before-start",
-            severity: DiagnosticSeverity.Warning,
-            message: "stale-before-start",
+            report: reportUpstream("stale-before-start", "warning", "stale-before-start"),
           },
         ];
       },

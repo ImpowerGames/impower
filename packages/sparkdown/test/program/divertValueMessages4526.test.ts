@@ -197,8 +197,7 @@ describe("a divert target as a definition's value is one error, from its arrow (
 });
 
 describe("an arrow before a variable, which the program cannot hold, always has its error on the name (#4526)", () => {
-  const countOf = (name: string) =>
-    `\`${name}\` is a variable, so remove the \`->\` before it: \`count.visits(${name})\`.`;
+  const countOf = (name: string) => coded("arrow-before-count-variable", { variable: name, call: "count.visits" });
   const uncalled = (...body: string[]) => `${scene("Hi.")}${block("function _idle()", ...body)}end\n`;
   const table = ["return {", `  a = -> ${X},`, "}"];
   const count = ["return {", `  a = count.visits(-> ${X}),`, "}"];

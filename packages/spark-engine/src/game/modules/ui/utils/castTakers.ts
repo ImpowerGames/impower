@@ -1,5 +1,6 @@
 import {
   callsAlong,
+  CONTENT_TAGS,
   controlFlowBodies,
   isCast,
   isTemplated,
@@ -10,7 +11,7 @@ import {
   type LayoutTreePath,
 } from "@impower/sparkdown/src/compiler/syntax";
 import type { ElementNode, ForNode, IfNode, MatchNode, SparkProgram, StreamNode } from "@impower/sparkdown/src/compiler/types";
-import { CONTENT_TAGS, placeName } from "../inspect/LayoutCatalog";
+import { placeName } from "../inspect/LayoutCatalog";
 
 type Sparkle = SparkProgram["sparkle"];
 
@@ -26,6 +27,7 @@ export interface CastElement extends Pick<LayoutTreeElement, "node" | "path"> {
   name: string;
   written: string;
   drawing: number;
+  owner: number;
   conditions: readonly Condition[];
 }
 
@@ -68,6 +70,7 @@ const findElements = (sparkle: Sparkle | undefined, layout: string): ByCast => {
         name: placeName(node, around),
         written: lineName(node, around),
         drawing: drawings.get(template.owner)! - 1,
+        owner: depth,
         conditions: conditionsOf(path.slice(depth)),
       });
     }
@@ -116,6 +119,8 @@ const alwaysDrawn = (among: readonly (readonly Condition[])[], given: readonly C
   });
 };
 
+const isNamed = ({ name, written }: CastElement, target: string): boolean => name === target || written === target;
+
 export function castTakers(
   sparkle: Sparkle | undefined,
   layout: string,
@@ -131,11 +136,10 @@ export function castTakers(
       (!shown || shown.has(drawing)) &&
       (matchesSelector(written, target) || (content === "image" && matchesSelector(name, target))),
   );
-  const isNamed = ({ name, written }: CastElement) => name === target || written === target;
-  const named = matches.filter(isNamed);
+  const named = matches.filter((element) => isNamed(element, target));
   const others = matches.filter(
     (element) =>
-      !isNamed(element) &&
+      !isNamed(element, target) &&
       !element.name.split(" ").some((word) => CONTENT_TAGS.has(word)) &&
       !alwaysDrawn(
         named.filter(({ drawing }) => drawing === element.drawing).map(({ conditions }) => conditions),
@@ -143,4 +147,15 @@ export function castTakers(
       ),
   );
   return [...named, ...others];
+}
+
+export function takersDrawn(
+  takers: readonly CastElement[],
+  target: string,
+  draws: (element: CastElement) => boolean,
+): readonly CastElement[] {
+  const drawn = takers.filter((element) => element.conditions.length === 0 || draws(element));
+  const named = new Set(drawn.filter((element) => isNamed(element, target)).map(({ drawing }) => drawing));
+  const taking = drawn.filter((element) => isNamed(element, target) || !named.has(element.drawing));
+  return taking.length > 0 ? taking : takers;
 }

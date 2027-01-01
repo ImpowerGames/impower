@@ -658,6 +658,7 @@ An entry is on screen while it has content, and [`#clear`](./Structure.md#clear-
 - Without `#clear`, the picture stays until the script hides it. This suits a game that keeps several characters on screen.
 - With `#clear`, the picture lasts as long as the line that showed it is on screen: one line in a dialogue box, and as long as that line's entry stays in a stream, which keeps both speakers of an exchange up. It leaves when `[[clear NAME]]`, or a `#replace` or `#clear` on the stream, removes that entry.
 - If the next line shows a picture of the same character, the picture is replaced, not emptied, so the entry stays and only its `#variant` changes.
+- When an `if` in the template chooses between elements, only the ones drawn when the next line shows count. An element without `#clear` in a branch that is not drawn does not keep the entry.
 
 When the speaker changes, the new entry arrives while the old one plays its `@hide`, and the line's words wait for neither. The old entry gives up its room at once, so in a cast whose entries stand side by side the new one is at its final place from its first frame, and the old one leaves from where it stood, drawn under the new one. The entries of a stream trade places by the same rule (see [Replacing at each run](#replacing-at-each-run)).
 

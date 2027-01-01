@@ -2,8 +2,10 @@ import { ownEntry } from "../../../core/utils/ownEntry";
 import { hashText } from "@impower/sparkdown/src/morph/hash";
 import {
   callsAlong,
+  CONTENT_TAGS,
   holdsElement,
   isContent,
+  isEmptyContent,
   isTemplated,
   limitsLine,
   clearMarkOf,
@@ -80,16 +82,6 @@ export type PlacesIn = (
   root: string | undefined,
   layout: string,
 ) => ElementPlace[];
-
-export const CONTENT_TAGS: ReadonlySet<string> = new Set(["text", "stroke", "image", "mask"]);
-
-const isEmptyContent = (node: BodyNode): boolean =>
-  node.kind === "element" &&
-  CONTENT_TAGS.has(node.tag) &&
-  !node.content?.length &&
-  !node.params?.length &&
-  !node.children.length &&
-  Object.keys(node.props).length === 0;
 
 const CONTENT_OF: Record<ContentKind, readonly string[]> = { text: ["text", "stroke"], image: ["image", "mask"] };
 
@@ -194,7 +186,7 @@ const watchedConditions = (styles: Record<string, unknown> | undefined): Watched
   const showing = new Set<string>();
   const line = new Set<string>();
   const read = (key: string, afterCombinator: boolean) => {
-    const reading = readSparkleSelector(key, afterCombinator);
+    const reading = readSparkleSelector(key, { afterCombinator });
     for (const { state, name } of reading.gameWideStates) {
       if (state === SHOWING_STATE) {
         showing.add(name);

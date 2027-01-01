@@ -5,7 +5,6 @@ import { buildPreviewFixture } from "../../../../scripts/bench/preview-fixture.m
 import { evaluationName, ProjectValidationRunner, replayEvaluation, type Evaluation } from "../../src/compiler/validators/ProjectValidationRunner";
 import { SparkdownAnnotation } from "../../src/compiler/documents/SparkdownAnnotation";
 import { SparkdownCompiler } from "../../src/compiler/SparkdownCompiler";
-import { DiagnosticSeverity } from "../../src/compiler/types/diagnosticTypes";
 import type { SparkProgram } from "../../src/compiler/types/programTypes";
 import type { AnnotationItem, StatementValidator } from "../../src/compiler/validators/contracts";
 import { DERIVED_TABLES, GROUP_VALIDATORS, PROJECT_CHECKS, STATEMENT_VALIDATORS } from "../../src/compiler/validators/registry";
@@ -13,6 +12,7 @@ import {
   EXPECTED_PROPERTY_VALUE,
   SCHEMA_SCALAR_TYPES,
 } from "../../src/compiler/validators/tables/declarationExpectations";
+import { reportUpstream } from "../../src/compiler/diagnostics/defineDiagnostics";
 
 const ROOT = "file:///proj/";
 const MAIN = `${ROOT}main.sd`;
@@ -239,9 +239,7 @@ describe("replaying every evaluation against only what it read (#3387)", () => {
     kind: "diagnostic" as const,
     from: item.from,
     to: item.to,
-    code: "missing",
-    severity: DiagnosticSeverity.Warning,
-    message: "missing",
+    report: reportUpstream("missing", "warning", "missing"),
   });
 
   test("a validator that reports without reading the project is refused by name", () => {
@@ -264,6 +262,6 @@ describe("replaying every evaluation against only what it read (#3387)", () => {
     });
     expect(mismatches(runner.evaluations)).toEqual([]);
     outside.declared = true;
-    expect(mismatches(runner.evaluations)).toEqual([`sneaky replayed to {"outcomes":[],"facts":[]}, not {"outcomes":[{"kind":"diagnostic","from":5,"to":7,"code":"missing","severity":2,"message":"missing"}],"facts":[]}`]);
+    expect(mismatches(runner.evaluations)).toEqual([`sneaky replayed to {"outcomes":[],"facts":[]}, not {"outcomes":[{"kind":"diagnostic","from":5,"to":7,"report":{"code":"missing","severity":"warning","message":{"kind":"markdown","value":"missing"},"values":{}}}],"facts":[]}`]);
   });
 });
