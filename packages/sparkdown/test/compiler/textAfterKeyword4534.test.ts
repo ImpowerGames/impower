@@ -375,6 +375,8 @@ describe("the text the report marks and shows (I-4534)", () => {
     ["a comment before the text after an `until`", ["repeat", "  Once.", "until x --[[ note ]] Hello."], "Hello.", coded("text-after-keyword-condition", { keyword: "until", text: "`Hello.`" })],
     ["a comment after the text of a `match`", ["match n Hello. // note", "  | 0 => One.", "end"], "Hello.", coded("text-after-alternator-value", { keyword: "match" })],
     ["a comment after an arm on the line of a `match`", ["match n | 0 => One. // note", "  | other => Two.", "end"], "| 0 => One.", coded("block-after-keyword-value", { keyword: "match" })],
+    ["the text after a `match` whose value holds a comment", ["match math.max(1, // note", "    n) is great.", "  | 0 => One.", "end"], "is great.", coded("text-after-alternator-value", { keyword: "match" })],
+    ["the text after an `until` whose value holds a comment", ["repeat", "  Once.", "until math.max(1, // note", "    n) > 0 Hello."], "Hello.", coded("text-after-keyword-condition", { keyword: "until", text: "`Hello.`" })],
     ["a comment after the text of an `until`", ["repeat", "  Once.", "until x Hello. // note"], "Hello.", coded("text-after-keyword-condition", { keyword: "until", text: "`Hello.`" })],
     ["a division by a name", ["repeat", "  Once.", "until n \\ n == 3 Hello."], "Hello.", coded("text-after-keyword-condition", { keyword: "until", text: "`Hello.`" })],
     ["a division by brackets", ["repeat", "  Once.", "until n \\ (n) Hello."], "Hello.", coded("text-after-keyword-condition", { keyword: "until", text: "`Hello.`" })],

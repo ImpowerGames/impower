@@ -229,6 +229,10 @@ describe("a comment after a tag", () => {
     ["Hello. # see http:\\//example.com // note", ["see http://example.com"]],
     ["Hello. # see `http://example.com` now", ["see `http://example.com` now"]],
     ["Hello. # see `http://example.com", ["see `http:"]],
+    ["Hello. # see ``a`b // c`` // note", ["see ``a`b // c``"]],
+    ["Hello. # see ```a``b // c``` // note", ["see ```a``b // c```"]],
+    ["Hello. # see `a``b // c` // note", ["see `a``b // c`"]],
+    ["Hello. # see ``a`b // c // note", ["see ``a`b"]],
     ["Hello. # {coins} http:\\//example.com", ["2 http://example.com"]],
     ["Hello. # a \\\\// note", ["a \\"]],
   ])("`%s` has the tags %j", (line, tags) => {
@@ -243,6 +247,11 @@ describe("a comment after a tag", () => {
     ['Go [only # see {"http://example.com"}] gone', "Go only"],
     [`Go [only # see {"a // b" .. '/*'} now] gone`, "Go only"],
     ["Go # see {1 /* note */} now", "Go"],
+    ["Go # see {[[http://example.com]]}", "Go"],
+    ["Go # see {[=[a // ]] /* b]=]} // note", "Go"],
+    ["Go [only # see {[[http://example.com]]}] gone", "Go only"],
+    ["Go # see ``a`b // c`` // note", "Go"],
+    ["Go [only # see ``a`b // c``] gone", "Go only"],
   ])("an option's tag reads a value in braces whole: `%s`", (option, label) => {
     expect(play(scene("choose", `  * ${option}`, "    Gone.", "end")).choices).toEqual([label]);
   });
@@ -254,6 +263,8 @@ describe("a comment after a tag", () => {
   test("an arm's tag ends at its comment", () => {
     expect(play(scene("queue", "  | Red. # lamp // note", "  | Blue.", "end")).tags).toEqual(["lamp"]);
     expect(play(scene("A .. queue | red # lamp /* note */ | blue .. door.")).tags).toEqual(["lamp"]);
+    expect(play(scene("queue", "  | Red. # see ``a`b // c`` // note", "  | Blue.", "end")).tags).toEqual(["see ``a`b // c``"]);
+    expect(play(scene("A .. queue | red # see ``a`b // c`` | blue .. door.")).tags).toEqual(["see ``a`b // c``"]);
   });
 });
 
@@ -289,6 +300,25 @@ describe("the title page", () => {
   });
 });
 
+describe("a closed comment inside a line of the title page", () => {
+  const messages = (line: string) => compile(`---\n${line}\n---\n${scene("Hi.")}`).diagnostics;
+
+  test("is no part of the type-checking mode", () => {
+    expect(messages("typecheck: str/* note */ict")).toEqual([]);
+    const [message, ...rest] = messages("typecheck: strict /* note */ extra");
+    expect(rest).toEqual([]);
+    expect(message).toContain("2:11 unknown-typecheck-mode");
+    expect(message).toContain("strict extra");
+  });
+
+  test("is no part of the line a message shows", () => {
+    for (const [line, column] of [['title = /* note */ "The Fare"', 0], ['/* note */ title = "The Fare" // note', 11]] as const) {
+      const parts = JSON.stringify({ keyword: "title", line: 'title = "The Fare"', value: "The Fare" });
+      expect(messages(line), line).toEqual([`2:${column} equals-in-front-matter-field ${parts}`]);
+    }
+  });
+});
+
 describe("a layout attribute's value", () => {
   const sourceOf = (line: string) => {
     const { program } = play(`layout hud {\n  ${line}\n}\n${scene("Hi.")}`);
@@ -316,6 +346,25 @@ describe("a layout attribute's value", () => {
   ])("a value in parentheses ends at the comment in `%s`", (line) => {
     const row = line.endsWith("{") ? rowOf(line) : (play(`layout hud {\n  ${line}\n}\n${scene("Hi.")}`).program as any).sparkle.layouts.hud.children[0];
     expect(row.props.width.value).toBe("calc(1px)");
+  });
+
+  test.each([
+    ["image #src=url(https://example.com/a.png)", "url(https:"],
+    ["image #src=url('https://example.com/a.png')", "url('https://example.com/a.png')"],
+    ["image #src=calc(1px // note", "calc(1px"],
+    ["image #src=calc(1px /* note */", "calc(1px"],
+    ["image #src=a(b(c // note", "a(b(c"],
+  ])("the parentheses of `%s` hold `%s`", (line, value) => {
+    expect(sourceOf(line)?.trim()).toBe(value);
+  });
+
+  test.each([
+    ["on one line", ['row #gap={n} /* note */text "Hi"']],
+    ["over two lines", ["row #gap={n} /* note", '*/text "Hi"']],
+    ["over two lines, right after a handler in braces", ["row @click={ print(n) }/* note", '*/text "Hi"']],
+  ])("an element begins right after a comment that closes %s", (_place, lines) => {
+    const { program } = compile(`store n = 4\nlayout hud {\n${lines.map((line) => `  ${line}\n`).join("")}}\n${scene("Hi.")}`);
+    expect((program as any).sparkle.layouts.hud.children).toHaveLength(2);
   });
 
   test.each([

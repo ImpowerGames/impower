@@ -11,6 +11,7 @@ const INTERPOLATED_TEXT = /(?:\\[^]|[^`{\\])*([`{])?/y;
 const FRONT_MATTER_DASHES = "--";
 const TRAILING_FRONT_MATTER_DASHES = new RegExp(String.raw`\s+${FRONT_MATTER_DASHES}.*$`);
 const FRONT_MATTER_PIECE = /\\.|(?<!`)(`+)(?!`).*?(?<!`)\1(?!`)|\/\*.*?\*\/|\/[/*]/g;
+const CLOSED_FRONT_MATTER_COMMENT = /(?<kept>\\.|(?<!`)(`+)(?!`).*?(?<!`)\2(?!`))|[ \t]*\/\*.*?\*\//g;
 
 export interface CodeComment {
   from: number;
@@ -124,6 +125,10 @@ function withoutFrontMatterSlashes(line: string): string {
 
 export function withoutFrontMatterComment(line: string): string {
   return withoutFrontMatterSlashes(line).replace(TRAILING_FRONT_MATTER_DASHES, "");
+}
+
+export function withoutClosedFrontMatterComments(text: string): string {
+  return text.replace(CLOSED_FRONT_MATTER_COMMENT, "$<kept>").trim();
 }
 
 export function frontMatterValueText(text: string): string {

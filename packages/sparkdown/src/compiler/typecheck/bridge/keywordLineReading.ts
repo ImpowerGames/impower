@@ -295,7 +295,7 @@ function readValue(from: number, limit: number, read: ReadText): Value {
 const isBlank = (from: number, to: number, read: ReadText): boolean => isBlankOrComment(read(from, Math.max(from, to)));
 
 function withoutSlashComment(written: string): string {
-  for (const { groups, index } of written.matchAll(PIECES)) if (groups!["slashes"]) return written.slice(0, index);
+  for (const { 0: piece, groups, index } of written.matchAll(PIECES)) if (groups!["slashes"] && index + piece.length === written.length) return written.slice(0, index);
   return written;
 }
 

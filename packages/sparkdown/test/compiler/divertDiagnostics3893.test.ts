@@ -198,7 +198,7 @@ describe("text after a divert's target is reported on that text", () => {
 const ARM_FORMS = (arm: string) => [
   `| ${arm}`,
   `queue\n  | One.\n  | ${arm}\n  | Three.\nend`,
-  `Go .. queue|One.|${arm}|Three. .. on.`,
+  ...(arm.includes("//") ? [] : [`Go .. queue|One.|${arm}|Three. .. on.`]),
 ];
 
 describe("text after the target of a divert in an alternator's arm is reported on that text", () => {

@@ -1,5 +1,5 @@
 import { report, type Reported } from "../../diagnostics/defineDiagnostics.ts";
-import { withoutFrontMatterComment } from "../../syntax/codeComments";
+import { withoutClosedFrontMatterComments, withoutFrontMatterComment } from "../../syntax/codeComments";
 import { startsFrontMatterField } from "../../syntax/frontMatterSyntax";
 import { lineTextSpan } from "../../syntax/luauTreeHelpers";
 import { findExplicitChild } from "../../syntax/ruleNames";
@@ -37,7 +37,9 @@ export const FRONT_MATTER_LINES: ScriptRule = {
         const line = lineTextSpan(node.from, frontMatter.to, { read });
         if (!line) continue;
         const text = withoutFrontMatterComment(line.text);
-        outcomes.push(validationDiagnostic(unreadLine(text), line.from, line.from + text.length));
+        const from = text.length - text.trimStart().length;
+        const written = withoutClosedFrontMatterComments(line.text.slice(from, text.length));
+        outcomes.push(validationDiagnostic(unreadLine(written), line.from + from, line.from + text.length));
       }
     }
     return outcomes;

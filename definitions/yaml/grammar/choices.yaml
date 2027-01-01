@@ -70,20 +70,27 @@ variables:
   # lookaround: CHOICE_ONLY_TAG_STRING reads a quote, and SparkdownInlineComment a `//` outside one.
   CHOICE_ONLY_TAG_VALUE_PART:
     - '{{CHOICE_ONLY_TAG_STRING}}'
+    - '{{SCAN_LONG_BRACKETS}}'
     - '{{BLOCK_COMMENT_CLOSED}}'
     - (?!{{CHOICE_ONLY_TAG_VALUE_END}}){{CHOICE_ONLY_REGION_CHARACTER}}
 
   CHOICE_ONLY_TAG_VALUE: '[{]{{CHOICE_ONLY_TAG_VALUE_PART}}*[}]'
 
-  # lookaround: the closing backtick of a code span in a tag is read by CHOICE_ONLY_TAG_UNIT.
+  # lookaround: the closing backtick of a code span in a tag is read by CHOICE_ONLY_TAG_SPAN.
   CHOICE_ONLY_TAG_SPAN_CHARACTER: (?![`]){{CHOICE_ONLY_REGION_CHARACTER}}
+
+  CHOICE_ONLY_TAG_SPAN:
+    - '{{TAG_RUN_1}}{{CHOICE_ONLY_TAG_SPAN_CHARACTER}}+({{TAG_OTHER_RUN_1}}{{CHOICE_ONLY_TAG_SPAN_CHARACTER}}+)*{{TAG_RUN_1}}'
+    - '{{TAG_RUN_2}}{{CHOICE_ONLY_TAG_SPAN_CHARACTER}}+({{TAG_OTHER_RUN_2}}{{CHOICE_ONLY_TAG_SPAN_CHARACTER}}+)*{{TAG_RUN_2}}'
+    - '{{TAG_RUN_3}}{{CHOICE_ONLY_TAG_SPAN_CHARACTER}}+({{TAG_OTHER_RUN_3}}{{CHOICE_ONLY_TAG_SPAN_CHARACTER}}+)*{{TAG_RUN_3}}'
+    - '{{TAG_RUN_4}}{{CHOICE_ONLY_TAG_SPAN_CHARACTER}}+({{TAG_OTHER_RUN_4}}{{CHOICE_ONLY_TAG_SPAN_CHARACTER}}+)*{{TAG_RUN_4}}'
 
   # lookaround: as TAG_TEXT_UNIT, in ChoiceOnlyText, whose end a tag's text never
   # passes outside a comment.
   CHOICE_ONLY_TAG_UNIT:
     - '[\\]{2}'
     - '{{TAG_ESCAPED_SLASHES}}'
-    - '[`]+{{CHOICE_ONLY_TAG_SPAN_CHARACTER}}+[`]+'
+    - '{{CHOICE_ONLY_TAG_SPAN}}'
     - '{{CHOICE_ONLY_TAG_VALUE}}'
     - '{{BLOCK_COMMENT_CLOSED}}'
     - (?!{{CHOICE_TAG_UNIT_END}}){{CHOICE_ONLY_REGION_CHARACTER}}
@@ -502,19 +509,26 @@ variables:
   # lookaround: CHOICE_START_TAG_STRING reads a quote, and SparkdownInlineComment a `//` outside one.
   CHOICE_START_TAG_VALUE_PART:
     - '{{CHOICE_START_TAG_STRING}}'
+    - '{{SCAN_LONG_BRACKETS}}'
     - '{{BLOCK_COMMENT_CLOSED}}'
     - (?!{{CHOICE_START_TAG_VALUE_END}}){{CHOICE_START_REGION_CHARACTER}}
 
   CHOICE_START_TAG_VALUE: '[{]{{CHOICE_START_TAG_VALUE_PART}}*[}]'
 
-  # lookaround: the closing backtick of a code span in a tag is read by CHOICE_START_TAG_UNIT.
+  # lookaround: the closing backtick of a code span in a tag is read by CHOICE_START_TAG_SPAN.
   CHOICE_START_TAG_SPAN_CHARACTER: (?![`]){{CHOICE_START_REGION_CHARACTER}}
+
+  CHOICE_START_TAG_SPAN:
+    - '{{TAG_RUN_1}}{{CHOICE_START_TAG_SPAN_CHARACTER}}+({{TAG_OTHER_RUN_1}}{{CHOICE_START_TAG_SPAN_CHARACTER}}+)*{{TAG_RUN_1}}'
+    - '{{TAG_RUN_2}}{{CHOICE_START_TAG_SPAN_CHARACTER}}+({{TAG_OTHER_RUN_2}}{{CHOICE_START_TAG_SPAN_CHARACTER}}+)*{{TAG_RUN_2}}'
+    - '{{TAG_RUN_3}}{{CHOICE_START_TAG_SPAN_CHARACTER}}+({{TAG_OTHER_RUN_3}}{{CHOICE_START_TAG_SPAN_CHARACTER}}+)*{{TAG_RUN_3}}'
+    - '{{TAG_RUN_4}}{{CHOICE_START_TAG_SPAN_CHARACTER}}+({{TAG_OTHER_RUN_4}}{{CHOICE_START_TAG_SPAN_CHARACTER}}+)*{{TAG_RUN_4}}'
 
   # lookaround: as CHOICE_ONLY_TAG_UNIT, in ChoiceStartText.
   CHOICE_START_TAG_UNIT:
     - '[\\]{2}'
     - '{{TAG_ESCAPED_SLASHES}}'
-    - '[`]+{{CHOICE_START_TAG_SPAN_CHARACTER}}+[`]+'
+    - '{{CHOICE_START_TAG_SPAN}}'
     - '{{CHOICE_START_TAG_VALUE}}'
     - '{{BLOCK_COMMENT_CLOSED}}'
     - (?!{{CHOICE_TAG_UNIT_END}}){{CHOICE_START_REGION_CHARACTER}}

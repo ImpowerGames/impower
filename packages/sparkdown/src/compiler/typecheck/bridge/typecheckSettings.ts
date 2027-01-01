@@ -2,7 +2,7 @@ import type { Tree } from "@lezer/common";
 import type { SyntaxNodeLike } from "@impower/textmate-grammar-tree/src/tree/types/SyntaxNodeLike";
 import { amendRejection } from "../../syntax/amendHeaders";
 import { amendModeOf } from "../../syntax/amendSyntax";
-import { frontMatterValueText } from "../../syntax/codeComments";
+import { frontMatterValueText, withoutClosedFrontMatterComments } from "../../syntax/codeComments";
 import { topLevelNodes } from "../../syntax/cstTraversal";
 import { startsFrontMatterField } from "../../syntax/frontMatterSyntax";
 import { defineMemberContent, defineKindNode, propertyAssignment } from "../../syntax/defineSyntax";
@@ -57,7 +57,9 @@ export function frontMatterSetting(frontMatter: SyntaxNodeLike, read: Read): Typ
     const value = descendant(field, "FrontMatterString");
     if (!value) return { value: "", from: keyword.to, to: keyword.to };
     const text = frontMatterValueText(read(value.from, value.to));
-    return trimmed(read, value.from + text.length - text.trimStart().length, value.from + text.length);
+    const from = value.from + text.length - text.trimStart().length;
+    const to = value.from + text.length;
+    return { value: withoutClosedFrontMatterComments(read(from, to)), from, to };
   }
   return undefined;
 }

@@ -43,18 +43,30 @@ variables:
     - '{{TAG_ESCAPED_SLASHES}}'
     - '{{BLOCK_COMMENT_CLOSED}}'
 
+  ARM_TAG_SPAN:
+    - '{{TAG_RUN_1}}[^`|\r\n]+({{TAG_OTHER_RUN_1}}[^`|\r\n]+)*{{TAG_RUN_1}}'
+    - '{{TAG_RUN_2}}[^`|\r\n]+({{TAG_OTHER_RUN_2}}[^`|\r\n]+)*{{TAG_RUN_2}}'
+    - '{{TAG_RUN_3}}[^`|\r\n]+({{TAG_OTHER_RUN_3}}[^`|\r\n]+)*{{TAG_RUN_3}}'
+    - '{{TAG_RUN_4}}[^`|\r\n]+({{TAG_OTHER_RUN_4}}[^`|\r\n]+)*{{TAG_RUN_4}}'
+
   # lookaround: as TAG_TEXT_UNIT, in an arm, whose end stands before its bar, its `end` or its glue.
   ARM_TAG_UNIT:
     - '[\\]{2}'
     - '{{TAG_ESCAPED_SLASHES}}'
-    - '[`]+[^`|\r\n]+[`]+'
+    - '{{ARM_TAG_SPAN}}'
     - '{{BLOCK_COMMENT_CLOSED}}'
     - (?!{{ARM_TAG_UNIT_END}})[^\r\n]
+
+  ARM_TAG_PLAIN_SPAN:
+    - '{{TAG_RUN_1}}[^`\r\n]+({{TAG_OTHER_RUN_1}}[^`\r\n]+)*{{TAG_RUN_1}}'
+    - '{{TAG_RUN_2}}[^`\r\n]+({{TAG_OTHER_RUN_2}}[^`\r\n]+)*{{TAG_RUN_2}}'
+    - '{{TAG_RUN_3}}[^`\r\n]+({{TAG_OTHER_RUN_3}}[^`\r\n]+)*{{TAG_RUN_3}}'
+    - '{{TAG_RUN_4}}[^`\r\n]+({{TAG_OTHER_RUN_4}}[^`\r\n]+)*{{TAG_RUN_4}}'
 
   # lookaround: as TAG_PLAIN_TEXT, where no brace is read.
   ARM_TAG_PLAIN_TEXT:
     - '[\\]{2}'
-    - '[`]+[^`\r\n]+[`]+'
+    - '{{ARM_TAG_PLAIN_SPAN}}'
     - (?!{{TAG_PLAIN_TEXT_END}})[^\n]
 
   # lookaround: where a styled span's text ends in an alternator's arm: where
