@@ -4,11 +4,14 @@
 //!
 //! Going back puts all of it into the story in place: every table, function and variable is the one it was, so an id that code outside the VM holds names the same one afterwards. What there was when the snapshot was taken holds what it held then, whether or not anything in the story reached it. What was made afterwards is no part of the snapshot, and what code outside the VM still holds of it stays as it is. A field of the host's is in every version of its table, so no way back undoes one.
 //!
+//! A snapshot holds the program it was captured in, and what it holds by an address, a symbol's id or a count id it holds in the terms of that one. A story that plays another version of the program by then goes back to it all the same: `super::translate` finds where the positions stand in the program, and what the program declares otherwise than the one of the snapshot did, its constants and the globals the snapshot knows nothing of, is as the program's own declarations left it. A chain of deltas can span versions whose tables only grew, since an id means the same in all of them.
+//!
 //! What belongs to one operation, as its warnings and its count of draws do, is in no snapshot, since none is running when one is taken. Neither are the tables the library is read as, which never change, the numbers that text names tables by, which are no part of the story, and what is the caller's: its holds on tables and functions, the verdicts it gave and the summary of what the story wrote.
 
 use alloc::string::String;
 use alloc::sync::Arc;
 use alloc::vec::Vec;
+use core::mem;
 
 use spark_program::{Address, Program, SequenceId};
 
@@ -23,6 +26,7 @@ use super::output::Line;
 use super::random::Random;
 use super::step::Stop;
 use super::thread::Threads;
+use super::translate::{Crossing, GoesOn, Moved, Translation, Whereabouts};
 use super::{Story, Vm};
 use crate::heap::{Digest, Digester, Heap, Kept, Marker, Trace};
 use crate::host::Host;
@@ -30,7 +34,7 @@ use crate::snapshot::{
     BeatRecord, History, LoadSnapshotError, Placement, RestoreError, SnapshotId, SnapshotKind,
     Snapshots, Still,
 };
-use crate::value::Value;
+use crate::value::{SymbolRef, Value};
 
 /// Where a story stands, with everything that says how it goes on from there.
 #[derive(Clone, Debug)]
@@ -49,6 +53,16 @@ struct Place {
 }
 
 impl Place {
+    /// Where its frames go on.
+    const fn stood(&self) -> Whereabouts<'_> {
+        Whereabouts {
+            frames: &self.frames,
+            position: self.position,
+            threads: &self.threads,
+            choices: &self.choices,
+        }
+    }
+
     /// How many bytes it holds.
     fn bytes(&self) -> usize {
         size_of::<Self>()
@@ -76,7 +90,7 @@ impl Digest for Captured {
             paused,
             waiting,
         } = &self.place;
-        to.number(u64::from(self.program.id()));
+        to.number(self.version);
         to.list(stack.iter(), |to, value| to.value(*value));
         line.digest(to);
         let (seed, drawn) = random.state();
@@ -114,6 +128,8 @@ impl Trace for Place {
 pub(super) struct Captured {
     /// The program whose positions and counts it holds.
     program: Arc<Program>,
+    /// Which of the versions that the VM played that was, counted from 0.
+    version: u64,
     place: Place,
     pub(super) counts: KeptCounts,
     pub(super) globals: KeptGlobals,
@@ -124,6 +140,19 @@ impl Captured {
     /// How many bytes it holds outside the heap.
     fn bytes(&self) -> usize {
         self.place.bytes() + self.counts.bytes() + self.globals.bytes() + self.objects.bytes()
+    }
+
+    /// Gives each symbol that a value it holds names the number that `renumber` gives for it.
+    pub(super) fn renumber(&mut self, renumber: &mut dyn FnMut(SymbolRef) -> SymbolRef) {
+        let place = &mut self.place;
+        for value in &mut place.stack {
+            *value = value.renumbered(renumber);
+        }
+        place.frames.renumber(renumber);
+        place.threads.renumber(renumber);
+        place.choices.renumber(renumber);
+        self.globals.renumber(renumber);
+        self.objects.renumber(renumber);
     }
 
     /// The name of the flow it stands in, where it stands in one that has a name.
@@ -242,22 +271,29 @@ impl<H: Host> Vm<H> {
     ///
     /// The beat history is cut back to the snapshot's beat. Afterwards the story is no longer untouched.
     ///
+    /// Where the snapshot was captured in an earlier version of the program, the story goes on where the snapshot's positions stand in this one. A position whose statement an edit changed is found by the source around it, or refused, as `placement` says. The program's constants hold what the program gives them, and a global that it declares and the snapshot knows nothing of holds what its declaration gave it.
+    ///
     /// # Errors
     ///
-    /// [`RestoreError::StaleSnapshot`] for a snapshot that was let go, and [`RestoreError::Unplaced`] where the program is another than the one the snapshot was captured in. The story then stands where it stood.
+    /// [`RestoreError::StaleSnapshot`] for a snapshot that was let go, and [`RestoreError::Unplaced`] where the program has no place for one of its positions, or for [`Placement::Exact`] does not hold it as it was captured. The story then stands where it stood.
     pub fn restore(
         &mut self,
         snapshot: SnapshotId,
         placement: Placement,
     ) -> Result<(), RestoreError> {
         let story = &mut self.story;
-        story.restorable(snapshot, placement)?;
+        let translation = story.restorable(snapshot, placement)?;
         story.snapshots.hold(snapshot);
-        story.go_back(snapshot);
-        let executed = story.executed;
+        let from = story.program_of(snapshot);
+        story.go_back(snapshot, translation);
+        let (executed, to) = (story.executed, Arc::clone(&story.program));
+        let now = |choice| match from {
+            Some(from) if !Arc::ptr_eq(&from, &to) => Crossing::new(&from, &to).choice(choice),
+            Some(_) | None => Some(choice),
+        };
         story
             .history
-            .go_back(&mut story.snapshots, snapshot, executed);
+            .go_back(&mut story.snapshots, snapshot, executed, now);
         story.snapshots.let_go(snapshot);
         story.let_go_of_freed();
         story.collect_when_wanted();
@@ -271,15 +307,14 @@ impl<H: Host> Vm<H> {
     /// [`LoadSnapshotError::StaleSnapshot`] for a snapshot that was let go, and [`LoadSnapshotError::Unloadable`] for one after a choice and one that was captured in another program. The story then stands where it stood, with the history it had.
     pub fn load_snapshot(&mut self, snapshot: SnapshotId) -> Result<(), LoadSnapshotError> {
         let story = &mut self.story;
-        match story.restorable(snapshot, Placement::Exact) {
-            Ok(()) if story.snapshots.after(snapshot).is_none() => {}
-            Ok(()) | Err(RestoreError::Unplaced { .. }) => {
-                return Err(LoadSnapshotError::Unloadable);
-            }
-            Err(RestoreError::StaleSnapshot) => return Err(LoadSnapshotError::StaleSnapshot),
+        let program = story.program_of(snapshot);
+        let program = program.ok_or(LoadSnapshotError::StaleSnapshot)?;
+        let is_own = Arc::ptr_eq(&program, &story.program);
+        if !is_own || story.snapshots.after(snapshot).is_some() {
+            return Err(LoadSnapshotError::Unloadable);
         }
         story.snapshots.hold(snapshot);
-        story.go_back(snapshot);
+        story.go_back(snapshot, None);
         let loaded = story.capture(SnapshotKind::Delta);
         let executed = story.executed;
         story
@@ -326,15 +361,22 @@ impl<H: Host> Vm<H> {
 }
 
 impl Story {
-    /// Whether the story stands at the snapshot it was last captured as or went back to, with nothing executed, written or counted since.
+    /// The program that a snapshot was captured in, or `None` for one that was let go.
+    fn program_of(&self, snapshot: SnapshotId) -> Option<Arc<Program>> {
+        let captured = self.snapshots.captured(snapshot)?;
+        Some(Arc::clone(&captured.program))
+    }
+
+    /// Whether the story stands at the snapshot it was last captured as or went back to, with nothing executed, written or counted since. One that was captured in another version of the program is none it stands at.
     fn still(&self) -> Still {
         let unchanged =
             self.heap.is_unwritten() && self.counts.is_unchanged() && self.globals.is_unchanged();
+        let is_own = |base: &Base| {
+            let captured = self.snapshots.captured(base.snapshot);
+            captured.is_some_and(|captured| Arc::ptr_eq(&captured.program, &self.program))
+        };
         let base = self.base.filter(|base| {
-            unchanged
-                && !base.left
-                && base.executed == self.executed
-                && self.snapshots.contains(base.snapshot)
+            unchanged && !base.left && base.executed == self.executed && is_own(base)
         });
         base.map_or(Still::Moved, |base| Still::At(base.snapshot))
     }
@@ -359,6 +401,7 @@ impl Story {
         };
         let captured = Captured {
             program: Arc::clone(&self.program),
+            version: self.version,
             place,
             counts,
             globals,
@@ -383,6 +426,7 @@ impl Story {
         };
         let captured = Captured {
             program: Arc::clone(&captured.program),
+            version: captured.version,
             place: captured.place.clone(),
             counts: Counts::keep_again(&counts),
             globals,
@@ -398,26 +442,28 @@ impl Story {
         again
     }
 
-    /// Whether the story can go back to `snapshot`, and why not. A snapshot has a place in the program it was captured in alone, whichever placement is asked for.
-    fn restorable(&self, snapshot: SnapshotId, placement: Placement) -> Result<(), RestoreError> {
+    /// How the story goes back to `snapshot`, or why it cannot: where the snapshot's positions stand in the program, or `None` for a snapshot that was captured in the program itself.
+    fn restorable(
+        &self,
+        snapshot: SnapshotId,
+        placement: Placement,
+    ) -> Result<Option<Translation>, RestoreError> {
         let captured = self.snapshots.captured(snapshot);
         let captured = captured.ok_or(RestoreError::StaleSnapshot)?;
-        let is_placed = match placement {
-            Placement::Translated | Placement::Exact => {
-                Arc::ptr_eq(&captured.program, &self.program)
-            }
-        };
-        if is_placed {
-            Ok(())
-        } else {
-            Err(RestoreError::Unplaced {
-                flow: captured.flow(),
-            })
+        if Arc::ptr_eq(&captured.program, &self.program) {
+            return Ok(None);
         }
+        let crossing = Crossing::new(&captured.program, &self.program);
+        let stood = captured.place.stood();
+        let translation = Translation::of(crossing, stood, &self.heap, placement);
+        let unplaced = || RestoreError::Unplaced {
+            flow: captured.flow(),
+        };
+        translation.map(Some).ok_or_else(unplaced)
     }
 
-    /// Puts everything that `snapshot` holds back into the story, which was captured in the program it plays.
-    fn go_back(&mut self, snapshot: SnapshotId) {
+    /// Puts everything that `snapshot` holds back into the story. `translation` says where its positions stand, where it was captured in another version of the program.
+    fn go_back(&mut self, snapshot: SnapshotId, translation: Option<Translation>) {
         self.settle_writes();
         self.settle_written_cells();
         self.end_threads();
@@ -426,9 +472,57 @@ impl Story {
         let Some(to) = layers.first() else {
             return;
         };
+        let from = Arc::clone(&to.program);
+        let place = to.place.clone();
         let base = self.base.map(|base| base.snapshot);
         let between = base.and_then(|base| self.snapshots.between(base, snapshot));
         let between = between.map(|between| captured_in(&self.snapshots, &between));
+        go_back_with(
+            &layers,
+            between.as_deref(),
+            &mut self.counts,
+            &mut self.globals,
+            &mut self.heap,
+        );
+        let is_own = |captured: &&Captured| Arc::ptr_eq(&captured.program, &self.program);
+        let is_linked = between
+            .as_ref()
+            .is_some_and(|between| layers.iter().chain(between).all(is_own));
+        if let Some(translation) = translation {
+            let program = Arc::clone(&self.program);
+            let crossing = Crossing::new(&from, &program);
+            if !crossing.keeps_tables() {
+                let counts = Counts::keep_again(&each(&layers, |captured| &captured.counts));
+                let counts = counts.renumbered(crossing.count_ids());
+                self.counts.go_back(&[&counts], None);
+            }
+            let objects = each(&layers, |captured| &captured.objects);
+            self.initial
+                .give(&program, &objects, &mut self.globals, &mut self.heap);
+            let waiting = place.waiting.clone();
+            let stands = |name, kind| self.global_kind(name) == Some(kind);
+            let place = Place {
+                waiting: self.initial.waiting_beside(waiting, &objects, stands),
+                ..place
+            };
+            self.globals.link(self.linked.globals(), &mut self.heap);
+            self.stand(place);
+            self.translate(crossing, translation);
+            self.stand_at(snapshot);
+            if !crossing.keeps_tables() {
+                self.base = None;
+            }
+        } else {
+            if !is_linked {
+                self.globals.link(self.linked.globals(), &mut self.heap);
+            }
+            self.stand(place);
+            self.stand_at(snapshot);
+        }
+    }
+
+    /// Makes the story stand at `place`.
+    fn stand(&mut self, place: Place) {
         let Place {
             stack,
             line,
@@ -441,14 +535,7 @@ impl Story {
             last_sequence,
             paused,
             waiting,
-        } = to.place.clone();
-        go_back_with(
-            &layers,
-            between.as_deref(),
-            &mut self.counts,
-            &mut self.globals,
-            &mut self.heap,
-        );
+        } = place;
         self.stack = stack;
         self.line = line;
         self.random = random;
@@ -462,7 +549,45 @@ impl Story {
         self.definitions.wait_again(waiting);
         self.untouched = false;
         self.note_gone_back();
-        self.stand_at(snapshot);
+    }
+
+    /// Takes the story, which stands where a snapshot of the first program of `crossing` did, to where `translation` says that is in the second, which it plays. An address of an instruction that the program no longer holds stays what it is, since it names nothing else for as long as the program's tables only grow.
+    fn translate(&mut self, crossing: Crossing<'_>, translation: Translation) {
+        let held = (
+            mem::take(&mut self.frames),
+            mem::take(&mut self.threads),
+            mem::take(&mut self.choices),
+        );
+        let Moved {
+            frames,
+            position,
+            mut threads,
+            choices,
+            goes_on,
+            left,
+        } = translation.apply(crossing, self.position, held, &mut self.heap);
+        for (cell, held) in threads.find_links(&frames) {
+            self.heap.move_cell(cell, held);
+        }
+        self.frames = frames;
+        self.threads = threads;
+        self.choices = choices;
+        self.position = position;
+        if goes_on == GoesOn::Elsewhere {
+            self.stack.truncate(self.frames.bottom());
+        }
+        let awaited = position.map_or(0, |position| crossing.awaited_at(position));
+        self.fill_beneath(awaited);
+        for (from, count) in self.line.drop_begun(&left) {
+            self.frames.drop_output(from, count);
+            self.threads.drop_output(from, count);
+            self.choices.drop_output(from, count);
+        }
+        self.last_sequence = self.last_sequence.and_then(|body| crossing.body(body));
+        if !crossing.keeps_tables() {
+            self.previous = None;
+            self.line.forget_all_addresses();
+        }
     }
 
     /// Where the story stands, to be gone back to.
@@ -507,7 +632,7 @@ impl Story {
     }
 
     /// Gives up the versions of tables that the snapshots which were let go held. Where the story is over one of them, it is over the snapshot that one was a delta on from then on, with everything that one held as changed since, so the next delta and the next way back still cost what changed. It is over none where that was a keyframe.
-    fn let_go_of_freed(&mut self) {
+    pub(super) fn let_go_of_freed(&mut self) {
         for freed in self.snapshots.take_freed() {
             let captured = &freed.captured;
             if let Some(base) = self.base.filter(|base| base.snapshot == freed.snapshot) {
@@ -652,12 +777,11 @@ pub(super) fn each<'captured, T>(
 mod tests {
     use alloc::collections::BTreeMap;
     use alloc::string::String;
-    use alloc::sync::Arc;
     use alloc::vec;
     use alloc::vec::Vec;
 
     use spark_corpus::{ChoiceMark, Code, Function, Packed, Scene, Statement};
-    use spark_program::{CaptureForm, IntrinsicOp, Program};
+    use spark_program::{CaptureForm, IntrinsicOp};
 
     use crate::fixture::{Silent, called, local_function, number, run, vm};
     use crate::heap::{CellId, Closure, Counts, Table, TableId};
@@ -1482,26 +1606,28 @@ mod tests {
     }
 
     #[test]
-    fn a_snapshot_of_another_program_has_no_place_and_says_which_flow_it_stood_in() {
+    fn a_snapshot_has_no_place_in_a_program_without_the_flow_it_stood_in_and_names_that() {
         let mut vm = counting();
         run(&mut vm);
         let snapshot = vm.capture(SnapshotKind::Keyframe);
         vm.end();
         let nowhere = vm.capture(SnapshotKind::Keyframe);
         let mut packed = Packed::new();
-        packed.scene(&[Statement::new(&line("Another."))]);
-        vm.story.program = Arc::new(Program::from_bytes(&packed.pack()).unwrap());
+        let another = [Statement::new(&line("Another."))];
+        packed.add_scene(Scene::named("elsewhere", &another));
+        vm.set_program(&packed.pack()).unwrap();
 
         for placement in [Placement::Translated, Placement::Exact] {
             assert!(!vm.can_restore(snapshot, placement));
             let flow = Some(String::from("start"));
             let restored = vm.restore(snapshot, placement);
             assert_eq!(restored, Err(RestoreError::Unplaced { flow }));
-            let restored = vm.restore(nowhere, placement);
-            assert_eq!(restored, Err(RestoreError::Unplaced { flow: None }));
+            assert_eq!(vm.restore(nowhere, placement), Ok(()));
         }
-        let loaded = vm.load_snapshot(snapshot);
-        assert_eq!(loaded, Err(LoadSnapshotError::Unloadable));
+        for unloadable in [snapshot, nowhere] {
+            let loaded = vm.load_snapshot(unloadable);
+            assert_eq!(loaded, Err(LoadSnapshotError::Unloadable));
+        }
     }
 
     /// What each table and each cell holds as a caller expects it: the number and the other table under the keys 1 and 2 of a table, and the value of a cell.
