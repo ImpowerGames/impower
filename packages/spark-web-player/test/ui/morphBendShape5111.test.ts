@@ -285,7 +285,7 @@ interface Drawn {
   sizes: number[];
 }
 
-async function resizable() {
+async function resizable(paintable: boolean) {
   const h = createDOMHarness(PULSE, 0, { files: [{ uri: "inmemory:///ui_box.svg", type: "image", name: "ui_box", ext: "svg", data: BOX }] });
   unlayOut = layOutPictures(h.overlay.ownerDocument);
   const win = h.overlay.ownerDocument.defaultView as Window & typeof globalThis;
@@ -303,6 +303,7 @@ async function resizable() {
   } as unknown as PictureCanvasContext;
   let id = 0;
   const raster = { stalled: false };
+  const painted: string[] = [];
   const playback = MorphPlayback.for(h.overlay);
   playback.configure({
     host: inProcessHost(() => h.game.program),
@@ -314,6 +315,11 @@ async function resizable() {
       const verdict = readSvgLayer(BOX, new DOMParser(), { natural: { width: 160, height: 44 } });
       if ("reason" in verdict) return undefined;
       return { image: { src } as never, width: 160, height: 44, vector: verdict.source };
+    },
+    paintSvgLayer: (text, width, height) => {
+      if (!paintable) return undefined;
+      painted.push(text);
+      return { image: { id: ++id, width, height } as never, release: () => {} };
     },
     rasterizeSvgLayer: (_source, _natural, width, height) =>
       raster.stalled ? new Promise(() => {}) : Promise.resolve({ image: { id: ++id, width, height } as never, release: () => {} }),
@@ -338,34 +344,67 @@ async function resizable() {
       const resizing = span.__sdMorph.images[0].poses.resizing;
       return !resizing || !resizing.drawing;
     }, "the pose being drawn for the resize");
-  return { playback, layer: span.__sdMorph, size, frames, landed, raster };
+  return { playback, layer: span.__sdMorph, size, frames, landed, raster, painted };
+}
+
+const UNEVEN: [number, number][] = [
+  [0.016, 205],
+  [0.05, 260],
+  [0.017, 282],
+  [0.067, 351],
+  [0.016, 366],
+  [0.033, 391],
+  [0.05, 417],
+  [0.017, 420],
+];
+
+function lowerCorner(text: string): number {
+  const corners = Array.from(text.matchAll(/ d=["']([^"']*)["']/g), ([, d]) => {
+    const points = d!.match(/-?\d+(?:\.\d+)?/g)!.map(Number);
+    return Math.max(...points.filter((_, k) => k % 2 === 0 && points[k + 1]! > 30));
+  });
+  return Math.min(...corners);
 }
 
 describe("a bending picture keeps straight sides while its box resizes (#5107, #5111)", () => {
-  test("every frame draws the picture whole, and from the third frame at the size of its box", async () => {
-    const { playback, size, frames, landed } = await resizable();
-    const images = new Set<number>();
-    for (let step = 1; step <= 10; step++) {
-      playback.advance(FRAME);
-      const height = 200 + step * 20;
+  test("every frame is drawn at the size its box has, however long the frame before it lasted", async () => {
+    const { playback, size, frames, raster, painted } = await resizable(true);
+    raster.stalled = true;
+    let time = 0;
+    for (const [gap, height] of UNEVEN) {
+      playback.advance(gap);
+      time += gap;
       size(height);
       const last = frames.at(-1)!;
-      expect(last).toHaveLength(1);
-      expect(last[0]!.sizes.slice(-2)).toEqual([800, height]);
-      if (step > 3) expect(Math.abs(last[0]!.image.height - height)).toBeLessThanOrEqual(3);
-      images.add(last[0]!.image.id);
+      expect(last.length).toBeGreaterThan(0);
+      for (const { image } of last) expect([image.width, image.height]).toEqual([800, height]);
+      expect(Math.abs(lowerCorner(painted.at(-1)!) - (150 - 10 * (time / 0.5)))).toBeLessThanOrEqual(0.25);
+    }
+  });
+
+  test("a picture that cannot be painted at once keeps its edges at their distance from the box on uneven frames", async () => {
+    const { playback, size, frames, landed } = await resizable(false);
+    for (const [gap, height] of UNEVEN) {
+      playback.advance(gap);
+      size(height);
+      const last = frames.at(-1)!;
+      if (last.length === 1) expect(Math.abs((70 * height) / last[0]!.image.height - 70)).toBeLessThanOrEqual(1);
+      else {
+        const rows = last.map(({ sizes }) => sizes.slice(-4));
+        expect([rows[0]![1], rows[0]![3]]).toEqual([0, 70]);
+        expect(rows.at(-1)![1]! + rows.at(-1)![3]!).toBe(height);
+        expect(Math.abs(rows.at(-1)![3]! - 32.5)).toBeLessThanOrEqual(1);
+      }
       await landed();
     }
-    expect(images.size).toBeGreaterThanOrEqual(7);
   });
 
   test("a pose that is late is waited for one frame, then the picture moves on with a drawing it has", async () => {
-    const { playback, size, frames, landed, raster } = await resizable();
+    const { playback, size, frames, landed, raster } = await resizable(false);
     const shown: number[] = [];
     for (let step = 1; step <= 10; step++) {
       playback.advance(FRAME);
       size(200 + step * 20);
-      expect(frames.at(-1)!).toHaveLength(1);
       shown.push(frames.at(-1)![0]!.image.id);
       raster.stalled ||= step >= 5;
       if (!raster.stalled) await landed();
@@ -374,8 +413,8 @@ describe("a bending picture keeps straight sides while its box resizes (#5107, #
     expect(new Set(shown.slice(-3)).size).toBe(3);
   });
 
-  test("once the box rests the full set is drawn at its size and the single poses are let go", async () => {
-    const { playback, layer, size, frames, landed } = await resizable();
+  test.each([true, false])("once the box rests the full set is drawn at its size and the single poses are let go (painted at once: %s)", async (paintable) => {
+    const { playback, layer, size, frames, landed } = await resizable(paintable);
     for (let step = 1; step <= 5; step++) {
       playback.advance(FRAME);
       size(200 + step * 20);

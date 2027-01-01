@@ -62,6 +62,7 @@ import { FRAME_SECONDS, ToldStart } from "./ToldStart";
 import { Holders } from "./Holders";
 import { planOffsets, posePlan, type PosePlan } from "./posePlan";
 import { ResizeAhead } from "./resizeAhead";
+import { browserSvgLayerPainter, type SvgLayerPainter } from "./paintSvgLayer";
 import { cssLength, layerPaint, splitTopLevel, type LayerBoxes, type LayerPaint } from "./pictureLayers";
 import { dataUrlBytes, pictureFileComplete, pictureFileTraits, streamInflate } from "./pictureFileTraits";
 import { browserSvgLayerRasterizer, fittedDraw, readSvgLayer, svgContentRect, type SvgLayerRaster, type SvgLayerRasterizer, type SvgLayerSource } from "./svgLayerFile";
@@ -433,6 +434,8 @@ const LATEST_POSE_FRAMES = 1.5;
 const LONGEST_FRAME_SECONDS = 0.05;
 
 const UNEVEN_BANDS = 1 / 16;
+
+const MOST_EDGE_SHIFT = 1;
 
 interface StillPaint {
   plans: LayerPaint[];
@@ -828,6 +831,7 @@ export interface MorphPlaybackOptions {
   pictureCanvas?: PictureCanvasFactory;
   readPose?: MorphPoseReader;
   rasterizeSvgLayer?: SvgLayerRasterizer;
+  paintSvgLayer?: SvgLayerPainter;
   encodeOutline?: OutlineEncoder;
 }
 
@@ -848,6 +852,7 @@ export class MorphPlayback {
   pictureCanvas: PictureCanvasFactory;
   readPose: MorphPoseReader;
   rasterizeSvgLayer: SvgLayerRasterizer;
+  paintSvgLayer: SvgLayerPainter;
   encodeOutline: OutlineEncoder;
   frameBudget?: (rank: number) => number;
   listedAfter?: number;
@@ -886,6 +891,7 @@ export class MorphPlayback {
     this.pictureCanvas = options.pictureCanvas ?? browserCanvas;
     this.readPose = options.readPose ?? computedMotionPose;
     this.rasterizeSvgLayer = options.rasterizeSvgLayer ?? browserSvgLayerRasterizer;
+    this.paintSvgLayer = options.paintSvgLayer ?? browserSvgLayerPainter;
     this.encodeOutline = options.encodeOutline ?? browserOutlineEncoder;
     const host =(view ?? window) as Window & typeof globalThis;
     const frames = typeof host.requestAnimationFrame === "function";
@@ -919,6 +925,7 @@ export class MorphPlayback {
       this.rasterizeSvgLayer = options.rasterizeSvgLayer;
       this.clearDrawings();
     }
+    if (options.paintSvgLayer) this.paintSvgLayer = options.paintSvgLayer;
     if (options.encodeOutline) this.encodeOutline = options.encodeOutline;
   }
 
@@ -2693,6 +2700,21 @@ export class MorphLayer {
     return { ...backing, slice, targetWidth: width, targetHeight: height, sliceKey: sliceKeyOf(slice, width, height) };
   }
 
+  protected readonly unpaintable = new WeakSet<object>();
+
+  protected paintNow(picture: object, text: string, { width, height }: RasterWant): SvgLayerRaster | undefined {
+    const painted = this.playback.paintSvgLayer(text, width, height, this.span.ownerDocument);
+    if (!painted) this.unpaintable.add(picture);
+    return painted;
+  }
+
+  protected paintWhileResizing(bitmap: PictureBitmap | undefined, raster: { image?: CanvasImageSource; width: number; height: number; sliceKey?: string }, want: RasterWant): { made: SvgLayerRaster; source: SvgLayerSource } | undefined {
+    if (this.forecast !== undefined || this.resize.rested || !bitmap?.vector || !want.slice || !raster.image || sameWant(raster, want) || this.unpaintable.has(bitmap)) return undefined;
+    const { source } = this.slicedVectorRequest(bitmap.vector, want);
+    const made = this.paintNow(bitmap, source.text, want);
+    return made && { made, source };
+  }
+
   protected drawAtRest() {
     for (const still of this.stills) {
       for (const [index, raster] of still.rasters) {
@@ -3589,6 +3611,13 @@ export class MorphLayer {
         still.rasters.set(index, raster);
       }
       raster.want = want;
+      const painted = this.paintWhileResizing(still.files?.bitmaps.get(index), raster, want);
+      if (painted) {
+        raster.next = undefined;
+        installRaster(raster, want, painted.made);
+        raster.slicedSource = painted.source;
+        return;
+      }
       raster.next = this.nextWant(want);
       if (raster.next !== want) this.settleSlicePosesSoon();
       this.rasterizeStill(still, index, raster);
@@ -3630,15 +3659,13 @@ export class MorphLayer {
       this.checkDrawn();
       return;
     }
-    raster.release?.();
-    raster.image = made.image;
-    raster.release = made.release;
-    raster.width = want.width;
-    raster.height = want.height;
-    raster.sliceKey = want.sliceKey;
-    raster.slice = want.slice;
-    raster.targetWidth = want.targetWidth;
-    raster.targetHeight = want.targetHeight;
+    const latest = raster.next ?? raster.want;
+    if (raster.image && latest && sameWant(raster, latest) && !sameWant(latest, want)) {
+      made.release();
+      this.checkDrawn();
+      return;
+    }
+    installRaster(raster, want, made);
     raster.slicedSource = slicedSource;
     for (const view of still.canvases ?? []) {
       if (view.still && view.segment.layers.includes(index)) this.paintStill(view, view.still, still);
@@ -4096,25 +4123,13 @@ export class MorphLayer {
     }
     const want = this.poseShown(poses).want;
     const planned = this.compatiblePoseSet(poses, want, false);
-    if (!want || !planned || this.readyPoseSet(poses, want)) return;
+    if (!want || !planned || this.readyPoseSet(poses, want) || !this.unpaintable.has(poses.artifact)) return;
     const size = this.nextWant(want);
     const ahead = this.playback.frameStep;
     const id = this.plannedPose(owner, poses, planned, this.poseHeads(owner.plays, owner.turned, ahead));
     const frame = planned.frames.get(id);
     if (!frame || resizing.drawn.some((pose) => pose.id === id && sameWant(pose.set, size))) return;
-    const set: PoseSet = {
-      ...planned,
-      width: size.width,
-      height: size.height,
-      sliceKey: size.sliceKey,
-      slice: size.slice,
-      targetWidth: size.targetWidth,
-      targetHeight: size.targetHeight,
-      frames: new Map([[id, { offsets: frame.offsets, motions: frame.motions, between: frame.between }]]),
-      queue: [],
-      running: true,
-      released: false,
-    };
+    const set = onePoseSet(planned, size, id, frame);
     const pose: ResizingPose = { set, id, due: this.playback.now + ahead };
     resizing.drawing = pose;
     resizing.again = false;
@@ -4131,17 +4146,39 @@ export class MorphLayer {
     if (set.released || !this.active || owner.poses !== poses) return;
     resizing.drawing = undefined;
     if (!frame.raster) return;
-    const kept = resizing.drawn.filter((drawn) => drawn.set === poses.showing || drawn === resizing.drawn.at(-1));
-    for (const drawn of resizing.drawn) if (!kept.includes(drawn)) this.releasePoseSet(drawn.set);
-    resizing.drawn = [...kept, pose];
+    this.keepResizingPose(poses, resizing, pose);
     poses.last = undefined;
     this.renderPoses(owner);
     if (resizing.again) this.drawResizing(owner);
   }
 
-  protected resizingPose(poses: PoseFrames, id: string): ResizingPose | undefined {
+  protected keepResizingPose(poses: PoseFrames, resizing: ResizingPoses, pose: ResizingPose) {
+    const kept = resizing.drawn.filter((drawn) => drawn.set === poses.showing || drawn === resizing.drawn.at(-1));
+    for (const drawn of resizing.drawn) if (!kept.includes(drawn)) this.releasePoseSet(drawn.set);
+    resizing.drawn = [...kept, pose];
+  }
+
+  protected paintedPose(owner: PoseOwner, poses: PoseFrames, resizing: ResizingPoses, planned: PoseSet, id: string, want: RasterWant | undefined): ResizingPose | undefined {
+    const frame = planned.frames.get(id);
+    if (!frame || !want || this.unpaintable.has(poses.artifact)) return undefined;
+    const drawn = resizing.drawn.find((pose) => pose.id === id && sameWant(pose.set, want));
+    if (drawn) return drawn;
+    const set = onePoseSet(planned, want, id, frame);
+    const text = this.poseMarkup(owner, poses.artifact, frame, set);
+    const raster = text === undefined ? undefined : this.paintNow(poses.artifact, text, want);
+    if (!raster) return undefined;
+    set.running = false;
+    set.frames.get(id)!.raster = raster;
+    const pose: ResizingPose = { set, id, due: this.playback.now };
+    this.keepResizingPose(poses, resizing, pose);
+    return pose;
+  }
+
+  protected resizingPose(owner: PoseOwner, poses: PoseFrames, planned: PoseSet, id: string, want: RasterWant | undefined): ResizingPose | undefined {
     const resizing = poses.resizing;
     if (!resizing) return undefined;
+    const painted = this.paintedPose(owner, poses, resizing, planned, id, want);
+    if (painted) return painted;
     const { now, frameStep } = this.playback;
     const inTime = ({ due }: ResizingPose) => due <= now + frameStep / 2 && now - due <= frameStep * LATEST_POSE_FRAMES && due >= resizing.shownAt;
     const drawn = [...resizing.drawn].reverse();
@@ -4502,7 +4539,8 @@ export class MorphLayer {
     for (const set of candidates) {
       const id = this.plannedPose(owner, poses, set, heads);
       if (id === REST_POSE) break;
-      const resized = ready ? undefined : this.resizingPose(poses, id);
+      const exact = sameWant(set, want) && !!set.frames.get(id)?.raster;
+      const resized = ready || exact ? undefined : this.resizingPose(owner, poses, set, id, want);
       if (resized) {
         shown = resized.id;
         showing = resized.set;
@@ -4721,6 +4759,12 @@ export class MorphLayer {
     for (const [file, raster] of view.files.rasters) {
       const bitmap = view.files.bitmaps.get(file);
       raster.want = bitmap?.vector ? this.canvasVectorWant(bitmap, view) : { width: raster.width, height: raster.height };
+      const painted = this.paintWhileResizing(bitmap, raster, raster.want);
+      if (painted) {
+        raster.next = undefined;
+        installRaster(raster, raster.want, painted.made);
+        continue;
+      }
       raster.next = this.nextWant(raster.want);
       if (raster.next !== raster.want) this.settleSlicePosesSoon();
       this.refitRaster(view.files, file, raster);
@@ -4747,16 +4791,11 @@ export class MorphLayer {
           made?.release();
           return;
         }
-        if (made) {
-          raster.release();
-          raster.image = made.image;
-          raster.release = made.release;
-          raster.width = want.width;
-          raster.height = want.height;
-          raster.sliceKey = want.sliceKey;
-          raster.slice = want.slice;
-          raster.targetWidth = want.targetWidth;
-          raster.targetHeight = want.targetHeight;
+        const latest = raster.next ?? raster.want;
+        if (made && latest && sameWant(raster, latest) && !sameWant(latest, want)) {
+          made.release();
+        } else if (made) {
+          installRaster(raster, want, made);
           const view = this.images.find((image) => image.files === files)?.canvas;
           if (view) {
             view.painted = undefined;
@@ -5490,6 +5529,34 @@ function wholePixelBands(start: number, size: number, lead: number, trail: numbe
   return [start, from, second - first < SAME_EDGE ? from : Math.max(from, cut(second)), end];
 }
 
+function installRaster(raster: StillRaster | FileRaster, want: RasterWant, made: SvgLayerRaster) {
+  raster.release?.();
+  raster.image = made.image;
+  raster.release = made.release;
+  raster.width = want.width;
+  raster.height = want.height;
+  raster.sliceKey = want.sliceKey;
+  raster.slice = want.slice;
+  raster.targetWidth = want.targetWidth;
+  raster.targetHeight = want.targetHeight;
+}
+
+function onePoseSet(planned: PoseSet, size: RasterWant, id: string, frame: PoseFrame): PoseSet {
+  return {
+    ...planned,
+    width: size.width,
+    height: size.height,
+    sliceKey: size.sliceKey,
+    slice: size.slice,
+    targetWidth: size.targetWidth,
+    targetHeight: size.targetHeight,
+    frames: new Map([[id, { offsets: frame.offsets, motions: frame.motions, between: frame.between }]]),
+    queue: [],
+    running: true,
+    released: false,
+  };
+}
+
 function unevenBands(source: readonly number[], drawn: readonly number[]): boolean {
   const scales = source.flatMap((size, i) => (size > SAME_EDGE && drawn[i]! > SAME_EDGE ? [drawn[i]! / size] : []));
   return Math.max(...scales) > Math.min(...scales) * (1 + UNEVEN_BANDS);
@@ -5543,7 +5610,13 @@ function drawReslicedRaster(
   const dstR = dstBands.dst.right * dstUnitX;
   const dstT = dstBands.dst.top * dstUnitY;
   const dstB = dstBands.dst.bottom * dstUnitY;
-  if (stretched && (unevenBands([srcL, imgW - srcL - srcR, srcR], [dstL, width - dstL - dstR, dstR]) || unevenBands([srcT, imgH - srcT - srcB, srcB], [dstT, height - dstT - dstB, dstB]))) {
+  const shift = Math.max(
+    Math.abs((srcL * width) / imgW - dstL) / dstUnitX,
+    Math.abs((srcR * width) / imgW - dstR) / dstUnitX,
+    Math.abs((srcT * height) / imgH - dstT) / dstUnitY,
+    Math.abs((srcB * height) / imgH - dstB) / dstUnitY,
+  );
+  if (stretched && shift <= MOST_EDGE_SHIFT && (unevenBands([srcL, imgW - srcL - srcR, srcR], [dstL, width - dstL - dstR, dstR]) || unevenBands([srcT, imgH - srcT - srcB, srcB], [dstT, height - dstT - dstB, dstB]))) {
     context.drawImage(image, 0, 0, imgW, imgH, x, y, width, height);
     return true;
   }
