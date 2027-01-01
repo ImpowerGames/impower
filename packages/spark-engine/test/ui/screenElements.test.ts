@@ -35,7 +35,7 @@ function screenOf() {
         styleMatchesSiblings: () => now.siblings,
         remarkStyleImages: (list) => void log.push(["remark", ...names(list)]),
       },
-      composer: { enqueue: enqueue as never, noteUpdated: (el) => void log.push(["updated", el.id]) },
+      composer: { enqueue: enqueue as never, newElements: undefined, noteUpdated: (el) => void log.push(["updated", el.id]) },
       timeline: {
         noteLayoutStyle: (style) => void log.push(["style", style]),
         dropExits: (gone) => void log.push(["exits", ...names([root, ...root.children].filter(gone))]),
