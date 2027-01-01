@@ -2,7 +2,7 @@ import { describe, expect, it } from "vitest";
 import { inScene, livingSession, reports, SCENE, STRICT, wrong } from "./typeReports";
 import { lines, MAIN, OTHER } from "./undeclaredPropertyReports";
 import { coded } from "../reportText";
-import { unknownProperty } from "../missingNames";
+import { unknownProperty, unknownPropertyInTable } from "../missingNames";
 
 const NUMBER = wrong('"x"', "number", "string");
 
@@ -111,10 +111,17 @@ describe("a number in a definition's own body (I-4856)", () => {
     expect(await inBothModes(kind + body("weapon.axe", "[1] = true"))).toEqual([wrong("true", "number | string", "boolean")]);
   });
 
-  it("has no report where the kind has no value under it, nor for a misspelt name in it", async () => {
+  it("has no report where the kind has no value under it", async () => {
     const kind = body("weapon", "[1] { cost = 1 }");
-    expect(await inBothModes(kind + body("weapon.axe", '[2] = "x"', "[3] { cost = 2 }", "[1] { cots = 1 }"))).toEqual([]);
+    expect(await inBothModes(kind + body("weapon.axe", '[2] = "x"', "[3] { cost = 2 }"))).toEqual([]);
     expect(await inBothModes(kind + body("weapon.axe", '["2"] = "x"'))).toEqual([`["2"]: ${unknownProperty("2", "weapon `axe`", '["2"]')}`]);
+  });
+
+  it("has its misspelt names reported where the kind has a block under it", async () => {
+    const kind = body("weapon", "[1] { cost = 1 }");
+    expect(await inBothModes(kind + body("weapon.axe", "[1] { cots = 1 }"))).toEqual([`cots: ${unknownProperty("cots", "weapon `axe`", "cots", "cost")}`]);
+    expect(await inBothModes(kind + body("weapon.axe", "[1] = { cots = 1 }"))).toEqual([`cots: ${unknownPropertyInTable("cots", "weapon `axe`", "[1] { declare cots = … }", "cost")}`]);
+    expect(await inBothModes(kind + body("weapon.axe", "[1] { declare cots = 1 }"))).toEqual([]);
   });
 
   it("is held to its type in an `override`", async () => {
