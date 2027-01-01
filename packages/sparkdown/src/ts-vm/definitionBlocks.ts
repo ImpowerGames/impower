@@ -139,8 +139,7 @@ export const isInStyle = (table: ObjectValue): boolean => {
     if (!place) break;
     holder = place.holder;
   }
-  const defined = isDefineTable(holder) ? holder : indexOf(holder);
-  return defined !== null && (metaText(defined, DEFINE_PARENT_MARKER) ?? metaText(defined, DEFINE_MARKER)) === "style";
+  return (metaText(holder, DEFINE_PARENT_MARKER) ?? metaText(holder, DEFINE_MARKER)) === "style";
 };
 
 export const defineTableOf = (value: unknown): ObjectValue | null => {

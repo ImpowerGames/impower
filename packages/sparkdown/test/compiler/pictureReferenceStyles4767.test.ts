@@ -545,9 +545,10 @@ describe("a nested block over a style's picture replaces it, as it replaces a qu
     }
   });
 
-  test.each(pictures)("%s has no property for an override to clear", (_, declared) => {
-    const text = placed("pic", "define style.box") + stored("override style.box", "src = nil", COLOURED);
-    const program = compile(FRAMED + STORED + MADE + lines(declared) + text + SCENE);
+  test.each(pictures)("an override's block over %s reports a `nil` and replaces the picture", (_, declared) => {
+    const text = FRAMED + STORED + MADE + lines(declared) + placed("pic", "define style.box") + stored("override style.box", "src = nil", COLOURED) + SCENE;
+    const program = compile(text);
+    expect(reportsOf(text, program)).toEqual([{ written: "nil", message: coded("nil-in-override") }]);
     const { vm } = vmBackendUnderTest.create(program.chunks!, fixedHost());
     expect(heldBox(vm.defines())["image"]).toEqual({ color: "red" });
     expect(vm.defineOf(["style", "box", "image"]).ok).toBe(false);
@@ -558,6 +559,26 @@ describe("a nested block over a style's picture replaces it, as it replaces a qu
     const { vm } = vmBackendUnderTest.create(compile(FRAMED + look + SCENE).chunks!, fixedHost());
     const looks = buildDefinesContext(vm.defines())["look"] as Record<string, any>;
     expect(looks["base"]["art"]).toEqual({ src: "other.png" });
+  });
+
+  test("outside a style, a picture in a style made with `new` gives its own fields alone", () => {
+    const made = lines('store art = new image.framed { src = "other.png" }', "store card = new style.box { image = art }");
+    const look = lines("define look {", "  store worn: any = 1", "}", "define look.base {", "  worn = card", "}");
+    const text = lines("define style.box {", "  color = shade", "}") + made + look;
+    const { vm } = vmBackendUnderTest.create(compile(FRAMED + STORED + text + SCENE).chunks!, fixedHost());
+    const looks = buildDefinesContext(vm.defines())["look"] as Record<string, any>;
+    expect(looks["base"]["worn"]).toEqual({ image: { src: "other.png" } });
+  });
+
+  test.each([
+    ["alone", ""],
+    ["over a block of every style", FADED],
+    ["over a block of every style without variables", stored("override style", "opacity = 0.5")],
+  ])("in play, names written by hand beside a variable stay in the style sheet, %s", (_, above) => {
+    const named = '{ ["$type"] = "image", ["$name"] = "framed", color = shade }';
+    for (const { drawn } of playing(above + placed(named, "define style.box"))) {
+      expect(drawn).toEqual({ $type: "image", $name: "framed", color: "red" });
+    }
   });
 
   test("in play, in a block that a style states", () => {

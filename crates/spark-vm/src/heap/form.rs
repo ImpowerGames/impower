@@ -467,8 +467,7 @@ impl Heap {
             };
             holder = place.holder;
         }
-        let inherited = || self.defined(self.index_of(holder)?);
-        let defined = self.defined(holder).or_else(inherited);
+        let defined = self.defined(holder);
         defined.is_some_and(|own| self.string(own.kind.unwrap_or(own.name)) == Some(STYLE_KIND))
     }
 

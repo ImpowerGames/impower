@@ -719,22 +719,6 @@ mod define {
     }
 
     #[test]
-    fn an_override_clears_no_property_of_a_table_that_names_a_definition_in_a_style() {
-        for picture in pictures() {
-            let block = Table(vec![("src", Cleared), ("color", Number(7))]);
-            let mut declarations = framed_and_held();
-            declarations.push(define("card", "style", "", &[("image", picture.held)]));
-            declarations.push(amend("card", "style", &[("image", block)]));
-            let vm = vm(declarations, vec![]);
-
-            assert_eq!(
-                styled(&vm, &["card", "image"]),
-                map(&[("color", number(7))])
-            );
-        }
-    }
-
-    #[test]
     fn a_table_that_new_made_gives_its_own_fields_alone_outside_a_style() {
         let art = New(&["image", "framed"], vec![("src", Text("other.png"))]);
         let mut declarations = framed_and_held();
@@ -744,6 +728,22 @@ mod define {
         assert_eq!(
             levels(&vm, "hero"),
             [map(&[("art", map(&[("src", text("other.png"))]))])]
+        );
+    }
+
+    #[test]
+    fn a_picture_in_a_style_that_new_made_gives_its_own_fields_alone_outside_a_style() {
+        let art = New(&["image", "framed"], vec![("src", Text("other.png"))]);
+        let worn = New(&["style", "card"], vec![("image", art)]);
+        let mut declarations = framed_and_held();
+        declarations.push(define("card", "style", "", &[("color", Number(7))]));
+        declarations.push(define("hero", "", "", &[("worn", worn)]));
+        let vm = vm(declarations, vec![]);
+
+        let image = map(&[("src", text("other.png"))]);
+        assert_eq!(
+            levels(&vm, "hero"),
+            [map(&[("worn", map(&[("image", image)]))])]
         );
     }
 

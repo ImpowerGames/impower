@@ -2923,16 +2923,13 @@ function dropCleared(table: ObjectValue): void {
   for (const [key, entry] of table.value!) if (entry instanceof NullValue) table.value!.delete(key);
 }
 
-const isClearable = (value: AbstractValue | undefined, isStyled: boolean): value is ObjectValue =>
-  isStyled ? isStyleBlock(value) : isRecordTable(value) && isMergeable(value);
-
-function withoutCleared(own: ObjectValue, given: ObjectValue, cleared: ClearedEntries, isStyled: boolean): ObjectValue {
+function withoutCleared(own: ObjectValue, given: ObjectValue, cleared: ClearedEntries): ObjectValue {
   const kept = newRecord(own, own, own);
   const fields = kept.value!;
   for (const [key, inner] of cleared) {
     const held = fields.get(key);
     if (!inner) fields.delete(key);
-    else if (isClearable(held, isStyled)) fields.set(key, withoutCleared(held, given.value!.get(key) as ObjectValue, inner, isStyled));
+    else if (isRecordTable(held) && isMergeable(held)) fields.set(key, withoutCleared(held, given.value!.get(key) as ObjectValue, inner));
   }
   if (isList(fields) && !isList(given.value!)) {
     for (const [key, item] of fields) if (!given.value!.has(key)) given.value!.set(key, item);
@@ -2941,7 +2938,6 @@ function withoutCleared(own: ObjectValue, given: ObjectValue, cleared: ClearedEn
 }
 
 function clearOwn(target: ObjectValue, given: ObjectValue, cleared: ClearedEntries, written: Written, definitions: NamedDefinitions): void {
-  const isStyled = isInStyle(target);
   for (const [key, inner] of cleared) {
     if (inner) keepNilsOfHeld(given.value!.get(key) as ObjectValue, inner, fieldOf(target, key));
     const own = inheritedEntry(target, key);
@@ -2951,8 +2947,8 @@ function clearOwn(target: ObjectValue, given: ObjectValue, cleared: ClearedEntri
       continue;
     }
     const stated = statedIn(target, key, own, definitions);
-    if (isClearable(stated, isStyled)) {
-      setOwnField(target, key, withoutCleared(stated, given.value!.get(key) as ObjectValue, inner, isStyled), written);
+    if (isRecordTable(stated) && isMergeable(stated)) {
+      setOwnField(target, key, withoutCleared(stated, given.value!.get(key) as ObjectValue, inner), written);
     }
   }
 }

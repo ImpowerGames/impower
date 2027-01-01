@@ -3,7 +3,7 @@ import { setStructField } from "../../program/StructDefinition";
 import type { Define } from "../../vm";
 import { KIND_DEFAULTS } from "../syntax/amendSyntax";
 import { isStructMap, styleSpelling } from "../syntax/inheritDefaults";
-import { mergedBlock } from "../types/mergedBlock";
+import { mergedBlock, mergedHalves } from "../types/mergedBlock";
 import type { SparkProgram, StyleOrigins, StyleTable } from "../types/programTypes";
 import { convertDefine, convertLevels, deepMerge } from "./buildContextFromStory";
 import { builtinBeneath } from "./styleOrigins";
@@ -87,11 +87,13 @@ function withoutReplacedBlocks(compiledKind: Struct, kind: Struct, declared: Dec
   return left;
 }
 
-function laidOver(lower: Struct, upper: Struct): Struct {
+const mergedStyleBlock: typeof mergedHalves = (above, own, merge) => mergedBlock(above, own, merge, true);
+
+function laidOver(lower: Struct, upper: Struct, merged = mergedStyleBlock): Struct {
   const beneath = Object.entries(withoutSpellingsOf(lower, upper)).filter(([key]) => !Object.hasOwn(upper, key));
   const above = Object.entries(upper).map(([key, field]): [string, unknown] => {
     const [block, under] = [blockIn(upper, key), blockIn(lower, key)];
-    return [key, block && under ? mergedBlock(under, block, () => laidOver(under, block), true) : field];
+    return [key, block && under ? merged(under, block, () => laidOver(under, block, merged)) : field];
   });
   const laid = [...beneath, ...above];
   const fields: Struct = {};
@@ -101,7 +103,7 @@ function laidOver(lower: Struct, upper: Struct): Struct {
   return fields;
 }
 
-const layered = ({ inherited, own: given }: DeclaredStyle, written: Struct): Struct => laidOver(inherited, laidOver(written, given));
+const layered = ({ inherited, own: given }: DeclaredStyle, written: Struct): Struct => laidOver(inherited, laidOver(written, given, mergedHalves));
 
 const withDeclared = (compiled: StyleTable, declared: DeclaredStyles, layer: (name: string, style: DeclaredStyle) => Struct): StyleTable => {
   const styles: StyleTable = { ...compiled };
