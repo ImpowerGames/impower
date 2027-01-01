@@ -5,7 +5,7 @@ import { afterEach, beforeEach, describe, expect, test, vi } from "vitest";
 import { TextDocument } from "vscode-languageserver-textdocument";
 vi.mock("@impower/sparkdown/src/worker/sparkdown.worker", () => ({ default: "" }));
 import { SparkdownLanguageServerWorkspace } from "../../src/classes/SparkdownLanguageServerWorkspace";
-import type { DiagnosticEditAction } from "../../src/utils/providers/getCodeActions";
+import { getCodeActions, type DiagnosticEditAction } from "../../src/utils/providers/getCodeActions";
 
 vi.setConfig({ testTimeout: 600_000 });
 
@@ -117,5 +117,32 @@ describe("a fix that reads its diagnostic's values checks them against the scrip
       context: { diagnostics: [diagnostic] },
     });
     expect(actions).toEqual([]);
+  });
+});
+
+describe("a fix that reads its diagnostic's values offers nothing without them (I-3071)", () => {
+  const text = "[[show portrait hero with values]]";
+  const from = text.indexOf("values");
+  const titlesFor = (data: unknown) =>
+    getCodeActions(TextDocument.create(MAIN, "sparkdown", 1, text), [
+      {
+        code: "transition-in-with-clause",
+        message: "Any words.",
+        range: { start: { line: 0, character: from }, end: { line: 0, character: from + "values".length } },
+        data,
+      },
+    ]).map((action) => action.title);
+
+  test("a transition named `values` gets its fix from the values", () => {
+    expect(titlesFor({ values: { name: "values", word: "using" } })).toEqual(["Write `using values`"]);
+  });
+
+  test.each([
+    ["the list of actions that replaces the values for a client that asks for none", [{ name: "Write `using values`", done: "", changes: [] }]],
+    ["values with no word to write", { values: { name: "values" } }],
+    ["no data", undefined],
+    ["null", null],
+  ])("%s", (_, data) => {
+    expect(titlesFor(data)).toEqual([]);
   });
 });

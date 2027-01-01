@@ -230,7 +230,10 @@ export interface ReportedData {
   values: BlankValues;
 }
 
-export const reportedValuesOf = (data: unknown): BlankValues => (data as Partial<ReportedData> | null | undefined)?.values ?? {};
+export const reportedValuesOf = (data: unknown): BlankValues => {
+  const values = (data as Partial<ReportedData> | null | undefined)?.values;
+  return typeof values === "object" && values ? values : {};
+};
 
 declare const reported: unique symbol;
 

@@ -360,7 +360,7 @@ const changeClauseWord = (writtenWord: "with" | "using"): QuickFixReader => (doc
   const { start } = diagnostic.range;
   const before = document.getText({ start: { line: start.line, character: 0 }, end: start });
   const written = /(?<![^ \t])([a-z]+)[ \t]+$/.exec(before);
-  if (!written || written[1] !== writtenWord || document.getText(diagnostic.range) !== name) {
+  if (!written || written[1] !== writtenWord || typeof word !== "string" || document.getText(diagnostic.range) !== name) {
     return [];
   }
   const range = {
@@ -369,7 +369,7 @@ const changeClauseWord = (writtenWord: "with" | "using"): QuickFixReader => (doc
   };
   return [
     quickFix(`Write \`${word} ${name}\``, `Changed to \`${word} ${name}\`.`, document, diagnostic, [
-      { range, newText: String(word) },
+      { range, newText: word },
     ]),
   ];
 };
