@@ -502,6 +502,14 @@ function lowerArmStatements(part: AlternatorStatements, ctx: LowerContext, stamp
   return unwrapBlockContent(block);
 }
 
+function inInlineOption(inline: boolean, ctx: LowerContext, lowerBody: () => ParsedObject[]): ParsedObject[] {
+  const around = ctx.inInlineOption;
+  ctx.inInlineOption = around || inline;
+  const body = lowerBody();
+  ctx.inInlineOption = around;
+  return body;
+}
+
 function inArmScope(scoped: boolean, ctx: LowerContext, lowerBody: () => ParsedObject[]): ParsedObject[] {
   if (!scoped) return lowerBody();
   ctx.scopeDepth = (ctx.scopeDepth ?? 0) + 1;
@@ -520,7 +528,7 @@ function valueArmBody(
   const last = parts[parts.length - 1];
   if (!mode.discarded && !unnamed) reportArmWithoutValue(last, ctx);
   if (!mode.exits) reportArmExits(arm.body, ctx);
-  return inArmScope(parts.some(isStatements), ctx, () => {
+  const lowerBody = () => {
     const body: ParsedObject[] = [];
     let value: Expression | null = null;
     for (const part of parts) {
@@ -539,7 +547,8 @@ function valueArmBody(
     }
     body.push(value ?? new NullExpression());
     return body;
-  });
+  };
+  return inInlineOption(!mode.discarded, ctx, () => inArmScope(parts.some(isStatements), ctx, lowerBody));
 }
 
 const isStatements = (part: AlternatorPart): part is AlternatorStatements => part.kind === "statements";
@@ -553,9 +562,7 @@ const DIVERT_LITERALS = nodeNameSet(["LuauDivertTargetLiteral", "LuauEmptyDivert
 
 function displayArmBody(arm: ReadArm, ctx: LowerContext): ParsedObject[] {
   const lowered = new Set<SyntaxNode>();
-  const wasInline = ctx.inInlineOption;
-  ctx.inInlineOption = true;
-  const body = inArmScope(arm.body.body.some(declaresLocal), ctx, () => {
+  const lowerBody = () => {
     const out: ParsedObject[] = [];
     for (const part of arm.parts) {
       const [child, ...rest] = part.nodes as [SyntaxNode, ...SyntaxNode[]];
@@ -575,8 +582,8 @@ function displayArmBody(arm: ReadArm, ctx: LowerContext): ParsedObject[] {
       }
     }
     return out;
-  });
-  ctx.inInlineOption = wasInline;
+  };
+  const body = inInlineOption(true, ctx, () => inArmScope(arm.body.body.some(declaresLocal), ctx, lowerBody));
   reportReadArm(arm, ctx, lowered);
   return body;
 }
@@ -869,6 +876,9 @@ function lowerArmContent(
       const block = lower(child as unknown as SparkdownSyntaxNodeRef, ctx);
       forwardBlockDiagnostics(block, ctx);
       divert.push(...unwrapBlockContent(block));
+    } else if (isInterpolation(child)) {
+      flushText(false);
+      appendExprSegment(child, ctx, line);
     } else {
       const parts = collectStoryParts(child, child.from, child.to, ctx, isInterpolation);
       const written: PartCursor = { code: 0, mark: 0 };

@@ -163,6 +163,16 @@ describe("an interpolation in an option written on one line shows its value (I-4
     expect(placedErrorsOf(program)).toEqual([[placeOf(1, 17, "}"), "Expected identifier when parsing expression, got '}'"]]);
   });
 
+  test.for(["((play chime))", "[[show cave]]", "*bold*"])("story text `%s` in it is written once, as on a story line", (written) => {
+    const runs = (body: string) =>
+      programListing(compileScript(scene(body)).program.chunks!).flatMap((line) => JSON.stringify(line).match(/Run (?:directive|tag)/g) ?? []);
+    const value = "{@`" + written + "`}";
+    const onALine = runs(`x ${value} z`);
+    expect(onALine.length).toBeGreaterThan(0);
+    expect(runs(`x .. queue|${value}|b .. z`)).toEqual(onALine);
+    expect(runs(`queue | ${value} | b end`)).toEqual(onALine);
+  });
+
   test("a value's marks stay text, as on a story line", () => {
     const listing = JSON.stringify(programListing(compileScript(F + scene("x .. queue|a {x} c|b .. z")).program.chunks!));
     expect(listing).toContain('"Text \\"a \\"","Run valueOpen","GetVar x","Out","Run valueClose","Text \\" c\\""');
@@ -210,6 +220,20 @@ describe("a loop in an option in braces prints no line break (I-4283)", () => {
     expect(play(scene(`Shown {cycle | ${arm} | "b" end}.`), context)).toEqual(plays([`Shown ${shown}.`]));
   });
 
+  const WHILE = LOOPS[0]![0];
+
+  test.for([
+    ["a call's argument", `{tostring(cycle | ${WHILE} | "b" end)}`, "2"],
+    ["a joined value", `{"v" .. cycle | ${WHILE} | "b" end}`, "v2"],
+    ["an option's local", `{cycle | local v = cycle | ${WHILE} | 3 end v | "b" end}`, "2"],
+  ] as const)("in an alternator that is %s", ([, value, shown], context) => {
+    expect(play(scene(`Shown ${value}.`), context)).toEqual(plays([`Shown ${shown}.`]));
+  });
+
+  test("in an alternator that gives a local its value between two joined lines", (context) => {
+    expect(play(scene("A ..", `& local v = cycle | ${WHILE} | "b" end`, ".. {v}."), context)).toEqual(plays(["A 2."]));
+  });
+
   const STORY_LOOPS: [name: string, lines: string[]][] = [
     ["while", ["while n < 2 do", "  & n = n + 1", "end"]],
     ["for", ["for i = 1, 2 do", "  & n = n + i", "end"]],
@@ -221,7 +245,7 @@ describe("a loop in an option in braces prints no line break (I-4283)", () => {
 
   test.for(STORY_LOOPS)("a story's own `%s` keeps its line break, after such an option too", ([, lines]) => {
     const story = "store n = 0\n" + scene(...lines, "Z.");
-    const option = `Shown {cycle | ${LOOPS[0]![0]} | "b" end}.`;
+    const option = `Shown {cycle | ${WHILE} | "b" end}.`;
     expect(lineBreaks(story)).toBe(1);
     expect(lineBreaks("store n = 0\n" + scene(option, ...lines, "Z."))).toBe(1);
   });

@@ -30,6 +30,10 @@ glued-into-a-line-f
 glued-into-a-line-if-x-5-then-y-else-n
 glued-into-a-line-x-tag
 glued-into-a-line-x-x-1-c
+in-an-alternator-that-gives-a-local-its-value-between-two-joined-lines
+in-an-alternator-that-is-a-call-s-argument
+in-an-alternator-that-is-a-joined-value
+in-an-alternator-that-is-an-option-s-local
 in-braces-a-call-s-argument
 in-braces-a-local
 in-braces-a-local-before-a-value-that-reads-it
