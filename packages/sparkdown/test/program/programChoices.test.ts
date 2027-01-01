@@ -8,6 +8,7 @@ import {
   DONE_HOLD,
   Op,
   OP_NAMES,
+  SET_DECLARE,
 } from "../../src/program/ProgramInstructions";
 import type { ProgramRoot, SequenceRow } from "../../src/program/ProgramRoot";
 import { ProgramStory } from "../../src/ts-vm/ProgramStory";
@@ -887,7 +888,7 @@ describe("the choose chunk", () => {
     expect(sites[0]).toBe(ProgramStory.addressOf(chunk!, done.offset));
   });
 
-  it("holds no Visit and no assignment of the writer's own before the Done that ends the presentation", () => {
+  it("holds no Visit before the Done that ends the presentation, and assigns only the local that keeps a choice's value", () => {
     const { program } = compileScript(
       [
         "store gold = 3",
@@ -917,7 +918,8 @@ describe("the choose chunk", () => {
     const before = ops.slice(0, done).map((i) => OP_NAMES[i.op]);
     expect(before.filter((op) => op === "Choice")).toHaveLength(4);
     expect(before).not.toContain("Visit");
-    expect(before).not.toContain("SetVar");
+    const assigned = ops.slice(0, done).filter((i) => i.op === Op.SetVar);
+    expect(assigned.map((i) => [program.chunks!.table.strings[i.arg], i.flags])).toEqual([["__t$0", SET_DECLARE]]);
     expect(before).not.toContain("StoreIndex");
   });
 
