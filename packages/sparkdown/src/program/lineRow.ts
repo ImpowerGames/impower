@@ -3,7 +3,7 @@ import { ANCHOR_STATEMENT } from "./ProgramChunk";
 
 export interface LineRowPlace {
   firstLine: number;
-  blocks: readonly { firstLine: number; span: number }[];
+  blocks: readonly { firstLine: number; span: number; withinLine?: boolean }[];
   lineEnd?: (line: number) => number;
   sourceLine: (line: number) => string | undefined;
 }
@@ -56,6 +56,9 @@ export const lineRowOf = (range: DebugMetadata, place: LineRowPlace): LineRow =>
     }
   }
   for (const block of blocks) {
+    if (block.withinLine) {
+      continue;
+    }
     const below = block.firstLine > start && block.firstLine <= end;
     const fromFirstLine =
       block.firstLine === start && block.firstLine + block.span - 1 > start && end > start;
