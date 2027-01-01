@@ -16,9 +16,11 @@ const SOURCE = `layout phone {
   }
 }
 
-define style.bubble {
-  (@typing) { opacity = 0.5 }
-  (@speaker_repeated) { opacity = 0.8 }
+define style.phone {
+  (>> bubble) {
+    (@typing) { opacity = 0.5 }
+    (@speaker_repeated) { opacity = 0.8 }
+  }
 }
 `;
 
@@ -85,7 +87,7 @@ describe("editor help for the built-in chat's names (I-3293)", () => {
   });
 
   it("typing @ in a style offers `@typing` and `@speaker_repeated` with their help", () => {
-    const items = completeAt("define style.bubble {\n  (@ty|)\n}\n", styles, "@");
+    const items = completeAt("override style.chat {\n  (>> bubble) {\n    (@ty|)\n  }\n}\n", styles, "@");
     for (const state of ["typing", "speaker_repeated"]) {
       const item = items.find((i) => i.label === `@${state}`);
       expect(item, state).toBeDefined();

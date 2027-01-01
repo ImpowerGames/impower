@@ -68,6 +68,17 @@ export interface SearchNode {
   continued?: true;
 }
 
+export interface ForkArrival {
+  readonly forced: number;
+  readonly left: number;
+  readonly playedLeft: number;
+  readonly metPins: readonly string[];
+  readonly choices: Trail<RouteChoice> | null;
+  readonly decisions: Trail<RouteOverride> | null;
+}
+
+export type ForkArrivals = Map<string, readonly ForkArrival[]>;
+
 export type RouteOverride = ConditionOverride | ChoiceOverride;
 
 export interface RouteStep {
@@ -154,7 +165,7 @@ export interface LevelZeroWork {
   readonly decided: number;
   readonly spentSteps: number;
   readonly msRemaining: number;
-  readonly visited: ReadonlySet<string>;
+  readonly arrivals: ReadonlyMap<string, readonly ForkArrival[]>;
   readonly nodesExpanded: number;
   readonly forkSitesSkipped: number;
   readonly errors: readonly SearchError[];

@@ -134,7 +134,7 @@ const TAKES_A_TARGET: [string, string][] = [
 const REFUSED_VALUES: [string, string][] = [
   ["a define", define("character.bob", `declare goes = -> ${X}`)],
   ["a kind's defaults", define("bob", `goes = -> ${X}`)],
-  ["a style", define("style.bob", `goes = -> ${X}`)],
+  ["a style", define("style.box", `goes = -> ${X}`)],
   [
     "an override",
     `${define("character.bob", "declare goes = 1")}${block("override character.bob {", `goes = -> ${X}`)}}\n`,

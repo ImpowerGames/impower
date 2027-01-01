@@ -86,10 +86,12 @@ layout form_view {
 
   test("a style written with underscore attribute and state names writes the hyphen CSS", async () => {
     const h = await render(`
-define style.tile {
-  (> #data_ui_handler) { pointer_events = "auto" }
-  (@focus_visible) { opacity = 0.5 }
-  (@first_of_type) { opacity = 0.25 }
+define style.hud {
+  (>> tile) {
+    (> #data_ui_handler) { pointer_events = "auto" }
+    (@focus_visible) { opacity = 0.5 }
+    (@first_of_type) { opacity = 0.25 }
+  }
 }
 
 layout hud {

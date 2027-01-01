@@ -76,8 +76,8 @@ describe("a path that names nothing in a definition (I-4349)", { timeout: LIMIT 
   test.each([
     ["a kind that takes any property", ["define gem {", "  ...", "  price = 1", "}", "define gem.ruby {", "  price = 2", "}"], "gem.ruby.prcie", "gem.ruby.price"],
     ["a block that takes any property", ["define gem {", "  box {", "    ...", "    width = 1", "  }", "}", "define gem.ruby { }"], "gem.ruby.box.widht", "gem.ruby.box.width"],
-    ["a style", ["define style.panel {", "  width = 1", "}"], "style.panel.widht", "style.panel.width"],
-    ["a style's name", ["define style.panel {", "  width = 1", "}"], "style.pnael.width", "style.panel.width"],
+    ["a style", ["define style.box {", "  width = 1", "}"], "style.box.widht", "style.box.width"],
+    ["a style's name", ["define style.box {", "  width = 1", "}"], "style.bxo.width", "style.box.width"],
     ["a picture's file", [], "image.portrait.srcc", "image.portrait.src"],
   ])("names the close path of %s in the error, and a list gets no new message", async (_place, before, path, match) => {
     const written = (value: string) => reports(lines(...before, "define tool.axe {", `  other = ${value}`, "}"));

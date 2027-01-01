@@ -185,6 +185,21 @@ impl WaitingDefinitions {
     pub(super) fn bytes(&self) -> usize {
         size_of_val(&*self.0)
     }
+
+    /// Those of them, and then those of `other` whose own table `is_new` holds for and whose kind, by its name, `stands` does.
+    pub(super) fn beside(
+        self,
+        other: &Self,
+        is_new: impl Fn(TableId) -> bool,
+        stands: impl Fn(StringId, TableId) -> bool,
+    ) -> Self {
+        let mut waiting = self.0;
+        let others = other.0.iter();
+        let others = others
+            .filter(|waiting| is_new(waiting.child) && stands(waiting.kind_name, waiting.kind));
+        waiting.extend(others.copied());
+        Self(waiting)
+    }
 }
 
 impl Digest for WaitingDefinitions {
@@ -515,6 +530,14 @@ impl Story {
     /// The kind that the variable `name` holds.
     fn kind_named(&self, name: StringId) -> Option<TableId> {
         let kind = self.table_named(name)?;
+        self.heap.defined(kind).map(|_| kind)
+    }
+
+    /// The kind that the global `name` holds, whatever local of that name the story has where it stands.
+    pub(super) fn global_kind(&self, name: StringId) -> Option<TableId> {
+        let slot = self.globals.slot_of(name)?;
+        let held = self.globals.get(slot, &self.heap)?;
+        let kind = self.plain(held).as_table()?;
         self.heap.defined(kind).map(|_| kind)
     }
 

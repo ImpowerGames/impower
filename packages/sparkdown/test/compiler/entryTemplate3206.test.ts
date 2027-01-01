@@ -353,9 +353,11 @@ replace layout exchange {
   }
 }
 
-define style.bubble {
-  (#variant=left) { opacity = 1 }
-  (#speaker=mia) { opacity = 1 }
+override style.exchange {
+  (>> bubble) {
+    (#variant=left) { opacity = 1 }
+    (#speaker=mia) { opacity = 1 }
+  }
 }
 `),
     ).toEqual([

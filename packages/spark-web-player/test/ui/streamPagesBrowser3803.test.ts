@@ -303,16 +303,18 @@ const pixelAt = async (page: Page, x: number, y: number): Promise<number[]> => {
 };
 
 describe("in Chromium, an entry is drawn over what leaves beside its stream (#3803)", () => {
-  const lamp = `define style.lamp {
-  position = "absolute"
-  top = 0
-  left = 0
-  width = "300px"
-  height = "300px"
-  background = "rgb(200, 0, 0)"
-  opacity = 1
-  transition = "opacity 0.4s linear"
-  (@hide) { opacity = 0 }
+  const lamp = `override style.main {
+  (>> lamp) {
+    position = "absolute"
+    top = 0
+    left = 0
+    width = "300px"
+    height = "300px"
+    background = "rgb(200, 0, 0)"
+    opacity = 1
+    transition = "opacity 0.4s linear"
+    (@hide) { opacity = 0 }
+  }
 }`;
 
   const isOver = async (page: Page, spot: { x: number; y: number } | undefined) => {

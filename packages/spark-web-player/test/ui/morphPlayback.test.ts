@@ -13,7 +13,7 @@ import { Coordinator } from "../../../spark-engine/src/game/core/classes/Coordin
 import { UpdateElementMessage } from "../../../spark-engine/src/game/modules/ui/classes/messages/UpdateElementMessage";
 import type { LayeredPicture } from "../../../spark-engine/src/game/modules/ui/classes/messages/WriteImageMessage";
 import { cssList } from "@impower/sparkdown/src/morph/cssList";
-import { drawPosesOnCanvases, layOutPictures, untilDrawn } from "./canvasPoses";
+import { drawPosesOnCanvases, layOutPictures, untilDisplayEnds, untilDrawn } from "./canvasPoses";
 import { createDOMHarness, createStubApp, flushMicrotasks, installJSDOM } from "./domTestHarness";
 
 const replaceOrThrow = (text: string, find: string, replacement: string) => {
@@ -244,6 +244,7 @@ describe("morph playback in the page", () => {
     const art = () => (playback as any).layers.values().next().value.images[0].slot.artifact as MorphArtifact;
     const shown = () => poses.shownDoc(shadowOf(portraitSpan(h.overlay)), art());
     const drawn = async (what = "the artifact") => {
+      await untilDisplayEnds(h);
       await until(() => playback.stats.live === 1, what);
       await untilDrawn(playback, `${what}'s poses`);
     };
@@ -632,6 +633,7 @@ ${TIMING}  clips {
     const keys = playback.occurrenceKeys;
     const before = (playback as any).occurrences.get(keys[0]).start;
     await h.rerender(SOURCE.replace("Second line.", "Second line, edited."), line);
+    await untilDisplayEnds(h);
     playback.setSession(`preview:main:${line}`);
     expect(playback.occurrenceKeys).toEqual(keys);
     expect((playback as any).occurrences.get(keys[0]).start).toBe(before);
@@ -990,6 +992,7 @@ end
     await h.ready;
     await h.preview(lineOf(PAIR_SOURCE, "First line."));
     await flushMicrotasks(10);
+    await untilDisplayEnds(h);
     await until(() => playback.stats.live === 1, "the shared artifact");
     await untilDrawn(playback);
     const shadow = shadowOf(portraitSpan(h.overlay))!;
@@ -1091,6 +1094,7 @@ end
     await h.ready;
     await h.preview(lineOf(source, "First line."));
     await flushMicrotasks(10);
+    await untilDisplayEnds(h);
     await until(() => playback.stats.live === 1, "the shared artifact");
     await untilDrawn(playback);
     const artifact = (playback as any).layers.values().next().value.images[0].slot.artifact as MorphArtifact;

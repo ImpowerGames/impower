@@ -7,14 +7,14 @@ const got = (token: string) => `Expected identifier when parsing expression, got
 
 const STORY = "scene start\n  Hello.\n  done\nend\n";
 const DEFINES = {
-  gadget: (body: string) => `define gadget.lamp {\n${body}  y = 2\n}\ndefine gadget {\n  y = 0\n}\n${STORY}`,
-  style: (body: string) => `define style.lamp {\n${body}  y = 2\n}\n${STORY}`,
+  gadget: (body: string) => `define gadget.box {\n${body}  y = 2\n}\ndefine gadget {\n  y = 0\n}\n${STORY}`,
+  style: (body: string) => `define style.box {\n${body}  y = 2\n}\n${STORY}`,
 };
 
 const fieldsOf = (program: SparkProgram, kind: string) => {
-  const lamp = (program.context as Record<string, Record<string, object>> | undefined)?.[kind]?.["lamp"] ?? {};
+  const box = (program.context as Record<string, Record<string, object>> | undefined)?.[kind]?.["box"] ?? {};
   return Object.fromEntries(
-    Object.entries(lamp)
+    Object.entries(box)
       .filter(([key]) => !key.startsWith("$"))
       .map(([key, value]) => [key, String(value)]),
   );
@@ -33,7 +33,7 @@ const REPEATED: [name: string, body: string, line: number, token: string][] = [
   ["a compound operator on the same line", "  x = += 5\n", 1, "+="],
   ["a compound operator in column 0", "  x =\n+= 5\n", 2, "+="],
   ["a compound operator before a line break", "  x =\n  +=\n  5\n", 2, "+="],
-  ...["+=", "-=", "*=", "/=", "//=", "%=", "^=", "..="].map(
+  ...["+=", "-=", "*=", "/=", "\\=", "%=", "^=", "..="].map(
     (token): [string, string, number, string] => [`\`${token}\` a line below`, `  x =\n    ${token} 5\n`, 2, token],
   ),
 ];
@@ -66,8 +66,8 @@ describe.each(Object.entries(DEFINES))("a second assignment operator in a %s def
   test("a repeat in a nested block leaves the block's other fields", () => {
     const { program } = compileScript(define("  inner {\n    x =\n    = 5\n    z = 3\n  }\n"));
     expect(errorsOf(program)).toEqual([[3, got("=")]]);
-    const lamp = (program.context as Record<string, Record<string, Record<string, object>>>)[kind]!["lamp"]!;
-    expect(Object.keys(lamp["inner"]!)).toEqual(["z"]);
+    const box = (program.context as Record<string, Record<string, Record<string, object>>>)[kind]!["box"]!;
+    expect(Object.keys(box["inner"]!)).toEqual(["z"]);
   });
 });
 

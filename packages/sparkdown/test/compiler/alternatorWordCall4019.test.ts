@@ -268,7 +268,7 @@ describe("arms after the word still make an alternator (I-4019)", () => {
   });
 
   test("an operator keeps its operand after two comments, whatever stands before it on the line", (context) => {
-    const operators = ["+", "-", "*", "/", "//", "%", "^", "..", "==", "~=", "<", "<=", ">", ">=", "and", "or"];
+    const operators = ["+", "-", "*", "/", "\\", "%", "^", "..", "==", "~=", "<", "<=", ">", ">=", "and", "or"];
     const lefts = ["3", "(s :: number)", '(#"::" + 1)', '(#"@" + 4)', "(@/a/ and 4)"];
     const operands = ["if s == 0 then 1 else 2", "g(1)"];
     const heads = operators.flatMap((operator) => lefts.flatMap((left) => operands.map((operand) => `${left} ${operator} --[[c]] --[=[ d ]=] ${operand}`)));

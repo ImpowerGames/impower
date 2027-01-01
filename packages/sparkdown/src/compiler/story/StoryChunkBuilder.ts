@@ -120,7 +120,7 @@ function extractStoryBindings(
   for (const amendment of parsedStory.amendments) {
     const { amends } = amendment;
     for (const name of configNamesReadAtRunTime(amendment)) literals.set(name, null);
-    if (amends?.type === "style") amendStyleVariables(styleVariables, amends);
+    if (amends?.type === "style") amendStyleVariables(styleVariables, amends, amendment.expression);
   }
   const synthAmendments = synthAmendmentsOf(parsedStory, program);
   program.defineBindings = defineBindings;

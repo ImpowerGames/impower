@@ -42,7 +42,7 @@ describe("a number property in a define style body accepts a number or a string 
     ["a string holding a number", '"1"'],
     ["a string holding a fraction", '"0.5"'],
   ])("%s reports nothing", (_, value) => {
-    const program = compile(`define style.a {\n  opacity = ${value}\n}\n`);
+    const program = compile(`define style.box {\n  opacity = ${value}\n}\n`);
     expect(typeErrors(program)).toEqual([]);
   });
 
@@ -51,12 +51,12 @@ describe("a number property in a define style body accepts a number or a string 
     ["an empty string", '""'],
     ["a number followed by a unit", '"1px"'],
   ])("%s still reports on its line", (_, value) => {
-    const program = compile(`define style.a {\n  opacity = ${value}\n}\n`);
+    const program = compile(`define style.box {\n  opacity = ${value}\n}\n`);
     expect(typeErrors(program)).toEqual([{ message: coded("property-type", { type: "string", type_expected: "number" }), line: 5 }]);
   });
 
   test("a string property given a word reports nothing", () => {
-    const program = compile(`define style.a {\n  text_align = "center"\n}\n`);
+    const program = compile(`define style.box {\n  text_align = "center"\n}\n`);
     expect(typeErrors(program)).toEqual([]);
   });
 });

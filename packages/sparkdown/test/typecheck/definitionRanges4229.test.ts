@@ -132,7 +132,7 @@ describe("a number outside the range of a built-in kind's property is warned abo
   });
 
   test("a style's numbers are not held to a range", async () => {
-    expect(await inDefine("style.a", "width = 640", "z = 999", "opacity = 3")).toEqual([]);
+    expect(await inDefine("style.box", "width = 640", "z = 999", "opacity = 3")).toEqual([]);
   });
 });
 

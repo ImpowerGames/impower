@@ -80,7 +80,7 @@ const GAPS: [name: string, gap: string][] = [
 const CONDITIONS: [condition: (gap: string) => string, holds: boolean][] = [
   [(gap) => `c and${gap}b`, true],
   [(gap) => `z or${gap}b`, true],
-  ...["1 + 1 == 2", "2 - 1 == 1", "2 * 1 == 2", "2 / 1 == 2", "2 // 1 == 2", "3 % 2 == 1", "2 ^ 2 == 4", "1 == 1", "1 ~= 1", "1 < 2", "2 <= 1", "2 > 1", "2 >= 1"].map(
+  ...["1 + 1 == 2", "2 - 1 == 1", "2 * 1 == 2", "2 / 1 == 2", "2 \\ 1 == 2", "3 % 2 == 1", "2 ^ 2 == 4", "1 == 1", "1 ~= 1", "1 < 2", "2 <= 1", "2 > 1", "2 >= 1"].map(
     (text): [(gap: string) => string, boolean] => [(gap) => text.replace(/^(\d \S+) /, `$1${gap}`), !/~=|<= 1/.test(text)],
   ),
   [(gap) => `"x" ..${gap}"y" == "xy"`, true],

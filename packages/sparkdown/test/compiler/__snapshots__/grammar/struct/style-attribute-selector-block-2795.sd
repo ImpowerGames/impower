@@ -1,4 +1,4 @@
-define style.speakername {
+define style.box {
   (#variant=left) {
     align_self = "start"
     (@variant(left)) { opacity = 1 }

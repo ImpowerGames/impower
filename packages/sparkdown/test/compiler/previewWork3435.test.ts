@@ -86,7 +86,7 @@ describe("finding declarations by their keyword finds what a walk of the whole t
     "define config.hud {",
     '  screen_match_mode = "expand"',
     "}",
-    "define style.chip {",
+    "define style.span {",
     '  background_color = "black"',
     "}",
     "define theme.dusk {",

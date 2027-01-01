@@ -43,10 +43,12 @@ scene start
 end
 `;
 
-const PRESENCE_STYLE = `define style.bag {
-  (@initial) { opacity = 0 }
-  (@show) { transition_duration = "280ms" }
-  (@hide) { opacity = 0 }
+const PRESENCE_STYLE = `define style.inventory {
+  (>> bag) {
+    (@initial) { opacity = 0 }
+    (@show) { transition_duration = "280ms" }
+    (@hide) { opacity = 0 }
+  }
 }
 `;
 

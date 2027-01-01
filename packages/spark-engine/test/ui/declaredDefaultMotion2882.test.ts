@@ -79,11 +79,13 @@ end
   it("`[[hide backdrop wait]]` on a picture with `@hide` styles plays the declared `hide` delay", async () => {
     const h = createHarness(
       `${DEFAULTS}
-define style.styled_exit {
-  opacity = 1
-  (@initial) { opacity = 0 }
-  (@show) { transition_duration = "280ms" }
-  (@hide) { opacity = 0 }
+override style.stage {
+  (>> styled_exit) {
+    opacity = 1
+    (@initial) { opacity = 0 }
+    (@show) { transition_duration = "280ms" }
+    (@hide) { opacity = 0 }
+  }
 }
 replace layout stage {
   backdrop styled_exit { image }
