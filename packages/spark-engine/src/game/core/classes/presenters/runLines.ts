@@ -7,8 +7,10 @@ import type { Instructions } from "../../types/Instructions";
 import type { StreamReading } from "./streamRuns";
 import { layoutEvents, routeLine, type GameStage } from "./textLayouts";
 
-interface RoutedLine {
+export interface RunLine {
   program: GameStage["program"];
+  prior: readonly LayoutInstruction[];
+  after: readonly LayoutInstruction[];
   before: readonly OpenLayout[];
   stands: readonly OpenLayout[];
   routed: Instructions;
@@ -19,16 +21,19 @@ interface RoutedLine {
   readings: Map<string, StreamReading[]>;
 }
 
-export interface RunLine extends RoutedLine {
-  after: readonly LayoutInstruction[];
-}
+const keptLines = new WeakMap<object, RunLine>();
 
-const keptLines = new WeakMap<object, RoutedLine>();
+const NO_EVENTS: readonly LayoutInstruction[] = [];
 
 const sameOpen = (a: readonly OpenLayout[], b: readonly OpenLayout[]): boolean =>
   a === b ||
   (a.length === b.length &&
     a.every(({ path, auto }, index) => Boolean(auto) === Boolean(b[index]!.auto) && samePath(path, b[index]!.path)));
+
+const eventsAfter = (
+  prior: readonly LayoutInstruction[],
+  own: readonly LayoutInstruction[],
+): readonly LayoutInstruction[] => (own.length > 0 ? [...prior, ...own] : prior);
 
 const showsWords = (game: GameStage, routed: Instructions): boolean =>
   writesWords(routed.text, game.context?.config?.["interpreter"]?.fallbacks?.text_cue);
@@ -38,14 +43,16 @@ function routeAhead(
   beat: Instructions,
   before: readonly OpenLayout[],
   prior: readonly LayoutInstruction[],
-): RoutedLine {
+): RunLine {
   const { ui } = game.module;
   const routed = ui.scopes.forLine(beat, () => routeLine(game, beat, prior));
   ui.scopes.sameLine(routed, beat);
   const own = layoutEvents(routed);
-  const after = [...prior, ...own];
+  const after = eventsAfter(prior, own);
   return {
     program: game.program,
+    prior,
+    after,
     before,
     stands: own.length > 0 ? ui.openLayoutsAfter(after) : before,
     routed,
@@ -62,11 +69,11 @@ function routedLine(
   beat: Instructions,
   before: readonly OpenLayout[],
   prior: readonly LayoutInstruction[],
-): RoutedLine {
+): RunLine {
   const settled = game.module.ui.scopes.settledReads(beat);
   const kept = settled && keptLines.get(settled);
   if (kept && kept.program === game.program && sameOpen(kept.before, before)) {
-    return kept;
+    return kept.prior === prior ? kept : { ...kept, prior, after: eventsAfter(prior, kept.own) };
   }
   const line = routeAhead(game, beat, before, prior);
   if (settled) {
@@ -80,11 +87,10 @@ export function runLines(game: GameStage, beats: readonly Instructions[]): (inde
   return (index) => {
     for (let at = lines.length; at <= index; at += 1) {
       const last = lines[at - 1];
-      const prior = last?.after ?? [];
+      const prior = last?.after ?? NO_EVENTS;
       const before = last?.stands ?? game.module.ui.openLayoutsAfter(prior);
       const route = at < beats.length - 1 ? routedLine : routeAhead;
-      const line = route(game, beats[at]!, before, prior);
-      lines.push({ ...line, after: line.own.length > 0 ? [...prior, ...line.own] : prior });
+      lines.push(route(game, beats[at]!, before, prior));
     }
     return lines[index]!;
   };

@@ -12,7 +12,9 @@ import { beatKindOfTarget } from "../../../core/constants/BEAT_KIND_OF_TARGET";
 import type { CutsceneInstruction, LoadInstruction } from "../../../core/types/Instruction";
 import type { BeatKind, Instructions } from "../../../core/types/Instructions";
 import type { ScriptLocation } from "../../../core/types/ScriptLocation";
+import type { HeldState } from "../../../core/saves/checkpointBody";
 import { ownEntry, ownList } from "../../../core/utils/ownEntry";
+import { sameFields } from "../../../core/utils/sameItems";
 import type { Cue, InterpreterContextView } from "../context/InterpreterContextView";
 import type { StoryLineParser } from "../parse/StoryLineParser";
 import {
@@ -203,6 +205,8 @@ export class BeatQueueStore {
 
   protected readonly _getState: () => InterpreterState;
 
+  protected readonly _copies = new WeakMap<Instructions, Instructions>();
+
   protected readonly _parseLine?: (
     content: readonly StoryPart[],
     target: string,
@@ -239,11 +243,30 @@ export class BeatQueueStore {
 
   copyState(): InterpreterState {
     const { buffer, ...rest } = this.state;
-    const last = buffer?.at(-1);
-    return {
-      ...structuredClone(rest),
-      ...(buffer && { buffer: buffer.map((beat) => (beat === last || beat.layout ? structuredClone(beat) : { ...beat })) }),
-    };
+    return { ...structuredClone(rest), ...(buffer && { buffer: this.copyBeats(buffer) }) };
+  }
+
+  heldState(): HeldState {
+    const { state } = this;
+    return state.buffer
+      ? { state: { ...state, buffer: [] }, parts: [{ path: ["buffer"], items: this.copyBeats(state.buffer) }] }
+      : { state, parts: [] };
+  }
+
+  protected copyBeats(beats: readonly Instructions[]): Instructions[] {
+    const last = beats.at(-1);
+    return beats.map((beat) => {
+      if (beat === last || beat.layout) {
+        return structuredClone(beat);
+      }
+      const known = this._copies.get(beat);
+      if (known && sameFields(known, beat)) {
+        return known;
+      }
+      const copy = { ...beat };
+      this._copies.set(beat, copy);
+      return copy;
+    });
   }
 
   shouldFlush(): boolean {

@@ -6,6 +6,7 @@ import type {
   Value,
 } from "@impower/sparkdown/src/vm";
 import { Module } from "../../../core/classes/Module";
+import type { HeldState } from "../../../core/saves/checkpointBody";
 import type { Instructions } from "../../../core/types/Instructions";
 import type { ScriptLocation } from "../../../core/types/ScriptLocation";
 import {
@@ -134,6 +135,10 @@ export class InterpreterModule extends Module<
     } finally {
       this._presenting = presenting;
     }
+  }
+
+  override heldState(): HeldState {
+    return this._queueStore.heldState();
   }
 
   copyState(): InterpreterState {
