@@ -1,5 +1,6 @@
 import {
   callsAlong,
+  CONTENT_TAGS,
   controlFlowBodies,
   isCast,
   isTemplated,
@@ -10,7 +11,7 @@ import {
   type LayoutTreePath,
 } from "@impower/sparkdown/src/compiler/syntax";
 import type { ElementNode, ForNode, IfNode, MatchNode, SparkProgram, StreamNode } from "@impower/sparkdown/src/compiler/types";
-import { CONTENT_TAGS, placeName } from "../inspect/LayoutCatalog";
+import { placeName } from "../inspect/LayoutCatalog";
 
 type Sparkle = SparkProgram["sparkle"];
 

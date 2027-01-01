@@ -6,7 +6,18 @@ export interface RunningAnimation {
 export const scriptDriven = (animation: object): boolean =>
   !("transitionProperty" in animation) && !("animationName" in animation);
 
-export const animationEnded =(animation: RunningAnimation): boolean => {
+export const playedAnimations = (overlay: HTMLElement | null | undefined): globalThis.Animation[] => {
+  const doc = overlay?.ownerDocument as (Document & { getAnimations?: () => globalThis.Animation[] }) | undefined;
+  if (!overlay || typeof doc?.getAnimations !== "function") {
+    return [];
+  }
+  return doc.getAnimations().filter((animation) => {
+    const target = (animation.effect as KeyframeEffect | null)?.target;
+    return scriptDriven(animation) && target != null && overlay.contains(target);
+  });
+};
+
+export const animationEnded = (animation: RunningAnimation): boolean => {
   if (animation.playState !== "running") {
     return true;
   }

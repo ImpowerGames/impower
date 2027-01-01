@@ -53,7 +53,7 @@ const saveAt = (story: CorpusStory, snapshot: string, history: SaveHistory, as: 
 const load = (story: CorpusStory, save: string) => {
   const loaded = story.perform({ op: "loadSave", save });
   if (!loaded.ok) {
-    throw new Error(`The save ${save} did not load: ${loaded.failure.message}`);
+    throw new Error(`The save ${save} failed to load: ${loaded.failure.message}`);
   }
   const { beats } = story.perform({ op: "history", as: `loaded-${save}` });
   return { loaded, beats, decisions: beats.map((beat) => beat.decisions) };

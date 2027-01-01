@@ -8,6 +8,8 @@ import {
   resolutionTap,
 } from "./ResolutionTap";
 import { ConstantDeclaration } from "./Declaration/ConstantDeclaration";
+import { report } from "../../../../compiler/diagnostics/defineDiagnostics.ts";
+import diagnostics from "./globalDeclarations.diagnostics.ts";
 import type { DiagnosticDetail, ErrorHandler } from "../../../../compiler/types/Error";
 import { ErrorType } from "../ErrorType";
 import { ExternalDeclaration } from "./Declaration/ExternalDeclaration";
@@ -986,11 +988,7 @@ export class Story extends FlowBase {
           // source makes one without (#1792), but one that does is reported
           // at the declaration and left uninitialized, so the compile still
           // makes a program (#1800).
-          this.Error(
-            `Global \`${key}\` is declared without a value, so it is not initialized.`,
-            value.identifier?.debugMetadata ?? value,
-            false,
-          );
+          this.Report(report(diagnostics["global-without-value"], { name: key }), value.identifier?.debugMetadata ?? value);
         }
       }
     }
@@ -1044,11 +1042,7 @@ export class Story extends FlowBase {
         return;
       }
       if (onStack.has(name)) {
-        this.Error(
-          `Circular constant definition: \`${name}\` depends on itself.`,
-          constDecl,
-          false,
-        );
+        this.Report(report(diagnostics["circular-const"], { name }), constDecl);
         // Poison EVERY member of the cycle, not just the name we re-entered:
         // registering any of them emits an initializer that reads one of the
         // others before it exists, and the resulting nil arithmetic throws

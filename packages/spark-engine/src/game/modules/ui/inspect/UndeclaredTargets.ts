@@ -1,6 +1,5 @@
-import { CONTENT_TAG, foldLayoutTree, layoutKinds, lineNames } from "@impower/sparkdown/src/compiler/syntax";
+import { CONTENT_TAG, CONTENT_TAGS, foldLayoutTree, layoutKinds, lineNames } from "@impower/sparkdown/src/compiler/syntax";
 import type { SparkProgram } from "@impower/sparkdown/src/compiler/types";
-import { CONTENT_TAGS } from "./LayoutCatalog";
 
 export interface UndeclaredTargetPort {
   sparkle(): SparkProgram["sparkle"];

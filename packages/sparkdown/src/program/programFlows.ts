@@ -997,6 +997,7 @@ const bodyOf = (
     firstLine: first,
     span: end - first,
     headLines: first - above,
+    withinLine: fn !== undefined && lineAt(shape.headEnd) === lineAt(shape.nextStart),
     fn,
     partFingerprint:
       part && fingerprintOf ? () => fingerprintOf(part.from, part.to) : undefined,

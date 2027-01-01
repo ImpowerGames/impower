@@ -455,7 +455,6 @@ class GivenToNew {
       {
         target,
         fields: withoutValuesAt(fields, refused),
-        failureSubject: "The values given to `new` here",
         documentLine: (line) => documentLine(part.unit, line - part.movedBy),
         locationOf: ({ span }) => locations.get(span)!,
       },

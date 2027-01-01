@@ -18,7 +18,7 @@ export const NOT_SYNTAX_IN_STORY: RegExp[] = [
   /^unknown-run-/,
   /^flow-called-/,
   /^A choice with the same label name /,
-  /^`\w+` is a label, which takes no arguments/,
+  /^label-with-arguments\b/,
   /^Functions may not contain diverts, /,
 ];
 
