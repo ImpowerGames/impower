@@ -114,7 +114,7 @@ function dividesSilentOptionFromDivert(document: SparkdownDocument, tree: Tree, 
 
 const SPACING_MARKS = ["separator", "keyword_separator", "extra"] as const;
 
-export type SpacingMark = (typeof SPACING_MARKS)[number];
+type SpacingMark = (typeof SPACING_MARKS)[number];
 
 export const isSpacingMark = (type: FormatType): type is SpacingMark =>
   (SPACING_MARKS as readonly FormatType[]).includes(type);
