@@ -35,6 +35,7 @@ describe("an item of a definition's block that also holds names (I-4777)", () =>
     ["as a plain value with its number", ["a = 1", "5"], ["a = 1", '[1] = "x"']],
     ["as a plain value beside a name that only the definition has", ["5", "6"], ["declare a = 1", '"x"']],
     ["in an item that holds names and items", ["a = 1", "{ n = 1, { c = 1 } }"], ["a = 1", '{ n = 1, { c = "x" } }']],
+    ["beside a name that only looks like a number", ['[" "] = "space"', "a = 1", "5"], ["a = 1", '"x"']],
     ["with numbers that are no list", ["[10] = { c = 1 }", "[20] = { c = 2 }"], ['[10] = { c = "x" }']],
   ])("is held to the type of the kind's items: %s", async (_, kind, items) => {
     const isDeclared = items.some((item) => item.startsWith("declare"));
@@ -54,6 +55,13 @@ describe("an item of a definition's block that also holds names (I-4777)", () =>
     ["with a written type in a list", ["[1]: number | string = 1"], ['[1] = "x"']],
   ])("has no report: %s", async (_, kind, items) => {
     expect(await inBothModes(block("tool", "b", kind) + block("tool.probe", "b", items))).toEqual([]);
+  });
+
+  it("leaves the value under 0 its own type, written as a number or as text", async () => {
+    const kind = block("tool", "b", ['["0"] = 10', '["1"] = "t"', '["2"] = { c = 1 }']);
+    expect(await inBothModes(kind + block("tool.probe", "b", ['["0"] = "x"']))).toEqual([NUMBER]);
+    expect(await inBothModes(kind + block("tool.probe", "b", ['[0] = "x"', '"q"']))).toEqual([NUMBER]);
+    expect(await inBothModes(kind + block("tool.probe", "b", ['["0"] = 11', '["1"] = "q"']))).toEqual([]);
   });
 
   it("is held to its type where a call or a store gives the value", async () => {
@@ -122,6 +130,13 @@ describe("a number in a definition's own body (I-4856)", () => {
     expect(await inBothModes(kind + body("weapon.axe", "[1] { cots = 1 }"))).toEqual([`cots: ${unknownProperty("cots", "weapon `axe`", "cots", "cost")}`]);
     expect(await inBothModes(kind + body("weapon.axe", "[1] = { cots = 1 }"))).toEqual([`cots: ${unknownPropertyInTable("cots", "weapon `axe`", "[1] { declare cots = … }", "cost")}`]);
     expect(await inBothModes(kind + body("weapon.axe", "[1] { declare cots = 1 }"))).toEqual([]);
+  });
+
+  it("is held to its type in what `new` is given", async () => {
+    const made = (given: string) => body("weapon", '[0] = "q"', "[1] = 10", "[2] { cost = 1 }") + inScene(`& local made = new weapon { ${given} }`, "{made}");
+    expect(await reports(made('[1] = "x"'))).toEqual([NUMBER]);
+    expect(await reports(made('[2] = { cost = "x" }'))).toEqual([NUMBER]);
+    expect(await reports(made('[1] = 5, [2] = { cost = 2 }, [3] = "x"'))).toEqual([]);
   });
 
   it("is held to its type in an `override`", async () => {

@@ -362,7 +362,7 @@ class DefinitionValues {
     const open = this.openAt(path);
     const makesList = isList(table);
     for (const field of table.fields) {
-      if (field.kind === "pending" || (field.kind === "item" && field.misread)) continue;
+      if (field.kind === "pending" || (field.kind === "item" && (field.misread || this.isBesideZero(field, path)))) continue;
       const key = field.kind === "field" ? field.key : ITEM;
       const at = [...path, key];
       const value = listedKeyframes(this.target.type, at, field.value);
@@ -704,6 +704,11 @@ class DefinitionValues {
 
   private isReplaced(path: readonly string[]): boolean {
     return this.document.definitions.held.isReplaced(this.around.statement, this.target, path);
+  }
+
+  private isBesideZero({ number }: ConfigField & { kind: "item" }, path: readonly string[]): boolean {
+    const { type, name } = this.target;
+    return number !== 0 && knownDefinitionProperties(this.document.definitions.view, type, name, path, true).properties.some(({ key }) => key === ITEM);
   }
 
   private hasItemsBesideNames(path: readonly string[]): boolean {

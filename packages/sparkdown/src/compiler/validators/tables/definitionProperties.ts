@@ -321,12 +321,15 @@ export interface PropertyTypes extends WrittenTypes, WrittenSignatures {
   isKind(name: string): boolean;
 }
 
+const isNumber = (key: string): boolean => Number.isFinite(Number(key)) && String(Number(key)) === key;
+
 const numberedValues = (value: unknown): unknown[] =>
-  value !== null && typeof value === "object" ? Object.entries(value).flatMap(([key, held]) => (isIndex(key) ? [held] : [])) : [];
+  value !== null && typeof value === "object" ? Object.entries(value).flatMap(([key, held]) => (isNumber(key) ? [held] : [])) : [];
 
 const valuesIn = (value: unknown, segment: string, isInBody: boolean): unknown[] => {
   if (Array.isArray(value) && isIndex(segment)) return value;
-  return segment === ITEM && !isInBody ? numberedValues(value) : [ownValue(value, segment)];
+  const own = ownValue(value, segment);
+  return segment === ITEM && !isInBody && own === undefined ? numberedValues(value) : [own];
 };
 
 const valuesAt = (value: unknown, path: readonly string[]): unknown[] =>
