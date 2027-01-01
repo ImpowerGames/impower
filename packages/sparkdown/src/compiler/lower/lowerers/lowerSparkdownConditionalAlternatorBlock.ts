@@ -3,7 +3,6 @@ import { nodeNameSet } from "../../syntax/ruleNames";
 import { getDescendent } from "@impower/textmate-grammar-tree/src/tree/utils/getDescendent";
 import { Conditional } from "../../../inkjs/compiler/Parser/ParsedHierarchy/Conditional/Conditional";
 import { ConditionalSingleBranch } from "../../../inkjs/compiler/Parser/ParsedHierarchy/Conditional/ConditionalSingleBranch";
-import { Expression } from "../../../inkjs/compiler/Parser/ParsedHierarchy/Expression/Expression";
 import { NullExpression } from "../../../inkjs/compiler/Parser/ParsedHierarchy/Expression/NullExpression";
 import { StringExpression } from "../../../inkjs/compiler/Parser/ParsedHierarchy/Expression/StringExpression";
 import { FunctionCall } from "../../../inkjs/compiler/Parser/ParsedHierarchy/FunctionCall";
@@ -26,6 +25,7 @@ import {
   type ReadAlternator,
 } from "../display/alternators";
 import { AstExprSparkdownConditionalAlternator } from "../../typecheck/luau/Ast";
+import type { AlternatorValue } from "../../typecheck/bridge/readLuauAst";
 import { isOneLineStorySet, STORY_CONDITIONAL_HEAD, STORY_SETS, storyArmsContent } from "../../syntax/alternators";
 import { findChildByName } from "../../syntax/cstTraversal";
 import { isTrivia } from "../../syntax/luauTreeHelpers";
@@ -82,10 +82,16 @@ function collectAlternatorDiagnostics(
   condNode: SyntaxNode | null,
   condNodes: readonly SyntaxNode[],
   arms: readonly AlternatorArm[],
-  opts: { name: string; valued: boolean; ctx: LowerContext },
+  opts: { name: string; hasValue: boolean; valued: boolean; ctx: LowerContext },
 ): InkDiagnostic[] {
-  const { name, valued, ctx } = opts;
+  const { name, hasValue, valued, ctx } = opts;
   const diagnostics: InkDiagnostic[] = [];
+  if (!hasValue && arms.length > 0) {
+    diagnostics.push({
+      report: report(messages["alternator-without-value"], { alternator: name }),
+      source: statementSource(keywordNode ?? node, ctx),
+    });
+  }
   if (node.name === "LuauSparkdownConditionalAlternatorBlock") {
     for (
       let child = content?.firstChild ?? null;
@@ -168,10 +174,8 @@ function buildAlternatorBranches(
   return branches;
 }
 
-function readCondition({ expr }: ReadAlternator, ctx: LowerContext): Expression | null {
-  return expr instanceof AstExprSparkdownConditionalAlternator && expr.condition
-    ? lowerAlternatorPartValue(expr.condition, ctx)
-    : null;
+function conditionOf({ expr }: ReadAlternator): AlternatorValue | undefined {
+  return expr instanceof AstExprSparkdownConditionalAlternator ? expr.condition : undefined;
 }
 
 export function lowerSparkdownConditionalAlternatorBlock(
@@ -195,8 +199,11 @@ export function lowerSparkdownConditionalAlternatorBlock(
       : condNode
         ? containerValueNodes(condNode)
         : [];
+  const condition = read && conditionOf(read);
   let condExpr = read
-    ? readCondition(read, ctx)
+    ? condition
+      ? lowerAlternatorPartValue(condition, ctx)
+      : null
     : condNodes.length > 0
       ? lowerExpressionFromNodes(condNodes, ctx, "expression", tokenAfter(condNodes, ctx))
       : null;
@@ -219,7 +226,7 @@ export function lowerSparkdownConditionalAlternatorBlock(
     condNode ?? null,
     condNodes,
     arms,
-    { name: keyword || "match", valued, ctx },
+    { name: keyword || "match", hasValue: read ? !!condition : condNodes.length > 0, valued, ctx },
   );
   const branches = buildAlternatorBranches(arms, keyword, valued);
   const conditional = new Conditional(condExpr ?? new NullExpression(), branches);
