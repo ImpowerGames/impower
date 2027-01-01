@@ -8,6 +8,7 @@ import {
   type PinnedOptions,
 } from "./routePins";
 import type {
+  ConditionOverride,
   RouteCharge,
   RouteOverride,
   RoutePlan,
@@ -185,14 +186,30 @@ export const stepsBeforePinMet = (
   pinned: PinnedOptions,
 ): number => stepsBeforeDecision(route, firstPinMet(route, pinned));
 
-export const stepsBeforeTargetDecision = (
+const stepsBeforeMenuOr = (
   route: RoutePlan,
-  pinned: PinnedOptions = NO_PINS,
+  pinned: PinnedOptions,
+  decides: (condition: ConditionOverride) => boolean,
 ): number => {
   let menus = 0;
   return stepsBefore(route, pinned, (d) =>
     d.kind === "choice"
       ? (route.choices[menus++]?.options.length ?? 2) > 1
-      : d.departs === true || d.open === true,
+      : decides(d),
   );
 };
+
+export const stepsBeforeTargetDecision = (
+  route: RoutePlan,
+  pinned: PinnedOptions = NO_PINS,
+): number =>
+  stepsBeforeMenuOr(
+    route,
+    pinned,
+    (condition) => condition.departs === true || condition.open === true,
+  );
+
+export const stepsBeforeAnyDecision = (
+  route: RoutePlan,
+  pinned: PinnedOptions = NO_PINS,
+): number => stepsBeforeMenuOr(route, pinned, () => true);
