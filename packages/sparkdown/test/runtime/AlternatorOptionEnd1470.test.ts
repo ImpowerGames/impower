@@ -285,3 +285,21 @@ describe("a closer that closes the bracket around an alternator ends it, with or
     expect(run(["scene start", "  Say \"hi {cycle | [[\"]] | 2} and {cycle | ({ [[}]] })[1] | 2}.", "end"], context)).toEqual(shows("Say \"hi \" and }.\n"));
   });
 });
+
+describe("an option's value and its lists of values end where they do anywhere in an option (I-1470, I-4503)", () => {
+  everyPlace([
+    ["cycle | local a, b = 1, if true then 2 else 3; b | 4 end", "2", "4"],
+  ]);
+  inValues([
+    ["cycle | if false then type(1) else type(2) 'x' | 3 end", "x", "3"],
+    ["cycle | if true then 1 else type(2) { 5 }; 'y' | 3 end", "y", "3"],
+    ["cycle | local a, b = 1 , if false then 2 else 3| 4 end", "nil", "4"],
+  ]);
+
+  test.for<Read>([
+    ["cycle | return if false then 1 else 2 , 3 | return 4 end", "2", "4"],
+    ["cycle | return 1, if true then 2 else 3| return 4 end", "1", "4"],
+  ])("%s", ([statement, first, second], context) => {
+    expect(run(inFunction(statement), context)).toEqual(shows(`Value ${first} ${second}.\n`));
+  });
+});

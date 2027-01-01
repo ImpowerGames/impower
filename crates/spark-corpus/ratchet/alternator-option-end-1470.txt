@@ -30,7 +30,9 @@ cycle-break-end
 cycle-continue-end
 cycle-r-5-const-b-2-r-0-end
 cycle-r-5-local-b-number-2-r-0-end
+cycle-return-1-if-true-then-2-else-3-return-4-end
 cycle-return-a-b-return-3-1-return-4-end
+cycle-return-if-false-then-1-else-2-3-return-4-end
 cycle-return-n-2-or-n-return-4-end
 if-n-1-then-add-add-else-add-end-add
 if-n-1-then-add-else-add-end-n-9
@@ -48,8 +50,10 @@ in-a-function-cycle-cycle-1-2-end-if-true-then-tostring-1-else-c6cd0495
 in-a-function-cycle-if-1-1-then-3-elseif-1-2-then-5-else-a-0-end
 in-a-function-cycle-if-1-2-then-3-else-4-0-end
 in-a-function-cycle-if-false-then-1-elseif-true-then-2-else-3-4-end
+in-a-function-cycle-if-false-then-type-1-else-type-2-x-3-end
 in-a-function-cycle-if-true-then-1-else-2-4-end
 in-a-function-cycle-if-true-then-1-else-ok-2-end
+in-a-function-cycle-if-true-then-1-else-type-2-5-y-3-end
 in-a-function-cycle-if-true-then-cycle-5-6-end-else-3-4-end
 in-a-function-cycle-if-true-then-if-false-then-1-else-2-else-3-4-end
 in-a-function-cycle-if-true-then-tostring-1-else-tostring-2-3-end
@@ -57,6 +61,8 @@ in-a-function-cycle-if-true-then-tostring-1-end-else-tostring-2-4-end
 in-a-function-cycle-local-a-1-a-2-end-167e9c25
 in-a-function-cycle-local-a-1-a-2-end-de9ee160
 in-a-function-cycle-local-a-1-a-4-a-2-end
+in-a-function-cycle-local-a-b-1-if-false-then-2-else-3-4-end
+in-a-function-cycle-local-a-b-1-if-true-then-2-else-3-b-4-end
 in-a-function-cycle-local-a-if-1-2-then-3-else-4-a-0-end
 in-a-function-cycle-local-n-2-if-n-2-then-a-b-else-end-4-end
 in-a-function-cycle-tostring-1-5-2-end
@@ -89,6 +95,7 @@ in-braces-cycle-if-true-then-tostring-1-end-else-tostring-2-4-end
 in-braces-cycle-local-a-1-a-2-end-fc8306f5
 in-braces-cycle-local-a-1-a-2-end-ff65dafc
 in-braces-cycle-local-a-1-a-4-a-2-end
+in-braces-cycle-local-a-b-1-if-true-then-2-else-3-b-4-end
 in-braces-cycle-local-a-if-1-2-then-3-else-4-a-0-end
 in-braces-cycle-local-n-2-if-n-2-then-a-b-else-end-4-end
 in-braces-match-1-1-if-1-2-then-3-else-tostring-4-other-0-end
@@ -120,8 +127,10 @@ on-an-line-cycle-cycle-1-2-end-if-true-then-tostring-1-else-tos-282ff00b
 on-an-line-cycle-if-1-1-then-3-elseif-1-2-then-5-else-a-0-end
 on-an-line-cycle-if-1-2-then-3-else-4-0-end
 on-an-line-cycle-if-false-then-1-elseif-true-then-2-else-3-4-end
+on-an-line-cycle-if-false-then-type-1-else-type-2-x-3-end
 on-an-line-cycle-if-true-then-1-else-2-4-end
 on-an-line-cycle-if-true-then-1-else-ok-2-end
+on-an-line-cycle-if-true-then-1-else-type-2-5-y-3-end
 on-an-line-cycle-if-true-then-cycle-5-6-end-else-3-4-end
 on-an-line-cycle-if-true-then-if-false-then-1-else-2-else-3-4-end
 on-an-line-cycle-if-true-then-tostring-1-else-tostring-2-3-end
@@ -129,6 +138,8 @@ on-an-line-cycle-if-true-then-tostring-1-end-else-tostring-2-4-end
 on-an-line-cycle-local-a-1-a-2-end-183f976c
 on-an-line-cycle-local-a-1-a-2-end-4d2a7a51
 on-an-line-cycle-local-a-1-a-4-a-2-end
+on-an-line-cycle-local-a-b-1-if-false-then-2-else-3-4-end
+on-an-line-cycle-local-a-b-1-if-true-then-2-else-3-b-4-end
 on-an-line-cycle-local-a-if-1-2-then-3-else-4-a-0-end
 on-an-line-cycle-local-n-2-if-n-2-then-a-b-else-end-4-end
 on-an-line-cycle-tostring-1-5-2-end

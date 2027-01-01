@@ -5,7 +5,7 @@ import {
   headSeparator,
 } from "../../syntax/alternators";
 import { containerValueNodes, isTrivia } from "../../syntax/luauTreeHelpers";
-import { ATTRIBUTES, containsUnreadToken, isExplicitRuleName, nodeNameSet, STATEMENT_SEPARATOR } from "../../syntax/ruleNames";
+import { ATTRIBUTES, commaLineBreakValue, containsUnreadToken, isExplicitRuleName, isListCommaName, nodeNameSet, STATEMENT_SEPARATOR } from "../../syntax/ruleNames";
 import { enclosingUnclosedIslandEnd, REPEAT_LOOPS } from "../../syntax/storyBlocks";
 import { isFunctionValue, LUAU_STATEMENTS } from "./LuauUnitNodes";
 
@@ -147,8 +147,10 @@ function addAssignment(parts: ArmPartNodes[], node: SyntaxNode): void {
   let value = contentNodes(content[i]!).filter(({ name }) => name !== "LuauAssignmentOperator");
   while (++i < content.length) {
     const next = content[i]!;
-    if (next.name === "LuauCommaSeparator") value = [];
-    else if (value.length === 0 || continuesValue(value, next)) value.push(next);
+    if (isListCommaName(next.name)) {
+      const carried = commaLineBreakValue(next);
+      value = carried ? [carried] : [];
+    } else if (value.length === 0 || continuesValue(value, next)) value.push(next);
     else break;
   }
   if (i === content.length) return;

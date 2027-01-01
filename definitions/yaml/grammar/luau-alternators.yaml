@@ -718,7 +718,7 @@ repository:
     begin:
       - (?={{WS}}*[|])
       - '{{LUAU_AFTER_HEAD_SEPARATOR}}'
-    patterns: [LuauAlternatorSeparator, LuauEmptyDivert, LuauArmTernaryExpression, LuauBlockBody, LuauUnreadToken]
+    patterns: [LuauAlternatorSeparator, LuauEmptyDivert, LuauArmValueTernaryExpression, LuauArmBlockBody, LuauUnreadToken]
     end: '{{#OptionalWhitespace}}{{#LuauEndKeyword}}'
     stopBefore:
       - '{{BEAT}}'
@@ -894,10 +894,58 @@ repository:
     end: '{{LUAU_LINE_START_CANDIDATE_END}}'
 
 variants:
+  # lookaround: in an arm a string or a table after a finished call and a space is the arm's next value (`cycle | x = roll(6) "You rolled." end`), where in any other Luau `LuauArgumentSpace` goes on with the call. These copies hold the statements an arm's own text begins and their values; a block or a function in the arm reads its body with the originals.
   LuauArm:
     from: Luau
     node: $original
-    of: [LuauTernaryExpression]
+    of: [
+      LuauBlockBody, LuauControlBlock, LuauDeclarations, LuauExpressionDeclarations, LuauReassignment,
+      LuauVariableDefinition, LuauVariableDefinitionValue, LuauVariableAssignment, LuauAssignmentOperation,
+      LuauReturnStatement, LuauUntilCondition, LuauExpression, LuauArithmeticOperation, LuauCompareOperation,
+      LuauConcatOperation, LuauLengthOperation, LuauLogicalOperation, LuauTernaryExpression, LuauThenExpression,
+      LuauThenNextLineArm, LuauElseExpression, LuauCommaLineBreak, LuauAssignmentLineBreak, LuauLineContinuation,
+      LuauIndexerLineContinuation, LuauBodyLineContinuation, LuauBodyIndexerLineContinuation,
+      LuauMinusLineContinuation, LuauBodyCommaLineBreak, LuauBodyOperation, LuauBodyOperand,
+      LuauBodyArithmeticOperation, LuauBodyCompareOperation, LuauBodyConcatOperation, LuauBodyLogicalOperation
+    ]
+    with:
+      LUAU_VALUE_GOES_ON_PAST_SPACE:
+        - '{{WS}}*{{LUAU_MEMBER_OR_METHOD_START}}'
+        - '{{LUAU_ARGUMENT_BEFORE_PAREN}}'
+      LUAU_AFTER_TERNARY_START: '{{LUAU_AFTER_TERNARY_IN_ARM_START}}'
+
+  # lookaround: as for the set `LuauArm`, on an `&` line.
+  LuauSparkdownExplicitArm:
+    from: LuauSparkdownExplicit
+    node: $original
+    of: [
+      LuauSparkdownExplicitBlockBody, LuauSparkdownExplicitExpressionDeclarations,
+      LuauSparkdownExplicitReassignment, LuauSparkdownExplicitVariableDefinition,
+      LuauSparkdownExplicitVariableDefinitionValue, LuauSparkdownExplicitVariableAssignment,
+      LuauSparkdownExplicitAssignmentOperation, LuauSparkdownExplicitReturnStatement,
+      LuauSparkdownExplicitUntilCondition, LuauSparkdownExplicitExpression,
+      LuauSparkdownExplicitArithmeticOperation, LuauSparkdownExplicitCompareOperation, LuauSparkdownExplicitConcatOperation, LuauSparkdownExplicitLengthOperation,
+      LuauSparkdownExplicitLogicalOperation, LuauSparkdownExplicitTernaryExpression,
+      LuauSparkdownExplicitThenExpression, LuauSparkdownExplicitElseExpression, LuauSparkdownExplicitCommaLineBreak,
+      LuauSparkdownExplicitLineContinuation, LuauSparkdownExplicitIndexerLineContinuation
+    ]
+    with:
+      LUAU_VALUE_GOES_ON_PAST_SPACE:
+        - '{{WS}}*{{LUAU_MEMBER_OR_METHOD_START}}'
+        - '{{LUAU_ARGUMENT_BEFORE_PAREN}}'
+      LUAU_AFTER_TERNARY_START: '{{LUAU_AFTER_TERNARY_IN_ARM_START}}'
+
+  LuauArmValue:
+    from: LuauArm
+    node: $original
+    of: [LuauArmTernaryExpression]
+    with:
+      LUAU_SHARED_TERNARY_CONTEXT: '{{LUAU_ARM_VALUE_IF_AHEAD}}'
+
+  LuauSparkdownExplicitArmValue:
+    from: LuauSparkdownExplicitArm
+    node: $original
+    of: [LuauSparkdownExplicitArmTernaryExpression]
     with:
       LUAU_SHARED_TERNARY_CONTEXT: '{{LUAU_ARM_VALUE_IF_AHEAD}}'
 

@@ -560,6 +560,7 @@ describe("the story statement rules", () => {
     "LuauValueTrailingBlockComment",
     "LuauTypeTrailingBlockComment",
     "LuauFunctionDefinition",
+    "LuauFunctionValue",
     "LuauAttributedFunctionValue",
     "LuauFunctionTypeDeclaration",
     "LuauDefine",
