@@ -1,6 +1,5 @@
-import { CONTENT_TAG, layoutKinds } from "@impower/sparkdown/src/compiler/syntax";
+import { CONTENT_TAG, CONTENT_TAGS, foldLayoutTree, layoutKinds, lineNames } from "@impower/sparkdown/src/compiler/syntax";
 import type { SparkProgram } from "@impower/sparkdown/src/compiler/types";
-import { CONTENT_TAGS } from "./LayoutCatalog";
 
 export interface UndeclaredTargetPort {
   sparkle(): SparkProgram["sparkle"];
@@ -22,6 +21,15 @@ const declares = (value: unknown, name: string): boolean => {
   return Object.values(node).some((child) => declares(child, name));
 };
 
+const streamTakes = (sparkle: SparkProgram["sparkle"], layout: string, name: string): boolean =>
+  foldLayoutTree(
+    sparkle,
+    layout,
+    ({ node, template, cast, around }) =>
+      template !== undefined && !cast && !CONTENT_TAGS.has(node.tag) && lineNames(node, around).includes(name),
+    "some",
+  );
+
 export const undeclaredTargetMessage = (name: string): string => `No layout element is named \`${name}\`, so the line written to it draws nothing.`;
 
 export class UndeclaredTargets {
@@ -38,7 +46,7 @@ export class UndeclaredTargets {
     const { layouts, components } = sparkle;
     if (
       [layouts, components].some((trees) => declares(Object.values(trees ?? {}), name)) ||
-      Object.keys(layouts).some((layout) => layoutKinds(sparkle, layout).has(name))
+      Object.keys(layouts).some((layout) => layoutKinds(sparkle, layout).has(name) || streamTakes(sparkle, layout, name))
     ) {
       return;
     }

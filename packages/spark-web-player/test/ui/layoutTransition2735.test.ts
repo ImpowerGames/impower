@@ -247,13 +247,14 @@ describe("layout in a transition list (I-2735)", () => {
   });
 
   test("a compiled style carries layout to the page in both spellings", async () => {
-    const h = createDOMHarness(`define style.frame {
-  transition = "layout 0.2s cubic-bezier(0.3, 1.6, 0.55, 1)"
-}
-
-define style.line {
-  transition_property = "opacity, layout"
-  transition_duration = "0.4s"
+    const h = createDOMHarness(`override style.main {
+  (>> frame) {
+    transition = "layout 0.2s cubic-bezier(0.3, 1.6, 0.55, 1)"
+  }
+  (>> line) {
+    transition_property = "opacity, layout"
+    transition_duration = "0.4s"
+  }
 }
 
 replace layout main {

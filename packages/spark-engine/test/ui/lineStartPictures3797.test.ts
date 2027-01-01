@@ -6,15 +6,19 @@ import { createHarness, flushMicrotasks, type UIHarness } from "./harness/uiTest
 
 const LEAD = 20;
 
-const PANEL_ARRIVES = `define style.note {
-  opacity = 1
-  (@initial) { opacity = 0 }
+const PANEL_ARRIVES = `define style.panel {
+  (>> note) {
+    opacity = 1
+    (@initial) { opacity = 0 }
+  }
 }
 `;
 
-const ARRIVES = `define style.told {
-  opacity = 1
-  (@initial) { opacity = 0 }
+const ARRIVES = `override style.main {
+  (>> told) {
+    opacity = 1
+    (@initial) { opacity = 0 }
+  }
 }
 `;
 
@@ -36,12 +40,14 @@ define image.mia_sad {
 define character.MIA {
   name = "MIA"
 }
-define style.said {
-  opacity = 1
-  transition_property = "layout"
-  transition_duration = "0.2s"
-  (@initial) { opacity = 0 }
-  (@hide) { opacity = 0 }
+override style.main {
+  (>> said) {
+    opacity = 1
+    transition_property = "layout"
+    transition_duration = "0.2s"
+    (@initial) { opacity = 0 }
+    (@hide) { opacity = 0 }
+  }
 }
 ${arrives ? ARRIVES : ""}replace layout stage {
   backdrop {

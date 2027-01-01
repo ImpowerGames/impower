@@ -8,6 +8,7 @@ import { printTree } from "@impower/textmate-grammar-tree/src/tree/utils/printTr
 import { createSparkdownParser } from "../../src/compiler/syntax/parser";
 import { stripAnsi } from "./grammarSnapshot";
 import { compareEnginesFull, formatDivergences } from "./scopeEquality";
+import { coded } from "../reportText";
 
 function nodeNames(uri: string, text: string): string[] {
   const compiler = testCompiler();
@@ -55,7 +56,7 @@ describe("a .sdm file's top level is Luau (I-732)", () => {
 
   test("a marked return in a scene of a .sd script is still reported", () => {
     expect(collectDiagnostics("scene start\n  & return 1\nend\n", "inmemory:///main.sd").errorMessages).toEqual([
-      "Return statements can only be used inside a function body — found one in scene 'start'.",
+      coded("return-in-scene", { name: "start" }),
     ]);
   });
 

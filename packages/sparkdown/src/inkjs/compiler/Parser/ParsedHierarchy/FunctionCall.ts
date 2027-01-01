@@ -17,7 +17,9 @@ import { Story } from "./Story";
 import { VariableReference } from "./Variable/VariableReference";
 import { Identifier } from "./Identifier";
 import { asOrNull } from "../../../../compiler/types/TypeAssertion";
+import { report } from "../../../../compiler/diagnostics/defineDiagnostics.ts";
 import { argumentCount } from "../../../../compiler/types/diagnosticTypes";
+import countDiagnostics from "./countTargets.diagnostics.ts";
 import type { ProgramEmitter } from "../../../../program/ProgramEmitter";
 import {
   CALL_CALLEE_LAST,
@@ -566,8 +568,8 @@ export class FunctionCall extends Expression {
         divert.variableDivertName != null;
 
       if (attemptingTurnCountOfVariableTarget) {
-        this.Error(
-          `\`${divert.variableDivertName}\` is a variable, so remove the \`->\` before it: \`${this.authoredName}(${divert.variableDivertName})\`.`,
+        this.Report(
+          report(countDiagnostics["arrow-before-count-variable"], { variable: divert.variableDivertName!, call: this.authoredName }),
           this._divertTargetToCount.targetName,
         );
 
@@ -577,8 +579,8 @@ export class FunctionCall extends Expression {
       // The program counts every counted symbol, so a found target needs
       // nothing more.
       if (divert.targetContent === null) {
-        this.Error(
-          `\`${this.authoredName}\` cannot find a scene, branch or label at \`${divert.target}\`.`,
+        this.Report(
+          report(countDiagnostics["unknown-count-target"], { call: this.authoredName, target: String(divert.target) }),
           this._divertTargetToCount.targetName,
         );
       }
@@ -588,16 +590,13 @@ export class FunctionCall extends Expression {
       }
 
       if (this._variableReferenceToCount.resolvedAs === "count") {
-        this.Error(
-          `Should be \`${this.authoredName}(-> ${this._variableReferenceToCount.name})\`. Only a variable that holds a scene, branch or label is written without \`->\`.`,
+        this.Report(
+          report(countDiagnostics["count-target-without-arrow"], { call: this.authoredName, target: this._variableReferenceToCount.name }),
           this._variableReferenceToCount.diagnosticSource,
         );
       }
     } else {
-      this.Error(
-        `\`${this.authoredName}\` takes the scene, branch or label to check, written with \`->\` before its name, as in \`${this.authoredName}(-> my_scene)\`.`,
-        this._proxyDivert.calledName,
-      );
+      this.Report(report(countDiagnostics["missing-count-target"], { call: this.authoredName }), this._proxyDivert.calledName);
     }
   }
 

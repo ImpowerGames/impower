@@ -76,7 +76,7 @@ describe("the bending box sample and its worked example in Layouts (#3066)", () 
     expect(streamPropsOf(program, "phone")).toEqual({ advance: "auto" });
     expect(program.styleImages?.["box"]).toEqual({ showing: ["action", "display", "exchange", "phone"], always: true });
     expect(pictures(program.context?.["style"]?.["box"])).toEqual(BOX_PICTURES);
-    expect(pictures(program.context?.["style"]?.["menu_button"])).toEqual(BUTTON_PICTURES);
+    expect(pictures(program.context?.["style"]?.["hud"]?.[">> menu_button"])).toEqual(BUTTON_PICTURES);
     expect(pictures(program.context?.["style"]?.["textbox"]?.[">> continuemark"])).toEqual({ "": "ui_arrow" });
     expect(program.morphs?.change).toMatchObject(CHANGE_MORPHS);
   });
@@ -97,7 +97,7 @@ describe("the bending box sample and its worked example in Layouts (#3066)", () 
     expect(diagnosticsOf(compile(`define character.ben {\n  name = "BEN"\n}\n${box}\n${story}`))).toEqual([]);
     expect(pictures(compile(`${box}\nscene start\n  Hello.\nend\n`).context?.["style"]?.["box"])).toEqual(BOX_PICTURES);
     const aroundStyles = compile(`${box}\n${around}\nscene start\n  Hello.\nend\n`).context?.["style"];
-    expect(pictures(aroundStyles?.["menu_button"])).toEqual(BUTTON_PICTURES);
+    expect(pictures(aroundStyles?.["hud"]?.[">> menu_button"])).toEqual(BUTTON_PICTURES);
     expect(pictures(aroundStyles?.["textbox"]?.[">> continuemark"])).toEqual({ "": "ui_arrow" });
     expect(compile(bends!).morphs?.change).toEqual(CHANGE_MORPHS);
   });

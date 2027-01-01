@@ -1,5 +1,6 @@
 import { wrapConformanceSource } from "../luau-conformance/conformanceWrapper";
 import type { PortedCase } from "../luau-conformance/typecheck/portedCases";
+import { toSparkdown } from "../luauSpelling";
 import { conformanceLuau, luauInputs } from "./luauFixtures";
 import type { CapturedSnippet } from "./luauPortCapture";
 
@@ -94,17 +95,9 @@ const DIVERT_REASON = "a divert ends a story line of statements, and Luau has no
 const FLOW_END_REASON = "the line's last `end` closes the scene or branch around it, and Luau has no such block";
 
 export const UNREPRESENTED_UNITS: UnrepresentedUnit[] = [
-  {
-    input: "sd/compiler/__snapshots__/grammar/display/story-line-look-alikes-1641.sd:35",
-    reason: "the text after the loop's `until` condition is a line of story, which the unit's lines hold as written",
-  },
   { input: "sd/compiler/__snapshots__/grammar/luau-reassignment/story-line-endings-1641.sd:5", reason: DIVERT_REASON },
   { input: "sd/compiler/__snapshots__/grammar/luau-reassignment/story-line-endings-1641.sd:6", reason: DIVERT_REASON },
   { input: "sd/compiler/__snapshots__/grammar/luau-reassignment/story-line-endings-1641.sd:7", reason: DIVERT_REASON },
-  {
-    input: "sd/compiler/__snapshots__/grammar/boundary/inline-content-after-end.sd:3",
-    reason: "the text after the loop's `end` is a line of story, which the unit's lines hold as written",
-  },
   { input: "sd/compiler/__snapshots__/grammar/flow/scene-end-after-code-on-its-line.sd:2", reason: FLOW_END_REASON },
   { input: "sd/compiler/__snapshots__/grammar/flow/scene-end-after-code-on-its-line.sd:5", reason: FLOW_END_REASON },
   {
@@ -117,12 +110,13 @@ const HEADER = "function run()";
 const VARARG_HEADER = "function run(...)";
 
 function placed(name: string, source: CorpusSource, snippet: string, header: string): CorpusInput {
-  const text = wrapConformanceSource(snippet).replace(HEADER, header);
+  const written = toSparkdown(snippet, "divisions").text;
+  const text = wrapConformanceSource(written).replace(HEADER, header);
   const luau = conformanceLuau(snippet).replace(HEADER, header);
   const functionStart = text.indexOf(header);
   const snippetStart = text.indexOf(`${header}\n\n`) + header.length + 2;
   const luauSnippetStart = header.length + 1;
-  if (text.slice(snippetStart, snippetStart + snippet.length) !== snippet || luau.slice(luauSnippetStart, luauSnippetStart + snippet.length) !== snippet) {
+  if (text.slice(snippetStart, snippetStart + snippet.length) !== written || luau.slice(luauSnippetStart, luauSnippetStart + snippet.length) !== snippet) {
     throw new Error(`${name}: the wrapper no longer places the snippet where the corpus expects`);
   }
   const functionEnd = text.lastIndexOf("end") + "end".length;
@@ -194,7 +188,7 @@ export function portInputs(snippets: CapturedSnippet[]): CorpusInput[] {
 }
 
 const LINE_START_FORMS: [name: string, snippet: (indent: string) => string][] = [
-  ...["+=", "-=", "*=", "/=", "//=", "%=", "^=", "..="].flatMap((operator): [string, (indent: string) => string][] => [
+  ...["+=", "-=", "*=", "/=", "\\=", "%=", "^=", "..="].flatMap((operator): [string, (indent: string) => string][] => [
     [`${operator} after a name`, (at) => `local g = 7\ng\n${at}${operator} 2\nreturn g`],
     [`${operator} after a field`, (at) => `local t = { x = 7 }\nt.x\n${at}${operator} 2\nreturn t.x`],
   ]),

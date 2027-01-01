@@ -16,18 +16,25 @@ define image.SPRITE {
   src = "https://example.com/hero.png"
 }
 
-define style.portrait {
-  opacity = 1
-  (@initial) { opacity = 0 }
-  (@show) { transition_duration = "500ms" }
-  (@hide) { opacity = 0 }
+override style.stage {
+  (>> portrait) {
+    opacity = 1
+    (@initial) { opacity = 0 }
+    (@show) { transition_duration = "500ms" }
+    (@hide) { opacity = 0 }
+  }
 }
 
-define style.said {
-  opacity = 1
-  (@initial) { opacity = 0 }
-  (@show) { transition_duration = "500ms" }
-  (@hide) { opacity = 0 }
+override style.main {
+  (>> said) {
+    opacity = 1
+    (@initial) { opacity = 0 }
+    (@show) { transition_duration = "500ms" }
+    (@hide) { opacity = 0 }
+  }
+  (>> told) {
+    transition = "layout 0.5s"
+  }
 }
 
 override style.caption {
@@ -37,15 +44,22 @@ override style.caption {
   (@hide) { opacity = 0 }
 }
 
-define style.told {
-  transition = "layout 0.5s"
+define style.menu {
+  (>> panel) {
+    opacity = 1
+    (@initial) { opacity = 0 }
+    (@show) { transition_duration = "500ms" }
+    (@hide) { opacity = 0 }
+  }
 }
 
-define style.panel {
-  opacity = 1
-  (@initial) { opacity = 0 }
-  (@show) { transition_duration = "500ms" }
-  (@hide) { opacity = 0 }
+define style.notes {
+  (>> panel) {
+    opacity = 1
+    (@initial) { opacity = 0 }
+    (@show) { transition_duration = "500ms" }
+    (@hide) { opacity = 0 }
+  }
 }
 
 replace layout stage {
@@ -82,7 +96,7 @@ scene start
 end
 `;
 
-const STILL_BOX = SOURCE.replace(/define style\.told \{[^}]*\}/, "");
+const STILL_BOX = SOURCE.replace(/\(>> told\) \{[^}]*\}/, "");
 
 const INLINE = STILL_BOX.replace(
   "  content.told #kind=action #clear {",

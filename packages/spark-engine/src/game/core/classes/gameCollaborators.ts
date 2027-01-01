@@ -344,7 +344,7 @@ const checkpointHost = (
     if (game.replaying) {
       game.module.ui.keepReplay();
     }
-    return parts.saves.buildSave(true, false);
+    return parts.saves.buildCheckpoint();
   },
   saveOf: (snapshot) => {
     const routed =

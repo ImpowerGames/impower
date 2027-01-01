@@ -334,6 +334,7 @@ export class BeatPresenter {
   carryOn(): void {
     if (
       this._carrying ||
+      this._finishingRun ||
       this._host.simulating ||
       this._host.replaying ||
       this._host.stage.context.system.previewing

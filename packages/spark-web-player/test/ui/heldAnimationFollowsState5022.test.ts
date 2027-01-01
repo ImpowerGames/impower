@@ -56,25 +56,28 @@ define animation.bounce {
   }
 }
 
-define style.actor {
-  position = "absolute"
-  top = 0
-  left = 0
-  width = "100px"
-  height = "100px"
+override style.stage {
+  (>> actor) {
+    position = "absolute"
+    top = 0
+    left = 0
+    width = "100px"
+    height = "100px"
+  }
+  (>> portrait) {
+    animation = "bounce"
+    (@initial) { animation_state = "paused" }
+  }
+  (@variant(shout)) { (>> portrait) { animation_state = "paused" letter_spacing = "7px" } }
 }
 
-define style.portrait {
-  animation = "bounce"
-  (@variant(shout)) { animation_state = "paused" letter_spacing = "7px" }
-  (@initial) { animation_state = "paused" }
-}
-
-define style.frame {
-  width = "300px"
-  height = "100px"
-  animation = "bounce"
-  (@variant(shout)) { animation_state = "paused" letter_spacing = "6px" }
+override style.textbox {
+  (>> frame) {
+    width = "300px"
+    height = "100px"
+    animation = "bounce"
+  }
+  (@variant(shout)) { (>> frame) { animation_state = "paused" letter_spacing = "6px" } }
 }
 
 scene start

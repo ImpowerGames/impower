@@ -6,6 +6,7 @@
 //!
 //! The VM also calls functions itself and waits for them: a metamethod for an operator, a callback for a library function, a function for a caller outside the VM. [`Story::call_back`] runs such a call to its return inside the instruction that is executing. Each one that is waiting is a level of the machine's own stack, so the VM holds no more than [`MOST_WAITING`] at once and ends the story before they overflow it.
 
+use alloc::borrow::Cow;
 use alloc::boxed::Box;
 use alloc::string::{String, ToString};
 use alloc::vec::Vec;
@@ -15,7 +16,7 @@ use spark_program::{
     Address, CalleePlace, NativeForm, ReceiverPlace, StringIndex, SymbolId, SymbolKind,
 };
 
-use super::frame::{Frame, FrameKind, MOST_FRAMES};
+use super::frame::{Answer, Frame, FrameKind, MOST_FRAMES};
 use super::level::Callee;
 use super::link::{Linkage, Target};
 use super::meta::Event;
@@ -280,6 +281,7 @@ impl Story {
     pub(super) fn symbol_label(&self, reference: SymbolRef) -> String {
         let label = self.symbol_of(reference);
         let label = label.and_then(|symbol| self.program.symbol_label(symbol));
+        let label = label.or_else(|| self.lost.label(reference).map(Cow::Borrowed));
         String::from_utf8_lossy(&label.unwrap_or_default()).into_owned()
     }
 
@@ -489,8 +491,16 @@ impl Story {
         self.trim_output(frame.output);
         self.stack.truncate(frame.stack);
         self.stack.push(result);
+        self.drop_unawaited(&frame);
         self.position = frame.return_to;
         Ok(())
+    }
+
+    /// Empties the running code's part of the stack where nothing waits for what `frame`, which has returned to that code, left there.
+    pub(super) fn drop_unawaited(&mut self, frame: &Frame) {
+        if frame.answer == Answer::Dropped {
+            self.stack.truncate(self.frames.bottom());
+        }
     }
 
     /// Ends the function or the scene that the VM is waiting for, with every thread that it forked, as the end of its flow does: it returns no value.
@@ -678,7 +688,8 @@ impl Story {
         }
         self.count_call(function);
         if let Some(namespace) = function.namespace
-            && let Some(name) = self.globals.name(namespace.global)
+            && let Some(slot) = self.globals.linked(namespace.global)
+            && let Some(name) = self.globals.name(slot)
         {
             self.note_global(name);
         }
@@ -744,7 +755,8 @@ impl Story {
         if !self.globals.is_shadowing(namespace.bit) {
             return None;
         }
-        let Some(Value::Table(table)) = self.globals.get(namespace.global, &self.heap) else {
+        let slot = self.globals.linked(namespace.global)?;
+        let Some(Value::Table(table)) = self.globals.get(slot, &self.heap) else {
             return None;
         };
         let whole = self.program.strings().get(name)?;

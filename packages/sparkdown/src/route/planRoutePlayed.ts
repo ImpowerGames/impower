@@ -7,11 +7,9 @@ import {
   nextLevelQueue,
   pickCandidate,
   searchBudgetExhausted,
-  servesAsWellAs,
   spentNodes,
   spentSteps,
   type FaithfulBudget,
-  type ForkArrival,
   type NotTaken,
   type RouteCandidate,
 } from "./routeCandidates";
@@ -41,24 +39,7 @@ const budgetLeftBy = (
     decided: charge?.decided ?? 0,
     deadlineTime: first.deadlineTime,
     cut: null,
-    visited: new Set(),
-  };
-};
-
-const forkClaims = (requiredPins: ReadonlySet<string>) => {
-  const arrivals = new Map<string, ForkArrival[]>();
-  return (key: string, arrival: ForkArrival): boolean => {
-    const earlier = arrivals.get(key);
-    if (!earlier) {
-      arrivals.set(key, [arrival]);
-      return true;
-    }
-    if (earlier.some((e) => servesAsWellAs(e, arrival, requiredPins))) {
-      lastSearchStats.forkSitesSkipped += 1;
-      return false;
-    }
-    earlier.push(arrival);
-    return true;
+    arrivals: new Map(),
   };
 };
 
@@ -189,6 +170,7 @@ export const followPlayed = (
   const { search, pinned, from } = setup;
   const budget = budgetLeftBy(search.budget, setup.charge);
   const { stepsRemaining, nodesRemaining } = budget;
+  const keepsPins = isFullCandidate(candidate, pinsMet);
   search.states.releaseAll();
   const start = setup.start();
   const route = searchFewestLeft({
@@ -198,9 +180,7 @@ export const followPlayed = (
       played: {
         options: played,
         maxForced: forced,
-        claim: forkClaims(
-          isFullCandidate(candidate, pinsMet) ? pinsMet : new Set(),
-        ),
+        isRequired: (pin) => keepsPins && pinsMet.has(pin),
       },
     },
     pinned,

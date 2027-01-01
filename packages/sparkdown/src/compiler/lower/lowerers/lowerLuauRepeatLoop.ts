@@ -39,6 +39,7 @@ const BEGINS_NO_STATEMENT_OR_VALUE: ReadonlySet<string> = new Set([
   "-",
   "*",
   "/",
+  "\\",
   "%",
   "^",
   ",",
@@ -116,6 +117,7 @@ export function lowerLuauRepeatLoop(
   const loopBackBranch = new ConditionalSingleBranch([...nextPassScope(), toLoop]);
   loopBackBranch.ownExpression = notCond;
   loopBackBranch.isElse = false;
+  loopBackBranch.isInline = ctx.inInlineOption === true;
   continueGather.AddContent(
     new Conditional(null as never, [loopBackBranch]),
   );

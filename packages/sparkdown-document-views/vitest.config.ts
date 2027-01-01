@@ -1,3 +1,4 @@
+import { fileURLToPath } from "node:url";
 import { defineConfig } from "vitest/config";
 
 // workaround(@codemirror/state): duplicate copies across file: deps fail instanceof checks with Unrecognized extension value errors (seen with @codemirror/state 6.6.0)
@@ -24,6 +25,7 @@ export default defineConfig({
     mainFields: ["module", "main"],
   },
   test: {
+    runner: fileURLToPath(new URL("./vitest-runner.mjs", import.meta.url)),
     include: ["test/**/*.test.ts"],
     environment: "jsdom",
     pool: "threads",

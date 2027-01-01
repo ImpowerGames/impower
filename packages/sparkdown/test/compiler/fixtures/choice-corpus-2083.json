@@ -1264,7 +1264,7 @@
    "choices": [],
    "runs": [],
    "rt": [
-    "RUNTIME ERROR: 'main' line 4: Found tunnel onwards statement (->->), when expected end of flow (-> END or choice)"
+    "RUNTIME ERROR: 'main' line 5: Found tunnel onwards statement (->->), when expected end of flow (-> END or choice)"
    ],
    "diags": [
     "1@4:11-4:17 text-after-divert-arrow {\"text\":\"= .. [\"}",
@@ -1780,7 +1780,7 @@
     "1@4:15-4:18 {\"kind\":\"markdown\",\"value\":\"Malformed interpolated string; did you forget to add a `}`?\"}",
     "1@4:17-4:18 {\"kind\":\"markdown\",\"value\":\"Expected identifier when parsing expression, got '\\\\'\"}"
    ],
-   "scopes": "ebf161ee"
+   "scopes": "775c72d6"
   },
   {
    "id": "plain-choice-105",
@@ -1896,7 +1896,7 @@
    ],
    "runs": [
     {
-     "out": "table: 0x00000002 end\n",
+     "out": "table: 0x00000001 end\n",
      "errs": []
     }
    ],
@@ -1905,7 +1905,7 @@
     "1@2:0-2:11 unclosed-scene",
     "1@5:14-5:15 {\"kind\":\"markdown\",\"value\":\"Expected the end of the expression, got '['\"}",
     "1@5:8-8:0 {\"kind\":\"markdown\",\"value\":\"Malformed interpolated string; did you forget to add a `}`?\"}",
-    "1@6:12-6:13 {\"kind\":\"markdown\",\"value\":\"Expected identifier after '.' on the same line\\n> e.g. `t.a.b`, not `t.a.` with `b` on the next line\"}"
+    "1@6:12-6:13 member-name-on-later-line"
    ],
    "scopes": "f19f5e6e"
   },
@@ -1959,7 +1959,7 @@
    "diags": [
     "1@2:0-2:11 unclosed-scene",
     "1@4:12-7:0 {\"kind\":\"markdown\",\"value\":\"Malformed interpolated string; did you forget to add a `}`?\"}",
-    "1@5:10-5:11 {\"kind\":\"markdown\",\"value\":\"Expected identifier after '.' on the same line\\n> e.g. `t.a.b`, not `t.a.` with `b` on the next line\"}",
+    "1@5:10-5:11 member-name-on-later-line",
     "2@4:14-4:15 unresolved-variable {\"name\":\"a\"}",
     "2@5:6-6:10 unresolved-path {\"path\":\"Body.done\"}"
    ],
@@ -4363,7 +4363,7 @@
    "choices": [],
    "runs": [],
    "rt": [
-    "RUNTIME ERROR: 'main' line 4: Found tunnel onwards statement (->->), when expected end of flow (-> END or choice)"
+    "RUNTIME ERROR: 'main' line 5: Found tunnel onwards statement (->->), when expected end of flow (-> END or choice)"
    ],
    "diags": [
     "1@4:14-4:16 {\"kind\":\"markdown\",\"value\":\"target not found: `-> Go`\"}",
@@ -4589,7 +4589,7 @@
    "choices": [],
    "runs": [],
    "rt": [
-    "RUNTIME ERROR: 'main' line 4: Found tunnel onwards statement (->->), when expected end of flow (-> END or choice)"
+    "RUNTIME ERROR: 'main' line 5: Found tunnel onwards statement (->->), when expected end of flow (-> END or choice)"
    ],
    "diags": [
     "1@4:10-4:24 text-after-divert-arrow {\"text\":\"\\\\]{\\\"->\\\"} [[x]]\"}",
@@ -4796,7 +4796,7 @@
    "choices": [],
    "runs": [],
    "rt": [
-    "RUNTIME ERROR: 'main' line 4: Found tunnel onwards statement (->->), when expected end of flow (-> END or choice)"
+    "RUNTIME ERROR: 'main' line 5: Found tunnel onwards statement (->->), when expected end of flow (-> END or choice)"
    ],
    "diags": [
     "4@5:0-6:10 unreachable-statement"
@@ -4917,7 +4917,7 @@
    "choices": [],
    "runs": [],
    "rt": [
-    "RUNTIME ERROR: 'main' line 4: Found tunnel onwards statement (->->), when expected end of flow (-> END or choice)"
+    "RUNTIME ERROR: 'main' line 5: Found tunnel onwards statement (->->), when expected end of flow (-> END or choice)"
    ],
    "diags": [
     "4@5:0-6:10 unreachable-statement"
@@ -5123,7 +5123,7 @@
     "1@4:6-7:0 {\"kind\":\"markdown\",\"value\":\"Malformed interpolated string; did you forget to add a `}`?\"}",
     "1@4:8-4:19 {\"kind\":\"markdown\",\"value\":\"Malformed string; did you forget to finish it?\"}",
     "1@4:8-4:21 {\"kind\":\"markdown\",\"value\":\"Malformed string; did you forget to finish it?\"}",
-    "1@5:10-5:11 {\"kind\":\"markdown\",\"value\":\"Expected identifier after '.' on the same line\\n> e.g. `t.a.b`, not `t.a.` with `b` on the next line\"}",
+    "1@5:10-5:11 member-name-on-later-line",
     "1@5:6-5:10 {\"kind\":\"markdown\",\"value\":\"Expected the end of the expression, got 'Body'\"}"
    ],
    "scopes": "0c342882"
@@ -5379,7 +5379,7 @@
     "1@4:15-4:16 {\"kind\":\"markdown\",\"value\":\"Expected identifier when parsing expression, got '\\\\'\"}",
     "1@4:16-4:17 {\"kind\":\"markdown\",\"value\":\"Malformed string; did you forget to finish it?\"}"
    ],
-   "scopes": "9584f937"
+   "scopes": "66fe54b5"
   },
   {
    "id": "plain-choice-322",
@@ -5598,7 +5598,7 @@
    ],
    "runs": [
     {
-     "out": "( -- table: 0x00000002 ]\nBody.\n",
+     "out": "( -- table: 0x00000001 ]\nBody.\n",
      "errs": []
     }
    ],
@@ -5919,10 +5919,12 @@
    ],
    "rt": [],
    "diags": [
+    "1@4:10-4:11 {\"kind\":\"markdown\",\"value\":\"Expected identifier when parsing expression, got '['\"}",
+    "1@4:11-5:0 {\"kind\":\"plaintext\",\"value\":\"Expected identifier when parsing expression, got <eof>\"}",
     "1@4:6-4:11 {\"kind\":\"markdown\",\"value\":\"Malformed interpolated string; did you forget to add a `}`?\"}",
     "1@4:8-4:9 {\"kind\":\"markdown\",\"value\":\"Expected identifier when parsing expression, got '\\\\'\"}"
    ],
-   "scopes": "3e584c49"
+   "scopes": "e130ef19"
   },
   {
    "id": "plain-choice-356",
@@ -6034,7 +6036,7 @@
    "diags": [
     "1@2:0-2:11 unclosed-scene",
     "1@4:17-7:0 {\"kind\":\"markdown\",\"value\":\"Malformed interpolated string; did you forget to add a `}`?\"}",
-    "1@5:10-5:11 {\"kind\":\"markdown\",\"value\":\"Expected identifier after '.' on the same line\\n> e.g. `t.a.b`, not `t.a.` with `b` on the next line\"}",
+    "1@5:10-5:11 member-name-on-later-line",
     "2@5:6-6:10 unresolved-path {\"path\":\"Body.done\"}"
    ],
    "scopes": "df6b6ed9"
@@ -6119,11 +6121,11 @@
    ],
    "rt": [],
    "diags": [
-    "1@4:12-4:13 {\"kind\":\"markdown\",\"value\":\"Expected the end of the expression, got '\\\\'\"}",
+    "1@4:13-5:0 {\"kind\":\"plaintext\",\"value\":\"Expected identifier when parsing expression, got <eof>\"}",
     "1@4:6-4:13 {\"kind\":\"markdown\",\"value\":\"Malformed interpolated string; did you forget to add a `}`?\"}",
     "2@4:8-4:12 unresolved-variable {\"name\":\"home\"}"
    ],
-   "scopes": "b97bf7c5"
+   "scopes": "83296b13"
   },
   {
    "id": "plain-choice-368",
@@ -6931,7 +6933,7 @@
    "diags": [
     "1@2:0-2:11 unclosed-scene",
     "1@5:22-8:7 text-after-divert-target {\"text\":\"{ |  \\n        Body.\\n        done\\n    end\"}",
-    "1@6:12-6:13 {\"kind\":\"markdown\",\"value\":\"Expected identifier after '.' on the same line\\n> e.g. `t.a.b`, not `t.a.` with `b` on the next line\"}"
+    "1@6:12-6:13 member-name-on-later-line"
    ],
    "scopes": "31dc46bb"
   },
@@ -7084,9 +7086,11 @@
    ],
    "rt": [],
    "diags": [
-    "1@4:8-4:9 {\"kind\":\"markdown\",\"value\":\"Expected identifier when parsing expression, got '\\\\'\"}"
+    "1@4:14-5:0 {\"kind\":\"plaintext\",\"value\":\"Expected ']' (to close '[' at column 10), got <eof>\"}",
+    "1@4:8-4:9 {\"kind\":\"markdown\",\"value\":\"Expected identifier when parsing expression, got '\\\\'\"}",
+    "1@4:9-4:10 {\"kind\":\"markdown\",\"value\":\"Expected identifier when parsing expression, got '['\"}"
    ],
-   "scopes": "b5c19122"
+   "scopes": "60f31190"
   },
   {
    "id": "plain-choice-425",
@@ -8022,7 +8026,7 @@
    "choices": [],
    "runs": [],
    "rt": [
-    "RUNTIME ERROR: 'main' line 4: Found tunnel onwards statement (->->), when expected end of flow (-> END or choice)"
+    "RUNTIME ERROR: 'main' line 5: Found tunnel onwards statement (->->), when expected end of flow (-> END or choice)"
    ],
    "diags": [
     "4@5:0-6:10 unreachable-statement"
@@ -8472,7 +8476,7 @@
     "1@4:11-4:13 {\"kind\":\"markdown\",\"value\":\"Expected identifier when parsing expression, got '->'\"}",
     "1@4:5-7:0 {\"kind\":\"markdown\",\"value\":\"Malformed interpolated string; did you forget to add a `}`?\"}",
     "1@4:7-4:8 {\"kind\":\"markdown\",\"value\":\"Expected identifier when parsing expression, got '*'\"}",
-    "1@5:10-5:11 {\"kind\":\"markdown\",\"value\":\"Expected identifier after '.' on the same line\\n> e.g. `t.a.b`, not `t.a.` with `b` on the next line\"}"
+    "1@5:10-5:11 member-name-on-later-line"
    ],
    "scopes": "c1c496e7"
   },
@@ -9647,7 +9651,7 @@
    "diags": [
     "1@2:0-2:11 unclosed-scene",
     "1@4:17-7:0 {\"kind\":\"markdown\",\"value\":\"Malformed interpolated string; did you forget to add a `}`?\"}",
-    "1@5:10-5:11 {\"kind\":\"markdown\",\"value\":\"Expected identifier after '.' on the same line\\n> e.g. `t.a.b`, not `t.a.` with `b` on the next line\"}",
+    "1@5:10-5:11 member-name-on-later-line",
     "2@5:6-6:10 unresolved-path {\"path\":\"Body.done\"}"
    ],
    "scopes": "15c6a89d"
@@ -9732,7 +9736,7 @@
    "diags": [
     "1@2:0-2:11 unclosed-scene",
     "1@4:13-7:0 {\"kind\":\"markdown\",\"value\":\"Malformed interpolated string; did you forget to add a `}`?\"}",
-    "1@5:10-5:11 {\"kind\":\"markdown\",\"value\":\"Expected identifier after '.' on the same line\\n> e.g. `t.a.b`, not `t.a.` with `b` on the next line\"}",
+    "1@5:10-5:11 member-name-on-later-line",
     "2@5:6-6:10 unresolved-path {\"path\":\"Body.done\"}"
    ],
    "scopes": "fb1589af"
@@ -9852,9 +9856,10 @@
    "rt": [],
    "diags": [
     "1@4:14-4:17 {\"kind\":\"markdown\",\"value\":\"Malformed interpolated string; did you forget to add a `}`?\"}",
-    "1@4:16-4:17 {\"kind\":\"markdown\",\"value\":\"Expected identifier when parsing expression, got '\\\\'\"}"
+    "1@4:16-4:17 {\"kind\":\"markdown\",\"value\":\"Expected identifier when parsing expression, got '\\\\'\"}",
+    "1@4:17-5:0 {\"kind\":\"plaintext\",\"value\":\"Expected identifier when parsing expression, got <eof>\"}"
    ],
-   "scopes": "3142637d"
+   "scopes": "e4c1cb87"
   },
   {
    "id": "plain-choice-595",
@@ -9909,7 +9914,7 @@
    "choices": [],
    "runs": [],
    "rt": [
-    "RUNTIME ERROR: 'main' line 4: Found tunnel onwards statement (->->), when expected end of flow (-> END or choice)"
+    "RUNTIME ERROR: 'main' line 5: Found tunnel onwards statement (->->), when expected end of flow (-> END or choice)"
    ],
    "diags": [
     "1@4:10-4:12 text-after-divert-arrow {\"text\":\"[]\"}",
@@ -10165,7 +10170,7 @@
     "1@4:11-4:12 {\"kind\":\"markdown\",\"value\":\"Expected identifier when parsing expression, got '>'\"}",
     "1@4:19-4:24 {\"kind\":\"markdown\",\"value\":\"Expected the end of the expression, got \\\"x\\\"\"}",
     "1@4:8-7:0 {\"kind\":\"markdown\",\"value\":\"Malformed interpolated string; did you forget to add a `}`?\"}",
-    "1@5:10-5:11 {\"kind\":\"markdown\",\"value\":\"Expected identifier after '.' on the same line\\n> e.g. `t.a.b`, not `t.a.` with `b` on the next line\"}"
+    "1@5:10-5:11 member-name-on-later-line"
    ],
    "scopes": "f962c1cf"
   },
@@ -10407,7 +10412,7 @@
    "diags": [
     "1@2:0-2:11 unclosed-scene",
     "1@4:19-6:10 {\"kind\":\"markdown\",\"value\":\"Divert to `next` requires 0 arguments, but got 1\"}",
-    "1@5:10-5:11 {\"kind\":\"markdown\",\"value\":\"Expected identifier after '.' on the same line\\n> e.g. `t.a.b`, not `t.a.` with `b` on the next line\"}",
+    "1@5:10-5:11 member-name-on-later-line",
     "1@7:2-7:5 text-after-divert-target {\"text\":\"end\"}",
     "2@4:4-7:5 blank-choice",
     "2@5:6-6:10 unresolved-path {\"path\":\"Body.done\"}"
@@ -10442,7 +10447,7 @@
    ],
    "runs": [
     {
-     "out": "1: table: 0x00000002 end\n",
+     "out": "1: table: 0x00000001 end\n",
      "errs": []
     }
    ],
@@ -10450,7 +10455,7 @@
    "diags": [
     "1@2:0-2:11 unclosed-scene",
     "1@4:11-7:0 {\"kind\":\"markdown\",\"value\":\"Malformed interpolated string; did you forget to add a `}`?\"}",
-    "1@5:10-5:11 {\"kind\":\"markdown\",\"value\":\"Expected identifier after '.' on the same line\\n> e.g. `t.a.b`, not `t.a.` with `b` on the next line\"}",
+    "1@5:10-5:11 member-name-on-later-line",
     "1@5:6-5:10 {\"kind\":\"markdown\",\"value\":\"Expected the end of the expression, got 'Body'\"}"
    ],
    "scopes": "56034d38"
@@ -10633,7 +10638,7 @@
    "diags": [
     "1@2:0-2:11 unclosed-scene",
     "1@5:15-8:7 text-after-divert-target {\"text\":\"{<>\\n        Body.\\n        done\\n    end\"}",
-    "1@6:12-6:13 {\"kind\":\"markdown\",\"value\":\"Expected identifier after '.' on the same line\\n> e.g. `t.a.b`, not `t.a.` with `b` on the next line\"}"
+    "1@6:12-6:13 member-name-on-later-line"
    ],
    "scopes": "adfd875d"
   },
@@ -11102,7 +11107,7 @@
    ],
    "runs": [
     {
-     "out": "table: 0x00000002 end\n",
+     "out": "table: 0x00000001 end\n",
      "errs": []
     }
    ],
@@ -11111,7 +11116,7 @@
     "1@2:0-2:11 unclosed-scene",
     "1@5:15-5:16 {\"kind\":\"markdown\",\"value\":\"Expected the end of the expression, got '['\"}",
     "1@5:8-8:0 {\"kind\":\"markdown\",\"value\":\"Malformed interpolated string; did you forget to add a `}`?\"}",
-    "1@6:12-6:13 {\"kind\":\"markdown\",\"value\":\"Expected identifier after '.' on the same line\\n> e.g. `t.a.b`, not `t.a.` with `b` on the next line\"}"
+    "1@6:12-6:13 member-name-on-later-line"
    ],
    "scopes": "ccd53b07"
   },
@@ -11225,7 +11230,7 @@
    "diags": [
     "1@2:0-2:11 unclosed-scene",
     "1@4:18-6:10 {\"kind\":\"markdown\",\"value\":\"Divert to `next` requires 0 arguments, but got 1\"}",
-    "1@5:10-5:11 {\"kind\":\"markdown\",\"value\":\"Expected identifier after '.' on the same line\\n> e.g. `t.a.b`, not `t.a.` with `b` on the next line\"}",
+    "1@5:10-5:11 member-name-on-later-line",
     "1@7:2-7:5 text-after-divert-target {\"text\":\"end\"}",
     "2@5:6-6:10 unresolved-path {\"path\":\"Body.done\"}"
    ],
@@ -11629,7 +11634,7 @@
     "1@5:18-5:30 {\"kind\":\"markdown\",\"value\":\"Malformed string; did you forget to finish it?\"}",
     "1@5:8-8:0 {\"kind\":\"markdown\",\"value\":\"Malformed interpolated string; did you forget to add a `}`?\"}",
     "1@5:9-5:11 {\"kind\":\"markdown\",\"value\":\"Expected identifier when parsing expression, got '->'\"}",
-    "1@6:12-6:13 {\"kind\":\"markdown\",\"value\":\"Expected identifier after '.' on the same line\\n> e.g. `t.a.b`, not `t.a.` with `b` on the next line\"}"
+    "1@6:12-6:13 member-name-on-later-line"
    ],
    "scopes": "4b4f60f3"
   },
@@ -11719,7 +11724,7 @@
     "1@2:0-2:11 unclosed-scene",
     "1@4:10-7:0 {\"kind\":\"markdown\",\"value\":\"Malformed interpolated string; did you forget to add a `}`?\"}",
     "1@4:21-4:28 {\"kind\":\"markdown\",\"value\":\"Malformed string; did you forget to finish it?\"}",
-    "1@5:10-5:11 {\"kind\":\"markdown\",\"value\":\"Expected identifier after '.' on the same line\\n> e.g. `t.a.b`, not `t.a.` with `b` on the next line\"}",
+    "1@5:10-5:11 member-name-on-later-line",
     "1@5:6-5:10 {\"kind\":\"markdown\",\"value\":\"Expected the end of the expression, got 'Body'\"}",
     "2@4:11-4:15 unresolved-variable {\"name\":\"home\"}"
    ],
@@ -11777,7 +11782,7 @@
     "1@2:0-2:11 unclosed-scene",
     "1@5:11-8:0 {\"kind\":\"markdown\",\"value\":\"Malformed interpolated string; did you forget to add a `}`?\"}",
     "1@5:12-5:19 {\"kind\":\"markdown\",\"value\":\"Malformed string; did you forget to finish it?\"}",
-    "1@6:12-6:13 {\"kind\":\"markdown\",\"value\":\"Expected identifier after '.' on the same line\\n> e.g. `t.a.b`, not `t.a.` with `b` on the next line\"}",
+    "1@6:12-6:13 member-name-on-later-line",
     "1@6:8-6:12 {\"kind\":\"markdown\",\"value\":\"Expected the end of the expression, got 'Body'\"}"
    ],
    "scopes": "59c0e1c8"
@@ -11916,7 +11921,7 @@
     "1@4:14-4:18 {\"kind\":\"markdown\",\"value\":\"Malformed string; did you forget to finish it?\"}",
     "1@4:6-7:0 {\"kind\":\"markdown\",\"value\":\"Malformed interpolated string; did you forget to add a `}`?\"}",
     "1@4:8-4:9 {\"kind\":\"plaintext\",\"value\":\"Expected identifier when parsing expression, got '<'\"}",
-    "1@5:10-5:11 {\"kind\":\"markdown\",\"value\":\"Expected identifier after '.' on the same line\\n> e.g. `t.a.b`, not `t.a.` with `b` on the next line\"}"
+    "1@5:10-5:11 member-name-on-later-line"
    ],
    "scopes": "6beeccb1"
   },
@@ -11974,7 +11979,7 @@
     "1@2:0-2:11 unclosed-scene",
     "1@5:12-8:0 {\"kind\":\"markdown\",\"value\":\"Malformed interpolated string; did you forget to add a `}`?\"}",
     "1@5:22-5:23 {\"kind\":\"markdown\",\"value\":\"Expected the end of the expression, got '#'\"}",
-    "1@6:12-6:13 {\"kind\":\"markdown\",\"value\":\"Expected identifier after '.' on the same line\\n> e.g. `t.a.b`, not `t.a.` with `b` on the next line\"}",
+    "1@6:12-6:13 member-name-on-later-line",
     "2@5:13-5:14 unresolved-variable {\"name\":\"a\"}"
    ],
    "scopes": "66113ef3"
@@ -12139,7 +12144,7 @@
    ],
    "runs": [
     {
-     "out": "table: 0x00000002 end\n",
+     "out": "table: 0x00000001 end\n",
      "errs": []
     }
    ],
@@ -12148,7 +12153,7 @@
     "1@2:0-2:11 unclosed-scene",
     "1@5:14-8:0 {\"kind\":\"markdown\",\"value\":\"Malformed interpolated string; did you forget to add a `}`?\"}",
     "1@5:20-5:25 {\"kind\":\"markdown\",\"value\":\"Expected the end of the expression, got '_u_Go'\"}",
-    "1@6:12-6:13 {\"kind\":\"markdown\",\"value\":\"Expected identifier after '.' on the same line\\n> e.g. `t.a.b`, not `t.a.` with `b` on the next line\"}"
+    "1@6:12-6:13 member-name-on-later-line"
    ],
    "scopes": "1329dd41"
   },
@@ -12290,7 +12295,7 @@
    "diags": [
     "1@2:0-2:11 unclosed-scene",
     "1@4:26-7:5 text-after-divert-target {\"text\":\"{\\n      Body.\\n      done\\n  end\"}",
-    "1@5:10-5:11 {\"kind\":\"markdown\",\"value\":\"Expected identifier after '.' on the same line\\n> e.g. `t.a.b`, not `t.a.` with `b` on the next line\"}"
+    "1@5:10-5:11 member-name-on-later-line"
    ],
    "scopes": "fa9f0474"
   },
@@ -12556,7 +12561,7 @@
     "1@2:0-2:11 unclosed-scene",
     "1@4:15-4:17 {\"kind\":\"markdown\",\"value\":\"Expected the end of the expression, got 'Go'\"}",
     "1@4:7-7:0 {\"kind\":\"markdown\",\"value\":\"Malformed interpolated string; did you forget to add a `}`?\"}",
-    "1@5:10-5:11 {\"kind\":\"markdown\",\"value\":\"Expected identifier after '.' on the same line\\n> e.g. `t.a.b`, not `t.a.` with `b` on the next line\"}"
+    "1@5:10-5:11 member-name-on-later-line"
    ],
    "scopes": "4ebbaeaf"
   },
@@ -12855,7 +12860,7 @@
     "1@4:17-7:0 {\"kind\":\"markdown\",\"value\":\"Malformed interpolated string; did you forget to add a `}`?\"}",
     "1@4:19-4:20 {\"kind\":\"markdown\",\"value\":\"Attribute name is missing\"}",
     "1@4:20-4:21 {\"kind\":\"markdown\",\"value\":\"Expected the end of the expression, got '{'\"}",
-    "1@5:10-5:11 {\"kind\":\"markdown\",\"value\":\"Expected identifier after '.' on the same line\\n> e.g. `t.a.b`, not `t.a.` with `b` on the next line\"}"
+    "1@5:10-5:11 member-name-on-later-line"
    ],
    "scopes": "c35d0dea"
   },
@@ -12889,7 +12894,7 @@
    ],
    "runs": [
     {
-     "out": "Go.. table: 0x00000002 end\n",
+     "out": "Go.. table: 0x00000001 end\n",
      "errs": []
     }
    ],
@@ -12897,7 +12902,7 @@
    "diags": [
     "1@2:0-2:11 unclosed-scene",
     "1@5:19-8:0 {\"kind\":\"markdown\",\"value\":\"Malformed interpolated string; did you forget to add a `}`?\"}",
-    "1@6:12-6:13 {\"kind\":\"markdown\",\"value\":\"Expected identifier after '.' on the same line\\n> e.g. `t.a.b`, not `t.a.` with `b` on the next line\"}",
+    "1@6:12-6:13 member-name-on-later-line",
     "1@6:8-6:12 {\"kind\":\"markdown\",\"value\":\"Expected the end of the expression, got 'Body'\"}"
    ],
    "scopes": "994ae4f3"
@@ -12974,7 +12979,7 @@
     "1@2:0-2:11 unclosed-scene",
     "1@5:17-8:0 {\"kind\":\"markdown\",\"value\":\"Malformed interpolated string; did you forget to add a `}`?\"}",
     "1@5:18-5:20 {\"kind\":\"markdown\",\"value\":\"Expected identifier when parsing expression, got '..'\"}",
-    "1@6:12-6:13 {\"kind\":\"markdown\",\"value\":\"Expected identifier after '.' on the same line\\n> e.g. `t.a.b`, not `t.a.` with `b` on the next line\"}",
+    "1@6:12-6:13 member-name-on-later-line",
     "1@6:8-6:12 {\"kind\":\"markdown\",\"value\":\"Expected the end of the expression, got 'Body'\"}"
    ],
    "scopes": "e557c46d"
@@ -13779,10 +13784,10 @@
    "runs": [],
    "rt": [],
    "diags": [
-    "1@3:18-3:19 Expected identifier when parsing expression, got '\\'",
+    "1@3:19-4:0 Expected identifier when parsing expression, got <eof>",
     "1@3:8-3:9 Expected identifier when parsing expression, got ']'"
    ],
-   "scopes": "bd6893cd"
+   "scopes": "590813b9"
   },
   {
    "id": "plain-display-25",
@@ -13846,10 +13851,11 @@
    "diags": [
     "1@3:12-3:13 Expected identifier when parsing expression, got '['",
     "1@3:14-3:15 Expected identifier when parsing expression, got '\\'",
+    "1@3:15-4:0 Expected identifier when parsing expression, got <eof>",
     "1@3:9-3:10 Expected identifier when parsing expression, got '*'",
     "2@3:10-3:11 Unknown global 'a'; consider assigning to it first"
    ],
-   "scopes": "12441ed0"
+   "scopes": "931c152a"
   },
   {
    "id": "plain-display-28",
@@ -14165,15 +14171,17 @@
   {
    "id": "plain-chain-42",
    "source": "store t = {\"a\", \"b\"}\nstore x = true\nscene start\n  Lead ( -- { \\\n  after\n  done\nend\nscene next\n  Next.\n  done\nend\n",
-   "first": "Lead ( --\nafter\n|BEAT|",
+   "first": "Lead ( -- end\n|BEAT|",
    "choices": [],
    "runs": [],
    "rt": [],
    "diags": [
-    "1@3:12-3:14 {\"kind\":\"markdown\",\"value\":\"Malformed interpolated string; did you forget to add a `}`?\"}",
-    "1@3:14-4:0 {\"kind\":\"plaintext\",\"value\":\"Expected identifier when parsing expression, got <eof>\"}"
+    "1@2:0-2:11 unclosed-scene",
+    "1@3:12-6:0 {\"kind\":\"markdown\",\"value\":\"Malformed interpolated string; did you forget to add a `}`?\"}",
+    "1@3:14-3:15 {\"kind\":\"markdown\",\"value\":\"Expected identifier when parsing expression, got '\\\\'\"}",
+    "1@5:2-5:6 {\"kind\":\"markdown\",\"value\":\"Expected the end of the expression, got 'done'\"}"
    ],
-   "scopes": "d52aa7bd"
+   "scopes": "ac82d07d"
   },
   {
    "id": "plain-display-42",
@@ -14269,9 +14277,10 @@
    "runs": [],
    "rt": [],
    "diags": [
-    "1@3:11-3:12 Expected identifier when parsing expression, got '\\'"
+    "1@3:11-3:12 Expected identifier when parsing expression, got '\\'",
+    "1@3:12-4:0 Expected identifier when parsing expression, got <eof>"
    ],
-   "scopes": "81e3de21"
+   "scopes": "b2138fff"
   },
   {
    "id": "plain-display-46",
@@ -14586,16 +14595,18 @@
   {
    "id": "plain-chain-60",
    "source": "store t = {\"a\", \"b\"}\nstore x = true\nscene start\n  Lead [] ) {.. ( \\\n  after\n  done\nend\nscene next\n  Next.\n  done\nend\n",
-   "first": "Lead [] )\nafter\n|BEAT|",
+   "first": "Lead [] ) end\n|BEAT|",
    "choices": [],
    "runs": [],
    "rt": [],
    "diags": [
-    "1@3:12-3:18 {\"kind\":\"markdown\",\"value\":\"Malformed interpolated string; did you forget to add a `}`?\"}",
+    "1@2:0-2:11 unclosed-scene",
+    "1@3:12-6:0 {\"kind\":\"markdown\",\"value\":\"Malformed interpolated string; did you forget to add a `}`?\"}",
     "1@3:13-3:15 {\"kind\":\"markdown\",\"value\":\"Expected identifier when parsing expression, got '..'\"}",
-    "1@3:17-4:0 {\"kind\":\"plaintext\",\"value\":\"Expected identifier when parsing expression, got <eof>\"}"
+    "1@3:18-3:19 {\"kind\":\"markdown\",\"value\":\"Expected identifier when parsing expression, got '\\\\'\"}",
+    "1@5:2-5:6 {\"kind\":\"markdown\",\"value\":\"Expected ')' (to close '(' at line 4), got 'done'\"}"
    ],
-   "scopes": "5f9bb5ff"
+   "scopes": "443ac48b"
   },
   {
    "id": "plain-display-60",
@@ -14681,18 +14692,20 @@
   {
    "id": "plain-chain-64",
    "source": "store t = {\"a\", \"b\"}\nstore x = true\nscene start\n  Lead \\ : {[[x]] <-<> \\\n  after\n  done\nend\nscene next\n  Next.\n  done\nend\n",
-   "first": "x\nafter\n|BEAT|",
+   "first": "xend\n|BEAT|",
    "choices": [],
    "runs": [],
    "rt": [],
    "diags": [
-    "1@3:11-3:23 {\"kind\":\"markdown\",\"value\":\"Malformed interpolated string; did you forget to add a `}`?\"}",
+    "1@2:0-2:11 unclosed-scene",
+    "1@3:11-6:0 {\"kind\":\"markdown\",\"value\":\"Malformed interpolated string; did you forget to add a `}`?\"}",
     "1@3:20-3:21 {\"kind\":\"plaintext\",\"value\":\"Expected identifier when parsing expression, got '<'\"}",
     "1@3:21-3:22 {\"kind\":\"markdown\",\"value\":\"Expected identifier when parsing expression, got '>'\"}",
-    "1@3:22-4:0 {\"kind\":\"plaintext\",\"value\":\"Expected identifier when parsing expression, got <eof>\"}",
+    "1@3:23-3:24 {\"kind\":\"markdown\",\"value\":\"Expected identifier when parsing expression, got '\\\\'\"}",
+    "1@5:2-5:6 {\"kind\":\"markdown\",\"value\":\"Expected the end of the expression, got 'done'\"}",
     "2@3:2-3:8 unresolved-name {\"name\":\"Lead \\\\\",\"type\":\"character\"}"
    ],
-   "scopes": "9dc2c9fa"
+   "scopes": "01365ff5"
   },
   {
    "id": "plain-display-64",
@@ -14868,15 +14881,17 @@
   {
    "id": "plain-chain-72",
    "source": "store t = {\"a\", \"b\"}\nstore x = true\nscene start\n  Lead \\]] {   \\\n  after\n  done\nend\nscene next\n  Next.\n  done\nend\n",
-   "first": "Lead ]]\nafter\n|BEAT|",
+   "first": "Lead ]] end\n|BEAT|",
    "choices": [],
    "runs": [],
    "rt": [],
    "diags": [
-    "1@3:11-3:15 {\"kind\":\"markdown\",\"value\":\"Malformed interpolated string; did you forget to add a `}`?\"}",
-    "1@3:15-4:0 {\"kind\":\"plaintext\",\"value\":\"Expected identifier when parsing expression, got <eof>\"}"
+    "1@2:0-2:11 unclosed-scene",
+    "1@3:11-6:0 {\"kind\":\"markdown\",\"value\":\"Malformed interpolated string; did you forget to add a `}`?\"}",
+    "1@3:15-3:16 {\"kind\":\"markdown\",\"value\":\"Expected identifier when parsing expression, got '\\\\'\"}",
+    "1@5:2-5:6 {\"kind\":\"markdown\",\"value\":\"Expected the end of the expression, got 'done'\"}"
    ],
-   "scopes": "479e9298"
+   "scopes": "86e00312"
   },
   {
    "id": "plain-display-72",
@@ -15089,16 +15104,17 @@
   {
    "id": "plain-chain-83",
    "source": "store t = {\"a\", \"b\"}\nstore x = true\nscene start\n  Lead {' \\ <>{ \\\n  after\n  done\nend\nscene next\n  Next.\n  done\nend\n",
-   "first": "Lead\nafter\n|BEAT|",
+   "first": "Lead end\n|BEAT|",
    "choices": [],
    "runs": [],
    "rt": [],
    "diags": [
-    "1@3:7-3:16 {\"kind\":\"markdown\",\"value\":\"Malformed interpolated string; did you forget to add a `}`?\"}",
-    "1@3:8-3:15 {\"kind\":\"markdown\",\"value\":\"Malformed string; did you forget to finish it?\"}",
-    "1@3:8-3:16 {\"kind\":\"markdown\",\"value\":\"Malformed string; did you forget to finish it?\"}"
+    "1@2:0-2:11 unclosed-scene",
+    "1@3:7-6:0 {\"kind\":\"markdown\",\"value\":\"Malformed interpolated string; did you forget to add a `}`?\"}",
+    "1@3:8-4:7 {\"kind\":\"markdown\",\"value\":\"Malformed string; did you forget to finish it?\"}",
+    "1@5:2-5:6 {\"kind\":\"markdown\",\"value\":\"Expected the end of the expression, got 'done'\"}"
    ],
-   "scopes": "efbe3dd5"
+   "scopes": "97e01aa5"
   },
   {
    "id": "plain-chain-84",
@@ -15201,7 +15217,7 @@
     "1@3:15-3:26 text-after-divert-target {\"text\":\"{\\\"->\\\"} \\\\[ a\"}",
     "4@5:0-5:6 unreachable-statement"
    ],
-   "scopes": "d56436a8"
+   "scopes": "b966627c"
   },
   {
    "id": "plain-chain-93",
@@ -16581,7 +16597,7 @@
    "diags": [
     "1@2:0-2:11 unclosed-scene",
     "1@6:18-8:12 {\"kind\":\"markdown\",\"value\":\"Divert to `next` requires 0 arguments, but got 1\"}",
-    "1@7:12-7:13 {\"kind\":\"markdown\",\"value\":\"Expected identifier after '.' on the same line\\n> e.g. `t.a.b`, not `t.a.` with `b` on the next line\"}",
+    "1@7:12-7:13 member-name-on-later-line",
     "1@9:4-9:7 text-after-divert-target {\"text\":\"end\"}",
     "2@7:8-8:12 unresolved-path {\"path\":\"Body.done\"}"
    ],
@@ -16856,7 +16872,7 @@
    ],
    "runs": [
     {
-     "out": "table: 0x00000002 end\n",
+     "out": "table: 0x00000001 end\n",
      "errs": []
     }
    ],
@@ -16865,7 +16881,7 @@
     "1@2:0-2:11 unclosed-scene",
     "1@6:16-6:17 {\"kind\":\"markdown\",\"value\":\"Expected the end of the expression, got '{'\"}",
     "1@6:8-9:0 {\"kind\":\"markdown\",\"value\":\"Malformed interpolated string; did you forget to add a `}`?\"}",
-    "1@7:12-7:13 {\"kind\":\"markdown\",\"value\":\"Expected identifier after '.' on the same line\\n> e.g. `t.a.b`, not `t.a.` with `b` on the next line\"}"
+    "1@7:12-7:13 member-name-on-later-line"
    ],
    "scopes": "c70925e4"
   },
@@ -17237,7 +17253,7 @@
    "diags": [
     "1@2:0-2:11 unclosed-scene",
     "1@6:19-9:7 text-after-divert-target {\"text\":\"{ =\\n        Body.\\n        done\\n    end\"}",
-    "1@7:12-7:13 {\"kind\":\"markdown\",\"value\":\"Expected identifier after '.' on the same line\\n> e.g. `t.a.b`, not `t.a.` with `b` on the next line\"}"
+    "1@7:12-7:13 member-name-on-later-line"
    ],
    "scopes": "1a9ae3ae"
   },
@@ -17313,7 +17329,7 @@
    "diags": [
     "1@2:0-2:11 unclosed-scene",
     "1@4:8-7:0 {\"kind\":\"markdown\",\"value\":\"Malformed interpolated string; did you forget to add a `}`?\"}",
-    "1@5:10-5:11 {\"kind\":\"markdown\",\"value\":\"Expected identifier after '.' on the same line\\n> e.g. `t.a.b`, not `t.a.` with `b` on the next line\"}",
+    "1@5:10-5:11 member-name-on-later-line",
     "1@5:6-5:10 {\"kind\":\"markdown\",\"value\":\"Expected the end of the expression, got 'Body'\"}"
    ],
    "scopes": "a9b60f81"
@@ -17336,7 +17352,7 @@
    "diags": [
     "1@2:0-2:11 unclosed-scene",
     "1@5:35-8:0 {\"kind\":\"markdown\",\"value\":\"Malformed interpolated string; did you forget to add a `}`?\"}",
-    "1@6:12-6:13 {\"kind\":\"markdown\",\"value\":\"Expected identifier after '.' on the same line\\n> e.g. `t.a.b`, not `t.a.` with `b` on the next line\"}",
+    "1@6:12-6:13 member-name-on-later-line",
     "1@6:8-6:12 {\"kind\":\"markdown\",\"value\":\"Expected the end of the expression, got 'Body'\"}"
    ],
    "scopes": "3f6861e1"
@@ -17713,7 +17729,7 @@
   },
   {
    "id": "plain-styled-28",
-   "source": "store t = {\"a\", \"b\"}\nstore x = true\nscene start\n  choose\n    * * {x // 2} {x // 2} [a]\n      Body.\n      done\n  end\nend\nscene next\n  Next.\n  done\nend\n",
+   "source": "store t = {\"a\", \"b\"}\nstore x = true\nscene start\n  choose\n    * * {x \\ 2} {x \\ 2} [a]\n      Body.\n      done\n  end\nend\nscene next\n  Next.\n  done\nend\n",
    "first": "",
    "choices": [],
    "runs": [],
@@ -17721,7 +17737,7 @@
     "RUNTIME ERROR: 'main' line 5: attempt to perform arithmetic (idiv) on boolean and number"
    ],
    "diags": [],
-   "scopes": "be658007"
+   "scopes": "8c093427"
   },
   {
    "id": "plain-styled-29",
@@ -17900,7 +17916,7 @@
    "diags": [
     "1@2:0-2:11 unclosed-scene",
     "1@4:31-7:0 {\"kind\":\"markdown\",\"value\":\"Malformed interpolated string; did you forget to add a `}`?\"}",
-    "1@5:10-5:11 {\"kind\":\"markdown\",\"value\":\"Expected identifier after '.' on the same line\\n> e.g. `t.a.b`, not `t.a.` with `b` on the next line\"}",
+    "1@5:10-5:11 member-name-on-later-line",
     "1@5:6-5:10 {\"kind\":\"markdown\",\"value\":\"Expected the end of the expression, got 'Body'\"}"
    ],
    "scopes": "c9ea3c9e"
@@ -17970,14 +17986,13 @@
     "1@4:35-4:37 {\"kind\":\"markdown\",\"value\":\"Malformed interpolated string; did you forget to add a `}`?\"}",
     "1@4:36-4:37 {\"kind\":\"markdown\",\"value\":\"Malformed string; did you forget to finish it?\"}",
     "1@4:39-4:53 text-after-divert-arrow {\"text\":\"\\\"} away* {`a`}\"}",
-    "2@4:12-4:13 unresolved-variable {\"name\":\"b\"}",
     "2@4:12-4:13 unresolved-variable {\"name\":\"b\"}"
    ],
    "scopes": "56deae3c"
   },
   {
    "id": "plain-styled-44",
-   "source": "store t = {\"a\", \"b\"}\nstore x = true\nscene start\n  choose\n    + *a {`b`} c* {x // 2} .. {[[a]]} *far {[[a]]} away*\n      Body.\n      done\n  end\nend\nscene next\n  Next.\n  done\nend\n",
+   "source": "store t = {\"a\", \"b\"}\nstore x = true\nscene start\n  choose\n    + *a {`b`} c* {x \\ 2} .. {[[a]]} *far {[[a]]} away*\n      Body.\n      done\n  end\nend\nscene next\n  Next.\n  done\nend\n",
    "class": "A",
    "first": "<b=1>a b c</b>",
    "choices": [],
@@ -17986,7 +18001,7 @@
     "RUNTIME ERROR: 'main' line 5: attempt to perform arithmetic (idiv) on boolean and number"
    ],
    "diags": [],
-   "scopes": "596da79a"
+   "scopes": "e0da5959"
   },
   {
    "id": "plain-styled-45",
@@ -18035,7 +18050,7 @@
   },
   {
    "id": "plain-styled-48",
-   "source": "store t = {\"a\", \"b\"}\nstore x = true\nscene start\n  choose\n    +{x // 2} {x and 1}\n      Body.\n      done\n  end\nend\nscene next\n  Next.\n  done\nend\n",
+   "source": "store t = {\"a\", \"b\"}\nstore x = true\nscene start\n  choose\n    +{x \\ 2} {x and 1}\n      Body.\n      done\n  end\nend\nscene next\n  Next.\n  done\nend\n",
    "first": "+",
    "choices": [],
    "runs": [],
@@ -18043,7 +18058,7 @@
     "RUNTIME ERROR: 'main' line 5: attempt to perform arithmetic (idiv) on boolean and number"
    ],
    "diags": [],
-   "scopes": "1dcaa5a3"
+   "scopes": "df4efbb4"
   },
   {
    "id": "plain-styled-49",
@@ -18098,7 +18113,7 @@
    "diags": [
     "1@2:0-2:11 unclosed-scene",
     "1@4:40-7:0 {\"kind\":\"markdown\",\"value\":\"Malformed interpolated string; did you forget to add a `}`?\"}",
-    "1@5:10-5:11 {\"kind\":\"markdown\",\"value\":\"Expected identifier after '.' on the same line\\n> e.g. `t.a.b`, not `t.a.` with `b` on the next line\"}",
+    "1@5:10-5:11 member-name-on-later-line",
     "1@5:6-5:10 {\"kind\":\"markdown\",\"value\":\"Expected the end of the expression, got 'Body'\"}"
    ],
    "scopes": "02590673"
@@ -18364,7 +18379,7 @@
    "diags": [
     "1@2:0-2:11 unclosed-scene",
     "1@4:6-7:0 {\"kind\":\"markdown\",\"value\":\"Malformed interpolated string; did you forget to add a `}`?\"}",
-    "1@5:10-5:11 {\"kind\":\"markdown\",\"value\":\"Expected identifier after '.' on the same line\\n> e.g. `t.a.b`, not `t.a.` with `b` on the next line\"}",
+    "1@5:10-5:11 member-name-on-later-line",
     "1@5:6-5:10 {\"kind\":\"markdown\",\"value\":\"Expected the end of the expression, got 'Body'\"}"
    ],
    "scopes": "cd651944"
@@ -18379,7 +18394,7 @@
    "diags": [
     "1@2:0-2:11 unclosed-scene",
     "1@4:14-7:0 {\"kind\":\"markdown\",\"value\":\"Malformed interpolated string; did you forget to add a `}`?\"}",
-    "1@5:10-5:11 {\"kind\":\"markdown\",\"value\":\"Expected identifier after '.' on the same line\\n> e.g. `t.a.b`, not `t.a.` with `b` on the next line\"}",
+    "1@5:10-5:11 member-name-on-later-line",
     "1@5:6-5:10 {\"kind\":\"markdown\",\"value\":\"Expected the end of the expression, got 'Body'\"}"
    ],
    "scopes": "5cb64cd9"
@@ -18446,7 +18461,7 @@
    "diags": [
     "1@2:0-2:11 unclosed-scene",
     "1@5:11-8:0 {\"kind\":\"markdown\",\"value\":\"Malformed interpolated string; did you forget to add a `}`?\"}",
-    "1@6:12-6:13 {\"kind\":\"markdown\",\"value\":\"Expected identifier after '.' on the same line\\n> e.g. `t.a.b`, not `t.a.` with `b` on the next line\"}",
+    "1@6:12-6:13 member-name-on-later-line",
     "1@6:8-6:12 {\"kind\":\"markdown\",\"value\":\"Expected the end of the expression, got 'Body'\"}"
    ],
    "scopes": "5b866c6f"
@@ -18538,7 +18553,7 @@
   },
   {
    "id": "plain-styled-79",
-   "source": "store t = {\"a\", \"b\"}\nstore x = true\nscene start\n  choose\n    +{x // 2}\n      Body.\n      done\n  end\nend\nscene next\n  Next.\n  done\nend\n",
+   "source": "store t = {\"a\", \"b\"}\nstore x = true\nscene start\n  choose\n    +{x \\ 2}\n      Body.\n      done\n  end\nend\nscene next\n  Next.\n  done\nend\n",
    "first": "+",
    "choices": [],
    "runs": [],
@@ -18546,7 +18561,7 @@
     "RUNTIME ERROR: 'main' line 5: attempt to perform arithmetic (idiv) on boolean and number"
    ],
    "diags": [],
-   "scopes": "0575529d"
+   "scopes": "1ab70370"
   },
   {
    "id": "plain-styled-80",
@@ -18649,7 +18664,7 @@
   },
   {
    "id": "plain-styled-86",
-   "source": "store t = {\"a\", \"b\"}\nstore x = true\nscene start\n  choose\n    + (lbl) {x // 2}{#{{{1}}}} *a {x} b* *a {x} b*\n      Body.\n      done\n  end\nend\nscene next\n  Next.\n  done\nend\n",
+   "source": "store t = {\"a\", \"b\"}\nstore x = true\nscene start\n  choose\n    + (lbl) {x \\ 2}{#{{{1}}}} *a {x} b* *a {x} b*\n      Body.\n      done\n  end\nend\nscene next\n  Next.\n  done\nend\n",
    "first": "",
    "choices": [],
    "runs": [],
@@ -18657,7 +18672,7 @@
     "RUNTIME ERROR: 'main' line 5: attempt to perform arithmetic (idiv) on boolean and number"
    ],
    "diags": [],
-   "scopes": "d9c9f782"
+   "scopes": "4479b765"
   },
   {
    "id": "plain-styled-87",
@@ -18913,7 +18928,7 @@
    "diags": [
     "1@2:0-2:11 unclosed-scene",
     "1@4:15-7:0 {\"kind\":\"markdown\",\"value\":\"Malformed interpolated string; did you forget to add a `}`?\"}",
-    "1@5:10-5:11 {\"kind\":\"markdown\",\"value\":\"Expected identifier after '.' on the same line\\n> e.g. `t.a.b`, not `t.a.` with `b` on the next line\"}",
+    "1@5:10-5:11 member-name-on-later-line",
     "1@5:6-5:10 {\"kind\":\"markdown\",\"value\":\"Expected the end of the expression, got 'Body'\"}"
    ],
    "scopes": "91985d9c"
@@ -18928,14 +18943,14 @@
    "diags": [
     "1@2:0-2:11 unclosed-scene",
     "1@4:54-7:0 {\"kind\":\"markdown\",\"value\":\"Malformed interpolated string; did you forget to add a `}`?\"}",
-    "1@5:10-5:11 {\"kind\":\"markdown\",\"value\":\"Expected identifier after '.' on the same line\\n> e.g. `t.a.b`, not `t.a.` with `b` on the next line\"}",
+    "1@5:10-5:11 member-name-on-later-line",
     "1@5:6-5:10 {\"kind\":\"markdown\",\"value\":\"Expected the end of the expression, got 'Body'\"}"
    ],
    "scopes": "4dbdd48a"
   },
   {
    "id": "plain-styled-104",
-   "source": "store t = {\"a\", \"b\"}\nstore x = true\nscene start\n  choose\n    * ::{x}::{x // 2} *far {\"\\n\"} away* *{#{{1}}} b*\n      Body.\n      done\n  end\nend\nscene next\n  Next.\n  done\nend\n",
+   "source": "store t = {\"a\", \"b\"}\nstore x = true\nscene start\n  choose\n    * ::{x}::{x \\ 2} *far {\"\\n\"} away* *{#{{1}}} b*\n      Body.\n      done\n  end\nend\nscene next\n  Next.\n  done\nend\n",
    "first": "<shaky=1>true</shaky>",
    "choices": [],
    "runs": [],
@@ -18943,7 +18958,7 @@
     "RUNTIME ERROR: 'main' line 5: attempt to perform arithmetic (idiv) on boolean and number"
    ],
    "diags": [],
-   "scopes": "0477a593"
+   "scopes": "80b3ab30"
   },
   {
    "id": "plain-styled-105",
@@ -18983,7 +18998,7 @@
   },
   {
    "id": "plain-styled-107",
-   "source": "store t = {\"a\", \"b\"}\nstore x = true\nscene start\n  choose\n    + (lbl) _u {x}_{x // 2}\n      Body.\n      done\n  end\nend\nscene next\n  Next.\n  done\nend\n",
+   "source": "store t = {\"a\", \"b\"}\nstore x = true\nscene start\n  choose\n    + (lbl) _u {x}_{x \\ 2}\n      Body.\n      done\n  end\nend\nscene next\n  Next.\n  done\nend\n",
    "first": "<u=1>u true</u>",
    "choices": [],
    "runs": [],
@@ -18991,7 +19006,7 @@
     "RUNTIME ERROR: 'main' line 5: attempt to perform arithmetic (idiv) on boolean and number"
    ],
    "diags": [],
-   "scopes": "8e7889cc"
+   "scopes": "cdb03dd3"
   },
   {
    "id": "plain-styled-108",
@@ -19030,7 +19045,7 @@
   },
   {
    "id": "plain-styled-110",
-   "source": "store t = {\"a\", \"b\"}\nstore x = true\nscene start\n  choose\n    if x then\n      + {'q'} *far {\"/*\"} away* {x + 1} {x // 2}\n        Body.\n        done\n    end\n  end\nend\nscene next\n  Next.\n  done\nend\n",
+   "source": "store t = {\"a\", \"b\"}\nstore x = true\nscene start\n  choose\n    if x then\n      + {'q'} *far {\"/*\"} away* {x + 1} {x \\ 2}\n        Body.\n        done\n    end\n  end\nend\nscene next\n  Next.\n  done\nend\n",
    "first": "q <b=1>far /* away</b>",
    "choices": [],
    "runs": [],
@@ -19038,7 +19053,7 @@
     "RUNTIME ERROR: 'main' line 6: attempt to perform arithmetic (add) on boolean and number"
    ],
    "diags": [],
-   "scopes": "603abb55"
+   "scopes": "fe7def56"
   },
   {
    "id": "plain-styled-111",
@@ -19169,7 +19184,7 @@
   },
   {
    "id": "plain-styled-119",
-   "source": "store t = {\"a\", \"b\"}\nstore x = true\nscene start\n  choose\n    if x then\n      + {x // 2}  \n        Body.\n        done\n    end\n  end\nend\nscene next\n  Next.\n  done\nend\n",
+   "source": "store t = {\"a\", \"b\"}\nstore x = true\nscene start\n  choose\n    if x then\n      + {x \\ 2}  \n        Body.\n        done\n    end\n  end\nend\nscene next\n  Next.\n  done\nend\n",
    "first": "",
    "choices": [],
    "runs": [],
@@ -19177,7 +19192,7 @@
     "RUNTIME ERROR: 'main' line 6: attempt to perform arithmetic (idiv) on boolean and number"
    ],
    "diags": [],
-   "scopes": "5ccb65eb"
+   "scopes": "edcb4900"
   },
   {
    "id": "plain-styled-120",
@@ -19207,7 +19222,7 @@
    "diags": [
     "1@2:0-2:11 unclosed-scene",
     "1@4:20-7:0 {\"kind\":\"markdown\",\"value\":\"Malformed interpolated string; did you forget to add a `}`?\"}",
-    "1@5:10-5:11 {\"kind\":\"markdown\",\"value\":\"Expected identifier after '.' on the same line\\n> e.g. `t.a.b`, not `t.a.` with `b` on the next line\"}",
+    "1@5:10-5:11 member-name-on-later-line",
     "1@5:6-5:10 {\"kind\":\"markdown\",\"value\":\"Expected the end of the expression, got 'Body'\"}"
    ],
    "scopes": "be37e699"
@@ -19395,7 +19410,7 @@
   },
   {
    "id": "plain-styled-133",
-   "source": "store t = {\"a\", \"b\"}\nstore x = true\nscene start\n  choose\n    + *far {\"\\n\"} away*{x // 2}\n      Body.\n      done\n  end\nend\nscene next\n  Next.\n  done\nend\n",
+   "source": "store t = {\"a\", \"b\"}\nstore x = true\nscene start\n  choose\n    + *far {\"\\n\"} away*{x \\ 2}\n      Body.\n      done\n  end\nend\nscene next\n  Next.\n  done\nend\n",
    "first": "<b=1>far\naway</b>",
    "choices": [],
    "runs": [],
@@ -19403,7 +19418,7 @@
     "RUNTIME ERROR: 'main' line 5: attempt to perform arithmetic (idiv) on boolean and number"
    ],
    "diags": [],
-   "scopes": "ae1452ca"
+   "scopes": "62357449"
   },
   {
    "id": "plain-styled-134",
@@ -19624,7 +19639,7 @@
    "diags": [
     "1@2:0-2:11 unclosed-scene",
     "1@4:23-7:0 {\"kind\":\"markdown\",\"value\":\"Malformed interpolated string; did you forget to add a `}`?\"}",
-    "1@5:10-5:11 {\"kind\":\"markdown\",\"value\":\"Expected identifier after '.' on the same line\\n> e.g. `t.a.b`, not `t.a.` with `b` on the next line\"}",
+    "1@5:10-5:11 member-name-on-later-line",
     "1@5:6-5:10 {\"kind\":\"markdown\",\"value\":\"Expected the end of the expression, got 'Body'\"}"
    ],
    "scopes": "64e1eea8"
@@ -19664,7 +19679,7 @@
    "diags": [
     "1@2:0-2:11 unclosed-scene",
     "1@4:8-7:0 {\"kind\":\"markdown\",\"value\":\"Malformed interpolated string; did you forget to add a `}`?\"}",
-    "1@5:10-5:11 {\"kind\":\"markdown\",\"value\":\"Expected identifier after '.' on the same line\\n> e.g. `t.a.b`, not `t.a.` with `b` on the next line\"}",
+    "1@5:10-5:11 member-name-on-later-line",
     "1@5:6-5:10 {\"kind\":\"markdown\",\"value\":\"Expected the end of the expression, got 'Body'\"}"
    ],
    "scopes": "08b498e1"
@@ -19723,7 +19738,7 @@
    "diags": [
     "1@2:0-2:11 unclosed-scene",
     "1@4:6-7:0 {\"kind\":\"markdown\",\"value\":\"Malformed interpolated string; did you forget to add a `}`?\"}",
-    "1@5:10-5:11 {\"kind\":\"markdown\",\"value\":\"Expected identifier after '.' on the same line\\n> e.g. `t.a.b`, not `t.a.` with `b` on the next line\"}",
+    "1@5:10-5:11 member-name-on-later-line",
     "1@5:6-5:10 {\"kind\":\"markdown\",\"value\":\"Expected the end of the expression, got 'Body'\"}"
    ],
    "scopes": "d58df794"
@@ -19747,15 +19762,15 @@
   },
   {
    "id": "plain-styled-154",
-   "source": "store t = {\"a\", \"b\"}\nstore x = true\nscene start\n  choose\n    + (lbl) # tag {x} {x}*{x // 2} *far {\"\\n\"} away*\n      Body.\n      done\n  end\nend\nscene next\n  Next.\n  done\nend\n",
+   "source": "store t = {\"a\", \"b\"}\nstore x = true\nscene start\n  choose\n    + (lbl) # tag {x} {x}*{x \\ 2} *far {\"\\n\"} away*\n      Body.\n      done\n  end\nend\nscene next\n  Next.\n  done\nend\n",
    "first": "Body.\n|BEAT|",
    "choices": [],
    "runs": [],
    "rt": [],
    "diags": [
-    "2@4:4-4:52 empty-choice"
+    "2@4:4-4:51 empty-choice"
    ],
-   "scopes": "2941d61d"
+   "scopes": "901b6785"
   },
   {
    "id": "plain-styled-155",
@@ -19873,7 +19888,7 @@
   },
   {
    "id": "plain-styled-162",
-   "source": "store t = {\"a\", \"b\"}\nstore x = true\nscene start\n  choose\n    +  {x // 2}\n      Body.\n      done\n  end\nend\nscene next\n  Next.\n  done\nend\n",
+   "source": "store t = {\"a\", \"b\"}\nstore x = true\nscene start\n  choose\n    +  {x \\ 2}\n      Body.\n      done\n  end\nend\nscene next\n  Next.\n  done\nend\n",
    "first": "",
    "choices": [],
    "runs": [],
@@ -19881,7 +19896,7 @@
     "RUNTIME ERROR: 'main' line 5: attempt to perform arithmetic (idiv) on boolean and number"
    ],
    "diags": [],
-   "scopes": "8ce07055"
+   "scopes": "ac0a3060"
   },
   {
    "id": "plain-styled-163",
@@ -19893,7 +19908,7 @@
    "diags": [
     "1@2:0-2:11 unclosed-scene",
     "1@4:5-7:0 {\"kind\":\"markdown\",\"value\":\"Malformed interpolated string; did you forget to add a `}`?\"}",
-    "1@5:10-5:11 {\"kind\":\"markdown\",\"value\":\"Expected identifier after '.' on the same line\\n> e.g. `t.a.b`, not `t.a.` with `b` on the next line\"}",
+    "1@5:10-5:11 member-name-on-later-line",
     "1@5:6-5:10 {\"kind\":\"markdown\",\"value\":\"Expected the end of the expression, got 'Body'\"}"
    ],
    "scopes": "61a711a5"
@@ -20110,7 +20125,7 @@
    "diags": [
     "1@2:0-2:11 unclosed-scene",
     "1@4:31-7:0 {\"kind\":\"markdown\",\"value\":\"Malformed interpolated string; did you forget to add a `}`?\"}",
-    "1@5:10-5:11 {\"kind\":\"markdown\",\"value\":\"Expected identifier after '.' on the same line\\n> e.g. `t.a.b`, not `t.a.` with `b` on the next line\"}",
+    "1@5:10-5:11 member-name-on-later-line",
     "1@5:6-5:10 {\"kind\":\"markdown\",\"value\":\"Expected the end of the expression, got 'Body'\"}"
    ],
    "scopes": "8c0deb4e"
@@ -20176,7 +20191,7 @@
    "diags": [
     "1@2:0-2:11 unclosed-scene",
     "1@4:7-7:0 {\"kind\":\"markdown\",\"value\":\"Malformed interpolated string; did you forget to add a `}`?\"}",
-    "1@5:10-5:11 {\"kind\":\"markdown\",\"value\":\"Expected identifier after '.' on the same line\\n> e.g. `t.a.b`, not `t.a.` with `b` on the next line\"}",
+    "1@5:10-5:11 member-name-on-later-line",
     "1@5:6-5:10 {\"kind\":\"markdown\",\"value\":\"Expected the end of the expression, got 'Body'\"}"
    ],
    "scopes": "cfaf6aab"
@@ -20479,7 +20494,7 @@
    "diags": [
     "1@2:0-2:11 unclosed-scene",
     "1@4:5-7:0 {\"kind\":\"markdown\",\"value\":\"Malformed interpolated string; did you forget to add a `}`?\"}",
-    "1@5:10-5:11 {\"kind\":\"markdown\",\"value\":\"Expected identifier after '.' on the same line\\n> e.g. `t.a.b`, not `t.a.` with `b` on the next line\"}",
+    "1@5:10-5:11 member-name-on-later-line",
     "1@5:6-5:10 {\"kind\":\"markdown\",\"value\":\"Expected the end of the expression, got 'Body'\"}"
    ],
    "scopes": "61a711a5"
@@ -20707,7 +20722,7 @@
   },
   {
    "id": "plain-styled-214",
-   "source": "store t = {\"a\", \"b\"}\nstore x = true\nscene start\n  choose\n    * {x // 2}~~{x}~~ *far {`a`} away* now [  \n      Body.\n      done\n  end\nend\nscene next\n  Next.\n  done\nend\n",
+   "source": "store t = {\"a\", \"b\"}\nstore x = true\nscene start\n  choose\n    * {x \\ 2}~~{x}~~ *far {`a`} away* now [  \n      Body.\n      done\n  end\nend\nscene next\n  Next.\n  done\nend\n",
    "first": "",
    "choices": [],
    "runs": [],
@@ -20715,7 +20730,7 @@
     "RUNTIME ERROR: 'main' line 5: attempt to perform arithmetic (idiv) on boolean and number"
    ],
    "diags": [],
-   "scopes": "401d8331"
+   "scopes": "63d4f3d6"
   },
   {
    "id": "plain-styled-215",
@@ -20932,7 +20947,7 @@
   },
   {
    "id": "plain-styled-229",
-   "source": "store t = {\"a\", \"b\"}\nstore x = true\nscene start\n  choose\n    +*Say {t[1]}* {x // 2}\n      Body.\n      done\n  end\nend\nscene next\n  Next.\n  done\nend\n",
+   "source": "store t = {\"a\", \"b\"}\nstore x = true\nscene start\n  choose\n    +*Say {t[1]}* {x \\ 2}\n      Body.\n      done\n  end\nend\nscene next\n  Next.\n  done\nend\n",
    "first": "+<b=1>Say a</b>",
    "choices": [],
    "runs": [],
@@ -20940,7 +20955,7 @@
     "RUNTIME ERROR: 'main' line 5: attempt to perform arithmetic (idiv) on boolean and number"
    ],
    "diags": [],
-   "scopes": "f028c4b5"
+   "scopes": "53b09b28"
   },
   {
    "id": "plain-styled-230",
@@ -21226,7 +21241,7 @@
   },
   {
    "id": "plain-styled-248",
-   "source": "store t = {\"a\", \"b\"}\nstore x = true\nscene start\n  choose\n    * * {x // 2} *{#{{1}}} b*\n      Body.\n      done\n  end\nend\nscene next\n  Next.\n  done\nend\n",
+   "source": "store t = {\"a\", \"b\"}\nstore x = true\nscene start\n  choose\n    * * {x \\ 2} *{#{{1}}} b*\n      Body.\n      done\n  end\nend\nscene next\n  Next.\n  done\nend\n",
    "first": "",
    "choices": [],
    "runs": [],
@@ -21234,7 +21249,7 @@
     "RUNTIME ERROR: 'main' line 5: attempt to perform arithmetic (idiv) on boolean and number"
    ],
    "diags": [],
-   "scopes": "ac67426b"
+   "scopes": "f741cd2e"
   },
   {
    "id": "plain-styled-249",
@@ -21256,7 +21271,7 @@
   },
   {
    "id": "plain-styled-257",
-   "source": "store t = {\"a\", \"b\"}\nstore x = true\nscene start\n  choose\n    if x then\n      + {x -- c}{x // 2}\n        Body.\n        done\n    end\n  end\nend\nscene next\n  Next.\n  done\nend\n",
+   "source": "store t = {\"a\", \"b\"}\nstore x = true\nscene start\n  choose\n    if x then\n      + {x -- c}{x \\ 2}\n        Body.\n        done\n    end\n  end\nend\nscene next\n  Next.\n  done\nend\n",
    "class": "B",
    "first": "",
    "choices": [
@@ -21272,10 +21287,10 @@
    "diags": [
     "1@2:0-2:11 unclosed-scene",
     "1@5:8-8:0 {\"kind\":\"markdown\",\"value\":\"Malformed interpolated string; did you forget to add a `}`?\"}",
-    "1@6:12-6:13 {\"kind\":\"markdown\",\"value\":\"Expected identifier after '.' on the same line\\n> e.g. `t.a.b`, not `t.a.` with `b` on the next line\"}",
+    "1@6:12-6:13 member-name-on-later-line",
     "1@6:8-6:12 {\"kind\":\"markdown\",\"value\":\"Expected the end of the expression, got 'Body'\"}"
    ],
-   "scopes": "08a39e29"
+   "scopes": "ab81f19c"
   },
   {
    "id": "plain-styled-261",
@@ -21327,7 +21342,7 @@
   },
   {
    "id": "plain-styled-269",
-   "source": "store t = {\"a\", \"b\"}\nstore x = true\nscene start\n  choose\n    + {x // 2} {`a`} *far {x --[[c]] + 1} away* now\n      Body.\n      done\n  end\nend\nscene next\n  Next.\n  done\nend\n",
+   "source": "store t = {\"a\", \"b\"}\nstore x = true\nscene start\n  choose\n    + {x \\ 2} {`a`} *far {x --[[c]] + 1} away* now\n      Body.\n      done\n  end\nend\nscene next\n  Next.\n  done\nend\n",
    "class": "B",
    "first": "",
    "choices": [],
@@ -21336,7 +21351,7 @@
     "RUNTIME ERROR: 'main' line 5: attempt to perform arithmetic (idiv) on boolean and number"
    ],
    "diags": [],
-   "scopes": "7bb74a5b"
+   "scopes": "274bdfaa"
   },
   {
    "id": "plain-styled-271",
@@ -21381,7 +21396,7 @@
   },
   {
    "id": "plain-styled-282",
-   "source": "store t = {\"a\", \"b\"}\nstore x = true\nscene start\n  choose\n    if x then\n      + (lbl) {x // 2}{'q'} *far {[[a]]} away*{4 / 2}\n        Body.\n        done\n    end\n  end\nend\nscene next\n  Next.\n  done\nend\n",
+   "source": "store t = {\"a\", \"b\"}\nstore x = true\nscene start\n  choose\n    if x then\n      + (lbl) {x \\ 2}{'q'} *far {[[a]]} away*{4 / 2}\n        Body.\n        done\n    end\n  end\nend\nscene next\n  Next.\n  done\nend\n",
    "class": "A",
    "first": "",
    "choices": [],
@@ -21390,7 +21405,7 @@
     "RUNTIME ERROR: 'main' line 6: attempt to perform arithmetic (idiv) on boolean and number"
    ],
    "diags": [],
-   "scopes": "09e29fee"
+   "scopes": "2b5f3ae5"
   },
   {
    "id": "plain-styled-288",
@@ -21446,7 +21461,7 @@
    "diags": [
     "1@2:0-2:11 unclosed-scene",
     "1@5:19-8:0 {\"kind\":\"markdown\",\"value\":\"Malformed interpolated string; did you forget to add a `}`?\"}",
-    "1@6:12-6:13 {\"kind\":\"markdown\",\"value\":\"Expected identifier after '.' on the same line\\n> e.g. `t.a.b`, not `t.a.` with `b` on the next line\"}",
+    "1@6:12-6:13 member-name-on-later-line",
     "1@6:8-6:12 {\"kind\":\"markdown\",\"value\":\"Expected the end of the expression, got 'Body'\"}"
    ],
    "scopes": "66ebd4f7"
@@ -21487,7 +21502,7 @@
    "diags": [
     "1@2:0-2:11 unclosed-scene",
     "1@4:26-7:0 {\"kind\":\"markdown\",\"value\":\"Malformed interpolated string; did you forget to add a `}`?\"}",
-    "1@5:10-5:11 {\"kind\":\"markdown\",\"value\":\"Expected identifier after '.' on the same line\\n> e.g. `t.a.b`, not `t.a.` with `b` on the next line\"}",
+    "1@5:10-5:11 member-name-on-later-line",
     "1@5:6-5:10 {\"kind\":\"markdown\",\"value\":\"Expected the end of the expression, got 'Body'\"}"
    ],
    "scopes": "38d9aab5"
@@ -21704,7 +21719,7 @@
   },
   {
    "id": "plain-styled-338",
-   "source": "store t = {\"a\", \"b\"}\nstore x = true\nscene start\n  choose\n    if x then\n      + (lbl) {`b{x}`}{x // 2} *far {[[a]]} away*\n        Body.\n        done\n    end\n  end\nend\nscene next\n  Next.\n  done\nend\n",
+   "source": "store t = {\"a\", \"b\"}\nstore x = true\nscene start\n  choose\n    if x then\n      + (lbl) {`b{x}`}{x \\ 2} *far {[[a]]} away*\n        Body.\n        done\n    end\n  end\nend\nscene next\n  Next.\n  done\nend\n",
    "class": "A",
    "first": "btrue",
    "choices": [],
@@ -21713,7 +21728,7 @@
     "RUNTIME ERROR: 'main' line 6: attempt to perform arithmetic (idiv) on boolean and number"
    ],
    "diags": [],
-   "scopes": "13c3b25e"
+   "scopes": "d3b05365"
   },
   {
    "id": "plain-styled-344",
@@ -21871,7 +21886,7 @@
    "diags": [
     "1@2:0-2:11 unclosed-scene",
     "1@4:49-7:0 {\"kind\":\"markdown\",\"value\":\"Malformed interpolated string; did you forget to add a `}`?\"}",
-    "1@5:10-5:11 {\"kind\":\"markdown\",\"value\":\"Expected identifier after '.' on the same line\\n> e.g. `t.a.b`, not `t.a.` with `b` on the next line\"}",
+    "1@5:10-5:11 member-name-on-later-line",
     "1@5:6-5:10 {\"kind\":\"markdown\",\"value\":\"Expected the end of the expression, got 'Body'\"}"
    ],
    "scopes": "ed669d5a"
@@ -21894,7 +21909,7 @@
    "diags": [
     "1@2:0-2:11 unclosed-scene",
     "1@4:12-7:0 {\"kind\":\"markdown\",\"value\":\"Malformed interpolated string; did you forget to add a `}`?\"}",
-    "1@5:10-5:11 {\"kind\":\"markdown\",\"value\":\"Expected identifier after '.' on the same line\\n> e.g. `t.a.b`, not `t.a.` with `b` on the next line\"}",
+    "1@5:10-5:11 member-name-on-later-line",
     "1@5:6-5:10 {\"kind\":\"markdown\",\"value\":\"Expected the end of the expression, got 'Body'\"}"
    ],
    "scopes": "374a3cd3"
@@ -22000,7 +22015,7 @@
   },
   {
    "id": "plain-styled-391",
-   "source": "store t = {\"a\", \"b\"}\nstore x = true\nscene start\n  choose\n    * {x // 2} *far {#{{{{1}}}}} away* now{x // 2}\n      Body.\n      done\n  end\nend\nscene next\n  Next.\n  done\nend\n",
+   "source": "store t = {\"a\", \"b\"}\nstore x = true\nscene start\n  choose\n    * {x \\ 2} *far {#{{{{1}}}}} away* now{x \\ 2}\n      Body.\n      done\n  end\nend\nscene next\n  Next.\n  done\nend\n",
    "first": "",
    "choices": [],
    "runs": [],
@@ -22008,7 +22023,7 @@
     "RUNTIME ERROR: 'main' line 5: attempt to perform arithmetic (idiv) on boolean and number"
    ],
    "diags": [],
-   "scopes": "0bc92527"
+   "scopes": "de53c46d"
   },
   {
    "id": "plain-styled-395",
@@ -22081,7 +22096,7 @@
    "diags": [
     "1@2:0-2:11 unclosed-scene",
     "1@5:27-8:0 {\"kind\":\"markdown\",\"value\":\"Malformed interpolated string; did you forget to add a `}`?\"}",
-    "1@6:12-6:13 {\"kind\":\"markdown\",\"value\":\"Expected identifier after '.' on the same line\\n> e.g. `t.a.b`, not `t.a.` with `b` on the next line\"}",
+    "1@6:12-6:13 member-name-on-later-line",
     "1@6:8-6:12 {\"kind\":\"markdown\",\"value\":\"Expected the end of the expression, got 'Body'\"}"
    ],
    "scopes": "293c0451"
@@ -22258,7 +22273,7 @@
    "diags": [
     "1@2:0-2:11 unclosed-scene",
     "1@5:14-8:0 {\"kind\":\"markdown\",\"value\":\"Malformed interpolated string; did you forget to add a `}`?\"}",
-    "1@6:12-6:13 {\"kind\":\"markdown\",\"value\":\"Expected identifier after '.' on the same line\\n> e.g. `t.a.b`, not `t.a.` with `b` on the next line\"}",
+    "1@6:12-6:13 member-name-on-later-line",
     "1@6:8-6:12 {\"kind\":\"markdown\",\"value\":\"Expected the end of the expression, got 'Body'\"}"
    ],
    "scopes": "dad324da"
@@ -22331,7 +22346,7 @@
    "diags": [
     "1@2:0-2:11 unclosed-scene",
     "1@5:28-8:0 {\"kind\":\"markdown\",\"value\":\"Malformed interpolated string; did you forget to add a `}`?\"}",
-    "1@6:12-6:13 {\"kind\":\"markdown\",\"value\":\"Expected identifier after '.' on the same line\\n> e.g. `t.a.b`, not `t.a.` with `b` on the next line\"}",
+    "1@6:12-6:13 member-name-on-later-line",
     "1@6:8-6:12 {\"kind\":\"markdown\",\"value\":\"Expected the end of the expression, got 'Body'\"}"
    ],
    "scopes": "ea688bb0"
@@ -22403,7 +22418,7 @@
    "diags": [
     "1@2:0-2:11 unclosed-scene",
     "1@4:7-7:0 {\"kind\":\"markdown\",\"value\":\"Malformed interpolated string; did you forget to add a `}`?\"}",
-    "1@5:10-5:11 {\"kind\":\"markdown\",\"value\":\"Expected identifier after '.' on the same line\\n> e.g. `t.a.b`, not `t.a.` with `b` on the next line\"}",
+    "1@5:10-5:11 member-name-on-later-line",
     "1@5:6-5:10 {\"kind\":\"markdown\",\"value\":\"Expected the end of the expression, got 'Body'\"}"
    ],
    "scopes": "7e0205af"
@@ -22632,7 +22647,7 @@
    "diags": [
     "1@2:0-2:11 unclosed-scene",
     "1@5:26-8:0 {\"kind\":\"markdown\",\"value\":\"Malformed interpolated string; did you forget to add a `}`?\"}",
-    "1@6:12-6:13 {\"kind\":\"markdown\",\"value\":\"Expected identifier after '.' on the same line\\n> e.g. `t.a.b`, not `t.a.` with `b` on the next line\"}",
+    "1@6:12-6:13 member-name-on-later-line",
     "1@6:8-6:12 {\"kind\":\"markdown\",\"value\":\"Expected the end of the expression, got 'Body'\"}"
    ],
    "scopes": "e84e146e"
@@ -22655,7 +22670,7 @@
    "diags": [
     "1@2:0-2:11 unclosed-scene",
     "1@4:6-7:0 {\"kind\":\"markdown\",\"value\":\"Malformed interpolated string; did you forget to add a `}`?\"}",
-    "1@5:10-5:11 {\"kind\":\"markdown\",\"value\":\"Expected identifier after '.' on the same line\\n> e.g. `t.a.b`, not `t.a.` with `b` on the next line\"}",
+    "1@5:10-5:11 member-name-on-later-line",
     "1@5:6-5:10 {\"kind\":\"markdown\",\"value\":\"Expected the end of the expression, got 'Body'\"}"
    ],
    "scopes": "52421c24"
@@ -22736,7 +22751,7 @@
   },
   {
    "id": "plain-styled-chain-1",
-   "source": "store t = {\"a\", \"b\"}\nstore x = true\nscene start\n  Lead *far {\"\\n\"} away* {\"a{b}\"} {x // 2}*far {[[a]]} away* \\\n  after\n  done\nend\nscene next\n  Next.\n  done\nend\n",
+   "source": "store t = {\"a\", \"b\"}\nstore x = true\nscene start\n  Lead *far {\"\\n\"} away* {\"a{b}\"} {x \\ 2}*far {[[a]]} away* \\\n  after\n  done\nend\nscene next\n  Next.\n  done\nend\n",
    "first": "Lead <b=1>far\naway</b> anil",
    "choices": [],
    "runs": [],
@@ -22746,7 +22761,7 @@
    "diags": [
     "2@3:29-3:30 unresolved-variable {\"name\":\"b\"}"
    ],
-   "scopes": "92d24011"
+   "scopes": "c7980fda"
   },
   {
    "id": "plain-styled-chain-2",
@@ -23047,7 +23062,7 @@
   },
   {
    "id": "plain-styled-chain-30",
-   "source": "store t = {\"a\", \"b\"}\nstore x = true\nscene start\n  Lead {x // 2}^{x}^ \\\n  after\n  done\nend\nscene next\n  Next.\n  done\nend\n",
+   "source": "store t = {\"a\", \"b\"}\nstore x = true\nscene start\n  Lead {x \\ 2}^{x}^ \\\n  after\n  done\nend\nscene next\n  Next.\n  done\nend\n",
    "first": "Lead",
    "choices": [],
    "runs": [],
@@ -23055,7 +23070,7 @@
     "RUNTIME ERROR: 'main' line 4: attempt to perform arithmetic (idiv) on boolean and number"
    ],
    "diags": [],
-   "scopes": "4b8d13f5"
+   "scopes": "d9b86a8c"
   },
   {
    "id": "plain-styled-chain-31",
@@ -23481,7 +23496,7 @@
   },
   {
    "id": "plain-styled-chain-71",
-   "source": "store t = {\"a\", \"b\"}\nstore x = true\nscene start\n  Lead *a {x // 2} {#{{{1}}}} {x and 1} \\\n  after\n  done\nend\nscene next\n  Next.\n  done\nend\n",
+   "source": "store t = {\"a\", \"b\"}\nstore x = true\nscene start\n  Lead *a {x \\ 2} {#{{{1}}}} {x and 1} \\\n  after\n  done\nend\nscene next\n  Next.\n  done\nend\n",
    "first": "Lead *a",
    "choices": [],
    "runs": [],
@@ -23489,7 +23504,7 @@
     "RUNTIME ERROR: 'main' line 4: attempt to perform arithmetic (idiv) on boolean and number"
    ],
    "diags": [],
-   "scopes": "42d289ed"
+   "scopes": "24be96c0"
   },
   {
    "id": "plain-styled-chain-72",
@@ -23547,7 +23562,7 @@
   },
   {
    "id": "plain-styled-chain-77",
-   "source": "store t = {\"a\", \"b\"}\nstore x = true\nscene start\n  Lead {x // 2} \\\n  after\n  done\nend\nscene next\n  Next.\n  done\nend\n",
+   "source": "store t = {\"a\", \"b\"}\nstore x = true\nscene start\n  Lead {x \\ 2} \\\n  after\n  done\nend\nscene next\n  Next.\n  done\nend\n",
    "first": "Lead",
    "choices": [],
    "runs": [],
@@ -23555,7 +23570,7 @@
     "RUNTIME ERROR: 'main' line 4: attempt to perform arithmetic (idiv) on boolean and number"
    ],
    "diags": [],
-   "scopes": "b684e1b9"
+   "scopes": "9b920ec2"
   },
   {
    "id": "plain-styled-chain-78",
@@ -26467,7 +26482,7 @@
    "diags": [
     "1@2:0-2:11 unclosed-scene",
     "1@4:13-7:0 {\"kind\":\"markdown\",\"value\":\"Malformed interpolated string; did you forget to add a `}`?\"}",
-    "1@5:10-5:11 {\"kind\":\"markdown\",\"value\":\"Expected identifier after '.' on the same line\\n> e.g. `t.a.b`, not `t.a.` with `b` on the next line\"}",
+    "1@5:10-5:11 member-name-on-later-line",
     "1@5:6-5:10 {\"kind\":\"markdown\",\"value\":\"Expected the end of the expression, got 'Body'\"}"
    ],
    "scopes": "fd024dba"
@@ -26538,7 +26553,7 @@
    "diags": [
     "1@2:0-2:11 unclosed-scene",
     "1@4:18-7:0 {\"kind\":\"markdown\",\"value\":\"Malformed interpolated string; did you forget to add a `}`?\"}",
-    "1@5:10-5:11 {\"kind\":\"markdown\",\"value\":\"Expected identifier after '.' on the same line\\n> e.g. `t.a.b`, not `t.a.` with `b` on the next line\"}",
+    "1@5:10-5:11 member-name-on-later-line",
     "1@5:6-5:10 {\"kind\":\"markdown\",\"value\":\"Expected the end of the expression, got 'Body'\"}"
    ],
    "scopes": "1013789d"
@@ -26628,7 +26643,7 @@
    "diags": [
     "1@2:0-2:11 unclosed-scene",
     "1@4:13-7:0 {\"kind\":\"markdown\",\"value\":\"Malformed interpolated string; did you forget to add a `}`?\"}",
-    "1@5:10-5:11 {\"kind\":\"markdown\",\"value\":\"Expected identifier after '.' on the same line\\n> e.g. `t.a.b`, not `t.a.` with `b` on the next line\"}",
+    "1@5:10-5:11 member-name-on-later-line",
     "1@5:6-5:10 {\"kind\":\"markdown\",\"value\":\"Expected the end of the expression, got 'Body'\"}",
     "2@4:9-4:11 unclosed-directive {\"closer\":\"))\",\"opener\":\"((\"}"
    ],
@@ -26651,7 +26666,7 @@
    "diags": [
     "1@2:0-2:11 unclosed-scene",
     "1@4:17-7:0 {\"kind\":\"markdown\",\"value\":\"Malformed interpolated string; did you forget to add a `}`?\"}",
-    "1@5:10-5:11 {\"kind\":\"markdown\",\"value\":\"Expected identifier after '.' on the same line\\n> e.g. `t.a.b`, not `t.a.` with `b` on the next line\"}",
+    "1@5:10-5:11 member-name-on-later-line",
     "1@5:6-5:10 {\"kind\":\"markdown\",\"value\":\"Expected the end of the expression, got 'Body'\"}",
     "2@4:13-4:15 unclosed-directive {\"closer\":\"))\",\"opener\":\"((\"}"
    ],
@@ -26674,7 +26689,7 @@
    "diags": [
     "1@2:0-2:11 unclosed-scene",
     "1@4:14-7:0 {\"kind\":\"markdown\",\"value\":\"Malformed interpolated string; did you forget to add a `}`?\"}",
-    "1@5:10-5:11 {\"kind\":\"markdown\",\"value\":\"Expected identifier after '.' on the same line\\n> e.g. `t.a.b`, not `t.a.` with `b` on the next line\"}",
+    "1@5:10-5:11 member-name-on-later-line",
     "1@5:6-5:10 {\"kind\":\"markdown\",\"value\":\"Expected the end of the expression, got 'Body'\"}",
     "2@4:10-4:12 unclosed-directive {\"closer\":\"))\",\"opener\":\"((\"}"
    ],
@@ -26697,7 +26712,7 @@
    "diags": [
     "1@2:0-2:11 unclosed-scene",
     "1@4:18-7:0 {\"kind\":\"markdown\",\"value\":\"Malformed interpolated string; did you forget to add a `}`?\"}",
-    "1@5:10-5:11 {\"kind\":\"markdown\",\"value\":\"Expected identifier after '.' on the same line\\n> e.g. `t.a.b`, not `t.a.` with `b` on the next line\"}",
+    "1@5:10-5:11 member-name-on-later-line",
     "1@5:6-5:10 {\"kind\":\"markdown\",\"value\":\"Expected the end of the expression, got 'Body'\"}",
     "2@4:14-4:16 unclosed-directive {\"closer\":\"))\",\"opener\":\"((\"}"
    ],
@@ -26721,7 +26736,7 @@
    "diags": [
     "1@2:0-2:11 unclosed-scene",
     "1@4:15-7:0 {\"kind\":\"markdown\",\"value\":\"Malformed interpolated string; did you forget to add a `}`?\"}",
-    "1@5:10-5:11 {\"kind\":\"markdown\",\"value\":\"Expected identifier after '.' on the same line\\n> e.g. `t.a.b`, not `t.a.` with `b` on the next line\"}",
+    "1@5:10-5:11 member-name-on-later-line",
     "1@5:6-5:10 {\"kind\":\"markdown\",\"value\":\"Expected the end of the expression, got 'Body'\"}"
    ],
    "scopes": "0a44e05d"
@@ -26744,7 +26759,7 @@
    "diags": [
     "1@2:0-2:11 unclosed-scene",
     "1@4:19-7:0 {\"kind\":\"markdown\",\"value\":\"Malformed interpolated string; did you forget to add a `}`?\"}",
-    "1@5:10-5:11 {\"kind\":\"markdown\",\"value\":\"Expected identifier after '.' on the same line\\n> e.g. `t.a.b`, not `t.a.` with `b` on the next line\"}",
+    "1@5:10-5:11 member-name-on-later-line",
     "1@5:6-5:10 {\"kind\":\"markdown\",\"value\":\"Expected the end of the expression, got 'Body'\"}"
    ],
    "scopes": "e938fc97"
@@ -26767,7 +26782,7 @@
    "diags": [
     "1@2:0-2:11 unclosed-scene",
     "1@4:16-7:0 {\"kind\":\"markdown\",\"value\":\"Malformed interpolated string; did you forget to add a `}`?\"}",
-    "1@5:10-5:11 {\"kind\":\"markdown\",\"value\":\"Expected identifier after '.' on the same line\\n> e.g. `t.a.b`, not `t.a.` with `b` on the next line\"}",
+    "1@5:10-5:11 member-name-on-later-line",
     "1@5:6-5:10 {\"kind\":\"markdown\",\"value\":\"Expected the end of the expression, got 'Body'\"}"
    ],
    "scopes": "d1bf90b6"
@@ -26790,7 +26805,7 @@
    "diags": [
     "1@2:0-2:11 unclosed-scene",
     "1@4:20-7:0 {\"kind\":\"markdown\",\"value\":\"Malformed interpolated string; did you forget to add a `}`?\"}",
-    "1@5:10-5:11 {\"kind\":\"markdown\",\"value\":\"Expected identifier after '.' on the same line\\n> e.g. `t.a.b`, not `t.a.` with `b` on the next line\"}",
+    "1@5:10-5:11 member-name-on-later-line",
     "1@5:6-5:10 {\"kind\":\"markdown\",\"value\":\"Expected the end of the expression, got 'Body'\"}"
    ],
    "scopes": "51047111"
@@ -28379,7 +28394,7 @@
    "diags": [
     "1@2:0-2:11 unclosed-scene",
     "1@4:14-7:0 {\"kind\":\"markdown\",\"value\":\"Malformed interpolated string; did you forget to add a `}`?\"}",
-    "1@5:10-5:11 {\"kind\":\"markdown\",\"value\":\"Expected identifier after '.' on the same line\\n> e.g. `t.a.b`, not `t.a.` with `b` on the next line\"}",
+    "1@5:10-5:11 member-name-on-later-line",
     "1@5:6-5:10 {\"kind\":\"markdown\",\"value\":\"Expected the end of the expression, got 'Body'\"}"
    ],
    "scopes": "5b028f72"
@@ -28401,7 +28416,7 @@
    "diags": [
     "1@2:0-2:11 unclosed-scene",
     "1@4:18-7:0 {\"kind\":\"markdown\",\"value\":\"Malformed interpolated string; did you forget to add a `}`?\"}",
-    "1@5:10-5:11 {\"kind\":\"markdown\",\"value\":\"Expected identifier after '.' on the same line\\n> e.g. `t.a.b`, not `t.a.` with `b` on the next line\"}",
+    "1@5:10-5:11 member-name-on-later-line",
     "1@5:6-5:10 {\"kind\":\"markdown\",\"value\":\"Expected the end of the expression, got 'Body'\"}"
    ],
    "scopes": "14623f29"
@@ -28423,7 +28438,7 @@
    "diags": [
     "1@2:0-2:11 unclosed-scene",
     "1@4:15-7:0 {\"kind\":\"markdown\",\"value\":\"Malformed interpolated string; did you forget to add a `}`?\"}",
-    "1@5:10-5:11 {\"kind\":\"markdown\",\"value\":\"Expected identifier after '.' on the same line\\n> e.g. `t.a.b`, not `t.a.` with `b` on the next line\"}",
+    "1@5:10-5:11 member-name-on-later-line",
     "1@5:6-5:10 {\"kind\":\"markdown\",\"value\":\"Expected the end of the expression, got 'Body'\"}"
    ],
    "scopes": "ef065c4d"
@@ -28445,7 +28460,7 @@
    "diags": [
     "1@2:0-2:11 unclosed-scene",
     "1@4:17-7:0 {\"kind\":\"markdown\",\"value\":\"Malformed interpolated string; did you forget to add a `}`?\"}",
-    "1@5:10-5:11 {\"kind\":\"markdown\",\"value\":\"Expected identifier after '.' on the same line\\n> e.g. `t.a.b`, not `t.a.` with `b` on the next line\"}",
+    "1@5:10-5:11 member-name-on-later-line",
     "1@5:6-5:10 {\"kind\":\"markdown\",\"value\":\"Expected the end of the expression, got 'Body'\"}"
    ],
    "scopes": "9bef5391"
@@ -29759,20 +29774,20 @@
    "source": "store t = {\"a\", \"b\"}\nstore x = true\nscene start\n  choose\n    + Go {x \\/* c */ now\n      Body.\n      done\n  end\nend\nscene next\n  Next.\n  done\nend\n",
    "first": "",
    "choices": [
-    "Go true"
+    "Go true now"
    ],
    "runs": [
     {
-     "out": "Go true\nBody.\n",
+     "out": "Go true now\nBody.\n",
      "errs": []
     }
    ],
    "rt": [],
    "diags": [
-    "1@4:12-4:13 {\"kind\":\"markdown\",\"value\":\"Expected the end of the expression, got '\\\\'\"}",
-    "1@4:9-4:24 {\"kind\":\"markdown\",\"value\":\"Malformed interpolated string; did you forget to add a `}`?\"}"
+    "1@4:13-5:0 {\"kind\":\"plaintext\",\"value\":\"Expected identifier when parsing expression, got <eof>\"}",
+    "1@4:9-4:13 {\"kind\":\"markdown\",\"value\":\"Malformed interpolated string; did you forget to add a `}`?\"}"
    ],
-   "scopes": "dfe3052b"
+   "scopes": "e86f6147"
   },
   {
    "id": "plain-escape-run-1",
@@ -29789,17 +29804,17 @@
    ],
    "rt": [],
    "diags": [
-    "1@4:12-4:13 {\"kind\":\"markdown\",\"value\":\"Expected the end of the expression, got '\\\\'\"}",
-    "1@4:9-4:20 {\"kind\":\"markdown\",\"value\":\"Malformed interpolated string; did you forget to add a `}`?\"}"
+    "1@4:13-5:0 {\"kind\":\"plaintext\",\"value\":\"Expected identifier when parsing expression, got <eof>\"}",
+    "1@4:9-4:13 {\"kind\":\"markdown\",\"value\":\"Malformed interpolated string; did you forget to add a `}`?\"}"
    ],
-   "scopes": "b300cc10"
+   "scopes": "ada29699"
   },
   {
    "id": "plain-escape-run-2",
    "source": "store t = {\"a\", \"b\"}\nstore x = true\nscene start\n  choose\n    + Go [a {x \\/* c */ b] c\n      Body.\n      done\n  end\nend\nscene next\n  Next.\n  done\nend\n",
    "first": "",
    "choices": [
-    "Go a true"
+    "Go a true b"
    ],
    "runs": [
     {
@@ -29809,10 +29824,10 @@
    ],
    "rt": [],
    "diags": [
-    "1@4:12-4:25 {\"kind\":\"markdown\",\"value\":\"Malformed interpolated string; did you forget to add a `}`?\"}",
-    "1@4:15-4:16 {\"kind\":\"markdown\",\"value\":\"Expected the end of the expression, got '\\\\'\"}"
+    "1@4:12-4:16 {\"kind\":\"markdown\",\"value\":\"Malformed interpolated string; did you forget to add a `}`?\"}",
+    "1@4:16-5:0 {\"kind\":\"plaintext\",\"value\":\"Expected identifier when parsing expression, got <eof>\"}"
    ],
-   "scopes": "30901d21"
+   "scopes": "a5f1455b"
   },
   {
    "id": "plain-escape-run-3",
@@ -29823,36 +29838,36 @@
    ],
    "runs": [
     {
-     "out": "Go b true\nBody.\n",
+     "out": "Go b true c\nBody.\n",
      "errs": []
     }
    ],
    "rt": [],
    "diags": [
-    "1@4:15-4:28 {\"kind\":\"markdown\",\"value\":\"Malformed interpolated string; did you forget to add a `}`?\"}",
-    "1@4:18-4:19 {\"kind\":\"markdown\",\"value\":\"Expected the end of the expression, got '\\\\'\"}"
+    "1@4:15-4:19 {\"kind\":\"markdown\",\"value\":\"Malformed interpolated string; did you forget to add a `}`?\"}",
+    "1@4:19-5:0 {\"kind\":\"plaintext\",\"value\":\"Expected identifier when parsing expression, got <eof>\"}"
    ],
-   "scopes": "f4efb85b"
+   "scopes": "7116b5c1"
   },
   {
    "id": "plain-escape-run-4",
    "source": "store t = {\"a\", \"b\"}\nstore x = true\nscene start\n  choose\n    + Go *far {x \\/* c */ away* now\n      Body.\n      done\n  end\nend\nscene next\n  Next.\n  done\nend\n",
    "first": "",
    "choices": [
-    "Go *far true"
+    "Go *far true away* now"
    ],
    "runs": [
     {
-     "out": "Go *far true\nBody.\n",
+     "out": "Go *far true away* now\nBody.\n",
      "errs": []
     }
    ],
    "rt": [],
    "diags": [
-    "1@4:14-4:35 {\"kind\":\"markdown\",\"value\":\"Malformed interpolated string; did you forget to add a `}`?\"}",
-    "1@4:17-4:18 {\"kind\":\"markdown\",\"value\":\"Expected the end of the expression, got '\\\\'\"}"
+    "1@4:14-4:18 {\"kind\":\"markdown\",\"value\":\"Malformed interpolated string; did you forget to add a `}`?\"}",
+    "1@4:18-5:0 {\"kind\":\"plaintext\",\"value\":\"Expected identifier when parsing expression, got <eof>\"}"
    ],
-   "scopes": "17ab0842"
+   "scopes": "d31c26e0"
   },
   {
    "id": "plain-escape-run-5",
@@ -29863,7 +29878,7 @@
    ],
    "runs": [
     {
-     "out": "Go now\nBody.\n",
+     "out": "Go a /* c */ b\nBody.\n",
      "errs": []
     }
    ],
@@ -29893,21 +29908,20 @@
    "source": "store t = {\"a\", \"b\"}\nstore x = true\nscene start\n  choose\n    + Go {x \\/* -> next */ now\n      Body.\n      done\n  end\nend\nscene next\n  Next.\n  done\nend\n",
    "first": "",
    "choices": [
-    "Go true"
+    "Go true now"
    ],
    "runs": [
     {
-     "out": "Go true Next.\n",
+     "out": "Go true now\nBody.\n",
      "errs": []
     }
    ],
    "rt": [],
    "diags": [
-    "1@4:12-4:13 {\"kind\":\"markdown\",\"value\":\"Expected the end of the expression, got '\\\\'\"}",
-    "1@4:24-4:30 text-after-divert-target {\"text\":\"*/ now\"}",
-    "1@4:9-4:15 {\"kind\":\"markdown\",\"value\":\"Malformed interpolated string; did you forget to add a `}`?\"}"
+    "1@4:13-5:0 {\"kind\":\"plaintext\",\"value\":\"Expected identifier when parsing expression, got <eof>\"}",
+    "1@4:9-4:13 {\"kind\":\"markdown\",\"value\":\"Malformed interpolated string; did you forget to add a `}`?\"}"
    ],
-   "scopes": "8c60cc37"
+   "scopes": "73b060bb"
   },
   {
    "id": "plain-escape-run-8",
@@ -29924,11 +29938,10 @@
    ],
    "rt": [],
    "diags": [
-    "1@4:12-4:13 {\"kind\":\"markdown\",\"value\":\"Expected the end of the expression, got '\\\\'\"}",
-    "1@4:24-4:34 text-after-divert-target {\"text\":\"*/ -> next\"}",
-    "1@4:9-4:15 {\"kind\":\"markdown\",\"value\":\"Malformed interpolated string; did you forget to add a `}`?\"}"
+    "1@4:13-5:0 {\"kind\":\"plaintext\",\"value\":\"Expected identifier when parsing expression, got <eof>\"}",
+    "1@4:9-4:13 {\"kind\":\"markdown\",\"value\":\"Malformed interpolated string; did you forget to add a `}`?\"}"
    ],
-   "scopes": "8618753f"
+   "scopes": "df3a916d"
   },
   {
    "id": "plain-escape-run-9",
@@ -29936,21 +29949,20 @@
    "class": "B",
    "first": "",
    "choices": [
-    "Go [a true"
+    "Go a true b"
    ],
    "runs": [
     {
-     "out": "Go [a true Next.\n",
+     "out": "Go c\nBody.\n",
      "errs": []
     }
    ],
    "rt": [],
    "diags": [
-    "1@4:12-4:18 {\"kind\":\"markdown\",\"value\":\"Malformed interpolated string; did you forget to add a `}`?\"}",
-    "1@4:15-4:16 {\"kind\":\"markdown\",\"value\":\"Expected the end of the expression, got '\\\\'\"}",
-    "1@4:27-4:34 text-after-divert-target {\"text\":\"*/ b] c\"}"
+    "1@4:12-4:16 {\"kind\":\"markdown\",\"value\":\"Malformed interpolated string; did you forget to add a `}`?\"}",
+    "1@4:16-5:0 {\"kind\":\"plaintext\",\"value\":\"Expected identifier when parsing expression, got <eof>\"}"
    ],
-   "scopes": "c509202c"
+   "scopes": "5679b99f"
   },
   {
    "id": "plain-escape-run-10",
@@ -29961,38 +29973,36 @@
    ],
    "runs": [
     {
-     "out": "Go b true Next.\n",
+     "out": "Go b true c\nBody.\n",
      "errs": []
     }
    ],
    "rt": [],
    "diags": [
-    "1@4:15-4:21 {\"kind\":\"markdown\",\"value\":\"Malformed interpolated string; did you forget to add a `}`?\"}",
-    "1@4:18-4:19 {\"kind\":\"markdown\",\"value\":\"Expected the end of the expression, got '\\\\'\"}",
-    "1@4:30-4:34 text-after-divert-target {\"text\":\"*/ c\"}"
+    "1@4:15-4:19 {\"kind\":\"markdown\",\"value\":\"Malformed interpolated string; did you forget to add a `}`?\"}",
+    "1@4:19-5:0 {\"kind\":\"plaintext\",\"value\":\"Expected identifier when parsing expression, got <eof>\"}"
    ],
-   "scopes": "83928a4a"
+   "scopes": "89e4c3a5"
   },
   {
    "id": "plain-escape-run-11",
    "source": "store t = {\"a\", \"b\"}\nstore x = true\nscene start\n  choose\n    + Go *far {x \\/* -> next */ away* now\n      Body.\n      done\n  end\nend\nscene next\n  Next.\n  done\nend\n",
    "first": "",
    "choices": [
-    "Go *far true"
+    "Go *far true away* now"
    ],
    "runs": [
     {
-     "out": "Go *far true Next.\n",
+     "out": "Go *far true away* now\nBody.\n",
      "errs": []
     }
    ],
    "rt": [],
    "diags": [
-    "1@4:14-4:20 {\"kind\":\"markdown\",\"value\":\"Malformed interpolated string; did you forget to add a `}`?\"}",
-    "1@4:17-4:18 {\"kind\":\"markdown\",\"value\":\"Expected the end of the expression, got '\\\\'\"}",
-    "1@4:29-4:41 text-after-divert-target {\"text\":\"*/ away* now\"}"
+    "1@4:14-4:18 {\"kind\":\"markdown\",\"value\":\"Malformed interpolated string; did you forget to add a `}`?\"}",
+    "1@4:18-5:0 {\"kind\":\"plaintext\",\"value\":\"Expected identifier when parsing expression, got <eof>\"}"
    ],
-   "scopes": "2e85ad24"
+   "scopes": "c0ed077c"
   },
   {
    "id": "plain-escape-run-12",
@@ -30037,60 +30047,60 @@
    "source": "store t = {\"a\", \"b\"}\nstore x = true\nscene start\n  choose\n    + Go {x \\/* ] */ now\n      Body.\n      done\n  end\nend\nscene next\n  Next.\n  done\nend\n",
    "first": "",
    "choices": [
-    "Go true] */ now"
+    "Go true now"
    ],
    "runs": [
     {
-     "out": "Go true] */ now\nBody.\n",
+     "out": "Go true now\nBody.\n",
      "errs": []
     }
    ],
    "rt": [],
    "diags": [
-    "1@4:12-4:13 {\"kind\":\"markdown\",\"value\":\"Expected the end of the expression, got '\\\\'\"}",
-    "1@4:9-4:16 {\"kind\":\"markdown\",\"value\":\"Malformed interpolated string; did you forget to add a `}`?\"}"
+    "1@4:13-5:0 {\"kind\":\"plaintext\",\"value\":\"Expected identifier when parsing expression, got <eof>\"}",
+    "1@4:9-4:13 {\"kind\":\"markdown\",\"value\":\"Malformed interpolated string; did you forget to add a `}`?\"}"
    ],
-   "scopes": "bab28d28"
+   "scopes": "e86f6147"
   },
   {
    "id": "plain-escape-run-15",
    "source": "store t = {\"a\", \"b\"}\nstore x = true\nscene start\n  choose\n    + Go {x \\/* ] */ -> next\n      Body.\n      done\n  end\nend\nscene next\n  Next.\n  done\nend\n",
    "first": "",
    "choices": [
-    "Go true] */"
+    "Go true"
    ],
    "runs": [
     {
-     "out": "Go true] */ Next.\n",
+     "out": "Go true Next.\n",
      "errs": []
     }
    ],
    "rt": [],
    "diags": [
-    "1@4:12-4:13 {\"kind\":\"markdown\",\"value\":\"Expected the end of the expression, got '\\\\'\"}",
-    "1@4:9-4:16 {\"kind\":\"markdown\",\"value\":\"Malformed interpolated string; did you forget to add a `}`?\"}"
+    "1@4:13-5:0 {\"kind\":\"plaintext\",\"value\":\"Expected identifier when parsing expression, got <eof>\"}",
+    "1@4:9-4:13 {\"kind\":\"markdown\",\"value\":\"Malformed interpolated string; did you forget to add a `}`?\"}"
    ],
-   "scopes": "5b1fca8a"
+   "scopes": "ada29699"
   },
   {
    "id": "plain-escape-run-16",
    "source": "store t = {\"a\", \"b\"}\nstore x = true\nscene start\n  choose\n    + Go [a {x \\/* ] */ b] c\n      Body.\n      done\n  end\nend\nscene next\n  Next.\n  done\nend\n",
    "first": "",
    "choices": [
-    "Go a true"
+    "Go a true b"
    ],
    "runs": [
     {
-     "out": "Go */ b] c\nBody.\n",
+     "out": "Go c\nBody.\n",
      "errs": []
     }
    ],
    "rt": [],
    "diags": [
-    "1@4:12-4:19 {\"kind\":\"markdown\",\"value\":\"Malformed interpolated string; did you forget to add a `}`?\"}",
-    "1@4:15-4:16 {\"kind\":\"markdown\",\"value\":\"Expected the end of the expression, got '\\\\'\"}"
+    "1@4:12-4:16 {\"kind\":\"markdown\",\"value\":\"Malformed interpolated string; did you forget to add a `}`?\"}",
+    "1@4:16-5:0 {\"kind\":\"plaintext\",\"value\":\"Expected identifier when parsing expression, got <eof>\"}"
    ],
-   "scopes": "205db600"
+   "scopes": "a5f1455b"
   },
   {
    "id": "plain-escape-run-17",
@@ -30101,16 +30111,16 @@
    ],
    "runs": [
     {
-     "out": "Go b true] */ c\nBody.\n",
+     "out": "Go b true c\nBody.\n",
      "errs": []
     }
    ],
    "rt": [],
    "diags": [
-    "1@4:15-4:22 {\"kind\":\"markdown\",\"value\":\"Malformed interpolated string; did you forget to add a `}`?\"}",
-    "1@4:18-4:19 {\"kind\":\"markdown\",\"value\":\"Expected the end of the expression, got '\\\\'\"}"
+    "1@4:15-4:19 {\"kind\":\"markdown\",\"value\":\"Malformed interpolated string; did you forget to add a `}`?\"}",
+    "1@4:19-5:0 {\"kind\":\"plaintext\",\"value\":\"Expected identifier when parsing expression, got <eof>\"}"
    ],
-   "scopes": "dcb11532"
+   "scopes": "7116b5c1"
   },
   {
    "id": "plain-escape-run-19",
@@ -30121,7 +30131,7 @@
    ],
    "runs": [
     {
-     "out": "Go now\nBody.\n",
+     "out": "Go a /* ] */ b\nBody.\n",
      "errs": []
     }
    ],
@@ -30155,16 +30165,19 @@
    ],
    "runs": [
     {
-     "out": "Go true\nBody.\n",
+     "out": "Go true\n",
      "errs": []
     }
    ],
    "rt": [],
    "diags": [
-    "1@4:12-4:13 {\"kind\":\"markdown\",\"value\":\"Expected the end of the expression, got '\\\\'\"}",
-    "1@4:9-4:21 {\"kind\":\"markdown\",\"value\":\"Malformed interpolated string; did you forget to add a `}`?\"}"
+    "1@2:0-2:11 unclosed-scene",
+    "1@3:8-4:0 Expected 'end' (to close 'choose' at column 3), got 'end'",
+    "1@4:13-4:15 unclosed-block-comment",
+    "1@4:13-5:0 {\"kind\":\"plaintext\",\"value\":\"Expected identifier when parsing expression, got <eof>\"}",
+    "1@4:9-4:13 {\"kind\":\"markdown\",\"value\":\"Malformed interpolated string; did you forget to add a `}`?\"}"
    ],
-   "scopes": "5c20cec2"
+   "scopes": "faad6c73"
   },
   {
    "id": "plain-escape-run-22",
@@ -30175,36 +30188,42 @@
    ],
    "runs": [
     {
-     "out": "Go true Next.\n",
+     "out": "Go true\n",
      "errs": []
     }
    ],
    "rt": [],
    "diags": [
-    "1@4:12-4:13 {\"kind\":\"markdown\",\"value\":\"Expected the end of the expression, got '\\\\'\"}",
-    "1@4:9-4:17 {\"kind\":\"markdown\",\"value\":\"Malformed interpolated string; did you forget to add a `}`?\"}"
+    "1@2:0-2:11 unclosed-scene",
+    "1@3:8-4:0 Expected 'end' (to close 'choose' at column 3), got 'end'",
+    "1@4:13-4:15 unclosed-block-comment",
+    "1@4:13-5:0 {\"kind\":\"plaintext\",\"value\":\"Expected identifier when parsing expression, got <eof>\"}",
+    "1@4:9-4:13 {\"kind\":\"markdown\",\"value\":\"Malformed interpolated string; did you forget to add a `}`?\"}"
    ],
-   "scopes": "f5faf2a5"
+   "scopes": "1166adbb"
   },
   {
    "id": "plain-escape-run-23",
    "source": "store t = {\"a\", \"b\"}\nstore x = true\nscene start\n  choose\n    + Go [a {x \\/* c b] c\n      Body.\n      done\n  end\nend\nscene next\n  Next.\n  done\nend\n",
    "first": "",
    "choices": [
-    "Go a true"
+    "Go [a true"
    ],
    "runs": [
     {
-     "out": "Go c\nBody.\n",
+     "out": "Go [a true\n",
      "errs": []
     }
    ],
    "rt": [],
    "diags": [
-    "1@4:12-4:22 {\"kind\":\"markdown\",\"value\":\"Malformed interpolated string; did you forget to add a `}`?\"}",
-    "1@4:15-4:16 {\"kind\":\"markdown\",\"value\":\"Expected the end of the expression, got '\\\\'\"}"
+    "1@2:0-2:11 unclosed-scene",
+    "1@3:8-4:0 Expected 'end' (to close 'choose' at column 3), got 'end'",
+    "1@4:12-4:16 {\"kind\":\"markdown\",\"value\":\"Malformed interpolated string; did you forget to add a `}`?\"}",
+    "1@4:16-4:18 unclosed-block-comment",
+    "1@4:16-5:0 {\"kind\":\"plaintext\",\"value\":\"Expected identifier when parsing expression, got <eof>\"}"
    ],
-   "scopes": "938e9abe"
+   "scopes": "a5909c32"
   },
   {
    "id": "plain-escape-run-24",
@@ -30215,16 +30234,19 @@
    ],
    "runs": [
     {
-     "out": "Go b true\nBody.\n",
+     "out": "Go b true\n",
      "errs": []
     }
    ],
    "rt": [],
    "diags": [
-    "1@4:15-4:25 {\"kind\":\"markdown\",\"value\":\"Malformed interpolated string; did you forget to add a `}`?\"}",
-    "1@4:18-4:19 {\"kind\":\"markdown\",\"value\":\"Expected the end of the expression, got '\\\\'\"}"
+    "1@2:0-2:11 unclosed-scene",
+    "1@3:8-4:0 Expected 'end' (to close 'choose' at column 3), got 'end'",
+    "1@4:15-4:19 {\"kind\":\"markdown\",\"value\":\"Malformed interpolated string; did you forget to add a `}`?\"}",
+    "1@4:19-4:21 unclosed-block-comment",
+    "1@4:19-5:0 {\"kind\":\"plaintext\",\"value\":\"Expected identifier when parsing expression, got <eof>\"}"
    ],
-   "scopes": "07e095df"
+   "scopes": "d19397b5"
   },
   {
    "id": "plain-escape-run-25",
@@ -30235,16 +30257,19 @@
    ],
    "runs": [
     {
-     "out": "Go *far true\nBody.\n",
+     "out": "Go *far true\n",
      "errs": []
     }
    ],
    "rt": [],
    "diags": [
-    "1@4:14-4:32 {\"kind\":\"markdown\",\"value\":\"Malformed interpolated string; did you forget to add a `}`?\"}",
-    "1@4:17-4:18 {\"kind\":\"markdown\",\"value\":\"Expected the end of the expression, got '\\\\'\"}"
+    "1@2:0-2:11 unclosed-scene",
+    "1@3:8-4:0 Expected 'end' (to close 'choose' at column 3), got 'end'",
+    "1@4:14-4:18 {\"kind\":\"markdown\",\"value\":\"Malformed interpolated string; did you forget to add a `}`?\"}",
+    "1@4:18-4:20 unclosed-block-comment",
+    "1@4:18-5:0 {\"kind\":\"plaintext\",\"value\":\"Expected identifier when parsing expression, got <eof>\"}"
    ],
-   "scopes": "3029274b"
+   "scopes": "020a0e4e"
   },
   {
    "id": "plain-escape-run-26",
@@ -30255,7 +30280,7 @@
    ],
    "runs": [
     {
-     "out": "Go now\nBody.\n",
+     "out": "Go a /* c b\nBody.\n",
      "errs": []
     }
    ],
@@ -30295,10 +30320,10 @@
    ],
    "rt": [],
    "diags": [
-    "1@4:12-4:13 {\"kind\":\"markdown\",\"value\":\"Expected the end of the expression, got '\\\\'\"}",
-    "1@4:9-4:21 {\"kind\":\"markdown\",\"value\":\"Malformed interpolated string; did you forget to add a `}`?\"}"
+    "1@4:13-5:0 {\"kind\":\"plaintext\",\"value\":\"Expected identifier when parsing expression, got <eof>\"}",
+    "1@4:9-4:13 {\"kind\":\"markdown\",\"value\":\"Malformed interpolated string; did you forget to add a `}`?\"}"
    ],
-   "scopes": "5c20cec2"
+   "scopes": "388e31f6"
   },
   {
    "id": "plain-escape-run-29",
@@ -30309,36 +30334,36 @@
    ],
    "runs": [
     {
-     "out": "Go true Next.\n",
+     "out": "Go true\nBody.\n",
      "errs": []
     }
    ],
    "rt": [],
    "diags": [
-    "1@4:12-4:13 {\"kind\":\"markdown\",\"value\":\"Expected the end of the expression, got '\\\\'\"}",
-    "1@4:9-4:17 {\"kind\":\"markdown\",\"value\":\"Malformed interpolated string; did you forget to add a `}`?\"}"
+    "1@4:13-5:0 {\"kind\":\"plaintext\",\"value\":\"Expected identifier when parsing expression, got <eof>\"}",
+    "1@4:9-4:13 {\"kind\":\"markdown\",\"value\":\"Malformed interpolated string; did you forget to add a `}`?\"}"
    ],
-   "scopes": "f5faf2a5"
+   "scopes": "7abbf56e"
   },
   {
    "id": "plain-escape-run-30",
    "source": "store t = {\"a\", \"b\"}\nstore x = true\nscene start\n  choose\n    + Go [a {x \\// c b] c\n      Body.\n      done\n  end\nend\nscene next\n  Next.\n  done\nend\n",
    "first": "",
    "choices": [
-    "Go a true"
+    "Go [a true"
    ],
    "runs": [
     {
-     "out": "Go c\nBody.\n",
+     "out": "Go [a true\nBody.\n",
      "errs": []
     }
    ],
    "rt": [],
    "diags": [
-    "1@4:12-4:22 {\"kind\":\"markdown\",\"value\":\"Malformed interpolated string; did you forget to add a `}`?\"}",
-    "1@4:15-4:16 {\"kind\":\"markdown\",\"value\":\"Expected the end of the expression, got '\\\\'\"}"
+    "1@4:12-4:16 {\"kind\":\"markdown\",\"value\":\"Malformed interpolated string; did you forget to add a `}`?\"}",
+    "1@4:16-5:0 {\"kind\":\"plaintext\",\"value\":\"Expected identifier when parsing expression, got <eof>\"}"
    ],
-   "scopes": "938e9abe"
+   "scopes": "5fb0704d"
   },
   {
    "id": "plain-escape-run-31",
@@ -30355,10 +30380,10 @@
    ],
    "rt": [],
    "diags": [
-    "1@4:15-4:25 {\"kind\":\"markdown\",\"value\":\"Malformed interpolated string; did you forget to add a `}`?\"}",
-    "1@4:18-4:19 {\"kind\":\"markdown\",\"value\":\"Expected the end of the expression, got '\\\\'\"}"
+    "1@4:15-4:19 {\"kind\":\"markdown\",\"value\":\"Malformed interpolated string; did you forget to add a `}`?\"}",
+    "1@4:19-5:0 {\"kind\":\"plaintext\",\"value\":\"Expected identifier when parsing expression, got <eof>\"}"
    ],
-   "scopes": "07e095df"
+   "scopes": "13b21079"
   },
   {
    "id": "plain-escape-run-32",
@@ -30375,10 +30400,10 @@
    ],
    "rt": [],
    "diags": [
-    "1@4:14-4:32 {\"kind\":\"markdown\",\"value\":\"Malformed interpolated string; did you forget to add a `}`?\"}",
-    "1@4:17-4:18 {\"kind\":\"markdown\",\"value\":\"Expected the end of the expression, got '\\\\'\"}"
+    "1@4:14-4:18 {\"kind\":\"markdown\",\"value\":\"Malformed interpolated string; did you forget to add a `}`?\"}",
+    "1@4:18-5:0 {\"kind\":\"plaintext\",\"value\":\"Expected identifier when parsing expression, got <eof>\"}"
    ],
-   "scopes": "3029274b"
+   "scopes": "67c5e00d"
   },
   {
    "id": "plain-escape-run-33",
@@ -30389,7 +30414,7 @@
    ],
    "runs": [
     {
-     "out": "Go now\nBody.\n",
+     "out": "Go a // c b\nBody.\n",
      "errs": []
     }
    ],
@@ -30419,20 +30444,20 @@
    "source": "store t = {\"a\", \"b\"}\nstore x = true\nscene start\n  choose\n    + Go {x \\/*\\/* c */ now\n      Body.\n      done\n  end\nend\nscene next\n  Next.\n  done\nend\n",
    "first": "",
    "choices": [
-    "Go true"
+    "Go true now"
    ],
    "runs": [
     {
-     "out": "Go true\nBody.\n",
+     "out": "Go true now\nBody.\n",
      "errs": []
     }
    ],
    "rt": [],
    "diags": [
-    "1@4:12-4:13 {\"kind\":\"markdown\",\"value\":\"Expected the end of the expression, got '\\\\'\"}",
-    "1@4:9-4:27 {\"kind\":\"markdown\",\"value\":\"Malformed interpolated string; did you forget to add a `}`?\"}"
+    "1@4:13-5:0 {\"kind\":\"plaintext\",\"value\":\"Expected identifier when parsing expression, got <eof>\"}",
+    "1@4:9-4:13 {\"kind\":\"markdown\",\"value\":\"Malformed interpolated string; did you forget to add a `}`?\"}"
    ],
-   "scopes": "6cf339f6"
+   "scopes": "8bbe3ac1"
   },
   {
    "id": "plain-escape-run-36",
@@ -30449,17 +30474,17 @@
    ],
    "rt": [],
    "diags": [
-    "1@4:12-4:13 {\"kind\":\"markdown\",\"value\":\"Expected the end of the expression, got '\\\\'\"}",
-    "1@4:9-4:23 {\"kind\":\"markdown\",\"value\":\"Malformed interpolated string; did you forget to add a `}`?\"}"
+    "1@4:13-5:0 {\"kind\":\"plaintext\",\"value\":\"Expected identifier when parsing expression, got <eof>\"}",
+    "1@4:9-4:13 {\"kind\":\"markdown\",\"value\":\"Malformed interpolated string; did you forget to add a `}`?\"}"
    ],
-   "scopes": "29784bf1"
+   "scopes": "9fadf48f"
   },
   {
    "id": "plain-escape-run-37",
    "source": "store t = {\"a\", \"b\"}\nstore x = true\nscene start\n  choose\n    + Go [a {x \\/*\\/* c */ b] c\n      Body.\n      done\n  end\nend\nscene next\n  Next.\n  done\nend\n",
    "first": "",
    "choices": [
-    "Go a true"
+    "Go a true b"
    ],
    "runs": [
     {
@@ -30469,10 +30494,10 @@
    ],
    "rt": [],
    "diags": [
-    "1@4:12-4:28 {\"kind\":\"markdown\",\"value\":\"Malformed interpolated string; did you forget to add a `}`?\"}",
-    "1@4:15-4:16 {\"kind\":\"markdown\",\"value\":\"Expected the end of the expression, got '\\\\'\"}"
+    "1@4:12-4:16 {\"kind\":\"markdown\",\"value\":\"Malformed interpolated string; did you forget to add a `}`?\"}",
+    "1@4:16-5:0 {\"kind\":\"plaintext\",\"value\":\"Expected identifier when parsing expression, got <eof>\"}"
    ],
-   "scopes": "8f5fb22e"
+   "scopes": "cfc6d515"
   },
   {
    "id": "plain-escape-run-38",
@@ -30483,36 +30508,36 @@
    ],
    "runs": [
     {
-     "out": "Go b true\nBody.\n",
+     "out": "Go b true c\nBody.\n",
      "errs": []
     }
    ],
    "rt": [],
    "diags": [
-    "1@4:15-4:31 {\"kind\":\"markdown\",\"value\":\"Malformed interpolated string; did you forget to add a `}`?\"}",
-    "1@4:18-4:19 {\"kind\":\"markdown\",\"value\":\"Expected the end of the expression, got '\\\\'\"}"
+    "1@4:15-4:19 {\"kind\":\"markdown\",\"value\":\"Malformed interpolated string; did you forget to add a `}`?\"}",
+    "1@4:19-5:0 {\"kind\":\"plaintext\",\"value\":\"Expected identifier when parsing expression, got <eof>\"}"
    ],
-   "scopes": "fd7c9b1f"
+   "scopes": "87f866c0"
   },
   {
    "id": "plain-escape-run-39",
    "source": "store t = {\"a\", \"b\"}\nstore x = true\nscene start\n  choose\n    + Go *far {x \\/*\\/* c */ away* now\n      Body.\n      done\n  end\nend\nscene next\n  Next.\n  done\nend\n",
    "first": "",
    "choices": [
-    "Go *far true"
+    "Go *far true away* now"
    ],
    "runs": [
     {
-     "out": "Go *far true\nBody.\n",
+     "out": "Go *far true away* now\nBody.\n",
      "errs": []
     }
    ],
    "rt": [],
    "diags": [
-    "1@4:14-4:38 {\"kind\":\"markdown\",\"value\":\"Malformed interpolated string; did you forget to add a `}`?\"}",
-    "1@4:17-4:18 {\"kind\":\"markdown\",\"value\":\"Expected the end of the expression, got '\\\\'\"}"
+    "1@4:14-4:18 {\"kind\":\"markdown\",\"value\":\"Malformed interpolated string; did you forget to add a `}`?\"}",
+    "1@4:18-5:0 {\"kind\":\"plaintext\",\"value\":\"Expected identifier when parsing expression, got <eof>\"}"
    ],
-   "scopes": "fc37f733"
+   "scopes": "a7690322"
   },
   {
    "id": "plain-escape-run-40",
@@ -30523,7 +30548,7 @@
    ],
    "runs": [
     {
-     "out": "Go now\nBody.\n",
+     "out": "Go a /<b=1>/</b> c */ b\nBody.\n",
      "errs": []
     }
    ],
@@ -30553,20 +30578,20 @@
    "source": "store t = {\"a\", \"b\"}\nstore x = true\nscene start\n  choose\n    + Go {x \\/* > */ now\n      Body.\n      done\n  end\nend\nscene next\n  Next.\n  done\nend\n",
    "first": "",
    "choices": [
-    "Go true"
+    "Go true now"
    ],
    "runs": [
     {
-     "out": "Go true\nBody.\n",
+     "out": "Go true now\nBody.\n",
      "errs": []
     }
    ],
    "rt": [],
    "diags": [
-    "1@4:12-4:13 {\"kind\":\"markdown\",\"value\":\"Expected the end of the expression, got '\\\\'\"}",
-    "1@4:9-4:24 {\"kind\":\"markdown\",\"value\":\"Malformed interpolated string; did you forget to add a `}`?\"}"
+    "1@4:13-5:0 {\"kind\":\"plaintext\",\"value\":\"Expected identifier when parsing expression, got <eof>\"}",
+    "1@4:9-4:13 {\"kind\":\"markdown\",\"value\":\"Malformed interpolated string; did you forget to add a `}`?\"}"
    ],
-   "scopes": "3b745964"
+   "scopes": "e86f6147"
   },
   {
    "id": "plain-escape-run-43",
@@ -30583,17 +30608,17 @@
    ],
    "rt": [],
    "diags": [
-    "1@4:12-4:13 {\"kind\":\"markdown\",\"value\":\"Expected the end of the expression, got '\\\\'\"}",
-    "1@4:9-4:20 {\"kind\":\"markdown\",\"value\":\"Malformed interpolated string; did you forget to add a `}`?\"}"
+    "1@4:13-5:0 {\"kind\":\"plaintext\",\"value\":\"Expected identifier when parsing expression, got <eof>\"}",
+    "1@4:9-4:13 {\"kind\":\"markdown\",\"value\":\"Malformed interpolated string; did you forget to add a `}`?\"}"
    ],
-   "scopes": "09edcf3f"
+   "scopes": "ada29699"
   },
   {
    "id": "plain-escape-run-44",
    "source": "store t = {\"a\", \"b\"}\nstore x = true\nscene start\n  choose\n    + Go [a {x \\/* > */ b] c\n      Body.\n      done\n  end\nend\nscene next\n  Next.\n  done\nend\n",
    "first": "",
    "choices": [
-    "Go a true"
+    "Go a true b"
    ],
    "runs": [
     {
@@ -30603,10 +30628,10 @@
    ],
    "rt": [],
    "diags": [
-    "1@4:12-4:25 {\"kind\":\"markdown\",\"value\":\"Malformed interpolated string; did you forget to add a `}`?\"}",
-    "1@4:15-4:16 {\"kind\":\"markdown\",\"value\":\"Expected the end of the expression, got '\\\\'\"}"
+    "1@4:12-4:16 {\"kind\":\"markdown\",\"value\":\"Malformed interpolated string; did you forget to add a `}`?\"}",
+    "1@4:16-5:0 {\"kind\":\"plaintext\",\"value\":\"Expected identifier when parsing expression, got <eof>\"}"
    ],
-   "scopes": "b0793d62"
+   "scopes": "a5f1455b"
   },
   {
    "id": "plain-escape-run-45",
@@ -30617,36 +30642,36 @@
    ],
    "runs": [
     {
-     "out": "Go b true\nBody.\n",
+     "out": "Go b true c\nBody.\n",
      "errs": []
     }
    ],
    "rt": [],
    "diags": [
-    "1@4:15-4:28 {\"kind\":\"markdown\",\"value\":\"Malformed interpolated string; did you forget to add a `}`?\"}",
-    "1@4:18-4:19 {\"kind\":\"markdown\",\"value\":\"Expected the end of the expression, got '\\\\'\"}"
+    "1@4:15-4:19 {\"kind\":\"markdown\",\"value\":\"Malformed interpolated string; did you forget to add a `}`?\"}",
+    "1@4:19-5:0 {\"kind\":\"plaintext\",\"value\":\"Expected identifier when parsing expression, got <eof>\"}"
    ],
-   "scopes": "54d988ca"
+   "scopes": "7116b5c1"
   },
   {
    "id": "plain-escape-run-46",
    "source": "store t = {\"a\", \"b\"}\nstore x = true\nscene start\n  choose\n    + Go *far {x \\/* > */ away* now\n      Body.\n      done\n  end\nend\nscene next\n  Next.\n  done\nend\n",
    "first": "",
    "choices": [
-    "Go *far true"
+    "Go *far true away* now"
    ],
    "runs": [
     {
-     "out": "Go *far true\nBody.\n",
+     "out": "Go *far true away* now\nBody.\n",
      "errs": []
     }
    ],
    "rt": [],
    "diags": [
-    "1@4:14-4:35 {\"kind\":\"markdown\",\"value\":\"Malformed interpolated string; did you forget to add a `}`?\"}",
-    "1@4:17-4:18 {\"kind\":\"markdown\",\"value\":\"Expected the end of the expression, got '\\\\'\"}"
+    "1@4:14-4:18 {\"kind\":\"markdown\",\"value\":\"Malformed interpolated string; did you forget to add a `}`?\"}",
+    "1@4:18-5:0 {\"kind\":\"plaintext\",\"value\":\"Expected identifier when parsing expression, got <eof>\"}"
    ],
-   "scopes": "b2bda72b"
+   "scopes": "d31c26e0"
   },
   {
    "id": "plain-escape-run-47",
@@ -30657,7 +30682,7 @@
    ],
    "runs": [
     {
-     "out": "Go now\nBody.\n",
+     "out": "Go a /* > */ b\nBody.\n",
      "errs": []
     }
    ],
@@ -30687,47 +30712,47 @@
    "source": "store t = {\"a\", \"b\"}\nstore x = true\nscene start\n  choose\n    + Go {x \\/* )) */ now\n      Body.\n      done\n  end\nend\nscene next\n  Next.\n  done\nend\n",
    "first": "",
    "choices": [
-    "Go true)) */ now"
+    "Go true now"
    ],
    "runs": [
     {
-     "out": "Go true)) */ now\nBody.\n",
+     "out": "Go true now\nBody.\n",
      "errs": []
     }
    ],
    "rt": [],
    "diags": [
-    "1@4:12-4:13 {\"kind\":\"markdown\",\"value\":\"Expected the end of the expression, got '\\\\'\"}",
-    "1@4:9-4:16 {\"kind\":\"markdown\",\"value\":\"Malformed interpolated string; did you forget to add a `}`?\"}"
+    "1@4:13-5:0 {\"kind\":\"plaintext\",\"value\":\"Expected identifier when parsing expression, got <eof>\"}",
+    "1@4:9-4:13 {\"kind\":\"markdown\",\"value\":\"Malformed interpolated string; did you forget to add a `}`?\"}"
    ],
-   "scopes": "c866b1a2"
+   "scopes": "975440dd"
   },
   {
    "id": "plain-escape-run-50",
    "source": "store t = {\"a\", \"b\"}\nstore x = true\nscene start\n  choose\n    + Go {x \\/* )) */ -> next\n      Body.\n      done\n  end\nend\nscene next\n  Next.\n  done\nend\n",
    "first": "",
    "choices": [
-    "Go true)) */"
+    "Go true"
    ],
    "runs": [
     {
-     "out": "Go true)) */ Next.\n",
+     "out": "Go true Next.\n",
      "errs": []
     }
    ],
    "rt": [],
    "diags": [
-    "1@4:12-4:13 {\"kind\":\"markdown\",\"value\":\"Expected the end of the expression, got '\\\\'\"}",
-    "1@4:9-4:16 {\"kind\":\"markdown\",\"value\":\"Malformed interpolated string; did you forget to add a `}`?\"}"
+    "1@4:13-5:0 {\"kind\":\"plaintext\",\"value\":\"Expected identifier when parsing expression, got <eof>\"}",
+    "1@4:9-4:13 {\"kind\":\"markdown\",\"value\":\"Malformed interpolated string; did you forget to add a `}`?\"}"
    ],
-   "scopes": "0b62dbc0"
+   "scopes": "5d2fccab"
   },
   {
    "id": "plain-escape-run-51",
    "source": "store t = {\"a\", \"b\"}\nstore x = true\nscene start\n  choose\n    + Go [a {x \\/* )) */ b] c\n      Body.\n      done\n  end\nend\nscene next\n  Next.\n  done\nend\n",
    "first": "",
    "choices": [
-    "Go a true)) */ b"
+    "Go a true b"
    ],
    "runs": [
     {
@@ -30737,10 +30762,10 @@
    ],
    "rt": [],
    "diags": [
-    "1@4:12-4:19 {\"kind\":\"markdown\",\"value\":\"Malformed interpolated string; did you forget to add a `}`?\"}",
-    "1@4:15-4:16 {\"kind\":\"markdown\",\"value\":\"Expected the end of the expression, got '\\\\'\"}"
+    "1@4:12-4:16 {\"kind\":\"markdown\",\"value\":\"Malformed interpolated string; did you forget to add a `}`?\"}",
+    "1@4:16-5:0 {\"kind\":\"plaintext\",\"value\":\"Expected identifier when parsing expression, got <eof>\"}"
    ],
-   "scopes": "ab5e683e"
+   "scopes": "315fe0e1"
   },
   {
    "id": "plain-escape-run-52",
@@ -30751,16 +30776,16 @@
    ],
    "runs": [
     {
-     "out": "Go b true)) */ c\nBody.\n",
+     "out": "Go b true c\nBody.\n",
      "errs": []
     }
    ],
    "rt": [],
    "diags": [
-    "1@4:15-4:22 {\"kind\":\"markdown\",\"value\":\"Malformed interpolated string; did you forget to add a `}`?\"}",
-    "1@4:18-4:19 {\"kind\":\"markdown\",\"value\":\"Expected the end of the expression, got '\\\\'\"}"
+    "1@4:15-4:19 {\"kind\":\"markdown\",\"value\":\"Malformed interpolated string; did you forget to add a `}`?\"}",
+    "1@4:19-5:0 {\"kind\":\"plaintext\",\"value\":\"Expected identifier when parsing expression, got <eof>\"}"
    ],
-   "scopes": "feec182b"
+   "scopes": "a8f0dcb4"
   },
   {
    "id": "plain-escape-run-54",
@@ -30771,7 +30796,7 @@
    ],
    "runs": [
     {
-     "out": "Go now\nBody.\n",
+     "out": "Go a /* )) */ b\nBody.\n",
      "errs": []
     }
    ],

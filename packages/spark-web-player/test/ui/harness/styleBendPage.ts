@@ -155,6 +155,11 @@ holdStartingFrames();
 
 const ACTS = {
   click: () => click(),
+  "two clicks": () => {
+    click();
+    coordinator().onUpdate({ deltaMS: 0 });
+    click();
+  },
   pause: () => booted.ui.onPause(),
   "step back": () => void stepBack(),
   stop: () => letPageGo(booted),
@@ -363,16 +368,34 @@ async function missFramesAfter(state: string, box: string) {
   missed += missing;
 }
 
-async function watch(box: string, sized: string, ms: number): Promise<BendSample[][]> {
+const HELD_ONCE_MOVED = 10;
+
+let sampleHeldFor = 0;
+
+let heldSamples = 0;
+
+function holdSample(box: string, wideAtStart: number) {
+  if (sampleHeldFor === 0 || Math.abs(wideness(all(box)[0]!) - wideAtStart) < HELD_ONCE_MOVED) {
+    return;
+  }
+  const until = performance.now() + sampleHeldFor;
+  while (performance.now() < until);
+  sampleHeldFor = 0;
+  heldSamples += 1;
+}
+
+async function watch(box: string, sized: string, ms: number, atLeast = 0): Promise<BendSample[][]> {
+  const wideAtStart = sampleHeldFor > 0 ? wideness(all(box)[0]!) : 0;
   const start = performance.now();
   const seen: BendSample[][] = [];
   let previous = start;
-  while (performance.now() - start < ms) {
+  while (performance.now() - start < ms || seen.length < atLeast) {
     const now = performance.now();
     const state = missing > 0 ? stateOf(box) : "";
     await step(now - previous);
     await missFramesAfter(state, box);
     previous = now;
+    holdSample(box, wideAtStart);
     seen.push(samples(box, sized, performance.now() - start));
   }
   return seen;
@@ -452,7 +475,7 @@ async function preview(line: number) {
   await rest();
 }
 
-async function replay(before: number, line: number, box: string, sized: string, ms: number): Promise<BendSample[][]> {
+async function replay(before: number, line: number, box: string, sized: string, ms: number, atLeast = 0): Promise<BendSample[][]> {
   await preview(before);
   const { game, router } = booted;
   const checkpoint = game.save();
@@ -461,7 +484,7 @@ async function replay(before: number, line: number, box: string, sized: string, 
   game.load(checkpoint);
   await game.connect((message: unknown) => router.receive(structuredClone(message) as never));
   await game.preview(MAIN_URI, line, undefined, undefined, { playId: 1 });
-  return watch(box, sized, ms);
+  return watch(box, sized, ms, atLeast);
 }
 
 (window as unknown as { styleBendProbe: unknown }).styleBendProbe = {
@@ -489,6 +512,10 @@ async function replay(before: number, line: number, box: string, sized: string, 
     missing = frames;
   },
   missedFrames: () => missed,
+  makeSampleLate: (ms: number) => {
+    sampleHeldFor = ms;
+  },
+  lateSamples: () => heldSamples,
   whileHeld,
   heldAt: () => heldAt,
   resume: () => booted.ui.onUnpause(),

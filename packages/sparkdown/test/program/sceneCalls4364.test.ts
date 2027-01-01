@@ -107,7 +107,7 @@ describe("a call of a scene, a branch or a label (impower-internal#4364)", () =>
     const lines = ["scene start", "  label again", "  A.", "  & again()", "  -> again(1)", "end", ""];
     expect(errorsIn(compiled(lines)).sort()).toEqual([
       on(lines, "again()", "again", coded("flow-called-as-statement", { name: "again", kind: "label", divert: "-> again" })),
-      on(lines, "-> again(1)", "-> again(1)", "`again` is a label, which takes no arguments: go to it with `-> again`."),
+      on(lines, "-> again(1)", "-> again(1)", coded("label-with-arguments", { label: "again" })),
     ]);
   });
 
@@ -225,6 +225,6 @@ describe("a construct the program cannot build (impower-internal#4364)", () => {
 
   it("reports a count with no target once in a choose block", () => {
     const errors = errorsIn(compiled(inStart("choose", "  if count.visits() > 0 then", "    * A", "      B.", "  end", "end")));
-    expect(errors).toEqual([expect.stringContaining("`count.visits` takes the scene, branch or label to check")]);
+    expect(errors).toEqual([expect.stringContaining(coded("missing-count-target", { call: "count.visits" }))]);
   });
 });

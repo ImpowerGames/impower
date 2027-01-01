@@ -13,7 +13,7 @@ const compiled = async (text: string) => (await compileTyped(compilerOf({ [MAIN]
 
 const swatchesIn = async (text: string) => swatches(await compiled(text), text);
 
-const style = (...body: string[]) => lines("define style.mine {", ...body, "}") + SCENE;
+const style = (...body: string[]) => lines("define style.box {", ...body, "}") + SCENE;
 
 test.each([
   ["the top level", style("text_color = color.black"), ["1: color.black"]],

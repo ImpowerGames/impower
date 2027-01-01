@@ -27,7 +27,7 @@ const PICTURES: PictureFile[] = [
   { name: "toby", data: drawing(`<rect width="100" height="100" fill="#3050a0"/>`) },
 ];
 
-const TALL = `(@speaker(toby)) { height = "300px" }`;
+const TALL = `(@speaker(toby)) { (>> frame) { height = "300px" } }`;
 
 const STORY = (bends: string, sizes: string, words = "<speed=0>Where to?") => `define character.iris {
   name = "IRIS"
@@ -37,7 +37,7 @@ define character.toby {
   name = "TOBY"
 }
 
-define config.ui {
+override config.ui {
   layouts_initial = { "stage" }
 }
 
@@ -59,15 +59,14 @@ replace layout dialogue {
   content #clear { text }
 }
 
-define style.actor {
-  position = "absolute"
-  top = 0
-  left = 0
-  width = "100px"
-  height = "100px"
-}
-
 override style.stage {
+  (>> actor) {
+    position = "absolute"
+    top = 0
+    left = 0
+    width = "100px"
+    height = "100px"
+  }
   (>> portrait) {
     position = "absolute"
     inset = 0
@@ -84,17 +83,15 @@ override style.textbox {
   display = "flex"
   flex_direction = "column"
   justify_content = "flex-end"
-}
-
-define style.frame {
-  position = "relative"
-  width = "300px"
-  height = "100px"
-  color = "rgb(0, 0, 0)"
-  transition = "layout 0.3s linear, letter-spacing 0.3s linear"
-  (@speaker(toby)) { color = "rgb(0, 0, 200)" }
-  letter_spacing = "0px"
-  (@speaker(toby)) { letter_spacing = "6px" }
+  (>> frame) {
+    position = "relative"
+    width = "300px"
+    height = "100px"
+    color = "rgb(0, 0, 0)"
+    transition = "layout 0.3s linear, letter-spacing 0.3s linear"
+    letter_spacing = "0px"
+  }
+  (@speaker(toby)) { (>> frame) { color = "rgb(0, 0, 200)", letter_spacing = "6px" } }
   ${sizes}
 }
 
@@ -133,24 +130,25 @@ end
 const SWAPPED = (sizes: string, pictures: string, plate = "", between = "", look = "") => {
   const story = STORY("0.3", sizes);
   const defined = story.slice(0, story.indexOf("define morph.box_shape")).replace("  cast {", "  guest {\n    image\n    plate { image }\n  }\n  cast {");
-  return `${defined}define style.guest {
-  position = "absolute"
-  left = 0
-  top = 0
-  width = "100px"
-  height = "100px"
-  background_color = "#ffffff"
-  opacity = 1
-  ${look}
-}
-
-define style.plate {
-  position = "absolute"
-  left = 0
-  top = 0
-  width = "100px"
-  height = "100px"
-  image = "plate:shape.full"
+  return `${defined}override style.stage {
+  (>> guest) {
+    position = "absolute"
+    left = 0
+    top = 0
+    width = "100px"
+    height = "100px"
+    background_color = "#ffffff"
+    opacity = 1
+    ${look}
+  }
+  (>> plate) {
+    position = "absolute"
+    left = 0
+    top = 0
+    width = "100px"
+    height = "100px"
+    image = "plate:shape.full"
+  }
   ${plate}
 }
 
@@ -219,7 +217,7 @@ afterAll(async () => {
   rmSync(outDir, { recursive: true, force: true });
 }, 60_000);
 
-type Act = "click" | "pause" | "step back" | "stop";
+type Act = "click" | "two clicks" | "pause" | "step back" | "stop";
 
 interface Probe {
   boot(source: string, css: string, pictures: PictureFile[]): Promise<void>;
@@ -357,9 +355,9 @@ describe("in Chromium, a line that still stands at its first step (I-4950)", () 
     });
   }, 60_000);
 
-  test("gives way to the next line", async () => {
+  test("gives way to the next line at the second click", async () => {
     await held(
-      "click",
+      "two clicks",
       (frames) => {
         expect(frames.at(-1), told(frames)).toMatchObject({ ...IRIS, words: 14 });
       },
@@ -437,7 +435,7 @@ describe("in Chromium, on screen, a picture changed in one frame inside a fade c
       test.each([
         ["and swaps the picture", "[[hide guest with gone]] [[show plate plate:shape.small]]", "", SMALL, false],
         ["and hides the picture", "[[hide guest with gone]] [[hide plate]]", "", 0, false],
-        ["and its style swaps the picture", "[[hide guest with gone]]", `(@speaker(toby)) { image = "plate:shape.small" }`, SMALL, false],
+        ["and its style swaps the picture", "[[hide guest with gone]]", `(@speaker(toby)) { (>> plate) { image = "plate:shape.small" } }`, SMALL, false],
         ["and swaps the picture 8 ms later", "[[hide guest with gone]] [[show plate plate:shape.small after 0.008s]]", "", SMALL, false],
         ["and hides the picture 8 ms later", "[[hide guest with gone]] [[hide plate after 0.008s]]", "", 0, false],
         ["and swaps the picture, with one click a frame after it first shows", "[[hide guest with gone]] [[show plate plate:shape.small]]", "", SMALL, true],
@@ -491,8 +489,8 @@ describe("in Chromium, on screen, a fade from the line before changes with a pic
 });
 
 const FADING_LOOK = `transition = "opacity 0.3s linear"
-  (@initial) { opacity = 0 }
-  (@hide) { opacity = 0, transition_duration = "600ms" }`;
+    (@initial) { opacity = 0 }
+    (@hide) { opacity = 0, transition_duration = "600ms" }`;
 
 describe("in Chromium, on screen, an element still fading away that a line that resizes its box fades back in 8 ms later turns round in the line's first frame (I-4950, I-4960)", () => {
   test.each([

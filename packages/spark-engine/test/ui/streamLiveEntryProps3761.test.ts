@@ -28,10 +28,12 @@ define character.SAM {
   name = "SAM"
 }
 
-define style.bubble {
-  transition_property = "opacity, layout"
-  transition_duration = "0.3s"
-  (@initial) { opacity = 0 }
+define style.phone {
+  (>> bubble) {
+    transition_property = "opacity, layout"
+    transition_duration = "0.3s"
+    (@initial) { opacity = 0 }
+  }
 }
 `;
 

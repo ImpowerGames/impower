@@ -25,22 +25,22 @@ describe("a bare rule key in a nested define body reports the field hint (#3573)
   test.each([
     [
       "alone in a nested rule body",
-      'define style.panel {\n  (@pressed) {\n    @hovered { color = "red" }\n  }\n}\n',
+      'define style.box {\n  (@pressed) {\n    @hovered { color = "red" }\n  }\n}\n',
       [`2:4-2:30 ${HINT}`],
     ],
     [
       "after a field in a nested rule body",
-      'define style.panel {\n  (@pressed) {\n    color = "blue"\n    @hovered { color = "red" }\n  }\n}\n',
+      'define style.box {\n  (@pressed) {\n    color = "blue"\n    @hovered { color = "red" }\n  }\n}\n',
       [`3:4-3:30 ${HINT}`],
     ],
     [
       "with its fields on the following lines",
-      'define style.panel {\n  (@pressed) {\n    @hovered {\n      color = "red"\n    }\n  }\n}\n',
+      'define style.box {\n  (@pressed) {\n    @hovered {\n      color = "red"\n    }\n  }\n}\n',
       [`2:4-4:5 ${HINT}`],
     ],
     [
       "at the top of the define body",
-      'define style.panel {\n  color = "blue"\n  @hovered { color = "red" }\n}\n',
+      'define style.box {\n  color = "blue"\n  @hovered { color = "red" }\n}\n',
       [`2:2-2:28 ${HINT}`],
     ],
   ])("%s", (_label, text, expected) => {
@@ -48,7 +48,7 @@ describe("a bare rule key in a nested define body reports the field hint (#3573)
   });
 
   test("a parenthesised nested rule key has no errors", () => {
-    expect(errors('define style.panel {\n  (@pressed) {\n    (@hovered) { color = "red" }\n  }\n}\n')).toEqual([]);
+    expect(errors('define style.box {\n  (@pressed) {\n    (@hovered) { color = "red" }\n  }\n}\n')).toEqual([]);
   });
 
   test("an attributed function value in a nested body is not read as a rule key", () => {

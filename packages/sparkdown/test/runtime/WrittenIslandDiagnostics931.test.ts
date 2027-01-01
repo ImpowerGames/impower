@@ -4,7 +4,7 @@ import { parseOfficialTree } from "../compiler/officialAstTestUtils";
 import { parseSource } from "../compiler/grammarSnapshot";
 import { compareEnginesFull, treeScopeStackAt } from "../compiler/scopeEquality";
 import { makeRuntimeStoryFromSource } from "./runtimeRecordingHarness";
-import { reportText } from "../reportText";
+import { coded, reportText } from "../reportText";
 
 const syntaxErrorCode = "SyntaxError";
 const message = reportText;
@@ -83,7 +83,7 @@ describe("written island syntax diagnostics own authored tokens", () => {
 
   test("return after a marked semicolon remains a misplaced function return", () => {
     const source = "scene start\n& local n = 1; return 5\nThe village waits.\nend\n";
-    expect(publishedErrors(source).map(message).join("\n")).toContain("function body");
+    expect(publishedErrors(source).map(message)).toContain(coded("return-in-scene", { name: "start" }));
   });
 
   test.each(["file", "scene", "branch"])("missing method name owns %s EOF before prose and another mark", scope => {

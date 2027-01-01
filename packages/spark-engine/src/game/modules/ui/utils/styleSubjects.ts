@@ -66,55 +66,53 @@ export const targetIndex = (target: string): number | undefined => {
   return Number.isInteger(index) ? index : undefined;
 };
 
-const unconditionalStyleImageNames = (
-  layouts: UIState["layout"],
-  subjects: readonly StyleImageSubject[],
-  holders: readonly ImageHolderEntry[],
-): Set<string> => {
-  const names = new Set<string>();
-  const always = subjects.filter(({ conditions }) => conditions.always);
-  const roots = new Set([...ALWAYS_OPEN_LAYOUTS, ...(layouts ?? []).flatMap(({ path }) => path)].map((name) => `layouts:${name}`));
-  for (const entry of holders) {
-    if (
-      entry.holds &&
-      !entry.branch &&
-      roots.has(entry.root) &&
-      (entry.inline === "shows" ||
-        (entry.inline === undefined && always.some(({ subject }) => matchesStyleSubject(subject, entry, IMAGE_HOLDER_TREE))))
-    ) {
-      for (let at: ImageHolderEntry | undefined = entry; at; at = at.parent) {
-        const tag = at.words[0];
-        if (tag) {
-          names.add(tag);
-        }
-      }
-    }
-  }
-  return names;
-};
+const withParents = (entry: ImageHolderEntry): ImageHolderEntry[] => [
+  entry,
+  ...(entry.parent ? withParents(entry.parent) : []),
+];
+
+const elementNames = (entries: readonly ImageHolderEntry[]): string[] =>
+  entries.flatMap(withParents).flatMap(({ words: [tag], kind }) => [tag, kind].filter((name) => name !== undefined));
+
+const showsStylePicture = (entry: ImageHolderEntry, always: readonly StyleImageSubject[]): boolean =>
+  entry.holds &&
+  (entry.inline === "shows" ||
+    (entry.inline === undefined && always.some(({ subject }) => matchesStyleSubject(subject, entry, IMAGE_HOLDER_TREE))));
+
+const showsWrittenContent = (entry: ImageHolderEntry, filled: ReadonlySet<string>): boolean =>
+  entry.written &&
+  withParents(entry).every(({ waits, words, kind }) => !waits || [...words, kind].some((name) => name && filled.has(name)));
 
 export const savedShowingNames = (
   state: UIState,
   subjects: readonly StyleImageSubject[],
   holders: readonly ImageHolderEntry[],
 ): Set<string> => {
-  const names = new Set<string>(ALWAYS_OPEN_LAYOUTS);
-  for (const { path } of state.layout ?? []) {
-    for (const name of path) {
-      names.add(name);
-    }
-  }
+  const layouts = [...ALWAYS_OPEN_LAYOUTS, ...(state.layout ?? []).flatMap(({ path }) => path)];
+  const names = new Set<string>(layouts);
+  const filled = new Set<string>();
   for (const [target, written] of Object.entries(state.text ?? {})) {
     if (written?.some((text) => text.text)) {
       names.add(targetElementName(target));
+      filled.add(targetElementName(target));
     }
   }
   for (const [target, events] of Object.entries(state.image ?? {})) {
     if (pictureShown(events)) {
       names.add(targetElementName(target));
     }
+    if (events?.some((event) => event.assets?.length)) {
+      filled.add(targetElementName(target));
+    }
   }
-  for (const name of unconditionalStyleImageNames(state.layout, subjects, holders)) {
+  const roots = new Set(layouts.map((name) => `layouts:${name}`));
+  const mounted = holders.filter((entry) => !entry.branch && roots.has(entry.root));
+  const always = subjects.filter(({ conditions }) => conditions.always);
+  for (const name of elementNames(mounted.filter((entry) => showsStylePicture(entry, always)))) {
+    names.add(name);
+    filled.add(name);
+  }
+  for (const name of elementNames(mounted.filter((entry) => showsWrittenContent(entry, filled)))) {
     names.add(name);
   }
   return names;

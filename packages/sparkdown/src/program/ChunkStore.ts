@@ -10,6 +10,7 @@ import {
 } from "../compiler/lower/memo/statementShape";
 import type { DebugMetadata } from "../compiler/diagnostics/DebugMetadata";
 import { Choice } from "../inkjs/compiler/Parser/ParsedHierarchy/Choice";
+import { ChoiceStartValue } from "../inkjs/compiler/Parser/ParsedHierarchy/ChoiceStartValue";
 import { Divert } from "../inkjs/compiler/Parser/ParsedHierarchy/Divert/Divert";
 import { DivertTarget } from "../inkjs/compiler/Parser/ParsedHierarchy/Divert/DivertTarget";
 import { Gather } from "../inkjs/compiler/Parser/ParsedHierarchy/Gather/Gather";
@@ -132,6 +133,7 @@ export interface BodySource {
   firstLine: number;
   span: number;
   headLines: number;
+  withinLine?: boolean;
   headFingerprint?: () => string;
   fn?: ParsedObject;
   partFingerprint?: () => string;
@@ -1572,6 +1574,7 @@ export class ChunkStore {
         headLines: body.headLines,
         firstLine: body.firstLine,
         span: body.span,
+        withinLine: body.withinLine,
         fn: body.fn ? functionInput(body.fn, plan!.symbols[k]!) : undefined,
       };
     });
@@ -3691,8 +3694,8 @@ const choiceFingerprint = (
   }
   const text = (list: ParsedObject): string =>
     list.content
-      .map((obj) =>
-        obj instanceof Text ? obj.text : obj instanceof PartObject ? `Run:${JSON.stringify(obj.part)}` : obj.typeName,
+      .map((obj): string =>
+        obj instanceof ChoiceStartValue ? text(obj) : obj instanceof Text ? obj.text : obj instanceof PartObject ? `Run:${JSON.stringify(obj.part)}` : obj.typeName,
       )
       .join("");
   return `choice|${text(choice.startContent)}[${text(choice.choiceOnlyContent)}]`;

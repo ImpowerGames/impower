@@ -121,6 +121,7 @@ const PROJECT_ORIGINS_BEFORE_TYPES = [
   "redefinitions",
   "name-uses",
   "unique-names",
+  "part-styles",
   "morph-clauses",
   "using-lines",
   "clear-animations",
@@ -235,6 +236,7 @@ export interface Reported {
   readonly message: MarkupContent;
   readonly values: BlankValues;
   readonly note?: string;
+  readonly plain?: true;
 }
 
 export type UnconvertedText = string | MarkupContent;
@@ -341,7 +343,8 @@ export type LuauSyntaxDiagnostic = {
   start: Position;
   end: Position;
   ofString?: true;
-} & Worded<{ message: PlainText }>;
+  report: Reported;
+};
 
 export type PassWorkUnit =
   | "statements"
