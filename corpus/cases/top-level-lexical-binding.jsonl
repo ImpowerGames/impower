@@ -116,7 +116,7 @@
 {"case":"reads-a-local-of-the-choose-block-s-preamble-from-a-choice-s-body","marks":{"area":"top-level-lexical-binding","layer":"story","recordedFrom":{"file":"packages/sparkdown/test/luau-conformance/TopLevelLexicalBinding.test.ts","test":"a closure written in the root frame > reads a local of the choose block's preamble from a choice's body"}}}
 {"file":"main.sd","text":"scene start\n  choose\n    local x = 3\n    + Go\n      local f = function() return x end\n      Got {tostring(f())} {x}.\n  end\nend\n"}
 {"step":{"op":"createVm"},"expected":{"op":"createVm","ok":true,"diagnostics":[]}}
-{"step":{"op":"standing"},"expected":{"op":"standing","status":"ready","untouched":true,"at":"main.sd:2:3","previous":null,"restsAfter":null,"callDepth":1}}
+{"step":{"op":"standing"},"expected":{"op":"standing","status":"ready","untouched":true,"at":"main.sd:3:5","previous":null,"restsAfter":null,"callDepth":1}}
 {"step":{"op":"run"},"expected":{"op":"run","stop":{"kind":"choices","site":"main.sd:2:3","caption":null,"choices":[{"index":0,"address":"main.sd:4:5","parts":[{"kind":"text","text":"Go"}],"tags":[]}]},"standing":{"status":"choosing","untouched":false,"at":null,"previous":"main.sd:2:3","restsAfter":null,"callDepth":1},"diagnostics":[],"conditions":[],"draws":0,"ambientReads":0}}
 {"step":{"op":"choose","index":0},"expected":{"op":"choose","ok":true}}
 {"step":{"op":"run"},"expected":{"op":"run","stop":{"kind":"beat","beat":{"parts":[{"kind":"text","text":"Go\n"}],"tags":[],"display":[{"text":[{"kind":"text","text":"Go"}]}]}},"standing":{"status":"ready","untouched":false,"at":"main.sd:4:5","previous":"main.sd:4:5","restsAfter":null,"callDepth":1},"diagnostics":[],"conditions":[],"draws":0,"ambientReads":0}}

@@ -1591,6 +1591,36 @@ describe("the debugger on the program engine", () => {
   });
 
   it.each([
+    ["while", "    while total < 1 do"],
+    ["numeric for", "    for i = 1, 2 do"],
+    ["generic for", "    for _, i in ipairs({1, 2}) do"],
+  ])("stops at a breakpoint on the header of a %s loop standing in a choose below an option", (_kind, header) => {
+    const h = debugGame(
+      [
+        "store total = 0",
+        "scene start",
+        "  choose",
+        "    + [Boat.]",
+        "      You sail.",
+        header,
+        "      & total += 1",
+        "      + [Horse {total}.]",
+        "        You ride.",
+        "    end",
+        "  end",
+        "end",
+        "",
+      ].join("\n"),
+    );
+    const set = h.game.setBreakpoints([{ file: MAIN, line: 5 }]);
+    expect(set[0]?.location?.range.start.line).toBe(5);
+    h.game.start();
+    h.continueToBreakpoint();
+    expect(h.of("game/hitBreakpoint").length).toBeGreaterThan(0);
+    expect(h.stoppedAt()).toBe(5);
+  });
+
+  it.each([
     ["numeric", "  for i = 1, 2 do"],
     ["generic", "  for _, i in ipairs({1, 2}) do"],
   ])("steps over a %s for loop's header once per pass", (_kind, header) => {
