@@ -203,6 +203,7 @@ export type StyleTable = { [name: string]: any };
 export interface StyleOrigins {
   builtin: StyleTable;
   authored: StyleTable;
+  kinds?: StyleTable;
 }
 
 export interface SparkProgram {

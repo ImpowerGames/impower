@@ -30,7 +30,7 @@ export function shownOrigins(origins: StyleOrigins, program: Declarations): Styl
   if (builtin === origins.builtin && authored === origins.authored) return origins;
   const known = keptOrigins.get(origins);
   if (known?.builtin === builtin && known.authored === authored) return known;
-  const shown = { builtin, authored };
+  const shown = { ...origins, builtin, authored };
   keptOrigins.set(origins, shown);
   return shown;
 }

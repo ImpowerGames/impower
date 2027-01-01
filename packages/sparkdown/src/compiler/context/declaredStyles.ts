@@ -2,11 +2,12 @@ import { own } from "../../morph/own";
 import { setStructField } from "../../program/StructDefinition";
 import type { Define } from "../../vm";
 import { KIND_DEFAULTS } from "../syntax/amendSyntax";
+import { withoutOverriddenVariants } from "../syntax/inheritDefaults";
 import { mergedBlock } from "../types/mergedBlock";
 import type { SparkProgram, StyleOrigins, StyleTable } from "../types/programTypes";
 import { convertDefine, convertLevels, deepMerge } from "./buildContextFromStory";
-import { blockIn, isRule, without, withoutSpellingsOf, type Struct } from "./styleFields";
-import { builtinBeneath } from "./styleOrigins";
+import { blockIn, isRule, plainFields, without, withoutSpellingsOf, type Struct } from "./styleFields";
+import { builtinBeneath, kindValuesFor } from "./styleOrigins";
 
 export interface DeclaredStyle {
   readonly own: Struct;
@@ -19,8 +20,6 @@ export type DeclaredStyles = Readonly<Record<string, DeclaredStyle>>;
 type CompiledStyles = Required<Pick<SparkProgram, "styles" | "styleOrigins">>;
 
 const STYLE = "style";
-
-const plainFields = (fields: Struct): Struct => Object.fromEntries(Object.entries(fields).filter(([key]) => !key.startsWith("$")));
 
 export const compiledStylesOf = ({
   styles = {},
@@ -59,11 +58,12 @@ function withoutReplacedBlocks(compiledKind: Struct, kind: Struct, declared: Pic
   return left;
 }
 
-function laidOver(lower: Struct, upper: Struct): Struct {
-  const beneath = Object.entries(withoutSpellingsOf(lower, upper)).filter(([key]) => !Object.hasOwn(upper, key));
+function laidOver(lower: Struct, upper: Struct, ofKind = false): Struct {
+  const kept = ofKind ? withoutOverriddenVariants(lower, upper) : lower;
+  const beneath = Object.entries(withoutSpellingsOf(kept, upper)).filter(([key]) => !Object.hasOwn(upper, key));
   const above = Object.entries(upper).map(([key, field]): [string, unknown] => {
-    const [block, under] = [blockIn(upper, key), blockIn(lower, key)];
-    return [key, block && under ? mergedBlock(under, block, () => laidOver(under, block)) : field];
+    const [block, under] = [blockIn(upper, key), blockIn(kept, key)];
+    return [key, block && under ? mergedBlock(under, block, () => laidOver(under, block, ofKind)) : field];
   });
   const laid = [...beneath, ...above];
   const fields: Struct = {};
@@ -73,34 +73,57 @@ function laidOver(lower: Struct, upper: Struct): Struct {
   return fields;
 }
 
-const layered = ({ kind, parents, own: given }: DeclaredStyle, written: Struct): Struct => laidOver(laidOver(kind, parents), laidOver(written, given));
+const overKind = (kind: Struct, fields: Struct): Struct => laidOver(kind, fields, true);
 
-const withDeclared = (compiled: StyleTable, declared: DeclaredStyles, layer: (name: string, style: DeclaredStyle) => Struct): StyleTable => {
-  const styles: StyleTable = { ...compiled };
-  for (const [name, style] of Object.entries(declared)) setStructField(styles, name, layer(name, style));
-  return styles;
-};
+const layered = ({ kind, parents, own: given }: DeclaredStyle, written: Struct): Struct =>
+  overKind(kind, laidOver(parents, laidOver(written, given)));
 
-export function mergedStyles({ styles, styleOrigins: { builtin, authored } }: CompiledStyles, declared: DeclaredStyles): StyleTable {
-  const compiledKind = plainFields(blockIn(styles, KIND_DEFAULTS) ?? {});
-  const kind = own(declared, KIND_DEFAULTS)?.own ?? {};
-  return withDeclared(styles, declared, (name, style) => {
-    const fields = blockIn(styles, name) ?? {};
-    if (name === KIND_DEFAULTS) return layered(style, fields);
-    const written = deepMerge(blockIn(builtin, name) ?? {}, blockIn(authored, name) ?? {});
-    const given = { own: deepMerge(style.parents, style.own), kind: style.kind };
-    return layered({ ...style, kind: deepMerge(withoutReplacedBlocks(compiledKind, kind, given), style.kind) }, without(fields, without(compiledKind, written)));
-  });
+const UNDECLARED: DeclaredStyle = { own: {}, parents: {}, kind: {} };
+
+const heldKindOf = (declared: DeclaredStyles): Struct => plainFields(own(declared, KIND_DEFAULTS)?.own ?? {});
+
+function kindBeneath(fixed: Struct, declared: DeclaredStyles, name: string): Struct {
+  const held = heldKindOf(declared);
+  const style = own(declared, name);
+  if (!style) return deepMerge(fixed, held);
+  const given = { own: deepMerge(style.parents, style.own), kind: style.kind };
+  return deepMerge(withoutReplacedBlocks(fixed, held, given), style.kind);
 }
 
-export function shownStyleOrigins({ styles, styleOrigins: compiled }: CompiledStyles, declared: DeclaredStyles | undefined): StyleOrigins {
-  if (!declared) return compiled;
-  const authored = withDeclared(compiled.authored, declared, (name, style) => {
-    return layered({ ...style, kind: without(style.kind, blockIn(compiled.builtin, name) ?? {}, true) }, blockIn(compiled.authored, name) ?? {});
-  });
-  const names = new Set([...Object.keys(styles), ...Object.keys(declared)]);
+const namesOver = (styles: StyleTable, declared: DeclaredStyles, everyStyle: boolean): string[] =>
+  [...new Set([...(everyStyle ? Object.keys(styles) : []), ...Object.keys(declared)])].filter((name) => name !== KIND_DEFAULTS);
+
+export function mergedStyles({ styles, styleOrigins: { builtin, authored, kinds } }: CompiledStyles, declared: DeclaredStyles): StyleTable {
+  const merged: StyleTable = { ...styles };
+  const kind = own(declared, KIND_DEFAULTS);
+  if (kind) setStructField(merged, KIND_DEFAULTS, layered(kind, blockIn(styles, KIND_DEFAULTS) ?? {}));
+  for (const name of namesOver(styles, declared, kind !== undefined)) {
+    const fixed = kindValuesFor(kinds, name);
+    const written = deepMerge(blockIn(builtin, name) ?? {}, blockIn(authored, name) ?? {});
+    const style = { ...(own(declared, name) ?? UNDECLARED), kind: kindBeneath(fixed, declared, name) };
+    setStructField(merged, name, layered(style, without(blockIn(styles, name) ?? {}, without(fixed, written))));
+  }
+  return merged;
+}
+
+export function shownStyleOrigins({ styles, styleOrigins: compiled }: CompiledStyles, declared: DeclaredStyles = {}): StyleOrigins {
+  const everyStyle = compiled.kinds !== undefined || Object.hasOwn(declared, KIND_DEFAULTS);
+  const names = namesOver(styles, declared, everyStyle);
+  if (names.length === 0) return compiled;
+  const builtin: StyleTable = { ...compiled.builtin };
+  const authored: StyleTable = { ...compiled.authored };
+  for (const name of names) {
+    const style = own(declared, name);
+    const kind = kindBeneath(kindValuesFor(compiled.kinds, name), declared, name);
+    const builtinFields = blockIn(compiled.builtin, name);
+    if (builtinFields && Object.keys(kind).length > 0) setStructField(builtin, name, overKind(kind, builtinFields));
+    if (style || !builtinFields) {
+      setStructField(authored, name, layered({ ...(style ?? UNDECLARED), kind: builtinFields ? {} : kind }, blockIn(compiled.authored, name) ?? {}));
+    }
+  }
+  const order = namesOver(styles, declared, true);
   return {
-    builtin: builtinBeneath(compiled.builtin, authored),
-    authored: Object.fromEntries([...names].filter((name) => Object.hasOwn(authored, name)).map((name) => [name, authored[name]])),
+    builtin: builtinBeneath(builtin, authored),
+    authored: Object.fromEntries(order.filter((name) => Object.hasOwn(authored, name)).map((name) => [name, authored[name]])),
   };
 }

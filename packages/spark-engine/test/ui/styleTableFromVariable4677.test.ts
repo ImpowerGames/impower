@@ -124,16 +124,21 @@ describe("a style's own value is shown over the kind's, fixed or from the story"
     ["a condition", ["@hovered"], (body) => `(@hovered) { ${body} }`],
     ["a child block", ["> text"], (body) => `(> text) { ${body} }`],
   ];
-  const kinds: [string, string][] = [
-    ["fixed", "opacity = 1, color = 'blue', border = '2px'"],
-    ["from the story", "opacity = full, color = cold, border = wide"],
+  const [FIXED, READ_FROM_STORY] = ["opacity = 1, color = 'blue', border = '2px'", "opacity = full, color = cold, border = wide"];
+  const kinds: [string, string, string][] = [
+    ["fixed", "define", FIXED],
+    ["from the story", "define", READ_FROM_STORY],
+    ["fixed in an `override`", "override", FIXED],
+    ["from the story in an `override`", "override", READ_FROM_STORY],
   ];
   const owns: [string, string, string][] = [
     ["fixed", "opacity = 0.5", "color = tint"],
     ["from the story", "opacity = half", "color = 'red'"],
   ];
   const cases = places.flatMap(([place, path, inPlace]) =>
-    kinds.flatMap(([kind, ofKind]) => owns.map(([own, first, second]) => [place, own, kind, path, inPlace(ofKind), inPlace(`${first}, ${second}`)] as const)),
+    kinds.flatMap(([kind, keyword, ofKind]) =>
+      owns.map(([own, first, second]) => [place, own, kind, path, `${keyword} style { ${inPlace(ofKind)} }`, inPlace(`${first}, ${second}`)] as const),
+    ),
   );
 
   test.each(cases)("%s: %s in the style, %s in the kind", async (_place, _own, _kind, path, ofKind, ofStyle) => {
@@ -143,7 +148,7 @@ describe("a style's own value is shown over the kind's, fixed or from the story"
       "store full = 1",
       "store cold = 'blue'",
       "store wide = '2px'",
-      `define style { ${ofKind} }`,
+      ofKind,
       `define style.box { ${ofStyle} }`,
     );
     for (const read of [style.looked, style.drawn]) {
@@ -152,37 +157,39 @@ describe("a style's own value is shown over the kind's, fixed or from the story"
     }
   });
 
-  test("the kind's block for a state stays after the style's plain properties, and its plain properties stay before the style's blocks", async () => {
+  const KEYWORDS = ["define", "override"];
+
+  test.each(KEYWORDS)("the kind's block for a state, in a `%s`, stays after the style's plain properties, and its plain properties stay before the style's blocks", async (keyword) => {
     const style = await gameWith(
       "store size = '40px'",
-      "define style { (@screen_size(sm)) { text_size = '10px' }, gap = '2px' }",
+      `${keyword} style { (@screen_size(sm)) { text_size = '10px' }, gap = '2px' }`,
       "define style.box { text_size = size, (@screen_size(md)) { gap = size } }",
     );
     const keys = Object.keys(fieldsOf(style.drawn()));
     expect(keys).toEqual(["gap", "text_size", "@screen_size(sm)", "@screen_size(md)"]);
   });
 
-  test("the style's own blocks stay last when its constants and its values from the story are mixed", async () => {
+  test.each(KEYWORDS)("the style's own blocks stay last when its constants and its values from the story are mixed, over the kind's in a `%s`", async (keyword) => {
     const screens = await gameWith(
       "store size = '40px'",
-      "define style { (@screen_size(sm)) { text_size = '10px' }, gap = '2px' }",
+      `${keyword} style { (@screen_size(sm)) { text_size = '10px' }, gap = '2px' }`,
       "define style.box { text_size = size, (@screen_size(md)) { gap = '8px' } }",
     );
     expect(Object.keys(fieldsOf(screens.drawn()))).toEqual(["gap", "text_size", "@screen_size(sm)", "@screen_size(md)"]);
-    const states = await gameWith(TINT, "define style { (@hovered) { color = 'blue' } }", "define style.box { border_color = tint, (@focused) { color = 'green' } }");
+    const states = await gameWith(TINT, `${keyword} style { (@hovered) { color = 'blue' } }`, "define style.box { border_color = tint, (@focused) { color = 'green' } }");
     expect(Object.keys(fieldsOf(states.drawn()))).toEqual(["border_color", "@hovered", "@focused"]);
     const nested = await gameWith(
       TINT,
-      "define style { (@hovered) { (@focused) { color = 'blue' } } }",
+      `${keyword} style { (@hovered) { (@focused) { color = 'blue' } } }`,
       "define style.box { (@hovered) { border_color = tint, (@pressed) { color = 'green' } } }",
     );
     expect(Object.keys(nested.drawn()["@hovered"])).toEqual(["border_color", "@focused", "@pressed"]);
   });
 
-  test("a property that the kind and the style spell in two ways is drawn once, with the style's value", async () => {
+  test.each(KEYWORDS)("a property that the kind, in a `%s`, and the style spell in two ways is drawn once, with the style's value", async (keyword) => {
     const style = await gameWith(
       TINT,
-      "define style { ['background-color'] = 'seagreen', ['--edge'] = 'blue', (@hovered) { ['background-color'] = 'navy' } }",
+      `${keyword} style { ['background-color'] = 'seagreen', ['--edge'] = 'blue', (@hovered) { ['background-color'] = 'navy' } }`,
       "define style.box { background_color = 'purple', __edge = 'red', (@hovered) { background_color = tint } }",
     );
     for (const read of [style.looked, style.drawn]) {
@@ -190,15 +197,20 @@ describe("a style's own value is shown over the kind's, fixed or from the story"
     }
   });
 
-  test.each(["text_weight", "['text-weight']"])("the kind's %s does not cover the value that a built-in style sets itself", async (weight) => {
-    const style = await gameWith(TINT, `define style { ${weight} = 700, opacity = 0.5 }`, "override style.button { text_color = tint }");
-    expect(style.looked("button")).toMatchObject({ text_weight: "400", opacity: 0.5, text_color: "red" });
-    expect(fieldsOf(style.drawn("button"))).toEqual({ opacity: 0.5, text_color: "red" });
-    expect(style.drawnBuiltin("button")["text_weight"]).toBe("400");
+  const opacity = (keyword: string) => (keyword === "define" ? 0.5 : "0.5");
+
+  const inEachKeyword = (...properties: string[]) => properties.flatMap((property) => KEYWORDS.map((keyword) => [property, keyword] as const));
+
+  test.each(inEachKeyword("text_weight", "['text-weight']"))("the kind's %s, in a `%s`, does not cover the value that a built-in style sets itself", async (weight, keyword) => {
+    const style = await gameWith(TINT, `${keyword} style { ${weight} = 700, opacity = 0.5 }`, "override style.button { text_color = tint }");
+    expect(style.looked("button")).toMatchObject({ text_weight: "400", opacity: opacity(keyword), text_color: "red" });
+    expect(fieldsOf(style.drawn("button"))).toEqual({ text_color: "red" });
+    expect(style.drawnBuiltin("button")).toMatchObject({ text_weight: "400", opacity: opacity(keyword) });
+    expect(style.drawnBuiltin("button")).not.toHaveProperty("text-weight");
   });
 
-  test.each(["pointer_events", "['pointer-events']"])("the kind's %s in a state block leaves no empty block over a built-in style's", async (events) => {
-    const style = await gameWith(TINT, `define style { (@disabled) { ${events} = "auto" } }`, "override style.button { text_color = tint }");
+  test.each(inEachKeyword("pointer_events", "['pointer-events']"))("the kind's %s in a state block of a `%s` leaves no empty block over a built-in style's", async (events, keyword) => {
+    const style = await gameWith(TINT, `${keyword} style { (@disabled) { ${events} = "auto" } }`, "override style.button { text_color = tint }");
     expect(fieldsOf(style.drawn("button"))).toEqual({ text_color: "red" });
     expect(style.sent("button")).not.toHaveProperty(["@disabled"]);
     expect(style.drawnBuiltin("button")["@disabled"]).toMatchObject({ pointer_events: "none" });
@@ -222,6 +234,7 @@ describe("a style written `as` another takes the values that the other reads fro
 
   test.each<[string, string[]]>([
     ["fixed", ["define style { color = 'blue', border = '2px' }"]],
+    ["fixed in an `override`", ["override style { color = 'blue', border = '2px' }"]],
     ["from the story", ["store cold = 'blue'", "store wide = '2px'", "override style { color = cold, border = wide }"]],
   ])("with the kind's values beneath, %s", async (_name, kind) => {
     const style = await gameWith(...PARENT, ...kind, "define style.box as base { }");
