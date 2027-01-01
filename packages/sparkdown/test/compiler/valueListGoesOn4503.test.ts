@@ -265,6 +265,31 @@ describe("a value ends only where Luau's call ends (I-5008)", () => {
 
   test("and a `(` after a value that no call made begins the next statement", () => {
     expectExtents(["local a = 's' (g)()", "local a = 's' --[[c]] (g)()", "local a = {} (g)()", "local a = b and 's' (g)()", "local a = 1 .. 's' (g)()", "local p, a = 's', 't' (g)()"]);
+    expectExtents(["if", "while"].flatMap((word) => ["'s'", "{}"].map((value) => `${word} ${value} ${word === "if" ? "then" : "do"} g(1) end`)));
+  });
+
+  test("and a comment that spans lines after such a value is read as on any other value", () => {
+    const kinds = (text: string) => {
+      const names: string[] = [];
+      parseSource(inFunction(text)).iterate({ enter: ({ name }) => void (/CallableValueTrailing|callableValueTrailing/.test(name) && !/_/.test(name) && names.push(name)) });
+      return names;
+    };
+    for (const value of ["'s'", "{}"]) {
+      for (const before of ["local a = b and", "local a = not", "x ="]) expect(kinds(`${before} ${value} --[[c\n]] (g)()`), before).toEqual(["LuauUncallableValueTrailingBlockComment"]);
+      expect(kinds(`local a = g ${value} --[[c\n]] (2)`)).toEqual(["LuauCallableValueTrailingBlockComment"]);
+    }
+  });
+
+  test("and a declared name before a comment and a `(` is still the declaration's target", () => {
+    const targets = (text: string) => {
+      const found: string[] = [];
+      const source = inFunction(text);
+      parseSource(source).iterate({ enter: (node) => void (node.name === "LuauVariableAssignment" && found.push(source.slice(node.from, node.to).split(/[ =]/)[0]!)) });
+      return found;
+    };
+    expect(targets("local a = 1 local d --[[c]] (g)()")).toEqual(["a", "d"]);
+    expect(targets("local a --[[x = 1]] (g)()")).toEqual(["a"]);
+    expect(targets("local a, d = 1, g --[[c]] (2)")).toEqual(["a", "d"]);
   });
 
   test("with Luau's values", (context) => {
