@@ -143,14 +143,15 @@ text.source.sparkdown [0..178]
  ├─ meta.function.luau [161..173]
  │   └─ meta.function.body.luau [161..173]
  │       └─ meta.embedded.block.luau [161..173]
- │           ├─ punctuation.whitespace.optional.sd [161..163]: "  "
- │           ├─ storage.type.luau [163..167]: "type"
+ │           ├─ meta.function.luau [161..167]
+ │           │   ├─ punctuation.whitespace.extra.sd [161..163]: "  "
+ │           │   └─ variable.other.readwrite.luau [163..167]: "type"
  │           ├─ punctuation.whitespace.optional.sd [167..168]: " "
- │           ├─ entity.name.type.luau [168..169]: "V"
+ │           ├─ variable.other.readwrite.luau [168..169]: "V"
  │           ├─ punctuation.whitespace.optional.sd [169..170]: " "
  │           ├─ keyword.operator.assignment.luau [170..171]: "="
  │           ├─ punctuation.whitespace.optional.sd [171..172]: " "
- │           └─ entity.name.type.luau [172..173]: "U"
+ │           └─ variable.other.readwrite.luau [172..173]: "U"
  ├─ Newline [173..174]: "\n"
  ├─ meta.function.luau [174..177]
  │   └─ meta.embedded.block.luau [174..177]
