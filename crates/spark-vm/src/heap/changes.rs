@@ -8,7 +8,8 @@ use alloc::collections::BTreeSet;
 use alloc::vec::Vec;
 use core::mem;
 
-use super::{CellId, Heap, TableId};
+use super::{CellId, Closure, Heap, TableId, Userdata};
+use crate::value::Value;
 
 /// Whether a listener wants what is written kept for it.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -54,6 +55,8 @@ pub(super) struct Noted {
     dirty: bool,
     written: bool,
     changed: bool,
+    /// Whether the table is one that a constant holds.
+    constant: bool,
     maker: Maker,
 }
 
@@ -69,6 +72,10 @@ pub(super) struct Changes {
     tracks_changes: bool,
     /// Whether anything was made or written since the dirty list was last taken.
     written: bool,
+    /// The tables that the constants led to when [`Heap::watch_constants`] was last called.
+    constants: Vec<TableId>,
+    /// Whether one of those was written since.
+    constant_written: bool,
     /// Who makes and writes tables now.
     maker: Maker,
     /// The last call of a library function that was told from the others.
@@ -108,6 +115,7 @@ impl Changes {
     /// Notes that a line was joined in the table it is shown from, which the changed set does not hear of.
     pub(super) fn line_wrote_table(&mut self, table: TableId, noted: &mut Noted) {
         self.touched_table(table, noted);
+        self.constant_written |= noted.constant;
         if self.tracks_writes && !mem::replace(&mut noted.written, true) {
             self.written_tables.push(table);
         }
@@ -209,6 +217,51 @@ impl Heap {
             unmark(noted, |noted| noted.dirty = false)
         });
         dirty
+    }
+
+    /// Notes every table that `held`, what the constants of a program hold, leads to, in the place of those noted before, so that [`Heap::is_constant_written`] tells whether the story wrote one since. A definition that a field holds is no part of the table that has the field, so its own tables are not among them, and neither is what a block of a definition reads from. A function that captured variables counts as written from the start, since it can write them without a table's hearing of it, and so does an iterator, whose steps change what it holds.
+    pub(crate) fn watch_constants(&mut self, held: Vec<Value>) {
+        for table in mem::take(&mut self.changes.constants) {
+            if let Some(slot) = self.tables.get_mut(table.0) {
+                slot.noted.constant = false;
+            }
+        }
+        self.changes.constant_written = false;
+        let mut left = held;
+        while let Some(value) = left.pop() {
+            if let Value::Closure(closure) = value {
+                let captures = self.closure(closure).map(Closure::captures);
+                self.changes.constant_written |= captures.is_some_and(|held| !held.is_empty());
+            }
+            if let Value::Userdata(userdata) = value {
+                let metatable = self.userdata(userdata).and_then(Userdata::metatable);
+                left.extend(metatable.map(Value::Table));
+            }
+            self.changes.constant_written |= matches!(value, Value::Iterator(_));
+            let Value::Table(table) = value else {
+                continue;
+            };
+            let Some(slot) = self.tables.get_mut(table.0) else {
+                continue;
+            };
+            if mem::replace(&mut slot.noted.constant, true) {
+                continue;
+            }
+            self.changes.constants.push(table);
+            if let Some(held) = self.table(table) {
+                let entries = held.entries();
+                let own =
+                    entries.filter(|(key, value)| !self.holds_definition(table, *value, *key));
+                left.extend(own.flat_map(|(key, value)| [key, value]));
+                let metatable = held.metatable().filter(|_| !self.is_block(table));
+                left.extend(metatable.map(Value::Table));
+            }
+        }
+    }
+
+    /// Whether the story wrote a table that a constant holds since the constants' tables were noted.
+    pub(crate) const fn is_constant_written(&self) -> bool {
+        self.changes.constant_written
     }
 
     /// Whether no table and no cell was made or written since the dirty list was last taken, by a snapshot or by going back to one.
@@ -354,8 +407,8 @@ mod tests {
     use alloc::vec::Vec;
 
     use super::{Dirty, Tracking, Written};
-    use crate::heap::{Heap, Table, TableId};
-    use crate::value::Value;
+    use crate::heap::{Closure, Heap, Table, TableId};
+    use crate::value::{SymbolRef, Value};
 
     fn write(heap: &mut Heap, table: TableId) {
         let mut table = heap.table_mut(table).unwrap();
@@ -567,5 +620,46 @@ mod tests {
 
         assert_eq!(heap.changes.dirty_tables, [kept]);
         assert!(heap.changes.dirty_cells.is_empty());
+    }
+
+    #[test]
+    fn a_write_to_a_table_that_a_constant_leads_to_is_known_and_one_to_any_other_is_not() {
+        let mut heap = Heap::new();
+        let inner = heap.new_table(Table::new());
+        let mut outer = Table::new();
+        outer.set(Value::Bool(true), Value::Table(inner)).unwrap();
+        let outer = heap.new_table(outer);
+        let other = heap.new_table(Table::new());
+        heap.watch_constants(Vec::from([Value::Table(outer), Value::Number(1.0)]));
+
+        write(&mut heap, other);
+        assert!(!heap.is_constant_written());
+        write(&mut heap, inner);
+        assert!(heap.is_constant_written());
+
+        heap.watch_constants(Vec::from([Value::Table(other)]));
+        write(&mut heap, inner);
+        assert!(!heap.is_constant_written());
+    }
+
+    #[test]
+    fn a_constant_can_be_changed_through_its_keys_and_by_a_function_that_captured_variables() {
+        let mut heap = Heap::new();
+        let cell = heap.new_cell(Value::Nil);
+        let symbol = SymbolRef::new(1, 0);
+        let plain = heap.new_closure(Closure::new(symbol, 0, Vec::new()));
+        let capturing = heap.new_closure(Closure::new(symbol, 0, Vec::from([cell])));
+
+        let key = heap.new_table(Table::new());
+        let mut keyed = Table::new();
+        keyed.set(Value::Table(key), Value::Bool(true)).unwrap();
+        let keyed = heap.new_table(keyed);
+        heap.watch_constants(Vec::from([Value::Table(keyed)]));
+        write(&mut heap, key);
+        assert!(heap.is_constant_written());
+        heap.watch_constants(Vec::from([Value::Closure(plain)]));
+        assert!(!heap.is_constant_written());
+        heap.watch_constants(Vec::from([Value::Closure(capturing)]));
+        assert!(heap.is_constant_written());
     }
 }

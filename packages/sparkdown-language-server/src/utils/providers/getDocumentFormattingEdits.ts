@@ -174,14 +174,17 @@ const SIBLING_CLAUSES: Partial<Record<SparkdownNodeName, SparkdownNodeName[]>> =
   LuauSparkdownChooseBlock: ["LuauSparkdownChooseThenClause"],
 };
 
-const CHOICE_SCOPE_TERMINATORS = nodeNameSet([
-  "Scene",
-  "Branch",
+const FLOW_BLOCKS = nodeNameSet(["Scene", "Branch"]);
+
+const DECLARATIONS = nodeNameSet([
   "LuauFunctionDefinition",
   "LuauFunctionTypeDeclaration",
   "LuauDefine",
   "FrontMatter",
 ]);
+
+const endsChoiceScope = (node: SyntaxNode): boolean =>
+  FLOW_BLOCKS.has(node.name) || (DECLARATIONS.has(node.name) && isStatement(node) && flowBlockHolding(node) === null);
 
 function isUnderLabel(choice: SyntaxNode, lineStart: number): boolean {
   const label = optionLabelLine(choice);
@@ -201,12 +204,12 @@ function countChoiceBodies(
   let count = 0;
   for (const node of stack) {
     if (!node || !node.node) continue;
-    if (CHOICE_SCOPE_TERMINATORS.has(node.name)) break;
+    if (endsChoiceScope(node.node)) break;
     if (node.name === "Choice" && isUnderLabel(node.node, lineStart)) count += 1;
 
     let sibling = nodeBefore(node.node);
     while (sibling) {
-      if (CHOICE_SCOPE_TERMINATORS.has(sibling.name)) break;
+      if (endsChoiceScope(sibling)) break;
       if (sibling.name === "Choice") {
         if (node.from < bodyEndOf(sibling)) count += 1;
         break;

@@ -9,7 +9,7 @@ use spark_program::Address;
 use spark_vm::refs::{FunctionId, TableRefId};
 use spark_vm::{RunResult, SnapshotId, Stop};
 
-use crate::case::Case;
+use crate::case::Positions;
 use crate::track::ChangedSets;
 
 /// Every name that the records of a case gave so far.
@@ -36,9 +36,9 @@ pub(crate) struct DecisionPlaces(BTreeMap<String, Option<Address>>);
 
 impl DecisionPlaces {
     /// Notes that a record wrote the position of `address` for a decision.
-    pub(crate) fn note(&mut self, address: Option<Address>, case: &Case) {
+    pub(crate) fn note(&mut self, address: Option<Address>, positions: &Positions) {
         let position = match address {
-            Some(address) => case.position(address),
+            Some(address) => positions.of(address),
             None => Some(BEFORE_ANYTHING),
         };
         if let Some(position) = position {
@@ -47,17 +47,17 @@ impl DecisionPlaces {
     }
 
     /// Notes each decision that the record of a run writes.
-    pub(crate) fn note_run(&mut self, run: &RunResult, case: &Case) {
+    pub(crate) fn note_run(&mut self, run: &RunResult, positions: &Positions) {
         match &run.stop {
             Stop::Choices { menu } | Stop::Chose { menu, .. } => {
-                self.note(menu.site, case);
+                self.note(menu.site, positions);
                 for choice in &menu.choices {
-                    self.note(Some(choice.address), case);
+                    self.note(Some(choice.address), positions);
                 }
             }
             Stop::Decision { site, raised, .. } => {
                 for address in [site].into_iter().chain(raised) {
-                    self.note(Some(*address), case);
+                    self.note(Some(*address), positions);
                 }
             }
             Stop::Beat { .. }
@@ -67,8 +67,13 @@ impl DecisionPlaces {
             | Stop::Left { .. } => {}
         }
         for condition in &run.conditions {
-            self.note(Some(condition.site), case);
+            self.note(Some(condition.site), positions);
         }
+    }
+
+    /// Forgets every position, as an update of the program does, which gives its addresses anew.
+    pub(crate) fn forget(&mut self) {
+        self.0.clear();
     }
 
     /// The address that `position` stands for in a verdict, or nothing where no record wrote it for a decision.

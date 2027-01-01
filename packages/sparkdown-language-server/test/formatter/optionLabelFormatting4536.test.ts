@@ -58,4 +58,26 @@ describe("Format Document on an option's `label` line (impower-internal#4536)", 
     const source = lines("scene start", "  choose", "    * label sore", "    * Other", "    * label last", "  end", "end");
     expect(formatSource(source)).toBe(source);
   });
+
+  test("keeps a declaration in a named option at the level of the option's lines", () => {
+    const source = lines(
+      "scene start",
+      "  choose",
+      "    * label sore",
+      "      Go",
+      "      define d {",
+      "        a = 1",
+      "      }",
+      "      After.",
+      "    * label lock",
+      "      local function f()",
+      "        return 7",
+      "      end",
+      "      After.",
+      "  end",
+      "end",
+    );
+    expect(formatSource(source)).toBe(source);
+    expect(formatSource(source.replace(/^ +/gm, ""))).toBe(source);
+  });
 });
