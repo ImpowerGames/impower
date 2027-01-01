@@ -370,31 +370,20 @@ sparkdown [0..731]
  │   │   │   │       │   └─ ActionLineEnd_begin_c1 213
  │   │   │   │       │       └─ OptionalWhitespace 213
  │   │   │   │       ├─ ActionLineEnd_content [213..228]
- │   │   │   │       │   ├─ TextChunk [213..218]
+ │   │   │   │       │   ├─ TextChunk [213..217]
  │   │   │   │       │   │   ├─ TextChunk_begin 213
- │   │   │   │       │   │   ├─ TextChunk_content [213..218]
+ │   │   │   │       │   │   ├─ TextChunk_content [213..217]
  │   │   │   │       │   │   │   ├─ Word [213..215]: "Go"
  │   │   │   │       │   │   │   ├─ Space [215..216]: " "
- │   │   │   │       │   │   │   ├─ Punctuation [216..217]: "*"
- │   │   │   │       │   │   │   └─ Punctuation [217..218]: "/"
- │   │   │   │       │   │   └─ TextChunk_end 218
- │   │   │   │       │   ├─ SparkdownBlockComment [218..223]
- │   │   │   │       │   │   ├─ SparkdownBlockComment_begin [218..220]
- │   │   │   │       │   │   │   ├─ SparkdownBlockComment_begin_c1 218
- │   │   │   │       │   │   │   │   └─ OptionalWhitespace 218
- │   │   │   │       │   │   │   └─ SparkdownBlockComment_begin_c2 [218..220]
- │   │   │   │       │   │   │       └─ BlockCommentOpen [218..220]: "/*"
- │   │   │   │       │   │   ├─ SparkdownBlockComment_content [220..221]
- │   │   │   │       │   │   │   └─ SparkdownBlockCommentContent [220..221]: "n"
- │   │   │   │       │   │   └─ SparkdownBlockComment_end [221..223]
- │   │   │   │       │   │       └─ SparkdownBlockComment_end_c1 [221..223]
- │   │   │   │       │   │           └─ BlockCommentClose [221..223]: "*/"
- │   │   │   │       │   └─ TextChunk [223..228]
- │   │   │   │       │       ├─ TextChunk_begin 223
- │   │   │   │       │       ├─ TextChunk_content [223..228]
- │   │   │   │       │       │   ├─ Space [223..224]: " "
- │   │   │   │       │       │   └─ Word [224..228]: "home"
- │   │   │   │       │       └─ TextChunk_end 228
+ │   │   │   │       │   │   │   └─ Punctuation [216..217]: "*"
+ │   │   │   │       │   │   └─ TextChunk_end 217
+ │   │   │   │       │   └─ SparkdownInlineComment [217..228]
+ │   │   │   │       │       ├─ SparkdownInlineComment_c1 217
+ │   │   │   │       │       │   └─ OptionalWhitespace 217
+ │   │   │   │       │       ├─ SparkdownInlineComment_c2 [217..219]
+ │   │   │   │       │       │   └─ LineCommentMark [217..219]: "//"
+ │   │   │   │       │       └─ SparkdownInlineComment_c3 [219..228]
+ │   │   │   │       │           └─ LineCommentText [219..228]: "*n*/ home"
  │   │   │   │       └─ ActionLineEnd_end 228
  │   │   │   └─ ImplicitAction_end 228
  │   │   ├─ Newline [228..229]: "\n"

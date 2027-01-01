@@ -29,7 +29,7 @@ function uriOf(script: Script) {
 }
 
 export function conformanceScript(label: string, fileText: string): Script {
-  return { label, text: `function run()\n${toSparkdown(fileText, "divisions").text}\nend\n`, offset: 1 };
+  return { label, text: `function run()\n${toSparkdown(fileText).text}\nend\n`, offset: 1 };
 }
 
 function quietly<T>(fn: () => T): T {

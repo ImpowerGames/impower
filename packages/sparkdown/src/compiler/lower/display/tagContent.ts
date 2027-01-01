@@ -54,6 +54,11 @@ export function lowerTagContent(
         segs.push({ kind: "expr", expr });
       }
       cursor = child.to;
+    } else if (isUnwrittenInTag(child)) {
+      if (child.from > cursor) {
+        segs.push({ kind: "text", raw: ctx.read(cursor, child.from) });
+      }
+      cursor = pastUnwritten(child);
     }
     child = child.nextSibling;
   }
@@ -79,6 +84,25 @@ export function lowerTagContent(
     }
   }
   return out;
+}
+
+function isUnwrittenInTag(node: SyntaxNode): boolean {
+  return node.name === "SparkdownBlockComment" || node.name === "TagEscape";
+}
+
+function pastUnwritten(node: SyntaxNode): number {
+  return node.name === "TagEscape" ? node.from + 1 : node.to;
+}
+
+export function plainTagText(tagContent: SyntaxNode, ctx: LowerContext): string {
+  let text = "";
+  let cursor = tagContent.from;
+  for (let child = firstContentChild(tagContent, `${tagContent.name}_content`); child; child = child.nextSibling) {
+    if (!isUnwrittenInTag(child)) continue;
+    text += ctx.read(cursor, child.from);
+    cursor = pastUnwritten(child);
+  }
+  return (text + ctx.read(cursor, tagContent.to)).trim();
 }
 
 function trimBoundaryWhitespace(

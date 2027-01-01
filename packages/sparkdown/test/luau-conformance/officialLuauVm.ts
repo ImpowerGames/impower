@@ -96,7 +96,7 @@ export async function loadOfficialLuauVm(): Promise<LuauVm> {
   };
   return (source, options = {}) => {
     const bytes =
-      typeof source === "string" ? Buffer.from(toLuau(source, "divisions").text, "utf8") : source;
+      typeof source === "string" ? Buffer.from(toLuau(source).text, "utf8") : source;
     const pointer = module._malloc(Math.max(bytes.length, 1));
     module.HEAPU8.set(bytes, pointer);
     let code: number;

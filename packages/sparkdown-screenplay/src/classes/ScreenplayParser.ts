@@ -37,6 +37,8 @@ const SAME_LINE_TEXT_SEPARATORS = new Set([
   "SparkdownBlockCommentOnLine",
 ]);
 
+const CODE_COMMENTS = new Set(["LuauBlockComment", "LuauLineComment", "LuauDocLineComment"]);
+
 const TEXT_UNPRINTED = new Set(["Glue", "SparkdownBlockComment", "Divert"]);
 
 const CHOICE_UNPRINTED = new Set(["SparkdownBlockComment", "SparkdownInlineComment", "Divert", "Tags", "Tag"]);
@@ -153,6 +155,8 @@ const withoutLastNewline = (runs: readonly PrintedPart[]): PrintedPart[] => {
   return out;
 };
 
+const isCodeComment = (child: SyntaxNode) => CODE_COMMENTS.has(child.name);
+
 const isTextUnprinted = (child: SyntaxNode) =>
   TEXT_UNPRINTED.has(child.name) || isControlledTextDirective(child);
 
@@ -237,6 +241,11 @@ export const screenplayTokens = (tree: Tree, script: string, positions = false):
     const readLine = (node: SyntaxNode, source?: number[]): Reading => {
       if (source && node.to > node.from) source.push(node.from, node.to);
       return { text: read(node.from, node.to), ...readStyled(node, read, undefined, undefined, positions) };
+    };
+
+    const readTitleLine = (node: SyntaxNode, source: number[]): Reading => {
+      if (node.to > node.from) source.push(node.from, node.to);
+      return { text: readSkipping(node, read, isCodeComment), ...readStyled(node, read, isCodeComment, undefined, positions) };
     };
 
     const textBefore = (node: SyntaxNode) => {
@@ -441,7 +450,7 @@ export const screenplayTokens = (tree: Tree, script: string, positions = false):
           frontMatterSource = [];
         }
         if (name === "FrontMatterString") {
-          frontMatterValue = join(frontMatterValue, readLine(nodeRef.node, frontMatterSource));
+          frontMatterValue = join(frontMatterValue, readTitleLine(nodeRef.node, frontMatterSource));
         }
 
         if (name === "Scene") {

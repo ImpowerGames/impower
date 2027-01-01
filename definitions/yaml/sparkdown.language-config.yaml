@@ -82,21 +82,21 @@ onEnterRules:
     action:
       indent: "indent"
 
-  - beforeText: ^\s*(?:[^:"]|["](?:[^"\\]|\\.)*["])+:\s*(?:\/\*(?:[^*]|\*(?!\/))*\*\/\s*)*(?:\/\/(?:\s.*)?)?$
+  - beforeText: ^\s*(?:[^:"]|["](?:[^"\\]|\\.)*["])+:\s*(?:\/\*(?:[^*]|\*(?!\/))*\*\/\s*)*(?:\/\/.*)?$
     action:
       indent: "indent"
 
 indentationRules:
-  increaseIndentPattern: ^(?:\s*(?:if|elseif)\b.*\bthen|\s*(?:for|while)\b.*\bdo|\s*(?:else|do|repeat)|\s*(?:scene|branch)(?:\s+(?!(?:and|break|do|else|elseif|end|false|for|function|if|in|local|nil|not|or|repeat|return|then|true|until|while)(?![0-9A-Za-z_-]))[^\x00-\x40\x5B-\x5E\x60\x7B-\x7F][^\x00-\x2C\x2E\x2F\x3A-\x40\x5B-\x5E\x60\x7B-\x7F]*(?:\s*\([^()]*\))?)?|{{STORY_CODE_TOKEN}}*(?:{{NAMED_FUNCTION_HEADER}}|{{ANONYMOUS_FUNCTION_HEADER}})(?:(?!\bend\b){{STORY_CODE_TOKEN}})*|{{STORY_CODE_TOKEN}}*(?:\{|(?<!\()\(|(?<!\[)\[))\s*(?:(?:--|//).*)?$
+  increaseIndentPattern: ^(?:\s*(?:if|elseif)\b.*\bthen|\s*(?:for|while)\b.*\bdo|\s*(?:else|do|repeat)|\s*(?:scene|branch)(?:\s+(?!(?:and|break|do|else|elseif|end|false|for|function|if|in|local|nil|not|or|repeat|return|then|true|until|while)(?![0-9A-Za-z_-]))[^\x00-\x40\x5B-\x5E\x60\x7B-\x7F][^\x00-\x2C\x2E\x2F\x3A-\x40\x5B-\x5E\x60\x7B-\x7F]*(?:\s*\([^()]*\))?)?|{{CODE_TOKEN}}*(?:{{NAMED_FUNCTION_HEADER}}|{{ANONYMOUS_FUNCTION_HEADER}})(?:(?!\bend\b){{CODE_TOKEN}})*|{{CODE_TOKEN}}*(?:\{|(?<!\()\(|(?<!\[)\[))\s*{{COMMENT_TO_LINE_END}}$
 
   decreaseIndentPattern: '^\s*((\b(elseif|else|end|until)\b)|\}|\)(?!\))|\](?!\]))'
 
-  indentNextLinePattern: ^{{LUAU_CODE_TOKEN}}*(?<![=<>!~])=\s*(--.*)?$
+  indentNextLinePattern: ^{{CODE_TOKEN}}*(?<![=<>!~])=\s*{{COMMENT_TO_LINE_END}}$
 
   unIndentedLinePattern: '^#\!'
 
 folding:
   offSide: false
   markers:
-    start: '^\s*--\s*#?region\b'
-    end: '^\s*--\s*#?endregion\b'
+    start: '^\s*(?:--|//)\s*#?region\b'
+    end: '^\s*(?:--|//)\s*#?endregion\b'

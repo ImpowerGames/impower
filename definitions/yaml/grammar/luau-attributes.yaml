@@ -85,17 +85,23 @@ variables:
   SPARKLE_LINE_COMMENT: '{{LUAU_LINE_COMMENT_START}}[^\n]*$'
 
   SPARKLE_LUAU_COMMENT:
-    - '{{LUAU_COMMENT_START}}{{SPARKLE_LONG_BRACKET}}'
+    - '{{LUAU_DASH_COMMENT_START}}{{SPARKLE_LONG_BRACKET}}'
+    - '{{BLOCK_COMMENT_CLOSED}}'
     - '{{SPARKLE_LINE_COMMENT}}'
 
+  # lookaround: LuauComment reads a `//` and a `/*`. The slash stands inside one match, so no rule order or parent end can stop the match before either.
+  SPARKLE_LONE_SLASH: '[/](?![/*])'
+
   SPARKLE_BACKTICK_CODE:
-    - '[^{}`"''\n\[-]'
+    - '[^{}`"''\n\[/-]'
     - '{{SPARKLE_LONE_HYPHEN}}'
+    - '{{SPARKLE_LONE_SLASH}}'
+    - '{{BLOCK_COMMENT_CLOSED}}'
     - '{{LUAU_INDEXER_START}}'
     - '"{{LUAU_DOUBLE_QUOTED_CHARACTER}}*"'
     - '{{STRUCT_BLOCK_SQUOTED}}'
     - '`{{LUAU_BACKTICKED_CHARACTER}}*`'
-    - '{{LUAU_COMMENT_START}}?\[{{LUAU_BLOCK_COMMENT_LEVEL_0_REST}}'
+    - '{{LUAU_DASH_COMMENT_START}}?\[{{LUAU_BLOCK_COMMENT_LEVEL_0_REST}}'
 
   SPARKLE_BACKTICK_INTERPOLATION_PART:
     - '{{SPARKLE_BACKTICK_CODE}}'
@@ -116,10 +122,12 @@ variables:
     - '"{{LUAU_DOUBLE_QUOTED_CHARACTER}}*"'
     - '{{STRUCT_BLOCK_SQUOTED}}'
     - '`{{SPARKLE_BACKTICKED_PART}}*`'
-    - '{{LUAU_COMMENT_START}}?{{SPARKLE_CLOSED_LONG_BRACKET}}'
+    - '{{LUAU_DASH_COMMENT_START}}?{{SPARKLE_CLOSED_LONG_BRACKET}}'
+    - '{{BLOCK_COMMENT_CLOSED}}'
     - '{{SPARKLE_LINE_COMMENT}}'
-    - '[^{}"''`\n\[-]'
+    - '[^{}"''`\n\[/-]'
     - '{{SPARKLE_LONE_HYPHEN}}'
+    - '{{SPARKLE_LONE_SLASH}}'
     - '{{LUAU_INDEXER_START}}'
 
   SPARKLE_LINE_HANDLER_PART:
@@ -135,7 +143,6 @@ variables:
     - '{{SPARKLE_LINE_HANDLER}}'
 
   SPARKLE_FLAT_TOKEN:
-    - '[}]{{WS}}*//[^\n]*$'
     - '[{}]'
     - '{{SPARKLE_OPEN_CODE_TOKEN}}'
 
@@ -152,13 +159,15 @@ variables:
     - '{{SPARKLE_LONE_SQUOTE_RUN}}'
     - '{{SPARKLE_BACKTICKED}}'
     - '{{SPARKLE_LONG_BRACKET}}'
-    - '[^(){}"''`\s\[]'
+    - '[^(){}"''`\s\[/]'
+    - '{{SPARKLE_LONE_SLASH}}'
     - '[\[]'
 
   SPARKLE_PROP_WORD_TOKEN:
     - '{{SPARKLE_BACKTICKED}}'
     - '{{SPARKLE_LONG_BRACKET}}'
-    - '[^\s;{}"(,`\[]'
+    - '[^\s;{}"(,`\[/]'
+    - '{{SPARKLE_LONE_SLASH}}'
     - '[\[]'
 
   SPARKLE_COLOR_FUNCTION:
@@ -169,7 +178,9 @@ variables:
     - '#[0-9a-fA-F]{3,}'
     - '{{SPARKLE_COLOR_FUNCTION}}a?[(][^\s;"{}]*[)]'
 
-  SPARKLE_ATTR_NAME_CHARACTER: '[^\s=;{}"''(),]'
+  SPARKLE_ATTR_NAME_CHARACTER:
+    - '[^\s=;{}"''(),/]'
+    - '{{SPARKLE_LONE_SLASH}}'
 
   SPARKLE_ATTR_NAME: '{{SPARKLE_ATTR_NAME_CHARACTER}}*'
 
@@ -197,13 +208,16 @@ variables:
   SPARKLE_ENTRY_END:
     - $
     - '[;}]'
+    - '{{LINE_COMMENT_MARK}}'
+    - '{{SPARKDOWN_BLOCK_COMMENT_START}}'
     - '{{SPARKLE_ENTRY_COMMA}}'
 
   # lookaround: the element's end and LuauSparkleElementParts read the whitespace and what follows a `=` without a value; the attribute is part of one match, so it can only look for them.
   SPARKLE_ATTR_NO_VALUE: (?={{WS}}*{{SPARKLE_ENTRY_END}})
 
   SPARKLE_VALUE_GOES_ON:
-    - '[^\s;{}",]'
+    - '[^\s;{}",/]'
+    - '{{SPARKLE_LONE_SLASH}}'
     - '{{SPARKLE_INNER_COMMA}}'
 
   # lookaround: LuauSparklePropParenAttribute and LuauSparkleEventParenAttribute read a value that holds a `(`. They come after the head, whose match could otherwise end inside such a value, so the head's value must refuse one that goes on.
@@ -227,7 +241,8 @@ variables:
   SPARKLE_UNQUOTED_VALUE_PART:
     - '{{SPARKLE_BACKTICKED}}'
     - '{{SPARKLE_LONG_BRACKET}}'
-    - '[^\s;{}"(,`\[]'
+    - '[^\s;{}"(,`\[/]'
+    - '{{SPARKLE_LONE_SLASH}}'
     - '{{LUAU_INDEXER_START}}'
     - '{{SPARKLE_INNER_COMMA}}'
 
@@ -236,10 +251,12 @@ variables:
 
   SPARKLE_EVENT_UNQUOTED_VALUE_PART:
     - '{{SPARKLE_BACKTICKED}}'
-    - '{{LUAU_COMMENT_START}}?{{SPARKLE_LONG_BRACKET}}'
+    - '{{LUAU_DASH_COMMENT_START}}?{{SPARKLE_LONG_BRACKET}}'
+    - '{{BLOCK_COMMENT_CLOSED}}'
     - '{{SPARKLE_LINE_COMMENT}}'
-    - '[^\s;{}"(,`\[-]'
+    - '[^\s;{}"(,`\[/-]'
     - '{{SPARKLE_LONE_HYPHEN}}'
+    - '{{SPARKLE_LONE_SLASH}}'
     - '{{LUAU_INDEXER_START}}'
     - '{{SPARKLE_INNER_COMMA}}'
 
@@ -336,30 +353,6 @@ variables:
     - '{{WS}}*{{#EqualOperator}}{{WS}}*(?<#LuauSparklePropValue>{{SPARKLE_ATTR_VALUE}}?)'
     - '{{SPARKLE_VALUE_END}}'
 
-  SPARKLE_STRAY_SLASH_TEXT:
-    - '[^\s{}-]'
-    - '{{SPARKLE_LONE_HYPHEN}}'
-
-  SPARKLE_STRAY_SLASH_BRACES_PART:
-    - '[^{}\n]'
-    - '[{][^{}\n]*[}]'
-
-  SPARKLE_STRAY_SLASH_BRACES: '[{]{{SPARKLE_STRAY_SLASH_BRACES_PART}}*[}]'
-
-  SPARKLE_STRAY_SLASH_PART:
-    - '{{WS}}*{{SPARKLE_STRAY_SLASH_TEXT}}'
-    - '{{WS}}*{{SPARKLE_STRAY_SLASH_BRACES}}'
-
-  SPARKLE_AFTER_ELEMENT_BLOCK:
-    - $
-    - '[;,}]'
-    - '{{LUAU_COMMENT_START}}'
-
-  # lookaround: LuauSparkleElementBlock reads braces that end the element, and only what follows their `}` tells them from braces inside the text after the `//` (`row // {n} {`); the head is one match, so no rule of the element's can take the brace back from it.
-  SPARKLE_HEAD_STRAY_SLASH_PART:
-    - '{{WS}}*{{SPARKLE_STRAY_SLASH_TEXT}}'
-    - '{{WS}}*{{SPARKLE_STRAY_SLASH_BRACES}}(?!{{WS}}*{{SPARKLE_AFTER_ELEMENT_BLOCK}})'
-
   # lookaround: as SPARKLE_WS_BEFORE_PART, without a rule on the whitespace, which LuauSparkleElementPart reads out of the whole head.
   SPARKLE_HEAD_TOKEN:
     - '{{STRUCT_BLOCK_QUOTED}}'
@@ -369,7 +362,6 @@ variables:
     - '{{SPARKLE_ATTR}}'
     - '[()]'
     - '{{SPARKLE_LUAU_COMMENT}}'
-    - //{{SPARKLE_HEAD_STRAY_SLASH_PART}}*
     - '[.]{{SPARKLE_ANY_CLASS_NAME}}'
     - '{{SPARKLE_INNER_COMMA}}'
     - '{{WS}}+(?!{{SPARKLE_NO_PART_AFTER_WS}})'
@@ -404,7 +396,8 @@ variables:
 
   SPARKLE_BLOCK_UNKNOWN_TOKEN:
     - '{{STRUCT_BLOCK_QUOTED}}'
-    - '[^\s;{},"]'
+    - '[^\s;{},"/]'
+    - '{{SPARKLE_LONE_SLASH}}'
 
   SPARKLE_AFTER_HANDLER_NAME:
     - '[@#"'']'
@@ -572,7 +565,7 @@ repository:
 
   LuauSparkleBlockEntries:
     patterns: [
-      LuauComment, LuauSparkleStraySlash, LuauSparkleBlockAssign, LuauSparkleElementContinuation, Whitespace, Newline,
+      LuauComment, LuauSparkleBlockAssign, LuauSparkleElementContinuation, Whitespace, Newline,
       LuauStructBlockSeparator, LuauStructBlockTrailingComma, LuauStructBlockEntryComma, LuauSparkleBlockIf,
       LuauSparkleBlockFor, LuauSparkleBlockMatch, LuauStructBlockItemMark, LuauStructInvalidHeader,
       LuauSparkleSlotElement, LuauSparkleFillElement, LuauSparkleElement, LuauSparkleElementBlock,
@@ -584,7 +577,7 @@ repository:
     patterns: [
       LuauSparkleCallArguments, LuauSparkleElementParts, LuauSparkleElementStrayEqual, LuauSparkleEventClosureAttribute,
       LuauSparklePropClosureAttribute, LuauSparkleEventParenAttribute, LuauSparklePropParenAttribute,
-      LuauSparkleElementAssign, LuauSparkleElementBlock
+      LuauSparkleElementAssign, LuauSparkleElementBlock, LuauSlashBlockComment
     ]
     end: '{{SPARKLE_ELEMENT_CLOSED}}'
     stopBefore:
@@ -616,7 +609,7 @@ repository:
 
   LuauSparkleElementPart:
     patterns: [
-      RequiredWhitespace, LuauComment, LuauSparkleStraySlash, LuauSparkleElementClass, LuauSparkleEventAttribute,
+      RequiredWhitespace, LuauComment, LuauSparkleElementClass, LuauSparkleEventAttribute,
       LuauSparklePropAttribute, LuauElementContentStringInterpolated, LuauElementContentStringPlain,
       LuauElementContentStringSingleQuoted, LuauSparkleElementInvalid
     ]
@@ -638,11 +631,6 @@ repository:
     tag: invalid
     name: invalid.illegal.sparkle-element.sd
     match: \S
-
-  LuauSparkleStraySlash:
-    tag: invalid
-    name: invalid.illegal.sparkle-stray-slash.sd
-    match: //{{SPARKLE_STRAY_SLASH_PART}}*
 
   LuauElementContentStringInterpolated:
     tag: string
@@ -917,7 +905,7 @@ repository:
     brackets: true
     begin: '{{#LuauStructBlockOpen}}'
     patterns: [
-      LuauComment, LuauSparkleStraySlash, Whitespace, Newline, LuauSparkleSlotListBar, LuauSparkleSlotListEntry,
+      LuauComment, Whitespace, Newline, LuauSparkleSlotListBar, LuauSparkleSlotListEntry,
       LuauSparkleSlotListStraySeparator, LuauSparkleSlotListUnknown
     ]
     end: '{{#LuauStructBlockClose}}'

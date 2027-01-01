@@ -57,7 +57,7 @@ const STORY_REPEAT_NODE = /^LuauSparkdown(?:Explicit)?RepeatLoop$/;
 const STORY_CONTROL_NODE = /^LuauSparkdown(?:Explicit)?(?:IfBlock|ElseifBlock|ForLoop|WhileLoop|Loop)$/;
 
 const TOKEN =
-  /[\p{L}_][\p{L}\p{N}_]*(?:@[\p{L}\p{N}_]+)*|0[xXbB][0-9a-fA-F_]*|\d[\d_]*(?:\.(?!\.)[\d_]*)?(?:[eE][+-]?\d+)?|\.\d[\d_]*(?:[eE][+-]?\d+)?|\.\.\.|\.\.=|\.\.|::|->|[=~<>!]=|\/\/=|\/\/|[-+*/\\%^]=|[^\s]/gu;
+  /[\p{L}_][\p{L}\p{N}_]*(?:@[\p{L}\p{N}_]+)*|0[xXbB][0-9a-fA-F_]*|\d[\d_]*(?:\.(?!\.)[\d_]*)?(?:[eE][+-]?\d+)?|\.\d[\d_]*(?:[eE][+-]?\d+)?|\.\.\.|\.\.=|\.\.|::|->|[=~<>!]=|[-+*/\\%^]=|[^\s]/gu;
 const WORD = /^[\p{L}_]/u;
 const WORD_PART = /^[\p{L}\p{N}_]/u;
 const NUMBER = /^\.?\d/;
@@ -87,7 +87,7 @@ export const insideComment = (tree: Tree, offset: number, read: Read): boolean =
   if (!comment || offset <= textStart(comment.node, read)) return false;
   if (COMMENT_CLOSER_NODE.test(comment.name)) return offset < textEnd(comment.node, read);
   const text = read(comment.from, comment.to).trim();
-  const closer = blockCommentOpener(text)?.closer ?? (text.startsWith("/*") ? "*/" : undefined);
+  const closer = blockCommentOpener(text)?.closer;
   return !closer || !text.endsWith(closer) || offset < textEnd(comment.node, read);
 };
 

@@ -48,7 +48,22 @@ variables:
   # lookaround: as CHOICE_START_REGION_CHARACTER, in ChoiceOnlyText.
   CHOICE_ONLY_REGION_CHARACTER: (?!{{CHOICE_ONLY_TEXT_END}})[^\r\n]
 
-  CHOICE_ONLY_TEXT_TAG: '{{TAG_START}}{{CHOICE_ONLY_REGION_CHARACTER}}*'
+  CHOICE_ONLY_TAG_SPAN_CHARACTER: (?![`]){{CHOICE_ONLY_REGION_CHARACTER}}
+
+  # lookaround: as TAG_TEXT_UNIT, in ChoiceOnlyText, whose end a tag's text never
+  # passes outside a comment.
+  CHOICE_ONLY_TAG_UNIT:
+    - '{{TAG_ESCAPED_SLASHES}}'
+    - '[`]+{{CHOICE_ONLY_TAG_SPAN_CHARACTER}}+[`]+'
+    - '{{BLOCK_COMMENT_CLOSED}}'
+    - (?!{{CHOICE_TAG_UNIT_END}}){{CHOICE_ONLY_REGION_CHARACTER}}
+
+  CHOICE_TAG_UNIT_END:
+    - '{{WS}}*{{TAG_COMMENT_START}}'
+    - '{{TAG_ESCAPED_SLASHES}}'
+    - '{{BLOCK_COMMENT_CLOSED}}'
+
+  CHOICE_ONLY_TEXT_TAG: '{{TAG_START}}{{CHOICE_ONLY_TAG_UNIT}}*'
 
   # lookaround: ChoiceOnlyText reads a tag to its end (CHOICE_ONLY_TEXT_TAG), so the
   # scan takes a tag only where it runs to that end and the scan splits a line
@@ -241,9 +256,8 @@ variables:
   # segment's character can refuse the next unit or end.
   CHOICE_START_TEXT_FREE: (?!{{CHOICE_START_TEXT_FREE_PART}})[^\r\n]
 
-  # lookaround: Tag reads a tag to ChoiceStartText's end, as in main's choice
-  # capture, so an interpolation and a comment opener inside a tag are the tag's
-  # text, as on a display line; the tag stops at the same end as the segment. A command past a comment
+  # lookaround: Tag reads a tag to ChoiceStartText's end, so an interpolation
+  # inside a tag is the tag's text; the tag stops at the same end as the segment. A command past a comment
   # opener that no `*/` closes reads the same way.
   CHOICE_START_REGION_CHARACTER: (?!{{CHOICE_START_TEXT_END}})[^\r\n]
 
@@ -432,7 +446,16 @@ variables:
     - '{{CHOICE_START_OPEN_INTERPOLATION}}'
     - '{{CHOICE_START_TEXT_FREE}}'
 
-  CHOICE_START_TEXT_TAG: '{{TAG_START}}{{CHOICE_START_REGION_CHARACTER}}*'
+  CHOICE_START_TAG_SPAN_CHARACTER: (?![`]){{CHOICE_START_REGION_CHARACTER}}
+
+  # lookaround: as CHOICE_ONLY_TAG_UNIT, in ChoiceStartText.
+  CHOICE_START_TAG_UNIT:
+    - '{{TAG_ESCAPED_SLASHES}}'
+    - '[`]+{{CHOICE_START_TAG_SPAN_CHARACTER}}+[`]+'
+    - '{{BLOCK_COMMENT_CLOSED}}'
+    - (?!{{CHOICE_TAG_UNIT_END}}){{CHOICE_START_REGION_CHARACTER}}
+
+  CHOICE_START_TEXT_TAG: '{{TAG_START}}{{CHOICE_START_TAG_UNIT}}*'
 
   CHOICE_START_TEXT_CHARACTER_END:
     - '{{CHOICE_SPAN_MARK}}'

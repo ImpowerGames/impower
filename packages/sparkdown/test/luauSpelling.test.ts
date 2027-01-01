@@ -36,24 +36,20 @@ describe("Luau text in Sparkdown's spelling", () => {
     ["a line comment that touches a slash", "a = b /--c\n  d", "a = b / //c\n  d"],
     ["a block comment that touches a slash", "a = b /--[[c]] d", "a = b / /* c*/ d"],
   ])("%s", (_name, luau, sparkdown) => {
-    const { text, moves } = toSparkdown(luau, "all");
+    const { text, moves } = toSparkdown(luau);
     expect(text).toBe(sparkdown);
     expect(moves.length > 0).toBe(text.length !== luau.length);
   });
 
-  test("the division half leaves comments", () => {
-    expect(toSparkdown("a // b -- c // d\n--[[ e // f ]] g //= 1", "divisions").text).toBe("a \\  b -- c // d\n--[[ e // f ]] g \\=  1");
-  });
-
   test("no column moves where no sign is glued to a slash", () => {
     const luau = "local é = a//b --[==[ c ]==] + d -- e\nx //= y";
-    const respelling = toSparkdown(luau, "all");
+    const respelling = toSparkdown(luau);
     expect(respelling.moves).toEqual([]);
     expect(respelling.text).toHaveLength(luau.length);
   });
 
   test("a line comment that touches a slash moves one column", () => {
-    const respelling = toSparkdown("b /--c", "all");
+    const respelling = toSparkdown("b /--c");
     expect(respelling.text).toBe("b / //c");
     expect(columnBefore(respelling, 0, respelling.text.indexOf("c"))).toBe(5);
   });
@@ -80,21 +76,17 @@ describe("Sparkdown text in Luau's spelling", () => {
     ["a line comment that touches a minus", "a = b -//c\n  d", "a = b - --c\n  d"],
     ["a block comment that touches a minus", "a = b -/*c*/ d", "a = b - --[[c]] d"],
   ])("%s", (_name, sparkdown, luau) => {
-    expect(toLuau(sparkdown, "all").text).toBe(luau);
-  });
-
-  test("the division half leaves `//` and `/*`, and what a `--` comment holds", () => {
-    expect(toLuau("a // b \\ c -- d \\ e\nf /* g \\  h", "divisions").text).toBe("a // b //c -- d \\ e\nf /* g // h");
+    expect(toLuau(sparkdown).text).toBe(luau);
   });
 
   test("a sign that grows takes the space after it, and no column after the space moves", () => {
-    const respelling = toLuau("local x = a \\ b + /*  c */ d \\= e", "all");
+    const respelling = toLuau("local x = a \\ b + /*  c */ d \\= e");
     expect(respelling.moves).toEqual([]);
     expect(respelling.text).toBe("local x = a //b + --[[c ]] d //=e");
   });
 
   test("a sign that grows with no space after it moves the rest of its line, and each column maps back", () => {
-    const respelling = toLuau("é\\b\\ c\\d\nx\\y", "divisions");
+    const respelling = toLuau("é\\b\\ c\\d\nx\\y");
     expect(respelling.text).toBe("é//b//c//d\nx//y");
     expect(columnsBefore(respelling, 0)).toEqual([0, 1, 2, 2, 3, 4, 5, 6, 7, 7, 8]);
     expect(columnsBefore(respelling, 1)).toEqual([0, 1, 2, 2, 3]);
@@ -103,7 +95,7 @@ describe("Sparkdown text in Luau's spelling", () => {
   });
 
   test("a comment sign that grows maps back", () => {
-    const respelling = toLuau("a /*b*/ c\n/* d */ e", "all");
+    const respelling = toLuau("a /*b*/ c\n/* d */ e");
     expect(respelling.text).toBe("a --[[b]] c\n--[[d ]] e");
     expect(columnBefore(respelling, 0, respelling.text.indexOf("c"))).toBe(8);
     expect(columnBefore(respelling, 1, "--[[d ]] e".indexOf("e"))).toBe(8);
@@ -124,26 +116,24 @@ describe("a sign that is text", () => {
   ];
 
   test.each(HELD)("%s", (string) => {
-    for (const signs of ["divisions", "all"] as const) {
-      expect(toSparkdown(`x = ${string} // 2`, signs).text).toBe(`x = ${string} \\  2`);
-      expect(toLuau(`x = ${string} \\  2`, signs).text).toBe(`x = ${string} // 2`);
-    }
+    expect(toSparkdown(`x = ${string} // 2`).text).toBe(`x = ${string} \\  2`);
+    expect(toLuau(`x = ${string} \\  2`).text).toBe(`x = ${string} // 2`);
   });
 
   test("a string that its line leaves open ends with the line", () => {
-    expect(toSparkdown(`x = "a // b\ny = c // d`, "all").text).toBe(`x = "a // b\ny = c \\  d`);
-    expect(toSparkdown("x = `a // b\ny = c // d", "all").text).toBe("x = `a // b\ny = c \\  d");
+    expect(toSparkdown(`x = "a // b\ny = c // d`).text).toBe(`x = "a // b\ny = c \\  d`);
+    expect(toSparkdown("x = `a // b\ny = c // d").text).toBe("x = `a // b\ny = c \\  d");
   });
 
   test("an interpolated string's braces hold code", () => {
     const luau = "x = `a // {b // {c // 1}[1] .. `{d // e} // f` --[[ } ]]} // g` // h";
     const sparkdown = "x = `a // {b \\  {c \\  1}[1] .. `{d \\  e} // f` /*   } */} // g` \\  h";
-    expect(toSparkdown(luau, "all").text).toBe(sparkdown);
-    expect(toLuau(sparkdown, "all").text).toBe(luau);
+    expect(toSparkdown(luau).text).toBe(sparkdown);
+    expect(toLuau(sparkdown).text).toBe(luau);
   });
 
   test("an index is no long string", () => {
-    expect(toSparkdown("x = a[b[c // 2]] // d", "all").text).toBe("x = a[b[c \\  2]] \\  d");
+    expect(toSparkdown("x = a[b[c // 2]] // d").text).toBe("x = a[b[c \\  2]] \\  d");
   });
 });
 
@@ -165,15 +155,9 @@ describe("the vendored upstream Luau files", () => {
 
   test.each(upstreamFiles())("%s comes back from Sparkdown's spelling", (file) => {
     const bytes = readFileSync(join(UPSTREAM_DIR, file));
-    const raw = bytes.toString("latin1");
-    const divided = toSparkdown(raw, "divisions");
-    expect(divided.moves).toEqual([]);
-    expect(divided.text).toHaveLength(raw.length);
-    expect(toLuau(divided.text, "divisions").text === raw, "the divisions come back as the file writes them").toBe(true);
-
     const text = escapedText(bytes);
-    const sparkdown = toSparkdown(text, "all").text;
-    const back = toLuau(sparkdown, "all").text;
+    const sparkdown = toSparkdown(text).text;
+    const back = toLuau(sparkdown).text;
     expect(sparkdown.split("\n")).toHaveLength(text.split("\n").length);
     expect(back.split("\n")).toHaveLength(text.split("\n").length);
     const [written, read] = [parseOfficialSyntax(text), parseOfficialSyntax(back)];

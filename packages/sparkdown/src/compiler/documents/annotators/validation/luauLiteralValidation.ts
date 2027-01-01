@@ -1,4 +1,5 @@
 import type { SyntaxNode } from "@lezer/common";
+import { opensSlashBlockComment } from "../../../syntax/codeComments";
 import { ancestorMatching } from "../../../syntax/cstTraversal";
 import { report } from "../../../diagnostics/defineDiagnostics.ts";
 import { MALFORMED_NUMBER } from "../../../syntax/literals";
@@ -139,7 +140,7 @@ export function validateLuauLiteral(
   }
   if (LUAU_BLOCK_COMMENT_OPENING.has(name)) {
     if (!findExplicitChild(nodeRef.node, `${name}_end`)) {
-      host.luauError(UNFINISHED_COMMENT, nodeRef.from, nodeRef.to);
+      if (!opensSlashBlockComment(host.read(nodeRef.from, nodeRef.to))) host.luauError(UNFINISHED_COMMENT, nodeRef.from, nodeRef.to);
       return true;
     }
     return false;

@@ -285,10 +285,6 @@ export function openChain(root: SyntaxNodeLike): OpenBlock[] {
   return chain;
 }
 
-const STORY_COMMENT = /^\s*\/\/(?=\s|$)/;
-
-export const startsStoryComment = (text: string): boolean => STORY_COMMENT.test(text);
-
 const DIALOGUE_CUE = /^[^:]+:$/;
 
 const END_KEYWORDS = nodeNameSet(["LuauEndKeyword"]);

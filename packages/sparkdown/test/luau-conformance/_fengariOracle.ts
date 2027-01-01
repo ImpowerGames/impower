@@ -10,7 +10,7 @@ import { toLuau } from "../luauSpelling";
 function runLua(source: string): unknown[] {
   const L = lauxlib.luaL_newstate();
   lualib.luaL_openlibs(L);
-  const status = lauxlib.luaL_dostring(L, to_luastring(toLuau(source, "divisions").text));
+  const status = lauxlib.luaL_dostring(L, to_luastring(toLuau(source).text));
   if (status !== lua.LUA_OK) {
     const msg = lua_tostring(L, -1);
     throw new Error(`fengari runtime error: ${msg}`);

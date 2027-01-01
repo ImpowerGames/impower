@@ -31,9 +31,9 @@ variables:
 
   DIVERT_STRAY_TEXT_END:
     - '{{TAG_START}}'
-    - '{{COMMENT_START}}'
+    - '{{LUAU_COMMENT_START}}'
 
-  # lookaround: Annotation and LuauLineComment read the tag or the `--` comment
+  # lookaround: Annotation and LuauLineComment read the tag or the comment
   # that ends a divert's line, so the stray text DivertUnknown and
   # DivertBracketEnd read before one stops at its opener. Ordering cannot do
   # this: stray text read one character at a time would let Divert's own
@@ -41,6 +41,23 @@ variables:
   DIVERT_STRAY_CHARACTER: (?!{{DIVERT_STRAY_TEXT_END}}){{STORY_TEXT_UNIT}}
 
   FRONT_MATTER_KEY: '[^{}:\r\n]+'
+
+  # lookaround: LuauComment reads a comment, and its multi-line form goes on over
+  # the lines below, which no rule inside one line's text can read. So a line's
+  # text stops before a block comment that runs on past the line. A `/*` in a code
+  # span (Raw), after a backslash (Escape) or in another comment opens none.
+  FRONT_MATTER_TEXT_UNIT:
+    - '{{CODE_SPAN}}'
+    - '[\\][^\r\n]'
+    - '{{BLOCK_COMMENT_CLOSED}}'
+    - '{{LINE_COMMENT_MARK}}[^\r\n]*'
+    - '{{LUAU_DASH_COMMENT_START}}[^\r\n]*'
+    - (?!{{BLOCK_COMMENT_RUNS_ON}})[^`\r\n]
+
+  # lookaround: as FRONT_MATTER_TEXT_UNIT.
+  FRONT_MATTER_TEXT_END:
+    - ${{NL}}?
+    - (?={{BLOCK_COMMENT_RUNS_ON}})
 
   # lookaround: FrontMatterStringBlock reads an indented line, which goes on with
   # the value above it, so a field's key opens only where no whitespace starts
@@ -54,11 +71,11 @@ variables:
 
   FRONT_MATTER_LINE_REST:
     - $
-    - .*${{NL}}?
+    - '{{FRONT_MATTER_TEXT_UNIT}}*{{FRONT_MATTER_TEXT_END}}'
 
   FRONT_MATTER_TEXT:
     - $
-    - .+${{NL}}?
+    - '{{FRONT_MATTER_TEXT_UNIT}}+{{FRONT_MATTER_TEXT_END}}'
 
   # lookaround: where a styled span's text ends in a story-text literal
   # (LuauStoryTextLiteral): at the backtick that closes the literal, or the end
@@ -238,8 +255,7 @@ repository:
   Scene:
     begin: ^{{#OptionalWhitespace}}{{#SceneKeyword}}(?<#RequiredWhitespace>{{EOK}})
     patterns: [
-      SceneWithParametersDeclaration, SceneWithoutParametersDeclaration, SparkdownLineComment, Annotation,
-      LuauLineComment, Unknown
+      SceneWithParametersDeclaration, SceneWithoutParametersDeclaration, Annotation, LuauComment, Unknown
     ]
     stopBefore: $
 
@@ -248,13 +264,13 @@ repository:
   # the header line is `Unknown`'s rather than a second name, even after a
   # name that is itself `scene` (`scene scene oops`); the begin's `(` lookahead and the end's leave the parameter
   # list to `LuauFunctionParameters` and the rest of the line to `Unknown`
-  # or `LuauLineComment`.
+  # or `LuauComment`.
   SceneWithParametersDeclaration:
     begin: (?<=^{{WS}}*scene{{WS}}+){{#SceneDeclarationName}}{{#ExtraWhitespace}}?(?=[(])
     patterns: [LuauFunctionParameters]
     stopBefore:
       - $
-      - '{{COMMENT_START}}'
+      - '{{LUAU_COMMENT_START}}'
       - '{{WS}}*(?![(])'
 
   # lookaround: as `SceneWithParametersDeclaration`'s, so a word after the
@@ -283,8 +299,7 @@ repository:
   Branch:
     begin: ^{{#OptionalWhitespace}}{{#BranchKeyword}}(?<#RequiredWhitespace>{{EOK}})
     patterns: [
-      SparkdownLineComment, Annotation, BranchWithParametersDeclaration, BranchWithoutParametersDeclaration,
-      LuauLineComment, Unknown
+      Annotation, BranchWithParametersDeclaration, BranchWithoutParametersDeclaration, LuauComment, Unknown
     ]
     stopBefore: $
 
@@ -296,7 +311,7 @@ repository:
     patterns: [LuauFunctionParameters]
     stopBefore:
       - $
-      - '{{COMMENT_START}}'
+      - '{{LUAU_COMMENT_START}}'
       - '{{WS}}*(?![(])'
 
   # lookaround: as `SceneWithParametersDeclaration`'s, after `branch`, so a
@@ -499,7 +514,7 @@ repository:
     match: '{{#RequiredWhitespace}}?(?<#FrontMatterString>{{FRONT_MATTER_TEXT}})'
 
   FrontMatterStringBlock:
-    match: ^(?<#OptionalWhitespace>{{WS}}+)(?<#FrontMatterString>.*${{NL}}?)
+    match: ^(?<#OptionalWhitespace>{{WS}}+)(?<#FrontMatterString>{{FRONT_MATTER_TEXT_UNIT}}*{{FRONT_MATTER_TEXT_END}})
 
   # lookaround: LuauComment and InlineText read the text from its first
   # character, so the begin takes none. It holds at every position, as the text

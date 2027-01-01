@@ -19,6 +19,6 @@ export default defineDiagnostics({
   },
   "text-after-header": {
     severity: "error",
-    text: "Unexpected text after the {{keyword}}'s header: `{{text}}`. Only tags (`# name`) and a `--` comment can follow a {{keyword}}'s name and parameters on its line.",
+    text: "Unexpected text after the {{keyword}}'s header: `{{text}}`. Only tags (`# name`) and comments can follow a {{keyword}}'s name and parameters on its line.",
   },
 });

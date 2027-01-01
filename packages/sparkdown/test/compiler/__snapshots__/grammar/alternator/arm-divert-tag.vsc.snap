@@ -54,7 +54,8 @@ text.source.sparkdown [0..143]
  │           ├─ punctuation.definition.comment.sd [68..69]
  │           │   └─ comment.line.sd [68..69]
  │           │       └─ entity.tag.begin.sd [68..69]: "#"
- │           └─ punctuation.definition.comment.content.sd [69..73]: " tag"
+ │           └─ punctuation.definition.comment.content.sd [69..73]
+ │               └─ punctuation.definition.comment.content.sd [69..73]: " tag"
  ├─ keyword.operator.alternator.luau [73..74]: "|"
  ├─ markup.raw.text.sd [74..75]: "b"
  ├─ punctuation.whitespace.extra.sd [75..76]: " "

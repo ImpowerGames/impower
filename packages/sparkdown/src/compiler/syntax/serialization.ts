@@ -1,6 +1,7 @@
 import { setStructField } from "../../program/StructDefinition";
 import type { SyntaxNode, Tree } from "@lezer/common";
 import { topLevelNodes } from "./cstTraversal";
+import { nodeNameSet } from "./ruleNames";
 
 const VALID_FIELD_NAME_REGEX = /^[_\p{L}][_\p{L}0-9]*$/u;
 
@@ -176,6 +177,18 @@ const collect = (node: SyntaxNode, names: ReadonlySet<string>, found: SyntaxNode
 const FIELD = new Set(["FrontMatterField"]);
 const PARTS = new Set(["FrontMatterFieldKeyword", "FrontMatterString"]);
 
+const COMMENTS = nodeNameSet(["LuauBlockComment", "LuauLineComment", "LuauDocLineComment"]);
+
+const textWithoutComments = (node: SyntaxNode, read: Read): string => {
+  let text = "";
+  let from = node.from;
+  for (const comment of collect(node, COMMENTS)) {
+    text += read(from, comment.from);
+    from = comment.to;
+  }
+  return text + read(from, node.to);
+};
+
 export const frontMatterFields = (tree: Tree, read: Read): Record<string, string[]> => {
   const fields: Record<string, string[]> = {};
   for (const node of topLevelNodes(tree)) {
@@ -186,12 +199,12 @@ export const frontMatterFields = (tree: Tree, read: Read): Record<string, string
       let keyword: string | undefined;
       const lines: string[] = [];
       for (const part of collect(field, PARTS)) {
-        const text = read(part.from, part.to).trim();
         if (part.name === "FrontMatterFieldKeyword") {
-          keyword ??= text.toLowerCase();
-        } else if (text) {
-          lines.push(text);
+          keyword ??= read(part.from, part.to).trim().toLowerCase();
+          continue;
         }
+        const text = textWithoutComments(part, read).trim();
+        if (text) lines.push(text);
       }
       if (keyword) {
         setStructField(fields, keyword, lines);

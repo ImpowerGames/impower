@@ -801,7 +801,7 @@ function continuationAfterComments(
     const first = text.search(/\S/);
     if (first < 0) continue;
     const rest = text.slice(first);
-    if (startsComment(rest) || rest.startsWith("//")) continue;
+    if (startsComment(rest)) continue;
     const lineStart = document.offsetAt({ line: l, character: 0 });
     const pos = lineStart + first;
     const continues = getStack<SparkdownNodeName>(tree, pos, 1).some(
@@ -1072,8 +1072,7 @@ export const getFormatting = (
           lastElementLevel = undefined;
         }
         const trimmedLine = lineText.trimStart();
-        const isCommentLine =
-          startsComment(trimmedLine) || trimmedLine.startsWith("//");
+        const isCommentLine = startsComment(trimmedLine);
         let commentsContinuation = false;
         if (isCommentLine) {
           const line = range.start.line;

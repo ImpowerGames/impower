@@ -1,5 +1,3 @@
-export type Signs = "divisions" | "all";
-
 export type ColumnUnit = "character" | "byte";
 
 interface Move {
@@ -79,12 +77,10 @@ class Respeller {
 
   private readonly source: string;
   private readonly spelling: Spelling;
-  private readonly signs: Signs;
 
-  constructor(source: string, spelling: Spelling, signs: Signs) {
+  constructor(source: string, spelling: Spelling) {
     this.source = source;
     this.spelling = spelling;
-    this.signs = signs;
   }
 
   respell(): Respelling {
@@ -181,7 +177,7 @@ class Respeller {
   private comment(next: string): boolean {
     if (!/^(?:--|\/[/*])$/.test(next)) return false;
     const rest = this.source.slice(this.at, lineEnd(this.source, this.at));
-    const comment = this.signs === "all" ? this.spelling.comment(rest) : null;
+    const comment = this.spelling.comment(rest);
     const held = comment ?? luauComment(rest);
     if (!held) return false;
     const end = held.kind === "line" ? this.at + rest.length : this.source.indexOf(held.close, this.at + held.open.length);
@@ -215,9 +211,9 @@ class Respeller {
   }
 }
 
-export const toSparkdown = (luau: string, signs: Signs): Respelling => new Respeller(luau, SPARKDOWN, signs).respell();
+export const toSparkdown = (luau: string): Respelling => new Respeller(luau, SPARKDOWN).respell();
 
-export const toLuau = (sparkdown: string, signs: Signs): Respelling => new Respeller(sparkdown, LUAU, signs).respell();
+export const toLuau = (sparkdown: string): Respelling => new Respeller(sparkdown, LUAU).respell();
 
 export const columnBefore = ({ moves }: Respelling, line: number, column: number, unit: ColumnUnit = "character"): number => {
   const onLine = moves.filter((move) => move.line === line);

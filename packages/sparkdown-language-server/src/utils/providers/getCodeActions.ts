@@ -35,11 +35,6 @@ import {
 } from "vscode-languageserver";
 import type { TextDocument } from "vscode-languageserver-textdocument";
 import { TODO_NOTE_SOURCE } from "./getTodoNotes";
-import {
-  SLASH_COMMENT_FIX_DONE,
-  SLASH_COMMENT_FIX_TITLE,
-  slashCommentFixOf,
-} from "./slashCommentFix";
 import { START_SCENE_FIX_DONE, START_SCENE_FIX_TITLE, startSceneFixOf } from "./startSceneFix";
 
 export type ActionableDiagnostic = Omit<Diagnostic, "message"> & {
@@ -116,22 +111,7 @@ export const getCodeActions = (
     ) {
       return [];
     }
-    const fixes = reportedFixes(document, diagnostic, projectRoot, tree);
-    const marker = tree && slashCommentFixOf(document, tree, diagnostic.range);
-    return marker
-      ? [
-          ...fixes,
-          quickFix(
-            SLASH_COMMENT_FIX_TITLE,
-            SLASH_COMMENT_FIX_DONE,
-            document,
-            diagnostic,
-            [marker],
-            !fixes.some((fix) => fix.isPreferred),
-            expected ?? document.getText(diagnostic.range),
-          ),
-        ]
-      : fixes;
+    return reportedFixes(document, diagnostic, projectRoot, tree);
   });
 };
 

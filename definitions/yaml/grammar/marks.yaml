@@ -15,10 +15,10 @@ variables:
   # lookaround: as OPEN_BOUNDARY.
   STAR_RUN: (?<![*])[*]+(?=[^\s*])
 
-  # lookaround: as OPEN_BOUNDARY; a `/*` opens a block comment and no span, and
-  # a run after a colon that follows a letter or digit is a URL's (`http://`), while
-  # one after a run of colons opens (`::/word/::`).
-  SLASH_RUN: (?<![/])(?<![0-9A-Za-z][:])[/]+(?=[^\s/*])
+  # lookaround: as OPEN_BOUNDARY; a `//` or a `/*` opens a comment and no span, and
+  # a slash after a colon that follows a letter or digit is an address's
+  # (`file:/home/`), while one after a run of colons opens (`::/word/::`).
+  SLASH_RUN: (?<![/])(?<![0-9A-Za-z][:])[/](?=[^\s/*])
 
   # lookaround: as OPEN_BOUNDARY.
   UNDERSCORE_RUN: (?<![_])[_]+(?=[^\s_])
@@ -60,7 +60,7 @@ variables:
 
   MARK_RUN:
     - '[*]+'
-    - '[/]+'
+    - '[/]'
     - '[_]+'
     - '[-]+'
     - '[\^]+'

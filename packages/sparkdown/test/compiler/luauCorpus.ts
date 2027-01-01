@@ -110,7 +110,7 @@ const HEADER = "function run()";
 const VARARG_HEADER = "function run(...)";
 
 function placed(name: string, source: CorpusSource, snippet: string, header: string): CorpusInput {
-  const written = toSparkdown(snippet, "divisions").text;
+  const written = toSparkdown(snippet).text;
   const text = wrapConformanceSource(written).replace(HEADER, header);
   const luau = conformanceLuau(snippet).replace(HEADER, header);
   const functionStart = text.indexOf(header);

@@ -107,6 +107,7 @@ import { makeSource, statementSource } from "../weave/debugMetadata";
 import { lowerDivertPath } from "../weave/diverts";
 import { ArmOptions } from "./armOptions";
 import { buildDisplayCall, separateTags } from "./displayCall";
+import { plainTagText } from "./tagContent";
 import { appendPiece, readStoryParts, type PartPiece } from "./displaySpans";
 import { PartObject, pieceObjects } from "./partObjects";
 
@@ -840,7 +841,7 @@ function lowerArmContent(
   };
   const pushTag = (tag: SyntaxNode): void => {
     const tagContent = getDescendent("ArmTagContent", tag);
-    const raw = tagContent ? ctx.read(tagContent.from, tagContent.to).trim() : "";
+    const raw = tagContent ? plainTagText(tagContent, ctx) : "";
     if (raw.length > 0 && inString) {
       out.push(new LegacyTag(raw));
     } else if (raw.length > 0) {
@@ -854,6 +855,9 @@ function lowerArmContent(
     if (child.name === "ArmTag") {
       flushText(true);
       pushTag(child);
+    } else if (child.name === "ArmLineComment" || child.name === "ArmBlockComment") {
+      child = child.nextSibling;
+      continue;
     } else if (child.name === "ArmDivert") {
       flushText(true);
       getDescendents("ArmTag", child).forEach(pushTag);

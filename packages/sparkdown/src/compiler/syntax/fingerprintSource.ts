@@ -278,6 +278,8 @@ export const JOINING_PAIRS: ReadonlySet<string> = new Set([
   "<=",
   ">=",
   "//",
+  "/*",
+  "*/",
   "::",
   "->",
   "[[",

@@ -111,7 +111,7 @@ variables:
   LUAU_TYPE_QUALIFIER_DOT: '{{WS}}*[.]'
 
   LUAU_BLOCK_COMMENT_OR_GENERICS_START:
-    - '{{LUAU_COMMENT_START}}\[=*\['
+    - '{{LUAU_BLOCK_COMMENT_START}}'
     - '[<]'
 
   # lookaround: LuauCompareOperation owns `<=`, which cannot open arguments.
@@ -462,6 +462,21 @@ repository:
       - '{{LUAU_NON_TYPE_KEYWORDS}}'
 
   LuauTypeTrailingBlockComment:
+    patterns: [LuauTypeTrailingLongBlockComment, LuauTypeTrailingSlashBlockComment]
+
+  # lookaround: as LuauTypeTrailingLongBlockComment.
+  LuauTypeTrailingSlashBlockComment:
+    node: LuauTypeTrailingBlockComment
+    tag: blockComment
+    name: comment.block.luau
+    begin: (?<={{LUAU_TYPE_END}}{{WS}}*)(?!{{LUAU_BLOCK_COMMENT_ON_LINE}}){{#Whitespace}}?(?<#LuauCommentMark>{{SPARKDOWN_BLOCK_COMMENT_START}})
+    patterns: [LuauDocCommentTags, LuauBlockCommentContent, Newline]
+    # eslint-disable-next-line sparkdown-grammar/scoped-end-has-bailout
+    end: '{{LUAU_SLASH_COMMENT_CLOSE}}(?!{{LUAU_CODE_AFTER_TYPE_CLOSE_AHEAD}})(?<#OptionalWhitespace>{{LUAU_SPACE_AFTER_TYPE_COMMENT}})'
+    stopBefore: '[*][/]{{LUAU_CODE_AFTER_TYPE_CLOSE_AHEAD}}'
+
+  LuauTypeTrailingLongBlockComment:
+    node: LuauTypeTrailingBlockComment
     tag: blockComment
     name: comment.block.luau
     # lookaround: LuauComment reads a comment that no complete type precedes and one that closes on its own line. This rule takes the others, which a later line closes, and only the text on both sides of the opener tells them apart.
@@ -476,7 +491,7 @@ repository:
     tag: blockComment
     name: comment.block.luau
     # lookaround: LuauTypeTrailingBlockComment reads its own closer unless code follows it.
-    match: (?<#LuauCommentMark>\]=*\])(?={{LUAU_TYPE_CODE_AHEAD}})
+    match: (?<#LuauCommentMark>{{LUAU_BLOCK_COMMENT_CLOSE}})(?={{LUAU_TYPE_CODE_AHEAD}})
 
   # lookaround: LuauTypeStrayOptionalOperator reads a `?` that no type precedes. LuauTypeBinaryOperation and the operations on values read the operator after the `?`; the whitespace before anything else is left to LuauTypeLiteral.
   # workaround(vscode-oniguruma): VS Code's regex engine refuses a lookbehind nested in another, so the function-type arrow is spelled [^-]> (seen with vscode-oniguruma 2.0.1)
@@ -545,7 +560,7 @@ repository:
   # the generics after them are read in one scope, which a match on the
   # comment alone cannot carry on to the generics.
   LuauTypeOperatorComments:
-    begin: (?={{WS}}*{{LUAU_COMMENT_START}}\[=*\[)
+    begin: (?={{WS}}*{{LUAU_BLOCK_COMMENT_START}})
     patterns: [LuauComment, LuauTypeGenerics]
     # lookaround: LuauTypeLiteral reads a type after the comments, and its
     # end, like LuauTypeBinaryOperation's, reads a `<` after a comment's
@@ -806,5 +821,9 @@ variants:
   LuauLineStart:
     from: Luau
     node: $original
-    of: [LuauTypeTrailingBlockComment]
-    begin: ^(?!{{LUAU_BLOCK_COMMENT_ON_LINE}}){{#Whitespace}}?(?<#LuauCommentMark>--\[)(?<level#LuauCommentMark>[=]*)(?<#LuauCommentMark>\[)
+    of: [LuauTypeTrailingBlockComment, LuauTypeTrailingLongBlockComment, LuauTypeTrailingSlashBlockComment]
+    replace:
+      LuauTypeTrailingLongBlockComment:
+        begin: ^(?!{{LUAU_BLOCK_COMMENT_ON_LINE}}){{#Whitespace}}?(?<#LuauCommentMark>--\[)(?<level#LuauCommentMark>[=]*)(?<#LuauCommentMark>\[)
+      LuauTypeTrailingSlashBlockComment:
+        begin: ^(?!{{LUAU_BLOCK_COMMENT_ON_LINE}}){{#Whitespace}}?(?<#LuauCommentMark>{{SPARKDOWN_BLOCK_COMMENT_START}})

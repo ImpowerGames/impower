@@ -1,0 +1,61 @@
+---
+title: The Fare // note
+/* note
+   note */
+author: Ann /* note */ Lee
+contact: http:\//a.b and `http://a.b`
+---
+
+// note
+store coins = 9 // note
+store fare /* note */ = 2
+define character.RAFFLES { // note
+  name = "Raffles" // note
+  /* note
+     note */
+  motto = "a // b" /* note */
+}
+
+function half(n) // note
+  /* note
+     note */
+  local a = n /* note */ \ 2 // note
+  local b = a /* note
+    note */ + 1
+  return b//note
+end
+
+define style.hud {
+  color = "red" // note
+  /* note */
+}
+
+layout hud { /* note */
+  // note
+  text "Coins: {coins /* note */}" // note
+  row /* note
+    note */ #color=red {
+    image #src=https://note
+  }
+}
+
+component badge_x(n) { // note
+  text "{n}" /* note */
+}
+
+scene start // note
+  The stairs creak. // note
+  The stairs creak.//note
+  The door /* note */ is locked. # pause // note
+  & coins \= 2 // note
+  & coins = coins /* note */ + 1
+  if coins \ 2 > 1 then // note
+    You have {coins /* note */} coins.
+  end//note
+  /word/ //word// ///word///
+  -> next // note
+end
+
+scene next /* note */
+  -> DONE /* note */
+end

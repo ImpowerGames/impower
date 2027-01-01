@@ -12,8 +12,8 @@ variables:
     - '{{DISPLAY_CHAIN_ESCAPED_BRACE}}'
     - '{{DISPLAY_CHAIN_OPEN_BRACE}}'
 
-  # lookaround: Annotation's Tag reads a tag from its first marker to the line's
-  # end, comment openers included, so the chain text before a tag stops at the
+  # lookaround: Annotation's Tags read from the first marker to the line's end
+  # or a comment, so the chain text before a tag stops at the
   # first tag marker and DISPLAY_CHAIN_TAG takes the rest once. Letting the text
   # run past a marker would let each tag start at many places, and a line of
   # tags with no chain mark would take exponential time to refuse. For the same
@@ -24,12 +24,16 @@ variables:
     - '{{DISPLAY_CHAIN_ESCAPED_BRACE}}'
     - (?!{{DISPLAY_CHAIN_TEXT_BEFORE_TAG_END}})[^\r\n]
 
-  DISPLAY_CHAIN_TAG: '{{TAG_START}}[^\r\n]*?'
+  DISPLAY_CHAIN_TAG_PART:
+    - '{{TAG_START}}'
+    - '{{TAG_TEXT_UNIT}}'
+
+  DISPLAY_CHAIN_TAG: '{{TAG_START}}{{DISPLAY_CHAIN_TAG_PART}}*?'
 
   DISPLAY_CHAIN_TEXT: '{{DISPLAY_CHAIN_TEXT_BEFORE_TAG}}*?{{DISPLAY_CHAIN_TAG}}?'
 
-  # lookaround: Annotation's Tag reads a tag to the line's end, comment openers
-  # and a chain mark included, so ActionLineEnd and LineEnd end before it
+  # lookaround: Annotation's Tag reads a tag to the line's end, a chain mark
+  # included, so ActionLineEnd and LineEnd end before it
   # (EOL); a tag that ends in a chain mark is the chain's text, which
   # ActionLineChainTail and LineChainTail read. Only the rest of the line tells
   # the two tags apart, and the end is tried before the tail at every position.
@@ -94,7 +98,7 @@ variables:
     - \\.
     - '[^:\r\n]'
 
-  # lookaround: SparkdownInlineComment owns a `//` followed by whitespace or the line end, and SparkdownBlockComment a `/*`. BlockDialogue and InlineDialogue begin at the line's first character, or right after an arm's bar, and the comment after the display text, so the dialogue begin matches first under every order of DisplayStatements, and a begin that reads to a colon cannot be stopped by any rule's `end:`. The name's character is the variable to tighten: a slash is a name character unless it opens one of those comments (STORY_TEXT_SLASH).
+  # lookaround: SparkdownInlineComment owns a `//`, and SparkdownBlockComment a `/*`. BlockDialogue and InlineDialogue begin at the line's first character, or right after an arm's bar, and the comment after the display text, so the dialogue begin matches first under every order of DisplayStatements, and a begin that reads to a colon cannot be stopped by any rule's `end:`. The name's character is the variable to tighten: a slash is a name character unless it opens one of those comments (STORY_TEXT_SLASH).
   DIALOGUE_CHARACTER_NAME_CHARACTER:
     - \\.
     - '{{STORY_TEXT_SLASH}}'
@@ -121,6 +125,9 @@ variables:
 
   # lookaround: TextDirective owns a `(...)` that closes on its line, as in `BUNNY (Score: 42)`. A bracket that no `)` closes is part of the cue, so that `BUNNY (quiet: hello` stays one while its `)` is still to be typed. Up to the colon the two are the same characters, so no order of the rules, no `end:` and no tighter character tells them apart, only the rest of the line.
   DIALOGUE_CHARACTER_UNCLOSED_PAREN: '[(][^:)\r\n]*(?=:[^)\r\n]*$)'
+
+  # lookaround: InlineAction reads a line of text whose colon a `//` touches, as in a web address (`See http://example.com`), up to the comment. The begin of a cue alone on its line takes the colon before the comment's rule is tried, so no order of the rules can leave it to the text.
+  DIALOGUE_CHARACTER_BLOCK_COLON: '{{DISPLAY_COLON}}(?!{{LINE_COMMENT_MARK}})'
 
   DIALOGUE_CHARACTER_SEPARATOR: '{{DISPLAY_COLON}}{{DIALOGUE_CHARACTER_SEPARATOR_END}}'
 
@@ -179,7 +186,7 @@ variables:
     - '{{SPARKDOWN_BLOCK_COMMENT_START}}'
     - \k<indent>{{WS}}
 
-  # lookaround: a block keeps a line that is blank, a comment (a `//` that whitespace or the line's end follows, as SparkdownInlineComment reads one, so `//italic//` is text), or indented past `indent`, the indent of the line it opened on (BLOCK_START), and leaves any other line to its parent.
+  # lookaround: a block keeps a line that is blank, a comment, or indented past `indent`, the indent of the line it opened on (BLOCK_START), and leaves any other line to its parent.
   BLOCK_DISPLAY_END: ^(?!{{BLOCK_DISPLAY_LINE_INSIDE}})
 
   BLOCK_DIALOGUE_STATEMENT_START:
@@ -478,7 +485,7 @@ repository:
   BlockDialogue:
     tag: definition(string)
     name: string.display.dialogue.block.sd
-    begin: '{{BLOCK_START}}(?<#Annotation|#DialogueCharacter>{{DIALOGUE_CHARACTER_HEAD}})(?<#ColonSeparator>{{DISPLAY_COLON}}){{#ExtraWhitespace}}?{{BLOCK_HEAD_END}}'
+    begin: '{{BLOCK_START}}(?<#Annotation|#DialogueCharacter>{{DIALOGUE_CHARACTER_HEAD}})(?<#ColonSeparator>{{DIALOGUE_CHARACTER_BLOCK_COLON}}){{#ExtraWhitespace}}?{{BLOCK_HEAD_END}}'
     patterns: [BlockLineComment, Annotation, Newline, BlockLineBlank, AssetLine, BlockLineContinue]
     stopBefore:
       - '{{BLOCK_DISPLAY_END}}'

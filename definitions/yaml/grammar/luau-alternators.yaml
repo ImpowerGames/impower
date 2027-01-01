@@ -19,9 +19,7 @@ variables:
   # `end` and glue for the reason ARM_CHARACTER gives.
   ARM_BLOCK_COMMENT_CHARACTER: (?!{{ARM_TEXT_END}}){{BLOCK_COMMENT_CHARACTER}}
 
-  ARM_COMMENT_START:
-    - '{{WS}}*{{COMMENT_START}}'
-    - '{{STORY_COMMENT_START}}'
+  ARM_COMMENT_START: '{{WS}}*{{LUAU_COMMENT_START}}'
 
   # lookaround: ArmLineComment and ArmBlockComment read a comment after an arm's
   # stray text, so ArmUnknown stops at its opener. Ordering cannot do this:
@@ -29,8 +27,8 @@ variables:
   # DivertTarget and ArmTunnel read a word or an arrow inside it as a target.
   ARM_STRAY_CHARACTER: (?!{{ARM_COMMENT_START}}){{ARM_CHARACTER}}
 
-  ARM_LINE_COMMENT_MARK:
-    - '{{COMMENT_START}}'
+  ARM_DIVERT_COMMENT_MARK:
+    - '{{LUAU_DASH_COMMENT_START}}'
     - '{{LINE_COMMENT_MARK}}'
 
   ARM_END_ON_LINE:
@@ -46,6 +44,24 @@ variables:
   ARM_TAG_END:
     - '{{ARM_END_ON_LINE}}'
     - '{{GLUED_ARM_END}}'
+
+  ARM_TAG_UNIT_END:
+    - '{{ARM_TAG_END}}'
+    - '{{WS}}*{{TAG_COMMENT_START}}'
+    - '{{TAG_ESCAPED_SLASHES}}'
+    - '{{BLOCK_COMMENT_CLOSED}}'
+
+  # lookaround: as TAG_TEXT_UNIT, in an arm, whose end stands before its bar, its `end` or its glue.
+  ARM_TAG_UNIT:
+    - '{{TAG_ESCAPED_SLASHES}}'
+    - '[`]+[^`|\r\n]+[`]+'
+    - '{{BLOCK_COMMENT_CLOSED}}'
+    - (?!{{ARM_TAG_UNIT_END}})[^\r\n]
+
+  # lookaround: as TAG_PLAIN_TEXT, where no brace is read.
+  ARM_TAG_PLAIN_TEXT:
+    - '[`]+[^`\r\n]+[`]+'
+    - (?!{{TAG_PLAIN_TEXT_END}})[^\n]
 
   # lookaround: where a styled span's text ends in an alternator's arm: where
   # SPAN_END says, and where the arm itself ends. A one-line alternator's arm
@@ -223,6 +239,12 @@ variables:
     - '{{LUAU_BALANCED_BRACKETS_BEHIND}}*{{LUAU_LONE_BRACKET_TEXT_BEHIND}}?\]\]'
     - '{{LUAU_TEXT_TO_LEVEL_1_CLOSE_BEHIND}}*\]=\]'
     - '{{LUAU_TEXT_TO_LONGER_CLOSE_BEHIND}}*\]={2,}\]'
+    - '{{LUAU_TEXT_TO_SLASH_CLOSE_BEHIND}}*[*]+[/]'
+
+  LUAU_TEXT_TO_SLASH_CLOSE_BEHIND:
+    - '[^/*\r\n]'
+    - '[*]+[^*/\r\n]'
+    - '[/]+[^*/\r\n]'
 
   LUAU_LONE_BRACKET_TEXT_BEHIND: \[([^\[\]\r\n]{{LUAU_BALANCED_BRACKETS_BEHIND}}*)?
 
@@ -336,14 +358,14 @@ repository:
     name: meta.divert
     begin: '{{#OptionalWhitespace}}(?<#TunnelMark|#DivertMark>{{DIVERT_OPEN_MARK}})'
     patterns: [
-      ArmTag, ArmTunnel, DivertLoad, DivertTarget, ArmLineComment, ArmBlockComment, ExtraWhitespace, ArmUnknown
+      ArmTag, ArmTunnel, DivertLoad, DivertTarget, ArmDivertLineComment, ArmBlockComment, ExtraWhitespace, ArmUnknown
     ]
     stopBefore: '{{ARM_DIVERT_END}}'
 
   ArmTunnel:
     begin: '{{#OptionalWhitespace}}{{#DivertMark}}'
     patterns: [
-      ArmTag, ArmTunnel, DivertLoad, DivertTarget, ArmLineComment, ArmBlockComment, ExtraWhitespace, ArmUnknown
+      ArmTag, ArmTunnel, DivertLoad, DivertTarget, ArmDivertLineComment, ArmBlockComment, ExtraWhitespace, ArmUnknown
     ]
     stopBefore: '{{ARM_DIVERT_END}}'
 
@@ -355,7 +377,13 @@ repository:
   ArmLineComment:
     tag: lineComment
     name: comment.line.sd
-    match: '{{#OptionalWhitespace}}(?<#ArmLineCommentMark>{{ARM_LINE_COMMENT_MARK}})(?<#ArmLineCommentText>{{ARM_CHARACTER}}*)'
+    match: '{{#OptionalWhitespace}}(?<#ArmLineCommentMark>{{LINE_COMMENT_MARK}})(?<#ArmLineCommentText>{{ARM_CHARACTER}}*)'
+
+  ArmDivertLineComment:
+    node: ArmLineComment
+    tag: lineComment
+    name: comment.line.sd
+    match: '{{#OptionalWhitespace}}(?<#ArmLineCommentMark>{{ARM_DIVERT_COMMENT_MARK}})(?<#ArmLineCommentText>{{ARM_CHARACTER}}*)'
 
   ArmLineCommentMark:
     tag: lineComment
@@ -377,12 +405,20 @@ repository:
   ArmTag:
     tag: docComment
     name: comment.line.sd entity.tag.sd
-    match: (?<#Whitespace>{{WS}}*)(?<#TagMark>{{TAG_START}})(?<#ArmTagContent>.*?)(?={{ARM_TAG_END}})
+    match: (?<#Whitespace>{{WS}}*)(?<#TagMark>{{TAG_START}})(?<#ArmTagContent>{{ARM_TAG_UNIT}}*)
 
   ArmTagContent:
     tag: content
     name: punctuation.definition.comment.content.sd
-    match: .+
+    # lookaround: as TagContent's.
+    begin: (?=.)
+    patterns: [SparkdownBlockComment, TagEscape, ArmTagText]
+    stopBefore: $
+
+  ArmTagText:
+    tag: content
+    name: punctuation.definition.comment.content.sd
+    match: '{{ARM_TAG_PLAIN_TEXT}}+'
 
   ArmInlineText:
     patterns: [Escape, Raw, Glue, TextCommand, ArmMarks, PlainText]
@@ -428,7 +464,8 @@ repository:
   LuauSparkdownInlineGluedAlternatorArm:
     begin: (?=\S)(?![|])
     patterns: [
-      Escape, ArmDivert, LuauFunctionCallShorthand, LuauInterpolatedStringExpression, ArmTag, GluedArmInlineText
+      Escape, ArmLineComment, ArmBlockComment, ArmDivert, LuauFunctionCallShorthand, LuauInterpolatedStringExpression,
+      ArmTag, GluedArmInlineText
     ]
     # eslint-disable-next-line sparkdown-grammar/scoped-end-has-bailout
     stopBefore:
@@ -439,7 +476,10 @@ repository:
   # before the arm is `ExtraWhitespace`'s.
   LuauSparkdownAlternatorArm:
     begin: (?=\S)(?![|])
-    patterns: [Escape, ArmDivert, LuauFunctionCallShorthand, LuauInterpolatedStringExpression, ArmTag, ArmInlineText]
+    patterns: [
+      Escape, ArmLineComment, ArmBlockComment, ArmDivert, LuauFunctionCallShorthand, LuauInterpolatedStringExpression,
+      ArmTag, ArmInlineText
+    ]
     stopBefore:
       - '{{ARM_END_ON_LINE}}'
       - '{{NL}}'

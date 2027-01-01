@@ -41,13 +41,13 @@ variables:
   LUAU_LINE_END_PAST_TARGET_NAME: (?!\G)$
 
   # lookaround: `LuauBodyOperation`'s operators end with their line there, and the value on the next line is `LuauBodyLineContinuation`'s or the body's.
-  LUAU_LINE_END_AFTER_COMMENT: (?=$)(?<=\]=*\]{{WS}}*)
+  LUAU_LINE_END_AFTER_COMMENT: (?=$)(?<={{LUAU_BLOCK_COMMENT_CLOSE}}{{WS}}*)
 
   # lookaround: LuauTypeTrailingBlockCommentClose reads the closer of a comment after the return type, and LuauFunctionDeclarationName what follows the header's word.
-  LUAU_FUNCTION_BODY_AT_COMMENT_CLOSE: (?<!{{LUAU_FUNCTION_HEADER}})(?=\]=*\]{{LUAU_TYPE_CODE_AHEAD}})
+  LUAU_FUNCTION_BODY_AT_COMMENT_CLOSE: (?<!{{LUAU_FUNCTION_HEADER}})(?={{LUAU_BLOCK_COMMENT_CLOSE}}{{LUAU_TYPE_CODE_AHEAD}})
 
   # lookaround: `LuauTypeTrailingBlockComment` reads its closing brackets before a `do`, which is a loop's in a condition, so `LUAU_FUNCTION_BODY_AT_COMMENT_CLOSE` does not see them. After a return type the `do` begins the body.
-  LUAU_FUNCTION_BODY_AT_DO_AFTER_COMMENT: (?<=\]=*\])(?<!{{LUAU_FUNCTION_HEADER}})(?=do{{LUAU_NAME_END}})
+  LUAU_FUNCTION_BODY_AT_DO_AFTER_COMMENT: (?<={{LUAU_BLOCK_COMMENT_CLOSE}})(?<!{{LUAU_FUNCTION_HEADER}})(?=do{{LUAU_NAME_END}})
 
   # lookaround: LuauFunctionReturnType reads the header's type to its end, and LuauFunctionDeclarationName what follows the header's word, so the body opens only after a complete type.
   LUAU_FUNCTION_BODY_AT_SPACED_STATEMENT: (?<={{LUAU_TYPE_END}})(?<!{{LUAU_FUNCTION_HEADER}})(?={{WS}}+{{LUAU_NOT_END_COMMENT_OR_RETURN_TYPE_AHEAD}}\S)
@@ -64,7 +64,7 @@ variables:
 
   LUAU_SEMICOLON_OR_BLOCK_COMMENT_START:
     - ;
-    - '{{LUAU_COMMENT_START}}\[=*\['
+    - '{{LUAU_BLOCK_COMMENT_START}}'
 
   # lookaround: comments that end the header's line are the definition's `LuauComment`'s, so that `LuauFunctionHeaderLineBreak` takes the line break after them; no rule of the body can carry it.
   LUAU_FUNCTION_BODY_AT_SEMICOLON_OR_COMMENT: (?<={{LUAU_TYPE_END}}{{WS}}*)(?<!{{LUAU_FUNCTION_HEADER}}{{WS}}*)(?={{WS}}*{{LUAU_SEMICOLON_OR_BLOCK_COMMENT_START}})(?!{{LUAU_COMMENTS_TO_LINE_END}})
@@ -273,7 +273,11 @@ variables:
 
   LUAU_DEFINITION_NAME_BEHIND: '{{LUAU_NAME_BEHIND}}([.]{{LUAU_NAME_BEHIND}})?'
 
-  LUAU_LONG_BRACKET_ON_LINE_BEHIND: '{{LUAU_COMMENT_START}}?{{LUAU_LONG_STRING_ON_LINE_BEHIND}}{{WS}}*'
+  LUAU_LONG_BRACKET_OR_COMMENT_BEHIND:
+    - '{{LUAU_DASH_COMMENT_START}}?{{LUAU_LONG_STRING_ON_LINE_BEHIND}}'
+    - '{{BLOCK_COMMENT_CLOSED}}'
+
+  LUAU_LONG_BRACKET_ON_LINE_BEHIND: '{{LUAU_LONG_BRACKET_OR_COMMENT_BEHIND}}{{WS}}*'
 
   LUAU_BARE_ARGUMENT_BEHIND:
     - '{{LUAU_BRACELESS_DOUBLE_QUOTED}}'
@@ -324,7 +328,7 @@ variables:
     - '{{LUAU_INDEXER_START}}'
 
   # lookaround: `LuauAccessPath` ended before the comment, whose first line cannot show that a member follows its close, so the member is told by the brackets behind it. `LuauAccessPath` reads a member after an index itself, and no other value that ends in them has one. An index is left out: `LuauTableIndexDeclaration` begins the same way after a comment.
-  LUAU_MEMBER_AFTER_EARLIER_COMMENT: (?=[.]{{WS}}*{{LUAU_WORD}})(?<=\]=*\]{{WS}}*)
+  LUAU_MEMBER_AFTER_EARLIER_COMMENT: (?=[.]{{WS}}*{{LUAU_WORD}})(?<={{LUAU_BLOCK_COMMENT_CLOSE}}{{WS}}*)
 
   # lookaround: `LuauComment` begins at the same comment, as `LuauCommentedPropertyAccess` says.
   LUAU_COMMENTED_MEMBER_START:
@@ -332,7 +336,8 @@ variables:
     - '{{LUAU_MEMBER_AFTER_EARLIER_COMMENT}}'
 
   LUAU_TERNARY_PRECEDING_TOKEN:
-    - '[-+*/\\%^<>=~(\[{,]'
+    - '[-+*\\%^<>=~(\[{,]'
+    - '{{LUAU_DIVISION_BEHIND}}'
     - '[.][.]'
     - '{{LUAU_NAME_START_BEHIND}}{{LUAU_TERNARY_PRECEDING_KEYWORDS}}'
 
