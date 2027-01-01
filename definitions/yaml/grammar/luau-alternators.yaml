@@ -553,20 +553,25 @@ variables:
 
   # lookaround: read only in lookbehinds, with no lookaround of its own. Code
   # with no bracket left open: a string, a long string or a block comment is
-  # passed over whole, and brackets are paired up to two deep, square ones
-  # apart from the others. An index does not begin with `[` or `=`, which
-  # would make two readings of a long string.
+  # passed over whole, and brackets are paired with their own kind, up to two
+  # deep. An index does not begin with `[` or `=`, which would make two
+  # readings of a long string.
   LUAU_PAIRED_TEXT_BEHIND:
     - '[^()\[\]{}"''`\n]'
     - '{{LUAU_REASSIGNMENT_STRING}}'
     - '{{LUAU_LONG_STRING_ON_LINE_BEHIND}}'
 
+  LUAU_PAIRED_INDEX_BRACKET_BEHIND:
+    - '[(]{{LUAU_PAIRED_TEXT_BEHIND}}*[)]'
+    - '[{]{{LUAU_PAIRED_TEXT_BEHIND}}*[}]'
+
   LUAU_PAIRED_INDEX_START_BEHIND:
     - '[^()\[\]{}"''`=\n]'
     - '{{LUAU_REASSIGNMENT_STRING}}'
+    - '{{LUAU_PAIRED_INDEX_BRACKET_BEHIND}}'
 
   LUAU_PAIRED_INNER_BEHIND:
-    - '[({]{{LUAU_PAIRED_TEXT_BEHIND}}*[)}]'
+    - '{{LUAU_PAIRED_INDEX_BRACKET_BEHIND}}'
     - \[({{LUAU_PAIRED_INDEX_START_BEHIND}}{{LUAU_PAIRED_TEXT_BEHIND}}*)?\]
 
   LUAU_PAIRED_OUTER_TEXT_BEHIND:
@@ -575,7 +580,8 @@ variables:
 
   LUAU_PAIRED_CODE_BEHIND:
     - '{{LUAU_PAIRED_TEXT_BEHIND}}'
-    - '[({]{{LUAU_PAIRED_OUTER_TEXT_BEHIND}}*[)}]'
+    - '[(]{{LUAU_PAIRED_OUTER_TEXT_BEHIND}}*[)]'
+    - '[{]{{LUAU_PAIRED_OUTER_TEXT_BEHIND}}*[}]'
     - \[({{LUAU_PAIRED_INDEX_START_BEHIND}}{{LUAU_PAIRED_OUTER_TEXT_BEHIND}}*)?\]
 
   LUAU_TEXT_WITHOUT_BRACES_BEHIND:
@@ -587,6 +593,7 @@ variables:
   LUAU_BRACE_LINE_INDEX_START_BEHIND:
     - '[^{}\[="''`\n]'
     - '{{LUAU_REASSIGNMENT_STRING}}'
+    - '[{][^{}"''`\n]*[}]'
 
   LUAU_INNER_BRACES_BEHIND: '[{]{{LUAU_TEXT_WITHOUT_BRACES_BEHIND}}*[}]'
 
