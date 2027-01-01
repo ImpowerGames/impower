@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { coded } from "../reportText";
 import { askType } from "./luauCompletions";
-import { ITEM, livingSession, reports, SCENE, STRICT } from "./typeReports";
+import { ITEM, livingSession, reports, SCENE, STRICT, wrong } from "./typeReports";
 import { lines, MAIN, OTHER } from "./undeclaredPropertyReports";
 
 const LIMIT = 240_000;
@@ -80,7 +80,23 @@ describe.each([
 
   it("takes the type where a name is a type too", async () => {
     const both = lines("type intro = number", "define gem {", "  size = 1", "}", "define gem.ruby {", "}", "scene gem", "  Hi.", "end", "scene ruby", "  Hi.", "end");
-    expect(await reports(head + NAMES + both + inFunction("local a: intro = 5", "local b: gem = gem.ruby", "local c: ruby = gem.ruby"))).not.toContainEqual(expect.stringContaining("as-type"));
+    const found = await reports(head + NAMES + both + inFunction('local a: intro = "text"', "local b: gem = gem.ruby", "local c: ruby = gem.ruby"));
+    expect(found.filter((report) => /Expected|Unknown type|as-type/.test(report))).toEqual(head === STRICT ? [wrong('"text"', "number", "string")] : []);
+  });
+
+  it.each([
+    { says: "a scene, not a local function elsewhere", declared: lines("function other()", "  local function pick()", "  end", "  pick()", "end", "scene pick", "  Hi.", "end"), expected: aScene("pick") },
+    { says: "a store, not a local function elsewhere", declared: lines("function other()", "  local function pick()", "  end", "  pick()", "end", "store pick = 1"), expected: aStore("pick") },
+    { says: "nothing, where only a local function elsewhere has the name", declared: lines("function other()", "  local function pick()", "  end", "  pick()", "end"), expected: nothing("pick") },
+    { says: "a store, not a branch of a scene", declared: lines("store pick = 1", "scene other", "  -> pick", "  branch pick", "    Ho.", "  end", "end"), expected: aStore("pick") },
+  ])("is told that it names $says", async ({ declared, expected }) => {
+    const found = await reports(head + SCENE + declared + inFunction("local value: pick = 5"));
+    expect(found.filter((report) => /Unknown type|as-type/.test(report))).toEqual([expected]);
+  });
+
+  it("is told that it names the script's store, not the library's function", async () => {
+    const found = await reports(head + SCENE + lines("store print = 1") + inFunction("local value: print = 5"));
+    expect(found.filter((report) => /Unknown type|as-type/.test(report))).toEqual([aStore("print")]);
   });
 });
 

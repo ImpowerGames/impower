@@ -20,18 +20,19 @@ const holdsPathTo = (locations: object | undefined, name: string): boolean =>
   Object.keys(locations ?? {}).some((path) => path.slice(path.lastIndexOf(".") + 1) === name);
 
 export function namesAsTypes(
-  { functionLocations = {}, sceneLocations = {}, branchLocations, labelLocations }: SparkProgram,
+  { sceneLocations = {}, branchLocations, labelLocations }: SparkProgram,
   functions: ReadonlySet<string>,
   census: readonly CensusName[],
 ): (name: string) => Reported | undefined {
   const isDeclaredAs = (declares: string, name: string) => census.some((entry) => entry.declares === declares && entry.name === name);
   return (name) => {
-    if (functions.has(name) || Object.hasOwn(functionLocations, name) || LIBRARY_FUNCTIONS.has(name)) return report(diagnostics["function-as-type"], { name });
+    if (functions.has(name)) return report(diagnostics["function-as-type"], { name });
     if (Object.hasOwn(sceneLocations, name)) return report(diagnostics["scene-as-type"], { name });
-    if (holdsPathTo(branchLocations, name)) return report(diagnostics["branch-as-type"], { name });
-    if (holdsPathTo(labelLocations, name)) return report(diagnostics["label-as-type"], { name });
     if (isDeclaredAs("c", name)) return report(diagnostics["constant-as-type"], { name });
     if (isDeclaredAs("g", name)) return report(diagnostics["store-as-type"], { name });
+    if (holdsPathTo(branchLocations, name)) return report(diagnostics["branch-as-type"], { name });
+    if (holdsPathTo(labelLocations, name)) return report(diagnostics["label-as-type"], { name });
+    if (LIBRARY_FUNCTIONS.has(name)) return report(diagnostics["function-as-type"], { name });
     return undefined;
   };
 }
