@@ -31,7 +31,7 @@ function claimsOf(source = RADIO) {
   const replayed = new Map<unknown, number>();
   const claims = new LineClaims(
     {
-      replayed: { has: () => replayed.size > 0, branchOf: (_showing, node) => replayed.get(node) },
+      replayed: { has: (_showing, node) => replayed.has(node), branchOf: (_showing, node) => replayed.get(node) },
       showings: records.showings,
       layouts: records.layouts,
       scopes: {

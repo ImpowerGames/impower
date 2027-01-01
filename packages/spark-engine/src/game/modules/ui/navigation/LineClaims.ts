@@ -56,7 +56,7 @@ export class LineClaims {
 
   protected mountedBranch(showing: string, node: BranchingNode): number | undefined {
     const { layouts, replayed } = this._parts;
-    if (replayed.has(showing)) {
+    if (replayed.has(showing, node)) {
       return replayed.branchOf(showing, node);
     }
     const mounted = layouts.get(showing);

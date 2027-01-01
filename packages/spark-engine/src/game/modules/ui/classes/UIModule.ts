@@ -222,6 +222,7 @@ export class UIModule extends Module<UIState, UIMessageMap, UIBuiltins> {
     this.parts.swaps.forgetRefused();
     this.clears.reset();
     this.catalog.rebuild();
+    this.parts.replayedBranches.forget();
   }
 
   override onStart(): void {

@@ -3,7 +3,7 @@ import type { SparkProgram } from "@impower/sparkdown/src/compiler/types";
 import type { LayoutInstruction } from "../../../core/types/Instruction";
 import type { VmBindingRuntime } from "../reactive/VmBindingRuntime";
 import type { UIStateStore } from "../state/UIStateStore";
-import type { BranchingNode } from "../utils/mountedBranch";
+import { branchSource, type BranchingNode } from "../utils/mountedBranch";
 import { streamKey } from "../utils/streamTemplate";
 import type { HasEntry, StandingBranch, TemplatedScopes } from "../utils/templatedScopes";
 import { showingName } from "./layoutPaths";
@@ -47,15 +47,15 @@ export class ReplayedBranches {
     this._changes = [];
     const { store, scopes } = this._parts;
     this._standing = new Map(
-      Object.entries(store.state.replayedBranches ?? {}).flatMap(([showing, saved]) => {
-        const branches = scopes.savedBranches(showing, saved, this.entriesOf(showing));
-        return branches ? [[showing, branches] as const] : [];
-      }),
+      Object.entries(store.state.replayedBranches ?? {}).map(([showing, saved]) => [
+        showing,
+        scopes.savedBranches(showing, saved, this.entriesOf(showing)),
+      ]),
     );
   }
 
-  has(showing: string): boolean {
-    return this._standing.has(showing);
+  has(showing: string, node: BranchingNode): boolean {
+    return this._standing.get(showing)?.has(node) ?? false;
   }
 
   branchOf(showing: string, node: BranchingNode): number | undefined {
@@ -79,7 +79,10 @@ export class ReplayedBranches {
       return;
     }
     state.replayedBranches = Object.fromEntries(
-      saved.map(([showing, branches]) => [showing, [...branches.values()].map(({ chosen }) => chosen ?? null)]),
+      saved.map(([showing, branches]) => [
+        showing,
+        [...branches].map(([node, { chosen }]) => ({ source: branchSource(node), chosen })),
+      ]),
     );
   }
 

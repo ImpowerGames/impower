@@ -17,6 +17,17 @@ const IF = `if flag then
       content.own #kind=dialogue { text }
     end`;
 
+const EACH = `for item in items do
+      content.own #kind=dialogue { text }
+    end`;
+
+const MATCH = `match mode do
+      case "custom"
+        content.own #kind=dialogue { text }
+      else
+        content.other { text }
+    end`;
+
 const TEMPLATE = `stream.thread {
       template.bubble {
         if flag then
@@ -61,18 +72,28 @@ end
 
 const openLayouts = (h: Harness): string[] => (h.game.module.ui.state.layout ?? []).map(({ path }) => path.join("/"));
 
-async function handedOver(source: string, line: string) {
-  const row = source.split("\n").findIndex((text) => text.includes(`: ${line}`) || text.trim().startsWith(line));
-  const at = () => createHarness(source, row, { autoOpenAll: false, reactive: true, connect: false });
-  const { game: planner } = at();
+const rowOf = (source: string, line: string): number =>
+  source.split("\n").findIndex((text) => text.includes(`: ${line}`) || text.trim().startsWith(line));
+
+const unconnected = (source: string, row: number) =>
+  createHarness(source, row, { autoOpenAll: false, reactive: true, connect: false });
+
+async function routeLoaded(source: string, into: string, line: string) {
+  const row = rowOf(source, line);
+  const { game: planner } = unconnected(source, row);
   planner.setStartFrom({ file: MAIN_URI, line: row });
   planner.simulate();
   expect(planner.simulation).toBe("success");
-  const h = at();
+  const h = unconnected(into, row);
   expect(h.game.load(planner.checkpointJson(planner.newestCheckpoint())!)).toBe(true);
   await h.reconnect();
   await flushMicrotasks(10);
-  await h.preview(row);
+  return h;
+}
+
+async function handedOver(source: string, line: string) {
+  const h = await routeLoaded(source, source, line);
+  await h.preview(rowOf(source, line));
   await flushMicrotasks(30);
   return h;
 }
@@ -98,6 +119,9 @@ const CASES: { name: string; source: string; box: boolean }[] = [
   { name: "in a component's `if`", source: story("frame(flag)", "MIA: hello", ON), box: false },
   { name: "in an `if` turned on two lines before", source: story(IF, "Zero.\n& flag = true\nOne.\nMIA: hello", OFF), box: false },
   { name: "in an `if` turned off two lines before", source: story(IF, "Zero.\n& flag = false\nOne.\nMIA: hello", ON), box: true },
+  { name: "in a `for` over a table filled two lines before", source: story(EACH, 'Zero.\n& items[1] = "a"\nOne.\nMIA: hello', "store items = {}"), box: false },
+  { name: "in a `for` over a table emptied two lines before", source: story(EACH, "Zero.\n& items[1] = nil\nOne.\nMIA: hello", 'store items = { "a" }'), box: true },
+  { name: "in a `match` switched two lines before", source: story(MATCH, 'Zero.\n& mode = "custom"\nOne.\nMIA: hello', 'store mode = "other"'), box: false },
   { name: "in an `if` turned on just before", source: story(IF, "Zero.\n& flag = true\nMIA: hello", OFF), box: true },
   { name: "in an `if` turned off just before", source: story(IF, "Zero.\n& flag = false\nMIA: hello", ON), box: false },
 ];
@@ -145,6 +169,29 @@ describe("a preview routes a line by the branch its open layout shows, as play d
       expect(openLayouts(h)).toEqual(["scene_ui", "choices"]);
       expect(drawnElements(h)("title")).toEqual(["Chapter", "Chapter"]);
     }
+  }, 60_000);
+
+  test("the mounted layout answers once the program is updated, whether or not its layouts are the same ones", async () => {
+    const source = story(IF, "Zero.\n& flag = true\nOne.\nMIA: hello", OFF);
+    for (const reused of [false, true]) {
+      const h = await routeLoaded(source, source, "hello");
+      const holdsLine = () => h.game.module.ui.showingHoldsLine("scene_ui", "dialogue", {});
+      expect(holdsLine()).toBe(true);
+      const program = unconnected(source, rowOf(source, "hello")).game.program!;
+      h.game.updateProgram(reused ? { ...program, sparkle: h.game.program!.sparkle } : program);
+      await h.reconnect();
+      await flushMicrotasks(10);
+      expect(h.game.vm.global("flag")).toMatchObject({ value: false });
+      expect(holdsLine()).toBe(false);
+    }
+  }, 60_000);
+
+  test("a route saved before a condition was edited does not answer for the edited one", async () => {
+    const source = story(IF, "Zero.\nMIA: hello", ON);
+    const edited = source.replace("if flag then\n      content", "if not flag then\n      content");
+    expect(edited).not.toBe(source);
+    const h = await routeLoaded(source, edited, "hello");
+    expect(h.game.module.ui.showingHoldsLine("scene_ui", "dialogue", {})).toBe(false);
   }, 60_000);
 
   test("a condition that changes the story has run as often at the previewed line as in play", async () => {

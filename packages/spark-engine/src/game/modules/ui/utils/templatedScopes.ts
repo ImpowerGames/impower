@@ -35,7 +35,8 @@ import type { Instructions, SurroundingReads } from "../../../core/types/Instruc
 import { callBase, placeName, slotPlace, type ElementPlace } from "../inspect/LayoutCatalog";
 import { showingName } from "../navigation/layoutPaths";
 import type { LoopEntry } from "./loopItems";
-import type { BranchingNode } from "./mountedBranch";
+import type { SavedBranch } from "../state/UIStateStore";
+import { branchSource, type BranchingNode } from "./mountedBranch";
 
 export type ScopeEnv = Record<string, unknown>;
 
@@ -89,8 +90,6 @@ export interface StandingBranch {
   chosen: number | undefined;
   deps?: BranchReads;
 }
-
-const changedAny = ({ globals, tables }: Deps): boolean => globals.length > 0 || tables.length > 0;
 
 const readsAny = ({ globals, tables }: BranchReads, changed: Deps): boolean =>
   changed.globals.some((name) => globals.has(name)) || changed.tables.some((table) => tables.has(table));
@@ -397,24 +396,25 @@ export class TemplatedScopes {
       this.linePaths(layout, hasEntry).map(([node, paths]) => {
         const known = before?.get(node);
         const stands =
-          known !== undefined &&
+          known?.deps !== undefined &&
           known.paths.length === paths.length &&
-          known.paths.every((path, index) => path === paths[index]) &&
-          !(known.deps ? readsAny(known.deps, changed) : changedAny(changed));
-        return [node, stands ? known : this.standingBranch(paths, node)];
+          known.paths.every((path, index) => path === paths[index]);
+        return [node, stands && !readsAny(known.deps!, changed) ? known : this.standingBranch(paths, node)];
       }),
     );
   }
 
   savedBranches(
     layout: string,
-    saved: readonly (number | null)[],
+    saved: readonly SavedBranch[],
     hasEntry: HasEntry,
-  ): ReadonlyMap<BranchingNode, StandingBranch> | undefined {
-    const nodes = this.linePaths(layout, hasEntry);
-    return nodes.length === saved.length
-      ? new Map(nodes.map(([node, paths], index) => [node, { paths, chosen: saved[index] ?? undefined }]))
-      : undefined;
+  ): ReadonlyMap<BranchingNode, StandingBranch> {
+    return new Map(
+      this.linePaths(layout, hasEntry).flatMap(([node, paths], index) => {
+        const { source, chosen } = saved[index] ?? {};
+        return source === branchSource(node) ? [[node, { paths, chosen }] as const] : [];
+      }),
+    );
   }
 
   mounted(layout: string): void {

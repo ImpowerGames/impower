@@ -1,6 +1,20 @@
-import type { ForNode, IfNode, MatchNode } from "@impower/sparkdown/src/compiler/types";
+import type { Binding, ForNode, IfNode, MatchNode } from "@impower/sparkdown/src/compiler/types";
 
 export type BranchingNode = IfNode | MatchNode | ForNode;
+
+const bindingsOf = (node: BranchingNode): (Binding | undefined)[] => {
+  switch (node.kind) {
+    case "if":
+      return node.branches.map(({ condition }) => condition);
+    case "match":
+      return [node.expr, ...node.cases.map(({ value }) => value)];
+    case "for":
+      return [node.each, node.numeric?.from, node.numeric?.to, node.numeric?.step];
+  }
+};
+
+export const branchSource = (node: BranchingNode): string =>
+  JSON.stringify([node.kind, ...bindingsOf(node).map((binding) => binding?.source)]);
 
 type MountedRegion = { ended?: true } & (
   | { kind: "cond"; node: IfNode | MatchNode; active: number; scope: MountedScope }
