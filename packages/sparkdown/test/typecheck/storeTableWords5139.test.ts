@@ -117,6 +117,13 @@ describe("the words of a table that a definition takes from a store of its own f
     expect(await places(`${HELPERS}store mine = { tags = { "a", word() } }\n${kind('{ tags: { "a" | "b" } }', '{ tags = { "a" } }')}${AXE}${SCENE}`)).toEqual(["mine"]);
   });
 
+  test("stores that choose between each other again and again end, and the last one goes by its name", async () => {
+    const ladder = Array.from({ length: 40 }, (_, at) => `store word_${at + 1} = flag and word_${at} or word_${at}`);
+    const text = (at: number) => lines("store flag = true", 'store word_0 = "angry"', ...ladder, `store mine = { mood = word_${at} }`) + MOOD + AXE + SCENE;
+    expect(await inBothModes(text(4))).toEqual([]);
+    expect(await places(text(40))).toEqual(["mine"]);
+  });
+
   test("a written type without words and a cast are held to", async () => {
     for (const store of ['store mine: { mood: string } = { mood = "angry" }', 'store mine = { mood = "angry" } :: { mood: string }', 'store mine = { mood = "angry" :: string }']) expect(await places(`${store}\n${MOOD}${AXE}${SCENE}`)).toEqual(["mine"]);
     for (const store of ['store mine: any = { mood = "angry" }', 'store mine: { mood: "calm" | "angry" } = { mood = "angry" }']) expect(await inBothModes(`${store}\n${MOOD}${AXE}${SCENE}`)).toEqual([]);

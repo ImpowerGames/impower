@@ -247,7 +247,8 @@ class StartingTables {
     return type === ANY ? this.asRead(place) : valueOf(type, this.at);
   }
 
-  private ownChoice(followed: Followed, { ifTrue, others }: Choices, { read }: SamePlace): AstExpr {
+  private ownChoice(followed: Followed, { ifTrue, others }: Choices, { read, isShared }: SamePlace): AstExpr {
+    if (++this.parts > MOST_PARTS) return this.asRead({ read, isShared });
     const follow = (from: AstExpr) => this.follow({ ...followed, from });
     const choices = [...ifTrue.map(follow).filter((choice) => !choice || !isFalsy(choice.from)), ...others.map(follow)];
     return choices.map((choice) => this.ownValue(choice, { read, isShared: true })).reduce((either, or) => new AstExprIfElse(this.at, valueOf(ANY), true, either, true, or));
