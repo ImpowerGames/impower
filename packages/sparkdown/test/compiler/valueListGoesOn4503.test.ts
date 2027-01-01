@@ -3,6 +3,7 @@ import type { RecordingContext } from "../corpus/recordedTests";
 import { loadOfficialLuauVm } from "../luau-conformance/officialLuauVm";
 import { makeRuntimeStoryFromSource } from "../runtime/runtimeRecordingHarness";
 import { parseSource } from "./grammarSnapshot";
+import { expanded } from "./grammarSource";
 import { Editor, expectParity, openRegistry } from "./incrementalParity";
 import { statementExtentProblems } from "./luauStatementExtents";
 import { LuauUnitCompile, NOT_SYNTAX_IN_STORY } from "./luauUnitCompile";
@@ -265,7 +266,19 @@ describe("a value ends only where Luau's call ends (I-5008)", () => {
 
   test("and a `(` after a value that no call made begins the next statement", () => {
     expectExtents(["local a = 's' (g)()", "local a = 's' --[[c]] (g)()", "local a = {} (g)()", "local a = b and 's' (g)()", "local a = 1 .. 's' (g)()", "local p, a = 's', 't' (g)()"]);
-    expectExtents(["if", "while"].flatMap((word) => ["'s'", "{}"].map((value) => `${word} ${value} ${word === "if" ? "then" : "do"} g(1) end`)));
+  });
+
+  test.each(["return", "and", "or", "not", "if", "then", "elseif", "else", "while", "until", "in"])("and a string or a table right after `%s` is no argument", (word) => {
+    const argumentBehind = new RegExp(expanded("{{AFTER_LUAU_CALLED_ARGUMENT}}"), "uy");
+    const isArgument = (text: string) => {
+      argumentBehind.lastIndex = text.length;
+      return argumentBehind.test(`${text}(g)()`);
+    };
+    for (const value of ["'s'", '"s"', "`s`", "[[s]]", "{}"]) for (const space of ["", " ", " --[[c]] "]) {
+      expect(isArgument(`x ${word}${space}${value} `), `${word}${space}${value}`).toBe(false);
+      expect(isArgument(`x ${word} g${space}${value} `), `${word} g${space}${value}`).toBe(true);
+      expect(isArgument(`x = my_${word}${space}${value} `), `my_${word}${space}${value}`).toBe(true);
+    }
   });
 
   test("and a comment that spans lines after such a value is read as on any other value", () => {
