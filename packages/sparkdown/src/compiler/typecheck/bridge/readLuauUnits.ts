@@ -600,7 +600,7 @@ function readFlow(
   plain.readStoryArms = (alternator) => {
     holdsArms ||= holdsArmStatements(alternator as SyntaxNode);
   };
-  const readPlain = (tokenizer: LuauTokenizer) => readFlowUnit(tokenizer, flow, tree, documentText, index, options, () => holdsArms);
+  const readPlain = (tokenizer: LuauTokenizer) => readFlowUnit(tokenizer, flow, tree, documentText, index, options, () => holdsArms || holdsTypes || holdsBodies);
   const unit = readPlain(plain);
   if (!unit) return undefined;
   holdsArms ||= plain.tokens.some(({ node }) => !!node && firstDescendant(node, ALTERNATOR_CANDIDATES) !== null);

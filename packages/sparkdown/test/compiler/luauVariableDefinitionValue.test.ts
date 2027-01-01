@@ -68,7 +68,7 @@ describe("the narrative assignment rules", () => {
     expect(
       luau.patterns!.slice(1).map((p) => p.include === "#LuauAssignmentOperation" ? { include: "#LuauSparkdownAssignmentOperation" } : bounded(p)),
     ).toEqual(narrative.patterns);
-    const luauOwn = endsWritten("(?!\\G)$", "{{LUAU_AT_LATER_LINE_TOKEN}}", "(?=[,;)\\]}])");
+    const luauOwn = endsWritten("(?!\\G)$", "{{LUAU_AT_LATER_LINE_TOKEN}}", "(?=[,;)\\]}|])");
     const narrativeOwn = endsWritten(
       "(?=$)", "(?=[,;)\\]}&])", "(?<=\\]=*\\]{{WS}}*)(?={{LUAU_STATEMENT_CODE_AHEAD}})", "{{LUAU_DIVERT_AFTER_VALUE}}",
     );
