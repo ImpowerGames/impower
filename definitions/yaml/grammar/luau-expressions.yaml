@@ -476,8 +476,11 @@ repository:
     end:
       - (?<#OptionalWhitespace>{{WS}}+)(?=then{{LUAU_NAME_END}})
       - '{{AFTER_LUAU_CONDITION_VALUE}}{{#LuauThenKeyword}}'
+    # lookaround: `LuauComment` takes the whitespace after a comment, so a `then` there follows
+    # neither whitespace nor a value, and `LuauThenExpression` reads it.
     stopBefore:
       - ^then{{LUAU_NAME_END}}
+      - (?<={{LUAU_PLAIN_BLOCK_COMMENT}}{{WS}}*)then{{LUAU_NAME_END}}
       - '{{BEAT}}'
       - '[)}\],;]'
       - ^{{LUAU_SHARED_TERNARY_CONDITION_LINE_END}}

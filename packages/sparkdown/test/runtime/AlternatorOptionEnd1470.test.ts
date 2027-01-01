@@ -41,7 +41,14 @@ describe("an `if` expression is an option's value, and the options after it stay
     ["cycle | if true then if false then 1 else 2 else 3 | 4 end", "2", "4"],
     ["cycle | if true then (cycle | 5 | 6 end) else 3 | 4 end", "5", "4"],
     ["cycle | local n = 2 if n == 2 then 'a|b' else 'end' | 4 end", "a|b", "4"],
+    ["cycle | if true then --[[ | ]] tostring(1) --[[ end ]] else tostring(2) | 4 end", "1", "4"],
+    ["cycle | 3 | if true then tostring(1) else tostring(2) end --[[ | ]]", "3", "1"],
+    ["cycle | if true --[[ | ]] then 1 else 2 | 4 end", "1", "4"],
   ]);
+
+  test.for(["; return v", " return v", " local w = v return w"])("before the next statement on the line: %s", (rest, context) => {
+    expect(run(inFunction(`local v = cycle | 3 | if true then tostring(1) else tostring(2) end${rest}`), context)).toEqual(shows("Value 3 1.\n"));
+  });
 
   test("with each option on a line of its own", (context) => {
     const lines = ["return (cycle | 0", "    | if true then 1 else 2", "    | if true then tostring(3) else tostring(4)", "    | if true then tostring(5) else 6 end)"];
@@ -61,6 +68,7 @@ describe("an `if` with its own `end` stays a statement of the option (I-1465)", 
     ["| if n == 1 then local a: number | string = 5 n = a end | n = 9", "5", "9"],
     ["| if n == 1 then cycle | n = 2 | n = 3 end end | n = 9", "2", "9"],
     ["| if n == 1 then n = if n == 2 then 1 else 8 end | n = 9", "8", "9"],
+    ["| if n == 1 then add() else add() --[[ | ]] end | n = 9", "2", "9"],
   ])("%s", ([options, first, second], context) => {
     expect(run(counted(options), context)).toEqual(shows(`Value ${first} ${second}.\n`));
   });
@@ -86,6 +94,23 @@ describe("an `if` with its own `end` stays a statement of the option (I-1465)", 
       "end",
     ];
     expect(run(source, context)).toEqual(shows("Value 2 1 5.\n"));
+  });
+});
+
+describe("an `if` with its own `end` stays a statement of an alternator that begins its line and goes on over more (I-1465)", () => {
+  test.for<[name: string, lines: string[], first: string, second: string]>([
+    ["as the alternator's first line", ["cycle | if n == 1 then add() else add() end", "  | n = 9", "end"], "2", "9"],
+    ["as the last option of that line", ["shuffle cycle | n = 1 | if n == 1 then n = 1 else add() end", "  | n = 1", "end"], "1", "1"],
+    ["after another option of that line", ["cycle | n = 9 | if n == 1 then add() else add() end", "  | n = 7", "end"], "9", "2"],
+    [
+      "with a comment to the line's end that holds a `|` or an `else`",
+      ["cycle", "  | if n == 1 then -- add | add", "      n = 5", "    end", "  | if n == 1 then add() -- else 1", "      add()", "    end", "end"],
+      "5",
+      "3",
+    ],
+  ])("%s", ([, lines, first, second], context) => {
+    const source = ["function f()", "  local n = 1", "  local function add() n += 1 end", ...lines.map((line) => `  ${line}`), "  return n", "end", "scene start", "  Value {f()} {f()}.", "end"];
+    expect(run(source, context)).toEqual(shows(`Value ${first} ${second}.\n`));
   });
 });
 

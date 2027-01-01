@@ -27,6 +27,16 @@ describe("a closer that closes nothing gets one error at its own place (I-1474)"
     expect(errorsOf("store x = 1", line, "scene start", "  After.", "end")).toEqual([`1:${column}-${column + 1} Expected identifier when parsing expression, got '${closer}'`]);
   });
 
+  test.each<[line: string, closers: [column: number, closer: string][]]>([
+    ["store s = cycle | x] | 3} | 4 end", [[19, "]"], [24, "}"]]],
+    ["store s = cycle | x} | {3} | 4} | 5 end", [[19, "}"], [30, "}"]]],
+    ["store s = cycle | (x)} | 3) | 4] | 5 end", [[21, "}"], [26, ")"], [31, "]"]]],
+  ])("each on a line that holds several: %s", (line, closers) => {
+    expect(errorsOf("store x = 1", line, "scene start", "  After.", "end")).toEqual(
+      closers.map(([column, closer]) => `1:${column}-${column + 1} Expected identifier when parsing expression, got '${closer}'`),
+    );
+  });
+
   test.each([
     ["return cycle | 1) | 3 end", 18, ")"],
     ["return tostring(cycle | 1] | 3 end)", 27, "]"],

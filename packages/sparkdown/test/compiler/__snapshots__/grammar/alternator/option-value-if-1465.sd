@@ -14,7 +14,12 @@ function f(n)
         a = 3
       end
   end
-  return a
+  cycle | if n then f(1) else f(2) end
+    | if n then -- a | b
+        a = 1
+      end
+  end
+  local d = cycle | 1 | if n --[[ | ]] then f(1) else f(2) end; return a
 end
 scene start
   & local d = cycle | if n == 1 then 1 else 2 | if n == 1 then n = 2 end end
