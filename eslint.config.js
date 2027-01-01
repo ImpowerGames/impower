@@ -158,8 +158,8 @@ const ROUTE_BARREL_SYNTAX = importFormSyntax(
 );
 
 const COMPILER_BARREL_SYNTAX = importFormSyntax(
-  "/^(?!@impower\\/sparkdown\\/src\\/compiler(?:\\/(?:types|messages|builtins|syntax|diagnostics|documents|workspace|inspector|context|story|lower|morph|validators|typecheck))?$).*?(?:^|[\\\\/])sparkdown[\\\\/]src[\\\\/](?!inkjs[\\\\/]compiler(?:[\\\\/](?!.*\\.\\.[\\\\/])|$))(?:.+[\\\\/])?compiler(?:[\\\\/]|$)/",
-  "Import Sparkdown compiler APIs through @impower/sparkdown/src/compiler or a public compiler domain barrel (@impower/sparkdown/src/compiler/{types,messages,builtins,syntax,diagnostics,documents,workspace,inspector,context,story,lower,morph,validators,typecheck}), never by relative path or deep internal subpath.",
+  "/^(?!@impower\\/sparkdown\\/src\\/compiler(?:\\/(?:types|messages|builtins|syntax|diagnostics|documents|workspace|inspector|context|story|lower|morph|validators|typecheck|diagnostics\\/defineDiagnostics\\.ts))?$).*?(?:^|[\\\\/])sparkdown[\\\\/]src[\\\\/](?!inkjs[\\\\/]compiler(?:[\\\\/](?!.*\\.\\.[\\\\/])|$))(?:.+[\\\\/])?compiler(?:[\\\\/]|$)/",
+  "Import Sparkdown compiler APIs through @impower/sparkdown/src/compiler or a public compiler domain barrel (@impower/sparkdown/src/compiler/{types,messages,builtins,syntax,diagnostics,documents,workspace,inspector,context,story,lower,morph,validators,typecheck}), or defineDiagnostics in a diagnostic table through @impower/sparkdown/src/compiler/diagnostics/defineDiagnostics.ts, never by relative path or deep internal subpath.",
 );
 
 const VALIDATOR_FILES = ["packages/sparkdown/src/compiler/validators/**"];
