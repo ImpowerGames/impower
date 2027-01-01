@@ -127,7 +127,7 @@ const CODE_AFTER = new RegExp(
     String.raw`(?:local|store|const)\s+\w+\s*[:=]`,
     String.raw`if\b.*\bthen\b`,
     String.raw`(?:for|while)\b.*\bdo\b`,
-    String.raw`[\w.]+(?:\[[^\]]*\])?\s*(?:[-+*/%^]|//|\.\.)?=(?!=)`,
+    String.raw`[\w.]+(?:\[[^\]]*\])?\s*(?:[-+*/\\%^]|//|\.\.)?=(?!=)`,
     String.raw`[\w.:]+\(`,
   ].map((form) => `^${form}`).join("|"),
   "u",

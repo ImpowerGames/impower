@@ -212,6 +212,25 @@ end
     expect(recorded).toEqual(["5, 7, 9", "0, 0, 1", "0, 1, 1"]);
   });
 
+  test("`\\` and `\\=` call __idiv with the operands in their order (I-4659)", (context) => {
+    const source = `scene start
+  {run()}
+  done
+end
+
+function run()
+local halves = setmetatable({}, {
+    __idiv = function(l, r) return (type(l) == "table" and "table" or l) .. " by " .. (type(r) == "table" and "table" or r) end
+})
+local held = halves
+held \\= 3
+return (halves \\ 2) .. ", " .. (7 \\ halves) .. ", " .. held
+end
+`;
+    const { story } = recordedStory(new Map([[MAIN_FILE, source]]), "story", context);
+    expect(story.ContinueMaximally()).toBe("table by 2, 7 by table, table by 3\n");
+  });
+
   test("%g matches C semantics at the fixed/exponential boundary", (context) => {
     const { errors, recorded } = compileAndCapture(`external host_record(v)
 scene start
