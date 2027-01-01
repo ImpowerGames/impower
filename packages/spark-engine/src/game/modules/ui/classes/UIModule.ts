@@ -5,6 +5,7 @@ import type { Game } from "../../../core/classes/Game";
 import { EventMessage } from "../../../core/classes/messages/EventMessage";
 import { Module } from "../../../core/classes/Module";
 import { layoutsOpenByThemselves } from "../../../core/classes/presenters/textLayouts";
+import type { HeldState } from "../../../core/saves/checkpointBody";
 import type { EventMap } from "../../../core/types/EventMap";
 import type {
   CutsceneInstruction,
@@ -470,6 +471,10 @@ export class UIModule extends Module<UIState, UIMessageMap, UIBuiltins> {
 
   override get state() {
     return this.stateStore.saved() as RecursiveReadonly<UIState>;
+  }
+
+  override heldState(): HeldState {
+    return this.stateStore.held();
   }
 
   stylePictures(): StylePictureChange[] {
