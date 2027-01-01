@@ -148,10 +148,7 @@ export class JsonSerialisation {
 
   private static _loadSessionTableTokens = new Map<number, Record<string, any>>();
 
-  private static _loadSessionSaysMetatables = false;
-
-  public static SetLoadSessionBeats(beats: readonly Record<string, any>[], saysMetatables: boolean): void {
-    this._loadSessionSaysMetatables = saysMetatables;
+  public static SetLoadSessionBeats(beats: readonly Record<string, any>[]): void {
     const rewrites = beats.flatMap((beat) => (Array.isArray(beat["tables"]) ? beat["tables"] : []));
     const rewritten = new Set(rewrites.map((token) => parseInt(String(token["objid"]))));
     const tokens = new Set(this.tableTokensIn(beats));
@@ -494,7 +491,7 @@ export class JsonSerialisation {
         }
       } else if (cls instanceof ObjectValue) {
         const held = changedDefinitionOf(obj) ? null : obj.metatable;
-        if (held?.value?.get("__index") === cls && (!this._loadSessionSaysMetatables || this.saysIndexAlone(held))) continue;
+        if (held?.value?.get("__index") === cls && this.saysIndexAlone(held)) continue;
         const mt = new Map<string, AbstractValue>();
         mt.set("__index", cls);
         obj.metatable = new ObjectValue(mt);

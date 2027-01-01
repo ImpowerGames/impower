@@ -161,21 +161,14 @@ pub(super) fn put(heap: &mut Heap, table: TableId, mut held: Table, without: Wit
     heap.replace_table(table, held);
 }
 
-/// Has `table` read what it does not hold from `above`, once every table of the save holds what the save says. An instance that reads from the definition the save says, a definition with the very changes that it says, and a block that stands where it says one, do so already. Where the program does not have the definition, a changed definition reads from nothing, and an instance and a block read from what they read from before, which for a table that the save made is nothing. Where the save does not say `all_metatables`, one that leads to the definition already stays as it is, since it can hold more than the save says. Returns whether the program has the definition.
-pub(super) fn link(
-    heap: &mut Heap,
-    anchors: &Anchors,
-    table: TableId,
-    above: &Above,
-    all_metatables: bool,
-) -> bool {
+/// Has `table` read what it does not hold from `above`, once every table of the save holds what the save says. An instance that reads from the definition the save says, a definition with the very changes that it says, and a block that stands where it says one, do so already. Where the program does not have the definition, a changed definition reads from nothing, and an instance and a block read from what they read from before, which for a table that the save made is nothing. Returns whether the program has the definition.
+pub(super) fn link(heap: &mut Heap, anchors: &Anchors, table: TableId, above: &Above) -> bool {
     let (Above::Instance(name) | Above::Changed(name, _) | Above::Block(name, _)) = above;
     let from = named(anchors, heap, name);
     let metatable = match (above, from) {
         (Above::Instance(_), Some(definition)) => {
             let reads = heap.index_of(table) == Some(definition);
-            let says_more = all_metatables && !says_index_alone(heap, table);
-            if !reads || heap.changed(table).is_some() || says_more {
+            if !reads || heap.changed(table).is_some() || !says_index_alone(heap, table) {
                 derive(heap, table, definition);
             }
             return true;

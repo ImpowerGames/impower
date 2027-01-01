@@ -505,8 +505,6 @@ Everything a program's declarations made has an `anchor`: the way to it from a g
 
 What a script writes to a field of a definition that it does not store is no part of a save, in either VM, so a loaded story reads what the declarations gave it. What it does to a definition's metatable is none either, unless the story holds that metatable, as `store meta = getmetatable(weapon.axe)` does. Then it is a table like any other, and a load gives the program's own what the save says. What is said of a field goes for an instance as well, and a table that a script makes an instance with `setmetatable` is one from then on.
 
-The member `"metatables": "all"` of the header, which both VMs write, says that every metatable is in the save which holds more than an `__index` that is a definition. An instance is then given the metatable that `new` gives. In a save without the member, an instance that reads from the definition already keeps the metatable it has, since that can hold what the save passes over.
-
 A program can lack a definition that a save names, where an edit removed it. The definition and a changed one of it then load as plain tables of the saved fields, with the kind and the name as the fields `$type` and `$name`. An instance and a block that the program's own declarations made at that place go on reading from what they read from there, and any other reads from nothing.
 
 #### Where the two texts differ

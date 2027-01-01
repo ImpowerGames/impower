@@ -18,9 +18,7 @@ use super::json::{Document, Json, JsonError};
 use super::linking::{self, Above, Without};
 use super::placing::Finder;
 use super::write::parts;
-use super::{
-    ALL_METATABLES, METATABLES, RUST_VM, STRING_MARK, Save, WRITTEN_BY, add, gathered, unspelled,
-};
+use super::{RUST_VM, STRING_MARK, Save, WRITTEN_BY, add, gathered, unspelled};
 use crate::heap::{
     CellId, Closure, ClosureId, Heap, HoldsTables, IteratorId, NativeIterator, NoMemory, SetError,
     Table, TableId, TextId, Userdata, room_for,
@@ -159,8 +157,6 @@ pub(crate) struct Reader<'save> {
     beats: Vec<Json<'save>>,
     /// Whether this VM wrote the save, so that the name of a member says which key it is.
     is_typed: bool,
-    /// Whether it writes every metatable that says more than what its table inherits from.
-    all_metatables: bool,
     /// Where the text defines each object, by its number.
     definitions: BTreeMap<i64, Json<'save>>,
     /// Where it defines each captured variable.
@@ -208,8 +204,6 @@ impl<'save> Reader<'save> {
             save,
             beats: gathered(beats.into_iter().flat_map(Json::items))?,
             is_typed: written_by == Some(RUST_VM.as_bytes()),
-            all_metatables: save.member(METATABLES).and_then(Json::text)
-                == Some(ALL_METATABLES.as_bytes()),
             definitions: BTreeMap::new(),
             variables: BTreeMap::new(),
             anchors: BTreeMap::new(),
@@ -392,8 +386,8 @@ impl<'save> Reader<'save> {
         let access = self.access(beat)?;
         self.fill(heap)?;
         for (table, above) in core::mem::take(&mut self.links) {
-            let is_linked = !self.to.is_trial
-                && linking::link(heap, self.to.anchors, table, &above, self.all_metatables);
+            let is_linked =
+                !self.to.is_trial && linking::link(heap, self.to.anchors, table, &above);
             if let Above::Changed(name, _) = &above
                 && let Some((kind, name)) = linking::names_of(name).filter(|_| !is_linked)
             {
