@@ -13,5 +13,6 @@ a-function-in-a-function-that-is-a-field-has-its-own-field-s-name
 a-function-in-parentheses-in-a-field-has-no-name
 a-function-under-a-key-in-brackets-has-no-name
 a-method-has-the-name-after-its-colon
+a-renamed-field-shows-its-new-name-and-keeps-the-function-a-story-holds
 the-methods-and-the-fields-of-a-definition-name-theirs
 tostring-and-a-traceback-name-it-by-its-field

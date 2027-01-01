@@ -9,7 +9,10 @@ export class SearchStates {
 
   protected readonly _releasing: SnapshotId[] = [];
 
-  constructor(protected readonly _vm: Vm) {}
+  constructor(
+    protected readonly _vm: Vm,
+    protected readonly _within: string | undefined,
+  ) {}
 
   protected release(state: SearchState): void {
     this._releasing.push(state);
@@ -28,7 +31,11 @@ export class SearchStates {
   fork(): { state: SearchState; key: string } {
     const state = this._vm.capture("delta");
     this._held.set(state, 0);
-    return { state, key: this._vm.snapshotDigest(state) ?? String(state) };
+    const digest = this._vm.snapshotDigest(state, {
+      counts: "ahead",
+      ...(this._within !== undefined ? { within: this._within } : {}),
+    });
+    return { state, key: digest ?? String(state) };
   }
 
   hold(state: SearchState): void {

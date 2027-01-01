@@ -109,7 +109,7 @@ describe("ordinary ranges are not reported", () => {
     ["a generic for", "\nfor k, v in pairs({}) do\nend\n"],
     ["an expression bound", "\nlocal n = 3\nfor i = n, 1 do\nend\n"],
     ["0 to #t - 1", "\nlocal t = {}\nfor i = 0, #t - 1 do\nend\n"],
-    ["0 to #t // 2", "\nlocal t = {}\nfor i = 0, #t // 2 do\nend\n"],
+    ["0 to #t \\ 2", "\nlocal t = {}\nfor i = 0, #t \\ 2 do\nend\n"],
     ["#t - 1 down to 1", "\nlocal t = {}\nfor i = #t - 1, 1 do\nend\n"],
     ["#t + 1 down to 0", "\nlocal t = {}\nfor i = #t + 1, 0 do\nend\n"],
     ["0 to #t:len() - 1", "\nlocal t = {}\nfor i = 0, #t:len() - 1 do\nend\n"],

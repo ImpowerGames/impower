@@ -1,19 +1,19 @@
 store n = 9
 function half(a)
   a \= 1
-  a //= 1
+  a\=1
   local b = a \
     2
-  return a \ 2 + b // 2
+  return a \ 2 + b\2
 end
 scene start
   & n \= 2
-  & n //= 2
+  & n\=2
   You wait \
-  with {n \ 2} and {n // 2} \*tickets\*, or {n \
+  with {n \ 2} and {n\2} \*tickets\*, or {n \
   2}.
   choose
-    * Pay {n \ 2} or *{n // 2} coins* [{n\2}]
+    * Pay {n \ 2} or *{n \ 2} coins* [{n\2}]
       Paid.
   end
 end

@@ -113,22 +113,25 @@ function scrubFresh(label: string) {
 }
 
 describe("a scrub after a route origin/main's search found", () => {
-  test("resumes by origin/main's search and shows the value origin/main's preview shows", () => {
+  test("searches from the top for another line, and shows the value a search from the top shows", () => {
     faithfulBudget.nodes = 0;
-    const main = scrubTwice("Skipped line", "Target total");
-    expect(main).toMatchObject({ before: 0, firstFellBack: true, after: 0 });
-
-    faithfulBudget.nodes = 1;
-    const resumed = scrubTwice("Skipped line", "Target total");
-    expect(resumed).toEqual({
+    expect(scrubTwice("Skipped line", "Target total")).toMatchObject({
       before: 0,
       firstFellBack: true,
-      resumed: true,
-      charged: false,
-      after: main.after,
-      secondFellBack: true,
+      after: 0,
     });
-    expect(scrubFresh("Target total")).toEqual({ value: 6, fellBack: false });
+
+    faithfulBudget.nodes = 1;
+    const fresh = scrubFresh("Target total");
+    expect(fresh).toEqual({ value: 6, fellBack: false });
+    expect(scrubTwice("Skipped line", "Target total")).toEqual({
+      before: 0,
+      firstFellBack: true,
+      resumed: false,
+      charged: false,
+      after: fresh.value,
+      secondFellBack: false,
+    });
   }, 120_000);
 
   test("replays its route again for the same line", () => {
