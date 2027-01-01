@@ -113,6 +113,25 @@ describe("`@showing` of an element around one that a line fills answers while a 
     ]);
   });
 
+  test.each([
+    ["text", "#clear", "#clear={off}", ""],
+    ["image", "#clear", "#clear={off}", ""],
+    ["text", "#clear={on}", "#clear={off}", ""],
+    ["image", "#clear={on}", "#clear={off}", ""],
+    ["text", "#clear", "#clear={off}", "if on then"],
+    ["image", "#clear", "#clear={off}", "if on then"],
+  ])("only the element whose own `#clear` is on, of two with the same name (%s, %s, %s, %s)", async (leaf, first, second, branch) => {
+    const right = `right { box ${second} { ${leaf} } }`;
+    const boxes = `store on = true\nstore off = false\n${hud(`left { box ${first} { ${leaf} } }\n  ${branch ? `${branch}\n    ${right}\n  end` : right}`)}`;
+    const fill = leaf === "text" ? "@box: Two." : "[[show box NIGHT]] Two.";
+    expect(own(await read(boxes, [OPEN, fill, "Three."]))).toEqual([[], ["left", "right", "box"], ["right", "box"]]);
+  });
+
+  test("only the element whose own `#clear` is on, of two that `#speaker` limits to the same line", async () => {
+    const boxes = `store on = true\nstore off = false\n${hud("left { dialogue #speaker=KIM #clear={on} { text } }\n  right { dialogue #speaker=KIM #clear={off} { text } }")}`;
+    expect(own(await read(boxes, [OPEN, "KIM: Two.", "Three."]))).toEqual([[], ["left", "right"], ["right"]]);
+  });
+
   test("only the elements whose `#speaker` the line has", async () => {
     const boxes = hud("left { box #speaker=KIM { text } }\n  right { box #speaker=none { text } }");
     expect(own(await read(boxes, [OPEN, "@box: Two."]))).toEqual([[], []]);

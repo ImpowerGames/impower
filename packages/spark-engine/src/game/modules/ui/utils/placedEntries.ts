@@ -88,7 +88,12 @@ const answers = ({ name, entry, layoutRoot }: PlacedEntry, target: string, kind:
   matchesSelector(entry.line, target) ||
   (kind === "image" && !layoutRoot && entry.words[0] !== CONTENT_TAG && matchesSelector(name, target));
 
-const reachedBy = (target: string, kind: ContentKind, open: readonly PlacedEntry[]): PlacedEntry[] => {
+interface ReachedEntry {
+  placed: PlacedEntry;
+  nth: number;
+}
+
+const reachedBy = (target: string, kind: ContentKind, open: readonly PlacedEntry[]): ReachedEntry[] => {
   const [name = target, index] = target.split("#");
   const matches = open.filter((placed) => placed.takesLines && answers(placed, name, kind));
   const candidates = matches.filter(
@@ -99,40 +104,51 @@ const reachedBy = (target: string, kind: ContentKind, open: readonly PlacedEntry
   const others = candidates.filter(
     (placed) => !named.includes(placed) && !placed.entry.words.some((word) => CONTENT_TAGS.has(word)),
   );
-  const reached = settled ? named : [...named, ...others];
+  const reached = (settled ? named : [...named, ...others]).map((placed, nth) => ({ placed, nth }));
   return index === undefined ? reached : reached.slice(Number(index), Number(index) + 1);
 };
+
+const elementPath = (key: string): string => key.split("|")[0] ?? key;
 
 const fits = (limits: LineLabels, line: LineLabels): boolean =>
   (!limits.variant || limits.variant === line.variant) && (!limits.speaker || limits.speaker === line.speaker);
 
-const holdsText = (state: UIState, target: string, { entry, layout }: PlacedEntry): boolean => {
-  const { limits, clears } = entry;
+const emptiedAt = (paths: readonly (string | undefined)[], nth: number, emptied: ReadonlySet<string>): boolean => {
+  const path = paths[nth];
+  return path === undefined ? paths.some((other) => other !== undefined && emptied.has(other)) : emptied.has(path);
+};
+
+const holdsText = (state: UIState, target: string, { placed: { entry, layout }, nth }: ReachedEntry, clears: Pick<LiveClears, "elementPaths">): boolean => {
+  const { limits, clears: mark } = entry;
   if (limits) {
     return (ownEntry(state.lineText, target) ?? []).some(
       (line) =>
         line.text.some(({ text }) => text) &&
         fits(limits, line) &&
-        (clears !== true || sameLabels(line, state.line)) &&
-        !(clears === "live" && line.emptied?.length),
+        (mark !== true || sameLabels(line, state.line)) &&
+        !(mark === "live" && line.emptied?.length && emptiedAt(clears.elementPaths("text", target), nth, new Set(line.emptied.map(elementPath)))),
     );
   }
   return target.split(" ")[0] === "choice" || !ownEntry(state.textPassed, target)?.includes(layout);
 };
 
-const elementPath = (key: string): string => key.split("|")[0] ?? key;
+const emptiedPictures = (state: UIState): Set<string> => new Set(state.pictureCleared?.map(elementPath));
 
-const pictureCleared = (state: UIState, target: string, clears: Pick<LiveClears, "elementPaths">): boolean => {
-  const emptied = new Set(state.pictureCleared?.map(elementPath));
-  return emptied.size > 0 && clears.elementPaths("image", target).some((path) => emptied.has(path));
+const emptiedTexts = (state: UIState, target: string): Set<string> => {
+  const written = ownEntry(state.textWritten, target) ?? 0;
+  return new Set(Object.entries(state.textCleared ?? {}).flatMap(([key, at]) => (at > written ? [elementPath(key)] : [])));
 };
 
-const textCleared = (state: UIState, target: string, clears: Pick<LiveClears, "elementPaths">): boolean => {
-  const written = ownEntry(state.textWritten, target) ?? 0;
-  const emptied = new Set(
-    Object.entries(state.textCleared ?? {}).flatMap(([key, at]) => (at > written ? [elementPath(key)] : [])),
-  );
-  return emptied.size > 0 && clears.elementPaths("text", target).some((path) => emptied.has(path));
+const withoutEmptied = (
+  reached: readonly ReachedEntry[],
+  emptied: ReadonlySet<string>,
+  pathsOf: () => readonly (string | undefined)[],
+): readonly ReachedEntry[] => {
+  if (emptied.size === 0 || !reached.some(({ placed }) => placed.entry.clears)) {
+    return reached;
+  }
+  const paths = pathsOf();
+  return reached.filter(({ placed, nth }) => !placed.entry.clears || !emptiedAt(paths, nth, emptied));
 };
 
 export const filledEntries = (
@@ -148,15 +164,17 @@ export const filledEntries = (
     if (!written?.some(({ text }) => text)) {
       return [];
     }
-    const cleared = textCleared(state, target, clears);
-    return reachedBy(target, "text", open).filter((placed) => !(cleared && placed.entry.clears) && holdsText(state, target, placed));
+    return withoutEmptied(reachedBy(target, "text", open), emptiedTexts(state, target), () =>
+      clears.elementPaths("text", target),
+    ).filter((reached) => holdsText(state, target, reached, clears));
   });
   const pictures = Object.entries(state.image ?? {}).flatMap(([target, events]) => {
     if (!pictureShown(events)) {
       return [];
     }
-    const cleared = pictureCleared(state, target, clears);
-    return reachedBy(target, "image", open).filter(({ entry }) => !(cleared && entry.clears));
+    return withoutEmptied(reachedBy(target, "image", open), emptiedPictures(state), () =>
+      clears.elementPaths("image", target),
+    );
   });
-  return [...texts.flatMap((placed) => withContent("text", placed)), ...pictures.flatMap((placed) => withContent("image", placed))];
+  return [...texts.flatMap(({ placed }) => withContent("text", placed)), ...pictures.flatMap(({ placed }) => withContent("image", placed))];
 };

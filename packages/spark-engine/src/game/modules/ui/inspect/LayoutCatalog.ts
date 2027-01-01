@@ -654,6 +654,10 @@ export class LayoutCatalog {
     return place ? place.path : null;
   }
 
+  openPaths(name: string, layouts: readonly OpenLayout[], names: NamesRead): (string | undefined)[] {
+    return this.numberedPlaces(name, this.openPlaces(layouts, this.placeTrees()), names).places.map(({ path }) => path);
+  }
+
   drawnPlaces(target: string, layouts: readonly OpenLayout[], placesIn: PlacesIn): ElementPlace[] {
     const open = layouts.flatMap(({ path }) => this.tree.showings(path).map(({ root }) => root));
     const trees = this.treesOf(placesIn, new Set([...ALWAYS_OPEN_ROOTS, ...open]));
