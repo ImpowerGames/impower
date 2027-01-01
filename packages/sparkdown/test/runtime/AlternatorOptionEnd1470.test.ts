@@ -267,7 +267,7 @@ describe("a closer that closes the bracket around an alternator ends it, with or
     ["return tostring(--[[\n    { ]] cycle | 1 | 2)", "1", "2"],
     ["return ({ 4, 5 })[--[[\n    return ( ]] cycle | 1 | 2]", "4", "5"],
     ["return tostring(#[[\n{ ]] + cycle | 1 | 2)", "3", "4"],
-    ["return ({ 4, 5 })[#'a \\\n( \\' ' - 6 + cycle | 1 | 2]", "4", "5"],
+    ["return ({ 4, 5 })[#'a \\\n( \\' ' - 7 + cycle | 1 | 2]", "4", "5"],
     ['return tostring(cycle | "[" | "\\"")', "[", '"'],
     ["return tostring(cycle | '(' | '\\'')", "(", "'"],
     ["return ({ 4, 5 })[cycle | #'(' | #'\\'\\'']", "4", "5"],
