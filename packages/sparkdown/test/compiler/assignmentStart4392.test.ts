@@ -148,6 +148,12 @@ describe("a call whose long string holds a `]` is no assignment (I-4373)", () =>
     functionsPlayAsLuau(bodies, context, inArm);
     linesPlayAsLuau(["alpha[=[a]b]=]", "n = 2 alpha[=[a]b]=]"], context);
   });
+
+  test.each(CALLS)("after an assignment on a story line: %s", (call) => {
+    const text = `store n: any = 0\nfunction alpha(v: any) return { x = v } end\nscene start\n  n = 2 ${call}\nend\n`;
+    expect(assignmentsIn(text)).toEqual(["n = 2"]);
+    expect(collectDiagnostics(text).errorMessages).toEqual([]);
+  });
 });
 
 const INDEXES = ["[[x]]", "[=[x]=]", "[[a]b]]", "[==[ ]] ]=] ]==]", "t.k[1]", "t.k[ j[1] ]", "t.k[ j[ j[ j[ j[1] ] ] ] ]", "(alpha(j))[1]", "--[[c]] 1", "--[[it's [ ]] 1", "--[=[ ]] ]=] 1", "#[[a]]", "j[--[[c]] 1]", "({ [1] = 1 })[1]", "3 - 2", "']'"];
