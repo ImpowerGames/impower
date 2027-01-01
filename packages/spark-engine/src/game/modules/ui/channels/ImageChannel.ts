@@ -227,17 +227,13 @@ export class ImageChannel {
   }
 
   protected saveState(target: string, sequence: ImageInstruction[] | null) {
-    if (sequence) {
-      const existed = Boolean(ownEntry(this._state.image, target));
-      const state = this.recorded(ownEntry(this._state.image, target) ?? [], sequence);
-      if (existed || state.length > 0) {
-        if (!onlyAnimates(sequence)) {
-          delete this._state.image?.[target];
-        }
-        setOwnEntry((this._state.image ??= {}), target, state);
-      }
-    } else {
+    const previous = ownEntry(this._state.image, target);
+    const state = sequence && this.recorded(previous ?? [], sequence);
+    if (!onlyAnimates(sequence)) {
       delete this._state.image?.[target];
+    }
+    if (state && (previous || state.length > 0)) {
+      setOwnEntry((this._state.image ??= {}), target, state);
     }
   }
 
