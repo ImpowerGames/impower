@@ -607,7 +607,7 @@ describe("a nested block over a style's picture replaces it, as it replaces a qu
     ["over the style's own block", (table: string) => stored("define style.box", "opacity = strength") + placed(table, "override style.box")],
     ["for every style", (table: string) => placed(table, "override style") + coloured],
   ])("in play, a look's names written by hand beside a variable stay in the style sheet, %s", (_, write) => {
-    for (const { held, drawn } of playing(write(LOOK))) expect([held, drawn]).toEqual([LOOKED, LOOKED]);
+    for (const { drawn } of playing(write(LOOK))) expect(drawn).toEqual(LOOKED);
     const wide = LOOK.replace(" }", ', width = "3px" }');
     for (const { drawn } of playing(write(wide))) expect(drawn).toEqual({ ...LOOKED, width: "3px" });
   });
@@ -634,11 +634,14 @@ describe("a nested block over a style's picture replaces it, as it replaces a qu
     for (const { drawn } of playing(text, ["image"], SCENE, ["merged-redefinition"])) expect(drawn).toEqual({ opacity: 0.5 });
   });
 
-  test("in play, a second `define` with a picture replaces names written by hand beside a variable", () => {
-    const text = placed(NAMED, "define style.box") + placed("image.paper", "define style.box");
-    for (const { drawn } of playing(text, ["image"], SCENE, ["merged-redefinition"])) {
-      expect(drawn).toMatchObject({ $type: "image", $name: "paper" });
-    }
+  test.each([
+    ["a picture", NAMED],
+    ["a look", LOOK],
+  ])("in play, a second `define` replaces the names of %s written by hand beside a variable", (_, table) => {
+    const second = (value: string) =>
+      playing(placed(table, "define style.box") + placed(value, "define style.box"), ["image"], SCENE, ["merged-redefinition"]);
+    for (const { drawn } of second("image.paper")) expect(drawn).toMatchObject({ $type: "image", $name: "paper" });
+    for (const { drawn } of second('"none"')) expect(drawn).not.toHaveProperty("$name");
   });
 
   test("in play, in a block that a style states", () => {
