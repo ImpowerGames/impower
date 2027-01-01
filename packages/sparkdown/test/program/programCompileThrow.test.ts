@@ -76,7 +76,7 @@ describe("a compile whose statement throws", () => {
 
 describe("a compile whose declaration raises an error when it runs", () => {
   it("reports a store whose value raises an error when the declarations run at its line", () => {
-    const { program } = compileScript("store b = nil\nstore a = 1 // b\n\nscene start\nend\n");
+    const { program } = compileScript("store b = nil\nstore a = 1 \\ b\n\nscene start\nend\n");
     expect(program.chunks).toBeDefined();
     const errors = errorsOf(program);
     expect(errors.map(([line]) => line)).toEqual([1]);
@@ -87,7 +87,7 @@ describe("a compile whose declaration raises an error when it runs", () => {
 
   it("reports that store beside an error on another statement", () => {
     const { program } = compileScript(
-      "store b = nil\nstore a = 1 // b\n\nscene start\n  match 1\n    case 1\n      One.\n  end\nend\n",
+      "store b = nil\nstore a = 1 \\ b\n\nscene start\n  match 1\n    case 1\n      One.\n  end\nend\n",
     );
     expect(program.chunks).toBeDefined();
     expect(errorsOf(program).map(([line]) => line).sort()).toEqual([1, 5, 6]);
@@ -118,7 +118,7 @@ describe("a compile whose declaration raises an error when it runs", () => {
   });
 
   it("reports the store again when the next compile, after an edit elsewhere, keeps it", () => {
-    const session = programSession("store b = nil\nstore a = 1 // b\nscene start\n  Hello.\nend\n");
+    const session = programSession("store b = nil\nstore a = 1 \\ b\nscene start\n  Hello.\nend\n");
     expect(errorsOf(session.program).map(([line]) => line)).toEqual([1]);
     session.edit("Hello.", "Hello there.");
     expect(session.program.chunks).toBeDefined();
@@ -140,7 +140,7 @@ describe("a compile whose declaration raises an error when it runs", () => {
   });
 
   it("reports a store inside a function body at the store, not the function", () => {
-    for (const value of ['string.rep("", math.huge)', "1 // nil"]) {
+    for (const value of ['string.rep("", math.huge)', "1 \\ nil"]) {
       const { program } = compileScript(
         `function holder()\n  store b = 1\n  store a = ${value}\n  return 0\nend\nscene start\n  Hello.\nend\n`,
       );
@@ -177,7 +177,7 @@ describe("a compile whose declaration raises an error when it runs", () => {
 
   it("reports a store after such a store at its own line", () => {
     const { program } = compileScript(
-      "function pair()\n  return 3, 4\nend\nstore a, b = pair()\nstore c = 1 // nil\n\nscene start\n  Hello.\nend\n",
+      "function pair()\n  return 3, 4\nend\nstore a, b = pair()\nstore c = 1 \\ nil\n\nscene start\n  Hello.\nend\n",
     );
     expect(program.chunks).toBeDefined();
     const errors = errorsOf(program);

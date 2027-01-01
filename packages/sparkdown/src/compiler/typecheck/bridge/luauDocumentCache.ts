@@ -158,6 +158,7 @@ export interface ShownParts {
   alternators: readonly Location[];
   ownUses: readonly Position[];
   assigned: readonly string[];
+  writtenLater: ReadonlySet<string>;
 }
 
 export type DisplayedReading =

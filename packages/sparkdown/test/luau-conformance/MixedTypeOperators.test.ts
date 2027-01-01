@@ -67,7 +67,7 @@ check(function() return true * true end, "false|attempt to perform arithmetic (m
 check(function() return "2" / true end, "false|attempt to perform arithmetic (div) on string and boolean")
 check(function() return false % 2 end, "false|attempt to perform arithmetic (mod) on boolean and number")
 check(function() return 2 ^ true end, "false|attempt to perform arithmetic (pow) on number and boolean")
-check(function() return true // 1 end, "false|attempt to perform arithmetic (idiv) on boolean and number")
+check(function() return true \\ 1 end, "false|attempt to perform arithmetic (idiv) on boolean and number")
 check(function() local b = true return -b end, "false|attempt to perform arithmetic (unm) on boolean")
 done()`, context);
   });

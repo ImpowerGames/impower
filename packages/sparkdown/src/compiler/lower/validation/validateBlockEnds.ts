@@ -15,10 +15,12 @@ import {
   END_BLOCKS,
   REPEAT_LOOPS,
   asBlock,
+  asRepeat,
   openChain,
   skippable,
   unclosedBlockReport,
   unclosedOnLineReport,
+  type OpenBlock,
 } from "../../syntax/storyBlocks";
 import blockDiagnostics from "../../syntax/storyBlocks.diagnostics.ts";
 import { luauReportsOpenBlockAt } from "../../typecheck/bridge/LuauUnitNodes";
@@ -47,6 +49,9 @@ function pushUnclosed(
   const line = lineTextSpan(header.from, header.to, ctx);
   if (line) found.push({ report: unclosed, source: makeSource(line.from, line.to, ctx) });
 }
+
+const unclosedReport = (block: OpenBlock): Reported =>
+  block.bounded ? unclosedOnLineReport(block) : unclosedBlockReport(block);
 
 const CLOSER_KEYWORDS = nodeNameSet([
   "LuauEndKeyword",
@@ -191,14 +196,13 @@ function checkBlockEndNode(
       !closedBeforeOuterCloser(node, OWNS_END, chunk) &&
       !luauReportsAt(block.header, ctx)
     ) {
-      pushUnclosed(found, block.header, block.bounded ? unclosedOnLineReport(block.kind) : unclosedBlockReport(block), ctx);
+      pushUnclosed(found, block.header, unclosedReport(block), ctx);
     }
     return insideOpenRepeat;
   }
   if (isUnclosedRepeat(node, insideOpenRepeat, cutOff, chunk)) {
     if (!luauReportsAt(node, ctx)) {
-      const unclosed = BOUNDED_BLOCKS.has(node.name) ? "unclosed-repeat-loop-on-line" : "unclosed-repeat-loop";
-      pushUnclosed(found, node, report(blockDiagnostics[unclosed]), ctx);
+      pushUnclosed(found, node, unclosedReport(asRepeat(node)), ctx);
     }
     return true;
   }
