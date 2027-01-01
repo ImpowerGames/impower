@@ -3,21 +3,20 @@ import type { ProgramRoot } from "../program/ProgramRoot";
 import type { Stop, Vm } from "../vm";
 import type { ProgramAddress } from "../compiler/types/programAddress";
 import {
-  claimForkSite,
+  claimFork,
   nextRouteId,
   spentNodes,
   spentSteps,
   stepBudgetExhausted,
   traceStep,
   type FaithfulBudget,
-  type ForkArrival,
   type NotTaken,
   type SearchLevel,
 } from "./routeCandidates";
 import {
   dueGatesAt,
   gatesPassedBy,
-  heldOffersKey,
+  offersKey,
   pinnedAtMenu,
   pinnedOfferCounts,
   pinnedOfferKey,
@@ -58,7 +57,7 @@ import type { SearchStates } from "./searchStates";
 export interface PlayedGuide {
   readonly options: PinnedOptions;
   readonly maxForced: number;
-  readonly claim: (key: string, arrival: ForkArrival) => boolean;
+  readonly isRequired: (pin: string) => boolean;
 }
 
 export interface FaithfulSearch {
@@ -215,21 +214,21 @@ const recordPassedAddress = (
   return previous !== undefined && previous === target;
 };
 
-const claimFork = (
+const claimForkSite = (
   ctx: NodeRunContext,
   site: ProgramAddress,
   stateKey: string,
 ): boolean => {
   const { budget, played } = ctx.search;
-  if (!played) {
-    return claimForkSite(budget, site, stateKey);
-  }
-  const { node } = ctx;
+  const { node, pinned } = ctx;
   if (ctx.offersHeld === undefined) {
-    const menus = flattenTrail(node.choices);
-    ctx.offersHeld = `${heldOffersKey(played.options, menus)}|${heldOffersKey(ctx.pinned, menus)}`;
+    const guides = played ? [pinned, played.options] : [pinned];
+    const guiding = guides.filter(({ offers }) => offers.size > 0);
+    const menus = guiding.length > 0 ? flattenTrail(node.choices) : [];
+    ctx.offersHeld = guiding.map((guide) => offersKey(guide, menus)).join("|");
   }
-  return played.claim(
+  return claimFork(
+    budget.arrivals,
     [site, stateKey, ctx.offersHeld, ctx.gatedPins, ctx.passedPins].join("|"),
     {
       forced: node.forced,
@@ -243,6 +242,7 @@ const claimFork = (
         ctx.runDecisions.length,
       ),
     },
+    played?.isRequired,
   );
 };
 
@@ -271,7 +271,7 @@ const handleChoicesStop = (
   enterDecidedWork(ctx);
   const fork = states.fork();
   const forkState = fork.state;
-  if (!claimFork(ctx, site, fork.key)) {
+  if (!claimForkSite(ctx, site, fork.key)) {
     states.settle(forkState);
     return true;
   }
@@ -359,7 +359,7 @@ const handleDecisionStop = (
   }
 
   const fork = states.fork();
-  if (!claimFork(ctx, site, fork.key)) {
+  if (!claimForkSite(ctx, site, fork.key)) {
     states.settle(fork.state);
     return "terminal";
   }

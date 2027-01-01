@@ -166,7 +166,7 @@ const applyLevelZeroReuse = (
   budget.nodesRemaining = reuse.nodesRemaining;
   budget.decided = reuse.decided;
   budget.deadlineTime = now() + reuse.msRemaining;
-  budget.visited = new Set(reuse.visited);
+  budget.arrivals = new Map(reuse.arrivals);
   budget.cut = reuse.cut;
   lastSearchStats.nodesExpanded = reuse.nodesExpanded;
   lastSearchStats.forkSitesSkipped = reuse.forkSitesSkipped;
@@ -210,7 +210,7 @@ const saveLevelZeroWork = (
     decided: budget.decided,
     spentSteps: spentSteps(budget),
     msRemaining: budget.deadlineTime - now(),
-    visited: new Set(budget.visited),
+    arrivals: new Map(budget.arrivals),
     nodesExpanded: lastSearchStats.nodesExpanded,
     forkSitesSkipped: lastSearchStats.forkSitesSkipped,
     errors: [...lastSearchStats.errors],
@@ -238,7 +238,7 @@ const restartPinAware = (loop: FaithfulLoopState): void => {
   budget.decided = charge?.decided ?? 0;
   budget.deadlineTime =
     now() + Math.min(loop.searchTimeout, faithfulBudget.timeoutMs);
-  budget.visited = new Set();
+  budget.arrivals = new Map();
   budget.trace = undefined;
   loop.pinsMet.clear();
   loop.joining.clear();
@@ -424,7 +424,7 @@ const createFaithfulBudget = (
     maxNodes,
     deadlineTime: now() + Math.min(searchTimeout, faithfulBudget.timeoutMs),
     cut: null,
-    visited: new Set(),
+    arrivals: new Map(),
     decided: charge?.decided ?? 0,
     maxDecided: faithfulBudget.total,
   };
@@ -457,7 +457,7 @@ const createFaithfulSetup = (
       last: -1,
     };
   }
-  const states = new SearchStates(vm);
+  const states = new SearchStates(vm, searchWithin(from, options));
   const search: FaithfulSearch = {
     vm,
     root,
