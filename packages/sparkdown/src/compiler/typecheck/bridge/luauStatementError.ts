@@ -3,6 +3,7 @@ import { LuauDocumentCache } from "./luauDocumentCache";
 import type { SyntaxNode } from "@lezer/common";
 import type { LuauStatementSource, ReadOptions } from "./luauReadTypes";
 import type { Location } from "../luau/Location";
+import type { Reported } from "../../types/diagnosticTypes";
 import type { SyntaxNodeLike } from "@impower/textmate-grammar-tree/src/tree/types/SyntaxNodeLike";
 import { braceBodyParts } from "../../syntax/braceBlocks";
 import { findChildByName } from "../../syntax/cstTraversal";
@@ -10,6 +11,7 @@ import { COMMENT, isListCommaName, NEUTRAL } from "../../syntax/ruleNames";
 
 export interface LuauStatementError {
   message: string;
+  report?: Reported;
   from: number;
   to: number;
 }
@@ -173,6 +175,7 @@ const BLOCK_KEYWORD_PAST_END = /^Expected <eof>, got '(?:end|else|elseif|until)'
 function locate(
   error: {
     message: string;
+    report?: Reported;
     location: Location;
   },
   documentText: string,
@@ -180,6 +183,7 @@ function locate(
 ): LuauStatementError {
   return {
     message: error.message,
+    ...(error.report ? { report: error.report } : {}),
     from: luauPositionOffset(error.location.begin, documentText, cache),
     to: luauPositionOffset(error.location.end, documentText, cache),
   };

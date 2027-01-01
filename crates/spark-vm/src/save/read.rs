@@ -11,8 +11,8 @@ use alloc::vec::Vec;
 
 use spark_program::{Address, Program, SymbolId};
 
+use super::anchors::{Anchors, Found, Path, Reached};
 use super::form::{binding_text, read_form, read_symbol};
-use super::initial::{Found, Initial, Path, Reached};
 use super::json::{Document, Json, JsonError};
 use super::linking::{self, Above, Without};
 use super::placing::Finder;
@@ -31,7 +31,7 @@ use crate::story_part::StoryPart;
 use crate::value::{SurfaceValue, SymbolRef, Value};
 use crate::vm::{
     Access, BodyOf, Carried, Choice, Form, Joining, Line, LoadedFrame, LoadedGlobal, LoadedLocal,
-    LoadedMoment, LoadedOffer, LoadedStanding, LoadedThread, Piece, Position, Random, Source,
+    LoadedMoment, LoadedOffer, LoadedStanding, LoadedThread, Lost, Piece, Position, Random, Source,
     TextKind, Visits,
 };
 
@@ -85,7 +85,7 @@ pub(crate) struct ToRead<'save> {
     /// The library it calls.
     pub(crate) library: &'save Library,
     /// What its declarations left.
-    pub(crate) initial: &'save Initial,
+    pub(crate) anchors: &'save Anchors,
     /// The story texts of its instructions, none of them in a trial.
     pub(crate) texts: Vec<TextId>,
     /// Whether the save is read only to say that it can be, into a heap that is not the story's.
@@ -94,6 +94,8 @@ pub(crate) struct ToRead<'save> {
     pub(crate) globals_table: TableId,
     /// The tables it reads the library through, by the name that leads to each.
     pub(crate) library_tables: BTreeMap<Vec<u8>, TableId>,
+    /// The symbols that its values name and the program does not have, to which the save's are added.
+    pub(crate) lost: Lost,
 }
 
 /// How much of what a save names more than once can be read again for each name, beside as many things as the save has bytes. A key of a walk counts as one.
@@ -254,7 +256,7 @@ impl<'save> Reader<'save> {
             if let Some(anchor) = token.member("anchor").and_then(Json::text)
                 && !self.anchors.contains_key(anchor)
                 && let Some(path) = path_in(anchor)
-                && let Some(found) = self.to.initial.object_at(&path, heap)
+                && let Some(found) = self.to.anchors.object_at(&path, heap)
             {
                 self.anchors.insert(anchor, found);
             }
@@ -373,7 +375,7 @@ impl<'save> Reader<'save> {
         self.fill(heap)?;
         for (table, above) in core::mem::take(&mut self.links) {
             if !self.to.is_trial {
-                linking::link(heap, self.to.initial, table, &above);
+                linking::link(heap, self.to.anchors, table, &above);
             }
         }
         if let Some(standing) = standing.as_mut().filter(|_| !self.is_typed) {
@@ -388,7 +390,7 @@ impl<'save> Reader<'save> {
         let cells = core::mem::take(&mut self.global_cells);
         let of_globals = cells
             .iter()
-            .filter(|(name, _)| !self.to.initial.is_constant(name));
+            .filter(|(name, _)| !self.to.anchors.is_constant(name));
         let of_globals = of_globals.map(|(name, cell)| (name.to_vec(), *cell));
         let of_globals = of_globals.collect();
         self.global_cells = cells;
@@ -682,6 +684,7 @@ impl<'save> Reader<'save> {
                 at: None,
                 stack: frame.member("height").and_then(Json::index).unwrap_or(0),
                 output: start.filter(|_| is_function),
+                is_dropped: frame.member("dropResult").and_then(Json::bool) == Some(true),
                 closure,
                 scopes,
             };
@@ -744,22 +747,22 @@ impl<'save> Reader<'save> {
             .flat_map(Json::members)
         {
             let value = self.value(token, heap, 0)?;
-            if !self.to.initial.is_constant(name) {
+            if !self.to.anchors.is_constant(name) {
                 add(&mut globals, (name.to_vec(), Some(value)))?;
             }
         }
         if let Some(said) = beat.member("variablesState") {
             let said: BTreeSet<&[u8]> = said.members().map(|(name, _)| name).collect();
-            let initial = self.to.initial;
-            for (name, object) in initial.globals() {
-                if !initial.is_constant(name) && !said.contains(name) {
+            let anchors = self.to.anchors;
+            for (name, object) in anchors.globals() {
+                if !anchors.is_constant(name) && !said.contains(name) {
                     add(&mut globals, (name.to_vec(), Some(object.value())))?;
                 }
             }
         }
         for name in items_of(beat, "gone") {
             let name = name.text().ok_or_else(damaged)?;
-            if !self.to.initial.is_constant(name) {
+            if !self.to.anchors.is_constant(name) {
                 add(&mut globals, (name.to_vec(), None))?;
             }
         }
@@ -916,7 +919,10 @@ impl<'save> Reader<'save> {
             let function = self.to.library.find(name);
             return match function {
                 Some(function) => Ok(Value::Builtin(function)),
-                None => self.nameless(Some(name)),
+                None => {
+                    self.warn_nameless(Some(name))?;
+                    Ok(Value::Symbol(self.to.lost.read(None, name)))
+                }
             };
         }
         if let Some(id) = token.member("objref").and_then(Json::whole) {
@@ -951,21 +957,32 @@ impl<'save> Reader<'save> {
         let program = self.to.program;
         Ok(match symbol {
             Some(symbol) => Value::Symbol(SymbolRef::new(symbol.get(), program.generation())),
-            None => self.nameless(form.member("n").and_then(Json::text))?,
+            None => {
+                let name = form.member("n").and_then(Json::text);
+                let label = form.member("gone").and_then(Json::text).or(name);
+                let held = name.and_then(|name| self.finder.named(name));
+                let held = held.map(|held| SymbolRef::new(held.get(), program.generation()));
+                let label = label.unwrap_or(b"function");
+                let held = held.unwrap_or_else(|| self.to.lost.read(name, label));
+                self.warn_nameless(name)?;
+                Value::Symbol(held)
+            }
         })
     }
 
-    /// The value of a function that neither the program nor the library has. It goes on naming the symbol `name` where the program names one that it defines nowhere, and otherwise names nothing.
-    fn nameless(&mut self, name: Option<&[u8]>) -> Result<Value, ReadError> {
-        let symbol = name.and_then(|name| self.finder.named(name));
-        let symbol = symbol.map_or(u32::MAX, SymbolId::get);
+    /// The symbols that the story's values name and the program does not have, once the save is read.
+    pub(crate) fn into_lost(self) -> Lost {
+        self.to.lost
+    }
+
+    /// Warns of the value of a function that neither the program nor the library has, which is called `name` where it has a name.
+    fn warn_nameless(&mut self, name: Option<&[u8]>) -> Result<(), ReadError> {
         let shown = name.map(|name| name.get(..MOST_SHOWN).unwrap_or(name));
         let shown = shown.map_or("an anonymous function".into(), String::from_utf8_lossy);
         let warning =
             alloc::format!("A function value of the save ({shown}) names nothing in this program.");
         add(&mut self.warnings, warning)?;
-        let symbol = SymbolRef::new(symbol, self.to.program.generation());
-        Ok(Value::Symbol(symbol))
+        Ok(())
     }
 
     /// The object numbered `id`, which `token` names.
@@ -1398,7 +1415,7 @@ impl<'save> Reader<'save> {
                 let value = self.value(value, heap, 0)?;
                 add(&mut fields, (self.key(name, heap)?, value))?;
             }
-            if is_later && self.to.initial.path_of(Reached::Table(table)).is_none() {
+            if is_later && self.to.anchors.path_of(Reached::Table(table)).is_none() {
                 heap.replace_table(table, Table::new());
             }
             let is_frozen = token.member("frz").is_some();

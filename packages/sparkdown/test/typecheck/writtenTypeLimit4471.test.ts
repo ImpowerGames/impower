@@ -59,7 +59,7 @@ describe("types that refer to each other many times over (I-4471)", { timeout: L
     const many = Array.from({ length: 100 }, (_, i) => lines(`define item.d${i} {`, `  extra${i} = ${i}`, "}")).join("");
     const found = await reportsOf(web(9) + KIND + many + sword("{ k1 = {} }") + inScene("& print(item.sword.look.zz)", "& print(item.d7.extra7)"));
     expect(found.filter((report) => /^zz/.test(report))).toEqual([unknownKey("zz")]);
-    expect(found.filter((report) => /could not be checked/.test(report))).toEqual([]);
+    expect(found.filter((report) => report.includes(": unchecked-"))).toEqual([]);
   });
 
   test("a misspelt key is still found near the property, and Luau finds one beyond the limit in `strict`", async () => {

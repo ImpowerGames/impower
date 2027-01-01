@@ -91,6 +91,11 @@ impl StringTable {
         })
     }
 
+    /// Whether the table is `held` with nothing or more strings after those it holds.
+    pub(crate) fn begins_with(&self, held: &Self) -> bool {
+        begins_with(&self.strings, &held.strings)
+    }
+
     /// How many strings the table holds.
     #[must_use]
     pub fn len(&self) -> usize {
@@ -136,6 +141,11 @@ impl NumberTable {
         })
     }
 
+    /// Whether the table is `held` with nothing or more numbers after those it holds.
+    pub(crate) fn begins_with(&self, held: &Self) -> bool {
+        begins_with(&self.numbers, &held.numbers)
+    }
+
     /// How many numbers the table holds.
     #[must_use]
     pub fn len(&self) -> usize {
@@ -178,6 +188,11 @@ pub(crate) fn pool(
         data
     })?;
     appended(part, held, added)
+}
+
+/// Whether the first entries of `entries` are those of `held`, as they are in a table that grew from it.
+pub(crate) fn begins_with<T: Eq>(entries: &Arc<[T]>, held: &Arc<[T]>) -> bool {
+    Arc::ptr_eq(entries, held) || entries.starts_with(held)
 }
 
 /// The entries of `held` with those of `added` after them, or `held` itself when there are none.

@@ -2,18 +2,24 @@
 //!
 //! A program lists its declarations in the order they run, and making a story of the program runs each one, to its end, in a frame of its own. An error in a declaration is no error of the story: it becomes a [`DeclarationDiagnostic`], which says which declaration was running and how many of its globals it had declared. A declaration guards the code of each value it computes, so an error there leaves nil for the value and the declaration goes on after it, and an error outside any guard ends the declaration it is in and no other.
 
+use alloc::collections::BTreeSet;
+use alloc::sync::Arc;
 use alloc::vec::Vec;
 use core::mem;
 
-use spark_program::{Address, ChunkId};
+use spark_program::{Address, ChunkId, Program};
 
+use super::define::WaitingDefinitions;
 use super::flow::Position;
 use super::frame::FrameKind;
+use super::globals::{Global, Globals};
 use super::{Declared, Story};
 use crate::error::{DeclarationDiagnostic, Diagnostic, Fault};
+use crate::heap::{Heap, Kept, Marker, StringId, TableId, Trace};
 use crate::host::Host;
 use crate::native::VmAbort;
-use crate::value::Value;
+use crate::save::Anchors;
+use crate::value::{SymbolRef, Value};
 
 /// The code of one value that a declaration computes, which an error inside leaves.
 #[derive(Clone, Copy, Debug)]
@@ -49,7 +55,118 @@ pub(super) struct Declaring {
     warnings: Vec<DeclarationDiagnostic>,
 }
 
+/// What the declarations of a program left when they last ran.
+#[derive(Debug, Default)]
+pub(super) struct Initial {
+    /// Each global they gave a value, as they left it.
+    globals: Vec<Global>,
+    /// What every table and every captured variable held, where the story keeps snapshots that know nothing of them.
+    objects: Option<Kept>,
+    /// The definitions that wait for another.
+    waiting: WaitingDefinitions,
+    /// What they made, and where it stands.
+    anchors: Arc<Anchors>,
+    /// Whether they raised a warning.
+    warned: bool,
+}
+
+impl Initial {
+    /// Whether nothing the declarations of a program left asks for them to run again in the next version of it.
+    pub(super) const fn is_clean(&self) -> bool {
+        !self.warned
+    }
+
+    /// Gives each symbol that they left in a global, a table or a captured variable the number that `renumber` gives for it, as [`Heap::renumber`] does for the versions of the tables.
+    pub(super) fn renumber(&mut self, renumber: &mut dyn FnMut(SymbolRef) -> SymbolRef) {
+        for global in &mut self.globals {
+            global.renumber(renumber);
+        }
+        if let Some(objects) = &mut self.objects {
+            objects.renumber(renumber);
+        }
+    }
+
+    /// The definitions that wait for another in a story that went back to a snapshot of another version of the program: `waiting`, which the snapshot holds, and those of this version whose tables the snapshot knows nothing of and whose kind the story has, which `stands` says of a kind by its name. `known` is what the snapshot keeps.
+    pub(super) fn waiting_beside(
+        &self,
+        waiting: WaitingDefinitions,
+        known: &[&Kept],
+        stands: impl Fn(StringId, TableId) -> bool,
+    ) -> WaitingDefinitions {
+        let is_new = |table| known.iter().all(|kept| !kept.knows(table));
+        waiting.beside(&self.waiting, is_new, stands)
+    }
+
+    /// What the declarations made of what a story holds that went back to a snapshot of another version of the program, whose story had `anchors`.
+    pub(super) fn anchors_beside(&self, anchors: &Arc<Anchors>) -> Arc<Anchors> {
+        if Arc::ptr_eq(anchors, &self.anchors) {
+            return Arc::clone(anchors);
+        }
+        Arc::new(anchors.beside(&self.anchors))
+    }
+
+    /// Gives a story that went back to a snapshot of another version of `program` what the declarations of this one gave the constants, and the globals that the snapshot knows nothing of, with what their tables and captured variables held. `known` is what the snapshot keeps.
+    pub(super) fn give(
+        &self,
+        program: &Program,
+        known: &[&Kept],
+        globals: &mut Globals,
+        heap: &mut Heap,
+    ) {
+        if let Some(objects) = &self.objects {
+            heap.go_back_beside(objects, known);
+        }
+        let constants = constants_of(program, heap);
+        let is_constant = |name| constants.contains(&name);
+        globals.take_declared(&self.globals, is_constant, heap);
+    }
+}
+
+impl Trace for Initial {
+    fn trace(&self, marker: &mut Marker<'_>) {
+        for global in &self.globals {
+            marker.string(global.name());
+            marker.value(global.value());
+        }
+        self.waiting.trace(marker);
+        self.anchors.trace(marker);
+        if let Some(objects) = &self.objects {
+            objects.trace(marker);
+        }
+    }
+}
+
+/// The names of the constants of `program`, those that `heap` holds.
+fn constants_of(program: &Program, heap: &Heap) -> BTreeSet<StringId> {
+    let names = program.constant_names();
+    names.filter_map(|name| heap.find(name)).collect()
+}
+
 impl Story {
+    /// Keeps what the declarations left, which raised a warning where `warned` says so, in the place of what they left before.
+    fn note_initial(&mut self, warned: bool) {
+        let objects = (!self.snapshots.is_empty()).then(|| self.heap.keep_all());
+        self.anchors = Arc::new(self.anchors_made());
+        let before = mem::replace(
+            &mut self.initial,
+            Initial {
+                globals: self.globals.assigned(&self.heap),
+                objects,
+                waiting: self.definitions.waiting().clone(),
+                anchors: Arc::clone(&self.anchors),
+                warned,
+            },
+        );
+        if let Some(objects) = before.objects {
+            self.heap.let_go(&objects);
+        }
+        let constants = constants_of(&self.program, &self.heap).into_iter();
+        let slots = constants.filter_map(|name| self.globals.slot_of(name));
+        let held = slots.filter_map(|slot| self.globals.get(slot, &self.heap));
+        let held = held.collect();
+        self.heap.watch_constants(held);
+    }
+
     /// Runs the program's declarations, each to its end, and says what they raised and decided, the warnings before the errors. A program compiled from a Luau script runs none. The story then stands nowhere, with nothing on its stack.
     pub(super) fn run_declarations(&mut self, host: &mut dyn Host) -> Declared {
         let mut diagnostics = Vec::new();
@@ -67,11 +184,13 @@ impl Story {
             }
         }
         self.end_definitions();
+        let warned = !diagnostics.is_empty();
         diagnostics.extend(errors);
         self.stop();
         self.previous = None;
         self.unlogged.clear();
         self.begin_line();
+        self.note_initial(warned);
         self.collect_when_wanted();
         Declared {
             diagnostics,

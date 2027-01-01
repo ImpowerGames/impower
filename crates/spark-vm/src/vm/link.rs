@@ -1,6 +1,8 @@
-//! Linking: what a program's instructions name, resolved once when a VM is made of the program.
+//! Linking: what a program's instructions name, resolved once when a VM is made of the program or given the next version of it.
 //!
 //! A [`Linked`] holds, for each string of a program, what an instruction that names the string means by it: the library function it calls, the flow a read of a variable of that name falls back to, the slot of the global of that name, and whether a read of the name is the library's function whatever the script's globals hold. It holds where each symbol of the program stands and what the code there binds, which globals a story begins with slots for, and the tags and directives that a line's marks name. It depends on the program and the library and on no heap, so every VM made of the two shares one, and an instruction looks nothing up by name while it runs. A program that names a library function the library does not hold, or holds an instruction the VM does not run, has no `Linked`: [`link`] refuses it.
+//!
+//! What the instructions name is read from them statement by statement and kept, so [`Linked::updated`] reads the statements that an update wrote and no other. The rest follows from what every statement names together, so a program that was updated is linked as one that was read whole is.
 
 use alloc::boxed::Box;
 use alloc::collections::{BTreeMap, BTreeSet};
@@ -11,7 +13,7 @@ use alloc::vec::Vec;
 use core::ops::Bound;
 
 use spark_program::{
-    Address, Assignment, Instruction, Mark, Place, PointerScope, Program, StrForm, StringIndex,
+    Chunk, ChunkId, Data, Instruction, Mark, Place, PointerScope, Program, StrForm, StringIndex,
     SymbolId, SymbolKind,
 };
 
@@ -46,13 +48,24 @@ impl GlobalSlot {
     }
 }
 
+/// The place of a global among those that linking found the names of, by which a story finds its slot.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub(crate) struct LinkedGlobal(u32);
+
+impl LinkedGlobal {
+    /// The place, counted from 0.
+    pub(crate) const fn index(self) -> usize {
+        self.0 as usize
+    }
+}
+
 /// The library that a global of a name replaces the functions of, once a script gives the global a value.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub(crate) struct Namespace {
     /// The namespace's bit in the set of shadowed namespaces.
     pub(crate) bit: u8,
     /// The global of the namespace's name.
-    pub(crate) global: GlobalSlot,
+    pub(crate) global: LinkedGlobal,
 }
 
 /// A library function as an instruction calls it.
@@ -75,8 +88,8 @@ pub(crate) struct Name {
     pub(crate) function: Option<Linkage>,
     /// The scene or function of that name, which a read of a variable of the name falls back to.
     pub(crate) flow: Option<SymbolId>,
-    /// The slot of the global of that name, when an instruction reads or writes a variable of the name.
-    pub(crate) global: Option<GlobalSlot>,
+    /// The global of that name, when an instruction reads or writes a variable of the name.
+    pub(crate) global: Option<LinkedGlobal>,
     /// Whether an instruction pushes the string as story text.
     pub(crate) story_text: bool,
     /// Whether the string is the name of the table of globals.
@@ -118,12 +131,37 @@ pub(crate) struct GlobalName {
     pub(crate) namespace: Option<u8>,
 }
 
+/// One way in which an instruction names something by a string.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+enum Use {
+    /// It pushes the string as story text.
+    StoryText,
+    /// It reads the variable the string names.
+    Read,
+    /// It writes a local that it declares.
+    Declare,
+    /// It writes a variable that is no local of its own making, so the program assigns the name.
+    Assign,
+    /// It takes a reference to the variable the string names.
+    Refer,
+    /// It calls the library function the string names.
+    Call,
+}
+
+/// What the instructions of one statement name, by the strings and the ways they name it, in their order.
+type Uses = Arc<[(StringIndex, Use)]>;
+
+/// The tags of a program, or its directives, each as a line shows it, or `None` for one that no line can show.
+type Shown<T> = Box<[Option<Arc<T>>]>;
+
 /// What linking resolved of one program against one library.
 #[derive(Clone, Debug, PartialEq)]
 pub(crate) struct Linked {
+    /// What each statement of the program names, in the order of their chunks.
+    statements: Box<[(ChunkId, Uses)]>,
     names: Box<[Name]>,
-    tags: Box<[Option<Arc<CompiledTag>>]>,
-    directives: Box<[Option<Arc<CompiledDirective>>]>,
+    tags: Shown<CompiledTag>,
+    directives: Shown<CompiledDirective>,
     targets: Box<[Option<Target>]>,
     globals: Box<[GlobalName]>,
     flows: BTreeMap<Box<[u8]>, SymbolId>,
@@ -175,9 +213,40 @@ impl Linked {
         self.directives.get(index as usize)?.clone()
     }
 
-    /// The globals a story begins with slots for, in the order of their slots.
+    /// The globals a story begins with slots for, in the order of their slots, each at the place that its [`LinkedGlobal`] gives.
     pub(crate) fn globals(&self) -> &[GlobalName] {
         &self.globals
+    }
+
+    /// What linking resolves of `program`, the next version of `was`, which this was resolved of, against the same library. It is what [`link`] gives.
+    ///
+    /// # Errors
+    ///
+    /// Those of [`link`].
+    pub(crate) fn updated(
+        &self,
+        was: &Program,
+        program: &Program,
+        library: &Library,
+    ) -> Result<Self, LinkError> {
+        if !program.continues(was) {
+            return link(program, library);
+        }
+        let tags = grown(&self.tags, program.tags(), tag_of);
+        let directives = grown(&self.directives, program.directives(), directive_of);
+        let mut held = self.statements.iter().peekable();
+        let statements = program.chunks().map(|chunk| {
+            while held.next_if(|(id, _)| *id < chunk.id()).is_some() {}
+            let shared = was.chunk(chunk.id());
+            let shared = shared.is_some_and(|was| Arc::ptr_eq(was, chunk));
+            let uses = held.next_if(|(id, _)| *id == chunk.id());
+            match uses.filter(|_| shared) {
+                Some((id, uses)) => Ok((*id, Arc::clone(uses))),
+                None => Ok((chunk.id(), uses_of(chunk, &tags, &directives)?)),
+            }
+        });
+        let statements = statements.collect::<Result<_, _>>()?;
+        resolve(program, library, statements, tags, directives)
     }
 }
 
@@ -192,15 +261,82 @@ pub(super) fn is_script_name(name: &[u8]) -> bool {
 ///
 /// [`LinkError::UnknownFunction`] when the program calls a function that `library` does not hold, and [`LinkError::Instruction`] when it holds an instruction this VM does not run yet.
 pub(crate) fn link(program: &Program, library: &Library) -> Result<Linked, LinkError> {
-    let tags = program.tags().iter();
-    let directives = program.directives().iter();
+    let tags = grown(&[], program.tags(), tag_of);
+    let directives = grown(&[], program.directives(), directive_of);
+    let statements = program.chunks().map(|chunk| {
+        let uses = uses_of(chunk, &tags, &directives)?;
+        Ok((chunk.id(), uses))
+    });
+    let statements = statements.collect::<Result<_, _>>()?;
+    resolve(program, library, statements, tags, directives)
+}
+
+/// What `held` has of the first of `entries`, and what `read` makes of each after those.
+fn grown<T>(
+    held: &[Option<Arc<T>>],
+    entries: &[Data],
+    read: impl Fn(&Data) -> Option<T>,
+) -> Shown<T> {
+    let added = entries.iter().skip(held.len());
+    let added = added.map(|entry| read(entry).map(Arc::new));
+    held.iter().cloned().chain(added).collect()
+}
+
+/// What the instructions of the statement `chunk` name.
+///
+/// # Errors
+///
+/// [`LinkError::Instruction`] for the first instruction that this VM does not run.
+fn uses_of(
+    chunk: &Chunk,
+    tags: &[Option<Arc<CompiledTag>>],
+    directives: &[Option<Arc<CompiledDirective>>],
+) -> Result<Uses, LinkError> {
+    let mut uses = Vec::new();
+    for (index, instruction) in (0..).zip(chunk.code()) {
+        let named = match named_by(*instruction) {
+            Named::Nothing => None,
+            Named::Mark(mark) if is_read(mark, tags, directives) => None,
+            Named::String(string, by) => Some((string, by)),
+            Named::Mark(_) | Named::NotRun => {
+                return Err(LinkError::Instruction {
+                    address: chunk.address(index),
+                });
+            }
+        };
+        uses.extend(named.filter(|named| !uses.contains(named)));
+    }
+    Ok(uses.into())
+}
+
+/// What an instruction names.
+#[derive(Clone, Copy, Debug)]
+enum Named {
+    /// Nothing that linking resolves.
+    Nothing,
+    /// Something by a string.
+    String(StringIndex, Use),
+    /// A mark of a line.
+    Mark(Mark),
+    /// The VM does not run the instruction.
+    NotRun,
+}
+
+/// Resolves what the instructions of `program` name together, where `statements` says what those of each statement do.
+///
+/// # Errors
+///
+/// [`LinkError::UnknownFunction`] when the program calls a function that `library` does not hold.
+fn resolve(
+    program: &Program,
+    library: &Library,
+    statements: Box<[(ChunkId, Uses)]>,
+    tags: Shown<CompiledTag>,
+    directives: Shown<CompiledDirective>,
+) -> Result<Linked, LinkError> {
     let mut linker = Linker {
         program,
         library,
-        tags: tags.map(|tag| tag_of(tag).map(Arc::new)).collect(),
-        directives: directives
-            .map(|directive| directive_of(directive).map(Arc::new))
-            .collect(),
         names: vec![Name::default(); program.strings().len()],
         globals: Vec::new(),
         slots: BTreeMap::new(),
@@ -208,20 +344,29 @@ pub(crate) fn link(program: &Program, library: &Library) -> Result<Linked, LinkE
         flows: flows_by_name(program),
         assigned: BTreeSet::new(),
     };
-    let code = program.chunks().flat_map(|chunk| {
-        let addresses = (0..).map(|index| chunk.address(index));
-        addresses.zip(chunk.code())
-    });
-    for (address, instruction) in code {
-        linker.instruction(address, *instruction)?;
-    }
-    for (index, string) in program.strings().iter().enumerate() {
-        let Some(name) = linker.names.get_mut(index) else {
+    let mut resolved = vec![0_u8; program.strings().len()];
+    let mut named = Vec::new();
+    for (string, by) in statements.iter().flat_map(|(_, uses)| &**uses) {
+        let Some(ways) = resolved.get_mut(string.get()) else {
             continue;
         };
-        let written = place::parse(string);
+        let way = 1 << (*by as u8);
+        if *ways & way != 0 {
+            continue;
+        }
+        if *ways == 0 {
+            named.push(*string);
+        }
+        *ways |= way;
+        linker.name(*string, *by)?;
+    }
+    for string in named {
+        let written = place::parse(linker.bytes(string));
         let first = written.first;
         let script = linker.assigned.contains(first) || linker.flows.contains_key(first);
+        let Some(name) = linker.names.get_mut(string.get()) else {
+            continue;
+        };
         name.dotted = !written.members.is_empty();
         name.globals_table = first == GLOBALS_TABLE && !name.dotted;
         let held = name.function.is_some() || name.library_value;
@@ -231,9 +376,10 @@ pub(crate) fn link(program: &Program, library: &Library) -> Result<Linked, LinkE
     let targets = (0..symbols).map(|number| target_of(program, number));
     let flows = linker.flows.iter();
     Ok(Linked {
+        statements,
         names: linker.names.into_boxed_slice(),
-        tags: linker.tags,
-        directives: linker.directives,
+        tags,
+        directives,
         targets: targets.collect(),
         globals: linker.globals.into_boxed_slice(),
         flows: flows
@@ -293,123 +439,135 @@ fn target_of(program: &Program, number: u32) -> Option<Target> {
     })
 }
 
-/// The tables a linking fills as it reads a program's instructions.
+/// What `instruction` names.
+const fn named_by(instruction: Instruction) -> Named {
+    match instruction {
+        Instruction::Str {
+            string,
+            form: StrForm::StoryText,
+        } => Named::String(string, Use::StoryText),
+        Instruction::GetVar(name) | Instruction::JumpVar(name) | Instruction::TunnelVar(name) => {
+            Named::String(name, Use::Read)
+        }
+        Instruction::SetVar { name, assignment } if !assignment.is_root_slotted() => {
+            let is_local = assignment.declares() && !assignment.is_global();
+            Named::String(name, if is_local { Use::Declare } else { Use::Assign })
+        }
+        Instruction::VarPtr {
+            name,
+            scope: PointerScope::Nearest | PointerScope::Global,
+        } => Named::String(name, Use::Refer),
+        Instruction::CallStd { name, .. } | Instruction::Native { name, .. } => {
+            Named::String(name, Use::Call)
+        }
+        Instruction::Run(mark) => Named::Mark(mark),
+        Instruction::LineStart(_)
+        | Instruction::Text(_)
+        | Instruction::Newline
+        | Instruction::Out
+        | Instruction::BeginTag
+        | Instruction::EndTag
+        | Instruction::Tag(_)
+        | Instruction::BeginString
+        | Instruction::EndString(_)
+        | Instruction::Str {
+            form: StrForm::String,
+            ..
+        }
+        | Instruction::Int(_)
+        | Instruction::Num(_)
+        | Instruction::Const(_)
+        | Instruction::Sym(_)
+        | Instruction::MakeTable { .. }
+        | Instruction::MakeClosure { .. }
+        | Instruction::Dup
+        | Instruction::Pop
+        | Instruction::Pack(_)
+        | Instruction::Unpack(_)
+        | Instruction::DeclareValue(_)
+        | Instruction::GuardValue { .. }
+        | Instruction::Index
+        | Instruction::StoreIndex
+        | Instruction::BeginScope
+        | Instruction::EndScope
+        | Instruction::Intrinsic(_)
+        | Instruction::Jump { .. }
+        | Instruction::JumpIfFalse { .. }
+        | Instruction::JumpIfKeep { .. }
+        | Instruction::Call { .. }
+        | Instruction::CallVar { .. }
+        | Instruction::CallValue { .. }
+        | Instruction::CallMethod { .. }
+        | Instruction::Return
+        | Instruction::EnterBlock(_)
+        | Instruction::Leave(_)
+        | Instruction::GetCount(_)
+        | Instruction::VisitIndex(_)
+        | Instruction::ShuffleIndex(_)
+        | Instruction::CountOf(_)
+        | Instruction::Visit(_)
+        | Instruction::JumpSym { .. }
+        | Instruction::Tunnel { .. }
+        | Instruction::TunnelReturn
+        | Instruction::Thread { .. }
+        | Instruction::Choice { .. }
+        | Instruction::Done(_)
+        | Instruction::End => Named::Nothing,
+        Instruction::VarPtr {
+            scope: PointerScope::RootSlot,
+            ..
+        }
+        | Instruction::SetVar { .. } => Named::NotRun,
+    }
+}
+
+/// Whether the tag or the directive that `mark` names is one that a line can show.
+fn is_read(
+    mark: Mark,
+    tags: &[Option<Arc<CompiledTag>>],
+    directives: &[Option<Arc<CompiledDirective>>],
+) -> bool {
+    let at = |index: u32| index as usize;
+    match mark {
+        Mark::Tag(tag) => tags.get(at(tag)).is_some_and(Option::is_some),
+        Mark::Directive(directive) | Mark::DirectiveOpen(directive) => {
+            directives.get(at(directive)).is_some_and(Option::is_some)
+        }
+        Mark::Raw(_) | Mark::ValueOpen | Mark::ValueClose | Mark::DirectiveClose => true,
+    }
+}
+
+/// The tables a linking fills as it goes through what a program's instructions name.
 struct Linker<'program> {
     program: &'program Program,
     library: &'program Library,
-    tags: Box<[Option<Arc<CompiledTag>>]>,
-    directives: Box<[Option<Arc<CompiledDirective>>]>,
     names: Vec<Name>,
     globals: Vec<GlobalName>,
-    slots: BTreeMap<Vec<u8>, GlobalSlot>,
+    slots: BTreeMap<Vec<u8>, LinkedGlobal>,
     namespaces: BTreeMap<&'program [u8], u8>,
     flows: BTreeMap<&'program [u8], SymbolId>,
     assigned: BTreeSet<Vec<u8>>,
 }
 
 impl<'program> Linker<'program> {
-    /// Resolves what `instruction`, which stands at `address`, names.
-    fn instruction(&mut self, address: Address, instruction: Instruction) -> Result<(), LinkError> {
-        match instruction {
-            Instruction::Str {
-                string,
-                form: StrForm::StoryText,
-            } => {
+    /// Resolves what the string `string` names where an instruction names something by it as `by` says.
+    fn name(&mut self, string: StringIndex, by: Use) -> Result<(), LinkError> {
+        match by {
+            Use::StoryText => {
                 if let Some(name) = self.names.get_mut(string.get()) {
                     name.story_text = true;
                 }
             }
-            Instruction::GetVar(name)
-            | Instruction::JumpVar(name)
-            | Instruction::TunnelVar(name) => self.read(name),
-            Instruction::SetVar { name, assignment } if !assignment.is_root_slotted() => {
-                self.write(name, assignment);
+            Use::Read => self.read(string),
+            Use::Declare | Use::Refer => self.refer(string),
+            Use::Assign => {
+                let written = place::parse(self.bytes(string)).path();
+                self.assigned.insert(written);
+                self.refer(string);
             }
-            Instruction::VarPtr {
-                name,
-                scope: PointerScope::Nearest | PointerScope::Global,
-            } => self.refer(name),
-            Instruction::CallStd { name, .. } | Instruction::Native { name, .. } => {
-                self.function(name)?;
-            }
-            Instruction::Run(mark) if !self.is_read(mark) => {
-                return Err(LinkError::Instruction { address });
-            }
-            Instruction::LineStart(_)
-            | Instruction::Text(_)
-            | Instruction::Newline
-            | Instruction::Out
-            | Instruction::BeginTag
-            | Instruction::EndTag
-            | Instruction::Tag(_)
-            | Instruction::BeginString
-            | Instruction::EndString(_)
-            | Instruction::Run(_)
-            | Instruction::Str {
-                form: StrForm::String,
-                ..
-            }
-            | Instruction::Int(_)
-            | Instruction::Num(_)
-            | Instruction::Const(_)
-            | Instruction::Sym(_)
-            | Instruction::MakeTable { .. }
-            | Instruction::MakeClosure { .. }
-            | Instruction::Dup
-            | Instruction::Pop
-            | Instruction::Pack(_)
-            | Instruction::Unpack(_)
-            | Instruction::DeclareValue(_)
-            | Instruction::GuardValue { .. }
-            | Instruction::Index
-            | Instruction::StoreIndex
-            | Instruction::BeginScope
-            | Instruction::EndScope
-            | Instruction::Intrinsic(_)
-            | Instruction::Jump { .. }
-            | Instruction::JumpIfFalse { .. }
-            | Instruction::JumpIfKeep { .. }
-            | Instruction::Call { .. }
-            | Instruction::CallVar { .. }
-            | Instruction::CallValue { .. }
-            | Instruction::CallMethod { .. }
-            | Instruction::Return
-            | Instruction::EnterBlock(_)
-            | Instruction::Leave(_)
-            | Instruction::GetCount(_)
-            | Instruction::VisitIndex(_)
-            | Instruction::ShuffleIndex(_)
-            | Instruction::CountOf(_)
-            | Instruction::Visit(_)
-            | Instruction::JumpSym { .. }
-            | Instruction::Tunnel { .. }
-            | Instruction::TunnelReturn
-            | Instruction::Thread { .. }
-            | Instruction::Choice { .. }
-            | Instruction::Done(_)
-            | Instruction::End => {}
-            Instruction::VarPtr {
-                scope: PointerScope::RootSlot,
-                ..
-            }
-            | Instruction::SetVar { .. } => {
-                return Err(LinkError::Instruction { address });
-            }
+            Use::Call => self.function(string)?,
         }
         Ok(())
-    }
-
-    /// Whether the tag or the directive that `mark` names is one that a line can show.
-    fn is_read(&self, mark: Mark) -> bool {
-        let at = |index: u32| index as usize;
-        match mark {
-            Mark::Tag(tag) => self.tags.get(at(tag)).is_some_and(Option::is_some),
-            Mark::Directive(directive) | Mark::DirectiveOpen(directive) => {
-                let directive = self.directives.get(at(directive));
-                directive.is_some_and(Option::is_some)
-            }
-            Mark::Raw(_) | Mark::ValueOpen | Mark::ValueClose | Mark::DirectiveClose => true,
-        }
     }
 
     /// The bytes of the string `string` of the program.
@@ -418,11 +576,11 @@ impl<'program> Linker<'program> {
     }
 
     /// The slot of the global named `name`, which is given one when it has none.
-    fn slot(&mut self, name: &[u8]) -> Option<GlobalSlot> {
+    fn slot(&mut self, name: &[u8]) -> Option<LinkedGlobal> {
         if let Some(slot) = self.slots.get(name) {
             return Some(*slot);
         }
-        let slot = GlobalSlot::at(self.globals.len())?;
+        let slot = u32::try_from(self.globals.len()).ok().map(LinkedGlobal)?;
         self.globals.push(GlobalName {
             name: name.into(),
             namespace: None,
@@ -440,16 +598,7 @@ impl<'program> Linker<'program> {
         self.fallbacks(name, &written);
     }
 
-    /// Resolves the variable that an instruction writes by the string `name`, and notes the name as one the program assigns unless the write declares a local. A write names its variable by its whole spelling without the mark, dots included: only a read takes a dotted name apart.
-    fn write(&mut self, name: StringIndex, assignment: Assignment) {
-        let written = place::parse(self.bytes(name)).path();
-        self.variable(name, &written);
-        if assignment.is_global() || !assignment.declares() {
-            self.assigned.insert(written);
-        }
-    }
-
-    /// Resolves the variable that an instruction takes a reference to by the string `name`, which it names by its whole spelling without the mark, as a write does.
+    /// Resolves the variable that an instruction writes or takes a reference to by the string `name`, which it names by its whole spelling without the mark, dots included: only a read takes a dotted name apart.
     fn refer(&mut self, name: StringIndex) {
         let written = place::parse(self.bytes(name)).path();
         self.variable(name, &written);
@@ -525,7 +674,7 @@ mod tests {
     use alloc::string::ToString;
     use alloc::vec::Vec;
 
-    use spark_corpus::{Code, Function, Packed};
+    use spark_corpus::{Area, Code, Function, Packed};
     use spark_program::{NativeForm, Program};
 
     use super::{LAST_NAMESPACE, Linked, link};
@@ -848,5 +997,46 @@ mod tests {
                 name: "math.nowhere".to_string()
             }
         );
+    }
+
+    /// What `link` gives for `program` with a library that holds whatever the program calls, which `held` grows into.
+    fn linked_with(program: &Program, held: &mut Library) -> Option<Linked> {
+        loop {
+            match link(program, held) {
+                Ok(linked) => return Some(linked),
+                Err(LinkError::UnknownFunction { name }) => {
+                    held.define(&name, Builtin::new(type_of));
+                }
+                Err(LinkError::Instruction { .. }) => return None,
+            }
+        }
+    }
+
+    #[test]
+    fn what_an_update_leaves_linked_is_what_linking_its_program_afresh_gives() {
+        let mut updated = 0;
+        for area in spark_corpus::areas().unwrap() {
+            for case in Area::read(&area).unwrap().case_names() {
+                let updates = spark_corpus::updates(&area, case).unwrap();
+                if updates.is_empty() {
+                    continue;
+                }
+                let packed = spark_corpus::program(&area, case).unwrap();
+                let mut was = Program::from_bytes(&packed).unwrap();
+                let mut library = library();
+                let mut linked = linked_with(&was, &mut library);
+                for update in updates {
+                    let next = was.with_update(&update.update).unwrap();
+                    let fresh = linked_with(&next, &mut library);
+                    if let Some(linked) = &linked {
+                        let next = linked.updated(&was, &next, &library).ok();
+                        assert_eq!(next, fresh, "{area}/{case}, step {}", update.step);
+                        updated += 1;
+                    }
+                    (was, linked) = (next, fresh);
+                }
+            }
+        }
+        assert!(updated > 0);
     }
 }

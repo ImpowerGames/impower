@@ -1,12 +1,14 @@
 //! Where a position in one version of a program stands in another.
 //!
-//! A compile gives each statement it writes again a new chunk, so a position inside such a statement names nothing in the next version of the program. A [`Form`] says where the position is in the source instead, as "The saved form" in section 8 of `docs/engine/binary-program.md` describes: the statement among those around it in each body from the flow down, each named by the hash of its source, and the place in the statement. [`Forms`] writes the forms of one program's positions. A statement that reads as it did is found wherever it went, an edited one by its neighbours, and a place inside a statement's code only where that code is laid out as it was.
+//! A compile gives each statement it writes again a new chunk, so a position inside such a statement names nothing in the next version of the program. A [`Form`] says where the position is in the source instead, as "The saved form" in section 8 of `docs/engine/binary-program.md` describes: the statement among those around it in each body from the flow down, each named by the hash of its source, and the place in the statement. [`Forms`] writes the forms of one program's positions, and a [`Placer`] finds the place each has in another program. A statement that reads as it did is found wherever it went, an edited one by its neighbours, and a place inside a statement's code only where that code is laid out as it was.
 //!
 //! - `align` lines up two versions of a list of sources.
 //! - `form` writes the forms.
+//! - `find` places them.
 //! - `symbol` writes what names a symbol from one version of the program to the next.
 
 mod align;
+mod find;
 mod form;
 mod symbol;
 
@@ -16,8 +18,9 @@ use alloc::vec::Vec;
 use spark_program::{Chunk, ChunkId, ChunkPart, ChunkParts, Instruction, LineStart, Mark, Program};
 
 pub(crate) use align::Print;
+pub(super) use find::{Arrival, Placed, Placer, raising};
 pub(crate) use form::Forms;
-pub(crate) use symbol::{Binding, Bound, Owners, SymbolForm, binding_of};
+pub(crate) use symbol::{Bound, Owners, SymbolForm};
 
 /// One of the four lists of a statement's parts.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -241,6 +244,15 @@ impl Offset {
             instruction = instruction.saturating_add(1);
         }
         Some(instruction)
+    }
+}
+
+/// The instruction of `now` that stands where the instruction `instruction` of `was` does, where the two statements have one layout.
+pub(super) fn same_place(was: &Chunk, instruction: u32, now: &Chunk) -> Option<u32> {
+    if was.layout_hash() == now.layout_hash() {
+        Offset::of(was, instruction).instruction(now)
+    } else {
+        None
     }
 }
 

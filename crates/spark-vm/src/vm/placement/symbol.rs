@@ -6,11 +6,12 @@ use alloc::boxed::Box;
 use alloc::collections::BTreeMap;
 use alloc::vec::Vec;
 
-use spark_program::{Chunk, ChunkId, Instruction, Place, Program, Sequence, SymbolId, SymbolKind};
+use spark_program::{ChunkId, Program, Sequence, SymbolId};
 
-use super::align::Print;
 use super::form::Forms;
 use super::{Level, PartKind, PartRef};
+use crate::vm::land::scopes_of_flows;
+use crate::vm::translate::parameters_of;
 
 /// The kinds of parts that have a symbol.
 const WITH_SYMBOLS: [PartKind; 3] = [PartKind::Function, PartKind::Alternator, PartKind::Choice];
@@ -41,90 +42,22 @@ pub(crate) struct Bound {
 impl Bound {
     /// What the entries of the flows around the body `sequence` bind, or `None` for a body in no scene and no branch, and for one inside a function that is written in one.
     pub(crate) fn around(program: &Program, sequence: &Sequence) -> Option<Self> {
-        let mut body = sequence;
-        loop {
-            match body.place() {
-                Place::Flow { symbol, .. } => {
-                    let scene = scene_of(program, symbol);
-                    return Some(Self {
-                        own: parameters_of(program, symbol)?,
-                        scene: scene.and_then(|scene| parameters_of(program, scene)),
-                    });
-                }
-                Place::Declarations { .. } => return None,
-                Place::Block { owner, block, .. } => {
-                    let (holder, entry) = program.holder(owner)?;
-                    let row = holder.chunks().get(entry)?.blocks().get(block as usize)?;
-                    if row.form.is_function() {
-                        return None;
-                    }
-                    body = holder;
-                }
-            }
-        }
-    }
-}
-
-/// The names of the parameters that the entry of the scene or the branch `symbol` binds, or `None` for a symbol of another kind.
-fn parameters_of(program: &Program, symbol: SymbolId) -> Option<Vec<Box<[u8]>>> {
-    let definition = program.definition(symbol)?;
-    if !matches!(definition.kind?, SymbolKind::Scene | SymbolKind::Branch) {
-        return None;
-    }
-    let sequence = program.sequence(definition.sequence?)?;
-    let code = entry_of(sequence).map(Chunk::code).unwrap_or_default();
-    let names = code.iter().map_while(|instruction| {
-        if let Instruction::SetVar { name, .. } = instruction {
-            program.strings().get(*name).map(Box::from)
-        } else {
-            None
-        }
-    });
-    let mut names: Vec<Box<[u8]>> = names.collect();
-    names.reverse();
-    Some(names)
-}
-
-/// The statement that binds the parameters of the flow whose own body `sequence` is, or `None` for a flow that binds none.
-fn entry_of(sequence: &Sequence) -> Option<&Chunk> {
-    let is_entry = sequence.line_starts().first() == Some(&-1);
-    let entry = sequence.chunks().first();
-    entry.filter(|_| is_entry).map(AsRef::as_ref)
-}
-
-/// The scene that the branch `symbol` is in, or `None` for a branch of none and for a symbol of another kind.
-fn scene_of(program: &Program, symbol: SymbolId) -> Option<SymbolId> {
-    let kind_of = |symbol: SymbolId| program.definition(symbol)?.kind;
-    if kind_of(symbol) != Some(SymbolKind::Branch) {
-        return None;
-    }
-    let parent = program.definition(symbol)?.parent?;
-    (kind_of(parent) == Some(SymbolKind::Scene)).then_some(parent)
-}
-
-/// The code that binds the parameters of a symbol that a frame can be entered by.
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub(crate) enum Binding {
-    /// There is none: the symbol is a scene or a branch without parameters.
-    Nothing,
-    /// The code of a statement with this layout.
-    In(Print),
-}
-
-/// The code that binds the parameters of `symbol`, or `None` for a symbol that no frame is entered by.
-pub(crate) fn binding_of(program: &Program, symbol: SymbolId) -> Option<Binding> {
-    let definition = program.definition(symbol)?;
-    match definition.kind? {
-        SymbolKind::Function => {
-            let chunk = program.chunk(definition.entry?.chunk())?;
-            Some(Binding::In(chunk.layout_hash()))
-        }
-        SymbolKind::Scene | SymbolKind::Branch => {
-            let entry = entry_of(program.sequence(definition.sequence?)?);
-            let layout = entry.map(Chunk::layout_hash);
-            Some(layout.map_or(Binding::Nothing, Binding::In))
-        }
-        SymbolKind::Label | SymbolKind::Alternator | SymbolKind::Choice => None,
+        let names = |flow| {
+            let bound = parameters_of(program, flow).into_iter();
+            bound.map(|parameter| parameter.name).collect()
+        };
+        let [outer, branch] = scopes_of_flows(program, sequence.id());
+        let outer = outer?;
+        Some(match branch {
+            Some(branch) => Self {
+                own: names(branch),
+                scene: Some(names(outer)),
+            },
+            None => Self {
+                own: names(outer),
+                scene: None,
+            },
+        })
     }
 }
 

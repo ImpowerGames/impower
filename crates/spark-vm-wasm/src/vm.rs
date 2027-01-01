@@ -18,7 +18,7 @@ use spark_vm::{
     SnapshotId, SnapshotKind, Tracking, VariableScope, Vm,
 };
 use spark_wire::input::InputError;
-use spark_wire::{ProgramFailure, SaveFailure, input, result};
+use spark_wire::{ProgramFailure, SaveFailure, UpdateFailure, input, result};
 use wasm_bindgen::prelude::wasm_bindgen;
 use wasm_bindgen::{JsError, JsValue};
 
@@ -47,6 +47,19 @@ impl WasmVm {
 
 #[wasm_bindgen]
 impl WasmVm {
+    /// Gives the VM the next version of its program, which the packed update `update` makes of the one it plays, and gives in wire form whether the program's declarations ran again and what they raised, or why the VM keeps the program it has.
+    ///
+    /// # Errors
+    ///
+    /// Throws when a host function calls it from inside another call of this VM, and throws what a host function threw while the declarations ran, once they have run to their end.
+    #[wasm_bindgen(js_name = setProgram)]
+    pub fn set_program(&self, update: &[u8]) -> Result<Vec<u8>, JsValue> {
+        self.call(|vm| {
+            let set = vm.set_program(update).map_err(UpdateFailure::from);
+            result::program_set(set.as_ref())
+        })
+    }
+
     /// Places the story at `target`, in wire form, with nothing on its stack, and gives in wire form that it did, or why it did not. No bytes name the beginning.
     ///
     /// # Errors

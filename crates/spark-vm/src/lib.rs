@@ -27,7 +27,7 @@ mod vm;
 pub use debug::{Variable, VariableScope};
 pub use error::{
     CallError, DeclarationDiagnostic, Diagnostic, GlobalError, HostWriteError, LinkError,
-    SetGlobalError, Severity, TrackedCallError, TrackedError, TrackedTextError,
+    SetGlobalError, SetProgramError, Severity, TrackedCallError, TrackedError, TrackedTextError,
 };
 pub use heap::Tracking;
 pub use host::{Console, Host, LogLevel};
@@ -45,8 +45,8 @@ pub use story_part::{
 };
 pub use value::SurfaceValue;
 pub use vm::{
-    Beat, Called, Choice, ChooseError, ChosenAgain, ConditionTaken, Declared, Define, DefineError,
-    DefineName, Ending, HostField, LineEnd, LoadError, LoadReport, Loaded, Menu, MenuTaken, Meter,
-    RunOptions, RunResult, SaveAtError, Standing, StartError, StartTarget, Status, Stop, Strings,
-    TunnelAtBase, Vm, VmOptions, WriteSaveError,
+    Beat, Called, Choice, ChooseError, ChosenAgain, ConditionTaken, Declarations, Declared, Define,
+    DefineError, DefineName, Ending, HostField, LineEnd, LoadError, LoadReport, Loaded, Menu,
+    MenuTaken, Meter, RunOptions, RunResult, SaveAtError, Standing, StartError, StartTarget,
+    Status, Stop, Strings, TunnelAtBase, Vm, VmOptions, WriteSaveError,
 };

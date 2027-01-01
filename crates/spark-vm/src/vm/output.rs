@@ -172,6 +172,24 @@ pub(crate) struct Joining {
     pub(crate) cut: Option<usize>,
 }
 
+/// What a statement begins on a line that a later instruction of it ends.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub(crate) enum Begun {
+    /// A capture.
+    Capture,
+    /// A tag, a directive or a printed value, whose text is what is written up to the edge that ends it.
+    Mark,
+}
+
+/// Which of what is begun and not ended on a line was begun by a statement that the story has left, the outermost first.
+#[derive(Clone, Debug, Default, PartialEq, Eq)]
+pub(crate) struct Left {
+    /// For each capture.
+    pub(crate) captures: Vec<bool>,
+    /// For each tag, directive and printed value.
+    pub(crate) marks: Vec<bool>,
+}
+
 /// The line a story is writing.
 #[derive(Clone, Debug, Default)]
 pub(crate) struct Line {
@@ -360,6 +378,55 @@ impl Line {
         };
     }
 
+    /// Drops what statements that the story has left had begun and not ended, each capture, tag, directive and printed value of theirs with the text it had taken up to the next one that is open. `left` says which those are, and what it says nothing of stays. The answer is the stretches of pieces that went, each where it began and how long it was, the last one first.
+    pub(crate) fn drop_begun(&mut self, left: &Left) -> Vec<(usize, usize)> {
+        let mut open: Vec<(usize, Begun)> = Vec::new();
+        for (place, piece) in self.pieces.iter().enumerate().skip(self.window.start) {
+            match piece {
+                Piece::Capture => open.push((place, Begun::Capture)),
+                Piece::TagOpen | Piece::DirectiveOpen(_) | Piece::ValueOpen => {
+                    open.push((place, Begun::Mark));
+                }
+                Piece::TagClose | Piece::DirectiveClose | Piece::ValueClose => {
+                    if let Some(closed) = open.iter().rposition(|(_, of)| *of == Begun::Mark) {
+                        open.remove(closed);
+                    }
+                }
+                Piece::Text { .. }
+                | Piece::Story(_)
+                | Piece::Table(_)
+                | Piece::Part(_)
+                | Piece::Tag(_) => {}
+            }
+        }
+        let (mut captures, mut marks) = (left.captures.iter(), left.marks.iter());
+        let open = open.into_iter().map(|(place, of)| {
+            let is_left = match of {
+                Begun::Capture => captures.next(),
+                Begun::Mark => marks.next(),
+            };
+            (place, is_left == Some(&true))
+        });
+        let open: Vec<(usize, bool)> = open.collect();
+        let mut dropped = Vec::new();
+        let mut end = self.length();
+        for (place, is_left) in open.into_iter().rev() {
+            if is_left {
+                let after = self.split_off(end);
+                let gone = self.split_off(place).len();
+                self.pieces.extend(after);
+                dropped.push((place, gone));
+            }
+            end = place;
+        }
+        self.captures.truncate(self.window.captures);
+        let pieces = self.pieces.iter().enumerate().skip(self.window.start);
+        let starts = pieces.filter(|(_, piece)| matches!(piece, Piece::Capture));
+        self.captures.extend(starts.map(|(place, _)| place));
+        self.recount();
+        dropped
+    }
+
     /// Drops everything written, kept and held.
     pub(crate) fn clear(&mut self) {
         *self = Self::default();
@@ -410,6 +477,14 @@ impl Line {
     /// Forgets the addresses that are held, as a call from outside the VM does with those of its own instructions.
     pub(crate) fn forget_addresses(&mut self) {
         self.held.clear();
+    }
+
+    /// Forgets the addresses that are held and those that are kept for the next line, as the story does where its program can no longer say what they name.
+    pub(crate) fn forget_all_addresses(&mut self) {
+        self.held.clear();
+        if let Some(carried) = &mut self.carried {
+            carried.addresses.clear();
+        }
     }
 
     /// Joins the line before this one, where that line allows it or is still open, and says whether it did.

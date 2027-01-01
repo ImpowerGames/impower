@@ -62,7 +62,7 @@ pub(super) fn print_in(text: &[u8]) -> Option<Print> {
 pub(super) fn binding_text(program: &Program, symbol: SymbolId) -> Option<String> {
     binding_of(program, symbol).map(|binding| match binding {
         Binding::Nothing => BINDS_NOTHING.into(),
-        Binding::In(layout) => digits_of(layout),
+        Binding::Code(layout) => digits_of(layout),
     })
 }
 
@@ -138,7 +138,10 @@ impl<'program> FormWriter<'program> {
                 count(json, b"i", part.index)?;
                 count(json, b"pl", part.list)?;
             }
-            None => text(json, b"gone", b"function")?,
+            None => {
+                let label = self.program.symbol_label(symbol);
+                text(json, b"gone", &label.unwrap_or_default())?;
+            }
         }
         json.close_map()
     }

@@ -10,4 +10,4 @@ pub mod input;
 pub mod result;
 mod writer;
 
-pub use failure::{ProgramFailure, SaveFailure};
+pub use failure::{ProgramFailure, SaveFailure, UpdateFailure};

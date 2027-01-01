@@ -9,12 +9,15 @@ import type {
   Host,
   PackedProgram,
   ProgramFailure,
+  ProgramSet,
+  ProgramUpdate,
   RunResult,
   SaveFailure,
   SaveLoaded,
   Standing,
   StartFailure,
   StartTarget,
+  UpdateFailure,
   Value,
   Variable,
   VmDebug,
@@ -40,6 +43,7 @@ import {
   decodeMade,
   decodeNeeds,
   decodeParsedSave,
+  decodeProgramSet,
   decodeRestored,
   decodeRun,
   decodeSaved,
@@ -72,6 +76,7 @@ export interface WireHost extends Omit<Host, "log"> {
 }
 
 interface VmHandle {
+  setProgram(update: Uint8Array): Uint8Array;
   start(target: Uint8Array): Uint8Array;
   choose(index: number): number;
   end(): void;
@@ -124,6 +129,7 @@ export interface RustVmModule {
 
 export interface RustVm extends VmSnapshots, VmReactive, VmSearch, VmWriteTracking, Omit<VmSaves, "loadSave"> {
   loadSave(save: string): SaveLoaded | Failed<SaveFailure>;
+  setProgram(update: ProgramUpdate): ProgramSet | Failed<UpdateFailure>;
   start(target: StartTarget): Done | Failed<StartFailure>;
   choose(index: number): Done | Failed<ChooseFailure>;
   end(): void;
@@ -172,6 +178,7 @@ export const wireHostOver = (host: Host): WireHost => ({
 });
 
 const vmOver = (handle: VmHandle): RustVm => ({
+  setProgram: (update) => decodeProgramSet(handle.setProgram(update)),
   start: (target) => {
     if (target.kind === "address" && !(Number.isSafeInteger(target.address) && target.address >= 0)) {
       return { ok: false, failure: { kind: "unknownAddress", address: target.address } };

@@ -12,9 +12,9 @@ use alloc::vec::Vec;
 
 use spark_program::{Address, Program, SequenceId, SymbolId};
 
+use super::anchors::Reached;
 use super::definitions::{Standing, is_the_programs, standing_of, stored_in, versions_beside};
 use super::form::{FormWriter, binding_text, count, text};
-use super::initial::Reached;
 use super::json::Writer;
 use super::{
     ENGINE, ENGINE_VERSION, FORMAT, RUST_VM, STRING_MARK, WRITTEN_BY, add, gathered, key_text,
@@ -32,8 +32,8 @@ use crate::snapshot::Beat;
 use crate::story_part::{StoryPart, shown_text};
 use crate::value::{SurfaceValue, SymbolRef, Value};
 use crate::vm::{
-    CapturedLocal, FrameKind, Frames, LocalSlot, Moment, Offer, Piece, Position, StandingPlace,
-    Visits, flow_symbol,
+    Answer, CapturedLocal, FrameKind, Frames, LocalSlot, Lost, Moment, Offer, Piece, Position,
+    StandingPlace, Visits, flow_symbol,
 };
 
 /// The name that a captured variable is written by where no frame says what it is called. The other VM reads such a variable from its cell and never by the name.
@@ -54,6 +54,8 @@ pub(crate) struct ToWrite<'story> {
     pub(crate) moments: Vec<Moment<'story>>,
     /// The instruction that raised the choice taken after the last of them.
     pub(crate) chosen: Option<Address>,
+    /// The symbols that its values name and the program does not have.
+    pub(crate) lost: &'story Lost,
     /// The game's own version.
     pub(crate) game_version: &'story str,
 }
@@ -479,7 +481,7 @@ impl<'story> SaveWriter<'story> {
         let global = moment
             .heap
             .string(name)
-            .and_then(|name| moment.place.initial.global(name));
+            .and_then(|name| moment.place.anchors.global(name));
         global == Some(Reached::Table(table))
     }
 
@@ -646,6 +648,10 @@ impl<'story> SaveWriter<'story> {
             count(&mut self.json, b"height", frame.stack)?;
             if depth > 0 {
                 self.entered(frame.symbol, frame.return_to)?;
+            }
+            if frame.answer == Answer::Dropped {
+                self.json.name(b"dropResult")?;
+                self.json.bool(true)?;
             }
             if let Some(closure) = frame.closure {
                 self.aside = self.aside.saturating_add(1);
@@ -990,18 +996,18 @@ impl<'story> SaveWriter<'story> {
     /// Writes the value that names a symbol, or that names nothing the program defines.
     fn symbol(&mut self, reference: SymbolRef) -> Result<(), NoMemory> {
         let program = self.story.program;
-        let symbol = if reference.generation() == program.generation() {
-            program.symbol(reference.symbol())
-        } else {
-            let symbol = program.symbol(reference.symbol());
-            symbol.and_then(|symbol| program.remapped(reference.generation(), symbol))
-        };
+        let is_own = reference.generation() == program.generation();
+        let symbol = program.symbol(reference.symbol()).filter(|_| is_own);
         let mut form = Writer::default();
         match symbol {
             Some(symbol) => self.forms.symbol(&mut form, symbol)?,
             None => {
                 form.open_map()?;
-                text(&mut form, b"gone", b"function")?;
+                match self.story.lost.written(reference) {
+                    Some((Some(name), _)) => text(&mut form, b"n", name)?,
+                    Some((None, label)) => text(&mut form, b"gone", label)?,
+                    None => text(&mut form, b"gone", b"function")?,
+                }
                 form.close_map()?;
             }
         }
@@ -1265,7 +1271,7 @@ impl<'story> SaveWriter<'story> {
                 if let Some(metatable) = metatable {
                     self.json.name(b"mt")?;
                     later(tasks, Task::Value(Value::Table(metatable)))?;
-                } else if moment.place.initial.was_block(table) {
+                } else if moment.place.anchors.was_block(table) {
                     self.json.name(b"within")?;
                     self.json.open_list()?;
                     self.json.close_list()?;
@@ -1467,8 +1473,8 @@ impl<'story> SaveWriter<'story> {
 
     /// Writes the member that says where `object` stands, where the program's declarations made it.
     fn anchor(&mut self, moment: &Moment<'story>, object: Option<Reached>) -> Result<(), NoMemory> {
-        let initial = &moment.place.initial;
-        let Some(path) = object.and_then(|object| initial.path_of(object)) else {
+        let anchors = &moment.place.anchors;
+        let Some(path) = object.and_then(|object| anchors.path_of(object)) else {
             return Ok(());
         };
         let mut anchor = Writer::default();
@@ -1548,7 +1554,7 @@ fn is_kept(heap: &Heap, object: Object) -> bool {
 fn held_globals(moment: &Moment<'_>) -> Vec<(StringId, Value)> {
     let is_constant = |name: StringId| {
         let name = moment.heap.string(name).unwrap_or_default();
-        moment.place.initial.is_constant(name)
+        moment.place.anchors.is_constant(name)
     };
     let globals = moment.globals.iter();
     let globals = globals.filter(|global| !is_constant(global.name));

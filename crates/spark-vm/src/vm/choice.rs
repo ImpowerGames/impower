@@ -25,7 +25,7 @@ use crate::heap::{CellId, Digest, Digester, Marker, NoMemory, Trace, joined, par
 use crate::host::Host;
 use crate::native::VmAbort;
 use crate::story_part::{StoryPart, append_part, append_text, copied};
-use crate::value::Value;
+use crate::value::{SymbolRef, Value};
 
 /// One choice of a menu.
 #[derive(Clone, Debug, PartialEq)]
@@ -162,6 +162,13 @@ impl Choices {
             && self.scopes.saturating_add(frames.scopes()) <= MOST_SCOPES
     }
 
+    /// Notes that `count` pieces were taken off the line from the place `from` on, for the functions that the choices were raised in, as [`Frames::drop_output`] does.
+    pub(super) fn drop_output(&mut self, from: usize, count: usize) {
+        for offer in &mut self.offers {
+            offer.frames.drop_output(from, count);
+        }
+    }
+
     fn push(&mut self, offer: Offer) {
         self.frames = self.frames.saturating_add(offer.frames.depth());
         self.scopes = self.scopes.saturating_add(offer.frames.scopes());
@@ -185,6 +192,49 @@ impl Choices {
                 + tags.sum::<usize>()
         };
         self.offers.iter().map(held).sum()
+    }
+
+    /// Gives each symbol that a variable of the choices names the number that `renumber` gives for it.
+    pub(super) fn renumber(&mut self, renumber: &mut dyn FnMut(SymbolRef) -> SymbolRef) {
+        for offer in &mut self.offers {
+            offer.frames.renumber(renumber);
+            for (_, held) in &mut offer.kept {
+                *held = held.renumbered(renumber);
+            }
+        }
+    }
+
+    /// The instruction that raised each choice, the call stack it holds and where it goes on, in the order they were raised.
+    pub(super) fn offers(&self) -> impl Iterator<Item = (Address, &Frames, Position)> {
+        let offers = self.offers.iter();
+        offers.map(|offer| (offer.choice.address, &offer.frames, offer.target))
+    }
+
+    /// The choices with the instructions, the call stacks and the places to go on at that `moved` makes of theirs, without those it makes nothing of. `flow` gives the flow that the one the story left for the menu is now. No menu shows where none of the choices it would show is left.
+    pub(super) fn moved(
+        self,
+        mut moved: impl FnMut(Frames) -> Option<(Address, Frames, Position)>,
+        flow: impl Fn(SymbolId) -> Option<SymbolId>,
+    ) -> Self {
+        let mut choices = Self::default();
+        for offer in self.offers {
+            if let Some((address, frames, target)) = moved(offer.frames) {
+                choices.push(Offer {
+                    choice: Choice {
+                        address,
+                        ..offer.choice
+                    },
+                    frames,
+                    target,
+                    ..offer
+                });
+            }
+        }
+        let menu = self.menu.filter(|_| choices.shown().next().is_some());
+        choices.menu = menu.map(|menu| Opened {
+            left: menu.left.and_then(flow),
+        });
+        choices
     }
 
     /// Drops every choice, and the menu with them.
@@ -1336,6 +1386,48 @@ mod tests {
         assert!(refused(&[texted, Code::Done, Code::Done]).contains("holds 0"));
         let tag_outside_the_capture = [Code::BeginTag, Code::BeginString, Code::EndTag];
         assert!(refused(&tag_outside_the_capture).ends_with("where none is open."));
+    }
+
+    #[test]
+    fn a_function_that_raised_a_choice_knows_where_it_began_to_write_once_text_before_it_went() {
+        let story = |tag: &str, before: usize| {
+            let mut story = Packed::new();
+            for time in 0..before {
+                let other = Statement::new(&[Code::text("Other."), Code::Newline]);
+                story.add_scene(Scene::named(&alloc::format!("other{time}"), &[other]));
+            }
+            story.scene(&[Statement::new(&[
+                Code::BeginTag,
+                Code::text(tag),
+                Code::call("f", 0),
+                Code::Pop,
+                Code::EndTag,
+                Code::Newline,
+            ])]);
+            let returning = Statement::new(&[Code::Void, Code::Return]);
+            let body = [choose(&[("", FALLBACK)]), returning];
+            story.function(Function::named("f").statements(&body));
+            story
+        };
+        let began = |vm: &Vm<Silent>| {
+            let offers = vm.story.choices.offers.iter();
+            let began = offers.map(|offer| offer.frames.output_start());
+            began.collect::<Vec<_>>()
+        };
+        let was = story("was", 40);
+        let mut vm = vm(&was);
+        let options = RunOptions {
+            steps: Some(5),
+            ..RunOptions::default()
+        };
+        assert_eq!(vm.run(&options).stop, Stop::StepLimit);
+        assert_eq!(began(&vm), [Some(2)]);
+        let snapshot = vm.capture(SnapshotKind::Keyframe);
+
+        vm.set_program(&story("now", 0).pack_anew(&was)).unwrap();
+        vm.restore(snapshot, Placement::Translated).unwrap();
+
+        assert_eq!(began(&vm), [Some(0)]);
     }
 
     #[test]

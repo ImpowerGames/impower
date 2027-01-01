@@ -21,7 +21,7 @@ use core::mem;
 use super::TableId;
 use super::form::Notes;
 use super::index::{Index, mix};
-use crate::value::Value;
+use crate::value::{SymbolRef, Value};
 
 /// The most slots an array part has, and the most places a hash part has.
 const MAX_SIZE: usize = 1 << 26;
@@ -383,14 +383,14 @@ impl Table {
             + self.index.bytes()
     }
 
-    /// What every value the table refers to is: each key that holds a value, each value, the metatable, what its notes name, and each string that is the key of a cleared entry.
+    /// What every value the table refers to is: each key that holds a value, each value, the metatable, what its notes name, and each string and each symbol that is the key of a cleared entry.
     ///
-    /// A cleared entry keeps its place for its key, and a string is its bytes: the same bytes spelled again have to be the same key. So the table keeps the string, and whether a collection ran between the two spellings changes nothing a script can tell. A cleared key of any other kind names an object that nothing can name again once it is freed.
+    /// A cleared entry keeps its place for its key, and a string is its bytes: the same bytes spelled again have to be the same key. So the table keeps the string, and whether a collection ran between the two spellings changes nothing a script can tell. A symbol is the same key wherever it is named, so the table keeps what stands for one that the program dropped. A cleared key of any other kind names an object that nothing can name again once it is freed.
     pub(super) fn references(&self) -> impl Iterator<Item = Value> + '_ {
         let entries = self.entries().flat_map(|(key, value)| [key, value]);
         let cleared = self.nodes.iter().filter(|node| node.value.is_nil());
         let cleared = cleared.map(|node| node.key);
-        let cleared = cleared.filter(|key| matches!(key, Value::String(_)));
+        let cleared = cleared.filter(|key| matches!(key, Value::String(_) | Value::Symbol(_)));
         entries
             .chain(cleared)
             .chain(self.metatable.map(Value::Table))
@@ -501,6 +501,31 @@ impl Table {
             let node = nodes.find(|node| !node.value.is_nil())?;
             Some((node.key, node.value))
         })
+    }
+
+    /// Gives each symbol that a key, a value or the notes of the table name the number that `renumber` gives for it. Every entry stays at its place.
+    pub(super) fn renumber(&mut self, renumber: &mut dyn FnMut(SymbolRef) -> SymbolRef) {
+        if let Some(notes) = &mut self.notes {
+            notes.renumber(renumber);
+        }
+        for value in &mut self.array {
+            *value = value.renumbered(renumber);
+        }
+        let mut is_filed_anew = false;
+        for node in &mut self.nodes {
+            let key = node.key.renumbered(renumber);
+            is_filed_anew |= key != node.key;
+            node.key = key;
+            node.value = node.value.renumbered(renumber);
+        }
+        if is_filed_anew {
+            self.index.clear();
+            for (position, node) in self.nodes.iter().enumerate() {
+                if let Some(hash) = hash_of(node.key) {
+                    self.index.insert(hash, position);
+                }
+            }
+        }
     }
 
     /// Where the table keeps the value under `key`, or `None` when it has no place for the key.

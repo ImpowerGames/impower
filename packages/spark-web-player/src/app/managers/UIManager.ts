@@ -71,7 +71,8 @@ import { StyleBendsMessage } from "../../../../spark-engine/src/game/modules/ui/
 import { StyleImagesMessage } from "../../../../spark-engine/src/game/modules/ui/classes/messages/StyleImagesMessage";
 import { MotionBeginMessage } from "../../../../spark-engine/src/game/modules/ui/classes/messages/MotionBeginMessage";
 import { MotionEndedMessage } from "../../../../spark-engine/src/game/modules/ui/classes/messages/MotionEndedMessage";
-import { scriptDriven, untilMotionEnds } from "../utils/motionEnded";
+import { WordsPaintedMessage } from "../../../../spark-engine/src/game/modules/ui/classes/messages/WordsPaintedMessage";
+import { playedAnimations, untilMotionEnds } from "../utils/motionEnded";
 import {
   type PlayCutsceneParams,
   PlayCutsceneMessage,
@@ -139,6 +140,7 @@ import { DrawAhead } from "./DrawAhead";
 import { LeavingElements } from "./LeavingElements";
 import { PresenceRequests } from "./PresenceRequests";
 import { carriesStyleBends, keepsLayoutMotion, StyleBends } from "./StyleBends";
+import { WordsPainted } from "./WordsPainted";
 import { WordStarts } from "./WordStarts";
 import { getEventData } from "../utils/getEventData";
 import { typesLetters, type WriteParams } from "../utils/typesLetters";
@@ -166,6 +168,7 @@ const LAYOUT_NEUTRAL_METHODS = new Set<string>([
   LayoutMotionMessage.method,
   MotionBeginMessage.method,
   MotionEndedMessage.method,
+  WordsPaintedMessage.method,
   ObserveElementMessage.method,
   UnobserveElementMessage.method,
   StartWordsMessage.method,
@@ -815,6 +818,12 @@ export default class UIManager extends Manager {
     reveal: (element, startTime) => this.startHeldReveal([element], startTime),
     keepsSize: (texts, ops, plan) => this._boxForecast.keepsSize(texts, ops, plan),
     answer: (request, starts) => this.app.answer(request, Promise.resolve(StartWordsMessage.type.result(starts))),
+  });
+
+  protected _wordsPainted = new WordsPainted({
+    overlay: () => (this._disposed ? undefined : (this.app.overlay ?? undefined)),
+    waiting: () => this._heldAt != null || this.busy(),
+    holds: (animation) => this._hold.held || this._hold.waits(animation) || this._hold.restartsAt(animation) !== undefined,
   });
 
   protected _presence: PresencePlayer = new PresencePlayer(this._hold, (element) => this.elementAppeared(element), this._styleBends, () => this._swaps.changing(), (element) => this._presenceRequests.turnsFrom(element));
@@ -4590,6 +4599,10 @@ export default class UIManager extends Manager {
       await this.motionEnded();
       return MotionEndedMessage.type.result(null);
     }
+    if (WordsPaintedMessage.type.isRequest(msg)) {
+      await this._wordsPainted.painted();
+      return WordsPaintedMessage.type.result(null);
+    }
     if (msg.method.startsWith("ui/") && !retiredOnly(msg) && this.holdsDirect(msg)) {
       return new Promise<Answer>((resolve, reject) => {
         this._queue.pushDirect({ msg, settle: { resolve, reject } });
@@ -4925,36 +4938,20 @@ export default class UIManager extends Manager {
     return undefined;
   }
 
-  protected playedAnimations(): globalThis.Animation[] {
-    return this.overlayAnimations(scriptDriven);
-  }
-
-  protected overlayAnimations(keep: (animation: globalThis.Animation) => boolean): globalThis.Animation[] {
-    const overlay = this.app.overlay;
-    const doc = overlay?.ownerDocument as (Document & { getAnimations?: () => globalThis.Animation[] }) | undefined;
-    if (!overlay || typeof doc?.getAnimations !== "function") {
-      return [];
-    }
-    return doc.getAnimations().filter((animation) => {
-      const target = (animation.effect as KeyframeEffect | null)?.target;
-      return keep(animation) && target != null && overlay.contains(target);
-    });
-  }
-
   protected motionEnded(): Promise<void> {
     const motion = this._motion;
     const view = this.app.overlay?.ownerDocument.defaultView ?? globalThis;
     return untilMotionEnds(
       () => this._motion !== motion,
       () => this._heldAt != null || this._hold.restarting || this.busy() || this._presenceRequests.playing,
-      () => this.playedAnimations().filter((animation) => !motion.before.has(animation)),
+      () => playedAnimations(this.app.overlay).filter((animation) => !motion.before.has(animation)),
       () => new Promise((resolve) => view.requestAnimationFrame(resolve)),
     );
   }
 
   override onReceiveNotification(msg: NotificationMessage) {
     if (MotionBeginMessage.type.isNotification(msg)) {
-      this._motion = { before: new WeakSet(this.playedAnimations()) };
+      this._motion = { before: new WeakSet(playedAnimations(this.app.overlay)) };
       return;
     }
     const pauses = BatchElementsMessage.type.isNotification(msg) && isPlainBatch(msg.params) && !this._drawAhead.previewing;
@@ -5400,6 +5397,9 @@ export default class UIManager extends Manager {
     const stale = this._passBegun
       ? targetEls.filter((el) => this._staleTextTargets.has(el))
       : [];
+    if (!instant && !held) {
+      this._wordsPainted.written(targetEls);
+    }
     for (const el of targetEls) {
       this._staleTextTargets.delete(el);
       this._textWritten.add(el);
@@ -5671,6 +5671,7 @@ export default class UIManager extends Manager {
   }
 
   protected startHeldReveal(targetEls: HTMLElement[], startTime?: number) {
+    this._wordsPainted.written(targetEls);
     for (const el of targetEls) {
       const reveal: AnimationPlayer | undefined = (el as any).__sdHeldReveal;
       if (reveal) {

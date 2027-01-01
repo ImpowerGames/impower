@@ -53,7 +53,7 @@ use strings::Strings;
 use versions::{TableSlot, Version};
 
 use crate::story_part::StoryPart;
-use crate::value::Value;
+use crate::value::{SymbolRef, Value};
 
 pub(crate) use arena::{Arena, Key};
 pub(crate) use buffer::{joined, readable, room_for};
@@ -174,6 +174,8 @@ pub struct Heap {
     userdata: Arena<Userdata>,
     cells: Arena<Cell>,
     changes: Changes,
+    /// The symbols that the values which the last collection came to name, in order, each once.
+    reached: Vec<SymbolRef>,
     /// How often the host wrote a field.
     host_writes: u64,
     debt: usize,
@@ -193,6 +195,7 @@ impl Default for Heap {
             userdata: Arena::default(),
             cells: Arena::default(),
             changes: Changes::default(),
+            reached: Vec::new(),
             host_writes: 0,
             debt: 0,
             threshold: FIRST_THRESHOLD,
@@ -345,6 +348,23 @@ impl Heap {
             self.changes.made_cell(cell, &mut held.noted);
         }
         cell
+    }
+
+    /// Gives each symbol that a value of the heap or a closure names the number that `renumber` gives for it, as the story takes up a program whose tables were made anew. It is no write: every object is the one it was, a table keeps its entries at their places, and so does each version of it that is retained.
+    pub(crate) fn renumber(&mut self, renumber: &mut dyn FnMut(SymbolRef) -> SymbolRef) {
+        for version in self.versions.items_mut() {
+            version.state.renumber(renumber);
+        }
+        for closure in self.closures.items_mut() {
+            closure.renumber(renumber);
+        }
+        let tuples = self.tuples.items_mut().flatten();
+        let states = self.iterators.items_mut();
+        let states = states.flat_map(NativeIterator::state_mut);
+        let cells = self.cells.items_mut().map(|cell| &mut cell.value);
+        for value in tuples.chain(states).chain(cells) {
+            *value = value.renumbered(renumber);
+        }
     }
 
     /// The value a cell holds, or `None` when the id names no cell the heap holds.
@@ -561,5 +581,57 @@ mod tests {
         assert!(heap.table(stale).is_none());
         assert!(heap.table(fresh).is_some());
         assert_eq!(heap.length(stale), None);
+    }
+
+    #[test]
+    fn a_symbol_is_renumbered_wherever_a_value_names_it_and_what_holds_it_is_no_newer() {
+        let (was, now) = (SymbolRef::new(4, 0), SymbolRef::new(9, 1));
+        let [was_value, now_value] = [was, now].map(Value::Symbol);
+        let mut heap = Heap::new();
+        let mut table = Table::new();
+        table.set(was_value, Value::Number(1.0)).unwrap();
+        table.set(Value::Number(1.0), was_value).unwrap();
+        let table = heap.new_table(table);
+        let cell = heap.new_cell(was_value);
+        let closure = heap.new_closure(Closure::new(was, 0, vec![]));
+        let mut kept = heap.keep_all();
+        heap.table_mut(table)
+            .unwrap()
+            .set(Value::Bool(true), was_value)
+            .unwrap();
+        let _ = heap.keep_written();
+
+        let mut renumber = |symbol| if symbol == was { now } else { symbol };
+        heap.renumber(&mut renumber);
+        kept.renumber(&mut renumber);
+
+        assert!(heap.keep_written().versions().next().is_none());
+        for held_in_place in [Some(now_value), None] {
+            let held = heap.table(table).unwrap();
+            assert_eq!(held.get(now_value), Value::Number(1.0));
+            assert_eq!(held.get(was_value), Value::Nil);
+            assert_eq!(held.get(Value::Number(1.0)), now_value);
+            assert_eq!(
+                held.get(Value::Bool(true)),
+                held_in_place.unwrap_or(Value::Nil)
+            );
+            heap.go_back(&[&kept], None);
+        }
+        assert_eq!(heap.cell(cell), Some(now_value));
+        assert_eq!(heap.closure(closure).map(Closure::function), Some(now));
+    }
+
+    #[test]
+    fn a_symbol_that_is_the_key_of_a_cleared_entry_is_come_to_by_a_collection() {
+        let symbol = SymbolRef::new(4, 0);
+        let mut heap = Heap::new();
+        let mut table = Table::new();
+        table.set(Value::Symbol(symbol), Value::Bool(true)).unwrap();
+        table.set(Value::Symbol(symbol), Value::Nil).unwrap();
+        let table = heap.new_table(table);
+
+        heap.collect(&Value::Table(table));
+
+        assert!(heap.reached(symbol));
     }
 }

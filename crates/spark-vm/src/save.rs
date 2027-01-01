@@ -6,13 +6,13 @@
 //!
 //! - `json` reads and writes the text.
 //! - `form` writes a place of the program as a place in its source, and `placing` finds it again.
-//! - `initial` says where each object stands that the program's declarations made.
+//! - `anchors` says where each object stands that the program's declarations made.
 //! - `definitions` says what a table is to the story's definitions, and `linking` makes it that again.
 //! - `write` writes a story, and `read` reads one.
 
+mod anchors;
 mod definitions;
 mod form;
-mod initial;
 mod json;
 mod linking;
 mod placing;
@@ -30,7 +30,7 @@ use crate::vm::Source;
 
 use json::{Document, Json, JsonError};
 
-pub(crate) use initial::Initial;
+pub(crate) use anchors::Anchors;
 pub(crate) use read::{Plan, ReadError, Reader, ToRead, names_shared_tables};
 pub(crate) use write::{ToWrite, write_save};
 

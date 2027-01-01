@@ -15,6 +15,7 @@ import {
   decodeMade,
   decodeNeeds,
   decodeParsedSave,
+  decodeProgramSet,
   decodeRestored,
   decodeRun,
   decodeSaved,
@@ -176,6 +177,26 @@ describe("the wire form of the Rust VM's results, read as crates/spark-wire/src/
     expect(decodeMade(bytes(0, 1, 5, 0, 0, 0, text("No f."), 1, 0, 0, 0, text("f")))).toEqual({
       ok: false,
       failure: { kind: "unknownFunction", name: "f", message: "No f." },
+    });
+  });
+
+  test("a program that was set is whether the declarations ran again, and one that was not is why", () => {
+    const nothing = [0, 0, 0, 0, 0, 0, 0, 0];
+    const declared = { diagnostics: [], conditions: [] };
+
+    expect(decodeProgramSet(bytes(1, 0, nothing))).toEqual({ ok: true, declarations: "carried", ...declared });
+    expect(decodeProgramSet(bytes(1, 1, nothing))).toEqual({ ok: true, declarations: "rerun", ...declared });
+    expect(decodeProgramSet(bytes(0, 2, 3, 0, 0, 0, text("No.")))).toEqual({
+      ok: false,
+      failure: { kind: "wrongBase", message: "No." },
+    });
+    expect(decodeProgramSet(bytes(0, 0, 4, 0, 0, 0, text("Bad.")))).toEqual({
+      ok: false,
+      failure: { kind: "malformed", message: "Bad." },
+    });
+    expect(decodeProgramSet(bytes(0, 1, 5, 0, 0, 0, text("None."), 3, 0, 0, 0, text("odd")))).toEqual({
+      ok: false,
+      failure: { kind: "unknownFunction", name: "odd", message: "None." },
     });
   });
 

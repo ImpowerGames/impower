@@ -4,8 +4,10 @@ use alloc::boxed::Box;
 use alloc::string::{String, ToString};
 use alloc::vec;
 use alloc::vec::Vec;
+use core::mem;
 
 use spark_corpus::{Code, Packed, Statement};
+use spark_program::IntrinsicOp;
 
 use super::{LoadError, WriteSaveError};
 use crate::debug::VariableScope;
@@ -14,9 +16,9 @@ use crate::heap::{Closure, NativeIterator, Table, TableId, Tracking, Userdata};
 use crate::native::{Builtin, LOOP_STEP, Library, NativeContext, NativeFault};
 use crate::save::Save;
 use crate::search::WriteSummary;
-use crate::snapshot::{History, Placement, SaveHistory, SnapshotKind};
+use crate::snapshot::{BeatRecord, History, Placement, SaveHistory, SnapshotId, SnapshotKind};
 use crate::value::Value;
-use crate::vm::{RunOptions, Status, Stop, Vm, VmOptions};
+use crate::vm::{Answer, Frames, Position, RunOptions, Status, Stop, Vm, VmOptions};
 
 /// A library function that a test only names.
 fn does_nothing(_context: &mut NativeContext<'_>) -> Result<usize, NativeFault> {
@@ -537,4 +539,225 @@ fn loading_a_save_is_no_write_of_the_story_s_and_leaves_the_state_that_was_saved
     assert_eq!(vm.snapshot_digest(loaded), state);
     give(&mut vm, "u", Value::Number(4.0));
     assert_eq!(vm.take_write_summary().globals, [Box::from(&b"u"[..])]);
+}
+
+/// A line of `words`.
+fn line(words: &str) -> Statement {
+    Statement::new(&[Code::text(words), Code::Newline])
+}
+
+/// The declaration of the global `name` as what `value` leaves.
+fn declares(name: &str, value: &[Code]) -> Statement {
+    Statement::new(&[value, &[Code::global(name)]].concat())
+}
+
+/// Has `vm` play the program `packed` from now on, and its story go back to `snapshot`.
+fn update(vm: &mut Vm<Silent>, packed: &[u8], snapshot: SnapshotId) {
+    vm.set_program(packed).unwrap();
+    vm.restore(snapshot, Placement::Translated).unwrap();
+}
+
+#[test]
+fn a_function_that_an_update_removed_is_saved_by_its_name_or_its_label_and_comes_back_as_it_was() {
+    let story = |functions: &[&str]| {
+        let mut packed = Packed::new();
+        for name in functions {
+            packed.function(spark_corpus::Function::named(name).body(&[Code::Void, Code::Return]));
+        }
+        let held = |name: &str| {
+            if functions.contains(&name) {
+                Code::sym(name)
+            } else {
+                Code::Nil
+            }
+        };
+        packed.declare(declares("t", &[held("twice")]));
+        packed.declare(declares("u", &[held("\0fn")]));
+        packed.scene(&[line("one"), line("two")]);
+        packed
+    };
+    let was = story(&["twice", "\0fn"]);
+    let mut vm = vm_with(&was, with_namespace());
+    run(&mut vm);
+    let snapshot = vm.capture(SnapshotKind::Keyframe);
+    let labels = |vm: &Vm<Silent>| {
+        ["t", "u"].map(|name| {
+            let Value::Symbol(symbol) = held(vm, name) else {
+                panic!("{name} holds no function")
+            };
+            let (name, label) = vm.story.lost.written(symbol).unwrap();
+            (name.map(<[u8]>::to_vec), label.to_vec())
+        })
+    };
+
+    update(&mut vm, &story(&[]).pack_anew(&was), snapshot);
+
+    let lost = labels(&vm);
+    assert_eq!(lost[0].0.as_deref(), Some(&b"twice"[..]));
+    assert_eq!(lost[1].0, None);
+    let text = vm.to_save("").unwrap();
+    let (mut other, _) = vm.sibling(Silent::default(), VmOptions::default());
+    let loaded = other.load_save(&Save::parse(&text).unwrap()).unwrap();
+    assert_eq!(loaded.report.warnings.len(), 2);
+    assert_eq!(labels(&other), lost);
+    assert_eq!(other.to_save("").unwrap(), text);
+
+    let has_it = story(&["twice"]);
+    other.set_program(&has_it.pack_anew(&was)).unwrap();
+    let back = other.history().pop().unwrap().snapshot;
+    other.restore(back, Placement::Translated).unwrap();
+    let Value::Symbol(twice) = held(&other, "t") else {
+        panic!("t holds no function")
+    };
+    assert_eq!(twice.generation(), other.program().generation());
+}
+
+#[test]
+fn a_save_holds_the_beats_of_earlier_versions_where_the_program_of_now_has_them() {
+    let bag = [
+        Code::str("gold"),
+        Code::Int(1),
+        Code::MakeTable { pairs: 1 },
+    ];
+    let spend = Statement::new(&[
+        Code::get("t"),
+        Code::str("gold"),
+        Code::get("t"),
+        Code::str("gold"),
+        Code::Index,
+        Code::Int(1),
+        Code::Intrinsic(IntrinsicOp::Add),
+        Code::StoreIndex,
+        Code::text("spent"),
+        Code::Newline,
+    ]);
+    let story = |lines: &[&str], more: bool| {
+        let mut packed = Packed::new();
+        packed.declare(declares("t", &bag));
+        if more {
+            packed.declare(declares("u", &bag));
+        }
+        let lines = lines.iter().map(|words| line(words));
+        packed.scene(&[vec![spend.clone(), spend.clone()], lines.collect()].concat());
+        packed
+    };
+    let was = story(&["three", "four"], false);
+    for anew in [false, true] {
+        let mut vm = vm_with(&was, with_namespace());
+        run(&mut vm);
+        run(&mut vm);
+        let snapshot = vm.capture(SnapshotKind::Delta);
+        let now = story(&["three", "between", "four"], true);
+        let now = if anew {
+            now.pack_anew(&was)
+        } else {
+            now.pack()
+        };
+        update(&mut vm, &now, snapshot);
+        run(&mut vm);
+        let (standing, history) = (vm.standing(), vm.history());
+        let gold = |vm: &Vm<Silent>, name: &str| {
+            let key = Value::String(vm.story.heap.find(b"gold").unwrap());
+            table_in(vm, name).get(key)
+        };
+        assert_eq!(gold(&vm, "t"), Value::Number(3.0));
+
+        let text = vm.to_save("").unwrap();
+
+        assert_eq!(vm.standing(), standing);
+        let snapshots = |history: &[BeatRecord]| {
+            let snapshots = history.iter().map(|record| record.snapshot);
+            snapshots.collect::<Vec<_>>()
+        };
+        assert_eq!(snapshots(&vm.history()), snapshots(&history));
+        let (mut other, _) = vm.sibling(Silent::default(), VmOptions::default());
+        loaded_into(&text, &mut other);
+        assert_eq!(other.history().len(), history.len());
+        assert_eq!(gold(&other, "t"), Value::Number(3.0));
+        assert_eq!(gold(&other, "u"), Value::Number(1.0));
+        let table = held(&other, "t");
+        let first = other.history()[1].snapshot;
+        let second = run(&mut other);
+        assert_eq!(second, run(&mut vm));
+        other.restore(first, Placement::Exact).unwrap();
+        assert_eq!(held(&other, "t"), table);
+        assert_eq!(gold(&other, "t"), Value::Number(2.0));
+    }
+}
+
+#[test]
+fn what_an_update_gives_a_story_that_went_back_is_saved_by_where_it_stands_in_the_program_of_now() {
+    let table = |value: i32| {
+        [
+            Code::str("n"),
+            Code::Int(value),
+            Code::MakeTable { pairs: 1 },
+        ]
+    };
+    let story = |late: bool| {
+        let mut packed = Packed::new();
+        packed.declare(declares("t", &table(1)));
+        if late {
+            packed.declare(declares("u", &table(7)));
+        }
+        packed.scene(&[line("one"), line("two"), line("three")]);
+        packed
+    };
+    let was = story(false);
+    let mut vm = vm_with(&was, with_namespace());
+    run(&mut vm);
+    let snapshot = vm.capture(SnapshotKind::Keyframe);
+    let first = held(&vm, "t");
+
+    update(&mut vm, &story(true).pack_anew(&was), snapshot);
+
+    assert_eq!(held(&vm, "t"), first);
+    let late = held(&vm, "u");
+    give(&mut vm, "t", late);
+    give(&mut vm, "u", first);
+    let text = vm.to_save("").unwrap();
+    for anchor in [r#"["t"]"#, r#"["u"]"#] {
+        let anchor = alloc::format!("{anchor:?}");
+        assert!(text.contains(&*anchor), "no {anchor} in {text}");
+    }
+    let (mut other, _) = vm.sibling(Silent::default(), VmOptions::default());
+    let own = ["t", "u"].map(|name| held(&other, name));
+    loaded_into(&text, &mut other);
+    assert_eq!(["u", "t"].map(|name| held(&other, name)), own);
+    loaded_into(&text, &mut vm);
+    assert_eq!(["u", "t"].map(|name| held(&vm, name)), [first, late]);
+}
+
+#[test]
+fn a_call_whose_result_is_dropped_drops_it_after_a_load() {
+    let body = [Code::text("in"), Code::Newline, Code::Int(1), Code::Return];
+    let mut packed = Packed::new();
+    packed.function(spark_corpus::Function::named("f").body(&body));
+    let ask = [Code::call("f", 0), Code::Pop, Code::Newline];
+    packed.scene(&[Statement::new(&ask), line("after"), line("end")]);
+    let mut vm = vm_with(&packed, with_namespace());
+    let options = RunOptions {
+        steps: Some(2),
+        ..RunOptions::default()
+    };
+    vm.run(&options);
+    let mut frames = mem::take(&mut vm.story.frames).into_parts();
+    let called = &mut frames.last_mut().unwrap().frame;
+    let statement = called.return_to.unwrap();
+    let after = Position::new(statement.sequence(), statement.entry() + 1, 0);
+    called.return_to = Some(after);
+    called.answer = Answer::Dropped;
+    vm.story.frames = Frames::of_parts(frames);
+
+    let inside = vm.capture(SnapshotKind::Keyframe);
+    let text = vm.to_save_at(inside, "", SaveHistory::Beat).unwrap();
+
+    let (mut other, _) = vm.sibling(Silent::default(), VmOptions::default());
+    loaded_into(&text, &mut other);
+    let answer = |vm: &Vm<Silent>| vm.story.frames.top().unwrap().answer;
+    assert_eq!(answer(&other), Answer::Dropped);
+    for _ in 0..4 {
+        assert_eq!(run(&mut other), run(&mut vm));
+        assert!(vm.story.stack.is_empty() && other.story.stack.is_empty());
+    }
 }

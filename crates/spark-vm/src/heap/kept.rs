@@ -12,7 +12,7 @@ use super::changes::Dirty;
 use super::collect::Marker;
 use super::{CellId, Heap, TableId, TableVersionId, Trace};
 use crate::entries::{Entries, Layered};
-use crate::value::Value;
+use crate::value::{SymbolRef, Value};
 
 /// What tables and cells held at one time. The heap counts each version it names as retained until [`Heap::let_go`] ends that.
 #[derive(Debug)]
@@ -44,9 +44,23 @@ impl Kept {
         self.cells.iter().map(|(_, value)| value)
     }
 
+    /// Whether it keeps a version of `table`.
+    pub(crate) fn knows(&self, table: TableId) -> bool {
+        self.tables.get(table).is_some()
+    }
+
     /// How many bytes it holds itself, beside the versions it names.
     pub(crate) const fn bytes(&self) -> usize {
         self.tables.bytes() + self.cells.bytes()
+    }
+}
+
+impl Kept {
+    /// Gives each symbol that it keeps a value of the number that `renumber` gives for it, as [`Heap::renumber`] does for the versions it names.
+    pub(crate) fn renumber(&mut self, renumber: &mut dyn FnMut(SymbolRef) -> SymbolRef) {
+        for value in self.cells.values_mut() {
+            *value = value.renumbered(renumber);
+        }
     }
 }
 
@@ -123,6 +137,28 @@ impl Heap {
         let cells = cells.filter_map(|cell| Some((*cell, self.cell(*cell)?)));
         let cells = cells.collect();
         Kept { tables, cells }
+    }
+
+    /// Gives every table and every cell that `kept` keeps, and that none of `known` does, what it held at the time of `kept`, as one that was made since `known` were taken.
+    pub(crate) fn go_back_beside(&mut self, kept: &Kept, known: &[&Kept]) {
+        let tables = Layered::of(known.iter().map(|kept| &kept.tables));
+        for (table, version) in kept.tables.iter() {
+            if tables.get(table).is_none()
+                && self.return_to(table, version)
+                && let Some(slot) = self.tables.get_mut(table.0)
+            {
+                self.changes.list_table(table, &mut slot.noted);
+            }
+        }
+        let cells = Layered::of(known.iter().map(|kept| &kept.cells));
+        for (cell, value) in kept.cells.iter() {
+            if cells.get(cell).is_none()
+                && let Some(held) = self.cells.get_mut(cell.0)
+            {
+                held.value = value;
+                self.changes.list_cell(cell, &mut held.noted);
+            }
+        }
     }
 
     /// Lists each table and each cell of `kept` as one that was written since the heap was last asked to keep anything, as it was before `kept` was taken.

@@ -15,7 +15,7 @@ use spark_vm::{
     VariableScope, Verdict, Vm, VmOptions,
 };
 
-use crate::case::Case;
+use crate::case::{Case, CaseUpdate, Positions};
 use crate::compare::{Difference, first_difference};
 use crate::host::CorpusHost;
 use crate::names::Names;
@@ -25,7 +25,7 @@ use crate::track;
 /// Why a case did not pass.
 #[derive(Clone, Debug, PartialEq)]
 pub enum Failure {
-    /// The VM made no story of the case's program.
+    /// The VM made no story of the case's program, or took no update of it.
     Refused {
         /// Why, as the reader or the VM said it.
         reason: String,
@@ -61,7 +61,7 @@ impl fmt::Display for Failure {
                 .map_or_else(|| "nothing".to_owned(), Value::to_string)
         };
         match self {
-            Self::Refused { reason } => write!(f, "the VM made no story of its program: {reason}"),
+            Self::Refused { reason } => write!(f, "the VM does not take its program: {reason}"),
             Self::Unsupported { step, what } => write!(
                 f,
                 "step {step} asks for {what}, which this runner does not perform"
@@ -90,10 +90,21 @@ impl core::error::Error for Failure {}
 /// The [`Failure`] of the first step that the VM does not pass.
 pub fn play(case: &Case) -> Result<(), Failure> {
     let mut vm = None;
-    let mut names = Names::default();
+    let mut names = Names {
+        saves: case.saves.clone(),
+        ..Names::default()
+    };
+    let mut positions = &case.positions;
     for (step, line) in (1..).zip(&case.steps) {
+        let update = case.updates.iter().find(|update| update.step == step);
+        positions = update.map_or(positions, |update| &update.positions);
+        let given = Given {
+            case,
+            update,
+            positions,
+        };
         let record =
-            perform(case, &mut vm, &mut names, &line.step).map_err(|stopped| match stopped {
+            perform(given, &mut vm, &mut names, &line.step).map_err(|stopped| match stopped {
                 Stopped::Refused(reason) => Failure::Refused { reason },
                 Stopped::Unsupported(what) => Failure::Unsupported { step, what },
                 Stopped::Unplaced(Unplaced(address)) => Failure::Unplaced {
@@ -106,6 +117,16 @@ pub fn play(case: &Case) -> Result<(), Failure> {
         }
     }
     Ok(())
+}
+
+/// What a case gives one of its steps.
+#[derive(Clone, Copy)]
+struct Given<'case> {
+    case: &'case Case,
+    /// The update that the step applies, for a `setProgram` step.
+    update: Option<&'case CaseUpdate>,
+    /// The positions of the addresses of the program that the step leaves the VM with.
+    positions: &'case Positions,
 }
 
 /// Why a step gave no record.
@@ -121,48 +142,64 @@ impl From<Unplaced> for Stopped {
     }
 }
 
+/// Performs a `createVm` step and writes its record.
+fn make(given: Given<'_>, vm: &mut Option<Vm<CorpusHost>>, step: &Value) -> Result<Value, Stopped> {
+    let (Some(options), Some(offset)) = (vm_options(step), local_offset(step)) else {
+        let what = "createVm with an option this runner does not read";
+        return Err(Stopped::Unsupported(what.to_owned()));
+    };
+    let program = Program::from_bytes(&given.case.program)
+        .map_err(|error| Stopped::Refused(error.to_string()))?;
+    let made = Vm::new(
+        Arc::new(program),
+        Arc::new(spark_stdlib::library()),
+        CorpusHost::at_offset(offset),
+        options,
+    );
+    let (made, declared) = made.map_err(|error| Stopped::Refused(error.to_string()))?;
+    *vm = Some(made);
+    Ok(record::created(&declared, given.positions)?)
+}
+
 /// Performs one step and writes its record.
 fn perform(
-    case: &Case,
+    given: Given<'_>,
     vm: &mut Option<Vm<CorpusHost>>,
     names: &mut Names,
     step: &Value,
 ) -> Result<Value, Stopped> {
+    let Given {
+        update, positions, ..
+    } = given;
     let op = step.get("op").and_then(Value::as_str).unwrap_or_default();
     let arguments = step
         .as_object()
         .map_or(0, |step| step.len().saturating_sub(1));
     let unsupported = |what: &str| Err(Stopped::Unsupported(what.to_owned()));
     match (op, arguments, vm.as_mut()) {
-        ("createVm", _, None) => {
-            let (Some(options), Some(offset)) = (vm_options(step), local_offset(step)) else {
-                return unsupported("createVm with an option this runner does not read");
-            };
-            let program = Program::from_bytes(&case.program)
-                .map_err(|error| Stopped::Refused(error.to_string()))?;
-            let made = Vm::new(
-                Arc::new(program),
-                Arc::new(spark_stdlib::library()),
-                CorpusHost::at_offset(offset),
-                options,
-            );
-            let (made, declared) = made.map_err(|error| Stopped::Refused(error.to_string()))?;
-            *vm = Some(made);
-            Ok(record::created(&declared, case)?)
-        }
+        ("createVm", _, None) => make(given, vm, step),
         ("createVm", _, _) => unsupported("a second createVm"),
         (_, _, None) => unsupported("a step before createVm"),
-        ("standing", 0, Some(vm)) => Ok(record::stood(&vm.standing(), case)?),
+        ("setProgram", 1, Some(vm)) => {
+            let Some(update) = update else {
+                return unsupported("a setProgram whose update was not packed");
+            };
+            let set = vm.set_program(&update.update);
+            let set = set.map_err(|error| Stopped::Refused(error.to_string()))?;
+            names.decisions.forget();
+            Ok(record::program_set(&set, positions)?)
+        }
+        ("standing", 0, Some(vm)) => Ok(record::stood(&vm.standing(), positions)?),
         ("run", _, Some(vm)) => match run_options(step) {
             Some(options) => {
                 vm.host_mut().take_logged();
                 let ran = vm.run(&options);
-                names.decisions.note_run(&ran, case);
-                let record = record::ran(&ran, &options, case)?;
+                names.decisions.note_run(&ran, positions);
+                let record = record::ran(&ran, &options, positions)?;
                 Ok(record::printing(
                     record,
                     &vm.host_mut().take_logged(),
-                    case,
+                    positions,
                 )?)
             }
             None => unsupported(
@@ -177,11 +214,11 @@ fn perform(
             match (name, arguments) {
                 (Some(name), Some(arguments)) => {
                     vm.host_mut().take_logged();
-                    let record = record::called(&vm.call(name, &arguments), case)?;
+                    let record = record::called(&vm.call(name, &arguments), positions)?;
                     Ok(record::printing(
                         record,
                         &vm.host_mut().take_logged(),
-                        case,
+                        positions,
                     )?)
                 }
                 _ => unsupported("a call whose name or arguments this runner does not read"),
@@ -191,7 +228,7 @@ fn perform(
             Some(name) => Ok(record::global(&vm.global(name))),
             None => unsupported("a global with no name"),
         },
-        ("start", 1, Some(vm)) => match start(case, vm, step) {
+        ("start", 1, Some(vm)) => match start(positions, vm, step) {
             Some(started) => Ok(record::started(&started)?),
             None => unsupported("a start at a target this runner does not read"),
         },
@@ -202,14 +239,14 @@ fn perform(
             )),
             None => unsupported("a choose at an index that is no whole number from 0"),
         },
-        ("stack", 0, Some(vm)) => Ok(record::stacked(&vm.stack(), case)?),
+        ("stack", 0, Some(vm)) => Ok(record::stacked(&vm.stack(), positions)?),
         ("end", 0, Some(vm)) => {
             vm.end();
             Ok(json!({ "op": "end" }))
         }
-        ("reset", 0, Some(vm)) => Ok(record::reset(&vm.reset(None), case)?),
+        ("reset", 0, Some(vm)) => Ok(record::reset(&vm.reset(None), positions)?),
         ("reset", 1, Some(vm)) => match step.get("seed").and_then(Value::as_i64) {
-            Some(seed) => Ok(record::reset(&vm.reset(Some(seed)), case)?),
+            Some(seed) => Ok(record::reset(&vm.reset(Some(seed)), positions)?),
             None => unsupported("a reset with a seed that is no whole number of 64 bits"),
         },
         ("variables", 2, Some(vm)) => match variables(vm, names, step) {
@@ -217,10 +254,10 @@ fn perform(
             None => unsupported("the variables of a scope this runner does not read"),
         },
         (op, _, Some(vm)) => {
-            let record = perform_search(case, vm, names, op, step);
-            let record = record.or_else(|| perform_on_snapshots(case, vm, names, op, step));
-            let record = record.or_else(|| track::perform(case, vm, names, op, step));
-            match record.or_else(|| perform_on_saves(case, vm, names, op, step)) {
+            let record = perform_search(positions, vm, names, op, step);
+            let record = record.or_else(|| perform_on_snapshots(positions, vm, names, op, step));
+            let record = record.or_else(|| track::perform(positions, vm, names, op, step));
+            match record.or_else(|| perform_on_saves(positions, vm, names, op, step)) {
                 Some(record) => Ok(record?),
                 None => unsupported(&format!("the operation {op}, or an argument of it")),
             }
@@ -230,7 +267,7 @@ fn perform(
 
 /// Performs a step that names the operation `op` on the verdicts a caller gives or on what the story wrote and writes its record, or gives `None` for any other step and for one with an argument this runner does not read.
 fn perform_search(
-    case: &Case,
+    positions: &Positions,
     vm: &mut Vm<CorpusHost>,
     names: &mut Names,
     op: &str,
@@ -248,12 +285,12 @@ fn perform_search(
         "decisionCursors" => {
             let cursors = vm.decision_cursors();
             for cursor in &cursors.conditions {
-                names.decisions.note(Some(cursor.site), case);
+                names.decisions.note(Some(cursor.site), positions);
             }
             for cursor in &cursors.choices {
-                names.decisions.note(cursor.site, case);
+                names.decisions.note(cursor.site, positions);
             }
-            return Some(record::cursors(&cursors, case));
+            return Some(record::cursors(&cursors, positions));
         }
         "trackWrites" => {
             vm.track_writes(match step.get("tracking")?.as_str()? {
@@ -333,7 +370,7 @@ fn variables(vm: &mut Vm<CorpusHost>, names: &mut Names, step: &Value) -> Option
 
 /// Performs a step that names the operation `op` on snapshots or on the beat history and writes its record, or gives `None` for any other step and for one with an argument this runner does not read.
 fn perform_on_snapshots(
-    case: &Case,
+    positions: &Positions,
     vm: &mut Vm<CorpusHost>,
     names: &mut Names,
     op: &str,
@@ -398,7 +435,7 @@ fn perform_on_snapshots(
             let beats = vm.history();
             let beats = (1..).zip(&beats).map(|(place, beat)| {
                 let name = names.name(beat.snapshot, &format!("{stem}-{place}"));
-                record::beat_record(beat, &name, case)
+                record::beat_record(beat, &name, positions)
             });
             match beats.collect::<Result<Vec<_>, _>>() {
                 Ok(beats) => json!({ "op": op, "beats": beats }),
@@ -411,7 +448,7 @@ fn perform_on_snapshots(
 
 /// Performs a step that names the operation `op` on saves and writes its record, or gives `None` for any other step and for one with an argument this runner does not read.
 fn perform_on_saves(
-    case: &Case,
+    positions: &Positions,
     vm: &mut Vm<CorpusHost>,
     names: &mut Names,
     op: &str,
@@ -446,15 +483,15 @@ fn perform_on_saves(
         }
         "loadSave" => {
             let name = text("save")?;
-            let save = names.saves.get(name).or_else(|| case.saves.get(name))?;
+            let save = names.saves.get(name)?;
             match Save::parse(save) {
                 Ok(save) => {
                     let loaded = vm.load_save(&save);
                     let taken = loaded.iter().filter_map(|loaded| loaded.chose.as_ref());
                     for taken in taken {
-                        names.decisions.note_menu(&taken.menu, case);
+                        names.decisions.note_menu(&taken.menu, positions);
                     }
-                    return Some(record::loaded_save(&loaded, case));
+                    return Some(record::loaded_save(&loaded, positions));
                 }
                 Err(error) => record::refused_save(&error),
             }
@@ -554,7 +591,11 @@ fn run_options(step: &Value) -> Option<RunOptions<'_>> {
 }
 
 /// Starts the story at the target of `step`, or gives `None` when the step names a target this runner does not read.
-fn start(case: &Case, vm: &mut Vm<CorpusHost>, step: &Value) -> Option<Result<(), StartError>> {
+fn start(
+    positions: &Positions,
+    vm: &mut Vm<CorpusHost>,
+    step: &Value,
+) -> Option<Result<(), StartError>> {
     let target = step.get("target")?.as_object()?;
     let text = |field: &str| target.get(field).and_then(Value::as_str);
     let arguments = match target.get("args") {
@@ -571,7 +612,7 @@ fn start(case: &Case, vm: &mut Vm<CorpusHost>, step: &Value) -> Option<Result<()
             arguments: arguments.as_deref().unwrap_or_default(),
         },
         "address" => StartTarget::Address {
-            address: case.address_at(text("address")?)?,
+            address: positions.address_at(text("address")?)?,
             arguments: arguments.as_deref(),
         },
         _ => return None,
@@ -645,4 +686,52 @@ pub(crate) fn surface_value(json: &Value) -> Option<SurfaceValue> {
             SurfaceValue::Map(entries.collect::<Option<_>>()?)
         }
     })
+}
+
+#[cfg(test)]
+mod tests {
+    use alloc::collections::BTreeMap;
+
+    use serde_json::json;
+
+    use super::{Case, CaseUpdate, Given, Names, Positions, perform};
+    use crate::Tolerance;
+    use crate::names::BEFORE_ANYTHING;
+    use crate::pack::Packed;
+
+    #[test]
+    fn no_verdict_names_a_position_from_before_an_update() {
+        let was = Packed::new();
+        let update = CaseUpdate {
+            step: 2,
+            update: Packed::new().pack_anew(&was),
+            positions: Positions::default(),
+        };
+        let case = Case {
+            area: "area".to_owned(),
+            name: "name".to_owned(),
+            program: was.pack(),
+            saves: BTreeMap::new(),
+            steps: Vec::new(),
+            tolerance: Tolerance::Exact,
+            positions: Positions::default(),
+            updates: Vec::new(),
+        };
+        let given = |update| Given {
+            case: &case,
+            update,
+            positions: &case.positions,
+        };
+        let mut vm = None;
+        let mut names = Names::default();
+        let made = json!({ "op": "createVm" });
+        assert!(perform(given(None), &mut vm, &mut names, &made).is_ok());
+        names.decisions.note(None, &case.positions);
+        assert_eq!(names.decisions.find(BEFORE_ANYTHING), Some(None));
+
+        let set = json!({ "op": "setProgram", "edit": "edited" });
+        assert!(perform(given(Some(&update)), &mut vm, &mut names, &set).is_ok());
+
+        assert_eq!(names.decisions.find(BEFORE_ANYTHING), None);
+    }
 }

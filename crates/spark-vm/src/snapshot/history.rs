@@ -98,7 +98,7 @@ impl BeatHistory {
         let last = chosen.map(|chosen| chosen.menu).or(self.start)?;
         Some(ToSave {
             beats: self.up_to(snapshots, last, None),
-            chosen: chosen.map(|chosen| chosen.choice),
+            chosen: chosen.and_then(|chosen| chosen.choice),
         })
     }
 
@@ -157,16 +157,17 @@ impl BeatHistory {
         self.unsettled = was.unsettled;
     }
 
-    /// The beats that a save of `snapshot` holds, of which `history` says how many. A snapshot after a choice stands for the menu's beat and the choice.
+    /// The beats that a save of `snapshot` holds, of which `history` says how many. A snapshot after a choice stands for the menu's beat and the choice, which `now` gives in the program of now.
     pub(crate) fn to_save_at<S>(
         &self,
         snapshots: &Snapshots<S>,
         snapshot: SnapshotId,
         history: SaveHistory,
+        now: impl FnOnce(Address) -> Option<Address>,
     ) -> ToSave {
         let after = snapshots.after(snapshot);
         let beat = after.map_or(snapshot, |after| after.menu);
-        let chosen = after.map(|after| after.choice);
+        let chosen = after.and_then(|after| after.choice).and_then(now);
         let mut beats = self.up_to(snapshots, beat, chosen);
         if history != SaveHistory::History {
             beats.drain(..beats.len().saturating_sub(1));
@@ -281,6 +282,7 @@ impl BeatHistory {
                 beat.decisions = Vec::from([choice]);
             }
             let menu = record.snapshot;
+            let choice = Some(choice);
             self.follow_choice(snapshots, AfterChoice { menu, choice });
         }
         self.end_start(snapshots);
@@ -291,6 +293,17 @@ impl BeatHistory {
         self.leave(snapshots);
         self.end_start(snapshots);
         self.forget_choice(snapshots);
+    }
+
+    /// Goes on in the next version of the program, where the story stands at none of the beats: the records stay, each with the choices that `now` makes of those made at its beat.
+    pub(crate) fn go_on_in_program<S>(
+        &mut self,
+        snapshots: &mut Snapshots<S>,
+        now: impl FnMut(Address) -> Option<Address>,
+    ) {
+        self.start_over(snapshots);
+        self.unsettled = false;
+        snapshots.translate_decisions(now);
     }
 
     /// Forgets everything.
@@ -328,12 +341,13 @@ impl BeatHistory {
         self.start = Some(start);
     }
 
-    /// Cuts the history back to `snapshot`, which the story went back to: to the record of it or of its beat, which names it from now on, or to those whose snapshots were taken before it where it has none. A snapshot after a choice leaves the story as having just taken that choice.
+    /// Cuts the history back to `snapshot`, which the story went back to: to the record of it or of its beat, which names it from now on, or to those whose snapshots were taken before it where it has none. A snapshot after a choice leaves the story as having just taken that choice, which is what `now` makes of the one the snapshot names.
     pub(crate) fn go_back<S>(
         &mut self,
         snapshots: &mut Snapshots<S>,
         snapshot: SnapshotId,
         executed: u64,
+        now: impl FnOnce(Address) -> Option<Address>,
     ) {
         self.start_over(snapshots);
         let beat = snapshots.beat_of(snapshot);
@@ -356,7 +370,8 @@ impl BeatHistory {
                 |record: &&Record| record.snapshot == after.menu || Some(record.beat) == beat;
             let record = self.records.iter().find(is_menu);
             let menu = record.map_or(after.menu, |record| record.snapshot);
-            self.follow_choice(snapshots, AfterChoice { menu, ..after });
+            let choice = after.choice.and_then(now);
+            self.follow_choice(snapshots, AfterChoice { menu, choice });
         }
     }
 
@@ -599,7 +614,8 @@ mod tests {
         }
 
         fn go_back(&mut self, to: SnapshotId) {
-            self.history.go_back(&mut self.snapshots, to, self.executed);
+            self.history
+                .go_back(&mut self.snapshots, to, self.executed, Some);
         }
     }
 

@@ -623,10 +623,12 @@ Adds verdicts after the ones waiting. A caller that pauses at a decision, decide
 
 How far the script has been consumed since it was set: `taken`, how many verdicts in all; `conditions`, each site that has had a condition verdict consumed, with how many; and `choices`, the same for menu verdicts.
 
-#### `snapshotDigest(snapshot)`
+#### `snapshotDigest(snapshot, options)`
 
 A digest of the story a snapshot holds. Two snapshots of one VM with equal digests hold stories that no run can tell apart: the same positions, stacks, output, counts and random generator, and the same values, a number compared exactly, so that negative zero is not zero. A search drops a state whose digest it has seen, so a digest that is equal for two stories that differ loses a route. A digest means nothing in another VM or another session and is not for storing.
 
+- `counts`: `"all"`, the default, or `"ahead"`, which lets the VM leave out the visits and turns that no instruction the story can still come to reads. Two stories whose digests are then equal differ at most in those counts: every run of them goes the same way, and only a caller that reads the counts itself can tell them apart. A VM may keep a count it cannot rule out, up to keeping them all, which costs a search time and no route.
+- `within`: with `"ahead"`, the scene the search's runs stay within, as `within` of `run`. What another scene reads after a jump out of this one is then not ahead.
 - **Returns:** the digest, or `null` for a stale id.
 
 ## Write tracking

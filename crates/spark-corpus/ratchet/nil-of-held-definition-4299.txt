@@ -1,3 +1,4 @@
+comes-and-goes-with-the-line-in-a-running-story
 is-kept-by-a-save-and-its-load-above-the-definitions
 is-kept-by-a-save-and-its-load-after-a-second-one
 is-kept-by-a-save-and-its-load-below-the-definitions

@@ -1,6 +1,6 @@
 //! What a program's declarations left: the constants, which a save leaves out, and where each object stands that a global led to.
 //!
-//! A definition belongs to the program, and so does a constant, so a loaded story keeps the tables its own declarations made of them. Something else can hold such a table all the same, and after a load it has to hold that very table and no copy. So a save writes beside each object the declarations made where it stands: the path that leads to it from a global, as the names of the fields on the way. [`Initial`] holds the way to every such object, as the declarations left it.
+//! A definition belongs to the program, and so does a constant, so a loaded story keeps the tables its own declarations made of them. Something else can hold such a table all the same, and after a load it has to hold that very table and no copy. So a save writes beside each object the declarations made where it stands: the path that leads to it from a global, as the names of the fields on the way. [`Anchors`] holds the way to every such object, as the declarations left it.
 //!
 //! A path is the one that `packages/sparkdown/src/ts-vm/VariablesState.ts` gives: the global's name, then `.` and the key for each field, `@mt` for a metatable, and, inside a closure, whose captured variables stand under `.__closure_upvals`, `@cell.` and `@cv.` with the variable's number for its cell and for what the cell holds. What the notes of a metatable name stands under the field that the other VM's metatable holds it in.
 
@@ -173,6 +173,9 @@ fn noted_in(held: &Table) -> Vec<(&'static [u8], TableId)> {
         .collect()
 }
 
+/// The ways from an object to others, each with the object and whether it goes to a definition that a field holds.
+type Leads = Vec<(Path, Reached, bool)>;
+
 /// An object that the declarations made.
 #[derive(Debug)]
 struct Spot {
@@ -182,7 +185,7 @@ struct Spot {
     /// What the way from there adds to the path, which is the global's name for one that a global holds.
     names: Path,
     /// Every object it leads to, and whether the way there goes to a definition that a field holds.
-    leads: Vec<(Path, Reached, bool)>,
+    leads: Leads,
     /// Whether a constant leads to it.
     is_constant: bool,
     /// Whether it is a block of a definition.
@@ -199,7 +202,7 @@ pub(super) struct Found {
 
 /// What a program's declarations left.
 #[derive(Debug, Default)]
-pub(crate) struct Initial {
+pub(crate) struct Anchors {
     constants: BTreeSet<Box<[u8]>>,
     /// Every global that had a value, in the order they were assigned.
     names: Vec<Box<[u8]>>,
@@ -211,7 +214,7 @@ pub(crate) struct Initial {
     unsaid: Vec<TableId>,
 }
 
-impl Initial {
+impl Anchors {
     /// What the declarations left, where the constants are named `constants`, `globals` are the globals with a value and `is_global` says whether a cell is a global's own.
     pub(crate) fn of<'names>(
         constants: impl Iterator<Item = &'names [u8]>,
@@ -228,7 +231,7 @@ impl Initial {
             Reached::Table(table) => Some(*table),
             Reached::Closure(_) | Reached::Userdata(_) | Reached::Cell(_) => None,
         });
-        let mut initial = Self {
+        let mut anchors = Self {
             constants: constants.map(Box::from).collect(),
             names: names.collect(),
             unsaid: tables
@@ -237,13 +240,51 @@ impl Initial {
             globals,
             ..Self::default()
         };
-        initial.find_all(heap, is_global);
-        initial.mark_constants(heap, is_global);
-        initial
+        anchors.find_all(heap, is_global);
+        anchors.mark_constants(heap, is_global);
+        anchors
+    }
+
+    /// What the declarations made of what a story holds that went back to a snapshot of an earlier version of the program. These are the anchors of the snapshot's story, and `now` are those of what the declarations of this version left: they gave the constants, and the globals that the snapshot knows nothing of.
+    pub(crate) fn beside(&self, now: &Self) -> Self {
+        let is_now = |name: &[u8]| {
+            now.constants.contains(name) || !self.names.iter().any(|held| **held == *name)
+        };
+        let kept = self.names.iter().filter(|name| !is_now(name));
+        let new = now.names.iter().filter(|name| is_now(name));
+        let names: Vec<Box<[u8]>> = kept.chain(new).cloned().collect();
+        let globals = names.iter().filter_map(|name| {
+            let holder = if is_now(name) { now } else { self };
+            Some((name.clone(), holder.global(name)?))
+        });
+        let globals: Vec<(Box<[u8]>, Reached)> = globals.collect();
+        let unsaid = self.unsaid.iter().chain(&now.unsaid).copied();
+        let mut beside = Self {
+            constants: now.constants.clone(),
+            unsaid: unsaid.collect::<BTreeSet<_>>().into_iter().collect(),
+            names,
+            globals,
+            ..Self::default()
+        };
+        beside.find_each(|object| {
+            let spot = now.spot_of(object).or_else(|| self.spot_of(object));
+            spot.map(|spot| (spot.leads.clone(), spot.is_block, spot.is_constant))
+        });
+        beside
+    }
+
+    /// Goes through everything the globals lead to, as `find_each` does, in `heap`.
+    fn find_all(&mut self, heap: &Heap, is_global: &dyn Fn(CellId) -> bool) {
+        self.find_each(|object| {
+            let steps = object.steps(heap, is_global).into_iter();
+            let leads = steps.map(|step| (step.names, step.to, step.is_held));
+            let is_block = matches!(object, Reached::Table(table) if heap.is_block(table));
+            Some((leads.collect(), is_block, false))
+        });
     }
 
     /// Goes through everything the globals lead to, the nearest first, and to a definition that a field holds only once nothing else is left, so that the path of a definition is the one of the global that is it.
-    fn find_all(&mut self, heap: &Heap, is_global: &dyn Fn(CellId) -> bool) {
+    fn find_each(&mut self, of: impl Fn(Reached) -> Option<(Leads, bool, bool)>) {
         let mut next: VecDeque<(Reached, Option<usize>, Path)> = VecDeque::new();
         let mut held = VecDeque::new();
         for (name, object) in &self.globals {
@@ -255,19 +296,18 @@ impl Initial {
             }
             let number = self.spots.len();
             self.numbers.insert(object, number);
-            let mut leads = Vec::new();
-            for step in object.steps(heap, is_global) {
-                let queue = if step.is_held { &mut held } else { &mut next };
-                queue.push_back((step.to, Some(number), step.names.clone()));
-                leads.push((step.names, step.to, step.is_held));
+            let (leads, is_block, is_constant) = of(object).unwrap_or_default();
+            for (names, to, is_held) in &leads {
+                let queue = if *is_held { &mut held } else { &mut next };
+                queue.push_back((*to, Some(number), names.clone()));
             }
             self.spots.push(Spot {
                 object,
                 from,
                 names,
                 leads,
-                is_constant: false,
-                is_block: matches!(object, Reached::Table(table) if heap.is_block(table)),
+                is_constant,
+                is_block,
             });
         }
     }
@@ -361,7 +401,7 @@ impl Initial {
     }
 }
 
-impl Trace for Initial {
+impl Trace for Anchors {
     fn trace(&self, marker: &mut Marker<'_>) {
         for table in &self.unsaid {
             marker.table(*table);
@@ -382,7 +422,7 @@ fn stores_nothing(heap: &Heap, table: TableId) -> bool {
 mod tests {
     use alloc::vec::Vec;
 
-    use super::{Initial, Path, Reached};
+    use super::{Anchors, Path, Reached};
     use crate::heap::{Defined, Heap, Role, Table, TableId, Trace};
     use crate::value::Value;
 
@@ -401,11 +441,11 @@ mod tests {
     }
 
     /// What declarations left that gave each of `globals` a table, where `constant` is a constant.
-    fn initial(heap: &Heap, globals: &[(&str, TableId)], constant: &str) -> Initial {
+    fn anchors(heap: &Heap, globals: &[(&str, TableId)], constant: &str) -> Anchors {
         let globals = globals.iter();
         let globals = globals.map(|(name, held)| (name.as_bytes().to_vec(), Value::Table(*held)));
         let globals: Vec<(Vec<u8>, Value)> = globals.collect();
-        Initial::of([constant.as_bytes()].into_iter(), &globals, heap, &|_| {
+        Anchors::of([constant.as_bytes()].into_iter(), &globals, heap, &|_| {
             false
         })
     }
@@ -419,7 +459,7 @@ mod tests {
         heap.table_mut(bag).unwrap().set_metatable(Some(metatable));
         let loose = table(&mut heap, &[]);
         let limits = table(&mut heap, &[("loose", loose)]);
-        let initial = initial(&heap, &[("bag", bag), ("limits", limits)], "limits");
+        let anchors = anchors(&heap, &[("bag", bag), ("limits", limits)], "limits");
 
         for (steps, object, is_constant) in [
             (&["bag"][..], bag, false),
@@ -428,17 +468,17 @@ mod tests {
             (&["limits", ".loose"], loose, true),
         ] {
             let object = Reached::Table(object);
-            assert_eq!(initial.path_of(object), Some(path(steps)));
-            let found = initial.object_at(&path(steps), &heap).unwrap();
+            assert_eq!(anchors.path_of(object), Some(path(steps)));
+            let found = anchors.object_at(&path(steps), &heap).unwrap();
             assert_eq!((found.object, found.is_constant), (object, is_constant));
         }
-        let around = initial.object_at(&path(&["bag", "@mt", ".__index"]), &heap);
+        let around = anchors.object_at(&path(&["bag", "@mt", ".__index"]), &heap);
         assert_eq!(around.unwrap().object, Reached::Table(inner));
         for steps in [&["bag", ".none"][..], &["none"], &[]] {
-            assert!(initial.object_at(&path(steps), &heap).is_none());
+            assert!(anchors.object_at(&path(steps), &heap).is_none());
         }
         heap.collect(&());
-        assert!(initial.object_at(&path(&["bag"]), &heap).is_none());
+        assert!(anchors.object_at(&path(&["bag"]), &heap).is_none());
     }
 
     #[test]
@@ -452,14 +492,14 @@ mod tests {
         entry.set(Value::Table(key), Value::Table(held)).unwrap();
         drop(entry);
         let bag = table(&mut heap, &[("key", key), ("shared", shared)]);
-        let initial = initial(&heap, &[("bag", bag), ("limits", limits)], "limits");
+        let anchors = anchors(&heap, &[("bag", bag), ("limits", limits)], "limits");
 
         for (steps, is_constant) in [
             (&["bag"][..], false),
             (&["bag", ".key"], true),
             (&["bag", ".shared"], true),
         ] {
-            let found = initial.object_at(&path(steps), &heap).unwrap();
+            let found = anchors.object_at(&path(steps), &heap).unwrap();
             assert_eq!(found.is_constant, is_constant, "{steps:?}");
         }
     }
@@ -480,7 +520,7 @@ mod tests {
         let role = heap.role_table(role, None);
         heap.table_mut(axe).unwrap().set_metatable(Some(role));
         let soldier = table(&mut heap, &[("held", axe)]);
-        let initial = initial(
+        let anchors = anchors(
             &heap,
             &[("soldier", soldier), ("$weapon_axe", axe)],
             "soldier",
@@ -488,14 +528,14 @@ mod tests {
 
         let stats = Reached::Table(stats);
         assert_eq!(
-            initial.path_of(stats),
+            anchors.path_of(stats),
             Some(path(&["$weapon_axe", ".stats"]))
         );
-        let found = initial.object_at(&path(&["$weapon_axe", ".stats"]), &heap);
+        let found = anchors.object_at(&path(&["$weapon_axe", ".stats"]), &heap);
         assert!(found.is_some_and(|found| found.object == stats && !found.is_constant));
-        let through = initial.object_at(&path(&["soldier", ".held", ".stats"]), &heap);
+        let through = anchors.object_at(&path(&["soldier", ".held", ".stats"]), &heap);
         assert!(through.is_none());
-        let held = initial.object_at(&path(&["soldier", ".held"]), &heap);
+        let held = anchors.object_at(&path(&["soldier", ".held"]), &heap);
         assert!(held.is_some_and(|held| held.object == Reached::Table(axe)));
     }
 
@@ -519,11 +559,11 @@ mod tests {
             .unwrap()
             .set_metatable(Some(metatable));
         let plain = table(&mut heap, &[]);
-        let initial = initial(&heap, &[("worn", instance), ("bag", plain)], "none");
+        let anchors = anchors(&heap, &[("worn", instance), ("bag", plain)], "none");
 
-        heap.collect(&initial as &dyn Trace);
+        heap.collect(&anchors as &dyn Trace);
 
-        assert!(initial.object_at(&path(&["worn"]), &heap).is_some());
-        assert!(initial.object_at(&path(&["bag"]), &heap).is_none());
+        assert!(anchors.object_at(&path(&["worn"]), &heap).is_some());
+        assert!(anchors.object_at(&path(&["bag"]), &heap).is_none());
     }
 }

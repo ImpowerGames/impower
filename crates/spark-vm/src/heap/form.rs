@@ -15,7 +15,7 @@ use alloc::vec::Vec;
 
 use super::{Digest, Digester, Heap, StringId, Table, TableId, TextId};
 use crate::story_part::StoryPart;
-use crate::value::Value;
+use crate::value::{SymbolRef, Value};
 
 /// How many tables a read of a field goes through before it gives up, which also ends one that leads round in a circle.
 pub(crate) const MOST_LEVELS: usize = 32;
@@ -149,6 +149,17 @@ impl Digest for Notes {
 }
 
 impl Notes {
+    /// Gives each symbol that is the key of a noted field the number that `renumber` gives for it.
+    pub(super) fn renumber(&mut self, renumber: &mut dyn FnMut(SymbolRef) -> SymbolRef) {
+        if let Some(Role::Block(place)) = &mut self.role {
+            place.field = place.field.renumbered(renumber);
+        }
+        let copies = self.copies.iter_mut().flatten();
+        for key in copies.chain(&mut self.cleared) {
+            *key = key.renumbered(renumber);
+        }
+    }
+
     /// Whether they note nothing.
     pub(super) const fn is_blank(&self) -> bool {
         let is_plain = self.role.is_none() && !self.written && self.copies.is_none();

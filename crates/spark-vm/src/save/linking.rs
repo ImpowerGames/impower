@@ -4,8 +4,8 @@
 
 use alloc::vec::Vec;
 
+use super::anchors::{Anchors, Reached};
 use super::definitions::{origin_of, stated_in};
-use super::initial::{Initial, Reached};
 use crate::heap::{Beside, BlockPlace, Heap, HoldsTables, MOST_ABOVE, Role, Table, TableId};
 use crate::value::Value;
 
@@ -20,9 +20,9 @@ pub(super) enum Above {
 }
 
 /// The table that a save calls `name`: a kind by its own name, and a definition by that of its kind, a dot and its own.
-pub(super) fn named(initial: &Initial, heap: &Heap, name: &[u8]) -> Option<TableId> {
+pub(super) fn named(anchors: &Anchors, heap: &Heap, name: &[u8]) -> Option<TableId> {
     let mut names = name.split(|byte| *byte == b'.');
-    let kind = names.next().and_then(|kind| initial.global(kind))?;
+    let kind = names.next().and_then(|kind| anchors.global(kind))?;
     names.try_fold(kind.value().as_table()?, |table, name| {
         let key = Value::String(heap.find(name)?);
         heap.table(table)?.get(key).as_table()
@@ -124,22 +124,22 @@ pub(super) fn put(heap: &mut Heap, table: TableId, mut held: Table, without: Wit
 }
 
 /// Has `table` read what it does not hold from `above`, once every table of the save holds what the save says. An instance of the program's, a definition with the very changes that the save says, and a block that stands where it says one, do so already.
-pub(super) fn link(heap: &mut Heap, initial: &Initial, table: TableId, above: &Above) {
-    let is_programs = initial.path_of(Reached::Table(table)).is_some();
+pub(super) fn link(heap: &mut Heap, anchors: &Anchors, table: TableId, above: &Above) {
+    let is_programs = anchors.path_of(Reached::Table(table)).is_some();
     let metatable = match above {
         Above::Instance(name) => {
-            if let Some(definition) = named(initial, heap, name).filter(|_| !is_programs) {
+            if let Some(definition) = named(anchors, heap, name).filter(|_| !is_programs) {
                 derive(heap, table, definition);
             }
             return;
         }
-        Above::Changed(name, stated) if is_changed_so(heap, initial, table, name, stated) => return,
-        Above::Changed(name, stated) => named(initial, heap, name).map(|definition| {
+        Above::Changed(name, stated) if is_changed_so(heap, anchors, table, name, stated) => return,
+        Above::Changed(name, stated) => named(anchors, heap, name).map(|definition| {
             let changes = changes_at(heap, stated);
             heap.role_table(Role::Changed { changes }, Some(definition))
         }),
         Above::Block(name, path) => {
-            let from = named(initial, heap, name);
+            let from = named(anchors, heap, name);
             let origin = origin_of(heap, table);
             if origin.is_some_and(|(own, way)| Some(own) == from && way == *path) {
                 return;
@@ -155,14 +155,14 @@ pub(super) fn link(heap: &mut Heap, initial: &Initial, table: TableId, above: &A
 /// Whether `table` is the definition that a save calls `name` with the changes at `stated`, and no others.
 fn is_changed_so(
     heap: &Heap,
-    initial: &Initial,
+    anchors: &Anchors,
     table: TableId,
     name: &[u8],
     stated: &[Vec<Value>],
 ) -> bool {
     let own = heap.changed(table);
     own.is_some_and(|(definition, changes)| {
-        named(initial, heap, name) == Some(definition) && stated_in(heap, changes) == stated
+        named(anchors, heap, name) == Some(definition) && stated_in(heap, changes) == stated
     })
 }
 

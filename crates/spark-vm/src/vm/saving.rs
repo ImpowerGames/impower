@@ -20,8 +20,8 @@ use super::count::{Counts, Visits};
 use super::define::WaitingDefinitions;
 use super::flow::{Position, Status};
 use super::frame::{
-    Captured as CapturedLocal, Frame, FrameKind, FrameParts, Frames, LocalSlot, MOST_FRAMES,
-    MOST_SCOPES,
+    Answer, Captured as CapturedLocal, Frame, FrameKind, FrameParts, Frames, LocalSlot,
+    MOST_FRAMES, MOST_SCOPES,
 };
 use super::globals::{Access, Global, Globals};
 use super::land::blocks_around;
@@ -32,6 +32,7 @@ use super::place::{Mark, parse};
 use super::random::Random;
 use super::step::{RunOptions, Stop};
 use super::thread::{Link, Threads, Waiting};
+use super::translate::Crossing;
 use super::{Story, Vm};
 use crate::error::Diagnostic;
 use crate::heap::{
@@ -39,7 +40,7 @@ use crate::heap::{
     TextId,
 };
 use crate::host::Host;
-use crate::save::{Initial, Plan, ReadError, Reader, Save, SaveHeader, ToRead, ToWrite};
+use crate::save::{Anchors, Plan, ReadError, Reader, Save, SaveHeader, ToRead, ToWrite};
 use crate::save::{names_shared_tables, source_of, write_save};
 use crate::snapshot::{Beat, Placement, SaveHistory, SnapshotId, SnapshotKind, Still, ToSave};
 use crate::story_part::StoryPart;
@@ -319,6 +320,8 @@ pub(crate) struct LoadedFrame {
     pub(crate) at: Option<Position>,
     pub(crate) stack: usize,
     pub(crate) output: Option<usize>,
+    /// Whether what it returns is dropped.
+    pub(crate) is_dropped: bool,
     pub(crate) scopes: Vec<Vec<LoadedLocal>>,
 }
 
@@ -388,13 +391,7 @@ impl<H: Host> Vm<H> {
             return Ok(story.write(told, game_version)?);
         }
         let still = story.still();
-        let live = match still {
-            Still::At(at) => {
-                story.snapshots.hold(at);
-                at
-            }
-            Still::Moved => story.capture(SnapshotKind::Delta),
-        };
+        let live = story.hold_here();
         let executed = story.executed;
         let snapshots = &mut story.snapshots;
         let was = story.history.newest(snapshots);
@@ -415,20 +412,16 @@ impl<H: Host> Vm<H> {
     ///
     /// # Errors
     ///
-    /// [`SaveAtError::StaleSnapshot`] for a snapshot that was let go, [`SaveAtError::Unrestorable`] for one that was captured in another program, and [`SaveAtError::NoMemory`] where there is none for the text.
+    /// [`SaveAtError::StaleSnapshot`] for a snapshot that was let go, [`SaveAtError::Unrestorable`] for one that the program has no place for, and [`SaveAtError::NoMemory`] where there is none for the text.
     pub fn to_save_at(
-        &self,
+        &mut self,
         snapshot: SnapshotId,
         game_version: &str,
         history: SaveHistory,
     ) -> Result<String, SaveAtError> {
-        let story = &self.story;
-        if !story.snapshots.contains(snapshot) {
-            return Err(SaveAtError::StaleSnapshot);
-        }
-        let told = story
-            .history
-            .to_save_at(&story.snapshots, snapshot, history);
+        let story = &mut self.story;
+        let told = story.told_at(snapshot, history);
+        let told = told.ok_or(SaveAtError::StaleSnapshot)?;
         if !story.is_savable(&told) {
             return Err(SaveAtError::Unrestorable);
         }
@@ -438,14 +431,8 @@ impl<H: Host> Vm<H> {
     /// Whether [`Vm::to_save_at`] would write a save of `snapshot` now, where there is memory for it.
     #[must_use]
     pub fn can_save_at(&self, snapshot: SnapshotId) -> bool {
-        let story = &self.story;
-        let told = || {
-            let history = SaveHistory::Beat;
-            story
-                .history
-                .to_save_at(&story.snapshots, snapshot, history)
-        };
-        story.snapshots.contains(snapshot) && story.is_savable(&told())
+        let told = self.story.told_at(snapshot, SaveHistory::Beat);
+        told.is_some_and(|told| self.story.is_savable(&told))
     }
 
     /// Whether [`Vm::load_save`] would load `save`. The story stands as it stood.
@@ -512,8 +499,8 @@ impl<H: Host> Vm<H> {
 }
 
 impl Story {
-    /// Notes what the program's declarations left, once they ran.
-    pub(super) fn note_initial(&mut self) {
+    /// What the program's declarations made, right after they ran.
+    pub(super) fn anchors_made(&self) -> Anchors {
         let globals = self.globals.in_order().into_iter();
         let globals = globals.filter_map(|slot| {
             let name = self.globals.name(slot)?;
@@ -521,13 +508,12 @@ impl Story {
             Some((self.heap.string(name)?.to_vec(), held))
         });
         let globals: Vec<(Vec<u8>, Value)> = globals.collect();
-        let initial = Initial::of(
+        Anchors::of(
             self.program.constant_names(),
             &globals,
             &self.heap,
             &|cell| self.globals.name_of_cell(cell).is_some(),
-        );
-        self.initial = Arc::new(initial);
+        )
     }
 
     /// Whether the newest beat of `told` can be gone back to, so that a save of it holds a beat.
@@ -540,14 +526,76 @@ impl Story {
         self.restorable(snapshot, Placement::Translated).is_ok()
     }
 
-    /// Writes the save of the newest beats that `told` lists, back to the first that cannot be gone back to.
-    fn write(&self, told: ToSave, game_version: &str) -> Result<String, NoMemory> {
-        let ToSave { beats, chosen } = told;
-        let newest = beats.into_iter().rev().take(self.save_history);
-        let newest = newest.take_while(|(snapshot, _)| self.is_restorable(*snapshot));
-        let moments = newest.filter_map(|(snapshot, beat)| self.moment(snapshot, beat));
-        let mut moments: Vec<Moment<'_>> = moments.collect();
-        moments.reverse();
+    /// The beats that a save of `snapshot` holds, of which `history` says how many, or `None` for a snapshot that was let go.
+    fn told_at(&self, snapshot: SnapshotId, history: SaveHistory) -> Option<ToSave> {
+        let from = self.program_of(snapshot)?;
+        let now = |choice| {
+            if Arc::ptr_eq(&from, &self.program) {
+                Some(choice)
+            } else {
+                Crossing::new(&from, &self.program).choice(choice)
+            }
+        };
+        let told = self
+            .history
+            .to_save_at(&self.snapshots, snapshot, history, now);
+        Some(told)
+    }
+
+    /// Writes the save of the newest beats that `told` lists, back to the first that cannot be gone back to. The story goes back to each beat that was captured in an earlier version of the program, to be captured there in this one, and then to where it stood.
+    fn write(&mut self, told: ToSave, game_version: &str) -> Result<String, NoMemory> {
+        let untouched = self.untouched;
+        let mut here = None;
+        let mut beats = Vec::new();
+        for (snapshot, beat) in told.beats.into_iter().rev().take(self.save_history) {
+            let Ok(translation) = self.restorable(snapshot, Placement::Translated) else {
+                break;
+            };
+            let own = if let Some(translation) = translation {
+                here = here.or_else(|| Some(self.hold_here()));
+                self.go_back(snapshot, Some(translation));
+                self.capture(SnapshotKind::Keyframe)
+            } else {
+                self.snapshots.hold(snapshot);
+                snapshot
+            };
+            beats.push((own, beat));
+        }
+        if let Some(here) = here {
+            self.go_back(here, None);
+            self.untouched = untouched;
+            self.snapshots.let_go(here);
+        }
+        beats.reverse();
+        let written = self.write_own(&beats, told.chosen, game_version);
+        for (snapshot, _) in beats {
+            self.snapshots.let_go(snapshot);
+        }
+        self.let_go_of_freed();
+        written
+    }
+
+    /// A snapshot of the story as it stands, which it holds until it is let go.
+    fn hold_here(&mut self) -> SnapshotId {
+        match self.still() {
+            Still::At(at) => {
+                self.snapshots.hold(at);
+                at
+            }
+            Still::Moved => self.capture(SnapshotKind::Delta),
+        }
+    }
+
+    /// Writes the save of `beats`, each a snapshot that was captured in the program of now.
+    fn write_own(
+        &self,
+        beats: &[(SnapshotId, Beat)],
+        chosen: Option<Address>,
+        game_version: &str,
+    ) -> Result<String, NoMemory> {
+        let moments = beats.iter();
+        let moments = moments.filter_map(|(snapshot, beat)| self.moment(*snapshot, beat.clone()));
+        let moments: Vec<Moment<'_>> = moments.collect();
         write_save(&ToWrite {
             program: &self.program,
             library: &self.library,
@@ -557,6 +605,7 @@ impl Story {
                 .collect(),
             moments,
             chosen,
+            lost: &self.lost,
             game_version,
         })
     }
@@ -598,11 +647,12 @@ impl Story {
         let to = ToRead {
             program: &self.program,
             library: &self.library,
-            initial: &self.initial,
+            anchors: &self.anchors,
             texts: Vec::new(),
             is_trial: true,
             globals_table,
             library_tables: library_tables.into_iter().collect(),
+            lost: self.lost.clone(),
         };
         let mut reader = Reader::new(save, &source, to, &self.heap)?;
         let plan = reader.plan()?;
@@ -623,9 +673,9 @@ impl Story {
     }
 
     /// What a story that loads a save goes on having of the program's: what its declarations left, and the definitions that wait for another.
-    fn beside(&self) -> (Arc<Initial>, WaitingDefinitions) {
+    fn beside(&self) -> (Arc<Anchors>, WaitingDefinitions) {
         let waiting = self.definitions.waiting().clone();
-        (Arc::clone(&self.initial), waiting)
+        (Arc::clone(&self.anchors), waiting)
     }
 
     /// Loads `save`, and gives which beat of it that was and what the reader had to tell.
@@ -633,19 +683,20 @@ impl Story {
         self.check(save)?;
         let source = source_of(save)?;
         let (program, library) = (Arc::clone(&self.program), Arc::clone(&self.library));
-        let initial = Arc::clone(&self.initial);
+        let anchors = Arc::clone(&self.anchors);
         let is_shared = names_shared_tables(save)?;
         let globals_table = self.new_globals_table(is_shared);
         let to = ToRead {
             program: &program,
             library: &library,
-            initial: &initial,
+            anchors: &anchors,
             texts: self.texts.iter().copied().flatten().collect(),
             is_trial: false,
             globals_table,
             library_tables: shared_tables(self.library_tables.as_ref(), &self.heap)
                 .into_iter()
                 .collect(),
+            lost: self.lost.clone(),
         };
         let mut reader = Reader::new(save, &source, to, &self.heap)?;
         let plan = reader.plan()?;
@@ -677,7 +728,7 @@ impl Story {
         self.heap.load(false);
         self.globals.take_written();
         if let Err(error) = read {
-            self.go_back(before);
+            self.go_back(before, None);
             self.untouched = untouched;
             beats
                 .iter()
@@ -701,8 +752,10 @@ impl Story {
         self.note_gone_back();
         self.let_go_of_freed();
         self.refs.begin_story();
+        let warnings = reader.warnings();
+        self.lost = reader.into_lost();
         self.collect_when_wanted();
-        Ok((plan, reader.warnings()))
+        Ok((plan, warnings))
     }
 
     /// Makes the story what `moment` says, and captures it as `kind` says. Every thread of the beat before has ended. The answer holds the snapshot, and is `None` for a beat that the program has no place for, whose values the story takes all the same for the beats after it.
@@ -721,19 +774,16 @@ impl Story {
         let place = standing.transpose()?;
         if moment.is_whole {
             self.counts.forget();
-            let initial = self.initial.names();
-            let initial = initial.filter_map(|name| self.heap.find(name));
-            let initial = initial.filter_map(|name| self.globals.slot_of(name));
-            let last = initial.map(|slot| slot.index().saturating_add(1)).max();
-            let count = self.linked.globals().len().max(last.unwrap_or(0));
-            self.globals.keep_first(count);
+            let names = self.anchors.names();
+            let names = names.filter_map(|name| self.heap.find(name));
+            self.globals.keep_first(self.globals.reached(names));
             for name in self.globals.names() {
                 let bytes = self.heap.string(name).unwrap_or_default();
-                if !self.initial.is_constant(bytes) {
+                if !self.anchors.is_constant(bytes) {
                     self.globals.give(name, None, &mut self.heap);
                 }
             }
-            let names = self.initial.names();
+            let names = self.anchors.names();
             let names = names.filter_map(|name| self.heap.find(name));
             self.globals.assign_first(names);
         }
@@ -820,7 +870,7 @@ impl Places<'_> {
 fn stand(
     standing: LoadedStanding,
     places: Places<'_>,
-    (initial, definitions): (Arc<Initial>, WaitingDefinitions),
+    (anchors, definitions): (Arc<Anchors>, WaitingDefinitions),
     heap: &mut Heap,
 ) -> Result<Place, ReadError> {
     let deep =
@@ -870,7 +920,7 @@ fn stand(
         previous: None,
         last_sequence: standing.last_sequence,
         paused: standing.is_paused && standing.position.is_some(),
-        initial,
+        anchors,
         waiting: definitions,
     })
 }
@@ -986,6 +1036,9 @@ fn call_stack(
                 .and_then(|to| called_from(places.program, to)),
         );
         entered.closure = frame.closure;
+        if frame.is_dropped {
+            entered.answer = Answer::Dropped;
+        }
         parts.push(FrameParts {
             frame: entered,
             scopes,

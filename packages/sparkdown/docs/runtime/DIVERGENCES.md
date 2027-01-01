@@ -413,6 +413,12 @@ In Luau, `..` is always string concatenation. In sparkdown it has three meanings
 
 The grammar's `Glue` rule matches only a `..` that ends a line of display text or stands before a break, and its `LeadingGlue` rule one that begins a line of display text; inside `{...}` or a logic line, `..` is always concatenation. An inline alternator in display text is also written between `..` marks (`.. queue|a|b ..`), and those marks are part of the alternator.
 
+### `\` is floor division
+
+Sparkdown writes floor division `a \ b`, and its compound form `a \= b`. Luau's `//` and `//=` divide too, and each pair has the same precedence, the same operands and the same metamethod, `__idiv`: `7 \ 2` is `3` and `-7 \ 2` is `-4`. `\` divides only where code is read: in a function, on an `&` line, in a line that assigns to a name (`coins \= 2`), in the value after a keyword, inside `{...}`, and in a `define`, a layout or a style. In code a `\` at the end of a line carries the expression on to the next line, as any other operator does.
+
+In story text a `\` escapes the character after it, and at the end of a line it joins the next line. A story line that begins `card \= x` or `card\= x` assigns to `card`, as `card += x` does; to show such a line, write the `\` before the name, `\card = x`. A `\=` later in a line of text shows `=`. In a quoted string it is the string's escape character, as in Luau.
+
 ### `&` prefix for statements in a scene
 
 A call outside a function body must be prefixed with `&`, because without it
