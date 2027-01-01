@@ -430,7 +430,7 @@ describe("a nested block over a style's picture replaces it, as it replaces a qu
   const inside = (value: unknown, path: readonly string[]): unknown =>
     path.reduce((held, key) => (held as Record<string, unknown> | undefined)?.[key], value);
 
-  const playing = (text: string, path = ["image"], scene = SCENE, codes: string[] = []) => {
+  const begun = (text: string, scene: string, codes: string[] = []) => {
     const program = compile(FRAMED + STORED + text + scene);
     expect((program.diagnostics?.[uri] ?? []).map(({ code }) => code)).toEqual(codes);
     const { vm } = vmBackendUnderTest.create(program.chunks!, fixedHost());
@@ -439,15 +439,20 @@ describe("a nested block over a style's picture replaces it, as it replaces a qu
     if (!saved.ok) throw new Error("no save");
     const { vm: loaded } = vmBackendUnderTest.create(program.chunks!, fixedHost());
     expect(loaded.loadSave(saved.save).ok).toBe(true);
-    return [vm, loaded].map((story) => {
-      const defines = story.defines();
-      return {
-        held: inside(heldBox(defines), path),
-        drawn: inside(mergedStyles(compiledStylesOf(program), declaredStylesOf(defines) ?? {})["box"], path),
-        definition: story.defineOf(["style", "box", ...path]),
-      };
-    });
+    return [vm, loaded].map((story) => ({
+      story,
+      shown: (path: string[]) => {
+        const defines = story.defines();
+        return {
+          held: inside(heldBox(defines), path),
+          drawn: inside(mergedStyles(compiledStylesOf(program), declaredStylesOf(defines) ?? {})["box"], path),
+          definition: story.defineOf(["style", "box", ...path]),
+        };
+      },
+    }));
   };
+
+  const playing = (text: string, path = ["image"], scene = SCENE, codes: string[] = []) => begun(text, scene, codes).map(({ shown }) => shown(path));
 
   const placed = (picture: string, head: string) => lines(`${head} {`, `  image = ${picture}`, "}");
   const routes: [string, (picture: string) => string, object][] = [
@@ -802,6 +807,72 @@ describe("a nested block over a style's picture replaces it, as it replaces a qu
     const { vm: loaded } = vmBackendUnderTest.create(program.chunks!, fixedHost());
     expect(loaded.loadSave(saved.save).ok).toBe(true);
     for (const story of [vm, loaded]) expect(inside(buildDefinesContext(story.defines()), ["card", name, "art"])).toEqual(table);
+  });
+
+  const held = (art: string, ...rows: string[]) =>
+    lines("define card {", `  art: any = ${art}`, "}", "define card.hero {", "  art {", "    color = shade", ...rows.map((row) => `    ${row}`), "  }", "}");
+  const PAPER = { $type: "image", $name: "paper" };
+  const WIDE = "border = strength";
+  const PAINTED = '& card.hero.art.color = "blue"';
+
+  const overFile: [string, string, object, string[], object, unknown][] = [
+    [
+      "under a block of the style",
+      placed("card.hero.art", "define style.box") + stored("override style.box", WIDE),
+      { border: 0.5 },
+      ["& style.image = { opacity = strength }", "& seen = style.box.image.opacity"],
+      { border: 0.5, opacity: 0.5 },
+      0.5,
+    ],
+    [
+      "beside an override of another property",
+      placed("card.hero.art", "define style.box") + lines("override style.box {", "  padding = strength", "}"),
+      { ...PAPER, color: "red" },
+      [PAINTED, "& seen = style.box.image.color"],
+      { ...PAPER, color: "blue" },
+      "blue",
+    ],
+    [
+      "for every style, under a style's block",
+      placed("card.hero.art", "override style") + stored("define style.box", WIDE),
+      { border: 0.5 },
+      [PAINTED, "& seen = { style.image.color, style.box.image.color or 0 }"],
+      { border: 0.5 },
+      ["blue", 0],
+    ],
+    [
+      "under a block of the style, over a block of every style",
+      FADED + placed("card.hero.art", "define style.box") + stored("override style.box", WIDE),
+      { border: 0.5, opacity: 0.5 },
+      ["& seen = style.box.image.opacity"],
+      { border: 0.5, opacity: 0.5 },
+      0.5,
+    ],
+  ];
+
+  test.each(overFile)("in play, a definition's block over the picture of a file is a value, %s", (_, text, image, rows, later, seen) => {
+    const notDefined = { ok: false, failure: { kind: "notDefined" } };
+    const scene = lines("scene start", "  Hello.", ...rows.map((row) => `  ${row}`), "  Bye.", "end");
+    for (const { story, shown } of begun(held("image.paper") + lines("store seen: any = 1") + text, scene)) {
+      expect(shown(["image"])).toEqual({ held: image, drawn: image, definition: notDefined });
+      story.run();
+      expect(shown(["image"])).toEqual({ held: later, drawn: later, definition: notDefined });
+      expect(story.global("seen")).toEqual({ ok: true, value: seen });
+    }
+  });
+
+  test.each([
+    ["from a definition", "new image.framed"],
+    ["from the kind", "new image"],
+  ])("in play, a table made with `new` %s inside a definition's block over a picture gives its own fields alone", (_, made) => {
+    const row = `tint = ${made} { src = "other.png" }`;
+    const own = { color: "red", tint: { src: "other.png" } };
+    for (const [art, names] of [["image.paper", PAPER], ["image.framed", { $type: "image", $name: "framed" }]] as const) {
+      for (const seen of playing(held(art, row) + placed("card.hero.art", "define style.box"))) {
+        expect(seen.held, art).toEqual({ ...names, ...own });
+        expect(seen.drawn, art).toEqual({ ...names, ...own });
+      }
+    }
   });
 
   test("in play, in a block that a style states", () => {

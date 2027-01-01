@@ -154,11 +154,13 @@ export const defineTableOf = (value: unknown): ObjectValue | null => {
 export const instanceOrigin = (table: ObjectValue): ObjectValue | null =>
   isBlock(table) || isDefineTable(table) ? null : defineTableOf(table);
 
-const holdsName = (table: ObjectValue): boolean =>
-  !table.metatable && ["$type", "$name"].some((field) => table.value!.has(field));
+const holdsName = (table: ObjectValue): boolean => {
+  const fields = !table.metatable || isBlock(table) ? blockFields(table) : null;
+  return ["$type", "$name"].some((field) => fields?.has(field));
+};
 
 export const namesDefinition = (table: ObjectValue): boolean =>
-  holdsName(table) || (!(isBlock(table) && isInStyle(table)) && defineTableOf(table) !== null);
+  !(isBlock(table) && isInStyle(table)) && (holdsName(table) || defineTableOf(table) !== null);
 
 export const isStyleBlock = (value: unknown): value is ObjectValue => isRecordTable(value) && !namesDefinition(value);
 

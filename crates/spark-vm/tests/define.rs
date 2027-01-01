@@ -776,6 +776,155 @@ mod define {
         }
     }
 
+    /// The declarations that make `hand.it` with a block of the fields `block` over the picture of a file, which is a table of its names.
+    fn held_over_a_file(block: &[(&'static str, Written)]) -> Vec<Statement> {
+        let paper = Table(vec![("$type", Text("image")), ("$name", Text("paper"))]);
+        let mut declarations = framed_and_held();
+        declarations.extend([
+            define("hand", "", "", &[("art", paper)]),
+            define("it", "hand", "", &[("art", Table(block.to_vec()))]),
+        ]);
+        declarations
+    }
+
+    /// A style that holds a definition's block over the picture of a file, with the levels it has, what a scene then writes, and the levels and what two paths lead to after that.
+    struct OverFile {
+        written: Vec<Statement>,
+        before: [SurfaceValue; 2],
+        writes: Vec<Code>,
+        after: [SurfaceValue; 2],
+        paths: [&'static [&'static str]; 2],
+        reads: [SurfaceValue; 2],
+    }
+
+    /// The ways that a style and every style hold `hand.it.art`, whose color is 7, with a block over it, a block beneath it or another property beside it.
+    fn over_a_file() -> Vec<OverFile> {
+        const COLOR: &[&str] = &["style", "card", "image", "color"];
+        const OPACITY: &[&str] = &["style", "card", "image", "opacity"];
+        const ABOVE: &[&str] = &["style", "image", "color"];
+        let held = || [("image", Read(&["hand", "it", "art"]))];
+        let block = |field, value| [("image", Table(vec![(field, Number(value))]))];
+        let shown = |field, value| map(&[("image", map(&[(field, number(value))]))]);
+        let picture = |color| {
+            map(&[
+                ("$type", text("image")),
+                ("$name", text("paper")),
+                ("color", number(color)),
+            ])
+        };
+        let beside = |color| map(&[("image", picture(color)), ("padding", number(1))]);
+        let mut paints = read(&["hand", "it", "art"]);
+        paints.extend([Code::str("color"), Code::Int(9), Code::StoreIndex]);
+        let mut fades = vec![Code::get("style"), Code::str("image")];
+        fades.extend(table(&[("opacity", Number(5))], false));
+        fades.push(Code::StoreIndex);
+        vec![
+            OverFile {
+                written: vec![
+                    define("card", "style", "", &held()),
+                    amend("card", "style", &block("border", 2)),
+                ],
+                before: [shown("border", 2), map(&[])],
+                writes: fades,
+                after: [shown("border", 2), shown("opacity", 5)],
+                paths: [COLOR, OPACITY],
+                reads: [SurfaceValue::Nil, number(5)],
+            },
+            OverFile {
+                written: vec![
+                    define("card", "style", "", &held()),
+                    amend("card", "style", &[("padding", Number(1))]),
+                ],
+                before: [beside(7), map(&[])],
+                writes: paints.clone(),
+                after: [beside(9), map(&[])],
+                paths: [COLOR, OPACITY],
+                reads: [number(9), SurfaceValue::Nil],
+            },
+            OverFile {
+                written: vec![
+                    amend("style", "", &held()),
+                    define("card", "style", "", &block("border", 2)),
+                ],
+                before: [shown("border", 2), map(&[])],
+                writes: paints.clone(),
+                after: [shown("border", 2), map(&[])],
+                paths: [COLOR, ABOVE],
+                reads: [SurfaceValue::Nil, number(9)],
+            },
+            OverFile {
+                written: vec![
+                    amend("style", "", &block("opacity", 5)),
+                    define("card", "style", "", &held()),
+                    amend("card", "style", &block("border", 2)),
+                ],
+                before: [shown("border", 2), shown("opacity", 5)],
+                writes: paints,
+                after: [shown("border", 2), shown("opacity", 5)],
+                paths: [COLOR, OPACITY],
+                reads: [SurfaceValue::Nil, number(5)],
+            },
+        ]
+    }
+
+    #[test]
+    fn a_block_of_a_definition_over_the_picture_of_a_file_is_a_value_in_a_style() {
+        for case in over_a_file() {
+            let held = held_over_a_file(&[("color", Number(7))]);
+            let [first, second] = case.paths.map(|path| {
+                let mut code = read(path);
+                code.push(Code::Return);
+                code
+            });
+            let mut vm = vm(
+                [held, case.written].concat(),
+                vec![
+                    does("writes", &case.writes),
+                    Function::named("first").body(&first),
+                    Function::named("second").body(&second),
+                ],
+            );
+            let snapshot = vm.capture(SnapshotKind::Keyframe);
+
+            for _ in 0..2 {
+                assert_eq!(levels(&vm, "card"), case.before);
+                vm.call("writes", &[]).unwrap();
+                assert_eq!(levels(&vm, "card"), case.after);
+                let reads = ["first", "second"].map(|name| vm.call(name, &[]).unwrap().values);
+                assert_eq!(reads.concat(), case.reads);
+                assert_eq!(
+                    vm.define_of("style", &["card", "image"]),
+                    Err(DefineError::NotDefined)
+                );
+                vm.load_snapshot(snapshot).unwrap();
+            }
+        }
+    }
+
+    #[test]
+    fn a_table_that_new_made_in_a_block_over_a_picture_gives_its_own_fields_alone_in_a_style() {
+        let origins: [&'static [&'static str]; 2] = [&["image", "framed"], &["image"]];
+        for origin in origins {
+            let tint = New(origin, vec![("src", Text("other.png"))]);
+            let mut declarations = held_over_a_file(&[("color", Number(7)), ("tint", tint)]);
+            let held = [("image", Read(&["hand", "it", "art"]))];
+            declarations.push(define("card", "style", "", &held));
+            let mut vm = vm(declarations, vec![]);
+            let snapshot = vm.capture(SnapshotKind::Keyframe);
+
+            let copy = map(&[
+                ("$type", text("image")),
+                ("$name", text("paper")),
+                ("color", number(7)),
+                ("tint", map(&[("src", text("other.png"))])),
+            ]);
+            for _ in 0..2 {
+                assert_eq!(styled(&vm, &["card", "image"]), copy);
+                vm.load_snapshot(snapshot).unwrap();
+            }
+        }
+    }
+
     #[test]
     fn a_table_that_new_made_gives_its_own_fields_alone_outside_a_style() {
         let art = New(&["image", "framed"], vec![("src", Text("other.png"))]);

@@ -441,13 +441,20 @@ impl Heap {
         (!self.names_definition(record)).then_some(record)
     }
 
-    /// Whether `table` names a kind or a definition: it is one, changes one, was made from one with `new`, or holds a `$type` or a `$name` itself. A block of a style names none, whatever the block above it is.
+    /// Whether `table` names a kind or a definition: it is one, changes one, was made from one with `new`, or holds a `$type` or a `$name`, which a block can inherit. A block of a style names none, whatever the block above it is.
     pub(crate) fn names_definition(&self, table: TableId) -> bool {
-        let entries = self.own_entries(table);
-        let holds_name = self.table(table).and_then(Table::metatable).is_none()
-            && entries.iter().any(|(key, _)| self.is_name_field(*key));
-        let is_part = || self.is_block(table) && self.is_in_style(table);
-        holds_name || (!is_part() && self.defined_above(table).is_some())
+        let is_block = self.is_block(table);
+        if is_block && self.is_in_style(table) {
+            return false;
+        }
+        let is_plain = self.table(table).and_then(Table::metatable).is_none();
+        let fields = if is_plain || is_block {
+            self.block_fields(table)
+        } else {
+            Vec::new()
+        };
+        fields.iter().any(|(key, _)| self.is_name_field(*key))
+            || self.defined_above(table).is_some()
     }
 
     /// The kind or the definition that `table` was made from with `new`.
