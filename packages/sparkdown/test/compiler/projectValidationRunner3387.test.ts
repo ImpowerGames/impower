@@ -15,7 +15,6 @@ import {
   type ValidationScripts,
 } from "../../src/compiler/validators/ProjectValidationRunner";
 import { SparkdownAnnotation } from "../../src/compiler/documents/SparkdownAnnotation";
-import { DiagnosticSeverity } from "../../src/compiler/types/diagnosticTypes";
 import type { SparkProgram } from "../../src/compiler/types/programTypes";
 import type {
   AnnotationItem,
@@ -25,6 +24,7 @@ import type {
   Outcome,
   StatementValidator,
 } from "../../src/compiler/validators/contracts";
+import { reportUpstream } from "../../src/compiler/diagnostics/defineDiagnostics";
 
 const [SCRIPT, STATEMENT, NAME, UNLOWERED] = ["Script", "Statement", "Name", "Unlowered"].map((name, id) =>
   NodeType.define({ id, name, top: id === 0 }),
@@ -109,10 +109,10 @@ const REFS: StatementValidator<AnnotationItem<Ref>> = {
     const outcomes: Outcome[] = [];
     if (item.value.alias !== undefined) {
       if (read.get(ALIAS_OWNERS, item.value.alias).length === 0) {
-        outcomes.push({ kind: "diagnostic", from: item.from, to: item.to, code: "no-alias", severity: DiagnosticSeverity.Warning, message: `no alias ${item.value.alias}` });
+        outcomes.push({ kind: "diagnostic", from: item.from, to: item.to, report: reportUpstream("no-alias", "warning", `no alias ${item.value.alias}`) });
       }
     } else if (!read.has("image", item.value.name)) {
-      outcomes.push({ kind: "diagnostic", from: item.from, to: item.to, code: "missing", severity: DiagnosticSeverity.Warning, message: `missing ${item.value.name}` });
+      outcomes.push({ kind: "diagnostic", from: item.from, to: item.to, report: reportUpstream("missing", "warning", `missing ${item.value.name}`) });
     }
     return outcomes;
   },
@@ -143,7 +143,7 @@ const run = (
 };
 
 const where = (placed: readonly PlacedOutcome[]) =>
-  placed.map(({ range, outcome }) => `${range.start.character}-${range.end.character} ${outcome.kind === "diagnostic" ? outcome.message : outcome.kind}`);
+  placed.map(({ range, outcome }) => `${range.start.character}-${range.end.character} ${outcome.kind === "diagnostic" ? outcome.report?.message.value : outcome.kind}`);
 
 const sameLeaves = (before: ReadonlyMap<string, readonly unknown[]>, after: ReadonlyMap<string, readonly unknown[]>) =>
   [...new Set([...before.keys(), ...after.keys()])].filter((key) => {
@@ -341,7 +341,7 @@ describe("ProjectValidationRunner (#3387)", () => {
       check: (item, read, emit) => {
         emit(item.value.name, { name: item.value.name });
         read.get(ALIAS_OWNERS, "STRANGER");
-        return [{ kind: "diagnostic", from: item.from, to: item.to, code: "c", severity: DiagnosticSeverity.Hint, message: { kind: "markdown", value: "m" }, data: { nested: [1] } }];
+        return [{ kind: "diagnostic", from: item.from, to: item.to, report: reportUpstream("c", "hint", "m"), data: { nested: [1] } }];
       },
     };
     const runner = new ProjectValidationRunner({ strict: true });
@@ -417,7 +417,7 @@ const nodeChecker = (name: string, nodes: readonly string[]): StatementValidator
   items: { nodes },
   check: (node, read) => {
     read.types();
-    return [{ kind: "diagnostic", from: node.from, to: node.to, code: "seen", severity: DiagnosticSeverity.Hint, message: `${node.name} ${node.from}-${node.to}` }];
+    return [{ kind: "diagnostic", from: node.from, to: node.to, report: reportUpstream("seen", "hint", `${node.name} ${node.from}-${node.to}`) }];
   },
 });
 
@@ -447,7 +447,7 @@ describe("ProjectValidationRunner over statements lezer keeps in a buffer (#3387
       const scripts = buffered(order.map((type) => ({ text: "x", type })));
       const runner = new ProjectValidationRunner();
       const seen = (found: readonly PlacedOutcome[]) =>
-        found.map(({ range, outcome }) => `${range.start.character} ${outcome.kind === "diagnostic" ? outcome.message : ""}`);
+        found.map(({ range, outcome }) => `${range.start.character} ${outcome.kind === "diagnostic" ? outcome.report?.message.value : ""}`);
       const once = runOn(runner, scripts, {}, [nodeChecker("kindA", ["KindA"])]);
       const at = order.indexOf(KIND_A) * 2;
       expect(seen(once.placed)).toEqual([`${at} KindA 0-1`]);
@@ -460,7 +460,7 @@ describe("ProjectValidationRunner over statements lezer keeps in a buffer (#3387
   test("walks a zero-width node at a statement's end", () => {
     const scripts = buffered([{ text: "ab", children: [[EMPTY, 2, 2]] }, { text: "cd", children: [[EMPTY, 0, 0]] }]);
     const found = runOn(new ProjectValidationRunner(), scripts, {}, [nodeChecker("empties", ["Empty"])]);
-    expect(found.placed.map(({ range, outcome }) => `${range.start.character} ${outcome.kind === "diagnostic" ? outcome.message : ""}`)).toEqual([
+    expect(found.placed.map(({ range, outcome }) => `${range.start.character} ${outcome.kind === "diagnostic" ? outcome.report?.message.value : ""}`)).toEqual([
       "2 Empty 2-2",
       "3 Empty 0-0",
     ]);

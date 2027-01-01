@@ -1,4 +1,5 @@
 import type { SyntaxNodeLike } from "@impower/textmate-grammar-tree/src/tree/types/SyntaxNodeLike";
+import { report } from "../../diagnostics/defineDiagnostics.ts";
 import { MALFORMED_NUMBER } from "../../syntax/literals";
 import { pictureReferenceParts, type PictureReferenceParts } from "../../syntax/luauTreeHelpers";
 import { OUTSIDE_VARARG_MESSAGE } from "../../types/diagnosticTypes";
@@ -39,6 +40,7 @@ import {
 } from "../luau/Ast";
 import { Location, Position } from "../luau/Location";
 import type { LuauParserState } from "./LuauParserState";
+import diagnostics from "../../syntax/luauSyntax.diagnostics.ts";
 import {
   describe,
   findDescendant,
@@ -47,7 +49,6 @@ import {
   numberValue,
 } from "./luauLexUtils";
 import {
-  AT_NAME_RULE,
   ATTRIBUTES,
   BINARY_OPS,
   BINARY_PRIORITY,
@@ -100,7 +101,7 @@ export function parseAttributes(p: LuauParserState): AstAttr[] {
     if (at.kind === "attribute") {
       const text = at.text.slice(1);
       if (text.length === 0 && MISWRITTEN_STORY_TEXT.test(p.ctx.text.slice(at.to, at.to + 80))) {
-        p.report(at.location, "Story text is written @`...`, with its backtick right after the @", "attribute");
+        p.report(at.location, report(diagnostics["miswritten-story-text"]), "attribute");
         attributes.push(new AstAttr(at.location, AstAttrType.Unknown, [], text));
         continue;
       }
@@ -591,11 +592,11 @@ function reportAmbiguousCallError(p: LuauParserState): void {
   );
 }
 
-function passStrayClosers(p: LuauParserState, report: () => void): boolean {
+function passStrayClosers(p: LuauParserState, refuse: () => void): boolean {
   const from = p.pos;
   while (p.current().strayInTable) {
     const at = p.pos;
-    report();
+    refuse();
     if (p.pos === at) p.next();
   }
   return p.pos > from;
@@ -681,9 +682,9 @@ export function parseNameOpt(p: LuauParserState, context?: string, malformed?: M
   if (!p.isName()) {
     const rejected = p.rejected();
     const atName = rejected.kind === "attribute" && rejected.text.length > 1 && !ATTRIBUTES.has(rejected.text.slice(1));
-    const got = atName ? `'${rejected.text}': ${AT_NAME_RULE}` : describe(rejected);
-    const message = context !== undefined ? `Expected identifier when parsing ${context}, got ${got}` : `Expected identifier, got ${got}`;
-    p.report(p.current().location, message, nameMalformed(p, malformed));
+    const expected = context === undefined ? "Expected identifier" : `Expected identifier when parsing ${context}`;
+    const worded = atName ? report(diagnostics["invalid-at-before-name"], { luau_error: `${expected}, got '${rejected.text}'` }) : `${expected}, got ${describe(rejected)}`;
+    p.report(p.current().location, worded, nameMalformed(p, malformed));
     if (!atName) return undefined;
   }
   const result = { name: p.current().text, location: p.current().location };

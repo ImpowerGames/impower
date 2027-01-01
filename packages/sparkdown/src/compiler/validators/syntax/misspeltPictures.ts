@@ -1,9 +1,20 @@
 import { report } from "../../diagnostics/defineDiagnostics.ts";
+import valueDiagnostics from "../../lower/define/configDefineEval.diagnostics.ts";
+import luauSyntaxDiagnostics from "../../syntax/luauSyntax.diagnostics.ts";
 import { misspeltPicture } from "../../syntax/misspeltPicture";
 import { LOWERING_CODE, SYNTAX_ERROR_CODE } from "../../types/diagnosticTypes";
 import type { LocalSyntaxRule } from "../contracts";
 import diagnostics from "./misspeltPictures.diagnostics.ts";
 import { validationDiagnostic } from "./validationOutcome";
+
+const SUPERSEDED: readonly string[] = [
+  LOWERING_CODE,
+  SYNTAX_ERROR_CODE,
+  ...Object.keys(luauSyntaxDiagnostics),
+  valueDiagnostics["logic-in-property-string"].code,
+  valueDiagnostics["logic-in-property-text"].code,
+  valueDiagnostics["invalid-property-reference"].code,
+];
 
 export const MISSPELT_PICTURES: LocalSyntaxRule = {
   name: "misspeltPictures",
@@ -14,7 +25,7 @@ export const MISSPELT_PICTURES: LocalSyntaxRule = {
     return [
       {
         ...validationDiagnostic(report(diagnostics["picture-without-kind"], { reference }), node.from, node.from + reference.length),
-        supersedes: [LOWERING_CODE, SYNTAX_ERROR_CODE],
+        supersedes: SUPERSEDED,
       },
     ];
   },
