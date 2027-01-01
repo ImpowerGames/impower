@@ -158,6 +158,26 @@ describe("a card that one drawing empties leaves that drawing alone (I-4748)", (
   });
 });
 
+describe("a card stays out of the drawing it has left (I-4748)", () => {
+  const TURNS = troupeOf(`if yes then
+        content.first #kind=dialogue #clear={wipe} { text }
+      else
+        content.second #kind=dialogue { text }
+      end`);
+
+  const turned = (layout: string) =>
+    story(layout, TURNS).replace("  MARA: Three.\n", "  & yes = false\n  The room is quiet.\n  MARA: Three.\n");
+
+  test.each([
+    ["a component called twice", "troupe(on)\n  troupe(no)"],
+    ["a loop that calls a component", each("on_off", "troupe(flag)")],
+  ])("when the template draws another element afterwards, for %s", async (_name, layout) => {
+    const source = turned(layout).replace("store no = false", "store no = false\nstore on = true");
+    const { play } = await everyWay(source, "The room is quiet.", "Three.", shown);
+    expect(play).toEqual(FIRST_CLEARS);
+  });
+});
+
 describe("drawing a cast again repeats nothing that is the same (I-4748)", () => {
   test("a value with no parameter or loop variable around it is read once", async () => {
     const components = troupeOf("content #kind=dialogue #clear={yes} { text }", "");

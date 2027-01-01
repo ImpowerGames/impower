@@ -420,6 +420,15 @@ export class TemplatedScopes {
     }).value;
   }
 
+  drawingsAt(path: LayoutTreePath, owner: number): { pass: string; within: string[] }[] {
+    return this._reads.trapped(() =>
+      [...this.frames(path.slice(0, owner))].map((frame) => ({
+        pass: frame.pass,
+        within: [...this.frames(path, owner, frame)].map(({ pass }) => pass),
+      })),
+    ).value;
+  }
+
   protected firstFrame(path: LayoutTreePath, choice: PathChoice): Frame | undefined {
     for (const frame of this.frames(path, 0, undefined, choice)) {
       return frame;

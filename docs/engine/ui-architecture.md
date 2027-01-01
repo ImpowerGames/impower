@@ -193,7 +193,7 @@ A collaborator is handed the ones built before it. What it needs of a later one 
 | `packages/spark-engine/src/game/modules/ui/channels/StreamEntryViews.ts` | `_origins`. Builds, marks and moves the elements of one stream entry. |
 | `packages/spark-engine/src/game/modules/ui/channels/HeldRooms.ts` | `_rooms`. Keeps room in a stream for lines that wait to be shown. |
 | `packages/spark-engine/src/game/modules/ui/channels/CastRecorder.ts` | `_before`, `_loaded`, `_resumed`, `_layers`. Which characters each cast holds after a line, and what each one shows. |
-| `packages/spark-engine/src/game/modules/ui/channels/CastChannel.ts` | `_mounted`, `_pending`, `_hides`, `_left`. Draws the characters of the mounted casts, leaves out of one drawing a card that drawing has emptied, and keeps a card until a timed hide of its picture has ended. |
+| `packages/spark-engine/src/game/modules/ui/channels/CastChannel.ts` | `_mounted`, `_pending`, `_hides`. Draws the characters of the mounted casts, leaves out of one drawing a card that drawing has emptied, and keeps a card until a timed hide of its picture has ended. |
 | `packages/spark-engine/src/game/modules/ui/channels/TemplatedMounts.ts` | No state. Mounts the element of a stream or a cast and hands it to its channel. |
 | `packages/spark-engine/src/game/modules/ui/channels/WriteTargets.ts` | No state. Whether a write must name its elements, because the target's name alone would reach others. |
 | `packages/spark-engine/src/game/modules/ui/channels/TargetVisibility.ts` | `_indicator`. Shows and hides targets, choices and the waiting indicator. |

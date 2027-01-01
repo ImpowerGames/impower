@@ -9,10 +9,10 @@ import type { StyleImageController } from "../media/StyleImageController";
 import { collectNodes, firstLiveOfGroup, makeScope, type CastEntryView, type MountedCast } from "../reactive/reactiveRegions";
 import type { ReactiveTreeReconciler } from "../reactive/ReactiveTreeReconciler";
 import type { ElementTree } from "../tree/ElementTree";
-import type { CastEntry, CastState, EmptiedContent } from "../types/CastState";
+import type { CastEntry, CastState } from "../types/CastState";
 import type { ElementState } from "../types/ElementState";
 import type { LiveClears } from "../utils/liveClears";
-import { pictureHide, pictureShown } from "../utils/pictureSequence";
+import { pictureHide } from "../utils/pictureSequence";
 import type { ScopeEnv } from "../utils/templatedScopes";
 import type { CastRecorder, CastWrite } from "./CastRecorder";
 import type { ImageChannel } from "./ImageChannel";
@@ -23,7 +23,7 @@ export interface CastParts {
   readonly tree: Pick<ElementTree, "attached" | "entryTargets" | "writeCandidates">;
   readonly reconciler: Pick<ReactiveTreeReconciler, "destroyGroup" | "mountChildren" | "removeGroup">;
   readonly timeline: Pick<PresenceTimeline, "afterExits" | "arrive" | "arrivesInGroup" | "comesBack" | "dropExits" | "exitsWithin" | "moving" | "styled">;
-  readonly clears: Pick<LiveClears, "emptiedCast">;
+  readonly clears: Pick<LiveClears, "drawingOf" | "emptiedCast">;
   readonly styleImages: Pick<StyleImageController<BeatWait>, "followStyleImageElements" | "holdStyleImageElements">;
   readonly image: Pick<ImageChannel, "shown" | "shownIn" | "writeTo">;
   readonly text: Pick<TextChannel, "writeElements">;
@@ -43,8 +43,6 @@ export class CastChannel {
   protected _pending = new Map<string, CastWrite>();
 
   protected _hides = new Map<string, ImageInstruction[]>();
-
-  protected _left = new WeakMap<MountedCast, Map<number, string>>();
 
   constructor(
     protected readonly _parts: CastParts,
@@ -265,54 +263,16 @@ export class CastChannel {
       }
     }
     for (const entry of entries) {
-      if (this.leftDrawing(mount, entry)) {
+      if (entry.left?.includes(this._parts.clears.drawingOf(mount.scope.place))) {
+        const view = mount.views.get(entry.id);
+        if (view) {
+          this.remove(mount, entry.id, view);
+        }
         continue;
       }
       const writes = pending.filter((write) => write.key === mount.key && write.id === entry.id);
       delete this.draw(mount, entry, cast, writes, instant, time, rewrite).leaving;
     }
-  }
-
-  protected leftDrawing(mount: MountedCast, entry: CastEntry): boolean {
-    const known = this._left.get(mount) ?? new Map<number, string>();
-    this._left.set(mount, known);
-    const { left } = entry;
-    if (!left) {
-      known.delete(entry.id);
-      return false;
-    }
-    const signature = JSON.stringify(left);
-    const drawn = mount.views.get(entry.id);
-    if (!drawn && known.get(entry.id) === signature) {
-      return true;
-    }
-    const view = drawn ?? this.build(mount, entry);
-    const gone = this.emptiedIn(view, entry, left);
-    if (gone) {
-      known.set(entry.id, signature);
-    }
-    if (!drawn) {
-      this._parts.reconciler.destroyGroup(view.group);
-    } else if (gone) {
-      this.remove(mount, entry.id, drawn);
-    }
-    return gone;
-  }
-
-  protected emptiedIn(view: CastEntryView, entry: CastEntry, left: EmptiedContent): boolean {
-    const nodes = collectNodes(view.group);
-    const holding = [
-      ...Object.entries(entry.image ?? {}).flatMap(([target, events]) => (pictureShown(events) ? [["image", target] as const] : [])),
-      ...Object.entries(entry.text ?? {}).flatMap(([target, events]) => (events.length > 0 ? [["text", target] as const] : [])),
-    ];
-    const elements = holding.flatMap(([kind, target]) =>
-      this.elementsFor(nodes, kind, target).map((el) => [`${kind}|${target}`, el] as const),
-    );
-    return elements.length > 0 && elements.every(([written, el]) => this._parts.clears.emptiedCast(left, written, el));
-  }
-
-  protected elementsFor(nodes: readonly Element[], kind: CastWrite["kind"], target: string): Element[] {
-    return this._parts.tree.entryTargets(nodes, target, kind === "text" ? "line" : "all");
   }
 
   protected followingEntry(mount: MountedCast, entry: CastEntry): Element | null {
@@ -537,10 +497,12 @@ export class CastChannel {
     time?: number,
     holds?: ImageInstruction[] | null,
   ): void {
-    const { clears, styleImages, image, text } = this._parts;
-    const elements = this.elementsFor(collectNodes(view.group), write.kind, write.target).filter(
-      (el) => !write.only || clears.emptiedCast(entry, `${write.kind}|${write.target}`, el) === (write.only === "marked"),
-    );
+    const { tree, clears, styleImages, image, text } = this._parts;
+    const elements = tree
+      .entryTargets(collectNodes(view.group), write.target, write.kind === "text" ? "line" : "all")
+      .filter(
+        (el) => !write.only || clears.emptiedCast(entry, `${write.kind}|${write.target}`, el) === (write.only === "marked"),
+      );
     const first = elements[0];
     if (!first) {
       return;

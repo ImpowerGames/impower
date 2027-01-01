@@ -159,7 +159,7 @@ function castOf(entries: CastEntry[] = []) {
       reconciler,
       timeline,
 
-      clears: { emptiedCast: (_entry, _written, el) => now.marked.has(el) },
+      clears: { drawingOf: () => "", emptiedCast: (_entry, _written, el) => now.marked.has(el) },
       styleImages: {
         followStyleImageElements: (elements, events) => void log.push(["follow", where(elements), events]),
         holdStyleImageElements: (elements, events) => void log.push(["hold", where(elements), events]),

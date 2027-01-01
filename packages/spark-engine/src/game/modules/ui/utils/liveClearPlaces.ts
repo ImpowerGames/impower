@@ -111,8 +111,6 @@ export class ClearPlaces {
 
   protected _looped?: boolean;
 
-  protected _drawnAgain?: readonly string[];
-
   constructor(
     protected _sparkle: Sparkle | undefined,
     protected _catalog: LayoutCatalog,
@@ -137,22 +135,12 @@ export class ClearPlaces {
     return this._looped;
   }
 
-  get drawnAgain(): readonly string[] {
-    const all = [...this._all.values()];
-    this._drawnAgain ??= all
-      .filter(
-        (place) =>
-          place.kind === "cast" &&
-          place.readsScope &&
-          (all.some((other) => other !== place && other.everyDrawing === place.everyDrawing) ||
-            place.paths.some(({ path, owner }) => path.slice(0, owner).some((step) => step.kind === "loop" && !step.empty))),
-      )
-      .map(({ key }) => key);
-    return this._drawnAgain;
-  }
-
   all(): Iterable<ClearPlace> {
     return this._all.values();
+  }
+
+  callsTo(path: LayoutTreePath): readonly ElementNode[] {
+    return this.standing("", path).calls;
   }
 
   get(key: string): ClearPlace | undefined {
@@ -168,7 +156,7 @@ export class ClearPlaces {
     if (!spots) {
       return undefined;
     }
-    const { calls } = this.standing("", path);
+    const calls = this.callsTo(path);
     return spots.find((spot) => spot.place.layouts.has(showing) && sameList(spot.calls, calls))?.place;
   }
 

@@ -106,8 +106,8 @@ export class CastRecorder {
     protected readonly _store: UIStateStore,
     protected readonly _page: Pick<PageChannel, "state">,
     protected readonly _pictures: Pick<ImageChannel, "recorded" | "viewAfter">,
-    protected readonly _clears: Pick<LiveClears, "clearsCast" | "emptyCast" | "leaveDrawings" | "placesOf">,
-    protected readonly _scopes: Pick<TemplatedScopes, "drawnTimes" | "drawsWithin" | "envOf" | "labelOf">,
+    protected readonly _clears: Pick<LiveClears, "clearsCast" | "drawingAt" | "emptiedAt" | "emptyCast" | "placesOf">,
+    protected readonly _scopes: Pick<TemplatedScopes, "drawingsAt" | "drawnTimes" | "drawsWithin" | "envOf" | "labelOf">,
     protected readonly _port: CastRecorderPort,
   ) {}
 
@@ -459,7 +459,7 @@ export class CastRecorder {
     }
   }
 
-  protected dropEntries({ key, cast, created, returned, hidden, touched, writes }: CastBeat): void {
+  protected dropEntries({ key, cast, node, created, returned, hidden, touched, writes }: CastBeat): void {
     const spoke = (entry: CastEntry) =>
       Object.keys(entry.text ?? {}).some((target) => touched.has(`${entry.id}|text|${target}`));
     const before = cast.entries;
@@ -470,7 +470,7 @@ export class CastRecorder {
     );
     if (created.size > 0 || returned.size > 0) {
       for (const entry of cast.entries.filter(({ id }) => !created.has(id) && !returned.has(id))) {
-        this._clears.leaveDrawings(entry);
+        this.leaveDrawings(entry, node, key);
       }
     }
     for (const write of writes) {
@@ -479,6 +479,52 @@ export class CastRecorder {
         write.dropped = dropped;
       }
     }
+  }
+
+  protected leaveDrawings(entry: CastEntry, node: StreamNode, key: string): void {
+    if (!entry.emptied && !entry.places) {
+      return;
+    }
+    const template = this.templateOf(node, entry, key);
+    const { layout } = streamAt(key);
+    const emptied = new Map<string, boolean>();
+    for (const kind of ["image", "text"] as const) {
+      for (const target of Object.keys(entry[kind] ?? {}).filter((held) => this.holdsContent(entry, kind, held))) {
+        for (const [drawing, passes] of this.takersByDrawing(template, target, key, kind)) {
+          const drawn = takersDrawn([...passes.keys()], target, (element) => passes.get(element)!.length > 0).filter(
+            (element) => passes.get(element)!.length > 0,
+          );
+          if (drawn.length > 0) {
+            const gone = drawn.every((element) =>
+              this._clears.emptiedAt(entry, `${kind}|${target}`, element, layout, passes.get(element)!),
+            );
+            emptied.set(drawing, gone && emptied.get(drawing) !== false);
+          }
+        }
+      }
+    }
+    const left = emptied.size > 1 ? [...emptied].flatMap(([drawing, gone]) => (gone ? [drawing] : [])) : [];
+    if (left.length > 0) {
+      entry.left = [...new Set([...(entry.left ?? []), ...left])];
+    }
+  }
+
+  protected takersByDrawing(
+    template: ElementNode | undefined,
+    target: string,
+    key: string,
+    content: CastContent,
+  ): Map<string, Map<CastElement, string[]>> {
+    const drawings = new Map<string, Map<CastElement, string[]>>();
+    for (const element of this.takers(template, target, key, content)) {
+      const { path, owner } = element;
+      for (const { pass, within } of this._scopes.drawingsAt(path, owner)) {
+        const drawing = this._clears.drawingAt(path.slice(0, owner), pass);
+        const passes = drawings.get(drawing) ?? new Map<CastElement, string[]>();
+        drawings.set(drawing, passes.set(element, [...(passes.get(element) ?? []), ...within]));
+      }
+    }
+    return drawings;
   }
 
   protected labelEntries(cast: CastState): void {
@@ -508,6 +554,7 @@ export class CastRecorder {
     touched.add(`${entry.id}|${kind}|${target}`);
     if (entry.left && this.holdsContent(entry, kind, target)) {
       returned.add(entry.id);
+      delete entry.left;
     }
     refillCast(entry, `${kind}|${target}`);
     if (showing.length > 0) {
