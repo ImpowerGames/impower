@@ -209,11 +209,11 @@ class StartingTables {
     }
     if (!(from instanceof AstExprTable) || from.items.some((item) => !isNamedKey(item) && !isNumbered(item))) return undefined;
     const item = itemNamed(from, key);
-    return item && this.follow(this.inside(holder, item));
+    return item && this.follow(this.inside(holder, item, start.links.length));
   }
 
-  private inside({ uri, links }: Followed, { key, value }: AstExprTableItem): Followed {
-    return { uri, from: value, links: links.map((link) => ({ ...link, path: link.path && key instanceof AstExprConstantString ? [...link.path, key.value] : undefined })) };
+  private inside({ uri, links }: Followed, { key, value }: AstExprTableItem, outside = 0): Followed {
+    return { uri, from: value, links: links.map((link, at) => (at < outside ? link : { ...link, path: link.path && key instanceof AstExprConstantString ? [...link.path, key.value] : undefined })) };
   }
 
   private definitionAt(expr: AstExpr | AstType): AstExpr | undefined {
