@@ -170,61 +170,33 @@ impl<'program> Crossing<'program> {
             let body = self.to.sequence(position.sequence())?;
             Position::new(body.id(), body.chunks().len(), 0)
         };
-        self.keeps_loops(position, now).then_some(now)
+        self.loop_left(position, now).is_none().then_some(now)
     }
 
-    /// Whether every loop around `now` goes on with what a frame holds that stood at `was`: with the variables of the loop that it was, which are in the scopes that [`Crossing::rearrange`] gives it. A loop that reads none needs none.
-    fn keeps_loops(&self, was: Position, now: Position) -> bool {
+    /// The outermost loop around `now` that cannot go on with what a frame holds that stood at `was`, as the start of its statement, or `None` where every one can. A loop goes on with the variables of the loop that it was, which are in the scopes that [`Crossing::rearrange`] gives it, and one that reads none needs none.
+    fn loop_left(&self, was: Position, now: Position) -> Option<Position> {
         let blocks = blocks_around(self.to, now.sequence());
         let blocks_were = blocks_around(self.from, was.sequence());
         let same = self.same_blocks(&blocks, &blocks_were);
         let mut around = blocks.iter().zip(same);
-        around.all(|(entered, was)| {
+        let (left, _) = around.find(|(entered, was)| {
+            let is_loop = row_of(self.to, **entered).is_some_and(|row| row.form.is_loop());
             let reads = loop_variables(self.to, entered.sequence, entered.entry);
             let was = was.and_then(|was| blocks_were.get(was));
             let goes_on = was.is_some_and(|was| {
                 reads.is_subset(&loop_variables(self.from, was.sequence, was.entry))
-                    && scopes_in(self.to, *entered) == scopes_in(self.from, *was)
+                    && scopes_in(self.to, **entered) == scopes_in(self.from, *was)
             });
-            reads.is_empty() || goes_on
-        })
+            is_loop && !reads.is_empty() && !goes_on
+        })?;
+        Some(Position::new(left.sequence, left.entry, 0))
     }
 
-    /// For each of `blocks`, the place in `blocks_were` of the block it was, or `None` for one that is new. A loop was a loop, and any other block was none.
-    ///
-    /// A block is one that reads the same: the one that was as far out where as many blocks are around as were, else the one with the same number among the loops, or among the others, where as many of those are, and else the outermost. An edited one is the block that was as far out, where as many are around as were. Those that are left are paired in their order, loops only where as many loops are around as were: where an edit also put a loop around the others or took one away, nothing says which of them an edited loop was, and it counts as new.
+    /// For each of `blocks`, the place in `blocks_were` of the block it was, or `None` for one that is new, as [`same_as`] finds it.
     fn same_blocks(&self, blocks: &[BlockEntry], blocks_were: &[BlockEntry]) -> Vec<Option<usize>> {
-        let mut same = vec![None; blocks.len()];
-        let is_as_deep = blocks.len() == blocks_were.len();
-        for loops in [true, false] {
-            let mut now = places_of(self.to, blocks, loops);
-            let mut were = places_of(self.from, blocks_were, loops);
-            let is_whole = now.len() == were.len();
-            let mut pair = |is_it: fn(Around, Around) -> bool| {
-                now.retain(|block| {
-                    let found = were.iter().position(|was| is_it(*block, *was));
-                    let was = found.map(|found| were.remove(found).place);
-                    if let Some(same) = same.get_mut(block.place).filter(|_| was.is_some()) {
-                        *same = was;
-                    }
-                    was.is_none()
-                });
-            };
-            if is_as_deep {
-                pair(|block, was| block.source == was.source && block.place == was.place);
-            }
-            if is_whole {
-                pair(|block, was| block.source == was.source && block.number == was.number);
-            }
-            pair(|block, was| block.source == was.source);
-            if is_as_deep {
-                pair(|block, was| block.place == was.place);
-            }
-            if !loops || is_whole {
-                pair(|_, _| true);
-            }
-        }
-        same
+        let now = around_of(self.to, blocks);
+        let were = around_of(self.from, blocks_were);
+        same_as(&now, &were)
     }
 
     /// Whether the statement at `now` goes on with what a frame holds that was inside the statement at `was`. A loop does not whose variables the frame has not got, unless the frame is at the statement's start or its end.
@@ -258,7 +230,7 @@ impl<'program> Crossing<'program> {
         let is_end = self.keeps_statements && position.entry() >= was.len();
         let last = is_end.then_some(position);
         let last = last.and_then(|position| self.after_the_one_before(position));
-        let last = last.filter(|now| self.keeps_loops(position, *now));
+        let last = last.filter(|now| self.loop_left(position, *now).is_none());
         let now = last.or_else(|| self.kept(position))?;
         let entries = |program: &Program, position: Position| {
             let flow = flow_symbol(program, position.sequence());
@@ -661,6 +633,13 @@ impl Finder<'_> {
         kept.or_else(|| {
             let mut found = placed.iter().filter(|(held, _)| *held == position);
             let placed = found.next()?.1?;
+            if let Some(left) = self.crossing.loop_left(position, placed.position) {
+                return Some(Placed {
+                    position: after(left),
+                    arrival: Arrival::After,
+                    ..placed
+                });
+            }
             let goes_on = self.crossing.keeps_own_loop(position, placed.position);
             Some(if goes_on {
                 placed
@@ -904,29 +883,132 @@ impl Crossing<'_> {
 struct Around {
     /// Its place among them, from the outermost.
     place: usize,
+    /// How many they are.
+    depth: usize,
+    is_loop: bool,
     /// Its place among those of them that are loops, or among those that are none.
     number: usize,
-    /// The source of its statement, by which it is found again among those around another place.
+    /// How many those are.
+    fellows: usize,
+    /// The source of its statement.
     source: Print,
+    /// The code of its statement, which statements that read otherwise can have in common, as `for i = 1, 3` and `for i = 1, 3, 1` do.
+    layout: Print,
 }
 
-/// Each of `blocks` that is a loop, or each that is none.
-fn places_of(program: &Program, blocks: &[BlockEntry], loops: bool) -> Vec<Around> {
-    let blocks = blocks.iter().enumerate().filter(|(_, entered)| {
-        let row = row_of(program, **entered);
-        row.is_some_and(|row| row.form.is_loop()) == loops
-    });
-    let around = blocks.enumerate().map(|(number, (place, entered))| {
+impl Around {
+    /// Whether it is as far out as `was`, around a place with as many blocks around.
+    const fn is_as_far_out_as(&self, was: &Self) -> bool {
+        self.depth == was.depth && self.place == was.place
+    }
+
+    /// Whether it has the number of `was`, among as many loops, or as many blocks that are none.
+    const fn is_numbered_as(&self, was: &Self) -> bool {
+        self.fellows == was.fellows && self.number == was.number
+    }
+
+    /// How well it stands for `was`, or `None` where it reads otherwise and has other code: whether it reads the same comes first, then that it has the same code, and then where it stands.
+    fn likeness(&self, was: &Self) -> Option<[usize; 3]> {
+        let is_source = self.source == was.source;
+        let is_alike = self.is_loop == was.is_loop && (is_source || self.layout == was.layout);
+        let place = usize::from(self.is_as_far_out_as(was));
+        let number = usize::from(self.is_numbered_as(was));
+        is_alike.then(|| [is_source.into(), 1, place.saturating_add(number)])
+    }
+}
+
+/// Each of `blocks`, which are those around a place of `program`.
+fn around_of(program: &Program, blocks: &[BlockEntry]) -> Vec<Around> {
+    let is_loop = |entered: &BlockEntry| {
+        let row = row_of(program, *entered);
+        row.is_some_and(|row| row.form.is_loop())
+    };
+    let loops = blocks.iter().filter(|entered| is_loop(entered)).count();
+    let mut numbers = [0_usize; 2];
+    let around = blocks.iter().enumerate().map(|(place, entered)| {
         let chunks = program.sequence(entered.sequence).map(Sequence::chunks);
         let chunk = chunks.and_then(|chunks| chunks.get(entered.entry));
-        let source = chunk.map_or([0; 2], |chunk| chunk.fingerprint());
+        let is_loop = is_loop(entered);
+        let [of_loops, of_others] = &mut numbers;
+        let next = if is_loop { of_loops } else { of_others };
+        let number = *next;
+        *next = next.saturating_add(1);
         Around {
             place,
+            depth: blocks.len(),
+            is_loop,
             number,
-            source,
+            fellows: if is_loop {
+                loops
+            } else {
+                blocks.len().saturating_sub(loops)
+            },
+            source: chunk.map_or([0; 2], |chunk| chunk.fingerprint()),
+            layout: chunk.map_or([0; 2], |chunk| chunk.layout_hash()),
         }
     });
     around.collect()
+}
+
+/// For each of `now`, the blocks around a place, the place in `were` of the block it was before an edit, or `None` for one that is new. A loop was a loop, and any other block was none.
+///
+/// The blocks that stand inside one another as they did are found first ([`in_order`]). The others changed places or were edited. Each is the block that is left whose statement reads the same, with the same number among the loops or the others where as many of those are around as were, then one of the same code, then the one that was as far out where as many blocks are around as were, and then the next that is left. That last holds for a loop only where as many loops are around as were: where an edit also put a loop around the others or took one away, nothing says which of them an edited loop was, and it counts as new.
+fn same_as(now: &[Around], were: &[Around]) -> Vec<Option<usize>> {
+    let mut same = vec![None; now.len()];
+    for (block, was) in in_order(now, were) {
+        if let Some(same) = same.get_mut(block) {
+            *same = Some(was);
+        }
+    }
+    let rules: [fn(&Around, &Around) -> bool; 5] = [
+        |block, was| block.source == was.source && block.is_numbered_as(was),
+        |block, was| block.source == was.source,
+        |block, was| block.layout == was.layout,
+        Around::is_as_far_out_as,
+        |block, was| !block.is_loop || block.fellows == was.fellows,
+    ];
+    for is_it in rules {
+        for block in now {
+            let is_left =
+                |was: &&Around| was.is_loop == block.is_loop && !same.contains(&Some(was.place));
+            let mut left = were.iter().filter(is_left);
+            let found = left.find(|was| is_it(block, was)).map(|was| was.place);
+            if let Some(same) = same.get_mut(block.place).filter(|same| same.is_none()) {
+                *same = found;
+            }
+        }
+    }
+    same
+}
+
+/// The blocks of `now` that are blocks of `were` and stand inside one another in the same order, each by its place with the place it had: as many as there can be that read the same, then as many as there can be of the same code, then those that stand where they stood, and the outermost ones where that leaves a choice.
+fn in_order(now: &[Around], were: &[Around]) -> Vec<(usize, usize)> {
+    let mut best = vec![([0_usize; 3], Vec::new()); were.len().saturating_add(1)];
+    for block in now {
+        let mut row = vec![([0; 3], Vec::new())];
+        for (was, (without, above)) in were.iter().zip(best.iter().zip(best.iter().skip(1))) {
+            let mut most = row.last().cloned().unwrap_or_default();
+            if above.0 > most.0 {
+                most.clone_from(above);
+            }
+            if let Some([source, code, place]) = block.likeness(was) {
+                let [sources, codes, places] = without.0;
+                let likeness = [
+                    sources.saturating_add(source),
+                    codes.saturating_add(code),
+                    places.saturating_add(place),
+                ];
+                if likeness > most.0 {
+                    let mut pairs: Vec<(usize, usize)> = without.1.clone();
+                    pairs.push((block.place, was.place));
+                    most = (likeness, pairs);
+                }
+            }
+            row.push(most);
+        }
+        best = row;
+    }
+    best.pop().map(|(_, pairs)| pairs).unwrap_or_default()
 }
 
 /// The scene and the branch that give a frame which stands in the body `sequence` a scope each, the scene first.
@@ -987,6 +1069,7 @@ fn bind_again(
 
 #[cfg(test)]
 mod tests {
+    use alloc::string::String;
     use alloc::sync::Arc;
     use alloc::vec;
     use alloc::vec::Vec;
@@ -996,6 +1079,7 @@ mod tests {
     };
     use spark_program::{CaptureForm, IntrinsicOp, LeaveTo};
 
+    use super::{Around, same_as};
     use crate::fixture::{Silent, run, vm};
     use crate::snapshot::{Placement, RestoreError, SnapshotKind};
     use crate::story_part::StoryPart;
@@ -1066,7 +1150,7 @@ mod tests {
         }
     }
 
-    /// A story of blocks inside one another, the outermost first, whose innermost body shows a line and then the variable `a`, and a line after them. Each block is a loop of the name of a variable and a number, or a condition where the name is empty. A loop adds its number to `n` and gives the variable what that comes to.
+    /// A story of blocks inside one another, the outermost first, whose innermost body shows a line and then the variable `a`, and a line after them. Each block is a loop of the name of a variable and a number, or a condition where the name is empty. A loop adds its number to `n` and gives the variable what that comes to. Other statements come first, as many as there are blocks less than three, so that the lines are the same statements whatever is around them.
     fn nested(blocks: &[(&str, i32)]) -> Packed {
         let names = ["__forIdx$", "a", "b", "n"].map(|name| [Code::str(name), Code::Pop]);
         let names = Statement::new(names.as_flattened());
@@ -1096,7 +1180,8 @@ mod tests {
             inside = vec![Statement::new(&code).block(body)];
         }
         let mut story = Packed::new();
-        story.scene(&[vec![names], inside, vec![line("After.")]].concat());
+        let before = vec![Statement::new(&[Code::Int(0), Code::Pop]); 3 - blocks.len()];
+        story.scene(&[vec![names], before, inside, vec![line("After.")]].concat());
         story.declare(Statement::new(&[Code::Int(0), Code::global("n")]));
         story
     }
@@ -1116,6 +1201,9 @@ mod tests {
             (vec![one, one], vec![one, two], "2"),
             (vec![one, one, condition], vec![two, condition, one], "2"),
             (vec![one, one], vec![condition, one], "2"),
+            (vec![one, condition, one], vec![condition, one], "2"),
+            (vec![one, other, one], vec![other, one], "9"),
+            (vec![one, other, one], vec![other, one, condition], "9"),
             (vec![condition, one], vec![other, two], "After."),
             (
                 vec![other, one, condition],
@@ -1137,6 +1225,117 @@ mod tests {
             assert_eq!(exact.is_ok(), goes_on_with != "After.", "{was:?} {now:?}");
             assert_eq!(shown(&mut vm), text(goes_on_with), "{was:?} {now:?}");
         }
+    }
+
+    /// The blocks of `letters`, the outermost first: a capital letter is a loop, and the letter is its code. One with a prime after it reads otherwise.
+    fn blocks_of(letters: &str) -> Vec<Around> {
+        let of = |is_loop: bool| {
+            letters.bytes().filter(move |letter| {
+                letter.is_ascii_alphabetic() && letter.is_ascii_uppercase() == is_loop
+            })
+        };
+        let mut blocks: Vec<Around> = Vec::new();
+        for letter in letters.bytes() {
+            if letter == b'\'' {
+                blocks.last_mut().unwrap().source[1] = 1;
+                continue;
+            }
+            let is_loop = letter.is_ascii_uppercase();
+            let code = [i32::from(letter), 0];
+            blocks.push(Around {
+                place: blocks.len(),
+                depth: of(true).count() + of(false).count(),
+                is_loop,
+                number: blocks
+                    .iter()
+                    .filter(|block| block.is_loop == is_loop)
+                    .count(),
+                fellows: of(is_loop).count(),
+                source: code,
+                layout: code,
+            });
+        }
+        blocks
+    }
+
+    #[test]
+    fn a_block_is_taken_for_the_one_it_was() {
+        let was = |were: &str, now: &str| {
+            let places = same_as(&blocks_of(now), &blocks_of(were)).into_iter();
+            let places = places
+                .map(|place| place.map_or_else(|| "-".into(), |place| alloc::format!("{place}")));
+            places.collect::<Vec<String>>().concat()
+        };
+        for (were, now, places) in [
+            ("AbC", "AbC", "012"),
+            ("AbA", "bA", "12"),
+            ("ABA", "BA", "12"),
+            ("ABA", "BA'", "12"),
+            ("AA", "BA", "01"),
+            ("AA", "AB", "01"),
+            ("AA", "A", "0"),
+            ("A'A", "A", "1"),
+            ("AAbc", "CbcA", "0231"),
+            ("A'AbcD", "bcA", "231"),
+            ("AbcD", "bcA'", "120"),
+            ("Ab", "bB", "10"),
+            ("AB", "aC", "-1"),
+            ("AB", "C", "-"),
+            ("aB", "AC", "-1"),
+            ("ab", "c", "0"),
+        ] {
+            assert_eq!(was(were, now), places, "{were} {now}");
+        }
+    }
+
+    #[test]
+    fn a_function_that_is_written_in_the_header_of_a_loop_needs_no_variables_of_the_loop() {
+        let story = |is_loop: bool| {
+            let names = ["__forIdx$", "f"].map(|name| [Code::str(name), Code::Pop]);
+            let closure = Code::MakeClosure {
+                captures: 0,
+                arity: 0,
+            };
+            let give = vec![Code::sym("\0f"), closure, Code::set("f")];
+            let before = if is_loop {
+                let begin = vec![Code::BeginScope, Code::Int(1), Code::local("__forIdx$")];
+                [begin, give, vec![Code::EnterBlock(1), Code::EndScope]].concat()
+            } else {
+                give
+            };
+            let entry = u32::try_from(before.len()).unwrap() + 1;
+            let function = [Code::EnterBlock(0), Code::Void, Code::Return];
+            let code = [
+                before,
+                vec![Code::Jump { to: entry + 3 }],
+                function.to_vec(),
+            ]
+            .concat();
+            let returning = Statement::new(&[Code::Nil, Code::Return]);
+            let lines = [line("One."), line("Two."), returning];
+            let mut body = Body::new(BodyKind::Function, &[], entry + 1).of(&lines);
+            body.scopes = 0;
+            let mut defining = Statement::new(&code).export("\0f", entry).block(body);
+            if is_loop {
+                let mut pass = Body::new(BodyKind::Loop, &[], 7).of(&[]);
+                pass.scopes = 1;
+                defining = defining.block(pass);
+            }
+            let call = [Code::get("f"), Code::call_value(0), Code::Pop];
+            let mut story = Packed::new();
+            let names = Statement::new(names.as_flattened());
+            story.scene(&[names, defining, Statement::new(&call), line("After.")]);
+            story.declare(Statement::new(&[Code::Nil, Code::global("f")]));
+            story
+        };
+        let mut vm = vm(&story(false));
+        assert_eq!(shown(&mut vm), text("One."));
+        let snapshot = vm.capture(SnapshotKind::Keyframe);
+
+        vm.set_program(&story(true).pack()).unwrap();
+
+        assert_eq!(vm.restore(snapshot, Placement::Exact), Ok(()));
+        assert_eq!(shown(&mut vm), text("Two."));
     }
 
     /// A story whose one statement writes two texts into a capture, shows them after `shown` and is followed by another line.

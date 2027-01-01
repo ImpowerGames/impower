@@ -230,6 +230,14 @@ describe("a checkpoint from before a program update", () => {
     expect(runText(story)).toBe("Lit 2.");
   });
 
+  test("in a loop whose header was written otherwise for the same code goes on with a pass where its outer loop was taken away", (context) => {
+    const story = memoryStory(nested("for number = 1, 3 do", "for number = 1, 3 do"), context);
+    holdAfter(story, "Lantern 1.");
+    story.edit(mainFile(lines("store dark = true", "scene start", "  for number = 1, 3, 1 do", "    Lantern {number}.", "    Lit {number}.", "  end", "  Done.", "end")));
+    goBack(story);
+    expect(playOn(story).beats).toEqual(["Lit 1.", "Lantern 2.", "Lit 2.", "Lantern 3.", "Lit 3.", "Done."]);
+  });
+
   test("in a scene whose parameters are other ones begins the scene again, with each parameter bound by its name", (context) => {
     const story = memoryStory(LANTERNS, context);
     holdAfter(story, "The hall is cold.");
