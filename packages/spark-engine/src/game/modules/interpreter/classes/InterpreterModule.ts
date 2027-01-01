@@ -136,6 +136,10 @@ export class InterpreterModule extends Module<
     }
   }
 
+  copyState(): InterpreterState {
+    return this._queueStore.copyState();
+  }
+
   shouldFlush(): boolean {
     return this._queueStore.shouldFlush();
   }

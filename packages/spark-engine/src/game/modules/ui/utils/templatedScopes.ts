@@ -247,6 +247,11 @@ export class TemplatedScopes {
     });
   }
 
+  settledReads(line: Instructions): object | undefined {
+    const known = this._lines.get(line);
+    return known?.read && this._ahead.has(known) ? known : undefined;
+  }
+
   due<T extends Instructions | undefined>(line: T): T {
     const known = line && this.readsOf(line, line.around !== undefined);
     this.drop(this._shown);

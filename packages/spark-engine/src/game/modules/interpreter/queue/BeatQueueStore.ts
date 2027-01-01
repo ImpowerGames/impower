@@ -237,6 +237,15 @@ export class BeatQueueStore {
     return this.state.buffer?.[0];
   }
 
+  copyState(): InterpreterState {
+    const { buffer, ...rest } = this.state;
+    const last = buffer?.at(-1);
+    return {
+      ...structuredClone(rest),
+      ...(buffer && { buffer: buffer.map((beat) => (beat === last || beat.layout ? structuredClone(beat) : { ...beat })) }),
+    };
+  }
+
   shouldFlush(): boolean {
     const buffer = this.state.buffer;
     const first = buffer?.[0];
