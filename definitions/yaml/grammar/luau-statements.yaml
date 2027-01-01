@@ -2032,6 +2032,7 @@ variants:
       LuauKeylessAlternatorHead:
         node: LuauSparkdownExplicitAlternatorHead
         stopBefore: '{{$original}}'
+      LuauArmBlockBody: LuauSparkdownExplicitArmBlockBody
       LuauIfBlockCondition: LuauSparkdownExplicitIfCondition
       LuauElseifBlockCondition: LuauSparkdownExplicitIfCondition
       LuauDoBlock:

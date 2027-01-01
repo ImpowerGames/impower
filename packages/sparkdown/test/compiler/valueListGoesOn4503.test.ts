@@ -3,10 +3,13 @@ import type { RecordingContext } from "../corpus/recordedTests";
 import { loadOfficialLuauVm } from "../luau-conformance/officialLuauVm";
 import { makeRuntimeStoryFromSource } from "../runtime/runtimeRecordingHarness";
 import { parseSource } from "./grammarSnapshot";
+import { Editor, expectParity, openRegistry } from "./incrementalParity";
 import { statementExtentProblems } from "./luauStatementExtents";
 import { LuauUnitCompile, NOT_SYNTAX_IN_STORY } from "./luauUnitCompile";
 import { parseOfficialSyntax } from "./officialSyntax";
 import { compareEnginesFull, formatDivergences } from "./scopeEquality";
+
+const URI = "inmemory:///main.sd";
 
 const luau = await loadOfficialLuauVm();
 
@@ -135,6 +138,11 @@ describe("a value list goes on past the whitespace or the line break at its comm
       ['cycle | local p = same(6) "Six" | 0 end', "Six"],
       ['cycle | local p = 2 "two" | 0 end', "two"],
       ["match 1 | 1 => x = same(6) 'One' | other => 'No' end", "One"],
+      ['cycle |\n    x = same(6) "You rolled {x}."\n  | 0 end', "You rolled 6."],
+      ['cycle |\n    local p = same(6) "Six"\n  | 0 end', "Six"],
+      ["match 1 | 1 =>\n    x = same(6) 'One'\n  | other => 'No' end", "One"],
+      ["cycle |\n    local n = 0 repeat n = n + 1 until n == same(2) 'done'\n  | 0 end", "done"],
+      ["cycle | do x = (function() return type end)() 'a' end x | 0 end", "string"],
     ];
     const text = `store x: any = 0\nstore y: any = 0\nfunction same(a)\n  return a\nend\n${arms.map(([arm], i) => `function f${i}()\n  return ${arm}\nend\n`).join("")}scene start\n${arms.map((_, i) => `  Got {f${i}()}`).join("\n")}\nend\n`;
     expect(play(text, context)).toEqual({ errors: [], output: arms.map(([, value]) => `Got ${value}`) });
@@ -152,6 +160,19 @@ describe("a value list goes on past the whitespace or the line break at its comm
   test("the same in both engines", async () => {
     await expectSameScopes(`${functions([...TICKET_FORMS, ...DECLARED_LISTS, ...ASSIGNED_LISTS, `return x${COMMAS.map((comma, i) => `${comma}${LATER[i % LATER.length]}`).join("")}`])}scene start\n  & x, y = 1 , ${IF}\nend\n`);
   });
+});
+
+test("an edit gives the tree and the annotations of a cold parse", () => {
+  const body = "return x , if b then 2 else 3 -- it's then\nend\nfunction g()\n  local p, q = f 'x' {} --[[c]] , f(1) (2)\n  , if p then 2 else 3\n  return cycle |\n    p = f(6) 'six'\n  | 0 end";
+  const text = `${inFunction(body)}\nscene start\n  & x = 1 , if true then 2 else 3\n  Got {g()}.\nend\n`;
+  const editor = new Editor(openRegistry(URI, text), URI, text);
+  for (const match of text.matchAll(/,|then|'x'|\{\}|\(2\)|--|\| 0|=/g)) {
+    const end = match.index + match[0].length;
+    editor.replace(match.index, end, "");
+    expectParity(editor.registry, URI, editor.text, `without ${match[0]} at ${match.index}`);
+    editor.replace(match.index, match.index, match[0]);
+    expectParity(editor.registry, URI, text, `with ${match[0]} at ${match.index} again`);
+  }
 });
 
 describe("a comment's text is never read as the code word it ends in (I-4791)", () => {
@@ -216,6 +237,17 @@ describe("a value ends only where Luau's call ends (I-5008)", () => {
     "g(V, V)",
   ])("in %s", (place) => {
     expectExtents(CHAINS.map((chain) => place.replaceAll("V", () => chain)));
+  });
+
+  test("with a `|` or a `=>` that is no arm's mark before it on the line", () => {
+    expectExtents([
+      "local a: string | number = g 'x' {}",
+      "x = (1 :: number | string) and g 'x' {}",
+      "return 'x | y', g 'x' {}",
+      "return 'x => y', g 'x' {}",
+      "return --[[ | ]] g 'x' {}",
+      "local a: string | number = g(1) (2)",
+    ]);
   });
 
   test("and a `(` after a value that no call made begins the next statement", () => {

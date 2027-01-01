@@ -1498,8 +1498,8 @@ variables:
     - '{{LUAU_CALL_OR_MEMBER_START}}'
     - '{{LUAU_PAREN_AFTER_LATER_VALUE}}'
 
-  # lookaround: a `(` after a declaration's last target begins the next statement, and one after a later value of its list calls that value, which `LuauParenthetical` reads. Only the `=` before the value, on the same line, tells the two apart.
-  LUAU_PAREN_AFTER_LATER_VALUE: (?=[(])(?<=[^=~<>]=[^=][^\n]*)[(]
+  # lookaround: a `(` after a declaration's last target begins the next statement, and one after a later value of its list calls that value, which `LuauParenthetical` reads. Only the `=` before the value, on the same line, tells the two apart, since targets and values are siblings in the declaration (`LuauVariableAssignment`). A value on a later line than the `=` has no such sign and is read as a target.
+  LUAU_PAREN_AFTER_LATER_VALUE: (?=[(])(?<=[^=~<>]=[^=;\n][^;\n]*)[(]
 
   # lookaround: `LuauAccessPath` and the operations read a later value of a list, whose name a comment and the rest of the value can follow.
   LUAU_COMMENT_AFTER_TARGET: (?={{LUAU_COMMENT_START}})(?!{{LUAU_LINE_TRIVIA_AHEAD}}{{LUAU_VALUE_GOES_ON}}){{LUAU_COMMENT_START}}
@@ -2157,15 +2157,8 @@ variables:
     - '{{LUAU_SHARED_PROPERTY_CHAIN_START}}'
     - '{{LUAU_CALL_TO_NAMED_METHOD}}'
 
-  LUAU_ARM_MARK_BEHIND:
-    - '[|]'
-    - =>
-
-  # lookaround: in an alternator's arm `LuauBlockBody` reads a string or a table after a finished call and a space as the arm's next value (`cycle | x = roll(6) "You rolled." end`). Only the arm's mark, earlier on the line, tells the arm from a function's body, since the statement's own rule is open there and an arm has no rules of its own.
-  LUAU_NOT_AFTER_ARM_MARK: (?<!{{LUAU_ARM_MARK_BEHIND}}[^\n]*)
-
   # lookaround: `LuauString` and `LuauTable` read the argument. A value that cannot be called takes none.
-  LUAU_ARGUMENT_AFTER_SPACE: (?={{WS}}*{{LUAU_ARGUMENT_OPENER}})(?!{{AFTER_LUAU_UNCALLABLE_VALUE}}){{LUAU_NOT_AFTER_ARM_MARK}}
+  LUAU_ARGUMENT_AFTER_SPACE: (?={{WS}}*{{LUAU_ARGUMENT_OPENER}})(?!{{AFTER_LUAU_UNCALLABLE_VALUE}})
 
   # lookaround: read only in lookbehinds, with no lookaround of its own. A string or a table that calls the value before it.
   LUAU_CALLED_ARGUMENT_BEHIND: '[\w)\]}"''`]{{WS}}*{{LUAU_LONG_BRACKET_ON_LINE_BEHIND}}*{{LUAU_BARE_ARGUMENT_BEHIND}}'
@@ -2173,13 +2166,7 @@ variables:
   LUAU_KEYWORD_ARGUMENT_BEHIND: '{{LUAU_NAME_START_BEHIND}}{{LUAU_KEYWORD_BEFORE_VALUE_BEHIND}}{{WS}}*{{LUAU_LONG_BRACKET_ON_LINE_BEHIND}}*{{LUAU_BARE_ARGUMENT_BEHIND}}'
 
   LUAU_KEYWORD_BEFORE_VALUE_BEHIND:
-    # eslint-disable-next-line sparkdown-grammar/no-handwritten-alternation
-    - return
-    - and
-    - or
-    - not
-    - then
-    - else
+    words: [return, and, or, not, then, else]
 
   # lookaround: a `(` after a string or a table begins the next statement, unless that string or table is the argument of a call, which `LuauParenthetical` goes on with.
   LUAU_ARGUMENT_BEFORE_PAREN: (?={{WS}}*[(]){{AFTER_LUAU_CALLED_ARGUMENT}}
