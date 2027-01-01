@@ -41,6 +41,7 @@ vi.mock("../../src/classes/SparkdownLanguageServerWorkspace", () => ({
 
 afterEach(() => {
   vi.restoreAllMocks();
+  vi.unstubAllGlobals();
 });
 
 test.each([
