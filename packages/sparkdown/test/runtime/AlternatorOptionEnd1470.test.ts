@@ -195,6 +195,32 @@ describe("a `return` in an option ends at the next `|` (I-4599)", () => {
   });
 });
 
+describe("a `|` that touches an option's text ends it (I-1465, I-5078)", () => {
+  everyPlace([
+    ["cycle|if 1 == 2 then 3 else 4|0 end", "4", "0"],
+    ["cycle|if 1 == 1 then 3 elseif 1 == 2 then 5 else 'a'|0 end", "3", "0"],
+    ["match 1|1=>if 1 == 2 then 3 else tostring(4)|other=>0 end", "4", "4"],
+    ["cycle|local a = if 1 == 2 then 3 else 4 a|0 end", "4", "0"],
+  ]);
+
+  test.for(["2", "'a|b'", "math.abs(-2)", "{ 1 }", "1 + 2", "(2)", "if r then 1 else 2"])("after a local's value: %s", (value, context) => {
+    const source = inFunction(`local r = nil cycle|local a = 1 r = a + 4 local b = ${value}|r = 0 end return r`);
+    expect(run(source, context)).toEqual(shows("Value 5 0.\n"));
+  });
+
+  test.for<Read>([
+    ["cycle|r = 5 local b: number = 2|r = 0 end", "5", "0"],
+    ["cycle|r = 5 const b = 2|r = 0 end", "5", "0"],
+    ["match 1|1 => r = 5 local b = 2|other => r = 0 end", "5", "5"],
+  ])("%s", ([statement, first, second], context) => {
+    expect(run(inFunction(`local r = nil ${statement} return r`), context)).toEqual(shows(`Value ${first} ${second}.\n`));
+  });
+
+  test("after a local on a scene's `&` line", (context) => {
+    expect(run(onStatementLine("cycle|local b = 2|0 end"), context)).toEqual(shows("Value nil.\n"));
+  });
+});
+
 describe("a `break` or `continue` in an option on a scene's `&` line leaves the loop (I-4303)", () => {
   const looped = (line: string, shown: string) => ["scene start", "  for i = 1, 3 do", `    & ${line}`, `    ${shown}`, "  end", "  After.", "end"];
 

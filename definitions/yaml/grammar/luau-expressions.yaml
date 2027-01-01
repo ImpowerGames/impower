@@ -454,7 +454,7 @@ repository:
       - '{{BEAT}}'
       - ^
       - '{{WS}}'
-      - '[,;)\]}]'
+      - '[,;)\]}|]'
       - '{{LUAU_GLUED_KEYWORD}}'
 
   # lookaround: `LuauThenExpression`'s end took an `elseif` glued to its value.

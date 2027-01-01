@@ -1,4 +1,12 @@
 add-if-n-1-then-add-add-else-add-end
+after-a-local-on-a-scene-s-line
+after-a-local-s-value-1
+after-a-local-s-value-1-2
+after-a-local-s-value-2-66e5f585
+after-a-local-s-value-2-adc477c6
+after-a-local-s-value-a-b
+after-a-local-s-value-if-r-then-1-else-2
+after-a-local-s-value-math-abs-2
 after-an-alternator-that-has-ended-on-an-option-s-line
 after-another-option-of-that-line
 after-the-alternator-s-end-it-ends-the-statement-around-the-alternator
@@ -20,6 +28,8 @@ before-the-next-statement-on-the-line-v-v-return-v
 chain-tostring-1-continue-end
 cycle-break-end
 cycle-continue-end
+cycle-r-5-const-b-2-r-0-end
+cycle-r-5-local-b-number-2-r-0-end
 cycle-return-a-b-return-3-1-return-4-end
 cycle-return-n-2-or-n-return-4-end
 if-n-1-then-add-add-else-add-end-add
@@ -35,6 +45,8 @@ in-a-function-cycle-3-local-n-2-if-n-2-then-tostring-1-else-tos-1eab789c
 in-a-function-cycle-3-local-n-2-if-n-2-then-tostring-1-else-tos-6489d249
 in-a-function-cycle-5-2-end
 in-a-function-cycle-cycle-1-2-end-if-true-then-tostring-1-else-c6cd0495
+in-a-function-cycle-if-1-1-then-3-elseif-1-2-then-5-else-a-0-end
+in-a-function-cycle-if-1-2-then-3-else-4-0-end
 in-a-function-cycle-if-false-then-1-elseif-true-then-2-else-3-4-end
 in-a-function-cycle-if-true-then-1-else-2-4-end
 in-a-function-cycle-if-true-then-1-else-ok-2-end
@@ -45,9 +57,11 @@ in-a-function-cycle-if-true-then-tostring-1-end-else-tostring-2-4-end
 in-a-function-cycle-local-a-1-a-2-end-167e9c25
 in-a-function-cycle-local-a-1-a-2-end-de9ee160
 in-a-function-cycle-local-a-1-a-4-a-2-end
+in-a-function-cycle-local-a-if-1-2-then-3-else-4-a-0-end
 in-a-function-cycle-local-n-2-if-n-2-then-a-b-else-end-4-end
 in-a-function-cycle-tostring-1-5-2-end
 in-a-function-cycle-tostring-1-function-return-8-end-2-end
+in-a-function-match-1-1-if-1-2-then-3-else-tostring-4-other-0-end
 in-a-function-match-1-1-if-true-then-1-else-2-other-3-end
 in-a-function-match-1-1-local-n-7-if-n-1-then-n-2-else-n-end
 in-a-function-match-2-1-one-2-local-a-5-a-end
@@ -63,6 +77,8 @@ in-braces-cycle-3-local-n-2-if-n-2-then-tostring-1-else-tostrin-568715ea
 in-braces-cycle-3-local-n-2-if-n-2-then-tostring-1-else-tostrin-86d0a9e1
 in-braces-cycle-5-2-end
 in-braces-cycle-cycle-1-2-end-if-true-then-tostring-1-else-tost-2b9163da
+in-braces-cycle-if-1-1-then-3-elseif-1-2-then-5-else-a-0-end
+in-braces-cycle-if-1-2-then-3-else-4-0-end
 in-braces-cycle-if-false-then-1-elseif-true-then-2-else-3-4-end
 in-braces-cycle-if-true-then-1-else-2-4-end
 in-braces-cycle-if-true-then-1-else-ok-2-end
@@ -73,7 +89,9 @@ in-braces-cycle-if-true-then-tostring-1-end-else-tostring-2-4-end
 in-braces-cycle-local-a-1-a-2-end-fc8306f5
 in-braces-cycle-local-a-1-a-2-end-ff65dafc
 in-braces-cycle-local-a-1-a-4-a-2-end
+in-braces-cycle-local-a-if-1-2-then-3-else-4-a-0-end
 in-braces-cycle-local-n-2-if-n-2-then-a-b-else-end-4-end
+in-braces-match-1-1-if-1-2-then-3-else-tostring-4-other-0-end
 in-braces-match-1-1-if-true-then-1-else-2-other-3-end
 in-braces-match-1-1-local-n-7-if-n-1-then-n-2-else-n-end
 in-braces-match-2-1-one-2-local-a-5-a-end
@@ -81,6 +99,7 @@ in-story-braces-after-text-that-holds-an-open-bracket-and-an-apostrophe
 local-y-cycle-1-break-end
 local-y-cycle-break-1-2-end
 local-y-cycle-continue-1-2-end
+match-1-1-r-5-local-b-2-other-r-0-end
 match-n-0-return-1-n-6-end-0e9fa9f1
 match-n-0-return-1-n-6-end-5b34110b
 match-n-0-return-5-1-return-6-end
@@ -94,6 +113,8 @@ on-an-line-cycle-3-local-n-2-if-n-2-then-tostring-1-else-tostri-29f326df
 on-an-line-cycle-3-local-n-2-if-n-2-then-tostring-1-else-tostri-6817807a
 on-an-line-cycle-5-2-end
 on-an-line-cycle-cycle-1-2-end-if-true-then-tostring-1-else-tos-282ff00b
+on-an-line-cycle-if-1-1-then-3-elseif-1-2-then-5-else-a-0-end
+on-an-line-cycle-if-1-2-then-3-else-4-0-end
 on-an-line-cycle-if-false-then-1-elseif-true-then-2-else-3-4-end
 on-an-line-cycle-if-true-then-1-else-2-4-end
 on-an-line-cycle-if-true-then-1-else-ok-2-end
@@ -104,9 +125,11 @@ on-an-line-cycle-if-true-then-tostring-1-end-else-tostring-2-4-end
 on-an-line-cycle-local-a-1-a-2-end-183f976c
 on-an-line-cycle-local-a-1-a-2-end-4d2a7a51
 on-an-line-cycle-local-a-1-a-4-a-2-end
+on-an-line-cycle-local-a-if-1-2-then-3-else-4-a-0-end
 on-an-line-cycle-local-n-2-if-n-2-then-a-b-else-end-4-end
 on-an-line-cycle-tostring-1-5-2-end
 on-an-line-cycle-tostring-1-function-return-8-end-2-end
+on-an-line-match-1-1-if-1-2-then-3-else-tostring-4-other-0-end
 on-an-line-match-1-1-if-true-then-1-else-2-other-3-end
 on-an-line-match-1-1-local-n-7-if-n-1-then-n-2-else-n-end
 on-an-line-match-2-1-one-2-local-a-5-a-end
