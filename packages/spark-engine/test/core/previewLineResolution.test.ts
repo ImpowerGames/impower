@@ -31,15 +31,16 @@ const writtenText = (harness: any): string =>
 
 async function scrubTo(
   line: number,
+  source = SOURCE,
 ): Promise<{ address: ProgramAddress | null; text: string }> {
-  const simulator = createHarness(SOURCE, 0, { connect: false });
+  const simulator = createHarness(source, 0, { connect: false });
   const simulated: any = simulator.game;
   simulated.setStartFrom({ file: MAIN_URI, line });
   simulated.simulate();
   expect(simulated.simulation).toBe("success");
   const checkpoint = simulated.save();
 
-  const player = createHarness(SOURCE, line, { loadCheckpoint: checkpoint });
+  const player = createHarness(source, line, { loadCheckpoint: checkpoint });
   await player.ready;
   player.reset();
   const address = await player.preview(line);
@@ -66,5 +67,19 @@ describe("preview point resolution (#490)", () => {
     expect(dialogue.address).toBeTruthy();
     expect(action.address).toBeTruthy();
     expect(action.address).not.toBe(dialogue.address);
+  });
+});
+
+describe("a line whose braces call a closure written in them (I-4284)", () => {
+  const CLOSURE = "Closure {(function() return 7 end)()}.";
+
+  test.each([
+    ["between two lines", ["First line.", CLOSURE, "Last line."]],
+    ["as the first line", [CLOSURE, "Last line."]],
+    ["as the last line", ["First line.", CLOSURE]],
+  ])("previews its own text %s", async (_, lines) => {
+    const source = ["scene start", ...lines.map((line) => `  ${line}`), "end", ""].join("\n");
+    const { text } = await scrubTo(1 + lines.indexOf(CLOSURE), source);
+    expect(text.trim()).toBe("Closure 7.");
   });
 });

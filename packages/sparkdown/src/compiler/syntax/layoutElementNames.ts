@@ -1,14 +1,19 @@
 import { ownEntry } from "../../program/startingValueLiterals";
 import type { SparkProgram } from "../types/programTypes";
 import type { BodyNode, ComponentNode, ElementNode } from "../types/sparkleTypes";
-import { CONTENT_TAG, TEMPLATE_TAG, takesKindProp, writtenKind } from "./contentKinds";
+import { CONTENT_TAG, kindOf, TEMPLATE_TAG, takesKindProp, writtenKind } from "./contentKinds";
 import { controlFlowBodies } from "./layoutTree";
 import { componentBody } from "./outerElements";
 import { MANAGED_LAYOUTS } from "./slotLists";
+import { clearMarkOf } from "./streamProps";
 import { layoutKinds } from "./variantLayouts";
 import { isUniversalSubject, matchesStyleSubject, parseStyleSubject, subjectAnchor, type StyleSubjectTree } from "./styleSyntax";
 
-const WRITE_CONTENT_TAGS: ReadonlySet<string> = new Set([CONTENT_TAG, "text", "image", "stroke", "mask"]);
+const PICTURE_TAGS: ReadonlySet<string> = new Set(["image", "mask"]);
+
+export const CONTENT_TAGS: ReadonlySet<string> = new Set(["text", "stroke", ...PICTURE_TAGS]);
+
+const WRITE_CONTENT_TAGS: ReadonlySet<string> = new Set([CONTENT_TAG, ...CONTENT_TAGS]);
 
 export interface SparkleElementNames {
   named: string[];
@@ -160,6 +165,22 @@ export const waitsForPicture = (node: ElementNode): boolean =>
   !("image" in node.props) &&
   [node, ...directChildElements(node.children)].some(({ tag, props, content }) => tag === "image" && !content && !("image" in props));
 
+export const isEmptyContent = (node: BodyNode): boolean =>
+  node.kind === "element" &&
+  CONTENT_TAGS.has(node.tag) &&
+  !node.content?.length &&
+  !node.params?.length &&
+  !node.children.length &&
+  Object.keys(node.props).length === 0;
+
+const writesContent = ({ tag, content }: ElementNode): boolean =>
+  PICTURE_TAGS.has(tag)
+    ? Boolean(content?.length)
+    : (content ?? []).some((part) => part.kind === "literal" && part.text !== "");
+
+const waitsForContent = (node: ElementNode): boolean =>
+  clearMarkOf(node) !== false || node.children.some(isEmptyContent);
+
 export interface ImageHolderEntry {
   words: string[];
   parent?: ImageHolderEntry;
@@ -169,6 +190,9 @@ export interface ImageHolderEntry {
   root: string;
   branch: boolean;
   inline?: "shows" | "none";
+  kind?: string;
+  written: boolean;
+  waits: boolean;
 }
 
 export const IMAGE_HOLDER_TREE: StyleSubjectTree<ImageHolderEntry> = {
@@ -230,6 +254,18 @@ const slotFills = (children: readonly BodyNode[] | undefined): Map<string, BodyN
   return fills;
 };
 
+const layoutPlace = (layout: string, branch: boolean, parent?: ImageHolderEntry): ImageHolderEntry => ({
+  words: [layout],
+  ...(parent ? { parent } : {}),
+  siblings: [],
+  index: 0,
+  holds: false,
+  root: `layouts:${layout}`,
+  branch,
+  written: false,
+  waits: false,
+});
+
 export const imageHoldersIn = (
   kind: "layouts" | "components",
   name: string,
@@ -238,15 +274,6 @@ export const imageHoldersIn = (
   layoutNamed: (name: string) => unknown,
 ): ImageHolderEntry[] => {
   const holders: ImageHolderEntry[] = [];
-  const layoutPlace = (layout: string, branch: boolean, parent?: ImageHolderEntry): ImageHolderEntry => ({
-    words: [layout],
-    ...(parent ? { parent } : {}),
-    siblings: [],
-    index: 0,
-    holds: false,
-    root: `layouts:${layout}`,
-    branch,
-  });
   const bodyOf = (node: ElementNode, seen: ReadonlySet<string>): BodyNode[] | undefined => {
     const component = seen.has(node.tag) ? undefined : ownEntry(components, node.tag);
     return component && typeof component === "object" ? componentBody(component as ComponentNode, node) : undefined;
@@ -288,6 +315,7 @@ export const imageHoldersIn = (
             continue;
           }
           const inline = inlineImage(node);
+          const kind = kindOf(node, at.layouts.at(-1));
           const entry: ImageHolderEntry = {
             words: elementWords(node as unknown as Record<string, unknown>),
             ...(parent ? { parent } : {}),
@@ -297,6 +325,9 @@ export const imageHoldersIn = (
             root,
             branch: inBranch,
             ...(inline ? { inline } : {}),
+            ...(kind ? { kind } : {}),
+            written: writesContent(node),
+            waits: waitsForContent(node),
           };
           holders.push(entry);
           siblings.push(entry);

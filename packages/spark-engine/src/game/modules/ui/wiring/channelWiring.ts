@@ -14,6 +14,7 @@ import { TargetVisibility } from "../channels/TargetVisibility";
 import { TemplatedMounts } from "../channels/TemplatedMounts";
 import { TextChannel } from "../channels/TextChannel";
 import { WriteTargets } from "../channels/WriteTargets";
+import { StandingElements } from "../compose/StandingElements";
 import { timedPicture } from "../utils/lineAnimations";
 import { textEffectsFor } from "../utils/textEffects";
 import type { UICollaborators, UIHost } from "./UICollaborators";
@@ -69,6 +70,15 @@ export const wireWords = (host: UIHost, ui: UICollaborators): void => {
 
 export const wireImage = (host: UIHost, ui: UICollaborators): void => {
   const { context } = host;
+  ui.standing = new StandingElements({
+    styles: () => context()?.style as Record<string, unknown> | undefined,
+    contentsOf: (element) => ui.timeline.contentsOf(element),
+    shown: (element) => ui.showing.drawn(element),
+    fades: (element) => ui.timeline.losesContent(element) || ui.timeline.fadesOut(element),
+    holdsContent: (element) => ui.showing.holdsContent(element),
+    created: (element) => ui.composer.newElements?.has(element) === true,
+    waits: (element) => ui.timeline.waitsToArrive(element),
+  });
   ui.image = new ImageChannel(
     {
       store: ui.stateStore,
@@ -79,6 +89,7 @@ export const wireImage = (host: UIHost, ui: UICollaborators): void => {
       morphs: ui.morphs,
       styleImages: ui.styleImages,
       timeline: ui.timeline,
+      standing: ui.standing,
       motions: ui.motions,
       composer: ui.composer,
     },
@@ -94,6 +105,7 @@ export const wireImage = (host: UIHost, ui: UICollaborators): void => {
       holdsRoom: (element) => ui.heldRooms.holds(element),
       keptHidden: (element) => ui.showing.keptHidden(element),
       noteHidden: (element, hidden) => ui.showing.noteHidden(element, hidden),
+      noteTaken: (elements) => ui.showing.noteTaken(elements),
       updateElementUncounted: (element, state) => ui.elements.updateElementUncounted(element, state),
       namesWriteElements: (target, elements) => ui.writeTargets.namesElements(target, elements),
       emitSettled: (request) => host.emitSettled(request),
