@@ -1,4 +1,4 @@
-text.source.sparkdown [0..199]
+text.source.sparkdown [0..230]
  ├─ meta.function.luau [0..34]
  │   ├─ keyword.control.define.luau [0..6]: "define"
  │   ├─ punctuation.whitespace.optional.sd [6..7]: " "
@@ -134,4 +134,28 @@ text.source.sparkdown [0..199]
  │   └─ markup.raw.punctuation.sd [193..194]: "."
  ├─ Newline [194..195]: "\n"
  ├─ keyword.control.end.luau [195..198]: "end"
- └─ Newline [198..199]: "\n"
+ ├─ Newline [198..199]: "\n"
+ ├─ Newline [199..200]: "\n"
+ ├─ meta.layout.luau [200..215]
+ │   ├─ keyword.control.layout.luau [200..206]: "layout"
+ │   ├─ punctuation.whitespace.optional.sd [206..207]: " "
+ │   └─ meta.embedded.block.luau [207..215]
+ │       ├─ entity.name.type.define.luau [207..213]: "banner"
+ │       ├─ punctuation.whitespace.sd [213..214]: " "
+ │       └─ punctuation.definition.template-expression.begin.sd [214..215]: "{"
+ ├─ Newline [215..216]: "\n"
+ ├─ meta.layout.luau [216..227]
+ │   └─ meta.embedded.block.luau [216..227]
+ │       ├─ punctuation.whitespace.sd [216..218]: "  "
+ │       ├─ keyword.other.component.builtin.name.sd [218..222]: "text"
+ │       ├─ punctuation.whitespace.required.sd [222..223]: " "
+ │       └─ string.quoted.double.sd [223..227]
+ │           ├─ punctuation.definition.string.begin.sd [223..224]: "\""
+ │           ├─ markup.raw.whitespace.sd [224..225]: "H"
+ │           ├─ markup.raw.whitespace.sd [225..226]: "i"
+ │           └─ punctuation.definition.string.end.sd [226..227]: "\""
+ ├─ Newline [227..228]: "\n"
+ ├─ meta.layout.luau [228..229]
+ │   └─ meta.embedded.block.luau [228..229]
+ │       └─ punctuation.definition.template-expression.end.sd [228..229]: "}"
+ └─ Newline [229..230]: "\n"

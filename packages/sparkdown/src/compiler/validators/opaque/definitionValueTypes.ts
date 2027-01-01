@@ -105,6 +105,12 @@ function fitsWords(expr: AstExpr, type: string): boolean {
   return words.includes(SCALAR_NAMES[value ?? ""] ?? "") || (text !== undefined && words.some((word) => /^["']/.test(word) && word.slice(1, -1) === text));
 }
 
+const PROPERTY_NAMES = /\w+\s*(?=:)/g;
+
+const TYPES_WITHOUT_WORDS: ReadonlySet<string> = new Set([...SCALARS, "nil", "any", "unknown"]);
+
+const mayTakeWords = (type: string): boolean => /["']/.test(type) || (type.replace(PROPERTY_NAMES, "").match(/\w+/g) ?? []).some((name) => !TYPES_WITHOUT_WORDS.has(name));
+
 function typesOf({ written, inner }: ExpectedType): readonly string[] {
   if (inner.length === 0) return written.split(NEXT_TYPE);
   return inner.length === 1 && written.startsWith("l") ? written.slice(1).split("") : [];
@@ -236,6 +242,11 @@ function globalAt(expr: AstExpr): string | undefined {
   if (expr instanceof AstExprIndexName) return globalAt(expr.expr);
   if (expr instanceof AstExprSparkdownPicture) return globalAt(expr.base);
   return expr instanceof AstExprGlobal ? expr.name : undefined;
+}
+
+function tableGlobalAt(expr: AstExpr): string | undefined {
+  if (expr instanceof AstExprGroup || expr instanceof AstExprIndexName) return tableGlobalAt(expr.expr);
+  return expr instanceof AstExprIndexExpr && expr.index instanceof AstExprConstantString ? tableGlobalAt(expr.expr) : globalAt(expr);
 }
 
 export function globalsSetIn({ body }: AstStatBlock): Set<string> {
@@ -517,7 +528,14 @@ class DefinitionValues {
     if (known) this.keepFromMark(value);
     const elsewhere = known ? undefined : this.typeOfValue(value.expr, path, written);
     const given = known ?? (elsewhere && valueOfType(location, typeNamed(elsewhere)));
-    if (given) for (const place of places) this.add(given, new AstTypeTypeof(HIDDEN, place));
+    if (!given) return this.typedTable(value.expr, path);
+    for (const place of places) this.add(given, new AstTypeTypeof(HIDDEN, place));
+  }
+
+  private typedTable(expr: AstExpr, path: readonly string[]): void {
+    const table = this.expected(path) ? undefined : this.tableElsewhere(expr, path);
+    const expected = table && this.document.definitions.expectedType(this.target.type, this.target.name, path, this.zeros);
+    if (expected) for (const place of this.withMapEntries(expected, path)) this.add(table, this.typeGiven(expr, place, path));
   }
 
   private value(expr: AstExpr, expected: ExpectedType, path: readonly string[]): void {
@@ -541,7 +559,7 @@ class DefinitionValues {
 
   private valueFits(expr: AstExpr, expected: ExpectedType, path: readonly string[], clears: boolean): void {
     const written = this.textAt(expr.location);
-    const given = this.withKnownValues(expr);
+    const given = this.withKnownValues(expr, path);
     const isLiteral = literalType(given) !== undefined;
     const elsewhere = this.typeOfValue(expr, path, written);
     const mayBeText = elsewhere ? elsewhere === SCALAR_NAMES["t"] : !isLiteral && (this.assigned(path, written)?.storyText ?? true);
@@ -574,8 +592,8 @@ class DefinitionValues {
     return types.length > 0 ? valueOfTypes(expr.location, types) : undefined;
   }
 
-  private withKnownValues(expr: AstExpr): AstExpr {
-    return branchesOf(expr).length > 0 ? withBranches(expr, (branch) => this.withKnownValues(branch)) : (this.knownValue(expr) ?? expr);
+  private withKnownValues(expr: AstExpr, path: readonly string[]): AstExpr {
+    return branchesOf(expr).length > 0 ? withBranches(expr, (branch) => this.withKnownValues(branch, path)) : (this.knownValue(expr) ?? this.tableElsewhere(expr, path) ?? expr);
   }
 
   private knownValue(expr: AstExpr): AstExpr | undefined {
@@ -584,6 +602,23 @@ class DefinitionValues {
     if (!types || types.every((type) => type instanceof AstTypeOptional)) return undefined;
     const value = valueOfTypes(expr.location, types);
     return this.reading.readsNumbers && holdsNumber(value) ? undefined : value;
+  }
+
+  private takesWords(path: readonly string[]): boolean {
+    const { type, name } = this.target;
+    const { expectedType, view } = this.document.definitions;
+    const written = expectedType(type, name, path, this.zeros)?.written;
+    const annotation = written === undefined ? undefined : writtenType(written);
+    if (annotation !== undefined) return mayTakeWords(annotation);
+    return written === "" && [ITEM, ...knownDefinitionProperties(view, type, name, path, true).properties.map(({ key }) => key)].some((key) => this.takesWords([...path, key]));
+  }
+
+  private tableElsewhere(expr: AstExpr, path: readonly string[]): AstExpr | undefined {
+    const global = tableGlobalAt(expr);
+    const { held, isType } = this.document.definitions;
+    if (global === undefined || isType(global)) return undefined;
+    const type = held.tableElsewhere(this.around.statement, this.document.uri, expr, this.takesWords(path));
+    return type && valueOfType(expr.location, type);
   }
 
   private startingTypes(expr: AstExpr): readonly AstType[] | undefined {

@@ -28,7 +28,7 @@ const PICTURES: PictureFile[] = [
   { name: "toby", data: drawing(`<rect width="100" height="100" fill="#3050a0"/>`) },
 ];
 
-const TALL = `(@speaker(toby)) { height = "300px" }`;
+const TALL = `(@speaker(toby)) { (>> frame) { height = "300px" } }`;
 
 const STORY = (sizes: string, iterations: string) => `define character.iris {
   name = "IRIS"
@@ -69,15 +69,14 @@ define animation.slide {
   timing { duration = 0.3, easing = "linear", fill = "both"${iterations} }
 }
 
-define style.actor {
-  position = "absolute"
-  top = 0
-  left = 0
-  width = "100px"
-  height = "100px"
-}
-
 override style.stage {
+  (>> actor) {
+    position = "absolute"
+    top = 0
+    left = 0
+    width = "100px"
+    height = "100px"
+  }
   (>> portrait) {
     position = "absolute"
     inset = 0
@@ -94,24 +93,22 @@ override style.textbox {
   display = "flex"
   flex_direction = "column"
   justify_content = "flex-end"
-}
-
-define style.frame {
-  position = "relative"
-  width = "300px"
-  height = "100px"
-  transition = "layout 0.3s linear"
+  (>> frame) {
+    position = "relative"
+    width = "300px"
+    height = "100px"
+    transition = "layout 0.3s linear"
+  }
+  (>> marker) {
+    position = "absolute"
+    right = 0
+    top = 0
+    width = "20px"
+    height = "20px"
+    background_color = "red"
+  }
+  (@speaker(toby)) { (>> marker) { animation = "slide" } }
   ${sizes}
-}
-
-define style.marker {
-  position = "absolute"
-  right = 0
-  top = 0
-  width = "20px"
-  height = "20px"
-  background_color = "red"
-  (@speaker(toby)) { animation = "slide" }
 }
 
 define style.box {

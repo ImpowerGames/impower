@@ -38,6 +38,7 @@ import { type ExpectedType, UNWRITABLE } from "../tables/definitionProperties";
 import { literalType } from "./definitionAnnotationTypes";
 import { runsFromOne, withoutBrackets } from "./definitionLists";
 import { type DefinedTarget, definitionReading } from "./definitionReadings";
+import { type Aliases, type FieldPath, startingTable, writtenFieldsIn } from "./startingTables";
 import type { FieldDocument } from "./storeFields";
 
 const HELD = "\u0001held";
@@ -63,6 +64,7 @@ export interface HeldFields {
   isReplaced(statement: StatementPlace | undefined, target: DefinedTarget, path: Path): boolean;
   startsEmpty(statement: StatementPlace | undefined, value: AstExpr): boolean;
   startingTypes(statement: StatementPlace | undefined, uri: string, value: AstExpr): readonly AstType[] | undefined;
+  tableElsewhere(statement: StatementPlace | undefined, uri: string, value: AstExpr, keepsWords: boolean): AstType | undefined;
   linesOf(type: string, name: string): readonly string[];
   holdsValue(type: string, name: string, path: Path): boolean;
 }
@@ -74,6 +76,7 @@ export const NOTHING_HELD: HeldFields = {
   isReplaced: () => false,
   startsEmpty: () => false,
   startingTypes: () => undefined,
+  tableElsewhere: () => undefined,
   linesOf: () => [],
   holdsValue: () => false,
 };
@@ -109,8 +112,6 @@ const plainType = (name: string, location: Location): AstTypeReference => new As
 const PLAIN_TYPES: ReadonlySet<string> = new Set(["number", "string", "boolean"]);
 
 const isPlain = (annotation: AstType | undefined): boolean => annotation === undefined || (annotation instanceof AstTypeReference && PLAIN_TYPES.has(annotation.name));
-
-type Aliases = ReadonlyMap<string, AstType>;
 
 function partsOf(type: AstType, aliases: Aliases, through: ReadonlySet<string> = new Set()): readonly AstType[] | undefined {
   if (type instanceof AstTypeGroup) return partsOf(type.type, aliases, through);
@@ -238,11 +239,16 @@ class ProgramHeldFields implements HeldFields {
     const place = isAsserted(value) ? undefined : withoutBrackets(value);
     const start = statement && place instanceof AstExprGlobal ? this.startOf(place.name) : undefined;
     const table = start?.value && withoutBrackets(start.value);
-    return start?.uri === statement?.uri && !start?.isAnnotated && table instanceof AstExprTable && table.items.length === 0;
+    return start?.isAnnotated === false && table instanceof AstExprTable && table.items.length === 0;
   }
 
   startingTypes(statement: StatementPlace | undefined, uri: string, value: AstExpr): readonly AstType[] | undefined {
     return this.typesOf({ value, uri, through: new Set() }, statement === undefined);
+  }
+
+  tableElsewhere(statement: StatementPlace | undefined, uri: string, value: AstExpr, keepsWords: boolean): AstType | undefined {
+    const sources = { startOf: (name: string) => this.startOf(name), aliasesIn: (uri: string) => this.aliasesIn(uri), writtenFields: (uri: string, name: string) => this.writtenFields(uri, name), isDefinition: (type: string, name: string) => this.view.entry(type, name) !== undefined };
+    return startingTable(sources, value, uri, { onlyAnnotated: statement === undefined, keepsWords });
   }
 
   private typesOf(from: Start, isLater: boolean): readonly AstType[] | undefined {
@@ -265,7 +271,7 @@ class ProgramHeldFields implements HeldFields {
   private startOfValue(from: Start, isLater: boolean): Start | undefined {
     const { value, through } = from;
     if (value instanceof AstExprGroup) return this.startOfValue({ ...from, value: value.expr }, isLater);
-    const name = value instanceof AstExprGlobal ? value.name : value instanceof AstExprLocal && through.size > 0 ? value.local.name : undefined;
+    const name = value instanceof AstExprGlobal ? value.name : value instanceof AstExprLocal && value.local.isConst && through.size > 0 ? value.local.name : undefined;
     if (name !== undefined) {
       const start = through.has(name) ? undefined : this.startOf(name);
       if (!start?.value) return undefined;
@@ -280,9 +286,18 @@ class ProgramHeldFields implements HeldFields {
     return held && this.startOfValue({ ...holder, value: held.value }, isLater);
   }
 
+  private document(uri: string): FieldDocument | undefined {
+    return this.documents.find((document) => document.uri === uri);
+  }
+
   private aliasesIn(uri: string): Aliases {
-    const document = this.documents.find((document) => document.uri === uri);
+    const document = this.document(uri);
     return document ? aliasesOf(document) : new Map();
+  }
+
+  private writtenFields(uri: string, name: string): readonly FieldPath[] {
+    const document = this.document(uri);
+    return (document && writtenFieldsOf(document).get(name)) ?? [];
   }
 
   linesOf(type: string, name: string): readonly string[] {
@@ -430,6 +445,14 @@ function aliasesOf({ uri, tree, text, cache }: FieldDocument): Aliases {
   const { body } = readDocumentUnits(tree, text, isLuauFile(uri), cache).prelude.root;
   found = new Map(body.flatMap((stat): [string, AstType][] => (stat instanceof AstStatTypeAlias && stat.generics.length === 0 ? [[stat.name, stat.type]] : [])));
   aliasesRead.set(tree, found);
+  return found;
+}
+
+const writtenFieldsRead = new WeakMap<FieldDocument["tree"], ReturnType<typeof writtenFieldsIn>>();
+
+function writtenFieldsOf({ uri, tree, text, cache }: FieldDocument): ReturnType<typeof writtenFieldsIn> {
+  let found = writtenFieldsRead.get(tree);
+  if (!found) writtenFieldsRead.set(tree, (found = writtenFieldsIn(readDocumentUnits(tree, text, isLuauFile(uri), cache).prelude.root)));
   return found;
 }
 

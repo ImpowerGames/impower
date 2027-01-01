@@ -52,8 +52,10 @@ function fixture() {
   }
 }
 
-define style.panel {
-  (&.wide) { width = "100%" }
+define style.hud {
+  (>> panel) {
+    (&.wide) { width = "100%" }
+  }
 }
 `);
   return lines.join("\n");

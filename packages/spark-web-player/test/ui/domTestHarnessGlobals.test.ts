@@ -57,6 +57,24 @@ describe("domTestHarness globalThis cleanup", () => {
     expect(globalThis.document === originalDocument).toBe(true);
   });
 
+  test("the page's manager is disposed once, while the page's globals are still there", async () => {
+    const h = createDOMHarness(`replace layout main {
+  text "hi"
+}
+`);
+    await h.ready;
+    const pages: unknown[] = [];
+    const disposed = h.ui.onDispose.bind(h.ui);
+    h.ui.onDispose = () => {
+      pages.push(globalThis.document);
+      disposed();
+    };
+    h.dispose();
+    h.dispose();
+    expect(pages.map((page) => page === h.overlay.ownerDocument)).toEqual([true]);
+    expect(globalThis.document === originalDocument).toBe(true);
+  });
+
   test("nested and out-of-order restore calls preserve the active frame and restore the baseline", () => {
     const first = installJSDOM();
     const second = installJSDOM();

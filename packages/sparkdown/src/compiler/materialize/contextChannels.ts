@@ -8,6 +8,10 @@ import {
   type VariableLiterals,
 } from "../syntax/contextEntries";
 import { getImageThing } from "../syntax/imageResolution";
+import { withoutGivenLists, withoutGivenTables } from "../context/contextAmendments";
+import { shownStyles } from "../context/shownStyles";
+import { parentNameOf } from "../context/styleOrigins";
+import { without } from "../context/styleFields";
 import { ASSET_TYPES } from "../syntax/styleConstants";
 import {
   collectInlineImages,
@@ -66,13 +70,25 @@ function resolveStyleVariables(
     const value = variableLiterals.get(variable);
     return value === null ? true : value;
   };
-  const found: [string, Record<string, unknown>][] = [];
-  for (const [name, fields] of styleVariables) {
-    if (!Object.hasOwn(styles, name)) continue;
-    const resolved = resolveVariableFields(fields, valueOrRuntimePicture);
-    if (resolved) found.push([name, resolved]);
-  }
-  return found;
+  const found = new Map<string, Record<string, unknown> | null>();
+  const resolvedFor = (name: string): Record<string, unknown> | null => {
+    if (found.has(name)) return found.get(name)!;
+    found.set(name, null);
+    const fields = styleVariables.get(name);
+    const own = fields ? resolveVariableFields(fields, valueOrRuntimePicture) : null;
+    const parent = Object.hasOwn(styles, name) ? parentNameOf(styles[name]) : undefined;
+    const above = parent !== undefined && Object.hasOwn(styles, parent) ? styles[parent] : {};
+    const lists = without(above, withoutGivenLists(above, parent === undefined ? undefined : styleVariables.get(parent)));
+    const inherited = withResolvedFields(lists, (parent === undefined ? null : resolvedFor(parent)) ?? {});
+    const kept = without(withoutGivenTables(inherited, fields), styles[name]);
+    const resolved = Object.keys(kept).length > 0 ? withResolvedFields(kept, own ?? {}) : own;
+    found.set(name, resolved);
+    return resolved;
+  };
+  return Object.keys(styles).flatMap((name): [string, Record<string, unknown>][] => {
+    const resolved = resolvedFor(name);
+    return resolved ? [[name, resolved]] : [];
+  });
 }
 
 function sparkleKeyCount(program: SparkProgram): number {
@@ -163,12 +179,14 @@ export class ContextChannelCache {
     const deriveChannel = (
       type: string,
       derive: (structs: { [name: string]: any }) => { [name: string]: any },
-    ) => this.updateEngineChannel(program, channels, type, derive, commit, work);
+      source: { [name: string]: any } | undefined = program.context?.[type],
+    ) => this.updateEngineChannel(source, channels, type, derive, commit, work);
     const layouts = deriveChannel("layout", structuredClone);
     if (layouts) program.layouts = layouts;
     const components = deriveChannel("component", structuredClone);
     if (components) program.components = components;
-    const styles = deriveChannel("style", structuredClone);
+    const shown = program.context?.["style"] && shownStyles(program.context["style"], program);
+    const styles = deriveChannel("style", structuredClone, shown);
     if (styles) program.styles = styles;
     for (const type of ASSET_TYPES) {
       const assets = deriveChannel(type, cloneSharingVocabularies);
@@ -181,14 +199,13 @@ export class ContextChannelCache {
   }
 
   protected updateEngineChannel(
-    program: SparkProgram,
+    source: { [name: string]: any } | undefined,
     channels: Map<string, { source: object; value: { [name: string]: any } }>,
     type: string,
     derive: (structs: { [name: string]: any }) => { [name: string]: any },
     commit: boolean,
     work: ReturnType<PassWorkCounter["pass"]>,
   ): { [name: string]: any } | undefined {
-    const source = program.context?.[type];
     if (!source) {
       return undefined;
     }
@@ -282,10 +299,11 @@ export class ContextChannelCache {
   ): void {
     const work = passWork.pass("populateStyleImages", "keys");
     const sparkleKeys = sparkleKeyCount(program);
-    const styles = program.context?.["style"];
+    const written = program.context?.["style"];
+    const styles = written && shownStyles(written, program);
     const keys = Object.keys(styles ?? {}).length + sparkleKeys;
     const resolved = resolveStyleVariables(
-      styles,
+      written,
       variableLiterals,
       styleVariables,
     );

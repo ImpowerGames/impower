@@ -158,7 +158,7 @@ describe("a define property whose key Luau cannot assign to reports every Luau e
     `${header} {\n  ${open} {\n    ${key} = {\n      opacity = print(1 2)\n    }\n  }\n}\nscene start\nend\n`;
 
   for (const [header, open, key, name] of [
-    ["define style.s", "inner", "(@hover)", "yyyyyyyy"],
+    ["define style.box", "inner", "(@hover)", "yyyyyyyy"],
     ["define animation.f", "keyframes", "(from)", "from"],
     ["define character.h", "inner", "(stats)", "yyyyyyy"],
   ] as const) {
@@ -185,10 +185,10 @@ describe("a define property whose key Luau cannot assign to reports every Luau e
   });
 
   test("a parenthesised key that holds an assignment keeps the property's own value", () => {
-    const styled = (value: string) => `define style.s {\n  (@click={ x = 1 }) = ${value}\n}\nscene start\nend\n`;
+    const styled = (value: string) => `define style.box {\n  (@click={ x = 1 }) = ${value}\n}\nscene start\nend\n`;
     expect(errors(styled("{ opacity = 1 + }"))).toEqual(["1:39-1:40 Expected identifier when parsing expression, got '}'"]);
     const { program } = newCompiler(styled("{ opacity = 1 }")).compile({ textDocument: { uri: URI } } as never);
-    expect(program.context?.["style"]?.["s"]).toMatchObject({ "@click={ x = 1 }": { opacity: "1" } });
+    expect(program.context?.["style"]?.["box"]).toMatchObject({ "@click={ x = 1 }": { opacity: "1" } });
   });
 
   test("a computed key that holds an assignment leaves the property's own value read", () => {
@@ -206,7 +206,7 @@ describe("a define property whose key Luau cannot assign to reports every Luau e
 
   test("a hyphen in a config table's key is one error on the key, beside the table's other errors", () => {
     const name = `1:15-1:18 ${coded("hyphenated-name")}`;
-    const styled = (body: string) => define(body).replace("define X", "define style.s");
+    const styled = (body: string) => define(body).replace("define X", "define style.box");
     for (const key of ["(@hover)", "yyyyyyyy"]) {
       expect(errors(styled(`  ${key} = { a-b = 1 }\n`)), key).toEqual([name]);
       expect(errors(styled(`  ${key} = { a-b = 1 + }\n`)), key).toEqual([
@@ -259,12 +259,12 @@ describe("a define property whose value leaves a `(` open reports it at the toke
   }
 
   for (const [text, expected] of [
-    ["define style.s {\n  opacity = (\n}\n", "2:0-2:1 Expected identifier when parsing expression, got '}'"],
-    ["define style.s {\n  opacity = (1\n}\n", "2:0-2:1 Expected ')' (to close '(' at line 2), got '}'"],
-    ["define style.s {\n  hover {\n    opacity = (\n  }\n}\n", "3:2-3:3 Expected identifier when parsing expression, got '}'"],
-    ["define style.s {\n  hover {\n    opacity = (1\n  }\n  color = 2\n}\n", "3:2-3:3 Expected ')' (to close '(' at line 3), got '}'"],
-    ["define style.s { opacity = (1 }\n", "0:30-0:31 Expected ')' (to close '(' at column 28), got '}'"],
-    ["define style.s { hover { opacity = (1 } }\n", "0:38-0:39 Expected ')' (to close '(' at column 36), got '}'"],
+    ["define style.box {\n  opacity = (\n}\n", "2:0-2:1 Expected identifier when parsing expression, got '}'"],
+    ["define style.box {\n  opacity = (1\n}\n", "2:0-2:1 Expected ')' (to close '(' at line 2), got '}'"],
+    ["define style.box {\n  hover {\n    opacity = (\n  }\n}\n", "3:2-3:3 Expected identifier when parsing expression, got '}'"],
+    ["define style.box {\n  hover {\n    opacity = (1\n  }\n  color = 2\n}\n", "3:2-3:3 Expected ')' (to close '(' at line 3), got '}'"],
+    ["define style.box { opacity = (1 }\n", "0:32-0:33 Expected ')' (to close '(' at column 30), got '}'"],
+    ["define style.box { hover { opacity = (1 } }\n", "0:40-0:41 Expected ')' (to close '(' at column 38), got '}'"],
   ] as const) {
     test(JSON.stringify(text), () => {
       expect(errors(`${text}scene start\nend\n`)).toEqual([expected]);
