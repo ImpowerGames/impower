@@ -21,7 +21,7 @@ import {
   recordChoiceBody,
   type BodyShape,
 } from "../memo/statementShape";
-import { wrapInWeave } from "../weave/blockWrappers";
+import { unwrapBlockContent, wrapInWeave } from "../weave/blockWrappers";
 import { statementSource } from "../weave/debugMetadata";
 import {
   chooseOptions,
@@ -103,19 +103,7 @@ function lowerChooseChildStatement(
       markCaption(state.weaveContent);
       state.sawChoice = true;
     }
-    for (const obj of block?.content ?? []) {
-      if (!(obj instanceof Weave)) {
-        items.push(obj);
-        continue;
-      }
-      const wrapperMetadata = state.currentBody ? obj.ownDebugMetadata : null;
-      for (const inner of obj.content as ParsedObject[]) {
-        if (wrapperMetadata && !inner.ownDebugMetadata) {
-          inner.debugMetadata = wrapperMetadata;
-        }
-        items.push(inner);
-      }
-    }
+    items.push(...unwrapBlockContent(block));
     if (!state.currentChoice) {
       inlineChoiceBranches(
         ctx,

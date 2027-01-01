@@ -57,10 +57,12 @@ export interface AsyncProgramLocator {
   ): Promise<LineBeat | undefined>;
 }
 
+export type ScriptLoopKind = "conditional" | "forIn" | "repeat";
+
 export interface ScriptLoop {
   header: number;
   end: number;
-  repeat: boolean;
+  kind: ScriptLoopKind;
 }
 
 export interface ScriptBody {
