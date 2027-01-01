@@ -3,7 +3,7 @@ import { SparkdownCompiler } from "../../src/compiler/SparkdownCompiler";
 import { layoutStreams, chooseTemplate } from "../../src/compiler/syntax/layoutStreams";
 import { holdsElement, holdsLine, variantLayoutKinds, variantLayouts, type LineLabels } from "../../src/compiler/syntax/variantLayouts";
 import type { SparkProgram } from "../../src/compiler/types/programTypes";
-import { guideExamples } from "./guideExamples";
+import { guideExamples, withChapterLayouts } from "./guideExamples";
 
 const URI = "file:///main.sd";
 
@@ -123,9 +123,11 @@ ${START}`);
 });
 
 describe("the guide's examples of content (I-3604)", () => {
-  const examples = ["Layouts.md", "Streams.md", "Variants.md"].flatMap((chapter) =>
-    guideExamples(chapter).filter(({ code }) => /^\s*content\b/m.test(code)),
-  );
+  const examples = ["Layouts.md", "Streams.md", "Variants.md"].flatMap((chapter) => {
+    const all = guideExamples(chapter);
+    const codes = all.map(({ code }) => code);
+    return all.filter(({ code }) => /^\s*content\b/m.test(code)).map((example) => ({ ...example, code: withChapterLayouts(example.code, codes) }));
+  });
 
   test("are read", () => {
     expect(examples.length).toBeGreaterThanOrEqual(5);

@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { ProgramStory } from "../../src/ts-vm/ProgramStory";
 import { compileScript, describeRoot, errorsOf, programSession, storyBeats } from "./programHarness";
+import { coded, reported } from "../reportText";
 
 const script = (write: string) =>
   [
@@ -90,7 +91,7 @@ describe("an edit of what a constant's library name means", () => {
     }
   };
   const LIBRARY = [`Got ${-Math.PI} ${Math.PI}.`];
-  const STORE_READ = ["A const must be initialized to a constant expression; `math.pi` is not a const."];
+  const STORE_READ = [coded("const-from-other-value", { name: "math.pi" })];
 
   it("follows a constant that takes the name, and one that gives it back", () => {
     edited("const other = { pi = 3 }", [
@@ -115,8 +116,8 @@ describe("an edit of what a constant's library name means", () => {
         "store s = 1\nconst math = { pi = s }",
         [`Got nil ${Math.PI}.`],
         [
-          "A const must be initialized to a constant expression; `s` is not a const.",
-          "A const must be initialized to a constant expression; `math` is not a valid const.",
+          coded("const-from-other-value", { name: "s" }),
+          coded("const-from-invalid-const", { name: "math" }),
         ],
       ],
       ["const math = { pi = 3 }", ["Got -3 3."], []],
@@ -126,7 +127,7 @@ describe("an edit of what a constant's library name means", () => {
   it("follows the name in a constant that calls the library's function", () => {
     const lines = (top: string) =>
       `${top}\nconst whole = math.floor(1.5)\nscene start\n  Got {whole}.\nend\n`;
-    const NOT_CONST = "A const must be initialized to a constant expression; `math.floor` is not a const.";
+    const NOT_CONST = coded("const-from-other-value", { name: "math.floor" });
     let previous = "const other = 1";
     const s = programSession(lines(previous));
     expect(shown(s)).toEqual(["Got 1."]);
@@ -138,8 +139,8 @@ describe("an edit of what a constant's library name means", () => {
         "const math = { floor = missing }",
         "Got nil.",
         [
-          "A const must be initialized to a constant expression; `missing` is not a const.",
-          "A const must be initialized to a constant expression; `math` is not a valid const.",
+          coded("const-from-other-value", { name: "missing" }),
+          coded("const-from-invalid-const", { name: "math" }),
         ],
       ],
       ["const other = 1", "Got 1.", []],
@@ -161,7 +162,7 @@ describe("an edit of what a constant's library name means", () => {
     sameAsCold(s);
     expect(errorsOf(s.program).map(([, message]) => message)).toEqual([
       ...STORE_READ,
-      "A const must be initialized to a constant expression; `half` is not a valid const.",
+      coded("const-from-invalid-const", { name: "half" }),
     ]);
     s.edit("function math", "function other");
     sameAsCold(s);
@@ -174,7 +175,7 @@ describe("an edit of what a constant's library name means", () => {
     (constants) => {
       const { program } = compileScript(`${constants}\nscene start\n  Got {a}.\nend\n`);
       expect(errorsOf(program).map(([, message]) => message)).toContainEqual(
-        expect.stringContaining("Circular constant definition"),
+        reported("circular-const"),
       );
     },
   );

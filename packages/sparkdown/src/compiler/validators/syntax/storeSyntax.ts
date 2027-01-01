@@ -12,9 +12,9 @@ import textEffectDiagnostics from "../../lower/validation/validateTextEffectBody
 import { storyDeclarationErrors } from "../../typecheck/bridge/storeReading";
 import { REPEATS_LUAU_CODES } from "../../diagnostics/loweringCodes";
 import { DUPLICATE_NAME_CODE, LOWERING_CODE, SYNTAX_ERROR_CODE, VALIDATION_CODE } from "../../types/diagnosticTypes";
-import { DiagnosticSeverity } from "../../types/diagnosticTypes";
 import { VARIABLE_DEFINITION_NAMES } from "../../syntax/declarations";
 import literalDiagnostics from "../../syntax/literals.diagnostics.ts";
+import luauSyntaxDiagnostics from "../../syntax/luauSyntax.diagnostics.ts";
 import parentDiagnostics from "../../syntax/parentClause.diagnostics.ts";
 import { UNCLOSED_BLOCK_CODES } from "../../syntax/storyBlocks";
 import fieldDiagnostics from "../../syntax/unassignedFields.diagnostics.ts";
@@ -42,6 +42,7 @@ const REPORTS_THE_SAME: readonly string[] = [
     fieldDiagnostics,
     layoutDiagnostics,
     literalDiagnostics,
+    luauSyntaxDiagnostics,
     parentDiagnostics,
     propertyDiagnostics,
     repeatedFieldDiagnostics,
@@ -67,9 +68,7 @@ export const STORE_SYNTAX: LocalSyntaxRule = {
     return errors.map((error) => ({
       kind: "diagnostic",
       ...at(error),
-      code: SYNTAX_ERROR_CODE,
-      severity: DiagnosticSeverity.Error,
-      message: error.message,
+      report: error.report,
       suppressedBy: error.ofString ? [] : REPORTS_THE_SAME,
       suppressedAt: { within: at(read), spans: error.about.map(at), sameWords: error.sameFault.map(at) },
     }));

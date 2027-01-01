@@ -219,9 +219,11 @@ layout hud {
   }
 }
 
-define style.frame {
+define style.hud {
   (@showing(action)) {
-    background_color = "neutral95"
+    (>> frame) {
+      background_color = "neutral95"
+    }
   }
 }
 
@@ -255,7 +257,7 @@ describe("a style under @showing(action) applies in another layout (#2734)", () 
     await showBeat(h);
     const frame = h.overlay.querySelector(".hud .frame");
     expect(frame).not.toBeNull();
-    expect(stylesheet(h)).toContain(`${ACTION} {`);
+    expect(stylesheet(h)).toContain(`${underMarks(ACTION_MARK, "& .frame")} {`);
     expect(h.overlay.hasAttribute("data-showing")).toBe(false);
     expect(h.overlay.querySelector(FRAME_UNDER_ACTION)).toBeNull();
 
@@ -289,8 +291,8 @@ layout hud {
   }
 }
 
-define style.frame {
-  (@showing(ribbon)) { opacity = 0.5 }
+define style.hud {
+  (@showing(ribbon)) { (>> frame) { opacity = 0.5 } }
 }
 
 ${styles}
@@ -312,7 +314,7 @@ layout menu@pause {
   }
 }
 
-define style.frame {
+define style.span {
   (@showing(menu@pause)) { opacity = 1 }
   (@showing(ribbon@night)) { opacity = 1 }
 }
@@ -336,7 +338,7 @@ end
 
 describe("styling an element does not change whether it is showing (#2734)", () => {
   test.each([
-    ["a style block", "", "define style.ribbon { display = \"none\" }"],
+    ["a style block", "", "define style.cover { (>> ribbon) { display = \"none\" } }"],
     ["an inline prop", "#display=none", ""],
   ])("a ribbon hidden by %s stays marked", async (_way, inline, styles) => {
     const h = createDOMHarness(STYLED(inline, styles), 0, { reactive: true, autoOpenAll: false });
@@ -381,7 +383,7 @@ layout banner {
   text "Arriving"
 }
 
-define style.frame {
+define style.span {
   (@showing(action)) { opacity = 1 }
   (@showing(dialogue)) { opacity = 1 }
   (@showing(notice)) { opacity = 1 }

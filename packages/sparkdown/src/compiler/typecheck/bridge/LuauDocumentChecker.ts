@@ -1,8 +1,8 @@
 import type { Tree } from "@lezer/common";
 import type { StoryStatements } from "../../../analysis-backend/contract";
-import type { AstStat, AstStatBlock } from "../luau/Ast";
+import type { AstStatBlock } from "../luau/Ast";
 import type { Location, Position } from "../luau/Location";
-import type { PlainText, Reported } from "../../types/diagnosticTypes";
+import type { Reported } from "../../types/diagnosticTypes";
 import { TYPECHECK_MODE_NAMES, type TypecheckModeName } from "../../types/typecheckModes";
 import { isLuauFile, runWrapperName } from "../../syntax/parser";
 import { Mode, type HotComment } from "../luau/Module";
@@ -42,10 +42,10 @@ export interface LuauUnit {
   markRanges: Location[];
   reportedIn?: readonly Location[];
   unreadTypes?: readonly Location[];
-  messages?: ReadonlyMap<string, Reported | PlainText>;
+  messages?: ReadonlyMap<string, Reported>;
   functionBodies?: readonly Location[];
   tablesGiven?: readonly TableGiven[];
-  failureSubject?: string;
+  isGivenToNew?: true;
   withArms?: LuauUnit;
   story?: UnitStory;
   forLists?: boolean;
@@ -62,7 +62,7 @@ export interface UnitStory {
 
 export interface DefinitionReads {
   units: readonly LuauUnit[];
-  story: ReadonlyMap<AstStat, UnitStory>;
+  story: ReadonlyMap<AstStatBlock, UnitStory>;
 }
 
 export const STORY_LINES = 1 << 24;
@@ -149,6 +149,8 @@ export function sparkdownUnits(tree: Tree, documentText: string, cache?: LuauDoc
   return units;
 }
 
+const runUnits = new WeakMap<Tree, LuauUnit>();
+
 export function runFileUnit(
   uri: string,
   documentText: string,
@@ -156,8 +158,12 @@ export function runFileUnit(
   cache?: LuauDocumentCache,
 ): LuauUnit | undefined {
   if (runWrapperName(uri) === undefined) return undefined;
+  const known = runUnits.get(tree);
+  if (known) return known;
   const read = readLuauRunFile(tree, documentText, { unitLines: true }, cache);
-  return read && checkedUnit(read);
+  const unit = read && checkedUnit(read);
+  if (unit) runUnits.set(tree, unit);
+  return unit;
 }
 
 export function luauFileUnit(documentText: string, tree: Tree, cache?: LuauDocumentCache): LuauUnit {

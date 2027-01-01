@@ -61,6 +61,15 @@ impl Marked {
     }
 }
 
+/// The local that a write of `written` declares, as `Story::declared` gives it: the name without its number, and the number.
+pub(crate) fn declaration(written: &[u8]) -> (&[u8], u32) {
+    let placed = parse(written);
+    match placed.mark {
+        Mark::Deepest(number) if placed.members.is_empty() => (placed.first, number),
+        Mark::Deepest(_) | Mark::Unmarked | Mark::Global | Mark::Listed(_) => (written, 0),
+    }
+}
+
 /// Takes `name` apart. Text after a `~` that is no mark the format defines leaves the name as it is written, with no mark.
 pub(crate) fn parse(name: &[u8]) -> Placed<'_> {
     let dot = name.iter().position(|byte| *byte == b'.');

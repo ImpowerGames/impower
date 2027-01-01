@@ -41,18 +41,18 @@ const KINDS = ["style", "animation", "theme", "framing", "texteffect"];
 
 describe("a define whose `as` parent is its own name", () => {
   test.each(KINDS)("a %s refuses an undeclared parent", (kind) => {
-    expect(errorsOf(`define ${kind}.chip as nothing { }\n`)).toEqual([undeclared(kind, "nothing")]);
+    expect(errorsOf(`define ${kind}.span as nothing { }\n`)).toEqual([undeclared(kind, "nothing")]);
   });
 
   test.each(KINDS)("a %s is not a parent of itself", (kind) => {
-    expect(errorsOf(`define ${kind}.chip as chip { }\n`)).toEqual([ownParent(kind, "chip")]);
+    expect(errorsOf(`define ${kind}.span as span { }\n`)).toEqual([ownParent(kind, "span")]);
   });
 
   test("a style is not its own parent when an earlier style has its name", () => {
-    const text = `define style.gadget { }\n\ndefine style.gadget as gadget { }\n`;
+    const text = `define style.span { }\n\ndefine style.span as span { }\n`;
     expect(errorsOf(text)).toEqual([
-      ownParent("style", "gadget"),
-      coded("redefinition-with-parent", { definition: "style `gadget`", form: "override style.gadget { … }", line: 1, parent: "gadget" }),
+      ownParent("style", "span"),
+      coded("redefinition-with-parent", { definition: "style `span`", form: "override style.span { … }", line: 1, parent: "span" }),
     ]);
   });
 

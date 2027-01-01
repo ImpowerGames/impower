@@ -96,7 +96,7 @@ describe("a value in an alternator's arm is the whole expression Luau reads (I-1
 
   test.for([
     ["+ 1", "+"],
-    ["// 2", "//"],
+    ["\\ 2", "\\"],
     ["== 2", "=="],
     ['.. "x"', ".."],
     ["and 1", "and"],

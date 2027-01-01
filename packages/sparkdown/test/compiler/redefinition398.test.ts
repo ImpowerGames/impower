@@ -82,8 +82,8 @@ describe("a second definition of the project's own", () => {
   test.each([
     ["define item {\n}\n", 7, "`item`", "item", "override item { … }", "change"],
     ["define character.mia {\n}\n", 7, "character `mia`", "character.mia", "override character.mia { … }", "change"],
-    ["define style.gadget {\n  opacity = 1\n}\n", 7, "style `gadget`", "style.gadget", "override style.gadget { … }", "change"],
-    ["define style.gadget {\n  opacity = seen\n}\n", 7, "style `gadget`", "style.gadget", "override style.gadget { … }", "change"],
+    ["define style.box {\n  opacity = 1\n}\n", 7, "style `box`", "style.box", "override style.box { … }", "change"],
+    ["define style.box {\n  opacity = seen\n}\n", 7, "style `box`", "style.box", "override style.box { … }", "change"],
     ["define style {\n  opacity = 1\n}\n", 7, "`style`", "style", "override style { … }", "change"],
     ["define animation.sway {\n}\n", 7, "animation `sway`", "animation.sway", "override animation.sway { … }", "change"],
     ['layout menu {\n  text "x"\n}\n', 0, "layout `menu`", "layout menu", "replace layout menu { … }", "replace"],
@@ -181,11 +181,11 @@ describe("what is never reported", () => {
 });
 
 describe("a definition the program drops for its place", () => {
-  const STYLE = "define style.x {\n  opacity = 0.5\n}\n";
+  const STYLE = "define style.box {\n  opacity = 0.5\n}\n";
   const LAYOUT = 'layout hud {\n  text "x"\n}\n';
   const BUILTIN = "define style.dialogue {\n  opacity = 0.5\n}\n";
-  const inDefine = (text: string) => `define style.y {\n${text}}\n`;
-  const inBlock = (text: string) => `define style.y {\n  (> text) {\n${text}}\n}\n`;
+  const inDefine = (text: string) => `define style.span {\n${text}}\n`;
+  const inBlock = (text: string) => `define style.span {\n  (> text) {\n${text}}\n}\n`;
   const FIELD = coded("unread-define-line");
 
   test.each([
@@ -208,13 +208,13 @@ describe("a definition the program drops for its place", () => {
     ["an `if` of a scene", `scene other\n  if true then\n${STYLE}  end\nend\n`],
     ["a loop of a scene", `scene other\n  while false do\n${STYLE}  end\nend\n`],
   ])("one in %s is not an earlier definition", (_place, dropped) => {
-    expect(compile(dropped).context?.["style"]?.["x"]).toBeUndefined();
+    expect(compile(dropped).context?.["style"]?.["box"]).toBeUndefined();
     expect(redefinitions(compile(dropped + STYLE))).toEqual([]);
   });
 
   test("one written straight in a scene still defines, so a later one is a redefinition", () => {
     const placed = `scene other\n${STYLE}end\n`;
-    expect(compile(placed).context?.["style"]?.["x"]).toMatchObject({ opacity: "0.5" });
+    expect(compile(placed).context?.["style"]?.["box"]).toMatchObject({ opacity: "0.5" });
     expect(redefinitions(compile(placed + STYLE))).toHaveLength(1);
   });
 });
@@ -272,9 +272,9 @@ describe("the reports follow an edit as a cold compile gives them", () => {
   });
 
   test("moving a definition into another's block and out again", () => {
-    const { edit } = session({ [MAIN_URI]: `define style.y {\n}\ndefine style.x {\n}\n${SCENE}`, [OTHER_URI]: "define style.x {\n}\n" });
-    expect(edit(MAIN_URI, "define style.y {\n}\ndefine style.x {\n}\n", "define style.y {\ndefine style.x {\n}\n}\n")).toEqual([]);
-    expect(edit(MAIN_URI, "define style.y {\ndefine style.x {\n}\n}\n", "define style.y {\n}\ndefine style.x {\n}\n")).toHaveLength(1);
+    const { edit } = session({ [MAIN_URI]: `define style.span {\n}\ndefine style.box {\n}\n${SCENE}`, [OTHER_URI]: "define style.box {\n}\n" });
+    expect(edit(MAIN_URI, "define style.span {\n}\ndefine style.box {\n}\n", "define style.span {\ndefine style.box {\n}\n}\n")).toEqual([]);
+    expect(edit(MAIN_URI, "define style.span {\ndefine style.box {\n}\n}\n", "define style.span {\n}\ndefine style.box {\n}\n")).toHaveLength(1);
   });
 
   test("an edit that touches no declaration compares no definition again", () => {

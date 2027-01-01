@@ -120,11 +120,13 @@ describe("in Chromium, when a line's words start (I-3801)", () => {
   }, 120_000);
 
   const ARRIVES = LAYOUTS.replace("content.said #kind=dialogue #clear { text }", "content.said #kind=dialogue #clear { text }\n    content.told #kind=action #clear { text }");
-  const arrival = (style: string, initial: string) => `define style.told {
-  position = "static"
-  font_size = "16px"
-  transition = "${style}"
-  (@initial) { ${initial} }
+  const arrival = (style: string, initial: string) => `override style.main {
+  (>> told) {
+    position = "static"
+    font_size = "16px"
+    transition = "${style}"
+    (@initial) { ${initial} }
+  }
 }`;
 
   test.each([
@@ -136,10 +138,12 @@ describe("in Chromium, when a line's words start (I-3801)", () => {
   timing = { duration = "0.4s", iterations = "infinite" }
 }
 
-define style.told {
-  position = "static"
-  font_size = "16px"
-  animation = "sways 0.4s linear infinite"
+override style.main {
+  (>> told) {
+    position = "static"
+    font_size = "16px"
+    animation = "sways 0.4s linear infinite"
+  }
 }`],
   ])("text whose element %s without changing size starts with the line", async (_, extra) => {
     const played = await play({ layouts: ARRIVES, extra, line: SHORT, box: 'height = "80px" transition = "layout 0.3s linear"' }, { ms: 1000 });
@@ -151,13 +155,15 @@ define style.told {
   const STANDS = 'height = "80px"';
 
   const grows = (rules: string, before = "") => `${before}
-define style.told {
-  display = "block"
-  position = "static"
-  width = "300px"
-  height = "60px"
-  font_size = "16px"
-  ${rules}
+override style.main {
+  (>> told) {
+    display = "block"
+    position = "static"
+    width = "300px"
+    height = "60px"
+    font_size = "16px"
+    ${rules}
+  }
 }`;
 
   const GROW = `define animation.grow {
@@ -179,10 +185,12 @@ define style.told {
 
   const ROWS = (content: string) => LAYOUTS.replace("content.said #kind=dialogue #clear { text }", `content.said #kind=dialogue #clear { text }
     ${content}`);
-  const HELP = `define style.help {
-  position = "static"
-  font_size = "16px"
-  white_space = "pre-line"
+  const HELP = `override style.main {
+  (>> help) {
+    position = "static"
+    font_size = "16px"
+    white_space = "pre-line"
+  }
 }`;
 
   test.each([
@@ -198,10 +206,12 @@ define style.told {
 
   test("text beside a picture in its own box that makes the box grow starts when the box has its size", async () => {
     const layouts = LAYOUTS.replace("content.said #kind=dialogue #clear { text }", "content.said #kind=dialogue #clear { text }\n    ribbon { image }");
-    const extra = `define style.ribbon {
-  position = "static"
-  width = "40px"
-  height = "60px"
+    const extra = `override style.main {
+  (>> ribbon) {
+    position = "static"
+    width = "40px"
+    height = "60px"
+  }
 }`;
     const played = await play({ layouts, extra, line: `SAM: [[show ribbon mia]] ${SHORT}` }, { ms: 1200, latency: 60 });
     const told = tell(played);

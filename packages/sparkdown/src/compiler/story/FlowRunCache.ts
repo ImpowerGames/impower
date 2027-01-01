@@ -119,7 +119,7 @@ export class FlowRunCache {
         } else if (n instanceof ConstantDeclaration) {
           disqualifies = true;
           if (n.constantName) {
-            declaredNames.push(`g:${n.constantName}`);
+            declaredNames.push(`c:${n.constantName}`);
           }
         } else if (
           n instanceof ExternalDeclaration ||
@@ -145,7 +145,7 @@ export class FlowRunCache {
       scan(block.content);
     }
     for (const name of rootDefineNames(block?.hoistedKnots ?? [])) {
-      declaredNames.push(`g:${name}`);
+      declaredNames.push(`k:${name}`);
     }
     cached = { disqualifies, declaredNames, runCalls };
     (this._chunkReuseScan ??= new WeakMap()).set(block, cached);

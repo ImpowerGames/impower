@@ -38,20 +38,22 @@ override style.stage {
 
 define style.hud {
   font_family = font.courier_prime_sans
+  (>> stats) {
+    font_family = font.courier_prime_sans
+  }
 }
 
-define style.stats {
-  font_family = font.courier_prime_sans
-}
-
-define style.speakername {
-  font_family = font.chelsea_market
-}
-
-define style.pip_raffles {
-  display = "none"
+override style.dialogue {
+  (>> speakername) {
+    font_family = font.chelsea_market
+  }
+  (>> pip_raffles) {
+    display = "none"
+  }
   (@speaker(raffles)) {
-    display = "block"
+    (>> pip_raffles) {
+      display = "block"
+    }
   }
 }
 

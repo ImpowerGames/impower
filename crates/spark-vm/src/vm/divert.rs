@@ -83,6 +83,7 @@ impl Story {
                 if target.is_none() {
                     self.stack.truncate(frame.stack);
                 }
+                self.drop_unawaited(&frame);
             }
             FrameKind::Scene => return self.finish_waited(),
             FrameKind::Flow if self.tunnel_at_base == TunnelAtBase::End => {
@@ -195,7 +196,12 @@ impl Story {
 
     /// Makes the running code's part of the stack hold a value for each parameter that the code at `place` binds, with nil beneath the values it holds for each one missing. A divert through a variable writes the arguments the script gave it, since the compiler does not know the parameters they are for.
     fn fill_missing(&mut self, place: Target) {
-        let missing = place.bindings.saturating_sub(self.own().len());
+        self.fill_beneath(place.bindings);
+    }
+
+    /// Makes the running code's part of the stack hold at least `count` values, with nil beneath those it holds for each one missing.
+    pub(super) fn fill_beneath(&mut self, count: usize) {
+        let missing = count.saturating_sub(self.own().len());
         if missing > 0 {
             let bottom = self.frames.bottom().min(self.stack.len());
             let nils = core::iter::repeat_n(Value::Nil, missing);

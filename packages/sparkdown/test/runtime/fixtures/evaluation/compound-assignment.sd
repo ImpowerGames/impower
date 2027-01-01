@@ -14,7 +14,7 @@ scene start
   {n}
   & n ^= 3
   {n}
-  & m //= 2
+  & m \= 2
   {m}
   & s ..= ", World!"
   {s}

@@ -132,7 +132,7 @@ describe("type names complete after `:` in a definition (I-411)", () => {
   });
 
   it("not in a style, where a type does nothing", () => {
-    expect(labelsAt(`${ALIASES}define style.big {\n  color: @1\n}\n`)).toEqual([]);
+    expect(labelsAt(`${ALIASES}define style.box {\n  color: @1\n}\n`)).toEqual([]);
   });
 
   it("an alias declared in a scene is in scope in that scene alone", () => {

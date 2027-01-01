@@ -203,12 +203,15 @@ describe("the tint", () => {
   }, 120_000);
 
   test("leaves a black button and a button with a picture their own look", async () => {
-    const style = `define style.inky {
-  background_color = "black"
+    const style = `override style.main {
+  (>> inky) {
+    background_color = "black"
+  }
+  (>> pictured) {
+    background_image = "url(\\"${PIXEL}\\")"
+  }
 }
-define style.pictured {
-  background_image = "url(\\"${PIXEL}\\")"
-}`;
+`;
     const source = buttons(style).replace("button.plain", "button.inky").replace("button.secondary", "button.pictured");
     await showing(source, DESKTOP, async (page) => {
       const inky = await states(page, ".inky");
@@ -624,9 +627,9 @@ end
 describe("a picture in a layout that enters", () => {
   test.each([
     ["is chosen ahead", "", ["action_box", "action_box"]],
-    ["is not when an author's style keeps the layout hidden", `define style.second {\n  display = "none"\n}\n`, ["action_box"]],
+    ["is not when an author's style keeps the layout hidden", `override style.second {\n  display = "none"\n}\n`, ["action_box"]],
   ])("%s", async (_, style, expected) => {
-    const picture = (name: string) => `define style.${name} {
+    const picture = `define style.box {
   image = "plain_box"
   (@showing(second)) {
     image = "action_box"
@@ -649,7 +652,13 @@ layout first {
 layout second {
   plate { image }
 }
-${picture("box")}${picture("plate")}${style}scene start
+${picture}define style.second {
+  (>> plate) { image = "plain_box" }
+  (@showing(second)) {
+    (>> plate) { image = "action_box" }
+  }
+}
+${style}scene start
   [[open panel to first]]
   Hello.
   [[open panel to second using fade over 0.2s]]
@@ -704,7 +713,10 @@ end
 
 describe("the selectors of the two style sheets", () => {
   test("name no id in the built-in one, and one id more than it in the author's", async () => {
-    const source = `define style.mine {
+    const source = `layout mine {
+  text "Hi"
+}
+define style.mine {
   color = "red"
 }
 scene start

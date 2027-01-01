@@ -55,12 +55,12 @@ describe("the built-in and authored styles of a program (#3602)", () => {
 
   test("styles from two files and an override of a new style are joined in the order they are merged", () => {
     const program = compile(
-      `define style.pill {\n  color = "red"\n}\noverride style.button {\n  color = "red"\n}\noverride style.pill {\n  opacity = 1\n}\n`,
+      `define style.box {\n  color = "red"\n}\noverride style.button {\n  color = "red"\n}\noverride style.box {\n  opacity = 1\n}\n`,
       `override style.button {\n  opacity = 1\n}\n`,
     );
     const { authored } = originsOf(program);
-    expect(Object.keys(authored)).toEqual(Object.keys(program.styles!).filter((name) => ["button", "pill"].includes(name)));
-    expect(fields(authored["pill"])).toEqual({ color: "red", opacity: "1" });
+    expect(Object.keys(authored)).toEqual(Object.keys(program.styles!).filter((name) => ["button", "box"].includes(name)));
+    expect(fields(authored["box"])).toEqual({ color: "red", opacity: "1" });
     expect(authored["button"]).toMatchObject({ color: "red", opacity: "1" });
   });
 

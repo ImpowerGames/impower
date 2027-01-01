@@ -77,7 +77,7 @@ describe("the quick fix of a redefinition", { timeout: 600000 }, () => {
 
   test.each([
     ["define character.mia", ' {\n  name = "Mine"\n}\n', "override character.mia"],
-    ["define style.gadget", " {\n  opacity = 1\n}\n", "override style.gadget"],
+    ["define style.box", " {\n  opacity = 1\n}\n", "override style.box"],
     ["layout menu", BODY, "replace layout menu"],
     ["component gadget", `(title)${BODY}`, "replace component gadget"],
   ] as const)("on the second `%s` of a project clears the report", (header, rest, fixed) => {

@@ -20,7 +20,7 @@ import { showingName } from "../navigation/layoutPaths";
 import type { UIState, UIStateStore } from "../state/UIStateStore";
 import type { CastEntry, CastLine, CastState } from "../types/CastState";
 import { PAGE_SCROLLER, type PageEntry } from "../types/PageState";
-import { castTakers, type CastContent, type CastElement } from "../utils/castTakers";
+import { castTakers, takersDrawn, type CastContent, type CastElement } from "../utils/castTakers";
 import { heldPose, withEntries, type AnimationContext } from "../utils/lineAnimations";
 import { refillCast, type CastMarks, type LiveClears } from "../utils/liveClears";
 import { pictureShown, type PictureView } from "../utils/pictureSequence";
@@ -106,7 +106,7 @@ export class CastRecorder {
     protected readonly _page: Pick<PageChannel, "state">,
     protected readonly _pictures: Pick<ImageChannel, "recorded" | "viewAfter">,
     protected readonly _clears: Pick<LiveClears, "clearsCast" | "emptyCast" | "placesOf">,
-    protected readonly _scopes: Pick<TemplatedScopes, "drawnTimes" | "envOf" | "labelOf">,
+    protected readonly _scopes: Pick<TemplatedScopes, "drawnTimes" | "drawsWithin" | "envOf" | "labelOf">,
     protected readonly _port: CastRecorderPort,
   ) {}
 
@@ -627,11 +627,13 @@ export class CastRecorder {
 
   protected marks(template: ElementNode | undefined, key: string, target: string, content: CastContent): CastMarks {
     const takers = this.takers(template, target, key, content);
-    const marks = takers.map(({ node }) => clearMarkOf(node));
+    const drawn = takersDrawn(takers, target, ({ path, owner }) => this._scopes.drawsWithin(path, owner));
+    const { layout } = streamAt(key);
     return {
-      written: marks.includes(true),
-      unmarked: marks.includes(false),
-      live: this._clears.placesOf(takers, streamAt(key).layout),
+      written: takers.some(({ node }) => clearMarkOf(node) === true),
+      unmarked: drawn.some(({ node }) => clearMarkOf(node) === false),
+      live: this._clears.placesOf(takers, layout),
+      drawn: this._clears.placesOf(drawn, layout),
     };
   }
 

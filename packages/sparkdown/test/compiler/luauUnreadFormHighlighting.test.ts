@@ -663,14 +663,14 @@ test("an attribute argument that is not a literal reports Luau's errors (#1924)"
 });
 
 test("a header keyword inside a body line's comment declares no name (#1924)", () => {
-  const source = "define style.banner {\n  --[[style --[[note]] \"accidental\"\n}\nHello.\n";
+  const source = "define style.box {\n  --[[style --[[note]] \"accidental\"\n}\nHello.\n";
   const names: string[] = [];
   parseSource(source).iterate({
     enter: (node) => {
       if (node.name === "LuauDefineName") names.push(source.slice(node.from, node.to));
     },
   });
-  expect(names).toEqual(["banner"]);
+  expect(names).toEqual(["box"]);
 });
 
 describe("tree-shape residues read to their end (#1924)", () => {

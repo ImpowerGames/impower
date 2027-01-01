@@ -15,11 +15,13 @@ const TALKING_CAST = "cast { template.actor { portrait { image } content #kind=d
 
 const TWO_PICTURES = "cast { template.actor { portrait { image } prop { image } } }";
 
-const fading = (name: string) => `define style.${name} {
-  opacity = 1
-  transition = "opacity 0.3s linear"
-  (@initial) { opacity = 0 }
-  (@hide) { opacity = 0 }
+const fading = (name: string, layout = "stage") => `override style.${layout} {
+  (>> ${name}) {
+    opacity = 1
+    transition = "opacity 0.3s linear"
+    (@initial) { opacity = 0 }
+    (@hide) { opacity = 0 }
+  }
 }
 `;
 
@@ -184,7 +186,7 @@ describe("in Chromium, a plain hide of a cast's picture that a timed hide still 
   }, 120_000);
 
   test("ends the timed fade at once where only another element's style has a `@hide`", async () => {
-    await open(story(CAST, [SHOWING, OVER, PLAIN], fading("speakername")), async (page) => {
+    await open(story(CAST, [SHOWING, OVER, PLAIN], fading("speakername", "main")), async (page) => {
       await call(page, "advanceAndHold", ".portrait", 300);
       const frames = await call<Frame[]>(page, "advance", ".portrait", 500);
       expect(new Set(drawnBetween(frames, 180, 500)), tell(frames)).toEqual(new Set([0]));

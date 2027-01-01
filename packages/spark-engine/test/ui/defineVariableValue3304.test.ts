@@ -96,16 +96,16 @@ const runtimeStyles = async (source: string) => {
 describe("only a style that names a variable is declared at initialisation (I-3304)", () => {
   it("the builtins and a style without a variable declare no style at initialisation", async () => {
     const { styles } = await runtimeStyles(
-      ['define style.ledger { corner = "8px" }', "define style.tally {", "  opacity = 0.5", "}"].join("\n"),
+      ['define style.box { corner = "8px" }', "define style.span {", "  opacity = 0.5", "}"].join("\n"),
     );
     expect(styles).toEqual([]);
   });
 
   it("a style naming a variable is the one style declared at initialisation", async () => {
     const { styles } = await runtimeStyles(
-      ['const radius = "8px"', "define style.ledger { corner = radius }", 'define style.tally { corner = "4px" }'].join("\n"),
+      ['const radius = "8px"', "define style.box { corner = radius }", 'define style.span { corner = "4px" }'].join("\n"),
     );
-    expect(styles).toEqual(["ledger"]);
+    expect(styles).toEqual(["box"]);
   });
 
   it("a builtin style given a variable value keeps its other builtin fields", async () => {
@@ -128,10 +128,10 @@ describe("a variable in a define that another extends gives what the written val
 
   it("a style's parent naming a `const`", async () => {
     const [base, child] = await both(
-      ['const radius = "8px"', "define style.ledger_base { corner = radius }", 'define style.ledger_child as ledger_base { text_color = "white" }'].join("\n"),
-      ['define style.ledger_base { corner = "8px" }', 'define style.ledger_child as ledger_base { text_color = "white" }'].join("\n"),
+      ['const radius = "8px"', "define style.box { corner = radius }", 'define style.span as box { text_color = "white" }'].join("\n"),
+      ['define style.box { corner = "8px" }', 'define style.span as box { text_color = "white" }'].join("\n"),
       "style",
-      ["ledger_base", "ledger_child"],
+      ["box", "span"],
     );
     expect(base?.["corner"]).toBe("8px");
     expect(child?.["text_color"]).toBe("white");
@@ -139,10 +139,10 @@ describe("a variable in a define that another extends gives what the written val
 
   it("a style's child overriding its parent's written value with a `const`", async () => {
     const [, child] = await both(
-      ['const radius = "8px"', 'define style.ledger_base { corner = "4px" }', "define style.ledger_child as ledger_base { corner = radius }"].join("\n"),
-      ['define style.ledger_base { corner = "4px" }', 'define style.ledger_child as ledger_base { corner = "8px" }'].join("\n"),
+      ['const radius = "8px"', 'define style.box { corner = "4px" }', "define style.span as box { corner = radius }"].join("\n"),
+      ['define style.box { corner = "4px" }', 'define style.span as box { corner = "8px" }'].join("\n"),
       "style",
-      ["ledger_base", "ledger_child"],
+      ["box", "span"],
     );
     expect(child?.["corner"]).toBe("8px");
   });
@@ -174,9 +174,9 @@ describe("a list item naming a `const` takes the constant's value (I-3304)", () 
     expect((await declared(source, "theme", "dusk"))?.["palette"]).toEqual(["amber", "slate"]);
   });
 
-  it("in `define style.ledger`, the whole list reaching the game", async () => {
-    const source = ['const lead = "Georgia"', 'define style.ledger { text_font = { lead, "serif" }, opacity = "0.5" }'].join("\n");
-    const style = await declared(source, "style", "ledger");
+  it("in `define style.box`, the whole list reaching the game", async () => {
+    const source = ['const lead = "Georgia"', 'define style.box { text_font = { lead, "serif" }, opacity = "0.5" }'].join("\n");
+    const style = await declared(source, "style", "box");
     expect(style?.["text_font"]).toEqual(["Georgia", "serif"]);
     expect(style?.["opacity"]).toBe("0.5");
   });

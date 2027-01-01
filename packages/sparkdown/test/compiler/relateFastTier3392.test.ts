@@ -8,6 +8,7 @@ import { FAST_TIER_ORIGIN } from "../../src/compiler/types/diagnosticTypes";
 import { fastTierDiagnostics, relateFastTier, type FastTierDiagnostics, type FastTierRelation } from "../../src/compiler/diagnostics/fastTierDiagnostics";
 import { reconcileDiagnostics } from "../../src/compiler/diagnostics/reconcileDiagnostics";
 import { luauSyntaxDiagnostics } from "../../src/compiler/typecheck/bridge/luauSyntaxDiagnostics";
+import { reportUpstream } from "../../src/compiler/diagnostics/defineDiagnostics";
 
 const range = (from: number, to: number, line = 0): Range => ({ start: { line, character: from }, end: { line, character: to } });
 
@@ -159,7 +160,7 @@ describe("a validator's outcome yields to every Luau syntax error the fast tier 
       uri: URI,
       range: range(2, 6),
       validator: "references",
-      outcome: { kind: "diagnostic", from: 0, to: 0, code: "store-value", severity: DiagnosticSeverity.Warning, message: "store-value", suppressedBy: ["SyntaxError"] },
+      outcome: { kind: "diagnostic", from: 0, to: 0, report: reportUpstream("store-value", "warning", "store-value"), suppressedBy: ["SyntaxError"] },
     };
     const reconcile = (at: Range) =>
       reconcileDiagnostics({ [URI]: [rule] }, [outcome], { fastTier: new Map([[URI, withHeldSyntaxError(rule, at)]]), document: () => document });

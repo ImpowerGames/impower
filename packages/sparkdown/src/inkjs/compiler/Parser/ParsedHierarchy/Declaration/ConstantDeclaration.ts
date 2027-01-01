@@ -4,6 +4,8 @@ import { StringExpression } from "../Expression/StringExpression";
 import { FunctionCall } from "../FunctionCall";
 import { ParsedObject } from "../Object";
 import { Story } from "../Story";
+import { report } from "../../../../../compiler/diagnostics/defineDiagnostics.ts";
+import diagnostics from "./ConstantDeclaration.diagnostics.ts";
 import { readableVariableName } from "../../../../../program/ProgramSymbols";
 import { SymbolType } from "../SymbolType";
 import { Identifier } from "../Identifier";
@@ -100,10 +102,7 @@ export class ConstantDeclaration extends ParsedObject {
     // built from other constants — reading a `store` here would see nil. This
     // used to fail as a silent whole-program compile failure instead.
     for (const name of context.NonConstantInitializerRefs(this)) {
-      this.Error(
-        `A const must be initialized to a constant expression; \`${readableVariableName(name)}\` is not a const.`,
-        this.identifier,
-      );
+      this.Report(report(diagnostics["const-from-other-value"], { name: readableVariableName(name) }), this.identifier);
     }
 
     // Reading a constant that itself couldn't be registered (cycle member, or
@@ -115,10 +114,7 @@ export class ConstantDeclaration extends ParsedObject {
         name !== this.constantName && context.unregisterableConstants.has(name),
     );
     for (const name of invalidRefs) {
-      this.Error(
-        `A const must be initialized to a constant expression; \`${name}\` is not a valid const.`,
-        this.identifier,
-      );
+      this.Report(report(diagnostics["const-from-invalid-const"], { name }), this.identifier);
     }
   }
 }

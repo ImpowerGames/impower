@@ -97,16 +97,16 @@ describe("a style", () => {
   const styleOf = (program: SparkProgram, name: string) => (program.context as Tables)["style"]![name];
 
   test("takes a new value and keeps the rest", () => {
-    const program = clean(`define style.parcel {
+    const program = clean(`define style.box {
   background_color = "red"
   text_color = "white"
 }
 
-override style.parcel {
+override style.box {
   background_color = "blue"
 }
 `);
-    const { $type: _type, $name: _name, ...fields } = styleOf(program, "parcel");
+    const { $type: _type, $name: _name, ...fields } = styleOf(program, "box");
     expect(Object.entries(fields).sort()).toEqual([["background_color", "blue"], ["text_color", "white"]]);
   });
 
@@ -114,39 +114,39 @@ override style.parcel {
     const card = `store tint = "red"
 store ink = "white"
 
-define style.parcel {
+define style.box {
   background_color = tint
   text_color = ink
 }
 `;
     const own = (program: SparkProgram) => {
-      const { $type: _type, $name: _name, ...fields } = live(program)["style"]?.["parcel"] ?? {};
+      const { $type: _type, $name: _name, ...fields } = live(program)["style"]?.["box"] ?? {};
       return fields;
     };
     expect(own(clean(card))).toEqual({ background_color: "red", text_color: "white" });
     expect(own(clean(`${card}
-override style.parcel {
+override style.box {
   background_color = "blue"
 }
 `))).toEqual({ text_color: "white" });
     expect(own(clean(`${card}
-override style.parcel {
+override style.box {
   border_color = tint
 }
 `))).toEqual({ background_color: "red", text_color: "white", border_color: "red" });
     expect(own(clean(`${card}
-replace style.parcel {
+replace style.box {
   border_color = ink
 }
 `))).toEqual({ border_color: "white" });
   });
 
-  describe.each(["style", "style.parcel"])("a value of `%s` that a later block writes again", (target) => {
+  describe.each(["style", "style.box"])("a value of `%s` that a later block writes again", (target) => {
     const name = target.split(".")[1] ?? "$default";
     const BASE = `store tint = "red"
 store ink = "white"
 
-define style.parcel {
+define style.box {
 }
 `;
     const block = (word: string, body: string) => `${word} ${target} {
@@ -195,7 +195,7 @@ define style.parcel {
   test("keeps the styles of the kind when the kind's own values change", () => {
     const program = clean(`store tint = "red"
 
-define style.parcel {
+define style.box {
   color = tint
 }
 
@@ -207,7 +207,7 @@ override style {
   color = "blue"
 }
 `);
-    expect(live(program)["style"]!["parcel"]).toMatchObject({ color: "red" });
+    expect(live(program)["style"]!["box"]).toMatchObject({ color: "red" });
     expect(live(program)["style"]!["$default"]?.["color"]).toBeUndefined();
   });
 
@@ -218,6 +218,10 @@ override style {
   ])("keeps a style that has the name of a property the kind sets to %s", (_value, block) => {
     const program = compile(`store tint = "red"
 store ink = "white"
+
+component background {
+  text "Hi"
+}
 
 define style.background {
   text_color = ink
@@ -376,12 +380,12 @@ describe("a picture that comes from a file", () => {
 });
 
 test("an unknown style takes nothing, also when the built-ins are not seeded", () => {
-  const text = ['store tint = "red"', 'define style.crate {\n  text_color = "white"\n}'].concat(
-    ["crad", "crate"].map((name) => `override style.${name} {\n  background_color = tint\n}`),
+  const text = ['store tint = "red"', 'define style.box {\n  text_color = "white"\n}'].concat(
+    ["bxo", "box"].map((name) => `override style.${name} {\n  background_color = tint\n}`),
   );
   const { program } = programCompiler({ [MAIN_URI]: text.join("\n") + SCENE }, { useBuiltinsPrelude: false }).compile();
-  expect(live(program)["style"]!["crad"]).toBeUndefined();
-  expect(live(program)["style"]!["crate"]).toMatchObject({ background_color: "red" });
+  expect(live(program)["style"]!["bxo"]).toBeUndefined();
+  expect(live(program)["style"]!["box"]).toMatchObject({ background_color: "red" });
 });
 
 describe("a whole kind", () => {
@@ -519,15 +523,15 @@ define ware.rug {
   price = 6
 }
 
-define style.plain_box {
+define style.box {
   color = "blue"
 }
 
-define style.framed_box as plain_box {
+define style.preformatted as box {
   height = 4
 }
 
-define style.other_box {
+define style.span {
   color = "red"
 }
 `;
@@ -535,9 +539,9 @@ define style.other_box {
     test.each([
       ["ware.lamp", "crate", "price = 7", "stand"],
       ["ware.rug", "crate", "price = 7", undefined],
-      ["style.framed_box", "other_box", "width = span", "plain_box"],
-      ["style.plain_box", "other_box", "width = span", undefined],
-      ["style.button", "other_box", "width = span", undefined],
+      ["style.preformatted", "span", "width = span", "box"],
+      ["style.box", "span", "width = span", undefined],
+      ["style.button", "span", "width = span", undefined],
     ])("changes nothing on `%s`", (target, parent, property, kept) => {
       const [type, name] = target.split(".") as [string, string];
       const block = (header: string) => compile(`${FAMILY}\n${word} ${header} {\n  ${property}\n}\n`);

@@ -72,9 +72,9 @@ describe("the picture checks report each text at the severity its entry declares
 });
 
 test.each(["1", "seen"])("a second definition of a style whose value is `%s` is an error (I-4578)", (value) => {
-  const body = `define style.gadget {\n  opacity = ${value}\n}\n`;
+  const body = `define style.box {\n  opacity = ${value}\n}\n`;
   expect(leveled(reportsOf(`${body}${body}store seen = 1\n${SCENE}`))).toEqual([
-    [DiagnosticSeverity.Error, coded("redefinition", { definition: "style `gadget`", form: "override style.gadget { … }", line: 1 })],
+    [DiagnosticSeverity.Error, coded("redefinition", { definition: "style `box`", form: "override style.box { … }", line: 1 })],
   ]);
 });
 

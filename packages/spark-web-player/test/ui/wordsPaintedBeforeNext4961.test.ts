@@ -21,10 +21,12 @@ layout phone {
   }
 }
 
-define style.bubble {
-  opacity = 1
-  transition = "opacity 0.3s linear 0.2s"
-  (@initial) { opacity = 0 }
+define style.phone {
+  (>> bubble) {
+    opacity = 1
+    transition = "opacity 0.3s linear 0.2s"
+    (@initial) { opacity = 0 }
+  }
 }
 
 scene start
@@ -77,18 +79,22 @@ layout talk {
   box { content.said #kind=dialogue #clear { text } }
 }
 
-define style.handset {
-  position = "absolute"
-  left = "0"
-  width = "300px"
-  transition = "layout 0.1s linear"
+define style.phone {
+  (>> handset) {
+    position = "absolute"
+    left = "0"
+    width = "300px"
+    transition = "layout 0.1s linear"
+  }
 }
 
-define style.sheet {
-  position = "absolute"
-  left = "300px"
-  width = "100px"
-  transition = "layout 0.3s linear"
+define style.tablet {
+  (>> sheet) {
+    position = "absolute"
+    left = "300px"
+    width = "100px"
+    transition = "layout 0.3s linear"
+  }
 }
 
 scene start

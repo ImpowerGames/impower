@@ -29,9 +29,11 @@ import { isLoopBodyBlock } from "../../syntax/luauTreeHelpers";
 import { nodeNameSet } from "../../syntax/ruleNames";
 import { REASSIGNMENT_NAMES } from "../../syntax/ruleNames";
 import { isStoryStatementIsland } from "../../syntax/storyBlocks";
+import { markedDefinition } from "../../syntax/declarationPlacement";
 import { VARIABLE_DEFINITION_NAMES } from "../../syntax/declarations";
+import type { SparkdownSyntaxNodeRef } from "../../types/documentTypes";
 import type { LowerContext } from "../context";
-import { stampStatement } from "../lower";
+import { lower, stampStatement } from "../lower";
 import { reportReadingErrors } from "../expression/lowerFunction";
 import {
   nodeAfterAttributes,
@@ -200,6 +202,8 @@ export function lowerLuauStatementNode(
   node: SyntaxNode,
   ctx: LowerContext,
 ): CompiledBlock {
+  const definition = markedDefinition(node);
+  if (definition) return lower(definition as unknown as SparkdownSyntaxNodeRef, ctx) ?? {};
   const nodes = [node];
   if (node.name === "LuauRepeatLoop" || node.name === "LuauSparkdownRepeatLoop") {
     const until = findNextUntilSibling(node);

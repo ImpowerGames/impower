@@ -13,3 +13,7 @@ replace component --[[ note ]] card {
 scene start
   The rain stops on the rooftop.
 end
+
+layout banner {
+  text "Hi"
+}

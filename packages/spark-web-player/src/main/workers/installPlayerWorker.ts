@@ -530,7 +530,8 @@ export function installPlayerWorker(connection: MessageConnection, vmBackend?: P
   let standing: StandingDisplay | undefined;
   let lastPath: DisplayPath | undefined;
 
-  let displayErrors: SimulationError[] | undefined;
+  let beatErrors: SimulationError[] = [];
+  let gatheringDisplay: number | undefined;
 
   const sendToPage = (message: Message, transfer?: ArrayBuffer[]) => {
     const game = gameState.game;
@@ -538,11 +539,11 @@ export function installPlayerWorker(connection: MessageConnection, vmBackend?: P
       return;
     }
     if (
-      displayErrors &&
+      gatheringDisplay !== undefined &&
       GameEncounteredRuntimeErrorMessage.type.isNotification(message)
     ) {
       const { message: text, type, location } = message.params;
-      displayErrors.push({ message: text, type, location });
+      beatErrors.push({ message: text, type, location });
       return;
     }
     if (gameState.running) {
@@ -736,8 +737,7 @@ export function installPlayerWorker(connection: MessageConnection, vmBackend?: P
       const route = routeTo(game, entry, shown.point, shown.beat);
       displayedId = entry.id;
       releaseUnneeded();
-      const stepErrors: SimulationError[] = [];
-      displayErrors = stepErrors;
+      gatheringDisplay = display;
       const beatOnly = workerBeatOnly(standing, {
         game,
         fresh,
@@ -764,6 +764,7 @@ export function installPlayerWorker(connection: MessageConnection, vmBackend?: P
         playId: params.playId,
         onPath: (taken) => {
           path = taken;
+          beatErrors = [];
         },
         send: sendToPage,
         superseded: () =>
@@ -775,8 +776,8 @@ export function installPlayerWorker(connection: MessageConnection, vmBackend?: P
       try {
         displayed = await displaying;
       } finally {
-        if (displayErrors === stepErrors) {
-          displayErrors = undefined;
+        if (gatheringDisplay === display) {
+          gatheringDisplay = undefined;
         }
       }
       if (
@@ -797,7 +798,7 @@ export function installPlayerWorker(connection: MessageConnection, vmBackend?: P
       return displayed
         ? {
             displayed,
-            errors: [...(route.simulationErrors ?? []), ...stepErrors],
+            errors: [...(route.simulationErrors ?? []), ...beatErrors],
             ...(game.previewEnding ? { ending: game.previewEnding } : {}),
             ...(params.playId != null ? { playing: game.playingBeat } : {}),
             ...(game.previewShowsBeat

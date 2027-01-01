@@ -6,7 +6,7 @@ import { ParsedObject } from "../../src/inkjs/compiler/Parser/ParsedHierarchy/Ob
 import { Story } from "../../src/inkjs/compiler/Parser/ParsedHierarchy/Story";
 import { parsedChildren } from "../../src/compiler/lower/weave/parsedChildren";
 import { ProgramResolver } from "../../src/program/ProgramResolver";
-import { coded } from "../reportText";
+import { coded, reportText } from "../reportText";
 import { describeRoot, errorsOf, MAIN_URI, programCompiler } from "./programHarness";
 
 const CHARACTERS = "inmemory:///scripts/characters.sd";
@@ -79,7 +79,7 @@ const diagnostics = (program: SparkProgram): string[] =>
     .sort()
     .flatMap((uri) =>
       (program.diagnostics![uri] ?? []).map((d: any) => {
-        const message = typeof d.message === "string" ? d.message : d.message?.value;
+        const message = reportText(d);
         const r = d.range;
         return `${uri} ${r.start.line}:${r.start.character}-${r.end.line}:${r.end.character} ${d.severity} ${message}`;
       }),
@@ -358,7 +358,7 @@ describe("a constant", () => {
     "",
   ].join("\n");
   const invalid = (program: SparkProgram) =>
-    diagnostics(program).filter((d) => d.includes("is not a valid const"));
+    diagnostics(program).filter((d) => d.includes(" const-from-invalid-const "));
 
   it("that can no longer be registered is reported at the constants that read it, and no longer once it can", () => {
     const s = session({ [MAIN_URI]: text });
@@ -478,7 +478,7 @@ describe("a statement resolved anew", () => {
       "",
     ].join("\n");
     const s = session({ [MAIN_URI]: text });
-    const unresolved = () => diagnostics(s.program).filter((d) => d.includes("`table.value`"));
+    const unresolved = () => diagnostics(s.program).filter((d) => d.includes('"table.value"'));
     expect(unresolved()).toEqual([]);
     s.edit("  local table = { value = 1 }", "  do\n    local table = { value = 1 }\n  end");
     expect(s.resolver.passesLastResolve.cold).toBe(false);
@@ -510,7 +510,7 @@ describe("a statement resolved anew", () => {
       "",
     ].join("\n");
     const s = session({ [MAIN_URI]: text });
-    const reports = () => diagnostics(s.program).filter((d) => d.includes("`game`"));
+    const reports = () => diagnostics(s.program).filter((d) => d.includes('"game"'));
     expect(reports()).toHaveLength(1);
     const bound = reports()[0];
     for (const [find, replace] of [

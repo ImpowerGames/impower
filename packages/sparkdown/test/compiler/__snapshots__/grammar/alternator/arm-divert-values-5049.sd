@@ -1,0 +1,9 @@
+scene start
+  Shown {cycle | local d = -> done | "b" end}.
+  Shown {cycle | local d = -> done tostring(d) | "b" end}.
+  Shown {cycle | -> done | show(-> done) end}.
+  Shown {cycle|local d=->done|local n=1|"b" end}.
+  & local d = -> done
+  label done
+  Done.
+end

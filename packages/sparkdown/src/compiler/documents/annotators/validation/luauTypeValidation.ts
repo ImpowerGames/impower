@@ -29,6 +29,7 @@ import {
   tokenAfterTrivia,
   type LuauValidationHost,
 } from "./luauScanContext";
+import diagnostics from "../../../syntax/luauSyntax.diagnostics.ts";
 
 const LUAU_TYPE_END_BEFORE_OPTIONAL = /(?:[\w)}"'`?]|[^-]>)$/;
 const HEADER_METHOD_COLON_NAMES: SparkdownNodeName[] = ["LuauLoopHeaderMethodColon", "LuauIfHeaderMethodColon"];
@@ -66,8 +67,6 @@ const OPTIONAL_MARK = nodeNameSet(["LuauTypeOptionalMark"]);
 const MISSING_METHOD_NAME = "Expected identifier when parsing method name";
 const TARGET_TYPECAST = "Expected identifier when parsing expression, got '::'";
 const MISSING_VARIABLE_NAME = "Expected identifier when parsing variable name";
-const NAME_ON_LATER_LINE =
-  "Expected identifier after '.' on the same line\n> e.g. `t.a.b`, not `t.a.` with `b` on the next line";
 
 function backtickLexeme(text: string): string {
   return /^`(?:[^`{\\\r\n]|\\.)*[`{]?/.exec(text)?.[0] ?? "";
@@ -171,7 +170,7 @@ function validateMissingTypeOrMethodColon(
   }
   const token = tokenAfterTrivia(host, nodeRef.to, authoredEnd);
   const got = token ? luauTokenAt(host, nodeRef.to, authoredEnd) : null;
-  host.error(
+  host.luauError(
     `${MISSING_METHOD_NAME}, got ${token ? `'${token}'` : "<eof>"}`,
     got?.from ?? nodeRef.from,
     got ? got.from + got.text.length : nodeRef.to,
@@ -188,13 +187,13 @@ function validateFunctionParamTypeOp(
   let before = nodeRef.node.prevSibling;
   while (before && isTrivia(before)) before = before.prevSibling;
   if (!before || before.name === "LuauCommaSeparator") {
-    host.error(`${MISSING_VARIABLE_NAME}, got '${operator}'`, from, from + operator.length);
+    host.luauError(`${MISSING_VARIABLE_NAME}, got '${operator}'`, from, from + operator.length);
     return true;
   }
   const parameters = nodeRef.node.parent!.parent;
   if (operator === "::" && parameters) {
     const column = parameters.from - (host.text?.lineAt(parameters.from).from ?? 0) + 1;
-    host.error(`Expected ')' (to close '(' at column ${column}), got '::'`, from, from + operator.length);
+    host.luauError(`Expected ')' (to close '(' at column ${column}), got '::'`, from, from + operator.length);
     return true;
   }
   return false;
@@ -208,7 +207,7 @@ function validateVarDeclTypeOp(
   const from = nodeRef.from + host.read(nodeRef.from, nodeRef.to).indexOf(operator);
   const before = declarationTargetBefore(nodeRef.node);
   if (before === null || (before && DECLARATION_COMMA.has(before.name))) {
-    host.error(`${MISSING_VARIABLE_NAME}, got '${operator}'`, from, from + operator.length);
+    host.luauError(`${MISSING_VARIABLE_NAME}, got '${operator}'`, from, from + operator.length);
     return true;
   }
   const comma = before && declarationTargetBefore(before);
@@ -220,7 +219,7 @@ function validateVarDeclTypeOp(
     comma &&
     DECLARATION_COMMA.has(comma.name)
   ) {
-    host.error(TARGET_TYPECAST, from, from + operator.length);
+    host.luauError(TARGET_TYPECAST, from, from + operator.length);
     return true;
   }
   return false;
@@ -243,10 +242,10 @@ function validateTypeCastOrAnnotation(host: LuauValidationHost, nodeRef: Sparkdo
 
 function reportMissingType(host: LuauValidationHost, from: number, got: { text: string | null; to: number }): void {
   if (got.text === "function") {
-    host.error(FUNCTION_AS_TYPE, got.to - got.text.length, got.to);
+    host.luauError(FUNCTION_AS_TYPE, got.to - got.text.length, got.to);
     return;
   }
-  host.error(
+  host.luauError(
     `${MISSING_TYPE}, got ${got.text == null ? "<eof>" : `'${got.text}'`}`,
     from,
     missingTypeEnd(host, from, got.to),
@@ -287,7 +286,7 @@ function validateDanglingAccessor(host: LuauValidationHost, nodeRef: SparkdownSy
     !RESERVED.has(got.text) &&
     host.read(nodeRef.to, got.from).includes("\n");
   if (nameOnLaterLine) {
-    host.error(NAME_ON_LATER_LINE, nodeRef.to - 1, nodeRef.to);
+    host.error(report(diagnostics["member-name-on-later-line"]), nodeRef.to - 1, nodeRef.to);
   } else if (!checkerReadsOnToInHost(host, nodeRef.node, got?.from)) {
     const backtick =
       got?.text === "`"
@@ -297,7 +296,7 @@ function validateDanglingAccessor(host: LuauValidationHost, nodeRef: SparkdownSy
     const description =
       got == null ? "<eof>" : backtick !== undefined ? (finished ? backtick : "malformed string") : `'${got.text}'`;
     const length = backtick !== undefined ? backtick.length : (got?.text.length ?? 0);
-    host.error(`Expected identifier, got ${description}`, got?.from ?? nodeRef.to - 1, got ? got.from + length : nodeRef.to);
+    host.luauError(`Expected identifier, got ${description}`, got?.from ?? nodeRef.to - 1, got ? got.from + length : nodeRef.to);
   }
 }
 
@@ -307,18 +306,18 @@ function validateSimpleTypeToken(
   checkerReportsType: boolean,
 ): boolean {
   if (nodeRef.name === "LuauTypeStrayOptionalOperator") {
-    if (!checkerReportsType) host.error(STRAY_OPTIONAL, endOfTokenBefore(host, nodeRef.from), nodeRef.to);
+    if (!checkerReportsType) host.luauError(STRAY_OPTIONAL, endOfTokenBefore(host, nodeRef.from), nodeRef.to);
     return true;
   }
   if (nodeRef.name === "LuauTypeStrayColon") {
     if (!checkerReportsType) {
       const colon = firstDescendant(nodeRef.node, STRAY_COLON_MARK)!;
-      host.error(`${MISSING_TYPE}, got '${host.read(colon.from, colon.to)}'`, endOfTokenBefore(host, colon.from), colon.to);
+      host.luauError(`${MISSING_TYPE}, got '${host.read(colon.from, colon.to)}'`, endOfTokenBefore(host, colon.from), colon.to);
     }
     return true;
   }
   if (nodeRef.name === "LuauTargetTypeCastOperator") {
-    if (!checkerReportsType) host.error(TARGET_TYPECAST, nodeRef.from, nodeRef.to);
+    if (!checkerReportsType) host.luauError(TARGET_TYPECAST, nodeRef.from, nodeRef.to);
     return true;
   }
   if (nodeRef.name === "LuauTypeAnnotationOperator") {
@@ -326,7 +325,7 @@ function validateSimpleTypeToken(
     while (previous && isTrivia(previous)) previous = previous.prevSibling;
     if (previous?.name === "LuauTypeAnnotationOperator") {
       const colonEnd = (node: SyntaxNode) => node.from + host.read(node.from, node.to).indexOf(":") + 1;
-      host.error(`${MISSING_TYPE}, got ':'`, colonEnd(previous), colonEnd(nodeRef.node));
+      host.luauError(`${MISSING_TYPE}, got ':'`, colonEnd(previous), colonEnd(nodeRef.node));
       return true;
     }
     return false;
@@ -335,7 +334,7 @@ function validateSimpleTypeToken(
     const operator = firstDescendant(nodeRef.node, OPTIONAL_MARK)!;
     const before = startBeforeBlockComments(host, operator.from);
     if (before !== null && !LUAU_TYPE_END_BEFORE_OPTIONAL.test(host.read(Math.max(0, before - 2), before))) {
-      host.error(STRAY_OPTIONAL, endOfTokenBefore(host, operator.from), operator.to);
+      host.luauError(STRAY_OPTIONAL, endOfTokenBefore(host, operator.from), operator.to);
     }
     return true;
   }
@@ -349,7 +348,7 @@ function validateMissingOperand(host: LuauValidationHost, nodeRef: SparkdownSynt
   const got = luauTokenAt(host, nodeRef.to, authoredEnd);
   if (afterAnnotationColon || checkerReadsOnToInHost(host, nodeRef.node, got?.from)) return;
   const eof = authoredEnd === undefined ? undefined : { from: authoredEnd, to: lineBreakEnd(host, authoredEnd) };
-  host.error(
+  host.luauError(
     `${MISSING_EXPRESSION}, got ${got ? `'${got.text}'` : "<eof>"}`,
     got?.from ?? eof?.from ?? nodeRef.from,
     got ? got.from + got.text.length : (eof?.to ?? nodeRef.to),
@@ -367,7 +366,7 @@ function validateKeywordMethodName(host: LuauValidationHost, nodeRef: SparkdownS
   ) {
     return;
   }
-  host.error(`${MISSING_METHOD_NAME}, got '${host.read(nodeRef.from, nodeRef.to)}'`, nodeRef.from, nodeRef.to);
+  host.luauError(`${MISSING_METHOD_NAME}, got '${host.read(nodeRef.from, nodeRef.to)}'`, nodeRef.from, nodeRef.to);
 }
 
 export function validateLuauTypeAndAccess(host: LuauValidationHost, nodeRef: SparkdownSyntaxNodeRef): boolean {

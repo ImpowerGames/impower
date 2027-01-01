@@ -10,38 +10,6 @@ import {
 } from "./weavePointSymbol";
 import type { ProgramEmitter } from "../../../../program/ProgramEmitter";
 
-// Stands where a chosen choice repeats its start content, when that is not the
-// start of the choice's inner content: inside the string of a `display()`
-// call, so the repeated words are part of the call's text.
-export class ChoiceStartEcho extends ParsedObject {
-  /** The choice whose start content this repeats. */
-  public choice: Choice | null = null;
-
-  override get typeName(): string {
-    return "ChoiceStartEcho";
-  }
-
-  // The binary program repeats the start content where it stands: its code is
-  // emitted a second time, inside the string of the chosen line's call
-  // (docs/engine/binary-program.md, section 4).
-  public override EmitProgram(emitter: ProgramEmitter): void {
-    if (!this.choice) {
-      emitter.unsupported(this.typeName);
-    }
-    emitter.emitObjects(this.choice.startContent.content);
-  }
-
-  /** Whether its choice was prepared, which places the echo. */
-  public preparedByChoice = false;
-
-  protected override Prepare(): boolean {
-    if (!this.preparedByChoice) {
-      throw new Error("ChoiceStartEcho generated before its choice");
-    }
-    return true;
-  }
-}
-
 export class Choice extends ParsedObject implements IWeavePoint, INamedContent {
   public uuid?: string;
   public startContent: ContentList;
@@ -54,12 +22,6 @@ export class Choice extends ParsedObject implements IWeavePoint, INamedContent {
   public isInvisibleDefault: boolean = false;
   public indentationDepth: number;
   public hasWeaveStyleInlineBrackets: boolean = false;
-  // Where the chosen output repeats the start content, when `innerContent`
-  // holds it rather than beginning with it.
-  public startEcho: ChoiceStartEcho | null = null;
-  // False when `innerContent` prints its own copy of the start content, so
-  // the chosen output does not jump into the label's.
-  public repeatsStartContent: boolean = true;
 
   constructor(
     startContent: ContentList,
@@ -116,16 +78,13 @@ export class Choice extends ParsedObject implements IWeavePoint, INamedContent {
   }
 
   /** The start content, the choice-only content and the inner content
-   *  prepared in its order, and the start content's echo placed. */
+   *  prepared in its order. */
   protected override Prepare(): boolean {
     if (this.startContent) {
       this.startContent.PrepareUncached();
     }
     if (this.choiceOnlyContent) {
       this.choiceOnlyContent.PrepareUncached();
-    }
-    if (this.startContent && this.repeatsStartContent && this.startEcho) {
-      this.startEcho.preparedByChoice = true;
     }
     if (this.innerContent) {
       this.innerContent.PrepareUncached();
