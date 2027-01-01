@@ -1,4 +1,4 @@
-export const BINARY_OPERATORS = ["+", "-", "*", "/", "//", "%", "^", "..", "~=", "==", "<", "<=", ">", ">=", "and", "or"];
+export const BINARY_OPERATORS = ["+", "-", "*", "/", "\\", "%", "^", "..", "~=", "==", "<", "<=", ">", ">=", "and", "or"];
 
 export const UNARY_OPERATORS = ["not ", "-", "#"];
 

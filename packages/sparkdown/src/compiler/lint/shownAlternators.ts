@@ -4,6 +4,7 @@ import { armsBeside, isAlternatorExpr } from "../typecheck/bridge/readLuauAst";
 import { AstExprFunction, AstExprGlobal, AstExprLocal, AstStatAssign, AstStatCompoundAssign, AstStatExpr, AstStatFunction, visitAst, type AstExpr, type AstNode, type AstVisitor } from "../typecheck/luau/Ast";
 import { armFlowOf } from "../typecheck/luau/DataFlowGraph";
 import type { Location, Position } from "../typecheck/luau/Location";
+import { namesWrittenLater } from "./functionWrites";
 import type { NameRange } from "./luauNames";
 import { lastFrom, type Offsets } from "./luauLintSupport";
 
@@ -13,7 +14,7 @@ export interface ShownRange extends NameRange {
   assigned: readonly string[];
 }
 
-function ownNamesIn(expr: AstExpr): Pick<ShownParts, "ownUses" | "assigned"> {
+export function ownNamesIn(expr: AstExpr): Pick<ShownParts, "ownUses" | "assigned"> {
   const own: Position[] = [];
   const around: { name: string; at: Position }[] = [];
   const assigned = new Set<string>();
@@ -74,10 +75,11 @@ export function readShownParts(expr: AstExpr, readWithArms: () => AstExpr): Show
     },
   });
   if (alternators.length === 0 && !holdsFunction) return undefined;
-  return { alternators, ...ownNamesIn(alternators.length > 0 ? readWithArms() : expr) };
+  const whole = alternators.length > 0 ? readWithArms() : expr;
+  return { alternators, ...ownNamesIn(whole), writtenLater: namesWrittenLater(whole) };
 }
 
-export function shownRange(expr: AstExpr, parts: ShownParts | undefined, offsets: Offsets): ShownRange {
+export function shownRange(expr: AstExpr, parts: Omit<ShownParts, "writtenLater"> | undefined, offsets: Offsets): ShownRange {
   return {
     ...offsets.range(expr.location),
     alternators: parts?.alternators.map((location) => offsets.range(location)) ?? [],
