@@ -3,6 +3,7 @@ import { describe, expect, test } from "vitest";
 import type { Moment } from "./harness/leavingPage";
 import {
   BUBBLE,
+  BUBBLE_LOOK,
   call,
   goesOnce,
   LONG,
@@ -18,6 +19,8 @@ import {
 } from "./harness/streamPagesBrowser";
 
 const { inPage, styles } = streamPagesBrowser();
+
+const TURNS = '(@hide) { opacity = 0, transition_duration = "0.9s, 0.4s" }';
 
 describe("in Chromium, an entry's own `translate` and the moves of its thread go together (#3803)", () => {
   test("in a long thread, an entry still coming in by a slow `translate` never goes back when later lines move it up", async () => {
@@ -48,7 +51,7 @@ describe("in Chromium, an entry's own `translate` and the moves of its thread go
       stream: "",
       template: "template.bubble.told #kind=dialogue #variant=other #from=draft { text }",
       bubble,
-      extra: 'define style.draft {\n  height = "30px"\n  margin_top = "100px"\n}',
+      extra: 'override style.main {\n  (>> draft) {\n    height = "30px"\n    margin_top = "100px"\n  }\n}',
       first: "mia [in]: <speed=0>one\nmia [out]: <speed=0>reply >",
       next: "mia [other]: <speed=0>three >",
     });
@@ -88,7 +91,7 @@ test("in Chromium, an entry with a `translate` of its own starts level with its 
     stream: "",
     template: "template.bubble.told #kind=dialogue #variant=other #from=below { text }",
     bubble: 'transition = "opacity 0.2s linear, translate 0.4s linear, layout 0.4s linear"\n  (@initial) { opacity = 0, translate = "0 60px" }',
-    extra: 'override style.below {\n  margin_top = "100px"\n}',
+    extra: 'override style.main {\n  (>> below) {\n    margin_top = "100px"\n  }\n}',
     next: "mia [other]: <speed=0>four >",
   });
   await inPage(source, "three", async (page) => {
@@ -136,17 +139,20 @@ override style.card {
       stream: "#replace=run #swap=wait",
       beside: "stream.log #advance=auto #replace=run #carry=1 {\n      template.said #kind=dialogue #variant=in { text }\n    }",
       bubble: quick,
-      extra: `define style.log {
-  display = "flex"
-  flex_direction = "column"
+      extra: `override style.main {
+  (>> log) {
+    display = "flex"
+    flex_direction = "column"
+  }
+  (>> said) {
+    height = "30px"
+    transition = "opacity 0.2s linear, layout 0.9s linear"
+    (@initial) { opacity = 0 }
+    (@hide) { opacity = 0 }
+  }
 }
 
-define style.said {
-  height = "30px"
-  transition = "opacity 0.2s linear, layout 0.9s linear"
-  (@initial) { opacity = 0 }
-  (@hide) { opacity = 0 }
-}`,
+`,
       next: "mia [in]: <speed=0>four >",
     });
     await inPage(source, "three", async (page) => {
@@ -244,7 +250,7 @@ describe("in Chromium, words outside a stream whose page waits start with the li
       stream: "#replace=run #swap=wait",
       bubble: SLOW_LEAVE,
       beside,
-      extra: 'define style.echo {\n  position = "static"\n  transition = "layout 0.1s linear"\n}\n\ndefine style.told {\n  position = "static"\n  transition = "opacity 0.1s linear, layout 0.1s linear"\n}\n\noverride typewriter.dialogue {\n  letter_pause = 0.03\n}',
+      extra: 'override style.main {\n  (>> echo) {\n    position = "static"\n    transition = "layout 0.1s linear"\n  }\n  (>> told) {\n    position = "static"\n    transition = "opacity 0.1s linear, layout 0.1s linear"\n  }\n}\n\noverride typewriter.dialogue {\n  letter_pause = 0.03\n}',
       next: "mia [in]: ABCDEFGHIJKLMNOPQRST\n",
     };
     await inPage(story(look), "three", async (page) => {
@@ -307,8 +313,19 @@ describe("in Chromium, a click, a save, a step back and the preview around a tur
     const look = {
       stream: "#swap=wait",
       beside: "side",
-      extra: "layout side {\n  stream.aside #advance=auto #swap=wait {\n    template.bubble #kind=dialogue #variant=other { text }\n  }\n}",
-      bubble: '(@hide) { opacity = 0, transition_duration = "0.9s, 0.4s" }',
+      extra: `layout side {
+  stream.aside #advance=auto #swap=wait {
+    template.bubble #kind=dialogue #variant=other { text }
+  }
+}
+
+define style.side {
+  (>> bubble) {
+    ${BUBBLE_LOOK}
+    ${TURNS}
+  }
+}`,
+      bubble: TURNS,
       first: "[[open side]]\nmia [other]: <speed=0>two >>\nmia [in]: <speed=0>one >",
       next: "[[clear side]] <speed=0>They look up. >>\n[[clear main]] mia [in]: <speed=0>three >\nmia [in]: <speed=0>four >",
     };

@@ -11,6 +11,7 @@ import {
 } from "../luau/Ast";
 import { report } from "../../diagnostics/defineDiagnostics.ts";
 import type { Reported } from "../../types/diagnosticTypes";
+import { ALTERNATOR_CANDIDATES } from "../../syntax/alternators";
 import { isBlankOrComment, opensSlashBlockComment } from "../../syntax/codeComments";
 import { Location, Position } from "../luau/Location";
 import {
@@ -78,6 +79,7 @@ export class LuauParserState {
   statementErrorBegin: Position | undefined;
   readonly abandonedClosers: { text: string }[] = [];
   private readonly recoveryStops: string[] = [];
+  private lastWritten: Location | undefined;
   endMismatchSuspect: Token | undefined;
   readonly statementSpans: StatementSpan[][] = [];
   readonly errorsAtUnread = new Set<number>();
@@ -230,10 +232,24 @@ export class LuauParserState {
   }
 
   private isAtSparkdownToken(boundedStoryEnd: boolean, malformed: MalformedConstruct | undefined): boolean {
-    if (boundedStoryEnd || malformed === "attribute") return false;
+    if (boundedStoryEnd || malformed === "attribute" || this.isAtAlternator()) return false;
     const cur = this.current();
     if (!SPARKDOWN_TOKENS.has(cur.kind) && !(cur.story && cur.kind === "keyword")) return false;
     return !(cur.story && (malformed === "type" || malformed === "annotation"));
+  }
+
+  private isAtAlternator(): boolean {
+    const { kind, node } = this.current();
+    return kind === "sparkdown" && node !== undefined && ALTERNATOR_CANDIDATES.has(node.name);
+  }
+
+  private isPlacedAtAlternator(location: Location): boolean {
+    return this.isAtAlternator() && location.begin.equals(this.current().location.begin);
+  }
+
+  private reportedLocation(location: Location): Location {
+    const at = this.current();
+    return this.isAtAlternator() && location.equals(at.location) ? this.locationOf(at.from, at.from + firstLexeme(at).length) : location;
   }
 
   private annotateReportedError(
@@ -262,12 +278,14 @@ export class LuauParserState {
     }
     if (this.stringError) error.ofString = true;
     else if (atSparkdown) error.sparkdown = true;
+    if (this.isPlacedAtAlternator(location)) error.atAlternator = true;
     if (this.pastChunkEnd) error.pastChunkEnd = this.pastChunkEnd;
     const before = this.tokens[errorPos - 1];
     if (!aboutRead && before && AWAITS_VALUE.has(before.text)) error.awaiting = before.location;
   }
 
-  report(location: Location, worded: string | Reported, malformed?: MalformedConstruct): void {
+  report(written: Location, worded: string | Reported, malformed?: MalformedConstruct): void {
+    const location = this.reportedLocation(written);
     this.reports++;
     const aboutRead = !location.begin.equals(location.end) && !location.end.gt(this.previousLocation().end) && this.pos > 0;
     const errorPos = aboutRead ? this.pos - 1 : this.pos;
@@ -276,8 +294,9 @@ export class LuauParserState {
       this.errorLine = location.end.line;
     }
     const last = this.errors[this.errors.length - 1];
-    if (last && last.location.equals(location)) return;
+    if (last && (last.location.equals(location) || this.lastWritten?.equals(written))) return;
     if (this.stopsAtSlashComment()) return;
+    this.lastWritten = written;
     const error: LuauSyntaxError = typeof worded === "string" ? { location, message: worded } : { location, message: worded.message.value, report: worded };
     this.annotateReportedError(error, location, errorPos, aboutRead, malformed);
     if (this.tokens[errorPos]?.unread) this.errorsAtUnread.add(this.errors.length);
@@ -397,9 +416,10 @@ export class LuauParserState {
 
   expectLoopDo(loop: "for loop" | "while loop", keyword: Token): boolean {
     const at = this.current();
+    const location = this.reportedLocation(at.location);
     if (this.expectAndConsume("do", loop)) return true;
     const error = this.errors[this.errors.length - 1];
-    if (error?.location.equals(at.location)) {
+    if (error?.location.equals(location)) {
       delete error.sparkdown;
       const to = at.kind === "sparkdown" ? at.from + firstLexeme(at).length : at.to;
       error.missingDo = { loop: keyword.from, from: at.from, to };

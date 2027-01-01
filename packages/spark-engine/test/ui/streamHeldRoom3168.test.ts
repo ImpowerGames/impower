@@ -18,13 +18,15 @@ const LAYOUT = (props = "") => `layout phone {
   }
 }
 
-define style.handset { width = "220px" }
-
-define style.draft {
-  transition = "opacity 0.2s"
-  (@initial) { opacity = 0 }
-  (@hide) { opacity = 0 }
+define style.phone {
+  (>> handset) { width = "220px" }
+  (>> draft) {
+    transition = "opacity 0.2s"
+    (@initial) { opacity = 0 }
+    (@hide) { opacity = 0 }
+  }
 }
+
 `;
 
 const AUTO = "#advance=auto #pause=0.6s";

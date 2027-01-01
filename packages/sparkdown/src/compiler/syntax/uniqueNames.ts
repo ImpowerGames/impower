@@ -20,6 +20,11 @@ export const isBodyKeyword = (name: string): boolean => BODY_KEYWORD.test(name);
 
 export const namesNoComponent = (name: string): boolean => isBuiltinElement(name) || isBodyKeyword(name);
 
+const STYLED_BESIDES: ReadonlySet<string> = new Set(["cast", "layouts"]);
+
+export const takesStyle = (name: string, declares: (kind: DeclaredNameKind) => boolean): boolean =>
+  name.startsWith("$") || STYLED_BESIDES.has(name) || DECLARED_NAME_KINDS.some(declares) || isBuiltinElement(name);
+
 export const nameKindsOf = (name: string, declares: (kind: DeclaredNameKind) => boolean): NameKind[] => [
   ...DECLARED_NAME_KINDS.filter(declares),
   ...(isBuiltinElement(name) ? (["element"] as const) : []),

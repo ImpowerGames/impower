@@ -112,6 +112,10 @@ ${HERO}`);
 define animation.style {
 }
 
+layout hero {
+  text "Hi"
+}
+
 define style.hero {
   corner = radius
 }

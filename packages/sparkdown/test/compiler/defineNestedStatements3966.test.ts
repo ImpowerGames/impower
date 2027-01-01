@@ -113,14 +113,14 @@ const layoutsOf = (shapes: string[][]) =>
 const CONFIG_KINDS = ["style", "animation", "theme", "framing", "morph", "texteffect"];
 
 const HEADERS: [string, string][] = [
-  ["a `define`", "define gadget.mine {"],
+  ["a `define`", "define gadget.box {"],
   ["a `define` of a kind", "define widget {"],
-  ["an `override`", "define gadget.mine {\n  power = 1\n}\n\noverride gadget.mine {"],
+  ["an `override`", "define gadget.box {\n  power = 1\n}\n\noverride gadget.box {"],
   ["an `override` of a kind", "override gadget {"],
-  ["a `replace`", "define gadget.mine {\n  power = 1\n}\n\nreplace gadget.mine {"],
-  ...CONFIG_KINDS.map((kind): [string, string] => [`a \`${kind}\``, `define ${kind}.mine {`]),
-  ["an `override` of a `style`", "define style.mine {\n  color = \"red\"\n}\n\noverride style.mine {"],
-  ["a `replace` of a `style`", "define style.mine {\n  color = \"red\"\n}\n\nreplace style.mine {"],
+  ["a `replace`", "define gadget.box {\n  power = 1\n}\n\nreplace gadget.box {"],
+  ...CONFIG_KINDS.map((kind): [string, string] => [`a \`${kind}\``, `define ${kind}.box {`]),
+  ["an `override` of a `style`", "define style.box {\n  color = \"red\"\n}\n\noverride style.box {"],
+  ["a `replace` of a `style`", "define style.box {\n  color = \"red\"\n}\n\nreplace style.box {"],
 ];
 
 const atTop = (header: string, lines: string[]) => ({
@@ -143,12 +143,12 @@ const reportsOf = (written: ReturnType<typeof nested>, column: number) => {
 };
 
 test.each([
-  ["a `define`", "define gadget.mine {"],
-  ["a `style`", "define style.mine {"],
+  ["a `define`", "define gadget.box {"],
+  ["a `style`", "define style.box {"],
 ])("every form of an `if` statement in a nested block of %s is reported once and keeps the fields", (_name, header) => {
   const kind = header.includes("style") ? "style" : "gadget";
   const plain = reportsOf(nested(header, []), 4);
-  const kept = contextOf(nested(header, []).text, kind, "mine").hover;
+  const kept = contextOf(nested(header, []).text, kind, "box").hover;
   for (const { lines, place } of layoutsOf(IF_STATEMENTS)) {
     const script = nested(header, lines);
     script.text = place(script.text);
@@ -156,7 +156,7 @@ test.each([
     const found = reportsOf(script, 4);
     expect(found, text).toHaveLength(plain.length + 1);
     expect(found.filter(({ from }) => from[0]! >= 0 && from[0]! < lines.length), text).toMatchObject([{ text: NOT_A_FIELD, from: [0, 0] }]);
-    expect(contextOf(script.text, kind, "mine").hover, text).toEqual(kept);
+    expect(contextOf(script.text, kind, "box").hover, text).toEqual(kept);
   }
 });
 
@@ -178,7 +178,7 @@ describe.each(HEADERS)("a statement in a nested block of %s", (_name, header) =>
 
 describe("the fields beside a statement in a nested block", () => {
   test.each(["gadget", "style", "animation"])("are kept in a `%s`", (kind) => {
-    const hover = (lines: string[]) => contextOf(nested(`define ${kind}.mine {`, lines).text, kind, "mine").hover;
+    const hover = (lines: string[]) => contextOf(nested(`define ${kind}.box {`, lines).text, kind, "box").hover;
     const plain = hover([]);
     expect(Object.keys(plain)).toEqual(expect.arrayContaining(["first", "last"]));
     for (const lines of [...STATEMENTS.filter(([line]) => line !== "return"), ["function spin()", "  return 1", "end"], ["function a.f() return 1 end"]]) {
@@ -196,21 +196,21 @@ describe("the fields beside a statement in a nested block", () => {
     ["inner { a.b = 1 }, width = 2", [18, 25]],
   ])("are kept on the statement's own line: %s", (body, [from, to]) => {
     for (const kind of ["gadget", "style"]) {
-      const text = `${TYPE}define ${kind}.mine {\n  hover { ${body} }\n}\n`;
+      const text = `${TYPE}define ${kind}.box {\n  hover { ${body} }\n}\n`;
       const line = TYPE.split("\n").length;
       expect(reported(configured(text)), kind).toMatchObject([{ from: [line, from], to: [line, to] }]);
-      expect(String(contextOf(text, kind, "mine").hover.width), kind).toBe("2");
+      expect(String(contextOf(text, kind, "box").hover.width), kind).toBe("2");
     }
   });
 });
 
 test("a function in a nested block is reported at its line", () => {
   const lines = ["function spin()", "  return 1", "end"];
-  expect(reportsOf(nested("define gadget.mine {", lines), 4)).toEqual([
+  expect(reportsOf(nested("define gadget.box {", lines), 4)).toEqual([
     { text: NOT_A_FIELD, severity: DiagnosticSeverity.Warning, code: "ignored-statement", from: [0, 0], to: [0, 15] },
   ]);
   for (const kind of CONFIG_KINDS) {
-    const header = `define ${kind}.mine {`;
+    const header = `define ${kind}.box {`;
     const own = (reports: ReturnType<typeof reportsOf>) => reports.filter(({ from }) => from[0] === 0);
     const found = own(reportsOf(nested(header, lines), 4));
     expect(found, kind).toMatchObject([{ code: kind === "animation" ? "method-in-animation" : "method-in-config-define" }]);
@@ -220,8 +220,8 @@ test("a function in a nested block is reported at its line", () => {
 
 describe("a field or a statement left without its value", () => {
   test.each(["gadget", "style"])("is reported where it stops, and the lines after it are read, in a `%s`", (kind) => {
-    const header = `define ${kind}.mine {`;
-    const hover = (lines: string[]) => contextOf(nested(header, lines).text, kind, "mine").hover;
+    const header = `define ${kind}.box {`;
+    const hover = (lines: string[]) => contextOf(nested(header, lines).text, kind, "box").hover;
     for (const next of ["a.b = 1", "a[1] = 1"]) {
       const found = reportsOf(nested(header, ["color =", next]), 4);
       expect(found.filter(({ from }) => from[0]! >= 0), next).toMatchObject([
@@ -248,8 +248,8 @@ describe("a field or a statement left without its value", () => {
     ["my-part { size = 1 }"],
     ["[1] = 1"],
   ])("ends a statement before the field on the next line: %s", (field, ...keys) => {
-    const header = "define style.mine {";
-    const hover = (lines: string[]) => contextOf(nested(header, lines).text, "style", "mine").hover;
+    const header = "define style.box {";
+    const hover = (lines: string[]) => contextOf(nested(header, lines).text, "style", "box").hover;
     const own = reportsOf(nested(header, [field]), 4).map(({ from, to, ...rest }) => ({
       ...rest,
       from: [from[0]! + 1, from[1]!],
@@ -265,7 +265,7 @@ describe("a field or a statement left without its value", () => {
 
 describe("a value in a nested block stays a value", () => {
   const listOf = (kind: string, lines: string[]) =>
-    contextOf(`${TYPE}define ${kind}.mine {\n  hover {\n${indented(lines, "    ")}  }\n}\n`, kind, "mine").hover;
+    contextOf(`${TYPE}define ${kind}.box {\n  hover {\n${indented(lines, "    ")}  }\n}\n`, kind, "box").hover;
 
   test("text, a table and a choice between two values are list items", () => {
     expect(listOf("gadget", ['"text"', "{ a = 1 }"])).toEqual(["text", { a: 1 }]);
@@ -283,7 +283,7 @@ describe("a value in a nested block stays a value", () => {
       "if true then (function() return 1 end)() else 2",
     ];
     for (const value of values) {
-      expect(reported(configured(`${TYPE}define gadget.mine {\n  hover {\n    ${value}\n  }\n}\n`)), value).toEqual([]);
+      expect(reported(configured(`${TYPE}define gadget.box {\n  hover {\n    ${value}\n  }\n}\n`)), value).toEqual([]);
     }
     expect(listOf("style", ["{ a = 1 }", "{ a = 2 }"])).toEqual([{ a: "1" }, { a: "2" }]);
   });
@@ -292,22 +292,22 @@ describe("a value in a nested block stays a value", () => {
     const lib = "function lib(x: number): number\n  return x\nend\n\n";
     for (const { lines: value, place } of layoutsOf(IF_VALUES)) {
       for (const lines of [value, ['"x"', ...value, '"y"'], [...value, ...value]]) {
-        const text = `${lib}${TYPE}define gadget.mine {\n  hover {\n${indented(["lib(0)", ...lines], "    ")}  }\n}\n`;
+        const text = `${lib}${TYPE}define gadget.box {\n  hover {\n${indented(["lib(0)", ...lines], "    ")}  }\n}\n`;
         expect(reported(configured(place(text))), place(text)).toEqual([]);
       }
     }
   });
 
   test.each([
-    ["define gadget.mine {", "gadget", { size: 0, first: 5, last: 6 }, []],
-    ["define style.mine {", "style", { first: "5", last: "6" }, [coded("unreadable-property-value")]],
+    ["define gadget.box {", "gadget", { size: 0, first: 5, last: 6 }, []],
+    ["define style.box {", "style", { first: "5", last: "6" }, [coded("unreadable-property-value")]],
   ] as const)("an `if` value among the fields of a block takes none of them: %s", (header, kind, kept, extra) => {
     for (const lines of [...IF_VALUES, ["if true then { a = 1 } else \"end\" -- end"], ["if true then (if false then 1 else 2) else 3"]]) {
       if (lines.join().includes("lib(") || lines.join().includes("function")) continue;
       const written = nested(header, lines);
       const own = reportsOf(written, 4).filter(({ from }) => from[0]! >= 0 && from[0]! < lines.length);
       expect(own.map(({ text }) => text), lines.join("\n")).toEqual(extra);
-      if (kind === "style") expect(contextOf(written.text, kind, "mine").hover, lines.join("\n")).toMatchObject(kept);
+      if (kind === "style") expect(contextOf(written.text, kind, "box").hover, lines.join("\n")).toMatchObject(kept);
       const field = nested(header, [`x = ${lines[0]}`, ...lines.slice(1)]);
       expect(reportsOf(field, 4).map(({ code }) => code), lines.join("\n")).not.toContain("unclosed-field-block");
     }
@@ -316,11 +316,11 @@ describe("a value in a nested block stays a value", () => {
   test("the entries after an `if` value whose arms are calls are kept", (context) => {
     const value = ["if true then lib(1) else lib(2)"];
     for (const lines of [value, ["if true then", "  lib(1)", "else", "  lib(2)"], [...value, ...value]]) {
-      const styled = contextOf(nested("define style.mine {", lines).text, "style", "mine").hover;
+      const styled = contextOf(nested("define style.box {", lines).text, "style", "box").hover;
       expect(styled, lines.join("\n")).toMatchObject({ first: "5", last: "6" });
       const items = [...lines, '"kept"', "{ size = 9 }"];
       const at = lines.length > value.length && lines[0] === value[0] ? 2 : 1;
-      const text = `function lib(x: number): number\n  return x\nend\n\n${TYPE.replace("A coin.", `{gadget.mine.hover[1]} {gadget.mine.hover[${at + 1}]} {gadget.mine.hover[${at + 2}].size}`)}define gadget.mine {\n  hover {\n${indented(items, "    ")}  }\n}\n`;
+      const text = `function lib(x: number): number\n  return x\nend\n\n${TYPE.replace("A coin.", `{gadget.box.hover[1]} {gadget.box.hover[${at + 1}]} {gadget.box.hover[${at + 2}].size}`)}define gadget.box {\n  hover {\n${indented(items, "    ")}  }\n}\n`;
       expect(recordedScript(text, context).ContinueMaximally(), lines.join("\n")).toContain("1 kept 9");
     }
   });
@@ -383,7 +383,7 @@ describe("a value in a nested block stays a value", () => {
     "what is written below an `if` value ending in `%s` is read as it is below a `1`",
     (arm) => {
       const values = [[`if ok then 1 else ${arm}`], ["if ok then", "  1", "else", `  ${arm}`], ["if ok then 1 else", `  if ok then 2 else ${arm}`]];
-      for (const header of ["define gadget {", "define style.mine {"]) {
+      for (const header of ["define gadget {", "define style.box {"]) {
         expect(readsBelow(header, ["1"]).length).toBeGreaterThan(5);
         for (const under of LINES_BELOW) {
           for (const value of values) {
@@ -400,7 +400,7 @@ describe("a value in a nested block stays a value", () => {
 
   test("the lines of an `if` statement are no fields of the block, and the fields below it keep their references", () => {
     const lines = ["if ok then", "  height = 3", "end"];
-    for (const header of ["define gadget {", "define style.mine {"]) {
+    for (const header of ["define gadget {", "define style.box {"]) {
       expect(readsBelow(header, lines), header).toEqual(readsBelow(header, ["print(1)"]));
       const reads = readsOf(below(header, lines, FIELDS_BELOW).text, 0);
       expect(reads.filter((read) => read.includes("deep.")).length, header).toBeGreaterThan(0);
@@ -419,8 +419,8 @@ describe("a value in a nested block stays a value", () => {
       "if true then\n1\nelse if false then 1 else best(2)\nlate = 7\n",
     ];
     const seen = OUTSIDE.map((lines) => {
-      const text = `${TYPE}define style.mine {\n  hover {\n    first = 5\n${lines}    last = 6\n  }\n}\n`;
-      return [reported(configured(text)).map(({ text: message }) => message), contextOf(text, "style", "mine").hover];
+      const text = `${TYPE}define style.box {\n  hover {\n    first = 5\n${lines}    last = 6\n  }\n}\n`;
+      return [reported(configured(text)).map(({ text: message }) => message), contextOf(text, "style", "box").hover];
     });
     expect(seen).toEqual([
       [
@@ -494,13 +494,13 @@ describe("a value in a nested block stays a value", () => {
   });
 
   test("an `if` left without its `end` keeps the fields above it", () => {
-    const written = nested("define style.mine {", ["if ring then", "  print(1)"]);
+    const written = nested("define style.box {", ["if ring then", "  print(1)"]);
     expect(reportsOf(written, 4).filter(({ from }) => from[0]! >= 0)).toHaveLength(1);
-    expect(contextOf(written.text, "style", "mine").hover).toEqual({ first: "5" });
+    expect(contextOf(written.text, "style", "box").hover).toEqual({ first: "5" });
   });
 
   test("a call is a list item in an ordinary `define`", () => {
-    const text = `function lib(x: number): number\n  return x\nend\n\n${TYPE}define gadget.mine {\n  hover {\n    lib(1)\n    lib(2)\n  }\n}\n`;
+    const text = `function lib(x: number): number\n  return x\nend\n\n${TYPE}define gadget.box {\n  hover {\n    lib(1)\n    lib(2)\n  }\n}\n`;
     expect(reported(configured(text))).toEqual([]);
   });
 
@@ -511,7 +511,7 @@ describe("a value in a nested block stays a value", () => {
 
   test("a list keeps its items beside a statement, and its warning on a named field", () => {
     expect(listOf("style", ["{ a = 1 }", "a.b = 1"])).toEqual([{ a: "1" }]);
-    const found = reportsOf(nested("define style.mine {", ["{ a = 1 }", "a.b = 1"]), 4);
+    const found = reportsOf(nested("define style.box {", ["{ a = 1 }", "a.b = 1"]), 4);
     expect(found.map(({ code, from }) => [code, from[0]])).toEqual(
       expect.arrayContaining([["ignored-list-field", -1], ["ignored-dotted-field", 1], ["ignored-list-field", 2]]),
     );
@@ -520,7 +520,7 @@ describe("a value in a nested block stays a value", () => {
 });
 
 test.each(CONFIG_KINDS)("a call in a nested block of a `%s` gets the report it gets at the top of the body", (kind) => {
-  const header = `define ${kind}.mine {`;
+  const header = `define ${kind}.box {`;
   for (const call of ["play()", "a.play(1)", "a:play()", "new ring()"]) {
     const top = reportsOf(atTop(header, [call]), 2).filter(({ from }) => from[0] === 0);
     expect(top, call).toMatchObject([{ text: call === "a:play()" ? coded("colon-in-field") : NOT_A_FIELD }]);
@@ -530,7 +530,7 @@ test.each(CONFIG_KINDS)("a call in a nested block of a `%s` gets the report it g
 
 test("a field without its `=` and a statement beside it are each reported once", () => {
   const lines = ["color: red", "a.b = 1", 'font "Arial"', "opacity", "  = 1", "return 1", "depth 2; a.b = 1; blend fade"];
-  const found = reportsOf(nested("define style.mine {", lines), 4).map(({ text, from }) => [from[0], text]);
+  const found = reportsOf(nested("define style.box {", lines), 4).map(({ text, from }) => [from[0], text]);
   expect(found.sort(([a], [b]) => Number(a) - Number(b))).toEqual([
     [0, coded("colon-in-field")],
     [1, DOTTED],
@@ -541,15 +541,15 @@ test("a field without its `=` and a statement beside it are each reported once",
     [6, DOTTED],
     [6, coded("unassigned-field-or-entries", { key: "blend" })],
   ]);
-  const plain = reportsOf(nested("define gadget.mine {", ["size", "  = 1", "a.b = 1"]), 4).map(({ from }) => from[0]);
+  const plain = reportsOf(nested("define gadget.box {", ["size", "  = 1", "a.b = 1"]), 4).map(({ from }) => from[0]);
   expect(plain).toEqual([0, 2]);
 });
 
-test.each(["define style.other", "layout other", "component other"])(
+test.each(["define style.span", "layout other", "component other"])(
   "a definition in a nested block gets the report it gets at the top of the body: %s",
   (opening) => {
     for (const kind of CONFIG_KINDS) {
-      const header = `define ${kind}.mine {`;
+      const header = `define ${kind}.box {`;
       const lines = [`${opening} {`, "}"];
       const top = reportsOf(atTop(header, lines), 2).filter(({ from }) => from[0] === 0);
       expect(top, kind).toMatchObject([{ text: NOT_A_FIELD }]);
@@ -559,8 +559,8 @@ test.each(["define style.other", "layout other", "component other"])(
 );
 
 describe("a declaration written inside a configuration definition gets one report", () => {
-  const OPENINGS = [["define style.other", "style"], ["layout other", "layout"], ["component other", "component"]];
-  const HEADERS = ["define style.mine", "override style", "override style.mine", "replace style.mine", "define animation.mine", "override animation"];
+  const OPENINGS = [["define style.span", "style"], ["layout other", "layout"], ["component other", "component"]];
+  const HEADERS = ["define style.box", "override style", "override style.box", "replace style.box", "define animation.box", "override animation"];
   const KEYWORD = "KEYWORD";
   const PLACES: [string, string[], string[], string?][] = [
     ["at the top of the body", [], []],
@@ -587,7 +587,7 @@ describe("a declaration written inside a configuration definition gets one repor
 
 test("editing a statement in a nested block reports what a cold compile does", { timeout: 300000 }, () => {
   const written = (line: string) =>
-    `${TYPE}define gadget.mine {\n  hover {\n    first = 5\n    ${line}\n  }\n}\n\ndefine style.mine {\n  hover {\n    first = 5\n    ${line}\n  }\n}\n`;
+    `${TYPE}define gadget.box {\n  hover {\n    first = 5\n    ${line}\n  }\n}\n\ndefine style.box {\n  hover {\n    first = 5\n    ${line}\n  }\n}\n`;
   const at = TYPE.split("\n").length + 2;
   const compiler = configured(written(""));
   let held = "";

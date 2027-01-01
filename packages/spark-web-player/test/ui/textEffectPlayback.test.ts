@@ -155,9 +155,11 @@ end
   test("looping opacity texteffect yields to author style overrides and reveals cleanly, while finite effect omits CSS animation rules", async () => {
     const { h, restore } = await renderBeat(
       `${LAYOUT}
-define style.told {
-  (>> .texteffect-wavy) {
-    animation_duration = "2s"
+override style.main {
+  (>> told) {
+    (>> .texteffect-wavy) {
+      animation_duration = "2s"
+    }
   }
 }
 

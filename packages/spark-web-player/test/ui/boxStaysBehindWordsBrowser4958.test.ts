@@ -42,20 +42,17 @@ define typewriter.receive {
 override style.textbox {
   position = "absolute"
   inset = 0
+  (>> frame) {
+    position = "absolute"
+    left = "0"
+    top = "0"
+    width = "300px"
+    height = "200px"
+    ${frame}
+  }
+  (>> ribbon) { position = "absolute" right = "0" bottom = "0" width = "10px" height = "10px" background = "rgb(255, 255, 0)" }
+  (>> backdrop) { position = "static" }
 }
-
-define style.frame {
-  position = "absolute"
-  left = "0"
-  top = "0"
-  width = "300px"
-  height = "200px"
-  ${frame}
-}
-
-define style.ribbon { position = "absolute" right = "0" bottom = "0" width = "10px" height = "10px" background = "rgb(255, 255, 0)" }
-
-define style.backdrop { position = "static" }
 
 define style.box {
   position = "absolute"
@@ -64,45 +61,46 @@ define style.box {
   ${box}
 }
 
-override style.action { ${action} }
-
-define style.thread { ${thread} }
-
-define style.messages {
-  position = "absolute"
-  inset = "0"
-  ${content}
+override style.action {
+  ${action}
+  (>> told) {
+    position = "absolute"
+    inset = "auto"
+    left = "100px"
+    top = "0"
+    width = "100px"
+    height = "100px"
+    padding = "0"
+    margin = "0"
+    color = "transparent"
+    background = "rgb(0, 128, 0)"
+    ${content}
+  }
 }
 
-define style.told {
-  position = "absolute"
-  inset = "auto"
-  left = "100px"
-  top = "0"
-  width = "100px"
-  height = "100px"
-  padding = "0"
-  margin = "0"
-  color = "transparent"
-  background = "rgb(0, 128, 0)"
-  ${content}
-}
-
-define style.bubble {
-  position = "absolute"
-  left = "0"
-  top = "0"
-  width = "150px"
-  height = "100px"
-  padding = "0"
-  margin = "0"
-  max_width = "none"
-  color = "transparent"
-  background = "rgb(255, 0, 0)"
-  opacity = 1
-  transition = "opacity 2s linear"
-  ${bubble}
-  (@hide) { opacity = 0 }
+define style.thread {
+  ${thread}
+  (>> messages) {
+    position = "absolute"
+    inset = "0"
+    ${content}
+  }
+  (>> bubble) {
+    position = "absolute"
+    left = "0"
+    top = "0"
+    width = "150px"
+    height = "100px"
+    padding = "0"
+    margin = "0"
+    max_width = "none"
+    color = "transparent"
+    background = "rgb(255, 0, 0)"
+    opacity = 1
+    transition = "opacity 2s linear"
+    ${bubble}
+    (@hide) { opacity = 0 }
+  }
 }
 
 scene start

@@ -55,8 +55,8 @@ describe("a line that a definition ignores is not read as running code (I-4306)"
   });
 
   test.each<[string, string, string[]]>([
-    ["a statement of a config kind", define("style.mine", 'return color("red")'), [ignored("1:2-1:21", 1)]],
-    ["a statement in a block of a config kind", define("style.mine", "states {", '  return color("red")', "}"), [ignored("2:4-2:23", 1)]],
+    ["a statement of a config kind", define("style.box", 'return color("red")'), [ignored("1:2-1:21", 1)]],
+    ["a statement in a block of a config kind", define("style.box", "states {", '  return color("red")', "}"), [ignored("2:4-2:23", 1)]],
     ["a statement in a block of a plain definition", define("hero", "states {", '  return color("red")', "}"), [ignored("2:4-2:23")]],
     ["what follows a field on its line", define("hero", 'a = 1, color "red" "blue"'), [ignored("1:9-1:27")]],
     ["an override", `define hero { a = 1 }\noverride hero {\n  color "red" "blue"\n}\n${SCENE}`, [ignored("2:2-2:20")]],
@@ -80,7 +80,7 @@ describe("a line that a definition ignores is not read as running code (I-4306)"
     expect(problems(compilerOf(text)).filter((problem) => problem.includes("builtin-type-call"))).toEqual(expected);
   });
 
-  describe.each(["hero", "character.hero", "style.mine"])("nor are the arms of an alternator on it, in `%s`", (head) => {
+  describe.each(["hero", "character.hero", "style.box"])("nor are the arms of an alternator on it, in `%s`", (head) => {
     const calls = (...lines: string[]) => problems(compilerOf(define(head, ...lines))).filter((problem) => problem.includes("builtin-type-call"));
 
     test.each([

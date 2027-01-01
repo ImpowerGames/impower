@@ -109,6 +109,51 @@ scene start
 end
 `;
 
+describe("a top-level style that names a part (I-4651)", () => {
+  const RED = `background_color = "${AUTHORED}"`;
+  const grounds = async (style: string): Promise<string[]> => {
+    const seen: string[] = [];
+    await showing(chat(style), async (page) => {
+      await until(page, ".message .bubble");
+      for (const bubble of [".message .bubble", ".note_card > .bubble"]) seen.push((await look(page, bubble)).background);
+    });
+    return seen;
+  };
+
+  test("colours that part in no layout, and does inside each layout's own style", async () => {
+    const [builtin] = await grounds("");
+    expect(builtin).not.toBe(AUTHORED);
+    expect(await grounds(`define style.bubble { ${RED} }`)).toEqual([builtin, CLEAR]);
+    expect(await grounds(`override style.chat { (>> bubble) { ${RED} } }`)).toEqual([AUTHORED, CLEAR]);
+    expect(await grounds(`define style.note_card { (>> bubble) { ${RED} } }`)).toEqual([builtin, AUTHORED]);
+  }, 120_000);
+
+  test("colours one of a component's several outer elements by `&` and its name or class, and not the others", async () => {
+    const source = (style: string) => `component rope_card {
+  plate { text "Rope" }
+  tray.accent { text "Old" }
+}
+layout wall { rope_card }
+${style}
+scene start
+  [[open wall]]
+  Hi there.
+end
+`;
+    const parts = async (style: string): Promise<string[]> => {
+      const seen: string[] = [];
+      await showing(source(style), async (page) => {
+        await until(page, ".wall .accent");
+        for (const part of [".wall .plate", ".wall .accent"]) seen.push((await look(page, part)).background);
+      });
+      return seen;
+    };
+    expect(await parts(`define style.accent { ${RED} }`)).toEqual([CLEAR, CLEAR]);
+    expect(await parts(`define style.rope_card { (&.accent) { ${RED} } }`)).toEqual([CLEAR, AUTHORED]);
+    expect(await parts(`define style.rope_card { (&.plate) { ${RED} } }`)).toEqual([AUTHORED, CLEAR]);
+  }, 120_000);
+});
+
 describe("a part of a built-in layout (#3607)", () => {
   test("is restyled inside its layout's style, and an element of its name elsewhere is not", async () => {
     await showing(chat(""), async (page) => {

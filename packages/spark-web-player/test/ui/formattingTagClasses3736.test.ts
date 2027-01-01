@@ -115,12 +115,14 @@ describe("inline text formatting tags apply via CSS classes (#3736)", () => {
     const { letters, css } = await renderStoryLine(
       "A <b>bold</b> and <u>underlined</u> word.",
       [
-        "define style.bold {",
-        "  text_weight = 900",
-        "}",
-        "define style.underline {",
-        '  text_decoration_color = "red"',
-        '  text_decoration_thickness = "3px"',
+        "override style.action {",
+        "  (>> bold) {",
+        "    text_weight = 900",
+        "  }",
+        "  (>> underline) {",
+        '    text_decoration_color = "red"',
+        '    text_decoration_thickness = "3px"',
+        "  }",
         "}",
       ].join("\n"),
     );
@@ -134,13 +136,15 @@ describe("inline text formatting tags apply via CSS classes (#3736)", () => {
     for (const el of underlineLetters) {
       expect(el.style.getPropertyValue("text-decoration-line")).toBe("");
     }
-    const boldIdx = css.indexOf("spark-web-player #game#game .bold {");
+    const action = css.indexOf("spark-web-player #game#game .action {");
+    expect(action).toBeGreaterThanOrEqual(0);
+    const boldIdx = css.indexOf("& .bold {", action);
     const boldBlock = css.slice(boldIdx, css.indexOf("}\n", boldIdx) + 2);
     expect(boldBlock).toContain("font-weight: 900;");
     expect(boldBlock).not.toContain("font-weight: 700;");
 
-    const underlineIdx = css.indexOf("spark-web-player #game#game .underline {");
-    const underlineBlock = css.slice(underlineIdx, css.indexOf("\n}", underlineIdx) + 2);
+    const underlineIdx = css.indexOf("& .underline {", action);
+    const underlineBlock = css.slice(underlineIdx, css.indexOf("}\n", underlineIdx) + 2);
     expect(underlineBlock).not.toContain("text-decoration-line");
     expect(underlineBlock).toContain("text-decoration-color: var(--theme-color-red);");
     expect(underlineBlock).toContain("text-decoration-thickness: 3px;");

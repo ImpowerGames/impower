@@ -29,7 +29,7 @@ const STYLES = Array.from({ length: 10 }, (_, i) =>
 
 const SCRIPT = [
   STYLES,
-  "define style.plain {",
+  "define style.box {",
   '  background_color = "blue"',
   "}",
   "",
@@ -52,6 +52,7 @@ const SCRIPT = [
   "  Hello.",
   "end",
   "",
+  ...Array.from({ length: 10 }, (_, i) => `layout card_${i} {\n  image\n}\n`),
 ].join("\n");
 
 const quiet = <T>(fn: () => T): T => {
@@ -91,7 +92,7 @@ describe("a compile reads each config define's body once, the lowering included 
     const counts = readsPerDefine();
     expect(configDefineStarts(SCRIPT).map((start) => counts.get(start) ?? 0)).toEqual(configDefineStarts(SCRIPT).map(() => 1));
     expect(Object.keys(styles(program.context))).toEqual(
-      expect.arrayContaining(["card_0", "card_9", "plain"]),
+      expect.arrayContaining(["card_0", "card_9", "box"]),
     );
   });
 
@@ -129,7 +130,7 @@ describe("the lowering reports a config define's reading diagnostics where the d
     const text = [
       ...Array.from({ length: 30 }, (_, i) => `define style.p_${i} { opacity = 1 }`),
       "",
-      "define style.broken {",
+      "define style.box {",
       "  corner = 8px",
       '  shadow = "x" .. y',
       "  a = { 1, 2",
@@ -141,8 +142,9 @@ describe("the lowering reports a config define's reading diagnostics where the d
       "  Hello.",
       "end",
       "",
+      ...Array.from({ length: 30 }, (_, i) => `layout p_${i} {\n  text "Hi"\n}\n`),
     ].join("\n");
-    const header = text.split("\n").indexOf("define style.broken {");
+    const header = text.split("\n").indexOf("define style.box {");
     expect(reportedBelow(compiled(text), header)).toEqual(
       expect.arrayContaining([
         [1, "Malformed number"],
@@ -157,7 +159,7 @@ describe("the lowering reports a config define's reading diagnostics where the d
     const text = [
       ...Array.from({ length: 30 }, (_, i) => `define style.p_${i} { opacity = 1 }`),
       "",
-      "define style.broken {",
+      "define style.box {",
       "  corner = 8px",
       "  x = cycle | (1",
       "  | 2 end",
@@ -169,6 +171,7 @@ describe("the lowering reports a config define's reading diagnostics where the d
       "  Hello.",
       "end",
       "",
+      ...Array.from({ length: 30 }, (_, i) => `layout p_${i} {\n  text "Hi"\n}\n`),
     ].join("\n");
     const expected = (header: number) =>
       expect.arrayContaining([
@@ -176,8 +179,8 @@ describe("the lowering reports a config define's reading diagnostics where the d
         [3, `Expected ')' (to close '(' at line ${header + 3}), got '|'`],
         [5, `Expected '}' (to close '{' at line ${header + 5}), got 'b'`],
       ]);
-    const header = text.split("\n").indexOf("define style.broken {");
-    const from = text.indexOf("define style.broken {");
+    const header = text.split("\n").indexOf("define style.box {");
+    const from = text.indexOf("define style.box {");
     const blank = "\n\n\n\n\n";
     const loweredAt = (at: number) => loweredDefines.filter((define) => define === at).length;
     const compiler = compiled(text);
@@ -197,7 +200,7 @@ describe("the lowering reports a config define's reading diagnostics where the d
   });
 
   test("a computed key whose expression holds a malformed alternator reports each diagnostic once", () => {
-    const text = ["define style.a {", "  [k] = cycle bad | 1 | 2 end", "}", "", "scene start", "  Hello.", "end", ""].join("\n");
+    const text = ["define style.span {", "  [k] = cycle bad | 1 | 2 end", "}", "", "scene start", "  Hello.", "end", ""].join("\n");
     const messages = reportedBelow(compiled(text), 0).map(([, message]) => String(message));
     expect(messages.filter((message) => isCoded(message, "value-before-arms"))).toHaveLength(1);
     expect(messages.filter((message) => message === coded("computed-config-key"))).toHaveLength(1);

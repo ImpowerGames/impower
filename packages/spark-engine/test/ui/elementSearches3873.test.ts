@@ -55,11 +55,13 @@ describe("two games in one process (I-3873)", () => {
 describe("an element that is leaving", () => {
   test("keeps what stands inside it out of every search, and gives it back once it has left", async () => {
     const h = createHarness(
-      `define style.thought {
-  opacity = 1
-  transition = "opacity 0.3s"
-  (@initial) { opacity = 0 }
-  (@hide) { opacity = 0 }
+      `override style.main {
+  (>> thought) {
+    opacity = 1
+    transition = "opacity 0.3s"
+    (@initial) { opacity = 0 }
+    (@hide) { opacity = 0 }
+  }
 }
 
 replace layout main {

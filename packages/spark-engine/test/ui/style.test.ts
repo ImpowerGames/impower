@@ -1,21 +1,22 @@
 import { describe, expect, test } from "vitest";
 import { createHarness } from "./harness/uiTestHarness";
 
-const SOURCE = `define style.said {
-  height = "100%"
-  (@screen_size(sm)) {
-    width = "100%"
+const SOURCE = `override style.main {
+  (>> said) {
+    height = "100%"
+    (@screen_size(sm)) {
+      width = "100%"
+    }
+    (> text) {
+      color = "black"
+      font_size = "3cqh"
+    }
   }
-  (> text) {
-    color = "black"
-    font_size = "3cqh"
+  (>> dialogue_background) {
+    background_image = image.ui_dialogue_box
+    position = "absolute"
+    aspect_ratio = "1341/381"
   }
-}
-
-define style.dialogue_background {
-  background_image = image.ui_dialogue_box
-  position = "absolute"
-  aspect_ratio = "1341/381"
 }
 
 define image.ui_dialogue_box {
