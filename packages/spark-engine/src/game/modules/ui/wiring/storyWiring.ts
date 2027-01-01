@@ -17,8 +17,10 @@ import { VmBindingRuntime } from "../reactive/VmBindingRuntime";
 import { UIStateStore } from "../state/UIStateStore";
 import { ElementTree } from "../tree/ElementTree";
 import { diagnosticsAtBinding } from "../utils/diagnosticsAtBinding";
+import { functionsSource } from "../utils/functionsSource";
 import { LiveClears } from "../utils/liveClears";
 import { LiveStreamSettings } from "../utils/liveStreamSettings";
+import type { BranchReads } from "../utils/standingBranches";
 import { streamKey } from "../utils/streamTemplate";
 import { TemplatedScopes } from "../utils/templatedScopes";
 import type { UICollaborators, UIHost } from "./UICollaborators";
@@ -83,6 +85,17 @@ export const wireDeclarations = ({ game, context }: UIHost, ui: UICollaborators)
   });
 };
 
+const branchReads = ({ bindings, flow }: UICollaborators): BranchReads => ({
+  quietly: (read) => bindings.quietly(read),
+  tracked: (read) => bindings.tracked(read),
+  bindParams: (component, call, caller, env) => flow.applyComponentParams(component, call, caller, env),
+  selectBranch: (node, env) => flow.selectBranch(node, env),
+  forEntries: (node, env) => flow.forEntries(node, env),
+  bindLoop: (node, env, key, value) => flow.bindLoopVars(node.bindings, env, key, value),
+  holdEntries: (entries) => bindings.refs.hold(entries.flat()),
+  releaseEnv: (env) => bindings.refs.releaseScope(env),
+});
+
 export const wireScopes = ({ game, simulating }: UIHost, ui: UICollaborators): void => {
   const { bindings, props, flow } = ui;
   ui.scopes = new TemplatedScopes({
@@ -142,8 +155,8 @@ export const wireLayoutRecords = ({ game }: UIHost, ui: UICollaborators): void =
   ui.stateStore = new UIStateStore();
   ui.openShowings = new OpenShowings({ store: ui.stateStore, catalog: ui.catalog, layouts: ui.layouts });
   ui.replayedBranches = new ReplayedBranches(
-    { store: ui.stateStore, showings: ui.openShowings, scopes: ui.scopes, bindings: ui.bindings },
-    () => game().program?.sparkle,
+    { store: ui.stateStore, showings: ui.openShowings, bindings: ui.bindings, reads: branchReads(ui) },
+    { sparkle: () => game().program?.sparkle, functionsSource: () => functionsSource(game().program?.chunks) },
   );
   ui.lineClaims = new LineClaims(
     { showings: ui.openShowings, layouts: ui.layouts, scopes: ui.scopes, replayed: ui.replayedBranches },

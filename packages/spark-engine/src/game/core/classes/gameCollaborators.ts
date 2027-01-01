@@ -302,7 +302,9 @@ const plannerHost = (
   },
   replayEnded: () =>
     eachModule((module) => module.onReplayEnd()),
-  restoreCheckpoint: (index) => game.restoreCheckpoint(index),
+  simulationFailed: () => game.module.ui.forgetReplay(),
+  restoreCheckpoint: (index) =>
+    game.restoreCheckpoint(index) && !game.module.ui.replayOutdated,
   checkpoint: () => game.checkpoint(),
   play: () => {
     game.module.ui.followReplay();
@@ -338,7 +340,12 @@ const checkpointHost = (
   releaseSnapshot: (snapshot) => vm.releaseSnapshot(snapshot),
   snapshotNeeds: (snapshot) => vm.snapshotNeeds(snapshot),
   snapshotsSize: (snapshots) => vm.snapshotsSize(snapshots),
-  saveWithoutStory: () => parts.saves.buildSave(true, false),
+  saveWithoutStory: () => {
+    if (game.replaying) {
+      game.module.ui.keepReplay();
+    }
+    return parts.saves.buildSave(true, false);
+  },
   saveOf: (snapshot) => {
     const routed =
       parts.planner.plannedRoute !== null && game.state !== "running";

@@ -1,4 +1,6 @@
+import { SparkdownCompiler } from "@impower/sparkdown/src/compiler";
 import { describe, expect, test } from "vitest";
+import { gameUnderTest } from "../harness/gameUnderTest";
 import { drawnElements } from "./harness/drawnElements";
 import { coordinator, finishThenPress } from "./harness/reactiveDrivers";
 import { createHarness, flushMicrotasks, MAIN_URI } from "./harness/uiTestHarness";
@@ -126,6 +128,59 @@ const CASES: { name: string; source: string; box: boolean }[] = [
   { name: "in an `if` turned off just before", source: story(IF, "Zero.\n& flag = false\nMIA: hello", ON), box: false },
 ];
 
+const BUMP = `store calls = 0
+store flag = true
+store items = {}
+
+function bump()
+  calls = calls + 1
+  return true
+end`;
+
+const counted = (body: string) => story(body, "Zero.\nOne.\nMIA: hello\n& flag = true\n& items[1] = 1\nTwo.\nThree.\nCalls {calls}.", BUMP);
+
+const around = (condition: string, body: string) => `if ${condition} then
+      ${body}
+    end`;
+
+const OWN = "content.own #kind=dialogue { text }";
+
+const COUNTED = [
+  { name: "a condition", body: around("bump()", OWN) },
+  { name: "one that reads a table", body: around("bump() and items[1] == nil", OWN) },
+  { name: "one around another", body: around("bump()", around("flag", OWN)) },
+  { name: "one inside another", body: around("flag", around("bump()", OWN)) },
+  { name: "a component's argument", body: "frame(bump())" },
+  { name: "one around a component", body: around("bump()", "frame(flag)") },
+];
+
+type StoryGame = Harness["game"];
+
+const standingOf = (game: StoryGame) => ({
+  calls: game.vm.global("calls"),
+  branches: JSON.parse(game.checkpointJson(game.newestCheckpoint())!).modules.ui.replayedBranches,
+});
+
+function routeTo(game: StoryGame, source: string, line: string) {
+  game.setStartFrom({ file: MAIN_URI, line: rowOf(source, line) });
+  game.simulate();
+  expect(game.simulation).toBe("success");
+}
+
+function carriedTo(game: StoryGame, source: string, line: string): boolean {
+  const to = game.locator.addressAt(MAIN_URI, rowOf(source, line), { beat: "first" })!;
+  const from = game.plannedRoute!.from;
+  const { validSteps, replayCheckpointIndex, checkpointIndex } = game.routeResumption(from, to);
+  const route = game.searchRoute(from, to)!;
+  const passed = game.routeStepsPassed;
+  game.replayPatchedRoute(
+    route,
+    validSteps == null ? undefined : { steps: validSteps, checkpoint: replayCheckpointIndex ?? checkpointIndex ?? -1 },
+  );
+  expect(game.simulation).toBe("success");
+  return game.routeStepsPassed - passed < route.steps.length;
+}
+
 describe("a preview routes a line by the branch its open layout shows, as play does (I-4219)", () => {
   test.each(CASES)("at the menu after a line whose element stands $name", async ({ source, box }) => {
     const open = ["scene_ui", ...(box ? ["textbox/dialogue"] : []), "choices"];
@@ -194,25 +249,105 @@ describe("a preview routes a line by the branch its open layout shows, as play d
     expect(h.game.module.ui.showingHoldsLine("scene_ui", "dialogue", {})).toBe(false);
   }, 60_000);
 
-  test("a condition that changes the story has run as often at the previewed line as in play", async () => {
-    const source = story(
-      `if bump() then
-      content.own #kind=dialogue { text }
-    end`,
-      "Zero.\nOne.\nMIA: hello\nCalls {calls}.",
-      `store calls = 0
+  test("a route saved before a component's argument was edited does not answer for the edited call", async () => {
+    const source = story("frame(flag)", "Zero.\nMIA: hello", ON);
+    const h = await routeLoaded(source, source.replace("frame(flag)", "frame(not flag)"), "hello");
+    expect(h.game.module.ui.showingHoldsLine("scene_ui", "dialogue", {})).toBe(false);
+  }, 60_000);
 
-function bump()
-  calls = calls + 1
-  return true
-end`,
-    );
+  test.each(COUNTED)("a condition that changes the story has run as often at the previewed line as in play: $name", async ({ body }) => {
+    const source = counted(body);
     const words = (h: Harness) => drawnElements(h)("action");
     const play = words(await playedToCalls(source));
     expect(play).toEqual([expect.stringMatching(/^Calls \d+\.$/)]);
     for (const h of await everyPreview(source, "Calls")) {
       expect(words(h)).toEqual(play);
     }
+  }, 60_000);
+
+  test.each(COUNTED.flatMap(({ name, body }) => ["One.", "hello", "Two."].map((from) => ({ name, body, from }))))(
+    "a route carried on from $from stands as a whole one does: $name",
+    ({ body, from }) => {
+      const source = counted(body);
+      const { game } = unconnected(source, rowOf(source, from));
+      routeTo(game, source, from);
+      expect(carriedTo(game, source, "Calls")).toBe(true);
+      const { game: whole } = unconnected(source, rowOf(source, "Calls"));
+      routeTo(whole, source, "Calls");
+      expect(standingOf(game)).toEqual(standingOf(whole));
+    },
+    60_000,
+  );
+
+  test.each([
+    { name: "a line after it", from: "calls}.", to: "calls}. More.", resumed: true },
+    { name: "the function", from: "calls + 1", to: "calls + 2", resumed: false },
+    { name: "the condition", from: "if bump() then", to: "if not bump() then", resumed: false },
+  ])("a route carried on after an edit to $name stands as a whole one does", ({ from, to, resumed }) => {
+    const before = counted(COUNTED[0]!.body);
+    const after = before.replace(from, to);
+    expect(after).not.toBe(before);
+    const compiler = new SparkdownCompiler();
+    compiler.configure({
+      useBuiltinsPrelude: true,
+      seedBuiltinsIntoStory: true,
+      files: [{ uri: MAIN_URI, type: "script", name: "main", ext: "sd", text: before, version: 1, languageId: "sparkdown" }],
+    } as never);
+    const compiled = () => compiler.compile({ textDocument: { uri: MAIN_URI } }).program;
+    const gameOf = (program: unknown) =>
+      gameUnderTest({ program, now: () => 0, setTimeout: ((run: () => void) => (run(), 0)) as never } as never);
+    const game = gameOf(compiled());
+    routeTo(game, before, "Calls");
+    compiler.updateDocument({ textDocument: { uri: MAIN_URI, version: 2 }, contentChanges: [{ text: after }] } as never);
+    const program = compiled();
+    game.updateProgram(program);
+    expect(carriedTo(game, after, "Calls")).toBe(resumed);
+    const whole = gameOf(program);
+    routeTo(whole, after, "Calls");
+    expect(standingOf(game)).toEqual(standingOf(whole));
+  }, 60_000);
+
+  test("a route that cannot be found leaves nothing of the replay before it", async () => {
+    const source = `store flag = true
+
+define character.mia {
+  name = "MIA"
+}
+
+layout main {
+  column {
+    ${IF}
+    content.said #kind=action { text }
+  }
+}
+
+scene start
+  Zero.
+  & flag = false
+  One.
+  MIA: hello
+  -> done
+  MIA: lonely
+end
+
+scene done
+  Done.
+end
+`;
+    const lonely = async (outcomes: [line: string, outcome: string][]) => {
+      const h = unconnected(source, rowOf(source, "lonely"));
+      for (const [line, outcome] of outcomes) {
+        h.game.setStartFrom({ file: MAIN_URI, line: rowOf(source, line) });
+        h.game.simulate();
+        expect(h.game.simulation).toBe(outcome);
+      }
+      await h.reconnect();
+      await flushMicrotasks(10);
+      await h.preview(rowOf(source, "lonely"));
+      await flushMicrotasks(30);
+      return openLayouts(h);
+    };
+    expect(await lonely([["hello", "success"], ["lonely", "fail"]])).toEqual(await lonely([["lonely", "fail"]]));
   }, 60_000);
 });
 

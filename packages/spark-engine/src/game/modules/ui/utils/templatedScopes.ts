@@ -14,7 +14,6 @@ import {
   type EntryPropName,
   type StreamPropName,
   type LayoutTreePath,
-  type LineRegion,
   type TemplateLabel,
   lineName,
 } from "@impower/sparkdown/src/compiler/syntax";
@@ -35,8 +34,6 @@ import type { Instructions, SurroundingReads } from "../../../core/types/Instruc
 import { callBase, placeName, slotPlace, type ElementPlace } from "../inspect/LayoutCatalog";
 import { showingName } from "../navigation/layoutPaths";
 import type { LoopEntry } from "./loopItems";
-import type { SavedBranch } from "../state/UIStateStore";
-import { branchSource, type BranchingNode } from "./mountedBranch";
 
 export type ScopeEnv = Record<string, unknown>;
 
@@ -77,22 +74,6 @@ interface DrawnFrom {
   base: string | undefined;
   slots?: ReadonlyMap<string, { children: readonly BodyNode[]; from: DrawnFrom }>;
 }
-
-interface BranchReads {
-  globals: ReadonlySet<string>;
-  tables: ReadonlySet<unknown>;
-}
-
-export type HasEntry = (owner: StreamNode, template: number) => boolean;
-
-export interface StandingBranch {
-  paths: readonly LayoutTreePath[];
-  chosen: number | undefined;
-  deps?: BranchReads;
-}
-
-const readsAny = ({ globals, tables }: BranchReads, changed: Deps): boolean =>
-  changed.globals.some((name) => globals.has(name)) || changed.tables.some((table) => tables.has(table));
 
 export type PathChoice = "showing" | "every";
 
@@ -386,37 +367,6 @@ export class TemplatedScopes {
     return read.failed ? mounted() : read.chosen;
   }
 
-  standingBranches(
-    layout: string,
-    before: ReadonlyMap<BranchingNode, StandingBranch> | undefined,
-    changed: Deps,
-    hasEntry: HasEntry,
-  ): ReadonlyMap<BranchingNode, StandingBranch> {
-    return new Map(
-      this.linePaths(layout, hasEntry).map(([node, paths]) => {
-        const known = before?.get(node);
-        const stands =
-          known?.deps !== undefined &&
-          known.paths.length === paths.length &&
-          known.paths.every((path, index) => path === paths[index]);
-        return [node, stands && !readsAny(known.deps!, changed) ? known : this.standingBranch(paths, node)];
-      }),
-    );
-  }
-
-  savedBranches(
-    layout: string,
-    saved: readonly SavedBranch[],
-    hasEntry: HasEntry,
-  ): ReadonlyMap<BranchingNode, StandingBranch> {
-    return new Map(
-      this.linePaths(layout, hasEntry).flatMap(([node, paths], index) => {
-        const { source, chosen } = saved[index] ?? {};
-        return source === branchSource(node) ? [[node, { paths, chosen }] as const] : [];
-      }),
-    );
-  }
-
   mounted(layout: string): void {
     if (!this.now.moved.has(layout)) {
       this.now.moved.set(layout, false);
@@ -614,7 +564,9 @@ export class TemplatedScopes {
     try {
       const { value: tracked, failed } = this._reads.quietly(() => this._reads.tracked(read));
       const { value, deps } = tracked;
-      const touched = reads.throughReplaced || readsAny(deps, changed);
+      const touched =
+        reads.throughReplaced ||
+        changed.globals.some((name) => deps.globals.has(name)) || changed.tables.some((table) => deps.tables.has(table));
       return { value, failed, touched };
     } finally {
       this.drop(reads);
@@ -735,23 +687,6 @@ export class TemplatedScopes {
       }
     }
     return undefined;
-  }
-
-  protected linePaths(layout: string, hasEntry: HasEntry): [BranchingNode, readonly LayoutTreePath[]][] {
-    const { lineRegions } = templatedPaths(this._reads.sparkle(), showingName(layout));
-    return ([...lineRegions] as [BranchingNode, readonly LineRegion[]][]).map(([node, regions]) => [
-      node,
-      regions.flatMap(({ path, template }) => (!template || hasEntry(template.owner, template.index) ? [path] : [])),
-    ]);
-  }
-
-  protected standingBranch(paths: readonly LayoutTreePath[], node: BranchingNode): StandingBranch {
-    return this.apart(() => {
-      const { value, deps } = this._reads.tracked(
-        () => this._reads.quietly(() => this.showingBranch(paths, node)).value,
-      );
-      return { paths, chosen: value, deps };
-    });
   }
 
   protected showingBranch(

@@ -36,8 +36,14 @@ export interface LineText extends LineLabels {
 }
 
 export interface SavedBranch {
-  source: string;
   chosen?: number;
+  globals?: string[];
+  tables?: true;
+}
+
+export interface SavedBranches {
+  source: string;
+  branches: (SavedBranch | null)[];
 }
 
 export interface OpenLayout {
@@ -84,7 +90,7 @@ export interface UIState {
   style?: Record<string, Record<string, string | null>>;
   attributes?: Record<string, Record<string, string | null>>;
   layout?: OpenLayout[];
-  replayedBranches?: Record<string, SavedBranch[]>;
+  replayedBranches?: Record<string, SavedBranches>;
   displayMode?: StartingDisplayMode;
   page?: PageState;
   streams?: Record<string, StreamState>;

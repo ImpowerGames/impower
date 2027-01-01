@@ -299,6 +299,18 @@ export class UIModule extends Module<UIState, UIMessageMap, UIBuiltins> {
     this.parts.replayedBranches.follow(instructions);
   }
 
+  keepReplay(): void {
+    this.parts.replayedBranches.save();
+  }
+
+  forgetReplay(): void {
+    this.parts.replayedBranches.forget();
+  }
+
+  get replayOutdated(): boolean {
+    return this.parts.replayedBranches.outdated;
+  }
+
   override onPreview() {
     this.image.forgetCleared();
   }
