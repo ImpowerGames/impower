@@ -88,6 +88,8 @@ const answers = ({ name, entry, layoutRoot }: PlacedEntry, target: string, kind:
   matchesSelector(entry.line, target) ||
   (kind === "image" && !layoutRoot && entry.words[0] !== CONTENT_TAG && matchesSelector(name, target));
 
+type Places = Pick<LiveClears, "drawnPaths" | "elementPaths">;
+
 interface ReachedEntry {
   placed: PlacedEntry;
   nth: number;
@@ -104,8 +106,19 @@ const reachedBy = (target: string, kind: ContentKind, open: readonly PlacedEntry
   const others = candidates.filter(
     (placed) => !named.includes(placed) && !placed.entry.words.some((word) => CONTENT_TAGS.has(word)),
   );
-  const reached = (settled ? named : [...named, ...others]).map((placed, nth) => ({ placed, nth }));
-  return index === undefined ? reached : reached.slice(Number(index), Number(index) + 1);
+  return (settled ? named : [...named, ...others]).map((placed, nth) => ({ placed, nth }));
+};
+
+const drawnBy = (target: string, kind: ContentKind, open: readonly PlacedEntry[], clears: Places): ReachedEntry[] => {
+  const reached = reachedBy(target, kind, open);
+  const index = target.includes("#") ? Number(target.split("#")[1]) : undefined;
+  const drawn = reached.some(({ placed }) => placed.entry.branch) ? clears.drawnPaths(kind, target) : undefined;
+  if (!drawn) {
+    return index === undefined ? reached : reached.slice(index, index + 1);
+  }
+  const paths = clears.elementPaths(kind, target);
+  const shown = new Set(index === undefined ? drawn : [drawn[index]]);
+  return reached.filter(({ nth }) => (paths[nth] === undefined ? index === undefined : shown.has(paths[nth])));
 };
 
 const elementPath = (key: string): string => key.split("|")[0] ?? key;
@@ -154,7 +167,7 @@ const withoutEmptied = (
 export const filledEntries = (
   state: UIState,
   open: readonly PlacedEntry[],
-  clears: Pick<LiveClears, "elementPaths">,
+  clears: Places,
 ): ImageHolderEntry[] => {
   const withContent = (kind: ContentKind, { entry, content }: PlacedEntry): ImageHolderEntry[] => [
     entry,
@@ -164,7 +177,7 @@ export const filledEntries = (
     if (!written?.some(({ text }) => text)) {
       return [];
     }
-    return withoutEmptied(reachedBy(target, "text", open), emptiedTexts(state, target), () =>
+    return withoutEmptied(drawnBy(target, "text", open, clears), emptiedTexts(state, target), () =>
       clears.elementPaths("text", target),
     ).filter((reached) => holdsText(state, target, reached, clears));
   });
@@ -172,7 +185,7 @@ export const filledEntries = (
     if (!pictureShown(events)) {
       return [];
     }
-    return withoutEmptied(reachedBy(target, "image", open), emptiedPictures(state), () =>
+    return withoutEmptied(drawnBy(target, "image", open, clears), emptiedPictures(state), () =>
       clears.elementPaths("image", target),
     );
   });

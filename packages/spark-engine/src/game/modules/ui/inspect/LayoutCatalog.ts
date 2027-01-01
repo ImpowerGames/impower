@@ -658,10 +658,10 @@ export class LayoutCatalog {
     return this.numberedPlaces(name, this.openPlaces(layouts, this.placeTrees()), names).places.map(({ path }) => path);
   }
 
-  drawnPlaces(target: string, layouts: readonly OpenLayout[], placesIn: PlacesIn): ElementPlace[] {
+  drawnPlaces(target: string, layouts: readonly OpenLayout[], placesIn: PlacesIn, names: NamesRead = "all"): ElementPlace[] {
     const open = layouts.flatMap(({ path }) => this.tree.showings(path).map(({ root }) => root));
     const trees = this.treesOf(placesIn, new Set([...ALWAYS_OPEN_ROOTS, ...open]));
-    return this.numberedPlaces(target, this.openPlaces(layouts, trees), "all").places;
+    return this.numberedPlaces(target, this.openPlaces(layouts, trees), names).places;
   }
 
   protected numberedPlaces(

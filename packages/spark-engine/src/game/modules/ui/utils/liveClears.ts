@@ -12,7 +12,7 @@ import { initialLayouts, layoutEvents, routeLine } from "../../../core/classes/p
 import type { LayoutInstruction } from "../../../core/types/Instruction";
 import type { ClearReading, Instructions } from "../../../core/types/Instructions";
 import type { Element } from "../classes/helpers/Element";
-import type { ContentKind, LayoutCatalog, PlacesIn } from "../inspect/LayoutCatalog";
+import type { ContentKind, ElementPlace, LayoutCatalog, NamesRead, PlacesIn } from "../inspect/LayoutCatalog";
 import type { LineText, OpenLayout, UIState } from "../state/UIStateStore";
 import type { CastEntry } from "../types/CastState";
 import { isStoryRef } from "../reactive/storyValues";
@@ -230,10 +230,14 @@ export class LiveClears {
     return new Map(elements.map((other, index) => [other, drawn[index]!]));
   }
 
-  protected drawnInReplay(target: string): DrawnElement[] {
+  protected drawnPlaces(target: string, names: NamesRead): ElementPlace[] {
     const scopes = this._reads.scopes();
     const placesIn: PlacesIn = (nodes, root, layout) => scopes.drawnPlaces(nodes, root, layout);
-    const drawn = this.trapped(() => this._reads.catalog().drawnPlaces(target, this._reads.layouts(), placesIn)).value;
+    return this._reads.catalog().drawnPlaces(target, this._reads.layouts(), placesIn, names);
+  }
+
+  protected drawnInReplay(target: string): DrawnElement[] {
+    const drawn = this.trapped(() => this.drawnPlaces(target, "all")).value;
     return numbered(drawn.map(({ path = "", pass = "" }) => ({ key: path, pass: this.places.get(path) ? pass : "" })));
   }
 
@@ -279,6 +283,11 @@ export class LiveClears {
 
   elementPaths(kind: ContentKind, target: string): (string | undefined)[] {
     return this._reads.catalog().openPaths(target, this._reads.layouts(), kind === "image" ? "all" : "line");
+  }
+
+  drawnPaths(kind: ContentKind, target: string): (string | undefined)[] | undefined {
+    const { value, failed } = this.trapped(() => this.drawnPlaces(target, kind === "image" ? "all" : "line"));
+    return failed ? undefined : value.map(({ path }) => path);
   }
 
   livePaths(kind: ContentKind, target: string): string[] {

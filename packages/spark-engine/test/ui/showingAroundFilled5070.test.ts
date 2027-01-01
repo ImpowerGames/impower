@@ -67,6 +67,27 @@ describe("`@showing` of an element around one that a line fills answers while a 
     expect(own(await read(layouts, lines))).toEqual(names);
   });
 
+  test("only what is drawn of an `if` and a `for`", async () => {
+    const branches = (on: boolean, inner: string) => `store on = ${on}\nstore list = {1, 2}\nstore none = {}\n${hud(inner)}`;
+    const fills = [OPEN, "[[show emblem NIGHT]] Two."];
+    const inIf = "frame { if on then emblem { image } end }";
+    expect(own(await read(branches(true, inIf), fills))).toEqual([[], ["emblem", "frame"]]);
+    expect(own(await read(branches(false, inIf), fills))).toEqual([[], []]);
+    expect(own(await read(branches(true, inIf), [...fills, "& on = false\n  Three."]))).toEqual([[], ["emblem", "frame"], []]);
+    const either = "if on then left { emblem { image } } else right { emblem { image } } end";
+    expect(own(await read(branches(true, either), fills))).toEqual([[], ["emblem", "left"]]);
+    expect(own(await read(branches(false, either), fills))).toEqual([[], ["emblem", "right"]]);
+    const loop = (list: string) => `frame { for item in ${list} do emblem { image } end }`;
+    expect(own(await read(branches(true, loop("list")), fills))).toEqual([[], ["emblem", "frame"]]);
+    expect(own(await read(branches(true, loop("none")), fills))).toEqual([[], []]);
+  });
+
+  test("a number counts only the elements that are drawn", async () => {
+    const boxes = (on: boolean) => `store on = ${on}\n${hud("if on then left { box { image } } end\n  right { box { image } }")}`;
+    expect(own(await read(boxes(false), [OPEN, "[[show box#0 NIGHT]] Two."]))).toEqual([[], ["right", "box"]]);
+    expect(own(await read(boxes(true), [OPEN, "[[show box#0 NIGHT]] Two."]))).toEqual([[], ["left", "box"]]);
+  });
+
   test("only the elements that a line reaches, of several with the same name", async () => {
     const boxes = hud("left { box { image } }\n  right { box { image } }");
     expect(own(await read(boxes, [OPEN, "[[show box#1 NIGHT]] Two.", "[[show box NIGHT]] Three."]))).toEqual([
