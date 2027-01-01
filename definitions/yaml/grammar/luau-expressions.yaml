@@ -252,9 +252,17 @@ variables:
 
   # lookaround: `LuauThenExpression`'s end takes the whitespace before the `else` or `elseif` that goes on with the expression, and a keyword glued to its value. So whitespace that `LuauTernaryExpression` meets itself follows its else value, and a word after it, or glued to that value, belongs to the rules around the expression: a statement's own rule, or the `if` block or header that holds it. Only the text behind tells the else value from a clause keyword that waits for its own.
   LUAU_WORD_AFTER_TERNARY:
-    - (?<!{{LUAU_NAME_START_BEHIND}}{{LUAU_TERNARY_CLAUSE_WORD}}){{WS}}+{{LUAU_STATEMENT_CODE_START}}
+    - (?<!{{LUAU_NAME_START_BEHIND}}{{LUAU_TERNARY_CLAUSE_WORD}}){{WS}}+{{LUAU_AFTER_TERNARY_START}}
     - '{{LUAU_STATEMENT_GLUED_TO_VALUE}}'
     - '{{LUAU_COMMENT_AFTER_CLAUSE_VALUE}}'
+
+  LUAU_AFTER_TERNARY_START: '{{LUAU_STATEMENT_CODE_START}}'
+
+  # lookaround: as `LUAU_WORD_AFTER_TERNARY`, in an alternator's arm, where `LuauArmBlockBody` also reads a string, a table or a number after the else value, as the arm's next value.
+  LUAU_AFTER_TERNARY_IN_ARM_START:
+    - '{{LUAU_STATEMENT_CODE_START}}'
+    - '[`\d]'
+    - '{{LUAU_ARGUMENT_OPENER}}'
 
   LUAU_TERNARY_CLAUSE_WORD_BEHIND:
     - '{{LUAU_NAME_START_BEHIND}}{{LUAU_TERNARY_CLAUSE_WORD}}'

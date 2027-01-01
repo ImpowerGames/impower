@@ -143,9 +143,21 @@ describe("a value list goes on past the whitespace or the line break at its comm
       ["match 1 | 1 =>\n    x = same(6) 'One'\n  | other => 'No' end", "One"],
       ["cycle |\n    local n = 0 repeat n = n + 1 until n == same(2) 'done'\n  | 0 end", "done"],
       ["cycle | do x = (function() return type end)() 'a' end x | 0 end", "string"],
+      ["cycle | x = if true then 1 else same(7) 'You' | 0 end", "You"],
+      ["cycle | local p = if true then 1 elseif false then 2 else same(7) 'You' | 0 end", "You"],
+      ["cycle |\n    local p, q = 1,\n      if true then same(6) else same(7) 'You'\n  | 0 end", "You"],
+      ["cycle |\n    x =\n      if true then same(6) else same(7) 'You'\n  | 0 end", "You"],
+      ["cycle |\n    x = if true\n      then same(1)\n      else same(2) 'You'\n  | 0 end", "You"],
+      ["cycle | local n = 0 repeat n = n + 1 until n == if true then 2 else same(3) 'done' | 0 end", "done"],
     ];
     const text = `store x: any = 0\nstore y: any = 0\nfunction same(a)\n  return a\nend\n${arms.map(([arm], i) => `function f${i}()\n  return ${arm}\nend\n`).join("")}scene start\n${arms.map((_, i) => `  Got {f${i}()}`).join("\n")}\nend\n`;
     expect(play(text, context)).toEqual({ errors: [], output: arms.map(([, value]) => `Got ${value}`) });
+  });
+
+  test("in an arm of an `&` line", (context) => {
+    const arms = ["x = same(6) 'You'", "local p = same(6) 'You'", "x, y = 1, --[[c]] if true then same(6) else same(7) 'You'", "local p, q = 1, --[[c]] if true then same(6) else same(7) 'You'"];
+    const text = `store x: any = 0\nstore y: any = 0\nfunction same(a)\n  return a\nend\nscene start\n${arms.map((arm, i) => `  & local r${i} = cycle | ${arm} | 0 end\n  Got {r${i}}.`).join("\n")}\nend\n`;
+    expect(play(text, context)).toEqual({ errors: [], output: arms.map(() => "Got You.") });
   });
 
   test("while a comma after a definition's field separates it from the next", () => {

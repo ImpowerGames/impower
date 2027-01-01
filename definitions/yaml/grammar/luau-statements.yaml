@@ -1454,8 +1454,7 @@ repository:
   # opens at the `then`, whose line it sees whole. The second alternative is
   # a `then` glued to its condition, which the condition took (see
   # `LuauThenExpression`), so the arm opens right after it and `\G` holds
-  # there and nowhere later in the arm; `AFTER_LUAU_GLUED_THEN` refuses an arm
-  # that a comment's last word opened. A
+  # there and nowhere later in the arm. A
   # glued `then` that ends its line puts this rule at that line's end as it
   # opens, where `LuauThenOperator` has yet to read the line break, so the
   # end's `(?!\G)` keeps it from closing there. Ending at the end of the value's line, this

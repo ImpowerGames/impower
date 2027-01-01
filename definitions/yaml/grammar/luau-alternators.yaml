@@ -669,13 +669,18 @@ variants:
     of: [
       LuauBlockBody, LuauControlBlock, LuauDeclarations, LuauExpressionDeclarations, LuauReassignment,
       LuauVariableDefinition, LuauVariableDefinitionValue, LuauVariableAssignment, LuauAssignmentOperation,
-      LuauReturnStatement, LuauUntilCondition, LuauExpression, LuauArithmeticOperation, LuauCompareOperation, LuauConcatOperation, LuauLengthOperation,
-      LuauLogicalOperation, LuauTernaryExpression, LuauThenExpression, LuauElseExpression
+      LuauReturnStatement, LuauUntilCondition, LuauExpression, LuauArithmeticOperation, LuauCompareOperation,
+      LuauConcatOperation, LuauLengthOperation, LuauLogicalOperation, LuauTernaryExpression, LuauThenExpression,
+      LuauThenNextLineArm, LuauElseExpression, LuauCommaLineBreak, LuauAssignmentLineBreak, LuauLineContinuation,
+      LuauIndexerLineContinuation, LuauBodyLineContinuation, LuauBodyIndexerLineContinuation,
+      LuauMinusLineContinuation, LuauBodyCommaLineBreak, LuauBodyOperation, LuauBodyOperand,
+      LuauBodyArithmeticOperation, LuauBodyCompareOperation, LuauBodyConcatOperation, LuauBodyLogicalOperation
     ]
     with:
       LUAU_VALUE_GOES_ON_PAST_SPACE:
         - '{{WS}}*{{LUAU_MEMBER_OR_METHOD_START}}'
         - '{{LUAU_ARGUMENT_BEFORE_PAREN}}'
+      LUAU_AFTER_TERNARY_START: '{{LUAU_AFTER_TERNARY_IN_ARM_START}}'
 
   # lookaround: as for the set `LuauArm`, on an `&` line.
   LuauSparkdownExplicitArm:
@@ -689,12 +694,14 @@ variants:
       LuauSparkdownExplicitUntilCondition, LuauSparkdownExplicitExpression,
       LuauSparkdownExplicitArithmeticOperation, LuauSparkdownExplicitCompareOperation, LuauSparkdownExplicitConcatOperation, LuauSparkdownExplicitLengthOperation,
       LuauSparkdownExplicitLogicalOperation, LuauSparkdownExplicitTernaryExpression,
-      LuauSparkdownExplicitThenExpression, LuauSparkdownExplicitElseExpression
+      LuauSparkdownExplicitThenExpression, LuauSparkdownExplicitElseExpression, LuauSparkdownExplicitCommaLineBreak,
+      LuauSparkdownExplicitLineContinuation, LuauSparkdownExplicitIndexerLineContinuation
     ]
     with:
       LUAU_VALUE_GOES_ON_PAST_SPACE:
         - '{{WS}}*{{LUAU_MEMBER_OR_METHOD_START}}'
         - '{{LUAU_ARGUMENT_BEFORE_PAREN}}'
+      LUAU_AFTER_TERNARY_START: '{{LUAU_AFTER_TERNARY_IN_ARM_START}}'
 
   Arm:
     of: [...Marks, Nested*]
