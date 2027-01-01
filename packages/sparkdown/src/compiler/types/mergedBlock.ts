@@ -14,12 +14,5 @@ export const namesLook = (value: Struct): boolean => {
   return isReference(value) && $type === "filteredimage" && typeof $name === "string" && $name.includes(":");
 };
 
-export const mergedHalves = <Merged extends Struct>(above: Struct, own: Struct, merge: () => Merged): Merged =>
-  namesDefinition(own) ? (own as Merged) : { ...namesOf(above), ...merge() };
-
 export const mergedBlock = <Merged extends Struct>(above: Struct, own: Struct, merge: () => Merged, styled = false): Merged =>
-  namesLook(above) || (styled && namesDefinition(above)) ? (own as Merged) : mergedHalves(above, own, merge);
-
-export type BlockJoin = typeof mergedHalves;
-
-export const mergedStyleBlock: BlockJoin = (above, own, merge) => mergedBlock(above, own, merge, true);
+  namesDefinition(own) || namesLook(above) || (styled && namesDefinition(above)) ? (own as Merged) : { ...namesOf(above), ...merge() };

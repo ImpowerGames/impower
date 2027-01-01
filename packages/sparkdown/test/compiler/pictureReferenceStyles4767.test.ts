@@ -430,9 +430,9 @@ describe("a nested block over a style's picture replaces it, as it replaces a qu
   const inside = (value: unknown, path: readonly string[]): unknown =>
     path.reduce((held, key) => (held as Record<string, unknown> | undefined)?.[key], value);
 
-  const playing = (text: string, path = ["image"]) => {
-    const program = compile(FRAMED + STORED + text + SCENE);
-    expect(program.diagnostics?.[uri] ?? []).toEqual([]);
+  const playing = (text: string, path = ["image"], scene = SCENE, codes: string[] = []) => {
+    const program = compile(FRAMED + STORED + text + scene);
+    expect((program.diagnostics?.[uri] ?? []).map(({ code }) => code)).toEqual(codes);
     const { vm } = vmBackendUnderTest.create(program.chunks!, fixedHost());
     vm.run();
     const saved = vm.toSave("");
@@ -591,9 +591,56 @@ describe("a nested block over a style's picture replaces it, as it replaces a qu
   test.each([
     ["stored", "opacity = strength", 0.5],
     ["literal", "opacity = 0.5", "0.5"],
-  ])("in play, a style's %s block replaces names written by hand for every style", (_, row, opacity) => {
-    for (const { drawn } of playing(placed(NAMED, "override style") + stored("define style.box", row))) {
+  ])("in play, a style's %s block beside a value replaces names written by hand for every style", (_, row, opacity) => {
+    for (const { drawn } of playing(placed(NAMED, "override style") + besideValue(stored("define style.box", row)))) {
       expect(drawn).toEqual({ opacity });
+    }
+  });
+
+  const LOOK = '{ ["$type"] = "filteredimage", ["$name"] = "ui_box:shape.action", color = shade }';
+  const WIDE = '{ ["$type"] = "image", ["$name"] = "framed", color = shade, width = "3px" }';
+  const named: [string, string, object][] = [
+    ["an image's names", NAMED, { $type: "image", $name: "framed", color: "red" }],
+    ["a look's names", LOOK, { $type: "filteredimage", $name: "ui_box:shape.action", color: "red" }],
+    ["names and a literal", WIDE, { $type: "image", $name: "framed", color: "red", width: "3px" }],
+  ];
+
+  test.each(named)("in play, a table with %s beside a variable is one value", (_, table, image) => {
+    for (const above of ["", FADED, stored("define style.box", "opacity = strength")]) {
+      const text = above + placed(table, above.startsWith("define") ? "override style.box" : "define style.box");
+      for (const { held, drawn } of playing(text)) expect([held, drawn]).toEqual([image, image]);
+    }
+    for (const { drawn } of playing(placed(table, "override style") + lines("define style.box {", "  color = shade", "}"))) {
+      expect(drawn).toEqual(image);
+    }
+    for (const { held, drawn } of playing(placed(table, "define style.box") + stored("override style.box", "opacity = strength"))) {
+      expect([held, drawn]).toEqual([{ opacity: 0.5 }, { opacity: 0.5 }]);
+    }
+  });
+
+  const written = ['"ui_box:shape.action"', "image.ui_box:shape.action", "image.framed", NAMED, LOOK, WIDE];
+  const scene = (line: string) => lines("scene start", `  ${line}`, "  Hello.", "end");
+
+  test.each(written)("in play, what a scene writes replaces `%s` whole", (picture) => {
+    const own = besideValue(placed(picture, "define style.box"));
+    const everywhere = placed(picture, "override style") + lines("define style.box {", "  color = shade", "}");
+    for (const [text, field] of [[own, "style.box.image"], [everywhere, "style.image"]] as const) {
+      for (const [value, image] of [
+        ["{ opacity = strength }", { opacity: 0.5 }],
+        ["pic", { $type: "image", $name: "framed" }],
+      ] as const) {
+        const [story] = playing(lines("store pic: any = image.framed") + text, ["image"], scene(`& ${field} = ${value}`));
+        expect(story?.drawn).toEqual(image);
+      }
+    }
+  });
+
+  test.each(written)("in play, a second `define` with a stored table leaves one value whole, over `%s`", (picture) => {
+    const text = lines("store faded = { opacity = 0.5 }") + placed(picture, "define style.box") + placed("faded", "define style.box");
+    const isStored = picture.includes("shade");
+    const image = isStored ? named.find(([, table]) => table === picture)![2] : { opacity: 0.5 };
+    for (const { drawn } of playing(text, ["image"], SCENE, [isStored ? "redefinition" : "merged-redefinition"])) {
+      expect(drawn).toEqual(image);
     }
   });
 
