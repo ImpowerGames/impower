@@ -20,7 +20,7 @@ import type { BodyNode, ComponentNode, ElementNode, SlotNode, SparkProgram } fro
 import { readSparkleSelector, SHOWING_STATE } from "../../../../../../sparkle-style-transformer/src/utils/sparkleSelector";
 import { pathKey } from "../navigation/layoutPaths";
 import { ALWAYS_OPEN_LAYOUTS, layoutTreeOf, MANAGED_LAYOUTS } from "../navigation/layoutTree";
-import type { OpenLayout } from "../state/UIStateStore";
+import type { LineLabels, OpenLayout } from "../state/UIStateStore";
 import { isPagePlace } from "../types/PageState";
 import { bodyChildLists } from "../utils/bodyChildren";
 import { FontReferences, LayoutFontSources, type FontTable } from "./layoutFonts";
@@ -48,6 +48,7 @@ export interface ElementPlace {
   path?: string;
   pass?: string;
   node?: ElementNode;
+  limits?: LineLabels;
   layout?: string;
   certain: boolean;
   lists?: true;

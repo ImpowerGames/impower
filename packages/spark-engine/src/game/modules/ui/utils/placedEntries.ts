@@ -51,18 +51,10 @@ const withChildren = (
     return [drawn, ...withChildren(place.children, drawn, drawn.layouts)];
   });
 
-const limitOf = ({ place: { node } }: DrawnPlace, key: "variant" | "speaker"): string | undefined => {
-  const prop = node && ownEntry(node.props, key);
-  return prop?.kind === "literal" && prop.value !== "" ? String(prop.value) : undefined;
-};
+const isLimited = ({ place: { limits } }: DrawnPlace): boolean => Boolean(limits?.variant ?? limits?.speaker);
 
-const isLimited = (drawn: DrawnPlace): boolean => Boolean(limitOf(drawn, "variant") ?? limitOf(drawn, "speaker"));
-
-const fits = (drawn: DrawnPlace, line: LineText): boolean =>
-  (["variant", "speaker"] as const).every((key) => {
-    const limit = limitOf(drawn, key);
-    return limit === undefined || limit === line[key];
-  });
+const fits = ({ place: { limits } }: DrawnPlace, line: LineText): boolean =>
+  (!limits?.variant || limits.variant === line.variant) && (!limits?.speaker || limits.speaker === line.speaker);
 
 const isNamed = ({ place: { name, written = name } }: DrawnPlace, target: string): boolean =>
   name === target || written === target;

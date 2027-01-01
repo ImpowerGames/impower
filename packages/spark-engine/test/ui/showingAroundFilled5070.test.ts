@@ -102,6 +102,28 @@ describe("`@showing` of an element around one that a line fills answers while a 
     expect(own(await read(undrawn, [OPEN, "[[show box NIGHT]] Two."]))).toEqual([[], ["right", "box"]]);
   });
 
+  test("an element whose `#speaker` is a value", async () => {
+    const limited = (who: string) =>
+      `store who = "${who}"\n${hud("left { content #kind=dialogue #speaker={who} { text } }\n  right { content #kind=dialogue #speaker=SAM { text } }")}`;
+    const fills = [OPEN, "KIM: Two.", "SAM: Three."];
+    expect(own(await read(limited("KIM"), fills))).toEqual([[], ["left"], ["left", "right"]]);
+    expect(own(await read(limited("SAM"), fills))).toEqual([[], [], ["left", "right"]]);
+    expect(own(await read(limited(""), fills))).toEqual([[], ["left"], ["left", "right"]]);
+    const pass = hud(`for who in {"KIM", "SAM"} do\n    if who == "KIM" then left { content #kind=dialogue #speaker={who} { text } } else right { content #kind=dialogue #speaker={who} { text } } end\n  end`);
+    expect(own(await read(pass, fills))).toEqual([[], ["left"], ["left", "right"]]);
+  });
+
+  test("an element in a `match` and a layout that is open inside another", async () => {
+    const choose = (job: string) =>
+      `store job = "${job}"\n${hud(`match job do\n    case "knight"\n      left { box { image } }\n    case "mage"\n      right { box { image } }\n  end`)}`;
+    const fills = [OPEN, "[[show box NIGHT]] Two."];
+    expect(own(await read(choose("knight"), fills))).toEqual([[], ["left", "box"]]);
+    expect(own(await read(choose("mage"), fills))).toEqual([[], ["right", "box"]]);
+    expect(own(await read(choose("bard"), fills))).toEqual([[], []]);
+    const nested = `layout pocket {\n  inner { box { image } }\n}\n${hud("outer { slot { pocket } }")}`;
+    expect(own(await read(nested, fills))).toEqual([[], ["outer", "box", "inner"]]);
+  });
+
   test("the passes of a `for` whose `#clear` differs", async () => {
     const loop = (last: number) => hud(`for n in {1, 2} do\n    if n == 1 then left { box #clear={n == 1} { image } } else right { box #clear={n == ${last}} { image } } end\n  end`);
     const fills = [OPEN, "[[show box NIGHT]] Two.", "Three."];
