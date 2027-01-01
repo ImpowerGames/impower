@@ -46,7 +46,7 @@ const played = (context: RecordingContext, value: string, ...body: string[]) => 
 const VALUES = [
   ["nil", "nil"],
   ["a boolean", "true"],
-  ["an integer", "10 // 2"],
+  ["an integer", "10 \\ 2"],
   ["a fraction", "1 / 4"],
   ["a whole float", "10 / 2"],
   ["a large float", "1e300"],

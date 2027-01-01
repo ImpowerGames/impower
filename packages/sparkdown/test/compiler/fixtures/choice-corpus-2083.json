@@ -17717,7 +17717,7 @@
   },
   {
    "id": "plain-styled-28",
-   "source": "store t = {\"a\", \"b\"}\nstore x = true\nscene start\n  choose\n    * * {x // 2} {x // 2} [a]\n      Body.\n      done\n  end\nend\nscene next\n  Next.\n  done\nend\n",
+   "source": "store t = {\"a\", \"b\"}\nstore x = true\nscene start\n  choose\n    * * {x \\ 2} {x \\ 2} [a]\n      Body.\n      done\n  end\nend\nscene next\n  Next.\n  done\nend\n",
    "first": "",
    "choices": [],
    "runs": [],
@@ -17725,7 +17725,7 @@
     "RUNTIME ERROR: 'main' line 5: attempt to perform arithmetic (idiv) on boolean and number"
    ],
    "diags": [],
-   "scopes": "be658007"
+   "scopes": "8c093427"
   },
   {
    "id": "plain-styled-29",
@@ -17981,7 +17981,7 @@
   },
   {
    "id": "plain-styled-44",
-   "source": "store t = {\"a\", \"b\"}\nstore x = true\nscene start\n  choose\n    + *a {`b`} c* {x // 2} .. {[[a]]} *far {[[a]]} away*\n      Body.\n      done\n  end\nend\nscene next\n  Next.\n  done\nend\n",
+   "source": "store t = {\"a\", \"b\"}\nstore x = true\nscene start\n  choose\n    + *a {`b`} c* {x \\ 2} .. {[[a]]} *far {[[a]]} away*\n      Body.\n      done\n  end\nend\nscene next\n  Next.\n  done\nend\n",
    "class": "A",
    "first": "<b=1>a b c</b>",
    "choices": [],
@@ -17990,7 +17990,7 @@
     "RUNTIME ERROR: 'main' line 5: attempt to perform arithmetic (idiv) on boolean and number"
    ],
    "diags": [],
-   "scopes": "596da79a"
+   "scopes": "e0da5959"
   },
   {
    "id": "plain-styled-45",
@@ -18039,7 +18039,7 @@
   },
   {
    "id": "plain-styled-48",
-   "source": "store t = {\"a\", \"b\"}\nstore x = true\nscene start\n  choose\n    +{x // 2} {x and 1}\n      Body.\n      done\n  end\nend\nscene next\n  Next.\n  done\nend\n",
+   "source": "store t = {\"a\", \"b\"}\nstore x = true\nscene start\n  choose\n    +{x \\ 2} {x and 1}\n      Body.\n      done\n  end\nend\nscene next\n  Next.\n  done\nend\n",
    "first": "+",
    "choices": [],
    "runs": [],
@@ -18047,7 +18047,7 @@
     "RUNTIME ERROR: 'main' line 5: attempt to perform arithmetic (idiv) on boolean and number"
    ],
    "diags": [],
-   "scopes": "1dcaa5a3"
+   "scopes": "df4efbb4"
   },
   {
    "id": "plain-styled-49",
@@ -18542,7 +18542,7 @@
   },
   {
    "id": "plain-styled-79",
-   "source": "store t = {\"a\", \"b\"}\nstore x = true\nscene start\n  choose\n    +{x // 2}\n      Body.\n      done\n  end\nend\nscene next\n  Next.\n  done\nend\n",
+   "source": "store t = {\"a\", \"b\"}\nstore x = true\nscene start\n  choose\n    +{x \\ 2}\n      Body.\n      done\n  end\nend\nscene next\n  Next.\n  done\nend\n",
    "first": "+",
    "choices": [],
    "runs": [],
@@ -18550,7 +18550,7 @@
     "RUNTIME ERROR: 'main' line 5: attempt to perform arithmetic (idiv) on boolean and number"
    ],
    "diags": [],
-   "scopes": "0575529d"
+   "scopes": "1ab70370"
   },
   {
    "id": "plain-styled-80",
@@ -18653,7 +18653,7 @@
   },
   {
    "id": "plain-styled-86",
-   "source": "store t = {\"a\", \"b\"}\nstore x = true\nscene start\n  choose\n    + label lbl\n      {x // 2}{#{{{1}}}} *a {x} b* *a {x} b*\n      Body.\n      done\n  end\nend\nscene next\n  Next.\n  done\nend\n",
+   "source": "store t = {\"a\", \"b\"}\nstore x = true\nscene start\n  choose\n    + label lbl\n      {x \\ 2}{#{{{1}}}} *a {x} b* *a {x} b*\n      Body.\n      done\n  end\nend\nscene next\n  Next.\n  done\nend\n",
    "first": "",
    "choices": [],
    "runs": [],
@@ -18661,7 +18661,7 @@
     "RUNTIME ERROR: 'main' line 5: attempt to perform arithmetic (idiv) on boolean and number"
    ],
    "diags": [],
-   "scopes": "404aceb8"
+   "scopes": "b3d2e233"
   },
   {
    "id": "plain-styled-87",
@@ -18939,7 +18939,7 @@
   },
   {
    "id": "plain-styled-104",
-   "source": "store t = {\"a\", \"b\"}\nstore x = true\nscene start\n  choose\n    * ::{x}::{x // 2} *far {\"\\n\"} away* *{#{{1}}} b*\n      Body.\n      done\n  end\nend\nscene next\n  Next.\n  done\nend\n",
+   "source": "store t = {\"a\", \"b\"}\nstore x = true\nscene start\n  choose\n    * ::{x}::{x \\ 2} *far {\"\\n\"} away* *{#{{1}}} b*\n      Body.\n      done\n  end\nend\nscene next\n  Next.\n  done\nend\n",
    "first": "<shaky=1>true</shaky>",
    "choices": [],
    "runs": [],
@@ -18947,7 +18947,7 @@
     "RUNTIME ERROR: 'main' line 5: attempt to perform arithmetic (idiv) on boolean and number"
    ],
    "diags": [],
-   "scopes": "0477a593"
+   "scopes": "80b3ab30"
   },
   {
    "id": "plain-styled-105",
@@ -18987,7 +18987,7 @@
   },
   {
    "id": "plain-styled-107",
-   "source": "store t = {\"a\", \"b\"}\nstore x = true\nscene start\n  choose\n    + label lbl\n      _u {x}_{x // 2}\n      Body.\n      done\n  end\nend\nscene next\n  Next.\n  done\nend\n",
+   "source": "store t = {\"a\", \"b\"}\nstore x = true\nscene start\n  choose\n    + label lbl\n      _u {x}_{x \\ 2}\n      Body.\n      done\n  end\nend\nscene next\n  Next.\n  done\nend\n",
    "first": "<u=1>u true</u>",
    "choices": [],
    "runs": [],
@@ -18995,7 +18995,7 @@
     "RUNTIME ERROR: 'main' line 5: attempt to perform arithmetic (idiv) on boolean and number"
    ],
    "diags": [],
-   "scopes": "a2eff426"
+   "scopes": "bfb859dd"
   },
   {
    "id": "plain-styled-108",
@@ -19034,7 +19034,7 @@
   },
   {
    "id": "plain-styled-110",
-   "source": "store t = {\"a\", \"b\"}\nstore x = true\nscene start\n  choose\n    if x then\n      + {'q'} *far {\"/*\"} away* {x + 1} {x // 2}\n        Body.\n        done\n    end\n  end\nend\nscene next\n  Next.\n  done\nend\n",
+   "source": "store t = {\"a\", \"b\"}\nstore x = true\nscene start\n  choose\n    if x then\n      + {'q'} *far {\"/*\"} away* {x + 1} {x \\ 2}\n        Body.\n        done\n    end\n  end\nend\nscene next\n  Next.\n  done\nend\n",
    "first": "q <b=1>far /* away</b>",
    "choices": [],
    "runs": [],
@@ -19042,7 +19042,7 @@
     "RUNTIME ERROR: 'main' line 6: attempt to perform arithmetic (add) on boolean and number"
    ],
    "diags": [],
-   "scopes": "603abb55"
+   "scopes": "fe7def56"
   },
   {
    "id": "plain-styled-111",
@@ -19173,7 +19173,7 @@
   },
   {
    "id": "plain-styled-119",
-   "source": "store t = {\"a\", \"b\"}\nstore x = true\nscene start\n  choose\n    if x then\n      + {x // 2}  \n        Body.\n        done\n    end\n  end\nend\nscene next\n  Next.\n  done\nend\n",
+   "source": "store t = {\"a\", \"b\"}\nstore x = true\nscene start\n  choose\n    if x then\n      + {x \\ 2}  \n        Body.\n        done\n    end\n  end\nend\nscene next\n  Next.\n  done\nend\n",
    "first": "",
    "choices": [],
    "runs": [],
@@ -19181,7 +19181,7 @@
     "RUNTIME ERROR: 'main' line 6: attempt to perform arithmetic (idiv) on boolean and number"
    ],
    "diags": [],
-   "scopes": "5ccb65eb"
+   "scopes": "edcb4900"
   },
   {
    "id": "plain-styled-120",
@@ -19399,7 +19399,7 @@
   },
   {
    "id": "plain-styled-133",
-   "source": "store t = {\"a\", \"b\"}\nstore x = true\nscene start\n  choose\n    + *far {\"\\n\"} away*{x // 2}\n      Body.\n      done\n  end\nend\nscene next\n  Next.\n  done\nend\n",
+   "source": "store t = {\"a\", \"b\"}\nstore x = true\nscene start\n  choose\n    + *far {\"\\n\"} away*{x \\ 2}\n      Body.\n      done\n  end\nend\nscene next\n  Next.\n  done\nend\n",
    "first": "<b=1>far\naway</b>",
    "choices": [],
    "runs": [],
@@ -19407,7 +19407,7 @@
     "RUNTIME ERROR: 'main' line 5: attempt to perform arithmetic (idiv) on boolean and number"
    ],
    "diags": [],
-   "scopes": "ae1452ca"
+   "scopes": "62357449"
   },
   {
    "id": "plain-styled-134",
@@ -19751,15 +19751,15 @@
   },
   {
    "id": "plain-styled-154",
-   "source": "store t = {\"a\", \"b\"}\nstore x = true\nscene start\n  choose\n    + label lbl\n      # tag {x} {x}*{x // 2} *far {\"\\n\"} away*\n      Body.\n      done\n  end\nend\nscene next\n  Next.\n  done\nend\n",
+   "source": "store t = {\"a\", \"b\"}\nstore x = true\nscene start\n  choose\n    + label lbl\n      # tag {x} {x}*{x \\ 2} *far {\"\\n\"} away*\n      Body.\n      done\n  end\nend\nscene next\n  Next.\n  done\nend\n",
    "first": "Body.\n|BEAT|",
    "choices": [],
    "runs": [],
    "rt": [],
    "diags": [
-    "2@4:4-5:46 empty-choice"
+    "2@4:4-5:45 empty-choice"
    ],
-   "scopes": "12dd5e5f"
+   "scopes": "840fb223"
   },
   {
    "id": "plain-styled-155",
@@ -19877,7 +19877,7 @@
   },
   {
    "id": "plain-styled-162",
-   "source": "store t = {\"a\", \"b\"}\nstore x = true\nscene start\n  choose\n    +  {x // 2}\n      Body.\n      done\n  end\nend\nscene next\n  Next.\n  done\nend\n",
+   "source": "store t = {\"a\", \"b\"}\nstore x = true\nscene start\n  choose\n    +  {x \\ 2}\n      Body.\n      done\n  end\nend\nscene next\n  Next.\n  done\nend\n",
    "first": "",
    "choices": [],
    "runs": [],
@@ -19885,7 +19885,7 @@
     "RUNTIME ERROR: 'main' line 5: attempt to perform arithmetic (idiv) on boolean and number"
    ],
    "diags": [],
-   "scopes": "8ce07055"
+   "scopes": "ac0a3060"
   },
   {
    "id": "plain-styled-163",
@@ -20711,7 +20711,7 @@
   },
   {
    "id": "plain-styled-214",
-   "source": "store t = {\"a\", \"b\"}\nstore x = true\nscene start\n  choose\n    * {x // 2}~~{x}~~ *far {`a`} away* now [  \n      Body.\n      done\n  end\nend\nscene next\n  Next.\n  done\nend\n",
+   "source": "store t = {\"a\", \"b\"}\nstore x = true\nscene start\n  choose\n    * {x \\ 2}~~{x}~~ *far {`a`} away* now [  \n      Body.\n      done\n  end\nend\nscene next\n  Next.\n  done\nend\n",
    "first": "",
    "choices": [],
    "runs": [],
@@ -20719,7 +20719,7 @@
     "RUNTIME ERROR: 'main' line 5: attempt to perform arithmetic (idiv) on boolean and number"
    ],
    "diags": [],
-   "scopes": "401d8331"
+   "scopes": "63d4f3d6"
   },
   {
    "id": "plain-styled-215",
@@ -20936,7 +20936,7 @@
   },
   {
    "id": "plain-styled-229",
-   "source": "store t = {\"a\", \"b\"}\nstore x = true\nscene start\n  choose\n    +*Say {t[1]}* {x // 2}\n      Body.\n      done\n  end\nend\nscene next\n  Next.\n  done\nend\n",
+   "source": "store t = {\"a\", \"b\"}\nstore x = true\nscene start\n  choose\n    +*Say {t[1]}* {x \\ 2}\n      Body.\n      done\n  end\nend\nscene next\n  Next.\n  done\nend\n",
    "first": "+<b=1>Say a</b>",
    "choices": [],
    "runs": [],
@@ -20944,7 +20944,7 @@
     "RUNTIME ERROR: 'main' line 5: attempt to perform arithmetic (idiv) on boolean and number"
    ],
    "diags": [],
-   "scopes": "f028c4b5"
+   "scopes": "53b09b28"
   },
   {
    "id": "plain-styled-230",
@@ -21230,7 +21230,7 @@
   },
   {
    "id": "plain-styled-248",
-   "source": "store t = {\"a\", \"b\"}\nstore x = true\nscene start\n  choose\n    * * {x // 2} *{#{{1}}} b*\n      Body.\n      done\n  end\nend\nscene next\n  Next.\n  done\nend\n",
+   "source": "store t = {\"a\", \"b\"}\nstore x = true\nscene start\n  choose\n    * * {x \\ 2} *{#{{1}}} b*\n      Body.\n      done\n  end\nend\nscene next\n  Next.\n  done\nend\n",
    "first": "",
    "choices": [],
    "runs": [],
@@ -21238,7 +21238,7 @@
     "RUNTIME ERROR: 'main' line 5: attempt to perform arithmetic (idiv) on boolean and number"
    ],
    "diags": [],
-   "scopes": "ac67426b"
+   "scopes": "f741cd2e"
   },
   {
    "id": "plain-styled-249",
@@ -21260,7 +21260,7 @@
   },
   {
    "id": "plain-styled-257",
-   "source": "store t = {\"a\", \"b\"}\nstore x = true\nscene start\n  choose\n    if x then\n      + {x -- c}{x // 2}\n        Body.\n        done\n    end\n  end\nend\nscene next\n  Next.\n  done\nend\n",
+   "source": "store t = {\"a\", \"b\"}\nstore x = true\nscene start\n  choose\n    if x then\n      + {x -- c}{x \\ 2}\n        Body.\n        done\n    end\n  end\nend\nscene next\n  Next.\n  done\nend\n",
    "class": "B",
    "first": "",
    "choices": [
@@ -21279,7 +21279,7 @@
     "1@6:12-6:13 member-name-on-later-line",
     "1@6:8-6:12 {\"kind\":\"markdown\",\"value\":\"Expected the end of the expression, got 'Body'\"}"
    ],
-   "scopes": "08a39e29"
+   "scopes": "ab81f19c"
   },
   {
    "id": "plain-styled-261",
@@ -21331,7 +21331,7 @@
   },
   {
    "id": "plain-styled-269",
-   "source": "store t = {\"a\", \"b\"}\nstore x = true\nscene start\n  choose\n    + {x // 2} {`a`} *far {x --[[c]] + 1} away* now\n      Body.\n      done\n  end\nend\nscene next\n  Next.\n  done\nend\n",
+   "source": "store t = {\"a\", \"b\"}\nstore x = true\nscene start\n  choose\n    + {x \\ 2} {`a`} *far {x --[[c]] + 1} away* now\n      Body.\n      done\n  end\nend\nscene next\n  Next.\n  done\nend\n",
    "class": "B",
    "first": "",
    "choices": [],
@@ -21340,7 +21340,7 @@
     "RUNTIME ERROR: 'main' line 5: attempt to perform arithmetic (idiv) on boolean and number"
    ],
    "diags": [],
-   "scopes": "7bb74a5b"
+   "scopes": "274bdfaa"
   },
   {
    "id": "plain-styled-271",
@@ -21385,7 +21385,7 @@
   },
   {
    "id": "plain-styled-282",
-   "source": "store t = {\"a\", \"b\"}\nstore x = true\nscene start\n  choose\n    if x then\n      + label lbl\n        {x // 2}{'q'} *far {[[a]]} away*{4 / 2}\n        Body.\n        done\n    end\n  end\nend\nscene next\n  Next.\n  done\nend\n",
+   "source": "store t = {\"a\", \"b\"}\nstore x = true\nscene start\n  choose\n    if x then\n      + label lbl\n        {x \\ 2}{'q'} *far {[[a]]} away*{4 / 2}\n        Body.\n        done\n    end\n  end\nend\nscene next\n  Next.\n  done\nend\n",
    "class": "A",
    "first": "",
    "choices": [],
@@ -21394,7 +21394,7 @@
     "RUNTIME ERROR: 'main' line 6: attempt to perform arithmetic (idiv) on boolean and number"
    ],
    "diags": [],
-   "scopes": "0561f67e"
+   "scopes": "2f814db5"
   },
   {
    "id": "plain-styled-288",
@@ -21708,7 +21708,7 @@
   },
   {
    "id": "plain-styled-338",
-   "source": "store t = {\"a\", \"b\"}\nstore x = true\nscene start\n  choose\n    if x then\n      + label lbl\n        {`b{x}`}{x // 2} *far {[[a]]} away*\n        Body.\n        done\n    end\n  end\nend\nscene next\n  Next.\n  done\nend\n",
+   "source": "store t = {\"a\", \"b\"}\nstore x = true\nscene start\n  choose\n    if x then\n      + label lbl\n        {`b{x}`}{x \\ 2} *far {[[a]]} away*\n        Body.\n        done\n    end\n  end\nend\nscene next\n  Next.\n  done\nend\n",
    "class": "A",
    "first": "btrue",
    "choices": [],
@@ -21717,7 +21717,7 @@
     "RUNTIME ERROR: 'main' line 6: attempt to perform arithmetic (idiv) on boolean and number"
    ],
    "diags": [],
-   "scopes": "ad064f6e"
+   "scopes": "9af41af5"
   },
   {
    "id": "plain-styled-344",
@@ -22004,7 +22004,7 @@
   },
   {
    "id": "plain-styled-391",
-   "source": "store t = {\"a\", \"b\"}\nstore x = true\nscene start\n  choose\n    * {x // 2} *far {#{{{{1}}}}} away* now{x // 2}\n      Body.\n      done\n  end\nend\nscene next\n  Next.\n  done\nend\n",
+   "source": "store t = {\"a\", \"b\"}\nstore x = true\nscene start\n  choose\n    * {x \\ 2} *far {#{{{{1}}}}} away* now{x \\ 2}\n      Body.\n      done\n  end\nend\nscene next\n  Next.\n  done\nend\n",
    "first": "",
    "choices": [],
    "runs": [],
@@ -22012,7 +22012,7 @@
     "RUNTIME ERROR: 'main' line 5: attempt to perform arithmetic (idiv) on boolean and number"
    ],
    "diags": [],
-   "scopes": "0bc92527"
+   "scopes": "de53c46d"
   },
   {
    "id": "plain-styled-395",
@@ -22740,7 +22740,7 @@
   },
   {
    "id": "plain-styled-chain-1",
-   "source": "store t = {\"a\", \"b\"}\nstore x = true\nscene start\n  Lead *far {\"\\n\"} away* {\"a{b}\"} {x // 2}*far {[[a]]} away* \\\n  after\n  done\nend\nscene next\n  Next.\n  done\nend\n",
+   "source": "store t = {\"a\", \"b\"}\nstore x = true\nscene start\n  Lead *far {\"\\n\"} away* {\"a{b}\"} {x \\ 2}*far {[[a]]} away* \\\n  after\n  done\nend\nscene next\n  Next.\n  done\nend\n",
    "first": "Lead <b=1>far\naway</b> anil",
    "choices": [],
    "runs": [],
@@ -22750,7 +22750,7 @@
    "diags": [
     "2@3:29-3:30 unresolved-variable {\"name\":\"b\"}"
    ],
-   "scopes": "92d24011"
+   "scopes": "c7980fda"
   },
   {
    "id": "plain-styled-chain-2",
@@ -23051,7 +23051,7 @@
   },
   {
    "id": "plain-styled-chain-30",
-   "source": "store t = {\"a\", \"b\"}\nstore x = true\nscene start\n  Lead {x // 2}^{x}^ \\\n  after\n  done\nend\nscene next\n  Next.\n  done\nend\n",
+   "source": "store t = {\"a\", \"b\"}\nstore x = true\nscene start\n  Lead {x \\ 2}^{x}^ \\\n  after\n  done\nend\nscene next\n  Next.\n  done\nend\n",
    "first": "Lead",
    "choices": [],
    "runs": [],
@@ -23059,7 +23059,7 @@
     "RUNTIME ERROR: 'main' line 4: attempt to perform arithmetic (idiv) on boolean and number"
    ],
    "diags": [],
-   "scopes": "4b8d13f5"
+   "scopes": "d9b86a8c"
   },
   {
    "id": "plain-styled-chain-31",
@@ -23485,7 +23485,7 @@
   },
   {
    "id": "plain-styled-chain-71",
-   "source": "store t = {\"a\", \"b\"}\nstore x = true\nscene start\n  Lead *a {x // 2} {#{{{1}}}} {x and 1} \\\n  after\n  done\nend\nscene next\n  Next.\n  done\nend\n",
+   "source": "store t = {\"a\", \"b\"}\nstore x = true\nscene start\n  Lead *a {x \\ 2} {#{{{1}}}} {x and 1} \\\n  after\n  done\nend\nscene next\n  Next.\n  done\nend\n",
    "first": "Lead *a",
    "choices": [],
    "runs": [],
@@ -23493,7 +23493,7 @@
     "RUNTIME ERROR: 'main' line 4: attempt to perform arithmetic (idiv) on boolean and number"
    ],
    "diags": [],
-   "scopes": "42d289ed"
+   "scopes": "24be96c0"
   },
   {
    "id": "plain-styled-chain-72",
@@ -23551,7 +23551,7 @@
   },
   {
    "id": "plain-styled-chain-77",
-   "source": "store t = {\"a\", \"b\"}\nstore x = true\nscene start\n  Lead {x // 2} \\\n  after\n  done\nend\nscene next\n  Next.\n  done\nend\n",
+   "source": "store t = {\"a\", \"b\"}\nstore x = true\nscene start\n  Lead {x \\ 2} \\\n  after\n  done\nend\nscene next\n  Next.\n  done\nend\n",
    "first": "Lead",
    "choices": [],
    "runs": [],
@@ -23559,7 +23559,7 @@
     "RUNTIME ERROR: 'main' line 4: attempt to perform arithmetic (idiv) on boolean and number"
    ],
    "diags": [],
-   "scopes": "b684e1b9"
+   "scopes": "9b920ec2"
   },
   {
    "id": "plain-styled-chain-78",

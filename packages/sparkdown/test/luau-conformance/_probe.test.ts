@@ -3,6 +3,7 @@ import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { test } from "vitest";
 import { runConformanceSourceInternally } from "./conformanceTestHarness";
+import { toSparkdown } from "../luauSpelling";
 import { applyUpstreamPatches } from "./upstreamPatches";
 
 const __dirname = dirname(fileURLToPath(import.meta.url));
@@ -10,6 +11,9 @@ const UPSTREAM_ROOT = join(__dirname, "upstream", "conformance");
 
 const PROBE_FILE = "strconv.luau";
 
+
+const sparkdownText = (name: string): string =>
+  toSparkdown(applyUpstreamPatches(name, readFileSync(join(UPSTREAM_ROOT, name), "utf8")), "divisions").text;
 
 test(`survey: first blocker per failing fixture`, () => {
   const fixtures = [
@@ -23,10 +27,7 @@ test(`survey: first blocker per failing fixture`, () => {
     "vararg.luau",
   ];
   for (const name of fixtures) {
-    const src = applyUpstreamPatches(
-      name,
-      readFileSync(join(UPSTREAM_ROOT, name), "utf8"),
-    );
+    const src = sparkdownText(name);
     let firstError: string;
     try {
       const r = runConformanceSourceInternally(src);
@@ -44,10 +45,7 @@ test(`survey: first blocker per failing fixture`, () => {
 });
 
 test(`bisect-basic`, () => {
-  const src = applyUpstreamPatches(
-    "datetime.luau",
-    readFileSync(join(UPSTREAM_ROOT, "datetime.luau"), "utf8"),
-  );
+  const src = sparkdownText("datetime.luau");
   const lines = src.split("\n");
   const tryRange = (startLine: number, endLine: number) => {
     const slice = lines.slice(startLine - 1, endLine).join("\n");
@@ -74,10 +72,7 @@ test(`bisect-basic`, () => {
 
 test(`probe ${PROBE_FILE}`, () => {
   for (const name of [PROBE_FILE, "stringinterp.luau"]) {
-    const src = applyUpstreamPatches(
-      name,
-      readFileSync(join(UPSTREAM_ROOT, name), "utf8"),
-    );
+    const src = sparkdownText(name);
     const r = runConformanceSourceInternally(src, name);
     // eslint-disable-next-line no-console
     console.log(`[${name}] errors:`, r.errorMessages);

@@ -1,6 +1,6 @@
 a-divert-takes-no-operator-done-1-still-diverts-with-an-error-a-7e574ae2
 a-divert-takes-no-operator-done-2-still-diverts-with-an-error-a-2efaec03
-a-divert-takes-no-operator-done-2-still-diverts-with-an-error-a-f9a7ec07
+a-divert-takes-no-operator-done-2-still-diverts-with-an-error-a-656d60df
 a-divert-takes-no-operator-done-and-1-still-diverts-with-an-err-137887ba
 a-divert-takes-no-operator-done-x-still-diverts-with-an-error-a-d4569078
 a-method-call-in-a-later-arm
