@@ -41,7 +41,8 @@ const scene = (...body: readonly string[]) => [
 const lettered = (index: number, body: (letter: string) => readonly string[] = () => []) => [
   "  choose",
   ...["a", "b", "c"].flatMap((letter) => [
-    `    * (${letter}${index}) Pick ${letter}${index}`,
+    `    * label ${letter}${index}`,
+    `      Pick ${letter}${index}`,
     `      Told ${letter}${index}.`,
     ...body(letter),
   ]),
@@ -114,7 +115,7 @@ describe("menus in a row that nothing later asks about", () => {
 
   test("a pin on a later menu's option is followed", () => {
     const lines = scene(...repeated(10, lettered), "  Goal.");
-    const result = search(lines, "Goal.", { pin: "Pick c7", maxSteps: 10_000 });
+    const result = search(lines, "Goal.", { pin: "label c7", maxSteps: 10_000 });
     expect(result.picks).toEqual(
       repeated(10, (i) => [i === 7 ? "Pick c7" : `Pick a${i}`]),
     );
