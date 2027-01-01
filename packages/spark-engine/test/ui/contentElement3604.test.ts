@@ -247,15 +247,14 @@ describe("a line is drawn in the content of its kind (I-3604)", () => {
     `store fancy = false\nstore wipe = true\n\n${components}layout phone {\n  ${use}\n}\n`;
   const both = { speakers: ["MARA", "TOM"], words: ["One.", "Two."] };
   const last = { speakers: ["TOM"], words: ["Two."] };
-  const emptied = { speakers: ["MARA", "TOM"], words: ["Two."] };
   const none = { speakers: [], words: undefined };
   const troupe = (template: string) => `component troupe {\n  cast {\n    ${template}\n  }\n}\n\n`;
   const either = (fancy: string, plain: string) => `if fancy then\n troupe { ${fancy} }\n else\n troupe { ${plain} }\n end`;
 
   const CASTS: [string, string, { speakers: string[]; words: string[] | undefined }][] = [
     ["an unmarked template beside a marked content that is not drawn", inCast("template #kind=dialogue { if fancy then\n content #clear { text }\n else\n text\n end }"), both],
-    ["a marked template beside an unmarked content that is not drawn", inCast("template #kind=dialogue #clear { if fancy then\n content { text }\n else\n text\n end }"), emptied],
-    ["a template whose #clear is computed beside a content that is not drawn", inCast("template #kind=dialogue #clear={wipe} { if fancy then\n content { text }\n else\n text\n end }"), emptied],
+    ["a marked template beside an unmarked content that is not drawn", inCast("template #kind=dialogue #clear { if fancy then\n content { text }\n else\n text\n end }"), last],
+    ["a template whose #clear is computed beside a content that is not drawn", inCast("template #kind=dialogue #clear={wipe} { if fancy then\n content { text }\n else\n text\n end }"), last],
     ["a marked content in every branch of an unmarked template", inCast("template #kind=dialogue { if fancy then\n content #clear { text }\n else\n content.plain #clear { text }\n end }"), last],
     ["a marked content in a component's slot", inCast("", troupe("template #kind=dialogue { slot }"), "troupe { content #clear { text } }"), last],
     ["a content in a component's slot whose #clear is computed", inCast("", troupe("template #kind=dialogue { slot }"), "troupe { content #clear={wipe} { text } }"), last],

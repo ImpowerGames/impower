@@ -613,14 +613,13 @@ sparkdown [0..336]
  │   │   │   │       │       │       │   └─ DivertMark [197..199]: "->"
  │   │   │   │       │       │       ├─ LuauSparkdownExplicitDivertTargetLiteral_c3 [199..200]
  │   │   │   │       │       │       │   └─ OptionalWhitespace [199..200]: " "
- │   │   │   │       │       │       ├─ LuauSparkdownExplicitDivertTargetLiteral_c4 [200..205]
- │   │   │   │       │       │       │   └─ SparkdownExplicitDivertPath [200..205]
- │   │   │   │       │       │       │       ├─ SparkdownExplicitDivertPath_begin 200
- │   │   │   │       │       │       │       ├─ SparkdownExplicitDivertPath_content [200..205]
- │   │   │   │       │       │       │       │   └─ DivertPart [200..205]
- │   │   │   │       │       │       │       │       └─ DivertPartName [200..205]: "other"
- │   │   │   │       │       │       │       └─ SparkdownExplicitDivertPath_end 205
- │   │   │   │       │       │       └─ LuauSparkdownExplicitDivertTargetLiteral_c5 205
+ │   │   │   │       │       │       └─ LuauSparkdownExplicitDivertTargetLiteral_c4 [200..205]
+ │   │   │   │       │       │           └─ SparkdownExplicitDivertPath [200..205]
+ │   │   │   │       │       │               ├─ SparkdownExplicitDivertPath_begin 200
+ │   │   │   │       │       │               ├─ SparkdownExplicitDivertPath_content [200..205]
+ │   │   │   │       │       │               │   └─ DivertPart [200..205]
+ │   │   │   │       │       │               │       └─ DivertPartName [200..205]: "other"
+ │   │   │   │       │       │               └─ SparkdownExplicitDivertPath_end 205
  │   │   │   │       │       └─ LuauSparkdownAssignmentOperation_end 205
  │   │   │   │       └─ LuauSparkdownVariableAssignment_end 205
  │   │   │   └─ LuauSparkdownVariableDefinition_end 205

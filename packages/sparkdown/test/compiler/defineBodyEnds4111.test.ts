@@ -300,7 +300,7 @@ describe("a field after a mistaken statement on its line (I-4084)", () => {
 describe("a compound operator after a key in a definition (I-3941)", () => {
   const only = (key: string) => coded("compound-field-assignment", { key });
   const KEYS = ["color", '["color"]', "(color)"];
-  const OPERATORS = ["+=", "-=", "*=", "/=", "//=", "%=", "^=", "..="];
+  const OPERATORS = ["+=", "-=", "*=", "/=", "\\=", "%=", "^=", "..="];
 
   test.each(KEYS.flatMap((key) => OPERATORS.map((operator) => [key, operator] as const)))("`%s %s` is reported at the operator and stores nothing", (key, operator) => {
     const at = (line: number, column: number) => `error ${line}:${column}-${column + operator.length} ${only(key)}`;

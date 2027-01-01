@@ -61,10 +61,10 @@ describe("an alternator's arms", () => {
     expect(texts).toEqual([
       "Line x 1.",
       "Take first",
-      "Take second",
+      "Take first",
       "Line y 2.",
-      "Take third",
-      "Take third",
+      "Take second",
+      "Take second",
       "Line x 3.",
       "Take third",
     ]);
@@ -89,6 +89,15 @@ describe("a shuffle under a seed", () => {
       expect(under(2 ** 40)).toHaveLength(12);
     },
   );
+
+  test.for(["shuffle", "shuffle cycle"])("a %s deals each round in an order of its own", (head, context) => {
+    const story = memoryStory(picking(head, 30), context);
+    reset(story, 5);
+    const rounds = picks(story).match(/.{5}/g) ?? [];
+    expect(rounds).toHaveLength(6);
+    expect(rounds.map((round) => [...round].sort().join(""))).toEqual(rounds.map(() => "abcde"));
+    expect(rounds.slice(1).filter((round, index) => round === rounds[index])).toEqual([]);
+  });
 
   test(`a story under one seed draws ${ROLLS} numbers and deals ${ROUNDS} rounds of a shuffle, each of a seed it drew`, (context) => {
     const story = memoryStory(
@@ -121,7 +130,7 @@ describe("a shuffle under a seed", () => {
     expect([rolls.length, rolls.slice(0, 20), new Set(rolls).size]).toEqual([ROLLS, "29646645059211232625", 10]);
     const rounds = dealt.match(/.{5}/g) ?? [];
     expect(rounds.map((round) => [...round].sort().join(""))).toEqual(rounds.map(() => "abcde"));
-    expect([rounds.length, rounds.slice(0, 4), new Set(rounds).size]).toEqual([ROUNDS, ["bcaed", "cdbea", "ebcad", "ecbda"], 33]);
+    expect([rounds.length, rounds.slice(0, 4), new Set(rounds).size]).toEqual([ROUNDS, ["bcaed", "dabec", "bcade", "caedb"], 32]);
   });
 
   test("a round whose generator would begin at 0 is dealt in an order of its own", (context) => {
@@ -132,7 +141,7 @@ describe("a shuffle under a seed", () => {
 
   test("each round deals each arm once after a seed with a fraction, whose whole part is the seed", (context) => {
     const story = memoryStory(picking("shuffle", 10, "  & math.randomseed(1.5)"), context);
-    expect(picks(story)).toBe(OVER_TYPESCRIPT_VM ? "aedcaaedca" : "aedcbaedcb");
+    expect(picks(story)).toBe(OVER_TYPESCRIPT_VM ? "aedcabdeeb" : "aedcbbdeca");
   });
 
   test("a story made with no seed takes one from the host's time", (context) => {

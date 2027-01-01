@@ -44,8 +44,8 @@ std::string missedField(const SparkdownAnalysis::MissedField& field) {
 }
 std::string diagnostic(const Luau::TypeError& e, const std::string& missed = "") {
     std::string unknownName;
-    if (auto symbol = Luau::get<Luau::UnknownSymbol>(e); symbol && symbol->context == Luau::UnknownSymbol::Binding)
-        unknownName = ",\"unknownGlobal\":" + quote(symbol->name);
+    if (auto symbol = Luau::get<Luau::UnknownSymbol>(e); symbol)
+        unknownName = (symbol->context == Luau::UnknownSymbol::Binding ? ",\"unknownGlobal\":" : ",\"unknownType\":") + quote(symbol->name);
     return "{\"module\":" + quote(e.moduleName) + ",\"code\":" + std::to_string(e.code()) + ",\"kind\":" + quote(SparkdownAnalysis::errorKind(e)) +
         unknownName + missed + ",\"message\":" + quote(SparkdownAnalysis::withoutSeparateNames(Luau::toString(e))) + ",\"range\":" + location(e.location) + "}";
 }
@@ -371,7 +371,7 @@ EMSCRIPTEN_KEEPALIVE const char* analysis_unit_remove(const char* name) {
         return std::string("{\"status\":\"ok\"}");
     });
 }
-EMSCRIPTEN_KEEPALIVE const char* analysis_program_names(const char* values, const char* onlyTypes) {
+EMSCRIPTEN_KEEPALIVE const char* analysis_program_names(const char* values, const char* types) {
     return guard([&] {
         auto namesIn = [](const char* lines) {
             std::set<std::string> names;
@@ -379,7 +379,7 @@ EMSCRIPTEN_KEEPALIVE const char* analysis_program_names(const char* values, cons
             for (std::string name; std::getline(input, name);) if (!name.empty()) names.insert(name);
             return names;
         };
-        get().units.setProgramNames({namesIn(values), namesIn(onlyTypes)});
+        get().units.setProgramNames({namesIn(values), namesIn(types)});
         return std::string("{\"status\":\"ok\"}");
     });
 }
