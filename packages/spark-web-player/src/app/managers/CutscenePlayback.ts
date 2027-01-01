@@ -173,7 +173,7 @@ class Cutscene {
       e.preventDefault();
     }
     e.stopPropagation();
-    if (e.key === "Enter") {
+    if (e.key === "Enter" && !this._ended) {
       target?.closest("button")?.click();
     }
     this.end();
@@ -347,13 +347,14 @@ export class CutscenePlayback implements CutsceneOwner {
   protected makeWay(overlay: OverlayWithCutscene, replay: PreviewReplay | undefined): Cutscene | undefined {
     const pending = this._pendingReplay;
     const held = this._heldReplay;
-    const behind = replay && replay === held ? pending?.cutscene : undefined;
-    const preserved = replay && replay === pending ? held?.cutscene : undefined;
-    if (behind) {
-      replay?.cutscene?.end(true);
-    } else if (preserved && overlay.__sdCutscene === preserved) {
+    const other = replay && (replay === held ? pending : held)?.cutscene;
+    const lasting = other?.ended ? undefined : other;
+    const behind = replay === held ? lasting : undefined;
+    const preserved = replay === pending ? lasting : undefined;
+    replay?.cutscene?.end(true);
+    if (preserved && overlay.__sdCutscene === preserved) {
       preserved.motion.restore();
-    } else {
+    } else if (!behind) {
       this.end(true);
     }
     return behind;

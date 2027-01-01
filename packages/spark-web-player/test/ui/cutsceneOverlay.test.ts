@@ -589,6 +589,29 @@ layout total {
     expect(cutsceneOf(h.overlay)).toBeNull();
   });
 
+  test("a key that cuts its exit short does not press the button again", async () => {
+    const { h, answers } = await playing("faded", { layout: withHint });
+    await h.game.module.ui.applyLayoutInstructions([{ control: "open", name: "total" }], true);
+    const held = holdAnimations();
+    try {
+      const { tick } = await runBeat(h);
+      held.animations[0]!.finish();
+      await tick();
+      const button = cutsceneOf(h.overlay)!.querySelector(".button") as HTMLElement;
+      keyDown(button, "Enter");
+      await tick();
+      expect(answers).toHaveLength(0);
+      expect(h.overlay.querySelector(".total")?.textContent).toContain("Total 1");
+      expect(keyDown(button, "Enter").defaultPrevented).toBe(true);
+      await tick();
+      expect(answers).toHaveLength(1);
+      expect(cutsceneOf(h.overlay)).toBeNull();
+      expect(h.overlay.querySelector(".total")?.textContent).toMatch(/Total 1$/);
+    } finally {
+      held.restore();
+    }
+  });
+
   test("with no `image` plays the sound out of sight, and the story goes on after it", async () => {
     const { h, media, answers, advanced } = await playing("start", { layout: 'replace layout cutscene {\n  text "Listen"\n}\n' });
     const { tick } = await runBeat(h);
@@ -655,6 +678,10 @@ replace layout cutscene {
     const { h, media } = await playing("start", { layout: `define image.frame {
   src = "/file:/proj/frame.png"
 }
+define framing.close {
+  x = "60%"
+  zoom = 2
+}
 ` });
     const { tick } = await runBeat(h);
     const video = videoOf(h.overlay)!;
@@ -665,6 +692,9 @@ replace layout cutscene {
     await write([{ control: "show", assets: ["frame"] }]);
     expect(h.overlay.querySelectorAll(".cutscene .image > .instance")).toHaveLength(2);
     expect(videoOf(h.overlay)).toBe(video);
+    await write([{ control: "show", assets: ["frame"] }, { control: "animate", to: "close" }]);
+    expect(h.overlay.querySelectorAll(".cutscene .image > .framed")).toHaveLength(1);
+    expect(video.parentElement!.classList.contains("framed")).toBe(false);
     await write([{ control: "hide" }]);
     expect(video.isConnected).toBe(true);
     expect(video.hasAttribute("src")).toBe(true);
@@ -699,7 +729,7 @@ replace layout cutscene {
 });
 
 describe("a cutscene whose beat is played again in the stopped preview", () => {
-  async function replayed() {
+  async function previewed() {
     const line = lineOf("[[play intro]]");
     const h = createDOMHarness(SOURCE, line, { compose: true });
     const media = stubMedia(h.overlay);
@@ -712,6 +742,23 @@ describe("a cutscene whose beat is played again in the stopped preview", () => {
       h.game.update({ deltaMS: 100 } as Clock);
       await flushMicrotasks(30);
     };
+    const router: any = h.router;
+    const receive = router.receive.bind(router);
+    const holdRequest = () => {
+      const waiting: unknown[] = [];
+      router.receive = (message: any) => (message?.method === "ui/play-cutscene" ? void waiting.push(message) : receive(message));
+      return async () => {
+        router.receive = receive;
+        expect(waiting).toHaveLength(1);
+        waiting.forEach((message) => receive(message));
+        await flushMicrotasks(30);
+      };
+    };
+    return { h, media, replay, holdRequest };
+  }
+
+  async function replayed() {
+    const { h, media, replay } = await previewed();
     await replay(1);
     h.ui.cutscenes.confirmDisplay(1, false);
     const first = videoOf(h.overlay)!;
@@ -733,6 +780,42 @@ describe("a cutscene whose beat is played again in the stopped preview", () => {
     await flushMicrotasks(50);
     expect(cutsceneOf(h.overlay)).toBeNull();
     expect(first.hasAttribute("src")).toBe(false);
+  });
+
+  test("keeps no ended video under the next, when the one that played ends before the next arrives", async () => {
+    const { h, replay, holdRequest } = await previewed();
+    await replay(1);
+    h.ui.cutscenes.confirmDisplay(1, false);
+    const first = videoOf(h.overlay)!;
+    const arrive = holdRequest();
+    await replay(2);
+    fire(first, "ended");
+    await flushMicrotasks(30);
+    expect(cutsceneOf(h.overlay)).not.toBeNull();
+    await arrive();
+    expect(h.overlay.querySelectorAll(".cutscene video")).toHaveLength(1);
+    expect(videoOf(h.overlay)).not.toBe(first);
+    expect(first.hasAttribute("src")).toBe(false);
+  });
+
+  test("keeps no ended video over one that arrives after it", async () => {
+    const { h, replay, holdRequest } = await previewed();
+    const arrive = holdRequest();
+    await replay(1);
+    h.ui.cutscenes.confirmDisplay(1, false);
+    const router: any = h.router;
+    const holding = router.receive;
+    router.receive = (message: any) => (message?.params?.playId === 2 ? Object.getPrototypeOf(router).receive.call(router, message) : holding(message));
+    await replay(2);
+    const ended = videoOf(h.overlay)!;
+    fire(ended, "ended");
+    await flushMicrotasks(30);
+    await arrive();
+    expect(h.overlay.querySelectorAll(".cutscene video")).toHaveLength(1);
+    expect(videoOf(h.overlay)).not.toBe(ended);
+    fire(videoOf(h.overlay)!, "ended");
+    await flushMicrotasks(50);
+    expect(cutsceneOf(h.overlay)).toBeNull();
   });
 
   test("goes back to the one that plays when the next ends before it is taken up", async () => {
