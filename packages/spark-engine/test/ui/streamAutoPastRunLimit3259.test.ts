@@ -141,6 +141,57 @@ end
     expect(entries(h)).toHaveLength(200);
   });
 
+  test.each([[""], [" >>"]])(
+    "one click in an endless loop of instant lines ending in '%s' stops at the end of the part, and the stream goes on by itself (I-3821)",
+    async (mark) => {
+      const h = await play(`define character.RAFFLES {
+  name = "RAFFLES"
+}
+
+layout phone {
+  thread {
+    stream #advance=auto #pause=1s {
+      template.bubble #kind=dialogue { text }
+    }
+  }
+}
+
+scene start
+  [[open phone]]
+  RAFFLES: line1
+  -> loop
+end
+
+scene loop
+  RAFFLES: <speed=0>tick${mark}
+  -> loop
+end
+`);
+      expect(shown(h)).toBe("line1");
+      await typed(h);
+      const beats = (h.game as any)._beats;
+      const showBeat = beats.showBeat;
+      let lines = 0;
+      beats.showBeat = function (this: unknown, ...args: unknown[]) {
+        lines += 1;
+        expect(lines, "lines shown by one press").toBeLessThan(300);
+        return showBeat.apply(this, args);
+      };
+      await press(h);
+      expect(lines).toBe(99);
+      expect(shown(h)).toBe("tick");
+      expect(entries(h)).toHaveLength(100);
+      expect(reserved(h)).toBe(0);
+      expect(coordinator(h)._instructions.gatherEnds).toBe(true);
+      for (let i = 0; i < 10 && entries(h).length === 100; i += 1) {
+        lines = 0;
+        await tick(h, 200);
+      }
+      expect(h.game.ending).toBeNull();
+      expect(entries(h).length).toBeGreaterThan(100);
+    },
+  );
+
   test("a click on the last line of a gathered part moves to the next line, as at a wait", async () => {
     const lines = Array.from(
       { length: 110 },
