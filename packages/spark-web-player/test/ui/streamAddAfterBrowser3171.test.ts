@@ -45,22 +45,22 @@ layout phone {
   }
 }
 
-define style.thread {
-  gap = "6px"
-}
-
-define style.bubble {
-  transition_property = "opacity, translate, layout"
-  transition_duration = "0.38s"
-  transition_timing_function = "linear"
-  (@initial) { opacity = 0, translate = "0 12px" }
-  (@hide) { opacity = 0, transition_duration = "0.22s" }
-}
-
-define style.draft {
-  transition = "opacity 0.2s"
-  (@initial) { opacity = 0 }
-  (@hide) { opacity = 0 }
+define style.phone {
+  (>> thread) {
+    gap = "6px"
+  }
+  (>> bubble) {
+    transition_property = "opacity, translate, layout"
+    transition_duration = "0.38s"
+    transition_timing_function = "linear"
+    (@initial) { opacity = 0, translate = "0 12px" }
+    (@hide) { opacity = 0, transition_duration = "0.22s" }
+  }
+  (>> draft) {
+    transition = "opacity 0.2s"
+    (@initial) { opacity = 0 }
+    (@hide) { opacity = 0 }
+  }
 }
 
 scene start

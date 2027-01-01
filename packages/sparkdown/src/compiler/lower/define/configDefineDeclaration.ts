@@ -102,7 +102,7 @@ export function lowerStructDeclaration({
     ...(parent ? { $extends: parent } : {}),
     ...literal,
   };
-  if (type === "style" && literal === body) {
+  if (type === "style" && literal === body && !parent) {
     return {
       content: [],
       context: { [type]: { [name]: struct } },
@@ -122,7 +122,7 @@ export function lowerStructDeclaration({
     table,
     new StringExpression([new Text(name)]),
     new StringExpression([new Text(type)]),
-    new StringExpression([new Text(type === "style" ? "" : parent)]),
+    new StringExpression([new Text(parent)]),
   ]);
   const variableIdentifier = new Identifier(`$${type}_${name}`);
   variableIdentifier.debugMetadata = buildDebugMetadata(

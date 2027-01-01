@@ -13,8 +13,10 @@ layout phone {
   }
 }
 
-define style.bubble {
-  text_color = "white"
+define style.phone {
+  (>> bubble) {
+    text_color = "white"
+  }
 }
 
 scene start
@@ -70,14 +72,16 @@ An entry appears and leaves as any element does (see [Appearing and leaving](./S
 The newest entry is `@latest`, so a style can set it apart from the entries before it:
 
 ```sparkdown
-define style.bubble {
-  text_color = "white"
-  opacity = 0.5
-  (@latest) { opacity = 1 }
+define style.phone {
+  (>> bubble) {
+    text_color = "white"
+    opacity = 0.5
+    (@latest) { opacity = 1 }
+  }
 }
 ```
 
-A stream is an element like any other, so it takes classes and props, and a `define style.stream { … }` or a class styles it. It scrolls to keep its newest entry in view, as the text page does, when the stream or the element around it is given a height and lets its content scroll:
+A stream is an element like any other, so it takes classes and props, and a rule in its layout's style reaches it by name or by class: `(>> stream)` or `(>> thread)`. It scrolls to keep its newest entry in view, as the text page does, when the stream or the element around it is given a height and lets its content scroll:
 
 ```sparkdown
 layout phone {
@@ -86,9 +90,11 @@ layout phone {
   }
 }
 
-define style.thread {
-  overflow_y = "auto"
-  pointer_events = "auto"
+define style.phone {
+  (>> thread) {
+    overflow_y = "auto"
+    pointer_events = "auto"
+  }
 }
 ```
 
@@ -174,13 +180,15 @@ layout phone {
   }
 }
 
-define style.bubble {
-  transition_property = "opacity, translate, layout"
-  transition_duration = "0.38s"
-  (@initial) { opacity = 0, translate = "0 12px" }
-  (@show) { transition_duration = "0.2s" }
-  (@hide) { opacity = 0, transition_duration = "0.22s" }
-  (@carried) { background_color = "neutral95" }
+define style.phone {
+  (>> bubble) {
+    transition_property = "opacity, translate, layout"
+    transition_duration = "0.38s"
+    (@initial) { opacity = 0, translate = "0 12px" }
+    (@show) { transition_duration = "0.2s" }
+    (@hide) { opacity = 0, transition_duration = "0.22s" }
+    (@carried) { background_color = "neutral95" }
+  }
 }
 
 scene start
@@ -284,10 +292,12 @@ layout phone {
   }
 }
 
-define style.bubble {
-  transition_property = "opacity, translate, layout"
-  transition_duration = "0.38s"
-  (@initial) { opacity = 0, translate = "0 12px" }
+define style.phone {
+  (>> bubble) {
+    transition_property = "opacity, translate, layout"
+    transition_duration = "0.38s"
+    (@initial) { opacity = 0, translate = "0 12px" }
+  }
 }
 
 scene start
@@ -368,17 +378,18 @@ layout phone {
   }
 }
 
-define style.bubble {
-  transition_property = "opacity, translate, layout"
-  transition_duration = "0.38s"
-  (@initial) { opacity = 0, translate = "0 12px" }
-  (@hide) { opacity = 0, transition_duration = "0.22s" }
-}
-
-define style.draft {
-  transition = "opacity 0.2s"
-  (@initial) { opacity = 0 }
-  (@hide) { opacity = 0 }
+define style.phone {
+  (>> bubble) {
+    transition_property = "opacity, translate, layout"
+    transition_duration = "0.38s"
+    (@initial) { opacity = 0, translate = "0 12px" }
+    (@hide) { opacity = 0, transition_duration = "0.22s" }
+  }
+  (>> draft) {
+    transition = "opacity 0.2s"
+    (@initial) { opacity = 0 }
+    (@hide) { opacity = 0 }
+  }
 }
 
 scene start
@@ -441,9 +452,11 @@ replace layout main {
   }
 }
 
-define style.history {
-  overflow_y = "auto"
-  pointer_events = "auto"
+override style.main {
+  (>> history) {
+    overflow_y = "auto"
+    pointer_events = "auto"
+  }
 }
 ```
 
@@ -470,21 +483,21 @@ layout phone {
   }
 }
 
-define style.bubble {
-  transition_property = "opacity, translate, layout"
-  transition_duration = "0.38s"
-  (@initial) { opacity = 0, translate = "0 12px" }
-  (@hide) { opacity = 0, transition_duration = "0.22s" }
-}
-
-define style.outgoing {
-  (@initial) { opacity = 1, translate = "0 0" }
-}
-
-define style.draft {
-  transition = "opacity 0.2s"
-  (@initial) { opacity = 0 }
-  (@hide) { opacity = 0 }
+define style.phone {
+  (>> bubble) {
+    transition_property = "opacity, translate, layout"
+    transition_duration = "0.38s"
+    (@initial) { opacity = 0, translate = "0 12px" }
+    (@hide) { opacity = 0, transition_duration = "0.22s" }
+  }
+  (>> outgoing) {
+    (@initial) { opacity = 1, translate = "0 0" }
+  }
+  (>> draft) {
+    transition = "opacity 0.2s"
+    (@initial) { opacity = 0 }
+    (@hide) { opacity = 0 }
+  }
 }
 
 scene start
@@ -500,9 +513,9 @@ scene start
 end
 ```
 
-A click on the first reply empties the draft and fades the two messages while the bubble rises from the strip to the place above the bottom slot, where "maybe" then arrives. The `outgoing` style sets `@initial` to the settled look, so the rise is a sent bubble's only motion.
+A click on the first reply empties the draft and fades the two messages while the bubble rises from the strip to the place above the bottom slot, where "maybe" then arrives. The rule for `outgoing` sets `@initial` to the settled look, so the rise is a sent bubble's only motion.
 
-The word names an element by its name or by one of its classes, as a `define style.NAME { … }` does (see [Names and plain containers](./Structure.md#names-and-plain-containers)): `draft` names `dialogue.draft`, and `compose` would name the strip. The element is the first one written in the stream's own layout that carries the word; the entry itself does not count.
+The word names an element by its name or by one of its classes, as `(>> name) { … }` does in a style (see [Names and plain containers](./Structure.md#names-and-plain-containers)): `draft` names `dialogue.draft`, and `compose` would name the strip. The element is the first one written in the stream's own layout that carries the word; the entry itself does not count.
 
 - The entry starts at the place the element had just before the entry arrived, so an element the same beat empties still gives its place. At a send, the click that adds the bubble also empties the `#clear` draft, and the bubble starts where the draft was.
 - On the stream's stacking direction the entry's centre starts at that element's centre. Across the stream it is at its own place throughout, and it has its final size throughout.
@@ -525,9 +538,11 @@ layout log {
   }
 }
 
-define style.said {
-  transition_property = "layout"
-  transition_duration = "0.3s"
+define style.log {
+  (>> said) {
+    transition_property = "layout"
+    transition_duration = "0.3s"
+  }
 }
 ```
 
@@ -613,21 +628,20 @@ When a character and a layer share a name, the layer wins, and the editor warns 
 - `@latest` is true on the entry of whoever is speaking now, and on none during a line with no speaker or one whose speaker has no entry.
 
 ```sparkdown
-define style.actor {
-  left = "62%"
-  transition_property = "left, translate"
-  transition_duration = "0.18s"
-  (@initial) { translate = "64px 0" }
-  (#variant=left) {
-    left = "24%"
-    scale = "-1 1"
-    (@initial) { translate = "-64px 0" }
-  }
-  (#variant=right) { left = "76%" }
-  (@latest) { (> portrait) { filter = "none" } }
-}
-
 override style.stage {
+  (>> actor) {
+    left = "62%"
+    transition_property = "left, translate"
+    transition_duration = "0.18s"
+    (@initial) { translate = "64px 0" }
+    (#variant=left) {
+      left = "24%"
+      scale = "-1 1"
+      (@initial) { translate = "-64px 0" }
+    }
+    (#variant=right) { left = "76%" }
+    (@latest) { (> portrait) { filter = "none" } }
+  }
   (>> portrait) {
     filter = "brightness(55%) saturate(85%)"
     transition = "filter 0.26s"

@@ -26,8 +26,10 @@ layout holder {
   }
 }
 
-define style.emblem {
-  image = "PLAIN"
+define style.holder {
+  (>> emblem) {
+    image = "PLAIN"
+  }
 }
 
 scene start

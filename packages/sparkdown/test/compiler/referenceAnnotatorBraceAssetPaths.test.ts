@@ -40,7 +40,7 @@ const valueReads = (source: string, value: string): Read[] => {
 };
 
 const topLevel = (property: string, value: string) =>
-  valueReads(lines("define style.x {", `  ${property} = ${value}`, "}"), value);
+  valueReads(lines("define style.box {", `  ${property} = ${value}`, "}"), value);
 
 const IMAGE = "image.ui_box";
 const FONT = "font.review_font";
@@ -104,10 +104,10 @@ describe("ReferenceAnnotator · asset paths in brace-form blocks", () => {
       "scene start",
       "  Hi.",
       "end",
-      "define style.panel {",
+      "define style.span {",
       `  background_image = ${IMAGE}`,
       "}",
-      "define style.dialogue_text {",
+      "define style.preformatted {",
       `  font_family = ${FONT}`,
       "}",
     );
@@ -146,7 +146,7 @@ describe("ReferenceAnnotator · asset paths in brace-form blocks", () => {
         .map((d) => (reportText(d)))
         .filter((message) => isUnresolved(message));
     };
-    expect(warnings(lines("define style.panel {", "  background_image = image.nowhere", "}"))).toEqual([
+    expect(warnings(lines("define style.span {", "  background_image = image.nowhere", "}"))).toEqual([
       coded("unresolved-name", { type: "image", name: "nowhere" }),
     ]);
   });

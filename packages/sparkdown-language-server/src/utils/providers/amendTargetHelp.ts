@@ -23,6 +23,7 @@ import { getStack } from "@impower/textmate-grammar-tree/src/tree/utils/getStack
 import { type Tree } from "@lezer/common";
 import { type CompletionItem, CompletionItemKind, type Hover, MarkupKind, type Position } from "vscode-languageserver";
 import { kindLayoutText } from "./kindLayoutHelp";
+import { styledNames } from "./styledNames";
 import { isRuleKey, ruleHeader } from "./styleRuleKey";
 
 const HEADER = new RegExp(
@@ -36,10 +37,12 @@ const isTopLevelLine = (tree: Tree, lineFrom: number): boolean => {
   return !flowBlockHolding(statement);
 };
 
-const namesOf = (program: SparkProgram | undefined, type: string, trees: boolean): string[] =>
-  Object.entries(program?.context?.[type] ?? {})
-    .flatMap(([name, entry]) => (name.startsWith("$") || isTreeEntry(type, entry) !== trees ? [] : [name]))
+const namesOf = (program: SparkProgram | undefined, type: string, trees: boolean): string[] => {
+  const styled = type === "style" ? styledNames(program) : undefined;
+  return Object.entries(program?.context?.[type] ?? {})
+    .flatMap(([name, entry]) => (name.startsWith("$") || isTreeEntry(type, entry) !== trees || styled?.has(name) === false ? [] : [name]))
     .sort();
+};
 
 export const amendTargetCompletions = (
   document: SparkdownDocument,

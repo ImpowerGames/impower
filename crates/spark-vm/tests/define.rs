@@ -691,6 +691,61 @@ mod define {
         }
     }
 
+    /// The ways that the style `card`, which is written as another, has `over` where a style above it or every style has `under`.
+    fn descents(under: &Written, over: &Written) -> Vec<Vec<Statement>> {
+        let image = |value: &Written| [("image", value.clone())];
+        let plain = |name, parent| define(name, "style", parent, &[("padding", Number(1))]);
+        let every = amend("style", "", &image(under));
+        let low = define("frame", "style", "", &image(under));
+        let high = define("frame", "style", "", &image(over));
+        let changed = amend("frame", "style", &image(over));
+        let middle = define("sheet", "style", "frame", &image(over));
+        let sheet = plain("sheet", "frame");
+        let own = amend("card", "style", &image(over));
+        vec![
+            vec![low.clone(), changed, plain("card", "frame")],
+            vec![low.clone(), middle, plain("card", "sheet")],
+            vec![low, plain("card", "frame"), own],
+            vec![every.clone(), high.clone(), plain("card", "frame")],
+            vec![every, high, sheet, plain("card", "sheet")],
+        ]
+    }
+
+    /// What the nearest level of the style `card` that has the property `image` gives for it.
+    fn nearest_image(vm: &Vm<CorpusHost>) -> SurfaceValue {
+        let levels = found(vm, "card").levels.into_iter();
+        let mut fields = levels.flat_map(|level| level.to_vec());
+        let image = fields.find(|(name, _)| **name == b"image"[..]);
+        image.unwrap().1
+    }
+
+    #[test]
+    fn a_style_written_as_another_has_the_picture_or_the_block_that_is_nearest_to_it() {
+        let block = Table(vec![("color", Number(7))]);
+        let mut code = read(&["style", "card", "image", "color"]);
+        code.push(Code::Return);
+        for picture in pictures() {
+            let held = &picture.held;
+            let shown = map(&[("color", number(7))]);
+            let pictured = (descents(&block, held), picture.copy, SurfaceValue::Nil);
+            let blocked = (descents(held, &block), shown, number(7));
+            for (descents, image, color) in [pictured, blocked] {
+                for descent in descents {
+                    let declarations = [framed_and_held(), descent].concat();
+                    let reads = Function::named("color").body(&code);
+                    let mut vm = vm(declarations, vec![reads]);
+                    let snapshot = vm.capture(SnapshotKind::Keyframe);
+
+                    for _ in 0..2 {
+                        assert_eq!(nearest_image(&vm), image);
+                        assert_eq!(vm.call("color", &[]).unwrap().values, [color.clone()]);
+                        vm.restore(snapshot, Placement::Translated).unwrap();
+                    }
+                }
+            }
+        }
+    }
+
     #[test]
     fn every_table_that_names_a_definition_leaves_the_scheme_variants_without_the_property() {
         for picture in pictures() {

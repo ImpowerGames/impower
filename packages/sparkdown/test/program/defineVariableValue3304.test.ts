@@ -49,7 +49,7 @@ describe("a value naming a variable in one of the config kinds is checked as in 
   });
 
   it("a variable's field is left out of the compiled context, as a define leaves it out", () => {
-    const program = compiled('const radius = "8px"', 'define style.ledger { corner = radius, opacity = "0.5" }');
-    expect(program.context?.["style"]?.["ledger"]).toEqual({ $type: "style", $name: "ledger", opacity: "0.5" });
+    const program = compiled('const radius = "8px"', 'define style.box { corner = radius, opacity = "0.5" }');
+    expect(program.context?.["style"]?.["box"]).toEqual({ $type: "style", $name: "box", opacity: "0.5" });
   });
 });

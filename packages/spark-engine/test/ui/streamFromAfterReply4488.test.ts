@@ -21,8 +21,10 @@ layout phone {
   content.draft #kind=dialogue #variant=out #clear { text }
 }
 
-define style.bubble {
-  ${bubble}
+define style.phone {
+  (>> bubble) {
+    ${bubble}
+  }
 }
 
 scene start

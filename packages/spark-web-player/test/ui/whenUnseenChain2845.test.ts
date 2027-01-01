@@ -111,7 +111,7 @@ describe("an authored hide whose display the classifier cannot resolve (#2845)",
   });
 
   test("a hide animating a custom property that feeds display is never answered while the picture shows", async () => {
-    const program = compile(`define style.portrait { display = "var(__box, block)" }
+    const program = compile(`override style.stage { (>> portrait) { display = "var(__box, block)" } }
 define animation.unbox {
   keyframes {
     (from) { opacity = "0", __box = "block" }

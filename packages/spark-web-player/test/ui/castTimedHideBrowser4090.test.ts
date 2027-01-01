@@ -17,11 +17,13 @@ const TALKING_CAST = "cast { template.actor { portrait { image } content #kind=d
 
 const TWO_PICTURES = "cast { template.actor { portrait { image } prop { image } } }";
 
-const fading = (name: string) => `define style.${name} {
-  opacity = 1
-  transition = "opacity 0.3s linear"
-  (@initial) { opacity = 0 }
-  (@hide) { opacity = 0 }
+const fading = (name: string) => `override style.stage {
+  (>> ${name}) {
+    opacity = 1
+    transition = "opacity 0.3s linear"
+    (@initial) { opacity = 0 }
+    (@hide) { opacity = 0 }
+  }
 }
 `;
 

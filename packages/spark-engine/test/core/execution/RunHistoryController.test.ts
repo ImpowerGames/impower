@@ -24,7 +24,7 @@ const historyOf = (
     snapshotsSize: () => 0,
     snapshotRuntime: () => ({ pe: [], ce: [], cde: [] }),
     drainRuntime: () => ({ pe: [], ce: [], cde: [] }),
-    saveWithoutStory: () => "{}",
+    saveWithoutStory: () => ({ json: "{}", parts: [] }),
     saveOf: () => null,
     durableExecuted: (executed) => executed,
   };

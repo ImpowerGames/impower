@@ -9,3 +9,15 @@ define style.panel as base {
 define style.blue { text_color = "white", corner = "8px" }
 
 define style.empty {}
+
+layout panel {
+  text "Hi"
+}
+
+layout blue {
+  text "Hi"
+}
+
+layout empty {
+  text "Hi"
+}

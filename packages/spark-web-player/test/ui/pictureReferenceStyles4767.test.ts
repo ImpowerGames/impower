@@ -80,7 +80,7 @@ describe("a style's picture reference in the stylesheet (I-4767)", () => {
   });
 
   test("`background_image` keeps the picture's theme variable", () => {
-    expect(styled("menu_card", "background_image = image.paper")).toContain("background-image: var(--theme-image-paper);");
+    expect(styled("box", "background_image = image.paper")).toContain("background-image: var(--theme-image-paper);");
   });
 });
 

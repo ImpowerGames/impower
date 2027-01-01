@@ -16,16 +16,17 @@ define image.OTHER {
   src = "https://example.com/other.png"
 }
 
-define style.said {
-  opacity = 1
-  (@initial) { opacity = 0 }
-  (@hide) { opacity = 0 }
-}
-
-define style.told {
-  opacity = 1
-  (@initial) { opacity = 0 }
-  (@hide) { opacity = 0 }
+override style.main {
+  (>> said) {
+    opacity = 1
+    (@initial) { opacity = 0 }
+    (@hide) { opacity = 0 }
+  }
+  (>> told) {
+    opacity = 1
+    (@initial) { opacity = 0 }
+    (@hide) { opacity = 0 }
+  }
 }
 
 replace layout stage {
@@ -148,9 +149,11 @@ replace layout dialogue {
   content #clear { text }
 }
 
-define style.frame {
-  transition_property = "layout"
-  transition_duration = "0.2s"
+override style.textbox {
+  (>> frame) {
+    transition_property = "layout"
+    transition_duration = "0.2s"
+  }
 }
 
 scene start
@@ -468,9 +471,11 @@ replace layout action {
   content #clear { text }
 }
 
-define style.frame {
-  transition_property = "layout"
-  transition_duration = "0.2s"
+override style.textbox {
+  (>> frame) {
+    transition_property = "layout"
+    transition_duration = "0.2s"
+  }
 }
 
 define style.box {
@@ -619,9 +624,11 @@ replace layout action {
   content #clear { text }
 }
 
-define style.frame {
-  transition_property = "layout"
-  transition_duration = "0.2s"
+override style.textbox {
+  (>> frame) {
+    transition_property = "layout"
+    transition_duration = "0.2s"
+  }
 }
 
 define style.box {
@@ -662,9 +669,11 @@ define style.box {
   }
 }
 
-define style.speakername {
-  opacity = 1
-  (@hide) { opacity = 0 }
+override style.main {
+  (>> speakername) {
+    opacity = 1
+    (@hide) { opacity = 0 }
+  }
 }
 
 scene start
@@ -695,16 +704,19 @@ define style.box {
   }
 }
 
-define style.nameplate_art {
-  image = "ui_box"
-  (@speaker(hero)) {
-    image = "ui_box:rim.action"
+override style.main {
+  (>> nameplate_art) {
+    image = "ui_box"
   }
-}
-
-define style.speakername {
-  opacity = 1
-  (@hide) { opacity = 0 }
+  (@speaker(hero)) {
+    (>> nameplate_art) {
+      image = "ui_box:rim.action"
+    }
+  }
+  (>> speakername) {
+    opacity = 1
+    (@hide) { opacity = 0 }
+  }
 }
 
 scene start
@@ -741,9 +753,11 @@ replace layout action {
   content #clear { text }
 }
 
-define style.frame {
-  transition_property = "layout"
-  transition_duration = "0.2s"
+override style.textbox {
+  (>> frame) {
+    transition_property = "layout"
+    transition_duration = "0.2s"
+  }
 }
 
 define style.box {

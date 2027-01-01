@@ -178,6 +178,31 @@ describe("a picture given to an inline prop is drawn (I-4767)", () => {
     expect(await sheetSent(picture, "override style {", "  image { color = tint }", "}", "define style.sheet { image = pic }")).toEqual(alone);
   });
 
+  test.each(pictures)("a style written `as` one that only holds %s for others draws its own block alone", async (_, picture) => {
+    const declared = [
+      "define album {",
+      "  store art: any = image.framed",
+      "}",
+      "define album.base {",
+      '  art { src = "/other.png" }',
+      "}",
+      'store tint = "red"',
+      `store pic: any = ${picture}`,
+      "override style {",
+      "  image { opacity = 0.5 }",
+      "}",
+      "define style.sheet { image = pic }",
+      "define style.box as sheet {",
+      "  image { color = tint }",
+      "}",
+      "",
+    ].join("\n");
+    const h = await open("box { image }", [], declared);
+    const styles = h.game.context["style"] as unknown as Record<string, Record<string, unknown>>;
+    expect(styles).not.toHaveProperty("sheet");
+    expect(styles["box"]?.["image"]).toEqual({ color: "red" });
+  });
+
   test("a live value draws the picture an override gave a definition that another holds", async () => {
     const h = await open("panel #background_image={card.base.face.art}");
     expect(styleSent(h, "panel", "background_image").map(layersDrawn)).toEqual([["face.sad"]]);

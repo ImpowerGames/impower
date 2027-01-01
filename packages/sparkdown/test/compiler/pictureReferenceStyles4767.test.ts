@@ -57,7 +57,7 @@ const boxStyle = (rest: string, action: string) =>
 
 const inLayout = (element: string) => lines("layout hud {", `  ${element}`, "}") + SCENE;
 
-const inStyle = (property: string, value: string) => lines("define style.menu_card {", `  ${property} = ${value}`, "}") + SCENE;
+const inStyle = (property: string, value: string) => lines("define style.box {", `  ${property} = ${value}`, "}") + SCENE;
 
 const PICTURE_PROPS = ["image", "background_image", "bg_image", "backgroundImage", "bgImage"];
 
@@ -679,11 +679,11 @@ describe("a nested block over a style's picture replaces it, as it replaces a qu
   test.each(byHand)("in play, a copy of %s written by hand beside a variable is whole", (_, table, whole) => {
     const own = placed(table, "define style.box");
     for (const above of ["", FADED, placed("image.ui_box:shape.dialogue", "override style"), placed('"ui_box:shape.dialogue"', "override style")]) {
-      const program = compile(FRAMED + STORED + above + own + lines("define style.other {", "  image = style.box.image", "}") + SCENE);
+      const program = compile(FRAMED + STORED + above + own + lines("define style.span {", "  image = style.box.image", "}") + SCENE);
       expect(program.diagnostics?.[uri] ?? []).toEqual([]);
       const { vm } = vmBackendUnderTest.create(program.chunks!, fixedHost());
       const drawn = mergedStyles(compiledStylesOf(program), declaredStylesOf(vm.defines()) ?? {});
-      expect(drawn["other"]).toEqual({ $type: "style", $name: "other", image: whole });
+      expect(drawn["span"]).toEqual({ $type: "style", $name: "span", image: whole });
     }
     for (const [above, art] of [["", "{ a = 1 }"], ["", "1"], [FADED, "{ a = 1 }"], [FADED, "1"]] as const) {
       const card = lines("define card {", `  art: any = ${art}`, "}", "define card.hero {", "  art = style.box.image", "}");
@@ -706,7 +706,7 @@ describe("a nested block over a style's picture replaces it, as it replaces a qu
   const unnamed = (rest: string) => `{ ["$type"] = "filteredimage", ${rest} }`;
   const KIND = { $type: "filteredimage" };
 
-  const CARDS = lines("define card {", "  x = 1", "}", "define card.crimson {", "  x = 1", "}", "define style.other {", '  color = "blue"', "}");
+  const CARDS = lines("define card {", "  x = 1", "}", "define card.crimson {", "  x = 1", "}", "define style.span {", '  color = "blue"', "}");
   const CRIMSON = { $type: "card", $name: "crimson" };
   const beside = (table: string, row: string) => table.replace(" }", `, ${row} }`);
   const withoutVariable = (table: string) => table.replace(", color = shade", "");
@@ -723,8 +723,8 @@ describe("a nested block over a style's picture replaces it, as it replaces a qu
     ["in a table within", (table) => placed(beside(table, "extra = { tint = card.crimson }"), "define style.box"), { color: "red", extra: { tint: CRIMSON } }],
     [
       "in a condition",
-      (table) => lines("define style.box {", `  (${SHOWN}) {`, `    image = ${beside(table, "ref = style.other")}`, "  }", "}"),
-      { color: "red", ref: { $type: "style", $name: "other" } },
+      (table) => lines("define style.box {", `  (${SHOWN}) {`, `    image = ${beside(table, "ref = style.span")}`, "  }", "}"),
+      { color: "red", ref: { $type: "style", $name: "span" } },
       [SHOWN, "image"],
     ],
     ["for every style", (table) => placed(beside(table, "tint = card.crimson"), "override style") + coloured, { color: "red", tint: CRIMSON }],
@@ -884,6 +884,89 @@ describe("a nested block over a style's picture replaces it, as it replaces a qu
     const { vm } = vmBackendUnderTest.create(program.chunks!, fixedHost());
     expect(heldBox(vm.defines())["label"]).toEqual({ image: { color: "red" } });
     expect(vm.defineOf(["style", "box", "label", "image"]).ok).toBe(false);
+  });
+
+  const FRAMED_REFERENCE = { $type: "image", $name: "framed" };
+  const ACTING = { $type: "filteredimage", $name: "ui_box:shape.action" };
+  const KEPT = lines("store pic: any = image.framed", "store acting: any = image.ui_box:shape.action");
+  const inheriting = (...rows: string[]) => lines("define style.box as frame {", '  padding = "1px"', ...rows, "}");
+  const offered: [string, string, unknown][] = [
+    ["a quoted name", '"paper"', "paper"],
+    ["a reference", "image.paper", PAPER],
+    ["a reference with options", "image.ui_box:shape.action", ACTING],
+    ["a stored reference", "pic", FRAMED_REFERENCE],
+    ["a stored reference with options", "acting", ACTING],
+  ];
+  const lineage: [string, "picture" | "block", (picture: string, row: string) => string][] = [
+    ["the parent's picture", "picture", (picture) => placed(picture, "define style.frame") + inheriting()],
+    ["the picture of the parent's parent", "picture", (picture) => placed(picture, "define style.wall") + lines("define style.frame as wall {", '  gap = "1px"', "}") + inheriting()],
+    ["an override's picture over the parent's block", "picture", (picture, row) => stored("define style.frame", row) + inheriting() + placed(picture, "override style.box")],
+    ["a picture that an override gives the parent", "picture", (picture, row) => stored("define style.frame", row) + inheriting() + placed(picture, "override style.frame")],
+    ["the parent's picture over a block of every style", "picture", (picture, row) => stored("override style", row) + placed(picture, "define style.frame") + inheriting()],
+    ["its own block over the parent's picture", "block", (picture, row) => placed(picture, "define style.frame") + inheriting("  image {", `    ${row}`, "  }")],
+    ["an override's block over the parent's picture", "block", (picture, row) => placed(picture, "define style.frame") + inheriting() + stored("override style.box", row)],
+    ["a block that an override gives the parent", "block", (picture, row) => placed(picture, "define style.frame") + inheriting() + stored("override style.frame", row)],
+    ["the parent's block over the picture of every style", "block", (picture, row) => placed(picture, "override style") + stored("define style.frame", row) + inheriting()],
+  ];
+
+  test.each(offered.flatMap(([kind, picture, whole]) => lineage.map(([route, winner, write]) => ({ kind, picture, whole, route, winner, write }))))(
+    "a style written `as` another shows $route: $kind",
+    ({ picture, whole, winner, write }) => {
+      for (const [row, opacity] of [["opacity = 0.5", "0.5"], ["opacity = strength", 0.5]] as const) {
+        const text = KEPT + write(picture, row);
+        const image = winner === "picture" ? whole : { opacity };
+        const isStored = !/[."]/.test(picture);
+        for (const { held, drawn, definition } of playing(text)) {
+          expect(drawn, row).toEqual(image);
+          if (isStored && row === "opacity = strength") expect(held, row).toEqual(image);
+          if (winner === "block") expect(definition.ok, row).toBe(false);
+        }
+        if (isStored || row === "opacity = strength") continue;
+        const program = compile(FRAMED + STORED + text + SCENE);
+        for (const styles of [program.context?.["style"], program.styles, program.styleOrigins?.authored]) expect(styles?.["box"].image).toEqual(image);
+      }
+    },
+  );
+
+  const besideEvery = (own: string) => stored("override style", "opacity = 0.5") + placed("pic", "define style.frame") + own;
+  const ownBlocks: [string, string][] = [
+    ["its own block", besideEvery(inheriting("  image { color = shade }"))],
+    ["its own picture and an override's block", besideEvery(inheriting("  image = pic") + stored("override style.box", COLOURED))],
+    ["an override's block", besideEvery(inheriting() + stored("override style.box", COLOURED))],
+    [
+      "a block in a block",
+      labelled(stored("override style", "opacity = 0.5")) + labelled(placed("pic", "define style.frame")) + inheriting("  label {", "    image { color = shade }", "  }"),
+    ],
+  ];
+
+  test.each(pictures.flatMap(([kind, declared]) => ownBlocks.map(([route, text]) => ({ kind, declared, route, text }))))(
+    "in play, a style written `as` one that holds $kind keeps nothing of a literal block of every style: $route",
+    ({ declared, text }) => {
+      for (const { drawn } of playing(MADE + lines(declared) + text, pathIn(text))) expect(drawn).toEqual({ color: "red" });
+    },
+  );
+
+  test.each(byHand)("in play, a style written `as` one that holds %s written by hand beside a variable shows it whole", (_, table, whole) => {
+    for (const above of ["", FADED, stored("override style", "opacity = 0.5")]) {
+      const text = above + placed(table, "define style.frame") + inheriting();
+      for (const { held, drawn } of playing(text)) {
+        expect(held).toEqual(whole);
+        expect(drawn).toEqual(whole);
+      }
+      const listed = (script: string) => compile(FRAMED + STORED + above + script + SCENE).styleImages?.["box"];
+      expect(listed(placed(table, "define style.frame") + inheriting())).toEqual(listed(placed(table, "define style.box")));
+      for (const { drawn } of playing(text + stored("override style.box", COLOURED), ["image", "color"])) expect(drawn).toBe("red");
+    }
+  });
+
+  test("in play, a style written `as` another follows what a scene writes in the parent", () => {
+    const scene = lines("scene start", "  Hello.", "  & style.frame.image = acting", "  Hi.", "  & style.frame.image = { opacity = strength }", "  Bye.", "end");
+    for (const { story, shown } of begun(KEPT + placed("pic", "define style.frame") + inheriting(), scene)) {
+      for (const image of [FRAMED_REFERENCE, ACTING, { opacity: 0.5 }]) {
+        expect(shown(["image"])).toMatchObject({ held: image, drawn: image });
+        story.run();
+      }
+    }
   });
 
   test("one definition's own reading replaces the picture of the kind's defaults", () => {
