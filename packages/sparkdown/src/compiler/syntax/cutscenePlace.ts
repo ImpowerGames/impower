@@ -5,4 +5,4 @@ import type { Sparkle } from "./variantLayouts";
 const IMAGE_TAG = "image";
 
 export const cutsceneHoldsImage = (sparkle: Sparkle | undefined): boolean =>
-  foldLayoutTree(sparkle, CUTSCENE_LAYOUT, ({ node }) => node.tag === IMAGE_TAG, "some");
+  foldLayoutTree(sparkle, CUTSCENE_LAYOUT, ({ node, template }) => !template && node.tag === IMAGE_TAG, "some");

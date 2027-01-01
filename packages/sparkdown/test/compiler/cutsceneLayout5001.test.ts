@@ -55,6 +55,8 @@ describe("a `layout cutscene` without an `image` (I-5001)", () => {
     ["written with only a text", 'replace layout cutscene {\n  hint { text "Click to skip" }\n}\n', [missing(1, "cutscene")]],
     ["written empty", "replace layout cutscene {\n}\n", [missing(1, "cutscene")]],
     ["with only a component that has none", 'component clip {\n  text "Hi"\n}\n\nreplace layout cutscene {\n  clip\n}\n', [missing(5, "cutscene")]],
+    ["with an image only in a template of a cast", "replace layout cutscene {\n  cast {\n    template.slot {\n      image\n    }\n  }\n}\n", [missing(1, "cutscene")]],
+    ["with an image only in a template of a stream", "replace layout cutscene {\n  stream {\n    template #kind=dialogue {\n      image\n    }\n  }\n}\n", [missing(1, "cutscene")]],
     ["with an image in an element", "replace layout cutscene {\n  frame {\n    image\n  }\n}\n", []],
     ["with an image in a component", "component clip {\n  image\n}\n\nreplace layout cutscene {\n  clip\n}\n", []],
     ["with an image in one branch", "store wide = true\nreplace layout cutscene {\n  if wide then\n    image\n  end\n}\n", []],
@@ -95,5 +97,14 @@ describe("`style.layouts` belongs to the built-in definitions (I-5001)", () => {
     expect(plain(program.context.style.layouts)).toEqual(plain(styleOf("", "layouts")));
     expect(program.styleOrigins.authored.layouts).toBeUndefined();
     expect(program.styleOrigins.builtin.layouts).toEqual(compile("").styleOrigins.builtin.layouts);
+  });
+
+  test("a picture it names is not followed, whether written or read from a variable", () => {
+    const hero = 'define image.hero {\n  src = "hero.png"\n}\nstore pic = "hero"\n';
+    const imagesOf = (text: string) => compile(hero + text).styleImages;
+    expect(imagesOf("override style.main {\n  image = pic\n}\n")).toBeDefined();
+    for (const value of ["pic", '"hero"']) {
+      expect(imagesOf(`override style.layouts {\n  (> main) {\n    image = ${value}\n  }\n}\n`)).toBeUndefined();
+    }
   });
 });

@@ -1,4 +1,5 @@
 import { Coordinator } from "@impower/spark-engine/src/game/core/classes/Coordinator";
+import type { Clock } from "@impower/spark-engine/src/game/core/classes/Clock";
 import { EventMessage } from "@impower/spark-engine/src/game/core/classes/messages/EventMessage";
 import { describe, expect, test, vi } from "vitest";
 import AssetManager from "../../src/app/managers/AssetManager";
@@ -583,6 +584,66 @@ replace layout cutscene {
     expect((videoOf(h.overlay)!.closest(".clip") as HTMLElement).style.display).not.toBe("none");
   });
 
+  const framed = (border: string) => `define image.frame {
+  src = "/file:/proj/frame.png"
+}
+store framed = false
+replace layout cutscene {
+  if framed then
+    ${border}
+  end
+  clip { image }
+  button "More" @click={framed = true}
+}
+`;
+
+  test.each([
+    ["one that has a picture", 'border { image "frame" }'],
+    ["one that has none", "border { image }"],
+  ])("leaves the running video where it is when an `image` comes before it: %s", async (_, border) => {
+    const { h, media } = await playing("start", { layout: framed(border) });
+    const { tick } = await runBeat(h);
+    const video = videoOf(h.overlay)!;
+    expect(video.closest(".clip")).not.toBeNull();
+    (cutsceneOf(h.overlay)!.querySelector(".button") as HTMLElement).click();
+    await tick();
+    expect(h.overlay.querySelectorAll(".cutscene .border .image")).toHaveLength(1);
+    expect(video.closest(".clip")).not.toBeNull();
+    expect(media.of(video, "play")).toBe(1);
+  });
+
+  test("puts the video beside a picture the story has shown in its layout", async () => {
+    const { h } = await playing("start", {
+      layout: 'define image.frame {\n  src = "/file:/proj/frame.png"\n}\nreplace layout cutscene {\n  border { image }\n  clip { image }\n}\n',
+    });
+    await h.game.module.ui.applyLayoutInstructions([{ control: "open", name: "cutscene" }], true);
+    h.game.module.ui.image.write("border", [{ control: "show", assets: ["frame"] }] as never, true);
+    await flushMicrotasks(20);
+    expect(h.overlay.querySelector(".cutscene .border .instance")).not.toBeNull();
+    await runBeat(h);
+    expect(videoOf(h.overlay)!.closest(".clip")).not.toBeNull();
+  });
+
+  test("keeps the video playing over a picture written to the `image` it is in, and when that picture goes", async () => {
+    const { h, media } = await playing("start", { layout: `define image.frame {
+  src = "/file:/proj/frame.png"
+}
+` });
+    const { tick } = await runBeat(h);
+    const video = videoOf(h.overlay)!;
+    const write = async (events: object[]) => {
+      h.game.module.ui.image.write("cutscene", events as never, true);
+      await tick(3);
+    };
+    await write([{ control: "show", assets: ["frame"] }]);
+    expect(h.overlay.querySelectorAll(".cutscene .image > .instance")).toHaveLength(2);
+    expect(videoOf(h.overlay)).toBe(video);
+    await write([]);
+    expect(video.isConnected).toBe(true);
+    expect(video.hasAttribute("src")).toBe(true);
+    expect(media.of(video, "play")).toBe(1);
+  });
+
   test("keeps the video playing when the `image` that holds it goes and another comes", async () => {
     const { h, media } = await playing("start");
     const { tick } = await runBeat(h);
@@ -603,6 +664,66 @@ replace layout cutscene {
     expect(video.hasAttribute("src")).toBe(true);
     expect(media.of(video, "pause")).toBe(pauses);
     expect(media.of(video, "play")).toBe(1);
+  });
+});
+
+describe("a cutscene whose beat is played again in the stopped preview", () => {
+  async function replayed() {
+    const line = lineOf("[[play intro]]");
+    const h = createDOMHarness(SOURCE, line, { compose: true });
+    const media = stubMedia(h.overlay);
+    await h.ready;
+    appOf(h).audio = { confirmPreviewMovie() {} };
+    const replay = async (playId: number) => {
+      h.ui.cutscenes.beginReplay(playId);
+      await h.game.preview("inmemory:///main.sd", line, undefined, undefined, { playId });
+      await flushMicrotasks(30);
+      h.game.update({ deltaMS: 100 } as Clock);
+      await flushMicrotasks(30);
+    };
+    await replay(1);
+    h.ui.cutscenes.confirmDisplay(1, false);
+    const first = videoOf(h.overlay)!;
+    expect(media.of(first, "play")).toBe(1);
+    await replay(2);
+    expect(h.overlay.querySelectorAll(".cutscene video")).toHaveLength(2);
+    return { h, media, first };
+  }
+
+  test("keeps the one that plays when the next is called off, and takes its layout down when it ends", async () => {
+    const { h, media, first } = await replayed();
+    h.ui.cutscenes.cancelReplay(2);
+    await flushMicrotasks(50);
+    expect(h.overlay.querySelectorAll(".cutscene video")).toHaveLength(1);
+    expect(videoOf(h.overlay)).toBe(first);
+    expect(first.hasAttribute("src")).toBe(true);
+    expect(media.of(first, "play")).toBe(1);
+    fire(first, "ended");
+    await flushMicrotasks(50);
+    expect(cutsceneOf(h.overlay)).toBeNull();
+    expect(first.hasAttribute("src")).toBe(false);
+  });
+
+  test("leaves the next alone once it is on the screen, and takes the layout down when that ends", async () => {
+    const { h, first } = await replayed();
+    h.ui.cutscenes.confirmDisplay(2, false);
+    await flushMicrotasks(50);
+    expect(h.overlay.querySelectorAll(".cutscene video")).toHaveLength(1);
+    expect(videoOf(h.overlay)).not.toBe(first);
+    expect(first.hasAttribute("src")).toBe(false);
+    fire(videoOf(h.overlay)!, "ended");
+    await flushMicrotasks(50);
+    expect(cutsceneOf(h.overlay)).toBeNull();
+  });
+
+  test("leaves nothing of either behind when a page is built for the next run", async () => {
+    const { h, first } = await replayed();
+    const next = new (h.ui.constructor as any)(appOf(h));
+    await next.onInit();
+    expect(h.overlay.querySelectorAll("video")).toHaveLength(0);
+    expect(first.hasAttribute("src")).toBe(false);
+    expect(h.overlay.style.getPropertyValue("--cutscene-shown")).toBe("");
+    expect(keyDown(h.overlay, "Enter").defaultPrevented).toBe(false);
   });
 });
 

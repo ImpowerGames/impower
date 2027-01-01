@@ -9,6 +9,7 @@ import {
 } from "../syntax/contextEntries";
 import { getImageThing } from "../syntax/imageResolution";
 import { withoutGivenLists, withoutGivenTables } from "../context/contextAmendments";
+import { withoutRootEntry } from "../context/rootStyle";
 import { shownStyles } from "../context/shownStyles";
 import { parentNameOf } from "../context/styleOrigins";
 import { without } from "../context/styleFields";
@@ -305,7 +306,7 @@ export class ContextChannelCache {
     const resolved = resolveStyleVariables(
       written,
       variableLiterals,
-      styleVariables,
+      withoutRootEntry(styleVariables),
     );
     const variables = JSON.stringify(resolved);
     const sparkle = program.sparkle;

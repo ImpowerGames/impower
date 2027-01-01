@@ -24,17 +24,11 @@ export interface CutsceneHost {
 
 const NOT_PROPERTIES: ReadonlySet<string> = new Set(["offset", "computedOffset", "easing", "composite"]);
 
-const isWrittenPicture = (child: Element): boolean =>
-  (child as { __sdId?: string }).__sdId !== undefined &&
-  (child.querySelector(".object") !== null || !["", "none"].includes((child as HTMLElement).style.backgroundImage));
+const isPicture = (child: Element): boolean =>
+  child.querySelector(".object") !== null || !["", "none"].includes((child as HTMLElement).style.backgroundImage);
 
-const imagePlace = (root: HTMLElement, leaving?: Element): HTMLElement | undefined => {
-  const images = Array.from(root.querySelectorAll<HTMLElement>(".image")).filter((image) => !leaving?.contains(image));
-  return images.find((image) => !Array.from(image.children).some(isWrittenPicture)) ?? images[0];
-};
-
-const showsStill = (shown: Cutscene | undefined, root: HTMLElement, { src, loop, muted }: MovieSource): boolean =>
-  shown?.still === true &&
+const showsStill = (shown: Cutscene, root: HTMLElement, { src, loop, muted }: MovieSource): boolean =>
+  shown.still &&
   shown.root === root &&
   shown.video.getAttribute("src") === src &&
   shown.video.loop === loop &&
@@ -244,15 +238,19 @@ export class CutscenePlayback implements CutsceneOwner {
   }
 
   end(immediate = false): void {
-    (this._host.overlay() as OverlayWithCutscene | undefined)?.__sdCutscene?.end(immediate);
+    this.current?.end(immediate);
   }
 
   takeDown(): void {
-    const current = (this._host.overlay() as OverlayWithCutscene | undefined)?.__sdCutscene;
-    const roots = new Set([...this._shown, ...(current ? [current] : [])].map(({ root }) => root));
+    const taken = new Set(this._shown);
+    const inFront = new Set<Cutscene>();
+    for (let next = this.current; next && !inFront.has(next); next = this.current) {
+      inFront.add(next);
+      taken.add(next);
+      next.end(true);
+    }
     this.clearReplays();
-    this.end(true);
-    roots.forEach((root) => root.remove());
+    taken.forEach(({ root }) => root.remove());
   }
 
   removing(element: Element): void {
@@ -267,7 +265,7 @@ export class CutscenePlayback implements CutsceneOwner {
 
   placed(image: Element): void {
     for (const cutscene of this._shown) {
-      if (cutscene.root.contains(image)) {
+      if (cutscene.root.contains(image) && !this.isSeated(cutscene)) {
         this.seat(cutscene);
       }
     }
@@ -294,7 +292,9 @@ export class CutscenePlayback implements CutsceneOwner {
       muted: params.muted,
       preview: params.preview,
     };
-    if (source.preview && showsStill(overlay.__sdCutscene, root, source)) {
+    const shown = overlay.__sdCutscene;
+    if (source.preview && shown && showsStill(shown, root, source)) {
+      this.seat(shown);
       return;
     }
     const behind = this.makeWay(overlay, replay);
@@ -307,7 +307,7 @@ export class CutscenePlayback implements CutsceneOwner {
   }
 
   isCurrent(cutscene: Cutscene): boolean {
-    return (this._host.overlay() as OverlayWithCutscene | undefined)?.__sdCutscene === cutscene;
+    return this.current === cutscene;
   }
 
   release(cutscene: Cutscene): void {
@@ -331,6 +331,10 @@ export class CutscenePlayback implements CutsceneOwner {
     } else if (!overlay.__sdCutscene) {
       overlay.style.removeProperty(CUTSCENE_SHOWN);
     }
+  }
+
+  protected get current(): Cutscene | undefined {
+    return (this._host.overlay() as OverlayWithCutscene | undefined)?.__sdCutscene;
   }
 
   protected replayOf(playId: number | undefined): PreviewReplay | undefined {
@@ -403,8 +407,16 @@ export class CutscenePlayback implements CutsceneOwner {
     }
   }
 
+  protected isFree = (image: Element): boolean => !Array.from(image.children).some((child) => !this.holds(child) && isPicture(child));
+
+  protected isSeated({ root, span }: Cutscene): boolean {
+    const image = span.parentElement;
+    return image !== null && image !== root && root.contains(image);
+  }
+
   protected seat({ root, span }: Cutscene, leaving?: Element, before?: HTMLElement): void {
-    const place = imagePlace(root, leaving);
+    const images = Array.from(root.querySelectorAll<HTMLElement>(".image")).filter((image) => !leaving?.contains(image));
+    const place = images.find(this.isFree) ?? images[0];
     span.style.display = place ? "" : "none";
     const parent = place ?? root;
     const next = before?.parentElement === parent ? before : null;

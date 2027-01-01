@@ -29,7 +29,7 @@ interface Play {
 const MUSIC_FADE = 0.5;
 
 export class Cutscenes {
-  protected _play?: Play;
+  protected readonly _plays = new Set<Play>();
 
   constructor(
     protected readonly _pictures: Pick<PictureResolver, "getMovieMixer" | "getVideoSrcByName">,
@@ -57,7 +57,7 @@ export class Cutscenes {
     const still = this._playback.showsMovieStill();
     const closesAtOnce = still || !system.transitions || Boolean(cutscene.using);
     const play: Play = { id, still, closesAtOnce, asked: false, over: false };
-    this._play = play;
+    this.take(play);
     const params = this.paramsOf(cutscene, src, still);
     const opening = this._screen.open(closesAtOnce);
     if (opening) {
@@ -72,14 +72,25 @@ export class Cutscenes {
     if (this._port.context().system.simulating) {
       return;
     }
-    if (this._play && !this._play.asked) {
-      this.finish(this._play);
-    }
+    this.finishUnasked([...this._plays]);
     this._port.emit(SkipCutsceneMessage.type.notification({}));
   }
 
   forget(): void {
-    this._play = undefined;
+    this._plays.clear();
+  }
+
+  protected take(play: Play): void {
+    const earlier = [...this._plays];
+    if (play.still) {
+      this._plays.clear();
+    }
+    this._plays.add(play);
+    this.finishUnasked(earlier);
+  }
+
+  protected finishUnasked(plays: readonly Play[]): void {
+    plays.filter(({ asked }) => !asked).forEach((play) => this.finish(play));
   }
 
   protected ask(play: Play, params: Omit<PlayCutsceneParams, "element">): void {
@@ -99,11 +110,8 @@ export class Cutscenes {
       return;
     }
     play.over = true;
-    if (this._play === play) {
-      this._play = undefined;
-      if (!play.still) {
-        this._screen.close(play.closesAtOnce);
-      }
+    if (this._plays.delete(play) && !play.still && this._plays.size === 0) {
+      this._screen.close(play.closesAtOnce);
     }
     this._port.enableTrigger(play.id);
   }

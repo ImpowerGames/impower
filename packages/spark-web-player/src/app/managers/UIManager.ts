@@ -923,8 +923,8 @@ export default class UIManager extends Manager {
         return picture ? { ...picture, image: picture.image as unknown as CanvasImageSource } : undefined;
       };
     }
-    this.beginReconcilePass();
     this.cutscenes.takeDown();
+    this.beginReconcilePass();
   }
 
   beginReconcilePass(content = false) {
@@ -5893,7 +5893,7 @@ export default class UIManager extends Manager {
     if (this._batchApplied) {
       return false;
     }
-    const children = Array.from(contentEl.children) as HTMLElement[];
+    const children = this.picturesIn(contentEl);
     const shown = children.filter((el) => shownOf(el) && shownOf(el)!.write.owner !== this);
     if (shown.length === 0) {
       return false;
@@ -5931,6 +5931,10 @@ export default class UIManager extends Manager {
       }
     }
     this._clearing.clear();
+  }
+
+  protected picturesIn(contentEl: HTMLElement): HTMLElement[] {
+    return (Array.from(contentEl.children) as HTMLElement[]).filter((el) => !this.cutscenes.holds(el));
   }
 
   protected pictureTargets(targetEl: HTMLElement): [ContentTarget, ContentTarget] {
@@ -6086,13 +6090,9 @@ export default class UIManager extends Manager {
             continue;
           }
           this._swaps.removing(contentEl);
-          this.releaseMovies(contentEl);
-          this.morphs?.releaseWithin(contentEl);
-          endTravelsWithin(contentEl);
-          for (const child of Array.from(contentEl.children)) {
-            this.forgetIdsWithin(child);
+          for (const picture of this.picturesIn(contentEl)) {
+            this.removePicture(picture);
           }
-          contentEl.replaceChildren();
         }
         continue;
       }
@@ -6213,9 +6213,7 @@ export default class UIManager extends Manager {
         for (const { els, property } of contentTargets) {
           for (const contentEl of els) {
             const keptSpanEl = kept?.get(contentEl);
-            const prevSpanEls = (Array.from(contentEl.children) as HTMLElement[]).filter(
-              (el) => el !== keptSpanEl,
-            );
+            const prevSpanEls = this.picturesIn(contentEl).filter((el) => el !== keptSpanEl);
             for (const prevSpanEl of prevSpanEls) {
               setShown(prevSpanEl, undefined);
             }

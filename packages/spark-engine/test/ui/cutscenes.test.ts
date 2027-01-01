@@ -11,7 +11,7 @@ function cutscenesOf() {
     movie: undefined as { stop_music?: boolean } | undefined,
     still: false,
   };
-  let answer = () => {};
+  const answers: (() => void)[] = [];
   let mounted = () => {};
   let last = 0;
   const cutscenes = new Cutscenes(
@@ -45,11 +45,11 @@ function cutscenesOf() {
       emit: ({ method, params }) => void did.push([method, params]),
       emitSettled: ({ method, params }) => {
         did.push([method, params]);
-        return new Promise((resolve) => (answer = () => resolve(undefined)));
+        return new Promise((resolve) => void answers.push(() => resolve(undefined)));
       },
     },
   );
-  return { cutscenes, now, taken: () => did.splice(0), answer: () => answer(), mount: () => mounted() };
+  return { cutscenes, now, taken: () => did.splice(0), answer: (index = answers.length - 1) => answers[index]?.(), mount: () => mounted() };
 }
 
 const BARE = { element: "cutscene-1", src: "intro.webm", loop: false, muted: false, mixer: "film", mixerGain: 0.25 };
@@ -167,6 +167,43 @@ describe("a cutscene", () => {
     answer();
     await flushMicrotasks(10);
     expect(taken()).toEqual([["close", true], ["ready", second]]);
+  });
+
+  test("replaced before the page was asked for it, is never asked for", async () => {
+    const { cutscenes, now, taken } = cutscenesOf();
+    now.composing = [];
+    const first = cutscenes.run({ name: "intro" });
+    cutscenes.run({ name: "intro", loop: true });
+    expect(taken().filter((did) => ["close", "ready"].includes((did as string[])[0]!))).toEqual([["ready", first]]);
+    now.composing.forEach((work) => work());
+    expect(taken()).toEqual([["ui/play-cutscene", { ...BARE, loop: true }]]);
+  });
+
+  test("played again over one that is still playing, leaves the layout to whichever lasts", async () => {
+    const { cutscenes, taken, answer } = cutscenesOf();
+    const first = cutscenes.run({ name: "intro", playId: 1 });
+    const second = cutscenes.run({ name: "intro", playId: 2 });
+    taken();
+    answer(1);
+    await flushMicrotasks(10);
+    expect(taken()).toEqual([["ready", second]]);
+    answer(0);
+    await flushMicrotasks(10);
+    expect(taken()).toEqual([["close", true], ["ready", first]]);
+  });
+
+  test("replaced by a still, leaves the still on the screen", async () => {
+    const { cutscenes, now, taken, answer } = cutscenesOf();
+    now.system.previewing = true;
+    const played = cutscenes.run({ name: "intro" });
+    now.still = true;
+    const still = cutscenes.run({ name: "intro" });
+    taken();
+    answer(1);
+    await flushMicrotasks(10);
+    answer(0);
+    await flushMicrotasks(10);
+    expect(taken()).toEqual([["ready", still], ["ready", played]]);
   });
 
   test("in a preview that plays the beat keeps the music and moves", () => {
