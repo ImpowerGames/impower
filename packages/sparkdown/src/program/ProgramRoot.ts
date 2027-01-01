@@ -821,22 +821,24 @@ export class ProgramRoot {
     while (at) {
       const chunk = at.sequence.arrays.chunks[at.entry]!;
       let body: SequenceRow | undefined;
+      let inFunction = false;
       for (let k = 0; k < blockCount(chunk); k += 1) {
         const candidate = this.body(chunk, k);
         if (candidate && this.spans(candidate, line)) {
           if (!functions && blockFlags(chunk, k) & BLOCK_FUNCTION) {
-            return undefined;
+            inFunction = true;
+            continue;
           }
           body = candidate;
           break;
         }
       }
       if (!body) {
-        const menu =
-          beat === "last"
-            ? this.menuAddressOn(at.sequence, at.entry, line)
-            : undefined;
-        return menu ?? this.addressOnLine(at.sequence, at.entry, line, beat);
+        const own = this.addressOnLine(at.sequence, at.entry, line, beat);
+        if (beat === "first" || (inFunction && own === undefined)) {
+          return own;
+        }
+        return this.menuAddressOn(at.sequence, at.entry, line) ?? own;
       }
       at = this.entryOn(body, line);
     }
