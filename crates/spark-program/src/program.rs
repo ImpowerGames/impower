@@ -49,7 +49,7 @@ use crate::file::File;
 use crate::location::{self, SourceLocation};
 use crate::sequence::{Place, Sequence, SequenceId};
 use crate::symbol::{Definition, SymbolId};
-use crate::table::{NumberTable, StringTable};
+use crate::table::{NumberTable, StringTable, begins_with};
 use crate::update::UpdateError;
 use crate::validate::{self, Index};
 
@@ -308,6 +308,28 @@ impl Program {
         let remap = self.contents.remaps.get(generation as usize)?;
         let id = u32::try_from(*remap.get(symbol.index())?).ok()?;
         Some(SymbolId::new(id))
+    }
+
+    /// The id that a symbol of the generation `generation` has in this program, taken through each generation after it, or `None` when a generation on the way dropped the symbol, and for a generation past the program's own. A symbol of the program's own generation keeps its id.
+    #[must_use]
+    pub fn symbol_from(&self, generation: u32, symbol: SymbolId) -> Option<SymbolId> {
+        let own = self.generation();
+        if generation > own {
+            return None;
+        }
+        (generation..own).try_fold(symbol, |symbol, before| self.remapped(before, symbol))
+    }
+
+    /// Whether the tables of this program are those of `was` with nothing taken away, so that an index and a symbol's id of `was` mean here what they meant there, and an id of a chunk or a sequence names the one it named or none. Every program that an update made of `was` continues it. A program that was read whole does where one compiler wrote both and reseeded its tables between them no more than an update may.
+    #[must_use]
+    pub fn continues(&self, was: &Self) -> bool {
+        let (own, was) = (&self.contents, &was.contents);
+        own.root.generation == was.root.generation
+            && own.strings.begins_with(&was.strings)
+            && own.numbers.begins_with(&was.numbers)
+            && own.symbols.begins_with(&was.symbols)
+            && begins_with(&own.tags, &was.tags)
+            && begins_with(&own.directives, &was.directives)
     }
 
     /// The sequence with the id `id`, or `None` when the program holds no such sequence.
@@ -813,6 +835,54 @@ mod tests {
                 held: 1
             }
         );
+    }
+
+    #[test]
+    fn a_symbol_of_an_earlier_generation_is_followed_through_each_one_after_it() {
+        let program = read(&File {
+            generation: 3,
+            remaps: words(&[3, 3, 1, -1, 2, 3, 0, 3, 1, 4, 4, 2, -1, 0]),
+            ..File::whole()
+        })
+        .unwrap();
+        let from = |generation| {
+            let symbols = [0, 1, 2].map(|id| program.symbol_from(generation, symbol(id)));
+            symbols.map(|symbol| symbol.map(SymbolId::get))
+        };
+
+        assert_eq!(from(0), [Some(0), None, Some(2)]);
+        assert_eq!(from(1), [Some(4), Some(0), Some(2)]);
+        assert_eq!(from(2), [Some(4), Some(2), None]);
+        assert_eq!(from(3), [Some(0), Some(1), Some(2)]);
+        assert_eq!(from(4), [None; 3]);
+    }
+
+    #[test]
+    fn a_program_continues_the_ones_whose_tables_its_own_began_as() {
+        let was = whole();
+        let grown = updated(&File {
+            strings: appending(3, &[text(b"new")]),
+            ..File::update()
+        })
+        .unwrap();
+        let changed = |change: fn(&mut File)| {
+            let mut file = File::whole();
+            change(&mut file);
+            read(&file).unwrap()
+        };
+
+        assert!(grown.continues(&was) && was.continues(&was));
+        assert!(whole().continues(&was), "read whole from the same tables");
+        assert!(!was.continues(&grown));
+        let renamed = changed(|file| {
+            file.symbols = list(&[b"start", b"start.outer", b"f", b"start.knock", b"\x004"]);
+        });
+        assert!(!renamed.continues(&was));
+        let reseeded = changed(|file| {
+            file.generation = 2;
+            file.remaps = words(&[2, 1, 0, 1, 0]);
+        });
+        assert!(!reseeded.continues(&was));
     }
 
     #[test]

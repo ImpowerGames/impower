@@ -1,6 +1,6 @@
 import { SparkdownCompiler } from "@impower/sparkdown/src/compiler";
 import { SparkdownDocumentRegistry } from "@impower/sparkdown/src/compiler/documents";
-import { describe, expect, test, vi } from "vitest";
+import { beforeAll, describe, expect, test, vi } from "vitest";
 vi.mock("@impower/sparkdown/src/worker/sparkdown.worker", () => ({ default: "" }));
 import { SparkdownLanguageServerWorkspace } from "../../src/classes/SparkdownLanguageServerWorkspace";
 import type { ImagePick } from "@impower/sparkdown/src/compiler/syntax";
@@ -133,6 +133,10 @@ async function suggested(lines: string) {
   const resolved = await resolveCompletion({ ...item, documentation: undefined }, program, options);
   return previewImage((resolved.documentation as any)?.value);
 }
+
+beforeAll(() => {
+  compiled(story("  This is Bunny."));
+}, 600_000);
 
 describe("the hover and the suggestion preview show the directive's own look on every line (I-2442)", () => {
   test.each([
