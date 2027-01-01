@@ -891,7 +891,7 @@ describe("a nested block over a style's picture replaces it, as it replaces a qu
   const KEPT = lines("store pic: any = image.framed", "store acting: any = image.ui_box:shape.action");
   const inheriting = (...rows: string[]) => lines("define style.box as frame {", '  padding = "1px"', ...rows, "}");
   const offered: [string, string, unknown][] = [
-    ["a quoted name", '"paper"', "paper"],
+    ["a name in quotes", '"paper"', "paper"],
     ["a reference", "image.paper", PAPER],
     ["a reference with options", "image.ui_box:shape.action", ACTING],
     ["a stored reference", "pic", FRAMED_REFERENCE],
