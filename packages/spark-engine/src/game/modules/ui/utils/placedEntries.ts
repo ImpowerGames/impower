@@ -2,6 +2,7 @@ import {
   ALWAYS_OPEN_LAYOUTS,
   clearMarkOf,
   CONTENT_TAGS,
+  isEmptyContent,
   kindOf,
   matchesSelector,
   writesContent,
@@ -166,7 +167,11 @@ export const contentNames = (state: UIState, clears: DrawnReads, styled: Readonl
     ...Object.entries(state.image ?? {}).flatMap(([target, events]) => (onlyAnimates(events) ? [] : pictured(target))),
   ]);
   const cleared = [...(state.pictureCleared ?? []), ...Object.keys(state.textCleared ?? {})];
-  const waits = (one: DrawnPlace): boolean => clears.waits(one.place) || (one.place.node !== undefined && clearMarkOf(one.place.node) === "live" && isIn(one, cleared));
+  const waits = (one: DrawnPlace): boolean => {
+    const { node } = one.place;
+    const live = node !== undefined && clearMarkOf(node) === "live";
+    return clears.waits(one.place) || (live && (isIn(one, cleared) || (isLimited(one) && node.children.some(isEmptyContent))));
+  };
   const isStyled = (node: ElementNode, layout: string | undefined): boolean =>
     [node.tag, kindOf(node, layout)].some((name) => name !== undefined && styled.has(name));
   const isOpen = (one: DrawnPlace): boolean => {
@@ -175,8 +180,8 @@ export const contentNames = (state: UIState, clears: DrawnReads, styled: Readonl
   };
   const written = drawn.filter((one) => one.place.node && writesContent(one.place.node) && !hidden.has(one));
   return [
-    ...texts.filter(isOpen).flatMap((one) => withContent("text", one)),
-    ...[...reachedPictures(state.image, pictured).shown].filter(isOpen).flatMap((one) => withContent("image", one)),
+    ...texts.flatMap((one) => withContent("text", one)),
+    ...[...reachedPictures(state.image, pictured).shown].flatMap((one) => withContent("image", one)),
     ...written.filter(isOpen).flatMap(namesOf),
     ...(page ? [...onPage, ...namesOf(page)] : []),
   ];
