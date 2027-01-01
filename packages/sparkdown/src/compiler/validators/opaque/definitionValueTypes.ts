@@ -158,8 +158,9 @@ interface TypedPlace extends ExpectedType {
 
 const stepsInside = ({ inner, mapEntries }: TypedPlace): string[] => inner.map((step, at) => (mapEntries?.has(at) ? ITEM : step));
 
-function typeAt(type: string, expected: TypedPlace): AstTypeTypeof {
+function typeAt(type: string, expected: TypedPlace): AstType {
   const { declaredIn, path } = expected;
+  if (expected.isBesideNames) return unionOf(typesOf(expected).map((code) => typeNamed(SCALAR_NAMES[code]!)));
   const place = [VALUE_TYPES, declaredIn, path.join(NEXT_PART)].reduce(named, new AstExprGlobal(HIDDEN, type));
   const inside = stepsInside(expected).reduce(within, place);
   return new AstTypeTypeof(HIDDEN, expected.leavesOutNil ? withoutNil(inside) : inside);
@@ -170,6 +171,8 @@ function kindTypeAt(type: string, expected: TypedPlace): AstTypeTypeof {
   const definition = declaredIn === KIND_DEFAULTS ? valueOfType(HIDDEN, typeNamed(type)) : named(new AstExprGlobal(HIDDEN, type), declaredIn);
   return new AstTypeTypeof(HIDDEN, [...path, ...stepsInside(expected)].reduce(within, definition));
 }
+
+const unionOf = ([type, ...others]: readonly AstType[]): AstType => (others.length > 0 ? new AstTypeUnion(HIDDEN, [type!, ...others]) : type!);
 
 export const typeNamed = (name: string): AstTypeReference => new AstTypeReference(HIDDEN, undefined, name, undefined, HIDDEN);
 
@@ -626,6 +629,7 @@ class DefinitionValues {
     if (!expected) return false;
     const { fields } = value;
     if (expected.written === "" && isList(value) && this.hasNamedFields(path)) {
+      if (this.hasItemsBesideNames(path)) return false;
       if (!this.isReplaced(path)) this.add(valueOfType(this.places.locationOf(value), listType(fields)), this.wholeType(expected));
       return true;
     }
@@ -700,6 +704,12 @@ class DefinitionValues {
 
   private isReplaced(path: readonly string[]): boolean {
     return this.document.definitions.held.isReplaced(this.around.statement, this.target, path);
+  }
+
+  private hasItemsBesideNames(path: readonly string[]): boolean {
+    const { type, name } = this.target;
+    const { view } = this.document.definitions;
+    return !knownDefinitionProperties(view, type, name, path, true).open && knownDefinitionProperties(view, type, name, [...path, ITEM], true).described;
   }
 
   private hasNamedFields(path: readonly string[]): boolean {

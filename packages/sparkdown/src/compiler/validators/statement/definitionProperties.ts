@@ -100,7 +100,7 @@ function checkLevel(
     if (field.kind === "item") {
       const key = field.number === undefined ? LIST_ITEM : `[${field.number}]`;
       checkValue(definition, field, levels, tablesAround(field.value, tables, key));
-    } else if (!ignoresKeys && !field.key.startsWith("$")) {
+    } else if (!ignoresKeys && !field.key.startsWith("$") && !(field.kind === "field" && field.numberKey)) {
       checkField(definition, field, levels, tables, hasItems);
     }
   }

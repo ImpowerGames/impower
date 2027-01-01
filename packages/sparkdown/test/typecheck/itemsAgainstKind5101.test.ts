@@ -1,0 +1,149 @@
+import { describe, expect, it } from "vitest";
+import { inScene, livingSession, reports, SCENE, STRICT, wrong } from "./typeReports";
+import { lines, MAIN, OTHER } from "./undeclaredPropertyReports";
+import { coded } from "../reportText";
+import { unknownProperty } from "../missingNames";
+
+const NUMBER = wrong('"x"', "number", "string");
+
+const inBothModes = async (text: string): Promise<string[]> => {
+  const found = await reports(text + SCENE);
+  expect(await reports(STRICT + text + SCENE)).toEqual(found);
+  return found;
+};
+
+const block = (name: string, list: string, items: readonly string[]) => lines(`define ${name} {`, `  ${list} {`, ...items.map((item) => `    ${item}`), "  }", "}");
+const table = (name: string, list: string, items: readonly string[]) => lines(`define ${name} {`, `  ${list} = { ${items.join(", ")} }`, "}");
+const body = (name: string, ...fields: string[]) => lines(`define ${name} {`, ...fields.map((field) => `  ${field}`), "}");
+
+const inBothForms = async (kind: readonly string[], items: readonly string[]): Promise<string[]> => {
+  const found = await inBothModes(table("tool", "b", kind) + table("tool.probe", "b", items));
+  expect(await inBothModes(block("tool", "b", kind) + block("tool.probe", "b", items))).toEqual(found);
+  return found;
+};
+
+describe("an item of a definition's block that also holds names (I-4777)", () => {
+  it.each<[string, string[], string[]]>([
+    ["beside the kind's name", ["a = 1", "{ c = 1 }"], ["a = 1", '{ c = "x" }']],
+    ["before the name", ["{ c = 1 }", "a = 1"], ['{ c = "x" }', "a = 1"]],
+    ["with its number", ["a = 1", "{ c = 1 }"], ["a = 1", '[1] = { c = "x" }']],
+    ["with a number that the kind does not have", ["a = 1", "{ c = 1 }"], ["a = 1", '[2] = { c = "x" }']],
+    ["where the kind has the number", ["a = 1", "[1] = { c = 1 }"], ["a = 1", '{ c = "x" }']],
+    ["without the kind's name", ["a = 1", "{ c = 1 }"], ['{ c = "x" }']],
+    ["beside a name that only the definition has", ["{ c = 1 }"], ["declare a = 1", '{ c = "x" }']],
+    ["as a plain value", ["a = 1", "5"], ["a = 1", '"x"']],
+    ["as a plain value with its number", ["a = 1", "5"], ["a = 1", '[1] = "x"']],
+    ["as a plain value beside a name that only the definition has", ["5", "6"], ["declare a = 1", '"x"']],
+    ["in an item that holds names and items", ["a = 1", "{ n = 1, { c = 1 } }"], ["a = 1", '{ n = 1, { c = "x" } }']],
+    ["with numbers that are no list", ["[10] = { c = 1 }", "[20] = { c = 2 }"], ['[10] = { c = "x" }']],
+  ])("is held to the type of the kind's items: %s", async (_, kind, items) => {
+    const isDeclared = items.some((item) => item.startsWith("declare"));
+    const found = isDeclared ? await inBothModes(block("tool", "b", kind) + block("tool.probe", "b", items)) : await inBothForms(kind, items);
+    expect(found).toEqual([NUMBER]);
+  });
+
+  it.each<[string, string[], string[]]>([
+    ["of the right type", ["a = 1", "{ c = 1 }"], ["a = 2", "{ c = 2 }", "[2] = { c = 3 }"]],
+    ["of the right type as a plain value", ["a = 1", "5"], ["a = 2", "6", "7"]],
+    ["of a type that another item of the kind has", ["a = 1", "{ c = 1 }", '{ c = "t" }'], ["a = 1", '{ c = "q" }', "{ c = 2 }"]],
+    ["of a plain type that another item of the kind has", ["a = 1", "5", '"t"'], ["a = 1", '"q"', "6"]],
+    ["plain where the kind has plain items and tables", ["a = 1", "5", "{ c = 1 }"], ["a = 1", "{ c = 2 }", "6"]],
+    ["plain in a list of plain items and tables", ["5", "{ c = 1 }"], ["{ c = 2 }", "6"]],
+    ["beside an item with the number 0", ["a = 1", '[0] = "zero"', "5"], ["a = 1", '[0] = "q"', "6"]],
+    ["with a written type", ["a = 1", "[1]: number | string = 1"], ["a = 1", '[1] = "x"']],
+    ["with a written type in a list", ["[1]: number | string = 1"], ['[1] = "x"']],
+  ])("has no report: %s", async (_, kind, items) => {
+    expect(await inBothModes(block("tool", "b", kind) + block("tool.probe", "b", items))).toEqual([]);
+  });
+
+  it("is held to its type where a call or a store gives the value", async () => {
+    const found = await inBothModes(
+      lines('store name = "bob"', "store hp = 5", "function text()", '  return "t"', "end") +
+        block("tool", "b", ["a = 1", "{ c = 1 }"]) +
+        block("tool.good", "b", ["a = 1", "{ c = hp }"]) +
+        block("tool.named", "b", ["a = 1", "{ c = name }"]) +
+        block("tool.made", "b", ["a = 1", "{ c = text() }"]),
+    );
+    expect(found).toEqual([wrong("name", "number", "string"), wrong("text()", "number", "string")]);
+  });
+
+  it("is held to its type in an `override` and a `replace`", async () => {
+    const kind = block("tool", "b", ["a = 1", "{ c = 1 }"]) + block("tool.probe", "b", ["a = 1", "{ c = 2 }"]);
+    const amended = (target: string, value: string) => block("tool.probe", "b", ["a = 1", `{ c = ${value} }`]).replace("define tool.probe", target);
+    expect(await inBothModes(kind + amended("override tool.probe", '"x"'))).toEqual([NUMBER]);
+    expect(await inBothModes(kind + amended("replace tool.probe", '"x"'))).toEqual([NUMBER]);
+    expect(await inBothModes(kind + amended("override tool", '"x"'))).toEqual([NUMBER]);
+    expect(await inBothModes(kind + amended("override tool", "4"))).toEqual([]);
+  });
+
+  it("is held to its type in what `new` is given", async () => {
+    const made = (items: string) => block("tool", "b", ["a = 1", "{ c = 1 }"]) + block("tool.listed", "b", ["a = 1", "{ c = 3 }"]) + inScene(`& local made = new tool { b = { ${items} } }`, "{made}");
+    expect(await reports(made('a = 1, { c = "x" }'))).toEqual([NUMBER]);
+    expect(await reports(made("a = 1, { c = 2 }"))).toEqual([]);
+    expect(await reports(block("tool", "b", ["{ c = 1 }", '{ c = "t" }']) + inScene('& local made = new tool { b = { { c = "q" }, { c = 2 } } }', "{made}"))).toEqual([]);
+  });
+});
+
+describe("a number in a definition's own body (I-4856)", () => {
+  it.each<[string, string, string]>([
+    ["plain", "[1] = 10", '[1] = "x"'],
+    ["as a sum", "[1] = 10", '[0 + 1] = "x"'],
+    ["negative", "[-1] = 10", '[-1] = "x"'],
+    ["a fraction", "[1.5] = 10", '[1.5] = "x"'],
+    ["0", "[0] = 10", '[0] = "x"'],
+    ["written as text in the kind", '["1"] = 10', '[1] = "x"'],
+    ["a table", "[1] = { c = 1 }", '[1] = { c = "x" }'],
+    ["a block", "[1] { c = 1 }", '[1] { c = "x" }'],
+    ["beside a name", "[1] = 10, a = 2", '[1] = "x", a = 3'],
+  ])("is held to the type of the kind's value under it: %s", async (_, kind, own) => {
+    expect(await inBothModes(body("weapon", ...kind.split(", ")) + body("weapon.axe", ...own.split(", ")))).toEqual([NUMBER]);
+  });
+
+  it("is held to the value under its own number alone", async () => {
+    const kind = body("weapon", "[1] = 10", '[2] = "t"', "[0] = true");
+    expect(await inBothModes(kind + body("weapon.axe", "[1] = 11", '[2] = "q"', "[0] = false"))).toEqual([]);
+    expect(await inBothModes(kind + body("weapon.axe", '[1] = "x"', "[2] = 5"))).toEqual([NUMBER, wrong("5", "string", "number")]);
+  });
+
+  it("is held to the type that the kind writes for it", async () => {
+    const kind = body("weapon", "[1]: number | string = 1", "a = 1");
+    expect(await inBothModes(kind + body("weapon.axe", '[1] = "x"'))).toEqual([]);
+    expect(await inBothModes(kind + body("weapon.axe", "[1] = true"))).toEqual([wrong("true", "number | string", "boolean")]);
+  });
+
+  it("has no report where the kind has no value under it, nor for a misspelt name in it", async () => {
+    const kind = body("weapon", "[1] { cost = 1 }");
+    expect(await inBothModes(kind + body("weapon.axe", '[2] = "x"', "[3] { cost = 2 }", "[1] { cots = 1 }"))).toEqual([]);
+    expect(await inBothModes(kind + body("weapon.axe", '["2"] = "x"'))).toEqual([`["2"]: ${unknownProperty("2", "weapon `axe`", '["2"]')}`]);
+  });
+
+  it("is held to its type in an `override`", async () => {
+    const weapons = body("weapon", "[1] = 10") + body("weapon.axe", "[1] = 11");
+    expect(await inBothModes(weapons + lines("override weapon.axe {", '  [1] = "x"', "}"))).toEqual([NUMBER]);
+    expect(await inBothModes(weapons + lines("override weapon {", '  [1] = "x"', "}"))).toEqual([NUMBER]);
+  });
+});
+
+describe("the items of a definition after an edit (I-5101)", () => {
+  it("are checked as a new checker checks them", async () => {
+    const kind = block("tool", "b", ["a = 1", "{ c = 1 }"]) + body("weapon", "[1] = 10");
+    const session = livingSession({ [MAIN]: block("tool.probe", "b", ["a = 1", "{ c = 2 }"]) + body("weapon.axe", "[1] = 11") + SCENE, [OTHER]: kind });
+    expect((await session.step()).found).toEqual([]);
+    session.edit(MAIN, "{ c = 2 }", '{ c = "x" }');
+    expect((await session.step()).found).toEqual([NUMBER]);
+    session.edit(OTHER, "{ c = 1 }", '{ c = "t" }');
+    expect((await session.step()).found).toEqual([]);
+    session.edit(MAIN, "[1] = 11", '[1] = "x"');
+    expect((await session.step()).found).toEqual([NUMBER]);
+    session.edit(OTHER, "[1] = 10", "[2] = 10");
+    expect((await session.step()).found).toEqual([]);
+    session.edit(OTHER, '{ c = "t" }', "5");
+    expect((await session.step()).found).toEqual([wrong('{ c = "x" }', "number", "{ c: string }")]);
+  });
+});
+
+describe("the run of a list's numbers (I-5101)", () => {
+  it("has its one report beside the type of the item", async () => {
+    expect((await inBothModes(block("shadow.probe", "layers", ['[2] = { opacity = "x" }']))).sort()).toEqual([wrong('"x"', "number?", "string"), `2: ${coded("list-gap")}`].sort());
+  });
+});

@@ -321,12 +321,17 @@ export interface PropertyTypes extends WrittenTypes, WrittenSignatures {
   isKind(name: string): boolean;
 }
 
+const numberedValues = (value: unknown): unknown[] =>
+  value !== null && typeof value === "object" ? Object.entries(value).flatMap(([key, held]) => (isIndex(key) ? [held] : [])) : [];
+
+const valuesIn = (value: unknown, segment: string, isInBody: boolean): unknown[] => {
+  if (Array.isArray(value) && isIndex(segment)) return value;
+  return segment === ITEM && !isInBody ? numberedValues(value) : [ownValue(value, segment)];
+};
+
 const valuesAt = (value: unknown, path: readonly string[]): unknown[] =>
   path
-    .reduce<unknown[]>(
-      (values, segment) => values.flatMap((held) => (Array.isArray(held) && isIndex(segment) ? held : [ownValue(held, segment)])),
-      [value],
-    )
+    .reduce<unknown[]>((values, segment, depth) => values.flatMap((held) => valuesIn(held, segment, depth === 0)), [value])
     .filter((held) => held !== undefined && held !== null);
 
 const SCALAR_CODES: Readonly<Record<string, string>> = { number: "n", string: "s", boolean: "b" };
@@ -344,9 +349,16 @@ const typeOfValue = (value: unknown): string => {
   if (scalar) return scalar;
   const named = ownValue(value, "$type");
   if (typeof named === "string") return namedType(named);
-  const items = Array.isArray(value) ? [...new Set(value.map(typeOfValue))].sort() : [];
-  return items.length > 0 && items.every((item) => SCALAR_TYPE.test(item)) ? `l${items.join("")}` : ANY_TYPE;
+  return (Array.isArray(value) && listTypeOf(value)) || ANY_TYPE;
 };
+
+const listTypeOf = (values: readonly unknown[]): string | undefined => {
+  const items = [...new Set(values.map(typeOfValue))].sort();
+  return items.length > 0 && items.every((item) => SCALAR_TYPE.test(item)) ? `l${items.join("")}` : undefined;
+};
+
+const valueWritten = (read: ProjectReadView, type: string, declaredIn: string, amended: boolean): unknown =>
+  (!amended && read.get(DEFINED_ENTRY, [type, declaredIn])) || read.entry(type, declaredIn);
 
 interface OpenType {
   declaredIn: string;
@@ -401,6 +413,11 @@ const kindSetBy = (types: PropertyTypes, type: string, declaredIn: string, path:
 
 const typeOfUnset = (type: string, nested: boolean, optional: boolean): string => (nested && optional && hasFixedFields(type) ? ANY_TYPE : "");
 
+const isItem = (path: readonly string[], depth: number): boolean => depth > 0 && path[depth] === ITEM;
+
+const hasTypedItem = ({ annotationOf }: PropertyTypes, type: string, { name, amended }: NamedIn, path: readonly string[], depth: number): boolean =>
+  isItem(path, depth) && annotationOf(type, name, path.slice(0, depth + 1), amended) !== undefined;
+
 const typeWritten = (
   types: PropertyTypes,
   type: string,
@@ -414,8 +431,9 @@ const typeWritten = (
   const declaredIn = owner.name ?? KIND_DEFAULTS;
   const annotation = annotationOf(type, declaredIn, path, amended);
   if (annotation !== undefined) return `a${annotation}`;
+  if (path.some((_, depth) => hasTypedItem(types, type, { name: declaredIn, amended }, path, depth))) return ANY_TYPE;
   if (openType) return openType;
-  const written = (!amended && read.get(DEFINED_ENTRY, [type, declaredIn])) || read.entry(type, declaredIn);
+  const written = valueWritten(read, type, declaredIn, amended);
   let declared = valuesAt(written, path);
   const optional = declared.length === 0 && owner.name === undefined;
   if (optional) declared = optionalValues(read, type, name).map((value) => valuesAt(value, path)).find((values) => values.length > 0) ?? [];
@@ -490,7 +508,7 @@ const changesToHeld = (read: ProjectReadView, type: string, name: string, path: 
 const mayLack = ({ read, holdsValue }: PropertyTypes, type: string, { key, owner, amended = false }: KnownProperty, path: readonly string[], nested: boolean): boolean => {
   if (!nested && !path.includes(ITEM)) return false;
   const declaredIn = owner.name ?? KIND_DEFAULTS;
-  const written = (!amended && read.get(DEFINED_ENTRY, [type, declaredIn])) || read.entry(type, declaredIn);
+  const written = valueWritten(read, type, declaredIn, amended);
   return valuesAt(written, path).some((around) => (ownValue(around, key) ?? undefined) === undefined) && !holdsValue(type, declaredIn, [...path, key]);
 };
 
@@ -565,7 +583,22 @@ export interface ExpectedType {
   written: string;
   amended: boolean;
   namedIn: NamedIn | undefined;
+  isBesideNames?: true;
 }
+
+const isPlainTable = (value: unknown): boolean => typeof value === "object" && storyTextOf(value) === undefined && ownValue(value, "$type") === undefined;
+
+const mayBeScalarItem = ({ read }: PropertyTypes, type: string, { name, amended }: NamedIn, path: readonly string[]): boolean =>
+  valuesAt(valueWritten(read, type, name, amended), path).some((value) => !isPlainTable(value));
+
+const scalarItemType = ({ read }: PropertyTypes, type: string, block: NamedIn, path: readonly string[], namedIn: NamedIn | undefined): ExpectedType | undefined => {
+  const { name: declaredIn, amended } = block;
+  const written = isItem(path, path.length - 1) ? listTypeOf(valuesAt(valueWritten(read, type, declaredIn, amended), path)) : undefined;
+  return written ? { declaredIn, amended, written, path: path.slice(0, -1), inner: [ITEM], namedIn, isBesideNames: true } : undefined;
+};
+
+const isInTableItem = (types: PropertyTypes, type: string, block: NamedIn, path: readonly string[], depth: number): boolean =>
+  depth > 0 && isIndex(path[depth]!) && !(depth === path.length - 1 && mayBeScalarItem(types, type, block, path));
 
 export const expectedType = (types: PropertyTypes, type: string, name: string, path: readonly string[]): ExpectedType | undefined => {
   const { read } = types;
@@ -575,15 +608,17 @@ export const expectedType = (types: PropertyTypes, type: string, name: string, p
   let written = "";
   let lastNamedIn: NamedIn | undefined;
   for (let depth = 0; depth < at.length; depth++) {
+    const block = { name: declaredIn, amended };
+    if (hasTypedItem(types, type, block, at, depth)) return undefined;
     const known = knownDefinitionProperties(read, type, name, at.slice(0, depth), true);
     const property = known.properties.find(({ key }) => key === at[depth]);
     const open = openTypeOf(types, type, known.openMarks, at.slice(0, depth));
-    if (!property && !open) {
-      if (known.listed && isIndex(at[depth]!)) continue;
-      return undefined;
-    }
     const place = at.slice(0, depth + 1);
     const nested = knownDefinitionProperties(read, type, name, place, true).described;
+    if (!property && !open) {
+      if (nested && isInTableItem(types, type, block, at, depth)) continue;
+      return depth === at.length - 1 ? scalarItemType(types, type, block, at, lastNamedIn) : undefined;
+    }
     const namedIn = property && { name: property.owner.name ?? KIND_DEFAULTS, amended: property.amended ?? false };
     written = property ? propertyType(types, type, name, property, place, nested, open) : open!.written;
     if (holdsFor(open, property) && written === open.written) {
@@ -591,7 +626,9 @@ export const expectedType = (types: PropertyTypes, type: string, name: string, p
     }
     declaredIn = property!.owner.name ?? KIND_DEFAULTS;
     amended = property!.amended ?? false;
-    if (written.startsWith("a") || isInferredKind(written) || (!nested && written.startsWith("l"))) return { declaredIn, amended, written, path: place, inner: at.slice(depth + 1), namedIn };
+    const isList = !nested && written.startsWith("l");
+    if (isList && hasTypedItem(types, type, { name: declaredIn, amended }, at, depth + 1)) return undefined;
+    if (written.startsWith("a") || isInferredKind(written) || isList) return { declaredIn, amended, written, path: place, inner: at.slice(depth + 1), namedIn };
     if (written === ANY_TYPE || (!written && !nested)) return undefined;
     lastNamedIn = namedIn;
   }

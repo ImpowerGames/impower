@@ -91,6 +91,7 @@ export type ConfigField =
       key: string;
       keySpan: SourceSpan;
       keyInBrackets?: true;
+      numberKey?: NumberKey;
       declared?: SourceSpan;
       modifiersFrom?: number;
       typeTo?: number;
@@ -106,6 +107,7 @@ export type ConfigField =
       misread?: true;
       number?: number;
       numberKey?: NumberKey;
+      typeTo?: number;
     }
   | {
       kind: "pending";
