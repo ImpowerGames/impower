@@ -2,6 +2,7 @@ import { readFileSync } from "node:fs";
 import { createRequire } from "node:module";
 import { createHash } from "node:crypto";
 import { fileURLToPath } from "node:url";
+import { toLuau } from "../luauSpelling.ts";
 
 export const OFFICIAL_VM_DIR = new URL("./upstream/vm/", import.meta.url);
 export const OFFICIAL_VM_FILES = [
@@ -95,7 +96,7 @@ export async function loadOfficialLuauVm(): Promise<LuauVm> {
   };
   return (source, options = {}) => {
     const bytes =
-      typeof source === "string" ? Buffer.from(source, "utf8") : source;
+      typeof source === "string" ? Buffer.from(toLuau(source, "divisions").text, "utf8") : source;
     const pointer = module._malloc(Math.max(bytes.length, 1));
     module.HEAPU8.set(bytes, pointer);
     let code: number;

@@ -97,9 +97,9 @@ portUpstreamFile("TypeInfer.primitives.test.cpp", [
             a / 3,
             a / b,
             3 / b,
-            a // 4,
-            a // b,
-            4 // b,
+            a \\ 4,
+            a \\ b,
+            4 \\ b,
             -a,
         }
         local t2 = {

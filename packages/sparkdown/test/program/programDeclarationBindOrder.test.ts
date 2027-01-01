@@ -212,7 +212,7 @@ describe("an issue a store's value raises", () => {
   const JOIN_WARNING =
     coded("warning-in-starting-value", { raised: "This line begins with `..`, but the line shown before it does not end with `..`, so it does not join it." });
 
-  const FAIL = "1 // nil";
+  const FAIL = "1 \\ nil";
   const WARN = "trigger()";
   const TRIGGER = 'function trigger()\n  display({text = "A", continues = true})\n  return 0\nend\n';
 
