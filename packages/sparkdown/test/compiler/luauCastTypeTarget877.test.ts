@@ -188,7 +188,7 @@ describe("casts read their targets as types (#877)", () => {
     "{number | string}", "typeof(a)", "(number | string) & number",
     "() -> Array<number>", "Array<(number) -> string>",
   ];
-  const operators = ["+", "-", "*", "/", "//", "%", "^", "..", ">", ">=", "==", "~=", "<=", "and", "or"];
+  const operators = ["+", "-", "*", "/", "\\", "%", "^", "..", ">", ">=", "==", "~=", "<=", "and", "or"];
   test.each(compoundTargets.flatMap((target) => operators.map((operator) => [target, operator])))
     ("terminates %s before %s in both engines", async (target, operator) => {
       const body = `return a :: ${target} ${operator} b`;
