@@ -28,9 +28,11 @@ const shown = ({ message, words }: PlacedError) => `${message} at \`${words}\``;
 
 export const reportedAs = (script: string, expects: ExpectedReport): { readonly found: readonly string[]; readonly wanted: readonly string[] } => {
   const errors = placedErrors(script);
-  if (expects.kind === "an error at") {
+  if (expects.kind === "an error and its closers at") {
     const wanted = [`an error at \`${expects.text}\``];
-    return { found: errors.some(({ rest }) => rest.startsWith(expects.text)) ? wanted : errors.map(shown), wanted };
+    const others = errors.filter(({ rest, words }) => !rest.startsWith(expects.text) && words !== "end");
+    const reported = errors.some(({ rest }) => rest.startsWith(expects.text));
+    return { found: reported && others.length === 0 ? wanted : errors.map(shown), wanted };
   }
   if (expects.kind === "one error at") {
     const wanted = [`one error at \`${expects.text}\``];

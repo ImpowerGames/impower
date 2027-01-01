@@ -1,4 +1,4 @@
-import { makeRuntimeStoryFromSource, runToEnd, type RecordingContext } from "../../runtime/runtimeRecordingHarness";
+import { makeRuntimeStoryFromSource, makeUnrecordedStoryFromSource, runToEnd, type RecordingContext } from "../../runtime/runtimeRecordingHarness";
 import { quiet } from "../flowBodies";
 import type { LuauVm } from "../officialLuauVm";
 import { storyScript, transcriptOf, transcriptsExpected, transcriptsOf, type StoryCase } from "./storySweep";
@@ -33,3 +33,16 @@ export const compareTranscripts = (cases: readonly StoryCase[], context: Recordi
   });
   return { found, wanted: { errors: cases.flatMap(({ errors }) => errors), shown: transcriptsExpected(cases) } };
 };
+
+const outcomeOf = (script: string, context: RecordingContext): Outcome =>
+  quiet(() => {
+    const { story, errorMessages } = makeUnrecordedStoryFromSource(script, context);
+    const raised: string[] = [];
+    story.onError = (message: string) => raised.push(message);
+    return { errors: errorMessages, shown: [runToEnd(story), ...raised] };
+  });
+
+export const comparePlays = (script: string, control: string, context: RecordingContext): Comparison => ({
+  found: outcomeOf(script, context),
+  wanted: outcomeOf(control, context),
+});

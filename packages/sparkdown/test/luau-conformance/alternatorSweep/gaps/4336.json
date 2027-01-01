@@ -22,20 +22,6 @@
   },
   {
     "keywords": [
-      "cycle",
-      "match"
-    ],
-    "places": [
-      "an exit in an arm of a statement on an `&` line",
-      "an exit in an arm of the whole value of an `& local`"
-    ],
-    "cases": [
-      "a statement after `break`",
-      "a statement after `continue`"
-    ]
-  },
-  {
-    "keywords": [
       "queue",
       "chain",
       "shuffle",
@@ -52,22 +38,6 @@
     ],
     "cases": [
       "a statement after `return 7`",
-      "a statement after `break`"
-    ]
-  },
-  {
-    "keywords": [
-      "queue",
-      "chain",
-      "shuffle",
-      "shuffle cycle",
-      "plural"
-    ],
-    "places": [
-      "an exit in an arm of a statement on an `&` line",
-      "an exit in an arm of the whole value of an `& local`"
-    ],
-    "cases": [
       "a statement after `break`"
     ]
   }

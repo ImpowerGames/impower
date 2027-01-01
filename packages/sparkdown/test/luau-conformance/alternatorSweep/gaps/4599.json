@@ -22,6 +22,7 @@
       "an exit in an arm of a call's arguments on an `&` line",
       "an exit in an arm of a concatenation on an `&` line",
       "an exit in an arm of a scene's `if` header",
+      "an exit in an arm of an alternator in braces on a story line",
       "an exit in an arm of a choice's text"
     ],
     "cases": [

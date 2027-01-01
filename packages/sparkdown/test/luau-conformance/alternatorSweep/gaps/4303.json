@@ -12,7 +12,8 @@
       "`break` in a loop",
       "`continue` in a loop",
       "`break` with nothing to leave",
-      "`continue` with nothing to leave"
+      "`continue` with nothing to leave",
+      "a statement after `break`"
     ]
   },
   {
@@ -29,7 +30,8 @@
     ],
     "cases": [
       "`break` in a loop",
-      "`break` with nothing to leave"
+      "`break` with nothing to leave",
+      "a statement after `break`"
     ]
   },
   {

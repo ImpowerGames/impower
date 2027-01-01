@@ -14,6 +14,7 @@
       "an arm of `& local`",
       "an arm of `& local`, before another arm",
       "an arm of `& local`, in parentheses",
+      "an arm in a function's `if` header",
       "an arm in a scene's `if` header"
     ],
     "cases": [

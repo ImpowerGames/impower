@@ -90,7 +90,9 @@
       "`break` in a loop",
       "`continue` in a loop",
       "`if true then break end` in a loop",
-      "`if true then break end` outside a loop"
+      "`if true then break end` outside a loop",
+      "`if true then return 7 end` in a loop",
+      "`if true then return 7 end` outside a loop"
     ]
   },
   {

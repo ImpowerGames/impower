@@ -1,9 +1,9 @@
 import { beforeAll, describe, expect, test } from "vitest";
 import { CODE_BATCHES, CONTROL_BATCHES } from "./alternatorSweep/codePlaces";
-import { EXIT_BATCHES, REPORTED_CASES, type ReportedCase } from "./alternatorSweep/exits";
-import { HEAD_BATCHES, HEAD_CONTROLS, HEAD_REPORTED } from "./alternatorSweep/headValues";
+import { EXIT_BATCHES, REPORTED_CASES } from "./alternatorSweep/exits";
+import { HEAD_BATCHES, HEAD_CONTROLS, HEAD_RAISING } from "./alternatorSweep/headValues";
 import { idOf, ticketsOf, withoutGaps, withTitles } from "./alternatorSweep/knownGaps";
-import { compareAnswers } from "./alternatorSweep/playedSweep";
+import { compareAnswers, comparePlays } from "./alternatorSweep/playedSweep";
 import { reportedAs } from "./alternatorSweep/reports";
 import type { AnsweredBatch } from "./alternatorSweep/sweep";
 import { quiet } from "./flowBodies";
@@ -34,17 +34,25 @@ describe("an exit leaves the arm of a statement alternator, or of a local's whol
   sweep(withoutGaps(EXIT_BATCHES));
 });
 
-const reportedWithoutGaps = (reported: readonly ReportedCase[]) =>
-  test.for(reported.filter((checked) => ticketsOf(checked).length === 0).map((checked) => [idOf(checked), checked] as const))("%s", { timeout: HANG_MS }, ([, { script, expects }]) => {
-    const { found, wanted } = quiet(() => reportedAs(script, expects));
-    expect(found).toEqual(wanted);
-  });
-
 describe("an exit that an arm cannot hold is reported as the same code is outside an alternator (I-5046)", () => {
-  reportedWithoutGaps(REPORTED_CASES);
+  test.for(REPORTED_CASES.filter((reported) => ticketsOf(reported).length === 0).map((reported) => [idOf(reported), reported] as const))(
+    "%s",
+    { timeout: HANG_MS },
+    ([, { script, expects }]) => {
+      const { found, wanted } = quiet(() => reportedAs(script, expects));
+      expect(found).toEqual(wanted);
+    },
+  );
 });
 
 describe("the value after `match` or `plural` chooses the same arm with and without parentheses (I-5046)", () => {
   sweep([...withTitles(HEAD_CONTROLS.answered), ...withoutGaps(HEAD_BATCHES.answered)]);
-  reportedWithoutGaps(HEAD_REPORTED);
+
+  test("a function value after `plural` raises the same error", { timeout: HANG_MS }, (context) => {
+    for (const spelled of HEAD_RAISING.filter((checked) => ticketsOf(checked).length === 0)) {
+      const { found, wanted } = comparePlays(spelled.script, spelled.inBrackets, context);
+      expect(wanted.shown.join(), idOf(spelled)).toContain("plural.category expected a number");
+      expect(found, idOf(spelled)).toEqual(wanted);
+    }
+  });
 });

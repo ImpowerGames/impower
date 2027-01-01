@@ -1,0 +1,31 @@
+[
+  {
+    "keywords": [
+      "cycle",
+      "match"
+    ],
+    "places": [
+      "an exit in an arm of an alternator in braces on a story line"
+    ],
+    "cases": [
+      "`break` in a loop",
+      "`continue` in a loop",
+      "`if true then break end` in a loop"
+    ]
+  },
+  {
+    "keywords": [
+      "queue",
+      "chain",
+      "shuffle",
+      "shuffle cycle",
+      "plural"
+    ],
+    "places": [
+      "an exit in an arm of an alternator in braces on a story line"
+    ],
+    "cases": [
+      "`break` in a loop"
+    ]
+  }
+]

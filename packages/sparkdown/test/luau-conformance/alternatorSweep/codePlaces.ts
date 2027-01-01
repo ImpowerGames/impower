@@ -49,7 +49,7 @@ const inScene = (
   name,
   takes,
   write: (kind, keyword, index) => ({
-    scene: [`& local v${index} = nil`, ...write(kind, keyword, `v${index}`).split("\n")],
+    scene: [`& local v${index} = nil`, write(kind, keyword, `v${index}`)],
     answer: readAs(kind, `v${index}`),
   }),
 });
@@ -59,6 +59,44 @@ const inText = (name: string, as: "text" | "option", write: (arm: string, keywor
   takes: (kind) => onLine(kind) && isText(kind) && endsInValue(kind),
   write: (kind, keyword) => ({ [as]: `{${write(armOf(kind), keyword)}}` }),
 });
+
+const readIn = ({ read }: CodeKind, alternator: string) => (read ? read(`(${alternator})`) : alternator);
+const wantedFrom = ({ body, value, read }: CodeKind) => (read ? [body, `local wanted = ${value}`, `return ${read("wanted")}`] : [body, `return ${value}`]).filter((line) => line !== "");
+
+const IF_HEADERS: readonly CodePlace[] = [
+  {
+    name: "an arm in a function's `if` header",
+    takes: endsInValue,
+    write: (kind, keyword, index) => ({
+      above: [
+        `function f${index}()`,
+        "  local function wanted()",
+        ...indented(wantedFrom(kind).flatMap((line) => line.split("\n")), 4),
+        "  end",
+        `  if ${readIn(kind, both(keyword, armOf(kind), "0"))} == wanted() then`,
+        "    return wanted()",
+        "  end",
+        '  return "another value"',
+        "end",
+      ].flatMap((line) => line.split("\n")),
+      answer: `tostring(f${index}())`,
+    }),
+  },
+  {
+    name: "an arm in a scene's `if` header",
+    takes: (kind) => onLine(kind) && endsInValue(kind),
+    write: (kind, keyword, index) => ({
+      scene: [
+        `& local v${index} = "another value"`,
+        `& local wanted${index} = (function() ${wantedFrom(kind).join(" ")} end)()`,
+        `if wanted${index} == ${readIn(kind, both(keyword, armOf(kind), "0"))} then`,
+        `  & v${index} = wanted${index}`,
+        "end",
+      ],
+      answer: `tostring(v${index})`,
+    }),
+  },
+];
 
 const CONTROL_PLACES: readonly CodePlace[] = [
   inFunction("a function's body", ({ body, value }) => [body, `return ${value}`].filter((line) => line !== "")),
@@ -80,20 +118,6 @@ const CODE_PLACES: readonly CodePlace[] = [
   inFunction("an arm of an arm a function returns", (kind, keyword) => `return ${both(keyword, both(keyword, armOf(kind), "0"), "0")}`),
   inFunction("an arm inside a larger expression", (kind, keyword) => `return true and (${both(keyword, armOf(kind), "0")})`),
   inFunction("an arm in a call's arguments", (kind, keyword) => `return keep(${both(keyword, armOf(kind), "0")})`),
-  inFunction(
-    "an arm in a function's `if` header",
-    (kind, keyword) => [
-      "local function wanted()",
-      `  ${kind.body}`,
-      `  return ${kind.value}`,
-      "end",
-      `if wanted() == ${both(keyword, armOf(kind), "0")} then`,
-      "  return wanted()",
-      "end",
-      'return "another value"',
-    ],
-    (kind) => isText(kind) && endsInValue(kind),
-  ),
   statement("an arm of a statement in a function", (run, keyword) => both(keyword, run, "r = 0")),
   statement("an arm of a statement in a function, over several lines", (run, keyword) => bothOverLines(keyword, run, "r = 0")),
   statement("an arm of a statement in a function, between touching bars", (run, keyword) => bothTouching(keyword, run, "r = 0")),
@@ -102,16 +126,7 @@ const CODE_PLACES: readonly CodePlace[] = [
   inScene("an arm of `& local`, before another arm", (kind, keyword, local) => `& local ${local} = ${both(keyword, armOf(kind), "0")}`),
   inScene("an arm of `& local`, in parentheses", (kind, keyword, local) => `& local ${local} = (${oneLine(keyword, armOf(kind))})`),
   inScene("an arm of a statement on an `&` line", (kind, keyword, local) => `& ${both(keyword, assigning(kind, local), `${local} = 0`)}`, onLine),
-  inScene(
-    "an arm in a scene's `if` header",
-    (kind, keyword, local) =>
-      [
-        `& local wanted_${local} = (function() ${spaced(kind.body, `return ${kind.value}`)} end)()`,
-        isText(kind) ? `if ${both(keyword, armOf(kind), "0")} == wanted_${local} then` : `if ${both(keyword, armOf(kind), "false")} then`,
-        `  & ${local} = wanted_${local}`,
-        "end",
-      ].join("\n"),
-  ),
+  ...IF_HEADERS,
   inText("an arm in braces", "text", (arm, keyword) => both(keyword, arm, "0")),
   inText("an arm of an arm in braces", "text", (arm, keyword) => both(keyword, both(keyword, arm, "0"), "0")),
   inText("an arm in a choice's text", "option", (arm, keyword) => both(keyword, arm, "0")),

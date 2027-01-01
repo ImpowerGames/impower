@@ -28,5 +28,39 @@
     "cases": [
       "local, last in its arm"
     ]
+  },
+  {
+    "keywords": [
+      "cycle",
+      "match"
+    ],
+    "places": [
+      "an exit in an arm of a statement in a function, between touching bars",
+      "an exit in an arm of the whole value of a function's `local`, between touching bars"
+    ],
+    "cases": [
+      "a statement after `return 7`",
+      "a statement after `break`",
+      "a statement after `continue`",
+      "a statement after `return 7`, on a line of its own",
+      "a statement after `break`, on a line of its own"
+    ]
+  },
+  {
+    "keywords": [
+      "queue",
+      "chain",
+      "shuffle",
+      "shuffle cycle",
+      "plural"
+    ],
+    "places": [
+      "an exit in an arm of a statement in a function, between touching bars",
+      "an exit in an arm of the whole value of a function's `local`, between touching bars"
+    ],
+    "cases": [
+      "a statement after `return 7`",
+      "a statement after `break`"
+    ]
   }
 ]

@@ -313,7 +313,12 @@
       "`if true then return 7 end` outside a loop",
       "`break` with nothing to leave",
       "`continue` with nothing to leave",
-      "`if true then break end` with nothing to leave"
+      "`if true then break end` with nothing to leave",
+      "a statement after `return 7`",
+      "a statement after `break`",
+      "a statement after `continue`",
+      "a statement after `return 7`, on a line of its own",
+      "a statement after `break`, on a line of its own"
     ]
   },
   {
@@ -333,7 +338,9 @@
       "`break` in a loop",
       "`return 7` outside a loop",
       "`return` outside a loop",
-      "`break` with nothing to leave"
+      "`break` with nothing to leave",
+      "a statement after `return 7`",
+      "a statement after `break`"
     ]
   }
 ]

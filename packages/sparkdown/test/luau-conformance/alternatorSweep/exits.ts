@@ -42,6 +42,7 @@ const VALUED_PLACES: readonly ExitPlace[] = [
   place("a call's arguments on an `&` line", oneLine, (alternator, exit) => `& n = keep(${alternator(exit, "1")})`, true),
   place("a concatenation on an `&` line", oneLine, (alternator, exit) => `& local v = "p" .. (${alternator(exit, "1")})`, true),
   place("a scene's `if` header", oneLine, (alternator, exit) => [`if ${alternator(exit, "1")} then`, "  & n = 1", "end"], true),
+  place("an alternator in braces on a story line", oneLine, (alternator, exit) => `Row {${alternator(exit, "1")}} more.`, true),
   place("a choice's text", oneLine, (alternator, exit) => ["choose", `  + Go {${alternator(exit, "1")}} now`, "    Body.", "end"], true),
 ];
 
@@ -87,7 +88,7 @@ export const EXIT_BATCHES: readonly AnsweredBatch[] = KEYWORDS.flatMap((keyword)
 export type ExpectedReport =
   | { readonly kind: "the exit's own error"; readonly keyword: string }
   | { readonly kind: "one error at"; readonly text: string }
-  | { readonly kind: "an error at"; readonly text: string }
+  | { readonly kind: "an error and its closers at"; readonly text: string }
   | { readonly kind: "the errors of"; readonly script: string };
 
 export interface ReportedCase {
@@ -148,7 +149,9 @@ const followedCases = (keyword: Keyword): ReportedCase[] =>
         keyword,
         place: leaving.name,
         script: reportedScript(leaving.write(keyword, written, { value: passValue(keyword) }), leaving.inScene, true),
-        expects: { kind: "an error at", text: "local a" },
+        expects: leaving.inScene
+          ? { kind: "the errors of", script: reportedScript([`& if i == 1 then ${written} end`], true, true) }
+          : { kind: "an error and its closers at", text: "local a" },
       })),
   );
 

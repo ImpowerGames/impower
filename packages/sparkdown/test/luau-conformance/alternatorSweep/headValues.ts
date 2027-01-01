@@ -1,6 +1,5 @@
 import { indented } from "./alternators";
 import { ONE_LINE, SEVERAL_LINES, storyScript, type Form, type StoryBatch } from "./storySweep";
-import type { ReportedCase } from "./exits";
 import { answeredStory, type AnsweredBatch, type Fragment } from "./sweep";
 
 type Conditional = "match" | "plural";
@@ -94,7 +93,15 @@ export const HEAD_BATCHES = { answered: answered(bare, WITHOUT), storied: storie
 
 const FUNCTION_VALUE = { name: "a function value", value: "function() return 1 end" };
 
-export const HEAD_REPORTED: readonly ReportedCase[] = [
+export interface SpelledCase {
+  readonly name: string;
+  readonly keyword: Conditional;
+  readonly place: string;
+  readonly script: string;
+  readonly inBrackets: string;
+}
+
+export const HEAD_RAISING: readonly SpelledCase[] = [
   ...PLACES.map(([place, write]) => ({
     place: `the value of ${place} \`plural\``,
     scriptOf: (value: string) => answeredStory([{ name: place, write: (index) => write("plural", value, index), answer: () => "" }]).script,
@@ -108,5 +115,5 @@ export const HEAD_REPORTED: readonly ReportedCase[] = [
   keyword: "plural",
   place,
   script: scriptOf(FUNCTION_VALUE.value),
-  expects: { kind: "the errors of", script: scriptOf(bracketed(FUNCTION_VALUE.value)) },
+  inBrackets: scriptOf(bracketed(FUNCTION_VALUE.value)),
 }));
