@@ -238,7 +238,7 @@ export async function playOrder(seed: number, count: (event: OrderEvent) => void
       moves: (element, presence) => timeline.moves(element, presence),
       ownsPresence: (bend, element) => timeline.ownsPresence(bend, element),
       pictureEmptied: () => false,
-      holderPaths: { pathAt: () => undefined, reached: () => [] },
+      holderPaths: { pathAt: () => undefined, drawn: () => undefined },
       showingClaims: () => new Map(),
       own: (beat, motion) => motions.own(beat, motion),
       noteBending: (elements) => composer.noteBending(elements),
