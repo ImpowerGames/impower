@@ -109,6 +109,58 @@ describe("the loops of a script's structure", () => {
     expect(workspace.structureOf(MAIN).loops).toEqual([{ header: 2, end: 2, kind }]);
   });
 
+  it.each([
+    ["conditional", "  while no do", "  end"],
+    ["conditional", "  for i = 1, 2 do", "  end"],
+    ["repeat", "  repeat", "  until no"],
+  ])("keeps a %s loop's kind when a layout below it loops over items", (kind, header, close) => {
+    const workspace = new CompilerWorkspace(PRELUDE_PROVIDER, new PassWorkCounter());
+    const text = [
+      "store no = false",
+      "store bag = {1, 2}",
+      "scene start",
+      header,
+      "    Hi.",
+      close,
+      "end",
+      "",
+      "layout panel {",
+      "  for item in bag do",
+      '    text "{item}"',
+      "  end",
+      "}",
+      "",
+    ].join("\n");
+    workspace.configure({
+      files: [{ uri: MAIN, type: "script", name: "main", ext: "sd", text, version: 1, languageId: "sparkdown" }],
+    } as never);
+    expect(workspace.structureOf(MAIN).loops).toEqual([{ header: 3, end: 5, kind }]);
+  });
+
+  it("reads each loop's kind from its own header, past a loop held by a function in it", () => {
+    const workspace = new CompilerWorkspace(PRELUDE_PROVIDER, new PassWorkCounter());
+    const text = [
+      "scene start",
+      "  while (function()",
+      "    for _, v in {1, 2} do",
+      "      return false",
+      "    end",
+      "    return false",
+      "  end)() do",
+      "    Hi.",
+      "  end",
+      "end",
+      "",
+    ].join("\n");
+    workspace.configure({
+      files: [{ uri: MAIN, type: "script", name: "main", ext: "sd", text, version: 1, languageId: "sparkdown" }],
+    } as never);
+    expect(workspace.structureOf(MAIN).loops.map(({ header, kind }) => [header, kind])).toEqual([
+      [1, "conditional"],
+      [2, "forIn"],
+    ]);
+  });
+
   it("keeps the kind of each nested loop", () => {
     const workspace = new CompilerWorkspace(PRELUDE_PROVIDER, new PassWorkCounter());
     const text = ["scene start", "  for _, v in {1, 2} do", "    for i = 1, 2 do", "      Hi.", "    end", "  end", "end", ""].join("\n");

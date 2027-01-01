@@ -12,6 +12,7 @@ import { textBeforeComment } from "../syntax/codeComments";
 import {
   ancestorMatching,
   endKeywordOf,
+  findChildByName,
   flowBlockHolding,
   flowBlocksAt,
   flowPathOf,
@@ -51,10 +52,11 @@ const OTHER_LOOP_NODES = nodeNameSet([
   "LuauSparkdownForLoop",
   "LuauSparkdownExplicitLoop",
 ]);
-const LOOP_HEADER_NODES = nodeNameSet([
-  "LuauForCondition_content",
-  "LuauSparkdownExplicitLoopCondition_content",
-]);
+const LOOP_HEADER_NAMES: readonly SparkdownNodeName[] = [
+  "LuauForCondition",
+  "LuauSparkdownLoopCondition",
+  "LuauSparkdownExplicitLoopCondition",
+];
 const FUNCTION_BODY_NODES = nodeNameSet(["LuauFunctionBody"]);
 const FUNCTION_DEFINITION_NODES = nodeNameSet(["LuauFunctionDefinition"]);
 const UI_DECLARATION_KEYWORDS: [SparkdownNodeName, string][] = [
@@ -137,6 +139,15 @@ function extractFrontMatter(
   return Object.keys(frontMatter).length > 0 ? frontMatter : undefined;
 }
 
+function headerNamesItems(loop: SyntaxNode): boolean {
+  const parts = findChildByName(loop, `${loop.name}_content`);
+  return LOOP_HEADER_NAMES.some((name) => {
+    const header = parts && findChildByName(parts, name);
+    const content = header && findChildByName(header, `${name}_content`);
+    return !!content && !!findChildByName(content, "LuauInKeyword");
+  });
+}
+
 function extractScriptStructure(
   doc: SparkdownDocument | undefined,
   tree: Tree | undefined,
@@ -152,12 +163,8 @@ function extractScriptStructure(
       const last = doc.lineAt(Math.max(node.from, node.to - 1));
       const repeat = REPEAT_LOOP_NODES.has(node.name);
       if (repeat || OTHER_LOOP_NODES.has(node.name)) {
-        loops.push({ header: first, end: last, kind: repeat ? "repeat" : "conditional" });
-      } else if (node.name === "LuauInKeyword") {
-        const loop = loops.at(-1);
-        if (loop && LOOP_HEADER_NODES.has(node.node.parent?.name ?? "")) {
-          loop.kind = "forIn";
-        }
+        const kind = repeat ? "repeat" : headerNamesItems(node.node) ? "forIn" : "conditional";
+        loops.push({ header: first, end: last, kind });
       } else if (FUNCTION_BODY_NODES.has(node.name)) {
         bodies.push({ start: first, end: last });
       }
