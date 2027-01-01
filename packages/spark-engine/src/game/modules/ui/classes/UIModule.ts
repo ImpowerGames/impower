@@ -241,6 +241,7 @@ export class UIModule extends Module<UIState, UIMessageMap, UIBuiltins> {
   }
 
   override onReset() {
+    this.parts.replayedBranches.forget();
     this.bindings.refs.releaseAll();
     this.streamSettings.forgetRefused();
     this.parts.swaps.forgetRefused();
@@ -268,6 +269,7 @@ export class UIModule extends Module<UIState, UIMessageMap, UIBuiltins> {
     this.casts.loaded();
     this.scopes.loaded();
     this.clears.loaded();
+    this.parts.replayedBranches.loaded();
     if (autos) {
       this.parts.openShowings.record(layoutsOpenByThemselves(this._game, autos));
     }
@@ -286,9 +288,14 @@ export class UIModule extends Module<UIState, UIMessageMap, UIBuiltins> {
   }
 
   override onReplayEnd(): void {
+    this.parts.replayedBranches.end();
     this.scopes.release();
     this.clears.settle();
     this.parts.replayMounts.putBack();
+  }
+
+  followReplay(instructions: readonly LayoutInstruction[] = []): void {
+    this.parts.replayedBranches.follow(instructions);
   }
 
   override onPreview() {
@@ -445,6 +452,9 @@ export class UIModule extends Module<UIState, UIMessageMap, UIBuiltins> {
   }
 
   line(instructions: Instructions): void {
+    if (!this._game.replaying) {
+      this.parts.replayedBranches.forget();
+    }
     this.parts.lineTexts.noteLine(instructions);
   }
 

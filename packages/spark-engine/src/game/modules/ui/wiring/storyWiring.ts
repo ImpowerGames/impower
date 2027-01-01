@@ -7,6 +7,7 @@ import { ThemeSettings } from "../media/ThemeSettings";
 import { LineClaims } from "../navigation/LineClaims";
 import { MountedLayouts } from "../navigation/MountedLayouts";
 import { OpenShowings } from "../navigation/OpenShowings";
+import { ReplayedBranches } from "../navigation/ReplayedBranches";
 import { ControlFlow } from "../reactive/ControlFlow";
 import { PropResolver } from "../reactive/PropResolver";
 import { ScreenBuild } from "../reactive/ScreenBuild";
@@ -140,8 +141,12 @@ export const wireScopes = ({ game, simulating }: UIHost, ui: UICollaborators): v
 export const wireLayoutRecords = ({ game }: UIHost, ui: UICollaborators): void => {
   ui.stateStore = new UIStateStore();
   ui.openShowings = new OpenShowings({ store: ui.stateStore, catalog: ui.catalog, layouts: ui.layouts });
+  ui.replayedBranches = new ReplayedBranches(
+    { store: ui.stateStore, showings: ui.openShowings, scopes: ui.scopes, bindings: ui.bindings },
+    () => game().program?.sparkle,
+  );
   ui.lineClaims = new LineClaims(
-    { showings: ui.openShowings, layouts: ui.layouts, scopes: ui.scopes },
+    { showings: ui.openShowings, layouts: ui.layouts, scopes: ui.scopes, replayed: ui.replayedBranches },
     {
       sparkle: () => game().program?.sparkle,
       envOf: (showing, template) => ui.streams.envOf(showing, template),

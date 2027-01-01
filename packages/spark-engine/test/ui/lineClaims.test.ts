@@ -28,8 +28,10 @@ function claimsOf(source = RADIO) {
   const records = layoutRecords(source);
   const asked: string[] = [];
   const envs = new Set<string>();
+  const replayed = new Map<unknown, number>();
   const claims = new LineClaims(
     {
+      replayed: { has: () => replayed.size > 0, branchOf: (_showing, node) => replayed.get(node) },
       showings: records.showings,
       layouts: records.layouts,
       scopes: {
@@ -53,7 +55,7 @@ function claimsOf(source = RADIO) {
     const node = records.sparkle()!.layouts!["poll"]!.children.find((child) => child.kind === "if") as IfNode;
     showing.scope.regions = [{ kind: "cond", node, active, scope: { regions: [], streams: [], casts: [] } }] as never;
   };
-  return { ...records, claims, asked, envs, standsOn };
+  return { ...records, claims, asked, envs, standsOn, replayed };
 }
 
 describe("LineClaims", () => {
@@ -66,6 +68,17 @@ describe("LineClaims", () => {
     standsOn(radio, 1);
     expect(claims.holds("poll", "dialogue", { variant: "receive" })).toBe(false);
     expect(claims.holds("poll", "dialogue", { variant: "send" })).toBe(true);
+  });
+
+  test("a layout followed through a replay holds the lines of the branch it showed there, mounted or not", () => {
+    const { claims, mount, standsOn, replayed, sparkle } = claimsOf();
+    const node = sparkle()!.layouts!["poll"]!.children.find((child) => child.kind === "if");
+    replayed.set(node, -1);
+    expect(claims.holds("poll", "dialogue", { variant: "send" })).toBe(true);
+    standsOn(mount("poll"), 0);
+    expect(claims.holds("poll", "dialogue", { variant: "send" })).toBe(true);
+    replayed.clear();
+    expect(claims.holds("poll", "dialogue", { variant: "send" })).toBe(false);
   });
 
   test("a closed layout claims the lines that each of its branches shows, and nobody asks which one it shows", () => {

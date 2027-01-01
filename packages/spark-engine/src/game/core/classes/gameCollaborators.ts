@@ -304,7 +304,10 @@ const plannerHost = (
     eachModule((module) => module.onReplayEnd()),
   restoreCheckpoint: (index) => game.restoreCheckpoint(index),
   checkpoint: () => game.checkpoint(),
-  play: () => game.continue(true),
+  play: () => {
+    game.module.ui.followReplay();
+    game.continue(true);
+  },
 });
 
 const debugHost = (

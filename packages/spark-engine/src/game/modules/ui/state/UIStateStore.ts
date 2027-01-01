@@ -79,6 +79,7 @@ export interface UIState {
   style?: Record<string, Record<string, string | null>>;
   attributes?: Record<string, Record<string, string | null>>;
   layout?: OpenLayout[];
+  replayedBranches?: Record<string, (number | null)[]>;
   displayMode?: StartingDisplayMode;
   page?: PageState;
   streams?: Record<string, StreamState>;
@@ -100,7 +101,7 @@ export type ContentStateKey =
   | "loopItems"
   | "image";
 
-export type ScreenState = Omit<UIState, ContentStateKey | "page"> & { page: Omit<PageState, "shown" | "beat" | "key"> };
+export type ScreenState = Omit<UIState, ContentStateKey | "page" | "replayedBranches"> & { page: Omit<PageState, "shown" | "beat" | "key"> };
 
 export type ContentRecords = Pick<UIState, ContentStateKey>;
 
@@ -167,6 +168,7 @@ const screenStateOf = (state: UIState): ScreenState => {
     loopItems,
     image,
     page,
+    replayedBranches,
     ...screen
   } = state;
   const { shown, beat, key, ...entries } = page ?? { entries: [], current: 0 };
