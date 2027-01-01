@@ -42,7 +42,7 @@ import { UNSEPARATED_ELEMENTS } from "../../typecheck/bridge/readLuauAst";
 import { blockIsClosed, blockOpenBrace } from "../../syntax/braceBlocks";
 import { isSyntaxTrivia as isTrivia, lastSignificantLeaf } from "../../syntax/luauTreeHelpers";
 import type { SparkdownNodeName } from "../../types/documentTypes";
-import { lookKindOf } from "../../types/mergedBlock";
+import { namesDefinition } from "../../types/mergedBlock";
 import type { LowerContext } from "../context";
 import { PartsExpression, pieceObjects, staticStoryParts } from "../display/partObjects";
 import { staticStoryText } from "../expression/lowerStoryText";
@@ -121,7 +121,7 @@ export function onlyVariables(value: Record<string, unknown>): Record<string, un
       setStructField(kept, key, item);
     } else if (item && typeof item === "object" && !Array.isArray(item)) {
       const inner = onlyVariables(item as Record<string, unknown>);
-      if (Object.keys(inner).length > 0) setStructField(kept, key, { ...lookKindOf(item as Record<string, unknown>), ...inner });
+      if (Object.keys(inner).length > 0) setStructField(kept, key, namesDefinition(item as Record<string, unknown>) ? item : inner);
     }
   }
   return kept;

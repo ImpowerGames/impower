@@ -1,7 +1,7 @@
 import { describe, expect, test } from "vitest";
 import grammar from "../../language/sparkdown.language-grammar.json";
 import { SparkdownCompiler } from "../../src/compiler/SparkdownCompiler";
-import { buildDefinesContext, compiledStylesOf, declaredStylesOf, mergedStyles } from "../../src/compiler/context";
+import { buildDefinesContext, compiledStylesOf, declaredStylesOf, mergedStyles, shownStyleOrigins } from "../../src/compiler/context";
 import { readRuntimeDefine } from "../../src/compiler/context/buildContextFromStory";
 import { SparkdownDocumentRegistry } from "../../src/compiler/documents/SparkdownDocumentRegistry";
 import { collectStylePictures } from "../../src/compiler/syntax";
@@ -613,9 +613,9 @@ describe("a nested block over a style's picture replaces it, as it replaces a qu
   });
 
   const scene = (line: string) => lines("scene start", `  ${line}`, "  Hello.", "end");
-  const looks = ['"ui_box:shape.action"', "image.ui_box:shape.action", LOOK];
+  const given = ['"ui_box:shape.action"', "image.ui_box:shape.action", "image.framed"];
 
-  test.each(looks)("in play, what a scene writes replaces `%s` whole", (picture) => {
+  test.each([...given, LOOK, NAMED])("in play, what a scene writes replaces `%s` whole", (picture) => {
     const own = besideValue(placed(picture, "define style.box"));
     const everywhere = placed(picture, "override style") + coloured;
     for (const [text, field] of [[own, "style.box.image"], [everywhere, "style.image"]] as const) {
@@ -629,19 +629,133 @@ describe("a nested block over a style's picture replaces it, as it replaces a qu
     }
   });
 
-  test.each(looks.slice(0, 2))("in play, a second `define` with a stored table replaces `%s` whole", (picture) => {
+  test.each(given)("in play, a second `define` with a stored table replaces `%s` whole", (picture) => {
     const text = lines("store faded = { opacity = 0.5 }") + placed(picture, "define style.box") + placed("faded", "define style.box");
     for (const { drawn } of playing(text, ["image"], SCENE, ["merged-redefinition"])) expect(drawn).toEqual({ opacity: 0.5 });
   });
 
-  test.each([
-    ["a picture", NAMED],
-    ["a look", LOOK],
-  ])("in play, a second `define` replaces the names of %s written by hand beside a variable", (_, table) => {
-    const second = (value: string) =>
-      playing(placed(table, "define style.box") + placed(value, "define style.box"), ["image"], SCENE, ["merged-redefinition"]);
-    for (const { drawn } of second("image.paper")) expect(drawn).toMatchObject({ $type: "image", $name: "paper" });
-    for (const { drawn } of second('"none"')) expect(drawn).not.toHaveProperty("$name");
+  const FRAME = { $type: "image", $name: "framed", color: "red" };
+  const byHand: [string, string, object][] = [
+    ["a picture", NAMED, FRAME],
+    ["a look", LOOK, LOOKED],
+  ];
+
+  test.each(byHand)("in play, %s written by hand beside a variable stays whole after a second `define`", (_, table, whole) => {
+    for (const value of ["image.paper", '"none"', "{ opacity = 0.5 }", "image.ui_box:shape.dialogue"]) {
+      const text = placed(table, "define style.box") + placed(value, "define style.box");
+      for (const { held, drawn } of playing(text, ["image"], SCENE, ["merged-redefinition"])) {
+        expect(held, value).toEqual(whole);
+        expect(drawn, value).toEqual(whole);
+      }
+    }
+  });
+
+  test.each(byHand)("in play, a block and %s written by hand beside a variable replace each other", (_, table, whole) => {
+    for (const [row, opacity] of [["opacity = strength", 0.5], ["opacity = 0.5", "0.5"]] as const) {
+      const routes: [string, object][] = [
+        [placed(table, "define style.box") + stored("override style.box", row), { opacity }],
+        [placed(table, "override style") + stored("override style", row) + coloured, { opacity }],
+        [stored("define style.box", row) + placed(table, "override style.box"), whole],
+      ];
+      for (const [text, image] of routes) {
+        for (const { drawn } of playing(text)) expect(drawn, text).toEqual(image);
+      }
+    }
+  });
+
+  test.each(byHand)("in play, %s written by hand for every style is whole in the styles the page is written from", (_, table, whole) => {
+    const program = compile(FRAMED + STORED + placed(table, "override style") + coloured + SCENE);
+    const { vm } = vmBackendUnderTest.create(program.chunks!, fixedHost());
+    const shown = shownStyleOrigins(compiledStylesOf(program), declaredStylesOf(vm.defines()));
+    expect(shown.authored["box"]).toEqual({ $type: "style", $name: "box", color: "red", image: whole });
+  });
+
+  test.each(byHand)("in play, a copy of %s written by hand beside a variable is whole", (_, table, whole) => {
+    const own = placed(table, "define style.box");
+    for (const above of ["", placed("image.ui_box:shape.dialogue", "override style"), placed('"ui_box:shape.dialogue"', "override style")]) {
+      const program = compile(FRAMED + STORED + above + own + lines("define style.other {", "  image = style.box.image", "}") + SCENE);
+      expect(program.diagnostics?.[uri] ?? []).toEqual([]);
+      const { vm } = vmBackendUnderTest.create(program.chunks!, fixedHost());
+      const drawn = mergedStyles(compiledStylesOf(program), declaredStylesOf(vm.defines()) ?? {});
+      expect(drawn["other"]).toEqual({ $type: "style", $name: "other", image: whole });
+    }
+    for (const art of ["{ a = 1 }", "1"]) {
+      const card = lines("define card {", `  art: any = ${art}`, "}", "define card.hero {", "  art = style.box.image", "}");
+      const program = compile(FRAMED + STORED + own + card + SCENE);
+      expect(program.diagnostics?.[uri] ?? []).toEqual([]);
+      const { vm } = vmBackendUnderTest.create(program.chunks!, fixedHost());
+      expect(inside(buildDefinesContext(vm.defines()), ["card", "hero", "art"]), art).toEqual(whole);
+    }
+  });
+
+  const unnamed = (rest: string) => `{ ["$type"] = "filteredimage", ${rest} }`;
+  const KIND = { $type: "filteredimage" };
+
+  test.each<[string, string, object]>([
+    ["over a literal block", stored("define style.box", "opacity = 0.5") + placed(unnamed('color = "red"'), "override style.box"), { ...KIND, color: "red" }],
+    ["over a block of every style", FADED + placed(unnamed("color = shade"), "define style.box"), { ...KIND, color: "red" }],
+    [
+      "with the `$type` from a variable",
+      lines('store kind = "filteredimage"') + placed('{ ["$type"] = kind, color = "red" }', "define style.box"),
+      { ...KIND, color: "red" },
+    ],
+    [
+      "with the `$type` from a variable and a `$name`",
+      lines('store kind = "filteredimage"') + placed('{ ["$type"] = kind, ["$name"] = "ui_box:shape.action", color = shade }', "define style.box"),
+      LOOKED,
+    ],
+  ])("in play, a table whose `$type` is a look's is drawn as it is written, %s", (_, text, image) => {
+    for (const { drawn } of playing(text)) expect(drawn).toEqual(image);
+  });
+
+  test.each([...given.slice(1), LOOK, NAMED])("in play, a table with a look's `$type` alone that a scene writes replaces `%s` whole", (picture) => {
+    const green = unnamed('color = "green"');
+    const own = besideValue(placed(picture, "define style.box"));
+    const everywhere = placed(picture, "override style") + coloured;
+    for (const [text, line] of [
+      [own, `& style.box.image = ${green}`],
+      [lines(`store tag = ${green}`) + own, "& style.box.image = tag"],
+      [everywhere, `& style.image = ${green}`],
+    ] as const) {
+      const [story] = playing(text, ["image"], scene(line));
+      expect(story?.drawn, line).toEqual({ ...KIND, color: "green" });
+    }
+  });
+
+  const art = (head: string, value: string) => lines(`${head} {`, `  art = ${value}`, "}");
+  const ofCards = (value: string) => lines("define card {", `  art: any = ${value}`, "}");
+
+  test.each<[string, string, string, object]>([
+    ["over the kind's table", ofCards("{ a = 1 }") + art("define card.hero", unnamed("b = 2")), "hero", { ...KIND, b: 2 }],
+    ["with a variable", lines("store n = 2") + ofCards("{ a = 1 }") + art("define card.hero", unnamed("b = n")), "hero", { ...KIND, b: 2 }],
+    [
+      "in an override",
+      ofCards("{ a = 1 }") + art("define card.hero", "{ a = 1 }") + art("override card.hero", unnamed("b = 2")),
+      "hero",
+      { ...KIND, a: 1, b: 2 },
+    ],
+    [
+      "in a definition that inherits",
+      ofCards("{ a = 1 }") + art("define card.hero", "{ a = 1 }") + art("define card.child as hero", unnamed("b = 2")),
+      "child",
+      { ...KIND, b: 2 },
+    ],
+    [
+      "over a table that names a picture",
+      ofCards('{ ["$type"] = "image", ["$name"] = "framed", a = 1 }') + art("define card.hero", unnamed("b = 2")),
+      "hero",
+      { ...KIND, b: 2 },
+    ],
+  ])("outside a style, a table with a look's `$type` alone keeps its own fields, %s", (_, text, name, table) => {
+    const program = compile(FRAMED + text + SCENE);
+    expect(program.diagnostics?.[uri] ?? []).toEqual([]);
+    const { vm } = vmBackendUnderTest.create(program.chunks!, fixedHost());
+    vm.run();
+    const saved = vm.toSave("");
+    if (!saved.ok) throw new Error("no save");
+    const { vm: loaded } = vmBackendUnderTest.create(program.chunks!, fixedHost());
+    expect(loaded.loadSave(saved.save).ok).toBe(true);
+    for (const story of [vm, loaded]) expect(inside(buildDefinesContext(story.defines()), ["card", name, "art"])).toEqual(table);
   });
 
   test("in play, in a block that a style states", () => {
