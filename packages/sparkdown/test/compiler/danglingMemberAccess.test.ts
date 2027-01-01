@@ -2,6 +2,7 @@ import { describe, expect, it } from "vitest";
 import { SparkdownCompiler } from "../../src/compiler/SparkdownCompiler";
 import { officialSyntaxErrors } from "./officialSyntax";
 import { functionSpans } from "../programListing";
+import { coded, reportText } from "../reportText";
 
 const URI = "inmemory:///main.sd";
 
@@ -35,7 +36,7 @@ function diagnostics(program: any): Found[] {
   for (const list of Object.values(program.diagnostics ?? {}) as any[]) {
     for (const d of list) {
       all.push({
-        message: typeof d.message === "string" ? d.message : d.message?.value,
+        message: reportText(d),
         severity: d.severity,
         line: d.range?.start?.line,
         character: d.range?.start?.character,
@@ -62,8 +63,7 @@ end
 
 const START = "scene start\nend\n";
 
-const NAME_ON_LATER_LINE =
-  "Expected identifier after '.' on the same line\n> e.g. `t.a.b`, not `t.a.` with `b` on the next line";
+const NAME_ON_LATER_LINE = coded("member-name-on-later-line");
 
 function luauErrorAt(source: string, message: string): { line: number; character: number } {
   const error = officialSyntaxErrors(source)[0];
@@ -167,7 +167,7 @@ describe("a dangling member access (#1079)", () => {
     [
       "a block comment that runs onto the next line",
       "function f(t)\n  local y = 0\n  y = t.a.--[[ note\n  more ]]b\n  return y\nend\n",
-      "Expected identifier after '.' on the same line\n> e.g. `t.a.b`, not `t.a.` with `b` on the next line",
+      NAME_ON_LATER_LINE,
       5,
     ],
     [
@@ -179,7 +179,7 @@ describe("a dangling member access (#1079)", () => {
     [
       "the name on the next line",
       "function f()\n  local t = {}\n  local y = t.a.\n    b\n  return y\nend\n",
-      "Expected identifier after '.' on the same line\n> e.g. `t.a.b`, not `t.a.` with `b` on the next line",
+      NAME_ON_LATER_LINE,
       5,
     ],
   ])("with %s is reported where Luau reports it", (_name, source, message, endLine) => {

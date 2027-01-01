@@ -1905,7 +1905,7 @@
     "1@2:0-2:11 unclosed-scene",
     "1@5:14-5:15 {\"kind\":\"markdown\",\"value\":\"Expected the end of the expression, got '['\"}",
     "1@5:8-8:0 {\"kind\":\"markdown\",\"value\":\"Malformed interpolated string; did you forget to add a `}`?\"}",
-    "1@6:12-6:13 {\"kind\":\"markdown\",\"value\":\"Expected identifier after '.' on the same line\\n> e.g. `t.a.b`, not `t.a.` with `b` on the next line\"}"
+    "1@6:12-6:13 member-name-on-later-line"
    ],
    "scopes": "f19f5e6e"
   },
@@ -1959,7 +1959,7 @@
    "diags": [
     "1@2:0-2:11 unclosed-scene",
     "1@4:12-7:0 {\"kind\":\"markdown\",\"value\":\"Malformed interpolated string; did you forget to add a `}`?\"}",
-    "1@5:10-5:11 {\"kind\":\"markdown\",\"value\":\"Expected identifier after '.' on the same line\\n> e.g. `t.a.b`, not `t.a.` with `b` on the next line\"}",
+    "1@5:10-5:11 member-name-on-later-line",
     "2@4:14-4:15 unresolved-variable {\"name\":\"a\"}",
     "2@5:6-6:10 unresolved-path {\"path\":\"Body.done\"}"
    ],
@@ -5123,7 +5123,7 @@
     "1@4:6-7:0 {\"kind\":\"markdown\",\"value\":\"Malformed interpolated string; did you forget to add a `}`?\"}",
     "1@4:8-4:19 {\"kind\":\"markdown\",\"value\":\"Malformed string; did you forget to finish it?\"}",
     "1@4:8-4:21 {\"kind\":\"markdown\",\"value\":\"Malformed string; did you forget to finish it?\"}",
-    "1@5:10-5:11 {\"kind\":\"markdown\",\"value\":\"Expected identifier after '.' on the same line\\n> e.g. `t.a.b`, not `t.a.` with `b` on the next line\"}",
+    "1@5:10-5:11 member-name-on-later-line",
     "1@5:6-5:10 {\"kind\":\"markdown\",\"value\":\"Expected the end of the expression, got 'Body'\"}"
    ],
    "scopes": "0c342882"
@@ -6036,7 +6036,7 @@
    "diags": [
     "1@2:0-2:11 unclosed-scene",
     "1@4:17-7:0 {\"kind\":\"markdown\",\"value\":\"Malformed interpolated string; did you forget to add a `}`?\"}",
-    "1@5:10-5:11 {\"kind\":\"markdown\",\"value\":\"Expected identifier after '.' on the same line\\n> e.g. `t.a.b`, not `t.a.` with `b` on the next line\"}",
+    "1@5:10-5:11 member-name-on-later-line",
     "2@5:6-6:10 unresolved-path {\"path\":\"Body.done\"}"
    ],
    "scopes": "df6b6ed9"
@@ -6933,7 +6933,7 @@
    "diags": [
     "1@2:0-2:11 unclosed-scene",
     "1@5:22-8:7 text-after-divert-target {\"text\":\"{ |  \\n        Body.\\n        done\\n    end\"}",
-    "1@6:12-6:13 {\"kind\":\"markdown\",\"value\":\"Expected identifier after '.' on the same line\\n> e.g. `t.a.b`, not `t.a.` with `b` on the next line\"}"
+    "1@6:12-6:13 member-name-on-later-line"
    ],
    "scopes": "31dc46bb"
   },
@@ -8476,7 +8476,7 @@
     "1@4:11-4:13 {\"kind\":\"markdown\",\"value\":\"Expected identifier when parsing expression, got '->'\"}",
     "1@4:5-7:0 {\"kind\":\"markdown\",\"value\":\"Malformed interpolated string; did you forget to add a `}`?\"}",
     "1@4:7-4:8 {\"kind\":\"markdown\",\"value\":\"Expected identifier when parsing expression, got '*'\"}",
-    "1@5:10-5:11 {\"kind\":\"markdown\",\"value\":\"Expected identifier after '.' on the same line\\n> e.g. `t.a.b`, not `t.a.` with `b` on the next line\"}"
+    "1@5:10-5:11 member-name-on-later-line"
    ],
    "scopes": "c1c496e7"
   },
@@ -9651,7 +9651,7 @@
    "diags": [
     "1@2:0-2:11 unclosed-scene",
     "1@4:17-7:0 {\"kind\":\"markdown\",\"value\":\"Malformed interpolated string; did you forget to add a `}`?\"}",
-    "1@5:10-5:11 {\"kind\":\"markdown\",\"value\":\"Expected identifier after '.' on the same line\\n> e.g. `t.a.b`, not `t.a.` with `b` on the next line\"}",
+    "1@5:10-5:11 member-name-on-later-line",
     "2@5:6-6:10 unresolved-path {\"path\":\"Body.done\"}"
    ],
    "scopes": "15c6a89d"
@@ -9736,7 +9736,7 @@
    "diags": [
     "1@2:0-2:11 unclosed-scene",
     "1@4:13-7:0 {\"kind\":\"markdown\",\"value\":\"Malformed interpolated string; did you forget to add a `}`?\"}",
-    "1@5:10-5:11 {\"kind\":\"markdown\",\"value\":\"Expected identifier after '.' on the same line\\n> e.g. `t.a.b`, not `t.a.` with `b` on the next line\"}",
+    "1@5:10-5:11 member-name-on-later-line",
     "2@5:6-6:10 unresolved-path {\"path\":\"Body.done\"}"
    ],
    "scopes": "fb1589af"
@@ -10170,7 +10170,7 @@
     "1@4:11-4:12 {\"kind\":\"markdown\",\"value\":\"Expected identifier when parsing expression, got '>'\"}",
     "1@4:19-4:24 {\"kind\":\"markdown\",\"value\":\"Expected the end of the expression, got \\\"x\\\"\"}",
     "1@4:8-7:0 {\"kind\":\"markdown\",\"value\":\"Malformed interpolated string; did you forget to add a `}`?\"}",
-    "1@5:10-5:11 {\"kind\":\"markdown\",\"value\":\"Expected identifier after '.' on the same line\\n> e.g. `t.a.b`, not `t.a.` with `b` on the next line\"}"
+    "1@5:10-5:11 member-name-on-later-line"
    ],
    "scopes": "f962c1cf"
   },
@@ -10412,7 +10412,7 @@
    "diags": [
     "1@2:0-2:11 unclosed-scene",
     "1@4:19-6:10 {\"kind\":\"markdown\",\"value\":\"Divert to `next` requires 0 arguments, but got 1\"}",
-    "1@5:10-5:11 {\"kind\":\"markdown\",\"value\":\"Expected identifier after '.' on the same line\\n> e.g. `t.a.b`, not `t.a.` with `b` on the next line\"}",
+    "1@5:10-5:11 member-name-on-later-line",
     "1@7:2-7:5 text-after-divert-target {\"text\":\"end\"}",
     "2@4:4-7:5 blank-choice",
     "2@5:6-6:10 unresolved-path {\"path\":\"Body.done\"}"
@@ -10455,7 +10455,7 @@
    "diags": [
     "1@2:0-2:11 unclosed-scene",
     "1@4:11-7:0 {\"kind\":\"markdown\",\"value\":\"Malformed interpolated string; did you forget to add a `}`?\"}",
-    "1@5:10-5:11 {\"kind\":\"markdown\",\"value\":\"Expected identifier after '.' on the same line\\n> e.g. `t.a.b`, not `t.a.` with `b` on the next line\"}",
+    "1@5:10-5:11 member-name-on-later-line",
     "1@5:6-5:10 {\"kind\":\"markdown\",\"value\":\"Expected the end of the expression, got 'Body'\"}"
    ],
    "scopes": "56034d38"
@@ -10638,7 +10638,7 @@
    "diags": [
     "1@2:0-2:11 unclosed-scene",
     "1@5:15-8:7 text-after-divert-target {\"text\":\"{<>\\n        Body.\\n        done\\n    end\"}",
-    "1@6:12-6:13 {\"kind\":\"markdown\",\"value\":\"Expected identifier after '.' on the same line\\n> e.g. `t.a.b`, not `t.a.` with `b` on the next line\"}"
+    "1@6:12-6:13 member-name-on-later-line"
    ],
    "scopes": "adfd875d"
   },
@@ -11116,7 +11116,7 @@
     "1@2:0-2:11 unclosed-scene",
     "1@5:15-5:16 {\"kind\":\"markdown\",\"value\":\"Expected the end of the expression, got '['\"}",
     "1@5:8-8:0 {\"kind\":\"markdown\",\"value\":\"Malformed interpolated string; did you forget to add a `}`?\"}",
-    "1@6:12-6:13 {\"kind\":\"markdown\",\"value\":\"Expected identifier after '.' on the same line\\n> e.g. `t.a.b`, not `t.a.` with `b` on the next line\"}"
+    "1@6:12-6:13 member-name-on-later-line"
    ],
    "scopes": "ccd53b07"
   },
@@ -11230,7 +11230,7 @@
    "diags": [
     "1@2:0-2:11 unclosed-scene",
     "1@4:18-6:10 {\"kind\":\"markdown\",\"value\":\"Divert to `next` requires 0 arguments, but got 1\"}",
-    "1@5:10-5:11 {\"kind\":\"markdown\",\"value\":\"Expected identifier after '.' on the same line\\n> e.g. `t.a.b`, not `t.a.` with `b` on the next line\"}",
+    "1@5:10-5:11 member-name-on-later-line",
     "1@7:2-7:5 text-after-divert-target {\"text\":\"end\"}",
     "2@5:6-6:10 unresolved-path {\"path\":\"Body.done\"}"
    ],
@@ -11634,7 +11634,7 @@
     "1@5:18-5:30 {\"kind\":\"markdown\",\"value\":\"Malformed string; did you forget to finish it?\"}",
     "1@5:8-8:0 {\"kind\":\"markdown\",\"value\":\"Malformed interpolated string; did you forget to add a `}`?\"}",
     "1@5:9-5:11 {\"kind\":\"markdown\",\"value\":\"Expected identifier when parsing expression, got '->'\"}",
-    "1@6:12-6:13 {\"kind\":\"markdown\",\"value\":\"Expected identifier after '.' on the same line\\n> e.g. `t.a.b`, not `t.a.` with `b` on the next line\"}"
+    "1@6:12-6:13 member-name-on-later-line"
    ],
    "scopes": "4b4f60f3"
   },
@@ -11724,7 +11724,7 @@
     "1@2:0-2:11 unclosed-scene",
     "1@4:10-7:0 {\"kind\":\"markdown\",\"value\":\"Malformed interpolated string; did you forget to add a `}`?\"}",
     "1@4:21-4:28 {\"kind\":\"markdown\",\"value\":\"Malformed string; did you forget to finish it?\"}",
-    "1@5:10-5:11 {\"kind\":\"markdown\",\"value\":\"Expected identifier after '.' on the same line\\n> e.g. `t.a.b`, not `t.a.` with `b` on the next line\"}",
+    "1@5:10-5:11 member-name-on-later-line",
     "1@5:6-5:10 {\"kind\":\"markdown\",\"value\":\"Expected the end of the expression, got 'Body'\"}",
     "2@4:11-4:15 unresolved-variable {\"name\":\"home\"}"
    ],
@@ -11782,7 +11782,7 @@
     "1@2:0-2:11 unclosed-scene",
     "1@5:11-8:0 {\"kind\":\"markdown\",\"value\":\"Malformed interpolated string; did you forget to add a `}`?\"}",
     "1@5:12-5:19 {\"kind\":\"markdown\",\"value\":\"Malformed string; did you forget to finish it?\"}",
-    "1@6:12-6:13 {\"kind\":\"markdown\",\"value\":\"Expected identifier after '.' on the same line\\n> e.g. `t.a.b`, not `t.a.` with `b` on the next line\"}",
+    "1@6:12-6:13 member-name-on-later-line",
     "1@6:8-6:12 {\"kind\":\"markdown\",\"value\":\"Expected the end of the expression, got 'Body'\"}"
    ],
    "scopes": "59c0e1c8"
@@ -11921,7 +11921,7 @@
     "1@4:14-4:18 {\"kind\":\"markdown\",\"value\":\"Malformed string; did you forget to finish it?\"}",
     "1@4:6-7:0 {\"kind\":\"markdown\",\"value\":\"Malformed interpolated string; did you forget to add a `}`?\"}",
     "1@4:8-4:9 {\"kind\":\"plaintext\",\"value\":\"Expected identifier when parsing expression, got '<'\"}",
-    "1@5:10-5:11 {\"kind\":\"markdown\",\"value\":\"Expected identifier after '.' on the same line\\n> e.g. `t.a.b`, not `t.a.` with `b` on the next line\"}"
+    "1@5:10-5:11 member-name-on-later-line"
    ],
    "scopes": "6beeccb1"
   },
@@ -11979,7 +11979,7 @@
     "1@2:0-2:11 unclosed-scene",
     "1@5:12-8:0 {\"kind\":\"markdown\",\"value\":\"Malformed interpolated string; did you forget to add a `}`?\"}",
     "1@5:22-5:23 {\"kind\":\"markdown\",\"value\":\"Expected the end of the expression, got '#'\"}",
-    "1@6:12-6:13 {\"kind\":\"markdown\",\"value\":\"Expected identifier after '.' on the same line\\n> e.g. `t.a.b`, not `t.a.` with `b` on the next line\"}",
+    "1@6:12-6:13 member-name-on-later-line",
     "2@5:13-5:14 unresolved-variable {\"name\":\"a\"}"
    ],
    "scopes": "66113ef3"
@@ -12153,7 +12153,7 @@
     "1@2:0-2:11 unclosed-scene",
     "1@5:14-8:0 {\"kind\":\"markdown\",\"value\":\"Malformed interpolated string; did you forget to add a `}`?\"}",
     "1@5:20-5:25 {\"kind\":\"markdown\",\"value\":\"Expected the end of the expression, got '_u_Go'\"}",
-    "1@6:12-6:13 {\"kind\":\"markdown\",\"value\":\"Expected identifier after '.' on the same line\\n> e.g. `t.a.b`, not `t.a.` with `b` on the next line\"}"
+    "1@6:12-6:13 member-name-on-later-line"
    ],
    "scopes": "1329dd41"
   },
@@ -12295,7 +12295,7 @@
    "diags": [
     "1@2:0-2:11 unclosed-scene",
     "1@4:26-7:5 text-after-divert-target {\"text\":\"{\\n      Body.\\n      done\\n  end\"}",
-    "1@5:10-5:11 {\"kind\":\"markdown\",\"value\":\"Expected identifier after '.' on the same line\\n> e.g. `t.a.b`, not `t.a.` with `b` on the next line\"}"
+    "1@5:10-5:11 member-name-on-later-line"
    ],
    "scopes": "fa9f0474"
   },
@@ -12561,7 +12561,7 @@
     "1@2:0-2:11 unclosed-scene",
     "1@4:15-4:17 {\"kind\":\"markdown\",\"value\":\"Expected the end of the expression, got 'Go'\"}",
     "1@4:7-7:0 {\"kind\":\"markdown\",\"value\":\"Malformed interpolated string; did you forget to add a `}`?\"}",
-    "1@5:10-5:11 {\"kind\":\"markdown\",\"value\":\"Expected identifier after '.' on the same line\\n> e.g. `t.a.b`, not `t.a.` with `b` on the next line\"}"
+    "1@5:10-5:11 member-name-on-later-line"
    ],
    "scopes": "4ebbaeaf"
   },
@@ -12860,7 +12860,7 @@
     "1@4:17-7:0 {\"kind\":\"markdown\",\"value\":\"Malformed interpolated string; did you forget to add a `}`?\"}",
     "1@4:19-4:20 {\"kind\":\"markdown\",\"value\":\"Attribute name is missing\"}",
     "1@4:20-4:21 {\"kind\":\"markdown\",\"value\":\"Expected the end of the expression, got '{'\"}",
-    "1@5:10-5:11 {\"kind\":\"markdown\",\"value\":\"Expected identifier after '.' on the same line\\n> e.g. `t.a.b`, not `t.a.` with `b` on the next line\"}"
+    "1@5:10-5:11 member-name-on-later-line"
    ],
    "scopes": "c35d0dea"
   },
@@ -12902,7 +12902,7 @@
    "diags": [
     "1@2:0-2:11 unclosed-scene",
     "1@5:19-8:0 {\"kind\":\"markdown\",\"value\":\"Malformed interpolated string; did you forget to add a `}`?\"}",
-    "1@6:12-6:13 {\"kind\":\"markdown\",\"value\":\"Expected identifier after '.' on the same line\\n> e.g. `t.a.b`, not `t.a.` with `b` on the next line\"}",
+    "1@6:12-6:13 member-name-on-later-line",
     "1@6:8-6:12 {\"kind\":\"markdown\",\"value\":\"Expected the end of the expression, got 'Body'\"}"
    ],
    "scopes": "994ae4f3"
@@ -12979,7 +12979,7 @@
     "1@2:0-2:11 unclosed-scene",
     "1@5:17-8:0 {\"kind\":\"markdown\",\"value\":\"Malformed interpolated string; did you forget to add a `}`?\"}",
     "1@5:18-5:20 {\"kind\":\"markdown\",\"value\":\"Expected identifier when parsing expression, got '..'\"}",
-    "1@6:12-6:13 {\"kind\":\"markdown\",\"value\":\"Expected identifier after '.' on the same line\\n> e.g. `t.a.b`, not `t.a.` with `b` on the next line\"}",
+    "1@6:12-6:13 member-name-on-later-line",
     "1@6:8-6:12 {\"kind\":\"markdown\",\"value\":\"Expected the end of the expression, got 'Body'\"}"
    ],
    "scopes": "e557c46d"
@@ -16597,7 +16597,7 @@
    "diags": [
     "1@2:0-2:11 unclosed-scene",
     "1@6:18-8:12 {\"kind\":\"markdown\",\"value\":\"Divert to `next` requires 0 arguments, but got 1\"}",
-    "1@7:12-7:13 {\"kind\":\"markdown\",\"value\":\"Expected identifier after '.' on the same line\\n> e.g. `t.a.b`, not `t.a.` with `b` on the next line\"}",
+    "1@7:12-7:13 member-name-on-later-line",
     "1@9:4-9:7 text-after-divert-target {\"text\":\"end\"}",
     "2@7:8-8:12 unresolved-path {\"path\":\"Body.done\"}"
    ],
@@ -16881,7 +16881,7 @@
     "1@2:0-2:11 unclosed-scene",
     "1@6:16-6:17 {\"kind\":\"markdown\",\"value\":\"Expected the end of the expression, got '{'\"}",
     "1@6:8-9:0 {\"kind\":\"markdown\",\"value\":\"Malformed interpolated string; did you forget to add a `}`?\"}",
-    "1@7:12-7:13 {\"kind\":\"markdown\",\"value\":\"Expected identifier after '.' on the same line\\n> e.g. `t.a.b`, not `t.a.` with `b` on the next line\"}"
+    "1@7:12-7:13 member-name-on-later-line"
    ],
    "scopes": "c70925e4"
   },
@@ -17253,7 +17253,7 @@
    "diags": [
     "1@2:0-2:11 unclosed-scene",
     "1@6:19-9:7 text-after-divert-target {\"text\":\"{ =\\n        Body.\\n        done\\n    end\"}",
-    "1@7:12-7:13 {\"kind\":\"markdown\",\"value\":\"Expected identifier after '.' on the same line\\n> e.g. `t.a.b`, not `t.a.` with `b` on the next line\"}"
+    "1@7:12-7:13 member-name-on-later-line"
    ],
    "scopes": "1a9ae3ae"
   },
@@ -17329,7 +17329,7 @@
    "diags": [
     "1@2:0-2:11 unclosed-scene",
     "1@4:8-7:0 {\"kind\":\"markdown\",\"value\":\"Malformed interpolated string; did you forget to add a `}`?\"}",
-    "1@5:10-5:11 {\"kind\":\"markdown\",\"value\":\"Expected identifier after '.' on the same line\\n> e.g. `t.a.b`, not `t.a.` with `b` on the next line\"}",
+    "1@5:10-5:11 member-name-on-later-line",
     "1@5:6-5:10 {\"kind\":\"markdown\",\"value\":\"Expected the end of the expression, got 'Body'\"}"
    ],
    "scopes": "a9b60f81"
@@ -17352,7 +17352,7 @@
    "diags": [
     "1@2:0-2:11 unclosed-scene",
     "1@5:35-8:0 {\"kind\":\"markdown\",\"value\":\"Malformed interpolated string; did you forget to add a `}`?\"}",
-    "1@6:12-6:13 {\"kind\":\"markdown\",\"value\":\"Expected identifier after '.' on the same line\\n> e.g. `t.a.b`, not `t.a.` with `b` on the next line\"}",
+    "1@6:12-6:13 member-name-on-later-line",
     "1@6:8-6:12 {\"kind\":\"markdown\",\"value\":\"Expected the end of the expression, got 'Body'\"}"
    ],
    "scopes": "3f6861e1"
@@ -17916,7 +17916,7 @@
    "diags": [
     "1@2:0-2:11 unclosed-scene",
     "1@4:31-7:0 {\"kind\":\"markdown\",\"value\":\"Malformed interpolated string; did you forget to add a `}`?\"}",
-    "1@5:10-5:11 {\"kind\":\"markdown\",\"value\":\"Expected identifier after '.' on the same line\\n> e.g. `t.a.b`, not `t.a.` with `b` on the next line\"}",
+    "1@5:10-5:11 member-name-on-later-line",
     "1@5:6-5:10 {\"kind\":\"markdown\",\"value\":\"Expected the end of the expression, got 'Body'\"}"
    ],
    "scopes": "c9ea3c9e"
@@ -18114,7 +18114,7 @@
    "diags": [
     "1@2:0-2:11 unclosed-scene",
     "1@4:40-7:0 {\"kind\":\"markdown\",\"value\":\"Malformed interpolated string; did you forget to add a `}`?\"}",
-    "1@5:10-5:11 {\"kind\":\"markdown\",\"value\":\"Expected identifier after '.' on the same line\\n> e.g. `t.a.b`, not `t.a.` with `b` on the next line\"}",
+    "1@5:10-5:11 member-name-on-later-line",
     "1@5:6-5:10 {\"kind\":\"markdown\",\"value\":\"Expected the end of the expression, got 'Body'\"}"
    ],
    "scopes": "02590673"
@@ -18380,7 +18380,7 @@
    "diags": [
     "1@2:0-2:11 unclosed-scene",
     "1@4:6-7:0 {\"kind\":\"markdown\",\"value\":\"Malformed interpolated string; did you forget to add a `}`?\"}",
-    "1@5:10-5:11 {\"kind\":\"markdown\",\"value\":\"Expected identifier after '.' on the same line\\n> e.g. `t.a.b`, not `t.a.` with `b` on the next line\"}",
+    "1@5:10-5:11 member-name-on-later-line",
     "1@5:6-5:10 {\"kind\":\"markdown\",\"value\":\"Expected the end of the expression, got 'Body'\"}"
    ],
    "scopes": "cd651944"
@@ -18395,7 +18395,7 @@
    "diags": [
     "1@2:0-2:11 unclosed-scene",
     "1@4:14-7:0 {\"kind\":\"markdown\",\"value\":\"Malformed interpolated string; did you forget to add a `}`?\"}",
-    "1@5:10-5:11 {\"kind\":\"markdown\",\"value\":\"Expected identifier after '.' on the same line\\n> e.g. `t.a.b`, not `t.a.` with `b` on the next line\"}",
+    "1@5:10-5:11 member-name-on-later-line",
     "1@5:6-5:10 {\"kind\":\"markdown\",\"value\":\"Expected the end of the expression, got 'Body'\"}"
    ],
    "scopes": "5cb64cd9"
@@ -18462,7 +18462,7 @@
    "diags": [
     "1@2:0-2:11 unclosed-scene",
     "1@5:11-8:0 {\"kind\":\"markdown\",\"value\":\"Malformed interpolated string; did you forget to add a `}`?\"}",
-    "1@6:12-6:13 {\"kind\":\"markdown\",\"value\":\"Expected identifier after '.' on the same line\\n> e.g. `t.a.b`, not `t.a.` with `b` on the next line\"}",
+    "1@6:12-6:13 member-name-on-later-line",
     "1@6:8-6:12 {\"kind\":\"markdown\",\"value\":\"Expected the end of the expression, got 'Body'\"}"
    ],
    "scopes": "5b866c6f"
@@ -18929,7 +18929,7 @@
    "diags": [
     "1@2:0-2:11 unclosed-scene",
     "1@4:15-7:0 {\"kind\":\"markdown\",\"value\":\"Malformed interpolated string; did you forget to add a `}`?\"}",
-    "1@5:10-5:11 {\"kind\":\"markdown\",\"value\":\"Expected identifier after '.' on the same line\\n> e.g. `t.a.b`, not `t.a.` with `b` on the next line\"}",
+    "1@5:10-5:11 member-name-on-later-line",
     "1@5:6-5:10 {\"kind\":\"markdown\",\"value\":\"Expected the end of the expression, got 'Body'\"}"
    ],
    "scopes": "91985d9c"
@@ -18944,7 +18944,7 @@
    "diags": [
     "1@2:0-2:11 unclosed-scene",
     "1@4:54-7:0 {\"kind\":\"markdown\",\"value\":\"Malformed interpolated string; did you forget to add a `}`?\"}",
-    "1@5:10-5:11 {\"kind\":\"markdown\",\"value\":\"Expected identifier after '.' on the same line\\n> e.g. `t.a.b`, not `t.a.` with `b` on the next line\"}",
+    "1@5:10-5:11 member-name-on-later-line",
     "1@5:6-5:10 {\"kind\":\"markdown\",\"value\":\"Expected the end of the expression, got 'Body'\"}"
    ],
    "scopes": "4dbdd48a"
@@ -19223,7 +19223,7 @@
    "diags": [
     "1@2:0-2:11 unclosed-scene",
     "1@4:20-7:0 {\"kind\":\"markdown\",\"value\":\"Malformed interpolated string; did you forget to add a `}`?\"}",
-    "1@5:10-5:11 {\"kind\":\"markdown\",\"value\":\"Expected identifier after '.' on the same line\\n> e.g. `t.a.b`, not `t.a.` with `b` on the next line\"}",
+    "1@5:10-5:11 member-name-on-later-line",
     "1@5:6-5:10 {\"kind\":\"markdown\",\"value\":\"Expected the end of the expression, got 'Body'\"}"
    ],
    "scopes": "be37e699"
@@ -19640,7 +19640,7 @@
    "diags": [
     "1@2:0-2:11 unclosed-scene",
     "1@4:23-7:0 {\"kind\":\"markdown\",\"value\":\"Malformed interpolated string; did you forget to add a `}`?\"}",
-    "1@5:10-5:11 {\"kind\":\"markdown\",\"value\":\"Expected identifier after '.' on the same line\\n> e.g. `t.a.b`, not `t.a.` with `b` on the next line\"}",
+    "1@5:10-5:11 member-name-on-later-line",
     "1@5:6-5:10 {\"kind\":\"markdown\",\"value\":\"Expected the end of the expression, got 'Body'\"}"
    ],
    "scopes": "64e1eea8"
@@ -19680,7 +19680,7 @@
    "diags": [
     "1@2:0-2:11 unclosed-scene",
     "1@4:8-7:0 {\"kind\":\"markdown\",\"value\":\"Malformed interpolated string; did you forget to add a `}`?\"}",
-    "1@5:10-5:11 {\"kind\":\"markdown\",\"value\":\"Expected identifier after '.' on the same line\\n> e.g. `t.a.b`, not `t.a.` with `b` on the next line\"}",
+    "1@5:10-5:11 member-name-on-later-line",
     "1@5:6-5:10 {\"kind\":\"markdown\",\"value\":\"Expected the end of the expression, got 'Body'\"}"
    ],
    "scopes": "08b498e1"
@@ -19739,7 +19739,7 @@
    "diags": [
     "1@2:0-2:11 unclosed-scene",
     "1@4:6-7:0 {\"kind\":\"markdown\",\"value\":\"Malformed interpolated string; did you forget to add a `}`?\"}",
-    "1@5:10-5:11 {\"kind\":\"markdown\",\"value\":\"Expected identifier after '.' on the same line\\n> e.g. `t.a.b`, not `t.a.` with `b` on the next line\"}",
+    "1@5:10-5:11 member-name-on-later-line",
     "1@5:6-5:10 {\"kind\":\"markdown\",\"value\":\"Expected the end of the expression, got 'Body'\"}"
    ],
    "scopes": "d58df794"
@@ -19909,7 +19909,7 @@
    "diags": [
     "1@2:0-2:11 unclosed-scene",
     "1@4:5-7:0 {\"kind\":\"markdown\",\"value\":\"Malformed interpolated string; did you forget to add a `}`?\"}",
-    "1@5:10-5:11 {\"kind\":\"markdown\",\"value\":\"Expected identifier after '.' on the same line\\n> e.g. `t.a.b`, not `t.a.` with `b` on the next line\"}",
+    "1@5:10-5:11 member-name-on-later-line",
     "1@5:6-5:10 {\"kind\":\"markdown\",\"value\":\"Expected the end of the expression, got 'Body'\"}"
    ],
    "scopes": "61a711a5"
@@ -20126,7 +20126,7 @@
    "diags": [
     "1@2:0-2:11 unclosed-scene",
     "1@4:31-7:0 {\"kind\":\"markdown\",\"value\":\"Malformed interpolated string; did you forget to add a `}`?\"}",
-    "1@5:10-5:11 {\"kind\":\"markdown\",\"value\":\"Expected identifier after '.' on the same line\\n> e.g. `t.a.b`, not `t.a.` with `b` on the next line\"}",
+    "1@5:10-5:11 member-name-on-later-line",
     "1@5:6-5:10 {\"kind\":\"markdown\",\"value\":\"Expected the end of the expression, got 'Body'\"}"
    ],
    "scopes": "8c0deb4e"
@@ -20192,7 +20192,7 @@
    "diags": [
     "1@2:0-2:11 unclosed-scene",
     "1@4:7-7:0 {\"kind\":\"markdown\",\"value\":\"Malformed interpolated string; did you forget to add a `}`?\"}",
-    "1@5:10-5:11 {\"kind\":\"markdown\",\"value\":\"Expected identifier after '.' on the same line\\n> e.g. `t.a.b`, not `t.a.` with `b` on the next line\"}",
+    "1@5:10-5:11 member-name-on-later-line",
     "1@5:6-5:10 {\"kind\":\"markdown\",\"value\":\"Expected the end of the expression, got 'Body'\"}"
    ],
    "scopes": "cfaf6aab"
@@ -20495,7 +20495,7 @@
    "diags": [
     "1@2:0-2:11 unclosed-scene",
     "1@4:5-7:0 {\"kind\":\"markdown\",\"value\":\"Malformed interpolated string; did you forget to add a `}`?\"}",
-    "1@5:10-5:11 {\"kind\":\"markdown\",\"value\":\"Expected identifier after '.' on the same line\\n> e.g. `t.a.b`, not `t.a.` with `b` on the next line\"}",
+    "1@5:10-5:11 member-name-on-later-line",
     "1@5:6-5:10 {\"kind\":\"markdown\",\"value\":\"Expected the end of the expression, got 'Body'\"}"
    ],
    "scopes": "61a711a5"
@@ -21288,7 +21288,7 @@
    "diags": [
     "1@2:0-2:11 unclosed-scene",
     "1@5:8-8:0 {\"kind\":\"markdown\",\"value\":\"Malformed interpolated string; did you forget to add a `}`?\"}",
-    "1@6:12-6:13 {\"kind\":\"markdown\",\"value\":\"Expected identifier after '.' on the same line\\n> e.g. `t.a.b`, not `t.a.` with `b` on the next line\"}",
+    "1@6:12-6:13 member-name-on-later-line",
     "1@6:8-6:12 {\"kind\":\"markdown\",\"value\":\"Expected the end of the expression, got 'Body'\"}"
    ],
    "scopes": "ab81f19c"
@@ -21462,7 +21462,7 @@
    "diags": [
     "1@2:0-2:11 unclosed-scene",
     "1@5:19-8:0 {\"kind\":\"markdown\",\"value\":\"Malformed interpolated string; did you forget to add a `}`?\"}",
-    "1@6:12-6:13 {\"kind\":\"markdown\",\"value\":\"Expected identifier after '.' on the same line\\n> e.g. `t.a.b`, not `t.a.` with `b` on the next line\"}",
+    "1@6:12-6:13 member-name-on-later-line",
     "1@6:8-6:12 {\"kind\":\"markdown\",\"value\":\"Expected the end of the expression, got 'Body'\"}"
    ],
    "scopes": "66ebd4f7"
@@ -21503,7 +21503,7 @@
    "diags": [
     "1@2:0-2:11 unclosed-scene",
     "1@4:26-7:0 {\"kind\":\"markdown\",\"value\":\"Malformed interpolated string; did you forget to add a `}`?\"}",
-    "1@5:10-5:11 {\"kind\":\"markdown\",\"value\":\"Expected identifier after '.' on the same line\\n> e.g. `t.a.b`, not `t.a.` with `b` on the next line\"}",
+    "1@5:10-5:11 member-name-on-later-line",
     "1@5:6-5:10 {\"kind\":\"markdown\",\"value\":\"Expected the end of the expression, got 'Body'\"}"
    ],
    "scopes": "38d9aab5"
@@ -21887,7 +21887,7 @@
    "diags": [
     "1@2:0-2:11 unclosed-scene",
     "1@4:49-7:0 {\"kind\":\"markdown\",\"value\":\"Malformed interpolated string; did you forget to add a `}`?\"}",
-    "1@5:10-5:11 {\"kind\":\"markdown\",\"value\":\"Expected identifier after '.' on the same line\\n> e.g. `t.a.b`, not `t.a.` with `b` on the next line\"}",
+    "1@5:10-5:11 member-name-on-later-line",
     "1@5:6-5:10 {\"kind\":\"markdown\",\"value\":\"Expected the end of the expression, got 'Body'\"}"
    ],
    "scopes": "ed669d5a"
@@ -21910,7 +21910,7 @@
    "diags": [
     "1@2:0-2:11 unclosed-scene",
     "1@4:12-7:0 {\"kind\":\"markdown\",\"value\":\"Malformed interpolated string; did you forget to add a `}`?\"}",
-    "1@5:10-5:11 {\"kind\":\"markdown\",\"value\":\"Expected identifier after '.' on the same line\\n> e.g. `t.a.b`, not `t.a.` with `b` on the next line\"}",
+    "1@5:10-5:11 member-name-on-later-line",
     "1@5:6-5:10 {\"kind\":\"markdown\",\"value\":\"Expected the end of the expression, got 'Body'\"}"
    ],
    "scopes": "374a3cd3"
@@ -22097,7 +22097,7 @@
    "diags": [
     "1@2:0-2:11 unclosed-scene",
     "1@5:27-8:0 {\"kind\":\"markdown\",\"value\":\"Malformed interpolated string; did you forget to add a `}`?\"}",
-    "1@6:12-6:13 {\"kind\":\"markdown\",\"value\":\"Expected identifier after '.' on the same line\\n> e.g. `t.a.b`, not `t.a.` with `b` on the next line\"}",
+    "1@6:12-6:13 member-name-on-later-line",
     "1@6:8-6:12 {\"kind\":\"markdown\",\"value\":\"Expected the end of the expression, got 'Body'\"}"
    ],
    "scopes": "293c0451"
@@ -22274,7 +22274,7 @@
    "diags": [
     "1@2:0-2:11 unclosed-scene",
     "1@5:14-8:0 {\"kind\":\"markdown\",\"value\":\"Malformed interpolated string; did you forget to add a `}`?\"}",
-    "1@6:12-6:13 {\"kind\":\"markdown\",\"value\":\"Expected identifier after '.' on the same line\\n> e.g. `t.a.b`, not `t.a.` with `b` on the next line\"}",
+    "1@6:12-6:13 member-name-on-later-line",
     "1@6:8-6:12 {\"kind\":\"markdown\",\"value\":\"Expected the end of the expression, got 'Body'\"}"
    ],
    "scopes": "dad324da"
@@ -22347,7 +22347,7 @@
    "diags": [
     "1@2:0-2:11 unclosed-scene",
     "1@5:28-8:0 {\"kind\":\"markdown\",\"value\":\"Malformed interpolated string; did you forget to add a `}`?\"}",
-    "1@6:12-6:13 {\"kind\":\"markdown\",\"value\":\"Expected identifier after '.' on the same line\\n> e.g. `t.a.b`, not `t.a.` with `b` on the next line\"}",
+    "1@6:12-6:13 member-name-on-later-line",
     "1@6:8-6:12 {\"kind\":\"markdown\",\"value\":\"Expected the end of the expression, got 'Body'\"}"
    ],
    "scopes": "ea688bb0"
@@ -22419,7 +22419,7 @@
    "diags": [
     "1@2:0-2:11 unclosed-scene",
     "1@4:7-7:0 {\"kind\":\"markdown\",\"value\":\"Malformed interpolated string; did you forget to add a `}`?\"}",
-    "1@5:10-5:11 {\"kind\":\"markdown\",\"value\":\"Expected identifier after '.' on the same line\\n> e.g. `t.a.b`, not `t.a.` with `b` on the next line\"}",
+    "1@5:10-5:11 member-name-on-later-line",
     "1@5:6-5:10 {\"kind\":\"markdown\",\"value\":\"Expected the end of the expression, got 'Body'\"}"
    ],
    "scopes": "7e0205af"
@@ -22648,7 +22648,7 @@
    "diags": [
     "1@2:0-2:11 unclosed-scene",
     "1@5:26-8:0 {\"kind\":\"markdown\",\"value\":\"Malformed interpolated string; did you forget to add a `}`?\"}",
-    "1@6:12-6:13 {\"kind\":\"markdown\",\"value\":\"Expected identifier after '.' on the same line\\n> e.g. `t.a.b`, not `t.a.` with `b` on the next line\"}",
+    "1@6:12-6:13 member-name-on-later-line",
     "1@6:8-6:12 {\"kind\":\"markdown\",\"value\":\"Expected the end of the expression, got 'Body'\"}"
    ],
    "scopes": "e84e146e"
@@ -22671,7 +22671,7 @@
    "diags": [
     "1@2:0-2:11 unclosed-scene",
     "1@4:6-7:0 {\"kind\":\"markdown\",\"value\":\"Malformed interpolated string; did you forget to add a `}`?\"}",
-    "1@5:10-5:11 {\"kind\":\"markdown\",\"value\":\"Expected identifier after '.' on the same line\\n> e.g. `t.a.b`, not `t.a.` with `b` on the next line\"}",
+    "1@5:10-5:11 member-name-on-later-line",
     "1@5:6-5:10 {\"kind\":\"markdown\",\"value\":\"Expected the end of the expression, got 'Body'\"}"
    ],
    "scopes": "52421c24"
@@ -26483,7 +26483,7 @@
    "diags": [
     "1@2:0-2:11 unclosed-scene",
     "1@4:13-7:0 {\"kind\":\"markdown\",\"value\":\"Malformed interpolated string; did you forget to add a `}`?\"}",
-    "1@5:10-5:11 {\"kind\":\"markdown\",\"value\":\"Expected identifier after '.' on the same line\\n> e.g. `t.a.b`, not `t.a.` with `b` on the next line\"}",
+    "1@5:10-5:11 member-name-on-later-line",
     "1@5:6-5:10 {\"kind\":\"markdown\",\"value\":\"Expected the end of the expression, got 'Body'\"}"
    ],
    "scopes": "fd024dba"
@@ -26554,7 +26554,7 @@
    "diags": [
     "1@2:0-2:11 unclosed-scene",
     "1@4:18-7:0 {\"kind\":\"markdown\",\"value\":\"Malformed interpolated string; did you forget to add a `}`?\"}",
-    "1@5:10-5:11 {\"kind\":\"markdown\",\"value\":\"Expected identifier after '.' on the same line\\n> e.g. `t.a.b`, not `t.a.` with `b` on the next line\"}",
+    "1@5:10-5:11 member-name-on-later-line",
     "1@5:6-5:10 {\"kind\":\"markdown\",\"value\":\"Expected the end of the expression, got 'Body'\"}"
    ],
    "scopes": "1013789d"
@@ -26644,7 +26644,7 @@
    "diags": [
     "1@2:0-2:11 unclosed-scene",
     "1@4:13-7:0 {\"kind\":\"markdown\",\"value\":\"Malformed interpolated string; did you forget to add a `}`?\"}",
-    "1@5:10-5:11 {\"kind\":\"markdown\",\"value\":\"Expected identifier after '.' on the same line\\n> e.g. `t.a.b`, not `t.a.` with `b` on the next line\"}",
+    "1@5:10-5:11 member-name-on-later-line",
     "1@5:6-5:10 {\"kind\":\"markdown\",\"value\":\"Expected the end of the expression, got 'Body'\"}",
     "2@4:9-4:11 unclosed-directive {\"closer\":\"))\",\"opener\":\"((\"}"
    ],
@@ -26667,7 +26667,7 @@
    "diags": [
     "1@2:0-2:11 unclosed-scene",
     "1@4:17-7:0 {\"kind\":\"markdown\",\"value\":\"Malformed interpolated string; did you forget to add a `}`?\"}",
-    "1@5:10-5:11 {\"kind\":\"markdown\",\"value\":\"Expected identifier after '.' on the same line\\n> e.g. `t.a.b`, not `t.a.` with `b` on the next line\"}",
+    "1@5:10-5:11 member-name-on-later-line",
     "1@5:6-5:10 {\"kind\":\"markdown\",\"value\":\"Expected the end of the expression, got 'Body'\"}",
     "2@4:13-4:15 unclosed-directive {\"closer\":\"))\",\"opener\":\"((\"}"
    ],
@@ -26690,7 +26690,7 @@
    "diags": [
     "1@2:0-2:11 unclosed-scene",
     "1@4:14-7:0 {\"kind\":\"markdown\",\"value\":\"Malformed interpolated string; did you forget to add a `}`?\"}",
-    "1@5:10-5:11 {\"kind\":\"markdown\",\"value\":\"Expected identifier after '.' on the same line\\n> e.g. `t.a.b`, not `t.a.` with `b` on the next line\"}",
+    "1@5:10-5:11 member-name-on-later-line",
     "1@5:6-5:10 {\"kind\":\"markdown\",\"value\":\"Expected the end of the expression, got 'Body'\"}",
     "2@4:10-4:12 unclosed-directive {\"closer\":\"))\",\"opener\":\"((\"}"
    ],
@@ -26713,7 +26713,7 @@
    "diags": [
     "1@2:0-2:11 unclosed-scene",
     "1@4:18-7:0 {\"kind\":\"markdown\",\"value\":\"Malformed interpolated string; did you forget to add a `}`?\"}",
-    "1@5:10-5:11 {\"kind\":\"markdown\",\"value\":\"Expected identifier after '.' on the same line\\n> e.g. `t.a.b`, not `t.a.` with `b` on the next line\"}",
+    "1@5:10-5:11 member-name-on-later-line",
     "1@5:6-5:10 {\"kind\":\"markdown\",\"value\":\"Expected the end of the expression, got 'Body'\"}",
     "2@4:14-4:16 unclosed-directive {\"closer\":\"))\",\"opener\":\"((\"}"
    ],
@@ -26737,7 +26737,7 @@
    "diags": [
     "1@2:0-2:11 unclosed-scene",
     "1@4:15-7:0 {\"kind\":\"markdown\",\"value\":\"Malformed interpolated string; did you forget to add a `}`?\"}",
-    "1@5:10-5:11 {\"kind\":\"markdown\",\"value\":\"Expected identifier after '.' on the same line\\n> e.g. `t.a.b`, not `t.a.` with `b` on the next line\"}",
+    "1@5:10-5:11 member-name-on-later-line",
     "1@5:6-5:10 {\"kind\":\"markdown\",\"value\":\"Expected the end of the expression, got 'Body'\"}"
    ],
    "scopes": "0a44e05d"
@@ -26760,7 +26760,7 @@
    "diags": [
     "1@2:0-2:11 unclosed-scene",
     "1@4:19-7:0 {\"kind\":\"markdown\",\"value\":\"Malformed interpolated string; did you forget to add a `}`?\"}",
-    "1@5:10-5:11 {\"kind\":\"markdown\",\"value\":\"Expected identifier after '.' on the same line\\n> e.g. `t.a.b`, not `t.a.` with `b` on the next line\"}",
+    "1@5:10-5:11 member-name-on-later-line",
     "1@5:6-5:10 {\"kind\":\"markdown\",\"value\":\"Expected the end of the expression, got 'Body'\"}"
    ],
    "scopes": "e938fc97"
@@ -26783,7 +26783,7 @@
    "diags": [
     "1@2:0-2:11 unclosed-scene",
     "1@4:16-7:0 {\"kind\":\"markdown\",\"value\":\"Malformed interpolated string; did you forget to add a `}`?\"}",
-    "1@5:10-5:11 {\"kind\":\"markdown\",\"value\":\"Expected identifier after '.' on the same line\\n> e.g. `t.a.b`, not `t.a.` with `b` on the next line\"}",
+    "1@5:10-5:11 member-name-on-later-line",
     "1@5:6-5:10 {\"kind\":\"markdown\",\"value\":\"Expected the end of the expression, got 'Body'\"}"
    ],
    "scopes": "d1bf90b6"
@@ -26806,7 +26806,7 @@
    "diags": [
     "1@2:0-2:11 unclosed-scene",
     "1@4:20-7:0 {\"kind\":\"markdown\",\"value\":\"Malformed interpolated string; did you forget to add a `}`?\"}",
-    "1@5:10-5:11 {\"kind\":\"markdown\",\"value\":\"Expected identifier after '.' on the same line\\n> e.g. `t.a.b`, not `t.a.` with `b` on the next line\"}",
+    "1@5:10-5:11 member-name-on-later-line",
     "1@5:6-5:10 {\"kind\":\"markdown\",\"value\":\"Expected the end of the expression, got 'Body'\"}"
    ],
    "scopes": "51047111"
@@ -28395,7 +28395,7 @@
    "diags": [
     "1@2:0-2:11 unclosed-scene",
     "1@4:14-7:0 {\"kind\":\"markdown\",\"value\":\"Malformed interpolated string; did you forget to add a `}`?\"}",
-    "1@5:10-5:11 {\"kind\":\"markdown\",\"value\":\"Expected identifier after '.' on the same line\\n> e.g. `t.a.b`, not `t.a.` with `b` on the next line\"}",
+    "1@5:10-5:11 member-name-on-later-line",
     "1@5:6-5:10 {\"kind\":\"markdown\",\"value\":\"Expected the end of the expression, got 'Body'\"}"
    ],
    "scopes": "5b028f72"
@@ -28417,7 +28417,7 @@
    "diags": [
     "1@2:0-2:11 unclosed-scene",
     "1@4:18-7:0 {\"kind\":\"markdown\",\"value\":\"Malformed interpolated string; did you forget to add a `}`?\"}",
-    "1@5:10-5:11 {\"kind\":\"markdown\",\"value\":\"Expected identifier after '.' on the same line\\n> e.g. `t.a.b`, not `t.a.` with `b` on the next line\"}",
+    "1@5:10-5:11 member-name-on-later-line",
     "1@5:6-5:10 {\"kind\":\"markdown\",\"value\":\"Expected the end of the expression, got 'Body'\"}"
    ],
    "scopes": "14623f29"
@@ -28439,7 +28439,7 @@
    "diags": [
     "1@2:0-2:11 unclosed-scene",
     "1@4:15-7:0 {\"kind\":\"markdown\",\"value\":\"Malformed interpolated string; did you forget to add a `}`?\"}",
-    "1@5:10-5:11 {\"kind\":\"markdown\",\"value\":\"Expected identifier after '.' on the same line\\n> e.g. `t.a.b`, not `t.a.` with `b` on the next line\"}",
+    "1@5:10-5:11 member-name-on-later-line",
     "1@5:6-5:10 {\"kind\":\"markdown\",\"value\":\"Expected the end of the expression, got 'Body'\"}"
    ],
    "scopes": "ef065c4d"
@@ -28461,7 +28461,7 @@
    "diags": [
     "1@2:0-2:11 unclosed-scene",
     "1@4:17-7:0 {\"kind\":\"markdown\",\"value\":\"Malformed interpolated string; did you forget to add a `}`?\"}",
-    "1@5:10-5:11 {\"kind\":\"markdown\",\"value\":\"Expected identifier after '.' on the same line\\n> e.g. `t.a.b`, not `t.a.` with `b` on the next line\"}",
+    "1@5:10-5:11 member-name-on-later-line",
     "1@5:6-5:10 {\"kind\":\"markdown\",\"value\":\"Expected the end of the expression, got 'Body'\"}"
    ],
    "scopes": "9bef5391"

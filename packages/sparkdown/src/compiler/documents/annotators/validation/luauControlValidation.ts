@@ -198,7 +198,7 @@ function reportTernaryMissingElse(host: LuauValidationHost, nodeRef: SparkdownSy
   }
   const atEof = message.endsWith("got <eof>");
   if (!checkerReadsOnToInHost(host, nodeRef.node, atEof ? undefined : from)) return false;
-  host.error(message, from, to);
+  host.luauError(message, from, to);
   return true;
 }
 
@@ -222,7 +222,7 @@ function validateTernaryExpression(host: LuauValidationHost, nodeRef: SparkdownS
   if (found.message === IF_EXPRESSION_WITHOUT_ELSE && reportTernaryMissingElse(host, nodeRef)) {
     return;
   }
-  host.error(found.message, found.at?.from ?? nodeRef.from, found.at?.to ?? nodeRef.to);
+  host.luauError(found.message, found.at?.from ?? nodeRef.from, found.at?.to ?? nodeRef.to);
 }
 
 function conditionExpressionEnd(host: LuauValidationHost, condition: SyntaxNode): number {
@@ -252,7 +252,7 @@ function validateIfStatementCondition(host: LuauValidationHost, nodeRef: Sparkdo
     const expressionError = lexedExpressionAfter(host, nodeRef.from, authoredEnd).errors[0];
     if (expressionError && !expressionError.message.startsWith("Expected the end of the expression")) {
       if (expressionError.message.endsWith("got <eof>")) {
-        host.error(expressionError.message, authoredEnd, lineBreakEnd(host, authoredEnd));
+        host.luauError(expressionError.message, authoredEnd, lineBreakEnd(host, authoredEnd));
       }
       return;
     }
@@ -260,7 +260,7 @@ function validateIfStatementCondition(host: LuauValidationHost, nodeRef: Sparkdo
   const got = lexedTokenAfter(host, conditionExpressionEnd(host, nodeRef.node), authoredEnd);
   const eof = authoredEnd ?? host.tree?.length ?? nodeRef.to;
   const eofEnd = authoredEnd !== undefined && isStoryCondition(nodeRef.node) ? lineBreakEnd(host, eof) : eof;
-  host.error(
+  host.luauError(
     `${IF_STATEMENT_WITHOUT_THEN}, got ${got == null ? "<eof>" : `'${got.text}'`}`,
     got?.from ?? eof,
     got == null ? eofEnd : got.from + got.text.length,
@@ -273,7 +273,7 @@ function validateReturnAsValue(host: LuauValidationHost, nodeRef: SparkdownSynta
   const read = (from: number, to: number) => host.read(from, to);
   if (isReadLuau(node, read) || loweredExpressionOf(node) || storyStoreOf(node, read)) return;
   const keyword = firstDescendant(node, LUAU_CONTROL_KEYWORD) ?? node;
-  host.error(`${MISSING_EXPRESSION}, got 'return'`, keyword.from, keyword.to);
+  host.luauError(`${MISSING_EXPRESSION}, got 'return'`, keyword.from, keyword.to);
 }
 
 export function validateLuauControlFlow(host: LuauValidationHost, nodeRef: SparkdownSyntaxNodeRef): void {
@@ -288,7 +288,7 @@ export function validateLuauControlFlow(host: LuauValidationHost, nodeRef: Spark
     if (!content?.getChild("LuauSparkdownExplicitIfCondition")) {
       const begin = findExplicitChild(nodeRef.node, `${nodeRef.name}_begin`);
       const at = host.text?.lineAt(begin?.to ?? nodeRef.from).to ?? nodeRef.to;
-      host.error(`${MISSING_EXPRESSION}, got <eof>`, at, lineBreakEnd(host, at));
+      host.luauError(`${MISSING_EXPRESSION}, got <eof>`, at, lineBreakEnd(host, at));
     }
   }
   if (nodeRef.name === "LuauSparkdownRepeatLoop") {
@@ -299,7 +299,7 @@ export function validateLuauControlFlow(host: LuauValidationHost, nodeRef: Spark
       let next = nodeAfter(nodeRef.node);
       while (next && next.from === next.to) next = nodeAfter(next);
       if (next?.name !== "LuauSparkdownExplicitUntilCondition" || next.from > at) {
-        host.error(`${MISSING_EXPRESSION}, got <eof>`, at, lineBreakEnd(host, at));
+        host.luauError(`${MISSING_EXPRESSION}, got <eof>`, at, lineBreakEnd(host, at));
       }
     }
   }

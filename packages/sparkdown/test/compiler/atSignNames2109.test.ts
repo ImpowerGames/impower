@@ -9,7 +9,7 @@ import { filterImage } from "../../src/compiler/syntax/imageResolution";
 import { getImageThing } from "../../src/compiler/syntax/imageResolution";
 import { SparkdownWorkspace } from "../../src/workspace/classes/SparkdownWorkspace";
 import { compileTyped } from "../typecheck/compiledTypes";
-import { reportText } from "../reportText";
+import { coded, reportText } from "../reportText";
 
 const LANGUAGE_DIR = join(dirname(fileURLToPath(import.meta.url)), "../../language");
 const MAIN = "file:///proj/main.sd";
@@ -174,9 +174,9 @@ end
   });
 
   it.each([
-    ["store mia@@night = 1", "'mia@@night' is not a name: a name may hold an '@' only between two letters, digits or '_'"],
-    ["store mia@ = 1", "'mia@' is not a name: a name may hold an '@' only between two letters, digits or '_'"],
-    ["store @night = 1", "got '@night': a name may hold an '@' only between two letters, digits or '_'"],
+    ["store mia@@night = 1", coded("invalid-at-in-name", { name: "mia@@night" })],
+    ["store mia@ = 1", coded("invalid-at-in-name", { name: "mia@" })],
+    ["store @night = 1", coded("invalid-at-before-name", { luau_error: "Expected identifier when parsing variable name, got '@night'" })],
   ])("explains the @ rule for the malformed name in `%s`, not an attribute", (line, expected) => {
     const found = messages(compile(`${line}\n\nscene start\nend\n`));
     expect(found.some((message) => message.includes(expected)), found.join("\n")).toBe(true);
@@ -198,7 +198,7 @@ end
     } as never);
     const incremental = messages(compiler.compile({ textDocument: { uri: MAIN } }).program);
     expect(incremental).toEqual(messages(compile(script(after))));
-    expect(incremental.some((message) => message.includes("'x@' is not a name"))).toBe(after.endsWith("@"));
+    expect(incremental.some((message) => message.includes(coded("invalid-at-in-name", { name: "x@" })))).toBe(after.endsWith("@"));
   });
 
   it("keeps a function attribute and Luau's wording for a known attribute where a name belongs", () => {

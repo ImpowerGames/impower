@@ -2,6 +2,7 @@
 import { describe, expect, test } from "vitest";
 import { flowListings, pushesString } from "../programListing";
 import { makeRuntimeStoryFromSource, type RecordingContext } from "./runtimeRecordingHarness";
+import { coded } from "../reportText";
 
 const LESS = `function less(a, b)\n  return a < b\nend\n`;
 const LOCAL_LESS = `  local function less(a, b)\n    return a < b\n  end\n`;
@@ -74,7 +75,7 @@ describe("story lines after a function declaration", () => {
       `function greet\n  Hello there.\n  How are you?\nend\n\nscene start\n  Line one.\n  done\nend\n`, context,
     );
     expect(ctx.errorMessages.map((m) => m.split("\n")[0])).toEqual([
-      "Expected identifier after '.' on the same line",
+      coded("member-name-on-later-line"),
       INCOMPLETE,
       INCOMPLETE,
       INCOMPLETE,
@@ -88,7 +89,7 @@ describe("story lines after a function declaration", () => {
       `function greet\n  Hello there.\n  How are you?\nend\n\nscene start\n  After it.\nend\n`, context,
     );
     expect(ctx.errorMessages.map((m) => m.split("\n")[0])).toEqual([
-      "Expected identifier after '.' on the same line",
+      coded("member-name-on-later-line"),
       INCOMPLETE,
       INCOMPLETE,
       INCOMPLETE,

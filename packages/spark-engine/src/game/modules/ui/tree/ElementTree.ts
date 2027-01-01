@@ -1,5 +1,6 @@
 import {
   PRESENCE_ATTRIBUTE,
+  CONTENT_TAGS,
   carriesComponentName,
   isBuiltInLineKind,
   isContent,
@@ -13,7 +14,7 @@ import type { ElementNode } from "@impower/sparkdown/src/compiler/types";
 import type { Event } from "../../../core/types/Event";
 import { ownEntry } from "../../../core/utils/ownEntry";
 import { Element, type ElementChanges } from "../classes/helpers/Element";
-import { CONTENT_TAGS, type LayoutCatalog, type NamesRead } from "../inspect/LayoutCatalog";
+import type { LayoutCatalog, NamesRead } from "../inspect/LayoutCatalog";
 import type { MountedLayout } from "../navigation/MountedLayouts";
 import type { LineLabels } from "../state/UIStateStore";
 import type { ElementState } from "../types/ElementState";
