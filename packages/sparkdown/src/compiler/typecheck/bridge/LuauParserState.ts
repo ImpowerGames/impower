@@ -243,6 +243,10 @@ export class LuauParserState {
     return kind === "sparkdown" && node !== undefined && ALTERNATOR_CANDIDATES.has(node.name);
   }
 
+  private isPlacedAtAlternator(location: Location): boolean {
+    return this.isAtAlternator() && location.begin.equals(this.current().location.begin);
+  }
+
   private reportedLocation(location: Location): Location {
     const at = this.current();
     return this.isAtAlternator() && location.equals(at.location) ? this.locationOf(at.from, at.from + firstLexeme(at).length) : location;
@@ -274,7 +278,7 @@ export class LuauParserState {
     }
     if (this.stringError) error.ofString = true;
     else if (atSparkdown) error.sparkdown = true;
-    if (this.isAtAlternator() && location.begin.equals(cur.location.begin)) error.atAlternator = true;
+    if (this.isPlacedAtAlternator(location)) error.atAlternator = true;
     if (this.pastChunkEnd) error.pastChunkEnd = this.pastChunkEnd;
     const before = this.tokens[errorPos - 1];
     if (!aboutRead && before && AWAITS_VALUE.has(before.text)) error.awaiting = before.location;
