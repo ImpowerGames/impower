@@ -67,6 +67,7 @@ interface ShownRaster {
   slice?: ImageSliceSpec;
   targetWidth?: number;
   targetHeight?: number;
+  stretched?: boolean;
 }
 
 interface ReslicedPiece extends Omit<ShownRaster, "sliceKey"> {
@@ -124,6 +125,7 @@ export class StillPieces {
         slice: shown.slice,
         targetWidth: shown.targetWidth,
         targetHeight: shown.targetHeight,
+        stretched: shown.stretched,
         ...(srcGeometry ? { srcGeometry } : {}),
         bitmap,
         want,

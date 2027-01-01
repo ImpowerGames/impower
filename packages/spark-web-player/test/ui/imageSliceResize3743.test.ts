@@ -341,11 +341,9 @@ end
       expect(initialPoseSet.released).not.toBe(true);
       expect(canvas.frames.length).toBeGreaterThan(beforeCount);
       const last = canvas.frames.at(-1)!;
-      expect(last).toHaveLength(3);
-      expect(last[0]!.sh).toBeCloseTo((14 / 163.016) * 880, 1);
-      expect(last[2]!.sh).toBeCloseTo((6.5 / 163.016) * 880, 1);
-      expect(last[0]!.dh).toBeCloseTo(topBand((14 / 163.016) * step.w), 1);
-      expect(last[2]!.dh).toBeCloseTo(bottomBand((6.5 / 163.016) * step.w, step.h), 1);
+      expect(last).toHaveLength(1);
+      expect(last[0]!.sh).toBe(246);
+      expect(last[0]!.dh).toBe(step.h);
       drawnPoseImages.add(last[0]!.image);
     }
 
@@ -522,7 +520,7 @@ end
           }
           return new Promise(() => {});
         }
-        if (width === 890 && height === 340) {
+        if (width === 900 && height === 434) {
           return new Promise((resolve) => {
             pendingStill.push({
               width,
