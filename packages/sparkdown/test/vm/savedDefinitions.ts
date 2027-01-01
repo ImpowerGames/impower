@@ -209,20 +209,22 @@ export const SAVED_DEFINITIONS: readonly { readonly what: string; readonly beats
     ],
   },
   {
-    what: "the stored fields of a definition that a constant alone holds",
+    what: "the stored fields of a definition that a table of a constant alone holds",
     beats: 2,
     script: [
       'define item { store count = 0 }',
       'define item.axe { count = 1 }',
       'function make() return { weapon = item.axe } end',
       'const loadout = make()',
+      'store held = nil',
       'scene start',
       '  One.',
+      '  & held = loadout',
       '  & loadout.weapon.count = 7',
-      '  & _G["$item_axe"] = nil',
       '  & item.axe = nil',
+      '  & _G["$item_axe"] = nil',
       '  Two.',
-      '  C {loadout.weapon.count}.',
+      '  C {loadout.weapon.count} {held.weapon.count} {_G["$item_axe"] == nil}.',
       'end',
     ],
   },
@@ -331,7 +333,7 @@ const shownBy = (vm: Vm): string => {
 
 const shown = (vm: Vm, beats: number): string[] => Array.from({ length: beats }, () => shownBy(vm));
 
-/** Saves the story of `script` in the VM that `writes` makes, and holds what a story that loads the save shows to what the saved one went on to show: a new story, one that is a beat behind and one that has played to its end. */
+/** Saves the story of `script` in the VM that `writes` makes, with its history and as the one beat it stands at, and holds what a story that loads a save shows to what the saved one went on to show: a new story, one that is a beat behind and one that has played to its end. */
 export const expectShownAsBefore = (
   { beats, script }: (typeof SAVED_DEFINITIONS)[number],
   writes: CreateVm,
@@ -347,17 +349,21 @@ export const expectShownAsBefore = (
   };
   const vm = vmOf(writes);
   shown(vm, beats);
-  const saved = vm.toSave("");
-  if (!saved.ok) {
-    throw new Error(saved.failure.kind);
-  }
+  const saves = [vm.toSave(""), vm.toSaveAt(vm.captureBeat("keyframe"), "", "beat")].map((saved) => {
+    if (!saved.ok) {
+      throw new Error(saved.failure.kind);
+    }
+    return saved.save;
+  });
   const live = shown(vm, MOST_BEATS);
   const left = live.slice(0, live.indexOf("ended") + 1);
   expect(left.length).toBeGreaterThan(1);
-  for (const played of [0, beats - 1, beats + left.length]) {
-    const other = vmOf(loads);
-    shown(other, played);
-    expect(other.loadSave(saved.save)).toMatchObject({ ok: true, report: { exact: true, warnings: [] } });
-    expect({ played, left: shown(other, left.length) }).toEqual({ played, left });
+  for (const save of saves) {
+    for (const played of [0, beats - 1, beats + left.length]) {
+      const other = vmOf(loads);
+      shown(other, played);
+      expect(other.loadSave(save)).toMatchObject({ ok: true, report: { exact: true, warnings: [] } });
+      expect({ played, left: shown(other, left.length) }).toEqual({ played, left });
+    }
   }
 };

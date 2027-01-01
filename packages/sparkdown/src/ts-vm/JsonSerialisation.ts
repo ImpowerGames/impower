@@ -526,6 +526,11 @@ export class JsonSerialisation {
 
   static readonly DEFINE_KIND_MARKER = "__defineParent";
 
+  static defineGlobalOf(table: ObjectValue): string | null {
+    const [kind, name] = [metaText(table, this.DEFINE_KIND_MARKER), metaText(table, this.DEFINE_MARKER)];
+    return kind && name ? `$${kind}_${name}` : name;
+  }
+
   private static saysIndexAlone(metatable: ObjectValue): boolean {
     return metatable.value!.size === 1 && !metatable.isFrozen && !metatable.metatable;
   }

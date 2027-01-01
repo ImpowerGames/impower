@@ -257,8 +257,8 @@ export class VariablesState extends VariablesStateAccessor<
           ? JsonSerialisation.defineSerializationInfo(val)
           : null;
       if (defInfo) {
-        const isOwn = defInfo.kind === "named" && this._defaultGlobalVariables.get(name) === val;
-        if (isOwn && defInfo.storeNames.size === 0) continue;
+        const isDeclared = this._defaultGlobalVariables.has(name) && JsonSerialisation.defineGlobalOf(val as ObjectValue) === name;
+        if (isDeclared && defInfo.storeNames.size === 0) continue;
       } else if (
         VariablesState.dontSaveDefaultValues &&
         !(val instanceof ObjectValue)
