@@ -295,6 +295,7 @@ function isContinuationLine(
 const COMMA_CONTINUED_CONTENT = new Set<string>([
   "LuauVariableDefinition_content",
   "LuauReassignment_content",
+  "LuauReturnStatement_content",
 ]);
 
 function isCommaContinuationLine(
