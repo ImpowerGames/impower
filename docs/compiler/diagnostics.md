@@ -27,7 +27,7 @@ import diagnostics from "./marks.diagnostics.ts";
 validationDiagnostic(report(diagnostics["unknown-mark"], { mark, marks: ["show", "hide"] }), from, to);
 ```
 
-`report` returns a `Reported`, which nothing else can make. Every type a check reports through takes one in its `report` field, or as the argument of `validationDiagnostic` and of the morph context's `push`: `Outcome`, `RuleDiagnostic`, `ValidationMark`, `InkDiagnostic`, `LuauSyntaxDiagnostic`, `MorphIssue`, `MorphBakeDiagnostic`, `AttributeDiagnostic` and `TypecheckDiagnostic`. Each of them also accepts plain text through the alias `UnconvertedText`, for the checks that have no table. A new diagnostic goes in a table.
+`report` returns a `Reported`, which nothing else can make. Every type a check reports through takes one in its `report` field, or as the argument of `validationDiagnostic` and of the morph context's `push`: `Outcome`, `RuleDiagnostic`, `ValidationMark`, `InkDiagnostic`, `LuauSyntaxDiagnostic`, `MorphIssue`, `MorphBakeDiagnostic`, `AttributeDiagnostic` and `TypecheckDiagnostic`. `LuauSyntaxDiagnostic` and `TypecheckDiagnostic` take nothing else. The others also accept plain text through the alias `UnconvertedText`, for a check that has no table. A new diagnostic goes in a table.
 
 The published diagnostic has the entry's key as its `code` and the values of its blanks as `data.values`, beside whatever else the check puts in `data`.
 
@@ -43,7 +43,9 @@ The published diagnostic has the entry's key as its `code` and the values of its
 - `example` holds one example, written as script without backticks. It is shown under the text as a `> e.g. …` line.
 - `note` holds the text of the diagnostic's related-information note, where it has one.
 
-Luau's and ink's own wording is in no table. The files that pass it on call `reportUpstream(code, severity, text)`, and `scripts/diagnostic-lint-rules.mjs` lists them.
+Luau's and ink's own wording is in no table. The files that pass it on call `reportUpstream(code, severity, text)`, and `scripts/diagnostic-lint-rules.mjs` lists them. A Luau error or lint keeps the code Luau gives it. An ink sentence that has no code passes `undefined` and is published without one, so a check that drops repeats compares its text too.
+
+A diagnostic is published as Markdown, or as plain text where its text holds a `<` outside code. `inPlainText(report)` publishes a report as a plain string, so an editor shows its marks as written. Luau's syntax errors and type warnings and the warnings that types could not be checked use it, because their text names script and failures without code spans.
 
 ## Wording
 

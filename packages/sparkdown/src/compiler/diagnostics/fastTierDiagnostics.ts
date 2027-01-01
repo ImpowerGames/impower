@@ -5,7 +5,6 @@ import {
   DiagnosticSeverity,
   FAST_TIER_ORIGIN,
   mapScope,
-  SYNTAX_ERROR_CODE,
   VALIDATION_CODE,
   type AnnotatedRangeValue,
   type LuauSyntaxDiagnostic,
@@ -33,7 +32,7 @@ import {
 import { diagnosticMarkup } from "./defineDiagnostics.ts";
 import { DUPLICATE_NAME_CODES } from "./loweringCodes";
 import { isLineInFlow, KEYWORD_LINE_CODES, oneReportPerKeywordLine } from "./keywordLineDiagnostics";
-import { publishedDataField, publishedPlaces, publishedReport, withWordedLines, wordedText, wordingOfReport } from "./wordedDiagnostics";
+import { publishedDataField, publishedPlaces, publishedReport, withWordedLines, wordingOfReport } from "./wordedDiagnostics";
 
 const START_SCENE_CODES: ReadonlySet<string> = new Set([startSceneDiagnostics, startSceneParameterDiagnostics].flatMap((table) => Object.keys(table)));
 
@@ -321,11 +320,11 @@ function settleLuauSyntax(
   const replaced = new Set<SparkDiagnostic>();
   const luauSyntax: LuauSyntaxEntry[] = [];
   for (const read of syntaxReads) {
-    const text = wordedText(read);
+    const text = read.report.message.value;
     const range = { start: read.start, end: read.end };
     const diagnostic: SparkDiagnostic = {
       range,
-      ...(read.report ? publishedReport(read.report, { uri, range }) : { code: SYNTAX_ERROR_CODE, severity: DiagnosticSeverity.Error, message: read.message }),
+      ...publishedReport(read.report, { uri, range }),
       source: LANGUAGE_NAME,
       origin: FAST_TIER_ORIGIN,
     };

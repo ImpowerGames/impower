@@ -132,6 +132,7 @@ export interface BodySource {
   firstLine: number;
   span: number;
   headLines: number;
+  withinLine?: boolean;
   headFingerprint?: () => string;
   fn?: ParsedObject;
   partFingerprint?: () => string;
@@ -1572,6 +1573,7 @@ export class ChunkStore {
         headLines: body.headLines,
         firstLine: body.firstLine,
         span: body.span,
+        withinLine: body.withinLine,
         fn: body.fn ? functionInput(body.fn, plan!.symbols[k]!) : undefined,
       };
     });

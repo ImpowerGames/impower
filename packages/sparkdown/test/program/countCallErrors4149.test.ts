@@ -7,6 +7,7 @@ import {
   recordedScript,
   storyRun,
 } from "./programHarness";
+import { coded } from "../reportText";
 
 const scene = (...body: string[]) =>
   ["scene start", ...body.map((line) => `  ${line}`), "end", "scene other", "  Other.", "end", ""].join("\n");
@@ -16,7 +17,7 @@ const reported = (...body: string[]) => placedErrorsOf(compileScript(scene(...bo
 const CALLS = ["count.visits", "count.visited", "count.turns"] as const;
 
 describe.each(CALLS)("the errors of a wrong %s call (#4149)", (call) => {
-  const takes = `\`${call}\` takes the scene, branch or label to check, written with \`->\` before its name, as in \`${call}(-> my_scene)\`.`;
+  const takes = coded("missing-count-target", { call });
 
   test("arguments it does not take", () => {
     expect(reported(`local a = ${call}(5)`)).toEqual([[placeOf(1, 12, call), takes]]);
@@ -28,7 +29,7 @@ describe.each(CALLS)("the errors of a wrong %s call (#4149)", (call) => {
     expect(reported(`local a = ${call}(-> nowhere)`)).toEqual([
       [
         placeOf(1, 16 + call.length, "nowhere"),
-        `\`${call}\` cannot find a scene, branch or label at \`-> nowhere\`.`,
+        coded("unknown-count-target", { call, target: "-> nowhere" }),
       ],
     ]);
   });
@@ -37,7 +38,7 @@ describe.each(CALLS)("the errors of a wrong %s call (#4149)", (call) => {
     expect(reported("local x = -> start", `local a = ${call}(-> x)`)).toEqual([
       [
         placeOf(2, 16 + call.length, "x"),
-        `\`x\` is a variable, so remove the \`->\` before it: \`${call}(x)\`.`,
+        coded("arrow-before-count-variable", { variable: "x", call }),
       ],
     ]);
   });
@@ -46,7 +47,7 @@ describe.each(CALLS)("the errors of a wrong %s call (#4149)", (call) => {
     expect(reported(`local a = ${call}(other)`)).toEqual([
       [
         placeOf(1, 13 + call.length, "other"),
-        `Should be \`${call}(-> other)\`. Only a variable that holds a scene, branch or label is written without \`->\`.`,
+        coded("count-target-without-arrow", { call, target: "other" }),
       ],
     ]);
   });
@@ -65,7 +66,7 @@ describe.each(CALLS)("the errors of a wrong %s call (#4149)", (call) => {
 
 test("a colon call takes the dotted name, and a builtin's own name stays as written (#4149)", () => {
   const takes = (call: string) =>
-    `\`${call}\` takes the scene, branch or label to check, written with \`->\` before its name, as in \`${call}(-> my_scene)\`.`;
+    coded("missing-count-target", { call });
   expect(reported("local a = count:visited(5)")).toEqual([
     [placeOf(1, 12, "count:visited"), takes("count.visited")],
   ]);
@@ -80,7 +81,7 @@ test("the error goes when the call is corrected (#4149)", () => {
   expect(placedErrorsOf(session.program)).toEqual([
     [
       placeOf(1, 21, "other"),
-      "Should be `count.visited(-> other)`. Only a variable that holds a scene, branch or label is written without `->`.",
+      coded("count-target-without-arrow", { call: "count.visited", target: "other" }),
     ],
   ]);
   session.edit("(other)", "(-> other)");
@@ -91,7 +92,7 @@ test.each(["count.visits", "count.visited"])("no arguments to %s (#4149)", (call
   expect(reported(`local a = ${call}()`)).toEqual([
     [
       placeOf(1, 12, call),
-      `\`${call}\` takes the scene, branch or label to check, written with \`->\` before its name, as in \`${call}(-> my_scene)\`.`,
+      coded("missing-count-target", { call }),
     ],
   ]);
 });
