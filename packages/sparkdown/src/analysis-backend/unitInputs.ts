@@ -12,7 +12,7 @@ interface RetainedUnit {
   ast: Uint8Array;
 }
 
-type NameLines = readonly [values: string, onlyTypes: string];
+type NameLines = readonly [values: string, types: string];
 
 interface UnitWire {
   units: { name: string; source: string; ast: Uint8Array }[];
@@ -62,7 +62,7 @@ export function captureUnits(update: AnalysisUpdate): CapturedUnits {
     })),
     contexts: (update.unitContexts ?? []).map((context) => ({ ...context })),
     removals: [...(update.removeUnits ?? [])],
-    ...(update.programNames ? { programNames: [nameLines(update.programNames.values), nameLines(update.programNames.onlyTypes)] } : {}),
+    ...(update.programNames ? { programNames: [nameLines(update.programNames.values), nameLines(update.programNames.types)] } : {}),
     ...(update.definitionShapes ? { definitionShapes: Object.entries(update.definitionShapes).map(([type, shape]) => [requireProgramName(type), requireShape(shape)]) } : {}),
   };
 }
