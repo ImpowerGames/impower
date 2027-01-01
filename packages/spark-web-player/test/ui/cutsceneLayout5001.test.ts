@@ -13,7 +13,11 @@ interface StyleRanks {
   run(frames: number): Promise<void>;
 }
 
-declare const window: { styleRanks: StyleRanks };
+interface CutsceneReplay {
+  stillAfterFadedReplay(source: string, css: string, line: number): Promise<Record<string, unknown>>;
+}
+
+declare const window: { styleRanks: StyleRanks; cutsceneReplay: CutsceneReplay };
 
 const VIEWPORTS = { desktop: { width: 1000, height: 600 }, phone: { width: 390, height: 780 } } as const;
 
@@ -34,18 +38,20 @@ let css: string;
 beforeAll(async () => {
   outDir = mkdtempSync(join(tmpdir(), "cutscene-layout-"));
   await build({
-    entryPoints: [resolve(__dirname, "harness/styleRanksPage.ts")],
+    entryPoints: [resolve(__dirname, "harness/styleRanksPage.ts"), resolve(__dirname, "harness/cutsceneReplayPage.ts")],
     bundle: true,
     define: VM_IN_PAGE,
     format: "iife",
-    outfile: join(outDir, "page.js"),
+    outdir: outDir,
     loader: { ".svg": "text", ".css": "text", ".html": "text", ".yaml": "text", ".sd": "text", ".luau": "text" },
     logLevel: "silent",
   });
-  writeFileSync(
-    join(outDir, "page.html"),
-    `<!doctype html><meta charset="utf-8"><body style="margin:0"><script src="page.js"></script></body>`,
-  );
+  for (const name of ["styleRanksPage", "cutsceneReplayPage"]) {
+    writeFileSync(
+      join(outDir, `${name}.html`),
+      `<!doctype html><meta charset="utf-8"><body style="margin:0"><script src="${name}.js"></script></body>`,
+    );
+  }
   css = readFileSync(resolve(__dirname, "../../src/spark-web-player.css"), "utf8");
   browser = await chromium.launch();
 }, 120_000);
@@ -60,7 +66,7 @@ afterAll(async () => {
 async function playing(source: string, { width, height }: { width: number; height: number }, check: (page: Page) => Promise<void>) {
   const page = await browser.newPage({ viewport: { width, height } });
   try {
-    await page.goto(pathToFileURL(join(outDir, "page.html")).href);
+    await page.goto(pathToFileURL(join(outDir, "styleRanksPage.html")).href);
     await page.evaluate(
       async ([text, sheet, w, h]) => {
         await window.styleRanks.boot(text, sheet, w, h);
@@ -140,6 +146,22 @@ describe("the built-in `layout cutscene`, rendered (I-5001)", () => {
       await expect.poll(() => styleOf(page, ".cutscene", ["opacity"]), { timeout: 20_000 }).toEqual({ opacity: "0.5" });
       expect(await page.evaluate(() => document.querySelector("#game-ui .cutscene")!.getAnimations().length)).toBe(0);
     });
+  }, 120_000);
+
+  test("is in full view for a still that waited while a replay faded out in the same layout", async () => {
+    const page = await browser.newPage({ viewport: VIEWPORTS.desktop });
+    try {
+      await page.goto(pathToFileURL(join(outDir, "cutsceneReplayPage.html")).href);
+      const source = story("", " using fade");
+      const line = source.split("\n").findIndex((text) => text.includes("[[play"));
+      const shown = await page.evaluate(
+        ([text, sheet, at]) => window.cutsceneReplay.stillAfterFadedReplay(text, sheet, at),
+        [source, css, line] as const,
+      );
+      expect(shown).toEqual({ sameRoot: true, lowest: 0, opacity: 1, visibility: "visible", animations: 0 });
+    } finally {
+      await page.close();
+    }
   }, 120_000);
 
   test("shows an author's text over the video, in white", async () => {
