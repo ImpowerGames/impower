@@ -59,6 +59,7 @@ import { MorphNeedMessage } from "./messages/MorphNeedMessage";
 import { MorphStillMessage } from "./messages/MorphStillMessage";
 import type { MotionBeginMessageMap } from "./messages/MotionBeginMessage";
 import type { MotionEndedMessageMap } from "./messages/MotionEndedMessage";
+import type { WordsPaintedMessageMap } from "./messages/WordsPaintedMessage";
 import type { MoveElementMessageMap } from "./messages/MoveElementMessage";
 import type { ObserveElementMessageMap } from "./messages/ObserveElementMessage";
 import type { PlayCutsceneMessageMap } from "./messages/PlayCutsceneMessage";
@@ -118,6 +119,7 @@ export type UIMessageMap = AnimateElementsMessageMap &
   StyleImagesMessageMap &
   MotionBeginMessageMap &
   MotionEndedMessageMap &
+  WordsPaintedMessageMap &
   SetThemeMessageMap &
   ShowingMessageMap &
   SkipCutsceneMessageMap &
@@ -635,6 +637,10 @@ export class UIModule extends Module<UIState, UIMessageMap, UIBuiltins> {
 
   motionEnded(): Promise<void> {
     return this.parts.playback.motionEnded();
+  }
+
+  wordsPainted(): Promise<void> {
+    return new Promise((resolve) => this.afterCompose(() => void this.parts.playback.wordsPainted().then(resolve)));
   }
 
   speak(speech: BeatSpeech | undefined, instant = false, time?: number) {

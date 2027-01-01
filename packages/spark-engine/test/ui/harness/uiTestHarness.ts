@@ -58,6 +58,7 @@ export interface UIHarness {
   heldExits(): any[];
   releaseExits(count?: number): number;
   releaseMotionEnded(): number;
+  releaseWordsPainted(error?: { code: number; message: string }): number;
   holdAudioLoads(hold: boolean): void;
   heldAudioLoads(): any[];
   releaseAudioLoads(loads?: any[]): number;
@@ -154,6 +155,7 @@ export function createHarness(
     holdAnimations?: boolean;
     holdExits?: boolean;
     holdMotionEnded?: boolean;
+    holdWordsPainted?: boolean;
     assets?: File[];
     scripts?: Record<string, string>;
     progress?: SystemConfiguration["progress"];
@@ -201,6 +203,7 @@ export function createHarness(
   const heldAnimations: any[] = [];
   const heldExits: any[] = [];
   const heldMotionEnded: any[] = [];
+  const heldWordsPainted: any[] = [];
   let holdingAudioLoads = false;
   const heldAudioLoads: any[] = [];
   const holdsLayout = (msg: any) =>
@@ -344,6 +347,10 @@ export function createHarness(
       }
       if (opts?.holdMotionEnded && msg.method === "ui/motion-ended") {
         heldMotionEnded.push(msg);
+        return;
+      }
+      if (opts?.holdWordsPainted && msg.method === "ui/words-painted") {
+        heldWordsPainted.push(msg);
         return;
       }
       if (opts?.holdExits && msg.method === "ui/write-image" && msg.params?.reportsExit) {
@@ -550,6 +557,17 @@ export function createHarness(
       const held = heldMotionEnded.splice(0, heldMotionEnded.length);
       for (const msg of held) {
         reply(msg);
+      }
+      return held.length;
+    },
+    releaseWordsPainted(error) {
+      const held = heldWordsPainted.splice(0);
+      for (const msg of held) {
+        if (error) {
+          game.connection.receive({ jsonrpc: "2.0", id: msg.id, method: msg.method, error } as never);
+        } else {
+          reply(msg);
+        }
       }
       return held.length;
     },
