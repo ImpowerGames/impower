@@ -83,8 +83,8 @@ describe("`@showing` of an element around one that a line fills answers while a 
     expect(own(await read(both("text"), [OPEN, "@box: Two.", "Three."]))).toEqual(shown);
   });
 
-  test("a numbered element with `#clear`, once it is emptied again", async () => {
-    const boxes = hud("left { box #clear { image } }\n  right { box #clear { image } }");
+  test("a numbered element whose `#clear` reads a value, once it is emptied again", async () => {
+    const boxes = `store on = true\n${hud("left { box #clear={on} { image } }\n  right { box #clear={on} { image } }")}`;
     expect(own(await read(boxes, [OPEN, "[[show box NIGHT]] Two.", "[[show box#1 NIGHT]] Three.", "Four."]))).toEqual([
       [],
       ["left", "right", "box"],
