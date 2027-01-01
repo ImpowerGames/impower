@@ -44,29 +44,20 @@ import {
 import { LevelZeroWorks } from "./LevelZeroWorks";
 import { planGameRoute, type RouteBudget } from "./planGameRoute";
 import { previewRouteOf } from "./PreviewRoutePresenter";
+import {
+  errorsByCheckpoint,
+  type RouteCheckpointMark,
+  type RouteCheckpointMeta,
+  type RouteError,
+} from "./routeCheckpointMark";
 import { endingAhead } from "./routeEnding";
+import { RouteHeadway } from "./RouteHeadway";
 import { resumptionOf } from "./routeResumePoints";
 import { RouteChoices, sameChoiceKeys } from "./RouteChoices";
 import { routeSearchFailure, searchErrorsIn } from "./routeSearchFailure";
 import { TargetWatch } from "./TargetWatch";
 
 export type Simulation = "none" | "simulating" | "success" | "fail";
-
-interface RouteError {
-  at: number;
-  error: SimulationError;
-}
-
-export interface RouteCheckpointMeta {
-  readonly cursor: number;
-  readonly shown: Instructions | undefined;
-  readonly taken: number | undefined;
-}
-
-export interface RouteCheckpointMark {
-  readonly meta: RouteCheckpointMeta | undefined;
-  readonly errors: readonly RouteError[];
-}
 
 export interface ExpectedStep {
   address?: ProgramAddress;
@@ -202,11 +193,9 @@ export class RoutePlanner {
 
   protected _plannedRouteStepCursor = 0;
 
-  protected _exploring = false;
-
-  protected _routeHeadway = 0;
+  protected readonly _headway = new RouteHeadway();
   get routeHeadway(): number {
-    return this._routeHeadway;
+    return this._headway.count;
   }
 
   protected _routeCheckpoints = new Map<number, RouteCheckpointMeta>();
@@ -382,7 +371,7 @@ export class RoutePlanner {
     to: ProgramAddress,
     budget?: RouteBudget,
   ): RoutePlan | null {
-    return this.explore(() =>
+    return this._headway.explore(() =>
       RoutePlanner.planRoute(this._vm, this._view.root, from, to, {
         callDepthLimit: this._runner.callDepthLimit,
         ...budget,
@@ -390,19 +379,8 @@ export class RoutePlanner {
     );
   }
 
-  protected explore<R>(boundedRun: () => R): R {
-    this._exploring = true;
-    try {
-      return boundedRun();
-    } finally {
-      this._exploring = false;
-    }
-  }
-
   noteProgress(): void {
-    if (this._exploring) {
-      this._routeHeadway++;
-    }
+    this._headway.noteProgress();
   }
 
   simulate(): void {
@@ -657,7 +635,7 @@ export class RoutePlanner {
       step.checkpoint = latestCheckpoint;
     }
     this._plannedRouteStepCursor++;
-    this._routeHeadway++;
+    this._headway.noteStep();
     if (this._plannedRouteStepCursor === route.steps.length - 1) {
       this._targetWatch.start();
     }
@@ -745,17 +723,7 @@ export class RoutePlanner {
         checkpoints.dropKept();
       }
     }
-    const errors = new Map<number, RouteError[]>();
-    for (const e of this._routeErrors) {
-      if (e.at >= count) {
-        const at = errors.get(e.at);
-        if (at) {
-          at.push(e);
-        } else {
-          errors.set(e.at, [e]);
-        }
-      }
-    }
+    const errors = errorsByCheckpoint(this._routeErrors, count);
     checkpoints.keep(
       count,
       () => ({
@@ -872,7 +840,7 @@ export class RoutePlanner {
     }
     return ending
       ? { kind: ending, at: this._runner.storyEndedAt }
-      : this.explore(() =>
+      : this._headway.explore(() =>
           runAhead(this._vm, {
             tunnelAtBase: this._runner.tunnelAtBase,
             callDepthLimit: this._runner.callDepthLimit,
@@ -882,7 +850,7 @@ export class RoutePlanner {
 
   jumpShowsBeat(address: ProgramAddress): boolean {
     this._runner.jumpTo(address, true);
-    return this.explore(() =>
+    return this._headway.explore(() =>
       showsBeatAhead(this._vm, {
         tunnelAtBase: this._runner.tunnelAtBase,
       }),

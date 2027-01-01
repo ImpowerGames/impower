@@ -1,8 +1,5 @@
 import type { ProgramAddress } from "@impower/sparkdown/src/compiler/types";
-import {
-  plainText,
-  type StoryPart,
-} from "@impower/sparkdown/src/display/storyParts";
+import { plainText } from "@impower/sparkdown/src/display/storyParts";
 import type { ProgramRoot } from "@impower/sparkdown/src/program/ProgramRoot";
 import type { StartSetting } from "@impower/sparkdown/src/program/startingValueLiterals";
 import {
@@ -18,7 +15,6 @@ import type {
   RunResult,
   Standing,
   Stop,
-  Value,
   Vm,
 } from "@impower/sparkdown/src/vm";
 import type { InterpreterModule } from "../../modules/interpreter/classes/InterpreterModule";
@@ -36,6 +32,7 @@ import type { BeatPresenter } from "./BeatPresenter";
 import type { RunHistoryController } from "./RunHistoryController";
 import type { SceneObserver } from "./SceneObserver";
 import { DeclarationReporter } from "./DeclarationReporter";
+import { shownBy } from "./shownBy";
 import { WarningsInOrder } from "./WarningsInOrder";
 
 export type Traversal = "in" | "out" | "over" | "continue";
@@ -125,37 +122,6 @@ const sameLocation = (
     return !a && !b;
   }
   return a.length === b.length && a.every((value, i) => value === b[i]);
-};
-
-export const shownBy = (
-  stop: Stop,
-): {
-  display: readonly Value[];
-  choices: readonly Choice[];
-  parts: readonly StoryPart[];
-} | null => {
-  const beat =
-    stop.kind === "beat"
-      ? stop.beat
-      : stop.kind === "choices" || stop.kind === "chose"
-        ? stop.caption
-        : stop.kind === "ended"
-          ? stop.last
-          : null;
-  const choices =
-    stop.kind === "choices" || stop.kind === "chose" ? stop.choices : [];
-  if (
-    !beat?.parts.length &&
-    !beat?.display.length &&
-    choices.length === 0
-  ) {
-    return null;
-  }
-  return {
-    display: beat?.display ?? [],
-    choices: stop.kind === "chose" ? [] : choices,
-    parts: beat?.parts ?? [],
-  };
 };
 
 export class StoryRunner {
