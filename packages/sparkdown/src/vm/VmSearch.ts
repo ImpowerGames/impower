@@ -24,9 +24,14 @@ export interface DecisionCursors {
   readonly choices: readonly SiteCursor[];
 }
 
+export interface DigestOptions {
+  readonly counts?: "all" | "ahead";
+  readonly within?: string;
+}
+
 export interface VmSearch {
   setDecisions(verdicts: readonly Verdict[]): void;
   extendDecisions(verdicts: readonly Verdict[]): void;
   decisionCursors(): DecisionCursors;
-  snapshotDigest(snapshot: SnapshotId): string | null;
+  snapshotDigest(snapshot: SnapshotId, options?: DigestOptions): string | null;
 }
