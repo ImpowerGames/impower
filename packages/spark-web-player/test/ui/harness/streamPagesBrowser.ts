@@ -29,6 +29,15 @@ mia [in]: <speed=0>three >`;
 const NEXT = `mia [in]: <speed=0>four
 mia [in]: <speed=0>five >`;
 
+export const BUBBLE_LOOK = `position = "static"
+    height = "40px"
+    flex_shrink = 0
+    opacity = 1
+    background = "rgb(0, 0, 200)"
+    transition = "opacity 0.4s linear, layout 0.4s linear"
+    (@initial) { opacity = 0 }
+    (@hide) { opacity = 0 }`;
+
 export const story = ({ stream = "#replace=run", pause = "0.4s", outer = "", hall = "", beside = "", template = "", thread = "", bubble = "", extra = "", first = FIRST, next = NEXT }: Look) => `define character.mia {
   name = "MIA"
 }
@@ -49,43 +58,34 @@ replace layout main {
   below { text "Below" }
 }
 
-define style.narrated {
-  position = "absolute"
-  inset = 0
-}
-
-define style.hall {
-  position = "relative"
-  display = "block"
-  width = "300px"
-  ${hall}
-}
-
-define style.below {
-  position = "static"
-  height = "20px"
-  transition = "layout 0.4s linear"
-}
-
-define style.thread {
-  position = "static"
-  display = "flex"
-  flex_direction = "column"
-  gap = "6px"
-  transition = "layout 0.4s linear"
-  ${thread}
-}
-
-define style.bubble {
-  position = "static"
-  height = "40px"
-  flex_shrink = 0
-  opacity = 1
-  background = "rgb(0, 0, 200)"
-  transition = "opacity 0.4s linear, layout 0.4s linear"
-  (@initial) { opacity = 0 }
-  (@hide) { opacity = 0 }
-  ${bubble}
+override style.main {
+  (>> narrated) {
+    position = "absolute"
+    inset = 0
+  }
+  (>> hall) {
+    position = "relative"
+    display = "block"
+    width = "300px"
+    ${hall}
+  }
+  (>> below) {
+    position = "static"
+    height = "20px"
+    transition = "layout 0.4s linear"
+  }
+  (>> thread) {
+    position = "static"
+    display = "flex"
+    flex_direction = "column"
+    gap = "6px"
+    transition = "layout 0.4s linear"
+    ${thread}
+  }
+  (>> bubble) {
+    ${BUBBLE_LOOK}
+    ${bubble}
+  }
 }
 
 ${extra}

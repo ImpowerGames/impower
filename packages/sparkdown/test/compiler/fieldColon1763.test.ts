@@ -41,7 +41,7 @@ describe("a field written with `:`", () => {
     ["a `morph`'s nested block", "define morph.m {\n  method = \"bend\"\n  timing {\n    duration: 3\n  }\n  keyframes {\n    (from) { eyes { state: \"open\" } }\n    (to) { eyes { state = \"closed\" } }\n  }\n}\n", [3, 6]],
     ["an `animation`", "define animation.after {\n  declare duration: 2\n  timing {\n    delay: 1\n  }\n}\n", [1, 3]],
     ["a `theme`", "define theme.base {\n  primary: \"red\"\n  colors {\n    secondary: \"blue\"\n  }\n}\n", [1, 3]],
-    ["a `style`", "define style.panel {\n  width: \"100%\"\n}\n", [1]],
+    ["a `style`", "define style.box {\n  width: \"100%\"\n}\n", [1]],
     ["a `define`", "override config {\n  declare speed: 2\n  declare name : \"x\"\n}\n", [1, 2]],
     ["a `define` keyed by reserved words, modifiers and brackets", "override config {\n  declare if : 3\n  declare repeat: 3\n  declare local : 3\n  declare store: \"s\"\n  declare [\"speed\"] : { 1 }\n}\n", [1, 2, 3, 4, 5]],
   ])("in %s is reported on its colon alone", (_, text, lines) => {

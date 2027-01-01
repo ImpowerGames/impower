@@ -63,7 +63,7 @@ describe("a character defined as `none` (#4822)", () => {
   });
 
   test("does not warn on a define of another kind, or on a character shown as `none`", () => {
-    expect(noneWarnings(`define style.none {\n  opacity = 1\n}\n`)).toEqual([]);
+    expect(noneWarnings(`layout none {\n  text "Hi"\n}\n\ndefine style.none {\n  opacity = 1\n}\n`)).toEqual([]);
     expect(noneWarnings(`define character.nobody {\n  name = "none"\n}\n`)).toEqual([]);
   });
 });
@@ -84,7 +84,7 @@ const NONE_SCOPE = "keyword.other.selector.none.sd";
 
 const NAME_SCOPE = "string.unquoted.identifier.sd";
 
-const styled = (selector: string) => `define style.frame {
+const styled = (selector: string) => `define style.box {
   (${selector}) {
     opacity = 1
   }

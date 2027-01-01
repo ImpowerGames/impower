@@ -242,21 +242,23 @@ replace layout main {
   }
 }
 
-define style.talk_box {
-  position = "absolute"
-  bottom = 0
-  left = 0
-  right = 0
-  display = "flex"
-  flex_direction = "column"
-  align_items = "center"
-  color = "white"
+override style.main {
+  (>> talk_box) {
+    position = "absolute"
+    bottom = 0
+    left = 0
+    right = 0
+    display = "flex"
+    flex_direction = "column"
+    align_items = "center"
+    color = "white"
+  }
 }
 ```
 
 #### How the box is styled and stacked
 
-A layout's name styles its root: `override style.textbox { … }` styles the box itself, and `override style.dialogue { … }` the `dialogue` layout. The parts of a built-in layout are styled inside that style. `(> content)` in the `dialogue` layout's style, for example, styles the layout's text:
+A layout's name styles its root: `override style.textbox { … }` styles the box itself, and `override style.dialogue { … }` the `dialogue` layout. The parts of a layout, your own or a built-in one, are styled by rules inside that style. `(> content)` in the `dialogue` layout's style, for example, styles the layout's text:
 
 ```sparkdown
 override style.dialogue {
@@ -265,7 +267,7 @@ override style.dialogue {
 }
 ```
 
-That `content` rule reaches only the text of the `dialogue` layout. A `content #kind=dialogue` in another layout takes its look from that layout's own style.
+That `content` rule reaches only the text of the `dialogue` layout. A `content #kind=dialogue` in another layout takes its look from that layout's own style. A part has no style of its own: `define style.frame { … }` styles nothing when `frame` is an element of your `textbox`, and the editor warns and shows the rule to write in its place ([Styles](./StyleProps.md#styles)).
 
 The box stacks above `stage` and below `main` and `curtain`, so a `screen` animation such as a fade or flash covers it. The other layouts you open stack above them all.
 
@@ -327,15 +329,19 @@ layout phone {
   }
 }
 
-define style.frame {
-  position = "relative"
-  width = "70%"
-  min_height = "240px"
-  transition = "layout 0.2s cubic-bezier(0.3, 1.6, 0.55, 1)"
-  (@showing(exchange)) { width = "92%" }
+override style.textbox {
+  (>> frame) {
+    position = "relative"
+    width = "70%"
+    min_height = "240px"
+    transition = "layout 0.2s cubic-bezier(0.3, 1.6, 0.55, 1)"
+  }
+  (@showing(exchange)) { (>> frame) { width = "92%" } }
   (@showing(phone)) {
-    min_height = "min(510px, 62%)"
-    transition = "layout 0.42s cubic-bezier(0.3, 1.25, 0.42, 1)"
+    (>> frame) {
+      min_height = "min(510px, 62%)"
+      transition = "layout 0.42s cubic-bezier(0.3, 1.25, 0.42, 1)"
+    }
   }
 }
 
@@ -477,10 +483,12 @@ layout hud {
   }
 }
 
-define style.menu_button {
-  image = "ui_button"
-  (@hovered) { image = "ui_button:pose.raised" }
-  (@pressed) { image = "ui_button:pose.pressed" }
+define style.hud {
+  (>> menu_button) {
+    image = "ui_button"
+    (@hovered) { image = "ui_button:pose.raised" }
+    (@pressed) { image = "ui_button:pose.pressed" }
+  }
 }
 ```
 
@@ -588,6 +596,10 @@ override config.ui {
 Only styles with a dark variant change. Of the built-in layouts, only `textstream` has one, so the dialogue box and the other layouts look the same in both schemes. Give a style of your own a dark variant with `@theme(dark)`:
 
 ```sparkdown
+layout note {
+  text "Back by nine."
+}
+
 define style.note {
   text_color = "slate30"
   (@theme(dark)) {
@@ -631,7 +643,7 @@ The built-in `loading` and `ending` layouts are engine-managed: `load` opens and
 
 ### One name for one thing
 
-A layout, a component, an element and a class each have a name, and `override style.name`, `[[open name]]` and `@showing(name)` all go by it. So a name belongs to one of them, and the editor reports an error where a second one takes it:
+A layout, a component, an element and a class each have a name, and `override style.name`, a nested rule such as `(>> name)`, `[[open name]]` and `@showing(name)` all go by it. So a name belongs to one of them, and the editor reports an error where a second one takes it:
 
 - A layout and a component cannot have the same name, and neither can take the name of a built-in one of the other kind: `layout card` is an error, because `card` is a built-in component.
 - Neither can take the name of a built-in element, such as `box` or `button`, of an element the story fills in (`speakername`, `speakerparen`, `choice`, `portrait`, `backdrop`), or of a keyword of their bodies (`content`, `slot`, `fill`, `template`, `stream`, `cast`). Not even `replace component button` can: restyle `button` with `override style.button`, or build on it in a component of another name.
@@ -911,16 +923,15 @@ replace layout ending {
   }
 }
 
-define style.thanks {
-  position = "absolute"
-  inset = 0
-  align_items = "center"
-  justify_content = "center"
-  background_color = "rgb(0 0 0 / 60%)"
-}
-
 override style.ending {
   (>> endmark) { color = "sky60" }
+  (>> thanks) {
+    position = "absolute"
+    inset = 0
+    align_items = "center"
+    justify_content = "center"
+    background_color = "rgb(0 0 0 / 60%)"
+  }
 }
 ```
 

@@ -4,7 +4,7 @@ import { compileSource } from "./compileSnapshot";
 import { coded } from "../reportText";
 
 const diagnosticsOf = (kind: string, body: string): InkDiagnostic[] =>
-  compileSource(`define ${kind}.sway {\n${body}\n}\n`).flatMap(
+  compileSource(`define ${kind}.box {\n${body}\n}\n`).flatMap(
     ({ block }) => (block as { diagnostics?: InkDiagnostic[] } | null)?.diagnostics ?? [],
   );
 
@@ -155,7 +155,7 @@ describe("a define that writes one block twice (I-3963)", () => {
     const source = `define theme.base {
   colors { a = "1" }
 }
-define theme.sway as base {
+define theme.box as base {
   colors { b = "2" }
 }
 `;
@@ -187,8 +187,8 @@ define theme.sway as base {
   color = "red"
   color = "blue"`;
     expect(diagnosticsOf("style", body)).toEqual([]);
-    const style = compileSource(`define style.sway {\n${body}\n}\n`)
-      .map(({ block: compiled }) => (compiled as any)?.context?.style?.sway)
+    const style = compileSource(`define style.box {\n${body}\n}\n`)
+      .map(({ block: compiled }) => (compiled as any)?.context?.style?.box)
       .find(Boolean);
     expect(style).toMatchObject({ "@hovered": { left: "1", top: "2" }, color: "blue" });
   });

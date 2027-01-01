@@ -186,6 +186,7 @@ import {
   selectorPropDocumentation,
 } from "./selectorAttributeHelp";
 import { selectorCombinatorCompletions, typedCombinator } from "./selectorCombinatorHelp";
+import { styledNames } from "./styledNames";
 import { DATA_ATTRIBUTE_PROPS, KIND_PROP, toDataAttributeName } from "@impower/sparkdown/src/compiler/syntax";
 import { getTextDirectiveCompletions } from "./textDirectiveHelp";
 
@@ -3379,7 +3380,8 @@ const completionsAt = (
       const typed = atName ? read(leftStack[0]!.from, documentCursorOffset) : "";
       const ownName = atName ? getNodeText(leftStack[0]).trim() : "";
       const range = document.range(documentCursorOffset - typed.length, documentCursorOffset);
-      for (const name of definedNamesOfKind(program, trimmedKind)) {
+      const names = trimmedKind === "style" ? [...styledNames(program)].sort() : definedNamesOfKind(program, trimmedKind);
+      for (const name of names) {
         if (name === ownName || !name.startsWith(typed) || completions.has(name)) continue;
         completions.set(name, {
           label: name,

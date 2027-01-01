@@ -94,7 +94,7 @@ describe("builtin speaker, prompt, typewriter, cutscene and layout sub-style nam
 
   test("accepts renamed targets in @showing, as-inheritance, and animate directives while rejecting removed underscored spellings", () => {
     const valid = [
-      "define style.custom_chat as chat {",
+      "define style.span as chat {",
       '  text_color = "white"',
       "}",
       "define style.box {",
@@ -115,7 +115,7 @@ describe("builtin speaker, prompt, typewriter, cutscene and layout sub-style nam
     const legacyChatText = ["chat", "text"].join("_");
 
     const invalid = [
-      `define style.bad_chat as ${legacyChatText} {`,
+      `define style.span as ${legacyChatText} {`,
       '  text_color = "white"',
       "}",
       "define style.box {",

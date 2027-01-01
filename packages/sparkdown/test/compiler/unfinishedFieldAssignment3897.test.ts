@@ -40,19 +40,19 @@ const GAPS = ["\n  ", " \n  ", "\n\n  ", " -- note\n  ", "\n  -- note\n  ", "\n"
 describe("an unfinished `key =` before another field (I-3897)", () => {
   test("above a parenthesised block in an animation's keyframes", () => {
     const { context, errors } = compile(
-      `define animation.zz {\n  keyframes {\n    easing =\n    (from) { opacity = "0" }\n    (to) { opacity = "1" }\n  }\n}\n`,
+      `define animation.box {\n  keyframes {\n    easing =\n    (from) { opacity = "0" }\n    (to) { opacity = "1" }\n  }\n}\n`,
     );
     expect(errors).toEqual([missing(2, 11, "(")]);
-    expect(context.animation.zz.keyframes).toEqual([
+    expect(context.animation.box.keyframes).toEqual([
       { opacity: 0, offset: 0 },
       { opacity: 1, offset: 1 },
     ]);
   });
 
   test("above a parenthesised block nested in a style", () => {
-    const { context, errors } = compile(`define style.zz {\n  text {\n    color =\n    (> text) { opacity = 1 }\n  }\n}\n`);
+    const { context, errors } = compile(`define style.box {\n  text {\n    color =\n    (> text) { opacity = 1 }\n  }\n}\n`);
     expect(errors).toEqual([missing(2, 10, "(")]);
-    expect(context.style.zz.text).toEqual({ "> text": { opacity: "1" } });
+    expect(context.style.box.text).toEqual({ "> text": { opacity: "1" } });
   });
 
   test.each(CONFIG_KINDS)("in a %s, above each form of block", (kind) => {
@@ -61,54 +61,54 @@ describe("an unfinished `key =` before another field (I-3897)", () => {
       ["part { a = 1 }", "part", "part"],
       [`["part"] { a = 1 }`, "part", "["],
     ] as const) {
-      const { context, errors } = compile(`define ${kind}.zz {\n  color =\n  ${block}\n}\n`);
+      const { context, errors } = compile(`define ${kind}.box {\n  color =\n  ${block}\n}\n`);
       expect(errors, block).toContain(missing(1, 8, got));
-      expect(Object.keys(context[kind].zz[key]), block).toEqual(["a"]);
+      expect(Object.keys(context[kind].box[key]), block).toEqual(["a"]);
     }
   });
 
-  test.each(["style.zz", "item.zz"])("in %s, a field on the next line is kept", (name) => {
-    const declared = name === "item.zz" ? "define item { color = 1 }\n" : "";
+  test.each(["style.box", "item.box"])("in %s, a field on the next line is kept", (name) => {
+    const declared = name === "item.box" ? "define item { color = 1 }\n" : "";
     const line = declared ? 2 : 1;
     const [kind] = name.split(".");
     const seven = kind === "style" ? "7" : 7;
     for (const [field, value] of [["other = 7", seven], [`["other"] = 7`, seven], ["(other) = 7", seven], ["other { a = 7 }", { a: seven }], ["(other) { a = 7 }", { a: seven }]] as const) {
       const { context, errors } = compile(`${declared}define ${name} {\n  color =\n  ${field}\n}\n`);
       expect(errors, field).toEqual([missing(line, 8, field.startsWith("other") ? "other" : field[0]!)]);
-      expect(context[kind!].zz.other, field).toEqual(value);
+      expect(context[kind!].box.other, field).toEqual(value);
     }
   });
 
   test.each(KEYS)("each form of key reports it: %s", (key, equalsAt) => {
-    const { context, errors } = compile(`define style.zz {\n  ${key} =\n  (> text) { opacity = 1 }\n}\n`);
+    const { context, errors } = compile(`define style.box {\n  ${key} =\n  (> text) { opacity = 1 }\n}\n`);
     expect(errors).toEqual([missing(1, equalsAt, "(")]);
-    expect(context.style.zz["> text"]).toEqual({ opacity: "1" });
+    expect(context.style.box["> text"]).toEqual({ opacity: "1" });
   });
 
   test("two unfinished assignments in a row are both reported", () => {
-    const { context, errors } = compile(`define style.zz {\n  color =\n  width =\n  height = 1\n}\n`);
+    const { context, errors } = compile(`define style.box {\n  color =\n  width =\n  height = 1\n}\n`);
     expect(errors).toEqual([missing(1, 8, "width"), missing(2, 8, "height")]);
-    expect(context.style.zz.height).toBe("1");
+    expect(context.style.box.height).toBe("1");
   });
 
-  test.each(["style.zz", "item"])("in %s, above `...` or a separator", (name) => {
+  test.each(["style.box", "item"])("in %s, above `...` or a separator", (name) => {
     for (const [next, got] of [["...", "."], [", other = 1", ","], ["; other = 1", ";"]] as const) {
       const { errors } = compile(`define ${name} {\n  color =\n  ${next}\n}\n`);
       expect(errors, next).toEqual([missing(1, 8, got)]);
     }
   });
 
-  test.each([["style.zz", "a.b = 1"], ["style.zz", "a[1] = 1"], ["item", "a.b = 1"]])("in %s, above `%s`, whose name is not its value", (name, next) => {
+  test.each([["style.box", "a.b = 1"], ["style.box", "a[1] = 1"], ["item", "a.b = 1"]])("in %s, above `%s`, whose name is not its value", (name, next) => {
     const { context, errors } = compile(`define ${name} {\n  color =\n  ${next}\n  after = 2\n}\n`);
     expect(errors).toEqual([missing(1, 8, "a")]);
-    const fields = name === "item" ? context.item.$default : context.style.zz;
+    const fields = name === "item" ? context.item.$default : context.style.box;
     expect(fields.color).toBeUndefined();
     expect(String(fields.after)).toBe("2");
   });
 
   test("the `...` under it still opens the type", () => {
     const warnings = (mark: string) => {
-      const { program } = compileScript(`define item {\n  size = 1\n  color =\n  ${mark}\n}\ndefine item.zz {\n  extra = 1\n}\n${STORY}`);
+      const { program } = compileScript(`define item {\n  size = 1\n  color =\n  ${mark}\n}\ndefine item.box {\n  extra = 1\n}\n${STORY}`);
       return Object.values(program.diagnostics ?? {}).flat().filter((d) => d.severity === 2);
     };
     expect(warnings("")).toHaveLength(1);
@@ -116,9 +116,9 @@ describe("an unfinished `key =` before another field (I-3897)", () => {
   });
 
   test("a field after another's value and comment is kept and reported as unseparated", () => {
-    const { context, errors } = compile(`define style.zz {\n  color = 1 --[[ x ]] width = 2\n}\n`);
+    const { context, errors } = compile(`define style.box {\n  color = 1 --[[ x ]] width = 2\n}\n`);
     expect(errors).toEqual([`1:22 ${coded("unseparated-fields")}`]);
-    expect(context.style.zz).toMatchObject({ color: "1", width: "2" });
+    expect(context.style.box).toMatchObject({ color: "1", width: "2" });
   });
 });
 
@@ -182,27 +182,27 @@ describe("a value on the line after its `=` is still the field's value (I-3897)"
     ["layer.self", { $type: "layer", $name: "self" }],
   ])("%s", (value, expected) => {
     for (const gap of GAPS) {
-      const { context, errors } = compile(`define animation.zz {\n  color =${gap}${value}\n  after = 2\n}\n`);
+      const { context, errors } = compile(`define animation.box {\n  color =${gap}${value}\n  after = 2\n}\n`);
       expect(errors, gap).toEqual([]);
-      expect(context.animation.zz.color, gap).toEqual(expected);
-      expect(context.animation.zz.after, gap).toBe(2);
+      expect(context.animation.box.color, gap).toEqual(expected);
+      expect(context.animation.box.after, gap).toBe(2);
     }
   });
 
   test("a name", () => {
-    const { context, errors } = compile(`define item { color = 1 }\ndefine item.zz {\n  color =\n  layer\n  after = 2\n}\n`);
+    const { context, errors } = compile(`define item { color = 1 }\ndefine item.box {\n  color =\n  layer\n  after = 2\n}\n`);
     expect(errors).toEqual([]);
-    expect(context.item.zz.after).toBe(2);
+    expect(context.item.box.after).toBe(2);
   });
 });
 
 const TREES = [
-  `define style.zz {\n  color =\n  (> text) { opacity = 1 }\n  after = 2\n}\n`,
-  `define style.zz {\n  color =\n  ["> text"] { opacity = 1 }\n  after = 2\n}\n`,
-  `define item.zz {\n  color = -- note\n\n  other = 1\n  after = 2\n}\n`,
-  `define item.zz {\n  t {\n    ["color"] =\n    text { a = 1 }\n  }\n}\n`,
-  `define item.zz {\n  color --[[ c ]] = --[[ d ]]\n  other: 1\n  after += 2\n}\n`,
-  `define theme.zz {\n  (color) =\n  "red"\n  after = 2\n}\n`,
+  `define style.box {\n  color =\n  (> text) { opacity = 1 }\n  after = 2\n}\n`,
+  `define style.box {\n  color =\n  ["> text"] { opacity = 1 }\n  after = 2\n}\n`,
+  `define item.box {\n  color = -- note\n\n  other = 1\n  after = 2\n}\n`,
+  `define item.box {\n  t {\n    ["color"] =\n    text { a = 1 }\n  }\n}\n`,
+  `define item.box {\n  color --[[ c ]] = --[[ d ]]\n  other: 1\n  after += 2\n}\n`,
+  `define theme.box {\n  (color) =\n  "red"\n  after = 2\n}\n`,
 ];
 
 describe("the tree where a field's value is missing (I-3897)", () => {
@@ -222,13 +222,13 @@ describe("the tree where a field's value is missing (I-3897)", () => {
   });
 
   test("a line with a compound operator is not the value of the unfinished field above it", () => {
-    const top = compile(`define style.zz {\n  color =\n  other += 1\n  after = 2\n}\n`);
+    const top = compile(`define style.box {\n  color =\n  other += 1\n  after = 2\n}\n`);
     const compound = coded("compound-field-assignment", { key: "other" });
     expect(top.errors).toEqual([missing(1, 8, "other"), `2:8 ${compound}`]);
-    expect(top.context.style.zz.color).toBeUndefined();
-    expect(top.context.style.zz.after).toBe("2");
-    const nested = compile(`define style.zz {\n  text {\n    color =\n    other += 1\n    after = 2\n  }\n}\n`);
+    expect(top.context.style.box.color).toBeUndefined();
+    expect(top.context.style.box.after).toBe("2");
+    const nested = compile(`define style.box {\n  text {\n    color =\n    other += 1\n    after = 2\n  }\n}\n`);
     expect(nested.errors).toEqual([missing(2, 10, "other"), `3:10 ${compound}`]);
-    expect(nested.context.style.zz.text).toEqual({ after: "2" });
+    expect(nested.context.style.box.text).toEqual({ after: "2" });
   });
 });

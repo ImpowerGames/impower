@@ -140,7 +140,7 @@ ${padding}
   });
 
   test("style values, which compile to text and accept CSS values the schema does not list, report nothing", async () => {
-    const program = await compile(`define style.panel {
+    const program = await compile(`define style.box {
   opacity = 0.5
   text_align = "justify"
   isolation = "isolate"

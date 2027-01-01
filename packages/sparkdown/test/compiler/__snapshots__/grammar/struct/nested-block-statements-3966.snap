@@ -874,7 +874,7 @@ sparkdown [0..503]
  │   │   │       │       │   │   └─ LuauDefineKindName [384..389]: "style"
  │   │   │       │       │   └─ LuauDefineKindPrefix_c2 [389..390]
  │   │   │       │       │       └─ LuauAccessorOperator [389..390]: "."
- │   │   │       │       └─ LuauDefineName [390..394]: "mine"
+ │   │   │       │       └─ LuauDefineName [390..394]: "span"
  │   │   │       ├─ LuauDefineNameAndInheritance_content [394..395]
  │   │   │       │   └─ ExtraWhitespace [394..395]: " "
  │   │   │       └─ LuauDefineNameAndInheritance_end 395

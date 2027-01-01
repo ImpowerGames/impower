@@ -4,6 +4,7 @@ import type {
   ContextSources,
   IncrementalContextBuilder,
 } from "../context/IncrementalContextBuilder";
+import { shownOrigins } from "../context/shownStyles";
 import { stampOrigin } from "../diagnostics/compilerDiagnostics";
 import type { PassWorkCounter } from "../diagnostics/passWork";
 import { profile } from "../diagnostics/profile";
@@ -389,6 +390,7 @@ export class ProgramMaterializer<
       this.buildProgramContext(
         resolved,
         amendments,
+        plan.styleVariables,
         definitions,
         program,
         commit,
@@ -518,12 +520,13 @@ export class ProgramMaterializer<
   protected buildProgramContext(
     contributions: readonly ResolvedContribution[],
     amendments: readonly DefinitionAmendment[],
+    styleVariables: ReadonlyMap<string, VariableFields>,
     definitions: Record<string, any> | undefined,
     program: SparkProgram,
     commit: boolean,
   ): ContextBuild {
     const context = this._getContext();
-    context.begin(amendments);
+    context.begin(amendments, styleVariables);
     for (const { values, unread } of contributions) {
       context.contribute(values, unread);
     }
@@ -539,7 +542,7 @@ export class ProgramMaterializer<
     );
     program.context = built.context;
     program.contextRevision = built.revision;
-    if (built.styleOrigins) program.styleOrigins = built.styleOrigins;
+    if (built.styleOrigins) program.styleOrigins = shownOrigins(built.styleOrigins, program);
     profile("start", this._profilerId, "contextDiagnosticsReplay", program.uri);
     for (const [diagnosticUri, diagnostics] of Object.entries(
       built.diagnostics,

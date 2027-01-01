@@ -24,7 +24,7 @@ const MAIN_TEXT = [
   "title: Workspace Unit Test",
   "---",
   "",
-  "define style.hud {",
+  "define style.box {",
   '  color = "#ffffff"',
   "}",
   "",
@@ -78,6 +78,99 @@ describe("CompilerWorkspace", () => {
     workspace.removeFile({ file: { uri: CHAPTER } } as never);
     expect(workspace.filesEpoch).toBe(epochBefore + 1);
     expect(workspace.projectScriptsOf(MAIN)).toEqual([]);
+  });
+});
+
+describe("the loops of a script's structure", () => {
+  it.each([
+    ["conditional", "  while x do", "  end"],
+    ["conditional", "  for i = 1, 2 do", "  end"],
+    ["forIn", "  for _, v in {1, 2} do", "  end"],
+    ["repeat", "  repeat", "  until x"],
+  ])("reads a %s loop from `%s`", (kind, header, close) => {
+    const workspace = new CompilerWorkspace(PRELUDE_PROVIDER, new PassWorkCounter());
+    const text = ["store x = true", "scene start", header, "    & x = true", close, "end", ""].join("\n");
+    workspace.configure({
+      files: [{ uri: MAIN, type: "script", name: "main", ext: "sd", text, version: 1, languageId: "sparkdown" }],
+    } as never);
+    expect(workspace.structureOf(MAIN).loops).toEqual([{ header: 2, end: 4, kind }]);
+  });
+
+  it.each([
+    ["conditional", "  & while x do x = false end"],
+    ["conditional", "  & for i = 1, 2 do x = false end"],
+    ["forIn", "  & for _, v in {1, 2} do x = false end"],
+  ])("reads a %s loop from the code line `%s`", (kind, line) => {
+    const workspace = new CompilerWorkspace(PRELUDE_PROVIDER, new PassWorkCounter());
+    const text = ["store x = true", "scene start", line, "end", ""].join("\n");
+    workspace.configure({
+      files: [{ uri: MAIN, type: "script", name: "main", ext: "sd", text, version: 1, languageId: "sparkdown" }],
+    } as never);
+    expect(workspace.structureOf(MAIN).loops).toEqual([{ header: 2, end: 2, kind }]);
+  });
+
+  it.each([
+    ["conditional", "  while no do", "  end"],
+    ["conditional", "  for i = 1, 2 do", "  end"],
+    ["repeat", "  repeat", "  until no"],
+  ])("keeps a %s loop's kind when a layout below it loops over items", (kind, header, close) => {
+    const workspace = new CompilerWorkspace(PRELUDE_PROVIDER, new PassWorkCounter());
+    const text = [
+      "store no = false",
+      "store bag = {1, 2}",
+      "scene start",
+      header,
+      "    Hi.",
+      close,
+      "end",
+      "",
+      "layout panel {",
+      "  for item in bag do",
+      '    text "{item}"',
+      "  end",
+      "}",
+      "",
+    ].join("\n");
+    workspace.configure({
+      files: [{ uri: MAIN, type: "script", name: "main", ext: "sd", text, version: 1, languageId: "sparkdown" }],
+    } as never);
+    expect(workspace.structureOf(MAIN).loops).toEqual([{ header: 3, end: 5, kind }]);
+  });
+
+  it("reads each loop's kind from its own header, past a loop held by a function in it", () => {
+    const workspace = new CompilerWorkspace(PRELUDE_PROVIDER, new PassWorkCounter());
+    const text = [
+      "scene start",
+      "  while (function()",
+      "    for _, v in {1, 2} do",
+      "      return false",
+      "    end",
+      "    return false",
+      "  end)() do",
+      "    Hi.",
+      "  end",
+      "end",
+      "",
+    ].join("\n");
+    workspace.configure({
+      files: [{ uri: MAIN, type: "script", name: "main", ext: "sd", text, version: 1, languageId: "sparkdown" }],
+    } as never);
+    expect(workspace.structureOf(MAIN).loops.map(({ header, kind }) => [header, kind])).toEqual([
+      [1, "conditional"],
+      [2, "forIn"],
+    ]);
+  });
+
+  it("keeps the kind of each nested loop", () => {
+    const workspace = new CompilerWorkspace(PRELUDE_PROVIDER, new PassWorkCounter());
+    const text = ["scene start", "  for _, v in {1, 2} do", "    for i = 1, 2 do", "      Hi.", "    end", "  end", "end", ""].join("\n");
+    workspace.configure({
+      files: [{ uri: MAIN, type: "script", name: "main", ext: "sd", text, version: 1, languageId: "sparkdown" }],
+    } as never);
+    expect(workspace.structureOf(MAIN).loops.map(({ header, kind }) => [header, kind])).toEqual([
+      [1, "forIn"],
+      [2, "conditional"],
+    ]);
   });
 });
 
@@ -203,8 +296,8 @@ describe("ProgramMaterializer and unidirectional SparkdownCompiler pipeline (#37
       variableLiterals: assembly.variableLiterals,
       styleVariables: assembly.styleVariables,
     });
-    expect(program.context?.["style"]?.["hud"]).toBeDefined();
-    expect(program.styles?.["hud"]).toBeDefined();
+    expect(program.context?.["style"]?.["box"]).toBeDefined();
+    expect(program.styles?.["box"]).toBeDefined();
     expect(program.sceneLocations?.["opening"]).toBeDefined();
     expect(program.sceneAssets?.["opening"]).toBeDefined();
     expect(program.playRefusal).toBeDefined();
