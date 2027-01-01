@@ -79,6 +79,7 @@ export class LuauParserState {
   statementErrorBegin: Position | undefined;
   readonly abandonedClosers: { text: string }[] = [];
   private readonly recoveryStops: string[] = [];
+  private lastWritten: Location | undefined;
   endMismatchSuspect: Token | undefined;
   readonly statementSpans: StatementSpan[][] = [];
   readonly errorsAtUnread = new Set<number>();
@@ -289,7 +290,8 @@ export class LuauParserState {
       this.errorLine = location.end.line;
     }
     const last = this.errors[this.errors.length - 1];
-    if (last && last.location.equals(location)) return;
+    if (last && (last.location.equals(location) || this.lastWritten?.equals(written))) return;
+    this.lastWritten = written;
     const error: LuauSyntaxError = typeof worded === "string" ? { location, message: worded } : { location, message: worded.message.value, report: worded };
     this.annotateReportedError(error, location, errorPos, aboutRead, malformed);
     if (this.tokens[errorPos]?.unread) this.errorsAtUnread.add(this.errors.length);

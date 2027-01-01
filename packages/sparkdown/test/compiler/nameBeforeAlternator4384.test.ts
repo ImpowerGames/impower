@@ -94,6 +94,14 @@ describe("a value right after another value is an error where it stands, an alte
     }
   });
 
+  test("an alternator as an assignment's target gives one error at it", () => {
+    for (const written of ["cycle | 1 | 2 end", "match s | 0 => 1 | 1 => 2 end"]) {
+      const lines = inFunction(`s, ${written} = 1, 2`);
+      const word = written.split(" ")[0]!;
+      expect(errorsIn(lines)).toEqual([[placeIn(lines, written, word), `Expected identifier when parsing expression, got '${word}'`]]);
+    }
+  });
+
   test("a missing `)` in an `if` header does not report the `then` at the same word", () => {
     const [name, alternator] = ["beta", "cycle | 1 | 2 end"].map((written) => errorsIn(inFunction(`if (alpha ${written}) then s = 1 end`)));
     expect(alternator!.map(([, message]) => message)).toEqual(name!.map(([, message]) => message.replace("beta", "cycle")));
@@ -113,6 +121,7 @@ test.each([
   ["in a string's braces", inFunction("s = \"a {cycle | 1 | 2 end} b\"")],
   ["word as a type", inFunction("local q: cycle | number = 1").concat("type cycle = string")],
   ["word as a name", inFunction("local cycle = 1", "s = cycle")],
+  ["after a marked divert", inScene("if s > 0 then", "  & -> other", "end", "A {cycle | 1 | 2 end} b.").concat("scene other", "  Shown.", "end")],
   ["as a statement after a value", inFunction("s = s cycle | alpha(1) | alpha(2) end")],
 ])("an alternator %s is no error", (_, lines) => {
   expect(errorsIn(lines)).toEqual([]);
