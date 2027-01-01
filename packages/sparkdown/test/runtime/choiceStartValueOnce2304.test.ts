@@ -1,4 +1,5 @@
 import { describe, expect, test } from "vitest";
+import type { StoryPart } from "../../src/display/storyParts";
 import { makeRuntimeStoryFromSource, shownParts, type RecordingContext } from "./runtimeRecordingHarness";
 
 const PRELUDE = `store n = 0
@@ -65,7 +66,7 @@ describe("a choice's start text is worked out once, for the menu (I-2304)", () =
     const story = offering("+ Go *{bump()}* .. cycle |/a/|b .. {'*x*'}", context);
     const offered = story.currentChoices[0]!;
     expect(offered.text).toBe("Go 1 a *x*");
-    const shown = shownParts(offered.parts);
+    const shown = shownParts(offered.parts as StoryPart[]);
     story.ChooseChoiceIndex(0);
     expect(story.Continue()).toBe("Go 1 a *x*\n");
     expect(shownParts(story.currentParts)).toBe(`${shown}\n`);
