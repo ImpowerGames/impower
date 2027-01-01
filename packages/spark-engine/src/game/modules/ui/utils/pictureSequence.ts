@@ -3,10 +3,30 @@ import type { PictureFraming } from "../classes/messages/WriteImageMessage";
 import type { ImageState } from "../types/ImageState";
 import { startsLast, travelStart } from "./pictureTravels";
 
+const lastControls = (events: readonly ImageState[] | undefined) => ({
+  picture: events?.findLast((e) => e.assets?.length)?.control,
+  layer: events?.findLast((e) => !e.assets?.length && e.control !== "animate")?.control,
+});
+
 export const pictureShown = (events: readonly ImageState[] | undefined): boolean => {
-  const picture = events?.findLast((e) => e.assets?.length);
-  const layer = events?.findLast((e) => !e.assets?.length && e.control !== "animate");
-  return picture?.control === "show" && layer?.control !== "hide";
+  const { picture, layer } = lastControls(events);
+  return picture === "show" && layer !== "hide";
+};
+
+export const hiddenIn = <T>(
+  image: Readonly<Record<string, readonly ImageState[]>> | undefined,
+  reached: (target: string) => readonly T[],
+): Set<T> => {
+  const hidden = new Set<T>();
+  for (const [target, events] of Object.entries(image ?? {})) {
+    const { picture, layer } = lastControls(events);
+    if (picture === "hide" || layer === "hide") {
+      reached(target).forEach((holder) => hidden.add(holder));
+    } else if (picture || layer) {
+      reached(target).forEach((holder) => hidden.delete(holder));
+    }
+  }
+  return hidden;
 };
 
 export const onlyAnimates = (sequence: readonly ImageInstruction[] | null): boolean =>

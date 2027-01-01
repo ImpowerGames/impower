@@ -154,6 +154,7 @@ function channelOf(places: Record<string, string[]>) {
       pictureEmptied: (el, emptied) => (emptied ? emptied.includes(el.id) : now.emptied.has(el.id)),
       withoutEmptiedLive: (target) => reach(target).filter((el) => !now.emptied.has(el.id)),
       holdsRoom: (el) => now.room.has(el.id),
+      holdsOwnPicture: () => false,
       keptHidden: () => false,
       noteHidden: (el, hidden) => log.push(`${hidden ? "hidden" : "seen"} ${el.id}`),
       noteTaken: () => {},
