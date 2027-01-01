@@ -30,6 +30,7 @@ function screenLayoutsOf() {
       catalog: records.catalog,
       layouts: records.layouts,
       showings: records.showings,
+      replayed: { follow: note("follow replayed branches") },
       mounts: {
         mount: (path) => {
           did.push(["mount", path.join("/")]);
@@ -133,6 +134,11 @@ describe("ScreenLayouts", () => {
     expect(taken().map(([what]) => what)).toEqual(["refresh mounts", "hold rooms", "flush"]);
     now.system = { simulating: true };
     screen.refresh();
+    expect(taken()).toEqual([]);
+    now.replaying = true;
+    screen.refresh();
+    expect(taken()).toEqual([["follow replayed branches"]]);
+    now.replaying = false;
     now.system = {};
     now.reactive = false;
     screen.refresh();
