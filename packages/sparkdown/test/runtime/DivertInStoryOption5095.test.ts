@@ -102,4 +102,42 @@ describe("the lines after an option's divert inside a line", () => {
       ],
     ]);
   });
+
+  test.for([
+    ["nothing after the set", "BUNNY: Line .. cycle | a -> tunnel -> | b ..", ["Line a In tunnel.", "Still in tunnel.", "After."]],
+    ["nothing after the set and a quiet tunnel", "BUNNY: Line .. cycle | a -> silent -> | b ..", ["Line a", "After."]],
+    ["a break after the set", "Line .. cycle | a -> tunnel -> | b .. > Two", ["Line a In tunnel.", "Still in tunnel.", "Two", "After."]],
+    ["two sets", "Line .. cycle | a -> tunnel -> | b .. mid .. cycle | c -> tunnel -> | d .. rest", ["Line a In tunnel.", "Still in tunnel.", "mid c In tunnel.", "Still in tunnel.", "rest", "After."]],
+  ] as const)("a tunnel returns to a line with %s", ([, line, expected], context) => {
+    expect(texts(context, line)).toEqual(expected);
+  });
+
+  test("a line that joins the next one goes on joining it after a tunnel", (context) => {
+    expect(texts(context, "Line .. cycle | a -> tunnel -> | b .. rest ..", ".. joined")).toEqual(["Line a In tunnel.", "Still in tunnel.", "rest joined", "After."]);
+  });
+
+  test("a joined line keeps its speaker after a tunnel", (context) => {
+    const beats = play(context, ["BUNNY: First ..", ".. second .. cycle | a -> tunnel -> | b .. rest"]);
+    expect(beats.map(({ text }) => text.trimEnd())).toEqual(["First second a In tunnel.", "Still in tunnel.", "rest", "After."]);
+    expect(beats[2]!.tables).toEqual([
+      [
+        ["target", "dialogue"],
+        ["cue", [["name", [{ kind: "text", text: "BUNNY" }]]]],
+        ["text", [{ kind: "text", text: " rest" }]],
+        ["group", "__group$start$0"],
+        ["inherit", true],
+      ],
+    ]);
+  });
+
+  test.for([
+    ["shows nothing", "silent", [["line"], []]],
+    ["shows lines", "tunnel", [["line"], [], [], []]],
+  ] as const)("a line's tag is given once when its tunnel %s", ([, scene, expected], context) => {
+    expect(play(context, [`BUNNY: Line .. cycle | a -> ${scene} -> | b .. rest # line`]).map(({ tags }) => tags)).toEqual(expected);
+  });
+
+  test("a line in a loop is whole again on its next pass", (context) => {
+    expect(texts(context, "for i = 1, 2 do", "Line .. cycle | a -> tunnel -> | b .. rest # line", "end")).toEqual(["Line a In tunnel.", "Still in tunnel.", "rest", "Line b rest", "After."]);
+  });
 });

@@ -192,6 +192,10 @@ class DisplayCallReader {
 
   private makeTable(pairs: number): boolean {
     if (this.stack.length < pairs * 2) {
+      if (this.result !== undefined) {
+        this.stack.splice(0, this.stack.length, { shows: false });
+        return true;
+      }
       this.unknown = true;
       return false;
     }

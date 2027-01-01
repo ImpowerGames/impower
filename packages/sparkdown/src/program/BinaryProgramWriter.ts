@@ -6,12 +6,12 @@ import {
   functionShapeOf,
   inlineExitOf,
   inlinedBodies,
-  loopExitOf,
   loopExitUnwind,
   loopOf,
   type LoopShape,
 } from "../compiler/lower/memo/statementShape";
 import type { DebugMetadata } from "../compiler/diagnostics/DebugMetadata";
+import { emitLeavingLine, LeavableTable, leavesLine } from "../compiler/lower/display/leavableTable";
 import { Choice } from "../inkjs/compiler/Parser/ParsedHierarchy/Choice";
 import { Conditional } from "../inkjs/compiler/Parser/ParsedHierarchy/Conditional/Conditional";
 import type { ConditionalSingleBranch } from "../inkjs/compiler/Parser/ParsedHierarchy/Conditional/ConditionalSingleBranch";
@@ -22,7 +22,6 @@ import type { FlowBase } from "../inkjs/compiler/Parser/ParsedHierarchy/Flow/Flo
 import { FunctionCall } from "../inkjs/compiler/Parser/ParsedHierarchy/FunctionCall";
 import { Gather } from "../inkjs/compiler/Parser/ParsedHierarchy/Gather/Gather";
 import type { ParsedObject } from "../inkjs/compiler/Parser/ParsedHierarchy/Object";
-import { TunnelOnwards } from "../inkjs/compiler/Parser/ParsedHierarchy/TunnelOnwards";
 import { Sequence } from "../inkjs/compiler/Parser/ParsedHierarchy/Sequence/Sequence";
 import { MultiVariableAssignment } from "../inkjs/compiler/Parser/ParsedHierarchy/Variable/MultiVariableAssignment";
 import type { VariableAssignment } from "../inkjs/compiler/Parser/ParsedHierarchy/Variable/VariableAssignment";
@@ -31,7 +30,6 @@ import type { CompiledDirective, CompiledTag } from "../display/storyParts";
 import { displayTableFlag } from "./displayCallFlags";
 import { hash64 } from "./hash64";
 import { heldObjectsOf } from "./programFlows";
-import { openLineOf, resumeLineText, showOpenLine } from "./openLine";
 import { closureLayoutWords } from "./writtenOffsets";
 import { lineRowOf, placeOf, type LineRowPlace } from "./lineRow";
 import type {
@@ -460,6 +458,17 @@ export class BinaryProgramWriter implements ProgramEmitter {
     this.alignScopes(before);
   }
 
+  get openScopes(): number {
+    return this._scopes;
+  }
+
+  jumpOutOfScopes(label: ProgramLabel, scopes: number): void {
+    const before = this._scopes;
+    this.alignScopes(scopes);
+    this.jumpBack(Op.Jump, label);
+    this.alignScopes(before);
+  }
+
   protected here(): ProgramLabel {
     return { offset: this._code.length };
   }
@@ -755,17 +764,15 @@ export class BinaryProgramWriter implements ProgramEmitter {
         afterClick = false;
         continue;
       }
-      const line = leavesLine(obj) ? openLineOf(obj) : null;
-      if (line) {
-        showOpenLine(line, this);
-        this.emitObject(obj);
-        while (i + 1 < objects.length && leavesLine(objects[i + 1]!)) {
-          i += 1;
-          this.emitObject(objects[i]!);
+      if (leavesLine(obj)) {
+        let end = i + 1;
+        while (end < objects.length && leavesLine(objects[end]!)) end += 1;
+        const run = objects.slice(i, end);
+        if (emitLeavingLine(this, run, () => run.forEach((divert) => this.emitObject(divert)))) {
+          i = end - 1;
+          afterClick = false;
+          continue;
         }
-        resumeLineText(line, this);
-        afterClick = false;
-        continue;
       }
       if (!(obj instanceof FunctionCall && obj.name === "display")) {
         const at = this._code.length;
@@ -781,6 +788,7 @@ export class BinaryProgramWriter implements ProgramEmitter {
             ? LINE_START_CONTINUES
             : undefined,
       );
+      if (obj.args[0] instanceof LeavableTable) obj.args[0].emitAfterCall(this);
       afterClick =
         displayTableFlag(obj.args, "pause") || displayTableFlag(obj.args, "onward");
     }
@@ -1520,9 +1528,6 @@ const isEndScope = (obj: ParsedObject): boolean =>
   obj instanceof Wrap && obj.marker.kind === "endScope";
 
 const isDivert = (obj: ParsedObject): boolean => obj instanceof Divert;
-
-const leavesLine = (obj: ParsedObject): boolean =>
-  obj instanceof TunnelOnwards || (obj instanceof Divert && !loopExitOf.has(obj));
 
 const isConditionalOf = (
   obj: ParsedObject | undefined,
