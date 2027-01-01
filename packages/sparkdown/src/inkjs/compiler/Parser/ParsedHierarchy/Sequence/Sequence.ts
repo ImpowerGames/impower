@@ -48,12 +48,6 @@ export class Sequence extends ParsedObject {
     return "Sequence";
   }
 
-  // One run of code in the statement's chunk (docs/engine/binary-program.md,
-  // section 3): the `Visit` of the alternator's own symbol, which counts it
-  // at its start as its container counts, its `VisitIndex`, the clamp
-  // (`MIN` for a chain and a queue, `%` for a cycle), the shuffle when it
-  // shuffles, and per arm a test of the index and the arm's content inline,
-  // as the runtime objects run them.
   public override EmitProgram(emitter: ProgramEmitter): void {
     const symbol = emitter.alternatorSymbol(this);
     const once = (this.sequenceType & SequenceType.Once) > 0;
@@ -70,7 +64,7 @@ export class Sequence extends ParsedObject {
     if (stopping || once) {
       emitter.emit(Op.Int, branches - 1);
       native("MIN");
-    } else if (cycle) {
+    } else if (cycle && !shuffle) {
       emitter.emit(Op.Int, elements);
       native("%");
     }
