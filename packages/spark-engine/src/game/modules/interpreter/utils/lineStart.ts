@@ -1,6 +1,6 @@
 import type { ImageInstruction, IInstruction, LayoutInstruction, TextInstruction, WithInstruction } from "../../../core/types/Instruction";
 import type { Instructions } from "../../../core/types/Instructions";
-import { ownEntry, ownList } from "../../../core/utils/ownEntry";
+import { ownEntry, ownList, setOwnEntry } from "../../../core/utils/ownEntry";
 
 type Placed = Pick<IInstruction, "after" | "afterIsBeatOffset">;
 
@@ -14,13 +14,15 @@ const laterWithEntries = <T extends Placed & { with?: WithInstruction[] }>(event
   ...(event.with ? { with: event.with.map((entry) => later(entry, seconds)) } : {}),
 });
 
-const mapList = <T>(list: T[], map: (event: T) => T): void => {
-  list.splice(0, list.length, ...list.map(map));
+const mapLists = <T>(lists: Record<string, T[]> | undefined, map: (event: T) => T): void => {
+  for (const [target, list] of Object.entries(lists ?? {})) {
+    setOwnEntry(lists!, target, list.map(map));
+  }
 };
 
-const mapLists = <T>(lists: Record<string, T[]> | undefined, map: (event: T) => T): void => {
-  for (const list of Object.values(lists ?? {})) {
-    mapList(list, map);
+const mapLayout = (instructions: Instructions, map: (event: LayoutInstruction) => LayoutInstruction): void => {
+  if (instructions.layout) {
+    instructions.layout = instructions.layout.map(map);
   }
 };
 
@@ -42,16 +44,15 @@ export const holdOpenings = ({ text }: Instructions): void => {
   }
 };
 
-const holdTexts = (lists: Record<string, TextInstruction[]> | undefined, holds: (event: TextInstruction) => boolean): void =>
-  mapLists(lists, (event) => (holds(event) ? { ...event, afterWait: true as const } : event));
+const afterWait = (event: TextInstruction): TextInstruction => ({ ...event, afterWait: true });
 
 export const holdTextsAfter = (
   { text }: Instructions,
   targets: ReadonlySet<string>,
   shown: WeakSet<TextInstruction>,
 ): void => {
-  for (const target of targets) {
-    holdTexts({ [target]: ownList(text ?? {}, target) }, (event) => !shown.has(event));
+  for (const target of text ? targets : []) {
+    setOwnEntry(text!, target, ownList(text!, target).map((event) => (shown.has(event) ? event : afterWait(event))));
   }
 };
 
@@ -59,9 +60,9 @@ const startsSomething = ({ text, writes, image, audio }: Instructions): boolean 
   Boolean(image || audio) ||
   [...Object.values(text ?? {}), ...Object.values(writes ?? {})].some((events) => events.some((event) => event.text.trim().length > 0));
 
-const releaseWords = ({ text, layout }: Instructions): void => {
-  mapLists(text, ({ afterWait: _afterWait, ...event }) => event);
-  mapList(layout ?? [], ({ holdsWords: _holdsWords, ...event }) => event);
+const releaseWords = (instructions: Instructions): void => {
+  mapLists(instructions.text, ({ afterWait: _afterWait, ...event }) => event);
+  mapLayout(instructions, ({ holdsWords: _holdsWords, ...event }) => event);
 };
 
 export const joinLayoutWaits = ({ layout, text, choices = [] }: Instructions, second: Instructions): void => {
@@ -77,22 +78,13 @@ export const joinLayoutWaits = ({ layout, text, choices = [] }: Instructions, se
   for (const event of waits) {
     event.holdsWords = true;
   }
-  holdTexts(second.text, () => true);
+  mapLists(second.text, afterWait);
 };
 
-const copyLists = <T>(lists: Record<string, T[]>): Record<string, T[]> =>
-  Object.fromEntries(Object.entries(lists).map(([target, list]) => [target, [...list]]));
-
 export const holdForLayouts = (instructions: Instructions, endOf: (event: LayoutInstruction) => number): void => {
-  if (!instructions.layout?.some((event) => event.wait)) {
+  const layout = instructions.layout ?? [];
+  if (!layout.some((event) => event.wait)) {
     return;
-  }
-  const layout = (instructions.layout = [...instructions.layout]);
-  if (instructions.text) {
-    instructions.text = copyLists(instructions.text);
-  }
-  if (instructions.writes) {
-    instructions.writes = copyLists(instructions.writes);
   }
   const end = Math.max(...layout.map(endOf));
   const held = instructions.wordsAfter ?? 0;
@@ -112,7 +104,7 @@ export const holdForLayouts = (instructions: Instructions, endOf: (event: Layout
 
 const delayLineStart = (instructions: Instructions, seconds: number): void => {
   mapLists(instructions.image, (event) => (event.startsWithLine ? laterWithEntries(event, seconds) : event));
-  mapList(instructions.layout ?? [], (event) => laterWithEntries(event, seconds));
+  mapLayout(instructions, (event) => laterWithEntries(event, seconds));
   mapLists(instructions.text, (event) => laterText(event, seconds));
   mapLists(instructions.writes, (event) => laterText(event, seconds));
 };

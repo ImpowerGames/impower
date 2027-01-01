@@ -4,6 +4,7 @@ import expressions from "../lower/expression/lowerExpression.diagnostics.ts";
 import runs from "../lower/lowerers/lowerRun.diagnostics.ts";
 import wrappers from "../lower/weave/blockWrappers.diagnostics.ts";
 import { flowBlocksAt } from "../syntax/cstTraversal";
+import luauSyntax from "../syntax/luauSyntax.diagnostics.ts";
 import { UNCLOSED_BLOCK_CODES } from "../syntax/storyBlocks";
 import unassignedFields from "../syntax/unassignedFields.diagnostics.ts";
 import {
@@ -30,6 +31,8 @@ const EXPECTED_CODES: ReadonlySet<unknown> = new Set([
   defineProperties["missing-type-after-open-mark"].code,
   expressions["shorthand-without-function"].code,
   runs["empty-run"].code,
+  luauSyntax["invalid-at-before-name"].code,
+  luauSyntax["member-name-on-later-line"].code,
   wrappers["loop-without-do"].code,
 ]);
 

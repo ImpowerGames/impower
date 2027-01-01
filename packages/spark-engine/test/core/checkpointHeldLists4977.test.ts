@@ -36,6 +36,34 @@ const scene = (lines: number) =>
     "",
   ].join("\n");
 
+const waitingRun = (closing: readonly string[]) =>
+  [
+    'store mode = "auto"',
+    'store gap = "0.6s"',
+    "define character.MIA {",
+    '  name = "MIA"',
+    "}",
+    "layout aside {",
+    "  text.note",
+    "}",
+    "layout phone {",
+    "  stream #advance={mode} #pause={gap} {",
+    "    template.bubble #kind=dialogue { text }",
+    "  }",
+    "}",
+    "scene start",
+    "  [[open phone]]",
+    "  MIA: one",
+    "  MIA: two",
+    "  [[open aside wait]]",
+    "  MIA: three",
+    ...closing,
+    "  MIA: four",
+    "  MIA: five",
+    "end",
+    "",
+  ].join("\n");
+
 function compile(text: string) {
   const compiler = new SparkdownCompiler();
   compiler.configure({
@@ -48,15 +76,10 @@ function compile(text: string) {
 
 const copyOf = <T>(value: T): T => JSON.parse(JSON.stringify(value));
 
-const deepFreeze = (value: unknown): void => {
-  if (typeof value === "object" && value !== null && !Object.isFrozen(value)) {
-    Object.freeze(value);
-    Object.values(value).forEach(deepFreeze);
-  }
-};
+const replay = (lines: number, written?: number[]) =>
+  replayTo(scene(lines), `Line ${lines - 1} `, lines, written);
 
-function replay(lines: number, options: { onCapture?: (state: UIState) => void; written?: number[] } = {}) {
-  const text = scene(lines);
+function replayTo(text: string, lastLine: string, beats: number, written?: number[]) {
   const program = compile(text);
   const game = gameUnderTest({
     program,
@@ -70,31 +93,29 @@ function replay(lines: number, options: { onCapture?: (state: UIState) => void; 
   const store = game.checkpoints;
   const capture = store.capture.bind(store);
   store.capture = () => {
-    const state = game.module.ui.state as UIState;
-    states.push(copyOf(state));
-    options.onCapture?.(state);
-    if (!options.written) {
+    states.push(copyOf(game.module.ui.state as UIState));
+    if (!written) {
       capture();
       return;
     }
     const stringify = JSON.stringify;
-    let written = 0;
+    let characters = 0;
     const counted = vi.spyOn(JSON, "stringify").mockImplementation(((...args: Parameters<typeof stringify>) => {
       const json = stringify(...args);
-      written += json?.length ?? 0;
+      characters += json?.length ?? 0;
       return json;
     }) as typeof stringify);
     capture();
     counted.mockRestore();
-    options.written.push(written);
+    written.push(characters);
   };
-  game.setStartFrom({ file: URI, line: text.split("\n").findIndex((row) => row.includes(`Line ${lines - 1} `)) });
+  game.setStartFrom({ file: URI, line: text.split("\n").findIndex((row) => row.includes(lastLine)) });
   const to = game.startAddress!;
   const route = Game.planRoute(game.vm, (program as any).chunks, game.routeStartOf(to), to);
   expect(route).toBeTruthy();
   game.patchAndSimulateRoute(route!);
   expect(game.simulation).toBe("success");
-  expect(store.length).toBeGreaterThanOrEqual(lines);
+  expect(store.length).toBeGreaterThanOrEqual(beats);
   return { game, store, states };
 }
 
@@ -108,7 +129,7 @@ const savedValuesOf = (state: UIState) =>
 describe("the checkpoints of a replayed route (I-4977)", () => {
   test("write out what their beat changed, not the lines the scene already showed", () => {
     const written: number[] = [];
-    const { states } = replay(120, { written });
+    const { states } = replay(120, written);
     expect(entriesOf(states.at(-1)!).length).toBeGreaterThan(110);
     expect(states.at(-1)!.page!.entries.length).toBeGreaterThan(110);
     const [early, late] = [30, 110].map((at) => Math.max(...written.slice(at, at + 5)));
@@ -129,14 +150,24 @@ describe("the checkpoints of a replayed route (I-4977)", () => {
     }
   });
 
-  test("keep a line as it was, since nothing changes it once it is in the thread or on the page", () => {
-    const { store, states } = replay(40, {
-      onCapture: (state) => {
-        entriesOf(state).forEach(deepFreeze);
-        savedValuesOf(state).forEach(deepFreeze);
-        state.page?.entries.forEach(deepFreeze);
-      },
-    });
+  test.each([
+    ["opens", []],
+    ["opens and closes", ["  [[close aside wait]]"]],
+  ])("each hold the screen as it stood when a waiting run's lines follow a layout that %s", (_does, closing) => {
+    const { store, states } = replayTo(waitingRun(closing), "MIA: five", 5);
+    expect(states.some(({ streams }) => Object.values(streams ?? {}).some(({ reserved }) => reserved))).toBe(true);
+    const heldAt = (i: number) => store.snapshotAt(i)!.save["modules"].ui;
+    const changed = states.flatMap((state, i) => (JSON.stringify(heldAt(i)) === JSON.stringify(state) ? [] : [i]));
+    expect(changed, "checkpoints that changed after they were taken").toEqual([]);
+  });
+
+  test("hold lines and lists that the test harness froze, so an edit made to one afterwards throws", () => {
+    const { game, store, states } = replay(40);
+    const state = game.module.ui.state as UIState;
+    const lists = [state.page!.entries, ...Object.values(state.streams!).map(({ entries }) => entries)];
+    for (const held of [...lists, ...lists.flat(), ...savedValuesOf(state)]) {
+      expect(Object.isFrozen(held)).toBe(true);
+    }
     expect(savedValuesOf(states.at(-1)!).length).toBeGreaterThan(30);
     expect(store.snapshotAt(store.length - 1)!.save["modules"].ui).toEqual(states.at(-1));
   });

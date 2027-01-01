@@ -1,11 +1,12 @@
 import { type ChangeDesc, Range, type Text } from "@codemirror/state";
 import type { SyntaxNode, Tree } from "@lezer/common";
+import { reportUpstream } from "../../diagnostics/defineDiagnostics.ts";
 import { withWordedLines } from "../../diagnostics/wordedDiagnostics";
 import { isTopLevelNode } from "../../syntax/cstTraversal";
 import { configDefineBodyKindAround } from "../../syntax/defineSyntax";
 import { NO_NAMES, type NameSet } from "../../syntax/ruleNames";
 import { cutIslands } from "../../syntax/storyBlocks";
-import { DiagnosticSeverity, type PlainText, type Reported, type RuleDiagnostic, type UnconvertedText, type ValidationMark } from "../../types/diagnosticTypes";
+import { DiagnosticSeverity, VALIDATION_CODE, type MarkupContent, type PlainText, type RuleDiagnostic, type UnconvertedText, type ValidationMark } from "../../types/diagnosticTypes";
 import type { SparkdownSyntaxNodeRef } from "../../types/documentTypes";
 import { type LexedAhead, lexedAheadAt, LuauDocumentCache } from "../../typecheck/bridge/luauDocumentCache";
 import { mapScope, type LocalSyntaxRule, type Outcome, type OutcomeSpan, type ScriptFacts, type ScriptPlace } from "../../validators/contracts";
@@ -71,7 +72,11 @@ const MARK_SEVERITY: Readonly<Record<number, Diagnostic["severity"]>> = {
 
 const spanFrom = ({ from, to }: OutcomeSpan, start: number): OutcomeSpan => ({ from: from - start, to: to - start });
 
-const textOf = (message: UnconvertedText): string => (typeof message === "string" ? message : message.value);
+const textOf = (message: string | MarkupContent) => (typeof message === "string" ? message : message.value) as PlainText;
+
+const copyOf = (message: string | MarkupContent) => (typeof message === "string" ? message : { ...message }) as UnconvertedText;
+
+const luauMark = (text: string): Diagnostic => ({ report: reportUpstream(VALIDATION_CODE, "error", text) });
 
 export function ruleMark(name: string, outcome: Extract<Outcome, { kind: "diagnostic" }>): Diagnostic {
   const relations = {
@@ -87,7 +92,7 @@ export function ruleMark(name: string, outcome: Extract<Outcome, { kind: "diagno
     code,
     message: textOf(message),
     severity: MARK_SEVERITY[severity] ?? "warning",
-    rule: { severity, message: typeof message === "string" ? message : { ...message }, ...relations },
+    rule: { severity, message: copyOf(message), ...relations },
   };
 }
 
@@ -140,10 +145,11 @@ export class ValidationAnnotator extends SparkdownAnnotator<
       },
       read: (from, to) => annotator.read(from, to),
       documentText: () => annotator.statementDocumentText(),
-      error: (worded, from, to) => annotator.error(annotator.activeAnnotations, worded, from, to),
-      markError: (message, from, to) => {
-        annotator.activeAnnotations.push(SparkdownAnnotation.mark<Diagnostic>({ message, severity: "error" }).range(from, to));
+      error: (report, from, to) => annotator.mark({ report }, from, to),
+      luauError: (text, from, to) => {
+        if (!annotator.loweredReadingReports(text, from, to)) annotator.mark(luauMark(text), from, to);
       },
+      luauErrorHere: (text, from, to) => annotator.mark(luauMark(text), from, to),
       loweredReadingErrors: (node) => annotator.loweredReadingErrors(node),
       noteRead: (from, to) => annotator.noteReadAhead(from, to),
       noteLexed: (from, to) => annotator.noteReadAhead(from, to, annotator.lexedAt(from)),
@@ -320,15 +326,8 @@ export class ValidationAnnotator extends SparkdownAnnotator<
     return loweredReadingReportsFor(errors, (a, b) => this.read(a, b), luauText, from, to);
   }
 
-  private error(
-    annotations: Range<SparkdownAnnotation<Diagnostic>>[],
-    worded: Reported | PlainText,
-    from: number,
-    to: number,
-  ): void {
-    if (typeof worded === "string" && this.loweredReadingReports(worded, from, to)) return;
-    const mark: Diagnostic = typeof worded === "string" ? { message: worded, severity: "error" } : { report: worded };
-    annotations.push(SparkdownAnnotation.mark<Diagnostic>(mark).range(from, to));
+  private mark(mark: Diagnostic, from: number, to: number): void {
+    this.activeAnnotations.push(SparkdownAnnotation.mark<Diagnostic>(mark).range(from, to));
   }
 
   override enter(

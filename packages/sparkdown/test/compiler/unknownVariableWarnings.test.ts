@@ -86,7 +86,7 @@ describe("a `...` with no values to read", () => {
 
   test("a const set to it names the `...`", () => {
     expect(reports("const c = ...\n")).toEqual([
-      ["0:6-0:7", ERROR, "A const must be initialized to a constant expression; `...` is not a const."],
+      ["0:6-0:7", ERROR, coded("const-from-other-value", { name: "..." })],
     ]);
   });
 
