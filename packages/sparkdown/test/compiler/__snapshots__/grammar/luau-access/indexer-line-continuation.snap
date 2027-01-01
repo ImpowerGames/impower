@@ -331,14 +331,13 @@ sparkdown [0..163]
  │   │       │   │   │   └─ DivertMark [129..131]: "->"
  │   │       │   │   ├─ LuauDivertTargetLiteral_c3 [131..132]
  │   │       │   │   │   └─ OptionalWhitespace [131..132]: " "
- │   │       │   │   ├─ LuauDivertTargetLiteral_c4 [132..141]
- │   │       │   │   │   └─ DivertPath [132..141]
- │   │       │   │   │       ├─ DivertPath_begin 132
- │   │       │   │   │       ├─ DivertPath_content [132..141]
- │   │       │   │   │       │   └─ DivertPart [132..141]
- │   │       │   │   │       │       └─ DivertPartName [132..141]: "elsewhere"
- │   │       │   │   │       └─ DivertPath_end 141
- │   │       │   │   └─ LuauDivertTargetLiteral_c5 141
+ │   │       │   │   └─ LuauDivertTargetLiteral_c4 [132..141]
+ │   │       │   │       └─ DivertPath [132..141]
+ │   │       │   │           ├─ DivertPath_begin 132
+ │   │       │   │           ├─ DivertPath_content [132..141]
+ │   │       │   │           │   └─ DivertPart [132..141]
+ │   │       │   │           │       └─ DivertPartName [132..141]: "elsewhere"
+ │   │       │   │           └─ DivertPath_end 141
  │   │       │   ├─ Newline [141..142]: "\n"
  │   │       │   ├─ LuauReturnStatement [142..151]
  │   │       │   │   ├─ LuauReturnStatement_begin [142..150]

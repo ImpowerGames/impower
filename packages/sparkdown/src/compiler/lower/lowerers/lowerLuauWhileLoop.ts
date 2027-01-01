@@ -83,6 +83,7 @@ export function lowerLuauWhileLoop(
     NativeOperator.LuauTruthy,
   );
   branch.isElse = false;
+  branch.isInline = ctx.inInlineOption === true;
   const conditional = new Conditional(null as never, [branch]);
 
   const gather = new Gather(new Identifier(loopLabel), 1);
