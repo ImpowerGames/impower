@@ -19,7 +19,7 @@ struct UnitCounts {
 
 struct ProgramNames {
     std::set<std::string> values;
-    std::set<std::string> onlyTypes;
+    std::set<std::string> types;
 };
 
 struct AnnotationPass {
