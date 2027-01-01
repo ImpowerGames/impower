@@ -189,13 +189,14 @@ export class SwapOrder<Event extends string = SwapEvent> {
     const last = LINES - 1;
     for (let turn = 0; turn < 3_000; turn += 1) {
       const line = this.current();
-      const finished = coordinator(this.h)?._finishedExecution;
-      if (line === last && finished) {
+      if (line === last && this.finished) {
         break;
       }
       const chance = this.random();
-      if (chance < 0.07 && line !== undefined) {
-        await this.click(line, finished);
+      if (chance < 0.07 && line === last) {
+        await this.clickLast();
+      } else if (chance < 0.07 && line !== undefined) {
+        await this.click(line, this.finished);
       } else if (chance < 0.09 && line !== undefined && line < last) {
         await this.leave(line);
       } else if (chance < 0.12) {
@@ -208,6 +209,18 @@ export class SwapOrder<Event extends string = SwapEvent> {
       await this.step(100);
     }
     return this.wrong();
+  }
+
+  protected get finished(): boolean {
+    return Boolean(coordinator(this.h)?._finishedExecution);
+  }
+
+  protected async clickLast(): Promise<void> {
+    this.h.game.update({ deltaMS: 0 } as never);
+    await this.hear();
+    if (!this.finished) {
+      await this.click(LINES - 1, false);
+    }
   }
 
   protected note(event: Event | SwapEvent): void {
