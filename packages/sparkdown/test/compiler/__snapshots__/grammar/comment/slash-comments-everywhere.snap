@@ -520,70 +520,70 @@ sparkdown [0..1067]
  │   │       │   │   │       │   └─ LuauVariableAssignment_begin_c2 [350..351]
  │   │       │   │   │       │       └─ OptionalWhitespace [350..351]: " "
  │   │       │   │   │       ├─ LuauVariableAssignment_content [351..377]
- │   │       │   │   │       │   └─ LuauAssignmentOperation [351..377]
- │   │       │   │   │       │       ├─ LuauAssignmentOperation_begin 351
- │   │       │   │   │       │       │   └─ LuauAssignmentOperation_begin_c1 351
- │   │       │   │   │       │       │       └─ OptionalWhitespace 351
- │   │       │   │   │       │       ├─ LuauAssignmentOperation_content [351..377]
- │   │       │   │   │       │       │   ├─ LuauAssignmentOperator [351..353]
- │   │       │   │   │       │       │   │   ├─ LuauAssignmentOperator_begin [351..353]
- │   │       │   │   │       │       │   │   │   ├─ LuauAssignmentOperator_begin_c1 [351..352]: "="
- │   │       │   │   │       │       │   │   │   └─ LuauAssignmentOperator_begin_c2 [352..353]
- │   │       │   │   │       │       │   │   │       └─ OptionalWhitespace [352..353]: " "
- │   │       │   │   │       │       │   │   └─ LuauAssignmentOperator_end 353
- │   │       │   │   │       │       │   ├─ LuauAccessPath [353..355]
- │   │       │   │   │       │       │   │   ├─ LuauAccessPath_begin 353
- │   │       │   │   │       │       │   │   ├─ LuauAccessPath_content [353..354]
- │   │       │   │   │       │       │   │   │   └─ LuauAccessPart [353..354]
- │   │       │   │   │       │       │   │   │       └─ LuauVariable [353..354]
- │   │       │   │   │       │       │   │   │           └─ LuauVariable_c1 [353..354]
- │   │       │   │   │       │       │   │   │               └─ LuauVariableName [353..354]: "n"
- │   │       │   │   │       │       │   │   └─ LuauAccessPath_end [354..355]
- │   │       │   │   │       │       │   │       └─ LuauAccessPath_end_c1 [354..355]
- │   │       │   │   │       │       │   │           └─ OptionalWhitespace [354..355]: " "
- │   │       │   │   │       │       │   ├─ LuauBlockComment [355..366]
- │   │       │   │   │       │       │   │   ├─ LuauBlockComment_begin [355..357]
- │   │       │   │   │       │       │   │   │   ├─ LuauBlockComment_begin_c1 355
- │   │       │   │   │       │       │   │   │   └─ LuauBlockComment_begin_c2 [355..357]
- │   │       │   │   │       │       │   │   │       └─ LuauCommentMark [355..357]: "/*"
- │   │       │   │   │       │       │   │   ├─ LuauBlockComment_content [357..363]
- │   │       │   │   │       │       │   │   │   ├─ LuauBlockCommentContent [357..358]: " "
- │   │       │   │   │       │       │   │   │   ├─ LuauBlockCommentContent [358..359]: "n"
- │   │       │   │   │       │       │   │   │   ├─ LuauBlockCommentContent [359..360]: "o"
- │   │       │   │   │       │       │   │   │   ├─ LuauBlockCommentContent [360..361]: "t"
- │   │       │   │   │       │       │   │   │   ├─ LuauBlockCommentContent [361..362]: "e"
- │   │       │   │   │       │       │   │   │   └─ LuauBlockCommentContent [362..363]: " "
- │   │       │   │   │       │       │   │   └─ LuauBlockComment_end [363..366]
- │   │       │   │   │       │       │   │       ├─ LuauBlockComment_end_c1 [363..365]
- │   │       │   │   │       │       │   │       │   └─ LuauCommentMark [363..365]: "*/"
- │   │       │   │   │       │       │   │       └─ LuauBlockComment_end_c2 [365..366]
- │   │       │   │   │       │       │   │           └─ OptionalWhitespace [365..366]: " "
- │   │       │   │   │       │       │   └─ LuauArithmeticOperation [366..377]
- │   │       │   │   │       │       │       ├─ LuauArithmeticOperation_begin 366
- │   │       │   │   │       │       │       │   └─ LuauArithmeticOperation_begin_c1 366
- │   │       │   │   │       │       │       ├─ LuauArithmeticOperation_content [366..377]
- │   │       │   │   │       │       │       │   ├─ LuauArithmeticOperator [366..368]
- │   │       │   │   │       │       │       │   │   ├─ LuauArithmeticOperator_begin [366..368]
- │   │       │   │   │       │       │       │   │   │   ├─ LuauArithmeticOperator_begin_c1 366
- │   │       │   │   │       │       │       │   │   │   │   └─ OptionalWhitespace 366
- │   │       │   │   │       │       │       │   │   │   ├─ LuauArithmeticOperator_begin_c2 [366..367]: "\\"
- │   │       │   │   │       │       │       │   │   │   └─ LuauArithmeticOperator_begin_c3 [367..368]
- │   │       │   │   │       │       │       │   │   │       └─ OptionalWhitespace [367..368]: " "
- │   │       │   │   │       │       │       │   │   └─ LuauArithmeticOperator_end 368
- │   │       │   │   │       │       │       │   ├─ LuauNumericDecimal [368..370]
- │   │       │   │   │       │       │       │   │   ├─ LuauNumericDecimal_c1 [368..369]: "2"
- │   │       │   │   │       │       │       │   │   └─ LuauNumericDecimal_c2 [369..370]
- │   │       │   │   │       │       │       │   │       └─ OptionalWhitespace [369..370]: " "
- │   │       │   │   │       │       │       │   └─ LuauLineComment [370..377]
- │   │       │   │   │       │       │       │       ├─ LuauLineComment_begin [370..372]
- │   │       │   │   │       │       │       │       │   ├─ LuauLineComment_begin_c1 370
- │   │       │   │   │       │       │       │       │   └─ LuauLineComment_begin_c2 [370..372]
- │   │       │   │   │       │       │       │       │       └─ LuauCommentMark [370..372]: "//"
- │   │       │   │   │       │       │       │       ├─ LuauLineComment_content [372..377]
- │   │       │   │   │       │       │       │       │   └─ LuauLineCommentContent [372..377]: " note"
- │   │       │   │   │       │       │       │       └─ LuauLineComment_end 377
- │   │       │   │   │       │       │       └─ LuauArithmeticOperation_end 377
- │   │       │   │   │       │       └─ LuauAssignmentOperation_end 377
+ │   │       │   │   │       │   ├─ LuauAssignmentOperation [351..370]
+ │   │       │   │   │       │   │   ├─ LuauAssignmentOperation_begin 351
+ │   │       │   │   │       │   │   │   └─ LuauAssignmentOperation_begin_c1 351
+ │   │       │   │   │       │   │   │       └─ OptionalWhitespace 351
+ │   │       │   │   │       │   │   ├─ LuauAssignmentOperation_content [351..370]
+ │   │       │   │   │       │   │   │   ├─ LuauAssignmentOperator [351..353]
+ │   │       │   │   │       │   │   │   │   ├─ LuauAssignmentOperator_begin [351..353]
+ │   │       │   │   │       │   │   │   │   │   ├─ LuauAssignmentOperator_begin_c1 [351..352]: "="
+ │   │       │   │   │       │   │   │   │   │   └─ LuauAssignmentOperator_begin_c2 [352..353]
+ │   │       │   │   │       │   │   │   │   │       └─ OptionalWhitespace [352..353]: " "
+ │   │       │   │   │       │   │   │   │   └─ LuauAssignmentOperator_end 353
+ │   │       │   │   │       │   │   │   ├─ LuauAccessPath [353..355]
+ │   │       │   │   │       │   │   │   │   ├─ LuauAccessPath_begin 353
+ │   │       │   │   │       │   │   │   │   ├─ LuauAccessPath_content [353..354]
+ │   │       │   │   │       │   │   │   │   │   └─ LuauAccessPart [353..354]
+ │   │       │   │   │       │   │   │   │   │       └─ LuauVariable [353..354]
+ │   │       │   │   │       │   │   │   │   │           └─ LuauVariable_c1 [353..354]
+ │   │       │   │   │       │   │   │   │   │               └─ LuauVariableName [353..354]: "n"
+ │   │       │   │   │       │   │   │   │   └─ LuauAccessPath_end [354..355]
+ │   │       │   │   │       │   │   │   │       └─ LuauAccessPath_end_c1 [354..355]
+ │   │       │   │   │       │   │   │   │           └─ OptionalWhitespace [354..355]: " "
+ │   │       │   │   │       │   │   │   ├─ LuauBlockComment [355..366]
+ │   │       │   │   │       │   │   │   │   ├─ LuauBlockComment_begin [355..357]
+ │   │       │   │   │       │   │   │   │   │   ├─ LuauBlockComment_begin_c1 355
+ │   │       │   │   │       │   │   │   │   │   └─ LuauBlockComment_begin_c2 [355..357]
+ │   │       │   │   │       │   │   │   │   │       └─ LuauCommentMark [355..357]: "/*"
+ │   │       │   │   │       │   │   │   │   ├─ LuauBlockComment_content [357..363]
+ │   │       │   │   │       │   │   │   │   │   ├─ LuauBlockCommentContent [357..358]: " "
+ │   │       │   │   │       │   │   │   │   │   ├─ LuauBlockCommentContent [358..359]: "n"
+ │   │       │   │   │       │   │   │   │   │   ├─ LuauBlockCommentContent [359..360]: "o"
+ │   │       │   │   │       │   │   │   │   │   ├─ LuauBlockCommentContent [360..361]: "t"
+ │   │       │   │   │       │   │   │   │   │   ├─ LuauBlockCommentContent [361..362]: "e"
+ │   │       │   │   │       │   │   │   │   │   └─ LuauBlockCommentContent [362..363]: " "
+ │   │       │   │   │       │   │   │   │   └─ LuauBlockComment_end [363..366]
+ │   │       │   │   │       │   │   │   │       ├─ LuauBlockComment_end_c1 [363..365]
+ │   │       │   │   │       │   │   │   │       │   └─ LuauCommentMark [363..365]: "*/"
+ │   │       │   │   │       │   │   │   │       └─ LuauBlockComment_end_c2 [365..366]
+ │   │       │   │   │       │   │   │   │           └─ OptionalWhitespace [365..366]: " "
+ │   │       │   │   │       │   │   │   └─ LuauArithmeticOperation [366..370]
+ │   │       │   │   │       │   │   │       ├─ LuauArithmeticOperation_begin 366
+ │   │       │   │   │       │   │   │       │   └─ LuauArithmeticOperation_begin_c1 366
+ │   │       │   │   │       │   │   │       ├─ LuauArithmeticOperation_content [366..370]
+ │   │       │   │   │       │   │   │       │   ├─ LuauArithmeticOperator [366..368]
+ │   │       │   │   │       │   │   │       │   │   ├─ LuauArithmeticOperator_begin [366..368]
+ │   │       │   │   │       │   │   │       │   │   │   ├─ LuauArithmeticOperator_begin_c1 366
+ │   │       │   │   │       │   │   │       │   │   │   │   └─ OptionalWhitespace 366
+ │   │       │   │   │       │   │   │       │   │   │   ├─ LuauArithmeticOperator_begin_c2 [366..367]: "\\"
+ │   │       │   │   │       │   │   │       │   │   │   └─ LuauArithmeticOperator_begin_c3 [367..368]
+ │   │       │   │   │       │   │   │       │   │   │       └─ OptionalWhitespace [367..368]: " "
+ │   │       │   │   │       │   │   │       │   │   └─ LuauArithmeticOperator_end 368
+ │   │       │   │   │       │   │   │       │   └─ LuauNumericDecimal [368..370]
+ │   │       │   │   │       │   │   │       │       ├─ LuauNumericDecimal_c1 [368..369]: "2"
+ │   │       │   │   │       │   │   │       │       └─ LuauNumericDecimal_c2 [369..370]
+ │   │       │   │   │       │   │   │       │           └─ OptionalWhitespace [369..370]: " "
+ │   │       │   │   │       │   │   │       └─ LuauArithmeticOperation_end 370
+ │   │       │   │   │       │   │   └─ LuauAssignmentOperation_end 370
+ │   │       │   │   │       │   └─ LuauLineComment [370..377]
+ │   │       │   │   │       │       ├─ LuauLineComment_begin [370..372]
+ │   │       │   │   │       │       │   ├─ LuauLineComment_begin_c1 370
+ │   │       │   │   │       │       │   └─ LuauLineComment_begin_c2 [370..372]
+ │   │       │   │   │       │       │       └─ LuauCommentMark [370..372]: "//"
+ │   │       │   │   │       │       ├─ LuauLineComment_content [372..377]
+ │   │       │   │   │       │       │   └─ LuauLineCommentContent [372..377]: " note"
+ │   │       │   │   │       │       └─ LuauLineComment_end 377
  │   │       │   │   │       └─ LuauVariableAssignment_end 377
  │   │       │   │   └─ LuauVariableDefinition_end 377
  │   │       │   ├─ Newline [377..378]: "\n"

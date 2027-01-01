@@ -788,7 +788,8 @@ repository:
     patterns: [
       Newline, LuauComment, LuauDefineOpenMark, LuauDefineOpenType, LuauPropertyDefinition, LuauFunctionDefinition,
       LuauMethodDefinitionOverLines, LuauMethodDefinition, LuauDefineReturnStatement, LuauDefineBlockReassignment,
-      LuauDefineCallBeforeComma, LuauStrayBracket, LuauBlockBody, LuauStrayCloser, LuauUnreadToken
+      LuauDefineCallBeforeComma, LuauStrayBracket, LuauCommaSeparator, LuauBlockBody, LuauStrayCloser,
+      LuauUnreadToken
     ]
     end: '{{#LuauStructBlockClose}}'
     stopBefore:
@@ -1306,6 +1307,7 @@ variants:
       - '{{$original}}'
       - $
     replace:
+      LuauCommaLineBreak: ~
       LuauReturnStatement:
         end: ~
 

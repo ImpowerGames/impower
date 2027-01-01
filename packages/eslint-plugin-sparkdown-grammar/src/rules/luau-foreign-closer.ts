@@ -10,7 +10,7 @@ const PREFIXES = ["", " ", "\t"];
 
 export const EXEMPT: readonly { names: RegExp; reason: string }[] = [
   {
-    names: /^Luau(?:FunctionDefinition|FunctionBody|MethodDefinition(?:OverLines)?|Define|FunctionTypeDeclaration|SparkleHandlerClosure)$/,
+    names: /^Luau(?:FunctionDefinition|FunctionValue|FunctionBody|MethodDefinition(?:OverLines)?|Define|FunctionTypeDeclaration|SparkleHandlerClosure)$/,
     reason:
       "the outermost body of Luau code, a function's, a method's, a define's, a type function's or a sparkle handler's, which takes only its own closer and reads any other as `LuauStrayCloser`, so a stray `until` stays in it instead of ending the function",
   },
