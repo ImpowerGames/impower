@@ -60,6 +60,7 @@ export interface Composition {
   realizing: { done: boolean }[];
   afterSent: ((number?: number) => void)[];
   starts: LineStart;
+  created: WeakSet<Element>;
   expected: (string | number)[];
   ending?: boolean;
   heldForBeat?: boolean;
