@@ -12,7 +12,7 @@ use spark_program::IntrinsicOp;
 use super::{LoadError, WriteSaveError};
 use crate::debug::VariableScope;
 use crate::fixture::{Silent, library, number, run, vm_with};
-use crate::heap::{Closure, NativeIterator, Table, TableId, Tracking, Userdata};
+use crate::heap::{BlockPlace, Closure, NativeIterator, Role, Table, TableId, Tracking, Userdata};
 use crate::native::{Builtin, LOOP_STEP, Library, NativeContext, NativeFault};
 use crate::save::Save;
 use crate::search::WriteSummary;
@@ -785,4 +785,46 @@ fn a_story_text_that_a_story_holds_twice_is_one_after_a_load() {
 
     let held = ["t", "u"].map(|name| held(&other, name));
     assert!(matches!(held, [Value::Text(one), Value::Text(two)] if one == two));
+}
+
+#[test]
+fn what_the_host_wrote_in_a_block_that_no_definition_leads_to_or_above_it_is_in_no_save() {
+    let mut vm = begun();
+    let names = [&b"a"[..], b"b", b"marks", b"loading", b"__index"];
+    let [a, b, marks, loading, index] = names.map(|name| string(&mut vm, name));
+    let heap = &mut vm.story.heap;
+    let mut table = |entries: &[(Value, Value)]| {
+        let mut table = Table::new();
+        for (key, value) in entries {
+            table.hold(*key, *value);
+        }
+        heap.new_table(table)
+    };
+    let above = table(&[(a, Value::Number(5.0)), (b, Value::Number(6.0))]);
+    let other = table(&[(marks, Value::Table(above))]);
+    let metatable = table(&[(index, Value::Table(other))]);
+    let holder = table(&[]);
+    let block = table(&[(a, Value::Number(7.0))]);
+    let place = BlockPlace {
+        holder,
+        field: marks,
+    };
+    let role = heap.role_table(Role::Block(place), None);
+    for (table, metatable) in [(holder, metatable), (block, role)] {
+        let held = heap.table_mut(table);
+        held.unwrap().set_metatable(Some(metatable));
+    }
+    give(&mut vm, "t", Value::Table(block));
+    let text = vm.to_save("").unwrap();
+    assert!(text.contains(r#""obj":{"a":7,"b":6}"#), "{text}");
+
+    for (table, key) in [(block, loading), (above, loading), (above, b), (block, a)] {
+        let written = vm
+            .story
+            .heap
+            .set_host_field(table, key, Value::Number(4242.0));
+        written.unwrap();
+        let text = vm.to_save("").unwrap();
+        assert!(!text.contains("4242"), "{text}");
+    }
 }

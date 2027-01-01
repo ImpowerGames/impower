@@ -22,6 +22,7 @@ use super::{
 };
 use crate::heap::{
     CellId, Heap, IteratorId, NoMemory, StringId, TableId, TableVersionId, UserdataId, is_same,
+    put_in,
 };
 use crate::heap::{ClosureId, HoldsTables, NativeIterator, Table};
 use crate::native::{
@@ -1232,7 +1233,15 @@ impl<'story> SaveWriter<'story> {
             Standing::Defined(_) | Standing::Instance(_) => {
                 without_host(moment, table, stored_in(moment, table))
             }
-            Standing::Loose => without_host(moment, table, moment.block_fields(table)),
+            Standing::Loose => {
+                let mut fields = Vec::new();
+                for level in moment.levels_until(table, None) {
+                    for (key, value) in without_host(moment, level, moment.own_entries(level)) {
+                        put_in(&mut fields, key, value);
+                    }
+                }
+                fields
+            }
             Standing::Plain | Standing::Changed(..) | Standing::Block(..) => {
                 let mut places = places_of(moment, table)?;
                 let has_value =
