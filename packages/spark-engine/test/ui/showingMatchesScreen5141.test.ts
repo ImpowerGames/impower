@@ -1,6 +1,7 @@
 import { describe, expect, test, vi } from "vitest";
 import { connected, type Harness, next, scene, start, ui } from "./harness/showings";
 import { clickToContinue, typed } from "./harness/reactiveDrivers";
+import { idsWithClass } from "./harness/idsWithClass";
 import { flushMicrotasks } from "./harness/uiTestHarness";
 import { wire } from "./harness/wireMessages";
 
@@ -118,6 +119,24 @@ describe("`@showing` stops counting a line's picture once a line hides it by ano
     expect(await readBeats(source, NAMES, 4)).toEqual([[], ["emblem"], ["emblem"], []]);
   });
 
+  test.each([
+    ["an `if` stops drawing", "store on = true", "if on then\n    emblem { image }\n  end", "& on = false"],
+    ["a loop stops drawing", "store marks = { 1 }", "for mark in marks do\n    emblem { image }\n  end", "& marks = {}"],
+  ])("a picture on an element %s", async (_, stored, hud, stop) => {
+    const source = `${stored}\n${reading(hud, "[[show emblem NIGHT]] Two.", stop, "Three.")}`;
+    expect(await readBeats(source, NAMES, 3)).toEqual([[], ["emblem"], []]);
+  });
+
+  test("a picture shown while its layout is closed", async () => {
+    expect(await read("emblem { image }", "[[close hud]] Two.", "[[show emblem NIGHT]] Three.")).toEqual([[], [], []]);
+  });
+
+  test("a picture that each line clears", async () => {
+    expect(
+      await read("emblem #clear { image }", "[[show emblem NIGHT]] Two.", "Three.", "[[show emblem#0 DAY]] Four.", "[[hide emblem]] Five."),
+    ).toEqual([[], ["emblem"], [], ["emblem"], []]);
+  });
+
   test("a picture hidden by another name before a save stays uncounted once the save is loaded", async () => {
     for (const [shown, hidden] of [
       ["emblem", "emblem#0"],
@@ -162,6 +181,43 @@ describe("`@showing` stops counting a line's picture once a line hides it by ano
     expect(h.heldExits().length).toBe(0);
     expect(play(h, NAMES)).toEqual([]);
   });
+
+  test.each<[string, string, string, string, boolean[], number]>([
+    ["a line's picture that a style took away", "none", "[[show box NIGHT]] Two.", "box", [true, true, false, false, false], 0],
+    ["a line's picture that a style took away, by another name", "none", "[[show box NIGHT]] Two.", "box#0", [true, true, false, false, false], 0],
+    ["a picture a style put over a line's", "NIGHT", "[[show box NIGHT]] Two.", "box", [true, true, true, true, false], 1],
+    ["a picture only a style shows", "DAY", "Two.", "box", [true, true, true, true, false], 1],
+  ])("a fade that hides %s", async (_, picture, shown, hidden, seen, exits) => {
+    const layout = `layout hud {
+  box { image }
+  other { image }
+}
+define style.box {
+  image = "DAY"
+  (@showing(other)) { image = "${picture}" }
+}`;
+    const lines = ["[[open hud]] One.", shown, "[[show other NIGHT]] Three.", `[[hide ${hidden} with fadeout over 0.5s]] Four.`];
+    const h = await start(styled(["box"], layout, scene(...lines)), { holdExits: true } as never);
+    const found: boolean[] = [];
+    for (const [beat] of lines.entries()) {
+      if (beat > 0) {
+        await next(h);
+      }
+      if (beat < 3) {
+        h.game.connection.receive({
+          jsonrpc: "2.0",
+          method: "ui/style-image",
+          params: { element: idsWithClass(h, "box")[0], image: beat === 2 ? picture : "DAY" },
+        } as never);
+        await flushMicrotasks(20);
+      }
+      found.push(play(h, ["box"]).length > 0);
+    }
+    expect(h.heldExits().length).toBe(exits);
+    h.releaseExits();
+    await flushMicrotasks(20);
+    expect([...found, play(h, ["box"]).length > 0]).toEqual(seen);
+  });
 });
 
 describe("`@showing` counts what the `textstream` page shows (I-5124)", () => {
@@ -190,6 +246,19 @@ define character.MARA {
     ["a closed page", ["Cold air.", "[[close textstream]] [[open textbox]] Gone."], [LINE, []]],
   ])("%s", async (_, lines, seen) => {
     expect(await readBeats(reading(...lines), NAMES, seen.length)).toEqual(seen);
+  });
+
+  test("a heading, and the rule between two scenes", async () => {
+    const source = `${reading("$: THE PLATFORM", "-> next")}
+scene next
+  $: THE TRAIN
+end
+`;
+    const h = await start(source);
+    expect(agreed(h, NAMES)).toEqual(LINE);
+    await next(h);
+    expect(ui(h).state.page.entries.map(({ kind }: { kind: string }) => kind)).toEqual(["heading", "rule", "heading"]);
+    expect(agreed(h, NAMES)).toEqual(LINE);
   });
 
   test("options, and the one that was chosen", async () => {

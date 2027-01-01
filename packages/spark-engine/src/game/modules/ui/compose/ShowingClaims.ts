@@ -148,8 +148,8 @@ export class ShowingClaims {
   showsPicture(target: string): boolean {
     const { navigator, tree } = this._parts;
     const elements = tree.textElements(target, "all");
-    const { shown } = this.linePictures((el) => [el]);
-    if (elements.some((el) => shown.has(el))) {
+    const pictured = new Set(this.picturedElements());
+    if (elements.some((el) => pictured.has(el))) {
       return true;
     }
     const hidden = this.hiddenPictures();
@@ -173,12 +173,23 @@ export class ShowingClaims {
     );
   }
 
+  protected picturedElements(): Element[] {
+    const { store, styleImages } = this._parts;
+    const { styleImage } = store.state;
+    return [
+      ...[...this.linePictures((el) => [el]).shown].filter((el) => !styleImages.stylePinned(el)),
+      ...(styleImage
+        ? styleImages.styleImageElements().filter((el) => pictureShown(styleImage[el.id]?.shows) && !this._port.pictureEmptied(el))
+        : []),
+    ];
+  }
+
   protected hiddenPictures(): ReadonlySet<Element> {
     return this.linePictures((el) => this.picturesIn(el)).hidden;
   }
 
   heldNames(root: Element, settled = false): Set<string> {
-    const { store, navigator, tree, timeline, styleImages } = this._parts;
+    const { store, navigator, tree, timeline } = this._parts;
     const { state } = store;
     const held = new Set<string>();
     const written = new Set<Element>();
@@ -204,18 +215,7 @@ export class ShowingClaims {
         write(elements, ["text", "stroke"]);
       }
     }
-    write(
-      [...this.linePictures((el) => [el]).shown].filter((el) => !styleImages.stylePinned(el)),
-      ["image", "mask"],
-    );
-    if (state.styleImage) {
-      write(
-        styleImages
-          .styleImageElements()
-          .filter((el) => pictureShown(state.styleImage?.[el.id]?.shows) && !this._port.pictureEmptied(el)),
-        ["image", "mask"],
-      );
-    }
+    write(this.picturedElements(), ["image", "mask"]);
     const hiddenPictures = this.hiddenPictures();
     const premounted = navigator.hiddenRoots;
     const visit = (el: Element): boolean => {
