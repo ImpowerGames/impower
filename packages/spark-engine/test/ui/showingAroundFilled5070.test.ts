@@ -1,0 +1,116 @@
+import { describe, expect, test, vi } from "vitest";
+import { type Harness, next, scene, start, ui } from "./harness/showings";
+
+vi.setConfig({ testTimeout: 60_000 });
+
+const OWN = ["emblem", "frame", "outer", "left", "right", "box", "badge", "phone", "inner"];
+
+const BUILT_IN = ["text", "image", "content", "textbox", "body", "action", "dialogue", "speakername", "speakerinfo", "portrait"];
+
+const NAMES = [...OWN, ...BUILT_IN];
+
+const story = (layouts: string, lines: readonly string[]) => `define image.NIGHT {
+  src = "https://example.com/night.png"
+}
+define character.KIM {
+  name = "Kim"
+}
+${layouts}
+override style.stage {
+${NAMES.map((name) => `  (@showing(${name})) { image = "NIGHT" }\n`).join("")}}
+${scene(...lines)}`;
+
+const showing = (h: Harness): string[] => {
+  const truth: Record<string, boolean> = ui(h).styleImages.styleConditionTruth();
+  return NAMES.filter((name) => truth[`showing:${name}`]);
+};
+
+const read = async (layouts: string, lines: readonly string[]): Promise<string[][]> => {
+  const h = await start(story(layouts, lines));
+  const seen: string[][] = [];
+  for (let beat = 0; beat < lines.length; beat += 1) {
+    if (beat > 0) {
+      await next(h);
+    }
+    const play = showing(h);
+    h.game.context.system.simulating = "start";
+    const search = showing(h);
+    h.game.context.system.simulating = undefined;
+    expect(search).toEqual(play);
+    seen.push(play);
+  }
+  return seen;
+};
+
+const own = (seen: readonly string[][]): string[][] => seen.map((names) => names.filter((name) => OWN.includes(name)));
+
+const hud = (inner: string) => `layout hud {\n  ${inner}\n}`;
+
+const OPEN = "[[open hud]] One.";
+
+describe("`@showing` of an element around one that a line fills answers while a route is searched as it does in play (I-5070)", () => {
+  test.each<[string, string, string[], string[][]]>([
+    ["a picture that a line shows and then hides", hud("frame { emblem { image } }"), [OPEN, "[[show emblem NIGHT]] Two.", "Three.", "[[hide emblem]] Four."], [[], ["emblem", "frame"], ["emblem", "frame"], []]],
+    ["a picture that `#clear` empties", hud("frame { emblem #clear { image } }"), [OPEN, "[[show emblem NIGHT]] Two.", "Three."], [[], ["emblem", "frame"], []]],
+    ["a text", hud("frame { emblem { text } }"), [OPEN, "@emblem: Two.", "Three."], [[], ["emblem", "frame"], ["emblem", "frame"]]],
+    ["a text that `#clear` empties", hud("frame { emblem #clear { text } }"), [OPEN, "@emblem: Two.", "Three."], [[], ["emblem", "frame"], []]],
+    ["a `content` of a kind", hud("frame { content #kind=badge { text } }"), [OPEN, "@badge: Two."], [[], ["frame", "badge"]]],
+    ["an element in an `if`", `store on = true\n${hud("frame {\n    if on then\n      emblem { image }\n    end\n  }")}`, [OPEN, "[[show emblem NIGHT]] Two."], [[], ["emblem", "frame"]]],
+    ["a component's body", `component medal() {\n  frame { emblem { image } }\n}\n${hud("outer { medal }")}`, [OPEN, "[[show emblem NIGHT]] Two."], [[], ["emblem", "frame", "outer"]]],
+    ["an element given to a component's slot", `component medal() {\n  frame { slot }\n}\n${hud("outer { medal { emblem { image } } }")}`, [OPEN, "[[show emblem NIGHT]] Two."], [[], ["emblem", "frame", "outer"]]],
+    ["a layout that closes", hud("frame { emblem { image } }"), [OPEN, "[[show emblem NIGHT]] Two.", "[[close hud]] Three.", "[[open hud]] Four."], [[], ["emblem", "frame"], [], []]],
+    ["a picture shown before its layout opens", hud("frame { emblem { image } }"), ["[[show emblem NIGHT]] One."], [[]]],
+  ])("%s", async (_, layouts, lines, names) => {
+    expect(own(await read(layouts, lines))).toEqual(names);
+  });
+
+  test("only the elements that a line reaches, of several with the same name", async () => {
+    const boxes = hud("left { box { image } }\n  right { box { image } }");
+    expect(own(await read(boxes, [OPEN, "[[show box#1 NIGHT]] Two.", "[[show box NIGHT]] Three."]))).toEqual([
+      [],
+      ["right", "box"],
+      ["left", "right", "box"],
+    ]);
+    const classes = hud("left { box.inner { image } }\n  right { box { image } }");
+    expect(own(await read(classes, [OPEN, "[[show inner NIGHT]] Two."]))).toEqual([[], ["left", "box"]]);
+    expect(own(await read(classes, [OPEN, "[[show box NIGHT]] Two."]))).toEqual([[], ["right", "box"]]);
+  });
+
+  test("only the element without `#clear`, of two with the same name, once the next line shows", async () => {
+    const both = (leaf: string) => hud(`left { box #clear { ${leaf} } }\n  right { box { ${leaf} } }`);
+    const shown = [[], ["left", "right", "box"], ["right", "box"]];
+    expect(own(await read(both("image"), [OPEN, "[[show box NIGHT]] Two.", "Three."]))).toEqual(shown);
+    expect(own(await read(both("text"), [OPEN, "@box: Two.", "Three."]))).toEqual(shown);
+  });
+
+  test("a numbered element with `#clear`, once it is emptied again", async () => {
+    const boxes = hud("left { box #clear { image } }\n  right { box #clear { image } }");
+    expect(own(await read(boxes, [OPEN, "[[show box NIGHT]] Two.", "[[show box#1 NIGHT]] Three.", "Four."]))).toEqual([
+      [],
+      ["left", "right", "box"],
+      ["right", "box"],
+      [],
+    ]);
+  });
+
+  test("only the elements whose `#speaker` the line has", async () => {
+    const boxes = hud("left { box #speaker=KIM { text } }\n  right { box #speaker=none { text } }");
+    expect(own(await read(boxes, [OPEN, "@box: Two."]))).toEqual([[], []]);
+  });
+
+  test("the built-in textbox around the words of an action and a dialogue", async () => {
+    const [action, dialogue] = await read("", ["One.", "KIM: Two."]);
+    expect(action).toEqual(expect.arrayContaining(["text", "content", "textbox", "body", "action"]));
+    expect(dialogue).toEqual(expect.arrayContaining(["text", "textbox", "body", "dialogue", "speakername", "speakerinfo"]));
+  });
+
+  test("a layout of the author's that lists the built-in ones", async () => {
+    const [action] = await read("layout phone {\n  outer { slot { action | dialogue } }\n}", ["[[open phone]] One."]);
+    expect(action).toEqual(expect.arrayContaining(["outer", "phone", "action"]));
+  });
+
+  test("a picture written in a layout that stands in another one", async () => {
+    const layouts = `layout phone {\n  outer { slot { inner } }\n}\nlayout inner {\n  emblem { text "Hi" }\n}`;
+    expect(own(await read(layouts, ["[[open inner]] One."]))).toEqual([["emblem", "outer", "phone", "inner"]]);
+  });
+});

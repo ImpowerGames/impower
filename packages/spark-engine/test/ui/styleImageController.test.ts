@@ -75,7 +75,7 @@ function controllerOf(styleImages: SparkProgram["styleImages"], state: UIState =
   const styles = new StyleImageController<Beat>(
     store,
     tree,
-    { refilledElement: (cleared) => [...cleared] },
+    { paths: () => [], refilledElement: (cleared) => [...cleared] },
     {
       program: () => program,
       context: () => now.context,

@@ -3,7 +3,7 @@ import type { SparkProgram } from "../types/programTypes";
 import type { BodyNode, ComponentNode, ElementNode } from "../types/sparkleTypes";
 import { CONTENT_TAG, kindOf, TEMPLATE_TAG, takesKindProp, writtenKind } from "./contentKinds";
 import { controlFlowBodies } from "./layoutTree";
-import { componentBody } from "./outerElements";
+import { componentBody, lineName } from "./outerElements";
 import { MANAGED_LAYOUTS } from "./slotLists";
 import { clearMarkOf } from "./streamProps";
 import { layoutKinds } from "./variantLayouts";
@@ -181,6 +181,20 @@ const writesContent = ({ tag, content }: ElementNode): boolean =>
 const waitsForContent = (node: ElementNode): boolean =>
   clearMarkOf(node) !== false || node.children.some(isEmptyContent);
 
+export interface LineLimits {
+  variant?: string;
+  speaker?: string;
+}
+
+const lineLimits = ({ props }: ElementNode): LineLimits | undefined => {
+  const limits: LineLimits = {};
+  for (const key of ["variant", "speaker"] as const) {
+    const prop = ownEntry(props, key);
+    if (prop?.kind === "literal" && prop.value !== "") limits[key] = String(prop.value);
+  }
+  return limits.variant || limits.speaker ? limits : undefined;
+};
+
 export interface ImageHolderEntry {
   words: string[];
   parent?: ImageHolderEntry;
@@ -193,6 +207,9 @@ export interface ImageHolderEntry {
   kind?: string;
   written: boolean;
   waits: boolean;
+  line: string;
+  clears: boolean;
+  limits?: LineLimits;
 }
 
 export const IMAGE_HOLDER_TREE: StyleSubjectTree<ImageHolderEntry> = {
@@ -264,6 +281,8 @@ const layoutPlace = (layout: string, branch: boolean, parent?: ImageHolderEntry)
   branch,
   written: false,
   waits: false,
+  line: layout,
+  clears: false,
 });
 
 export const imageHoldersIn = (
@@ -293,11 +312,11 @@ export const imageHoldersIn = (
     context: HolderContext,
   ): void => {
     const siblings: ImageHolderEntry[] = [];
-    const visitListed = (layout: string, layouts: readonly string[]): void => {
+    const visitListed = (layout: string, layouts: readonly string[], inBranch: boolean): void => {
       const tree = MANAGED_LAYOUTS.has(layout) || layouts.includes(layout) ? undefined : layoutNamed(layout);
       if (!tree || typeof tree !== "object") return;
-      const place = layoutPlace(layout, true, parent);
-      visit((tree as { children?: BodyNode[] }).children, place, place.root, true, {
+      const place = layoutPlace(layout, inBranch, parent);
+      visit((tree as { children?: BodyNode[] }).children, place, place.root, inBranch, {
         seen: new Set(),
         layouts: [...layouts, layout],
       });
@@ -316,6 +335,7 @@ export const imageHoldersIn = (
           }
           const inline = inlineImage(node);
           const kind = kindOf(node, at.layouts.at(-1));
+          const limits = lineLimits(node);
           const entry: ImageHolderEntry = {
             words: elementWords(node as unknown as Record<string, unknown>),
             ...(parent ? { parent } : {}),
@@ -328,6 +348,9 @@ export const imageHoldersIn = (
             ...(kind ? { kind } : {}),
             written: writesContent(node),
             waits: waitsForContent(node),
+            line: lineName(node, at.layouts.at(-1)),
+            clears: clearMarkOf(node) === true,
+            ...(limits ? { limits } : {}),
           };
           holders.push(entry);
           siblings.push(entry);
@@ -342,7 +365,7 @@ export const imageHoldersIn = (
         } else if (node.kind === "fill") {
           walk(node.children, inBranch, at);
         } else if (node.kind === "slot" && node.entries) {
-          node.entries.forEach((layout) => visitListed(layout, at.layouts));
+          node.entries.forEach((layout) => visitListed(layout, at.layouts, inBranch));
         } else if (node.kind === "slot" && at.slots) {
           walk(at.slots.fills.get(node.name ?? ""), inBranch, at.slots.caller);
         }

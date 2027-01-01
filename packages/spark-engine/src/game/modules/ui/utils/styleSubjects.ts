@@ -10,7 +10,8 @@ import {
 } from "@impower/sparkdown/src/compiler/syntax";
 import type { Element } from "../classes/helpers/Element";
 import type { LineLabels, UIState } from "../state/UIStateStore";
-import { pictureShown } from "./pictureSequence";
+import type { LiveClears } from "./liveClears";
+import { filledEntries, openEntries, withParents } from "./placedEntries";
 
 export interface StyleImageSubject {
   subject: StyleSubject;
@@ -66,11 +67,6 @@ export const targetIndex = (target: string): number | undefined => {
   return Number.isInteger(index) ? index : undefined;
 };
 
-const withParents = (entry: ImageHolderEntry): ImageHolderEntry[] => [
-  entry,
-  ...(entry.parent ? withParents(entry.parent) : []),
-];
-
 const elementNames = (entries: readonly ImageHolderEntry[]): string[] =>
   entries.flatMap(withParents).flatMap(({ words: [tag], kind }) => [tag, kind].filter((name) => name !== undefined));
 
@@ -87,26 +83,23 @@ export const savedShowingNames = (
   state: UIState,
   subjects: readonly StyleImageSubject[],
   holders: readonly ImageHolderEntry[],
+  clears: Pick<LiveClears, "paths">,
 ): Set<string> => {
   const layouts = [...ALWAYS_OPEN_LAYOUTS, ...(state.layout ?? []).flatMap(({ path }) => path)];
-  const names = new Set<string>(layouts);
+  const open = openEntries(state, holders);
+  const names = new Set<string>([...layouts, ...elementNames(filledEntries(state, open, clears))]);
   const filled = new Set<string>();
   for (const [target, written] of Object.entries(state.text ?? {})) {
     if (written?.some((text) => text.text)) {
-      names.add(targetElementName(target));
       filled.add(targetElementName(target));
     }
   }
   for (const [target, events] of Object.entries(state.image ?? {})) {
-    if (pictureShown(events)) {
-      names.add(targetElementName(target));
-    }
     if (events?.some((event) => event.assets?.length)) {
       filled.add(targetElementName(target));
     }
   }
-  const roots = new Set(layouts.map((name) => `layouts:${name}`));
-  const mounted = holders.filter((entry) => !entry.branch && roots.has(entry.root));
+  const mounted = open.flatMap(({ entry, layoutRoot }) => (layoutRoot || entry.branch ? [] : [entry]));
   const always = subjects.filter(({ conditions }) => conditions.always);
   for (const name of elementNames(mounted.filter((entry) => showsStylePicture(entry, always)))) {
     names.add(name);
