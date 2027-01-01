@@ -14,7 +14,7 @@ use spark_program::{Address, SequenceId, SymbolId};
 use super::flow::Position;
 use super::place::Mark;
 use crate::heap::{CellId, ClosureId, Digest, Digester, Marker, StringId, Trace};
-use crate::value::Value;
+use crate::value::{SymbolRef, Value};
 
 /// The most frames a call stack holds, which is the most calls Luau lets a script be inside at once.
 pub(crate) const MOST_FRAMES: usize = 20_000;
@@ -70,6 +70,15 @@ pub(crate) enum FrameKind {
     Function,
 }
 
+/// What becomes of what a frame returns.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub(crate) enum Answer {
+    /// The code beneath the frame waits for it on the stack.
+    Awaited,
+    /// It is dropped, with everything else that code had on the stack, because the code goes on after the statement that made the call.
+    Dropped,
+}
+
 /// One call: where it returns to, and where its own locals, scopes, blocks and values begin.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub(crate) struct Frame {
@@ -87,9 +96,22 @@ pub(crate) struct Frame {
     pub(crate) output: Option<usize>,
     /// The instruction that pushed the frame, which is what the code beneath it is executing. `None` where no instruction did.
     pub(crate) called_at: Option<Address>,
+    /// What becomes of what it returns.
+    pub(crate) answer: Answer,
     locals: usize,
     scopes: usize,
     blocks: usize,
+}
+
+/// One frame with everything it holds, off its call stack.
+#[derive(Clone, Debug)]
+pub(crate) struct FrameParts {
+    /// The call.
+    pub(crate) frame: Frame,
+    /// The locals of each of its scopes, the frame's own scope first.
+    pub(crate) scopes: Vec<Vec<LocalSlot>>,
+    /// The blocks it is inside, the outermost first.
+    pub(crate) blocks: Vec<BlockEntry>,
 }
 
 /// The call stack of one thread of a story.
@@ -112,6 +134,7 @@ impl Digest for Frames {
                 output,
                 called_at,
                 closure,
+                answer,
                 locals,
                 scopes,
                 blocks,
@@ -121,6 +144,7 @@ impl Digest for Frames {
             to.option(return_to, |to, position| position.digest(to));
             to.option(output, Digester::count);
             to.option(called_at, Digester::address);
+            to.flag(answer == Answer::Dropped);
             to.option(closure, |to, closure| to.value(Value::Closure(closure)));
             for count in [stack, locals, scopes, blocks] {
                 to.count(count);
@@ -160,6 +184,26 @@ impl Default for Frames {
     }
 }
 
+impl LocalSlot {
+    /// A variable that nothing captured: the declaration `number` of `name`, which holds `value`.
+    pub(crate) const fn new(name: StringId, number: u32, value: Value) -> Self {
+        Self {
+            name,
+            number,
+            value,
+            captured: Captured::No,
+        }
+    }
+
+    /// The cell the variable lives in, where a closure captured it.
+    pub(crate) fn captured(&self) -> Option<CellId> {
+        match (self.captured, self.value) {
+            (Captured::Yes | Captured::Copied, Value::VarPtr(cell)) => Some(cell),
+            _ => None,
+        }
+    }
+}
+
 impl Frames {
     /// Drops every frame, and leaves the one the story's flow runs in, with no local, one scope and no block.
     pub(crate) fn reset(&mut self) {
@@ -176,6 +220,78 @@ impl Frames {
             + size_of_val(&*self.locals)
             + size_of_val(&*self.scopes)
             + size_of_val(&*self.blocks)
+    }
+
+    /// Gives each symbol that a local names the number that `renumber` gives for it.
+    pub(crate) fn renumber(&mut self, renumber: &mut dyn FnMut(SymbolRef) -> SymbolRef) {
+        for local in &mut self.locals {
+            local.value = local.value.renumbered(renumber);
+        }
+    }
+
+    /// Every frame, the oldest first.
+    pub(crate) fn list(&self) -> &[Frame] {
+        &self.frames
+    }
+
+    /// The locals that the scope `scope` of the frame at `place` among them holds, where 0 is the frame's own scope. It is empty where the frame has no such scope.
+    pub(crate) fn locals_in(&self, place: usize, scope: usize) -> &[LocalSlot] {
+        let first = |place: usize| self.frames.get(place).map(|frame| frame.scopes);
+        let above = first(place.saturating_add(1)).unwrap_or(self.scopes.len());
+        let at = first(place).map(|own| own.saturating_add(scope));
+        let Some(at) = at.filter(|at| *at < above) else {
+            return &[];
+        };
+        let start = self.scopes.get(at).copied().unwrap_or(self.locals.len());
+        let end = self.scopes.get(at.saturating_add(1)).copied();
+        let end = end.unwrap_or(self.locals.len());
+        self.locals.get(start..end).unwrap_or_default()
+    }
+
+    /// Takes the call stack apart into its frames, the oldest first.
+    pub(crate) fn into_parts(mut self) -> Vec<FrameParts> {
+        let mut parts = Vec::with_capacity(self.frames.len());
+        while let Some(frame) = self.frames.pop() {
+            let from = |start: usize, length: usize| start.min(length);
+            let bases = self.scopes.split_off(from(frame.scopes, self.scopes.len()));
+            let mut scopes = Vec::with_capacity(bases.len());
+            for base in bases.into_iter().rev() {
+                scopes.push(self.locals.split_off(from(base, self.locals.len())));
+            }
+            scopes.reverse();
+            let blocks = self.blocks.split_off(from(frame.blocks, self.blocks.len()));
+            parts.push(FrameParts {
+                frame,
+                scopes,
+                blocks,
+            });
+        }
+        parts.reverse();
+        parts
+    }
+
+    /// The call stack of the frames `parts`, the oldest first.
+    pub(crate) fn of_parts(parts: Vec<FrameParts>) -> Self {
+        let mut frames = Self {
+            frames: Vec::with_capacity(parts.len()),
+            locals: Vec::new(),
+            scopes: Vec::new(),
+            blocks: Vec::new(),
+        };
+        for part in parts {
+            frames.frames.push(Frame {
+                locals: frames.locals.len(),
+                scopes: frames.scopes.len(),
+                blocks: frames.blocks.len(),
+                ..part.frame
+            });
+            for scope in part.scopes {
+                frames.scopes.push(frames.locals.len());
+                frames.locals.extend(scope);
+            }
+            frames.blocks.extend(part.blocks);
+        }
+        frames
     }
 
     /// How many frames the call stack holds.
@@ -237,6 +353,14 @@ impl Frames {
         }
     }
 
+    /// Notes that `count` pieces were taken off the line from the place `from` on, so that a function which began to write after them did so that much nearer to the start of the line.
+    pub(crate) fn drop_output(&mut self, from: usize, count: usize) {
+        for frame in &mut self.frames {
+            let moved = |start: usize| start.min(start.saturating_sub(count).max(from));
+            frame.output = frame.output.map(moved);
+        }
+    }
+
     /// Pushes a frame of `kind`, entered at `symbol`, that returns to `return_to`, above a stack of `stack` values, and that began to write at `output` where it is a function whose output the line trims. `called_at` is the instruction that pushes it. The frame has one scope, which is its own for as long as it lives.
     pub(crate) fn push(
         &mut self,
@@ -255,6 +379,7 @@ impl Frames {
             stack,
             output,
             called_at,
+            answer: Answer::Awaited,
             locals: self.locals.len(),
             scopes: self.scopes.len(),
             blocks: self.blocks.len(),
@@ -413,15 +538,7 @@ impl Frames {
 
     /// The cell of the local at `place` among the call stack's locals, or `None` where the call stack holds no local there and where the local is no captured variable.
     pub(crate) fn captured(&self, place: usize) -> Option<CellId> {
-        let local = self.locals.get(place)?;
-        if local.captured == Captured::No {
-            return None;
-        }
-        if let Value::VarPtr(cell) = local.value {
-            Some(cell)
-        } else {
-            None
-        }
+        self.locals.get(place)?.captured()
     }
 
     /// The place among the call stack's locals, and the cell, of each local that is a captured variable.
@@ -439,12 +556,7 @@ impl Frames {
                 local.value = value;
                 local.captured = Captured::No;
             }
-            None => self.locals.push(LocalSlot {
-                name,
-                number,
-                value,
-                captured: Captured::No,
-            }),
+            None => self.locals.push(LocalSlot::new(name, number, value)),
         }
     }
 

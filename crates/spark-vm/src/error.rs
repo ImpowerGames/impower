@@ -6,7 +6,7 @@ use alloc::string::String;
 use alloc::vec::Vec;
 use core::fmt;
 
-use spark_program::Address;
+use spark_program::{Address, UpdateError};
 
 use crate::heap::{GrowError, NoMemory, SetError, WriteError};
 use crate::native::ScriptError;
@@ -50,6 +50,38 @@ impl fmt::Display for LinkError {
 }
 
 impl core::error::Error for LinkError {}
+
+/// Why [`Vm::set_program`](crate::Vm::set_program) keeps the program it has.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub enum SetProgramError {
+    /// The update makes no program of the one the VM plays.
+    Update(UpdateError),
+    /// The program that the update makes cannot be played.
+    Link(LinkError),
+}
+
+impl From<UpdateError> for SetProgramError {
+    fn from(error: UpdateError) -> Self {
+        Self::Update(error)
+    }
+}
+
+impl From<LinkError> for SetProgramError {
+    fn from(error: LinkError) -> Self {
+        Self::Link(error)
+    }
+}
+
+impl fmt::Display for SetProgramError {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        match self {
+            Self::Update(error) => error.fmt(f),
+            Self::Link(error) => error.fmt(f),
+        }
+    }
+}
+
+impl core::error::Error for SetProgramError {}
 
 /// How much a diagnostic matters to the story that raised it.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]

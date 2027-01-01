@@ -70,6 +70,16 @@ impl KeptCounts {
         self.visits.bytes()
     }
 
+    /// The same visits, each under the id that `renumbered` gives for its own, without those it gives none for.
+    pub(super) fn renumbered(&self, renumbered: impl Fn(u32) -> Option<u32>) -> Self {
+        let visits = self.visits.iter();
+        let visits = visits.filter_map(|(id, visits)| Some((renumbered(id)?, visits)));
+        Self {
+            visits: visits.collect(),
+            turns: self.turns,
+        }
+    }
+
     /// What the visits it holds come to in a digest.
     pub(super) fn digest(&self) -> u64 {
         let visits = self.visits.iter();

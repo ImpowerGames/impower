@@ -85,7 +85,7 @@ impl Story {
 
     /// What the variable that `name` names holds, as a local of the function that is running or as a global, or `None` where the story holds no variable of the name.
     pub(super) fn variable_held(&mut self, name: StringIndex) -> Result<Option<Value>, Fault> {
-        let global = self.linked.name(name).global;
+        let global = self.slot_linked(self.linked.name(name));
         let written = self.name_of(name)?;
         let local = self.frames.find(written, self.mark_of(name));
         let local = self.local_value(local, global);
@@ -152,12 +152,11 @@ impl Story {
             return self.read_dotted(host, name, link, string);
         }
         let local = self.frames.find(string, self.mark_of(name));
-        if let Some(value) = self.local_value(local, link.global) {
+        let global = self.slot_linked(link);
+        if let Some(value) = self.local_value(local, global) {
             return Ok(value);
         }
-        let held = link
-            .global
-            .and_then(|slot| self.globals.get(slot, &self.heap));
+        let held = global.and_then(|slot| self.globals.get(slot, &self.heap));
         if !link.globals_table || held.is_some() {
             self.note_global(string);
         }
@@ -308,7 +307,7 @@ impl Story {
         let string = self.name_of(name)?;
         if assignment.declares() {
             if assignment.is_global() {
-                let slot = self.global_slot(link.global, string)?;
+                let slot = self.global_slot(link, string)?;
                 if self.globals.is_frozen(&self.heap) {
                     return Err(Raised::Readonly.into());
                 }
@@ -334,7 +333,7 @@ impl Story {
                 self.store_cell(host, cell, value)
             }
             None => {
-                let slot = self.global_slot(link.global, string)?;
+                let slot = self.global_slot(link, string)?;
                 if !self.globals.is_guarded(&self.heap) {
                     self.assign_global(slot, value);
                     return Ok(());
@@ -390,13 +389,15 @@ impl Story {
         self.store_value(host, Value::Table(table), Value::String(name), value)
     }
 
-    /// The slot of the global named `name`, which is `linked` where linking gave the name one.
-    fn global_slot(
-        &mut self,
-        linked: Option<GlobalSlot>,
-        name: StringId,
-    ) -> Result<GlobalSlot, Fault> {
-        let slot = linked.or_else(|| self.globals.slot_for(name));
+    /// The slot of the global that linking found under a name, where it found one.
+    fn slot_linked(&self, link: Name) -> Option<GlobalSlot> {
+        self.globals.linked(link.global?)
+    }
+
+    /// The slot of the global named `name`, which linking resolved as `link`.
+    fn global_slot(&mut self, link: Name, name: StringId) -> Result<GlobalSlot, Fault> {
+        let slot = self.slot_linked(link);
+        let slot = slot.or_else(|| self.globals.slot_for(name));
         Ok(slot.ok_or(VmAbort::Unlinked)?)
     }
 
@@ -415,7 +416,7 @@ impl Story {
         let cell = if let Some(cell) = local.and_then(|place| self.cell_of_local(place)) {
             cell
         } else {
-            let slot = self.global_slot(link.global, string)?;
+            let slot = self.global_slot(link, string)?;
             let cell = self.globals.cell(slot, &mut self.heap);
             cell.ok_or(VmAbort::Unlinked)?
         };
@@ -752,7 +753,7 @@ impl Story {
                 return Err(Raised::Readonly.into());
             }
             let is_new = self.globals.slot_of(name).is_none();
-            let slot = self.global_slot(None, name)?;
+            let slot = self.global_slot(Name::default(), name)?;
             let value = self.plain(value);
             self.assign_global(slot, value);
             if is_new {
