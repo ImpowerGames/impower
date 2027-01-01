@@ -242,7 +242,7 @@ describe("a `break` or `continue` in an option on a scene's `&` line leaves the 
   });
 });
 
-describe("a closer that closes the bracket around an alternator ends it, with or without its `end` (I-1474)", () => {
+describe("a closer that closes the bracket around an alternator ends it, with or without its `end` (I-1470)", () => {
   test.for<Read>([
     ["return tostring(cycle | 1 | 3 end)", "1", "3"],
     ["return tostring(cycle | 1 | 3)", "1", "3"],
