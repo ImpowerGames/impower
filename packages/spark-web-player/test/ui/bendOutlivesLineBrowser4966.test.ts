@@ -32,9 +32,18 @@ const showing = (name: string) => `image = "${picture("speech")}"
 
 const ANSWERS_AFTER_MS = 30;
 
+const WIDTH_READ_TO_PX = 1;
+
+const ENOUGH_FRAMES = 3;
+
 const SAMPLED = [
   ["", 0],
   [", when the first frames of the bend go by unsampled (I-5013)", 2],
+] as const;
+
+const ON_TIME_OR_LATE = [
+  ["", 0],
+  [", when a sample is taken late and the next frame is drawn late (I-5122)", 100],
 ] as const;
 
 let stage: BendStage;
@@ -69,13 +78,16 @@ function expectBends(frames: BendSample[][], from: Shape, to: Shape) {
   const [low, high] = [Math.min(start, end) + 2, Math.max(start, end) - 2];
   const between = frames.map(([sample]) => sample!).filter(({ wide }) => wide > low && wide < high);
   expect(new Set(between.map(({ wide }) => wide)).size, told(frames)).toBeGreaterThan(8);
-  expect(between.at(-1)!.at - between[0]!.at, told(frames)).toBeGreaterThan(BEND_MS * 0.75);
+  const [first, last] = [between[0]!, between.at(-1)!];
+  const share = Math.abs((last.wide - first.wide) / (end - start));
+  expect(last.drawn - first.drawn, told(frames)).toBeGreaterThan(BEND_MS * share * 0.75);
 }
 
 function expectNoJump(frames: BendSample[][], perMs: number) {
   const jumps = frames.slice(2).flatMap(([sample], i) => {
     const before = frames[i + 1]![0]!;
-    return Math.abs(sample!.wide - before.wide) > (sample!.at - before.at + 34) * perMs ? [`${before.at} ms ${before.wide} to ${sample!.wide}`] : [];
+    const passed = sample!.drawn - before.drawn;
+    return Math.abs(sample!.wide - before.wide) > passed * perMs + WIDTH_READ_TO_PX ? [`${before.at} ms ${before.wide} to ${sample!.wide}`] : [];
   });
   expect(jumps, told(frames)).toEqual([]);
 }
@@ -85,6 +97,28 @@ function expectWordsWait(frames: BendSample[][], to: Shape) {
   expect(typed, told(frames)).toBeGreaterThan(0);
   expect(frames.slice(typed).every(([sample]) => reads(sample, to)), told(frames)).toBe(true);
 }
+
+describe("how far a picture may move between two drawn frames (I-5122)", () => {
+  const moves = (drawn: number, wide: number) =>
+    [
+      { at: 286.5, drawn: 6220.4, wide: 76.9 },
+      { at: 305.4, drawn: 6237.1, wide: 75.1 },
+      { at: 319, drawn, wide },
+    ].map((sample) => [{ width: 320, shown: picture("action"), presence: null, opacity: 1, pictured: 1, letters: 21, leaving: false, unfitted: 0, ...sample }]);
+
+  test.each([
+    ["a frame drawn late, with the picture as far along as its speed takes it", 6287, 70, false],
+    ["a frame drawn late, with the picture further along", 6287, 67, true],
+    ["a frame drawn on time, with the picture as far along as in the late one", 6253.8, 70, true],
+  ])("%s", (_, drawn, wide, jumps) => {
+    const check = expect(() => expectNoJump(moves(drawn, wide), 0.1));
+    if (jumps) {
+      check.toThrow("305.4 ms 75.1 to");
+    } else {
+      check.not.toThrow();
+    }
+  });
+});
 
 describe("in Chromium, a box's picture bends on beside the line that follows the one that changed it (#4966)", () => {
   test.each([
@@ -120,14 +154,16 @@ describe("in Chromium, a box's picture bends on beside the line that follows the
     });
   }, 60_000);
 
-  test("a click after its words, on a line that changes the picture back, turns the bend round from where it is", async () => {
+  test.each(ON_TIME_OR_LATE)("a click after its words, on a line that changes the picture back, turns the bend round from where it is%s", async (_, late) => {
     await played(story(CHOICE, [OPENS, `<speed=0>${LONG}`]), async (probe) => {
+      await probe("makeSampleLate", late);
       const frames: BendSample[][] = await probe("advance", ".box", ".frame", 300);
+      expect(await probe("lateSamples")).toBe(late > 0 ? 1 : 0);
       const last = frames.at(-1)![0]!;
       expect(last.wide > SHAPES.action + 5 && last.wide < SHAPES.speech - 5, told(frames)).toBe(true);
       await probe("click");
       const turned: BendSample[][] = await probe("watch", ".box", ".frame", 1200);
-      const all = [...frames, ...turned.map((boxes) => boxes.map((sample) => ({ ...sample, at: sample.at + last.at })))];
+      const all = [...frames, ...turned];
       expectNoJump(all, 0.1);
       expect(Math.min(...all.map(([sample]) => sample!.wide)), told(all)).toBeGreaterThan(SHAPES.action + 2);
       await expectEnds(probe, all, "speech");
@@ -178,7 +214,7 @@ describe("in Chromium, what ends the lines since the last click ends a bend that
     await played(SOURCE, async (probe) => {
       await midway(probe);
       await probe("click");
-      const clicked: BendSample[][] = await probe("watch", ".box", ".frame", 200);
+      const clicked: BendSample[][] = await probe("watch", ".box", ".frame", 200, ENOUGH_FRAMES);
       expect(clicked.slice(2).every(([sample]) => reads(sample, "action") && sample!.letters > 0), told(clicked)).toBe(true);
       await expectEnds(probe, clicked, "action");
     });
@@ -188,8 +224,7 @@ describe("in Chromium, what ends the lines since the last click ends a bend that
     await played(SOURCE, async (probe) => {
       await midway(probe);
       await probe("stepBack");
-      const back: BendSample[][] = await probe("watch", ".box", ".frame", 200);
-      expect(back.length).toBeGreaterThan(2);
+      const back: BendSample[][] = await probe("watch", ".box", ".frame", 200, ENOUGH_FRAMES);
       expect(back.every(([sample]) => reads(sample, "action") && sample!.letters === 0), told(back)).toBe(true);
     });
   }, 60_000);
@@ -199,10 +234,9 @@ describe("in Chromium, what ends the lines since the last click ends a bend that
       await midway(probe);
       const save = await probe("save");
       await probe("boot", SOURCE, stage.css, PICTURES, save);
-      const loaded: BendSample[][] = await probe("watch", ".box", ".frame", 400);
-      const late = loaded.filter(([sample]) => sample!.at > 150);
-      expect(late.length, told(loaded)).toBeGreaterThan(2);
-      expect(late.every(([sample]) => reads(sample, "action")), told(loaded)).toBe(true);
+      await probe("watch", ".box", ".frame", 150);
+      const loaded: BendSample[][] = await probe("watch", ".box", ".frame", 250, ENOUGH_FRAMES);
+      expect(loaded.every(([sample]) => reads(sample, "action")), told(loaded)).toBe(true);
       await expectEnds(probe, loaded, "action");
     });
   }, 60_000);
@@ -212,11 +246,9 @@ describe("in Chromium, what ends the lines since the last click ends a bend that
     await played(
       SOURCE,
       async (probe) => {
-        const frames: BendSample[][] = await probe("replay", lineOf("Hello there."), lineOf(OPENS), ".box", ".frame", 200);
-        expect(frames.length).toBeGreaterThan(2);
+        await probe("replay", lineOf("Hello there."), lineOf(OPENS), ".box", ".frame", 200, ENOUGH_FRAMES);
         await probe("preview", lineOf(LONG));
-        const settled: BendSample[][] = await probe("watch", ".box", ".frame", 200);
-        expect(settled.length).toBeGreaterThan(2);
+        const settled: BendSample[][] = await probe("watch", ".box", ".frame", 200, ENOUGH_FRAMES);
         expect(settled.every(([sample]) => reads(sample, "action") && sample!.letters > 0), told(settled)).toBe(true);
       },
       false,

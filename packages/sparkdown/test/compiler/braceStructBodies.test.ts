@@ -61,7 +61,7 @@ function diagnosticsOf(text: string): Found[] {
 const errorsOf = (text: string) =>
   diagnosticsOf(text).filter((d) => d.severity === 1);
 
-const STYLE_INDENTED = `define style.chip {
+const STYLE_INDENTED = `define style.span {
   cursor = "pointer"
   (&.secondary) {
     background_color = "slate50"
@@ -81,7 +81,7 @@ const STYLE_INDENTED = `define style.chip {
 }
 `;
 
-const STYLE_BRACED = `define style.chip {
+const STYLE_BRACED = `define style.span {
   cursor = "pointer"
   (&.secondary) { background_color = "slate50" }
   (> text.label) { text_weight = 600 }
@@ -195,9 +195,9 @@ const THEME_BRACED = `define theme.dusk {
 
 describe("a brace body lowers to the struct of its multiline blocks", () => {
   test("a style with nested selectors, states and a breakpoint", () => {
-    const indented = structOf(STYLE_INDENTED, "style", "chip");
+    const indented = structOf(STYLE_INDENTED, "style", "span");
     expect(indented["&.secondary"]).toEqual({ background_color: "slate50" });
-    expect(structOf(STYLE_BRACED, "style", "chip")).toEqual(indented);
+    expect(structOf(STYLE_BRACED, "style", "span")).toEqual(indented);
   });
 
   test("an animation whose keyframes are a list, with timing", () => {
@@ -219,14 +219,14 @@ describe("a brace body lowers to the struct of its multiline blocks", () => {
   });
 
   test("a selector holding `--` keeps it in the header", () => {
-    const braced = `define style.t {
+    const braced = `define style.box {
   (&.card--large) { opacity = 0.5 }
   (&.primary--active) {
     opacity = 1
   }
 }
 `;
-    const indented = `define style.t {
+    const indented = `define style.box {
   (&.card--large) {
     opacity = 0.5
   }
@@ -235,36 +235,36 @@ describe("a brace body lowers to the struct of its multiline blocks", () => {
   }
 }
 `;
-    const struct = structOf(braced, "style", "t");
+    const struct = structOf(braced, "style", "box");
     expect(struct["&.card--large"]).toEqual({ opacity: "0.5" });
-    expect(struct).toEqual(structOf(indented, "style", "t"));
+    expect(struct).toEqual(structOf(indented, "style", "box"));
     expect(errorsOf(braced).map((error) => error.text)).toEqual(["card--large", "primary--active"]);
-    const attribute = `define style.t {
+    const attribute = `define style.box {
   (&[data-label=true--suffix]) { color = "red" }
 }
 `;
-    expect(structOf(attribute, "style", "t")).toEqual(
+    expect(structOf(attribute, "style", "box")).toEqual(
       structOf(
-        `define style.t {
+        `define style.box {
   (&[data-label=true--suffix]) {
     color = "red"
   }
 }
 `,
         "style",
-        "t",
+        "box",
       ),
     );
-    expect(structOf(attribute, "style", "t")["&[data-label=true--suffix]"]).toEqual({
+    expect(structOf(attribute, "style", "box")["&[data-label=true--suffix]"]).toEqual({
       color: "red",
     });
-    const quoted = `define style.t {
+    const quoted = `define style.box {
   (&[data-label="x"]) { color = "red" }
   (&[data-label="true--suffix"]) { color = "green" }
   (&[data-label="a b;{"]) { color = "blue" }
 }
 `;
-    const quotedIndented = `define style.t {
+    const quotedIndented = `define style.box {
   (&[data-label="x"]) {
     color = "red"
   }
@@ -276,20 +276,20 @@ describe("a brace body lowers to the struct of its multiline blocks", () => {
   }
 }
 `;
-    expect(structOf(quoted, "style", "t")).toEqual(
-      structOf(quotedIndented, "style", "t"),
+    expect(structOf(quoted, "style", "box")).toEqual(
+      structOf(quotedIndented, "style", "box"),
     );
-    expect(structOf(quoted, "style", "t")['&[data-label="x"]']).toEqual({
+    expect(structOf(quoted, "style", "box")['&[data-label="x"]']).toEqual({
       color: "red",
     });
     expect(errorsOf(quoted)).toEqual([]);
-    const single = `define style.t {
+    const single = `define style.box {
   (&[data-label='a;b']) { opacity = 0.5 }
   (&[data-label='space ; { --'], &[data-kind="x"]) = { opacity = 0.25 }
   (> text) { text_color = "white", text_size = "24px" }
 }
 `;
-    const singleIndented = `define style.t {
+    const singleIndented = `define style.box {
   (&[data-label='a;b']) {
     opacity = 0.5
   }
@@ -302,10 +302,10 @@ describe("a brace body lowers to the struct of its multiline blocks", () => {
   }
 }
 `;
-    expect(structOf(single, "style", "t")).toEqual(
-      structOf(singleIndented, "style", "t"),
+    expect(structOf(single, "style", "box")).toEqual(
+      structOf(singleIndented, "style", "box"),
     );
-    expect(Object.keys(structOf(single, "style", "t"))).toEqual(
+    expect(Object.keys(structOf(single, "style", "box"))).toEqual(
       expect.arrayContaining(["&[data-label='a;b']", "> text"]),
     );
     expect(errorsOf(single)).toEqual([]);
@@ -335,7 +335,7 @@ describe("a brace body lowers to the struct of its multiline blocks", () => {
     const messages = (text: string) =>
       diagnosticsOf(text).map((d) => d.message);
     for (const [indented, braced, type, name] of [
-      [STYLE_INDENTED, STYLE_BRACED, "style", "chip"],
+      [STYLE_INDENTED, STYLE_BRACED, "style", "span"],
       [LIST_INDENTED, LIST_BRACED, "animation", "throb"],
       [POSITIONS_INDENTED, POSITIONS_BRACED, "animation", "fade"],
       [THEME_INDENTED, THEME_BRACED, "theme", "dusk"],
@@ -377,9 +377,9 @@ describe("block spellings", () => {
     );
     expect(withEquals).toEqual(without);
     expect(withEquals.timing).toEqual({ duration: 1, delay: 2 });
-    const style = (text: string) => structOf(text, "style", "s");
-    expect(style("define style.s {\n  (&.a) = { color = \"red\" }\n}\n")).toEqual(
-      style("define style.s {\n  (&.a) { color = \"red\" }\n}\n"),
+    const style = (text: string) => structOf(text, "style", "span");
+    expect(style("define style.span {\n  (&.a) = { color = \"red\" }\n}\n")).toEqual(
+      style("define style.span {\n  (&.a) { color = \"red\" }\n}\n"),
     );
   });
 
@@ -427,17 +427,17 @@ describe("block spellings", () => {
   });
 
   test("a value ends at `;` and at the block's `}`, and a quoted value may hold `{`, `}` and `;`", () => {
-    const braced = `define style.s {
+    const braced = `define style.span {
   (&.a) { color = "red"; content = "a { b } ; c"; width = "10px" }
 }
 `;
-    const style = structOf(braced, "style", "s");
+    const style = structOf(braced, "style", "span");
     expect(style["&.a"]).toEqual({
       color: "red",
       content: "a { b } ; c",
       width: "10px",
     });
-    const indented = `define style.s {
+    const indented = `define style.span {
   (&.a) {
     color = "red"
     content = "a { b } ; c"
@@ -445,7 +445,7 @@ describe("block spellings", () => {
   }
 }
 `;
-    expect(structOf(indented, "style", "s")).toEqual(style);
+    expect(structOf(indented, "style", "span")).toEqual(style);
     const messages = (text: string) =>
       diagnosticsOf(text).map((d) => `${d.severity} ${d.message}`);
     expect(messages(braced)).toEqual(messages(indented));
@@ -686,12 +686,12 @@ describe("commas", () => {
   });
 
   test("a comma between a property and a nested block separates them, and the block keeps its own header", () => {
-    const style = `define style.banner {
+    const style = `define style.preformatted {
   (&.card) { opacity = 0.5, (> text) { text_color = "red" } }
 }
 `;
     expect(errorsOf(style)).toEqual([]);
-    expect(structOf(style, "style", "banner")["&.card"]).toEqual({
+    expect(structOf(style, "style", "preformatted")["&.card"]).toEqual({
       opacity: "0.5",
       "> text": { text_color: "red" },
     });
@@ -727,25 +727,25 @@ describe("commas", () => {
       { targets: ["b"], state: "eyes.closed", fill: "blue" },
     ]);
 
-    const style = (sep: string) => `define style.s {
+    const style = (sep: string) => `define style.span {
   (&.a) { opacity = 1${sep} text_color = "red"${sep} (> text) { margin = 2${sep} padding = 3 } }
 }
 `;
     expect(errorsOf(style(","))).toEqual([]);
-    expect(structOf(style(","), "style", "s")).toEqual(
-      structOf(style(";"), "style", "s"),
+    expect(structOf(style(","), "style", "span")).toEqual(
+      structOf(style(";"), "style", "span"),
     );
   });
 
   test("a comma inside a property's value stays part of the value", () => {
-    const text = `define style.s {
+    const text = `define style.span {
   (&.a) {
     transition_property = "background-color, opacity"
     font_family = "\\"Courier Prime\\", serif"
   }
 }
 `;
-    expect(structOf(text, "style", "s")["&.a"]).toEqual({
+    expect(structOf(text, "style", "span")["&.a"]).toEqual({
       transition_property: "background-color, opacity",
       font_family: '"Courier Prime", serif',
     });

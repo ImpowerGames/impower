@@ -34,7 +34,7 @@ describe("`as` after a finished declaration header", () => {
     "define character.hero as@0",
     "define character.hero a@0 { }",
     "define character.hero a@0 -- as usual",
-    "define style.chip a@0",
+    "define style.span a@0",
     "scene start\n  define character.hero a@0\nend",
     "component tile a@0",
     "component tile(title) a@0",
@@ -85,7 +85,7 @@ describe("`as` after a finished declaration header", () => {
 
 describe("the body's opening brace", () => {
   const NAMES = {
-    define: ["character.hero", "style.chip", "hero"],
+    define: ["character.hero", "style.span", "hero"],
     layout: ["hall"],
     component: ["tile", "tile(title)"],
   };

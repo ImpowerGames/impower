@@ -8,8 +8,10 @@ function ruleAt(css: string, selector: string, scope = "#game"): { at: number; b
 }
 
 const SOURCE = `store n = 0
-define style.locked {
-  interactable = false
+override style.main {
+  (>> locked) {
+    interactable = false
+  }
 }
 replace layout main {
   column {
@@ -70,9 +72,9 @@ describe("handler pointer opt-in in the page", () => {
     expect(control!.hasAttribute("data-ui-handler")).toBe(true);
     expect(reaches(control!)).toBe(false);
 
-    const locked = ruleAt(css, ".locked", "#game#game");
-    expect(locked.at).toBeGreaterThan(layouts.at);
-    expect(locked.body).toMatch(/pointer-events: none;/);
+    const main = ruleAt(css, ".main", "#game#game");
+    expect(main.at).toBeGreaterThan(layouts.at);
+    expect(main.body).toMatch(/& \.locked \{[^}]*pointer-events: none;/);
   });
 
   test("only the ui writes the handler marker", async () => {

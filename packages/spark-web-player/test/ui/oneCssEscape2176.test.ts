@@ -105,8 +105,10 @@ define font.plain {
   src = "plain.woff2"
 }
 
-define style.tile {
-  text_font = "face0"
+override style.main {
+  (>> tile) {
+    text_font = "face0"
+  }
 }
 
 replace layout main {

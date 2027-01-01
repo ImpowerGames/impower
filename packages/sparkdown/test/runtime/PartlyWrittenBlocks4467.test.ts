@@ -425,9 +425,9 @@ describe("a block over a held definition whose own block is a table from a varia
 
 describe("a block of a style", () => {
   const STYLE = lines("store mine = { color = 'green' }", "store blue = 'blue'", "store thin = '1px'", "define style { hover { color = blue, opacity = 1, focus { color = thin } } }");
-  const HOVER = "{style.card_like.hover == mine} {style.card_like.hover == style.hover} {style.card_like.hover.color} {style.card_like.hover.opacity}";
-  const card = (block: string) => `define style.card_like { ${block} }`;
-  const change = (block: string) => `override style.card_like { ${block} }`;
+  const HOVER = "{style.box.hover == mine} {style.box.hover == style.hover} {style.box.hover.color} {style.box.hover.opacity}";
+  const card = (block: string) => `define style.box { ${block} }`;
+  const change = (block: string) => `override style.box { ${block} }`;
 
   test.for<[string, string[], string]>([
     ["is the table that a definition gives", [card("hover = mine")], "true false green nil"],
@@ -440,12 +440,12 @@ describe("a block of a style", () => {
     ["is the definition's own when an override writes it empty", [card("size = blue"), change("hover { }")], "false false blue 1"],
     ["is the definition's own when an override writes constants", [card("size = blue"), change("hover { color = 'red' }")], "false false blue 1"],
   ])("%s", ([, definitions, shown], context) => {
-    expect(play([STYLE, ...definitions], [HOVER, "& style.card_like.hover.color = 'new'", "{style.hover.color}"], context)).toEqual([shown, "blue"]);
+    expect(play([STYLE, ...definitions], [HOVER, "& style.box.hover.color = 'new'", "{style.hover.color}"], context)).toEqual([shown, "blue"]);
   });
 
   test("from another style stays that style's block after an override of another property", (context) => {
-    const definitions = ["define style.other { hover { border = thin } }", card("hover = style.other.hover"), change("size = blue")];
-    expect(play([STYLE, ...definitions], ["{style.card_like.hover == style.other.hover} {style.card_like.hover.border} {style.card_like.hover.color}"], context)).toEqual(["true 1px blue"]);
+    const definitions = ["define style.span { hover { border = thin } }", card("hover = style.span.hover"), change("size = blue")];
+    expect(play([STYLE, ...definitions], ["{style.box.hover == style.span.hover} {style.box.hover.border} {style.box.hover.color}"], context)).toEqual(["true 1px blue"]);
   });
 
   test.for<[string, string, string]>([
@@ -456,17 +456,17 @@ describe("a block of a style", () => {
     ["another field", "hover { border = thin }", "false green nil 1px 7"],
   ])("is a copy of a variable's table when an override writes %s", ([, block, shown], context) => {
     const definitions = ["store green = 'green'", "store given = setmetatable({ color = green }, { __index = { extra = 7 } })", "store equal = { color = green }", card("hover = given"), change(block)];
-    const body = ["{style.card_like.hover == given} {style.card_like.hover.color} {style.card_like.hover.opacity} {style.card_like.hover.border} {style.card_like.hover.extra}", "& style.card_like.hover.color = 'new'", "{given.color} {equal.color} {style.card_like.hover.color}"];
+    const body = ["{style.box.hover == given} {style.box.hover.color} {style.box.hover.opacity} {style.box.hover.border} {style.box.hover.extra}", "& style.box.hover.color = 'new'", "{given.color} {equal.color} {style.box.hover.color}"];
     expect(play([STYLE, ...definitions], body, context)).toEqual([shown, "green green new"]);
   });
 
   test("in a block that an override writes empty is the definition's own", (context) => {
-    const body = ["& style.card_like.hover.focus.color = 'new'", "{style.hover.focus.color} {style.card_like.hover.focus.color} {style.card_like.hover.color}"];
+    const body = ["& style.box.hover.focus.color = 'new'", "{style.hover.focus.color} {style.box.hover.focus.color} {style.box.hover.color}"];
     expect(play([STYLE, card("size = blue"), change("hover { focus { } }")], body, context)).toEqual(["1px new blue"]);
   });
 
   test("that an override writes with constants alone puts no style into the story", (context) => {
-    expect(play([STYLE, card("opacity = 3"), change("hover { color = 'red' }")], ["{style.card_like == nil}"], context)).toEqual(["true"]);
+    expect(play([STYLE, card("opacity = 3"), change("hover { color = 'red' }")], ["{style.box == nil}"], context)).toEqual(["true"]);
   });
 });
 

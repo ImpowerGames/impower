@@ -160,7 +160,7 @@ describe("a reference to another definition in a table", () => {
     ],
     [
       "is kept when it names a style by the name of a field the script's own style kind has",
-      ['override style { color = "blue" }', 'define style.color { color = "red" }'],
+      ['override style { color = "blue" }', 'component color { text "Hi" }', 'define style.color { color = "red" }'],
       "n = { slot = style.color, count = 1 + 2 }",
       NAMED,
       "style color",

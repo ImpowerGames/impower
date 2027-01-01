@@ -5,6 +5,7 @@ import {
   declaredStylesOf,
   mergedStyles,
   shownStyleOrigins,
+  shownStyles,
   type DeclaredStyles,
 } from "@impower/sparkdown/src/compiler/context";
 import type {
@@ -16,6 +17,7 @@ import type {
 import { rangesMeet } from "@impower/sparkdown/src/compiler/diagnostics";
 import { DiagnosticSeverity } from "@impower/sparkdown/src/compiler/types";
 import { rootLocator } from "@impower/sparkdown/src/compiler/workspace";
+import { chunkOfAddress } from "@impower/sparkdown/src/program/ProgramChunk";
 import type { ProgramRoot } from "@impower/sparkdown/src/program/ProgramRoot";
 import { START_FLOW_NAME } from "@impower/sparkdown/src/program/ProgramSymbols";
 import { authoredLocation } from "@impower/sparkdown/src/program/runDocument";
@@ -130,6 +132,25 @@ export class ProgramView {
       ];
     }
     return undefined;
+  }
+
+  statementLineOf(
+    address: ProgramAddress,
+  ): { script: number; line: number } | undefined {
+    const at = this.root.position(chunkOfAddress(address));
+    if (!at) {
+      return undefined;
+    }
+    const line = this.root.lineOf(at.sequence, at.entry);
+    const { uri, startLine } = authoredLocation({
+      uri: at.sequence.uri,
+      startLine: line,
+      endLine: line,
+    });
+    return {
+      script: Math.max(0, this._scripts.indexOf(uri)),
+      line: startLine,
+    };
   }
 
   documentLocation(
@@ -257,7 +278,7 @@ export class ProgramView {
 
   protected styles(): Record<string, unknown> | undefined {
     const { styles: compiled, styleOrigins: origins } = this._program;
-    const declared = this._declaredStyles;
+    const declared = this.shownDeclaredStyles();
     if (!declared) {
       this._overlaidStyles = undefined;
       return compiled;
@@ -271,8 +292,13 @@ export class ProgramView {
     return styles;
   }
 
+  protected shownDeclaredStyles(): DeclaredStyles | undefined {
+    const shown = this._declaredStyles && shownStyles(this._declaredStyles, this._program);
+    return shown && Object.keys(shown).length > 0 ? shown : undefined;
+  }
+
   styleOrigins(): StyleOrigins {
-    return shownStyleOrigins(compiledStylesOf(this._program), this._declaredStyles);
+    return shownStyleOrigins(compiledStylesOf(this._program), this.shownDeclaredStyles());
   }
 
   protected assignRuntimeDefines(

@@ -24,13 +24,14 @@ replace layout main {
   }
 }
 
-define style.said {
-  (@hide) { opacity = 0 }
-}
-
-define style.frame {
+override style.main {
+  (>> said) {
+    (@hide) { opacity = 0 }
+  }
   (@showing(portrait)) {
-    opacity = 1
+    (>> frame) {
+      opacity = 1
+    }
   }
 }
 
@@ -89,8 +90,10 @@ async function tick(coordinator: Coordinator<Game>, times = 10) {
   await flushMicrotasks(30);
 }
 
-const HIDES_AFTER_WORDS = `define style.told {
-  transition = "layout 0.2s"
+const HIDES_AFTER_WORDS = `override style.main {
+  (>> told) {
+    transition = "layout 0.2s"
+  }
 }
 
 ${SOURCE.replace(
@@ -271,12 +274,16 @@ replace layout stage {
   }
 }
 
-define style.frame {
+override style.main {
   (@showing(left)) {
-    opacity = 1
+    (>> frame) {
+      opacity = 1
+    }
   }
   (@showing(right)) {
-    opacity = 1
+    (>> frame) {
+      opacity = 1
+    }
   }
 }
 
@@ -376,9 +383,11 @@ layout gallery {
   end
 }
 
-define style.frame {
+override style.main {
   (@showing(face)) {
-    opacity = 1
+    (>> frame) {
+      opacity = 1
+    }
   }
 }
 `,
@@ -429,9 +438,11 @@ layout phone {
   }
 }
 
-define style.frame {
+override style.main {
   (@showing(face)) {
-    opacity = 1
+    (>> frame) {
+      opacity = 1
+    }
   }
 }
 
@@ -492,9 +503,11 @@ layout home {
   }
 }
 
-define style.frame {
+override style.main {
   (@showing(face)) {
-    opacity = 1
+    (>> frame) {
+      opacity = 1
+    }
   }
 }
 `,
@@ -533,12 +546,16 @@ replace layout main {
   }
 }
 
-define style.frame {
+override style.main {
   (@showing(first)) {
-    opacity = 1
+    (>> frame) {
+      opacity = 1
+    }
   }
   (@showing(second)) {
-    opacity = 1
+    (>> frame) {
+      opacity = 1
+    }
   }
 }
 

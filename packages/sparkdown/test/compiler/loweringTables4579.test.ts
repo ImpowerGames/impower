@@ -23,7 +23,7 @@ describe("a define's line that sets nothing has one code for each severity (I-45
     ["a statement", "  print(1)", "  new a = 1", coded("ignored-statement"), coded("unread-define-line")],
   ])("%s is a warning where Luau reads the line, and an error where it cannot", (_, readable, unreadable, accepted, refused) => {
     expect(leveled(`define hero {\n${readable}\n}\n${SCENE}`)).toEqual([[Warning, accepted]]);
-    expect(leveled(`define style.mine {\n${unreadable}\n}\n${SCENE}`)).toEqual([[Error, refused]]);
+    expect(leveled(`define style.box {\n${unreadable}\n}\n${SCENE}`)).toEqual([[Error, refused]]);
   });
 });
 

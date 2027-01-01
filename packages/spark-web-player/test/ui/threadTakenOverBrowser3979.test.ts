@@ -31,18 +31,19 @@ layout phone {
   ${layout}
 }
 
-define style.thread {
-  height = "150px"
-  overflow_y = "auto"
-}
-
-define style.bubble {
-  height = "50px"
-  flex_shrink = 0
-  transition_property = "opacity, layout"
-  transition_duration = "0.38s"
-  transition_timing_function = "linear"
-  (@initial) { opacity = 0 }
+define style.phone {
+  (>> thread) {
+    height = "150px"
+    overflow_y = "auto"
+  }
+  (>> bubble) {
+    height = "50px"
+    flex_shrink = 0
+    transition_property = "opacity, layout"
+    transition_duration = "0.38s"
+    transition_timing_function = "linear"
+    (@initial) { opacity = 0 }
+  }
 }
 
 scene start

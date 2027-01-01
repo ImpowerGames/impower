@@ -47,12 +47,16 @@ define style.menu@pause {
   opacity = 0.9
 }
 
+layout card@night {
+  box
+}
+
 layout menu@pause {
-  box.card@night
+  box
 }
 
 replace layout main {
-  box.card@night
+  box
 }
 `;
 
