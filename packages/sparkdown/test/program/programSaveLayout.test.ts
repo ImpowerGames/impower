@@ -167,9 +167,9 @@ describe("a fingerprint", () => {
       const declarations = [...root.sequences()].find((sequence) => sequence.flow === -1)!;
       return declarations.arrays.chunks.map(fingerprintOf);
     };
-    const [table, define] = prints("a = 10 // 2,", 'name = "a // b"');
-    const [otherTable, otherDefine] = prints("a = 10 // 3,", 'name = "a // c"');
-    const [spacedTable, spacedDefine] = prints("a  =  10  //  2,  -- a note", 'name  =  "a // b"');
+    const [table, define] = prints("a = 10 \\ 2,", 'name = "a // b"');
+    const [otherTable, otherDefine] = prints("a = 10 \\ 3,", 'name = "a // c"');
+    const [spacedTable, spacedDefine] = prints("a  =  10  \\  2,  -- a note", 'name  =  "a // b"');
     expect(otherTable).not.toBe(table);
     expect(otherDefine).not.toBe(define);
     expect(spacedTable).toBe(table);
