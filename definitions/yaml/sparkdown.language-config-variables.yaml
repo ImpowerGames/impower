@@ -2,7 +2,7 @@ LONG_BRACKET_STRING: '\[\[(?:[^\]]|\](?!\]))*\]\]|\[=\[(?:[^\]]|\](?!=\]))*\]=\]
 CODE_LITERAL: '"(?:[^"\\]|\\.)*"|''(?:[^''\\]|\\.)*''|`(?:[^`\\{]|\\.|\{(?:"(?:[^"\\]|\\.)*"|''(?:[^''\\]|\\.)*''|`(?:[^`\\]|\\.)*`|{{LONG_BRACKET_STRING}}|(?!{{LONG_BRACKET_STRING}})[^{}"''`])*\})*`|{{LONG_BRACKET_STRING}}|"(?!(?:[^"\\]|\\.)*")|''(?!(?:[^''\\]|\\.)*'')|`(?!(?:[^`\\{]|\\.|\{(?:"(?:[^"\\]|\\.)*"|''(?:[^''\\]|\\.)*''|`(?:[^`\\]|\\.)*`|{{LONG_BRACKET_STRING}}|(?!{{LONG_BRACKET_STRING}})[^{}"''`])*\})*`)'
 CLOSED_BLOCK_COMMENT: '/\*(?:[^*]|\*(?!/))*\*/'
 CODE_TOKEN: '(?:{{CODE_LITERAL}}|{{CLOSED_BLOCK_COMMENT}}|(?!--|//|/\*|{{LONG_BRACKET_STRING}})[^"''`])'
-COMMENT_TO_LINE_END: '(?:(?:--|//|/\*).*)?'
+COMMENT_TO_LINE_END: '(?:{{CLOSED_BLOCK_COMMENT}}\s*)*(?:(?:--|//|/\*(?!.*\*/)).*)?'
 FUNCTION_MODIFIERS: '(?:(?:local|export|(?:export\s+)?type)\s+)?'
 NAMED_FUNCTION_HEADER: '(?<=^\s*){{FUNCTION_MODIFIERS}}function\s+[^\s(]+\s*\('
 ANONYMOUS_FUNCTION_HEADER: '(?<=(?:[=(,{[]|\b(?:return|and|or|not|then|else))\s*)function\s*\((?=\s*(?:(?:\.\.\.|[A-Za-z_]\w*)\s*,\s*)*(?:(?:\.\.\.|[A-Za-z_]\w*)\s*:.*|(?:(?:\.\.\.|[A-Za-z_]\w*)\s*)?(?:,|\)(?:\s*:.*)?)?\s*{{COMMENT_TO_LINE_END}})$)'

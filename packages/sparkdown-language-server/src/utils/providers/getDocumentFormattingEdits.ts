@@ -7,7 +7,7 @@ import { endKeywordOf, flowBlockHolding, flowBlocksAround } from "@impower/spark
 import { isDefineMethodCall } from "@impower/sparkdown/src/compiler/syntax";
 import { isNameChar, JOINING_PAIRS } from "@impower/sparkdown/src/compiler/syntax";
 import { isStatement, nodeAfter, nodeBefore, nodesBeside, topLevelNodes } from "@impower/sparkdown/src/compiler/syntax";
-import { blockCommentOpener, startsComment } from "@impower/sparkdown/src/compiler/syntax";
+import { blockCommentOpener, isBlankOrComment } from "@impower/sparkdown/src/compiler/syntax";
 import { nodeNameSet } from "@impower/sparkdown/src/compiler/syntax";
 import { closingBrace, oneLineTableBraces } from "@impower/sparkdown/src/compiler/syntax";
 import { reassignmentParts } from "@impower/sparkdown/src/compiler/syntax";
@@ -801,7 +801,7 @@ function continuationAfterComments(
     const first = text.search(/\S/);
     if (first < 0) continue;
     const rest = text.slice(first);
-    if (startsComment(rest)) continue;
+    if (isBlankOrComment(rest)) continue;
     const lineStart = document.offsetAt({ line: l, character: 0 });
     const pos = lineStart + first;
     const continues = getStack<SparkdownNodeName>(tree, pos, 1).some(
@@ -959,7 +959,7 @@ export const getFormatting = (
     const line = document.positionAt(pos).line;
     if (line <= 0) return;
     if (isBlankLine(line - 1)) return;
-    if (startsComment(document.getLineText(line - 1).trim())) return;
+    if (isBlankOrComment(document.getLineText(line - 1))) return;
     const insertPos: Position = { line, character: 0 };
     pushIfInRange({
       lineNumber: line + 1,
@@ -1072,7 +1072,7 @@ export const getFormatting = (
           lastElementLevel = undefined;
         }
         const trimmedLine = lineText.trimStart();
-        const isCommentLine = startsComment(trimmedLine);
+        const isCommentLine = isBlankOrComment(trimmedLine);
         let commentsContinuation = false;
         if (isCommentLine) {
           const line = range.start.line;

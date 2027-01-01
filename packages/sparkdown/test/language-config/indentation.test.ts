@@ -378,6 +378,28 @@ describe("the stated reach of the indent patterns' comment scanner (GRAMMAR.md 8
   });
 });
 
+describe("a `/* */` comment on a line of code", () => {
+  const indents = (config: LanguageConfig, line: string) =>
+    [config.indentationRules.increaseIndentPattern, config.indentationRules.indentNextLinePattern].some((pattern) => new RegExp(pattern!).test(line)) ||
+    config.onEnterRules.some((rule) => rule.action.indent === "indent" && new RegExp(rule.beforeText, "u").test(line));
+
+  it("goes on with the line's code where it closes", () => {
+    for (const line of ["local x = /* note */ 1", "local t = { /* note */ 1 }", "if x then /* note */ return 1 end", "local f = function() /* note */ return 1 end"]) {
+      expect(indents(LUAU, line), line).toBe(false);
+    }
+    for (const line of ["store coins = /* note */ 9", "local t = { /* note */ 1 }"]) {
+      expect(new RegExp(STORY.indentationRules.indentNextLinePattern!).test(line), line).toBe(false);
+      expect(new RegExp(STORY.indentationRules.increaseIndentPattern).test(line), line).toBe(false);
+    }
+  });
+
+  it("ends the line where nothing follows it", () => {
+    for (const line of ["local x = /* note */", "if x then /* note */ // note", "if x then /* note */ /* note", "local t = { // /* note */"]) {
+      expect(indents(LUAU, line), line).toBe(true);
+    }
+  });
+});
+
 describe("the stated limits of the story function alternative (GRAMMAR.md 8.2)", () => {
   const storyIncrease = new RegExp(STORY.indentationRules.increaseIndentPattern);
 

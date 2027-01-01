@@ -237,6 +237,16 @@ describe("a comment after a tag", () => {
     expect(played.shown).toEqual(["Hello."]);
   });
 
+  test.each([
+    ['Go # see {"http://example.com"}', "Go"],
+    ['Go # see {"/*"} now // note', "Go"],
+    ['Go [only # see {"http://example.com"}] gone', "Go only"],
+    [`Go [only # see {"a // b" .. '/*'} now] gone`, "Go only"],
+    ["Go # see {1 /* note */} now", "Go"],
+  ])("an option's tag reads a value in braces whole: `%s`", (option, label) => {
+    expect(play(scene("choose", `  * ${option}`, "    Gone.", "end")).choices).toEqual([label]);
+  });
+
   test("a comment that runs on past a tag's line ends the tag", () => {
     expect(play(scene("Hello. # pause /* note", "note */", "Next.")).tags).toEqual(["pause"]);
   });
@@ -272,8 +282,10 @@ describe("the title page", () => {
     expect(program.frontMatter).toEqual({ title: ["The Fare"], draft: ["2"] });
   });
 
-  test("a type-checking mode may have a comment after it", () => {
-    expect(compile(`---\ntypecheck: strict // note\n---\n${scene("Hi.")}`).diagnostics).toEqual([]);
+  test("a type-checking mode may have a comment beside it", () => {
+    for (const value of ["strict // note", "strict /* note */", "/* note */ strict", "/* note */ strict /* note */ // note"]) {
+      expect(compile(`---\ntypecheck: ${value}\n---\n${scene("Hi.")}`).diagnostics, value).toEqual([]);
+    }
   });
 });
 
@@ -290,6 +302,27 @@ describe("a layout attribute's value", () => {
     ["image #src=art/a.png/* note */", "art/a.png"],
   ])("`%s` holds `%s`", (line, value) => {
     expect(sourceOf(line)).toBe(value);
+  });
+
+  const rowOf = (...head: string[]) => {
+    const { program } = play(`store n = 4\nlayout hud {\n${head.map((line) => `  ${line}\n`).join("")}    text "Hi"\n  }\n}\n${scene("Hi.")}`);
+    return (program as any).sparkle.layouts.hud.children[0];
+  };
+
+  test.each([
+    "row #width=calc(1px)//note",
+    "row #width=calc(1px)/* note */ {",
+    "row #width=calc(1px) /* note */ {",
+  ])("a value in parentheses ends at the comment in `%s`", (line) => {
+    const row = line.endsWith("{") ? rowOf(line) : (play(`layout hud {\n  ${line}\n}\n${scene("Hi.")}`).program as any).sparkle.layouts.hud.children[0];
+    expect(row.props.width.value).toBe("calc(1px)");
+  });
+
+  test.each([
+    ["a value in braces", ["row #gap={n} /* note", "  note */ {"]],
+    ["a handler in braces", ["row @click={ print(n) } /* note", "  note */ {"]],
+  ])("a comment over lines after %s leaves the element its children", (_place, head) => {
+    expect(rowOf(...head).children).toHaveLength(1);
   });
 });
 
@@ -326,6 +359,7 @@ describe("a `/*` that is never closed", () => {
     ["a type", "function f()\n  local a: number /* open\n  return a\nend\n"],
     ["a define body", 'define character.X {\n  name = "X" /* open\n}\n'],
     ["a layout body", 'layout hud {\n  text "Hi" /* open\n}\n'],
+    ["a layout body, after a value in braces", "store n = 4\nlayout hud {\n  row #gap={n} /* open\n}\n"],
     ["a story line", "scene start\n  Hi. /* open\nend\n"],
     ["an arm", "scene start\n  A .. queue | red /* open | blue .. door.\nend\n"],
     ["an arm after a divert", "scene start\n  queue\n    | -> start /* open\n  end\nend\n"],
@@ -334,7 +368,7 @@ describe("a `/*` that is never closed", () => {
     const { diagnostics } = compile(text);
     const line = text.split("\n").findIndex((l) => l.includes("/*"));
     expect(diagnostics.filter((d) => d.includes(OPENER))).toEqual([expect.stringMatching(new RegExp(`^${line + 1}:${text.split("\n")[line]!.indexOf("/*")} `))]);
-    expect(diagnostics.join("\n")).not.toContain("unfinished comment");
+    expect(diagnostics.join("\n")).not.toMatch(/Expected |unfinished comment/);
   });
 
   test("is reported at its opener in a module", () => {

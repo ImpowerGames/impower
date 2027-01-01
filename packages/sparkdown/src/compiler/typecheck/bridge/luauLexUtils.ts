@@ -68,7 +68,7 @@ export const isNeutral = nameTest(NEUTRAL);
 export const isWhitespace = nameTest(/^(Newline|OptionalWhitespace|RequiredWhitespace|ExtraWhitespace|Whitespace)$/);
 
 export function isUnfinishedLongComment(node: SyntaxNodeLike, text: string): boolean {
-  return commentAt(text, node.from)?.isClosed === false;
+  return commentAt(text, trimmedRange(text, node.from, node.to)[0])?.isClosed === false;
 }
 
 export const readsNoValueToken = (node: SyntaxNodeLike, text: string): boolean =>

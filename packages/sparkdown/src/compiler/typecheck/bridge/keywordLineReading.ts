@@ -1,7 +1,7 @@
 import type { SyntaxNode } from "@lezer/common";
 import type { SyntaxNodeLike } from "@impower/textmate-grammar-tree/src/tree/types/SyntaxNodeLike";
 import { getDescendent } from "@impower/textmate-grammar-tree/src/tree/utils/getDescendent";
-import { commentAt, startsComment } from "../../syntax/codeComments";
+import { commentAt, isBlankOrComment } from "../../syntax/codeComments";
 import { findChildByName, findFrom, treeOf } from "../../syntax/cstTraversal";
 import { nodeNameSet } from "../../syntax/ruleNames";
 import { FIRST_KEYWORD } from "../../syntax/storyBlocks";
@@ -292,10 +292,7 @@ function readValue(from: number, limit: number, read: ReadText): Value {
   return { to: from + end, broken: first < end || (errors.length > 0 && first === end && /\bgot <eof>$/.test(errors[0]!.message)) };
 }
 
-const isBlank = (from: number, to: number, read: ReadText): boolean => {
-  const rest = read(from, Math.max(from, to));
-  return rest.trim() === "" || startsComment(rest.trimStart());
-};
+const isBlank = (from: number, to: number, read: ReadText): boolean => isBlankOrComment(read(from, Math.max(from, to)));
 
 function withoutSlashComment(written: string): string {
   for (const { groups, index } of written.matchAll(PIECES)) if (groups!["slashes"]) return written.slice(0, index);

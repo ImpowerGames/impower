@@ -234,6 +234,8 @@ variables:
 
   SPARKLE_PAREN_ATTR_STOP:
     - '[;{}"]'
+    - '{{LINE_COMMENT_MARK}}'
+    - '{{SPARKDOWN_BLOCK_COMMENT_START}}'
     - '{{SPARKLE_ENTRY_COMMA}}'
     - $
     - '{{WS}}+{{SPARKLE_NO_PART_AFTER_WS}}'
@@ -311,6 +313,7 @@ variables:
     - '{{WS}}*[;},:]'
     - '{{WS}}*$'
     - (?<![=\s]){{WS}}*[{=]
+    - (?<=[*][/]{{WS}}*)[{=]
     - '{{WS}}+{{SPARKLE_ELEMENT_NAME}}'
     - (?<=[\s}"']){{SPARKLE_ELEMENT_NAME}}
     - '{{SPARKLE_OPEN_ATTR}}'
@@ -719,14 +722,16 @@ repository:
   LuauSparkleEventClosureAttribute:
     begin: '{{SPARKLE_EVENT_ASSIGNMENT}}{{SPARKLE_BRACED_AHEAD}}'
     patterns: [
-      LuauSparkleHandlerClosure, LuauSparkleElementParts, LuauSparkleEventParenAttribute, LuauSparklePropParenAttribute
+      LuauSparkleHandlerClosure, LuauSparkleElementParts, LuauSparkleEventParenAttribute, LuauSparklePropParenAttribute,
+      LuauSlashBlockComment
     ]
     stopBefore: '{{SPARKLE_CLOSURE_ATTR_STOP}}'
 
   LuauSparklePropClosureAttribute:
     begin: '{{SPARKLE_PROP_ASSIGNMENT}}{{SPARKLE_BRACED_AHEAD}}'
     patterns: [
-      LuauSparklePropClosure, LuauSparkleElementParts, LuauSparkleEventParenAttribute, LuauSparklePropParenAttribute
+      LuauSparklePropClosure, LuauSparkleElementParts, LuauSparkleEventParenAttribute, LuauSparklePropParenAttribute,
+      LuauSlashBlockComment
     ]
     stopBefore: '{{SPARKLE_CLOSURE_ATTR_STOP}}'
 
@@ -784,6 +789,8 @@ repository:
     stopBefore:
       - '{{WS}}'
       - '[;{}"]'
+      - '{{LINE_COMMENT_MARK}}'
+      - '{{SPARKDOWN_BLOCK_COMMENT_START}}'
       - '{{SPARKLE_ENTRY_COMMA}}'
       - $
 

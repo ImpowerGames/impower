@@ -55,7 +55,9 @@ export function frontMatterSetting(frontMatter: SyntaxNodeLike, read: Read): Typ
     const keyword = descendant(field, "FrontMatterFieldKeyword");
     if (!keyword || read(keyword.from, keyword.to).trim().toLowerCase() !== "typecheck") continue;
     const value = descendant(field, "FrontMatterString");
-    return value ? trimmed(read, value.from, value.from + frontMatterValueText(read(value.from, value.to)).length) : { value: "", from: keyword.to, to: keyword.to };
+    if (!value) return { value: "", from: keyword.to, to: keyword.to };
+    const text = frontMatterValueText(read(value.from, value.to));
+    return trimmed(read, value.from + text.length - text.trimStart().length, value.from + text.length);
   }
   return undefined;
 }

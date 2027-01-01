@@ -10,7 +10,7 @@ const INTERPOLATED_TEXT = /(?:\\[^]|[^`{\\])*([`{])?/y;
 
 const FRONT_MATTER_DASHES = "--";
 const TRAILING_FRONT_MATTER_DASHES = new RegExp(String.raw`\s+${FRONT_MATTER_DASHES}.*$`);
-const FRONT_MATTER_PIECE = /\\.|(?<!`)(`+)(?!`).*?(?<!`)\1(?!`)|\/[/*]/g;
+const FRONT_MATTER_PIECE = /\\.|(?<!`)(`+)(?!`).*?(?<!`)\1(?!`)|\/\*.*?\*\/|\/[/*]/g;
 
 export interface CodeComment {
   from: number;
@@ -113,19 +113,21 @@ export function startsFrontMatterComment(text: string, at = 0): boolean {
   return startsComment(text, at);
 }
 
-function textBeforeFrontMatterSlashes(line: string): string {
+function withoutFrontMatterSlashes(line: string): string {
+  let text = line;
   for (const { 0: piece, index } of line.matchAll(FRONT_MATTER_PIECE)) {
-    if (piece === "//" || piece === SLASH_BLOCK_OPENER) return line.slice(0, index).trimEnd();
+    if (piece === "//" || piece === SLASH_BLOCK_OPENER) return text.slice(0, index).trimEnd();
+    if (piece.startsWith(SLASH_BLOCK_OPENER)) text = text.slice(0, index) + " ".repeat(piece.length) + text.slice(index + piece.length);
   }
-  return line;
+  return text === line ? line : text.trimEnd();
 }
 
 export function withoutFrontMatterComment(line: string): string {
-  return textBeforeFrontMatterSlashes(line).replace(TRAILING_FRONT_MATTER_DASHES, "");
+  return withoutFrontMatterSlashes(line).replace(TRAILING_FRONT_MATTER_DASHES, "");
 }
 
 export function frontMatterValueText(text: string): string {
-  const line = textBeforeFrontMatterSlashes(/^[^\r\n]*/.exec(text)![0]);
+  const line = withoutFrontMatterSlashes(/^[^\r\n]*/.exec(text)![0]);
   const comment = line.indexOf(FRONT_MATTER_DASHES);
   return (comment < 0 ? line : line.slice(0, comment)).replace(/[ \t]+$/, "");
 }
