@@ -207,9 +207,7 @@ export class SparkdownAnalysis {
     definitionNames: Iterable<string> = [],
   ): Promise<SparkdownAnalysisResult> {
     const ticket = ++this.requested;
-    const values = new Set(programNames);
-    const onlyTypes = new Set([...definitionNames].filter((name) => !values.has(name)));
-    const names: AnalysisProgramNames = { values: [...values].sort(), onlyTypes: [...onlyTypes].sort() };
+    const names: AnalysisProgramNames = { values: [...new Set(programNames)].sort(), types: [...new Set(definitionNames)].sort() };
     const reading = performance.now();
     const read = documents.map(readDocument);
     const shapes = definitions ? readDefinitionShapes(checkedUnits(read), definitions, this.keptShapes) : new Map<string, string>();
@@ -336,7 +334,7 @@ export class SparkdownAnalysis {
       const failure = failures.get(unit);
       if (failure !== undefined) published.addFailure(unit, failure, text, lineIndexFor(text, cache));
       const isUnfinished = ({ start }: AnalysisRange) => unit.story?.unfinished.has(start.line) ?? false;
-      for (const { range, kind, message, unknownGlobal, missed } of diagnostics) {
+      for (const { range, kind, message, unknownGlobal, unknownType, missed } of diagnostics) {
         if (isUnfinished(range)) continue;
         if (unknownGlobal !== undefined && unit.kind === "definitionValue") continue;
         const divided = withWrittenDivision(withoutErrorTypes(message));
@@ -349,6 +347,7 @@ export class SparkdownAnalysis {
           end: range.end,
           report: checkerReport(kind, shown),
           ...(unknownGlobal === undefined ? {} : { unknownGlobal }),
+          ...(unknownType === undefined ? {} : { unknownType }),
           ...(missed === undefined ? {} : { missed }),
         });
       }

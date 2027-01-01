@@ -14,6 +14,7 @@ export interface AnalysisDiagnostic {
   code: number;
   kind: string;
   unknownGlobal?: string;
+  unknownType?: string;
   missed?: AnalysisMissedField;
   message: string;
   range: AnalysisRange;
@@ -38,7 +39,7 @@ export interface ForgottenLocals { at: number; forgotten: readonly AstLocal[] }
 export type StoryStatement = StoryRead | UnfinishedStoryRead | ForgottenLocals;
 export type StoryStatements = ReadonlyMap<AstStatBlock, readonly StoryStatement[]>;
 export interface AnalysisUnit extends AnalysisUnitContext { version: number; source: string; root: AstStatBlock; firstLine?: number; story?: StoryStatements }
-export interface AnalysisProgramNames { values: readonly string[]; onlyTypes: readonly string[] }
+export interface AnalysisProgramNames { values: readonly string[]; types: readonly string[] }
 export interface AnalysisUpdate {
   projectVersion: number;
   documents?: AnalysisDocument[];
