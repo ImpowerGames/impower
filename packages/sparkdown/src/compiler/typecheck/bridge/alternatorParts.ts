@@ -187,21 +187,26 @@ export function armParts(nodes: readonly SyntaxNode[], functionValues = false): 
   return parts;
 }
 
-function armUpTo(last: SyntaxNode): SyntaxNode[] {
-  const nodes: SyntaxNode[] = [];
-  for (let node: SyntaxNode | null = last; node && node.name !== "LuauAlternatorSeparator"; node = node.prevSibling) {
-    if (!isTrivia(node)) nodes.push(node);
+const mayContinuePart = ({ name }: SyntaxNode): boolean =>
+  CALL_PARTS.has(name) || CONTINUATIONS.has(name) || isExplicitRuleName(name, "LuauUntilCondition");
+
+function partUpTo(last: SyntaxNode): SyntaxNode[] {
+  const nodes = [last];
+  for (let node = last.prevSibling; node && node.name !== "LuauAlternatorSeparator"; node = node.prevSibling) {
+    if (isTrivia(node)) continue;
+    nodes.push(node);
+    if (!mayContinuePart(node)) break;
   }
   return nodes.reverse();
 }
 
 function partsAround(node: SyntaxNode): ArmPartNodes[] {
   const content = node.parent;
-  if (content && ARMS_CONTENT.has(content.name)) return armParts(armUpTo(node), true);
+  if (content && ARMS_CONTENT.has(content.name)) return armParts(partUpTo(node), true);
   const statement = content?.parent;
   if (!statement?.parent || !ARMS_CONTENT.has(statement.parent.name)) return [];
   if (ASSIGNMENTS.has(statement.name)) return armParts([statement], true);
-  return isExplicitRuleName(statement.name, "LuauUntilCondition") ? armParts(armUpTo(statement).slice(-2), true) : [];
+  return isExplicitRuleName(statement.name, "LuauUntilCondition") ? armParts(partUpTo(statement), true) : [];
 }
 
 export function startsNextArmPart(token: SyntaxNode): boolean {
