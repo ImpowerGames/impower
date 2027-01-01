@@ -13,6 +13,10 @@ interface Turn {
   turn: number;
 }
 
+interface WrittenTurn extends Turn {
+  plays?: PresenceMotion;
+}
+
 export interface WaitingIndicatorHost {
   save(target: string, style: Patch, attributes: Patch, waiting: boolean): void;
   silent(): boolean;
@@ -45,30 +49,9 @@ export class WaitingIndicator {
       return;
     }
     const moving = this._host.moving(animate);
-    const hiding: Turn[] = [];
-    const showing: Turn[] = [];
-    for (const el of this._host.elements(target, waiting)) {
-      const before = this._state.get(el);
-      this._goes.set(el, hidden);
-      if (unseen && moving && before === "hiding") {
-        continue;
-      }
-      const turn = ++this._turns;
-      this._turn.set(el, turn);
-      const hides = unseen && before === "shown" && moving && this.hides(target, el);
-      const shows = mode === "show" && moving;
-      this._state.set(el, hides ? "hiding" : unseen ? "initial" : "shown");
-      const keeps = hides || (shows && (before === "shown" || before === "initial"));
-      this._host.update(el, {
-        style: { display: hidden && !hides ? "none" : null },
-        ...(keeps ? {} : { attributes: { [PRESENCE_ATTRIBUTE]: unseen || shows ? "initial" : null } }),
-      });
-      if (hides) {
-        hiding.push({ el, turn });
-      } else if (shows && before !== "shown") {
-        showing.push({ el, turn });
-      }
-    }
+    const turns = this._host.elements(target, waiting).map((el) => this.write(el, target, mode, moving));
+    const hiding = turns.filter(({ plays }) => plays === "hide");
+    const showing = turns.filter(({ plays }) => plays === "show");
     if (hiding.length > 0) {
       this._host.withLine(() => this.hide(hiding));
     }
@@ -80,6 +63,30 @@ export class WaitingIndicator {
         }
       });
     }
+  }
+
+  protected write(el: Element, target: string, mode: IndicatorMode, moving: boolean): WrittenTurn {
+    const hidden = mode === "hidden";
+    const unseen = hidden || mode === "initial";
+    const before = this._state.get(el);
+    this._goes.set(el, hidden);
+    if (unseen && moving && before === "hiding") {
+      return { el, turn: this._turn.get(el)! };
+    }
+    const turn = ++this._turns;
+    this._turn.set(el, turn);
+    const hides = unseen && before === "shown" && moving && this.hides(target, el);
+    const shows = mode === "show" && moving;
+    this._state.set(el, hides ? "hiding" : unseen ? "initial" : "shown");
+    const keeps = hides || (shows && (before === "shown" || before === "initial"));
+    this._host.update(el, {
+      style: { display: hidden && !hides ? "none" : null },
+      ...(keeps ? {} : { attributes: { [PRESENCE_ATTRIBUTE]: unseen || shows ? "initial" : null } }),
+    });
+    if (hides) {
+      return { el, turn, plays: "hide" };
+    }
+    return shows && before !== "shown" ? { el, turn, plays: "show" } : { el, turn };
   }
 
   protected hides(target: string, el: Element): boolean {
