@@ -41,13 +41,13 @@ const misplacedIn = (declaration: string, position: string): string => {
 const DECLARATIONS = [
   { type: "layout", keyword: "layout", name: "sheet", lines: ["layout sheet {", '  text "Hi"', "}"] },
   { type: "component", keyword: "component", name: "tile", lines: ["component tile {", "  box {", "  }", "}"] },
-  { type: "style", keyword: "style", name: "fancy", lines: ["define style.fancy {", '  color = "red"', "}"] },
+  { type: "style", keyword: "style", name: "box", lines: ["define style.box {", '  color = "red"', "}"] },
   { type: "animation", keyword: "animation", name: "wobble", lines: ["define animation.wobble {", "  declare duration = 1", "}"] },
   { type: "theme", keyword: "theme", name: "dusk", lines: ["define theme.dusk {", "  g = 1", "}"] },
   { type: "framing", keyword: "framing", name: "wide", lines: ["define framing.wide {", "  zoom = 1", "}"] },
   { type: "morph", keyword: "morph", name: "blend", lines: ["define morph.blend {", "  duration = 1", "}"] },
   { type: "texteffect", keyword: "texteffect", name: "shake", lines: ["define texteffect.shake {", "  duration = 1", "}"] },
-  { type: "style", keyword: "override", name: "fresh", lines: ["override style.fresh {", '  color = "red"', "}"] },
+  { type: "style", keyword: "override", name: "span", lines: ["override style.span {", '  color = "red"', "}"] },
   { type: "component", keyword: "replace", name: "fresh", lines: ["replace component fresh {", "  box {", "  }", "}"] },
 ] as const;
 
@@ -55,7 +55,7 @@ type Declaration = (typeof DECLARATIONS)[number];
 type Context = ReturnType<typeof read>["context"];
 
 const AMENDED: Partial<Record<Declaration["keyword"], readonly string[]>> = {
-  override: ["define style.fresh {", '  color = "blue"', "}", ""],
+  override: ["define style.span {", '  color = "blue"', "}", ""],
   replace: ["component fresh {", "}", ""],
 };
 
@@ -93,7 +93,7 @@ const DEFINES: Record<string, Shape> = {
   "a define between properties": { position: "a define", before: ["define thing {", "  a = 1"], after: ["  b = 2", "}"] },
   "a typed define": { position: "a define", before: ["define character.thing {"], after: ["}"] },
   "a table in a define": { position: "a define", before: ["define thing {", "  a = {"], after: ["  }", "}"] },
-  "a table in a style": { position: "a define", before: ["define style.outer {", "  a = {"], after: ["  }", "}"] },
+  "a table in a style": { position: "a define", before: ["define style.preformatted {", "  a = {"], after: ["  }", "}"] },
   "a nested block of a define": { position: "a define", before: ["define thing {", "  a {"], after: ["  }", "}"] },
   "a define in an if": { position: "a define", before: ["if g == 0 then", "define thing {"], after: ["}", "end"] },
   "a define in a function": { position: "a function", before: ["function f()", "define thing {"], after: ["}", "  return 0", "end"] },
@@ -153,7 +153,7 @@ describe("a top-level declaration inside a story block or a define (I-1530)", ()
 
   test("a style's own body keeps its field error", () => {
     for (const { lines } of DECLARATIONS) {
-      const { reports } = compile(atTopLevel(["define style.outer {", ...indented(lines), "}"]));
+      const { reports } = compile(atTopLevel(["define style.preformatted {", ...indented(lines), "}"]));
       expect(misplaced(reports)).toEqual([]);
       expect(reports.filter(({ message }) => message === coded("unread-define-line"))).toHaveLength(1);
     }

@@ -304,10 +304,12 @@ describe("`@carried` and `@latest` on the entries of a cleared stream (I-2745)",
 
 describe("the order of a clear (I-2745)", () => {
   const SOURCE = `${DEFS("#carry=1 #swap=wait")}
-define style.bubble {
-  transition = "layout 0.38s"
-  (@initial) { opacity = 0 }
-  (@hide) { opacity = 0, transition_duration = "0.22s" }
+define style.phone {
+  (>> bubble) {
+    transition = "layout 0.38s"
+    (@initial) { opacity = 0 }
+    (@hide) { opacity = 0, transition_duration = "0.22s" }
+  }
 }
 
 scene start

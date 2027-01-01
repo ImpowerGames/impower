@@ -116,7 +116,7 @@ describe.each(NAMES)("a layout named %s (I-2834)", (name) => {
 
   test("opens when it is defined, and @showing marks it", async () => {
     const h = await start(
-      `override config.ui {\n  layouts_initial = { }\n}\n\nlayout ${name} {\n  frame {\n    text "HUD"\n  }\n}\n\ndefine style.frame {\n  (@showing(${name})) {\n    opacity = 1\n  }\n}\n\n${OPEN}`,
+      `override config.ui {\n  layouts_initial = { }\n}\n\nlayout ${name} {\n  frame {\n    text "HUD"\n  }\n}\n\ndefine style.span {\n  (@showing(${name})) {\n    opacity = 1\n  }\n}\n\n${OPEN}`,
     );
     h.jumpToFlow("start");
     await displayLive(h, h.nextBeat());
@@ -227,13 +227,17 @@ replace layout stage {
   ${name} #clear { image }
 }
 
-define style.backdrop {
-  image = "forest"
+override style.stage {
+  (>> backdrop) {
+    image = "forest"
+  }
 }
 
-define style.${name} {
-  image = "resting"
-  (${condition}) { image = "raised" }
+override style.stage {
+  (>> ${name}) { image = "resting" }
+  (${condition}) {
+    (>> ${name}) { image = "raised" }
+  }
 }
 
 scene start

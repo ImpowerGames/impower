@@ -33,7 +33,7 @@ define bag {
 define bag.big {
 }
 
-define style.plain {
+define style.box {
 }
 
 define animation.fade {
@@ -55,7 +55,7 @@ const HERO = `define hero {
     main = weapon.axe
   }
   pack = bag.big
-  look = style.plain
+  look = style.box
   entrance = animation.fade
   ripple = texteffect.wave
   rival = character.kim

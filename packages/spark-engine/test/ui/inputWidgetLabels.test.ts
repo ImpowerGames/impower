@@ -472,8 +472,10 @@ layout settings {
 
   test("a class on a labelled widget reaches its label and control", async () => {
     const h = createHarness(
-      `define style.concealed {
-  displayed = false
+      `define style.settings {
+  (>> concealed) {
+    displayed = false
+  }
 }
 layout settings {
   slider.concealed "Secret volume" #value=5

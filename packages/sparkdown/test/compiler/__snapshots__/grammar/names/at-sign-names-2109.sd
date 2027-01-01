@@ -24,3 +24,7 @@ scene start
   [[mia@party]]
   [[mia@night + mia@party:hat]]
 end
+
+layout toggle {
+  text "Hi"
+}

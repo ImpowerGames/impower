@@ -233,8 +233,10 @@ define style.box {
   }
 }
 
-define style.panel {
-  image_slice = "0"
+override style.main {
+  (>> panel) {
+    image_slice = "0"
+  }
 }
 
 override style.badge {

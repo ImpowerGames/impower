@@ -256,6 +256,8 @@ export type VariableLiterals = ReadonlyMap<string, VariableLiteral | null>;
 
 export type VariableLookup = (name: string) => VariableLiteral | null | undefined;
 
+export const GIVEN_TABLE = "\u0000table";
+
 export interface VariableFields {
   [key: string]: string | VariableFields;
 }
@@ -349,6 +351,7 @@ export function holdsContextVariable(value: unknown): boolean {
 export function resolveVariableFields(fields: VariableFields, lookup: VariableLookup): Record<string, unknown> | null {
   let resolved: Record<string, unknown> | null = null;
   for (const [key, field] of Object.entries(fields)) {
+    if (key === GIVEN_TABLE) continue;
     const value = typeof field === "string" ? lookup(field) : resolveVariableFields(field, lookup);
     if (value === null || value === undefined) continue;
     setStructField((resolved ??= {}), key, value);

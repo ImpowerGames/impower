@@ -41,19 +41,20 @@ layout phone {
   }
 }
 
-define style.thread {
-  gap = "6px"
-}
-
-define style.bubble {
-  transition_property = "opacity, translate, layout"
-  transition_duration = "0.38s"
-  transition_timing_function = "linear"
-  (@initial) { opacity = 0, translate = "0 12px" }
-  (@hide) { opacity = 0, transition_duration = "0.22s" }
-  (@carried) { padding_bottom = "10px" }
-  (@latest) { padding_top = "4px" }
-  (@last) { padding_bottom = "3px" }
+define style.phone {
+  (>> thread) {
+    gap = "6px"
+  }
+  (>> bubble) {
+    transition_property = "opacity, translate, layout"
+    transition_duration = "0.38s"
+    transition_timing_function = "linear"
+    (@initial) { opacity = 0, translate = "0 12px" }
+    (@hide) { opacity = 0, transition_duration = "0.22s" }
+    (@carried) { padding_bottom = "10px" }
+    (@latest) { padding_top = "4px" }
+    (@last) { padding_bottom = "3px" }
+  }
 }
 
 scene start
@@ -179,20 +180,20 @@ layout phone {
   }
 }
 
-define style.handset {
-  width = "160px"
-}
-
-define style.thread {
-  gap = "6px"
-}
-
-define style.bubble {
-  transition_property = "opacity, translate, layout"
-  transition_duration = "0.38s"
-  transition_timing_function = "linear"
-  (@initial) { opacity = 0, translate = "0 12px" }
-  (@hide) { opacity = 0, transition_duration = "0.22s" }
+define style.phone {
+  (>> handset) {
+    width = "160px"
+  }
+  (>> thread) {
+    gap = "6px"
+  }
+  (>> bubble) {
+    transition_property = "opacity, translate, layout"
+    transition_duration = "0.38s"
+    transition_timing_function = "linear"
+    (@initial) { opacity = 0, translate = "0 12px" }
+    (@hide) { opacity = 0, transition_duration = "0.22s" }
+  }
 }
 
 scene start
