@@ -6,6 +6,7 @@ import { createNodeAnalysisBackend } from "../../src/analysis-backend/node-loade
 import { luauFileUnit } from "../../src/compiler/typecheck/bridge/LuauDocumentChecker";
 import { AstExprFunction, AstExprGlobal, AstExprIndexName, AstExprSparkdownPicture, AstExprSparkdownRegex, AstStatBlock, AstStatExpr, AstStatSparkdownStore, visitAst, type AstExpr } from "../../src/compiler/typecheck/luau/Ast";
 import { Location } from "../../src/compiler/typecheck/luau/Location";
+import { toLuau } from "../luauSpelling";
 import { analyzedState, DEADLINE, newCompiler } from "./analysisSession";
 
 vi.setConfig({ testTimeout: 60000 });
@@ -39,7 +40,7 @@ if x > 0.5 then x = 1 elseif x < 0.1 then x = 2 else x = "s" end
 while x do x = nil end
 repeat local y = x until y
 do local z = if x then 1 elseif not x then "a" else nil end
-local n: string = (x :: any) .. (1 + 2 // 3 % 4 ^ 5)
+local n: string = (x :: any) .. (1 + 2 \\ 3 % 4 ^ 5)
 return x and 1 or 2, x == nil, x ~= 1`,
   functions: `local function vararg(self, a: number, ...: string): (number, ...string)
   return a, ...
@@ -119,7 +120,7 @@ test.each(Object.keys(SNIPPETS))("a unit checks as upstream checks its text: %s"
   const update = await project.update(
     {
       projectVersion: version,
-      documents: [{ module: FILE, version, source: text }],
+      documents: [{ module: FILE, version, source: toLuau(text, "divisions").text }],
       units: [{ name: "unit", version, source: FILE, mode: "strict", root: unit.root }],
     },
     DEADLINE,
