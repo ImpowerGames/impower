@@ -89,7 +89,7 @@ describe("`@showing` answers while a route is searched as it does in play for wh
   test("a hidden and a closed picture", async () => {
     expect(await read(`emblem { image "DAY" }`, ["[[hide emblem]] Two.", "[[show emblem NIGHT]] Three.", "[[close hud]] Four."])).toEqual([
       ["emblem"],
-      ["emblem"],
+      [],
       ["emblem"],
       [],
     ]);
@@ -100,7 +100,8 @@ describe("`@showing` answers while a route is searched as it does in play for wh
     for (const last of [false, false, true]) {
       const { play, search } = bothWays(h);
       expect(search).toEqual(play);
-      expect(play).toEqual(expect.arrayContaining(["backdrop", "continuemark"]));
+      expect(play).toContain("continuemark");
+      expect(play.includes("backdrop")).toBe(!last);
       expect(play).not.toContain("portrait");
       if (!last) {
         await next(h);

@@ -127,7 +127,7 @@ define character.companion {
 
   test("accepts an actual define even when a structural instance shares its name", () => {
     const diagnostics = diagnosticsFor(
-      'define style.tile {\n}\ndefine character.tile {\n  store trust = 0\n}\ndefine character.O as tile {\n  name = "Orion"\n}\n',
+      'component tile {\n  text "Hi"\n}\ndefine style.tile {\n}\ndefine character.tile {\n  store trust = 0\n}\ndefine character.O as tile {\n  name = "Orion"\n}\n',
     );
     expect(missingParent(diagnostics, "character", "tile")).toBe(false);
   });

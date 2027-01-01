@@ -35,39 +35,37 @@ layout phone {
   content.draft #kind=dialogue #variant=send #clear { text }
 }
 
-define style.thread {
-  position = "absolute"
-  left = "0"
-  top = "0"
-  width = "300px"
-  display = "flex"
-  flex_direction = "row"
-}
-
-define style.draft {
-  position = "absolute"
-  left = "400px"
-  top = "0"
-  width = "60px"
-  height = "40px"
-  transition = "opacity ${draft} linear"
-  (@hide) { opacity = 0 }
-}
-
-define style.bubble {
-  position = "static"
-  width = "100px"
-  flex_shrink = "0"
-  height = "40px"
-}
-
-define style.reply {
-  transition = "translate 0.3s linear"
-  (@initial) { translate = "0 12px" }
-}
-
-define style.answer {
-  ${bubble}
+define style.phone {
+  (>> thread) {
+    position = "absolute"
+    left = "0"
+    top = "0"
+    width = "300px"
+    display = "flex"
+    flex_direction = "row"
+  }
+  (>> draft) {
+    position = "absolute"
+    left = "400px"
+    top = "0"
+    width = "60px"
+    height = "40px"
+    transition = "opacity ${draft} linear"
+    (@hide) { opacity = 0 }
+  }
+  (>> bubble) {
+    position = "static"
+    width = "100px"
+    flex_shrink = "0"
+    height = "40px"
+  }
+  (>> reply) {
+    transition = "translate 0.3s linear"
+    (@initial) { translate = "0 12px" }
+  }
+  (>> answer) {
+    ${bubble}
+  }
 }
 
 scene start

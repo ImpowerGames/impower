@@ -17,15 +17,21 @@ layout hud {
   }
 }
 
-define style.frame {
+define style.hud {
   (@showing(action)) {
-    background_color = "neutral95"
+    (>> frame) {
+      background_color = "neutral95"
+    }
   }
   (@showing(dialogue)) {
-    background_color = "neutral90"
+    (>> frame) {
+      background_color = "neutral90"
+    }
   }
   (@showing(hud)) {
-    opacity = 1
+    (>> frame) {
+      opacity = 1
+    }
   }
 }
 
@@ -136,7 +142,7 @@ describe("the engine marks what is on screen for @showing (#2734)", () => {
   });
 
   test("a game whose styles never test @showing sends no mark", async () => {
-    const { h } = await play(SOURCE.replace(/define style\.frame \{[^]*?\n\}\n/, ""));
+    const { h } = await play(SOURCE.replace(/define style\.hud \{[^]*?\n\}\n/, ""));
     expect(showings(h)).toEqual([]);
   });
 
@@ -150,7 +156,7 @@ describe("the engine marks what is on screen for @showing (#2734)", () => {
   }
 }
 
-define style.frame {
+define style.span {
   (@showing(ribbon)) {
     opacity = 1
   }
@@ -215,7 +221,7 @@ replace layout stage {
   }
 }
 
-define style.frame {
+define style.span {
   (@showing(portrait)) {
     opacity = 1
   }
@@ -311,11 +317,13 @@ replace layout main {
   }
 }
 
-define style.told {
-  (@hide) { opacity = 0 }
+override style.main {
+  (>> told) {
+    (@hide) { opacity = 0 }
+  }
 }
 
-define style.frame {
+define style.span {
   (@showing(action)) {
     opacity = 1
   }
@@ -358,7 +366,7 @@ define style.frame {
   }
 }
 
-define style.frame {
+define style.span {
   (@showing(cover)) {
     opacity = 1
   }

@@ -24,7 +24,7 @@ const accepted = (line: string, item: CompletionItem) => {
   return line.slice(0, start) + (item.textEdit?.newText ?? item.insertText ?? item.label);
 };
 
-const styleBody = (line: string) => `define style.panel {\n${line}@1\n}\n`;
+const styleBody = (line: string) => `define style.box {\n${line}@1\n}\n`;
 
 const functionWith = (local: string) => (line: string) => `function f()\n  local ${local} = 1\n${line}@1\nend\n`;
 

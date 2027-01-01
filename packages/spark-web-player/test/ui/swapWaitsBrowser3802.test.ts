@@ -8,7 +8,6 @@ import { chromium, type Browser, type Page } from "playwright";
 import { afterAll, beforeAll, describe, expect, test } from "vitest";
 import type { Moment, Seen } from "./harness/leavingPage";
 import { VM_IN_PAGE } from "./harness/vmInPage";
-import { defineHeader } from "@impower/sparkdown/test/amendedHeaders";
 
 const WAIT = "#swap=wait";
 
@@ -34,7 +33,7 @@ store shown = false
 store deep = false
 `;
 
-const look = (name: string, height: number, { out = "0.4s", into = "0.4s", hide = "opacity = 0" } = {}) => `${defineHeader(`style.${name}`)} {
+const look = (selector: string, height: number, { out = "0.4s", into = "0.4s", hide = "opacity = 0" } = {}) => `${selector} {
   position = "static"
   height = "${height}px"
   opacity = 1
@@ -45,20 +44,17 @@ const look = (name: string, height: number, { out = "0.4s", into = "0.4s", hide 
 }
 `;
 
-const FRAME = `define style.frame {
+const FRAME = `(>> frame) {
   position = "static"
   display = "block"
   width = "300px"
 }
+`;
 
-define style.below {
+const BELOW = `(>> below) {
   position = "static"
   height = "20px"
   transition = "layout 0.3s linear"
-}
-
-override style.caption {
-  position = "static"
 }
 `;
 
@@ -69,7 +65,6 @@ override config.ui {
 
 ${layouts}
 
-${FRAME}
 ${styles}
 
 scene start
@@ -105,10 +100,14 @@ const PLACES: Place[] = [
   content #kind=action #clear { text }
   content #kind=dialogue #clear { text }
         }`,
-        `${look("actor", 120, looks)}
-define style.portrait {
-  height = "100px"
-  width = "100px"
+        `override style.main {
+${BELOW}}
+
+override style.stage {
+${FRAME}${look("(>> actor)", 120, looks)}(>> portrait) {
+    height = "100px"
+    width = "100px"
+  }
 }`,
         `SAM: [[show portrait sam]] <speed=0>One.
 MIA: [[show portrait mia]] ${LINE}
@@ -139,8 +138,11 @@ layout home {
 layout settings {
   text "Settings"
 }`,
-        `${look("home", 120, looks)}
-${look("settings", 60, looks)}`,
+        `define style.menu {
+${FRAME}${BELOW}}
+
+${look("define style.home", 120, looks)}
+${look("define style.settings", 60, looks)}`,
         `<speed=0>One.
 [[open menu to settings]] ${LINE}
 <speed=0>Three.`,
@@ -164,8 +166,8 @@ ${look("settings", 60, looks)}`,
   below { text "Below" }
   content #kind=action #clear { text }
 }`,
-        `${look("plate", 120, looks)}
-${look("badge", 60, looks)}`,
+        `override style.main {
+${FRAME}${BELOW}${look("(>> plate)", 120, looks)}${look("(>> badge)", 60, looks)}}`,
         `<speed=0>One.
 & shown = true
 ${LINE}
@@ -186,8 +188,8 @@ ${LINE}
   below { text "Below" }
   content #kind=action #clear { text }
 }`,
-        `${look("thought", 120, looks)}
-${look("aside", 60, looks)}`,
+        `override style.main {
+${FRAME}${BELOW}${look("(>> thought)", 120, looks)}${look("(>> aside)", 60, looks)}}`,
         `<speed=0>(write thought Hm) One.
 (write aside Psst) ${LINE}
 <speed=0>Three.`,

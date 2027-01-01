@@ -118,9 +118,16 @@ await check("graphics-process and page-thread tasks are attributed to the line t
 
 await check("a fired beat's line maps to the fixture line listed at or after it", () => {
   const fixture = JSON.parse(fs.readFileSync(path.join(here, "..", "drive-vscode-web", "fixtures", "pacing", "lines.json"), "utf8"));
-  const kinds = [163, 167, 170, 175, 179, 182, 185, 188, 191, 194].map((line) => planFor(fixture, line)?.kind);
+  const kinds = [153, 157, 160, 165, 169, 172, 175, 178, 181, 184].map((line) => planFor(fixture, line)?.kind);
   assert.deepEqual(kinds, ["talk", "narration", "talk-pan", "sound", "swap-layered", "zoom-layered", "vector-backdrop", "vector-element", "talk", "narration"]);
-  assert.equal(planFor(fixture, 195), null);
+  assert.equal(planFor(fixture, 185), null);
+});
+
+await check("the fixture's listed lines are the script's own", () => {
+  const dir = path.join(here, "..", "drive-vscode-web", "fixtures", "pacing");
+  const fixture = JSON.parse(fs.readFileSync(path.join(dir, "lines.json"), "utf8"));
+  const script = fs.readFileSync(path.join(dir, fixture.project, fixture.script), "utf8").split(/\r?\n/);
+  for (const { line, text } of fixture.lines) assert.ok(script[line - 1].includes(text), `line ${line} is not ${JSON.stringify(text)}`);
 });
 
 await check("a run is quiet only while the CPU load before it stays under the limit", () => {
