@@ -74,7 +74,7 @@ function tally(a, b)
   return total
 end
 
-define style.panel as button {
+define style.box as button {
   bg_color = "surface-2"
   corner = "md"
 }

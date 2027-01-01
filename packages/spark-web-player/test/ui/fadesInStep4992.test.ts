@@ -68,11 +68,13 @@ replace layout stage {
   }
 }
 
-define style.guest {
-  ${GUEST}
-  pointer_events = "auto"
-  transition = "opacity 0.3s linear"
-  (@hovered) { opacity = 0 }
+override style.stage {
+  (>> guest) {
+    ${GUEST}
+    pointer_events = "auto"
+    transition = "opacity 0.3s linear"
+    (@hovered) { opacity = 0 }
+  }
 }
 
 define style.box {
@@ -114,34 +116,32 @@ replace layout stage {
   other
 }
 
-define style.guest {
-  ${GUEST}
-}
-
-define style.other {
-  position = "absolute"
-  left = "200px"
-  top = 0
-  width = "100px"
-  height = "100px"
-  ${DARK}
-}
-
-define style.bar {
-  ${STRIPE}
-  ${lines.some((line) => line.includes("animate bar")) ? DARK : ""}
-}
-
-define style.wrap {
-  display = "contents"
-}
-
-define style.plain {
-  ${STRIPE}
-  ${lines.some((line) => line.includes("flag")) ? DARK : ""}
-  ${lines.some((line) => line.includes("unseen")) ? "opacity = 0" : ""}
-  ${lines.some((line) => line.includes("slowly")) ? `transition = "opacity 1s linear"
-  (@initial) { opacity = 0 }` : ""}
+override style.stage {
+  (>> guest) {
+    ${GUEST}
+  }
+  (>> other) {
+    position = "absolute"
+    left = "200px"
+    top = 0
+    width = "100px"
+    height = "100px"
+    ${DARK}
+  }
+  (>> bar) {
+    ${STRIPE}
+    ${lines.some((line) => line.includes("animate bar")) ? DARK : ""}
+  }
+  (>> wrap) {
+    display = "contents"
+  }
+  (>> plain) {
+    ${STRIPE}
+    ${lines.some((line) => line.includes("flag")) ? DARK : ""}
+    ${lines.some((line) => line.includes("unseen")) ? "opacity = 0" : ""}
+    ${lines.some((line) => line.includes("slowly")) ? `transition = "opacity 1s linear"
+    (@initial) { opacity = 0 }` : ""}
+  }
 }
 
 define animation.wipe {
@@ -197,22 +197,23 @@ layout phone {
   }
 }
 
-define style.guest {
-  position = "absolute"
-  left = 0
-  top = 0
-  width = "300px"
-  height = "300px"
-  background_color = "#ffffff"
-  pointer_events = "auto"
-  transition = "opacity 5s linear"
-  (@hovered) { opacity = 0.2 }
-}
-
-define style.bubble {
-  background_color = "#204060"
-  transition = "opacity 0.6s linear"
-  (@hide) { opacity = 0 }
+define style.phone {
+  (>> guest) {
+    position = "absolute"
+    left = 0
+    top = 0
+    width = "300px"
+    height = "300px"
+    background_color = "#ffffff"
+    pointer_events = "auto"
+    transition = "opacity 5s linear"
+    (@hovered) { opacity = 0.2 }
+  }
+  (>> bubble) {
+    background_color = "#204060"
+    transition = "opacity 0.6s linear"
+    (@hide) { opacity = 0 }
+  }
 }
 
 scene start

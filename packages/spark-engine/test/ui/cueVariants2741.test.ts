@@ -38,13 +38,11 @@ replace layout main {
 }
 `;
 
-const STYLES = `define style.speakername {
-  (@speaker(bunny)) { text_color = "sky60" }
+const STYLES = `override style.main {
+  (@speaker(bunny)) { (>> speakername) { text_color = "sky60" } }
+  (@variant(shout)) { (>> said) { text_size = "lg" } }
 }
 
-define style.said {
-  (@variant(shout)) { text_size = "lg" }
-}
 `;
 
 const TYPEWRITER = `define typewriter.receive {

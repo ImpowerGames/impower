@@ -156,7 +156,7 @@ function installWAAPIStub(win: any) {
   }
 }
 
-export function installJSDOM() {
+export function installJSDOM(leave?: () => void) {
   const virtualConsole = new VirtualConsole();
   virtualConsole.on("jsdomError", () => {});
   const dom = new JSDOM(
@@ -178,7 +178,7 @@ export function installJSDOM() {
     ["FontFace", win.FontFace ?? class {}],
     ["CSS", win.CSS],
   ]);
-  const restore = pushDOMGlobals(values);
+  const restore = pushDOMGlobals(values, leave);
   try {
     onTestFinished(() => {
       restore();
@@ -255,7 +255,8 @@ export function createDOMHarness(
   const files = opts?.files;
   const compiled = (text: string) => compile(text, files);
   const program = compiled(source);
-  const { overlay, restore } = installJSDOM();
+  const mounted: { ui?: UIManager } = {};
+  const { overlay, restore } = installJSDOM(() => mounted.ui?.onDispose());
 
   const pendingTimers: Array<{ fn: Function; args: any[] }> = [];
 
@@ -290,7 +291,7 @@ export function createDOMHarness(
   });
   stubApp.answer = (message: any, work: Promise<any>) => router.answer(message, work);
 
-  let ui = new UIManager(stubApp);
+  let ui = (mounted.ui = new UIManager(stubApp));
   const assets = new AssetManager(stubApp);
   void assets.onInit();
   const silent = new SilentPageManager(stubApp);
@@ -331,7 +332,7 @@ export function createDOMHarness(
       game = makeGame(newProgram);
       router = makeRouter();
       ui.onDispose();
-      ui = new UIManager(stubApp);
+      ui = mounted.ui = new UIManager(stubApp);
       await ui.onInit();
       await game.connect(sendToConsumer);
       await flushMicrotasks(10);

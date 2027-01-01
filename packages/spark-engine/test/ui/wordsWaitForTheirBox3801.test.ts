@@ -417,13 +417,14 @@ override typewriter.dialogue {
   ${typewriter}
 }
 
-define style.bubble {
-  transition = "opacity 300ms, translate 300ms${resizes ? ", width 300ms" : ""}"
-  (@initial) { ${resizes ? 'width = "10px"' : "opacity = 0"} }
-}
-
-define style.thread {
-  transition = "layout 300ms"
+define style.phone {
+  (>> bubble) {
+    transition = "opacity 300ms, translate 300ms${resizes ? ", width 300ms" : ""}"
+    (@initial) { ${resizes ? 'width = "10px"' : "opacity = 0"} }
+  }
+  (>> thread) {
+    transition = "layout 300ms"
+  }
 }
 
 layout phone {
@@ -578,8 +579,10 @@ layout phone {
   letter_pause = 0.02
 }
 
-define style.panel {
-  transition = "layout 300ms"
+define style.phone {
+  (>> panel) {
+    transition = "layout 300ms"
+  }
 }
 
 layout phone {
@@ -671,14 +674,15 @@ define typewriter.note {
   letter_pause = 0.02
 }
 
-define style.panel {
-  transition = "layout 300ms"
-}
-
-define style.bubble {
-  opacity = 1
-  transition = "opacity 300ms, width 300ms"
-  (@hide) { opacity = 0 }
+define style.phone {
+  (>> panel) {
+    transition = "layout 300ms"
+  }
+  (>> bubble) {
+    opacity = 1
+    transition = "opacity 300ms, width 300ms"
+    (@hide) { opacity = 0 }
+  }
 }
 
 layout phone {
@@ -952,10 +956,12 @@ describe("a choice made while the words of its line wait, whose next line clears
       lines: "SAM: One.\nchoose\n  SAM: Never shown.\n  + Yes\n    They walk away.\nend\nSAM: After.",
     })
       .replace("content.said #kind=dialogue #clear { text }\n  }", "content.said #kind=dialogue #clear { text }\n    content #kind=action #clear { text }\n  }\n  choice.0 #clear { text }")
-      .replace("override typewriter", `define style.said {
-  opacity = 1
-  transition = "opacity 0.5s"
-  (@hide) { opacity = 0 }
+      .replace("override typewriter", `override style.main {
+  (>> said) {
+    opacity = 1
+    transition = "opacity 0.5s"
+    (@hide) { opacity = 0 }
+  }
 }
 
 override typewriter`);
@@ -1051,8 +1057,10 @@ describe("two texts of one line in boxes of their own (I-3801)", () => {
   letter_pause = 0.02
 }
 
-define style.panel {
-  transition = "layout 300ms"
+override style.main {
+  (>> panel) {
+    transition = "layout 300ms"
+  }
 }
 
 define style.box`);
@@ -1087,12 +1095,16 @@ define style.box {
   transition = "layout 300ms"
 }
 
-define style.handset {
-  transition = "layout 300ms"
+define style.phone {
+  (>> handset) {
+    transition = "layout 300ms"
+  }
 }
 
-define style.sheet {
-  transition = "layout 300ms"
+define style.tablet {
+  (>> sheet) {
+    transition = "layout 300ms"
+  }
 }
 
 layout page {

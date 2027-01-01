@@ -133,10 +133,10 @@ replace component card(label) as tile {
 define style.plain {
   color = "red"
 }
-define style.loud as plain {
+define style.box as plain {
   color = "blue"
 }
-override style.loud as plain {
+override style.box as plain {
   color = "green"
 }
 define ware.stand {
@@ -309,8 +309,10 @@ describe("provider · layout/style layer interdependency (D2)", () => {
     image = "bg"
   }
 }
-define style.backdrop {
-  background_color = "black"
+define style.s {
+  (>> backdrop) {
+    background_color = "black"
+  }
 }
 `;
 
@@ -331,6 +333,6 @@ define style.backdrop {
     );
     const lines = (references ?? []).map((r) => r.range.start.line);
     expect(lines).toContain(1);
-    expect(lines).toContain(5);
+    expect(lines).toContain(6);
   });
 });

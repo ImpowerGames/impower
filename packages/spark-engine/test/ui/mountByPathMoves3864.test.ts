@@ -13,9 +13,11 @@ const INTERFACE = `override config.ui {
   layouts_initial = { }
 }
 
-define style.headed {
-  (@initial) { opacity = 0 }
-  (@hide) { opacity = 0 }
+override style.chat {
+  (>> headed) {
+    (@initial) { opacity = 0 }
+    (@hide) { opacity = 0 }
+  }
 }
 
 replace layout stage {

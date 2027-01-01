@@ -12,7 +12,7 @@ import { beatKindOfTarget } from "../../../core/constants/BEAT_KIND_OF_TARGET";
 import type { CutsceneInstruction, LoadInstruction } from "../../../core/types/Instruction";
 import type { BeatKind, Instructions } from "../../../core/types/Instructions";
 import type { ScriptLocation } from "../../../core/types/ScriptLocation";
-import { ownEntry, ownList } from "../../../core/utils/ownEntry";
+import { ownEntry, setOwnEntry } from "../../../core/utils/ownEntry";
 import type { Cue, InterpreterContextView } from "../context/InterpreterContextView";
 import type { StoryLineParser } from "../parse/StoryLineParser";
 import {
@@ -168,12 +168,8 @@ const mergeRecordLists = <T>(
   const out = targetMap ?? {};
   if (incomingMap) {
     for (const [key, list] of Object.entries(incomingMap)) {
-      ownList(out, key);
-      if (prefix) {
-        out[key]!.unshift(...list);
-      } else {
-        out[key]!.push(...list);
-      }
+      const own = ownEntry(out, key) ?? [];
+      setOwnEntry(out, key, prefix ? [...list, ...own] : [...own, ...list]);
     }
   }
   return out;

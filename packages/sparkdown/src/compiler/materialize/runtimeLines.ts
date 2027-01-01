@@ -92,7 +92,7 @@ export function runtimeLines(
   for (const type of types) {
     for (const name of Object.keys(context[type] ?? {})) {
       const chain = new Set([name]);
-      for (let parent = name; type !== "style" && (parent = getContextEntry(context, type, parent)?.$extends) && !chain.has(parent); ) chain.add(parent);
+      for (let parent = name; (parent = getContextEntry(context, type, parent)?.$extends) && !chain.has(parent); ) chain.add(parent);
       const writes = [...new Set([...chain, KIND_DEFAULTS])].reverse().flatMap((link) => byTarget.get(`${type}/${link}`) ?? []);
       const builtin = (key: string) =>
         getContextEntry(builtins, type, name)?.[key] ?? getContextEntry(builtins, type, KIND_DEFAULTS)?.[key];

@@ -48,7 +48,7 @@ const TWO_DEEP = `define character.finn {\n  name = "FINN"\n${HUD}  color = "tea
 const OWNERS: [header: string, owner: string][] = [
   ["define typewriter.slow", "typewriter.slow"],
   ["define slow", "slow.$default"],
-  ["define style.slow", "style.slow"],
+  ["define style.box", "style.box"],
   ["override typewriter.slow", "typewriter.slow"],
 ];
 
