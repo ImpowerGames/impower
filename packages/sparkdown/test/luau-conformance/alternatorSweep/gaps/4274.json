@@ -1,0 +1,50 @@
+[
+  {
+    "keywords": [
+      "cycle",
+      "match"
+    ],
+    "places": [
+      "an arm a function returns",
+      "an arm written over several lines",
+      "an arm below the keyword",
+      "an arm between touching bars",
+      "an arm of an arm a function returns",
+      "an arm inside a larger expression",
+      "an arm in a call's arguments",
+      "an arm of `& local`",
+      "an arm of `& local`, before another arm",
+      "an arm of `& local`, in parentheses",
+      "an arm in a scene's `if` header"
+    ],
+    "cases": [
+      "new item()",
+      "new item(), after a local"
+    ]
+  },
+  {
+    "keywords": [
+      "queue",
+      "chain",
+      "shuffle",
+      "shuffle cycle",
+      "plural"
+    ],
+    "places": [
+      "an arm a function returns",
+      "an arm written over several lines",
+      "an arm below the keyword",
+      "an arm between touching bars",
+      "an arm of an arm a function returns",
+      "an arm inside a larger expression",
+      "an arm in a call's arguments",
+      "an arm of `& local`",
+      "an arm of `& local`, before another arm",
+      "an arm of `& local`, in parentheses",
+      "an arm in a scene's `if` header"
+    ],
+    "cases": [
+      "new item()"
+    ]
+  }
+]

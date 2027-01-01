@@ -1,0 +1,66 @@
+[
+  {
+    "keywords": [
+      "cycle",
+      "match"
+    ],
+    "places": [
+      "an arm a function returns",
+      "an arm written over several lines",
+      "an arm below the keyword",
+      "an arm between touching bars",
+      "an arm of an arm a function returns",
+      "an arm inside a larger expression",
+      "an arm in a call's arguments",
+      "an arm in a function's `if` header",
+      "an arm of a statement in a function, between touching bars",
+      "an arm of `& local`",
+      "an arm of `& local`, before another arm",
+      "an arm of `& local`, in parentheses",
+      "an arm in a scene's `if` header",
+      "an arm in braces",
+      "an arm of an arm in braces",
+      "an arm in a choice's text"
+    ],
+    "cases": [
+      "if 1 == 2 then 3 else 4",
+      "if 1 == 2 then 3 elseif 1 == 1 then 5 else 4",
+      "if 1 == 2 then 3 else 4, after a local",
+      "if 1 == 2 then 3 elseif 1 == 1 then 5 else 4, after a local",
+      "if 1 == 2 then 3 else 4, after an assignment",
+      "if 1 == 2 then 3 elseif 1 == 1 then 5 else 4, after an assignment",
+      "if 1 == 2 then 3 else 4, after a `repeat`",
+      "if 1 == 2 then 3 elseif 1 == 1 then 5 else 4, after a `repeat`"
+    ]
+  },
+  {
+    "keywords": [
+      "queue",
+      "chain",
+      "shuffle",
+      "shuffle cycle",
+      "plural"
+    ],
+    "places": [
+      "an arm a function returns",
+      "an arm written over several lines",
+      "an arm below the keyword",
+      "an arm between touching bars",
+      "an arm of an arm a function returns",
+      "an arm inside a larger expression",
+      "an arm in a call's arguments",
+      "an arm in a function's `if` header",
+      "an arm of a statement in a function, between touching bars",
+      "an arm of `& local`",
+      "an arm of `& local`, before another arm",
+      "an arm of `& local`, in parentheses",
+      "an arm in a scene's `if` header",
+      "an arm in braces",
+      "an arm of an arm in braces",
+      "an arm in a choice's text"
+    ],
+    "cases": [
+      "if 1 == 2 then 3 else 4"
+    ]
+  }
+]

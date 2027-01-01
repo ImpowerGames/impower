@@ -1,0 +1,31 @@
+[
+  {
+    "keywords": [
+      "cycle",
+      "match"
+    ],
+    "places": [
+      "an option of a set glued into a line"
+    ],
+    "cases": [
+      "a divert",
+      "a divert after words",
+      "a divert, then a tag"
+    ]
+  },
+  {
+    "keywords": [
+      "queue",
+      "chain",
+      "shuffle",
+      "shuffle cycle",
+      "plural"
+    ],
+    "places": [
+      "an option of a set glued into a line"
+    ],
+    "cases": [
+      "a divert"
+    ]
+  }
+]

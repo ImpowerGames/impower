@@ -1,0 +1,111 @@
+[
+  {
+    "keywords": [
+      "cycle",
+      "match"
+    ],
+    "places": [
+      "an arm in a choice's text"
+    ],
+    "cases": [
+      "do block",
+      "do block that assigns",
+      "if",
+      "if with else",
+      "if with elseif",
+      "while",
+      "while with break",
+      "while with continue",
+      "for",
+      "for in",
+      "for in a table",
+      "repeat",
+      "repeat whose condition reads its local",
+      "repeat with break",
+      "repeat in a loop",
+      "repeat that hides a library",
+      "repeat that hides a library, before a closure",
+      "do block, then `;`",
+      "if, then `;`",
+      "while, then `;`",
+      "repeat, then `;`",
+      "12, after a `repeat`",
+      "1.5, after a `repeat`",
+      "1e3, after a `repeat`",
+      "0x1F, after a `repeat`",
+      "0b101, after a `repeat`",
+      "\"x\", after a `repeat`",
+      "'x', after a `repeat`",
+      "[[x]], after a `repeat`",
+      "`x{1 + 1}`, after a `repeat`",
+      "true, after a `repeat`",
+      "#{ 1, 2 }, after a `repeat`",
+      "1 + 2 * 3, after a `repeat`",
+      "2 ^ 3 ^ 2, after a `repeat`",
+      "7 // 2, after a `repeat`",
+      "7 % 4, after a `repeat`",
+      "1 < 2, after a `repeat`",
+      "1 ~= 2, after a `repeat`",
+      "\"a\" .. \"b\" .. 1, after a `repeat`",
+      "false and 1 or 2, after a `repeat`",
+      "math.huge, after a `repeat`",
+      "math.abs(-3), after a `repeat`",
+      "tostring(12):rep(2), after a `repeat`",
+      "type \"x\", after a `repeat`",
+      "type {}, after a `repeat`",
+      "type [[x]], after a `repeat`",
+      "not true, after a `repeat`",
+      "not (1 == 2), after a `repeat`",
+      "not true or 5, after a `repeat`",
+      "if 1 == 2 then 3 else 4, after a `repeat`",
+      "if 1 == 2 then 3 elseif 1 == 1 then 5 else 4, after a `repeat`"
+    ]
+  },
+  {
+    "keywords": [
+      "queue",
+      "chain",
+      "shuffle",
+      "shuffle cycle",
+      "plural"
+    ],
+    "places": [
+      "an arm in a choice's text"
+    ],
+    "cases": [
+      "if with else",
+      "for",
+      "repeat"
+    ]
+  },
+  {
+    "keywords": [
+      "cycle",
+      "match"
+    ],
+    "places": [
+      "an exit in an arm of a choice's text"
+    ],
+    "cases": [
+      "`break` in a loop",
+      "`continue` in a loop",
+      "`if true then break end` in a loop",
+      "`if true then break end` outside a loop"
+    ]
+  },
+  {
+    "keywords": [
+      "queue",
+      "chain",
+      "shuffle",
+      "shuffle cycle",
+      "plural"
+    ],
+    "places": [
+      "an exit in an arm of a choice's text"
+    ],
+    "cases": [
+      "`break` in a loop"
+    ]
+  }
+]

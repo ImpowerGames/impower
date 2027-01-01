@@ -1,0 +1,32 @@
+[
+  {
+    "keywords": [
+      "cycle",
+      "match"
+    ],
+    "places": [
+      "an arm of a statement in a function, between touching bars"
+    ],
+    "cases": [
+      "local, last in its arm",
+      "local of a string, last in its arm",
+      "local of a call, last in its arm",
+      "annotated local, last in its arm"
+    ]
+  },
+  {
+    "keywords": [
+      "queue",
+      "chain",
+      "shuffle",
+      "shuffle cycle",
+      "plural"
+    ],
+    "places": [
+      "an arm of a statement in a function, between touching bars"
+    ],
+    "cases": [
+      "local, last in its arm"
+    ]
+  }
+]

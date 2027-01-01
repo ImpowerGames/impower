@@ -1,0 +1,32 @@
+[
+  {
+    "keywords": [
+      "cycle",
+      "match"
+    ],
+    "places": [
+      "lines in an option of a set over several lines"
+    ],
+    "cases": [
+      "`break` in a loop",
+      "`break` after a statement in a loop",
+      "`break` in an `if` in a loop",
+      "`continue` in a loop"
+    ]
+  },
+  {
+    "keywords": [
+      "queue",
+      "chain",
+      "shuffle",
+      "shuffle cycle",
+      "plural"
+    ],
+    "places": [
+      "lines in an option of a set over several lines"
+    ],
+    "cases": [
+      "`break` in a loop"
+    ]
+  }
+]

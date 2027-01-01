@@ -1,0 +1,35 @@
+[
+  {
+    "keywords": [
+      "cycle",
+      "match"
+    ],
+    "places": [
+      "an arm a function returns",
+      "an arm below the keyword",
+      "an arm between touching bars",
+      "an arm of an arm a function returns",
+      "an arm inside a larger expression",
+      "an arm in a call's arguments",
+      "an arm in a function's `if` header",
+      "an arm of `& local`",
+      "an arm of `& local`, before another arm",
+      "an arm of `& local`, in parentheses",
+      "an arm in a scene's `if` header",
+      "an arm in braces",
+      "an arm of an arm in braces",
+      "an arm in a choice's text"
+    ],
+    "cases": [
+      "not true, after a local",
+      "not (1 == 2), after a local",
+      "not true or 5, after a local",
+      "not true, after an assignment",
+      "not (1 == 2), after an assignment",
+      "not true or 5, after an assignment",
+      "not true, after a `repeat`",
+      "not (1 == 2), after a `repeat`",
+      "not true or 5, after a `repeat`"
+    ]
+  }
+]

@@ -1,0 +1,71 @@
+[
+  {
+    "keywords": [
+      "cycle",
+      "match",
+      "queue",
+      "chain",
+      "shuffle",
+      "shuffle cycle",
+      "plural"
+    ],
+    "places": [
+      "an exit in an arm of a statement in a function",
+      "an exit in an arm of a statement in a statement's arm in a function",
+      "an exit in an arm of the whole value of a function's `local`",
+      "an exit in an arm of a returned value",
+      "an exit in an arm of an assigned value",
+      "an exit in an arm of a call's arguments",
+      "an exit in an arm of a concatenation",
+      "an exit in an arm of an `if` header",
+      "an exit in an arm of an arm of a returned value's arm",
+      "an exit in an arm of a call's arguments on an `&` line",
+      "an exit in an arm of a concatenation on an `&` line",
+      "an exit in an arm of a scene's `if` header",
+      "an exit in an arm of a choice's text"
+    ],
+    "cases": [
+      "`return` in a loop",
+      "`return` outside a loop"
+    ]
+  },
+  {
+    "keywords": [
+      "cycle",
+      "match",
+      "queue",
+      "chain",
+      "shuffle",
+      "shuffle cycle",
+      "plural"
+    ],
+    "places": [
+      "an exit in an arm of a statement in a function, between touching bars",
+      "an exit in an arm of the whole value of a function's `local`, between touching bars"
+    ],
+    "cases": [
+      "`return 7` in a loop",
+      "`return` in a loop",
+      "`return 7` outside a loop",
+      "`return` outside a loop"
+    ]
+  },
+  {
+    "keywords": [
+      "cycle",
+      "match",
+      "queue",
+      "chain",
+      "shuffle",
+      "shuffle cycle",
+      "plural"
+    ],
+    "places": [
+      "an exit in an arm of a statement on an `&` line",
+      "an exit in an arm of the whole value of an `& local`"
+    ],
+    "cases": [
+      "`return` with nothing to leave"
+    ]
+  }
+]

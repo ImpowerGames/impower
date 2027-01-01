@@ -1,0 +1,76 @@
+[
+  {
+    "keywords": [
+      "cycle",
+      "match"
+    ],
+    "places": [
+      "an arm a function returns",
+      "an arm written over several lines",
+      "an arm below the keyword",
+      "an arm between touching bars",
+      "an arm of an arm a function returns",
+      "an arm inside a larger expression",
+      "an arm in a call's arguments",
+      "an arm in a function's `if` header",
+      "an arm of a statement in a function",
+      "an arm of a statement in a function, over several lines",
+      "an arm of a statement in a function, between touching bars",
+      "an arm of an arm of a statement in a function",
+      "an arm of `& local`",
+      "an arm of `& local`, before another arm",
+      "an arm of `& local`, in parentheses",
+      "an arm of a statement on an `&` line",
+      "an arm in a scene's `if` header",
+      "an arm in braces",
+      "an arm of an arm in braces",
+      "an arm in a choice's text"
+    ],
+    "cases": [
+      "local, then `;`",
+      "assignment, then `;`",
+      "local and assignment, each before a `;`",
+      "compound assignment, then `;`",
+      "call, then `;`",
+      "do block, then `;`",
+      "if, then `;`",
+      "while, then `;`",
+      "repeat, then `;`",
+      "local function, then `;`"
+    ]
+  },
+  {
+    "keywords": [
+      "queue",
+      "chain",
+      "shuffle",
+      "shuffle cycle",
+      "plural"
+    ],
+    "places": [
+      "an arm a function returns",
+      "an arm written over several lines",
+      "an arm below the keyword",
+      "an arm between touching bars",
+      "an arm of an arm a function returns",
+      "an arm inside a larger expression",
+      "an arm in a call's arguments",
+      "an arm in a function's `if` header",
+      "an arm of a statement in a function",
+      "an arm of a statement in a function, over several lines",
+      "an arm of a statement in a function, between touching bars",
+      "an arm of an arm of a statement in a function",
+      "an arm of `& local`",
+      "an arm of `& local`, before another arm",
+      "an arm of `& local`, in parentheses",
+      "an arm of a statement on an `&` line",
+      "an arm in a scene's `if` header",
+      "an arm in braces",
+      "an arm of an arm in braces",
+      "an arm in a choice's text"
+    ],
+    "cases": [
+      "local, then `;`"
+    ]
+  }
+]

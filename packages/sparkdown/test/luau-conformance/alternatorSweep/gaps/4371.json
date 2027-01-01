@@ -1,0 +1,35 @@
+[
+  {
+    "keywords": [
+      "cycle",
+      "match"
+    ],
+    "places": [
+      "an option of a set on one line",
+      "an option of a set glued into a line"
+    ],
+    "cases": [
+      "an interpolation",
+      "an interpolation between words",
+      "a call shorthand",
+      "a call shorthand between words",
+      "a set in braces"
+    ]
+  },
+  {
+    "keywords": [
+      "queue",
+      "chain",
+      "shuffle",
+      "shuffle cycle",
+      "plural"
+    ],
+    "places": [
+      "an option of a set on one line",
+      "an option of a set glued into a line"
+    ],
+    "cases": [
+      "an interpolation"
+    ]
+  }
+]

@@ -1,0 +1,17 @@
+[
+  {
+    "keywords": [
+      "match"
+    ],
+    "places": [
+      "the value of a returned `match`",
+      "the value of a function's `local` `match`",
+      "the value of an `& local`'s `match`",
+      "the value of a braced `match`",
+      "the value of a choice's `match`"
+    ],
+    "cases": [
+      "a function value"
+    ]
+  }
+]
