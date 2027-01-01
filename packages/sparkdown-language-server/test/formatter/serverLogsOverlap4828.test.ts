@@ -12,7 +12,7 @@ vi.mock("vscode-languageserver/browser", async (importOriginal) => {
     get: (_target, key) => {
       if (key === "then") return undefined;
       if (key === "workspace") return { getConfiguration: async () => ({}) };
-      if (key === "languages") return { semanticTokens: { on: () => {}, onDelta: () => {} } };
+      if (key === "languages") return { semanticTokens: { on: () => {}, onRange: () => {} } };
       return (handler: unknown) => {
         if (typeof handler === "function") server.handlers[String(key)] = handler as (params: unknown) => unknown;
         return connection;
