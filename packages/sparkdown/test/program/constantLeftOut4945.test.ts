@@ -1,8 +1,7 @@
 import { describe, expect, it, vi } from "vitest";
-import { ProgramStory } from "../../src/ts-vm/ProgramStory";
 import { coded, reportText } from "../reportText";
 import { expectCompilesAsCold } from "./coldParity";
-import { compileScript, placedProblemsOf, placeOf, programSession, storyBeats } from "./programHarness";
+import { compileScript, placedProblemsOf, placeOf, programSession, recordedScript, storyBeats } from "./programHarness";
 
 const SCENE = ["scene start", "  Hello.", "  & undefinedThing()", "  {missing}", "end", ""].join("\n");
 
@@ -76,14 +75,14 @@ describe("a constant left out of the globals (I-4945)", () => {
     expect(problems.map(([, , message]) => message)).toContain("Function call to `f` requires 1 argument, but got 2");
   });
 
-  it("compiles as a cold compile does when an edit makes the cycle, moves it and ends it", () => {
+  it("compiles as a cold compile does when an edit makes the cycle, moves it and ends it", (context) => {
     const s = programSession(
       "const y = 1\nconst x = match(y) | 1 => 5 | other => 6 end\nscene start\n  Got {x}.\nend\n",
     );
     const circular = () =>
       Object.values(s.program.diagnostics ?? {}).flat().filter((d) => reportText(d) === coded("circular-const", { name: "y" }))
         .map((d) => d.range.start.line);
-    const shown = () => storyBeats(new ProgramStory(s.program.chunks!), "start").beats.map(({ text }) => text.trim());
+    const shown = () => storyBeats(recordedScript(s.text, context), "start").beats.map(({ text }) => text.trim());
     const same = (label: string) => expectCompilesAsCold(s.compiler, s.program, s.text, label);
     expect(shown()).toEqual(["Got 5."]);
     s.edit("const y = 1", "const y = x");
