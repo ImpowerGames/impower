@@ -593,7 +593,11 @@ variables:
   LUAU_BRACE_LINE_INDEX_START_BEHIND:
     - '[^{}\[="''`\n]'
     - '{{LUAU_REASSIGNMENT_STRING}}'
-    - '[{][^{}"''`\n]*[}]'
+    - '[{]{{LUAU_TEXT_IN_INDEX_BRACES_BEHIND}}*[}]'
+
+  LUAU_TEXT_IN_INDEX_BRACES_BEHIND:
+    - '[^{}"''`\n]'
+    - '{{LUAU_REASSIGNMENT_STRING}}'
 
   LUAU_INNER_BRACES_BEHIND: '[{]{{LUAU_TEXT_WITHOUT_BRACES_BEHIND}}*[}]'
 
@@ -608,7 +612,8 @@ variables:
 
   # lookaround: as for `LUAU_PAIRED_TEXT_BEHIND`. The first `]` of a long
   # string's close is not read, so that an opener inside the string is not
-  # taken for an open bracket.
+  # taken for an open bracket. One right before the closer in question can't be
+  # a long string's, whose close has two.
   LUAU_LONE_SQUARE_CLOSER_BEHIND: '\][^()\[\]{}"''`=\n]'
 
   LUAU_CODE_OR_CLOSER_BEHIND:
@@ -633,7 +638,7 @@ variables:
   # kind is read on its own, since it would pair with that opener.
   LUAU_NO_BRACKET_OR_BRACE_LAST_OPENED_BEHIND:
     - ^{{LUAU_CODE_OR_CLOSER_BEHIND}}*
-    - '[{]{{LUAU_CODE_SINCE_BRACE_BEHIND}}*'
+    - '[{]{{LUAU_CODE_SINCE_BRACE_BEHIND}}*\]?'
 
   # lookaround: as for `LUAU_CLOSER_AROUND_ARMS`. The closer is read back to
   # what is open before it on its line: nothing, or a bracket of another kind.
@@ -642,7 +647,7 @@ variables:
   LUAU_CLOSER_OPENED_BY_NONE_ON_LINE:
     - (?=[)\]])(?<={{LUAU_NO_BRACKET_OR_BRACE_LAST_OPENED_BEHIND}})
     - (?=[)])(?<=\[{{LUAU_CODE_SINCE_SQUARE_BRACKET_BEHIND}}*)
-    - (?=\])(?<=[(]{{LUAU_CODE_SINCE_PARENTHESIS_BEHIND}}*)
+    - (?=\])(?<=[(]{{LUAU_CODE_SINCE_PARENTHESIS_BEHIND}}*\]?)
     - (?=[}])(?<=^{{LUAU_TEXT_OR_CLOSING_BRACE_BEHIND}}*)
 
   LUAU_BRACKETED_LINE_START_BEHIND:
