@@ -335,7 +335,7 @@ const checkpointHost = (
   releaseSnapshot: (snapshot) => vm.releaseSnapshot(snapshot),
   snapshotNeeds: (snapshot) => vm.snapshotNeeds(snapshot),
   snapshotsSize: (snapshots) => vm.snapshotsSize(snapshots),
-  saveWithoutStory: () => parts.saves.buildSave(true, false),
+  saveWithoutStory: () => parts.saves.buildCheckpoint(),
   saveOf: (snapshot) => {
     const routed =
       parts.planner.plannedRoute !== null && game.state !== "running";

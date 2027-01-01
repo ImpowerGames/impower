@@ -78,11 +78,13 @@ function snapshotStore() {
       releaseSnapshot: () => {},
       snapshotNeeds: () => [],
       snapshotsSize: () => 0,
-      saveWithoutStory: () =>
-        JSON.stringify({
+      saveWithoutStory: () => ({
+        json: JSON.stringify({
           modules: {},
           runtime: live.state.toJSONWithoutCollections(),
         }),
+        parts: [],
+      }),
       saveOf: () => null,
       durableExecuted: (executed) => executed,
       snapshotRuntime: () => live.state.snapshotFull(),
@@ -121,7 +123,7 @@ describe("a checkpoint's runtime collections are its beat's", () => {
     const entry = (store as any)._entries[40];
     expect(entry.keyframe).toBe(true);
     expect(entry.rt.pe.length).toBeLessThan(3);
-    expect(entry.body).not.toContain("1000");
+    expect(entry.body.json).not.toContain("1000");
   });
 
   test("a keyframe after the collections were replaced starts a chain of its own", () => {

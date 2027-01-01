@@ -123,8 +123,9 @@ text.source.sparkdown [0..249]
  ├─ meta.function.luau [141..146]
  │   └─ meta.function.body.luau [141..146]
  │       └─ meta.embedded.block.luau [141..146]
- │           ├─ punctuation.whitespace.extra.sd [141..145]: "    "
- │           └─ variable.other.readwrite.luau [145..146]: "b"
+ │           └─ meta.function.luau [141..146]
+ │               ├─ punctuation.whitespace.extra.sd [141..145]: "    "
+ │               └─ variable.other.readwrite.luau [145..146]: "b"
  ├─ Newline [146..147]: "\n"
  ├─ meta.function.luau [147..150]
  │   └─ meta.embedded.block.luau [147..150]
