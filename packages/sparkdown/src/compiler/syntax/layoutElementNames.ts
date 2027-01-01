@@ -193,6 +193,7 @@ export interface ImageHolderEntry {
   kind?: string;
   written: boolean;
   waits: boolean;
+  node?: ElementNode;
 }
 
 export const IMAGE_HOLDER_TREE: StyleSubjectTree<ImageHolderEntry> = {
@@ -328,6 +329,7 @@ export const imageHoldersIn = (
             ...(kind ? { kind } : {}),
             written: writesContent(node),
             waits: waitsForContent(node),
+            node,
           };
           holders.push(entry);
           siblings.push(entry);

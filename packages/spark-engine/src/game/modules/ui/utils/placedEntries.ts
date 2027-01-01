@@ -14,7 +14,7 @@ import { sameLabels, type LineText, type UIState } from "../state/UIStateStore";
 import { isPagePlace } from "../types/PageState";
 import type { TextState } from "../types/TextState";
 import type { LiveClears } from "./liveClears";
-import { pictureShown } from "./pictureSequence";
+import { hiddenIn, pictureShown } from "./pictureSequence";
 import { holdsWords } from "./streamTemplate";
 
 interface DrawnPlace {
@@ -41,6 +41,22 @@ export const mountedEntries = (state: UIState, holders: readonly ImageHolderEntr
   const paths = [...ALWAYS_OPEN_LAYOUTS.map((name) => [name]), ...(state.layout ?? []).map(({ path }) => path)];
   const open = new Set(paths.flatMap((path) => path.map((_, index) => pathKey(path.slice(0, index + 1)))));
   return holders.filter((entry, index) => !entry.branch && open.has(keys[index]!));
+};
+
+const nodesOf = (entry: ImageHolderEntry): ElementNode[] => withParents(entry).flatMap(({ node }) => node ?? []);
+
+const drawnNodesOf = ({ place: { node }, around }: DrawnPlace): ElementNode[] => [
+  ...(node ? [node] : []),
+  ...(around ? drawnNodesOf(around) : []),
+];
+
+const draws = (one: DrawnPlace, entry: ImageHolderEntry): boolean => {
+  if (one.place.node !== entry.node || pathKey(one.layouts) !== layoutKeyOf(entry)) {
+    return false;
+  }
+  const nodes = nodesOf(entry);
+  const drawn = drawnNodesOf(one);
+  return nodes.length === drawn.length && nodes.every((node, index) => node === drawn[index]);
 };
 
 const withChildren = (
@@ -141,10 +157,15 @@ const filledByText = (state: UIState, drawn: readonly DrawnPlace[], isIn: IsIn):
   });
 };
 
-export const filledNames = (state: UIState, clears: Pick<LiveClears, "drawnTree" | "placeKeys">): string[] => {
-  const pictures = Object.entries(state.image ?? {}).filter(([, events]) => pictureShown(events));
-  if (pictures.length === 0 && !Object.values(state.text ?? {}).some((written) => written?.length)) {
-    return [];
+export interface DrawnContent {
+  readonly names: readonly string[];
+  hides(entry: ImageHolderEntry): boolean;
+}
+
+export const drawnContent = (state: UIState, clears: Pick<LiveClears, "drawnTree" | "placeKeys">): DrawnContent => {
+  const images = Object.entries(state.image ?? {});
+  if (images.length === 0 && !Object.values(state.text ?? {}).some((written) => written?.length)) {
+    return { names: [], hides: () => false };
   }
   const drawn = withChildren(clears.drawnTree(state.layout ?? []));
   const keys = clears.placeKeys(drawn.map(({ place }) => place));
@@ -153,12 +174,22 @@ export const filledNames = (state: UIState, clears: Pick<LiveClears, "drawnTree"
     ...namesOf(one),
     ...one.place.children.flatMap(({ node }) => (node && holds(node, kind) ? [node.tag] : [])),
   ];
-  return [
-    ...filledByText(state, drawn, isIn).flatMap((one) => withContent("text", one)),
-    ...pictures.flatMap(([target]) =>
-      reachedBy(target, "image", drawn)
-        .filter((one) => !isIn(one, state.pictureCleared))
-        .flatMap((one) => withContent("image", one)),
-    ),
-  ];
+  const pictured = (target: string): DrawnPlace[] =>
+    reachedBy(target, "image", drawn).filter((one) => !isIn(one, state.pictureCleared));
+  const hidden = hiddenIn(state.image, pictured);
+  return {
+    names: [
+      ...filledByText(state, drawn, isIn).flatMap((one) => withContent("text", one)),
+      ...images.flatMap(([target, events]) =>
+        pictureShown(events) ? pictured(target).flatMap((one) => withContent("image", one)) : [],
+      ),
+    ],
+    hides: (entry) => {
+      if (hidden.size === 0 || !holds(entry.node, "image")) {
+        return false;
+      }
+      const places = drawn.filter((one) => draws(one, entry));
+      return places.length > 0 && places.every((one) => hidden.has(one) || (one.around !== undefined && hidden.has(one.around)));
+    },
+  };
 };

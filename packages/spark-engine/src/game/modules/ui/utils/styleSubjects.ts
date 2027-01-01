@@ -11,7 +11,7 @@ import {
 import type { Element } from "../classes/helpers/Element";
 import type { LineLabels, UIState } from "../state/UIStateStore";
 import type { LiveClears } from "./liveClears";
-import { filledNames, mountedEntries, withParents } from "./placedEntries";
+import { drawnContent, mountedEntries, withParents } from "./placedEntries";
 
 export interface StyleImageSubject {
   subject: StyleSubject;
@@ -86,7 +86,8 @@ export const savedShowingNames = (
   clears: Pick<LiveClears, "drawnTree" | "placeKeys">,
 ): Set<string> => {
   const layouts = [...ALWAYS_OPEN_LAYOUTS, ...(state.layout ?? []).flatMap(({ path }) => path)];
-  const names = new Set<string>([...layouts, ...filledNames(state, clears)]);
+  const content = drawnContent(state, clears);
+  const names = new Set<string>([...layouts, ...content.names]);
   const filled = new Set<string>();
   for (const [target, written] of Object.entries(state.text ?? {})) {
     if (written?.some((text) => text.text)) {
@@ -104,7 +105,7 @@ export const savedShowingNames = (
     names.add(name);
     filled.add(name);
   }
-  for (const name of elementNames(mounted.filter((entry) => showsWrittenContent(entry, filled)))) {
+  for (const name of elementNames(mounted.filter((entry) => showsWrittenContent(entry, filled) && !content.hides(entry)))) {
     names.add(name);
   }
   return names;

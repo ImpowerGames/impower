@@ -263,6 +263,35 @@ ${scene("[[open a to inner]] One.")}`);
     expect(action).toEqual(expect.arrayContaining(["outer", "phone", "action"]));
   });
 
+  test.each<[string, string, string[], string[][]]>([
+    [
+      "a text that a line fills inside the same element",
+      hud(`frame { emblem {\n    image "NIGHT"\n    outer { text }\n  } }`),
+      [OPEN, "[[hide emblem]] Two.", "@outer: Three.", "[[show emblem]] Four."],
+      [["emblem", "frame"], [], ["emblem", "frame", "outer"], ["emblem", "frame", "outer"]],
+    ],
+    [
+      "a picture that a line fills beside it",
+      hud(`frame {\n    left { emblem { image "NIGHT" } }\n    right { outer { image } }\n  }`),
+      [OPEN, "[[show outer NIGHT]] [[hide emblem]] Two.", "[[hide outer]] Three.", "[[show emblem]] Four."],
+      [["emblem", "frame", "left"], ["frame", "outer", "right"], [], ["emblem", "frame", "left"]],
+    ],
+    [
+      "a picture that a line fills in its place",
+      hud(`frame { emblem { image "NIGHT" } }`),
+      [OPEN, "[[hide emblem]] Two.", "[[show emblem NIGHT]] Three.", "[[hide emblem]] Four."],
+      [["emblem", "frame"], [], ["emblem", "frame"], []],
+    ],
+    [
+      "one of two that a component writes, filled by a line",
+      `component medal() {\n  emblem { image "NIGHT" }\n}\n${hud("left { medal }\n  right { medal }")}`,
+      [OPEN, "[[hide emblem]] Two.", "[[show emblem#1]] Three.", "[[show emblem#0 NIGHT]] [[hide emblem#1]] Four."],
+      [["emblem", "left", "right"], [], ["emblem", "right"], ["emblem", "left"]],
+    ],
+  ])("the layout's own picture that a line hides, with %s", async (_, layouts, lines, names) => {
+    expect(own(await read(layouts, lines))).toEqual(names);
+  });
+
   test("a picture written in a layout that stands in another one", async () => {
     const layouts = `layout phone {\n  outer { slot { inner } }\n}\nlayout inner {\n  emblem { text "Hi" }\n}`;
     expect(own(await read(layouts, ["[[open inner]] One."]))).toEqual([["emblem", "outer", "phone", "inner"]]);
