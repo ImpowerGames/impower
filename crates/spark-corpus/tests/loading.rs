@@ -1,11 +1,14 @@
-//! Saves over the programs of the corpus that the VM plays, one in fifteen of them: a story that is loaded plays on as the story that was saved.
+//! Saves over the programs that `loading.txt` names, some six hundred cases of the corpus: a story that is loaded plays on as the story that was saved.
 //!
-//! Each story is played in steps that stop inside its lines and between them. Before each step a snapshot is captured, and a save is written of it. The save is loaded at once where it was written, which has to give the state the story was in, as its digest tells, and the snapshot is restored. Each save is then loaded into a story of its own, which has to stand where the saved one stood and to do in its next steps what that one did. A step that read something no save holds, as the identity that a table is written as is, may answer otherwise, so its result is not compared. Neither is the instruction that was executed last, which a loaded story does not know. The programs that change what no save holds are left out by name, and so are those whose state alone a load says otherwise, of the comparison of states.
+//! Each story is played in steps that stop inside its lines and between them. Before each step a snapshot is captured, and a save is written of it. The save is loaded at once where it was written, which has to give the state the story was in, as its digest tells, and the snapshot is restored. Each save is then loaded into a story of its own, which has to stand where the saved one stood and to do in its next steps what that one did. A step that read something no save holds, as the identity that a table is written as is, may answer otherwise, so its result is not compared. Neither is the instruction that was executed last, which a loaded story does not know.
+//!
+//! The list names programs whose states a save holds whole, so a case that is new to the corpus changes nothing here, and a name that the corpus has no case for is passed over. Most of the corpus could be on it. What could not is a program whose story writes to a field that a definition or an instance does not store, changes a definition's metatable or defines a kind as it plays, which no save holds, whichever VM writes it. Nor could one that holds two story texts that are equal, or the same results twice: a load makes one text of the two and two results of the one.
 
 #![cfg(test)]
 
 extern crate alloc;
 
+use alloc::collections::BTreeMap;
 use alloc::sync::Arc;
 
 use spark_corpus::{Area, CorpusHost, areas, program};
@@ -23,45 +26,6 @@ const AGAIN: usize = 3;
 
 /// How many instructions each step may execute, in turn.
 const LENGTHS: [Option<u64>; 4] = [Some(2), Some(9), None, Some(40)];
-
-/// The programs whose stories write to a field that a definition or an instance does not store, or change a definition's metatable. A save holds neither, whichever VM writes it, so such a story does not play on as the one that was saved.
-const LOSE_WHAT_NO_SAVE_HOLDS: [&str; 20] = [
-    "define-property-enclosing-locals/keeps-the-fields-that-read-no-local-before-the-function-runs",
-    "definition-held-by-property-4443/through-the-property-changes-the-definition",
-    "held-block-metatable-4845/a-held-definition-that-no-block-is-written-over-loses-what-its-9bfcc68c",
-    "held-block-metatable-4845/while-the-definition-itself-loses-what-its-metatable-gave-and-h-9b62c65f",
-    "new-without-init-4448/a-kind-held-by-a-name",
-    "new-without-init-4448/a-table-in-braces",
-    "new-without-init-4448/an-item-made-in-a-scene-saves-and-loads-its-store-properties-gi-2f553b8e",
-    "new-without-init-4448/item-blade",
-    "packed-luau-values-3220/emits-make-closure-for-functions-and-define-methods-with-and-wi-e9c5ec7c",
-    "partly-written-blocks-4467/in-a-table-that-new-is-given-by-its-name-is-that-table-c9e2218f",
-    "partly-written-blocks-4467/in-the-table-that-new-is-given-is-that-table-591f341d",
-    "partly-written-blocks-4467/is-a-copy-of-a-variable-s-table-when-an-override-writes-an-empty-block",
-    "partly-written-blocks-4467/is-a-copy-of-a-variable-s-table-when-an-override-writes-the-val-50365c18",
-    "partly-written-blocks-4467/is-a-copy-without-the-kind-s-fields-when-an-override-writes-int-a02eefd5",
-    "partly-written-blocks-4467/keeps-every-field-of-the-blocks-in-it-when-setmetatable-gives-i-3b63141c",
-    "partly-written-blocks-4467/reads-a-field-of-a-block-that-the-arguments-replace-when-luau-reads-it",
-    "partly-written-blocks-4467/reads-a-method-of-a-block-that-the-arguments-replace-when-luau-reads-it",
-    "partly-written-blocks-4467/reads-the-kind-s-field-after-the-scene-changes-it",
-    "partly-written-blocks-4467/that-a-definition-writes-reads-the-other-fields-as-they-are-now-5361e850",
-    "partly-written-blocks-4467/that-an-override-writes-reads-the-other-fields-as-they-are-now-ad4e9fb3",
-];
-
-/// The programs that play on alike after a load, and whose state a load says otherwise. Most write a field of an instance or a definition that it does not store, and do not read it again. Two hold the numbers that an override takes away, which a load notes in the order of their places, and one has the same results twice on the stack, which a load gives each a place of its own. No script can tell those three.
-const STAND_OTHERWISE: [&str; 11] = [
-    "new-without-init-4448/a-table-a-function-returns",
-    "new-without-init-4448/an-init-gets-a-made-object-it-is-given",
-    "new-without-init-4448/false",
-    "nil-in-override-4299/and-what-a-scene-writes-there-counts-like-any-other-value",
-    "nil-in-override-4299/the-items-after-a-gap-3",
-    "nil-in-override-4299/the-numbers-beside-a-name-4",
-    "partly-written-blocks-4467/is-a-copy-of-a-variable-s-table-when-an-override-writes-a-constant",
-    "partly-written-blocks-4467/is-a-copy-with-the-kind-s-fields-over-a-block-that-the-definition-writes",
-    "partly-written-blocks-4467/with-numbered-items-is-as-long-as-its-own-and-the-kind-s-items-together",
-    "program-call-arguments/indexes-the-instance-new-builds",
-    "stdlib-batch-2/integer-inputs-return-0-at-the-lattice-corners",
-];
 
 /// What a step did, and where it left the story.
 #[derive(Debug, PartialEq)]
@@ -133,7 +97,6 @@ fn plays_on_from_every_save(packed: &[u8], case: &str) -> bool {
             vm.load_save(&Save::parse(&saves[step]).unwrap()).unwrap();
             let loaded = vm.capture(SnapshotKind::Delta);
             let same = vm.snapshot_digest(loaded) == state;
-            let same = same || STAND_OTHERWISE.contains(&case);
             assert!(same, "{case}, save {step}, another state: {}", saves[step]);
             vm.restore(snapshot, Placement::Exact).unwrap();
         }
@@ -161,20 +124,6 @@ fn plays_on_from_every_save(packed: &[u8], case: &str) -> bool {
     }
     true
 }
-
-/// More programs whose stories define a kind or a definition as they play, or write to a field that one does not store. They play on alike all the same, and a fresh story that loads their save stands otherwise.
-const DEFINE_AS_THEY_PLAY: [&str; 10] = [
-    "define-property-enclosing-locals/evaluates-a-computed-key-of-a-global-after-a-local-s-property-w-812e5c39",
-    "define-property-enclosing-locals/reads-locals-in-a-call-through-the-local",
-    "define-property-enclosing-locals/reads-the-function-s-variable-arguments-in-a-list-for-a-define-of-a-kind",
-    "define-table-values-4137/in-a-definition-a-function-builds-a-table-with-a-reference-and-f3ea89a3-2",
-    "definition-held-by-property-4443/with-a-field-of-the-definition-written",
-    "held-block-metatable-saves-4845/a-save-of-a-definition-that-setmetatable-gave-another-metatable-2ad25f0b",
-    "partly-written-blocks-4467/asks-the-function-that-setmetatable-gave-the-kind-s-block-for-a-48138ef3",
-    "partly-written-blocks-4467/is-the-block-of-the-other-definition",
-    "partly-written-blocks-4467/over-a-held-definition-that-overrides-write-is-sorted-by-a-fiel-b9279688",
-    "unfinished-field-assignment-3897/above-a-b-read-is-reported-and-the-other-fields-that-read-a-loc-4250f816",
-];
 
 /// How many lines a story shows for a save of its whole history.
 const LINES: usize = 7;
@@ -241,41 +190,31 @@ fn holds_each_beat_of_every_save(packed: &[u8], case: &str) -> bool {
     true
 }
 
-#[test]
-fn each_beat_of_a_loaded_history_has_the_state_it_was_saved_in() {
+/// Has `check` go through each program that the list names and the corpus has.
+fn check_each(check: fn(&[u8], &str) -> bool) {
+    let areas = areas().unwrap();
+    let areas: BTreeMap<String, Area> = areas
+        .iter()
+        .map(|area| Area::read(area).unwrap())
+        .map(|area| (area.name().to_owned(), area))
+        .collect();
     let mut played = 0;
-    for area in areas().unwrap() {
-        let area = Area::read(&area).unwrap();
-        for name in area.case_names().step_by(15) {
-            let case = format!("{}/{name}", area.name());
-            let otherwise = [
-                &LOSE_WHAT_NO_SAVE_HOLDS[..],
-                &STAND_OTHERWISE,
-                &DEFINE_AS_THEY_PLAY,
-            ];
-            if otherwise.concat().contains(&&*case) {
-                continue;
-            }
-            let packed = program(area.name(), name).unwrap();
-            played += usize::from(holds_each_beat_of_every_save(&packed, &case));
+    for case in include_str!("loading.txt").lines() {
+        let (area, name) = case.split_once('/').unwrap();
+        let held = areas.get(area);
+        if held.is_some_and(|area| area.case_names().any(|held| held == name)) {
+            played += usize::from(check(&program(area, name).unwrap(), case));
         }
     }
     assert!(played > 400, "only {played} programs were played");
 }
 
 #[test]
+fn each_beat_of_a_loaded_history_has_the_state_it_was_saved_in() {
+    check_each(holds_each_beat_of_every_save);
+}
+
+#[test]
 fn a_loaded_story_plays_on_as_the_story_that_was_saved() {
-    let mut played = 0;
-    for area in areas().unwrap() {
-        let area = Area::read(&area).unwrap();
-        for name in area.case_names().step_by(15) {
-            let packed = program(area.name(), name).unwrap();
-            let case = format!("{}/{name}", area.name());
-            if LOSE_WHAT_NO_SAVE_HOLDS.contains(&&*case) {
-                continue;
-            }
-            played += usize::from(plays_on_from_every_save(&packed, &case));
-        }
-    }
-    assert!(played > 400, "only {played} programs were played");
+    check_each(plays_on_from_every_save);
 }

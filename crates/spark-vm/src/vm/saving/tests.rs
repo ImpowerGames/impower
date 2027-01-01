@@ -17,6 +17,7 @@ use crate::native::{Builtin, LOOP_STEP, Library, NativeContext, NativeFault};
 use crate::save::Save;
 use crate::search::WriteSummary;
 use crate::snapshot::{BeatRecord, History, Placement, SaveHistory, SnapshotId, SnapshotKind};
+use crate::story_part::StoryPart;
 use crate::value::Value;
 use crate::vm::{Answer, Frames, Position, RunOptions, Status, Stop, Vm, VmOptions};
 
@@ -760,4 +761,28 @@ fn a_call_whose_result_is_dropped_drops_it_after_a_load() {
         assert_eq!(run(&mut other), run(&mut vm));
         assert!(vm.story.stack.is_empty() && other.story.stack.is_empty());
     }
+}
+
+#[test]
+fn a_story_text_that_a_story_holds_twice_is_one_after_a_load() {
+    let mut packed = Packed::new();
+    for name in ["t", "u"] {
+        packed.declare(declares(name, &[Code::Nil]));
+    }
+    packed.scene(&[line("one"), line("two")]);
+    let mut vm = vm_with(&packed, with_namespace());
+    run(&mut vm);
+    let part = StoryPart::Text {
+        text: b"Ace"[..].into(),
+    };
+    let text = Value::Text(vm.story.heap.new_text(alloc::vec![part]));
+    give(&mut vm, "t", text);
+    give(&mut vm, "u", text);
+    let text = vm.to_save("").unwrap();
+
+    let (mut other, _) = vm.sibling(Silent::default(), VmOptions::default());
+    loaded_into(&text, &mut other);
+
+    let held = ["t", "u"].map(|name| held(&other, name));
+    assert!(matches!(held, [Value::Text(one), Value::Text(two)] if one == two));
 }

@@ -163,6 +163,8 @@ pub(crate) struct Reader<'save> {
     constants: BTreeSet<Reached>,
     objects: BTreeMap<i64, Value>,
     cells: BTreeMap<i64, CellId>,
+    /// The story text for each that the save spells. A script can tell one story text from an equal one only as the key of a table, and two in a story that are equal are nearly always one that it holds twice, so those of a save that are spelled alike are one.
+    story_texts: BTreeMap<&'save [u8], TextId>,
     /// The names of the globals that the text refers to.
     named_globals: BTreeSet<&'save [u8]>,
     /// The cell of each of them that was referred to.
@@ -202,6 +204,7 @@ impl<'save> Reader<'save> {
             constants: BTreeSet::new(),
             objects: BTreeMap::new(),
             cells: BTreeMap::new(),
+            story_texts: BTreeMap::new(),
             named_globals: BTreeSet::new(),
             global_cells: BTreeMap::new(),
             filled: BTreeMap::new(),
@@ -897,13 +900,8 @@ impl<'save> Reader<'save> {
             return Err(damaged());
         }
         if let Some(runs) = token.member("^runs") {
-            let parts = story_text(runs.text().ok_or_else(damaged)?)?;
-            let mut own = self.to.texts.iter();
-            let own = own.find(|text| heap.text(**text) == Some(&parts));
-            return Ok(Value::Text(match own {
-                Some(text) => *text,
-                None => heap.try_new_text(parts)?,
-            }));
+            let runs = runs.text().ok_or_else(damaged)?;
+            return Ok(Value::Text(self.story_text(runs, heap)?));
         }
         if let Some(form) = token.member("^symsave") {
             return self.symbol(form.text().ok_or_else(damaged)?);
@@ -1457,6 +1455,22 @@ impl<'save> Reader<'save> {
         }
         linking::put(heap, table, held, without);
         Ok(())
+    }
+
+    /// The story text that the save spells `runs`, which is the program's own where the program holds an equal one.
+    fn story_text(&mut self, runs: &'save [u8], heap: &mut Heap) -> Result<TextId, ReadError> {
+        if let Some(text) = self.story_texts.get(runs) {
+            return Ok(*text);
+        }
+        let parts = story_text(runs)?;
+        let mut own = self.to.texts.iter();
+        let own = own.find(|text| heap.text(**text) == Some(&parts)).copied();
+        let text = match own {
+            Some(text) => text,
+            None => heap.try_new_text(parts)?,
+        };
+        self.story_texts.insert(runs, text);
+        Ok(text)
     }
 
     /// The kind and the name of the definition that `token` says, where the program has none there. The global that holds a definition is called by both.
