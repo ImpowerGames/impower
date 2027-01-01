@@ -255,6 +255,22 @@ describe("a preview routes a line by the branch its open layout shows, as play d
     expect(h.game.module.ui.showingHoldsLine("scene_ui", "dialogue", {})).toBe(false);
   }, 60_000);
 
+  test("a route saved before a branch moved to another template does not answer for it there", async () => {
+    const other = "content.other { text }";
+    const thread = (bubble: string, aside: string) => `stream.thread {
+      template.bubble {
+        ${bubble}
+      }
+      template.aside {
+        ${aside}
+      }
+    }`;
+    const before = story(thread(IF, other), "Zero.\nMIA: hello\nMIA: again", ON);
+    const loaded = async (into: string) => (await routeLoaded(before, into, "again")).game.module.ui.replayOutdated;
+    expect(await loaded(before)).toBe(false);
+    expect(await loaded(story(thread(other, IF), "Zero.\nMIA: hello\nMIA: again", ON))).toBe(true);
+  }, 60_000);
+
   test.each(COUNTED)("a condition that changes the story has run as often at the previewed line as in play: $name", async ({ body }) => {
     const source = counted(body);
     const words = (h: Harness) => drawnElements(h)("action");
@@ -280,11 +296,13 @@ describe("a preview routes a line by the branch its open layout shows, as play d
   );
 
   test.each([
-    { name: "a line after it", from: "calls}.", to: "calls}. More.", resumed: true },
-    { name: "the function", from: "calls + 1", to: "calls + 2", resumed: false },
-    { name: "the condition", from: "if bump() then", to: "if not bump() then", resumed: false },
-  ])("a route carried on after an edit to $name stands as a whole one does", ({ from, to, resumed }) => {
-    const before = counted(COUNTED[0]!.body);
+    { name: "a line after it", body: around("bump()", OWN), from: "calls}.", to: "calls}. More.", resumed: true },
+    { name: "the function", body: around("bump()", OWN), from: "calls + 1", to: "calls + 2", resumed: false },
+    { name: "the condition", body: around("bump()", OWN), from: "if bump() then", to: "if not bump() then", resumed: false },
+    { name: "the element inside the condition", body: around("bump()", "column {}"), from: "column {}", to: OWN, resumed: false },
+    { name: "a plain argument", body: "frame(true)", from: "frame(true)", to: "frame(false)", resumed: false },
+  ])("a route carried on after an edit to $name stands as a whole one does", ({ body, from, to, resumed }) => {
+    const before = counted(body);
     const after = before.replace(from, to);
     expect(after).not.toBe(before);
     const compiler = new SparkdownCompiler();

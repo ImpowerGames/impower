@@ -43,7 +43,7 @@ export interface SavedBranch {
 
 export interface SavedBranches {
   source: string;
-  branches: (SavedBranch | null)[];
+  showings: Record<string, (SavedBranch | null)[]>;
 }
 
 export interface OpenLayout {
@@ -90,7 +90,7 @@ export interface UIState {
   style?: Record<string, Record<string, string | null>>;
   attributes?: Record<string, Record<string, string | null>>;
   layout?: OpenLayout[];
-  replayedBranches?: Record<string, SavedBranches>;
+  replayedBranches?: SavedBranches;
   displayMode?: StartingDisplayMode;
   page?: PageState;
   streams?: Record<string, StreamState>;

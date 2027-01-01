@@ -17,7 +17,6 @@ import { VmBindingRuntime } from "../reactive/VmBindingRuntime";
 import { UIStateStore } from "../state/UIStateStore";
 import { ElementTree } from "../tree/ElementTree";
 import { diagnosticsAtBinding } from "../utils/diagnosticsAtBinding";
-import { functionsSource } from "../utils/functionsSource";
 import { LiveClears } from "../utils/liveClears";
 import { LiveStreamSettings } from "../utils/liveStreamSettings";
 import type { BranchReads } from "../utils/standingBranches";
@@ -156,7 +155,7 @@ export const wireLayoutRecords = ({ game }: UIHost, ui: UICollaborators): void =
   ui.openShowings = new OpenShowings({ store: ui.stateStore, catalog: ui.catalog, layouts: ui.layouts });
   ui.replayedBranches = new ReplayedBranches(
     { store: ui.stateStore, showings: ui.openShowings, bindings: ui.bindings, reads: branchReads(ui) },
-    { sparkle: () => game().program?.sparkle, functionsSource: () => functionsSource(game().program?.chunks) },
+    () => game().program?.sparkle,
   );
   ui.lineClaims = new LineClaims(
     { showings: ui.openShowings, layouts: ui.layouts, scopes: ui.scopes, replayed: ui.replayedBranches },

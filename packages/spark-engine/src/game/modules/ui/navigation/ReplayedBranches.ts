@@ -1,4 +1,4 @@
-import { componentArguments, layoutStreams, templatedPaths, type LayoutTreePath } from "@impower/sparkdown/src/compiler/syntax";
+import { layoutStreams, templatedPaths } from "@impower/sparkdown/src/compiler/syntax";
 import type { SparkProgram } from "@impower/sparkdown/src/compiler/types";
 import { hashText } from "@impower/sparkdown/src/morph/hash";
 import type { LayoutInstruction } from "../../../core/types/Instruction";
@@ -24,33 +24,23 @@ export interface ReplayedBranchParts {
   readonly reads: BranchReads;
 }
 
-const UNREAD_KEYS: ReadonlySet<string> = new Set(["children", "else", "exprId", "span"]);
+const POSITIONAL_KEYS: ReadonlySet<string> = new Set(["exprId", "span"]);
 
-const sourceOf = (written: unknown): string =>
-  JSON.stringify(written, (key, value) => (UNREAD_KEYS.has(key) && !(value as { kind?: string } | undefined)?.kind ? undefined : value));
-
-const pathSource = (path: LayoutTreePath): unknown[] =>
-  path.map((step) =>
-    step.kind === "call"
-      ? [componentArguments(step.node), step.component.params]
-      : step.kind === "branch"
-        ? [step.node, step.branch]
-        : step.kind === "loop"
-          ? [step.node, step.empty]
-          : step.kind,
+const writtenSource = (sparkle: SparkProgram["sparkle"] | undefined): string => {
+  const written = [sparkle?.layouts, sparkle?.components].map((nodes) =>
+    Object.values(nodes ?? {}).filter((node) => !node.builtin),
   );
-
-export interface ReplayedBranchPort {
-  sparkle(): SparkProgram["sparkle"] | undefined;
-  functionsSource(): string;
-}
+  return hashText(
+    JSON.stringify(written, (key, value) => (POSITIONAL_KEYS.has(key) && !value?.kind ? undefined : value)),
+  );
+};
 
 export class ReplayedBranches {
   protected _standing = new Map<string, ReadonlyMap<BranchingNode, StandingBranch>>();
 
   protected _changes: ReturnType<VmBindingRuntime["takeChanges"]>[] = [];
 
-  protected _sources = new Map<string, string>();
+  protected _source?: string;
 
   protected _resumed = false;
 
@@ -58,7 +48,7 @@ export class ReplayedBranches {
 
   constructor(
     protected readonly _parts: ReplayedBranchParts,
-    protected readonly _port: ReplayedBranchPort,
+    protected readonly _sparkle: () => SparkProgram["sparkle"] | undefined,
   ) {}
 
   get outdated(): boolean {
@@ -89,7 +79,7 @@ export class ReplayedBranches {
     this._changes = [];
     this._resumed = true;
     const { store, showings } = this._parts;
-    const saved = store.state.replayedBranches ?? {};
+    const { source, showings: saved = {} } = store.state.replayedBranches ?? {};
     this._standing.clear();
     this._outdated = false;
     for (const showing of new Set([...Object.keys(saved), ...showings.showingsAfter([])])) {
@@ -97,8 +87,8 @@ export class ReplayedBranches {
       if (!branches && this.lineRegions(showing).size === 0) {
         continue;
       }
-      if (branches?.source === this.writtenSource(showing)) {
-        this._standing.set(showing, this.restored(showing, branches.branches));
+      if (branches && source === this.source) {
+        this._standing.set(showing, this.restored(showing, branches));
       } else {
         this._outdated = true;
       }
@@ -119,7 +109,7 @@ export class ReplayedBranches {
 
   forget(): void {
     this._standing.clear();
-    this._sources.clear();
+    this._source = undefined;
     this._resumed = false;
     this._outdated = false;
     delete this._parts.store.state.replayedBranches;
@@ -134,27 +124,27 @@ export class ReplayedBranches {
     }
     const changed = bindings.takeChanges();
     bindings.restoreChanges(changed);
-    store.state.replayedBranches = Object.fromEntries(
-      saved.map(([showing, branches]) => [
-        showing,
-        {
-          source: this.writtenSource(showing),
-          branches: [...this.lineRegions(showing).keys()].map((node): SavedBranch | null => {
-            const branch = branches.get(node);
-            if (!branch) {
-              return null;
-            }
-            const { chosen, deps } = branch;
-            return {
-              ...(chosen === undefined ? {} : { chosen }),
-              ...(!deps || readsChanged(deps, changed)
-                ? {}
-                : { globals: [...deps.globals], ...(deps.tables === "any" || deps.tables.size > 0 ? { tables: true } : {}) }),
-            };
-          }),
-        },
-      ]),
-    );
+    const savedBranch = (branch: StandingBranch | undefined): SavedBranch | null => {
+      if (!branch) {
+        return null;
+      }
+      const { chosen, deps } = branch;
+      return {
+        ...(chosen === undefined ? {} : { chosen }),
+        ...(!deps || readsChanged(deps, changed)
+          ? {}
+          : { globals: [...deps.globals], ...(deps.tables === "any" || deps.tables.size > 0 ? { tables: true } : {}) }),
+      };
+    };
+    store.state.replayedBranches = {
+      source: this.source,
+      showings: Object.fromEntries(
+        saved.map(([showing, branches]) => [
+          showing,
+          [...this.lineRegions(showing).keys()].map((node) => savedBranch(branches.get(node))),
+        ]),
+      ),
+    };
   }
 
   protected restored(
@@ -181,7 +171,7 @@ export class ReplayedBranches {
   }
 
   protected lineRegions(showing: string) {
-    return templatedPaths(this._port.sparkle(), showingName(showing)).lineRegions as ReadonlyMap<
+    return templatedPaths(this._sparkle(), showingName(showing)).lineRegions as ReadonlyMap<
       BranchingNode,
       ReturnType<typeof templatedPaths>["lineRegions"] extends ReadonlyMap<object, infer Regions> ? Regions : never
     >;
@@ -189,7 +179,7 @@ export class ReplayedBranches {
 
   protected standingPaths(showing: string): BranchPaths {
     const entries = this._parts.store.state.streams;
-    const streams = layoutStreams(this._port.sparkle(), showingName(showing));
+    const streams = layoutStreams(this._sparkle(), showingName(showing));
     return new Map(
       [...this.lineRegions(showing)].map(([node, regions]) => [
         node,
@@ -205,19 +195,8 @@ export class ReplayedBranches {
     );
   }
 
-  protected writtenSource(showing: string): string {
-    const name = showingName(showing);
-    const known = this._sources.get(name);
-    if (known !== undefined) {
-      return known;
-    }
-    const regions = [...this.lineRegions(showing)].map(([node, lines]) => [
-      node,
-      lines.map(({ path }) => pathSource(path)),
-    ]);
-    const written = sourceOf(regions);
-    const source = hashText(written.includes("(") ? written + this._port.functionsSource() : written);
-    this._sources.set(name, source);
-    return source;
+  protected get source(): string {
+    this._source ??= writtenSource(this._sparkle());
+    return this._source;
   }
 }
