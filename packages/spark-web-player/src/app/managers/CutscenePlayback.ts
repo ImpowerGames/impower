@@ -1,0 +1,415 @@
+import { createVideoInstance, type MovieSource } from "../../../../spark-dom/src/utils/createVideoElement";
+import { isAdvanceKey } from "../../../../spark-engine/src/game/core/utils/isAdvanceKey";
+import { CUTSCENE_SHOWN, type PlayCutsceneParams } from "../../../../spark-engine/src/game/modules/ui/classes/messages/PlayCutsceneMessage";
+import type { Animation } from "../../../../spark-engine/src/game/modules/ui/types/Animation";
+import { HANDLER_ATTRIBUTE } from "@impower/sparkdown/src/compiler/syntax";
+
+type OverlayWithCutscene = HTMLElement & { __sdCutscene?: Cutscene };
+
+interface PreviewReplay {
+  id: number;
+  cutscene?: Cutscene;
+}
+
+export interface CutsceneHost {
+  overlay(): HTMLElement | undefined;
+  disposed(): boolean;
+  element(id: string): HTMLElement | null | undefined;
+  videoSrc(fileSrc: string): string;
+  startMovie(video: HTMLVideoElement): void;
+  releaseMovies(root: Element): void;
+  confirmMovie(video: HTMLVideoElement): void;
+  animate(element: HTMLElement, animation: Animation): { playing: globalThis.Animation[]; finished: Promise<unknown> };
+}
+
+const NOT_PROPERTIES: ReadonlySet<string> = new Set(["offset", "computedOffset", "easing", "composite"]);
+
+const isWrittenPicture = (child: Element): boolean =>
+  (child as { __sdId?: string }).__sdId !== undefined &&
+  (child.querySelector(".object") !== null || !["", "none"].includes((child as HTMLElement).style.backgroundImage));
+
+const imagePlace = (root: HTMLElement, leaving?: Element): HTMLElement | undefined => {
+  const images = Array.from(root.querySelectorAll<HTMLElement>(".image")).filter((image) => !leaving?.contains(image));
+  return images.find((image) => !Array.from(image.children).some(isWrittenPicture)) ?? images[0];
+};
+
+const showsStill = (shown: Cutscene | undefined, root: HTMLElement, { src, loop, muted }: MovieSource): boolean =>
+  shown?.still === true &&
+  shown.root === root &&
+  shown.video.getAttribute("src") === src &&
+  shown.video.loop === loop &&
+  shown.video.muted === muted;
+
+const animatedProperties = (animation: globalThis.Animation): string[] =>
+  ((animation.effect as KeyframeEffect | null)?.getKeyframes?.() ?? []).flatMap((keyframe) =>
+    Object.keys(keyframe).filter((name) => !NOT_PROPERTIES.has(name)),
+  );
+
+class RootMotion {
+  protected _playing: globalThis.Animation[] = [];
+
+  protected readonly _written = new Map<string, string>();
+
+  constructor(
+    protected readonly _root: HTMLElement,
+    protected readonly _animate: CutsceneHost["animate"],
+  ) {}
+
+  async play(animation: Animation): Promise<void> {
+    const { playing, finished } = this._animate(this._root, animation);
+    this._playing = playing;
+    playing.flatMap(animatedProperties).forEach((name) => this.keep(name));
+    await finished.catch(() => {});
+    if (this._playing === playing) {
+      this._playing = [];
+    }
+  }
+
+  hide(): void {
+    this.keep("opacity");
+    this._root.style.opacity = "0";
+  }
+
+  stop(): void {
+    for (const animation of this._playing) {
+      try {
+        animation.commitStyles();
+      } catch {
+      }
+      animation.cancel();
+    }
+    this._playing = [];
+  }
+
+  restore(): void {
+    this.stop();
+    const style = this._root.style as unknown as Record<string, string>;
+    this._written.forEach((value, name) => {
+      style[name] = value;
+    });
+    this._written.clear();
+  }
+
+  protected keep(name: string): void {
+    if (!this._written.has(name)) {
+      this._written.set(name, (this._root.style as unknown as Record<string, string>)[name] ?? "");
+    }
+  }
+}
+
+interface CutsceneOwner {
+  isCurrent(cutscene: Cutscene): boolean;
+  release(cutscene: Cutscene): void;
+}
+
+class Cutscene {
+  readonly video: HTMLVideoElement;
+
+  readonly over: Promise<void>;
+
+  replay?: PreviewReplay;
+
+  protected _ended = false;
+
+  protected _settle = () => {};
+
+  constructor(
+    readonly root: HTMLElement,
+    readonly span: HTMLElement,
+    readonly still: boolean,
+    readonly motion: RootMotion,
+    protected readonly _owner: CutsceneOwner,
+  ) {
+    this.video = span.querySelector("video")!;
+    this.over = new Promise((resolve) => {
+      this._settle = resolve;
+    });
+  }
+
+  get ended(): boolean {
+    return this._ended;
+  }
+
+  end(immediate = false): void {
+    this._ended = true;
+    this.motion.stop();
+    if (immediate || this.still) {
+      this._owner.release(this);
+    }
+    this._settle();
+  }
+
+  listen(): void {
+    this.root.addEventListener("pointerdown", this.onPointerDown);
+    this.window?.addEventListener("keydown", this.onKeyDown, true);
+    this.video.addEventListener("ended", this.onEnded);
+  }
+
+  stopListening(): void {
+    this.root.removeEventListener("pointerdown", this.onPointerDown);
+    this.window?.removeEventListener("keydown", this.onKeyDown, true);
+    this.video.removeEventListener("ended", this.onEnded);
+  }
+
+  protected get window(): Window | null {
+    return this.root.ownerDocument.defaultView;
+  }
+
+  protected handles(target: Element | null): boolean {
+    const handler = target?.closest?.(`[${HANDLER_ATTRIBUTE}]`);
+    return handler != null && this.root.contains(handler);
+  }
+
+  protected onPointerDown = (e: PointerEvent): void => {
+    if (e.button !== 0 || !this._owner.isCurrent(this)) {
+      return;
+    }
+    e.stopPropagation();
+    if (!this.handles(e.target as Element | null)) {
+      e.preventDefault();
+      this.end();
+    }
+  };
+
+  protected onKeyDown = (e: KeyboardEvent): void => {
+    if (!isAdvanceKey(e) || !this._owner.isCurrent(this)) {
+      return;
+    }
+    if (!this.handles(this.root.ownerDocument.activeElement)) {
+      e.preventDefault();
+    }
+    e.stopPropagation();
+    this.end();
+  };
+
+  protected onEnded = (): void => {
+    if (!this.video.loop) {
+      this.end();
+    }
+  };
+}
+
+export class CutscenePlayback implements CutsceneOwner {
+  protected readonly _shown = new Set<Cutscene>();
+
+  protected _tracksReplays = false;
+
+  protected _pendingReplay?: PreviewReplay;
+
+  protected _heldReplay?: PreviewReplay;
+
+  constructor(protected readonly _host: CutsceneHost) {}
+
+  beginReplay(playId?: number): void {
+    this._tracksReplays = true;
+    this.cancelReplay();
+    if (playId != null) {
+      this._pendingReplay = { id: playId };
+    }
+  }
+
+  cancelReplay(playId = this._pendingReplay?.id): void {
+    const pending = this._pendingReplay;
+    if (!pending || pending.id !== playId) {
+      return;
+    }
+    this._pendingReplay = undefined;
+    pending.cutscene?.end(true);
+  }
+
+  confirmDisplay(playId: number | undefined, repeating: boolean): void {
+    const previous = this._heldReplay;
+    if (playId != null) {
+      const pending = this._pendingReplay;
+      if (pending?.id !== playId) {
+        return;
+      }
+      this._pendingReplay = undefined;
+      this._heldReplay = pending;
+      if (pending.cutscene) {
+        this._host.confirmMovie(pending.cutscene.video);
+      }
+    } else {
+      if (repeating) {
+        return;
+      }
+      this._heldReplay = undefined;
+    }
+    previous?.cutscene?.end(true);
+  }
+
+  clearReplays(): void {
+    this.cancelReplay();
+    this.confirmDisplay(undefined, false);
+  }
+
+  end(immediate = false): void {
+    (this._host.overlay() as OverlayWithCutscene | undefined)?.__sdCutscene?.end(immediate);
+  }
+
+  takeDown(): void {
+    const current = (this._host.overlay() as OverlayWithCutscene | undefined)?.__sdCutscene;
+    const roots = new Set([...this._shown, ...(current ? [current] : [])].map(({ root }) => root));
+    this.clearReplays();
+    this.end(true);
+    roots.forEach((root) => root.remove());
+  }
+
+  removing(element: Element): void {
+    for (const cutscene of [...this._shown]) {
+      if (element.contains(cutscene.root)) {
+        cutscene.end(true);
+      } else if (element.contains(cutscene.span)) {
+        this.seat(cutscene, element);
+      }
+    }
+  }
+
+  placed(image: Element): void {
+    for (const cutscene of this._shown) {
+      if (cutscene.root.contains(image)) {
+        this.seat(cutscene);
+      }
+    }
+  }
+
+  holds(element: Element): boolean {
+    return [...this._shown].some(({ span }) => span === element);
+  }
+
+  async play(params: PlayCutsceneParams): Promise<void> {
+    const overlay = this._host.overlay() as OverlayWithCutscene | undefined;
+    const root = this._host.element(params.element);
+    if (!overlay || !root || this._host.disposed()) {
+      return;
+    }
+    const replay = this.replayOf(params.playId);
+    if (params.playId != null && this._tracksReplays && !replay) {
+      return;
+    }
+    const source: MovieSource = {
+      src: this._host.videoSrc(params.src),
+      fileSrc: params.src,
+      loop: params.loop,
+      muted: params.muted,
+      preview: params.preview,
+    };
+    if (source.preview && showsStill(overlay.__sdCutscene, root, source)) {
+      return;
+    }
+    const behind = this.makeWay(overlay, replay);
+    const span = createVideoInstance(overlay.ownerDocument, source);
+    const cutscene = new Cutscene(root, span, Boolean(params.preview), new RootMotion(root, this._host.animate), this);
+    this.show(overlay, cutscene, replay, behind);
+    if (!cutscene.still) {
+      await this.perform(cutscene, params, behind !== undefined);
+    }
+  }
+
+  isCurrent(cutscene: Cutscene): boolean {
+    return (this._host.overlay() as OverlayWithCutscene | undefined)?.__sdCutscene === cutscene;
+  }
+
+  release(cutscene: Cutscene): void {
+    cutscene.stopListening();
+    if (!this._shown.delete(cutscene)) {
+      return;
+    }
+    if (cutscene.replay?.cutscene === cutscene) {
+      cutscene.replay.cutscene = undefined;
+    }
+    this._host.releaseMovies(cutscene.span);
+    cutscene.span.remove();
+    cutscene.motion.restore();
+    const overlay = this._host.overlay() as OverlayWithCutscene | undefined;
+    if (overlay?.__sdCutscene !== cutscene) {
+      return;
+    }
+    overlay.__sdCutscene = this._heldReplay?.cutscene;
+    if (overlay.__sdCutscene?.ended) {
+      overlay.__sdCutscene.end(true);
+    } else if (!overlay.__sdCutscene) {
+      overlay.style.removeProperty(CUTSCENE_SHOWN);
+    }
+  }
+
+  protected replayOf(playId: number | undefined): PreviewReplay | undefined {
+    return playId == null ? undefined : [this._pendingReplay, this._heldReplay].find((replay) => replay?.id === playId);
+  }
+
+  protected makeWay(overlay: OverlayWithCutscene, replay: PreviewReplay | undefined): Cutscene | undefined {
+    const pending = this._pendingReplay;
+    const held = this._heldReplay;
+    const behind = replay && replay === held ? pending?.cutscene : undefined;
+    const preserved = replay && replay === pending ? held?.cutscene : undefined;
+    if (behind) {
+      replay?.cutscene?.end(true);
+    } else if (preserved && overlay.__sdCutscene === preserved) {
+      preserved.motion.restore();
+    } else {
+      this.end(true);
+    }
+    return behind;
+  }
+
+  protected show(
+    overlay: OverlayWithCutscene,
+    cutscene: Cutscene,
+    replay: PreviewReplay | undefined,
+    behind: Cutscene | undefined,
+  ): void {
+    this._shown.add(cutscene);
+    this.seat(cutscene, undefined, behind?.span);
+    overlay.style.setProperty(CUTSCENE_SHOWN, "visible");
+    if (replay) {
+      cutscene.replay = replay;
+      replay.cutscene = cutscene;
+      if (replay === this._heldReplay) {
+        this._host.confirmMovie(cutscene.video);
+      }
+    }
+    if (!behind) {
+      overlay.__sdCutscene = cutscene;
+    }
+  }
+
+  protected async perform(cutscene: Cutscene, { mixer, mixerGain, enter, exit }: PlayCutsceneParams, behind: boolean): Promise<void> {
+    const { video, motion } = cutscene;
+    (video as { __sdMixer?: unknown }).__sdMixer = { mixer, mixerGain };
+    cutscene.listen();
+    if (enter && !behind) {
+      if (enter.keyframes.some((keyframe) => keyframe != null && "opacity" in keyframe)) {
+        motion.hide();
+      }
+      await motion.play(enter);
+      if (!cutscene.ended) {
+        motion.restore();
+      }
+    }
+    if (!cutscene.ended) {
+      this._host.startMovie(video);
+    }
+    await cutscene.over;
+    if (!this._shown.has(cutscene)) {
+      return;
+    }
+    delete (video as { __sdMovie?: boolean }).__sdMovie;
+    video.pause();
+    if (exit && this.isCurrent(cutscene)) {
+      await motion.play(exit);
+      this.release(cutscene);
+    } else {
+      cutscene.stopListening();
+    }
+  }
+
+  protected seat({ root, span }: Cutscene, leaving?: Element, before?: HTMLElement): void {
+    const place = imagePlace(root, leaving);
+    span.style.display = place ? "" : "none";
+    const parent = place ?? root;
+    const next = before?.parentElement === parent ? before : null;
+    if (span.parentElement !== parent) {
+      parent.insertBefore(span, next);
+    }
+  }
+}

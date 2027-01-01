@@ -490,7 +490,7 @@ export class GamePreviewController {
     const audio = this.module.audio;
     if (playId != null) {
       audio.settlePreview();
-      this.module.ui.sweepBeforePlay();
+      this.module.ui.sweepBeforePlay(Boolean(instructions?.cutscene?.length));
     }
     host.dropCoordinator();
     if (instructions) {

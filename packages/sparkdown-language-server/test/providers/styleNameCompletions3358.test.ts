@@ -143,6 +143,7 @@ define style.loud { opacity = 1 }
     expect(styleLabels).toEqual(
       expect.arrayContaining([
         "loading",
+        "cutscene",
         "ending",
         "stage",
         "textbox",
@@ -157,6 +158,7 @@ define style.loud { opacity = 1 }
         "textstream",
       ]),
     );
+    expect(styleLabels).not.toContain("layouts");
     expect(styleLabels).not.toContain(["character", "name"].join("_"));
     expect(styleLabels).not.toContain(["character", "parenthetical"].join("_"));
     expect(styleLabels).not.toContain(["continue", "indicator"].join("_"));

@@ -5,11 +5,14 @@ import { flushMicrotasks } from "./harness/uiTestHarness";
 function cutscenesOf() {
   const did: unknown[] = [];
   const now = {
-    system: {} as { previewing?: unknown; simulating?: string },
+    system: {} as { previewing?: unknown; simulating?: string; transitions?: boolean },
+    root: "cutscene-1" as string | undefined,
+    composing: undefined as (() => void)[] | undefined,
     movie: undefined as { stop_music?: boolean } | undefined,
     still: false,
   };
   let answer = () => {};
+  let mounted = () => {};
   let last = 0;
   const cutscenes = new Cutscenes(
     {
@@ -17,6 +20,16 @@ function cutscenesOf() {
       getMovieMixer: () => ({ mixer: "film", mixerGain: 0.25 }),
     },
     { showsMovieStill: () => now.still },
+    {
+      get root() {
+        return now.root;
+      },
+      open: (instant) => {
+        did.push(["open", instant]);
+        return now.root === undefined ? new Promise<void>((resolve) => (mounted = resolve)) : undefined;
+      },
+      close: (instant) => void did.push(["close", instant]),
+    },
     {
       context: () =>
         ({
@@ -28,6 +41,7 @@ function cutscenesOf() {
       nextTriggerId: () => (last += 1),
       enableTrigger: (id) => void did.push(["ready", id]),
       stopMusic: (over) => void did.push(["music stops", over]),
+      afterSent: (work) => (now.composing ? void now.composing.push(work) : work()),
       emit: ({ method, params }) => void did.push([method, params]),
       emitSettled: ({ method, params }) => {
         did.push([method, params]);
@@ -35,10 +49,10 @@ function cutscenesOf() {
       },
     },
   );
-  return { cutscenes, now, taken: () => did.splice(0), answer: () => answer() };
+  return { cutscenes, now, taken: () => did.splice(0), answer: () => answer(), mount: () => mounted() };
 }
 
-const BARE = { src: "intro.webm", loop: false, muted: false, mixer: "film", mixerGain: 0.25 };
+const BARE = { element: "cutscene-1", src: "intro.webm", loop: false, muted: false, mixer: "film", mixerGain: 0.25 };
 
 describe("a cutscene", () => {
   test("in play stops the music, asks the page for the video, and is ready once the page answers", async () => {
@@ -46,13 +60,14 @@ describe("a cutscene", () => {
     const id = cutscenes.run({ name: "intro" });
     expect(taken()).toEqual([
       ["music stops", 0.5],
+      ["open", true],
       ["ui/play-cutscene", BARE],
     ]);
     await flushMicrotasks(10);
     expect(taken()).toEqual([]);
     answer();
     await flushMicrotasks(10);
-    expect(taken()).toEqual([["ready", id]]);
+    expect(taken()).toEqual([["close", true], ["ready", id]]);
   });
 
   test("sends how it loops, whether it is muted, which play it belongs to and how it enters and leaves", () => {
@@ -83,7 +98,75 @@ describe("a cutscene", () => {
     now.system.previewing = "0.3";
     now.still = true;
     cutscenes.run({ name: "intro", using: "fade" });
-    expect(taken()).toEqual([["ui/play-cutscene", { ...BARE, with: "fade", preview: true }]]);
+    expect(taken()).toEqual([["open", true], ["ui/play-cutscene", { ...BARE, with: "fade", preview: true }]]);
+  });
+
+  test("in a still preview stays on the screen once the page has shown it", async () => {
+    const { cutscenes, now, taken, answer } = cutscenesOf();
+    now.system.previewing = "0.3";
+    now.still = true;
+    const id = cutscenes.run({ name: "intro" });
+    taken();
+    answer();
+    await flushMicrotasks(10);
+    expect(taken()).toEqual([["ready", id]]);
+  });
+
+  test("with transitions on, lets its layout arrive and leave by its own style, unless `using` names how", () => {
+    const { cutscenes, now, taken } = cutscenesOf();
+    now.system.transitions = true;
+    cutscenes.run({ name: "intro" });
+    expect(taken()).toContainEqual(["open", false]);
+    cutscenes.run({ name: "intro", using: "fade" });
+    expect(taken()).toContainEqual(["open", true]);
+  });
+
+  test("asks for the video only once the page has its layout", async () => {
+    const { cutscenes, now, taken, mount } = cutscenesOf();
+    now.root = undefined;
+    now.composing = [];
+    cutscenes.run({ name: "intro" });
+    now.root = "cutscene-1";
+    mount();
+    await flushMicrotasks(10);
+    expect(taken()).toEqual([["music stops", 0.5], ["open", true]]);
+    now.composing.forEach((work) => work());
+    expect(taken()).toEqual([["ui/play-cutscene", BARE]]);
+  });
+
+  test("skipped before its layout is there, never plays", async () => {
+    const { cutscenes, now, taken, mount } = cutscenesOf();
+    now.root = undefined;
+    const id = cutscenes.run({ name: "intro" });
+    taken();
+    cutscenes.skip();
+    expect(taken()).toEqual([["close", true], ["ready", id], ["ui/skip-cutscene", {}]]);
+    now.root = "cutscene-1";
+    mount();
+    await flushMicrotasks(10);
+    expect(taken()).toEqual([]);
+  });
+
+  test("lets the story go on when its layout never shows", async () => {
+    const { cutscenes, now, taken, mount } = cutscenesOf();
+    now.root = undefined;
+    const id = cutscenes.run({ name: "intro" });
+    taken();
+    mount();
+    await flushMicrotasks(10);
+    expect(taken()).toEqual([["close", true], ["ready", id]]);
+  });
+
+  test("replaced by another, leaves that one on the screen", async () => {
+    const { cutscenes, taken, answer } = cutscenesOf();
+    const first = cutscenes.run({ name: "intro" });
+    answer();
+    const second = cutscenes.run({ name: "intro", loop: true });
+    await flushMicrotasks(10);
+    expect(taken().filter((did) => ["close", "ready"].includes((did as string[])[0]!))).toEqual([["ready", first]]);
+    answer();
+    await flushMicrotasks(10);
+    expect(taken()).toEqual([["close", true], ["ready", second]]);
   });
 
   test("in a preview that plays the beat keeps the music and moves", () => {
@@ -91,9 +174,9 @@ describe("a cutscene", () => {
     now.system.previewing = true;
     cutscenes.run({ name: "intro", using: "fade" });
     const sent = taken();
-    expect(sent).toHaveLength(1);
-    expect(sent[0]).toEqual(["ui/play-cutscene", expect.objectContaining({ enter: expect.anything(), exit: expect.anything() })]);
-    expect(sent[0]).not.toEqual(["ui/play-cutscene", expect.objectContaining({ preview: true })]);
+    expect(sent).toHaveLength(2);
+    expect(sent[1]).toEqual(["ui/play-cutscene", expect.objectContaining({ enter: expect.anything(), exit: expect.anything() })]);
+    expect(sent[1]).not.toEqual(["ui/play-cutscene", expect.objectContaining({ preview: true })]);
   });
 
   test("while a route is simulated only stops the music, and is ready at once", () => {
@@ -109,7 +192,7 @@ describe("a cutscene", () => {
     const { cutscenes, now, taken } = cutscenesOf();
     now.movie = { stop_music: false };
     cutscenes.run({ name: "intro" });
-    expect(taken()).toEqual([["ui/play-cutscene", BARE]]);
+    expect(taken()).toEqual([["open", true], ["ui/play-cutscene", BARE]]);
   });
 
   test("without its video touches nothing and is ready at once", () => {

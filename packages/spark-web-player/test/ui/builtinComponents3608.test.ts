@@ -252,29 +252,6 @@ describe("a class that belongs to one element (I-3608)", () => {
 });
 
 describe("the parts the engine makes (I-3608)", () => {
-  test("a cutscene covers the game above every layout, with its video fitted inside", async () => {
-    await showing(story('text "Under"'), async (page) => {
-      await page.evaluate(() => {
-        const cutscene = document.createElement("div");
-        cutscene.className = "cutscene";
-        cutscene.innerHTML = '<video class="object cutscenevideo"></video>';
-        document.querySelector("#game-ui")!.append(cutscene);
-      });
-      expect(pick(await styleOf(page, ".cutscene"), ["position", "top", "left", "z-index", "background-color", "pointer-events"])).toEqual({
-        position: "absolute",
-        top: "0px",
-        left: "0px",
-        "z-index": "2000",
-        "background-color": "rgb(0, 0, 0)",
-        "pointer-events": "auto",
-      });
-      const video = await styleOf(page, ".cutscenevideo");
-      expect(pick(video, ["position", "object-fit", "visibility"])).toEqual({ position: "absolute", "object-fit": "contain", visibility: "visible" });
-      const { width, height } = (await page.locator("#game-ui .cutscenevideo").boundingBox())!;
-      expect({ width: Math.round(width), height: Math.round(height) }).toEqual(VIEWPORT);
-    });
-  }, 120_000);
-
   test("the marks look the same in a line, a button's label and a foldout's label", async () => {
     const marked = "<b>a</b> <i>b</i> <u>c</u> <s>d</s>";
     const source = story(`button "${marked}"; foldout "${marked}" { text "x" }`).replace("  Hello.", `  ${marked}`);

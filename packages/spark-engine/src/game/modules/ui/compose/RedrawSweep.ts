@@ -1,5 +1,6 @@
 import type { NotificationMessage } from "@impower/jsonrpc/src/common/types/NotificationMessage";
 import type { ContentRestorer } from "../channels/ContentRestorer";
+import type { CutsceneScreen } from "../channels/CutsceneScreen";
 import { BeginReconcileMessage } from "../classes/messages/BeginReconcileMessage";
 import { SweepReconcileMessage } from "../classes/messages/SweepReconcileMessage";
 import type { LayoutNavigator } from "../navigation/LayoutNavigator";
@@ -13,6 +14,7 @@ export interface RedrawSweepParts {
   readonly navigator: Pick<LayoutNavigator, "closeShowings" | "restore" | "strays" | "unmounted">;
   readonly standing: Pick<ScreenStanding, "screen" | "stand">;
   readonly restorer: Pick<ContentRestorer, "restoreRouted">;
+  readonly cutscenes: Pick<CutsceneScreen, "beginRedraw" | "open" | "settleRedraw">;
 }
 
 export interface RedrawSweepPort {
@@ -39,10 +41,14 @@ export class RedrawSweep {
   begin(contentOnly: boolean): void {
     this._routed = contentOnly;
     this._swept = false;
+    this._parts.cutscenes.beginRedraw();
     this._port.emit(BeginReconcileMessage.type.notification(contentOnly ? { content: true } : {}));
   }
 
-  sweepBeforePlay(): void {
+  sweepBeforePlay(playsCutscene = false): void {
+    if (playsCutscene) {
+      void this._parts.cutscenes.open(true);
+    }
     this.sweepReconcile();
     this._swept = true;
   }
@@ -84,6 +90,7 @@ export class RedrawSweep {
   }
 
   protected reconcileRoutedLayouts(): void {
+    this._parts.cutscenes.settleRedraw();
     if (!this._routed) {
       return;
     }

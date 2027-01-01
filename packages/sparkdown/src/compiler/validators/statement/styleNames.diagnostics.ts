@@ -15,6 +15,11 @@ export default defineDiagnostics({
     severity: "warning",
     text: "`{{name}}` is not a layout or a component, so `style.{{name}}` styles nothing. It is the outer element of the component `{{owner}}`, so write its look in `style.{{owner}}`.",
   },
+  "part-style-of-root": {
+    severity: "warning",
+    text: "`{{name}}` is the element that holds every layout, not a layout or a component, so `style.{{name}}` styles nothing. Write the look inside the style of each layout that should have it.",
+    example: "override style.dialogue { (>> bold) { … } }",
+  },
   "part-style-without-owner": {
     severity: "warning",
     text: "`{{name}}` is not a layout or a component, so `style.{{name}}` styles nothing. Name a layout or a component, or write `(>> {{name}}) { … }` inside the style of the one that shows it.",

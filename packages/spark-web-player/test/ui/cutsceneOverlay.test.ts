@@ -86,8 +86,8 @@ function recordCutscenes(h: ReturnType<typeof createDOMHarness>) {
   return { requests, answers };
 }
 
-async function playing(flow: string, opts: { resident?: boolean } = {}) {
-  const h = createDOMHarness(SOURCE, 0, { compose: true });
+async function playing(flow: string, opts: { resident?: boolean; layout?: string } = {}) {
+  const h = createDOMHarness(`${opts.layout ?? ""}${SOURCE}`, 0, { compose: true });
   const media = stubMedia(h.overlay);
   await h.ready;
   h.game.module.ui.sweepReconcile();
@@ -215,12 +215,13 @@ describe("a cutscene on the page, in play", () => {
     });
     await runBeat(h);
     expect(requests).toHaveLength(1);
-    const cutscene = cutsceneOf(h.overlay);
-    expect(cutscene).not.toBeNull();
-    expect(h.overlay.lastElementChild).toBe(cutscene);
+    const cutscene = cutsceneOf(h.overlay)!;
+    expect(cutscene.parentElement).toBe(h.overlay.querySelector(".main")!.parentElement);
+    expect(cutscene.style.visibility).toContain("--cutscene-shown");
+    expect(h.overlay.style.getPropertyValue("--cutscene-shown")).toBe("visible");
     const video = videoOf(h.overlay)!;
+    expect(video.parentElement!.parentElement).toBe(cutscene.querySelector(":scope > .image"));
     expect(video.classList.contains("object")).toBe(true);
-    expect(video.classList.contains("cutscenevideo")).toBe(true);
     expect(video.getAttribute("src")).toMatch(/^blob:page\//);
     expect(video.getAttribute("data-src")).toBe(INTRO);
     expect(video.hasAttribute("playsinline")).toBe(true);
@@ -250,6 +251,8 @@ describe("a cutscene on the page, in play", () => {
     expect(answers).toHaveLength(1);
     expect(answers[0].error).toBeUndefined();
     expect(cutsceneOf(h.overlay)).toBeNull();
+    expect(video.hasAttribute("src")).toBe(false);
+    expect(h.overlay.style.getPropertyValue("--cutscene-shown")).toBe("");
     expect(advanced.auto).toHaveBeenCalled();
     expect(advanced.clicked).not.toHaveBeenCalled();
   });
@@ -488,27 +491,18 @@ describe("a cutscene on the page, in play", () => {
     const held = holdAnimations();
     try {
       await runBeat(h);
-      const first = cutsceneOf(h.overlay);
-      const secondDone = (h.ui as any).playCutscene({
-        src: INTRO,
-        loop: true,
-        muted: true,
-        mixer: "movie",
-        mixerGain: 1,
-      });
-      expect(first?.isConnected).toBe(false);
+      const first = videoOf(h.overlay);
+      h.game.module.ui.runCutscene({ name: "intro", loop: true, mute: true });
       await flushMicrotasks(50);
+      expect(first?.isConnected).toBe(false);
       expect(answers).toHaveLength(1);
-      const second = cutsceneOf(h.overlay);
-      expect(second).not.toBeNull();
+      const second = videoOf(h.overlay);
+      expect(second?.loop).toBe(true);
       const next = new (h.ui.constructor as any)(appOf(h));
       await next.onInit();
       expect(second?.isConnected).toBe(false);
-      const settled = await Promise.race([
-        secondDone.then(() => "settled"),
-        flushMicrotasks(10).then(() => "pending"),
-      ]);
-      expect(settled).toBe("settled");
+      await flushMicrotasks(50);
+      expect(answers).toHaveLength(2);
     } finally {
       held.restore();
     }
@@ -523,6 +517,92 @@ describe("a cutscene on the page, in play", () => {
     expect(video.hasAttribute("src")).toBe(false);
     await flushMicrotasks(10);
     expect(answers).toHaveLength(1);
+  });
+});
+
+describe("a cutscene whose layout an author wrote", () => {
+  const withHint = `store pressed = 0
+replace layout cutscene {
+  image
+  hint { text "Pressed {pressed}" }
+  button "More" @click={pressed += 1}
+}
+`;
+
+  test("shows what it holds beside the video, and a press on its own button does what the author wrote without skipping", async () => {
+    const { h, answers } = await playing("start", { layout: withHint });
+    const { tick, gameEvents } = await runBeat(h);
+    const cutscene = cutsceneOf(h.overlay)!;
+    const hint = () => cutscene.querySelector(".hint")?.textContent;
+    expect(hint()).toContain("Pressed 0");
+    const button = cutscene.querySelector(".button")!;
+    pointerDown(button);
+    (button as HTMLElement).click();
+    await tick();
+    expect(hint()).toContain("Pressed 1");
+    expect(answers).toHaveLength(0);
+    expect(gameEvents).toEqual([]);
+    expect(cutsceneOf(h.overlay)).toBe(cutscene);
+    pointerDown(cutscene.querySelector(".hint")!);
+    await tick();
+    expect(answers).toHaveLength(1);
+    expect(cutsceneOf(h.overlay)).toBeNull();
+  });
+
+  test("an advance key ends it while its button has the focus, and is left for the button too", async () => {
+    const { h, answers } = await playing("start", { layout: withHint });
+    const { tick } = await runBeat(h);
+    const button = cutsceneOf(h.overlay)!.querySelector(".button") as HTMLElement;
+    button.focus();
+    expect(h.overlay.ownerDocument.activeElement).toBe(button);
+    expect(keyDown(button, "Enter").defaultPrevented).toBe(false);
+    await tick();
+    expect(answers).toHaveLength(1);
+    expect(cutsceneOf(h.overlay)).toBeNull();
+  });
+
+  test("with no `image` plays the sound out of sight, and the story goes on after it", async () => {
+    const { h, media, answers, advanced } = await playing("start", { layout: 'replace layout cutscene {\n  text "Listen"\n}\n' });
+    const { tick } = await runBeat(h);
+    const video = videoOf(h.overlay)!;
+    expect(media.of(video, "play")).toBe(1);
+    expect(video.parentElement!.style.display).toBe("none");
+    fire(video, "ended");
+    await tick();
+    expect(answers).toHaveLength(1);
+    expect(advanced.auto).toHaveBeenCalled();
+    expect(cutsceneOf(h.overlay)).toBeNull();
+  });
+
+  test("puts the video beside a picture of the author's, in the `image` that has none", async () => {
+    const { h } = await playing("start", {
+      layout: 'define image.frame {\n  src = "frame.png"\n}\nreplace layout cutscene {\n  border { image "frame" }\n  clip { image }\n}\n',
+    });
+    await runBeat(h);
+    expect(videoOf(h.overlay)!.closest(".clip")).not.toBeNull();
+    expect((videoOf(h.overlay)!.closest(".clip") as HTMLElement).style.display).not.toBe("none");
+  });
+
+  test("keeps the video playing when the `image` that holds it goes and another comes", async () => {
+    const { h, media } = await playing("start");
+    const { tick } = await runBeat(h);
+    const video = videoOf(h.overlay)!;
+    const cutscene = cutsceneOf(h.overlay) as any;
+    const image = cutscene.querySelector(".image") as any;
+    const pauses = media.of(video, "pause");
+    const send = (method: string, params: object) =>
+      h.ui.onReceiveRequest({ jsonrpc: "2.0", id: `${method}-${Math.random()}`, method, params } as never);
+    await send("ui/destroy", { element: image.__sdId });
+    await tick(2);
+    expect(video.isConnected).toBe(true);
+    expect(video.parentElement!.style.display).toBe("none");
+    await send("ui/create", { type: "div", name: "image", parent: cutscene.__sdId, element: "another-image" });
+    await tick(2);
+    expect((video.closest(".image") as any).__sdId).toBe("another-image");
+    expect(video.parentElement!.style.display).toBe("");
+    expect(video.hasAttribute("src")).toBe(true);
+    expect(media.of(video, "pause")).toBe(pauses);
+    expect(media.of(video, "play")).toBe(1);
   });
 });
 
@@ -546,14 +626,38 @@ describe("a cutscene on the page, in a preview", () => {
     expect(media.of(video, "play")).toBe(0);
     h.ui.onUnpause();
     expect(media.of(video, "play")).toBe(0);
-    const epoch = requests[0].epoch;
-    expect(typeof epoch).toBe("number");
-    const message = (epoch: number) =>
-      ({ jsonrpc: "2.0", method: "game/executed", params: {}, epoch }) as any;
-    h.ui.onReceiveNotification(message(epoch));
-    expect(cutsceneOf(h.overlay)).not.toBeNull();
-    h.ui.onReceiveNotification(message(epoch + 1));
+    await h.edit(SOURCE, lineOf("After."));
     expect(cutsceneOf(h.overlay)).toBeNull();
+    expect(video.hasAttribute("src")).toBe(false);
+  });
+
+  test("moving on, off and between lines that play a video shows each one's and removes it", async () => {
+    const h = createDOMHarness(SOURCE, lineOf("After."), { compose: true });
+    stubMedia(h.overlay);
+    await h.ready;
+    await h.edit(SOURCE, lineOf("After."));
+    expect(cutsceneOf(h.overlay)).toBeNull();
+    await h.edit(SOURCE, lineOf("[[play intro]]"));
+    expect(videoOf(h.overlay)?.loop).toBe(false);
+    await h.edit(SOURCE, lineOf("[[play intro loop]]"));
+    expect(h.overlay.querySelectorAll("video")).toHaveLength(1);
+    expect(videoOf(h.overlay)?.loop).toBe(true);
+    await h.edit(SOURCE, lineOf("After the loop."));
+    expect(cutsceneOf(h.overlay)).toBeNull();
+    expect(h.overlay.querySelectorAll("video")).toHaveLength(0);
+  });
+
+  test("an edit that leaves the line alone keeps the same frame on the screen", async () => {
+    const line = lineOf("[[play intro]]");
+    const h = createDOMHarness(SOURCE, line, { compose: true });
+    stubMedia(h.overlay);
+    await h.ready;
+    await h.edit(SOURCE, line);
+    const video = videoOf(h.overlay);
+    expect(video).not.toBeNull();
+    await h.edit(SOURCE.replace("After the spin.", "After it spun."), line);
+    expect(videoOf(h.overlay)).toBe(video);
+    expect(video?.hasAttribute("src")).toBe(true);
   });
 
   test("a page built for the next display takes it down", async () => {
@@ -562,6 +666,7 @@ describe("a cutscene on the page, in a preview", () => {
     stubMedia(h.overlay);
     await h.ready;
     await h.preview(line);
+    h.game.module.ui.sweepReconcile();
     await flushMicrotasks(10);
     expect(cutsceneOf(h.overlay)).not.toBeNull();
     await h.rerender(SOURCE, lineOf("After."));

@@ -487,7 +487,7 @@ end
     expect(h.game.module.ui.getFontNamesForLayout("hud")).toEqual(["Fancy"]);
   });
 
-  it("collects a font styled on the box that holds every layout", async () => {
+  it("collects no font from a script's style for the box that holds every layout, which styles nothing", async () => {
     const source = `override style.layouts {
   font_family = "Fancy"
 }
@@ -506,7 +506,7 @@ end
       autoOpenAll: false,
     });
     await h.ready;
-    expect(h.game.module.ui.getFontNamesForLayout("hud")).toEqual(["Fancy"]);
+    expect(h.game.module.ui.getFontNamesForLayout("hud")).toEqual([]);
   });
 
   it("ignores a non-font property whose value equals a font name or family (#2370)", async () => {

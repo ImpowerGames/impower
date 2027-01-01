@@ -137,7 +137,7 @@ describe("what a list reports (I-3865)", () => {
       [`warning { home }: ${coded("slot-list-in-component")}`],
       component("  slot"),
     ],
-    ...["stage", "main", "curtain", "loading", "ending"].map(
+    ...["stage", "main", "curtain", "loading", "ending", "cutscene"].map(
       (name) =>
         [
           `\`${name}\` in a list`,

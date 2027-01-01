@@ -1,0 +1,155 @@
+// @vitest-environment node
+import { build } from "esbuild";
+import { mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { join, resolve } from "node:path";
+import { pathToFileURL } from "node:url";
+import { chromium, type Browser, type Page } from "playwright";
+import { afterAll, beforeAll, describe, expect, test } from "vitest";
+import { VM_IN_PAGE } from "./harness/vmInPage";
+
+interface StyleRanks {
+  boot(source: string, css: string, width: number, height: number): Promise<void>;
+  run(frames: number): Promise<void>;
+}
+
+declare const window: { styleRanks: StyleRanks };
+
+const VIEWPORTS = { desktop: { width: 1000, height: 600 }, phone: { width: 390, height: 780 } } as const;
+
+const story = (before = "") => `define video.intro {
+  src = "intro.webm"
+}
+${before}
+scene start
+  [[play intro]]
+  After.
+end
+`;
+
+let outDir: string;
+let browser: Browser;
+let css: string;
+
+beforeAll(async () => {
+  outDir = mkdtempSync(join(tmpdir(), "cutscene-layout-"));
+  await build({
+    entryPoints: [resolve(__dirname, "harness/styleRanksPage.ts")],
+    bundle: true,
+    define: VM_IN_PAGE,
+    format: "iife",
+    outfile: join(outDir, "page.js"),
+    loader: { ".svg": "text", ".css": "text", ".html": "text", ".yaml": "text", ".sd": "text", ".luau": "text" },
+    logLevel: "silent",
+  });
+  writeFileSync(
+    join(outDir, "page.html"),
+    `<!doctype html><meta charset="utf-8"><body style="margin:0"><script src="page.js"></script></body>`,
+  );
+  css = readFileSync(resolve(__dirname, "../../src/spark-web-player.css"), "utf8");
+  browser = await chromium.launch();
+}, 120_000);
+
+afterAll(async () => {
+  await browser?.close();
+  if (outDir) {
+    rmSync(outDir, { recursive: true, force: true });
+  }
+});
+
+async function playing(source: string, { width, height }: { width: number; height: number }, check: (page: Page) => Promise<void>) {
+  const page = await browser.newPage({ viewport: { width, height } });
+  try {
+    await page.goto(pathToFileURL(join(outDir, "page.html")).href);
+    await page.evaluate(
+      async ([text, sheet, w, h]) => {
+        await window.styleRanks.boot(text, sheet, w, h);
+        await window.styleRanks.run(6);
+      },
+      [source, css, width, height] as const,
+    );
+    await page.waitForSelector("#game-ui .cutscene video", { state: "attached" });
+    await check(page);
+  } finally {
+    await page.close();
+  }
+}
+
+const styleOf = (page: Page, selector: string, names: string[]): Promise<Record<string, string>> =>
+  page.evaluate(
+    ([at, read]) => {
+      const style = getComputedStyle(document.querySelector(`#game-ui ${at}`)!);
+      return Object.fromEntries(read.map((name) => [name, style.getPropertyValue(name)]));
+    },
+    [selector, names] as const,
+  );
+
+const boxOf = async (page: Page, selector: string) => {
+  const { x, y, width, height } = (await page.locator(`#game-ui ${selector}`).first().boundingBox())!;
+  return { x: Math.round(x), y: Math.round(y), width: Math.round(width), height: Math.round(height) };
+};
+
+const topAt = (page: Page, x: number, y: number): Promise<string[]> =>
+  page.evaluate(
+    ([left, top]) => {
+      const names: string[] = [];
+      for (let at = document.elementFromPoint(left, top); at && at.id !== "game-ui"; at = at.parentElement) {
+        names.push(...at.classList);
+      }
+      return names;
+    },
+    [x, y] as const,
+  );
+
+describe("the built-in `layout cutscene`, rendered (I-5001)", () => {
+  test.each(Object.entries(VIEWPORTS))("at %s size is black behind a video that fits whole in the game, above every layout and the loading screen", async (_size, viewport) => {
+    await playing(story(), viewport, async (page) => {
+      expect(await styleOf(page, ".cutscene", ["background-color", "visibility", "pointer-events", "z-index"])).toEqual({
+        "background-color": "rgb(0, 0, 0)",
+        visibility: "visible",
+        "pointer-events": "auto",
+        "z-index": "2000",
+      });
+      const game = await boxOf(page, ".cutscene");
+      expect(game).toEqual({ x: 0, y: 0, ...viewport });
+      expect(await boxOf(page, ".cutscene video")).toEqual(game);
+      expect(await styleOf(page, ".cutscene video", ["object-fit", "visibility"])).toEqual({ "object-fit": "contain", visibility: "visible" });
+      expect(await topAt(page, viewport.width / 2, viewport.height - 20)).toContain("cutscene");
+      const order = await page.evaluate(() => {
+        const loading = document.createElement("div");
+        loading.className = "loading";
+        document.querySelector("#game-ui .cutscene")!.parentElement!.append(loading);
+        return Number(getComputedStyle(loading).zIndex);
+      });
+      expect(order).toBeLessThan(2000);
+    });
+  }, 120_000);
+
+  test("takes an author's colour behind the video, and fills the screen with `object_fit`", async () => {
+    const look = 'override style.cutscene {\n  background_color = "white"\n  (> image) {\n    object_fit = "cover"\n  }\n}\n';
+    await playing(story(look), VIEWPORTS.desktop, async (page) => {
+      expect(await styleOf(page, ".cutscene", ["background-color"])).toEqual({ "background-color": "rgb(255, 255, 255)" });
+      expect(await styleOf(page, ".cutscene video", ["object-fit"])).toEqual({ "object-fit": "cover" });
+      expect(await boxOf(page, ".cutscene video")).toEqual({ x: 0, y: 0, ...VIEWPORTS.desktop });
+    });
+  }, 120_000);
+
+  test("shows an author's text over the video", async () => {
+    const layout = 'replace layout cutscene {\n  image\n  hint { text "Click to skip" }\n}\n';
+    await playing(story(layout), VIEWPORTS.desktop, async (page) => {
+      const hint = await boxOf(page, ".cutscene .hint .text");
+      expect(hint.width).toBeGreaterThan(0);
+      expect(hint.height).toBeGreaterThan(0);
+      const over = await page.evaluate(
+        ([x, y]) => {
+          const text = document.querySelector<HTMLElement>("#game-ui .cutscene .hint .text")!;
+          text.style.pointerEvents = "auto";
+          return text.contains(document.elementFromPoint(x, y));
+        },
+        [hint.x + hint.width / 2, hint.y + hint.height / 2] as const,
+      );
+      expect(over).toBe(true);
+      expect(await boxOf(page, ".cutscene video")).toEqual({ x: 0, y: 0, ...VIEWPORTS.desktop });
+    });
+  }, 120_000);
+});

@@ -12,6 +12,8 @@ function sweepOf() {
     strays: [] as string[],
     unmounted: [] as string[],
     screens: 0,
+    drawsCutscenes: false,
+    cutscene: undefined as string | undefined,
   };
   const tree = { screenEdits: 5 };
   const waits: Promise<unknown>[] = [];
@@ -52,6 +54,18 @@ function sweepOf() {
         restoreRouted: () => {
           did.push("restore");
           return [Promise.resolve()];
+        },
+      },
+      cutscenes: {
+        beginRedraw: () => void (now.cutscene = "unclaimed"),
+        open: () => {
+          did.push("open the cutscene");
+          now.cutscene = "open";
+          return undefined;
+        },
+        settleRedraw: () => {
+          if (now.cutscene === "unclaimed" && now.drawsCutscenes) did.push("close the cutscene");
+          now.cutscene = undefined;
         },
       },
     },
@@ -109,6 +123,30 @@ describe("sweeping what a redraw did not draw again", () => {
     taken();
     sweep.sweepReconcile();
     expect(taken()).toEqual([["note", "screen 7"], ["end", { sweep: true }]]);
+  });
+});
+
+describe("the cutscene that stood before a redraw", () => {
+  test("goes with the sweep, before the page is told to sweep", () => {
+    const { sweep, now, taken } = sweepOf();
+    now.drawsCutscenes = true;
+    sweep.begin(true);
+    taken();
+    sweep.sweepReconcile();
+    const did = taken();
+    expect(did.indexOf("close the cutscene")).toBeGreaterThanOrEqual(0);
+    expect(did.indexOf("close the cutscene")).toBeLessThan(did.indexOf("flush"));
+  });
+
+  test("stays through the sweep when the beat about to play has one", () => {
+    const { sweep, now, taken } = sweepOf();
+    now.drawsCutscenes = true;
+    sweep.begin(true);
+    sweep.sweepBeforePlay(true);
+    sweep.sweepReconcile();
+    const did = taken();
+    expect(did).toContain("open the cutscene");
+    expect(did).not.toContain("close the cutscene");
   });
 });
 

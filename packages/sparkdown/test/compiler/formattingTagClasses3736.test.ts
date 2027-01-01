@@ -51,10 +51,10 @@ describe("flag formatting tags lower to semantic CSS class names (#3736)", () =>
     expect(styles?.["sup"]?.["vertical_align"]).toBe("super");
   });
 
-  test("an author restyles the marks in `override style.layouts { … }`", () => {
+  test("an author restyles the marks inside the style of the layout that shows them", () => {
     const { program } = compileScript(
       [
-        "override style.layouts {",
+        "override style.dialogue {",
         "  (>> bold) {",
         "    text_weight = 900",
         "  }",
@@ -69,13 +69,10 @@ describe("flag formatting tags lower to semantic CSS class names (#3736)", () =>
         "",
       ].join("\n"),
     );
-    const marks = (program.context as Record<string, any>)?.["style"]?.["layouts"];
-    expect(marks?.[">> bold"]?.["text_weight"]).toBe("900");
-    expect(marks?.[">> underline"]?.["text_decoration_line"]).toBe("underline");
-    expect(marks?.[">> underline"]?.["text_decoration_color"]).toBe("red");
-    expect(marks?.[">> underline"]?.["text_decoration_thickness"]).toBe("3px");
-    expect(marks?.[">> underline"]?.["&.strikethrough"]?.["text_decoration_line"]).toBe(
-      "underline line-through",
-    );
+    expect(program.diagnostics ?? {}).toEqual({});
+    const styles = (program.context as Record<string, any>)?.["style"];
+    expect(styles?.["dialogue"]?.[">> bold"]?.["text_weight"]).toBe("900");
+    expect(styles?.["dialogue"]?.[">> underline"]).toMatchObject({ text_decoration_color: "red", text_decoration_thickness: "3px" });
+    expect(styles?.["layouts"]?.[">> bold"]?.["text_weight"]).toBe("700");
   });
 });

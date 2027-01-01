@@ -251,6 +251,7 @@ export class UIModule extends Module<UIState, UIMessageMap, UIBuiltins> {
     this.styleImages.forgetCarriedStyleImages();
     this.stateStore.forgetPassing();
     this.navigator.dropUnsettled("all");
+    this.parts.cutscenes.forget();
     this.timeline.reset();
     this.elementTree.forgetListeners();
     this._mountedLayouts.clear();
@@ -332,8 +333,8 @@ export class UIModule extends Module<UIState, UIMessageMap, UIBuiltins> {
     delete this._state.image;
   }
 
-  sweepBeforePlay() {
-    this.parts.sweep.sweepBeforePlay();
+  sweepBeforePlay(playsCutscene = false) {
+    this.parts.sweep.sweepBeforePlay(playsCutscene);
   }
 
   finishConnect(epoch?: number, holdForFirstBeat = false): Promise<void> {

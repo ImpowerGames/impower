@@ -24,6 +24,7 @@ import { AMEND_TARGETS } from "./statement/amendTargets";
 import { AT_RULE_LISTS, BREAKPOINTS } from "./statement/atRuleLists";
 import { CLEAR_ANIMATIONS } from "./statement/clearAnimations";
 import { CLEAR_TARGETS } from "./statement/clearTargets";
+import { CUTSCENE_PLACE } from "./statement/cutscenePlace";
 import { DEFINE_KINDS } from "./statement/defineKinds";
 import { DEFINITION_PROPERTIES } from "./statement/definitionProperties";
 import { DEFINITION_VALUES } from "./statement/definitionValues";
@@ -69,7 +70,7 @@ import { USING_LINE_FORM } from "./syntax/usingLineForm";
 import { KIND_REACHED, TYPES_OF_NAME } from "./tables/defineKinds";
 import { KNOWN_PROPERTIES, PROPERTY_PATHS, RECURSIVE_TYPES } from "./tables/definitionProperties";
 import { CONTENT_NAMED, ELEMENT_CLOSE_MATCH, ELEMENT_LABEL, ELEMENT_NAMED, ELEMENT_OF_CLASS, LAYOUT_KINDS, LAYOUT_NAMED, LINE_ELEMENT_NAMED, LINE_NAMES, REACHED_COMPONENTS, SHOWING_NAMED, SPARKLE_ELEMENTS, STRUCT_ELEMENTS, UNUSED_BUILTIN_COMPONENTS } from "./tables/layoutElements";
-import { CLEARS_NO_STREAM, IMAGE_HOLDERS, LINE_LAYOUT_HOLDS_ELEMENT, SUBJECT_HOLDS_IMAGE, TEXT_FALLBACK } from "./tables/layoutTrees";
+import { CLEARS_NO_STREAM, CUTSCENE_HOLDS_IMAGE, IMAGE_HOLDERS, LINE_LAYOUT_HOLDS_ELEMENT, SUBJECT_HOLDS_IMAGE, TEXT_FALLBACK } from "./tables/layoutTrees";
 import { NAME_KINDS } from "./tables/nameKinds";
 import { PART_HOLDERS } from "./tables/partHolders";
 import { PICTURE_SPEECH, SPEECH_MORPH } from "./tables/pictureSpeech";
@@ -131,6 +132,7 @@ export const STATEMENT_VALIDATORS: readonly StatementValidator<any, any>[] = [
   AT_RULE_LISTS,
   CLEAR_ANIMATIONS,
   CLEAR_TARGETS,
+  CUTSCENE_PLACE,
   DEFINE_KINDS,
   DEFINITION_HEADERS,
   DEFINITION_PROPERTIES,
@@ -169,6 +171,7 @@ export const DERIVED_TABLES: readonly DerivedTable<any, any>[] = [
   CLEARS_NO_STREAM,
   CLOSE_MATCH,
   CONTENT_NAMED,
+  CUTSCENE_HOLDS_IMAGE,
   ELEMENT_CLOSE_MATCH,
   ELEMENT_LABEL,
   ELEMENT_NAMED,

@@ -6,7 +6,7 @@ import { kindOf } from "./contentKinds";
 import { chooseTemplate, type TemplateLabelOf } from "./layoutStreams";
 import { isTemplated } from "./layoutTree";
 import { lineName, lineNames, ownNames } from "./outerElements";
-import { ALWAYS_OPEN_LAYOUTS } from "./slotLists";
+import { ALWAYS_OPEN_LAYOUTS, MANAGED_LAYOUTS } from "./slotLists";
 
 export type Sparkle = SparkProgram["sparkle"];
 
@@ -23,9 +23,7 @@ export const TEXT_BOX_LAYOUTS: ReadonlySet<string> = new Set([
 ]);
 
 export const BUILT_IN_LAYOUTS: ReadonlySet<string> = new Set([
-  "loading",
-  "ending",
-  ...ALWAYS_OPEN_LAYOUTS,
+  ...MANAGED_LAYOUTS,
   ...TEXT_BOX_LAYOUTS,
   "chat",
   "choices",

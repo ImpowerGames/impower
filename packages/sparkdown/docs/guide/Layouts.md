@@ -639,7 +639,7 @@ scene explore
 
 `open` mounts and reveals the layout; `close` hides and tears it down (freeing its state). Reopening builds it fresh: the pictures and text the script showed in it are gone, including a picture shown while it was closed, and an element whose style sets `image` shows the style's picture. Show them again after the `open` to bring them back. A layout that opens and closes by itself starts fresh in the same way.
 
-The built-in `loading` and `ending` layouts are engine-managed: `load` opens and closes `loading`, `fin` opens `ending`, navigation never closes either, and neither is recorded in a checkpoint. They open by themselves, so none of them goes in another layout's `slot`. See [Loading & Preloading](./Loading.md) and [6.5 The ending screen](#65-the-ending-screen).
+The built-in `loading`, `cutscene` and `ending` layouts are engine-managed: `load` opens and closes `loading`, `[[play …]]` opens and closes `cutscene`, `fin` opens `ending`, navigation never closes any of them, and none is recorded in a checkpoint. They open by themselves, so none of them goes in another layout's `slot`. See [Loading & Preloading](./Loading.md), [Cutscenes](./Video.md#143-cutscenes) and [6.5 The ending screen](#65-the-ending-screen).
 
 ### One name for one thing
 
@@ -767,7 +767,7 @@ end
 
 A layout that is in a list opens by its full path. When you write `[[open controls]]`, the editor reports "`controls` shows inside `settings`: open it by its path, as `[[open menu to settings to controls]]`", and a quick fix writes that path for you, one fix for each way to the layout, with the line's other clauses kept. `[[close controls]]` is reported too: close the outer layout, or open another of its layouts.
 
-The editor also reports a name after `to` that is not in the list ("`menu` does not list `hud` in its slot"), a name in a list that no layout has, a layout that would show inside itself, and `stage`, `main`, `curtain`, `loading` or `ending` in a list, because those five open by themselves.
+The editor also reports a name after `to` that is not in the list ("`menu` does not list `hud` in its slot"), a name in a list that no layout has, a layout that would show inside itself, and `stage`, `main`, `curtain`, `loading`, `cutscene` or `ending` in a list, because those six open by themselves.
 
 **Beside or in place of:**
 

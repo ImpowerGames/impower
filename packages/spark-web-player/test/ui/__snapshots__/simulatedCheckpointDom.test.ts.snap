@@ -623,20 +623,6 @@ spark-web-player #game .layouts {
   & .nobr {
     white-space: nowrap;
   }
-  :has(> * > &)>.cutscene {
-    position: absolute;
-    inset: 0px;
-    z-index: 2000;
-    background-color: var(--theme-color-black);
-    pointer-events: auto;
-    >.cutscenevideo {
-      position: absolute;
-      inset: 0px;
-      width: 100%;
-      height: 100%;
-      object-fit: contain;
-    }
-  }
 }
 spark-web-player #game .row {
   display: flex;
@@ -828,6 +814,26 @@ spark-web-player #game .loading {
     transform: scaleX(0);
     transform-origin: left;
     transition: transform 0.15s linear;
+  }
+}
+spark-web-player #game .cutscene {
+  z-index: 2000;
+  background-color: var(--theme-color-black);
+  pointer-events: auto;
+  >.image {
+    z-index: -1;
+  }
+  & .image {
+    object-fit: contain;
+    >* {
+      object-fit: inherit;
+      >.object {
+        left: 0px;
+        width: 100%;
+        transform: none;
+        object-fit: inherit;
+      }
+    }
   }
 }
 spark-web-player #game .curtain {

@@ -1,0 +1,13 @@
+import { ROOT_STYLE } from "../syntax/uniqueNames";
+
+const STYLE = "style";
+
+type Tables = Record<string, Record<string, unknown>>;
+
+export const declaresRootStyle = (tables: Tables): boolean => tables[STYLE] !== undefined && Object.hasOwn(tables[STYLE], ROOT_STYLE);
+
+export function withoutRootStyle(tables: Tables): Tables {
+  if (!declaresRootStyle(tables)) return tables;
+  const { [ROOT_STYLE]: _root, ...styles } = tables[STYLE]!;
+  return { ...tables, [STYLE]: styles };
+}

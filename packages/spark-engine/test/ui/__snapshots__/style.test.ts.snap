@@ -1856,6 +1856,28 @@ exports[`style > style + variables construction stream 1`] = `
               "position": "absolute",
             },
           },
+          "cutscene": {
+            "$name": "cutscene",
+            "$type": "style",
+            "> image": {
+              "z_index": "-1",
+            },
+            ">> image": {
+              "> *": {
+                "> object": {
+                  "left": "0",
+                  "object_fit": "inherit",
+                  "transform": "none",
+                  "width": "100%",
+                },
+                "object_fit": "inherit",
+              },
+              "object_fit": "contain",
+            },
+            "background_color": "black",
+            "pointer_events": "auto",
+            "z_index": "2000",
+          },
           "dialogue": {
             "$name": "dialogue",
             "$type": "style",
@@ -2617,20 +2639,6 @@ exports[`style > style + variables construction stream 1`] = `
                 "vertical_align": "-0.125em",
                 "width": "1em",
               },
-            },
-            ":has(> * > &) > cutscene": {
-              "> cutscenevideo": {
-                "height": "100%",
-                "inset": "0",
-                "object_fit": "contain",
-                "position": "absolute",
-                "width": "100%",
-              },
-              "background_color": "black",
-              "inset": "0",
-              "pointer_events": "auto",
-              "position": "absolute",
-              "z_index": "2000",
             },
             ">> bold": {
               "text_weight": "700",

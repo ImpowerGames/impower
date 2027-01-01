@@ -72,6 +72,7 @@ export const wireRedraws = (host: UIHost, ui: UICollaborators): void => {
       navigator: ui.navigator,
       standing: ui.screenStanding,
       restorer: ui.restorer,
+      cutscenes: ui.cutsceneScreen,
     },
     {
       epoch: () => game().connection.epoch,

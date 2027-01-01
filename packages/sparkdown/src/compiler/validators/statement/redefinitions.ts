@@ -16,6 +16,7 @@ import {
   ownKeywordNode,
 } from "../../syntax/defineSyntax";
 import { DECLARATION_PLACEMENT_CODES } from "../../syntax/declarationPlacement";
+import { namesRootStyle } from "../../syntax/uniqueNames";
 import { isLibraryFunctionName } from "../../../program/stdlib/libraryFunctionNames";
 import type { AmendMode } from "../../types/definitionTypes";
 import { DUPLICATE_NAME_CODES } from "../../diagnostics/loweringCodes";
@@ -164,6 +165,8 @@ function repeatReport(fact: number, facts: readonly DefinitionFact[], first: Fac
 const isRefusedKindName = ({ kind, name }: DefinitionFact): boolean =>
   name === KIND_DEFAULTS && isLibraryFunctionName(kind);
 
+const appliesToNothing = (fact: DefinitionFact): boolean => isRefusedKindName(fact) || namesRootStyle(fact.kind, fact.name);
+
 const keepsProgramAmended = (fact: number, facts: readonly DefinitionFact[]): boolean =>
   facts[fact]!.name !== KIND_DEFAULTS &&
   facts[fact]!.droppedParent === undefined &&
@@ -185,7 +188,7 @@ export const REDEFINITIONS: GroupValidator<DefinitionFact> = {
   facts: DEFINITION_HEADERS,
   check(_key, facts, read, place) {
     const [first, ...repeats] = facts.flatMap(({ amends }, fact) => (amends ? [] : [fact]));
-    if (first === undefined || isRefusedKindName(facts[first]!)) return [];
+    if (first === undefined || appliesToNothing(facts[first]!)) return [];
     const outcomes: GroupOutcome[] = isBuiltIn(read, facts[first]!)
       ? [redefinition(first, facts, builtinReport(facts[first]!))]
       : [];

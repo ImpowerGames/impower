@@ -27,7 +27,7 @@ import {
 import { openedName, opensInside } from "../utils/openPath";
 import type { LayoutMounts } from "./LayoutMounts";
 import { leafOf, pathKey, pathStartsWith, samePath, sameTop, topOf, type LayoutPath } from "./layoutPaths";
-import { MANAGED_LAYOUTS, type LayoutTree, type ShownLayout } from "./layoutTree";
+import { MANAGED_LAYOUTS, OPENED_IN_PLAY, type LayoutTree, type ShownLayout } from "./layoutTree";
 import type { MountedLayout, MountedLayouts } from "./MountedLayouts";
 import { askedPath, nextOpenLayouts, openKeys } from "./openLayouts";
 
@@ -67,6 +67,7 @@ export interface LayoutMove {
   instant?: boolean;
   routed?: boolean;
   parts?: ElementEffect[];
+  byGame?: { root: ElementState };
 }
 
 interface PendingOpen {
@@ -223,14 +224,14 @@ export class LayoutNavigator {
     }
   }
 
-  async open(path: LayoutPath, { clauses, instant = false, routed = false, parts = [] }: LayoutMove = {}): Promise<void> {
+  async open(path: LayoutPath, { clauses, instant = false, routed = false, parts = [], byGame }: LayoutMove = {}): Promise<void> {
     const leaf = leafOf(path);
     if (!this._port.reactive()) {
       path.forEach((name) => this._port.toggle(name, true));
       return;
     }
     const { system } = this._port.context();
-    if (leaf === "loading" && (system.previewing || system.simulating)) {
+    if (!byGame && OPENED_IN_PLAY.has(leaf) && (system.previewing || system.simulating)) {
       return;
     }
     const arriving = this.arriving(path);
@@ -256,13 +257,13 @@ export class LayoutNavigator {
       }
       const stands = this.standing(path);
       if (!samePath(stands, place) || this.arriving(path).length === 0) {
-        const opening = this.open(stands, { clauses, instant, routed, parts });
+        const opening = this.open(stands, { clauses, instant, routed, parts, byGame });
         this.abandon(wait);
         await opening;
         return;
       }
     }
-    const mounted = this.arrive(path, routed, wait);
+    const mounted = this.arrive(path, routed, wait, byGame?.root);
     await this.enter(mounted, { clauses, instant, routed, parts });
   }
 
@@ -663,7 +664,7 @@ export class LayoutNavigator {
     return ahead;
   }
 
-  protected arrive(path: LayoutPath, routed: boolean, wait: PendingOpen | undefined): MountedLayout[] {
+  protected arrive(path: LayoutPath, routed: boolean, wait: PendingOpen | undefined, root?: ElementState): MountedLayout[] {
     const { bindings, elements } = this._stage;
     const edits = elements.screenEdits;
     try {
@@ -671,6 +672,9 @@ export class LayoutNavigator {
       const added = this._mounts.missing(path).length > 0 ? bindings.withoutChanges(() => this._mounts.mount(path)) : [];
       const mounted = [...ahead, ...added];
       this._port.hideUnwritten(mounted[0]!.element);
+      if (root) {
+        this._port.updateElementUncounted(mounted[0]!.element, root);
+      }
       mounted.forEach(({ name }) => this.notifyMounted(name));
       this._port.reveal();
       return mounted;
@@ -684,7 +688,7 @@ export class LayoutNavigator {
 
   protected async enter(
     mounted: readonly MountedLayout[],
-    { clauses, instant, routed, parts }: Required<Omit<LayoutMove, "clauses">> & Pick<LayoutMove, "clauses">,
+    { clauses, instant, routed, parts }: Required<Omit<LayoutMove, "byGame" | "clauses">> & Pick<LayoutMove, "clauses">,
   ): Promise<void> {
     const { timeline, composer, motions } = this._stage;
     const { element, key, path: opened } = mounted[0]!;

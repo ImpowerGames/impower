@@ -2,6 +2,7 @@ import { endsLinesIn } from "../../../core/classes/presenters/textLayouts";
 import { BeatPlayback } from "../channels/BeatPlayback";
 import { CastChannel } from "../channels/CastChannel";
 import { CastRecorder } from "../channels/CastRecorder";
+import { CutsceneScreen } from "../channels/CutsceneScreen";
 import { Cutscenes } from "../channels/Cutscenes";
 import { HeldRooms } from "../channels/HeldRooms";
 import { ImageChannel } from "../channels/ImageChannel";
@@ -27,11 +28,17 @@ export const wirePlayback = (host: UIHost, ui: UICollaborators): void => {
     emit: (message) => host.emit(message),
     emitSettled: (request) => host.emitSettled(request),
   });
-  ui.cutscenes = new Cutscenes(ui.pictures, ui.playback, {
+  ui.cutsceneScreen = new CutsceneScreen({ bindings: ui.bindings, layouts: ui.layouts, navigator: ui.navigator, tree: ui.elementTree });
+  ui.cutscenes = new Cutscenes(ui.pictures, ui.playback, ui.cutsceneScreen, {
     context,
     nextTriggerId: () => host.nextTriggerId(),
     enableTrigger: (id) => host.enableTrigger(id),
     stopMusic: (over) => game().module.audio.stopChannel("music", undefined, over),
+    afterSent: (work) =>
+      ui.composer.afterSent(() => {
+        ui.composer.flush();
+        work();
+      }),
     emit: (message) => void host.emit(message),
     emitSettled: (request) => host.emitSettled(request),
   });

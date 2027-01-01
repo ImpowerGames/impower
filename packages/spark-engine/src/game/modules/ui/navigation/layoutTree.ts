@@ -1,4 +1,4 @@
-import { ALWAYS_OPEN_LAYOUTS, listedLayouts, MANAGED_LAYOUTS } from "@impower/sparkdown/src/compiler/syntax";
+import { ALWAYS_OPEN_LAYOUTS, CUTSCENE_LAYOUT, listedLayouts, MANAGED_LAYOUTS } from "@impower/sparkdown/src/compiler/syntax";
 import type { SparkProgram } from "@impower/sparkdown/src/compiler/types";
 import { ownEntry } from "../../../core/utils/ownEntry";
 import { leafOf, pathKey, samePath, topOf, type LayoutPath } from "./layoutPaths";
@@ -6,6 +6,8 @@ import { leafOf, pathKey, samePath, topOf, type LayoutPath } from "./layoutPaths
 type Sparkle = SparkProgram["sparkle"];
 
 export { ALWAYS_OPEN_LAYOUTS, MANAGED_LAYOUTS };
+
+export const OPENED_IN_PLAY: ReadonlySet<string> = new Set(["loading", CUTSCENE_LAYOUT]);
 
 export interface ShownLayout {
   path: string[];

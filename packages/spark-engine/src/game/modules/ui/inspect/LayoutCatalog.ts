@@ -3,6 +3,7 @@ import { hashText } from "@impower/sparkdown/src/morph/hash";
 import {
   callsAlong,
   CONTENT_TAGS,
+  CUTSCENE_LAYOUT,
   holdsElement,
   isContent,
   isEmptyContent,
@@ -105,6 +106,9 @@ const ownsContent = (
       (!!node.content?.length || !!node.params?.length || node.children.length > 0)
     );
   });
+
+const holdsVideo = (node: BodyNode, layout: string): boolean =>
+  layout === CUTSCENE_LAYOUT && node.kind === "element" && node.tag === "image";
 
 const sameCalls = (a: readonly ElementNode[], b: readonly ElementNode[]): boolean =>
   a.length === b.length && a.every((call, index) => call === b[index]);
@@ -407,7 +411,7 @@ export class LayoutCatalog {
         } else {
           const name = lineName(node, around);
           const outside = this.placementOf(node, around, calls)?.outside;
-          if (node.children.some(isEmptyContent)) {
+          if (node.children.some((child) => isEmptyContent(child) && !holdsVideo(child, around))) {
             this._slotPaths.add(`${base}${here}`);
             if (isContent(node) && outside) {
               this._contentSlots.add(name);

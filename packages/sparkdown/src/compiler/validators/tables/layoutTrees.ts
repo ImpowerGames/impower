@@ -1,3 +1,4 @@
+import { cutsceneHoldsImage } from "../../syntax/cutscenePlace";
 import { imageHoldersIn, subjectHolds, type ImageHolderEntry } from "../../syntax/layoutElementNames";
 import { layoutStreams } from "../../syntax/layoutStreams";
 import { ALWAYS_OPEN_LAYOUTS } from "../../syntax/slotLists";
@@ -49,6 +50,11 @@ export const CLEARS_NO_STREAM: DerivedTable<string, boolean> = {
     if (name.startsWith("$") || !read.get(SPARKLE_NAMES, "layouts").includes(name)) return false;
     return layoutStreams(layoutAlone(name, read), name).length === 0;
   },
+};
+
+export const CUTSCENE_HOLDS_IMAGE: DerivedTable<string, boolean> = {
+  name: "cutsceneHoldsImage",
+  compute: (layout, read) => read.get(SPARKLE_NAMES, "layouts").includes(layout) && cutsceneHoldsImage(layoutAlone(layout, read)),
 };
 
 export const TEXT_FALLBACK: DerivedTable<string, string> = {
