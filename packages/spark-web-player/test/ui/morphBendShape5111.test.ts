@@ -287,6 +287,7 @@ async function resizable() {
     fillRect: () => {},
   } as unknown as PictureCanvasContext;
   let id = 0;
+  const raster = { stalled: false };
   const playback = MorphPlayback.for(h.overlay);
   playback.configure({
     host: inProcessHost(() => h.game.program),
@@ -299,7 +300,8 @@ async function resizable() {
       if ("reason" in verdict) return undefined;
       return { image: { src } as never, width: 160, height: 44, vector: verdict.source };
     },
-    rasterizeSvgLayer: async (_source, _natural, width, height) => ({ image: { id: ++id, width, height } as never, release: () => {} }),
+    rasterizeSvgLayer: (_source, _natural, width, height) =>
+      raster.stalled ? new Promise(() => {}) : Promise.resolve({ image: { id: ++id, width, height } as never, release: () => {} }),
   });
   await h.ready;
   h.jumpTo("start");
@@ -321,7 +323,7 @@ async function resizable() {
       const resizing = span.__sdMorph.images[0].poses.resizing;
       return !resizing || !resizing.drawing;
     }, "the pose being drawn for the resize");
-  return { playback, layer: span.__sdMorph, size, frames, landed };
+  return { playback, layer: span.__sdMorph, size, frames, landed, raster };
 }
 
 describe("a bending picture keeps straight sides while its box resizes (#5107, #5111)", () => {
@@ -340,6 +342,21 @@ describe("a bending picture keeps straight sides while its box resizes (#5107, #
       await landed();
     }
     expect(images.size).toBeGreaterThanOrEqual(7);
+  });
+
+  test("a pose that is late is waited for one frame, then the picture moves on with a drawing it has", async () => {
+    const { playback, size, frames, landed, raster } = await resizable();
+    const shown: number[] = [];
+    for (let step = 1; step <= 10; step++) {
+      playback.advance(FRAME);
+      size(200 + step * 20);
+      expect(frames.at(-1)!).toHaveLength(1);
+      shown.push(frames.at(-1)![0]!.image.id);
+      raster.stalled ||= step >= 5;
+      if (!raster.stalled) await landed();
+    }
+    for (let at = 2; at < shown.length; at++) expect(new Set(shown.slice(at - 2, at + 1)).size).toBeGreaterThan(1);
+    expect(new Set(shown.slice(-3)).size).toBe(3);
   });
 
   test("once the box rests the full set is drawn at its size and the single poses are let go", async () => {

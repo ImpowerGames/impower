@@ -428,7 +428,7 @@ const SETTLE_MS = 250;
 
 const SLICE_POSE_SETTLE_MS = 120;
 
-const LATEST_POSE_SECONDS = 0.05;
+const LATEST_POSE_FRAMES = 1.5;
 
 const LONGEST_FRAME_SECONDS = 0.05;
 
@@ -4143,7 +4143,7 @@ export class MorphLayer {
     const resizing = poses.resizing;
     if (!resizing) return undefined;
     const { now, frameStep } = this.playback;
-    const inTime = ({ due }: ResizingPose) => due <= now + frameStep / 2 && now - due <= LATEST_POSE_SECONDS && due >= resizing.shownAt;
+    const inTime = ({ due }: ResizingPose) => due <= now + frameStep / 2 && now - due <= frameStep * LATEST_POSE_FRAMES && due >= resizing.shownAt;
     const drawn = [...resizing.drawn].reverse();
     return drawn.find((pose) => pose.id === id) ?? drawn.find(inTime);
   }
