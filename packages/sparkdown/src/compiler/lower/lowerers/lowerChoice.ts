@@ -46,6 +46,8 @@ import {
   isInlineGluedAlternator,
   lowerInlineGluedAlternator,
 } from "../display/displaySegments";
+import { interpolationsIn } from "../display/alternators";
+import { refusingShownTargets } from "../display/choiceTargets";
 import { readCueNode } from "../display/cueSource";
 import type { StoryCue } from "../../../display/storyParts";
 import { lowerTagContent } from "../display/tagContent";
@@ -437,12 +439,13 @@ function appendNodeContent(
     flushText(m.from);
     flushBuffer();
     if (m.kind === "alt") {
-      for (const obj of lowerInlineGluedAlternator(m.node, ctx)) {
+      const interpolations = interpolationsIn(m.node);
+      for (const obj of refusingShownTargets(interpolations, ctx, () => lowerInlineGluedAlternator(m.node, ctx))) {
         list.AddContent(obj);
         appended = true;
       }
     } else if (m.kind === "expr") {
-      const expr = lowerExpressionFromContainer(m.node, ctx, "expression");
+      const expr = refusingShownTargets([m.node], ctx, () => lowerExpressionFromContainer(m.node, ctx, "expression"));
       if (expr) {
         expr.outputWhenComplete = true;
         list.AddContent(expr);

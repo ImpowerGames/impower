@@ -83,6 +83,20 @@ describe("an empty `->` in Luau code offers a story line's targets, and a termin
     ["in the arm of an alternator that is an argument in a line", "You {save(cycle | -> @1 | 2 end)}."],
     ["in the arm of an alternator that is an argument in an arm", 'You {cycle | save(cycle | -> @1 | 2 end) | "b" end}.'],
     ["in a call in an alternator's arm", 'You {cycle | count.visited(-> @1) | "b" end}.'],
+    ["in a call in a choice's text", "choose\n    * Pick {count.visited(-> @1)}\n  end"],
+    ["in the arm of an argument in a choice's text", "choose\n    * Pick {save(cycle | -> @1 | 2 end)}\n  end"],
+    ["in a call in an arm in a choice's text", 'choose\n    * Pick {cycle | count.visited(-> @1) | "b" end}\n  end'],
+    ["after a comparison in a choice's text", "choose\n    * Pick {gold == -> @1}\n  end"],
+    ["in a comparison's first value in a choice's text", "choose\n    * Pick {-> @1 == gold}\n  end"],
+    ["in the value a choice's `match` compares", 'choose\n    * Pick {match -> @1 | 1 => "a" | other => "b" end}\n  end'],
+    ["in the arm of an alternator that is a value", "& local a = cycle | -> @1 | 2 end"],
+    ["in the arm of an alternator in a string", '& local a = "x {cycle | -> @1 | 2 end}"'],
+  ])("%s", (_, line) => {
+    expect(sorted(storyTargets(line)), "empty").toEqual(TARGETS);
+    expect(sorted(storyTargets(withLetter(line))), "a letter typed").toEqual(TARGETS);
+  });
+
+  test.each([
     ["in an arm in a choice's text", 'choose\n    * Pick {cycle | -> @1 | "b" end}\n  end'],
     ["in an arm that is a choice's whole text", 'choose\n    + {cycle | -> @1 | "b" end}\n  end'],
     ["in a later arm in a choice's text", 'choose\n    * Pick {cycle | "b" | -> @1 end}\n  end'],
@@ -92,11 +106,16 @@ describe("an empty `->` in Luau code offers a story line's targets, and a termin
     ["in an arm in a choice's bold text", 'choose\n    * Pick *b {cycle | -> @1 | "b" end}*\n  end'],
     ["in a match arm in a choice's text", 'choose\n    * Pick {match 1 | 1 => -> @1 | "b" end}\n  end'],
     ["in an arm of an arm in a choice's text", 'choose\n    * Pick {cycle | cycle | -> @1 | "b" end | "c" end}\n  end'],
-    ["in the arm of an alternator that is a value", "& local a = cycle | -> @1 | 2 end"],
-    ["in the arm of an alternator in a string", '& local a = "x {cycle | -> @1 | 2 end}"'],
-  ])("%s", (_, line) => {
-    expect(sorted(storyTargets(line)), "empty").toEqual(TARGETS);
-    expect(sorted(storyTargets(withLetter(line))), "a letter typed").toEqual(TARGETS);
+    ["alone in braces in a choice's text", "choose\n    * Pick {-> @1}\n  end"],
+    ["in brackets in a choice's text", "choose\n    * Pick {(-> @1)}\n  end"],
+    ["in an arm in brackets in a choice's text", 'choose\n    * Pick {(cycle | -> @1 | "b" end)}\n  end'],
+    ["in an `if` value in a choice's text", "choose\n    * Pick {if gold == 5 then -> @1 else 2}\n  end"],
+    ["in an `else` value in a choice's text", "choose\n    * Pick {if gold == 5 then 2 else -> @1}\n  end"],
+    ["in an arm in a string in a choice's text", 'choose\n    * Pick {"x {cycle | -> @1 | 2 end}"}\n  end'],
+    ["in braces in a glued arm in a choice's text", "choose\n    * Pick .. cycle | {-> @1} | b ..\n  end"],
+  ])("where the compiler refuses a divert, nothing is offered (I-4204): %s", (_, line) => {
+    expect(storyTargets(line), "empty").toEqual([]);
+    expect(storyTargets(withLetter(line)), "a letter typed").toEqual([]);
   });
 
   test.each([
@@ -242,7 +261,7 @@ describe("the compiler reads the four places as completion does (I-4008)", () =>
 
   test("a terminator is refused as a value and in a choice's text, and accepted in a story alternator's arm", { timeout: 240_000 }, () => {
     const refusals = (body: string) =>
-      messagesOf(`${STORY}\n${body}\n`).filter((message) => message.includes("as variable divert targets"));
+      messagesOf(`${STORY}\n${body}\n`).filter((message) => message.includes("as variable divert targets") || isCoded(message, "divert-in-choice-text"));
     const story = (line: string) => `scene last\n  ${line}\nend`;
     const code = (line: string) => `function f()\n  ${line}\nend`;
     for (const body of [
