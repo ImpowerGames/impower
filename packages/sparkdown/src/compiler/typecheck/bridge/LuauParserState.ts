@@ -245,7 +245,7 @@ export class LuauParserState {
 
   private reportedLocation(location: Location): Location {
     const at = this.current();
-    return at.kind === "sparkdown" && location.equals(at.location) ? this.locationOf(at.from, at.from + firstLexeme(at).length) : location;
+    return this.isAtAlternator() && location.equals(at.location) ? this.locationOf(at.from, at.from + firstLexeme(at).length) : location;
   }
 
   private annotateReportedError(
@@ -413,8 +413,8 @@ export class LuauParserState {
       delete error.sparkdown;
       const to = at.kind === "sparkdown" ? at.from + firstLexeme(at).length : at.to;
       error.missingDo = { loop: keyword.from, from: at.from, to };
-      if (at.kind === "break" && at.text) {
-        error.location = this.locationOf(at.from, at.to);
+      if (at.kind === "sparkdown" || (at.kind === "break" && at.text)) {
+        error.location = new Location(this.ctx.index.position(at.from), this.ctx.index.position(to));
         error.message = error.message.replace(/<eof>$/, () => `'${at.text}'`);
       }
     }
