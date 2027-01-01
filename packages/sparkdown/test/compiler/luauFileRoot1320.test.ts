@@ -82,12 +82,27 @@ describe("the .sdm root's tree and scopes", () => {
     "",
   ].join("\n");
 
-  test("the tree", () => {
-    const tree = createSparkdownParser("inmemory:///util.sdm").parse(LUAU_FILE);
-    expect(stripAnsi(printTree(tree, LUAU_FILE))).toMatchSnapshot();
+  const COMMENTED = [
+    "//!strict",
+    "// note",
+    "local a = 1 // note",
+    "local b: number /* note */ = a \\ 2 /* note",
+    "  note */",
+    "local c = { a, /* note */ b } -- note",
+    "--[[ note ]] print(c, \"//\")",
+    "return c",
+    "",
+  ].join("\n");
+
+  test.each([
+    ["the tree", LUAU_FILE],
+    ["the tree of both comment signs", COMMENTED],
+  ])("%s", (_name, source) => {
+    const tree = createSparkdownParser("inmemory:///util.sdm").parse(source);
+    expect(stripAnsi(printTree(tree, source))).toMatchSnapshot();
   });
 
-  for (const source of [LUAU_FILE, CONTINUED, "replace layout main {\n}\n", "if x then\n  y()\nelse\n  z()\nend\n"]) {
+  for (const source of [LUAU_FILE, COMMENTED, CONTINUED, "replace layout main {\n}\n", "if x then\n  y()\nelse\n  z()\nend\n"]) {
     test(`VS Code's scopes are the tree's: ${JSON.stringify(source.slice(0, 24))}`, async () => {
       const comparison = await compareEnginesFull(source, { luauFile: true });
       expect(comparison.divergences, formatDivergences(comparison.source, comparison.divergences)).toEqual([]);

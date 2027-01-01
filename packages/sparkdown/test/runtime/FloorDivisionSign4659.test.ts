@@ -32,10 +32,10 @@ describe("`\\` divides and rounds down (I-4659)", () => {
     ["-9 \\ 2", "-5"],
     ["9 \\ 2 .. 9 \\ 4", "42"],
     ["1 + 100 \\ 7 * 3 \\ 2 ^ 2 - 1", "10"],
-  ] as const)("%s is %s, as it is with `//`", ([expression, value], context) => {
-    const { story, errorMessages } = makeRuntimeStoryFromSource(scene(`{${expression}}`, `{${expression.replaceAll("\\", "//")}}`), context);
+  ] as const)("%s is %s, by the rank of `/`", ([expression, value], context) => {
+    const { story, errorMessages } = makeRuntimeStoryFromSource(scene(`{${expression}}`), context);
     expect(errorMessages).toEqual([]);
-    expect(runToEnd(story)).toBe(`${value}\n${value}\n`);
+    expect(runToEnd(story)).toBe(`${value}\n`);
   });
 
   test("`x \\= 2` halves `x`", (context) => {

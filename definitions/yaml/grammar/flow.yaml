@@ -332,7 +332,7 @@ repository:
   Divert:
     begin: '{{#OptionalWhitespace}}(?<#TunnelMark|#DivertMark>{{DIVERT_OPEN_MARK}})'
     patterns: [
-      Annotation, DivertLoad, Tunnel, DivertTarget, SparkdownBlockComment, SparkdownInlineComment, LuauLineComment,
+      Annotation, DivertLoad, Tunnel, DivertTarget, SparkdownBlockComment, SparkdownInlineComment, LuauComment,
       DivertBracketEnd, DivertStrayTextSpace, ExtraWhitespace, DivertUnknown
     ]
     stopBefore: $
@@ -370,7 +370,7 @@ repository:
   Tunnel:
     begin: '{{#OptionalWhitespace}}{{#DivertMark}}'
     patterns: [
-      Annotation, Tunnel, DivertLoad, DivertTarget, SparkdownBlockComment, SparkdownInlineComment, LuauLineComment,
+      Annotation, Tunnel, DivertLoad, DivertTarget, SparkdownBlockComment, SparkdownInlineComment, LuauComment,
       DivertBracketEnd, ExtraWhitespace, DivertUnknown
     ]
     stopBefore: $
@@ -378,7 +378,7 @@ repository:
   Thread:
     begin: '{{THREAD_START}}{{#ThreadMark}}'
     patterns: [
-      Annotation, DivertLoad, DivertTarget, SparkdownBlockComment, SparkdownInlineComment, LuauLineComment,
+      Annotation, DivertLoad, DivertTarget, SparkdownBlockComment, SparkdownInlineComment, LuauComment,
       DivertBracketEnd, ExtraWhitespace, DivertUnknown
     ]
     stopBefore: $

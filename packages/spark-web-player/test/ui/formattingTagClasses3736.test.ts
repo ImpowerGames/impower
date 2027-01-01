@@ -44,7 +44,7 @@ describe("inline text formatting tags apply via CSS classes (#3736)", () => {
     ["<b>", "</b>", "bold"],
     ["*", "*", "bold"],
     ["<i>", "</i>", "italic"],
-    ["//", "//", "italic"],
+    ["/", "/", "italic"],
     ["<u>", "</u>", "underline"],
     ["_", "_", "underline"],
     ["<s>", "</s>", "strikethrough"],

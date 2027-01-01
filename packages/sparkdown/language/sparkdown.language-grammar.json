@@ -5868,7 +5868,7 @@
           "include": "#SparkdownInlineComment"
         },
         {
-          "include": "#LuauLineComment"
+          "include": "#LuauComment"
         },
         {
           "include": "#DivertBracketEnd"
@@ -6002,7 +6002,7 @@
           "include": "#SparkdownInlineComment"
         },
         {
-          "include": "#LuauLineComment"
+          "include": "#LuauComment"
         },
         {
           "include": "#DivertBracketEnd"
@@ -6051,7 +6051,7 @@
           "include": "#SparkdownInlineComment"
         },
         {
-          "include": "#LuauLineComment"
+          "include": "#LuauComment"
         },
         {
           "include": "#DivertBracketEnd"

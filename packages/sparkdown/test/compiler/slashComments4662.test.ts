@@ -322,6 +322,10 @@ describe("`--` comments in code", () => {
     expect(valueOf("local a = n --[[ // ]] \\ 2 // -- note", "return a /* -- */ -- // note")).toEqual(["4"]);
   });
 
+  test.each(["-- note", "--[[ note ]]", "--[[ note ]] // note"])("`%s` is read after a divert's target", (comment) => {
+    expect(play(`${scene(`-> next ${comment}`)}scene next\n  Hi.\nend\n`).shown).toEqual(["Hi."]);
+  });
+
   test("`--` in story text is a dash", () => {
     expect(play(scene("She stopped -- and turned.")).shown).toEqual(["She stopped -- and turned."]);
   });
@@ -336,8 +340,23 @@ describe("a comment over lines beside code", () => {
     ["inside a call", ["return math.max(n, /* note", "  note */ 12)"], "12"],
     ["after a type", ["local a: number /* note", "  note */ = n", "return a"], "9"],
     ["between an assignment and its value", ["local a = /* note", "  note */ n", "return a"], "9"],
+    ["touching the statement after a value", ["local a = n /* note", "  note */return a"], "9"],
+    ["touching the statement after a type", ["local a: number /* note", "  note */a = n", "return a"], "9"],
+    ["touching the statement after a reassignment", ["n = n + 1 /* note", "  note */return n"], "10"],
+    ["touching the operand after `*`", ["return n */* note", "  note */2"], "18"],
   ])("%s", (_place, body, value) => {
     expect(valueOf(...body)).toEqual([value]);
+  });
+
+  test.each([
+    ["a field", "small = \"4px\" /* note\n  note */, large = \"8px\""],
+    ["a field it touches", "small = \"4px\" /* note\n  note */\n    large = \"8px\""],
+  ])("after %s of a define's table", (_place, fields) => {
+    expect(compile(`define theme.t {\n  breakpoints {\n    ${fields}\n  }\n}\n${scene("Hi.")}`).diagnostics).toEqual([]);
+  });
+
+  test("a `*/` that closes no comment is Luau's own error", () => {
+    expect(compile(`function f()\n  local a = 5 */return a\nend\n${scene("{f()}")}`).diagnostics.join("\n")).toContain("got '/'");
   });
 });
 

@@ -1075,7 +1075,8 @@ variables:
   LUAU_LONG_COMMENT_CLOSE: (?<#LuauCommentMark>\])(?<#LuauCommentMark>\k<level>)(?<#LuauCommentMark>\])
 
 repository:
-  LuauBlockComment:
+  LuauLongBlockComment:
+    node: LuauBlockComment
     tag: blockComment
     name: comment.block.luau
     begin: '{{#Whitespace}}?(?<#LuauCommentMark>--\[)(?<level#LuauCommentMark>=*)(?<#LuauCommentMark>\[)'
@@ -1085,7 +1086,7 @@ repository:
 
 `\k<level>` in `LUAU_LONG_COMMENT_CLOSE`, the variable the comment rules' ends share, back-references the `=*` that the begin labels `level`. For a well-formed `--[==[hello]==]`, the back-reference forces the parser to close on `]==]` (two `=`s — matching the begin) and not on `]=]` (one) or `]]` (zero).
 
-> **Caveat (same property as §3.1, viewed differently):** once `--[==[` matches as begin, the parser commits to `LuauBlockComment`. A source like `--[==[hello]=]` does not "fail to match" — `hello]=]` and everything after it is consumed as body text until the parser finds `]==]` somewhere ahead (or hits end-of-file and emits an incomplete scope, §3.2). A `Scoped` rule that opens _will_ close somewhere, and how aggressively it eats input depends entirely on what the `end` pattern matches.
+> **Caveat (same property as §3.1, viewed differently):** once `--[==[` matches as begin, the parser commits to `LuauLongBlockComment`. A source like `--[==[hello]=]` does not "fail to match" — `hello]=]` and everything after it is consumed as body text until the parser finds `]==]` somewhere ahead (or hits end-of-file and emits an incomplete scope, §3.2). A `Scoped` rule that opens _will_ close somewhere, and how aggressively it eats input depends entirely on what the `end` pattern matches.
 
 ### 11.3 Leave whitespace for the parent
 

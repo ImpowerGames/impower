@@ -168,12 +168,11 @@ describe("InterpreterModule text tags", () => {
 
     it("writes each span as the tag it stands for", () => {
       expect(
-        ["*", "***", "/", "//", "_", "___", "-", "^", "~~", "~~~", "::", ":::"].map((mark) => markTags(mark)),
+        ["*", "***", "/", "_", "___", "-", "^", "~~", "~~~", "::", ":::"].map((mark) => markTags(mark)),
       ).toEqual([
         { open: "b=1", close: "/b" },
         { open: "b=3", close: "/b" },
         { open: "i=1", close: "/i" },
-        { open: "i=2", close: "/i" },
         { open: "u=1", close: "/u" },
         { open: "u=3", close: "/u" },
         { open: "s", close: "/s" },
@@ -598,7 +597,6 @@ describe("bold and italic stress", () => {
     ["*", "b=1"],
     ["***", "b=3"],
     ["/", "i=1"],
-    ["//", "i=2"],
     ["_", "u=1"],
     ["___", "u=3"],
   ])("stresses a `%s` span as `<%s>`", (mark, tag) => {

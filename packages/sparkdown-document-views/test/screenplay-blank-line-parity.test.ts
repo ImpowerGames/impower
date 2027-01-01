@@ -234,7 +234,7 @@ describe("a line shared by a hidden node and printed text", () => {
     ["default", "LuauFunctionDefinitionPairOnly", [""]],
     ["function identifiers", "LuauFunctionDefinitionPairOnly", ["", "f7", "", "f8"]],
     ["default", "LuauFunctionDefinitionThenCommentOnly", [""]],
-    ["function identifiers", "LuauFunctionDefinitionThenCommentOnly", ["", "f9", ""]],
+    ["function identifiers", "LuauFunctionDefinitionThenCommentOnly", ["", "f9"]],
     ["default", "SparkdownBlockCommentThenFunctionOnly", [""]],
     ["function identifiers", "SparkdownBlockCommentThenFunctionOnly", ["", "f10"]],
     ["default", "BlockDialogueInnerBlank", ["GUIDE", "First line.", "", "Second line."]],

@@ -94,7 +94,6 @@ describe("each emphasis mark's stress pitch and pause scale in typewriter (#3294
 
   test.each([
     ["*there*", "**there**"],
-    ["/there/", "//there//"],
     ["_there_", "__there__"],
     ["<b=1>there</b>", "<b=2>there</b>"],
     ["<i=1>there</i>", "<i=2>there</i>"],
@@ -204,7 +203,7 @@ describe("each emphasis mark's stress pitch and pause scale in typewriter (#3294
     const prelude = typewriter({ bold_pause_scale: 4, italic_pause_scale: 3 });
     const stress = await stressOf("Hello */there/* my friend", prelude);
     expect(stress.pause).toBeCloseTo(LETTER_PAUSE * 4, 9);
-    const stronger = await stressOf("Hello *///there///* my friend", prelude);
+    const stronger = await stressOf("Hello */<i=3>there</i>/* my friend", prelude);
     expect(stronger.pause).toBeCloseTo(LETTER_PAUSE * 9, 9);
   });
 

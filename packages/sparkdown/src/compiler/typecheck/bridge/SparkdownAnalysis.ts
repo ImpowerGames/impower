@@ -35,7 +35,7 @@ import { trimmedRange } from "./luauLexUtils";
 import { readSparkdownStatements } from "./SparkdownReading";
 import { storyPlace } from "./storyPlace";
 import { DocumentDiagnostics, type TypecheckDiagnostic, checkerReport, withoutRepeatedFailures } from "./unitDiagnostics";
-import { type UnitText, withWrittenDivision } from "./writtenDivision";
+import { withWrittenDivision } from "./writtenDivision";
 
 export interface AnalysisDocumentInput {
   uri: string;
@@ -138,8 +138,6 @@ export function unitMode(unit: LuauUnit, documentMode: TypecheckModeName): Typec
       return documentMode;
   }
 }
-
-const unitTextOf = ({ units, input: { text, cache } }: PlacedDocument): UnitText => ({ units, text, lineIndex: () => lineIndexFor(text, cache) });
 
 function declaresTypeFunction(unit: LuauUnit, name: string): boolean {
   let found = false;
@@ -341,7 +339,7 @@ export class SparkdownAnalysis {
       for (const { range, kind, message, unknownGlobal, missed } of diagnostics) {
         if (isUnfinished(range)) continue;
         if (unknownGlobal !== undefined && unit.kind === "definitionValue") continue;
-        const divided = withWrittenDivision(withoutErrorTypes(message), unit, range, unitTextOf(document), () => [...this.documents.values()].map(unitTextOf));
+        const divided = withWrittenDivision(withoutErrorTypes(message));
         const shown = divided.replace(TYPE_FUNCTION_LINE, (whole, place: string, type: string, line: string) => {
           const owner = [unit, prelude?.unit].find((candidate) => candidate && declaresTypeFunction(candidate, type));
           return owner ? `${place}${documentLine(owner, Number(line) - 1) + 1}` : whole;

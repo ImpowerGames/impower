@@ -253,7 +253,7 @@ export function treeReading(source: string): GrammarReading {
     if (
       /^Span(Open|Close)Mark$/.test(name) ||
       name === "EscapeMark" ||
-      /^SparkdownBlockComment(OnLine)?$/.test(name) ||
+      /^Sparkdown(BlockComment(OnLine)?|InlineComment|LineComment)$/.test(name) ||
       name === "TextCommand" ||
       name === "Chain"
     ) {

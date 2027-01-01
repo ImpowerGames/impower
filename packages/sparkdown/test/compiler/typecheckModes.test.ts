@@ -121,10 +121,11 @@ describe("type checking modes", () => {
     expect(typeWarnings(unknown, MAIN)).toEqual(STRICT);
   });
 
-  test("a .sdm file's first line selects strict and no-check", async () => {
-    expect(typeWarnings(await compile({ luau: `--!strict\n${LUAU}` }), HELPER)).toEqual(STRICT);
-    expect(typeWarnings(await compile({ luau: `--!nocheck\n${LUAU}` }), HELPER)).toEqual(NOCHECK);
-    expect(typeWarnings(await compile({ luau: `--!nonstrict\n${LUAU}` }), HELPER)).toEqual(NONSTRICT);
+  test.each(["//", "--"])("a .sdm file's first line selects strict and no-check, as a %s comment", async (sign) => {
+    expect(typeWarnings(await compile({ luau: `${sign}!strict\n${LUAU}` }), HELPER)).toEqual(STRICT);
+    expect(typeWarnings(await compile({ luau: `${sign}!nocheck\n${LUAU}` }), HELPER)).toEqual(NOCHECK);
+    expect(typeWarnings(await compile({ luau: `${sign}!nonstrict\n${LUAU}` }), HELPER)).toEqual(NONSTRICT);
+    expect(typeWarnings(await compile({ config: "strict", luau: `${sign}!nonstrict\n${LUAU}` }), HELPER)).toEqual(NONSTRICT);
   });
 
   test("the more specific setting wins", async () => {
@@ -152,28 +153,28 @@ describe("type checking modes", () => {
     expect(typeWarnings(fronted, MAIN)).toEqual(STRICT);
   });
 
-  test("a .sdm file's directive Luau would not read is warned about as Luau's linter warns, and the project's mode applies", async () => {
+  test.each(["//", "--"])("a .sdm file's %s directive Luau would not read is warned about as Luau's linter warns, and the project's mode applies", async (sign) => {
     const directives = (program: SparkProgram) =>
       (program.diagnostics?.[HELPER] ?? [])
         .filter((d) => d.code === "CommentDirective")
         .map((d) => `${d.range.start.line}:${d.range.start.character}-${d.range.end.line}:${d.range.end.character} ${d.message}`);
 
-    const misspelt = await compile({ config: "nocheck", luau: `--!strictt\n${LUAU}` });
+    const misspelt = await compile({ config: "nocheck", luau: `${sign}!strictt\n${LUAU}` });
     expect(directives(misspelt)).toEqual(["0:0-0:10 Unknown comment directive 'strictt'; did you mean 'strict'?"]);
     expect(typeWarnings(misspelt, HELPER)).toEqual(NOCHECK);
 
-    const accented = await compile({ luau: `--!stríct\n${LUAU}` });
+    const accented = await compile({ luau: `${sign}!stríct\n${LUAU}` });
     expect(directives(accented)).toEqual(["0:0-0:9 Unknown comment directive 'stríct'; did you mean 'strict'?"]);
     expect(typeWarnings(accented, HELPER)).toEqual(NONSTRICT);
 
-    const late = await compile({ luau: `--!strict\n--!nocheck\n${LUAU}--!nocheck\n` });
+    const late = await compile({ luau: `${sign}!strict\n${sign}!nocheck\n${LUAU}${sign}!nocheck\n` });
     expect(directives(late)).toEqual([
       "1:0-1:10 Comment directive with the type checking mode has already been used",
       "4:0-4:10 Comment directive is ignored because it is placed after the first non-comment token",
     ]);
     expect(typeWarnings(late, HELPER)).toEqual(STRICT);
 
-    const extra = await compile({ luau: `--!strict please\n${LUAU}` });
+    const extra = await compile({ luau: `${sign}!strict please\n${LUAU}` });
     expect(directives(extra)).toEqual(["0:0-0:16 Comment directive with the type checking mode has extra symbols at the end of the line"]);
     expect(typeWarnings(extra, HELPER)).toEqual(NONSTRICT);
   });
