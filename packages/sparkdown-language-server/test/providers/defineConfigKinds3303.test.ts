@@ -13,9 +13,11 @@ vi.setConfig({ testTimeout: 60_000 });
 
 const MAIN = "file:///proj/main.sd";
 
-const PROJECT = `define style.tile {
-  __accent = "red"
-  border_color = "var(__accent)"
+const PROJECT = `override style.main {
+  (>> tile) {
+    __accent = "red"
+    border_color = "var(__accent)"
+  }
 }
 
 replace layout main {
@@ -68,12 +70,12 @@ const hoverAt = async (text: string, needle: string, offsetInNeedle: number) => 
 
 describe("property names complete inside `define style.NAME { … }` (I-3303)", () => {
   it("a body line offers the style property names", () => {
-    expect(labels("define style.tile {\n  |\n}\n")).toContain("text_align");
-    expect(labels("define style.tile {\n  te|\n}\n")).toEqual(expect.arrayContaining(["text_align", "text_color", "text_size"]));
+    expect(labels("define style.box {\n  |\n}\n")).toContain("text_align");
+    expect(labels("define style.box {\n  te|\n}\n")).toEqual(expect.arrayContaining(["text_align", "text_color", "text_size"]));
   });
 
   it("a nested block offers the property names of that block", () => {
-    expect(labels("define style.tile {\n  (> text) {\n    |\n  }\n}\n")).toContain("text_align");
+    expect(labels("define style.box {\n  (> text) {\n    |\n  }\n}\n")).toContain("text_align");
   });
 
   it("a property name in `define animation.NAME` offers the animation's fields", () => {
@@ -83,42 +85,42 @@ describe("property names complete inside `define style.NAME { … }` (I-3303)", 
 
 describe("value completion inside `define style.NAME { … }` inserts quoted values (I-3303)", () => {
   it("after `text_align = ` a value is inserted in quotes", () => {
-    const source = "define style.tile {\n  text_align = |\n}\n";
+    const source = "define style.box {\n  text_align = |\n}\n";
     const { text } = accept(source, itemAt(source, "center"));
-    expect(text).toBe('define style.tile {\n  text_align = "center"\n}\n');
+    expect(text).toBe('define style.box {\n  text_align = "center"\n}\n');
   });
 
   it("inside the quotes a value completes without adding quotes", () => {
-    const source = 'define style.tile {\n  text_align = "c|"\n}\n';
+    const source = 'define style.box {\n  text_align = "c|"\n}\n';
     const { text } = accept(source, itemAt(source, "center"));
-    expect(text).toBe('define style.tile {\n  text_align = "center"\n}\n');
+    expect(text).toBe('define style.box {\n  text_align = "center"\n}\n');
   });
 
   it("completing inside the quotes replaces the rest of the value", () => {
-    const source = 'define style.tile {\n  text_align = "c|enter"\n}\n';
-    expect(accept(source, itemAt(source, "center")).text).toBe('define style.tile {\n  text_align = "center"\n}\n');
+    const source = 'define style.box {\n  text_align = "c|enter"\n}\n';
+    expect(accept(source, itemAt(source, "center")).text).toBe('define style.box {\n  text_align = "center"\n}\n');
   });
 
   it("a quote is closed where the compiler reads the string as closed", () => {
-    const source = 'define style.tile {\n  text_align = "c|, opacity = "1"\n}\n';
-    expect(accept(source, itemAt(source, "center")).text).toBe('define style.tile {\n  text_align = "center, opacity = "1"\n}\n');
-    const open = 'define style.tile {\n  text_align = "c|\n  opacity = "1"\n}\n';
-    expect(accept(open, itemAt(open, "center")).text).toBe('define style.tile {\n  text_align = "center"\n  opacity = "1"\n}\n');
+    const source = 'define style.box {\n  text_align = "c|, opacity = "1"\n}\n';
+    expect(accept(source, itemAt(source, "center")).text).toBe('define style.box {\n  text_align = "center, opacity = "1"\n}\n');
+    const open = 'define style.box {\n  text_align = "c|\n  opacity = "1"\n}\n';
+    expect(accept(open, itemAt(open, "center")).text).toBe('define style.box {\n  text_align = "center"\n  opacity = "1"\n}\n');
   });
 
   it("completing a word inside a longer quoted value keeps the rest of the string", () => {
-    const source = 'define style.tile {\n  text_align = "c|enter "\n}\n';
-    expect(accept(source, itemAt(source, "center")).text).toBe('define style.tile {\n  text_align = "center "\n}\n');
+    const source = 'define style.box {\n  text_align = "c|enter "\n}\n';
+    expect(accept(source, itemAt(source, "center")).text).toBe('define style.box {\n  text_align = "center "\n}\n');
   });
 
   it("a typed prefix is replaced by the quoted value", () => {
-    const source = "define style.tile {\n  text_align = c|\n}\n";
+    const source = "define style.box {\n  text_align = c|\n}\n";
     const { text } = accept(source, itemAt(source, "center"));
-    expect(text).toBe('define style.tile {\n  text_align = "center"\n}\n');
+    expect(text).toBe('define style.box {\n  text_align = "center"\n}\n');
   });
 
   it("inside the quotes the replaced range starts after the quote, so an editor filtering labels against it keeps the value", () => {
-    const source = 'define style.tile {\n  text_align = "c|"\n}\n';
+    const source = 'define style.box {\n  text_align = "c|"\n}\n';
     const item = itemAt(source, "center");
     const edit = item.textEdit as { range: { start: { character: number } }; newText: string };
     expect(edit.range.start.character).toBe('  text_align = "'.length);
@@ -127,43 +129,43 @@ describe("value completion inside `define style.NAME { … }` inserts quoted val
   });
 
   it("an unclosed quote is closed by the inserted value", () => {
-    const source = 'define style.tile {\n  text_align = "c|\n}\n';
+    const source = 'define style.box {\n  text_align = "c|\n}\n';
     const { text } = accept(source, itemAt(source, "center"));
-    expect(text).toBe('define style.tile {\n  text_align = "center"\n}\n');
+    expect(text).toBe('define style.box {\n  text_align = "center"\n}\n');
   });
 
   it("inside single quotes a value completes and keeps them", () => {
-    const closed = "define style.tile {\n  text_align = 'c|'\n}\n";
-    expect(accept(closed, itemAt(closed, "center")).text).toBe("define style.tile {\n  text_align = 'center'\n}\n");
-    const open = "define style.tile {\n  text_align = 'c|\n}\n";
-    expect(accept(open, itemAt(open, "center")).text).toBe("define style.tile {\n  text_align = 'center'\n}\n");
+    const closed = "define style.box {\n  text_align = 'c|'\n}\n";
+    expect(accept(closed, itemAt(closed, "center")).text).toBe("define style.box {\n  text_align = 'center'\n}\n");
+    const open = "define style.box {\n  text_align = 'c|\n}\n";
+    expect(accept(open, itemAt(open, "center")).text).toBe("define style.box {\n  text_align = 'center'\n}\n");
   });
 
   it("inside a nested block a value is inserted in quotes", () => {
-    const source = "define style.tile {\n  (@hovered) { text_align = | }\n}\n";
+    const source = "define style.box {\n  (@hovered) { text_align = | }\n}\n";
     const { text } = accept(source, itemAt(source, "center"));
-    expect(text).toBe('define style.tile {\n  (@hovered) { text_align = "center" }\n}\n');
+    expect(text).toBe('define style.box {\n  (@hovered) { text_align = "center" }\n}\n');
   });
 });
 
 describe("selector parts complete inside a parenthesised key (I-3303)", () => {
   it("`(#` offers the selectable props", () => {
-    expect(labels("define style.tile {\n  (#|\n}\n")).toEqual(expect.arrayContaining(["#variant", "#speaker", "#tooltip"]));
+    expect(labels("define style.box {\n  (#|\n}\n")).toEqual(expect.arrayContaining(["#variant", "#speaker", "#tooltip"]));
   });
 
   it("`(@` offers states", () => {
-    expect(labels("define style.tile {\n  (@|\n}\n")).toEqual(expect.arrayContaining(["@show", "@hide", "@showing(…)", "@latest"]));
+    expect(labels("define style.box {\n  (@|\n}\n")).toEqual(expect.arrayContaining(["@show", "@hide", "@showing(…)", "@latest"]));
   });
 
   it("a state chosen inside `(` closes the rule, and before a written `)` it is inserted alone", () => {
-    const open = "define style.tile {\n  (@sh|\n}\n";
+    const open = "define style.box {\n  (@sh|\n}\n";
     const opened = completeAt(open).find((i) => String(i.label) === "@show");
     expect(opened).toBeDefined();
-    expect(accept(open, opened!).text).toBe("define style.tile {\n  (@show) {  }\n}\n");
-    const closed = "define style.tile {\n  (@sh|) { opacity = 1 }\n}\n";
+    expect(accept(open, opened!).text).toBe("define style.box {\n  (@show) {  }\n}\n");
+    const closed = "define style.box {\n  (@sh|) { opacity = 1 }\n}\n";
     const inside = completeAt(closed).find((i) => String(i.label) === "@show");
     expect(inside).toBeDefined();
-    expect(accept(closed, inside!).text).toBe("define style.tile {\n  (@show) { opacity = 1 }\n}\n");
+    expect(accept(closed, inside!).text).toBe("define style.box {\n  (@show) { opacity = 1 }\n}\n");
   });
 });
 
@@ -210,13 +212,13 @@ describe("a picture name completes in quotes after `image =` in `define style.NA
     expect(item, `${label} in ${items.map((i) => i.label).join(", ")}`).toBeDefined();
     return item!;
   };
-  const QUOTED = 'define style.tile {\n  image = "ui_box"\n}\n';
+  const QUOTED = 'define style.box {\n  image = "ui_box"\n}\n';
 
   for (const [where, source] of [
-    ["after `image = `", "define style.tile {\n  image = |\n}\n"],
-    ["after an open quote", 'define style.tile {\n  image = "u|\n}\n'],
-    ["inside closed quotes", 'define style.tile {\n  image = "u|"\n}\n'],
-    ["inside the name in closed quotes", 'define style.tile {\n  image = "u|i_box"\n}\n'],
+    ["after `image = `", "define style.box {\n  image = |\n}\n"],
+    ["after an open quote", 'define style.box {\n  image = "u|\n}\n'],
+    ["inside closed quotes", 'define style.box {\n  image = "u|"\n}\n'],
+    ["inside the name in closed quotes", 'define style.box {\n  image = "u|i_box"\n}\n'],
   ] as const) {
     it(where, () => {
       expect(accept(source, pictureItem(source, "ui_box")).text).toBe(QUOTED);
@@ -224,9 +226,9 @@ describe("a picture name completes in quotes after `image =` in `define style.NA
   }
 
   for (const [where, source] of [
-    ["after `background_image = `", "define style.tile {\n  background_image = |\n}\n"],
-    ["inside closed quotes after `background_image = `", 'define style.tile {\n  background_image = "u|"\n}\n'],
-    ["after `background_image = ` in a parenthesised rule", "define style.tile {\n  (@hovered) { background_image = | }\n}\n"],
+    ["after `background_image = `", "define style.box {\n  background_image = |\n}\n"],
+    ["inside closed quotes after `background_image = `", 'define style.box {\n  background_image = "u|"\n}\n'],
+    ["after `background_image = ` in a parenthesised rule", "define style.box {\n  (@hovered) { background_image = | }\n}\n"],
   ] as const) {
     it(`${where}, in quotes (I-3304)`, () => {
       const expected = source.replace(/"u\|"|\|/, '"ui_box"');
@@ -235,24 +237,24 @@ describe("a picture name completes in quotes after `image =` in `define style.NA
   }
 
   it("inside the name before a spaced option, keeping the option", () => {
-    const source = 'define style.tile {\n  image = "u|i_box : shape"\n}\n';
-    expect(accept(source, pictureItem(source, "ui_box")).text).toBe('define style.tile {\n  image = "ui_box : shape"\n}\n');
+    const source = 'define style.box {\n  image = "u|i_box : shape"\n}\n';
+    expect(accept(source, pictureItem(source, "ui_box")).text).toBe('define style.box {\n  image = "ui_box : shape"\n}\n');
   });
 
   it("after a comma", () => {
-    const source = 'define style.tile {\n  opacity = "1",image = |\n}\n';
-    expect(accept(source, pictureItem(source, "ui_box")).text).toBe('define style.tile {\n  opacity = "1",image = "ui_box"\n}\n');
+    const source = 'define style.box {\n  opacity = "1",image = |\n}\n';
+    expect(accept(source, pictureItem(source, "ui_box")).text).toBe('define style.box {\n  opacity = "1",image = "ui_box"\n}\n');
   });
 
   for (const [where, source] of [
-    ["inside single quotes", "define style.tile {\n  image = 'u|'\n}\n"],
-    ["after an open single quote", "define style.tile {\n  image = 'u|\n}\n"],
+    ["inside single quotes", "define style.box {\n  image = 'u|'\n}\n"],
+    ["after an open single quote", "define style.box {\n  image = 'u|\n}\n"],
   ] as const) {
     it(`${where}, keeping the author's quote`, () => {
       const item = pictureItem(source, "ui_box");
       const edit = item.textEdit as { range: { start: { character: number } } };
       expect(edit.range.start.character).toBe("  image = '".length);
-      expect(accept(source, item).text).toBe("define style.tile {\n  image = 'ui_box'\n}\n");
+      expect(accept(source, item).text).toBe("define style.box {\n  image = 'ui_box'\n}\n");
     });
   }
 
@@ -270,9 +272,9 @@ describe("a picture name completes in quotes after `image =` in `define style.NA
       complete(source, { program, config })
         .items.map((i) => String(i.label))
         .sort();
-    const double = options('define style.tile {\n  image = "ui_box:@0"\n}\n');
+    const double = options('define style.box {\n  image = "ui_box:@0"\n}\n');
     expect(double).toContain("shape");
-    expect(options("define style.tile {\n  image = 'ui_box:@0'\n}\n")).toEqual(double);
+    expect(options("define style.box {\n  image = 'ui_box:@0'\n}\n")).toEqual(double);
   });
 });
 
@@ -283,8 +285,8 @@ const EYES_SVG = `<svg xmlns="http://www.w3.org/2000/svg">
 
 describe("a field after `,` or `;` on a line completes as on a line of its own (I-3303)", () => {
   for (const [kind, line, expected] of [
-    ["style.tile", 'opacity = "1", te|', "text_align"],
-    ["style.tile", 'opacity = "1"; te|', "text_align"],
+    ["style.box", 'opacity = "1", te|', "text_align"],
+    ["style.box", 'opacity = "1"; te|', "text_align"],
     ["animation.throb", "timing { duration = 0.8, it| }", "iterations"],
     ["framing.sofa", 'x = "60%", z|', "zoom"],
   ] as const) {
@@ -294,8 +296,8 @@ describe("a field after `,` or `;` on a line completes as on a line of its own (
   }
 
   for (const [kind, body, expected] of [
-    ["style.tile", '(@initial) = { color = "#fff", b| }', "background_color"],
-    ["style.tile", "(@hovered) = { b| }", "background_color"],
+    ["style.box", '(@initial) = { color = "#fff", b| }', "background_color"],
+    ["style.box", "(@hovered) = { b| }", "background_color"],
     ["animation.fade", "timing = {\n    i|\n  }", "iterations"],
   ] as const) {
     it(`inside \`= { … }\` in \`define ${kind}\`: \`${body.replace(/\n\s*/g, " ")}\``, () => {
@@ -319,18 +321,18 @@ describe("a field after `,` or `;` on a line completes as on a line of its own (
   });
 
   it("a state after `, (@` is offered as on a line of its own", () => {
-    expect(labels('define style.tile {\n  opacity = "1", (@|\n}\n')).toEqual(labels("define style.tile {\n  (@|\n}\n"));
+    expect(labels('define style.box {\n  opacity = "1", (@|\n}\n')).toEqual(labels("define style.box {\n  (@|\n}\n"));
   });
 });
 
 describe("`@showing`, `@variant` and `@speaker` in a define of another kind are plain key text (I-3303)", () => {
   it("they offer no layout or speaker names", () => {
     expect(labels("define character.hero {\n  (@showing(|)) = 1\n}\n")).toEqual([]);
-    expect(labels("define style.tile {\n  (@showing(|)) { opacity = 1 }\n}\n")).toContain("main");
+    expect(labels("define style.box {\n  (@showing(|)) { opacity = 1 }\n}\n")).toContain("main");
     const speakers = compile("define character.hero {\n}\n");
     const speakerLabels = (source: string) =>
       complete(source.replace("|", "@0"), { program: speakers, config }).items.map((item) => String(item.label));
-    expect(speakerLabels("define style.tile {\n  (@speaker(|)) { opacity = 1 }\n}\n")).toContain("hero");
+    expect(speakerLabels("define style.box {\n  (@speaker(|)) { opacity = 1 }\n}\n")).toContain("hero");
     expect(speakerLabels("define character.villain {\n  (@speaker(|)) = 1\n}\n")).toEqual([]);
   });
 
@@ -339,7 +341,7 @@ describe("`@showing`, `@variant` and `@speaker` in a define of another kind are 
     for (const word of ["showing", "variant", "speaker"]) {
       expect(await hoverAt(text, word, 1)).toBe("");
     }
-    expect(await hoverAt("define style.tile {\n  (@showing(hud)) { opacity = 1 }\n}\n", "showing", 1)).not.toBe("");
+    expect(await hoverAt("define style.box {\n  (@showing(hud)) { opacity = 1 }\n}\n", "showing", 1)).not.toBe("");
   });
 });
 
@@ -479,26 +481,26 @@ describe("the editor reads `= { … }` tables and bracket keys as the compiler d
   });
 
   it("a style `image` inside `= { … }` has the hover it has inside `{ … }`", async () => {
-    const block = await hoverAt('define style.tile {\n  (@hovered) {\n    image = "ui_box"\n  }\n}\n', "image", 2);
+    const block = await hoverAt('define style.box {\n  (@hovered) {\n    image = "ui_box"\n  }\n}\n', "image", 2);
     expect(block).not.toBe("");
-    expect(await hoverAt('define style.tile {\n  (@hovered) = {\n    image = "ui_box"\n  }\n}\n', "image", 2)).toBe(block);
+    expect(await hoverAt('define style.box {\n  (@hovered) = {\n    image = "ui_box"\n  }\n}\n', "image", 2)).toBe(block);
   });
 });
 
 describe("completion and hover at the edges of a define body (I-3303)", () => {
   it("a selector typed inside `( … )` is not offered property names", () => {
-    expect(labels('define style.tile {\n  (> t|) {\n    text_color = "#fff"\n  }\n}\n')).not.toContain("text_color");
+    expect(labels('define style.box {\n  (> t|) {\n    text_color = "#fff"\n  }\n}\n')).not.toContain("text_color");
   });
 
   it("a cursor outside a closed quoted value is not completing that value", () => {
-    expect(labels('define style.tile {\n  text_align = "center"|\n}\n')).not.toContain("left");
-    expect(labels('define style.tile {\n  text_align = |"center"\n}\n')).not.toContain("left");
+    expect(labels('define style.box {\n  text_align = "center"|\n}\n')).not.toContain("left");
+    expect(labels('define style.box {\n  text_align = |"center"\n}\n')).not.toContain("left");
   });
 
   it("a cursor right after the body's `{` completes as on a line of its own", () => {
     expect(labels("define morph.blink {|}\n")).toEqual(expect.arrayContaining(labels("define morph.blink {\n  |\n}\n")));
     expect(labels("define morph.blink {|}\n")).toContain("method");
-    expect(labels("define style.tile {|}\n")).toContain("text_align");
+    expect(labels("define style.box {|}\n")).toContain("text_align");
   });
 
   it("a field right after the body's `{` has its hover", async () => {
@@ -516,27 +518,27 @@ describe("completion and hover at the edges of a define body (I-3303)", () => {
   }
 
   it("a style `image` under a bracket key has its hover", async () => {
-    expect(await hoverAt('define style.tile {\n  ["image"] = "ui_box"\n}\n', "image", 2)).toBe(
-      await hoverAt('define style.tile {\n  image = "ui_box"\n}\n', "image", 2),
+    expect(await hoverAt('define style.box {\n  ["image"] = "ui_box"\n}\n', "image", 2)).toBe(
+      await hoverAt('define style.box {\n  image = "ui_box"\n}\n', "image", 2),
     );
   });
 
   it("a custom property key has its hover under a bracket key, and a bare word in a value has none", async () => {
-    expect(await hoverAt('define style.tile {\n  ["__accent"] = "red"\n}\n', "__accent", 3)).toContain("`--accent`");
-    expect(await hoverAt('define style.tile {\n  __accent = "red"\n  text_color = __accent\n}\n', "= __accent", 5)).toBe("");
+    expect(await hoverAt('define style.box {\n  ["__accent"] = "red"\n}\n', "__accent", 3)).toContain("`--accent`");
+    expect(await hoverAt('define style.box {\n  __accent = "red"\n  text_color = __accent\n}\n', "= __accent", 5)).toBe("");
   });
 });
 
 describe("comments, bracket keys, quoted items and unclosed tables read as the compiler reads them (I-3303)", () => {
   for (const [shape, source, expected] of [
-    ["a comment line before the field", "define style.tile {\n  -- header\n  te|\n}\n", "text_align"],
-    ["a trailing comment on the previous field", 'define style.tile {\n  opacity = "1" -- visible\n  te|\n}\n', "text_align"],
-    ["a comment line before a blank line", "define style.tile {\n  -- header\n  |\n}\n", "text_align"],
+    ["a comment line before the field", "define style.box {\n  -- header\n  te|\n}\n", "text_align"],
+    ["a trailing comment on the previous field", 'define style.box {\n  opacity = "1" -- visible\n  te|\n}\n', "text_align"],
+    ["a comment line before a blank line", "define style.box {\n  -- header\n  |\n}\n", "text_align"],
     ["a comment before a morph field", "define morph.blink {\n  -- comment\n  |\n}\n", "method"],
     ["a comment before a keyframe position", "define animation.fade {\n  keyframes {\n    -- start\n    |\n  }\n}\n", "from"],
-    ["a comment before a state key", "define style.tile {\n  -- states\n  (@|\n}\n", "@show"],
-    ["a comment before a custom property", "define style.tile {\n  -- tokens\n  __|\n}\n", "__accent"],
-    ["an unread line before the field", "define style.tile {\n  store x = 1\n  te|\n}\n", "text_align"],
+    ["a comment before a state key", "define style.box {\n  -- states\n  (@|\n}\n", "@show"],
+    ["a comment before a custom property", "define style.box {\n  -- tokens\n  __|\n}\n", "__accent"],
+    ["an unread line before the field", "define style.box {\n  store x = 1\n  te|\n}\n", "text_align"],
     ["a bracket-keyed morph value", 'define morph.blink {\n  ["method"] = |\n}\n', "match"],
     ["a bracket-keyed timing field", 'define morph.blink {\n  timing = { ["trigger"] = | }\n}\n', "change"],
   ] as const) {
@@ -600,20 +602,20 @@ describe("comments, bracket keys, quoted items and unclosed tables read as the c
   });
 
   it("outside the braces and without `(`, nothing is offered as a selector or a property", () => {
-    expect(labels("define style.tile\n|\n{\n}\n")).not.toContain("text_align");
-    expect(labels("define style.tile {\n  #|\n}\n").filter((label) => label.startsWith("#"))).toEqual([]);
-    expect(labels("define style.tile {\n  [|\n}\n").filter((label) => label.startsWith("["))).toEqual([]);
+    expect(labels("define style.box\n|\n{\n}\n")).not.toContain("text_align");
+    expect(labels("define style.box {\n  #|\n}\n").filter((label) => label.startsWith("#"))).toEqual([]);
+    expect(labels("define style.box {\n  [|\n}\n").filter((label) => label.startsWith("["))).toEqual([]);
   });
 
   it("a style `image` with no value yet has its hover, and the hover stays on the key's name", async () => {
-    expect(await hoverAt("define style.tile {\n  image =\n}\n", "image", 2)).not.toBe("");
-    expect(await hoverAt('define style.tile {\n  ["image"] = "ui_box"\n}\n', '["image"]', 0)).toBe("");
+    expect(await hoverAt("define style.box {\n  image =\n}\n", "image", 2)).not.toBe("");
+    expect(await hoverAt('define style.box {\n  ["image"] = "ui_box"\n}\n', '["image"]', 0)).toBe("");
   });
 });
 
 describe("formatting keeps a parenthesised key as written (I-3303)", () => {
   it("spaces inside a selector key's parentheses stay", () => {
-    const define = formatSource('define style.tile {\n  (@screen_size( sm )) { corner = "4px" }\n}\n');
+    const define = formatSource('define style.box {\n  (@screen_size( sm )) { corner = "4px" }\n}\n');
     expect(define).toContain("(@screen_size( sm ))");
   });
 });
@@ -635,17 +637,17 @@ const CUSTOM = ["__accent", "__gutter", "__theme_color_sky40"];
 
 describe("custom property names complete and hover inside `define style.NAME { … }` (I-3303)", () => {
   it("at the start of a key", () => {
-    const found = labels("define style.panel {\n  __|\n}\n");
+    const found = labels("define style.span {\n  __|\n}\n");
     expect(found).toEqual(expect.arrayContaining(CUSTOM));
     expect(found.every((label) => label.startsWith("__"))).toBe(true);
   });
 
   it("after a comma between fields", () => {
-    expect(labels('define style.panel {\n  opacity = "1", __|\n}\n')).toEqual(expect.arrayContaining(CUSTOM));
+    expect(labels('define style.span {\n  opacity = "1", __|\n}\n')).toEqual(expect.arrayContaining(CUSTOM));
   });
 
   it("inside `var(` in a quoted value", () => {
-    const found = labels('define style.panel {\n  background_color = "var(__|)"\n}\n');
+    const found = labels('define style.span {\n  background_color = "var(__|)"\n}\n');
     expect(found).toEqual(expect.arrayContaining(CUSTOM));
     expect(found.every((label) => label.startsWith("__"))).toBe(true);
   });
@@ -656,7 +658,7 @@ describe("custom property names complete and hover inside `define style.NAME { �
 
   it("hover on a described value in double or single quotes gives its description", async () => {
     for (const quote of ['"', "'"]) {
-      const text = `define style.panel {\n  transition_property = ${quote}layout${quote}\n}\n`;
+      const text = `define style.span {\n  transition_property = ${quote}layout${quote}\n}\n`;
       expect(await hoverAt(text, "layout", 2)).toContain("animates any change");
     }
   });

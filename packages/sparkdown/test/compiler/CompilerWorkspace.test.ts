@@ -24,7 +24,7 @@ const MAIN_TEXT = [
   "title: Workspace Unit Test",
   "---",
   "",
-  "define style.hud {",
+  "define style.box {",
   '  color = "#ffffff"',
   "}",
   "",
@@ -203,8 +203,8 @@ describe("ProgramMaterializer and unidirectional SparkdownCompiler pipeline (#37
       variableLiterals: assembly.variableLiterals,
       styleVariables: assembly.styleVariables,
     });
-    expect(program.context?.["style"]?.["hud"]).toBeDefined();
-    expect(program.styles?.["hud"]).toBeDefined();
+    expect(program.context?.["style"]?.["box"]).toBeDefined();
+    expect(program.styles?.["box"]).toBeDefined();
     expect(program.sceneLocations?.["opening"]).toBeDefined();
     expect(program.sceneAssets?.["opening"]).toBeDefined();
     expect(program.playRefusal).toBeDefined();

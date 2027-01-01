@@ -48,9 +48,11 @@ describe("the guide's `image` in `@initial`, `@show` and `@hide` (#3065)", () =>
   }
 }
 
-define style.frame {
-  (@initial) {
-    (> box) { image = "ui_box:shape.folded" }
+define style.menu {
+  (>> frame) {
+    (@initial) {
+      (> box) { image = "ui_box:shape.folded" }
+    }
   }
 }
 
@@ -62,7 +64,7 @@ define style.box {
     expect(program.diagnostics?.[URI] ?? []).toEqual([]);
     expect(program.styleImages).toEqual({
       box: { presence: ["show"], always: true },
-      "frame > box": { presence: ["initial"] },
+      "menu frame > box": { presence: ["initial"] },
     });
   });
 

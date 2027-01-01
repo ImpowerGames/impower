@@ -22,7 +22,7 @@ define gadget.mine {
     return
   }
 }
-define style.mine {
+define style.span {
   hover {
     a.b =
     width = 2

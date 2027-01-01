@@ -25,16 +25,17 @@ layout phone {
   }
 }
 
-define style.thread {
-  gap = "6px"
-}
-
-define style.bubble {
-  transition_property = "opacity, translate, layout"
-  transition_duration = "0.38s"
-  transition_timing_function = "linear"
-  (@initial) { opacity = 0 }
-  (@hide) { opacity = 0, transition_duration = "0.22s" }
+define style.phone {
+  (>> thread) {
+    gap = "6px"
+  }
+  (>> bubble) {
+    transition_property = "opacity, translate, layout"
+    transition_duration = "0.38s"
+    transition_timing_function = "linear"
+    (@initial) { opacity = 0 }
+    (@hide) { opacity = 0, transition_duration = "0.22s" }
+  }
 }
 
 scene start

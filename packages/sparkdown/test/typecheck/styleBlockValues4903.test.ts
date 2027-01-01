@@ -17,7 +17,7 @@ const placesIn = async (text: string, files: Record<string, string> = {}) =>
 
 const refused = (...values: string[]) => values.map((value) => `error property-type: ${value}`);
 
-const style = (...body: string[]) => lines("define style.mine {", ...body.map((line) => `  ${line}`), "}") + SCENE;
+const style = (...body: string[]) => lines("define style.box {", ...body.map((line) => `  ${line}`), "}") + SCENE;
 
 const block = (...body: string[]) => style("(& >> *) {", ...body.map((line) => `  ${line}`), "}");
 
@@ -150,10 +150,10 @@ test("an edit in a block renews its reports", async () => {
   expect((await session.step()).found).toHaveLength(1);
   session.edit(MAIN, 'z = "y"', "z = 1");
   expect((await session.step()).found).toEqual([]);
-  session.edit(MAIN, "style.mine", "theme.mine");
+  session.edit(MAIN, "style.box", "theme.mine");
   expect((await session.step()).found).toEqual([]);
   session.edit(MAIN, "z = 1", 'z = "y"');
   expect((await session.step()).found).toEqual([]);
-  session.edit(MAIN, "theme.mine", "style.mine");
+  session.edit(MAIN, "theme.mine", "style.box");
   expect((await session.step()).found).toHaveLength(1);
 });

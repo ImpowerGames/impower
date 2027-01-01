@@ -61,7 +61,7 @@ describe("number contexts", () => {
   });
 
   test.each([
-    ["style field with a unit", "define style.my_style {\n  padding = \"8px\"\n}\n"],
+    ["style field with a unit", "define style.box {\n  padding = \"8px\"\n}\n"],
     ["theme field with a unit", "define theme.my_theme {\n  gap = \"1rem\"\n}\n"],
     ["narrative text", "He ran 5k today, version 1.0.2, from 1..2.\n"],
     ["inline text command control", "Hello <1.5x:there> friend.\n"],

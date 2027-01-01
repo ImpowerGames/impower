@@ -25,7 +25,7 @@ beforeAll(() => {
 }, 60_000);
 
 const keyed = (selector: string) => `${LAYOUTS}
-define style.frame {
+define style.box {
   (${selector}) {
     opacity = 1
   }

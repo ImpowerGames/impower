@@ -19,13 +19,15 @@ const INITIAL = `(@initial) { opacity = 0 }`;
 
 const PAINT = `background = "rgb(0, 128, 0)"`;
 
-const styled = (name: string, look: string) => `define style.${name} {
+const styled = (name: string, look: string, owner = "override style.main") => `${owner} {
+  (>> ${name}) {
   position = "absolute"
   top = "20px"
   left = "20px"
   width = "120px"
   height = "160px"
   ${look}
+  }
 }
 `;
 
@@ -132,7 +134,7 @@ describe("in Chromium, a plain hide of an element that no line has shown (I-5025
     ["an element inside another one", `hall { guest { text "G" } }`, styled("guest", `${PAINT}\n  ${FADE}`), ".guest"],
     ["an element whose words are in an element inside it", `guest { badge { text "G" } }`, styled("guest", FADE), ".badge"],
     ["a painted element whose picture place is empty", "guest { portrait { image } }", styled("guest", `${PAINT}\n  ${FADE}`), ".guest"],
-    ["an element that the style of the element around it paints", "hall { guest { } }", `define style.hall {\n  guest {\n  position = "absolute"\n  width = "120px"\n  height = "160px"\n  ${PAINT}\n  ${FADE}\n  }\n}\n`, ".guest"],
+    ["an element that the style of the element around it paints", "hall { guest { } }", `override style.main {\n  (>> hall) {\n  guest {\n  position = "absolute"\n  width = "120px"\n  height = "160px"\n  ${PAINT}\n  ${FADE}\n  }\n  }\n}\n`, ".guest"],
   ])("plays the `@hide` of the style of %s", async (_, inside, styles, selector) => {
     await inPage(story(inside, styles, ONE_TWO), async (page) => {
       expectFades(await film(page, selector));
@@ -212,7 +214,7 @@ ${story(`guest { text "G" }`, styled("guest", `${PAINT}\n  ${FADE}`), ["[[animat
   guest { text "G" }
 }
 
-${story("", styled("guest", `${PAINT}\n  ${FADE}`), ["<speed=0>One.", "[[open menu]] [[hide guest]]", "<speed=0>Two."])}`;
+${story("", styled("guest", `${PAINT}\n  ${FADE}`, "define style.menu"), ["<speed=0>One.", "[[open menu]] [[hide guest]]", "<speed=0>Two."])}`;
     await inPage(source, async (page) => {
       const { frames, told } = await film(page, ".guest");
       expect(frames.filter(({ shown }) => shown > 0), told).toEqual([]);

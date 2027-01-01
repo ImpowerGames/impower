@@ -6,7 +6,6 @@ import { join, resolve } from "node:path";
 import { pathToFileURL } from "node:url";
 import { chromium, type Browser, type Page } from "playwright";
 import { afterAll, beforeAll, describe, expect, test } from "vitest";
-import { defineHeader } from "@impower/sparkdown/test/amendedHeaders";
 import type { Shot, Shown } from "./harness/returningPage";
 import { VM_IN_PAGE } from "./harness/vmInPage";
 
@@ -29,15 +28,25 @@ const FADE = `opacity = 1
   (@initial) { opacity = 0 }
   (@hide) { opacity = 0, transition_duration = "${LEAVE_MS}ms" }`;
 
-const card = (name: string, look = FADE, extra = "") => `${defineHeader(`style.${name}`)} {
-  position = "absolute"
+const CARD = `position = "absolute"
   top = "20px"
   left = "20px"
   width = "120px"
   height = "160px"
-  background = "rgb(0, 128, 0)"
+  background = "rgb(0, 128, 0)"`;
+
+const card = (name: string, look = FADE, extra = "", layout = "main") => `override style.${layout} {
+  (>> ${name}) {
+    ${CARD}
+    ${look}
+    ${extra}
+  }
+}
+`;
+
+const menuCard = (look = FADE) => `define style.menu {
+  ${CARD}
   ${look}
-  ${extra}
 }
 `;
 
@@ -68,7 +77,7 @@ override style.cast {
   inset = "0"
 }
 
-${card("actor", look, 'margin = "0"\n  z_index = "auto"')}
+${card("actor", look, 'margin = "0"\n  z_index = "auto"', "stage")}
 ${extra}
 ${scene(
   lines ||
@@ -93,11 +102,13 @@ replace layout main {
   content #kind=action #clear { text }
 }
 
-define style.hall {
-  position = "relative"
-  display = "block"
-  width = "300px"
-  height = "300px"
+override style.main {
+  (>> hall) {
+    position = "relative"
+    display = "block"
+    width = "300px"
+    height = "300px"
+  }
 }
 `;
 
@@ -275,14 +286,14 @@ mia: [[show portrait mia@angry]] Through the window.`;
   }, 60_000);
 
   test("a layout closed and opened by two clicks", async () => {
-    await inPage(`${MENU}\n${card("menu")}\n${scene("<speed=0>One.\n[[close menu]]\n<speed=0>Two.\n[[open menu]]\n<speed=0>Three.")}`, async (page) => {
+    await inPage(`${MENU}\n${menuCard()}\n${scene("<speed=0>One.\n[[close menu]]\n<speed=0>Two.\n[[open menu]]\n<speed=0>Three.")}`, async (page) => {
       const { shots, told } = await quickly(page, ".menu");
       turnsRound(shots, "Menu", told);
     });
   }, 60_000);
 
   test("a layout closed and opened by two lines that follow each other", async () => {
-    await inPage(`${MENU}\n${card("menu")}\n${scene("<speed=0>One.\n[[close menu]]\n[[open menu]]\n<speed=0>Two.")}`, async (page) => {
+    await inPage(`${MENU}\n${menuCard()}\n${scene("<speed=0>One.\n[[close menu]]\n[[open menu]]\n<speed=0>Two.")}`, async (page) => {
       const { shots, told } = await quickly(page, ".menu", { clicks: 1 });
       turnsRound(shots, "Menu", told);
       expect(Math.min(...of(shots, "Menu").map(([seen]) => seen!.shown)), told).toBeGreaterThan(0.7);
@@ -342,23 +353,24 @@ replace layout main {
   content.told #kind=action #clear { text }
 }
 
-define style.hall {
-  display = "block"
-  width = "400px"
-  padding = "40px 0 0 100px"
-}
-
-define style.guest {
-  position = "relative"
-  opacity = 1
-  left = "0px"
-  margin_left = "24px"
-  width = "120px"
-  height = "60px"
-  background = "rgb(0, 128, 0)"
-  transition = "all ${ARRIVE_MS}ms linear"
-  (@initial) { opacity = 0, left = "-20px", margin_left = "0px", width = "40px" }
-  (@hide) { opacity = 0, transition_duration = "${LEAVE_MS}ms"${leaves} }
+override style.main {
+  (>> hall) {
+    display = "block"
+    width = "400px"
+    padding = "40px 0 0 100px"
+  }
+  (>> guest) {
+    position = "relative"
+    opacity = 1
+    left = "0px"
+    margin_left = "24px"
+    width = "120px"
+    height = "60px"
+    background = "rgb(0, 128, 0)"
+    transition = "all ${ARRIVE_MS}ms linear"
+    (@initial) { opacity = 0, left = "-20px", margin_left = "0px", width = "40px" }
+    (@hide) { opacity = 0, transition_duration = "${LEAVE_MS}ms"${leaves} }
+  }
 }
 
 ${scene(lines)}`;
@@ -450,7 +462,7 @@ ${back}
     ["`[[hide]]` with `over`, on a busy page", "over 0.6s", 40],
   ])("an element that a line shows again as soon as its %s is seen and its words are painted turns round from the look on screen (#4950)", async (_, clause, busy) => {
     const source = `${PEOPLE}
-layout main {
+replace layout main {
   guest { image }
   content.told #kind=action #clear { text }
 }
@@ -648,10 +660,12 @@ replace layout main {
 }
 
 ${card("guest")}
-define style.dot {
-  opacity = 1
-  transition = "opacity ${ARRIVE_MS}ms linear"
-  (@hide) { opacity = 0, transition_duration = "${slow}ms" }
+override style.main {
+  (>> dot) {
+    opacity = 1
+    transition = "opacity ${ARRIVE_MS}ms linear"
+    (@hide) { opacity = 0, transition_duration = "${slow}ms" }
+  }
 }
 
 ${scene(lines)}`;
@@ -734,10 +748,12 @@ replace layout main {
   content #kind=action #clear { text }
 }
 
-define style.hall {
-  display = "block"
-  width = "400px"
-  padding = "40px 0 0 100px"
+override style.main {
+  (>> hall) {
+    display = "block"
+    width = "400px"
+    padding = "40px 0 0 100px"
+  }
 }
 
 override style.badge {
@@ -785,11 +801,13 @@ ${scene(lines)}`;
         ribbon { text "ribbon" }
       end
       hat { text "second" }`;
-    const fades = (name: string, start: number) => `define style.${name} {
-  opacity = 1
-  transition = "opacity ${ARRIVE_MS}ms linear"
-  (@initial) { opacity = ${start} }
-  (@hide) { opacity = 0, transition_duration = "${LEAVE_MS}ms" }
+    const fades = (name: string, start: number) => `override style.stage {
+  (>> ${name}) {
+    opacity = 1
+    transition = "opacity ${ARRIVE_MS}ms linear"
+    (@initial) { opacity = ${start} }
+    (@hide) { opacity = 0, transition_duration = "${LEAVE_MS}ms" }
+  }
 }
 `;
     const source = stage({
@@ -822,7 +840,7 @@ mia: [[show portrait mia@happy]] <speed=0>Three.`,
 
   test("one that comes back with an animation plays it from its start, and the old one goes in that frame", async () => {
     const lines = "<speed=0>One.\n[[close menu]]\n<speed=0>Two.\n[[open menu using fade over 0.4s]]\n<speed=0>Three.";
-    await inPage(`${MENU}\n${card("menu")}\n${scene(lines)}`, async (page) => {
+    await inPage(`${MENU}\n${menuCard()}\n${scene(lines)}`, async (page) => {
       const { shots, told } = await quickly(page, ".menu");
       const own = of(shots, "Menu");
       expect(own.every((seen) => seen.length === 1), told).toBe(true);
@@ -834,7 +852,7 @@ mia: [[show portrait mia@happy]] <speed=0>Three.`,
 
   test("one that comes back with no motion is there at once, whole", async () => {
     const still = `opacity = 1\n  (@hide) { opacity = 0, transition = "opacity ${LEAVE_MS}ms linear" }`;
-    await inPage(`${MENU}\n${card("menu", still)}\n${scene("<speed=0>One.\n[[close menu]]\n<speed=0>Two.\n[[open menu]]\n<speed=0>Three.")}`, async (page) => {
+    await inPage(`${MENU}\n${menuCard(still)}\n${scene("<speed=0>One.\n[[close menu]]\n<speed=0>Two.\n[[open menu]]\n<speed=0>Three.")}`, async (page) => {
       const { shots, told } = await quickly(page, ".menu");
       const own = of(shots, "Menu");
       expect(own.every((seen) => seen.length === 1), told).toBe(true);

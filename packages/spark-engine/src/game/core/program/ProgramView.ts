@@ -5,6 +5,7 @@ import {
   declaredStylesOf,
   mergedStyles,
   shownStyleOrigins,
+  shownStyles,
   type DeclaredStyles,
 } from "@impower/sparkdown/src/compiler/context";
 import type {
@@ -257,7 +258,7 @@ export class ProgramView {
 
   protected styles(): Record<string, unknown> | undefined {
     const { styles: compiled, styleOrigins: origins } = this._program;
-    const declared = this._declaredStyles;
+    const declared = this.shownDeclaredStyles();
     if (!declared) {
       this._overlaidStyles = undefined;
       return compiled;
@@ -271,8 +272,13 @@ export class ProgramView {
     return styles;
   }
 
+  protected shownDeclaredStyles(): DeclaredStyles | undefined {
+    const shown = this._declaredStyles && shownStyles(this._declaredStyles, this._program);
+    return shown && Object.keys(shown).length > 0 ? shown : undefined;
+  }
+
   styleOrigins(): StyleOrigins {
-    return shownStyleOrigins(compiledStylesOf(this._program), this._declaredStyles);
+    return shownStyleOrigins(compiledStylesOf(this._program), this.shownDeclaredStyles());
   }
 
   protected assignRuntimeDefines(

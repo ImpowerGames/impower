@@ -37,8 +37,10 @@ replace layout dialogue {
   content #clear { text }
 }
 
-define style.continuemark {
-  image = "ui_arrow"
+override style.textbox {
+  (>> continuemark) {
+    image = "ui_arrow"
+  }
 }
 
 scene start
