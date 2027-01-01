@@ -161,10 +161,11 @@ describe("the checkpoints of a replayed route (I-4977)", () => {
     expect(changed, "checkpoints that changed after they were taken").toEqual([]);
   });
 
-  test("hold lines that the test harness froze, so an edit made to one afterwards throws", () => {
+  test("hold lines and lists that the test harness froze, so an edit made to one afterwards throws", () => {
     const { game, store, states } = replay(40);
     const state = game.module.ui.state as UIState;
-    for (const held of [...entriesOf(state), ...savedValuesOf(state), ...state.page!.entries]) {
+    const lists = [state.page!.entries, ...Object.values(state.streams!).map(({ entries }) => entries)];
+    for (const held of [...lists, ...lists.flat(), ...savedValuesOf(state)]) {
       expect(Object.isFrozen(held)).toBe(true);
     }
     expect(savedValuesOf(states.at(-1)!).length).toBeGreaterThan(30);

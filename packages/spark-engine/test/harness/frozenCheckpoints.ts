@@ -13,7 +13,7 @@ export const freezingHeldItems = (game: Game): Game => {
   const buildCheckpoint = saves.buildCheckpoint.bind(saves);
   saves.buildCheckpoint = () => {
     const body = buildCheckpoint();
-    body.parts.flatMap(({ items }) => Object.values(items)).forEach(deepFreeze);
+    body.parts.forEach(({ items }) => deepFreeze(items));
     return body;
   };
   return game;
