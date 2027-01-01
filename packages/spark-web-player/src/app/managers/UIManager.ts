@@ -5,7 +5,7 @@ import AnimationHold from "../../../../spark-dom/src/classes/AnimationHold";
 import AnimationPlayer, { getEffectTiming } from "../../../../spark-dom/src/classes/AnimationPlayer";
 import LayoutMotion, { layoutRuleClasses, namesLayoutTransition, type LayoutBox, type LayoutChanges, type LayoutStart } from "../../../../spark-dom/src/classes/LayoutMotion";
 import PresencePlayer from "../../../../spark-dom/src/classes/PresencePlayer";
-import { PAGE_TICK_PROPERTY, registerPageTick } from "../../../../spark-dom/src/utils/tickWithPage";
+import { registerPageTick } from "../../../../spark-dom/src/utils/tickWithPage";
 import { appendImageObjects, createImageElement } from "../../../../spark-dom/src/utils/createImageElement";
 import { endTravelsWithin, haltPicture, movePictureState, placePicture, scheduleTravel, travelPicture } from "../../../../spark-dom/src/utils/placePicture";
 import { createVideoElement } from "../../../../spark-dom/src/utils/createVideoElement";
@@ -137,6 +137,7 @@ import { carriesStyleBends, keepsLayoutMotion, StyleBends } from "./StyleBends";
 import { WordsPainted } from "./WordsPainted";
 import { WordStarts } from "./WordStarts";
 import { getEventData } from "../utils/getEventData";
+import { NOT_STYLES, writeInlineStyle } from "../utils/inlineStyles";
 import { typesLetters, type WriteParams } from "../utils/typesLetters";
 import type { IMessage } from "@impower/jsonrpc/src/common/types/IMessage";
 
@@ -317,8 +318,6 @@ const registerStyleImageProperty = (view: (Window & typeof globalThis) | null | 
     }
   }
 };
-
-const NOT_STYLES = ["offset", "computedOffset", "easing", "composite", PAGE_TICK_PROPERTY];
 
 function singleFileSlicePicture(
   content: NonNullable<WriteImageInstruction["content"]>,
@@ -795,7 +794,7 @@ export default class UIManager extends Manager {
   protected _presence: PresencePlayer = new PresencePlayer(this._hold, (element) => this.elementAppeared(element), this._styleBends, () => this._swaps.changing(), (element) => this._presenceRequests.turnsFrom(element));
 
   protected _swaps = new PictureSwaps({
-    pictures: (layer) => this.pictureTargets(layer).flatMap(({ els }) => els.flatMap((contentEl) => Array.from(contentEl.children))),
+    pictures: (layer) => this.pictureTargets(layer).flatMap(({ els }) => els.flatMap((contentEl) => this.picturesIn(contentEl))),
     bending: () => this.morphs?.bending() ?? [],
     drawing: () => this._hold.drawing(),
     gated: () => this._hold.gated,
@@ -5679,11 +5678,7 @@ export default class UIManager extends Manager {
       if (value == null || NOT_STYLES.includes(prop)) {
         continue;
       }
-      if (prop.startsWith("--")) {
-        element.style.setProperty(prop, String(value));
-      } else {
-        (element.style as unknown as Record<string, string>)[prop] = String(value);
-      }
+      writeInlineStyle(element, prop, String(value));
     }
     reveal.cancel();
     delete (element as any).__sdReveal;
@@ -6465,8 +6460,7 @@ export default class UIManager extends Manager {
     }
     const shown = targetEls.flatMap((targetEl) =>
       [...this.getContentElements(targetEl, "image"), ...this.getContentElements(targetEl, "mask")].flatMap(
-        (contentEl) =>
-          (Array.from(contentEl.children) as HTMLElement[]).map((element) => ({ element, target: targetEl })),
+        (contentEl) => this.picturesIn(contentEl).map((element) => ({ element, target: targetEl })),
       ),
     );
     removed.catch((error) => {

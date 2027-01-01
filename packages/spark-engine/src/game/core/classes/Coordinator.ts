@@ -311,6 +311,12 @@ export class Coordinator<G extends Game> {
     }
   }
 
+  leavesToControl(msg: RequestMessage | NotificationMessage): boolean {
+    return (
+      this._instructions.cutscene !== undefined && EventMessage.type.isNotification(msg) && this._game.module.ui.answersEvent(msg.params)
+    );
+  }
+
   onMessage(msg: RequestMessage | NotificationMessage) {
     if (this._plays) {
       if (EventMessage.type.isNotification(msg) && finishesPlay(msg.params)) {

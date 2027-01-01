@@ -612,6 +612,62 @@ layout total {
     }
   });
 
+  test.each([
+    ["in play", false],
+    ["in a beat played in the stopped preview", true],
+  ])("a press its own `@pointerdown` takes does not end it, even when the control goes: %s", async (_, plays) => {
+    const { h, answers } = await playing("start", {
+      layout: `store held = 0
+replace layout cutscene {
+  image
+  if held < 2 then
+    button "Hold" @pointerdown={held += 1}
+  end
+  hint { text "Held {held}" }
+}
+`,
+    });
+    const { tick, coordinator } = await runBeat(h);
+    Object.assign(h.game, { _coordinator: coordinator });
+    Object.assign(coordinator, { _plays: plays });
+    for (const held of [1, 2]) {
+      pointerDown(cutsceneOf(h.overlay)!.querySelector(".button")!);
+      await tick();
+      expect(cutsceneOf(h.overlay)?.querySelector(".hint")?.textContent).toContain(`Held ${held}`);
+    }
+    expect(answers).toHaveLength(0);
+    pointerDown(cutsceneOf(h.overlay)!.querySelector(".hint")!);
+    await tick();
+    expect(answers).toHaveLength(1);
+  });
+
+  test("puts back a custom property its enter transition changed", async () => {
+    const { h } = await playing("start");
+    await h.game.module.ui.applyLayoutInstructions([{ control: "open", name: "cutscene" }], true);
+    await flushMicrotasks(20);
+    const cutscene = cutsceneOf(h.overlay)!;
+    cutscene.style.setProperty("--glow", "0");
+    const held = holdAnimations();
+    try {
+      void h.ui.cutscenes.play({
+        element: (cutscene as any).__sdId,
+        src: INTRO,
+        loop: false,
+        muted: false,
+        mixer: "movie",
+        mixerGain: 1,
+        enter: { $type: "animation", $name: "glow", keyframes: [{ "--glow": "1" }], timing: { duration: 1 } } as never,
+      });
+      await flushMicrotasks(5);
+      cutscene.style.setProperty("--glow", "1");
+      held.animations[0]!.finish();
+      await flushMicrotasks(10);
+      expect(cutscene.style.getPropertyValue("--glow")).toBe("0");
+    } finally {
+      held.restore();
+    }
+  });
+
   test("with no `image` plays the sound out of sight, and the story goes on after it", async () => {
     const { h, media, answers, advanced } = await playing("start", { layout: 'replace layout cutscene {\n  text "Listen"\n}\n' });
     const { tick } = await runBeat(h);

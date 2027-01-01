@@ -3,6 +3,7 @@ import { isAdvanceKey } from "../../../../spark-engine/src/game/core/utils/isAdv
 import { CUTSCENE_SHOWN, type PlayCutsceneParams } from "../../../../spark-engine/src/game/modules/ui/classes/messages/PlayCutsceneMessage";
 import type { Animation } from "../../../../spark-engine/src/game/modules/ui/types/Animation";
 import { HANDLER_ATTRIBUTE } from "@impower/sparkdown/src/compiler/syntax";
+import { NOT_STYLES, readInlineStyle, writeInlineStyle } from "../utils/inlineStyles";
 import { isEditableTarget } from "../utils/isEditableTarget";
 
 type OverlayWithCutscene = HTMLElement & { __sdCutscene?: Cutscene };
@@ -23,8 +24,6 @@ export interface CutsceneHost {
   animate(element: HTMLElement, animation: Animation): { playing: globalThis.Animation[]; finished: Promise<unknown> };
 }
 
-const NOT_PROPERTIES: ReadonlySet<string> = new Set(["offset", "computedOffset", "easing", "composite"]);
-
 const isPicture = (child: Element): boolean =>
   child.querySelector(".object") !== null || !["", "none"].includes((child as HTMLElement).style.backgroundImage);
 
@@ -37,7 +36,7 @@ const showsStill = (shown: Cutscene, root: HTMLElement, { src, loop, muted }: Mo
 
 const animatedProperties = (animation: globalThis.Animation): string[] =>
   ((animation.effect as KeyframeEffect | null)?.getKeyframes?.() ?? []).flatMap((keyframe) =>
-    Object.keys(keyframe).filter((name) => !NOT_PROPERTIES.has(name)),
+    Object.keys(keyframe).filter((name) => !NOT_STYLES.includes(name)),
   );
 
 class RootMotion {
@@ -78,16 +77,13 @@ class RootMotion {
 
   restore(): void {
     this.stop();
-    const style = this._root.style as unknown as Record<string, string>;
-    this._written.forEach((value, name) => {
-      style[name] = value;
-    });
+    this._written.forEach((value, name) => writeInlineStyle(this._root, name, value));
     this._written.clear();
   }
 
   protected keep(name: string): void {
     if (!this._written.has(name)) {
-      this._written.set(name, (this._root.style as unknown as Record<string, string>)[name] ?? "");
+      this._written.set(name, readInlineStyle(this._root, name));
     }
   }
 }
@@ -146,11 +142,12 @@ class Cutscene {
     this.video.removeEventListener("ended", this.onEnded);
   }
 
-  protected handles(target: Element | null): boolean {
-    return [target, target?.closest?.("label")?.control].some((pressed) => {
-      const handler = pressed?.closest?.(`[${HANDLER_ATTRIBUTE}]`);
-      return handler != null && this.root.contains(handler);
-    });
+  protected handles(press: PointerEvent): boolean {
+    const path = press.composedPath();
+    const pressed = path.slice(0, path.indexOf(this.root) + 1) as Element[];
+    const labelled = pressed.find((element): element is HTMLLabelElement => element.localName === "label")?.control;
+    const control = labelled?.closest(`[${HANDLER_ATTRIBUTE}]`);
+    return pressed.some((element) => element.hasAttribute(HANDLER_ATTRIBUTE)) || (control != null && this.root.contains(control));
   }
 
   protected onPointerDown = (e: PointerEvent): void => {
@@ -158,7 +155,7 @@ class Cutscene {
       return;
     }
     e.stopPropagation();
-    if (!this.handles(e.target as Element | null)) {
+    if (!this.handles(e)) {
       e.preventDefault();
       this.end();
     }

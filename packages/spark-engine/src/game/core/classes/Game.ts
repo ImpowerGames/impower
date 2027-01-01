@@ -384,6 +384,7 @@ export class Game<T extends M = {}> extends GameSurface {
     | { transfer?: ArrayBuffer[] }
     | undefined
   > {
+    const taken = this._coordinator?.leavesToControl(msg);
     for (const name of this._moduleNames) {
       const module = this._modules[name];
       if (module) {
@@ -393,7 +394,9 @@ export class Game<T extends M = {}> extends GameSurface {
         module.onReceiveNotification(msg);
       }
     }
-    this._coordinator?.onMessage(msg);
+    if (!taken) {
+      this._coordinator?.onMessage(msg);
+    }
     return undefined;
   }
 
