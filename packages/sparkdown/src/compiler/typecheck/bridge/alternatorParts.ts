@@ -50,6 +50,8 @@ const ARM_ASSIGNMENTS = nodeNameSet([
 
 const ASSIGNMENTS = nodeNameSet(["LuauReassignment"]);
 
+const ARMS_CONTENT = nodeNameSet(["LuauAlternatorArms_content"]);
+
 export function contentNodes(node: SyntaxNode): SyntaxNode[] {
   const children: SyntaxNode[] = [];
   const content = node.getChild(`${node.name}_content`);
@@ -183,6 +185,31 @@ export function armParts(nodes: readonly SyntaxNode[], functionValues = false): 
     }
   }
   return parts;
+}
+
+function armUpTo(last: SyntaxNode): SyntaxNode[] {
+  const nodes: SyntaxNode[] = [];
+  for (let node: SyntaxNode | null = last; node && node.name !== "LuauAlternatorSeparator"; node = node.prevSibling) {
+    if (!isTrivia(node)) nodes.push(node);
+  }
+  return nodes.reverse();
+}
+
+function partsAround(node: SyntaxNode): ArmPartNodes[] {
+  const content = node.parent;
+  if (content && ARMS_CONTENT.has(content.name)) return armParts(armUpTo(node), true);
+  const statement = content?.parent;
+  if (!statement?.parent || !ARMS_CONTENT.has(statement.parent.name)) return [];
+  if (ASSIGNMENTS.has(statement.name)) return armParts([statement], true);
+  return isExplicitRuleName(statement.name, "LuauUntilCondition") ? armParts(armUpTo(statement).slice(-2), true) : [];
+}
+
+export function startsNextArmPart(token: SyntaxNode): boolean {
+  let node = token;
+  while (node.parent?.from === token.from) node = node.parent;
+  return partsAround(node)
+    .slice(1)
+    .some(({ nodes }) => nodes[0]!.from === token.from);
 }
 
 export interface ArmNodes {
