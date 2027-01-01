@@ -121,8 +121,8 @@ describe("one click that finishes a gathered stream run shows its remaining line
     expect(batchWriting(h.messages, "tick5")?.params.time).toBe(sound.params.time);
   });
 
-  test("holds only the last line while its picture loads, then shows both", async () => {
-    const { h, delivery, finishRun } = await startPhone({ last: "[[show backdrop painting]]" }, true);
+  test("holds only the last line while its picture loads, then shows both and lets the picture fade in", async () => {
+    const { h, delivery, finishRun } = await startPhone({ last: "[[show backdrop painting using fade over 2s]]" }, true);
     await finishRun();
     for (const line of numbered(4)) {
       expect(batchWriting(delivery, line), line).toBeDefined();
@@ -136,6 +136,10 @@ describe("one click that finishes a gathered stream run shows its remaining line
     }
     expect(batchWriting(h.messages, "tick5")).toBeDefined();
     expect(h.game.module.ui.image.shown("backdrop")?.assets).toEqual(["painting"]);
+    const picture = wire(h.messages).find(
+      (message: any) => message?.method === "ui/write-image" && JSON.stringify(message.params.instructions).includes("painting"),
+    );
+    expect(picture?.params.instant).toBeFalsy();
   });
 
   test("looks for the rooms of the lines still to come once, not once for each line it shows", async () => {

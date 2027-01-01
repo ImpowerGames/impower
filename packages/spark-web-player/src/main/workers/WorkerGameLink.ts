@@ -4,6 +4,7 @@ import type { Message } from "@impower/jsonrpc/src/common/types/Message";
 import { isNotification } from "@impower/jsonrpc/src/common/utils/isNotification";
 import { isRequest } from "@impower/jsonrpc/src/common/utils/isRequest";
 import { PageFramedMessage } from "@impower/spark-engine/src/game/core/classes/messages/PageFramedMessage";
+import { SentTogetherMessage } from "./messages/SentTogetherMessage";
 
 type Listener = (message: any) => void;
 
@@ -29,6 +30,16 @@ export class WorkerGameLink {
 
   protected onMessage = (e: MessageEvent) => {
     const message = e.data;
+    if (SentTogetherMessage.type.isNotification(message)) {
+      for (const each of message.params.messages) {
+        this.deliver(each);
+      }
+      return;
+    }
+    this.deliver(message);
+  };
+
+  protected deliver(message: any): void {
     if (
       !message ||
       typeof message.epoch !== "number" ||
@@ -43,7 +54,7 @@ export class WorkerGameLink {
         listener(message);
       }
     }
-  };
+  }
 
   reconnect(connection: MessageConnection): void {
     this._connection.removeEventListener("message", this.onConnectionMessage);

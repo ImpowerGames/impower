@@ -89,6 +89,7 @@ import { SaveHereMessage } from "./messages/SaveHereMessage";
 import { putAtStartPoint } from "./putAtStartPoint";
 import { inPlayableScene } from "../utils/playableScene";
 import { spansHold } from "../utils/startRefusal";
+import { playSenders } from "./playSenders";
 import { planRouteForSelection, routeGameTo } from "./planRouteForSelection";
 import {
   RouteSearchLog,
@@ -830,17 +831,6 @@ export function installPlayerWorker(connection: MessageConnection, vmBackend?: P
   let runs = 0;
   let lastRun: RunMenu[] = [];
 
-  const sendFromPlay =
-    (running: Game, channel: BroadcastChannel) => (message: Message) => {
-      if (
-        gameState.running !== running ||
-        !(isRequest(message) || isNotification(message))
-      ) {
-        return;
-      }
-      channel.postMessage(message);
-    };
-
   const play = (params: PlayParams): PlayResult => {
     displays += 1;
     standing = undefined;
@@ -1134,8 +1124,9 @@ export function installPlayerWorker(connection: MessageConnection, vmBackend?: P
         running.channel?.close();
         const channel = new BroadcastChannel(message.params.channel);
         running.channel = channel;
+        const { send, together } = playSenders(channel, () => gameState.running === game);
         const connected = await Promise.race([
-          game.connect(sendFromPlay(game, channel), { holdForFirstBeat: true }).then(() => true),
+          game.connect(send, { holdForFirstBeat: true, together }).then(() => true),
           stopped.then(() => false),
         ]);
         if (connected) {
