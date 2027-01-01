@@ -9,6 +9,8 @@ import {
   AstType,
   AstTypeError,
 } from "../luau/Ast";
+import { report } from "../../diagnostics/defineDiagnostics.ts";
+import type { Reported } from "../../types/diagnosticTypes";
 import { ALTERNATOR_CANDIDATES } from "../../syntax/alternators";
 import { isBlankOrComment } from "../../syntax/codeComments";
 import { Location, Position } from "../luau/Location";
@@ -21,7 +23,6 @@ import {
   rawValue,
 } from "./luauLexUtils";
 import {
-  AT_NAME_RULE,
   ATTRIBUTES,
   AWAITS_VALUE,
   CLOSERS,
@@ -45,6 +46,7 @@ import {
 } from "./luauReadTypes";
 import type { LuauTokenizer } from "./LuauTokenizer";
 import { interpLexemes } from "./readLuauStrings";
+import diagnostics from "../../syntax/luauSyntax.diagnostics.ts";
 
 export class LuauParserState {
   pos = 0;
@@ -165,7 +167,7 @@ export class LuauParserState {
     if (token) {
       if (token.malformedName && !this.malformedNamesRead.has(token.from)) {
         this.malformedNamesRead.add(token.from);
-        this.report(token.malformedName.location, `'${token.malformedName.text}' is not a name: ${AT_NAME_RULE}`);
+        this.report(token.malformedName.location, report(diagnostics["invalid-at-in-name"], { name: token.malformedName.text }));
       }
       this.previous = token.location;
       this.pos++;
@@ -277,7 +279,7 @@ export class LuauParserState {
     if (!aboutRead && before && AWAITS_VALUE.has(before.text)) error.awaiting = before.location;
   }
 
-  report(written: Location, message: string, malformed?: MalformedConstruct): void {
+  report(written: Location, worded: string | Reported, malformed?: MalformedConstruct): void {
     const location = this.reportedLocation(written);
     this.reports++;
     const aboutRead = !location.begin.equals(location.end) && !location.end.gt(this.previousLocation().end) && this.pos > 0;
@@ -288,7 +290,7 @@ export class LuauParserState {
     }
     const last = this.errors[this.errors.length - 1];
     if (last && last.location.equals(location)) return;
-    const error: LuauSyntaxError = { location, message };
+    const error: LuauSyntaxError = typeof worded === "string" ? { location, message: worded } : { location, message: worded.message.value, report: worded };
     this.annotateReportedError(error, location, errorPos, aboutRead, malformed);
     if (this.tokens[errorPos]?.unread) this.errorsAtUnread.add(this.errors.length);
     this.errors.push(error);
@@ -344,15 +346,15 @@ export class LuauParserState {
     return { location: this.current().location, message: `Exceeded allowed recursion depth; simplify your ${this.recursionContext} to make the code compile` };
   }
 
-  reportExprError(location: Location, expressions: AstExpr[], message: string, malformed?: MalformedConstruct): AstExprError {
-    this.report(location, message, malformed);
+  reportExprError(location: Location, expressions: AstExpr[], worded: string | Reported, malformed?: MalformedConstruct): AstExprError {
+    this.report(location, worded, malformed);
     return new AstExprError(location, expressions, this.errors.length - 1);
   }
 
-  reportStringError(location: Location, expressions: AstExpr[], message: string, malformed?: MalformedConstruct): AstExprError {
+  reportStringError(location: Location, expressions: AstExpr[], worded: string | Reported, malformed?: MalformedConstruct): AstExprError {
     this.stringError = true;
     try {
-      return this.reportExprError(location, expressions, message, malformed);
+      return this.reportExprError(location, expressions, worded, malformed);
     } finally {
       this.stringError = false;
     }

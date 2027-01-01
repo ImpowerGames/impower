@@ -10,6 +10,8 @@ import { createWorkerAnalysisBackend } from "../../src/analysis-backend/worker-l
 import { compileWithTypes } from "../../src/typecheck/compileWithTypes";
 import { ProgramTypeChecks } from "../../src/typecheck/ProgramTypeChecks";
 import { newCompiler, URI } from "../analysis-backend/analysisSession";
+import entries from "../../src/typecheck/ProgramTypeChecks.diagnostics.ts";
+import { report } from "../../src/compiler/diagnostics/defineDiagnostics.ts";
 
 const VENDOR = fileURLToPath(new URL("../../vendor/luau-analysis/", import.meta.url));
 const directories: string[] = [];
@@ -86,7 +88,7 @@ describe("a compile that waits for its types (I-914)", () => {
     const compiler = newCompiler({ [URI]: SOURCE });
     const checks = new ProgramTypeChecks({ createProject: () => Promise.reject(new Error("missing file")) });
     await expect(compileWithTypes(compiler, { textDocument: { uri: URI } }, checks)).rejects.toThrow(
-      "Types could not be checked, because the type checker did not load: missing file",
+      report(entries["unloaded-type-checker"], { failure: "missing file" }).message.value,
     );
   }, 240_000);
 });

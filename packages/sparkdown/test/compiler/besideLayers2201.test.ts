@@ -6,7 +6,7 @@ import { resolveImageLayers } from "../../src/compiler/syntax/imageResolution";
 import { resolveImageReference } from "../../src/compiler/syntax/imageResolution";
 import { sortFilteredName } from "../../src/compiler/syntax/imageResolution";
 import { SparkdownWorkspace } from "../../src/workspace/classes/SparkdownWorkspace";
-import { coded, isCoded, reportText } from "../reportText";
+import { coded, isCoded, reportText, isReport } from "../reportText";
 
 const workspace = Object.create(SparkdownWorkspace.prototype) as SparkdownWorkspace;
 workspace.loadConfiguration({ imageFiles: "**/*.{png,webp,svg}", audioFiles: "**/*.{wav,mp3}" });
@@ -309,13 +309,13 @@ describe("the problems a picture's layer files can have (#1039)", () => {
     const found = warnings(compile([`${P}/ava.png`, `${P}/ava face..happy.png`], scene("[[ava]]")));
     expect(found).toHaveLength(1);
     expect(found[0]!.file).toBe("ava face..happy.png");
-    expect(found[0]!.message).toContain('Layer "face..happy"');
+    expect(isReport(found[0]!.message, "invalid-layer-condition", { layer: "face..happy" })).toBe(true);
   });
 
   it("warns on a layer file with no name after its stacking number", () => {
     const found = warnings(compile([`${P}/ava.png`, `${P}/ava 10.png`, `${P}/ava 20 .png`], scene("[[ava]]")));
     expect(found.map(({ file }) => file).sort()).toEqual(["ava 10.png", "ava 20 .png"]);
-    expect(found.find(({ file }) => file === "ava 10.png")!.message).toContain("ava 10.png");
+    expect(found.find(({ file }) => file === "ava 10.png")!.message).toContain('"file":"ava 10.png"');
   });
 
   it("raises no warning for a group with no default beside a base, and shows none of its layers", () => {

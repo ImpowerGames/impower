@@ -11,7 +11,7 @@ export const NOT_SYNTAX: RegExp[] = [
   /^(?:define-kind|define-parent-of-other-kind|self-parented-define|self-parented-element|unknown-define-parent|unknown-element-parent)\b/,
   /^(?:unresolved|refused)-(?:name|path|type|variable)\b/,
   /^Duplicate identifier /,
-  /^Return statements can only be used (?:in |inside a function body)/,
+  /^return-(?:at-file-scope|in-scene|in-branch)\b/,
   /shouldn't be preceded by '->' here\.$/,
   /cannot be used for the name of a function because it's a built in function$/,
   /^starting-value-/,
