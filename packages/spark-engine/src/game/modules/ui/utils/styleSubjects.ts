@@ -131,7 +131,10 @@ export const savedShowingNames = (
   }
   const hidden = hiddenIn(state.image, (target) => paths.reached(target));
   const hides = (place: string, entry: ImageHolderEntry) =>
-    ownPicture(entry) && [entry, entry.parent].some((holder) => holder && hidden.has(paths.pathAt(place, holder) ?? ""));
+    ownPicture(entry) && [entry, entry.parent].some((holder) => {
+      const path = holder && paths.pathAt(place, holder);
+      return path !== undefined && hidden.has(path);
+    });
   const written = standing.flatMap(({ place, entries }) =>
     entries.filter((entry) => showsWrittenContent(entry, filled) && !hides(place, entry)),
   );

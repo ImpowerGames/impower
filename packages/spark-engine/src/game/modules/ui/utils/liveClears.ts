@@ -234,7 +234,7 @@ export class LiveClears {
     const drawn = this.drawnInReplay(target);
     const index = target.split("#")[1];
     return (index === undefined ? drawn : drawn.slice(Number(index), Number(index) + 1))
-      .filter((element) => !entriesOf(element).some((entry) => emptied.includes(entry)))
+      .filter((element) => element.key && !entriesOf(element).some((entry) => emptied.includes(entry)))
       .map(({ key }) => key);
   }
 
