@@ -113,6 +113,25 @@ describe("`@showing` of an element around one that a line fills answers while a 
     expect(own(await read(pass, fills))).toEqual([[], ["left"], ["left", "right"]]);
   });
 
+  test("an element of a layout that a line's variant layout takes the words from", async () => {
+    const layouts = (limit: string) =>
+      `layout whisper {\n  right { content #kind=dialogue #variant=whisper { text } }\n}\nlayout dialogue {\n  frame { content #kind=dialogue ${limit} { text } }\n}`;
+    const first = "[[open dialogue]] KIM [whisper]: One.";
+    for (const limit of ["", "#speaker=KIM #clear"]) {
+      const seen = own(await read(layouts(limit), [first, "KIM: Two.", "KIM [whisper]: Three."]));
+      expect(seen).toEqual([["right"], ["frame"], ["right"]]);
+    }
+    expect(own(await read(layouts("#speaker=KIM"), [first, "KIM: Two."]))).toEqual([["right"], ["frame"]]);
+    expect(own(await read(layouts("#variant=whisper"), [first, "KIM: Two."]))).toEqual([["right"], []]);
+  });
+
+  test("an element that two lines reach by different names", async () => {
+    for (const [mark, limit] of [["", ""], ["#clear", ""], ["", "#speaker=KIM"], ["#clear", "#speaker=KIM"]]) {
+      const layouts = hud(`left { box.extra ${mark} ${limit} { text } }\n  right { box #speaker=SAM { text } }`);
+      await read(layouts, [OPEN, "@box: Two.", "@extra: Three.", "@box: Four.", "KIM: Five.", "@extra: Six."]);
+    }
+  });
+
   test("an element in a `match` and a layout that is open inside another", async () => {
     const choose = (job: string) =>
       `store job = "${job}"\n${hud(`match job do\n    case "knight"\n      left { box { image } }\n    case "mage"\n      right { box { image } }\n  end`)}`;

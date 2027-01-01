@@ -12,8 +12,10 @@ import type { ContentKind, ElementPlace } from "../inspect/LayoutCatalog";
 import { pathKey } from "../navigation/layoutPaths";
 import { sameLabels, type LineText, type UIState } from "../state/UIStateStore";
 import { isPagePlace } from "../types/PageState";
+import type { TextState } from "../types/TextState";
 import type { LiveClears } from "./liveClears";
 import { pictureShown } from "./pictureSequence";
+import { holdsWords } from "./streamTemplate";
 
 interface DrawnPlace {
   place: ElementPlace;
@@ -56,6 +58,14 @@ const isLimited = ({ place: { limits } }: DrawnPlace): boolean => Boolean(limits
 const fits = ({ place: { limits } }: DrawnPlace, line: LineText): boolean =>
   (!limits?.variant || limits.variant === line.variant) && (!limits?.speaker || limits.speaker === line.speaker);
 
+const passedBy = ({ layouts }: DrawnPlace, target: string, passed: readonly string[] | undefined): boolean =>
+  target.split(" ")[0] !== "choice" && Boolean(passed?.includes(pathKey(layouts)));
+
+const admits = (drawn: DrawnPlace, line: LineText, target: string): boolean =>
+  fits(drawn, line) && !passedBy(drawn, target, line.passed);
+
+const clearsEachLine = ({ place: { node } }: DrawnPlace): boolean => node !== undefined && clearMarkOf(node) === true;
+
 const isNamed = ({ place: { name, written = name } }: DrawnPlace, target: string): boolean =>
   name === target || written === target;
 
@@ -75,10 +85,10 @@ const reachedBy = (target: string, kind: ContentKind, drawn: readonly DrawnPlace
   const [name = target, index] = target.split("#");
   const candidates = drawn.filter((one) => answers(one, name, kind));
   if (index !== undefined) {
-    return namedFirst(candidates, name).slice(Number(index), Number(index) + 1).filter((one) => !line || fits(one, line));
+    return namedFirst(candidates, name).slice(Number(index), Number(index) + 1).filter((one) => !line || admits(one, line, target));
   }
   if (line) {
-    return namedFirst(candidates.filter((one) => fits(one, line)), name);
+    return namedFirst(candidates.filter((one) => admits(one, line, target)), name);
   }
   const settled = candidates.some((one) => isNamed(one, name) && !isLimited(one));
   return candidates.filter((one) => isNamed(one, name) || (!settled && !holdsContent(one)));
@@ -91,48 +101,63 @@ const namesOf = ({ place: { node }, around, layouts }: DrawnPlace): string[] => 
 
 const holds = (node: ElementNode | undefined, kind: ContentKind): boolean => Boolean(node && LEAVES[kind].includes(node.tag));
 
-const clearedSince = (state: UIState, target: string): Set<string> => {
-  const written = ownEntry(state.textWritten, target) ?? 0;
-  return new Set(Object.entries(state.textCleared ?? {}).flatMap(([key, at]) => (at > written ? [key] : [])));
+type IsIn = (one: DrawnPlace, cleared: readonly string[] | undefined) => boolean;
+
+const filledByText = (state: UIState, drawn: readonly DrawnPlace[], isIn: IsIn): DrawnPlace[] => {
+  const texts = state.text ?? {};
+  const writtenAt = (target: string): number => ownEntry(state.textWritten, target) ?? 0;
+  const textFor = (target: string, one: DrawnPlace): TextState[] | undefined =>
+    isLimited(one)
+      ? ownEntry(state.lineText, target)?.findLast(
+          (line) =>
+            admits(one, line, target) &&
+            (!clearsEachLine(one) || sameLabels(line, state.line)) &&
+            !isIn(one, line.emptied) &&
+            reachedBy(target, "text", drawn, line).includes(one),
+        )?.text
+      : ownEntry(texts, target);
+  const reached = new Map(
+    [...new Set([...Object.keys(texts), ...Object.keys(state.lineText ?? {})])].map((target) => [
+      target,
+      reachedBy(target, "text", drawn).filter(
+        (one) => isLimited(one) || !passedBy(one, target, ownEntry(state.textPassed, target)),
+      ),
+    ]),
+  );
+  const newest = new Map<DrawnPlace, number>();
+  for (const [target, places] of reached) {
+    places.forEach((one) => newest.set(one, Math.max(newest.get(one) ?? -Infinity, writtenAt(target))));
+  }
+  return [...reached].flatMap(([target, places]) => {
+    if (!ownEntry(texts, target)?.length) {
+      return [];
+    }
+    const written = writtenAt(target);
+    const clearedSince = Object.entries(state.textCleared ?? {}).flatMap(([key, at]) => (at > written ? [key] : []));
+    return places.filter((one) => {
+      const shown = written === newest.get(one) && !isIn(one, clearedSince) ? textFor(target, one) : undefined;
+      return shown !== undefined && (!clearsEachLine(one) || holdsWords(shown));
+    });
+  });
 };
 
 export const filledNames = (state: UIState, clears: Pick<LiveClears, "drawnTree" | "placeKeys">): string[] => {
-  const texts = Object.entries(state.text ?? {}).filter(([, written]) => written?.some(({ text }) => text));
   const pictures = Object.entries(state.image ?? {}).filter(([, events]) => pictureShown(events));
-  if (texts.length === 0 && pictures.length === 0) {
+  if (pictures.length === 0 && !Object.values(state.text ?? {}).some((written) => written?.length)) {
     return [];
   }
   const drawn = withChildren(clears.drawnTree(state.layout ?? []));
   const keys = clears.placeKeys(drawn.map(({ place }) => place));
-  const isIn = ({ place }: DrawnPlace, cleared: ReadonlySet<string>): boolean =>
-    cleared.size > 0 && Boolean(keys.get(place)?.some((key) => cleared.has(key)));
-  const showsLine = (one: DrawnPlace, target: string): boolean =>
-    (ownEntry(state.lineText, target) ?? []).some(
-      (line) =>
-        line.text.some(({ text }) => text) &&
-        reachedBy(target, "text", drawn, line).includes(one) &&
-        (!one.place.node || clearMarkOf(one.place.node) !== true || sameLabels(line, state.line)) &&
-        !isIn(one, new Set(line.emptied)),
-    );
-  const showsText = (one: DrawnPlace, target: string): boolean =>
-    isLimited(one)
-      ? showsLine(one, target)
-      : target.split(" ")[0] === "choice" || !ownEntry(state.textPassed, target)?.includes(pathKey(one.layouts));
+  const isIn: IsIn = ({ place }, cleared) => Boolean(cleared?.length && keys.get(place)?.some((key) => cleared.includes(key)));
   const withContent = (kind: ContentKind, one: DrawnPlace): string[] => [
     ...namesOf(one),
     ...one.place.children.flatMap(({ node }) => (node && holds(node, kind) ? [node.tag] : [])),
   ];
-  const emptied = new Set(state.pictureCleared);
   return [
-    ...texts.flatMap(([target]) => {
-      const cleared = clearedSince(state, target);
-      return reachedBy(target, "text", drawn)
-        .filter((one) => !isIn(one, cleared) && showsText(one, target))
-        .flatMap((one) => withContent("text", one));
-    }),
+    ...filledByText(state, drawn, isIn).flatMap((one) => withContent("text", one)),
     ...pictures.flatMap(([target]) =>
       reachedBy(target, "image", drawn)
-        .filter((one) => !isIn(one, emptied))
+        .filter((one) => !isIn(one, state.pictureCleared))
         .flatMap((one) => withContent("image", one)),
     ),
   ];
