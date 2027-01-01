@@ -12,7 +12,7 @@ function runFixture(name: string) {
   const env = Object.fromEntries(Object.entries(process.env).filter(([key]) => !SET_BY_VITEST.test(key)));
   const run = spawnSync(
     process.execPath,
-    [VITEST, "run", "--config", "test/fixtures/runner4220/vitest.config.ts", name],
+    [VITEST, "run", "--config", "test/fixtures/runner4220/cases.config.ts", name],
     { cwd: PACKAGE, encoding: "utf8", env: { ...env, NO_COLOR: "1" }, windowsHide: true },
   );
   return { status: run.status, output: `${run.stdout}${run.stderr}` };
