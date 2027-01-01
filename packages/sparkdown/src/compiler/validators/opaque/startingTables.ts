@@ -20,6 +20,7 @@ import {
   AstExprTable,
   AstExprTypeAssertion,
   AstStatAssign,
+  AstStatFor,
   AstStatFunction,
   AstStatLocal,
   AstType,
@@ -49,7 +50,8 @@ const HIDDEN = new Location(new Position(HIDDEN_LINES, 0), new Position(HIDDEN_L
 
 const MOST_PARTS = 500;
 
-const COMPUTED = "\u0001computed";
+const COMPUTED = "\u0001computed ";
+const UNSURE = `${COMPUTED}?`;
 const ITEM = "\u0001item";
 
 const SCALAR_TYPES: Readonly<Record<string, string>> = { n: "number", s: "string", b: "boolean", t: "StoryText", nil: "nil" };
@@ -82,6 +84,12 @@ interface Link {
   name: string;
   uri: string;
   path: FieldPath | undefined;
+}
+
+export interface OwnFile {
+  uri: string;
+  at: Location;
+  isWritten: boolean;
 }
 
 interface SamePlace {
@@ -143,11 +151,35 @@ const holdsUnion = (type: AstType): boolean =>
 
 const holdsTable = (type: AstType): boolean => type instanceof AstTypeTable || (type instanceof AstTypeUnion && type.types.some(holdsTable));
 
+const KEY_TYPES: Readonly<Record<string, string>> = { n: "number", s: "string" };
+
+const plainName = (type: AstType): string => (type instanceof AstTypeReference && type.prefix === undefined && Object.values(KEY_TYPES).includes(type.name) ? type.name : "?");
+
+function localsOnlyAsKeys(root: AstStatBlock): (local: AstLocal) => boolean {
+  const uses = new Map<AstLocal, number>();
+  const count = (expr: AstExpr, by: number) => expr instanceof AstExprLocal && uses.set(expr.local, (uses.get(expr.local) ?? 0) + by);
+  visitAst(root, {
+    visit(node) {
+      if (node instanceof AstExprLocal) count(node, 1);
+      if (node instanceof AstExprIndexExpr) count(node.index, -1);
+      return true;
+    },
+  });
+  return (local) => (uses.get(local) ?? 0) === 0;
+}
+
 export function writtenFieldsIn(root: AstStatBlock): ReadonlyMap<string, readonly FieldPath[]> {
   const found = new Map<string, FieldPath[]>();
   const localValues = new Map<AstLocal, AstExpr[]>();
   const give = (local: AstLocal, value: AstExpr | undefined) => value && localValues.set(local, [...(localValues.get(local) ?? []), value]);
-  const keyOf = (key: AstExpr): string => (key instanceof AstExprConstantString ? key.value : constantNumber(key) === null ? COMPUTED : ITEM);
+  const keyTypes = new Map<AstLocal, string>();
+  const isOnlyKey = localsOnlyAsKeys(root);
+  const typeKeys = (local: AstLocal, type: string) => keyTypes.set(local, local.annotation ? plainName(local.annotation) : type);
+  const typeOfKey = (key: AstExpr): string => {
+    if (key instanceof AstExprGroup) return typeOfKey(key.expr);
+    return (key instanceof AstExprLocal && keyTypes.get(key.local)) || KEY_TYPES[literalType(key) ?? ""] || "?";
+  };
+  const keyOf = (key: AstExpr): string => (key instanceof AstExprConstantString ? key.value : constantNumber(key) === null ? `${COMPUTED}${typeOfKey(key)}` : ITEM);
   const add = (target: AstExpr, inner: FieldPath, through = new Set<AstLocal>()) => {
     if (target instanceof AstExprLocal && !through.has(target.local)) {
       through.add(target.local);
@@ -163,7 +195,14 @@ export function writtenFieldsIn(root: AstStatBlock): ReadonlyMap<string, readonl
   };
   visitAst(root, {
     visit(node) {
-      if (node instanceof AstStatLocal) node.vars.forEach((local, at) => give(local, node.values[at]));
+      if (node instanceof AstExprFunction) node.args.forEach((local) => typeKeys(local, isOnlyKey(local) ? "unknown" : "?"));
+      if (node instanceof AstStatFor) typeKeys(node.variable, "number");
+      if (node instanceof AstStatLocal) {
+        node.vars.forEach((local, at) => {
+          give(local, node.values[at]);
+          typeKeys(local, node.values[at] ? typeOfKey(node.values[at]!) : "?");
+        });
+      }
       if (node instanceof AstExprCall && node.func instanceof AstExprGlobal && node.func.name === "rawset" && node.args.length > 1) add(node.args[0]!, [keyOf(node.args[1]!)]);
       if (node instanceof AstStatAssign) {
         node.vars.forEach((target, at) => (target instanceof AstExprLocal ? give(target.local, node.values[at]) : add(target, [])));
@@ -178,11 +217,13 @@ export function writtenFieldsIn(root: AstStatBlock): ReadonlyMap<string, readonl
 class StartingTables {
   private parts = 0;
   private words = 0;
+  private unread = 0;
+  private isUnsure = false;
 
   constructor(
     private readonly sources: StartSources,
     private readonly reading: StartReading,
-    private readonly at = HIDDEN,
+    private readonly own?: OwnFile,
   ) {}
 
   typeFrom(value: AstExpr, uri: string): AstType | undefined {
@@ -197,39 +238,57 @@ class StartingTables {
 
   ownValueFrom(value: AstExpr, uri: string): AstExpr | undefined {
     const followed = this.follow({ uri, from: value, links: [] });
-    const link = followed?.links[0];
-    if (!followed || !link?.path || startsUnknown(followed) || followed.links.some((other) => other.uri !== uri)) return undefined;
-    const given = this.ownValue(followed, { read: link.path.reduce(field, new AstExprGlobal(HIDDEN, link.name)), isShared: false });
-    return this.words > 0 && this.parts <= MOST_PARTS ? given : undefined;
+    const place = followed && this.placeBy(followed, 0);
+    if (!place || startsUnknown(followed) || followed.links.some((other) => other.uri !== uri)) return undefined;
+    const given = this.ownValue(followed, place);
+    return this.words > 0 && !this.isUnsure && this.parts <= MOST_PARTS ? given : undefined;
+  }
+
+  private placeBy({ links }: Followed, outside: number): SamePlace | undefined {
+    const link = links.slice(outside).find(({ uri, path }) => path && uri === this.own?.uri);
+    return link && { read: link.path!.reduce(field, new AstExprGlobal(HIDDEN, link.name)), isShared: false };
   }
 
   private ownTable(followed: Followed, table: AstExprTable, place: SamePlace): AstExpr {
     const { read, isShared } = place;
-    this.parts += 1;
-    if (this.parts > MOST_PARTS) return this.asRead(place);
+    if (++this.parts > MOST_PARTS) return this.asRead(place);
     const { words } = this;
     const items = table.items
       .filter((item) => !(item.key instanceof AstExprConstantString) || itemNamed(table, item.key.value) === item)
       .map((item) => this.ownItem(followed, item, place));
     if (this.words === words && !isShared) return this.asRead(place);
-    const grown = new Set(followed.links.flatMap((link) => this.grownKeys(table, link)));
-    const added = [...grown].map((key): AstExprTableItem => {
-      const unknown = valueOf(typeNamed("unknown"));
-      if (key === COMPUTED) return { kind: TableItemKind.General, key: unknown, value: this.asRead({ read: itemAt(read, unknown), isShared }) };
-      return { kind: TableItemKind.Record, key: textKey(key), value: this.asRead({ read: field(read, key), isShared }) };
+    const grown = [...new Set(followed.links.flatMap((link) => this.grownKeys(table, link)))];
+    this.isUnsure ||= grown.includes(UNSURE) || (this.own?.isWritten === true && grown.some((key) => key.startsWith(COMPUTED)));
+    const added = grown.map((key): AstExprTableItem => {
+      if (!key.startsWith(COMPUTED)) return { kind: TableItemKind.Record, key: textKey(key), value: this.asRead({ read: field(read, key), isShared }) };
+      const computed = valueOf(typeNamed(key.slice(COMPUTED.length)));
+      return { kind: TableItemKind.General, key: computed, value: this.asRead({ read: itemAt(read, computed), isShared }) };
     });
     return new AstExprTable(this.at, [...items, ...added]);
   }
 
   private ownItem(followed: Followed, written: AstExprTableItem, { read, isShared }: SamePlace): AstExprTableItem {
     const { key } = written;
+    const outside = followed.links.length;
     const held = this.follow(this.inside(followed, written));
-    if (key instanceof AstExprConstantString) return { kind: TableItemKind.Record, key: textKey(key.value), value: this.ownValue(held, { read: field(read, key.value), isShared }) };
-    if (isNumbered(written)) return { kind: TableItemKind.List, key: undefined, value: this.ownValue(held, { read: itemAt(read, new AstExprConstantNumber(HIDDEN, 1)), isShared: true }) };
-    const named = this.follow({ ...followed, from: key! });
+    const shared = (at: AstExpr): SamePlace => (held && this.placeBy(held, outside)) ?? { read: at, isShared: true };
+    if (key instanceof AstExprConstantString) {
+      const at = field(read, key.value);
+      return { kind: TableItemKind.Record, key: textKey(key.value), value: this.ownValue(held, isShared ? shared(at) : { read: at, isShared }) };
+    }
+    if (isNumbered(written)) return { kind: TableItemKind.List, key: undefined, value: this.ownValue(held, shared(itemAt(read, new AstExprConstantNumber(HIDDEN, 1)))) };
+    const computed = this.ownKey(followed, key!);
+    return { kind: TableItemKind.General, key: computed, value: this.ownValue(held, shared(itemAt(read, computed))) };
+  }
+
+  private ownKey(followed: Followed, key: AstExpr): AstExpr {
+    this.isUnsure ||= this.own?.isWritten === true;
+    const named = this.follow({ ...followed, from: key });
+    const place = named && this.placeBy(named, followed.links.length);
+    if (place) return this.asRead(place);
     const type = named && !(named.from instanceof AstType) ? this.plainType(named, named.from) : ANY;
-    const computed = valueOf(type instanceof AstTypeSingletonString ? typeNamed("string") : type);
-    return { kind: TableItemKind.General, key: computed, value: this.ownValue(held, { read: itemAt(read, computed), isShared: true }) };
+    this.isUnsure ||= type === ANY;
+    return valueOf(type);
   }
 
   private ownValue(followed: Followed | undefined, place: SamePlace): AstExpr {
@@ -238,7 +297,7 @@ class StartingTables {
     const { isShared } = place;
     if (startsUnknown(followed)) return isShared ? valueOf(ANY, this.at) : this.asRead(place);
     if (from instanceof AstExprTable) return this.ownTable(followed, from, place);
-    if (isShared && (from instanceof AstType || from instanceof AstExprSparkdownNew || this.definitionAt(from))) return this.placed(this.valueFrom(followed));
+    if (isShared && (from instanceof AstType || this.definitionAt(from instanceof AstExprSparkdownNew && from.definition ? from.definition : from))) return this.sharedValue(followed, place);
     if (from instanceof AstType || from instanceof AstExprFunction) return this.asRead(place);
     const choices = choicesOf(from);
     if (choices) return this.ownChoice(followed, choices, place);
@@ -247,11 +306,23 @@ class StartingTables {
     return type === ANY ? this.asRead(place) : valueOf(type, this.at);
   }
 
-  private ownChoice(followed: Followed, { ifTrue, others }: Choices, { read, isShared }: SamePlace): AstExpr {
-    if (++this.parts > MOST_PARTS) return this.asRead({ read, isShared });
+  private sharedValue(followed: Followed, place: SamePlace): AstExpr {
+    const { unread } = this;
+    const value = this.placed(this.valueFrom(followed));
+    return this.unread === unread ? value : this.asRead(place);
+  }
+
+  private ownChoice(followed: Followed, { ifTrue, others }: Choices, place: SamePlace): AstExpr {
+    if (++this.parts > MOST_PARTS) return this.asRead(place);
     const follow = (from: AstExpr) => this.follow({ ...followed, from });
     const choices = [...ifTrue.map(follow).filter((choice) => !choice || !isFalsy(choice.from)), ...others.map(follow)];
-    return choices.map((choice) => this.ownValue(choice, { read, isShared: true })).reduce((either, or) => new AstExprIfElse(this.at, valueOf(ANY), true, either, true, or));
+    return choices
+      .map((choice) => this.ownValue(choice, (choice && this.placeBy(choice, followed.links.length)) ?? { read: place.read, isShared: true }))
+      .reduce((either, or) => new AstExprIfElse(this.at, valueOf(ANY), true, either, true, or));
+  }
+
+  private get at(): Location {
+    return this.own?.at ?? HIDDEN;
   }
 
   private placed(value: AstExpr): AstExpr {
@@ -376,20 +447,25 @@ class StartingTables {
     if (type instanceof AstTypeSingletonString) return new AstTypeSingletonString(HIDDEN, type.value);
     if (type instanceof AstTypeSingletonBool) return new AstTypeSingletonBool(HIDDEN, type.value);
     if (type instanceof AstTypeReference) return this.reference(type, aliases, through);
-    if (!(type instanceof AstTypeTable) || ++this.parts > MOST_PARTS) return ANY;
+    if (!(type instanceof AstTypeTable) || ++this.parts > MOST_PARTS) return this.leftOut();
     const props = type.props.map(({ name, type: held, access }) => ({ name, location: HIDDEN, type: inside(held), access }));
     const { indexer } = type;
     return new AstTypeTable(HIDDEN, props, indexer && { indexType: inside(indexer.indexType), resultType: inside(indexer.resultType), location: HIDDEN, access: indexer.access });
   }
 
   private reference({ prefix, name, parameters }: AstTypeReference, aliases: Aliases, through: ReadonlySet<string>): AstType {
-    if (prefix !== undefined || parameters.length > 0 || through.has(name)) return ANY;
+    if (prefix !== undefined || parameters.length > 0 || through.has(name)) return this.leftOut();
     const alias = aliases.get(name);
-    if (alias) return ++this.parts > MOST_PARTS ? ANY : this.written(alias, aliases, new Set([...through, name]));
-    return OWN_TYPES.has(name) ? typeNamed(name) : ANY;
+    if (alias) return ++this.parts > MOST_PARTS ? this.leftOut() : this.written(alias, aliases, new Set([...through, name]));
+    return OWN_TYPES.has(name) || this.own ? typeNamed(name) : ANY;
+  }
+
+  private leftOut(): AstType {
+    this.unread += 1;
+    return ANY;
   }
 }
 
 export const startingTable = (sources: StartSources, value: AstExpr, uri: string, reading: StartReading): AstType | undefined => new StartingTables(sources, reading).typeFrom(value, uri);
 
-export const startingWords = (sources: StartSources, value: AstExpr, uri: string, onlyAnnotated: boolean): AstExpr | undefined => new StartingTables(sources, { onlyAnnotated, keepsWords: true }, value.location).ownValueFrom(value, uri);
+export const startingWords = (sources: StartSources, value: AstExpr, onlyAnnotated: boolean, own: OwnFile): AstExpr | undefined => new StartingTables(sources, { onlyAnnotated, keepsWords: true }, own).ownValueFrom(value, own.uri);

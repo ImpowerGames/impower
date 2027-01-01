@@ -65,7 +65,7 @@ export interface HeldFields {
   startsEmpty(statement: StatementPlace | undefined, value: AstExpr): boolean;
   startingTypes(statement: StatementPlace | undefined, uri: string, value: AstExpr): readonly AstType[] | undefined;
   tableElsewhere(statement: StatementPlace | undefined, uri: string, value: AstExpr, keepsWords: boolean): AstType | undefined;
-  valueWithWords(statement: StatementPlace | undefined, uri: string, value: AstExpr): AstExpr | undefined;
+  valueWithWords(statement: StatementPlace | undefined, uri: string, value: AstExpr, isWritten: boolean): AstExpr | undefined;
   linesOf(type: string, name: string): readonly string[];
   holdsValue(type: string, name: string, path: Path): boolean;
 }
@@ -259,8 +259,8 @@ class ProgramHeldFields implements HeldFields {
     return startingTable(this.sources, value, uri, { onlyAnnotated: statement === undefined, keepsWords });
   }
 
-  valueWithWords(statement: StatementPlace | undefined, uri: string, value: AstExpr): AstExpr | undefined {
-    return startingWords(this.sources, value, uri, statement === undefined);
+  valueWithWords(statement: StatementPlace | undefined, uri: string, value: AstExpr, isWritten: boolean): AstExpr | undefined {
+    return startingWords(this.sources, value, statement === undefined, { uri, at: value.location, isWritten });
   }
 
   private typesOf(from: Start, isLater: boolean): readonly AstType[] | undefined {

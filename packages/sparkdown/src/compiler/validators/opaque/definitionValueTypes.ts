@@ -519,16 +519,20 @@ class DefinitionValues {
     if (value.reported || this.readsLocals(value.expr)) return;
     const { location } = value.expr;
     const written = this.textAt(location);
-    const known = this.knownValue(value.expr) ?? (mayTakeWords(this.textAt(type.location)) ? this.valueWithWords(value.expr) : undefined);
+    const known = this.knownValue(value.expr) ?? (this.expected(path) && mayTakeWords(this.textAt(type.location)) ? this.valueWithWords(value.expr, true) : undefined);
     if (known) this.keepFromMark(value);
     const elsewhere = known ? undefined : this.typeOfValue(value.expr, path, written);
     const given = known ?? (elsewhere && valueOfType(location, typeNamed(elsewhere)));
-    if (!given) return this.typedTable(value.expr, path);
+    if (!given) return this.typedTable(value, path);
     for (const place of places) this.add(given, new AstTypeTypeof(HIDDEN, place));
   }
 
-  private typedTable(expr: AstExpr, path: readonly string[]): void {
-    const table = this.expected(path) ? undefined : this.tableElsewhere(expr, path);
+  private typedTable(value: ConfigValue & { kind: "scalar" }, path: readonly string[]): void {
+    const { expr } = value;
+    if (this.expected(path)) return;
+    const own = this.typeWithWords(expr, path);
+    if (own) this.keepFromMark(value);
+    const table = own ?? this.tableElsewhere(expr, path);
     const expected = table && this.document.definitions.expectedType(this.target.type, this.target.name, path);
     if (expected) for (const place of this.withMapEntries(expected, path)) this.add(table, this.typeGiven(expr, place, path));
   }
@@ -608,14 +612,14 @@ class DefinitionValues {
     return written === "" && [ITEM, ...knownDefinitionProperties(view, type, name, path, true).properties.map(({ key }) => key)].some((key) => this.takesWords([...path, key]));
   }
 
-  private valueWithWords(expr: AstExpr): AstExpr | undefined {
+  private valueWithWords(expr: AstExpr, isWritten: boolean): AstExpr | undefined {
     const global = tableGlobalAt(expr);
     const { held, isType } = this.document.definitions;
-    return global === undefined || isType(global) ? undefined : held.valueWithWords(this.around.statement, this.document.uri, expr);
+    return global === undefined || isType(global) ? undefined : held.valueWithWords(this.around.statement, this.document.uri, expr, isWritten);
   }
 
   private typeWithWords(expr: AstExpr, path: readonly string[]): AstExpr | undefined {
-    const value = this.takesWords(path) ? this.valueWithWords(expr) : undefined;
+    const value = this.takesWords(path) ? this.valueWithWords(expr, false) : undefined;
     return value && valueOfType(expr.location, new AstTypeTypeof(HIDDEN, value));
   }
 

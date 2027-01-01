@@ -50,8 +50,8 @@ describe("the words of a table that a definition takes from a store of its own f
 
   test("the message names the wrong word", async () => {
     const store = 'store mine = { mood = "furious" }\n';
-    expect(await fullMessages(store + MOOD + AXE + SCENE)).toContain("Expected property `mood` to be `\"angry\" | \"calm\"`, but got `\"furious\"`");
-    expect(await inBothModes(store + lines("define bag {", '  stats: { mood: "calm" | "angry" } = mine', "}") + SCENE)).toEqual([wrong("mine", WORDS, '"furious"')]);
+    for (const text of [MOOD + AXE, lines("define bag {", '  stats: { mood: "calm" | "angry" } = mine', "}")]) expect(await fullMessages(store + text + SCENE)).toContain("Expected property `mood` to be `\"angry\" | \"calm\"`, but got `\"furious\"`");
+    expect(await inBothModes(store + MOOD + lines("define item.axe {", '  stats: { mood: "calm" | "angry" } = mine', "}") + SCENE)).toEqual([wrong("mine", WORDS, '"furious"')]);
   });
 
   test("the block of a built-in kind, also where it leaves something out", async () => {
@@ -115,6 +115,34 @@ describe("the words of a table that a definition takes from a store of its own f
   test("a table whose word only the checker knows keeps its report", async () => {
     expect(await places(`${HELPERS}store mine = { mood = word() }\n${MOOD}${AXE}${SCENE}`)).toEqual(["mine"]);
     expect(await places(`${HELPERS}store mine = { tags = { "a", word() } }\n${kind('{ tags: { "a" | "b" } }', '{ tags = { "a" } }')}${AXE}${SCENE}`)).toEqual(["mine"]);
+  });
+
+  test.each([
+    ["a store with a kind as its type, in an `if`", "{ mood = WORD, luck = if flag then held else 1 }", "{ mood: TYPE, luck: number }"],
+    ["a store with a kind as its type, in a list", "{ WORD, held }", "{ TYPE | number }"],
+    ["a definition that is cast to its kind, in a list", "{ WORD, tool.saw :: tool }", "{ TYPE | number }"],
+    ["a store that may be nil, in a table of a list", "{ { mood = WORD, luck = maybe } }", "{ { mood: TYPE, luck: number } }"],
+    ["a new one, in a list", "{ WORD, new tool.saw }", "{ TYPE | number }"],
+  ])("beside a word as beside a boolean, %s is reported", async (_case, table, type) => {
+    const text = (word: string, types: string) => {
+      const first = type.startsWith("{ mood") ? `{ mood = ${word}, luck = 1 }` : "{}";
+      return `${HELPERS}store held: tool = tool.saw\nstore maybe: number? = nil\nstore mine = ${table.replace("WORD", word)}\n${kind(type.replace("TYPE", types), first)}${AXE}${SCENE}`;
+    };
+    expect(await places(text("true", "boolean"))).toEqual(["mine"]);
+    expect(await places(text('"angry"', '"calm" | "angry"'))).toEqual(["mine"]);
+  });
+
+  test.each([
+    ["a number", "key: number", "mine[key] = 1", ["mine"]],
+    ["the number of a loop", "", "for at = 1, 3 do mine[at] = 1 end", ["mine"]],
+    ["a parameter that is a number by its use", "key", "mine[key] = math.abs(key)", ["mine"]],
+    ["text", "key: string", "mine[key] = 1", []],
+    ["a parameter that may be anything", "key", "mine[key] = 1", []],
+    ["a local that starts with text", "", 'local at = "luck"\n  mine[at] = 1', []],
+  ])("a field that is missing is reported unless a function may write it, where the key is %s", async (_case, parameter, body, found) => {
+    const text = `store mine = { mood = "angry" }\nfunction grow(${parameter})\n  ${body}\nend\n`;
+    expect(await places(text + MOOD_AND_LUCK + AXE + SCENE)).toEqual(found);
+    expect(await places(text + lines("define bag {", '  stats: { mood: "calm" | "angry", luck: number } = mine', "}") + SCENE)).toEqual(found);
   });
 
   test("stores that choose between each other again and again end, and the last one goes by its name", async () => {
