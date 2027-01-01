@@ -132,7 +132,8 @@ end
 scene main
   branch sub
     choose
-      + (target) hello
+      + label target
+        hello
     end
     after
   end

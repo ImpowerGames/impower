@@ -29,6 +29,7 @@ export * from "./literals";
 export * from "./localBinding";
 export * from "./localScopes";
 export * from "./luauTreeHelpers";
+export * from "./optionLabel";
 export * from "./outerElements";
 export * from "./parentClause";
 export * from "./parser";

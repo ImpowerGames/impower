@@ -431,8 +431,7 @@ sparkdown [0..455]
  │   │   │   │   │   │   │   └─ OptionalWhitespace [328..332]: "    "
  │   │   │   │   │   │   ├─ Choice_begin_c2 [332..334]
  │   │   │   │   │   │   │   └─ ChoiceMark [332..334]: "+ "
- │   │   │   │   │   │   ├─ Choice_begin_c3 334
- │   │   │   │   │   │   └─ Choice_begin_c4 334
+ │   │   │   │   │   │   └─ Choice_begin_c3 334
  │   │   │   │   │   ├─ Choice_content [334..338]
  │   │   │   │   │   │   └─ ChoiceSuppression [334..338]
  │   │   │   │   │   │       ├─ ChoiceSuppression_begin [334..335]

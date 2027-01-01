@@ -33,7 +33,7 @@ export interface Fault {
   stall?: number;
   overdue?: number;
   loads?: { after: number; busy: number };
-  gap?: { before: number; after: number; timersFirst?: boolean };
+  gap?: { before: number; after: number; timersFirst?: boolean; inFrame?: boolean };
   keep?: boolean;
 }
 
@@ -176,6 +176,8 @@ let lateStarts = 0;
 
 let framesBehind = 0;
 
+let framesGapped = 0;
+
 let latency = 0;
 
 let beat: number | undefined;
@@ -200,6 +202,10 @@ const holdFrames = (time: number) => {
   }
   if (fault.gap && player().ui?.batchWaiting && !told.some(({ method }) => method === "answer")) {
     spend(fault.gap.before);
+  }
+  if (fault.gap?.inFrame && framesGapped === 0 && player().ui?._unfired.pending && told.some(({ method }) => method === "answer")) {
+    framesGapped += 1;
+    spend(fault.gap.after);
   }
   if (fault.late && player().ui?._unfired.pending) {
     lateStarts += 1;
@@ -235,6 +241,7 @@ async function boot(source: string, css: string, delay = 0, drawings: Record<str
   loaded = 0;
   lateStarts = 0;
   framesBehind = 0;
+  framesGapped = 0;
   still = false;
   pauses.splice(0).forEach(clearTimeout);
   assetFiles.length = 0;
@@ -281,7 +288,7 @@ async function boot(source: string, css: string, delay = 0, drawings: Record<str
     booting.connection.receive = (message: any) => {
       if (message?.method === "ui/start-words") {
         told.push({ method: "answer", params: structuredClone(message.result), at: performance.now() });
-        if (fault.gap) {
+        if (fault.gap && !fault.gap.inFrame) {
           const { after, timersFirst } = fault.gap;
           queueMicrotask(() => {
             spend(after);
@@ -357,6 +364,15 @@ const afterFrame = (run: () => void): void => {
   };
   port2.postMessage(undefined);
 };
+
+const frameEnds = (): Promise<void> =>
+  new Promise((resolve) => {
+    const observer = new ResizeObserver(() => {
+      observer.disconnect();
+      resolve();
+    });
+    observer.observe(document.documentElement);
+  });
 
 export interface Followed {
   seen: { at: number; ran: number; places: Place[]; bends: number; bent: number }[];
@@ -471,6 +487,7 @@ async function follow(selector: string, ms: number, pause?: Pause): Promise<Foll
       holdGame(false);
     }
     const drawn = paused === "yes" ? await new Promise(requestAnimationFrame) : await step(16);
+    await frameEnds();
     const frame = { at: drawn - start, ran: performance.now() - start, places: places(selector), bends: bendLeft(), bent: bendLeft() };
     seen.push(frame);
     afterFrame(() => (frame.bent = bendLeft()));

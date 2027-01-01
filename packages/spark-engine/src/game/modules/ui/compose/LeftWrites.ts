@@ -62,12 +62,14 @@ export class LeftWrites {
       if (write?.params.target !== target) {
         return [message];
       }
-      const instructions = write.params.instructions.filter((instruction) => !drawsFrom(instruction, write.params, from));
+      const kept = [...write.params.instructions.keys()].filter((i) => !drawsFrom(write.params.instructions[i]!, write.params, from));
+      const instructions = kept.map((i) => write.params.instructions[i]!);
       if (instructions.length === write.params.instructions.length) {
         return [message];
       }
       dropped.push(write.id);
-      return instructions.length > 0 ? [{ ...write, params: { ...write.params, instructions } }] : [];
+      const travels = write.params.travels?.map((travel) => ({ ...travel, instruction: kept.indexOf(travel.instruction) }));
+      return instructions.length > 0 ? [{ ...write, params: { ...write.params, instructions, ...(travels ? { travels } : {}) } }] : [];
     });
     return dropped;
   }
