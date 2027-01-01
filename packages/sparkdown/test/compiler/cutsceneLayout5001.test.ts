@@ -16,9 +16,9 @@ const reports = (text: string): string[] => {
     });
 };
 
-const tags = (nodes: any[] | undefined): string[] => (nodes ?? []).flatMap((node) => [node.tag ?? node.kind, ...tags(node.children)]);
+const tags = (nodes: any[] | undefined): string[] => (nodes ?? []).flatMap((node) => [node.tag ?? node.kind, ...tags(node?.children)]);
 
-const layoutTags = (text: string): string[] => tags(compile(text).sparkle.layouts.cutscene.children);
+const layoutTags = (text: string): string[] => tags(compile(text).sparkle.layouts.cutscene?.children);
 
 const styleOf = (text: string, name: string) => compile(text).context.style[name];
 

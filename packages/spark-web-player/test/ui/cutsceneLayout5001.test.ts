@@ -137,6 +137,7 @@ describe("the built-in `layout cutscene`, rendered (I-5001)", () => {
   test("shows an author's text over the video", async () => {
     const layout = 'replace layout cutscene {\n  image\n  hint { text "Click to skip" }\n}\n';
     await playing(story(layout), VIEWPORTS.desktop, async (page) => {
+      expect(await page.locator(".cutscene .hint .text").count()).toBe(1);
       const hint = await boxOf(page, ".cutscene .hint .text");
       expect(hint.width).toBeGreaterThan(0);
       expect(hint.height).toBeGreaterThan(0);
