@@ -37,6 +37,7 @@ export interface KnownDefinitionProperties {
   open: boolean;
   openMarks: readonly OpenMark[];
   listed: boolean;
+  hasItems: boolean;
   styled: boolean;
   properties: readonly KnownProperty[];
   written?: KnownWrittenNames;
@@ -74,6 +75,7 @@ const NOTHING_KNOWN: KnownDefinitionProperties = Object.freeze({
   open: false,
   openMarks: Object.freeze([]),
   listed: false,
+  hasItems: false,
   styled: false,
   properties: Object.freeze([]),
 });
@@ -231,13 +233,15 @@ export const writesProperty = (read: ProjectReadView, type: string, name: string
 const knownAt = (layers: readonly Layer[], type: string, path: readonly string[]): KnownDefinitionProperties => {
   if (layers.length === 0) return NOTHING_KNOWN;
   const properties = propertiesOf(layers);
-  const listed = properties.length === 0 && layers.some(({ shape }) => shape.items !== undefined);
+  const hasItems = layers.some(({ shape }) => shape.items !== undefined);
+  const listed = properties.length === 0 && hasItems;
   const openMarks = layers.flatMap(({ shape, owner, amended = false }) => (shape.open ? [{ name: owner.name ?? KIND_DEFAULTS, amended }] : []));
   return {
     described: listed || layers.some(({ shape }) => shape.keys !== undefined || shape.open !== undefined),
     open: openMarks.length > 0,
     openMarks,
     listed,
+    hasItems,
     styled: type === "animation" && path.length === 2 && path[0] === KEYFRAMES,
     properties,
   };
@@ -607,30 +611,10 @@ const isInTableItem = (types: PropertyTypes, type: string, block: NamedIn, path:
 
 const placedIn = ({ owner, amended = false }: KnownProperty): NamedIn => ({ name: owner.name ?? KIND_DEFAULTS, amended });
 
-export const holdsZero = (read: ProjectReadView, type: string, { name, amended }: NamedIn, path: readonly string[]): boolean =>
-  valuesAt(valueWritten(read, type, name, amended), path).some((value) => !Array.isArray(value) && ownValue(value, ITEM) !== undefined);
-
-interface Side {
-  depth: number;
-  isZero: boolean;
-}
-
-const sideAt = (path: readonly string[], depth: number, isItemHere: boolean, property: KnownProperty | undefined): Side[] =>
-  isItemHere || (property && isItem(path, depth)) ? [{ depth, isZero: !isItemHere }] : [];
-
-interface Place {
-  block: NamedIn;
-  path: readonly string[];
-  depth: number;
-  isItem: boolean;
-  sides: readonly Side[];
-}
-
-const propertyAt = (types: PropertyTypes, type: string, { properties }: KnownDefinitionProperties, { block, path, depth, isItem, sides }: Place): KnownProperty | "unsure" | undefined => {
-  const { read } = types;
+const propertyAt = ({ properties, hasItems }: KnownDefinitionProperties, path: readonly string[], depth: number, zeros: readonly boolean[]): KnownProperty | "unsure" | undefined => {
   const property = properties.find(({ key }) => key === path[depth]);
-  if (property && !isItem) return sides.every((side) => holdsZero(read, type, placedIn(property), path.slice(0, side.depth)) === side.isZero) ? property : "unsure";
-  return (property && holdsZero(read, type, block, path.slice(0, depth))) || hasTypedItem(types, type, block, path, depth) ? "unsure" : undefined;
+  if (!property || !isItem(path, depth) || zeros[depth] === undefined) return property;
+  return !zeros[depth] || hasItems ? "unsure" : property;
 };
 
 export const expectedType = (types: PropertyTypes, type: string, name: string, path: readonly string[], zeros: readonly boolean[] = []): ExpectedType | undefined => {
@@ -640,14 +624,11 @@ export const expectedType = (types: PropertyTypes, type: string, name: string, p
   let amended = false;
   let written = "";
   let lastNamedIn: NamedIn | undefined;
-  const sides: Side[] = [];
   for (let depth = 0; depth < at.length; depth++) {
     const block = { name: declaredIn, amended };
     const known = knownDefinitionProperties(read, type, name, at.slice(0, depth), true);
-    const isItemHere = isItem(at, depth) && zeros[depth] === false;
-    const property = propertyAt(types, type, known, { block, path: at, depth, isItem: isItemHere, sides });
-    if (property === "unsure") return undefined;
-    sides.push(...sideAt(at, depth, isItemHere, property));
+    const property = propertyAt(known, at, depth, zeros);
+    if (property === "unsure" || (!property && hasTypedItem(types, type, block, at, depth))) return undefined;
     const open = openTypeOf(types, type, known.openMarks, at.slice(0, depth));
     const place = at.slice(0, depth + 1);
     const nested = knownDefinitionProperties(read, type, name, place, true).described;

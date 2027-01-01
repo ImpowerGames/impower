@@ -69,7 +69,8 @@ describe("an item of a definition's block that also holds names (I-4777)", () =>
   it.each<[string, string, string[], string[]]>([
     ["numbers with a written type", "b: { [number]: number } = { [0] = 10, [1] = 20 }", ['[1] = "x"'], [NUMBER]],
     ["tables with a written type", "b: { [number]: { c: number } } = { [0] = { c = 1 } }", ['[1] = { c = "x" }'], [NUMBER]],
-    ["a name 0 that the definition declares", "b { a = 1, { c = 1 } }", ['declare ["0"] = "zero"', '{ c = "x" }'], [NUMBER]],
+    ["a name 0 that the definition declares", "b { a = 1, { c = 1 } }", ['declare ["0"] = "zero"', '{ c = "x" }'], []],
+    ["a 0 of another type beside items that are tables", 'b { ["0"] = 5, { c = 1 } }', ['["0"] = "x"'], []],
     ["a table under a name 0 that the definition declares", "b { a = 1, { c = 1 } }", ['declare ["0"] = { c = "q" }', "{ c = 2 }"], []],
     ["a written type of 0", 'b { ["0"]: number | string = 1 }', ['["0"] = true'], [wrong("true", "number | string", "boolean")]],
     ["a written type of a table under 0", 'b { ["0"]: { c: number } = { c = 1 } }', ['["0"] = { c = "x" }'], [NUMBER]],
@@ -79,14 +80,22 @@ describe("an item of a definition's block that also holds names (I-4777)", () =>
     expect(await inBothModes(body("tool", kind) + block("tool.probe", "b", items))).toEqual(found);
   });
 
-  it.each<[string, string, string[]]>([
-    ["an `override` of the kind declares a table under 0", lines("override tool {", '  b { declare ["0"] = { c = "q" } }', "}"), []],
-    ["an `override` of the kind declares 0 beside an item", lines("override tool {", '  b { declare ["0"] = "zero", { c = "x" } }', "}"), [NUMBER]],
-    ["a parent declares 0", lines("define tool.parent {", '  b { declare ["0"] = "zero" }', "}", "define tool.child as parent {", '  b { { c = "x" } }', "}"), [NUMBER]],
-    ["a parent declares 0 and the value is right", lines("define tool.parent {", '  b { declare ["0"] = "zero" }', "}", "define tool.child as parent {", "  b { a = 1, { c = 2 } }", "}"), []],
-    ["a parent declares a name both under 0 and in an item", lines("define tool.parent {", '  b { declare ["0"] = { d = 1 }, { declare d = "t" } }', "}", "define tool.child as parent {", '  b { { d = "q" } }', "}"), []],
-  ])("asks the record that gives the type about 0: %s", async (_, own, found) => {
-    expect(await inBothModes(block("tool", "b", ["a = 1", "{ c = 1 }"]) + own)).toEqual(found);
+  const PARENT = (...items: string[]) => block("tool.parent", "b", items);
+  const CHILD = (items: string) => lines("define tool.child as parent {", `  b { ${items} }`, "}");
+
+  it.each<[string, string]>([
+    ["declared by an `override` of the kind, as a table", lines("override tool {", '  b { declare ["0"] = { c = "q" } }', "}")],
+    ["declared by an `override` of the kind", lines("override tool {", '  b { declare ["0"] = "zero", { c = "x" } }', "}")],
+    ["declared by a parent, beside a wrong item", PARENT('declare ["0"] = "zero"') + CHILD('{ c = "x" }')],
+    ["declared by a parent, with right values", PARENT('declare ["0"] = "zero"') + CHILD('["0"] = "ok", { c = 2 }')],
+    ["declared by a parent with a name that its item has too", PARENT('declare ["0"] = { d = 1 }', '{ declare d = "t" }') + CHILD('{ d = "q" }')],
+  ])("says nothing of items beside a value under 0: %s", async (_, own) => {
+    expect(await inBothModes(block("tool", "b", ["a = 1", "{ c = 1 }"]) + own)).toEqual([]);
+  });
+
+  it("reports a list over names where a parent declares a table under 0", async () => {
+    const found = await inBothModes(block("tool", "b", ["a = 1"]) + PARENT('declare ["0"] = { c = 1 }') + CHILD("1, 2"));
+    expect(found).toEqual([wrong("{ 1, 2 }", "{ 0: { c: number }, a: number }", "{number}")]);
   });
 
   it("is held to its type where a call or a store gives the value", async () => {
