@@ -2,7 +2,7 @@
 //!
 //! What a save holds of a story is what a [`Moment`] gives: where the story stands, the visits of each symbol, the globals, and, reached from those, the tables, the functions and the captured variables. It holds no more. A table or a function that a caller alone holds is not in it, and neither is a field of the host's. A constant belongs to the program, and the tables the library is read as belong to the library, so a save names both and holds neither. The numbers that text names tables by begin anew in a loaded story, and the instruction that was executed last is not known to it.
 //!
-//! A moment is read from a snapshot without going back to it, so writing a save leaves the story as it stands, whatever it is doing. `crate::save` knows what the text looks like, and this module nothing of it.
+//! A moment is read from a snapshot without going back to it, so writing a save leaves the story as it stands, whatever it is doing. A snapshot of an earlier version of the program is the exception: the story goes back to it, to be captured where that is in the program of now, and then to where it stood. `crate::save` knows what the text looks like, and this module nothing of it.
 //!
 //! Loading reads the save twice. The first time it is read into a heap of its own, which says whether every part of it can be read and leaves the story alone, and that is all that checking a save does. The second time each beat becomes the story, one after another, and is captured, so the loaded story has the beats of the save to go back to.
 

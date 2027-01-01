@@ -1,5 +1,5 @@
 import { beforeAll, describe, expect, test } from "vitest";
-import type { CreateVm, Failed, Host, PackedProgram, RunResult, SaveHeader, SnapshotId, Verdict, Vm, VmOptions } from "../../src/vm";
+import type { CreateVm, Failed, Host, PackedProgram, ProgramUpdate, RunResult, SaveHeader, SnapshotId, Verdict, Vm, VmOptions } from "../../src/vm";
 import { BuiltProgram } from "../corpus/BuiltProgram";
 import { readCase, readExemptions, type CaseRef } from "../corpus/caseFiles";
 import { caseIdOf, MAIN_FILE, type CorpusCase, type Step } from "../corpus/caseFormat";
@@ -132,6 +132,34 @@ const SHARED = [
   "",
 ].join("\n");
 
+const SPENDS = [
+  'store bag = { gold = 1 }',
+  'store held = nil',
+  'store nameless = nil',
+  '',
+  'function spare()',
+  '  return 1',
+  'end',
+  '',
+  'function pay()',
+  '  bag.gold = bag.gold + 1',
+  'end',
+  '',
+  'scene start',
+  '  & held = spare',
+  '  & nameless = function() return 2 end',
+  '  One {bag.gold}.',
+  '  & pay()',
+  '  Two {bag.gold}.',
+  '  & pay()',
+  '  Three {bag.gold}.',
+  '  Held {held ~= nil} {held == spare} {nameless ~= nil}.',
+  '  & pay()',
+  '  Last {bag.gold}.',
+  'end',
+  '',
+].join("\n");
+
 type Operation = (...args: unknown[]) => unknown;
 
 interface Saving {
@@ -142,6 +170,7 @@ interface Saving {
 interface WrittenSave {
   readonly program: PackedProgram;
   readonly options: VmOptions | undefined;
+  readonly updates?: readonly ProgramUpdate[];
   readonly save: string;
 }
 
@@ -165,7 +194,8 @@ const operation = (vm: Vm, name: string): Operation => {
   return (...args) => Reflect.apply(held, vm, args);
 };
 
-const exchanging = (loads: Vm, writes: Vm, written: (save: string) => void): Vm => {
+const exchanging = (loads: Vm, writes: Vm, written: (save: string, updates: readonly ProgramUpdate[]) => void): Vm => {
+  const updates: ProgramUpdate[] = [];
   const twins = new Map<SnapshotId, SnapshotId>();
   const twin = (snapshot: unknown): unknown => twins.get(snapshot as SnapshotId) ?? snapshot;
   const perform = (name: string, args: readonly unknown[]): unknown => {
@@ -177,7 +207,9 @@ const exchanging = (loads: Vm, writes: Vm, written: (save: string) => void): Vm 
         ? [(first as SnapshotId[]).map(twin)]
         : args;
     const other = operation(writes, name)(...mapped);
-    if (name === "capture" || name === "captureBeat") {
+    if (name === "setProgram") {
+      updates.push(first as ProgramUpdate);
+    } else if (name === "capture" || name === "captureBeat") {
       twins.set(answer as SnapshotId, other as SnapshotId);
     } else if (name === "history") {
       const records = other as ReturnType<Vm["history"]>;
@@ -186,7 +218,7 @@ const exchanging = (loads: Vm, writes: Vm, written: (save: string) => void): Vm 
       const saving = other as Saving;
       expect(saving.ok).toBe((answer as Saving).ok);
       if (saving.save !== undefined) {
-        written(saving.save);
+        written(saving.save, [...updates]);
         return { ...(answer as Saving), save: saving.save };
       }
     }
@@ -206,11 +238,14 @@ const exchange =
     }
     const silent: Host = { ...host, log: () => {} };
     const writer = vmOf(writes(program, silent, options));
-    return { ...created, vm: exchanging(created.vm, writer, (save) => saves.push({ program, options, save })) };
+    return { ...created, vm: exchanging(created.vm, writer, (save, updates) => saves.push({ program, options, updates, save })) };
   };
 
-const playedOn = (create: CreateVm, { program, options, save }: WrittenSave, runCount = PLAYED_ON) => {
+const playedOn = (create: CreateVm, { program, options, updates = [], save }: WrittenSave, runCount = PLAYED_ON) => {
   const vm = vmOf(create(program, CORPUS_HOST, options));
+  for (const update of updates) {
+    expect(vm.setProgram(update).ok).toBe(true);
+  }
   const loaded = vm.loadSave(save);
   const history = vm.history().map(({ snapshot: _snapshot, ...record }) => record);
   const runs = Array.from({ length: runCount }, () => {
@@ -379,6 +414,35 @@ describe.skipIf(!WASM_DIR)(
         { loaded: { report: { chosen: "unplaced", exact: false }, chose: null }, cursors: { taken: 1 } },
         { loaded: { report: { chosen: "taken", exact: true }, chose: { index: 0 } }, cursors: { taken: 0 } },
       ]);
+    });
+
+    test("a save that holds beats from before an update of the program goes on alike in both VMs", () => {
+      const edited = SPENDS.replace("  Two {bag.gold}.", "  Two {bag.gold} then.\n  Between.")
+        .replace("store held = nil", "store held = nil\nstore late = { gold = 7 }")
+        .replace("function spare()\n  return 1\nend\n\n", "")
+        .replace("  & held = spare\n", "")
+        .replace("{held == spare}", "{late.gold}");
+      const source = new CaseProgram(new Map([[MAIN_FILE, SPENDS]]), new Map([["edit", new Map([[MAIN_FILE, edited]])]]));
+      const before = source.whole;
+      const update = source.update(0, "edit");
+      const after = source.whole;
+      const saves = [createRustVm, createVmUnderTest].map((create) => {
+        const vm = vmOf(create(before, CORPUS_HOST));
+        vm.run();
+        vm.run();
+        expect(vm.setProgram(update).ok).toBe(true);
+        const history = vm.history();
+        expect(vm.restore(history[history.length - 1]!.snapshot).ok).toBe(true);
+        vm.run();
+        return saveOf(vm)!;
+      });
+      const written = saves.map((save): WrittenSave => ({ program: after, options: undefined, save }));
+      const expected = playedOn(createVmUnderTest, written[1]!, 6);
+
+      expect(expected.loaded).toMatchObject({ ok: true, report: { beat: 2, beats: 3, exact: true } });
+      expect(playedOn(createRustVm, written[1]!, 6)).toEqual(expected);
+      expect(playedOn(createVmUnderTest, written[0]!, 6)).toEqual(expected);
+      expect(playedOn(createRustVm, written[0]!, 6)).toEqual(expected);
     });
 
     test("a save of the Rust VM names the same format and engine as one of the TypeScript VM", () => {

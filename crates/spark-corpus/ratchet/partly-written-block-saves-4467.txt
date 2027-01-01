@@ -1,3 +1,4 @@
+loads-into-the-script-with-another-block-of-the-definition
 loads-to-the-same-fields-when-a-scene-gave-the-property-another-table
 loads-to-the-same-fields-when-a-scene-removed-a-field
 loads-to-the-same-fields-when-a-scene-took-the-metatable-away-a-3bb30faf

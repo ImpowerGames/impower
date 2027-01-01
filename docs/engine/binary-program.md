@@ -472,7 +472,7 @@ Left out are the fields a host wrote, the tables the library is read through, wh
 | A string | `"^"` and the string, or a line end alone. A byte that is no part of UTF-8 is the surrogate that [Strings that are not UTF-8](rust-vm.md#strings-that-are-not-utf-8) gives it |
 | Story text | `{"^runs": …}`, the text of its parts |
 | Several values held at once | `{"tuple": […]}` |
-| A function of the script | `{"^symsave": …}`, the text of its symbol's saved form |
+| A function of the script | `{"^symsave": …}`, the text of its symbol's saved form. One that the program does not have is its name, `{"n": …}`, or its label where it has no name, `{"gone": …}` |
 | A function of the library | `{"stdfn": …}`, its name |
 | A reference to a variable | `{"^var": …, "ci": …, "cell": …}`: its name, the number of the frame it is declared in and the number of its cell. A global has a name and the frame 0 alone |
 | A table | `{"objid": …, "obj": {…}}`, with `mt`, `frz`, `cap` and `bnd` for its metatable, whether it is frozen, the slots of its array part and the border it keeps |
