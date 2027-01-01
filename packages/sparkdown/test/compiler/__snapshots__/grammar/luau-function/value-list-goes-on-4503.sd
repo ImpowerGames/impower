@@ -1,0 +1,19 @@
+function f(b, c, x, y, t, g)
+  local p, q = 1 , if b then 2 else 3
+  local r, s = 5
+  - 3, if c then 1 else 2
+  x, y = 1
+  , t.k, -- it's =
+    if b then 2 else 3
+  if c then
+    x = if c then 1 else 2 -- it's then
+  else
+    y = g 'x' {} --[[c]] (2) .k
+  end
+  return x , --[[c]] y,
+    t.k,
+    if b then 2 else 3
+end
+scene start
+  & x, y = 1 , if true then 2 else 3
+end
