@@ -549,6 +549,9 @@ override typewriter {
 }
 ```
 
+For `style`, this includes the built-in styles that fill the screen, so a background set
+there covers the whole game.
+
 `nil` clears a default there, also inside a block. Here no `hero` has a nickname or a
 `stats.title` any more, unless its own definition sets one:
 
