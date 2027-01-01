@@ -24,6 +24,7 @@ import {
   type InterpreterState,
   type ShownBox,
 } from "../queue/BeatQueueStore";
+import { QueueCopies } from "../queue/QueueCopies";
 import { BeatTimelineCompiler } from "../timeline/BeatTimelineCompiler";
 import type { Chunk } from "../types/Chunk";
 import type { InstructionOptions } from "../types/InstructionOptions";
@@ -67,6 +68,8 @@ export class InterpreterModule extends Module<
   });
 
   protected readonly _timeline = new BeatTimelineCompiler(this._contextView);
+
+  protected readonly _copies = new QueueCopies();
 
   protected readonly _queueStore = new BeatQueueStore({
     contextView: this._contextView,
@@ -138,11 +141,11 @@ export class InterpreterModule extends Module<
   }
 
   override heldState(): HeldState {
-    return this._queueStore.heldState();
+    return this._copies.heldState(this._state);
   }
 
   copyState(): InterpreterState {
-    return this._queueStore.copyState();
+    return this._copies.copyState(this._state);
   }
 
   shouldFlush(): boolean {
